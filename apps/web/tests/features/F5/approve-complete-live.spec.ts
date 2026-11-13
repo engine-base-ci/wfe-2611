@@ -35,6 +35,7 @@ interface Run {
   id: string;
   phase: "make" | "execute";
   status: string;
+  pc?: "live" | "asleep";
   stopped_reason?: string;
   return_reason?: string;
 }
@@ -44,7 +45,7 @@ const view = (r: Run) => ({
   phase: r.phase,
   status: r.status,
   by: { member_id: MAKER, display_name: "山田" },
-  pc: "live",
+  pc: r.pc ?? "live",
   silent: false,
   last_event_at: null,
   progress: null,
@@ -213,5 +214,37 @@ row(R["K63-UI-067"], async (page) => {
   w.ticket = { stage: "doing", can_complete: true, can_delegate: true };
   await tick(page);
   await expect(bandOf(page).getByText(MSG.completeHint)).toBeVisible();
+  expect(await marked(page)).toBe(1);
+});
+
+// 開いたまま、PC が閉じていて実行待ちの間に承認から 24 時間が過ぎる：読み直しの間隔で、帯が聞き直し（新しい承認待ち）に替わる。
+//   実行待ち（queued）は走っている実行なので、3 秒ごとの読み直し（実行の 1 件・一覧・チケット）は続く。聞き直しは、読む口の前の片付け（口の側）が作る。
+//   口の答え：実行は stopped（理由は「承認から 24 時間を過ぎたので…」）・チケットは承認待ち・approval は新しい id で note に聞き直しの文
+row(R["K63-UI-068"], async (page) => {
+  const REASK = "0193c5a0-0000-7000-8000-0000000a0068"; // 聞き直しの承認待ち（前の承認とは別の id）
+  const w = await delegatedAndMade(page);
+  approveTo(w, { id: EXEC, phase: "execute", status: "queued", pc: "asleep" });
+  await bandOf(page).getByRole("button", { name: "承認して送る" }).click();
+  await expect(bandOf(page).getByText(MSG.pcClosed)).toBeVisible(); // 実行待ち・PC が閉じている
+  await expect(bandOf(page).getByRole("button", { name: "承認して送る" })).toHaveCount(0);
+  // 24 時間が過ぎ、読む口の前の片付けが聞き直しにした
+  w.runs = [
+    {
+      id: EXEC,
+      phase: "execute",
+      status: "stopped",
+      pc: "asleep",
+      stopped_reason: "承認から 24 時間を過ぎたので、実行の前にもう一度確かめます",
+    },
+    { id: MAKE_1, phase: "make", status: "done" },
+  ];
+  w.ticket = { stage: "awaiting_approval", approval: pending({ id: REASK, note: MSG.note24h }) };
+  await tick(page);
+  await expect(bandOf(page)).toContainText(MSG.note24h); // 再読み込みなしで聞き直しの帯に替わる
+  await expect(bandOf(page).getByRole("button", { name: "承認して送る" })).toBeVisible();
+  await expect(bandOf(page).getByRole("button", { name: "差し戻す" })).toBeVisible();
+  await expect(bandOf(page).getByText(MSG.pcClosed)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "完了にする", exact: true })).toHaveCount(0);
+  await expect(k62Band(page)).toHaveCount(0); // 承認する人には K-62 の帯を出さない（D-128.178）
   expect(await marked(page)).toBe(1);
 });
