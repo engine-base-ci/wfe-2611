@@ -1,5 +1,5 @@
-// K-163「差し戻す（理由をつけて作り直させる）」の画面の試験（実 Chrome）。親 K-63 の画面の試験を孫ごとに分けたもの（行 ID と中身は分ける前のまま）。
-//   操作要素 1 つ＝仕様の 1 行（07_qa/test-specs/k/approve-complete.md・タスクの列が K-163）＝試験 1 本。口は網の手前で差し替える。土台は ./approve-complete.harness.ts。
+// K-181「差し戻す（理由をつけて作り直させる）」の画面の試験（実 Chrome・口は K-163）。親 K-63 の画面の試験を孫ごとに分けたもの（行 ID と中身は分ける前のまま）。
+//   操作要素 1 つ＝仕様の 1 行（07_qa/test-specs/k/approve-complete.md・タスクの列が K-181）＝試験 1 本。口は網の手前で差し替える。土台は ./approve-complete.harness.ts。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { expect, row } from "../../_lib/row";
 import {

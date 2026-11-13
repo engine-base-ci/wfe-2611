@@ -343,15 +343,30 @@ describe("K-63 承認して完了する：積む仕事の中身（口・本物�
     }
   });
 
-  it("K63-API-073 片付け（24 時間超・チケットが消された・任せた人が使えない）で止めた仕事と実行の記録は stopped・理由つき。cancelled にしない（D-131.14）", async () => {
+  it("K63-API-073 片付け（24 時間超・チケットが消された・任せた人が使えない）で止めた仕事と実行の記録は stopped・理由つき。cancelled にしない（D-131.14）。理由が重なったら「消された」＞「任せた人が使えない」＞「24 時間」の順で 1 つにし、24 時間を過ぎていても使えないなら聞き直さずに止める（決める人の答え answer=bf373f5b265a）", async () => {
     const tm = await team("片付けられる人");
+    // 24 時間を過ぎた・任せた人は使える（聞き直し）
     const over = await ticket();
     const o = await approved(over, { by: tm });
     await f.admin.query("update approvals set decided_at = now() - interval '24 hours 1 minute' where id = $1", [
       o.approvalId,
     ]);
+    // 読んで片付ける（任せた人がまだ使える間）：聞き直しの行が 1 つ
+    expect((await detail(boss, o.approvalId)).status).toBe(200);
+    expect(await jobOf(o.execJobId)).toMatchObject({ state_id: "stopped", stopped_reason: STOP_24H });
+    expect(await openApprovals(over.id)).toBe(1);
+    // 24 時間を過ぎた・同時に任せた人が使えない（重なり）
+    const both = await ticket();
+    const b = await approved(both, { by: tm });
+    await f.admin.query("update approvals set decided_at = now() - interval '24 hours 1 minute' where id = $1", [
+      b.approvalId,
+    ]);
+    // チケットが消された（任せた人も使えない・24 時間も過ぎた）
     const gone = await ticket();
     const g = await approved(gone, { by: tm });
+    await f.admin.query("update approvals set decided_at = now() - interval '24 hours 1 minute' where id = $1", [
+      g.approvalId,
+    ]);
     await f.admin.query("update tickets set deleted_at = now(), deleted_by = $2 where id = $1", [gone.id, boss.id]);
     const lost = await ticket();
     const l = await approved(lost, { by: tm });
@@ -359,7 +374,7 @@ describe("K-63 承認して完了する：積む仕事の中身（口・本物�
     // 読んだときの片付け（一覧）で 3 つとも止まる
     expect((await queue(boss)).status).toBe(200);
     for (const [name, jobId, ticketId, why] of [
-      ["24 時間", o.execJobId, over.id, STOP_24H],
+      ["24 時間と使えないが重なった", b.execJobId, both.id, "直せなくなったので"],
       ["消された", g.execJobId, gone.id, STOP_GONE],
       ["直せなくなった", l.execJobId, lost.id, "直せなくなったので"],
     ] as const) {
@@ -370,12 +385,20 @@ describe("K-63 承認して完了する：積む仕事の中身（口・本物�
       expect(run.status_id, name).toBe("stopped");
       expect(String(run.error_summary), name).toContain(why);
     }
+    // 重なりは「使えない」で止め、聞き直さない（聞き直しの行を作らない・承認は approve のまま・チケットは作業中）
+    expect(String((await jobOf(b.execJobId))["stopped_reason"])).not.toContain(STOP_24H);
+    expect(await openApprovals(both.id)).toBe(0);
+    expect((await approvalRow(b.approvalId))["decision"]).toBe("approve");
+    expect(await stageKeyOf(both.id)).toBe("doing");
+    // 消されたものは「消された」の 1 つだけ（24 時間の文も使えないの文も足さない）
+    expect(String((await jobOf(g.execJobId))["stopped_reason"])).not.toContain(STOP_24H);
+    expect(String((await jobOf(g.execJobId))["stopped_reason"])).not.toContain("直せなくなったので");
     expect(
       await num("select count(*) as n from bridge_jobs where id = any($1) and state_id = 'cancelled'", [
-        [o.execJobId, g.execJobId, l.execJobId],
+        [o.execJobId, b.execJobId, g.execJobId, l.execJobId],
       ]),
     ).toBe(0);
-    expect(await stageKeyOf(over.id)).toBe("awaiting_approval"); // 24 時間は聞き直し
+    expect(await stageKeyOf(over.id)).toBe("awaiting_approval"); // 24 時間だけなら聞き直し
     expect(await stageKeyOf(lost.id)).toBe("doing");
   });
   it("K63-API-079 承認済み・実行待ち（24 時間を過ぎた）× PC が来ないまま、承認の 1 件を読む：getApproval も読む前に片付けを回し、仕事は止まって聞き直しの行が 1 つできる", async () => {
@@ -389,5 +412,50 @@ describe("K-63 承認して完了する：積む仕事の中身（口・本物�
     expect(await jobOf(a.execJobId)).toMatchObject({ state_id: "stopped", stopped_reason: STOP_24H });
     expect(await openApprovals(t.id)).toBe(1);
     expect((await approvalRow(a.approvalId))["decision"]).toBe("approve"); // 前の承認は approve のまま
+  });
+  it("K63-API-085 失敗 × 読む口の中の片付けが例外になった（一覧・1 件・チケットの詳細）：片付けを飛ばして、読めたものを 200 で返す（何も止めず・聞き直しの行も作らない）。次に開いたときにまた片付ける（決める人の答え answer=bf373f5b265a）", async () => {
+    const t = await ticket();
+    const a = await approved(t);
+    await f.admin.query("update approvals set decided_at = now() - interval '24 hours 1 minute' where id = $1", [
+      a.approvalId,
+    ]);
+    // 読むときの片付けの関数（K-164 の migration の ② b）を、この試験の中だけ例外に作り替える（形は元のまま・中身だけ）
+    const sigs = ["app.ticket_execute_sweep(uuid)", "app.ticket_execute_sweep_mine()"];
+    const origs: string[] = [];
+    for (const sig of sigs) {
+      const d = await one<{ def: string | null }>("select pg_get_functiondef(to_regprocedure($1)) as def", [sig]);
+      expect(d.def, `${sig} が無い（K-164 の migration で作る）`).toBeTruthy();
+      origs.push(d.def!);
+    }
+    const broken = (def: string) =>
+      def
+        .replace(/\n LANGUAGE \w+/, "\n LANGUAGE plpgsql")
+        .replace(
+          /AS \$(\w*)\$[\s\S]*\$\1\$\s*$/,
+          () => "AS $k63$ begin raise exception 'K63 の試験で片付けを壊した'; end $k63$",
+        );
+    for (const def of origs) await f.admin.query(broken(def));
+    try {
+      const q = await queue(boss);
+      expect(q.status, await q.clone().text()).toBe(200);
+      const d = await detail(boss, a.approvalId);
+      expect(d.status, await d.clone().text()).toBe(200);
+      expect((((await json(d)).data as Record<string, unknown>)["approval"] as Record<string, unknown>)["id"]).toBe(
+        a.approvalId,
+      );
+      const g = await req("GET", `/tickets/${t.id}`, { headers: auth(boss) });
+      expect(g.status, await g.clone().text()).toBe(200);
+      expect(((await json(g)).data as Record<string, unknown>)["id"]).toBe(t.id);
+      // 片付けは飛ばした：仕事は待ったまま・聞き直しの行は無い・前の承認は approve のまま
+      expect(await jobOf(a.execJobId)).toMatchObject({ state_id: "queued" });
+      expect(await openApprovals(t.id)).toBe(0);
+      expect((await approvalRow(a.approvalId))["decision"]).toBe("approve");
+    } finally {
+      for (const def of origs) await f.admin.query(def);
+    }
+    // 次に開いたときにまた片付ける
+    expect((await queue(boss)).status).toBe(200);
+    expect(await jobOf(a.execJobId)).toMatchObject({ state_id: "stopped", stopped_reason: STOP_24H });
+    expect(await openApprovals(t.id)).toBe(1);
   });
 });

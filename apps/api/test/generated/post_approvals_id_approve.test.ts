@@ -60,7 +60,7 @@ describe("POST /api/v1/approvals/:id/approve", () => {
   });
   it("test_post_approvals_id_approve_shape", () => {
     // UBIQUITOUS: POST /api/v1/approvals/:id/approve の副作用は関門 C2 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う
-    // 本物の試験：apps/api/test/features/F5/approve-complete-approve.test.ts の「K63-API-049」（同じ CI の G3 で流れる）
-    expect(readFileSync("apps/api/test/features/F5/approve-complete-approve.test.ts", "utf8")).toContain("K63-API-049");
+    // 本物の試験：apps/api/test/features/F5/approve-complete-return.test.ts の「K63-API-049」（同じ CI の G3 で流れる）
+    expect(readFileSync("apps/api/test/features/F5/approve-complete-return.test.ts", "utf8")).toContain("K63-API-049");
   });
 });

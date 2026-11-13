@@ -1,5 +1,5 @@
-// K-165「完了にする」の画面の試験（実 Chrome）。親 K-63 の画面の試験を孫ごとに分けたもの（行 ID と中身は分ける前のまま）。
-//   操作要素 1 つ＝仕様の 1 行（07_qa/test-specs/k/approve-complete.md・タスクの列が K-165）＝試験 1 本。口は網の手前で差し替える。土台は ./approve-complete.harness.ts。
+// K-183「完了にする」の画面の試験（実 Chrome・口は K-165）。親 K-63 の画面の試験を孫ごとに分けたもの（行 ID は分ける前のまま。K63-UI-040 は決める人の答え answer=bf373f5b265a で「済みは外せない」に直した）。
+//   操作要素 1 つ＝仕様の 1 行（07_qa/test-specs/k/approve-complete.md・タスクの列が K-183）＝試験 1 本。口は網の手前で差し替える。土台は ./approve-complete.harness.ts。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -240,24 +240,28 @@ row(R["K63-UI-039"], async (page) => {
   await expect(box).not.toBeChecked();
 });
 row(R["K63-UI-040"], async (page) => {
+  // 済み（- [x]）の項目のチェックは外せない（押せない・決める人の答え answer=bf373f5b265a）
   const m = await mockApi(page, { ...executedBand, todo: "- 請求書を作る\n- [x] 先方に送る" });
   await openTicket(page);
   await openComplete(page);
   const done = page.getByRole("checkbox", { name: "先方に送る" });
   await expect(done).toBeChecked();
+  await expect(done).toBeDisabled();
+  await done.click({ force: true }); // 押しても外れない
+  await expect(done).toBeChecked();
   await page.getByRole("checkbox", { name: "請求書を作る" }).check();
-  await done.uncheck();
   await confirmBox(page).check();
   await page.getByRole("button", { name: "確かめて完了にする" }).click();
   await expect.poll(() => m.completes.length).toBe(1);
-  expect(m.completes[0]!["todo_checked"]).toEqual([0]);
+  expect(m.completes[0]!["todo_checked"]).toEqual([0, 1]); // 済みの項目は入ったまま送る
 });
 row(R["K63-UI-041"], async (page) => {
   const m = await mockApi(page, executedBand);
   await openTicket(page);
   await openComplete(page);
   const b = page.getByRole("button", { name: "確かめて完了にする" });
-  // どちらのチェックも入っていない間に押しても、口は呼ばずに理由を出す（ブラウザ標準の検証に止められない）
+  // どちらのチェックも入っていない間に押しても、口は呼ばずに理由を出す（ブラウザ標準の検証に止められない）。
+  // 済み（- [x]）の項目は入ったまま外せないので数に入る（K63-UI-040）。ここは済みの項目が無い形
   await b.click();
   await expect(dialog(page)).toContainText(MSG.todoLeft);
   await expect(dialog(page)).toContainText("完了の条件を満たしたか確かめて、チェックを入れてください");

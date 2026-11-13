@@ -1,5 +1,5 @@
-// K-164「実行の結末と時間の流れ（実行が終わる・止まる・24 時間・片付け）」の画面の試験（実 Chrome）。親 K-63 の画面の試験を孫ごとに分けたもの（行 ID と中身は分ける前のまま）。
-//   操作要素 1 つ＝仕様の 1 行（07_qa/test-specs/k/approve-complete.md・タスクの列が K-164）＝試験 1 本。口は網の手前で差し替える。土台は ./approve-complete.harness.ts。
+// K-182「実行の結末と時間の流れ（実行が終わる・止まる・24 時間・片付け）」の画面の試験（実 Chrome・口は K-164）。親 K-63 の画面の試験を孫ごとに分けたもの（行 ID と中身は分ける前のまま）。
+//   操作要素 1 つ＝仕様の 1 行（07_qa/test-specs/k/approve-complete.md・タスクの列が K-182）＝試験 1 本。口は網の手前で差し替える。土台は ./approve-complete.harness.ts。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { expect, row } from "../../_lib/row";
 import { R, MSG, pending, mockApi, openTicket, bandOf, k62Band } from "./approve-complete.harness.js";
