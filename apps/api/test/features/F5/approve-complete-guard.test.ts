@@ -8,6 +8,7 @@ import { approveHooks } from "../../../src/features/F5/approve-complete/index.js
 import {
   setupApproveComplete,
   GONE,
+  CONF_STAGE,
   ARTIFACT,
   f,
   hooks,
@@ -522,5 +523,123 @@ describe("K-63 承認して完了する：積む仕事の中身（口・本物�
     expect(byId.get(b.id)).toBe(`${b.number} 切手を買う`);
     expect(byId.has(doneChild.id)).toBe(false);
     expect(await stageKeyOf(parent.id)).toBe("doing");
+  });
+
+  // 決める人の答え answer=db67f3cde899（2026-11-13）①：押した人に見えない子は id も番号も題名も出さず、「ほかに、あなたに見えない子が N 件あります」の 1 件だけ出す。完了は断るまま
+  /** 兄弟の層を 2 つ作り、片方（営業）だけを直せる人と、もう片方（秘密）の人を置く。営業の人に秘密の層のチケットは見えない */
+  const siblings = async (tag: string) => {
+    const mk = async (name: string) =>
+      (
+        await one<{ id: string }>(
+          "insert into scopes (tenant_id, parent_id, name, ticket_prefix) values ($1, $2, $3, $4) returning id",
+          [T.tenantId, T.rootScope, `${name}（${tag}）`, `${tag}${name === "営業" ? "S" : "H"}`],
+        )
+      ).id;
+    const sales = await mk("営業");
+    const secret = await mk("秘密");
+    const salesWriter = await f.person(T.tenantId, sales, { name: `営業の書く人（${tag}）`, ticketAbility: "edit" });
+    const insider = await f.person(T.tenantId, secret, { name: `秘密の人（${tag}）`, ticketAbility: "edit" });
+    return { sales, secret, salesWriter, insider };
+  };
+  const childDetails = async (r: Response) =>
+    (((await json(r))["details"] as Record<string, unknown>[] | undefined) ?? []).filter(
+      (x) => x["field"] === "children",
+    );
+
+  it("K63-API-096 終わっていない子に、押した人に見える子と見えない子（別の層）が混ざる × 完了にする：422・E-VAL-024。明細は見える子（id と「番号 題名」）と、「ほかに、あなたに見えない子が 2 件あります」の 1 件だけ。見えない子の id・番号・題名は答えのどこにも出ない・親は作業中のまま", async () => {
+    const g = await siblings("QA");
+    const parent = await ticket({ scope: g.sales, assignee: g.salesWriter });
+    const seen = await ticket({ scope: g.sales, assignee: g.salesWriter, parent: parent.id, title: "宛名を確かめる" });
+    const hidden1 = await ticket({
+      scope: g.secret,
+      assignee: g.insider,
+      creator: g.insider,
+      parent: parent.id,
+      title: "秘密の見積",
+    });
+    const hidden2 = await ticket({
+      scope: g.secret,
+      assignee: g.insider,
+      creator: g.insider,
+      parent: parent.id,
+      title: "秘密の契約",
+    });
+    // 前提：営業の人に秘密の層の子は見えない
+    expect((await req("GET", `/tickets/${hidden1.id}`, { headers: auth(g.salesWriter) })).status).toBe(404);
+    const r = await complete(g.salesWriter, parent.id, await completeBody(parent));
+    expect(r.status, await r.clone().text()).toBe(422);
+    const raw = await r.clone().text();
+    expect(raw).toContain("E-VAL-024");
+    const kids = await childDetails(r);
+    expect(kids).toHaveLength(2);
+    expect(kids.filter((x) => x["id"] !== undefined)).toEqual([
+      { field: "children", id: seen.id, message: `${seen.number} 宛名を確かめる` },
+    ]);
+    expect(kids.filter((x) => x["id"] === undefined)).toEqual([
+      { field: "children", message: "ほかに、あなたに見えない子が 2 件あります" },
+    ]);
+    for (const h of [hidden1, hidden2]) {
+      expect(raw).not.toContain(h.id);
+      expect(raw).not.toContain(h.number);
+    }
+    expect(raw).not.toContain("秘密の見積");
+    expect(raw).not.toContain("秘密の契約");
+    expect(await stageKeyOf(parent.id)).toBe("doing");
+  });
+
+  it("K63-API-097 終わっていない子が、押した人に見えない子だけ × 完了にする：断るまま（422・E-VAL-024）。明細は「ほかに、あなたに見えない子が 1 件あります」の 1 件だけ（id なし）。その子が完了になれば親を完了にできる", async () => {
+    const g = await siblings("QB");
+    const parent = await ticket({ scope: g.sales, assignee: g.salesWriter });
+    const hidden = await ticket({
+      scope: g.secret,
+      assignee: g.insider,
+      creator: g.insider,
+      parent: parent.id,
+      title: "秘密の見積",
+    });
+    const r = await complete(g.salesWriter, parent.id, await completeBody(parent));
+    expect(r.status, await r.clone().text()).toBe(422);
+    const raw = await r.clone().text();
+    expect(raw).toContain("E-VAL-024");
+    expect(await childDetails(r)).toEqual([
+      { field: "children", message: "ほかに、あなたに見えない子が 1 件あります" },
+    ]);
+    expect(raw).not.toContain(hidden.id);
+    expect(raw).not.toContain("秘密の見積");
+    expect(await stageKeyOf(parent.id)).toBe("doing");
+    await f.admin.query("update tickets set stage_id = $2 where id = $1", [
+      hidden.id,
+      await stageOf(T.tenantId, "done"),
+    ]);
+    expect((await complete(g.salesWriter, parent.id, await completeBody(parent))).status).toBe(201);
+  });
+
+  // 決める人の答え answer=db67f3cde899 ②：完了にできるのは作業中だけ（画面も口も）。未着手・保留は、承認待ち・実行中・確認中と同じ形で断る
+  it("K63-API-098 未着手・保留 × 完了にする × 担当者：409・E-CONF-016（承認待ち・実行中・確認中のときと同じ形）。何も変えない（段・やり取り・証跡・知らせ）", async () => {
+    for (const stage of ["todo", "hold"]) {
+      const t = await ticket({ stage });
+      const before = await snapshot(t);
+      const r = await complete(boss, t.id, await completeBody(t));
+      expect(r.status, `${stage}：${await r.clone().text()}`).toBe(409);
+      expect((await json(r))["code"], stage).toBe(CONF_STAGE);
+      expect(await snapshot(t), stage).toEqual(before);
+      expect(await stageKeyOf(t.id), stage).toBe(stage);
+      expect(
+        await num("select count(*) as n from notifications where dedupe_key like $1", [`%ticket.completed:${t.id}`]),
+        stage,
+      ).toBe(0);
+    }
+  });
+
+  it("K63-API-099 未着手・保留・作業中 × チケットの詳細を読む × 直せる人：can.complete は未着手・保留で false・作業中で true", async () => {
+    const canComplete = async (stage: string) => {
+      const t = await ticket({ stage });
+      const r = await req("GET", `/tickets/${t.id}`, { headers: auth(boss) });
+      expect(r.status, await r.clone().text()).toBe(200);
+      return (((await json(r)).data as Record<string, unknown>)["can"] as Record<string, unknown>)["complete"];
+    };
+    expect(await canComplete("todo")).toBe(false);
+    expect(await canComplete("hold")).toBe(false);
+    expect(await canComplete("doing")).toBe(true);
   });
 });
