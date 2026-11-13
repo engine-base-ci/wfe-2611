@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""K-64 の試験：チケットの CI の範囲の台本（scripts/ci/ci_scope.py）が、中間・統合の試験のチケット（kind: QA）の
-「依存がそろった」を、実装のコミットで数える（本文や件名に番号が出ただけでは数えない）。行 ID は K64-CS-NNN。
+"""K-192 の試験：チケットの CI の範囲の台本（scripts/ci/ci_scope.py）が、中間・統合の試験のチケット（kind: QA）の
+「依存がそろった」を、実装のコミットで数える（本文や件名に番号が出ただけでは数えない）。行 ID は K192-CS-NNN。
 写しのリポジトリと道具は、範囲の台本の試験（ci_scope_test.py・K-107）の物を使う（同じ組み立てを 2 つ持たない）"""
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ class DepsTest(unittest.TestCase):
         self.r.commit(apps__x__src__main_ts="export const x = 5;\n")   # K-1 feat（範囲のチケット）
         return self.r.plan(base=base, tests=[OWN])
 
-    def test_K64_CS_001_body_mention_is_not_done(self) -> None:
+    def test_K192_CS_001_body_mention_is_not_done(self) -> None:
         # 本文に番号が出ただけ：そろっていない。試験の無い QA のチケットでも範囲は決まる（止まらない）
         self.qa(tests=None)
         git(self.r.dir, "add", "-A")
@@ -47,7 +47,7 @@ class DepsTest(unittest.TestCase):
         self.assertEqual(p["unit_files"], [OWN])
         self.assertEqual(ci_scope.impl_ids(str(self.r.dir), "HEAD", {"K-5"}), set())
 
-    def test_K64_CS_002_docs_only_commit_is_not_done(self) -> None:
+    def test_K192_CS_002_docs_only_commit_is_not_done(self) -> None:
         # 件名がその番号で始まっても、チケットの文書だけを変えたコミットは実装に数えない
         self.qa()
         git(self.r.dir, "add", "-A")
@@ -56,7 +56,7 @@ class DepsTest(unittest.TestCase):
         self.assertEqual(p["integration"], [])
         self.assertEqual(p["unit_files"], [OWN])
 
-    def test_K64_CS_003_feat_commit_is_done(self) -> None:
+    def test_K192_CS_003_feat_commit_is_done(self) -> None:
         # 件名がその番号で始まり、実装のファイルを変えたコミットがある：そろった。QA の試験もこの回に流す
         self.qa()
         self.r.commit("K-0 docs: 中間の試験のチケット")
@@ -66,7 +66,7 @@ class DepsTest(unittest.TestCase):
         self.assertEqual(p["unit_files"], [FLOW, OWN])
         self.assertEqual(ci_scope.impl_ids(str(self.r.dir), "HEAD", {"K-5", "K-7"}), {"K-5"})
 
-    def test_K64_CS_004_merge_and_second_id_are_not_done(self) -> None:
+    def test_K192_CS_004_merge_and_second_id_are_not_done(self) -> None:
         # 取り込みのコミット（変えたファイルが無い）と、件名の 2 つ目の番号（ほかのチケットの実装のコミット）は数えない
         self.qa()
         self.r.commit("K-0 docs: 中間の試験のチケット")
@@ -76,7 +76,7 @@ class DepsTest(unittest.TestCase):
         self.assertEqual(p["integration"], [])
         self.assertEqual(p["unit_files"], [OWN])
 
-    def test_K64_CS_005_process_config_only_is_not_done(self) -> None:
+    def test_K192_CS_005_process_config_only_is_not_done(self) -> None:
         # チケットの文書と進め方の設定（ai-team.yaml）だけを変えたコミットは数えない（取り込む順の検査と同じ見方）
         self.qa()
         write(self.r.dir, "ai-team.yaml", "wip: 3\n")
@@ -85,7 +85,7 @@ class DepsTest(unittest.TestCase):
         p = self.plan_k1()
         self.assertEqual(p["integration"], [])
 
-    def test_K64_CS_006_other_users_of_history_unchanged(self) -> None:
+    def test_K192_CS_006_other_users_of_history_unchanged(self) -> None:
         # 範囲のチケットの番号の取り方（コミットの文の全部から）は変えない：history_ids は本文の番号も返す
         self.qa()
         git(self.r.dir, "add", "-A")
