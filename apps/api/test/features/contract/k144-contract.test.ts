@@ -134,8 +134,9 @@ const draftsOf = () => count("select count(*) as n from app.ticket_drafts where 
 
 beforeAll(async () => {
   // 本物のサーバー（apps/api/src/server.ts）と同じ順：K-60 の工場の後に K-62 の工場（作った口の uuid の行を叩くため・K-62）
-  // K-185：承認して完了する（K-63 の孫）の口も足す（作った口の uuid の行を叩くため）
+  // K-185 ここから：承認して完了する（K-63 の孫）の口も足す（作った口の uuid の行を叩くため）
   f = await makeFixture([ticketHooks, agentHooks, delegateHooks, approveHooks]);
+  // K-185 ここまで
   f.limits["createTicket"] = 10_000;
   f.limits["saveMyTicketDraft"] = 10_000;
   f.limits["createPairingCode"] = 10_000;
@@ -489,7 +490,7 @@ export const UUID_PARAM_CASES = [
   ["K144-API-051", "getJobControl", "path", "id"],
   ["K144-API-052", "callKanameTool", "path", "id"],
   ["K144-API-053", "finishBridgeJob", "path", "id"],
-  // 承認して完了する（K-63 の孫）の口。行ごとに、その口を作るチケットが試験のコミットで持ち込む（作っていない口の行は SHAPE_017 で赤・まとめて持ち込まない）
+  // 承認して完了する（K-63 の孫）の口。行ごとに、その口を作るチケットが試験のコミットで持ち込む（作っていない口の行は SHAPE_017 で赤・まとめて持ち込まない）・このコメントは先に入る K-185 が持つ // K-185
   ["K144-API-056", "getApproval", "path", "id"], // K-185（拾い方の直しと一緒に）
   ["K144-API-057", "approveApproval", "path", "id"], // K-185（拾い方の直しと一緒に）
   ["K144-API-054", "returnApproval", "path", "id"], // K-163
@@ -503,7 +504,7 @@ const BODIES: Record<string, unknown> = {
   // K-62 の口：必須の欄（REQUIRED_INPUTS）を入れて、正しい uuid では 422 にならない体（無い仕事・チケットは 404）
   reportJobProgress: { seq: 1, kind: "status", text: "見ています" },
   finishBridgeJob: { state: "stopped" },
-  // 承認して完了する（K-63 の孫）：必須の欄を入れて、正しい uuid では 422 にならない体（無い承認・チケットは 404）
+  // 承認して完了する（K-63 の孫）：必須の欄を入れて、正しい uuid では 422 にならない体（無い承認・チケットは 404）・このコメントは先に入る K-185 が持つ // K-185
   returnApproval: { note: "直してください" }, // K-163
   completeTicket: { todo_checked: [], todo_version: 1, conditions_confirmed: true }, // K-165
 };
@@ -657,6 +658,7 @@ export const RELEASE_NAMES = [
   ["macwin", false],
 ] as const;
 
+// K-163 ここから
 /** K-163：差し戻しの必須の欄を本物の DB で確かめるための承認待ち（K-62 の作る段が終わった形）。
  *  チケットの数（ticketsOf）を数える会社 T とは別の会社に置く（K144-API-033 は T のチケットが増えないことを見る） */
 let approvalCo: { tenantId: string; rootScope: string; who: Person } | null = null;
@@ -701,6 +703,7 @@ const pendingApproval = async () => {
     [co.tenantId, co.rootScope, t, run, who.id],
   );
 };
+// K-163 ここまで
 
 type Sent = { method: "POST" | "PATCH"; path: string; body: Record<string, unknown>; headers?: Record<string, string> };
 /** 口ごとに、全部の欄を正しく埋めた体を作る（1 回ごとに新しく：接続コードは 1 回で使い終わり・下書きの id は毎回別） */
@@ -744,13 +747,15 @@ const fullBody = async (op: string): Promise<Sent> => {
     }
     case "createMemory":
       return { method: "POST", path: "/memories", body: { title: "題" }, headers: writer.auth };
-    case "returnApproval": // K-163
+    // K-163 ここから
+    case "returnApproval":
       return {
         method: "POST",
         path: `/approvals/${await pendingApproval()}/return`,
         body: { note: "直してください" },
         headers: (await approver()).auth,
       };
+    // K-163 ここまで
     default:
       throw new Error(`REQUIRED_CASES の ${op} の体の作り方が無い`);
   }
@@ -773,7 +778,7 @@ describe("K-144 ⑯ 類 E（回 9）：口が「無い」ことで 422 にする
       "createMemory",
       "updateMemory",
       "updateConversation",
-      "returnApproval",
+      "returnApproval", // K-163
     ])
       f.limits[op] = 10_000;
   });

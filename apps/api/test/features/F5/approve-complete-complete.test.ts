@@ -83,7 +83,7 @@ describe("K-63 承認して完了する：完了（口・本物の DB）", () =>
     ).toBe(1);
   });
 
-  it("K63-API-028 作業中・チェックが残っている × 完了にする：422・E-VAL-022・残っている項目を出す（範囲の外の番号は K63-API-065）", async () => {
+  it("K63-API-028 作業中・チェックが残っている × 完了にする：422・E-VAL-022・残っている項目を出す（範囲の外の番号は K63-API-065）。済み（- [x]）の項目は送らなくても済みのまま数える（混ざった形も全部済みも 201・外さない・決める人の答え answer=bf373f5b265a）", async () => {
     const t = await ticket();
     await executed(t);
     for (const checked of [[0], []]) {
@@ -105,6 +105,19 @@ describe("K-63 承認して完了する：完了（口・本物の DB）", () =>
     );
     const ok = await complete(boss, t.id, await completeBody(t, { todo_checked: [] }));
     expect(ok.status).toBe(201);
+    // 済みと未済みが混ざった形：「- 請求書を作る」「- [x] 先方に送る」に [0] だけを送ると 201 で、新しい版は両方 - [x]（済みの項目を送らなくても断らない・外さない）
+    const mixed = await ticket({ todo: "- 請求書を作る\n- [x] 先方に送る" });
+    await executed(mixed);
+    const v = await todoVersion(mixed.id);
+    const r = await complete(boss, mixed.id, await completeBody(mixed, { todo_checked: [0] }));
+    expect(r.status, await r.clone().text()).toBe(201);
+    expect(await stageKeyOf(mixed.id)).toBe("done");
+    const todo = await one<{ version: number; text: string }>(
+      "select version, body->>'text' as text from ticket_sections where ticket_id = $1 and section_key = 'todo'",
+      [mixed.id],
+    );
+    expect(todo.version).toBe(v + 1);
+    expect(todo.text).toBe("- [x] 請求書を作る\n- [x] 先方に送る");
   });
 
   it("K63-API-029 作業中・完了の条件を確かめていない × 完了にする：422・E-VAL-023（欄 conditions_confirmed）", async () => {
