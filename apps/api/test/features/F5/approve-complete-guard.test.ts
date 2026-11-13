@@ -614,14 +614,20 @@ describe("K-63 承認して完了する：積む仕事の中身（口・本物�
     expect((await complete(g.salesWriter, parent.id, await completeBody(parent))).status).toBe(201);
   });
 
-  // 決める人の答え answer=db67f3cde899 ②：完了にできるのは作業中だけ（画面も口も）。未着手・保留は、承認待ち・実行中・確認中と同じ形で断る
-  it("K63-API-098 未着手・保留 × 完了にする × 担当者：409・E-CONF-016（承認待ち・実行中・確認中のときと同じ形）。何も変えない（段・やり取り・証跡・知らせ）", async () => {
+  // 決める人の答え answer=db67f3cde899 ②：完了にできるのは作業中だけ（画面も口も）。
+  // 決める人の答え answer=83361b2157fd：未着手・保留で断る文は新しい文（状態コードは 409 のまま）。承認待ち・実行中・確認中は E-CONF-016 のまま。
+  //   段 1 では AI に任せた道だけが作業中になり完了まで通る。人だけのチケット（未着手のまま）は、人が段を作業中にできる機能（K-67）が入るまで完了にできない
+  const CONF_NOT_DOING = "E-CONF-019";
+  const MSG_NOT_DOING = "完了にできるのは作業中のチケットだけです";
+  it("K63-API-098 未着手・保留（人だけで進めて段が作業中になっていないチケット）× 完了にする × 担当者：409・E-CONF-019「完了にできるのは作業中のチケットだけです」。何も変えない（段・やり取り・証跡・知らせ）。承認待ちは今までどおり E-CONF-016", async () => {
     for (const stage of ["todo", "hold"]) {
       const t = await ticket({ stage });
       const before = await snapshot(t);
       const r = await complete(boss, t.id, await completeBody(t));
       expect(r.status, `${stage}：${await r.clone().text()}`).toBe(409);
-      expect((await json(r))["code"], stage).toBe(CONF_STAGE);
+      const j = await json(r);
+      expect(j["code"], stage).toBe(CONF_NOT_DOING);
+      expect(j["message"], stage).toBe(MSG_NOT_DOING);
       expect(await snapshot(t), stage).toEqual(before);
       expect(await stageKeyOf(t.id), stage).toBe(stage);
       expect(
@@ -629,6 +635,12 @@ describe("K-63 承認して完了する：積む仕事の中身（口・本物�
         stage,
       ).toBe(0);
     }
+    // 承認待ちの段は今までどおり E-CONF-016（文を取り違えない）
+    const w = await ticket();
+    await delegated(w);
+    const r = await complete(boss, w.id, await completeBody(w));
+    expect(r.status).toBe(409);
+    expect((await json(r))["code"]).toBe(CONF_STAGE);
   });
 
   it("K63-API-099 未着手・保留・作業中 × チケットの詳細を読む × 直せる人：can.complete は未着手・保留で false・作業中で true", async () => {

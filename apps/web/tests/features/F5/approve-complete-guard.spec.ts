@@ -5,11 +5,13 @@ import { expect, row } from "../../_lib/row";
 import {
   R,
   A_OPEN,
+  CHILD,
   MSG,
   qrow,
   ticketOf,
   pending,
   mockApi,
+  executedBand,
   openQueue,
   openTicket,
   openComplete,
@@ -109,4 +111,35 @@ row(R["K63-UI-062"], async (page) => {
     await expect(dialog(p), status).toBeVisible();
     await p.close();
   }
+});
+
+// 決める人の答え answer=db67f3cde899 ①：押した人に見えない子は件数の 1 件だけ（id の無い明細）。小窓は文として出し、リンクにしない
+row(R["K63-UI-063"], async (page) => {
+  const HIDDEN = "ほかに、あなたに見えない子が 2 件あります";
+  const m = await mockApi(page, executedBand);
+  m.on.complete = () => ({
+    status: 422,
+    body: {
+      error: "validation_failed",
+      code: "E-VAL-024",
+      message: `${MSG.children}。先に子を完了にしてください`,
+      details: [
+        { field: "children", message: "EG-134 宛名を確かめる", id: CHILD },
+        { field: "children", message: HIDDEN },
+      ],
+    },
+  });
+  await openTicket(page);
+  await openComplete(page);
+  await page.getByRole("checkbox", { name: "請求書を作る" }).check();
+  await page.getByRole("checkbox", { name: "先方に送る" }).check();
+  await confirmBox(page).check();
+  await page.getByRole("button", { name: "確かめて完了にする" }).click();
+  await expect(dialog(page).getByText(HIDDEN)).toBeVisible();
+  await expect(dialog(page).getByRole("link", { name: /EG-134 宛名を確かめる/ })).toHaveAttribute(
+    "href",
+    new RegExp(`/tickets/${CHILD}$`),
+  );
+  await expect(dialog(page).getByRole("link", { name: /見えない子/ })).toHaveCount(0);
+  await expect(dialog(page).getByRole("link")).toHaveCount(1); // リンクは id つきの 1 件だけ
 });
