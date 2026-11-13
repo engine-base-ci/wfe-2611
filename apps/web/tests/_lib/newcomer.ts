@@ -26,9 +26,19 @@ export interface Newcomer {
   token: string;
 }
 
-/** 登録の画面から入り、届いたメールのリンクを開き、「続ける」で使い始めの画面（/tickets）に入った人 */
-export async function newcomer(page: Page, box: Mailbox, tag: string): Promise<Newcomer> {
-  const w = { email: uniqEmail(), name: `中間2 ${tag}`, company: `中間テスト 2 の会社 ${tag} ${uniq()}` };
+/** 登録の画面から入り、届いたメールのリンクを開き、「続ける」で使い始めの画面（/tickets）に入った人。
+ *  名前と会社は、呼ぶ試験が `who` で決められる（決めなければ K-58 の形「中間2 <tag>」のまま・K-64 で足した） */
+export async function newcomer(
+  page: Page,
+  box: Mailbox,
+  tag: string,
+  who: { name?: string; company?: string } = {},
+): Promise<Newcomer> {
+  const w = {
+    email: uniqEmail(),
+    name: who.name ?? `中間2 ${tag}`,
+    company: `${who.company ?? `中間テスト 2 の会社 ${tag}`} ${uniq()}`,
+  };
   await page.goto("/signup");
   await page.getByLabel("メール", { exact: true }).fill(w.email);
   await page.getByLabel("名前", { exact: true }).fill(w.name);
