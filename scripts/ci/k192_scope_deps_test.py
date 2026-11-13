@@ -93,5 +93,60 @@ class DepsTest(unittest.TestCase):
         self.assertIn("K-5", ci_scope.history_ids(str(self.r.dir), "HEAD"))
 
 
+    def test_K192_CS_007_test_only_commit_is_done(self) -> None:
+        # 試験だけのチケット（中間テストなど）：件名がその番号で始まり、試験のファイルだけを変えたコミットでも、そろった（コミットの種類の語では決めない）
+        self.qa()
+        self.r.commit("K-0 docs: 中間の試験のチケット")
+        write(self.r.dir, "apps/x/test/skeleton.test.ts", "// K-5 の試験\n")
+        git(self.r.dir, "add", "-A")
+        git(self.r.dir, "commit", "-q", "-m", "K-5 test: 中間テストを切る")
+        p = self.plan_k1()
+        self.assertEqual(p["integration"], ["K-9"])
+        self.assertIn(FLOW, p["unit_files"])
+
+    def test_K192_CS_008_japanese_named_docs_only_is_not_done(self) -> None:
+        # 日本語の名前の文書だけを変えたコミット：名前を引用の形（"\346…"）で読むと文書に見えず、実装に数えてしまう。-z で読む
+        self.qa()
+        self.r.commit("K-0 docs: 中間の試験のチケット")
+        write(self.r.dir, "01_hearing/決定ログ 進行中.md", "決めたこと\n")
+        git(self.r.dir, "add", "-A")
+        git(self.r.dir, "commit", "-q", "-m", "K-5 docs: 決定ログに足す")
+        p = self.plan_k1()
+        self.assertEqual(p["integration"], [])
+        self.assertEqual(ci_scope.impl_ids(str(self.r.dir), "HEAD", {"K-5"}), set())
+
+    def parent(self, done: list[str]) -> dict:
+        """K-5 は自分のコミットを持たない親。子は K-6・K-7（頭の欄 parent が K-5）。done の子だけ実装のコミットを置く"""
+        self.qa()
+        write(self.r.dir, "11_tickets/K-6.md", ticket("K-6", ["x"], parent="K-5"))
+        write(self.r.dir, "11_tickets/K-7.md", ticket("K-7", ["x"], parent="K-5"))
+        self.r.commit("K-0 docs: 親と子のチケット")
+        for i, k in enumerate(done):
+            self.r.commit(f"{k} feat: 子の実装", apps__x__src__main_ts=f"export const x = {20 + i};\n")
+        return self.plan_k1()
+
+    def test_K192_CS_009_parent_done_when_all_children_done(self) -> None:
+        p = self.parent(["K-6", "K-7"])
+        self.assertEqual(p["integration"], ["K-9"])
+        self.assertIn(FLOW, p["unit_files"])
+
+    def test_K192_CS_010_parent_not_done_until_last_child(self) -> None:
+        p = self.parent(["K-6"])
+        self.assertEqual(p["integration"], [])
+        self.assertEqual(p["unit_files"], [OWN])
+
+    def test_K192_CS_011_childless_ticket_needs_own_commit(self) -> None:
+        # 子が 1 つも無いチケットは自分のコミットで数える（子が無いことを「全部そろった」と読まない）。孫まで分けた親は孫が全部そろってから
+        self.qa()
+        write(self.r.dir, "11_tickets/K-6.md", ticket("K-6", ["x"], parent="K-5"))
+        write(self.r.dir, "11_tickets/K-7.md", ticket("K-7", ["x"], parent="K-6"))   # 孫
+        self.r.commit("K-0 docs: 親・子・孫のチケット")
+        p = self.plan_k1()
+        self.assertEqual(p["integration"], [], "子 K-6 は自分のコミットも、そろった孫も無い")
+        self.r.commit("K-7 feat: 孫の実装", apps__x__src__main_ts="export const x = 30;\n")
+        p = self.plan_k1()
+        self.assertEqual(p["integration"], ["K-9"], "孫がそろえば子がそろい、子がそろえば親がそろう")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
