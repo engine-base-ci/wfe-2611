@@ -1,8 +1,9 @@
-// K-189「PC が仕事を受け取る口：前の片付けが失敗しても、会話などの仕事は渡し、承認の後の実行だけ渡さない」の単体の試験（口・本物の DB・本物の PC の印）。
+// K-189「PC が仕事を受け取る口：前の片付けが失敗した回は、会話などの仕事は渡し、承認の後の実行は 1 つも渡さない」の単体の試験（口・本物の DB・本物の PC の印）。
 //   名前の頭の行 ID（K189-API-…）は 11_tickets/K-189.md の表の行に 1 対 1 で結ぶ。決める人の答え answer=b01eda354e6c（2026-11-13）③。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。土台・道具・決めた文は ./approve-complete.harness.ts。
-// 片付けの失敗は、K-164 の片付けの関数 app.ticket_execute_expire(uuid) を、この試験の中だけ例外に作り替えて起こす（形は元のまま・中身だけ。終わったら元の定義に戻す。K63-API-085 と同じやり方）。
-//   仕事を取る口が片付けを飛ばしても、渡す側（app.bridge_take_job）が自分で「渡してはいけない承認の後の実行」を外すこと（守りの 2 層目）を見る。
+// 片付けの失敗は、K-164 の関数を、この試験の中だけ例外に作り替えて起こす（形は元のまま・中身だけ。終わったら元の定義に戻す。K-164 の K-63 の API-085 と同じやり方）：
+//   片付けそのもの app.ticket_execute_expire(uuid) と、片付けが中で呼ぶ判定 app.ticket_execute_stop_reason(uuid)（1 件のおかしい仕事で判定が例外になる形）。
+//   片付けが失敗した回は、渡す側（app.bridge_take_job の第 2 引数 p_hold_execute = true）が承認の後の実行を止める理由の有無を見ずに 1 つも選ばない（判定の関数を呼ばない）ことを見る。
 import { describe, expect, it } from "vitest";
 import {
   setupApproveComplete,
@@ -30,23 +31,26 @@ import {
 setupApproveComplete();
 
 const EXPIRE = "app.ticket_execute_expire(uuid)";
-/** body の間だけ、PC が取りに来る前の片付け（K-164 の ②）を例外にする。終わったら元の定義に戻す */
-const expireBroken = async <R>(body: () => Promise<R>): Promise<R> => {
-  const d = await one<{ def: string | null }>("select pg_get_functiondef(to_regprocedure($1)) as def", [EXPIRE]);
-  expect(d.def, `${EXPIRE} が無い（K-164 の migration で作る）`).toBeTruthy();
-  const broken = d
+const STOP_REASON = "app.ticket_execute_stop_reason(uuid)";
+/** body の間だけ、K-164 の関数 sig を例外にする。終わったら元の定義に戻す */
+const broken = async <R>(sig: string, body: () => Promise<R>): Promise<R> => {
+  const d = await one<{ def: string | null }>("select pg_get_functiondef(to_regprocedure($1)) as def", [sig]);
+  expect(d.def, `${sig} が無い（K-164 の migration で作る）`).toBeTruthy();
+  const raising = d
     .def!.replace(/\n LANGUAGE \w+/, "\n LANGUAGE plpgsql")
     .replace(
       /AS \$(\w*)\$[\s\S]*\$\1\$\s*$/,
       () => "AS $k189$ begin raise exception 'K189 の試験で片付けを壊した'; end $k189$",
     );
-  await f.admin.query(broken);
+  await f.admin.query(raising);
   try {
     return await body();
   } finally {
     await f.admin.query(d.def!);
   }
 };
+/** PC が取りに来る前の片付け（K-164 の ②）を丸ごと例外にする */
+const expireBroken = <R>(body: () => Promise<R>): Promise<R> => broken(EXPIRE, body);
 /** 会話の仕事を 1 件、その人に積む（K-62 の試験 delegate-bridge.test.ts の chatTaken と同じ形） */
 const chatJob = async (tm: Team, prompt = "今月の売上は？") => {
   const conv = (
@@ -99,12 +103,16 @@ describe("K-189 PC が仕事を受け取る口：前の片付けが失敗した�
     expect((await runsOf(t.id, "make"))[0]!.status_id).toBe("running");
   });
 
-  it("K189-API-002 失敗 × 片付けが例外 × 止める理由の無い承認の後の実行（承認から 24 時間以内・任せた人が使える・チケットがある）：今までどおり渡す", async () => {
+  it("K189-API-002 失敗 × 片付けが例外 × 止める理由の無い承認の後の実行（承認から 24 時間以内・任せた人が使える・チケットがある）：片付けが失敗した回は渡さない。仕事と実行の記録は待ったまま・チケットは実行中の段のまま。片付けが直った次の取りで渡る", async () => {
     const t = await ticket();
     const a = await approved(t);
     await expireBroken(async () => {
-      expect(await takeAll(a)).toEqual([a.execJobId]);
+      expect(await takeAll(a)).toEqual([]);
+      expect((await jobOf(a.execJobId))["state_id"]).toBe("queued");
+      expect(await execStatus(t.id)).toBe("queued");
+      expect(await stageKeyOf(t.id)).toBe("running");
     });
+    expect(await takeAll(a)).toEqual([a.execJobId]);
     expect((await jobOf(a.execJobId))["state_id"]).toBe("running");
     expect(await execStatus(t.id)).toBe("running");
   });
@@ -131,7 +139,7 @@ describe("K-189 PC が仕事を受け取る口：前の片付けが失敗した�
     expect(await stageKeyOf(t.id)).toBe("doing");
   });
 
-  it("K189-API-004 失敗 × 片付けが例外 × 承認から 24 時間を過ぎた承認の後の実行：渡さない。仕事は待ったまま・聞き直しの行は作らない。片付けが直った次の取りで止まり、聞き直しの承認待ちが 1 つできる", async () => {
+  it("K189-API-004 失敗 × 片付けが失敗している間に承認から 24 時間を過ぎた承認の後の実行：渡さない。仕事は待ったまま・聞き直しの行は作らない（片付けが失敗し続ける間は待つ）。片付けが直った次の取りで止まり、聞き直しの承認待ちが 1 つできる", async () => {
     const t = await ticket();
     const a = await approved(t);
     await over24h(a.approvalId);
@@ -176,23 +184,35 @@ describe("K-189 PC が仕事を受け取る口：前の片付けが失敗した�
     expect((await jobOf(chat))["state_id"]).toBe("running");
   });
 
-  it("K189-API-007 守り × 片付けを通らずに仕事を渡す関数（app.bridge_take_job）を直に呼ぶ × 任せた人が直せなくなった承認の後の実行：返さない・仕事は待ったまま（守りの 2 層目。24 時間は K63-API-011）", async () => {
+  it("K189-API-007 守り × 渡す関数を直に呼ぶ（app.bridge_take_job の第 2 引数 p_hold_execute = true・片付けに失敗した回の呼び方）× 止める理由の無い承認の後の実行（先に積んだ）と会話の仕事：会話の仕事を返し、実行は返さない・待ったまま。第 2 引数なしの呼び方は今までどおり残る", async () => {
     const tm = await team("K189-007 の人");
     const t = await ticket();
     const a = await approved(t, { by: tm });
-    await toView(tm.by.id);
+    const chat = await chatJob(tm);
     // 直に呼んだ分は後に残さない（1 つのトランザクションで呼んで戻す）
     const cl = await f.pool.connect();
     try {
       await cl.query("begin");
-      const r = await cl.query<{ job_id: string | null }>("select job_id from app.bridge_take_job($1)", [tm.pc.sid]);
-      expect(r.rows.map((x) => x.job_id)).not.toContain(a.execJobId);
+      const held = await cl.query<{ job_id: string | null }>("select job_id from app.bridge_take_job($1, true)", [
+        tm.pc.sid,
+      ]);
+      expect(held.rows.map((x) => x.job_id)).toEqual([chat]);
+      const again = await cl.query<{ job_id: string | null }>("select job_id from app.bridge_take_job($1, true)", [
+        tm.pc.sid,
+      ]);
+      expect(again.rows.map((x) => x.job_id)).toEqual([]);
+      // 第 2 引数なし（片付けが通った回の呼び方）は、今までどおり止める理由の無い実行を返す
+      const plain = await cl.query<{ job_id: string | null }>("select job_id from app.bridge_take_job($1)", [
+        tm.pc.sid,
+      ]);
+      expect(plain.rows.map((x) => x.job_id)).toEqual([a.execJobId]);
     } finally {
       await cl.query("rollback");
       cl.release();
     }
     expect((await jobOf(a.execJobId))["state_id"]).toBe("queued");
     expect(await execStatus(t.id)).toBe("queued");
+    expect((await jobOf(chat))["state_id"]).toBe("queued");
   });
 
   it("K189-API-008 組み合わせ × 片付けが通る（いつもの形）× 任せた人が直せなくなった承認の後の実行と会話の仕事 × PC が取りに来る：実行は渡さず止まった（理由・作業中・やり取りの止まった 1 行は 1 つだけ）。会話は渡る", async () => {
@@ -209,7 +229,24 @@ describe("K-189 PC が仕事を受け取る口：前の片付けが失敗した�
     expect(await execStatus(t.id)).toBe("stopped");
     expect(await stageKeyOf(t.id)).toBe("doing");
     const added = (await messagesOf(t.id)).slice(lines);
-    expect(added).toHaveLength(1); // 片付けと 2 層目の守りが重なっても、止まった 1 行は 1 つ
+    expect(added).toHaveLength(1); // 片付けが通った回は今までどおり：止まった 1 行は 1 つ
     expect(added[0]!.body).toContain("直せなくなったので");
+  });
+
+  it("K189-API-009 失敗 × 片付けが中で呼ぶ判定（app.ticket_execute_stop_reason）が例外になる（1 件のおかしい仕事）× 承認の後の実行（先に積んだ）と会話の仕事が待っている：取る口は 2xx。会話は渡り、実行は渡らず待ったまま（渡す側は判定の関数に頼らない）。判定が直った次の取りで実行が渡る", async () => {
+    const tm = await team("K189-009 の人");
+    const t = await ticket();
+    const a = await approved(t, { by: tm });
+    const chat = await chatJob(tm);
+    await broken(STOP_REASON, async () => {
+      const got: (string | null)[] = [];
+      for (let i = 0; i < 2; i++) got.push((await take(tm.pc))?.id ?? null);
+      expect(got).toEqual([chat, null]);
+      expect((await jobOf(a.execJobId))["state_id"]).toBe("queued");
+      expect(await execStatus(t.id)).toBe("queued");
+      expect(await stageKeyOf(t.id)).toBe("running");
+    });
+    expect(await takeAll(tm)).toEqual([a.execJobId]);
+    expect(await execStatus(t.id)).toBe("running");
   });
 });

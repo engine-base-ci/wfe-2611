@@ -345,7 +345,8 @@ describe("K-63 承認して完了する：積む仕事の中身（口・本物�
 
 // 決める人の答え answer=b01eda354e6c（2026-11-13）①：承認の後の実行が終わった・止まった・24 時間で聞き直しになったら、
 //   チケットの「AI に任せている」印（tickets.delegated_to_clone）を外す。もう一度任せたいときは人が改めて「AI に任せる」を押す。
-//   作る段（承認の前）と、承認待ち・実行待ち・実行中の間は今までどおり印を変えない（下ろすのは K-62 の K62-API-080 の 3 か所のまま）
+//   決める人の答え answer=5f6abe0aec7b（2026-11-13）：印を外した後でも、人が承認・差し戻しをして AI がまた動くなら印を付け直す。はじめから止まった形で積むときは外す。
+//   作る段（承認の前）と、承認待ち・実行待ち・実行中の間は今までどおり印を変えない（作る段で下ろすのは K-62 の API-080 の 3 か所のまま）
 describe("K-63 承認して完了する：実行の結末と「AI に任せている」印（口・本物の DB）", () => {
   const flagOf = async (ticketId: string) =>
     (await one<{ v: boolean }>("select delegated_to_clone as v from tickets where id = $1", [ticketId])).v;
@@ -501,5 +502,56 @@ describe("K-63 承認して完了する：実行の結末と「AI に任せて�
     const d = await delegated(u);
     expect((await giveBack(boss, d.approvalId, "宛先を直してください")).status).toBe(201);
     expect(await flagOf(u.id)).toBe(true);
+  });
+
+  it("K63-API-092 承認待ち・任せた人がチケットを直せなくなった × 差し戻す × 任せている印：作り直しははじめから止まった形で積まれ、印は false・チケットは作業中・can.delegate は true（作る段が止まったら印を下ろす・K-62 の決まりと同じ向き）", async () => {
+    const lostBy = await team("印を下ろす：差し戻しの前に直せなくなった人");
+    const t = await ticket();
+    const d = await delegated(t, { by: lostBy });
+    await toView(lostBy.by.id);
+    expect(await flagOf(t.id)).toBe(true);
+    expect((await giveBack(boss, d.approvalId, "宛先を直してください")).status).toBe(201);
+    expect((await runsOf(t.id, "make")).at(-1)!.status_id).toBe("stopped");
+    expect(await flagOf(t.id)).toBe(false);
+    expect(await stageKeyOf(t.id)).toBe("doing");
+    expect(await canDelegate(boss, t.id)).toBe(true);
+  });
+
+  /** 承認の後の実行待ちを 24 時間の聞き直しにして（印は外れる）、聞き直しの承認待ちの id を返す */
+  const reasked = async () => {
+    const t = await ticket();
+    const a = await approved(t);
+    await f.admin.query("update approvals set decided_at = now() - interval '24 hours 1 minute' where id = $1", [
+      a.approvalId,
+    ]);
+    expect((await detail(boss, a.approvalId)).status).toBe(200); // 読む前の片付けで聞き直しになる
+    expect(await flagOf(t.id)).toBe(false);
+    const again = await one<{ id: string }>(
+      "select id from approvals where ticket_id = $1 and decision is null and withdrawn_at is null and deleted_at is null",
+      [t.id],
+    );
+    expect(again.id).not.toBe(a.approvalId);
+    return { t, a, againId: again.id };
+  };
+
+  it("K63-API-093 24 時間の聞き直し（印は外れている）× 聞き直しを承認する：実行の仕事がもう一度積まれ、印は true に付け直る・チケットは実行中（AI がまた動くなら付け直す・決める人の答え answer=5f6abe0aec7b）", async () => {
+    const { t, a, againId } = await reasked();
+    expect((await approve(boss, againId)).status).toBe(201);
+    const last = (await runsOf(t.id, "execute")).at(-1)!;
+    expect(last.id).not.toBe(a.execRunId);
+    expect(last.status_id).toBe("queued");
+    expect(await flagOf(t.id)).toBe(true);
+    expect(await stageKeyOf(t.id)).toBe("running");
+  });
+
+  it("K63-API-094 24 時間の聞き直し（印は外れている）× 聞き直しを差し戻す：作り直しの仕事が積まれ、印は true に付け直る・チケットは実行中（決める人の答え answer=5f6abe0aec7b）", async () => {
+    const { t, againId } = await reasked();
+    const makes = (await runsOf(t.id, "make")).length;
+    expect((await giveBack(boss, againId, "宛先を直してください")).status).toBe(201);
+    const runs = await runsOf(t.id, "make");
+    expect(runs).toHaveLength(makes + 1);
+    expect(runs.at(-1)!.status_id).toBe("queued");
+    expect(await flagOf(t.id)).toBe(true);
+    expect(await stageKeyOf(t.id)).toBe("running");
   });
 });
