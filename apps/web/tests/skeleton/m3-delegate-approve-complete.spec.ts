@@ -37,6 +37,9 @@ import type { TestPc } from "../_lib/test-pc";
 const box = new Mailbox();
 test.beforeAll(() => box.open());
 test.afterAll(() => box.close());
+// 1 本の上限：手元（2026-11-13・自分で立てた口と画面）で 1 本 10〜35 秒。登録（画面とメール）と、3 秒ごとの読み直しを待つ切り替わりが 1 本に 8〜10 回ある。
+//   CI の台は VM が同時に走るので、設定の 60 秒ではなく 120 秒（手元の最大の 3 倍を切り上げ）。1 つの確かめの待ちは設定の 15 秒のまま
+test.describe.configure({ timeout: 120_000 });
 test.beforeEach(async ({ context }) => {
   await context.clearCookies();
   await ownIp(context, 64);
@@ -191,8 +194,12 @@ async function completeAll(page: Page, r: Ready): Promise<void> {
   expect(await ticketState(r.t)).toMatchObject({ stage: "done", completed_by: r.me.memberId });
   expect(await todoNow(r.t), "実施事項は全部済みの印の版になる").toBe("- [x] 見積を作る\n- [x] 先方に送る");
   expect(await delegatedMark(r.t), "完了したチケットに「AI に任せている」印は残らない").toBe(false);
-  expect(await r.w.take({ idle: true }), "閉じたチケットの仕事は PC に残らない").toBeNull();
-  expect((await runsOf(r.t)).every((x) => ["done", "stopped", "cancelled"].includes(x.job_state))).toBe(true);
+  // 先に仕事の状態を見る（取る口の「何も動かしていない」は取り残しを片付けるので、後から見ると片付けが閉じた物まで緑になる）
+  expect(
+    (await runsOf(r.t)).map((x) => x.job_state).filter((st) => !["done", "stopped", "cancelled"].includes(st)),
+    "完了した時点で、終わっていない仕事は無い",
+  ).toEqual([]);
+  expect(await r.w.take({ idle: true }), "閉じたチケットの仕事は PC に渡らない").toBeNull();
 }
 
 test("K64-M3-01 正常：任せる → PC が作って終える → 承認待ちの画面の行から帯へ → 承認して送る → 同じ PC が同じ続きで実行して終える → 完了にする。記録が 1 本につながり、チケットが閉じる", async ({
@@ -348,9 +355,10 @@ test("K64-M3-03 承認から 24 時間：PC が閉じたまま承認する → �
   expect(await r.pc.beat(), "PC が起きる").toBeLessThan(300);
   expect(await r.w.take(), "古い承認の実行は渡さない（D-128.98）").toBeNull();
   expect(await delegatedMark(r.t), "聞き直しになったら印が外れる").toBe(false);
-  await page.reload();
-  await expect(execBand(page)).toContainText(MSG.waitingMe);
+  // 再読み込みしない：開いたままの画面が、次の読み直しで聞き直しの帯に替わる（実行待ちの文のまま残らない）
+  await expect(execBand(page), "開いたままの画面が自分で聞き直しに替わる").toContainText(MSG.waitingMe);
   await expect(execBand(page), "聞き直しの訳が帯に出る").toContainText(MSG.note24h);
+  await expect(execBand(page).getByText(MSG.pcClosed), "古い実行待ちの文は消える").toHaveCount(0);
   const now = await approvalsOf(r.t);
   expect(now).toHaveLength(2);
   expect(now[0], "前の承認は変えない（取り消せない扱いのまま）").toMatchObject({
