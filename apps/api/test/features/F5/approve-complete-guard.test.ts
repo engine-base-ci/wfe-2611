@@ -501,4 +501,26 @@ describe("K-63 承認して完了する：積む仕事の中身（口・本物�
     await call(manager);
     expect(await count()).toBe(after);
   });
+
+  it("K63-API-095 作業中・終わっていない子がある × 完了にする × 明細：422・E-VAL-024 の明細（欄 children）の各件に、子のチケットの id（uuid）と message「番号 題名」が入る（画面が /tickets/<id> のリンクを作れる）。完了の子・消した子は明細に出ない・親は作業中のまま", async () => {
+    const parent = await ticket();
+    const a = await ticket({ parent: parent.id, title: "宛名を確かめる", stage: "doing", todo: null });
+    const b = await ticket({ parent: parent.id, title: "切手を買う", stage: "todo", todo: null });
+    const doneChild = await ticket({ parent: parent.id, title: "もう終わった子", stage: "done", todo: null });
+    const goneChild = await ticket({ parent: parent.id, title: "消した子", stage: "doing", todo: null });
+    await f.admin.query("update tickets set deleted_at = now() where id = $1", [goneChild.id]);
+    const r = await complete(boss, parent.id, await completeBody(parent));
+    expect(r.status, await r.clone().text()).toBe(422);
+    const j = await json(r);
+    expect(JSON.stringify(j)).toContain("E-VAL-024");
+    const kids = ((j["details"] as Record<string, unknown>[] | undefined) ?? []).filter(
+      (x) => x["field"] === "children",
+    );
+    const byId = new Map(kids.map((x) => [String(x["id"]), x["message"]]));
+    expect([...byId.keys()].sort()).toEqual([a.id, b.id].sort());
+    expect(byId.get(a.id)).toBe(`${a.number} 宛名を確かめる`);
+    expect(byId.get(b.id)).toBe(`${b.number} 切手を買う`);
+    expect(byId.has(doneChild.id)).toBe(false);
+    expect(await stageKeyOf(parent.id)).toBe("doing");
+  });
 });
