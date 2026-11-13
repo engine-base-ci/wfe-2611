@@ -36,6 +36,16 @@ import {
   snapshot,
   auth,
   req,
+  STOP_24H,
+  STOP_GONE,
+  approve,
+  giveBack,
+  delegated,
+  detail,
+  take,
+  finish,
+  runsOf,
+  openApprovals,
 } from "./approve-complete.harness.js";
 
 setupApproveComplete();
@@ -330,5 +340,166 @@ describe("K-63 承認して完了する：積む仕事の中身（口・本物�
     expect(canOf(after)).toBe(false);
     expect(after["completed"]).toMatchObject({ by: "高本" });
     expect((after["completed"] as Record<string, unknown>)["at"]).toBeTruthy();
+  });
+});
+
+// 決める人の答え answer=b01eda354e6c（2026-11-13）①：承認の後の実行が終わった・止まった・24 時間で聞き直しになったら、
+//   チケットの「AI に任せている」印（tickets.delegated_to_clone）を外す。もう一度任せたいときは人が改めて「AI に任せる」を押す。
+//   作る段（承認の前）と、承認待ち・実行待ち・実行中の間は今までどおり印を変えない（下ろすのは K-62 の K62-API-080 の 3 か所のまま）
+describe("K-63 承認して完了する：実行の結末と「AI に任せている」印（口・本物の DB）", () => {
+  const flagOf = async (ticketId: string) =>
+    (await one<{ v: boolean }>("select delegated_to_clone as v from tickets where id = $1", [ticketId])).v;
+  /** チケットの詳細（getTicket）の can.delegate＝「AI に任せる」を押せるか */
+  const canDelegate = async (p: Person, ticketId: string) => {
+    const r = await req("GET", `/tickets/${ticketId}`, { headers: auth(p) });
+    expect(r.status, await r.clone().text()).toBe(200);
+    return (((await json(r)).data as Record<string, unknown>)["can"] as Record<string, unknown>)["delegate"];
+  };
+  const toView = (memberId: string) =>
+    f.admin.query("update permissions set ability_id = 'view' where grantee_member_id = $1", [memberId]);
+
+  it("K63-API-086 承認の後の実行が中身のある結果で終わった × 任せている印：実行中は true・終わったら tickets.delegated_to_clone が false。can.delegate は true に戻り、もう一度「AI に任せる」を押すと 201 で印が true に戻る（決める人の答え answer=b01eda354e6c）", async () => {
+    const t = await ticket();
+    const a = await approved(t);
+    expect((await take(a.pc))?.id).toBe(a.execJobId);
+    expect(await flagOf(t.id)).toBe(true);
+    await finish(a.pc, a.execJobId, {
+      state: "done",
+      result: "送りました（宛先：先方の経理）",
+      agent_session_id: a.agentSession,
+    });
+    expect((await runsOf(t.id, "execute"))[0]!.status_id).toBe("done");
+    expect(await flagOf(t.id)).toBe(false);
+    expect(await canDelegate(boss, t.id)).toBe(true);
+    // 人が改めて任せる：通り、印が立ち直る
+    const r = await req("POST", `/tickets/${t.id}/delegate`, { body: {}, headers: auth(a.by) });
+    expect(r.status, await r.clone().text()).toBe(201);
+    expect(await flagOf(t.id)).toBe(true);
+    expect(await stageKeyOf(t.id)).toBe("running");
+  });
+
+  it("K63-API-087 承認の後の実行が止まった（空の結果・PC が止まったと返す・PC でやめた・PC が落ちてつながり直した）× 任せている印：どれも false になり、チケットは作業中・can.delegate は true", async () => {
+    type Approved = Awaited<ReturnType<typeof approved>>;
+    const ends: [string, (a: Approved) => Promise<unknown>, string][] = [
+      [
+        "空の結果",
+        (a) => finish(a.pc, a.execJobId, { state: "done", result: "   ", agent_session_id: a.agentSession }),
+        "stopped",
+      ],
+      [
+        "PC が止まったと返す",
+        (a) =>
+          finish(a.pc, a.execJobId, {
+            state: "stopped",
+            reason: "Claude Code の使える量の上限に当たったので止まりました。18:00 に戻ります",
+            agent_session_id: a.agentSession,
+          }),
+        "stopped",
+      ],
+      ["PC でやめた", (a) => finish(a.pc, a.execJobId, { state: "cancelled" }), "cancelled"],
+      ["PC が落ちてつながり直した", (a) => take(a.pc, { idle: true }), "stopped"],
+    ];
+    for (const [name, end, status] of ends) {
+      const t = await ticket();
+      const a = await approved(t);
+      expect((await take(a.pc))?.id, name).toBe(a.execJobId);
+      expect(await flagOf(t.id), `${name}：実行中は true`).toBe(true);
+      await end(a);
+      expect((await runsOf(t.id, "execute"))[0]!.status_id, name).toBe(status);
+      expect(await flagOf(t.id), `${name}：止まったら false`).toBe(false);
+      expect(await stageKeyOf(t.id), name).toBe("doing");
+      expect(await canDelegate(boss, t.id), name).toBe(true);
+    }
+  });
+
+  it("K63-API-088 承認の後の実行待ちが片付けで止まった（任せた人が直せなくなった・チケットが消された）・任せた人が止められた × 任せている印：どれも false になる。消されていないチケットは作業中で can.delegate は true", async () => {
+    // 任せた人が直せなくなった：読んだときの片付けで止まる
+    const lostBy = await team("印を下ろす：直せなくなった人");
+    const lost = await ticket();
+    const l = await approved(lost, { by: lostBy });
+    await toView(lostBy.by.id);
+    expect(await flagOf(lost.id)).toBe(true);
+    expect(await canDelegate(boss, lost.id)).toBe(true); // 読む前の片付けで止まり、その答えで押せる
+    expect((await jobOf(l.execJobId))["state_id"]).toBe("stopped");
+    expect(await flagOf(lost.id)).toBe(false);
+    expect(await stageKeyOf(lost.id)).toBe("doing");
+    // チケットが消された：PC が取りに来たときの片付けで止まる
+    const gone = await ticket();
+    const g = await approved(gone);
+    await f.admin.query("update tickets set deleted_at = now(), deleted_by = $2 where id = $1", [gone.id, boss.id]);
+    expect((await take(g.pc))?.id).not.toBe(g.execJobId);
+    expect(String((await jobOf(g.execJobId))["stopped_reason"])).toContain(STOP_GONE);
+    expect(await flagOf(gone.id)).toBe(false);
+    // 任せた人が止められた：止めた時点で仕事が止まる（K-164 の app.on_member_stopped）
+    const susBy = await team("印を下ろす：止められた人");
+    const sus = await ticket();
+    const s = await approved(sus, { by: susBy });
+    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [
+      susBy.by.id,
+      boss.id,
+    ]);
+    expect((await jobOf(s.execJobId))["state_id"]).toBe("stopped");
+    expect(await flagOf(sus.id)).toBe(false);
+    expect(await stageKeyOf(sus.id)).toBe("doing");
+    expect(await canDelegate(boss, sus.id)).toBe(true);
+  });
+
+  it("K63-API-089 承認から 24 時間を過ぎて聞き直しになった × 任せている印：false になる。チケットは承認待ち・聞き直しの承認待ちが 1 つ・can.delegate は false（承認待ちの間は任せられない）", async () => {
+    const t = await ticket();
+    const a = await approved(t);
+    await f.admin.query("update approvals set decided_at = now() - interval '24 hours 1 minute' where id = $1", [
+      a.approvalId,
+    ]);
+    expect(await flagOf(t.id)).toBe(true);
+    expect((await detail(boss, a.approvalId)).status).toBe(200); // 読む前の片付けで聞き直しになる
+    expect(await jobOf(a.execJobId)).toMatchObject({ state_id: "stopped", stopped_reason: STOP_24H });
+    expect(await flagOf(t.id)).toBe(false);
+    expect(await stageKeyOf(t.id)).toBe("awaiting_approval");
+    expect(await openApprovals(t.id)).toBe(1);
+    expect(await canDelegate(boss, t.id)).toBe(false);
+  });
+
+  it("K63-API-090 承認した時点で任せた人が使えない（直せなくなった・PC をつないでいない）× 任せている印：実行ははじめから止まった形で積まれ、印は false・チケットは作業中・can.delegate は true", async () => {
+    const lostBy = await team("印を下ろす：承認の前に直せなくなった人");
+    const noPc = await f.person(T.tenantId, T.rootScope, { name: "印を下ろす：PC の無い人", ticketAbility: "edit" });
+    const cases: [string, Parameters<typeof delegated>[1], () => Promise<unknown>][] = [
+      ["直せなくなった", { by: lostBy }, () => toView(lostBy.by.id)],
+      ["PC をつないでいない", { by: { by: noPc, pc: { token: "", sid: "" } } }, () => Promise.resolve()],
+    ];
+    for (const [name, o, spoil] of cases) {
+      const t = await ticket();
+      const d = await delegated(t, o);
+      await spoil();
+      expect(await flagOf(t.id), `${name}：承認待ちの間は true`).toBe(true);
+      expect((await approve(boss, d.approvalId)).status, name).toBe(201);
+      expect((await runsOf(t.id, "execute"))[0]!.status_id, name).toBe("stopped");
+      expect(await flagOf(t.id), `${name}：はじめから止まったら false`).toBe(false);
+      expect(await stageKeyOf(t.id), name).toBe("doing");
+      expect(await canDelegate(boss, t.id), name).toBe(true);
+    }
+  });
+
+  it("K63-API-091 印を変えない所 × 作る段が終わって承認待ち・承認した直後（実行待ち）・PC が取った（実行中）・差し戻して作り直しの間：tickets.delegated_to_clone は true のまま", async () => {
+    // 本物の「AI に任せる」→ PC が作る段を中身のある結果で終える：承認待ちになり、印は true のまま（作る段の仕事の終わりでは下ろさない）
+    const tm = await team("印を変えない：作る段の人");
+    const made = await ticket();
+    const r = await req("POST", `/tickets/${made.id}/delegate`, { body: {}, headers: auth(tm.by) });
+    expect(r.status, await r.clone().text()).toBe(201);
+    const makeJob = String(((await json(r)).data as Record<string, unknown>)["job_id"]);
+    expect((await take(tm.pc))?.id).toBe(makeJob);
+    await finish(tm.pc, makeJob, { state: "done", result: "下書きができました" });
+    expect(await stageKeyOf(made.id)).toBe("awaiting_approval");
+    expect(await flagOf(made.id)).toBe(true);
+    // 承認した直後（実行待ち）・PC が取った（実行中）
+    const t = await ticket();
+    const a = await approved(t);
+    expect(await flagOf(t.id)).toBe(true);
+    expect((await take(a.pc))?.id).toBe(a.execJobId);
+    expect(await flagOf(t.id)).toBe(true);
+    // 差し戻して作り直しの仕事が積まれた（作る段に戻る）
+    const u = await ticket();
+    const d = await delegated(u);
+    expect((await giveBack(boss, d.approvalId, "宛先を直してください")).status).toBe(201);
+    expect(await flagOf(u.id)).toBe(true);
   });
 });
