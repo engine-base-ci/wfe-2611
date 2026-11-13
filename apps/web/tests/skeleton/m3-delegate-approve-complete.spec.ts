@@ -87,7 +87,8 @@ interface Ready {
 }
 /** 登録した人・つないだ PC・チケット 1 枚（K-58 の正常の筋の終わりと同じ形。画面でつなぐ・作る道は K-58 が持つ） */
 async function ready(page: Page, tag: string): Promise<Ready> {
-  const me = await newcomer(page, box, tag, { name: `中間3 ${tag}`, company: `中間テスト 3 の会社 ${tag}` });
+  // 人の名前は道具の形（「中間2 <tag>」）のまま使う。道具は K-54・K-58 の試験も読むので、このチケットでは変えない
+  const me = await newcomer(page, box, tag);
   const pc = await pairedPc(page, me.token, `中間3 の MacBook (${tag})`);
   pcs.push(pc);
   const title = `見積を送る 中間3 ${tag}`; // 題名・区画は口が表記を揃える（全角の括弧などは半角になる）ので、揃えても変わらない文にする
