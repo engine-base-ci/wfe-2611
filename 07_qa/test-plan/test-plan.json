@@ -1,7 +1,7 @@
 {
  "version": "v3",
  "project": "Kaname",
- "created_at": "2026-11-13",
+ "created_at": "2026-11-14",
  "skill": "test-verification",
  "_doc": "05_flow/build_testplan.py が上流（tickets・EARS・entities・foundation_gates・choke-points・stack）から機械生成。手で直さない",
  "source": [
@@ -431,7 +431,11 @@
   "D-136.5",
   "D-138.1",
   "D-138.2",
-  "D-139.1"
+  "D-139.1",
+  "D-140.1",
+  "D-140.2",
+  "D-140.3",
+  "D-140.4"
  ],
  "inputs": {
   "tickets": 218,
