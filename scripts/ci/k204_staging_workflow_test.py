@@ -14,7 +14,7 @@ import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WF = ROOT / ".github" / "workflows"
-NAMES = ["STAGING_BASE_URL", "STAGING_API_BASE", "STAGING_DATABASE_ADMIN_URL", "STAGING_RESEND_READ_KEY"]
+NAMES = ["STAGING_BASE_URL", "STAGING_API_BASE", "STAGING_DATABASE_READ_URL", "STAGING_RESEND_READ_KEY"]
 SPECS = "apps/e2e/staging/**/*.spec.ts"      # 統合テストの置き場（K-65 が作る物だけ）。前の通し apps/e2e/journeys は当てない
 HEALTH = r"scripts/ci/staging_health\.py"
 RUN = r"pnpm (-s )?e2e:staging\b"
@@ -84,7 +84,7 @@ class StagingWorkflow(unittest.TestCase):
         self.assertLess(health[0], run[0], "健康診断が先")
         h, r = steps()[health[0]], steps()[run[0]]
         cmd = str(h["run"])
-        for name in ("STAGING_DATABASE_ADMIN_URL", "STAGING_RESEND_READ_KEY"):
+        for name in ("STAGING_DATABASE_READ_URL", "STAGING_RESEND_READ_KEY"):
             self.assertRegex(cmd, rf"--need\s+{name}\b", f"{name} が空なら、当てる前に止まる")
         lines = [x.strip() for x in cmd.splitlines() if x.strip()]
         self.assertRegex(lines[0], r"^node scripts/ci/staging_db_migrations\.mjs > \S+$", "先に DB の migration の一覧を読む（落ちたら次の行へ進まない）")
@@ -164,6 +164,19 @@ class StagingWorkflow(unittest.TestCase):
     def test_K204_CI_014_main_only(self) -> None:
         cond = str(job().get("if", "")).replace("${{", "").replace("}}", "").strip()
         self.assertEqual(cond, "github.ref == 'refs/heads/main'", "枝から起こした回では、組ごと流れない（柵。枝で定義を書き換えれば外せるので壁ではない）")
+
+    def test_K204_CI_016_read_only_role_over_verified_tls(self) -> None:
+        self.assertNotIn("ADMIN", text(), "CI に DB の管理者の接続を渡さない（読むだけの役の接続だけ）")
+        reader = (ROOT / "scripts/ci/staging_db_migrations.mjs").read_text(encoding="utf-8")
+        self.assertIn("STAGING_DATABASE_READ_URL", reader, "DB を読む台本が読む名前は、secrets の名前と同じ")
+        self.assertNotIn("ADMIN", reader)
+        off = r"rejectUnauthorized\s*:\s*false|no-verify|sslmode=(disable|allow|prefer|require)\b|NODE_TLS_REJECT_UNAUTHORIZED"
+        for name, body in (("staging-e2e.yml", text()), ("staging_db_migrations.mjs", reader)):
+            self.assertIsNone(re.search(off, body), f"{name} に、TLS の確かめを外す・弱める書き方")
+        doc = (ROOT / "infra/STAGING.md").read_text(encoding="utf-8")
+        for need in ("create role kaname_ci_read", "grant select on table app.schema_migrations to kaname_ci_read", "sslmode=verify-full"):
+            self.assertIn(need, doc, f"手順書に「{need}」")
+        self.assertNotRegex(doc, r"password\s+'(?!ここに自分で作った値')[^']*'", "役を作る文の合言葉の所に、置き字のほかが書いてある")
 
     def test_K204_CI_015_nothing_prints_values(self) -> None:
         for s in steps():

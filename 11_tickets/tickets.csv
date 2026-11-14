@@ -1148,7 +1148,7 @@ K-201,staging の今を見る：最新の配り・休止していないか・mai
 - [ ] `kaname-api` に `RESEND_BASE_URL` という名前の設定が「ある／無い」を実装の担当に伝えた（値は伝えない）
 - [ ] 作業中の版（main 以外の枝）の配りを止めた（D-140.4）
 - [ ] GitHub のリポジトリが非公開（Private）であることと、Settings に「Environments」が出るか出ないかを、実装の担当に伝えた"
-K-202,CI から staging を指す設定の名前を GitHub に入れる,タスク,K-37,未着手,代表,2026-11-14,基盤・環境,"統合テスト（K-65）は、自分の Mac の上の使い捨ての VM から staging を指して流す。VM は 1 回ごとに捨てるので、住所と鍵は台には置けない。GitHub の「Actions の secrets」（暗号で預かり、流すときだけ VM に渡る）に名前で入れる。
+K-202,DB を読むだけの役を作り、CI から staging を指す設定の名前を GitHub に入れる,タスク,K-37,未着手,代表,2026-11-14,基盤・環境,"統合テスト（K-65）は、自分の Mac の上の使い捨ての VM から staging を指して流す。VM は 1 回ごとに捨てるので、住所と鍵は台には置けない。GitHub の「Actions の secrets」（暗号で預かり、流すときだけ VM に渡る）に名前で入れる。
 
 前の書き方（Mac の中のファイル ~/.config/act/kaname.secrets）は前の CI の形なので、やめる。","- [ ] GitHub の engine-base/kaname の Actions の secrets に、下の名前がそろっている（値は書かない）
 - [ ] K-204 の最初の 1 回で、健康診断の段が緑"
@@ -1160,7 +1160,7 @@ K-204,staging を指す統合テストの回（staging-e2e.yml）を作り、最
 
 今の CI の e2e の組（.github/workflows/v3-gate.yml の `e2e:`）は前の形のまま：has-ui の札の PR でだけ起き、`secrets.STAGING_BASE_URL` を読み、前の画面の試験（`pnpm e2e:web`）を流す。今の進め方（手で起こすチケットの CI）では 1 回も起きない。逆に、だれかが PR に札を付けると、前の画面の試験が staging に当たって試しのデータを書く。
 
-これを、**別の定義 1 つ**（`.github/workflows/staging-e2e.yml`・手で起こしたときだけ）に移す。ふだんのチケットの CI（v3-gate.yml）からは、staging を指す組を外す。こうすると、住所と鍵の名前が渡るのは staging の回の 2 つの段だけになり、ふだんの CI では「飛ばす」のではなく、その組がそもそも定義に無い。","- [ ] 下の 15 行（K204-CI-001〜015）が緑。持ち込んだ K175-CF-001（`scripts/ci/k175_flow_config_test.py`）も緑
+これを、**別の定義 1 つ**（`.github/workflows/staging-e2e.yml`・手で起こしたときだけ）に移す。ふだんのチケットの CI（v3-gate.yml）からは、staging を指す組を外す。こうすると、住所と鍵の名前が渡るのは staging の回の 2 つの段だけになり、ふだんの CI では「飛ばす」のではなく、その組がそもそも定義に無い。","- [ ] 下の 16 行（K204-CI-001〜016）が緑。持ち込んだ K-200 の 16 行（`scripts/ci/k200_staging_health_test.py`・名前と TLS の確かめを直した版）も緑。持ち込んだ K175-CF-001（`scripts/ci/k175_flow_config_test.py`）も緑
 - [ ] 作り手（`05_flow/build_testplan.py`）を直して作り直した（v3-gate.yml・staging-e2e.yml・test-plan は生成物。手で直さない）
 - [ ] 試験を CI から流す：G65 の命令の最後に `&& python3 scripts/ci/k204_staging_workflow_test.py` を足す
 - [ ] チケットの CI が緑
