@@ -1156,9 +1156,10 @@ K-201,staging の今を見る：最新の配り・休止していないか・mai
 - [ ] `kaname-api` に `RESEND_BASE_URL` という名前の設定が「ある／無い」を実装の担当に伝えた（値は伝えない）
 - [ ] 作業中の版（main 以外の枝）の配りを止めた（D-140.4）
 - [ ] GitHub のリポジトリが非公開（Private）であることと、Settings に「Environments」が出るか出ないかを、実装の担当に伝えた"
-K-202,DB を読むだけの役を作り、CI から staging を指す設定の名前を GitHub に入れる,タスク,K-37,未着手,代表,2026-11-14,基盤・環境,"統合テスト（K-65）は、自分の Mac の上の使い捨ての VM から staging を指して流す。VM は 1 回ごとに捨てるので、住所と鍵は台には置けない。GitHub の「Actions の secrets」（暗号で預かり、流すときだけ VM に渡る）に名前で入れる。
+K-202,DB を読むだけの役を作り、CI から staging を指す設定の名前を GitHub に入れる,タスク,K-37,未着手,代表,2026-11-14,基盤・環境,"統合テスト（K-65）は、自分の Mac の上の使い捨ての VM から staging を指して流す。VM は 1 回ごとに捨てるので、住所と鍵は台には置けない。GitHub の Environment `staging` の「Environment secrets」（暗号で預かり、`environment: staging` と書いた組が main から起きたときだけ VM に渡る）に名前で入れる。
 
-前の書き方（Mac の中のファイル ~/.config/act/kaname.secrets）は前の CI の形なので、やめる。","- [ ] GitHub の engine-base/kaname の Actions の secrets に、下の名前がそろっている（値は書かない）
+前の書き方（Mac の中のファイル ~/.config/act/kaname.secrets）は前の CI の形なので、やめる。","- [ ] GitHub の engine-base/kaname の Environment `staging` の Environment secrets に、下の名前がそろっている（値は書かない）。Repository secrets は 0 件
+- [ ] Environment `staging` の「Deployment branches and tags」が `main` だけ
 - [ ] K-204 の最初の 1 回で、健康診断の段が緑"
 K-203,staging の秘密を全部取り替える（準備の途中でチャットに出た分）,タスク,K-37,未着手,代表,2026-11-14,基盤・環境,K-78〜K-81 の準備の途中で、staging の秘密がチャットに出た。チャットに出た値は漏れたものとして扱い、統合テストを流す前に全部作り直す。,"- [ ] 下の 7 つを全部作り直し、Vercel の `kaname-api` の環境変数（Production・Sensitive）を新しい値にした
 - [ ] 古い鍵を、作った所の画面で消した（Supabase の置き場の鍵・Infisical の Client Secret・Resend の鍵）
