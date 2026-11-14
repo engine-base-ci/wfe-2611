@@ -148,8 +148,12 @@ class OnMainline(unittest.TestCase):
         git(self.t, "switch", "-q", "-c", "atk")
         (self.t / "x.txt").write_text("枝", encoding="utf-8")
         head = self.commit("K-9 feat: 枝")
+        git(self.t, "switch", "-q", "-c", "other", base)
+        (self.t / "y.txt").write_text("取り込む先に無いコミット", encoding="utf-8")
+        stray = self.commit("K-8 feat: 別の枝")
+        git(self.t, "switch", "-q", "atk")
         for label, (ref, target) in (("すり替え", (head, "main")), ("取り込む先が無い", (base, None)),
-                                     ("取り込む先が読めない", (base, "無い-枝"))):
+                                     ("取り込む先が読めない", (base, "無い-枝")), ("先祖でない", (stray, "main"))):
             with self.subTest(label):
                 code, out = self.check(ref, target)
                 self.assertEqual(code, 1, out)
