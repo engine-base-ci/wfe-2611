@@ -185,6 +185,14 @@ class StagingWorkflow(unittest.TestCase):
             self.assertNotRegex(run, r"\$\{?STAGING_", f"値を命令の引数や echo に開いている（伏せ字は切り出した値に効かない）：{s.get('name')}")
         self.assertNotRegex(text(), r"ACTIONS_STEP_DEBUG|ACTIONS_RUNNER_DEBUG", "詳しい記録の印を定義で立てない")
 
+    def test_K204_CI_017_secrets_live_in_environment(self) -> None:
+        self.assertEqual(job().get("environment"), "staging",
+                         "秘密は Environment「staging」の Environment secrets に在る。組がその名前をそのまま指さないと 4 つとも空で渡る（式で作らない・url を付けない）")
+        self.assertEqual(list(load()["jobs"]), ["e2e"], "Environment を持たない組を足さない（起こせる枝を main だけにする決まりが掛からない）")
+        doc = (ROOT / "infra/STAGING.md").read_text(encoding="utf-8")
+        self.assertIn("Environment secrets", doc, "手順書の入れ先は Environment「staging」の Environment secrets")
+        self.assertNotRegex(doc, r"(?i)repository secret", "手順書に、リポジトリの側の secrets に入れる書き方が残っている")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
