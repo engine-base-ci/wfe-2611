@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""K-215 の試験：画面を作る・変えるチケットに「正の絵（キャンバス）と状態」の欄を必須にする（scripts/ci/canvas_field_gate.py）。
+"""K-215 の試験：画面を作る・変えるチケットに「正のモック（突き合わせの組）」の欄を必須にし、組の持ち主と結ぶ（scripts/ci/canvas_field_gate.py）。
 
   python3 scripts/ci/k215_canvas_field_test.py      行 ID は K215-CF-NNN（11_tickets/K-215.md の行の表と 1 対 1）
 
-当てるのは 11_tickets/K-*.md のうち、頭の stage が「未着手」で screens が空でないチケット（D-143.5）。
-  ・頭の canvas: [<絵>, <絵>/<状態>, …] が 1 つ以上。<絵> は 04_design/canvas/<絵>.dc.html が在り、
-    04_design/canvas-screens.json でそのチケットの screens のどれかに載っている絵（違う画面の絵を正にしない）
-  ・「完了の条件」に「見た目の突き合わせ」が在る（キャンバスとの突き合わせが緑になってから完了・K-216）
-  ・今ある着手前の画面のチケットは台帳 scripts/ci/canvas_field_ledger.json に載せて通す。台帳は減らすだけ
+当てるチケット（11_tickets/K-*.md の直下）：stage が「確認中」「完了」（取り込み済み）でなく、子を持たず、次のどれかに当たるもの（D-143.5）
+  ・頭の screens が空でない ・頭の area が「画面」 ・頭の changes に apps/web/(app|features|components/k|styles)/ の道がある
+当てたチケット：
+  ・頭の canvas: [<組の id>, …] が 1 つ以上。組は 04_design/fidelity.json に在り、組の owner がこのチケット（状態は組が持つ）
+    全部の画面に効くチケット（トークン・土台の部品・速さ）は canvas: [全部の組]（入れた組を全部緑のまま保つ。ほかの id と混ぜない）
+  ・逆向き：fidelity.json の組の owner が canvas を持つチケットなら、その canvas に組の id が在る
+  ・今ある当てはまるチケットで canvas の無いものは台帳 scripts/ci/canvas_field_ledger.json に載せて通す。台帳は減らすだけ
 作りもののチケットは tempfile の中に作る。git には GIT_ で始まる環境の値を除いて渡す。
 """
 from __future__ import annotations
@@ -30,8 +32,6 @@ LEDGER = HERE / "canvas_field_ledger.json"
 WORKFLOW = ROOT / ".github" / "workflows" / "v3-gate.yml"
 TICKETS = ROOT / "11_tickets"
 
-DONE_OK = "## 完了の条件\n\n- [ ] キャンバスとの見た目の突き合わせ（K-216）が緑\n"
-
 
 def clean_env() -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -43,10 +43,7 @@ def clean_env() -> dict[str, str]:
 class Fake:
     def __init__(self) -> None:
         self.root = pathlib.Path(tempfile.mkdtemp(prefix="k215-"))
-        self.write("04_design/canvas/Main.dc.html", "<h1/>")
-        self.write("04_design/canvas/Create.dc.html", "<h1/>")
-        self.write("04_design/canvas/Approvals.dc.html", "<h1/>")
-        self.write("04_design/canvas-screens.json", json.dumps({"screens": {"tickets": ["Main", "Create"], "approvals": ["Approvals"]}}))
+        self.groups({"g1": "K-9", "g2": "K-9", "g3": "K-8"})
         self.ledger([])
 
     def write(self, rel: str, text: str) -> None:
@@ -54,14 +51,19 @@ class Fake:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text, encoding="utf-8")
 
-    def ticket(self, tid: str, stage: str = "未着手", screens: str = "[tickets]", canvas: str | None = "[Main, Create/作る前]",
-               done: str = DONE_OK) -> None:
-        head = f"---\nid: {tid}\nstage: {stage}\nscreens: {screens}\n" + (f"canvas: {canvas}\n" if canvas is not None else "") + "---\n"
-        self.write(f"11_tickets/{tid}.md", head + "\n## 目的\n\n試し\n\n" + done)
+    def groups(self, owners: dict[str, str]) -> None:
+        self.write("04_design/fidelity.json", json.dumps(
+            {"_doc": "試し", "groups": [{"id": g, "owner": o, "enrolled": False} for g, o in owners.items()]}))
+
+    def ticket(self, tid: str, stage: str = "未着手", canvas: str | None = "[g1, g2]", **head: str) -> None:
+        fields = {"id": tid, "stage": stage, "screens": "[tickets]", "area": "画面", **head}
+        text = "---\n" + "".join(f"{k}: {v}\n" for k, v in fields.items() if v is not None)
+        text += (f"canvas: {canvas}\n" if canvas is not None else "") + "---\n\n## 目的\n\n試し\n"
+        self.write(f"11_tickets/{tid}.md", text)
 
     def ledger(self, tickets: list[str]) -> None:
         self.write("scripts/ci/canvas_field_ledger.json",
-                   json.dumps({"_doc": "試し", "entries": [{"ticket": t, "reason": "前からある着手前のチケット"} for t in tickets]}, ensure_ascii=False))
+                   json.dumps({"_doc": "試し", "entries": [{"ticket": t, "reason": "前からあるチケット"} for t in tickets]}, ensure_ascii=False))
 
     def run(self, *extra: str) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, str(GATE), "--root", str(self.root), *extra],
@@ -77,73 +79,95 @@ class Fake:
 class FieldTest(unittest.TestCase):
     def setUp(self) -> None:
         self.f = Fake()
+        self.f.ticket("K-8", canvas="[g3]")
 
     def tearDown(self) -> None:
         self.f.close()
 
-    def test_K215_CF_001_missing_canvas_is_red(self) -> None:
-        """K215-CF-001 着手前で screens が空でないのに canvas が無い・空なら 1 で、チケットの番号を出す"""
-        self.f.ticket("K-9", canvas=None)
-        r = self.f.run("--no-base")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("K-9", r.stdout)
-        self.f.ticket("K-9", canvas="[]")
-        self.assertEqual(self.f.run("--no-base").returncode, 1)
+    def test_K215_CF_001_missing_canvas_is_red_by_any_trigger(self) -> None:
+        """K215-CF-001 canvas が無いと 1 で番号を出す。当たり方は 3 つのどれでも（screens あり／area が画面／changes が apps/web/features）"""
+        for head in ({}, {"screens": None}, {"screens": None, "area": "試験", "changes": "[apps/web/features/F4/x.tsx]"}):
+            self.f.ticket("K-9", canvas=None, **head)
+            r = self.f.run("--no-base")
+            self.assertEqual(r.returncode, 1, head)
+            self.assertIn("K-9", r.stdout)
 
     def test_K215_CF_002_good_ticket_is_green(self) -> None:
-        """K215-CF-002 canvas: [Main, Create/作る前]（絵が在り・screens の絵で・状態つきも可）で完了の条件に突き合わせが在れば 0"""
+        """K215-CF-002 canvas: [g1, g2]（どちらも在り、持ち主がこのチケット）なら 0"""
         self.f.ticket("K-9")
-        r = self.f.run("--no-base")
-        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(self.f.run("--no-base").returncode, 0, self.f.run("--no-base").stdout)
 
-    def test_K215_CF_003_unknown_picture_is_red(self) -> None:
-        """K215-CF-003 canvas の絵が 04_design/canvas に無ければ 1 で、その名前を出す"""
-        self.f.ticket("K-9", canvas="[Main, Nai/空]")
+    def test_K215_CF_003_unknown_group_is_red(self) -> None:
+        """K215-CF-003 canvas の組が fidelity.json に無い（絵の名前や無い状態を書いた）と 1 で、その名前を出す"""
+        self.f.ticket("K-9", canvas="[g1, g2, Main/存在しない状態]")
         r = self.f.run("--no-base")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("Nai", r.stdout)
+        self.assertIn("Main/存在しない状態", r.stdout)
 
-    def test_K215_CF_004_picture_of_other_screen_is_red(self) -> None:
-        """K215-CF-004 canvas の絵が、そのチケットの screens のどれにも載っていない（承認待ちの絵をチケットの画面の正にする）と 1"""
-        self.f.ticket("K-9", canvas="[Approvals]")
+    def test_K215_CF_004_group_of_other_owner_is_red(self) -> None:
+        """K215-CF-004 canvas の組の持ち主が別のチケット（g3 の持ち主は K-8）だと 1"""
+        self.f.ticket("K-9", canvas="[g1, g2, g3]")
         self.assertEqual(self.f.run("--no-base").returncode, 1)
 
-    def test_K215_CF_005_done_condition_needs_fidelity(self) -> None:
-        """K215-CF-005 完了の条件に「見た目の突き合わせ」が無ければ 1"""
-        self.f.ticket("K-9", done="## 完了の条件\n\n- [ ] 試験が緑\n")
-        self.assertEqual(self.f.run("--no-base").returncode, 1)
+    def test_K215_CF_005_owned_group_missing_from_canvas_is_red(self) -> None:
+        """K215-CF-005 逆向き：持ち主の組（g2）を自分の canvas に書いていないと 1 で、組の id を出す"""
+        self.f.ticket("K-9", canvas="[g1]")
+        r = self.f.run("--no-base")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("g2", r.stdout)
 
     def test_K215_CF_006_not_applied(self) -> None:
-        """K215-CF-006 着手前でない（作業中・確認中・完了）か、screens が空・無いチケットは canvas が無くても 0"""
+        """K215-CF-006 確認中・完了のチケット、子を持つ親、当たり方の 3 つのどれにも当たらないチケットは canvas が無くても 0"""
+        self.f.ticket("K-9")
         self.f.ticket("K-7", stage="確認中", canvas=None)
-        self.f.ticket("K-8", screens="[]", canvas=None)
-        self.f.write("11_tickets/K-10.md", "---\nid: K-10\nstage: 未着手\n---\n\n## 目的\n\n試し\n")
+        self.f.ticket("K-6", stage="完了", canvas=None)
+        self.f.ticket("K-5", canvas=None)
+        self.f.ticket("K-4", canvas="[全部の組]", parent="K-5")
+        self.f.ticket("K-3", canvas=None, screens=None, area="試験", changes="[scripts/ci/x.py]")
+        self.assertEqual(self.f.run("--no-base").returncode, 0, self.f.run("--no-base").stdout)
+
+    def test_K215_CF_007_started_ticket_still_checked(self) -> None:
+        """K215-CF-007 着手した後（作業中・保留）に canvas を消すと 1"""
+        for stage in ("作業中", "保留"):
+            self.f.ticket("K-9", stage=stage, canvas=None)
+            self.assertEqual(self.f.run("--no-base").returncode, 1, stage)
+
+    def test_K215_CF_008_all_groups(self) -> None:
+        """K215-CF-008 canvas: [全部の組] は 0（持ち主の組が無いチケット）。ほかの id と混ぜると 1"""
+        self.f.groups({"g3": "K-8"})
+        self.f.ticket("K-9", canvas="[全部の組]")
         self.assertEqual(self.f.run("--no-base").returncode, 0)
+        self.f.ticket("K-9", canvas="[全部の組, g3]")
+        self.assertEqual(self.f.run("--no-base").returncode, 1)
 
 
 class LedgerTest(unittest.TestCase):
     def setUp(self) -> None:
         self.f = Fake()
+        self.f.groups({})
 
     def tearDown(self) -> None:
         self.f.close()
 
-    def test_K215_CF_007_ledger_passes_and_stale_is_red(self) -> None:
-        """K215-CF-007 台帳に載った着手前のチケットは canvas が無くても 0。canvas を書いた・着手した・台帳のチケットが無いのに台帳に残れば 1（「台帳から消す」）"""
+    def test_K215_CF_009_ledger_passes_and_stale_is_red(self) -> None:
+        """K215-CF-009 台帳に載ったチケットは canvas が無くても 0。canvas を書いた・ファイルが無いのに台帳に残れば 1（「台帳から消す」）。
+        取り込み済み（確認中）になって当たらなくなった行は 0 のまま「台帳から消してよい」と出す（取り込みの台本が stage を書いた回を赤にしない）"""
         self.f.ticket("K-9", canvas=None)
         self.f.ledger(["K-9"])
         self.assertEqual(self.f.run("--no-base").returncode, 0)
-        self.f.ticket("K-9")
+        self.f.ticket("K-9", canvas="[全部の組]")
         r = self.f.run("--no-base")
         self.assertEqual(r.returncode, 1)
         self.assertIn("台帳から消す", r.stdout)
-        self.f.ticket("K-9", stage="作業中", canvas=None)
-        self.assertEqual(self.f.run("--no-base").returncode, 1)
+        self.f.ticket("K-9", stage="確認中", canvas=None)
+        r = self.f.run("--no-base")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("台帳から消してよい", r.stdout)
         self.f.ledger(["K-404"])
         self.assertEqual(self.f.run("--no-base").returncode, 1)
 
-    def test_K215_CF_008_ledger_cannot_grow(self) -> None:
-        """K215-CF-008 分かれ目の台帳に無いチケットを足すと 1。比べる版が読めない・比べ方の指定が無いと 1"""
+    def test_K215_CF_010_ledger_cannot_grow(self) -> None:
+        """K215-CF-010 分かれ目の台帳に無いチケットを足すと 1。比べる版が読めない・比べ方の指定が無いと 1"""
         self.f.git("init", "-q")
         self.f.ticket("K-9", canvas=None)
         self.f.ticket("K-11", canvas=None)
@@ -157,27 +181,19 @@ class LedgerTest(unittest.TestCase):
 
 
 class RealTest(unittest.TestCase):
-    def test_K215_CF_009_real_tree_green(self) -> None:
-        """K215-CF-009 本物の 11_tickets と本物の台帳で 0 で終わる"""
+    def test_K215_CF_011_real_tree_green(self) -> None:
+        """K215-CF-011 本物の 11_tickets・fidelity.json・台帳で 0 で終わる。台帳の行はどれも理由があり、K-213 の子は載っていない（台帳が減って 0 行になっても成り立つ）"""
         r = subprocess.run([sys.executable, str(GATE), "--no-base"], cwd=ROOT, capture_output=True, text=True, env=clean_env())
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-
-    def test_K215_CF_010_ledger_is_exactly_the_old_ones(self) -> None:
-        """K215-CF-010 本物の台帳のチケットはどれも、着手前・screens が空でない・canvas が無いチケットで、K-213 の子（この直しで切ったチケット）は 1 枚も載っていない"""
-        rows = json.loads(LEDGER.read_text(encoding="utf-8"))["entries"]
-        self.assertTrue(rows)
-        for e in rows:
-            head = (TICKETS / f"{e['ticket']}.md").read_text(encoding="utf-8").split("\n---", 1)[0]
-            self.assertRegex(head, r"(?m)^stage:\s*未着手\s*$", e)
-            self.assertRegex(head, r"(?m)^screens:\s*\[\s*\S", e)
-            self.assertNotRegex(head, r"(?m)^canvas:", e)
-            self.assertNotRegex(head, r"(?m)^parent:\s*K-213\s*$", e)
+        for e in json.loads(LEDGER.read_text(encoding="utf-8"))["entries"]:
             self.assertTrue(e["reason"].strip(), e)
+            head = (TICKETS / f"{e['ticket']}.md").read_text(encoding="utf-8").split("\n---", 1)[0]
+            self.assertNotRegex(head, r"(?m)^parent:\s*K-213\s*$", e)
 
 
 class WiringTest(unittest.TestCase):
-    def test_K215_CF_011_runs_in_ci(self) -> None:
-        """K215-CF-011 CI の spec の組に G68 の段が 1 つ在り、canvas_field_gate.py を本線との分かれ目と比べて流し、この試験も流す。continue-on-error が無い"""
+    def test_K215_CF_012_runs_in_ci(self) -> None:
+        """K215-CF-012 CI の spec の組に G68 の段が 1 つ在り、canvas_field_gate.py を本線との分かれ目と比べて流し、この試験も流す。continue-on-error が無い"""
         wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
         steps = [s for s in wf["jobs"]["spec"]["steps"] if str(s.get("name", "")).startswith("G68 ")]
         self.assertEqual(len(steps), 1)
