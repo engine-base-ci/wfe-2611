@@ -73,14 +73,20 @@ class ParentTest(unittest.TestCase):
                 self.assertRegex(p.read_text(encoding="utf-8").split("\n---", 1)[0], r"(?m)^parent:\s*K-213\s*$", owner)
 
     def test_K213_DP_003_children_table_in_index(self) -> None:
-        """K213-DP-003 子とやる順の表に出るチケット（K-233〜K-237 の範囲も開く）が、全部 tickets.json に在る"""
+        """K213-DP-003 子とやる順の表に出るチケット（K-233〜K-237 の範囲も開く）が、全部 tickets.json に在る。
+        ただし形の欄が「全欄・試験つき」のチケット（最初の波）は自分の md と試験を自分で運ぶので、まだ本線に無くてよい"""
         ids = {t["id"] for t in json.loads(INDEX.read_text(encoding="utf-8"))["tickets"]}
         named: set[str] = set()
+        wave: set[str] = set()
         for r in table_rows(section(PARENT.read_text(encoding="utf-8"), "子とやる順")):
             m = re.fullmatch(r"K-(\d+)〜K-(\d+)", r[1])
-            named |= {f"K-{i}" for i in range(int(m.group(1)), int(m.group(2)) + 1)} if m else {r[1]}
+            got = {f"K-{i}" for i in range(int(m.group(1)), int(m.group(2)) + 1)} if m else {r[1]}
+            named |= got
+            if "全欄" in r[3]:
+                wave |= got
         self.assertTrue(named)
-        self.assertEqual(named - ids, set())
+        self.assertTrue(wave)
+        self.assertEqual(named - wave - ids, set())
 
     def test_K213_DP_004_decisions_have_answer_marks(self) -> None:
         """K213-DP-004 決定ログの 143 節の決めたことの行（D-143.n）がどれも答えの印（answer=…）を持つ"""
