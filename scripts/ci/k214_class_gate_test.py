@@ -8,11 +8,13 @@ k-code・k-check）を使い、作る画面は外枠の右のパネルの決ま�
 
 検査が見るもの（K-214.md の「拾う範囲」）：
   ・apps/web の .tsx の className="…"・className={…} の中の文字（"…"・'…'・`…` の静的な部分。cn() の引数も同じ）・classNames={{ 鍵: "…" }} の値
-  ・名前の頭が k の新しい部品の名前（k-・k62- のように k と数字の後に -）だけ。tailwind の字や前の世代の名前は見ない
+  ・どの層でも：名前の頭が k の新しい部品の名前（k-・k62- のように k と数字の後に -）が CSS に在るか
+  ・新しい層（apps/web/features・apps/web/components/k）では、className の字は全部「CSS に在る k の名前」か sr-only だけ。
+    それ以外（page-head・text-[13.5px] などの tailwind の字・[ を含む任意の値）は foreign、style={…} は style で出す
   ・定義は apps/web の .css の .名前（複合・擬似・@media の中も）。node_modules・.next・注釈の中は数えない
   ・赤の種類：undefined（どの CSS にも無い）／shell（components/k/shell.css にだけ在る外枠の決まりを components/k の外で使う）／
-    built（`k-btn-${v}` のように名前を組み立てて確かめられない）／unresolved（features・components/k で className={変数} と書いて中が読めない。
-    className={className} の受け渡しは除く）
+    built（`k-btn-${v}` のように名前を組み立てて確かめられない）／unresolved（新しい層で className={変数}・cn(変数, …) と書いて中が読めない。
+    受け取った className をそのまま渡すのは除く）／foreign・style（新しい層だけ・上）
   ・台帳 scripts/ci/class_ledger.json：今ある赤は台帳に載せて通す。台帳は減らすだけ（増えたら赤・直したのに残れば赤・本線との分かれ目より行が増えたら赤）
 
 作りものの木は tempfile の中に作る。git には GIT_ で始まる環境の値を除いて渡す（フックの中で流しても本物に当たらない）。
@@ -97,10 +99,11 @@ class ScanTest(unittest.TestCase):
         self.t.close()
 
     def test_K214_CG_001_plain_string(self) -> None:
-        """K214-CG-001 className="k-a k-zzz px-2" の k-zzz（どの CSS にも無い）を undefined で出す。k-a と tailwind の px-2 は出さない。行の番号も出す"""
-        self.t.write(F, 'export const P = () => (\n  <main className="k-a k-zzz px-2" />\n);\n')
+        """K214-CG-001 前の世代の層（components/ai）の className="k-a k-zzz px-2" は k-zzz（どの CSS にも無い）だけを undefined で出し、行の番号 2 も出す。k-a と tailwind の px-2 は出さない"""
+        old = "apps/web/components/ai/x.tsx"
+        self.t.write(old, 'export const P = () => (\n  <main className="k-a k-zzz px-2" />\n);\n')
         got = class_gate.scan(self.t.root)
-        self.assertEqual({(f["kind"], f["cls"], f["file"]) for f in got}, {("undefined", "k-zzz", F)})
+        self.assertEqual({(f["kind"], f["cls"], f["file"]) for f in got}, {("undefined", "k-zzz", old)})
         self.assertEqual(got[0]["line"], 2)
 
     def test_K214_CG_002_braces_cn_and_template(self) -> None:
@@ -202,20 +205,39 @@ class RealTreeTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_K214_CG_014_real_ledger_equals_findings(self) -> None:
-        """K214-CG-014 本物の木の赤の組（種類・名前・ファイル）と、本物の台帳の組がちょうど同じ（台帳を空にすれば赤の全部が出る・台帳の行はどれも今ある赤）"""
+        """K214-CG-014 本物の木の赤の組（種類・名前・ファイル）と、本物の台帳の組がちょうど同じ（台帳の行はどれも今ある赤・台帳に無い赤は 0。台帳が減って 0 行になっても成り立つ）"""
         found = {(f["kind"], f["cls"], f["file"]) for f in class_gate.scan(ROOT)}
         rows = json.loads(LEDGER.read_text(encoding="utf-8"))["entries"]
         self.assertEqual({(e["kind"], e["cls"], e["file"]) for e in rows}, found)
-        self.assertTrue(found, "本物の木で赤が 0 なら、台帳ごと消す（この行の書き方を直すのではなく台帳の形を見直す）")
 
-    def test_K214_CG_015_initial_ledger_holds_the_known_ones(self) -> None:
-        """K214-CG-015 台帳のどの行も持ち主のチケットが在り、調べで見つけた外枠の流用（作る画面の k-panel）が shell の行として載っている（載せずに通していない）"""
-        rows = json.loads(LEDGER.read_text(encoding="utf-8"))["entries"]
-        for e in rows:
+    def test_K214_CG_015_ledger_rows_have_owner_and_reason(self) -> None:
+        """K214-CG-015 本物の台帳のどの行も、持ち主のチケットが 11_tickets に在り、理由が空でない（行が 0 なら見る行が無いだけで通る）"""
+        for e in json.loads(LEDGER.read_text(encoding="utf-8"))["entries"]:
             self.assertTrue((TICKETS / f"{e['owner']}.md").exists(), e)
             self.assertTrue(e["reason"].strip(), e)
-        self.assertIn(("shell", "k-panel", "apps/web/features/F4/create-ticket/create-ticket.tsx"),
-                      {(e["kind"], e["cls"], e["file"]) for e in rows})
+
+    def test_K214_CG_017_new_layer_foreign_and_style(self) -> None:
+        """K214-CG-017 新しい層の className="page-head text-[13.5px] sr-only k-a" は page-head と text-[13.5px] を foreign で出し、sr-only と k-a は出さない。
+        style={{ fontSize: 13 }} は style で出す。前の世代（components/ai）の同じ書き方は出さない"""
+        t = Tree()
+        try:
+            t.write(F, 'export const P = () => (<>\n<p className="page-head text-[13.5px] sr-only k-a" />\n<p style={{ fontSize: 13 }} />\n</>);\n')
+            t.write("apps/web/components/ai/old.tsx", 'export const R = () => <p className="text-[13.5px]" style={{ fontSize: 13 }} />;\n')
+            got = {(k, c, f) for k, c, f in t.findings()}
+            self.assertEqual({(k, c) for k, c, f in got if f == F and k == "foreign"}, {("foreign", "page-head"), ("foreign", "text-[13.5px]")})
+            self.assertEqual({k for k, _, f in got if f == F} - {"foreign"}, {"style"})
+            self.assertFalse([g for g in got if g[2].startswith("apps/web/components/ai/")])
+        finally:
+            t.close()
+
+    def test_K214_CG_018_cn_with_variable(self) -> None:
+        """K214-CG-018 新しい層の className={cn(base, "k-a")}（名前を変数で渡す）は unresolved で出す。cn(className, "k-a")（受け取った className）は出さない"""
+        t = Tree()
+        try:
+            t.write(F, 'export const P = ({ className }) => { const base = "x"; return (<>\n<p className={cn(base, "k-a")} />\n<p className={cn(className, "k-a")} />\n</>); };\n')
+            self.assertEqual({(k, f) for k, _, f in t.findings()}, {("unresolved", F)})
+        finally:
+            t.close()
 
 
 class WiringTest(unittest.TestCase):
