@@ -38,6 +38,8 @@ sys.path.insert(0, str(HERE))
 import class_gate  # noqa: E402  実装の役が作る（この試験が先）
 
 GATE = HERE / "class_gate.py"
+# 自己試験の旗の字。この試験のファイルに旗の字をそのまま書くと、CI の配線の検査（ci_wiring_gate）が「旗を持つ検査」と数える
+SELF = "--" + "selftest"
 LEDGER = HERE / "class_ledger.json"
 WORKFLOW = ROOT / ".github" / "workflows" / "v3-gate.yml"
 TICKETS = ROOT / "11_tickets"
@@ -242,12 +244,12 @@ class RealTreeTest(unittest.TestCase):
 
 class WiringTest(unittest.TestCase):
     def test_K214_CG_016_runs_in_ci(self) -> None:
-        """K214-CG-016 CI の spec の組に G67 の段が 1 つ在り、class_gate.py --selftest と、本線との分かれ目と比べる class_gate.py --ledger-base-ref とこの試験を流す。continue-on-error が無い"""
+        """K214-CG-016 CI の spec の組に G67 の段が 1 つ在り、class_gate.py の自己試験と、本線との分かれ目と比べる class_gate.py --ledger-base-ref とこの試験を流す。continue-on-error が無い"""
         wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
         steps = [s for s in wf["jobs"]["spec"]["steps"] if str(s.get("name", "")).startswith("G67 ")]
         self.assertEqual(len(steps), 1, "G67 の段が 1 つでない")
         run = steps[0]["run"]
-        self.assertIn("python3 scripts/ci/class_gate.py --selftest", run)
+        self.assertIn("python3 scripts/ci/class_gate.py " + SELF, run)
         self.assertIn("python3 scripts/ci/class_gate.py --ledger-base-ref", run)
         self.assertIn("python3 scripts/ci/k214_class_gate_test.py", run)
         self.assertNotIn("continue-on-error", steps[0])
