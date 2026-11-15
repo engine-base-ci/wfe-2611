@@ -70,7 +70,7 @@ GROUPS = {
     "band-running": ("band", "StRunning", "K-228"), "band-failed": ("band", "StFailed", "K-228"),
     "approve-modal": ("dialog", "StModal", "K-229"), "approvals": ("page", "Approvals", "K-231"),
     "bridge-code": ("dialog", "EdPC", "K-230"), "bridge-connected": ("page", "MePC", "K-230"), "bridge-shell": ("shell-sub", "MePC", "K-220"),
-    "shell-nav": ("shell-nav", "Main", "K-138"), "shell-tabs": ("shell-tabs", "Main", "K-138"),
+    "shell-nav": ("shell-nav", "Main", "K-138"), "shell-tabs": ("shell-tabs", "MobileList", "K-138"),
 }
 
 
