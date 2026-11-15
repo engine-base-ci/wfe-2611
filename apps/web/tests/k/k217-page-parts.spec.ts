@@ -1,14 +1,16 @@
 // K-217「ページの型の部品」の画面の試験（実 Chrome・実装より先に積む）。見本の画面 /dev/k/page-parts に部品を並べ、
 //   キャンバスの実測（2026-11-15・04_design/canvas の Main・Approvals・TicketDetail）と同じ値かを数で測る（目で見るだけにしない）。
-//   見本の画面の形（実装の役が作る・K-217.md の「見本の画面の中身」）：
-//     header.k-page-head（h1「チケット」・p.k-page-sub「すべてのグループ」・div.k-page-acts に主ボタン）
-//     div.k-page（section.k-section × 2：h2「目的」と p・p.k-pre（改行入りと、空白の無い長い字）・ul.k-list・a.k-link・div.k-row にボタン 2 つ）
-//     div[data-testid=bare]（クラスの無い h1・h2・h3）
+//   見本の画面の形は、今の 4 画面と同じ入れ子（section.k-root.k-page の中に header.k-page-head と本文が並ぶ・実装の役が作る）：
+//     section.k-root.k-page
+//       header.k-page-head（h1「チケット」・p.k-page-sub「すべてのグループ」・div.k-page-acts に主ボタン）
+//       section.k-section × 2（h2「目的」と p・p.k-pre（改行入りと、空白の無い長い字）・ul.k-list・a.k-link・div.k-row にボタン 2 つ）
+//       div[data-testid=bare]（クラスの無い h1・h2・h3）
+//   本物の画面（/setup/bridge・口は網の手前で差し替える）と入口の枠（/legal/terms）でも測る。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -88,10 +90,20 @@ test("K217-UI-005 幅 375：横に溢れない（scrollWidth − clientWidth が
   expect(acts.y + acts.height).toBeLessThanOrEqual(head.y + head.height);
 });
 
-test("K217-UI-006 本文の箱（.k-page）の余白は 上 16px・左右 24px・下 40px", async ({ page }) => {
+test("K217-UI-006 本文の箱（.k-page）：帯は箱の幅いっぱい（左右の端が箱と同じ）・本文は左右 24px 内側・帯の下から 16px で始まる・下の余白 40px", async ({
+  page,
+}) => {
   await open(page, 1440);
-  const body = page.locator(".k-page");
-  expect(await css(body, "padding")).toBe("16px 24px 40px");
+  const body = page.locator("section.k-page");
+  const b = await box(body);
+  const h = await box(body.locator("> header.k-page-head"));
+  expect(Math.abs(h.x - b.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(h.width - b.width)).toBeLessThanOrEqual(1);
+  const sec = await box(body.locator("> section.k-section").first());
+  expect(Math.abs(sec.x - b.x - 24)).toBeLessThanOrEqual(1);
+  expect(Math.abs(b.x + b.width - 24 - (sec.x + sec.width))).toBeLessThanOrEqual(1);
+  expect(Math.abs(sec.y - (h.y + h.height) - 16)).toBeLessThanOrEqual(1);
+  expect(await css(body, "padding-bottom")).toBe("40px");
 });
 
 test("K217-UI-007 区画の見出し h2 は 16px・700・行の高さ 27.2px・下に 1px の線・下の余白 6px・上 28px・下 8px", async ({
@@ -235,4 +247,56 @@ test("K217-UI-016 文字の段：正本から作ったトークンに「ペー�
     "--k-fw-section-title: 700;",
   ])
     expect(t, line).toContain(line);
+});
+
+/** /setup/bridge を、ログインの印と口の答え（PC は 0 台・接続コード）を網の手前で差し替えて開く（K-57 の画面の試験と同じ形） */
+async function openBridge(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 1000 });
+  await page.addInitScript(() => window.localStorage.setItem("kaname.token", "k217-web-token"));
+  await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route: Route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname === "/api/v1/bridge/devices")
+      return route.fulfill({ status: 200, json: { data: [], meta: { limit: 0 } } });
+    if (u.pathname === "/api/v1/bridge/pairing-codes")
+      return route.fulfill({
+        status: 201,
+        json: { data: { code: "KQ7MAX", expires_at: new Date(Date.now() + 600_000).toISOString() } },
+      });
+    return route.fulfill({ status: 404, json: { error: "not_found", code: "NOT_FOUND" } });
+  });
+  await page.route(/^https?:\/\/127\.0\.0\.1:38617\//, (route) => route.abort());
+  await page.goto("/setup/bridge");
+  await page.locator("header.k-page-head h1").waitFor({ state: "visible" });
+}
+
+for (const w of [1440, 375]) {
+  test(`K217-UI-017 本物の画面（/setup/bridge）幅 ${w}：見出しは 18px・700、帯は白で画面の箱の幅いっぱい、見出しは帯の左から 24px`, async ({
+    page,
+  }) => {
+    await openBridge(page, w);
+    const root = await box(page.locator(".k-root.k-page").first());
+    const head = page.locator(".k-page > header.k-page-head").first();
+    const hb = await box(head);
+    const h1 = head.locator("h1");
+    expect(await css(h1, "font-size")).toBe("18px");
+    expect(await css(h1, "font-weight")).toBe("700");
+    expect(await css(head, "background-color")).toBe(WHITE);
+    expect(Math.abs(hb.x - root.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(hb.width - root.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs((await box(h1)).x - hb.x - 24)).toBeLessThanOrEqual(1);
+    expect(await overflowX(page)).toBe(0);
+  });
+}
+
+test("K217-UI-018 入口の枠（/legal/terms）の見出しは変わらない：h1 は 18px・左寄せ、h2 は 15px（.k-legal の決まり）。見出しの土台の決まりは :where(.k-root:not(.k-auth)) で書く", async ({
+  page,
+}) => {
+  const res = await page.goto("/legal/terms");
+  expect(res?.status()).toBe(200);
+  const h1 = page.locator(".k-legal h1").first();
+  expect(await css(h1, "font-size")).toBe("18px");
+  expect(await css(h1, "text-align")).toBe("left");
+  expect(await css(page.locator(".k-legal h2").first(), "font-size")).toBe("15px");
+  const k = readFileSync(join(ROOT, "apps/web/components/k/k.css"), "utf8");
+  expect(k).toContain(":where(.k-root:not(.k-auth)) :where(h1");
 });
