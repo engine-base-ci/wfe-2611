@@ -32,7 +32,7 @@ REVIEW = ROOT / "04_design" / "canvas-review" / "K-257.html"
 
 NEW = ["StApproveModal", "StReturnModal"]
 DETAIL = ["TicketDetail", "StRunning", "StFailed", "StBefore", "StConfirmDone", "StDone", "StDelegated"]
-PC = ["EdPC", "MePC"]   # PC をつなぐの絵（画面に在ってキャンバスに無い操作 2 つを描き足す・決める人の答え answer=fd9dcd7a7cc8・形は PM の決め：今の画面の本物の形に絵を合わせる）
+PC = ["EdPC", "MePC", "MePCInstalled"]   # PC をつなぐの絵（画面に在ってキャンバスに無い操作を全部描き足す・決める人の答え answer=fd9dcd7a7cc8・形は PM の決め：今の画面の本物の形に絵を合わせる）
 CHANGED = DETAIL + NEW + ["StCompleteModal", "Approvals"] + PC
 # 絵に出す文（今の画面の本物の文）と、出さない文（絵の例の文・決めで使わない文）
 TEXTS = {
@@ -49,11 +49,16 @@ TEXTS = {
                        "この理由を AI に覚えさせる候補にする（ナレッジ更新の候補）", "やめる"], ["差し戻して作り直させる"]),
     "StCompleteModal": (["完了にする", "完了の条件", "実施事項", "完了の条件を満たしたことを確かめました", "やめる", "確かめて完了にする"], []),
     "Approvals": (["あなたが決めるもの", "期限切れ", "今日", "7 日以内", "それより後", "期限なし", "（今日）"], ["今週", "来週以降"]),
-    "EdPC": (["常駐アプリを入れる", "Mac 用", "Windows 用", "10 分で切れる ・ この PC 専用の鍵が作られ、ほかの PC からは使えない", "新しいコード"],
-             ["前の設定の画面"]),   # 「…を受け取る」は aria-label に持たせてよいので全文では見ない（枠のボタンにしないことは K257-CV-011 が見る）
-    "MePC": (["つないでいる PC", "切れている", "直し方", "Bridge を起こす"], ["切れています", "前の設定の画面"]),
+    "EdPC": (["常駐アプリを入れる", "Mac 用", "Windows 用", "10 分で切れる ・ この PC 専用の鍵が作られ、ほかの PC からは使えない", "新しいコード", "前の設定の画面"],
+             []),   # 「…を受け取る」は aria-label に持たせてよいので全文では見ない（枠のボタンにしないことは K257-CV-011 が見る）
+    "MePC": (["つないでいる PC", "切れている", "直し方", "Bridge を起こす", "戻る", "前の設定の画面"], ["切れています"]),
+    "MePCInstalled": (["この PC の Bridge につなぐ", "このアカウントに切り替える", "前の設定の画面"], []),
 }
 CATALOG = ROOT / "packages" / "errors" / "src" / "catalog.ts"
+# 今の画面（apps/web/features/F3/connect-pc/connect-pc.tsx）に在って絵に無かった、ほかの 3 つ（決める人の答え：画面に残る操作は全部描き足す）
+LEGACY_P = "Claude Code を入れてログインする・AI が使うブラウザを選ぶ・PC を外すは、"   # 画面の「ほかの設定」の文（.k-desc：12px・#4A5563）
+LINK_STYLE = ["color: #22345C", "text-decoration: underline"]   # .k-link
+SWITCH_STYLE = ["height: 30px", "border-radius: 6px", "font-size: 12px", "border: 1.5px solid #B91C1C", "background: transparent", "color: #B91C1C"]   # 危ない操作のボタン（線と字が赤・地なし）。大きさは隣の「この PC の Bridge につなぐ」と同じ
 
 # PC の絵に描き足す操作は 2 つだけ（PM の決め：今の画面の本物の形に絵を合わせる。形は K-230 の「K-257 に描いてもらう形」と同じ）
 NEW_CODE_STYLE = ["font-size: 12px", "border: none", "border-radius: 0", "background: none", "color: #22345C", "font-family: inherit", "font-weight: 400"]   # 字のリンクの形（地なし・線なし・角丸 0・字の色と太さと書体は 1 段目の「Mac 用」と同じ）
@@ -68,6 +73,52 @@ def _close_of(s: str, start: int) -> int:
         if depth == 0:
             return start + t.start()
     return -1
+
+
+def _act(s: str, tag: str, act: str, label: str, name: str, style: list[str], bad: list[str]) -> int:
+    """data-act=act の <tag> がちょうど 1 つで、字が label、style に style の値が全部在る。在る位置（無ければ -1）"""
+    found = list(re.finditer(r'<%s\b([^>]*)data-act="%s"([^>]*)>\s*%s\s*</%s>' % (tag, act, re.escape(label), tag), s))
+    if len(found) != 1 or s.count('data-act="%s"' % act) != 1:
+        bad.append(f"{name}：data-act={act} の「{label}」の <{tag}> がちょうど 1 つでない")
+        return -1
+    attrs = found[0].group(1) + found[0].group(2)
+    st = re.search(r'style="([^"]*)"', attrs)
+    bad += [f"{name}：「{label}」の形に「{v}」が無い" for v in style if not st or v not in st.group(1)]
+    return found[0].start()
+
+
+def _other_acts() -> list[str]:
+    """前の設定の画面（3 枚とも・本文の最後の「ほかの設定」の文の中）・戻る（MePC・題の上）・このアカウントに切り替える（MePCInstalled・つなぐの隣）と、見比べの 1 枚の「このときだけ出る」の 1 行"""
+    bad: list[str] = []
+    for n, after in (("EdPC", "つないでいる PC"), ("MePC", "つないでいる PC"), ("MePCInstalled", "この PC の Bridge につなぐ")):
+        s = (CANVAS / f"{n}.dc.html").read_text(encoding="utf-8")
+        at = _act(s, "a", "legacy", "前の設定の画面", n, LINK_STYLE, bad)
+        if at < 0:
+            continue
+        if 'href="/setup/bridge/legacy"' not in s[at : s.find(">", at)]:
+            bad.append(f"{n}：前の設定の画面の href が /setup/bridge/legacy でない")
+        p = max((t.start() for t in re.finditer(r"<p[\s>]", s[:at])), default=-1)   # 前の設定の画面を含む段落の始まり（<path は除く）
+        if not (0 <= s.find(after) < p and LEGACY_P in s[p:at] and s.find("で行えます。", at) == s.find("</a>", at) + 4):
+            bad.append(f"{n}：前の設定の画面が、本文の最後の「{LEGACY_P}…で行えます。」の文の中に無い")
+        elif not re.search(r'<p\b[^>]*style="[^"]*font-size: 12px[^"]*color: #4A5563', s[p : s.find(">", p) + 1]):
+            bad.append(f"{n}：ほかの設定の文が 12px・#4A5563 でない")
+    me = (CANVAS / "MePC.dc.html").read_text(encoding="utf-8")
+    at = _act(me, "a", "back", "戻る", "MePC", LINK_STYLE, bad)
+    main = me.find('<section style="flex: 1')
+    if at >= 0 and not (0 <= main < at < me.find("<h1", main)):
+        bad.append("MePC：戻るが本文の題（h1）の上に無い")
+    ins = (CANVAS / "MePCInstalled.dc.html").read_text(encoding="utf-8")
+    at = _act(ins, "button", "switch-account", "このアカウントに切り替える", "MePCInstalled", SWITCH_STYLE, bad)
+    btn = ins.find(">この PC の Bridge につなぐ</button>")
+    if at >= 0 and not (0 <= btn < at < ins.find("</div>", btn)):
+        bad.append("MePCInstalled：このアカウントに切り替えるが「この PC の Bridge につなぐ」と同じ並びの隣に無い")
+    review = REVIEW.read_text(encoding="utf-8")
+    for n, word in (("MePC", "戻る"), ("MePCInstalled", "このアカウントに切り替える")):
+        m = re.search(r'<section[^>]*data-board="%s"[^>]*>(.*?)</section>' % n, review, re.S)
+        only = re.search(r'<p class="only">([^<]*)</p>', m.group(1)) if m else None
+        if not (only and word in only.group(1) and "ときだけ出る" in only.group(1)):
+            bad.append(f"見比べの 1 枚：{n} の区画に「{word}は…のときだけ出る」の 1 行（p.only）が無い")
+    return bad
 
 
 def _conn_message() -> str:
@@ -164,7 +215,7 @@ class Boards(unittest.TestCase):
         self.assertEqual(names & {"TicketDetail", "StRunning", "StFailed"}, set())
 
     def test_K257_CV_007_review_page(self):
-        """K257-CV-007 見比べの 1 枚 04_design/canvas-review/K-257.html：変えた 13 枚ごとに section[data-board] が在り、直す前（canvas-review/K-257/before/<絵>.html・ファイルが在る）と後（../canvas/<絵>.dc.html）の iframe と、違いを書いた平易な日本語の段落（.why・20 字以上）を持ち、直す前と後の中身が違う"""
+        """K257-CV-007 見比べの 1 枚 04_design/canvas-review/K-257.html：変えた 14 枚ごとに section[data-board] が在り、直す前（canvas-review/K-257/before/<絵>.html・ファイルが在る）と後（../canvas/<絵>.dc.html）の iframe と、違いを書いた平易な日本語の段落（.why・20 字以上）を持ち、直す前と後の中身が違う"""
         s = REVIEW.read_text(encoding="utf-8")
         bad = []
         for n in CHANGED:
@@ -201,7 +252,7 @@ class Boards(unittest.TestCase):
         self.assertEqual(changed, [])
 
     def test_K257_CV_011_pc_actions(self):
-        """K257-CV-011 PC をつなぐの絵に描き足す操作は 2 つ：EdPC の 2 段目の説明の行（10 分で切れる…）の中に button[data-act="new-code"]「新しいコード」（字のリンクの形）と、MePC の切れている行の直し方の箱（#FFF8EE）の中に button[data-act="wake"]「Bridge を起こす」（あとでと同じ形）。受け取るは字のリンクのまま（枠のボタンにしない）・行は足さない（札 3 つ・最後に見えた 1 つのまま）・前の設定の画面は描かない"""
+        """K257-CV-011 PC をつなぐの絵に、今の画面に在って絵に無かった操作を全部、画面の本物の文と形で描き足す：EdPC の 2 段目の説明の行の中に button[data-act="new-code"]「新しいコード」（字のリンクの形）、MePC の切れている行の直し方の箱の中に E-CONN-001 の文と button[data-act="wake"]「Bridge を起こす」、3 枚とも本文の最後の「ほかの設定」の文の中に a[data-act="legacy"]「前の設定の画面」、MePC の題の上に a[data-act="back"]「戻る」、MePCInstalled のつなぐの隣に button[data-act="switch-account"]「このアカウントに切り替える」（危ない操作の形）。条件つきの 2 つ（戻る・切り替える）は見比べの 1 枚に「…のときだけ出る」の 1 行。受け取るは字のリンクのまま（枠のボタンにしない）・行は足さない（札 3 つ・最後に見えた 1 つのまま）"""
         bad = []
         ed = (CANVAS / "EdPC.dc.html").read_text(encoding="utf-8")
         me = (CANVAS / "MePC.dc.html").read_text(encoding="utf-8")
@@ -246,6 +297,7 @@ class Boards(unittest.TestCase):
         for n, s in (("EdPC", ed), ("MePC", me)):
             if s.count("border-radius: 9999px; padding: 1px 8px") != 3 or s.count("最後に見えた") != 1:
                 bad.append(f"{n}：行が増えた（札 3 つ・最後に見えた 1 つのまま）")
+        bad += _other_acts()
         self.assertEqual(bad, [])
 
     def test_K257_CV_012_title_size_section(self):
