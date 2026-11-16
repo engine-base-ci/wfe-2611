@@ -1,0 +1,375 @@
+// K-224「チケットを作る画面の器をキャンバス（Create）に合わせる」の画面の試験（実 Chrome・実装より先に積む）。
+//   正のモック：04_design/canvas/Create.dc.html。口は網の手前で差し替える（tests/k/create-mock.ts）。
+//   画面の形（実装の役が作る）：
+//     帯 header.k-page-head：h1「チケットを作る」・作り方（[aria-label="作り方"]：自分で書く＝aria-current、AI と話して作る・過去のチケットから複製＝押せない）・
+//       下書きの保存の状態（[role="status"][aria-label="下書きの保存"]）
+//     section[aria-label="チケットを作る"] の中に .k-create-cards（白い箱：グループ・種別・題名／本文（K-225）／振り分け）と aside.k-create-aside（作る前に）
+//     足元の帯 .k-create-foot（説明・「下書きのまま閉じる」・主「作る」）
+//   期待は決める人の答えのおすすめ（K-224.md の決定ログ）：作っていない作り方は押せない形・AI からの手がかりとファイルの置き場は出さない。
+//   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { expect, test } from "@playwright/test";
+import {
+  compareFonts,
+  compareRows,
+  loadedFonts,
+  mismatches,
+  readVals,
+  type FidelityPair,
+} from "../../../../scripts/ci/fidelity_compare.mjs";
+import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
+import { BOSS, ME, css, form, gate, loaded, mockCreate, openCreate, overflowX } from "./create-mock";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, "../../../..");
+const LINE = "rgb(221, 226, 233)";
+const WHITE = "rgb(255, 255, 255)";
+const WIDTHS = [320, 375, 768, 1024, 1440] as const;
+const box = async (page: import("@playwright/test").Page, sel: string) => (await page.locator(sel).first().boundingBox())!;
+
+test("K224-UI-001 幅 1440：外枠の右のパネル（.k-panel）を使わず、白い箱（線 1px・角丸 8）が縦に並び、右に「作る前に」（幅 340 以下）", async ({
+  page,
+}) => {
+  await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  await expect(page.locator("#k-main .k-panel")).toHaveCount(0);
+  const cards = page.locator(".k-create-cards > section");
+  expect(await cards.count()).toBeGreaterThanOrEqual(3);
+  for (let i = 0; i < 3; i += 1) {
+    const c = cards.nth(i);
+    expect(await c.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(WHITE);
+    expect(await c.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(LINE);
+    expect(await c.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe("8px");
+  }
+  const f = await box(page, ".k-create-cards");
+  const a = await box(page, "aside.k-create-aside");
+  expect(a.x).toBeGreaterThanOrEqual(f.x + f.width);
+  expect(a.width).toBeLessThanOrEqual(340);
+  await expect(page.locator("aside.k-create-aside").getByRole("region", { name: "作る前に" })).toBeVisible();
+});
+
+for (const w of [768, 375]) {
+  test(`K224-UI-002 幅 ${w}：作る面は画面に被さらない（fixed でない）・「作る前に」は本文の下・横溢れ 0`, async ({ page }) => {
+    await mockCreate(page);
+    await openCreate(page, w);
+    await loaded(page);
+    expect(await form(page).evaluate((e) => getComputedStyle(e).position)).not.toBe("fixed");
+    const f = await box(page, ".k-create-cards");
+    const a = await box(page, "aside.k-create-aside");
+    expect(a.y).toBeGreaterThanOrEqual(f.y + f.height - 1);
+    expect(await overflowX(page)).toBe(0);
+  });
+}
+
+test("K224-UI-003 帯：h1「チケットを作る」18px・700。一覧の h1「チケット」は出ず、h1 は 1 つ", async ({ page }) => {
+  await mockCreate(page);
+  await openCreate(page);
+  const h1 = page.locator("header.k-page-head h1");
+  await expect(h1).toHaveText("チケットを作る");
+  expect(await css(page, "header.k-page-head h1", "font-size")).toBe("18px");
+  expect(await css(page, "header.k-page-head h1", "font-weight")).toBe("700");
+  await expect(page.locator("h1")).toHaveCount(1);
+});
+
+test("K224-UI-004 作り方：自分で書く が今いる（aria-current）・AI と話して作る と 過去のチケットから複製 は押せない（title に準備中）", async ({
+  page,
+}) => {
+  await mockCreate(page);
+  await openCreate(page);
+  const how = page.locator('header.k-page-head [aria-label="作り方"]');
+  await expect(how.locator('[aria-current="true"]')).toHaveText("自分で書く");
+  for (const name of ["AI と話して作る", "過去のチケットから複製"]) {
+    await expect(how.getByRole("link", { name }), name).toHaveCount(0);
+    await expect(how.getByRole("button", { name }), name).toHaveCount(0);
+    const it = how.locator('[aria-disabled="true"]', { hasText: name });
+    await expect(it, name).toHaveCount(1);
+    expect(await it.getAttribute("title"), name).toContain("準備中");
+  }
+});
+
+test("K224-UI-005 下書きの保存の状態：題名を書くと帯に「下書きを自動で保存しました（10:42）」（日本時間）", async ({ page }) => {
+  const m = await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  await page.getByRole("textbox", { name: "題名", exact: true }).fill("請求書を送る");
+  await expect.poll(() => m.draftSaves.length).toBeGreaterThan(0);
+  await expect(page.locator('header.k-page-head [role="status"][aria-label="下書きの保存"]')).toHaveText(
+    "下書きを自動で保存しました（10:42）",
+  );
+});
+
+test("K224-UI-006 上の箱：グループと種別の選択は幅 160 で横に並び、題名の欄は高さ 40・15px・500", async ({ page }) => {
+  await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  const g = (await page.getByRole("combobox", { name: "グループ" }).boundingBox())!;
+  const k = (await page.getByRole("combobox", { name: "種別" }).boundingBox())!;
+  expect(Math.round(g.width)).toBe(160);
+  expect(Math.round(k.width)).toBe(160);
+  expect(Math.abs(g.y - k.y)).toBeLessThanOrEqual(1);
+  expect(k.x).toBeGreaterThan(g.x + g.width);
+  const title = page.getByRole("textbox", { name: "題名", exact: true });
+  expect(Math.round((await title.boundingBox())!.height)).toBe(40);
+  expect(await title.evaluate((e) => getComputedStyle(e).fontSize)).toBe("15px");
+  expect(await title.evaluate((e) => getComputedStyle(e).fontWeight)).toBe("500");
+});
+
+test("K224-UI-007 箱と箱の間は 12px・項目名と欄の間は 4px", async ({ page }) => {
+  await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  const cards = page.locator(".k-create-cards > section");
+  const a = (await cards.nth(0).boundingBox())!;
+  const b = (await cards.nth(1).boundingBox())!;
+  expect(Math.abs(b.y - (a.y + a.height) - 12)).toBeLessThanOrEqual(1);
+  const label = (await page.locator(".k-create-cards .k-label", { hasText: "題名" }).first().boundingBox())!;
+  const input = (await page.getByRole("textbox", { name: "題名", exact: true }).boundingBox())!;
+  expect(Math.abs(input.y - (label.y + label.height) - 4)).toBeLessThanOrEqual(1);
+});
+
+test("K224-UI-008 振り分け：見出し「振り分け」14px・幅 1440 は 2 列・各行の項目名の列は 96px", async ({ page }) => {
+  await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  const sec = page.getByRole("region", { name: "振り分け" });
+  await expect(sec.getByRole("heading", { name: "振り分け" })).toBeVisible();
+  expect(await sec.getByRole("heading", { name: "振り分け" }).evaluate((e) => getComputedStyle(e).fontSize)).toBe("14px");
+  const a = (await sec.getByRole("combobox", { name: "担当者" }).boundingBox())!;
+  const d = (await sec.getByRole("textbox", { name: "期限", exact: true }).boundingBox())!;
+  expect(Math.abs(a.y - d.y)).toBeLessThanOrEqual(2); // 2 列なので同じ行に並ぶ
+  const row = (await sec.locator(".k-create-assign-row").first().boundingBox())!;
+  expect(Math.round(a.x - row.x)).toBeGreaterThanOrEqual(96 + 8 - 1); // 項目名の列 96 と間 8
+});
+
+test("K224-UI-009 幅 375：振り分けは 1 列（担当者の下に期限）", async ({ page }) => {
+  await mockCreate(page);
+  await openCreate(page, 375);
+  await loaded(page);
+  const sec = page.getByRole("region", { name: "振り分け" });
+  const a = (await sec.getByRole("combobox", { name: "担当者" }).boundingBox())!;
+  const d = (await sec.getByRole("textbox", { name: "期限", exact: true }).boundingBox())!;
+  expect(d.y).toBeGreaterThan(a.y + a.height - 1);
+});
+
+test("K224-UI-010 作る前に：見出し 13px。書いた欄は ✓ と緑（#166534）、まだの欄は緑でない", async ({ page }) => {
+  await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  const before = page.getByRole("region", { name: "作る前に" });
+  expect(await before.getByRole("heading", { name: "作る前に" }).evaluate((e) => getComputedStyle(e).fontSize)).toBe("13px");
+  await page.getByRole("textbox", { name: "題名", exact: true }).fill("請求書を送る");
+  const done = before.locator('[data-ok="true"]', { hasText: "題名" });
+  await expect(done).toContainText("✓");
+  expect(await done.evaluate((e) => getComputedStyle(e).color)).toBe("rgb(22, 101, 52)");
+  const yet = before.locator('[data-ok="false"]', { hasText: "期限" });
+  expect(await yet.evaluate((e) => getComputedStyle(e).color)).not.toBe("rgb(22, 101, 52)");
+});
+
+test("K224-UI-011 足元の帯：画面の下に貼り付き、説明・「下書きのまま閉じる」・主「作る」の順", async ({ page }) => {
+  await mockCreate(page);
+  await openCreate(page, 1440);
+  await loaded(page);
+  const foot = page.locator(".k-create-foot");
+  expect(await foot.evaluate((e) => getComputedStyle(e).position)).toBe("sticky");
+  const f = (await foot.boundingBox())!;
+  expect(Math.abs(f.y + f.height - 900)).toBeLessThanOrEqual(1); // 一番上にいるときも画面の下の端に見える
+  await expect(foot).toContainText("作るとチケットになり、担当者に知らせが届きます");
+  const names = await foot.getByRole("button").allInnerTexts();
+  expect(names.map((x) => x.trim())).toEqual(["下書きのまま閉じる", "作る"]);
+  await expect(foot.getByRole("button", { name: "作る", exact: true })).toHaveAttribute("data-variant", "primary");
+  await expect(foot.getByRole("button", { name: "下書きのまま閉じる" })).toHaveAttribute("data-variant", "outlined");
+});
+
+test("K224-UI-012 本文の主ボタンは「作る」1 つだけ", async ({ page }) => {
+  await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  const primaries = page.locator('#k-main .k-btn[data-variant="primary"]');
+  await expect(primaries).toHaveCount(1);
+  await expect(primaries).toHaveText("作る");
+});
+
+test("K224-UI-013 「下書きのまま閉じる」：作る面が閉じて /tickets・下書きは消さず、開き直すと続きが出る", async ({ page }) => {
+  const m = await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  await page.getByRole("textbox", { name: "題名", exact: true }).fill("閉じる前の題名");
+  await expect.poll(() => m.draftSaves.length).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "下書きのまま閉じる" }).click();
+  await expect(page).toHaveURL(/\/tickets$/);
+  await expect(form(page)).toHaveCount(0);
+  expect(m.draftDeletes).toBe(0);
+  await page.goto("/tickets?new=1");
+  await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("閉じる前の題名");
+});
+
+test("K224-UI-014 書きかけの読み込み：帯はすぐ出る・文は 3 秒たっても終わらないときだけ（D-144.8）・読み終えるまで欄を出さない", async ({
+  page,
+}) => {
+  const slow = gate();
+  await page.clock.install();
+  await mockCreate(page, { holdDrafts: slow.wait });
+  await openCreate(page);
+  await expect(page.locator("header.k-page-head h1")).toHaveText("チケットを作る");
+  await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveCount(0);
+  await page.clock.runFor(2900);
+  await expect(page.getByText("書きかけを読み込んでいます")).toHaveCount(0);
+  await page.clock.runFor(200);
+  await expect(page.getByText("書きかけを読み込んでいます…")).toBeVisible();
+  slow.open();
+  await loaded(page);
+  await expect(page.getByText("書きかけを読み込んでいます")).toHaveCount(0);
+});
+
+test("K224-UI-015 作ったことを知らせる人：名前で絞り込む欄に「佐」と打つと佐藤だけが出て、選ぶと作る口に佐藤の id が届く", async ({ page }) => {
+  const m = await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  const filter = page.getByRole("textbox", { name: "作ったことを知らせる人" });
+  await expect(filter).toHaveAttribute("placeholder", /名前で絞り込む/);
+  await filter.fill("佐");
+  await expect(page.getByRole("checkbox", { name: "山田" })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "佐藤" }).check();
+  await expect(page.getByRole("button", { name: "佐藤 を外す" })).toBeVisible();
+  await page.getByRole("textbox", { name: "題名", exact: true }).fill("請求書を送る");
+  await page.getByRole("combobox", { name: "担当者" }).click();
+  await page.getByRole("option", { name: "高本", exact: true }).click();
+  await page.getByRole("textbox", { name: "期限", exact: true }).fill(new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10));
+  for (const n of ["目的", "完了の条件", "実施事項"]) await page.getByRole("textbox", { name: n, exact: true }).fill("書いた");
+  await page.getByRole("button", { name: "作る", exact: true }).click();
+  await expect.poll(() => m.creates.length).toBe(1);
+  expect(m.creates[0]!["notify_member_ids"]).toEqual([BOSS]);
+  expect(m.creates[0]!["assignee_member_id"]).toBe(ME);
+});
+
+test("K224-UI-016 親のチケット：「月次」と打つと一覧の口を q=月次・view=all で 1 回引き、候補が出る。3 段目は選べず、選んだ親が作る口に届く", async ({
+  page,
+}) => {
+  const m = await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  const before = m.listCalls.length;
+  const parent = page.getByRole("combobox", { name: "親のチケット" });
+  await parent.pressSequentially("月次", { delay: 30 });
+  await expect(page.getByRole("option", { name: /EG-101/ })).toBeVisible();
+  const calls = m.listCalls.slice(before);
+  expect(calls.map((q) => [q.get("q"), q.get("view")])).toEqual([["月次", "all"]]);
+  await expect(page.getByRole("option", { name: /EG-103/ })).toHaveAttribute("aria-disabled", "true");
+  await page.getByRole("option", { name: /EG-102/ }).click();
+  await page.getByRole("textbox", { name: "題名", exact: true }).fill("子のチケット");
+  await page.getByRole("combobox", { name: "担当者" }).click();
+  await page.getByRole("option", { name: "高本", exact: true }).click();
+  await page.getByRole("textbox", { name: "期限", exact: true }).fill(new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10));
+  for (const n of ["目的", "完了の条件", "実施事項"]) await page.getByRole("textbox", { name: n, exact: true }).fill("書いた");
+  await page.getByRole("button", { name: "作る", exact: true }).click();
+  await expect.poll(() => m.creates.length).toBe(1);
+  expect(m.creates[0]!["parent_ticket_id"]).toBe("p2");
+});
+
+test("K224-UI-017 まだ作っていない物を出さない：「高本のAI から」の箱・ファイルの置き場が無い", async ({ page }) => {
+  await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  await expect(page.getByText("高本のAI から")).toHaveCount(0);
+  await expect(page.getByText("ファイルをここに置く")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "ファイルを選ぶ" })).toHaveCount(0);
+});
+
+test("K224-UI-018 幅 375：箱は左右 24px 内側（題名の欄が画面の端に付かない）", async ({ page }) => {
+  await mockCreate(page);
+  await openCreate(page, 375);
+  await loaded(page);
+  const c = await box(page, ".k-create-cards");
+  expect(Math.round(c.x)).toBe(24);
+  expect(Math.round(375 - (c.x + c.width))).toBe(24);
+});
+
+test("K224-UI-019 幅 320・375・768・1024・1440 で横溢れ 0", async ({ page }) => {
+  await mockCreate(page);
+  const bad: string[] = [];
+  for (const w of WIDTHS) {
+    await openCreate(page, w);
+    await loaded(page);
+    const o = await overflowX(page);
+    if (o !== 0) bad.push(`幅 ${w}：${o}px`);
+  }
+  expect(bad).toEqual([]);
+});
+
+test("K224-UI-020 幅 375・1440：本文の押せるものは 24px 以上", async ({ page }) => {
+  await mockCreate(page);
+  for (const w of [375, 1440]) {
+    await openCreate(page, w);
+    await loaded(page);
+    const small = await page.$$eval("#k-main a[href], #k-main button, #k-main input, #k-main [role=combobox]", (els) =>
+      els
+        .filter((e) => {
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && (r.width < 24 || r.height < 24) && (e as HTMLInputElement).type !== "checkbox";
+        })
+        .map((e) => e.getAttribute("aria-label") ?? e.textContent?.trim()),
+    );
+    expect(small, `幅 ${w}`).toEqual([]);
+  }
+});
+
+test("K224-UI-021 台帳：作る画面の .k-panel の流用と k-check の行が無い", () => {
+  const ledger = JSON.parse(readFileSync(join(ROOT, "scripts/ci/class_ledger.json"), "utf8")) as {
+    entries: { cls: string; file: string }[];
+  };
+  const left = ledger.entries.filter(
+    (e) => e.file === "apps/web/features/F4/create-ticket/create-ticket.tsx" && ["k-panel", "k-check"].includes(e.cls),
+  );
+  expect(left).toEqual([]);
+});
+
+interface Group {
+  id: string;
+  canvas: string;
+  app: string;
+  state: string;
+  widths: number[];
+  pairs: FidelityPair[];
+  owner: string;
+  enrolled: boolean;
+}
+const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: Group[] };
+const G = CFG.groups.find((x) => x.id === "tickets-new");
+
+test("K224-UI-022 突き合わせの設定：tickets-new が enrolled・持ち主 K-224・画面の側のセレクタに .k-panel が無い・画面を整える道具に鍵", () => {
+  expect(G).toBeTruthy();
+  expect(G!.enrolled).toBe(true);
+  expect(G!.owner).toBe("K-224");
+  for (const p of G!.pairs) expect(p.app, p.name).not.toContain(".k-panel");
+  expect(FIDELITY_STATES[G!.state]).toBeTruthy();
+});
+
+for (const w of G?.widths ?? [1440]) {
+  test(`K224-UI-023 tickets-new（Create）幅 ${w}：組の値と読み込んだ書体がキャンバスと同じ`, async ({ browser }) => {
+    expect(G).toBeTruthy();
+    const canvasPage = await browser.newPage({ viewport: { width: w, height: 1000 }, colorScheme: "light" });
+    await routeCanvasFonts(canvasPage);
+    await canvasPage.goto(pathToFileURL(join(ROOT, `04_design/canvas/${G!.canvas}.dc.html`)).href);
+    for (const p of G!.pairs) await canvasPage.locator(p.canvas).first().waitFor({ state: "visible" });
+    await canvasPage.evaluate(() => document.fonts.ready);
+    const canvasVals = await readVals(canvasPage, G!.pairs, "canvas");
+    const canvasFonts = await loadedFonts(canvasPage);
+    await canvasPage.close();
+
+    const appPage = await browser.newPage({ viewport: { width: w, height: 1000 }, colorScheme: "light" });
+    await appPage.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
+    await FIDELITY_STATES[G!.state]!(appPage, G!.app);
+    for (const p of G!.pairs) await appPage.locator(p.app).first().waitFor({ state: "visible" });
+    await appPage.evaluate(() => document.fonts.ready);
+    const appVals = await readVals(appPage, G!.pairs, "app");
+    const appFonts = await loadedFonts(appPage);
+    await appPage.close();
+
+    const rows = [...compareRows(G!.pairs, canvasVals, appVals), compareFonts(canvasFonts, appFonts)];
+    const bad = rows.filter((r) => !r.ok).map((r) => `${r.part}・${r.prop}：キャンバス ${r.canvas} ／ 画面 ${r.app}`);
+    expect(mismatches(rows), bad.join("\n")).toBe(0);
+  });
+}
