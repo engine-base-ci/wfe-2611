@@ -25,7 +25,10 @@ test.describe.serial("J-02 はじめの設定", () => {
     page,
   }) => {
     await page.goto("/setup/bridge");
-    await expect(page.locator("h1").first()).toHaveText("自分のPCをつなぐ", { timeout: 20_000 });
+    // /setup/bridge の見出しは K-220 から「PC と使った量」。PC が無いときは K-230 のつなぐ小窓の題「PC をつなぐ」が読み上げの h1
+    await expect(page.getByRole("heading", { level: 1, name: /^(PC と使った量|PC をつなぐ)$/ })).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(page.locator("[data-state='ok']"), "まだつながっていない").toHaveCount(0);
     // この PC の Bridge を起こす（接続コードを本物の口で引き取り、輪を回す＝知らせが届く）。画面は開いている間ずっと新しい接続コードを出すので、いったん閉じてから引き取る。
     // この PC の口（/ping）は試験のブラウザの中だけで演じる（Playwright の Chrome には Bridge の口が無い）
