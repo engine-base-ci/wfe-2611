@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""K-257 の試験（詳細・帯・小窓の絵を起こし直す）：絵のファイル・canvas.json・対応表・突き合わせの組・絵の文・幅の台帳・比べる 1 枚・作り手。
+
+  python3 scripts/ci/k257_canvas_boards_test.py      行 ID は K257-CV-NNN（11_tickets/K-257.md の行の表と 1 対 1）
+
+絵の形（幅・位置・小窓の置き場）を実 Chrome で数で見る行（K257-UI-NNN）は apps/web/tests/k/k257-canvas-boards.spec.ts が持つ。
+K257-CV-010（代表が見比べの 1 枚を見て OK と言う）は人の確かめ（チケットの judge-skip）。
+本物の木は読むだけ（作り手は写しの置き場 KANAME_CANVAS で流す）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
+"""
+from __future__ import annotations
+
+import html.parser
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+CANVAS = ROOT / "04_design" / "canvas"
+GEN = ROOT / "04_design" / "canvas_gen"
+BOARDS_JSON = CANVAS / "canvas.json"
+MAP = ROOT / "04_design" / "canvas-screens.json"
+FIDELITY = ROOT / "04_design" / "fidelity.json"
+LEDGER = HERE / "canvas_layout_ledger.json"
+REVIEW = ROOT / "04_design" / "canvas-review" / "K-257.html"
+
+NEW = ["StApproveModal", "StReturnModal"]
+DETAIL = ["TicketDetail", "StRunning", "StFailed", "StBefore", "StConfirmDone", "StDone", "StDelegated"]
+CHANGED = DETAIL + NEW + ["StCompleteModal", "Approvals"]
+# 絵に出す文（今の画面の本物の文）と、出さない文（絵の例の文・決めで使わない文）
+TEXTS = {
+    "TicketDetail": (["あなたの承認を待っています", "承認して送る", "自分で直す", "差し戻す", "止める", "確認 検査なし（まだ流していません）"], []),
+    "StRunning": (["高本のAI が作っています", "AI と話す", "止める", "受け取る", "作る", "確かめる", "あなたの承認", "実行"], ["が実行しています"]),
+    "StFailed": (["高本のAI が止まりました", "AI に任せる", "直し方を AI に伝える", "自分で直す", "検査なし（まだ流していません）"],
+                 ["確認で 1 件落ちました", "AI を止める"]),
+    "StBefore": (["AI に任せる", "高本のAI が実施事項を進め、確かめてから承認を待ちます"], []),
+    "StConfirmDone": (["完了の条件を確かめて完了にしてください", "実施事項は全部終わりました", "完了にする"], []),
+    "StDone": (["完了しました（高本・"], ["が完了にしました"]),
+    "StDelegated": (["高本のAI に任せました。", "PC が受け取るのを待っています", "AI と話す"], []),
+    "StApproveModal": (["承認して送ります", "取り消せません", "成果物を目で見た", "やめる", "承認して送る"], ["本人確認", "パスキー", "戻る"]),
+    "StReturnModal": (["差し戻す", "どこを直すか", "理由", "必須", "次は誰が直すか", "AI に直させて、確認からやり直す", "自分で直す",
+                       "この理由を AI に覚えさせる候補にする（ナレッジ更新の候補）", "やめる"], ["差し戻して作り直させる"]),
+    "StCompleteModal": (["完了にする", "完了の条件", "実施事項", "完了の条件を満たしたことを確かめました", "やめる", "確かめて完了にする"], []),
+    "Approvals": (["あなたが決めるもの", "期限切れ", "今日", "7 日以内", "それより後", "期限なし", "（今日）"], ["今週", "来週以降"]),
+}
+
+
+class _Text(html.parser.HTMLParser):
+    """絵の見える字（script・style・title の中を除く）"""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.out: list[str] = []
+        self.skip = 0
+
+    def handle_starttag(self, tag, attrs):  # noqa: ANN001
+        if tag in ("script", "style", "title"):
+            self.skip += 1
+
+    def handle_endtag(self, tag):  # noqa: ANN001
+        if tag in ("script", "style", "title") and self.skip:
+            self.skip -= 1
+
+    def handle_data(self, data):  # noqa: ANN001
+        if not self.skip:
+            self.out.append(data)
+
+
+def text_of(name: str) -> str:
+    p = _Text()
+    p.feed((CANVAS / f"{name}.dc.html").read_text(encoding="utf-8"))
+    return re.sub(r"\s+", " ", " ".join(p.out))
+
+
+def groups() -> dict[str, dict]:
+    return {g["id"]: g for g in json.loads(FIDELITY.read_text(encoding="utf-8"))["groups"]}
+
+
+class Boards(unittest.TestCase):
+    def test_K257_CV_001_new_boards_registered(self):
+        """K257-CV-001 新しい絵 StApproveModal・StReturnModal が 04_design/canvas に在り、canvas.json の boards（page states・空でない title）と対応表の画面 tickets に載る"""
+        boards = {k.replace(".dc.html", ""): v for k, v in json.loads(BOARDS_JSON.read_text(encoding="utf-8"))["boards"].items()}
+        tickets = json.loads(MAP.read_text(encoding="utf-8"))["screens"]["tickets"]
+        for n in NEW:
+            self.assertTrue((CANVAS / f"{n}.dc.html").is_file(), n)
+            self.assertIn(n, boards, n)
+            self.assertEqual(boards[n].get("page"), "states", n)
+            self.assertTrue(str(boards[n].get("title", "")).strip(), n)
+            self.assertIn(n, tickets, n)
+
+    def test_K257_CV_002_canvas_gate(self):
+        """K257-CV-002 canvas_gate.py が 0 で終わる（ファイルと boards が 1 対 1・どの絵もちょうど 1 か所）"""
+        r = subprocess.run([sys.executable, "scripts/ci/canvas_gate.py"], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_K257_CV_003_fidelity_groups(self):
+        """K257-CV-003 突き合わせの組：approve-modal の絵は StApproveModal・complete-modal の小窓のセレクタは role=dialog（× を持つふつうの小窓）・
+        組 return-modal（kind dialog・絵 StReturnModal・道 /tickets/{ticket}・state return-modal・幅 1440 と 375・持ち主 K-229・enrolled false・役 dialog・dialog-title・primary）が在る"""
+        g = groups()
+        self.assertEqual(g["approve-modal"]["canvas"], "StApproveModal")
+        self.assertTrue(all('role="alertdialog"' not in p["canvas"] for p in g["complete-modal"]["pairs"]))
+        self.assertTrue(any('role="dialog"' in p["canvas"] for p in g["complete-modal"]["pairs"]))
+        r = g.get("return-modal")
+        self.assertTrue(r, "組 return-modal が無い")
+        self.assertEqual(
+            (r["kind"], r["canvas"], r["app"], r["state"], r["widths"], r["owner"], r["enrolled"]),
+            ("dialog", "StReturnModal", "/tickets/{ticket}", "return-modal", [1440, 375], "K-229", False),
+        )
+        self.assertEqual(sorted(p["role"] for p in r["pairs"]), ["dialog", "dialog-title", "primary"])
+
+    def test_K257_CV_004_real_texts(self):
+        """K257-CV-004 絵の文は今の画面の本物の文：絵ごとに出す文が全部在り、出さない文（絵の例の文・決めで使わない文）が無い"""
+        bad = []
+        for n, (want, never) in TEXTS.items():
+            t = text_of(n)
+            bad += [f"{n}：「{w}」が無い" for w in want if w not in t]
+            bad += [f"{n}：「{w}」が在る" for w in never if w in t]
+        self.assertEqual(bad, [])
+
+    def test_K257_CV_005_approvals_groups(self):
+        """K257-CV-005 承認待ちの絵の期限の区切りは今の画面の 5 つ（期限切れ・今日・7 日以内・それより後・期限なし）がこの順で、件数つき（「〈名前〉　N 件」）"""
+        t = text_of("Approvals")
+        found = [m.group(1) for m in re.finditer(r"(期限切れ|今日|7 日以内|それより後|期限なし)\s+\d+ 件", t)]
+        self.assertEqual(found, ["期限切れ", "今日", "7 日以内", "それより後", "期限なし"])
+
+    def test_K257_CV_006_ledger_cleared(self):
+        """K257-CV-006 幅の台帳（K-254）に TicketDetail・StRunning・StFailed が無い（このチケットで直した）"""
+        names = {e["board"] for e in json.loads(LEDGER.read_text(encoding="utf-8"))["entries"]}
+        self.assertEqual(names & {"TicketDetail", "StRunning", "StFailed"}, set())
+
+    def test_K257_CV_007_review_page(self):
+        """K257-CV-007 見比べの 1 枚 04_design/canvas-review/K-257.html：変えた 11 枚ごとに section[data-board] が在り、直す前（canvas-review/K-257/before/<絵>.html・ファイルが在る）と後（../canvas/<絵>.dc.html）の iframe と、違いを書いた平易な日本語の段落（.why・20 字以上）を持つ"""
+        s = REVIEW.read_text(encoding="utf-8")
+        bad = []
+        for n in CHANGED:
+            m = re.search(r'<section[^>]*data-board="%s"[^>]*>(.*?)</section>' % re.escape(n), s, re.S)
+            if not m:
+                bad.append(f"{n}：区画が無い")
+                continue
+            body = m.group(1)
+            before = "StModal" if n in NEW else n
+            if f'src="K-257/before/{before}.html"' not in body:
+                bad.append(f"{n}：直す前の iframe が無い")
+            elif not (REVIEW.parent / "K-257" / "before" / f"{before}.html").is_file():
+                bad.append(f"{n}：直す前のファイルが無い")
+            if f'src="../canvas/{n}.dc.html"' not in body:
+                bad.append(f"{n}：直した後の iframe が無い")
+            why = re.search(r'<p class="why">(.*?)</p>', body, re.S)
+            if not why or len(re.sub(r"<[^>]+>|\s", "", why.group(1))) < 20:
+                bad.append(f"{n}：違いの説明が無いか短い")
+        self.assertEqual(bad, [])
+
+    def test_K257_CV_008_generator_stable(self):
+        """K257-CV-008 作り手 k257.py が在り、キャンバスの写しに k257.py と shellfix.py を流しても、どの絵も 1 字も変わらない（手で書いた所が無い）"""
+        self.assertTrue((GEN / "k257.py").is_file())
+        with tempfile.TemporaryDirectory() as d:
+            for f in CANVAS.glob("*.dc.html"):
+                shutil.copy(f, d)
+            env = dict(os.environ, KANAME_CANVAS=d.rstrip("/") + "/", K257_NO_SIDEFILES="1")
+            for script in ("k257.py", "shellfix.py"):
+                r = subprocess.run([sys.executable, script], cwd=GEN, env=env, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, script + r.stdout + r.stderr)
+            changed = [f.name for f in CANVAS.glob("*.dc.html") if (pathlib.Path(d) / f.name).read_text(encoding="utf-8") != f.read_text(encoding="utf-8")]
+        self.assertEqual(changed, [])
+
+    def test_K257_CV_009_no_showcase_for_owned_groups(self):
+        """K257-CV-009 段 1 の小窓の組（approve-modal・complete-modal・return-modal）の絵は、どれも小窓がちょうど 1 つの絵（role=dialog と alertdialog の section が 1 つ）"""
+        bad = []
+        for gid in ("approve-modal", "complete-modal", "return-modal"):
+            n = groups()[gid]["canvas"]
+            k = len(re.findall(r'<section[^>]*role="(?:alert)?dialog"', (CANVAS / f"{n}.dc.html").read_text(encoding="utf-8")))
+            if k != 1:
+                bad.append(f"{gid}（{n}）：小窓 {k} 個")
+        self.assertEqual(bad, [])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
