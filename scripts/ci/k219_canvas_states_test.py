@@ -166,6 +166,26 @@ class ReviewTest(unittest.TestCase):
             self.assertRegex(body, rf'<iframe[^>]+src="[^"]*canvas/{ref}\.dc\.html"', name)
 
 
+class DisabledSampleTest(unittest.TestCase):
+    def test_K219_CV_012_disabled_sample(self) -> None:
+        """K219-CV-012 使えない状態（グレー）の見本の絵 UiDisabled：canvas.json（page on）と対応表の共通に在り、押せない部品 5 種以上が
+        aria-disabled と不透明度 0.55 で描かれ、比べる 1 枚に区画が在る（D-145.9）"""
+        name = "UiDisabled"
+        body = (CANVAS / f"{name}.dc.html").read_text(encoding="utf-8")
+        self.assertEqual(load(BOARDS_JSON)["boards"].get(f"{name}.dc.html", {}).get("page"), "on")
+        mp = load(MAP)
+        self.assertIn(name, mp["common"]["boards"])
+        self.assertEqual([k for k, v in mp["screens"].items() if name in v], [])
+        disabled = re.findall(r'<[^>]*aria-disabled="true"[^>]*>', body)
+        self.assertGreaterEqual(len(disabled), 5, "押せない部品が 5 つ未満")
+        for tag in disabled:
+            self.assertRegex(tag, r"opacity:\s*0\.55", f"不透明度 0.55 でない：{tag[:80]}")
+        for kind in ("ボタン", "選ぶ欄", "探す欄", "メニューの項目", "見え方のタブ"):
+            self.assertIn(kind, body, f"見本に {kind} が無い")
+        review = REVIEW.read_text(encoding="utf-8")
+        self.assertRegex(review, r'<section[^>]*data-board="UiDisabled"')
+
+
 # K219-CV-011 は人の確かめ（judge-skip）。代表の OK は 01_hearing/decider-answers.jsonl の答えの記録で PM が決める
 
 if __name__ == "__main__":
