@@ -31,7 +31,7 @@ const ID = "0193c5a0-0000-7000-8000-00000000c138";
 const SALES = "22222222-0000-4000-8000-000000000001";
 const ACCT = "22222222-0000-4000-8000-000000000002";
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
-/** 使えない状態の不透明度（正本 DESIGN-kaname.md の components.state-disabled・このチケットで足す） */
+/** 使えない状態の不透明度（正本 DESIGN-kaname.md の components.button-disabled・input-disabled・tab-disabled） */
 const DISABLED_OPACITY = "0.55";
 
 type Reply = { status: number; body: unknown };
@@ -498,20 +498,28 @@ test("K138-SH-022 鍵が無い（ログインしていない）：/tickets を�
   await expect(page).toHaveURL(/\/login\?next=%2Ftickets$/);
 });
 
-test("K138-SH-025 使えない状態の部品：正本に state-disabled（opacity 0.55）・トークン --k-c-state-disabled-op が 0.55・作っていない項目の不透明度がその値", async ({
+test("K138-SH-025 使えない状態の部品：正本に button-disabled・input-disabled・tab-disabled（opacity 0.55）・トークン --k-c-button-disabled-opacity と --k-c-input-disabled-opacity が 0.55・作っていない項目と探す欄の不透明度がその値", async ({
   page,
 }) => {
   const design = readFileSync(join(ROOT, "04_design/DESIGN-kaname.md"), "utf8");
   const front = design.split(/^---$/m)[1] ?? "";
-  expect(front).toMatch(/\n {2}state-disabled:\n(?: {4}.*\n)*? {4}opacity: "?0\.55"?\n/);
+  for (const part of ["button-disabled", "input-disabled", "tab-disabled"]) {
+    expect(front, part).toMatch(new RegExp(`\\n {2}${part}:\\n(?: {4}.*\\n)*? {4}opacity: "?0\\.55"?\\n`));
+  }
   await mockApi(page);
   await open(page, PATHS.tickets);
-  const token = await page.evaluate(() =>
-    getComputedStyle(document.documentElement).getPropertyValue("--k-c-state-disabled-op").trim(),
-  );
-  expect(token).toBe(DISABLED_OPACITY);
+  const tokens = await page.evaluate(() => {
+    const st = getComputedStyle(document.documentElement);
+    return {
+      button: st.getPropertyValue("--k-c-button-disabled-opacity").trim(),
+      input: st.getPropertyValue("--k-c-input-disabled-opacity").trim(),
+    };
+  });
+  expect(tokens).toEqual({ button: DISABLED_OPACITY, input: DISABLED_OPACITY });
   const item = leftNav(page).locator('[aria-disabled="true"]').first();
-  expect(await item.evaluate((e) => getComputedStyle(e).opacity)).toBe(token);
+  expect(await item.evaluate((e) => getComputedStyle(e).opacity)).toBe(tokens.button);
+  const input = page.getByRole("search").locator("input");
+  expect(await input.evaluate((e) => getComputedStyle(e).opacity)).toBe(tokens.input);
 });
 
 interface Group {
