@@ -1,8 +1,8 @@
-// K-222「登録・確認のメールを送った（待つ）の細部をキャンバスに合わせる」の画面の試験（その 1：入口の共通の枠・登録・待つ・実装より先に積む）。
-//   正のモック：04_design/canvas/AuthSignup.dc.html・AuthVerify.dc.html と、絵の無かった状態を起こした AuthChecking・AuthVerifyLoading（K-219・代表の OK 後に正）。
+// K-255「入口の共通の枠・登録・確認のメールを送った（待つ）をキャンバスに合わせる」の画面の試験（実装より先に積む）。
+//   正のモック：04_design/canvas/AuthSignup.dc.html・AuthVerify.dc.html と、絵の無かった状態を起こした AuthChecking・AuthVerifyLoading（K-219・正）。
 //   入口の枠（features/F1/sign-up/frame.tsx の AuthFrame）の箱に data-part="auth-box" を付け、余白 26px 28px・段の間 14px・ロゴと箱の間 18px・外の余白 32px 16px にする。
 //   ボタンと入力欄と項目名は k の部品の入口の大きさ（size lg・K-218）。口（/api/v1/auth/sign-up・/status・/resend・/me）は網の手前で差し替える。
-//   本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。確認のリンク・同意の画面は k222-verify-consent.spec.ts（孫に分ける案のもう 1 本）。
+//   本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。確認のリンク・同意の画面は K-256（k256-verify-consent.spec.ts）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -105,7 +105,7 @@ async function freeze(page: Page) {
   await page.clock.pauseAt(new Date("2026-11-16T00:00:01Z"));
 }
 
-test("K222-UI-001 入口の枠の箱（幅 1440・登録）：幅 440・真ん中・余白 26px 28px・段の間 14px・白・線 #DDE2E9・角丸 12", async ({
+test("K255-UI-001 入口の枠の箱（幅 1440・登録）：幅 440・真ん中・余白 26px 28px・段の間 14px・白・線 #DDE2E9・角丸 12", async ({
   page,
 }) => {
   await mockApi(page);
@@ -122,7 +122,7 @@ test("K222-UI-001 入口の枠の箱（幅 1440・登録）：幅 440・真ん�
   await expect(page.locator(BOX)).toHaveCount(1);
 });
 
-test("K222-UI-002 ロゴと箱の間は 18px（±2）・外の余白は上 32px・左右 16px・足元は 11px・間 12px", async ({ page }) => {
+test("K255-UI-002 ロゴと箱の間は 18px（±2）・外の余白は上 32px・左右 16px・足元は 11px・間 12px", async ({ page }) => {
   await mockApi(page);
   await openSignup(page);
   const logo = await rect(page, ".k-auth-logo");
@@ -135,7 +135,7 @@ test("K222-UI-002 ロゴと箱の間は 18px（±2）・外の余白は上 32px�
   expect(await foot.evaluate((e) => getComputedStyle(e).columnGap)).toBe("12px");
 });
 
-test("K222-UI-003 主「次へ（メールを確かめる）」：入口の大きさ（高さ 44・角丸 8・14px・500・紺）で箱の幅いっぱい", async ({
+test("K255-UI-003 主「次へ（メールを確かめる）」：入口の大きさ（高さ 44・角丸 8・14px・500・紺）で箱の幅いっぱい", async ({
   page,
 }) => {
   await mockApi(page);
@@ -151,7 +151,7 @@ test("K222-UI-003 主「次へ（メールを確かめる）」：入口の大�
   expect(Math.round((await btn.boundingBox())!.width)).toBe(Math.round(b.width - 56 - 2)); // 箱の幅は線 1px ずつを含む
 });
 
-test("K222-UI-004 入力欄：白地・線 1px #DDE2E9・角丸 8・高さ 42。字は幅 1440・768 で 14px、幅 767・375 で 16px（D-144.7 の境）", async ({
+test("K255-UI-004 入力欄：白地・線 1px #DDE2E9・角丸 8・高さ 42。字は幅 1440・768 で 14px、幅 767・375 で 16px（D-144.7 の境）", async ({
   page,
 }) => {
   await mockApi(page);
@@ -174,7 +174,7 @@ test("K222-UI-004 入力欄：白地・線 1px #DDE2E9・角丸 8・高さ 42。
   }
 });
 
-test("K222-UI-005 項目名：12px・500・#131B27。項目名の下の端と欄の上の端の間は 6px（±1）", async ({ page }) => {
+test("K255-UI-005 項目名：12px・500・#131B27。項目名の下の端と欄の上の端の間は 6px（±1）", async ({ page }) => {
   await mockApi(page);
   await openSignup(page);
   const label = page.locator(`${BOX} .k-label`, { hasText: "名前" }).first();
@@ -186,7 +186,7 @@ test("K222-UI-005 項目名：12px・500・#131B27。項目名の下の端と欄
   expect(Math.abs(f.y - (l.y + l.height) - 6)).toBeLessThanOrEqual(1);
 });
 
-test("K222-UI-006 補足：会社・チームの名前とパスワードの補足は項目名の横に括弧書き（400・灰）。欄の下の別の行に出ない・読み上げの名前は項目名のまま", async ({
+test("K255-UI-006 補足：会社・チームの名前とパスワードの補足は項目名の横に括弧書き（400・灰）。欄の下の別の行に出ない・読み上げの名前は項目名のまま", async ({
   page,
 }) => {
   await mockApi(page);
@@ -217,7 +217,7 @@ test("K222-UI-006 補足：会社・チームの名前とパスワードの補�
   }
 });
 
-test("K222-UI-007 見出しと説明の間は 8px（段の間 14 から −6）。説明は 12px・灰・真ん中", async ({ page }) => {
+test("K255-UI-007 見出しと説明の間は 8px（段の間 14 から −6）。説明は 12px・灰・真ん中", async ({ page }) => {
   await mockApi(page);
   await openSignup(page);
   const h = await rect(page, `${BOX} h1`);
@@ -229,7 +229,7 @@ test("K222-UI-007 見出しと説明の間は 8px（段の間 14 から −6）�
   expect(await lead.evaluate((e) => getComputedStyle(e).textAlign)).toBe("center");
 });
 
-test("K222-UI-008 「アカウントがある方は ログイン」の行：上に線 1px #EDF0F4・線と字の間 12px", async ({ page }) => {
+test("K255-UI-008 「アカウントがある方は ログイン」の行：上に線 1px #EDF0F4・線と字の間 12px", async ({ page }) => {
   await mockApi(page);
   await openSignup(page);
   const alt = page.locator(`${BOX} .k-auth-alt`);
@@ -239,7 +239,7 @@ test("K222-UI-008 「アカウントがある方は ログイン」の行：上�
   expect(await alt.evaluate((e) => getComputedStyle(e).paddingTop)).toBe("12px");
 });
 
-test("K222-UI-009 ログイン中か確かめている間（D-144.8）：枠と見出し「アカウントを作る」がすぐ出る。欄は出ず、「確かめています…」は 2.9 秒では出ず 3 秒を過ぎて出る", async ({
+test("K255-UI-009 ログイン中か確かめている間（D-144.8）：枠と見出し「アカウントを作る」がすぐ出る。欄は出ず、「確かめています…」は 2.9 秒では出ず 3 秒を過ぎて出る", async ({
   page,
 }) => {
   const m = await mockApi(page);
@@ -262,7 +262,7 @@ test("K222-UI-009 ログイン中か確かめている間（D-144.8）：枠と�
   expect(Math.round((await st.locator(".k-spin").boundingBox())!.width)).toBe(16);
 });
 
-test("K222-UI-010 空のまま「次へ」：ブラウザの吹き出しで止まらず（form は noValidate）、自前の理由が欄の下に出て、登録の口は呼ばない", async ({
+test("K255-UI-010 空のまま「次へ」：ブラウザの吹き出しで止まらず（form は noValidate）、自前の理由が欄の下に出て、登録の口は呼ばない", async ({
   page,
 }) => {
   const m = await mockApi(page);
@@ -277,7 +277,7 @@ test("K222-UI-010 空のまま「次へ」：ブラウザの吹き出しで止�
   expect(m.creates).toHaveLength(0);
 });
 
-test("K222-UI-011 幅 375：箱は左右 16px 内側（幅 343）で、余白は 26px 28px のまま", async ({ page }) => {
+test("K255-UI-011 幅 375：箱は左右 16px 内側（幅 343）で、余白は 26px 28px のまま", async ({ page }) => {
   await mockApi(page);
   await openSignup(page, 375);
   const b = await rect(page, BOX);
@@ -286,7 +286,7 @@ test("K222-UI-011 幅 375：箱は左右 16px 内側（幅 343）で、余白は
   expect(await css(page, BOX, "padding-left")).toBe("28px");
 });
 
-test("K222-UI-012 待つ：箱の最初に「← 戻る」（12px）。押すと登録の画面（/signup）", async ({ page }) => {
+test("K255-UI-012 待つ：箱の最初に「← 戻る」（12px）。押すと登録の画面（/signup）", async ({ page }) => {
   await mockApi(page);
   await openWaiting(page);
   const back = page.locator(BOX).getByRole("link", { name: "← 戻る" });
@@ -301,7 +301,7 @@ test("K222-UI-012 待つ：箱の最初に「← 戻る」（12px）。押すと
   await expect(page).toHaveURL(/\/signup$/);
 });
 
-test("K222-UI-013 待つ：見出しの上に ✉ の札（44×44・紺・角丸 8・真ん中）", async ({ page }) => {
+test("K255-UI-013 待つ：見出しの上に ✉ の札（44×44・紺・角丸 8・真ん中）", async ({ page }) => {
   await mockApi(page);
   await openWaiting(page);
   const badge = page.locator(`${BOX} .k-auth-badge`);
@@ -320,7 +320,7 @@ test("K222-UI-013 待つ：見出しの上に ✉ の札（44×44・紺・角丸
   expect(r.y + r.height).toBeLessThanOrEqual(h.y);
 });
 
-test("K222-UI-014 待つ：説明は 13px・行の高さ 1.7（22.1px）。メールアドレスは太字で #131B27", async ({ page }) => {
+test("K255-UI-014 待つ：説明は 13px・行の高さ 1.7（22.1px）。メールアドレスは太字で #131B27", async ({ page }) => {
   await mockApi(page);
   await openWaiting(page);
   const lead = page.locator(`${BOX} .k-auth-lead`).first();
@@ -332,7 +332,7 @@ test("K222-UI-014 待つ：説明は 13px・行の高さ 1.7（22.1px）。メ�
   expect(await mail.evaluate((e) => getComputedStyle(e).fontWeight)).toBe("700");
 });
 
-test("K222-UI-015 待つ：「送り直す」は灰の線（1px #DDE2E9）・白地・黒字・高さ 44。押すと申し込みの印つきで送り直しの口を 1 回呼び、「もう一度送りました」", async ({
+test("K255-UI-015 待つ：「送り直す」は灰の線（1px #DDE2E9）・白地・黒字・高さ 44。押すと申し込みの印つきで送り直しの口を 1 回呼び、「もう一度送りました」", async ({
   page,
 }) => {
   const m = await mockApi(page);
@@ -347,7 +347,7 @@ test("K222-UI-015 待つ：「送り直す」は灰の線（1px #DDE2E9）・白
   expect(m.resends).toEqual([TOKEN]);
 });
 
-test("K222-UI-016 待つの読み込み（D-144.8）：枠と見出し「確認メールを送りました」が先に出て、「読み込んでいます…」は 2.9 秒では出ず 3 秒を過ぎて出る（真っ白・空の箱にしない）", async ({
+test("K255-UI-016 待つの読み込み（D-144.8）：枠と見出し「確認メールを送りました」が先に出て、「読み込んでいます…」は 2.9 秒では出ず 3 秒を過ぎて出る（真っ白・空の箱にしない）", async ({
   page,
 }) => {
   const m = await mockApi(page);
@@ -364,7 +364,7 @@ test("K222-UI-016 待つの読み込み（D-144.8）：枠と見出し「確認�
   await expect(page.getByRole("button", { name: "送り直す" })).toHaveCount(0);
 });
 
-test("K222-UI-017 待つの注：「届かないときは…」は 11px・灰・真ん中で、「入力し直す」のリンクは無い（戻るは箱の頭）", async ({
+test("K255-UI-017 待つの注：「届かないときは…」は 11px・灰・真ん中で、「入力し直す」のリンクは無い（戻るは箱の頭）", async ({
   page,
 }) => {
   await mockApi(page);
@@ -389,12 +389,12 @@ interface Group {
 const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: Group[] };
 const MINE = ["signup", "signup-waiting", "signup-checking", "signup-waiting-loading"];
 
-test("K222-UI-018 突き合わせの設定：signup・signup-waiting・signup-checking・signup-waiting-loading が enrolled・持ち主 K-222・待つの主ボタンは「送り直す」だけに当たる・鍵が在る", () => {
+test("K255-UI-018 突き合わせの設定：signup・signup-waiting・signup-checking・signup-waiting-loading が enrolled・持ち主 K-255・待つの主ボタンは「送り直す」だけに当たる・鍵が在る", () => {
   for (const id of MINE) {
     const g = CFG.groups.find((x) => x.id === id);
     expect(g, id).toBeTruthy();
     expect(g!.enrolled, id).toBe(true);
-    expect(g!.owner, id).toBe("K-222");
+    expect(g!.owner, id).toBe("K-255");
     expect(FIDELITY_STATES[g!.state], id).toBeTruthy();
   }
   const waiting = CFG.groups.find((x) => x.id === "signup-waiting")!;
@@ -405,7 +405,7 @@ test("K222-UI-018 突き合わせの設定：signup・signup-waiting・signup-ch
 for (const id of MINE) {
   const G = CFG.groups.find((x) => x.id === id);
   for (const w of G?.widths ?? [1440]) {
-    test(`K222-UI-019 ${id}（${G?.canvas}）幅 ${w}：組の値と読み込んだ書体がキャンバスと同じ`, async ({ browser }) => {
+    test(`K255-UI-019 ${id}（${G?.canvas}）幅 ${w}：組の値と読み込んだ書体がキャンバスと同じ`, async ({ browser }) => {
       expect(G).toBeTruthy();
       const canvasPage = await browser.newPage({ viewport: { width: w, height: 1000 }, colorScheme: "light" });
       await routeCanvasFonts(canvasPage);
@@ -432,7 +432,7 @@ for (const id of MINE) {
   }
 }
 
-test("K222-UI-020 幅 320・375・768・1024・1440（登録・待つ）：横溢れ 0・見出しの 1 文字目が画面の中", async ({
+test("K255-UI-020 幅 320・375・768・1024・1440（登録・待つ）：横溢れ 0・見出しの 1 文字目が画面の中", async ({
   page,
 }) => {
   await mockApi(page);
