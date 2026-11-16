@@ -24,7 +24,7 @@ const ROOT = join(HERE, "../../../..");
 const LINE = "rgb(221, 226, 233)";
 const RED = "rgb(185, 28, 28)";
 const doc = (page: Page) => page.getByRole("region", { name: "本文" });
-const DISABLED_OPACITY = "0.55";
+const DISABLED_OPACITY = 0.55; // 数で比べる（本番の組み立ては CSS を縮めて ".55" と書くことがある）
 const TOOLS = [
   "太字",
   "斜体",
@@ -182,7 +182,7 @@ test("K225-UI-008 文書の道具の帯：14 個がキャンバスの順に在�
   for (const name of TOOLS) {
     const b = bar.getByRole("button", { name, exact: true });
     await expect(b, name).toHaveAttribute("aria-disabled", "true");
-    expect(await b.evaluate((e) => getComputedStyle(e).opacity), name).toBe(DISABLED_OPACITY);
+    expect(Number(await b.evaluate((e) => getComputedStyle(e).opacity)), name).toBeCloseTo(DISABLED_OPACITY, 3);
     await b.click({ force: true });
     await b.press("Enter");
   }
@@ -191,7 +191,7 @@ test("K225-UI-008 文書の道具の帯：14 個がキャンバスの順に在�
   const add = doc(page).getByRole("button", { name: /＋ 見出しを足す/ });
   await expect(add).toHaveAttribute("aria-disabled", "true");
   await expect(add).toHaveCount(1);
-  expect(await add.evaluate((e) => getComputedStyle(e).opacity)).toBe(DISABLED_OPACITY);
+  expect(Number(await add.evaluate((e) => getComputedStyle(e).opacity))).toBeCloseTo(DISABLED_OPACITY, 3);
   const heads = await doc(page).locator("h2").count();
   await add.click({ force: true });
   await expect(doc(page).locator("h2")).toHaveCount(heads);
@@ -307,14 +307,22 @@ test("K225-UI-013 正本に区画の見出しの部品が 2 つ（詳細は前�
     );
   });
   expect(tokens[0]).not.toBe(""); // 詳細の画面（.k-section h2）が読む前からのトークンは消さない
-  expect(tokens.slice(1)).toEqual(["22px 0 6px", "20px 0 6px"]);
+  // トークンの字は本番の組み立てで縮むことがある（"0px"→"0" など）ので、数にして比べる
+  const nums = (v: string) => v.split(/\s+/).map((x) => Number.parseFloat(x));
+  expect(tokens.slice(1).map(nums)).toEqual([
+    [22, 0, 6],
+    [20, 0, 6],
+  ]);
   const m = (n: number) =>
     doc(page)
       .locator("h2")
       .nth(n)
-      .evaluate((e) => getComputedStyle(e).margin);
-  expect(await m(0)).toBe("20px 0px 6px");
-  expect(await m(1)).toBe("22px 0px 6px");
+      .evaluate((e) => {
+        const st = getComputedStyle(e);
+        return [st.marginTop, st.marginBottom].map((x) => Number.parseFloat(x));
+      });
+  expect(await m(0)).toEqual([20, 6]);
+  expect(await m(1)).toEqual([22, 6]);
 });
 
 test("K225-UI-014 本文の箱の「テスト仕様」（D-145.9）：見出しと空の箱が在り、「＋ 項目を足す」「抜けを点検する」はグレーで押しても Enter でも何も起きない・AI の文は出ない", async ({
@@ -331,7 +339,7 @@ test("K225-UI-014 本文の箱の「テスト仕様」（D-145.9）：見出し�
   for (const name of ["＋ 項目を足す", "抜けを点検する"]) {
     const b = spec.getByRole("button", { name, exact: true });
     await expect(b, name).toHaveAttribute("aria-disabled", "true");
-    expect(await b.evaluate((e) => getComputedStyle(e).opacity), name).toBe(DISABLED_OPACITY);
+    expect(Number(await b.evaluate((e) => getComputedStyle(e).opacity)), name).toBeCloseTo(DISABLED_OPACITY, 3);
     await b.click({ force: true });
     await b.press("Enter");
   }

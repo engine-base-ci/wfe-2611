@@ -55,7 +55,7 @@ test("K251-UI-002 見え方のタブ：自分に関わるもの（今いる）�
     const it = views(page).locator('[aria-disabled="true"]', { hasText: name });
     await expect(it, name).toHaveCount(1);
     expect(await it.getAttribute("title"), name).toContain("準備中");
-    expect(await it.evaluate((e) => getComputedStyle(e).opacity), name).toBe(DISABLED_OPACITY);
+    expect(Number(await it.evaluate((e) => getComputedStyle(e).opacity)), name).toBeCloseTo(DISABLED_OPACITY, 3);
     const before = page.url();
     await it.click({ force: true });
     expect(page.url(), name).toBe(before);
@@ -400,7 +400,7 @@ test("K251-UI-022 0 件の画面の「分身と話して作る」と 3 つの提
     const it = empty.locator('[aria-disabled="true"]', { hasText: t });
     await expect(it, t).toHaveCount(1);
     await expect(empty.getByRole("link", { name: t }), t).toHaveCount(0);
-    expect(await it.evaluate((e) => getComputedStyle(e).opacity), t).toBe(DISABLED_OPACITY);
+    expect(Number(await it.evaluate((e) => getComputedStyle(e).opacity)), t).toBeCloseTo(DISABLED_OPACITY, 3);
     await it.click({ force: true });
     await it.press("Enter");
     expect(page.url(), t).toBe(before);
@@ -455,7 +455,7 @@ for (const w of [1440, 1900]) {
       const it = any.locator('[aria-disabled="true"]', { hasText: t });
       await expect(it, t).toHaveCount(1);
       await expect(any.getByRole("link", { name: t }), t).toHaveCount(0);
-      expect(await it.evaluate((e) => getComputedStyle(e).opacity), t).toBe(DISABLED_OPACITY);
+      expect(Number(await it.evaluate((e) => getComputedStyle(e).opacity)), t).toBeCloseTo(DISABLED_OPACITY, 3);
     }
     const tpl = any.locator('[data-part="template"]');
     await expect(tpl).toContainText("のひな形");

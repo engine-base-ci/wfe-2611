@@ -28,7 +28,7 @@ const ROOT = join(HERE, "../../../..");
 const LINE = "rgb(221, 226, 233)";
 const WHITE = "rgb(255, 255, 255)";
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
-const DISABLED_OPACITY = "0.55";
+const DISABLED_OPACITY = 0.55; // 数で比べる（本番の組み立ては CSS を縮めて ".55" と書くことがある）
 const box = async (page: Page, sel: string) => (await page.locator(sel).first().boundingBox())!;
 
 test("K224-UI-001 幅 1440：外枠の右のパネル（.k-panel）を使わず、白い箱（線 1px・角丸 8）が縦に並び、右に「作る前に」（幅 340 以下）", async ({
@@ -98,7 +98,7 @@ test("K224-UI-004 作り方：自分で書く が今いる（aria-current）・A
     const it = how.locator('[aria-disabled="true"]', { hasText: name });
     await expect(it, name).toHaveCount(1);
     expect(await it.getAttribute("title"), name).toContain("準備中");
-    expect(await it.evaluate((e) => getComputedStyle(e).opacity), name).toBe(DISABLED_OPACITY);
+    expect(Number(await it.evaluate((e) => getComputedStyle(e).opacity)), name).toBeCloseTo(DISABLED_OPACITY, 3);
     const url = page.url();
     const calls = m.listCalls.length + m.creates.length;
     await it.click({ force: true });
@@ -322,7 +322,7 @@ test("K224-UI-024 ファイルを置く枠：在るが使えない。ファイ�
   const drop = page.locator('[aria-label="ファイルを置く"]');
   await expect(drop).toContainText("ファイルをここに置くか、貼り付ける");
   await expect(drop).toHaveAttribute("aria-disabled", "true");
-  expect(await drop.evaluate((e) => getComputedStyle(e).opacity)).toBe(DISABLED_OPACITY);
+  expect(Number(await drop.evaluate((e) => getComputedStyle(e).opacity))).toBeCloseTo(DISABLED_OPACITY, 3);
   const pick = drop.getByRole("button", { name: "ファイルを選ぶ" });
   await expect(pick).toBeDisabled();
   const before = m.draftSaves.length;
@@ -357,7 +357,7 @@ test("K224-UI-025 振り分けのまだ使えない欄（AI に任せる・業�
     await expect(field, name).toHaveCount(1);
     await expect(field, name).toHaveAttribute("aria-disabled", "true");
     expect((await field.innerText()).replace("▾", "").trim(), name).toBe(""); // 値も「選ぶ」の字も無い（▾ は飾り）
-    expect(await field.evaluate((e) => getComputedStyle(e).opacity), name).toBe(DISABLED_OPACITY);
+    expect(Number(await field.evaluate((e) => getComputedStyle(e).opacity)), name).toBeCloseTo(DISABLED_OPACITY, 3);
     await field.click({ force: true });
     await expect(page.getByRole("listbox"), name).toHaveCount(0);
   }

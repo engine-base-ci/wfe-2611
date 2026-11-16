@@ -27,7 +27,7 @@ export const SALES = "22222222-0000-4000-8000-000000000001";
 export const TASK = "44444444-0000-4000-8000-000000000001";
 export const WIDTHS = [320, 375, 768, 1024, 1440] as const;
 /** 使えない状態の不透明度（正本の components.button-disabled・input-disabled・tab-disabled） */
-export const DISABLED_OPACITY = "0.55";
+export const DISABLED_OPACITY = 0.55; // 数で比べる（本番の組み立ては CSS を縮めて ".55" と書くことがある）
 
 export type Reply = { status: number; body: unknown };
 export const ok = (data: unknown, meta: Record<string, unknown> = {}): Reply => ({ status: 200, body: { data, meta } });
@@ -239,7 +239,7 @@ export const gate = () => {
 export async function expectDisabled(page: Page, it: Locator, name: string) {
   await expect(it, name).toHaveAttribute("aria-disabled", "true");
   expect(await it.evaluate((e) => e.tagName), name).not.toBe("A");
-  expect(await it.evaluate((e) => getComputedStyle(e).opacity), name).toBe(DISABLED_OPACITY);
+  expect(Number(await it.evaluate((e) => getComputedStyle(e).opacity)), name).toBeCloseTo(DISABLED_OPACITY, 3);
   const before = page.url();
   await it.click({ force: true });
   await it.press("Enter");
