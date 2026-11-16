@@ -92,13 +92,27 @@ const css = (page: Page, sel: string, prop: string) =>
     .first()
     .evaluate((e, p) => getComputedStyle(e).getPropertyValue(p), prop);
 const h1 = (page: Page) => page.locator(`${BOX} h1`);
+/** 時計を止める（実時間で進まない）。部品の時計は止めた時刻から runFor で進めた分だけ進む */
+async function freeze(page: Page) {
+  await page.clock.install({ time: new Date("2026-11-16T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-11-16T00:00:01Z"));
+}
+/** 要素から先祖までの不透明度を掛けた値（親にも薄さを掛けると二重になるのを見る） */
+const seenOpacity = (l: ReturnType<Page["locator"]>) =>
+  l.evaluate((e) => {
+    let v = 1;
+    for (let x: Element | null = e; x; x = x.parentElement) v *= Number(getComputedStyle(x).opacity);
+    return v;
+  });
 
 test("K222-UI-021 確定中（D-144.8）：見出し「確認しています」はすぐ出て、回る印と「登録を確定しています…」は 2.9 秒では出ず 3 秒を過ぎて出る（空の箱にしない・言うことは見出しと文の 2 つだけ）", async ({
   page,
 }) => {
   await mockApi(page, "hold");
-  await page.clock.install();
+  await freeze(page);
+  const asked = page.waitForRequest((r) => new URL(r.url()).pathname === "/api/v1/auth/sign-up/verify");
   await openLink(page);
+  await asked;
   await expect(h1(page)).toHaveText("確認しています");
   await page.clock.runFor(2900);
   await expect(page.getByText("登録を確定しています")).toHaveCount(0);
@@ -106,6 +120,9 @@ test("K222-UI-021 確定中（D-144.8）：見出し「確認しています」�
   const status = page.locator(BOX).getByRole("status");
   await expect(status).toHaveText("登録を確定しています…");
   await expect(status.locator(".k-spin")).toHaveCount(1);
+  expect(await status.evaluate((e) => getComputedStyle(e).fontSize)).toBe("13px");
+  expect(await status.evaluate((e) => getComputedStyle(e).color)).toBe(MUTED);
+  expect(Math.round((await status.locator(".k-spin").boundingBox())!.width)).toBe(16);
   const texts = (await page.locator(BOX).innerText()).split("\n").filter((x) => x.trim());
   expect(texts).toEqual(["確認しています", "登録を確定しています…"]);
 });
@@ -127,6 +144,10 @@ test("K222-UI-022 期限切れ：44px の札（橙・角丸 8・真ん中）・�
   expect(await tone.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe("rgb(243, 211, 167)");
   expect(await tone.evaluate((e) => getComputedStyle(e).fontSize)).toBe("12px");
   expect(await tone.evaluate((e) => getComputedStyle(e).color)).toBe("rgb(122, 74, 5)");
+  expect(await tone.evaluate((e) => getComputedStyle(e).paddingTop)).toBe("8px");
+  expect(await tone.evaluate((e) => getComputedStyle(e).paddingLeft)).toBe("10px");
+  expect(Math.abs(parseFloat(await tone.evaluate((e) => getComputedStyle(e).lineHeight)) - 20.4)).toBeLessThan(0.5);
+  expect(await badge.evaluate((e) => getComputedStyle(e).fontSize)).toBe("18px");
   const again = page.locator(BOX).getByRole("link", { name: "もう一度登録する" });
   expect(Math.round((await again.boundingBox())!.height)).toBe(44);
   expect(await again.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(PRIMARY);
@@ -148,6 +169,8 @@ test("K222-UI-023 登録は終わっている（E-CONF-011）：✓ の札（緑
   expect(await tone.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(247, 248, 250)");
   expect(await tone.evaluate((e) => getComputedStyle(e).fontSize)).toBe("12px");
   expect(await tone.evaluate((e) => getComputedStyle(e).color)).toBe(MUTED);
+  expect(await tone.evaluate((e) => getComputedStyle(e).borderTopWidth), "灰の箱は線なし").toBe("0px");
+  expect(await tone.evaluate((e) => getComputedStyle(e).paddingTop)).toBe("8px");
   const login = page.locator(BOX).getByRole("link", { name: "ログイン", exact: true });
   expect(Math.round((await login.boundingBox())!.height)).toBe(44);
   expect(await login.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(PRIMARY);
@@ -176,7 +199,7 @@ test("K222-UI-025 同意の形：見出し 18px 真ん中・説明 13px 真ん�
   expect(await css(page, `${BOX} .k-terms-version`, "color")).toBe(MUTED);
 });
 
-test("K222-UI-026 同意のチェック：項目の字は 13px・チェックとの間 8px。字を押してもチェックが入り、外れる", async ({
+test("K222-UI-026 同意のチェック：label（13px）がチェックを包み、間は gap 8px とチェックの既定の右の余白で、見える間は 11px（±1・キャンバスと同じ）。字を押すとチェックが入り、外れる", async ({
   page,
 }) => {
   await mockApi(page);
@@ -184,14 +207,16 @@ test("K222-UI-026 同意のチェック：項目の字は 13px・チェックと
   const box = page.getByRole("checkbox", { name: "利用規約とプライバシーポリシーに同意します" });
   const label = page.locator(`${BOX} label`, { hasText: "利用規約とプライバシーポリシーに同意します" });
   expect(await label.evaluate((e) => getComputedStyle(e).fontSize)).toBe("13px");
+  expect(await label.evaluate((e) => getComputedStyle(e).columnGap)).toBe("8px");
+  expect(await label.evaluate((e) => e.contains(e.querySelector('input[type="checkbox"]')))).toBe(true);
   const b = (await box.boundingBox())!;
   const t = await label.evaluate((e) => {
     const r = document.createRange();
-    r.selectNodeContents(e);
-    const rs = [...r.getClientRects()].filter((x) => x.width > 0);
-    return rs.length ? Math.min(...rs.map((x) => x.left)) : e.getBoundingClientRect().left;
+    const text = [...e.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())!;
+    r.selectNodeContents(text);
+    return r.getBoundingClientRect().left;
   });
-  expect(Math.abs(t - (b.x + b.width) - 8)).toBeLessThanOrEqual(1);
+  expect(Math.abs(t - (b.x + b.width) - 11), `見える間 ${t - (b.x + b.width)}`).toBeLessThanOrEqual(1);
   await label.click();
   await expect(box).toBeChecked();
   await label.click();
@@ -214,7 +239,9 @@ test("K222-UI-027 同意のボタン：主「同意して続ける」は高さ 4
 });
 
 const footLinks = async (page: Page) =>
-  (await page.getByRole("navigation", { name: "Kaname について" }).getByRole("link").allInnerTexts()).map((x) => x.trim());
+  (await page.getByRole("navigation", { name: "Kaname について" }).getByRole("link").allInnerTexts()).map((x) =>
+    x.trim(),
+  );
 
 test("K222-UI-024 期限切れの足元：いまの様子・困ったとき の順。いまの様子の画面はまだ無いので出すが押せない（aria-disabled・href なし・薄さ 0.55・押しても移らない）", async ({
   page,
@@ -226,12 +253,16 @@ test("K222-UI-024 期限切れの足元：いまの様子・困ったとき の�
   const status = page.getByRole("navigation", { name: "Kaname について" }).getByRole("link", { name: "いまの様子" });
   await expect(status).toHaveAttribute("aria-disabled", "true");
   expect(await status.getAttribute("href")).toBeNull();
-  expect(Number(await status.evaluate((e) => getComputedStyle(e).opacity))).toBeCloseTo(0.55, 2);
+  expect(await seenOpacity(status), "先祖まで掛けた薄さ（二重にしない）").toBeCloseTo(0.55, 2);
+  const foot = page.getByRole("navigation", { name: "Kaname について" });
+  expect((await foot.innerText()).replace(/\s+/g, " ").trim()).toBe("いまの様子 ・ 困ったとき");
   await status.click({ force: true });
   await expect(page).toHaveURL(/\/verify-email/);
 });
 
-test("K222-UI-028 同意の足元：利用規約・プライバシー・困ったとき の 3 つ（「困ったとき」だけにしない）", async ({ page }) => {
+test("K222-UI-028 同意の足元：利用規約・プライバシー・困ったとき の 3 つ（「困ったとき」だけにしない）", async ({
+  page,
+}) => {
   await mockApi(page);
   await openConsent(page);
   expect(await footLinks(page)).toEqual(["利用規約", "プライバシー", "困ったとき"]);

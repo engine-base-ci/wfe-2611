@@ -99,6 +99,11 @@ const css = (page: Page, sel: string, prop: string) =>
     .evaluate((e, p) => getComputedStyle(e).getPropertyValue(p), prop);
 const rect = async (page: Page, sel: string) => (await page.locator(sel).first().boundingBox())!;
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
+/** 時計を止める（実時間で進まない）。部品の時計は止めた時刻から runFor で進めた分だけ進む */
+async function freeze(page: Page) {
+  await page.clock.install({ time: new Date("2026-11-16T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-11-16T00:00:01Z"));
+}
 
 test("K222-UI-001 入口の枠の箱（幅 1440・登録）：幅 440・真ん中・余白 26px 28px・段の間 14px・白・線 #DDE2E9・角丸 12", async ({
   page,
@@ -117,7 +122,7 @@ test("K222-UI-001 入口の枠の箱（幅 1440・登録）：幅 440・真ん�
   await expect(page.locator(BOX)).toHaveCount(1);
 });
 
-test("K222-UI-002 ロゴと箱の間は 18px（±2）・外の余白は上 32px・左右 16px", async ({ page }) => {
+test("K222-UI-002 ロゴと箱の間は 18px（±2）・外の余白は上 32px・左右 16px・足元は 11px・間 12px", async ({ page }) => {
   await mockApi(page);
   await openSignup(page);
   const logo = await rect(page, ".k-auth-logo");
@@ -125,6 +130,9 @@ test("K222-UI-002 ロゴと箱の間は 18px（±2）・外の余白は上 32px�
   expect(Math.abs(b.y - (logo.y + logo.height) - 18)).toBeLessThanOrEqual(2);
   expect(await css(page, ".k-auth", "padding-left")).toBe("16px");
   expect(await css(page, ".k-auth", "padding-top")).toBe("32px");
+  const foot = page.getByRole("navigation", { name: "Kaname について" });
+  expect(await foot.evaluate((e) => getComputedStyle(e).fontSize)).toBe("11px");
+  expect(await foot.evaluate((e) => getComputedStyle(e).columnGap)).toBe("12px");
 });
 
 test("K222-UI-003 主「次へ（メールを確かめる）」：入口の大きさ（高さ 44・角丸 8・14px・500・紺）で箱の幅いっぱい", async ({
@@ -140,15 +148,17 @@ test("K222-UI-003 主「次へ（メールを確かめる）」：入口の大�
   expect(await btn.evaluate((e) => getComputedStyle(e).fontWeight)).toBe("500");
   expect(await btn.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(PRIMARY);
   const b = await rect(page, BOX);
-  expect(Math.round((await btn.boundingBox())!.width)).toBe(Math.round(b.width - 56));
+  expect(Math.round((await btn.boundingBox())!.width)).toBe(Math.round(b.width - 56 - 2)); // 箱の幅は線 1px ずつを含む
 });
 
-test("K222-UI-004 入力欄：白地・線 1px #DDE2E9・角丸 8・高さ 42。字は幅 1440 で 14px、幅 375 で 16px（D-144.7）", async ({
+test("K222-UI-004 入力欄：白地・線 1px #DDE2E9・角丸 8・高さ 42。字は幅 1440・768 で 14px、幅 767・375 で 16px（D-144.7 の境）", async ({
   page,
 }) => {
   await mockApi(page);
   for (const [w, size] of [
     [1440, "14px"],
+    [768, "14px"],
+    [767, "16px"],
     [375, "16px"],
   ] as const) {
     await openSignup(page, w);
@@ -192,6 +202,9 @@ test("K222-UI-006 補足：会社・チームの名前とパスワードの補�
     const hb = (await h.boundingBox())!;
     const f = (await field(page, l).boundingBox())!;
     expect(hb.y + hb.height, `${l} の補足は欄より上`).toBeLessThanOrEqual(f.y + 1);
+    const lb = (await page.locator(`${BOX} .k-label`, { hasText: l }).first().boundingBox())!;
+    expect(Math.abs(hb.y - lb.y), `${l} の補足は項目名と同じ行（上の端が ±2）`).toBeLessThanOrEqual(2);
+    expect(hb.x, `${l} の補足は項目名の右`).toBeGreaterThan(lb.x);
     await expect(field(page, l), l).toHaveCount(1); // exact の項目名で 1 つ当たる（補足が名前に混ざらない）
     const described = (await field(page, l).getAttribute("aria-describedby")) ?? "";
     const texts = await Promise.all(
@@ -231,16 +244,22 @@ test("K222-UI-009 ログイン中か確かめている間（D-144.8）：枠と�
 }) => {
   const m = await mockApi(page);
   m.hold.me = true;
-  await page.clock.install();
+  await freeze(page);
   await page.addInitScript(() => window.localStorage.setItem("kaname.token", "tok-k222"));
   await page.setViewportSize({ width: 1440, height: 1000 });
+  const asked = page.waitForRequest((r) => /\/me$/.test(new URL(r.url()).pathname)); // 部品が動き出した印
   await page.goto("/signup");
+  await asked;
   await expect(page.locator(`${BOX} h1`)).toHaveText("アカウントを作る");
   await expect(field(page, "名前")).toHaveCount(0);
   await page.clock.runFor(2900);
   await expect(page.getByText("確かめています")).toHaveCount(0);
   await page.clock.runFor(200);
-  await expect(page.locator(BOX).getByRole("status")).toContainText("確かめています…");
+  const st = page.locator(BOX).getByRole("status");
+  await expect(st).toContainText("確かめています…");
+  expect(await st.evaluate((e) => getComputedStyle(e).fontSize)).toBe("13px");
+  expect(await st.evaluate((e) => getComputedStyle(e).color)).toBe(MUTED);
+  expect(Math.round((await st.locator(".k-spin").boundingBox())!.width)).toBe(16);
 });
 
 test("K222-UI-010 空のまま「次へ」：ブラウザの吹き出しで止まらず（form は noValidate）、自前の理由が欄の下に出て、登録の口は呼ばない", async ({
@@ -292,6 +311,9 @@ test("K222-UI-013 待つ：見出しの上に ✉ の札（44×44・紺・角丸
   expect(Math.round(r.height)).toBe(44);
   expect(await badge.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(PRIMARY);
   expect(await badge.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe("8px");
+  expect(await badge.evaluate((e) => getComputedStyle(e).fontSize)).toBe("18px");
+  expect(await badge.evaluate((e) => getComputedStyle(e).fontWeight)).toBe("700");
+  expect(await badge.evaluate((e) => getComputedStyle(e).color)).toBe(WHITE);
   const b = await rect(page, BOX);
   expect(Math.abs(r.x + r.width / 2 - (b.x + b.width / 2))).toBeLessThanOrEqual(2);
   const h = await rect(page, `${BOX} h1`);
@@ -307,7 +329,7 @@ test("K222-UI-014 待つ：説明は 13px・行の高さ 1.7（22.1px）。メ�
   const mail = page.locator(`${BOX} .k-auth-mail`);
   await expect(mail).toHaveText(EMAIL);
   expect(await mail.evaluate((e) => getComputedStyle(e).color)).toBe(INK);
-  expect(Number(await mail.evaluate((e) => getComputedStyle(e).fontWeight))).toBeGreaterThanOrEqual(600);
+  expect(await mail.evaluate((e) => getComputedStyle(e).fontWeight)).toBe("700");
 });
 
 test("K222-UI-015 待つ：「送り直す」は灰の線（1px #DDE2E9）・白地・黒字・高さ 44。押すと申し込みの印つきで送り直しの口を 1 回呼び、「もう一度送りました」", async ({
@@ -330,8 +352,10 @@ test("K222-UI-016 待つの読み込み（D-144.8）：枠と見出し「確認�
 }) => {
   const m = await mockApi(page);
   m.hold.status = true;
-  await page.clock.install();
+  await freeze(page);
+  const asked = page.waitForRequest((r) => new URL(r.url()).pathname === "/api/v1/auth/sign-up/status");
   await openWaiting(page, 1440, false);
+  await asked;
   await expect(page.locator(`${BOX} h1`)).toHaveText("確認メールを送りました");
   await page.clock.runFor(2900);
   await expect(page.getByText("読み込んでいます")).toHaveCount(0);
