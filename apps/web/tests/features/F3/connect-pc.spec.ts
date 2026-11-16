@@ -104,7 +104,8 @@ const open = async (page: Page, q = "", width = 1440) => {
   const res = await page.goto(`/setup/bridge${q}`);
   expect(res?.status()).toBe(200);
 };
-const heading = (page: Page) => page.getByRole("heading", { level: 1, name: "PC をつなぐ" });
+/** 画面の見出し（K-220 から本文の h1 は「PC と使った量」。K-230 のつなぐ小窓が開いている間は、読み上げの h1 は小窓の題「PC をつなぐ」） */
+const heading = (page: Page) => page.getByRole("heading", { level: 1, name: /^(PC と使った量|PC をつなぐ)$/ });
 const codeText = (page: Page) => page.getByTestId("pairing-code");
 /** 本文（外枠と第 2 ナビの外・K-220）。外枠の操作要素は外枠の試験（K-138・K-220）が持つ */
 const BODY = 'section[aria-labelledby="connect-pc-title"]';

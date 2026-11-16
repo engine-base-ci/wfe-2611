@@ -2,7 +2,7 @@
 //   正のモック：04_design/canvas/MePC.dc.html の外側（左のメニュー・上の帯・自分の設定の第 2 ナビ・本文の箱と見出し）。中身（PC の一覧・小窓）は K-230。
 //   画面の形（実装の役が作る）：外枠（components/k の Shell・K-138 の TicketShell を screen="bridge-setup" で使う）の本文に、
 //     aside[aria-label="自分の設定の中"]（見出し アカウント・分身・ワークスペースごと／項目 a 5 つ：名前の字は .k-me-sub-t）と
-//     section.k-page.k-me-page[aria-labelledby="connect-pc-title"]（見出しの行 .k-page-head に h1「PC をつなぐ」と説明・下に K-57 の中身）。
+//     section.k-page.k-me-page[aria-labelledby="connect-pc-title"]（見出しの行 .k-page-head に h1「PC と使った量」（キャンバス MePC）と説明・下に K-57 の中身）。
 //   口（API）とこの PC の中だけの口（127.0.0.1:38617）は網の手前で差し替える（本人の Bridge に届かせない：つながらない扱いで止める）。
 //   期待は決める人の決まり（D-143.1 新しい外枠・D-144.6 PC をつなぐはこのチケットで新しい外枠へ・D-145.9 キャンバスに在る物は出し、使えない物はグレーで押せない）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -104,7 +104,7 @@ const subItem = (page: Page, name: string) => page.locator(SUB).getByRole("link"
 const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("K220-UI-001 幅 1440：外枠（左のメニュー 216px）の中に入り、見出し「PC をつなぐ」は左上 (0,0) でなく左のメニューと第 2 ナビの右。h1 は 1 つ", async ({
+test("K220-UI-001 幅 1440：外枠（左のメニュー 216px）の中に入り、見出し「PC と使った量」は左上 (0,0) でなく左のメニューと第 2 ナビの右。h1 は 1 つ", async ({
   page,
 }) => {
   await mockApi(page, { devices: [{ state: "live" }] });
@@ -116,7 +116,7 @@ test("K220-UI-001 幅 1440：外枠（左のメニュー 216px）の中に入り
   const sub = await rect(page, SUB);
   expect(h.x).toBeGreaterThanOrEqual(sub.x + sub.width);
   expect(h.y).toBeGreaterThan(48);
-  await expect(page.locator(`${BODY} h1`)).toHaveText("PC をつなぐ");
+  await expect(page.locator(`${BODY} h1`)).toHaveText("PC と使った量");
   await expect(page.locator("h1")).toHaveCount(1);
 });
 
@@ -273,7 +273,7 @@ test("K220-UI-010 外枠の口は 1 画面で 1 回ずつ（自分・承認待�
   expect(m.reads["/api/v1/approvals/queue"] ?? 0).toBeLessThanOrEqual(1);
 });
 
-test("K220-UI-011 PC の一覧を読んでいる間（D-144.8）：外枠と見出し「PC をつなぐ」はすぐ出る。「読み込んでいます…」は 2.9 秒では出ず 3 秒を過ぎて出る", async ({
+test("K220-UI-011 PC の一覧を読んでいる間（D-144.8）：外枠と見出し「PC と使った量」はすぐ出る。「読み込んでいます…」は 2.9 秒では出ず 3 秒を過ぎて出る", async ({
   page,
 }) => {
   await page.clock.install({ time: new Date("2026-11-16T00:00:00Z") });
@@ -284,7 +284,7 @@ test("K220-UI-011 PC の一覧を読んでいる間（D-144.8）：外枠と見�
   await page.goto("/setup/bridge");
   await asked;
   await expect(page.locator(".k-shell")).toBeVisible();
-  await expect(page.locator(`${BODY} h1`)).toHaveText("PC をつなぐ");
+  await expect(page.locator(`${BODY} h1`)).toHaveText("PC と使った量");
   await page.clock.runFor(2900);
   await expect(page.getByText("読み込んでいます")).toHaveCount(0);
   await page.clock.runFor(200);
