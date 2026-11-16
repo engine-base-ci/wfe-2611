@@ -32,7 +32,7 @@ FIDELITY = ROOT / "04_design" / "fidelity.json"
 WORKFLOW = ROOT / ".github" / "workflows" / "v3-gate.yml"
 CI_SCOPE = HERE / "ci_scope.json"
 LEDGER_CAP = 97          # 台帳を入れた時点の絵の数の上限（2026-11-16 に幅 375・768・1440 で測った、横溢れか潰れた箱のある絵）。減らすだけ
-K257_BOARDS = {"TicketDetail", "StRunning", "StFailed", "StModal"}   # 絵を起こし直すチケット（K-257）が直す段 1 の絵
+K257_BOARDS = {"TicketDetail", "StRunning", "StFailed"}   # 絵を起こし直すチケット（K-257）が直す段 1 の絵（2026-11-16 に測って壊れていた 3 枚）
 FIXED_HERE = {"EdPC", "MePC"}                                       # このチケットが直す段 1 の絵（設定の画面のそろえで直る）
 
 
@@ -86,15 +86,17 @@ class Values(unittest.TestCase):
                              encoding="utf-8")
             r = subprocess.run([sys.executable, str(GATE), "--canvas", d], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn(first.stem, r.stdout)
+        self.assertIn(first.name.removesuffix(".dc.html"), r.stdout)   # 絵の名前（台帳と同じ書き方）
         self.assertRegex(r.stdout, r"D1\S*: [1-9]")
         self.assertRegex(r.stdout, r"D4\S*: [1-9]")
 
     def test_K254_CV_005_ci_steps(self):
-        """K254-CV-005 CI の段：spec の組に canvas_design_gate.py を流す段がある。キャンバスと幅の台帳が変わったら画面の組で幅の試験が流れる（ci_scope.json の data_links）"""
+        """K254-CV-005 CI の段：spec の組に canvas_design_gate.py とこの試験を流す段がある。キャンバスと幅の台帳が変わったら画面の組で幅の試験が流れる（ci_scope.json の data_links）"""
         wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
         runs = "\n".join(s.get("run") or "" for s in wf["jobs"]["spec"]["steps"])
         self.assertIn("python3 scripts/ci/canvas_design_gate.py", runs)
+        # 取り込んだ後も台帳の上限と作り手の流し直しを見るため、同じ段でこの試験も流す（tests: の .py はチケットの回でしか流れない）
+        self.assertIn("python3 scripts/ci/k254_canvas_values_test.py", runs)
         links = json.loads(CI_SCOPE.read_text(encoding="utf-8"))["data_links"]
         hit = [x for x in links if "apps/web/tests/k/k254-canvas-layout.spec.ts" in x.get("tests", [])]
         self.assertTrue(hit, "data_links に k254-canvas-layout.spec.ts が無い")
@@ -125,13 +127,14 @@ class Ledger(unittest.TestCase):
 
 class Generators(unittest.TestCase):
     def test_K254_CV_007_regenerate_is_stable(self):
-        """K254-CV-007 作り手の流し直し：キャンバスの写しに shellfix.py（そろえ・値の段・幅 767 以下の入力欄の決まりを含む）を流しても、どの絵も 1 字も変わらない（手で書いた所が無い）"""
+        """K254-CV-007 作り手の流し直し：キャンバスの写しに me.py と shellfix.py（そろえ・値の段・幅 767 以下の入力欄と設定の左の列の決まりを含む）を流しても、どの絵も 1 字も変わらない（手で書いた所が無い）"""
         with tempfile.TemporaryDirectory() as d:
             for f in boards():
                 shutil.copy(f, d)
             env = dict(os.environ, KANAME_CANVAS=d.rstrip("/") + "/")
-            r = subprocess.run([sys.executable, "shellfix.py"], cwd=GEN, env=env, capture_output=True, text=True)
-            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            for script in ("me.py", "shellfix.py"):   # 設定の画面の作り手を流してから、全部の絵のそろえ
+                r = subprocess.run([sys.executable, script], cwd=GEN, env=env, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, script + r.stdout + r.stderr)
             changed = [f.name for f in boards() if (pathlib.Path(d) / f.name).read_text(encoding="utf-8") != f.read_text(encoding="utf-8")]
         self.assertEqual(changed, [])
 

@@ -96,16 +96,18 @@ test("K254-UI-010 幅の台帳の行は、その幅で今も横溢れか潰れ�
   expect(stale).toEqual([]);
 });
 
-test("K254-UI-011 幅 375：どの絵も（台帳の絵も）入力欄の文字が 16px 以上（D-144.7）", async ({ browser }) => {
-  test.setTimeout(300_000);
-  const page = await browser.newPage({ viewport: { width: 375, height: 900 }, colorScheme: "light" });
-  await routeCanvasFonts(page);
+test("K254-UI-011 幅 375 と境目の 767：どの絵も（台帳の絵も）入力欄の文字が 16px 以上（D-144.7）", async ({ browser }) => {
+  test.setTimeout(400_000);
   const bad: string[] = [];
-  for (const b of BOARDS) {
-    const s = await shapeOf(page, b);
-    if (s.smallInputs.length) bad.push(`${b}：${s.smallInputs.join("・")}px`);
+  for (const w of [375, 767]) {
+    const page = await browser.newPage({ viewport: { width: w, height: 900 }, colorScheme: "light" });
+    await routeCanvasFonts(page);
+    for (const b of BOARDS) {
+      const s = await shapeOf(page, b);
+      if (s.smallInputs.length) bad.push(`幅 ${w} ${b}：${s.smallInputs.join("・")}px`);
+    }
+    await page.close();
   }
-  await page.close();
   expect(bad).toEqual([]);
 });
 
