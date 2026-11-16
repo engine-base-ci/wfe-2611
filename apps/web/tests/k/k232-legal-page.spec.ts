@@ -3,7 +3,7 @@
 //   文面のページは口（API）を読まない（ひな形 apps/web/content/legal/*.md と設定だけ）。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。
 //   画面の形（実装の役が作る）：入口の枠の箱 [data-part="auth-box"]（K-255 が付ける）の中に「← 戻る」のリンク・h1・版の行（.k-legal-version）・
 //     条の見出し（h2）・本文（p・ol）。足元は 利用規約・プライバシー・困ったとき の 3 つ。
-//   期待は PM の決め（題は 20px：キャンバスを 20px の段に寄せるチケットに依存）と、K-232.md の「決める人に聞くこと」のおすすめ：「← 戻る」は前の画面、履歴が無ければログインへ。
+//   期待は PM の決め（題は 20px：絵を 20px の段に寄せる K-254 に依存）と、決める人の答え（answer=fd9dcd7a7cc8）：「← 戻る」は前の画面、履歴が無ければログインへ。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -287,7 +287,7 @@ test("K232-UI-015 問い合わせ：箱の一番下に、上の線 1px #EDF0F4�
   expect((await heading.boundingBox())?.height ?? 0).toBeLessThanOrEqual(1);
 });
 
-test("K232-UI-016 点の並び（ul）：点（disc）が字の頭に出て（inside）・13px・行の高さ 24.7px。入れ子の点の並びは 1em 下がる（決める人に聞くこと 2 のおすすめ）", async ({
+test("K232-UI-016 点の並び（ul）：点（disc）が字の頭に出て（inside）・13px・行の高さ 24.7px。字下げしない：上の段の点は箱の中の左端・入れ子の点の並びも番号の並びと同じ左端（決める人の答え answer=fd9dcd7a7cc8）", async ({
   page,
 }) => {
   await open(page, "/legal/privacy");
@@ -297,13 +297,19 @@ test("K232-UI-016 点の並び（ul）：点（disc）が字の頭に出て（in
   const li = ul.locator("li").first();
   expect(await li.evaluate((e) => getComputedStyle(e).fontSize)).toBe("13px");
   expect(Math.abs(parseFloat(await li.evaluate((e) => getComputedStyle(e).lineHeight)) - 24.7)).toBeLessThan(0.5);
+  const top = await page.locator(BOX).evaluate((b) => {
+    const cs = getComputedStyle(b);
+    const inner = b.getBoundingClientRect().left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+    return b.querySelector(".k-legal > ul > li")!.getBoundingClientRect().left - inner;
+  });
+  expect(Math.abs(top), `上の段の点の左端と箱の中の左端の差 ${top}`).toBeLessThanOrEqual(2);
   await open(page, "/legal/terms");
   const nested = page.locator(`${BOX} ol > li > ul`).first();
   const shift = await nested.evaluate((e) => {
     const parent = e.closest("ol")!.getBoundingClientRect().left;
     return e.getBoundingClientRect().left - parent;
   });
-  expect(Math.abs(shift - 13), `入れ子の下がり ${shift}`).toBeLessThanOrEqual(2);
+  expect(Math.abs(shift), `入れ子の下がり ${shift}（字下げしない）`).toBeLessThanOrEqual(2);
 });
 
 test("K232-UI-017 「← 戻る」の守り：外の origin から来た（referer が外）ときは前の画面に戻らず、ログイン（/login）へ移る", async ({
