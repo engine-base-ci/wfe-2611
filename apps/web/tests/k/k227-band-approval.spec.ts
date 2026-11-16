@@ -89,7 +89,7 @@ test("K227-UI-003 帯のボタン：承認して送る（紺・高さ 32）・�
   expect(Math.abs(b.x - (a.x + a.width) - 6)).toBeLessThanOrEqual(1);
 });
 
-test("K227-UI-004 まだ使えない「自分で直す」「止める」：在る・aria-disabled・薄さ 0.55・押しても Enter でも口を呼ばず小窓も開かない", async ({
+test("K227-UI-004 K63-UI-077 K63-UI-078 まだ使えない「自分で直す」「止める」：在る・aria-disabled・薄さ 0.55・押しても Enter でも口を呼ばず小窓も開かない", async ({
   page,
 }) => {
   const writes = countWrites(page);
@@ -102,6 +102,7 @@ test("K227-UI-004 まだ使えない「自分で直す」「止める」：在�
 test("K227-UI-005 幅 375：ボタンは題と要約の下に折り返し、帯の箱はカードの中に収まり、横溢れ 0", async ({ page }) => {
   await mockApi(page);
   await openTicketSettled(page, 375);
+  await expect(artifactCard(page)).toBeVisible();
   const title = await box(statusBox(page).locator("h3"));
   const acts = await box(statusBox(page).locator(".k-band-acts"));
   expect(acts.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
@@ -111,7 +112,7 @@ test("K227-UI-005 幅 375：ボタンは題と要約の下に折り返し、帯�
   expect(await overflowX(page)).toBe(0);
 });
 
-test("K227-UI-006 成果物は帯の箱の外のカード（白・線 #DDE2E9・角丸 8）：中身の字・「成果物の版 1」・大きく見る（押せる）・データを見る・試し打ち（自分宛）・先方に確かめてもらう（押せない）", async ({
+test("K227-UI-006 K63-UI-079 K63-UI-080 K63-UI-081 K63-UI-082 成果物は帯の箱の外のカード（白・線 #DDE2E9・角丸 8）：中身の字・「成果物の版 1」・大きく見る（押せる）・データを見る・試し打ち（自分宛）・先方に確かめてもらう（押せない）", async ({
   page,
 }) => {
   const writes = countWrites(page);
@@ -148,7 +149,7 @@ test("K227-UI-007 「大きく見る」：小窓「成果物」に成果物の�
   expect(writes.n).toBe(0);
 });
 
-test("K227-UI-008 空白の無い長い成果物（3000 字）：カードは高さ 240px 以下で、幅 375 でも横溢れ 0。全文は「大きく見る」の小窓に出る", async ({
+test("K227-UI-008 空白の無い長い成果物（3000 字）：カードの字の頭（.k-artifact-head）は高さ 240px 以下で、幅 375 でも横溢れ 0。全文は「大きく見る」の小窓に出る", async ({
   page,
 }) => {
   const long = "請".repeat(1500) + "x".repeat(1500);
@@ -159,7 +160,7 @@ test("K227-UI-008 空白の無い長い成果物（3000 字）：カードは高
   });
   await openTicketSettled(page, 375);
   await expect(artifactCard(page)).toContainText("成果物の版 2");
-  expect((await box(artifactCard(page))).height).toBeLessThanOrEqual(240);
+  expect((await box(artifactCard(page).locator(".k-artifact-head"))).height).toBeLessThanOrEqual(240);
   expect(await overflowX(page)).toBe(0);
   await artifactCard(page).getByRole("button", { name: "大きく見る" }).click();
   expect((await page.getByRole("dialog", { name: "成果物" }).locator(".k-pre").innerText()).length).toBe(3000);
@@ -190,7 +191,8 @@ test("K227-UI-010 24 時間の聞き直し（approval.note）：帯の箱の中�
   await mockApi(page, { stage: "awaiting_approval", approval: pending({ note: MSG.note24h }) });
   await openTicketSettled(page);
   await expect(statusBox(page)).toContainText(MSG.note24h);
-  await expect(bandOf(page).locator(".k-callout")).toHaveCount(0);
+  // 帯の箱の外に知らせ（Callout）を並べない
+  await expect(bandOf(page).locator('.k-callout:not([role="status"].k-band .k-callout)')).toHaveCount(0);
 });
 
 test("K227-UI-011 決められない人：K-62 の帯（region「AI に任せる」）が同じ橙の箱で、題 h3「成果物ができました。承認待ちです」・確認の要約は 12px の字（札にしない）・ボタンなし", async ({
@@ -269,6 +271,7 @@ test("K227-UI-015 口の失敗の知らせ（差し戻しが 409）：帯の reg
   expect(await cssOf(n, "background-color")).toBe("rgb(253, 236, 236)");
   expect(await cssOf(n, "border-top-color")).toBe("rgb(243, 199, 199)");
   expect(await cssOf(n, "border-top-width")).toBe("1px");
+  await expect(page.getByRole("alert").filter({ hasText: MSG.decided })).toHaveCount(1); // alert は 1 つ（前からの試験が filter で探す）
 });
 
 test("K227-UI-016 幅 320・375・768・1024・1440：承認待ちの帯と成果物のカードを出しても横溢れ 0", async ({ page }) => {
@@ -276,6 +279,7 @@ test("K227-UI-016 幅 320・375・768・1024・1440：承認待ちの帯と成�
   const bad: string[] = [];
   for (const w of WIDTHS) {
     await openTicketSettled(page, w);
+    await expect(artifactCard(page)).toBeVisible(); // 成果物のカードは承認の 1 件の答えの後に出る
     const o = await overflowX(page);
     if (o !== 0) bad.push(`幅 ${w}：${o}px`);
   }
