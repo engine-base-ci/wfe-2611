@@ -469,7 +469,7 @@ interface Group {
 const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: Group[] };
 const MINE = ["bridge-code", "bridge-connected", "bridge-installed"];
 
-test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・bridge-installed が enrolled・持ち主 K-230・bridge-code の足のボタンの組は両側とも「あとで」・「新しいコード」と「Bridge を起こす」の対が在る・鍵が在る", () => {
+test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・bridge-installed が enrolled・持ち主 K-230・bridge-code の足のボタンの組は両側とも「あとで」・描き足した 7 つの操作（新しいコード・Bridge を起こす・前の設定の画面 ×3・戻る・このアカウントに切り替える）の対が在る・前の設定の画面は縦の位置を比べない・戻るは ?from= つきで開く・鍵が在る", () => {
   for (const id of MINE) {
     const g = CFG.groups.find((x) => x.id === id);
     expect(g, id).toBeTruthy();
@@ -495,6 +495,25 @@ test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・br
     expect(pair!.canvas, `${name} の絵の側`).toBe(sel);
     expect(pair!.app, `${name} の画面の側`).toBe(sel);
   }
+  // K-257 が描き足した残りの 5 つ（前の設定の画面は 3 枚とも本文の最後・戻るは MePC の頭・切り替えるは MePCInstalled のつなぐの隣）
+  const byId = (id: string) => CFG.groups.find((x) => x.id === id)!;
+  const more: [Group, string, string][] = [
+    [code, "前の設定の画面", '[data-act="legacy"]'],
+    [byId("bridge-connected"), "前の設定の画面", '[data-act="legacy"]'],
+    [byId("bridge-installed"), "前の設定の画面", '[data-act="legacy"]'],
+    [byId("bridge-connected"), "戻る", '[data-act="back"]'],
+    [byId("bridge-installed"), "このアカウントに切り替える", '[data-act="switch-account"]'],
+  ];
+  for (const [g, name, sel] of more) {
+    const pair = g.pairs.find((p) => p.name === name);
+    expect(pair, `${g.id} に「${name}」の対`).toBeTruthy();
+    expect(pair!.canvas, `${g.id} の ${name} の絵の側`).toBe(sel);
+    expect(pair!.app, `${g.id} の ${name} の画面の側`).toBe(sel);
+    // 前の設定の画面は本文の最後の文の中で、上の中身の高さで縦の位置が変わるので y を比べない
+    if (name === "前の設定の画面") expect(pair!.props, `${g.id} の ${name}`).not.toContain("y");
+  }
+  // 戻るはほかの画面から開いたときだけ出るので、bridge-connected は ?from= つきで開く
+  expect(byId("bridge-connected").app).toMatch(/[?&]from=/);
 });
 
 for (const id of MINE) {
