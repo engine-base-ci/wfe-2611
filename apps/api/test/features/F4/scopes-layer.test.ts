@@ -15,6 +15,8 @@ let sales: string;
 let acct: string;
 let team: string;
 let otherLayer: string;
+let editor: Person;
+let gone: string;
 
 const ids = async (q = "") => {
   const r = await f.req("GET", `/scopes${q ? `?${q}` : ""}`, { headers: me.auth });
@@ -53,6 +55,16 @@ beforeAll(async () => {
       "insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'tickets', $3, 'view')",
       [tenantId, me.id, s],
     );
+  // 書けるグループは営業だけの人（全体は見るだけ）
+  editor = await f.person(tenantId, c.rootScope, { name: "営業の人", ticketAbility: "view" });
+  await f.admin.query(
+    "insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'tickets', $3, 'edit')",
+    [tenantId, editor.id, sales],
+  );
+  gone = await one(
+    "insert into scopes (tenant_id, parent_id, layer_id, name, ticket_prefix, deleted_at) values ($1, $2, $3, '消した部門', 'GN', now()) returning id",
+    [tenantId, c.rootScope, deptLayer],
+  );
   const o = await f.company(`K249 の別の会社 ${randomUUID().slice(0, 6)}`, "OT");
   otherLayer = await one(
     "insert into layers (tenant_id, key, label, order_no) values ($1, 'dept', '部門', 1) returning id",
@@ -64,14 +76,22 @@ afterAll(async () => {
 });
 
 describe("K-249 グループの一覧の層の絞り込み", () => {
-  it("K249-API-001 layer_id を付けると、その層のグループだけ（部門の層：営業・経理／チームの層：営業 1 課）", async () => {
+  it("K249-API-001 layer_id を付けると、その層のグループだけ（部門の層：営業・経理／チームの層：営業 1 課）。書けるグループ（meta.writable）は絞った中だけ", async () => {
     expect(await ids(`layer_id=${deptLayer}`)).toEqual([sales, acct].sort());
     expect(await ids(`layer_id=${teamLayer}`)).toEqual([team]);
+    const r = await f.req("GET", `/scopes?layer_id=${deptLayer}`, { headers: editor.auth });
+    expect(r.status, await r.clone().text()).toBe(200);
+    const body = (await r.json()) as { data: { id: string }[]; meta: { writable?: string[] } };
+    const got = body.data.map((s) => s.id);
+    expect(got.sort()).toEqual([sales, acct].sort());
+    expect([...(body.meta.writable ?? [])].sort()).toEqual([sales]);
+    for (const w of body.meta.writable ?? []) expect(got).toContain(w);
   });
 
-  it("K249-API-002 layer_id が無ければ今までどおり見えるグループ全部（層の絞り込みが効く前と同じ）", async () => {
+  it("K249-API-002 layer_id が無い・空の値（?layer_id=）なら今までどおり見えるグループ全部（どちらも同じ id）", async () => {
     const all = await ids();
     for (const s of [sales, acct, team]) expect(all).toContain(s);
+    expect(await ids("layer_id=")).toEqual(all);
   });
 
   it("K249-API-003 layer_id が uuid でないと 422・欄の名前 layer_id", async () => {
@@ -84,5 +104,11 @@ describe("K-249 グループの一覧の層の絞り込み", () => {
   it("K249-API-004 別の会社の層・無い層の id は 0 件（200・中身を漏らさない）", async () => {
     expect(await ids(`layer_id=${otherLayer}`)).toEqual([]);
     expect(await ids(`layer_id=${randomUUID()}`)).toEqual([]);
+  });
+
+  it("K249-API-005 部門の層に消したグループがあっても、layer_id で絞った一覧に出ない", async () => {
+    const got = await ids(`layer_id=${deptLayer}`);
+    expect(got).not.toContain(gone);
+    expect(got).toEqual([sales, acct].sort());
   });
 });
