@@ -1,8 +1,8 @@
 // K-230「PC をつなぐの中身をキャンバス（EdPC・MePC・MePCInstalled）に合わせる」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：04_design/canvas/EdPC.dc.html（つなぐ小窓 580px・3 段の丸・接続コードの箱・受け取るは字のリンク・共用の PC の注意・足の帯の あとで と待っている印）・
-//     MePC.dc.html（つないでいる PC のカードの行・使った量の箱）・MePCInstalled.dc.html（K-219・この PC に Bridge が入っている・代表の OK 後に正）。外枠と第 2 ナビと見出しの行は K-220。
+//     MePC.dc.html（つないでいる PC のカードの行・使った量の箱）・MePCInstalled.dc.html（K-219・この PC に Bridge が入っている・正）。外枠と第 2 ナビと見出しの行は K-220。
 //   前からの試験との約束（K-138 が持つ m2-bridge-ticket.spec.ts・staging の steps.ts と、K-220 が持つ connect-pc.spec.ts を壊さない）：
-//     h1「PC をつなぐ」は本文に残し、小窓の題も h1（小窓が開くと後ろは読み上げの木から外れるので、h1 は読み上げで 1 つ）・
+//     本文の h1 はキャンバスどおり「PC と使った量」（K-220）・小窓の題「PC をつなぐ」も h1（小窓が開くと後ろは読み上げの木から外れるので、h1 は読み上げで 1 つ）・
 //     接続コードの data-testid="pairing-code" の innerText は 6 字のまま・「つながっています」で始まる role=status・region「切れています」・
 //     「Bridge を起こす」「新しいコード」「この PC の Bridge につなぐ」「このアカウントに切り替える」「戻る」「前の設定の画面」を残す。
 //   口（API）とこの PC の中だけの口（127.0.0.1:38617）は網の手前で差し替える（本人の Bridge に届かせない）。
@@ -111,6 +111,7 @@ async function open(page: Page, width = 1440) {
   await page.evaluate(() => document.fonts.ready);
 }
 const dialog = (page: Page) => page.getByRole("dialog", { name: "PC をつなぐ" });
+const rows0 = (page: Page) => page.locator(`${BODY} .k-pc-card .k-pc-row`).first();
 const color = (l: ReturnType<Page["locator"]>, prop: string) =>
   l.evaluate((e, p) => getComputedStyle(e).getPropertyValue(p), prop);
 
@@ -298,7 +299,10 @@ test("K230-UI-009 つながっている：小窓は開かない。白いカー�
   expect(await color(pill, "background-color")).toBe("rgb(232, 245, 236)");
   expect(await color(pill, "color")).toBe(GREEN);
   await expect(row.locator(".k-pc-icon svg")).toHaveCount(1);
-  await expect(row.getByText("いつも使う")).toHaveCount(0);
+  // 札「いつも使う」はキャンバスに在る（最初の行）。どの PC をいつも使うかの値が無いので、グレー（薄さ 0.55）で出す
+  const always = rows0(page).locator(".k-pc-pill", { hasText: "いつも使う" });
+  await expect(always).toHaveCount(1);
+  expect(Number(await always.evaluate((e) => getComputedStyle(e).opacity))).toBeCloseTo(0.55, 2);
   const detail = row.locator(".k-pc-detail");
   expect(await color(detail, "font-size")).toBe("11px");
   await expect(detail).toContainText("Kaname の常駐アプリ v1.4.0");
@@ -414,12 +418,13 @@ test("K230-UI-015 使った量の箱（つながっている）：「5 時間の
   await expect(per.locator(".k-pc-row")).toHaveCount(0);
 });
 
-test("K230-UI-016 本文の見出しは「PC をつなぐ」のまま（つながっている状態でも level 1 の見出しで出る）", async ({
+test("K230-UI-016 本文の見出しはキャンバスどおり「PC と使った量」（つながっている状態の level 1 の見出し）。「PC をつなぐ」の見出しは小窓の題だけ", async ({
   page,
 }) => {
   await mockApi(page, { devices: ["live"] });
   await open(page);
-  await expect(page.getByRole("heading", { level: 1, name: "PC をつなぐ" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "PC と使った量" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "PC をつなぐ" })).toHaveCount(0);
 });
 
 test("K230-UI-017 小窓のキーボード：開いたときフォーカスは「閉じる」に無い。読み上げの h1 は小窓の題 1 つだけ。Esc で閉じ、本文の h1 が読み上げに戻る", async ({
@@ -433,7 +438,7 @@ test("K230-UI-017 小窓のキーボード：開いたときフォーカスは�
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1, name: "PC をつなぐ" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "PC と使った量" })).toBeVisible();
 });
 
 interface Group {
