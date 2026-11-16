@@ -6,10 +6,13 @@
 //     帯の箱 .k-band（[role="status"]、止まったときは [role="alert"]）：h3 の題・.k-band-sub・.k-band-acts。作っている間は ol[aria-label="進み"]
 //   帯の文は今の文を残す（前からの K-62・K-63 の試験が文で見ている）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { MSG, bandOf, k62Band, mockApi, openTicketSettled, type Band } from "../features/F5/approve-complete.harness";
 import {
   LINE,
+  ROOT,
   WHITE,
   WIDTHS,
   box,
@@ -73,7 +76,7 @@ async function colors(page: Page, region: string) {
   return [await cssOf(b, "background-color"), await cssOf(b, "border-top-color"), await cssOf(b.locator("h3"), "color")];
 }
 
-test("K228-UI-001 作っています（作る段・PC が開いている）：region「AI に任せる」の青い箱（#EEF3FD・線 #C7D7F5）・題 h3「山田のAI が作っています」13px・700・#1E40AF・要約 12px「開始 HH:MM ・ N 分」", async ({
+test("K228-UI-001 作っています（作る段・PC が開いている・許可を求めている）：region「AI に任せる」の青い箱（#EEF3FD・線 #C7D7F5・余白 12px 14px）・題 h3「山田のAI が作っています」13px・700・#1E40AF・要約 12px「開始 HH:MM ・ N 分」", async ({
   page,
 }) => {
   await open(page, STATES["作っています"]!);
@@ -85,6 +88,12 @@ test("K228-UI-001 作っています（作る段・PC が開いている）：re
   const sub = boxIn(page, "AI に任せる").locator(".k-band-sub");
   await expect(sub).toHaveText(/^開始 \d{2}:\d{2} ・ \d+ 分$/);
   expect(await cssOf(sub, "font-size")).toBe("12px");
+  expect(await cssOf(boxIn(page, "AI に任せる"), "padding-top")).toBe("12px");
+  expect(await cssOf(boxIn(page, "AI に任せる"), "padding-left")).toBe("14px");
+  // 作る段で AI が許可を求めている（asking）も同じ題と進み（作るが今）
+  await open(page, make("asking"));
+  await expect(boxIn(page, "AI に任せる").locator("h3")).toHaveText("山田のAI が作っています");
+  await expect(boxIn(page, "AI に任せる").locator('[data-state="now"]')).toContainText("作る");
 });
 
 test("K228-UI-002 作っていますの進み：ol「進み」に 5 段（受け取る・作る・確かめる・あなたの承認・実行）。済みは緑の上線 3px、今は青、先は灰", async ({
@@ -112,13 +121,14 @@ test("K228-UI-003 作っていますのボタン：AI と話す・止める は�
     await expectInert(page, boxIn(page, "AI に任せる").getByRole("button", { name: n, exact: true }), n, writes);
 });
 
-test("K228-UI-004 任せました（作る段・受け取り待ち）：淡い橙の箱（#FFF8EE・線 #F3D3A7）・題「山田のAI に任せました」#7A4A05・要約は PC が開いていれば「PC が受け取るのを待っています」、閉じていれば「PC が起きるのを待っています」・AI と話す（押せない）", async ({
+test("K228-UI-004 任せました（作る段・受け取り待ち）：淡い橙の箱（#FFF8EE・線 #F3D3A7）・題「山田のAI に任せました。」#7A4A05（前からの K62-UI-032 の「任せました。PC が…」のつながりを残す）・要約は PC が開いていれば「PC が受け取るのを待っています」、閉じていれば「PC が起きるのを待っています」・AI と話す（押せない）", async ({
   page,
 }) => {
   const writes = countWrites(page);
   await open(page, STATES["任せました"]!);
   expect(await colors(page, "AI に任せる")).toEqual([C.warnBg, C.warnLine, C.warnText]);
-  await expect(boxIn(page, "AI に任せる").locator("h3")).toHaveText("山田のAI に任せました");
+  await expect(boxIn(page, "AI に任せる").locator("h3")).toHaveText("山田のAI に任せました。");
+  await expect(boxIn(page, "AI に任せる")).toContainText("山田のAI に任せました。PC が受け取るのを待っています");
   await expect(boxIn(page, "AI に任せる").locator(".k-band-sub")).toHaveText("PC が受け取るのを待っています");
   await expectInert(page, boxIn(page, "AI に任せる").getByRole("button", { name: "AI と話す" }), "AI と話す", writes);
   await open(page, make("queued", "asleep"));
@@ -153,7 +163,7 @@ test("K228-UI-006 承認の後の実行中・PC が閉じた実行中・許可�
   }
 });
 
-test("K228-UI-007 止まった（作る段）：赤い箱（role=alert・#FDECEC・線 #F3C7C7）・題「山田のAI が止まりました」#991B1B・理由は全文・AI に任せる（押せる）・直し方を AI に伝える と 自分で直す（押せない）", async ({
+test("K228-UI-007 止まった・やめた（作る段）：赤い箱（role=alert・#FDECEC・線 #F3C7C7）・題「山田のAI が止まりました」#991B1B・理由は全文・AI に任せる（押せる）・直し方を AI に伝える と 自分で直す（押せない）", async ({
   page,
 }) => {
   const writes = countWrites(page);
@@ -166,18 +176,23 @@ test("K228-UI-007 止まった（作る段）：赤い箱（role=alert・#FDECEC
   await expect(b.getByRole("button", { name: "AI に任せる", exact: true })).toBeEnabled();
   for (const n of ["直し方を AI に伝える", "自分で直す"])
     await expectInert(page, b.getByRole("button", { name: n, exact: true }), n, writes);
+  // やめた（cancelled）も同じ赤い箱と題
+  await open(page, make("cancelled", "live", { stopped_reason: "PC でこの実行をやめました" }));
+  await expect(k62Band(page).locator('[role="alert"].k-band h3')).toHaveText("山田のAI が止まりました");
+  await expect(k62Band(page).locator('[role="alert"].k-band')).toContainText("PC でこの実行をやめました");
 });
 
-test("K228-UI-008 止まった（作る段）の確認の結果の表：見出しの列が 確認項目・種類・1 回目・2 回目・根拠。結果の無い実行は行が無い（嘘の行を出さない）", async ({
+test("K228-UI-008 止まった（作る段）の確認の結果の表：見出しの列が 確認項目・種類・1 回目・2 回目・根拠。今の口は結果を返さないので行は 0 で、表の下に「検査なし（まだ流していません）」", async ({
   page,
 }) => {
   await open(page, STATES["止まった"]!);
   const t = card(page).getByRole("table", { name: "確認の結果" });
   await expect(t.getByRole("columnheader")).toHaveText(["確認項目", "種類", "1 回目", "2 回目", "根拠"]);
   await expect(t.locator("tbody tr")).toHaveCount(0);
+  await expect(card(page).locator(".k-check-empty")).toHaveText("検査なし（まだ流していません）");
 });
 
-test("K228-UI-009 承認の後の実行が止まった：region「承認と実行」の赤い箱 1 つの中に、理由の全文（5000 字を切らない）と「完了にする」", async ({
+test("K228-UI-009 承認の後の実行が止まった：region「承認と実行」の赤い箱 1 つの中に、題「実行が止まりました」と理由の全文（5000 字を切らない）と「完了にする」", async ({
   page,
 }) => {
   const long = "先方の画面で確かめてください。".repeat(400).slice(0, 5000);
@@ -185,13 +200,14 @@ test("K228-UI-009 承認の後の実行が止まった：region「承認と実�
   const b = bandOf(page).locator('[role="alert"].k-band');
   await expect(b).toHaveCount(1);
   expect(await colors(page, "承認と実行")).toEqual([C.dangerBg, C.dangerLine, C.dangerText]);
+  await expect(b.locator("h3")).toHaveText("実行が止まりました");
   const shown = await b.innerText();
   expect(shown.replace(/\s/g, "")).toContain(long);
   expect(shown).not.toContain("…");
   await expect(b.getByRole("button", { name: "完了にする", exact: true })).toBeVisible();
 });
 
-test("K228-UI-010 完了の確かめ：白い箱（線 #DDE2E9）・題「完了の条件を確かめて完了にしてください」#22345C・実施事項が全部済みなら要約「実施事項は全部終わりました」（残りがあれば出ない）・完了にする（primary・高さ 30）", async ({
+test("K228-UI-010 完了の確かめ：白い箱（線 #DDE2E9）・題「完了の条件を確かめて完了にしてください」#22345C・実施事項が 1 件以上あって全部済みなら要約「実施事項は全部終わりました」（残りがある・0 件なら出ない）・完了にする（primary・高さ 30）", async ({
   page,
 }) => {
   await open(page, STATES["完了の確かめ"]!);
@@ -204,6 +220,8 @@ test("K228-UI-010 完了の確かめ：白い箱（線 #DDE2E9）・題「完了
   expect(Math.round((await box(btn)).height)).toBe(30);
   await open(page, { stage: "doing", can_complete: true, todo: "- [x] 請求書を作る\n- 先方に送る" });
   await expect(boxIn(page, "承認と実行").locator(".k-band-sub")).toHaveCount(0);
+  await open(page, { stage: "doing", can_complete: true, todo: "項目の無い本文" }); // 実施事項が 0 件なら「全部終わりました」と言わない
+  await expect(boxIn(page, "承認と実行").locator(".k-band-sub")).toHaveCount(0);
 });
 
 test("K228-UI-011 完了：緑の箱（#E8F5EC・線 #CDE8D5）・題は前からの文「完了しました（高本・11/08 15:20）」#166534・ボタンなし", async ({ page }) => {
@@ -213,7 +231,7 @@ test("K228-UI-011 完了：緑の箱（#E8F5EC・線 #CDE8D5）・題は前か�
   await expect(bandOf(page).getByRole("button")).toHaveCount(0);
 });
 
-test("K228-UI-012 任せる前：白い箱・題「AI に任せる」#22345C・要約「高本のAI が実施事項を進め、確かめてから承認を待ちます」（見ている人の名前）・AI に任せる（primary・高さ 30）", async ({
+test("K228-UI-012 任せる前：白い箱・題「AI に任せる」#22345C・要約「高本のAI が実施事項を進め、確かめてから承認を待ちます」（見ている人の名前・読めなければ「自分のAI」）・AI に任せる（primary・高さ 30）", async ({
   page,
 }) => {
   await open(page, STATES["任せる前"]!);
@@ -224,19 +242,25 @@ test("K228-UI-012 任せる前：白い箱・題「AI に任せる」#22345C・�
   const btn = b.getByRole("button", { name: "AI に任せる", exact: true });
   await expect(btn).toHaveAttribute("data-variant", "primary");
   expect(Math.round((await box(btn)).height)).toBe(30);
+  // 見ている人の名前が読めない（/me が 500）なら「自分のAI が…」
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await mockApi(page, STATES["任せる前"]!);
+  await page.route(/\/api\/auth-ext\/me$/, (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ code: "E-PAGE-003" }) }),
+  );
+  await openTicketSettled(page);
+  await expect(boxIn(page, "AI に任せる").locator(".k-band-sub")).toHaveText(
+    "自分のAI が実施事項を進め、確かめてから承認を待ちます",
+  );
 });
 
 test("K228-UI-013 帯の箱は 1 つ：9 つの状態のどれでも、カードの中の帯の箱（.k-band の status か alert）がちょうど 1 つ", async ({
   page,
 }) => {
-  const bad: string[] = [];
   for (const [name, b] of Object.entries(STATES)) {
     await open(page, b);
-    await expect(card(page).locator("h1, header.k-page-head h1").first()).toBeVisible();
-    const n = await card(page).locator(':is([role="status"], [role="alert"]).k-band').count();
-    if (n !== 1) bad.push(`${name}：${n}`);
+    await expect(card(page).locator(':is([role="status"], [role="alert"]).k-band'), name).toHaveCount(1);
   }
-  expect(bad).toEqual([]);
 });
 
 test("K228-UI-014 幅 375：9 つの状態のどれでも、帯の箱はカードの中に収まり（ボタンは題の下に折り返す）、横溢れ 0", async ({
@@ -286,6 +310,15 @@ test("K228-UI-016 押しすぎ（AI に任せるが 429）の知らせ：帯の 
   expect(await cssOf(n, "background-color")).toBe(C.warnBg);
   expect(await cssOf(n, "border-top-color")).toBe(C.warnLine);
   expect(await cssOf(n, "border-top-width")).toBe("1px");
+});
+
+test("K228-UI-019 操作要素の表：K-62・K-63 の表（07_qa/test-specs/k/delegate.md・approve-complete.md）に、帯に足した AI と話す・直し方を AI に伝える・自分で直す・止める のボタンと PC をつなぐ のリンクの行が在る", () => {
+  const md = ["delegate", "approve-complete"]
+    .map((f) => readFileSync(join(ROOT, `07_qa/test-specs/k/${f}.md`), "utf8"))
+    .join("\n");
+  const have = new Set([...md.matchAll(/（([a-z]+)）「(.+?)」/g)].map((x) => `${x[1]}|${x[2]}`));
+  const want = ["button|AI と話す", "button|直し方を AI に伝える", "button|自分で直す", "button|止める", "link|PC をつなぐ"];
+  expect(want.filter((k) => !have.has(k))).toEqual([]);
 });
 
 fidelityConfigTest(
