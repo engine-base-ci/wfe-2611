@@ -32,7 +32,8 @@ REVIEW = ROOT / "04_design" / "canvas-review" / "K-257.html"
 
 NEW = ["StApproveModal", "StReturnModal"]
 DETAIL = ["TicketDetail", "StRunning", "StFailed", "StBefore", "StConfirmDone", "StDone", "StDelegated"]
-CHANGED = DETAIL + NEW + ["StCompleteModal", "Approvals"]
+PC = ["EdPC", "MePC", "MePCInstalled"]   # PC をつなぐの絵（画面に在ってキャンバスに無い操作を描き足す・決める人の答え answer=fd9dcd7a7cc8）
+CHANGED = DETAIL + NEW + ["StCompleteModal", "Approvals"] + PC
 # 絵に出す文（今の画面の本物の文）と、出さない文（絵の例の文・決めで使わない文）
 TEXTS = {
     "TicketDetail": (["あなたの承認を待っています", "承認して送る", "自分で直す", "差し戻す", "止める", "確認 検査なし（まだ流していません）"], []),
@@ -48,6 +49,16 @@ TEXTS = {
                        "この理由を AI に覚えさせる候補にする（ナレッジ更新の候補）", "やめる"], ["差し戻して作り直させる"]),
     "StCompleteModal": (["完了にする", "完了の条件", "実施事項", "完了の条件を満たしたことを確かめました", "やめる", "確かめて完了にする"], []),
     "Approvals": (["あなたが決めるもの", "期限切れ", "今日", "7 日以内", "それより後", "期限なし", "（今日）"], ["今週", "来週以降"]),
+    "EdPC": (["① 常駐アプリ（Bridge）を入れる", "Mac 用を受け取る", "Windows 用を受け取る", "② アプリにこのコードを入れる",
+              "10 分・1 回だけ使えます。期限が来たら、この画面が自分で新しいコードに替えます。", "新しいコード", "③ 試しに動かす", "前の設定の画面"], []),
+    "MePC": (["つないでいる PC", "切れています", "Bridge を起こす", "前の設定の画面"], []),
+    "MePCInstalled": (["この PC の Bridge につなぐ", "このアカウントに切り替える", "前の設定の画面"], []),
+}
+# PC の絵に描き足す操作（今の画面 apps/web/features/F3/connect-pc/connect-pc.tsx のボタンとリンクの字）
+PC_ACTS = {
+    "EdPC": [("button", "Mac 用を受け取る"), ("button", "Windows 用を受け取る"), ("button", "新しいコード"), ("a", "前の設定の画面")],
+    "MePC": [("button", "Bridge を起こす"), ("a", "前の設定の画面")],
+    "MePCInstalled": [("button", "このアカウントに切り替える"), ("a", "前の設定の画面")],
 }
 
 
@@ -138,7 +149,7 @@ class Boards(unittest.TestCase):
         self.assertEqual(names & {"TicketDetail", "StRunning", "StFailed"}, set())
 
     def test_K257_CV_007_review_page(self):
-        """K257-CV-007 見比べの 1 枚 04_design/canvas-review/K-257.html：変えた 11 枚ごとに section[data-board] が在り、直す前（canvas-review/K-257/before/<絵>.html・ファイルが在る）と後（../canvas/<絵>.dc.html）の iframe と、違いを書いた平易な日本語の段落（.why・20 字以上）を持ち、直す前と後の中身が違う"""
+        """K257-CV-007 見比べの 1 枚 04_design/canvas-review/K-257.html：変えた 14 枚ごとに section[data-board] が在り、直す前（canvas-review/K-257/before/<絵>.html・ファイルが在る）と後（../canvas/<絵>.dc.html）の iframe と、違いを書いた平易な日本語の段落（.why・20 字以上）を持ち、直す前と後の中身が違う"""
         s = REVIEW.read_text(encoding="utf-8")
         bad = []
         for n in CHANGED:
@@ -173,6 +184,31 @@ class Boards(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, script + r.stdout + r.stderr)
             changed = [f.name for f in CANVAS.glob("*.dc.html") if (pathlib.Path(d) / f.name).read_text(encoding="utf-8") != f.read_text(encoding="utf-8")]
         self.assertEqual(changed, [])
+
+    def test_K257_CV_011_pc_actions(self):
+        """K257-CV-011 PC をつなぐの絵に、画面に在ってキャンバスに無かった操作が、画面と同じ字の button（受け取る・新しいコード・Bridge を起こす・切り替える）と a（前の設定の画面）で在る"""
+        bad = []
+        for n, acts in PC_ACTS.items():
+            s = (CANVAS / f"{n}.dc.html").read_text(encoding="utf-8")
+            for tag, label in acts:
+                if not re.search(r"<%s\b[^>]*>(?:(?!</%s>).)*?%s" % (tag, tag, re.escape(label)), s, re.S):
+                    bad.append(f"{n}：<{tag}>「{label}」が無い")
+        self.assertEqual(bad, [])
+
+    def test_K257_CV_012_title_size_section(self):
+        """K257-CV-012 見比べの 1 枚に、題の大きさを決める人が選ぶ区画 section[data-board="title-size"] が在り、「題が 22px の今の絵」（K-257/before/title-22.html・h1 が 22px）と「20px に寄せた絵」（../canvas/TicketDetail.dc.html・h1 が 20px）の iframe と、違いの説明（.why・20 字以上）を持つ"""
+        s = REVIEW.read_text(encoding="utf-8")
+        m = re.search(r'<section[^>]*data-board="title-size"[^>]*>(.*?)</section>', s, re.S)
+        self.assertTrue(m, "題の大きさの区画が無い")
+        body = m.group(1)
+        self.assertIn('src="K-257/before/title-22.html"', body)
+        self.assertIn('src="../canvas/TicketDetail.dc.html"', body)
+        why = re.search(r'<p class="why">(.*?)</p>', body, re.S)
+        self.assertTrue(why and len(re.sub(r"<[^>]+>|\s", "", why.group(1))) >= 20)
+        h22 = (REVIEW.parent / "K-257" / "before" / "title-22.html").read_text(encoding="utf-8")
+        h20 = (CANVAS / "TicketDetail.dc.html").read_text(encoding="utf-8")
+        self.assertRegex(h22, r"<h1[^>]*font-size: ?22px")
+        self.assertRegex(h20, r"<h1[^>]*font-size: ?20px")
 
     def test_K257_CV_009_no_showcase_for_owned_groups(self):
         """K257-CV-009 段 1 の小窓の組（approve-modal・complete-modal・return-modal）の絵は、どれも小窓がちょうど 1 つの絵（role=dialog と alertdialog の section が 1 つ）"""
