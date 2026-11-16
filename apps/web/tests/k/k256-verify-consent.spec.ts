@@ -1,5 +1,5 @@
-// K-222「確認のリンクを開いた後・規約の同意の細部をキャンバスに合わせる」の画面の試験（その 2：確認と同意・実装より先に積む）。
-//   正のモック：K-219 が起こした AuthVerifying・AuthVerifyExpired・AuthVerifyUsed・AuthConsent（代表の OK 後に正）。入口の枠は k222-signup-waiting.spec.ts の行が見る。
+// K-256「確認のリンクを開いた後・規約の同意の細部をキャンバスに合わせる」の画面の試験（実装より先に積む）。
+//   正のモック：K-219 が起こした AuthVerifying・AuthVerifyExpired・AuthVerifyUsed・AuthConsent（正）。入口の枠は K-255（k255-signup-waiting.spec.ts）の行が見る。
 //   口（/api/v1/auth/sign-up/verify・/terms/current・/terms/consent・/me）は網の手前で差し替える。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。
 //   足元に増えるリンクの操作要素の表の行（K52-UI-020〜022・K53-UI-027）は、前からの試験 verify-email.spec.ts・terms.spec.ts に足した（このチケットの carry）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -105,7 +105,7 @@ const seenOpacity = (l: ReturnType<Page["locator"]>) =>
     return v;
   });
 
-test("K222-UI-021 確定中（D-144.8）：見出し「確認しています」はすぐ出て、回る印と「登録を確定しています…」は 2.9 秒では出ず 3 秒を過ぎて出る（空の箱にしない・言うことは見出しと文の 2 つだけ）", async ({
+test("K256-UI-001 確定中（D-144.8）：見出し「確認しています」はすぐ出て、回る印と「登録を確定しています…」は 2.9 秒では出ず 3 秒を過ぎて出る（空の箱にしない・言うことは見出しと文の 2 つだけ）", async ({
   page,
 }) => {
   await mockApi(page, "hold");
@@ -127,7 +127,7 @@ test("K222-UI-021 確定中（D-144.8）：見出し「確認しています」�
   expect(texts).toEqual(["確認しています", "登録を確定しています…"]);
 });
 
-test("K222-UI-022 期限切れ：44px の札（橙・角丸 8・真ん中）・見出し 18px 真ん中・淡い橙の箱（#FFF8EE・線 #F3D3A7・12px・#7A4A05）・主「もう一度登録する」（44・紺）で /signup へ", async ({
+test("K256-UI-002 期限切れ：44px の札（橙・角丸 8・真ん中）・見出し 18px 真ん中・淡い橙の箱（#FFF8EE・線 #F3D3A7・12px・#7A4A05）・主「もう一度登録する」（44・紺）で /signup へ", async ({
   page,
 }) => {
   await mockApi(page, "expired");
@@ -155,7 +155,7 @@ test("K222-UI-022 期限切れ：44px の札（橙・角丸 8・真ん中）・�
   await expect(page).toHaveURL(/\/signup$/);
 });
 
-test("K222-UI-023 登録は終わっている（E-CONF-011）：✓ の札（緑 #166534）・灰の箱（#F7F8FA・12px・#4A5563）・主「ログイン」（44・紺）で /login へ", async ({
+test("K256-UI-003 登録は終わっている（E-CONF-011）：✓ の札（緑 #166534）・灰の箱（#F7F8FA・12px・#4A5563）・主「ログイン」（44・紺）で /login へ", async ({
   page,
 }) => {
   await mockApi(page, "used");
@@ -178,7 +178,7 @@ test("K222-UI-023 登録は終わっている（E-CONF-011）：✓ の札（緑
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("K222-UI-025 同意の形：見出し 18px 真ん中・説明 13px 真ん中・版の一覧は線 1px #DDE2E9・角丸 8 の箱で、行の間に線 #EDF0F4・版の字は 12px・灰", async ({
+test("K256-UI-005 同意の形：見出し 18px 真ん中・説明 13px 真ん中・版の一覧は線 1px #DDE2E9・角丸 8 の箱で、行の間に線 #EDF0F4・版の字は 12px・灰", async ({
   page,
 }) => {
   await mockApi(page);
@@ -199,7 +199,7 @@ test("K222-UI-025 同意の形：見出し 18px 真ん中・説明 13px 真ん�
   expect(await css(page, `${BOX} .k-terms-version`, "color")).toBe(MUTED);
 });
 
-test("K222-UI-026 同意のチェック：label（13px）がチェックを包み、間は gap 8px とチェックの既定の右の余白で、見える間は 11px（±1・キャンバスと同じ）。字を押すとチェックが入り、外れる", async ({
+test("K256-UI-006 同意のチェック：label（13px）がチェックを包み、間は gap 8px とチェックの既定の右の余白で、見える間は 11px（±1・キャンバスと同じ）。字を押すとチェックが入り、外れる", async ({
   page,
 }) => {
   await mockApi(page);
@@ -223,7 +223,7 @@ test("K222-UI-026 同意のチェック：label（13px）がチェックを包�
   await expect(box).not.toBeChecked();
 });
 
-test("K222-UI-027 同意のボタン：主「同意して続ける」は高さ 44・紺。「ログアウト」は地なし・13px・灰（#4A5563）・高さ 36", async ({
+test("K256-UI-007 同意のボタン：主「同意して続ける」は高さ 44・紺。「ログアウト」は地なし・13px・灰（#4A5563）・高さ 36", async ({
   page,
 }) => {
   await mockApi(page);
@@ -243,7 +243,7 @@ const footLinks = async (page: Page) =>
     x.trim(),
   );
 
-test("K222-UI-024 期限切れの足元：いまの様子・困ったとき の順。いまの様子の画面はまだ無いので出すが押せない（aria-disabled・href なし・薄さ 0.55・押しても移らない）", async ({
+test("K256-UI-004 期限切れの足元：いまの様子・困ったとき の順。いまの様子の画面はまだ無いので出すが押せない（aria-disabled・href なし・薄さ 0.55・押しても移らない）", async ({
   page,
 }) => {
   await mockApi(page, "expired");
@@ -260,7 +260,7 @@ test("K222-UI-024 期限切れの足元：いまの様子・困ったとき の�
   await expect(page).toHaveURL(/\/verify-email/);
 });
 
-test("K222-UI-028 同意の足元：利用規約・プライバシー・困ったとき の 3 つ（「困ったとき」だけにしない）", async ({
+test("K256-UI-008 同意の足元：利用規約・プライバシー・困ったとき の 3 つ（「困ったとき」だけにしない）", async ({
   page,
 }) => {
   await mockApi(page);
@@ -268,7 +268,7 @@ test("K222-UI-028 同意の足元：利用規約・プライバシー・困っ�
   expect(await footLinks(page)).toEqual(["利用規約", "プライバシー", "困ったとき"]);
 });
 
-test("K222-UI-032 確定中・登録は終わっているの足元：利用規約・プライバシー・困ったとき の 3 つ", async ({ page }) => {
+test("K256-UI-012 確定中・登録は終わっているの足元：利用規約・プライバシー・困ったとき の 3 つ", async ({ page }) => {
   await mockApi(page, "hold");
   await openLink(page);
   await expect(h1(page)).toHaveText("確認しています");
@@ -294,12 +294,12 @@ interface Group {
 const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: Group[] };
 const MINE = ["verify-confirming", "verify-expired", "verify-used", "consent-terms"];
 
-test("K222-UI-029 突き合わせの設定：verify-confirming・verify-expired・verify-used・consent-terms が enrolled・持ち主 K-222・主ボタンの画面の側は主の 1 つだけに当たる形（:is(a, button) で全部に当てない）・鍵が在る", () => {
+test("K256-UI-009 突き合わせの設定：verify-confirming・verify-expired・verify-used・consent-terms が enrolled・持ち主 K-256・主ボタンの画面の側は主の 1 つだけに当たる形（:is(a, button) で全部に当てない）・鍵が在る", () => {
   for (const id of MINE) {
     const g = CFG.groups.find((x) => x.id === id);
     expect(g, id).toBeTruthy();
     expect(g!.enrolled, id).toBe(true);
-    expect(g!.owner, id).toBe("K-222");
+    expect(g!.owner, id).toBe("K-256");
     expect(FIDELITY_STATES[g!.state], id).toBeTruthy();
     const primary = g!.pairs.find((p) => p.role === "primary");
     if (primary) expect(primary.app, `${id} の主ボタン`).not.toMatch(/:is\(a, button\)/);
@@ -309,7 +309,7 @@ test("K222-UI-029 突き合わせの設定：verify-confirming・verify-expired�
 for (const id of MINE) {
   const G = CFG.groups.find((x) => x.id === id);
   for (const w of G?.widths ?? [1440]) {
-    test(`K222-UI-030 ${id}（${G?.canvas}）幅 ${w}：組の値と読み込んだ書体がキャンバスと同じ`, async ({ browser }) => {
+    test(`K256-UI-010 ${id}（${G?.canvas}）幅 ${w}：組の値と読み込んだ書体がキャンバスと同じ`, async ({ browser }) => {
       expect(G).toBeTruthy();
       const canvasPage = await browser.newPage({ viewport: { width: w, height: 1000 }, colorScheme: "light" });
       await routeCanvasFonts(canvasPage);
@@ -336,7 +336,7 @@ for (const id of MINE) {
   }
 }
 
-test("K222-UI-031 幅 320・375・768・1024・1440（期限切れ・同意）：横溢れ 0・見出しの 1 文字目が画面の中", async ({
+test("K256-UI-011 幅 320・375・768・1024・1440（期限切れ・同意）：横溢れ 0・見出しの 1 文字目が画面の中", async ({
   page,
 }) => {
   const bad: string[] = [];
@@ -362,4 +362,30 @@ test("K222-UI-031 幅 320・375・768・1024・1440（期限切れ・同意）�
     await measure("同意", w);
   }
   expect(bad).toEqual([]);
+});
+
+test('K256-UI-013 /verify-email を手がかり無しで開く：入口の箱（[data-part="auth-box"]）が一度出たら、手がかりを読む間も消えない（真っ白にしない・#18）', async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __k256Blank: number; __k256Seen: boolean };
+    w.__k256Blank = 0;
+    w.__k256Seen = false;
+    new MutationObserver(() => {
+      const has = document.querySelector('[data-part="auth-box"]') !== null;
+      if (has) w.__k256Seen = true;
+      else if (w.__k256Seen) w.__k256Blank += 1;
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/verify-email");
+  await expect(h1(page)).toBeVisible();
+  await expect(page.locator(BOX)).toHaveCount(1);
+  const r = await page.evaluate(() => {
+    const w = window as unknown as { __k256Blank: number; __k256Seen: boolean };
+    return { blank: w.__k256Blank, seen: w.__k256Seen };
+  });
+  expect(r.seen).toBe(true);
+  expect(r.blank, "箱が消えた回数").toBe(0);
 });
