@@ -173,10 +173,12 @@ describe("K-250 はじめにやることの口", () => {
     expect(doneOf(await listOk(stranger.p))["pc"]).toBe(false);
   });
 
-  it("K250-API-006 閉じる：201・次の一覧で dismissed が true・2 回目も 201 で閉じた時刻は最初のまま・同じ会社の別の人は閉じていない", async () => {
+  it("K250-API-006 閉じる：201 で答えは { dismissed: true, skipped: [] }・次の一覧で dismissed が true・2 回目も 201 で閉じた時刻は最初のまま・同じ会社の別の人は閉じていない", async () => {
     const { p, tenantId, root } = await person();
     const mate = await f.person(tenantId, root, { name: "山田" });
-    expect((await dismiss(p)).status).toBe(201);
+    const r1 = await dismiss(p);
+    expect(r1.status).toBe(201);
+    expect(((await r1.json()) as { data: unknown }).data).toEqual({ dismissed: true, skipped: [] });
     expect((await listOk(p)).meta.dismissed).toBe(true);
     const first = (
       await f.admin.query<{ t: string }>("select setup_dismissed_at::text as t from members where id = $1", [p.id])
@@ -223,10 +225,21 @@ describe("K-250 はじめにやることの口", () => {
     expect(await skippedKeys(p.id)).toEqual([]);
   });
 
-  it("K250-API-009 ログインしていない：401（一覧も閉じるも）", async () => {
+  it("K250-API-009 ログインしていない：401（一覧も閉じるも）。同意し直しが要るセッション：403・E-AUTH-010 で何も書かない", async () => {
     expect((await f.req("GET", "/me/setup-tasks")).status).toBe(401);
     expect((await f.req("POST", "/me/setup-tasks/dismiss", { body: {} })).status).toBe(401);
     expect((await f.req("POST", "/me/setup-tasks/dismiss", { body: { key: "credentials" } })).status).toBe(401);
+    const { p } = await person();
+    for (const r of [
+      await list(p, f.pending(p)),
+      await dismiss(p, f.pending(p)),
+      await skip(p, "credentials", f.pending(p)),
+    ]) {
+      expect(r.status).toBe(403);
+      expect(((await r.json()) as { code?: string }).code).toBe("E-AUTH-010");
+    }
+    expect(await dismissedAt(p.id)).toBeNull();
+    expect(await skippedKeys(p.id)).toEqual([]);
   });
 
   it("K250-API-010 預けるを飛ばす：201・skipped が true（done は false のまま）・2 回目も 201 で印は 1 つだけ・同じ会社の別の人は飛ばしていない・後で預けると done も true", async () => {
@@ -270,5 +283,25 @@ describe("K-250 はじめにやることの口", () => {
     }
     expect(await skippedKeys(p.id)).toEqual(["credentials"]);
     expect((await listOk(p)).data.find((t) => t.key === "credentials")!.skipped).toBe(true);
+  });
+
+  it("K250-API-013 上限を超えると 429・待つ秒数（一覧も閉じるも）", async () => {
+    const { p } = await person();
+    for (const [op, call] of [
+      ["listSetupTasks", () => list(p)],
+      ["dismissSetupTasks", () => dismiss(p)],
+    ] as const) {
+      const saved = f.limits[op];
+      f.limits[op] = 2;
+      try {
+        let last: Response | null = null;
+        for (let i = 0; i < 3; i += 1) last = await call();
+        expect(last!.status, op).toBe(429);
+        expect(((await last!.json()) as { retry_after_sec?: number }).retry_after_sec, op).toBeGreaterThan(0);
+      } finally {
+        if (saved === undefined) delete f.limits[op];
+        else f.limits[op] = saved;
+      }
+    }
   });
 });
