@@ -51,7 +51,7 @@ TEXTS = {
     "Approvals": (["あなたが決めるもの", "期限切れ", "今日", "7 日以内", "それより後", "期限なし", "（今日）"], ["今週", "来週以降"]),
     "EdPC": (["常駐アプリを入れる", "Mac 用", "Windows 用", "10 分で切れる ・ この PC 専用の鍵が作られ、ほかの PC からは使えない", "新しいコード", "前の設定の画面"],
              []),   # 「…を受け取る」は aria-label に持たせてよいので全文では見ない（枠のボタンにしないことは K257-CV-011 が見る）
-    "MePC": (["つないでいる PC", "切れている", "直し方", "Bridge を起こす", "戻る", "前の設定の画面"], ["切れています"]),
+    "MePC": (["つないでいる PC", "切れている", "直し方", "Bridge を起こす", "前の設定の画面"], ["切れています"]),   # 戻るは絵にもとから「12/01 に戻る」があるので字では見ない（K257-CV-011 が a[data-act="back"] で見る）
     "MePCInstalled": (["この PC の Bridge につなぐ", "このアカウントに切り替える", "前の設定の画面"], []),
 }
 CATALOG = ROOT / "packages" / "errors" / "src" / "catalog.ts"
@@ -60,7 +60,7 @@ LEGACY_P = "Claude Code を入れてログインする・AI が使うブラウ�
 LINK_STYLE = ["color: #22345C", "text-decoration: underline"]   # .k-link
 SWITCH_STYLE = ["height: 30px", "border-radius: 6px", "font-size: 12px", "border: 1.5px solid #B91C1C", "background: transparent", "color: #B91C1C"]   # 危ない操作のボタン（線と字が赤・地なし）。大きさは隣の「この PC の Bridge につなぐ」と同じ
 
-# PC の絵に描き足す操作は 2 つだけ（PM の決め：今の画面の本物の形に絵を合わせる。形は K-230 の「K-257 に描いてもらう形」と同じ）
+# 新しいコードと Bridge を起こすの形（PM の決め：今の画面の本物の形に絵を合わせる。形は K-230 の「K-257 に描いてもらう形」と同じ）
 NEW_CODE_STYLE = ["font-size: 12px", "border: none", "border-radius: 0", "background: none", "color: #22345C", "font-family: inherit", "font-weight: 400"]   # 字のリンクの形（地なし・線なし・角丸 0・字の色と太さと書体は 1 段目の「Mac 用」と同じ）
 WAKE_STYLE = ["height: 30px", "background: #FFFFFF", "border: 1px solid #DDE2E9", "border-radius: 8px", "font-size: 12px", "font-weight: 600"]   # 画面のボタンの形（高さ 30・白地・灰の線・角丸 8・600。足の帯の「あとで」は角丸 6 で太さの指定なし）
 
@@ -88,7 +88,7 @@ def _act(s: str, tag: str, act: str, label: str, name: str, style: list[str], ba
 
 
 def _other_acts() -> list[str]:
-    """前の設定の画面（3 枚とも・本文の最後の「ほかの設定」の文の中）・戻る（MePC・題の上）・このアカウントに切り替える（MePCInstalled・つなぐの隣）と、見比べの 1 枚の「このときだけ出る」の 1 行"""
+    """前の設定の画面（3 枚とも・本文の最後の「ほかの設定」の文の中）・戻る（MePC・頭の並びで題の前）・このアカウントに切り替える（MePCInstalled・つなぐの隣）と、見比べの 1 枚の「このときだけ出る」の 1 行"""
     bad: list[str] = []
     for n, after in (("EdPC", "つないでいる PC"), ("MePC", "つないでいる PC"), ("MePCInstalled", "この PC の Bridge につなぐ")):
         s = (CANVAS / f"{n}.dc.html").read_text(encoding="utf-8")
@@ -98,20 +98,26 @@ def _other_acts() -> list[str]:
         if 'href="/setup/bridge/legacy"' not in s[at : s.find(">", at)]:
             bad.append(f"{n}：前の設定の画面の href が /setup/bridge/legacy でない")
         p = max((t.start() for t in re.finditer(r"<p[\s>]", s[:at])), default=-1)   # 前の設定の画面を含む段落の始まり（<path は除く）
-        if not (0 <= s.find(after) < p and LEGACY_P in s[p:at] and s.find("で行えます。", at) == s.find("</a>", at) + 4):
-            bad.append(f"{n}：前の設定の画面が、本文の最後の「{LEGACY_P}…で行えます。」の文の中に無い")
+        tail = s.find("</a>", at) + 4
+        if not (0 <= s.find(after) < p and LEGACY_P in s[p:at] and re.match(r"で行えます。</p>\s*</section>", s[tail:])):
+            bad.append(f"{n}：前の設定の画面が、本文の最後（段落の閉じのすぐ後が本文の </section>）の「{LEGACY_P}…で行えます。」の文の中に無い")
         elif not re.search(r'<p\b[^>]*style="[^"]*font-size: 12px[^"]*color: #4A5563', s[p : s.find(">", p) + 1]):
             bad.append(f"{n}：ほかの設定の文が 12px・#4A5563 でない")
     me = (CANVAS / "MePC.dc.html").read_text(encoding="utf-8")
     at = _act(me, "a", "back", "戻る", "MePC", LINK_STYLE, bad)
     main = me.find('<section style="flex: 1')
-    if at >= 0 and not (0 <= main < at < me.find("<h1", main)):
-        bad.append("MePC：戻るが本文の題（h1）の上に無い")
+    head = me.rfind("<div", 0, me.find("<h1", main))   # 題の並び（h1 の親の横並びの div）
+    if at >= 0 and not (0 <= main < head < at < me.find("<h1", main)):
+        bad.append("MePC：戻るが本文の頭の並び（h1 と同じ親）の、題の前に無い")
     ins = (CANVAS / "MePCInstalled.dc.html").read_text(encoding="utf-8")
     at = _act(ins, "button", "switch-account", "このアカウントに切り替える", "MePCInstalled", SWITCH_STYLE, bad)
     btn = ins.find(">この PC の Bridge につなぐ</button>")
     if at >= 0 and not (0 <= btn < at < ins.find("</div>", btn)):
         bad.append("MePCInstalled：このアカウントに切り替えるが「この PC の Bridge につなぐ」と同じ並びの隣に無い")
+    # 写して作る絵に写り込まない（その操作は決まった 1 枚だけ）
+    for n, acts in (("EdPC", ("back", "switch-account")), ("MePC", ("switch-account",)), ("MePCInstalled", ("back", "wake", "new-code"))):
+        s = (CANVAS / f"{n}.dc.html").read_text(encoding="utf-8")
+        bad += [f"{n}：data-act={a} が写り込んでいる" for a in acts if f'data-act="{a}"' in s]
     review = REVIEW.read_text(encoding="utf-8")
     for n, word in (("MePC", "戻る"), ("MePCInstalled", "このアカウントに切り替える")):
         m = re.search(r'<section[^>]*data-board="%s"[^>]*>(.*?)</section>' % n, review, re.S)
@@ -252,7 +258,7 @@ class Boards(unittest.TestCase):
         self.assertEqual(changed, [])
 
     def test_K257_CV_011_pc_actions(self):
-        """K257-CV-011 PC をつなぐの絵に、今の画面に在って絵に無かった操作を全部、画面の本物の文と形で描き足す：EdPC の 2 段目の説明の行の中に button[data-act="new-code"]「新しいコード」（字のリンクの形）、MePC の切れている行の直し方の箱の中に E-CONN-001 の文と button[data-act="wake"]「Bridge を起こす」、3 枚とも本文の最後の「ほかの設定」の文の中に a[data-act="legacy"]「前の設定の画面」、MePC の題の上に a[data-act="back"]「戻る」、MePCInstalled のつなぐの隣に button[data-act="switch-account"]「このアカウントに切り替える」（危ない操作の形）。条件つきの 2 つ（戻る・切り替える）は見比べの 1 枚に「…のときだけ出る」の 1 行。受け取るは字のリンクのまま（枠のボタンにしない）・行は足さない（札 3 つ・最後に見えた 1 つのまま）"""
+        """K257-CV-011 PC をつなぐの絵に、今の画面に在って絵に無かった操作を全部、画面の本物の文と形で描き足す：EdPC の 2 段目の説明の行の中に button[data-act="new-code"]「新しいコード」（字のリンクの形）、MePC の切れている行の直し方の箱の中に E-CONN-001 の文と button[data-act="wake"]「Bridge を起こす」、3 枚とも本文の最後の「ほかの設定」の文の中に a[data-act="legacy"]「前の設定の画面」、MePC の頭の並びで題の前に a[data-act="back"]「戻る」（EdPC・MePCInstalled には無い）、MePCInstalled のつなぐの隣に button[data-act="switch-account"]「このアカウントに切り替える」（危ない操作の形）。条件つきの 2 つ（戻る・切り替える）は見比べの 1 枚に「…のときだけ出る」の 1 行。受け取るは字のリンクのまま（枠のボタンにしない）・行は足さない（札 3 つ・最後に見えた 1 つのまま）"""
         bad = []
         ed = (CANVAS / "EdPC.dc.html").read_text(encoding="utf-8")
         me = (CANVAS / "MePC.dc.html").read_text(encoding="utf-8")
