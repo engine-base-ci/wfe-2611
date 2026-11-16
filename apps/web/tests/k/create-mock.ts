@@ -60,6 +60,10 @@ export interface CreateMock {
   holdDrafts: Promise<void> | null;
   /** 下書きの一覧の口の答え */
   drafts: { draft_id: string; body: Record<string, unknown>; saved_at: string }[];
+  /** 一覧の口（親の候補）の答えの状態。200 以外なら体はエラー */
+  listStatus: number;
+  /** 下書きを残す口の答えの状態。200 番台以外なら残さない */
+  draftSaveStatus: number;
 }
 
 export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promise<CreateMock> {
@@ -70,6 +74,8 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
     listCalls: [],
     holdDrafts: null,
     drafts: [],
+    listStatus: 200,
+    draftSaveStatus: 201,
     ...o,
   };
   await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), `tok-${WS}`);
@@ -94,7 +100,10 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
     else if (p === "/api/v1/members") r = ok(MEMBERS, { limit: 200 });
     else if (p === "/api/v1/approvals/queue") r = ok([], { limit: 1, counts: { total: 0 }, cursor: null });
     else if (p === "/api/v1/bridge/devices") r = ok([]);
-    else if (p === "/api/v1/tickets" && req.method() === "GET") {
+    else if (p === "/api/v1/tickets" && req.method() === "GET" && m.listStatus !== 200) {
+      m.listCalls.push(u.searchParams);
+      r = { status: m.listStatus, body: { error: "server_error", code: "INTERNAL" } };
+    } else if (p === "/api/v1/tickets" && req.method() === "GET") {
       m.listCalls.push(u.searchParams);
       const q = u.searchParams.get("q") ?? "";
       const rows = [
@@ -123,6 +132,8 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
       if (req.method() === "GET") {
         if (m.holdDrafts) await m.holdDrafts;
         r = ok(m.drafts);
+      } else if (m.draftSaveStatus >= 300) {
+        r = { status: m.draftSaveStatus, body: { error: "server_error", code: "INTERNAL" } };
       } else {
         const b = req.postDataJSON() as Record<string, unknown>;
         if (b["discard"]) m.draftDeletes += 1;
@@ -153,6 +164,15 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
         assignee: { display_name: "高本" },
       });
     else if (p === `/api/v1/tickets/${NEW_ID}/runs`) r = ok([]);
+    else if (p === "/api/v1/tickets/p2")
+      // 下書きから戻した親を番号と題名で出すための詳細の口
+      r = ok({
+        ticket: { id: "p2", number: "EG-102", title: "月次の締め 子", due_on: null, start_on: null, priority: "mid" },
+        sections: [],
+        kind: { name: "タスク" },
+        stage: { name: "未着手" },
+        assignee: null,
+      });
     await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
   });
   return m;
@@ -173,6 +193,17 @@ export const css = (page: Page, sel: string, prop: string) =>
     .evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 export const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+/** 作る口に送れるところまで欄を埋める（担当者は高本・期限は 3 日後・必須の区画） */
+export async function fillRequired(page: Page, title = "請求書を送る") {
+  await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
+  await page.getByRole("combobox", { name: "担当者" }).click();
+  await page.getByRole("option", { name: "高本", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "期限", exact: true })
+    .fill(new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10));
+  for (const n of ["目的", "完了の条件", "実施事項"])
+    await page.getByRole("textbox", { name: n, exact: true }).fill("書いた");
+}
 export const gate = () => {
   let release!: () => void;
   const wait = new Promise<void>((r) => (release = r));
