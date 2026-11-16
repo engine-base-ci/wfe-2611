@@ -73,7 +73,11 @@ async function open(page: Page, b: Band, width = 1440) {
 async function colors(page: Page, region: string) {
   const b = boxIn(page, region);
   await expect(b).toHaveCount(1);
-  return [await cssOf(b, "background-color"), await cssOf(b, "border-top-color"), await cssOf(b.locator("h3"), "color")];
+  return [
+    await cssOf(b, "background-color"),
+    await cssOf(b, "border-top-color"),
+    await cssOf(b.locator("h3"), "color"),
+  ];
 }
 
 test("K228-UI-001 作っています（作る段・PC が開いている・許可を求めている）：region「AI に任せる」の青い箱（#EEF3FD・線 #C7D7F5・余白 12px 14px）・題 h3「山田のAI が作っています」13px・700・#1E40AF・要約 12px「開始 HH:MM ・ N 分」", async ({
@@ -102,7 +106,12 @@ test("K228-UI-002 作っていますの進み：ol「進み」に 5 段（受け
   await open(page, STATES["作っています"]!);
   const steps = boxIn(page, "AI に任せる").getByRole("list", { name: "進み" }).getByRole("listitem");
   await expect(steps).toHaveCount(5);
-  const names = (await steps.allInnerTexts()).map((t) => t.replace(/^[✓●]\s*/, "").split("\n")[0]!.trim());
+  const names = (await steps.allInnerTexts()).map((t) =>
+    t
+      .replace(/^[✓●]\s*/, "")
+      .split("\n")[0]!
+      .trim(),
+  );
   expect(names).toEqual(["受け取る", "作る", "確かめる", "あなたの承認", "実行"]);
   const states = await steps.evaluateAll((els) => els.map((e) => e.getAttribute("data-state")));
   expect(states).toEqual(["done", "now", "next", "next", "next"]);
@@ -224,7 +233,9 @@ test("K228-UI-010 完了の確かめ：白い箱（線 #DDE2E9）・題「完了
   await expect(boxIn(page, "承認と実行").locator(".k-band-sub")).toHaveCount(0);
 });
 
-test("K228-UI-011 完了：緑の箱（#E8F5EC・線 #CDE8D5）・題は前からの文「完了しました（高本・11/08 15:20）」#166534・ボタンなし", async ({ page }) => {
+test("K228-UI-011 完了：緑の箱（#E8F5EC・線 #CDE8D5）・題は前からの文「完了しました（高本・11/08 15:20）」#166534・ボタンなし", async ({
+  page,
+}) => {
   await open(page, STATES["完了"]!);
   expect(await colors(page, "承認と実行")).toEqual([C.okBg, C.okLine, C.okText]);
   await expect(boxIn(page, "承認と実行").locator("h3")).toHaveText("完了しました（高本・11/08 15:20）");
@@ -317,7 +328,13 @@ test("K228-UI-019 操作要素の表：K-62・K-63 の表（07_qa/test-specs/k/d
     .map((f) => readFileSync(join(ROOT, `07_qa/test-specs/k/${f}.md`), "utf8"))
     .join("\n");
   const have = new Set([...md.matchAll(/（([a-z]+)）「(.+?)」/g)].map((x) => `${x[1]}|${x[2]}`));
-  const want = ["button|AI と話す", "button|直し方を AI に伝える", "button|自分で直す", "button|止める", "link|PC をつなぐ"];
+  const want = [
+    "button|AI と話す",
+    "button|直し方を AI に伝える",
+    "button|自分で直す",
+    "button|止める",
+    "link|PC をつなぐ",
+  ];
   expect(want.filter((k) => !have.has(k))).toEqual([]);
 });
 
@@ -325,7 +342,11 @@ test("K228-UI-020 完了にするも出る止まった：作る段で止まっ�
   page,
 }) => {
   const both: Band[] = [
-    { ...make("stopped", "live", { stopped_reason: "PC でこの実行をやめました" }), can_complete: true, can_delegate: true },
+    {
+      ...make("stopped", "live", { stopped_reason: "PC でこの実行をやめました" }),
+      can_complete: true,
+      can_delegate: true,
+    },
     { ...exec("stopped", "live", { stopped_reason: MSG.stoppedNoReason }), can_complete: true, can_delegate: true },
   ];
   for (const [i, b] of both.entries()) {
