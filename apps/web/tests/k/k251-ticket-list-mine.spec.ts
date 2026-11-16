@@ -3,7 +3,7 @@
 //   口は網の手前で差し替える（tests/k/list-mock.ts）。期待は決める人の答え（D-145.1〜.4・D-145.9〜.13）と PM の決め（ひな形の行は字を出し値は空）。
 //   押せない物は：aria-disabled・リンクでない・グレー（不透明度 0.55）・押しても Enter でも移らず口を呼ばない。本当の値が無い数・字は空。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import {
   CFG,
   DISABLED_OPACITY,
@@ -91,7 +91,9 @@ test("K251-UI-004 タブを素早く切り替える：遅れて届いた前の�
   await views(page).getByRole("link", { name: "一覧" }).click();
   await expect(rowsOf(page)).toHaveCount(1);
   await expect(table(page)).toContainText("全部の分");
-  const late = page.waitForResponse((r) => r.url().includes("/api/v1/tickets") && !r.url().includes("view=all"));
+  // 前の問い合わせを取り消す作り（届かない）でも、答える作り（届くが描かない）でも待てるよう、終わり方のどちらかを待つ
+  const isMine = (r: { url(): string }) => r.url().includes("/api/v1/tickets") && !r.url().includes("view=all");
+  const late = Promise.race([page.waitForEvent("requestfinished", isMine), page.waitForEvent("requestfailed", isMine)]);
   slow.open();
   await late;
   await expect(table(page)).toContainText("全部の分");
@@ -122,12 +124,21 @@ test("K251-UI-006 期限切れの行だけに炎の印（読み上げ「期限�
   await expect(rowsOf(page).nth(1).getByLabel("期限切れ")).toHaveCount(0);
 });
 
-test("K251-UI-007 AI に任せている行：担当者の列に「高本のAI」とロボットの印", async ({ page }) => {
-  await mockList(page, { list: () => ok([item(1, { delegated_to_clone: true })], { next_cursor: null }) });
+test("K251-UI-007 AI に任せている行：担当者の列は名前「高本」とその横の「AI」の札（ロボットの絵・読み上げ「AI に任せている」）。「高本のAI」とは書かない（D-128.26）", async ({
+  page,
+}) => {
+  await mockList(page, {
+    list: () => ok([item(1, { delegated_to_clone: true }), item(2)], { next_cursor: null }),
+  });
   await open(page);
   const cell = rowsOf(page).first().locator("td").nth(4);
-  await expect(cell).toHaveText(/高本のAI/);
-  await expect(cell.locator("svg")).toHaveCount(1);
+  await expect(cell).toContainText("高本");
+  await expect(cell).not.toContainText("高本のAI");
+  const tag = cell.getByLabel("AI に任せている");
+  await expect(tag).toHaveCount(1);
+  await expect(tag).toContainText("AI");
+  await expect(tag.locator("svg")).toHaveCount(1);
+  await expect(rowsOf(page).nth(1).locator("td").nth(4).getByLabel("AI に任せている")).toHaveCount(0);
 });
 
 test("K251-UI-008 もっと見る：50 件 → 押すと 51 件・次が無ければ消える。2 回押しても口は 1 回", async ({ page }) => {
@@ -148,7 +159,7 @@ test("K251-UI-009 もっと見るが失敗：読んだ 50 件は残り「もう�
   await mockList(page, {
     list: (q) => {
       if (!q.get("cursor")) return ok(items(50), { next_cursor: "c1" });
-      if (fail) return { status: 503, body: { error: "unavailable", code: "E-PAGE-007" } };
+      if (fail) return { status: 500, body: { error: "server_error", code: "INTERNAL" } };
       return ok([item(51)], { next_cursor: null });
     },
   });
@@ -190,17 +201,35 @@ test("K251-UI-011 0 件・閲覧のみの人：空の箱に作るボタンが無
   await expect(empty.getByRole("button")).toHaveCount(0);
 });
 
-for (const status of [500, 503, 501]) {
-  test(`K251-UI-012 一覧の口が ${status}：「読み込めませんでした」ともう一度。「まだチケットはありません」は出ない（D-142.2）`, async ({
+for (const [status, msg] of [
+  [500, "読み込めませんでした"],
+  [501, "読み込めませんでした"],
+  [503, "メンテナンス"],
+  [0, "読み込めませんでした"],
+] as const) {
+  test(`K251-UI-012 一覧の口が ${status === 0 ? "届かない" : status}：正本の文（${msg}）ともう一度。「まだチケットはありません」は出ない（D-142.2・共通の errorCodeOf）`, async ({
     page,
   }) => {
     let fail = true;
+    const body =
+      status === 501
+        ? { error: "not_implemented", code: "NOT_IMPLEMENTED" }
+        : status === 503
+          ? { error: "unavailable", code: "UNAVAILABLE" }
+          : { error: "server_error", code: "INTERNAL" };
     await mockList(page, {
-      list: () => (fail ? { status, body: { error: "x", code: "E-PAGE-007" } } : ok(items(2), { next_cursor: null })),
+      list: () => (fail ? { status, body } : ok(items(2), { next_cursor: null })),
     });
+    if (status === 0)
+      await page.route(/\/api\/v1\/tickets(\?|$)/, (route) => (fail ? route.abort() : route.fallback()));
     await open(page);
-    await expect(page.getByText("読み込めませんでした")).toBeVisible();
+    await expect(page.getByText(msg).first()).toBeVisible();
     await expect(page.getByText("まだチケットはありません")).toHaveCount(0);
+    if (status === 503) {
+      // メンテナンス（E-PAGE-004）の一手は「いまの様子を見る」だけで、「もう一度」は出さない
+      await expect(page.getByRole("button", { name: "もう一度" })).toHaveCount(0);
+      return;
+    }
     fail = false;
     await page.getByRole("button", { name: "もう一度" }).click();
     await expect(rowsOf(page)).toHaveCount(2);
@@ -238,7 +267,7 @@ test("K251-UI-014 ログインしていない：/tickets を開くと /login?nex
   await expect(page).toHaveURL(/\/login\?next=%2Ftickets$/);
 });
 
-test("K251-UI-015 もっと見るでログインが切れた（401）：「ログインが切れました」・読んだ 50 件は残る", async ({
+test("K251-UI-015 もっと見るでログインが切れた（401）：共通の決まりどおり入り直しの画面 /login?next=%2Ftickets に移る（D-086.4）", async ({
   page,
 }) => {
   await mockList(page, {
@@ -248,9 +277,9 @@ test("K251-UI-015 もっと見るでログインが切れた（401）：「ロ�
         : ok(items(50), { next_cursor: "c1" }),
   });
   await open(page);
-  await page.getByRole("button", { name: "もっと見る" }).click();
-  await expect(page.getByText("ログインが切れました")).toBeVisible();
   await expect(rowsOf(page)).toHaveCount(50);
+  await page.getByRole("button", { name: "もっと見る" }).click();
+  await expect(page).toHaveURL(/\/login\?next=%2Ftickets$/);
 });
 
 test("K251-UI-016 題名に HTML とスクリプト：文字として出し、要素は増えない", async ({ page }) => {
@@ -262,7 +291,9 @@ test("K251-UI-016 題名に HTML とスクリプト：文字として出し、�
   expect(await page.evaluate(() => (window as unknown as { __k223?: number }).__k223)).toBeUndefined();
 });
 
-test("K251-UI-017 作った後に一覧へ戻ると、読み直して作った 1 件が出る", async ({ page }) => {
+test("K251-UI-017 作った後に画面の中を移って一覧へ戻ると、読み直して作った 1 件が出る（読み込み直しをしない）", async ({
+  page,
+}) => {
   let made = false;
   await mockList(page, {
     list: () => ok(made ? [item(7, { title: "作った 1 件" })] : [], { next_cursor: null }),
@@ -270,7 +301,13 @@ test("K251-UI-017 作った後に一覧へ戻ると、読み直して作った 1
   await open(page);
   await expect(page.getByText("まだチケットはありません")).toBeVisible();
   made = true;
-  await page.goto("/tickets");
+  // 画面の中で別の画面へ移り、左のメニューの「チケット」で戻る（問い合わせの置き場は消えない）
+  await page.evaluate(() => window.history.pushState({}, "", "/tickets?new=1"));
+  await page
+    .getByRole("navigation", { name: "メニュー", exact: true })
+    .getByRole("link", { name: "チケット", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/tickets$/);
   await expect(table(page)).toContainText("作った 1 件");
 });
 
@@ -328,7 +365,7 @@ test("K251-UI-020 はじめにやること（0 件の画面の右の列）：見
   await expect(box.getByRole("heading", { name: "はじめにやること" })).toBeVisible();
   await expect(box).toContainText("0 ／ 2");
   for (const t of TASKS) await expect(box, t.label).toContainText(t.label);
-  for (const t of TASKS.filter((x) => x.desc)) await expect(box, t.label).toContainText(t.desc);
+  for (const t of TASKS) await expect(box, t.label).toContainText(t.desc); // パスキーは「まだ付けられません。数には入れていません」（K-250・OnHomeLater）
   const pk = box.locator('[data-task="passkey"]');
   await expectDisabled(page, pk, "パスキーを付ける");
   await expect(pk).not.toContainText("✓");
@@ -379,7 +416,7 @@ test("K251-UI-023 はじめにやることを「いまは閉じる」：閉じ�
   const box = page.getByRole("region", { name: "はじめにやること" });
   await box.getByRole("button", { name: "いまは閉じる" }).click();
   await expect(box).toHaveCount(0);
-  expect(m.dismissCalls).toBe(1);
+  await expect.poll(() => m.dismissCalls).toBe(1);
   await page.reload();
   await expect(page.getByRole("heading", { name: "まだチケットはありません" })).toBeVisible();
   await expect(page.getByRole("region", { name: "はじめにやること" })).toHaveCount(0);
@@ -427,16 +464,15 @@ for (const w of [1440, 1900]) {
   });
 }
 
-test("K251-UI-025 ログイン情報を預けるは任意：「あとで」を押すと飛ばす口を 1 回（key credentials）呼び、その項目は飛ばした印になり、数は「1 ／ 2」（D-145.13）", async ({
+test("K251-UI-025 ログイン情報を預けるの横の「あとで」（キャンバス OnHomeLater）：押すと閉じる口に key credentials を渡して 1 回呼び、その項目は飛ばした印になり、数は「1 ／ 2」（D-145.13・D-145.14）", async ({
   page,
 }) => {
   const m = await mockList(page, { list: () => ok([], { next_cursor: null }) });
   await open(page);
   const box = page.getByRole("region", { name: "はじめにやること" });
   const cr = box.locator('[data-task="credentials"]');
-  await expect(cr).toContainText("任意");
   await cr.getByRole("button", { name: "あとで" }).click();
-  expect(m.skipCalls).toEqual(["credentials"]);
+  await expect.poll(() => m.skipCalls).toEqual(["credentials"]);
   await expect(cr).toHaveAttribute("data-skipped", "true");
   await expect(cr.getByRole("button", { name: "あとで" })).toHaveCount(0);
   await expect(box).toContainText("1 ／ 2");
@@ -482,7 +518,7 @@ test("K251-UI-027 自分に関わるもの（キャンバス Main）の右の列
         id: "a1",
         ticket_id: idOf(5),
         ticket_number: "EG-128",
-        ticket_title: "セイコー様へ請求書を送る",
+        title: "セイコー様へ請求書を送る",
         kind: "artifact",
       },
     ],
@@ -500,4 +536,60 @@ test("K251-UI-027 自分に関わるもの（キャンバス Main）の右の列
   }
   await expectDisabled(page, side.locator('[aria-disabled="true"]', { hasText: "分身の部屋へ" }), "分身の部屋へ");
   await expectDisabled(page, ap.locator('[aria-disabled="true"]', { hasText: "すべて" }), "すべて");
+});
+
+test("K251-UI-028 「いまは閉じる」「あとで」：2 回押しても口は 1 回。口が 500 なら箱とその項目はそのまま残り、ボタンはまた押せる", async ({
+  page,
+}) => {
+  const m = await mockList(page, { list: () => ok([], { next_cursor: null }), dismissStatus: 500 });
+  await open(page);
+  const box = page.getByRole("region", { name: "はじめにやること" });
+  const later = box.locator('[data-task="credentials"]').getByRole("button", { name: "あとで" });
+  await later.dblclick();
+  await expect.poll(() => m.skipCalls.length).toBe(1);
+  await expect(box.locator('[data-task="credentials"]')).not.toHaveAttribute("data-skipped", "true");
+  await expect(later).toBeEnabled();
+  const close = box.getByRole("button", { name: "いまは閉じる" });
+  await close.dblclick();
+  await expect.poll(() => m.dismissCalls).toBe(1);
+  await expect(box).toBeVisible();
+  await expect(close).toBeEnabled();
+});
+
+test("K251-UI-029 はじめにやることの一覧・承認待ちの口が 500：一覧の本文は出る。はじめにやることの箱は出さず、承認待ちの箱は「読み込めませんでした」", async ({
+  page,
+}) => {
+  const z = await page.context().newPage();
+  await mockList(z, { list: () => ok([], { next_cursor: null }), tasksStatus: 500 });
+  await open(z);
+  await expect(z.getByRole("heading", { name: "まだチケットはありません" })).toBeVisible();
+  await expect(z.getByRole("region", { name: "はじめにやること" })).toHaveCount(0);
+  await mockList(page, { approvalsStatus: 500 });
+  await open(page);
+  await expect(rowsOf(page)).toHaveCount(3);
+  const ap = page.locator("aside.k-list-side").getByRole("region", { name: "自分の承認を待っているもの" });
+  await expect(ap).toContainText("読み込めませんでした");
+});
+
+test("K251-UI-030 幅 375：一番下までスクロールしても「もっと見る」と右の列の最後（いまは閉じる）は下のタブに隠れない", async ({
+  page,
+}) => {
+  const hit = (l: Locator) =>
+    l.evaluate((e) => {
+      e.scrollIntoView({ block: "end" });
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      const r = e.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return at !== null && (at === e || e.contains(at));
+    });
+  await mockList(page, { list: () => ok(items(50), { next_cursor: "c1" }) });
+  await open(page, "/tickets", 375);
+  await expect(rowsOf(page)).toHaveCount(50);
+  expect(await hit(page.getByRole("button", { name: "もっと見る" }))).toBe(true);
+  const z = await page.context().newPage();
+  await mockList(z, { list: () => ok([], { next_cursor: null }) });
+  await open(z, "/tickets", 375);
+  expect(
+    await hit(z.getByRole("region", { name: "はじめにやること" }).getByRole("button", { name: "いまは閉じる" })),
+  ).toBe(true);
 });

@@ -1,7 +1,7 @@
 // チケットの一覧の画面（/tickets）の試験の網の手前の差し替えと道具（K-251・K-252 の試験が使う）。
 //   一覧の口の形は K-92（GET /api/v1/tickets：view・q・scope_id・limit・cursor →
 //   { data: [{ id, number, title, kind, stage, assignee, delegated_to_clone, due_on, overdue, updated_at, parent_ticket_id, depth }], meta: { next_cursor } }）。
-//   はじめにやることの口は K-250（GET /api/v1/me/setup-tasks・POST …/dismiss・POST …/skip）。承認待ちの口は K-161（GET /api/v1/approvals/queue）。
+//   はじめにやることの口は K-250（GET /api/v1/me/setup-tasks・POST …/dismiss（体 {} は閉じる・{ key } は飛ばす・201））。承認待ちの口は K-161（GET /api/v1/approvals/queue）。
 //   本人の Bridge（127.0.0.1:38617）に届かせない（網の手前で 404）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
@@ -64,7 +64,7 @@ export const TASKS: SetupTask[] = [
   {
     key: "passkey",
     label: "パスキーを付ける",
-    desc: "",
+    desc: "まだ付けられません。数には入れていません",
     done: false,
     href: null,
     available: false,
@@ -99,8 +99,12 @@ export interface ListMock {
   dismissed: boolean;
   dismissCalls: number;
   skipCalls: string[];
-  /** 承認待ちの口の答え（行） */
+  /** 承認待ちの口の答え（行・契約 ApprovalQueueItem の形） */
   approvals: Record<string, unknown>[];
+  /** はじめにやることの一覧・承認待ちの口・閉じる口の答えの状態（200 番台以外なら体はエラー） */
+  tasksStatus: number;
+  approvalsStatus: number;
+  dismissStatus: number;
   /** 一覧の口とはじめにやることの一覧のほかに呼ばれた口（押せない物が口を呼ばないことを見る） */
   otherCalls: string[];
   /** 一覧の口の答え（問い合わせを見て返す） */
@@ -129,6 +133,9 @@ export async function mockList(page: Page, o: Partial<ListMock> = {}): Promise<L
     dismissCalls: 0,
     skipCalls: [],
     approvals: [],
+    tasksStatus: 200,
+    approvalsStatus: 200,
+    dismissStatus: 201,
     otherCalls: [],
     list: () => ok(items(3), { next_cursor: null }),
     listCalls: [],
@@ -155,12 +162,21 @@ export async function mockList(page: Page, o: Partial<ListMock> = {}): Promise<L
       r = ok([{ id: SALES, name: "営業", tenant_id: WS, ticket_prefix: "EG" }], { limit: 200, writable: m.writable });
     else if (p === "/api/v1/ticket_kinds") r = ok([{ id: TASK, name: "タスク", sections: [] }], { limit: 50 });
     else if (p === "/api/v1/members") r = ok([{ id: ME, display_name: "高本", kind_id: "human" }], { limit: 200 });
+    else if (p === "/api/v1/approvals/queue" && m.approvalsStatus !== 200)
+      r = { status: m.approvalsStatus, body: { error: "server_error", code: "INTERNAL" } };
     else if (p === "/api/v1/approvals/queue")
       r = ok(m.approvals, { limit: 20, counts: { total: m.approvals.length }, cursor: null });
     else if (p === "/api/v1/bridge/devices") r = ok([]);
     else if (p === "/api/v1/me/ticket-drafts") r = ok([]);
+    else if (p === "/api/v1/me/setup-tasks" && m.tasksStatus !== 200)
+      r = { status: m.tasksStatus, body: { error: "server_error", code: "INTERNAL" } };
     else if (p === "/api/v1/me/setup-tasks") r = ok(m.tasks, { dismissed: m.dismissed });
-    else if (p === "/api/v1/me/setup-tasks/dismiss" && req.method() === "POST") {
+    else if (p === "/api/v1/me/setup-tasks/dismiss" && req.method() === "POST" && m.dismissStatus >= 300) {
+      const key = (req.postDataJSON() as { key?: string } | null)?.key;
+      if (key === undefined) m.dismissCalls += 1;
+      else m.skipCalls.push(String(key));
+      r = { status: m.dismissStatus, body: { error: "server_error", code: "INTERNAL" } };
+    } else if (p === "/api/v1/me/setup-tasks/dismiss" && req.method() === "POST") {
       // K-250 の口：体 {} は箱を閉じる・体 { key } は任意の項目を飛ばす（どちらも 201・今の状態を返す）
       const key = (req.postDataJSON() as { key?: string } | null)?.key;
       if (key === undefined) {
