@@ -11,10 +11,13 @@ export const confirmButton = (page: Page): Locator =>
   approveDialog(page).getByRole("button", { name: /^承認(して送る|する)$/ });
 export const seenBox = (page: Page): Locator => approveDialog(page).getByRole("checkbox", { name: "成果物を目で見た" });
 
-/** 開いている確かめの小窓で、目で見たに印を付け（取り消せない承認だけに在る）、主ボタンを押す */
+/** 開いている確かめの小窓で、取り消せない承認（題「承認して送ります」）なら必ず目で見たに印を付け、主ボタンを押す。
+ *  題が出るのを待ってから決める（数えるだけだと描画の前に 0 と数えて揺れる・出し忘れも見逃す） */
 export async function confirmApprove(page: Page): Promise<void> {
-  await expect(approveDialog(page)).toBeVisible();
-  if ((await seenBox(page).count()) > 0) await seenBox(page).check();
+  const title = approveDialog(page).locator(".k-dialog-title");
+  await expect(title).toHaveText(/^承認(して送ります|します)$/);
+  if ((await title.innerText()).trim() === "承認して送ります") await seenBox(page).check();
+  else await expect(seenBox(page)).toHaveCount(0);
   await confirmButton(page).click();
 }
 

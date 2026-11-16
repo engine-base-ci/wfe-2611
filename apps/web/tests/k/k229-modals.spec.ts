@@ -43,6 +43,7 @@ import {
   DISABLED_OPACITY,
   overflowX,
 } from "./detail-kit";
+import { controlsOf } from "../_lib/row";
 
 const NAVY = "rgb(34, 52, 92)";
 const INK = "rgb(19, 27, 39)";
@@ -183,7 +184,8 @@ test("K229-UI-008 2 回押し：答えを待つ間は小窓の主ボタンと帯
   await expect.poll(() => m.approves.length).toBe(1);
   await expect(confirmButton(page)).toBeDisabled();
   await confirmButton(page).dispatchEvent("click");
-  await expect(sendBtn(page)).toBeDisabled();
+  // 帯は小窓の外で読み上げの木から外れる（modal）ので、CSS で探して押せないことを見る
+  await expect(page.locator('section[aria-label="承認と実行"] button', { hasText: "承認して送る" })).toBeDisabled();
   m.on.ticket = runningAfter;
   release();
   await expect(approveDialog(page)).toHaveCount(0);
@@ -346,7 +348,7 @@ test("K229-UI-016 完了の小窓の中身の区切り：頭に「EG-133 11 月�
   expect(conf.y).toBeGreaterThan((await box(fs)).y + (await box(fs)).height - 1);
 });
 
-test("K229-UI-017 差し戻しの小窓の型：題「差し戻す」15px・頭の右上に ×（閉じる）が 1 つ・幅 420・やめる は outlined（白地・灰の線・黒字）・主ボタンは「差し戻す」", async ({
+test("K229-UI-017 差し戻しの小窓の型：題「差し戻す」15px・頭の右上に ×（閉じる）が 1 つ・幅 420・やめる は outlined（白地・灰の線・黒字）・主ボタンは「差し戻す」・開くとフォーカスは「差し戻す理由」", async ({
   page,
 }) => {
   await mockApi(page);
@@ -357,6 +359,7 @@ test("K229-UI-017 差し戻しの小窓の型：題「差し戻す」15px・頭�
   await expect(d.getByRole("button", { name: "閉じる" })).toHaveCount(1);
   await expect(d.locator(".k-dialog-actions").getByRole("button")).toHaveText(["やめる", "差し戻す"]);
   expect(Math.round((await box(d)).width)).toBe(420);
+  await expect(reasonBox(page)).toBeFocused(); // 最初のフォーカスは使える最初の欄（押せない「どこを直すか」には乗らない）
 });
 
 test("K229-UI-018 差し戻しの小窓の中身：対象の行・どこを直すか（押せない・空）・理由（必須の印・欄の名前は「差し戻す理由」）・次は誰が直すか（AI に直させて… に印・2 つとも押せない）・覚えさせる候補（押せない・印なし）", async ({
@@ -370,7 +373,7 @@ test("K229-UI-018 差し戻しの小窓の中身：対象の行・どこを直�
   await expect(d.locator(".k-dialog-target")).toHaveText("EG-133 11 月分の請求書を送る");
   const where = d.getByRole("combobox", { name: "どこを直すか" });
   expect((await where.innerText()).trim()).toBe("");
-  await expectInert(page, where, "どこを直すか", writes);
+  await expectInert(page, where, "どこを直すか", writes, 1);
   await expect(reasonBox(page)).toBeVisible();
   const must = d.locator(".k-field-required");
   await expect(must).toHaveText("必須");
@@ -384,7 +387,7 @@ test("K229-UI-018 差し戻しの小窓の中身：対象の行・どこを直�
   const learn = d.getByRole("checkbox", { name: "この理由を AI に覚えさせる候補にする（ナレッジ更新の候補）" });
   await expect(learn).not.toBeChecked();
   await expect(learn).toBeDisabled();
-  for (const x of [self, learn]) expect(await opacityOf(x)).toBeCloseTo(DISABLED_OPACITY, 3);
+  for (const x of [ai, self, learn]) expect(await opacityOf(x)).toBeCloseTo(DISABLED_OPACITY, 3); // 薄さは input そのもの（input-disabled）
 });
 
 test("K229-UI-019 差し戻しを送る：口に届く体は理由だけ（{ note }）。押せない欄の値は送らない", async ({ page }) => {
@@ -436,10 +439,50 @@ test("K229-UI-022 操作要素の表：K-63 の表（07_qa/test-specs/k/approve-
   expect(want.filter((k) => !have.has(k))).toEqual([]);
 });
 
+test("K229-UI-027 確かめの小窓の操作要素は 3 つだけ：（checkbox）成果物を目で見た・（button）やめる・（button）承認して送る（本人確認などの余分な操作が無い）", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await openTicketSettled(page);
+  await sendBtn(page).click();
+  const got = (await controlsOf(page, '[role="alertdialog"]')).map((c) => `${c.role}|${c.name}`).sort();
+  expect(got).toEqual(["button|やめる", "button|承認して送る", "checkbox|成果物を目で見た"].sort());
+});
+
+test("K229-UI-028 答えを待つ間：小窓の「やめる」は押せず、Esc でも閉じない。答えが来ると閉じる", async ({ page }) => {
+  const m = await mockApi(page);
+  await openTicketSettled(page);
+  const release = m.hold();
+  await sendBtn(page).click();
+  await seenBox(page).check();
+  await confirmButton(page).click();
+  await expect.poll(() => m.approves.length).toBe(1);
+  await expect(approveDialog(page).getByRole("button", { name: "やめる" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(approveDialog(page)).toBeVisible();
+  m.on.ticket = runningAfter;
+  release();
+  await expect(approveDialog(page)).toHaveCount(0);
+  expect(m.approves).toHaveLength(1);
+});
+
+test("K229-UI-029 目で見たに印を付けて「やめる」で閉じ、開き直すと印は外れている（見たことを持ち越さない）", async ({ page }) => {
+  const m = await mockApi(page);
+  await openTicketSettled(page);
+  await sendBtn(page).click();
+  await seenBox(page).check();
+  await approveDialog(page).getByRole("button", { name: "やめる" }).click();
+  await sendBtn(page).click();
+  await expect(seenBox(page)).not.toBeChecked();
+  await expect(confirmButton(page)).toBeDisabled();
+  expect(m.approves).toHaveLength(0);
+});
+
 fidelityConfigTest(
-  "K229-UI-023 突き合わせの設定：approve-modal と complete-modal が enrolled・持ち主 K-229・画面を整える道具に鍵・画面の側のセレクタに .k-panel が無い",
-  ["approve-modal", "complete-modal"],
+  "K229-UI-023 突き合わせの設定：approve-modal と complete-modal と return-modal が enrolled・持ち主 K-229・画面を整える道具に鍵・画面の側のセレクタに .k-panel が無い",
+  ["approve-modal", "complete-modal", "return-modal"],
   "K-229",
 );
 fidelityCompareTests("K229-UI-024", "approve-modal", "StModal の承認して送ります");
 fidelityCompareTests("K229-UI-025", "complete-modal", "StCompleteModal");
+fidelityCompareTests("K229-UI-026", "return-modal", "差し戻すの小窓");
