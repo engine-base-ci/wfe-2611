@@ -70,7 +70,8 @@ for (const id of NEW_GROUPS) {
           return;
         }
         const count = v.__count;
-        if (!p.props.includes("texts") && count !== undefined && count !== 1) bad.push(`${p.name}：当たった数 ${count}`);
+        if (!p.props.includes("texts") && count !== undefined && count !== 1)
+          bad.push(`${p.name}：当たった数 ${count}`);
         for (const prop of p.props) {
           const got = v[prop];
           if (got === undefined || got === null || got === MISSING || (Array.isArray(got) && got.length === 0))
