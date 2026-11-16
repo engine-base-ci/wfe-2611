@@ -1,0 +1,174 @@
+// K-250「はじめにやることの口」の単体の試験（口・本物の DB）。名前の頭の行 ID（K250-API-…）は 11_tickets/K-250.md の行の表と 1 対 1。
+// 口：GET /api/v1/me/setup-tasks（listSetupTasks）→ { data: [{ key, label, desc, done, href }], meta: { dismissed } }
+//     POST /api/v1/me/setup-tasks/dismiss（dismissSetupTasks）→ 204（members.setup_dismissed_at を最初の 1 回だけ立てる）
+// 項目は決定どおり 3 つ（D-125.146・D-128.62）：passkey（2 段階認証かパスキー）・pc（自分の PC）・credentials（預けたログイン情報）。
+// 済みの判定は決める人の答えのおすすめ（K-250.md の決定ログ）：
+//   passkey＝ログインの人（kaname_auth."user"）の 2 段階認証が有効／pc＝今の会社で自分の PC から一度でも知らせが届き、外していない／
+//   credentials＝今の会社で自分が預け、取り消し・消していないものが 1 つ以上
+// 試験ごとに別の会社と人を作る。PC は前からある口（pairing-codes → claim → heartbeat）でつなぐ。
+// テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { migrateAuth } from "@kaname/auth/migrate";
+import { setupTaskHooks } from "../../../src/hooks/setup-tasks.js";
+import { makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
+
+let f: Fixture;
+const ADMIN = process.env["DATABASE_URL"]!;
+
+type Task = { key: string; label: string; desc: string; done: boolean; href: string };
+type Page = { data: Task[]; meta: { dismissed: boolean } };
+
+async function person(name = "高本"): Promise<{ p: Person; tenantId: string; root: string; authUserId: string }> {
+  const c = await f.company(`K250 の会社 ${randomUUID().slice(0, 6)}`, "EG");
+  const authUserId = randomUUID();
+  await f.admin.query(
+    'insert into kaname_auth."user" (id, name, email, "emailVerified", "createdAt", "updatedAt", "twoFactorEnabled") values ($1, $2, $3, true, now(), now(), false)',
+    [authUserId, name, `${authUserId}@example.com`],
+  );
+  const p = await f.person(c.tenantId, c.rootScope, { name, ticketAbility: "edit", authUserId });
+  return { p, tenantId: c.tenantId, root: c.rootScope, authUserId };
+}
+const list = (p: Person, headers: Record<string, string> = {}) =>
+  f.req("GET", "/me/setup-tasks", { headers: { ...p.auth, ...headers } });
+async function listOk(p: Person): Promise<Page> {
+  const r = await list(p);
+  expect(r.status, await r.clone().text()).toBe(200);
+  return (await r.json()) as Page;
+}
+const doneOf = (pg: Page) => Object.fromEntries(pg.data.map((t) => [t.key, t.done]));
+const dismiss = (p: Person, headers: Record<string, string> = {}) =>
+  f.req("POST", "/me/setup-tasks/dismiss", { body: {}, headers: { ...p.auth, ...headers } });
+
+/** 前からある口で PC をつなぐ（コード → 引き取り）。beat を true にすると知らせを 1 回送る */
+async function connectPc(p: Person, beat: boolean): Promise<{ token: string; deviceId: string }> {
+  const code = (
+    (await (await f.req("POST", "/bridge/pairing-codes", { body: {}, headers: p.auth })).json()) as { data: { code: string } }
+  ).data.code;
+  const r = await f.req("POST", "/bridge/claim", { body: { code, device_label: "高本の MacBook" }, ip: nextIp() });
+  expect(r.status, await r.clone().text()).toBe(201);
+  const d = ((await r.json()) as { data: { device_token: string; device_id: string } }).data;
+  if (beat) {
+    const b = await f.req("POST", "/bridge/heartbeat", {
+      body: { health: [], protocol: 5, version: "1.4.0" },
+      headers: { "x-bridge-session": d.device_token },
+    });
+    expect(b.status, await b.clone().text()).toBe(201);
+  }
+  return { token: d.device_token, deviceId: d.device_id };
+}
+async function addCredential(tenantId: string, scopeId: string, owner: string): Promise<string> {
+  return (
+    await f.admin.query<{ id: string }>(
+      "insert into credentials (tenant_id, scope_id, owner_member_id, vault_ref) values ($1, $2, $3, 'vault://k250') returning id",
+      [tenantId, scopeId, owner],
+    )
+  ).rows[0]!.id;
+}
+
+beforeAll(async () => {
+  await migrateAuth(ADMIN);
+  f = await makeFixture([setupTaskHooks]);
+}, 60_000);
+afterAll(async () => {
+  await f?.close();
+});
+
+describe("K-250 はじめにやることの口", () => {
+  it("K250-API-001 登録したばかりの人：決めた 3 つが passkey・pc・credentials の順・どれも済んでいない・行き先は作った画面・閉じていない", async () => {
+    const { p } = await person();
+    const pg = await listOk(p);
+    expect(pg.data.map((t) => [t.key, t.label, t.href])).toEqual([
+      ["passkey", "パスキーを付ける", "/mfa-setup"],
+      ["pc", "PC をつなぐ", "/setup/bridge"],
+      ["credentials", "ログイン情報を預ける", "/settings/credentials"],
+    ]);
+    expect(pg.data.every((t) => t.done === false)).toBe(true);
+    expect(pg.data.find((t) => t.key === "pc")!.desc).toBe("分身はあなたの PC で動く。つなぐまで、分身は話すだけで実行はしない");
+    expect(pg.data.find((t) => t.key === "credentials")!.desc).toBe("分身に使わせるメール・サービスのログイン。値は誰にも見せない");
+    expect(pg.meta).toEqual({ dismissed: false });
+  });
+
+  it("K250-API-002 2 段階認証を有効にした人：passkey が済み（ほかは済んでいない）", async () => {
+    const { p, authUserId } = await person();
+    await f.admin.query('update kaname_auth."user" set "twoFactorEnabled" = true where id = $1', [authUserId]);
+    expect(doneOf(await listOk(p))).toEqual({ passkey: true, pc: false, credentials: false });
+  });
+
+  it("K250-API-003 PC：引き取っただけ（知らせが 0 回）は済んでいない・知らせが届くと済み・外すと済んでいない", async () => {
+    const { p } = await person();
+    const d = await connectPc(p, false);
+    expect(doneOf(await listOk(p))["pc"]).toBe(false);
+    await f.req("POST", "/bridge/heartbeat", {
+      body: { health: [], protocol: 5, version: "1.4.0" },
+      headers: { "x-bridge-session": d.token },
+    });
+    expect(doneOf(await listOk(p))["pc"]).toBe(true);
+    const r = await f.req("DELETE", `/bridge/devices/${d.deviceId}`, { headers: p.auth });
+    expect(r.status, await r.clone().text()).toBeLessThan(300);
+    expect(doneOf(await listOk(p))["pc"]).toBe(false);
+  });
+
+  it("K250-API-004 ログイン情報：自分の預けた物が在れば済み。取り消した・消した・他の人の物だけなら済んでいない", async () => {
+    const { p, tenantId, root } = await person();
+    const mate = await f.person(tenantId, root, { name: "山田" });
+    await addCredential(tenantId, root, mate.id);
+    expect(doneOf(await listOk(p))["credentials"]).toBe(false);
+    const mine = await addCredential(tenantId, root, p.id);
+    expect(doneOf(await listOk(p))["credentials"]).toBe(true);
+    await f.admin.query("update credentials set revoked_at = now() where id = $1", [mine]);
+    expect(doneOf(await listOk(p))["credentials"]).toBe(false);
+    const gone = await addCredential(tenantId, root, p.id);
+    await f.admin.query("update credentials set deleted_at = now() where id = $1", [gone]);
+    expect(doneOf(await listOk(p))["credentials"]).toBe(false);
+  });
+
+  it("K250-API-005 別の会社で済ませた物は数えない（同じログインの人が 2 つの会社に入っている）", async () => {
+    const a = await person();
+    const other = await f.company(`K250 の別の会社 ${randomUUID().slice(0, 6)}`, "OT");
+    const there = await f.alsoIn(a.p, other.tenantId, other.rootScope);
+    await connectPc(there, true);
+    await addCredential(other.tenantId, other.rootScope, there.id);
+    expect(doneOf(await listOk(there))).toMatchObject({ pc: true, credentials: true });
+    expect(doneOf(await listOk(a.p))).toMatchObject({ pc: false, credentials: false });
+  });
+
+  it("K250-API-006 閉じる：204・次の一覧で dismissed が true・2 回目も 204 で閉じた時刻は最初のまま・同じ会社の別の人は閉じていない", async () => {
+    const { p, tenantId, root } = await person();
+    const mate = await f.person(tenantId, root, { name: "山田" });
+    expect((await dismiss(p)).status).toBe(204);
+    expect((await listOk(p)).meta.dismissed).toBe(true);
+    const first = (await f.admin.query<{ t: string }>("select setup_dismissed_at::text as t from members where id = $1", [p.id])).rows[0]!.t;
+    expect(first).toBeTruthy();
+    expect((await dismiss(p)).status).toBe(204);
+    const again = (await f.admin.query<{ t: string }>("select setup_dismissed_at::text as t from members where id = $1", [p.id])).rows[0]!.t;
+    expect(again).toBe(first);
+    expect((await listOk(mate)).meta.dismissed).toBe(false);
+  });
+
+  it("K250-API-007 答えの形：1 件の鍵はちょうど key・label・desc・done・href・meta は dismissed だけ（預けた物の参照や PC の印を返さない）", async () => {
+    const { p, tenantId, root } = await person();
+    await addCredential(tenantId, root, p.id);
+    await connectPc(p, true);
+    const raw = await (await list(p)).text();
+    const pg = JSON.parse(raw) as Page;
+    for (const t of pg.data) expect(Object.keys(t).sort()).toEqual(["desc", "done", "href", "key", "label"]);
+    expect(Object.keys(pg.meta)).toEqual(["dismissed"]);
+    expect(raw).not.toContain("vault://");
+    expect(raw).not.toContain("kpc_");
+  });
+
+  it("K250-API-008 取引先の人・運営の人は 403（一覧も閉じるも）", async () => {
+    const { p } = await person();
+    for (const role of ["client", "ops"] as const) {
+      expect((await list(p, f.as(p, role))).status, role).toBe(403);
+      expect((await dismiss(p, f.as(p, role))).status, role).toBe(403);
+    }
+    expect((await f.admin.query<{ t: string | null }>("select setup_dismissed_at::text as t from members where id = $1", [p.id])).rows[0]!.t).toBeNull();
+  });
+
+  it("K250-API-009 ログインしていない：401（一覧も閉じるも）", async () => {
+    expect((await f.req("GET", "/me/setup-tasks")).status).toBe(401);
+    expect((await f.req("POST", "/me/setup-tasks/dismiss", { body: {} })).status).toBe(401);
+  });
+});
