@@ -44,7 +44,7 @@ const box = async (page: Page, sel: string) => (await page.locator(sel).first().
 const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("K232-UI-001 題名：h1「Kaname 利用規約」は 22px・700・#131B27・左寄せ（今の 18px・真ん中をやめる）", async ({
+test("K232-UI-001 題名：h1「Kaname 利用規約」は 22px・700・行の高さ 35.2px（キャンバスの 1.6）・#131B27・左寄せ（今の 18px・真ん中をやめる）", async ({
   page,
 }) => {
   await open(page);
@@ -52,12 +52,13 @@ test("K232-UI-001 題名：h1「Kaname 利用規約」は 22px・700・#131B27�
   await expect(page.locator(h1)).toHaveText("Kaname 利用規約");
   expect(await css(page, h1, "font-size")).toBe("22px");
   expect(await css(page, h1, "font-weight")).toBe("700");
+  expect(Math.abs(parseFloat(await css(page, h1, "line-height")) - 35.2)).toBeLessThan(0.5);
   expect(await css(page, h1, "color")).toBe(INK);
   expect(["left", "start"]).toContain(await css(page, h1, "text-align"));
   await expect(page.locator("h1")).toHaveCount(1);
 });
 
-test("K232-UI-002 版の行：「第 1 版（… 施行）」は 12px・灰（#4A5563）で、本文の段落と同じ大きさではない", async ({
+test("K232-UI-002 版の行：「第 1 版（… 施行）」は 12px・行の高さ 19.2px（キャンバスの 1.6）・灰（#4A5563）で、本文の段落と同じ大きさではない", async ({
   page,
 }) => {
   await open(page);
@@ -65,10 +66,11 @@ test("K232-UI-002 版の行：「第 1 版（… 施行）」は 12px・灰（#4
   await expect(v).toHaveCount(1);
   await expect(v).toHaveText(/^第 1 版（.+施行）$/);
   expect(await v.evaluate((e) => getComputedStyle(e).fontSize)).toBe("12px");
+  expect(Math.abs(parseFloat(await v.evaluate((e) => getComputedStyle(e).lineHeight)) - 19.2)).toBeLessThan(0.5);
   expect(await v.evaluate((e) => getComputedStyle(e).color)).toBe(MUTED);
 });
 
-test("K232-UI-003 条の見出しと番号：「第 1 条（適用）」は 15px・700。番号の並び（ol）は番号が見え（decimal）、字下げがある", async ({
+test("K232-UI-003 条の見出しと番号：「第 1 条（適用）」は 15px・700・行の高さ 24px。番号（decimal）は見え、キャンバスどおり字下げせず箱の中の左端から始まる（±2）", async ({
   page,
 }) => {
   await open(page);
@@ -76,14 +78,17 @@ test("K232-UI-003 条の見出しと番号：「第 1 条（適用）」は 15px
   await expect(h2).toBeVisible();
   expect(await h2.evaluate((e) => getComputedStyle(e).fontSize)).toBe("15px");
   expect(await h2.evaluate((e) => getComputedStyle(e).fontWeight)).toBe("700");
+  expect(Math.abs(parseFloat(await h2.evaluate((e) => getComputedStyle(e).lineHeight)) - 24)).toBeLessThan(0.5);
   const ol = page.locator(`${BOX} ol`).first();
   expect(await ol.evaluate((e) => getComputedStyle(e).listStyleType)).toBe("decimal");
-  expect(await ol.evaluate((e) => getComputedStyle(e).listStylePosition)).toBe("outside");
-  const indent = await ol.evaluate((e) => {
-    const li = e.querySelector("li")!;
-    return li.getBoundingClientRect().left - e.parentElement!.getBoundingClientRect().left;
+  expect(await ol.evaluate((e) => getComputedStyle(e).listStylePosition)).toBe("inside");
+  const d = await page.locator(BOX).evaluate((b) => {
+    const cs = getComputedStyle(b);
+    const inner = b.getBoundingClientRect().left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+    const li = b.querySelector("ol > li")!.getBoundingClientRect().left;
+    return li - inner;
   });
-  expect(indent, "番号が箱の左の線の外に出ない字下げ").toBeGreaterThanOrEqual(16);
+  expect(Math.abs(d), `番号の左端と箱の中の左端の差 ${d}`).toBeLessThanOrEqual(2);
 });
 
 test("K232-UI-004 段の間：版の行・最初の段落・条の見出しの間はどれも 14px（±2）。段落の margin で詰まらない", async ({
@@ -125,7 +130,8 @@ test("K232-UI-007 「← 戻る」：箱の頭に 12px のリンク。登録の�
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/signup");
-  await page.goto("/legal/terms");
+  // 登録の画面から同じタブで来た形（goto は referrer を付けないので、元の画面を referer に渡す）
+  await page.goto("/legal/terms", { referer: new URL("/signup", page.url()).href });
   const back = page.locator(BOX).getByRole("link", { name: "← 戻る" });
   await expect(back).toBeVisible();
   expect(await back.evaluate((e) => getComputedStyle(e).fontSize)).toBe("12px");
@@ -186,6 +192,9 @@ test("K232-UI-010 突き合わせの設定：legal が enrolled・持ち主 K-23
   const h1 = G!.pairs.find((p) => p.role === "h1")!;
   expect(card.app).toBe(BOX);
   expect(h1.app).toBe(`${BOX} h1`);
+  // 見出しの y は外す（キャンバスは短い文面を縦の真ん中に置き、本物の文面は上から始まる）。ほかの値は残す
+  expect(h1.props).not.toContain("y");
+  for (const p of ["font-size", "font-weight", "line-height", "color", "x"]) expect(h1.props, p).toContain(p);
   expect(FIDELITY_STATES[G!.state]).toBeTruthy();
 });
 
@@ -256,4 +265,54 @@ test("K232-UI-014 幅 375：箱は左右 16px 内側（幅 343）で、余白は
   expect(Math.round(b.x)).toBe(16);
   expect(Math.round(b.width)).toBe(343);
   expect(await css(page, BOX, "padding-left")).toBe("28px");
+});
+
+test("K232-UI-015 問い合わせ：箱の一番下に、上の線 1px #EDF0F4・線と字の間 12px・12px・灰（#4A5563）の 1 段で会社とメールが出る（節の見出しは目に見えない）", async ({
+  page,
+}) => {
+  await open(page);
+  const c = page.locator(`${BOX} .k-legal-contact`);
+  await expect(c).toHaveCount(1);
+  await expect(c).toContainText("メール：");
+  expect(await c.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe("rgb(237, 240, 244)");
+  expect(await c.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("1px");
+  expect(await c.evaluate((e) => getComputedStyle(e).paddingTop)).toBe("12px");
+  expect(await c.evaluate((e) => getComputedStyle(e).fontSize)).toBe("12px");
+  expect(await c.evaluate((e) => getComputedStyle(e).color)).toBe(MUTED);
+  const last = await page.locator(`${BOX} .k-legal`).evaluate((a) => a.lastElementChild?.className ?? "");
+  expect(last).toContain("k-legal-contact");
+  // 節の見出し「問い合わせ」は読み上げだけに残す（目に見える大きさが 1px 以下）
+  const heading = c.locator("h2", { hasText: "問い合わせ" });
+  await expect(heading).toHaveCount(1);
+  expect((await heading.boundingBox())?.height ?? 0).toBeLessThanOrEqual(1);
+});
+
+test("K232-UI-016 点の並び（ul）：点（disc）が字の頭に出て（inside）・13px・行の高さ 24.7px。入れ子の点の並びは 1em 下がる（決める人に聞くこと 3 のおすすめ）", async ({
+  page,
+}) => {
+  await open(page, "/legal/privacy");
+  const ul = page.locator(`${BOX} .k-legal > ul`).first();
+  expect(await ul.evaluate((e) => getComputedStyle(e).listStyleType)).toBe("disc");
+  expect(await ul.evaluate((e) => getComputedStyle(e).listStylePosition)).toBe("inside");
+  const li = ul.locator("li").first();
+  expect(await li.evaluate((e) => getComputedStyle(e).fontSize)).toBe("13px");
+  expect(Math.abs(parseFloat(await li.evaluate((e) => getComputedStyle(e).lineHeight)) - 24.7)).toBeLessThan(0.5);
+  await open(page, "/legal/terms");
+  const nested = page.locator(`${BOX} ol > li > ul`).first();
+  const shift = await nested.evaluate((e) => {
+    const parent = e.closest("ol")!.getBoundingClientRect().left;
+    return e.getBoundingClientRect().left - parent;
+  });
+  expect(Math.abs(shift - 13), `入れ子の下がり ${shift}`).toBeLessThanOrEqual(2);
+});
+
+test("K232-UI-017 「← 戻る」の守り：外の origin から来た（referer が外）ときは前の画面に戻らず、ログイン（/login）へ移る", async ({
+  page,
+}) => {
+  await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/signup");
+  await page.goto("/legal/terms", { referer: "https://example.com/" });
+  await page.locator(BOX).getByRole("link", { name: "← 戻る" }).click();
+  await expect(page).toHaveURL(/\/login$/);
 });
