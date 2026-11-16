@@ -1,9 +1,9 @@
 // K-232「規約の文面の画面をキャンバス（LegalPage）に合わせる」の画面の試験（実 Chrome・実装より先に積む）。
-//   正のモック：04_design/canvas/LegalPage.dc.html（白い箱 720px・余白 26px 28px・段の間 14px・「← 戻る」・題 22px・版の行 12px・条の見出し 15px・本文 13px／1.9・足元 3 つ）。
+//   正のモック：04_design/canvas/LegalPage.dc.html（白い箱 720px・余白 26px 28px・段の間 14px・「← 戻る」・題 20px・版の行 12px・条の見出し 15px・本文 13px／1.9・足元 3 つ）。
 //   文面のページは口（API）を読まない（ひな形 apps/web/content/legal/*.md と設定だけ）。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。
-//   画面の形（実装の役が作る）：入口の枠の箱 [data-part="auth-box"]（K-222 が付ける）の中に「← 戻る」のリンク・h1・版の行（.k-legal-version）・
+//   画面の形（実装の役が作る）：入口の枠の箱 [data-part="auth-box"]（K-255 が付ける）の中に「← 戻る」のリンク・h1・版の行（.k-legal-version）・
 //     条の見出し（h2）・本文（p・ol）。足元は 利用規約・プライバシー・困ったとき の 3 つ。
-//   期待は決める人の答えのおすすめ（K-232.md の「決める人に聞くこと」）：題は 22px（正本に段を 1 つ足す）・「← 戻る」は前の画面、履歴が無ければログインへ。
+//   期待は PM の決め（題は 20px：キャンバスを 20px の段に寄せるチケットに依存）と、K-232.md の「決める人に聞くこと」のおすすめ：「← 戻る」は前の画面、履歴が無ければログインへ。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -44,15 +44,15 @@ const box = async (page: Page, sel: string) => (await page.locator(sel).first().
 const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("K232-UI-001 題名：h1「Kaname 利用規約」は 22px・700・行の高さ 35.2px（キャンバスの 1.6）・#131B27・左寄せ（今の 18px・真ん中をやめる）", async ({
+test("K232-UI-001 題名：h1「Kaname 利用規約」は 20px・700・行の高さ 32px（キャンバスの 1.6・絵は 20px の段に寄せて直る）・#131B27・左寄せ（今の 18px・真ん中をやめる）", async ({
   page,
 }) => {
   await open(page);
   const h1 = `${BOX} h1`;
   await expect(page.locator(h1)).toHaveText("Kaname 利用規約");
-  expect(await css(page, h1, "font-size")).toBe("22px");
+  expect(await css(page, h1, "font-size")).toBe("20px");
   expect(await css(page, h1, "font-weight")).toBe("700");
-  expect(Math.abs(parseFloat(await css(page, h1, "line-height")) - 35.2)).toBeLessThan(0.5);
+  expect(Math.abs(parseFloat(await css(page, h1, "line-height")) - 32)).toBeLessThan(0.5);
   expect(await css(page, h1, "color")).toBe(INK);
   expect(["left", "start"]).toContain(await css(page, h1, "text-align"));
   await expect(page.locator("h1")).toHaveCount(1);
@@ -251,10 +251,10 @@ test("K232-UI-012 幅 320・375・768・1024・1440：横溢れ 0・題の 1 文
   expect(bad).toEqual([]);
 });
 
-test("K232-UI-013 プライバシーポリシーも同じ形：題 22px・版の行 12px・本文 13px", async ({ page }) => {
+test("K232-UI-013 プライバシーポリシーも同じ形：題 20px・版の行 12px・本文 13px", async ({ page }) => {
   await open(page, "/legal/privacy");
   await expect(page.locator(`${BOX} h1`)).toHaveText("Kaname プライバシーポリシー");
-  expect(await css(page, `${BOX} h1`, "font-size")).toBe("22px");
+  expect(await css(page, `${BOX} h1`, "font-size")).toBe("20px");
   expect(await css(page, `${BOX} .k-legal-version`, "font-size")).toBe("12px");
   expect(await css(page, `${BOX} .k-legal-version ~ p`, "font-size")).toBe("13px");
 });
@@ -287,7 +287,7 @@ test("K232-UI-015 問い合わせ：箱の一番下に、上の線 1px #EDF0F4�
   expect((await heading.boundingBox())?.height ?? 0).toBeLessThanOrEqual(1);
 });
 
-test("K232-UI-016 点の並び（ul）：点（disc）が字の頭に出て（inside）・13px・行の高さ 24.7px。入れ子の点の並びは 1em 下がる（決める人に聞くこと 3 のおすすめ）", async ({
+test("K232-UI-016 点の並び（ul）：点（disc）が字の頭に出て（inside）・13px・行の高さ 24.7px。入れ子の点の並びは 1em 下がる（決める人に聞くこと 2 のおすすめ）", async ({
   page,
 }) => {
   await open(page, "/legal/privacy");
