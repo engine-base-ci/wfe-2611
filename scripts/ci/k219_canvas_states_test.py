@@ -186,6 +186,37 @@ class DisabledSampleTest(unittest.TestCase):
         self.assertRegex(review, r'<section[^>]*data-board="UiDisabled"')
 
 
+class LaterBoardTest(unittest.TestCase):
+    def test_K219_CV_013_later_board(self) -> None:
+        """K219-CV-013 「はじめにやること」に「あとで」を置いた絵 OnHomeLater：canvas.json（page on）と screens.tickets だけに在り、
+        数は「0 ／ 2」・「あとで」は 1 つで「預ける」と同じ行・パスキーの行は使えない形・比べる 1 枚に区画（D-145.14・D-145.15）"""
+        name = "OnHomeLater"
+        body = html.unescape((CANVAS / f"{name}.dc.html").read_text(encoding="utf-8"))
+        self.assertEqual(load(BOARDS_JSON)["boards"].get(f"{name}.dc.html", {}).get("page"), "on")
+        mp = load(MAP)
+        self.assertEqual([k for k, v in mp["screens"].items() if name in v], ["tickets"])
+        self.assertNotIn(name, mp["common"]["boards"])
+        self.assertIn("はじめにやること", body)
+        self.assertIn("0 ／ 2", body)
+        self.assertNotIn("1 ／ 3", body)
+        later = re.findall(r"<(?:a|button)\b[^>]*>\s*あとで\s*</(?:a|button)>", body)
+        self.assertEqual(len(later), 1, "「あとで」のボタンがちょうど 1 つでない")
+        row = re.search(r"ログイン情報を預ける(.*?)(?:いつでも続きから|</aside>)", body, re.S)
+        self.assertIsNotNone(row, "ログイン情報を預けるの行が無い")
+        self.assertIn("預ける<", row.group(1))
+        self.assertIn("あとで", row.group(1))
+        pc = re.search(r"PC をつなぐ(.*?)ログイン情報を預ける", body, re.S)
+        self.assertIsNotNone(pc)
+        self.assertNotIn("あとで", pc.group(1), "PC をつなぐに「あとで」がある")
+        passkey = re.findall(r'<[^>]*aria-disabled="true"[^>]*>[^<]*(?:<[^>]*>[^<]*){0,6}パスキーを付ける', body)
+        self.assertTrue(passkey, "パスキーを付けるの行が使えない形でない")
+        self.assertRegex(passkey[0], r"opacity:\s*0\.55")
+        review = REVIEW.read_text(encoding="utf-8")
+        m = re.search(r'<section[^>]*data-board="OnHomeLater"[^>]*>', review)
+        self.assertIsNotNone(m, "比べる 1 枚に区画が無い")
+        self.assertIn('data-ref="OnHome"', m.group(0))
+
+
 # K219-CV-011 は人の確かめ（judge-skip）。代表の OK は 01_hearing/decider-answers.jsonl の答えの記録で PM が決める
 
 if __name__ == "__main__":
