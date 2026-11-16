@@ -172,15 +172,15 @@ test("K226-UI-002 頭の行：種別の札（種別の色の塗り・白字・11
   expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(3);
 });
 
-test("K226-UI-003 題名 h1：22px・700・行の高さ 1.45。h1 は 1 つ。題名の行の右に 複製・〈見ている人〉のAI と話す（担当者が山田でも高本のAI）・ほかの操作", async ({
+test("K226-UI-003 題名 h1：20px・700・行の高さ 1.45。h1 は 1 つ。題名の行の右に 複製・〈見ている人〉のAI と話す（担当者が山田でも高本のAI）・ほかの操作", async ({
   page,
 }) => {
   await open(page, { stage: "doing" }, {}, 1440, undefined, { assignee: { id: "m2", display_name: "山田" } });
   const h1 = page.locator("header.k-page-head h1");
   await expect(h1).toHaveText("11 月分の請求書を送る");
-  expect(await cssOf(h1, "font-size")).toBe("22px");
+  expect(await cssOf(h1, "font-size")).toBe("20px"); // 正本の h1（K-254 で絵の 22px を 20px に寄せた）
   expect(await cssOf(h1, "font-weight")).toBe("700");
-  expect(await cssOf(h1, "line-height")).toBe("31.9px");
+  expect(await cssOf(h1, "line-height")).toBe("29px"); // 20px × 1.45（絵の行の高さのまま）
   await expect(page.locator("h1")).toHaveCount(1);
   const acts = page.locator("header.k-page-head .k-page-acts");
   for (const n of ["複製", "高本のAI と話す", "ほかの操作"])
