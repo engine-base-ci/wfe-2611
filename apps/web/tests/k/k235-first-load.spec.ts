@@ -1,0 +1,132 @@
+// K-235「速さ：画面の最初の読み込みの直列の段を 1 にし、同じ口を 2 回呼ばない」の画面の試験（実 Chrome）。
+//   行 ID（K235-UI-…）は 11_tickets/K-235.md の表と 1 対 1。口は網の手前で差し替える（tests/k/list-mock.ts を読むだけで使う）。
+//   段の数え方：口の答えを全部止めた（どの答えも画面に届いていない）間に出た要求が 1 段目。止めを外した後に出た要求は、
+//   前の答えを待ってから出した要求＝2 段目以降。目印の口（その画面の本文が要る口）が全部出たのを見てから止めを外す。
+//   見た目はキャンバスとの突き合わせ（入れた組・G70）が持つ。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
+import { expect, test, type Page } from "@playwright/test";
+import { idOf, mockList, open } from "./list-mock";
+
+const API_RE = /\/api\/(v1|auth-ext|auth)\//;
+const TICKET = idOf(7);
+
+interface Load {
+  /** 止めている間に出た要求（方法 道?問い合わせ） */
+  before: string[];
+  /** 止めを外した後に出た要求 */
+  after: string[];
+  release: () => void;
+}
+/** 口の答えを止める。後から足した道の差し替えが先に動くので、list-mock の差し替えより後に呼ぶ（答えは list-mock に渡す） */
+async function hold(page: Page, failing: Record<string, number> = {}): Promise<Load> {
+  const st = { held: true };
+  const before: string[] = [];
+  const after: string[] = [];
+  let open!: () => void;
+  const gate = new Promise<void>((r) => (open = r));
+  await page.route(API_RE, async (route, req) => {
+    if (req.method() === "OPTIONS") return route.fallback();
+    const u = new URL(req.url());
+    const key = `${req.method()} ${u.pathname}${u.search}`;
+    (st.held ? before : after).push(key);
+    if (st.held) await gate;
+    const fail = failing[u.pathname];
+    if (fail) return route.fulfill({ status: fail, contentType: "application/json", body: '{"error":"x","code":"X"}' });
+    return route.fallback();
+  });
+  return {
+    before,
+    after,
+    release: () => {
+      st.held = false;
+      open();
+    },
+  };
+}
+const path = (k: string) => k.split(" ")[1]!.split("?")[0]!;
+const dups = (keys: string[]) => keys.filter((k, i) => keys.indexOf(k) !== i);
+/** 目印の口（方法と道・問い合わせは見ない）が全部出るまで待つ（答えは止めたまま） */
+async function waitMarks(l: Load, marks: string[]) {
+  await expect
+    .poll(() => marks.filter((m) => !l.before.some((k) => k.split("?")[0] === m)), { timeout: 30_000 })
+    .toEqual([]);
+}
+async function firstLoad(page: Page, url: string, marks: string[], failing: Record<string, number> = {}) {
+  await mockList(page);
+  const l = await hold(page, failing);
+  await open(page, url);
+  await waitMarks(l, marks);
+  l.release();
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("main").first()).toBeVisible();
+  return l;
+}
+
+test("K235-UI-001 一覧（/tickets）：答えの前に /me と一覧の口が出る・答えの後に出た口 0・同じ口 2 回 0・/me は 1 回", async ({
+  page,
+}) => {
+  const l = await firstLoad(page, "/tickets", ["GET /api/auth-ext/me", "GET /api/v1/tickets"]);
+  const all = [...l.before, ...l.after];
+  expect(l.after).toEqual([]);
+  expect(dups(all)).toEqual([]);
+  expect(all.filter((k) => path(k) === "/api/auth-ext/me")).toHaveLength(1);
+});
+
+test("K235-UI-002 作る画面（/tickets?new=1）：答えの前に種別・人・書きかけ・/me が出る・答えの後に出た口 0・同じ口 2 回 0", async ({
+  page,
+}) => {
+  const l = await firstLoad(page, "/tickets?new=1", [
+    "GET /api/auth-ext/me",
+    "GET /api/v1/ticket_kinds",
+    "GET /api/v1/members",
+    "GET /api/v1/me/ticket-drafts",
+  ]);
+  expect(l.after).toEqual([]);
+  expect(dups([...l.before, ...l.after])).toEqual([]);
+});
+
+test("K235-UI-003 詳細（/tickets/:id）：答えの前に詳細と実行の一覧と /me が出る・答えの後に出た口 0・同じ口 2 回 0・口は 6 本以下", async ({
+  page,
+}) => {
+  const l = await firstLoad(page, `/tickets/${TICKET}`, [
+    `GET /api/v1/tickets/${TICKET}`,
+    `GET /api/v1/tickets/${TICKET}/runs`,
+    "GET /api/auth-ext/me",
+  ]);
+  const all = [...l.before, ...l.after];
+  expect(l.after).toEqual([]);
+  expect(dups(all)).toEqual([]);
+  expect(all.length, all.join("\n")).toBeLessThanOrEqual(6);
+});
+
+test("K235-UI-004 承認待ち（/approvals）：答えの前に承認待ちと /me が出る・答えの後に出た口 0・同じ口 2 回 0・口は 4 本以下", async ({
+  page,
+}) => {
+  const l = await firstLoad(page, "/approvals", ["GET /api/v1/approvals/queue", "GET /api/auth-ext/me"]);
+  const all = [...l.before, ...l.after];
+  expect(l.after).toEqual([]);
+  expect(dups(all)).toEqual([]);
+  expect(all.length, all.join("\n")).toBeLessThanOrEqual(4);
+});
+
+test("K235-UI-005 一覧から詳細へ押して移る：/me とグループの口を呼び直さない（外枠の口は 1 回のまま）", async ({
+  page,
+}) => {
+  const l = await firstLoad(page, "/tickets", ["GET /api/auth-ext/me", "GET /api/v1/tickets"]);
+  const seen = l.before.length;
+  await page.getByRole("table", { name: "チケットの一覧" }).locator("tbody tr[data-ticket] a").first().click();
+  await expect(page).toHaveURL(/\/tickets\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  const later = [...l.before.slice(seen), ...l.after];
+  expect(later.filter((k) => ["/api/auth-ext/me", "/api/v1/scopes"].includes(path(k)))).toEqual([]);
+});
+
+test("K235-UI-006 /me の口が 500：一覧の口は /me の答えを待たずに出る・/me は読み直さない（1 回）", async ({
+  page,
+}) => {
+  const l = await firstLoad(page, "/tickets", ["GET /api/auth-ext/me", "GET /api/v1/tickets"], {
+    "/api/auth-ext/me": 500,
+  });
+  const all = [...l.before, ...l.after];
+  expect(all.filter((k) => path(k) === "/api/auth-ext/me")).toHaveLength(1);
+  expect(l.before.some((k) => k.startsWith("GET /api/v1/tickets"))).toBe(true);
+});
