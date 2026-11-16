@@ -88,7 +88,7 @@ test("SCR-LOGIN-002 SCR-LOGIN-030 SCR-LOGIN-031 SCR-LOGIN-032 SCR-LOGIN-033 SCR-
   await page.getByLabel("パスワード", { exact: true }).fill(PW);
   await page.getByRole("button", { name: "次へ", exact: true }).click();
   await expect(page.locator("form[data-state='m'] h1")).toHaveText("確認のコード");
-  // 「この端末では 30 日間きかない」はキャンバスに無いので出さない（K-221 の決める人に聞くこと 2 のおすすめ・口には既定の true を送る）
+  // 「この端末では 30 日間きかない」はキャンバスに無いので出さない（K-221・PM の決め・口には既定の true を送る）
   await expect(page.locator('[data-part="auth-box"]').getByRole("checkbox")).toHaveCount(0);
   await page.getByRole("button", { name: "認証アプリが使えない" }).click();
   await expect(page.locator("form[data-state='m'] h1")).toHaveText("バックアップコードで入る");
