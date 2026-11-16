@@ -1,7 +1,8 @@
 // K-225「作る画面の区画を文書の見た目に」の画面の試験（実 Chrome・実装より先に積む）。正のモック：04_design/canvas/Create.dc.html の本文の箱。
 //   画面の形（実装の役が作る）：section[aria-label="本文"]（K-224 の白い箱の 2 つめ）の中に .k-create-doc（padding 8px 28px 24px・max-width 900）。
 //     種別の区画ごとに h2（区画の名前・必須なら b「必須」・ひな形の補足は span）と、その h2 を名前に持つ欄（textbox・aria-labelledby で h2 に結ぶ）。
-//   期待は決める人の答えのおすすめ（K-225.md の決定ログ）：文書の道具の帯（太字・見出し・表…）は書く仕組みができるまで出さない。
+//   期待は決める人の答え（D-145.8・D-145.9）：文書の道具の帯（14 個）は出すが押せない（グレー）。「＋ 見出しを足す」も押せない。
+//   区画の見出しの値は正本の部品 section-heading-form（作る画面・20／22・6）。詳細の画面の section-heading（28・8）と名前を分けて正本に持つ（PM の決め）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -23,6 +24,8 @@ const ROOT = join(HERE, "../../../..");
 const LINE = "rgb(221, 226, 233)";
 const RED = "rgb(185, 28, 28)";
 const doc = (page: import("@playwright/test").Page) => page.getByRole("region", { name: "本文" });
+const DISABLED_OPACITY = "0.55";
+const TOOLS = ["太字", "斜体", "見出し", "箇条書き", "番号つき", "チェックリスト", "表", "画像・添付", "引用", "コード", "注意の枠", "チケットを引く", "人を呼ぶ", "リンク"];
 
 test("K225-UI-001 本文の箱：白・線 1px #DDE2E9・角丸 8。中の文書は padding 8px 28px 24px・幅は 900 まで", async ({ page }) => {
   await mockCreate(page);
@@ -128,12 +131,35 @@ test("K225-UI-007 種別を課題に替えると、区画の見出しが課題�
   expect(names).toEqual(["起きていること", "影響", "完了の条件"]);
 });
 
-test("K225-UI-008 文書の道具の帯（太字・見出し・表…）は出さない", async ({ page }) => {
-  await mockCreate(page);
+test("K225-UI-008 文書の道具の帯：14 個がキャンバスの順に在るが押せない（aria-disabled・グレー・押しても Enter でも欄の字も下書きも変わらない）・「＋ 見出しを足す」も押せない（D-145.8）", async ({
+  page,
+}) => {
+  const m = await mockCreate(page);
   await openCreate(page);
   await loaded(page);
-  for (const name of ["太字", "見出し", "表", "チェックリスト"])
-    await expect(doc(page).getByRole("button", { name, exact: true }), name).toHaveCount(0);
+  const bar = doc(page).getByRole("toolbar", { name: "文書の道具" });
+  const names = await bar.locator("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  expect(names).toEqual(TOOLS);
+  await expect(bar).toContainText("種別「タスク」のひな形");
+  const box = doc(page).getByRole("textbox", { name: "目的", exact: true });
+  await box.fill("書いた字");
+  await expect.poll(() => m.draftSaves.length).toBeGreaterThan(0);
+  const saves = m.draftSaves.length;
+  for (const name of TOOLS) {
+    const b = bar.getByRole("button", { name, exact: true });
+    await expect(b, name).toHaveAttribute("aria-disabled", "true");
+    expect(await b.evaluate((e) => getComputedStyle(e).opacity), name).toBe(DISABLED_OPACITY);
+    await b.click({ force: true });
+    await b.press("Enter");
+  }
+  await expect(box).toHaveValue("書いた字");
+  expect(m.draftSaves.length).toBe(saves);
+  const add = doc(page).locator('[aria-disabled="true"]', { hasText: "＋ 見出しを足す" });
+  await expect(add).toHaveCount(1);
+  expect(await add.evaluate((e) => getComputedStyle(e).opacity)).toBe(DISABLED_OPACITY);
+  const heads = await doc(page).locator("h2").count();
+  await add.click({ force: true });
+  await expect(doc(page).locator("h2")).toHaveCount(heads);
 });
 
 test("K225-UI-009 幅 320・375・768・1024・1440：本文の箱が横に溢れない・375 で欄が箱の内に収まる", async ({ page }) => {
@@ -215,3 +241,20 @@ for (const w of G?.widths ?? [1440]) {
     expect(mismatches(rows), bad.join("\n")).toBe(0);
   });
 }
+
+test("K225-UI-013 正本に区画の見出しの部品が 2 つ（詳細 section-heading：上 28・下 8／作る画面 section-heading-form：上 22・下 6）・作る画面の見出しは form の方の値", async ({
+  page,
+}) => {
+  const design = readFileSync(join(ROOT, "04_design/DESIGN-kaname.md"), "utf8");
+  const front = design.split(/^---$/m)[1] ?? "";
+  expect(front).toMatch(/\n  section-heading:\n(?:    .*\n)*?    margin: "28px 0 8px"\n/);
+  expect(front).toMatch(/\n  section-heading-form:\n(?:    .*\n)*?    margin: "22px 0 6px"\n/);
+  await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  const token = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue("--k-c-section-heading-form-m").trim(),
+  );
+  expect(token).toBe("22px 0 6px");
+  expect(await doc(page).locator("h2").nth(1).evaluate((e) => getComputedStyle(e).margin)).toBe("22px 0px 6px");
+});
