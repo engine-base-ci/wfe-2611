@@ -320,4 +320,25 @@ describe("K-250 はじめにやることの口", () => {
       }
     }
   });
+
+  it("K250-API-014 セッションの人が今の会社のメンバーでない（別の会社のメンバー・無い人）：一覧も閉じるも飛ばすも 403・FORBIDDEN。どの会社の members にも閉じた時刻・飛ばした印を書かない", async () => {
+    const { tenantId } = await person("今の会社の人");
+    const other = await person("別の会社の人");
+    for (const [label, who] of [
+      ["別の会社のメンバー", other.p.id],
+      ["無い人", randomUUID()],
+    ] as const) {
+      const h = { authorization: `Bearer fake:member:${tenantId}:${who}` };
+      for (const r of [
+        await f.req("GET", "/me/setup-tasks", { headers: h }),
+        await f.req("POST", "/me/setup-tasks/dismiss", { body: {}, headers: h }),
+        await f.req("POST", "/me/setup-tasks/dismiss", { body: { key: "credentials" }, headers: h }),
+      ]) {
+        expect(r.status, label).toBe(403);
+        expect(((await r.json()) as { code?: string }).code, label).toBe("FORBIDDEN");
+      }
+    }
+    expect(await dismissedAt(other.p.id)).toBeNull();
+    expect(await skippedKeys(other.p.id)).toEqual([]);
+  });
 });
