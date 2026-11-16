@@ -469,7 +469,7 @@ interface Group {
 const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: Group[] };
 const MINE = ["bridge-code", "bridge-connected", "bridge-installed"];
 
-test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・bridge-installed が enrolled・持ち主 K-230・bridge-code の足のボタンの組は両側とも「あとで」・鍵が在る", () => {
+test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・bridge-installed が enrolled・持ち主 K-230・bridge-code の足のボタンの組は両側とも「あとで」・「新しいコード」と「Bridge を起こす」の対が在る・鍵が在る", () => {
   for (const id of MINE) {
     const g = CFG.groups.find((x) => x.id === id);
     expect(g, id).toBeTruthy();
@@ -481,6 +481,16 @@ test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・br
   const btn = code.pairs.find((p) => p.role === "primary")!;
   expect(btn.canvas, "EdPC に紺のボタンは無い（足の帯の あとで と比べる）").not.toContain("#22345C");
   expect(btn.app).not.toContain('data-variant="primary"');
+  // キャンバスに無かった操作は残し、K-257 が絵に描き足す（決める人の答え answer=fd9dcd7a7cc8）。描き足した後の絵と突き合わせる対を持つ
+  expect(
+    code.pairs.some((p) => p.app.includes('[data-act="new-code"]')),
+    "bridge-code に「新しいコード」の対",
+  ).toBe(true);
+  const connected = CFG.groups.find((x) => x.id === "bridge-connected")!;
+  expect(
+    connected.pairs.some((p) => p.app.includes('[data-act="wake"]')),
+    "bridge-connected（つながっている 1 台と切れている 1 台・キャンバス MePC の 2 行）に「Bridge を起こす」の対",
+  ).toBe(true);
 });
 
 for (const id of MINE) {
