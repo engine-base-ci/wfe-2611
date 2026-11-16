@@ -1,13 +1,14 @@
 // K-250「はじめにやることの口」の単体の試験（口・本物の DB）。名前の頭の行 ID（K250-API-…）は 11_tickets/K-250.md の行の表と 1 対 1。
 // 口：GET /api/v1/me/setup-tasks（listSetupTasks）→ { data: [{ key, label, desc, done, href, available, optional, skipped }], meta: { dismissed } }
-//     POST /api/v1/me/setup-tasks/dismiss（dismissSetupTasks）→ 204（members.setup_dismissed_at を最初の 1 回だけ立てる）
-//     POST /api/v1/me/setup-tasks/skip（skipSetupTask・体 { key }）→ 204（任意の項目だけ。members.setup_skipped_keys に足す）
-// 項目は決定どおり 3 つ（D-125.146・D-128.62）：passkey（2 段階認証かパスキー）・pc（自分の PC）・credentials（預けたログイン情報）。
-// 済みの判定は決める人の答え（D-145.11〜.13）と PM の決め：
+//     POST /api/v1/me/setup-tasks/dismiss（dismissSetupTasks）→ 201
+//       体 {}：箱を閉じる（members.setup_dismissed_at を最初の 1 回だけ立てる）
+//       体 { key }：任意の項目（credentials）を「あとで」で飛ばす（members.setup_skipped_keys に重ねずに足す）。ほかの key は 422（欄 key）
+// 項目は決定どおり 3 つ（D-125.146・D-128.62）：passkey（パスキー。機能ができるまで使えない）・pc（自分の PC）・credentials（預けたログイン情報）。
+// 済みの判定は決める人の答え（D-145.11〜.13）と D-128.137：
 //   passkey＝パスキーの機能ができるまで使えない（available false）・済みにしない（2 段階認証では済みにしない）／
-//   pc＝今の会社で自分の PC から一度でも知らせが届き、外していない／
+//   pc＝一度でも知らせ（alive_at）が届いた PC が在れば済み（外しても済み・D-145.12）。PC はアカウント全体で使える（D-128.137）ので、同じログインの人の別の会社でつないだ PC も数える／
 //   credentials＝任意（optional）で本人が飛ばせる（skipped）。預けた場合は今の会社で自分が預け、取り消し・消していないものが 1 つ以上で済み（PM の決め）
-// 試験ごとに別の会社と人を作る。PC は前からある口（pairing-codes → claim → heartbeat）でつなぐ。
+// 試験ごとに別の会社と人を作る。PC は前からある口（pairing-codes → claim → heartbeat）でつなぐ。外すのは DB で revoked_at を立てる（外す口は K-91）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
@@ -49,7 +50,15 @@ async function listOk(p: Person): Promise<Page> {
 }
 const doneOf = (pg: Page) => Object.fromEntries(pg.data.map((t) => [t.key, t.done]));
 const skip = (p: Person, key: unknown, headers: Record<string, string> = {}) =>
-  f.req("POST", "/me/setup-tasks/skip", { body: { key }, headers: { ...p.auth, ...headers } });
+  f.req("POST", "/me/setup-tasks/dismiss", {
+    body: key === undefined ? { key: "" } : { key },
+    headers: { ...p.auth, ...headers },
+  });
+const skippedKeys = async (id: string) =>
+  (await f.admin.query<{ k: string[] }>("select setup_skipped_keys as k from members where id = $1", [id])).rows[0]!.k;
+const dismissedAt = async (id: string) =>
+  (await f.admin.query<{ t: string | null }>("select setup_dismissed_at::text as t from members where id = $1", [id]))
+    .rows[0]!.t;
 const dismiss = (p: Person, headers: Record<string, string> = {}) =>
   f.req("POST", "/me/setup-tasks/dismiss", { body: {}, headers: { ...p.auth, ...headers } });
 
@@ -90,7 +99,7 @@ afterAll(async () => {
 });
 
 describe("K-250 はじめにやることの口", () => {
-  it("K250-API-001 登録したばかりの人：3 つが passkey・pc・credentials の順・どれも済んでいない・パスキーは使えない（行き先と説明が空）・預けるは任意・閉じていない", async () => {
+  it("K250-API-001 登録したばかりの人：3 つが passkey・pc・credentials の順・どれも済んでいない・パスキーは使えない（行き先は空・説明はキャンバスの字）・預けるは任意・閉じていない", async () => {
     const { p } = await person();
     const pg = await listOk(p);
     expect(pg.data.map((t) => [t.key, t.label, t.href, t.available, t.optional, t.skipped])).toEqual([
@@ -99,7 +108,7 @@ describe("K-250 はじめにやることの口", () => {
       ["credentials", "ログイン情報を預ける", "/settings/credentials", true, true, false],
     ]);
     expect(pg.data.every((t) => t.done === false)).toBe(true);
-    expect(pg.data.find((t) => t.key === "passkey")!.desc).toBe("");
+    expect(pg.data.find((t) => t.key === "passkey")!.desc).toBe("まだ付けられません。数には入れていません");
     expect(pg.data.find((t) => t.key === "pc")!.desc).toBe(
       "分身はあなたの PC で動く。つなぐまで、分身は話すだけで実行はしない",
     );
@@ -118,18 +127,23 @@ describe("K-250 はじめにやることの口", () => {
     expect(JSON.stringify(pg)).not.toContain("付けました");
   });
 
-  it("K250-API-003 PC：引き取っただけ（知らせが 0 回）は済んでいない・知らせが届くと済み・外すと済んでいない", async () => {
+  it("K250-API-003 PC：引き取っただけ（知らせが 0 回）は済んでいない・知らせが届くと済み・外しても済みのまま（一度つなげば済み）", async () => {
     const { p } = await person();
     const d = await connectPc(p, false);
     expect(doneOf(await listOk(p))["pc"]).toBe(false);
-    await f.req("POST", "/bridge/heartbeat", {
+    const b = await f.req("POST", "/bridge/heartbeat", {
       body: { health: [], protocol: 5, version: "1.4.0" },
       headers: { "x-bridge-session": d.token },
     });
+    expect(b.status, await b.clone().text()).toBe(201);
     expect(doneOf(await listOk(p))["pc"]).toBe(true);
-    const r = await f.req("DELETE", `/bridge/devices/${d.deviceId}`, { headers: p.auth });
-    expect(r.status, await r.clone().text()).toBeLessThan(300);
-    expect(doneOf(await listOk(p))["pc"]).toBe(false);
+    // 外す口（revokeMyDevice）は K-91。ここでは外した状態を DB で作る
+    const off = await f.admin.query(
+      "update sessions set revoked_at = now(), revoke_reason_id = 'admin' where member_id = $1 and kind_id = 'bridge' and revoked_at is null",
+      [p.id],
+    );
+    expect(off.rowCount).toBe(1);
+    expect(doneOf(await listOk(p))["pc"]).toBe(true);
   });
 
   it("K250-API-004 ログイン情報：自分の預けた物が在れば済み。取り消した・消した・他の人の物だけなら済んでいない", async () => {
@@ -146,26 +160,29 @@ describe("K-250 はじめにやることの口", () => {
     expect(doneOf(await listOk(p))["credentials"]).toBe(false);
   });
 
-  it("K250-API-005 別の会社で済ませた物は数えない（同じログインの人が 2 つの会社に入っている）", async () => {
+  it("K250-API-005 同じログインの人が 2 つの会社に入っている：別の会社でつないだ PC は今の会社でも済み（アカウント全体）・預けた物は済ませた会社だけ", async () => {
     const a = await person();
     const other = await f.company(`K250 の別の会社 ${randomUUID().slice(0, 6)}`, "OT");
     const there = await f.alsoIn(a.p, other.tenantId, other.rootScope);
     await connectPc(there, true);
     await addCredential(other.tenantId, other.rootScope, there.id);
     expect(doneOf(await listOk(there))).toMatchObject({ pc: true, credentials: true });
-    expect(doneOf(await listOk(a.p))).toMatchObject({ pc: false, credentials: false });
+    expect(doneOf(await listOk(a.p))).toMatchObject({ pc: true, credentials: false });
+    // ほかの人の PC は数えない
+    const stranger = await person("別の人");
+    expect(doneOf(await listOk(stranger.p))["pc"]).toBe(false);
   });
 
-  it("K250-API-006 閉じる：204・次の一覧で dismissed が true・2 回目も 204 で閉じた時刻は最初のまま・同じ会社の別の人は閉じていない", async () => {
+  it("K250-API-006 閉じる：201・次の一覧で dismissed が true・2 回目も 201 で閉じた時刻は最初のまま・同じ会社の別の人は閉じていない", async () => {
     const { p, tenantId, root } = await person();
     const mate = await f.person(tenantId, root, { name: "山田" });
-    expect((await dismiss(p)).status).toBe(204);
+    expect((await dismiss(p)).status).toBe(201);
     expect((await listOk(p)).meta.dismissed).toBe(true);
     const first = (
       await f.admin.query<{ t: string }>("select setup_dismissed_at::text as t from members where id = $1", [p.id])
     ).rows[0]!.t;
     expect(first).toBeTruthy();
-    expect((await dismiss(p)).status).toBe(204);
+    expect((await dismiss(p)).status).toBe(201);
     const again = (
       await f.admin.query<{ t: string }>("select setup_dismissed_at::text as t from members where id = $1", [p.id])
     ).rows[0]!.t;
@@ -173,7 +190,7 @@ describe("K-250 はじめにやることの口", () => {
     expect((await listOk(mate)).meta.dismissed).toBe(false);
   });
 
-  it("K250-API-007 答えの形：1 件の鍵はちょうど key・label・desc・done・href・meta は dismissed だけ（預けた物の参照や PC の印を返さない）", async () => {
+  it("K250-API-007 答えの形：1 件の鍵はちょうど key・label・desc・done・href・available・optional・skipped・meta は dismissed だけ（預けた物の参照や PC の印を返さない）", async () => {
     const { p, tenantId, root } = await person();
     await addCredential(tenantId, root, p.id);
     await connectPc(p, true);
@@ -195,42 +212,39 @@ describe("K-250 はじめにやることの口", () => {
     expect(raw).not.toContain("kpc_");
   });
 
-  it("K250-API-008 取引先の人・運営の人は 403（一覧も閉じるも）", async () => {
+  it("K250-API-008 取引先の人・運営の人は 403（一覧も閉じるも飛ばすも）・閉じた時刻も飛ばした印も立たない", async () => {
     const { p } = await person();
     for (const role of ["client", "ops"] as const) {
       expect((await list(p, f.as(p, role))).status, role).toBe(403);
       expect((await dismiss(p, f.as(p, role))).status, role).toBe(403);
       expect((await skip(p, "credentials", f.as(p, role))).status, role).toBe(403);
     }
-    expect(
-      (
-        await f.admin.query<{ t: string | null }>("select setup_dismissed_at::text as t from members where id = $1", [
-          p.id,
-        ])
-      ).rows[0]!.t,
-    ).toBeNull();
+    expect(await dismissedAt(p.id)).toBeNull();
+    expect(await skippedKeys(p.id)).toEqual([]);
   });
 
   it("K250-API-009 ログインしていない：401（一覧も閉じるも）", async () => {
     expect((await f.req("GET", "/me/setup-tasks")).status).toBe(401);
     expect((await f.req("POST", "/me/setup-tasks/dismiss", { body: {} })).status).toBe(401);
-    expect((await f.req("POST", "/me/setup-tasks/skip", { body: { key: "credentials" } })).status).toBe(401);
+    expect((await f.req("POST", "/me/setup-tasks/dismiss", { body: { key: "credentials" } })).status).toBe(401);
   });
 
-  it("K250-API-010 預けるを飛ばす：204・skipped が true（done は false のまま）・2 回目も 204・同じ会社の別の人は飛ばしていない・後で預けると done も true", async () => {
+  it("K250-API-010 預けるを飛ばす：201・skipped が true（done は false のまま）・2 回目も 201 で印は 1 つだけ・同じ会社の別の人は飛ばしていない・後で預けると done も true", async () => {
     const { p, tenantId, root } = await person();
     const mate = await f.person(tenantId, root, { name: "山田" });
-    expect((await skip(p, "credentials")).status).toBe(204);
+    expect((await skip(p, "credentials")).status).toBe(201);
     let c = (await listOk(p)).data.find((t) => t.key === "credentials")!;
     expect([c.skipped, c.done]).toEqual([true, false]);
-    expect((await skip(p, "credentials")).status).toBe(204);
+    expect((await skip(p, "credentials")).status).toBe(201);
+    expect(await skippedKeys(p.id)).toEqual(["credentials"]);
+    expect(await dismissedAt(p.id)).toBeNull(); // 飛ばすのは箱を閉じない
     expect((await listOk(mate)).data.find((t) => t.key === "credentials")!.skipped).toBe(false);
     await addCredential(tenantId, root, p.id);
     c = (await listOk(p)).data.find((t) => t.key === "credentials")!;
     expect([c.skipped, c.done]).toEqual([true, true]);
   });
 
-  it("K250-API-011 任意でない項目（passkey・pc）・知らない key・key なしは飛ばせない：422（欄 key）・何も残らない", async () => {
+  it("K250-API-011 任意でない項目（passkey・pc）・知らない key・空の key・知らない欄は 422（欄 key／その欄）・DB に何も残らず箱も閉じない", async () => {
     const { p } = await person();
     for (const key of ["passkey", "pc", "other", undefined]) {
       const r = await skip(p, key);
@@ -238,6 +252,23 @@ describe("K-250 はじめにやることの口", () => {
       const fields = (((await r.json()) as { details?: { field: string }[] }).details ?? []).map((d) => d.field);
       expect(fields, String(key)).toContain("key");
     }
+    const extra = await f.req("POST", "/me/setup-tasks/dismiss", { body: { kind_id: "x" }, headers: p.auth });
+    expect(extra.status).toBe(422);
+    expect((((await extra.json()) as { details?: { field: string }[] }).details ?? []).map((d) => d.field)).toContain(
+      "kind_id",
+    );
     expect((await listOk(p)).data.every((t) => t.skipped === false)).toBe(true);
+    expect(await skippedKeys(p.id)).toEqual([]);
+    expect(await dismissedAt(p.id)).toBeNull();
+  });
+
+  it("K250-API-012 飛ばす key の表記ゆらぎ（前後の空白・大文字・全角）はそろえて受ける：どれも 201・印はちょうど credentials 1 つ", async () => {
+    const { p } = await person();
+    for (const key of ["  credentials ", "CREDENTIALS", "ｃｒｅｄｅｎｔｉａｌｓ"]) {
+      const r = await skip(p, key);
+      expect(r.status, key).toBe(201);
+    }
+    expect(await skippedKeys(p.id)).toEqual(["credentials"]);
+    expect((await listOk(p)).data.find((t) => t.key === "credentials")!.skipped).toBe(true);
   });
 });
