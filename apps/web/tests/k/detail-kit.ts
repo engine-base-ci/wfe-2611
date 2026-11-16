@@ -62,8 +62,8 @@ export function countWrites(page: Page) {
   return c;
 }
 
-/** 押せない物：在る・aria-disabled・薄さ 0.55・押しても Enter でも、道が変わらず・書く口が呼ばれず・小窓が開かない */
-export async function expectInert(page: Page, loc: Locator, name: string, writes: { n: number }) {
+/** 押せない物：在る・aria-disabled・薄さ 0.55・押しても Enter でも、道が変わらず・書く口が呼ばれず・小窓の数が変わらない（既定は 0。小窓の中の物は開いている数を渡す） */
+export async function expectInert(page: Page, loc: Locator, name: string, writes: { n: number }, openDialogs = 0) {
   await expect(loc, name).toHaveCount(1);
   await expect(loc, name).toHaveAttribute("aria-disabled", "true");
   expect(await opacityOf(loc), `${name} の薄さ`).toBeCloseTo(DISABLED_OPACITY, 3);
@@ -75,7 +75,10 @@ export async function expectInert(page: Page, loc: Locator, name: string, writes
   await page.keyboard.press("Space");
   expect(page.url(), `${name} を押して道が変わった`).toBe(url);
   expect(writes.n, `${name} を押して書く口が呼ばれた`).toBe(before);
-  await expect(page.locator('[role="dialog"], [role="alertdialog"]'), `${name} を押して小窓が開いた`).toHaveCount(0);
+  // 押す前から開いていた小窓（openDialogs）の数のまま：新しく開かず、開いていた小窓も閉じない
+  await expect(page.locator('[role="dialog"], [role="alertdialog"]'), `${name} を押して小窓の数が変わった`).toHaveCount(
+    openDialogs,
+  );
 }
 
 // ---------------------------------------------------------------- キャンバスとの突き合わせ
