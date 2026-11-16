@@ -324,3 +324,17 @@ test("K252-UI-015 開けないグループ（見えない・無い・uuid でな
     await expect(table(page)).toHaveCount(0);
   }
 });
+
+test("K252-UI-016 横の詳細（詳細の部品 layout=\"side\"）には、詳細の頁の右のパネル（チケットのパネル・パネルのタブ）を出さない。題名は h2 で、h1 は一覧の 1 つ（詳細の本文 K-226 の形の上に足す・2026-11-16 の PM の決め）", async ({
+  page,
+}) => {
+  await mockList(page);
+  await open(page, PATHS[0]);
+  await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
+  await expect(side(page)).toContainText("チケット 1");
+  await expect(side(page).getByRole("complementary", { name: "チケットのパネル" })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "チケットのパネル" })).toHaveCount(0);
+  await expect(side(page).getByRole("navigation", { name: "パネルのタブ" })).toHaveCount(0);
+  await expect(side(page).getByRole("heading", { level: 2, name: "チケット 1" })).toHaveCount(1);
+  await expect(page.locator("h1")).toHaveCount(1);
+});
