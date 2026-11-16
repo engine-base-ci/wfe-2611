@@ -122,11 +122,11 @@ describe("K-236 片付けの振る舞いは今のまま", () => {
     expect(await openApprovals(t.id)).toBe(1);
   });
 
-  it("K236-API-007 片付けが例外：詳細・一覧・1 件は 200 で読めたものを返す・仕事は待ったまま・飛ばしたことを記録に出す", async () => {
+  /** 中の片付けの関数（ticket_execute_sweep・_mine）を、この試験の中だけ raise に作り替えて 3 つの読む口を開く（K63-API-085 と同じやり方） */
+  async function readWithBrokenSweep(raise: string) {
     const t = await ticket();
     const a = await approved(t);
     await over24h(a.approvalId);
-    // 中の片付けの関数を、この試験の中だけ例外に作り替える（形は元のまま・中身だけ。K63-API-085 と同じやり方）
     const sigs = ["app.ticket_execute_sweep(uuid)", "app.ticket_execute_sweep_mine()"];
     const origs: string[] = [];
     for (const sig of sigs) {
@@ -137,10 +137,7 @@ describe("K-236 片付けの振る舞いは今のまま", () => {
     const broken = (def: string) =>
       def
         .replace(/\n LANGUAGE \w+/, "\n LANGUAGE plpgsql")
-        .replace(
-          /AS \$(\w*)\$[\s\S]*\$\1\$\s*$/,
-          () => "AS $k236$ begin raise exception 'K236 の試験で片付けを壊した'; end $k236$",
-        );
+        .replace(/AS \$(\w*)\$[\s\S]*\$\1\$\s*$/, () => `AS $k236$ begin ${raise}; end $k236$`);
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     for (const def of origs) await f.admin.query(broken(def));
     try {
@@ -155,6 +152,10 @@ describe("K-236 片付けの振る舞いは今のまま", () => {
       for (const def of origs) await f.admin.query(def);
       log.mockRestore();
     }
+  }
+
+  it("K236-API-007 片付けが例外：詳細・一覧・1 件は 200 で読めたものを返す・仕事は待ったまま・飛ばしたことを記録に出す", async () => {
+    await readWithBrokenSweep("raise exception 'K236 の試験で片付けを壊した'");
   });
 
   it("K236-API-008 別の会社の人が GET /tickets/:id：404・こちらの会社の 24 時間を過ぎた仕事は待ったまま", async () => {
@@ -167,7 +168,7 @@ describe("K-236 片付けの振る舞いは今のまま", () => {
     expect(O.tenantId).not.toBe(t.tenant);
   });
 
-  it("K236-API-009 片付けの関数は kaname_app だけが呼べる（public は呼べない）", async () => {
+  it("K236-API-009 片付けの関数は kaname_app だけが呼べる（public は呼べない）・呼んだ人の権限で動く（security invoker）", async () => {
     const r = await one<{ app: boolean; pub: boolean }>(
       `select has_function_privilege('kaname_app', 'app.ticket_execute_sweep_read(text, uuid)', 'execute') as app,
               exists (select 1 from information_schema.routine_privileges
@@ -175,5 +176,16 @@ describe("K-236 片付けの振る舞いは今のまま", () => {
     );
     expect(r.app).toBe(true);
     expect(r.pub).toBe(false);
+    // 包む関数は呼んだ人の権限で動く（security invoker）。承認の行の守り（approvals の RLS）が今と同じく効く
+    const d = await one<{ definer: boolean }>(
+      "select prosecdef as definer from pg_proc where oid = to_regprocedure('app.ticket_execute_sweep_read(text, uuid)')",
+    );
+    expect(d.definer).toBe(false);
+  });
+
+  it("K236-API-010 片付けが時間切れ・取り消し（query_canceled）で落ちる：詳細・一覧・1 件は 200・仕事は待ったまま・飛ばしたことを記録に出す", async () => {
+    await readWithBrokenSweep(
+      "raise exception using errcode = 'query_canceled', message = 'K236 の試験で時間切れにした'",
+    );
   });
 });
