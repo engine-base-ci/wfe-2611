@@ -112,7 +112,12 @@ async function mockApi(page: Page, o: Partial<Mock> = {}): Promise<Mock> {
   return m;
 }
 
-const PATHS = { tickets: "/tickets", create: "/tickets?new=1", detail: `/tickets/${ID}`, approvals: "/approvals" } as const;
+const PATHS = {
+  tickets: "/tickets",
+  create: "/tickets?new=1",
+  detail: `/tickets/${ID}`,
+  approvals: "/approvals",
+} as const;
 
 async function open(page: Page, path: string, width = 1440) {
   await page.setViewportSize({ width, height: 900 });
@@ -138,7 +143,9 @@ const navLabels = (page: Page) =>
     .locator(".k-nav-item:not(:has(.k-group-mark))")
     .evaluateAll((els) => els.map((e) => e.querySelector(".k-nav-label")?.textContent?.trim() ?? ""));
 
-test("K138-SH-001 役 owner（R1）・/tickets：左のメニューの項目が lib/nav.ts の R1 の主ナビと同じ並び", async ({ page }) => {
+test("K138-SH-001 役 owner（R1）・/tickets：左のメニューの項目が lib/nav.ts の R1 の主ナビと同じ並び", async ({
+  page,
+}) => {
   await mockApi(page, { role: "owner" });
   await open(page, PATHS.tickets);
   const want = expectedLabels("R1");
@@ -180,7 +187,9 @@ test("K138-SH-004 apps/web/features のどのファイルも前の外枠（@/com
   expect(hits).toEqual([]);
 });
 
-test("K138-SH-005 今いる項目：/tickets と /tickets/:id はチケット、/approvals は承認待ちだけに aria-current", async ({ page }) => {
+test("K138-SH-005 今いる項目：/tickets と /tickets/:id はチケット、/approvals は承認待ちだけに aria-current", async ({
+  page,
+}) => {
   await mockApi(page);
   for (const [path, here] of [
     [PATHS.tickets, "チケット"],
@@ -218,10 +227,14 @@ test("K138-SH-007 左のメニューを押す：承認待ちの画面でチケ�
 }) => {
   await mockApi(page);
   await open(page, PATHS.approvals);
-  await leftNav(page).getByRole("link", { name: /^チケット/ }).click();
+  await leftNav(page)
+    .getByRole("link", { name: /^チケット/ })
+    .click();
   await expect(page).toHaveURL(/\/tickets$/);
   await expect(page.locator(".k-shell")).toBeVisible();
-  await leftNav(page).getByRole("link", { name: /^承認待ち/ }).click();
+  await leftNav(page)
+    .getByRole("link", { name: /^承認待ち/ })
+    .click();
   await expect(page).toHaveURL(/\/approvals$/);
 });
 
@@ -277,7 +290,8 @@ test("K138-SH-011 上の帯のいまの場所：画面ごとの字・詳細は�
     await open(page, path);
     const crumbs = page.getByRole("navigation", { name: "いまの場所" });
     for (const w of want) await expect(crumbs, path).toContainText(w);
-    if (path === PATHS.detail) await expect(crumbs.getByRole("link", { name: "チケット" })).toHaveAttribute("href", "/tickets");
+    if (path === PATHS.detail)
+      await expect(crumbs.getByRole("link", { name: "チケット" })).toHaveAttribute("href", "/tickets");
     await expect(page.locator("header.k-bar h1"), path).toHaveCount(0);
     await expect(page.locator("h1"), path).toHaveCount(1);
   }
@@ -312,7 +326,9 @@ test("K138-SH-012 上の帯：探す欄はグレーで出て打っても字が�
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("K138-SH-013 自分のメニュー：名前「高本」・ログアウトを押すとログアウトの口を呼び /login へ移る", async ({ page }) => {
+test("K138-SH-013 自分のメニュー：名前「高本」・ログアウトを押すとログアウトの口を呼び /login へ移る", async ({
+  page,
+}) => {
   const m = await mockApi(page);
   await open(page, PATHS.tickets);
   await page.getByRole("button", { name: "自分のメニュー" }).click();
@@ -333,7 +349,9 @@ test("K138-SH-014 幅 375：左のメニューは見えず、下のタブが チ
   await expect(tabs).toBeVisible();
   const items = await tabs
     .locator(":scope > *")
-    .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? e.querySelector(".k-nav-label")?.textContent?.trim()));
+    .evaluateAll((els) =>
+      els.map((e) => e.getAttribute("aria-label") ?? e.querySelector(".k-nav-label")?.textContent?.trim()),
+    );
   expect(items).toEqual(["チケット", "承認", "チケットを作る", "AI", "メニュー"]);
   await expect(tabs.locator(":scope > *").nth(1)).toContainText("2");
   await tabs.getByRole("button", { name: "チケットを作る" }).click();
@@ -358,7 +376,9 @@ test("K138-SH-015 幅 375：メニューを押すと全部のメニューが開�
   await expect(sheet).toHaveCount(0);
 });
 
-test("K138-SH-016 外枠を持つ 4 画面 × 幅 320・375・768・1024・1440 で横溢れ 0", async ({ page }) => {
+test("K138-SH-016 外枠を持つ 4 画面 × 幅 320・375・768・1024・1440 で横溢れ 0・本文の h1 の左の端が画面の中", async ({
+  page,
+}) => {
   test.setTimeout(120_000);
   await mockApi(page);
   const bad: string[] = [];
@@ -367,6 +387,12 @@ test("K138-SH-016 外枠を持つ 4 画面 × 幅 320・375・768・1024・1440 
       await open(page, path, w);
       const o = await overflowX(page);
       if (o !== 0) bad.push(`${path} 幅 ${w}：${o}px`);
+      // 左へのはみ出しは scrollWidth − clientWidth に出ないので、本文の h1 の左の端が画面の中かを見る（レビューの見つけもの）
+      const x = await page
+        .locator("#k-main h1")
+        .first()
+        .evaluate((e) => e.getBoundingClientRect().left);
+      if (x < 0) bad.push(`${path} 幅 ${w}：本文の h1 の左の端 ${x}`);
     }
   expect(bad).toEqual([]);
 });
@@ -409,7 +435,9 @@ test("K138-SH-018 左のメニュー・下のタブ・全部のメニュー・�
   expect([...hrefs].filter((h) => !isBuilt(h))).toEqual([]);
 });
 
-test("K138-SH-019 幅 375：本文を一番下まで送っても、本文の最後の要素が下のタブ（固定の箱）に被らない", async ({ page }) => {
+test("K138-SH-019 幅 375：本文を一番下まで送っても、本文の最後の要素が下のタブ（固定の箱）に被らない", async ({
+  page,
+}) => {
   await mockApi(page, { approvals: 0 });
   for (const path of [PATHS.detail, PATHS.approvals]) {
     await open(page, path, 375);
@@ -428,7 +456,9 @@ test("K138-SH-019 幅 375：本文を一番下まで送っても、本文の最�
   }
 });
 
-test("K138-SH-020 幅 768 は左のメニューが 56px のレール（項目の名前は title で読める）、1024 は 216px", async ({ page }) => {
+test("K138-SH-020 幅 768 は左のメニューが 56px のレール（項目の名前は title で読める）、1024 は 216px", async ({
+  page,
+}) => {
   await mockApi(page);
   await open(page, PATHS.tickets, 768);
   await expect.poll(() => leftNav(page).evaluate((e) => Math.round(e.getBoundingClientRect().width))).toBe(56);
@@ -457,7 +487,9 @@ test("K138-SH-021 役の口が 401（ログインが切れた）：左のメニ�
     await expect(leftNav(page).getByRole("link", { name: new RegExp(`^${name}`) }), name).toHaveCount(0);
 });
 
-test("K138-SH-022 鍵が無い（ログインしていない）：/tickets を開くと /login?next=%2Ftickets に移る", async ({ page }) => {
+test("K138-SH-022 鍵が無い（ログインしていない）：/tickets を開くと /login?next=%2Ftickets に移る", async ({
+  page,
+}) => {
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await page.route(API_RE, (route) =>
     route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ code: "UNAUTHENTICATED" }) }),
@@ -471,7 +503,7 @@ test("K138-SH-025 使えない状態の部品：正本に state-disabled（opaci
 }) => {
   const design = readFileSync(join(ROOT, "04_design/DESIGN-kaname.md"), "utf8");
   const front = design.split(/^---$/m)[1] ?? "";
-  expect(front).toMatch(/\n  state-disabled:\n(?:    .*\n)*?    opacity: "?0\.55"?\n/);
+  expect(front).toMatch(/\n {2}state-disabled:\n(?: {4}.*\n)*? {4}opacity: "?0\.55"?\n/);
   await mockApi(page);
   await open(page, PATHS.tickets);
   const token = await page.evaluate(() =>
@@ -509,7 +541,9 @@ test("K138-SH-023 突き合わせの設定：shell-nav・shell-tabs が enrolled
 for (const id of SHELL_GROUPS) {
   const g = CFG.groups.find((x) => x.id === id);
   for (const w of g?.widths ?? [1440]) {
-    test(`K138-SH-024 ${id}（${g?.canvas ?? "?"}）幅 ${w}：組の値と読み込んだ書体がキャンバスと同じ`, async ({ browser }) => {
+    test(`K138-SH-024 ${id}（${g?.canvas ?? "?"}）幅 ${w}：組の値と読み込んだ書体がキャンバスと同じ`, async ({
+      browser,
+    }) => {
       expect(g, id).toBeTruthy();
       const canvasPage = await browser.newPage({ viewport: { width: w, height: 1000 }, colorScheme: "light" });
       await routeCanvasFonts(canvasPage);

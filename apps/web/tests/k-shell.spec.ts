@@ -36,7 +36,9 @@ test("KN105-002 左のバー：役割の主ナビが出て、いまの場所に 
   await expect(nav.getByText("PC つながっている")).toBeVisible();
 });
 
-test("KN105-003 まだ作っていない画面は押せない（指を置くと準備中・目に見える「準備中」の字は出さない・D-144.1）", async ({ page }) => {
+test("KN105-003 まだ作っていない画面は押せない（指を置くと準備中・目に見える「準備中」の字は出さない・D-144.1）", async ({
+  page,
+}) => {
   await open(page, 1440, "?built=none");
   const nav = page.getByRole("navigation", { name: "メニュー", exact: true });
   await expect(nav.getByRole("link", { name: /ナレッジ/ })).toHaveCount(0);

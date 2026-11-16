@@ -64,7 +64,7 @@ KINDS = {
 GROUPS = {
     "signup": ("auth", "AuthSignup", "K-222"), "signup-waiting": ("auth-msg", "AuthVerify", "K-222"),
     "login": ("auth", "AuthLogin", "K-221"), "login-2fa": ("auth", "Auth2FA", "K-221"), "legal": ("doc", "LegalPage", "K-232"),
-    "tickets-first": ("page", "OnHome", "K-223"), "tickets-main": ("page", "Main", "K-223"), "tickets-list": ("page", "List", "K-223"),
+    "tickets-first": ("page", "OnHome", "K-251"), "tickets-main": ("page", "Main", "K-251"), "tickets-list": ("page", "List", "K-252"),
     "tickets-new": ("form", "Create", "K-224"), "tickets-new-sections": ("form", "Create", "K-225"),
     "ticket-detail": ("page", "TicketDetail", "K-226"), "band-approval": ("band", "TicketDetail", "K-227"),
     "band-running": ("band", "StRunning", "K-228"), "band-failed": ("band", "StFailed", "K-228"),

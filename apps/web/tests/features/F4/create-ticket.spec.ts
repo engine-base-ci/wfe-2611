@@ -320,7 +320,10 @@ row(R["K60-UI-001"], async (page) => {
   await mockApi(page);
   await open(page, "");
   // 作る入口は左のメニューの「チケットを作る」（見出しの帯には主ボタンを置かない・K-138）
-  await page.getByRole("navigation", { name: "メニュー", exact: true }).getByRole("button", { name: "チケットを作る" }).click();
+  await page
+    .getByRole("navigation", { name: "メニュー", exact: true })
+    .getByRole("button", { name: "チケットを作る" })
+    .click();
   await expect(form(page)).toBeVisible();
   await expect(page).toHaveURL(/\/tickets\?new=1$/);
   await page.reload();
