@@ -39,7 +39,8 @@ interface World {
   task: { id: string; sections: { key: string; mode: string }[] };
 }
 
-const jst = (days = 0, base = Date.now()) => new Date(base + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const jst = (days = 0, base = Date.now()) =>
+  new Date(base + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 const asJson = async (r: Response) => (await r.json()) as Record<string, unknown>;
 
 async function world(prefix = "EG"): Promise<World> {
@@ -60,7 +61,9 @@ async function make(
   o: { title?: string; by?: Person; assignee?: Person; scope?: string; parent?: string } = {},
 ): Promise<{ id: string; number: string }> {
   const by = o.by ?? w.me;
-  const sections = Object.fromEntries(w.task.sections.filter((s) => s.mode === "required").map((s) => [s.key, "書いた"]));
+  const sections = Object.fromEntries(
+    w.task.sections.filter((s) => s.mode === "required").map((s) => [s.key, "書いた"]),
+  );
   const r = await f.req("POST", "/tickets", {
     body: {
       scope_id: o.scope ?? w.root,
@@ -81,10 +84,10 @@ async function make(
 /** 管理の接続でチケットの列を直す（期限・更新・段・消した・任せた） */
 async function setCols(id: string, cols: Record<string, unknown>) {
   const keys = Object.keys(cols);
-  await f.admin.query(
-    `update tickets set ${keys.map((k, i) => `${k} = $${i + 2}`).join(", ")} where id = $1`,
-    [id, ...keys.map((k) => cols[k])],
-  );
+  await f.admin.query(`update tickets set ${keys.map((k, i) => `${k} = $${i + 2}`).join(", ")} where id = $1`, [
+    id,
+    ...keys.map((k) => cols[k]),
+  ]);
 }
 async function setStage(id: string, key: string) {
   await f.admin.query(
@@ -164,7 +167,9 @@ describe("K-92 一覧の口：状態 × 見る人", () => {
   });
 
   it("K92-API-004 一覧の口は画面を持たないチケットになったので、正のモックの欄の台帳（canvas_field_ledger.json）に K-92 の行が無い", () => {
-    const ledger = JSON.parse(readFileSync(join(ROOT, "scripts/ci/canvas_field_ledger.json"), "utf8")) as { entries: { ticket: string }[] };
+    const ledger = JSON.parse(readFileSync(join(ROOT, "scripts/ci/canvas_field_ledger.json"), "utf8")) as {
+      entries: { ticket: string }[];
+    };
     expect(ledger.entries.map((e) => e.ticket)).not.toContain("K-92");
   });
 
@@ -196,7 +201,12 @@ describe("K-92 一覧の口：状態 × 見る人", () => {
     const writer = await f.person(w.tenantId, grp, { name: "経理の人", ticketAbility: "edit" });
     const approver = await f.person(w.tenantId, w.root, { name: "承認する人" }); // チケットの権限なし（グループの外）
     const ws: World = { ...w, me: writer };
-    const t = [await make(ws, { scope: grp }), await make(ws, { scope: grp }), await make(ws, { scope: grp }), await make(ws, { scope: grp })];
+    const t = [
+      await make(ws, { scope: grp }),
+      await make(ws, { scope: grp }),
+      await make(ws, { scope: grp }),
+      await make(ws, { scope: grp }),
+    ];
     const ap: string[] = [];
     for (const x of t)
       ap.push(
@@ -246,7 +256,20 @@ describe("K-92 一覧の口：状態 × 見る人", () => {
     const p = await listOk(w.me, "view=all");
     for (const x of p.data)
       expect(Object.keys(x).sort()).toEqual(
-        ["assignee", "delegated_to_clone", "depth", "due_on", "id", "kind", "number", "overdue", "parent_ticket_id", "stage", "title", "updated_at"].sort(),
+        [
+          "assignee",
+          "delegated_to_clone",
+          "depth",
+          "due_on",
+          "id",
+          "kind",
+          "number",
+          "overdue",
+          "parent_ticket_id",
+          "stage",
+          "title",
+          "updated_at",
+        ].sort(),
       );
     expect(Object.keys(p.meta)).toEqual(["next_cursor"]);
     const child = p.data.find((x) => x.parent_ticket_id === parent.id)!;
@@ -315,13 +338,17 @@ describe("K-92 一覧の口：見える範囲（口と行の守りの 2 重）",
     await setCols(draft.id, { draft_import_id: imp });
     const ctx = { tenantId: w.tenantId, userId: w.me.id, role: "member" as const, stepUpAt: null };
     const seen = await withTenant(f.pool, ctx, async (c) =>
-      (await c.query<{ id: string }>("select id from tickets where id = any($1::uuid[])", [[gone.id, draft.id, keep.id]])).rows.map(
-        (r) => r.id,
-      ),
+      (
+        await c.query<{ id: string }>("select id from tickets where id = any($1::uuid[])", [
+          [gone.id, draft.id, keep.id],
+        ])
+      ).rows.map((r) => r.id),
     );
     expect(seen).toEqual([keep.id]);
-    const vis = await withTenant(f.pool, ctx, async (c) =>
-      (await c.query<{ v: boolean }>("select app.ticket_visible($1) as v", [gone.id])).rows[0]!.v,
+    const vis = await withTenant(
+      f.pool,
+      ctx,
+      async (c) => (await c.query<{ v: boolean }>("select app.ticket_visible($1) as v", [gone.id])).rows[0]!.v,
     );
     expect(vis).toBe(false);
   });
@@ -437,7 +464,7 @@ describe("K-92 一覧の口：次の分（keyset）", () => {
     await setCols(made[0]!, { updated_at: "2026-11-09T00:00:00Z" });
     const p2 = await listOk(w.me, `view=all&limit=2&cursor=${encodeURIComponent(p1.meta.next_cursor!)}`);
     expect(ids(p2)).toEqual([made[1]]);
-    expect(ids((await listOk(w.me, "view=all")))[0]).toBe(made[0]);
+    expect(ids(await listOk(w.me, "view=all"))[0]).toBe(made[0]);
   });
 });
 
@@ -465,7 +492,18 @@ describe("K-92 一覧の口：入力・守り", () => {
 
   it("K92-API-024 まだ使えない絞り込み（kind_id・stage_id・assignee_id・overdue・fire・sort ほか）は 422・E-VAL-018（黙って無視しない）", async () => {
     const w = await world();
-    for (const q of ["kind_id=x", "stage_id=x", "assignee_id=x", "client_id=x", "due_from=2026-01-01", "overdue=true", "fire=1", "parent=x", "fields=id", "sort=due"]) {
+    for (const q of [
+      "kind_id=x",
+      "stage_id=x",
+      "assignee_id=x",
+      "client_id=x",
+      "due_from=2026-01-01",
+      "overdue=true",
+      "fire=1",
+      "parent=x",
+      "fields=id",
+      "sort=due",
+    ]) {
       const r = await list(w.me, q);
       expect(r.status, q).toBe(422);
       expect(((await r.json()) as { code?: string }).code, q).toBe("E-VAL-018");
@@ -506,7 +544,14 @@ describe("K-92 一覧の口：入力・守り", () => {
     const t = await make(w, { title: "見積を出す" });
     const [head, num] = t.number.split("-") as [string, string];
     const wide = (s: string) => s.replace(/[!-~]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0xfee0));
-    for (const q of [t.number, `${head}‐${num}`, `${head}ー${num}`, `${head}−${num}`, wide(t.number.toLowerCase()), `  ${t.number}  `])
+    for (const q of [
+      t.number,
+      `${head}‐${num}`,
+      `${head}ー${num}`,
+      `${head}−${num}`,
+      wide(t.number.toLowerCase()),
+      `  ${t.number}  `,
+    ])
       expect(ids(await listOk(w.me, `view=all&q=${encodeURIComponent(q)}`)), q).toEqual([t.id]);
     expect(ids(await listOk(w.me, `view=all&q=${encodeURIComponent("見積")}`))).toEqual([t.id]);
   });
@@ -542,7 +587,8 @@ describe("K-92 一覧の口：入力・守り", () => {
     f.limits["listTickets"] = 120;
     try {
       let last: Response | null = null;
-      for (let i = 0; i < 121; i += 1) last = await f.req("GET", "/tickets", { headers: w.me.auth, ip: "198.51.100.92" });
+      for (let i = 0; i < 121; i += 1)
+        last = await f.req("GET", "/tickets", { headers: w.me.auth, ip: "198.51.100.92" });
       expect(last!.status).toBe(429);
       expect(((await last!.json()) as { retry_after_sec?: number }).retry_after_sec).toBeGreaterThan(0);
     } finally {
