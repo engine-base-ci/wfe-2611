@@ -31,6 +31,7 @@ const PRIMARY = "rgb(34, 52, 92)";
 const WHITE = "rgb(255, 255, 255)";
 const LINE = "rgb(221, 226, 233)";
 const INK = "rgb(19, 27, 39)";
+const MUTED = "rgb(74, 85, 99)";
 const DISABLED_OPACITY = 0.55; // 本番の組み立てでは ".55" になることがあるので数で比べる
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
 const NEXT = "/legal/terms"; // 入った後の行き先（口を読まない画面にして、入ったことを道で見る）
@@ -114,7 +115,7 @@ test("K221-UI-001 幅 1440：左半分の紺の宣伝の面が無く、灰の地
     while (e && getComputedStyle(e).backgroundColor === "rgba(0, 0, 0, 0)") e = e.parentElement;
     return e ? getComputedStyle(e).backgroundColor : "";
   });
-  expect(leftBg, "左の端の地は紺でなく灰").not.toBe(PRIMARY);
+  expect(leftBg, "左の端の地はキャンバスの灰（#F2F4F7）・紺の宣伝の面でない").toBe("rgb(242, 244, 247)");
   const b = (await page.locator(BOX).boundingBox())!;
   expect(Math.round(b.width)).toBe(420);
   expect(Math.abs(b.x + b.width / 2 - 720)).toBeLessThanOrEqual(2);
@@ -173,7 +174,9 @@ test("K221-UI-004 主「パスキーで入る」：見えていて紺・高さ 4
   await expect(pk).toBeDisabled();
   await expect(pk).toHaveAttribute("aria-disabled", "true");
   await pk.click({ force: true });
-  await pk.press("Enter").catch(() => undefined);
+  await pk.focus();
+  expect(await page.evaluate(() => document.activeElement?.getAttribute("data-act") ?? "")).not.toBe("passkey");
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/login/);
   expect(m.signIns).toHaveLength(0);
   expect(m.other).toEqual([]);
@@ -187,7 +190,9 @@ test("K221-UI-005 パスキーの説明と区切り：「スマホで QR を読�
 }) => {
   await mockAuth(page);
   await open(page);
-  await expect(page.locator(BOX)).toContainText("指・顔・PC のロックで入る");
+  const note = page.locator(BOX).getByText(/指・顔・PC のロックで入る/);
+  expect(await note.evaluate((e) => getComputedStyle(e).fontSize)).toBe("11px");
+  expect(await note.evaluate((e) => getComputedStyle(e).color)).toBe(MUTED);
   const qr = page.locator(BOX).getByRole("link", { name: "スマホで QR を読み取る" });
   await expect(qr).toHaveAttribute("aria-disabled", "true");
   expect(await qr.getAttribute("href")).toBeNull();
@@ -197,6 +202,16 @@ test("K221-UI-005 パスキーの説明と区切り：「スマホで QR を読�
   const sep = page.locator(BOX).getByText("またはメールとパスワード", { exact: true });
   await expect(sep).toBeVisible();
   expect(await sep.evaluate((e) => getComputedStyle(e).fontSize)).toBe("11px");
+  // 字の両側に線（#EDF0F4）がある：区切りの行の中に、字の左と右に横の線の要素がある
+  const lines = await page.locator(`${BOX} .k-login-sep`).evaluate((row) => {
+    const t = [...row.childNodes].find((n) => n.textContent?.includes("またはメールとパスワード"));
+    const tr = (t instanceof Element ? t : row).getBoundingClientRect();
+    return [...row.querySelectorAll("*")]
+      .map((e) => ({ r: e.getBoundingClientRect(), c: getComputedStyle(e) }))
+      .filter((x) => x.c.borderTopStyle === "solid" && x.c.borderTopColor === "rgb(237, 240, 244)" && x.r.width > 8)
+      .map((x) => (x.r.right <= tr.left + 1 ? "左" : x.r.left >= tr.right - 1 ? "右" : "中"));
+  });
+  expect(lines.sort()).toEqual(["右", "左"]);
 });
 
 test("K221-UI-006 2 つの欄：目に見える項目名は無く、placeholder「メール」「パスワード」。読み上げの名前は「メールアドレス」「パスワード」", async ({
@@ -248,9 +263,16 @@ test("K221-UI-008 下のリンク：「パスワードを忘れた」は /passwo
   await expect(lost).toHaveAttribute("aria-disabled", "true");
   expect(await lost.getAttribute("href")).toBeNull();
   expect(Number(await lost.evaluate((e) => getComputedStyle(e).opacity))).toBeCloseTo(DISABLED_OPACITY, 2);
+  const row = page.locator(`${BOX} .k-login-links`);
+  expect(await row.evaluate((e) => getComputedStyle(e).fontSize)).toBe("12px");
+  expect(await row.evaluate((e) => getComputedStyle(e).justifyContent)).toBe("space-between");
   const alt = page.locator(`${BOX} .k-auth-alt`);
   await expect(alt).toHaveText(/はじめての方は\s*アカウントを作る/);
-  expect(await alt.evaluate((e) => getComputedStyle(e).borderTopColor)).not.toBe("rgba(0, 0, 0, 0)");
+  expect(await alt.evaluate((e) => getComputedStyle(e).borderTopStyle)).toBe("solid");
+  expect(await alt.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("1px");
+  expect(await alt.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe("rgb(237, 240, 244)");
+  expect(await alt.evaluate((e) => getComputedStyle(e).paddingTop)).toBe("12px");
+  expect(await alt.evaluate((e) => getComputedStyle(e).fontSize)).toBe("12px");
   await alt.getByRole("link", { name: "アカウントを作る" }).click();
   await expect(page).toHaveURL(/\/signup$/);
   await expect(page.getByText("お忘れの方")).toHaveCount(0);
@@ -314,7 +336,7 @@ test("K221-UI-012 送っている間：「次へ」に回る印（.k-spin）と 
   await expect(b).toHaveAttribute("aria-busy", "true");
   await expect(b.locator(".k-spin")).toBeVisible();
   await expect(b).toBeDisabled();
-  await b.click({ force: true }).catch(() => undefined);
+  await b.evaluate((e) => (e as HTMLButtonElement).click());
   await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
   expect(m.signIns).toHaveLength(1);
 });
@@ -327,6 +349,12 @@ test("K221-UI-013 6 けた：h1「確認のコード」・説明 13px・枠が 6
   await toTwoFactor(page);
   await expect(page.locator(`${BOX} form[data-state='m']`)).toHaveCount(1);
   expect(await css(page, `${BOX} .k-auth-lead`, "font-size")).toBe("13px");
+  expect(Math.abs(parseFloat(await css(page, `${BOX} .k-auth-lead`, "line-height")) - 22.1)).toBeLessThan(0.5);
+  await expect(page.locator(`${BOX} form[data-state='m'] h1`)).toHaveText("確認のコード");
+  const hint = page.locator(BOX).getByText("数字は 30 秒ごとに変わる ・ 6 つそろうと自動で進む");
+  expect(await hint.evaluate((e) => getComputedStyle(e).fontSize)).toBe("11px");
+  const cant = page.locator(BOX).getByRole("button", { name: "認証アプリが使えない" });
+  expect(await cant.evaluate((e) => getComputedStyle(e).fontSize)).toBe("12px");
   for (let n = 1; n <= 6; n += 1) {
     const d = digit(page, n);
     const r = (await d.boundingBox())!;
@@ -336,7 +364,13 @@ test("K221-UI-013 6 けた：h1「確認のコード」・説明 13px・枠が 6
     expect(await d.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe("8px");
     expect(await d.evaluate((e) => getComputedStyle(e).fontSize)).toBe("22px");
     expect(await d.evaluate((e) => getComputedStyle(e).fontWeight)).toBe("700");
+    expect(await d.evaluate((e) => getComputedStyle(e).backgroundColor), "枠の地は透明（キャンバスの span）").toBe(
+      "rgba(0, 0, 0, 0)",
+    );
   }
+  await page.setViewportSize({ width: 375, height: 1000 });
+  expect(await digit(page, 1).evaluate((e) => getComputedStyle(e).fontSize), "幅 375 でも 22px").toBe("22px");
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(page.locator(`${BOX} input[autocomplete="one-time-code"]`)).toHaveCount(1);
   await expect(digit(page, 1)).toHaveAttribute("autocomplete", "one-time-code");
   await expect(page.getByText("6桁を入れてください")).toHaveCount(0);
@@ -390,37 +424,36 @@ test("K221-UI-016 6 けた：主「入る」で送れる（そろう前に押す
   expect(m.verifies).toHaveLength(0);
 });
 
-test("K221-UI-017 「認証アプリが使えない」：バックアップコードの欄（1 つ・placeholder「例：7KQM-2XPA」）に替わり、「入る」で backup_code が届く。全角・前後の空白はそろえて送る", async ({
+test("K221-UI-017 「認証アプリが使えない」：バックアップコードの欄（1 つ・placeholder「例：7KQM-2XPA」）に替わり、「入る」で backup_code が届く。全角は半角に・前後の空白は落とし、大文字と小文字はそのまま送る", async ({
   page,
 }) => {
   const m = await mockAuth(page, { twoFactor: true });
   await open(page);
   await toTwoFactor(page);
   await page.locator(BOX).getByRole("button", { name: "認証アプリが使えない" }).click();
-  await expect(page.locator(`${BOX} h1`)).toHaveText("バックアップコードで入る");
+  await expect(page.locator(`${BOX} form[data-state='m'] h1`)).toHaveText("バックアップコードで入る");
   const bk = page.getByRole("textbox", { name: "バックアップコード" });
   await expect(bk).toHaveAttribute("placeholder", "例：7KQM-2XPA");
   // 全角の英数字・全角のハイフン・前後の全角の空白を意図して入れる
-  await bk.fill("　ｋ８ｆ２－９ｘ１ｍ ");
+  await bk.fill("　Ｋ８ｆ２－９Ｘ１ｍ ");
   await page.locator(BOX).getByRole("button", { name: "入る", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
-  expect(m.verifies[0]).toMatchObject({ two_factor_cookie: "tf-k221", backup_code: "k8f2-9x1m" });
+  expect(m.verifies[0]).toMatchObject({ two_factor_cookie: "tf-k221", backup_code: "K8f2-9X1m" });
   expect(m.verifies[0]).not.toHaveProperty("code");
 });
 
-test("K221-UI-018 「この端末では 30 日間きかない」（決める人に聞くこと 2 のおすすめ：残す）：既定は入り、外して送ると trust_device が false", async ({
+test("K221-UI-018 「この端末では 30 日間きかない」はキャンバスに無いので出さない（決める人に聞くこと 2 のおすすめ）。確かめの口には今の既定どおり trust_device: true を送る", async ({
   page,
 }) => {
   const m = await mockAuth(page, { twoFactor: true });
   await open(page);
   await toTwoFactor(page);
-  const trust = page.getByRole("checkbox", { name: "この端末では 30 日間きかない" });
-  await expect(trust).toBeChecked();
-  await trust.uncheck();
+  await expect(page.locator(BOX).getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByText(/30\s*日間きかない/)).toHaveCount(0);
   await digit(page, 1).click();
   await page.keyboard.type("482913", { delay: 30 });
   await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
-  expect(m.verifies[0]).toMatchObject({ trust_device: false });
+  expect(m.verifies[0]).toMatchObject({ trust_device: true });
 });
 
 test("K221-UI-019 入力欄の字：幅 1440 は 14px（キャンバス）・幅 375 は 16px（D-144.7）。どちらも高さ 42・白地・線 #DDE2E9・角丸 8", async ({

@@ -68,7 +68,7 @@ test("SCR-LOGIN-003 SCR-LOGIN-034 E-AUTH-001-A E-AUTH-001-C E-AUTH-002-A E-AUTH-
   await page.locator('[data-part="auth-box"]').getByRole("link", { name: "パスワードを忘れた" }).click();
   await expect(page).toHaveURL(/\/password-reset$/);
 });
-test("SCR-LOGIN-002 SCR-LOGIN-030 SCR-LOGIN-031 SCR-LOGIN-032 SCR-LOGIN-033 SCR-LOGIN-011 確認のコード：2 段階を設定した人はパスワードの後に 6 つの枠。チェックを外して入れる → /today。「認証アプリが使えない」でバックアップコードの欄に切り替わる", async ({
+test("SCR-LOGIN-002 SCR-LOGIN-030 SCR-LOGIN-031 SCR-LOGIN-032 SCR-LOGIN-033 SCR-LOGIN-011 確認のコード：2 段階を設定した人はパスワードの後に 6 つの枠（30 日きかないのチェックは出さない）。バックアップコードで入れる → /today。「認証アプリが使えない」でバックアップコードの欄に切り替わる", async ({
   page,
 }) => {
   const u = await signupViaApi();
@@ -88,10 +88,8 @@ test("SCR-LOGIN-002 SCR-LOGIN-030 SCR-LOGIN-031 SCR-LOGIN-032 SCR-LOGIN-033 SCR-
   await page.getByLabel("パスワード", { exact: true }).fill(PW);
   await page.getByRole("button", { name: "次へ", exact: true }).click();
   await expect(page.locator("form[data-state='m'] h1")).toHaveText("確認のコード");
-  const trust = page.getByLabel("この端末では 30 日間きかない");
-  await expect(trust).toBeChecked();
-  await trust.uncheck();
-  await expect(trust).not.toBeChecked();
+  // 「この端末では 30 日間きかない」はキャンバスに無いので出さない（K-221 の決める人に聞くこと 2 のおすすめ・口には既定の true を送る）
+  await expect(page.locator('[data-part="auth-box"]').getByRole("checkbox")).toHaveCount(0);
   await page.getByRole("button", { name: "認証アプリが使えない" }).click();
   await expect(page.locator("form[data-state='m'] h1")).toHaveText("バックアップコードで入る");
   await page.getByLabel("バックアップコード").fill(backup);
