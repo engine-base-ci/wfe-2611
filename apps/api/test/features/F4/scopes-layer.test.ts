@@ -27,11 +27,26 @@ beforeAll(async () => {
   f = await makeFixture([ticketHooks]);
   const c = await f.company(`K249 の会社 ${randomUUID().slice(0, 6)}`, "EG");
   tenantId = c.tenantId;
-  deptLayer = await one("insert into layers (tenant_id, key, label, order_no) values ($1, 'dept', '部門', 1) returning id", [tenantId]);
-  teamLayer = await one("insert into layers (tenant_id, key, label, order_no) values ($1, 'team', 'チーム', 2) returning id", [tenantId]);
-  sales = await one("insert into scopes (tenant_id, parent_id, layer_id, name, ticket_prefix) values ($1, $2, $3, '営業', 'SL') returning id", [tenantId, c.rootScope, deptLayer]);
-  acct = await one("insert into scopes (tenant_id, parent_id, layer_id, name, ticket_prefix) values ($1, $2, $3, '経理', 'KR') returning id", [tenantId, c.rootScope, deptLayer]);
-  team = await one("insert into scopes (tenant_id, parent_id, layer_id, name, ticket_prefix) values ($1, $2, $3, '営業 1 課', 'S1') returning id", [tenantId, sales, teamLayer]);
+  deptLayer = await one(
+    "insert into layers (tenant_id, key, label, order_no) values ($1, 'dept', '部門', 1) returning id",
+    [tenantId],
+  );
+  teamLayer = await one(
+    "insert into layers (tenant_id, key, label, order_no) values ($1, 'team', 'チーム', 2) returning id",
+    [tenantId],
+  );
+  sales = await one(
+    "insert into scopes (tenant_id, parent_id, layer_id, name, ticket_prefix) values ($1, $2, $3, '営業', 'SL') returning id",
+    [tenantId, c.rootScope, deptLayer],
+  );
+  acct = await one(
+    "insert into scopes (tenant_id, parent_id, layer_id, name, ticket_prefix) values ($1, $2, $3, '経理', 'KR') returning id",
+    [tenantId, c.rootScope, deptLayer],
+  );
+  team = await one(
+    "insert into scopes (tenant_id, parent_id, layer_id, name, ticket_prefix) values ($1, $2, $3, '営業 1 課', 'S1') returning id",
+    [tenantId, sales, teamLayer],
+  );
   me = await f.person(tenantId, c.rootScope, { name: "高本", ticketAbility: "edit" });
   for (const s of [sales, acct, team])
     await f.admin.query(
@@ -39,7 +54,10 @@ beforeAll(async () => {
       [tenantId, me.id, s],
     );
   const o = await f.company(`K249 の別の会社 ${randomUUID().slice(0, 6)}`, "OT");
-  otherLayer = await one("insert into layers (tenant_id, key, label, order_no) values ($1, 'dept', '部門', 1) returning id", [o.tenantId]);
+  otherLayer = await one(
+    "insert into layers (tenant_id, key, label, order_no) values ($1, 'dept', '部門', 1) returning id",
+    [o.tenantId],
+  );
 }, 60_000);
 afterAll(async () => {
   await f?.close();
