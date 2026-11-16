@@ -1,8 +1,8 @@
 // K-225「作る画面の区画を文書の見た目に」の画面の試験（実 Chrome・実装より先に積む）。正のモック：04_design/canvas/Create.dc.html の本文の箱。
 //   画面の形（実装の役が作る）：section[aria-label="本文"]（K-224 の白い箱の 2 つめ）の中に .k-create-doc（padding 8px 28px 24px・max-width 900）。
-//     種別の区画ごとに h2（区画の名前・必須なら b「必須」・ひな形の補足は span）と、その h2 を名前に持つ欄（textbox・aria-labelledby で h2 に結ぶ）。
+//     種別の区画ごとに h2（区画の名前の span[id]・必須なら b「必須」・ひな形の補足は span）と、区画の名前だけを名前に持つ欄（textbox・aria-labelledby で h2 の中の名前の span に結ぶ）。
 //   期待は決める人の答え（D-145.8・D-145.9）：文書の道具の帯（14 個）は出すが押せない（グレー）。「＋ 見出しを足す」も押せない。
-//   区画の見出しの値は正本の部品 section-heading-form（作る画面・20／22・6）。詳細の画面の section-heading（28・8）と名前を分けて正本に持つ（PM の決め）。
+//   区画の見出しの値は正本の部品 section-title-form（作る画面・22・6。最初の見出しは section-title-form-first の 20・6）。詳細の画面は前からの section-title（28・8）のまま（名前を分けて正本に持つ・PM の決め）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -122,7 +122,10 @@ test("K225-UI-005 区画の欄は h2 を名前に持つ（読み上げで「目�
   await expect(box).toHaveCount(1);
   const labelled = await box.getAttribute("aria-labelledby");
   expect(labelled).toBeTruthy();
-  await expect(page.locator(`[id="${labelled!.split(/\s+/)[0]}"]`)).toHaveJSProperty("tagName", "H2");
+  // 名前は h2 の中の区画の名前だけ（「必須」の印や補足を名前に入れない）
+  const target = page.locator(`[id="${labelled!.split(/\s+/)[0]}"]`);
+  await expect(target).toHaveText("目的");
+  expect(await target.evaluate((e) => e.closest("h2") !== null)).toBe(true);
   await box.fill("月末の請求を出す");
   await expect.poll(() => JSON.stringify(m.draftSaves.at(-1) ?? {})).toContain("月末の請求を出す");
 });
@@ -165,6 +168,13 @@ test("K225-UI-008 文書の道具の帯：14 個がキャンバスの順に在�
   const names = await bar.locator("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   expect(names).toEqual(TOOLS);
   await expect(bar).toContainText("種別「タスク」のひな形");
+  // 帯の見た目（キャンバス：地は表の頭の色・下に薄い線・ボタンの高さ 28）
+  expect(await bar.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(250, 251, 252)");
+  expect(await bar.evaluate((e) => getComputedStyle(e).borderBottomColor)).toBe("rgb(237, 240, 244)");
+  const h = await bar
+    .locator("button")
+    .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+  expect(new Set(h)).toEqual(new Set([28]));
   const box = doc(page).getByRole("textbox", { name: "目的", exact: true });
   await box.fill("書いた字");
   await expect.poll(() => m.draftSaves.length).toBeGreaterThan(0);
@@ -178,7 +188,8 @@ test("K225-UI-008 文書の道具の帯：14 個がキャンバスの順に在�
   }
   await expect(box).toHaveValue("書いた字");
   expect(m.draftSaves.length).toBe(saves);
-  const add = doc(page).locator('[aria-disabled="true"]', { hasText: "＋ 見出しを足す" });
+  const add = doc(page).getByRole("button", { name: /＋ 見出しを足す/ });
+  await expect(add).toHaveAttribute("aria-disabled", "true");
   await expect(add).toHaveCount(1);
   expect(await add.evaluate((e) => getComputedStyle(e).opacity)).toBe(DISABLED_OPACITY);
   const heads = await doc(page).locator("h2").count();
@@ -202,6 +213,16 @@ test("K225-UI-009 幅 320・375・768・1024・1440：本文の箱が横に溢�
   const box = (await doc(page).getByRole("textbox", { name: "目的", exact: true }).boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(sec.x);
   expect(box.x + box.width).toBeLessThanOrEqual(sec.x + sec.width);
+  // 767 以下はキャンバスどおり、道具の帯と文書の左右が 16px
+  for (const sel of [".k-create-doc", '[role="toolbar"][aria-label="文書の道具"]']) {
+    const pl = await doc(page)
+      .locator(sel)
+      .evaluate((e) => getComputedStyle(e).paddingLeft);
+    const pr = await doc(page)
+      .locator(sel)
+      .evaluate((e) => getComputedStyle(e).paddingRight);
+    expect([pl, pr], sel).toEqual(["16px", "16px"]);
+  }
 });
 
 test("K225-UI-010 暗いテーマ：本文の箱の地は暗いテーマの --k-card（白でない）・必須の印は暗いテーマの --k-error", async ({
@@ -268,24 +289,53 @@ for (const w of G?.widths ?? [1440]) {
   });
 }
 
-test("K225-UI-013 正本に区画の見出しの部品が 2 つ（詳細 section-heading：上 28・下 8／作る画面 section-heading-form：上 22・下 6）・作る画面の見出しは form の方の値", async ({
+test("K225-UI-013 正本に区画の見出しの部品が 2 つ（詳細は前からの section-title：上 28／作る画面は section-title-form：上 22・下 6、最初の見出しは section-title-form-first：上 20）・作る画面の見出しはその値", async ({
   page,
 }) => {
   const design = readFileSync(join(ROOT, "04_design/DESIGN-kaname.md"), "utf8");
   const front = design.split(/^---$/m)[1] ?? "";
-  expect(front).toMatch(/\n {2}section-heading:\n(?: {4}.*\n)*? {4}margin: "28px 0 8px"\n/);
-  expect(front).toMatch(/\n {2}section-heading-form:\n(?: {4}.*\n)*? {4}margin: "22px 0 6px"\n/);
+  expect(front).toMatch(/\n {2}section-title:\n(?: {4}.*\n)*? {4}margin: "28px 0 \{spacing\.sm\}"\n/);
+  expect(front).toMatch(/\n {2}section-title-form:\n(?: {4}.*\n)*? {4}margin: "22px 0 6px"\n/);
+  expect(front).toMatch(/\n {2}section-title-form-first:\n(?: {4}.*\n)*? {4}margin: "20px 0 6px"\n/);
   await mockCreate(page);
   await openCreate(page);
   await loaded(page);
-  const token = await page.evaluate(() =>
-    getComputedStyle(document.documentElement).getPropertyValue("--k-c-section-heading-form-m").trim(),
-  );
-  expect(token).toBe("22px 0 6px");
-  expect(
-    await doc(page)
+  const tokens = await page.evaluate(() => {
+    const st = getComputedStyle(document.documentElement);
+    return ["section-title-margin", "section-title-form-margin", "section-title-form-first-margin"].map((k) =>
+      st.getPropertyValue(`--k-c-${k}`).trim(),
+    );
+  });
+  expect(tokens[0]).not.toBe(""); // 詳細の画面（.k-section h2）が読む前からのトークンは消さない
+  expect(tokens.slice(1)).toEqual(["22px 0 6px", "20px 0 6px"]);
+  const m = (n: number) =>
+    doc(page)
       .locator("h2")
-      .nth(1)
-      .evaluate((e) => getComputedStyle(e).margin),
-  ).toBe("22px 0px 6px");
+      .nth(n)
+      .evaluate((e) => getComputedStyle(e).margin);
+  expect(await m(0)).toBe("20px 0px 6px");
+  expect(await m(1)).toBe("22px 0px 6px");
+});
+
+test("K225-UI-014 本文の箱の「テスト仕様」（D-145.9）：見出しと空の箱が在り、「＋ 項目を足す」「抜けを点検する」はグレーで押しても Enter でも何も起きない・AI の文は出ない", async ({
+  page,
+}) => {
+  const m = await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  const spec = doc(page).getByRole("region", { name: "テスト仕様" });
+  await expect(spec).toBeVisible();
+  await expect(spec).not.toContainText("AI が案を出した");
+  const saves = m.draftSaves.length;
+  const url = page.url();
+  for (const name of ["＋ 項目を足す", "抜けを点検する"]) {
+    const b = spec.getByRole("button", { name, exact: true });
+    await expect(b, name).toHaveAttribute("aria-disabled", "true");
+    expect(await b.evaluate((e) => getComputedStyle(e).opacity), name).toBe(DISABLED_OPACITY);
+    await b.click({ force: true });
+    await b.press("Enter");
+  }
+  expect(page.url()).toBe(url);
+  expect(m.draftSaves.length).toBe(saves);
+  expect(m.creates).toHaveLength(0);
 });
