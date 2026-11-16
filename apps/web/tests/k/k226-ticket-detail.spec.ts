@@ -428,7 +428,7 @@ test("K226-UI-021 戻る道：本文に「チケットへ戻る」が無い。�
 }) => {
   await open(page);
   await expect(page.getByRole("link", { name: "チケットへ戻る" })).toHaveCount(0);
-  await page.getByRole("navigation", { name: "いまの場所" }).getByRole("link", { name: "チケット" }).click();
+  await page.getByRole("navigation", { name: "いまの場所" }).getByRole("link", { name: "チケット", exact: true }).click();
   await expect(page).toHaveURL(/\/tickets$/);
 });
 

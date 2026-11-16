@@ -24,8 +24,10 @@ import type { SpecRow } from "../_lib/row";
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, "../../../..");
 export const WIDTHS = [320, 375, 768, 1024, 1440] as const;
-/** 正本の使えない状態の部品（button-disabled・input-disabled・tab-disabled）の薄さ */
-export const DISABLED_OPACITY = "0.55";
+/** 正本の使えない状態の部品（button-disabled・input-disabled・tab-disabled）の薄さ（本番の組み立てで「.55」になっても同じに数で比べる） */
+export const DISABLED_OPACITY = 0.55;
+/** 計算後の薄さを数で（祖先の薄さは掛けない・その要素の opacity だけ） */
+export const opacityOf = async (loc: Locator) => Number.parseFloat(await cssOf(loc, "opacity"));
 export const LINE = "rgb(221, 226, 233)";
 export const WHITE = "rgb(255, 255, 255)";
 export const RED_TEXT = "rgb(185, 28, 28)";
@@ -64,7 +66,7 @@ export function countWrites(page: Page) {
 export async function expectInert(page: Page, loc: Locator, name: string, writes: { n: number }) {
   await expect(loc, name).toHaveCount(1);
   await expect(loc, name).toHaveAttribute("aria-disabled", "true");
-  expect(await cssOf(loc, "opacity"), `${name} の薄さ`).toBe(DISABLED_OPACITY);
+  expect(await opacityOf(loc), `${name} の薄さ`).toBeCloseTo(DISABLED_OPACITY, 3);
   const url = page.url();
   const before = writes.n;
   await loc.click({ force: true });
