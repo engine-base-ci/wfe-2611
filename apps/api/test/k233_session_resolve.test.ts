@@ -182,7 +182,7 @@ afterAll(async () => {
 });
 
 describe("K-233 数（直す前と後で同じ測り方）", () => {
-  it("K233-API-001 ログインした人が GET /api/v1/scopes：200・文 10 以下・解決は 2 本・member_left 0 本・kaname_auth は 1 本", async () => {
+  it("K233-API-001 ログインした人が GET /api/v1/scopes：200・文 10 以下・解決は 2 本・member_left 0 本・kaname_auth は 1 本・begin 2 以下", async () => {
     const w = await person();
     await scopes(w.token); // 端末と国を決める 1 回目（見張りの初回の書き込みを数えない）
     const { out, sql } = await counted(() => scopes(w.token));
@@ -194,6 +194,7 @@ describe("K-233 数（直す前と後で同じ測り方）", () => {
     expect(beforeFirstBegin(sql).length, sql.join("\n")).toBe(2);
     expect(n(sql, /member_left/), sql.join("\n")).toBe(0);
     expect(n(sql, /kaname_auth/), sql.join("\n")).toBe(1);
+    expect(n(sql, /^\s*begin\b/i), sql.join("\n")).toBeLessThanOrEqual(2);
   });
 
   it("K233-API-002 ログインした人が GET /api/auth-ext/me：200・本人の member と会社・文 10 以下", async () => {
@@ -262,6 +263,16 @@ describe("K-233 振る舞いは今のまま", () => {
     expect((await scopes(w.token, { country: "JP" })).status).toBe(200);
     expect((await scopes(w.token, { country: "US" })).status).toBe(401);
     expect((await sessionRow(w)).revoke_reason_id).toBe("country_changed");
+    expect(await events(w, "suspicious_connection")).toBe(1);
+  });
+
+  it("K233-API-018 端末が変わる（Chrome/macOS → Firefox/Windows）：1 回目 200・2 回目 401・device_changed・suspicious_connection が 1 行", async () => {
+    const w = await person();
+    const FIREFOX_WIN = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:132.0) Gecko/20100101 Firefox/132.0";
+    expect((await scopes(w.token)).status).toBe(200);
+    const r = await get(app, "/api/v1/scopes", { ...head(w.token), "user-agent": FIREFOX_WIN });
+    expect(r.status).toBe(401);
+    expect((await sessionRow(w)).revoke_reason_id).toBe("device_changed");
     expect(await events(w, "suspicious_connection")).toBe(1);
   });
 
