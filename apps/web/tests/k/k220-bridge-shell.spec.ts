@@ -35,12 +35,16 @@ interface Mock {
   reads: Record<string, number>;
   devices: { state: "live" | "waiting" | "asleep" }[];
   holdDevices: boolean;
+  /** PC の一覧の口の答えの番号（403 など）。既定 200 */
+  devicesStatus: number;
+  /** この回数より後の PC の一覧の答えは「つながっている 1 台」（待っている → つながったを作る） */
+  liveAfter: number | null;
 }
 const ok = (data: unknown, meta: Record<string, unknown> = {}): Reply => ({ status: 200, body: { data, meta } });
 const never = () => new Promise<never>(() => undefined);
 
 async function mockApi(page: Page, o: Partial<Mock> = {}): Promise<Mock> {
-  const m: Mock = { reads: {}, devices: [], holdDevices: false, ...o };
+  const m: Mock = { reads: {}, devices: [], holdDevices: false, devicesStatus: 200, liveAfter: null, ...o };
   await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), `tok-${WS}`);
   // 本人の Bridge に届かせない（この PC に Bridge が無い扱い）
   await page.route(/127\.0\.0\.1:38617/, (route) => route.abort("connectionrefused"));
@@ -62,15 +66,20 @@ async function mockApi(page: Page, o: Partial<Mock> = {}): Promise<Mock> {
     else if (p === "/api/v1/approvals/queue") r = ok([], { limit: 20, counts: { total: 2 }, cursor: null });
     else if (p === "/api/v1/bridge/devices") {
       if (m.holdDevices) return never();
-      r = ok(
-        m.devices.map((d, i) => ({
-          id: `d${i}`,
-          device_label: "高本の MacBook",
-          state: d.state,
-          last_seen_at: "2026-11-15T00:00:00Z",
-          version: "1.4.0",
-        })),
-      );
+      const n = m.reads[p] ?? 0;
+      const list = m.liveAfter !== null && n > m.liveAfter ? [{ state: "live" as const }] : m.devices;
+      r =
+        m.devicesStatus !== 200
+          ? { status: m.devicesStatus, body: { error: "forbidden", code: "FORBIDDEN" } }
+          : ok(
+              list.map((d, i) => ({
+                id: `d${i}`,
+                device_label: "高本の MacBook",
+                state: d.state,
+                last_seen_at: "2026-11-15T00:00:00Z",
+                version: "1.4.0",
+              })),
+            );
     } else if (p === "/api/v1/bridge/pairing-codes" && req.method() === "POST")
       r = { status: 201, body: { data: { code: "KQ7M2X", expires_at: new Date(Date.now() + 600_000).toISOString() } } };
     await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
@@ -111,14 +120,19 @@ test("K220-UI-001 幅 1440：外枠（左のメニュー 216px）の中に入り
   await expect(page.locator("h1")).toHaveCount(1);
 });
 
-test("K220-UI-002 上の帯のいまの場所：「自分の設定 › PC と使った量」。自分の設定の画面はまだ無いので「自分の設定」はリンクにしない", async ({
+test("K220-UI-002 上の帯のいまの場所：「自分の設定 › PC と使った量」。自分の設定の画面はまだ無いので「自分の設定」は出すが押せない（role=link・aria-disabled・href なし・薄さ 0.55・押しても移らない）", async ({
   page,
 }) => {
   await mockApi(page, { devices: [{ state: "live" }] });
   await open(page);
   const crumbs = page.getByRole("navigation", { name: "いまの場所" });
   await expect(crumbs).toHaveText(/自分の設定\s*›\s*PC と使った量/);
-  await expect(crumbs.getByRole("link", { name: "自分の設定" })).toHaveCount(0);
+  const top = crumbs.getByRole("link", { name: "自分の設定" });
+  await expect(top).toHaveAttribute("aria-disabled", "true");
+  expect(await top.getAttribute("href")).toBeNull();
+  expect(Number(await top.evaluate((e) => getComputedStyle(e).opacity))).toBeCloseTo(0.55, 2);
+  await top.click({ force: true });
+  await expect(page).toHaveURL(/\/setup\/bridge$/);
 });
 
 test("K220-UI-003 第 2 ナビ：見出し アカウント・分身・ワークスペースごと。項目は プロフィール・ログインと安全・PC と使った量・預けたログイン情報・知らせ の順で、PC と使った量 が今いる項目（aria-current=page・白い地・600）", async ({
@@ -132,8 +146,19 @@ test("K220-UI-003 第 2 ナビ：見出し アカウント・分身・ワーク�
     await expect(sub.getByText(h, { exact: true })).toBeVisible();
   const names = (await sub.locator(".k-me-sub-t").allInnerTexts()).map((x) => x.trim());
   expect(names).toEqual(["プロフィール", "ログインと安全", "PC と使った量", "預けたログイン情報", "知らせ"]);
+  expect(await sub.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(237, 240, 244)");
+  expect(await sub.evaluate((e) => getComputedStyle(e).borderRightColor)).toBe("rgb(221, 226, 233)");
+  const head = sub.locator(".k-me-sub-h").first();
+  expect(await head.evaluate((e) => getComputedStyle(e).fontSize)).toBe("11px");
+  expect(await head.evaluate((e) => getComputedStyle(e).color)).toBe("rgb(107, 117, 133)");
+  const item = subItem(page, "ログインと安全");
+  expect(Math.round((await item.boundingBox())!.height)).toBe(36);
+  expect(await item.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe("8px");
+  expect(await item.evaluate((e) => getComputedStyle(e).color)).toBe(MUTED);
   const cur = sub.locator('a[aria-current="page"]');
   await expect(cur).toHaveCount(1);
+  expect(await cur.evaluate((e) => getComputedStyle(e).color)).toBe("rgb(19, 27, 39)");
+  expect(await cur.evaluate((e) => getComputedStyle(e).boxShadow)).not.toBe("none");
   await expect(cur).toContainText("PC と使った量");
   expect(await cur.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(WHITE);
   expect(await cur.evaluate((e) => getComputedStyle(e).fontWeight)).toBe("600");
@@ -163,6 +188,9 @@ test("K220-UI-005 第 2 ナビのまだ無い画面（プロフィール・知�
     await it.click({ force: true });
     await expect(page, name).toHaveURL(/\/setup\/bridge$/);
     expect(await it.getAttribute("tabindex"), name).toBe("-1");
+    await it.focus();
+    await page.keyboard.press("Enter");
+    await expect(page, name).toHaveURL(/\/setup\/bridge$/);
   }
 });
 
@@ -205,7 +233,7 @@ test("K220-UI-008 第 2 ナビの幅：1440 は 232px（項目の字が出る）
   expect(await overflowX(page)).toBe(0);
 });
 
-test("K220-UI-009 本文の箱と見出し：箱は padding 22px 28px・段の間 14px・幅は 900 まで。見出しの行は帯にしない（地なし・下の線なし）、h1 は 20px・700、説明は 12px・灰で h1 の右に並ぶ", async ({
+test("K220-UI-009 本文の箱と見出し：箱は x 448・幅 900・padding 22px 28px・段の間 14px。見出しの行は帯にしない（地なし・下の線なし）、h1 は 20px・700、説明（キャンバスの字）は 12px・灰で h1 の右に並ぶ", async ({
   page,
 }) => {
   await mockApi(page, { devices: [{ state: "live" }] });
@@ -213,13 +241,20 @@ test("K220-UI-009 本文の箱と見出し：箱は padding 22px 28px・段の�
   expect(await css(page, BODY, "padding-top")).toBe("22px");
   expect(await css(page, BODY, "padding-left")).toBe("28px");
   expect(await css(page, BODY, "row-gap")).toBe("14px");
-  expect((await rect(page, BODY)).width).toBeLessThanOrEqual(900);
+  expect(await css(page, BODY, "padding-right")).toBe("28px");
+  expect(await css(page, BODY, "padding-bottom")).toBe("22px");
+  const body = await rect(page, BODY);
+  expect(Math.abs(body.x - 448), `本文の箱の左 ${body.x}（左のメニュー 216 と第 2 ナビ 232 の右）`).toBeLessThanOrEqual(
+    2,
+  );
+  expect(Math.abs(body.width - 900), `本文の箱の幅 ${body.width}`).toBeLessThanOrEqual(2);
   const head = `${BODY} .k-page-head`;
   expect(await css(page, head, "background-color")).toBe("rgba(0, 0, 0, 0)");
   expect(await css(page, head, "border-bottom-width")).toBe("0px");
   expect(await css(page, `${head} h1`, "font-size")).toBe("20px");
   expect(await css(page, `${head} h1`, "font-weight")).toBe("700");
   const desc = page.locator(`${head} .k-desc`).first();
+  await expect(desc).toHaveText("分身はあなたの PC で動く。どのワークスペースの分身も同じ PC を使う");
   expect(await desc.evaluate((e) => getComputedStyle(e).fontSize)).toBe("12px");
   expect(await desc.evaluate((e) => getComputedStyle(e).color)).toBe(MUTED);
   const h = await rect(page, `${head} h1`);
@@ -232,7 +267,7 @@ test("K220-UI-010 外枠の口は 1 画面で 1 回ずつ（自分・承認待�
 }) => {
   const m = await mockApi(page, { devices: [{ state: "live" }] });
   await open(page);
-  await expect(page.getByRole("navigation", { name: "メニュー", exact: true })).toContainText("PC");
+  await expect(page.getByRole("navigation", { name: "メニュー", exact: true })).toContainText("PC つながっている");
   await expect.poll(() => m.reads["/api/auth-ext/me"] ?? 0).toBeGreaterThanOrEqual(1);
   expect(m.reads["/api/auth-ext/me"]).toBe(1);
   expect(m.reads["/api/v1/approvals/queue"] ?? 0).toBeLessThanOrEqual(1);
@@ -241,10 +276,13 @@ test("K220-UI-010 外枠の口は 1 画面で 1 回ずつ（自分・承認待�
 test("K220-UI-011 PC の一覧を読んでいる間（D-144.8）：外枠と見出し「PC をつなぐ」はすぐ出る。「読み込んでいます…」は 2.9 秒では出ず 3 秒を過ぎて出る", async ({
   page,
 }) => {
-  await page.clock.install();
+  await page.clock.install({ time: new Date("2026-11-16T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-11-16T00:00:01Z")); // 実時間で進めない
   await mockApi(page, { holdDevices: true });
   await page.setViewportSize({ width: 1440, height: 900 });
+  const asked = page.waitForRequest((r) => new URL(r.url()).pathname === "/api/v1/bridge/devices");
   await page.goto("/setup/bridge");
+  await asked;
   await expect(page.locator(".k-shell")).toBeVisible();
   await expect(page.locator(`${BODY} h1`)).toHaveText("PC をつなぐ");
   await page.clock.runFor(2900);
@@ -279,10 +317,9 @@ test("K220-UI-013 幅 375：本文の一番下（前の設定の画面へのリ�
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const l = (await link.boundingBox())!;
   const tabs = page.getByRole("navigation", { name: "下のタブ" });
-  if (await tabs.isVisible()) {
-    const t = (await tabs.boundingBox())!;
-    expect(l.y + l.height).toBeLessThanOrEqual(t.y);
-  }
+  await expect(tabs).toBeVisible();
+  const t = (await tabs.boundingBox())!;
+  expect(l.y + l.height).toBeLessThanOrEqual(t.y);
 });
 
 interface Group {
@@ -335,3 +372,27 @@ for (const w of G?.widths ?? [1440]) {
     expect(mismatches(rows), bad.join("\n")).toBe(0);
   });
 }
+
+test("K220-UI-016 この画面で PC がつながったら（待っている → つながっている）、左のメニューの PC の状態も「PC つながっている」に変わる（外枠は口を読み直さず、画面の答えを渡す）", async ({
+  page,
+}) => {
+  const m = await mockApi(page, { devices: [{ state: "waiting" }], liveAfter: 1 });
+  await page.clock.install();
+  await open(page);
+  const nav = page.getByRole("navigation", { name: "メニュー", exact: true });
+  await expect(nav).not.toContainText("PC つながっている");
+  await page.clock.fastForward(6_000);
+  await expect(nav).toContainText("PC つながっている");
+  expect(m.reads["/api/auth-ext/me"]).toBe(1);
+});
+
+test("K220-UI-017 PC の一覧の口が 403（権限なし）：外枠の中に「この画面を見る権限がありません」が出る（外枠の外に出さない）", async ({
+  page,
+}) => {
+  await mockApi(page, { devicesStatus: 403 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/setup/bridge");
+  await expect(page.getByRole("heading", { name: /この画面を見る権限がありません/ })).toBeVisible();
+  await expect(page.locator(".k-shell")).toBeVisible();
+  await expect(page.locator(".k-shell").getByRole("heading", { name: /この画面を見る権限がありません/ })).toBeVisible();
+});
