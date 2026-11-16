@@ -23,7 +23,19 @@ import {
   ticketOf,
   type Band,
 } from "../features/F5/approve-complete.harness";
-import { LINE, ROOT, WHITE, WIDTHS, box, countWrites, cssOf, expectInert, fidelityCompareTests, fidelityConfigTest, overflowX } from "./detail-kit";
+import {
+  LINE,
+  ROOT,
+  WHITE,
+  WIDTHS,
+  box,
+  countWrites,
+  cssOf,
+  expectInert,
+  fidelityCompareTests,
+  fidelityConfigTest,
+  overflowX,
+} from "./detail-kit";
 
 const ORANGE_BG = "rgb(252, 235, 213)";
 const ORANGE_LINE = "rgb(243, 211, 167)";
@@ -156,7 +168,9 @@ test("K227-UI-008 空白の無い長い成果物（3000 字）：カードの字
   const m = await mockApi(page);
   m.on.detail = (req) => ({
     status: 200,
-    body: { data: detailOf(new URL(req.url()).pathname.split("/").at(-1)!, { artifact_version: { version: 2, text: long } }) },
+    body: {
+      data: detailOf(new URL(req.url()).pathname.split("/").at(-1)!, { artifact_version: { version: 2, text: long } }),
+    },
   });
   await openTicketSettled(page, 375);
   await expect(artifactCard(page)).toContainText("成果物の版 2");
@@ -187,7 +201,9 @@ test("K227-UI-009 取り消せない注意：帯の箱の中の赤い箱（#FDEC
   await expect(statusBox(page).locator(".k-band-caution")).toHaveCount(0);
 });
 
-test("K227-UI-010 24 時間の聞き直し（approval.note）：帯の箱の中に文が出る（箱の外に別の知らせを並べない）", async ({ page }) => {
+test("K227-UI-010 24 時間の聞き直し（approval.note）：帯の箱の中に文が出る（箱の外に別の知らせを並べない）", async ({
+  page,
+}) => {
   await mockApi(page, { stage: "awaiting_approval", approval: pending({ note: MSG.note24h }) });
   await openTicketSettled(page);
   await expect(statusBox(page)).toContainText(MSG.note24h);
@@ -252,7 +268,10 @@ test("K227-UI-014 作業中で AI に任せられて完了にもできる：本�
   const primaries = page.locator('#k-main .k-btn[data-variant="primary"]:not([aria-disabled="true"])');
   await expect(primaries).toHaveCount(1);
   await expect(primaries).toHaveText("完了にする");
-  await expect(page.getByRole("button", { name: "AI に任せる", exact: true })).toHaveAttribute("data-variant", "outlined");
+  await expect(page.getByRole("button", { name: "AI に任せる", exact: true })).toHaveAttribute(
+    "data-variant",
+    "outlined",
+  );
 });
 
 test("K227-UI-015 口の失敗の知らせ（差し戻しが 409）：帯の region の中の赤い箱（role=alert・#FDECEC・線 #F3C7C7）に正本の文。地の文に混ぜない", async ({
