@@ -98,7 +98,11 @@ async function open(
   await page.route(/\/api\/v1\/scopes(\?|$)/, (route) =>
     route.fulfill(
       scopesFail
-        ? { status: 500, contentType: "application/json", body: JSON.stringify({ error: "internal", code: "E-PAGE-003" }) }
+        ? {
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({ error: "internal", code: "E-PAGE-003" }),
+          }
         : {
             status: 200,
             contentType: "application/json",
@@ -337,7 +341,9 @@ test("K226-UI-011 区画の本文：改行を残す（実施事項の 2 行が 2
   expect(await page.evaluate(() => (window as unknown as { __k226?: number }).__k226)).toBeUndefined();
 });
 
-test("K226-UI-012 空白の無い長い字（300 字）の区画も、本文の箱の中で折り返す（幅 375・1440 で横溢れ 0）", async ({ page }) => {
+test("K226-UI-012 空白の無い長い字（300 字）の区画も、本文の箱の中で折り返す（幅 375・1440 で横溢れ 0）", async ({
+  page,
+}) => {
   const long = "あ".repeat(150) + "a".repeat(150);
   for (const w of [375, 1440]) {
     await open(page, { stage: "doing", todo: long }, {}, w);
@@ -499,7 +505,10 @@ test("K226-UI-021 戻る道：本文に「チケットへ戻る」が無い。�
 }) => {
   await open(page);
   await expect(page.getByRole("link", { name: "チケットへ戻る" })).toHaveCount(0);
-  await page.getByRole("navigation", { name: "いまの場所" }).getByRole("link", { name: "チケット", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "いまの場所" })
+    .getByRole("link", { name: "チケット", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/tickets$/);
 });
 
@@ -513,7 +522,9 @@ for (const w of [768, 375]) {
   });
 }
 
-test("K226-UI-023 幅 320・375・768・1024・1440：横溢れ 0。題名 h1 の箱と 1 文字目の左の端が画面の中", async ({ page }) => {
+test("K226-UI-023 幅 320・375・768・1024・1440：横溢れ 0。題名 h1 の箱と 1 文字目の左の端が画面の中", async ({
+  page,
+}) => {
   const bad: string[] = [];
   for (const w of WIDTHS) {
     await open(page, { stage: "doing" }, {}, w);
@@ -555,7 +566,10 @@ test("K226-UI-025 操作要素の漏れ：詳細の本文と右のパネルの�
   page,
 }) => {
   await open(page, { stage: "awaiting_approval", approval: pending() }, {}, 1440, [run({})]);
-  const have = new Set([...SPEC_ROWS, ...detailRows(["目的", "完了の条件", "実施事項"]).map((r) => `${r.role}|${r.name}`)]);
+  const have = new Set([
+    ...SPEC_ROWS,
+    ...detailRows(["目的", "完了の条件", "実施事項"]).map((r) => `${r.role}|${r.name}`),
+  ]);
   const inBands = new Set(
     (
       await Promise.all(
