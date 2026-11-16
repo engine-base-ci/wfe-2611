@@ -364,14 +364,19 @@ test("K256-UI-011 幅 320・375・768・1024・1440（期限切れ・同意）�
   expect(bad).toEqual([]);
 });
 
-test('K256-UI-013 /verify-email を手がかり無しで開く：入口の箱（[data-part="auth-box"]）が一度出たら、手がかりを読む間も消えない（真っ白にしない・#18）', async ({
+test('K256-UI-013 /verify-email を手がかり無しで開く：開いた最初の HTML の時点で入口の箱（[data-part="auth-box"]）が在り、手がかりを読む間も消えない（真っ白にしない・#18）', async ({
   page,
 }) => {
   await mockApi(page);
   await page.addInitScript(() => {
-    const w = window as unknown as { __k256Blank: number; __k256Seen: boolean };
+    const w = window as unknown as { __k256Blank: number; __k256Seen: boolean; __k256AtDom: boolean | null };
     w.__k256Blank = 0;
     w.__k256Seen = false;
+    w.__k256AtDom = null;
+    // 開いた最初の HTML（画面の JS が動く前）に箱が在るか。手元の next dev でも本番の形でも同じに見る
+    document.addEventListener("DOMContentLoaded", () => {
+      w.__k256AtDom = document.querySelector('[data-part="auth-box"]') !== null;
+    });
     new MutationObserver(() => {
       const has = document.querySelector('[data-part="auth-box"]') !== null;
       if (has) w.__k256Seen = true;
@@ -383,9 +388,10 @@ test('K256-UI-013 /verify-email を手がかり無しで開く：入口の箱（
   await expect(h1(page)).toBeVisible();
   await expect(page.locator(BOX)).toHaveCount(1);
   const r = await page.evaluate(() => {
-    const w = window as unknown as { __k256Blank: number; __k256Seen: boolean };
-    return { blank: w.__k256Blank, seen: w.__k256Seen };
+    const w = window as unknown as { __k256Blank: number; __k256Seen: boolean; __k256AtDom: boolean | null };
+    return { blank: w.__k256Blank, seen: w.__k256Seen, atDom: w.__k256AtDom };
   });
+  expect(r.atDom, "開いた最初の HTML に入口の箱").toBe(true);
   expect(r.seen).toBe(true);
   expect(r.blank, "箱が消えた回数").toBe(0);
 });
