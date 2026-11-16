@@ -307,7 +307,13 @@ export async function mockApi(
       m.stepUps.push(req.postDataJSON() as Record<string, unknown>);
       reply = await m.on.stepUp(req);
     } else if (/\/me$/.test(p))
-      reply = { status: 200, body: { data: { id: ME, display_name: "高本", roles: ["member"], name: "高本" } } };
+      // 役は role_id で読む（分からない役は外枠が項目を出さない・K-138）
+      reply = {
+        status: 200,
+        body: {
+          data: { id: ME, member_id: ME, display_name: "高本", role_id: "owner", roles: ["member"], name: "高本" },
+        },
+      };
     else reply = { status: 200, body: { data: [], meta: { limit: 50 } } };
     await route.fulfill({ status: reply.status, contentType: "application/json", body: JSON.stringify(reply.body) });
   });
@@ -343,6 +349,8 @@ export const openQueue = async (page: Page, width = 1440) => {
   const res = await page.goto("/approvals");
   expect(res?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1, name: /承認待ち/ })).toBeVisible();
+  // 見出しは一覧を読む前から出る。最初の読み込みが終わる（読み込み中が消える）まで待ってから、試験が口の答えを差し替える（K-138）
+  await expect(page.locator('#k-main [aria-busy="true"]')).toHaveCount(0);
 };
 export const openTicket = async (page: Page, width = 1440) => {
   await page.setViewportSize({ width, height: 1000 });

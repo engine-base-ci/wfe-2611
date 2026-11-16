@@ -13,6 +13,7 @@ import { DelegateBand } from "@/features/F5/delegate/delegate-band";
 import { RunLog } from "@/features/F5/delegate/run-log";
 import { ACTIVE, useRuns } from "@/features/F5/delegate/use-run";
 import "@/features/F5/delegate/delegate.css";
+import { ShellBell } from "@/components/k/shell";
 import { TicketShell } from "./ticket-shell";
 
 interface Detail {
@@ -42,26 +43,33 @@ interface Detail {
   } | null;
 }
 
-/** 前からある外枠（AppShell）に載せる（D-128.151） */
+/** キャンバスどおりの新しい外枠に載せる（D-143.1）。上の帯のいまの場所は チケット › 番号（番号は読めてから） */
 export function TicketDetail({ id }: { id: string }) {
+  const [number, setNumber] = useState<string | null>(null);
   return (
-    <TicketShell>
-      <DetailBody id={id} />
+    <TicketShell
+      screen="tickets"
+      crumbs={[{ label: "チケット", href: "/tickets" }, ...(number ? [{ label: number }] : [])]}
+    >
+      <DetailBody id={id} onNumber={setNumber} />
     </TicketShell>
   );
 }
 
-function DetailBody({ id }: { id: string }) {
+function DetailBody({ id, onNumber }: { id: string; onNumber: (n: string) => void }) {
   const [d, setD] = useState<Detail | null>(null);
   const [code, setCode] = useState<string | null>(null);
   const here = `/tickets/${id}`;
   const load = useCallback(
     () =>
       call("getTicket", { params: { id }, screenId: "tickets" }).then((r) => {
-        if (r.ok) setD(r.data as unknown as Detail);
-        else setCode(errorCodeOf(r));
+        if (r.ok) {
+          const detail = r.data as unknown as Detail;
+          setD(detail);
+          onNumber(detail.ticket.number);
+        } else setCode(errorCodeOf(r));
       }),
-    [id],
+    [id, onNumber],
   );
   useEffect(() => {
     if (!getToken()) {
@@ -115,7 +123,11 @@ function DetailView({
       </a>
       <header className="k-page-head">
         <p className="k-desc">{t.number}</p>
-        <h1 id="ticket-title">{t.title}</h1>
+        {/* 767 以下は鈴を見出しの右に置く（キャンバス MobileList・K-138） */}
+        <div className="k-row">
+          <h1 id="ticket-title">{t.title}</h1>
+          <ShellBell />
+        </div>
         <p>
           <Badge>{d.stage?.name ?? ""}</Badge> {d.kind?.name ?? ""}・担当 {d.assignee?.display_name ?? "—"}・期限{" "}
           {t.due_on ?? "—"}

@@ -11,6 +11,7 @@ import { call, type CallErr } from "@/lib/api/call";
 import { messageOf } from "./message";
 import { ReturnDialog } from "./return-dialog";
 import { getToken } from "@/lib/api/client";
+import { ShellBell } from "@/components/k/shell";
 import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
 import { DUE_GROUPS, dueGroupOf } from "./due";
 import "./approve.css";
@@ -69,11 +70,12 @@ export function ApprovalsPage() {
   const pages = q.data?.pages ?? [];
   const total = pages.at(-1)?.total ?? 0;
   return (
-    <TicketShell counts={{ approvals: total }}>
+    <TicketShell screen="approvals" crumbs={[{ label: "承認待ち" }]} counts={{ approvals: total }}>
       <section className="k-root k-page k63-queue" aria-labelledby="approvals-title">
         <header className="k-page-head k63-head">
           <h1 id="approvals-title">承認待ち</h1>
           {q.data ? <span className="k63-count">{total} 件</span> : null}
+          <ShellBell />
         </header>
         {q.isError ? (
           <div className="k-state" role="alert">

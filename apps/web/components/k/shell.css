@@ -56,7 +56,22 @@
   flex: none;
   display: grid;
   place-items: center;
+}
+.k-ws-mark {
   font-weight: var(--k-fw-h1);
+}
+/* 会社の切り替え ▾ と グループの ★（まだ使えない：正本の button-disabled の薄さ・押しても何もしない） */
+.k-ws-switch,
+.k-nav-star {
+  opacity: var(--k-c-button-disabled-opacity);
+  cursor: not-allowed;
+}
+.k-nav-star {
+  /* 押せる的は 24px（全体の決まり）のまま、見出しの高さはキャンバスどおり（字の行より伸びた分を上下で吸収） */
+  display: inline-grid;
+  place-items: center;
+  margin-left: auto;
+  margin-block: -3px;
 }
 .k-ws-mark {
   width: 24px;
@@ -135,8 +150,13 @@
   color: var(--k-on-primary);
   font-weight: var(--k-fw-label-md);
 }
+.k-nav-item[data-group] {
+  /* グループの行はキャンバスどおり 30px */
+  min-height: 30px;
+}
 .k-nav-item[aria-disabled="true"] {
-  color: var(--k-on-surface-variant);
+  /* 作っていない項目：正本の button-disabled（隠さず、薄くして押せない形・D-145.9） */
+  opacity: var(--k-c-button-disabled-opacity);
   cursor: not-allowed;
 }
 .k-nav-item[aria-disabled="true"]:hover {
@@ -158,19 +178,18 @@
   font-size: var(--k-text-label-md);
   text-align: center;
 }
-.k-nav-pending {
-  margin-left: auto;
-  font-size: var(--k-text-label-xs);
-  color: var(--k-on-surface-variant);
-}
 .k-nav-sec {
+  display: flex;
   padding: 12px 10px var(--k-s-xs);
   font-size: var(--k-text-body-sm);
   color: var(--k-on-surface-variant);
 }
 .k-group-mark {
+  /* キャンバスどおり 18px の四角・10px・太さ普通。字は番号の頭（EG など）か名前の頭 1 字 */
   width: 18px;
   height: 18px;
+  overflow: hidden;
+  white-space: nowrap;
   border-radius: var(--k-r-sm);
   color: var(--k-card);
   font-size: var(--k-text-label-xs);
@@ -232,7 +251,6 @@
   padding: 10px 6px;
 }
 .k-shell[data-railed] .k-nav .k-nav-label,
-.k-shell[data-railed] .k-nav .k-nav-pending,
 .k-shell[data-railed] .k-nav .k-nav-badge {
   display: none;
 }
@@ -253,10 +271,9 @@
     flex-basis: 56px;
     padding: 10px 6px;
   }
+  /* 畳むボタンはレールにも出す（キャンバスの 768 どおり） */
   .k-nav .k-nav-label,
-  .k-nav .k-nav-pending,
-  .k-nav .k-nav-badge,
-  .k-nav .k-nav-toggle {
+  .k-nav .k-nav-badge {
     display: none;
   }
   .k-nav .k-nav-top {
@@ -327,7 +344,7 @@
   font-weight: var(--k-fw-label-md);
 }
 .k-bar-title {
-  /* 見出しは読み上げのために置く。広い画面では「いまの場所」が同じことを見せる */
+  /* 帯の題（見出しにしない・1 画面の h1 は本文の 1 つ）。広い画面では「いまの場所」が同じことを見せるので隠す */
   position: absolute;
   width: 1px;
   height: 1px;
@@ -362,9 +379,28 @@
   background: transparent;
   color: var(--k-on-surface);
   font: inherit;
-  /* 16px 未満だと iPhone が拡大する */
-  font-size: var(--k-text-input);
+  /* 探す欄は 768 以上でだけ出る（767 以下は隠す）ので、16px の決まり（iPhone の拡大）は当たらない。キャンバスと同じ 12px */
+  font-size: var(--k-text-body-sm);
   outline: 0;
+}
+.k-search-key {
+  flex: none;
+  padding: 0 var(--k-s-xs);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-r-sm);
+  font-size: var(--k-text-label-xs);
+}
+/* 探すがまだ使えない：外の箱だけを正本の input-disabled の薄さに（中の入力欄に重ねない） */
+.k-search[data-disabled] {
+  opacity: var(--k-c-input-disabled-opacity);
+}
+.k-search[data-disabled] label,
+.k-search[data-disabled] input {
+  cursor: not-allowed;
+}
+/* 全体の [disabled] の薄さ（app/globals.css）を中の入力欄に重ねない（外の箱が薄いので 0.55 × 0.55 になる） */
+.k-search[data-disabled] input {
+  opacity: 1;
 }
 .k-search label:focus-within {
   outline: 2px solid var(--k-primary);
@@ -373,6 +409,18 @@
 .k-bell {
   position: relative;
   border-radius: var(--k-r-full);
+}
+/* 知らせの画面がまだ無い：正本の button-disabled の薄さで押せない形 */
+.k-bell[aria-disabled="true"] {
+  opacity: var(--k-c-button-disabled-opacity);
+  cursor: not-allowed;
+}
+.k-bell[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--k-on-surface-variant);
+}
+.k-panel-toggle {
+  flex: none;
 }
 .k-bell b {
   position: absolute;
@@ -436,7 +484,8 @@
   min-width: 0;
   outline: 0;
 }
-.k-panel {
+/* 外枠の右のパネルは外枠の中の aside#k-panel だけ（本文の部品が同じクラス名を使っても、この並べ方を当てない・K-138） */
+.k-work > .k-panel {
   flex: 0 0 360px;
   position: sticky;
   top: 48px;
@@ -446,17 +495,17 @@
   border-left: 1px solid var(--k-line);
   box-sizing: border-box;
 }
-.k-panel[hidden] {
+.k-work > .k-panel[hidden] {
   display: none;
 }
 @media (min-width: 1440px) {
-  .k-panel {
+  .k-work > .k-panel {
     flex-basis: 400px;
   }
 }
 /* 1023 以下はパネルを横に並べない（本文が狭くなる）。スマホでは下のタブの AI から開く */
 @media (max-width: 1023px) {
-  .k-panel {
+  .k-work > .k-panel {
     position: fixed;
     inset: auto 0 0 auto;
     top: 48px;
@@ -472,25 +521,30 @@
   display: none;
 }
 @media (max-width: 767px) {
+  /* キャンバス MobileList どおり上の帯は出さない（見出しは本文の 1 つ・鈴は本文の見出しの右・自分のメニューは下のタブの「メニュー」） */
   .k-nav,
-  .k-search,
-  .k-crumbs {
+  .k-bar {
     display: none;
   }
-  .k-bar {
-    padding: 0 var(--k-s-sm) 0 var(--k-s-md);
+  /* 本文の見出しの右の鈴はキャンバス MobileList どおり 44px・本文の字の色 */
+  .k-bell-inline {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+    color: var(--k-on-surface);
   }
-  .k-bar-title {
-    position: static;
-    width: auto;
-    height: auto;
-    clip: auto;
-    font-size: var(--k-text-h2);
-    line-height: var(--k-lh-h2);
-    font-weight: var(--k-fw-h2);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  /* 長い見出しでも鈴が下の行に落ちない（見出しが縮む） */
+  .k-shell :has(> .k-bell-inline) {
+    flex-wrap: nowrap;
+  }
+  .k-shell :has(> .k-bell-inline) > h1 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .k-sheet-me {
+    padding: var(--k-s-sm) 10px;
+    border-top: 1px solid var(--k-line-soft);
   }
   .k-body {
     padding-bottom: 60px;
@@ -522,13 +576,17 @@
     color: var(--k-primary);
     font-weight: var(--k-fw-h3);
   }
+  /* 数の印はキャンバスどおり 16px の丸・10px で、絵の右上 */
   .k-tabs .k-nav-badge {
     position: absolute;
     top: var(--k-s-xs);
+    display: grid;
+    place-items: center;
+    min-width: 16px;
+    height: 16px;
     margin-left: 18px;
-  }
-  .k-tabs .k-nav-pending {
-    display: none;
+    padding: 0;
+    font-size: var(--k-text-label-xs);
   }
   .k-tab-create {
     flex: 1;
@@ -538,14 +596,15 @@
     background: transparent;
     cursor: pointer;
   }
-  .k-tab-create svg {
+  .k-tab-plus {
+    display: grid;
+    place-items: center;
     width: 44px;
     height: 44px;
-    padding: 11px;
-    box-sizing: border-box;
     border-radius: var(--k-r-full);
     background: var(--k-primary);
     color: var(--k-on-primary);
+    font-size: var(--k-text-h1);
   }
   .k-sheet {
     position: fixed;
