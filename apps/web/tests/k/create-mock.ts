@@ -35,7 +35,11 @@ export const KINDS = [
   {
     id: ISSUE,
     name: "課題",
-    sections: [sec("happening", "起きていること", "required"), sec("impact", "影響", "required"), sec("done", "完了の条件", "required")],
+    sections: [
+      sec("happening", "起きていること", "required"),
+      sec("impact", "影響", "required"),
+      sec("done", "完了の条件", "required"),
+    ],
   },
 ];
 export const MEMBERS = [
@@ -59,7 +63,15 @@ export interface CreateMock {
 }
 
 export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promise<CreateMock> {
-  const m: CreateMock = { creates: [], draftSaves: [], draftDeletes: 0, listCalls: [], holdDrafts: null, drafts: [], ...o };
+  const m: CreateMock = {
+    creates: [],
+    draftSaves: [],
+    draftDeletes: 0,
+    listCalls: [],
+    holdDrafts: null,
+    drafts: [],
+    ...o,
+  };
   await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), `tok-${WS}`);
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await page.route(API_RE, async (route: Route, req: Request) => {
@@ -90,7 +102,20 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
         { id: "p2", number: "EG-102", title: "月次の締め 子", depth: 2 },
         { id: "p3", number: "EG-103", title: "月次の締め 孫", depth: 3 },
       ].filter((x) => q !== "" && (x.title.includes(q) || x.number === q));
-      r = ok(rows.map((x) => ({ ...x, kind: { id: TASK, name: "タスク" }, stage: { id: "s", name: "未着手", key: "todo" }, assignee: null, delegated_to_clone: false, due_on: null, overdue: false, updated_at: "2026-11-15T00:00:00Z", parent_ticket_id: null })), { next_cursor: null });
+      r = ok(
+        rows.map((x) => ({
+          ...x,
+          kind: { id: TASK, name: "タスク" },
+          stage: { id: "s", name: "未着手", key: "todo" },
+          assignee: null,
+          delegated_to_clone: false,
+          due_on: null,
+          overdue: false,
+          updated_at: "2026-11-15T00:00:00Z",
+          parent_ticket_id: null,
+        })),
+        { next_cursor: null },
+      );
     } else if (p === "/api/v1/tickets" && req.method() === "POST") {
       m.creates.push(req.postDataJSON() as Record<string, unknown>);
       r = { status: 201, body: { data: { id: NEW_ID, number: "EG-133", title: "作った" } } };
@@ -106,8 +131,18 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
         const rest = m.drafts.filter((d) => d.draft_id !== b["draft_id"]);
         m.drafts = b["discard"]
           ? rest
-          : [...rest, { draft_id: String(b["draft_id"]), body: (b["body"] ?? {}) as Record<string, unknown>, saved_at: "2026-11-16T01:42:00Z" }];
-        r = { status: 201, body: { data: { draft_id: b["draft_id"], body: b["body"] ?? {}, saved_at: "2026-11-16T01:42:00Z" } } };
+          : [
+              ...rest,
+              {
+                draft_id: String(b["draft_id"]),
+                body: (b["body"] ?? {}) as Record<string, unknown>,
+                saved_at: "2026-11-16T01:42:00Z",
+              },
+            ];
+        r = {
+          status: 201,
+          body: { data: { draft_id: b["draft_id"], body: b["body"] ?? {}, saved_at: "2026-11-16T01:42:00Z" } },
+        };
       }
     } else if (p === `/api/v1/tickets/${NEW_ID}`)
       r = ok({
@@ -132,7 +167,10 @@ export const form = (page: Page) => page.getByRole("region", { name: "チケッ�
 /** 続きの下書きを読み終えた（種別に既定のタスクが入る） */
 export const loaded = (page: Page) => expect(page.getByRole("combobox", { name: "種別" })).toContainText(/タスク|課題/);
 export const css = (page: Page, sel: string, prop: string) =>
-  page.locator(sel).first().evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
+  page
+    .locator(sel)
+    .first()
+    .evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 export const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 export const gate = () => {
