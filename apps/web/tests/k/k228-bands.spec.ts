@@ -1,5 +1,5 @@
 // K-228「詳細の帯（2）：作っています・任せました・実行待ち・実行中・止まった・完了の確かめ・完了・任せる前の帯をキャンバスに合わせる」の画面の試験（実 Chrome・実装より先に積む）。
-//   正のモック：StRunning（作っています）・StFailed（止まった）・K-219 が起こした StBefore・StConfirmDone・StDone・StDelegated（代表の OK の後に正）。
+//   正のモック：StRunning（作っています）・StFailed（止まった）・StBefore・StConfirmDone・StDone・StDelegated（どれも K-257 が詳細の形にそろえて起こし直し、代表の OK の後に正）。
 //   口は網の手前で差し替える（前からの土台 approve-complete.harness.ts。実行は runView の by が「山田」）。
 //   画面の形（実装の役が作る・帯の箱の部品は K-227 の components/k/band.tsx）：
 //     作る段（phase make）は region「AI に任せる」、承認の後の実行と完了の確かめ・完了は region「承認と実行」の中に
@@ -319,6 +319,26 @@ test("K228-UI-019 操作要素の表：K-62・K-63 の表（07_qa/test-specs/k/d
   const have = new Set([...md.matchAll(/（([a-z]+)）「(.+?)」/g)].map((x) => `${x[1]}|${x[2]}`));
   const want = ["button|AI と話す", "button|直し方を AI に伝える", "button|自分で直す", "button|止める", "link|PC をつなぐ"];
   expect(want.filter((k) => !have.has(k))).toEqual([]);
+});
+
+test("K228-UI-020 完了にするも出る止まった：作る段で止まって完了にもできる・承認の後の実行が止まって任せることもできる のどちらも、押せる主ボタンは 1 つで「完了にする」・AI に任せるは outlined（決める人の答え answer=5cf21973b39f）", async ({
+  page,
+}) => {
+  const both: Band[] = [
+    { ...make("stopped", "live", { stopped_reason: "PC でこの実行をやめました" }), can_complete: true, can_delegate: true },
+    { ...exec("stopped", "live", { stopped_reason: MSG.stoppedNoReason }), can_complete: true, can_delegate: true },
+  ];
+  for (const [i, b] of both.entries()) {
+    await open(page, b);
+    await expect(page.getByRole("button", { name: "完了にする", exact: true }), `場合 ${i}`).toBeVisible();
+    const primaries = page.locator('#k-main .k-btn[data-variant="primary"]:not([aria-disabled="true"])');
+    await expect(primaries, `場合 ${i}`).toHaveCount(1);
+    await expect(primaries, `場合 ${i}`).toHaveText("完了にする");
+    await expect(page.getByRole("button", { name: "AI に任せる", exact: true }), `場合 ${i}`).toHaveAttribute(
+      "data-variant",
+      "outlined",
+    );
+  }
 });
 
 fidelityConfigTest(
