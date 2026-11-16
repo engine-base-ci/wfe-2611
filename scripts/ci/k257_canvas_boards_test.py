@@ -50,12 +50,31 @@ TEXTS = {
     "StCompleteModal": (["完了にする", "完了の条件", "実施事項", "完了の条件を満たしたことを確かめました", "やめる", "確かめて完了にする"], []),
     "Approvals": (["あなたが決めるもの", "期限切れ", "今日", "7 日以内", "それより後", "期限なし", "（今日）"], ["今週", "来週以降"]),
     "EdPC": (["常駐アプリを入れる", "Mac 用", "Windows 用", "10 分で切れる ・ この PC 専用の鍵が作られ、ほかの PC からは使えない", "新しいコード"],
-             ["Mac 用を受け取る", "Windows 用を受け取る", "前の設定の画面"]),
+             ["前の設定の画面"]),   # 「…を受け取る」は aria-label に持たせてよいので全文では見ない（枠のボタンにしないことは K257-CV-011 が見る）
     "MePC": (["つないでいる PC", "切れている", "直し方", "Bridge を起こす"], ["切れています", "前の設定の画面"]),
 }
+CATALOG = ROOT / "packages" / "errors" / "src" / "catalog.ts"
+
 # PC の絵に描き足す操作は 2 つだけ（PM の決め：今の画面の本物の形に絵を合わせる。形は K-230 の「K-257 に描いてもらう形」と同じ）
-NEW_CODE_STYLE = ["font-size: 12px", "border: none", "border-radius: 0", "background: none"]   # 字のリンクの形（地なし・線なし・角丸 0）
-WAKE_STYLE = ["height: 30px", "background: #FFFFFF", "border: 1px solid #DDE2E9", "border-radius: 8px", "font-size: 12px", "font-weight: 600"]   # 足の帯の「あとで」と同じ形
+NEW_CODE_STYLE = ["font-size: 12px", "border: none", "border-radius: 0", "background: none", "color: #22345C", "font-family: inherit", "font-weight: 400"]   # 字のリンクの形（地なし・線なし・角丸 0・字の色と太さと書体は 1 段目の「Mac 用」と同じ）
+WAKE_STYLE = ["height: 30px", "background: #FFFFFF", "border: 1px solid #DDE2E9", "border-radius: 8px", "font-size: 12px", "font-weight: 600"]   # 画面のボタンの形（高さ 30・白地・灰の線・角丸 8・600。足の帯の「あとで」は角丸 6 で太さの指定なし）
+
+
+def _close_of(s: str, start: int) -> int:
+    """start の <span> の対になる </span> の位置（入れ子の span を数える）。見つからなければ -1"""
+    depth = 0
+    for t in re.finditer(r"<(/?)span\b", s[start:]):
+        depth += -1 if t.group(1) else 1
+        if depth == 0:
+            return start + t.start()
+    return -1
+
+
+def _conn_message() -> str:
+    """画面と同じ E-CONN-001 の文（packages/errors/src/catalog.ts）"""
+    m = re.search(r'"E-CONN-001":\s*\{.*?"message":\s*"([^"]+)"', CATALOG.read_text(encoding="utf-8"), re.S)
+    assert m, "E-CONN-001 の文が見つからない"
+    return m.group(1)
 
 
 class _Text(html.parser.HTMLParser):
@@ -212,14 +231,18 @@ class Boards(unittest.TestCase):
         m = one(me, "wake", "Bridge を起こす", "MePC")
         if m:
             row = me.find("切れている</span>")
-            box = me.find("background: #FFF8EE", row)
-            nxt = me.find("padding: 12px 0", box)   # 次の行の始まり
-            if not (0 <= row < box < m.start() and (nxt < 0 or m.start() < nxt)):
+            box = me.rfind("<span", 0, me.find("background: #FFF8EE", row))
+            end = _close_of(me, box)   # 直し方の箱の span の対になる閉じタグ（入れ子を数える）
+            if not (0 <= row < box < m.start() < end):
                 bad.append("MePC：Bridge を起こすが切れている行の直し方の箱の中に無い")
+            elif me.find(_conn_message(), box) not in range(box, end):
+                bad.append("MePC：直し方の箱に E-CONN-001 の文が無い")
             style = re.search(r'style="([^"]*)"', m.group(1) + m.group(2))
             for v in WAKE_STYLE:
                 if not style or v not in style.group(1):
                     bad.append(f"MePC：Bridge を起こすの形に「{v}」が無い")
+        if 'data-act="wake"' in ed or _conn_message() in ed:
+            bad.append("EdPC：後ろに写る PC の一覧に Bridge を起こすか E-CONN-001 の文を足している（EdPC は新しいコードだけ）")
         for n, s in (("EdPC", ed), ("MePC", me)):
             if s.count("border-radius: 9999px; padding: 1px 8px") != 3 or s.count("最後に見えた") != 1:
                 bad.append(f"{n}：行が増えた（札 3 つ・最後に見えた 1 つのまま）")
