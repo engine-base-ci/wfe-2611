@@ -492,7 +492,12 @@ row(R["K62-UI-025"], async (page) => {
     await page.getByRole("button", { name: "実行の記録をすべて見る" }).click();
     const all = page.getByRole("dialog", { name: "実行の記録" });
     await expect(all.getByRole("listitem")).toHaveCount(1);
-    for (const text of ["のAI が作っています", "PC が起きるのを待っています", "あなたが止めました", "先方に送っています"])
+    for (const text of [
+      "のAI が作っています",
+      "PC が起きるのを待っています",
+      "あなたが止めました",
+      "先方に送っています",
+    ])
       await expect(all.getByText(text), `小窓 ${r.status}: ${text}`).toHaveCount(0);
     await page.keyboard.press("Escape");
   }
