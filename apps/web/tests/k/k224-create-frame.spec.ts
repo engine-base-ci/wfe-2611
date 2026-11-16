@@ -5,7 +5,8 @@
 //       下書きの保存の状態（[role="status"][aria-label="下書きの保存"]）
 //     section[aria-label="チケットを作る"] の中に .k-create-cards（白い箱：グループ・種別・題名／本文（K-225）／振り分け）と aside.k-create-aside（作る前に）
 //     足元の帯 .k-create-foot（説明・「下書きのまま閉じる」・主「作る」）
-//   期待は決める人の答えのおすすめ（K-224.md の決定ログ）：作っていない作り方は押せない形・AI からの手がかりとファイルの置き場は出さない。
+//   期待は決める人の答え（D-145.5〜.7・D-145.9）：作っていない作り方は押せない形・AI のひとことは空の箱・ファイルを置く枠は出すが使えない・
+//   振り分けのまだ使えない欄はグレーで押せない。グレーは正本の使えない状態の部品（不透明度 0.55・外枠のチケットが足す）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -27,6 +28,7 @@ const ROOT = join(HERE, "../../../..");
 const LINE = "rgb(221, 226, 233)";
 const WHITE = "rgb(255, 255, 255)";
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
+const DISABLED_OPACITY = "0.55";
 const box = async (page: import("@playwright/test").Page, sel: string) => (await page.locator(sel).first().boundingBox())!;
 
 test("K224-UI-001 幅 1440：外枠の右のパネル（.k-panel）を使わず、白い箱（線 1px・角丸 8）が縦に並び、右に「作る前に」（幅 340 以下）", async ({
@@ -269,13 +271,67 @@ test("K224-UI-016 親のチケット：「月次」と打つと一覧の口を q
   expect(m.creates[0]!["parent_ticket_id"]).toBe("p2");
 });
 
-test("K224-UI-017 まだ作っていない物を出さない：「高本のAI から」の箱・ファイルの置き場が無い", async ({ page }) => {
+test("K224-UI-017 右の「高本のAI から」：箱と見出しは在り、AI の文は 1 字も出ない（D-145.6）", async ({ page }) => {
   await mockCreate(page);
   await openCreate(page);
   await loaded(page);
-  await expect(page.getByText("高本のAI から")).toHaveCount(0);
-  await expect(page.getByText("ファイルをここに置く")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "ファイルを選ぶ" })).toHaveCount(0);
+  const hint = page.locator("aside.k-create-aside").getByRole("region", { name: "高本のAI から" });
+  await expect(hint).toBeVisible();
+  await expect(hint.getByRole("heading", { name: "高本のAI から" })).toBeVisible();
+  const text = (await hint.innerText()).replace("高本のAI から", "").trim();
+  expect(text).toBe("");
+});
+
+test("K224-UI-024 ファイルを置く枠：在るが使えない。ファイルを落としても・「ファイルを選ぶ」を押しても付かず、何も送られない（D-145.7）", async ({
+  page,
+}) => {
+  const m = await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  const drop = page.locator('[aria-label="ファイルを置く"]');
+  await expect(drop).toContainText("ファイルをここに置くか、貼り付ける");
+  await expect(drop).toHaveAttribute("aria-disabled", "true");
+  expect(await drop.evaluate((e) => getComputedStyle(e).opacity)).toBe(DISABLED_OPACITY);
+  const pick = drop.getByRole("button", { name: "ファイルを選ぶ" });
+  await expect(pick).toBeDisabled();
+  const before = m.draftSaves.length;
+  const dt = await page.evaluateHandle(() => {
+    const d = new DataTransfer();
+    d.items.add(new File(["x"], "見積.pdf", { type: "application/pdf" }));
+    return d;
+  });
+  await drop.dispatchEvent("drop", { dataTransfer: dt });
+  await expect(page.locator("#k-main").getByText("見積.pdf")).toHaveCount(0);
+  await expect(page.locator('#k-main input[type="file"]:not([disabled])')).toHaveCount(0);
+  expect(m.draftSaves.length).toBe(before);
+  expect(m.creates).toHaveLength(0);
+});
+
+test("K224-UI-025 振り分けのまだ使えない欄（AI に任せる・業務の型・予定・分類・節目・取引先）：在るが押せない・値は空・グレー（D-145.9）", async ({
+  page,
+}) => {
+  await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  const sec = page.getByRole("region", { name: "振り分け" });
+  for (const name of ["AI に任せる", "業務の型", "予定", "分類", "節目", "取引先"]) {
+    const field = sec.getByRole("combobox", { name });
+    await expect(field, name).toHaveCount(1);
+    await expect(field, name).toHaveAttribute("aria-disabled", "true");
+    expect((await field.innerText()).trim(), name).toBe("");
+    expect(await field.evaluate((e) => getComputedStyle(e).opacity), name).toBe(DISABLED_OPACITY);
+    await field.click({ force: true });
+    await expect(page.getByRole("listbox"), name).toHaveCount(0);
+  }
+});
+
+test("K224-UI-026 担当者の横の「自分」を押すと担当者が自分（高本）になる", async ({ page }) => {
+  await mockCreate(page);
+  await openCreate(page);
+  await loaded(page);
+  const sec = page.getByRole("region", { name: "振り分け" });
+  await sec.getByRole("button", { name: "自分", exact: true }).click();
+  await expect(sec.getByRole("combobox", { name: "担当者" })).toContainText("高本");
 });
 
 test("K224-UI-018 幅 375：箱は左右 24px 内側（題名の欄が画面の端に付かない）", async ({ page }) => {
