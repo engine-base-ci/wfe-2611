@@ -280,7 +280,7 @@ test("K226-UI-008 まだ使えない操作（複製・ほかの操作・本文�
     await expectInert(page, main.getByRole("button", { name: n, exact: true }), n, writes);
 });
 
-test("K226-UI-009 本文の道具の帯：14 個がキャンバスの順に並び、右に「「/」で部品を入れる ・ 本文の版 4」（区画の版のいちばん大きい数）と 版と差分。帯の見た目（地・下の線・高さ 28・押せないグレー）はキャンバスどおり（部品 DocTools が生まれるこのチケットで見る）", async ({
+test("K226-UI-009 本文の道具の帯：14 個がキャンバスの順に並び、右に「「/」で部品を入れる ・ 本文の版 4」（区画の版のいちばん大きい数）と 版と差分。帯の見た目（地・上下の線・左右 20px・上に貼り付く・高さ 28 で幅 30 以上・押せないグレー）はキャンバスどおり（部品 DocTools が生まれるこのチケットで見る）", async ({
   page,
 }) => {
   await open(page);
@@ -292,10 +292,17 @@ test("K226-UI-009 本文の道具の帯：14 個がキャンバスの順に並�
   // 帯の見た目（キャンバス TicketDetail・Create で同じ：地は表の頭の色・下に薄い線・道具の高さ 28・押せない物は薄さ 0.55）
   expect(await cssOf(bar, "background-color")).toBe("rgb(250, 251, 252)");
   expect(await cssOf(bar, "border-bottom-color")).toBe("rgb(237, 240, 244)");
+  // 詳細の帯だけの値（キャンバス TicketDetail：上に 1px #DDE2E9 の線・左右 20px・本文を送っても上に貼り付く）
+  expect(await cssOf(bar, "border-top-color")).toBe(LINE);
+  expect(await cssOf(bar, "border-top-width")).toBe("1px");
+  expect(await cssOf(bar, "padding-left")).toBe("20px");
+  expect(await cssOf(bar, "padding-right")).toBe("20px");
+  expect(await cssOf(bar, "position")).toBe("sticky");
   for (const name of DOC_TOOLS) {
     const b = bar.getByRole("button", { name, exact: true });
     await expect(b, name).toHaveAttribute("aria-disabled", "true");
     expect(Math.round((await box(b)).height), name).toBe(28);
+    expect((await box(b)).width, name).toBeGreaterThanOrEqual(30);
     expect(await opacityOf(b), name).toBeCloseTo(DISABLED_OPACITY, 3);
   }
 });
