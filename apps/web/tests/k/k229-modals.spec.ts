@@ -42,7 +42,7 @@ import {
   opacityOf,
   DISABLED_OPACITY,
   overflowX,
-} from "./detail-kit";
+} from "./kit";
 import { controlsOf } from "../_lib/row";
 
 const NAVY = "rgb(34, 52, 92)";
