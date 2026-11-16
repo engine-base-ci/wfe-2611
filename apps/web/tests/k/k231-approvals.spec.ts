@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { QUEUE, jst, mockApi, openQueue, qrow, rowOf } from "../features/F5/approve-complete.harness";
+import { approveVia } from "./approve-modal";
 import {
   LINE,
   RED_TEXT,
@@ -53,7 +54,7 @@ test("K231-UI-001 見出しの帯：白・下に 1px #DDE2E9・余白 12px 24px�
   await expect(page.locator("h1")).toHaveCount(1);
 });
 
-test("K231-UI-002 見出しの帯の主ボタン「続けて裁く（3 件）」：紺の形で在るが押せない（aria-disabled・薄さ 0.55・押しても移らず口も呼ばない）", async ({
+test("K231-UI-002 K63-UI-088 見出しの帯の主ボタン「続けて裁く（3 件）」：紺の形で「あなたが決めるもの 3 件」のすぐ右（間 8px 前後）に在るが押せない（aria-disabled・薄さ 0.55・押しても移らず口も呼ばない）", async ({
   page,
 }) => {
   const writes = countWrites(page);
@@ -61,6 +62,9 @@ test("K231-UI-002 見出しの帯の主ボタン「続けて裁く（3 件）」
   await openQueue(page);
   const b = head(page).getByRole("button", { name: "続けて裁く（3 件）" });
   await expect(b).toHaveAttribute("data-variant", "primary");
+  const sub = await box(head(page).locator(".k-page-sub"));
+  const bb = await box(b);
+  expect(Math.abs(bb.x - (sub.x + sub.width) - 8)).toBeLessThanOrEqual(4); // 右の端に寄せない（キャンバスは数のすぐ右）
   await expectInert(page, b, "続けて裁く", writes);
 });
 
@@ -78,7 +82,7 @@ test("K231-UI-003 カードは 1 つ（白・線 #DDE2E9・角丸 8）に、道�
   await expect(page.locator("#k-main caption")).toHaveCount(0);
 });
 
-test("K231-UI-004 道具の行：絞り込みの札（すべて 3 は今いる・ほかの 6 つは押せない）・「期限の近い順 ▾」・選んだものをまとめて承認 と 決めた履歴（押せない）", async ({
+test("K231-UI-004 K63-UI-089 K63-UI-090 K63-UI-091 K63-UI-092 K63-UI-093 K63-UI-094 K63-UI-095 K63-UI-096 K63-UI-097 道具の行：絞り込みの札（すべて 3 は今いる・ほかの 6 つは押せない）・「期限の近い順 ▾」・選んだものをまとめて承認 と 決めた履歴（押せない）", async ({
   page,
 }) => {
   const writes = countWrites(page);
@@ -97,7 +101,7 @@ test("K231-UI-004 道具の行：絞り込みの札（すべて 3 は今いる�
     await expectInert(page, tools.getByRole("button", { name: n }), n, writes);
 });
 
-test("K231-UI-005 表の列：選ぶ・決めること・種別・番号・題名・誰から・確認・期限・その場で決める。見出しの「まとめて選べるものをすべて選ぶ」は押せない", async ({
+test("K231-UI-005 K63-UI-098 表の列：選ぶ・決めること・種別・番号・題名・誰から・確認・期限・その場で決める。見出しの「まとめて選べるものをすべて選ぶ」は押せない", async ({
   page,
 }) => {
   await mockApi(page);
@@ -140,11 +144,11 @@ test("K231-UI-007 行のセル：決めること「AI の成果物」は紺の�
   expect((await cells.nth(2).innerText()).trim()).toBe("");
   expect(await cssOf(cells.nth(6), "font-size")).toBe("12px");
   await expect(cells.nth(6)).toHaveText("検査なし（まだ流していません）");
-  await expect(r.locator(".k-badge")).toHaveCount(0);
+  await expect(cells.nth(6).locator(".k-badge")).toHaveCount(0); // 確認は札にしない
   await expect(cells.nth(5)).toContainText("山田のAI");
 });
 
-test("K231-UI-008 番号はリンク（そのチケットへ）・題名は太さ 500 の黒字のリンク（下線なし）。押すとその行のチケットの詳細へ移る", async ({
+test("K231-UI-008 K63-UI-100 K63-UI-101 番号はリンク（そのチケットへ）・題名は太さ 500 の黒字のリンク（下線なし）。押すとその行のチケットの詳細へ移る", async ({
   page,
 }) => {
   await mockApi(page);
@@ -160,11 +164,12 @@ test("K231-UI-008 番号はリンク（そのチケットへ）・題名は太�
   await expect(page).toHaveURL(/\/tickets\/0193c5a0-0000-7000-8000-00000000c066$/);
 });
 
-test("K231-UI-009 期限の書き方：今日は「今日」・過ぎた期限は「MM/DD」を赤で太さ 500・期限なしは空", async ({ page }) => {
+test("K231-UI-009 期限の書き方：今日は「MM/DD（今日）」（区切りの名前「今日」とちょうど同じ字にしない）・過ぎた期限は「MM/DD」を赤で太さ 500・期限なしは空", async ({ page }) => {
   await mockApi(page);
   await openQueue(page);
   const due = (title: string) => rowOf(page, title).locator("td").nth(7);
-  await expect(due("11 月分の請求書を送る")).toHaveText("今日");
+  await expect(due("11 月分の請求書を送る")).toHaveText(`${md(jst(0))}（今日）`);
+  expect(await cssOf(due("11 月分の請求書を送る"), "color")).not.toBe(RED_TEXT);
   await expect(due("見積を出す")).toHaveText(md(jst(-1)));
   expect(await cssOf(due("見積を出す"), "color")).toBe(RED_TEXT);
   expect(await cssOf(due("見積を出す"), "font-weight")).toBe("500");
@@ -192,7 +197,7 @@ test("K231-UI-010 行のボタン：左に「差し戻す」（白地・線・�
   expect((await box(open)).x).toBeGreaterThan((await box(acts("11 月分の請求書を送る").getByRole("button", { name: "差し戻す" }))).x);
 });
 
-test("K231-UI-011 選ぶの列：取り消せる行は押せないチェック（まとめて承認に入れる）・取り消せない行は「—」（1 件ずつ決める）", async ({
+test("K231-UI-011 K63-UI-099 選ぶの列：取り消せる行は押せないチェック（まとめて承認に入れる）・取り消せない行は「—」（1 件ずつ決める）", async ({
   page,
 }) => {
   await mockApi(page);
@@ -228,7 +233,9 @@ test("K231-UI-013 空：見出しの横は「あなたが決めるもの 0 件�
   const e = page.locator('#k-main [data-state="empty"]');
   await expect(e.getByRole("heading", { name: "いま決めるものはありません" })).toBeVisible();
   await expect(e).toContainText("AI が成果物を作り、確かめが終わると、ここに並びます");
-  await expect(e).toContainText("✓");
+  const mark = e.locator(".k-state-icon");
+  await expect(mark).toHaveText("✓");
+  expect((await box(mark)).y).toBeLessThan((await box(e.getByRole("heading"))).y); // ✓ は見出しの上（キャンバスの並び）
   expect(await cssOf(e, "border-top-style")).toBe("dashed");
   expect(await cssOf(e, "border-top-left-radius")).toBe("12px");
   await expectInert(page, e.getByRole("button", { name: "決めた履歴" }), "決めた履歴", writes);
@@ -307,6 +314,58 @@ test("K231-UI-018 操作要素の表：K-63 の表（07_qa/test-specs/k/approve-
     "link|EG-140",
   ];
   expect(want.filter((k) => !have.has(k))).toEqual([]);
+});
+
+test("K231-UI-022 行の承認で区切りが空になると、その区切りの行は消える（「期限切れ 0 件」を出さない）。残りは「今日 1 件」「期限なし 1 件」", async ({
+  page,
+}) => {
+  const m = await mockApi(page);
+  await openQueue(page);
+  m.on.queue = () => {
+    const rows = QUEUE().filter((x) => x.title !== "見積を出す");
+    return { status: 200, body: { data: rows, meta: { limit: 20, counts: { total: 2 } } } };
+  };
+  await approveVia(page, rowOf(page, "見積を出す").getByRole("button", { name: "承認する", exact: true }));
+  await expect(card(page).locator("tbody tr.k-ap-group")).toHaveText([/^今日\s+1 件$/, /^期限なし\s+1 件$/]);
+  await expect(page.getByRole("main").getByText("0 件", { exact: true })).toHaveCount(0);
+});
+
+test("K231-UI-023 口の答えの行が 0 なのに数（counts.total）が 1 以上（数と行の読みのずれ）：表を出さず空の箱、続けて裁くは出さない", async ({
+  page,
+}) => {
+  const m = await mockApi(page);
+  m.on.queue = () => ({ status: 200, body: { data: [], meta: { limit: 20, counts: { total: 2 } } } });
+  await openQueue(page);
+  await expect(page.locator('#k-main [data-state="empty"]')).toBeVisible();
+  await expect(card(page)).toHaveCount(0);
+  await expect(head(page).getByRole("button", { name: /続けて裁く/ })).toHaveCount(0);
+});
+
+test("K231-UI-024 題名の下の補足（note があるとき）：題名の下に 12px の灰の字。note が無い行には補足が無い", async ({ page }) => {
+  const m = await mockApi(page);
+  m.on.queue = () => {
+    const rows = [qrow("0193c5a0-0000-7000-8000-0000000a0302", { title: "宛名を確かめる", note: "承認から 24 時間を過ぎたので聞き直しています" }), ...QUEUE()];
+    return { status: 200, body: { data: rows, meta: { limit: 20, counts: { total: rows.length } } } };
+  };
+  await openQueue(page);
+  const cell = rowOf(page, "宛名を確かめる").locator("td").nth(4);
+  const note = cell.locator(".k-ap-sub");
+  await expect(note).toHaveText("承認から 24 時間を過ぎたので聞き直しています");
+  expect(await cssOf(note, "font-size")).toBe("12px");
+  expect(await cssOf(note, "color")).toBe("rgb(74, 85, 99)");
+  expect((await box(note)).y).toBeGreaterThan((await box(cell.getByRole("link", { name: "宛名を確かめる" }))).y);
+  await expect(rowOf(page, "見積を出す").locator(".k-ap-sub")).toHaveCount(0);
+});
+
+test("K231-UI-025 読めないとき（一覧の口が 500）：見出しの横の数と続けて裁くを出さない（読めない数を 0 件と見せない）", async ({
+  page,
+}) => {
+  const m = await mockApi(page);
+  m.on.queue = () => ({ status: 500, body: { error: "internal", code: "E-PAGE-003", message: "いま処理できません" } });
+  await openQueue(page);
+  await expect(page.getByRole("main").getByRole("button", { name: "もう一度" })).toBeVisible();
+  await expect(head(page).locator(".k-page-sub")).toHaveCount(0);
+  await expect(head(page).getByRole("button", { name: /続けて裁く/ })).toHaveCount(0);
 });
 
 fidelityConfigTest(
