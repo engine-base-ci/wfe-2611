@@ -2,7 +2,7 @@
 """K-237 の試験：staging の速さを測る台本（scripts/ci/staging_perf.py）。行 ID は K237-ST-NNN（11_tickets/K-237.md の表と 1 対 1）。
 staging そのものにはつながない：127.0.0.1 に作りものの口と画面を立て、道ごとに遅さと答えの番号を変えて当てる。
 台本は台帳（--ledger で渡した作りもの）の staging の項目を、住所の名前（STAGING_BASE_URL・STAGING_API_BASE）の値に当てて、
-決めた回数（--runs）測り、答えの頭までの時間の中央値を上限と比べる。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）"""
+決めた回数（--runs）測り、答えまでの時間の中央値を上限と比べる。住所の読み方と当て方は staging_health.py の read_addresses・fetch をそのまま使う。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）"""
 from __future__ import annotations
 
 import json
@@ -63,9 +63,9 @@ class Fake:
 
 
 ENTRIES = [
-    {"name": "ログインの画面", "base": "STAGING_BASE_URL", "method": "GET", "path": "/login", "max_ttfb_ms": 150},
-    {"name": "規約の今の版の口", "base": "STAGING_API_BASE", "method": "GET", "path": "/api/v1/auth/terms/current", "max_ttfb_ms": 150},
-    {"name": "口のプリフライト", "base": "STAGING_API_BASE", "method": "OPTIONS", "path": "/api/v1/scopes", "max_ttfb_ms": 150},
+    {"name": "ログインの画面", "base": "STAGING_BASE_URL", "method": "GET", "path": "/login", "max_ms": 150},
+    {"name": "規約の今の版の口", "base": "STAGING_API_BASE", "method": "GET", "path": "/api/v1/auth/terms/current", "max_ms": 150},
+    {"name": "口のプリフライト", "base": "STAGING_API_BASE", "method": "OPTIONS", "path": "/api/v1/scopes", "max_ms": 150},
 ]
 
 
@@ -100,7 +100,7 @@ class StagingPerf(unittest.TestCase):
         r = self.run_script({"STAGING_BASE_URL": f.url, "STAGING_API_BASE": f.url})
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         for e in ENTRIES:
-            self.assertRegex(r.stdout, rf"{e['name']}.*?\d+ ?ms.*?{e['max_ttfb_ms']}")
+            self.assertRegex(r.stdout, rf"{e['name']}.*?\d+ ?ms.*?{e['max_ms']}")
 
     def test_K237_ST_002_over_budget_is_red(self) -> None:
         """K237-ST-002 1 つが上限を超える（規約の口だけ 0.4 秒遅い・上限 150ms）：終わりの値 1・超えた項目の名前と中央値を出す"""
@@ -118,6 +118,7 @@ class StagingPerf(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("測っていない", r.stdout + r.stderr)
         self.assertIn("STAGING_API_BASE", r.stdout + r.stderr)
+        self.assertNotIn("Traceback", r.stdout + r.stderr)
         self.assertFalse(any(p.startswith("/api/") for _, p, _ in f.seen), f.seen)
 
     def test_K237_ST_004_server_error_is_red(self) -> None:
@@ -128,12 +129,16 @@ class StagingPerf(unittest.TestCase):
         line = next((ln for ln in (r.stdout + r.stderr).splitlines() if "ログインの画面" in ln), "")
         self.assertIn("503", line)
 
-    def test_K237_ST_005_no_secret_in_output(self) -> None:
-        """K237-ST-005 住所の値（後ろに秘密の作りものを付けた）は出力に出さない（頭の 12 文字まで）・例外の写しも出さない"""
+    def test_K237_ST_005_address_shape_and_secret(self) -> None:
+        """K237-ST-005 住所の形が違う（後ろに道を付けた・その道は秘密の作りもの）：終わりの値 2・決まった文（住所の形を受け付けない）・
+        口にも画面にも 1 本も送らない・出力に作りものも住所の全部も出ない・Traceback が無い"""
         f = self.fake()
         secret_url = f"{f.url}/{MARK}"
-        r = self.run_script({"STAGING_BASE_URL": secret_url, "STAGING_API_BASE": secret_url})
+        r = self.run_script({"STAGING_BASE_URL": secret_url, "STAGING_API_BASE": f.url})
         out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 2, out)
+        self.assertIn("住所の形を受け付けない", out)
+        self.assertEqual(f.seen, [])
         self.assertNotIn(MARK, out)
         self.assertNotIn(f.url, out)
         self.assertNotIn("Traceback", out)
@@ -153,16 +158,40 @@ class StagingPerf(unittest.TestCase):
             self.assertIn("authorization", h.get("access-control-request-headers", "").lower())
 
     def test_K237_ST_007_workflow_step(self) -> None:
-        """K237-ST-007 staging の回（staging-e2e.yml・05_flow/build_testplan.py が書く）で、健康診断の後に
-        `python3 scripts/ci/staging_perf.py` を流す段がある。その段の env は STAGING_BASE_URL と STAGING_API_BASE の 2 つだけ"""
+        """K237-ST-007 staging の回（staging-e2e.yml・05_flow/build_testplan.py が書く）で、統合テスト（G15）の段より後に
+        `python3 scripts/ci/staging_perf.py` を流す段があり、`if: ${{ !cancelled() }}`（統合テストが赤でも流れ、速さが赤でも統合テストは止めない）。
+        その段の env は STAGING_BASE_URL と STAGING_API_BASE の 2 つだけ"""
         wf = yaml.safe_load(STAGING_WF.read_text(encoding="utf-8"))
         steps = [s for job in wf["jobs"].values() for s in job.get("steps", [])]
         runs = [str(s.get("run", "")) for s in steps]
-        health = next(i for i, x in enumerate(runs) if "scripts/ci/staging_health.py" in x)
+        e2e = max(i for i, x in enumerate(runs) if "pnpm e2e:staging" in x)
         perf = next((i for i, x in enumerate(runs) if "python3 scripts/ci/staging_perf.py" in x), -1)
-        self.assertGreater(perf, health)
+        self.assertGreater(perf, e2e)
+        self.assertEqual(str(steps[perf].get("if", "")).replace(" ", ""), "${{!cancelled()}}")
         self.assertEqual(sorted((steps[perf].get("env") or {}).keys()), ["STAGING_API_BASE", "STAGING_BASE_URL"])
 
+    def test_K237_ST_008_unexpected_status_is_red(self) -> None:
+        """K237-ST-008 待っていない答えの番号（規約の口が 401・/login が 302）：速くても終わりの値 1・その項目の行に番号（GET は 200、OPTIONS は 200 か 204 だけを待つ）"""
+        f = self.fake(status={"/api/v1/auth/terms/current": 401, "/login": 302})
+        r = self.run_script({"STAGING_BASE_URL": f.url, "STAGING_API_BASE": f.url})
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 1, out)
+        lines = out.splitlines()
+        self.assertIn("401", next((ln for ln in lines if "規約の今の版の口" in ln), ""))
+        self.assertIn("302", next((ln for ln in lines if "ログインの画面" in ln), ""))
+
+    def test_K237_ST_009_unreachable_is_red(self) -> None:
+        """K237-ST-009 届かない（閉じた番号に当てる）：終わりの値 1・項目の行に例外の名前・Traceback も住所の全部も出ない"""
+        f = self.fake()
+        closed = f.url
+        f.close()
+        self.fakes.remove(f)
+        r = self.run_script({"STAGING_BASE_URL": closed, "STAGING_API_BASE": closed})
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 1, out)
+        self.assertRegex(next((ln for ln in out.splitlines() if "ログインの画面" in ln), ""), r"[A-Za-z]+(Error|Exception|Refused)")
+        self.assertNotIn("Traceback", out)
+        self.assertNotIn(closed, out)
 
 if __name__ == "__main__":
     unittest.main()
