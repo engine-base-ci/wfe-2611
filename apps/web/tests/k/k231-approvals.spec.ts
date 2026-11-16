@@ -90,7 +90,15 @@ test("K231-UI-004 K63-UI-089 K63-UI-090 K63-UI-091 K63-UI-092 K63-UI-093 K63-UI-
   await openQueue(page);
   const tools = card(page).locator(".k-ap-tools");
   const chips = tools.getByRole("group", { name: "絞り込み" }).getByRole("button");
-  await expect(chips).toHaveText(["すべて 3", "AI の成果物", "上位の承認", "渡された", "判断を仰がれた", "決まりの例外", "やり方を広げる"]);
+  await expect(chips).toHaveText([
+    "すべて 3",
+    "AI の成果物",
+    "上位の承認",
+    "渡された",
+    "判断を仰がれた",
+    "決まりの例外",
+    "やり方を広げる",
+  ]);
   await expect(chips.nth(0)).toHaveAttribute("aria-pressed", "true");
   for (let i = 1; i < 7; i++) {
     const n = (await chips.nth(i).innerText()).trim();
@@ -164,7 +172,9 @@ test("K231-UI-008 K63-UI-100 K63-UI-101 番号はリンク（そのチケット�
   await expect(page).toHaveURL(/\/tickets\/0193c5a0-0000-7000-8000-00000000c066$/);
 });
 
-test("K231-UI-009 期限の書き方：今日は「MM/DD（今日）」（区切りの名前「今日」とちょうど同じ字にしない）・過ぎた期限は「MM/DD」を赤で太さ 500・期限なしは空", async ({ page }) => {
+test("K231-UI-009 期限の書き方：今日は「MM/DD（今日）」（区切りの名前「今日」とちょうど同じ字にしない）・過ぎた期限は「MM/DD」を赤で太さ 500・期限なしは空", async ({
+  page,
+}) => {
   await mockApi(page);
   await openQueue(page);
   const due = (title: string) => rowOf(page, title).locator("td").nth(7);
@@ -194,7 +204,9 @@ test("K231-UI-010 行のボタン：左に「差し戻す」（白地・線・�
   const open = acts("11 月分の請求書を送る").getByRole("link", { name: "中身を見る" });
   expect(await cssOf(open, "background-color")).toBe(NAVY);
   expect(await cssOf(open, "color")).toBe(WHITE);
-  expect((await box(open)).x).toBeGreaterThan((await box(acts("11 月分の請求書を送る").getByRole("button", { name: "差し戻す" }))).x);
+  expect((await box(open)).x).toBeGreaterThan(
+    (await box(acts("11 月分の請求書を送る").getByRole("button", { name: "差し戻す" }))).x,
+  );
 });
 
 test("K231-UI-011 K63-UI-099 選ぶの列：取り消せる行は押せないチェック（まとめて承認に入れる）・取り消せない行は「—」（1 件ずつ決める）", async ({
@@ -341,10 +353,18 @@ test("K231-UI-023 口の答えの行が 0 なのに数（counts.total）が 1 �
   await expect(head(page).getByRole("button", { name: /続けて裁く/ })).toHaveCount(0);
 });
 
-test("K231-UI-024 題名の下の補足（note があるとき）：題名の下に 12px の灰の字。note が無い行には補足が無い", async ({ page }) => {
+test("K231-UI-024 題名の下の補足（note があるとき）：題名の下に 12px の灰の字。note が無い行には補足が無い", async ({
+  page,
+}) => {
   const m = await mockApi(page);
   m.on.queue = () => {
-    const rows = [qrow("0193c5a0-0000-7000-8000-0000000a0302", { title: "宛名を確かめる", note: "承認から 24 時間を過ぎたので聞き直しています" }), ...QUEUE()];
+    const rows = [
+      qrow("0193c5a0-0000-7000-8000-0000000a0302", {
+        title: "宛名を確かめる",
+        note: "承認から 24 時間を過ぎたので聞き直しています",
+      }),
+      ...QUEUE(),
+    ];
     return { status: 200, body: { data: rows, meta: { limit: 20, counts: { total: rows.length } } } };
   };
   await openQueue(page);
