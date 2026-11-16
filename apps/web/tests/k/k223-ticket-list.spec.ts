@@ -49,15 +49,45 @@ const item = (i: number, o: Record<string, unknown> = {}) => ({
 });
 const items = (n: number, from = 1) => Array.from({ length: n }, (_, k) => item(from + k));
 
+/** はじめにやることの口（K-250：GET /api/v1/me/setup-tasks）の 1 件 */
+interface SetupTask {
+  key: string;
+  label: string;
+  desc: string;
+  done: boolean;
+  href: string;
+}
+const TASKS: SetupTask[] = [
+  { key: "passkey", label: "パスキーを付ける", desc: "登録のときに付けました", done: true, href: "/mfa-setup" },
+  { key: "pc", label: "PC をつなぐ", desc: "分身はあなたの PC で動く。つなぐまで、分身は話すだけで実行はしない", done: false, href: "/setup/bridge" },
+  { key: "credentials", label: "ログイン情報を預ける", desc: "分身に使わせるメール・サービスのログイン。値は誰にも見せない", done: false, href: "/settings/credentials" },
+];
+/** 使えない状態の不透明度（正本の components.state-disabled・外枠のチケットが足す） */
+const DISABLED_OPACITY = "0.55";
+
 interface Mock {
   writable: string[];
+  tasks: SetupTask[];
+  dismissed: boolean;
+  dismissCalls: number;
+  /** 一覧の口のほかに呼ばれた口（押せない物が口を呼ばないことを見る） */
+  otherCalls: string[];
   /** 一覧の口の答え（問い合わせを見て返す） */
   list: (q: URLSearchParams, call: number) => Reply | Promise<Reply>;
   listCalls: URLSearchParams[];
 }
 
 async function mockApi(page: Page, o: Partial<Mock> = {}): Promise<Mock> {
-  const m: Mock = { writable: [SALES], list: () => ok(items(3), { next_cursor: null }), listCalls: [], ...o };
+  const m: Mock = {
+    writable: [SALES],
+    tasks: TASKS,
+    dismissed: false,
+    dismissCalls: 0,
+    otherCalls: [],
+    list: () => ok(items(3), { next_cursor: null }),
+    listCalls: [],
+    ...o,
+  };
   await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), `tok-${WS}`);
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await page.route(API_RE, async (route: Route, req: Request) => {
@@ -82,6 +112,13 @@ async function mockApi(page: Page, o: Partial<Mock> = {}): Promise<Mock> {
     else if (p === "/api/v1/approvals/queue") r = ok([], { limit: 1, counts: { total: 0 }, cursor: null });
     else if (p === "/api/v1/bridge/devices") r = ok([]);
     else if (p === "/api/v1/me/ticket-drafts") r = ok([]);
+    else if (p === "/api/v1/me/setup-tasks") r = ok(m.tasks, { dismissed: m.dismissed });
+    else if (p === "/api/v1/me/setup-tasks/dismiss" && req.method() === "POST") {
+      m.dismissCalls += 1;
+      m.dismissed = true;
+      r = { status: 204, body: null };
+    }
+    if (req.method() !== "GET" || !["/api/v1/tickets", "/api/v1/me/setup-tasks"].includes(p)) m.otherCalls.push(`${req.method()} ${p}`);
     else if (p === "/api/v1/tickets" && req.method() === "GET") {
       m.listCalls.push(u.searchParams);
       r = await m.list(u.searchParams, m.listCalls.length);
@@ -149,6 +186,10 @@ test("K223-UI-002 見え方のタブ：自分に関わるもの（今いる）�
     const it = views(page).locator('[aria-disabled="true"]', { hasText: name });
     await expect(it, name).toHaveCount(1);
     expect(await it.getAttribute("title"), name).toContain("準備中");
+    expect(await it.evaluate((e) => getComputedStyle(e).opacity), name).toBe(DISABLED_OPACITY);
+    const before = page.url();
+    await it.click({ force: true });
+    expect(page.url(), name).toBe(before);
   }
 });
 
@@ -300,18 +341,20 @@ test("K223-UI-013 題名か番号で絞る欄：続けて打っても口は打�
   expect(m.listCalls.at(-1)?.get("view")).toBe("all");
 });
 
-test("K223-UI-014 0 件・書ける人（はじめて）：ようこそ・点線の箱の真ん中に「まだチケットはありません」と主「＋ チケットを作る」1 つ。押すと作る面", async ({
+test("K223-UI-014 0 件・書ける人（はじめて）：あいさつは名前だけ・点線の箱の真ん中に「まだチケットはありません」・主「＋ チケットを作る」1 つ（押すと作る面）・従「分身と話して作る」と 3 つの提案も在る", async ({
   page,
 }) => {
   await mockApi(page, { list: () => ok([], { next_cursor: null }) });
   await open(page);
   await expect(page.getByText("ようこそ、高本さん")).toBeVisible();
+  await expect(page.getByText("ワークスペースができました")).toHaveCount(0); // 会社の名前を出さない（D-145.4）
   const empty = page.locator('[data-state="empty"]');
   await expect(empty.getByRole("heading", { name: "まだチケットはありません" })).toBeVisible();
   expect(await css(page, '[data-state="empty"]', "border-top-style")).toBe("dashed");
   const create = empty.getByRole("button", { name: "＋ チケットを作る" });
   await expect(create).toHaveCount(1);
-  await expect(empty.getByRole("button", { name: /分身と話して作る/ })).toHaveCount(0);
+  await expect(empty.getByText("分身と話して作る")).toHaveCount(1);
+  for (const t of ["今月の請求書を送る", "問い合わせに返す", "見積を作る"]) await expect(empty.getByText(t), t).toHaveCount(1);
   await expect(page.locator("main").getByRole("button", { name: "＋ チケットを作る" })).toHaveCount(1);
   await create.click();
   await expect(page).toHaveURL(/\/tickets\?new=1$/);
@@ -454,21 +497,14 @@ interface Group {
 const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: Group[] };
 const MINE = ["tickets-first", "tickets-main", "tickets-list"] as const;
 
-test("K223-UI-025 突き合わせの設定：tickets-first・tickets-main・tickets-list が enrolled・持ち主 K-223・画面を整える道具に鍵", () => {
-  for (const id of MINE) {
-    const g = CFG.groups.find((x) => x.id === id);
-    expect(g, id).toBeTruthy();
-    expect(g!.enrolled, id).toBe(true);
-    expect(g!.owner, id).toBe("K-223");
-    expect(FIDELITY_STATES[g!.state], `${id} の state ${g!.state}`).toBeTruthy();
-  }
-});
-
 for (const id of MINE) {
   const g = CFG.groups.find((x) => x.id === id);
   for (const w of g?.widths ?? [1440]) {
-    test(`K223-UI-026 ${id}（${g?.canvas ?? "?"}）幅 ${w}：組の値と読み込んだ書体がキャンバスと同じ`, async ({ browser }) => {
+    test(`K223-UI-026 ${id}（${g?.canvas ?? "?"}）幅 ${w}：組が enrolled・持ち主 K-223・鍵が在り、組の値と読み込んだ書体がキャンバスと同じ`, async ({ browser }) => {
       expect(g, id).toBeTruthy();
+      expect(g!.enrolled, `${id} が enrolled`).toBe(true);
+      expect(g!.owner, id).toBe("K-223");
+      expect(FIDELITY_STATES[g!.state], `${id} の state ${g!.state}`).toBeTruthy();
       const canvasPage = await browser.newPage({ viewport: { width: w, height: 1000 }, colorScheme: "light" });
       await routeCanvasFonts(canvasPage);
       await canvasPage.goto(pathToFileURL(join(ROOT, `04_design/canvas/${g!.canvas}.dc.html`)).href);
@@ -492,4 +528,97 @@ for (const id of MINE) {
       expect(mismatches(rows), bad.join("\n")).toBe(0);
     });
   }
+}
+
+test("K223-UI-025 はじめにやること（0 件の画面の右の列）：見出しと「1 ／ 3」・3 つの項目の名前と説明・済みは ✓・まだの物の「つなぐ」「預ける」を押すとその画面へ", async ({
+  page,
+}) => {
+  await mockApi(page, { list: () => ok([], { next_cursor: null }) });
+  await open(page);
+  const box = page.getByRole("region", { name: "はじめにやること" });
+  await expect(box.getByRole("heading", { name: "はじめにやること" })).toBeVisible();
+  await expect(box).toContainText("1 ／ 3");
+  for (const t of TASKS) {
+    await expect(box, t.label).toContainText(t.label);
+    await expect(box, t.label).toContainText(t.desc);
+  }
+  const done = box.locator('[data-done="true"]');
+  await expect(done).toHaveCount(1);
+  await expect(done).toContainText("✓");
+  await expect(done.getByRole("link")).toHaveCount(0);
+  await box.getByRole("link", { name: "つなぐ" }).click();
+  await expect(page).toHaveURL(/\/setup\/bridge$/);
+  await page.goBack();
+  await box.getByRole("link", { name: "預ける" }).click();
+  await expect(page).toHaveURL(/\/settings\/credentials$/);
+});
+
+test("K223-UI-027 0 件の画面の「分身と話して作る」と 3 つの提案は押せない：押しても・Enter でも移らず口も呼ばない・aria-disabled・グレー（D-145.2）", async ({
+  page,
+}) => {
+  const m = await mockApi(page, { list: () => ok([], { next_cursor: null }) });
+  await open(page);
+  const empty = page.locator('[data-state="empty"]');
+  const before = page.url();
+  for (const t of ["分身と話して作る", "今月の請求書を送る", "問い合わせに返す", "見積を作る"]) {
+    const it = empty.locator('[aria-disabled="true"]', { hasText: t });
+    await expect(it, t).toHaveCount(1);
+    await expect(empty.getByRole("link", { name: t }), t).toHaveCount(0);
+    expect(await it.evaluate((e) => getComputedStyle(e).opacity), t).toBe(DISABLED_OPACITY);
+    await it.click({ force: true });
+    await it.press("Enter");
+    expect(page.url(), t).toBe(before);
+  }
+  expect(m.otherCalls.filter((c) => !c.startsWith("GET "))).toEqual([]);
+});
+
+test("K223-UI-028 はじめにやることを「いまは閉じる」：閉じる口を 1 回呼び、箱が消える。開き直しても出ない。全部済んだ人・一覧にチケットが在る画面には出ない", async ({
+  page,
+}) => {
+  const m = await mockApi(page, { list: () => ok([], { next_cursor: null }) });
+  await open(page);
+  const box = page.getByRole("region", { name: "はじめにやること" });
+  await box.getByRole("button", { name: "いまは閉じる" }).click();
+  await expect(box).toHaveCount(0);
+  expect(m.dismissCalls).toBe(1);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "まだチケットはありません" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "はじめにやること" })).toHaveCount(0);
+
+  const all = await page.context().newPage();
+  await mockApi(all, { list: () => ok([], { next_cursor: null }), tasks: TASKS.map((t) => ({ ...t, done: true })) });
+  await open(all);
+  await expect(all.getByRole("heading", { name: "まだチケットはありません" })).toBeVisible();
+  await expect(all.getByRole("region", { name: "はじめにやること" })).toHaveCount(0);
+
+  const some = await page.context().newPage();
+  await mockApi(some);
+  await open(some);
+  await expect(some.getByRole("table", { name: "チケットの一覧" }).locator("tbody tr")).toHaveCount(3);
+  await expect(some.getByRole("region", { name: "はじめにやること" })).toHaveCount(0);
+});
+
+for (const w of [1440, 1900]) {
+  test(`K223-UI-029 幅 ${w}：右の列は本文の右に在り幅 340 以下。「いつでもできること」の 3 つはグレーで押せない・ひな形の行は固定の字だけで値は空`, async ({
+    page,
+  }) => {
+    await mockApi(page, { list: () => ok([], { next_cursor: null }) });
+    await open(page, "/tickets", w);
+    const col = page.locator("aside.k-list-side");
+    const body = (await page.locator('[data-state="empty"]').boundingBox())!;
+    const c = (await col.boundingBox())!;
+    expect(c.x).toBeGreaterThanOrEqual(body.x + body.width);
+    expect(c.width).toBeLessThanOrEqual(340);
+    const any = col.getByRole("region", { name: "いつでもできること" });
+    for (const t of ["メンバーを招く", "ナレッジのページを書く", "チケットの形を自社に合わせる"]) {
+      const it = any.locator('[aria-disabled="true"]', { hasText: t });
+      await expect(it, t).toHaveCount(1);
+      await expect(any.getByRole("link", { name: t }), t).toHaveCount(0);
+      expect(await it.evaluate((e) => getComputedStyle(e).opacity), t).toBe(DISABLED_OPACITY);
+    }
+    const tpl = any.locator("[data-part=\"template\"]");
+    await expect(tpl).toContainText("のひな形");
+    await expect(tpl.locator("[data-value]")).toHaveCount(4);
+    for (const v of await tpl.locator("[data-value]").allInnerTexts()) expect(v.trim()).toBe("");
+  });
 }
