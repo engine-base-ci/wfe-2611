@@ -112,6 +112,13 @@ async function open(page: Page, width = 1440) {
 }
 const dialog = (page: Page) => page.getByRole("dialog", { name: "PC をつなぐ" });
 const rows0 = (page: Page) => page.locator(`${BODY} .k-pc-card .k-pc-row`).first();
+/** 要素から本文の箱までの不透明度を掛けた値（親にも薄さを掛けると二重になるのを見る） */
+const seenOpacity = (l: ReturnType<Page["locator"]>) =>
+  l.evaluate((e) => {
+    let v = 1;
+    for (let x: Element | null = e; x; x = x.parentElement) v *= Number(getComputedStyle(x).opacity);
+    return v;
+  });
 const color = (l: ReturnType<Page["locator"]>, prop: string) =>
   l.evaluate((e, p) => getComputedStyle(e).getPropertyValue(p), prop);
 
@@ -299,10 +306,14 @@ test("K230-UI-009 つながっている：小窓は開かない。白いカー�
   expect(await color(pill, "background-color")).toBe("rgb(232, 245, 236)");
   expect(await color(pill, "color")).toBe(GREEN);
   await expect(row.locator(".k-pc-icon svg")).toHaveCount(1);
-  // 札「いつも使う」はキャンバスに在る（最初の行）。どの PC をいつも使うかの値が無いので、グレー（薄さ 0.55）で出す
+  // 札「いつも使う」はキャンバスに在る（最初の行・地 #EEF0F4・字 #4A5563）。どの PC をいつも使うかの値が無いので、グレー（薄さ 0.55）で出す
   const always = rows0(page).locator(".k-pc-pill", { hasText: "いつも使う" });
   await expect(always).toHaveCount(1);
-  expect(Number(await always.evaluate((e) => getComputedStyle(e).opacity))).toBeCloseTo(0.55, 2);
+  expect(await color(always, "background-color")).toBe("rgb(238, 240, 244)");
+  expect(await color(always, "color")).toBe(MUTED);
+  expect(await seenOpacity(always), "先祖まで掛けた薄さ（二重にしない）").toBeCloseTo(0.55, 2);
+  expect(await seenOpacity(pill), "状態の札は薄くしない").toBeCloseTo(1, 2);
+  expect(await seenOpacity(row.getByText("高本の MacBook", { exact: true })), "名前は薄くしない").toBeCloseTo(1, 2);
   const detail = row.locator(".k-pc-detail");
   expect(await color(detail, "font-size")).toBe("11px");
   await expect(detail).toContainText("Kaname の常駐アプリ v1.4.0");
@@ -349,7 +360,7 @@ test("K230-UI-011 切れている：小窓は開かない。橙の札「切れ�
   await expect(page.locator('iframe[src="kaname-bridge://open"]')).toHaveCount(1);
 });
 
-test("K230-UI-012 つないでいる PC の一覧：カードの行は上に線 #EDF0F4 で区切り（点の並びではない）。行の「…」は使えない（aria-disabled・薄さ 0.55・押してもメニューが開かない）", async ({
+test("K230-UI-012 つないでいる PC の一覧：カードの行は上に線 #EDF0F4 で区切り（点の並びではない）。行の「…」は使えない（aria-disabled・見た目の薄さ 0.55・押してもメニューが開かない）。札「いつも使う」は 2 台でも最初の行の 1 つだけ", async ({
   page,
 }) => {
   await mockApi(page, { devices: ["live", "asleep"] });
@@ -361,11 +372,15 @@ test("K230-UI-012 つないでいる PC の一覧：カードの行は上に線 
     expect(await color(rows.nth(i), "list-style-type")).not.toBe("disc");
     const more = rows.nth(i).getByRole("button", { name: /^…/ });
     await expect(more).toHaveAttribute("aria-disabled", "true");
-    expect(Number(await color(more, "opacity"))).toBeCloseTo(0.55, 2);
+    expect(await seenOpacity(more), "先祖まで掛けた薄さ（二重にしない）").toBeCloseTo(0.55, 2);
     await more.click({ force: true });
     await expect(page.getByRole("menu")).toHaveCount(0);
   }
   await expect(page.locator(`${BODY} ul:not([class])`)).toHaveCount(0);
+  // 札「いつも使う」はキャンバスどおり最初の行の 1 つだけ（2 台でも）
+  const always = page.locator(`${BODY} .k-pc-card .k-pc-pill`, { hasText: "いつも使う" });
+  await expect(always).toHaveCount(1);
+  await expect(rows.nth(0).locator(".k-pc-pill", { hasText: "いつも使う" })).toHaveCount(1);
 });
 
 test("K230-UI-013 返事を待っている PC：一覧の行に灰の札「返事を待っています」と「高本の MacBook はつながりました」。小窓の足の帯は待っている印のまま", async ({
