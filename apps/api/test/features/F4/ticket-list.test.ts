@@ -9,7 +9,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { withTenant } from "@kaname/db/context";
-import { createRepository } from "@kaname/db/repository";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
 
@@ -81,13 +80,33 @@ async function make(
   return { id: d.id, number: d.number };
 }
 
-/** 管理の接続でチケットの列を直す（期限・更新・段・消した・任せた） */
+/** 管理の接続でチケットの列を直す（期限・更新・段・消した・任せた）。
+ *  tickets には updated_at をいつも今の時刻にする引き金（app.set_updated_at）があるので、引き金を止めた 1 つのトランザクションで書き、
+ *  書いた updated_at が本当に入ったことを読み直して確かめる */
 async function setCols(id: string, cols: Record<string, unknown>) {
   const keys = Object.keys(cols);
-  await f.admin.query(`update tickets set ${keys.map((k, i) => `${k} = $${i + 2}`).join(", ")} where id = $1`, [
-    id,
-    ...keys.map((k) => cols[k]),
-  ]);
+  const c = await f.admin.connect();
+  try {
+    await c.query("begin");
+    await c.query("set local session_replication_role = replica");
+    await c.query(`update tickets set ${keys.map((k, i) => `${k} = $${i + 2}`).join(", ")} where id = $1`, [
+      id,
+      ...keys.map((k) => cols[k]),
+    ]);
+    await c.query("commit");
+  } catch (e) {
+    await c.query("rollback");
+    throw e;
+  } finally {
+    c.release();
+  }
+  if ("updated_at" in cols) {
+    const got = (await f.admin.query<{ u: Date }>("select updated_at as u from tickets where id = $1", [id])).rows[0]!
+      .u;
+    expect(got.toISOString(), "書いた updated_at が入っていない").toBe(
+      new Date(String(cols["updated_at"])).toISOString(),
+    );
+  }
 }
 async function setStage(id: string, key: string) {
   await f.admin.query(
@@ -217,7 +236,7 @@ describe("K-92 一覧の口：状態 × 見る人", () => {
           )
         ).rows[0]!.id,
       );
-    await f.admin.query("update approvals set decision = 'approved', decided_at = now() where id = $1", [ap[1]]);
+    await f.admin.query("update approvals set decision = 'approve', decided_at = now() where id = $1", [ap[1]]);
     await f.admin.query("update approvals set withdrawn_at = now() where id = $1", [ap[2]]);
     await f.admin.query("update approvals set deleted_at = now() where id = $1", [ap[3]]);
     expect(ids(await listOk(approver))).toEqual([t[0]!.id]);
@@ -353,14 +372,24 @@ describe("K-92 一覧の口：見える範囲（口と行の守りの 2 重）",
     expect(vis).toBe(false);
   });
 
-  it("K92-API-014 行の守りに消した条件を足しても、共通の softDelete で消せる（消す更新が守りに弾かれない）", async () => {
+  it("K92-API-014 行の守りに消した条件を足した後、消すのは app.ticket_soft_delete：edit を持つ人は true で消え、権限の無い人は false で消えない", async () => {
     const w = await world();
     const t = await make(w);
-    const repo = await createRepository(f.pool);
-    const ctx = { tenantId: w.tenantId, userId: w.me.id, role: "member" as const, stepUpAt: null };
-    expect(await repo.table("tickets").softDelete(ctx, t.id)).toBe(true);
+    const u = await make(w);
+    const outsider = await f.person(w.tenantId, w.root, { name: "見るだけの人", ticketAbility: "view" });
+    const del = (who: Person, id: string) =>
+      withTenant(
+        f.pool,
+        { tenantId: w.tenantId, userId: who.id, role: "member" as const, stepUpAt: null },
+        async (c) => (await c.query<{ ok: boolean }>("select app.ticket_soft_delete($1) as ok", [id])).rows[0]!.ok,
+      );
+    expect(await del(w.me, t.id)).toBe(true);
     const row = await f.admin.query<{ d: string | null }>("select deleted_at as d from tickets where id = $1", [t.id]);
     expect(row.rows[0]!.d).not.toBeNull();
+    expect(ids(await listOk(w.me, "view=all"))).not.toContain(t.id);
+    expect(await del(outsider, u.id)).toBe(false);
+    const kept = await f.admin.query<{ d: string | null }>("select deleted_at as d from tickets where id = $1", [u.id]);
+    expect(kept.rows[0]!.d).toBeNull();
   });
 
   it("K92-API-015 親の候補：q と view=all で見えるチケットだけが出て、depth で段が分かる（3 段目は 3）", async () => {
@@ -451,6 +480,7 @@ describe("K-92 一覧の口：次の分（keyset）", () => {
       expect(got, view).toHaveLength(5);
       expect(new Set(got).size, view).toBe(5);
       expect(got, view).toEqual(await readAll(w.me, `view=${view}`, 2));
+      expect(got, `${view}：並びの値が同じなら id の小さい順`).toEqual([...made].sort());
     }
   });
 
@@ -502,12 +532,17 @@ describe("K-92 一覧の口：入力・守り", () => {
       "fire=1",
       "parent=x",
       "fields=id",
-      "sort=due",
     ]) {
       const r = await list(w.me, q);
       expect(r.status, q).toBe(422);
       expect(((await r.json()) as { code?: string }).code, q).toBe("E-VAL-018");
     }
+    // sort は入口が表の列名かを口の前に確かめる（op.ts）。tickets の列でない値は VALIDATION_ERROR・欄 sort
+    const bad = await list(w.me, "sort=due");
+    expect(bad.status).toBe(422);
+    const body = (await bad.json()) as { code?: string; details?: { field: string }[] };
+    expect(body.code).toBe("VALIDATION_ERROR");
+    expect((body.details ?? []).map((d) => d.field)).toContain("sort");
   });
 
   it("K92-API-025 scope_id：そのグループのチケットだけ。見えないグループは 0 件・uuid でないは 422", async () => {
@@ -522,9 +557,17 @@ describe("K-92 一覧の口：入力・守り", () => {
       "insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'tickets', $3, 'edit')",
       [w.tenantId, w.me.id, grp],
     );
+    const child = (
+      await f.admin.query<{ id: string }>(
+        "insert into scopes (tenant_id, parent_id, name, ticket_prefix) values ($1, $2, '営業一課', 'SL1') returning id",
+        [w.tenantId, grp],
+      )
+    ).rows[0]!.id;
     const inGrp = await make(w, { scope: grp });
+    const inChild = await make(w, { scope: child });
     await make(w);
-    expect(ids(await listOk(w.me, `view=all&scope_id=${grp}`))).toEqual([inGrp.id]);
+    expect(new Set(ids(await listOk(w.me, `view=all&scope_id=${grp}`)))).toEqual(new Set([inGrp.id, inChild.id]));
+    expect(ids(await listOk(w.me, `view=all&scope_id=${child}`))).toEqual([inChild.id]);
     const hidden = (
       await f.admin.query<{ id: string }>(
         // 根の下に置かない（根の権限で下のグループまで見えると「グループの外」にならない）
@@ -554,6 +597,11 @@ describe("K-92 一覧の口：入力・守り", () => {
     ])
       expect(ids(await listOk(w.me, `view=all&q=${encodeURIComponent(q)}`)), q).toEqual([t.id]);
     expect(ids(await listOk(w.me, `view=all&q=${encodeURIComponent("見積")}`))).toEqual([t.id]);
+    // 題名の側も同じ形にそろえて比べる（ハイフンのそろえは番号だけ）
+    const long = await make(w, { title: "サーバーの移行" });
+    const wideApi = await make(w, { title: "ＡＰＩの件" });
+    expect(ids(await listOk(w.me, `view=all&q=${encodeURIComponent("サーバー")}`))).toEqual([long.id]);
+    expect(ids(await listOk(w.me, `view=all&q=${encodeURIComponent("api")}`))).toEqual([wideApi.id]);
   });
 
   it("K92-API-027 q の % ・ _ ・ \\ は文字として探す（ワイルドカードにしない）", async () => {
