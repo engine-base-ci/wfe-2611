@@ -319,7 +319,8 @@ row(R["K60-UI-000"], async (page) => {
 row(R["K60-UI-001"], async (page) => {
   await mockApi(page);
   await open(page, "");
-  await page.getByRole("button", { name: "＋ チケットを作る" }).click();
+  // 作る入口は左のメニューの「チケットを作る」（見出しの帯には主ボタンを置かない・K-223）
+  await page.getByRole("navigation", { name: "メニュー", exact: true }).getByRole("button", { name: "チケットを作る" }).click();
   await expect(form(page)).toBeVisible();
   await expect(page).toHaveURL(/\/tickets\?new=1$/);
   await page.reload();
@@ -354,7 +355,7 @@ row(R["K60-UI-003"], async (page) => {
   const m = await mockApi(page);
   m.on.list = () => ({ status: 200, body: { data: [], meta: { limit: 50 } } });
   await open(page, "");
-  await page.getByRole("button", { name: "自分で書く" }).click();
+  await page.locator('[data-state="empty"]').getByRole("button", { name: "＋ チケットを作る" }).click();
   await expect(form(page)).toBeVisible();
 });
 
@@ -509,9 +510,8 @@ row(R["K60-UI-018"], async (page) => {
   m.on.list = () => ({ status: 200, body: { data: [], meta: { limit: 50 } } });
   await open(page, "");
   await expect(page.getByRole("heading", { level: 1, name: "チケット" })).toBeVisible();
-  await expect(page.getByText("まだチケットがありません")).toBeVisible();
-  await expect(page.getByRole("button", { name: "＋ チケットを作る" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "自分で書く" })).toHaveCount(0);
+  await expect(page.getByText("まだチケットはありません")).toBeVisible();
+  await expect(page.getByRole("button", { name: /チケットを作る/ })).toHaveCount(0); // 本文の空の箱にも左のメニューにも出ない
 });
 
 row(R["K60-UI-019"], async (page) => {
