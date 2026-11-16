@@ -21,25 +21,23 @@ let outsider: Person;
 let ticketId: string;
 let otherTicketId: string;
 
-// ---------------------------------------------------------------- 数える（接続を取る所と返す所を包む）
-interface Hit {
-  sql: string;
-  client: object;
-}
-const hits: Hit[] = [];
+// ---------------------------------------------------------------- 数える（接続を借りる所と返す所を包む）
+const hits: string[] = [];
+let borrows = 0;
 let out = 0;
 let peak = 0;
 function tap(pool: pg.Pool): void {
   const orig = pool.connect.bind(pool) as unknown as (cb?: unknown) => unknown;
   const wrap = (cl: pg.PoolClient): pg.PoolClient => {
+    borrows += 1;
     out += 1;
     peak = Math.max(peak, out);
-    const c = cl as pg.PoolClient & { __k234?: boolean; __rel?: pg.PoolClient["release"] };
+    const c = cl as pg.PoolClient & { __k234?: boolean };
     if (!c.__k234) {
       const q = c.query.bind(c) as (...a: unknown[]) => unknown;
       (c as unknown as { query: (...a: unknown[]) => unknown }).query = (...a: unknown[]) => {
         const t = a[0];
-        hits.push({ sql: typeof t === "string" ? t : String((t as { text?: string } | null)?.text ?? ""), client: c });
+        hits.push(typeof t === "string" ? t : String((t as { text?: string } | null)?.text ?? ""));
         return q(...a);
       };
       c.__k234 = true;
@@ -65,21 +63,18 @@ interface Measure {
   res: Response;
   sql: string[];
   begins: number;
-  clients: number;
+  /** 接続を借りた回数（借りて返して借り直しても 2 と数える） */
+  borrows: number;
+  /** 同時に借りていた接続の最大 */
   peak: number;
 }
-async function measure(path: string, who: Person): Promise<Measure> {
+async function measure(path: string, who: Person, headers: Record<string, string> = {}): Promise<Measure> {
   hits.length = 0;
+  borrows = 0;
   peak = out;
-  const res = await f.req("GET", path, { headers: who.auth });
-  const sql = hits.map((h) => h.sql);
-  return {
-    res,
-    sql,
-    begins: sql.filter((s) => /^\s*begin\b/i.test(s)).length,
-    clients: new Set(hits.map((h) => h.client)).size,
-    peak,
-  };
+  const res = await f.req("GET", path, { headers: { ...who.auth, ...headers } });
+  const sql = [...hits];
+  return { res, sql, begins: sql.filter((x) => /^\s*begin\b/i.test(x)).length, borrows, peak };
 }
 const checkedOut = () => f.pool.totalCount - f.pool.idleCount;
 const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
@@ -121,58 +116,63 @@ afterAll(async () => {
   await f?.close();
 });
 
+const one = (m: Measure, max: number) => {
+  expect(m.begins, m.sql.join("\n")).toBe(1);
+  expect(m.borrows, m.sql.join("\n")).toBe(1);
+  expect(m.sql.length, m.sql.join("\n")).toBeLessThanOrEqual(max);
+};
+/** hooks を試験の中だけ差し替える（終わったら戻す） */
+async function withHook<T>(op: string, h: Hook, body: () => Promise<T>): Promise<T> {
+  const keep: Hook | undefined = f.hooks[op];
+  f.hooks[op] = h;
+  try {
+    return await body();
+  } finally {
+    if (keep) f.hooks[op] = keep;
+    else delete f.hooks[op];
+  }
+}
+
 describe("K-234 読む口は 1 要求 1 トランザクション（数）", () => {
-  it("K234-API-001 GET /scopes：200・begin 1・接続 1・文 6 以下", async () => {
+  it("K234-API-001 GET /scopes：200・begin 1・借りた接続 1・文 6 以下", async () => {
     const m = await measure("/scopes", writer);
     expect(m.res.status, await m.res.clone().text()).toBe(200);
-    expect(m.begins, m.sql.join("\n")).toBe(1);
-    expect(m.clients).toBe(1);
-    expect(m.sql.length, m.sql.join("\n")).toBeLessThanOrEqual(6);
+    one(m, 6);
   });
 
-  it("K234-API-002 GET /ticket_kinds：200・begin 1・接続 1・文 6 以下", async () => {
+  it("K234-API-002 GET /ticket_kinds：200・begin 1・借りた接続 1・文 6 以下", async () => {
     const m = await measure("/ticket_kinds", writer);
     expect(m.res.status).toBe(200);
-    expect(m.begins, m.sql.join("\n")).toBe(1);
-    expect(m.clients).toBe(1);
-    expect(m.sql.length, m.sql.join("\n")).toBeLessThanOrEqual(6);
+    one(m, 6);
   });
 
-  it("K234-API-003 GET /members?limit=200：200・begin 1・接続 1・文 5 以下", async () => {
+  it("K234-API-003 GET /members?limit=200：200・begin 1・借りた接続 1・文 5 以下", async () => {
     const m = await measure("/members?limit=200", writer);
     expect(m.res.status).toBe(200);
-    expect(m.begins, m.sql.join("\n")).toBe(1);
-    expect(m.clients).toBe(1);
-    expect(m.sql.length, m.sql.join("\n")).toBeLessThanOrEqual(5);
+    one(m, 5);
   });
 
-  it("K234-API-004 GET /tickets/:id：200・題名と区画と can.delegate が今のまま・begin 1・接続 1・文 16 以下", async () => {
+  it("K234-API-004 GET /tickets/:id：200・題名と区画と can.delegate が今のまま・begin 1・借りた接続 1・文 16 以下", async () => {
     const m = await measure(`/tickets/${ticketId}`, writer);
     expect(m.res.status, await m.res.clone().text()).toBe(200);
     const d = ((await m.res.json()) as { data: Record<string, unknown> }).data;
     expect(d["ticket"]).toMatchObject({ id: ticketId, title: "1 つの取引で読む" });
-    expect((d["sections"] as { key: string }[]).map((s) => s.key)).toEqual(["purpose", "done", "todo"]);
+    expect((d["sections"] as { key: string }[]).map((x) => x.key)).toEqual(["purpose", "done", "todo"]);
     expect(d["stage"]).toMatchObject({ key: "todo" });
     expect((d["can"] as Record<string, unknown>)["delegate"]).toBe(true);
-    expect(m.begins, m.sql.join("\n")).toBe(1);
-    expect(m.clients).toBe(1);
-    expect(m.sql.length, m.sql.join("\n")).toBeLessThanOrEqual(16);
+    one(m, 16);
   });
 
-  it("K234-API-005 GET /approvals/queue：200・begin 1・接続 1・文 9 以下", async () => {
+  it("K234-API-005 GET /approvals/queue：200・begin 1・借りた接続 1・文 9 以下", async () => {
     const m = await measure("/approvals/queue", mate);
     expect(m.res.status, await m.res.clone().text()).toBe(200);
-    expect(m.begins, m.sql.join("\n")).toBe(1);
-    expect(m.clients).toBe(1);
-    expect(m.sql.length, m.sql.join("\n")).toBeLessThanOrEqual(9);
+    one(m, 9);
   });
 
-  it("K234-API-006 GET /tickets/:id/runs：200・begin 1・接続 1・文 6 以下", async () => {
+  it("K234-API-006 GET /tickets/:id/runs：200・begin 1・借りた接続 1・文 6 以下", async () => {
     const m = await measure(`/tickets/${ticketId}/runs`, writer);
     expect(m.res.status, await m.res.clone().text()).toBe(200);
-    expect(m.begins, m.sql.join("\n")).toBe(1);
-    expect(m.clients).toBe(1);
-    expect(m.sql.length, m.sql.join("\n")).toBeLessThanOrEqual(6);
+    one(m, 6);
   });
 
   it("K234-API-007 詳細 1 本の間に同時に借りる接続は 1 つ（G-16）", async () => {
@@ -190,14 +190,14 @@ describe("K-234 振る舞いは今のまま", () => {
     expect(((await r.json()) as { data: { ticket: { id: string } } }).data.ticket.id).toBe(id);
   });
 
-  it("K234-API-009 別の会社のチケットの id：404・本体を読む文が流れない・接続は戻る", async () => {
+  it("K234-API-009 別の会社のチケットの id：404・区画と帯を読む文が流れない・借りたままの接続 0", async () => {
     const m = await measure(`/tickets/${otherTicketId}`, writer);
     expect(m.res.status).toBe(404);
-    expect(m.sql.filter((s) => /ticket_sections|ticket_band/.test(s)).length, m.sql.join("\n")).toBe(0);
+    expect(m.sql.filter((x) => /ticket_sections|ticket_band/.test(x)).length, m.sql.join("\n")).toBe(0);
     expect(checkedOut()).toBe(0);
   });
 
-  it("K234-API-010 会社から抜けた人：GET /scopes も GET /tickets/:id も 403・接続は戻る", async () => {
+  it("K234-API-010 会社から抜けた人：GET /scopes も GET /tickets/:id も 403・借りたままの接続 0", async () => {
     const gone = await f.person(T.tenantId, T.rootScope, { name: "抜けた人", ticketAbility: "edit" });
     await f.admin.query("update members set deleted_at = now() where id = $1", [gone.id]);
     expect((await f.req("GET", "/scopes", { headers: gone.auth })).status).toBe(403);
@@ -205,40 +205,113 @@ describe("K-234 振る舞いは今のまま", () => {
     expect(checkedOut()).toBe(0);
   });
 
-  it("K234-API-011 同意し直しの印が立った人の GET /scopes：403・E-AUTH-010・接続は戻る", async () => {
+  it("K234-API-011 同意し直しの印が立った人の GET /scopes：403・E-AUTH-010・DB の文 0・借りた接続 0", async () => {
+    hits.length = 0;
+    borrows = 0;
     const r = await f.req("GET", "/scopes", { headers: f.pending(writer) });
     expect(r.status).toBe(403);
     expect(((await r.json()) as { code: string }).code).toBe("E-AUTH-010");
-    expect(checkedOut()).toBe(0);
+    expect(hits).toEqual([]);
+    expect(borrows).toBe(0);
   });
 
-  it("K234-API-012 読む口の中の問い合わせが例外：答えの番号は今と同じ 500・接続は戻り、次の GET /scopes は 200", async () => {
-    const keep: Hook | undefined = f.hooks["listTicketKinds"];
-    f.hooks["listTicketKinds"] = {
-      before: async (a) => withTenant(f.pool, a.ctx, async (c) => (await c.query("select 1 / 0 as v")).rows[0]),
-    };
-    try {
-      const r = await f.req("GET", "/ticket_kinds", { headers: writer.auth });
-      expect(r.status).toBe(500);
-    } finally {
-      if (keep) f.hooks["listTicketKinds"] = keep;
-      else delete f.hooks["listTicketKinds"];
-    }
+  it("K234-API-012 読む口の中の問い合わせが例外：答えの番号は今と同じ 500・借りたままの接続 0・次の GET /scopes は 200 で begin 1", async () => {
+    await withHook(
+      "listTicketKinds",
+      { before: async (a) => withTenant(f.pool, a.ctx, async (c) => (await c.query("select 1 / 0 as v")).rows[0]) },
+      async () => {
+        const r = await f.req("GET", "/ticket_kinds", { headers: writer.auth });
+        expect(r.status).toBe(500);
+      },
+    );
     expect(checkedOut()).toBe(0);
     const m = await measure("/scopes", writer);
     expect(m.res.status).toBe(200);
     expect(m.begins).toBe(1);
   });
 
-  it("K234-API-013 同じ人が GET /tickets/:id を 5 本同時：5 本とも 200・同じ題名・終わった後に借りたままの接続は 0", async () => {
+  it("K234-API-013 プールの上限（6 本）より多い 8 本の GET /tickets/:id を同時：8 本とも 200・同じ題名・20 秒以内・借りたままの接続 0", async () => {
+    const t0 = Date.now();
     const rs = await Promise.all(
-      Array.from({ length: 5 }, () => f.req("GET", `/tickets/${ticketId}`, { headers: writer.auth })),
+      Array.from({ length: 8 }, () => f.req("GET", `/tickets/${ticketId}`, { headers: writer.auth })),
     );
-    expect(rs.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    expect(Date.now() - t0).toBeLessThan(20_000);
+    expect(rs.map((r) => r.status)).toEqual(Array(8).fill(200));
     const titles = await Promise.all(
       rs.map(async (r) => ((await r.json()) as { data: { ticket: { title: string } } }).data.ticket.title),
     );
     expect(new Set(titles)).toEqual(new Set(["1 つの取引で読む"]));
+    expect(checkedOut()).toBe(0);
+  }, 30_000);
+
+  it("K234-API-014 上限で断られた GET /scopes（1 分 1 回にした 2 回目）：429・DB の文 0・借りた接続 0", async () => {
+    const who = await f.person(T.tenantId, T.rootScope, { name: "上限の人", ticketAbility: "edit" });
+    f.limits["listScopes"] = 1;
+    try {
+      expect((await f.req("GET", "/scopes", { headers: who.auth })).status).toBe(200);
+      const m = await measure("/scopes", who);
+      expect(m.res.status).toBe(429);
+      expect(m.sql).toEqual([]);
+      expect(m.borrows).toBe(0);
+    } finally {
+      delete f.limits["listScopes"];
+    }
+  });
+
+  it("K234-API-015 取引に入る口の中で、文脈の違う withTenant（別の人）は自分の取引で流れる：begin 2", async () => {
+    const m = await withHook(
+      "listTicketKinds",
+      {
+        before: async (a) => {
+          await withTenant(f.pool, a.ctx, (c) => c.query("select 1"));
+          await withTenant(f.pool, { ...a.ctx, userId: mate.id }, (c) => c.query("select 2"));
+          return { status: 200, body: { data: [], meta: { limit: 0 } } };
+        },
+      },
+      () => measure("/ticket_kinds", writer),
+    );
+    expect(m.res.status).toBe(200);
+    expect(m.begins, m.sql.join("\n")).toBe(2);
+  });
+
+  it("K234-API-016 取引に入れない口（外へ出す getLatestBridgeRelease）は今のまま：中の withTenant 2 つが別々の取引（抜けた人の確かめの後の begin 2）", async () => {
+    const m = await withHook(
+      "getLatestBridgeRelease",
+      {
+        before: async (a) => {
+          await withTenant(f.pool, a.ctx, (c) => c.query("select 1"));
+          await withTenant(f.pool, a.ctx, (c) => c.query("select 2"));
+          return { status: 200, body: { data: { released: false } } };
+        },
+      },
+      () => measure("/bridge/releases/latest", writer),
+    );
+    expect(m.res.status).toBe(200);
+    // 入口の抜けた人の確かめ（試験の土台は偽のログインなので DB で引く）の取引の後の begin を数える
+    const rest = m.sql.slice(m.sql.findIndex((x) => /member_left/.test(x)) + 1);
+    expect(rest.filter((x) => /^\s*begin\b/i.test(x)).length, m.sql.join("\n")).toBe(2);
+  });
+
+  it("K234-API-017 答えを返した後に流れる withTenant は、要求の取引でなく自分の取引で流れ、接続は残らない", async () => {
+    let after: Promise<unknown> = Promise.resolve();
+    const m = await withHook(
+      "listTicketKinds",
+      {
+        before: async (a) => {
+          await withTenant(f.pool, a.ctx, (c) => c.query("select 1"));
+          after = new Promise((done) =>
+            setTimeout(() => void withTenant(f.pool, a.ctx, (c) => c.query("select 3")).then(done, done), 50),
+          );
+          return { status: 200, body: { data: [], meta: { limit: 0 } } };
+        },
+      },
+      () => measure("/ticket_kinds", writer),
+    );
+    expect(m.res.status).toBe(200);
+    hits.length = 0;
+    await after;
+    expect(hits.filter((x) => /^\s*begin\b/i.test(x))).toHaveLength(1);
+    expect(hits.some((x) => /select 3/.test(x))).toBe(true);
     expect(checkedOut()).toBe(0);
   });
 });
