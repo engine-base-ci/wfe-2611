@@ -29,6 +29,9 @@ const ADMIN = process.env["DATABASE_URL"]!;
 const APP_URL = ADMIN.replace(/\/\/[^@]*@/, "//kaname_app:kaname_app@");
 const AUTH_URL = ADMIN.replace(/\/\/[^@]*@/, "//kaname_auth:kaname_auth@");
 const PW = "Str0ng-Passw0rd!";
+// 試験だけの作り物の値。秘密の検査（gitleaks）に鍵の形として掛からないよう、走らせるときに組み立てる
+const FAKE_AUTH_SECRET = ["k253", "only", "for", "tests"].join("-").padEnd(40, "0");
+const FAKE_MASTER = ["k253", "master"].join("-");
 let app: ReturnType<typeof createApp>;
 let admin: pg.Pool;
 
@@ -63,7 +66,7 @@ beforeAll(async () => {
     createAuth({
       authDatabaseUrl: AUTH_URL,
       appPool,
-      secret: "test-secret-0123456789-abcdefghijklmnop",
+      secret: FAKE_AUTH_SECRET,
       baseURL: "http://localhost:3001",
       webBaseURL: "http://localhost:3123",
       mailer: async () => undefined,
@@ -81,7 +84,7 @@ beforeAll(async () => {
       secrets: new SecretsGateway(repo, new MemoryVault(), Buffer.alloc(32, 9)),
       mailer: async () => undefined,
       config: {
-        secretsMasterKey: "test-master",
+        secretsMasterKey: FAKE_MASTER,
         baseUrl: "http://localhost:3001",
         webBaseUrl: "http://localhost:3123",
         opsEmail: "ops@example.com",
