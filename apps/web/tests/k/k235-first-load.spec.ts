@@ -3,7 +3,7 @@
 //   段の数え方：口の答えを全部止めた（どの答えも画面に届いていない）間に出た要求が 1 段目。止めを外した後に出た要求は、
 //   前の答えを待ってから出した要求＝2 段目以降。目印の口（その画面の本文が要る口）が全部出たのを見てから止めを外す。
 //   見た目はキャンバスとの突き合わせ（入れた組・G70）が持つ。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { idOf, mockList, open } from "./list-mock";
 
 const API_RE = /\/api\/(v1|auth-ext|auth)\//;
@@ -50,21 +50,35 @@ async function waitMarks(l: Load, marks: string[]) {
     .poll(() => marks.filter((m) => !l.before.some((k) => k.split("?")[0] === m)), { timeout: 30_000 })
     .toEqual([]);
 }
-async function firstLoad(page: Page, url: string, marks: string[], failing: Record<string, number> = {}) {
+/** 本文の出来上がり（止めを外した後に、答えを使って描いた所）。これが見えてから、外した後に出た口を数える */
+type Ready = "list" | "create" | "detail" | "approvals";
+const READY: Record<Ready, (page: Page) => Locator> = {
+  list: (page) => page.getByRole("table", { name: "チケットの一覧" }).locator("tbody tr[data-ticket]").first(),
+  create: (page) => page.locator("header.k-page-head h1", { hasText: "チケットを作る" }),
+  detail: (page) => page.locator("header.k-page-head h1", { hasText: "チケット 7" }),
+  approvals: (page) => page.locator("header.k-page-head h1", { hasText: "承認待ち" }),
+};
+async function firstLoad(
+  page: Page,
+  url: string,
+  marks: string[],
+  ready: Ready,
+  o: { failing?: Record<string, number>; width?: number } = {},
+) {
   await mockList(page);
-  const l = await hold(page, failing);
-  await open(page, url);
+  const l = await hold(page, o.failing ?? {});
+  await open(page, url, o.width ?? 1440);
   await waitMarks(l, marks);
   l.release();
+  await expect(READY[ready](page)).toBeVisible();
   await page.waitForLoadState("networkidle");
-  await expect(page.locator("main").first()).toBeVisible();
   return l;
 }
 
 test("K235-UI-001 一覧（/tickets）：答えの前に /me と一覧の口が出る・答えの後に出た口 0・同じ口 2 回 0・/me は 1 回", async ({
   page,
 }) => {
-  const l = await firstLoad(page, "/tickets", ["GET /api/auth-ext/me", "GET /api/v1/tickets"]);
+  const l = await firstLoad(page, "/tickets", ["GET /api/auth-ext/me", "GET /api/v1/tickets"], "list");
   const all = [...l.before, ...l.after];
   expect(l.after).toEqual([]);
   expect(dups(all)).toEqual([]);
@@ -74,12 +88,12 @@ test("K235-UI-001 一覧（/tickets）：答えの前に /me と一覧の口が�
 test("K235-UI-002 作る画面（/tickets?new=1）：答えの前に種別・人・書きかけ・/me が出る・答えの後に出た口 0・同じ口 2 回 0", async ({
   page,
 }) => {
-  const l = await firstLoad(page, "/tickets?new=1", [
-    "GET /api/auth-ext/me",
-    "GET /api/v1/ticket_kinds",
-    "GET /api/v1/members",
-    "GET /api/v1/me/ticket-drafts",
-  ]);
+  const l = await firstLoad(
+    page,
+    "/tickets?new=1",
+    ["GET /api/auth-ext/me", "GET /api/v1/ticket_kinds", "GET /api/v1/members", "GET /api/v1/me/ticket-drafts"],
+    "create",
+  );
   expect(l.after).toEqual([]);
   expect(dups([...l.before, ...l.after])).toEqual([]);
 });
@@ -87,11 +101,12 @@ test("K235-UI-002 作る画面（/tickets?new=1）：答えの前に種別・人
 test("K235-UI-003 詳細（/tickets/:id）：答えの前に詳細と実行の一覧と /me が出る・答えの後に出た口 0・同じ口 2 回 0・口は 6 本以下", async ({
   page,
 }) => {
-  const l = await firstLoad(page, `/tickets/${TICKET}`, [
-    `GET /api/v1/tickets/${TICKET}`,
-    `GET /api/v1/tickets/${TICKET}/runs`,
-    "GET /api/auth-ext/me",
-  ]);
+  const l = await firstLoad(
+    page,
+    `/tickets/${TICKET}`,
+    [`GET /api/v1/tickets/${TICKET}`, `GET /api/v1/tickets/${TICKET}/runs`, "GET /api/auth-ext/me"],
+    "detail",
+  );
   const all = [...l.before, ...l.after];
   expect(l.after).toEqual([]);
   expect(dups(all)).toEqual([]);
@@ -101,30 +116,36 @@ test("K235-UI-003 詳細（/tickets/:id）：答えの前に詳細と実行の�
 test("K235-UI-004 承認待ち（/approvals）：答えの前に承認待ちと /me が出る・答えの後に出た口 0・同じ口 2 回 0・口は 4 本以下", async ({
   page,
 }) => {
-  const l = await firstLoad(page, "/approvals", ["GET /api/v1/approvals/queue", "GET /api/auth-ext/me"]);
+  const l = await firstLoad(page, "/approvals", ["GET /api/v1/approvals/queue", "GET /api/auth-ext/me"], "approvals");
   const all = [...l.before, ...l.after];
   expect(l.after).toEqual([]);
   expect(dups(all)).toEqual([]);
   expect(all.length, all.join("\n")).toBeLessThanOrEqual(4);
 });
 
-test("K235-UI-005 一覧から詳細へ押して移る：/me とグループの口を呼び直さない（外枠の口は 1 回のまま）", async ({
+test("K235-UI-005 幅 768 で一覧の行の題名を押して詳細へ移る：URL が /tickets/<id>・/me とグループの口を呼び直さない（画面の中で移る）", async ({
   page,
 }) => {
-  const l = await firstLoad(page, "/tickets", ["GET /api/auth-ext/me", "GET /api/v1/tickets"]);
-  const seen = l.before.length;
-  await page.getByRole("table", { name: "チケットの一覧" }).locator("tbody tr[data-ticket] a").first().click();
-  await expect(page).toHaveURL(/\/tickets\/[0-9a-f-]{36}$/);
+  const l = await firstLoad(page, "/tickets", ["GET /api/auth-ext/me", "GET /api/v1/tickets"], "list", { width: 768 });
+  const seen = l.before.length + l.after.length;
+  await page
+    .getByRole("table", { name: "チケットの一覧" })
+    .locator("tbody tr[data-ticket]")
+    .first()
+    .getByRole("link", { name: "チケット 1" })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/tickets/${idOf(1)}$`));
+  await expect(page.locator("header.k-page-head h1", { hasText: "チケット 1" })).toBeVisible();
   await page.waitForLoadState("networkidle");
-  const later = [...l.before.slice(seen), ...l.after];
+  const later = [...l.before, ...l.after].slice(seen);
   expect(later.filter((k) => ["/api/auth-ext/me", "/api/v1/scopes"].includes(path(k)))).toEqual([]);
 });
 
 test("K235-UI-006 /me の口が 500：一覧の口は /me の答えを待たずに出る・/me は読み直さない（1 回）", async ({
   page,
 }) => {
-  const l = await firstLoad(page, "/tickets", ["GET /api/auth-ext/me", "GET /api/v1/tickets"], {
-    "/api/auth-ext/me": 500,
+  const l = await firstLoad(page, "/tickets", ["GET /api/auth-ext/me", "GET /api/v1/tickets"], "list", {
+    failing: { "/api/auth-ext/me": 500 },
   });
   const all = [...l.before, ...l.after];
   expect(all.filter((k) => path(k) === "/api/auth-ext/me")).toHaveLength(1);
