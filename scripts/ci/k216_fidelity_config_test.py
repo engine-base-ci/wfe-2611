@@ -62,13 +62,13 @@ KINDS = {
     "shell-tabs": (["tabs"], [375]),
 }
 GROUPS = {
-    "signup": ("auth", "AuthSignup", "K-255"), "signup-waiting": ("auth-msg", "AuthVerify", "K-255"),
+    "signup": ("auth", "AuthSignup", "K-222"), "signup-waiting": ("auth-msg", "AuthVerify", "K-222"),
     "login": ("auth", "AuthLogin", "K-221"), "login-2fa": ("auth", "Auth2FA", "K-221"), "legal": ("doc", "LegalPage", "K-232"),
     "tickets-first": ("page", "OnHome", "K-251"), "tickets-main": ("page", "Main", "K-251"), "tickets-list": ("page", "List", "K-252"),
     "tickets-new": ("form", "Create", "K-224"), "tickets-new-sections": ("form", "Create", "K-225"),
     "ticket-detail": ("page", "TicketDetail", "K-226"), "band-approval": ("band", "TicketDetail", "K-227"),
     "band-running": ("band", "StRunning", "K-228"), "band-failed": ("band", "StFailed", "K-228"),
-    "approve-modal": ("dialog", "StApproveModal", "K-229"),  # 承認の小窓は 1 枚の絵に移した（3 つを並べた見本 StModal は幅 375 で潰れる） "approvals": ("page", "Approvals", "K-231"),
+    "approve-modal": ("dialog", "StModal", "K-229"), "approvals": ("page", "Approvals", "K-231"),
     "bridge-code": ("dialog", "EdPC", "K-230"), "bridge-connected": ("page", "MePC", "K-230"), "bridge-shell": ("shell-sub", "MePC", "K-220"),
     "shell-nav": ("shell-nav", "Main", "K-138"), "shell-tabs": ("shell-tabs", "MobileList", "K-138"),
 }
