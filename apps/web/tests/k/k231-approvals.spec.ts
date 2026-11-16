@@ -23,7 +23,7 @@ import {
   fidelityConfigTest,
   firstCharLeft,
   overflowX,
-} from "./detail-kit";
+} from "./kit";
 
 const NAVY = "rgb(34, 52, 92)";
 const INK = "rgb(19, 27, 39)";
