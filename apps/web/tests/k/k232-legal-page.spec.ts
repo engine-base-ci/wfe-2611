@@ -305,11 +305,12 @@ test("K232-UI-016 点の並び（ul）：点（disc）が字の頭に出て（in
   expect(Math.abs(top), `上の段の点の左端と箱の中の左端の差 ${top}`).toBeLessThanOrEqual(2);
   await open(page, "/legal/terms");
   const nested = page.locator(`${BOX} ol > li > ul`).first();
+  expect(await nested.evaluate((e) => getComputedStyle(e).listStylePosition)).toBe("inside");
   const shift = await nested.evaluate((e) => {
-    const parent = e.closest("ol")!.getBoundingClientRect().left;
-    return e.getBoundingClientRect().left - parent;
+    const parent = e.closest("li")!.getBoundingClientRect().left;
+    return e.querySelector(":scope > li")!.getBoundingClientRect().left - parent;
   });
-  expect(Math.abs(shift), `入れ子の下がり ${shift}（字下げしない）`).toBeLessThanOrEqual(2);
+  expect(Math.abs(shift), `入れ子の点の左端と番号の段の左端の差 ${shift}（字下げしない）`).toBeLessThanOrEqual(2);
 });
 
 test("K232-UI-017 「← 戻る」の守り：外の origin から来た（referer が外）ときは前の画面に戻らず、ログイン（/login）へ移る", async ({
