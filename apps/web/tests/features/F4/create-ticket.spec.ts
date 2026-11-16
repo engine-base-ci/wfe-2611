@@ -319,7 +319,7 @@ row(R["K60-UI-000"], async (page) => {
 row(R["K60-UI-001"], async (page) => {
   await mockApi(page);
   await open(page, "");
-  // 作る入口は左のメニューの「チケットを作る」（見出しの帯には主ボタンを置かない・K-223）
+  // 作る入口は左のメニューの「チケットを作る」（見出しの帯には主ボタンを置かない・K-138）
   await page.getByRole("navigation", { name: "メニュー", exact: true }).getByRole("button", { name: "チケットを作る" }).click();
   await expect(form(page)).toBeVisible();
   await expect(page).toHaveURL(/\/tickets\?new=1$/);
@@ -362,7 +362,7 @@ row(R["K60-UI-003"], async (page) => {
 row(R["K60-UI-004"], async (page) => {
   await mockApi(page);
   await open(page);
-  await page.getByRole("button", { name: "下書きのまま閉じる" }).click(); // 足元の帯の名前（キャンバス Create・K-224）
+  await page.getByRole("button", { name: "閉じる" }).click();
   await expect(form(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/tickets$/);
 });
@@ -472,11 +472,7 @@ row(R["K60-UI-015"], async (page) => {
   const m = await mockApi(page);
   await open(page);
   await fillAll(page);
-  // 知らせる人は名前で絞り込む欄から選ぶ（キャンバス Create・K-224）
-  const who = page.getByRole("textbox", { name: "作ったことを知らせる人" });
-  await who.fill("佐");
   await page.getByRole("checkbox", { name: "佐藤" }).check();
-  await who.fill("高");
   await page.getByRole("checkbox", { name: "高本" }).check();
   await create(page).click();
   await expect.poll(() => m.creates.length).toBe(1);

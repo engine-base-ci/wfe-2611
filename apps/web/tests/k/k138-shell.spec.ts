@@ -31,6 +31,8 @@ const ID = "0193c5a0-0000-7000-8000-00000000c138";
 const SALES = "22222222-0000-4000-8000-000000000001";
 const ACCT = "22222222-0000-4000-8000-000000000002";
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
+/** 使えない状態の不透明度（正本 DESIGN-kaname.md の components.state-disabled・このチケットで足す） */
+const DISABLED_OPACITY = "0.55";
 
 type Reply = { status: number; body: unknown };
 interface Mock {
@@ -203,6 +205,10 @@ test("K138-SH-006 作っていない項目（ナレッジ・取引先・ワー�
     const item = nav.locator('[aria-disabled="true"]', { hasText: name });
     await expect(item, name).toHaveCount(1);
     expect(await item.getAttribute("title"), name).toContain("準備中");
+    expect(await item.evaluate((e) => getComputedStyle(e).opacity), name).toBe(DISABLED_OPACITY);
+    const before = page.url();
+    await item.click({ force: true });
+    expect(page.url(), name).toBe(before);
   }
   expect(await nav.innerText()).not.toContain("準備中");
 });
@@ -277,15 +283,33 @@ test("K138-SH-011 上の帯のいまの場所：画面ごとの字・詳細は�
   }
 });
 
-test("K138-SH-012 上の帯：探す欄が無い・知らせの鈴は押せない形で数の字が無い", async ({ page }) => {
+test("K138-SH-012 上の帯：探す欄はグレーで出て打っても字が入らない（⌘K でも）・知らせの鈴はグレーで押しても何も開かず数の字が無い", async ({
+  page,
+}) => {
   await mockApi(page);
   await open(page, PATHS.tickets);
   const bar = page.locator("header.k-bar");
-  await expect(bar.getByRole("search")).toHaveCount(0);
+  const search = bar.getByRole("search");
+  await expect(search).toHaveCount(1);
+  const box = search.locator("input");
+  await expect(box).toBeDisabled();
+  await expect(box).toHaveAttribute("aria-disabled", "true");
+  expect(await search.evaluate((e) => getComputedStyle(e).opacity)).toBe(DISABLED_OPACITY);
+  await box.click({ force: true });
+  await page.keyboard.type("請求");
+  await expect(box).toHaveValue("");
+  await page.keyboard.press("Meta+k");
+  await expect(box).not.toBeFocused();
   const bell = bar.locator(".k-bell");
   await expect(bell).toHaveCount(1);
   await expect(bell).toHaveAttribute("aria-disabled", "true");
+  expect(await bell.evaluate((e) => getComputedStyle(e).opacity)).toBe(DISABLED_OPACITY);
   expect((await bell.innerText()).trim()).toBe("");
+  const before = page.url();
+  await bell.click({ force: true });
+  await page.keyboard.press("Enter");
+  expect(page.url()).toBe(before);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("K138-SH-013 自分のメニュー：名前「高本」・ログアウトを押すとログアウトの口を呼び /login へ移る", async ({ page }) => {
@@ -440,6 +464,22 @@ test("K138-SH-022 鍵が無い（ログインしていない）：/tickets を�
   );
   await page.goto(PATHS.tickets);
   await expect(page).toHaveURL(/\/login\?next=%2Ftickets$/);
+});
+
+test("K138-SH-025 使えない状態の部品：正本に state-disabled（opacity 0.55）・トークン --k-c-state-disabled-op が 0.55・作っていない項目の不透明度がその値", async ({
+  page,
+}) => {
+  const design = readFileSync(join(ROOT, "04_design/DESIGN-kaname.md"), "utf8");
+  const front = design.split(/^---$/m)[1] ?? "";
+  expect(front).toMatch(/\n  state-disabled:\n(?:    .*\n)*?    opacity: "?0\.55"?\n/);
+  await mockApi(page);
+  await open(page, PATHS.tickets);
+  const token = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue("--k-c-state-disabled-op").trim(),
+  );
+  expect(token).toBe(DISABLED_OPACITY);
+  const item = leftNav(page).locator('[aria-disabled="true"]').first();
+  expect(await item.evaluate((e) => getComputedStyle(e).opacity)).toBe(token);
 });
 
 interface Group {

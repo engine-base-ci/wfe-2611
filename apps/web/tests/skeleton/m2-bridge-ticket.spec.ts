@@ -67,7 +67,7 @@ async function connectByCode(page: Page, pc: TestPc): Promise<void> {
   await expect(liveOn(page)).toContainText(pc.label);
 }
 
-/** 左のメニューの「チケットを作る」から作る → 詳細へ。できたチケットの id を返す（見出しの帯には主ボタンを置かない・K-223） */
+/** 左のメニューの「チケットを作る」から作る → 詳細へ。できたチケットの id を返す（見出しの帯には主ボタンを置かない・K-138） */
 async function createTicket(page: Page, me: Newcomer, title: string): Promise<string> {
   await page.goto("/tickets");
   await page.getByRole("navigation", { name: "メニュー", exact: true }).getByRole("button", { name: "チケットを作る" }).click();
