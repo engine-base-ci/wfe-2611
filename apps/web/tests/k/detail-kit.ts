@@ -183,9 +183,11 @@ export function detailRows(sectionLabels: string[], me = "高本"): SpecRow[] {
     "番号をコピー",
     ...DETAIL_INERT,
     `${me}のAI と話す`,
-    "AI と話す",
     "属性",
     `${me}のAI`,
+    "期限を変える",
+    "パネルを閉じる",
+    "パネルを開く",
     "実行の記録をすべて見る",
   ];
   return [...buttons.map((n) => asRow("button", n)), ...sectionLabels.map((n) => asRow("link", n))];
