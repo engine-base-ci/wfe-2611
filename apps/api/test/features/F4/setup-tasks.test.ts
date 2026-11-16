@@ -173,7 +173,7 @@ describe("K-250 はじめにやることの口", () => {
     expect(doneOf(await listOk(stranger.p))["pc"]).toBe(false);
   });
 
-  it("K250-API-006 閉じる：201 で答えは { dismissed: true, skipped: [] }・次の一覧で dismissed が true・2 回目も 201 で閉じた時刻は最初のまま・同じ会社の別の人は閉じていない", async () => {
+  it("K250-API-006 閉じる：201 で答えは { dismissed: true, skipped: [] }・次の一覧で dismissed が true・2 回目も 201 で閉じた時刻は最初のまま・同じ冪等キーの 2 回目は同じ答えで違う体は 409・同じ会社の別の人は閉じていない", async () => {
     const { p, tenantId, root } = await person();
     const mate = await f.person(tenantId, root, { name: "山田" });
     const r1 = await dismiss(p);
@@ -190,6 +190,17 @@ describe("K-250 はじめにやることの口", () => {
     ).rows[0]!.t;
     expect(again).toBe(first);
     expect((await listOk(mate)).meta.dismissed).toBe(false);
+    // 同じ冪等キーで 2 回：2 回目は最初の答え。同じキーで体を変えると 409 で何も書かない
+    const { p: q } = await person("冪等の人");
+    const key = randomUUID();
+    const h = { "idempotency-key": key };
+    const a1 = await dismiss(q, h);
+    const a2 = await dismiss(q, h);
+    expect([a1.status, a2.status]).toEqual([201, 201]);
+    expect(await a2.json()).toEqual(await a1.json());
+    const clash = await skip(q, "credentials", h);
+    expect(clash.status).toBe(409);
+    expect(await skippedKeys(q.id)).toEqual([]);
   });
 
   it("K250-API-007 答えの形：1 件の鍵はちょうど key・label・desc・done・href・available・optional・skipped・meta は dismissed だけ（預けた物の参照や PC の印を返さない）", async () => {
@@ -257,7 +268,7 @@ describe("K-250 はじめにやることの口", () => {
     expect([c.skipped, c.done]).toEqual([true, true]);
   });
 
-  it("K250-API-011 任意でない項目（passkey・pc）・知らない key・空の key・知らない欄は 422（欄 key／その欄）・DB に何も残らず箱も閉じない", async () => {
+  it("K250-API-011 任意でない項目（passkey・pc）・知らない key・空の key・知らない欄・一覧の limit=0 は 422（欄 key／その欄／limit）・DB に何も残らず箱も閉じない", async () => {
     const { p } = await person();
     for (const key of ["passkey", "pc", "other", undefined]) {
       const r = await skip(p, key);
@@ -265,6 +276,11 @@ describe("K-250 はじめにやることの口", () => {
       const fields = (((await r.json()) as { details?: { field: string }[] }).details ?? []).map((d) => d.field);
       expect(fields, String(key)).toContain("key");
     }
+    const badLimit = await f.req("GET", "/me/setup-tasks?limit=0", { headers: p.auth });
+    expect(badLimit.status).toBe(422);
+    expect(
+      (((await badLimit.json()) as { details?: { field: string }[] }).details ?? []).map((d) => d.field),
+    ).toContain("limit");
     const extra = await f.req("POST", "/me/setup-tasks/dismiss", { body: { kind_id: "x" }, headers: p.auth });
     expect(extra.status).toBe(422);
     expect((((await extra.json()) as { details?: { field: string }[] }).details ?? []).map((d) => d.field)).toContain(
