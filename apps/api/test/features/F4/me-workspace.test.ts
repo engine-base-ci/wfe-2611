@@ -100,8 +100,8 @@ async function owner(
   const H = { authorization: `Bearer ${ver.token}` };
   const row = (
     await admin.query<{ id: string; tenant_id: string; scope_id: string }>(
-      "select m.id, m.tenant_id, m.scope_id from members m join auth_users u on u.id = m.auth_user_id where u.email = $1",
-      [email],
+      "select m.id, m.tenant_id, m.scope_id from members m where m.auth_user_id = $1 and m.deleted_at is null",
+      [ver.userId],
     )
   ).rows[0]!;
   return { H, member: row.id, tenant: row.tenant_id, scope: row.scope_id };
@@ -125,10 +125,11 @@ async function moveToOtherCompany(
   ).rows[0]!.id;
   const au = (await admin.query<{ a: string }>("select auth_user_id as a from members where id = $1", [o.member]))
     .rows[0]!.a;
+  // members.auth_user_id は 1 人 1 行（unique）。2 つ目の会社の人の行はログインを持たず、所属（tenant_memberships.auth_user_id）でつなぐ（D-125.150）
   const m = (
     await admin.query<{ id: string }>(
-      "insert into members (tenant_id, scope_id, kind_id, display_name, auth_user_id, role_id) values ($1, $2, 'human', '高本', $3, 'staff') returning id",
-      [t, s, au],
+      "insert into members (tenant_id, scope_id, kind_id, display_name, role_id) values ($1, $2, 'human', '高本', 'staff') returning id",
+      [t, s],
     )
   ).rows[0]!.id;
   await admin.query(
@@ -147,6 +148,7 @@ describe("K-253 ログイン中の人の口に今いる会社の名前（GET /ap
     expect(me.member_id).toBe(o.member);
     expect(me.tenant_id).toBe(o.tenant);
     expect(me.display_name).toBe("高本");
+    expect(me.role_id).toBe("owner");
     expect(me.scope_id).toBe(o.scope);
     expect(Object.keys(me).sort()).toEqual(
       ["display_name", "member_id", "role_id", "scope_id", "tenant_id", "workspace_name"].sort(),
@@ -262,6 +264,15 @@ describe("K-253 ログイン中の人の口に今いる会社の名前（GET /ap
     const yaml = readFileSync(join(ROOT, "08_api", "openapi.yaml"), "utf8");
     const block = yaml.slice(yaml.indexOf("\n    Me:\n"), yaml.indexOf("x-operation: getMe"));
     expect(block).toMatch(/workspace_name:/);
+  });
+
+  it("K253-API-014 欄の使い道：08_api/api-field-consumption.json の tenants.name を読む画面に外枠の画面（tickets）が載る", () => {
+    const doc = JSON.parse(readFileSync(join(ROOT, "08_api", "api-field-consumption.json"), "utf8")) as {
+      fields: { entity: string; field: string; consumed_by_screens: string[] }[];
+    };
+    const row = doc.fields.find((f) => f.entity === "tenants" && f.field === "name");
+    expect(row, "tenants.name の行が無い").toBeDefined();
+    expect(row!.consumed_by_screens).toContain("tickets");
   });
 
   it("K253-API-013 読むだけ：読む前後で会社と人の行（名前・更新の時刻）が変わらない", async () => {
