@@ -341,7 +341,7 @@ test("K221-UI-012 送っている間：「次へ」に回る印（.k-spin）と 
   expect(m.signIns).toHaveLength(1);
 });
 
-test("K221-UI-013 6 けた：h1「確認のコード」・説明 13px・枠が 6 つ（44×52・線 #DDE2E9・角丸 8・22px・700）。autocomplete one-time-code は 1 つめだけ", async ({
+test("K221-UI-013 6 けた：h1「確認のコード」・説明 13px・枠が 6 つ（44×52・線 #DDE2E9・角丸 8・20px・700）。autocomplete one-time-code は 1 つめだけ", async ({
   page,
 }) => {
   await mockAuth(page, { twoFactor: true });
@@ -362,14 +362,14 @@ test("K221-UI-013 6 けた：h1「確認のコード」・説明 13px・枠が 6
     expect(Math.round(r.height), `${n} けた目の高さ`).toBe(52);
     expect(await d.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(LINE);
     expect(await d.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe("8px");
-    expect(await d.evaluate((e) => getComputedStyle(e).fontSize)).toBe("22px");
+    expect(await d.evaluate((e) => getComputedStyle(e).fontSize)).toBe("20px");
     expect(await d.evaluate((e) => getComputedStyle(e).fontWeight)).toBe("700");
     expect(await d.evaluate((e) => getComputedStyle(e).backgroundColor), "枠の地は透明（キャンバスの span）").toBe(
       "rgba(0, 0, 0, 0)",
     );
   }
   await page.setViewportSize({ width: 375, height: 1000 });
-  expect(await digit(page, 1).evaluate((e) => getComputedStyle(e).fontSize), "幅 375 でも 22px").toBe("22px");
+  expect(await digit(page, 1).evaluate((e) => getComputedStyle(e).fontSize), "幅 375 でも 20px").toBe("20px");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(page.locator(`${BOX} input[autocomplete="one-time-code"]`)).toHaveCount(1);
   await expect(digit(page, 1)).toHaveAttribute("autocomplete", "one-time-code");
