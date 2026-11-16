@@ -243,7 +243,7 @@ test("K227-UI-013 帯の箱は 1 つ（決められる人・決められない�
   }
 });
 
-test("K227-UI-014 作業中で AI に任せられて完了にもできる：本文の主ボタン（primary）は 1 つで「AI に任せる」、「完了にする」は outlined", async ({
+test("K227-UI-014 作業中で AI に任せられて完了にもできる：本文の主ボタン（primary）は 1 つで「完了にする」、「AI に任せる」は outlined（決める人の答え answer=5cf21973b39f）", async ({
   page,
 }) => {
   await mockApi(page, { stage: "doing", can_delegate: true, can_complete: true });
@@ -251,8 +251,8 @@ test("K227-UI-014 作業中で AI に任せられて完了にもできる：本�
   await expect(page.getByRole("button", { name: "完了にする", exact: true })).toBeVisible();
   const primaries = page.locator('#k-main .k-btn[data-variant="primary"]:not([aria-disabled="true"])');
   await expect(primaries).toHaveCount(1);
-  await expect(primaries).toHaveText("AI に任せる");
-  await expect(page.getByRole("button", { name: "完了にする", exact: true })).toHaveAttribute("data-variant", "outlined");
+  await expect(primaries).toHaveText("完了にする");
+  await expect(page.getByRole("button", { name: "AI に任せる", exact: true })).toHaveAttribute("data-variant", "outlined");
 });
 
 test("K227-UI-015 口の失敗の知らせ（差し戻しが 409）：帯の region の中の赤い箱（role=alert・#FDECEC・線 #F3C7C7）に正本の文。地の文に混ぜない", async ({
