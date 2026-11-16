@@ -171,7 +171,16 @@ interface Group {
   pairs: FidelityPair[];
 }
 const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: Group[] };
-const MINE = new Set([...DETAIL, "StApproveModal", "StReturnModal", "StCompleteModal", "Approvals", "EdPC", "MePC", "MePCInstalled"]);
+const MINE = new Set([
+  ...DETAIL,
+  "StApproveModal",
+  "StReturnModal",
+  "StCompleteModal",
+  "Approvals",
+  "EdPC",
+  "MePC",
+  "MePCInstalled",
+]);
 
 test("K257-UI-018 起こし直した絵を使う突き合わせの組：組の幅ごとに、canvas のセレクタが見えている要素に当たり（texts 以外はちょうど 1 つ）、比べる値が全部読める", async ({
   browser,
