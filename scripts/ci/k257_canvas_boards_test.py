@@ -115,12 +115,15 @@ class Boards(unittest.TestCase):
         self.assertEqual(sorted(p["role"] for p in r["pairs"]), ["dialog", "dialog-title", "primary"])
 
     def test_K257_CV_004_real_texts(self):
-        """K257-CV-004 絵の文は今の画面の本物の文：絵ごとに出す文が全部在り、出さない文（絵の例の文・決めで使わない文）が無い"""
+        """K257-CV-004 絵の文は今の画面の本物の文：絵ごとに出す文が見える字に全部在り、出さない文（絵の例の文・決めで使わない文）が台本を含む全文に無く、台本の差し込みが字のまま残らない"""
         bad = []
         for n, (want, never) in TEXTS.items():
             t = text_of(n)
+            whole = (CANVAS / f"{n}.dc.html").read_text(encoding="utf-8")   # 出さない文は台本の中も含めた全文で見る（台本から描く絵の空振りを止める）
             bad += [f"{n}：「{w}」が無い" for w in want if w not in t]
-            bad += [f"{n}：「{w}」が在る" for w in never if w in t]
+            bad += [f"{n}：「{w}」が在る" for w in never if w in whole]
+            if "{{" in t:
+                bad.append(f"{n}：台本の差し込み（{{{{…}}}}）が字のまま残る")
         self.assertEqual(bad, [])
 
     def test_K257_CV_005_approvals_groups(self):
@@ -135,7 +138,7 @@ class Boards(unittest.TestCase):
         self.assertEqual(names & {"TicketDetail", "StRunning", "StFailed"}, set())
 
     def test_K257_CV_007_review_page(self):
-        """K257-CV-007 見比べの 1 枚 04_design/canvas-review/K-257.html：変えた 11 枚ごとに section[data-board] が在り、直す前（canvas-review/K-257/before/<絵>.html・ファイルが在る）と後（../canvas/<絵>.dc.html）の iframe と、違いを書いた平易な日本語の段落（.why・20 字以上）を持つ"""
+        """K257-CV-007 見比べの 1 枚 04_design/canvas-review/K-257.html：変えた 11 枚ごとに section[data-board] が在り、直す前（canvas-review/K-257/before/<絵>.html・ファイルが在る）と後（../canvas/<絵>.dc.html）の iframe と、違いを書いた平易な日本語の段落（.why・20 字以上）を持ち、直す前と後の中身が違う"""
         s = REVIEW.read_text(encoding="utf-8")
         bad = []
         for n in CHANGED:
@@ -149,6 +152,8 @@ class Boards(unittest.TestCase):
                 bad.append(f"{n}：直す前の iframe が無い")
             elif not (REVIEW.parent / "K-257" / "before" / f"{before}.html").is_file():
                 bad.append(f"{n}：直す前のファイルが無い")
+            elif n not in NEW and (REVIEW.parent / "K-257" / "before" / f"{before}.html").read_text(encoding="utf-8") == (CANVAS / f"{n}.dc.html").read_text(encoding="utf-8"):
+                bad.append(f"{n}：直す前と後が同じ中身")
             if f'src="../canvas/{n}.dc.html"' not in body:
                 bad.append(f"{n}：直した後の iframe が無い")
             why = re.search(r'<p class="why">(.*?)</p>', body, re.S)

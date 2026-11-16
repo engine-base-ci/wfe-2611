@@ -38,23 +38,34 @@ const boxOf = (page: Page, sel: string): Promise<Box> =>
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("K257-UI-011 幅 375：TicketDetail・StRunning・StFailed は横溢れ 0、本文のカード（article）は幅 300px 以上、右のパネルはカードの下", async ({
+test("K257-UI-011 幅 375・768：TicketDetail・StRunning・StFailed は横溢れ 0、本文のカードは幅 300px 以上、右のパネルは見えていてカードの下（1023 以下）。幅 1024 はパネルがカードの右", async ({
   browser,
 }) => {
   const bad: string[] = [];
   for (const b of ["TicketDetail", "StRunning", "StFailed"]) {
-    const page = await open(browser, b, 375);
-    const o = await overflow(page);
-    if (o !== 0) bad.push(`${b}：横溢れ ${o}px`);
-    const card = await boxOf(page, "main article");
-    if (card.w < 300) bad.push(`${b}：カードの幅 ${card.w}px`);
-    const side = page.locator('aside[aria-label="チケットのパネル"]').filter({ visible: true });
-    if ((await side.count()) > 0) {
-      const s = await boxOf(page, 'aside[aria-label="チケットのパネル"]');
-      const c = await page.locator("main article").first().evaluate((e) => e.getBoundingClientRect().bottom + window.scrollY);
-      if (s.y < c - 1) bad.push(`${b}：パネルがカードの横`);
+    for (const w of [375, 768, 1024]) {
+      const page = await open(browser, b, w);
+      const o = await overflow(page);
+      if (o !== 0) bad.push(`${b} 幅 ${w}：横溢れ ${o}px`);
+      const card = await boxOf(page, "main article");
+      if (card.w < 300) bad.push(`${b} 幅 ${w}：カードの幅 ${card.w}px`);
+      const side = page.locator('aside[aria-label="チケットのパネル"]').filter({ visible: true });
+      if ((await side.count()) !== 1) {
+        bad.push(`${b} 幅 ${w}：見えているパネルが ${await side.count()} 個`);
+      } else {
+        const s = await boxOf(page, 'aside[aria-label="チケットのパネル"]');
+        const c = await page
+          .locator("main article")
+          .first()
+          .evaluate((e) => {
+            const r = e.getBoundingClientRect();
+            return { right: r.right + window.scrollX, bottom: r.bottom + window.scrollY };
+          });
+        if (w <= 1023 && s.y < c.bottom - 1) bad.push(`${b} 幅 ${w}：パネルがカードの下に無い`);
+        if (w === 1024 && s.x < c.right - 1) bad.push(`${b} 幅 ${w}：パネルがカードの右に無い`);
+      }
+      await page.close();
     }
-    await page.close();
   }
   expect(bad).toEqual([]);
 });
