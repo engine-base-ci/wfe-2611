@@ -34,6 +34,12 @@ const GREEN = "rgb(22, 101, 52)";
 const MUTED = "rgb(74, 85, 99)";
 const BODY = 'section[aria-labelledby="connect-pc-title"]';
 const SEEN = "2026-11-15T00:00:00Z"; // 日本時間で 11/15 09:00
+/** 接続コードに使える字（staging・m2 と同じ） */
+const CODE_RE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/;
+const CODE_CHARS = "ABCDEFGHJK";
+
+// 時刻の書き方が日本時間を明示しているかを見るため、ブラウザの時間帯は日本でない所にする
+test.use({ timezoneId: "UTC" });
 
 type DevState = "live" | "waiting" | "asleep";
 type Reply = { status: number; body: unknown };
@@ -83,7 +89,9 @@ async function mockApi(page: Page, o: Partial<Mock> = {}): Promise<Mock> {
       m.codes += 1;
       r = {
         status: 201,
-        body: { data: { code: `KQ7M${m.codes}X`, expires_at: new Date(Date.now() + 600_000).toISOString() } },
+        body: {
+          data: { code: `KQ7M${CODE_CHARS[m.codes % 10]}X`, expires_at: new Date(Date.now() + 600_000).toISOString() },
+        },
       };
     } else {
       const d = /^\/api\/v1\/bridge\/releases\/(\w+)\/file$/.exec(p);
@@ -125,6 +133,12 @@ test("K230-UI-001 PC が無い・Bridge も無い：つなぐ小窓が開く（�
   expect(await sub.evaluate((e) => getComputedStyle(e).fontSize)).toBe("12px");
   expect(await sub.evaluate((e) => getComputedStyle(e).color)).toBe(MUTED);
   await expect(d.getByRole("button", { name: "閉じる" })).toBeVisible();
+  const head = page.locator(".k-dialog-head");
+  const subBox = (await sub.boundingBox())!;
+  const headBox = (await head.boundingBox())!;
+  expect(subBox.y + subBox.height, "補足は頭の中（題の下）").toBeLessThanOrEqual(headBox.y + headBox.height);
+  await page.setViewportSize({ width: 375, height: 1000 });
+  expect(Math.round((await pop.boundingBox())!.width), "幅 375 は左右 16px の内側").toBe(343);
 });
 
 test("K230-UI-002 3 段：丸の番号（26px・円）。2 段目は紺の「2」・3 段目は灰の地の「3」。受け取りを始めると 1 段目は緑の ✓。題は 600、段の間に線 #EDF0F4", async ({
@@ -151,6 +165,11 @@ test("K230-UI-002 3 段：丸の番号（26px・円）。2 段目は紺の「2�
   await expect(dot(0)).toHaveText("✓");
   expect(await color(dot(0), "background-color")).toBe(GREEN);
   expect(await color(steps.nth(1).locator(".k-step-title"), "font-weight")).toBe("600");
+  await expect(steps.nth(0)).toContainText(
+    "Mac・Windows に入れる小さなアプリ。ブラウザを動かし、預けたログイン情報を入れる役目",
+  );
+  await expect(steps.nth(1)).toContainText("10 分で切れる ・ この PC 専用の鍵が作られ、ほかの PC からは使えない");
+  await expect(steps.nth(2)).toContainText("分身が「ナレッジのページを開いて閉じる」を試す。終わればつながった");
   expect(await color(steps.nth(1), "border-top-color")).toBe(LINE_SOFT);
 });
 
@@ -160,8 +179,8 @@ test("K230-UI-003 接続コード：1 字ずつの箱が 6 つ（34×42・線 1p
   await mockApi(page);
   await open(page);
   const code = dialog(page).getByTestId("pairing-code");
-  await expect(code).toHaveText(/^[23456789A-Z]{6}$/);
-  expect(await code.innerText()).toMatch(/^[23456789A-Z]{6}$/);
+  await expect(code).toHaveText(CODE_RE);
+  expect(await code.innerText()).toMatch(CODE_RE);
   const cells = code.locator(".k-code-cell");
   await expect(cells).toHaveCount(6);
   for (let i = 0; i < 6; i += 1) {
@@ -221,7 +240,7 @@ test("K230-UI-006 「あとで」と「閉じる」：小窓が閉じて本文�
   await expect(add).toBeVisible();
   expect(Math.round((await add.boundingBox())!.height)).toBe(30);
   await add.click();
-  await expect(dialog(page).getByTestId("pairing-code")).toHaveText(/^[23456789A-Z]{6}$/);
+  await expect(dialog(page).getByTestId("pairing-code")).toHaveText(CODE_RE);
   await dialog(page).getByRole("button", { name: "閉じる" }).click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(add).toBeFocused();
@@ -237,6 +256,11 @@ test("K230-UI-007 「新しいコード」は 2 段目の説明の中（字の�
   const step2 = dialog(page).locator(".k-steps > li").nth(1);
   const again = step2.getByRole("button", { name: "新しいコード" });
   expect(await color(again, "font-size")).toBe("12px");
+  const limit = step2.getByText(/10 分で切れる/);
+  expect(
+    Math.abs((await again.boundingBox())!.y - (await limit.boundingBox())!.y),
+    "「10 分で切れる…」と同じ行",
+  ).toBeLessThanOrEqual(4);
   expect(await color(again, "background-color")).toBe("rgba(0, 0, 0, 0)");
   const before = m.codes;
   await again.click();
@@ -273,11 +297,18 @@ test("K230-UI-009 つながっている：小窓は開かない。白いカー�
   const pill = row.locator(".k-pc-pill", { hasText: "つながっている" });
   expect(await color(pill, "background-color")).toBe("rgb(232, 245, 236)");
   expect(await color(pill, "color")).toBe(GREEN);
+  await expect(row.locator(".k-pc-icon svg")).toHaveCount(1);
+  await expect(row.getByText("いつも使う")).toHaveCount(0);
   const detail = row.locator(".k-pc-detail");
   expect(await color(detail, "font-size")).toBe("11px");
-  await expect(detail).toContainText("1.4.0");
+  await expect(detail).toContainText("Kaname の常駐アプリ v1.4.0");
   await expect(page.locator(`${BODY} .k-callout[data-tone="info"]`)).toHaveCount(0);
-  expect((await page.locator(BODY).innerText()).split("高本の MacBook").length - 1).toBe(1);
+  const seen = await page.locator(BODY).evaluate((b) => {
+    const c = b.cloneNode(true) as HTMLElement;
+    for (const x of c.querySelectorAll(".k-sr, .sr-only")) x.remove(); // 読み上げだけの字は数えない
+    return c.textContent ?? "";
+  });
+  expect(seen.split("高本の MacBook").length - 1, "見える字の中で名前は 1 回").toBe(1);
 });
 
 test("K230-UI-010 つながっている（読み上げ）：「つながっています」で始まる role=status があり、名前と版（1.4.0）を含む", async ({
@@ -353,11 +384,15 @@ test("K230-UI-014 この PC に Bridge が入っている：小窓は開かな�
   await expect(dialog(page)).toHaveCount(0);
   const card = page.locator(`${BODY} .k-pc-card`, { hasText: "この PC の Bridge" });
   expect(await color(card, "border-top-left-radius")).toBe("10px");
-  await expect(card).toContainText("この PC に Bridge が入っています（1.4.0）");
+  await expect(card).toContainText("この PC に Bridge が入っています（v1.4.0）");
   const go = card.getByRole("button", { name: "この PC の Bridge につなぐ" });
   expect(Math.round((await go.boundingBox())!.height)).toBe(30);
   expect(await color(go, "background-color")).toBe(PRIMARY);
-  await expect(page.locator(`${BODY} .k-pc-card`, { hasText: "つないでいる PC" })).toContainText("まだありません");
+  const list = page.locator(`${BODY} .k-pc-card`, { hasText: "つないでいる PC" });
+  await expect(list).toContainText("まだありません");
+  await expect(list.getByRole("button", { name: "＋ PC をつなぐ" }), "キャンバスの MePCInstalled に無い").toHaveCount(
+    0,
+  );
   await expect(page.getByTestId("pairing-code")).toHaveCount(0);
 });
 
@@ -489,4 +524,49 @@ test("K230-UI-021 幅 320・375・768・1024・1440：小窓は画面の中（�
   }
   await live.close();
   expect(bad).toEqual([]);
+});
+
+test("K230-UI-022 待っている → つながっている：小窓は自分で閉じ、本文の「つながっています」で始まる role=status が読み上げに見える", async ({
+  page,
+}) => {
+  const m = await mockApi(page, { devices: ["waiting"] });
+  await page.clock.install();
+  await open(page);
+  await expect(dialog(page)).toBeVisible();
+  m.devices = ["live"];
+  await page.clock.fastForward(6_000);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: /^つながっています/ })
+      .first(),
+  ).toBeVisible();
+});
+
+test("K230-UI-023 「あとで」で閉じた後：一覧を読み直しても（6 秒進めても）小窓は自分で開き直さない。開くのは画面を開いた最初の 1 回と「＋ PC をつなぐ」だけ", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.clock.install();
+  await open(page);
+  await page.locator(".k-dialog-actions").getByRole("button", { name: "あとで" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.clock.fastForward(6_000);
+  await page.clock.fastForward(6_000);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.locator(BODY).getByRole("button", { name: "＋ PC をつなぐ" })).toBeVisible();
+});
+
+test("K230-UI-024 小窓を開いている間にこの PC で Bridge が入った（where が installed に変わった）：小窓は閉じ、「この PC の Bridge」のカードが出る", async ({
+  page,
+}) => {
+  const m = await mockApi(page);
+  await page.clock.install();
+  await open(page);
+  await expect(dialog(page)).toBeVisible();
+  m.installed = true;
+  await page.clock.fastForward(6_000);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.locator(`${BODY} .k-pc-card`, { hasText: "この PC の Bridge" })).toBeVisible();
 });
