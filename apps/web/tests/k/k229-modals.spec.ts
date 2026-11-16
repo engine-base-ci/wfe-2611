@@ -283,7 +283,10 @@ test("K229-UI-013 揺れの守り：開く → 小窓で送る を 20 回続け�
   test.setTimeout(240_000);
   const m = await mockApi(page);
   for (let i = 1; i <= 20; i++) {
-    m.on.ticket = () => ({ status: 200, body: { data: ticketOf({ stage: "awaiting_approval", approval: pending() }) } });
+    m.on.ticket = () => ({
+      status: 200,
+      body: { data: ticketOf({ stage: "awaiting_approval", approval: pending() }) },
+    });
     await openTicketSettled(page);
     m.on.ticket = runningAfter;
     await approveVia(page, sendBtn(page));
@@ -466,7 +469,9 @@ test("K229-UI-028 答えを待つ間：小窓の「やめる」は押せず、Es
   expect(m.approves).toHaveLength(1);
 });
 
-test("K229-UI-029 目で見たに印を付けて「やめる」で閉じ、開き直すと印は外れている（見たことを持ち越さない）", async ({ page }) => {
+test("K229-UI-029 目で見たに印を付けて「やめる」で閉じ、開き直すと印は外れている（見たことを持ち越さない）", async ({
+  page,
+}) => {
   const m = await mockApi(page);
   await openTicketSettled(page);
   await sendBtn(page).click();
