@@ -497,23 +497,28 @@ test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・br
   }
   // K-257 が描き足した残りの 5 つ（前の設定の画面は 3 枚とも本文の最後・戻るは MePC の頭・切り替えるは MePCInstalled のつなぐの隣）
   const byId = (id: string) => CFG.groups.find((x) => x.id === id)!;
-  const more: [Group, string, string][] = [
-    [code, "前の設定の画面", '[data-act="legacy"]'],
-    [byId("bridge-connected"), "前の設定の画面", '[data-act="legacy"]'],
-    [byId("bridge-installed"), "前の設定の画面", '[data-act="legacy"]'],
-    [byId("bridge-connected"), "戻る", '[data-act="back"]'],
-    [byId("bridge-installed"), "このアカウントに切り替える", '[data-act="switch-account"]'],
+  const LEGACY = ["font-size", "font-weight", "color", "x"];
+  const BACK = ["font-size", "font-weight", "color", "x", "y"];
+  const PRIMARY = ["height", "background-color", "color", "font-size", "font-weight", "border-radius", "x", "y"];
+  const more: [Group, string, string, string, string[]][] = [
+    [code, "前の設定の画面", '[data-act="legacy"]', "band-title", LEGACY],
+    [byId("bridge-connected"), "前の設定の画面", '[data-act="legacy"]', "band-title", LEGACY],
+    [byId("bridge-installed"), "前の設定の画面", '[data-act="legacy"]', "band-title", LEGACY],
+    [byId("bridge-connected"), "戻る", '[data-act="back"]', "band-title", BACK],
+    [byId("bridge-installed"), "このアカウントに切り替える", '[data-act="switch-account"]', "primary", PRIMARY],
   ];
-  for (const [g, name, sel] of more) {
+  for (const [g, name, sel, role, props] of more) {
     const pair = g.pairs.find((p) => p.name === name);
     expect(pair, `${g.id} に「${name}」の対`).toBeTruthy();
     expect(pair!.canvas, `${g.id} の ${name} の絵の側`).toBe(sel);
     expect(pair!.app, `${g.id} の ${name} の画面の側`).toBe(sel);
+    expect(pair!.role, `${g.id} の ${name} の役`).toBe(role);
+    for (const prop of props) expect(pair!.props, `${g.id} の ${name} は ${prop} を比べる`).toContain(prop);
     // 前の設定の画面は本文の最後の文の中で、上の中身の高さで縦の位置が変わるので y を比べない
     if (name === "前の設定の画面") expect(pair!.props, `${g.id} の ${name}`).not.toContain("y");
   }
-  // 戻るはほかの画面から開いたときだけ出るので、bridge-connected は ?from= つきで開く
-  expect(byId("bridge-connected").app).toMatch(/[?&]from=/);
+  // 戻るはほかの画面から開いたときだけ出るので、bridge-connected は ?from= つき（一覧から来た形）で開く
+  expect(byId("bridge-connected").app).toBe("/setup/bridge?from=%2Ftickets");
 });
 
 for (const id of MINE) {
