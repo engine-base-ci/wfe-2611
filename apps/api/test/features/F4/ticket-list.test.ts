@@ -4,6 +4,9 @@
 //                   due_on, overdue, updated_at, parent_ticket_id, depth }], meta: { next_cursor } }（総数を返さない）
 // 試験ごとに別の会社を作り、ほかの試験のチケットを混ぜない。チケットは作る口（K-60）で作り、並びの値（期限・更新・段）は管理の接続で直す。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { withTenant } from "@kaname/db/context";
 import { createRepository } from "@kaname/db/repository";
@@ -11,6 +14,7 @@ import { ticketHooks } from "../../../src/hooks/tickets.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
 
 let f: Fixture;
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../../..");
 
 type Item = {
   id: string;
@@ -140,7 +144,7 @@ describe("K-92 一覧の口：状態 × 見る人", () => {
     expect(ids(await listOk(w.me))).toContain(next.id);
   });
 
-  it("K92-API-003 mine は期限の近い順・期限の無いものは最後・同じ期限は更新の新しい順 → id", async () => {
+  it("K92-API-003 mine は期限の近い順・期限の無いものは最後・同じ期限は更新の新しい順 → id／all は更新の新しい順 → id", async () => {
     const w = await world();
     const a = await make(w, { title: "a" });
     const b = await make(w, { title: "b" });
@@ -151,17 +155,17 @@ describe("K-92 一覧の口：状態 × 見る人", () => {
     await setCols(c.id, { due_on: null, updated_at: "2026-11-09T00:00:00Z" });
     await setCols(d.id, { due_on: jst(5), updated_at: "2026-11-05T00:00:00Z" });
     expect(ids(await listOk(w.me))).toEqual([b.id, d.id, a.id, c.id]);
+    // all は更新の新しい順 → id（担当者が他の人の物も入る）
+    const e = await make(w, { assignee: w.mate });
+    await setCols(e.id, { updated_at: "2026-11-07T00:00:00Z" });
+    const all = ids(await listOk(w.me, "view=all"));
+    expect(all.slice(0, 3)).toEqual([c.id, e.id, d.id]);
+    expect(new Set(all.slice(3))).toEqual(new Set([a.id, b.id])); // 同じ更新の 2 つは id で決まる（並びの揺れは 018 が見る）
   });
 
-  it("K92-API-004 all は更新の新しい順 → id", async () => {
-    const w = await world();
-    const a = await make(w);
-    const b = await make(w, { assignee: w.mate });
-    const c = await make(w);
-    await setCols(a.id, { updated_at: "2026-11-03T00:00:00Z" });
-    await setCols(b.id, { updated_at: "2026-11-09T00:00:00Z" });
-    await setCols(c.id, { updated_at: "2026-11-01T00:00:00Z" });
-    expect(ids(await listOk(w.me, "view=all"))).toEqual([b.id, a.id, c.id]);
+  it("K92-API-004 一覧の口は画面を持たないチケットになったので、正のモックの欄の台帳（canvas_field_ledger.json）に K-92 の行が無い", () => {
+    const ledger = JSON.parse(readFileSync(join(ROOT, "scripts/ci/canvas_field_ledger.json"), "utf8")) as { entries: { ticket: string }[] };
+    expect(ledger.entries.map((e) => e.ticket)).not.toContain("K-92");
   });
 
   it("K92-API-005 自分が答える渡し（待っている）と、自分が作っただけのもの：mine に出ず、all に出る", async () => {
