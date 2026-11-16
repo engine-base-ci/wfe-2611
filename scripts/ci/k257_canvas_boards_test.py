@@ -32,7 +32,7 @@ REVIEW = ROOT / "04_design" / "canvas-review" / "K-257.html"
 
 NEW = ["StApproveModal", "StReturnModal"]
 DETAIL = ["TicketDetail", "StRunning", "StFailed", "StBefore", "StConfirmDone", "StDone", "StDelegated"]
-PC = ["EdPC", "MePC", "MePCInstalled"]   # PC をつなぐの絵（画面に在ってキャンバスに無い操作を描き足す・決める人の答え answer=fd9dcd7a7cc8）
+PC = ["EdPC", "MePC"]   # PC をつなぐの絵（画面に在ってキャンバスに無い操作 2 つを描き足す・決める人の答え answer=fd9dcd7a7cc8・形は PM の決め：今の画面の本物の形に絵を合わせる）
 CHANGED = DETAIL + NEW + ["StCompleteModal", "Approvals"] + PC
 # 絵に出す文（今の画面の本物の文）と、出さない文（絵の例の文・決めで使わない文）
 TEXTS = {
@@ -49,20 +49,13 @@ TEXTS = {
                        "この理由を AI に覚えさせる候補にする（ナレッジ更新の候補）", "やめる"], ["差し戻して作り直させる"]),
     "StCompleteModal": (["完了にする", "完了の条件", "実施事項", "完了の条件を満たしたことを確かめました", "やめる", "確かめて完了にする"], []),
     "Approvals": (["あなたが決めるもの", "期限切れ", "今日", "7 日以内", "それより後", "期限なし", "（今日）"], ["今週", "来週以降"]),
-    "EdPC": (["切れています", "Bridge を起こす", "① 常駐アプリ（Bridge）を入れる", "Mac 用を受け取る", "Windows 用を受け取る", "② アプリにこのコードを入れる",
-              "10 分・1 回だけ使えます。期限が来たら、この画面が自分で新しいコードに替えます。", "新しいコード", "③ 試しに動かす",
-              "つながったら、自分の AI に話しかけて試せます。", "前の設定の画面"],
-             ["10 分で切れる", "切れている", "Mac 用 ／ Windows 用", "ナレッジのページを開いて閉じる"]),
-    "MePC": (["つないでいる PC", "切れています", "前の設定の画面"], ["切れている", "Bridge を起こす"]),
-    "MePCInstalled": (["この PC の Bridge につなぐ", "このアカウントに切り替える", "前の設定の画面"], []),
+    "EdPC": (["常駐アプリを入れる", "Mac 用", "Windows 用", "10 分で切れる ・ この PC 専用の鍵が作られ、ほかの PC からは使えない", "新しいコード"],
+             ["Mac 用を受け取る", "Windows 用を受け取る", "前の設定の画面"]),
+    "MePC": (["つないでいる PC", "切れている", "直し方", "Bridge を起こす"], ["切れています", "前の設定の画面"]),
 }
-# PC の絵に描き足す操作（今の画面 apps/web/features/F3/connect-pc/connect-pc.tsx のボタンとリンクの字）
-PC_ACTS = {
-    "EdPC": [("button", "Bridge を起こす"), ("button", "Mac 用を受け取る"), ("button", "Windows 用を受け取る"), ("button", "新しいコード"),
-             ("a", "前の設定の画面")],
-    "MePC": [("a", "前の設定の画面")],   # つながっている PC が在る形なので「Bridge を起こす」は出ない（画面の出し分け）
-    "MePCInstalled": [("button", "このアカウントに切り替える"), ("a", "前の設定の画面")],
-}
+# PC の絵に描き足す操作は 2 つだけ（PM の決め：今の画面の本物の形に絵を合わせる。形は K-230 の「K-257 に描いてもらう形」と同じ）
+NEW_CODE_STYLE = ["font-size: 12px", "border: none", "border-radius: 0", "background: none"]   # 字のリンクの形（地なし・線なし・角丸 0）
+WAKE_STYLE = ["height: 30px", "background: #FFFFFF", "border: 1px solid #DDE2E9", "border-radius: 8px", "font-size: 12px", "font-weight: 600"]   # 足の帯の「あとで」と同じ形
 
 
 class _Text(html.parser.HTMLParser):
@@ -152,7 +145,7 @@ class Boards(unittest.TestCase):
         self.assertEqual(names & {"TicketDetail", "StRunning", "StFailed"}, set())
 
     def test_K257_CV_007_review_page(self):
-        """K257-CV-007 見比べの 1 枚 04_design/canvas-review/K-257.html：変えた 14 枚ごとに section[data-board] が在り、直す前（canvas-review/K-257/before/<絵>.html・ファイルが在る）と後（../canvas/<絵>.dc.html）の iframe と、違いを書いた平易な日本語の段落（.why・20 字以上）を持ち、直す前と後の中身が違う"""
+        """K257-CV-007 見比べの 1 枚 04_design/canvas-review/K-257.html：変えた 13 枚ごとに section[data-board] が在り、直す前（canvas-review/K-257/before/<絵>.html・ファイルが在る）と後（../canvas/<絵>.dc.html）の iframe と、違いを書いた平易な日本語の段落（.why・20 字以上）を持ち、直す前と後の中身が違う"""
         s = REVIEW.read_text(encoding="utf-8")
         bad = []
         for n in CHANGED:
@@ -189,13 +182,47 @@ class Boards(unittest.TestCase):
         self.assertEqual(changed, [])
 
     def test_K257_CV_011_pc_actions(self):
-        """K257-CV-011 PC をつなぐの絵に、画面に在ってキャンバスに無かった操作が、画面の出し分けどおり画面と同じ字の button（EdPC に Bridge を起こす・受け取る 2 つ・新しいコード、MePCInstalled に切り替える）と a（3 枚とも前の設定の画面）で在る"""
+        """K257-CV-011 PC をつなぐの絵に描き足す操作は 2 つ：EdPC の 2 段目の説明の行（10 分で切れる…）の中に button[data-act="new-code"]「新しいコード」（字のリンクの形）と、MePC の切れている行の直し方の箱（#FFF8EE）の中に button[data-act="wake"]「Bridge を起こす」（あとでと同じ形）。受け取るは字のリンクのまま（枠のボタンにしない）・行は足さない（札 3 つ・最後に見えた 1 つのまま）・前の設定の画面は描かない"""
         bad = []
-        for n, acts in PC_ACTS.items():
-            s = (CANVAS / f"{n}.dc.html").read_text(encoding="utf-8")
-            for tag, label in acts:
-                if not re.search(r"<%s\b[^>]*>(?:(?!</%s>).)*?%s" % (tag, tag, re.escape(label)), s, re.S):
-                    bad.append(f"{n}：<{tag}>「{label}」が無い")
+        ed = (CANVAS / "EdPC.dc.html").read_text(encoding="utf-8")
+        me = (CANVAS / "MePC.dc.html").read_text(encoding="utf-8")
+
+        def one(s: str, act: str, label: str, name: str) -> re.Match | None:
+            found = list(re.finditer(r'<button\b([^>]*)data-act="%s"([^>]*)>\s*%s\s*</button>' % (act, re.escape(label)), s))
+            if len(found) != 1 or s.count('data-act="%s"' % act) != 1:
+                bad.append(f"{name}：data-act={act} の「{label}」の button がちょうど 1 つでない")
+                return None
+            return found[0]
+
+        m = one(ed, "new-code", "新しいコード", "EdPC")
+        if m:
+            line = ed.find("10 分で切れる ・ この PC 専用の鍵")
+            end = ed.find("</div>", line)
+            if not (0 <= line < m.start() < end):
+                bad.append("EdPC：新しいコードが 2 段目の説明の行（10 分で切れる…）の中に無い")
+            style = re.search(r'style="([^"]*)"', m.group(1) + m.group(2))
+            for v in NEW_CODE_STYLE:
+                if not style or v not in style.group(1):
+                    bad.append(f"EdPC：新しいコードの形に「{v}」が無い")
+        for label in ("Mac 用", "Windows 用"):
+            if not re.search(r"<a\b[^>]*>%s</a>" % re.escape(label), ed):
+                bad.append(f"EdPC：受け取るの字のリンク「{label}」が無い")
+            if re.search(r"<button\b[^>]*>[^<]*%s" % re.escape(label), ed):
+                bad.append(f"EdPC：「{label}」が枠のボタンになっている")
+        m = one(me, "wake", "Bridge を起こす", "MePC")
+        if m:
+            row = me.find("切れている</span>")
+            box = me.find("background: #FFF8EE", row)
+            nxt = me.find("padding: 12px 0", box)   # 次の行の始まり
+            if not (0 <= row < box < m.start() and (nxt < 0 or m.start() < nxt)):
+                bad.append("MePC：Bridge を起こすが切れている行の直し方の箱の中に無い")
+            style = re.search(r'style="([^"]*)"', m.group(1) + m.group(2))
+            for v in WAKE_STYLE:
+                if not style or v not in style.group(1):
+                    bad.append(f"MePC：Bridge を起こすの形に「{v}」が無い")
+        for n, s in (("EdPC", ed), ("MePC", me)):
+            if s.count("border-radius: 9999px; padding: 1px 8px") != 3 or s.count("最後に見えた") != 1:
+                bad.append(f"{n}：行が増えた（札 3 つ・最後に見えた 1 つのまま）")
         self.assertEqual(bad, [])
 
     def test_K257_CV_012_title_size_section(self):

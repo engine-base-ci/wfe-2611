@@ -171,7 +171,7 @@ interface Group {
   pairs: FidelityPair[];
 }
 const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: Group[] };
-const MINE = new Set([...DETAIL, "StApproveModal", "StReturnModal", "StCompleteModal", "Approvals", "EdPC", "MePC", "MePCInstalled"]);
+const MINE = new Set([...DETAIL, "StApproveModal", "StReturnModal", "StCompleteModal", "Approvals", "EdPC", "MePC"]);
 
 test("K257-UI-018 起こし直した絵を使う突き合わせの組：組の幅ごとに、canvas のセレクタが見えている要素に当たり（texts 以外はちょうど 1 つ）、比べる値が全部読める", async ({
   browser,
@@ -200,7 +200,7 @@ test("K257-UI-018 起こし直した絵を使う突き合わせの組：組の�
   expect(bad).toEqual([]);
 });
 
-test("K257-UI-019 見比べの 1 枚（canvas-review/K-257.html）：幅 1440 と 375 で横溢れ 0、直す前と後の枠（iframe）が 30 個とも描かれる（変えた 14 枚の 28 と、題の大きさの区画の 2）", async ({
+test("K257-UI-019 見比べの 1 枚（canvas-review/K-257.html）：幅 1440 と 375 で横溢れ 0、直す前と後の枠（iframe）が 28 個とも描かれる（変えた 13 枚の 26 と、題の大きさの区画の 2）", async ({
   browser,
 }) => {
   for (const w of [1440, 375]) {
@@ -208,8 +208,8 @@ test("K257-UI-019 見比べの 1 枚（canvas-review/K-257.html）：幅 1440 �
     await routeCanvasFonts(page);
     await page.goto(pathToFileURL(join(ROOT, "04_design/canvas-review/K-257.html")).href);
     const frames = page.locator("section[data-board] iframe");
-    await expect(frames).toHaveCount(30);
-    for (let i = 0; i < 30; i++) {
+    await expect(frames).toHaveCount(28);
+    for (let i = 0; i < 28; i++) {
       await frames.nth(i).scrollIntoViewIfNeeded();
       await expect(frames.nth(i)).toBeVisible();
     }
