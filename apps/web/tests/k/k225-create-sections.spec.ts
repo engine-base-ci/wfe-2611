@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   compareFonts,
   compareRows,
@@ -23,11 +23,28 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
 const LINE = "rgb(221, 226, 233)";
 const RED = "rgb(185, 28, 28)";
-const doc = (page: import("@playwright/test").Page) => page.getByRole("region", { name: "本文" });
+const doc = (page: Page) => page.getByRole("region", { name: "本文" });
 const DISABLED_OPACITY = "0.55";
-const TOOLS = ["太字", "斜体", "見出し", "箇条書き", "番号つき", "チェックリスト", "表", "画像・添付", "引用", "コード", "注意の枠", "チケットを引く", "人を呼ぶ", "リンク"];
+const TOOLS = [
+  "太字",
+  "斜体",
+  "見出し",
+  "箇条書き",
+  "番号つき",
+  "チェックリスト",
+  "表",
+  "画像・添付",
+  "引用",
+  "コード",
+  "注意の枠",
+  "チケットを引く",
+  "人を呼ぶ",
+  "リンク",
+];
 
-test("K225-UI-001 本文の箱：白・線 1px #DDE2E9・角丸 8。中の文書は padding 8px 28px 24px・幅は 900 まで", async ({ page }) => {
+test("K225-UI-001 本文の箱：白・線 1px #DDE2E9・角丸 8。中の文書は padding 8px 28px 24px・幅は 900 まで", async ({
+  page,
+}) => {
   await mockCreate(page);
   await openCreate(page);
   await loaded(page);
@@ -62,12 +79,15 @@ test("K225-UI-002 区画の見出し：種別の区画の順に h2（タスク�
     "padding-bottom": "6px",
     "margin-bottom": "6px",
   };
-  for (const [p, v] of Object.entries(want)) expect(await h2.nth(1).evaluate((e, x) => getComputedStyle(e).getPropertyValue(x), p), p).toBe(v);
+  for (const [p, v] of Object.entries(want))
+    expect(await h2.nth(1).evaluate((e, x) => getComputedStyle(e).getPropertyValue(x), p), p).toBe(v);
   expect(await h2.nth(1).evaluate((e) => getComputedStyle(e).marginTop)).toBe("22px");
   expect(await h2.nth(0).evaluate((e) => getComputedStyle(e).marginTop)).toBe("20px");
 });
 
-test("K225-UI-003 必須の印：必須の区画の h2 にだけ「必須」（12px・赤 #B91C1C）。任意の区画には無い", async ({ page }) => {
+test("K225-UI-003 必須の印：必須の区画の h2 にだけ「必須」（12px・赤 #B91C1C）。任意の区画には無い", async ({
+  page,
+}) => {
   await mockCreate(page);
   await openCreate(page);
   await loaded(page);
@@ -92,7 +112,9 @@ test("K225-UI-004 ひな形の補足：h2 の中に 11px・灰で出す（欄の
   expect(await hint.evaluate((e) => getComputedStyle(e).fontWeight)).toBe("400");
 });
 
-test("K225-UI-005 区画の欄は h2 を名前に持つ（読み上げで「目的」の欄と分かる）・書いた字が作る口に届く形で残る", async ({ page }) => {
+test("K225-UI-005 区画の欄は h2 を名前に持つ（読み上げで「目的」の欄と分かる）・書いた字が作る口に届く形で残る", async ({
+  page,
+}) => {
   const m = await mockCreate(page);
   await openCreate(page);
   await loaded(page);
@@ -119,7 +141,9 @@ test("K225-UI-006 必須の区画が空のまま「作る」：その区画の�
   expect(m.creates).toHaveLength(0);
 });
 
-test("K225-UI-007 種別を課題に替えると、区画の見出しが課題の区画（起きていること・影響・完了の条件）に替わる", async ({ page }) => {
+test("K225-UI-007 種別を課題に替えると、区画の見出しが課題の区画（起きていること・影響・完了の条件）に替わる", async ({
+  page,
+}) => {
   await mockCreate(page);
   await openCreate(page);
   await loaded(page);
@@ -206,7 +230,7 @@ interface Group {
 const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: Group[] };
 const G = CFG.groups.find((x) => x.id === "tickets-new-sections");
 
-test("K225-UI-011 突き合わせの設定：tickets-new-sections が enrolled・持ち主 K-225・本文の箱の画面の側は section[aria-label=\"本文\"]・鍵が在る", () => {
+test('K225-UI-011 突き合わせの設定：tickets-new-sections が enrolled・持ち主 K-225・本文の箱の画面の側は section[aria-label="本文"]・鍵が在る', () => {
   expect(G).toBeTruthy();
   expect(G!.enrolled).toBe(true);
   expect(G!.owner).toBe("K-225");
@@ -216,7 +240,9 @@ test("K225-UI-011 突き合わせの設定：tickets-new-sections が enrolled�
 });
 
 for (const w of G?.widths ?? [1440]) {
-  test(`K225-UI-012 tickets-new-sections（Create）幅 ${w}：組の値と読み込んだ書体がキャンバスと同じ`, async ({ browser }) => {
+  test(`K225-UI-012 tickets-new-sections（Create）幅 ${w}：組の値と読み込んだ書体がキャンバスと同じ`, async ({
+    browser,
+  }) => {
     expect(G).toBeTruthy();
     const canvasPage = await browser.newPage({ viewport: { width: w, height: 1000 }, colorScheme: "light" });
     await routeCanvasFonts(canvasPage);
@@ -247,8 +273,8 @@ test("K225-UI-013 正本に区画の見出しの部品が 2 つ（詳細 section
 }) => {
   const design = readFileSync(join(ROOT, "04_design/DESIGN-kaname.md"), "utf8");
   const front = design.split(/^---$/m)[1] ?? "";
-  expect(front).toMatch(/\n  section-heading:\n(?:    .*\n)*?    margin: "28px 0 8px"\n/);
-  expect(front).toMatch(/\n  section-heading-form:\n(?:    .*\n)*?    margin: "22px 0 6px"\n/);
+  expect(front).toMatch(/\n {2}section-heading:\n(?: {4}.*\n)*? {4}margin: "28px 0 8px"\n/);
+  expect(front).toMatch(/\n {2}section-heading-form:\n(?: {4}.*\n)*? {4}margin: "22px 0 6px"\n/);
   await mockCreate(page);
   await openCreate(page);
   await loaded(page);
@@ -256,5 +282,10 @@ test("K225-UI-013 正本に区画の見出しの部品が 2 つ（詳細 section
     getComputedStyle(document.documentElement).getPropertyValue("--k-c-section-heading-form-m").trim(),
   );
   expect(token).toBe("22px 0 6px");
-  expect(await doc(page).locator("h2").nth(1).evaluate((e) => getComputedStyle(e).margin)).toBe("22px 0px 6px");
+  expect(
+    await doc(page)
+      .locator("h2")
+      .nth(1)
+      .evaluate((e) => getComputedStyle(e).margin),
+  ).toBe("22px 0px 6px");
 });
