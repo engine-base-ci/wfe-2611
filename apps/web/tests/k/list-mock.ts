@@ -161,14 +161,19 @@ export async function mockList(page: Page, o: Partial<ListMock> = {}): Promise<L
     else if (p === "/api/v1/me/ticket-drafts") r = ok([]);
     else if (p === "/api/v1/me/setup-tasks") r = ok(m.tasks, { dismissed: m.dismissed });
     else if (p === "/api/v1/me/setup-tasks/dismiss" && req.method() === "POST") {
-      m.dismissCalls += 1;
-      m.dismissed = true;
-      r = { status: 204, body: null };
-    } else if (p === "/api/v1/me/setup-tasks/skip" && req.method() === "POST") {
-      const key = String((req.postDataJSON() as { key?: string }).key);
-      m.skipCalls.push(key);
-      m.tasks = m.tasks.map((t) => (t.key === key ? { ...t, skipped: true } : t));
-      r = { status: 204, body: null };
+      // K-250 の口：体 {} は箱を閉じる・体 { key } は任意の項目を飛ばす（どちらも 201・今の状態を返す）
+      const key = (req.postDataJSON() as { key?: string } | null)?.key;
+      if (key === undefined) {
+        m.dismissCalls += 1;
+        m.dismissed = true;
+      } else {
+        m.skipCalls.push(String(key));
+        m.tasks = m.tasks.map((t) => (t.key === key ? { ...t, skipped: true } : t));
+      }
+      r = {
+        status: 201,
+        body: { data: { dismissed: m.dismissed, skipped: m.tasks.filter((t) => t.skipped).map((t) => t.key) } },
+      };
     } else if (p === "/api/v1/tickets" && req.method() === "GET") {
       m.listCalls.push(u.searchParams);
       r = await m.list(u.searchParams, m.listCalls.length);
