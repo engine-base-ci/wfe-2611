@@ -22,6 +22,7 @@ import {
 } from "../features/F5/approve-complete.harness";
 import {
   DETAIL_INERT,
+  DISABLED_OPACITY,
   DOC_TOOLS,
   LINE,
   RED_TEXT,
@@ -37,6 +38,7 @@ import {
   fidelityConfigTest,
   firstCharLeft,
   leftOf,
+  opacityOf,
   overflowX,
 } from "./detail-kit";
 import { controlsOf } from "../_lib/row";
@@ -278,7 +280,7 @@ test("K226-UI-008 まだ使えない操作（複製・ほかの操作・本文�
     await expectInert(page, main.getByRole("button", { name: n, exact: true }), n, writes);
 });
 
-test("K226-UI-009 本文の道具の帯：14 個がキャンバスの順に並び、右に「「/」で部品を入れる ・ 本文の版 4」（区画の版のいちばん大きい数）と 版と差分", async ({
+test("K226-UI-009 本文の道具の帯：14 個がキャンバスの順に並び、右に「「/」で部品を入れる ・ 本文の版 4」（区画の版のいちばん大きい数）と 版と差分。帯の見た目（地・下の線・高さ 28・押せないグレー）はキャンバスどおり（部品 DocTools が生まれるこのチケットで見る）", async ({
   page,
 }) => {
   await open(page);
@@ -287,6 +289,15 @@ test("K226-UI-009 本文の道具の帯：14 個がキャンバスの順に並�
   expect(names.slice(0, DOC_TOOLS.length)).toEqual([...DOC_TOOLS]);
   await expect(bar).toContainText("「/」で部品を入れる ・ 本文の版 4");
   await expect(bar.getByRole("button", { name: "版と差分" })).toHaveCount(1);
+  // 帯の見た目（キャンバス TicketDetail・Create で同じ：地は表の頭の色・下に薄い線・道具の高さ 28・押せない物は薄さ 0.55）
+  expect(await cssOf(bar, "background-color")).toBe("rgb(250, 251, 252)");
+  expect(await cssOf(bar, "border-bottom-color")).toBe("rgb(237, 240, 244)");
+  for (const name of DOC_TOOLS) {
+    const b = bar.getByRole("button", { name, exact: true });
+    await expect(b, name).toHaveAttribute("aria-disabled", "true");
+    expect(Math.round((await box(b)).height), name).toBe(28);
+    expect(await opacityOf(b), name).toBeCloseTo(DISABLED_OPACITY, 3);
+  }
 });
 
 test("K226-UI-010 区画の見出し h2：16px・700・下に 1px #DDE2E9・下の余白 6px。2 つめの見出しは前の本文から 28px 下", async ({
