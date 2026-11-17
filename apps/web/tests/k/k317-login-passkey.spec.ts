@@ -29,6 +29,8 @@ const MSG = {
   unsupported: "このブラウザはパスキーに対応していません。メールとパスワードで入ってください",
   sent: "管理者に頼みました。戻してもらったら、もう一度ログインしてください",
   already: "もう頼んであります。管理者が戻すまで、お待ちください",
+  noAdmin:
+    "頼んだことを記録しました。ほかに管理者がいないので、運営が本人を確かめて戻します。困ったときから運営に連絡してください",
   failed: "送れませんでした。もう一度押してください",
   member: "このアカウントは、いま止められています。ワークスペースの管理者に聞いてください",
   lock: "15 分間ロックしました。15 分たってから、もう一度入ってください",
@@ -369,14 +371,17 @@ test("K317-UI-010 パスワードの前に「端末をなくした」：h1「端
   await expect(page.locator(`${BOX} h1`)).toHaveText("ログイン");
 });
 
-test("K317-UI-011 パスワードを通った直後（確認のコードの画面）に「端末をなくした」：頼める形の「端末をなくしたとき」（管理者のカードが押せ、説明は「管理者が本人であることを確かめて…」）。バックアップコードのカードはバックアップコードの欄へ（PM に確かめたいこと 1 の勧め (b)）", async ({
+test("K317-UI-011 パスワードを通った直後（確認のコードの画面）に「端末をなくした」：頼める形の「端末をなくしたとき」（確認のコードの画面の「認証アプリが使えない」の下の「端末をなくした」から・代表の答え ④ answer=9177d9dbe0d9）。管理者のカードが押せ、説明は「管理者が本人であることを確かめて…」。バックアップコードのカードはバックアップコードの欄へ", async ({
   page,
   baseURL,
 }) => {
   await mockAuth(page, { twoFactor: true });
   await open(page, local(baseURL));
   await passwordToCode(page);
-  await page.locator(BOX).getByRole("button", { name: "端末をなくした" }).click();
+  const lost = page.locator(`${BOX} .k-login-alt-col`).getByRole("button", { name: "端末をなくした" });
+  const cant = page.locator(`${BOX} .k-login-alt-col`).getByRole("button", { name: "認証アプリが使えない" });
+  expect((await lost.boundingBox())!.y).toBeGreaterThan((await cant.boundingBox())!.y);
+  await lost.click();
   await expect(page.locator(`${BOX} h1`)).toHaveText("端末をなくしたとき");
   const ask = recoverCard(page, "ワークスペースの管理者に再設定を頼む");
   await expect(ask).toContainText("管理者が本人であることを確かめて");
@@ -519,7 +524,7 @@ async function signedIn(page: Page, email: string) {
   );
 }
 
-test("K317-UI-018 別のアカウントでログイン中に招待やメールのリンクから /login?next=… を開く：灰の箱に「いまは kimura@engine-base.example でログイン中です。別のアカウントで入るには、先にログアウトしてください」。今のログインの印はそのまま", async ({
+test("K317-UI-018 別のアカウントでログイン中に招待やメールのリンクから /login?next=… を開く：灰の箱に「いまは kimura@engine-base.example でログイン中です。別のアカウントで入ると、今のログインは閉じます」（代表の答え ⑤ answer=75dc21e85b2e）。欄と「次へ」とパスキーは使える。開いただけでは今のログインの印はそのまま", async ({
   page,
   baseURL,
 }) => {
@@ -527,8 +532,11 @@ test("K317-UI-018 別のアカウントでログイン中に招待やメール�
   await signedIn(page, "kimura@engine-base.example");
   await open(page, local(baseURL), 1440, `?next=${encodeURIComponent("/invite/abc")}`);
   await expect(page.locator(`${BOX} .k-auth-note-box`)).toHaveText(
-    "いまは kimura@engine-base.example でログイン中です。別のアカウントで入るには、先にログアウトしてください",
+    "いまは kimura@engine-base.example でログイン中です。別のアカウントで入ると、今のログインは閉じます",
   );
+  await expect(mail(page)).toBeEditable();
+  await expect(page.locator(BOX).getByRole("button", { name: "次へ", exact: true })).toBeEnabled();
+  await expect(passkeyBtn(page)).toBeEnabled();
   expect(await token(page)).toBe("tok-other");
 });
 
@@ -542,6 +550,66 @@ test("K317-UI-019 ログイン中に next 無しで /login を開く：入らせ
   await page.goto(`${local(baseURL)}/login`);
   await page.waitForURL((u) => u.pathname === "/");
   expect(await token(page)).toBe("tok-other");
+});
+
+test("K317-UI-027 別のアカウントでログイン中に入る：新しいアカウントで入れたら、前のログインを契約の口 POST /api/v1/auth/sign-out（前の印 Bearer tok-other つき）で 1 回閉じ、印は新しい tok-k317 に替わって行き先へ。入るのに失敗したら前のログインは閉じない（代表の答え ⑤）", async ({
+  page,
+  baseURL,
+}) => {
+  const m = await mockAuth(page);
+  const order: string[] = [];
+  const outs: string[] = [];
+  page.on("request", (r) => {
+    const p = new URL(r.url()).pathname;
+    if (r.method() === "POST" && (p === "/api/v1/auth/sign-in" || p === "/api/v1/auth/sign-out")) order.push(p);
+  });
+  await signedIn(page, "kimura@engine-base.example");
+  await page.route(/\/api\/v1\/auth\/sign-out$/, async (route, req) => {
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS, body: "" });
+    outs.push(req.headers()["authorization"] ?? "");
+    await route.fulfill({
+      status: 201,
+      headers: CORS,
+      contentType: "application/json",
+      body: JSON.stringify({ data: {} }),
+    });
+  });
+  await open(page, local(baseURL), 1440, `?next=${encodeURIComponent(NEXT)}`);
+  m.on.signIn = () =>
+    fail(401, "E-AUTH-001", "メールアドレスかパスワードが違います。あと 4 回で 15 分ロックします", { remaining: 4 });
+  await mail(page).fill(EMAIL);
+  await pass(page).fill("wrong-password-000");
+  await page.locator(BOX).getByRole("button", { name: "次へ", exact: true }).click();
+  await expect(page.locator(BOX).getByRole("alert")).toBeVisible();
+  expect(outs, "失敗では前のログインを閉じない").toEqual([]);
+  expect(await token(page)).toBe("tok-other");
+  m.on.signIn = () => ({
+    status: 201,
+    body: { data: { token: "tok-k317", two_factor: false, two_factor_cookie: null } },
+  });
+  await pass(page).fill(PASSWORD);
+  await page.locator(BOX).getByRole("button", { name: "次へ", exact: true }).click();
+  await page.waitForURL((u) => u.pathname === NEXT);
+  expect(outs).toEqual(["Bearer tok-other"]);
+  expect(order.lastIndexOf("/api/v1/auth/sign-in")).toBeLessThan(order.indexOf("/api/v1/auth/sign-out"));
+  expect(await token(page)).toBe("tok-k317");
+});
+
+test("K317-UI-028 ほかに管理者がいない（答えが no_admin: true）：淡い紺の箱に「頼んだことを記録しました。ほかに管理者がいないので、運営が本人を確かめて戻します。困ったときから運営に連絡してください」・カードは押せない（代表の答え ⑥ answer=75dc21e85b2e）", async ({
+  page,
+  baseURL,
+}) => {
+  const m = await mockAuth(page, { twoFactor: true });
+  m.on.recover = () => ({ status: 201, body: { data: { already: false, no_admin: true } } });
+  await open(page, local(baseURL));
+  await passwordToCode(page);
+  await page.locator(BOX).getByRole("button", { name: "端末をなくした" }).click();
+  const ask = recoverCard(page, "ワークスペースの管理者に再設定を頼む");
+  await ask.click();
+  await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveText(new RegExp(MSG.noAdmin));
+  await expect(ask.locator("button, a").first()).toBeDisabled();
+  await ask.click({ force: true });
+  expect(m.recovers).toHaveLength(1);
 });
 
 /** チケットの一覧（外枠つき）を開き、ログアウトの口を差し替える（list-mock の上に足す。後から足した道が先に当たる） */
@@ -779,6 +847,7 @@ const STATES: [string, Drive][] = [
   ],
   ["login-recover-ready", toRecover()],
   ["login-recover-sent", toRecover({ status: 201, body: { data: { already: false } } })],
+  ["login-recover-no-admin", toRecover({ status: 201, body: { data: { already: false, no_admin: true } } })],
   ["login-recover-failed", toRecover(fail(502, "E-PAGE-003", "送れませんでした"))],
   [
     "login-other-account",

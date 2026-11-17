@@ -168,6 +168,15 @@ describe("K-302 確認のコードで入る：バックアップコード・入�
     }
   });
 
+  it("K302-API-022 バックアップコードは小文字と数字だけで作る（xxxxx-xxxxx）。大文字で打っても小文字にそろえて通る（代表の答え answer=6bdcb125e8f7）", async () => {
+    const u = await h.makeUser("backupcase", { twoFactor: true });
+    expect(u.backupCodes).toHaveLength(10);
+    for (const c of u.backupCodes!) expect(c, "小文字と数字だけ").toMatch(/^[a-z0-9]{5}-[a-z0-9]{5}$/);
+    const r = await h.verifyCode({ pending: await pendingOf(h, u), backup_code: u.backupCodes![0]!.toUpperCase() });
+    expect(r.status, await r.clone().text()).toBe(201);
+    expect((await h.json(r)).data!["backup_codes_left"]).toBe(9);
+  });
+
   it("K302-API-011 6 けたの全角・間の空白・ハイフン（123 456・１２３４５６・123-456）：NFKC と空白・ハイフンの除きでそろえてから比べて通る", async () => {
     // 同じ 30 秒の使い回しの守り（K302-API-014）に当たらないよう、書きゆれ 1 つにつき 1 人（それぞれ別の鍵）で確かめる
     const forms = [

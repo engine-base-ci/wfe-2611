@@ -279,6 +279,7 @@ describe("K-313 再設定のメールを頼む：登録の状態 × 頼み方", 
     const e = email("norm");
     await registered("norm");
     const wide = e.toUpperCase().replace("@", "＠").replace(/\./g, "．");
+    // eslint-disable-next-line no-irregular-whitespace -- 全角の空白を意図して入れる
     const r = await forgot({ email: `　 ${wide.slice(0, 4)} ${wide.slice(4)}\t` });
     expect(r.status).toBe(201);
     await resetWorkIdle();

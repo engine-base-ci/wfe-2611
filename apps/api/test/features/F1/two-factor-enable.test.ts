@@ -16,6 +16,9 @@
 //     コードの形：空・5 けた・7 けた・数字でない → 422・欄 code。全角の数字と間の空白は直して比べる
 //     違う → 422・E-AUTH-004（1 つ前の 30 秒のコードまでは通す）。始めていない → 409・CONFLICT。もう付いた後 → 409（コードは返さない）
 //     付いたら security_events に two_factor_enabled・その人の生きているセッションの印 mfa_pending を全部下ろす
+//     バックアップコードは小文字の英字と数字だけで作る（代表の答え ⑭ answer=6bdcb125e8f7。入れる側で小文字にそろえるのは K-302）
+//   パスワードの無い人（パスキーだけ・代表の答え ② answer=9177d9dbe0d9）が始める → 409・E-AUTH-020「2 段階認証を付けるには、先にパスワードを決めてください」
+//     （決める口は K-312 の setMyPassword。決めた後なら始められる）
 //   バックアップコードを引けなければ付けない（先に引いてから確かめる）→ 503・E-PAGE-003
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createHmac } from "node:crypto";
@@ -49,6 +52,8 @@ const WEB_UA =
 const ALREADY = "E-AUTH-017";
 const MSG_ALREADY = "2 段階認証はもう付いています";
 const WRONG_CODE = "E-AUTH-004";
+const NEED_PASSWORD = "E-AUTH-020"; // 番号は仮（取り込む時点の次の空き）
+const MSG_NEED_PASSWORD = "2 段階認証を付けるには、先にパスワードを決めてください";
 const MSG_WRONG_CODE = "コードが違います。認証アプリの時刻が合っているか確かめてください";
 
 type Seams = BootOptions & { mail: MailLike; outboundFetch: typeof fetch };
@@ -485,5 +490,39 @@ describe("K-311 守り", () => {
     const r = await confirm(t, "000000");
     expect(r.status).toBe(429);
     expect((await json(r))["retry_after_sec"]).toBe(60);
+  });
+});
+
+describe("K-311 代表の答え（⑭ バックアップコードの字・② パスワードの無い人）", () => {
+  it("K311-API-021 バックアップコード 10 個は、どれも小文字の英字と数字だけ（大文字・記号を含まない）", async () => {
+    const p = await person("lower");
+    const t = await login(p);
+    await stepUp(t);
+    const s = await start(t);
+    const r = await confirm(t, totp(s.secret));
+    expect(r.status, await r.clone().text()).toBe(201);
+    const codes = ((await json(r)).data as Confirmed).backup_codes;
+    expect(codes).toHaveLength(10);
+    for (const c of codes) expect(c, c).toMatch(/^[a-z0-9]{8,}$/);
+  });
+
+  it(`K311-API-022 パスワードの無い人（パスキーだけ）× 始める：409・${NEED_PASSWORD}「${MSG_NEED_PASSWORD}」。鍵を作らない`, async () => {
+    const p = await person("no-password");
+    const t = await login(p);
+    await admin.query(
+      `insert into kaname_auth.passkey (id, name, "publicKey", "userId", "credentialID", counter, "deviceType", "backedUp", transports, "createdAt")
+       values (gen_random_uuid()::text, 'この Mac', 'pk', $1, gen_random_uuid()::text, 0, 'multiDevice', true, 'internal', now())`,
+      [p.userId],
+    );
+    await admin.query(`delete from kaname_auth.account where "userId" = $1 and "providerId" = 'credential'`, [
+      p.userId,
+    ]);
+    const r = await req("POST", START, { password: "" }, { headers: bearer(t) });
+    expect(r.status).toBe(409);
+    const j = await json(r);
+    expect(j["code"]).toBe(NEED_PASSWORD);
+    expect(j["message"]).toBe(MSG_NEED_PASSWORD);
+    expect(await factorRow(p.userId)).toHaveLength(0);
+    await admin.query('delete from kaname_auth.passkey where "userId" = $1', [p.userId]);
   });
 });

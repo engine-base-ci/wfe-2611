@@ -8,6 +8,10 @@
 // 始めの答えの JSON の challenge_token を、確かめの要求の頭 x-passkey-challenge に入れる（carry・Cookie は使わない・D-051.2）。
 // 名前を変える・外すの試験は、部品の表（kaname_auth.passkey）に行を直に入れて作る。
 //
+// 本人確認の取り直し（K-19 の stepUp・POST /api/v1/auth/step-up）をパスキーでも通す（代表の答え ① answer=9177d9dbe0d9）:
+//   チャレンジは K-304 の始めの口（POST /api/auth/passkey/generate-authenticate-options・ログイン中の Bearer つき）の challenge_token。
+//   体 { passkey: <認証器の応答> }・頭 x-passkey-challenge → 201 { data: { step_up_at, valid_until } }。新しいセッションは作らない（今のセッションに時刻を付ける）
+//   他人のパスキー・期限切れのチャレンジ・token なし → 401・STEP_UP_FAILED（時刻は付かない）。パスワードのある人の { password } はこれまでどおり
 // 試験が決める口の形:
 //   renamePasskey（PATCH /api/v1/me/passkeys/:id・本人だけ・60 回／分／人）体 { name } → 200 { data: { id, name } }
 //     name は前後の空白を除き NFKC。1〜40 文字（D-128.141）。空・41 文字以上・制御文字は 422（欄 name）。HTML は文字のまま保存する
@@ -18,7 +22,15 @@
 //     同じ認証器をもう一度 → 409・E-AUTH-018（行は増えない）。足したら security_events に passkey_added・その人の印 mfa_pending を下ろす
 //   他の人のパスキーの id・外したパスキーの id は 404（有ることも漏らさない）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createHash, createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  generateKeyPairSync,
+  randomBytes,
+  randomUUID,
+  sign,
+  type KeyObject,
+} from "node:crypto";
 import pg from "pg";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -151,11 +163,40 @@ interface SoftKey {
   id: Buffer;
   x: Buffer;
   y: Buffer;
+  privateKey: KeyObject;
 }
 const softKey = (): SoftKey => {
-  const { publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
   const jwk = publicKey.export({ format: "jwk" }) as { x: string; y: string };
-  return { id: randomBytes(16), x: Buffer.from(jwk.x, "base64url"), y: Buffer.from(jwk.y, "base64url") };
+  return { id: randomBytes(16), x: Buffer.from(jwk.x, "base64url"), y: Buffer.from(jwk.y, "base64url"), privateKey };
+};
+/** 認証器の確かめの応答（webauthn.get・K-304 の試験と同じ形）。rpId は画面の host */
+const assertWith = (key: SoftKey, userId: string, challenge: string, rpId: string) => {
+  const cnt = Buffer.alloc(4);
+  cnt.writeUInt32BE(1);
+  const authData = Buffer.concat([createHash("sha256").update(rpId).digest(), Buffer.from([0x05]), cnt]); // UP + UV
+  const clientData = Buffer.from(
+    JSON.stringify({ type: "webauthn.get", challenge, origin: ORIGIN, crossOrigin: false }),
+  );
+  const signature = sign(
+    "sha256",
+    Buffer.concat([authData, createHash("sha256").update(clientData).digest()]),
+    key.privateKey,
+  );
+  const id = key.id.toString("base64url");
+  return {
+    id,
+    rawId: id,
+    type: "public-key",
+    response: {
+      authenticatorData: authData.toString("base64url"),
+      clientDataJSON: clientData.toString("base64url"),
+      signature: signature.toString("base64url"),
+      userHandle: Buffer.from(userId).toString("base64url"),
+    },
+    clientExtensionResults: {},
+    authenticatorAttachment: "platform",
+  };
 };
 const attest = (key: SoftKey, options: { challenge: string; rp: { id: string } }) => {
   const clientData = Buffer.from(
@@ -652,5 +693,108 @@ describe("K-309 守り", () => {
     const r = await req("PATCH", pk(id), { name: "61 回目" }, { headers: bearer(t) });
     expect(r.status).toBe(429);
     expect((await json(r))["retry_after_sec"]).toBe(60);
+  });
+});
+
+describe("K-309 本人確認の取り直しをパスキーで（stepUp・代表の答え ①）", () => {
+  const AUTH_OPTIONS = "/api/auth/passkey/generate-authenticate-options";
+  /** ログイン中に取り直しのチャレンジをもらう（K-304 の始めの口） */
+  const challengeFor = async (token: string) => {
+    const r = await req("POST", AUTH_OPTIONS, {}, { headers: bearer(token) });
+    expect(r.status, await r.clone().text()).toBe(200);
+    const j = (await r.json()) as Record<string, unknown>;
+    return {
+      challenge: String(j["challenge"]),
+      token: String(j["challenge_token"]),
+      rpId: String(j["rpId"] ?? new URL(ORIGIN).hostname),
+    };
+  };
+  const stepUpAt = async (token: string) =>
+    (
+      await admin.query<{ at: Date | null }>("select step_up_at as at from sessions where auth_session_id = $1", [
+        await authSessionId(token),
+      ])
+    ).rows[0]!.at;
+  /** パスキーだけで入る人：足す儀式でパスキーを 1 本付け、パスワードの行を消し、ログインから 16 分たったことにする */
+  const passkeyOnly = async (tag: string) => {
+    const p = await person(tag);
+    const t = await login(p);
+    const added = await addPasskey(t);
+    expect(added.finish!.status, await added.finish!.clone().text()).toBe(200);
+    await admin.query(`delete from kaname_auth.account where "userId" = $1 and "providerId" = 'credential'`, [
+      p.userId,
+    ]);
+    await ageLogin(t, 16);
+    return { p, t, key: added.key };
+  };
+
+  it("K309-API-025 パスワードの無い人 × パスキーで取り直す：201。今のセッションに step_up_at が付き、新しいセッションは作らない。続けて外すが通る", async () => {
+    const { p, t, key } = await passkeyOnly("stepup-pk");
+    const second = await insertPasskey(p.userId, "2 本目");
+    const before = await liveSessions(p.memberId);
+    const c = await challengeFor(t);
+    const r = await req(
+      "POST",
+      STEP_UP,
+      { passkey: assertWith(key, p.userId, c.challenge, c.rpId) },
+      { headers: { ...bearer(t), "x-passkey-challenge": c.token } },
+    );
+    expect(r.status, await r.clone().text()).toBe(201);
+    expect(await stepUpAt(t)).not.toBeNull();
+    expect(await liveSessions(p.memberId)).toBe(before);
+    expect((await req("DELETE", pk(second), undefined, { headers: bearer(t) })).status).toBe(200);
+  });
+
+  it("K309-API-026 他人のパスキーの応答で取り直す：401・STEP_UP_FAILED。時刻は付かない", async () => {
+    const me = await passkeyOnly("stepup-me");
+    const them = await passkeyOnly("stepup-them");
+    const c = await challengeFor(me.t);
+    const r = await req(
+      "POST",
+      STEP_UP,
+      { passkey: assertWith(them.key, them.p.userId, c.challenge, c.rpId) },
+      { headers: { ...bearer(me.t), "x-passkey-challenge": c.token } },
+    );
+    expect(r.status).toBe(401);
+    expect((await json(r))["code"]).toBe("STEP_UP_FAILED");
+    expect(await stepUpAt(me.t)).toBeNull();
+  });
+
+  it("K309-API-027 期限の過ぎたチャレンジ・challenge_token を付けない：どちらも 401・STEP_UP_FAILED。時刻は付かない", async () => {
+    const { p, t, key } = await passkeyOnly("stepup-old");
+    const c = await challengeFor(t);
+    const none = await req(
+      "POST",
+      STEP_UP,
+      { passkey: assertWith(key, p.userId, c.challenge, c.rpId) },
+      { headers: bearer(t) },
+    );
+    expect(none.status).toBe(401);
+    expect((await json(none))["code"]).toBe("STEP_UP_FAILED");
+    await admin.query(
+      "update kaname_auth.verification set \"expiresAt\" = now() - interval '1 minute' where value like '%' || $1 || '%'",
+      [c.challenge],
+    );
+    const old = await req(
+      "POST",
+      STEP_UP,
+      { passkey: assertWith(key, p.userId, c.challenge, c.rpId) },
+      { headers: { ...bearer(t), "x-passkey-challenge": c.token } },
+    );
+    expect(old.status).toBe(401);
+    expect((await json(old))["code"]).toBe("STEP_UP_FAILED");
+    expect(await stepUpAt(t)).toBeNull();
+  });
+
+  it("K309-API-028 パスワードのある人はこれまでどおり：正しいパスワードで 201（時刻が付く）、違うパスワードで 401・STEP_UP_FAILED", async () => {
+    const p = await person("stepup-pw");
+    const t = await login(p);
+    await ageLogin(t, 16);
+    const bad = await req("POST", STEP_UP, { password: "wrong-horse-battery-9" }, { headers: bearer(t) });
+    expect(bad.status).toBe(401);
+    expect((await json(bad))["code"]).toBe("STEP_UP_FAILED");
+    expect(await stepUpAt(t)).toBeNull();
+    await stepUp(t);
+    expect(await stepUpAt(t)).not.toBeNull();
   });
 });

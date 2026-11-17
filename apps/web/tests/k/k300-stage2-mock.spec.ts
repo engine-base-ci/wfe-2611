@@ -1,7 +1,7 @@
 // K-300「段 2 の部品とモックの画面を本線に入れる」の試験（実 Chrome と、ファイルと検査の道具を読む試験・実装より先に積む）。
 //   的：開発用の置き場 /dev/mock/f1（索引）と /dev/mock/f1/<状態>（1 つの状態）。本番と同じ部品（components/k/auth-parts・setting-parts・
 //   features/F1/*/views）を、決めた値で並べたモック（代表 OK 2026-11-17・07_functional/段2-F1/機能分解.md）。
-//   見ること：47 の状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・見出しが切れない・状態の持ち主が切り方の画面の葉・
+//   見ること：51 の状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・見出しが切れない・状態の持ち主が切り方の画面の葉・
 //   本番の画面（/login ほか）はまだ段 2 の部品を読まない（動きの無い部品を本番に出さない）・正本の値の検査（design_gate D1〜D8・k218）が緑。
 //   口は呼ばない（モックは値を決めて並べるだけ）。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -21,7 +21,8 @@ const WIDTHS = [375, 768, 1440] as const;
 /** 本線の名前（ticket-flow.yaml の mainline）。CI は CI_BASE を渡す */
 const BASE_REF = process.env["CI_BASE"] ?? "claude/modest-lamport-77ue02";
 
-/** 画面の葉と、その葉が本物にするモックの状態（07_functional/段2-F1/切り方.md の表のとおり・47 個） */
+/** 画面の葉と、その葉が本物にするモックの状態（mocks.tsx の受け持ちと 07_functional/段2-F1/切り方.md の表のとおり・51 個。
+ *  代表の答え 2026-11-17（聞くこと-2.md）で login-recover-no-admin・reset-done-other・sec-forced-back・sec-password-set を足した） */
 const LEAVES: Record<string, readonly string[]> = {
   "K-316": [
     "login-n",
@@ -43,6 +44,7 @@ const LEAVES: Record<string, readonly string[]> = {
     "login-recover",
     "login-recover-ready",
     "login-recover-sent",
+    "login-recover-no-admin",
     "login-recover-failed",
     "login-other-account",
     "login-status-incident",
@@ -59,7 +61,15 @@ const LEAVES: Record<string, readonly string[]> = {
     "sec-remove-last",
     "sec-stepup",
   ],
-  "K-319": ["sec-forced", "sec-totp", "sec-totp-error", "sec-backup", "sec-password-change"],
+  "K-319": [
+    "sec-forced",
+    "sec-forced-back",
+    "sec-totp",
+    "sec-totp-error",
+    "sec-backup",
+    "sec-password-change",
+    "sec-password-set",
+  ],
   "K-320": [
     "reset-ask",
     "reset-ask-error",
@@ -68,6 +78,7 @@ const LEAVES: Record<string, readonly string[]> = {
     "reset-new",
     "reset-new-error",
     "reset-done",
+    "reset-done-other",
     "reset-dead",
     "reset-invalid",
   ],
@@ -87,12 +98,15 @@ const DIALOG_STATES = [
   "sec-totp-error",
   "sec-backup",
   "sec-password-change",
+  "sec-password-set",
 ] as const;
 
-/** mocks.tsx の状態の一覧（id・画面・持ち主のチケット） */
+/** mocks.tsx の状態の一覧（id・画面・持ち主のチケット）。prettier が 1 つの状態を複数の行に折っても読む */
 function mockEntries(): { id: string; screen: string; ticket: string }[] {
   const src = readFileSync(MOCKS_SRC, "utf8");
-  return [...src.matchAll(/\{ id: "([^"]+)", screen: "([^"]+)", label: "[^"]*", ticket: "([^"]+)" \}/g)].map((m) => ({
+  return [
+    ...src.matchAll(/\{\s*id: "([^"]+)",\s*screen: "([^"]+)",\s*label: "[^"]*",\s*ticket: "([^"]+)",?\s*\}/g),
+  ].map((m) => ({
     id: m[1]!,
     screen: m[2]!,
     ticket: m[3]!,
@@ -135,9 +149,9 @@ const runPy = (args: string[]) =>
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K300-MK-001 モックの状態は 47 個で、切り方の画面の葉 6 本（K-315〜K-320）が持つ状態の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
+test("K300-MK-001 モックの状態は 51 個で、切り方の画面の葉 6 本（K-315〜K-320）が持つ状態の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
   const ids = mockEntries().map((e) => e.id);
-  expect(ids.length).toBe(47);
+  expect(ids.length).toBe(51);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
   expect([...ids].sort()).toEqual([...ALL].sort());
 });
@@ -165,13 +179,19 @@ test("K300-MK-004 本番の画面の入れ物（/login・/password-reset・/mfa-
   }
 });
 
-test("K300-MK-005 写しを撮る台本（mock-shots.mjs）は mocks.tsx の状態を全部、幅 375・768・1440 で撮る", () => {
+test("K300-MK-005 写しを撮る台本（mock-shots.mjs）は mocks.tsx の状態を全部（51 個・複数の行に折った状態も）、幅 375・768・1440 で撮る", () => {
   const src = readFileSync(SHOTS_SRC, "utf8");
   expect(src).toContain("app/(dev)/dev/mock/f1/mocks.tsx");
   expect(src).toMatch(/for \(const w of \[375, 768, 1440\]\)/);
-  // 台本の id の取り出し方で mocks.tsx から読むと 47 個
-  const ids = [...readFileSync(MOCKS_SRC, "utf8").matchAll(/\{ id: "([^"]+)", screen/g)].map((m) => m[1]);
-  expect(ids.length).toBe(47);
+  // 台本の中の id の取り出し方（matchAll の正規表現）をそのまま mocks.tsx に当てると、mocks.tsx の状態と同じ 51 個になる
+  const lit = src.match(/matchAll\((\/.+\/[a-z]*)\)/)?.[1];
+  expect(lit, "台本に matchAll の正規表現が無い").toBeTruthy();
+  const body = lit!.slice(1, lit!.lastIndexOf("/"));
+  const flags = lit!.slice(lit!.lastIndexOf("/") + 1);
+  const ids = [
+    ...readFileSync(MOCKS_SRC, "utf8").matchAll(new RegExp(body, flags.includes("g") ? flags : `${flags}g`)),
+  ].map((m) => m[1]);
+  expect([...ids].sort()).toEqual([...ALL].sort());
 });
 
 // ---- 正本の値の検査（CI の static の段と同じ命令） ----
@@ -255,7 +275,7 @@ test("K300-DS-005 design-gate.json の component_selectors に段 2 の 17 部�
 
 // ---- 実ブラウザ：全部の状態が描ける ----
 
-test("K300-UI-001 索引 /dev/mock/f1：4 つの画面（login・password-reset・mfa-setup・help）の見出しと 47 のリンクが出て、各リンクの先は /dev/mock/f1/<状態>", async ({
+test("K300-UI-001 索引 /dev/mock/f1：4 つの画面（login・password-reset・mfa-setup・help）の見出しと 51 のリンクが出て、各リンクの先は /dev/mock/f1/<状態>", async ({
   page,
 }) => {
   await guard(page);
@@ -266,12 +286,12 @@ test("K300-UI-001 索引 /dev/mock/f1：4 つの画面（login・password-reset�
   expect([...hrefs].sort()).toEqual(ALL.map((id) => `/dev/mock/f1/${id}`).sort());
 });
 
-for (const [n, w] of [
-  ["002", 375],
-  ["003", 768],
-  ["004", 1440],
+for (const [row, w] of [
+  ["K300-UI-002", 375],
+  ["K300-UI-003", 768],
+  ["K300-UI-004", 1440],
 ] as const) {
-  test(`K300-UI-${n} 幅 ${w}：47 の状態が全部開け（200）、「この状態はありません」が出ず、h1 が 1 つ以上・横のはみ出し 0`, async ({
+  test(`${row} 幅 ${w}：51 の状態が全部開け（200）、「この状態はありません」が出ず、h1 が 1 つ以上・横のはみ出し 0`, async ({
     page,
   }) => {
     test.setTimeout(600_000);
@@ -323,7 +343,7 @@ test("K300-UI-005 幅 375：どの状態も、見える h1 の 1 文字目と、
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
-test("K300-UI-006 幅 1440：47 の状態を開いても、ページのエラー（pageerror）と描き直しの食い違い（hydration）の知らせが 0", async ({
+test("K300-UI-006 幅 1440：51 の状態を開いても、ページのエラー（pageerror）と描き直しの食い違い（hydration）の知らせが 0", async ({
   page,
 }) => {
   test.setTimeout(300_000);
@@ -337,7 +357,7 @@ test("K300-UI-006 幅 1440：47 の状態を開いても、ページのエラー
   expect(errs, errs.join("\n")).toEqual([]);
 });
 
-test("K300-UI-007 安全の設定：ふだんの状態（sec-passkey など）は外枠の中（.k-shell と第 2 ナビ）、登録の直後（sec-forced）は外枠なしの入口の枠（[data-part=auth-box]・聞くこと 3 の答え (a)）", async ({
+test("K300-UI-007 安全の設定：ふだんの状態（sec-passkey など）は外枠の中（.k-shell と第 2 ナビ）、登録の直後（sec-forced・sec-forced-back）は外枠なしの入口の枠（[data-part=auth-box]・聞くこと 3 の答え (a)）", async ({
   page,
 }) => {
   await guard(page);
@@ -346,12 +366,14 @@ test("K300-UI-007 安全の設定：ふだんの状態（sec-passkey など）�
     await expect(page.locator(".k-shell"), id).toHaveCount(1);
     await expect(page.locator('[data-part="auth-box"]'), id).toHaveCount(0);
   }
-  await openState(page, "sec-forced", 1440);
-  await expect(page.locator(".k-shell")).toHaveCount(0);
-  await expect(page.locator('[data-part="auth-box"]')).toHaveCount(1);
+  for (const id of ["sec-forced", "sec-forced-back"]) {
+    await openState(page, id, 1440);
+    await expect(page.locator(".k-shell"), id).toHaveCount(0);
+    await expect(page.locator('[data-part="auth-box"]'), id).toHaveCount(1);
+  }
 });
 
-test("K300-UI-008 小窓の状態（10 個）：開いた小窓は role=dialog か alertdialog で、読み上げの名前（題）がある。Esc で閉じる道がある小窓は aria-modal", async ({
+test("K300-UI-008 小窓の状態（11 個）：開いた小窓は role=dialog か alertdialog で、読み上げの名前（題）がある。Esc で閉じる道がある小窓は aria-modal", async ({
   page,
 }) => {
   await guard(page);

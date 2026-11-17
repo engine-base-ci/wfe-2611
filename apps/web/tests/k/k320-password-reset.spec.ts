@@ -9,8 +9,9 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test, type Browser, type Page, type Request, type Route } from "@playwright/test";
+import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import { api, pwToggle } from "../_lib/api";
+import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const ERRORS = JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
@@ -21,13 +22,11 @@ const msg = (id: string) => {
   if (!e) throw new Error(`errors.json に ${id} が無い`);
   return e.message;
 };
-const BOX = '[data-part="auth-box"]';
 const ROOT_SEL = '[data-auth="reset"]';
 const EMAIL = "takamoto@engine-base.example"; // モックと同じメール（写しを比べるため）
 const TOKEN = "rp_k320_0123456789abcdefghijklmnopqrstuv";
 const NEW_PW = "brand-new-password-320";
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
-const SHOT_WIDTHS = [375, 768, 1440] as const;
 const SENT_TEXT = (e: string) => `登録されていれば、${e} に作り直しのリンクを送りました`;
 const DEAD_TEXT = "このリンクはもう使えません。もう一度、再設定メールを送ってください";
 const INVALID_TEXT = "リンクが正しくありません";
@@ -127,6 +126,7 @@ test("K320-UI-003 正しいメール（前後の全角の空白つき）で送�
   const m = await mockApi(page);
   await page.clock.install();
   await openAsk(page);
+  // eslint-disable-next-line no-irregular-whitespace -- 全角の空白を意図して入れる
   await emailField(page).fill(`　${EMAIL} `);
   await sendBtn(page).click();
   await expect(root(page)).toHaveAttribute("data-state", "s");
@@ -426,62 +426,7 @@ test("K320-UI-023 部品の道を閉じた（本物の口）：POST /api/auth/re
   expect((await api("/api/auth/reset-password/x")).status).toBe(404);
 });
 
-// ---- モックの写しと本番の写し ----
-type Val = Record<string, string | number | null>;
-/** 箱の中の要素の並び・字・位置と大きさ・字の大きさと太さ・色・地・線・角丸 */
-const boxValues = (page: Page): Promise<Val[]> =>
-  page
-    .locator(BOX)
-    .first()
-    .evaluate((box) => {
-      const r0 = box.getBoundingClientRect();
-      const out: Record<string, string | number | null>[] = [];
-      for (const el of [box, ...Array.from(box.querySelectorAll("*"))]) {
-        const cs = getComputedStyle(el);
-        const r = el.getBoundingClientRect();
-        if ((r.width === 0 && r.height === 0) || cs.display === "none" || cs.visibility === "hidden") continue;
-        const own = Array.from(el.childNodes)
-          .filter((n) => n.nodeType === Node.TEXT_NODE)
-          .map((n) => n.textContent ?? "")
-          .join("")
-          .replace(/\s+/g, " ")
-          .trim();
-        out.push({
-          tag: el.tagName.toLowerCase(),
-          text: own,
-          x: r.left - r0.left,
-          y: r.top - r0.top,
-          w: r.width,
-          h: r.height,
-          boxX: el === box ? r.left : null,
-          fs: cs.fontSize,
-          fw: cs.fontWeight,
-          color: cs.color,
-          bg: cs.backgroundColor,
-          line: cs.borderTopColor,
-          radius: cs.borderTopLeftRadius,
-        });
-      }
-      return out;
-    });
-const NUM = new Set(["x", "y", "w", "h", "boxX"]);
-const diffVals = (mock: Val[], prod: Val[]): string[] => {
-  const out: string[] = [];
-  if (mock.length !== prod.length) out.push(`要素の数 モック ${mock.length} ／ 本番 ${prod.length}`);
-  mock.forEach((a, i) => {
-    const b = prod[i];
-    if (!b) return;
-    for (const k of Object.keys(a)) {
-      const va = a[k];
-      const vb = b[k];
-      const same = NUM.has(k) && typeof va === "number" && typeof vb === "number" ? Math.abs(va - vb) <= 2 : va === vb;
-      if (!same)
-        out.push(`${i} ${String(a["tag"])}「${String(a["text"])}」 ${k}: モック ${String(va)} ／ 本番 ${String(vb)}`);
-    }
-  });
-  return out;
-};
-
+// ---- モックの写しと本番の写し（共通の道具 stage2-match.ts の matchMock・写しは test-results/stage2-match/ に残る） ----
 /** 本番の画面をモックの状態にする */
 const PROD: Record<string, (page: Page) => Promise<void>> = {
   "reset-ask": async (page) => {
@@ -558,37 +503,17 @@ const PROD: Record<string, (page: Page) => Promise<void>> = {
   },
 };
 
-const shotOf = async (browser: Browser, w: number, go: (page: Page) => Promise<void>) => {
-  const page = await browser.newPage({ viewport: { width: w, height: 900 }, colorScheme: "light" });
-  await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
-  await go(page);
-  await page.locator(BOX).first().waitFor({ state: "visible" });
-  await page.evaluate(() => document.fonts.ready);
-  await page.mouse.move(0, 0);
-  const vals = await boxValues(page);
-  const png = await page.locator(BOX).first().screenshot({ animations: "disabled", caret: "hide" });
-  await page.close();
-  return { vals, png };
-};
-
 for (const id of Object.keys(PROD)) {
-  for (const w of SHOT_WIDTHS) {
-    test(`K320-UI-024 ${id} 幅 ${w}：モックの写しと本番の写しの箱の中が同じ（並び・字・位置と大きさ ±2px・字の大きさと太さ・色・地・線・角丸）`, async ({
+  for (const w of MATCH_WIDTHS) {
+    test(`K320-UI-024 ${id} 幅 ${w}：本番の値（箱・見出し・文・知らせ・欄・ボタン）と読み込んだ書体がモックと同じ（共通の道具 stage2-match.ts・px は ±2）`, async ({
       browser,
-    }, info) => {
-      const mock = await shotOf(browser, w, async (page) => {
-        await page.goto(`/dev/mock/f1/${id}`);
-        await expect(page.locator(`[data-mock="${id}"]`)).toBeVisible();
-      });
-      const prod = await shotOf(browser, w, PROD[id]!);
-      await info.attach(`${id}-${w}-mock.png`, { body: mock.png, contentType: "image/png" });
-      await info.attach(`${id}-${w}-prod.png`, { body: prod.png, contentType: "image/png" });
-      expect(mock.vals.length, "モックの箱に要素がある").toBeGreaterThan(3);
-      expect(diffVals(mock.vals, prod.vals)).toEqual([]);
+    }) => {
+      const { rows, bad } = await matchMock(browser, id, w, PROD[id]!, { blur: true });
+      expect(rows.length, "比べた行がある").toBeGreaterThan(3);
+      expect(bad).toEqual([]);
     });
   }
 }
-
 test("K320-UI-025 幅 320・375・768・1024・1440（ask・sent・new・done・dead）：横溢れ 0・見出しの 1 文字目が画面の中", async ({
   browser,
 }) => {

@@ -1,7 +1,8 @@
-// K-319「ログインと安全の画面を口につなぐ：2 段階認証を付ける・バックアップコード・パスワードを変える・登録の直後の付けるまで進めない」の画面の試験（実 Chrome・実装より先に積む）。
-//   正のモック：/dev/mock/f1/sec-forced（入口の枠）・sec-totp・sec-totp-error・sec-backup・sec-password-change（外枠の中の小窓）。部品は features/F1/security/views.tsx。
-//   口（getMySecurity・startTwoFactor・confirmTwoFactor・changePassword・stepUp・パスキーを付ける部品の口・外枠の口）は網の手前で差し替える。
-//   印の立った人のほかの口の 403 の code は K-308 が決める（ここでは MFA_REQUIRED）。2 段階を付ける途中の期限切れの code と文は K-311 が errors.json に足す。
+// K-319「ログインと安全の画面を口につなぐ：2 段階認証を付ける・バックアップコード・パスワードを変える／決める・登録の直後の付けるまで進めない」の画面の試験（実 Chrome・実装より先に積む）。
+//   正のモック：/dev/mock/f1/sec-forced・sec-forced-back（入口の枠）・sec-totp・sec-totp-error・sec-backup・sec-password-change・sec-password-set（外枠の中の小窓）。部品は features/F1/security/views.tsx。
+//   口（getMySecurity・startTwoFactor（体 { password }）・confirmTwoFactor・changePassword・パスワードを決める口・stepUp・signOut・パスキーを付ける部品の口・外枠の口）は網の手前で差し替える。
+//   パスワードを決める口は K-312 の setMyPassword（POST /api/v1/me/password・体 { new_password }）。印の立った人のほかの口の 403 の code は K-321 が決める（ここでは MFA_REQUIRED）。
+//   代表の答え：パスキーだけの人もパスワードを決めて 2 段階を付けられる（②）・付けるまで進めないにログアウト（③）・戻されたら「入り方を 1 つ足してから使い始めます」（⑮）。
 //   パスキーは CDP の仮の認証器（WebAuthn は IP を RP にできないので localhost の道で開く）。本人の Bridge（127.0.0.1:38617）にも届かせない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
@@ -34,21 +35,21 @@ const NEW_PW = "new-horse-battery-22";
 const SECRET = "JBSWY3DPEHPK3PXP";
 const URI = `otpauth://totp/Kaname:takamoto?secret=${SECRET}&issuer=Kaname`;
 const CODES = [
-  "7KQM-2XPA",
-  "Q9RT-6LMV",
-  "H2DW-8NCE",
-  "P5XB-3JFU",
-  "M8ZK-1TQS",
-  "C4VN-7HRY",
-  "W6GE-9PLD",
-  "T3JA-5BXK",
-  "R1UF-4MWZ",
-  "E7LC-2YQN",
+  "7kqm-2xpa",
+  "q9rt-6lmv",
+  "h2dw-8nce",
+  "p5xb-3jfu",
+  "m8zk-1tqs",
+  "c4vn-7hry",
+  "w6ge-9pld",
+  "t3ja-5bxk",
+  "r1uf-4mwz",
+  "e7lc-2yqn",
 ];
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
 const MOCK_WIDTHS = [375, 768, 1440] as const;
 const PK_FAIL = "パスキーを付けられませんでした。もう一度試すか、2 段階認証を使ってください";
-const EXPIRED = "時間が過ぎました。最初からやり直してください";
+const BACK = "入り方を 1 つ足してから使い始めます";
 
 test.use({ timezoneId: "UTC" });
 
@@ -59,6 +60,13 @@ interface Sec {
   backup_codes_left: number | null;
   mfa_pending: boolean;
 }
+const PK = {
+  id: "pk1",
+  name: "MacBook Pro（Touch ID）",
+  device: "laptop",
+  created_at: "2026-09-12T01:00:00Z",
+  last_used_at: null,
+};
 const PASSWORD_ONLY: Sec = {
   passkeys: [],
   has_password: true,
@@ -67,16 +75,25 @@ const PASSWORD_ONLY: Sec = {
   mfa_pending: false,
 };
 const PASSWORD_2FA: Sec = { ...PASSWORD_ONLY, two_factor: true, backup_codes_left: 9 };
+const PASSKEY_ONLY: Sec = {
+  passkeys: [PK],
+  has_password: false,
+  two_factor: false,
+  backup_codes_left: null,
+  mfa_pending: false,
+};
 const PENDING: Sec = { ...PASSWORD_ONLY, mfa_pending: true };
 
 type Reply = { status: number; body: unknown };
 interface Mock {
   sec: Sec;
   reads: number;
-  starts: number;
+  starts: Record<string, unknown>[];
   confirms: Record<string, unknown>[];
   passwords: Record<string, unknown>[];
+  sets: Record<string, unknown>[];
   stepUps: Record<string, unknown>[];
+  signOuts: number;
   regVerify: number;
   once: Partial<Record<"start" | "confirm" | "password", Reply>>;
   needStepUp: boolean;
@@ -86,16 +103,22 @@ const err = (status: number, code: string, message?: string): Reply => ({
   status,
   body: { error: code.toLowerCase(), code, message },
 });
+const fieldErr = (field: string, message: string): Reply => ({
+  status: 422,
+  body: { error: "validation_failed", code: "VALIDATION_ERROR", details: [{ field, message }] },
+});
 const b64 = (s: string) => Buffer.from(s).toString("base64url");
 
 async function mockApi(page: Page, sec: Sec, o: Partial<Mock> = {}): Promise<Mock> {
   const m: Mock = {
     sec: structuredClone(sec),
     reads: 0,
-    starts: 0,
+    starts: [],
     confirms: [],
     passwords: [],
+    sets: [],
     stepUps: [],
+    signOuts: 0,
     regVerify: 0,
     once: {},
     needStepUp: false,
@@ -111,27 +134,35 @@ async function mockApi(page: Page, sec: Sec, o: Partial<Mock> = {}): Promise<Moc
   await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route: Route, req: Request) => {
     const p = new URL(req.url()).pathname;
     const method = req.method();
+    const body = () => (req.postDataJSON() as Record<string, unknown>) ?? {};
     let r: Reply = err(404, "NOT_FOUND");
     if (method === "GET" && p === "/api/v1/me/security") {
       m.reads += 1;
       r = ok({ ...m.sec, two_factor_required: m.sec.has_password && m.sec.passkeys.length === 0 });
     } else if (method === "POST" && p === "/api/v1/auth/step-up") {
-      m.stepUps.push((req.postDataJSON() as Record<string, unknown>) ?? {});
+      m.stepUps.push(body());
       m.needStepUp = false;
       r = ok({ step_up_at: NOW });
+    } else if (method === "POST" && p === "/api/v1/auth/sign-out") {
+      m.signOuts += 1;
+      r = ok({ signed_out: true });
     } else if (method === "POST" && p === "/api/v1/me/two-factor/enable") {
-      m.starts += 1;
-      r = m.needStepUp
-        ? err(403, "STEP_UP_REQUIRED")
-        : (take("start") ??
-          ok({ otpauth_uri: `${URI}&n=${m.starts}`, secret_masked: null, expires_at: "2026-11-18T03:05:00Z" }));
+      m.starts.push(body());
+      r = take("start") ?? {
+        status: 201,
+        body: { data: { otpauth_uri: `${URI}&n=${m.starts.length}`, secret: SECRET } },
+      };
     } else if (method === "POST" && p === "/api/v1/me/two-factor/confirm") {
-      m.confirms.push((req.postDataJSON() as Record<string, unknown>) ?? {});
+      m.confirms.push(body());
       r = take("confirm") ?? ok({ backup_codes: CODES });
       if (r.status === 200) m.sec = { ...m.sec, two_factor: true, backup_codes_left: 10, mfa_pending: false };
     } else if (method === "PATCH" && p === "/api/v1/me/password") {
-      m.passwords.push((req.postDataJSON() as Record<string, unknown>) ?? {});
-      r = m.needStepUp ? err(403, "STEP_UP_REQUIRED") : (take("password") ?? ok({ changed: true }));
+      m.passwords.push(body());
+      r = m.needStepUp ? err(403, "STEP_UP_REQUIRED") : (take("password") ?? ok({ revoked: 2 }));
+    } else if (method === "POST" && p === "/api/v1/me/password") {
+      m.sets.push(body());
+      m.sec = { ...m.sec, has_password: true };
+      r = { status: 201, body: { data: { has_password: true } } };
     } else if (p === "/api/auth/passkey/generate-register-options") {
       r = {
         status: 200,
@@ -148,14 +179,10 @@ async function mockApi(page: Page, sec: Sec, o: Partial<Mock> = {}): Promise<Moc
       };
     } else if (p === "/api/auth/passkey/verify-registration") {
       m.regVerify += 1;
-      m.sec = {
-        ...m.sec,
-        mfa_pending: false,
-        passkeys: [{ id: "pk1", name: "Mac（Chrome）", device: "laptop", created_at: NOW, last_used_at: null }],
-      };
+      m.sec = { ...m.sec, mfa_pending: false, passkeys: [PK] };
       r = { status: 200, body: { id: "pk1" } };
     } else if (m.sec.mfa_pending) {
-      // 印の立った人は、自分の安全の設定・取り直し・ログアウトのほかの口が 403（K-308）
+      // 印の立った人は、自分の安全の設定・取り直し・ログアウトのほかの口が 403（入口の止めは K-321）
       r = err(403, "MFA_REQUIRED");
     } else if (p === "/api/auth-ext/me" || p === "/api/v1/me")
       r = ok({
@@ -208,10 +235,21 @@ const row = (page: Page, text: string) => page.locator(`${SEC} .k-set-row`, { ha
 const totpDialog = (page: Page) => page.getByRole("dialog", { name: "2 段階認証を付ける" });
 const backupDialog = (page: Page) => page.getByRole("dialog", { name: "バックアップコード" });
 const pwDialog = (page: Page) => page.getByRole("dialog", { name: "パスワードを変える" });
+const setDialog = (page: Page) => page.getByRole("dialog", { name: "パスワードを決める" });
+const checkDialog = (page: Page) => page.getByRole("dialog", { name: "本人か確かめます" });
 const box = (page: Page, i: number) => page.getByLabel(`確認のコード ${i} けた目`);
-async function startTotp(page: Page) {
+const choice = (page: Page, text: string) => page.locator(`${BOX} .k-auth-choice`, { hasText: text });
+
+/** 2 段階の「付ける」→ 本人確認のパスワード → QR まで */
+async function startTotp(page: Page, password = PW) {
   await row(page, "認証アプリ").getByRole("button", { name: "付ける", exact: true }).click();
+  await confirmWith(page, password);
   await expect(totpDialog(page)).toBeVisible();
+}
+async function confirmWith(page: Page, password = PW) {
+  await expect(checkDialog(page)).toContainText("2 段階認証を付ける前に、本人か確かめます");
+  await checkDialog(page).getByLabel("パスワード", { exact: true }).fill(password);
+  await checkDialog(page).getByRole("button", { name: "確かめる" }).click();
 }
 async function typeCode(page: Page, code: string) {
   await box(page, 1).click();
@@ -251,6 +289,7 @@ const FORCED_PAIRS: FidelityPair[] = [
     ["width", "x", "y", "background-color", "border-radius", "font-size", "texts"],
     BOX,
   ),
+  same("ログアウト", `${BOX} .k-auth-alt button`, [...T, "texts"], BOX),
   {
     name: "足元",
     role: "足元",
@@ -331,13 +370,13 @@ async function freshPage(browser: Browser): Promise<Page> {
 
 // ---------------------------------------------------------------- 2 段階認証を付ける
 
-test("K319-UI-001 パスワードだけの人が「付ける」：口が 1 回・小窓の題・本人確認が済み・QR の絵・鍵の字は 4 字ずつ・最初の枠に焦点", async ({
+test("K319-UI-001 パスワードのある人が「付ける」→ 本人確認のパスワード：startTwoFactor が 1 回（{ password }）・小窓の題・本人確認が済み・QR・鍵の字は 4 字ずつ・最初の枠に焦点", async ({
   page,
 }) => {
   const m = await mockApi(page, PASSWORD_ONLY);
   await openList(page);
   await startTotp(page);
-  expect(m.starts).toBe(1);
+  expect(m.starts).toEqual([{ password: PW }]);
   const d = totpDialog(page);
   await expect(d.locator(".k-set-step-title").first()).toHaveText("本人確認");
   await expect(d.locator('.k-set-step-dot[data-state="done"]').first()).toBeVisible();
@@ -399,7 +438,9 @@ test("K319-UI-004 違う 6 けた（422・E-AUTH-004）：小窓の中に文・6
   await expect(totpDialog(page)).toBeVisible();
 });
 
-test("K319-UI-005 6 けた目の直後に Enter：確かめの口は 1 回・バックアップコードの小窓は 1 つ", async ({ page }) => {
+test("K319-UI-005 二度送り：6 けた目の直後に Enter でも確かめは 1 回／「変える」を 2 回続けて押しても変えるの口は 1 回", async ({
+  page,
+}) => {
   const m = await mockApi(page, PASSWORD_ONLY);
   await openList(page);
   await startTotp(page);
@@ -407,19 +448,29 @@ test("K319-UI-005 6 けた目の直後に Enter：確かめの口は 1 回・バ
   await page.keyboard.press("Enter");
   await expect(backupDialog(page)).toHaveCount(1);
   expect(m.confirms).toHaveLength(1);
+  await backupDialog(page).getByRole("button", { name: "保存したので閉じる" }).click();
+  await openPw(page);
+  await fillPw(page, PW, NEW_PW, NEW_PW);
+  await pwDialog(page).getByRole("button", { name: "変える", exact: true }).dblclick();
+  await expect(pwDialog(page)).toHaveCount(0);
+  expect(m.passwords).toHaveLength(1);
 });
 
-test("K319-UI-006 付ける途中の期限切れ：文と「QR を出し直す」・押すと付けるの口がもう 1 回・新しい QR", async ({
+test("K319-UI-006 パスワードの無い人が「付ける」：先にパスワードを決める → 本人確認は決めたパスワード → startTwoFactor 1 回 → QR", async ({
   page,
 }) => {
-  const m = await mockApi(page, PASSWORD_ONLY, { once: { confirm: err(410, "TWO_FACTOR_SETUP_EXPIRED", EXPIRED) } });
+  const m = await mockApi(page, PASSKEY_ONLY);
   await openList(page);
-  await startTotp(page);
-  await typeCode(page, "123456");
-  await expect(totpDialog(page)).toContainText(EXPIRED);
-  await totpDialog(page).getByRole("button", { name: "QR を出し直す" }).click();
-  await expect.poll(() => m.starts).toBe(2);
+  await row(page, "認証アプリ").getByRole("button", { name: "付ける", exact: true }).click();
+  await expect(setDialog(page)).toBeVisible();
+  await setDialog(page).getByLabel("新しいパスワード", { exact: true }).fill(NEW_PW);
+  await setDialog(page).getByLabel("もう一度", { exact: true }).fill(NEW_PW);
+  await setDialog(page).getByRole("button", { name: "決める", exact: true }).click();
+  await expect(setDialog(page)).toHaveCount(0);
+  expect(m.sets).toEqual([{ new_password: NEW_PW }]);
+  await confirmWith(page, NEW_PW);
   await expect(totpDialog(page).getByRole("img", { name: "認証アプリで読み取る QR" })).toBeVisible();
+  expect(m.starts).toEqual([{ password: NEW_PW }]);
 });
 
 test("K319-UI-007 別のタブで先に付けた（409・E-AUTH-017）：小窓が閉じ、知らせに文・読み直して「付けている」", async ({
@@ -429,24 +480,24 @@ test("K319-UI-007 別のタブで先に付けた（409・E-AUTH-017）：小窓�
   await openList(page);
   m.sec = { ...m.sec, two_factor: true, backup_codes_left: 10 };
   await row(page, "認証アプリ").getByRole("button", { name: "付ける", exact: true }).click();
+  await confirmWith(page);
   await expect(page.getByText(msg("E-AUTH-017")).first()).toBeVisible();
   await expect(totpDialog(page)).toHaveCount(0);
   await expect(row(page, "認証アプリ").locator(".k-set-pill")).toHaveText("付けている");
 });
 
-test("K319-UI-008 付けるが 403（取り直し）：小窓の字・stepUp の後に付けるの口がもう 1 回だけ・QR が出る", async ({
+test("K319-UI-008 本人確認で違うパスワード（422・欄 password）：欄の下に口の文・小窓は閉じない・QR は出ない", async ({
   page,
 }) => {
-  const m = await mockApi(page, PASSWORD_ONLY, { needStepUp: true });
+  const wrong = "パスワードが違います";
+  await mockApi(page, PASSWORD_ONLY, { once: { start: fieldErr("password", wrong) } });
   await openList(page);
   await row(page, "認証アプリ").getByRole("button", { name: "付ける", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "本人か確かめます" });
-  await expect(d).toContainText("2 段階認証を付ける前に、本人か確かめます");
-  await d.getByLabel("パスワード", { exact: true }).fill(PW);
-  await d.getByRole("button", { name: "確かめる" }).click();
-  await expect(totpDialog(page).getByRole("img", { name: "認証アプリで読み取る QR" })).toBeVisible();
-  expect(m.stepUps).toEqual([{ password: PW }]);
-  expect(m.starts).toBe(2);
+  await confirmWith(page, "wrong-password-000");
+  await expect(checkDialog(page)).toContainText(wrong);
+  await expect(checkDialog(page)).toBeVisible();
+  await expect(totpDialog(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/mfa-setup$/);
 });
 
 test("K319-UI-009 バックアップコードを閉じた後に再読み込み：コードは 0 個・一覧は「残り 10 個」", async ({ page }) => {
@@ -478,7 +529,7 @@ test("K319-UI-010 ダウンロード・写す・印刷：ファイル名と中�
   await startTotp(page);
   await typeCode(page, "123456");
   const d = backupDialog(page);
-  const before = { reads: m.reads, confirms: m.confirms.length, starts: m.starts };
+  const before = { reads: m.reads, confirms: m.confirms.length, starts: m.starts.length };
   const dl = page.waitForEvent("download");
   await d.getByRole("button", { name: "ダウンロード（.txt）" }).click();
   const file = await dl;
@@ -490,7 +541,7 @@ test("K319-UI-010 ダウンロード・写す・印刷：ファイル名と中�
   expect(clip.split("\n").filter(Boolean)).toEqual(CODES);
   await d.getByRole("button", { name: "印刷" }).click();
   expect(await page.evaluate(() => (window as unknown as { __prints: number }).__prints)).toBe(1);
-  expect({ reads: m.reads, confirms: m.confirms.length, starts: m.starts }).toEqual(before);
+  expect({ reads: m.reads, confirms: m.confirms.length, starts: m.starts.length }).toEqual(before);
 });
 
 test("K319-UI-011 確かめは通ったが答えにコードが無い：バックアップコードの小窓は出ず、知らせ・札は「付けている」", async ({
@@ -516,14 +567,19 @@ test("K319-UI-012 「やめる」→ もう一度「付ける」：確かめの�
   await expect(row(page, "認証アプリ").locator(".k-set-pill")).toHaveText("必須・付けていない");
   await startTotp(page);
   expect(m.confirms).toHaveLength(0);
-  expect(m.starts).toBe(2);
+  expect(m.starts).toHaveLength(2);
 });
 
-// ---------------------------------------------------------------- パスワードを変える
+// ---------------------------------------------------------------- パスワードを変える・決める
 
 async function openPw(page: Page) {
   await row(page, "使うなら 12 文字以上").getByRole("button", { name: "変える", exact: true }).click();
   await expect(pwDialog(page)).toBeVisible();
+}
+async function fillPw(page: Page, cur: string, next: string, again: string) {
+  await pwDialog(page).getByLabel("今のパスワード", { exact: true }).fill(cur);
+  await pwDialog(page).getByLabel("新しいパスワード", { exact: true }).fill(next);
+  await pwDialog(page).getByLabel("もう一度", { exact: true }).fill(again);
 }
 
 test("K319-UI-013 パスワードを変えるの 3 つの欄：既定は隠す・見る隠すで切り替わる", async ({ page }) => {
@@ -540,12 +596,6 @@ test("K319-UI-013 パスワードを変えるの 3 つの欄：既定は隠す�
     await expect(f).toHaveAttribute("type", "password");
   }
 });
-
-async function fillPw(page: Page, cur: string, next: string, again: string) {
-  await pwDialog(page).getByLabel("今のパスワード", { exact: true }).fill(cur);
-  await pwDialog(page).getByLabel("新しいパスワード", { exact: true }).fill(next);
-  await pwDialog(page).getByLabel("もう一度", { exact: true }).fill(again);
-}
 
 test("K319-UI-014 変える：口が 1 回・閉じて知らせ・この画面に残る", async ({ page }) => {
   const m = await mockApi(page, PASSWORD_2FA);
@@ -572,34 +622,23 @@ test("K319-UI-015 新しいパスワード 11 文字は E-VAL-005・2 つが違�
   expect(m.passwords).toHaveLength(0);
 });
 
-test("K319-UI-016 今のパスワードが違う（401）・漏れたパスワード（422）：口の文・小窓は閉じず値は残る", async ({
+test("K319-UI-016 今のパスワードが違う・漏れたパスワード（どちらも 422 と欄）：その欄の下に口の文・小窓は閉じず値は残る・ログインへ移らない", async ({
   page,
 }) => {
   const wrong = "今のパスワードが違います";
   const leaked = "このパスワードは漏れたことがあるので使えません";
-  await mockApi(page, PASSWORD_2FA, { once: { password: err(401, "E-AUTH-001", wrong) } });
+  const m = await mockApi(page, PASSWORD_2FA, { once: { password: fieldErr("current_password", wrong) } });
   await openList(page);
   await openPw(page);
   await fillPw(page, "wrong-password-000", NEW_PW, NEW_PW);
   await pwDialog(page).getByRole("button", { name: "変える", exact: true }).click();
   await expect(pwDialog(page)).toContainText(wrong);
   await expect(pwDialog(page).getByLabel("新しいパスワード", { exact: true })).toHaveValue(NEW_PW);
-  await page.unrouteAll({ behavior: "ignoreErrors" });
-  await mockApi(page, PASSWORD_2FA, {
-    once: {
-      password: {
-        status: 422,
-        body: {
-          error: "validation_failed",
-          code: "VALIDATION_ERROR",
-          details: [{ field: "new_password", message: leaked }],
-        },
-      },
-    },
-  });
+  m.once.password = fieldErr("new_password", leaked);
   await pwDialog(page).getByRole("button", { name: "変える", exact: true }).click();
   await expect(pwDialog(page)).toContainText(leaked);
   await expect(pwDialog(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/mfa-setup$/);
 });
 
 test("K319-UI-017 変えるが 403（取り直し）：小窓の字・stepUp の後に変えるの口がもう 1 回だけ", async ({ page }) => {
@@ -608,7 +647,7 @@ test("K319-UI-017 変えるが 403（取り直し）：小窓の字・stepUp の
   await openPw(page);
   await fillPw(page, PW, NEW_PW, NEW_PW);
   await pwDialog(page).getByRole("button", { name: "変える", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "本人か確かめます" });
+  const d = checkDialog(page);
   await expect(d).toContainText("パスワードを変える前に、本人か確かめます");
   await d.getByLabel("パスワード", { exact: true }).fill(PW);
   await d.getByLabel("確認のコード 1 けた目").fill("123456");
@@ -617,19 +656,30 @@ test("K319-UI-017 変えるが 403（取り直し）：小窓の字・stepUp の
   expect(m.passwords).toHaveLength(2);
 });
 
-test("K319-UI-018 「変える」を 2 回続けて押す：口は 1 回", async ({ page }) => {
-  const m = await mockApi(page, PASSWORD_2FA);
+test("K319-UI-018 パスワードの無い人が「決める」：今の欄が無い・決める口が 1 回・札「使っている」・ボタン「変える」・2 段階は押せる・「要りません」が無い", async ({
+  page,
+}) => {
+  const m = await mockApi(page, PASSKEY_ONLY);
   await openList(page);
-  await openPw(page);
-  await fillPw(page, PW, NEW_PW, NEW_PW);
-  await pwDialog(page).getByRole("button", { name: "変える", exact: true }).dblclick();
-  await expect(pwDialog(page)).toHaveCount(0);
-  expect(m.passwords).toHaveLength(1);
+  await expect(page.locator(SEC).getByText("要りません")).toHaveCount(0);
+  await expect(row(page, "認証アプリ").getByRole("button", { name: "付ける", exact: true })).toBeEnabled();
+  await row(page, "使うなら 12 文字以上").getByRole("button", { name: "決める", exact: true }).click();
+  const d = setDialog(page);
+  await expect(d.locator(".k-dialog-title")).toHaveText("パスワードを決める");
+  await expect(d.getByLabel("今のパスワード", { exact: true })).toHaveCount(0);
+  await d.getByLabel("新しいパスワード", { exact: true }).fill(NEW_PW);
+  await d.getByLabel("もう一度", { exact: true }).fill(NEW_PW);
+  await d.getByRole("button", { name: "決める", exact: true }).click();
+  await expect(d).toHaveCount(0);
+  expect(m.sets).toEqual([{ new_password: NEW_PW }]);
+  expect(m.passwords).toHaveLength(0);
+  await expect(row(page, "使うなら 12 文字以上").locator(".k-set-pill")).toHaveText("使っている");
+  await expect(row(page, "使うなら 12 文字以上").getByRole("button", { name: "変える", exact: true })).toBeVisible();
 });
 
 // ---------------------------------------------------------------- 付けるまで進めない
 
-test("K319-UI-019 印の立った人：外枠と第 2 ナビが無く、入口の枠に h1・札 2 つ・注・足元は困ったとき", async ({
+test("K319-UI-019 印の立った人：外枠と第 2 ナビが無く、入口の枠に h1・札 2 つ・注・ログアウト・足元は困ったとき・戻された知らせは無い", async ({
   page,
 }) => {
   await mockApi(page, PENDING);
@@ -641,19 +691,24 @@ test("K319-UI-019 印の立った人：外枠と第 2 ナビが無く、入口�
     "パスキーを付ける（おすすめ）",
     "2 段階認証を付ける",
   ]);
-  await expect(page.locator(`${BOX} .k-auth-note-box`)).toContainText("付け終わるまで、ほかの画面には進めません。");
+  await expect(page.locator(`${BOX} .k-auth-note-box`).last()).toContainText(
+    "付け終わるまで、ほかの画面には進めません。",
+  );
+  await expect(page.locator(BOX).getByRole("button", { name: "ログアウト", exact: true })).toBeVisible();
+  await expect(page.locator(BOX).getByText(BACK)).toHaveCount(0);
   const foot = page.getByRole("navigation", { name: "Kaname について" });
   expect((await foot.getByRole("link").allInnerTexts()).map((x) => x.trim())).toEqual(["困ったとき"]);
 });
 
-test("K319-UI-020 印の立った人が /tickets を開く：/mfa-setup?next=%2Ftickets へ移り、付けるまで進めない", async ({
+test("K319-UI-020 印の立った人が /tickets を開く：/mfa-setup?next=%2Ftickets&back=1 へ移り、戻された知らせが出る", async ({
   page,
 }) => {
   await mockApi(page, PENDING);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/tickets");
-  await expect(page).toHaveURL(/\/mfa-setup\?next=%2Ftickets$/);
+  await expect(page).toHaveURL(/\/mfa-setup\?next=%2Ftickets&back=1$/);
   await expect(page.locator(`${BOX} h1`)).toHaveText("入り方を 1 つ足してください");
+  await expect(page.locator(BOX).getByText(BACK)).toBeVisible();
 });
 
 test("K319-UI-021 付けるまで進めない → パスキーを付ける：確かめの口が 1 回・印が下りて /tickets へ", async ({
@@ -663,21 +718,25 @@ test("K319-UI-021 付けるまで進めない → パスキーを付ける：確
   await page.goto(localUrl("/login"));
   await authenticator(page);
   await open(page, 1440, `/mfa-setup?next=${encodeURIComponent("/tickets")}`, true);
-  await page.locator(`${BOX} .k-auth-choice`, { hasText: "パスキーを付ける" }).click();
+  await choice(page, "パスキーを付ける").click();
   await page.getByRole("dialog", { name: "パスキーを足す" }).getByRole("button", { name: "足す", exact: true }).click();
   await expect(page).toHaveURL(/\/tickets$/);
   expect(m.regVerify).toBe(1);
 });
 
-test("K319-UI-022 付けるまで進めない → 2 段階 → 6 けた → 閉じる：next へ、next が無ければ /", async ({ page }) => {
-  for (const [path, want] of [
+test("K319-UI-022 付けるまで進めない → 2 段階 → 本人確認 → 6 けた → 閉じる：next へ、next が無ければ /", async ({
+  page,
+}) => {
+  const cases: [string, RegExp][] = [
     [`/mfa-setup?next=${encodeURIComponent("/tickets")}`, /\/tickets$/],
     ["/mfa-setup", /\/$/],
-  ] as const) {
+  ];
+  for (const [path, want] of cases) {
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await mockApi(page, PENDING);
     await open(page, 1440, path);
-    await page.locator(`${BOX} .k-auth-choice`, { hasText: "2 段階認証を付ける" }).click();
+    await choice(page, "2 段階認証を付ける").click();
+    await confirmWith(page);
     await expect(totpDialog(page)).toBeVisible();
     await typeCode(page, "123456");
     await backupDialog(page).getByRole("button", { name: "保存したので閉じる" }).click();
@@ -685,38 +744,51 @@ test("K319-UI-022 付けるまで進めない → 2 段階 → 6 けた → 閉�
   }
 });
 
-test("K319-UI-023 付けるまで進めないでパスキーの端末がやめた：付けられなかった文・留まる", async ({ page }) => {
+test("K319-UI-023 付けるまで進めない × 端末がやめた／パスキーに対応していないブラウザ", async ({ page, browser }) => {
   const m = await mockApi(page, PENDING);
   await page.goto(localUrl("/login"));
   await authenticator(page, false);
   await open(page, 1440, "/mfa-setup", true);
-  await page.locator(`${BOX} .k-auth-choice`, { hasText: "パスキーを付ける" }).click();
+  await choice(page, "パスキーを付ける").click();
   await page.getByRole("dialog", { name: "パスキーを足す" }).getByRole("button", { name: "足す", exact: true }).click();
   await expect(page.getByText(PK_FAIL).first()).toBeVisible();
   await expect(page).toHaveURL(/\/mfa-setup/);
   expect(m.regVerify).toBe(0);
-});
 
-test("K319-UI-024 付けるまで進めない × パスキーに対応していないブラウザ：パスキーの札は押せず字が出る・2 段階は押せる", async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
+  const p = await freshPage(browser);
+  await p.addInitScript(() => {
     // @ts-expect-error 試験のために WebAuthn を消す
     delete window.PublicKeyCredential;
   });
-  await mockApi(page, PENDING);
-  await open(page);
-  const pk = page.locator(`${BOX} .k-auth-choice`, { hasText: "パスキーを付ける" });
+  await mockApi(p, PENDING);
+  await open(p);
+  const pk = choice(p, "パスキーを付ける");
   await expect(pk).toContainText("このブラウザはパスキーに対応していません。2 段階認証を使ってください");
   await expect(pk).toHaveAttribute("aria-disabled", "true");
-  await page.locator(`${BOX} .k-auth-choice`, { hasText: "2 段階認証を付ける" }).click();
-  await expect(totpDialog(page)).toBeVisible();
+  await choice(p, "2 段階認証を付ける").click();
+  await expect(checkDialog(p)).toBeVisible();
+  await p.context().close();
+});
+
+test("K319-UI-024 付けるまで進めないの「ログアウト」：signOut が 1 回・/login へ・ほかの口は呼ばない", async ({
+  page,
+}) => {
+  const m = await mockApi(page, PENDING);
+  await open(page);
+  await expect(page.locator(`${BOX} h1`)).toHaveText("入り方を 1 つ足してください");
+  const reads = m.reads;
+  await page.locator(BOX).getByRole("button", { name: "ログアウト", exact: true }).click();
+  await expect(page).toHaveURL(/\/login(\?|$)/);
+  expect(m.signOuts).toBe(1);
+  expect(m.reads).toBe(reads);
+  expect(m.starts).toHaveLength(0);
 });
 
 test("K319-UI-025 付けるまで進めない × next が外の道：付け終わっても外へ出ず / へ", async ({ page }) => {
   await mockApi(page, PENDING);
   await open(page, 1440, `/mfa-setup?next=${encodeURIComponent("https://evil.example/x")}`);
-  await page.locator(`${BOX} .k-auth-choice`, { hasText: "2 段階認証を付ける" }).click();
+  await choice(page, "2 段階認証を付ける").click();
+  await confirmWith(page);
   await typeCode(page, "123456");
   await backupDialog(page).getByRole("button", { name: "保存したので閉じる" }).click();
   await expect(page).toHaveURL(/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/$/);
@@ -727,29 +799,43 @@ test("K319-UI-026 付けるまで進めないの途中でログインが切れ�
 }) => {
   const m = await mockApi(page, PENDING, { once: { start: err(401, "UNAUTHENTICATED") } });
   await open(page);
-  await page.locator(`${BOX} .k-auth-choice`, { hasText: "2 段階認証を付ける" }).click();
+  await choice(page, "2 段階認証を付ける").click();
+  await confirmWith(page);
   await expect(page).toHaveURL(/\/login\?next=%2Fmfa-setup/);
   await open(page);
   await expect(page.locator(`${BOX} h1`)).toHaveText("入り方を 1 つ足してください");
-  await page.locator(`${BOX} .k-auth-choice`, { hasText: "2 段階認証を付ける" }).click();
+  await choice(page, "2 段階認証を付ける").click();
+  await confirmWith(page);
   await expect(totpDialog(page).getByRole("img", { name: "認証アプリで読み取る QR" })).toBeVisible();
-  expect(m.starts).toBe(2);
+  expect(m.starts).toHaveLength(2);
 });
 
 // ---------------------------------------------------------------- モックと本番・幅
 
 for (const width of MOCK_WIDTHS) {
-  test(`K319-UI-027 モックと本番の付けるまで進めない（sec-forced・幅 ${width}）：組の値が全部同じ`, async ({
-    page,
+  test(`K319-UI-027 モックと本番の付けるまで進めない（sec-forced・sec-forced-back・幅 ${width}）：組の値が全部同じ`, async ({
+    browser,
   }) => {
-    await mockApi(page, PENDING);
-    await sameAsMock(page, "sec-forced", width, FORCED_PAIRS, async () => {
-      await open(page, width);
-      await expect(page.locator(`${BOX} h1`)).toHaveText("入り方を 1 つ足してください");
-    });
+    const cases: [string, string][] = [
+      ["sec-forced", "/mfa-setup"],
+      ["sec-forced-back", `/mfa-setup?next=${encodeURIComponent("/tickets")}&back=1`],
+    ];
+    for (const [id, path] of cases) {
+      const p = await freshPage(browser);
+      await mockApi(p, PENDING);
+      const pairs: FidelityPair[] = [
+        ...FORCED_PAIRS,
+        same("知らせ", `${BOX} h1 + .k-auth-note-box`, ["width", "x", "y", "texts"], BOX),
+      ];
+      await sameAsMock(p, id, width, pairs, async () => {
+        await open(p, width, path);
+        await expect(p.locator(`${BOX} h1`)).toHaveText("入り方を 1 つ足してください");
+      });
+      await p.context().close();
+    }
   });
 
-  test(`K319-UI-028 モックと本番の小窓（sec-totp・sec-totp-error・sec-backup・sec-password-change・幅 ${width}）：組の値が全部同じ`, async ({
+  test(`K319-UI-028 モックと本番の小窓（sec-totp・sec-totp-error・sec-backup・sec-password-change・sec-password-set・幅 ${width}）：組の値が全部同じ`, async ({
     browser,
   }) => {
     // QR の中身・鍵の字・コードの字は見本と違うので比べない（DIALOG_PAIRS の QR の箱・鍵の字の箱・コードは texts を持たない。形と並びを比べる）
@@ -785,6 +871,12 @@ for (const width of MOCK_WIDTHS) {
         },
       ],
       ["sec-password-change", PASSWORD_2FA, {}, (p) => openPw(p)],
+      [
+        "sec-password-set",
+        PASSKEY_ONLY,
+        {},
+        (p) => row(p, "使うなら 12 文字以上").getByRole("button", { name: "決める", exact: true }).click(),
+      ],
     ];
     for (const [id, sec, o, act] of cases) {
       const p = await freshPage(browser);
@@ -814,7 +906,8 @@ test("K319-UI-029 幅 320〜1440：付けるまで進めない・2 段階・バ�
     await mockApi(page, PENDING);
     await open(page, w);
     expect(await over(), `幅 ${w} 付けるまで進めない`).toBe(0);
-    await page.locator(`${BOX} .k-auth-choice`, { hasText: "2 段階認証を付ける" }).click();
+    await choice(page, "2 段階認証を付ける").click();
+    await confirmWith(page);
     await inView();
     expect(await over(), `幅 ${w} 2 段階`).toBe(0);
     await typeCode(page, "123456");

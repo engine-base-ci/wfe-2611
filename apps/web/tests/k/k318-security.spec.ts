@@ -395,17 +395,21 @@ test("K318-UI-003 パスワードと 2 段階：札「付けている」・残�
   expect(m.reads).toBe(1);
 });
 
-test("K318-UI-004 流れ F10 とまだの物はグレー：端末と記録の行は data-off で準備中・端末の口は 0 回・切るボタンは押せない", async ({
+test("K318-UI-004 流れ F10 とまだの物はグレー：端末と記録の行は data-off で準備中・端末の口は 0 回・切るボタンは押せない・パスキーだけの人でも「要りません」の字が無い", async ({
   page,
 }) => {
-  const m = await mockApi(page, PASSWORD_ONLY);
-  await openList(page);
-  for (const name of ["入っている端末の一覧", "安全の記録"]) {
-    await expect(row(page, name)).toHaveAttribute("data-off", "");
-    await expect(row(page, name)).toContainText("準備中");
+  for (const sec of [PASSWORD_ONLY, PASSKEY_USER]) {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    const m = await mockApi(page, sec);
+    await openList(page);
+    for (const name of ["入っている端末の一覧", "安全の記録"]) {
+      await expect(row(page, name)).toHaveAttribute("data-off", "");
+      await expect(row(page, name)).toContainText("準備中");
+    }
+    await expect(page.locator(SEC).getByRole("button", { name: "この端末以外をすべて切る" })).toBeDisabled();
+    await expect(page.locator(SEC).getByText("要りません")).toHaveCount(0);
+    expect(m.sessionsCalls).toBe(0);
   }
-  await expect(page.locator(SEC).getByRole("button", { name: "この端末以外をすべて切る" })).toBeDisabled();
-  expect(m.sessionsCalls).toBe(0);
 });
 
 test("K318-UI-005 時刻の書き方：最後に使っていないパスキーは作った日だけ・きのう使ったパスキーは「最後に使った 11/17」（日本の日付）", async ({

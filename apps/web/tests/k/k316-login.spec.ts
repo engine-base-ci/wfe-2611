@@ -257,12 +257,12 @@ test("K316-UI-009 待ちの印が切れた（401・E-AUTH-013）：「時間が�
   expect(m.signIns[1]).toEqual({ email: EMAIL, password: PASSWORD });
 });
 
-for (const [n, code, msg, label] of [
-  ["010", "E-AUTH-011", MSG.member, "止められた人"],
-  ["011", "E-AUTH-012", MSG.ws, "止められたワークスペース"],
-  ["012", "E-AUTH-007", MSG.gone, "会社の人が無い"],
+for (const [row, code, msg, label] of [
+  ["K316-UI-010", "E-AUTH-011", MSG.member, "止められた人"],
+  ["K316-UI-011", "E-AUTH-012", MSG.ws, "止められたワークスペース"],
+  ["K316-UI-012", "E-AUTH-007", MSG.gone, "会社の人が無い"],
 ] as const) {
-  test(`K316-UI-${n} ${label}（403・${code}）：h1「ログインできません」と赤の箱（role=alert）に口の文。ログインの印は無い。「ログインの画面に戻る」でメールとパスワードの画面へ（メールは残り・パスワードは空）`, async ({
+  test(`${row} ${label}（403・${code}）：h1「ログインできません」と赤の箱（role=alert）に口の文。ログインの印は無い。「ログインの画面に戻る」でメールとパスワードの画面へ（メールは残り・パスワードは空）`, async ({
     page,
   }) => {
     const m = await mockAuth(page);

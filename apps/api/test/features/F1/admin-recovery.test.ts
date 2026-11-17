@@ -12,7 +12,7 @@
 //       result "sent"     … 頼んだ。admins は知らせを届けた管理者の数
 //       result "already"  … 1 時間の内にもう頼んである（届いている）。何も足さない
 //       result "failed"   … 管理者へのメールが送れなかった（受け箱の知らせと頼みの記録は残る）。押し直せる
-//       result "no_admin" … 本人のほかに管理者がいない。記録だけ残し、何も送らない（画面は運営への案内・PM に確かめたいこと 1）
+//       result "no_admin" … 本人のほかに管理者がいない。記録だけ残し、何も送らない（画面は運営が戻す・answer=75dc21e85b2e）
 //   管理者：本人が入っている全部のワークスペースの、本人でない管理者（tenant_memberships.role = admin・active）と会社を作った人
 //     （members.role_id = owner）。抜けた（deleted_at）・止められた（suspended_at）人には送らない（D-128.141）
 //   記録：本人が入っているワークスペースごとに security_events（kind_id admin_recovery_requested・member_id は本人）。

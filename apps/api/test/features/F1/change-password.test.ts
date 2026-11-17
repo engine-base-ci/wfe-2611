@@ -1,4 +1,4 @@
-// K-312「パスワードを変える口」の単体の試験（口と DB・本物の Postgres）。
+// K-312「パスワードを変える・決める口」の単体の試験（口と DB・本物の Postgres）。
 // テストの名前の頭の行 ID（K312-API-…）は 11_tickets/K-312.md の表の行に 1 対 1 で結ぶ。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
@@ -12,6 +12,11 @@
 //     新しいパスワード：11 文字は 422・E-VAL-005（欄 new_password）、漏れたものは 422・E-VAL-011（K-51 と同じ照合・同じ文）
 //     本人確認の取り直し：直前 15 分の取り直しか、ログインから 15 分の内なら通る（聞くこと 2 の勧め (b)）。外は 403・STEP_UP_REQUIRED
 //     変えたら、その人の全部のワークスペースの security_events に password_changed
+//   setMyPassword（POST /api/v1/me/password・本人・60 回／分／人・代表の答え ② answer=9177d9dbe0d9）体 { new_password } → 201
+//     パスワードの無い人（パスキーだけで入る人）がパスワードを決める（部品の setPassword・サーバーだけ）。決めた後は 2 段階も付けられる
+//     もうパスワードがある人 → 409・CONFLICT（変えるのは changePassword）。新しいパスワードの決まりは changePassword と同じ
+//     取り直しは changePassword と同じ（ログインから 15 分の内か直前 15 分の取り直し・⑬ answer=6bdcb125e8f7）。外は 403・STEP_UP_REQUIRED
+//     決めても、ほかの端末は切らない（前の秘密が無いので）。security_events に password_set
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createHash, randomUUID } from "node:crypto";
 import pg from "pg";
@@ -202,6 +207,24 @@ const secondWorkspace = async (p: Person) => {
   return { tenantId: t2, memberId: m2, sessionId: s2 };
 };
 
+/** パスキーだけで入る人にする（パスキーを 1 本置き、パスワードの行を消す。ログインのセッションは残る） */
+const passkeyOnly = async (p: Person) => {
+  await admin.query(
+    `insert into kaname_auth.passkey (id, name, "publicKey", "userId", "credentialID", counter, "deviceType", "backedUp", transports, "createdAt")
+     values ($1, 'この Mac', $2, $3, $4, 0, 'multiDevice', true, 'internal', now())`,
+    [randomUUID(), `pk-${randomUUID()}`, p.userId, `cred-${randomUUID()}`],
+  );
+  await admin.query(`delete from kaname_auth.account where "userId" = $1 and "providerId" = 'credential'`, [p.userId]);
+};
+const setPassword = (token: string, next: string) =>
+  req("POST", PASSWORD, { new_password: next }, { headers: bearer(token) });
+const setStepUp = async (token: string, seconds: number) => {
+  await admin.query("update sessions set step_up_at = now() - make_interval(secs => $2) where auth_session_id = $1", [
+    await authSessionId(token),
+    seconds,
+  ]);
+};
+
 beforeAll(async () => {
   await migrate(ADMIN, DB_PKG);
   await migrateAuth(ADMIN);
@@ -366,6 +389,73 @@ describe("K-312 パスワードを変える：今の画面は残し、ほかを�
     }
     expect(await canLogin(p, PW)).toBe(true);
     expect(await canLogin(p, NEW_PW)).toBe(false);
+  });
+});
+
+describe("K-312 パスワードを決める（パスワードの無い人・setMyPassword）", () => {
+  it("K312-API-015 パスキーだけの人 × 決める（ログインから 15 分の内）：201。そのパスワードで入れ、安全の設定は has_password true。ほかの端末は切らない。security_events に password_set", async () => {
+    const p = await person("set");
+    const t = await login(p);
+    const other = await login(p);
+    await passkeyOnly(p);
+    const r = await setPassword(t, NEW_PW);
+    expect(r.status, await r.clone().text()).toBe(201);
+    expect(await canLogin(p, NEW_PW)).toBe(true);
+    const sec = (await json(await req("GET", SECURITY, undefined, { headers: bearer(t) }))).data as Record<
+      string,
+      unknown
+    >;
+    expect(sec["has_password"]).toBe(true);
+    expect((await sessionRow(other)).revoked_at).toBeNull();
+    expect(await eventsOf(p.tenantId, "password_set")).toBe(1);
+  });
+
+  it("K312-API-016 もうパスワードがある人 × 決める：409・CONFLICT。パスワードは変わらない（変えるのは changePassword）", async () => {
+    const p = await person("set-has");
+    const t = await login(p);
+    const r = await setPassword(t, NEW_PW);
+    expect(r.status).toBe(409);
+    expect(await canLogin(p, PW)).toBe(true);
+    expect(await canLogin(p, NEW_PW)).toBe(false);
+  });
+
+  it("K312-API-017 決めるパスワードの決まり：11 文字は 422・E-VAL-005、漏れたものは 422・E-VAL-011（どちらも欄 new_password）。決まらない", async () => {
+    const p = await person("set-rules");
+    const t = await login(p);
+    await passkeyOnly(p);
+    const short = await setPassword(t, "abcdefghij1");
+    expect(short.status).toBe(422);
+    const a = await json(short);
+    expect(a["code"]).toBe("E-VAL-005");
+    expect(fieldsOf(a)).toContain("new_password");
+    const leaked = await setPassword(t, LEAKED_PW);
+    expect(leaked.status).toBe(422);
+    const b = await json(leaked);
+    expect(b["code"]).toBe("E-VAL-011");
+    expect(fieldsOf(b)).toContain("new_password");
+    const sec = (await json(await req("GET", SECURITY, undefined, { headers: bearer(t) }))).data as Record<
+      string,
+      unknown
+    >;
+    expect(sec["has_password"]).toBe(false);
+  });
+
+  it("K312-API-018 ログインから 16 分・取り直し無し × 決める：403・STEP_UP_REQUIRED（決まらない）。直前に取り直した（パスキーで・時刻だけ付ける）後は 201", async () => {
+    const p = await person("set-stale");
+    const t = await login(p);
+    await passkeyOnly(p);
+    await ageLogin(t, 16);
+    const r = await setPassword(t, NEW_PW);
+    expect(r.status).toBe(403);
+    expect((await json(r))["code"]).toBe("STEP_UP_REQUIRED");
+    expect(await canLogin(p, NEW_PW)).toBe(false);
+    await setStepUp(t, 10);
+    expect((await setPassword(t, NEW_PW)).status).toBe(201);
+  });
+
+  it("K312-API-019 ログインしていない人が決める：401。何も決まらない", async () => {
+    const r = await req("POST", PASSWORD, { new_password: NEW_PW });
+    expect(r.status).toBe(401);
   });
 });
 

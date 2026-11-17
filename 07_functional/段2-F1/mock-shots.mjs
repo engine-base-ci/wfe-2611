@@ -4,7 +4,7 @@ import { chromium } from "@playwright/test";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 const out = process.argv[2];
 const src = readFileSync("app/(dev)/dev/mock/f1/mocks.tsx", "utf8");
-const ids = [...src.matchAll(/\{ id: "([^"]+)", screen/g)].map((m) => m[1]);
+const ids = [...src.matchAll(/\{\s*id: "([^"]+)",\s*screen/g)].map((m) => m[1]);
 mkdirSync(out, { recursive: true });
 const b = await chromium.launch();
 const res = [];
