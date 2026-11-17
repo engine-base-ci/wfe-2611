@@ -26,13 +26,22 @@ import type { Theme } from "@/lib/theme";
 const msg = (id: string, fallback: string): string => CATALOG[id as keyof typeof CATALOG]?.message ?? fallback;
 
 const INCIDENT: ServiceIncident = { kind: "incident", title: "分身の実行が遅れています", when: "11/18 10:20 から" };
-const MAINT: ServiceIncident = { kind: "maintenance", title: "11/20（木）2:00〜3:00 メンテナンス", when: "この間は使えません" };
+const MAINT: ServiceIncident = {
+  kind: "maintenance",
+  title: "11/20（木）2:00〜3:00 メンテナンス",
+  when: "この間は使えません",
+};
 const EMAIL = "takamoto@engine-base.example";
 const OPS = "info@engine-base.com";
 
 const PASSKEY_USER: SecurityState = {
   passkeys: [
-    { id: "pk1", name: "MacBook Pro（Touch ID）", device: "laptop", detail: "9/12 に作った ・ 最後に使った 今日 09:30" },
+    {
+      id: "pk1",
+      name: "MacBook Pro（Touch ID）",
+      device: "laptop",
+      detail: "9/12 に作った ・ 最後に使った 今日 09:30",
+    },
     { id: "pk2", name: "iPhone（Face ID）", device: "phone", detail: "9/12 に作った ・ 最後に使った 11/01" },
   ],
   hasPassword: false,
@@ -40,10 +49,33 @@ const PASSKEY_USER: SecurityState = {
   backupLeft: null,
   via: "passkey",
 };
-const PASSWORD_ONLY: SecurityState = { passkeys: [], hasPassword: true, twoFactor: false, backupLeft: null, via: "password" };
-const PASSWORD_2FA: SecurityState = { passkeys: [], hasPassword: true, twoFactor: true, backupLeft: 9, via: "password" };
+const PASSWORD_ONLY: SecurityState = {
+  passkeys: [],
+  hasPassword: true,
+  twoFactor: false,
+  backupLeft: null,
+  via: "password",
+};
+const PASSWORD_2FA: SecurityState = {
+  passkeys: [],
+  hasPassword: true,
+  twoFactor: true,
+  backupLeft: 9,
+  via: "password",
+};
 const ONE_PASSKEY: SecurityState = { ...PASSKEY_USER, passkeys: PASSKEY_USER.passkeys.slice(0, 1), hasPassword: true };
-const CODES = ["7KQM-2XPA", "Q9RT-6LMV", "H2DW-8NCE", "P5XB-3JFU", "M8ZK-1TQS", "C4VN-7HRY", "W6GE-9PLD", "T3JA-5BXK", "R1UF-4MWZ", "E7LC-2YQN"];
+const CODES = [
+  "7KQM-2XPA",
+  "Q9RT-6LMV",
+  "H2DW-8NCE",
+  "P5XB-3JFU",
+  "M8ZK-1TQS",
+  "C4VN-7HRY",
+  "W6GE-9PLD",
+  "T3JA-5BXK",
+  "R1UF-4MWZ",
+  "E7LC-2YQN",
+];
 
 export interface MockEntry {
   id: string;
@@ -70,7 +102,12 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "login-pk-unsupported", screen: "login", label: "パスキーに対応していないブラウザ", ticket: "K-304" },
   { id: "login-added", screen: "login", label: "スマホで入った後：この PC にも付ける？", ticket: "K-304" },
   { id: "login-recover", screen: "login", label: "端末をなくしたとき（パスワードの前）", ticket: "K-305" },
-  { id: "login-recover-ready", screen: "login", label: "端末をなくしたとき（パスワードを通った直後）", ticket: "K-305" },
+  {
+    id: "login-recover-ready",
+    screen: "login",
+    label: "端末をなくしたとき（パスワードを通った直後）",
+    ticket: "K-305",
+  },
   { id: "login-recover-sent", screen: "login", label: "端末をなくしたとき：管理者に頼んだ", ticket: "K-305" },
   { id: "login-recover-failed", screen: "login", label: "端末をなくしたとき：送れなかった", ticket: "K-305" },
   { id: "login-other-account", screen: "login", label: "別のアカウントでログイン中", ticket: "K-306" },
@@ -154,7 +191,9 @@ export function MockView({ id, theme, qrSvg }: { id: string; theme: Theme; qrSvg
     case "login-backup":
       return <LoginCode backup backupValue="7KQM-2XPA" />;
     case "login-code-lock":
-      return <LoginCode stopped msg="コードを 5 回違えたので 15 分止めました。15 分たってから、もう一度入ってください" />;
+      return (
+        <LoginCode stopped msg="コードを 5 回違えたので 15 分止めました。15 分たってから、もう一度入ってください" />
+      );
     case "login-tf-expired":
       return <LoginCode stopped msg="時間が過ぎました。最初からログインし直してください" onRestart={noop} />;
     case "login-suspended-member":
@@ -186,7 +225,9 @@ export function MockView({ id, theme, qrSvg }: { id: string; theme: Theme; qrSvg
     case "reset-ask":
       return <PasswordReset step="ask" />;
     case "reset-ask-error":
-      return <PasswordReset step="ask" email="takamoto@engine-base" msg={msg("E-VAL-004", "メールアドレスの形が違います")} />;
+      return (
+        <PasswordReset step="ask" email="takamoto@engine-base" msg={msg("E-VAL-004", "メールアドレスの形が違います")} />
+      );
     case "reset-sent":
       return <PasswordReset step="sent" email={EMAIL} waitSec={48} />;
     case "reset-signed-in":
@@ -220,7 +261,13 @@ export function MockView({ id, theme, qrSvg }: { id: string; theme: Theme; qrSvg
         />
       );
     case "sec-rename":
-      return <SecurityPage theme={theme} state={PASSKEY_USER} dialog={<RenamePasskeyDialog open name="MacBook Pro（Touch ID）" />} />;
+      return (
+        <SecurityPage
+          theme={theme}
+          state={PASSKEY_USER}
+          dialog={<RenamePasskeyDialog open name="MacBook Pro（Touch ID）" />}
+        />
+      );
     case "sec-remove":
       return (
         <SecurityPage
@@ -254,7 +301,11 @@ export function MockView({ id, theme, qrSvg }: { id: string; theme: Theme; qrSvg
       );
     case "sec-totp":
       return (
-        <SecurityPage theme={theme} state={PASSWORD_ONLY} dialog={<TotpDialog open qrSvg={qrSvg} secret="JBSW Y3DP EHPK 3PXP" code={["5", "1", "", "", "", ""]} />} />
+        <SecurityPage
+          theme={theme}
+          state={PASSWORD_ONLY}
+          dialog={<TotpDialog open qrSvg={qrSvg} secret="JBSW Y3DP EHPK 3PXP" code={["5", "1", "", "", "", ""]} />}
+        />
       );
     case "sec-totp-error":
       return (

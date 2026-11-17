@@ -6,7 +6,13 @@ import { ChevronRight } from "lucide-react";
 import "./auth-parts.css";
 
 /** 絵の印（lucide の絵を渡す）。tone：淡い紺（既定）・solid＝紺の地に白（済の ✓）・赤（止め） */
-export function AuthIcon({ children, tone = "primary" }: { children: ReactNode; tone?: "primary" | "solid" | "danger" }) {
+export function AuthIcon({
+  children,
+  tone = "primary",
+}: {
+  children: ReactNode;
+  tone?: "primary" | "solid" | "danger";
+}) {
   return (
     <span className="k-auth-icon" data-tone={tone} aria-hidden="true">
       {children}
@@ -51,7 +57,13 @@ export function ChoiceCard({
           {inner}
         </a>
       ) : (
-        <button type="button" className="k-auth-choice" onClick={onPick} disabled={disabled} aria-disabled={disabled || undefined}>
+        <button
+          type="button"
+          className="k-auth-choice"
+          onClick={onPick}
+          disabled={disabled}
+          aria-disabled={disabled || undefined}
+        >
           {inner}
         </button>
       )}

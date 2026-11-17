@@ -190,7 +190,11 @@ export function LoginCode(p: LoginCodeProps) {
               2 段階認証を付けているので、認証アプリ（Google Authenticator・1Password など）に出ている 6
               けたの数字を入れてください
             </p>
-            <CodeBoxes code={p.code ?? ["", "", "", "", "", ""]} onCode={p.onCode ?? (() => undefined)} inputs={inputs} />
+            <CodeBoxes
+              code={p.code ?? ["", "", "", "", "", ""]}
+              onCode={p.onCode ?? (() => undefined)}
+              inputs={inputs}
+            />
             <p className="k-auth-note">数字は 30 秒ごとに変わる ・ 6 つそろうと自動で進む</p>
           </>
         )}
@@ -289,7 +293,9 @@ export function LoginAdded({ onAdd, onSkip }: { onAdd?: () => void; onSkip?: () 
         <Button type="button" size="lg" variant="outlined" onClick={onSkip}>
           今回はしない
         </Button>
-        <p className="k-auth-note">人と共用の PC なら付けないでください ・ あとから 自分の設定 › ログインと安全 でも付けられる</p>
+        <p className="k-auth-note">
+          人と共用の PC なら付けないでください ・ あとから 自分の設定 › ログインと安全 でも付けられる
+        </p>
       </div>
     </AuthFrame>
   );

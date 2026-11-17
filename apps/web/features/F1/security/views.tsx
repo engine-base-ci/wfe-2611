@@ -81,7 +81,11 @@ export function SecurityBody(p: SecurityBodyProps) {
               ? "このブラウザはパスキーに対応していません。別のブラウザか、2 段階認証を使ってください"
               : "指や顔で入る。フィッシングに強い（おすすめ）"
           }
-          pill={<Pill tone={p.passkeys.length > 0 ? "success" : "neutral"}>{p.passkeys.length > 0 ? `${p.passkeys.length} つ` : "無し"}</Pill>}
+          pill={
+            <Pill tone={p.passkeys.length > 0 ? "success" : "neutral"}>
+              {p.passkeys.length > 0 ? `${p.passkeys.length} つ` : "無し"}
+            </Pill>
+          }
           actions={
             <RowButton onClick={p.onAddPasskey} disabled={p.passkeyUnsupported}>
               足す
@@ -91,14 +95,20 @@ export function SecurityBody(p: SecurityBodyProps) {
         <SettingRow
           name="パスワード"
           detail="使うなら 12 文字以上。パスキーを持たずパスワードだけで入る人は、2 段階認証が必ず要る"
-          pill={<Pill tone={p.hasPassword ? "success" : "neutral"}>{p.hasPassword ? "使っている" : "使っていない"}</Pill>}
+          pill={
+            <Pill tone={p.hasPassword ? "success" : "neutral"}>{p.hasPassword ? "使っている" : "使っていない"}</Pill>
+          }
           actions={<RowButton onClick={p.onPassword}>{p.hasPassword ? "変える" : "決める"}</RowButton>}
         />
       </SettingCard>
       <SettingCard
         title="2 段階認証"
         labelledBy="sec-2fa"
-        aside={p.passkeys.length > 0 && !p.twoFactor ? "いまはパスキーで入っているので、付けなくても 2 段階になっている" : null}
+        aside={
+          p.passkeys.length > 0 && !p.twoFactor
+            ? "いまはパスキーで入っているので、付けなくても 2 段階になっている"
+            : null
+        }
       >
         <SettingRow
           name="認証アプリ"
@@ -158,7 +168,9 @@ export function SecurityBody(p: SecurityBodyProps) {
         }
       >
         <SettingRow disabled icon={<Laptop size={16} />} name="入っている端末の一覧" detail="準備中" />
-        <SettingNote>操作がないと 12 時間で切れ、長くても 7 日で入り直す。場所や端末が急に変わったときも入り直す</SettingNote>
+        <SettingNote>
+          操作がないと 12 時間で切れ、長くても 7 日で入り直す。場所や端末が急に変わったときも入り直す
+        </SettingNote>
       </SettingCard>
       <SettingCard title="最近の安全の記録" labelledBy="sec-events">
         <SettingRow disabled icon={<KeyRound size={16} />} name="安全の記録" detail="準備中" />
@@ -201,7 +213,9 @@ export function SecurityForced({
           desc="入るたびに、パスワードに加えてスマホの認証アプリの 6 けたを打つ"
           onPick={onTwoFactor}
         />
-        <NoteBox>付け終わるまで、ほかの画面には進めません。途中で閉じても、次にログインしたときにここから続けられます</NoteBox>
+        <NoteBox>
+          付け終わるまで、ほかの画面には進めません。途中で閉じても、次にログインしたときにここから続けられます
+        </NoteBox>
       </div>
     </AuthFrame>
   );
@@ -236,14 +250,28 @@ export function AddPasskeyDialog({
         </>
       }
     >
-      <TextField label="名前" name="passkey_name" defaultValue="MacBook Pro（Chrome）" hint="40 文字まで。あとで変えられる" error={error ?? undefined} />
+      <TextField
+        label="名前"
+        name="passkey_name"
+        defaultValue="MacBook Pro（Chrome）"
+        hint="40 文字まで。あとで変えられる"
+        error={error ?? undefined}
+      />
       <NoteBox>「足す」を押すと、端末が指・顔・PC のロックを求めます。人と共用の端末には足さないでください</NoteBox>
     </Dialog>
   );
 }
 
 /** パスキーの名前を変える */
-export function RenamePasskeyDialog({ open, name, onOpenChange }: { open: boolean; name: string; onOpenChange?: (o: boolean) => void }) {
+export function RenamePasskeyDialog({
+  open,
+  name,
+  onOpenChange,
+}: {
+  open: boolean;
+  name: string;
+  onOpenChange?: (o: boolean) => void;
+}) {
   return (
     <Dialog
       open={open}
@@ -321,7 +349,12 @@ export function StepUpDialog({
         </>
       }
     >
-      <PasswordField label="パスワード" name="current_password" autoComplete="current-password" error={error ?? undefined} />
+      <PasswordField
+        label="パスワード"
+        name="current_password"
+        autoComplete="current-password"
+        error={error ?? undefined}
+      />
       {withCode ? (
         <>
           <p className="k-auth-note">認証アプリの 6 けた</p>
@@ -408,7 +441,15 @@ export function TotpDialog({
 }
 
 /** バックアップコード（キャンバス MeBackup：いまだけ表示） */
-export function BackupDialog({ open, codes, onOpenChange }: { open: boolean; codes: readonly string[]; onOpenChange?: (o: boolean) => void }) {
+export function BackupDialog({
+  open,
+  codes,
+  onOpenChange,
+}: {
+  open: boolean;
+  codes: readonly string[];
+  onOpenChange?: (o: boolean) => void;
+}) {
   return (
     <Dialog
       open={open}
@@ -461,8 +502,18 @@ export function ChangePasswordDialog({
       }
     >
       <PasswordField label="今のパスワード" name="current_password" autoComplete="current-password" />
-      <PasswordField label="新しいパスワード" name="new_password" autoComplete="new-password" hint="12 文字以上・漏れたことのあるパスワードは使えない" />
-      <PasswordField label="もう一度" name="new_password_again" autoComplete="new-password" error={error ?? undefined} />
+      <PasswordField
+        label="新しいパスワード"
+        name="new_password"
+        autoComplete="new-password"
+        hint="12 文字以上・漏れたことのあるパスワードは使えない"
+      />
+      <PasswordField
+        label="もう一度"
+        name="new_password_again"
+        autoComplete="new-password"
+        error={error ?? undefined}
+      />
     </Dialog>
   );
 }
