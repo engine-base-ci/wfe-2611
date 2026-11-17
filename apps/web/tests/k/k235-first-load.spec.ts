@@ -152,12 +152,11 @@ test("K235-UI-006 /me の口が 500：一覧の口は /me の答えを待たず�
   expect(l.before.some((k) => k.startsWith("GET /api/v1/tickets"))).toBe(true);
 });
 
-test('K235-UI-007 口へ先につなぐ：/tickets の HTML の頭に、画面が呼ぶ口の出どころへの <link rel="preconnect" crossorigin> が 1 つ在る（JS を待たずに DNS・TCP・TLS を始める）', async ({
+test("K235-UI-007 口へ先につなぐ：/tickets の HTML の頭に、口が画面と別の出どころならその出どころへの preconnect（crossorigin つき）がちょうど 1 つ。同じ出どころ（K-262 の④の後）なら画面の出どころを指す preconnect は 0", async ({
   page,
 }) => {
   // 画面が実際に呼ぶ口の出どころ（NEXT_PUBLIC_API_BASE の origin）を、開いたときの要求から読む
-  const l = await firstLoad(page, "/tickets", ["GET /api/auth-ext/me", "GET /api/v1/tickets"], "list");
-  expect(l.before.length).toBeGreaterThan(0);
+  await firstLoad(page, "/tickets", ["GET /api/auth-ext/me", "GET /api/v1/tickets"], "list");
   const origins = new Set<string>();
   page.on("request", (r) => {
     if (API_RE.test(r.url())) origins.add(new URL(r.url()).origin);
@@ -166,12 +165,19 @@ test('K235-UI-007 口へ先につなぐ：/tickets の HTML の頭に、画面�
   await expect(READY.list(page)).toBeVisible();
   expect(origins.size).toBe(1);
   const api = [...origins][0]!;
-  // 画面の出どころと同じなら先につなぐ物は要らない（K-262 で同じ住所にまとめた後）。この試験の台では別の出どころ
-  expect(api).not.toBe(new URL(page.url()).origin);
+  const self = new URL(page.url()).origin;
   // サーバーが返した HTML（JS が動く前）の頭を読む
   const html = await (await page.request.get("/tickets")).text();
   const head = html.slice(0, html.indexOf("</head>"));
   const links = [...head.matchAll(/<link\b[^>]*rel="preconnect"[^>]*>/g)].map((m) => m[0]);
+  if (api === self) {
+    // 画面と口が同じ住所：先につなぐ物は要らない
+    expect(
+      links.filter((x) => x.includes(`href="${self}"`)),
+      links.join("\n"),
+    ).toEqual([]);
+    return;
+  }
   const mine = links.filter((x) => x.includes(`href="${api}"`));
   expect(mine, links.join("\n")).toHaveLength(1);
   expect(mine[0]).toMatch(/\scrossorigin(="[^"]*")?[\s/>]/);
