@@ -230,4 +230,16 @@ describe("K-237 口ごとの DB の文の数（台帳の上限）", () => {
       expect(r.headers.get("cache-control"), `${b.name} ${b.path}`).toBe("private, no-store");
     }
   });
+
+  it("K237-API-004 /health と、ログインしていない契約の口（401）の答えにも Server-Timing の db と q があり、/health の q は 0", async () => {
+    const st = (r: Response) => r.headers.get("server-timing") ?? "";
+    const health = await app.request("http://localhost/health");
+    const h = st(health);
+    expect(h).toMatch(/(?:^|,)\s*db;dur=\d+(?:\.\d+)?/);
+    expect(/(?:^|,)\s*q;desc="statements";dur=(\d+)/.exec(h)?.[1]).toBe("0");
+    const anon = await app.request("http://localhost/api/v1/scopes", { headers: { "user-agent": UA } });
+    expect(anon.status).toBe(401);
+    expect(st(anon)).toMatch(/(?:^|,)\s*db;dur=\d+(?:\.\d+)?/);
+    expect(st(anon)).toMatch(/(?:^|,)\s*q;desc="statements";dur=\d+/);
+  });
 });
