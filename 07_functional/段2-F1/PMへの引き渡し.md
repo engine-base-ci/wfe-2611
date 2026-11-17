@@ -51,7 +51,7 @@ python3 ~/.claude/skills/ticket-flow/scripts/flow.py cut-review K-300 --cut c/�
 
 - 21 本すべてのチケットに「## 依存の理由」を書いた。`flow.py plan <21 本> --ref c/段2 --wip 5 --ci 3` が緑（0 で終わる）：全体 8 時間 46 分・一番長い鎖 K-301 → K-304 → K-308 → K-311 → K-318 → K-319 → K-321（7 本・どれも「要る」）。前は 12 時間 23 分
 - 移した物（作業も行も消していない）：15 分の判定 K-309 → K-308／止めがパスキーの道でも効くか 3 行 K-304 → K-308／止めに断られたときの 6 けたの 2 行 K-302 → K-305／stage2-match.ts の carry K-316 → K-300。外した依存：K-301・K-307 ← K-300、K-304 ← K-303、K-311・K-312 ← K-309、K-302 ← K-303、K-313 ← K-301、K-315 ← K-316。足した依存：K-305 ← K-303、K-317 ← K-315
-- 移した差分の精査：.ticket-flow/out/K-308/cut-R-plan3.md（差し戻し 5 件 → 直した）と .ticket-flow/out/K-305/cut-R-wait.md
+- 移した差分の精査：.ticket-flow/out/K-308/cut-R-plan3.md（差し戻し 5 件 → 直した・c25d6ac5）と .ticket-flow/out/K-305/cut-R-wait.md（差し戻し 3 件 → 直した・fb021db6。振り分けは K-302 に戻し、確かめの 2 行だけ K-305）。直した中身は各葉の cut-fixed.md の末尾。cut-review の --report には cut-R.md を、移した葉（K-300・K-302〜K-305・K-308・K-309・K-311〜K-313・K-315・K-317）は差分の精査の報告も渡す
 - 同時に走る葉どうしで触るファイルが重なる所（取り込む順を PM が決める）：K-303 と K-304（packages/auth/src/index.ts・scripts/ci/ci_scope.json）／K-309・K-311・K-312（server.ts・screen_api.py・ears-elsewhere.json・errors.json）。errors.json の番号は決め打ちなので、後から入る方が本線の番号を見て合わせる
 
 ## 本線とぶつかりそうな所（取り込むとき）
