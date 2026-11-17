@@ -22,7 +22,7 @@ SCRIPT = ROOT / "scripts" / "ci" / "staging_edge_check.py"
 class Fake:
     """作りものの確かめの口。answer(headers) が返す {ip, country} を決める。status で答えの番号を決める。来た要求を覚える"""
 
-    def __init__(self, answer, status: int = 200):
+    def __init__(self, answer, status: int = 200, raw: bytes | None = None, extra: dict[str, str] | None = None):
         self.seen: list[tuple[str, str, dict[str, str]]] = []
         fake = self
 
@@ -33,9 +33,11 @@ class Fake:
             def do_GET(self) -> None:
                 h = {k.lower(): v for k, v in self.headers.items()}
                 fake.seen.append((self.command, self.path, h))
-                body = json.dumps(answer(h)).encode() if status == 200 else b'{"code":"NOT_FOUND"}'
+                body = raw if raw is not None else (json.dumps(answer(h)).encode() if status == 200 else b'{"code":"NOT_FOUND"}')
                 self.send_response(status)
                 self.send_header("content-type", "application/json")
+                for k, v in (extra or {}).items():
+                    self.send_header(k, v)
                 self.send_header("content-length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
@@ -70,8 +72,8 @@ class StagingEdge(unittest.TestCase):
         for f in self.fakes:
             f.close()
 
-    def fake(self, answer=honest, status: int = 200) -> Fake:
-        f = Fake(answer, status)
+    def fake(self, answer=honest, status: int = 200, raw: bytes | None = None, extra: dict[str, str] | None = None) -> Fake:
+        f = Fake(answer, status, raw, extra)
         self.fakes.append(f)
         return f
 
@@ -81,20 +83,21 @@ class StagingEdge(unittest.TestCase):
                               encoding="utf-8", timeout=60)
 
     def test_K262_ST_001_same_ip_and_country_is_green(self) -> None:
-        """K262-ST-001 直の道と中継の道で IP・国が同じ・偽った頭は無視される：終わりの値 0・3 つの確かめの名前に「同じ」「無視」の行。
-        直の道に /api/edge/echo を 2 回（ふつう・偽った頭つき）、中継の道に 1 回"""
+        """K262-ST-001 直の道と中継の道で IP・国が同じ・偽った頭はどちらの道でも無視される：終わりの値 0・「同じ」「無視」の行。
+        直の道と中継の道に /api/edge/echo を 2 回ずつ（ふつう・秘密を付けずに国 US と IP の偽った頭つき）"""
         api, web = self.fake(), self.fake()
         r = self.run_script({"STAGING_API_BASE": api.url, "STAGING_BASE_URL": web.url})
         out = r.stdout + r.stderr
         self.assertEqual(r.returncode, 0, out)
         self.assertIn("同じ", out)
         self.assertIn("無視", out)
-        self.assertEqual([p for _, p, _ in api.seen], ["/api/edge/echo", "/api/edge/echo"])
-        self.assertEqual([p for _, p, _ in web.seen], ["/api/edge/echo"])
-        forged = [h for _, _, h in api.seen if "x-kaname-client-country" in h]
-        self.assertEqual(len(forged), 1)
-        self.assertEqual(forged[0]["x-kaname-client-country"], "US")
-        self.assertNotIn("x-kaname-edge-secret", forged[0])
+        for f in (api, web):
+            self.assertEqual([p for _, p, _ in f.seen], ["/api/edge/echo", "/api/edge/echo"])
+            forged = [h for _, _, h in f.seen if "x-kaname-client-country" in h]
+            self.assertEqual(len(forged), 1)
+            self.assertEqual(forged[0]["x-kaname-client-country"], "US")
+            self.assertIn("x-kaname-client-ip", forged[0])
+            self.assertNotIn("x-kaname-edge-secret", forged[0])
 
     def test_K262_ST_002_country_differs_is_red(self) -> None:
         """K262-ST-002 中継の道の国が違う（中継の国 US が届いた）：終わりの値 1・「国」と 2 つの値（JP・US）を出す"""
@@ -107,12 +110,13 @@ class StagingEdge(unittest.TestCase):
         self.assertIn("JP", line)
 
     def test_K262_ST_003_forged_header_trusted_is_red(self) -> None:
-        """K262-ST-003 直の道で偽った頭（秘密なし）を口が信じた：終わりの値 1・「偽った頭」を出す"""
-        api, web = self.fake(trusting), self.fake()
-        r = self.run_script({"STAGING_API_BASE": api.url, "STAGING_BASE_URL": web.url})
-        out = r.stdout + r.stderr
-        self.assertEqual(r.returncode, 1, out)
-        self.assertIn("偽った頭", out)
+        """K262-ST-003 偽った頭（秘密なし）を信じた：直の道の口が信じた・中継の道（画面の入口が上書きしていない）が信じた、のどちらも終わりの値 1・「偽った頭」を出す"""
+        for api_answer, web_answer in ((trusting, honest), (honest, trusting)):
+            api, web = self.fake(api_answer), self.fake(web_answer)
+            r = self.run_script({"STAGING_API_BASE": api.url, "STAGING_BASE_URL": web.url})
+            out = r.stdout + r.stderr
+            self.assertEqual(r.returncode, 1, out)
+            self.assertIn("偽った頭", out)
 
     def test_K262_ST_004_missing_address_sends_nothing(self) -> None:
         """K262-ST-004 住所の名前が無い（STAGING_BASE_URL が無い）：終わりの値 2・「確かめていない」と名前を出す・口に 1 本も送らない・Traceback が無い"""
@@ -132,6 +136,33 @@ class StagingEdge(unittest.TestCase):
         out = r.stdout + r.stderr
         self.assertEqual(r.returncode, 1, out)
         self.assertIn("確かめの口が閉じている", out)
+
+
+    def test_K262_ST_006_unreadable_ip_or_country_is_red(self) -> None:
+        """K262-ST-006 直と中継が両方とも IP と国を読めない（null）：同じでも緑にしない。終わりの値 1・「読めない」を出す"""
+        nothing = lambda _h: {"ip": None, "country": None}  # noqa: E731
+        api, web = self.fake(nothing), self.fake(nothing)
+        r = self.run_script({"STAGING_API_BASE": api.url, "STAGING_BASE_URL": web.url})
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 1, out)
+        self.assertIn("読めない", out)
+
+    def test_K262_ST_007_bad_answers_and_leak_are_red(self) -> None:
+        """K262-ST-007 待っていない答え（中継が 401・中継が JSON でない）と、中継の答えの頭に秘密や x-middleware- が出る：
+        どれも終わりの値 1・Traceback を出さない・頭の値（秘密）を出力に出さない"""
+        cases = [
+            dict(status=401),
+            dict(raw=b"<html>not json</html>"),
+            dict(extra={"x-middleware-request-x-kaname-edge-secret": "k262-leak-7f3a"}),
+            dict(extra={"x-kaname-edge-secret": "k262-leak-7f3a"}),
+        ]
+        for kw in cases:
+            api, web = self.fake(), self.fake(**kw)
+            r = self.run_script({"STAGING_API_BASE": api.url, "STAGING_BASE_URL": web.url})
+            out = r.stdout + r.stderr
+            self.assertEqual(r.returncode, 1, (kw, out))
+            self.assertNotIn("Traceback", out)
+            self.assertNotIn("k262-leak-7f3a", out)
 
 
 if __name__ == "__main__":

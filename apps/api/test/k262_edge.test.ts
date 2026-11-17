@@ -8,7 +8,10 @@
 import { describe, expect, it } from "vitest";
 import { countryOf, ipOf } from "@kaname/auth/device";
 import { createApp } from "../src/app.js";
+import { Hono } from "hono";
 import { edgeRequest } from "../src/edge.js";
+import type { Booted } from "../src/server.js";
+import { vercelFetch } from "../src/vercel.js";
 
 const SECRET = "k262-edge-secret-0123456789abcdef";
 const URL_ = "https://kaname-api.example.com/api/v1/tickets?view=all";
@@ -106,23 +109,69 @@ describe("K-262 口の入口の置き換え（edgeRequest）", () => {
   });
 });
 
-describe("K-262 答えを貯めさせない・確かめの口", () => {
-  it("K262-API-007 口の全部の答え（/health・契約の口の 404・認証の口）に Cache-Control: private, no-store", async () => {
-    const app = createApp({});
-    for (const p of ["/health", "/api/v1/tickets", "/api/auth/get-session", "/api/no-such"]) {
+describe("K-262 答えを貯めさせない・確かめの口・配りの入口", () => {
+  it("K262-API-007 口の全部の答え（/health・契約の口の 404・認証の口が素の Response を返す道・投げて 500 になる道）に Cache-Control: private, no-store", async () => {
+    // 認証の口（Better Auth の handler）は Hono の外で作った素の Response を返す。頭は await next() の後に答えへ set しないと消える
+    const auth = {
+      handler: async () => new Response('{"session":null}', { headers: { "content-type": "application/json" } }),
+    };
+    const boom = new Hono().get("/boom", () => {
+      throw new Error("k262 の試し");
+    });
+    const app = createApp({ auth: auth as never, authExt: boom as never });
+    const cases: [string, number | null][] = [
+      ["/health", null],
+      ["/api/v1/tickets", null],
+      ["/api/auth/get-session", 200],
+      ["/api/auth-ext/boom", 500],
+      ["/api/no-such", null],
+    ];
+    for (const [p, status] of cases) {
       const r = await app.request(`http://localhost${p}`);
+      if (status !== null) expect(r.status, p).toBe(status);
       expect(r.headers.get("cache-control"), p).toBe("private, no-store");
     }
   });
 
-  it("K262-API-008 確かめの口 GET /api/edge/echo：開いているとき（edgeEcho）は置き換えた後の IP と国を 200 で返し、閉じているとき（既定）は 404", async () => {
-    const on = createApp({ edgeEcho: true });
+  it("K262-API-008 確かめの口 GET /api/edge/echo：開いているとき（edgeEcho）はログインなしで置き換えた後の IP と国を 200 で返す（テナント文脈より前）。閉じているとき（既定）は 404", async () => {
+    // 本番と同じく repo を持つ口（/api/* にテナント文脈が掛かる）で、確かめの口が認証で止まらないこと
+    const on = createApp({ edgeEcho: true, repo: {} as never, contract: false });
     const req = edgeRequest(proxied({ secret: SECRET, clientIp: "203.0.113.5", clientCountry: "JP" }), SECRET);
     const r = await on.request(new Request("http://localhost/api/edge/echo", { headers: req.headers }));
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ ip: "203.0.113.5", country: "JP" });
     expect(r.headers.get("cache-control")).toBe("private, no-store");
-    const off = createApp({});
-    expect((await off.request("http://localhost/api/edge/echo")).status).toBe(404);
+    const off = createApp({ repo: {} as never, contract: false });
+    expect((await off.request("http://localhost/api/edge/echo")).status).not.toBe(200);
+    expect((await createApp({}).request("http://localhost/api/edge/echo")).status).toBe(404);
+  });
+
+  it("K262-API-013 配りの入口（vercelFetch）が口の入口の置き換えを通す：秘密が合えば口は利用者の IP と国を受け取り、口に秘密が無ければ写した頭を消すだけ", async () => {
+    const seen: Record<string, string | null>[] = [];
+    const echo = new Hono().get("/api/v1/x", (c) => {
+      const h = c.req.raw.headers;
+      seen.push({
+        xff: h.get("x-forwarded-for"),
+        country: h.get("x-vercel-ip-country"),
+        client: h.get("x-kaname-client-country"),
+        secret: h.get("x-kaname-edge-secret"),
+      });
+      return c.json({});
+    });
+    const booted = async (): Promise<Booted> => ({
+      app: echo as unknown as Booted["app"],
+      report: {} as Booted["report"],
+      close: async () => undefined,
+    });
+    const viaProxy = () =>
+      new Request("https://kaname-api.example.com/api/v1/x", {
+        headers: proxied({ secret: SECRET, clientIp: "203.0.113.5", clientCountry: "JP" }).headers,
+      });
+    await vercelFetch(booted, SECRET)(viaProxy());
+    await vercelFetch(booted, undefined)(viaProxy());
+    expect(seen).toEqual([
+      { xff: "203.0.113.5", country: "JP", client: null, secret: null },
+      { xff: "76.76.21.9", country: "US", client: null, secret: null },
+    ]);
   });
 });

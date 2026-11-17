@@ -5,7 +5,8 @@
 //   中継の計画は apps/web/lib/edge-proxy.ts の proxyPlan（純粋な関数・環境変数は呼ぶたびに読む）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { NextRequest } from "next/server";
@@ -111,16 +112,11 @@ describe("K-262 同じ住所・貯めさせない・秘密を出さない", () =
   });
 
   it("K262-WEB-008 秘密は画面に出さない：KANAME_EDGE_SECRET を読むのは lib/edge-proxy.ts だけ。NEXT_PUBLIC_ の付いた秘密の名前は無く、'use client' のファイルは edge-proxy を読まない", () => {
-    const files: string[] = [];
-    const walk = (d: string) => {
-      for (const n of readdirSync(d)) {
-        if (["node_modules", ".next", "test", "tests", "pw-reports", "test-results"].includes(n)) continue;
-        const f = join(d, n);
-        if (statSync(f).isDirectory()) walk(f);
-        else if (/\.(ts|tsx|mjs|js)$/.test(n)) files.push(f);
-      }
-    };
-    walk(WEB);
+    // 版に入っているファイルだけを歩く（手元の組み立ての出力 .next-prod・playwright-report などを読まない）
+    const files = execFileSync("git", ["ls-files", "--", "."], { cwd: WEB, encoding: "utf8" })
+      .split("\n")
+      .filter((f) => /\.(ts|tsx|mjs|js)$/.test(f) && !/^(test|tests)\//.test(f))
+      .map((f) => join(WEB, f));
     const readers = files
       .filter((f) => readFileSync(f, "utf8").includes("KANAME_EDGE_SECRET"))
       .map((f) => relative(WEB, f));
@@ -132,10 +128,12 @@ describe("K-262 同じ住所・貯めさせない・秘密を出さない", () =
     }
   });
 
-  it("K262-WEB-009 NEXT_PUBLIC_API_BASE が空（同じ住所）なら口の住所は空（相対の道で呼ぶ）。未設定なら今までどおり手元の口", async () => {
-    vi.resetModules();
-    vi.stubEnv("NEXT_PUBLIC_API_BASE", "");
-    expect((await import("../lib/env")).WEB_ENV.apiBase).toBe("");
+  it("K262-WEB-009 NEXT_PUBLIC_API_BASE が「/」か空（同じ住所・K-263 は「/」を入れる）なら口の住所は空（相対の道で呼ぶ）。未設定なら今までどおり手元の口", async () => {
+    for (const v of ["/", ""]) {
+      vi.resetModules();
+      vi.stubEnv("NEXT_PUBLIC_API_BASE", v);
+      expect((await import("../lib/env")).WEB_ENV.apiBase, v).toBe("");
+    }
     vi.resetModules();
     vi.unstubAllEnvs();
     delete process.env["NEXT_PUBLIC_API_BASE"];

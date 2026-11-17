@@ -123,7 +123,7 @@ describe("K-262 セッションの見張りと中継の道", () => {
     }
     expect(await reasonOf(t)).toBeNull();
     const ev = await admin.query(
-      "select kind_id from security_events where member_id = $1 and kind_id in ('ip_changed', 'country_changed') and created_at >= $2",
+      "select kind_id from security_events where member_id = $1 and kind_id in ('ip_changed', 'suspicious_connection') and created_at >= $2",
       [memberId, since],
     );
     expect(ev.rows).toEqual([]);
