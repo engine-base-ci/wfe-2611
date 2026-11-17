@@ -19,7 +19,7 @@
 //     POST /api/auth/passkey/verify-authentication は頭 x-passkey-challenge でそれを受け、部品のチャレンジの Cookie に入れて渡す
 //     CORS の allowHeaders に x-passkey-challenge を足す（画面から別の origin で送れるように）
 //   入れたら、セッションの印は答えの頭 set-auth-token（bearer の部品）。セッションは public.sessions に写る（今の hook のまま）
-//   止められた人・会社は K-303 の止め（session.create.before）が断る：403 と errors.json の id（E-AUTH-011・012・007・決め 1）
+//   止められた人・会社がパスキーの道でも断られる行は K-308 に移した（待ちを減らす案 3・K-303 と同時に走らせる）
 //   部品の口のうち、Kaname の決まり（最後の入り方・本人確認の取り直し）を通らない道（delete-passkey・update-passkey・list-user-passkeys）は 404
 import { describe, expect, it } from "vitest";
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign, type KeyObject } from "node:crypto";
@@ -226,38 +226,6 @@ describe("K-304 パスキーで入る：ふつうの道", () => {
       [tokenOf(r)],
     );
     expect(s.rows.map((x) => x.terms_pending)).toEqual([true]);
-  });
-});
-
-describe("K-304 パスキーで入る：止め（K-303 の 1 か所）", () => {
-  it("K304-API-008 人が止められた × パスキーで入る：403・E-AUTH-011。セッションは増えない", async () => {
-    const { u, a, before } = await userWithKey("suspended");
-    await h.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [u.memberId]);
-    const r = await passkeyLogin(u, a);
-    await expectNoEntry(r, u, before);
-    expect(r.status).toBe(403);
-    expect(((await h.json(r)) as Record<string, unknown>)["code"]).toBe("E-AUTH-011");
-  });
-
-  it("K304-API-009 会社が止められた × パスキーで入る：403・E-AUTH-012。セッションは増えない", async () => {
-    const { u, a, before } = await userWithKey("ws");
-    await h.admin.query(
-      "insert into subscriptions (tenant_id, status_id, started_at, suspended_at) values ($1, 'active', now(), now())",
-      [u.tenantId],
-    );
-    const r = await passkeyLogin(u, a);
-    await expectNoEntry(r, u, before);
-    expect(r.status).toBe(403);
-    expect(((await h.json(r)) as Record<string, unknown>)["code"]).toBe("E-AUTH-012");
-  });
-
-  it("K304-API-010 会社から抜けた × パスキーで入る：403・E-AUTH-007。セッションは増えない", async () => {
-    const { u, a, before } = await userWithKey("left");
-    await h.admin.query("update members set deleted_at = now() where id = $1", [u.memberId]);
-    const r = await passkeyLogin(u, a);
-    await expectNoEntry(r, u, before);
-    expect(r.status).toBe(403);
-    expect(((await h.json(r)) as Record<string, unknown>)["code"]).toBe("E-AUTH-007");
   });
 });
 

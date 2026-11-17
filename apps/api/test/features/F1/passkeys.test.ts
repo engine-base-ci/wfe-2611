@@ -632,21 +632,6 @@ describe("K-309 パスキーを外す（deletePasskey）と最後の入り方", 
     expect(await passkeysOf(p.userId)).toHaveLength(2);
   });
 
-  it("K309-API-019 取り直しの期限の前後（ログインから 16 分）：14 分 50 秒前の取り直しは通る、15 分 10 秒前は 403", async () => {
-    const p = await person("remove-edge");
-    const a = await insertPasskey(p.userId, "1 本目");
-    const b = await insertPasskey(p.userId, "2 本目");
-    await insertPasskey(p.userId, "3 本目");
-    const t = await login(p);
-    await ageLogin(t, 16);
-    await setStepUp(t, 15 * 60 + 10);
-    const late = await req("DELETE", pk(a), undefined, { headers: bearer(t) });
-    expect(late.status).toBe(403);
-    await setStepUp(t, 14 * 60 + 50);
-    expect((await req("DELETE", pk(b), undefined, { headers: bearer(t) })).status).toBe(200);
-    expect(await passkeysOf(p.userId)).toHaveLength(2);
-  });
-
   it("K309-API-020 ログインから 15 分の内・取り直し無し × 外す：200（ログインを取り直しとみなす・聞くこと 2 の勧め (b)）", async () => {
     const p = await person("remove-fresh-login");
     const id = await insertPasskey(p.userId, "1 本目");

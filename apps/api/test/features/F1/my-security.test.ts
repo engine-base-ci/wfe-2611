@@ -17,6 +17,9 @@
 //   sessions.mfa_pending boolean not null default false・app.mark_session_mfa(text)（ログインでセッションができた hook が呼ぶ）
 //   app.settle_mfa_pending(text) → int（入り方がそろったら、その人の生きているセッションの印を全部下ろす）
 //   app.revoke_sessions_for_auth_user_except(text, text, text) → int（K-312 が使う：全部のワークスペースの端末と PC を、残す 1 つのほか切る）
+// 取り直しの判定（案 3 で K-309 から移した・代表の答え ⑬）:
+//   resolver が文脈に loginAt（部品のセッションの createdAt）を入れる。apps/api/src/contract/permissions.ts の
+//   stepUpOrFreshLogin(ctx, now) は「step_up_at が 15 分の内」か「loginAt が 15 分の内」なら true
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHmac, randomUUID } from "node:crypto";
 import pg from "pg";
@@ -30,7 +33,9 @@ import { enableTotp, signIn, verifyTotp } from "@kaname/auth/two_factor";
 import { createPool } from "@kaname/db/pool";
 import type { Config } from "@kaname/config";
 import type { MailLike } from "@kaname/notify";
+import { createSessionResolver } from "@kaname/auth/resolver";
 import { agreeCurrentTerms } from "../../../../../packages/db/test/agree-terms.js";
+import { stepUpOrFreshLogin } from "../../../src/contract/permissions.js";
 import { bootApi, type BootOptions } from "../../../src/server.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -482,5 +487,49 @@ describe("K-308 口：getMySecurity（自分の安全の設定を読む）", () 
     const r = await req("GET", SECURITY, undefined, { headers: bearer(t) });
     expect(r.status).toBe(429);
     expect((await json(r))["retry_after_sec"]).toBe(60);
+  });
+});
+
+describe("K-308 取り直しの判定（ログインから 15 分の内は取り直し不要・案 3 で K-309 から移した）", () => {
+  const MIN = 60 * 1000;
+  const ctxAt = (stepUpAgo: number | null, loginAgo: number | null, now: number) => ({
+    tenantId: randomUUID(),
+    userId: randomUUID(),
+    role: "member" as const,
+    stepUpAt: stepUpAgo === null ? null : new Date(now - stepUpAgo),
+    loginAt: loginAgo === null ? null : new Date(now - loginAgo),
+  });
+
+  it("K308-API-010 stepUpOrFreshLogin：取り直し 14 分 50 秒前は通る・15 分 10 秒前は通らない（ログインから 16 分）。取り直しが無くてもログインから 14 分 50 秒なら通る・15 分 10 秒なら通らない。どちらも無ければ通らない", () => {
+    const now = Date.now();
+    expect(stepUpOrFreshLogin(ctxAt(14 * MIN + 50_000, 16 * MIN, now), now)).toBe(true);
+    expect(stepUpOrFreshLogin(ctxAt(15 * MIN + 10_000, 16 * MIN, now), now)).toBe(false);
+    expect(stepUpOrFreshLogin(ctxAt(null, 14 * MIN + 50_000, now), now)).toBe(true);
+    expect(stepUpOrFreshLogin(ctxAt(null, 15 * MIN + 10_000, now), now)).toBe(false);
+    expect(stepUpOrFreshLogin(ctxAt(null, null, now), now)).toBe(false);
+  });
+
+  it("K308-API-011 resolver は文脈に loginAt（部品のセッションの createdAt）を入れる。ログインから 16 分たったことにすると loginAt も 16 分前になる", async () => {
+    const p = await person("login-at");
+    const t = await login(p);
+    const resolve = createSessionResolver(authFixture.auth, fixturePool);
+    const created = async () =>
+      (
+        await admin.query<{ at: Date }>('select "createdAt" as at from kaname_auth.session where token = $1', [
+          t.split(".")[0],
+        ])
+      ).rows[0]!.at;
+    const r1 = await resolve(new Headers({ authorization: `Bearer ${t}`, "user-agent": WEB_UA }));
+    expect(r1, "解ける").not.toBeNull();
+    expect(new Date(r1!.ctx.loginAt!).getTime()).toBe((await created()).getTime());
+    const id = (
+      await admin.query<{ id: string }>("select id from kaname_auth.session where token = $1", [t.split(".")[0]])
+    ).rows[0]!.id;
+    await admin.query(`update kaname_auth.session set "createdAt" = now() - interval '16 minutes' where id = $1`, [id]);
+    await admin.query("update sessions set issued_at = now() - interval '16 minutes' where auth_session_id = $1", [id]);
+    const r2 = await resolve(new Headers({ authorization: `Bearer ${t}`, "user-agent": WEB_UA }));
+    const ago = Date.now() - new Date(r2!.ctx.loginAt!).getTime();
+    expect(ago).toBeGreaterThan(15 * MIN);
+    expect(stepUpOrFreshLogin(r2!.ctx)).toBe(false);
   });
 });
