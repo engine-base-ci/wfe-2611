@@ -27,9 +27,12 @@ MARK = "k237-secret-path-7c1d"  # 住所の後ろに付けた作りものの秘�
 class Fake:
     """作りものの口と画面。delay（秒）と status を道ごとに決める。来た要求（方法・道・頭）を覚える"""
 
-    def __init__(self, delay: dict[str, float] | None = None, status: dict[str, int] | None = None):
+    def __init__(self, delay: dict[str, float] | None = None, status: dict[str, int] | None = None,
+                 timing: dict[str, str | None] | None = None):
         self.delay = delay or {}
         self.status = status or {}
+        # 口の答えの Server-Timing（K-237・A-4）。口（/api/・/health）の GET は既定で付ける。None を渡した道は付けない
+        self.timing = timing or {}
         self.seen: list[tuple[str, str, dict[str, str]]] = []
         fake = self
 
@@ -46,6 +49,9 @@ class Fake:
                 time.sleep(fake.delay.get(path, 0.0))
                 body = b"ok"
                 self.send_response(fake.status.get(path, 204 if self.command == "OPTIONS" else 200))
+                st = fake.timing.get(path, TIMING if self.command == "GET" and (path.startswith("/api/") or path == "/health") else None)
+                if st is not None:
+                    self.send_header("server-timing", st)
                 self.send_header("content-length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
@@ -62,6 +68,7 @@ class Fake:
         self.srv.server_close()
 
 
+TIMING = 'db;dur=3.2, q;desc="statements";dur=2'
 ENTRIES = [
     {"name": "ログインの画面", "base": "STAGING_BASE_URL", "method": "GET", "path": "/login", "max_ms": 150},
     {"name": "規約の今の版の口", "base": "STAGING_API_BASE", "method": "GET", "path": "/api/v1/auth/terms/current", "max_ms": 150},
@@ -192,6 +199,26 @@ class StagingPerf(unittest.TestCase):
         self.assertRegex(next((ln for ln in out.splitlines() if "ログインの画面" in ln), ""), r"[A-Za-z]+(Error|Exception|Refused)")
         self.assertNotIn("Traceback", out)
         self.assertNotIn(closed, out)
+
+    def test_K237_ST_010_server_timing_is_read(self) -> None:
+        """K237-ST-010 口の GET の答えの Server-Timing（db;dur・q;desc="statements";dur）を読み、その項目の行に DB の時間と文の数を出す
+        （規約の口：db 3 ms・文 2）。画面（/login）とプリフライトには求めない"""
+        f = self.fake()
+        r = self.run_script({"STAGING_BASE_URL": f.url, "STAGING_API_BASE": f.url})
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 0, out)
+        line = next((ln for ln in out.splitlines() if "規約の今の版の口" in ln), "")
+        self.assertRegex(line, r"db 3(\.\d)? ?ms")
+        self.assertRegex(line, r"文 2")
+
+    def test_K237_ST_011_missing_server_timing_is_red(self) -> None:
+        """K237-ST-011 口の GET の答えに Server-Timing が無い：速くても終わりの値 1・その項目の行に「Server-Timing が無い」"""
+        f = self.fake(timing={"/api/v1/auth/terms/current": None})
+        r = self.run_script({"STAGING_BASE_URL": f.url, "STAGING_API_BASE": f.url})
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 1, out)
+        self.assertIn("Server-Timing が無い", next((ln for ln in out.splitlines() if "規約の今の版の口" in ln), ""))
+
 
 if __name__ == "__main__":
     unittest.main()

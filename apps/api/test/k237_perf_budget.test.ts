@@ -204,4 +204,30 @@ describe("K-237 口ごとの DB の文の数（台帳の上限）", () => {
     }
     expect(over, over.join("\n")).toEqual([]);
   });
+
+  it('K237-API-002 台帳の全部の口：答えに Server-Timing の db（時間・ms）と q（desc="statements"・dur＝その要求が流した文の数）があり、q の数は試験が 2 つのプールで数えた文の数と同じ', async () => {
+    const bad: string[] = [];
+    for (const b of ledger.api) {
+      const url = `http://localhost${b.path.replace(":id", ticketId)}`;
+      hits.length = 0;
+      const r = await app.request(url, { method: b.method, headers: headers() });
+      const counted = hits.length;
+      const st = r.headers.get("server-timing") ?? "";
+      const db = /(?:^|,)\s*db;dur=(\d+(?:\.\d+)?)/.exec(st);
+      const q = /(?:^|,)\s*q;desc="statements";dur=(\d+)/.exec(st);
+      if (!db || !q) bad.push(`${b.name} ${b.path}：Server-Timing が無い・形が違う「${st}」`);
+      else if (Number(q[1]) !== counted) bad.push(`${b.name} ${b.path}：q ${q[1]}・数えた文 ${counted}`);
+    }
+    expect(bad, bad.join("\n")).toEqual([]);
+  });
+
+  it("K237-API-003 認証の要る口の答え（台帳の全部の口・200）に Cache-Control: private, no-store（配り先や途中に貯めさせない・付けるのは K-262）", async () => {
+    for (const b of ledger.api) {
+      const r = await app.request(`http://localhost${b.path.replace(":id", ticketId)}`, {
+        method: b.method,
+        headers: headers(),
+      });
+      expect(r.headers.get("cache-control"), `${b.name} ${b.path}`).toBe("private, no-store");
+    }
+  });
 });
