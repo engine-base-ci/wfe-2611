@@ -529,6 +529,21 @@ describe("K-313 失敗と守り", () => {
     expect(m.text.match(/https?:\/\/\S+\/password-reset\?token=/g)).toHaveLength(1);
   });
 
+  it("K313-API-018 答えの頭に Server-Timing が無い：登録済み・登録していないメール のどちらも 201 で、頭に server-timing が出ない（流した文の数で登録の有無を漏らさない・K237-API-005 から移した）", async () => {
+    await registered("timing");
+    const seen: string[] = [];
+    for (const who of [email("timing"), email("timing-none")]) {
+      const r = await forgot({ email: who });
+      expect(r.status, await r.clone().text()).toBe(201);
+      seen.push(`${who}：${r.headers.get("server-timing")}`);
+    }
+    await resetWorkIdle();
+    expect(
+      seen.filter((x) => !x.endsWith("：null")),
+      seen.join("\n"),
+    ).toEqual([]);
+  });
+
   it("K313-API-017 抜けた会社（所属 left）と今の会社がある人が頼む：記録 password_reset_requested は今の会社に 1 行だけ。抜けた会社には 0 行", async () => {
     const e = email("left-ws");
     const uid = await registered("left-ws");

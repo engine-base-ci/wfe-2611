@@ -419,6 +419,33 @@ describe("K-301 パスワードで入る：守り", () => {
     expect(await bad.text()).not.toContain(u.email);
   });
 
+  it("K301-API-027 答えの頭に Server-Timing が無い：成功（201）・違うパスワード（401）・登録していないメール（401）のどれも、ログイン中（Bearer）で呼んでも同じ（文の数で登録の有無を漏らさない・K237-API-005 から移した）", async () => {
+    const u = await h.makeUser("timing");
+    const ok = await h.signIn(u.email);
+    expect(ok.status, await ok.clone().text()).toBe(201);
+    const token = String((await h.json(ok)).data!["token"]);
+    const ghost = `k301-none-${Date.now().toString(36)}@example.com`;
+    const seen: string[] = [];
+    for (const bearer of [false, true]) {
+      const headers = bearer ? { authorization: `Bearer ${token}` } : {};
+      for (const [who, pw, want] of [
+        [u.email, PW, 201],
+        [u.email, "wrong-password-0000", 401],
+        [ghost, "wrong-password-0000", 401],
+      ] as const) {
+        const r = await h.signIn(who, pw, { headers });
+        expect(r.status, await r.clone().text()).toBe(want);
+        seen.push(
+          `${who === ghost ? "無いメール" : "在るメール"}・${want}${bearer ? "（ログイン中）" : ""}：${r.headers.get("server-timing")}`,
+        );
+      }
+    }
+    expect(
+      seen.filter((x) => !x.endsWith("：null")),
+      seen.join("\n"),
+    ).toEqual([]);
+  });
+
   it("K301-API-026 規約の新しい版にまだ同意していない人：契約の口のログインも K-53 の hook を通り、201 の後のセッションに同意し直しの印（sessions.terms_pending）が立つ", async () => {
     const u = await h.makeUser("terms");
     const ops = (await h.admin.query<{ id: string }>("select app.ops_tenant_id() as id")).rows[0]!.id;
