@@ -29,6 +29,7 @@
   "D-041.6",
   "D-042",
   "D-043",
+  "D-043.3",
   "D-044",
   "D-045",
   "D-047",
@@ -1396,6 +1397,14 @@
    "id": 71,
    "name": "キャンバスの値が正本の段（色・書体・角丸・文字）・幅の台帳は減らすだけ・台帳の形と作り手の流し直し（K-254）",
    "script": "python3 scripts/ci/canvas_design_gate.py --ledger-base-ref \"$CI_BASE\" && python3 scripts/ci/k254_canvas_values_test.py",
+   "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n",
+   "job": "spec",
+   "blocking": true
+  },
+  {
+   "id": 72,
+   "name": "画面の CSS の生の長さ（大きさ・余白・間・行の高さ・影・枠の太さが正本のトークンを通る・D8・台帳は減らすだけ・K-261）",
+   "script": "python3 scripts/ci/design_gate.py --design 04_design/DESIGN-kaname.md --mocks apps/web/components/k apps/web/features --css apps/web/styles/k-tokens.css --part --no-components --raw-lengths --ledger-base-ref \"$CI_BASE\" && python3 scripts/ci/k261_raw_lengths_test.py",
    "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n",
    "job": "spec",
    "blocking": true
