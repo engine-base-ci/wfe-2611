@@ -28,8 +28,8 @@ const msg = (id: string, fallback: string): string => CATALOG[id as keyof typeof
 const INCIDENT: ServiceIncident = { kind: "incident", title: "分身の実行が遅れています", when: "11/18 10:20 から" };
 const MAINT: ServiceIncident = {
   kind: "maintenance",
-  title: "11/20（金）2:00〜3:00 メンテナンス",
-  when: "この間は使えません",
+  title: "メンテナンス中です。この間は使えません",
+  when: "11/20 3:00 まで",
 };
 const EMAIL = "takamoto@engine-base.example";
 const OPS = "info@engine-base.com";
