@@ -1081,12 +1081,12 @@ components:
     textColor: "{colors.on-surface-variant}"
     typography: "{typography.body-sm}"
     lineHeight: 1.6
-  auth-icon:            # 四角の印（30・角丸 field・紺に白字・12px・700。済は緑・止めは赤）
+  auth-icon:            # 絵の印（30・角丸 field・淡い紺の地に紺の絵。済の印は紺の地に白・止めは赤・代表 2026-11-17「色はメインに合わせる」「絵にする」）
     width: "30px"
     height: "30px"
     rounded: "{rounded.field}"
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
+    backgroundColor: "{colors.primary-soft}"
+    textColor: "{colors.primary}"
     typography: "{typography.body-sm}"
     fontWeight: 700
   auth-note-box:        # 灰の案内の箱（地 surface・角丸 field・余白 10 12・12px・行の高さ 1.7）
@@ -1095,9 +1095,9 @@ components:
     padding: "10px 12px"
     typography: "{typography.body-sm}"
     lineHeight: 1.7
-  auth-ok-box:          # 済んだ知らせの箱（淡い緑・線・13px・行の高さ 1.7・印と字の間 10）
-    backgroundColor: "{state.success-soft}"
-    border: "1px solid {state.success-line}"
+  auth-ok-box:          # 済んだ知らせの箱（淡い紺・線・13px・行の高さ 1.7・印と字の間 10。緑にしない・代表 2026-11-17）
+    backgroundColor: "{colors.primary-soft}"
+    border: "1px solid {colors.primary-line}"
     rounded: "{rounded.field}"
     padding: "10px 12px"
     typography: "{typography.body}"
@@ -1153,9 +1153,9 @@ components:
     typography: "{typography.h3}"
     fontWeight: 400
     letterSpacing: "0.06em"
-  sec-summary:          # 安全の状態のカード（安全：淡い緑・線・角丸 card・余白 12 16・間 12）。足りないときは sec-summary-warn の色
-    backgroundColor: "{state.success-soft}"
-    border: "1px solid {state.success-line}"
+  sec-summary:          # 安全の状態のカード（安全：淡い紺・線・角丸 card・余白 12 16・間 12）。足りないときは sec-summary-warn の色
+    backgroundColor: "{colors.primary-soft}"
+    border: "1px solid {colors.primary-line}"
     rounded: "{rounded.card}"
     padding: "12px 16px"
     gap: "12px"

@@ -81,8 +81,8 @@
   white-space: nowrap;
 }
 .k-set-pill[data-tone="success"] {
-  background: var(--k-st-success-soft);
-  color: var(--k-st-success);
+  background: var(--k-primary-soft);
+  color: var(--k-primary);
 }
 .k-set-pill[data-tone="warning"] {
   background: var(--k-st-warning-container);
@@ -129,8 +129,8 @@
   width: var(--k-c-pc-step-dot-width);
   height: var(--k-c-pc-step-dot-height);
   border-radius: var(--k-r-field);
-  background: var(--k-st-success);
-  color: var(--k-card);
+  background: var(--k-primary);
+  color: var(--k-on-primary);
   font-size: var(--k-text-label-md);
   font-weight: var(--k-fw-h1);
 }
@@ -163,7 +163,7 @@
   color: var(--k-on-primary);
 }
 .k-set-step-dot[data-state="done"] {
-  background: var(--k-st-success);
+  background: var(--k-primary);
 }
 .k-set-step-dot[data-state="todo"] {
   background: var(--k-side-bg);

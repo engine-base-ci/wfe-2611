@@ -5,8 +5,8 @@ import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import "./auth-parts.css";
 
-/** 四角の印（キャンバスの icon()。字 1 つ）。tone：紺（既定）・緑（済）・赤（止め） */
-export function AuthIcon({ children, tone = "primary" }: { children: ReactNode; tone?: "primary" | "success" | "danger" }) {
+/** 絵の印（lucide の絵を渡す）。tone：淡い紺（既定）・solid＝紺の地に白（済の ✓）・赤（止め） */
+export function AuthIcon({ children, tone = "primary" }: { children: ReactNode; tone?: "primary" | "solid" | "danger" }) {
   return (
     <span className="k-auth-icon" data-tone={tone} aria-hidden="true">
       {children}

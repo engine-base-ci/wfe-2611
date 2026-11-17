@@ -13,11 +13,13 @@
   font-size: var(--k-c-auth-icon-text);
   font-weight: var(--k-c-auth-icon-fw);
 }
-.k-auth-icon[data-tone="success"] {
-  background: var(--k-st-success);
+.k-auth-icon[data-tone="solid"] {
+  background: var(--k-primary);
+  color: var(--k-on-primary);
 }
 .k-auth-icon[data-tone="danger"] {
   background: var(--k-st-danger);
+  color: var(--k-on-error);
 }
 
 /* 選ぶカード */
@@ -28,7 +30,7 @@
 }
 .k-auth-choice {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--k-c-auth-choice-gap);
   width: 100%;
   padding: var(--k-c-auth-choice-pad);
@@ -40,8 +42,11 @@
   text-align: left;
   cursor: pointer;
 }
-a.k-auth-choice {
+/* 行き先のカード：入口の枠の字のリンク（.k-auth a：下線・紺）を掛けない */
+a.k-auth-choice,
+.k-auth a.k-auth-choice {
   box-sizing: border-box;
+  color: var(--k-on-surface);
   text-decoration: none;
 }
 .k-auth-choice:hover:not(:disabled) {
@@ -117,8 +122,8 @@ a.k-auth-choice {
   width: var(--k-c-auth-ok-icon-width);
   height: var(--k-c-auth-ok-icon-height);
   border-radius: var(--k-c-auth-ok-icon-radius);
-  background: var(--k-st-success);
-  color: var(--k-card);
+  background: var(--k-primary);
+  color: var(--k-on-primary);
   font-size: var(--k-text-body-sm);
   font-weight: var(--k-fw-h1);
 }

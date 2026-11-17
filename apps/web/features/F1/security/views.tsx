@@ -196,7 +196,7 @@ export function SecurityForced({
           disabled={passkeyUnsupported}
         />
         <ChoiceCard
-          icon="6"
+          icon={<Smartphone size={16} />}
           title="2 段階認証を付ける"
           desc="入るたびに、パスワードに加えてスマホの認証アプリの 6 けたを打つ"
           onPick={onTwoFactor}

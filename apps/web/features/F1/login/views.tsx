@@ -5,7 +5,7 @@
 //   同じ部品で足した（07_functional/段2-F1/機能分解.md の 2 章）
 import Link from "next/link";
 import { useRef, type ReactNode } from "react";
-import { Fingerprint } from "lucide-react";
+import { Fingerprint, KeyRound, UserCog } from "lucide-react";
 import { Button, PasswordField, TextField } from "@/components/k";
 import { AuthIcon, ChoiceCard, NoteBox, ResultBox, StatusStrip, type ServiceIncident } from "@/components/k/auth-parts";
 import { AuthFrame, HELP_HREF } from "../sign-up/frame";
@@ -245,13 +245,13 @@ export function LoginRecover(p: LoginRecoverProps) {
           パスキーの端末や認証アプリが使えないときは、次のどちらかで入れます。SMS では入れません（乗っ取りに弱いため）。
         </p>
         <ChoiceCard
-          icon="鍵"
+          icon={<KeyRound size={16} />}
           title="バックアップコードで入る"
           desc="2 段階認証を付けたときに保存した 10 個のコードのうち 1 つを入れる。1 つは 1 回だけ使える"
           onPick={p.onBackup}
         />
         <ChoiceCard
-          icon="管"
+          icon={<UserCog size={16} />}
           title="ワークスペースの管理者に再設定を頼む"
           desc={
             p.canAsk
@@ -277,7 +277,7 @@ export function LoginAdded({ onAdd, onSkip }: { onAdd?: () => void; onSkip?: () 
     <AuthFrame>
       <div className="k-auth-form" data-auth="added">
         <div className="k-login-center">
-          <AuthIcon tone="success">✓</AuthIcon>
+          <AuthIcon tone="solid">✓</AuthIcon>
         </div>
         <h1>入れました</h1>
         <p className="k-auth-lead" data-kind="body">

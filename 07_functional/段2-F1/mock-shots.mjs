@@ -15,7 +15,13 @@ for (const w of [375, 768, 1440]) {
     await p.waitForTimeout(400);
     const m = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - document.documentElement.clientWidth, h1: [...document.querySelectorAll("h1")].map((h) => h.textContent).join("|") }));
     res.push({ id, w, ...m });
-    await p.screenshot({ path: `${out}/${id}-${w}.png`, fullPage: true });
+    // 固定の部品（左のメニュー・下のタブ）がページの途中に写らないように、画面の高さをページの高さに合わせてから撮る
+    const base = w === 375 ? 812 : 900;
+    const full = await p.evaluate(() => document.documentElement.scrollHeight);
+    await p.setViewportSize({ width: w, height: Math.max(base, full) });
+    await p.waitForTimeout(150);
+    await p.screenshot({ path: `${out}/${id}-${w}.png` });
+    await p.setViewportSize({ width: w, height: base });
   }
   await p.close();
 }

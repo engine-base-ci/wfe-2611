@@ -864,8 +864,8 @@
   --k-c-auth-icon-width: 30px;
   --k-c-auth-icon-height: 30px;
   --k-c-auth-icon-radius: var(--k-r-field);
-  --k-c-auth-icon-bg: var(--k-primary);
-  --k-c-auth-icon-fg: var(--k-on-primary);
+  --k-c-auth-icon-bg: var(--k-primary-soft);
+  --k-c-auth-icon-fg: var(--k-primary);
   --k-c-auth-icon-text: var(--k-text-body-sm);
   --k-c-auth-icon-lh: var(--k-lh-body-sm);
   --k-c-auth-icon-fw: 700;
@@ -875,8 +875,8 @@
   --k-c-auth-note-box-text: var(--k-text-body-sm);
   --k-c-auth-note-box-fw: var(--k-fw-body-sm);
   --k-c-auth-note-box-lh: 1.7;
-  --k-c-auth-ok-box-bg: var(--k-st-success-soft);
-  --k-c-auth-ok-box-border: 1px solid var(--k-st-success-line);
+  --k-c-auth-ok-box-bg: var(--k-primary-soft);
+  --k-c-auth-ok-box-border: 1px solid var(--k-primary-line);
   --k-c-auth-ok-box-radius: var(--k-r-field);
   --k-c-auth-ok-box-pad: 10px 12px;
   --k-c-auth-ok-box-text: var(--k-text-body);
@@ -930,8 +930,8 @@
   --k-c-backup-code-lh: var(--k-lh-h3);
   --k-c-backup-code-fw: 400;
   --k-c-backup-code-ls: 0.06em;
-  --k-c-sec-summary-bg: var(--k-st-success-soft);
-  --k-c-sec-summary-border: 1px solid var(--k-st-success-line);
+  --k-c-sec-summary-bg: var(--k-primary-soft);
+  --k-c-sec-summary-border: 1px solid var(--k-primary-line);
   --k-c-sec-summary-radius: var(--k-r-card);
   --k-c-sec-summary-pad: 12px 16px;
   --k-c-sec-summary-gap: 12px;
