@@ -48,8 +48,9 @@
   display: inline-flex;
   color: var(--k-on-surface-variant);
 }
+/* 名前と補足は 240 を元に伸び縮みし、札とボタンは横に並ぶ（幅が足りないときだけ下へ・キャンバス MeLogin の flex: 1 1 240px） */
 .k-set-main {
-  flex: 1 1 auto;
+  flex: 1 1 var(--k-c-pc-set-label-width);
   min-width: 0;
   display: flex;
   flex-direction: column;

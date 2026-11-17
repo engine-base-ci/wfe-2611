@@ -8,7 +8,7 @@ import { useRef, type ReactNode } from "react";
 import { Fingerprint } from "lucide-react";
 import { Button, PasswordField, TextField } from "@/components/k";
 import { AuthIcon, ChoiceCard, NoteBox, ResultBox, StatusStrip, type ServiceIncident } from "@/components/k/auth-parts";
-import { AuthFrame } from "../sign-up/frame";
+import { AuthFrame, HELP_HREF } from "../sign-up/frame";
 import { CodeBoxes } from "./code-boxes";
 import "./login.css";
 import "./views.css";
@@ -264,7 +264,7 @@ export function LoginRecover(p: LoginRecoverProps) {
         {asked ? <ResultBox tone={asked.tone}>{asked.text}</ResultBox> : null}
         <NoteBox>
           入れたら、すぐに新しいパスキーを付け、なくした端末を「ログインと安全」から取り消してください。なくした端末の分身の作業は止まります。
-          管理者があなた 1 人のときは、運営が本人を確かめて戻します（<Link href="/help">困ったとき</Link>）
+          管理者があなた 1 人のときは、運営が本人を確かめて戻します（<Link href={HELP_HREF}>困ったとき</Link>）
         </NoteBox>
       </div>
     </AuthFrame>
@@ -306,7 +306,7 @@ export function LoginBlocked({ msg, onBack }: { msg: string; onBack?: () => void
           ログインの画面に戻る
         </Button>
         <p className="k-auth-alt">
-          わからないときは <Link href="/help">困ったとき</Link>
+          わからないときは <Link href={HELP_HREF}>困ったとき</Link>
         </p>
       </div>
     </AuthFrame>
