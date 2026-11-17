@@ -11,7 +11,7 @@ SCREEN_API = {
     # ---------------------------------------------------------------- チケット（08_api/phase1/01_チケット.md）
     "tickets": [
         # 一覧・数・探す
-        ("GET", "/tickets", "A58|A113", T, "listTickets", ["ticket_kinds", "ticket_stages", "members", "clients"]),
+        ("GET", "/tickets", "A58|A113|A99", T, "listTickets", ["ticket_kinds", "ticket_stages", "members", "clients"]),
         ("GET", "/scopes/:id/overview", "A58", T, "getScopeOverview", ["scopes", "ticket_stages"]),
         # 外枠の役と今いる会社の名前（K-253・D-144.2）。今は手で書いた道すじ GET /api/auth-ext/me が答え、移す先がこの getMe（D-128.88・持ち主 K-70）
         ("GET", "/me", "A74", "members", "getMe", ["tenant_memberships", "tenants"]),
@@ -491,7 +491,7 @@ SCREEN_API = {
 }
 
 
-# 表の行ではない答えの形（operationId → 名前と項目）。項目の型は string／integer／number／boolean／object／array／uuid／uuid[]（後ろの ? は null 可）
+# 表の行ではない答えの形（operationId → 名前と項目）。項目の型は string／integer／number／boolean／object／array／uuid／uuid[]／string[]（後ろの ? は null 可）
 # 表の行ではない入力の形（K-19）。無い口は「表の名前＋Input」
 INPUTS = {
     "stepUp": ("StepUpInput", {"password": "string", "code": "string"}),
@@ -513,6 +513,8 @@ INPUTS = {
                                            "parent_ticket_id": "uuid", "estimate_minutes": "any", "sections": "object",
                                            "notify_member_ids": "uuid[]", "draft_id": "uuid", "source_draft_id": "uuid"}),   # source_draft_id：続きとして出した元の下書き（作ったら消す・K-60)
     "saveMyTicketDraft": ("TicketDraftInput", {"draft_id": "uuid", "body": "object", "discard": "boolean"}),
+    # K-250：key が無ければ箱を閉じる。在れば任意の項目（credentials）を「あとで」で飛ばす（ほかの値は 422・欄 key）
+    "dismissSetupTasks": ("DismissSetupTasksInput", {"key": "string"}),
     # K-62：AI に任せる。任せる体は空（担当者・人・プロンプトは入れさせない・押した人の AI が動く・D-128.138）。PC の口は仕事の id を道すじで受ける（体に入れない）
     "delegateTicket": ("TicketDelegateInput", {}),
     "takeBridgeJob": ("BridgeTakeInput", {"wait_sec": "integer", "protocol": "integer", "idle": "boolean"}),
@@ -753,6 +755,7 @@ UNEXPRESSIBLE_422 = {
     "createSignup": ["漏れたことのあるパスワード（E-VAL-011）", "制御文字・NFKC で形や長さが変わるメール・名前・会社名"],
     "stepUp": ["2 段階を使う人のコードが空（条件つき）"],
     "consentToTerms": ["無い版の ID（版の ID の在りか）"],
+    "dismissSetupTasks": ["任意でない項目・知らない key"],   # K-250：key は形（string）だけ契約に書け、任意の項目（credentials）かは口が決める
 }
 # 頭（header）で受ける値（operationId → 名前）。URL に載せるとアクセスの記録に残るものは頭で渡す（D-128.142）
 HEADERS = {
@@ -799,7 +802,10 @@ RESPONSES = {
     "stepUp": ("StepUp", {"step_up_at": "string", "valid_until": "string"}),
     "getMe": ("Me", {"member": "object", "workspaces": "array", "workspace_name": "string?"}),   # workspace_name：今いる会社の名前（前後の空白を取り、空なら null）。今は GET /api/auth-ext/me が返す（K-253）
     "getMyUsage": ("MyUsage", {"five_hour": "object", "month": "object", "by_workspace": "array", "notify_at_percent": "integer", "on_exhausted": "string"}),
-    "listSetupTasks": ("SetupTask", {"key": "string", "label": "string", "done": "boolean", "href": "string"}),
+    # K-250：はじめにやること（passkey・pc・credentials の 3 つ）。passkey は機能ができるまで available false・行き先 null（D-145.11）。credentials は任意（optional）で「あとで」で飛ばせる（skipped・D-145.13）
+    "listSetupTasks": ("SetupTask", {"key": "string", "label": "string", "desc": "string", "done": "boolean", "href": "string?", "available": "boolean", "optional": "boolean", "skipped": "boolean"}),
+    # K-250：閉じる・飛ばすの後の今の状態（箱を閉じたか・飛ばした項目）
+    "dismissSetupTasks": ("SetupTasksDismissed", {"dismissed": "boolean", "skipped": "string[]"}),
     "getNotificationSettings": ("NotificationSettings", {"email_digest": "boolean", "quiet_hours": "object", "paused_until": "string?", "urgent_override": "array", "events": "array"}),
     "createPairingCode": ("PairingCode", {"code": "string", "expires_at": "string"}),
     "getLatestBridgeRelease": ("BridgeRelease", {"released": "boolean", "version": "string", "released_at": "string", "update": "object?"}),   # その OS・CPU の更新が無いと update: null
@@ -879,10 +885,11 @@ RESPONSES = {
     "getServiceStatus": ("ServiceStatus", {"components": "array", "banner": "object", "maintenance": "object"}),
     "getServiceStatusForMember": ("ServiceStatus", {"components": "array", "banner": "object", "maintenance": "object"}),
 }
-# 一覧の答えの meta に足す数（数だけの API を作らず、一覧の 1 回目で返す・D-128.111）
+# 一覧の答えの meta に足す数（数だけの API を作らず、一覧の 1 回目で返す・D-128.111）。値は型の名前か、型の決まりの辞書（null を返す欄・K-92）
 META = {
-    "listTickets": {"counts": "object"},
+    "listTickets": {"next_cursor": {"type": "string", "nullable": True}},   # 次の分の鍵（keyset・最後の分は null）。総数も数も返さない（D-144.3・K-92）
     "listScopes": {"writable": "array"},   # チケットを書けるグループの id（K-60）
+    "listSetupTasks": {"dismissed": "boolean"},   # 箱を「いまは閉じる」で閉じたか（K-250・D-128.62）
     "listApprovalQueue": {"counts": "object"},
     "listClients": {"counts": "object"},
     "listOpsWorkspaces": {"summary": "object"},
@@ -893,9 +900,13 @@ META = {
 RATES = {
     "claimPairingCode": "5/min/ip",   # 総当たりを防ぐ（D-089）
 }
-# 一覧の絞り込み（operationId → query の名前）。cursor・limit・sort はいつも付く
+# 一覧の口の細目（K-92）：limit の上限・sort を受けない口・説明（行為から作る説明の代わり）・答えの meta の形（endpoints.json の outputs_2xx）
+LIST_DETAILS = {
+    "listTickets": {"limit_max": 100, "sort": False, "desc": "取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号で絞る・期限切れの印）", "meta": "{ next_cursor }"},
+}
+# 一覧の絞り込み（operationId → query の名前）。cursor・limit・sort はいつも付く（sort は LIST_DETAILS で外せる）
 QUERIES = {
-    "listTickets": ["view", "scope_id", "q", "kind_id", "stage_id", "assignee_id", "client_id", "due_from", "due_to", "start_from", "start_to", "overdue", "fire", "parent", "fields"],
+    "listTickets": ["view", "q", "scope_id"],   # ほかの絞り込みは K-67 が作るまで 422・E-VAL-018（K-92・D-128.152）
     "search": ["q", "kinds"],
     "listNotifications": ["unread", "actor_member_id"],
     "listMembers": ["scope_id", "q"],

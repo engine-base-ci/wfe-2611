@@ -93,7 +93,13 @@ COMP_PROP = {"backgroundColor": "bg", "textColor": "fg", "border": "border", "ro
              # 部品の太さと中の間（K-218）。太さは書体の段より部品の値が勝つ
              "fontWeight": "fw", "gap": "gap",
              # 小窓の頭・足の線、× の大きさ、使えない状態（K-218）
-             "borderTop": "border-top", "borderBottom": "border-bottom", "width": "width", "opacity": "opacity"}
+             "borderTop": "border-top", "borderBottom": "border-bottom", "width": "width", "opacity": "opacity",
+             # 入口の枠のロゴの字の間（K-255）
+             "letterSpacing": "ls",
+             # 迫り出す面の影と縁の輪（K-229：小窓。色は colors を参照するので、暗いテーマでは暗い側の値に替わる）
+             "shadow": "shadow",
+             # 浮く箱の上からの位置・小さな印の縦の位置（K-251：表示設定の箱・炎の印）
+             "top": "top", "verticalAlign": "va"}
 
 
 def ref(v: str) -> str:

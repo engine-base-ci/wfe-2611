@@ -184,7 +184,7 @@ class Boards(unittest.TestCase):
 
     def test_K257_CV_003_fidelity_groups(self):
         """K257-CV-003 突き合わせの組：approve-modal の絵は StApproveModal・complete-modal の小窓のセレクタは role=dialog（× を持つふつうの小窓）・
-        組 return-modal（kind dialog・絵 StReturnModal・道 /tickets/{ticket}・state return-modal・幅 1440 と 375・持ち主 K-229・enrolled false・役 dialog・dialog-title・primary）が在る"""
+        組 return-modal（kind dialog・絵 StReturnModal・道 /tickets/{ticket}・state return-modal・幅 1440 と 375・持ち主 K-229・enrolled true（K-229 が入れる）・役 dialog・dialog-title・primary）が在る"""
         g = groups()
         self.assertEqual(g["approve-modal"]["canvas"], "StApproveModal")
         self.assertTrue(all('role="alertdialog"' not in p["canvas"] for p in g["complete-modal"]["pairs"]))
@@ -193,7 +193,7 @@ class Boards(unittest.TestCase):
         self.assertTrue(r, "組 return-modal が無い")
         self.assertEqual(
             (r["kind"], r["canvas"], r["app"], r["state"], r["widths"], r["owner"], r["enrolled"]),
-            ("dialog", "StReturnModal", "/tickets/{ticket}", "return-modal", [1440, 375], "K-229", False),
+            ("dialog", "StReturnModal", "/tickets/{ticket}", "return-modal", [1440, 375], "K-229", True),
         )
         self.assertEqual(sorted(p["role"] for p in r["pairs"]), ["dialog", "dialog-title", "primary"])
 
@@ -256,6 +256,67 @@ class Boards(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, script + r.stdout + r.stderr)
             changed = [f.name for f in CANVAS.glob("*.dc.html") if (pathlib.Path(d) / f.name).read_text(encoding="utf-8") != f.read_text(encoding="utf-8")]
         self.assertEqual(changed, [])
+
+    def _tree(self, d: str) -> pathlib.Path:
+        """作り手と絵と設定の写しの木（本物の木は読むだけ）。作り手は写しの木の中の 04_design/canvas_gen を流す"""
+        t = pathlib.Path(d)
+        shutil.copytree(ROOT / "04_design", t / "04_design", ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(ROOT / "11_tickets", t / "11_tickets")
+        (t / "packages" / "errors" / "src").mkdir(parents=True)
+        shutil.copy(CATALOG, t / "packages" / "errors" / "src" / "catalog.ts")
+        return t
+
+    def _run(self, t: pathlib.Path, script: str) -> None:
+        env = {k: v for k, v in os.environ.items() if k not in ("KANAME_CANVAS", "K257_NO_SIDEFILES")}
+        r = subprocess.run([sys.executable, script], cwd=t / "04_design" / "canvas_gen", env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, script + r.stdout[-2000:] + r.stderr[-2000:])
+
+    def test_K257_CV_008_sidefiles_kept(self):
+        """K257-CV-008 作り手を設定ごと流し直しても（K257_NO_SIDEFILES なし）、持ち主が後から直した物は戻らない：写しの木で
+        組 return-modal・approvals-empty を enrolled: true に、bridge-code の「足のボタン（あとで）」の画面の側のセレクタを替え、canvas.json の ApEmpty（k219.py の絵）・StApproveModal（k257.py の絵）の題を替えてから
+        k257.py と k219.py を流しても、fidelity.json・canvas.json・canvas-screens.json・見比べの 1 枚 K-257.html・K-219.html は 1 字も変わらない（組と絵の置き場は無いときだけ足す）。
+        k257.py の後は、どの絵も 1 字も変わらない"""
+        with tempfile.TemporaryDirectory() as d:
+            t = self._tree(d)
+            fp = t / "04_design" / "fidelity.json"
+            f = json.loads(fp.read_text(encoding="utf-8"))
+
+            def edit(g: dict) -> dict:
+                if g["id"] in ("return-modal", "approvals-empty"):
+                    return {**g, "enrolled": True}
+                if g["id"] == "bridge-code":
+                    return {**g, "pairs": [{**p, "app": ".k-dialog-actions .k-btn"} if p["name"] == "足のボタン（あとで）" else p for p in g["pairs"]]}
+                return g
+
+            f["groups"] = [edit(g) for g in f["groups"]]
+            fp.write_text(json.dumps(f, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+            cp = t / "04_design" / "canvas" / "canvas.json"
+            c = json.loads(cp.read_text(encoding="utf-8"))
+            for k in ("ApEmpty.dc.html", "StApproveModal.dc.html"):
+                c["boards"][k] = {**c["boards"][k], "title": "持ち主が直した題"}
+            cp.write_text(json.dumps(c, ensure_ascii=False, indent=1), encoding="utf-8")
+            files = ["04_design/fidelity.json", "04_design/canvas/canvas.json", "04_design/canvas-screens.json",
+                     "04_design/canvas-review/K-257.html", "04_design/canvas-review/K-219.html"]
+            before = {p: (t / p).read_text(encoding="utf-8") for p in files}
+            boards = {f.name: f.read_text(encoding="utf-8") for f in (t / "04_design" / "canvas").glob("*.dc.html")}
+            self._run(t, "k257.py")
+            changed = [n for n, s in boards.items() if (t / "04_design" / "canvas" / n).read_text(encoding="utf-8") != s]
+            self._run(t, "k219.py")
+            changed += [p for p in files if (t / p).read_text(encoding="utf-8") != before[p]]
+        self.assertEqual(changed, [])
+
+    def test_K257_CV_008_other_generators(self):
+        """K257-CV-008 承認待ちの絵の持ち主も k257.py：lists.py か k219.py を単独で流しても、その後に k257.py を流しても、
+        このチケットの絵（変えた 14 枚と ApEmpty）は今の木と 1 字も変わらない（lists.py は Approvals を書かない・k219.py は今の Approvals から同じ ApEmpty を作る）"""
+        mine = [f"{n}.dc.html" for n in CHANGED + ["ApEmpty"]]
+        bad = []
+        for other in ("lists.py", "k219.py"):
+            with tempfile.TemporaryDirectory() as d:
+                t = self._tree(d)
+                for step, script in (("単独", other), ("k257.py の後", "k257.py")):
+                    self._run(t, script)
+                    bad += [f"{other}（{step}）：{n}" for n in mine if (t / "04_design" / "canvas" / n).read_text(encoding="utf-8") != (CANVAS / n).read_text(encoding="utf-8")]
+        self.assertEqual(bad, [])
 
     def test_K257_CV_011_pc_actions(self):
         """K257-CV-011 PC をつなぐの絵に、今の画面に在って絵に無かった操作を全部、画面の本物の文と形で描き足す：EdPC の 2 段目の説明の行の中に button[data-act="new-code"]「新しいコード」（字のリンクの形）、MePC の切れている行の直し方の箱の中に E-CONN-001 の文と button[data-act="wake"]「Bridge を起こす」、3 枚とも本文の最後の「ほかの設定」の文の中に a[data-act="legacy"]「前の設定の画面」、MePC の頭の並びで題の前に a[data-act="back"]「戻る」（EdPC・MePCInstalled には無い）、MePCInstalled のつなぐの隣に button[data-act="switch-account"]「このアカウントに切り替える」（危ない操作の形）。条件つきの 2 つ（戻る・切り替える）は見比べの 1 枚に「…のときだけ出る」の 1 行。受け取るは字のリンクのまま（枠のボタンにしない）・行は足さない（札 3 つ・最後に見えた 1 つのまま）"""
@@ -322,6 +383,23 @@ class Boards(unittest.TestCase):
         self.assertRegex(h20, r"<h1[^>]*font-size: ?20px")
         # 題のほかは起こし直した絵とちょうど同じ（決める人が題の大きさだけを見比べられる）
         self.assertEqual(re.sub(r"(<h1[^>]*font-size: ?)22px", r"\g<1>20px", h22, count=1), h20)
+
+    def test_K257_CV_013_k219_review_unchanged(self):
+        """K257-CV-013 k219.py の見比べの 1 枚の作り方（review_sheet）を写しの置き場で流すと、今の 04_design/canvas-review/K-219.html と一字同じ
+        （k219.py から移した 6 枚の絵は書かないが、見比べの区画は残す。作り手を流し直しても見比べが変わらない）"""
+        code = (
+            "import sys, pathlib\n"
+            "sys.path.insert(0, sys.argv[1])\n"
+            "import k219\n"
+            "k219.ROOT = sys.argv[2]\n"
+            "k219.review_sheet()\n"
+        )
+        with tempfile.TemporaryDirectory() as d:
+            env = dict(os.environ, KANAME_CANVAS=str(CANVAS) + "/")   # 絵は読むだけ（review_sheet は絵を書かない）
+            r = subprocess.run([sys.executable, "-c", code, str(GEN), d], cwd=GEN, env=env, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            got = (pathlib.Path(d) / "04_design" / "canvas-review" / "K-219.html").read_text(encoding="utf-8")
+        self.assertEqual(got, (ROOT / "04_design" / "canvas-review" / "K-219.html").read_text(encoding="utf-8"))
 
     def test_K257_CV_009_no_showcase_for_owned_groups(self):
         """K257-CV-009 段 1 の小窓の組（approve-modal・complete-modal・return-modal）の絵は、どれも小窓がちょうど 1 つの絵（role=dialog と alertdialog の section が 1 つ）"""

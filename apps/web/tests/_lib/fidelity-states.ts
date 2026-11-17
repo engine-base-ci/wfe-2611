@@ -6,6 +6,7 @@
 //   外枠の組（shell-nav・shell-tabs・K-138）：口は網の手前（page.route）で差し替え、本人の Bridge（127.0.0.1:38617）にも届かせない。
 //     後から届く口の値（承認待ちの数の印・自分の札・グループ・PC）が描かれるまで待ってから返す（届く前の値で比べない）
 import { expect, type Page, type Route } from "@playwright/test";
+import { TICKET, executedBand, mockApi } from "../features/F5/approve-complete.harness";
 
 export { routeCanvasFonts } from "../../../../scripts/ci/fidelity_compare.mjs";
 
@@ -13,7 +14,12 @@ const WS = "aaaaaaaa-0000-4000-8000-000000000001";
 const ME = "11111111-0000-4000-8000-000000000001";
 
 /** 外枠の口を差し替える：役 owner・名前 高本・会社 ENGINE BASE・承認待ち n・グループ 営業 EG・受託開発 JD・経理 KR・PC live（キャンバス Main と同じ人とデータ） */
-async function shellApi(page: Page, approvals: number): Promise<void> {
+/** 一覧の画面の組（K-251）が渡す、一覧の口の答えと、はじめにやることの口の答え。無ければ前のまま（一覧は 501・はじめにやることは 404） */
+interface ListReply {
+  tickets?: unknown[];
+  setupTasks?: unknown[];
+}
+async function shellApi(page: Page, approvals: number, list: ListReply = {}): Promise<void> {
   await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), `tok-${WS}`);
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route: Route) => {
@@ -54,14 +60,339 @@ async function shellApi(page: Page, approvals: number): Promise<void> {
       ]);
     else if (p === "/api/v1/ticket_kinds") r = ok([], { limit: 50 });
     else if (p === "/api/v1/members") r = ok([{ id: ME, display_name: "高本", kind_id: "human" }], { limit: 200 });
+    else if (p === "/api/v1/tickets" && req.method() === "GET" && list.tickets)
+      r = ok(list.tickets, { next_cursor: null });
     else if (p === "/api/v1/tickets" && req.method() === "GET")
       r = { status: 501, body: { error: "not_implemented", code: "NOT_IMPLEMENTED" } };
+    else if (p === "/api/v1/me/setup-tasks" && list.setupTasks) r = ok(list.setupTasks, { dismissed: false });
     else if (p === "/api/v1/me/ticket-drafts") r = ok([]);
     await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
   });
 }
 
+/** 一覧の画面の組（K-251）の行：キャンバス Main の自分に関わるものの 6 件（題名・番号・担当・期限は絵の値） */
+const LIST_ROWS = [
+  ["EG-128", "セイコー様へ 11月分の請求書を送る", "タスク", "awaiting_approval", "承認待ち", true, "2026-11-01", true],
+  ["JD-198", "京蟻 管理画面の表示崩れ（Safari）", "課題", "doing", "作業中", false, "2026-10-31", true],
+  ["EG-127", "発注ナビ 新着案件に応募文を出す", "タスク", "running", "実行中", true, "2026-11-02", false],
+  ["EG-121", "京蟻 見積の金額と単価の根拠を確認する", "QA", "checking", "確認中", true, "2026-11-02", false],
+  ["EG-119", "問い合わせ（山田様）に一次返信する", "タスク", "doing", "作業中", false, "2026-11-05", false],
+  ["JD-200", "受託開発 定例（議題・議事・決定）", "会議", "todo", "未着手", false, "2026-11-06", false],
+] as const;
+const listRows = (): unknown[] =>
+  LIST_ROWS.map(([number, title, kind, key, stage, ai, due, late], i) => ({
+    id: `0193c5a0-0000-7000-8000-00000000f${String(100 + i)}`,
+    number,
+    title,
+    kind: { id: `k-${kind}`, name: kind },
+    stage: { id: `s-${key}`, name: stage, key },
+    assignee: { id: ME, display_name: "高本" },
+    delegated_to_clone: ai,
+    due_on: due,
+    overdue: late,
+    updated_at: "2026-11-02T00:00:00Z",
+    parent_ticket_id: null,
+    depth: 1,
+  }));
+/** はじめにやることの口（K-250）の答え：パスキーは使えない・PC と ログイン情報はまだ */
+const SETUP_TASKS = [
+  {
+    key: "passkey",
+    label: "パスキーを付ける",
+    desc: "まだ付けられません。数には入れていません",
+    done: false,
+    href: null,
+    available: false,
+    optional: false,
+    skipped: false,
+  },
+  {
+    key: "pc",
+    label: "PC をつなぐ",
+    desc: "分身はあなたの PC で動く。つなぐまで、分身は話すだけで実行はしない",
+    done: false,
+    href: "/setup/bridge",
+    available: true,
+    optional: false,
+    skipped: false,
+  },
+  {
+    key: "credentials",
+    label: "ログイン情報を預ける",
+    desc: "分身に使わせるメール・サービスのログイン。値は誰にも見せない",
+    done: false,
+    href: "/settings/credentials",
+    available: true,
+    optional: true,
+    skipped: false,
+  },
+];
+
+/** 入口（登録・待つ）の口を差し替える（K-255）。ログインしていない人・規約の今の版は空・申し込みは pending。
+ *  hold の口は答えない（確かめ中・読み込み中の状態を作る） */
+const SIGNUP_EMAIL = "takamoto@engine-base.example";
+const SIGNUP_TOKEN = "st_fidelity_0123456789abcdefghijklmnopqrstuvwxyz";
+async function authApi(page: Page, hold: { me?: boolean; status?: boolean } = {}): Promise<void> {
+  await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
+  await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route: Route) => {
+    const req = route.request();
+    const p = new URL(req.url()).pathname;
+    let r: { status: number; body: unknown } = {
+      status: 401,
+      body: { error: "unauthenticated", code: "UNAUTHENTICATED" },
+    };
+    if (/\/me$/.test(p) && hold.me) return; // 答えない（確かめ中のまま）
+    if (p === "/api/v1/auth/sign-up/status") {
+      if (hold.status) return; // 答えない（読み込み中のまま）
+      r = { status: 200, body: { data: { state: "pending", email: SIGNUP_EMAIL } } };
+    } else if (p === "/api/v1/auth/terms/current") r = { status: 200, body: { data: [] } };
+    await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+  });
+}
+/** 待つ画面の申し込みの印をこのタブに置く（登録の答えと同じ形・features/F1/sign-up/store.ts） */
+async function putTicket(page: Page): Promise<void> {
+  await page.addInitScript(
+    ([t, e]) =>
+      window.sessionStorage.setItem(
+        "kaname.signup",
+        JSON.stringify({ token: t, email: e, sent: true, mailError: null }),
+      ),
+    [SIGNUP_TOKEN, SIGNUP_EMAIL] as const,
+  );
+}
+/** 確認のリンクと同意し直しの口を差し替える（K-256）。verify：hold＝確定の口が答えない（確定中のまま）・expired＝410・used＝409。
+ *  同意し直しは本人（/me）と今の版（利用規約・プライバシーポリシーの 2 つ）を返す */
+const VERIFY_TOKEN = "vt_fidelity_0123456789abcdefghijklmnopqrstuvwxyz";
+const TERMS_AT = "2026-11-01T00:00:00.000Z";
+async function verifyApi(page: Page, verify: "hold" | "expired" | "used" | "none"): Promise<void> {
+  await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
+  await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route: Route) => {
+    const req = route.request();
+    const p = new URL(req.url()).pathname;
+    let r: { status: number; body: unknown } = {
+      status: 401,
+      body: { error: "unauthenticated", code: "UNAUTHENTICATED" },
+    };
+    if (req.method() === "POST" && p === "/api/v1/auth/sign-up/verify") {
+      if (verify === "hold") return; // 答えない（確定中のまま）
+      if (verify === "expired")
+        r = {
+          status: 410,
+          body: { code: "E-AUTH-003", message: "リンクの期限が切れました。もう一度登録してください" },
+        };
+      else if (verify === "used")
+        r = {
+          status: 409,
+          body: {
+            code: "E-CONF-011",
+            message: "このメールアドレスの登録は確認まで終わっています。ログインしてください",
+          },
+        };
+    } else if (p === "/api/v1/auth/terms/current")
+      r = {
+        status: 200,
+        body: {
+          data: [
+            {
+              id: "00000000-0000-4000-8000-000000000301",
+              kind: "terms",
+              version: "第2版",
+              url: "/legal/terms?v=2",
+              published_at: TERMS_AT,
+            },
+            {
+              id: "00000000-0000-4000-8000-000000000302",
+              kind: "privacy",
+              version: "第2版",
+              url: "/legal/privacy?v=2",
+              published_at: TERMS_AT,
+            },
+          ],
+        },
+      };
+    else if (/\/me$/.test(p) && verify === "none")
+      r = { status: 200, body: { data: { id: ME, email: SIGNUP_EMAIL, name: "高本" } } };
+    await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+  });
+}
+const withToken = (path: string) => `${path}${path.includes("?") ? "&" : "?"}token=${VERIFY_TOKEN}`;
+
+/** ログインの口を差し替える（K-221）。ログインしていない人・メールとパスワードの口は 2 段階の確かめを求める */
+async function loginApi(page: Page): Promise<void> {
+  await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
+  await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route: Route) => {
+    const p = new URL(route.request().url()).pathname;
+    let r: { status: number; body: unknown } = {
+      status: 401,
+      body: { error: "unauthenticated", code: "UNAUTHENTICATED" },
+    };
+    if (p === "/api/auth-ext/sign-in")
+      r = { status: 200, body: { data: { token: null, two_factor: true, two_factor_cookie: "tf-fidelity" } } };
+    else if (p === "/api/auth/get-session") r = { status: 200, body: { session: null, user: null } };
+    await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+  });
+}
+
+/** チケットの詳細の小窓（K-229・キャンバス StApproveModal・StCompleteModal・StReturnModal）：口を差し替えてチケットを開き、
+ *  帯（region「承認と実行」）のボタンで小窓を開き、題が出るまで待つ */
+/** 完了の小窓の実施事項：キャンバス StCompleteModal と同じ 5 つ（済み 4・残り 1） */
+const CANVAS_TODO = [
+  "- [x] 新着から条件に合う案件を選ぶ（3 件 → 1 件）",
+  "- [x] 案件の要件と予算を読む",
+  "- [x] 応募文を作る（過去の採用文 3 件を参考）",
+  "- [x] 確認を通す",
+  "- 発注ナビの画面から応募する（承認のあと）",
+].join("\n");
+async function openBandModal(page: Page, path: string, button: string, title: string, done = false): Promise<void> {
+  await (done ? mockApi(page, { ...executedBand, todo: CANVAS_TODO }) : mockApi(page));
+  await page.goto(path.replace("{ticket}", TICKET));
+  await page.getByRole("region", { name: "承認と実行" }).getByRole("button", { name: button, exact: true }).click();
+  await expect(page.locator(".k-dialog .k-dialog-title")).toHaveText(title);
+}
+
+/** 3 秒たっても終わらないときに出る文（D-144.8）が出るまで待つ（決めた秒数では待たない） */
+async function untilStatusText(page: Page, text: string): Promise<void> {
+  await expect(page.locator('[data-part="auth-box"]').getByRole("status")).toContainText(text, { timeout: 15_000 });
+}
+
+/** チケットの詳細（K-226・キャンバス TicketDetail）：外枠の口に、承認待ちのチケット 1 件と実行 1 件・承認の中身を足す（キャンバスと同じ人とデータ） */
+const DETAIL_ID = "0193c5a0-0000-7000-8000-00000000d226";
+const DETAIL_APPROVAL = "0193c5a0-0000-7000-8000-0000000ad226";
+async function detailApi(page: Page): Promise<string> {
+  await shellApi(page, 2);
+  const json = (route: Route, data: unknown, meta: Record<string, unknown> = {}) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data, meta }) });
+  await page.route(`**/api/v1/tickets/${DETAIL_ID}`, (route) =>
+    json(route, {
+      ticket: {
+        id: DETAIL_ID,
+        number: "EG-128",
+        title: "セイコー様へ 11月分の請求書を送る",
+        scope_id: "22222222-0000-4000-8000-000000000001",
+        created_at: "2026-10-30T08:44:00Z",
+        start_on: "2026-10-30",
+        due_on: "2026-11-01",
+        priority: "mid",
+      },
+      sections: [
+        {
+          key: "purpose",
+          label: "目的",
+          body: { text: "セイコー様に 11 月分の保守費を請求し、11/30 までに入金してもらう。" },
+          version: 3,
+        },
+        { key: "done", label: "完了の条件", body: { text: "金額が見積の月額と一致している" }, version: 3 },
+        {
+          key: "todo",
+          label: "実施事項",
+          body: { text: "見積 EG-097 の月額を確かめる\n請求書 PDF を作る" },
+          version: 3,
+        },
+      ],
+      kind: { id: "k1", name: "タスク", color: "#186F69" },
+      stage: { id: "s1", key: "awaiting_approval", name: "承認待ち" },
+      assignee: { id: ME, display_name: "高本" },
+      approval: { id: DETAIL_APPROVAL, can_decide: true, irreversible: true, note: null, approver_name: "高本" },
+      can: { complete: false, delegate: false },
+      completed: null,
+    }),
+  );
+  await page.route(`**/api/v1/tickets/${DETAIL_ID}/runs`, (route) =>
+    json(
+      route,
+      [
+        {
+          id: "0193c5a0-0000-7000-8000-0000000ed226",
+          ticket_id: DETAIL_ID,
+          phase: "make",
+          status: "done",
+          by: { member_id: ME, display_name: "高本" },
+          pc: "live",
+          silent: false,
+          progress: null,
+          stopped_reason: null,
+          started_at: "2026-11-01T00:00:00Z",
+          finished_at: "2026-11-01T00:12:00Z",
+          checks: { state: "none" },
+        },
+      ],
+      { limit: 50 },
+    ),
+  );
+  return DETAIL_ID;
+}
+
 export const FIDELITY_STATES: Record<string, (page: Page, path: string) => Promise<void>> = {
+  // 鍵は "<鍵>": の字で探される（scripts/ci/fidelity_config.py）。整形が引用符を外さないようにする
+  // prettier-ignore
+  "signup": async (page, path) => {
+    await authApi(page);
+    await page.goto(path);
+    await expect(page.getByLabel("名前", { exact: true })).toBeVisible();
+  },
+  "signup-waiting": async (page, path) => {
+    await authApi(page);
+    await putTicket(page);
+    await page.goto(path);
+    await expect(page.getByRole("button", { name: "送り直す" })).toBeVisible();
+  },
+  "signup-checking": async (page, path) => {
+    await authApi(page, { me: true });
+    await page.addInitScript(() => window.localStorage.setItem("kaname.token", "tok-fidelity"));
+    await page.goto(path);
+    await untilStatusText(page, "確かめています…");
+  },
+  "signup-waiting-loading": async (page, path) => {
+    await authApi(page, { status: true });
+    await putTicket(page);
+    await page.goto(path);
+    await untilStatusText(page, "読み込んでいます…");
+  },
+  // 確認のリンクを開いた後（K-256・キャンバス AuthVerifying・AuthVerifyExpired・AuthVerifyUsed）：手がかりつきで開き、状態の見出しか文が出るまで待つ
+  "verify-confirming": async (page, path) => {
+    await verifyApi(page, "hold");
+    await page.goto(withToken(path));
+    await untilStatusText(page, "登録を確定しています…");
+  },
+  "verify-expired": async (page, path) => {
+    await verifyApi(page, "expired");
+    await page.goto(withToken(path));
+    await expect(page.locator('[data-part="auth-box"] h1')).toHaveText("リンクの期限が切れました");
+  },
+  "verify-used": async (page, path) => {
+    await verifyApi(page, "used");
+    await page.goto(withToken(path));
+    await expect(page.locator('[data-part="auth-box"] h1')).toHaveText("登録は終わっています");
+  },
+  // 規約の同意し直し（K-256・キャンバス AuthConsent）：ログインの印を置き、本人と今の版を返して開き、チェックが出るまで待つ
+  "consent-terms": async (page, path) => {
+    await verifyApi(page, "none");
+    await page.addInitScript(() => window.localStorage.setItem("kaname.token", "tok-fidelity"));
+    await page.goto(path);
+    await expect(page.getByRole("checkbox", { name: "利用規約とプライバシーポリシーに同意します" })).toBeVisible();
+  },
+  // ログイン（K-221・キャンバス AuthLogin）：ログインしていない人が開くだけ
+  // prettier-ignore
+  "login": async (page, path) => {
+    await loginApi(page);
+    await page.goto(path);
+    await expect(page.locator('[data-part="auth-box"] [data-act="passkey"]')).toBeVisible();
+  },
+  // 確認のコード（K-221・キャンバス Auth2FA）：ログインの口を two_factor: true にし、メールとパスワードを入れて「次へ」まで進める
+  "login-2fa": async (page, path) => {
+    await loginApi(page);
+    await page.goto(path);
+    await page.getByRole("textbox", { name: "メールアドレス" }).fill(SIGNUP_EMAIL);
+    await page.getByLabel("パスワード", { exact: true }).fill("fidelity-password-000");
+    await page.locator('[data-part="auth-box"]').getByRole("button", { name: "次へ", exact: true }).click();
+    await expect(page.locator('[data-part="auth-box"] h1')).toHaveText("確認のコード");
+  },
+  // 規約の文面（K-232・キャンバス LegalPage）：口を読まない画面なので開くだけ。箱の題が出るまで待つ（鍵は "<鍵>": の字で探されるので引用符を残す）
+  // prettier-ignore
+  "legal": async (page, path) => {
+    await page.goto(path);
+    await expect(page.locator('[data-part="auth-box"] h1')).toBeVisible();
+  },
   "shell-nav": async (page, path) => {
     await shellApi(page, 2);
     await page.goto(path);
@@ -71,11 +402,57 @@ export const FIDELITY_STATES: Record<string, (page: Page, path: string) => Promi
     await expect(nav.locator(".k-pc")).toHaveText("PC つながっている");
     await expect(page.locator(".k-bar .k-me .k-avatar")).toHaveText("高");
   },
+  // 自分の設定の外枠（K-220・キャンバス MePC）：外枠の口と PC の一覧（つながっている 1 台）を返して /setup/bridge を開き、
+  //   第 2 ナビと本文の見出し・左のメニューの PC の状態が描かれるまで待つ
+  "bridge-shell": async (page, path) => {
+    await shellApi(page, 2);
+    await page.goto(path);
+    await expect(page.locator('[aria-label="自分の設定の中"] .k-me-sub-t')).toHaveCount(5);
+    await expect(page.locator(".k-nav .k-pc")).toHaveText("PC つながっている");
+    await expect(page.locator("#connect-pc-title")).toHaveText("PC と使った量");
+  },
+  // チケットの詳細（K-226・キャンバス TicketDetail）：承認待ちのチケットを開き、題名と右のパネルが描かれるまで待つ
+  "ticket-detail": async (page, path) => {
+    const id = await detailApi(page);
+    await page.goto(path.replace("{ticket}", id));
+    await expect(page.locator("header.k-page-head h1")).toHaveText("セイコー様へ 11月分の請求書を送る");
+    await expect(page.locator('.k-detail-meta [data-part="stage"]')).toHaveText("承認待ち");
+  },
+  // 承認と完了の小窓（K-229）：承認待ち・帯の「承認して送る」／実行が終わった作業中・「完了にする」／承認待ち・帯の「差し戻す」
+  "approve-modal": async (page, path) => {
+    await openBandModal(page, path, "承認して送る", "承認して送ります");
+  },
+  "complete-modal": async (page, path) => {
+    await openBandModal(page, path, "完了にする", "完了にする", true);
+  },
+  "return-modal": async (page, path) => {
+    await openBandModal(page, path, "差し戻す", "差し戻す");
+  },
   "shell-tabs": async (page, path) => {
     await shellApi(page, 9);
     await page.goto(path);
     const tabs = page.locator(".k-tabs");
     await expect(tabs.locator(".k-nav-badge")).toHaveText("9");
     await expect(tabs.locator(".k-tab-create")).toBeVisible();
+  },
+  // 一覧の画面のはじめて（K-251・キャンバス OnHome）：0 件・書ける人・はじめにやることが残っている。空の箱と はじめにやること が出るまで待つ
+  "tickets-first": async (page, path) => {
+    await shellApi(page, 3, { tickets: [], setupTasks: SETUP_TASKS });
+    await page.goto(path);
+    await expect(page.locator('[data-state="empty"]')).toBeVisible();
+    await expect(page.getByRole("region", { name: "はじめにやること" })).toBeVisible();
+  },
+  // 一覧の画面の自分に関わるもの（K-251・キャンバス Main）：6 件。表の行が出るまで待つ
+  "tickets-main": async (page, path) => {
+    await shellApi(page, 3, { tickets: listRows() });
+    await page.goto(path);
+    await expect(page.locator("tbody tr[data-ticket]")).toHaveCount(6);
+  },
+  // 作る面（K-224・キャンバス Create）：書けるグループのある人が開いた・下書きなし。続きの下書きを読み終えて題名の欄が出るまで待つ
+  "tickets-new": async (page, path) => {
+    await shellApi(page, 3);
+    await page.goto(path);
+    await expect(page.locator('input[name="title"]')).toBeVisible();
+    await expect(page.locator('.k-create-foot button[type="submit"]')).toBeEnabled();
   },
 };

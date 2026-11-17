@@ -577,8 +577,279 @@ test("K221-UI-024 ログインしたまま同意し直し（?step=terms）の画
   page,
 }) => {
   await mockAuth(page);
+  // ログインしたまま：印を置き、本人の口（/me）と今の版の規約の口に答える（印が無いと同意し直しの画面はログインへ移す・K-53）。
+  //   あとから足した道が先に当たる（Playwright の route は後に足した物が先）
+  await page.addInitScript(() => window.localStorage.setItem("kaname.token", "tok-k221"));
+  await page.route(/\/api\/v1\/auth\/terms\/current$/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: [
+          {
+            id: "00000000-0000-4000-8000-000000000301",
+            kind: "terms",
+            version: "第2版",
+            url: "/legal/terms?v=2",
+            published_at: "2026-11-01T00:00:00.000Z",
+          },
+          {
+            id: "00000000-0000-4000-8000-000000000302",
+            kind: "privacy",
+            version: "第2版",
+            url: "/legal/privacy?v=2",
+            published_at: "2026-11-01T00:00:00.000Z",
+          },
+        ],
+      }),
+    }),
+  );
+  await page.route(/\/api\/.*\/me$/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: { id: "11111111-0000-4000-8000-000000000001", email: "takamoto@example.com", name: "高本" },
+      }),
+    }),
+  );
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`/login?step=terms&next=${encodeURIComponent("/tickets")}`);
+  // 同意し直しの画面が出きるまで待つ（ログインの画面へ移っていない）
+  await expect(page.getByRole("checkbox", { name: "利用規約とプライバシーポリシーに同意します" })).toBeVisible();
+  await expect(page).toHaveURL(/\/login\?step=terms/);
   await expect(page.locator(".k-auth-card, [data-part='auth-box']").first()).toBeVisible();
   await expect(page.locator(`${BOX} [data-act="passkey"]`)).toHaveCount(0);
+});
+
+// ---- Q の指摘（1・2・4・5）から足した行（025〜031） ----
+const codeVals = (page: Page) =>
+  page
+    .locator(`${BOX} input[aria-label$="けた目"]`)
+    .evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+
+test("K221-UI-025 6 けた：空の 3 つめで Backspace を押すと 2 つめに戻って空になる。続けて打つと 482913 が 1 回届く", async ({
+  page,
+}) => {
+  const m = await mockAuth(page, { twoFactor: true });
+  await open(page);
+  await toTwoFactor(page);
+  await digit(page, 1).click();
+  await page.keyboard.type("47", { delay: 30 });
+  await expect(digit(page, 3)).toBeFocused();
+  await page.keyboard.press("Backspace");
+  await expect(digit(page, 2)).toBeFocused();
+  await expect(digit(page, 2)).toHaveValue("");
+  expect(await codeVals(page)).toEqual(["4", "", "", "", "", ""]);
+  await page.keyboard.type("82913", { delay: 30 });
+  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  expect(m.verifies).toHaveLength(1);
+  expect(m.verifies[0]).toMatchObject({ code: "482913" });
+});
+
+test("K221-UI-026 6 けた：全角の「４８２９１３」を打つと各枠は半角の 1 字になり、口に 482913 が 1 回届く", async ({
+  page,
+}) => {
+  const m = await mockAuth(page, { twoFactor: true });
+  m.on.verify = () => ({ status: 200, body: { data: { token: "tok-k221" } }, delayMs: 600 });
+  await open(page);
+  await toTwoFactor(page);
+  await digit(page, 1).click();
+  await page.keyboard.type("４８２９１３", { delay: 30 });
+  await expect.poll(() => codeVals(page)).toEqual(["4", "8", "2", "9", "1", "3"]);
+  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  expect(m.verifies).toHaveLength(1);
+  expect(m.verifies[0]).toMatchObject({ code: "482913" });
+});
+
+test("K221-UI-027 6 けた：日本語の変換中に打っても、確定のたびに半角の 1 字だけが入り（二重に入らない）、482913 が 1 回届く", async ({
+  page,
+}) => {
+  const m = await mockAuth(page, { twoFactor: true });
+  m.on.verify = () => ({ status: 200, body: { data: { token: "tok-k221" } }, delayMs: 600 });
+  await open(page);
+  await toTwoFactor(page);
+  await digit(page, 1).click();
+  const cdp = await page.context().newCDPSession(page);
+  const full = ["４", "８", "２", "９", "１", "３"];
+  for (let i = 0; i < full.length; i += 1) {
+    // 変換の途中（下線つきの文字）。この間は次の枠へ移らない
+    await cdp.send("Input.imeSetComposition", { text: full[i]!, selectionStart: 1, selectionEnd: 1 });
+    // 変換中の字が枠に届いたのを待ってから、まだ次の枠へ移っていないことを見る
+    await expect(digit(page, i + 1)).toHaveValue(full[i]!);
+    await expect(digit(page, i + 1)).toBeFocused();
+    // 確定
+    await cdp.send("Input.insertText", { text: full[i]! });
+    if (i < full.length - 1) await expect(digit(page, i + 2)).toBeFocused();
+  }
+  await expect.poll(() => codeVals(page)).toEqual(["4", "8", "2", "9", "1", "3"]);
+  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  expect(m.verifies).toHaveLength(1);
+  expect(m.verifies[0]).toMatchObject({ code: "482913" });
+});
+
+test("K221-UI-028 6 けた：入っている 2 つめをクリックして 7 を打つと 7 に替わって 3 つめへ移る。5 つめから 1・3 を打つと 472913 が 1 回届く", async ({
+  page,
+}) => {
+  const m = await mockAuth(page, { twoFactor: true });
+  await open(page);
+  await toTwoFactor(page);
+  await digit(page, 1).click();
+  await page.keyboard.type("4829", { delay: 30 });
+  await digit(page, 2).click();
+  await page.keyboard.type("7");
+  await expect(digit(page, 2)).toHaveValue("7");
+  await expect(digit(page, 3)).toBeFocused();
+  expect(await codeVals(page)).toEqual(["4", "7", "2", "9", "", ""]);
+  expect(m.verifies).toHaveLength(0);
+  await digit(page, 5).click();
+  await page.keyboard.type("13", { delay: 30 });
+  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  expect(m.verifies).toHaveLength(1);
+  expect(m.verifies[0]).toMatchObject({ code: "472913" });
+});
+
+test("K221-UI-029 6 けた：自動入力で 1 つめの枠に 482913 が一度に入ると、6 つの枠に 1 字ずつ配られて 482913 が 1 回届く", async ({
+  page,
+}) => {
+  const m = await mockAuth(page, { twoFactor: true });
+  m.on.verify = () => ({ status: 200, body: { data: { token: "tok-k221" } }, delayMs: 600 });
+  await open(page);
+  await toTwoFactor(page);
+  await digit(page, 1).fill("482913");
+  await expect.poll(() => codeVals(page)).toEqual(["4", "8", "2", "9", "1", "3"]);
+  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  expect(m.verifies).toHaveLength(1);
+  expect(m.verifies[0]).toMatchObject({ code: "482913" });
+});
+
+/** 画面の側で口を呼んだ回数を数える（網の手前の受け手は画面が答えを受け取る前に数えるので、押した直後の回数は画面の側で見る） */
+async function countCalls(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __k221: { signIn: number; verify: number } };
+    w.__k221 = { signIn: 0, verify: 0 };
+    const orig = window.fetch.bind(window);
+    window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+      const u = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (u.includes("/api/auth-ext/sign-in")) w.__k221.signIn += 1;
+      if (u.includes("/api/auth-ext/two-factor/verify")) w.__k221.verify += 1;
+      return orig(input, init);
+    };
+  });
+  return (key: "signIn" | "verify") =>
+    page.evaluate((k) => (window as unknown as { __k221: Record<string, number> }).__k221[k], key);
+}
+const nextFrame = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
+/** 行き先の画面の読み込み（文書と、画面の中で移るときの ?_rsc=）を止める。解くのは返した関数 */
+async function holdNext(page: Page): Promise<() => void> {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(new RegExp(`${NEXT}(\\?|$)`), async (route) => {
+    await held;
+    await route.continue().catch(() => undefined);
+  });
+  return release;
+}
+
+test("K221-UI-030 成功の直後（行き先へ移る途中）：「次へ」も「入る」も回る印のまま押せず、もう一度押しても口は 1 回", async ({
+  page,
+}) => {
+  const calls = await countCalls(page);
+  const release = await holdNext(page);
+  try {
+    await mockAuth(page);
+    await open(page);
+    await mail(page).fill("takamoto@example.com");
+    await pass(page).fill("correct-horse-battery-1");
+    await nextBtn(page).click();
+    // 移る途中に入ったこと＝画面が口の答えを受け取り終えた（ログインの印が置かれた・この後に行き先へ移す）のを待ち、描き終わりを 2 フレーム待つ。
+    //   行き先の読み込みの要求では待たない（本番の組み立てでは足元のリンクの先読みで、押す前に要求が出ていることがある）
+    await expect.poll(() => page.evaluate(() => window.localStorage.getItem("kaname.token"))).toBe("tok-k221");
+    await nextFrame(page);
+    await nextFrame(page);
+    const b = nextBtn(page);
+    // 待たずにその時の値を読む（待つ確かめだと、戻した印が一瞬残っている間に通ってしまう）
+    expect(await b.getAttribute("aria-busy")).toBe("true");
+    expect(await b.isDisabled()).toBe(true);
+    expect(await b.locator(".k-spin").count()).toBe(1);
+    await b.evaluate((e) => (e as HTMLButtonElement).click());
+    await page.locator(`${BOX} form`).evaluate((f) => (f as HTMLFormElement).requestSubmit());
+    expect(await calls("signIn")).toBe(1);
+  } finally {
+    release();
+  }
+  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+
+  // 6 けたの確かめが成功した後も同じ
+  const page2 = await page.context().newPage();
+  const calls2 = await countCalls(page2);
+  const release2 = await holdNext(page2);
+  try {
+    const m2 = await mockAuth(page2, { twoFactor: true });
+    // 前半のログインの印は同じ context で共有されるので、後半は別の印にしてそれを待つ
+    m2.on.verify = () => ({ status: 200, body: { data: { token: "tok-k221-2fa" } } });
+    await open(page2);
+    await toTwoFactor(page2);
+    await digit(page2, 1).click();
+    await page2.keyboard.type("482913", { delay: 30 });
+    await expect.poll(() => page2.evaluate(() => window.localStorage.getItem("kaname.token"))).toBe("tok-k221-2fa");
+    await nextFrame(page2);
+    await nextFrame(page2);
+    const enter = page2.locator(BOX).getByRole("button", { name: "入る", exact: true });
+    expect(await enter.getAttribute("aria-busy")).toBe("true");
+    expect(await enter.isDisabled()).toBe(true);
+    expect(await enter.locator(".k-spin").count()).toBe(1);
+    await enter.evaluate((e) => (e as HTMLButtonElement).click());
+    await page2.locator(`${BOX} form`).evaluate((f) => (f as HTMLFormElement).requestSubmit());
+    expect(await calls2("verify")).toBe(1);
+    await expect(page2.locator(BOX).getByRole("alert")).toHaveCount(0);
+  } finally {
+    release2();
+  }
+  await expect(page2).toHaveURL(new RegExp(`${NEXT}$`));
+});
+
+test("K221-UI-031 空のバックアップコードで「入る」：口を呼ばず、箱の中に正本の文（コードを入れてください）が出る", async ({
+  page,
+}) => {
+  const m = await mockAuth(page, { twoFactor: true });
+  await open(page);
+  await toTwoFactor(page);
+  await page.locator(BOX).getByRole("button", { name: "認証アプリが使えない" }).click();
+  await page.getByRole("textbox", { name: "バックアップコード" }).fill("　 ");
+  await page.locator(BOX).getByRole("button", { name: "入る", exact: true }).click();
+  await expect(page.locator(BOX).getByRole("alert")).toHaveText("コードを入れてください");
+  expect(m.verifies).toHaveLength(0);
+});
+
+test("K221-UI-032 6 けた：入っている枠で数字でない字（a）を打つと、枠は元の数字のままで次へ移らず、口も呼ばない", async ({
+  page,
+}) => {
+  const m = await mockAuth(page, { twoFactor: true });
+  await open(page);
+  await toTwoFactor(page);
+  await digit(page, 1).click();
+  await page.keyboard.type("48", { delay: 30 });
+  await digit(page, 2).click();
+  await page.keyboard.type("a");
+  await expect(digit(page, 2)).toHaveValue("8");
+  await expect(digit(page, 2)).toBeFocused();
+  expect(await codeVals(page)).toEqual(["4", "8", "", "", "", ""]);
+  // カーソルが字の前にあっても、打った字は前の値との違いで決める（7 を打つと 7 になる）
+  await digit(page, 2).evaluate((e) => (e as HTMLInputElement).setSelectionRange(0, 0));
+  await page.keyboard.type("7");
+  await expect(digit(page, 2)).toHaveValue("7");
+  expect(m.verifies).toHaveLength(0);
+});
+
+test("K221-UI-033 行き先が今のログインの画面（next=/login）でも、成功したら入口（/）へ移り、回ったまま止まらない", async ({
+  page,
+}) => {
+  await mockAuth(page);
+  await open(page, 1440, `?next=${encodeURIComponent("/login")}`);
+  await mail(page).fill("takamoto@example.com");
+  await pass(page).fill("correct-horse-battery-1");
+  const toEntrance = page.waitForRequest((r) => new URL(r.url()).pathname === "/" && r.method() === "GET");
+  await nextBtn(page).click();
+  await toEntrance;
 });

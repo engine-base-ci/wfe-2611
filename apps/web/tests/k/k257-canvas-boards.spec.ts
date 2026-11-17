@@ -226,3 +226,122 @@ test("K257-UI-019 見比べの 1 枚（canvas-review/K-257.html）：幅 1440 �
     await page.close();
   }
 });
+
+// 字が何行に割れているかを、字（テキストの節）の矩形だけで数える。飾りの svg・絶対配置の印は数えない。同じ行の大きさ違いの字は上の差が高さの 7 割未満
+const ALL = [
+  ...DETAIL,
+  "StApproveModal",
+  "StReturnModal",
+  "StCompleteModal",
+  "Approvals",
+  "EdPC",
+  "MePC",
+  "MePCInstalled",
+] as const;
+const DIALOG = 'section[role], [role="dialog"]';
+const ONE_LINE: [string, string][] = [
+  ["題", `main h1, :is(${DIALOG}) > div:first-child b, [role="dialog"] > div > div:first-child b`],
+  // 止まったの帯（role=alert）の理由の文は「説明の文」で、全部出して折り返してよい（代表の答え answer=27139d031d30）。題の b だけを見る
+  [
+    "帯の文",
+    'main article [role="status"] > div:first-child > :is(b, div), main article [role="alert"] > div:first-child > b',
+  ],
+  ["進みの段", 'main article [role="status"] > div:first-child ol li'],
+  [
+    "ボタン",
+    `main button, main a[style*="height: 2"], main a[style*="height: 3"], :is(${DIALOG}) :is(button, a[role="button"], a[style*="height: 3"])`,
+  ],
+  ["札", 'main span[style*="border-radius: 9999px"]'],
+  ["表の見出し", "main th"],
+];
+
+async function linesOf(page: Page, sel: string): Promise<{ text: string; lines: number; cut: boolean }[]> {
+  return page.locator(sel).evaluateAll((els) =>
+    els
+      .filter((e) => (e as HTMLElement).checkVisibility() && (e.textContent ?? "").trim() !== "")
+      .map((e) => {
+        const rects: [number, number][] = [];
+        // 行が替わる所が、割れてよい所（空白・「、」「・」「（」の前後）でないか（PM の決め・レビューの指摘）
+        let cut = false;
+        let prev: { ch: string; top: number } | null = null;
+        const tw = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+        for (let t = tw.nextNode(); t; t = tw.nextNode()) {
+          let abs = false;
+          for (let pe = t.parentElement; pe && pe !== e; pe = pe.parentElement)
+            if (getComputedStyle(pe).position === "absolute") abs = true;
+          if (abs) continue;
+          const s = t.textContent ?? "";
+          for (let i = 0; i < s.length; i++) {
+            if (!s[i]!.trim()) {
+              prev = null;
+              continue;
+            }
+            const r = document.createRange();
+            r.setStart(t, i);
+            r.setEnd(t, i + 1);
+            const q = r.getClientRects()[0];
+            if (!q || q.width < 0.5) continue;
+            rects.push([q.top, q.height]);
+            if (prev && q.top > prev.top + q.height * 0.7 && !"、・（".includes(prev.ch) && !"、・（".includes(s[i]!))
+              cut = true;
+            prev = { ch: s[i]!, top: q.top };
+          }
+        }
+        rects.sort((a, b) => a[0] - b[0]);
+        let n = 0;
+        let top = -1e9;
+        let h = 0;
+        for (const [t, hh] of rects)
+          if (t >= top + h * 0.7) {
+            n++;
+            top = t;
+            h = hh;
+          }
+        return { text: (e.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40), lines: n, cut };
+      }),
+  );
+}
+
+test("K257-UI-020 2 行に割らない：14 枚の 題（小窓の題も）・帯の文・進みの段・ボタン・札・表の見出しは幅 1440・768・375 で 1 行（幅 375 の帯の文だけ 2 行までで、割れてよい所（空白・「、」「・」「（」の前後）でだけ割れる）。題が切れたら「…」で全文は title。詳細の形の 7 枚の題はいつも title に全文", async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const bad: string[] = [];
+  for (const w of [1440, 768, 375]) {
+    for (const b of ALL) {
+      const page = await open(browser, b, w);
+      for (const [kind, sel] of ONE_LINE) {
+        const band = kind === "帯の文" && w === 375;
+        for (const r of await linesOf(page, sel)) {
+          if (r.lines > (band ? 2 : 1)) bad.push(`${b} 幅 ${w}：${kind}「${r.text}」が ${r.lines} 行`);
+          if (band && r.cut)
+            bad.push(
+              `${b} 幅 375：帯の文「${r.text}」が割れてよい所（空白・「、」「・」「（」の前後）でない所で割れている`,
+            );
+        }
+      }
+      for (const h of await page.locator(ONE_LINE[0]![1]).all()) {
+        if (!(await h.isVisible())) continue;
+        const [title, text, over, ellipsis, isH1] = await h.evaluate((e) => {
+          const cs = getComputedStyle(e);
+          return [
+            e.getAttribute("title"),
+            (e.textContent ?? "").replace(/\s+/g, " ").trim(),
+            // インラインの題（小窓の b）は幅を持たないので、包む頭の行の箱で切れを見る
+            ((b) => b.scrollWidth > b.clientWidth + 1)(getComputedStyle(e).display === "inline" ? e.parentElement! : e),
+            cs.textOverflow === "ellipsis" &&
+              (cs.overflowX === "hidden" || cs.overflowX === "clip") &&
+              cs.whiteSpace === "nowrap",
+            e.tagName === "H1",
+          ] as const;
+        });
+        if (over && (title !== text || !ellipsis))
+          bad.push(`${b} 幅 ${w}：題「${text}」が切れているのに「…」と title の全文が無い`);
+        if (isH1 && DETAIL.includes(b as (typeof DETAIL)[number]) && (title !== text || !ellipsis))
+          bad.push(`${b} 幅 ${w}：題の title が全文でないか、切れたときに「…」にならない`);
+      }
+      await page.close();
+    }
+  }
+  expect(bad).toEqual([]);
+});

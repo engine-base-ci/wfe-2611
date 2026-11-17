@@ -121,7 +121,7 @@ SPEC_GATES.append({"id": 60, "name": "決める人の決定の行が、決める
 #   base と取り込む先は組の出力・入力なので run の命令の文字に入れず env で渡す（K107-CS-034）
 SPEC_GATES.append({"id": 63, "name": "決める人の答えの記録は和で移す（前の版にあった答えを落としていない・比べる版が読めない・無いなら赤・K-146）", "script": "python3 scripts/ci/answers_merge.py --selftest && python3 scripts/ci/answers_merge.py check 01_hearing/decider-answers.jsonl --base \"$CI_ANSWERS_BASE\" --target \"$CI_TARGET_REF\"", "env": "          CI_ANSWERS_BASE: ${{ steps.scope.outputs.base }}\n          CI_TARGET_REF: ${{ inputs.target || github.event.repository.default_branch }}\n", "job": "spec", "blocking": True})
 SPEC_GATES.append({"id": 64, "name": "着手前のチケットの期待結果は起きる結果で・別のチケットに回した機能はそれまでの間を書く（K13・K14・K-146・D-129.52）", "script": "python3 scripts/ci/ticket_rows_gate.py --selftest && python3 scripts/ci/ticket_process_test.py && python3 scripts/ci/ticket_rows_ci.py", "job": "spec", "blocking": True})
-SPEC_GATES.append({"id": 65, "name": "CI の形の試験（DB は組の中で・重い検査もチケットの範囲だけ・JUnit の記録・K-172／組ごとの Linux の VM・K-173）", "script": "python3 scripts/ci/k172_ci_shape_test.py && python3 scripts/ci/k173_vm_test.py && python3 scripts/ci/k174_flow_config_test.py && python3 scripts/ci/k175_flow_config_test.py && python3 scripts/ci/k176_web_junit_test.py && python3 scripts/ci/k177_web_scope_test.py && python3 scripts/ci/k178_flow_config_test.py && python3 scripts/ci/k186_web_artifact_test.py && python3 scripts/ci/k187_cut_take_test.py && python3 scripts/ci/k188_human_sheet_test.py && python3 scripts/ci/k191_regen_all_test.py && python3 scripts/ci/k192_scope_deps_test.py && python3 scripts/ci/k193_hook_timeout_test.py && python3 scripts/ci/k195_runner_chrome_test.py && python3 scripts/ci/k196_results_on_mainline_test.py && python3 scripts/ci/k200_staging_health_test.py && python3 scripts/ci/k206_author_gate_test.py && python3 scripts/ci/k204_staging_workflow_test.py && python3 scripts/ci/k97_bridge_build_test.py && python3 scripts/ci/k65_staging_spec_test.py && python3 scripts/ci/k208_staging_expect_test.py && python3 scripts/ci/k210_gate_holes_test.py && python3 scripts/ci/k245_g27_reach_test.py && python3 scripts/ci/k213_design_parent_test.py && python3 scripts/ci/k212_function_region_test.py && python3 scripts/ci/k246_function_config_test.py && python3 scripts/ci/fidelity_config.py --selftest && python3 scripts/ci/k216_fidelity_config_test.py && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=junit/spec-k216-mjs.xml scripts/ci/k216_fidelity_compare.test.mjs && python3 scripts/ci/k219_canvas_states_test.py && python3 scripts/ci/k248_scope_reach_test.py", "job": "spec", "blocking": True})
+SPEC_GATES.append({"id": 65, "name": "CI の形の試験（DB は組の中で・重い検査もチケットの範囲だけ・JUnit の記録・K-172／組ごとの Linux の VM・K-173）", "script": "python3 scripts/ci/k172_ci_shape_test.py && python3 scripts/ci/k173_vm_test.py && python3 scripts/ci/k174_flow_config_test.py && python3 scripts/ci/k175_flow_config_test.py && python3 scripts/ci/k176_web_junit_test.py && python3 scripts/ci/k177_web_scope_test.py && python3 scripts/ci/k178_flow_config_test.py && python3 scripts/ci/k186_web_artifact_test.py && python3 scripts/ci/k187_cut_take_test.py && python3 scripts/ci/k188_human_sheet_test.py && python3 scripts/ci/k191_regen_all_test.py && python3 scripts/ci/k192_scope_deps_test.py && python3 scripts/ci/k193_hook_timeout_test.py && python3 scripts/ci/k195_runner_chrome_test.py && python3 scripts/ci/k196_results_on_mainline_test.py && python3 scripts/ci/k200_staging_health_test.py && python3 scripts/ci/k206_author_gate_test.py && python3 scripts/ci/k204_staging_workflow_test.py && python3 scripts/ci/k97_bridge_build_test.py && python3 scripts/ci/k65_staging_spec_test.py && python3 scripts/ci/k208_staging_expect_test.py && python3 scripts/ci/k210_gate_holes_test.py && python3 scripts/ci/k245_g27_reach_test.py && python3 scripts/ci/k213_design_parent_test.py && python3 scripts/ci/k212_function_region_test.py && python3 scripts/ci/k246_function_config_test.py && python3 scripts/ci/fidelity_config.py --selftest && python3 scripts/ci/k216_fidelity_config_test.py && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=junit/spec-k216-mjs.xml scripts/ci/k216_fidelity_compare.test.mjs && python3 scripts/ci/k219_canvas_states_test.py && python3 scripts/ci/k257_canvas_boards_test.py && python3 scripts/ci/k258_web_defer_test.py && python3 scripts/ci/k232_fidelity_doc_test.py && python3 scripts/ci/k248_scope_reach_test.py", "job": "spec", "blocking": True})
 # コミットの名義（author のメールのドメイン）が配る側のチームの物でなければ赤（K-206）。static の組＝出す前の手元の検査でも流れる。
 #   比べる元は範囲の段（G0）の出力なので run の命令の文字に入れず env で渡す
 SPEC_GATES.append({"id": 66, "name": "コミットの名義がチームの物（本線との差分のコミットの author のメールのドメイン・K-206）", "script": "python3 scripts/ci/author_gate.py --base-ref \"$CI_BASE\"", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n", "job": "static", "blocking": True})
@@ -130,6 +130,10 @@ SPEC_GATES.append({"id": 66, "name": "コミットの名義がチームの物（
 SPEC_GATES.append({"id": 67, "name": "画面のクラスが CSS に在る・外枠の決まりを本文で使わない（台帳は減らすだけ・K-214）", "script": "python3 scripts/ci/class_gate.py --selftest && python3 scripts/ci/class_gate.py --ledger-base-ref \"$CI_BASE\" && python3 scripts/ci/k214_class_gate_test.py", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n", "job": "spec", "blocking": True})
 SPEC_GATES.append({"id": 68, "name": "画面のチケットに正のモック（突き合わせの組）・組の持ち主と両向き（台帳は減らすだけ・K-215・D-143.5）", "script": "python3 scripts/ci/canvas_field_gate.py --ledger-base-ref \"$CI_BASE\" --ticket \"$CI_TICKET\" && python3 scripts/ci/k215_canvas_field_test.py", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n          CI_TICKET: ${{ inputs.ticket }}\n", "job": "spec", "blocking": True})
 SPEC_GATES.append({"id": 69, "name": "キャンバスとの突き合わせの設定（段 1 の組・要る要素と値・入れた組は外せず弱められない・入っていない組の数と持ち主が取り込み済みなのに入っていない組・自己試験と K-216 の試験は G65・K-238）", "script": "python3 scripts/ci/fidelity_config.py --base-ref \"$CI_BASE\" && python3 scripts/ci/fidelity_config.py --owners-done --base-ref \"$CI_BASE\" ${CI_TICKET:+--ticket \"$CI_TICKET\"} && python3 scripts/ci/k238_fidelity_ci_test.py", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n          CI_TICKET: ${{ inputs.ticket }}\n", "job": "spec", "blocking": True})
+# キャンバスの絵の値（色・書体・角丸・文字の大きさ）が正本の段に在る（D1〜D4 が 0。D6 は知らせ・D5 は掛けない・K-254）。
+#   幅の台帳は本線との分かれ目（G0 の base）と比べて減らすだけ。base は env で渡す（G67 と同じ形・命令の注入を防ぐ）
+#   同じ段でこのチケットの試験も流す（幅の台帳の上限と作り手の流し直し。tests: の .py はチケットの回でしか流れない・G37 の末尾の K-218 と同じ形）
+SPEC_GATES.append({"id": 71, "name": "キャンバスの値が正本の段（色・書体・角丸・文字）・幅の台帳は減らすだけ・台帳の形と作り手の流し直し（K-254）", "script": "python3 scripts/ci/canvas_design_gate.py --ledger-base-ref \"$CI_BASE\" && python3 scripts/ci/k254_canvas_values_test.py", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n", "job": "spec", "blocking": True})
 # 試験の結果の欄は CI の記録から機械で書く。印の無い PASS は台帳の行だけ・台帳は本線との分かれ目（static の G0 が出す base）と比べて減らすだけ（K-143・D-129.51）。
 #   base は組の出力なので run の命令の文字に入れず env で渡す（CS-034・命令の注入を防ぐ）
 SPEC_GATES.append({"id": 61, "name": "試験の結果の欄の PASS は CI の記録から書いたものだけ（手で書いた PASS は赤・印の無い古い PASS は台帳に載った行だけ・台帳は減らすだけ・K-143・D-129.51）", "script": "python3 scripts/ci/ci_results_test.py && python3 scripts/ci/ci_results_ledger_test.py && python3 scripts/ci/ci_results.py check --specs '07_qa/test-specs/**/*.md' --records 07_qa/ci-results --ledger 07_qa/test-plan/result-ledger.json --ledger-base-ref \"$CI_LEDGER_BASE\" --target-ref \"$CI_TARGET_REF\"", "env": "          CI_LEDGER_BASE: ${{ steps.scope.outputs.base }}\n          CI_TARGET_REF: ${{ inputs.target || github.event.repository.default_branch }}\n", "job": "spec", "blocking": True})
@@ -262,6 +266,11 @@ on:
         description: "取り込む先の枝の名前（G61 が比べる元の先祖かを確かめる。act_ci.sh が台の側で決めて渡す・枝の中のファイルから読まない・K-143）"
         type: string
         default: ''
+      web:
+        description: "画面の試験の組（web）を流すか。defer ならこの回は流さず、鎖の終わりに同じチケットの版でまとめて流す（ticket-flow の ci.py web）"
+        type: choice
+        options: [run, defer]
+        default: run
 concurrency:
   group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}
   cancel-in-progress: true
@@ -306,11 +315,12 @@ jobs:
     runs-on: [self-hosted, linux-vm]
     # 新しい画面（apps/web/components/k の上）の実ブラウザの試験。staging も札も要らない：CI の中で本番の形に組み立てて立ち上げる（K-36）
     needs: [static]
-    if: ${{{{ !cancelled() && {SO}.web == 'true' }}}}
+    # 入力 web=defer の回は組ごと流さない（チケットの CI で画面の試験を後回しにし、取り込んだ後に ci.py web が web=run で流す・K-258）。
+    #   入力が空の回（push・入力を渡さない回）は今までどおり流れる
+    if: ${{{{ !cancelled() && {SO}.web == 'true' && inputs.web != 'defer' }}}}
     # 本物の口と DB を使う画面の試験（K-53 の K53-UI-023・024・D-128.172）のために、Postgres と API をこの組の中で立てる。
     #   ほかの画面の試験は今までどおり口を網の手前で差し替える（page.route）ので、どちらの道も同じ組で流れる
-    # Mac の台は 1 台：画面と口の番号（3011・3124・3191）は決まっているので、web の組は回をまたいで同時に 1 つだけ（K-172）
-    concurrency: {{ group: kaname-web, cancel-in-progress: false }}
+    # 組ごとに使い捨ての Linux の VM で走る。画面と口の番号（3011・3124・3191）は VM の中だけなので、回をまたいで同時に走ってよい（K-258）
     env:
       KANAME_DEV_PAGES: '1'
       NEXT_PUBLIC_KANAME_DEV_PAGES: '1'

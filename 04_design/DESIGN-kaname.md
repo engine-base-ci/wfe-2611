@@ -46,6 +46,7 @@ colors:
   line-strong: "#B8C0CC"   # 点線の枠・使えない線・薄いアイコン
   primary-soft: "#EEF3FD"  # 紺の淡い地（選んだ札・案内）
   primary-line: "#C7D7F5"  # 紺の淡い線
+  overlay-shadow: "#131B274D"  # 迫り出す面（小窓）の影：on-surface の 30%（StModal の 0 24px 60px）。暗いテーマは影を使わない（透明）
 syntax:
   # コードの色分け（D-104.4）。新しい色は作らず、既存の値を字の色としてだけ使う（面に使わない）
   keyword: "#22345C"
@@ -233,18 +234,121 @@ components:
     textColor: "{colors.on-surface}"
     typography: "{typography.body-sm}"
     fontWeight: 500
+  # 入口の枠（K-255・キャンバス AuthSignup・AuthVerify・AuthChecking・AuthVerifyLoading の実測。features/F1/sign-up/sign-up.css が読む）
+  auth-page:            # 外：余白 32px 16px・ロゴと箱の間 18px
+    padding: "32px {spacing.md}"
+    gap: "18px"
+  auth-logo:            # ロゴ：印と名前の間 10px・字の間 .02em
+    gap: "10px"
+    letterSpacing: "0.02em"
+  auth-card:            # 箱：白・1px line・角丸 lg・余白 26px 28px・段の間 14px・幅 440px まで
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.lg}"
+    padding: "26px 28px"
+    gap: "14px"
+    width: "440px"
+  auth-card-wide:       # 文面のページ（規約・プライバシーポリシー）の箱の幅：720px まで（K-232・キャンバス LegalPage。ほかの値は auth-card のまま）
+    width: "720px"
+  legal-body:           # 文面のページの本文（段落・番号と点の並び）：13px・行の高さ 1.9（K-232・キャンバス LegalPage）
+    typography: "{typography.body}"
+    lineHeight: 1.9
+  auth-lead-sub:        # 見出しのすぐ下の小さな説明（登録・ログイン）：12px・灰・見出しとの間を 8 に詰める（段の間 14 − 6）
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.body-sm}"
+    margin: "-6px 0 0"
+  auth-lead-body:       # 待つ画面の説明：13px・行の高さ 1.7
+    typography: "{typography.body}"
+    lineHeight: 1.7
+  auth-badge:           # 見出しの上の札（✉）：44×44・紺・角丸 field・18px・700
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.h2}"
+    fontWeight: 700
+    rounded: "{rounded.field}"
+    width: "44px"
+    height: "44px"
+  auth-alt:             # 「アカウントがある方は ログイン」の行：上に線・線と字の間 12px
+    borderTop: "1px solid {colors.line-soft}"
+    padding: "12px 0 0"
+  auth-foot:            # 足元の行き先：11px・間 12px
+    typography: "{typography.label-md}"
+    fontWeight: 400
+    gap: "12px"
+  auth-spin:            # 確かめ中・読み込み中の回る印：16px
+    width: "16px"
+    height: "16px"
+  # ログインの画面だけの形（K-221・キャンバス AuthLogin・Auth2FA の実測。features/F1/login/login.css が読む）
+  auth-card-login:      # ログインの箱の幅（登録は 440・ログインは 420）
+    width: "420px"
+  auth-sep:             # 区切り「またはメールとパスワード」：11px・灰・400・字と線の間 10px
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.label-md}"
+    fontWeight: 400
+    gap: "10px"
+  auth-sep-line:        # 区切りの字の左右の線
+    borderTop: "1px solid {colors.line-soft}"
+  auth-code-row:        # 確認のコードの 6 つの枠の並び：間 10px・上下 1px（キャンバスの枠は線が外に付くので行の高さを 54 にそろえる）
+    gap: "10px"
+    padding: "1px 0"
+  auth-code:            # 確認のコードの枠：44×52・線 1px line・角丸 field・20px・700
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.field}"
+    typography: "{typography.h1}"
+    fontWeight: 700
+    width: "44px"
+    height: "52px"
+  auth-alt-col:         # 確認のコードの下の段（認証アプリが使えない・注）：縦に間 6px
+    gap: "6px"
   # 小窓（StModal：頭は題と右上の ×・下に線、足は上に線とボタン）
   dialog:
     backgroundColor: "{colors.card}"
     rounded: "{rounded.lg}"
-  dialog-title:         # 題は h3 の大きさに太さ 700 を重ねる（段を増やさない）
+    shadow: "0 0 0 1px {colors.line}, 0 24px 60px {colors.overlay-shadow}"   # 層 2：縁の輪（大きさに足さない）と影。暗いテーマは overlay-shadow が透明なので輪だけ
+    margin: "60px auto 0"   # 置き場：上から 60px・左右の真ん中（K-229・キャンバスの StApproveModal・StCompleteModal・StReturnModal）。左右は画面の端から lg 空ける
+  dialog-confirm:       # 取り消せない確かめの幅（StApproveModal 380）
+    width: "380px"
+  dialog-form:          # ふつうの小窓の幅（StCompleteModal・StReturnModal 420）
+    width: "420px"
+  dialog-button:        # 小窓の足のボタンの高さ（StModal 34）
+    height: "34px"
+  dialog-caution:       # 取り消せない注意の赤い箱（StApproveModal）
+    backgroundColor: "{state.danger-container}"
+    textColor: "{state.on-danger-container}"
+    border: "1px solid {state.danger-line}"
+    rounded: "{rounded.field}"
+    padding: "8px 10px"
+  dialog-target:        # 頭の下の対象の行（「EG-133 11 月分の請求書を送る」・12px・灰・行の高さ 1.6）
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.body-sm}"
+    lineHeight: 1.6
+  dialog-group:         # 小窓の中の項目の枠（実施事項の fieldset：1px line・角丸 field）
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.field}"
+    padding: "8px 12px"
+  dialog-check:         # 小窓の中のチェック・選ぶ印の行（12px・行の高さ 1.6・印と字の間 6px）
+    typography: "{typography.body-sm}"
+    lineHeight: 1.6
+    gap: "6px"
+  dialog-stack:         # 項目の多い小窓（StReturnModal）の段の間 12px
+    gap: "12px"
+  dialog-select:        # 小窓の中の選ぶ欄の高さ（StReturnModal「どこを直すか」35）
+    height: "35px"
+  dialog-textarea:      # 小窓の中の複数行の欄の高さ（StReturnModal「理由」64）
+    height: "64px"
+  field-required:       # 必須の印（StReturnModal「必須」）
+    textColor: "{colors.error}"
+    typography: "{typography.body-sm}"
+  dialog-title:         # 題は h3 の大きさに太さ 700 を重ねる（段を増やさない）。行の高さは本文と同じ 1.6（StModal の頭 53）
     typography: "{typography.h3}"
     fontWeight: 700
+    lineHeight: 1.6
   dialog-head:          # 頭：題と右上の ×・下に線
     padding: "14px 18px"
     borderBottom: "1px solid {colors.line}"
-  dialog-body:
+  dialog-body:          # 本文：段の間 10px（StApproveModal・StCompleteModal）
     padding: "14px 18px"
+    gap: "10px"
   dialog-actions:       # 足：上に線・右寄せのボタン
     padding: "12px 18px"
     borderTop: "1px solid {colors.line}"
@@ -344,6 +448,437 @@ components:
     lineHeight: 1.7
   section-list:         # 区画の箇条（黒丸の字下げ）
     padding: "0 0 0 20px"
+  # 本文の道具の帯（K-226・キャンバス TicketDetail・Create で同じ所の実測）。作る画面の区画（K-225）も同じ部品を使う
+  doc-toolbar:          # 帯（地は表の頭の色・下に薄い線）。詳細だけの違い（左右 20px・上の線・上に貼り付く）は詳細の CSS が上書きする
+    backgroundColor: "{colors.table-head}"
+    borderBottom: "1px solid {colors.line-soft}"
+    padding: "6px 12px"
+    gap: "2px"
+  doc-tool:             # 帯の 1 つの道具（高さ 28。幅は字に合わせ、最小 30 は doc-tool-min）
+    height: "28px"
+    padding: "0 6px"
+  doc-tool-min:         # 道具の最小の幅（min-width）
+    width: "30px"
+  shell-bar:            # 外枠の上の帯の高さ（K-138・shell.css の .k-bar）。上に貼り付く物はこの下に置く（K-226）
+    height: "48px"
+  # チケットの詳細（K-226・キャンバス TicketDetail の実測）
+  detail-body:          # 本文の箱（カードと子チケット・つながりのカードを縦に並べる）
+    padding: "{spacing.md} {spacing.lg} 40px"
+    gap: "12px"
+  detail-body-basis:    # 本文の箱がパネルと横に並ぶときの基準の幅（flex-basis）
+    width: "640px"
+  detail-card:          # 本文の白いカード（子チケット・つながりのカードも同じ）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.field}"
+  detail-rule:          # 詳細の中の区切りの線（パネルの左・タブの下・狭い幅の上の線・パネルの区画の下の薄い線）
+    border: "1px solid {colors.line}"
+    borderBottom: "1px solid {colors.line-soft}"
+  detail-meta:          # 頭の行（種別の札・番号・コピー・作成・開始日・期限・段の札）
+    padding: "12px 20px 0"
+    gap: "{spacing.sm}"
+    lineHeight: 1.7
+  detail-meta-side:     # 頭の行の右（開始日・期限・段の札）
+    typography: "{typography.body-sm}"
+    lineHeight: 1.7
+    gap: "14px"
+  detail-kind:          # 種別の札（塗りは種別の色）
+    typography: "{typography.label-md}"
+    rounded: "{rounded.full}"
+    padding: "1px 10px"
+  detail-stage:         # 段の札（塗りは段の色・白字）
+    typography: "{typography.body-sm}"
+    fontWeight: 500
+    lineHeight: 1.7
+    rounded: "{rounded.full}"
+    padding: "2px 12px"
+  detail-copy:          # 番号をコピー（24 の四角・線）
+    width: "24px"
+    height: "24px"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.sm}"
+  detail-head:          # 題名の行（線も地も無い）
+    padding: "6px 20px 12px"
+    gap: "10px"
+  detail-title-basis:   # 題名が操作と横に並ぶときの基準の幅（flex-basis）
+    width: "360px"
+  detail-title:         # 題名 h1（行の高さは絵のまま 1.45）
+    typography: "{typography.h1}"
+    lineHeight: 1.45
+  detail-acts:          # 題名の行の操作の並び
+    gap: "6px"
+  detail-act:           # 題名の行の操作（複製・AI と話す・ほかの操作。高さ 30 は page-head-button）
+    typography: "{typography.body-sm}"
+    fontWeight: 400
+    padding: "0 10px"
+  detail-more:          # ほかの操作（…）の幅
+    width: "32px"
+    padding: "0"
+  detail-bands:         # 帯の場所（題名の行の下・帯の間と下の余白）
+    padding: "0 20px 14px"
+    gap: "14px"
+  detail-doc:           # 区画の並び（幅は 900 まで。狭ければ箱の幅）
+    padding: "4px 28px 28px"
+    width: "900px"
+  detail-doc-toolbar:   # 詳細の本文の道具の帯だけの違い（左右 20px・上に線。上に貼り付く）
+    padding: "6px 20px"
+    borderTop: "1px solid {colors.line}"
+  detail-links-head:    # 子チケット・つながりの見出しの行
+    padding: "10px {spacing.md}"
+    gap: "{spacing.sm}"
+  detail-links-title:   # 子チケット・つながりの見出し（キャンバスの h2 の太さ 700）
+    typography: "{typography.body-md}"
+    fontWeight: 700
+  detail-link:          # 字のリンクの形のボタン・目次のリンク（押せる高さ 24 以上）
+    typography: "{typography.body-sm}"
+    fontWeight: 400
+    height: "24px"
+  detail-reopen:        # パネルを開く（閉じたときだけ・本文の右の 36 の列。幅は flex-basis）
+    width: "36px"
+    padding: "10px 0 0"
+  detail-panel:         # 右の属性パネル（左に線は detail-rule）
+    width: "380px"
+  detail-panel-close:   # パネルを閉じる（パネルの右上・28 の四角）
+    width: "28px"
+    height: "28px"
+    rounded: "{rounded.md}"
+  detail-panel-close-at: # パネルを閉じるの位置（右上から top・right）
+    height: "10px"
+  detail-tabs:          # パネルのタブの並び（右は閉じるボタンの分）
+    padding: "0 44px 0 6px"
+  detail-tab:           # パネルのタブ（下に 2px の印・今いるタブは紺）
+    padding: "10px 12px"
+    gap: "6px"
+    borderBottom: "2px solid transparent"
+  detail-panel-sec:     # パネルの区画（下に薄い線は detail-rule）
+    padding: "12px 0"
+  detail-panel-title:   # パネルの区画の見出し
+    typography: "{typography.body-sm}"
+    fontWeight: 500
+    textColor: "{colors.on-surface-variant}"
+  detail-fields:        # 項目名と値の格子（項目名の列の幅は detail-fields-label）
+    gap: "{spacing.sm}"
+  detail-fields-label:  # 項目名の列の幅（grid の列）
+    width: "72px"
+  detail-due:           # 期限を変える（▾）の最小の幅（min-width）
+    width: "28px"
+  detail-who:           # 担当者（頭文字の丸と名前）
+    gap: "6px"
+  detail-avatar:        # 担当者の頭文字の丸
+    width: "22px"
+    height: "22px"
+    rounded: "{rounded.full}"
+    typography: "{typography.label-xs}"
+    backgroundColor: "{data.lavender}"
+    textColor: "{colors.on-primary}"
+  # 実行の記録（K-62 の帯・K-226 の小窓「実行の記録」：キャンバス TdRunLog）
+  run-band:             # AI に任せるの帯の中の行の間
+    gap: "12px"
+  run-sheet:            # 小窓「実行の記録」の右から出る板（幅 540・画面が狭ければ画面の幅）
+    backgroundColor: "{colors.card}"
+    width: "540px"
+  run-chip:             # 絞り込みの札
+    height: "28px"
+    padding: "0 12px"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.full}"
+    typography: "{typography.body-sm}"
+  shell-tabs:           # スマホの下のタブ（幅 767 以下・キャンバス MobileList の 60px）。画面の下に貼り付く帯はこの高さの上に置く（K-224）
+    height: "60px"
+  # 作る画面（K-224・D-143.2：値はキャンバス Create の実測）
+  create-head:          # 作る画面の帯の中の間（見出し・作り方・保存の状態）
+    gap: "12px"
+  create-how:           # 帯の作り方の切り替え（自分で書く・AI と話して作る・過去のチケットから複製）
+    height: "28px"
+    padding: "0 12px"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.md}"
+    typography: "{typography.body-sm}"
+  create-body:          # 本文の器（帯の下。左右 spacing.lg・下は足元の帯の分 spacing.2xl）
+    padding: "{spacing.md} {spacing.lg} {spacing.2xl}"
+    gap: "{spacing.md}"
+  create-cards:         # 白い箱の縦の並び（箱と箱の間）
+    gap: "12px"
+  create-cards-basis:   # 白い箱の並びが右の列と横に並ぶときの基準の幅（flex-basis）
+    width: "640px"
+  create-card:          # 白い箱（グループ・種別・題名／本文／振り分け）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.field}"
+    padding: "{spacing.md}"
+    gap: "12px"
+  create-card-title:    # 箱の見出し（振り分け）
+    typography: "{typography.body-md}"
+    fontWeight: 700
+  create-pick:          # グループと種別の選ぶ欄の幅（横に並べる）
+    width: "160px"
+    gap: "{spacing.sm}"
+  create-title:         # 題名の欄（キャンバスは高さ 40・15px・500。入口の欄 input-lg の 42 とは別）
+    height: "40px"
+    typography: "{typography.h3}"
+    fontWeight: 500
+  create-assign:        # 振り分けの格子（2 列の間 spacing.lg・行の間は 0）
+    gap: "0 {spacing.lg}"
+  create-assign-row:    # 振り分けの 1 行（上下 spacing.sm と下の線）
+    padding: "{spacing.sm} 0"
+    borderBottom: "1px solid {colors.line-soft}"
+  create-assign-label:  # 振り分けの 1 行の項目名の列の幅（grid の列）
+    width: "96px"
+  create-options-max:   # 親の候補の箱の高さの上限（max-height・越えたら中を送る）
+    height: "240px"
+  create-options:       # 親の候補の箱（影は置かず線だけ）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.field}"
+    padding: "{spacing.xs}"
+  create-drop:          # ファイルを置く枠（点線）
+    backgroundColor: "{colors.card}"
+    border: "1px dashed {colors.line-strong}"
+    rounded: "{rounded.field}"
+    padding: "{spacing.md}"
+  create-chip:          # 知らせる人の札
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.full}"
+    padding: "0 0 0 {spacing.sm}"
+    gap: "{spacing.xs}"
+  create-target:        # 札の × とチェックの行の押せる大きさ（24 以上）
+    width: "24px"
+    height: "24px"
+  create-aside:         # 右の列（作る前に・AI のひとこと）。横に並ぶときの基準の幅 280
+    width: "280px"
+    gap: "12px"
+  create-aside-max:     # 右の列が広がっても超えない幅（340）
+    width: "340px"
+  create-aside-box:     # 右の列の白い箱
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.field}"
+    padding: "12px 14px"
+  create-checks:        # 作る前にの行の間
+    gap: "6px"
+  create-foot:          # 足元の帯（画面の下に貼り付く）
+    backgroundColor: "{colors.card}"
+    borderTop: "1px solid {colors.line}"
+    padding: "10px {spacing.lg}"
+  create-foot-button:   # 足元の帯のボタンの高さ（キャンバス 34）
+    height: "34px"
+  create-foot-primary:  # 足元の帯の主ボタン「作る」（左右 18・紺の線）
+    border: "1px solid {colors.primary}"
+    padding: "0 18px"
+  # チケットの一覧（K-251・D-143.2：値はキャンバス OnHome・Main の実測）。帯（page-head）そのものの余白は 0 で、中の行が余白を持つ
+  list-head-row:        # 帯の 1 行目（見出し・すべてのグループ）
+    padding: "12px {spacing.lg} 0"
+    gap: "10px"
+  list-views:           # 見え方のタブの並び
+    padding: "6px {spacing.lg} 0"
+    gap: "2px"
+  list-view:            # 今いる見え方のタブ（紺の下線・500）。ほかのタブは下線が透明で字は灰
+    padding: "{spacing.sm} 12px"
+    borderBottom: "2px solid {colors.primary}"
+    textColor: "{colors.primary}"
+    fontWeight: 500
+  list-body:            # 本文の行（Main：上下 16・左右 24・左と右の列の間 16）
+    padding: "{spacing.md} {spacing.lg}"
+    gap: "{spacing.md}"
+  list-body-first:      # 本文の行（はじめて・OnHome：上下 18）
+    padding: "18px {spacing.lg}"
+  list-main:            # 本文の左の列（Main：数の札と表の箱の間 12）
+    gap: "12px"
+  list-main-basis:      # 本文の左の列が右の列と横に並ぶときの基準の幅（flex-basis）
+    width: "640px"
+  list-first:           # 本文の左の列（はじめて：あいさつと空の箱の間 14）
+    gap: "14px"
+  list-first-basis:     # はじめての左の列の基準の幅（flex-basis）
+    width: "520px"
+  list-greet:           # あいさつ（15px・700）
+    typography: "{typography.h3}"
+    fontWeight: 700
+    lineHeight: 1.6
+  list-empty-mark:      # 空の箱の ＋ の札（48・紺・角丸 field・20px・700）
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    rounded: "{rounded.field}"
+    typography: "{typography.h1}"
+    fontWeight: 700
+    width: "48px"
+    height: "48px"
+  list-empty-desc:      # 空の箱の説明（13px・灰・行の高さ 1.7）
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.body}"
+    lineHeight: 1.7
+  list-empty-desc-max:  # 空の箱の説明の幅の上限（max-width）
+    width: "460px"
+  list-act:             # 空の箱・はじめにやることのボタン（高さ 30・左右 12・12px・角丸 md）
+    height: "30px"
+    padding: "0 12px"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.md}"
+  list-suggest:         # 空の箱の「はじめての 1 枚におすすめ」（12px・灰・上 6）
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.body-sm}"
+    margin: "6px 0 0"
+    lineHeight: 1.6
+  list-side:            # 右の列（幅 340・箱の間 12）
+    width: "340px"
+    gap: "12px"
+  list-side-main:       # Main の右の列の基準の幅（flex-basis 300・広がっても 360 まで）
+    width: "300px"
+  list-side-main-max:   # Main の右の列の幅の上限（max-width）
+    width: "360px"
+  list-side-box:        # 右の列の白い箱（はじめにやること：角丸 lg・余白 14 16）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.lg}"
+    padding: "14px {spacing.md}"
+  list-side-title:      # 右の列の箱の見出し（15px・700）
+    typography: "{typography.h3}"
+    fontWeight: 700
+    lineHeight: 1.6
+  list-progress:        # 進みの棒（高さ 6・角丸 full・淡い地・上 8 下 4）
+    backgroundColor: "{colors.side-bg}"
+    rounded: "{rounded.full}"
+    height: "6px"
+    margin: "{spacing.sm} 0 {spacing.xs}"
+  list-task:            # はじめにやることの 1 行（間 12・上下 12・上に線）
+    gap: "12px"
+    padding: "12px 0"
+    borderTop: "1px solid {colors.line-soft}"
+  list-task-mark:       # 行の頭の丸（22・まだは線 2px）
+    width: "22px"
+    height: "22px"
+    rounded: "{rounded.full}"
+    border: "2px solid {colors.line-strong}"
+  list-task-label:      # 行の名前（600）
+    fontWeight: 600
+  list-setup-foot:      # 箱の足の 1 行（11px・上 8）
+    typography: "{typography.label-md}"
+    fontWeight: 400
+    padding: "{spacing.sm} 0 0"
+  list-anytime:         # いつでもできること（淡い地・角丸 lg・余白 12 16・12px・行の高さ 1.8）
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.lg}"
+    padding: "12px {spacing.md}"
+    typography: "{typography.body-sm}"
+    lineHeight: 1.8
+  list-target:          # 字だけの小さな操作（いまは閉じる・表のリンク）の押せる高さ（24 以上）
+    height: "24px"
+  list-cards:           # 数の札の格子（間 10）
+    gap: "10px"
+  list-card:            # 数の札（白・角丸 field・余白 10 12）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.field}"
+    padding: "10px 12px"
+  list-card-value:      # 数の札の数（20px・700）
+    typography: "{typography.h1}"
+    fontWeight: 700
+  list-panel:           # 表の箱（白・角丸 field）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.field}"
+  list-filter:          # 表の箱の頭の絞り込みの行（余白 10 12・下に線）
+    gap: "{spacing.sm}"
+    padding: "10px 12px"
+    borderBottom: "1px solid {colors.line}"
+  list-chip:            # 絞りの札（高さ 26・角丸 full・左右 10・12px）
+    height: "26px"
+    rounded: "{rounded.full}"
+    padding: "0 10px"
+    typography: "{typography.body-sm}"
+    border: "1px solid {colors.line}"
+  list-tool:            # 条件を保存・表示設定（高さ 26・角丸 md・左右 8・12px）
+    height: "26px"
+    rounded: "{rounded.md}"
+    padding: "0 {spacing.sm}"
+    typography: "{typography.body-sm}"
+    border: "1px solid {colors.line}"
+  list-th:              # 表の頭の行（高さ 32・左右 8・12px・500・下に線）
+    backgroundColor: "{colors.table-head}"
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.body-sm}"
+    fontWeight: 500
+    height: "32px"
+    padding: "0 {spacing.sm}"
+    borderBottom: "1px solid {colors.line}"
+    lineHeight: 1.6
+  list-title-max:       # 表の題名の列の幅の上限（max-width・越えたら「…」）
+    width: "360px"
+  list-td:              # 表の行（高さ 36・左右 8・下に淡い線）
+    height: "36px"
+    padding: "0 {spacing.sm}"
+    borderBottom: "1px solid {colors.line-soft}"
+  list-tag:             # 種別・状態の札（白い字・角丸 full・11px・500）
+    textColor: "{colors.on-primary}"
+    rounded: "{rounded.full}"
+    padding: "1px {spacing.sm}"
+    typography: "{typography.label-md}"
+    fontWeight: 500
+  list-tag-min:         # 種別・状態の札の幅の下限（min-width）
+    width: "44px"
+  list-avatar:          # 担当者の頭文字の丸（20・10px）
+    backgroundColor: "{data.lavender}"
+    textColor: "{colors.on-primary}"
+    rounded: "{rounded.full}"
+    typography: "{typography.label-xs}"
+    width: "20px"
+    height: "20px"
+    fontWeight: 400
+  list-ai:              # 担当者の横の「AI」の札（線・角丸 full・左右 6・11px・間 2）
+    textColor: "{colors.on-surface-variant}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.full}"
+    padding: "0 6px"
+    typography: "{typography.label-md}"
+    gap: "2px"
+    fontWeight: 400
+  list-chips:           # 絞りの札の並び（間 6・件数との間 8 を足して 16）
+    gap: "6px"
+    margin: "0 0 0 {spacing.sm}"
+  list-tools:           # 並び・条件を保存・表示設定の並び（間 6）
+    gap: "6px"
+  list-who:             # 担当者の頭文字の丸と名前の間（5）
+    gap: "5px"
+  list-late:            # 期限の横の炎の印（左 3・縦は 1px 下げる）
+    margin: "0 0 0 3px"
+    verticalAlign: "-1px"
+  list-late-icon:       # 炎の絵の大きさ（12）
+    width: "12px"
+    height: "12px"
+  list-ai-icon:         # AI の札のロボットの絵の大きさ（13）
+    width: "13px"
+    height: "13px"
+  list-more:            # 表の下の「もっと見る」の行（余白 8 12）
+    padding: "{spacing.sm} 12px"
+    gap: "{spacing.sm}"
+  list-section:         # 表の期限の区切りの見出しの行（淡い地・高さ 28・12px・500）
+    backgroundColor: "{colors.surface}"
+    height: "28px"
+    typography: "{typography.body-sm}"
+    fontWeight: 500
+    lineHeight: 1.6
+  list-columns:         # 表示設定の箱（白・線だけで影は置かない・角丸 card・余白 10・幅 320）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.card}"
+    padding: "10px"
+    width: "320px"
+    shadow: "0 10px 30px color-mix(in srgb, {colors.overlay-shadow} 60%, transparent)"   # on-surface の 18%（overlay-shadow 30% の 6 割・MnView）。暗いテーマは overlay-shadow が透明なので影なし
+    top: "36px"
+  list-columns-item:    # 表示設定の箱の 1 行（チェックと名前・上下 4 左右 6・間 8）
+    padding: "{spacing.xs} 6px"
+    gap: "{spacing.sm}"
+  list-box:             # Main の右の列の白い箱（角丸 field）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.field}"
+  list-box-title:       # 右の列の箱の見出し（13px・余白 10 12・下に線）
+    typography: "{typography.body}"
+    padding: "10px 12px"
+    borderBottom: "1px solid {colors.line}"
+    fontWeight: 700
+  list-box-row:         # 右の列の箱の 1 行（余白 10 12・下に淡い線）
+    padding: "10px 12px"
+    borderBottom: "1px solid {colors.line-soft}"
 # 暗いテーマ（D-128.55 の「見た目：システム・明るい・暗い」・2026-11-03 高本さん了承・K-24）。明るいテーマと同じ名前を全部持つ。
 # 文字と地の組み合わせ 41 組を WCAG で確かめた（全部 AA 以上・最低 6.36:1）。値を変えたら 04_design/gen_tokens.py の確かめが赤になる
 dark:
@@ -383,6 +918,7 @@ dark:
     line-strong: "#3D4858"
     primary-soft: "#1B2638"
     primary-line: "#34476B"
+    overlay-shadow: "#00000000"  # 暗いテーマは影が見えないので出さない。迫り出す面は輪（dialog-ring＝line）と地の段で表す
   syntax:
     keyword: "#9DB5E8"
     string: "#6CC4BC"
@@ -669,7 +1205,7 @@ Tertiary の細い左罫、または `tertiary-container` の淡い背景 ＋ Lu
 白いカードに 説明（12px）・数（18px・太字）・補足（11px）。気にかけてほしい数だけ `st-warning`／`st-danger` の字の色。
 
 ### 小窓・引き出し・ポップオーバー
-小窓は真ん中（幅 520〜620・白地・角丸 `lg`）。**頭**は余白 14px 18px・下に `1px solid line`・題は 15px（`h3`）の太さ 700（`dialog-title`）・右上に × の閉じる（28×28・名前「閉じる」）。**足**は上に `1px solid line`・右寄せに やめる（outlined）／決める（primary）。閉じる手段は頭の × と Esc で、足に「閉じる」のボタンを重ねて置かない。開いたときのフォーカスは本文の最初の欄（無ければ足の最初のボタン）に置き、× には置かない。**取り消せない確かめ**（Confirm・キャンバスの StModal「承認して送ります」）は × を持たず、閉じるのは足の「やめる」と Esc。開いたときのフォーカスは「やめる」。引き出しは右から。ポップオーバーは押した所の近くに出し、パネルの外にはみ出しても切れないよう画面に固定して出す。
+小窓は上から 60px・左右の真ん中に置き、左右は画面の端から `lg` 空ける（K-229・キャンバスの StApproveModal・StCompleteModal・StReturnModal）。幅は取り消せない確かめ 380（`dialog-confirm`）・ふつうの小窓 420（`dialog-form`）。白地・角丸 `lg`。足のボタンは高さ 34（`dialog-button`）。取り消せない注意は赤い箱（`dialog-caution`）、頭の下の対象の行は 12px・灰（`dialog-target`）、中の項目の枠は 1px の線・角丸 `field`（`dialog-group`）、必須の印は `field-required`。**頭**は余白 14px 18px・下に `1px solid line`・題は 15px（`h3`）の太さ 700（`dialog-title`）・右上に × の閉じる（28×28・名前「閉じる」）。**足**は上に `1px solid line`・右寄せに やめる（outlined）／決める（primary）。閉じる手段は頭の × と Esc で、足に「閉じる」のボタンを重ねて置かない。開いたときのフォーカスは本文の最初の欄（無ければ足の最初のボタン）に置き、× には置かない。**取り消せない確かめ**（Confirm・キャンバスの StModal「承認して送ります」）は × を持たず、閉じるのは足の「やめる」と Esc。開いたときのフォーカスは「やめる」。引き出しは右から。ポップオーバーは押した所の近くに出し、パネルの外にはみ出しても切れないよう画面に固定して出す。
 
 ### 帯（お知らせ・確かめ・運営）
 - 注意：`warning-soft` の地 ＋ `warning-line` の線 ＋ 札
