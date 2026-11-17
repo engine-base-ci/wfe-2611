@@ -110,10 +110,10 @@ let authFixture: ReturnType<typeof createAuth>;
 let ipSeq = 0;
 const nextIp = () => `198.51.100.${(ipSeq = (ipSeq % 250) + 1)}`;
 const email = (tag: string) => `${RUN}-${tag}@example.com`;
-const forgot = (body: unknown, ip = nextIp()) =>
+const forgot = (body: unknown, ip = nextIp(), extra: Record<string, string> = {}) =>
   app.app.request(`http://localhost${FORGOT}`, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-forwarded-for": ip },
+    headers: { "content-type": "application/json", "x-forwarded-for": ip, ...extra },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 const json = async (r: Response) => (await r.json()) as Record<string, unknown> & { data?: Record<string, unknown> };
@@ -529,14 +529,23 @@ describe("K-313 失敗と守り", () => {
     expect(m.text.match(/https?:\/\/\S+\/password-reset\?token=/g)).toHaveLength(1);
   });
 
-  it("K313-API-018 答えの頭に Server-Timing が無い：登録済み・登録していないメール のどちらも 201 で、頭に server-timing が出ない（流した文の数で登録の有無を漏らさない・K237-API-005 から移した）", async () => {
+  it("K313-API-018 答えの頭に Server-Timing が無い：登録済み・登録していないメール のどちらも、ログインしていなくてもログイン中（Bearer）で呼んでも、201 で頭に server-timing が出ない（流した文の数で登録の有無を漏らさない・K237-API-005 から移した。ログイン中の場合が、頭を付ける条件の誤りを見つける）", async () => {
     await registered("timing");
+    const me = await signUp(authFixture.auth, {
+      email: email("timing-me"),
+      password: PW,
+      name: "再設定 花子",
+      companyName: `${RUN} 社`,
+    });
+    await admin.query('update kaname_auth."user" set "emailVerified" = true where id = $1', [me.userId]);
+    expect(me.token).toBeTruthy();
     const seen: string[] = [];
-    for (const who of [email("timing"), email("timing-none")]) {
-      const r = await forgot({ email: who });
-      expect(r.status, await r.clone().text()).toBe(201);
-      seen.push(`${who}：${r.headers.get("server-timing")}`);
-    }
+    for (const bearer of [false, true])
+      for (const who of [email("timing"), email("timing-none")]) {
+        const r = await forgot({ email: who }, nextIp(), bearer ? { authorization: `Bearer ${me.token}` } : {});
+        expect(r.status, await r.clone().text()).toBe(201);
+        seen.push(`${who}${bearer ? "（ログイン中）" : ""}：${r.headers.get("server-timing")}`);
+      }
     await resetWorkIdle();
     expect(
       seen.filter((x) => !x.endsWith("：null")),

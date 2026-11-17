@@ -14,8 +14,8 @@ python3 ~/.claude/skills/ticket-flow/scripts/flow.py cut-review K-300 --cut c/�
 
 | 葉 | 親 | 題（短く） | 行 | 重さ | 依存 |
 |---|---|---|---|---|---|
-| K-300 | K-50 | 段 2 の部品とモックを本線に入れる | 23 | web | 段 1 の全部（35 本） |
-| K-301 | K-74 | パスワードで入る口 | 26 | db | —（すぐ始められる） |
+| K-300 | K-50 | 段 2 の部品とモックを本線に入れる | 23 | web | 段 1 の全部（35 本・2026-11-17 22:09 に全部入った → すぐ始められる） |
+| K-301 | K-74 | パスワードで入る口 | 27 | db | —（すぐ始められる） |
 | K-302 | K-74 | 確認のコードで入る口 | 23 | — | K-301 |
 | K-303 | K-74 | 止めをセッションの前の 1 か所で | 25 | db | K-301 |
 | K-304 | K-74 | パスキーで入る | 22 | — | K-301 |
@@ -26,7 +26,7 @@ python3 ~/.claude/skills/ticket-flow/scripts/flow.py cut-review K-300 --cut c/�
 | K-309 | K-75 | パスキーを足す・名前・外す・パスキーで取り直し（15 分の判定は K-308 へ移した） | 30 | db | K-308 |
 | K-311 | K-75 | 2 段階を付ける口 | 22 | — | K-308 |
 | K-312 | K-75 | パスワードを変える・決める口 | 21 | — | K-308 |
-| K-313 | K-76 | 再設定のメールを頼む口 | 17 | db | —（すぐ始められる） |
+| K-313 | K-76 | 再設定のメールを頼む口 | 18 | db | —（すぐ始められる） |
 | K-314 | K-76 | 新しいパスワードを決める口 | 23 | — | K-313 |
 | K-315 | K-50 | 困ったとき（/help） | 20 | web | K-300・K-307 |
 | K-316 | K-74 | ログインの画面：パスワード・6 けた・止め | 23 | web | K-300・K-302・K-303 |
@@ -54,6 +54,14 @@ python3 ~/.claude/skills/ticket-flow/scripts/flow.py cut-review K-300 --cut c/�
 - 移した差分の精査：.ticket-flow/out/K-308/cut-R-plan3.md（差し戻し 5 件 → 直した・c25d6ac5）と .ticket-flow/out/K-305/cut-R-wait.md（差し戻し 3 件 → 直した・fb021db6。振り分けは K-302 に戻し、確かめの 2 行だけ K-305）。直した中身は各葉の cut-fixed.md の末尾。cut-review の --report には cut-R.md を、移した葉（K-300・K-302〜K-305・K-308・K-309・K-311〜K-313・K-315・K-317）は差分の精査の報告も渡す
 - 同時に走る葉どうしで触るファイルが重なる所（取り込む順を PM が決める）：K-303 と K-304（packages/auth/src/index.ts・scripts/ci/ci_scope.json）／K-309・K-311・K-312（server.ts・screen_api.py・ears-elsewhere.json・errors.json）。errors.json の番号は決め打ちなので、後から入る方が本線の番号を見て合わせる
 
+## 段 1 を締めた本線を取り込んだ（2026-11-17 夜・本線 7f4f0ff7）
+
+- 取り込み：f152a305（正本 DESIGN-kaname.md は和・生成物は本線の版を取ってから作り手で作り直し）。見た目の検査（CI と同じ命令・D1〜D8）・頭の欄の検査 4 つ・`flow.py plan` は緑
+- 段 1 の試験 `apps/api/test/k237_perf_budget.test.ts` の K237-API-005 が、段 2 で振る舞いが入る口・閉じる道を「501」「200」で固定していた（このままだと K-301・K-313・K-316・K-320 の CI が落ちる）。段 2 で変わる道の場合を外し、確かめ（答えの頭に Server-Timing が無い）を K301-API-027・K313-API-018 に移した。k237 の手直しは **K-301 の carry**（外すだけなので、どの葉がどの順で入っても緑）。「再設定の申し込みは在るメールと無いメールで文の数が違う」の確かめは、部品の道が閉じるので外した（eb5a43b9）
+- 件数の数え直し：K-308・K-321 の `signInEmail(` は 9 → 10（段 1 の k262_edge_watch.test.ts。resolver を直に呼ぶので止まらない）・K-317 は自分の試験を外す指定を足した。全部の件数の囲みが今の木で合う
+- 全体の見込み：同時 5 本・CI の台 3 で 8 時間 46 分／**CI の台 5（local.yaml の ci.parallel 5）で 8 時間 37 分**。一番長い鎖は同じ（7 本）
+- この差分の精査：`.ticket-flow/out/K-301/cut-R-merge.md`（差し戻し：HIGH 1・MEDIUM 1）→ 直した中身 `cut-fixed-merge.md`（K313-API-018 にログイン中の場合を足した・K-319 に terms.test.ts は手直し不要の理由を書いた）。cut-review の --report に、K-301・K-313・K-319 はこの報告も渡す
+
 ## 本線とぶつかりそうな所（取り込むとき）
 
 - `04_design/DESIGN-kaname.md`（段 2 の部品の値を components に足した）・`apps/web/styles/k-tokens.css`（作り手で作り直す）・`design-gate.json`（component_selectors に 17 行）：段 1 の画面のチケットも触るので、和にして作り手で作り直す
@@ -66,6 +74,6 @@ python3 ~/.claude/skills/ticket-flow/scripts/flow.py cut-review K-300 --cut c/�
 
 ## 残っていること（切る段の外）
 
-- K-300 は段 1 が全部入った後に取り込む（部品とモックは本線にまだ無い）
+- K-300 は段 1 が全部入ったので、すぐ始められる
 - Claude Design との行き来（部品 2〜3 個で 1 回）は、まだ試していない
 - 決定ログに D 番号を振る
