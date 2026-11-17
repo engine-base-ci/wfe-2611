@@ -20,6 +20,9 @@
 // 取り直しの判定（案 3 で K-309 から移した・代表の答え ⑬）:
 //   resolver が文脈に loginAt（部品のセッションの createdAt）を入れる。apps/api/src/contract/permissions.ts の
 //   stepUpOrFreshLogin(ctx, now) は「step_up_at が 15 分の内」か「loginAt が 15 分の内」なら true
+//   apps/api/src/contract/op.ts は stepUpGuards(ctx, now?) を export し、hooks に渡す { requireStepUp, requireStepUpOrFreshLogin } を
+//   ここから作る（入口が組み立てる HookArgs と同じ物）。requireStepUpOrFreshLogin() は通れば undefined、
+//   通らなければ 403 { error: "step_up_required", code: "STEP_UP_REQUIRED" }（requireStepUp と同じ形）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHmac, randomUUID } from "node:crypto";
 import pg from "pg";
@@ -36,6 +39,7 @@ import type { MailLike } from "@kaname/notify";
 import { createSessionResolver } from "@kaname/auth/resolver";
 import { agreeCurrentTerms } from "../../../../../packages/db/test/agree-terms.js";
 import { stepUpOrFreshLogin } from "../../../src/contract/permissions.js";
+import { stepUpGuards } from "../../../src/contract/op.js";
 import { bootApi, type BootOptions } from "../../../src/server.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -531,5 +535,17 @@ describe("K-308 取り直しの判定（ログインから 15 分の内は取り
     const ago = Date.now() - new Date(r2!.ctx.loginAt!).getTime();
     expect(ago).toBeGreaterThan(15 * MIN);
     expect(stepUpOrFreshLogin(r2!.ctx)).toBe(false);
+  });
+
+  it("K308-API-012 hooks に渡す requireStepUpOrFreshLogin()（op.ts の stepUpGuards）：ログインから 14 分 50 秒・取り直し無しは通る（undefined）。ログインから 16 分・取り直し 15 分 10 秒前は 403・STEP_UP_REQUIRED。取り直し 14 分 50 秒前なら通る", () => {
+    const now = Date.now();
+    const guard = (stepUpAgo: number | null, loginAgo: number | null) =>
+      stepUpGuards(ctxAt(stepUpAgo, loginAgo, now), now).requireStepUpOrFreshLogin();
+    expect(guard(null, 14 * MIN + 50_000)).toBeUndefined();
+    const denied = guard(15 * MIN + 10_000, 16 * MIN);
+    expect(denied).toBeDefined();
+    expect(denied!.status).toBe(403);
+    expect(denied!.body).toMatchObject({ error: "step_up_required", code: "STEP_UP_REQUIRED" });
+    expect(guard(14 * MIN + 50_000, 16 * MIN)).toBeUndefined();
   });
 });
