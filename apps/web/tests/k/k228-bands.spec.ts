@@ -201,6 +201,35 @@ test("K228-UI-008 止まった（作る段）の確認の結果の表：見出�
   await expect(card(page).locator(".k-check-empty")).toHaveText("検査なし（まだ流していません）");
 });
 
+test("K228-UI-021 止まった（作る段）の確認の結果の表の左右は帯の箱とそろう：幅 375・1440 で、表 table「確認の結果」の左端と右端が、その上の帯の箱（role=alert の .k-band）の左端と右端から 1px 以内（キャンバス StFailed を切る段で直した形・767 以下は 16px・1440 は 20px）", async ({
+  page,
+}) => {
+  const bad: string[] = [];
+  for (const w of [375, 1440]) {
+    await open(page, STATES["止まった"]!, w);
+    const band = card(page).locator('[role="alert"].k-band');
+    const table = card(page).getByRole("table", { name: "確認の結果" });
+    await expect(band).toHaveCount(1);
+    await expect(table).toHaveCount(1);
+    const edge = (l: typeof band) =>
+      l.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        return { left: Math.round(r.left), right: Math.round(r.right) };
+      });
+    const b = await edge(band);
+    // 表は器の中で横に送れる（幅 375 で表が器より広い）ので、右端は器（表の親）で見る
+    const t = await edge(table);
+    const wrap = await table.evaluate((e) => {
+      const r = e.parentElement!.getBoundingClientRect();
+      const cs = getComputedStyle(e.parentElement!);
+      return { right: Math.round(r.right - parseFloat(cs.paddingRight)) };
+    });
+    if (Math.abs(t.left - b.left) > 1) bad.push(`幅 ${w}：表の左 ${t.left}・帯の左 ${b.left}`);
+    if (Math.abs(wrap.right - b.right) > 1) bad.push(`幅 ${w}：表の器の右 ${wrap.right}・帯の右 ${b.right}`);
+  }
+  expect(bad).toEqual([]);
+});
+
 test("K228-UI-009 承認の後の実行が止まった：region「承認と実行」の赤い箱 1 つの中に、題「実行が止まりました」と理由の全文（5000 字を切らない）と「完了にする」", async ({
   page,
 }) => {
