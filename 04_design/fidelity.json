@@ -448,14 +448,14 @@
    "id": "tickets-list",
    "kind": "page",
    "canvas": "List",
-   "app": "/tickets",
+   "app": "/tickets?scope=22222222-0000-4000-8000-000000000001",
    "state": "tickets-list",
    "widths": [
     1440,
     375
    ],
    "owner": "K-252",
-   "enrolled": false,
+   "enrolled": true,
    "pairs": [
     {
      "name": "見出し",
@@ -475,7 +475,7 @@
      "name": "見出しの帯",
      "role": "head",
      "canvas": "main header",
-     "app": ".k-page-head",
+     "app": ".k-list-head",
      "props": [
       "background-color",
       "border-bottom-color",
@@ -492,7 +492,7 @@
      "name": "本文の箱",
      "role": "body",
      "canvas": "main > header + div",
-     "app": ".k-page",
+     "app": ".k-list-body",
      "props": [
       "padding-top",
       "padding-left",
@@ -751,13 +751,13 @@
     375
    ],
    "owner": "K-227",
-   "enrolled": false,
+   "enrolled": true,
    "pairs": [
     {
      "name": "帯",
      "role": "band",
      "canvas": "main article [role=\"status\"]",
-     "app": "section.k62-band[aria-label=\"承認と実行\"]",
+     "app": "section[aria-label=\"承認と実行\"] [role=\"status\"].k-band",
      "props": [
       "background-color",
       "border-top-color",
@@ -772,7 +772,7 @@
      "name": "帯の題",
      "role": "band-title",
      "canvas": "main article [role=\"status\"] b",
-     "app": "section.k62-band[aria-label=\"承認と実行\"] :is(h2, h3)",
+     "app": "section[aria-label=\"承認と実行\"] [role=\"status\"].k-band h3",
      "props": [
       "font-size",
       "font-weight"
@@ -791,18 +791,19 @@
     375
    ],
    "owner": "K-228",
-   "enrolled": false,
+   "enrolled": true,
    "pairs": [
     {
      "name": "帯",
      "role": "band",
      "canvas": "main article [role=\"status\"]",
-     "app": "section.k62-band[aria-label=\"AI に任せる\"]",
+     "app": "section[aria-label=\"AI に任せる\"] [role=\"status\"].k-band",
      "props": [
       "background-color",
       "border-top-color",
       "border-radius",
       "padding-top",
+      "padding-left",
       "width",
       "x",
       "y"
@@ -812,10 +813,12 @@
      "name": "帯の題",
      "role": "band-title",
      "canvas": "main article [role=\"status\"] > div:first-child > b",
-     "app": "section.k62-band[aria-label=\"AI に任せる\"] :is(h2, h3)",
+     "app": "section[aria-label=\"AI に任せる\"] [role=\"status\"].k-band h3",
      "props": [
       "font-size",
-      "font-weight"
+      "font-weight",
+      "line-height",
+      "color"
      ]
     }
    ]
@@ -831,18 +834,19 @@
     375
    ],
    "owner": "K-228",
-   "enrolled": false,
+   "enrolled": true,
    "pairs": [
     {
      "name": "帯",
      "role": "band",
      "canvas": "main article [role=\"alert\"]",
-     "app": "section.k62-band[aria-label=\"AI に任せる\"]",
+     "app": "section[aria-label=\"AI に任せる\"] [role=\"alert\"].k-band",
      "props": [
       "background-color",
       "border-top-color",
       "border-radius",
       "padding-top",
+      "padding-left",
       "width",
       "x",
       "y"
@@ -852,10 +856,12 @@
      "name": "帯の題",
      "role": "band-title",
      "canvas": "main article [role=\"alert\"] b",
-     "app": "section.k62-band[aria-label=\"AI に任せる\"] :is(h2, h3)",
+     "app": "section[aria-label=\"AI に任せる\"] [role=\"alert\"].k-band h3",
      "props": [
       "font-size",
-      "font-weight"
+      "font-weight",
+      "line-height",
+      "color"
      ]
     }
    ]
@@ -925,7 +931,7 @@
     375
    ],
    "owner": "K-231",
-   "enrolled": false,
+   "enrolled": true,
    "pairs": [
     {
      "name": "見出し",
@@ -950,9 +956,20 @@
       "background-color",
       "border-bottom-color",
       "border-bottom-width",
+      "height",
+      "width",
+      "x",
+      "y"
+     ]
+    },
+    {
+     "name": "見出しの帯の余白",
+     "role": "body",
+     "canvas": "main header > div",
+     "app": ".k-page-head",
+     "props": [
       "padding-top",
       "padding-left",
-      "height",
       "width",
       "x",
       "y"
@@ -962,7 +979,7 @@
      "name": "本文の箱",
      "role": "body",
      "canvas": "main > header + div",
-     "app": ".k-page",
+     "app": ".k-ap-body",
      "props": [
       "padding-top",
       "padding-left",
@@ -1678,18 +1695,19 @@
     375
    ],
    "owner": "K-228",
-   "enrolled": false,
+   "enrolled": true,
    "pairs": [
     {
      "name": "帯",
      "role": "band",
      "canvas": "main article [role=\"status\"]",
-     "app": "section.k62-band[aria-label=\"AI に任せる\"]",
+     "app": "section[aria-label=\"AI に任せる\"] [role=\"status\"].k-band",
      "props": [
       "background-color",
       "border-top-color",
       "border-radius",
       "padding-top",
+      "padding-left",
       "width",
       "x",
       "y"
@@ -1699,10 +1717,12 @@
      "name": "帯の題",
      "role": "band-title",
      "canvas": "main article [role=\"status\"] > div:first-child > b",
-     "app": "section.k62-band[aria-label=\"AI に任せる\"] :is(h2, h3)",
+     "app": "section[aria-label=\"AI に任せる\"] [role=\"status\"].k-band h3",
      "props": [
       "font-size",
-      "font-weight"
+      "font-weight",
+      "line-height",
+      "color"
      ]
     }
    ]
@@ -1718,18 +1738,19 @@
     375
    ],
    "owner": "K-228",
-   "enrolled": false,
+   "enrolled": true,
    "pairs": [
     {
      "name": "帯",
      "role": "band",
      "canvas": "main article [role=\"status\"]",
-     "app": "section.k62-band[aria-label=\"AI に任せる\"]",
+     "app": "section[aria-label=\"承認と実行\"] [role=\"status\"].k-band",
      "props": [
       "background-color",
       "border-top-color",
       "border-radius",
       "padding-top",
+      "padding-left",
       "width",
       "x",
       "y"
@@ -1739,10 +1760,12 @@
      "name": "帯の題",
      "role": "band-title",
      "canvas": "main article [role=\"status\"] > div:first-child > b",
-     "app": "section.k62-band[aria-label=\"AI に任せる\"] :is(h2, h3)",
+     "app": "section[aria-label=\"承認と実行\"] [role=\"status\"].k-band h3",
      "props": [
       "font-size",
-      "font-weight"
+      "font-weight",
+      "line-height",
+      "color"
      ]
     }
    ]
@@ -1758,18 +1781,19 @@
     375
    ],
    "owner": "K-228",
-   "enrolled": false,
+   "enrolled": true,
    "pairs": [
     {
      "name": "帯",
      "role": "band",
      "canvas": "main article [role=\"status\"]",
-     "app": "section.k62-band[aria-label=\"AI に任せる\"]",
+     "app": "section[aria-label=\"承認と実行\"] [role=\"status\"].k-band",
      "props": [
       "background-color",
       "border-top-color",
       "border-radius",
       "padding-top",
+      "padding-left",
       "width",
       "x",
       "y"
@@ -1779,10 +1803,12 @@
      "name": "帯の題",
      "role": "band-title",
      "canvas": "main article [role=\"status\"] > div:first-child > b",
-     "app": "section.k62-band[aria-label=\"AI に任せる\"] :is(h2, h3)",
+     "app": "section[aria-label=\"承認と実行\"] [role=\"status\"].k-band h3",
      "props": [
       "font-size",
-      "font-weight"
+      "font-weight",
+      "line-height",
+      "color"
      ]
     }
    ]
@@ -1798,18 +1824,19 @@
     375
    ],
    "owner": "K-228",
-   "enrolled": false,
+   "enrolled": true,
    "pairs": [
     {
      "name": "帯",
      "role": "band",
      "canvas": "main article [role=\"status\"]",
-     "app": "section.k62-band[aria-label=\"AI に任せる\"]",
+     "app": "section[aria-label=\"AI に任せる\"] [role=\"status\"].k-band",
      "props": [
       "background-color",
       "border-top-color",
       "border-radius",
       "padding-top",
+      "padding-left",
       "width",
       "x",
       "y"
@@ -1819,10 +1846,12 @@
      "name": "帯の題",
      "role": "band-title",
      "canvas": "main article [role=\"status\"] > div:first-child > b",
-     "app": "section.k62-band[aria-label=\"AI に任せる\"] :is(h2, h3)",
+     "app": "section[aria-label=\"AI に任せる\"] [role=\"status\"].k-band h3",
      "props": [
       "font-size",
-      "font-weight"
+      "font-weight",
+      "line-height",
+      "color"
      ]
     }
    ]
@@ -1892,7 +1921,7 @@
     375
    ],
    "owner": "K-231",
-   "enrolled": false,
+   "enrolled": true,
    "pairs": [
     {
      "name": "見出し",
@@ -1917,9 +1946,20 @@
       "background-color",
       "border-bottom-color",
       "border-bottom-width",
+      "height",
+      "width",
+      "x",
+      "y"
+     ]
+    },
+    {
+     "name": "見出しの帯の余白",
+     "role": "body",
+     "canvas": "main header > div",
+     "app": ".k-page-head",
+     "props": [
       "padding-top",
       "padding-left",
-      "height",
       "width",
       "x",
       "y"
@@ -1929,7 +1969,7 @@
      "name": "本文の箱",
      "role": "body",
      "canvas": "main > header + div",
-     "app": ".k-page",
+     "app": ".k-ap-body",
      "props": [
       "padding-top",
       "padding-left",

@@ -6,7 +6,7 @@
 //   外枠の組（shell-nav・shell-tabs・K-138）：口は網の手前（page.route）で差し替え、本人の Bridge（127.0.0.1:38617）にも届かせない。
 //     後から届く口の値（承認待ちの数の印・自分の札・グループ・PC）が描かれるまで待ってから返す（届く前の値で比べない）
 import { expect, type Page, type Route } from "@playwright/test";
-import { TICKET, executedBand, mockApi } from "../features/F5/approve-complete.harness";
+import { TICKET, executedBand, jst, mockApi, qrow, type Band } from "../features/F5/approve-complete.harness";
 import { mockCreate } from "../k/create-mock";
 
 export { routeCanvasFonts } from "../../../../scripts/ci/fidelity_compare.mjs";
@@ -261,9 +261,74 @@ async function openBandModal(page: Page, path: string, button: string, title: st
   await expect(page.locator(".k-dialog .k-dialog-title")).toHaveText(title);
 }
 
+/** 詳細の帯（2）の組（K-228）：その状態の答えで開き、帯の箱（region の中の status か alert の .k-band）の題が描かれるまで待つ */
+async function openStateBand(
+  page: Page,
+  path: string,
+  band: Band,
+  region: string,
+  title: string,
+  alert = false,
+): Promise<void> {
+  await mockApi(page, band);
+  await page.goto(path.replace("{ticket}", TICKET));
+  const box = page.getByRole("region", { name: region }).locator(`[role="${alert ? "alert" : "status"}"].k-band`);
+  await expect(box.locator("h3")).toHaveText(title);
+}
+const makeRun = (status: string, o: Record<string, unknown> = {}) => ({
+  phase: "make",
+  status,
+  pc: "live",
+  stopped_reason: null,
+  ...o,
+});
+
 /** 3 秒たっても終わらないときに出る文（D-144.8）が出るまで待つ（決めた秒数では待たない） */
 async function untilStatusText(page: Page, text: string): Promise<void> {
   await expect(page.locator('[data-part="auth-box"]').getByRole("status")).toContainText(text, { timeout: 15_000 });
+}
+
+/** 承認待ち（K-231・キャンバス Approvals）：K-257 が描き直した絵と同じ 9 件（期限切れ 1・今日 2・7 日以内 4・それより後 1・期限なし 1） */
+const CANVAS_QUEUE = () =>
+  (
+    [
+      ["セイコー様へ 11月分の請求書を送る", -1, false, "承認するとメールを送る（取り消せない）"],
+      [
+        "京蟻 追加開発の見積を出す（1,826,000 円）",
+        0,
+        false,
+        "見積が 100 万円を超えたため上位へ（ワークスペースの決まり）",
+      ],
+      ["入金の照合（10月分）を記録する", 0, true, "承認すると会計に記録する（戻せる）"],
+      ["問い合わせ（山田様）に一次返信する", 1, false, "理由：先方と面識がある ・ 返事の期限 11/03"],
+      ["発注ナビ 応募文を出す", 2, false, "承認すると 3 社に応募する（外に出る）"],
+      ["ミナト様だけ月末締めにしたい", 3, false, "ワークスペースの決まり「請求は 25 日締め」と反対"],
+      ["保守の範囲にログの保管は入るか", 4, false, null],
+      ["【親】京蟻 v2.1 リリース", 12, false, null],
+      ["やり方「問い合わせに返す」を営業の全員に", null, false, null],
+    ] as const
+  ).map(([title, due, inline, note], i) =>
+    qrow(`0193c5a0-0000-7000-8000-0000000f00${String(i).padStart(2, "0")}`, {
+      title,
+      due_on: due === null ? null : jst(due),
+      decide_inline: inline,
+      irreversible: !inline,
+      primary_action: inline ? "approve" : "open",
+      note,
+      ticket_number: `EG-${120 + i}`,
+      from_name: "高本",
+    }),
+  );
+async function openApprovals(page: Page, path: string, rows: ReturnType<typeof CANVAS_QUEUE>): Promise<void> {
+  await shellApi(page, rows.length);
+  await page.route(/\/api\/v1\/approvals\/queue/, (route) =>
+    route.fulfill({
+      status: 200,
+      json: { data: rows, meta: { limit: 20, counts: { total: rows.length }, cursor: null } },
+    }),
+  );
+  await page.goto(path);
+  await expect(page.locator("header.k-page-head .k-page-sub")).toHaveText(`あなたが決めるもの ${rows.length} 件`);
 }
 
 /** キャンバス MePC の 2 台（最後に見えたは日本時間で 10/30 18:40） */
@@ -492,6 +557,56 @@ export const FIDELITY_STATES: Record<string, (page: Page, path: string) => Promi
     await expect(page.locator("header.k-page-head h1")).toHaveText("セイコー様へ 11月分の請求書を送る");
     await expect(page.locator('.k-detail-meta [data-part="stage"]')).toHaveText("承認待ち");
   },
+  // 承認待ちの帯（K-227・キャンバス TicketDetail の main article [role="status"]）：承認待ち・決められる人・取り消せない承認を開き、
+  //   帯の箱の題と要約（承認の 1 件の答えの後に出る）と成果物のカードが描かれるまで待つ
+  "band-approval": async (page, path) => {
+    await mockApi(page);
+    await page.goto(path.replace("{ticket}", TICKET));
+    const band = page.getByRole("region", { name: "承認と実行" });
+    await expect(band.locator('[role="status"].k-band h3')).toHaveText("あなたの承認を待っています");
+    await expect(band.locator('[role="status"].k-band .k-band-sub')).toBeVisible();
+    await expect(band.getByRole("region", { name: "成果物" })).toBeVisible();
+  },
+  // 詳細の帯（2）（K-228・キャンバス StRunning・StFailed・StBefore・StConfirmDone・StDone・StDelegated の main article の帯）
+  "band-running": async (page, path) => {
+    await openStateBand(
+      page,
+      path,
+      { stage: "running", run: makeRun("running") },
+      "AI に任せる",
+      "山田のAI が作っています",
+    );
+  },
+  "band-failed": async (page, path) => {
+    const band: Band = {
+      stage: "doing",
+      run: makeRun("stopped", { stopped_reason: "金額が見積の月額と合いませんでした" }),
+      can_delegate: true,
+    };
+    await openStateBand(page, path, band, "AI に任せる", "山田のAI が止まりました", true);
+    await expect(page.getByRole("table", { name: "確認の結果" })).toBeVisible();
+  },
+  "band-before": async (page, path) => {
+    await openStateBand(page, path, { stage: "doing", can_delegate: true }, "AI に任せる", "AI に任せる");
+    await expect(page.getByRole("region", { name: "AI に任せる" }).locator(".k-band-sub")).toBeVisible();
+  },
+  "band-confirm-done": async (page, path) => {
+    const band: Band = { stage: "doing", can_complete: true, todo: "- [x] 請求書を作る\n- [x] 先方に送る" };
+    await openStateBand(page, path, band, "承認と実行", "完了の条件を確かめて完了にしてください");
+  },
+  "band-done": async (page, path) => {
+    const band: Band = { stage: "done", completed: { at: "2026-11-02T01:48:00Z", by: "高本" } };
+    await openStateBand(page, path, band, "承認と実行", "完了しました（高本・11/02 10:48）");
+  },
+  "band-delegated": async (page, path) => {
+    await openStateBand(
+      page,
+      path,
+      { stage: "running", run: makeRun("queued") },
+      "AI に任せる",
+      "山田のAI に任せました。",
+    );
+  },
   // 承認と完了の小窓（K-229）：承認待ち・帯の「承認して送る」／実行が終わった作業中・「完了にする」／承認待ち・帯の「差し戻す」
   "approve-modal": async (page, path) => {
     await openBandModal(page, path, "承認して送る", "承認して送ります");
@@ -509,6 +624,15 @@ export const FIDELITY_STATES: Record<string, (page: Page, path: string) => Promi
     await expect(tabs.locator(".k-nav-badge")).toHaveText("9");
     await expect(tabs.locator(".k-tab-create")).toBeVisible();
   },
+  // prettier-ignore
+  "approvals": async (page, path) => {
+    await openApprovals(page, path, CANVAS_QUEUE());
+    await expect(page.locator(".k-ap-card table")).toBeVisible();
+  },
+  "approvals-empty": async (page, path) => {
+    await openApprovals(page, path, []);
+    await expect(page.locator('.k-ap-body [data-state="empty"]')).toBeVisible();
+  },
   // 一覧の画面のはじめて（K-251・キャンバス OnHome）：0 件・書ける人・はじめにやることが残っている。空の箱と はじめにやること が出るまで待つ
   "tickets-first": async (page, path) => {
     await shellApi(page, 3, { tickets: [], setupTasks: SETUP_TASKS });
@@ -518,6 +642,12 @@ export const FIDELITY_STATES: Record<string, (page: Page, path: string) => Promi
   },
   // 一覧の画面の自分に関わるもの（K-251・キャンバス Main）：6 件。表の行が出るまで待つ
   "tickets-main": async (page, path) => {
+    await shellApi(page, 3, { tickets: listRows() });
+    await page.goto(path);
+    await expect(page.locator("tbody tr[data-ticket]")).toHaveCount(6);
+  },
+  // グループの一覧（K-252・キャンバス List）：営業で絞った 6 件。表の行が出るまで待つ
+  "tickets-list": async (page, path) => {
     await shellApi(page, 3, { tickets: listRows() });
     await page.goto(path);
     await expect(page.locator("tbody tr[data-ticket]")).toHaveCount(6);

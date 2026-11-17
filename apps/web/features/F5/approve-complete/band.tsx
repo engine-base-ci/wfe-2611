@@ -3,21 +3,24 @@
 //   帯は段で分ける（D-128.178）：作る段（phase make）の間は何も描かない（K-62 の帯だけ）。部品は置いたままで、
 //   今の実行が走っている間は 3 秒ごとにチケットを読み直す（作る段が終わって承認待ちになったら帯に替わる・K63-UI-044）。
 //     ① 承認待ち・決められる人 … decide.tsx（成果物の中身・「承認して送る」「差し戻す」）
-//     ② 承認待ち・決められない人 … 描かない（K-62 の帯「成果物ができました。承認待ちです」）。担当者がいなければその文（K63-UI-049）
+//     ② 承認待ち・決められない人 … 描かない（K-62 の帯「成果物ができました。承認待ちです」）。担当者がいなければその文の橙の箱（K63-UI-049・K-227）
+//   口の失敗の知らせは帯の region の中の赤い箱（NoticeBox・K-227）
 //     ③ 承認の後の実行が走っている … pc live は「実行中」・running で pc asleep は「実行中・PC が閉じています…」・asking は「AI が許可を求めています…」
 //     ④ 実行待ち・PC が閉じている（queued・pc asleep）… 「実行待ち・PC が閉じています…」（queued・pc live は「実行中」）
 //     ⑤ 止まった … 実行の記録（action_runs）の止まった理由を全文そのまま（切らない・言い換えない・D-131.2・D-131.4）
 //     ⑥ 作業中・承認待ちなし・走っている実行なし・can.complete（AI に任せていないチケットも・K-184）… 「完了の条件を確かめて完了にしてください」＋「完了にする」（小窓は complete-dialog.tsx）
 //     ⑦ 完了 … 「完了しました（高本・11/08 15:20）」・ボタンなし
 //   ③〜⑤ はボタンなし（K-182）。止まったときも自動で戻さず、ボタンは「完了にする」だけ（K63-UI-035）。
+//   箱は components/k の Band（K-228・キャンバス StConfirmDone・StDone）：④ は淡い橙（題「実行待ち ・ PC が閉じています」・「PC をつなぐ」のリンク）、
+//   ③ は青（題が今の文）、⑤ は赤（role=alert・題「実行が止まりました」・理由の全文・完了にするを同じ箱に）、⑥ は白（完了にする）、⑦ は緑
 //   文は全部文字として出す（HTML を作らない）。エラーの文は正本（errors.json）から引く。本人確認は取り直さない（D-128.177）
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Button, Callout } from "@/components/k";
+import { Band, BandLine, Button, NoticeBox } from "@/components/k";
 import { call, type CallErr } from "@/lib/api/call";
 import { isActive, type RunView } from "@/features/F5/delegate/use-run";
 import { CompleteDialog } from "./complete-dialog";
-import { completedLine, type Completed } from "./complete-model";
+import { completedLine, todoItems, type Completed } from "./complete-model";
 import { DecideBody, type BandApproval } from "./decide";
 import { messageOf } from "./message";
 
@@ -31,16 +34,24 @@ const MSG = {
   asking: "AI が許可を求めています。許可は自動で断られ、続けられなければ止まります",
   pcClosed: "実行待ち・PC が閉じています。開いたらすぐ実行します。承認から 24 時間を過ぎたら、もう一度聞きます",
   completeHint: "完了の条件を確かめて完了にしてください",
+  allDone: "実施事項は全部終わりました",
+  waitTitle: "実行待ち ・ PC が閉じています",
+  stoppedTitle: "実行が止まりました",
 } as const;
+const SETUP_BRIDGE = "/setup/bridge";
 /** 完了にできる段は作業中だけ（口の can.complete と同じ判定を画面でも重ねる・K63-UI-031・K63-UI-061） */
 const COMPLETABLE_STAGE = "doing";
 
-/** 承認の後の実行（phase execute）の今の様子の文。帯は実行の記録（getActionRun）だけを読む。終わった（done）・理由の無い結末は何も出さない */
-function executeLine(run: RunView): string | null {
-  if (!isActive(run)) return run.status === "done" ? null : run.stopped_reason || null; // ⑤ 理由は口の文をそのまま
-  if (run.status === "asking") return MSG.asking;
-  if (run.pc !== "asleep") return MSG.running; // queued・running で PC が開いている
-  return run.status === "queued" ? MSG.pcClosed : MSG.runningAsleep;
+/** 承認の後の実行（phase execute）の今の様子。帯は実行の記録（getActionRun）だけを読む。終わった（done）・理由の無い結末は何も出さない */
+type ExecuteView = { kind: "running"; title: string } | { kind: "wait" } | { kind: "stopped"; reason: string } | null;
+function executeView(run: RunView): ExecuteView {
+  if (!isActive(run)) {
+    if (run.status === "done" || !run.stopped_reason) return null;
+    return { kind: "stopped", reason: run.stopped_reason }; // ⑤ 理由は口の文をそのまま
+  }
+  if (run.status === "asking") return { kind: "running", title: MSG.asking };
+  if (run.pc !== "asleep") return { kind: "running", title: MSG.running }; // queued・running で PC が開いている
+  return run.status === "queued" ? { kind: "wait" } : { kind: "running", title: MSG.runningAsleep };
 }
 
 interface Section {
@@ -72,17 +83,25 @@ interface Props<T extends BandTicket> {
   onChanged: () => Promise<void>;
 }
 
-/** 今の実行が走っている間だけ、3 秒ごとにチケットを読み直す（動いていないときは止める） */
+/** チケットの詳細の問い合わせ（詳細の最初の読み込みと帯の読み直しで分け合う・同じ口を 2 回呼ばない・K-235） */
+export const ticketKey = (ticketId: string) => ["k63", "ticket", ticketId] as const;
+/** チケットの詳細を読む。断られたら答え（result）をつけて投げる（読み直しの失敗では、前に読んだ答えを残す） */
+export async function readTicket<T>(ticketId: string): Promise<T> {
+  const r = await call("getTicket", { params: { id: ticketId }, screenId: "tickets" });
+  if (!r.ok) throw Object.assign(new Error(r.code), { result: r });
+  return r.data as unknown as T;
+}
+
+/** 今の実行が走っている間だけ、3 秒ごとにチケットを読み直す（動いていないときは止める）。
+ *  詳細が読んだ答えを同じ器から使い、走り出した直後に読み直さない（次の読み直しは 3 秒後） */
 function usePolledTicket<T>(ticketId: string, active: boolean, onTicket: (t: T) => void) {
   const polled = useQuery({
-    queryKey: ["k63", "ticket", ticketId],
+    queryKey: ticketKey(ticketId),
     enabled: active,
     retry: false,
+    staleTime: POLL_MS,
     refetchInterval: active ? POLL_MS : false,
-    queryFn: async (): Promise<T | null> => {
-      const r = await call("getTicket", { params: { id: ticketId }, screenId: "tickets" });
-      return r.ok ? (r.data as unknown as T) : null;
-    },
+    queryFn: () => readTicket<T>(ticketId),
   });
   const onTicketRef = useRef(onTicket);
   onTicketRef.current = onTicket;
@@ -93,7 +112,7 @@ function usePolledTicket<T>(ticketId: string, active: boolean, onTicket: (t: T) 
 
 /** ⑥ 完了にできるか：段が作業中・承認待ちが無い・走っている実行が無い（作る段も）・口が can.complete と答えた。
  *  AI に任せていない（実行の記録が無い）チケットでも出す（K63-UI-059） */
-function canCompleteNow(ticket: BandTicket, run: RunView | null, runKnown: boolean): boolean {
+export function canCompleteNow(ticket: BandTicket, run: RunView | null, runKnown: boolean): boolean {
   if (!runKnown || isActive(run) || ticket.approval) return false; // 「走っている実行が無い」は分かってから数える（K63-UI-069〜071）
   return ticket.can?.complete === true && ticket.stage?.key === COMPLETABLE_STAGE;
 }
@@ -127,7 +146,8 @@ export function ApproveBand<T extends BandTicket>({ ticketId, ticket, run, runKn
     if (!complete) setCompleting(false);
   }, [complete]);
   const body = (() => {
-    if (ticket.stage?.key === "done") return ticket.completed ? <p>{completedLine(ticket.completed)}</p> : null; // ⑦
+    if (ticket.stage?.key === "done")
+      return ticket.completed ? <Band tone="ok" title={completedLine(ticket.completed)} /> : null; // ⑦
     if (approval?.can_decide)
       return (
         <DecideBody
@@ -138,23 +158,40 @@ export function ApproveBand<T extends BandTicket>({ ticketId, ticket, run, runKn
           {...(target ? { target } : {})}
         />
       );
-    if (approval && ticket.assignee === null) return <p>{MSG.noAssignee}</p>;
+    if (approval && ticket.assignee === null) return <Band tone="approval" title={MSG.noAssignee} />; // 箱は 1 つ（K-62 の帯は出さない）
     if (approval) return null; // 決められない人：K-62 の帯だけ（D-128.178）
-    const line = execute ? executeLine(execute) : null; // 作る段の間・まだ任せていない：K-62 の帯だけ
-    if (!line && !complete) return null;
-    return (
-      <>
-        {line ? <p className="k62-band-line">{line}</p> : null}
-        {complete ? <CompleteHint onOpen={() => setCompleting(true)} /> : null}
-      </>
-    );
+    const view = execute ? executeView(execute) : null; // 作る段の間・まだ任せていない：K-62 の帯だけ
+    const completeButton = complete ? <Button onClick={() => setCompleting(true)}>完了にする</Button> : null;
+    if (view?.kind === "stopped")
+      return (
+        <Band tone="danger" role="alert" title={MSG.stoppedTitle} {...(completeButton ? { acts: completeButton } : {})}>
+          <BandLine>{view.reason}</BandLine>
+        </Band>
+      );
+    if (view?.kind === "running") return <Band tone="info" title={view.title} />;
+    if (view?.kind === "wait")
+      return (
+        <Band
+          tone="wait"
+          title={MSG.waitTitle}
+          acts={
+            <a className="k-link" href={SETUP_BRIDGE}>
+              PC をつなぐ
+            </a>
+          }
+        >
+          <BandLine>{MSG.pcClosed}</BandLine>
+        </Band>
+      );
+    if (!complete) return null;
+    return <CompleteHint todo={sectionOf(ticket, "todo", "実施事項").text} onOpen={() => setCompleting(true)} />;
   })();
 
   const dialogOpen = completing && complete;
   if (!body && !notice && !dialogOpen) return null;
   return (
     <section aria-label={BAND_LABEL} className="k62-band k-section">
-      {notice ? <Callout tone="danger">{notice}</Callout> : null}
+      {notice ? <NoticeBox>{notice}</NoticeBox> : null}
       {body}
       {dialogOpen ? (
         <CompleteDialog
@@ -174,14 +211,16 @@ export function ApproveBand<T extends BandTicket>({ ticketId, ticket, run, runKn
   );
 }
 
-/** ⑥ 完了の案内と「完了にする」（押すと完了の小窓） */
-function CompleteHint({ onOpen }: { onOpen: () => void }) {
+/** ⑥ 完了の案内と「完了にする」（押すと完了の小窓）。実施事項が 1 件以上あって全部済みのときだけ要約「実施事項は全部終わりました」 */
+function CompleteHint({ todo, onOpen }: { todo: string; onOpen: () => void }) {
+  const items = todoItems(todo);
+  const allDone = items.length > 0 && items.every((i) => i.done);
   return (
-    <>
-      <p className="k62-band-line">{MSG.completeHint}</p>
-      <div>
-        <Button onClick={onOpen}>完了にする</Button>
-      </div>
-    </>
+    <Band
+      tone="plain"
+      title={MSG.completeHint}
+      {...(allDone ? { sub: MSG.allDone } : {})}
+      acts={<Button onClick={onOpen}>完了にする</Button>}
+    />
   );
 }

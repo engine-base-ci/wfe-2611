@@ -584,6 +584,141 @@ components:
     border: "1px solid {colors.line}"
     rounded: "{rounded.full}"
     typography: "{typography.body-sm}"
+  # 詳細の帯（K-227・キャンバス TicketDetail の main article [role="status"]・D-143.2：値はキャンバスの実測）
+  band-approval:        # 承認待ちの帯の箱（淡い橙の地・線・角丸 field・余白 10px 12px。題と要約の塊が 1 行目・右寄せのボタンの並びが次の行・間 10px）
+    backgroundColor: "{state.warning-container}"
+    textColor: "{state.on-warning-container}"
+    border: "1px solid {state.warning-line}"
+    rounded: "{rounded.field}"
+    padding: "10px 12px"
+    gap: "10px"
+  band-title:           # 帯の題（h3・13px・700・行の高さはキャンバスの本文の 1.7）
+    typography: "{typography.body}"
+    fontWeight: 700
+    lineHeight: 1.7
+  band-sub:             # 帯の要約と中の 1 行（12px・行の高さ 1.7）
+    typography: "{typography.body-sm}"
+    lineHeight: 1.7
+  band-acts:            # 帯のボタンの並び（右寄せ・間 6px）
+    gap: "6px"
+  band-button:          # 帯の白地のボタン（自分で直す・差し戻す・止める）：線は帯の線
+    backgroundColor: "{colors.card}"
+    border: "1px solid {state.warning-line}"
+  band-caution:         # 帯の中の取り消せない注意の赤い箱（小窓の dialog-caution と同じ色・要約の下に 6px あけて・12px）
+    backgroundColor: "{state.danger-container}"
+    textColor: "{state.on-danger-container}"
+    border: "1px solid {state.danger-line}"
+    rounded: "{rounded.field}"
+    padding: "4px 10px"
+    margin: "6px 0 0"
+    typography: "{typography.body-sm}"
+    lineHeight: 1.7
+  band-notice:          # 帯の region の中の口の失敗の知らせ（赤い箱・role=alert は 1 つ）
+    backgroundColor: "{state.danger-container}"
+    textColor: "{state.on-danger-container}"
+    border: "1px solid {state.danger-line}"
+    rounded: "{rounded.field}"
+    padding: "8px 10px"
+  # 詳細の帯（2）（K-228・キャンバス StRunning・StFailed・StBefore・StConfirmDone・StDone・StDelegated の main article の帯）
+  band-state:           # 作る段・実行・止まった・完了・任せる前の帯の箱の寸法（余白 12px 14px・767 以下も同じ・角丸 field・間 10px）
+    rounded: "{rounded.field}"
+    padding: "12px 14px"
+    gap: "10px"
+  band-info:            # 作っています・実行中の帯（淡い青の地・線・濃い青の字）
+    backgroundColor: "{colors.primary-soft}"
+    textColor: "{state.on-progress-container}"
+    border: "1px solid {colors.primary-line}"
+  band-danger:          # 止まった帯（role=alert・淡い赤の地・線・濃い赤の字）
+    backgroundColor: "{state.danger-container}"
+    textColor: "{state.on-danger-container}"
+    border: "1px solid {state.danger-line}"
+  band-ok:              # 完了の帯（淡い緑の地・線・緑の字）
+    backgroundColor: "{state.success-soft}"
+    textColor: "{state.success}"
+    border: "1px solid {state.success-line}"
+  band-wait:            # 任せました・実行待ちの帯（淡い橙の地・線・濃い橙の字）
+    backgroundColor: "{state.warning-soft}"
+    textColor: "{state.on-warning-container}"
+    border: "1px solid {state.warning-line}"
+  band-plain:           # 任せる前・完了の確かめの帯（白・線・紺の字）
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.primary}"
+    border: "1px solid {colors.line}"
+  band-state-button:    # 帯のボタンの形（高さ 30・余白 0 12px・12px・角丸 md。承認待ちの帯だけ 32 のまま）
+    height: "30px"
+    padding: "0 12px"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.md}"
+  band-button-info:     # 作っていますの帯の白地のボタン（線は灰）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+  band-button-danger:   # 止まった帯の白地のボタン（線は淡い赤）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {state.danger-line}"
+  band-notice-warn:     # 帯の region の中の知らせ（押しすぎ・別のタブで先に任せていた など・淡い橙）
+    backgroundColor: "{state.warning-soft}"
+    textColor: "{state.on-warning-container}"
+    border: "1px solid {state.warning-line}"
+    rounded: "{rounded.field}"
+    padding: "8px 10px"
+  run-steps:            # 作っている間の進みの 5 段の並び（間 4px・上に 8px）
+    gap: "4px"
+    margin: "8px 0 0"
+  run-step:             # 進みの 1 段（11px・400・行の高さ 1.7・上の線 3px・灰の字。先の段の線は灰）
+    typography: "{typography.label-md}"
+    fontWeight: 400
+    lineHeight: 1.7
+    padding: "4px 0 0"
+    textColor: "{colors.on-surface-variant}"
+    borderTop: "3px solid {colors.line}"
+  run-step-done:        # 済んだ段（上の線は緑）
+    borderTop: "3px solid {state.success}"
+  run-step-now:         # 今の段（上の線は青・字は濃い青で 700）
+    textColor: "{state.on-progress-container}"
+    fontWeight: 700
+    borderTop: "3px solid {state.progress}"
+  check-stack:          # 止まった帯の箱と確認の結果の表を包む縦の並び（間 14px＝キャンバス StFailed の帯の下 14px。region の間 12px に頼らない）
+    gap: "14px"
+  check-table-head:     # 確認の結果の表の見出し（12px・500・行の高さ 1.7・余白 6px 10px・淡い灰の地・上下の線・灰の字）
+    typography: "{typography.body-sm}"
+    fontWeight: 500
+    lineHeight: 1.7
+    padding: "6px 10px"
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface-variant}"
+    borderTop: "1px solid {colors.line}"
+    borderBottom: "1px solid {colors.line}"
+  check-empty:          # 確認の結果が無いときの文（表の下・12px・行の高さ 1.7・灰・上に 6px）
+    typography: "{typography.body-sm}"
+    lineHeight: 1.7
+    padding: "6px 0 0"
+    textColor: "{colors.on-surface-variant}"
+  artifact-card:        # 成果物のカード（帯の箱の下・白・線・角丸 field・余白 12・縮小と説明の間 14・狭ければ折り返す）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.field}"
+    padding: "12px"
+    gap: "14px"
+  artifact-head:        # 縮小の絵の代わりの字の頭（180×240 の白い紙・線・角丸 sm・余白 14・12px。長い字は切る）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.sm}"
+    padding: "14px"
+    width: "180px"
+    height: "240px"
+    typography: "{typography.body-sm}"
+  artifact-info:        # 縮小の右の説明（名前・ボタン）の基準の幅（flex-basis）
+    width: "240px"
+  artifact-meta:        # 名前の下の 12px の灰の行（成果物の版 N）
+    typography: "{typography.body-sm}"
+    textColor: "{colors.on-surface-variant}"
+  artifact-acts:        # 大きく見る・データを見る…の並び（名前の 8px 下・間 6px）
+    gap: "6px"
+    margin: "8px 0 0"
+  artifact-button:      # 成果物のボタン（高さ 30・余白 0 10px・12px）
+    height: "30px"
+    padding: "0 10px"
+    typography: "{typography.body-sm}"
   shell-tabs:           # スマホの下のタブ（幅 767 以下・キャンバス MobileList の 60px）。画面の下に貼り付く帯はこの高さの上に置く（K-224）
     height: "60px"
   # 作る画面（K-224・D-143.2：値はキャンバス Create の実測）
@@ -670,6 +805,94 @@ components:
   create-foot-primary:  # 足元の帯の主ボタン「作る」（左右 18・紺の線）
     border: "1px solid {colors.primary}"
     padding: "0 18px"
+  # 承認待ち（K-231・D-143.2：値はキャンバス Approvals・ApEmpty の実測）
+  approvals-body:       # 本文の箱（帯の下。カードか空の箱を包む）
+    padding: "{spacing.md} {spacing.lg}"
+    gap: "12px"
+  approvals-next:       # 帯の主ボタン「続けて裁く」（高さは page-head-button の 30。左右 12・字 12px）
+    padding: "0 12px"
+    typography: "{typography.body-sm}"
+    fontWeight: 500
+  approvals-card:       # カード 1 つ（道具の行・表・注記）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.field}"
+  approvals-tools:      # 道具の行（絞り込みの札・並べ替え・まとめて承認・決めた履歴）
+    padding: "10px 12px"
+    borderBottom: "1px solid {colors.line}"
+    gap: "{spacing.sm}"
+  approvals-chips:      # 絞り込みの札の並び
+    gap: "6px"
+  approvals-chip:       # 絞り込みの札（今いる札は紺の地に白字）
+    height: "26px"
+    padding: "0 10px"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.full}"
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.body-sm}"
+  approvals-chip-on:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    border: "1px solid {colors.primary}"
+  approvals-th:         # 表の見出しの行
+    height: "32px"
+    padding: "0 {spacing.sm}"
+    backgroundColor: "{colors.table-head}"
+    textColor: "{colors.on-surface-variant}"
+    borderBottom: "1px solid {colors.line}"
+    typography: "{typography.body-sm}"
+    fontWeight: 500
+  approvals-td:         # 表の行
+    height: "44px"
+    padding: "0 {spacing.sm}"
+    borderBottom: "1px solid {colors.line-soft}"
+  approvals-group:      # 期限の区切りの行（期限切れだけ赤の字・今日は黒）
+    height: "28px"
+    backgroundColor: "{colors.surface}"
+    typography: "{typography.body-sm}"
+    fontWeight: 500
+  approvals-title:      # 題名のリンク（黒字・下線なし）
+    textColor: "{colors.on-surface}"
+    fontWeight: 500
+  approvals-late:       # 期限の区切りの赤（期限切れだけ）と過ぎた期限の字
+    textColor: "{colors.error}"
+    fontWeight: 500
+  approvals-kind:       # 決めることの線の札
+    border: "1.5px solid {colors.primary}"
+    rounded: "{rounded.full}"
+    padding: "0 {spacing.sm}"
+    textColor: "{colors.primary}"
+    typography: "{typography.label-md}"
+  approvals-avatar:     # 誰からの頭文字の丸
+    width: "22px"
+    height: "22px"
+    rounded: "{rounded.full}"
+    backgroundColor: "{colors.on-surface-variant}"
+    textColor: "{colors.card}"
+    typography: "{typography.label-xs}"
+  approvals-from:       # 誰からの列（頭文字の丸と名前の間）
+    gap: "5px"
+  approvals-acts:       # 行のボタン（従と主の間・字 12px）
+    gap: "6px"
+    typography: "{typography.body-sm}"
+  approvals-note:       # カードの下の注記
+    padding: "{spacing.sm} 12px"
+    borderTop: "1px solid {colors.line-soft}"
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.body-sm}"
+  approvals-empty-title: # 空の箱の見出し（ApEmpty「いま決めるものはありません」16px・700）
+    typography: "{typography.section-title}"
+  approvals-empty-body: # 空の箱の説明（13px・行の高さ 1.7）
+    typography: "{typography.body}"
+    lineHeight: 1.7
+  state-empty-icon:     # 空の箱の見出しの上の印（ApEmpty の ✓）
+    width: "44px"
+    height: "44px"
+    rounded: "{rounded.field}"
+    backgroundColor: "{state.success}"
+    textColor: "{colors.card}"
+    typography: "{typography.h2}"
   # 作る画面の本文の箱の中（K-225・キャンバス Create の本文の箱）。詳細の区画の見出しは前からの section-title（28・8）のまま、作る画面は名前を分けて持つ（PM の決め）
   create-doc:           # 本文の箱の中の文書（道具の帯の下）。幅 900 は CSS の max-width で持つ
     padding: "8px 28px 24px"
@@ -1162,6 +1385,65 @@ components:
   sec-summary-warn:     # 安全の状態のカード（足りない：淡い橙）
     backgroundColor: "{state.warning-soft}"
     border: "1px solid {state.warning-line}"
+  # 一覧（全部）・グループの一覧（K-252・キャンバス List）
+  list-scope-mark:      # グループの一覧の見出しの頭の札（26 角・角丸 md・11px・700・白い字。地はグループの色）
+    textColor: "{colors.on-primary}"
+    rounded: "{rounded.md}"
+    typography: "{typography.label-md}"
+    fontWeight: 700
+    width: "26px"
+    height: "26px"
+  list-search:          # 検索条件の箱（白・角丸 field・余白 12 14・行の間 10）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.field}"
+    padding: "12px 14px"
+    gap: "10px"
+  list-search-row:      # 検索条件の箱の頭の行（検索条件・かんたん／詳しく・保存・畳む。間 10）
+    gap: "10px"
+  list-search-chips:    # 状態・親子の札の行（間 6・12px）
+    gap: "6px"
+    typography: "{typography.body-sm}"
+  list-search-label:    # 札の行の頭の名前（状態の幅 40）
+    width: "40px"
+  list-search-chip:     # 状態・親子の札（高さ 24・角丸 full・左右 9・12px）
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.full}"
+    padding: "0 9px"
+    typography: "{typography.body-sm}"
+    height: "24px"
+  list-search-seg:      # かんたん・詳しく の箱（線・角丸 md）
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.md}"
+  list-search-seg-item: # かんたん・詳しく の 1 つ（高さ 26・左右 10・12px）
+    padding: "0 10px"
+    typography: "{typography.body-sm}"
+    height: "26px"
+  list-search-fields:   # 種別〜言葉の格子（間 10）
+    gap: "10px"
+  list-search-field:    # 格子の 1 つ（名前と欄の間 3・12px・灰）
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.body-sm}"
+    gap: "3px"
+  list-search-input:    # 格子の欄（白・線・角丸 md・高さ 30・左右 8・12px）
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.on-surface}"
+    border: "1px solid {colors.line-strong}"
+    rounded: "{rounded.md}"
+    padding: "0 {spacing.sm}"
+    typography: "{typography.body-sm}"
+    height: "30px"
+  list-pick:            # 表の行の頭の選ぶ印の列（幅 32）
+    width: "32px"
+  list-detail-side:     # 一覧の右に開く詳細（白・線・角丸 field・幅 400・余白 16・D-128.14・D-128.165）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.field}"
+    padding: "{spacing.md}"
+    width: "400px"
+  list-detail-side-title: # 右に開く詳細の題名（h2・18px・700・余白は詳細の題名の行と同じ）
+    typography: "{typography.h2}"
+    fontWeight: 700
 # 暗いテーマ（D-128.55 の「見た目：システム・明るい・暗い」・2026-11-03 高本さん了承・K-24）。明るいテーマと同じ名前を全部持つ。
 # 文字と地の組み合わせ 41 組を WCAG で確かめた（全部 AA 以上・最低 6.36:1）。値を変えたら 04_design/gen_tokens.py の確かめが赤になる
 dark:

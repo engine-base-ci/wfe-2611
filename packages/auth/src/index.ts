@@ -6,6 +6,7 @@ import { bearer, twoFactor } from "better-auth/plugins";
 import { PostgresDialect } from "kysely";
 import pg from "pg";
 import { uuidv7 } from "@kaname/db/id";
+import { countQueries, markDbSession } from "@kaname/db/pool";
 import { optionalEnv } from "@kaname/config";
 import { mailTag } from "./signup.js";
 
@@ -37,7 +38,8 @@ export type Mailer = (m: Mail) => Promise<void>;
 export type Auth = ReturnType<typeof betterAuth<BetterAuthOptions>>;
 
 export function createAuth(o: AuthOptions): { auth: Auth; pool: pg.Pool } {
-  const pool = new pg.Pool({ connectionString: o.authDatabaseUrl, max: o.poolMax ?? 5 });
+  // 要求ごとの文の数と時間を数える（K-237・口の答えの Server-Timing）。流す文と接続の取り方は変えない
+  const pool = countQueries(new pg.Pool({ connectionString: o.authDatabaseUrl, max: o.poolMax ?? 5 }));
   // 送出先が無ければリンクをログに出す（開発）。送出先があっても、本番以外はリンクを残す
   // （実際に送っていても、確かめる人が受信箱を開かずに先へ進めるように）
   const dev = optionalEnv("NODE_ENV") !== "production";
@@ -150,6 +152,14 @@ export function createAuth(o: AuthOptions): { auth: Auth; pool: pg.Pool } {
       },
     },
   });
+  // セッションが解けた要求に印を立てる（K-237）。口の答えの Server-Timing は印の立った要求にだけ付く（ログイン・登録・再設定の答えに文の数を出さない）
+  const api = auth.api as unknown as { getSession: (...a: unknown[]) => Promise<unknown> };
+  const getSession = api.getSession.bind(auth.api);
+  api.getSession = async (...a: unknown[]) => {
+    const s = await getSession(...a);
+    if (s) markDbSession();
+    return s;
+  };
   return { auth: auth as unknown as Auth, pool };
 }
 
