@@ -184,8 +184,14 @@ export function SecurityForced({
   passkeyUnsupported = false,
   onPasskey,
   onTwoFactor,
+  onSignOut,
+  notice,
 }: {
   passkeyUnsupported?: boolean;
+  /** 人と共用の PC で閉じ込められないように（answer=9177d9dbe0d9 ③） */
+  onSignOut?: () => void;
+  /** ほかの画面を開こうとして戻されたとき（answer=6bdcb125e8f7 ⑮） */
+  notice?: string | null;
   onPasskey?: () => void;
   onTwoFactor?: () => void;
 }) {
@@ -193,6 +199,7 @@ export function SecurityForced({
     <AuthFrame foot="help">
       <div className="k-auth-form" data-auth="mfa-forced">
         <h1>入り方を 1 つ足してください</h1>
+        {notice ? <NoteBox>{notice}</NoteBox> : null}
         <p className="k-auth-lead" data-kind="body">
           パスワードだけでは乗っ取られやすいので、どちらかを付けてから使い始めます。付け終わると、元の画面に進みます
         </p>
@@ -216,6 +223,11 @@ export function SecurityForced({
         <NoteBox>
           付け終わるまで、ほかの画面には進めません。途中で閉じても、次にログインしたときにここから続けられます
         </NoteBox>
+        <p className="k-auth-alt">
+          <button type="button" className="k-login-textbtn" onClick={onSignOut}>
+            ログアウト
+          </button>
+        </p>
       </div>
     </AuthFrame>
   );
@@ -480,9 +492,12 @@ export function BackupDialog({
 export function ChangePasswordDialog({
   open,
   error,
+  hasPassword = true,
   onOpenChange,
 }: {
   open: boolean;
+  /** パスワードが無い人（パスキーだけ）は「パスワードを決める」：今のパスワードの欄を出さない（answer=9177d9dbe0d9 ②） */
+  hasPassword?: boolean;
   error?: string | null;
   onOpenChange?: (o: boolean) => void;
 }) {
@@ -490,18 +505,24 @@ export function ChangePasswordDialog({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="パスワードを変える"
-      subtitle="変えると、この画面のほかの端末と PC はすべて入り直しになる"
+      title={hasPassword ? "パスワードを変える" : "パスワードを決める"}
+      subtitle={
+        hasPassword
+          ? "変えると、この画面のほかの端末と PC はすべて入り直しになる"
+          : "パスキーに加えて、パスワードでも入れるようになる。決めたら 2 段階認証も付けられる"
+      }
       actions={
         <>
           <Button variant="outlined" onClick={() => onOpenChange?.(false)}>
             やめる
           </Button>
-          <Button>変える</Button>
+          <Button>{hasPassword ? "変える" : "決める"}</Button>
         </>
       }
     >
-      <PasswordField label="今のパスワード" name="current_password" autoComplete="current-password" />
+      {hasPassword ? (
+        <PasswordField label="今のパスワード" name="current_password" autoComplete="current-password" />
+      ) : null}
       <PasswordField
         label="新しいパスワード"
         name="new_password"

@@ -69,7 +69,7 @@ export function LoginMain(p: LoginMainProps) {
         <h1>ログイン</h1>
         {p.signedInAs ? (
           <NoteBox>
-            いまは <b>{p.signedInAs}</b> でログイン中です。別のアカウントで入るには、先にログアウトしてください
+            いまは <b>{p.signedInAs}</b> でログイン中です。別のアカウントで入ると、今のログインは閉じます
           </NoteBox>
         ) : null}
         <Button
@@ -159,6 +159,8 @@ export interface LoginCodeProps {
   onCode?: (next: string[]) => void;
   onToggleBackup?: () => void;
   onRestart?: () => void;
+  /** 端末をなくした（管理者に頼む・answer=9177d9dbe0d9 ④） */
+  onLost?: () => void;
 }
 
 /** 確認のコード（6 けた・バックアップコード・止め・待ちの印が切れた） */
@@ -212,6 +214,9 @@ export function LoginCode(p: LoginCodeProps) {
           <button type="button" className="k-login-textbtn" onClick={p.onToggleBackup}>
             {p.backup ? "認証アプリの 6 けたで入る" : "認証アプリが使えない"}
           </button>
+          <button type="button" className="k-login-textbtn" onClick={p.onLost}>
+            端末をなくした
+          </button>
           <span className="k-login-muted">この画面は 2 段階認証を付けている人だけに出る</span>
         </div>
       </form>
@@ -221,7 +226,7 @@ export function LoginCode(p: LoginCodeProps) {
 
 export interface LoginRecoverProps {
   /** 管理者に頼んだ結果（sent＝頼んだ・already＝もう頼んである・failed＝送れなかった） */
-  asked?: "sent" | "already" | "failed" | null;
+  asked?: "sent" | "already" | "failed" | "no_admin" | null;
   /** パスワードを通った直後の待ちの印があるか（無ければ「管理者に頼む」は押せず、先にパスワードを求める） */
   canAsk?: boolean;
   onBack?: () => void;
@@ -229,7 +234,11 @@ export interface LoginRecoverProps {
   onAsk?: () => void;
 }
 
-const ASKED: Record<"sent" | "already" | "failed", { tone: "ok" | "bad"; text: string }> = {
+const ASKED: Record<"sent" | "already" | "failed" | "no_admin", { tone: "ok" | "bad"; text: string }> = {
+  no_admin: {
+    tone: "ok",
+    text: "頼んだことを記録しました。ほかに管理者がいないので、運営が本人を確かめて戻します。困ったときから運営に連絡してください",
+  },
   sent: { tone: "ok", text: "管理者に頼みました。戻してもらったら、もう一度ログインしてください" },
   already: { tone: "ok", text: "もう頼んであります。管理者が戻すまで、お待ちください" },
   failed: { tone: "bad", text: "送れませんでした。もう一度押してください" },
@@ -263,7 +272,7 @@ export function LoginRecover(p: LoginRecoverProps) {
               : "先にメールとパスワードで入ってから頼めます（本人だと分かってから管理者に届ける）"
           }
           onPick={p.onAsk}
-          disabled={!p.canAsk || p.asked === "sent" || p.asked === "already"}
+          disabled={!p.canAsk || p.asked === "sent" || p.asked === "already" || p.asked === "no_admin"}
         />
         {asked ? <ResultBox tone={asked.tone}>{asked.text}</ResultBox> : null}
         <NoteBox>

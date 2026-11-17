@@ -19,6 +19,8 @@ export interface PasswordResetProps {
   waitSec?: number;
   /** ログイン中の人（安全の設定へのリンクを出す。メールの欄は出したまま） */
   signedIn?: boolean;
+  /** 済んだとき、このブラウザが別のアカウントでログイン中（answer=8467d5780a91 ⑫） */
+  otherAccount?: boolean;
   busy?: boolean;
   onSend?: () => void;
   onSave?: () => void;
@@ -62,6 +64,9 @@ export function PasswordReset(p: PasswordResetProps) {
         <div className="k-auth-form" data-auth="reset" data-state="done">
           <h1 className="k-login-h-left">パスワードを作り直しました</h1>
           <ResultBox tone="ok">新しいパスワードで入ってください。ほかの端末と PC は、入り直しになりました</ResultBox>
+          {p.otherAccount ? (
+            <NoteBox>別のアカウントでログイン中です。新しいパスワードで入るには、ログアウトしてください</NoteBox>
+          ) : null}
           <NoteBox>2 段階認証を付けている人は、作り直したあとも 6 けたが要ります</NoteBox>
           <Link href="/login" className="k-btn" data-variant="primary" data-size="lg">
             ログインする

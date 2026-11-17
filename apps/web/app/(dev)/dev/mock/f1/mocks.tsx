@@ -109,6 +109,7 @@ export const MOCKS: readonly MockEntry[] = [
     ticket: "K-317",
   },
   { id: "login-recover-sent", screen: "login", label: "端末をなくしたとき：管理者に頼んだ", ticket: "K-317" },
+  { id: "login-recover-no-admin", screen: "login", label: "端末をなくしたとき：ほかに管理者がいない", ticket: "K-317" },
   { id: "login-recover-failed", screen: "login", label: "端末をなくしたとき：送れなかった", ticket: "K-317" },
   { id: "login-other-account", screen: "login", label: "別のアカウントでログイン中", ticket: "K-317" },
   { id: "login-status-incident", screen: "login", label: "いまの様子：障害", ticket: "K-317" },
@@ -120,12 +121,19 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "reset-new", screen: "password-reset", label: "再設定：新しいパスワード", ticket: "K-320" },
   { id: "reset-new-error", screen: "password-reset", label: "再設定：2 つが違う", ticket: "K-320" },
   { id: "reset-done", screen: "password-reset", label: "再設定：済んだ", ticket: "K-320" },
+  {
+    id: "reset-done-other",
+    screen: "password-reset",
+    label: "再設定：済んだ（別のアカウントでログイン中）",
+    ticket: "K-320",
+  },
   { id: "reset-dead", screen: "password-reset", label: "再設定：リンクがもう使えない", ticket: "K-320" },
   { id: "reset-invalid", screen: "password-reset", label: "再設定：リンクが正しくない", ticket: "K-320" },
   { id: "sec-passkey", screen: "mfa-setup", label: "ログインと安全：パスキーの人", ticket: "K-318" },
   { id: "sec-password", screen: "mfa-setup", label: "ログインと安全：パスワードだけ（足りない）", ticket: "K-318" },
   { id: "sec-password-2fa", screen: "mfa-setup", label: "ログインと安全：パスワードと 2 段階", ticket: "K-318" },
   { id: "sec-forced", screen: "mfa-setup", label: "登録の直後：付けるまで進めない", ticket: "K-319" },
+  { id: "sec-forced-back", screen: "mfa-setup", label: "登録の直後：ほかの画面から戻された", ticket: "K-319" },
   { id: "sec-add", screen: "mfa-setup", label: "パスキーを足す", ticket: "K-318" },
   { id: "sec-add-dup", screen: "mfa-setup", label: "パスキーを足す：もう付いている", ticket: "K-318" },
   { id: "sec-rename", screen: "mfa-setup", label: "パスキーの名前を変える", ticket: "K-318" },
@@ -136,6 +144,7 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "sec-totp-error", screen: "mfa-setup", label: "2 段階認証を付ける：コードが違う", ticket: "K-319" },
   { id: "sec-backup", screen: "mfa-setup", label: "バックアップコード（いまだけ）", ticket: "K-319" },
   { id: "sec-password-change", screen: "mfa-setup", label: "パスワードを変える", ticket: "K-319" },
+  { id: "sec-password-set", screen: "mfa-setup", label: "パスワードを決める（パスキーだけの人）", ticket: "K-319" },
   { id: "help-n", screen: "help", label: "困ったとき：ふつう", ticket: "K-315" },
   { id: "help-incident", screen: "help", label: "困ったとき：障害とメンテナンス", ticket: "K-315" },
   { id: "help-unknown", screen: "help", label: "困ったとき：稼働状況を読めない", ticket: "K-315" },
@@ -214,6 +223,8 @@ export function MockView({ id, theme, qrSvg }: { id: string; theme: Theme; qrSvg
       return <LoginRecover canAsk />;
     case "login-recover-sent":
       return <LoginRecover canAsk asked="sent" />;
+    case "login-recover-no-admin":
+      return <LoginRecover canAsk asked="no_admin" />;
     case "login-recover-failed":
       return <LoginRecover canAsk asked="failed" />;
     case "login-other-account":
@@ -238,6 +249,8 @@ export function MockView({ id, theme, qrSvg }: { id: string; theme: Theme; qrSvg
       return <PasswordReset step="new" msg="2 つのパスワードが違います" />;
     case "reset-done":
       return <PasswordReset step="done" />;
+    case "reset-done-other":
+      return <PasswordReset step="done" otherAccount />;
     case "reset-dead":
       return <PasswordReset step="dead" />;
     case "reset-invalid":
@@ -250,6 +263,8 @@ export function MockView({ id, theme, qrSvg }: { id: string; theme: Theme; qrSvg
       return <SecurityPage theme={theme} state={PASSWORD_2FA} />;
     case "sec-forced":
       return <SecurityForced />;
+    case "sec-forced-back":
+      return <SecurityForced notice="入り方を 1 つ足してから使い始めます" />;
     case "sec-add":
       return <SecurityPage theme={theme} state={PASSKEY_USER} dialog={<AddPasskeyDialog open />} />;
     case "sec-add-dup":
@@ -319,6 +334,10 @@ export function MockView({ id, theme, qrSvg }: { id: string; theme: Theme; qrSvg
       return <SecurityPage theme={theme} state={PASSWORD_2FA} dialog={<BackupDialog open codes={CODES} />} />;
     case "sec-password-change":
       return <SecurityPage theme={theme} state={PASSWORD_2FA} dialog={<ChangePasswordDialog open />} />;
+    case "sec-password-set":
+      return (
+        <SecurityPage theme={theme} state={PASSKEY_USER} dialog={<ChangePasswordDialog open hasPassword={false} />} />
+      );
     case "help-n":
       return <HelpView status={[]} opsEmail={OPS} />;
     case "help-incident":
