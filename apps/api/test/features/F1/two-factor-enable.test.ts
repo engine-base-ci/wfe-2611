@@ -296,7 +296,7 @@ describe("K-311 2 段階認証を始める・確かめる", () => {
     expect(await r.text()).not.toContain("backup_codes");
   });
 
-  it("K311-API-006 6 けたを 2 回同時に送る（自動で進むのと Enter）：201 は 1 回だけ。バックアップコードは 1 回だけ返る", async () => {
+  it("K311-API-006 6 けたを 2 回同時に送る（自動で進むのと Enter）：201 は 1 回だけ。後の 1 本は 401（前のセッションが閉じた後に入口に着いた）か 409・422 で、バックアップコードを返さない", async () => {
     const p = await person("double");
     const t = await login(p);
     await stepUp(t);
@@ -306,7 +306,7 @@ describe("K-311 2 段階認証を始める・確かめる", () => {
     const ok = rs.filter((r) => r.status === 201);
     expect(ok).toHaveLength(1);
     const other = rs.find((r) => r.status !== 201)!;
-    expect([409, 422]).toContain(other.status);
+    expect([401, 409, 422]).toContain(other.status);
     expect(await other.text()).not.toContain("backup_codes");
   });
 
@@ -376,16 +376,19 @@ describe("K-311 2 段階認証を始める・確かめる", () => {
     expect(await enabled(p.userId)).toBe(false);
   });
 
-  it("K311-API-013 始めてから 30 分置いて確かめる：鍵が残っていれば通る（期限を設けない・聞くこと 3 の勧め (a)）。始めた記録は security_events の two_factor_started", async () => {
+  it("K311-API-013 始めた後の鍵に期限を設けない（PM が決めた作り方）：始めた記録は security_events の two_factor_started に 1 行（中身に鍵を入れない）。そのまま確かめて 201", async () => {
     const p = await person("late");
     const t = await login(p);
     await stepUp(t);
     const s = await start(t);
-    const moved = await admin.query(
-      "update security_events set occurred_at = now() - interval '30 minutes' where tenant_id = $1 and member_id = $2 and kind_id = 'two_factor_started'",
+    // security_events は追記だけ（0003 のトリガ）なので時刻は動かさない。期限が無いことは、鍵に期限の欄を持たないこと（契約の答えに expires_at が無い）で見る
+    const started = await admin.query<{ d: string }>(
+      "select detail::text as d from security_events where tenant_id = $1 and member_id = $2 and kind_id = 'two_factor_started'",
       [p.tenantId, p.memberId],
     );
-    expect(moved.rowCount, "始めた記録が 1 行ある").toBe(1);
+    expect(started.rowCount, "始めた記録が 1 行ある").toBe(1);
+    expect(started.rows[0]!.d).not.toContain(s.secret);
+    expect(Object.keys(s).sort()).toEqual(["otpauth_uri", "secret"]);
     expect((await confirm(t, totp(s.secret))).status).toBe(201);
   });
 

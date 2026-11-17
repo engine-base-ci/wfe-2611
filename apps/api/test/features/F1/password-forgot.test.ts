@@ -14,6 +14,7 @@
 //   DB の関数 app.record_security_event_for_auth_user（このチケットの migration）が、その人の全部のワークスペースに security_events を 1 行ずつ書く
 // 時刻は眠らずに、DB の行の時刻を DB の now() からずらして進める（D-128.130）。
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import pg from "pg";
 import { fileURLToPath } from "node:url";
@@ -155,6 +156,16 @@ const alsoInAnother = async (userId: string) => {
   );
   return t;
 };
+/** 手がかりの DB の形（K-313 の決め：頭を残した sha256 の base64url） */
+const keyOf = (token: string) => createHash("sha256").update(token, "utf8").digest("base64url");
+/** 出したリンクの印（reset-password-seen:・24 時間） */
+const seenRows = async (userId: string) =>
+  (
+    await admin.query<{ identifier: string; left_sec: number }>(
+      "select identifier, extract(epoch from expires_at - now())::int as left_sec from kaname_auth.verification where value = $1 and identifier like 'reset-password-seen:%'",
+      [userId],
+    )
+  ).rows;
 const resetRows = async (userId: string) =>
   (
     await admin.query<{ identifier: string; value: string; expires_at: Date; created_at: Date; left_sec: number }>(
@@ -204,7 +215,7 @@ afterAll(async () => {
 });
 
 describe("K-313 再設定のメールを頼む：登録の状態 × 頼み方", () => {
-  it("K313-API-001 登録済みの人が頼む：201・accepted。背景で 1 通（本人宛て・件名・リンクと 30 分）。verification の行が 1 つ・期限は 30 分", async () => {
+  it("K313-API-001 登録済みの人が頼む：201・accepted。答えの後に 1 通（本人宛て・件名・リンクと 30 分）。リンクの行が 1 つ（30 分・頭を残したハッシュ）と印の行が 1 つ（24 時間）", async () => {
     const e = email("ok");
     const uid = await registered("ok");
     const r = await forgot({ email: e });
@@ -219,6 +230,11 @@ describe("K-313 再設定のメールを頼む：登録の状態 × 頼み方", 
     const rows = await resetRows(uid);
     expect(rows).toHaveLength(1);
     expect(Math.abs(rows[0]!.left_sec - 1800), "期限は DB の now() から 30 分").toBeLessThanOrEqual(5);
+    const key = keyOf(tokenOf(got[0]!));
+    expect(rows[0]!.identifier).toBe(`reset-password:${key}`);
+    const seen = await seenRows(uid);
+    expect(seen.map((x) => x.identifier)).toEqual([`reset-password-seen:${key}`]);
+    expect(Math.abs(seen[0]!.left_sec - 86_400), "印は 24 時間").toBeLessThanOrEqual(5);
   });
 
   it("K313-API-002 登録していないメール：同じ 201 と体。メールも verification の行も security_events も残さない", async () => {
@@ -318,7 +334,7 @@ describe("K-313 再設定のメールを頼む：登録の状態 × 頼み方", 
     expect(after[0]!.identifier).toBe(first[0]!.identifier);
   });
 
-  it("K313-API-008 1 回目の行を 61 秒前にしてから 2 回目：2 通目を送る。verification の行は 1 つ（1 通目の行は消えた）", async () => {
+  it("K313-API-008 1 回目の行を 61 秒前にしてから 2 回目：2 通目を送る。リンクの行は 1 つ（1 通目の行は消えた）。印の行は 2 つ（1 通目の印も残る）", async () => {
     const e = email("after60");
     const uid = await registered("after60");
     await forgot({ email: e });
@@ -335,6 +351,7 @@ describe("K-313 再設定のメールを頼む：登録の状態 × 頼み方", 
     const after = await resetRows(uid);
     expect(after).toHaveLength(1);
     expect(after[0]!.identifier).not.toBe(first[0]!.identifier);
+    expect(await seenRows(uid)).toHaveLength(2);
   });
 });
 
@@ -407,7 +424,7 @@ describe("K-313 失敗と守り", () => {
     await resetWorkIdle();
   });
 
-  it("K313-API-012 記録（関門 C2）：その人の全部のワークスペース（2 社）に password_reset_requested が 1 行ずつ。detail にメールと手がかりが無い", async () => {
+  it("K313-API-012 記録（関門 C2）：その人が今いる全部のワークスペース（2 社）に password_reset_requested が 1 行ずつ。detail にメールと手がかりが無い", async () => {
     const e = email("two-ws");
     const uid = await registered("two-ws");
     const second = await alsoInAnother(uid);
@@ -510,5 +527,20 @@ describe("K-313 失敗と守り", () => {
     expect(m.text).not.toContain(PW);
     expect(m.text).not.toContain(other);
     expect(m.text.match(/https?:\/\/\S+\/password-reset\?token=/g)).toHaveLength(1);
+  });
+
+  it("K313-API-017 抜けた会社（所属 left）と今の会社がある人が頼む：記録 password_reset_requested は今の会社に 1 行だけ。抜けた会社には 0 行", async () => {
+    const e = email("left-ws");
+    const uid = await registered("left-ws");
+    const leftWs = await alsoInAnother(uid);
+    await admin.query("update tenant_memberships set status = 'left' where tenant_id = $1 and auth_user_id = $2", [
+      leftWs,
+      uid,
+    ]);
+    await forgot({ email: e });
+    await resetWorkIdle();
+    const ev = await events(uid);
+    expect(ev).toHaveLength(1);
+    expect(ev.some((x) => x.tenant_id === leftWs)).toBe(false);
   });
 });

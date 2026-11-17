@@ -4,7 +4,8 @@
 //
 // 組み立ては本番と同じ bootApi（apps/api/src/server.ts）。外に出るものは関門の差し込み口だけ差し替える（K-51・K-52 と同じ）:
 //   ・mail … 関門 C6 の送出先（@kaname/notify の MailLike）。新しい端末の知らせのメールをここに貯める。failMailTo の宛先は送れなかったことにする
-// 本人は、確定した本人を作る試験の道具 verifiedUser（apps/api/test/_pending.ts・K-52 の確定と同じ部品）で作る（規約にも同意済み）。
+// 本人は、確定した本人を作る試験の道具 verifiedUser（apps/api/test/_pending.ts・K-52 の確定と同じ部品）で作る（規約にも同意済み・K-321 の試験の鍵つき）。
+//   作った後、準備（登録の確定・2 段階を付ける）でできたセッションは閉じる（精査の後の決め 7）。生きたセッションは 0 から始まる。
 // 2 段階は、ログインの部品の口を HTTP で通さず、@kaname/auth/two_factor の enableTotp → verifyTotp（ログイン中の本人として）で付ける。
 // 時刻は眠らずに、DB の行の期限（login_attempts.locked_until・verification."expiresAt"・"twoFactor"."lockedUntil"）を now() からずらして進める（D-128.130）。
 //
@@ -18,11 +19,11 @@
 //     403 { code: "E-AUTH-007" }（会社の人が無い・抜けた）／ 422 E-VAL-008（空）・E-VAL-004（形）・VALIDATION_ERROR（知らない欄）／ 500 E-PAGE-003
 //   verifySignInCode    POST /api/v1/auth/two-factor/verify  ← { pending, code } か { pending, backup_code }（ほかの欄は 422）
 //     201 { data: { token: string, backup_codes_left: number } }
-//     401 E-AUTH-004（コードが違う）・待ちの印が切れた／無い／でたらめ（足すエラー：文で引く TF_EXPIRED）
-//     429 6 けたを 5 回違えた（足すエラー：文で引く CODE_LOCKED・retry_after_sec）／ 422 E-VAL-009（空・64 文字を超える）
+//     401 E-AUTH-004（コードが違う）・E-AUTH-013（待ちの印が切れた／使った／でたらめ）
+//     429 E-AUTH-014（6 けたを 5 回違えた・retry_after_sec）／ 422 E-VAL-009（空・64 文字を超える）
 //   signOut             POST /api/v1/auth/sign-out            ← {}（ほかの欄は 422）・ログインの印（Bearer）
 //     201 { data: { signed_out: true } }／ 401 UNAUTHENTICATED ／ 429 RATE_LIMITED（1 分に 61 回・人ごと）／ 500 E-PAGE-003
-// 足すエラーの番号は取り込む順で決まる（errors.json の次の空き番号）。だから試験は番号を書かず、決めた文（D-128.141）で目録から引く（codeOf）。
+// 足すエラーの番号は精査の後の決め 1 で決め打ちした（E-AUTH-013・014）。文は errors.json の目録（msg）と決めた文の両方で確かめる。
 import { afterAll, beforeAll, expect, vi } from "vitest";
 import { createHmac } from "node:crypto";
 import pg from "pg";
@@ -60,7 +61,9 @@ export const UA_MAC =
 export const UA_WIN =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 
-// ---- 決めた文（D-128.141・機能分解 4 章）。足すエラーは番号でなく文で目録から引く ----
+// ---- 決めた番号と文（D-128.141・精査の後の決め 1：番号は今ここで決め打ち。本線でぶつかったら段 2 の全部の葉で一括に付け替える） ----
+export const TF_EXPIRED = "E-AUTH-013"; // 足す（待ちの印が切れた・K-302）
+export const CODE_LOCKED = "E-AUTH-014"; // 足す（6 けたの止め・K-302）
 export const LOCKED_MESSAGE = "15 分間ロックしました。15 分たってから、もう一度入ってください"; // E-AUTH-002 を直した文
 export const TF_EXPIRED_MESSAGE = "時間が過ぎました。最初からログインし直してください"; // 足す（待ちの印が切れた）
 export const CODE_LOCKED_MESSAGE = "コードを 5 回違えたので 15 分止めました。15 分たってから、もう一度入ってください"; // 足す（6 けたの止め）
@@ -68,15 +71,6 @@ export const CODE_LOCKED_MESSAGE = "コードを 5 回違えたので 15 分止�
 export const wrongMessage = (remaining: number) =>
   `メールアドレスかパスワードが違います。あと ${remaining} 回で 15 分ロックします`;
 
-/** 目録（packages/errors の CATALOG ← errors.json）に、その文のエラーがちょうど 1 件あり、その番号を返す */
-export const codeOf = (message: string): string => {
-  const hits = Object.values(CATALOG).filter((e) => e.message === message && /^E-AUTH-\d{3}$/.test(e.id));
-  expect(
-    hits.map((e) => e.id),
-    `errors.json に「${message}」の E-AUTH が 1 件`,
-  ).toHaveLength(1);
-  return hits[0]!.id;
-};
 export const msg = (code: string) => CATALOG[code]?.message ?? `（errors.json に ${code} が無い）`;
 
 /** TOTP の 6 けた（RFC 6238・SHA1・30 秒）。step は 30 秒の何個ぶんずらすか（-1 は 1 つ前のコード） */
@@ -152,8 +146,6 @@ export interface User {
   userId: string;
   memberId: string;
   tenantId: string;
-  /** 登録の確定で入ったときのログインの印（UA なし） */
-  token: string;
   /** 2 段階を付けたときだけ：TOTP の鍵（base32）とバックアップコード 10 個 */
   secret?: string;
   backupCodes?: string[];
@@ -180,7 +172,7 @@ export interface Login {
   ) => Promise<Response>;
   /** 契約の口で確認のコード */
   verifyCode: (body: Record<string, unknown>, o?: { ip?: string; ua?: string }) => Promise<Response>;
-  /** 確定した本人を作る（2 段階を付けるかを選ぶ） */
+  /** 確定した本人を作る（2 段階を付けるかを選ぶ）。準備でできたセッションは閉じてから返す（決め 7・生きたセッションは 0 から始まる） */
   makeUser: (tag: string, o?: { twoFactor?: boolean; company?: string }) => Promise<User>;
   /** その印でログインできているか（本物のセッションの解き方で） */
   resolves: (token: string, ua?: string) => Promise<boolean>;
@@ -260,6 +252,16 @@ export function setupLogin(prefix: string): Login {
   };
   const verifyCode: Login["verifyCode"] = (body, o = {}) =>
     req("POST", VERIFY_CODE, body, { ...(o.ip ? { ip: o.ip } : {}), headers: o.ua ? { "user-agent": o.ua } : {} });
+  /** 登録の確定と 2 段階を付ける準備でできたセッションを閉じる（精査の後の決め 7）。
+   *  ここからは、ログインの試験の要求でできたセッションだけが数に出る（「セッションが 0」「1 つ増える」を見る行が準備の分を数えない）。
+   *  sessions の行は理由 logout で閉じ、認証側の行も消す（その印ではもう入れない） */
+  const closeSignupSessions = async (u: User) => {
+    await admin.query(
+      "update sessions set revoked_at = now(), revoke_reason_id = 'logout' where member_id = $1 and revoked_at is null",
+      [u.memberId],
+    );
+    await admin.query('delete from kaname_auth.session where "userId" = $1', [u.userId]);
+  };
   const makeUser: Login["makeUser"] = async (tag, o = {}) => {
     const e = email(tag);
     used.add(e);
@@ -270,7 +272,7 @@ export function setupLogin(prefix: string): Login {
         [v.userId],
       )
     ).rows[0]!;
-    const u: User = { email: e, userId: v.userId, memberId: m.id, tenantId: m.tenant_id, token: v.token };
+    const u: User = { email: e, userId: v.userId, memberId: m.id, tenantId: m.tenant_id };
     if (o.twoFactor) {
       const h = new Headers({ authorization: `Bearer ${v.token}` });
       const en = await enableTotp(made.auth, h, PW);
@@ -279,6 +281,7 @@ export function setupLogin(prefix: string): Login {
       u.secret = secret;
       u.backupCodes = en.backupCodes;
     }
+    await closeSignupSessions(u);
     return u;
   };
   const resolves: Login["resolves"] = async (token, ua = UA_MAC) =>

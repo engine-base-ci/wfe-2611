@@ -1,32 +1,35 @@
 // K-318「ログインと安全の画面（外枠の中）を口につなぐ：一覧・パスキーを足す・名前を変える・外す・本人確認の取り直し」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f1/sec-passkey・sec-password・sec-password-2fa・sec-add・sec-add-dup・sec-rename・sec-remove・sec-remove-last・sec-stepup
-//     （本番と同じ部品 features/F1/security/views.tsx）。外枠は TicketShell・第 2 ナビは MeSub（current="login"）。
-//   口（getMySecurity・renamePasskey・deletePasskey・stepUp・パスキーを付ける部品の口・外枠の口）は網の手前で差し替える。
-//   パスキーは CDP の仮の認証器。WebAuthn は IP の宛先を RP にできないので、パスキーを付ける行は localhost の道で開く。
+//     （本番と同じ部品 features/F1/security/views.tsx）。外枠は TicketShell・第 2 ナビは MeSub（<aside aria-label="自分の設定の中">・current="login"）。
+//   モックとの見た目の比べ方は共通の道具 stage2-match.ts の matchMock だけ（精査の後の決め 11）。
+//   パスキーの受け渡し（精査の後の決め 5・K-304・K-309）：始めの口（generate-*-options・GET か POST）の答えの JSON に challenge_token、
+//     確かめ（verify-registration・stepUp）は頭 x-passkey-challenge で返す。Cookie は使わない。
+//   口（getMySecurity・renamePasskey・deletePasskey・stepUp・パスキーの部品の口・外枠の口）は網の手前で差し替える。
+//   パスキーは CDP の仮の認証器。WebAuthn は IP の宛先を RP にできないので、パスキーを使う行は localhost の道で開く。
 //   本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, test, type Browser, type CDPSession, type Page, type Request, type Route } from "@playwright/test";
-import {
-  STILL_CSS,
-  compareRows,
-  mismatches,
-  readVals,
-  type FidelityPair,
-} from "../../../../scripts/ci/fidelity_compare.mjs";
-import { readFileSync } from "node:fs";
+import { generateKeyPairSync } from "node:crypto";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { expect, test, type Page, type Request, type Route } from "@playwright/test";
+import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, "../../../..");
+const WEB = join(HERE, "../..");
 const WS = "aaaaaaaa-0000-4000-8000-000000000318";
 const ME = "11111111-0000-4000-8000-000000000318";
 const SEC = 'section[aria-labelledby="security-title"]';
+const ME_SUB = '[aria-label="自分の設定の中"]';
 const DIALOG = '[role="dialog"], [role="alertdialog"]';
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
-const MOCK_WIDTHS = [375, 768, 1440] as const;
 const NOW = "2026-11-18T03:00:00Z"; // 日本の 11/18 12:00
+const PW = "correct-horse-battery-1";
 const PK_FAIL = "パスキーを付けられませんでした。もう一度試すか、2 段階認証を使ってください";
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
-/** 文は正本（07_qa/test-specs/errors.json）から引く。E-AUTH-015・016・018 は K-309 が足す */
+const CRED_ID = Buffer.from("k318-credential-pk1");
+/** 文は正本（07_qa/test-specs/errors.json）から番号で引く。E-AUTH-015・016・018 は K-309 が足す（精査の後の決め 1） */
 const ERRORS = (
   JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
     errors: { id: string; message: string }[];
@@ -36,12 +39,13 @@ const msg = (id: string): string => ERRORS.find((e) => e.id === id)?.message ?? 
 
 test.use({ timezoneId: "UTC" });
 
+/** getMySecurity の passkeys の各件（K-308 の形） */
 interface Pk {
   id: string;
   name: string;
-  device: "laptop" | "phone";
   created_at: string;
   last_used_at: string | null;
+  synced: boolean;
 }
 interface Sec {
   passkeys: Pk[];
@@ -53,16 +57,16 @@ interface Sec {
 const PK1: Pk = {
   id: "pk1",
   name: "MacBook Pro（Touch ID）",
-  device: "laptop",
   created_at: "2026-09-12T01:00:00Z",
   last_used_at: "2026-11-18T00:30:00Z",
+  synced: false,
 };
 const PK2: Pk = {
   id: "pk2",
   name: "iPhone（Face ID）",
-  device: "phone",
   created_at: "2026-09-12T02:00:00Z",
   last_used_at: "2026-11-01T03:00:00Z",
+  synced: true,
 };
 const PASSKEY_USER: Sec = { passkeys: [PK1, PK2], has_password: false, two_factor: false, backup_codes_left: null };
 const PASSWORD_ONLY: Sec = { passkeys: [], has_password: true, two_factor: false, backup_codes_left: null };
@@ -76,23 +80,28 @@ interface Mock {
   reads: number;
   sessionsCalls: number;
   regOptions: number;
-  regVerify: { name?: string }[];
+  authOptions: number;
+  regVerify: { body: Record<string, unknown>; challenge: string | undefined }[];
   renames: { id: string; body: unknown }[];
   deletes: string[];
-  stepUps: Record<string, unknown>[];
+  stepUps: { body: Record<string, unknown>; challenge: string | undefined }[];
   /** 次の答えを差し替える（1 回だけ） */
-  once: Partial<Record<"read" | "delete" | "rename" | "verify" | "stepUp", Reply>>;
+  once: Partial<Record<"read" | "delete" | "rename" | "verify" | "stepUp" | "regOptions", Reply>>;
   /** 外すが取り直しを求める（stepUp が通るまで 403） */
   needStepUp: boolean;
   holdRead: boolean;
 }
-const ok = (data: unknown): Reply => ({ status: 200, body: { data, meta: {} } });
+const ok = (data: unknown, status = 200): Reply => ({ status, body: { data, meta: {} } });
 const err = (status: number, code: string, message?: string): Reply => ({
   status,
   body: { error: code.toLowerCase(), code, message },
 });
+const fieldErr = (field: string, message: string): Reply => ({
+  status: 422,
+  body: { error: "validation_failed", code: "VALIDATION_ERROR", details: [{ field, message }] },
+});
 const never = () => new Promise<never>(() => undefined);
-const b64 = (s: string) => Buffer.from(s).toString("base64url");
+const b64 = (s: string | Buffer) => Buffer.from(s).toString("base64url");
 
 async function mockApi(page: Page, sec: Sec, o: Partial<Mock> = {}): Promise<Mock> {
   const m: Mock = {
@@ -100,6 +109,7 @@ async function mockApi(page: Page, sec: Sec, o: Partial<Mock> = {}): Promise<Moc
     reads: 0,
     sessionsCalls: 0,
     regOptions: 0,
+    authOptions: 0,
     regVerify: [],
     renames: [],
     deletes: [],
@@ -112,9 +122,10 @@ async function mockApi(page: Page, sec: Sec, o: Partial<Mock> = {}): Promise<Moc
   await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), `tok-${WS}`);
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route: Route, req: Request) => {
-    const u = new URL(req.url());
-    const p = u.pathname;
+    const p = new URL(req.url()).pathname;
     const method = req.method();
+    const body = () => (req.postDataJSON() as Record<string, unknown> | null) ?? {};
+    const challenge = req.headers()["x-passkey-challenge"];
     let r: Reply = err(404, "NOT_FOUND");
     const take = (k: keyof Mock["once"]): Reply | undefined => {
       const v = m.once[k];
@@ -148,42 +159,56 @@ async function mockApi(page: Page, sec: Sec, o: Partial<Mock> = {}): Promise<Moc
           mfa_pending: m.sec.mfa_pending ?? false,
         });
     } else if (p === "/api/auth/passkey/generate-register-options") {
+      // 部品 1.7.15 は GET（決め 5）。どちらで来ても受ける
       m.regOptions += 1;
-      const host = new URL(page.url()).hostname;
-      r = {
+      r = take("regOptions") ?? {
         status: 200,
         body: {
           challenge: b64(`k318-challenge-${m.regOptions}`),
-          rp: { name: "Kaname", id: host },
+          rp: { name: "Kaname", id: new URL(page.url()).hostname },
           user: { id: b64(ME), name: "takamoto@example.com", displayName: "高本" },
           pubKeyCredParams: [{ type: "public-key", alg: -7 }],
           timeout: 60_000,
           attestation: "none",
           excludeCredentials: [],
           authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
+          challenge_token: `ctk-reg-${m.regOptions}`,
+        },
+      };
+    } else if (p === "/api/auth/passkey/generate-authenticate-options") {
+      m.authOptions += 1;
+      r = {
+        status: 200,
+        body: {
+          challenge: b64(`k318-auth-${m.authOptions}`),
+          rpId: new URL(page.url()).hostname,
+          allowCredentials: [{ id: b64(CRED_ID), type: "public-key" }],
+          userVerification: "preferred",
+          timeout: 60_000,
+          challenge_token: `ctk-auth-${m.authOptions}`,
         },
       };
     } else if (p === "/api/auth/passkey/verify-registration") {
-      const body = (req.postDataJSON() as { name?: string } | null) ?? {};
-      m.regVerify.push(body);
-      r = take("verify") ?? { status: 200, body: { id: `pk${m.sec.passkeys.length + 1}`, name: body.name } };
+      const b = body();
+      m.regVerify.push({ body: b, challenge });
+      r = take("verify") ?? { status: 200, body: { id: `pk${m.sec.passkeys.length + 1}`, name: b["name"] } };
       if (r.status === 200)
         m.sec.passkeys = [
           ...m.sec.passkeys,
           {
             id: `pk${m.sec.passkeys.length + 1}`,
-            name: body.name ?? "",
-            device: "laptop",
+            name: String(b["name"] ?? ""),
             created_at: NOW,
             last_used_at: null,
+            synced: false,
           },
         ];
     } else if (method === "PATCH" && p.startsWith("/api/v1/me/passkeys/")) {
       const id = p.split("/").pop()!;
-      const body = req.postDataJSON() as { name: string };
-      m.renames.push({ id, body });
-      r = take("rename") ?? ok({ id, name: body.name });
-      if (r.status === 200) m.sec.passkeys = m.sec.passkeys.map((k) => (k.id === id ? { ...k, name: body.name } : k));
+      const b = req.postDataJSON() as { name: string };
+      m.renames.push({ id, body: b });
+      r = take("rename") ?? ok({ id, name: b.name });
+      if (r.status === 200) m.sec.passkeys = m.sec.passkeys.map((k) => (k.id === id ? { ...k, name: b.name } : k));
     } else if (method === "DELETE" && p.startsWith("/api/v1/me/passkeys/")) {
       const id = p.split("/").pop()!;
       m.deletes.push(id);
@@ -192,15 +217,13 @@ async function mockApi(page: Page, sec: Sec, o: Partial<Mock> = {}): Promise<Moc
       else if (m.needStepUp) r = err(403, "STEP_UP_REQUIRED");
       else {
         m.sec.passkeys = m.sec.passkeys.filter((k) => k.id !== id);
-        r = { status: 204, body: null };
+        r = ok({ id });
       }
     } else if (method === "POST" && p === "/api/v1/auth/step-up") {
-      const body = (req.postDataJSON() as Record<string, unknown>) ?? {};
-      m.stepUps.push(body);
-      r = take("stepUp") ?? ok({ step_up_at: NOW });
-      if (r.status === 200) m.needStepUp = false;
+      m.stepUps.push({ body: body(), challenge });
+      r = take("stepUp") ?? ok({ step_up_at: NOW }, 201);
+      if (r.status === 201) m.needStepUp = false;
     }
-    if (r.status === 204) return route.fulfill({ status: 204, body: "" });
     await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
   });
   return m;
@@ -222,7 +245,8 @@ async function openList(page: Page, width = 1440, local = false) {
   await expect(page.locator(`${SEC} h1`)).toHaveText("ログインと安全");
   await expect(page.locator(`${SEC} .k-sec-summary`)).toBeVisible();
 }
-async function authenticator(page: Page, verified = true): Promise<CDPSession> {
+/** 仮の認証器。withCredential なら PK1 の鍵を入れておく（パスキーで取り直す行） */
+async function authenticator(page: Page, opts: { verified?: boolean; withCredential?: boolean } = {}) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("WebAuthn.enable");
   const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
@@ -231,133 +255,56 @@ async function authenticator(page: Page, verified = true): Promise<CDPSession> {
       transport: "internal",
       hasResidentKey: true,
       hasUserVerification: true,
-      isUserVerified: verified,
+      isUserVerified: opts.verified ?? true,
       automaticPresenceSimulation: true,
     },
   });
-  if (!verified) await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: false });
-  return cdp;
+  if (opts.verified === false) await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: false });
+  if (opts.withCredential) {
+    const { privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+    await cdp.send("WebAuthn.addCredential", {
+      authenticatorId,
+      credential: {
+        credentialId: CRED_ID.toString("base64"),
+        isResidentCredential: true,
+        rpId: "localhost",
+        privateKey: (privateKey.export({ format: "der", type: "pkcs8" }) as Buffer).toString("base64"),
+        userHandle: Buffer.from(ME).toString("base64"),
+        signCount: 0,
+      },
+    });
+  }
 }
 const row = (page: Page, name: string) => page.locator(`${SEC} .k-set-row`, { hasText: name });
 const pill = (page: Page, rowName: string) => row(page, rowName).first().locator(".k-set-pill");
 const dialog = (page: Page) => page.locator(DIALOG).last();
 const btn = (page: Page, sel: string, name: string) => page.locator(sel).getByRole("button", { name, exact: true });
-
-// ---------------------------------------------------------------- モックと本番の突き合わせ
-const fromBox = (box: string) => ({
-  max_width: 100_000,
-  canvas: box,
-  app: box,
-  why: "外枠の帯や読み込みで本文と小窓の上の位置が変わり得るので、箱の中の並びを箱の上の端から比べる",
-});
-const same = (name: string, sel: string, props: string[], box: string): FidelityPair => ({
-  name,
-  role: name,
-  canvas: sel,
-  app: sel,
-  props,
-  y_from: fromBox(box),
-});
-const T = ["font-size", "font-weight", "color", "x", "y"];
-const BODY_PAIRS: FidelityPair[] = [
-  same("見出し", `${SEC} h1`, [...T, "texts"], SEC),
-  same("補足", `${SEC} .k-desc`, [...T, "texts"], SEC),
-  same(
-    "まとめ",
-    `${SEC} .k-sec-summary`,
-    ["width", "height", "x", "y", "background-color", "border-radius", "texts"],
-    SEC,
-  ),
-  same("カード", `${SEC} .k-set-card`, ["width", "height", "x", "y", "background-color", "border-radius"], SEC),
-  same("カードの見出し", `${SEC} .k-set-card-head`, [...T, "texts"], SEC),
-  same("行", `${SEC} .k-set-row`, ["width", "height", "x", "y", "padding-top", "padding-left"], SEC),
-  same("行の名前", `${SEC} .k-set-name`, [...T, "texts"], SEC),
-  same("行の字", `${SEC} .k-set-detail`, T, SEC),
-  same("札", `${SEC} .k-set-pill`, ["font-size", "color", "background-color", "border-radius", "height", "texts"], SEC),
-  same(
-    "行のボタン",
-    `${SEC} .k-set-btn`,
-    ["height", "font-size", "color", "background-color", "border-radius", "texts"],
-    SEC,
-  ),
-];
-const DLG = ".k-dialog";
-const DIALOG_PAIRS: FidelityPair[] = [
-  {
-    name: "小窓",
-    role: "小窓",
-    canvas: DLG,
-    app: DLG,
-    props: ["width", "height", "x", "background-color", "border-radius", "padding-top"],
-  },
-  same("題", `${DLG} .k-dialog-title`, [...T, "texts"], DLG),
-  same("補足", `${DLG} .k-dialog-sub, ${DLG} .k-dialog-desc`, [...T, "texts"], DLG),
-  same("注意", `${DLG} .k-dialog-caution`, ["width", "x", "y", "background-color", "color", "texts"], DLG),
-  same("項目名", `${DLG} label`, [...T, "texts"], DLG),
-  same("欄", `${DLG} input`, ["width", "height", "x", "y", "font-size", "border-radius", "background-color"], DLG),
-  same("6 けたの枠", `${DLG} .k-login-code-box`, ["width", "height", "x", "y", "font-size", "border-radius"], DLG),
-  same(
-    "注の箱",
-    `${DLG} .k-auth-note-box`,
-    ["width", "x", "y", "background-color", "border-radius", "font-size", "texts"],
-    DLG,
-  ),
-  same(
-    "ボタン",
-    `${DLG} .k-dialog-actions button, ${DLG} button.k-btn`,
-    ["height", "font-size", "color", "background-color", "border-radius"],
-    DLG,
-  ),
-];
-
-async function sameAsMock(
-  page: Page,
-  mockId: string,
-  width: number,
-  pairs: FidelityPair[],
-  openApp: () => Promise<void>,
-) {
-  const mock = await page.context().newPage();
-  await mock.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
-  await mock.clock.setFixedTime(new Date(NOW));
-  await mock.setViewportSize({ width, height: 1000 });
-  const res = await mock.goto(`/dev/mock/f1/${mockId}`);
-  expect(res?.status(), `モックの頁 /dev/mock/f1/${mockId}`).toBe(200);
-  await mock.addStyleTag({ content: STILL_CSS });
-  await mock.evaluate(() => document.fonts.ready);
-  const canvasVals = await readVals(mock, pairs, "canvas");
-  await mock.screenshot({ path: test.info().outputPath(`mock-${mockId}-${width}.png`), fullPage: true });
-  await mock.close();
-  await openApp();
-  await page.addStyleTag({ content: STILL_CSS });
-  await page.evaluate(() => document.fonts.ready);
-  const appVals = await readVals(page, pairs, "app");
-  await page.screenshot({ path: test.info().outputPath(`app-${mockId}-${width}.png`), fullPage: true });
-  const rows = compareRows(pairs, canvasVals, appVals);
-  expect(
-    mismatches(rows),
-    JSON.stringify(
-      rows.filter((r) => !r.ok),
-      null,
-      1,
-    ),
-  ).toBe(0);
+const checkDialog = (page: Page) => page.getByRole("dialog", { name: "本人か確かめます" });
+const addBtn = (page: Page) => row(page, "指や顔で入る").getByRole("button", { name: "足す", exact: true });
+async function startRemove(page: Page, name = "iPhone（Face ID）") {
+  await row(page, name).getByRole("button", { name: "外す", exact: true }).click();
+  await btn(page, DIALOG, "外す").click();
 }
-async function freshPage(browser: Browser): Promise<Page> {
-  const ctx = await browser.newContext({ timezoneId: "UTC" });
-  return ctx.newPage();
+/** 自分で書いたファイルを並べる（静かな確かめ用） */
+function filesUnder(dir: string): string[] {
+  return readdirSync(dir).flatMap((n) => {
+    const p = join(dir, n);
+    return statSync(p).isDirectory() ? filesUnder(p) : [p];
+  });
 }
 
 // ---------------------------------------------------------------- 行
 
-test("K318-UI-001 パスキーの人で開く：外枠・パンくず・第 2 ナビの今の項目・h1・まとめ・札・パスキーの 2 行・口は 1 回", async ({
+test("K318-UI-001 パスキーの人で開く：外枠・パンくず・第 2 ナビ（aside）の今の項目・h1・まとめ・札・パスキーの 2 行・口は 1 回", async ({
   page,
 }) => {
   const m = await mockApi(page, PASSKEY_USER);
   await openList(page);
-  await expect(
-    page.getByRole("navigation", { name: "自分の設定の中" }).getByRole("link", { name: "ログインと安全" }),
-  ).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".k-shell").first()).toBeVisible();
+  await expect(page.locator(ME_SUB).getByRole("link", { name: "ログインと安全" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await expect(page.getByText("自分の設定").first()).toBeVisible();
   await expect(page.locator(`${SEC} .k-sec-summary`)).toContainText("安全な状態です");
   await expect(page.locator(`${SEC} .k-sec-summary`)).toContainText("パスキーで入っている");
@@ -412,44 +359,48 @@ test("K318-UI-004 流れ F10 とまだの物はグレー：端末と記録の行
   }
 });
 
-test("K318-UI-005 時刻の書き方：最後に使っていないパスキーは作った日だけ・きのう使ったパスキーは「最後に使った 11/17」（日本の日付）", async ({
+test("K318-UI-005 時刻の書き方：最後に使った時刻が無い（段 2 は空）なら「—」・きのう使ったら「最後に使った 11/17」（日本の日付）・iPhone の名は電話の絵", async ({
   page,
 }) => {
   await mockApi(page, {
     ...PASSWORD_2FA,
     passkeys: [
-      { id: "a", name: "新しい Mac", device: "laptop", created_at: "2026-11-17T05:00:00Z", last_used_at: null },
+      { id: "a", name: "Mac（Chrome）", created_at: "2026-11-17T05:00:00Z", last_used_at: null, synced: false },
       {
         id: "b",
-        name: "きのうの iPhone",
-        device: "phone",
+        name: "iPhone（Safari）",
         created_at: "2026-10-03T05:00:00Z",
         last_used_at: "2026-11-17T14:00:00Z",
+        synced: true,
       },
     ],
   });
   await openList(page);
-  await expect(row(page, "新しい Mac").locator(".k-set-detail")).toHaveText("11/17 に作った");
-  await expect(row(page, "きのうの iPhone").locator(".k-set-detail")).toHaveText("10/3 に作った ・ 最後に使った 11/17");
+  await expect(row(page, "Mac（Chrome）").locator(".k-set-detail")).toHaveText("11/17 に作った ・ 最後に使った —");
+  await expect(row(page, "iPhone（Safari）").locator(".k-set-detail")).toHaveText(
+    "10/3 に作った ・ 最後に使った 11/17",
+  );
+  await expect(row(page, "iPhone（Safari）").locator("svg.lucide-smartphone")).toHaveCount(1);
+  await expect(row(page, "Mac（Chrome）").locator("svg.lucide-laptop")).toHaveCount(1);
 });
 
-test("K318-UI-006 「足す」で小窓：名前の既定は <OS>（<ブラウザ>）の形・40 文字まで", async ({ page }) => {
-  await mockApi(page, PASSKEY_USER);
-  await openList(page);
-  await row(page, "指や顔で入る").getByRole("button", { name: "足す", exact: true }).click();
-  await expect(dialog(page).locator(".k-dialog-title")).toHaveText("パスキーを足す");
-  const name = dialog(page).getByLabel("名前", { exact: true });
-  await expect(name).toHaveValue(/^(Mac|Windows|Linux|iPhone|iPad|Android|ChromeOS)（(Chrome|Edge|Safari|Firefox)）$/);
-  await expect(name).toHaveAttribute("maxlength", "40");
+test("K318-UI-006 画面が部品の 2 段階の口を直に呼ばない：/mfa-setup の頁と features/F1/security に authClient.twoFactor が 0 件", async () => {
+  const files = [
+    ...filesUnder(join(WEB, "app/(outside)/mfa-setup")),
+    ...filesUnder(join(WEB, "features/F1/security")),
+  ].filter((f) => /\.(ts|tsx)$/.test(f));
+  expect(files.length, "見るファイルがある").toBeGreaterThan(1);
+  const hits = files.filter((f) => readFileSync(f, "utf8").includes("authClient.twoFactor"));
+  expect(hits).toEqual([]);
 });
 
-test("K318-UI-007 小窓の「足す」：部品の口が 1 回ずつ・名前は欄の値・小窓が閉じ、読み直した札が 3 つ", async ({
+test("K318-UI-007 小窓の「足す」：始めの口の challenge_token を頭 x-passkey-challenge で返す・名前は欄の値・閉じて読み直すと 3 つ", async ({
   page,
 }) => {
   const m = await mockApi(page, PASSKEY_USER);
   await openList(page, 1440, true);
   await authenticator(page);
-  await row(page, "指や顔で入る").getByRole("button", { name: "足す", exact: true }).click();
+  await addBtn(page).click();
   await dialog(page).getByLabel("名前", { exact: true }).fill("仕事の Mac");
   await btn(page, DIALOG, "足す").click();
   await expect(page.locator(DIALOG)).toHaveCount(0);
@@ -457,17 +408,18 @@ test("K318-UI-007 小窓の「足す」：部品の口が 1 回ずつ・名前�
   await expect(row(page, "仕事の Mac")).toHaveCount(1);
   expect(m.regOptions).toBe(1);
   expect(m.regVerify).toHaveLength(1);
-  expect(m.regVerify[0]!.name).toBe("仕事の Mac");
+  expect(m.regVerify[0]!.challenge).toBe("ctk-reg-1");
+  expect(m.regVerify[0]!.body["name"]).toBe("仕事の Mac");
   expect(m.reads).toBe(2);
 });
 
-test("K318-UI-008 この端末にもう付いている（口が E-AUTH-018）：欄の下に E-AUTH-018 の文・小窓は閉じない・一覧は変わらない", async ({
+test("K318-UI-008 この端末にもう付いている（口が 409・E-AUTH-018）：欄の下に E-AUTH-018 の文・小窓は閉じない・一覧は変わらない", async ({
   page,
 }) => {
   const m = await mockApi(page, PASSKEY_USER, { once: { verify: err(409, "E-AUTH-018", msg("E-AUTH-018")) } });
   await openList(page, 1440, true);
   await authenticator(page);
-  await row(page, "指や顔で入る").getByRole("button", { name: "足す", exact: true }).click();
+  await addBtn(page).click();
   await btn(page, DIALOG, "足す").click();
   await expect(dialog(page)).toContainText(msg("E-AUTH-018"));
   await expect(page.locator(DIALOG)).toHaveCount(1);
@@ -480,8 +432,8 @@ test("K318-UI-009 端末でやめた（NotAllowedError）：欄の下に付け�
 }) => {
   const m = await mockApi(page, PASSKEY_USER);
   await openList(page, 1440, true);
-  await authenticator(page, false);
-  await row(page, "指や顔で入る").getByRole("button", { name: "足す", exact: true }).click();
+  await authenticator(page, { verified: false });
+  await addBtn(page).click();
   await btn(page, DIALOG, "足す").click();
   await expect(dialog(page)).toContainText(PK_FAIL);
   await expect(page.locator(DIALOG)).toHaveCount(1);
@@ -501,13 +453,12 @@ test("K318-UI-010 パスキーに対応していないブラウザ：行の字�
   await expect(row(page, "パスキー").first().getByRole("button", { name: "足す", exact: true })).toBeDisabled();
 });
 
-test("K318-UI-011 小窓の「足す」を 2 回続けて押す：部品の口は 1 回・パスキーは 1 本だけ増える", async ({ page }) => {
+test("K318-UI-011 小窓の「足す」を 2 回続けて押す：始めの口は 1 回・パスキーは 1 本だけ増える", async ({ page }) => {
   const m = await mockApi(page, PASSKEY_USER);
   await openList(page, 1440, true);
   await authenticator(page);
-  await row(page, "指や顔で入る").getByRole("button", { name: "足す", exact: true }).click();
-  const add = btn(page, DIALOG, "足す");
-  await add.dblclick();
+  await addBtn(page).click();
+  await btn(page, DIALOG, "足す").dblclick();
   await expect(page.locator(DIALOG)).toHaveCount(0);
   await expect(pill(page, "指や顔で入る")).toHaveText("3 つ");
   expect(m.regOptions).toBe(1);
@@ -528,22 +479,40 @@ test("K318-UI-012 名前を変える：小窓に今の名前・口が 1 回・�
   expect(m.reads).toBe(2);
 });
 
-test("K318-UI-013 名前の欄：空なら押せず口は 0 回・41 文字目は入らない・前後の全角空白は除いて送る", async ({
+test("K318-UI-013 名前の欄（足す・変える）：足すの既定は「<OS>（<ブラウザ>）」・40 文字まで・空なら押せず口は 0 回・前後の全角空白は除いて送る", async ({
   page,
 }) => {
   const m = await mockApi(page, PASSKEY_USER);
-  await openList(page);
+  await openList(page, 1440, true);
+  await authenticator(page);
+  // 足す
+  await addBtn(page).click();
+  const addName = dialog(page).getByLabel("名前", { exact: true });
+  await expect(addName).toHaveValue(
+    /^(Mac|Windows|Linux|iPhone|iPad|Android|ChromeOS)（(Chrome|Edge|Safari|Firefox)）$/,
+  );
+  await expect(addName).toHaveAttribute("maxlength", "40");
+  await addName.fill("");
+  await expect(btn(page, DIALOG, "足す")).toBeDisabled();
+  await addName.pressSequentially("あ".repeat(41));
+  await expect(addName).toHaveValue("あ".repeat(40));
+  await addName.fill("　仕事の Mac　");
+  await btn(page, DIALOG, "足す").click();
+  await expect(page.locator(DIALOG)).toHaveCount(0);
+  expect(m.regOptions).toBe(1);
+  expect(m.regVerify[0]!.body["name"]).toBe("仕事の Mac");
+  // 変える
   await row(page, "MacBook Pro（Touch ID）").getByRole("button", { name: "名前を変える" }).click();
   const name = dialog(page).getByLabel("名前", { exact: true });
+  await expect(name).toHaveAttribute("maxlength", "40");
   await name.fill("");
   await expect(btn(page, DIALOG, "変える")).toBeDisabled();
-  await name.fill("");
-  await name.pressSequentially("あ".repeat(41));
-  await expect(name).toHaveValue("あ".repeat(40));
-  await name.fill("　仕事の Mac　");
+  await name.pressSequentially("い".repeat(41));
+  await expect(name).toHaveValue("い".repeat(40));
+  await name.fill("　家の Mac　");
   await btn(page, DIALOG, "変える").click();
   await expect(page.locator(DIALOG)).toHaveCount(0);
-  expect(m.renames).toEqual([{ id: "pk1", body: { name: "仕事の Mac" } }]);
+  expect(m.renames).toEqual([{ id: "pk1", body: { name: "家の Mac" } }]);
 });
 
 test("K318-UI-014 2 本の 1 本を外す：確かめの小窓の題と字・口が 1 回・読み直した一覧が 1 本", async ({ page }) => {
@@ -556,6 +525,7 @@ test("K318-UI-014 2 本の 1 本を外す：確かめの小窓の題と字・口
   await expect(page.locator(DIALOG)).toHaveCount(0);
   await expect(row(page, "iPhone（Face ID）")).toHaveCount(0);
   expect(m.deletes).toEqual(["pk2"]);
+  expect(m.reads).toBe(2);
 });
 
 test("K318-UI-015 最後の入り方：パスワードあり・2 段階なしは E-AUTH-016、パスワードなしは E-AUTH-015・「外す」は押せず口は 0 回", async ({
@@ -581,80 +551,90 @@ test("K318-UI-016 外せる形で押したが口が 409（E-AUTH-015）：小窓
 }) => {
   const m = await mockApi(page, PW_2FA_2PK, { once: { delete: err(409, "E-AUTH-015", msg("E-AUTH-015")) } });
   await openList(page);
-  await row(page, "iPhone（Face ID）").getByRole("button", { name: "外す", exact: true }).click();
-  await btn(page, DIALOG, "外す").click();
+  await startRemove(page);
   await expect(dialog(page).locator(".k-dialog-caution")).toHaveText(msg("E-AUTH-015"));
   await expect(btn(page, DIALOG, "外す")).toBeDisabled();
   await expect.poll(() => m.reads).toBe(2);
   await expect(row(page, "iPhone（Face ID）")).toHaveCount(1);
 });
 
-test("K318-UI-017 取り直し（2 段階あり）：小窓の題と字・パスワードと 6 けた・stepUp 1 回・外すがもう 1 回だけ送られ 1 本減る", async ({
+test("K318-UI-017 外すの取り直し：2 段階の人はパスワードと 6 けた（{ password, code }）・パスワードだけの人は 6 けたの枠が無く { password }・どちらも外すがもう 1 回だけ送られ 1 本減る", async ({
   page,
 }) => {
-  const m = await mockApi(page, PW_2FA_2PK, { needStepUp: true });
-  await openList(page);
-  await row(page, "iPhone（Face ID）").getByRole("button", { name: "外す", exact: true }).click();
-  await btn(page, DIALOG, "外す").click();
-  const d = page.getByRole("dialog", { name: "本人か確かめます" });
-  await expect(d).toContainText("パスキーを外す前に、本人か確かめます");
-  await d.getByLabel("パスワード", { exact: true }).fill("correct-horse-battery-1");
-  await d.getByLabel("確認のコード 1 けた目").fill("123456");
-  await d.getByRole("button", { name: "確かめる" }).click();
-  await expect(d).toHaveCount(0);
-  await expect(row(page, "iPhone（Face ID）")).toHaveCount(0);
-  expect(m.stepUps).toEqual([{ password: "correct-horse-battery-1", code: "123456" }]);
-  expect(m.deletes).toEqual(["pk2", "pk2"]);
+  const cases: [Sec, boolean][] = [
+    [PW_2FA_2PK, true],
+    [PW_2PK, false],
+  ];
+  for (const [sec, withCode] of cases) {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    const m = await mockApi(page, sec, { needStepUp: true });
+    await openList(page);
+    await startRemove(page);
+    const d = checkDialog(page);
+    await expect(d).toContainText("パスキーを外す前に、本人か確かめます");
+    await d.getByLabel("パスワード", { exact: true }).fill(PW);
+    if (withCode) await d.getByLabel("確認のコード 1 けた目").fill("123456");
+    else await expect(d.locator(".k-login-code-box")).toHaveCount(0);
+    await d.getByRole("button", { name: "確かめる" }).click();
+    await expect(d).toHaveCount(0);
+    await expect(row(page, "iPhone（Face ID）")).toHaveCount(0);
+    expect(m.stepUps.map((s) => s.body)).toEqual([withCode ? { password: PW, code: "123456" } : { password: PW }]);
+    expect(m.deletes).toEqual(["pk2", "pk2"]);
+  }
 });
 
-test("K318-UI-018 取り直し（2 段階なし）：6 けたの枠は無く、stepUp は password だけ・続けて外れる", async ({
+test("K318-UI-018 足すの始めが 403（取り直し）：小窓の字「パスキーを足す前に、本人か確かめます」・取り直しの後に始めの口がもう 1 回だけ・確かめは 1 回", async ({
   page,
 }) => {
-  const m = await mockApi(page, PW_2PK, { needStepUp: true });
-  await openList(page);
-  await row(page, "iPhone（Face ID）").getByRole("button", { name: "外す", exact: true }).click();
-  await btn(page, DIALOG, "外す").click();
-  const d = page.getByRole("dialog", { name: "本人か確かめます" });
-  await expect(d.locator(".k-login-code-box")).toHaveCount(0);
-  await d.getByLabel("パスワード", { exact: true }).fill("correct-horse-battery-1");
+  const m = await mockApi(page, PW_2PK, { once: { regOptions: err(403, "STEP_UP_REQUIRED") } });
+  await openList(page, 1440, true);
+  await authenticator(page);
+  await addBtn(page).click();
+  await btn(page, DIALOG, "足す").click();
+  const d = checkDialog(page);
+  await expect(d).toContainText("パスキーを足す前に、本人か確かめます");
+  await d.getByLabel("パスワード", { exact: true }).fill(PW);
   await d.getByRole("button", { name: "確かめる" }).click();
-  await expect(row(page, "iPhone（Face ID）")).toHaveCount(0);
-  expect(m.stepUps).toEqual([{ password: "correct-horse-battery-1" }]);
+  await expect(pill(page, "指や顔で入る")).toHaveText("3 つ");
+  expect(m.stepUps.map((s) => s.body)).toEqual([{ password: PW }]);
+  expect(m.regOptions).toBe(2);
+  expect(m.regVerify).toHaveLength(1);
+  expect(m.regVerify[0]!.challenge).toBe("ctk-reg-2");
 });
 
-test("K318-UI-019 取り直しで違うパスワード：欄の下に E-AUTH-001 の文・小窓は閉じず、2 回目の外すは 0 回", async ({
+test("K318-UI-019 取り直しで違うパスワード・違う 6 けた（口が 401・STEP_UP_FAILED）：欄の下に口の文・小窓は閉じず、ログインへ移らない・2 回目の外すは 0 回", async ({
   page,
 }) => {
-  const m = await mockApi(page, PW_2PK, {
-    needStepUp: true,
-    once: { stepUp: err(401, "E-AUTH-001", msg("E-AUTH-001")) },
-  });
-  await openList(page);
-  await row(page, "iPhone（Face ID）").getByRole("button", { name: "外す", exact: true }).click();
-  await btn(page, DIALOG, "外す").click();
-  const d = page.getByRole("dialog", { name: "本人か確かめます" });
-  await d.getByLabel("パスワード", { exact: true }).fill("wrong-password-000");
-  await d.getByRole("button", { name: "確かめる" }).click();
-  await expect(d).toContainText(msg("E-AUTH-001"));
-  await expect(d).toHaveCount(1);
-  expect(m.deletes).toEqual(["pk2"]);
-});
-
-test("K318-UI-020 取り直しで違う 6 けた：E-AUTH-004 の文・小窓は閉じず、2 回目の外すは 0 回", async ({ page }) => {
+  const wrong = "パスワードかコードが違います";
   const m = await mockApi(page, PW_2FA_2PK, {
     needStepUp: true,
-    once: { stepUp: err(422, "E-AUTH-004", msg("E-AUTH-004")) },
+    once: { stepUp: err(401, "STEP_UP_FAILED", wrong) },
   });
   await openList(page);
-  await row(page, "iPhone（Face ID）").getByRole("button", { name: "外す", exact: true }).click();
-  await btn(page, DIALOG, "外す").click();
-  const d = page.getByRole("dialog", { name: "本人か確かめます" });
-  await d.getByLabel("パスワード", { exact: true }).fill("correct-horse-battery-1");
+  await startRemove(page);
+  const d = checkDialog(page);
+  await d.getByLabel("パスワード", { exact: true }).fill("wrong-password-000");
   await d.getByLabel("確認のコード 1 けた目").fill("000000");
   await d.getByRole("button", { name: "確かめる" }).click();
-  await expect(d).toContainText(msg("E-AUTH-004"));
+  await expect(d).toContainText(wrong);
   await expect(d).toHaveCount(1);
+  await expect(page).toHaveURL(/\/mfa-setup$/);
   expect(m.deletes).toEqual(["pk2"]);
+});
+
+test("K318-UI-020 名前を変える口が 422（欄 name）：欄の下に口の文・小窓は閉じない・書いた値は残る", async ({
+  page,
+}) => {
+  const bad = "名前に使えない字が入っています";
+  await mockApi(page, PASSKEY_USER, { once: { rename: fieldErr("name", bad) } });
+  await openList(page);
+  await row(page, "MacBook Pro（Touch ID）").getByRole("button", { name: "名前を変える" }).click();
+  const name = dialog(page).getByLabel("名前", { exact: true });
+  await name.fill("仕事の\u0007Mac");
+  await btn(page, DIALOG, "変える").click();
+  await expect(dialog(page)).toContainText(bad);
+  await expect(page.locator(DIALOG)).toHaveCount(1);
+  await expect(name).toHaveValue("仕事の\u0007Mac");
 });
 
 test("K318-UI-021 取り直しの「やめる」：小窓が閉じ、stepUp も 2 回目の外すも 0 回・一覧は 2 本のまま", async ({
@@ -662,9 +642,8 @@ test("K318-UI-021 取り直しの「やめる」：小窓が閉じ、stepUp も 
 }) => {
   const m = await mockApi(page, PW_2PK, { needStepUp: true });
   await openList(page);
-  await row(page, "iPhone（Face ID）").getByRole("button", { name: "外す", exact: true }).click();
-  await btn(page, DIALOG, "外す").click();
-  const d = page.getByRole("dialog", { name: "本人か確かめます" });
+  await startRemove(page);
+  const d = checkDialog(page);
   await d.getByRole("button", { name: "やめる" }).click();
   await expect(d).toHaveCount(0);
   await expect(row(page, "iPhone（Face ID）")).toHaveCount(1);
@@ -672,21 +651,22 @@ test("K318-UI-021 取り直しの「やめる」：小窓が閉じ、stepUp も 
   expect(m.deletes).toEqual(["pk2"]);
 });
 
-test("K318-UI-022 パスキーだけの人の取り直し：パスワードの欄が無く「パスキーで確かめる」・stepUp はパスキーの確かめを載せて 1 回・続けて外れる", async ({
+test("K318-UI-022 パスキーだけの人の取り直し：パスワードの欄が無く「パスキーで確かめる」→ 始めの口の challenge_token を頭で返し stepUp は { passkey } で 1 回・続けて外れる", async ({
   page,
 }) => {
   const m = await mockApi(page, PASSKEY_USER, { needStepUp: true });
   await openList(page, 1440, true);
-  await authenticator(page);
-  await row(page, "iPhone（Face ID）").getByRole("button", { name: "外す", exact: true }).click();
-  await btn(page, DIALOG, "外す").click();
-  const d = page.getByRole("dialog", { name: "本人か確かめます" });
+  await authenticator(page, { withCredential: true });
+  await startRemove(page);
+  const d = checkDialog(page);
   await expect(d.getByLabel("パスワード", { exact: true })).toHaveCount(0);
   await d.getByRole("button", { name: "パスキーで確かめる" }).click();
   await expect(row(page, "iPhone（Face ID）")).toHaveCount(0);
+  expect(m.authOptions).toBe(1);
   expect(m.stepUps).toHaveLength(1);
-  expect(Object.keys(m.stepUps[0]!)).not.toContain("password");
-  expect(Object.keys(m.stepUps[0]!)).toContain("passkey");
+  expect(Object.keys(m.stepUps[0]!.body)).toEqual(["passkey"]);
+  expect(m.stepUps[0]!.challenge).toBe("ctk-auth-1");
+  expect(m.deletes).toEqual(["pk2", "pk2"]);
 });
 
 test("K318-UI-023 ログインしていない：/mfa-setup と /mfa-setup?add=passkey はログインへ（問いを付けたまま）・口は 0 回", async ({
@@ -724,7 +704,8 @@ test("K318-UI-025 ?add=passkey&next=/tickets は開いた直後に足す小窓�
   page,
 }) => {
   await mockApi(page, PASSKEY_USER);
-  await authenticatorOnLoad(page);
+  await page.goto(localUrl("/login"));
+  await authenticator(page);
   await open(page, 1440, `/mfa-setup?add=passkey&next=${encodeURIComponent("/tickets")}`, true);
   await expect(dialog(page).locator(".k-dialog-title")).toHaveText("パスキーを足す");
   await btn(page, DIALOG, "足す").click();
@@ -735,18 +716,13 @@ test("K318-UI-025 ?add=passkey&next=/tickets は開いた直後に足す小窓�
   await expect(page).toHaveURL(/\/mfa-setup/);
   await expect(page.locator(`${SEC} h1`)).toHaveText("ログインと安全");
 });
-/** 開く前に仮の認証器を付ける（開いた直後に小窓が開く道のため） */
-async function authenticatorOnLoad(page: Page) {
-  await page.goto(localUrl("/login"));
-  await authenticator(page);
-}
 
-test("K318-UI-026 getMySecurity が 500：外枠と第 2 ナビは出たまま・本文に E-PAGE-003 と「もう一度」・押すと読み直して一覧", async ({
+test("K318-UI-026 getMySecurity が 500：外枠と第 2 ナビ（aside）は出たまま・本文に E-PAGE-003 と「もう一度」・押すと読み直して一覧", async ({
   page,
 }) => {
   const m = await mockApi(page, PASSKEY_USER, { once: { read: err(500, "E-PAGE-003") } });
   await open(page);
-  await expect(page.getByRole("navigation", { name: "自分の設定の中" })).toBeVisible();
+  await expect(page.locator(ME_SUB)).toBeVisible();
   await expect(page.locator(SEC)).toContainText(msg("E-PAGE-003"));
   await page.locator(SEC).getByRole("button", { name: "もう一度" }).click();
   await expect(page.locator(`${SEC} .k-sec-summary`)).toContainText("安全な状態です");
@@ -770,94 +746,136 @@ test("K318-UI-027 読み込みの 3 秒：2.9 秒では本文に文もまとめ�
   await expect(page.locator(`${SEC} [role="status"]`)).toContainText("読み込んでいます…");
 });
 
-for (const width of MOCK_WIDTHS) {
-  test(`K318-UI-028 モックと本番の本文（sec-passkey・sec-password・sec-password-2fa・幅 ${width}）：組の値が全部同じ`, async ({
-    page,
-  }) => {
-    for (const [id, sec] of [
-      ["sec-passkey", PASSKEY_USER],
-      ["sec-password", PASSWORD_ONLY],
-      ["sec-password-2fa", PASSWORD_2FA],
-    ] as const) {
-      await page.unrouteAll({ behavior: "ignoreErrors" });
-      await mockApi(page, sec);
-      // 行の字（作った日・最後に使った日）の書き方はモックが決め打ちの見本なので字は比べない（BODY_PAIRS の「行の字」は texts なし）
-      await sameAsMock(page, id, width, BODY_PAIRS, () => openList(page, width));
-    }
-  });
+// ---------------------------------------------------------------- モックと本番の突き合わせ（共通の道具 matchMock・決め 11）
+//   matchMock の役は入口の箱（AUTH_PAIRS）なので、外枠の中の本文と小窓の役を opts.pairs で渡す（K-316 に頼む・申し送り）。
+//   渡した役で比べたことを、返った行の役の名で確かめる（道具が pairs を読まないと、ここで赤になる）
+const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
+const TXT = ["font-size", "font-weight", "color", "line-height", "texts"];
+const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
+  name,
+  role: name,
+  canvas: sel,
+  app: sel,
+  props,
+});
+const SEC_PAIRS: FidelityPair[] = [
+  pair("sec-h1", `${SEC} h1`, ["x", "y", ...TXT]),
+  pair("sec-desc", `${SEC} .k-desc`, ["x", "y", ...TXT]),
+  pair("sec-summary", `${SEC} .k-sec-summary`, [...BOX, "texts"]),
+  pair("sec-card", `${SEC} .k-set-card`, BOX),
+  pair("sec-card-head", `${SEC} .k-set-card-head`, ["x", "y", ...TXT]),
+  pair("sec-row", `${SEC} .k-set-row`, [...BOX, "padding-top", "padding-left"]),
+  pair("sec-name", `${SEC} .k-set-name`, ["x", "y", ...TXT]),
+  pair("sec-detail", `${SEC} .k-set-detail`, ["x", "y", "font-size", "color"]),
+  pair("sec-pill", `${SEC} .k-set-pill`, [...BOX, "font-size", "color", "texts"]),
+  pair("sec-btn", `${SEC} .k-set-btn`, [...BOX, "font-size", "color", "opacity", "texts"]),
+  pair("me-sub", ME_SUB, ["width", "x", "y"]),
+];
+const DLG = ".k-dialog";
+const DIALOG_PAIRS: FidelityPair[] = [
+  pair("dlg", DLG, [...BOX, "padding-top"]),
+  pair("dlg-title", `${DLG} .k-dialog-title`, ["x", "y", ...TXT]),
+  pair("dlg-sub", `${DLG} .k-dialog-sub`, ["x", "y", "font-size", "color"]),
+  pair("dlg-desc", `${DLG} .k-dialog-desc`, ["x", "y", "font-size", "color"]),
+  pair("dlg-caution", `${DLG} .k-dialog-caution`, [...BOX, "color", "texts"]),
+  pair("dlg-label", `${DLG} label`, ["x", "y", ...TXT]),
+  pair("dlg-input", `${DLG} input:not(.k-login-code-box)`, [...BOX, "font-size"]),
+  pair("dlg-code-box", `${DLG} .k-login-code-box`, ["width", "height", "x", "y", "font-size"]),
+  pair("dlg-note-box", `${DLG} .k-auth-note-box`, [...BOX, "font-size", "texts"]),
+  pair("dlg-btn", `${DLG} .k-dialog-actions button`, [...BOX, "font-size", "color", "texts"]),
+];
+type PairsOptions = MatchOptions & { pairs: FidelityPair[] };
 
-  test(`K318-UI-029 モックと本番の小窓（sec-add・sec-add-dup・sec-rename・sec-remove・sec-remove-last・sec-stepup・幅 ${width}）：組の値が全部同じ`, async ({
-    browser,
-  }) => {
-    const pk1Only: Sec = { ...PASSKEY_USER, passkeys: [PK1], has_password: true };
-    const cases: [string, Sec, Partial<Mock>, (p: Page) => Promise<void>][] = [
-      [
-        "sec-add",
-        PASSKEY_USER,
-        {},
-        (p) => row(p, "指や顔で入る").getByRole("button", { name: "足す", exact: true }).click(),
-      ],
-      [
-        "sec-add-dup",
-        PASSKEY_USER,
-        { once: { verify: err(409, "E-AUTH-018", msg("E-AUTH-018")) } },
-        async (p) => {
-          await authenticator(p);
-          await row(p, "指や顔で入る").getByRole("button", { name: "足す", exact: true }).click();
-          await btn(p, DIALOG, "足す").click();
-          await expect(dialog(p)).toContainText(msg("E-AUTH-018"));
+/** 本番の画面をモックの状態にする（PASSKEY_USER の名前・2 本はモックと同じ） */
+const BODY_PROD: Record<string, Sec> = {
+  "sec-passkey": PASSKEY_USER,
+  "sec-password": PASSWORD_ONLY,
+  "sec-password-2fa": PASSWORD_2FA,
+};
+for (const [id, sec] of Object.entries(BODY_PROD)) {
+  for (const w of MATCH_WIDTHS) {
+    test(`K318-UI-028 ${id} 幅 ${w}：外枠の中の本文（見出し・まとめ・カード・行・札・ボタン・第 2 ナビ）の値がモックと同じ（共通の道具 matchMock・行の字は日付の見本なので字を比べない）`, async ({
+      browser,
+    }) => {
+      const opts: PairsOptions = { pairs: SEC_PAIRS };
+      const { rows, bad } = await matchMock(
+        browser,
+        id,
+        w,
+        async (page) => {
+          await mockApi(page, sec);
+          await openList(page, w);
         },
-      ],
-      [
-        "sec-rename",
-        PASSKEY_USER,
-        {},
-        (p) => row(p, "MacBook Pro（Touch ID）").getByRole("button", { name: "名前を変える" }).click(),
-      ],
-      [
-        "sec-remove",
-        PASSKEY_USER,
-        {},
-        (p) => row(p, "iPhone（Face ID）").getByRole("button", { name: "外す", exact: true }).click(),
-      ],
-      [
-        "sec-remove-last",
-        pk1Only,
-        {},
-        (p) => row(p, "MacBook Pro（Touch ID）").getByRole("button", { name: "外す", exact: true }).click(),
-      ],
-      [
-        "sec-stepup",
-        { ...PASSWORD_2FA, passkeys: [PK1, PK2] },
-        { needStepUp: true },
-        async (p) => {
-          await row(p, "iPhone（Face ID）").getByRole("button", { name: "外す", exact: true }).click();
-          await btn(p, DIALOG, "外す").click();
-          await expect(p.getByRole("dialog", { name: "本人か確かめます" })).toBeVisible();
-        },
-      ],
-    ];
-    for (const [id, sec, o, act] of cases) {
-      const p = await freshPage(browser);
-      await mockApi(p, sec, o);
-      // 名前の欄の既定の字・小窓の補足の理由の字は、モックの見本の字と比べない（題・注・ボタンの字は比べる）
-      const pairs = DIALOG_PAIRS.map((x) =>
-        x.name === "欄" || x.name === "補足" ? { ...x, props: x.props.filter((k) => k !== "texts") } : x,
+        opts,
       );
-      await sameAsMock(p, id, width, pairs, async () => {
-        await openList(p, width, id === "sec-add-dup");
-        await act(p);
-        await expect(p.locator(".k-dialog")).toBeVisible();
-      });
-      await p.context().close();
-    }
-  });
+      expect(new Set(rows.map((r) => r.part)), "本文の役で比べた").toContain("sec-h1");
+      expect(bad).toEqual([]);
+    });
+  }
+}
+
+const DIALOG_PROD: Record<string, { sec: Sec; o?: Partial<Mock>; local?: boolean; act: (p: Page) => Promise<void> }> = {
+  "sec-add": { sec: PASSKEY_USER, act: (p) => addBtn(p).click() },
+  "sec-add-dup": {
+    sec: PASSKEY_USER,
+    o: { once: { verify: err(409, "E-AUTH-018", msg("E-AUTH-018")) } },
+    local: true,
+    act: async (p) => {
+      await authenticator(p);
+      await addBtn(p).click();
+      await btn(p, DIALOG, "足す").click();
+      await expect(dialog(p)).toContainText(msg("E-AUTH-018"));
+    },
+  },
+  "sec-rename": {
+    sec: PASSKEY_USER,
+    act: (p) => row(p, "MacBook Pro（Touch ID）").getByRole("button", { name: "名前を変える" }).click(),
+  },
+  "sec-remove": {
+    sec: PASSKEY_USER,
+    act: (p) => row(p, "iPhone（Face ID）").getByRole("button", { name: "外す", exact: true }).click(),
+  },
+  "sec-remove-last": {
+    sec: { ...PASSWORD_ONLY, passkeys: [PK1] },
+    act: (p) => row(p, "MacBook Pro（Touch ID）").getByRole("button", { name: "外す", exact: true }).click(),
+  },
+  "sec-stepup": {
+    sec: PW_2FA_2PK,
+    o: { needStepUp: true },
+    act: async (p) => {
+      await startRemove(p);
+      await expect(checkDialog(p)).toBeVisible();
+    },
+  },
+};
+for (const [id, c] of Object.entries(DIALOG_PROD)) {
+  for (const w of MATCH_WIDTHS) {
+    test(`K318-UI-029 ${id} 幅 ${w}：小窓（箱・題・補足・注意・項目名・欄・6 けたの枠・注の箱・ボタン）の値がモックと同じ（共通の道具 matchMock・名前の欄の値と補足の理由の字は見本なので比べない）`, async ({
+      browser,
+    }) => {
+      const opts: PairsOptions = { pairs: DIALOG_PAIRS, blur: true, skip: ["dlg-sub:texts"] };
+      const { rows, bad } = await matchMock(
+        browser,
+        id,
+        w,
+        async (page) => {
+          await mockApi(page, c.sec, c.o);
+          await openList(page, w, c.local);
+          await c.act(page);
+          await expect(page.locator(DLG).last()).toBeVisible();
+        },
+        opts,
+      );
+      expect(new Set(rows.map((r) => r.part)), "小窓の役で比べた").toContain("dlg-title");
+      expect(bad).toEqual([]);
+    });
+  }
 }
 
 test("K318-UI-030 幅 320〜1440（一覧と、足す・取り直しの小窓）：横溢れ 0・h1 の 1 文字目が画面の中・小窓が画面の中", async ({
   page,
 }) => {
-  await mockApi(page, { ...PASSWORD_2FA, passkeys: [PK1, PK2] }, { needStepUp: true });
+  await mockApi(page, PW_2FA_2PK, { needStepUp: true });
   const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const inView = async () => {
     const b = await page.locator(".k-dialog").last().boundingBox();
@@ -876,13 +894,12 @@ test("K318-UI-030 幅 320〜1440（一覧と、足す・取り直しの小窓）
       return r.getBoundingClientRect().left;
     });
     expect(x, `幅 ${w} の h1 の 1 文字目`).toBeGreaterThanOrEqual(0);
-    await row(page, "指や顔で入る").getByRole("button", { name: "足す", exact: true }).click();
+    await addBtn(page).click();
     await inView();
     expect(await over(), `幅 ${w} の足す小窓の横溢れ`).toBe(0);
     await btn(page, DIALOG, "やめる").click();
-    await row(page, "iPhone（Face ID）").getByRole("button", { name: "外す", exact: true }).click();
-    await btn(page, DIALOG, "外す").click();
-    await expect(page.getByRole("dialog", { name: "本人か確かめます" })).toBeVisible();
+    await startRemove(page);
+    await expect(checkDialog(page)).toBeVisible();
     await inView();
     expect(await over(), `幅 ${w} の取り直しの小窓の横溢れ`).toBe(0);
   }

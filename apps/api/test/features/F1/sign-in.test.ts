@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { emailHash } from "@kaname/auth/signup";
 import {
   FEATURE_DIR,
   LOCKED_MESSAGE,
@@ -56,11 +57,14 @@ describe("K-301 パスワードで入る：アカウントの状態 × 入口 ×
     expect(await h.attempts(u.email), "成功したら app.login_attempts の行は消える").toBeUndefined();
   });
 
-  it("K301-API-002 2 段階あり × 正しいメールとパスワード：201・token=null・two_factor=true・pending（文字列）。まだセッションは作らない（認証側も sessions も増えない）。待ちの印の期限は 5 分", async () => {
+  it("K301-API-002 2 段階あり × 正しいメールとパスワード：201・token=null・two_factor=true・pending（文字列）。まだセッションは作らない（認証側も sessions も増えない）・新しい端末の知らせ（画面とメール）も成功の記録（login_succeeded）も出さない（6 けたの後に出す）。待ちの印の期限は 5 分", async () => {
     const u = await h.makeUser("tf", { twoFactor: true });
     const authBefore = await h.authSessions(u.userId);
     const liveBefore = await h.liveSessions(u.memberId);
-    const r = await h.signIn(u.email);
+    const noticesBefore = await newDeviceNotices(u.memberId);
+    const okBefore = (await securityEvents(u.memberId, "login_succeeded")).length;
+    const from = mails.length;
+    const r = await h.signIn(u.email, PW, { ua: UA_WIN });
     expect(r.status, await r.clone().text()).toBe(201);
     const d = (await h.json(r)).data!;
     expect(d["token"] ?? null).toBeNull();
@@ -68,7 +72,10 @@ describe("K-301 パスワードで入る：アカウントの状態 × 入口 ×
     expect(typeof d["pending"]).toBe("string");
     expect(String(d["pending"]).length).toBeGreaterThan(10);
     expect(await h.authSessions(u.userId)).toBe(authBefore);
-    expect(await h.liveSessions(u.memberId)).toBe(liveBefore);
+    expect(await h.liveSessions(u.memberId), "パスワードの段では sessions に写さない").toBe(liveBefore);
+    expect(await newDeviceNotices(u.memberId), "新しい端末の知らせは 6 けたの後").toBe(noticesBefore);
+    expect(mails.slice(from).filter((m) => m.to === u.email)).toHaveLength(0);
+    expect((await securityEvents(u.memberId, "login_succeeded")).length, "成功の記録は 6 けたの後").toBe(okBefore);
     const left = (
       await h.admin.query<{ s: number }>(
         `select extract(epoch from ("expiresAt" - now()))::float as s from kaname_auth.verification
@@ -119,19 +126,25 @@ describe("K-301 パスワードで入る：アカウントの状態 × 入口 ×
     expect(await h.authSessions(u.userId)).toBe(authBefore);
   });
 
-  it("K301-API-006 ロックの 15 分の境目（DB の now()）：直前（あと 2 秒）は 429、ちょうど（期限＝今）と直後は 201 で入れる", async () => {
+  it("K301-API-006 ロックの 15 分の境目（DB の now()）：直前（あと 2 秒）は 429、ちょうど（期限＝今・1 つの取引の中で app.login_locked_until が null＝入れる）、直後は 201 で入れる", async () => {
     const u = await h.makeUser("edge");
     await fiveWrong(u.email);
+    const hash = emailHash(u.email);
     const set = (sql: string) =>
-      h.admin.query(
-        `update app.login_attempts set locked_until = ${sql} where email_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`,
-        [u.email],
-      );
+      h.admin.query(`update app.login_attempts set locked_until = ${sql} where email_hash = $1`, [hash]);
     await set("now() + interval '2 seconds'");
     expect((await h.signIn(u.email)).status).toBe(429);
-    await set("now()");
-    expect((await h.signIn(u.email)).status).toBe(201);
-    await fiveWrong(u.email);
+    // ちょうど：同じ取引の中では now() が同じなので、期限＝今 を作って同じ時刻で判定する（要求を挟むと「直後」になる）
+    const c = await h.admin.connect();
+    try {
+      await c.query("begin");
+      await c.query("update app.login_attempts set locked_until = now() where email_hash = $1", [hash]);
+      const at = await c.query<{ u: Date | null }>("select app.login_locked_until($1) as u", [hash]);
+      expect(at.rows[0]!.u, "期限ちょうどはロックの外（locked_until > now() で判定）").toBeNull();
+      await c.query("rollback");
+    } finally {
+      c.release();
+    }
     await set("now() - interval '1 millisecond'");
     expect((await h.signIn(u.email)).status).toBe(201);
   });
@@ -227,6 +240,7 @@ describe("K-301 パスワードで入る：入力", () => {
 describe("K-301 パスワードで入る：会社の人・セッション・知らせ", () => {
   it("K301-API-014 会社の人が抜けた（members.deleted_at）× 正しいパスワード：403・E-AUTH-007（文は errors.json）。生きたセッションは残らず、その印でも入れない。違うパスワードなら E-AUTH-001 のまま（止めの有無を探らせない）", async () => {
     const u = await h.makeUser("left");
+    const before = await h.liveSessions(u.memberId); // 準備のセッションは閉じてある（決め 7）
     await h.admin.query("update members set deleted_at = now() where id = $1", [u.memberId]);
     const wrong = await h.signIn(u.email, "wrong-password-0000");
     expect(wrong.status).toBe(401);
@@ -237,7 +251,7 @@ describe("K-301 パスワードで入る：会社の人・セッション・知�
     expect(j["code"]).toBe("E-AUTH-007");
     expect(j["message"]).toBe(msg("E-AUTH-007"));
     expect(j["data"], "ログインの印を渡さない").toBeUndefined();
-    expect(await h.liveSessions(u.memberId)).toBe(0);
+    expect(await h.liveSessions(u.memberId), "ログインの要求で生きたセッションが増えない").toBe(before);
   });
 
   it("K301-API-015 2 つのタブで同時にログイン：201 が 2 つ・セッションは 2 つ（どちらの印でも入れる）", async () => {
@@ -291,7 +305,7 @@ describe("K-301 パスワードで入る：会社の人・セッション・知�
     expect(logs).toMatch(/送れなかった/);
   });
 
-  it("K301-API-019 セッションを写す所（app.open_session の sessions への書き込み）で失敗：500・E-PAGE-003。認証側のセッションも残さない（半分だけ入った状態を作らない）", async () => {
+  it("K301-API-019 セッションを写す所（app.open_session の sessions への書き込み）で失敗：500・E-PAGE-003。認証側のセッションも残さない（半分だけ入った状態を作らない）・パスワードの失敗に数えない", async () => {
     const u = await h.makeUser("halfopen");
     const authBefore = await h.authSessions(u.userId);
     const liveBefore = await h.liveSessions(u.memberId);
@@ -315,6 +329,7 @@ describe("K-301 パスワードで入る：会社の人・セッション・知�
     expect(j["message"]).toBe(msg("E-PAGE-003"));
     expect(await h.authSessions(u.userId), "認証側のセッションも消す").toBe(authBefore);
     expect(await h.liveSessions(u.memberId)).toBe(liveBefore);
+    expect(await h.attempts(u.email), "パスワードは合っていたので、失敗の数に入れない").toBeUndefined();
   });
 });
 

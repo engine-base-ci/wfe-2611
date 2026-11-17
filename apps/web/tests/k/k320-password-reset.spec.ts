@@ -180,18 +180,25 @@ test("K320-UI-006 口が 429（retry_after_sec 37）：ask のまま E-LIM-005 �
   await expect(emailField(page)).toHaveValue(EMAIL);
 });
 
-test("K320-UI-007 口が 500・網が切れる：ask のまま E-PAGE-003 の文。入れたメールは残る", async ({ page }) => {
+test("K320-UI-007 1 回目は網が切れる・2 回目は口が 500（遅らせる）：どちらも ask のまま E-PAGE-003 の文。2 回目は待つ間に文が消え、答えの後にまた出る。入れたメールは残る", async ({
+  page,
+}) => {
   const m = await mockApi(page);
   m.on.forgot = (n) =>
-    n === 1 ? { status: 500, body: { error: "internal", code: "E-PAGE-003" } } : { status: 0, body: null, abort: true };
+    n === 1
+      ? { status: 0, body: null, abort: true }
+      : { status: 500, body: { error: "internal", code: "E-PAGE-003" }, delayMs: 1500 };
   await openAsk(page);
-  for (let i = 0; i < 2; i++) {
-    await emailField(page).fill(EMAIL);
-    await sendBtn(page).click();
-    await expect(root(page)).toContainText(msg("E-PAGE-003"));
-    await expect(root(page)).toHaveAttribute("data-state", "n");
-    await expect(emailField(page)).toHaveValue(EMAIL);
-  }
+  await emailField(page).fill(EMAIL);
+  await sendBtn(page).click();
+  await expect(root(page)).toContainText(msg("E-PAGE-003"));
+  await expect(root(page)).toHaveAttribute("data-state", "n");
+  await expect(emailField(page)).toHaveValue(EMAIL);
+  await sendBtn(page).click();
+  await expect(root(page).getByText(msg("E-PAGE-003"))).toHaveCount(0);
+  await expect(root(page)).toContainText(msg("E-PAGE-003"));
+  await expect(root(page)).toHaveAttribute("data-state", "n");
+  await expect(emailField(page)).toHaveValue(EMAIL);
   expect(m.forgots).toHaveLength(2);
 });
 
@@ -342,15 +349,15 @@ test("K320-UI-017 口が 422・E-VAL-011（漏れたパスワード）：new の
   await expect(root(page)).toHaveAttribute("data-state", "p");
 });
 
-test("K320-UI-018 口が 500・網が切れる：new のまま E-PAGE-003 の文。もう一度押すと同じ手がかりで口に 2 回目", async ({
+test("K320-UI-018 1 回目は網が切れる・2 回目は口が 500（遅らせる）・3 回目は 201：1・2 回目は new のまま E-PAGE-003 の文（2 回目は待つ間に消えてまた出る）。3 回目で done。3 回とも同じ手がかり", async ({
   page,
 }) => {
   const m = await mockApi(page);
   m.on.reset = (n) =>
     n === 1
-      ? { status: 500, body: { error: "internal", code: "E-PAGE-003" } }
+      ? { status: 0, body: null, abort: true }
       : n === 2
-        ? { status: 0, body: null, abort: true }
+        ? { status: 500, body: { error: "internal", code: "E-PAGE-003" }, delayMs: 1500 }
         : { status: 201, body: { data: { reset: true } } };
   await openNew(page);
   await fillNew(page, NEW_PW);
@@ -358,8 +365,9 @@ test("K320-UI-018 口が 500・網が切れる：new のまま E-PAGE-003 の文
   await expect(root(page)).toContainText(msg("E-PAGE-003"));
   await expect(root(page)).toHaveAttribute("data-state", "p");
   await saveBtn(page).click();
-  await expect.poll(() => m.resets.length).toBe(2);
+  await expect(root(page).getByText(msg("E-PAGE-003"))).toHaveCount(0);
   await expect(root(page)).toContainText(msg("E-PAGE-003"));
+  expect(m.resets).toHaveLength(2);
   await saveBtn(page).click();
   await expect(root(page)).toHaveAttribute("data-state", "done");
   expect(m.resets.map((b) => b["token"])).toEqual([TOKEN, TOKEN, TOKEN]);
@@ -417,13 +425,17 @@ test("K320-UI-022 部品の口を呼ばない：網に /api/auth/request-passwor
   expect(m.urls.some((u) => u.includes("/api/v1/auth/password/reset"))).toBe(true);
 });
 
-test("K320-UI-023 部品の道を閉じた（本物の口）：POST /api/auth/request-password-reset・/api/auth/reset-password・GET /api/auth/reset-password/x は 404", async () => {
-  expect(
-    (await api("/api/auth/request-password-reset", { email: "k320-closed@example.com", redirectTo: "/password-reset" }))
-      .status,
-  ).toBe(404);
-  expect((await api("/api/auth/reset-password", { newPassword: NEW_PW, token: "x" })).status).toBe(404);
-  expect((await api("/api/auth/reset-password/x")).status).toBe(404);
+test("K320-UI-023 部品の道を閉じた（本物の口）：request-password-reset・reset-password（末尾の / つきも）・reset-password/ で始まる道が全部 404", async () => {
+  const body = { email: "k320-closed@example.com", redirectTo: "/password-reset", newPassword: NEW_PW, token: "x" };
+  for (const path of [
+    "/api/auth/request-password-reset",
+    "/api/auth/request-password-reset/",
+    "/api/auth/reset-password",
+    "/api/auth/reset-password/",
+  ])
+    expect((await api(path, body)).status, `POST ${path}`).toBe(404);
+  for (const path of ["/api/auth/reset-password/x", "/api/auth/reset-password/x/y"])
+    expect((await api(path)).status, `GET ${path}`).toBe(404);
 });
 
 // ---- モックの写しと本番の写し（共通の道具 stage2-match.ts の matchMock・写しは test-results/stage2-match/ に残る） ----

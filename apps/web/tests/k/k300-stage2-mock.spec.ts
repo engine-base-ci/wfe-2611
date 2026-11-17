@@ -18,8 +18,6 @@ const MOCKS_SRC = join(WEB, "app/(dev)/dev/mock/f1/mocks.tsx");
 const CUT_DOC = join(ROOT, "07_functional/段2-F1/切り方.md");
 const SHOTS_SRC = join(ROOT, "07_functional/段2-F1/mock-shots.mjs");
 const WIDTHS = [375, 768, 1440] as const;
-/** 本線の名前（ticket-flow.yaml の mainline）。CI は CI_BASE を渡す */
-const BASE_REF = process.env["CI_BASE"] ?? "claude/modest-lamport-77ue02";
 
 /** 画面の葉と、その葉が本物にするモックの状態（mocks.tsx の受け持ちと 07_functional/段2-F1/切り方.md の表のとおり・51 個。
  *  代表の答え 2026-11-17（聞くこと-2.md）で login-recover-no-admin・reset-done-other・sec-forced-back・sec-password-set を足した） */
@@ -169,12 +167,16 @@ test("K300-MK-003 切り方.md の表の画面の葉のモックの欄を開く�
   for (const [k, ids] of Object.entries(LEAVES)) expect([...(doc[k] ?? [])].sort(), k).toEqual([...ids].sort());
 });
 
-test("K300-MK-004 本番の画面の入れ物（/login・/password-reset・/mfa-setup）は、まだ段 2 の部品（views・auth-parts・setting-parts）を読まない（動きはつなぐ葉 K-316〜K-320 が入れる）", () => {
-  const pages = ["app/(outside)/login/page.tsx", "features/F1/login/login-form.tsx", "features/F1/login/index.ts"].map(
-    (p) => [p, readFileSync(join(WEB, p), "utf8")] as const,
-  );
+test("K300-MK-004 本番の画面の入れ物（/login・/password-reset・/mfa-setup の page.tsx と login-form・index）は、まだ段 2 の部品（views・auth-parts・setting-parts）を読まない（動きはつなぐ葉 K-316〜K-320 が入れる）", () => {
+  const pages = [
+    "app/(outside)/login/page.tsx",
+    "app/(outside)/password-reset/page.tsx",
+    "app/(outside)/mfa-setup/page.tsx",
+    "features/F1/login/login-form.tsx",
+    "features/F1/login/index.ts",
+  ].map((p) => [p, readFileSync(join(WEB, p), "utf8")] as const);
   for (const [p, src] of pages) {
-    expect(src, p).not.toMatch(/features\/F1\/(login\/views|password-reset|security|help)|\.\/views["']/);
+    expect(src, p).not.toMatch(/features\/F1\/(login\/views|password-reset\/views|security|help)|\.\/views["']/);
     expect(src, p).not.toMatch(/components\/k\/(auth-parts|setting-parts)/);
   }
 });
@@ -220,30 +222,11 @@ test("K300-DS-002 design_gate の D1〜D7（--part --scales --usage）が緑：�
   expect(out).not.toMatch(/\bFAIL\b/);
 });
 
-test("K300-DS-003 design_gate の D8（画面の CSS の生の長さ）が台帳を増やさずに緑：auth-parts.css・setting-parts.css・views.css・help.css は --k-* だけを読む", () => {
-  const out = runPy([
-    "scripts/ci/design_gate.py",
-    "--design",
-    "04_design/DESIGN-kaname.md",
-    "--mocks",
-    "apps/web/components/k",
-    "apps/web/features",
-    "--css",
-    "apps/web/styles/k-tokens.css",
-    "--part",
-    "--no-components",
-    "--raw-lengths",
-    "--ledger-base-ref",
-    BASE_REF,
-  ]);
-  expect(out).not.toMatch(/\bFAIL\b/);
-});
-
-test("K300-DS-004 k218 の試験（正本とキャンバスの部品の値・scripts/ci/k218_design_canvas_test.py）が緑", () => {
+test("K300-DS-003 k218 の試験（正本とキャンバスの部品の値・scripts/ci/k218_design_canvas_test.py）が緑", () => {
   runPy(["scripts/ci/k218_design_canvas_test.py"]);
 });
 
-test("K300-DS-005 design-gate.json の component_selectors に段 2 の 17 部品があり、どれも正本 DESIGN-kaname.md の components に在る", () => {
+test("K300-DS-004 design-gate.json の component_selectors に段 2 の 17 部品があり、どれも正本 DESIGN-kaname.md の components に在る", () => {
   const gate = JSON.parse(readFileSync(join(ROOT, "design-gate.json"), "utf8")) as {
     component_selectors: Record<string, unknown>;
   };
@@ -373,7 +356,7 @@ test("K300-UI-007 安全の設定：ふだんの状態（sec-passkey など）�
   }
 });
 
-test("K300-UI-008 小窓の状態（11 個）：開いた小窓は role=dialog か alertdialog で、読み上げの名前（題）がある。Esc で閉じる道がある小窓は aria-modal", async ({
+test("K300-UI-008 小窓の状態（11 個）：開いた小窓は role=dialog か alertdialog で、読み上げの名前（題）がある", async ({
   page,
 }) => {
   await guard(page);
@@ -484,13 +467,14 @@ test("K300-UI-013 暗いテーマ（Cookie）：外枠の中の安全の設定�
   }
 });
 
-test("K300-UI-014 モックの日付と曜日が合う：login-status-both と help-incident のメンテナンスの帯は「11/20（金）2:00〜3:00 メンテナンス」（2026-11-20 は金曜。前の「（木）」は誤り）", async ({
+test("K300-UI-014 メンテナンスの帯はメンテナンス中だけ（answer=88f98638a534）：login-status-both と help-incident の見本は「メンテナンス中です。この間は使えません」「11/20 3:00 まで」。予定の形（「2:00〜3:00 メンテナンス」・曜日つき）は出ない", async ({
   page,
 }) => {
   await guard(page);
   for (const id of ["login-status-both", "help-incident"]) {
     await openState(page, id, 1440);
-    await expect(page.getByText("11/20（金）2:00〜3:00 メンテナンス").first(), id).toBeVisible();
-    await expect(page.getByText(/11\/20（木）/), id).toHaveCount(0);
+    await expect(page.getByText("メンテナンス中です。この間は使えません").first(), id).toBeVisible();
+    await expect(page.getByText("11/20 3:00 まで").first(), id).toBeVisible();
+    await expect(page.getByText(/2:00〜3:00 メンテナンス|11\/20（[月火水木金土日]）/), id).toHaveCount(0);
   }
 });

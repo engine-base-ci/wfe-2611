@@ -2,7 +2,7 @@
 //   正の絵：モック /dev/mock/f1/<状態>（login-n・e・lock・wait・m・m-error・backup・code-lock・tf-expired・suspended-member・suspended-ws）。
 //   画面は features/F1/login/views.tsx の LoginMain・LoginCode・LoginBlocked で組み、契約の口だけを呼ぶ：
 //     signInWithPassword（POST /api/v1/auth/sign-in）・verifySignInCode（POST /api/v1/auth/two-factor/verify）。前の道すじ /api/auth-ext/* は呼ばない。
-//   口の答えの形（K-301・K-302 が契約に書く）：成功 { data: { token, two_factor, two_factor_cookie } }・失敗 { code, message, remaining?, retry_after_sec? }。
+//   口の答えの形（K-301・K-302 が契約に書く）：成功 { data: { token, two_factor, pending } }（待ちの印の名前は pending・精査の後の決め 2）・失敗 { code, message, remaining?, retry_after_sec? }。
 //   口は網の手前で差し替える（口の振る舞いは K-301〜K-303 の口の試験が本物の DB で持つ）。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。
 //   パスキー・スマホの QR・端末をなくした は K-317 がつなぐ。それまでは今のまま出すがグレーで押せない（D-145.9・K221-UI-004／005／008／020 が見る）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -47,8 +47,8 @@ const ok = (twoFactor: boolean): Reply => ({
   status: 201,
   body: {
     data: twoFactor
-      ? { token: null, two_factor: true, two_factor_cookie: "tf-k316" }
-      : { token: "tok-k316", two_factor: false, two_factor_cookie: null },
+      ? { token: null, two_factor: true, pending: "tf-k316" }
+      : { token: "tok-k316", two_factor: false, pending: null },
   },
 });
 
@@ -121,7 +121,7 @@ test("K316-UI-001 正しい組で「次へ」：契約の口 POST /api/v1/auth/s
   expect(await token(page)).toBe("tok-k316");
 });
 
-test("K316-UI-002 2 段階を付けた人：答えが two_factor なら確認のコード（form の data-state m・h1「確認のコード」・6 つの枠）へ。6 つそろうと POST /api/v1/auth/two-factor/verify に { two_factor_cookie, code } が 1 回届き、trust_device は送らない（D-128.60）。行き先へ移る", async ({
+test("K316-UI-002 2 段階を付けた人：答えが two_factor なら確認のコード（form の data-state m・h1「確認のコード」・6 つの枠）へ。6 つそろうと POST /api/v1/auth/two-factor/verify に { pending, code } が 1 回届き、trust_device は送らない（D-128.60）。行き先へ移る", async ({
   page,
 }) => {
   const m = await mockAuth(page, { twoFactor: true });
@@ -132,12 +132,12 @@ test("K316-UI-002 2 段階を付けた人：答えが two_factor なら確認の
   await typeCode(page, "482913");
   await page.waitForURL((u) => u.pathname === NEXT);
   expect(m.verifies).toHaveLength(1);
-  expect(m.verifies[0]).toEqual({ two_factor_cookie: "tf-k316", code: "482913" });
+  expect(m.verifies[0]).toEqual({ pending: "tf-k316", code: "482913" });
   expect(m.old).toEqual([]);
   expect(await token(page)).toBe("tok-k316");
 });
 
-test("K316-UI-003 バックアップコード：「認証アプリが使えない」→ 欄に入れて「入る」で { two_factor_cookie, backup_code } が 1 回届く（全角は半角に・前後の空白は落とす）。trust_device は送らない", async ({
+test("K316-UI-003 バックアップコード：「認証アプリが使えない」→ 欄に入れて「入る」で { pending, backup_code } が 1 回届く（全角は半角に・前後の空白は落とす）。trust_device は送らない", async ({
   page,
 }) => {
   const m = await mockAuth(page, { twoFactor: true });
@@ -148,7 +148,7 @@ test("K316-UI-003 バックアップコード：「認証アプリが使えな�
   await page.getByLabel("バックアップコード").fill(" ７KQM-2XPA ");
   await enter(page).click();
   await page.waitForURL((u) => u.pathname === NEXT);
-  expect(m.verifies).toEqual([{ two_factor_cookie: "tf-k316", backup_code: "7KQM-2XPA" }]);
+  expect(m.verifies).toEqual([{ pending: "tf-k316", backup_code: "7KQM-2XPA" }]);
 });
 
 test("K316-UI-004 違うパスワード（401・E-AUTH-001）：口の文（あと 4 回で 15 分ロックします）が箱の中の role=alert に出て、form は data-state e・2 つの欄は aria-invalid。ログインの印は無く、画面はログインのまま。入れ直して押すと口はもう 1 回呼ばれる", async ({
@@ -195,7 +195,7 @@ test("K316-UI-006 送りすぎ（429・回数の守り・retry_after_sec 42）�
 }) => {
   await page.clock.install({ time: new Date("2026-11-20T00:00:00Z") });
   const m = await mockAuth(page);
-  m.on.signIn = () => fail(429, "E-RATE-001", "回数の上限です", { retry_after_sec: 42 });
+  m.on.signIn = () => fail(429, "RATE_LIMITED", "回数の上限です", { retry_after_sec: 42 });
   await open(page);
   await signIn(page);
   await expect(alertBox(page)).toHaveText("続けて押されました。42 秒たってから、もう一度押してください");
@@ -361,10 +361,10 @@ test("K316-UI-017 秘密を出さない：入って移るまでの間、ブラ�
   expect(page.url()).not.toContain(PASSWORD);
 });
 
-test("K316-UI-018 使えない物は K-317 まで今のまま：「パスキーで入る」「スマホで QR を読み取る」「端末をなくした」を押しても口は呼ばれず（POST 0 回）、画面は変わらない", async ({
+test("K316-UI-018 使えない物は K-317 まで今のまま：ログインの画面の「パスキーで入る」「スマホで QR を読み取る」「端末をなくした」と、確認のコードの画面の「端末をなくした」（認証アプリが使えないの下）を押しても口は呼ばれず（POST は 6 けたへ進む sign-in の 1 回だけ）、画面は変わらない", async ({
   page,
 }) => {
-  await mockAuth(page);
+  await mockAuth(page, { twoFactor: true });
   const posts: string[] = [];
   page.on("request", (r) => {
     if (r.method() === "POST" && /\/api\//.test(r.url())) posts.push(new URL(r.url()).pathname);
@@ -376,6 +376,12 @@ test("K316-UI-018 使えない物は K-317 まで今のまま：「パスキー�
     await expect(page.locator(`${BOX} h1`), name).toHaveText("ログイン");
   }
   expect(posts).toEqual([]);
+  await toCode(page);
+  const lost = page.locator(`${BOX} .k-login-alt-col`).getByText("端末をなくした", { exact: true });
+  await expect(lost).toBeVisible();
+  await lost.click({ force: true });
+  await expect(page.locator(`${BOX} h1`)).toHaveText("確認のコード");
+  expect(posts).toEqual([SIGN_IN]);
 });
 
 test("K316-UI-019 部品の世代：login-form.tsx は views の LoginMain・LoginCode・LoginBlocked で組み、口は call の signInWithPassword・verifySignInCode だけ。lib/auth/ext の signIn・verifyTwoFactor と trust_device を使わない", () => {
@@ -428,6 +434,49 @@ test("K316-UI-020 幅 320・375・768・1024・1440：ロック・止め・確�
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
+test("K316-UI-022 前の道すじを消した（精査の後の決め 3）：本物の口に POST /api/auth-ext/sign-in と /api/auth-ext/two-factor/verify を送ると 404。契約の口 /api/v1/auth/sign-in は在る（空の体で 422・E-VAL-008）", async ({
+  request,
+}) => {
+  const api = process.env["API_BASE"] ?? "http://127.0.0.1:3011";
+  for (const p of ["/api/auth-ext/sign-in", "/api/auth-ext/two-factor/verify"]) {
+    const r = await request.post(`${api}${p}`, { data: { email: EMAIL, password: PASSWORD } });
+    expect(r.status(), p).toBe(404);
+  }
+  const c = await request.post(`${api}${SIGN_IN}`, { data: {} });
+  expect(c.status()).toBe(422);
+  expect(((await c.json()) as { code?: string }).code).toBe("E-VAL-008");
+});
+
+test("K316-UI-023 「パスワードを忘れた」でメールを再設定へ引き継ぐ（K-320 の頼み）：メールの欄に入っていれば sessionStorage の kaname.reset-email に前後の空白を落として置き、/password-reset へ移る（URL にメールが無い）。欄が空なら置かない", async ({
+  page,
+}) => {
+  await mockAuth(page);
+  // 再設定の画面（K-320）は読んだら消すので、置いた瞬間の値を写しに取って見る（写しは localStorage の k316-reset-email-copy）
+  await page.addInitScript(() => {
+    const orig = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (this: Storage, k: string, v: string) {
+      if (this === window.sessionStorage && k === "kaname.reset-email")
+        orig.call(window.localStorage, "k316-reset-email-copy", v);
+      return orig.call(this, k, v);
+    };
+  });
+  await open(page);
+  await mail(page).fill(`  ${EMAIL} `);
+  await page.locator(BOX).getByRole("link", { name: "パスワードを忘れた" }).click();
+  await page.waitForURL((u) => u.pathname === "/password-reset");
+  expect(page.url()).not.toContain(encodeURIComponent(EMAIL));
+  expect(page.url()).not.toContain(EMAIL);
+  expect(await page.evaluate(() => window.localStorage.getItem("k316-reset-email-copy"))).toBe(EMAIL);
+  await page.evaluate(() => {
+    window.localStorage.removeItem("k316-reset-email-copy");
+    window.sessionStorage.removeItem("kaname.reset-email");
+  });
+  await open(page);
+  await page.locator(BOX).getByRole("link", { name: "パスワードを忘れた" }).click();
+  await page.waitForURL((u) => u.pathname === "/password-reset");
+  expect(await page.evaluate(() => window.localStorage.getItem("k316-reset-email-copy"))).toBeNull();
+});
+
 // ---- モックの写しと本番の写しを同じ幅で比べる（正の絵＝モック /dev/mock/f1/<状態>） ----
 //   パスキー・QR・端末をなくした は K-317 までグレー（モックは使える形）なので、その薄さだけは比べない（primary:opacity）
 type Drive = (page: Page) => Promise<void>;
@@ -471,7 +520,7 @@ const STATES: [string, Drive, string[]][] = [
       await page.clock.install({ time: new Date("2026-11-20T00:00:00Z") });
       await page.clock.pauseAt(new Date("2026-11-20T00:00:01Z"));
       const m = await mockAuth(page);
-      m.on.signIn = () => fail(429, "E-RATE-001", "回数の上限です", { retry_after_sec: 42 });
+      m.on.signIn = () => fail(429, "RATE_LIMITED", "回数の上限です", { retry_after_sec: 42 });
       await open(page, page.viewportSize()!.width);
       await signIn(page);
     },

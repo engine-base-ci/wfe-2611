@@ -349,6 +349,7 @@ describe("K-308 DB：入り方を数える関数と『付けるまで進めな�
       "app.login_methods(text)",
       "app.mark_session_mfa(text)",
       "app.settle_mfa_pending(text)",
+      "app.session_mfa_pending(uuid)",
       "app.revoke_sessions_for_auth_user_except(text, text, text)",
     ]) {
       const r = await admin.query<{ app: boolean; acl: string | null }>(

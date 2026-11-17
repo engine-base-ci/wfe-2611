@@ -1,57 +1,39 @@
 // K-304「パスキーで入る」の単体の試験（部品の口 /api/auth/passkey/*・本物の DB）。
 // テストの名前の頭の行 ID（K304-API-…・K304-DOC-…）は 11_tickets/K-304.md の表のマスに 1 対 1 で結ぶ。
-// テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。間違っていると思ったら、作る人に戻す。
+// テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。間違っていると思ったら、作る人に戻す。実装の前に流して赤を確かめない（D-128.143）。
 //
-// 組み立ては本番と同じ bootApi。パスキーの認証器は持たないので、この試験の中で仮の認証器を作る（@simplewebauthn が確かめる形の応答）:
+// 土台は K-301 の login.harness.ts（本番と同じ bootApi・確定した本人 makeUser）。登録のときにできたセッションは土台の準備が閉じる
+//   （段 2 の精査の後の決め 7）。それでも数の確かめは「前と後の差」で比べる。土台の makeUser は本人に「試験の鍵」（使えない仮のパスキー・K-321）を
+//   1 つ置くので、この試験は自分の置いた鍵だけを名前で見る。
+//
+// パスキーの認証器は持たないので、この試験の中で仮の認証器を作る（@simplewebauthn が確かめる形の応答）:
 //   ・鍵：node:crypto の P-256（ES256）。公開鍵は COSE（CBOR）にして、部品の表 kaname_auth.passkey に直に置く
-//     （部品の verify-registration が書く形：publicKey は COSE の鍵の base64・credentialID は base64url・counter は数）。
-//     付ける画面と口は K-309。この試験は「付いているパスキーで入る」だけを見る
+//     （部品 1.7.15 の verify-registration が書く形：publicKey は COSE の鍵の base64・credentialID は base64url・counter は数）。付ける口は K-309
 //   ・応答：authenticatorData（rpID の sha256・フラグ UP+UV・署名の回数）・clientDataJSON（webauthn.get・challenge・origin）・
 //     署名（authenticatorData ‖ sha256(clientDataJSON) を秘密鍵で ES256・DER）
 //
-// 試験が決める形（K-304 が作る）:
-//   rpID は WEB_BASE_URL の host、origin は WEB_BASE_URL の origin（画面の origin）
-//   チャレンジは Cookie で受け渡さない（画面は別の origin・Bearer だけ・D-051.2）。
-//     POST /api/auth/passkey/generate-authenticate-options の答えの JSON に challenge_token（部品が Cookie に入れる値）を足し、
-//     POST /api/auth/passkey/verify-authentication は頭 x-passkey-challenge でそれを受ける
+// 試験が決める形（K-304 が決める本体・精査の後の決め 5。K-309・K-317・K-318 が同じ形で使う）:
+//   rpID は WEB_BASE_URL の host、origin は WEB_BASE_URL の origin（画面の origin）。trustedOrigins に画面の origin を入れる
+//   チャレンジを作る口は GET（部品 1.7.15 の形）。Cookie で受け渡さない（画面は別の origin・Bearer だけ・D-051.2）:
+//     GET /api/auth/passkey/generate-authenticate-options の答えの JSON に challenge_token（部品が Set-Cookie に入れる署名つきの値そのまま）を足す
+//     POST /api/auth/passkey/verify-authentication は頭 x-passkey-challenge でそれを受け、部品のチャレンジの Cookie に入れて渡す
+//     CORS の allowHeaders に x-passkey-challenge を足す（画面から別の origin で送れるように）
 //   入れたら、セッションの印は答えの頭 set-auth-token（bearer の部品）。セッションは public.sessions に写る（今の hook のまま）
-//   止められた人・会社は K-303 の止め（session.create.before）が断る：403 と errors.json の id（人の止め・会社の止めは文で目録から引く・E-AUTH-007）
+//   止められた人・会社は K-303 の止め（session.create.before）が断る：403 と errors.json の id（E-AUTH-011・012・007・決め 1）
 //   部品の口のうち、Kaname の決まり（最後の入り方・本人確認の取り直し）を通らない道（delete-passkey・update-passkey・list-user-passkeys）は 404
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import {
-  createHash,
-  createHmac,
-  generateKeyPairSync,
-  randomBytes,
-  randomUUID,
-  sign,
-  type KeyObject,
-} from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign, type KeyObject } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { migrate } from "@kaname/db/migrate";
-import { migrateAuth } from "@kaname/auth/migrate";
 import { createAuth } from "@kaname/auth";
-import { emailHash, signUp } from "@kaname/auth/signup";
-import { enableTotp, signIn, verifyTotp } from "@kaname/auth/two_factor";
-import { createPool } from "@kaname/db/pool";
-import type { Config } from "@kaname/config";
-import type { MailLike } from "@kaname/notify";
-import { CATALOG } from "@kaname/errors";
-import { bootApi, type BootOptions } from "../../../src/server.js";
+import { emailHash } from "@kaname/auth/signup";
+import { createApp } from "../../../src/app.js";
+import { mails, setupLogin, type User } from "./login.harness.js";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const ROOT = join(HERE, "..", "..", "..", "..", "..");
-const DB_PKG = join(ROOT, "packages", "db");
-const ADMIN = process.env["DATABASE_URL"]!;
-const APP_URL = ADMIN.replace(/\/\/[^@]*@/, "//kaname_app:kaname_app@");
-const AUTH_URL = ADMIN.replace(/\/\/[^@]*@/, "//kaname_auth:kaname_auth@");
-const OPS_EMAIL = "ops-k304@example.com";
-const RUN = `k304-${Date.now().toString(36)}`;
-const PW = "correct-horse-battery-1";
-const WEB = "http://localhost:3123"; // 画面の origin（WEB_BASE_URL）
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
+const WEB = "http://127.0.0.1:3123"; // 土台（login.harness.ts）の config.webBaseUrl。画面の origin
 const RP_ID = new URL(WEB).hostname;
 const UA_A =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140 Safari/537.36";
@@ -60,84 +42,16 @@ const OPTIONS = "/api/auth/passkey/generate-authenticate-options";
 const VERIFY = "/api/auth/passkey/verify-authentication";
 const CHALLENGE_FIELD = "challenge_token";
 const CHALLENGE_HEADER = "x-passkey-challenge";
-const MSG_MEMBER = "このアカウントは、いま止められています。ワークスペースの管理者に聞いてください"; // K-303 が足す（D-128.141）
-const MSG_WORKSPACE =
-  "このワークスペースは、いま止められています。データは残っています。管理者か運営に連絡してください";
-/** 目録に、その文の E-AUTH がちょうど 1 件あり、その番号を返す（番号は取り込む順で決まるので文で引く） */
-const codeOf = (message: string): string => {
-  const hits = Object.values(CATALOG).filter((e) => e.message === message && /^E-AUTH-\d{3}$/.test(e.id));
-  expect(
-    hits.map((e) => e.id),
-    `errors.json に「${message}」の E-AUTH が 1 件`,
-  ).toHaveLength(1);
-  return hits[0]!.id;
-};
 
-type Seams = BootOptions & { mail: MailLike; outboundFetch: typeof fetch };
-const mails: { to: string; subject: string }[] = [];
-const fakeMail: MailLike = {
-  send: async (m) => {
-    mails.push({ to: m.to, subject: m.subject });
-    return { error: null };
-  },
-};
-const fakeFetch: typeof fetch = async (input) => {
-  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-  throw new Error(`K-304 は外に出ない: ${url}`);
-};
-const config = {
-  env: "test",
-  databaseUrl: APP_URL,
-  authDatabaseUrl: AUTH_URL,
-  authSecret: "test-secret-0123456789-abcdefghijklmnop",
-  baseUrl: "http://127.0.0.1:3001",
-  webBaseUrl: WEB,
-  webOrigins: [],
-  storage: {
-    endpoint: "http://127.0.0.1:9000",
-    region: "ap-northeast-1",
-    bucket: "kaname-dev",
-    accessKeyId: "minioadmin",
-    secretAccessKey: "minioadmin",
-    forcePathStyle: true,
-  },
-  secretsMasterKey: Buffer.alloc(32, 7).toString("base64"),
-  resendApiKey: null,
-  mailFrom: "Kaname <noreply@example.com>",
-  opsEmail: OPS_EMAIL,
-  mailReplyTo: OPS_EMAIL,
-  operator: { service: "Kaname", company: "試験", representative: "試験", email: OPS_EMAIL, phone: "", address: null },
-  mailSuppressPrefix: "",
-  bridgeReleaseBase: "",
-  bridgeReleaseDir: "",
-  infisical: null,
-  listenDatabaseUrl: null,
-  port: 0,
-} as Config;
+const h = setupLogin("k304");
+const KEY_NAME = `${h.run}-鍵`;
 
-let app: Awaited<ReturnType<typeof bootApi>>;
-let admin: pg.Pool;
-let authFixture: ReturnType<typeof createAuth>;
-let fixturePool: pg.Pool;
-let opsTenant = "";
-let ipSeq = 0;
-const nextIp = () => `198.18.4.${(ipSeq = (ipSeq % 250) + 1)}`;
-const email = (tag: string) => `${RUN}-${tag}@example.com`;
 const b64u = (b: Buffer) => b.toString("base64url");
 const sha256 = (b: Buffer | string) => createHash("sha256").update(b).digest();
-const req = (path: string, body: unknown, headers: Record<string, string> = {}, method = "POST") =>
-  app.app.request(`http://localhost${path}`, {
-    method,
-    headers: {
-      "content-type": "application/json",
-      "x-forwarded-for": nextIp(),
-      "user-agent": UA_A,
-      origin: WEB,
-      ...headers,
-    },
-    ...(method === "GET" ? {} : { body: JSON.stringify(body) }),
+const call = (method: "GET" | "POST", path: string, body: unknown, headers: Record<string, string> = {}) =>
+  h.req(method, path, method === "GET" ? undefined : body, {
+    headers: { "user-agent": UA_A, origin: WEB, ...headers },
   });
-const json = async (r: Response) => (await r.json()) as Record<string, unknown>;
 
 // ---- 仮の認証器（P-256・ES256） ----
 interface Authenticator {
@@ -158,13 +72,16 @@ const makeAuthenticator = (): Authenticator => {
   ]);
   return { credentialId: randomBytes(32), privateKey, cose };
 };
-/** 付いているパスキーを部品の表に置く（付ける口は K-309） */
-const storePasskey = async (userId: string, a: Authenticator, counter = 0) =>
-  admin.query(
+/** 付いているパスキーを部品の表に置く（付ける口は K-309）。置いた行の id を返す */
+const storePasskey = async (userId: string, a: Authenticator, counter = 0) => {
+  const id = randomUUID();
+  await h.admin.query(
     `insert into kaname_auth.passkey (id, name, "publicKey", "userId", "credentialID", counter, "deviceType", "backedUp", transports, "createdAt")
      values ($1, $2, $3, $4, $5, $6, 'singleDevice', false, 'internal', now())`,
-    [randomUUID(), `${RUN}-鍵`, a.cose.toString("base64"), userId, b64u(a.credentialId), counter],
+    [id, KEY_NAME, a.cose.toString("base64"), userId, b64u(a.credentialId), counter],
   );
+  return id;
+};
 interface Assert {
   rpId?: string;
   origin?: string;
@@ -195,346 +112,247 @@ const assertion = (a: Authenticator, userId: string, o: Assert) => {
     authenticatorAttachment: "platform",
   };
 };
-/** 入る前の 1 歩：チャレンジをもらう */
+/** 入る前の 1 歩：チャレンジをもらう（GET） */
 const options = async (ua = UA_A) => {
-  const r = await req(OPTIONS, {}, { "user-agent": ua });
+  const r = await call("GET", OPTIONS, undefined, { "user-agent": ua });
   expect(r.status, await r.clone().text()).toBe(200);
-  const j = await json(r);
+  const j = (await h.json(r)) as Record<string, unknown>;
   expect(typeof j["challenge"], "チャレンジがある").toBe("string");
   expect(typeof j[CHALLENGE_FIELD], `答えの JSON に ${CHALLENGE_FIELD}`).toBe("string");
   return { challenge: String(j["challenge"]), token: String(j[CHALLENGE_FIELD]), raw: j };
 };
 /** 応答を送る */
 const verify = (body: unknown, token: string | null, ua = UA_A) =>
-  req(VERIFY, { response: body }, { "user-agent": ua, ...(token === null ? {} : { [CHALLENGE_HEADER]: token }) });
+  call(
+    "POST",
+    VERIFY,
+    { response: body },
+    { "user-agent": ua, ...(token === null ? {} : { [CHALLENGE_HEADER]: token }) },
+  );
 /** 通しで入る（チャレンジ → 応答 → 送る） */
-const passkeyLogin = async (p: Person, a: Authenticator, extra: Partial<Assert> = {}, ua = UA_A) => {
+const passkeyLogin = async (u: User, a: Authenticator, extra: Partial<Assert> = {}, ua = UA_A) => {
   const o = await options(ua);
-  return verify(assertion(a, p.userId, { challenge: o.challenge, ...extra }), o.token, ua);
+  return verify(assertion(a, u.userId, { challenge: o.challenge, ...extra }), o.token, ua);
 };
 const tokenOf = (r: Response) => r.headers.get("set-auth-token");
-
-interface Person {
-  email: string;
-  userId: string;
-  memberId: string;
-  tenantId: string;
-}
-const person = async (tag: string): Promise<Person> => {
-  const e = email(tag);
-  const r = await signUp(authFixture.auth, {
-    email: e,
-    password: PW,
-    name: "パスキー の人",
-    companyName: `${RUN}-社-${tag}`,
-  });
-  const m = (
-    await admin.query<{ id: string; tenant_id: string }>("select id, tenant_id from members where auth_user_id = $1", [
-      r.userId,
-    ])
-  ).rows[0]!;
-  await admin.query("update sessions set revoked_at = now() where member_id = $1 and revoked_at is null", [m.id]);
-  await admin.query(
-    `insert into terms_consents (tenant_id, member_id, auth_user_id, terms_version_id, agreed_at)
-       select $1, $2, $3, t.id, now() from app.current_terms() t where t.kind in ('terms', 'privacy')`,
-    [m.tenant_id, m.id, r.userId],
-  );
-  return { email: e, userId: r.userId, memberId: m.id, tenantId: m.tenant_id };
-};
-const appSessions = async (p: Person) =>
-  (
-    await admin.query<{ terms_pending: boolean; kind_id: string }>(
-      "select terms_pending, kind_id from sessions where member_id = $1 and revoked_at is null",
-      [p.memberId],
-    )
-  ).rows;
-const authSessionCount = async (p: Person) =>
-  Number(
-    (await admin.query<{ n: string }>('select count(*) as n from kaname_auth.session where "userId" = $1', [p.userId]))
-      .rows[0]!.n,
-  );
-/** 入れなかった：2xx でなく、セッションの印も無く、セッションも増えない */
-const expectNoEntry = async (r: Response, p: Person) => {
+const counts = async (u: User) => ({ auth: await h.authSessions(u.userId), app: await h.liveSessions(u.memberId) });
+/** 入れなかった：4xx で、セッションの印も無く、セッションが増えない */
+const expectNoEntry = async (r: Response, u: User, before: { auth: number; app: number }) => {
   const text = await r.clone().text();
   expect(r.status, text).toBeGreaterThanOrEqual(400);
+  expect(r.status, text).toBeLessThan(500);
   expect(tokenOf(r), "セッションの印を返さない").toBeNull();
-  expect(await authSessionCount(p)).toBe(0);
+  expect(await counts(u)).toEqual(before);
   return text;
 };
-
-beforeAll(async () => {
-  await migrate(ADMIN, DB_PKG);
-  await migrateAuth(ADMIN);
-  admin = new pg.Pool({ connectionString: ADMIN, max: 3 });
-  opsTenant = (await admin.query<{ id: string }>("select app.ops_tenant_id() as id")).rows[0]!.id;
-  const seams: Seams = { bucketExists: async () => true, mail: fakeMail, outboundFetch: fakeFetch };
-  app = await bootApi(config, seams);
-  fixturePool = createPool({ databaseUrl: APP_URL, max: 2 });
-  authFixture = createAuth({
-    authDatabaseUrl: AUTH_URL,
-    appPool: fixturePool,
-    secret: config.authSecret,
-    baseURL: config.baseUrl,
-  });
-}, 60_000);
-
-afterAll(async () => {
-  await admin?.query("update terms_versions set deleted_at = now() where version like $1 and deleted_at is null", [
-    `${RUN}-%`,
-  ]);
-  await app?.close();
-  await authFixture?.pool.end();
-  await fixturePool?.end();
-  await admin?.end();
-});
+/** 本人と、その人の仮の鍵 */
+const userWithKey = async (tag: string, counter = 0) => {
+  const u = await h.makeUser(tag);
+  const a = makeAuthenticator();
+  const keyId = await storePasskey(u.userId, a, counter);
+  return { u, a, keyId, before: await counts(u) };
+};
 
 describe("K-304 パスキーで入る：ふつうの道", () => {
-  it("K304-API-001 チャレンジをもらう（ログインしていない）：200。rpId は画面の host、チャレンジと challenge_token が JSON にあり、誰のパスキーかを聞かない（allowCredentials は空）", async () => {
+  it("K304-API-001 チャレンジをもらう（GET・ログインしていない）：200。rpId は画面の host、チャレンジと challenge_token が JSON にあり、誰のパスキーかを聞かない（allowCredentials は空）", async () => {
     const o = await options();
     expect(o.raw["rpId"]).toBe(RP_ID);
     expect((o.raw["allowCredentials"] as unknown[] | undefined) ?? []).toEqual([]);
   });
 
-  it("K304-API-002 パスキーがこの PC にある × 入る：200 とセッションの印。業務側の sessions に画面のセッションが 1 つ写る", async () => {
-    const p = await person("ok");
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
-    const r = await passkeyLogin(p, a);
+  it("K304-API-002 パスキーがこの PC にある × 入る：200 とセッションの印。認証側と業務側の画面のセッションが 1 つずつ増える", async () => {
+    const { u, a, before } = await userWithKey("ok");
+    const r = await passkeyLogin(u, a);
     expect(r.status, await r.clone().text()).toBe(200);
     expect(tokenOf(r)).toBeTruthy();
-    expect((await appSessions(p)).map((s) => s.kind_id)).toEqual(["web"]);
+    expect(await counts(u)).toEqual({ auth: before.auth + 1, app: before.app + 1 });
   });
 
   it("K304-API-003 入った印で契約の口を呼べる（Bearer）：GET /api/v1/me が 200", async () => {
-    const p = await person("bearer");
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
-    const t = tokenOf(await passkeyLogin(p, a))!;
-    const me = await app.app.request("http://localhost/api/v1/me", {
-      headers: { authorization: `Bearer ${t}`, "x-forwarded-for": nextIp(), "user-agent": UA_A },
+    const { u, a } = await userWithKey("bearer");
+    const t = tokenOf(await passkeyLogin(u, a))!;
+    const me = await h.req("GET", "/api/v1/me", undefined, {
+      headers: { authorization: `Bearer ${t}`, "user-agent": UA_A },
     });
     expect(me.status, await me.clone().text()).toBe(200);
   });
 
   it("K304-API-004 2 段階認証を付けた人 × パスキーで入る：6 けたを聞かずにセッションができる（D-128.60・パスキーそれ自体が 2 段階）", async () => {
-    const p = await person("2fa");
-    const si = await signIn(authFixture.auth, p.email, PW, UA_A);
-    const h = new Headers({ authorization: `Bearer ${si.token}`, "user-agent": UA_A });
-    const { totpURI } = await enableTotp(authFixture.auth, h, PW);
-    await verifyTotp(authFixture.auth, h, totp(new URL(totpURI).searchParams.get("secret")!));
-    await admin.query("update sessions set revoked_at = now() where member_id = $1", [p.memberId]);
-    await admin.query('delete from kaname_auth.session where "userId" = $1', [p.userId]);
+    const u = await h.makeUser("2fa", { twoFactor: true });
     const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
-    const r = await passkeyLogin(p, a);
+    await storePasskey(u.userId, a);
+    const r = await passkeyLogin(u, a);
     expect(r.status, await r.clone().text()).toBe(200);
-    expect((await json(r.clone()))["twoFactorRedirect"]).toBeFalsy();
+    expect(((await h.json(r.clone())) as Record<string, unknown>)["twoFactorRedirect"]).toBeFalsy();
     expect(tokenOf(r)).toBeTruthy();
   });
 
   it("K304-API-005 パスワードのロック中（login_attempts.locked_until が未来）× パスキーで入る：入れる（パスキーはパスワードのロックの外）", async () => {
-    const p = await person("locked");
-    await admin.query(
+    const { u, a } = await userWithKey("locked");
+    await h.admin.query(
       "insert into app.login_attempts (email_hash, fails, first_failed_at, locked_until) values ($1, 5, now(), now() + interval '15 minutes') on conflict (email_hash) do update set locked_until = now() + interval '15 minutes'",
-      [emailHash(p.email)],
+      [emailHash(u.email)],
     );
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
-    expect((await passkeyLogin(p, a)).status).toBe(200);
+    expect((await passkeyLogin(u, a)).status).toBe(200);
   });
 
   it("K304-API-006 別の端末（スマホで入った・新しいブラウザ）で初めて入る：画面の知らせ（security.new_device）が 1 つとメールが 1 通。同じ端末で 2 回目は知らせない", async () => {
-    const p = await person("newdev");
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
+    const { u, a } = await userWithKey("newdev");
     const count = async () =>
       Number(
         (
-          await admin.query<{ n: string }>(
+          await h.admin.query<{ n: string }>(
             "select count(*) as n from notifications where member_id = $1 and event_kind_id = 'security.new_device'",
-            [p.memberId],
+            [u.memberId],
           )
         ).rows[0]!.n,
       );
     const before = await count();
-    mails.length = 0;
-    expect((await passkeyLogin(p, a, { counter: 1 }, UA_B)).status).toBe(200);
+    const sent = mails.filter((m) => m.to === u.email).length;
+    expect((await passkeyLogin(u, a, { counter: 1 }, UA_B)).status).toBe(200);
     expect(await count()).toBe(before + 1);
-    expect(mails.filter((m) => m.to === p.email)).toHaveLength(1);
-    expect((await passkeyLogin(p, a, { counter: 2 }, UA_B)).status).toBe(200);
+    expect(mails.filter((m) => m.to === u.email)).toHaveLength(sent + 1);
+    expect((await passkeyLogin(u, a, { counter: 2 }, UA_B)).status).toBe(200);
     expect(await count()).toBe(before + 1);
   });
 
-  it("K304-API-007 規約の新しい版が出ている × パスキーで入る：そのセッションに同意し直しの印が立つ（パスワードと同じ hook・K-53）", async () => {
-    const p = await person("terms");
-    const ins = (kind: string) =>
-      admin.query(
-        "insert into terms_versions (tenant_id, kind, version, url, published_at) values ($1, $2, $3, $4, now())",
-        [opsTenant, kind, `${RUN}-v2-${kind}`, `https://kaname.example/${kind}/${RUN}`],
-      );
-    await ins("terms");
-    await ins("privacy");
-    try {
-      const a = makeAuthenticator();
-      await storePasskey(p.userId, a);
-      expect((await passkeyLogin(p, a)).status).toBe(200);
-      expect((await appSessions(p)).map((s) => s.terms_pending)).toEqual([true]);
-    } finally {
-      await admin.query("update terms_versions set deleted_at = now() where version like $1", [`${RUN}-v2-%`]);
-    }
+  it("K304-API-007 規約の新しい版が出ている（同意を消す）× パスキーで入る：そのセッションに同意し直しの印が立つ（パスワードと同じ hook・K-53）", async () => {
+    const { u, a } = await userWithKey("terms");
+    await h.admin.query("delete from terms_consents where member_id = $1", [u.memberId]);
+    const r = await passkeyLogin(u, a);
+    expect(r.status).toBe(200);
+    const s = await h.admin.query<{ terms_pending: boolean }>(
+      `select s.terms_pending from sessions s join kaname_auth.session a on a.id = s.auth_session_id where a.token = $1`,
+      [tokenOf(r)],
+    );
+    expect(s.rows.map((x) => x.terms_pending)).toEqual([true]);
   });
 });
 
 describe("K-304 パスキーで入る：止め（K-303 の 1 か所）", () => {
-  it("K304-API-008 人が止められた × パスキーで入る：403・人の止め（K-303 のエラー）。セッションを作らない", async () => {
-    const p = await person("suspended");
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
-    await admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [p.memberId]);
-    const r = await passkeyLogin(p, a);
-    await expectNoEntry(r, p);
+  it("K304-API-008 人が止められた × パスキーで入る：403・E-AUTH-011。セッションは増えない", async () => {
+    const { u, a, before } = await userWithKey("suspended");
+    await h.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [u.memberId]);
+    const r = await passkeyLogin(u, a);
+    await expectNoEntry(r, u, before);
     expect(r.status).toBe(403);
-    expect((await json(r))["code"]).toBe(codeOf(MSG_MEMBER));
+    expect(((await h.json(r)) as Record<string, unknown>)["code"]).toBe("E-AUTH-011");
   });
 
-  it("K304-API-009 会社が止められた × パスキーで入る：403・会社の止め（K-303 のエラー）。セッションを作らない", async () => {
-    const p = await person("ws");
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
-    await admin.query(
+  it("K304-API-009 会社が止められた × パスキーで入る：403・E-AUTH-012。セッションは増えない", async () => {
+    const { u, a, before } = await userWithKey("ws");
+    await h.admin.query(
       "insert into subscriptions (tenant_id, status_id, started_at, suspended_at) values ($1, 'active', now(), now())",
-      [p.tenantId],
+      [u.tenantId],
     );
-    const r = await passkeyLogin(p, a);
-    await expectNoEntry(r, p);
+    const r = await passkeyLogin(u, a);
+    await expectNoEntry(r, u, before);
     expect(r.status).toBe(403);
-    expect((await json(r))["code"]).toBe(codeOf(MSG_WORKSPACE));
+    expect(((await h.json(r)) as Record<string, unknown>)["code"]).toBe("E-AUTH-012");
   });
 
-  it("K304-API-010 会社から抜けた × パスキーで入る：403・E-AUTH-007。セッションを作らない", async () => {
-    const p = await person("left");
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
-    await admin.query("update members set deleted_at = now() where id = $1", [p.memberId]);
-    const r = await passkeyLogin(p, a);
-    await expectNoEntry(r, p);
+  it("K304-API-010 会社から抜けた × パスキーで入る：403・E-AUTH-007。セッションは増えない", async () => {
+    const { u, a, before } = await userWithKey("left");
+    await h.admin.query("update members set deleted_at = now() where id = $1", [u.memberId]);
+    const r = await passkeyLogin(u, a);
+    await expectNoEntry(r, u, before);
     expect(r.status).toBe(403);
-    expect((await json(r))["code"]).toBe("E-AUTH-007");
+    expect(((await h.json(r)) as Record<string, unknown>)["code"]).toBe("E-AUTH-007");
   });
 });
 
 describe("K-304 パスキーで入る：通さない応答", () => {
-  it("K304-API-011 パスキーが無い（どこにも置いていない鍵の応答）：4xx でセッションを作らない。答えにメール・名前・人の id を出さない", async () => {
-    const p = await person("nokey");
-    const text = await expectNoEntry(await passkeyLogin(p, makeAuthenticator()), p);
-    for (const s of [p.email, p.userId, "パスキー の人"]) expect(text).not.toContain(s);
+  it("K304-API-011 パスキーが無い（どこにも置いていない鍵の応答）：4xx でセッションは増えない。答えにメール・人の id を出さない", async () => {
+    const u = await h.makeUser("nokey");
+    const before = await counts(u);
+    const text = await expectNoEntry(await passkeyLogin(u, makeAuthenticator()), u, before);
+    for (const s of [u.email, u.userId]) expect(text).not.toContain(s);
   });
 
-  it("K304-API-012 別の鍵で署名した応答（盗んだ credential id だけを使う）：4xx でセッションを作らない", async () => {
-    const p = await person("badsig");
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
-    await expectNoEntry(await passkeyLogin(p, a, { key: makeAuthenticator().privateKey }), p);
+  it("K304-API-012 別の鍵で署名した応答（盗んだ credential id だけを使う）：4xx でセッションは増えない", async () => {
+    const { u, a, before } = await userWithKey("badsig");
+    await expectNoEntry(await passkeyLogin(u, a, { key: makeAuthenticator().privateKey }), u, before);
   });
 
-  it("K304-API-013 署名の回数が戻っている（保存 10・応答 5・写されたパスキーの疑い）：4xx で入れず、security_events に passkey_counter_rollback を 1 行", async () => {
-    const p = await person("rollback");
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a, 10);
-    await expectNoEntry(await passkeyLogin(p, a, { counter: 5 }), p);
-    const ev = await admin.query(
-      "select 1 from security_events where tenant_id = $1 and kind_id = 'passkey_counter_rollback'",
-      [p.tenantId],
+  it("K304-API-013 署名の回数が戻っている・同じ（保存 10 に応答 5・応答 10・写されたパスキーの疑い）：どちらも 4xx で入れず、security_events に passkey_counter_rollback が 1 行ずつ", async () => {
+    const { u, a, before } = await userWithKey("rollback", 10);
+    await expectNoEntry(await passkeyLogin(u, a, { counter: 5 }), u, before);
+    await expectNoEntry(await passkeyLogin(u, a, { counter: 10 }), u, before);
+    const ev = await h.admin.query(
+      "select detail from security_events where tenant_id = $1 and kind_id = 'passkey_counter_rollback'",
+      [u.tenantId],
     );
-    expect(ev.rowCount).toBe(1);
+    expect(ev.rowCount).toBe(2);
+    expect(JSON.stringify(ev.rows)).not.toContain(b64u(a.credentialId));
   });
 
-  it("K304-API-014 別のサイトの origin で作った応答：4xx でセッションを作らない", async () => {
-    const p = await person("origin");
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
-    await expectNoEntry(await passkeyLogin(p, a, { origin: "https://evil.example" }), p);
+  it("K304-API-014 別のサイトの origin で作った応答（clientDataJSON の origin）：4xx でセッションは増えない", async () => {
+    const { u, a, before } = await userWithKey("origin");
+    await expectNoEntry(await passkeyLogin(u, a, { origin: "https://evil.example" }), u, before);
   });
 
-  it("K304-API-015 別の rpID（別のサイトの鍵）で作った応答：4xx でセッションを作らない", async () => {
-    const p = await person("rpid");
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
-    await expectNoEntry(await passkeyLogin(p, a, { rpId: "evil.example" }), p);
+  it("K304-API-015 別の rpID（別のサイトの鍵）で作った応答：4xx でセッションは増えない", async () => {
+    const { u, a, before } = await userWithKey("rpid");
+    await expectNoEntry(await passkeyLogin(u, a, { rpId: "evil.example" }), u, before);
   });
 
   it("K304-API-016 同じ応答を 2 回送る（使い回し）：1 回目だけ入れる。チャレンジは 1 回で使い終わる", async () => {
-    const p = await person("replay");
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
+    const { u, a, before } = await userWithKey("replay");
     const o = await options();
-    const body = assertion(a, p.userId, { challenge: o.challenge });
+    const body = assertion(a, u.userId, { challenge: o.challenge });
     expect((await verify(body, o.token)).status).toBe(200);
     const second = await verify(body, o.token);
     expect(second.status).toBeGreaterThanOrEqual(400);
-    expect(await authSessionCount(p)).toBe(1);
+    expect(await h.authSessions(u.userId)).toBe(before.auth + 1);
   });
 
-  it("K304-API-017 challenge_token を付けない・別のチャレンジの token を付ける：4xx でセッションを作らない", async () => {
-    const p = await person("notoken");
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
+  it("K304-API-017 challenge_token を付けない・別のチャレンジの token を付ける：4xx でセッションは増えない", async () => {
+    const { u, a, before } = await userWithKey("notoken");
     const o = await options();
-    await expectNoEntry(await verify(assertion(a, p.userId, { challenge: o.challenge }), null), p);
+    await expectNoEntry(await verify(assertion(a, u.userId, { challenge: o.challenge }), null), u, before);
     const other = await options();
-    await expectNoEntry(await verify(assertion(a, p.userId, { challenge: o.challenge }), other.token), p);
+    await expectNoEntry(await verify(assertion(a, u.userId, { challenge: o.challenge }), other.token), u, before);
   });
 
-  it("K304-API-018 チャレンジの期限が切れた（部品の verification の expires_at を過去へ）：4xx でセッションを作らない", async () => {
-    const p = await person("expired");
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
+  it("K304-API-018 チャレンジの期限が切れた（部品の verification の expiresAt を過去へ）：4xx でセッションは増えない", async () => {
+    const { u, a, before } = await userWithKey("expired");
     const o = await options();
-    await admin.query(
+    await h.admin.query(
       `update kaname_auth.verification set "expiresAt" = now() - interval '1 second' where value like '%' || $1 || '%'`,
       [o.challenge],
     );
-    await expectNoEntry(await verify(assertion(a, p.userId, { challenge: o.challenge }), o.token), p);
+    await expectNoEntry(await verify(assertion(a, u.userId, { challenge: o.challenge }), o.token), u, before);
   });
 });
 
-describe("K-304 閉じた道・正本・関門", () => {
-  it("K304-API-019 部品の口のうち Kaname の決まりを通らない道（delete-passkey・update-passkey・list-user-passkeys）：ログイン中でも 404。パスキーは消えない・変わらない", async () => {
-    const p = await person("closed");
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
-    const t = tokenOf(await passkeyLogin(p, a))!;
+describe("K-304 閉じた道・設定・正本・関門", () => {
+  it("K304-API-019 部品の口のうち Kaname の決まりを通らない道（delete-passkey・update-passkey・list-user-passkeys）：本人の本物のパスキーの id でも 404。行は残り、名前も変わらない", async () => {
+    const { u, a, keyId } = await userWithKey("closed");
+    const t = tokenOf(await passkeyLogin(u, a))!;
     const auth = { authorization: `Bearer ${t}` };
-    expect((await req("/api/auth/passkey/delete-passkey", { id: "x" }, auth)).status).toBe(404);
-    expect((await req("/api/auth/passkey/update-passkey", { id: "x", name: "y" }, auth)).status).toBe(404);
-    expect((await req("/api/auth/passkey/list-user-passkeys", undefined, auth, "GET")).status).toBe(404);
-    const left = await admin.query('select name from kaname_auth.passkey where "userId" = $1', [p.userId]);
-    expect(left.rows.map((x: { name: string }) => x.name)).toEqual([`${RUN}-鍵`]);
+    expect((await call("POST", "/api/auth/passkey/delete-passkey", { id: keyId }, auth)).status).toBe(404);
+    expect(
+      (await call("POST", "/api/auth/passkey/update-passkey", { id: keyId, name: "変えた名前" }, auth)).status,
+    ).toBe(404);
+    expect((await call("GET", "/api/auth/passkey/list-user-passkeys", undefined, auth)).status).toBe(404);
+    const left = await h.admin.query<{ name: string }>("select name from kaname_auth.passkey where id = $1", [keyId]);
+    expect(left.rows.map((x) => x.name)).toEqual([KEY_NAME]);
   });
 
   it("K304-API-020 ログ：credential id・チャレンジ・challenge_token・セッションの印・メールが出ない", async () => {
-    const p = await person("log");
-    const a = makeAuthenticator();
-    await storePasskey(p.userId, a);
-    const out: string[] = [];
-    const spies = (["log", "info", "warn", "error", "debug"] as const).map((k) =>
-      vi.spyOn(console, k).mockImplementation((...x: unknown[]) => void out.push(x.map(String).join(" "))),
-    );
-    const run = async () => {
+    const { u, a } = await userWithKey("log");
+    const seen: string[] = [];
+    const log = await h.captureLogs(async () => {
       const o = await options();
-      const t = tokenOf(await verify(assertion(a, p.userId, { challenge: o.challenge }), o.token));
-      return [o.challenge, o.token, t ?? "-none-"];
-    };
-    const secrets = await run().finally(() => {
-      for (const s of spies) s.mockRestore();
+      const t = tokenOf(await verify(assertion(a, u.userId, { challenge: o.challenge }), o.token));
+      seen.push(o.challenge, o.token, t ?? "-none-");
     });
-    const all = out.join("\n");
-    for (const s of [b64u(a.credentialId), ...secrets, p.email]) expect(all).not.toContain(s);
+    for (const s of [b64u(a.credentialId), ...seen, u.email]) expect(log).not.toContain(s);
   });
 
   it("K304-API-021 部品の表：migrateAuth が kaname_auth.passkey を作る（publicKey・userId・credentialID・counter・deviceType・backedUp・transports・createdAt・aaguid・name）", async () => {
     const cols = (
-      await admin.query<{ c: string }>(
+      await h.admin.query<{ c: string }>(
         "select column_name as c from information_schema.columns where table_schema = 'kaname_auth' and table_name = 'passkey'",
       )
     ).rows.map((x) => x.c);
@@ -561,25 +379,43 @@ describe("K-304 閉じた道・正本・関門", () => {
     expect(pkg.dependencies["@better-auth/passkey"]).toBe("1.7.15");
   });
 
+  it("K304-API-023 origin の確かめ：createAuth に画面の URL を渡すと、trustedOrigins に画面の origin が入る（Cookie つきの verify を本番で断らない）。origin の確かめを切らない", async () => {
+    const appPool = new pg.Pool({ connectionString: process.env["DATABASE_URL"]!, max: 1 });
+    const made = createAuth({
+      authDatabaseUrl: process.env["DATABASE_URL"]!,
+      appPool,
+      secret: "test-secret-0123456789-abcdefghijklmnop",
+      baseURL: "http://127.0.0.1:3001",
+      webBaseURL: "https://app.kaname.example",
+    });
+    try {
+      const o = made.auth.options as { trustedOrigins?: unknown; advanced?: { disableOriginCheck?: boolean } };
+      expect(Array.isArray(o.trustedOrigins) ? o.trustedOrigins : []).toContain("https://app.kaname.example");
+      expect(o.advanced?.disableOriginCheck).not.toBe(true);
+    } finally {
+      await made.pool.end();
+      await appPool.end();
+    }
+  });
+
+  it("K304-API-024 CORS：画面の origin からの頭の事前の確かめ（OPTIONS）で、x-passkey-challenge が許される頭に入る", async () => {
+    const app = createApp({ version: "test", corsOrigin: WEB });
+    const r = await app.request(`http://localhost${VERIFY}`, {
+      method: "OPTIONS",
+      headers: {
+        origin: WEB,
+        "access-control-request-method": "POST",
+        "access-control-request-headers": `content-type,${CHALLENGE_HEADER}`,
+      },
+    });
+    expect(r.status).toBeLessThan(300);
+    expect((r.headers.get("access-control-allow-headers") ?? "").toLowerCase()).toContain(CHALLENGE_HEADER);
+    expect(r.headers.get("access-control-allow-origin")).toBe(WEB);
+  });
+
   it("K304-DOC-001 キャンバスの AuthQR：Kaname が QR を描かない（ブラウザが QR を出す・answer=fe708d209427 の 2）。QR の絵（viewBox 0 0 21 21）が無く、「ブラウザ」の説明がある", () => {
     const html = readFileSync(join(ROOT, "04_design", "canvas", "AuthQR.dc.html"), "utf8");
     expect(html).not.toContain('viewBox="0 0 21 21"');
     expect(html).toContain("ブラウザ");
   });
 });
-
-/** TOTP（RFC 6238）。認証アプリの代わり（terms.test.ts と同じ作り） */
-function totp(secretBase32: string, at = Date.now()): string {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let bits = "";
-  for (const ch of secretBase32.toUpperCase().replace(/[^A-Z2-7]/g, ""))
-    bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
-  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30000)));
-  const h = createHmac("sha1", key).update(counter).digest();
-  const off = h[h.length - 1]! & 0xf;
-  const code =
-    ((h[off]! & 0x7f) << 24) | ((h[off + 1]! & 0xff) << 16) | ((h[off + 2]! & 0xff) << 8) | (h[off + 3]! & 0xff);
-  return String(code % 1_000_000).padStart(6, "0");
-}

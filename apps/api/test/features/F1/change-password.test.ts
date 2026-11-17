@@ -459,6 +459,45 @@ describe("K-312 パスワードを決める（パスワードの無い人・setM
   });
 });
 
+describe("K-312 パスワードの長さの上限（E-VAL-026・部品の上限 128 文字）", () => {
+  const TOO_LONG = "a".repeat(120) + "-horse-9"; // 128 文字
+  const LONGER = TOO_LONG + "x"; // 129 文字
+  const MSG_TOO_LONG = "パスワードは 128 文字以内にしてください";
+
+  it("K312-API-020 変える：新しいパスワードが 129 文字なら 422・E-VAL-026・欄 new_password。変わらず、ほかの端末も切らない。128 文字は通る", async () => {
+    const p = await person("change-long");
+    const t = await login(p);
+    const other = await login(p);
+    await stepUp(t);
+    const r = await change(t, PW, LONGER);
+    expect(r.status).toBe(422);
+    const j = await json(r);
+    expect(j["code"]).toBe("E-VAL-026");
+    expect(j["message"]).toBe(MSG_TOO_LONG);
+    expect(fieldsOf(j)).toContain("new_password");
+    expect(await canLogin(p, PW)).toBe(true);
+    expect((await sessionRow(other)).revoked_at).toBeNull();
+    expect((await change(t, PW, TOO_LONG)).status).toBe(200);
+  });
+
+  it("K312-API-021 決める（パスキーだけの人）：129 文字なら 422・E-VAL-026・欄 new_password。決まらない", async () => {
+    const p = await person("set-long");
+    const t = await login(p);
+    await passkeyOnly(p);
+    const r = await setPassword(t, LONGER);
+    expect(r.status).toBe(422);
+    const j = await json(r);
+    expect(j["code"]).toBe("E-VAL-026");
+    expect(j["message"]).toBe(MSG_TOO_LONG);
+    expect(fieldsOf(j)).toContain("new_password");
+    const sec = (await json(await req("GET", SECURITY, undefined, { headers: bearer(t) }))).data as Record<
+      string,
+      unknown
+    >;
+    expect(sec["has_password"]).toBe(false);
+  });
+});
+
 describe("K-312 守り", () => {
   it("K312-API-012 ログインしていない人が変える：401。変わらない", async () => {
     const p = await person("anon");

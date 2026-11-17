@@ -3,7 +3,7 @@
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 // ログインの印は、ログインの部品を直に呼んで作る（auth.api.signInEmail・上限に当たらない）。できたセッションは本番と同じ hook で sessions に写る。
 import { describe, expect, it } from "vitest";
-import { randomUUID } from "node:crypto";
+import { pairMemberForTest } from "../../bridge_pair.js";
 import { PW, SIGN_OUT, UA_MAC, UA_WIN, msg, setupLogin, type User } from "./login.harness.js";
 
 const h = setupLogin("k306");
@@ -31,6 +31,9 @@ const row = async (authSessionId: string) =>
       [authSessionId],
     )
   ).rows[0];
+/** PC（Bridge）の sessions の行の revoked_at（pairMemberForTest の sid） */
+const pcRevoked = async (sid: string) =>
+  (await h.admin.query<{ r: Date | null }>("select revoked_at as r from sessions where id = $1", [sid])).rows[0]!.r;
 const authRow = async (authSessionId: string) =>
   (await h.admin.query("select 1 from kaname_auth.session where id = $1", [authSessionId])).rowCount ?? 0;
 
@@ -53,15 +56,11 @@ describe("K-306 ログアウトする：セッションの状態 × 入口", () 
     const u = await h.makeUser("only-this");
     const a = await session(u, UA_MAC);
     const b = await session(u, UA_WIN);
-    const bridge = `k306-bridge-${randomUUID()}`;
-    await h.admin.query(
-      "insert into sessions (tenant_id, member_id, kind_id, auth_session_id) values ($1, $2, 'bridge', $3)",
-      [u.tenantId, u.memberId, bridge],
-    );
+    const pc = await pairMemberForTest(h.admin, u.memberId, "K-306 の PC");
     expect((await signOut(a.token)).status).toBe(201);
     expect(await h.resolves(b.token, UA_WIN), "別のブラウザは入ったまま").toBe(true);
     expect((await row(b.id))?.revoked_at ?? null).toBeNull();
-    expect((await row(bridge))?.revoked_at ?? null, "PC のセッションは閉じない").toBeNull();
+    expect(await pcRevoked(pc.sid), "PC のセッションは閉じない").toBeNull();
   });
 
   it("K306-API-003 ログアウトした古い印で、ログアウトとほかの口（GET /api/auth-ext/me）を直に呼ぶ：どれも 401。閉じた行は書き換えない（revoked_at・理由がそのまま）", async () => {
@@ -170,6 +169,22 @@ describe("K-306 ログアウトする：入力・失敗・守り", () => {
     expect(await authRow(s.id)).toBe(1);
     expect(await h.resolves(s.token)).toBe(true);
     expect((await signOut(s.token)).status, "押し直せば閉じる").toBe(201);
+  });
+
+  it("K306-API-012 PC の印（x-bridge-session）だけで呼ぶ：403・FORBIDDEN（この口は画面のセッションだけ・PC は端末を外す操作で閉じる）。PC のセッションは閉じない", async () => {
+    const u = await h.makeUser("pc-token");
+    const pc = await pairMemberForTest(h.admin, u.memberId, "K-306 の PC");
+    const r = await h.req(
+      "POST",
+      SIGN_OUT,
+      {},
+      {
+        headers: { "x-bridge-session": pc.token, "user-agent": "Kaname-Bridge/1.4.0 (Macintosh; Mac OS X)" },
+      },
+    );
+    expect(r.status, await r.clone().text()).toBe(403);
+    expect((await h.json(r))["code"]).toBe("FORBIDDEN");
+    expect(await pcRevoked(pc.sid)).toBeNull();
   });
 
   it("K306-API-011 ログ：ログアウトの間（成功・古い印・失敗）に、ログインの印がログに出ない", async () => {

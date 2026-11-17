@@ -64,6 +64,8 @@ export const AUTH_PAIRS: FidelityPair[] = [
 }));
 
 export interface MatchOptions {
+  /** 比べる役割の組（既定は入口の箱の AUTH_PAIRS）。外枠の中・小窓・困ったときの区画は、画面の葉が自分の組を渡す */
+  pairs?: FidelityPair[];
   /** 比べない「役・値」（例："primary:opacity"）。訳は呼ぶ側の試験の名前と注に書く */
   skip?: readonly string[];
   /** 本番の側の入力欄の値を読む前にそろえる（モックの値と同じにする）・フォーカスを外す */
@@ -78,6 +80,7 @@ export async function matchMock(
   drive: (page: Page) => Promise<void>,
   opts: MatchOptions = {},
 ): Promise<{ rows: FidelityRow[]; bad: string[] }> {
+  const pairs = opts.pairs ?? AUTH_PAIRS;
   const vp = { width, height: width === 375 ? 812 : 900 };
   const blockBridge = (p: Page) => p.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   mkdirSync(OUT, { recursive: true });
@@ -88,7 +91,7 @@ export async function matchMock(
   await expect(mock.locator(`[data-mock="${id}"] h1`).first()).toBeVisible();
   await mock.evaluate(() => document.fonts.ready);
   await mock.mouse.move(0, 0);
-  const mockVals = await readVals(mock, AUTH_PAIRS, "canvas");
+  const mockVals = await readVals(mock, pairs, "canvas");
   const mockFonts = await loadedFonts(mock);
   await mock.screenshot({ path: join(OUT, `${id}-${width}-mock.png`), fullPage: true });
   await mock.close();
@@ -99,7 +102,7 @@ export async function matchMock(
   await app.evaluate(() => document.fonts.ready);
   if (opts.blur) await app.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await app.mouse.move(0, 0);
-  const appVals = await readVals(app, AUTH_PAIRS, "app");
+  const appVals = await readVals(app, pairs, "app");
   const appFonts = await loadedFonts(app);
   await app.screenshot({ path: join(OUT, `${id}-${width}-app.png`), fullPage: true });
   await app.close();
@@ -107,7 +110,7 @@ export async function matchMock(
   const skip = new Set(opts.skip ?? []);
   // 役ごとに：両方 0 個なら比べない（その状態に無い役）。数が違えば違う。同じ数なら最初の 1 つの値（texts は全部）を比べる
   const rows: FidelityRow[] = [];
-  AUTH_PAIRS.forEach((p, i) => {
+  pairs.forEach((p, i) => {
     const n = mockVals[i]?.__count ?? 0;
     const m = appVals[i]?.__count ?? 0;
     if (n === 0 && m === 0) return;

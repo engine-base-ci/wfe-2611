@@ -274,7 +274,7 @@ describe("K-314 リンクの状態 × 決める", () => {
       expect(d).not.toContain(e);
     }
     const rows = await admin.query(
-      "select 1 from kaname_auth.verification where value = $1 and identifier like 'reset-password:%'",
+      "select 1 from kaname_auth.verification where value = $1 and (identifier like 'reset-password:%' or identifier like 'reset-password-taken:%')",
       [uid],
     );
     expect(rows.rowCount).toBe(0);
@@ -307,7 +307,7 @@ describe("K-314 リンクの状態 × 決める", () => {
     ).not.toBeNull();
   });
 
-  it("K314-API-003 期限切れ（期限を now() の 1 秒前）：410・E-AUTH-006・正本の文。パスワードは変わらない", async () => {
+  it("K314-API-003 期限切れ（期限を now() の 1 秒前にし、部品の片付けを挟んでリンクの行が消えた後）：410・E-AUTH-006・正本の文。パスワードは変わらない", async () => {
     const e = email("expired");
     const uid = await registered("expired");
     const token = await linkFor(e);
@@ -315,17 +315,24 @@ describe("K-314 リンクの状態 × 決める", () => {
       "update kaname_auth.verification set expires_at = now() - interval '1 second' where value = $1 and identifier like 'reset-password:%'",
       [uid],
     );
+    // 部品は verification を引くたびに期限の過ぎた行を表ぜんぶから消す。本番と同じく、送る前に部品の引きを 1 回挟む
+    await authFixture.auth.api.requestPasswordReset({ body: { email: email("expired-nobody") } });
+    const left = await admin.query(
+      "select 1 from kaname_auth.verification where value = $1 and identifier like 'reset-password:%'",
+      [uid],
+    );
+    expect(left.rowCount, "リンクの行は部品の片付けで消えている").toBe(0);
     const before = await passwordHash(uid);
     await expectGone(await reset(token), "E-AUTH-006");
     expect(await passwordHash(uid)).toBe(before);
   });
 
-  it("K314-API-004 期限の境：残り 1 秒は 201。ちょうど now() は 410・E-AUTH-006", async () => {
+  it("K314-API-004 期限の境：残り 5 秒は 201。ちょうど now() と 1 秒前は 410・E-AUTH-006", async () => {
     const a = email("edge-in");
     const ua = await registered("edge-in");
     const ta = await linkFor(a);
     await admin.query(
-      "update kaname_auth.verification set expires_at = now() + interval '1 second' where value = $1 and identifier like 'reset-password:%'",
+      "update kaname_auth.verification set expires_at = now() + interval '5 seconds' where value = $1 and identifier like 'reset-password:%'",
       [ua],
     );
     expect((await reset(ta)).status).toBe(201);
@@ -337,6 +344,14 @@ describe("K-314 リンクの状態 × 決める", () => {
       [ub],
     );
     await expectGone(await reset(tb), "E-AUTH-006");
+    const c = email("edge-past");
+    const uc = await registered("edge-past");
+    const tc = await linkFor(c);
+    await admin.query(
+      "update kaname_auth.verification set expires_at = now() - interval '1 second' where value = $1 and identifier like 'reset-password:%'",
+      [uc],
+    );
+    await expectGone(await reset(tc), "E-AUTH-006");
   });
 
   it("K314-API-005 使い終わったリンクをもう一度：410・E-AUTH-006。2 回目のパスワードにはならない", async () => {
@@ -595,5 +610,39 @@ describe("K-314 揺れ・失敗・守り", () => {
       await admin.query("drop trigger if exists k314_log_down on kaname_auth.account");
       await admin.query("drop function if exists kaname_auth.k314_log_down()");
     }
+  });
+
+  it("K314-API-022 新しいパスワード 129 文字は 422・E-VAL-026・欄 new_password。セッションは切れず変わらず、リンクは使えるまま。続けて 128 文字なら 201", async () => {
+    const e = email("long");
+    const uid = await registered("long");
+    expect(await canSignIn(e, PW)).toBe(true);
+    const token = await linkFor(e);
+    const before = await passwordHash(uid);
+    const r = await reset(token, "x".repeat(129));
+    expect(r.status).toBe(422);
+    const s = JSON.stringify(await json(r));
+    expect(s).toContain("new_password");
+    expect(s).toContain(msg("E-VAL-026"));
+    expect(await passwordHash(uid)).toBe(before);
+    expect(
+      (await sessionsOf(uid)).some((x) => x.revoked_at === null),
+      "セッションは切れていない",
+    ).toBe(true);
+    expect((await reset(token, "y".repeat(128))).status).toBe(201);
+  });
+
+  it("K314-API-023 抜けた会社（所属 left）と今の会社がある人が決める：記録 password_reset_done は今の会社に 1 行だけ。抜けた会社には 0 行", async () => {
+    const e = email("left-ws");
+    const uid = await registered("left-ws");
+    const leftWs = await secondWorkspaceWithBridge(uid);
+    await admin.query("update tenant_memberships set status = 'left' where tenant_id = $1 and auth_user_id = $2", [
+      leftWs,
+      uid,
+    ]);
+    const token = await linkFor(e);
+    expect((await reset(token)).status).toBe(201);
+    const ev = await doneEvents(uid);
+    expect(ev).toHaveLength(1);
+    expect(ev.some((x) => x.tenant_id === leftWs)).toBe(false);
   });
 });

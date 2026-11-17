@@ -24,6 +24,14 @@ const EMAIL = "takamoto@engine-base.example";
 const PASSWORD = "correct-horse-battery-1";
 const CRED_ID = randomBytes(16);
 const b64u = (b: Buffer) => b.toString("base64url");
+/** 問いの答えの challenge_token。応答の要求の頭 x-passkey-challenge でこの値を返す（K-304・Cookie は使わない） */
+const CHALLENGE_TOKEN = "ch-k317";
+/** 帯の時刻の行は時計を決めて流す（日本の 11/20 2:30・メンテナンスの最中）。実行する日に依らない */
+const NOW = new Date("2026-11-19T17:30:00Z");
+/** メンテナンス中（K-307 の型・ongoing true）。帯はメンテナンス中だけ（answer=88f98638a534） */
+const MAINT_NOW = { title: "メンテナンス", from: "2026-11-19T17:00:00Z", to: "2026-11-19T18:00:00Z", ongoing: true };
+/** これからのメンテナンス（ongoing false）。ログインの帯には出さない */
+const MAINT_LATER = { title: "メンテナンス", from: "2026-11-26T17:00:00Z", to: "2026-11-26T18:00:00Z", ongoing: false };
 const MSG = {
   pkFailed: "パスキーで入れませんでした。もう一度か、メールとパスワードで入ってください",
   unsupported: "このブラウザはパスキーに対応していません。メールとパスワードで入ってください",
@@ -41,6 +49,8 @@ interface Mock {
   calls: string[];
   options: number;
   verifies: Record<string, unknown>[];
+  /** 応答の要求の頭 x-passkey-challenge（チャレンジの受け渡し・精査の後の決め 5） */
+  challengeHeads: string[];
   recovers: Record<string, unknown>[];
   statusCalls: number;
   on: {
@@ -70,6 +80,7 @@ async function mockAuth(page: Page, o: { twoFactor?: boolean } = {}): Promise<Mo
     calls: [],
     options: 0,
     verifies: [],
+    challengeHeads: [],
     recovers: [],
     statusCalls: 0,
     on: {
@@ -77,12 +88,12 @@ async function mockAuth(page: Page, o: { twoFactor?: boolean } = {}): Promise<Mo
         status: 201,
         body: {
           data: o.twoFactor
-            ? { token: null, two_factor: true, two_factor_cookie: "tf-k317" }
-            : { token: "tok-k317", two_factor: false, two_factor_cookie: null },
+            ? { token: null, two_factor: true, pending: "tf-k317" }
+            : { token: "tok-k317", two_factor: false, pending: null },
         },
       }),
       passkeyVerify: passkeyOk,
-      recover: () => ({ status: 201, body: { data: { already: false } } }),
+      recover: () => ({ status: 201, body: { data: { result: "sent" } } }),
       status: () => ({ status: 200, body: { data: { incidents: [], maintenance: null } } }),
     },
   };
@@ -93,12 +104,14 @@ async function mockAuth(page: Page, o: { twoFactor?: boolean } = {}): Promise<Mo
     m.calls.push(`${req.method()} ${p}`);
     let r: Reply = { status: 404, body: { code: "NOT_FOUND", message: "無い" } };
     if (p === "/api/v1/auth/sign-in") r = m.on.signIn();
+    else if (p === "/api/v1/auth/two-factor/verify") r = { status: 201, body: { data: { token: "tok-k317" } } };
     else if (/^\/api\/auth\/passkey\/.*authenticate-options/.test(p)) {
       m.options += 1;
       r = {
         status: 200,
         body: {
           challenge: b64u(randomBytes(32)),
+          challenge_token: CHALLENGE_TOKEN,
           rpId: "localhost",
           timeout: 60_000,
           allowCredentials: [],
@@ -107,6 +120,7 @@ async function mockAuth(page: Page, o: { twoFactor?: boolean } = {}): Promise<Mo
       };
     } else if (/^\/api\/auth\/passkey\/verify-authentication/.test(p)) {
       m.verifies.push((req.postDataJSON() as Record<string, unknown>) ?? {});
+      m.challengeHeads.push(req.headers()["x-passkey-challenge"] ?? "");
       r = m.on.passkeyVerify();
     } else if (p === "/api/v1/auth/recovery/admin-request") {
       m.recovers.push((req.postDataJSON() as Record<string, unknown>) ?? {});
@@ -194,7 +208,7 @@ const recoverCard = (page: Page, name: string) => page.locator(`${BOX} .k-auth-c
 
 // ---- パスキーで入る（K-304 の部品の口） ----
 
-test("K317-UI-001 この PC のパスキー（仮の認証器 internal）：「パスキーで入る」で部品の口から問いを受け、ブラウザの手順（navigator.credentials.get）を通って応答を送り、6 けたを聞かずに入って行き先へ。応答の id は認証器の鍵の id", async ({
+test("K317-UI-001 この PC のパスキー（仮の認証器 internal）：「パスキーで入る」で部品の口から問いを受け、ブラウザの手順（navigator.credentials.get）を通って応答を送り、6 けたを聞かずに入って行き先へ。応答の id は認証器の鍵の id・応答の要求の頭 x-passkey-challenge が問いの答えの challenge_token と同じ（Cookie に頼らない・精査の後の決め 5）", async ({
   page,
   baseURL,
 }) => {
@@ -207,19 +221,21 @@ test("K317-UI-001 この PC のパスキー（仮の認証器 internal）：「�
   expect(m.options).toBe(1);
   expect(m.verifies).toHaveLength(1);
   expect(JSON.stringify(m.verifies[0])).toContain(b64u(CRED_ID));
+  expect(m.challengeHeads).toEqual([CHALLENGE_TOKEN]);
   expect(m.calls.filter((c) => c.includes("two-factor"))).toEqual([]);
   expect(await token(page)).toBe("tok-k317");
 });
 
-test("K317-UI-002 この PC の外の認証器（スマホ・鍵：仮の認証器 usb）で入った直後：行き先へ移らず「入れました」（✓・この PC にパスキーを付ける・今回はしない）を出す。この時点でログインの印は残っている", async ({
+test("K317-UI-002 この PC の外の認証器（スマホ・鍵：仮の認証器 usb）で入った直後：行き先へ移らず「入れました」（✓・この PC にパスキーを付ける・今回はしない）を出す。この時点でログインの印は残っている・応答の要求の頭 x-passkey-challenge が challenge_token", async ({
   page,
   baseURL,
 }) => {
-  await mockAuth(page);
+  const m = await mockAuth(page);
   await authenticator(page, "usb");
   await open(page, local(baseURL));
   await passkeyBtn(page).click();
   await expect(page.locator(`${BOX} h1`)).toHaveText("入れました");
+  expect(m.challengeHeads).toEqual([CHALLENGE_TOKEN]);
   await expect(page.locator(BOX).getByRole("button", { name: "この PC にパスキーを付ける" })).toBeVisible();
   await expect(page.locator(BOX).getByRole("button", { name: "今回はしない" })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/login");
@@ -299,7 +315,7 @@ test("K317-UI-006 パスキーに対応していないブラウザ（PublicKeyCr
   expect(m.options).toBe(0);
 });
 
-test("K317-UI-007 パスキーで入ったが止められた人（応答の口が 403・E-AUTH-011）：止めの画面（h1「ログインできません」・赤の箱に口の文）。ログインの印は無い", async ({
+test("K317-UI-007 パスキーで入ったが止められた人（応答の口が 403・E-AUTH-011）：止めの画面（h1「ログインできません」・赤の箱に口の文）。ログインの印は無い。チャレンジは頭で返している", async ({
   page,
   baseURL,
 }) => {
@@ -310,6 +326,7 @@ test("K317-UI-007 パスキーで入ったが止められた人（応答の口�
   await passkeyBtn(page).click();
   await expect(page.locator(`${BOX} h1`)).toHaveText("ログインできません");
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="bad"]`)).toContainText(MSG.member);
+  expect(m.challengeHeads).toEqual([CHALLENGE_TOKEN]);
   expect(await token(page)).toBeNull();
 });
 
@@ -360,7 +377,7 @@ test("K317-UI-010 パスワードの前に「端末をなくした」：h1「端
   await expect(page.locator(`${BOX} h1`)).toHaveText("端末をなくしたとき");
   const ask = recoverCard(page, "ワークスペースの管理者に再設定を頼む");
   await expect(ask).toContainText("先にメールとパスワードで入ってから頼めます");
-  await expect(ask.locator("button, a").first()).toBeDisabled();
+  await expect(ask).toBeDisabled();
   await ask.click({ force: true });
   expect(m.recovers).toEqual([]);
   await recoverCard(page, "バックアップコードで入る").click();
@@ -385,12 +402,12 @@ test("K317-UI-011 パスワードを通った直後（確認のコードの画�
   await expect(page.locator(`${BOX} h1`)).toHaveText("端末をなくしたとき");
   const ask = recoverCard(page, "ワークスペースの管理者に再設定を頼む");
   await expect(ask).toContainText("管理者が本人であることを確かめて");
-  await expect(ask.locator("button, a").first()).toBeEnabled();
+  await expect(ask).toBeEnabled();
   await recoverCard(page, "バックアップコードで入る").click();
   await expect(page.locator(`${BOX} h1`)).toHaveText("バックアップコードで入る");
 });
 
-test("K317-UI-012 管理者に頼む：POST /api/v1/auth/recovery/admin-request に { two_factor_cookie } が 1 回。淡い紺の箱（role=status）に「管理者に頼みました。…」が出て、カードは押せなくなる（もう一度押しても口は増えない）", async ({
+test("K317-UI-012 管理者に頼む：POST /api/v1/auth/recovery/admin-request に { pending } が 1 回（答え result: sent）。淡い紺の箱（role=status）に「管理者に頼みました。…」が出て、カードは押せなくなる（もう一度押しても口は増えない）", async ({
   page,
   baseURL,
 }) => {
@@ -402,32 +419,32 @@ test("K317-UI-012 管理者に頼む：POST /api/v1/auth/recovery/admin-request 
   await ask.click();
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveText(new RegExp(MSG.sent));
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveAttribute("role", "status");
-  expect(m.recovers).toEqual([{ two_factor_cookie: "tf-k317" }]);
-  await expect(ask.locator("button, a").first()).toBeDisabled();
+  expect(m.recovers).toEqual([{ pending: "tf-k317" }]);
+  await expect(ask).toBeDisabled();
   await ask.click({ force: true });
   expect(m.recovers).toHaveLength(1);
 });
 
-test("K317-UI-013 もう頼んである（答えが already: true）：「もう頼んであります。管理者が戻すまで、お待ちください」が出て、カードは押せない", async ({
+test("K317-UI-013 もう頼んである（答えが result: already）：「もう頼んであります。管理者が戻すまで、お待ちください」が出て、カードは押せない", async ({
   page,
   baseURL,
 }) => {
   const m = await mockAuth(page, { twoFactor: true });
-  m.on.recover = () => ({ status: 201, body: { data: { already: true } } });
+  m.on.recover = () => ({ status: 201, body: { data: { result: "already" } } });
   await open(page, local(baseURL));
   await passwordToCode(page);
   await page.locator(BOX).getByRole("button", { name: "端末をなくした" }).click();
   await recoverCard(page, "ワークスペースの管理者に再設定を頼む").click();
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveText(new RegExp(MSG.already));
-  await expect(recoverCard(page, "ワークスペースの管理者に再設定を頼む").locator("button, a").first()).toBeDisabled();
+  await expect(recoverCard(page, "ワークスペースの管理者に再設定を頼む")).toBeDisabled();
 });
 
-test("K317-UI-014 管理者への知らせが送れない（502）：赤の箱（role=alert）に「送れませんでした。もう一度押してください」。カードは押せたままで、もう一度押すと口が 2 回目に呼ばれ、届けば「頼みました」に替わる（送れたとは言わない）", async ({
+test("K317-UI-014 管理者への知らせが送れない（201・result: failed・記録は残る／口そのものが 500）：どちらも赤の箱（role=alert）に「送れませんでした。もう一度押してください」。カードは押せたままで、もう一度押すと口が呼ばれ、届けば「頼みました」に替わる（送れたとは言わない）", async ({
   page,
   baseURL,
 }) => {
   const m = await mockAuth(page, { twoFactor: true });
-  m.on.recover = () => fail(502, "E-PAGE-003", "送れませんでした");
+  m.on.recover = () => ({ status: 201, body: { data: { result: "failed" } } });
   await open(page, local(baseURL));
   await passwordToCode(page);
   await page.locator(BOX).getByRole("button", { name: "端末をなくした" }).click();
@@ -435,10 +452,14 @@ test("K317-UI-014 管理者への知らせが送れない（502）：赤の箱�
   await ask.click();
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="bad"]`)).toHaveText(new RegExp(MSG.failed));
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveCount(0);
-  m.on.recover = () => ({ status: 201, body: { data: { already: false } } });
+  await expect(ask).toBeEnabled();
+  m.on.recover = () => fail(500, "E-PAGE-003", "落ちています");
+  await ask.click();
+  await expect(page.locator(`${BOX} .k-auth-result[data-tone="bad"]`)).toHaveText(new RegExp(MSG.failed));
+  m.on.recover = () => ({ status: 201, body: { data: { result: "sent" } } });
   await ask.click();
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveText(new RegExp(MSG.sent));
-  expect(m.recovers).toHaveLength(2);
+  expect(m.recovers).toHaveLength(3);
 });
 
 // ---- いまの様子の帯（K-307） ----
@@ -447,6 +468,7 @@ test("K317-UI-015 障害が直っていない：ログインの画面を開く�
   page,
   baseURL,
 }) => {
+  await page.clock.install({ time: NOW });
   const m = await mockAuth(page);
   m.on.status = () => ({
     status: 200,
@@ -469,17 +491,19 @@ test("K317-UI-015 障害が直っていない：ログインの画面を開く�
   await page.waitForURL((u) => u.pathname === NEXT);
 });
 
-test("K317-UI-016 障害とメンテナンスの予定：帯が 2 本（障害が上・メンテナンスが下）。メンテナンスは「11/20（金）2:00〜3:00 メンテナンス」「この間は使えません」（日本の時刻）", async ({
+test("K317-UI-016 メンテナンスの帯はメンテナンス中だけ（answer=88f98638a534）：ongoing true なら帯 2 本（障害が上・メンテナンスが下）で「メンテナンス中です。この間は使えません」「11/20 3:00 まで」（日本の時刻）。ongoing false（これからの予定）なら帯は障害の 1 本だけ", async ({
   page,
   baseURL,
 }) => {
+  await page.clock.install({ time: NOW });
   const m = await mockAuth(page);
+  let maint: typeof MAINT_NOW | typeof MAINT_LATER = MAINT_NOW;
   m.on.status = () => ({
     status: 200,
     body: {
       data: {
         incidents: [{ state: "investigating", title: "分身の実行が遅れています", started_at: "2026-11-18T01:20:00Z" }],
-        maintenance: { title: "メンテナンス", from: "2026-11-19T17:00:00Z", to: "2026-11-19T18:00:00Z" },
+        maintenance: maint,
       },
     },
   });
@@ -488,7 +512,11 @@ test("K317-UI-016 障害とメンテナンスの予定：帯が 2 本（障害�
   await expect(strips).toHaveCount(2);
   await expect(strips.nth(0)).toHaveAttribute("data-kind", "incident");
   await expect(strips.nth(1)).toHaveAttribute("data-kind", "maintenance");
-  await expect(strips.nth(1)).toHaveText(/メンテナンス\s*11\/20（金）2:00〜3:00 メンテナンス\s*この間は使えません/);
+  await expect(strips.nth(1)).toHaveText(/メンテナンス\s*メンテナンス中です。この間は使えません\s*11\/20 3:00 まで/);
+  maint = MAINT_LATER;
+  await open(page, local(baseURL));
+  await expect(strips).toHaveCount(1);
+  await expect(strips.nth(0)).toHaveAttribute("data-kind", "incident");
 });
 
 test("K317-UI-017 いまの様子が読めない（500・網が切れた）：帯を出さず、ログインの画面はふつうに使える（エラーの文も出さない）", async ({
@@ -552,7 +580,7 @@ test("K317-UI-019 ログイン中に next 無しで /login を開く：入らせ
   expect(await token(page)).toBe("tok-other");
 });
 
-test("K317-UI-027 別のアカウントでログイン中に入る：新しいアカウントで入れたら、前のログインを契約の口 POST /api/v1/auth/sign-out（前の印 Bearer tok-other つき）で 1 回閉じ、印は新しい tok-k317 に替わって行き先へ。入るのに失敗したら前のログインは閉じない（代表の答え ⑤）", async ({
+test("K317-UI-027 別のアカウントでログイン中に入る：新しいアカウントで入れたら、前のログインを契約の口 POST /api/v1/auth/sign-out（前の印 Bearer tok-other つき）で 1 回閉じ、印は新しい tok-k317 に替わって行き先へ。入るのに失敗したら前のログインは閉じない。6 けたの道（6 けたで入れた後）とパスキーの道でも同じく 1 回ずつ閉じる（代表の答え ⑤）", async ({
   page,
   baseURL,
 }) => {
@@ -585,7 +613,7 @@ test("K317-UI-027 別のアカウントでログイン中に入る：新しい�
   expect(await token(page)).toBe("tok-other");
   m.on.signIn = () => ({
     status: 201,
-    body: { data: { token: "tok-k317", two_factor: false, two_factor_cookie: null } },
+    body: { data: { token: "tok-k317", two_factor: false, pending: null } },
   });
   await pass(page).fill(PASSWORD);
   await page.locator(BOX).getByRole("button", { name: "次へ", exact: true }).click();
@@ -593,21 +621,39 @@ test("K317-UI-027 別のアカウントでログイン中に入る：新しい�
   expect(outs).toEqual(["Bearer tok-other"]);
   expect(order.lastIndexOf("/api/v1/auth/sign-in")).toBeLessThan(order.indexOf("/api/v1/auth/sign-out"));
   expect(await token(page)).toBe("tok-k317");
+
+  // 6 けたの道：パスワードを通った時点では閉じず、6 けたで入れた後に前のログインを閉じる
+  m.on.signIn = () => ({ status: 201, body: { data: { token: null, two_factor: true, pending: "tf-k317" } } });
+  await open(page, local(baseURL), 1440, `?next=${encodeURIComponent(NEXT)}`);
+  await passwordToCode(page);
+  expect(outs, "パスワードを通っただけでは閉じない").toHaveLength(1);
+  await page.getByRole("textbox", { name: "確認のコード 1 けた目" }).click();
+  await page.keyboard.type("482913", { delay: 20 });
+  await page.waitForURL((u) => u.pathname === NEXT);
+  expect(outs).toEqual(["Bearer tok-other", "Bearer tok-other"]);
+
+  // パスキーの道：パスキーで入れた後に前のログインを閉じる
+  await authenticator(page, "internal");
+  await open(page, local(baseURL), 1440, `?next=${encodeURIComponent(NEXT)}`);
+  await passkeyBtn(page).click();
+  await page.waitForURL((u) => u.pathname === NEXT);
+  expect(outs).toEqual(["Bearer tok-other", "Bearer tok-other", "Bearer tok-other"]);
+  expect(await token(page)).toBe("tok-k317");
 });
 
-test("K317-UI-028 ほかに管理者がいない（答えが no_admin: true）：淡い紺の箱に「頼んだことを記録しました。ほかに管理者がいないので、運営が本人を確かめて戻します。困ったときから運営に連絡してください」・カードは押せない（代表の答え ⑥ answer=75dc21e85b2e）", async ({
+test("K317-UI-028 ほかに管理者がいない（答えが result: no_admin）：淡い紺の箱に「頼んだことを記録しました。ほかに管理者がいないので、運営が本人を確かめて戻します。困ったときから運営に連絡してください」・カードは押せない（代表の答え ⑥ answer=75dc21e85b2e）", async ({
   page,
   baseURL,
 }) => {
   const m = await mockAuth(page, { twoFactor: true });
-  m.on.recover = () => ({ status: 201, body: { data: { already: false, no_admin: true } } });
+  m.on.recover = () => ({ status: 201, body: { data: { result: "no_admin" } } });
   await open(page, local(baseURL));
   await passwordToCode(page);
   await page.locator(BOX).getByRole("button", { name: "端末をなくした" }).click();
   const ask = recoverCard(page, "ワークスペースの管理者に再設定を頼む");
   await ask.click();
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveText(new RegExp(MSG.noAdmin));
-  await expect(ask.locator("button, a").first()).toBeDisabled();
+  await expect(ask).toBeDisabled();
   await ask.click({ force: true });
   expect(m.recovers).toHaveLength(1);
 });
@@ -618,7 +664,21 @@ async function shellWithSignOut(page: Page, reply: Reply) {
   const out = { contract: [] as string[], part: 0 };
   // list-mock は毎回の読み込みで印を置くので、ログアウトした後は置き直させない（ログアウトで消えた印を見る）
   await page.addInitScript(() => {
-    if (window.sessionStorage.getItem("k317-out") === "1") window.localStorage.removeItem("kaname.token");
+    // 画面が消した鍵を写しに残す（localStorage の k317-removed・この試験が消した分は数えない）
+    const orig = Storage.prototype.removeItem;
+    (window as unknown as { __k317rm: Storage["removeItem"] }).__k317rm = orig;
+    Storage.prototype.removeItem = function (this: Storage, k: string) {
+      if (k !== "k317-removed") {
+        const log = JSON.parse(window.localStorage.getItem("k317-removed") ?? "[]") as string[];
+        Storage.prototype.setItem.call(window.localStorage, "k317-removed", JSON.stringify([...log, k]));
+      }
+      return orig.call(this, k);
+    };
+  });
+  await page.addInitScript(() => {
+    // ログアウトの後は、list-mock が読み込みのたびに置き直す印を外す（写しに残さない元の removeItem で。画面が消したかは k317-removed で見る）
+    if (window.sessionStorage.getItem("k317-out") === "1")
+      (window as unknown as { __k317rm: Storage["removeItem"] }).__k317rm.call(window.localStorage, "kaname.token");
   });
   await page.route(/\/api\/v1\/auth\/sign-out$/, async (route, req) => {
     out.contract.push(req.headers()["authorization"] ?? "");
@@ -629,7 +689,11 @@ async function shellWithSignOut(page: Page, reply: Reply) {
     out.part += 1;
     await route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
   });
-  await page.addInitScript(() => window.localStorage.setItem("kaname.ticket-draft:k317", "書きかけ"));
+  // 書きかけの写しはログアウトの前だけ置く（ログアウトの後に残っていなければ、画面が消した）
+  await page.addInitScript(() => {
+    if (window.sessionStorage.getItem("k317-out") !== "1")
+      window.localStorage.setItem("kaname.ticket-draft:k317", "書きかけ");
+  });
   await openList(page, "/tickets");
   return out;
 }
@@ -647,14 +711,13 @@ test("K317-UI-020 ログアウト：外枠のメニューの「ログアウト�
   expect(out.contract).toHaveLength(1);
   expect(out.contract[0]).toMatch(/^Bearer tok-/);
   expect(out.part).toBe(0);
-  expect(
-    await page.evaluate(() => [
-      window.localStorage.getItem("kaname.token"),
-      Object.keys(window.localStorage).filter(
-        (k) => k.startsWith("kaname.ticket-draft") && k !== "kaname.ticket-draft:k317",
-      ).length,
-    ]),
-  ).toEqual([null, 0]);
+  const left = await page.evaluate(() => ({
+    removed: JSON.parse(window.localStorage.getItem("k317-removed") ?? "[]") as string[],
+    draft: window.localStorage.getItem("kaname.ticket-draft:k317"),
+  }));
+  expect(left.removed).toContain("kaname.token");
+  expect(left.removed).toContain("kaname.ticket-draft:k317");
+  expect(left.draft).toBeNull();
 });
 
 test("K317-UI-021 ログアウトの口が失敗（500）しても：この PC のログインの印は消し、ログインの画面へ移る（手元に印を残さない）", async ({
@@ -683,6 +746,14 @@ test("K317-UI-022 ログアウトした後にブラウザの戻る：中の画�
   await page.goBack();
   await page.waitForURL((u) => u.pathname === "/login" && u.searchParams.get("next") === "/tickets");
   await expect(page.getByRole("table", { name: "チケットの一覧" })).toHaveCount(0);
+});
+
+test("K317-UI-029 部品のログアウトの道を閉じた（精査の後の決め 4）：本物の口に POST /api/auth/sign-out を送ると 404（sessions を閉じない道を残さない）。契約の口 /api/v1/auth/sign-out は印なしで 401", async ({
+  request,
+}) => {
+  const api = process.env["API_BASE"] ?? "http://127.0.0.1:3011";
+  expect((await request.post(`${api}/api/auth/sign-out`, { data: {} })).status()).toBe(404);
+  expect((await request.post(`${api}/api/v1/auth/sign-out`, { data: {} })).status()).toBe(401);
 });
 
 // ---- 形と並び ----
@@ -734,6 +805,7 @@ test("K317-UI-025 幅 320・375・768・1024・1440：端末をなくしたと�
   baseURL,
 }) => {
   test.setTimeout(240_000);
+  await page.clock.install({ time: NOW });
   const bad: string[] = [];
   for (const w of [320, 375, 768, 1024, 1440]) {
     for (const st of ["recover", "added", "status"] as const) {
@@ -747,7 +819,7 @@ test("K317-UI-025 幅 320・375・768・1024・1440：端末をなくしたと�
               incidents: [
                 { state: "investigating", title: "分身の実行が遅れています", started_at: "2026-11-18T01:20:00Z" },
               ],
-              maintenance: { title: "メンテナンス", from: "2026-11-19T17:00:00Z", to: "2026-11-19T18:00:00Z" },
+              maintenance: MAINT_NOW,
             },
           },
         });
@@ -785,6 +857,7 @@ const base = () => local(process.env["BASE_URL"] ?? "http://127.0.0.1:3123");
 const atLogin =
   (prep?: (m: Mock, page: Page) => Promise<void> | void, q?: string): Drive =>
   async (page) => {
+    await page.clock.install({ time: NOW });
     const m = await mockAuth(page, { twoFactor: true });
     if (prep) await prep(m, page);
     await open(page, base(), page.viewportSize()!.width, q);
@@ -794,7 +867,7 @@ const STATUS_BOTH = {
   body: {
     data: {
       incidents: [{ state: "investigating", title: "分身の実行が遅れています", started_at: "2026-11-18T01:20:00Z" }],
-      maintenance: { title: "メンテナンス", from: "2026-11-19T17:00:00Z", to: "2026-11-19T18:00:00Z" },
+      maintenance: MAINT_NOW,
     },
   },
 };
@@ -846,9 +919,9 @@ const STATES: [string, Drive][] = [
     },
   ],
   ["login-recover-ready", toRecover()],
-  ["login-recover-sent", toRecover({ status: 201, body: { data: { already: false } } })],
-  ["login-recover-no-admin", toRecover({ status: 201, body: { data: { already: false, no_admin: true } } })],
-  ["login-recover-failed", toRecover(fail(502, "E-PAGE-003", "送れませんでした"))],
+  ["login-recover-sent", toRecover({ status: 201, body: { data: { result: "sent" } } })],
+  ["login-recover-no-admin", toRecover({ status: 201, body: { data: { result: "no_admin" } } })],
+  ["login-recover-failed", toRecover({ status: 201, body: { data: { result: "failed" } } })],
   [
     "login-other-account",
     async (page) => {

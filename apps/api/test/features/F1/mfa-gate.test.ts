@@ -12,6 +12,8 @@
 //   開いている口に入れないもの（代表の答え ⑮ の勧め）：名前を変える・外す・パスワードを変える・決める
 //   同意し直しの印（terms_pending）と両方立っていれば、同意し直し（E-AUTH-010）を先に返す。PC（Bridge）のセッションは止めない（D-128.137）
 //   入口で印を読めなければ 503・E-PAGE-003（止める側に倒す）
+//   止めは 3 つの入口に置く：契約の口（op.ts）・認証の部品の口（app.ts の /api/auth/*）・前の道すじ（ext.ts の /api/auth-ext/*）。
+//     前の道すじで止めない道は同意し直し（K-53）の TERMS_OPEN_EXT と同じ（/me・/sign-in・/two-factor/verify・/invitations/*）。PC の印（x-bridge-session）は止めない
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
@@ -267,6 +269,45 @@ describe("K-321 付けるまで進めない：入口の止め", () => {
     await insertPasskey(p.userId);
     await admin.query("select app.settle_mfa_pending($1)", [p.userId]);
     expect((await req("GET", OTHER_API, undefined, { headers: bearer(t) })).status).toBe(200);
+  });
+
+  it("K321-API-010 印が立ったセッション × PC をつなぐ口（契約の createPairingCode）：403・MFA_REQUIRED。接続コードを作らない（PC をつないで止めを抜けさせない）", async () => {
+    const p = await person("pair");
+    const t = await login(p);
+    const codes = async () =>
+      (await admin.query("select 1 from bridge_pairing_codes where member_id = $1", [p.memberId])).rowCount ?? 0;
+    const before = await codes();
+    await expectMfaBlocked(
+      await req("POST", "/api/v1/bridge/pairing-codes", {}, { headers: bearer(t) }),
+      "POST /bridge/pairing-codes",
+    );
+    expect(await codes()).toBe(before);
+  });
+
+  it("K321-API-011 印が立ったセッション × 前の道すじ（/api/auth-ext/*）：PC の様子を読む・資格情報を預けるは 403・MFA_REQUIRED（預けない）。自分の取得（/me）は止めない", async () => {
+    const p = await person("ext");
+    const t = await login(p);
+    await expectMfaBlocked(
+      await req("GET", "/api/auth-ext/bridge/state", undefined, { headers: bearer(t) }),
+      "GET /bridge/state",
+    );
+    const vault = async () =>
+      (await admin.query("select 1 from credentials where owner_member_id = $1", [p.memberId])).rowCount ?? 0;
+    const vaultBefore = await vault();
+    await expectMfaBlocked(
+      await req(
+        "POST",
+        "/api/auth-ext/vault/credentials",
+        { service_name: "k321.example.com", login: "k321", password: "k321-secret-0000", two_factor: "none" },
+        { headers: bearer(t) },
+      ),
+      "POST /vault/credentials",
+    );
+    expect(await vault(), "預けない").toBe(vaultBefore);
+    await expectNotMfaBlocked(
+      await req("GET", "/api/auth-ext/me", undefined, { headers: bearer(t) }),
+      "GET /api/auth-ext/me",
+    );
   });
 
   it("K321-API-009 入口で印を読めない（印を読む関数を一時的に呼べなくする）：503・E-PAGE-003。止める側に倒す", async () => {

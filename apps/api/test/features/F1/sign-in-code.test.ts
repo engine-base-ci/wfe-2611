@@ -1,7 +1,7 @@
 // K-302「確認のコードで入る口」（verifySignInCode・POST /api/v1/auth/two-factor/verify）の単体の試験（口・本物の DB・本物のログインの部品）。
 // 名前の頭の行 ID（K302-API-…）は 11_tickets/K-302.md の表のマスと分岐に 1 対 1 で結ぶ。土台・口の形・決めた文は login.harness.ts（K-301 が持ち込む）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
-// 足すエラー（待ちの印が切れた・6 けたの止め）の番号は取り込む順で決まるので、決めた文（D-128.141）で目録から引く（codeOf）。
+// 足すエラーの番号は精査の後の決め 1 で決め打ち：E-AUTH-013（待ちの印が切れた）・E-AUTH-014（6 けたの止め）。文は決めた文（D-128.141）。
 import { describe, expect, it } from "vitest";
 import {
   CODE_LOCKED_MESSAGE,
@@ -10,7 +10,8 @@ import {
   UA_MAC,
   VERIFY_CODE,
   awayFromStepEdge,
-  codeOf,
+  CODE_LOCKED,
+  TF_EXPIRED,
   msg,
   pendingOf,
   setPendingExpiry,
@@ -64,8 +65,9 @@ describe("K-302 確認のコードで入る：待ちの印の状態 × 入口", 
     const r = await h.verifyCode({ pending: p, code: totp(u.secret!) });
     expect(r.status).toBe(401);
     const j = await h.json(r);
-    expect(j["code"]).toBe(codeOf(TF_EXPIRED_MESSAGE));
+    expect(j["code"]).toBe(TF_EXPIRED);
     expect(j["message"]).toBe(TF_EXPIRED_MESSAGE);
+    expect(msg(TF_EXPIRED), "errors.json の E-AUTH-013 の文").toBe(TF_EXPIRED_MESSAGE);
     expect(await h.liveSessions(u.memberId)).toBe(after);
   });
 
@@ -76,18 +78,21 @@ describe("K-302 確認のコードで入る：待ちの印の状態 × 入口", 
     const before = await h.authSessions(u.userId);
     const r = await codeOk(u, p);
     expect(r.status).toBe(401);
-    expect((await h.json(r))["code"]).toBe(codeOf(TF_EXPIRED_MESSAGE));
+    expect((await h.json(r))["code"]).toBe(TF_EXPIRED);
     expect(await h.authSessions(u.userId)).toBe(before);
   });
 
-  it("K302-API-004 待ちの印の 5 分の境目（DB の now()）：直前（あと 2 秒）は確かめて入れる、直後は 401", async () => {
-    const u = await h.makeUser("edge", { twoFactor: true });
-    const p1 = await pendingOf(h, u);
-    await setPendingExpiry(h, u.userId, "now() + interval '2 seconds'");
-    expect((await codeOk(u, p1)).status).toBe(201);
-    const p2 = await pendingOf(h, u);
-    await setPendingExpiry(h, u.userId, "now() - interval '1 millisecond'");
-    expect((await codeOk(u, p2)).status).toBe(401);
+  it("K302-API-004 待ちの印の 5 分の境目（DB の now()）：直前（あと 2 秒）は確かめて入れる、直後は 401・E-AUTH-013（直前と直後は別の人で確かめ、同じ 30 秒の使い回しの守りに当てない）", async () => {
+    const before = await h.makeUser("edge-before", { twoFactor: true });
+    const p1 = await pendingOf(h, before);
+    await setPendingExpiry(h, before.userId, "now() + interval '2 seconds'");
+    expect((await codeOk(before, p1)).status).toBe(201);
+    const after = await h.makeUser("edge-after", { twoFactor: true });
+    const p2 = await pendingOf(h, after);
+    await setPendingExpiry(h, after.userId, "now() - interval '1 millisecond'");
+    const r = await codeOk(after, p2);
+    expect(r.status).toBe(401);
+    expect((await h.json(r))["code"], "期限で断る（使い回しの E-AUTH-004 でない）").toBe(TF_EXPIRED);
   });
 
   it("K302-API-005 待ちの印がでたらめ・前の版の形（Cookie の文字列ごと）：401・待ちの印が切れた（同じ答え）。待ちの印の欄が無い：422", async () => {
@@ -96,7 +101,7 @@ describe("K-302 確認のコードで入る：待ちの印の状態 × 入口", 
     for (const bad of ["AAAAAAAAAAAAAAAAAAAAAAAAAAAA", `better-auth.two_factor=${p}`, `${p}x`]) {
       const r = await h.verifyCode({ pending: bad, code: totp(u.secret!) });
       expect(r.status, bad).toBe(401);
-      expect((await h.json(r))["code"], bad).toBe(codeOf(TF_EXPIRED_MESSAGE));
+      expect((await h.json(r))["code"], bad).toBe(TF_EXPIRED);
     }
     expect((await h.verifyCode({ code: totp(u.secret!) })).status).toBe(422);
   });
@@ -121,14 +126,15 @@ describe("K-302 確認のコードで入る：待ちの印の状態 × 入口", 
     const r = await h.verifyCode({ pending: await pendingOf(h, u), code: bad() });
     expect(r.status).toBe(429);
     const j = await h.json(r);
-    expect(j["code"]).toBe(codeOf(CODE_LOCKED_MESSAGE));
+    expect(j["code"]).toBe(CODE_LOCKED);
     expect(j["message"]).toBe(CODE_LOCKED_MESSAGE);
+    expect(msg(CODE_LOCKED), "errors.json の E-AUTH-014 の文").toBe(CODE_LOCKED_MESSAGE);
     expect(Number(j["retry_after_sec"])).toBeGreaterThan(880);
     expect(Number(j["retry_after_sec"])).toBeLessThanOrEqual(900);
     const before = await h.authSessions(u.userId);
     const again = await codeOk(u, await pendingOf(h, u));
     expect(again.status).toBe(429);
-    expect((await h.json(again))["code"]).toBe(codeOf(CODE_LOCKED_MESSAGE));
+    expect((await h.json(again))["code"]).toBe(CODE_LOCKED);
     expect(await h.authSessions(u.userId)).toBe(before);
   });
 
@@ -280,13 +286,61 @@ describe("K-302 確認のコードで入る：会社の人・失敗・守り", (
   it("K302-API-016 パスワードを通った後・6 けたの前に会社から抜けた（members.deleted_at）× 正しい 6 けた：403・E-AUTH-007。生きたセッションは残らない（切り替わりの瞬間・G-12）", async () => {
     const u = await h.makeUser("left", { twoFactor: true });
     const p = await pendingOf(h, u);
+    const before = await h.liveSessions(u.memberId); // 準備のセッションは閉じてある（決め 7）・パスワードの段は写さない（K301-API-002）
     await h.admin.query("update members set deleted_at = now() where id = $1", [u.memberId]);
     const r = await codeOk(u, p);
     expect(r.status).toBe(403);
     const j = await h.json(r);
     expect(j["code"]).toBe("E-AUTH-007");
     expect(j["data"]).toBeUndefined();
-    expect(await h.liveSessions(u.memberId)).toBe(0);
+    expect(await h.liveSessions(u.memberId), "6 けたの要求で生きたセッションが増えない").toBe(before);
+  });
+
+  it("K302-API-023 パスワードを通った後・6 けたの前に止められた × 正しい 6 けた：人が止められた（members.suspended_at）は 403・E-AUTH-011、会社が止められた（subscriptions.suspended_at）は 403・E-AUTH-012（文は errors.json）。セッションは増えない（K-303 の止めは 6 けたの後のセッションを作る所でも効く）", async () => {
+    const m = await h.makeUser("suspended-member", { twoFactor: true });
+    const pm = await pendingOf(h, m);
+    const mBefore = await h.liveSessions(m.memberId);
+    await h.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [m.memberId]);
+    const rm = await codeOk(m, pm);
+    expect(rm.status, await rm.clone().text()).toBe(403);
+    const jm = await h.json(rm);
+    expect(jm["code"]).toBe("E-AUTH-011");
+    expect(jm["message"]).toBe(msg("E-AUTH-011"));
+    expect(jm["data"], "ログインの印を渡さない").toBeUndefined();
+    expect(await h.liveSessions(m.memberId)).toBe(mBefore);
+
+    const w = await h.makeUser("suspended-workspace", { twoFactor: true });
+    const pw = await pendingOf(h, w);
+    const wBefore = await h.liveSessions(w.memberId);
+    await h.admin.query(
+      "insert into subscriptions (tenant_id, status_id, started_at, suspended_at) values ($1, 'active', now(), now())",
+      [w.tenantId],
+    );
+    const rw = await codeOk(w, pw);
+    expect(rw.status, await rw.clone().text()).toBe(403);
+    const jw = await h.json(rw);
+    expect(jw["code"]).toBe("E-AUTH-012");
+    expect(jw["message"]).toBe(msg("E-AUTH-012"));
+    expect(await h.liveSessions(w.memberId)).toBe(wBefore);
+  });
+
+  it("K302-API-024 止めの確かめが落ちた（app.login_gate の実行の権限を一時的に外す）× 正しい 6 けた：止める側に倒して 503・E-PAGE-003。セッションは増えず、6 けたの失敗の数にも入れない", async () => {
+    const u = await h.makeUser("gate-down", { twoFactor: true });
+    const p = await pendingOf(h, u);
+    const before = await h.liveSessions(u.memberId);
+    await h.admin.query("revoke execute on function app.login_gate(text) from kaname_app");
+    let r: Response | undefined;
+    try {
+      await h.captureLogs(async () => {
+        r = await codeOk(u, p);
+      });
+    } finally {
+      await h.admin.query("grant execute on function app.login_gate(text) to kaname_app");
+    }
+    expect(r!.status).toBe(503);
+    expect((await h.json(r!))["code"]).toBe("E-PAGE-003");
+    expect(await h.liveSessions(u.memberId)).toBe(before);
+    expect((await failures(u.userId)).n).toBe(0);
   });
 
   it("K302-API-017 セッションを写す所（sessions への書き込み）で失敗：500・E-PAGE-003。認証側のセッションも残さない", async () => {

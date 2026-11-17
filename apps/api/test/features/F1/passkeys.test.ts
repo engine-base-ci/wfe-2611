@@ -9,7 +9,7 @@
 // 名前を変える・外すの試験は、部品の表（kaname_auth.passkey）に行を直に入れて作る。
 //
 // 本人確認の取り直し（K-19 の stepUp・POST /api/v1/auth/step-up）をパスキーでも通す（代表の答え ① answer=9177d9dbe0d9）:
-//   チャレンジは K-304 の始めの口（POST /api/auth/passkey/generate-authenticate-options・ログイン中の Bearer つき）の challenge_token。
+//   チャレンジは K-304 の始めの口（GET /api/auth/passkey/generate-authenticate-options・ログイン中の Bearer つき）の challenge_token。
 //   体 { passkey: <認証器の応答> }・頭 x-passkey-challenge → 201 { data: { step_up_at, valid_until } }。新しいセッションは作らない（今のセッションに時刻を付ける）
 //   他人のパスキー・期限切れのチャレンジ・token なし → 401・STEP_UP_FAILED（時刻は付かない）。パスワードのある人の { password } はこれまでどおり
 // 試験が決める口の形:
@@ -67,6 +67,8 @@ const DUP_PASSKEY = "E-AUTH-018"; // このパスキーは、もうこの端末�
 const MSG_LAST = "入り方が 1 つだけなので外せません。先にほかの入り方を付けてください";
 const MSG_NEED_2FA = "パスワードで入るには 2 段階認証が要ります。先に 2 段階認証を付けてください";
 const MSG_DUP = "このパスキーは、もうこの端末に付いています";
+const MSG_STEP_UP_NG = "本人か確かめられませんでした。もう一度確かめてください"; // E-AUTH-021（取り直しで本人か確かめられなかった・パスワード・パスキー）
+const MSG_WRONG_CODE = "コードが違います。認証アプリの時刻が合っているか確かめてください"; // E-AUTH-004
 
 type Seams = BootOptions & { mail: MailLike; outboundFetch: typeof fetch };
 const fakeMail: MailLike = { send: async () => ({ error: null }) };
@@ -254,7 +256,7 @@ const carry = (options: Record<string, unknown>): Record<string, string> => ({
 const addPasskey = async (
   token: string,
   key: SoftKey = softKey(),
-  o: { beforeVerify?: (challenge: string) => Promise<void> } = {},
+  o: { beforeVerify?: (challenge: string) => Promise<void>; name?: string } = {},
 ) => {
   const begin = await req("GET", OPTIONS, undefined, { headers: bearer(token) });
   if (begin.status !== 200) return { begin, finish: null as Response | null, key };
@@ -264,7 +266,7 @@ const addPasskey = async (
   const finish = await req(
     "POST",
     VERIFY,
-    { response: attest(key, options) },
+    { response: attest(key, options), ...(o.name === undefined ? {} : { name: o.name }) },
     { headers: { ...bearer(token), ...carry(options) } },
   );
   return { begin, finish, key };
@@ -472,6 +474,20 @@ describe("K-309 パスキーを足す（部品の口・本人確認の取り直�
     });
     expect(finish!.status).toBeGreaterThanOrEqual(400);
     expect(await passkeysOf(p.userId)).toHaveLength(0);
+  });
+});
+
+describe("K-309 パスキーを足すときの名前（画面の欄の名前・K-318）", () => {
+  it("K309-API-029 足すときに名前を送る：前後の空白を除き NFKC で保存。41 文字は 422・欄 name で行を作らない", async () => {
+    const p = await person("add-name");
+    const t = await login(p);
+    const ok = await addPasskey(t, softKey(), { name: "  Ｍａｃ　仕事用  " });
+    expect(ok.finish!.status, await ok.finish!.clone().text()).toBe(200);
+    expect((await passkeysOf(p.userId)).map((x) => x.name)).toEqual(["Mac 仕事用"]);
+    const long = await addPasskey(t, softKey(), { name: "あ".repeat(41) });
+    expect(long.finish!.status).toBe(422);
+    expect(fieldsOf(await json(long.finish!))).toContain("name");
+    expect(await passkeysOf(p.userId)).toHaveLength(1);
   });
 });
 
@@ -700,7 +716,7 @@ describe("K-309 本人確認の取り直しをパスキーで（stepUp・代表�
   const AUTH_OPTIONS = "/api/auth/passkey/generate-authenticate-options";
   /** ログイン中に取り直しのチャレンジをもらう（K-304 の始めの口） */
   const challengeFor = async (token: string) => {
-    const r = await req("POST", AUTH_OPTIONS, {}, { headers: bearer(token) });
+    const r = await req("GET", AUTH_OPTIONS, undefined, { headers: bearer(token) });
     expect(r.status, await r.clone().text()).toBe(200);
     const j = (await r.json()) as Record<string, unknown>;
     return {
@@ -745,7 +761,7 @@ describe("K-309 本人確認の取り直しをパスキーで（stepUp・代表�
     expect((await req("DELETE", pk(second), undefined, { headers: bearer(t) })).status).toBe(200);
   });
 
-  it("K309-API-026 他人のパスキーの応答で取り直す：401・STEP_UP_FAILED。時刻は付かない", async () => {
+  it("K309-API-026 他人のパスキーの応答で取り直す：401・STEP_UP_FAILED・体の message は E-AUTH-021 の文（画面は欄の下に出し、ログアウトにしない）。時刻は付かない", async () => {
     const me = await passkeyOnly("stepup-me");
     const them = await passkeyOnly("stepup-them");
     const c = await challengeFor(me.t);
@@ -756,11 +772,13 @@ describe("K-309 本人確認の取り直しをパスキーで（stepUp・代表�
       { headers: { ...bearer(me.t), "x-passkey-challenge": c.token } },
     );
     expect(r.status).toBe(401);
-    expect((await json(r))["code"]).toBe("STEP_UP_FAILED");
+    const j = await json(r);
+    expect(j["code"]).toBe("STEP_UP_FAILED");
+    expect(j["message"]).toBe(MSG_STEP_UP_NG);
     expect(await stepUpAt(me.t)).toBeNull();
   });
 
-  it("K309-API-027 期限の過ぎたチャレンジ・challenge_token を付けない：どちらも 401・STEP_UP_FAILED。時刻は付かない", async () => {
+  it("K309-API-027 期限の過ぎたチャレンジ・challenge_token を付けない：どちらも 401・STEP_UP_FAILED・体の message は E-AUTH-021 の文。時刻は付かない", async () => {
     const { p, t, key } = await passkeyOnly("stepup-old");
     const c = await challengeFor(t);
     const none = await req(
@@ -770,7 +788,9 @@ describe("K-309 本人確認の取り直しをパスキーで（stepUp・代表�
       { headers: bearer(t) },
     );
     expect(none.status).toBe(401);
-    expect((await json(none))["code"]).toBe("STEP_UP_FAILED");
+    const jn = await json(none);
+    expect(jn["code"]).toBe("STEP_UP_FAILED");
+    expect(jn["message"]).toBe(MSG_STEP_UP_NG);
     await admin.query(
       "update kaname_auth.verification set \"expiresAt\" = now() - interval '1 minute' where value like '%' || $1 || '%'",
       [c.challenge],
@@ -782,19 +802,38 @@ describe("K-309 本人確認の取り直しをパスキーで（stepUp・代表�
       { headers: { ...bearer(t), "x-passkey-challenge": c.token } },
     );
     expect(old.status).toBe(401);
-    expect((await json(old))["code"]).toBe("STEP_UP_FAILED");
+    const jo = await json(old);
+    expect(jo["code"]).toBe("STEP_UP_FAILED");
+    expect(jo["message"]).toBe(MSG_STEP_UP_NG);
     expect(await stepUpAt(t)).toBeNull();
   });
 
-  it("K309-API-028 パスワードのある人はこれまでどおり：正しいパスワードで 201（時刻が付く）、違うパスワードで 401・STEP_UP_FAILED", async () => {
+  it("K309-API-028 パスワードのある人はこれまでどおり：正しいパスワードで 201（時刻が付く）、違うパスワードで 401・STEP_UP_FAILED・体の message は E-AUTH-021 の文", async () => {
     const p = await person("stepup-pw");
     const t = await login(p);
     await ageLogin(t, 16);
     const bad = await req("POST", STEP_UP, { password: "wrong-horse-battery-9" }, { headers: bearer(t) });
     expect(bad.status).toBe(401);
-    expect((await json(bad))["code"]).toBe("STEP_UP_FAILED");
+    const jb = await json(bad);
+    expect(jb["code"]).toBe("STEP_UP_FAILED");
+    expect(jb["message"]).toBe(MSG_STEP_UP_NG);
     expect(await stepUpAt(t)).toBeNull();
     await stepUp(t);
     expect(await stepUpAt(t)).not.toBeNull();
+  });
+  it("K309-API-030 2 段階の人が取り直しで違う 6 けた：401・STEP_UP_FAILED・体の message は E-AUTH-004 の文。時刻は付かない", async () => {
+    const p = await person("stepup-code");
+    const t = await enable2fa(await login(p));
+    await ageLogin(t, 16);
+    const r = await req("POST", STEP_UP, { password: PW, code: "000000" }, { headers: bearer(t) });
+    expect(r.status).toBe(401);
+    const j = await json(r);
+    expect(j["code"]).toBe("STEP_UP_FAILED");
+    expect(j["message"]).toBe(MSG_WRONG_CODE);
+    const at = await admin.query<{ at: Date | null }>(
+      "select step_up_at as at from sessions where auth_session_id = $1",
+      [await authSessionId(t)],
+    );
+    expect(at.rows[0]!.at).toBeNull();
   });
 });

@@ -3,6 +3,8 @@
 //   画面の形（実装の役が作る）：app/(outside)/help/page.tsx が設定の運営の宛先（legalValues().operator.email）を渡し、
 //     features/F1/help/help-screen.tsx が getServiceStatus（GET /api/v1/auth/service-status・誰でも読める）を 1 回読んで HelpView に渡す。
 //     答えの読み替えは features/F1/service-status/to-incidents.ts（日本時間）。入口の枠の「困ったとき」は /help、期限切れの足元の「いまの様子」は /help#status。
+//   稼働状況のメンテナンスは、メンテナンス中（ongoing）だけ出す。予定は出さない（代表の答え answer=88f98638a534）。HelpView の status は 一覧・null（読めない）・"loading"（読み込み中）。
+//   モックとの見た目の比べ方は共通の道具 stage2-match.ts の matchMock だけ（精査の後の決め 11）。
 //   口は網の手前で差し替える。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { execFileSync } from "node:child_process";
@@ -10,13 +12,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
-import {
-  STILL_CSS,
-  compareRows,
-  mismatches,
-  readVals,
-  type FidelityPair,
-} from "../../../../scripts/ci/fidelity_compare.mjs";
+import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { AUTH_PAIRS, MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -25,7 +22,6 @@ const BOX = '[data-part="auth-box"]';
 const STATUS_SEC = 'section[aria-labelledby="help-status"]';
 const OPS = process.env["OPS_EMAIL"] || "info@engine-base.com";
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
-const MOCK_WIDTHS = [375, 768, 1440] as const;
 const LINK_TOKEN = "vt_k315_0123456789abcdefghijklmnopqrstuvwxyz";
 const FAIL = "いまは稼働状況を読めません。少したってから開き直してください";
 
@@ -36,26 +32,41 @@ type Status =
   | {
       kind: "ok";
       incidents?: { state: string; title: string; started_at: string }[];
-      maintenance?: { title: string; from: string; to: string } | null;
+      maintenance?: { title: string; from: string; to: string; ongoing: boolean } | null;
     }
   | { kind: "fail"; status: number }
   | { kind: "abort" }
   | { kind: "hold" };
 interface Mock {
   statusCalls: number;
+  /** hold のとき、これを呼ぶと止めていた答え（ふつう）を返す */
+  release: () => void;
 }
-const never = () => new Promise<never>(() => undefined);
 const INCIDENT = { state: "investigating", title: "分身の実行が遅れています", started_at: "2026-11-18T01:20:00Z" };
-const MAINT = { title: "メンテナンス", from: "2026-11-19T17:00:00Z", to: "2026-11-19T18:00:00Z" };
+/** いまメンテナンス中（日本の 11/18 2:00〜11/20 3:00） */
+const MAINT = { title: "メンテナンス", from: "2026-11-17T17:00:00Z", to: "2026-11-19T18:00:00Z", ongoing: true };
+/** これからのメンテナンス（予定）。出さない */
+const PLANNED = { title: "メンテナンス", from: "2026-11-25T17:00:00Z", to: "2026-11-25T18:00:00Z", ongoing: false };
 
 async function mockApi(page: Page, status: Status = { kind: "ok" }, verify: "expired" | null = null): Promise<Mock> {
-  const m: Mock = { statusCalls: 0 };
+  let go: (() => void) | null = null;
+  const held = new Promise<void>((resolve) => {
+    go = resolve;
+  });
+  const m: Mock = { statusCalls: 0, release: () => go?.() };
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route: Route, req: Request) => {
     const p = new URL(req.url()).pathname;
     if (req.method() === "GET" && p === "/api/v1/auth/service-status") {
       m.statusCalls += 1;
-      if (status.kind === "hold") return never();
+      if (status.kind === "hold") {
+        await held;
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ data: { incidents: [], maintenance: null } }),
+        });
+      }
       if (status.kind === "abort") return route.abort("internetdisconnected");
       if (status.kind === "fail")
         return route.fulfill({
@@ -97,75 +108,19 @@ async function freeze(page: Page) {
   await page.clock.pauseAt(new Date("2026-11-18T03:00:01Z"));
 }
 
-// ---------------------------------------------------------------- モックと本番の突き合わせ（fidelity_compare の組の値）
-const FROM_BOX = {
-  max_width: 100_000,
-  canvas: BOX,
-  app: BOX,
-  why: "稼働状況の帯などで箱の上の位置が変わり得るので、箱の中の並びを箱の上の端から比べる",
-};
-const same = (name: string, sel: string, props: string[]): FidelityPair => ({
-  name,
-  role: name,
-  canvas: sel,
-  app: sel,
-  props,
-  y_from: FROM_BOX,
-});
-const BOX_PROPS = ["width", "padding-top", "padding-left", "row-gap", "background-color", "border-radius"];
-const TEXT_PROPS = ["font-size", "font-weight", "color", "x", "y"];
-const HELP_PAIRS: FidelityPair[] = [
-  { name: "箱", role: "箱", canvas: BOX, app: BOX, props: BOX_PROPS },
-  same("見出し", `${BOX} h1`, [...TEXT_PROPS, "texts"]),
-  same("戻る", `${BOX} .k-login-back`, [...TEXT_PROPS, "texts"]),
-  same("区画の見出し", `${BOX} .k-help-sec h2`, [...TEXT_PROPS, "texts"]),
-  same("困りごとの札", `${BOX} .k-auth-choice`, [
-    "width",
-    "height",
-    "x",
-    "y",
-    "border-radius",
-    "background-color",
-    "texts",
-  ]),
-  same("稼働状況の行", `${BOX} .k-help-row`, ["width", "height", "x", "y", "padding-top", "border-top-color"]),
-  same("稼働状況の札", `${BOX} .k-set-pill`, ["font-size", "color", "background-color", "border-radius", "height"]),
-  same("注の箱", `${BOX} .k-auth-note-box`, ["width", "x", "y", "background-color", "border-radius", "font-size"]),
-  {
-    name: "足元",
-    role: "足元",
-    canvas: "nav.k-auth-foot",
-    app: "nav.k-auth-foot",
-    props: ["font-size", "column-gap", "texts"],
-  },
-];
-
-async function sameAsMock(page: Page, mockId: string, width: number, openApp: () => Promise<void>) {
-  const mock = await page.context().newPage();
-  await mock.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
-  await mock.setViewportSize({ width, height: 900 });
-  const res = await mock.goto(`/dev/mock/f1/${mockId}`);
-  expect(res?.status(), `モックの頁 /dev/mock/f1/${mockId}`).toBe(200);
-  await mock.addStyleTag({ content: STILL_CSS });
-  await mock.evaluate(() => document.fonts.ready);
-  const canvasVals = await readVals(mock, HELP_PAIRS, "canvas");
-  await mock.screenshot({ path: test.info().outputPath(`mock-${mockId}-${width}.png`), fullPage: true });
-  await mock.close();
-  await openApp();
-  await page.addStyleTag({ content: STILL_CSS });
-  await page.evaluate(() => document.fonts.ready);
-  const appVals = await readVals(page, HELP_PAIRS, "app");
-  await page.screenshot({ path: test.info().outputPath(`app-${mockId}-${width}.png`), fullPage: true });
-  const rows = compareRows(HELP_PAIRS, canvasVals, appVals);
-  expect(
-    mismatches(rows),
-    JSON.stringify(
-      rows.filter((r) => !r.ok),
-      null,
-      1,
-    ),
-  ).toBe(0);
-}
+// ---------------------------------------------------------------- モックと本番の突き合わせ（共通の道具 matchMock・決め 11）
+//   入口の箱の役（AUTH_PAIRS）に、困ったときの区画の役を足して opts.pairs で渡す（K-316 に頼む・K-318 の申し送り）。
+//   渡した役で比べたことを返った行の役の名で確かめる（道具が pairs を読まないと赤で分かる）
+const HELP_EXTRA: FidelityPair[] = (
+  [
+    ["help-back", `${BOX} .k-login-back`, ["x", "y", "font-size", "color", "texts"]],
+    ["help-h2", `${BOX} .k-help-sec h2`, ["x", "y", "font-size", "font-weight", "color", "texts"]],
+    ["help-row", `${BOX} .k-help-row`, ["width", "height", "x", "y", "padding-top", "border-top-color", "texts"]],
+    ["help-pill", `${BOX} .k-set-pill`, ["height", "font-size", "color", "background-color", "texts"]],
+    ["help-mail", `${BOX} a[href^="mailto:"]`, ["x", "y", "font-size", "color"]],
+  ] as const
+).map(([name, sel, props]) => ({ name, role: name, canvas: sel, app: sel, props: [...props] }));
+type PairsOptions = MatchOptions & { pairs: FidelityPair[] };
 
 // ---------------------------------------------------------------- 行
 
@@ -235,7 +190,7 @@ test("K315-UI-005 稼働状況がふつう：口は 1 回・「Kaname」と札�
   expect(m.statusCalls).toBe(1);
 });
 
-test("K315-UI-006 障害とメンテナンス：日本時間で「11/18 10:20 から」と「11/20（金）2:00〜3:00 メンテナンス」「この間は使えません」・札「障害」「メンテナンス」", async ({
+test("K315-UI-006 障害とメンテナンス中：日本時間で「11/18 10:20 から」と「メンテナンス中です。この間は使えません」「11/20 3:00 まで」・札「障害」「メンテナンス」。予定のメンテナンスは出さない", async ({
   page,
 }) => {
   await mockApi(page, { kind: "ok", incidents: [INCIDENT], maintenance: MAINT });
@@ -245,10 +200,17 @@ test("K315-UI-006 障害とメンテナンス：日本時間で「11/18 10:20 �
   await expect(rows.nth(0)).toContainText("分身の実行が遅れています");
   await expect(rows.nth(0)).toContainText("11/18 10:20 から");
   await expect(rows.nth(0).locator(".k-set-pill")).toHaveText("障害");
-  await expect(rows.nth(1)).toContainText("11/20（金）2:00〜3:00 メンテナンス");
-  await expect(rows.nth(1)).toContainText("この間は使えません");
+  await expect(rows.nth(1)).toContainText("メンテナンス中です。この間は使えません");
+  await expect(rows.nth(1)).toContainText("11/20 3:00 まで");
   await expect(rows.nth(1).locator(".k-set-pill")).toHaveText("メンテナンス");
   for (const i of [0, 1]) await expect(rows.nth(i).locator(".k-set-pill")).toHaveAttribute("data-tone", "warning");
+
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await mockApi(page, { kind: "ok", maintenance: PLANNED });
+  await openHelp(page);
+  await expect(page.locator(`${STATUS_SEC} .k-help-row`)).toHaveCount(1);
+  await expect(page.locator(`${STATUS_SEC} .k-set-pill`)).toHaveText("ふつう");
+  await expect(page.locator(STATUS_SEC).getByText("メンテナンス")).toHaveCount(0);
 });
 
 test("K315-UI-007 稼働状況の口が 500・網が切れる：その区画だけ読めないと出し、ほかは出たまま。「ふつう」は出ない", async ({
@@ -265,10 +227,10 @@ test("K315-UI-007 稼働状況の口が 500・網が切れる：その区画だ�
   }
 });
 
-test("K315-UI-008 稼働状況の答えを待つ間：2.9 秒では文も「ふつう」も無く、3 秒を過ぎて「読み込んでいます…」", async ({
+test("K315-UI-008 稼働状況の答えを待つ間：区画は読み込み中の形で、2.9 秒では文も「ふつう」も「読めません」も無く、3 秒を過ぎて「読み込んでいます…」・答えが来ると「ふつう」", async ({
   page,
 }) => {
-  await mockApi(page, { kind: "hold" });
+  const m = await mockApi(page, { kind: "hold" });
   await freeze(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   const statusReq = page.waitForRequest((r) => r.url().includes("/api/v1/auth/service-status"));
@@ -276,10 +238,15 @@ test("K315-UI-008 稼働状況の答えを待つ間：2.9 秒では文も「ふ�
   await statusReq;
   await expect(page.locator(`${BOX} h1`)).toHaveText("困ったとき");
   await page.clock.runFor(2_900);
-  await expect(page.locator(STATUS_SEC).getByText("読み込んでいます…")).toHaveCount(0);
-  await expect(page.locator(STATUS_SEC).getByText("ふつう")).toHaveCount(0);
+  const sec = page.locator(STATUS_SEC);
+  await expect(sec.getByText("読み込んでいます…")).toHaveCount(0);
+  await expect(sec.getByText("ふつう")).toHaveCount(0);
+  await expect(sec.getByText(FAIL)).toHaveCount(0);
   await page.clock.runFor(200);
-  await expect(page.locator(`${STATUS_SEC} [role="status"]`)).toContainText("読み込んでいます…");
+  await expect(sec.locator('[role="status"]')).toContainText("読み込んでいます…");
+  m.release();
+  await expect(sec.locator(".k-set-pill")).toHaveText("ふつう");
+  await expect(sec.getByText("読み込んでいます…")).toHaveCount(0);
 });
 
 test("K315-UI-009 稼働状況の口が 401：ログインへ移らず /help のまま・区画は読めないと出す", async ({ page }) => {
@@ -348,7 +315,8 @@ test("K315-UI-014 ログイン中の人が /help を開いても、ログイン�
   await openHelp(page);
   await expect(page).toHaveURL(/\/help$/);
   await expect(page.locator(`${BOX} .k-auth-choice`)).toHaveCount(4);
-  await expect(page.getByRole("navigation", { name: "自分の設定の中" })).toHaveCount(0);
+  await expect(page.locator(".k-shell")).toHaveCount(0);
+  await expect(page.locator('[aria-label="自分の設定の中"]')).toHaveCount(0);
 });
 
 test("K315-UI-015 キーボードだけ：戻る → 札 4 つ → 運営のメール → 足元の順に焦点が移り、焦点の輪が見える", async ({
@@ -390,25 +358,33 @@ test("K315-UI-015 キーボードだけ：戻る → 札 4 つ → 運営のメ�
   }
 });
 
-for (const width of MOCK_WIDTHS) {
-  test(`K315-UI-016 モックと本番の突き合わせ（help-n・help-incident・help-unknown・幅 ${width}）：組の値が全部同じ`, async ({
-    page,
-  }) => {
-    const cases: [string, Status][] = [
-      ["help-n", { kind: "ok" }],
-      ["help-incident", { kind: "ok", incidents: [INCIDENT], maintenance: MAINT }],
-      ["help-unknown", { kind: "fail", status: 500 }],
-    ];
-    for (const [id, st] of cases) {
-      await page.unrouteAll({ behavior: "ignoreErrors" });
-      await mockApi(page, st);
-      await sameAsMock(page, id, width, async () => {
-        await openHelp(page, width);
-        if (st.kind === "fail") await expect(page.locator(STATUS_SEC)).toContainText(FAIL);
-        else await expect(page.locator(`${STATUS_SEC} .k-help-row`).first()).toBeVisible();
-      });
-    }
-  });
+const HELP_PROD: Record<string, Status> = {
+  "help-n": { kind: "ok" },
+  "help-incident": { kind: "ok", incidents: [INCIDENT], maintenance: MAINT },
+  "help-unknown": { kind: "fail", status: 500 },
+};
+for (const [id, st] of Object.entries(HELP_PROD)) {
+  for (const w of MATCH_WIDTHS) {
+    test(`K315-UI-016 ${id} 幅 ${w}：入口の箱・見出し・戻る・区画の見出し・札・稼働状況の行と札・注の箱・メールの値がモックと同じ（共通の道具 matchMock）`, async ({
+      browser,
+    }) => {
+      const opts: PairsOptions = { pairs: [...AUTH_PAIRS, ...HELP_EXTRA] };
+      const { rows, bad } = await matchMock(
+        browser,
+        id,
+        w,
+        async (page) => {
+          await mockApi(page, st);
+          await openHelp(page, w);
+          if (st.kind === "fail") await expect(page.locator(STATUS_SEC)).toContainText(FAIL);
+          else await expect(page.locator(`${STATUS_SEC} .k-help-row`).first()).toBeVisible();
+        },
+        opts,
+      );
+      expect(new Set(rows.map((r) => r.part)), "困ったときの役で比べた").toContain("help-h2");
+      expect(bad).toEqual([]);
+    });
+  }
 }
 
 test("K315-UI-017 幅 320〜1440（ふつう・障害とメンテナンス）：横溢れ 0・h1 の 1 文字目が画面の中", async ({ page }) => {
