@@ -1,0 +1,272 @@
+[
+ {
+  "id": "inv-new",
+  "w": 375,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-new-error",
+  "w": 375,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-new-nomsg",
+  "w": 375,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-account",
+  "w": 375,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-signed",
+  "w": 375,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-other",
+  "w": 375,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-member",
+  "w": 375,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE にはもう入っています"
+ },
+ {
+  "id": "inv-expired",
+  "w": 375,
+  "over": 0,
+  "h1": "この招待は期限が過ぎました"
+ },
+ {
+  "id": "inv-resent",
+  "w": 375,
+  "over": 0,
+  "h1": "この招待は期限が過ぎました"
+ },
+ {
+  "id": "inv-resent-already",
+  "w": 375,
+  "over": 0,
+  "h1": "この招待は期限が過ぎました"
+ },
+ {
+  "id": "inv-revoked",
+  "w": 375,
+  "over": 0,
+  "h1": "この招待は取り消されています"
+ },
+ {
+  "id": "inv-used",
+  "w": 375,
+  "over": 0,
+  "h1": "この招待はもう使われています"
+ },
+ {
+  "id": "inv-notfound",
+  "w": 375,
+  "over": 0,
+  "h1": "この招待は見つかりません"
+ },
+ {
+  "id": "inv-wait",
+  "w": 375,
+  "over": 0,
+  "h1": "少し待ってください"
+ },
+ {
+  "id": "inv-down",
+  "w": 375,
+  "over": 0,
+  "h1": "いま Kaname の調子が悪くなっています"
+ },
+ {
+  "id": "inv-new",
+  "w": 768,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-new-error",
+  "w": 768,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-new-nomsg",
+  "w": 768,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-account",
+  "w": 768,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-signed",
+  "w": 768,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-other",
+  "w": 768,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-member",
+  "w": 768,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE にはもう入っています"
+ },
+ {
+  "id": "inv-expired",
+  "w": 768,
+  "over": 0,
+  "h1": "この招待は期限が過ぎました"
+ },
+ {
+  "id": "inv-resent",
+  "w": 768,
+  "over": 0,
+  "h1": "この招待は期限が過ぎました"
+ },
+ {
+  "id": "inv-resent-already",
+  "w": 768,
+  "over": 0,
+  "h1": "この招待は期限が過ぎました"
+ },
+ {
+  "id": "inv-revoked",
+  "w": 768,
+  "over": 0,
+  "h1": "この招待は取り消されています"
+ },
+ {
+  "id": "inv-used",
+  "w": 768,
+  "over": 0,
+  "h1": "この招待はもう使われています"
+ },
+ {
+  "id": "inv-notfound",
+  "w": 768,
+  "over": 0,
+  "h1": "この招待は見つかりません"
+ },
+ {
+  "id": "inv-wait",
+  "w": 768,
+  "over": 0,
+  "h1": "少し待ってください"
+ },
+ {
+  "id": "inv-down",
+  "w": 768,
+  "over": 0,
+  "h1": "いま Kaname の調子が悪くなっています"
+ },
+ {
+  "id": "inv-new",
+  "w": 1440,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-new-error",
+  "w": 1440,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-new-nomsg",
+  "w": 1440,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-account",
+  "w": 1440,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-signed",
+  "w": 1440,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-other",
+  "w": 1440,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE に招待されています"
+ },
+ {
+  "id": "inv-member",
+  "w": 1440,
+  "over": 0,
+  "h1": "株式会社ENGINE BASE にはもう入っています"
+ },
+ {
+  "id": "inv-expired",
+  "w": 1440,
+  "over": 0,
+  "h1": "この招待は期限が過ぎました"
+ },
+ {
+  "id": "inv-resent",
+  "w": 1440,
+  "over": 0,
+  "h1": "この招待は期限が過ぎました"
+ },
+ {
+  "id": "inv-resent-already",
+  "w": 1440,
+  "over": 0,
+  "h1": "この招待は期限が過ぎました"
+ },
+ {
+  "id": "inv-revoked",
+  "w": 1440,
+  "over": 0,
+  "h1": "この招待は取り消されています"
+ },
+ {
+  "id": "inv-used",
+  "w": 1440,
+  "over": 0,
+  "h1": "この招待はもう使われています"
+ },
+ {
+  "id": "inv-notfound",
+  "w": 1440,
+  "over": 0,
+  "h1": "この招待は見つかりません"
+ },
+ {
+  "id": "inv-wait",
+  "w": 1440,
+  "over": 0,
+  "h1": "少し待ってください"
+ },
+ {
+  "id": "inv-down",
+  "w": 1440,
+  "over": 0,
+  "h1": "いま Kaname の調子が悪くなっています"
+ }
+]
