@@ -1,5 +1,5 @@
 // K-326 の試験：口の登録を hooks のファイルの register と作り手の一覧（all.generated.ts）から差す。閉じる道は disabled-paths.d から足す。
-//   行 ID は K326-HOOK-NNN（チケット 11_tickets/K-326.md の表の行と 1 対 1）。DB なし：束ねは偽の module、一覧は本物を読む
+//   行 ID は K326-BIND-NNN（チケット 11_tickets/K-326.md の表の行と 1 対 1）。DB なし：束ねは偽の module、一覧は本物を読む
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,7 +37,7 @@ function mod(
 }
 
 describe("K-326 束ね", () => {
-  it("K326-HOOK-001 2 つの module の口を 1 つに束ねる", async () => {
+  it("K326-BIND-001 2 つの module の口を 1 つに束ねる", async () => {
     const { buildHooks } = await registry();
     const a1 = fn("a");
     const b1 = fn("b");
@@ -47,14 +47,14 @@ describe("K-326 束ね", () => {
     expect(out["opB"]).toBe(b1);
   });
 
-  it("K326-HOOK-002 同じ口を 2 つが持てば止める", async () => {
+  it("K326-BIND-002 同じ口を 2 つが持てば止める", async () => {
     const { buildHooks } = await registry();
     expect(() =>
       buildHooks([mod("aHooks", { opA: fn("a") }), mod("bHooks", { opA: fn("b") })], deps, "server"),
     ).toThrow(/opA[\s\S]*(aHooks[\s\S]*bHooks|bHooks[\s\S]*aHooks)/);
   });
 
-  it("K326-HOOK-003 fuzz は skip を外し、関数があればそれを使う", async () => {
+  it("K326-BIND-003 fuzz は skip を外し、関数があればそれを使う", async () => {
     const { buildHooks } = await registry();
     const a = mod("aHooks", { opA: fn("a") }, { skip: "訳" });
     const b1 = fn("b");
@@ -71,7 +71,7 @@ describe("K-326 束ね", () => {
 });
 
 describe("K-326 差し替え", () => {
-  it("K326-HOOK-010 replaces に書いた側が、並びに関わらず同じ口を持つ", async () => {
+  it("K326-BIND-010 replaces に書いた側が、並びに関わらず同じ口を持つ", async () => {
     const { buildHooks } = await registry();
     const mine = fn("delegate");
     const a = mod("aHooks", { getX: mine }, "same", ["getX"]);
@@ -86,7 +86,7 @@ describe("K-326 差し替え", () => {
     }
   });
 
-  it("K326-HOOK-011 差し替える相手の無い replaces は止める", async () => {
+  it("K326-BIND-011 差し替える相手の無い replaces は止める", async () => {
     const { buildHooks } = await registry();
     expect(() => buildHooks([mod("aHooks", { getY: fn("a") }, "same", ["getY"])], deps, "server")).toThrow(
       /getY[\s\S]*aHooks/,
@@ -95,7 +95,7 @@ describe("K-326 差し替え", () => {
 });
 
 describe("K-326 本物の差し替え", () => {
-  it("K326-HOOK-012 getTicket は今と同じく delegateHooks が差し替える", async () => {
+  it("K326-BIND-012 getTicket は今と同じく delegateHooks が差し替える", async () => {
     const HOOK_MODULES = await modules();
     const by = new Map(HOOK_MODULES.map((m) => [m.name, m]));
     expect(by.get("delegateHooks")?.replaces ?? []).toContain("getTicket");
@@ -106,7 +106,7 @@ describe("K-326 本物の差し替え", () => {
 });
 
 describe("K-326 本物の一覧", () => {
-  it("K326-HOOK-004 どの module も name・make・fuzz を持ち、name は重ならない", async () => {
+  it("K326-BIND-004 どの module も name・make・fuzz を持ち、name は重ならない", async () => {
     const HOOK_MODULES = await modules();
     expect(HOOK_MODULES.length).toBeGreaterThan(0);
     for (const m of HOOK_MODULES) {
@@ -122,7 +122,7 @@ describe("K-326 本物の一覧", () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it("K326-HOOK-005 hooks のファイルの register が全部一覧に入っている", async () => {
+  it("K326-BIND-005 hooks のファイルの register が全部一覧に入っている", async () => {
     const HOOK_MODULES = await modules();
     const files = import.meta.glob("../src/hooks/*.ts", { eager: true }) as Record<string, { register?: HookModule }>;
     const own = Object.entries(files).filter(([p]) => !/\/(registry|[^/]*\.generated)\.ts$/.test(p));
@@ -134,7 +134,7 @@ describe("K-326 本物の一覧", () => {
     for (const r of regs) expect(HOOK_MODULES).toContain(r);
   });
 
-  it("K326-HOOK-006 本物のサーバーと fuzz の的は一覧から差す", () => {
+  it("K326-BIND-006 本物のサーバーと fuzz の的は一覧から差す", () => {
     const server = readFileSync(join(HERE, "../src/server.ts"), "utf8");
     const fuzz = readFileSync(join(HERE, "fuzz/server.ts"), "utf8");
     const call = /(?<![\w.])(?!build|define)[a-z]\w*Hooks\s*\(/;
@@ -146,7 +146,7 @@ describe("K-326 本物の一覧", () => {
     expect(fuzz).toMatch(/"fuzz"/);
   });
 
-  it("K326-HOOK-007 fuzz で外すのは今の 4 つだけで、理由は今のまま", async () => {
+  it("K326-BIND-007 fuzz で外すのは今の 4 つだけで、理由は今のまま", async () => {
     const HOOK_MODULES = await modules();
     const skipped = HOOK_MODULES.filter((m) => typeof m.fuzz === "object" && "skip" in m.fuzz);
     expect(skipped.map((m) => m.name).sort()).toEqual(
@@ -157,7 +157,7 @@ describe("K-326 本物の一覧", () => {
 });
 
 describe("K-326 閉じる道", () => {
-  it("K326-HOOK-008 今閉じている道を全部持ち、同じ道が 2 つない", () => {
+  it("K326-BIND-008 今閉じている道を全部持ち、同じ道が 2 つない", () => {
     const want = [
       "/sign-in/email",
       "/sign-out",
@@ -172,7 +172,7 @@ describe("K-326 閉じる道", () => {
     expect(new Set(DISABLED_PATHS).size).toBe(DISABLED_PATHS.length);
   });
 
-  it("K326-HOOK-009 断片の道は全部 DISABLED_PATHS に入る", () => {
+  it("K326-BIND-009 断片の道は全部 DISABLED_PATHS に入る", () => {
     const parts = import.meta.glob("../../../packages/auth/src/disabled-paths.d/K-*.ts", { eager: true }) as Record<
       string,
       { PATHS: readonly string[] }

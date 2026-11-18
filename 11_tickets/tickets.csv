@@ -1807,7 +1807,7 @@ K-326,口の登録と部品の閉じる道を、作り手が作る一覧にす�
 - 閉じる道は `packages/auth/src/disabled-paths.d/K-<番号>.ts` に置き、作り手が `packages/auth/src/disabled-paths.generated.ts` にまとめる
 にする。同じ口（operationId）を 2 つの hooks が持てば、束ねる所で止める（今は後から広げた方が黙って勝つ）。わざと差し替える物（今は delegateHooks の getTicket だけ：K-60 の詳細に can.delegate を足した物）は、差し替える側が register に `replaces: [""getTicket""]` と書き、並びに関わらずその側が持つ。
 
-振る舞いは変えない：本物のサーバーと fuzz の的が差す口の集まり・fuzz で外す 4 つの工場とその理由・閉じる道の集まりは、今と同じ。","- [ ] 下の表の 20 行（K326-HOOK-001〜012・K326-GEN-001〜008）が緑：`apps/api/test/k326-api-registry.test.ts`・`scripts/ci/k326_ts_registries_test.py`
+振る舞いは変えない：本物のサーバーと fuzz の的が差す口の集まり・fuzz で外す 4 つの工場とその理由・閉じる道の集まりは、今と同じ。","- [ ] 下の表の 20 行（K326-BIND-001〜012・K326-GEN-001〜008）が緑：`apps/api/test/k326-api-registry.test.ts`・`scripts/ci/k326_ts_registries_test.py`
 - [ ] 自分の確かめ（下）の 2 つが同じ
 - [ ] 前からの試験は下の「前からの試験を替えた所」のとおりで緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
