@@ -218,4 +218,24 @@ describe("K-333 今のアカウントで参加：ログインの状態 × 招待
     const inv = await h.invite(host, { email: me.email.toUpperCase() });
     expect((await h.accept(inv.token, {}, { headers: h.bearer(await h.tokenOf(me)) })).status).toBe(201);
   });
+  it("K333-API-013 外に影響する手順（参加と切り替えを 1 つの取引）の失敗：参加の関数が使えない（実行の権限を一時的に外す）：503・E-PAGE-003。所属は無く、招待は使われず、その印の行は元のワークスペースのまま", async () => {
+    const host = await h.owner("host013");
+    const me = await h.makeUser("me013");
+    const inv = await h.invite(host, { email: me.email });
+    const t = await h.tokenOf(me);
+    await h.admin.query("revoke execute on function app.join_invitation(text, text, text) from kaname_app");
+    let r!: Response;
+    try {
+      await h.captureLogs(async () => {
+        r = await h.accept(inv.token, {}, { headers: h.bearer(t) });
+      });
+    } finally {
+      await h.admin.query("grant execute on function app.join_invitation(text, text, text) to kaname_app");
+    }
+    expect(r.status).toBe(503);
+    expect(await errOf(r)).toContain("E-PAGE-003");
+    expect(await membership(me, host.tenantId)).toHaveLength(0);
+    expect((await h.row(inv.id)).accepted_member_id).toBeNull();
+    expect((await sessionOf(t))!.tenant_id).toBe(me.tenantId);
+  });
 });

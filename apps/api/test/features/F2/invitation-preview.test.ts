@@ -126,7 +126,7 @@ describe("K-331 招待の下見：招待の状態 × ログインの状態", () 
     const p = await h.owner("own010b");
     const left = await h.makeUser("left010");
     const m = await h.admin.query<{ id: string }>(
-      "insert into members (tenant_id, kind_id, display_name, role_id) values ($1, 'human', '抜けた人', 'member') returning id",
+      "insert into members (tenant_id, scope_id, kind_id, display_name, role_id) select $1, s.id, 'human', '抜けた人', 'member' from scopes s where s.tenant_id = $1 and s.parent_id is null and s.deleted_at is null order by s.created_at limit 1 returning id",
       [p.tenantId],
     );
     await h.admin.query(
@@ -182,6 +182,26 @@ describe("K-331 招待の下見：招待の状態 × ログインの状態", () 
     const r = await h.preview(inv.token, { headers: h.bearer("broken-token-k331") });
     expect(r.status).toBe(200);
     expect((await data(r)).signed_in).toBeNull();
+  });
+  it("K331-API-016 外に影響する手順の失敗：下見の関数が使えない（実行の権限を一時的に外す）：503・E-PAGE-003。招待の行は変わらない", async () => {
+    const o = await h.owner("own016");
+    const inv = await h.invite(o);
+    const before = await h.row(inv.id);
+    await h.admin.query("revoke execute on function app.invitation_preview2(text, text) from kaname_app");
+    let status = 0;
+    let body = "";
+    try {
+      await h.captureLogs(async () => {
+        const r = await h.preview(inv.token);
+        status = r.status;
+        body = await r.text();
+      });
+    } finally {
+      await h.admin.query("grant execute on function app.invitation_preview2(text, text) to kaname_app");
+    }
+    expect(status).toBe(503);
+    expect(body).toContain("E-PAGE-003");
+    expect((await h.row(inv.id)).updated_at.getTime()).toBe(before.updated_at.getTime());
   });
 });
 

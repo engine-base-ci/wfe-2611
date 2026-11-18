@@ -208,4 +208,42 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     await page.waitForURL(/\/mfa-setup/);
     expect(seen.filter((s) => s.startsWith("POST /api/v1/auth/invitations/") && s.endsWith("/accept"))).toHaveLength(1);
   });
+  // ---- 外に影響する手順（画面は口を呼ぶだけ）：参加の口・送り直しの口が失敗したとき
+  test("K335-UI-011 参加の口が 503：ページは移らず、入れた名前は残り、赤の知らせ「いま Kaname の調子が悪くなっています。少し待ってから、もう一度押してください」が出て、「参加する」をもう一度押せる", async ({
+    page,
+  }) => {
+    const o = await signupViaApi();
+    const inv = await invite(o);
+    await guard(page);
+    await page.route(/\/api\/v1\/auth\/invitations\/[^/]+\/accept$/, (r) =>
+      r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ code: "E-PAGE-003" }) }),
+    );
+    await open(page, inv.token);
+    await page.getByLabel("名前").fill("木村 優");
+    await page.getByLabel("パスワード", { exact: true }).fill(PW);
+    await page.getByRole("button", { name: "参加する" }).click();
+    await expect(
+      page
+        .getByRole("alert")
+        .filter({ hasText: "いま Kaname の調子が悪くなっています。少し待ってから、もう一度押してください" }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    await expect(page.getByLabel("名前")).toHaveValue("木村 優");
+    await expect(page.getByRole("button", { name: "参加する" })).toBeEnabled();
+  });
+
+  test("K335-UI-012 送り直しの口が result failed（メールが送れなかった）：赤の知らせ「送れませんでした。もう一度押してください」が出て、「送り直しを頼む」は押せるまま", async ({
+    page,
+  }) => {
+    const o = await signupViaApi();
+    const inv = await invite(o, { expired: true });
+    await guard(page);
+    await page.route(/\/api\/v1\/auth\/invitations\/[^/]+\/resend-request$/, (r) =>
+      r.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ data: { result: "failed" } }) }),
+    );
+    await open(page, inv.token);
+    await page.getByRole("button", { name: "送り直しを頼む" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "送れませんでした。もう一度押してください" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "送り直しを頼む" })).toBeEnabled();
+  });
 });

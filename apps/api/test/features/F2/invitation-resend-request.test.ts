@@ -71,7 +71,7 @@ describe("K-334 送り直しを頼む：招待の状態 × 回数", () => {
   it("K334-API-005 招いた人がもう居ない（members.deleted_at）：そのワークスペースの管理者全員に知らせる（抜けた・招待中の管理者には送らない）", async () => {
     const o = await h.owner("own005");
     const inviter = await h.admin.query<{ id: string }>(
-      "insert into members (tenant_id, kind_id, display_name, role_id) values ($1, 'human', '招いた人', 'member') returning id",
+      "insert into members (tenant_id, scope_id, kind_id, display_name, role_id) select $1, s.id, 'human', '招いた人', 'member' from scopes s where s.tenant_id = $1 and s.parent_id is null and s.deleted_at is null order by s.created_at limit 1 returning id",
       [o.tenantId],
     );
     const inv = await h.invite({ ...o, memberId: inviter.rows[0]!.id }, { expired: true });
@@ -138,6 +138,55 @@ describe("K-334 送り直しを頼む：招待の状態 × 回数", () => {
     expect(await result(await h.resendRequest(inv.token))).toBe("sent");
     expect(((await h.json(await h.preview(inv.token))).data as Record<string, unknown>).state).toBe("expired");
     expect((await h.row(inv.id)).accepted_member_id).toBeNull();
+  });
+  // ---- 外に影響する手順（11_tickets/K-334.md）：① 宛てを引き知らせの行を入れる（1 つの取引）③ メールを送る［残る：送ったメールは取り消せない］④ 頼んだ時刻を書く
+  it("K334-API-011 手順 ① が失敗（宛てを引く関数が使えない・実行の権限を一時的に外す）：503・E-PAGE-003。知らせの行もメールも無い", async () => {
+    const o = await h.owner("own011");
+    const inv = await h.invite(o, { expired: true });
+    const before = mails.length;
+    await h.admin.query("revoke execute on function app.invitation_resend_targets(text) from kaname_app");
+    let r!: Response;
+    try {
+      await h.captureLogs(async () => {
+        r = await h.resendRequest(inv.token);
+      });
+    } finally {
+      await h.admin.query("grant execute on function app.invitation_resend_targets(text) to kaname_app");
+    }
+    expect(r.status).toBe(503);
+    expect(await errOf(r)).toContain("E-PAGE-003");
+    expect(await notes(o.tenantId)).toHaveLength(0);
+    expect(mails.length).toBe(before);
+  });
+
+  it('K334-API-012 手順 ③ の後に ④ が失敗（頼んだ時刻を書けない・試験の間だけの引き金で断る）：送ったメールは取り消せないので 201・{ result: "sent" }。ログに招待の id と「時刻を書けなかった」が出る。次に押すともう一度送る（時刻が無いので 1 日 1 回に数えない）', async () => {
+    const o = await h.owner("own012");
+    const inv = await h.invite(o, { expired: true });
+    const fn = `k334_no_stamp_${h.run.replace(/[^a-z0-9]/g, "_")}`;
+    await h.admin.query(
+      `create function public.${fn}() returns trigger language plpgsql as $$ begin
+         if new.id = '${inv.id}'::uuid and new.resend_requested_at is distinct from old.resend_requested_at
+         then raise exception 'K-334 の試験：時刻を書かせない'; end if; return new; end $$`,
+    );
+    await h.admin.query(
+      `create trigger ${fn} before update on invitations for each row execute function public.${fn}()`,
+    );
+    let r!: Response;
+    let logs = "";
+    try {
+      logs = await h.captureLogs(async () => {
+        r = await h.resendRequest(inv.token);
+      });
+    } finally {
+      await h.admin.query(`drop trigger if exists ${fn} on invitations`);
+      await h.admin.query(`drop function if exists public.${fn}()`);
+    }
+    expect(r.status).toBe(201);
+    expect(await result(r)).toBe("sent");
+    expect(logs).toContain(inv.id);
+    expect(logs).toContain("時刻を書けなかった");
+    expect(await result(await h.resendRequest(inv.token))).toBe("sent");
+    expect(await notes(o.tenantId)).toHaveLength(2);
   });
 });
 

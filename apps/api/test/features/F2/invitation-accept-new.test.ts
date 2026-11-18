@@ -247,4 +247,107 @@ describe("K-332 新しく作って参加：招待の状態 × 入力", () => {
     expect((await h.accept(inv.token, { name: NAME, password: PW })).status).toBe(201);
     expect(((await h.json(await h.preview(inv.token))).data as Record<string, unknown>).state).toBe("used");
   });
+  // ---- 外に影響する手順（11_tickets/K-332.md の「外に影響する手順」）：① 認証の利用者を作る［残る］② 受諾（所属・グループ・規約の同意・出来事を 1 つの取引）③ セッションを作る［残る］
+  it("K332-API-016 手順 ① が失敗（認証の利用者を作れない・試験の間だけの引き金で断る）：503・E-PAGE-003。利用者も members も無く、招待は使われない", async () => {
+    const o = await h.owner("own016");
+    const inv = await h.invite(o);
+    const fn = `k332_no_user_${h.run.replace(/[^a-z0-9]/g, "_")}`;
+    await h.admin.query(
+      `create function public.${fn}() returns trigger language plpgsql as $$ begin
+         if lower(new.email) = lower('${inv.email}') then raise exception 'K-332 の試験：利用者を作らせない'; end if; return new; end $$`,
+    );
+    await h.admin.query(
+      `create trigger ${fn} before insert on kaname_auth."user" for each row execute function public.${fn}()`,
+    );
+    let r!: Response;
+    try {
+      await h.captureLogs(async () => {
+        r = await h.accept(inv.token, { name: NAME, password: PW });
+      });
+    } finally {
+      await h.admin.query(`drop trigger if exists ${fn} on kaname_auth."user"`);
+      await h.admin.query(`drop function if exists public.${fn}()`);
+    }
+    expect(r.status).toBe(503);
+    expect(await errOf(r)).toContain("E-PAGE-003");
+    await nothingMade(inv);
+    expect(await memberOf(inv.email)).toHaveLength(0);
+  });
+
+  it("K332-API-017 手順 ② が失敗（受諾の関数が使えない・実行の権限を一時的に外す）：503・E-PAGE-003。① で作った利用者は消す（宛ての利用者 0）・招待は使われない", async () => {
+    const o = await h.owner("own017");
+    const inv = await h.invite(o);
+    await h.admin.query("revoke execute on function app.accept_invitation(text, text, text) from kaname_app");
+    let r!: Response;
+    try {
+      await h.captureLogs(async () => {
+        r = await h.accept(inv.token, { name: NAME, password: PW });
+      });
+    } finally {
+      await h.admin.query("grant execute on function app.accept_invitation(text, text, text) to kaname_app");
+    }
+    expect(r.status).toBe(503);
+    expect(await errOf(r)).toContain("E-PAGE-003");
+    await nothingMade(inv);
+  });
+
+  it("K332-API-018 手順 ② が失敗し、その後片付け（① の利用者を消す）も失敗：503・E-PAGE-003。利用者は残り（1 人）、ログに招待の id と「後片付け」の語が出る（宛てのメールは出さない）。招待は使われない", async () => {
+    const o = await h.owner("own018");
+    const inv = await h.invite(o);
+    const fn = `k332_keep_user_${h.run.replace(/[^a-z0-9]/g, "_")}`;
+    await h.admin.query(
+      `create function public.${fn}() returns trigger language plpgsql as $$ begin
+         if lower(old.email) = lower('${inv.email}') then raise exception 'K-332 の試験：利用者を消させない'; end if; return old; end $$`,
+    );
+    await h.admin.query(
+      `create trigger ${fn} before delete on kaname_auth."user" for each row execute function public.${fn}()`,
+    );
+    await h.admin.query("revoke execute on function app.accept_invitation(text, text, text) from kaname_app");
+    let r!: Response;
+    let logs = "";
+    try {
+      logs = await h.captureLogs(async () => {
+        r = await h.accept(inv.token, { name: NAME, password: PW });
+      });
+    } finally {
+      await h.admin.query("grant execute on function app.accept_invitation(text, text, text) to kaname_app");
+      await h.admin.query(`drop trigger if exists ${fn} on kaname_auth."user"`);
+      await h.admin.query(`drop function if exists public.${fn}()`);
+    }
+    expect(r.status).toBe(503);
+    expect(await errOf(r)).toContain("E-PAGE-003");
+    expect(await h.authUsers(inv.email)).toBe(1);
+    expect((await h.row(inv.id)).accepted_member_id).toBeNull();
+    expect(logs).toContain(inv.id);
+    expect(logs).toContain("後片付け");
+    expect(logs).not.toContain(inv.email);
+  });
+
+  it("K332-API-019 手順 ③ が失敗（セッションを作れない・試験の間だけの引き金で断る）：503・E-PAGE-003。参加は取り消さない（members と所属は残り、招待は使われた）。その後ログインの口でそのメールとパスワードで入れる（201）", async () => {
+    const o = await h.owner("own019");
+    const inv = await h.invite(o);
+    const fn = `k332_no_session_${h.run.replace(/[^a-z0-9]/g, "_")}`;
+    await h.admin.query(
+      `create function public.${fn}() returns trigger language plpgsql as $$ begin
+         if exists (select 1 from kaname_auth."user" u where u.id = new."userId" and lower(u.email) = lower('${inv.email}'))
+         then raise exception 'K-332 の試験：セッションを作らせない'; end if; return new; end $$`,
+    );
+    await h.admin.query(
+      `create trigger ${fn} before insert on kaname_auth.session for each row execute function public.${fn}()`,
+    );
+    let r!: Response;
+    try {
+      await h.captureLogs(async () => {
+        r = await h.accept(inv.token, { name: NAME, password: PW });
+      });
+    } finally {
+      await h.admin.query(`drop trigger if exists ${fn} on kaname_auth.session`);
+      await h.admin.query(`drop function if exists public.${fn}()`);
+    }
+    expect(r.status).toBe(503);
+    expect(await errOf(r)).toContain("E-PAGE-003");
+    expect(await memberOf(inv.email)).toHaveLength(1);
+    expect((await h.row(inv.id)).accepted_member_id).not.toBeNull();
+    expect((await h.signIn(inv.email, PW)).status).toBe(201);
+  });
 });

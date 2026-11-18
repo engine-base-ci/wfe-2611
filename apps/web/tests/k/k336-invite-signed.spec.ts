@@ -204,4 +204,26 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
       }
     });
   }
+  test("K336-UI-008 外に影響する手順の失敗：「今のアカウントで参加する」の口が 503、「ログアウトして開き直す」の口が 503：どちらもページは移らず、赤の知らせ「いま Kaname の調子が悪くなっています。少し待ってから、もう一度押してください」が出て、同じボタンをもう一度押せる", async ({
+    page,
+  }) => {
+    const host = await signupViaApi("株式会社失敗");
+    const me = await withEntry(await signupViaApi());
+    const same = await invite(host, me.email);
+    const other = await invite(host, `${randomBytes(4).toString("hex")}-y@example.com`);
+    await loginAs(page, me.token);
+    await page.route(/\/api\/v1\/auth\/(invitations\/[^/]+\/accept|sign-out)$/, (r) =>
+      r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ code: "E-PAGE-003" }) }),
+    );
+    for (const [tok, button] of [
+      [same.token, "今のアカウントで参加する"],
+      [other.token, "ログアウトして開き直す"],
+    ] as const) {
+      await open(page, tok);
+      await page.getByRole("button", { name: button }).click();
+      await expect(page.getByRole("alert").filter({ hasText: "いま Kaname の調子が悪くなっています" })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/invite/${tok}$`));
+      await expect(page.getByRole("button", { name: button })).toBeEnabled();
+    }
+  });
 });
