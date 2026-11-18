@@ -14769,6 +14769,325 @@
    "file": "11_tickets/K-322.md"
   },
   {
+   "id": "K-324",
+   "title": "同時に作ってもぶつからない形にする（共通の表・口の登録・閉じる道・migration の番号・秘密の検査・親チケットを、チケットごとのファイルか作り手の生成物に）",
+   "kind": "タスク",
+   "stage": "未着手",
+   "parent": "",
+   "milestone": "共通",
+   "area": "CI",
+   "assignee": "実装",
+   "due": "2026-11-19",
+   "estimate_hours": "4",
+   "estimate_basis": "葉 4 本（K-325〜K-328・各 1 時間）の和",
+   "decisions": [
+    "D-133.7"
+   ],
+   "split": "",
+   "choke_points": [],
+   "tests": [],
+   "depends_on": [],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [],
+   "ci_wide": [],
+   "changes": [
+    "11_tickets/K-324.md"
+   ],
+   "sections": {
+    "目的": "2026-11-18、段 2・段 3 を同時に作ったら、本線へ 1 本入るたびに走っている全部のチケットが同じファイルでぶつかり、取り込み直し 44 回・捨てた緑の CI 28 回で半日以上ずれた（.ticket-flow/research/delay-2026-11-18.md）。\n元は、どのチケットも 1 行ずつ足す共通のファイル：口の登録（server.ts・fuzz の的）・契約の形の表・CI の範囲の地図・エラーの一覧・EARS の対応・画面と口の表・部品の閉じる道・migration の一覧と番号・親チケットの apis／tests・.gitleaksignore。\n\nこれを「チケットごとのファイル（`<名前>.d/K-xxx.*`）を読んで足し合わせ、同じ鍵が 2 つあれば止める」か「作り手が作る生成物（ぶつかったら本線の版にして作り直す）」に替え、2 本が同時に足してもぶつからない形にする。振る舞いは 1 つも変えない（全部の試験がそのまま緑・CI の範囲の決め方も同じ結果）。\n\n分類: TOOL",
+    "葉": "| 葉 | 中身 | 依存 |\n|---|---|---|\n| K-325 | 表（screen_api.py・契約の形の表は .d/ を読んで足す／errors.json・ears-elsewhere.json・ci_scope.json は .d/ から作る生成物）・足し合わせの部品と作り手 | 無い |\n| K-326 | 口の登録（hooks の register → 作り手の一覧 → server.ts と fuzz の的）・閉じる道（disabled-paths.d） | K-325 |\n| K-327 | migration の名前を時刻に（飛びを許す・一覧は作り手） | K-326 |\n| K-328 | .gitleaks.toml の path で試験の作り物の置き場を外す・親と子が同じ口と試験を持てば子を持ち主に | K-327 |\n\n4 本は鎖にした：どの 2 本も、このチケット群そのものの共通のファイル（generated.json・ticket-flow.yaml の changes_ignore・05_flow/build_testplan.py の gate 65 の 1 行・ci_scope.d/_base.json・contract_shape_test.py）を触る。このチケット群が入った後は、こうした所に足すのも .d/ か生成物になる（build_testplan.py の gate 65 の 1 行は残る・申し送り）。\n\n### テストの型の受け（分類 TOOL）\n\n| 型 | どこで受けるか |\n|---|---|\n| TP-TOOL-01 日本語の名前のファイル | 葉が受ける（K-325〜K-328 の「テストの型の受け」） |\n| TP-TOOL-02 検査が何も見ていないのに緑 | 葉が受ける（同じ） |\n| TP-TOOL-03 容れ物の中と手元で違う | 葉が受ける（同じ）。親は実装を持たない |",
+    "完了の条件": "- [ ] 葉の 4 本が入った\n- [ ] 入った後、段 3 の残りの葉（K-332〜K-337）のチケットの changes: を .d/ と生成物の住所に書き直した（切る段の仕事・PM が決める）",
+    "申し送り": "- PM：4 本が入ったら `.ticket-flow/local.yaml` を直す（touch_rules の住所・test_registries・catch_up.union の .gitleaksignore）。中身は各葉の申し送り\n- まだ残るぶつかりの元：`05_flow/build_testplan.py` の gate 65 の 1 行（新しい Python の自己試験を足すたびに同じ行に足す）。同じ形で分けるなら別のチケット"
+   },
+   "file": "11_tickets/K-324.md"
+  },
+  {
+   "id": "K-325",
+   "title": "表をチケットごとのファイルに分ける（screen_api.py・契約の形の表は .d/ を読んで足す／errors.json・ears-elsewhere.json・ci_scope.json は .d/ から作る生成物）（K-324 の葉）",
+   "kind": "タスク",
+   "stage": "未着手",
+   "parent": "K-324",
+   "milestone": "共通",
+   "area": "CI",
+   "assignee": "実装",
+   "due": "2026-11-19",
+   "estimate_hours": "1",
+   "estimate_basis": "実測なし・仮。足し合わせの部品 1 つ（registry_d.py）20 分・作り手 1 つ（build_registries.py）と 3 つの表の移し 20 分・読む側の付け替え（cut_check・cut_take・k191・地図）10 分・自分の確かめ 10 分。段 2 の K-330（切る段の検査・Python だけ・1 時間）に近い",
+   "decisions": [
+    "D-133.7"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "リポジトリの中の表と作り手と検査だけ。外界に触らない",
+   "tests": [
+    "scripts/ci/k325_registries_test.py"
+   ],
+   "carry": [
+    "scripts/ci/k191_regen_all_test.py"
+   ],
+   "depends_on": [],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [],
+   "ci_wide": [
+    "ci"
+   ],
+   "changes": [
+    "scripts/ci/registry_d.py",
+    "scripts/ci/build_registries.py",
+    "05_flow/screen_api.py",
+    "05_flow/screen_api.d/",
+    "scripts/ci/contract_shape_test.py",
+    "scripts/ci/contract_shape.d/",
+    "07_qa/test-specs/errors.json",
+    "07_qa/test-specs/errors.d/",
+    "07_qa/test-plan/ears-elsewhere.json",
+    "07_qa/test-plan/ears-elsewhere.d/",
+    "scripts/ci/ci_scope.json",
+    "scripts/ci/ci_scope.d/",
+    "scripts/ci/generated.json",
+    "ticket-flow.yaml",
+    "scripts/ci/cut_check.py",
+    "scripts/tickets/cut_take.py",
+    "scripts/ci/k191_regen_all_test.py",
+    "05_flow/build_testplan.py",
+    "11_tickets/K-325.md"
+   ],
+   "sections": {
+    "目的": "段 2・段 3 を同時に作ったとき、どのチケットも同じ表の終わりに 1 行ずつ足すので、本線へ 1 本入るたびに走っている全部のチケットがぶつかり、取り込み直しと CI の流し直しが 44 回起きた（.ticket-flow/research/delay-2026-11-18.md）。\nこのチケットは、そのうち Python と JSON の 5 つの表を「チケットごとのファイル（`<名前>.d/K-xxx.*`）を読んで足し合わせる」形にする。2 本のチケットが同時に足しても、別のファイルなのでぶつからない。同じ鍵を 2 つのファイルが持てば、足し合わせる所で止める（黙ってどちらかを取らない）。\n\n- `05_flow/screen_api.py`・`scripts/ci/contract_shape_test.py`：今の中身はそのファイルに残し（読む側 5 か所と me-workspace.test.ts の文字の探し方を変えない）、ファイルの最後で `.d/` の分を足す\n- `07_qa/test-specs/errors.json`・`07_qa/test-plan/ears-elsewhere.json`・`scripts/ci/ci_scope.json`：今の中身を `.d/_base.json` に移し、`.d/` から作る生成物に替える（読む側は約 40 か所あり、今の住所のまま読む）。生成物なので、取り込みでぶつかっても本線の版にして作り直す（changes_ignore）\n\n振る舞いは 1 つも変えない：足し合わせた結果は今の中身と同じ（JSON は中身が同じ・並びの順も同じ。字下げの形だけは作り手の形にそろう）。",
+    "完了の条件": "- [ ] 下の表の 18 行（K325-REG-001〜018）が緑：`scripts/ci/k325_registries_test.py`\n- [ ] 作り直した 3 つの生成物の中身が、移す前の本線の版と同じ（下の「自分の確かめ」）\n- [ ] 前からの試験は下の「前からの試験を替えた所」のとおりで緑\n- [ ] 手元の CI（このチケットの範囲）が緑",
+    "前提と制約": "分類: TOOL\n\n- 依存：無い\n- 足し合わせの順はファイル名の順（`_base` が先、続いて `K-` の番号の順）。リストはこの順につなぐ。今の中身は `_base` にあるので、今の並びは変わらない\n- 名前の決まり：`.d/` に置けるのは `_base.json`（生成物の 3 つだけ）・`K-<数字>.json`／`K-<数字>.py`・`README.md`。ほかの名前は止める（チケットごとに 1 つ、を守る）\n- エラーの番号（E-<類>-NNN）は、分けても「同じ類の次の番号」を 2 本が取り合う。番号の決め方は変えない（画面にも出る）。重なれば作り手が止めるので、後から入る方が付け替える（今と同じ。違いは、本当に重なったときだけ止まること）\n- `.ticket-flow/local.yaml` の touch_rules（口を足すチケットの changes: に要る 5 つの住所）は PM の控えなので、このチケットでは触らない。入った後に PM が `.d/` の住所に替える（申し送り）",
+    "依存の理由": "無い（depends_on は空）",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 足し合わせの部品 | `scripts/ci/registry_d.py`（新規）：`class RegistryConflict(Exception)`、`FRAGMENT = re.compile(r\"^K-\\d+\\.(py\\|json)$\")`、`fragments(directory: Path, suffix: str) -> list[Path]`（名前の順。`_base.json`・`README.md` は外す。決まりに合わない名前は RegistryConflict で止める）、`merge_py(target: dict, directory: Path, names: Sequence[str], screen_lists: Sequence[str] = ()) -> list[Path]`（`.py` の断片を 1 つずつ別の名前空間で実行し、大文字の名前ごとに target へ足す：dict は鍵ごと・同じ鍵は RegistryConflict（2 つのファイル名と鍵を文に出す）／set は和／list はつなぐ／screen_lists に挙げた名前（SCREEN_API）は「画面 → 行のリスト」で、同じ画面は行をつなぎ、全部の行の operationId（行の 5 つ目）が重なれば止める。names に無い大文字の名前は止める（書き間違いを黙って捨てない）。実行の失敗はファイル名つきで止める）。断片の中で base の値を書き換えることはできない（鍵が重なれば止まる） |\n| 作り手 | `scripts/ci/build_registries.py`（新規）：`build(kind: str, directory: Path) -> dict` と `python3 scripts/ci/build_registries.py [--check] [--only <kind> --dir <フォルダ> --out <ファイル>]`（引数なしは 3 つを本物の住所に書く。`--only` は 1 つだけを指定のフォルダから指定のファイルへ・試験が使う。止まったときは何も書かない）。kind は 3 つ：errors（`errors` のリストをつなぐ・`id` が重なれば止める・`classes` も `id` で同じ・ほかの鍵は `_base` だけが持てる）／ears（`ops` の鍵ごと・重なれば止める・ほかの鍵は `_base` だけ）／ci_scope（`data_links` はつなぐ・`reads_ok` は鍵ごとで重なれば止める・`no_test_paths` はつないで同じ道が 2 つなら止める・ほかの鍵は `_base` だけ）。書き出しは `json.dumps(obj, ensure_ascii=False, indent=1) + \"\\n\"`。`--check` は書かずに、今のファイルと違えば 1 で終わる。止めるときは最後の 1 行に「<kind>: <ファイル> と <ファイル> が <鍵> を両方持つ」を出して 1 で終わる |\n| 表の移し（生成物の 3 つ） | 今の `07_qa/test-specs/errors.json` → `07_qa/test-specs/errors.d/_base.json`、`07_qa/test-plan/ears-elsewhere.json` → `07_qa/test-plan/ears-elsewhere.d/_base.json`、`scripts/ci/ci_scope.json` → `scripts/ci/ci_scope.d/_base.json`（中身はそのまま・git mv で履歴を残す）。作り手で元の住所に作り直す。`scripts/ci/generated.json` に作り手を 1 行（outputs は 3 つ・入力の `.d/` も書く）、`ticket-flow.yaml` の changes_ignore に 3 つを足し、ears-elsewhere.json を「手で持つ物」と書いた註を直す |\n| 表の移し（Python の 2 つ） | `05_flow/screen_api.py` の最後に `from registry_d import merge_py` 相当（scripts/ci を sys.path に足す・importlib で読まれても動く形）で `merge_py(globals(), Path(__file__).parent / \"screen_api.d\", names=(SCREEN_API・INPUTS・ERRORS_4XX・RESPONSES・REQUIRED_INPUTS・VALUE_RANGES・PATH_PATTERNS・NOT_NULL_ANSWERS・UNEXPRESSIBLE_422・RATES・QUERIES・PERMS・META・HEADERS・LIST_DETAILS・EARS_OK・LIST_OPS・TERMS_OPEN_OPS・RAW_200・NO_GENERIC_409・STATIC_SCREENS の今ある物全部), screen_lists=(\"SCREEN_API\",))`。`scripts/ci/contract_shape_test.py` も表の定義の直後で `scripts/ci/contract_shape.d` を同じく足す（REQUIRED_INPUTS・NO_REQUIRED_INPUTS・VALUE_RANGES・PATH_PATTERNS・AGENT_ANSWERS・UNEXPRESSIBLE_422 ほか、今ある大文字の表全部）。両方の `.d/` に README.md（置き方を 3 行）を置く |\n| 範囲の地図 | `scripts/ci/ci_scope.d/_base.json` の data_links・web_select.registry・jobs の paths・gates で `05_flow/screen_api.py` と `scripts/ci/contract_shape_test.py` を書いている所に、同じ並びで `05_flow/screen_api.d/**`・`scripts/ci/contract_shape.d/**` を足す（断片を変えたチケットが、今と同じ試験を流す）。生成物の 3 つは今までどおり差分に出るので、地図は足さなくてよい |\n| 切る段の道具 | `scripts/ci/cut_check.py`：`COMMON_ENTRIES` は変えずに、新しく `COMMON_DIRS = (\"05_flow/screen_api.d/\", \"scripts/ci/contract_shape.d/\", \"07_qa/test-specs/errors.d/\", \"07_qa/test-plan/ears-elsewhere.d/\", \"scripts/ci/ci_scope.d/\")` を足し、`_common` がその下も共通と見る（前からの試験 k330 の COMMON_ENTRIES の見本はそのまま通る）。`scripts/tickets/cut_take.py`：`07_qa/test-plan/ears-elsewhere.d/` があるリポジトリでは、ears-elsewhere.json の 3 つの版の足し合わせ（EARS・filter_ears）をせず、carry: の断片をそのまま写す（生成物は作り手で作り直す）。.d/ が無いリポジトリ（前からの試験 k187 の見本）では今のまま |\n| 試験の組み込み | `05_flow/build_testplan.py` の gate 65 の並びの最後に `python3 scripts/ci/k325_registries_test.py` を足す（作り手で v3-gate.yml を作り直す） |",
+    "外に影響する手順": "無い（リポジトリの中のファイルと作り手だけ。DB・外の口・秘密に触らない）",
+    "テスト仕様と確認の結果": "`scripts/ci/k325_registries_test.py`（unittest・DB なし。断片は一時フォルダに作る）\n\n| ID | 観点 | 前提 | 操作 | 期待結果 |\n|---|---|---|---|---|\n| K325-REG-001 | 正常・dict | 一時フォルダに K-1.py（`PERMS = {\"a\": 1}`）と K-2.py（`PERMS = {\"b\": 2}`） | `merge_py({\"PERMS\": {\"z\": 0}}, dir, names=[\"PERMS\"])` | target[\"PERMS\"] が `{\"z\": 0, \"a\": 1, \"b\": 2}`・返り値が [K-1.py, K-2.py] |\n| K325-REG-002 | 重なり・dict | K-1.py と K-2.py が両方 `PERMS = {\"a\": …}` | merge_py | RegistryConflict。文に K-1.py・K-2.py・PERMS・a が全部入る |\n| K325-REG-003 | 重なり・base | target が `{\"PERMS\": {\"a\": 0}}`、K-1.py が `PERMS = {\"a\": 1}` | merge_py | RegistryConflict（文に「a」と K-1.py）。target[\"PERMS\"][\"a\"] は 0 のまま |\n| K325-REG-004 | 正常・set と list | K-1.py `LIST_OPS = {\"x\"}`・`ROWS = [1]`、K-2.py `LIST_OPS = {\"y\"}`・`ROWS = [2]` | merge_py（target は `{\"LIST_OPS\": {\"w\"}, \"ROWS\": [0]}`） | LIST_OPS が {w, x, y}・ROWS が [0, 1, 2]（名前の順） |\n| K325-REG-005 | 正常・画面の行 | target SCREEN_API `{\"s\": [(\"GET\",\"/a\",\"A1\",\"t\",\"opA\",[])]}`、K-1.py が `{\"s\": [(\"POST\",\"/b\",\"A2\",\"t\",\"opB\",[])], \"s2\": [(\"GET\",\"/c\",\"A3\",\"t\",\"opC\",[])]}` | merge_py（screen_lists=[\"SCREEN_API\"]） | s が 2 行（opA・opB の順）・s2 が 1 行 |\n| K325-REG-006 | 重なり・画面の行 | K-1.py が別の画面に operationId opA の行を持つ | merge_py | RegistryConflict（文に opA と K-1.py） |\n| K325-REG-007 | 入力の形・知らない名前 | K-1.py が `PERM = {\"a\": 1}`（書き間違い） | merge_py（names=[\"PERMS\"]） | RegistryConflict（文に PERM と K-1.py）。黙って捨てない |\n| K325-REG-008 | 入力の形・名前の決まり | 一時フォルダに `extra.py`・`k-1.py`・`K-1.json`（py を読むとき） | fragments(dir, \".py\") | extra.py と k-1.py で RegistryConflict。K-1.json は .py の読みでは数えない |\n| K325-REG-009 | 失敗・壊れた断片 | K-1.py の中身が `PERMS = {` | merge_py | RegistryConflict（文に K-1.py）。SyntaxError の跡を出して落ちない |\n| K325-REG-010 | 正常・errors | `_base.json`（errors 2 件・classes 1 件・version）と K-3.json（errors 1 件） | build(\"errors\", dir) | errors が 3 件（base の順のあとに K-3）・version と classes は base のまま |\n| K325-REG-011 | 重なり・errors | K-3.json と K-4.json が同じ id の errors を持つ | `build_registries.py` を一時フォルダで流す | 1 で終わり、最後の行に K-3.json・K-4.json と id |\n| K325-REG-012 | 入力の形・base だけの鍵 | K-3.json が `{\"version\": \"9\"}` | build(\"errors\") | RegistryConflict（version は _base だけが持てる） |\n| K325-REG-013 | 正常と重なり・ears | _base の ops に opA、K-5.json の ops に opB／別の K-6.json にも opB | build(\"ears\") | K-5 だけなら ops が opA・opB／K-6 も置くと RegistryConflict（opB・K-5.json・K-6.json） |\n| K325-REG-014 | 正常と重なり・ci_scope | _base に data_links 1 件・reads_ok {\"a\": \"x\"}、K-7.json に data_links 1 件・reads_ok {\"b\": \"y\"}／K-8.json に reads_ok {\"a\": \"z\"} | build(\"ci_scope\") | K-7 だけなら data_links 2 件（base が先）・reads_ok に a と b／K-8 も置くと RegistryConflict（a） |\n| K325-REG-015 | 作り直しの一致 | 本物のリポジトリ（このチケットを入れた木） | `python3 scripts/ci/build_registries.py --check` | 0 で終わる（3 つの生成物が .d/ から作った物と同じ）。errors.json・ears-elsewhere.json・ci_scope.json の json.load が build() の値と等しい |\n| K325-REG-016 | 登録先 | 本物のリポジトリ | generated.json と ticket-flow.yaml を読む | generated.json のどれか 1 つの作り手の outputs に 3 つの生成物がちょうど入り、run が build_registries.py。ticket-flow.yaml の changes_ignore に 3 つが入る。ears-elsewhere.json を「手で持つ物」と書いた註が無い |\n| K325-REG-017 | 本物の読み手 | 本物のリポジトリに `05_flow/screen_api.d/` と `scripts/ci/contract_shape.d/` がある | importlib で 05_flow/screen_api.py を読む（build_api.py と同じ読み方）・`import contract_shape_test` | どちらも例外なく読め、両方の .d/ の断片（README 以外）の大文字の名前が、モジュールの同じ名前の表に入っている（断片が 0 件なら今の表のまま） |\n| K325-REG-018 | 範囲の地図と切る段 | 本物のリポジトリ | ci_scope.json の data_links・cut_check._common | `05_flow/screen_api.py` を paths に持つ data_links の全部が `05_flow/screen_api.d/**` も持ち、`scripts/ci/contract_shape_test.py` も同じ（contract_shape.d/**）。`cut_check._common(\"05_flow/screen_api.d/K-1.py\")`・`(\"07_qa/test-specs/errors.d/K-1.json\")`・`(\"scripts/ci/ci_scope.d/K-1.json\")` が真 |\n\n自分の確かめ（行の外・作る段で必ず）：移す前の本線の 3 つのファイルと、作り直した 3 つを `python3 -c \"import json,sys; print(json.load(open(sys.argv[1]))==json.load(open(sys.argv[2])))\"` で比べ、3 つとも True を報告に貼る。Python の 2 つは、移す前と後で `build_api.py` を流して 08_api/ の生成物に差が無いこと（`git status` が生成物の変更 0）を貼る。\n\n### テストの型の受け（分類 TOOL）\n\n| 型 | どこで受けるか |\n|---|---|\n| TP-TOOL-01 日本語の名前のファイル | 要らない：断片の名前は `K-<数字>.*` と `_base.json`・`README.md` だけに決め、ほかの名前は止める（K325-REG-008） |\n| TP-TOOL-02 検査が何も見ていないのに緑 | K325-REG-007（知らない名前を黙って捨てない）・009（壊れた断片で落ちる）・015（作り直しが今と同じか）・017（本物の読み手が断片を読む） |\n| TP-TOOL-03 容れ物の中と手元で違う | 要らない：作り手は Python の標準だけで書き、読む物はリポジトリの中だけ。CI の容れ物でも同じ試験（K325-REG-015）が流れる |",
+    "前からの試験を替えた所": "切る段の検査（cut_check.py prior）が出した 22 件と、生成物にする表を文字で読む前からの試験（下の search）。\n\n- scripts/ci/k191_regen_all_test.py: 替える — `HAND` から ears-elsewhere.json を外した（生成物になる・切る段で替えた・carry:）\n- apps/api/test/authz_rows.test.ts: 替えない — ears-elsewhere.json の `.ops` の鍵を読むだけ。作り直した中身は今と同じ\n- apps/api/test/features/contract/k144-contract.test.ts: 替えない — 作り手の生成物（08_api・packages/contracts）を読む。screen_api.py の表の中身は今と同じ\n- scripts/ci/ci_lean_test.py: 替えない — 本物の ci_scope.json を load_rules で読む。中身は今と同じ（字下げの形だけ作り手の形）\n- scripts/ci/ci_results_test.py: 替えない — ci_scope.json の中身に頼らない（範囲の結果の記録の形を見る）\n- scripts/ci/ci_scope_test.py: 替えない — 本物の ci_scope.json を load_rules で読む。中身は今と同じ\n- scripts/ci/k172_ci_shape_test.py: 替えない — workflow と CI の形を見る。gate 65 の並びに 1 つ足すだけ\n- scripts/ci/k174_flow_config_test.py: 替えない — ticket-flow.yaml の形を見る。changes_ignore に 3 行足すだけ（形は同じ）\n- scripts/ci/k175_flow_config_test.py: 替えない — 同じ\n- scripts/ci/k178_flow_config_test.py: 替えない — 同じ\n- scripts/ci/k185_hook_regions_test.py: 替えない — `import contract_shape_test` して表を読む。表は .d/ を足した後も同じ名前で在る\n- scripts/ci/k188_human_sheet_test.py: 替えない — 人の確かめの表を見る。ticket-flow.yaml の human_check の欄は変えない\n- scripts/ci/k195_runner_chrome_test.py: 替えない — ticket-flow.yaml の vm の欄を見る。変えない\n- scripts/ci/k204_staging_workflow_test.py: 替えない — staging の workflow を見る。変えない\n- scripts/ci/k210_gate_holes_test.py: 替えない — 目録と changes_ignore が同じ並び（作り手を足した後も合わせる）・reads_ok の字下げが 2 字（作り手の indent=1 で 2 字になる）\n- scripts/ci/k237_perf_ledger_test.py: 替えない — 速さの台帳を見る。ci_scope.json の中身は今と同じ\n- scripts/ci/k237_staging_perf_test.py: 替えない — 同じ\n- scripts/ci/k245_g27_reach_test.py: 替えない — ci_scope.json を load_rules で読み、screen_api.py の道を文字で持つ。どちらも在る\n- scripts/ci/k248_scope_reach_test.py: 替えない — ci_scope.json と errors.json の道で範囲を出す。どちらの住所も変えない\n- scripts/ci/k258_web_defer_test.py: 替えない — ticket-flow.yaml の web_defer を見る。変えない\n- scripts/ci/k300_mock_field_test.py: 替えない — モックの欄を見る。screen_api.py の表の中身は今と同じ\n- scripts/ci/ticket_order_gate_test.py: 替えない — 作り手の台本の一覧（generated.json）を見る。作り手を 1 行足すだけ\n- scripts/ci/ticket_process_test.py: 替えない — チケットの形を見る。変えない\n- scripts/ci/k187_cut_take_test.py: 替えない — 見本のリポジトリに ears-elsewhere.d/ が無いので、cut_take は今の足し合わせのまま（.d/ があるときだけ断片を写す）\n- scripts/ci/k330_cut_check_test.py: 替えない — COMMON_ENTRIES は変えず、COMMON_DIRS を別に足す\n\n```search\ngit grep -l \"ears-elsewhere.json\" -- scripts tests apps packages 05_flow   # 読む側の候補\ngit grep -l \"ci_scope.json\" -- scripts apps packages                        # 読む側の候補\ngit grep -l \"test-specs/errors.json\" -- scripts apps packages 05_flow       # 読む側の候補\n```",
+    "成果物": "- `scripts/ci/registry_d.py`・`scripts/ci/build_registries.py`・5 つの `.d/`（3 つは `_base.json` と README、2 つは README だけ）\n- 単体の試験 `scripts/ci/k325_registries_test.py`（切る段が書いた）",
+    "決定ログ": "- 2026-11-18 PM の決め（代表の指示・同時に回してもぶつからない形）：機能ごとではなく、チケットごとのファイル（`<名前>.d/K-xxx.*`）を読んで足し合わせ、同じ鍵が 2 つあれば止める（段 3 は全部 F2 なので、機能ごとでは同じ段の葉どうしがまたぶつかる）\n- 2026-11-18 切る段の決め：読む側が多い JSON の 3 つは生成物にし（住所を変えない）、Python の 2 つは今の中身をそのファイルに残して最後で足す（読む側の文字の探し方を変えない）",
+    "PM に確かめたいこと": "無い",
+    "リスクと懸念": "- ci_scope.json が生成物になると、作り手の字下げの形にそろう（中身は同じ）。ci_scope.json を文字で探す前からの試験（k254 など）が形に頼っていれば赤になる → 切る段の prior の出力で 1 件ずつ見た\n- エラーの番号の取り合いは残る（番号の決め方を変えないため）。止まる所が「取り込み」から「作り手」に移るだけ",
+    "申し送り": "- PM：入った後、`.ticket-flow/local.yaml` の touch_rules（apis の行を持つチケットの changes: に要る 5 つの住所）を、`05_flow/screen_api.d/`・`scripts/ci/contract_shape.d/`・`07_qa/test-plan/ears-elsewhere.d/`・`scripts/ci/ci_scope.d/` と fuzz の的（K-326 の後は hooks の register）に替える\n- 次から切るチケット：表に足す分は `<名前>.d/K-<自分の番号>.*` に書き、共通のファイルを changes: に書かない\n- K-326・K-327・K-328：作り手を足すときは generated.json と changes_ignore に 1 行ずつ（このチケットの形にそろえる）"
+   },
+   "file": "11_tickets/K-325.md"
+  },
+  {
+   "id": "K-326",
+   "title": "口の登録と部品の閉じる道を、作り手が作る一覧にする（hooks の register・server.ts と fuzz の的は一覧から差す・閉じる道は disabled-paths.d/K-xxx.ts）（K-324 の葉）",
+   "kind": "タスク",
+   "stage": "未着手",
+   "parent": "K-324",
+   "milestone": "共通",
+   "area": "CI",
+   "assignee": "実装",
+   "due": "2026-11-19",
+   "estimate_hours": "1",
+   "estimate_basis": "実測なし・仮。登録の型と束ね（registry.ts）15 分・hooks 18 本に register を 1 つずつ（同じ形の書き足し）20 分・作り手 1 つ 10 分・fuzz_targets と SHAPE-010 の付け替え 10 分・自分の確かめ 5 分",
+   "decisions": [
+    "D-095",
+    "D-133.7"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "口の登録の束ね方を変えるだけで、差す口と関門の通り方は変えない",
+   "tests": [
+    "apps/api/test/k326-hook-registry.test.ts",
+    "scripts/ci/k326_ts_registries_test.py"
+   ],
+   "carry": [
+    "scripts/ci/fuzz_targets_test.py"
+   ],
+   "depends_on": [
+    "K-325"
+   ],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [
+    "@kaname/api",
+    "@kaname/auth"
+   ],
+   "ci_wide": [
+    "ci"
+   ],
+   "changes": [
+    "apps/api/src/hooks/",
+    "apps/api/src/server.ts",
+    "apps/api/test/fuzz/server.ts",
+    "packages/auth/src/index.ts",
+    "packages/auth/src/disabled-paths.d/",
+    "packages/auth/src/disabled-paths.generated.ts",
+    "scripts/ci/gen_ts_registries.py",
+    "scripts/ci/fuzz_targets.py",
+    "scripts/ci/fuzz_targets_test.py",
+    "scripts/ci/contract_shape_test.py",
+    "scripts/ci/generated.json",
+    "ticket-flow.yaml",
+    "scripts/ci/cut_check.py",
+    "scripts/ci/ci_scope.d/_base.json",
+    "scripts/ci/ci_scope.json",
+    "05_flow/build_testplan.py",
+    "11_tickets/K-326.md"
+   ],
+   "sections": {
+    "目的": "口を足すチケットは、今は `apps/api/src/server.ts` の contract.hooks に `...xxxHooks(…)` を 1 行、`apps/api/test/fuzz/server.ts` に同じ工場を 1 行、`packages/auth/src/index.ts` の DISABLED_PATHS に道と註を足す。どのチケットも同じ所に足すので、同時に作るとぶつかった（.ticket-flow/research/delay-2026-11-18.md の 3.2：口の入口 2 回・閉じる道 3 回・fuzz の的 5 回）。\n\nこのチケットは、\n- hooks のファイル（`apps/api/src/hooks/<名>.ts`）が自分で `export const register` を持ち、作り手がフォルダを見て一覧 `apps/api/src/hooks/all.generated.ts` を作る。server.ts と fuzz の的は一覧から差す（口を足すチケットは自分の hooks のファイルだけを触る）\n- 閉じる道は `packages/auth/src/disabled-paths.d/K-<番号>.ts` に置き、作り手が `packages/auth/src/disabled-paths.generated.ts` にまとめる\nにする。同じ口（operationId）を 2 つの hooks が持てば、束ねる所で止める（今は後から広げた方が黙って勝つ）。\n\n振る舞いは変えない：本物のサーバーと fuzz の的が差す口の集まり・fuzz で外す 4 つの工場とその理由・閉じる道の集まりは、今と同じ。",
+    "完了の条件": "- [ ] 下の表の 15 行（K326-HOOK-001〜009・K326-GEN-001〜006）が緑：`apps/api/test/k326-hook-registry.test.ts`・`scripts/ci/k326_ts_registries_test.py`\n- [ ] 自分の確かめ（下）の 2 つが同じ\n- [ ] 前からの試験は下の「前からの試験を替えた所」のとおりで緑\n- [ ] 手元の CI（このチケットの範囲）が緑",
+    "前提と制約": "分類: TOOL\n\n- 依存：K-325（同じファイル：scripts/ci/contract_shape_test.py・scripts/ci/generated.json・ticket-flow.yaml・scripts/ci/cut_check.py・地図の _base）\n- hooks の工場（`invitationHooks(d)` など）の引数と中身は変えない。register は工場を呼ぶ薄い包み\n- server.ts の authExt（手で書いた道すじ）は hooks ではないので触らない\n- 一覧の並びはファイル名の順になる（今の広げた順と違う）。同じ口を 2 つが持たないことを束ねる所で確かめるので、順は答えに効かない",
+    "依存の理由": "- K-325: 要る — 同じファイル（contract_shape_test.py の SHAPE-010・generated.json・ticket-flow.yaml の changes_ignore・cut_check.py の共通の入口・ci_scope.d/_base.json）を続けて直す",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 登録の型と束ね | `apps/api/src/hooks/registry.ts`（新規・手で持つ）：`export interface HookDeps { auth: Auth; appPool: pg.Pool; authPool: pg.Pool; repo: Repository; actions: ActionGateway; mailer?: MailLike; objects: ObjectStore; config: Config }`、`export type FuzzPlan = \"same\" \\| { skip: string } \\| ((d: HookDeps) => Record<string, Hook>)`、`export interface HookModule { name: string; make: (d: HookDeps) => Record<string, Hook>; fuzz: FuzzPlan }`、`export function defineHooks(m: HookModule): HookModule`、`export function buildHooks(mods: readonly HookModule[], d: HookDeps, mode: \"server\" \\| \"fuzz\"): Record<string, Hook>`（mode fuzz は skip を外し、関数ならそれを、\"same\" なら make を呼ぶ。同じ鍵を 2 つの module が出したら `Error(\"<鍵> を <name> と <name> の両方が持つ\")`） |\n| hooks に register | `apps/api/src/hooks/*.ts` の工場を持つ 18 本の全部に `export const register = defineHooks({ name: \"<工場の名前>\", make: (d) => <工場>(<今の server.ts と同じ引数を d から>), fuzz: … })`。fuzz は今の fuzz の的と同じ引数になるように書く：今 fuzz の的が差していない 4 つ（authHooks・signupHooks・verifyEmailHooks・consentTermsHooks）は `{ skip: <scripts/ci/fuzz_targets.py の EXEMPT の理由をそのまま> }`、引数が server と違う物（passwordReset の webBaseUrl null・login と invitations と adminRecovery の opsEmail・bridge の release と objects）は関数で今の fuzz の的と同じ値を渡す（fuzz 用の値は d.config から読む：fuzz の的が作る config に入れる） |\n| 作り手 | `scripts/ci/gen_ts_registries.py`（新規）：`python3 scripts/ci/gen_ts_registries.py [--check] [--root DIR]`。① `apps/api/src/hooks/*.ts`（registry.ts と *.generated.ts を除く）で `export function \\w+Hooks(` を持つファイルは全部 `export const register` を持つこと（無ければファイル名を出して 1 で終わる）→ `apps/api/src/hooks/all.generated.ts` に `import { register as <名> } from \"./<名>.js\"` をファイル名の順に並べ `export const HOOK_MODULES: readonly HookModule[] = [...]` ② `packages/auth/src/disabled-paths.d/` の `K-<数字>.ts` を名前の順に `import { PATHS as k<番号> } …` して `export const FRAGMENT_DISABLED_PATHS = [...] as const`（名前の決まりに合わないファイル・2 つの断片か DISABLED_PATHS の基の文字と同じ道があればファイル名と道を出して 1 で終わる）。どちらも先頭の行に「生成物・手で直さない（scripts/ci/gen_ts_registries.py）」。`--check` は書かずに違えば 1。止まったときは何も書かない |\n| server.ts | contract.hooks を `buildHooks(HOOK_MODULES, { auth, appPool, authPool, repo, actions, objects, config, ...(mailer ? { mailer } : {}) }, \"server\")` に替え、hooks の import 18 行を `HOOK_MODULES`・`buildHooks` の 2 つに替える |\n| fuzz の的 | `apps/api/test/fuzz/server.ts` の `Object.assign(h.hooks, …15 個…)` を `Object.assign(h.hooks, buildHooks(HOOK_MODULES, fuzzDeps, \"fuzz\"))` に替える（fuzzDeps は今の値：auth は login.auth・authPool は場所ごとに今と同じ・actions・objects・config は opsEmail \"ops-fuzz@example.com\"・webBaseUrl \"http://127.0.0.1\"・baseUrl \"http://127.0.0.1\" など今の値）。hooks の import を外す |\n| fuzz の検査 | `scripts/ci/fuzz_targets.py`：server.ts と的の文字を比べるのをやめ、作り手の一覧に載った全部の hooks のファイルが register の fuzz を持つか（skip の理由が空なら赤・`EXEMPT` の表は消し、理由は各 hooks のファイルに移る）を見る。`--root` と出力の形（PASS と数・赤は名指して exit 1）は今のまま |\n| 契約の形の検査 | `scripts/ci/contract_shape_test.py` の SHAPE-010（server.ts の `...xHooks(` を hooks のファイルの export と照らす）を、`all.generated.ts` の import と hooks のファイルの `register` を照らす形に替える |\n| 閉じる道 | `packages/auth/src/index.ts` の DISABLED_PATHS は今の文字をそのまま残し、最後に `...FRAGMENT_DISABLED_PATHS` を足す。`packages/auth/src/disabled-paths.d/README.md`（置き方：`export const PATHS = [\"/…\"] as const;` と、なぜ閉じるかの註を 1 行） |\n| 登録 | `scripts/ci/generated.json` に作り手を 1 行（outputs 2 つ）・`ticket-flow.yaml` の changes_ignore に 2 つ・`scripts/ci/cut_check.py` の共通に `apps/api/src/hooks/all.generated.ts` と `packages/auth/src/disabled-paths.d/` を足す・`scripts/ci/ci_scope.d/_base.json` で `apps/api/src/server.ts` を paths に持つ地図に `apps/api/src/hooks/all.generated.ts` も足し、K-325 の作り手で ci_scope.json を作り直す。`05_flow/build_testplan.py` の gate 65 の最後に `python3 scripts/ci/k326_ts_registries_test.py` |",
+    "外に影響する手順": "無い（サーバーが差す口の集まりは変えない。DB・外の口・秘密に触らない）",
+    "テスト仕様と確認の結果": "`apps/api/test/k326-hook-registry.test.ts`（vitest・DB なし。束ねは偽の module で、一覧は本物を読む）・`scripts/ci/k326_ts_registries_test.py`（unittest・一時フォルダ）\n\n| ID | 観点 | 前提 | 操作 | 期待結果 |\n|---|---|---|---|---|\n| K326-HOOK-001 | 正常 | 偽の module 2 つ（a は opA、b は opB を出す・fuzz \"same\"） | `buildHooks([a, b], deps, \"server\")` | 鍵が opA と opB の 2 つで、値は各 make の関数そのもの |\n| K326-HOOK-002 | 重なり | 偽の module 2 つが両方 opA を出す | buildHooks | 例外。文に opA と両方の name |\n| K326-HOOK-003 | fuzz の道 | a は fuzz `{ skip: \"訳\" }`、b は \"same\"、c は関数（opC2 を出す） | `buildHooks([a, b, c], deps, \"fuzz\")` | a の口は無い・b は make の口・c は fuzz の関数の口（make の口ではない）。a の make も呼ばれない |\n| K326-HOOK-004 | 本物の一覧の形 | 本物の HOOK_MODULES | 1 つずつ見る | name が空でない・make が関数・fuzz が \"same\"／関数／skip（空でない文字）のどれか。name は重ならない |\n| K326-HOOK-005 | 本物の一覧の漏れ | `import.meta.glob(\"../src/hooks/*.ts\")` で hooks のフォルダ | registry.ts・*.generated.ts を除いたファイルの数と HOOK_MODULES の数 | 同じ数で、各ファイルの register が HOOK_MODULES に入っている（作り手の後に足したファイルも漏れない） |\n| K326-HOOK-006 | 差す所 | server.ts と fuzz/server.ts の文字 | 読む | どちらも `xxxHooks(` を呼ばず、server.ts は `buildHooks(HOOK_MODULES,` と `\"server\"`、fuzz の的は `buildHooks(HOOK_MODULES,` と `\"fuzz\"` を持つ |\n| K326-HOOK-007 | fuzz で外す 4 つ | 本物の HOOK_MODULES | name が authHooks・signupHooks・verifyEmailHooks・consentTermsHooks の module | 4 つとも fuzz が skip で、理由に「偽のセッション」を含む（今の EXEMPT の理由のまま）。ほかの module は skip でない |\n| K326-HOOK-008 | 閉じる道の集まり | `DISABLED_PATHS` | 読む | \"/sign-in/email\"・\"/sign-out\"・\"/list-sessions\"・\"/unlink-account\"・\"/request-password-reset\"・\"/reset-password\"・PASSKEY_STEP_UP_PATH・PASSKEY_DISABLED_PATHS の全部を含み、同じ道が 2 つない |\n| K326-HOOK-009 | 閉じる道の断片 | `import.meta.glob(\"../../../packages/auth/src/disabled-paths.d/K-*.ts\", { eager: true })` | 各断片の PATHS | 全部が DISABLED_PATHS に入っている（断片が 0 件なら 008 のままで緑） |\n| K326-GEN-001 | 作り直しの一致 | 本物のリポジトリ | `python3 scripts/ci/gen_ts_registries.py --check` | 0 で終わる |\n| K326-GEN-002 | 正常・並び | 一時の根に hooks/b.ts と hooks/a.ts（どちらも `export function xHooks(` と `export const register`）・registry.ts | `--root <一時>` で作る | all.generated.ts が a・b の順に import し、HOOK_MODULES も a・b の順。registry.ts は入らない |\n| K326-GEN-003 | 漏れ | hooks/c.ts が `export function cHooks(` だけ（register が無い） | 作る | 1 で終わり、最後の行に c.ts。all.generated.ts を書かない |\n| K326-GEN-004 | 閉じる道の決まり | disabled-paths.d に K-1.ts（`PATHS = [\"/x\"]`）と K-2.ts（`PATHS = [\"/x\"]`）／別に `extra.ts` | 作る | 重なりは 1 で終わり K-1.ts・K-2.ts・/x を出す／extra.ts も名前の決まりで 1 |\n| K326-GEN-005 | fuzz の検査 | 一時の根の hooks/a.ts の register が `fuzz: { skip: \"\" }` | `python3 scripts/ci/fuzz_targets.py --root <一時>` | 1 で終わり a.ts を名指し。本物のリポジトリでは 0 で PASS |\n| K326-GEN-006 | 登録先 | 本物のリポジトリ | generated.json・ticket-flow.yaml・cut_check._common | 作り手 1 行の outputs が all.generated.ts と disabled-paths.generated.ts のちょうど 2 つ・changes_ignore に 2 つ・`_common(\"apps/api/src/hooks/all.generated.ts\")` と `_common(\"packages/auth/src/disabled-paths.d/K-1.ts\")` が真 |\n\n自分の確かめ（行の外・作る段で必ず）：① 移す前と後で fuzz の的を `FUZZ_BUILT=<ファイル>` で立て、作った口の並び（built）を比べて同じ（並べ替えて比べる）② 移す前と後で `bootApi` の contract.hooks の鍵の集まりを出して比べて同じ。どちらも報告に貼る。\n\n### テストの型の受け（分類 TOOL）\n\n| 型 | どこで受けるか |\n|---|---|\n| TP-TOOL-01 日本語の名前のファイル | 要らない：断片の名前は `K-<数字>.ts` だけに決め、ほかは止める（K326-GEN-004） |\n| TP-TOOL-02 検査が何も見ていないのに緑 | K326-GEN-003（register の無い hooks で止める）・005（skip の理由が空で赤）・K326-HOOK-005（一覧に漏れが無い）・K62-CI-010（hooks のフォルダが無ければ赤） |\n| TP-TOOL-03 容れ物の中と手元で違う | 要らない：作り手はリポジトリの中のファイルだけを読み、CI の容れ物でも K326-GEN-001 が同じ作り直しを確かめる |",
+    "前からの試験を替えた所": "切る段の検査（cut_check.py prior）が出した 49 件と、文字で読む前からの試験（下の search）。\n\n- apps/api/test/agent_chat.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/agent_hooks.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/agent_memory.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/agent_stream.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/agent_tools.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/authz_rows.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/bridge_blocked.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/bridge_credentials.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/bridge_orphans.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/bridge_stream.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/bridge_take_wait.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/features/F1/two-factor-enable.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/features/F4/create-ticket.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/features/F4/scopes-layer.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/features/F4/setup-tasks.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/features/F4/ticket-list.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/features/contract/k144-contract.test.ts: 替えない — 本物のサーバーの口を叩く。差す口の集まりは今と同じ\n- apps/api/test/k233_auth_mail_paths.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/k233_session_resolve.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/k234_one_transaction.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/k237_perf_budget.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/login_check.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/qa-d.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/step_up.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/transcript_mirror.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- apps/api/test/two_factor.test.ts: 替えない — bootApi で本物のサーバーを立てる。差す口の集まりは今と同じ（buildHooks で同じ工場を同じ引数で差す・自分の確かめ ②）\n- scripts/ci/ci_lean_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/ci_results_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/ci_scope_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k172_ci_shape_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k174_flow_config_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k175_flow_config_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k178_flow_config_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k185_hook_regions_test.py: 替えない — 工場の中身（h[\"名前\"] の区切り）は変えない。contract_shape_test を import して読む表も同じ\n- scripts/ci/k187_cut_take_test.py: 替えない — 切る段の台本は変えない\n- scripts/ci/k188_human_sheet_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k191_regen_all_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k195_runner_chrome_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k204_staging_workflow_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k210_gate_holes_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k237_perf_ledger_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k237_staging_perf_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k245_g27_reach_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k248_scope_reach_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k258_web_defer_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k300_mock_field_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/k330_cut_check_test.py: 替えない — COMMON_ENTRIES は変えず、K-325 の COMMON_DIRS に足すだけ\n- scripts/ci/ticket_order_gate_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/ticket_process_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の行を足すだけで、見ている欄の形は変えない\n- scripts/ci/fuzz_targets_test.py: 替える — 比べる物が server.ts と的の文字から hooks の register の fuzz に替わる（行 ID と見たいことは同じ・切る段で替えた・carry:）\n- apps/api/test/features/F1/login-gate.test.ts: 替えない — DISABLED_PATHS を使う所は今も packages/auth/src/index.ts の 1 か所\n\n```search\ngit grep -l \"Hooks(\" -- apps/api/test scripts/ci           # hooks の工場を名前で呼ぶ前からの試験の候補\ngit grep -l \"DISABLED_PATHS\" -- apps packages scripts      # 閉じる道を読む側\ngit grep -l \"fuzz/server.ts\\|src/server.ts\" -- scripts/ci  # 文字で読む検査の候補\n```",
+    "成果物": "- `apps/api/src/hooks/registry.ts`・hooks 18 本の register・作り手 `scripts/ci/gen_ts_registries.py` と生成物 2 つ・`packages/auth/src/disabled-paths.d/README.md`\n- 単体の試験 2 本（切る段が書いた）",
+    "決定ログ": "- 2026-11-18 PM の決め：チケットごとのファイルを読んで足し合わせ、同じ鍵が 2 つあれば止める（K-325 と同じ）\n- 2026-11-18 切る段の決め：fuzz で外す工場と理由は、各 hooks のファイルの register に移す（表を 1 か所に持つと、そこがまたぶつかる）",
+    "PM に確かめたいこと": "無い",
+    "リスクと懸念": "- 工場の引数を d から作り直すので、server と fuzz で今と違う値を渡すと振る舞いが変わる → 自分の確かめの ①② で、差す口の集まりが変わらないことを見る。値そのもの（opsEmail など）は工場の中で口の答えにだけ効き、前からの試験（各口の試験・fuzz）が見る",
+    "申し送り": "- 次から口を足すチケット：自分の hooks のファイルに register を 1 つ（新しいファイルなら）。server.ts・fuzz の的は触らない\n- PM：入った後、`.ticket-flow/local.yaml` の touch_rules と test_registries から `apps/api/test/fuzz/server.ts` を外し、`apps/api/src/hooks/` に替える"
+   },
+   "file": "11_tickets/K-326.md"
+  },
+  {
+   "id": "K-327",
+   "title": "migration の名前を時刻にして飛びを許す（新しい物は YYYYMMDDHHMMSS_名前.sql・一覧は作り手が作る・今の 4 けたと schema_migrations はそのまま読む）（K-324 の葉）",
+   "kind": "タスク",
+   "stage": "未着手",
+   "parent": "K-324",
+   "milestone": "共通",
+   "area": "DB",
+   "assignee": "実装",
+   "due": "2026-11-19",
+   "estimate_hours": "1",
+   "estimate_basis": "実測なし・仮。並びの検査の書き直し 15 分・作り手 1 つ 10 分・migrate に names を足す 5 分・読む側の付け替え（地図・契約の形・ai-team.yaml・staging の台本）15 分・自分の確かめ 10 分",
+   "decisions": [
+    "D-133.7"
+   ],
+   "split": "",
+   "choke_points": [
+    "C2"
+   ],
+   "tests": [
+    "packages/db/test/k327-migration-names.test.ts",
+    "scripts/ci/k327_migrations_gen_test.py"
+   ],
+   "carry": [
+    "scripts/ci/ci_scope_test.py"
+   ],
+   "depends_on": [
+    "K-326"
+   ],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [
+    "@kaname/db"
+   ],
+   "ci_wide": [
+    "ci",
+    "db",
+    "shared"
+   ],
+   "changes": [
+    "packages/db/src/index.ts",
+    "packages/db/src/migrations.generated.ts",
+    "packages/db/src/migrate.ts",
+    "packages/db/src/index.test.ts",
+    "scripts/ci/gen_migrations.py",
+    "scripts/ci/generated.json",
+    "ticket-flow.yaml",
+    "scripts/ci/ci_scope.d/_base.json",
+    "scripts/ci/ci_scope.json",
+    "scripts/ci/ci_scope.py",
+    "scripts/ci/ci_scope_test.py",
+    "scripts/ci/ci_lean_test.py",
+    "scripts/ci/contract_shape_test.py",
+    "ai-team.yaml",
+    "05_flow/build_testplan.py",
+    "11_tickets/K-327.md"
+   ],
+   "sections": {
+    "目的": "migration は 4 けたの続き番号（0001〜）で、並びの検査が飛び番と重なりを止める。同時に作る 2 本は必ず同じ「次の番号」を取り、後から入る方が毎回ファイル名・`packages/db/src/index.ts` の一覧の 1 行・中の名前を付け替え、CI をもう 1 回流していた（今日 15 回・.ticket-flow/research/delay-2026-11-18.md 3.2）。\n\nこのチケットは、\n- 新しい migration の名前を `YYYYMMDDHHMMSS_<名前>.sql`（UTC の時刻・作った時点）にし、続き番号を求めない（飛びを許す）\n- 一覧 `MIGRATIONS` を手で書かず、作り手が `packages/db/migrations/` を見て `packages/db/src/migrations.generated.ts` に作る（ぶつかっても本線の版にして作り直す生成物）\nにする。今ある 4 けたの物と、`app.schema_migrations`（名前で持つ）の中身は変えずに読める。",
+    "完了の条件": "- [ ] 下の表の 13 行（K327-DB-001〜008・K327-GEN-001〜005）が緑：`packages/db/test/k327-migration-names.test.ts`・`scripts/ci/k327_migrations_gen_test.py`\n- [ ] 今の DB（全部当たっている開発の DB）に `migrate` を流して applied が 0 件（自分の確かめ）\n- [ ] 前からの試験は下の「前からの試験を替えた所」のとおりで緑\n- [ ] 手元の CI（このチケットの範囲）が緑",
+    "前提と制約": "分類: TOOL\n\n- 依存：K-326（同じファイル：generated.json・ticket-flow.yaml・ci_scope.d/_base.json・contract_shape_test.py）\n- 当てる順は今までどおり名前の順（4 けたは「0」で始まり、時刻は「2」で始まるので、4 けたの全部が先）。`migrate` は今も「一覧の順に、まだ当たっていない物を当てる」ので、後から入った時刻の早い物も当たる（今の作りのまま。表で確かめる）\n- 4 けたはもう増やさない：`LEGACY_LAST`（実装する時点の本線の最後の 4 けたの番号）を超える 4 けたは止める\n- 同じ時刻で名前まで同じ 2 本は重なりとして止まる（秒まで同じでも名前が違えば並ぶ）\n- policies/ の同じ名前の物は今までどおり migration の後に当たる（名前の決まりは同じ）",
+    "依存の理由": "- K-326: 要る — 同じファイル（generated.json・ticket-flow.yaml の changes_ignore・ci_scope.d/_base.json・contract_shape_test.py）を続けて直す",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 並びの検査 | `packages/db/src/index.ts`：`export const LEGACY_LAST = <実装する時点の最後の 4 けた>`、`MIGRATIONS` は `export { MIGRATIONS } from \"./migrations.generated.js\"`。`checkMigrationOrder(names)` を：① 4 けた（`^\\d{4}_[a-z0-9_]+\\.sql$`）は 0001 からの続き番号・重なり無し（今のまま・文も「飛んでいる」「重複」のまま）・LEGACY_LAST を超えれば「新しい migration は時刻の名前（YYYYMMDDHHMMSS_名前.sql）にする」② 時刻（`^\\d{14}_[a-z0-9_]+\\.sql$`・月 01〜12・日 01〜31・時 00〜23・分秒 00〜59）は 4 けたの全部より後・名前の順に増える・同じ名前は「重複」③ どちらの形でもない名前は「名前の形が違う」 |\n| 作り手 | `scripts/ci/gen_migrations.py`（新規）：`python3 scripts/ci/gen_migrations.py [--check] [--root DIR]`。`packages/db/migrations/*.sql` を名前の順に `packages/db/src/migrations.generated.ts` へ（先頭の行に「生成物・手で直さない」・`export const MIGRATIONS = [ \"…\", … ] as const;`・1 行に 1 つ・今の index.ts と同じ書き方）。名前の形が違うファイルがあればファイル名を出して 1 で終わり、書かない |\n| migrate | `packages/db/src/migrate.ts` の `migrate(databaseUrl, dir, env = {}, names: readonly string[] = MIGRATIONS)`（4 つ目を足すだけ・既定は今と同じ）。並びの検査・「一覧に無いファイル」の検査も names で見る |\n| 登録 | generated.json に作り手を 1 行（outputs 1 つ）・ticket-flow.yaml の changes_ignore に 1 つ・`scripts/ci/ci_scope.d/_base.json` の `db.migration_list` を `{\"file\": \"packages/db/src/migrations.generated.ts\", \"entry\": \"^\\\\s*\\\"(\\\\d{4}_[^\\\"/]+\\\\.sql\\|\\\\d{14}_[^\\\"/]+\\\\.sql)\\\",?\\\\s*$\"}` に替え、`web_select.registry` の `packages/db/src/index.ts` の横に生成物を足して ci_scope.json を作り直す・`scripts/ci/ci_scope.py` の migration の名前を 4 けたで決め打ちしている所があれば時刻も通す・`scripts/ci/contract_shape_test.py` の `export const MIGRATIONS = \\[` を読む所を生成物に・`ai-team.yaml` の lock_exempt と指示の文の `packages/db/src/index.ts` を生成物に。`05_flow/build_testplan.py` の gate 65 の最後に `python3 scripts/ci/k327_migrations_gen_test.py` |\n| staging の台本 | `scripts/ci/staging_health.py`・`scripts/ci/flow_db_gate.py`・`scripts/ci/staging_db_migrations.mjs` で migration の名前を 4 けたで決め打ちしている所（下の search）を、時刻の名前も通す形に替える。名前の決め打ちが無ければ替えない |",
+    "外に影響する手順": "- 1: DB を書く（migrate が当てる・schema_migrations に名前を 1 行）。名前の形と当てる順の決まりだけを変え、当てる中身は変えない。失敗すると今までどおりその migration の取引を戻す（K327-DB-007）",
+    "テスト仕様と確認の結果": "`packages/db/test/k327-migration-names.test.ts`（vitest。DB-001〜005・008 は DB なし、DB-006・007 は本物の Postgres に使い捨ての DB を作って消す）・`scripts/ci/k327_migrations_gen_test.py`（unittest・一時フォルダ）\n\n| ID | 観点 | 前提 | 操作 | 期待結果 |\n|---|---|---|---|---|\n| K327-DB-001 | 正常・混ざった並び | 4 けた 0001〜LEGACY_LAST と時刻 2 つ（20261119010000_a.sql・20261119020000_b.sql） | checkMigrationOrder | `{ ok: true }` |\n| K327-DB-002 | 正常・飛び | 時刻が 20261119010000 と 20261201000000（間が飛ぶ） | checkMigrationOrder（4 けたの後に） | `{ ok: true }` |\n| K327-DB-003 | 4 けたを増やさない | 0001〜LEGACY_LAST の後に `<LEGACY_LAST+1 の 4 けた>_x.sql` | checkMigrationOrder | ok false・reason に「時刻の名前」 |\n| K327-DB-004 | 順と重なり | ① 時刻の後に 4 けた ② 時刻が減る（20261119020000 の後に 20261119010000）③ 同じ名前 2 つ | checkMigrationOrder | ①② ok false（並び）③ ok false・reason に「重複」 |\n| K327-DB-005 | 名前の形 | `2026111901_a.sql`（10 けた）・`20261319010000_a.sql`（13 月）・`20261119010000_A.sql`（大文字） | checkMigrationOrder | 3 つとも ok false・reason に「形」 |\n| K327-DB-006 | 後から入った時刻の早い物も当たる | 使い捨ての DB・一時の dir に `migrations/20261119020000_b.sql`（表 b を作り自分の名前を入れない）と `20261119010000_a.sql`（表 a） | `migrate(url, dir, {}, [\"20261119020000_b.sql\"])` の後に `migrate(url, dir, {}, [a, b])` | 2 回目の applied が `[\"20261119010000_a.sql\"]`・skipped が `[\"20261119020000_b.sql\"]`。schema_migrations に 2 行・表 a と b がある |\n| K327-DB-007 | 失敗 | 使い捨ての DB・`20261119030000_bad.sql` が文の誤り | migrate | 例外。schema_migrations に bad の行が無い（取引が戻る） |\n| K327-DB-008 | 本物の一覧 | 本物の MIGRATIONS と packages/db/migrations/ | 並べて比べる | MIGRATIONS がフォルダの *.sql を名前の順に並べた物とちょうど同じで、checkMigrationOrder が ok |\n| K327-GEN-001 | 作り直しの一致 | 本物のリポジトリ | `python3 scripts/ci/gen_migrations.py --check` | 0 で終わる |\n| K327-GEN-002 | 正常 | 一時の根に 0001_a.sql・0002_b.sql・20261119010000_c.sql | `--root <一時>` | 生成物が 3 つをこの順に並べ、先頭の行に「手で直さない」 |\n| K327-GEN-003 | 名前の形 | 一時の根に `bad name.sql` | 作る | 1 で終わり、最後の行にファイル名。生成物を書かない |\n| K327-GEN-004 | 範囲の地図 | 本物の ci_scope.json | `db.migration_list` | file が生成物・entry の正規表現が `    \"0001_foundation.sql\",` と `    \"20261119010000_x.sql\",` の両方に当たる |\n| K327-GEN-005 | 登録先 | 本物のリポジトリ | generated.json・ticket-flow.yaml・ai-team.yaml | 作り手 1 行の outputs が生成物ちょうど 1 つ・changes_ignore に入る・ai-team.yaml の lock_exempt が生成物を指す |\n\n自分の確かめ（行の外・作る段で必ず）：全部当たっている開発用の DB の写し（`kaname_tmp_k327`）に、移す前の本線で migrate → このチケットの木で migrate を流し、2 回目の applied が空で schema_migrations の行の数が変わらないことを貼る。終わったら dropdb。\n\n### テストの型の受け（分類 TOOL）\n\n| 型 | どこで受けるか |\n|---|---|\n| TP-TOOL-01 日本語の名前のファイル | K327-GEN-003（名前の形が違う migration のファイルで止める）・K327-DB-005 |\n| TP-TOOL-02 検査が何も見ていないのに緑 | K327-DB-008（一覧がフォルダの全部と同じ）・GEN-001（作り直しが同じ）・GEN-004（地図の正規表現が両方の名前に当たる） |\n| TP-TOOL-03 容れ物の中と手元で違う | K327-DB-006・007 は CI の容れ物の Postgres に使い捨ての DB を作って流す（手元と同じ形）。名前の順は文字の順でロケールに頼らない（.sort()） |",
+    "前からの試験を替えた所": "切る段の検査（cut_check.py prior）が出した 86 件と、文字で読む前からの試験（下の search）。\n\n- apps/api/test/agent_artifacts.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/agent_chat.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/agent_memory.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/agent_stream.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/agent_tools.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/auth_ext.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/auth_routes.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/bridge_blocked.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/bridge_credentials.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/bridge_orphans.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/bridge_stream.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/bridge_take_wait.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/draft_credentials.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/features/F1/my-security.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/features/F1/passkeys.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/features/F1/password-forgot.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/features/F1/password-reset.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/features/F1/service-status.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/features/F1/sign-up.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/features/F1/terms.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/features/F1/two-factor-enable.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/features/F1/verify-email.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/features/F4/me-workspace.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/features/contract/k144-contract.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/golive.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/k233_auth_mail_paths.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/k233_session_resolve.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/k237_perf_budget.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/k262_edge_watch.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/login_check.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/server.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/step_up.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/transcript_mirror.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/two_factor.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/vault_guard.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- apps/api/test/vercel_entry.test.ts: 替えない — 本物の DB に migrate を流す。当てる migration の中身と順は今と同じ（一覧を作り手で作るだけ・4 けたの名前はそのまま）\n- packages/actions/test/gateway.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/auth/test/auth.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/auth/test/flows.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/auth/test/session_watch.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/billing/test/billing.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/approvals_clone.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/audit.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/k171-pairing-race.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/knowledge_clients.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/matrix.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/matrix_breaks.test.ts: 替えない — 使い捨ての DB に migrate(url, dir) を流す。呼び方はそのまま\n- packages/db/test/ops_grants.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/people_clone_ops.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/permissions_bundle.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/qa-d.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/repository.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/rls.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/rls_drift.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/role_password.test.ts: 替えない — migrate(url, dir, env) の 3 つの引数の呼び方はそのまま\n- packages/db/test/self_only.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/signup_cleanup_grants.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/ticket_around.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/db/test/tickets.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/errors/test/errors.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/llm/test/gateway.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/notify/test/notify.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/runtime/test/process.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/secrets/test/secrets.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- packages/storage/test/store.test.ts: 替えない — 同じ（migrate の 4 つ目の引数は既定が今の MIGRATIONS）\n- scripts/ci/ci_results_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k172_ci_shape_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k174_flow_config_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k175_flow_config_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k178_flow_config_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k185_hook_regions_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k187_cut_take_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k188_human_sheet_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k191_regen_all_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k192_scope_deps_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k195_runner_chrome_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k204_staging_workflow_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k210_gate_holes_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k237_perf_ledger_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k237_staging_perf_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k245_g27_reach_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k248_scope_reach_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k258_web_defer_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/k300_mock_field_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/ticket_order_gate_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/ticket_process_test.py: 替えない — 本物の設定（generated.json・ticket-flow.yaml・ci_scope.json・workflow）を読むが、このチケットは作り手・生成物・地図の 1 欄を足すだけで、見ている欄の形は変えない\n- scripts/ci/ci_scope_test.py: 替える — 本物の ci_scope.json の db.migration_list.file を index.ts と見ている 1 行を生成物に（切る段で替えた・carry:）\n- packages/db/src/index.test.ts: 替えない — 4 けたの飛び・重複・形の違いは今の文のまま落ちる。本物の一覧は作り手の生成物で同じ中身\n\n```search\ngit grep -l \"packages/db/src/index.ts\" -- scripts apps packages ai-team.yaml   # 一覧の住所を文字で持つ所\ngit grep -n \"\\\\\\\\d{4}_\\|\\[0-9\\]\\{4\\}_\" -- scripts packages                    # 4 けたの名前を決め打ちしている所\n```",
+    "成果物": "- `packages/db/src/index.ts` の並びの検査・生成物 `packages/db/src/migrations.generated.ts`・作り手 `scripts/ci/gen_migrations.py`・migrate の names\n- 単体の試験 2 本（切る段が書いた）",
+    "決定ログ": "- 2026-11-18 PM の決め（代表の指示）：migration は番号でなく時刻の名前にして飛びを許す。今ある物の並びと schema_migrations は変えずに読める\n- 2026-11-18 切る段の決め：4 けたはもう増やさない（LEGACY_LAST を超える 4 けたは止める）。時刻は UTC・秒まで",
+    "PM に確かめたいこと": "無い",
+    "リスクと懸念": "- 時刻の名前は「作った時刻」なので、後から入る方の時刻が早いことがある。今の migrate はまだ当たっていない物を一覧の順に当てるので当たるが、2 本が同じ表を作り替える（前の版の形に頼る）なら、名前の順と入った順が違うと結果が変わる。そのときは後から入る方が時刻を付け替える（今の番号の付け替えと同じ。違いは、同じ表を触らない大半の場合に付け替えが要らないこと）",
+    "申し送り": "- 次から migration を足すチケット：`packages/db/migrations/<UTC の YYYYMMDDHHMMSS>_<名前>.sql` を作り、作り手を流す。index.ts は触らない\n- PM：入った後、`.ticket-flow/local.yaml` の touch_rules（`packages/db/migrations/**` → `packages/db/src/index.ts`）を生成物に替え、pm-decisions の「migration は入った順に番号を取り、後から入る方が付け替える」を「時刻の名前・付け替えは同じ表を触るときだけ」に改める"
+   },
+   "file": "11_tickets/K-327.md"
+  },
+  {
+   "id": "K-328",
+   "title": "秘密の検査の行足しと親チケットの書き換えをやめる（試験の作り物の値は _fake/ に集めて .gitleaks.toml の path で外す・親と子が同じ口と試験を持っても子を持ち主にする）（K-324 の葉）",
+   "kind": "タスク",
+   "stage": "未着手",
+   "parent": "K-324",
+   "milestone": "共通",
+   "area": "CI",
+   "assignee": "実装",
+   "due": "2026-11-19",
+   "estimate_hours": "1",
+   "estimate_basis": "実測なし・仮。作り物の値の置き場 2 つと .gitleaks.toml 10 分・持ち主の決め方（build_index の 1 関数と 2 つの検査）25 分・自分の確かめ（gitleaks を流す）10 分",
+   "decisions": [
+    "D-133.7"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "秘密の検査の設定と、チケットの持ち主の数え方だけ。外界に触らない",
+   "tests": [
+    "scripts/ci/k328_secrets_parents_test.py"
+   ],
+   "depends_on": [
+    "K-327"
+   ],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [
+    "@kaname/api",
+    "@kaname/web"
+   ],
+   "ci_wide": [
+    "ci"
+   ],
+   "changes": [
+    ".gitleaks.toml",
+    ".gitleaksignore",
+    "apps/api/test/_fake/secrets.ts",
+    "apps/web/test/_fake/secrets.ts",
+    "scripts/tickets/build_index.py",
+    "scripts/tickets/coverage_gate.py",
+    "scripts/ci/test_owner_gate.py",
+    "scripts/ci/ci_scope.d/_base.json",
+    "scripts/ci/ci_scope.json",
+    "05_flow/build_testplan.py",
+    "11_tickets/K-328.md"
+   ],
+   "sections": {
+    "目的": "残りの 2 つのぶつかりの元を無くす（.ticket-flow/research/delay-2026-11-18.md 3.2：.gitleaksignore 6 回・親チケット 3 回）。\n\n1. **秘密の検査**：試験に作り物の秘密（Better Auth の試験の鍵など）を書くたびに、`.gitleaksignore` に「コミット:ファイル:規則:行」を 1 行足していた。行の番号に結び付くので、試験を少し直すだけで同じ値がまた引っかかり、全部のチケットが同じファイルの終わりに足した。作り物の値の置き場 `apps/api/test/_fake/secrets.ts`・`apps/web/test/_fake/secrets.ts` を作り、`.gitleaks.toml` の path でその 2 つの置き場だけを検査から外す。次から作り物の値を書くチケットは置き場に足して import する。`.gitleaksignore` は消す（検査は出す前に「本線..チケットの先頭」の足した行だけを見るので、もう本線に入った 20 行の値は見られない。前からの試験 45 本は替えない）\n2. **親チケット**：まとまりを切ると、親の `apis:`・`tests:` に子と同じ口と試験が残る。二重の検査（KC7・TO2）が止めるので、子は入るたびに親から自分の行を外していた（同じ親のファイルを全部の子が書き換えた）。親と子（孫まで）が同じ口・試験を持つときは、いちばん下の子を持ち主と数える。子は親を書き換えない\n\n振る舞いは変えない：前からの試験は 1 本も替えない。秘密の検査はほかの全部の道で今までどおり既定の規則で見る。兄弟（親子でない 2 つ）が同じ口・試験を持てば、今までどおり止める。",
+    "完了の条件": "- [ ] 下の表の 12 行（K328-SEC-001〜006・K328-PAR-001〜006）が緑：`scripts/ci/k328_secrets_parents_test.py`\n- [ ] 自分の確かめ：`gitleaks git --log-opts <本線>..HEAD .` と `gitleaks dir apps --config .gitleaks.toml` が 0 件（.gitleaksignore 無しで）\n- [ ] 前からの試験は下の「前からの試験を替えた所」のとおりで緑\n- [ ] 手元の CI（このチケットの範囲）が緑",
+    "前提と制約": "分類: TOOL\n\n- 依存：K-327（同じファイル：05_flow/build_testplan.py の gate 65 の 1 行と scripts/ci/ci_scope.d/_base.json）\n- gitleaks は 8.30（`[extend] useDefault = true` と `[[allowlists]]` の paths）。CI の workflow では流れず、ticket-flow の `ci.py` が出す前に `gitleaks git --log-opts base..HEAD` で流す（リポジトリの根の .gitleaks.toml を読む）\n- 外すのは道（path）だけ。値の正規表現や止め語（stopwords）で外さない（ほかの道に同じ形の本物が来ても見つける）\n- `.ticket-flow/local.yaml` の catch_up.union の `.gitleaksignore` は PM の控えなので触らない（申し送り）",
+    "依存の理由": "- K-327: 要る — 同じファイル（05_flow/build_testplan.py の gate 65 の同じ 1 行に試験を足す・ci_scope.d/_base.json）",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 作り物の値の置き場 | `apps/api/test/_fake/secrets.ts`（新規）：今の試験に書かれた作り物の値を名前つきで export（`TEST_AUTH_SECRET = \"test-secret-0123456789-abcdefghijklmnop\"`・`K313_AUTH_SECRET`・`K314_AUTH_SECRET`・`K262_EDGE_SECRET`・`FUZZ_AUTH_SECRET` など。値は今の試験の値と 1 文字も変えない。前からの試験はまだ自分の文字のまま持つ）。`apps/web/test/_fake/secrets.ts`（新規）：`K262_EDGE_SECRET`・`K320_RESET_TOKEN`。先頭に「試験の作り物の値（本物の秘密ではない）。.gitleaks.toml がこの置き場だけを外す」 |\n| 検査の設定 | `.gitleaks.toml`（新規）：`title`・`[extend] useDefault = true`・`[[allowlists]]` に description と `paths = ['''^apps/api/test/_fake/''', '''^apps/web/test/_fake/''']` だけ。`.gitleaksignore` を消す。`scripts/ci/ci_scope.d/_base.json` の `no_test_paths` の `.gitleaksignore` を `.gitleaks.toml` に替えて ci_scope.json を作り直す |\n| 持ち主の決め方 | `scripts/tickets/build_index.py` に `prefer_descendants(ids: list[str], parent_of: Mapping[str, str \\| None]) -> list[str]`（ids のうち、ほかの id の先祖である物を外す。孫まで辿る・順は保つ）。`scripts/tickets/coverage_gate.py` は owner_o を作る所を関数 `op_owners(ts: list[dict]) -> dict[str, list[dict]]` に出し、口ごとの持ち主に prefer_descendants を掛ける（KC7・KC8 はこの値を使う）。`scripts/ci/test_owner_gate.py` の `owners()` も同じく掛ける（TO2）。TO4 は「apis: の口の生成した試験を、そのチケットか子孫が持つ」で通す |\n| 試験の組み込み | `05_flow/build_testplan.py` の gate 65 の最後に `python3 scripts/ci/k328_secrets_parents_test.py` |",
+    "外に影響する手順": "無い（試験の値の置き場と、リポジトリの中の検査だけ）",
+    "テスト仕様と確認の結果": "`scripts/ci/k328_secrets_parents_test.py`（unittest・DB なし。SEC は本物のリポジトリを読む・PAR は偽のチケットで検査の関数を呼ぶ）\n\n| ID | 観点 | 前提 | 操作 | 期待結果 |\n|---|---|---|---|---|\n| K328-SEC-001 | 設定の形 | 本物の `.gitleaks.toml` | tomllib で読む | `extend.useDefault` が真・`allowlists` が 1 つで paths がちょうど `^apps/api/test/_fake/`・`^apps/web/test/_fake/` の 2 つ・regexes と stopwords と commits を持たない |\n| K328-SEC-002 | 行足しをやめた | 本物のリポジトリ | `.gitleaksignore` を見る | 無い |\n| K328-SEC-003 | 置き場の先頭 | 置き場の 2 ファイル | 先頭の 3 行 | どちらも「本物の秘密ではない」と「.gitleaks.toml」を含む |\n| K328-SEC-004 | 値は今の試験と同じ | 作り物の値 6 つ（test-secret-0123456789-abcdefghijklmnop・test-secret-k313-0123456789-abcdefghij・test-secret-k314-0123456789-abcdefghij・k262-edge-secret-0123456789abcdef・rp_k320_0123456789abcdefghijklmnopqrstuv・fuzz-test-secret-0123456789-abcdefghij） | 置き場の 2 ファイルの文字を読む | 6 つの値が全部、どちらかの置き場に `\"<値>\"` としてそのまま在る（api に 5 つ・web に k262 と rp_k320） |\n| K328-SEC-005 | 外す道の当たり | `.gitleaks.toml` の paths の正規表現 | `apps/api/test/_fake/secrets.ts`・`apps/web/test/_fake/secrets.ts`・`apps/api/test/fuzz/server.ts`・`apps/api/test/_fake2/x.ts`・`apps/web/tests/_fake/x.ts` に当てる | 前の 2 つだけに当たる |\n| K328-SEC-006 | 地図 | 本物の ci_scope.json | no_test_paths | `.gitleaks.toml` があり `.gitleaksignore` が無い |\n| K328-PAR-001 | 先祖を外す | parent_of：C→P・P→G・G→なし | `prefer_descendants([\"G\", \"P\", \"C\"], …)`・`([\"P\", \"X\"], …)` | `[\"C\"]`・`[\"P\", \"X\"]`（親子でない X は残る） |\n| K328-PAR-002 | 試験の持ち主・親子 | 親 P（tests [x]・split これから）と子 C（parent P・tests [x]） | `test_owner_gate.check(…)` | TO2 が出ない |\n| K328-PAR-003 | 試験の持ち主・兄弟 | 子 C1 と C2（どちらも parent P）が tests [x] | check | TO2 が出て、文に C1 と C2 |\n| K328-PAR-004 | 口の持ち主・親子 | 親 P（apis [opX]・tests [gen/opX]）と子 C（parent P・apis [opX]・tests [gen/opX]） | check（gen_ops に gen/opX → opX） | TO2・TO4 が出ない |\n| K328-PAR-005 | KC7・親子 | 親 P と子 C が apis [opX] | `coverage_gate.op_owners(ts)` | opX の持ち主が [C] だけ |\n| K328-PAR-006 | KC7・兄弟 | 兄弟 C1・C2 が apis [opX] | op_owners | opX の持ち主が [C1, C2]（KC7 は今までどおり止める） |\n\n### テストの型の受け（分類 TOOL）\n\n| 型 | どこで受けるか |\n|---|---|\n| TP-TOOL-01 日本語の名前のファイル | 要らない：外す道は英字の 2 つだけ（K328-SEC-001・005） |\n| TP-TOOL-02 検査が何も見ていないのに緑 | K328-SEC-005（外す道がほかの道に当たらない）・K328-PAR-003・006（兄弟の重なりは今までどおり止まる） |\n| TP-TOOL-03 容れ物の中と手元で違う | 要らない：gitleaks は CI の容れ物では流れず、出す前に手元の ci.py だけが流す。設定はリポジトリの根の .gitleaks.toml 1 つ（自分の確かめで手元の 8.30 で流す） |",
+    "前からの試験を替えた所": "切る段の検査（cut_check.py prior）が出した 14 件と、文字で読む前からの試験（下の search）。\n\n- scripts/ci/ci_lean_test.py: 替えない — 本物の ci_scope.json を読むが、変えるのは no_test_paths の 1 行（.gitleaksignore → .gitleaks.toml）だけで、見ている欄は変えない\n- scripts/ci/ci_results_test.py: 替えない — 本物の ci_scope.json を読むが、変えるのは no_test_paths の 1 行（.gitleaksignore → .gitleaks.toml）だけで、見ている欄は変えない\n- scripts/ci/ci_scope_test.py: 替えない — 本物の ci_scope.json を読むが、変えるのは no_test_paths の 1 行（.gitleaksignore → .gitleaks.toml）だけで、見ている欄は変えない\n- scripts/ci/contract_shape_test.py: 替えない — 持ち主の数え方も秘密の検査も読まない\n- scripts/ci/k172_ci_shape_test.py: 替えない — 本物の ci_scope.json を読むが、変えるのは no_test_paths の 1 行（.gitleaksignore → .gitleaks.toml）だけで、見ている欄は変えない\n- scripts/ci/k178_flow_config_test.py: 替えない — 本物の ci_scope.json を読むが、変えるのは no_test_paths の 1 行（.gitleaksignore → .gitleaks.toml）だけで、見ている欄は変えない\n- scripts/ci/k191_regen_all_test.py: 替えない — 本物の ci_scope.json を読むが、変えるのは no_test_paths の 1 行（.gitleaksignore → .gitleaks.toml）だけで、見ている欄は変えない\n- scripts/ci/k237_perf_ledger_test.py: 替えない — 本物の ci_scope.json を読むが、変えるのは no_test_paths の 1 行（.gitleaksignore → .gitleaks.toml）だけで、見ている欄は変えない\n- scripts/ci/k237_staging_perf_test.py: 替えない — 本物の ci_scope.json を読むが、変えるのは no_test_paths の 1 行（.gitleaksignore → .gitleaks.toml）だけで、見ている欄は変えない\n- scripts/ci/k245_g27_reach_test.py: 替えない — 本物の ci_scope.json を読むが、変えるのは no_test_paths の 1 行（.gitleaksignore → .gitleaks.toml）だけで、見ている欄は変えない\n- scripts/ci/k248_scope_reach_test.py: 替えない — 本物の ci_scope.json を読むが、変えるのは no_test_paths の 1 行（.gitleaksignore → .gitleaks.toml）だけで、見ている欄は変えない\n- scripts/ci/k258_web_defer_test.py: 替えない — 本物の ci_scope.json を読むが、変えるのは no_test_paths の 1 行（.gitleaksignore → .gitleaks.toml）だけで、見ている欄は変えない\n- scripts/ci/ticket_affects_test.py: 替えない — チケットの affects を見る。持ち主の数え方は兄弟の重なりのまま\n- scripts/ci/ticket_process_test.py: 替えない — チケットの形を見る。親が子と同じ口を持っても止まらなくなるのは、親子の時だけ\n\n```search\ngit grep -lF \"test-secret-0123456789-abcdefghijklmnop\" -- apps packages   # 作り物の値を書いている試験\ngit grep -lF \"k262-edge-secret-0123456789abcdef\" -- apps packages\ngit grep -lE \"test-secret-k31[34]|rp_k320_0123|fuzz-test-secret\" -- apps packages\ngit grep -l \"gitleaksignore\" -- scripts ticket-flow.yaml ai-team.yaml       # 読む側\n```",
+    "成果物": "- `.gitleaks.toml`・作り物の値の置き場 2 つ・持ち主の決め方（build_index.py・coverage_gate.py・test_owner_gate.py）\n- 単体の試験 `scripts/ci/k328_secrets_parents_test.py`（切る段が書いた）",
+    "決定ログ": "- 2026-11-18 PM の決め（代表の指示）：.gitleaksignore の行足しをやめ、試験の作り物の置き場を .gitleaks.toml の path の除外にする\n- 2026-11-18 切る段の決め：親と子が同じ口・試験を持つときは子を持ち主と数え、子は親を書き換えない（親の apis・tests はまとまりの見通しとして残してよい）",
+    "PM に確かめたいこと": "無い",
+    "リスクと懸念": "- 前からの試験の作り物の値の行を後のチケットが書き直すと、その行が足した行になって検査に当たる。そのときは値を置き場に移して import する（その 1 行だけ）\n- `_fake/` に本物の秘密を置くと検査が見ない。置き場の先頭の註と、レビューの見る所（_fake/ に足した値が作り物か）で守る\n- 親に残った口を子が持たないまま子を切り終えると、親が持ち主のままになる（今と同じ。KC8 が見る）",
+    "申し送り": "- 次から試験に作り物の秘密を書くチケット：値は `_fake/secrets.ts` に足して import する。.gitleaks.toml は触らない\n- 次から切るチケット：子は親の apis・tests を書き換えない（changes: に親を書かない）\n- PM：入った後、`.ticket-flow/local.yaml` の catch_up.union から `.gitleaksignore` を外す"
+   },
+   "file": "11_tickets/K-328.md"
+  },
+  {
    "id": "K-330",
    "title": "段 3 の部品とモックの画面を本線に入れる（features/F2/invite/views・/dev/mock/f2 の 15 の状態・切る段の検査の口）（K-55 の葉）",
    "kind": "タスク",
