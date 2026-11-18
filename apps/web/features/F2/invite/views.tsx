@@ -113,7 +113,9 @@ function Foot({ p, loginHref }: { p?: InvitePreview; loginHref?: string }) {
           <br />
         </>
       ) : null}
-      {p ? <span className="k-login-muted">招待は {p.expiresOn} まで ・ 心当たりがなければ、このページを閉じる</span> : null}
+      {p ? (
+        <span className="k-login-muted">招待は {p.expiresOn} まで ・ 心当たりがなければ、このページを閉じる</span>
+      ) : null}
     </p>
   );
 }
@@ -135,7 +137,12 @@ export function InviteAccept(p: InviteAcceptProps) {
   const links = p.links ?? DEFAULT_TERMS_LINKS;
   const pv = p.preview;
   if (p.state === "notfound")
-    return <Dead title="この招待は見つかりません" body="リンクが正しくないか、古い招待です。招待した人に、もう一度招待してもらってください" />;
+    return (
+      <Dead
+        title="この招待は見つかりません"
+        body="リンクが正しくないか、古い招待です。招待した人に、もう一度招待してもらってください"
+      />
+    );
   if (p.state === "down")
     return (
       <Dead
@@ -153,7 +160,10 @@ export function InviteAccept(p: InviteAcceptProps) {
   if (!pv) return null;
   if (p.state === "revoked")
     return (
-      <Dead title="この招待は取り消されています" body="招待した人が取り消しました。招待した人に、もう一度招待してもらってください">
+      <Dead
+        title="この招待は取り消されています"
+        body="招待した人が取り消しました。招待した人に、もう一度招待してもらってください"
+      >
         <NoteBox>
           {pv.workspaceName} ・ {pv.inviterName} さんからの招待
         </NoteBox>
@@ -176,12 +186,20 @@ export function InviteAccept(p: InviteAcceptProps) {
             招待は 7 日の間使えます。{pv.workspaceName} の {pv.inviterName} さんに、送り直しを頼めます
           </p>
           {p.state === "resent" ? (
-            <ResultBox tone="ok">{pv.inviterName} さんに、送り直しを頼みました。新しい招待のメールが届いたら、そのリンクから入ってください</ResultBox>
+            <ResultBox tone="ok">
+              {pv.inviterName} さんに、送り直しを頼みました。新しい招待のメールが届いたら、そのリンクから入ってください
+            </ResultBox>
           ) : null}
           {p.state === "resent-already" ? (
             <ResultBox tone="ok">今日はもう頼んであります。新しい招待のメールを待ってください</ResultBox>
           ) : null}
-          <Button size="lg" variant={p.state === "expired" ? "primary" : "outlined"} disabled={p.state !== "expired"} loading={p.busy} onClick={p.onResend}>
+          <Button
+            size="lg"
+            variant={p.state === "expired" ? "primary" : "outlined"}
+            disabled={p.state !== "expired"}
+            loading={p.busy}
+            onClick={p.onResend}
+          >
             送り直しを頼む
           </Button>
         </div>
@@ -193,7 +211,8 @@ export function InviteAccept(p: InviteAcceptProps) {
         <div className="k-auth-form" data-auth="invite" data-state="other">
           <InviteHead p={pv} />
           <ResultBox tone="bad">
-            この招待は {pv.email} 宛てです。いまは {pv.signedInEmail} でログインしています。{pv.email} のアカウントで入ってください
+            この招待は {pv.email} 宛てです。いまは {pv.signedInEmail} でログインしています。{pv.email}{" "}
+            のアカウントで入ってください
           </ResultBox>
           <Button size="lg" loading={p.busy} onClick={p.onSignOut}>
             ログアウトして開き直す
@@ -221,7 +240,9 @@ export function InviteAccept(p: InviteAcceptProps) {
           <Button size="lg" loading={p.busy} onClick={() => p.onJoin?.()}>
             今のアカウントで参加する
           </Button>
-          <p className="k-auth-note">参加すると {pv.workspaceName} に切り替わります。前のワークスペースへは左上から戻れます</p>
+          <p className="k-auth-note">
+            参加すると {pv.workspaceName} に切り替わります。前のワークスペースへは左上から戻れます
+          </p>
         </div>
         <Foot p={pv} />
       </AuthFrame>
@@ -249,7 +270,14 @@ export function InviteAccept(p: InviteAcceptProps) {
     <AuthFrame links={links}>
       <form className="k-auth-form" data-auth="invite" data-state="new" noValidate onSubmit={submit}>
         <InviteHead p={pv} />
-        <TextField size="lg" label="メール" name="email" value={pv.email} readOnly hint="招待されたアドレス。変えられない" />
+        <TextField
+          size="lg"
+          label="メール"
+          name="email"
+          value={pv.email}
+          readOnly
+          hint="招待されたアドレス。変えられない"
+        />
         <TextField
           size="lg"
           label="名前"

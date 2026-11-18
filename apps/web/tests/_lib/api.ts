@@ -154,15 +154,37 @@ export async function viewerViaApi() {
     "insert into invitations (tenant_id, email, role_id, token_hash, expires_at, created_by) values ($1, $2, 'viewer', $3, now() + interval '7 days', $4)",
     [boss.tenantId, email, sha256(token), boss.memberId],
   );
-  const r = await api<{ data: { token: string } }>(`/api/auth-ext/invitations/${token}/accept`, {
+  // 招待は契約の口で受ける（K-337 で前の道すじから移した・切る段で替えた）。受諾は今の版に同意したことにする（K-332）
+  const r = await api<{ data: { token: string } }>(`/api/v1/auth/invitations/${token}/accept`, {
     name: "閲覧のみ QA",
     password: PW,
   });
-  if (r.status !== 200 && r.status !== 201) throw new Error(`accept ${r.status} ${JSON.stringify(r.json)}`);
-  // 招待で入る人の同意は K-55 の受け持ち。それまでは、この道具が今の版への同意を入れる（K-53 の同意し直しで止まらないように）
+  if (r.status !== 201) throw new Error(`accept ${r.status} ${JSON.stringify(r.json)}`);
   const u = await admin<{ id: string }>('select id from kaname_auth."user" where email = $1', [email]);
-  await agreeCurrentTerms(u[0]!.id);
+  await withTestEntry(u[0]!.id);
   return { ...boss, token: r.json.data.token, email };
+}
+
+/** 招待で入った人を、入り方を 1 つ持つ人にする（段 2 の K-321 の「試験の鍵」と同じ・付けるまで進めないの印を下ろす。K-337）。
+ *  パスキーの表・印の列がまだ無ければ何もしない */
+export async function withTestEntry(userId: string): Promise<void> {
+  const [t] = await admin<{ t: string | null }>("select to_regclass('kaname_auth.passkey')::text as t");
+  if (t?.t)
+    await admin(
+      `insert into kaname_auth.passkey (id, name, "publicKey", "userId", "credentialID", counter, "deviceType", "backedUp", transports, "createdAt")
+       select gen_random_uuid()::text, '試験の鍵', 'test-entry', $1, 'test-entry-' || gen_random_uuid()::text, 0, 'singleDevice', false, 'internal', now()
+        where not exists (select 1 from kaname_auth.passkey where "userId" = $1 and name = '試験の鍵')`,
+      [userId],
+    );
+  const col = await admin(
+    "select 1 from information_schema.columns where table_schema = 'public' and table_name = 'sessions' and column_name = 'mfa_pending'",
+  );
+  if (col.length)
+    await admin(
+      `update sessions set mfa_pending = false where member_id in (
+         select id from members where auth_user_id = $1 union select member_id from tenant_memberships where auth_user_id = $1)`,
+      [userId],
+    );
 }
 
 /** 今の版の利用規約とプライバシーポリシーに同意済みにし、その人のセッションの同意し直しの印を下ろす（K-53）。

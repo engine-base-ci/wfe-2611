@@ -105,7 +105,8 @@ def _resolve(root: pathlib.Path, test: str, spec: str) -> str | None:
 def prior(files: list[str]) -> list[str]:
     root = repo_root()
     want = {f for f in files if (root / f).is_file()}
-    tests = [t for t in subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout.splitlines()
+    # -z で読む（日本語の名前のファイルが "\346…" の形に化けて読み落とさない・TP-TOOL-01）
+    tests = [t for t in subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, text=True, check=True).stdout.split("\0")
              if t.endswith(TEXT_TEST_SUFFIXES)]
     found: set[str] = set()
     for t in tests:

@@ -27,7 +27,12 @@ export interface MockEntry {
 export const MOCKS: readonly MockEntry[] = [
   { id: "inv-new", screen: "invite-accept", label: "新しく作って参加", ticket: "K-335" },
   { id: "inv-new-error", screen: "invite-accept", label: "入力の誤り", ticket: "K-335" },
-  { id: "inv-new-nomsg", screen: "invite-accept", label: "ひとことの無い招待・グループを決めていない・閲覧のみ", ticket: "K-335" },
+  {
+    id: "inv-new-nomsg",
+    screen: "invite-accept",
+    label: "ひとことの無い招待・グループを決めていない・閲覧のみ",
+    ticket: "K-335",
+  },
   { id: "inv-account", screen: "invite-accept", label: "アカウントがある：ログインして参加", ticket: "K-336" },
   { id: "inv-signed", screen: "invite-accept", label: "ログイン中・同じメール：今のアカウントで参加", ticket: "K-336" },
   { id: "inv-other", screen: "invite-accept", label: "ログイン中・別のメール宛て", ticket: "K-336" },
@@ -59,7 +64,13 @@ export function MockView({ id }: { id: string }) {
         />
       );
     case "inv-new-nomsg":
-      return <InviteAccept state="new" preview={{ ...PV, message: null, groupName: null, role: "viewer" }} loginHref={LOGIN} />;
+      return (
+        <InviteAccept
+          state="new"
+          preview={{ ...PV, message: null, groupName: null, role: "viewer" }}
+          loginHref={LOGIN}
+        />
+      );
     case "inv-account":
       return <InviteAccept state="account" preview={PV} loginHref={LOGIN} />;
     case "inv-signed":
