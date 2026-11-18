@@ -72,8 +72,8 @@ class CutCheckTest(unittest.TestCase):
         self.assertIn("apps/web/tests/k/k300-stage2-mock.spec.ts", got)
 
     def test_K330_CC_009_prior_package_relative_path(self) -> None:
-        """試験がパッケージの根からの道（join(WEB, "app/(outside)/…")）で書く物も拾う：invite の page.tsx を渡すと k330 の画面の試験が出る"""
-        got = json.loads(run("prior", "--files", "apps/web/app/(outside)/invite/[token]/page.tsx").stdout)
+        """試験がパッケージの根からの道（join(WEB, "features/…")）で書く物も拾う：段 3 の部品 views.tsx を渡すと k330 の画面の試験が出る"""
+        got = json.loads(run("prior", "--files", "apps/web/features/F2/invite/views.tsx").stdout)
         self.assertIn("apps/web/tests/k/k330-stage3-mock.spec.ts", got)
 
     def test_K330_CC_010_prior_mjs_test(self) -> None:
