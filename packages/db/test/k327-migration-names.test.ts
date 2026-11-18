@@ -113,7 +113,7 @@ describe("K-327 当てる順（使い捨ての DB）", { timeout: 60_000 }, () =
     ).toEqual(["k327_a", "k327_b"]);
   });
 
-  it("K327-DB-007 失敗した migration は取引ごと戻り、名前も残らない", async () => {
+  it("K327-DB-007 手順 1（DB を書く）の失敗：失敗した migration は取引ごと戻り、名前も残らない", async () => {
     writeFileSync(join(dir, "migrations", BAD), "create tabel k327_bad (id int);");
     await expect(migrate(TMP_URL, dir, {}, [A, B, BAD])).rejects.toThrow();
     expect(await rows(`select name as v from app.schema_migrations where name = '${BAD}'`)).toEqual([]);
