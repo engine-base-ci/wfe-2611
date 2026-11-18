@@ -13497,6 +13497,84 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/auth/invitations/{token}/resend-request:
+    post:
+      operationId: requestInvitationResend
+      summary: 作成・実行（auth）— 招待を受けて参加する（今のアカウントで別のテナントにも）
+      tags:
+      - invitations
+      x-acts:
+      - A03
+      x-screens:
+      - invite-accept
+      x-choke-points:
+      - C2
+      x-source:
+      - D-026
+      - D-037
+      - D-125.121
+      - D-125.150
+      - D-125.152
+      - D-125.167
+      - D-126.18
+      x-permission: public
+      x-permission-scope: 期限切れの招待のリンクを持つ人。招いた人（居なければ管理者）に送り直しを頼む知らせが届く。同じ招待で 1 日 1 回（D-128.63・K-334）
+      x-step-up: false
+      security: []
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationsInput'
+      responses:
+        '201':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Invitations'
+                  meta:
+                    type: object
+        '409':
+          description: CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/auth/password/forgot:
     post:
       operationId: requestPasswordReset

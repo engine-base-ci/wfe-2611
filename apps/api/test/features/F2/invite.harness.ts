@@ -105,10 +105,10 @@ export function setupInvite(prefix: string): InviteHarness {
           where not exists (select 1 from kaname_auth.passkey where "userId" = $1 and name = '試験の鍵')`,
         [u.userId],
       );
-    const api = h.auth.api as unknown as {
-      signInEmail: (o: { headers: Headers; body: { email: string; password: string } }) => Promise<{ token: string }>;
-    };
-    return (await api.signInEmail({ headers: new Headers(), body: { email: u.email, password: PW } })).token;
+    // 契約のログインの口（K-301・本線にある）で入る。部品のログインの関数を直に呼ばない（段 2 の K-308・K-321 が件数を数えている呼び方を増やさない）
+    const r = await h.signIn(u.email, PW);
+    if (r.status !== 201) throw new Error(`ログインの口が ${r.status}：${await r.text()}`);
+    return String((await h.json(r)).data!["token"]);
   };
   const bearer: InviteHarness["bearer"] = (t) => ({ authorization: `Bearer ${t}` });
   const preview: InviteHarness["preview"] = (t, o = {}) => h.req("GET", INVITATION(t), undefined, o);

@@ -193,6 +193,7 @@ SCREEN_API = {
     "invite-accept": [
         ("GET", "/auth/invitations/:token", "A03", "invitations", "getInvitation", ["tenants", "scopes"]),
         ("POST", "/auth/invitations/:token/accept", "A03|A96", "invitations", "acceptInvitation", ["members", "tenant_memberships", "terms_consents"]),
+        ("POST", "/auth/invitations/:token/resend-request", "A03", "invitations", "requestInvitationResend", ["notifications"]),
     ],
     "mfa-setup": [
         ("GET", "/me/security", "A97|A04", "passkeys", "getMySecurity", ["sessions", "security_events"]),
@@ -1221,6 +1222,7 @@ PERMS = {
     "resetPassword": ("public", "再設定のリンクを持つ人（1 回だけ・期限つき）。済んだら全部の端末と Bridge を切る（D-125.140）", False),
     "getInvitation": ("public", "招待のリンクを持つ人（期限つき）。見せるのはワークスペースの名前・役割・招いた人だけ", False),
     "acceptInvitation": ("public", "招待のリンクを持つ人。ログイン中なら今のアカウントで入り、無ければ作る（D-125.150）", False),
+    "requestInvitationResend": ("public", "期限切れの招待のリンクを持つ人。招いた人（居なければ管理者）に送り直しを頼む知らせが届く。同じ招待で 1 日 1 回（D-128.63・K-334）", False),
     # 自分の安全の設定
     "getMySecurity": ("self", "自分のものだけ", False),
     "renamePasskey": ("self", "自分のパスキーだけ", False),
