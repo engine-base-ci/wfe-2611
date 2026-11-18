@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -56,22 +57,22 @@ class MergePy(Tmp):
         self.assertEqual([p.name for p in used], ["K-1.py", "K-2.py"])
 
     def test_K325_REG_002_same_key_in_two_fragments_stops(self) -> None:
-        self.put("K-1.py", 'PERMS = {"a": 1}\n')
-        self.put("K-2.py", 'PERMS = {"a": 2}\n')
+        self.put("K-1.py", 'PERMS = {"key_a7": 1}\n')
+        self.put("K-2.py", 'PERMS = {"key_a7": 2}\n')
         with self.assertRaises(registry_d.RegistryConflict) as cm:
             registry_d.merge_py({"PERMS": {}}, self.d, names=["PERMS"])
         msg = str(cm.exception)
-        for word in ("K-1.py", "K-2.py", "PERMS", "a"):
+        for word in ("K-1.py", "K-2.py", "PERMS", "key_a7"):
             self.assertIn(word, msg)
 
     def test_K325_REG_003_fragment_cannot_overwrite_base(self) -> None:
-        self.put("K-1.py", 'PERMS = {"a": 1}\n')
-        target = {"PERMS": {"a": 0}}
+        self.put("K-1.py", 'PERMS = {"key_b3": 1}\n')
+        target = {"PERMS": {"key_b3": 0}}
         with self.assertRaises(registry_d.RegistryConflict) as cm:
             registry_d.merge_py(target, self.d, names=["PERMS"])
-        self.assertIn("a", str(cm.exception))
+        self.assertIn("key_b3", str(cm.exception))
         self.assertIn("K-1.py", str(cm.exception))
-        self.assertEqual(target["PERMS"]["a"], 0)
+        self.assertEqual(target["PERMS"]["key_b3"], 0)
 
     def test_K325_REG_004_sets_union_and_lists_join_in_name_order(self) -> None:
         self.put("K-2.py", 'LIST_OPS = {"y"}\nROWS = [2]\n')
@@ -166,16 +167,65 @@ class Build(Tmp):
 
     def test_K325_REG_014_ci_scope_links_and_reads(self) -> None:
         self.put_json("_base.json", {"_doc": "d", "data_links": [{"paths": ["p0"], "tests": ["t0"]}],
-                                     "reads_ok": {"a": "x"}, "no_test_paths": []})
-        self.put_json("K-7.json", {"data_links": [{"paths": ["p1"], "tests": ["t1"]}], "reads_ok": {"b": "y"}})
+                                     "reads_ok": {"rk_a5": "x"}, "no_test_paths": []})
+        self.put_json("K-7.json", {"data_links": [{"paths": ["p1"], "tests": ["t1"]}], "reads_ok": {"rk_b6": "y"}})
         out = build_registries.build("ci_scope", self.d)
         self.assertEqual([d["paths"] for d in out["data_links"]], [["p0"], ["p1"]])
-        self.assertEqual(out["reads_ok"], {"a": "x", "b": "y"})
-        self.put_json("K-8.json", {"reads_ok": {"a": "z"}})
+        self.assertEqual(out["reads_ok"], {"rk_a5": "x", "rk_b6": "y"})
+        self.put_json("K-8.json", {"reads_ok": {"rk_a5": "z"}})
         with self.assertRaises(registry_d.RegistryConflict) as cm:
             build_registries.build("ci_scope", self.d)
-        self.assertIn("a", str(cm.exception))
+        self.assertIn("rk_a5", str(cm.exception))
         self.assertIn("K-8.json", str(cm.exception))
+
+
+class More(Tmp):
+    def test_K325_REG_019_errors_classes_from_fragment(self) -> None:
+        self.put_json("_base.json", {"version": "3", "classes": [{"id": "VAL"}], "errors": []})
+        self.put_json("K-3.json", {"classes": [{"id": "INVX"}], "errors": [{"id": "E-INVX-001"}]})
+        out = build_registries.build("errors", self.d)
+        self.assertEqual([c["id"] for c in out["classes"]], ["VAL", "INVX"])
+        self.put_json("K-4.json", {"classes": [{"id": "INVX"}]})
+        with self.assertRaises(registry_d.RegistryConflict) as cm:
+            build_registries.build("errors", self.d)
+        for word in ("INVX", "K-3.json", "K-4.json"):
+            self.assertIn(word, str(cm.exception))
+
+    def test_K325_REG_020_ci_scope_no_test_paths(self) -> None:
+        self.put_json("_base.json", {"data_links": [], "reads_ok": {}, "no_test_paths": ["doc/a.md"]})
+        self.put_json("K-7.json", {"no_test_paths": ["doc/b_k7.md"]})
+        self.assertEqual(build_registries.build("ci_scope", self.d)["no_test_paths"], ["doc/a.md", "doc/b_k7.md"])
+        self.put_json("K-8.json", {"no_test_paths": ["doc/b_k7.md"]})
+        with self.assertRaises(registry_d.RegistryConflict) as cm:
+            build_registries.build("ci_scope", self.d)
+        self.assertIn("doc/b_k7.md", str(cm.exception))
+
+    def test_K325_REG_021_missing_folder(self) -> None:
+        gone = self.d / "nothing.d"
+        target = {"PERMS": {"z": 0}}
+        self.assertEqual(registry_d.merge_py(target, gone, names=["PERMS"]), [])
+        self.assertEqual(target, {"PERMS": {"z": 0}})
+        with self.assertRaises(registry_d.RegistryConflict) as cm:
+            build_registries.build("errors", gone)
+        self.assertIn("_base.json", str(cm.exception))
+
+    def test_K325_REG_022_ci_scope_base_only_keys(self) -> None:
+        self.put_json("_base.json", {"data_links": [], "reads_ok": {}, "no_test_paths": [], "gates": {"1": []}})
+        self.put_json("K-9.json", {"gates": {"99": ["x"]}})
+        with self.assertRaises(registry_d.RegistryConflict) as cm:
+            build_registries.build("ci_scope", self.d)
+        self.assertIn("gates", str(cm.exception))
+        self.assertIn("K-9.json", str(cm.exception))
+
+    def test_K325_REG_023_helpers_and_private_names(self) -> None:
+        self.put("K-1.py", 'PERMS = {"k1_" + T: 1}\n_tmp = 2\n')
+        target = {"PERMS": {}}
+        registry_d.merge_py(target, self.d, helpers={"T": "tickets"})
+        self.assertEqual(target, {"PERMS": {"k1_tickets": 1}})
+        self.put("K-2.py", "UNKNOWN_K2 = {1}\n")
+        with self.assertRaises(registry_d.RegistryConflict) as cm:
+            registry_d.merge_py({"PERMS": {}}, self.d, helpers={"T": "tickets"})
+        self.assertIn("UNKNOWN_K2", str(cm.exception))
 
 
 class Repo(unittest.TestCase):
@@ -200,40 +250,54 @@ class Repo(unittest.TestCase):
         self.assertFalse([line for line in hand if "ears-elsewhere.json" in line], hand)
 
     def test_K325_REG_017_real_readers_load_fragments(self) -> None:
-        spec = importlib.util.spec_from_file_location("screen_api_k325", ROOT / "05_flow" / "screen_api.py")
-        sa = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(sa)  # type: ignore[union-attr]
+        with tempfile.TemporaryDirectory() as t:
+            root = pathlib.Path(t)
+            (root / "05_flow" / "screen_api.d").mkdir(parents=True)
+            (root / "scripts" / "ci").mkdir(parents=True)
+            shutil.copy(ROOT / "05_flow" / "screen_api.py", root / "05_flow" / "screen_api.py")
+            shutil.copy(ROOT / "scripts" / "ci" / "registry_d.py", root / "scripts" / "ci" / "registry_d.py")
+            (root / "05_flow" / "screen_api.d" / "K-1.py").write_text(
+                'PERMS = {"k325Probe": ("read", "試し", False)}\n'
+                'LIST_OPS = {"k325Probe"}\n'
+                'SCREEN_API = {"k325_screen": [("GET", "/k325-probe", "A1", T, "k325Probe", [])]}\n'
+                "_scratch = 1\n", encoding="utf-8")
+            spec = importlib.util.spec_from_file_location("screen_api_k325", root / "05_flow" / "screen_api.py")
+            sa = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(sa)  # type: ignore[union-attr]
+            self.assertEqual(sa.PERMS["k325Probe"], ("read", "試し", False))
+            self.assertIn("k325Probe", sa.LIST_OPS)
+            self.assertEqual(sa.SCREEN_API["k325_screen"][0][3], "tickets")
+            self.assertIn("getMe", sa.TERMS_OPEN_OPS)
         import contract_shape_test as cs  # noqa: PLC0415
-        for mod, d in ((sa, ROOT / "05_flow" / "screen_api.d"), (cs, ROOT / "scripts" / "ci" / "contract_shape.d")):
-            self.assertTrue(d.is_dir(), d)
-            for frag in registry_d.fragments(d, ".py"):
-                ns: dict = {}
-                exec(compile(frag.read_text(encoding="utf-8"), str(frag), "exec"), ns)  # noqa: S102
-                for name, value in ns.items():
-                    if not name.isupper():
-                        continue
-                    have = getattr(mod, name)
-                    if isinstance(value, dict) and name != "SCREEN_API":
-                        for k, v in value.items():
-                            self.assertEqual(have[k], v, f"{frag.name} {name}[{k}]")
-                    elif isinstance(value, set):
-                        self.assertTrue(value <= have, f"{frag.name} {name}")
+        self.assertEqual(set(cs.FRAGMENT_NAMES), {"REQUIRED_INPUTS", "NO_REQUIRED_INPUTS", "PATH_PATTERNS",
+                                                 "VALUE_RANGES", "UNEXPRESSIBLE_422", "AGENT_ANSWERS"})
+        src = (ROOT / "scripts" / "ci" / "contract_shape_test.py").read_text(encoding="utf-8")
+        self.assertIn("merge_py(", src)
+        self.assertIn("contract_shape.d", src)
+        for frag in registry_d.fragments(ROOT / "scripts" / "ci" / "contract_shape.d", ".py"):
+            ns: dict = {"CODE_SEP": cs.CODE_SEP, "CODE_CHAR": cs.CODE_CHAR}
+            exec(compile(frag.read_text(encoding="utf-8"), str(frag), "exec"), ns)  # noqa: S102
+            for name in cs.FRAGMENT_NAMES:
+                for k, v in (ns.get(name) or {}).items():
+                    self.assertEqual(getattr(cs, name)[k], v, f"{frag.name} {name}[{k}]")
 
     def test_K325_REG_018_scope_map_and_cut_check(self) -> None:
+        import ci_scope  # noqa: PLC0415
         scope = json.loads((ROOT / "scripts" / "ci" / "ci_scope.json").read_text(encoding="utf-8"))
-        pairs = (("05_flow/screen_api.py", "05_flow/screen_api.d/**"),
-                 ("scripts/ci/contract_shape_test.py", "scripts/ci/contract_shape.d/**"))
-        for whole, part in pairs:
-            links = [d for d in scope["data_links"] if whole in d.get("paths", [])]
-            self.assertTrue(links, whole)
-            for d in links:
-                self.assertIn(part, d["paths"], whole)
+        links = [d for d in scope["data_links"] if "05_flow/screen_api.py" in d.get("paths", [])]
+        self.assertTrue(links)
+        for d in links:
+            self.assertIn("05_flow/screen_api.d/**", d["paths"])
+        rules = ci_scope.load_rules(str(ROOT / "scripts" / "ci" / "ci_scope.json"))
+        for whole, part in (("05_flow/screen_api.py", "05_flow/screen_api.d/K-1.py"),
+                            ("scripts/ci/contract_shape_test.py", "scripts/ci/contract_shape.d/K-1.py")):
+            self.assertEqual(ci_scope.root_kind(part, rules, str(ROOT)), ci_scope.root_kind(whole, rules, str(ROOT)), part)
         import cut_check  # noqa: PLC0415
         for p in ("05_flow/screen_api.d/K-1.py", "scripts/ci/contract_shape.d/K-1.py",
                   "07_qa/test-specs/errors.d/K-1.json", "07_qa/test-plan/ears-elsewhere.d/K-1.json",
                   "scripts/ci/ci_scope.d/K-1.json"):
             self.assertTrue(cut_check._common(p), p)
-
+        self.assertNotIn("05_flow/screen_api.d/", cut_check.COMMON_ENTRIES)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

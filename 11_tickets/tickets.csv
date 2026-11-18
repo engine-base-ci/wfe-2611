@@ -1796,7 +1796,7 @@ K-325,表をチケットごとのファイルに分ける（screen_api.py・契�
 - `05_flow/screen_api.py`・`scripts/ci/contract_shape_test.py`：今の中身はそのファイルに残し（読む側 5 か所と me-workspace.test.ts の文字の探し方を変えない）、ファイルの最後で `.d/` の分を足す
 - `07_qa/test-specs/errors.json`・`07_qa/test-plan/ears-elsewhere.json`・`scripts/ci/ci_scope.json`：今の中身を `.d/_base.json` に移し、`.d/` から作る生成物に替える（読む側は約 40 か所あり、今の住所のまま読む）。生成物なので、取り込みでぶつかっても本線の版にして作り直す（changes_ignore）
 
-振る舞いは 1 つも変えない：足し合わせた結果は今の中身と同じ（JSON は中身が同じ・並びの順も同じ。字下げの形だけは作り手の形にそろう）。","- [ ] 下の表の 18 行（K325-REG-001〜018）が緑：`scripts/ci/k325_registries_test.py`
+振る舞いは 1 つも変えない：足し合わせた結果は今の中身と同じ（JSON は中身が同じ・並びの順も同じ。字下げの形だけは作り手の形にそろう）。","- [ ] 下の表の 23 行（K325-REG-001〜023）が緑：`scripts/ci/k325_registries_test.py`
 - [ ] 作り直した 3 つの生成物の中身が、移す前の本線の版と同じ（下の「自分の確かめ」）
 - [ ] 前からの試験は下の「前からの試験を替えた所」のとおりで緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
@@ -1805,9 +1805,9 @@ K-326,口の登録と部品の閉じる道を、作り手が作る一覧にす�
 このチケットは、
 - hooks のファイル（`apps/api/src/hooks/<名>.ts`）が自分で `export const register` を持ち、作り手がフォルダを見て一覧 `apps/api/src/hooks/all.generated.ts` を作る。server.ts と fuzz の的は一覧から差す（口を足すチケットは自分の hooks のファイルだけを触る）
 - 閉じる道は `packages/auth/src/disabled-paths.d/K-<番号>.ts` に置き、作り手が `packages/auth/src/disabled-paths.generated.ts` にまとめる
-にする。同じ口（operationId）を 2 つの hooks が持てば、束ねる所で止める（今は後から広げた方が黙って勝つ）。
+にする。同じ口（operationId）を 2 つの hooks が持てば、束ねる所で止める（今は後から広げた方が黙って勝つ）。わざと差し替える物（今は delegateHooks の getTicket だけ：K-60 の詳細に can.delegate を足した物）は、差し替える側が register に `replaces: [""getTicket""]` と書き、並びに関わらずその側が持つ。
 
-振る舞いは変えない：本物のサーバーと fuzz の的が差す口の集まり・fuzz で外す 4 つの工場とその理由・閉じる道の集まりは、今と同じ。","- [ ] 下の表の 15 行（K326-HOOK-001〜009・K326-GEN-001〜006）が緑：`apps/api/test/k326-hook-registry.test.ts`・`scripts/ci/k326_ts_registries_test.py`
+振る舞いは変えない：本物のサーバーと fuzz の的が差す口の集まり・fuzz で外す 4 つの工場とその理由・閉じる道の集まりは、今と同じ。","- [ ] 下の表の 20 行（K326-HOOK-001〜012・K326-GEN-001〜008）が緑：`apps/api/test/k326-hook-registry.test.ts`・`scripts/ci/k326_ts_registries_test.py`
 - [ ] 自分の確かめ（下）の 2 つが同じ
 - [ ] 前からの試験は下の「前からの試験を替えた所」のとおりで緑
 - [ ] 手元の CI（このチケットの範囲）が緑"

@@ -18,10 +18,12 @@ function mod(
   name: string,
   ops: Record<string, unknown>,
   fuzz: HookModule["fuzz"] = "same",
+  replaces?: readonly string[],
 ): HookModule & { calls: number } {
   const m = {
     name,
     calls: 0,
+    ...(replaces ? { replaces } : {}),
     make: () => {
       m.calls += 1;
       return ops as never;
@@ -62,6 +64,38 @@ describe("K-326 束ね", () => {
   });
 });
 
+describe("K-326 差し替え", () => {
+  it("K326-HOOK-010 replaces に書いた側が、並びに関わらず同じ口を持つ", () => {
+    const mine = fn("delegate");
+    const a = mod("aHooks", { getX: mine }, "same", ["getX"]);
+    const b = mod("bHooks", { getX: fn("tickets"), listX: fn("list") });
+    for (const order of [
+      [a, b],
+      [b, a],
+    ]) {
+      const out = buildHooks(order, deps, "server");
+      expect(out["getX"]).toBe(mine);
+      expect(Object.keys(out).sort()).toEqual(["getX", "listX"]);
+    }
+  });
+
+  it("K326-HOOK-011 差し替える相手の無い replaces は止める", () => {
+    expect(() => buildHooks([mod("aHooks", { getY: fn("a") }, "same", ["getY"])], deps, "server")).toThrow(
+      /getY[\s\S]*aHooks/,
+    );
+  });
+});
+
+describe("K-326 本物の差し替え", () => {
+  it("K326-HOOK-012 getTicket は今と同じく delegateHooks が差し替える", () => {
+    const by = new Map(HOOK_MODULES.map((m) => [m.name, m]));
+    expect(by.get("delegateHooks")?.replaces ?? []).toContain("getTicket");
+    expect(by.get("ticketHooks")?.replaces ?? []).not.toContain("getTicket");
+    const withReplaces = HOOK_MODULES.filter((m) => (m.replaces ?? []).length > 0).map((m) => m.name);
+    expect(withReplaces).toEqual(["delegateHooks"]);
+  });
+});
+
 describe("K-326 本物の一覧", () => {
   it("K326-HOOK-004 どの module も name・make・fuzz を持ち、name は重ならない", () => {
     expect(HOOK_MODULES.length).toBeGreaterThan(0);
@@ -92,7 +126,7 @@ describe("K-326 本物の一覧", () => {
   it("K326-HOOK-006 本物のサーバーと fuzz の的は一覧から差す", () => {
     const server = readFileSync(join(HERE, "../src/server.ts"), "utf8");
     const fuzz = readFileSync(join(HERE, "fuzz/server.ts"), "utf8");
-    const call = /(?<![\w.])\w+Hooks\s*\(/;
+    const call = /(?<![\w.])(?!build|define)[a-z]\w*Hooks\s*\(/;
     expect(server.match(call)?.[0] ?? null).toBeNull();
     expect(fuzz.match(call)?.[0] ?? null).toBeNull();
     expect(server).toContain("buildHooks(HOOK_MODULES,");
