@@ -134,12 +134,12 @@ export function CredentialsBody(p: CredentialsBodyProps) {
         label="預ける先"
         value={p.tab}
         items={[
-          { value: "workspace", label: p.workspaceName, panel: p.tab === "workspace" ? <List p={p} /> : null },
-          { value: "personal", label: `${p.personalName}（自分だけ）`, panel: p.tab === "personal" ? <List p={p} /> : null },
+          { value: "workspace", label: "ワークスペース", panel: p.tab === "workspace" ? <List p={p} /> : null },
+          { value: "personal", label: "自分だけ", panel: p.tab === "personal" ? <List p={p} /> : null },
         ]}
       />
       <SettingNote>
-        同じ名前がワークスペースと自分だけの両方にあれば、自分だけの方を使います。自分だけの物は、あなたの分身の実行でだけ使えます
+        ワークスペース（{p.workspaceName}）の物は、ここの分身みんなが使えます。自分だけ（{p.personalName}）の物は、あなたの分身の実行でだけ使えます。同じ名前が両方にあれば、自分だけの方を使います
       </SettingNote>
     </>
   );
