@@ -65,7 +65,7 @@ test.describe.serial("J-01 契約・登録", () => {
     await page.getByLabel("名前").fill("招かれた人");
     await page.getByLabel("パスワード", { exact: true }).fill(PW);
     await page.getByRole("button", { name: "参加する" }).click();
-    await page.waitForURL(/\/mfa-setup/).catch(() => undefined);
+    await expect(page).toHaveURL(/\/mfa-setup/, { timeout: 15_000 });
     const m = await admin<{ scope_id: string | null }>(
       "select scope_id from members where tenant_id = $1 and display_name = '招かれた人'",
       [tenantId],

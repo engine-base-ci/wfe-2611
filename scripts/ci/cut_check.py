@@ -30,7 +30,9 @@ import ci_scope  # noqa: E402
 
 PG_CONTAINER = "kaname-pg"
 PG_PORT = 55433
-TEXT_TEST_SUFFIXES = (".test.ts", ".test.tsx", ".spec.ts", "_test.py")
+TEXT_TEST_SUFFIXES = (".test.ts", ".test.tsx", ".test.mjs", ".test.js", ".spec.ts", ".spec.tsx", ".spec.mjs", "_test.py")
+PACKAGE_ROOT = re.compile(r"^(?:apps|packages)/[^/]+/")
+MIN_REL = 15   # パッケージの根からの道で照らすときの最短の長さ（src/index.ts のような短い道で無関係の試験を拾わない）
 
 
 def repo_root() -> pathlib.Path:
@@ -102,26 +104,51 @@ def _resolve(root: pathlib.Path, test: str, spec: str) -> str | None:
     return None
 
 
+def _is_test(path: str) -> bool:
+    name = path.rsplit("/", 1)[-1]
+    return path.endswith(TEXT_TEST_SUFFIXES) or (name.startswith("test_") and name.endswith(".py"))
+
+
+def _ls(root: pathlib.Path, *paths: str) -> list[str]:
+    # -z で読む（日本語の名前のファイルが "\346…" の形に化けて読み落とさない・TP-TOOL-01）
+    out = subprocess.run(["git", "ls-files", "-z", "--", *paths], cwd=root, capture_output=True, text=True, check=True).stdout
+    return [x for x in out.split("\0") if x]
+
+
 def prior(files: list[str]) -> list[str]:
     root = repo_root()
-    want = {f for f in files if (root / f).is_file()}
-    # -z で読む（日本語の名前のファイルが "\346…" の形に化けて読み落とさない・TP-TOOL-01）
-    tests = [t for t in subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, text=True, check=True).stdout.split("\0")
-             if t.endswith(TEXT_TEST_SUFFIXES)]
+    want: set[str] = set()
+    skipped: list[str] = []
+    for f in files:
+        if (root / f).is_file():
+            want.add(f)
+        elif (root / f).is_dir():
+            inside = _ls(root, f)   # フォルダは中のファイルに開く（黙って捨てない）
+            want.update(inside)
+            if not inside:
+                skipped.append(f)
+        else:
+            skipped.append(f)   # まだ無い（これから足す）ファイル：使う前からの試験は無い
+    if skipped:
+        print("まだ無いので照らさない：" + "、".join(skipped), file=sys.stderr)
+    # 文字で照らす道：根からの道と、パッケージの根からの道（試験が join(WEB, "app/…") のように相対で書く物）
+    needles = {f: [f] + ([PACKAGE_ROOT.sub("", f)] if PACKAGE_ROOT.match(f) and len(PACKAGE_ROOT.sub("", f)) >= MIN_REL else [])
+               for f in want}
+    tests = [t for t in _ls(root) if _is_test(t)]
     found: set[str] = set()
     for t in tests:
         try:
             text = (root / t).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
-        if any(f in text for f in want):
+        if any(n in text for ns in needles.values() for n in ns):
             found.add(t)
             continue
         for spec in SPEC.findall(text):
             if _resolve(root, t, spec) in want:
                 found.add(t)
                 break
-    return sorted(found - set(files))
+    return sorted(found - set(files) - want)
 
 
 # ---------------------------------------------------------------- smoke

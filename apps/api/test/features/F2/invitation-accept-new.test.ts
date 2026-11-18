@@ -186,35 +186,44 @@ describe("K-332 新しく作って参加：招待の状態 × 入力", () => {
   it("K332-API-011 止められたワークスペース（subscriptions.suspended_at）の招待：403・E-AUTH-012（K-303 の止めと同じ文）。利用者を作らず、招待も使わない", async () => {
     const o = await h.owner("own011");
     const inv = await h.invite(o);
-    await h.admin.query("update subscriptions set suspended_at = now() where tenant_id = $1", [o.tenantId]);
+    // 会社を作っても subscriptions の行はできないので、止めた行を入れる（login-gate.test.ts の suspendWorkspace と同じ）
+    await h.admin.query(
+      "insert into subscriptions (tenant_id, status_id, started_at, suspended_at) values ($1, 'active', now(), now())",
+      [o.tenantId],
+    );
     try {
       const r = await h.accept(inv.token, { name: NAME, password: PW });
       expect(r.status).toBe(403);
       expect(await errOf(r)).toContain("E-AUTH-012");
       await nothingMade(inv);
     } finally {
-      await h.admin.query("update subscriptions set suspended_at = null where tenant_id = $1", [o.tenantId]);
+      await h.admin.query("delete from subscriptions where tenant_id = $1", [o.tenantId]);
     }
   });
 
-  it("K332-API-012 参加の途中で DB の側が断ったとき（招待のグループが消えている）：利用者は残らない（認証側の利用者を作った後に失敗したら消す）。答えは 500 でなく 409 か 410", async () => {
+  it("K332-API-012 招待のグループが消えている：201。members.scope_id と主のグループの所属は、そのワークスペースのいちばん上の生きたグループ（作りかけの利用者を消す確かめは K332-API-017）", async () => {
     const o = await h.owner("own012");
+    const top = (
+      await h.admin.query<{ id: string }>(
+        "select id from scopes where tenant_id = $1 and parent_id is null and deleted_at is null order by created_at limit 1",
+        [o.tenantId],
+      )
+    ).rows[0]!.id;
     const sc = await h.admin.query<{ id: string }>(
-      "insert into scopes (tenant_id, parent_id, name) select tenant_id, id, '消えるグループ' from scopes where tenant_id = $1 and parent_id is null limit 1 returning id",
-      [o.tenantId],
+      "insert into scopes (tenant_id, parent_id, name) values ($1, $2, '消えるグループ') returning id",
+      [o.tenantId, top],
     );
     const inv = await h.invite(o, { scopeId: sc.rows[0]!.id });
     await h.admin.query("update scopes set deleted_at = now() where id = $1", [sc.rows[0]!.id]);
     const r = await h.accept(inv.token, { name: NAME, password: PW });
-    if (r.status === 201) {
-      // 消えたグループの代わりにいちばん上のグループへ入れる作りでもよい（どちらでも利用者は 1 人・所属は生きたグループ）
-      const m = (await memberOf(inv.email))[0]!;
-      const live = await h.admin.query("select 1 from scopes where id = $1 and deleted_at is null", [m.scope_id]);
-      expect(live.rowCount).toBe(1);
-    } else {
-      expect([409, 410]).toContain(r.status);
-      expect(await h.authUsers(inv.email)).toBe(0);
-    }
+    expect(r.status, await r.clone().text()).toBe(201);
+    const m = (await memberOf(inv.email))[0]!;
+    expect(m.scope_id).toBe(top);
+    const sm = await h.admin.query<{ scope_id: string }>(
+      "select scope_id from scope_memberships where member_id = $1 and is_primary",
+      [m.member_id],
+    );
+    expect(sm.rows.map((x) => x.scope_id)).toEqual([top]);
   });
 
   it("K332-API-013 同じ IP から 1 分に 11 回目：429・retry_after_sec（10 回／分／IP）", async () => {

@@ -146,7 +146,7 @@ describe("K-331 招待の下見：招待の状態 × ログインの状態", () 
     expect((await data(await h.preview(s.token))).role).toBe("member");
   });
 
-  it("K331-API-012 下見は何も変えない：招待の行（updated_at・accepted_member_id）はそのまま・セッションも利用者も増えない", async () => {
+  it("K331-API-012 下見は何も変えない：招待の行（updated_at・accepted_member_id）はそのまま・宛ての利用者も増えない", async () => {
     const o = await h.owner("own012");
     const inv = await h.invite(o);
     const before = await h.row(inv.id);

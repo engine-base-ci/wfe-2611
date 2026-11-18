@@ -68,7 +68,7 @@ describe("K-334 送り直しを頼む：招待の状態 × 回数", () => {
     expect(await notes(o.tenantId)).toHaveLength(2);
   });
 
-  it("K334-API-005 招いた人がもう居ない（members.deleted_at）：そのワークスペースの管理者全員に知らせる（抜けた・招待中の管理者には送らない）", async () => {
+  it("K334-API-005 招いた人がもう居ない（members.deleted_at）：そのワークスペースの管理者全員に知らせる（会社を作った人が入り、消した招いた人は入らない）", async () => {
     const o = await h.owner("own005");
     const inviter = await h.admin.query<{ id: string }>(
       "insert into members (tenant_id, scope_id, kind_id, display_name, role_id) select $1, s.id, 'human', '招いた人', 'member' from scopes s where s.tenant_id = $1 and s.parent_id is null and s.deleted_at is null order by s.created_at limit 1 returning id",

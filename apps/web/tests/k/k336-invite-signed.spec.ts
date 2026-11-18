@@ -117,29 +117,30 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
     expect(await sessionTenant(token!)).toBe(host.tenantId);
   });
 
-  test("K336-UI-004 ログイン中・別のメール宛て：「この招待は a@… 宛てです。いまは b@… でログインしています」と「ログアウトして開き直す」（answer=becc3d3aa526 ②）。押すとログアウトの口を呼び、同じ招待の画面がログインしていない形（新しく作って参加）で開き直る。参加のボタンは出ない", async ({
+  test("K336-UI-004 ログイン中・別のメール宛て：「この招待は a@… 宛てです。いまは b@… でログインしています」と「ログアウトして開き直す」（answer=becc3d3aa526 ②）。押すとログアウトの口でその印のセッションが消え、画面の印（kaname.token）も消え、同じ招待の画面がログインしていない形（新しく作って参加）で開き直る", async ({
     page,
   }) => {
     const host = await signupViaApi();
     const me = await withEntry(await signupViaApi());
     const someoneElse = `${randomBytes(4).toString("hex")}-other@example.com`;
     const inv = await invite(host, someoneElse);
-    await loginAs(page, me.token);
-    const seen: string[] = [];
-    page.on("request", (r) => {
-      if (r.url().includes("/api/")) seen.push(`${r.method()} ${new URL(r.url()).pathname}`);
-    });
+    // 印は 1 回だけ入れる（loginAs は読み込みのたびに入れ直すので、ログアウトした後も印が戻り、確かめにならない）
+    await guard(page);
+    await page.goto("/help");
+    await page.evaluate((t) => window.localStorage.setItem("kaname.token", t), me.token);
     await open(page, inv.token);
     await expect(
       page.getByText(new RegExp(`この招待は ${someoneElse} 宛てです。いまは ${me.email} でログインしています`)),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: /参加する/ })).toHaveCount(0);
-    await page.evaluate(() => window.localStorage.removeItem("kaname.token")); // 次の読み込みで印を持ち込まない（loginAs の init script は毎回入れ直すので外す）
-    await page.unrouteAll({ behavior: "ignoreErrors" });
     await page.getByRole("button", { name: "ログアウトして開き直す" }).click();
     await expect(page.getByRole("button", { name: "参加する" })).toBeVisible();
-    expect(seen).toContain("POST /api/v1/auth/sign-out");
     await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    expect(await page.evaluate(() => window.localStorage.getItem("kaname.token"))).toBeNull();
+    const left = await admin<{ n: number }>("select count(*)::int as n from kaname_auth.session where token = $1", [
+      me.token,
+    ]);
+    expect(left[0]!.n, "その印のセッションは消えた").toBe(0);
   });
 
   test("K336-UI-005 ログイン中・もう入っているワークスペース：「〈ワークスペース〉にはもう入っています」と「〈ワークスペース〉を開く」（answer=7fe1f09fdab4 ⑦）。参加の口は呼ばず、招待は使われないまま", async ({
@@ -224,6 +225,28 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
       await expect(page.getByRole("alert").filter({ hasText: "いま Kaname の調子が悪くなっています" })).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`/invite/${tok}$`));
       await expect(page.getByRole("button", { name: button })).toBeEnabled();
+    }
+  });
+  test("K336-UI-009 下見の後に参加の口が断った：409・E-INV-007 → 「〈ワークスペース〉にはもう入っています」へ、403・E-INV-005 → 「ログアウトして開き直す」の形（別のメール宛て）へ。ページの URL は /invite/<token> のまま", async ({
+    page,
+  }) => {
+    const host = await signupViaApi("株式会社断り");
+    const me = await withEntry(await signupViaApi());
+    await loginAs(page, me.token);
+    for (const [status, code, see] of [
+      [409, "E-INV-007", "株式会社断り にはもう入っています"],
+      [403, "E-INV-005", "ログアウトして開き直す"],
+    ] as const) {
+      const inv = await invite(host, me.email);
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await guard(page);
+      await page.route(/\/api\/v1\/auth\/invitations\/[^/]+\/accept$/, (r) =>
+        r.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: "refused", code }) }),
+      );
+      await open(page, inv.token);
+      await page.getByRole("button", { name: "今のアカウントで参加する" }).click();
+      await expect(page.getByText(see).first()).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
     }
   });
 });

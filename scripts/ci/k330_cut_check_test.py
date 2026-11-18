@@ -50,10 +50,42 @@ class CutCheckTest(unittest.TestCase):
         got = json.loads(run("prior", "--files", "scripts/ci/ci_scope.json").stdout)
         self.assertIn("scripts/ci/ci_scope_test.py", got)
 
-    def test_K330_CC_006_prior_japanese_path(self) -> None:
-        """日本語の名前のファイル（07_functional/段2-F1/切り方.md）を渡しても読み落とさず、それを道で書く k300 の試験を出す（TP-TOOL-01）"""
-        got = json.loads(run("prior", "--files", "07_functional/段2-F1/切り方.md").stdout)
+    def test_K330_CC_006_prior_japanese_test_name(self) -> None:
+        """試験のファイルの名前が日本語でも読み落とさない（git ls-files を -z で読む・TP-TOOL-01）。
+        一時の git の木に日本語の名前の試験を置き、その木で prior を流す（-z を外すと名前が "\\346…" に化けて出なくなる）"""
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            (root / "src").mkdir()
+            (root / "src" / "target.txt").write_text("x\n", encoding="utf-8")
+            (root / "試験").mkdir()
+            (root / "試験" / "日本語_test.py").write_text("# src/target.txt を読む\n", encoding="utf-8")
+            subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+            r = subprocess.run([sys.executable, str(TOOL), "prior", "--files", "src/target.txt"], cwd=root,
+                               capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(json.loads(r.stdout), ["試験/日本語_test.py"])
+
+    def test_K330_CC_008_prior_folder_is_opened(self) -> None:
+        """changes: のフォルダは中のファイルに開いて照らす（黙って捨てない）：07_functional/段2-F1/ を渡すと k300 の試験が出る"""
+        got = json.loads(run("prior", "--files", "07_functional/段2-F1/").stdout)
         self.assertIn("apps/web/tests/k/k300-stage2-mock.spec.ts", got)
+
+    def test_K330_CC_009_prior_package_relative_path(self) -> None:
+        """試験がパッケージの根からの道（join(WEB, "app/(outside)/…")）で書く物も拾う：invite の page.tsx を渡すと k330 の画面の試験が出る"""
+        got = json.loads(run("prior", "--files", "apps/web/app/(outside)/invite/[token]/page.tsx").stdout)
+        self.assertIn("apps/web/tests/k/k330-stage3-mock.spec.ts", got)
+
+    def test_K330_CC_010_prior_mjs_test(self) -> None:
+        """.test.mjs の試験も候補に入る：scripts/ci/fidelity_compare.mjs を渡すと k216_fidelity_compare.test.mjs が出る"""
+        got = json.loads(run("prior", "--files", "scripts/ci/fidelity_compare.mjs").stdout)
+        self.assertIn("scripts/ci/k216_fidelity_compare.test.mjs", got)
+
+    def test_K330_CC_011_prior_reports_missing(self) -> None:
+        """まだ無いファイルは照らさないことを標準エラーに出す（黙って外さない）"""
+        r = run("prior", "--files", "zz_not_there_k330.ts")
+        self.assertEqual(json.loads(r.stdout), [])
+        self.assertIn("zz_not_there_k330.ts", r.stderr)
 
     def test_K330_CC_007_scope_unmapped_is_reported(self) -> None:
         """どの地図にも当たらない道は unmapped に出す（黙って範囲の外にしない・TP-TOOL-02）"""

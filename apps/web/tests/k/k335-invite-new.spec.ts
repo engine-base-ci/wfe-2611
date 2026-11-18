@@ -1,6 +1,6 @@
 // K-335「招待の画面を口につなぐ：新しく作って参加・使えない招待・送り直し」の試験（実 Chrome・本物の口と DB）。
 //   的：/invite/:token（ログインしていない人）。正の絵はモック /dev/mock/f2/<状態>（代表 OK answer=65b51ba7b8ba）。本番は同じ部品（features/F2/invite/views.tsx）。
-//   口：getInvitation（K-331）・acceptInvitation（K-332）・requestInvitationResend（K-334）。前の道すじ /api/auth-ext/invitations/* はこの葉で消す。
+//   口：getInvitation（K-331）・acceptInvitation（K-332）・requestInvitationResend（K-334）。前の道すじの口 /api/auth-ext/invitations/* を消すのは K-337（この葉は画面から呼ぶのをやめる）。
 //   招く側（F10）はまだ無いので、招待の行は DB に直に入れる（前からの試験 prep.ts と同じ道）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { randomBytes } from "node:crypto";
@@ -107,15 +107,19 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     expect(used[0]!.a).toBe(m[0]!.id);
   });
 
-  test("K335-UI-004 入力の誤り：名前が空・パスワードが 11 文字で押すと、ブラウザの止め（required）でなく口の 422 の文（E-VAL-007・E-VAL-005）が各欄の下に出て、ページは移らない（noValidate）", async ({
+  test("K335-UI-004 入力の誤り（口の 422 の文を欄の下に出す・ブラウザの止め required でなく noValidate）：① 名前が空・パスワードは正しい → 名前の下に「お名前を入れてください」② 名前あり・パスワード 11 文字 → パスワードの下に「パスワードは 12 文字以上にしてください」。どちらもページは移らない", async ({
     page,
   }) => {
     const o = await signupViaApi();
     const inv = await invite(o);
     await open(page, inv.token);
-    await page.getByLabel("パスワード", { exact: true }).fill("short-pw-11");
+    await page.getByLabel("パスワード", { exact: true }).fill(PW);
     await page.getByRole("button", { name: "参加する" }).click();
     await expect(page.getByText("お名前を入れてください")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    await page.getByLabel("名前").fill("木村 優");
+    await page.getByLabel("パスワード", { exact: true }).fill("short-pw-11");
+    await page.getByRole("button", { name: "参加する" }).click();
     await expect(page.getByText("パスワードは 12 文字以上にしてください")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
   });
@@ -166,7 +170,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
       r.fulfill({
         status: 429,
         contentType: "application/json",
-        body: JSON.stringify({ error: { code: "RATE_LIMITED" }, retry_after_sec: 37 }),
+        body: JSON.stringify({ error: "rate_limited", code: "RATE_LIMITED", retry_after_sec: 37 }),
       }),
     );
     await page.goto("/invite/wait-token");
@@ -187,10 +191,13 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
       "href",
       `/login?next=${encodeURIComponent(`/invite/${inv.token}`)}`,
     );
-    const cur = await (await fetch(`${API}/api/v1/auth/terms/current`)).json();
-    const urls = JSON.stringify(cur);
-    const href = await page.getByRole("link", { name: "利用規約" }).getAttribute("href");
-    expect(urls).toContain(href!);
+    const cur = (await (await fetch(`${API}/api/v1/auth/terms/current`)).json()) as {
+      data: { kind: string; url: string }[];
+    };
+    const urlOf = (k: string) => cur.data.find((x) => x.kind === k)!.url;
+    // 等しいこと（既定の /legal/terms は今の版の url の一部なので、含むでは既定のままでも緑になる）。toHaveAttribute は口の答えまで待つ
+    await expect(page.getByRole("link", { name: "利用規約" })).toHaveAttribute("href", urlOf("terms"));
+    await expect(page.getByRole("link", { name: "プライバシー" })).toHaveAttribute("href", urlOf("privacy"));
   });
 
   test("K335-UI-010 幅 375：参加のあいだ二度押ししても参加の口は 1 回だけ（押している間は主ボタンが待ちの形で押せない）", async ({
@@ -245,5 +252,27 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     await page.getByRole("button", { name: "送り直しを頼む" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "送れませんでした。もう一度押してください" })).toBeVisible();
     await expect(page.getByRole("button", { name: "送り直しを頼む" })).toBeEnabled();
+  });
+  test("K335-UI-013 下見の後に参加の口が断った：409・E-INV-006 → 「ログインして参加する」の形（account）へ、410・E-INV-003 → 「この招待は期限が過ぎました」へ。ページの URL は /invite/<token> のまま", async ({
+    page,
+  }) => {
+    const o = await signupViaApi();
+    for (const [status, code, see] of [
+      [409, "E-INV-006", "ログインして参加する"],
+      [410, "E-INV-003", "この招待は期限が過ぎました"],
+    ] as const) {
+      const inv = await invite(o);
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await guard(page);
+      await page.route(/\/api\/v1\/auth\/invitations\/[^/]+\/accept$/, (r) =>
+        r.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: "refused", code }) }),
+      );
+      await open(page, inv.token);
+      await page.getByLabel("名前").fill("木村 優");
+      await page.getByLabel("パスワード", { exact: true }).fill(PW);
+      await page.getByRole("button", { name: "参加する" }).click();
+      await expect(page.getByText(see).first()).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    }
   });
 });

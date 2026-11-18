@@ -62,6 +62,11 @@ describe("K-333 今のアカウントで参加：ログインの状態 × 招待
     const there = await membership(me, host.tenantId);
     expect(there).toHaveLength(1);
     expect(there[0]).toMatchObject({ role: "manager", status: "active", scope_id: inv.scopeId, m_auth: null });
+    const sm = await h.admin.query<{ scope_id: string; is_primary: boolean }>(
+      "select scope_id, is_primary from scope_memberships where tenant_id = $1 and member_id = $2",
+      [host.tenantId, there[0]!.member_id],
+    );
+    expect(sm.rows).toEqual([{ scope_id: inv.scopeId, is_primary: true }]);
     const name = await h.admin.query<{ n: string; u: string }>(
       'select m.display_name as n, u.name as u from members m, kaname_auth."user" u where m.id = $1 and u.id = $2',
       [there[0]!.member_id, me.userId],

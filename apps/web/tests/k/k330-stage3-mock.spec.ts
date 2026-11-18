@@ -2,7 +2,7 @@
 //   的：開発用の置き場 /dev/mock/f2（索引）と /dev/mock/f2/<状態>（1 つの状態）。本番と同じ部品（features/F2/invite/views.tsx・components/k）を、
 //   決めた値で並べたモック（代表 OK 2026-11-18 answer=65b51ba7b8ba・07_functional/段3-F2/機能分解.md）。
 //   見ること：15 の状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・見出しは真ん中（代表の直し）・状態の持ち主が切り方の画面の葉・
-//   本番の画面（/invite/:token）はまだ段 3 の部品を読まない・「あなたに見えるもの」を出さない（answer=7fe1f09fdab4 ⑥）・正本の値の検査が緑。
+//   「あなたに見えるもの」を出さない（answer=7fe1f09fdab4 ⑥）・正本の値の検査が緑。
 //   口は呼ばない（モックは値を決めて並べるだけ）。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { execFileSync } from "node:child_process";
@@ -99,11 +99,6 @@ test("K330-MK-003 切り方.md の表の画面の葉のモックの欄を開く�
   const doc = cutDocLeaves();
   expect(Object.keys(doc).sort()).toEqual(Object.keys(LEAVES).sort());
   for (const [k, ids] of Object.entries(LEAVES)) expect([...(doc[k] ?? [])].sort(), k).toEqual([...ids].sort());
-});
-
-test("K330-MK-004 本番の画面の入れ物（app/(outside)/invite/[token]/page.tsx）は、まだ段 3 の部品（features/F2/invite/views）を読まない（動きはつなぐ葉 K-335 が入れる）", () => {
-  const src = readFileSync(join(WEB, "app/(outside)/invite/[token]/page.tsx"), "utf8");
-  expect(src).not.toMatch(/features\/F2\/invite/);
 });
 
 test("K330-MK-005 写しを撮る台本（mock-shots.mjs）は mocks.tsx の状態を全部（15 個）、幅 375・768・1440 で撮る", () => {
