@@ -6,6 +6,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { API, PW, admin, sha256, signupViaApi, uniqEmail } from "../_lib/api";
+import { K335_DOWN_INVITE_TOKEN, K335_SHORT_PASSWORD, K335_WAIT_INVITE_TOKEN } from "../../test/_fake/secrets";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 type Owner = Awaited<ReturnType<typeof signupViaApi>>;
@@ -118,7 +119,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     await expect(page.getByText("お名前を入れてください")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
     await page.getByLabel("名前").fill("木村 優");
-    await page.getByLabel("パスワード", { exact: true }).fill("short-pw-11");
+    await page.getByLabel("パスワード", { exact: true }).fill(K335_SHORT_PASSWORD);
     await page.getByRole("button", { name: "参加する" }).click();
     await expect(page.getByText("パスワードは 12 文字以上にしてください")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
@@ -166,18 +167,20 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     page,
   }) => {
     await guard(page);
-    await page.route(/\/api\/v1\/auth\/invitations\/wait-token$/, (r) =>
+    await page.route(new RegExp(`/api/v1/auth/invitations/${K335_WAIT_INVITE_TOKEN}$`), (r) =>
       r.fulfill({
         status: 429,
         contentType: "application/json",
         body: JSON.stringify({ error: "rate_limited", code: "RATE_LIMITED", retry_after_sec: 37 }),
       }),
     );
-    await page.goto("/invite/wait-token");
+    await page.goto(`/invite/${K335_WAIT_INVITE_TOKEN}`);
     await expect(page.locator("h1")).toHaveText("少し待ってください");
     await expect(page.getByText(/37 秒たってから/)).toBeVisible();
-    await page.route(/\/api\/v1\/auth\/invitations\/down-token$/, (r) => r.fulfill({ status: 503, body: "" }));
-    await page.goto("/invite/down-token");
+    await page.route(new RegExp(`/api/v1/auth/invitations/${K335_DOWN_INVITE_TOKEN}$`), (r) =>
+      r.fulfill({ status: 503, body: "" }),
+    );
+    await page.goto(`/invite/${K335_DOWN_INVITE_TOKEN}`);
     await expect(page.locator("h1")).toHaveText("いま Kaname の調子が悪くなっています");
   });
 

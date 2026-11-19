@@ -15801,6 +15801,9 @@
    "tests": [
     "apps/api/test/features/F2/invitation-accept-signed.test.ts"
    ],
+   "carry": [
+    "apps/api/test/_fake/secrets.ts"
+   ],
    "depends_on": [
     "K-332"
    ],
@@ -15845,7 +15848,7 @@
     "PM に確かめたいこと": "無い",
     "リスクと懸念": "- 段 2 の K-321 の入口の止めが、印の立ったセッションでこの口を止める。付けてから参加する形になる（K-336 の画面の試験は試験の鍵で入り方をそろえてから入る）",
     "申し送り": "- K-336：答えの next \"/\" に移る。切り替えたことは画面の注（「参加すると〈ワークスペース〉に切り替わります」）で先に伝える",
-    "表の住所（2026-11-19・K-325 が入った後）": "共通の表に足す分は、チケットごとのファイルに書く（K-325）。errors.json・ears-elsewhere.json・ci_scope.json は `python3 scripts/ci/build_registries.py` が `.d/` から作る生成物なので、直に書かない。\n\n- 口の登録（K-326）：この葉は新しい口も新しい hooks のファイルも足さない（acceptInvitation の hook は K-332 が hooks/invitations.ts に書く）。`apps/api/src/server.ts`・fuzz の的 `apps/api/test/fuzz/server.ts`・`all.generated.ts` は触らない。閉じる道（`packages/auth/src/disabled-paths.d/`）も足さない\n- migration（K-327）：`packages/db/migrations/<UTC の YYYYMMDDHHMMSS>_join_invitation.sql`。一覧は `python3 scripts/ci/gen_migrations.py` が作る `packages/db/src/migrations.generated.ts`（生成物・changes_ignore）。`packages/db/src/index.ts` は触らない\n- K-328（`.gitleaksignore` を使わない・作り物の値は `_fake/secrets.ts`）はまだ本線に入っていない。今は触らず、入ったら試験の作り物のパスワードをそこから読む形に直す"
+    "表の住所（2026-11-19・K-325 が入った後）": "共通の表に足す分は、チケットごとのファイルに書く（K-325）。errors.json・ears-elsewhere.json・ci_scope.json は `python3 scripts/ci/build_registries.py` が `.d/` から作る生成物なので、直に書かない。\n\n- 口の登録（K-326）：この葉は新しい口も新しい hooks のファイルも足さない（acceptInvitation の hook は K-332 が hooks/invitations.ts に書く）。`apps/api/src/server.ts`・fuzz の的 `apps/api/test/fuzz/server.ts`・`all.generated.ts` は触らない。閉じる道（`packages/auth/src/disabled-paths.d/`）も足さない\n- migration（K-327）：`packages/db/migrations/<UTC の YYYYMMDDHHMMSS>_join_invitation.sql`。一覧は `python3 scripts/ci/gen_migrations.py` が作る `packages/db/src/migrations.generated.ts`（生成物・changes_ignore）。`packages/db/src/index.ts` は触らない\n- K-328 の形に直した（2026-11-19・切る段）：試験の作り物の値（送っても使わないパスワード `unused-password-1234`・無い招待の札 `no-such-token-k333`）は `apps/api/test/_fake/secrets.ts` の `K333_UNUSED_PASSWORD`・`K333_MISSING_INVITE_TOKEN` に置き、試験は `../../_fake/secrets.js` から import する。置き場は carry: で運ぶ（切る段で足した）。`.gitleaksignore` と `.gitleaks.toml` は触らない。同じ置き場に K-337 も 1 行足す：K-333 の分は `K314_AUTH_SECRET` の直後、K-337 の分はファイルの終わりで、間に前からの行を挟むので取り込みで和になる（どちらの葉も切る段の枝の同じ版を運ぶ）。試験が使う `h.tokenOf` などの札はその場で作る物で、文字の値は無い"
    },
    "file": "11_tickets/K-333.md"
   },
@@ -15957,6 +15960,7 @@
     "apps/web/tests/k/k335-invite-new.spec.ts"
    ],
    "carry": [
+    "apps/web/test/_fake/secrets.ts",
     "apps/web/tests/screens/invite-accept.spec.ts",
     "apps/web/tests/screens/qa-c-onboard.spec.ts",
     "apps/web/tests/k/k259-open-redirect.spec.ts",
@@ -16014,7 +16018,7 @@
     "PM に確かめたいこと": "無い",
     "リスクと懸念": "- 前の道すじの口（/api/auth-ext/invitations/*）が消えたことは K-337 の K337-API-001 が見る（この葉の試験には入れない：K-337 が入るまで満たせないため）",
     "申し送り": "- K-336：入れ物の分かれ道に、account・signed・other・member の 4 つの状態の押した後（ログインして戻る・今のアカウントで参加・ログアウトして開き直す）を入れる\n- K-337：前の道すじの口を消す",
-    "表の住所（2026-11-19・K-325〜K-327 が入った後）": "- この葉は画面だけ。口・hooks・閉じる道（K-326）も migration（K-327）も足さないので、`apps/api/src/hooks/`・`apps/api/test/fuzz/server.ts`・`packages/auth/src/disabled-paths.d/`・`packages/db/` は触らない。共通の表（errors.d・ears-elsewhere.d・ci_scope.d・contract_shape.d・screen_api.d）にも足す行は無い\n- K-328（`.gitleaksignore` を使わない・作り物の値は `_fake/secrets.ts`）はまだ本線に入っていない。今は触らず、入ったら画面の試験の作り物のパスワードをそこから読む形に直す"
+    "表の住所（2026-11-19・K-325〜K-327 が入った後）": "- この葉は画面だけ。口・hooks・閉じる道（K-326）も migration（K-327）も足さないので、`apps/api/src/hooks/`・`apps/api/test/fuzz/server.ts`・`packages/auth/src/disabled-paths.d/`・`packages/db/` は触らない。共通の表（errors.d・ears-elsewhere.d・ci_scope.d・contract_shape.d・screen_api.d）にも足す行は無い\n- K-328 の形に直した（2026-11-19・切る段）：この葉が書く・替える行の作り物の値（短すぎるパスワード `short-pw-11`・口を差し替える招待の札 `wait-token`・`down-token`・運ぶ k259 の替えた行の印 `tok-k259`）は `apps/web/test/_fake/secrets.ts` の `K335_SHORT_PASSWORD`・`K335_WAIT_INVITE_TOKEN`・`K335_DOWN_INVITE_TOKEN`・`K259_SESSION_TOKEN` に置き、試験は `../../test/_fake/secrets` から import する（web の試験は apps/web/tests/ にあるが、置き場は K-328 の決めの apps/web/test/_fake/）。置き場は carry: で運ぶ。`.gitleaksignore` と `.gitleaks.toml` は触らない。パスワード `PW` は前からの `apps/web/tests/_lib/api.ts` の物を使う（替えない）。k259 の替えない行（ログインの口の答えの `tok-k259`・`TOKEN`・`k259-password-x1`）と、運ぶ前からの試験の替えない行は K-328 のとおり自分の文字のまま。同じ置き場に K-336 も 1 行足す（K-335 の分は `K262_EDGE_SECRET` の直後、K-336 の分はファイルの終わり）"
    },
    "file": "11_tickets/K-335.md"
   },
@@ -16040,6 +16044,9 @@
    "choke_none": "画面だけ。口（C2）は K-331・K-333、ログアウトは K-306 が持ち、画面は呼ぶだけ",
    "tests": [
     "apps/web/tests/k/k336-invite-signed.spec.ts"
+   ],
+   "carry": [
+    "apps/web/test/_fake/secrets.ts"
    ],
    "depends_on": [
     "K-335",
@@ -16080,7 +16087,7 @@
     "PM に確かめたいこと": "無い",
     "リスクと懸念": "- 無い（ログイン中のメールは下見の口の signed_in.email で受ける・切る段で K-331 の答えの形に入れた）",
     "申し送り": "- 無い（K-55 の最後の画面の葉）",
-    "表の住所（2026-11-19・K-325〜K-327 が入った後）": "- この葉は画面だけ。口・hooks・閉じる道（K-326）も migration（K-327）も足さないので、`apps/api/src/hooks/`・`apps/api/test/fuzz/server.ts`・`packages/auth/src/disabled-paths.d/`・`packages/db/` は触らない。共通の表（errors.d・ears-elsewhere.d・ci_scope.d・contract_shape.d・screen_api.d）にも足す行は無い\n- K-328（`.gitleaksignore` を使わない・作り物の値は `_fake/secrets.ts`）はまだ本線に入っていない。今は触らず、入ったら画面の試験の作り物のパスワードをそこから読む形に直す"
+    "表の住所（2026-11-19・K-325〜K-327 が入った後）": "- この葉は画面だけ。口・hooks・閉じる道（K-326）も migration（K-327）も足さないので、`apps/api/src/hooks/`・`apps/api/test/fuzz/server.ts`・`packages/auth/src/disabled-paths.d/`・`packages/db/` は触らない。共通の表（errors.d・ears-elsewhere.d・ci_scope.d・contract_shape.d・screen_api.d）にも足す行は無い\n- K-328 の形に直した（2026-11-19・切る段）：切れたログインの印の作り物 `expired-token-k336` は `apps/web/test/_fake/secrets.ts` の `K336_EXPIRED_SESSION_TOKEN`（ファイルの終わり）に置き、試験は `../../test/_fake/secrets` から import する。置き場は carry: で運ぶ（K-335 が先に同じ置き場に足す。K-336 は K-335 に依存するので順に入る）。`.gitleaksignore` と `.gitleaks.toml` は触らない。パスワード `PW` は前からの `apps/web/tests/_lib/api.ts` の物を使う（替えない）。パスキーの行の `publicKey` の 'test-entry' は公開の鍵の置き物で秘密ではない（段 2 の addTestEntry と同じ形）"
    },
    "file": "11_tickets/K-336.md"
   },
@@ -16108,6 +16115,7 @@
     "apps/api/test/features/F2/legacy-invite-routes.test.ts"
    ],
    "carry": [
+    "apps/api/test/_fake/secrets.ts",
     "apps/api/test/auth_ext.test.ts",
     "apps/api/test/features/F1/terms.test.ts",
     "apps/api/test/features/F1/verify-email.test.ts",
@@ -16147,7 +16155,7 @@
     "PM に確かめたいこと": "無い",
     "リスクと懸念": "- 試験の道具 api.ts・prep.ts は段 2 の K-321 も替える。取り込む順で後の方が和にする（試験の鍵の行が 2 つ入っても害は無い：withTestEntry は名前で 1 つまで）",
     "申し送り": "- 無い",
-    "表の住所（2026-11-19・K-325〜K-327 が入った後）": "- 消すのは手で書いた前の道すじ（`apps/api/src/auth/ext.ts`・server.ts の authExt が差す物で hooks ではない）だけ。K-326 の口の登録（`apps/api/src/hooks/` の register・`all.generated.ts`・fuzz の的）と閉じる道（`packages/auth/src/disabled-paths.d/`）は触らない。migration（K-327）も足さない\n- 運ぶ試験 agent_memory・agent_artifacts は工場 `invitationHooks(…)` を直に呼んで試験の app に差す。K-326 は工場の引数と中身を変えないので、この形のままでよい（server.ts の文字は読まない）\n- K-328（`.gitleaksignore` を使わない・作り物の値は `_fake/secrets.ts`）はまだ本線に入っていない。今は触らず、入ったら運ぶ試験と道具の作り物のパスワードをそこから読む形に直す"
+    "表の住所（2026-11-19・K-325〜K-327 が入った後）": "- 消すのは手で書いた前の道すじ（`apps/api/src/auth/ext.ts`・server.ts の authExt が差す物で hooks ではない）だけ。K-326 の口の登録（`apps/api/src/hooks/` の register・`all.generated.ts`・fuzz の的）と閉じる道（`packages/auth/src/disabled-paths.d/`）は触らない。migration（K-327）も足さない\n- 運ぶ試験 agent_memory・agent_artifacts は工場 `invitationHooks(…)` を直に呼んで試験の app に差す。K-326 は工場の引数と中身を変えないので、この形のままでよい（server.ts の文字は読まない）\n- K-328 の形に直した（2026-11-19・切る段）：この葉の試験の作り物の招待の札 `any-token-k337` は `apps/api/test/_fake/secrets.ts` の `K337_ANY_INVITE_TOKEN`（ファイルの終わり）に置き、試験は `../../_fake/secrets.js` から import する。置き場は carry: で運ぶ。`.gitleaksignore` と `.gitleaks.toml` は触らない。パスワード `PW` は前からの `apps/api/test/features/F1/login.harness.ts` の物を使う（替えない）。運ぶ試験と道具（auth_ext・terms・verify-email・agent_memory・agent_artifacts・invite_join・_lib/api・_lib/prep）で替えた行に作り物の値は無い（PW と招待の札は前からの定数か、その場で作る物）。替えない行の作り物の値（`test-secret-0123456789-abcdefghijklmnop`・`Str0ng-Passw0rd!` など）は K-328 のとおり自分の文字のまま。同じ置き場に K-333 も足す（K-333 の分は `K314_AUTH_SECRET` の直後で、取り込みで和になる）"
    },
    "file": "11_tickets/K-337.md"
   },

@@ -5,6 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { PW, admin, loginAs, sha256, signupViaApi } from "../_lib/api";
+import { K336_EXPIRED_SESSION_TOKEN } from "../../test/_fake/secrets";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 type Owner = Awaited<ReturnType<typeof signupViaApi>>;
@@ -168,7 +169,7 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
   }) => {
     const host = await signupViaApi();
     const inv = await invite(host, `${randomBytes(4).toString("hex")}-new@example.com`);
-    await loginAs(page, "expired-token-k336");
+    await loginAs(page, K336_EXPIRED_SESSION_TOKEN);
     await open(page, inv.token);
     await expect(page.getByRole("button", { name: "参加する" })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));

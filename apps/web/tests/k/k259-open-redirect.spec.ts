@@ -5,6 +5,7 @@
 //   外の出どころへの要求は context.route で受けて数える（本物の外へは出ない）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type BrowserContext, type Page, type Route } from "@playwright/test";
+import { K259_SESSION_TOKEN } from "../../test/_fake/secrets";
 
 const API_RE = /\/api\/(v1|auth-ext|auth)\//;
 const EVIL_RE = /^https?:\/\/([^/]*\.)?evil\.(com|example)(:\d+)?\//i;
@@ -48,7 +49,7 @@ async function mockApi(page: Page): Promise<void> {
       });
     if (req.method() === "POST" && p === `/api/v1/auth/invitations/${TOKEN}/accept`)
       return json(201, {
-        data: { token: "tok-k259", workspace_id: "00000000-0000-4000-8000-000000000259", next: "/mfa-setup" },
+        data: { token: K259_SESSION_TOKEN, workspace_id: "00000000-0000-4000-8000-000000000259", next: "/mfa-setup" },
       });
     if (p === "/api/auth/get-session") return json(200, null);
     return json(401, { error: "unauthenticated", code: "UNAUTHENTICATED", message: "ログインしてください" });

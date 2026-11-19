@@ -5,6 +5,7 @@
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { describe, expect, it } from "vitest";
 import { pairMemberForTest } from "../../bridge_pair.js";
+import { K333_MISSING_INVITE_TOKEN, K333_UNUSED_PASSWORD } from "../../_fake/secrets.js";
 import { setupInvite, type User } from "./invite.harness.js";
 
 const h = setupInvite("k333");
@@ -43,7 +44,7 @@ describe("K-333 今のアカウントで参加：ログインの状態 × 招待
     const t = await h.tokenOf(me);
     const r = await h.accept(
       inv.token,
-      { name: "使わない名前", password: "unused-password-1234" },
+      { name: "使わない名前", password: K333_UNUSED_PASSWORD },
       { headers: h.bearer(t) },
     );
     expect(r.status, await r.clone().text()).toBe(201);
@@ -51,7 +52,7 @@ describe("K-333 今のアカウントで参加：ログインの状態 × 招待
     expect(Object.keys(d).sort()).toEqual(["next", "token", "workspace_id"]);
     expect(d.workspace_id).toBe(host.tenantId);
     expect(d.next).toBe("/");
-    expect((await h.signIn(me.email, "unused-password-1234")).status).not.toBe(201);
+    expect((await h.signIn(me.email, K333_UNUSED_PASSWORD)).status).not.toBe(201);
   });
 
   it("K333-API-002 作られる物：招かれたワークスペースの members（auth_user_id は空・名前は今のアカウントの名前）と所属の行（auth_user_id＝本人・招待の役割・active）とグループの所属。元のワークスペースの所属はそのまま", async () => {
@@ -161,7 +162,7 @@ describe("K-333 今のアカウントで参加：ログインの状態 × 招待
       expect(r.status, code).toBe(st);
       expect(await errOf(r)).toContain(code);
     }
-    const nf = await h.accept("no-such-token-k333", {}, { headers: h.bearer(t) });
+    const nf = await h.accept(K333_MISSING_INVITE_TOKEN, {}, { headers: h.bearer(t) });
     expect(nf.status).toBe(404);
     expect(await errOf(nf)).toContain("E-INV-001");
     expect(await membership(me, host.tenantId)).toHaveLength(0);
