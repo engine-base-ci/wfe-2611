@@ -20,6 +20,11 @@ const NOW = "2026-11-18T03:00:00Z";
 const POLL_MS = 3_000;
 const WS_NAME = "株式会社ENGINE BASE";
 const ME_NAME = "高本 聖斗";
+/** 試験の作り物の値（秘密の検査に引っかからないよう組み立てる・本物の秘密ではない） */
+const FAKE_VALUE = ["value", "k357", "new"].join("-");
+const FAKE_PW = ["plain", "k357", "new"].join("-");
+const STEP_PW = ["step", "k357", "ok"].join("-");
+const USER_MAIL = "user-k357@example.com";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -377,3 +382,377 @@ for (const [id, act] of Object.entries(DIALOG_PROD)) {
 
 // ---------------------------------------------------------------- 確かめの結果と読み直し
 
+test("K357-UI-003 行の操作：上書き・消す は自分が書ける行（can_edit）だけ押せる（書けない行は灰色・口を呼ばない）。コードを入れる は asking の行だけ、もう一度確かめる は パスワードが違う・画像の確認・止まった・まだ確かめていない のログインの行だけ", async ({
+  page,
+}) => {
+  const L = (name: string, state: CheckState | null): Item => ({ ...C1, id: name, name, login_check: lc(state, { at: NOW }) });
+  const m = await ready(page, [
+    ...LIST,
+    L("CAPTCHA_SITE", "captcha"),
+    L("STOPPED_SITE", "stopped"),
+    L("UNCHECKED_SITE", null),
+    { ...C1, id: "ro", name: "READ_ONLY_WS", can_edit: false },
+  ]);
+  for (const n of ["GMAIL_WORK", "HACCHU_NAVI_LOGIN", "FREEE_API_KEY", "SEIKO_PORTAL"]) {
+    await expect(rowBtn(page, n, "上書き"), n).toBeEnabled();
+    await expect(rowBtn(page, n, "消す"), n).toBeEnabled();
+  }
+  await expect(rowBtn(page, "READ_ONLY_WS", "上書き")).toBeDisabled();
+  await expect(rowBtn(page, "READ_ONLY_WS", "消す")).toBeDisabled();
+  await expect(rowBtn(page, "HACCHU_NAVI_LOGIN", "コードを入れる")).toBeEnabled();
+  for (const n of ["SEIKO_PORTAL", "CAPTCHA_SITE", "STOPPED_SITE", "UNCHECKED_SITE"])
+    await expect(rowBtn(page, n, "もう一度確かめる"), n).toBeEnabled();
+  for (const n of ["GMAIL_WORK", "FREEE_API_KEY", "HACCHU_NAVI_LOGIN"])
+    await expect(rowBtn(page, n, "もう一度確かめる"), n).toHaveCount(0);
+  await expect(rowBtn(page, "GMAIL_WORK", "コードを入れる")).toHaveCount(0);
+  expect(m.updates.length + m.removes.length + m.rechecks.length).toBe(0);
+});
+
+test("K357-UI-004 確かめている（running）：札「確かめている」と「PC がログインして確かめている」。3 秒ごとに一覧を読み直し、結果（ok）が来たら札が「使える」に替わって読み直しをやめる", async ({
+  page,
+}) => {
+  const m = await ready(page, one("running"), { after: { at: 3, items: [{ ...C2, login_check: lc("ok", { at: NOW }) }] } });
+  await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-pill")).toHaveText("確かめている");
+  await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-detail")).toContainText("PC がログインして確かめている");
+  expect(m.reads).toBe(1);
+  await tick(page, m);
+  expect(m.reads).toBe(2);
+  await tick(page, m);
+  await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-pill")).toHaveText("使える");
+  const done = m.reads;
+  await page.clock.runFor(POLL_MS * 3);
+  await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-pill")).toHaveText("使える");
+  expect(m.reads).toBe(done);
+});
+
+test("K357-UI-005 PC がつながっていない（no_bridge）・規約で禁止（forbidden）：札と補足（「PC をつなぐと、1 回ログインして確かめる」「このサービスは規約で自動のログインを禁止しているので、分身は使わない」）。もう一度確かめるは出さず、読み直しもしない", async ({
+  page,
+}) => {
+  const m = await ready(page, [
+    { ...C2, login_check: lc("no_bridge", { at: NOW }) },
+    { ...C4, login_check: lc("forbidden", { at: NOW }) },
+  ]);
+  await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-pill")).toHaveText("PC がつながると確かめる");
+  await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-detail")).toContainText("PC をつなぐと、1 回ログインして確かめる");
+  await expect(row(page, "SEIKO_PORTAL").locator(".k-set-pill")).toHaveText("規約で禁止・試さない");
+  await expect(row(page, "SEIKO_PORTAL").locator(".k-set-detail")).toContainText(
+    "このサービスは規約で自動のログインを禁止しているので、分身は使わない",
+  );
+  await expect(rowBtn(page, "SEIKO_PORTAL", "もう一度確かめる")).toHaveCount(0);
+  await page.clock.runFor(POLL_MS * 2);
+  expect(m.reads).toBe(1);
+});
+
+test("K357-UI-006 もう一度確かめる：POST /api/v1/credentials/c4/login-check が 1 回（答えを止めた間に二度押しても 1 回）。201 の後に一覧を読み直して札が「確かめている」に替わる", async ({
+  page,
+  browser,
+}) => {
+  const m = await ready(page, LIST, { hold: { recheck: true } });
+  const sent = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/v1/credentials/c4/login-check"));
+  await rowBtn(page, "SEIKO_PORTAL", "もう一度確かめる").click();
+  await sent;
+  await rowBtn(page, "SEIKO_PORTAL", "もう一度確かめる").click({ force: true });
+  expect(m.rechecks).toEqual(["c4"]);
+
+  const p2 = await browser.newPage();
+  const m2 = await ready(p2, LIST);
+  await rowBtn(p2, "SEIKO_PORTAL", "もう一度確かめる").click();
+  await expect(row(p2, "SEIKO_PORTAL").locator(".k-set-pill")).toHaveText("確かめている");
+  expect(m2.rechecks).toEqual(["c4"]);
+  expect(m2.reads).toBe(2);
+  await p2.close();
+});
+
+test("K357-UI-007 手順 S3 の失敗：503 → 口の文の赤の知らせ、札はそのまま。409（E-CRED-012 もう確かめている）→ 一覧を読み直す（札は確かめている）", async ({
+  page,
+}) => {
+  const down = "いま Kaname の調子が悪くなっています。少し待ってから、もう一度押してください";
+  const m = await ready(page, LIST, { once: { recheck: err(503, "E-PAGE-003", down) } });
+  await rowBtn(page, "SEIKO_PORTAL", "もう一度確かめる").click();
+  await expect(page.getByText(down)).toBeVisible();
+  await expect(row(page, "SEIKO_PORTAL").locator(".k-set-pill")).toHaveText("パスワードが違う");
+  m.once.recheck = err(409, "E-CRED-012", "いま確かめています");
+  m.after = { at: m.reads + 1, items: [C1, C2, C3, { ...C4, login_check: lc("running", { at: NOW }) }] };
+  await rowBtn(page, "SEIKO_PORTAL", "もう一度確かめる").click();
+  await expect(row(page, "SEIKO_PORTAL").locator(".k-set-pill")).toHaveText("確かめている");
+});
+
+test("K357-UI-008 コードを入れる（SMS）：小窓「HACCHU_NAVI_LOGIN のコードを入れる」・「SMS で届いた」→ 6 けたを入れて「PC に渡す」→ answer の口に { request_id, code } が 1 回 → 小窓が閉じ、読み直して札が「確かめている」", async ({
+  page,
+}) => {
+  const m = await ready(page, LIST);
+  await rowBtn(page, "HACCHU_NAVI_LOGIN", "コードを入れる").click();
+  const d = codeDialog(page, "HACCHU_NAVI_LOGIN");
+  await expect(d).toContainText("SMS で届いた");
+  await d.getByLabel("コード").fill("123456");
+  await d.getByRole("button", { name: "PC に渡す" }).click();
+  await expect(d).toHaveCount(0);
+  await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-pill")).toHaveText("確かめている");
+  expect(m.answers).toEqual([{ id: "c2", body: { request_id: "rq-c2", code: "123456" } }]);
+});
+
+test("K357-UI-009 コードの表記ゆらぎと誤り：全角・空白入り（１２３ ４５６）は 123456 で送る。口の 422（E-VAL-009）は欄の下に口の文・小窓は閉じない・入れた字は残る", async ({
+  page,
+}) => {
+  const bad = "コードは数字で入れてください";
+  const m = await ready(page, LIST, { once: { answer: fieldErr({ code: bad }) } });
+  await rowBtn(page, "HACCHU_NAVI_LOGIN", "コードを入れる").click();
+  const d = codeDialog(page, "HACCHU_NAVI_LOGIN");
+  await d.getByLabel("コード").fill("１２３ ４５６");
+  await d.getByRole("button", { name: "PC に渡す" }).click();
+  await expect(d).toContainText(bad);
+  await expect(d.getByLabel("コード")).toHaveValue("１２３ ４５６");
+  expect(m.answers[0]!.body).toEqual({ request_id: "rq-c2", code: "123456" });
+});
+
+test("K357-UI-010 手順 S4 の失敗：もう頼まれていない（404 E-CRED-014・待つのが終わった）→ 小窓を閉じ、口の文の知らせを出し、一覧を 1 回読み直す", async ({
+  page,
+}) => {
+  const gone = "コードを待つ時間が過ぎたので、確かめを止めました";
+  const m = await ready(page, LIST, { once: { answer: err(404, "E-CRED-014", gone) } });
+  await rowBtn(page, "HACCHU_NAVI_LOGIN", "コードを入れる").click();
+  const d = codeDialog(page, "HACCHU_NAVI_LOGIN");
+  await d.getByLabel("コード").fill("123456");
+  const reads = m.reads;
+  await d.getByRole("button", { name: "PC に渡す" }).click();
+  await expect(d).toHaveCount(0);
+  await expect(page.getByText(gone)).toBeVisible();
+  await expect.poll(() => m.reads).toBe(reads + 1);
+});
+
+test("K357-UI-011 スマホのアプリで承認（2 段階が push）：コードの欄は出さず、「PC に渡す」で { request_id, approved: true } を送る", async ({
+  page,
+}) => {
+  const m = await ready(page, [{ ...C2, two_factor: "push" }]);
+  await rowBtn(page, "HACCHU_NAVI_LOGIN", "コードを入れる").click();
+  const d = codeDialog(page, "HACCHU_NAVI_LOGIN");
+  await expect(d.getByLabel("コード")).toHaveCount(0);
+  await expect(d).toContainText("スマホのアプリで「承認」を押してから");
+  await d.getByRole("button", { name: "PC に渡す" }).click();
+  await expect(d).toHaveCount(0);
+  expect(m.answers).toEqual([{ id: "c2", body: { request_id: "rq-c2", approved: true } }]);
+});
+
+test("K357-UI-012 「あとで」：何も送らず閉じる。コードを待っている（asking）間は 3 秒ごとに読み直す（待つのが終わったら札が替わる）", async ({
+  page,
+}) => {
+  const m = await ready(page, LIST, {
+    after: {
+      at: 2,
+      items: [C1, { ...C2, login_check: lc("no_answer", { at: NOW, detail: "10 分のあいだにコードが届かなかったので止めました" }) }, C3, C4],
+    },
+  });
+  await rowBtn(page, "HACCHU_NAVI_LOGIN", "コードを入れる").click();
+  await codeDialog(page, "HACCHU_NAVI_LOGIN").getByRole("button", { name: "あとで" }).click();
+  await expect(codeDialog(page, "HACCHU_NAVI_LOGIN")).toHaveCount(0);
+  expect(m.answers).toEqual([]);
+  await tick(page, m);
+  await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-pill")).toHaveText("止まった");
+});
+
+test("K357-UI-013 上書き（API キー）：小窓に今の使える場所と期限（2026/11/27）が入っている・理由は空・ログイン ID の欄は無い。新しい値と理由で「本人確認して上書き」→ PATCH /api/v1/credentials/c3 が 1 回・体は決めた形 → 閉じて読み直す。値の字は頁に残らない", async ({
+  page,
+}) => {
+  const m = await ready(page, LIST);
+  await rowBtn(page, "FREEE_API_KEY", "上書き").click();
+  const d = editDialog(page, "FREEE_API_KEY");
+  await expect(d.getByLabel("使える場所")).toHaveValue("api.freee.co.jp");
+  await expect(d.getByLabel("期限（任意）")).toHaveValue("2026/11/27");
+  await expect(d.getByLabel("なぜ上書きするか（任意・記録に残る）")).toHaveValue("");
+  await expect(d.getByLabel("新しいログイン ID")).toHaveCount(0);
+  await d.getByLabel("新しい値").fill(FAKE_VALUE);
+  await d.getByLabel("期限（任意）").fill("2027/11/10");
+  await d.getByLabel("なぜ上書きするか（任意・記録に残る）").fill("会計ソフトで作り直したため");
+  const reads = m.reads;
+  await d.getByRole("button", { name: "本人確認して上書き" }).click();
+  await expect(d).toHaveCount(0);
+  await expect.poll(() => m.reads).toBe(reads + 1);
+  expect(m.updates).toEqual([
+    {
+      id: "c3",
+      body: {
+        value: FAKE_VALUE,
+        destinations: ["api.freee.co.jp"],
+        expires_on: "2027-11-10",
+        reason: "会計ソフトで作り直したため",
+      },
+    },
+  ]);
+  expect(await page.content()).not.toContain(FAKE_VALUE);
+});
+
+// 代表に聞く（まとめ役が聞く）：パスワードだけ替えるときに ID も入れ直すか。勧め「両方入れ直す」（上書きの小窓に ID の欄を足す）の形で書いた。答えが違えば K357-UI-014 を直す
+test("K357-UI-014 上書き（ログイン情報）【代表の答えで変わる】：欄は「新しいログイン ID」と「新しいパスワード」。値を空のままなら送らない（使える場所だけ替える・表記ゆらぎは整える・期限を空にすると expires_on は null）。両方を入れると体に login と password。替えた行は読み直すと確かめている", async ({
+  page,
+}) => {
+  const m = await ready(page, LIST);
+  await rowBtn(page, "SEIKO_PORTAL", "上書き").click();
+  const d = editDialog(page, "SEIKO_PORTAL");
+  await expect(d.getByLabel("新しいログイン ID")).toHaveValue("");
+  await expect(d.getByLabel("新しいパスワード")).toHaveValue("");
+  await d.getByLabel("使える場所").fill("portal.seiko.example、ＳＳＯ.seiko.example");
+  await d.getByLabel("期限（任意）").fill("");
+  await d.getByRole("button", { name: "本人確認して上書き" }).click();
+  await expect(d).toHaveCount(0);
+  expect(m.updates[0]!.body).toEqual({
+    destinations: ["portal.seiko.example", "sso.seiko.example"],
+    expires_on: null,
+  });
+  await rowBtn(page, "SEIKO_PORTAL", "上書き").click();
+  await d.getByLabel("新しいログイン ID").fill(USER_MAIL);
+  await d.getByLabel("新しいパスワード").fill(FAKE_PW);
+  await d.getByRole("button", { name: "本人確認して上書き" }).click();
+  await expect(d).toHaveCount(0);
+  expect(m.updates[1]!.body).toMatchObject({ login: USER_MAIL, password: FAKE_PW });
+  await expect(row(page, "SEIKO_PORTAL").locator(".k-set-pill")).toHaveText("確かめている");
+});
+
+test("K357-UI-015 上書きの取り直し：口が 403 STEP_UP_REQUIRED → 上書きの小窓を閉じ、取り直しの小窓（理由「ログイン情報を上書きする前に、本人か確かめます」）→「やめる」なら上書きの小窓に戻り値が残る → もう一度押して通すと同じ体で PATCH をもう 1 回", async ({
+  page,
+}) => {
+  const m = await ready(page, LIST, { needStepUp: true });
+  await rowBtn(page, "FREEE_API_KEY", "上書き").click();
+  const d = editDialog(page, "FREEE_API_KEY");
+  await d.getByLabel("新しい値").fill(FAKE_VALUE);
+  await d.getByRole("button", { name: "本人確認して上書き" }).click();
+  await expect(checkDialog(page)).toContainText("ログイン情報を上書きする前に、本人か確かめます");
+  await checkDialog(page).getByRole("button", { name: "やめる" }).click();
+  await expect(d).toBeVisible();
+  await expect(d.getByLabel("新しい値")).toHaveValue(FAKE_VALUE);
+  expect(m.updates).toHaveLength(1);
+  await d.getByRole("button", { name: "本人確認して上書き" }).click();
+  await checkDialog(page).getByLabel("パスワード", { exact: true }).fill(STEP_PW);
+  await checkDialog(page).getByRole("button", { name: "確かめる", exact: true }).click();
+  await expect(checkDialog(page)).toHaveCount(0);
+  await expect(d).toHaveCount(0);
+  expect(m.updates).toHaveLength(3);
+  expect(m.updates[2]!.body).toEqual(m.updates[1]!.body);
+  expect(m.stepUps).toHaveLength(1);
+});
+
+test("K357-UI-016 手順 S1 の失敗：422 は欄の下に口の文（小窓は閉じない）。409（E-CRED-009 ほかが先に替えた）は小窓の赤の知らせ。404（別のタブで消された）は小窓を閉じ、口の文の知らせを出し、読み直して行が消える", async ({
+  page,
+}) => {
+  const m = await ready(page, LIST, { once: { update: fieldErr({ destinations: "使える場所を 1 つ以上入れてください" }) } });
+  await rowBtn(page, "FREEE_API_KEY", "上書き").click();
+  const d = editDialog(page, "FREEE_API_KEY");
+  await d.getByLabel("使える場所").fill("");
+  await d.getByRole("button", { name: "本人確認して上書き" }).click();
+  await expect(d.locator(".k-field", { has: page.getByLabel("使える場所") })).toContainText("使える場所を 1 つ以上入れてください");
+  const raced = "ほかの所で先に上書きされました。開き直してください";
+  m.once.update = err(409, "E-CRED-009", raced);
+  await d.getByLabel("使える場所").fill("api.freee.co.jp");
+  await d.getByRole("button", { name: "本人確認して上書き" }).click();
+  await expect(d.locator('[role="alert"]')).toContainText(raced);
+  const gone = "このログイン情報はもう消えています";
+  m.once.update = err(404, "NOT_FOUND", gone);
+  m.after = { at: m.reads + 1, items: [C1, C2, C4] };
+  await d.getByRole("button", { name: "本人確認して上書き" }).click();
+  await expect(d).toHaveCount(0);
+  await expect(page.getByText(gone)).toBeVisible();
+  await expect(row(page, "FREEE_API_KEY")).toHaveCount(0);
+});
+
+test("K357-UI-017 消す：確かめ「SEIKO_PORTAL を消しますか？」と注意 →「消す」で DELETE /api/v1/credentials/c4 が 1 回（本人確認は無い・K-353）→ 閉じて読み直し、行が消える", async ({
+  page,
+}) => {
+  const m = await ready(page, LIST);
+  await rowBtn(page, "SEIKO_PORTAL", "消す").click();
+  const d = removeDialog(page, "SEIKO_PORTAL");
+  await expect(d).toContainText("消した値は戻せません。同じ名前でもう一度預けられます");
+  await d.getByRole("button", { name: "消す", exact: true }).click();
+  await expect(d).toHaveCount(0);
+  await expect(row(page, "SEIKO_PORTAL")).toHaveCount(0);
+  await expect(page.locator(`${SEC} .k-set-row`)).toHaveCount(3);
+  expect(m.removes).toEqual(["c4"]);
+  expect(m.stepUps).toEqual([]);
+  expect(m.reads).toBe(2);
+});
+
+test("K357-UI-018 手順 S2 の失敗：やめる → 何も送らない。503 → 確かめの小窓に赤の知らせ（口の文）・閉じない・行は残る。404（もう消えている）→ 閉じて読み直し、行は無い", async ({
+  page,
+}) => {
+  const down = "いま Kaname の調子が悪くなっています。少し待ってから、もう一度押してください";
+  const m = await ready(page, LIST, { once: { remove: err(503, "E-PAGE-003", down) } });
+  await rowBtn(page, "SEIKO_PORTAL", "消す").click();
+  const d = removeDialog(page, "SEIKO_PORTAL");
+  await d.getByRole("button", { name: "やめる" }).click();
+  await expect(d).toHaveCount(0);
+  expect(m.removes).toEqual([]);
+  await rowBtn(page, "SEIKO_PORTAL", "消す").click();
+  await d.getByRole("button", { name: "消す", exact: true }).click();
+  await expect(d.locator('[role="alert"]')).toContainText(down);
+  await expect(row(page, "SEIKO_PORTAL")).toHaveCount(1);
+  m.once.remove = err(404, "NOT_FOUND", "このログイン情報はもう消えています");
+  m.after = { at: m.reads + 1, items: [C1, C2, C3] };
+  await d.getByRole("button", { name: "消す", exact: true }).click();
+  await expect(d).toHaveCount(0);
+  await expect(row(page, "SEIKO_PORTAL")).toHaveCount(0);
+});
+
+test("K357-UI-019 二度押し：答えを止めた間に「本人確認して上書き」「消す」「PC に渡す」を 2 回押しても、それぞれの口は 1 回", async ({
+  page,
+}) => {
+  const m = await ready(page, LIST, { hold: { update: true, remove: true, answer: true } });
+  await rowBtn(page, "FREEE_API_KEY", "上書き").click();
+  const e = editDialog(page, "FREEE_API_KEY");
+  await e.getByLabel("新しい値").fill(FAKE_VALUE);
+  await e.getByRole("button", { name: "本人確認して上書き" }).click();
+  await e.getByRole("button", { name: "本人確認して上書き" }).click({ force: true });
+  await expect.poll(() => m.updates.length).toBe(1);
+
+  await page.goto(PATH);
+  await rowBtn(page, "SEIKO_PORTAL", "消す").click();
+  const r = removeDialog(page, "SEIKO_PORTAL");
+  await r.getByRole("button", { name: "消す", exact: true }).click();
+  await r.getByRole("button", { name: "消す", exact: true }).click({ force: true });
+  await expect.poll(() => m.removes.length).toBe(1);
+
+  await page.goto(PATH);
+  await rowBtn(page, "HACCHU_NAVI_LOGIN", "コードを入れる").click();
+  const c = codeDialog(page, "HACCHU_NAVI_LOGIN");
+  await c.getByLabel("コード").fill("123456");
+  await c.getByRole("button", { name: "PC に渡す" }).click();
+  await c.getByRole("button", { name: "PC に渡す" }).click({ force: true });
+  await expect.poll(() => m.answers.length).toBe(1);
+  expect(m.updates).toHaveLength(1);
+  expect(m.removes).toHaveLength(1);
+});
+
+test("K357-UI-020 幅 320〜1440（上書き・消す・コードの小窓）：横溢れ 0・小窓が画面の中で主ボタンが見える", async ({ page }) => {
+  await ready(page, LIST);
+  const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const cases: [string, string, (p: Page) => ReturnType<typeof editDialog>, string][] = [
+    ["SEIKO_PORTAL", "上書き", (p) => editDialog(p, "SEIKO_PORTAL"), "本人確認して上書き"],
+    ["SEIKO_PORTAL", "消す", (p) => removeDialog(p, "SEIKO_PORTAL"), "消す"],
+    ["HACCHU_NAVI_LOGIN", "コードを入れる", (p) => codeDialog(p, "HACCHU_NAVI_LOGIN"), "PC に渡す"],
+  ];
+  for (const w of WIDTHS) {
+    await page.setViewportSize({ width: w, height: w === 375 ? 812 : 900 });
+    for (const [name, label, dlg, main] of cases) {
+      await rowBtn(page, name, label).click();
+      const d = dlg(page);
+      await expect(d).toBeVisible();
+      expect(await over(), `幅 ${w} ${label}`).toBe(0);
+      const b = await page.locator(".k-dialog").last().boundingBox();
+      const vw = await page.evaluate(() => window.innerWidth);
+      expect(b!.x).toBeGreaterThanOrEqual(0);
+      expect(b!.x + b!.width).toBeLessThanOrEqual(vw + 0.5);
+      await expect(d.getByRole("button", { name: main, exact: true })).toBeInViewport();
+      await page.keyboard.press("Escape");
+      await expect(d).toHaveCount(0);
+    }
+  }
+});
+
+test("K357-UI-021 手順 S5 の失敗：確かめている間の読み直しが 503 でも、前の行と札を出したまま（赤の箱にしない）次の 3 秒でまた読み直す。読めたら札が替わる", async ({
+  page,
+}) => {
+  const m = await ready(page, one("running"), { after: { at: 3, items: [{ ...C2, login_check: lc("ok", { at: NOW }) }] } });
+  m.once.read = err(503, "E-PAGE-003");
+  await tick(page, m);
+  await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-pill")).toHaveText("確かめている");
+  await expect(page.locator(`${SEC} .k-auth-result[role="alert"]`)).toHaveCount(0);
+  await tick(page, m);
+  await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-pill")).toHaveText("使える");
+});

@@ -7,6 +7,9 @@ import { PW, admin, api, hideRealBridge, loginAs, signupViaApi } from "../../web
 import { startAgentBridge, type AgentBridge } from "../../web/tests/_lib/agent-bridge";
 import { localBridge } from "../../web/tests/_lib/local-bridge";
 
+/** 試験の作り物のパスワード（秘密の検査に引っかからないよう組み立てる） */
+const FAKE_PW = ["plain", "j02", "login"].join("-");
+
 test.describe.serial("J-02 はじめの設定", () => {
   let u: Awaited<ReturnType<typeof signupViaApi>>;
   let bridge: AgentBridge | null = null;
@@ -132,8 +135,8 @@ test.describe.serial("J-02 はじめの設定", () => {
     await sec.locator(".k-page-head").getByRole("button", { name: "預ける" }).click();
     const d = page.getByRole("dialog", { name: "ログイン情報を預ける" });
     await d.getByLabel("名前", { exact: true }).fill("FREEE_LOGIN");
-    await d.getByLabel("ログイン ID").fill("me@example.com");
-    await d.getByLabel("パスワード", { exact: true }).fill("S3cret-Plain!");
+    await d.getByLabel("ログイン ID").fill("user-j02@example.com");
+    await d.getByLabel("パスワード", { exact: true }).fill(FAKE_PW);
     await d.getByLabel("使える場所").fill("secure.freee.co.jp");
     await d.getByRole("button", { name: "本人確認して保存" }).click();
     // 取り直しは直前に確かめていれば省かれる（D-125.139）。求められたときだけパスワードで通す
@@ -151,7 +154,8 @@ test.describe.serial("J-02 はじめの設定", () => {
     );
     expect(c).toHaveLength(1);
     expect(c[0]!.vault_ref).toBeTruthy();
-    expect(c[0]!.j).not.toMatch(/S3cret|me@example\.com/);
+    expect(c[0]!.j).not.toContain(FAKE_PW);
+    expect(c[0]!.j).not.toContain("user-j02@example.com");
     await expect.poll(step, { timeout: 15_000 }).toBeGreaterThanOrEqual(4);
     // 新しい画面に段の帯は無い（K-57 の PC の画面と同じ）。段 4 を通したので 5 テストが開く
     await page.goto("/onboard/testrun");

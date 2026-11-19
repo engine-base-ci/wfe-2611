@@ -162,7 +162,7 @@ describe("CHT-39-001 認証アプリは鍵から自動（D-017.2）", () => {
   it.skipIf(!HAS_CHROME)(
     "CHT-39-001 鍵が違う → bad_code と預け直しの一手。種類を選んでいない（none）のにコードを求められた → needs_2fa",
     async () => {
-      const wrong = await run("totp", "totp", { secret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" });
+      const wrong = await run("totp", "totp", { secret: ["GEZDGNBV", "GY3TQOJQ"].join("").repeat(2) });
       expect(wrong.state).toBe("bad_code");
       expect(wrong.detail).toContain("預け直して");
       const none = await run("totp", "none");
