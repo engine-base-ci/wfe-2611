@@ -3,11 +3,12 @@
 //   → 本物の Bridge の輪（apps/bridge/dist・取り出しと結果の知らせは契約の口・K-354）→ 本物の Chrome → 的のログイン画面（/dev/fake-login）で通す。
 //   的に向ける所（使える場所と仕事の開く先の直置き）は共通の道具 credential-e2e.ts の aimAtFake の注のとおり。
 //   名前の頭は 11_tickets/K-370.md の行 ID、続けて正本の行 ID（op_gate.py が読む）。本人の Bridge は使わない。固定の待ちは使わない。
+//   CI の画面の組は tests/screens を流さず、本物の Bridge の組み立て（apps/bridge/dist）も無いので、この 4 本は作る段で手元の実ブラウザで流して記録を残す
+//   （チケットの「人が確かめる」の行）。ファイルを読むだけの 2 行（K370-SRC-001・K370-DOC-001）は CI が流す apps/web/tests/k/k370-credential-e2e-docs.spec.ts に在る。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { admin } from "../_lib/api";
 import { row } from "../k/credentials-mock";
@@ -25,7 +26,6 @@ import {
   stopBridges,
 } from "./credential-e2e";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 // 1 本の試験で本物の Chrome のログインを 1〜2 回通す（1 回 10〜20 秒）
 test.setTimeout(240_000);
 test.afterEach(() => stopBridges());
@@ -126,56 +126,4 @@ test("K370-E2E-004 CHT-38-003 BRG-05-004 鍵は実行の間だけ：入った後
   expect(dump).not.toContain(PASSWORD);
   const hits = filesContain(join(tmpdir(), "kaname-bridge"), PASSWORD).map((x) => x.replace(tmpdir(), ""));
   expect(hits, `Bridge の置き場に値が残っている: ${hits.join(", ")}`).toEqual([]);
-});
-
-// ---- 書き直しの片付け（ファイルを読む） ----
-
-const SCREENS = join(ROOT, "apps/web/tests/screens");
-const SPECS = join(ROOT, "07_qa/test-specs");
-
-test("K370-SRC-001 通しの試験（qa-b-login-check・qa-b-two-factor・共通の道具 credential-e2e）は止め（test.fixme・.skip）も固定の待ち（waitForTimeout）も前の道すじ（/api/auth-ext/vault・/api/auth-ext/bridge/credentials）も持たず、前の 2 本（qa-b-credential-vault・qa-b-infisical）は無い", () => {
-  const files = ["qa-b-login-check.spec.ts", "qa-b-two-factor.spec.ts", "credential-e2e.ts"];
-  const bad = files.flatMap((f) => {
-    const src = readFileSync(join(SCREENS, f), "utf8");
-    return ["test.fixme(", "test.skip(", "waitForTimeout(", "/api/auth-ext/vault", "/api/auth-ext/bridge/credentials"]
-      .filter((w) => src.includes(w))
-      .map((w) => `${f}：${w}`);
-  });
-  expect(bad, bad.join("\n")).toEqual([]);
-  for (const gone of ["qa-b-credential-vault.spec.ts", "qa-b-infisical.spec.ts"])
-    expect(statSync(join(SCREENS, gone), { throwIfNoEntry: false }), `${gone} が残っている`).toBeUndefined();
-});
-
-test("K370-DOC-001 正本の行：BRG-05-004〜006・BRG-14-001・002・005・008・CHT-38-001〜003・CHT-39-001〜004 のどれも「K-370」を置き換え先に持たない（K-356 が付けた止めを外した）。書き直した行は結果の欄が新しい試験のファイル、重なりで外した行は BLOCKED と置き換え先の行 ID を持つ", () => {
-  const lines = [
-    ...readFileSync(join(SPECS, "bridge.md"), "utf8").split("\n"),
-    ...readFileSync(join(SPECS, "screens/clone-chat.md"), "utf8").split("\n"),
-  ];
-  const rowOf = (id: string) => lines.find((l) => l.startsWith(`| ${id} |`)) ?? "";
-  const kept = ["CHT-38-001", "CHT-38-002", "CHT-38-003", "CHT-39-001", "CHT-39-002", "CHT-39-003", "BRG-05-004"];
-  const moved: Record<string, RegExp> = {
-    "BRG-05-005": /BLOCKED[^|]*K354-BRG-004/,
-    "BRG-05-006": /BLOCKED[^|]*K354-API-012/,
-    "BRG-14-001": /人が確かめる|BLOCKED[^|]*K370-HC-001/,
-    "BRG-14-002": /人が確かめる|BLOCKED[^|]*K370-HC-001/,
-    "BRG-14-005": /BLOCKED[^|]*K372-UI-014/,
-    "BRG-14-008": /BLOCKED[^|]*K372-UI-014/,
-    "CHT-39-004": /BLOCKED[^|]*K357-UI-012/,
-  };
-  const bad: string[] = [];
-  for (const id of [...kept, ...Object.keys(moved)]) {
-    const r = rowOf(id);
-    if (!r) bad.push(`${id}：行が無い`);
-    else if (r.includes("K-370")) bad.push(`${id}：まだ K-370 を置き換え先に持つ`);
-  }
-  for (const id of kept) {
-    const r = rowOf(id);
-    if (r && !/screens\/qa-b-(login-check|two-factor)\.spec\.ts/.test(r))
-      bad.push(`${id}：結果の欄が新しい試験のファイルを指さない`);
-  }
-  for (const [id, re] of Object.entries(moved)) {
-    const r = rowOf(id);
-    if (r && !re.test(r)) bad.push(`${id}：置き換え先 ${re} が無い`);
-  }
-  expect(bad, bad.join("\n")).toEqual([]);
 });
