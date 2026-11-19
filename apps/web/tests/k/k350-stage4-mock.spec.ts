@@ -1,7 +1,7 @@
 // K-350「段 4 の外枠・自分の設定・小窓の直しと、預けたログイン情報の部品とモックを本線に入れる」の試験（実 Chrome と、ファイルと検査の道具を読む試験・実装より先に積む）。
 //   的：開発用の置き場 /dev/mock/f3（索引）と /dev/mock/f3/<状態>（1 つの状態）・外枠の見本 /dev/k/shell。
 //   モックは本番と同じ部品（features/F3/credentials/views.tsx・components/k）を決めた値で並べたもの（代表 OK answer=0a262be577b2・範囲 answer=ac0813ee7c21）。
-//   見ること：14 の状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・状態の持ち主は画面の葉（K-356・K-357）・
+//   見ること：14 の状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・状態の持ち主は画面の葉（K-356・K-372・K-357）・
 //   スマホにも上の帯（会社の印と名前・探す・知らせ・自分のアイコン。2026-11-18 代表）・自分の設定はスマホでボタン 1 つの一覧・
 //   小窓は頭と足（ボタン）を残して中身だけスクロール・本文の見出しの右の鈴（ShellBell）が無い・正本の値の検査が緑。
 //   口は呼ばない（モックは値を決めて並べるだけ）。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。
@@ -24,18 +24,10 @@ const DESIGN = join(ROOT, "04_design/DESIGN-kaname.md");
 const CANVAS = join(ROOT, "04_design/canvas");
 const K57 = join(ROOT, "11_tickets/K-57.md");
 
-/** 画面の葉と、その葉が本物にするモックの状態（07_functional/段4-F3/機能分解.md の W1・W2 と 11_tickets/K-350.md の表のとおり・14 個） */
+/** 画面の葉と、その葉が本物にするモックの状態（07_functional/段4-F3/機能分解.md の W1・W2 と 11_tickets/K-350.md の表のとおり・14 個。W1 の預ける小窓は K-372 に分けた） */
 const LEAVES: Record<string, readonly string[]> = {
-  "K-356": [
-    "cred-list",
-    "cred-empty",
-    "cred-personal",
-    "cred-failed",
-    "cred-add-login",
-    "cred-add-key",
-    "cred-add-error",
-    "cred-stepup",
-  ],
+  "K-356": ["cred-list", "cred-empty", "cred-personal", "cred-failed"],
+  "K-372": ["cred-add-login", "cred-add-key", "cred-add-error", "cred-stepup"],
   "K-357": ["cred-checking", "cred-no-pc", "cred-forbidden", "cred-edit", "cred-remove", "cred-code"],
 };
 const ALL = Object.values(LEAVES).flat();
@@ -110,7 +102,7 @@ const runPy = (args: string[]) =>
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K350-MK-001 モックの状態は 14 個で、画面の葉 2 本（K-356・K-357）が持つ状態の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
+test("K350-MK-001 モックの状態は 14 個で、画面の葉 3 本（K-356・K-372・K-357）が持つ状態の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
   const ids = mockEntries().map((e) => e.id);
   expect(ids.length).toBe(14);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
@@ -297,6 +289,24 @@ test("K350-UI-007 一覧（cred-list・幅 1440）：4 行の名前が GMAIL_WOR
   const tabs = page.getByRole("tablist", { name: "預ける先" });
   await expect(tabs.getByRole("tab", { name: "ワークスペース" })).toHaveAttribute("aria-selected", "true");
   await expect(tabs.getByRole("tab", { name: "自分だけ" })).toHaveAttribute("aria-selected", "false");
+});
+
+test("K350-UI-009 HTML の形（cred-list・cred-empty・cred-personal・幅 1440）：本文の注（SettingNote・li.k-set-note）はどれも ul か ol の中にある（タブの下の注が ul の外に出ていない）。注の字は前と同じに見える", async ({
+  page,
+}) => {
+  await guard(page);
+  for (const id of ["cred-list", "cred-empty", "cred-personal"]) {
+    await openState(page, id, 1440);
+    const main = page.locator("#k-main");
+    await expect(main.locator("li.k-set-note").first(), id).toBeVisible();
+    const parents = await main
+      .locator("li")
+      .evaluateAll((els) => els.map((e) => `${e.className}:${e.parentElement?.tagName ?? "なし"}`));
+    expect(parents.length, `${id} の li の数`).toBeGreaterThan(0);
+    const bad = parents.filter((x) => !/:(UL|OL)$/.test(x));
+    expect(bad, `${id} の ul・ol の外の li`).toEqual([]);
+    await expect(main.getByText("同じ名前が両方にあれば、自分だけの方を使います"), id).toBeVisible();
+  }
 });
 
 // ---- 実ブラウザ：外枠の上の帯（スマホにも出す・2026-11-18 代表） ----

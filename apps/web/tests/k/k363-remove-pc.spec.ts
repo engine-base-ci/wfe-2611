@@ -1,5 +1,5 @@
 // K-363「PC の行の「…」から PC を外す：確かめの小窓・本人確認の取り直しの小窓（StepUp・K-318 の部品）」の画面の試験（実 Chrome・実装より先に積む）。
-//   画面：/setup/bridge（K-57 の features/F3/connect-pc）。正のモック（仮・代表の OK 待ち）：/dev/mock/f3/pc-menu・pc-remove・pc-remove-stepup。
+//   画面：/setup/bridge（K-57 の features/F3/connect-pc）。正のモック（仮・代表の OK 待ち）：/dev/mock/f3-pc/pc-menu・pc-remove・pc-remove-stepup（K-369 が本線に入れる。pc-removed・pc-remove-error の字は K363-UI-002〜005 などの行が見る）。
 //   口（listMyDevices・revokeMyDevice・getMySecurity・stepUp）は網の手前（page.route）で差し替える。口の振る舞いは
 //   apps/api/test/features/F3/remove-pc.test.ts（K-362）が本物の DB で持つ。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。
 //   固定の待ち（waitForTimeout）は使わない。答えを待たせる行は、口の答えを約束で止めて、押した後に放す。
@@ -394,7 +394,7 @@ test("K363-UI-017 幅 320・375・768・1024・1440 でメニューと確かめ�
   }
 });
 
-// ---------------------------------------------------------------- モックとの突き合わせ（共通の道具 matchMock・置き場は /dev/mock/f3）
+// ---------------------------------------------------------------- モックとの突き合わせ（共通の道具 matchMock・置き場は /dev/mock/f3-pc・K-369 が本線に入れる）
 
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const TXT = ["font-size", "font-weight", "color", "line-height", "texts"];
@@ -431,10 +431,10 @@ const DRIVE: Record<string, { o: Parameters<typeof mockApi>[1]; act: (p: Page) =
 };
 for (const [id, c] of Object.entries(DRIVE)) {
   for (const w of MATCH_WIDTHS) {
-    test(`K363-UI-018 ${id} 幅 ${w}：PC の行・「…」・メニュー・小窓（箱・題・本文・欄・ボタン）の値がモック /dev/mock/f3/${id} と同じ（共通の道具 matchMock）`, async ({
+    test(`K363-UI-018 ${id} 幅 ${w}：PC の行・「…」・メニュー・小窓（箱・題・本文・欄・ボタン）の値がモック /dev/mock/f3-pc/${id} と同じ（共通の道具 matchMock）`, async ({
       browser,
     }) => {
-      const opts = { pairs: PAIRS, base: "/dev/mock/f3", blur: true } as MatchOptions & { base: string };
+      const opts = { pairs: PAIRS, base: "/dev/mock/f3-pc", blur: true } as MatchOptions & { base: string };
       const { rows, bad } = await matchMock(
         browser,
         id,

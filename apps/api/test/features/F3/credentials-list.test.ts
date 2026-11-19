@@ -189,7 +189,7 @@ describe("K-351 預けたログイン情報の一覧の口", () => {
       name: "LOGIN_WITH_CHECK",
       description: "発注ナビのログイン",
       expires: "2027-01-31T23:59:59.999+09:00",
-      check: ["needs_code", "コードが要ります"],
+      check: ["bad_password", "ログイン名かパスワードが違うようです"],
     });
     const key = await cred(me, { name: "API_VALUE", kind: "api_key" });
     await h.admin.query(
@@ -209,13 +209,61 @@ describe("K-351 預けたログイン情報の一覧の口", () => {
       use_count: 3,
     });
     expect(new Date(String(l["last_used_at"])).toISOString()).toBe("2026-11-18T09:00:00.000Z");
-    expect(l["login_check"]).toMatchObject({ state: "needs_code", detail: "コードが要ります" });
+    expect(l["login_check"]).toMatchObject({
+      state: "bad_password",
+      detail: "ログイン名かパスワードが違うようです",
+      request_id: null,
+    });
     expect(new Date(String((l["login_check"] as Record<string, unknown>)["at"])).toISOString()).toBe(
       "2026-11-19T01:02:03.000Z",
     );
     const k = body.find((x) => x["id"] === key.id)!;
     expect(k).toMatchObject({ kind: "key", description: null, expires_on: null, use_count: 0, last_used_at: null });
-    expect(k["login_check"]).toEqual({ state: null, detail: null, at: null });
+    expect(k["login_check"]).toEqual({ state: null, detail: null, at: null, request_id: null });
+  });
+
+  it("K351-API-019 コードを待っている確かめ：確かめの仕事が asking で、まだ答えていない頼み（bridge_job_events の ask）があれば login_check.state は asking（列は running のまま）・request_id はその頼みの id（いちばん新しい 1 つ）。答えた頼み・asking でない仕事の行は列の state のままで request_id は null", async () => {
+    await h.ready();
+    const me = await freshPerson();
+    const asking = await cred(me, { name: "ASKING_LOGIN", check: ["running", null] });
+    const answered = await cred(me, { name: "ANSWERED_LOGIN", check: ["running", null] });
+    const running = await cred(me, { name: "RUNNING_LOGIN", check: ["running", null] });
+    const job = async (credentialId: string, state: string) =>
+      (
+        await h.admin.query<{ id: string }>(
+          "insert into bridge_jobs (tenant_id, scope_id, member_id, kind, state_id, credential_id, prompt) values ($1, $2, $3, 'login_check', $4, $5, 'https://example.com/') returning id",
+          [me.tenantId, me.scopeId, me.id, state, credentialId],
+        )
+      ).rows[0]!.id;
+    const event = async (jobId: string, kind: "ask" | "answer", requestId: string, seq: number) =>
+      h.admin.query(
+        "insert into bridge_job_events (tenant_id, scope_id, member_id, job_id, kind, request_id, seq, payload) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+        [
+          me.tenantId,
+          me.scopeId,
+          me.id,
+          jobId,
+          kind,
+          requestId,
+          seq,
+          { tool: "TwoFactorCode", summary: "SMS のコード" },
+        ],
+      );
+    const j1 = await job(asking.id, "asking");
+    await event(j1, "ask", "rq-old", 1);
+    await event(j1, "answer", "rq-old", 2);
+    await event(j1, "ask", "rq-new", 3);
+    const j2 = await job(answered.id, "asking");
+    await event(j2, "ask", "rq-done", 1);
+    await event(j2, "answer", "rq-done", 2);
+    const j3 = await job(running.id, "running");
+    await event(j3, "ask", "rq-running", 1);
+    const { body } = await list(me);
+    const lc = (id: string) => body.find((x) => x["id"] === id)?.["login_check"] as Record<string, unknown>;
+    expect(lc(asking.id)).toMatchObject({ state: "asking", request_id: "rq-new" });
+    expect(lc(answered.id)).toMatchObject({ state: "running", request_id: null });
+    expect(lc(running.id)).toMatchObject({ state: "running", request_id: null });
+    expect(Object.keys(lc(asking.id)).sort()).toEqual(["at", "detail", "request_id", "state"]);
   });
 
   it("K351-API-007 1 件も無い人：200 と空の並び", async () => {

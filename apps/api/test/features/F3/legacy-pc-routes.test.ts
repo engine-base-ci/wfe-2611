@@ -12,4 +12,17 @@ describe("K-367 前の道すじを消した", () => {
     const r = await h.req("POST", "/api/auth-ext/agent/bridge-revoke", { session_id: randomUUID() });
     expect(r.status).toBe(404);
   });
+
+  it("K367-API-002 前のブラウザの道すじ 3 本（POST /api/auth-ext/agent/browser・/api/auth-ext/agent/browser-check・/api/auth-ext/bridge/browser）は 404（道そのものが無い。選ぶのは updateMyDevice・確かめは checkMyDeviceBrowser・Bridge の窓は setBridgeBrowser）。PC の様子を読む GET /api/auth-ext/bridge/state は会話の画面が使うので残す（404 でない）", async () => {
+    for (const [path, body] of [
+      ["/api/auth-ext/agent/browser", { browser: "chrome" }],
+      ["/api/auth-ext/agent/browser-check", {}],
+      ["/api/auth-ext/bridge/browser", { browser: "dedicated" }],
+    ] as const) {
+      const r = await h.req("POST", path, body);
+      expect(r.status, path).toBe(404);
+    }
+    const st = await h.req("GET", "/api/auth-ext/bridge/state");
+    expect(st.status, "/api/auth-ext/bridge/state は残す").not.toBe(404);
+  });
 });

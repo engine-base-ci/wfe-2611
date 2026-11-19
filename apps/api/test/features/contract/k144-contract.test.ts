@@ -18,6 +18,9 @@ import { approveHooks } from "../../../src/hooks/approve-complete.js"; // K-185�
 import { delegateHooks } from "../../../src/hooks/delegate.js";
 import { setupTaskHooks } from "../../../src/hooks/setup-tasks.js"; // K-250：はじめにやることの口も同じ土台で叩く
 import { passkeysHooks } from "../../../src/hooks/passkeys.js"; // K-309：パスキーの名前を変える・外すの口も同じ土台で叩く
+import { credentialsHooks } from "../../../src/hooks/credentials.js"; // K-353：預けたログイン情報の口も同じ土台で叩く
+import { MemoryVault, SecretsGateway } from "@kaname/secrets"; // K-353
+import { createRepository } from "@kaname/db/repository"; // K-353
 import type { Auth } from "@kaname/auth"; // K-309
 import { ticketHooks } from "../../../src/hooks/tickets.js";
 import { makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
@@ -148,6 +151,19 @@ beforeAll(async () => {
   const noAuthSession = { api: { getSession: async () => null } } as unknown as Auth;
   Object.assign(f.hooks, passkeysHooks({ auth: noAuthSession, appPool: f.pool, authPool: f.pool }));
   // K-309 ここまで
+  // K-353 ここから：預けたログイン情報の口（K-351〜K-355）も足す（作った口の uuid の行 K144-API-065〜069 を叩くため）。
+  //   正しい uuid は無い行なので 404 の道を回る（秘密の関門は本物の形・保管はメモリ。値を預けない）
+  const credRepo = await createRepository(f.pool);
+  Object.assign(
+    f.hooks,
+    credentialsHooks({
+      appPool: f.pool,
+      repo: credRepo,
+      secrets: new SecretsGateway(credRepo, new MemoryVault(), Buffer.alloc(32, 9)),
+      env: "test",
+    }),
+  );
+  // K-353 ここまで
   f.limits["createTicket"] = 10_000;
   f.limits["saveMyTicketDraft"] = 10_000;
   f.limits["createPairingCode"] = 10_000;
@@ -510,6 +526,13 @@ export const UUID_PARAM_CASES = [
   ["K144-API-059", "renamePasskey", "path", "id"], // K-309
   ["K144-API-060", "deletePasskey", "path", "id"], // K-309
   ["K144-API-064", "revokeMyDevice", "path", "id"], // K-362（取り直しの無いセッションでも、形の違う id は取り直しの 403 より先に 422）
+  ["K144-API-065", "updateCredential", "path", "id"], // K-353
+  ["K144-API-066", "deleteCredential", "path", "id"], // K-353
+  ["K144-API-067", "checkCredentialLogin", "path", "id"], // K-355
+  ["K144-API-068", "answerCredentialLoginCheck", "path", "id"], // K-355
+  ["K144-API-069", "reportCredentialCheck", "path", "id"], // K-355（PC の口・PC の印で叩く）
+  ["K144-API-070", "updateMyDevice", "path", "id"], // K-364
+  ["K144-API-071", "checkMyDeviceBrowser", "path", "id"], // K-365
 ] as const;
 // まだ作っていない口（501）の代表：形の違う id は 422 が 501 より先（PM の決め 2026-11-08 09:22・D-129.42）
 export const UNBUILT_UUID_CASE = ["answerAgentPermission", "path", "pid"] as const;
@@ -523,6 +546,10 @@ const BODIES: Record<string, unknown> = {
   returnApproval: { note: "直してください" }, // K-163
   completeTicket: { todo_checked: [], todo_version: 1, conditions_confirmed: true }, // K-165
   renamePasskey: { name: "仕事の Mac" }, // K-309
+  updateCredential: { description: "説明" }, // K-353
+  answerCredentialLoginCheck: { request_id: "rq-k144", code: "123456" }, // K-355
+  reportCredentialCheck: { job_id: "3fa85f64-5717-4562-b3fc-2c963f66afa6", state: "ok" }, // K-355
+  updateMyDevice: { browser: "chrome" }, // K-364
 };
 /** uuid でない道の値（:name など）の正しい値。callKanameTool の道具の名前は決まった名前だけ（PATH_PATTERNS・K-62） */
 const OTHER_PATH: Record<string, string> = { name: "ticket_read" };
