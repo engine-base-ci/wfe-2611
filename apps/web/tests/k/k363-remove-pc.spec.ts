@@ -406,9 +406,17 @@ const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
   props,
 });
 const DLG = ".k-dialog";
+//   PC の行は 1 行目（高本の MacBook）だけを比べる（モックは 2 行。組の値はどちらの側もちょうど 1 つの要素で比べる）。
+//   行の高さは比べない：行の中に差す部品（Claude Code の直し方・AI が使うブラウザを選ぶ欄）の見た目は K-361・K-368 の受け持ちで、
+//   K-368 はこの葉の後に入る。行と「…」の位置（x・y）は、見出しの行の「＋ PC をつなぐ」の高さを含めて比べる
+const ROW1 = `${BODY} .k-pc-row:nth-child(1)`;
 const PAIRS: FidelityPair[] = [
-  pair("pc-row", `${BODY} .k-pc-row`, BOX),
-  pair("pc-more", `${BODY} .k-pc-more`, [...BOX, "color"]),
+  pair(
+    "pc-row",
+    ROW1,
+    BOX.filter((p) => p !== "height"),
+  ),
+  pair("pc-more", `${ROW1} .k-pc-more`, [...BOX, "color"]),
   pair("pc-menu", '[role="menu"]', BOX),
   pair("pc-menu-item", '[role="menuitem"]', [...BOX, ...TXT]),
   pair("dlg", DLG, BOX),

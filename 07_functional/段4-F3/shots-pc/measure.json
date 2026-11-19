@@ -175,8 +175,8 @@
   "w": 375,
   "over": 0,
   "tabsOver": 0,
-  "dialog": false,
-  "buttonsSeen": null,
+  "dialog": true,
+  "buttonsSeen": true,
   "h1": "PC と使った量"
  },
  {
@@ -199,6 +199,15 @@
  },
  {
   "id": "pc-remove-error",
+  "w": 375,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
+  "id": "pc-phone",
   "w": 375,
   "over": 0,
   "tabsOver": 0,
@@ -414,6 +423,15 @@
   "h1": "PC と使った量"
  },
  {
+  "id": "pc-phone",
+  "w": 768,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
   "id": "pc-claude-missing",
   "w": 1440,
   "over": 0,
@@ -614,24 +632,6 @@
  {
   "id": "pc-remove-error",
   "w": 1440,
-  "over": 0,
-  "tabsOver": 0,
-  "dialog": false,
-  "buttonsSeen": null,
-  "h1": "PC と使った量"
- },
- {
-  "id": "pc-phone",
-  "w": 375,
-  "over": 0,
-  "tabsOver": 0,
-  "dialog": false,
-  "buttonsSeen": null,
-  "h1": "PC と使った量"
- },
- {
-  "id": "pc-phone",
-  "w": 768,
   "over": 0,
   "tabsOver": 0,
   "dialog": false,

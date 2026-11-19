@@ -4,8 +4,12 @@
 //   行（MockRow）は pc-cards.tsx の Row と同じクラスと並び。本番では K-361 が PcList に作る差す所（renderExtra）に部品が入り、
 //   「…」は K-363 が PcMoreMenu に替える。下絵では今の Row を変えないので、ここで同じ形を組む
 //   pc-phone（代表の決め 2026-11-19）：スマホ（Bridge を入れられない端末）で開いた画面。「＋ PC をつなぐ」は押せない形で、すぐ下に理由。行の操作（ブラウザを選ぶ・「…」）は使える
+//   本番（connect-pc.tsx・pc-cards.tsx の PcList）と同じ並び（2026-11-19 下絵の OK の形に合わせた）：
+//     ・見出しの行の「＋ PC をつなぐ」は、つながっている PC があれば出す（本番は onAdd があれば出す）
+//     ・眠っている行は直し方の箱の中に「Bridge を起こす」
+//     ・AI が使うブラウザを選ぶ欄は PC ごとにいつも出す（代表の答え A-2）。Claude Code が無い・ログインしていない行には出さない（A-3）
 import type { ReactNode } from "react";
-import { Shell, MeSub, Toaster, Callout } from "@/components/k";
+import { Button, Shell, MeSub, Toaster, Callout } from "@/components/k";
 import { errorText } from "@/components/k/error-of";
 import "@/features/F3/connect-pc/connect-pc.css";
 import {
@@ -177,6 +181,9 @@ function MockRow({ pc, first, extra, more }: { pc: MockPc; first: boolean; extra
               いつも使う PC が閉じているときは、承認したものは「実行待ち」になり、開いたら動く
             </span>
             <span className="k-pc-fix-msg">{errorText("E-CONN-001").entry.message}</span>
+            <Button variant="outlined" className="k-pc-btn k-pc-wake" data-act="wake">
+              Bridge を起こす
+            </Button>
           </span>
         ) : null}
         {extra}
@@ -202,7 +209,7 @@ interface RowSpec {
   more?: ReactNode;
 }
 
-/** add：見出しの行の「＋ PC をつなぐ」（無ければ出さない＝この PC に Bridge がある MePCInstalled の形）。canPair＝false で押せない形と理由 */
+/** add：見出しの行の「＋ PC をつなぐ」。既定は本番と同じで、つながっている PC があれば押せる形で出す。canPair＝false で押せない形と理由 */
 function Page({
   theme,
   rows,
@@ -216,6 +223,7 @@ function Page({
   dialog?: ReactNode;
   add?: { canPair: boolean };
 }) {
+  const addPc = add ?? (rows.some((r) => r.pc.state === "live") ? { canPair: true } : null);
   return (
     <Toaster>
       <Shell
@@ -238,9 +246,9 @@ function Page({
             <section className="k-pc-card" aria-labelledby="pc-list-title">
               <div className="k-pc-card-head">
                 <h2 id="pc-list-title">つないでいる PC</h2>
-                {add ? <AddPcButton canPair={add.canPair} /> : null}
+                {addPc ? <AddPcButton canPair={addPc.canPair} /> : null}
               </div>
-              {add ? <AddPcReason canPair={add.canPair} /> : null}
+              {addPc ? <AddPcReason canPair={addPc.canPair} /> : null}
               {rows.length ? (
                 <ul className="k-pc-list">
                   {rows.map((r, i) => (
@@ -263,6 +271,8 @@ const LOGIN_URL = "https://claude.ai/oauth/authorize?code=true&state=K361STATE";
 const pick = (value: AgentBrowser = "chrome", note?: { tone: "ok" | "danger"; text: string }) => (
   <BrowserChoice deviceId={MAC.id} value={value} note={note ?? null} />
 );
+/** 2 行目（事務所の Mac mini）の選ぶ欄。Claude Code に足りない物が無い行は、どの状態でも選ぶ欄を出す（A-2） */
+const miniPick = <BrowserChoice deviceId={MINI.id} value="chrome" />;
 const withFix = (fix: ReactNode) => (
   <>
     {pick()}
@@ -273,7 +283,7 @@ const menu = (open = false) => <PcMoreMenu name={MAC.name} defaultOpen={open} />
 
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
   const one = (extra: ReactNode, more?: ReactNode) => (
-    <Page theme={theme} rows={[{ pc: MAC, extra, more }, { pc: MINI }]} />
+    <Page theme={theme} rows={[{ pc: MAC, extra, more }, { pc: MINI, extra: miniPick }]} />
   );
   switch (id) {
     case "pc-claude-missing":
@@ -305,16 +315,19 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
       );
     case "pc-claude-done":
       return one(
-        <p className="k-pc-part-note" data-tone="ok" role="status">
-          ログインできました。これで仕事を渡せます
-        </p>,
+        <>
+          {pick()}
+          <p className="k-pc-part-note" data-tone="ok" role="status">
+            ログインできました。これで仕事を渡せます
+          </p>
+        </>,
       );
     case "pc-claude-other-device":
       return (
         <Page
           theme={theme}
           rows={[
-            { pc: MAC },
+            { pc: MAC, extra: pick() },
             {
               pc: { ...MINI, state: "live", detail: "10/28 につないだ ・ Kaname の常駐アプリ v0.9.4" },
               extra: <ClaudeCodeFix fix="install" mine={false} />,
@@ -327,7 +340,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         <Page
           theme={theme}
           rows={[
-            { pc: MAC },
+            { pc: MAC, extra: pick() },
             { pc: MINI, extra: <ClaudeCodeFix fix="install" mine={false} reportedAt="11/15 09:00" /> },
           ]}
         />
@@ -363,7 +376,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         <Page
           theme={theme}
           rows={[
-            { pc: MAC },
+            { pc: MAC, extra: pick() },
             {
               pc: MINI,
               extra: (
@@ -382,14 +395,14 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         />
       );
     case "pc-menu":
-      return one(null, menu(true));
+      return one(pick(), menu(true));
     case "pc-remove":
       return (
         <Page
           theme={theme}
           rows={[
-            { pc: MAC, more: menu() },
-            { pc: MINI, more: <PcMoreMenu name={MINI.name} /> },
+            { pc: MAC, extra: pick(), more: menu() },
+            { pc: MINI, extra: miniPick, more: <PcMoreMenu name={MINI.name} /> },
           ]}
           dialog={<RemovePcConfirm open name={MAC.name} onOpenChange={() => undefined} onConfirm={() => undefined} />}
         />
@@ -399,8 +412,8 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         <Page
           theme={theme}
           rows={[
-            { pc: MAC, more: menu() },
-            { pc: MINI, more: <PcMoreMenu name={MINI.name} /> },
+            { pc: MAC, extra: pick(), more: menu() },
+            { pc: MINI, extra: miniPick, more: <PcMoreMenu name={MINI.name} /> },
           ]}
           dialog={<StepUpDialog open reason={REMOVE_PC_STEP_UP_REASON} withCode={false} />}
         />
@@ -409,7 +422,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
       return (
         <Page
           theme={theme}
-          rows={[{ pc: MINI, more: <PcMoreMenu name={MINI.name} /> }]}
+          rows={[{ pc: MINI, extra: miniPick, more: <PcMoreMenu name={MINI.name} /> }]}
           above={<Callout tone="info">{REMOVED_PC_TEXT}</Callout>}
         />
       );
@@ -418,8 +431,8 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         <Page
           theme={theme}
           rows={[
-            { pc: MAC, more: menu() },
-            { pc: MINI, more: <PcMoreMenu name={MINI.name} /> },
+            { pc: MAC, extra: pick(), more: menu() },
+            { pc: MINI, extra: miniPick, more: <PcMoreMenu name={MINI.name} /> },
           ]}
           above={<Callout tone="danger">{errorText("E-PAGE-003").entry.message}</Callout>}
         />
@@ -430,17 +443,9 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
           theme={theme}
           add={{ canPair: false }}
           rows={[
-            {
-              pc: MAC,
-              extra: (
-                <>
-                  {pick()}
-                  <ClaudeCodeFix fix="login" mine={false} />
-                </>
-              ),
-              more: menu(),
-            },
-            { pc: MINI, more: <PcMoreMenu name={MINI.name} /> },
+            // 1 行目はログイン済み（選ぶ欄と「…」が使える）、2 行目はログインしていない（A-3：選ぶ欄は出さず、PC で開く場所だけ）
+            { pc: MAC, extra: pick(), more: menu() },
+            { pc: MINI, extra: <ClaudeCodeFix fix="login" mine={false} />, more: <PcMoreMenu name={MINI.name} /> },
           ]}
         />
       );

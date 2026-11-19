@@ -599,7 +599,7 @@ test("K368-UI-025 スマホ（iPhone の端末・幅 375）：PC はつなげな
 
 // ---------------------------------------------------------------- モックとの突き合わせ（共通の道具 matchMock・置き場は /dev/mock/f3-pc・K-369 が本線に入れる）
 //   行の中の部品だけを、行の上端からの y で比べる（行より上の物＝見出しの行の「＋ PC をつなぐ」・「…」の形は K-361・K-363 と下絵の側の受け持ち）。
-//   モックの行に出ていない物は本番でも出さない値で開く：モックの 2 行目（眠っている Mac mini）と pc-browser-asleep の 1 行目は browser を持たない行（K368-UI-020 の形）
+//   モックと同じ行で開く：どの行も browser を持つ（下絵は PC ごとに選ぶ欄をいつも出す・代表の答え A-2）。2 行目は眠っている Mac mini（直し方の箱と「Bridge を起こす」）
 
 const BOX = ["width", "height", "x", "background-color", "border-top-color", "border-top-left-radius"];
 const TXT = ["font-size", "font-weight", "color", "line-height", "texts"];
@@ -634,11 +634,7 @@ function pairsOf(n: number): FidelityPair[] {
     p("row-note", `${R} .k-pc-part-note`, [...BOX, ...TXT]),
   ];
 }
-const mini = (o: Partial<Dev> = {}) => {
-  const d = asleep(D2, MINI, o);
-  delete d.browser;
-  return d;
-};
+const mini = (o: Partial<Dev> = {}) => asleep(D2, MINI, o);
 interface Drive {
   devices: Dev[];
   answer?: Mock["answer"];
@@ -705,14 +701,7 @@ const DRIVE: Record<string, Drive> = {
     },
   },
   "pc-browser-asleep": {
-    devices: [
-      (() => {
-        const d = dev(D1, MAC);
-        delete d.browser;
-        return d;
-      })(),
-      asleep(D2, MINI, { health: H.chromeNg }),
-    ],
+    devices: [dev(D1, MAC), asleep(D2, MINI, { health: H.chromeNg })],
     rowN: 2,
     act: async (p) => {
       await checkBtn(p, MINI).click();
