@@ -13,7 +13,7 @@ test("SCR-BRIDGE-SETUP-093 SCR-BRIDGE-SETUP-094 SCR-ONBOARD-DRAFT-030 SCR-ONBOAR
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const from of [
     "/setup/bridge",
-    // /settings/credentials は K-356 で外した（新しい画面に段の帯は無い・SCR-CREDENTIALS-038・039 は置き換え先 K356-UI-026 の BLOCKED）
+    // /settings/credentials は K-356 で外した（新しい画面に段の帯は無い・SCR-CREDENTIALS-038・039 は置き換え先 K372-UI-017 の BLOCKED）
     "/onboard/draft",
     "/onboard/interview",
     "/onboard/testrun",
