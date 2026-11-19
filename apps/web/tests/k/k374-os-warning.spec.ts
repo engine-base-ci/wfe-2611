@@ -1,7 +1,7 @@
 // K-374「つなぐ小窓の受け取る段に、受け取った後だけ OS の警告の越え方を出す」の画面の試験（実 Chrome・実装より先に積む）。
 //   画面：/setup/bridge（K-57 の features/F3/connect-pc）のつなぐ小窓（ConnectDialog）。正のモック：/dev/mock/f3-pc の pc-os-warning・pc-os-warning-mac・pc-os-warning-win
 //   （本番と同じ部品 apps/web/features/F3/connect-pc/pc-row-parts.tsx の OsWarning と、connect-dialog.tsx の差す所 takeHelp。K-369 が本線に入れる）。
-//   代表の答え answer=7cf148a79dc9（2026-11-19）：前の画面 /setup/bridge/legacy にあった OS の警告の越え方を、新しい画面の受け取る段に足す。
+//   代表の答え answer=7cf148a79dc9（2026-11-19）：前の「PC をつなぐ」画面（K-367 が消す）にあった OS の警告の越え方を、新しい画面の受け取る段に足す。
 //   口（listMyDevices・createPairingCode・downloadBridgeRelease）は網の手前（page.route）で差し替える。本人の Bridge（127.0.0.1:38617）には届かせない（接続を断る＝ブラウザで Bridge が無い人）。
 //   固定の待ち（waitForTimeout）は使わない。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
@@ -42,7 +42,10 @@ async function mockApi(page: Page, o: Partial<Mock> = {}): Promise<Mock> {
     if (d) {
       m.downloads.push(d[1]!);
       if (m.downloadStatus !== 200)
-        return json(m.downloadStatus, { error: "connectivity", code: m.downloadStatus === 401 ? "UNAUTHENTICATED" : "E-PAGE-007" });
+        return json(m.downloadStatus, {
+          error: "connectivity",
+          code: m.downloadStatus === 401 ? "UNAUTHENTICATED" : "E-PAGE-007",
+        });
       return route.fulfill({ status: 200, contentType: "application/octet-stream", body: "Kaname-Bridge" });
     }
     return json(404, { error: "not_found", code: "NOT_FOUND" });
@@ -121,7 +124,7 @@ test("K374-UI-004 Mac の越え方を開く：前置き（署名の手続き中�
   await expect(w).toContainText("署名の手続き中");
   await expect(w).toContainText("中身の問題ではありません");
   await expect(w).toContainText("1 回越えれば次からは出ません");
-  await expect(w.locator('[data-os-warning-os="mac"]')).toContainText("Mac（「\"Kaname Bridge\" は開いていません」）");
+  await expect(w.locator('[data-os-warning-os="mac"]')).toContainText('Mac（「"Kaname Bridge" は開いていません」）');
   const items = w.locator('[data-os-warning-os="mac"] li');
   await expect(items).toHaveCount(4);
   for (const [i, t] of MAC_STEPS.entries()) await expect(items.nth(i)).toContainText(t);
@@ -139,7 +142,9 @@ test("K374-UI-005 Windows 用を受け取る：口（win）を 1 回。開くと
   expect(m.downloads).toEqual(["win"]);
   const w = warning(page);
   await w.locator("summary").click();
-  await expect(w.locator('[data-os-warning-os="win"]')).toContainText("Windows（「Windows によって PC が保護されました」）");
+  await expect(w.locator('[data-os-warning-os="win"]')).toContainText(
+    "Windows（「Windows によって PC が保護されました」）",
+  );
   await expect(w.locator('[data-os-warning-os="win"] li')).toHaveText(["「詳細情報」を押す", "「実行」を押す"]);
   await expect(w.locator('[data-os-warning-os="mac"]')).toHaveCount(0);
 });
@@ -201,6 +206,21 @@ test("K374-UI-009 途中でやめて戻る：受け取った後に「あとで�
   await expect(warning(page)).toHaveCount(1);
   expect(await warning(page).evaluate((d) => (d as HTMLDetailsElement).open)).toBe(false);
   await expect(warning(page).locator('[data-os-warning-os="mac"]')).toHaveCount(1);
+});
+
+test("K374-UI-011 受け取った後に画面を読み込み直す：小窓は開き直すが受け取る前の形に戻る（越え方は 0・1 段目の丸は「1」）。読み込み直しでは受け取りの口を呼ばない", async ({
+  page,
+}) => {
+  const m = await mockApi(page);
+  await open(page);
+  await take(page, m, "mac");
+  await expect(warning(page)).toHaveCount(1);
+  await page.reload();
+  await expect(dialog(page)).toBeVisible();
+  await expect(dialog(page).getByTestId("pairing-code")).toHaveText("KQ7M2X");
+  await expect(warning(page)).toHaveCount(0);
+  await expect(step1(page).locator(".k-step-dot")).toHaveText("1");
+  expect(m.downloads).toEqual(["mac"]);
 });
 
 test("K374-UI-010 幅 320・375・768・1024・1440（高さ 812 と 560）で越え方を開いた小窓：横のはみ出し 0、小窓の頭と足（ボタン）は画面の中（中身だけがスクロールする）", async ({

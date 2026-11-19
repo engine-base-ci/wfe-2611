@@ -687,7 +687,8 @@ describe("K-144 ㉖ 付けるまで進めない（K-321）：段 4 で作った�
         },
       },
     });
-    const revoked = () => count("select count(*) as n from sessions where kind_id = 'bridge' and revoked_at is not null");
+    const revoked = () =>
+      count("select count(*) as n from sessions where kind_id = 'bridge' and revoked_at is not null");
     const before = await revoked();
     const r = await app.request(`http://localhost/api/v1/bridge/devices/${randomUUID()}`, {
       method: "DELETE",

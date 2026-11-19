@@ -124,7 +124,11 @@ function MobileSub({ current }: { current: MeSubKey }) {
                         {it.label}
                       </M.Item>
                     ) : (
-                      <M.Item key={it.key} className="k-select-item" render={<a href={it.href} aria-current={it.key === current ? "page" : undefined} />}>
+                      <M.Item
+                        key={it.key}
+                        className="k-select-item"
+                        render={<a href={it.href} aria-current={it.key === current ? "page" : undefined} />}
+                      >
                         {it.label}
                       </M.Item>
                     ),

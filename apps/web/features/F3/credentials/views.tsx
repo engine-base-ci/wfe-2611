@@ -13,7 +13,8 @@ import { NoteBox, ResultBox } from "@/components/k/auth-parts";
 import { Pill, RowButton, SettingCard, SettingNote, SettingRow, type PillTone } from "@/components/k/setting-parts";
 
 /** ログインの確かめの結果（D-117・PC が 1 回ログインして確かめる） */
-export type CheckState = "ok" | "checking" | "bad_password" | "needs_code" | "captcha" | "forbidden" | "no_pc" | "expiring";
+export type CheckState =
+  "ok" | "checking" | "bad_password" | "needs_code" | "captcha" | "forbidden" | "no_pc" | "expiring";
 
 export const CHECK_LABEL: Record<CheckState, { tone: PillTone; label: string }> = {
   ok: { tone: "success", label: "使える" },
@@ -89,12 +90,17 @@ function rowActions(it: CredentialItem, p: CredentialsBodyProps): ReactNode {
 
 function List({ p }: { p: CredentialsBodyProps }) {
   if (p.failed)
-    return <ResultBox tone="bad">預けたログイン情報を読めませんでした。少し待ってから、このページをもう一度開いてください</ResultBox>;
+    return (
+      <ResultBox tone="bad">
+        預けたログイン情報を読めませんでした。少し待ってから、このページをもう一度開いてください
+      </ResultBox>
+    );
   if (p.items.length === 0)
     return (
       <SettingCard title="まだ預けていません" labelledBy="cred-empty">
         <SettingNote>
-          分身にログインさせたいサービスのパスワードや API キーを、名前を付けて預けます。値は PC の実行器だけが使い、画面にも分身の会話にも出ません
+          分身にログインさせたいサービスのパスワードや API キーを、名前を付けて預けます。値は PC
+          の実行器だけが使い、画面にも分身の会話にも出ません
         </SettingNote>
       </SettingCard>
     );
@@ -127,7 +133,8 @@ export function CredentialsBody(p: CredentialsBodyProps) {
   return (
     <>
       <NoteBox>
-        保存した値はあなたにも分身にも見えません。分身は名前で頼むだけで、値を入れるのは PC の実行器です。入れてよいのは「使える場所」だけ。預けたら PC が 1 回ログインして確かめます
+        保存した値はあなたにも分身にも見えません。分身は名前で頼むだけで、値を入れるのは PC
+        の実行器です。入れてよいのは「使える場所」だけ。預けたら PC が 1 回ログインして確かめます
       </NoteBox>
       <Tabs
         label="預ける先"
@@ -138,7 +145,8 @@ export function CredentialsBody(p: CredentialsBodyProps) {
         ]}
       />
       <SettingNote>
-        ワークスペース（{p.workspaceName}）の物は、ここの分身みんなが使えます。自分だけ（{p.personalName}）の物は、あなたの分身の実行でだけ使えます。同じ名前が両方にあれば、自分だけの方を使います
+        ワークスペース（{p.workspaceName}）の物は、ここの分身みんなが使えます。自分だけ（{p.personalName}
+        ）の物は、あなたの分身の実行でだけ使えます。同じ名前が両方にあれば、自分だけの方を使います
       </SettingNote>
     </>
   );
@@ -189,7 +197,11 @@ export function AddCredentialDialog({
         hint="英大文字と _。分身はこの名前で頼む"
         error={errors?.name}
       />
-      <TextField label="説明（任意）" name="description" defaultValue={kind === "login" ? "発注ナビのログイン" : "会計ソフトの API キー"} />
+      <TextField
+        label="説明（任意）"
+        name="description"
+        defaultValue={kind === "login" ? "発注ナビのログイン" : "会計ソフトの API キー"}
+      />
       {kind === "login" ? (
         <>
           <TextField label="ログイン ID" name="login" defaultValue="takamoto@engine-base.example" />
@@ -260,7 +272,11 @@ export function EditCredentialDialog({
     >
       {item.kind === "login" ? (
         <>
-          <TextField label="新しいログイン ID" name="login" hint="パスワードだけを替えるときも、ID とパスワードを両方入れる" />
+          <TextField
+            label="新しいログイン ID"
+            name="login"
+            hint="パスワードだけを替えるときも、ID とパスワードを両方入れる"
+          />
           <PasswordField label="新しいパスワード" name="password" />
         </>
       ) : (
@@ -335,7 +351,13 @@ export function CheckCodeDialog({
       {via === "push" ? (
         <NoteBox>スマホのアプリで「承認」を押してから、「PC に渡す」を押してください</NoteBox>
       ) : (
-        <TextField label="コード" name="code" inputMode="numeric" autoComplete="one-time-code" error={error ?? undefined} />
+        <TextField
+          label="コード"
+          name="code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          error={error ?? undefined}
+        />
       )}
       <NoteBox>コードは PC にだけ渡り、Kaname には残りません。10 分のあいだに入れないと、確かめを止めます</NoteBox>
     </Dialog>

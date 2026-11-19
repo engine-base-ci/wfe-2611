@@ -4,7 +4,7 @@
 // Bridge は本物の輪（apps/bridge の loop）を回し、CLI だけ偽物（scripts/dev/fake-claude-demo.mjs）に差す。
 // K-367：前の「PC をつなぐ」画面（T-U-09）を消したので、その画面を開いていた所を片付けた（前の画面が在っても無くても通る形）。
 //   BRG-06-011（OS の警告の越え方）・BRG-06-013（自己診断の表）は消した。E-CONN-010 は PC の画面でログインする所を外し（K361-UI-005・006 が見る）、
-//   E-CONN-012-C は PC の画面の自己診断と入れ直す口を外した（SCR-BRIDGE-SETUP-105・106 は置き換え先の無い BLOCKED・代表に聞いている）。
+//   E-CONN-012-C は PC の画面の自己診断と入れ直す口を外した（SCR-BRIDGE-SETUP-105・106 の置き換え先は、新しい画面の PC の行の入れ直す一手の行。番号は 11_tickets/K-367.md の表・代表の答え 7cf148a79dc9）。
 //   生きている知らせは K-57 の契約の口（/api/v1/bridge/heartbeat）。仕事を取る口も契約の口（/api/v1/bridge/jobs/take・K-62）
 // 偽の CLI に無い振る舞い（ログインしていない）は、この試験の中で一時フォルダに小さな CLI を書いて差す（本物の行の形・stream.ts の実測）。
 // 本人の本物の Bridge は止めない。画面からだけ見えなくする（hideRealBridge）。
@@ -449,7 +449,7 @@ test("E-CONN-012-C 「Bridge が古い」に内部語が無く、一手で PC �
   expect(INTERNAL.test(text), `内部語: ${text}`).toBe(false);
   await bar.getByRole("link", { name: "PC の状態を見る" }).click();
   await expect(page).toHaveURL(/\/setup\/bridge$/);
-  // PC の画面で自己診断の行と入れ直す口を見る所（SCR-BRIDGE-SETUP-105・106）は、前の画面と一緒に消した（新しい画面に無い・代表に聞いている）
+  // PC の画面で自己診断の行と入れ直す口を見る所（SCR-BRIDGE-SETUP-105・106）は、前の画面と一緒に消した（新しい画面の PC の行の入れ直す一手は、その葉の試験が見る。番号は 11_tickets/K-367.md の表・代表の答え 7cf148a79dc9）
   // 入れ直した（約束の版を送る Bridge）→ 溜めた分が渡り、知らせは消える
   await bridgeBeat(sid, [{ name: "Kaname につながる", ok: true, detail: API }]);
   const j = await bridgeTake(sid);

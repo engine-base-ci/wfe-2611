@@ -198,7 +198,9 @@ test("K350-SC-001 作り物の秘密の置き場 2 つ（apps/bridge/test/_fake/
     const head = src.split("\n").slice(0, 3).join("\n");
     expect(head, rel).toContain("本物の秘密ではない");
     expect(head, rel).toContain(".gitleaks.toml");
-    expect(head, rel).toBe(readFileSync(join(ROOT, "apps/api/test/_fake/secrets.ts"), "utf8").split("\n").slice(0, 3).join("\n"));
+    expect(head, rel).toBe(
+      readFileSync(join(ROOT, "apps/api/test/_fake/secrets.ts"), "utf8").split("\n").slice(0, 3).join("\n"),
+    );
     expect(src, rel).toContain("// ---- 段 4 の葉ごとの区切り");
   }
 });

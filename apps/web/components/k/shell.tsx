@@ -469,7 +469,12 @@ export function Shell(p: ShellProps) {
                 </span>
               </label>
               {narrow ? (
-                <button type="button" className="k-icon-btn" aria-label="探すを閉じる" onClick={() => setSearching(false)}>
+                <button
+                  type="button"
+                  className="k-icon-btn"
+                  aria-label="探すを閉じる"
+                  onClick={() => setSearching(false)}
+                >
                   <X size={18} aria-hidden="true" />
                 </button>
               ) : null}

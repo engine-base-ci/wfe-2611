@@ -120,7 +120,12 @@ export const MOCKS: readonly MockEntry[] = [
     label: "スマホで開いた：PC をつなぐは押せず理由の 1 行・行の操作は使える",
     ticket: "K-373",
   },
-  { id: "pc-os-warning", screen: "bridge-setup", label: "つなぐ小窓：Mac 用を受け取った後（越え方は閉じた形）", ticket: "K-374" },
+  {
+    id: "pc-os-warning",
+    screen: "bridge-setup",
+    label: "つなぐ小窓：Mac 用を受け取った後（越え方は閉じた形）",
+    ticket: "K-374",
+  },
   { id: "pc-os-warning-mac", screen: "bridge-setup", label: "つなぐ小窓：Mac の越え方を開いた", ticket: "K-374" },
   {
     id: "pc-os-warning-win",
@@ -341,7 +346,13 @@ function connectDialog(os: Os, open: boolean) {
 
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
   const one = (extra: ReactNode, more?: ReactNode) => (
-    <Page theme={theme} rows={[{ pc: MAC, extra, more }, { pc: MINI, extra: miniPick }]} />
+    <Page
+      theme={theme}
+      rows={[
+        { pc: MAC, extra, more },
+        { pc: MINI, extra: miniPick },
+      ]}
+    />
   );
   switch (id) {
     case "pc-claude-missing":
@@ -523,7 +534,10 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
       return (
         <Page
           theme={theme}
-          rows={[{ pc: OLD_MAC, extra: <BridgeReinstall canInstall />, more: menu() }, { pc: MINI, extra: miniPick }]}
+          rows={[
+            { pc: OLD_MAC, extra: <BridgeReinstall canInstall />, more: menu() },
+            { pc: MINI, extra: miniPick },
+          ]}
         />
       );
     case "pc-bridge-reinstalling":

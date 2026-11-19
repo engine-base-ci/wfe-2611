@@ -35,7 +35,12 @@ const KEPT_SIGS = [
   "app.bridge_set_browser(uuid, text)",
   "app.bridge_state(uuid)",
 ];
-const KEPT_NAMES = ["bridge_credential_for_job", "credential_check_start", "credential_check_answer", "bridge_credential_check_report"];
+const KEPT_NAMES = [
+  "bridge_credential_for_job",
+  "credential_check_start",
+  "credential_check_answer",
+  "bridge_credential_check_report",
+];
 
 const FILE = MIGRATIONS.filter((m) => /^\d{14}_drop_legacy_credential_functions\.sql$/.test(m));
 const body = () => readFileSync(join(PKG, "migrations", FILE[0]!), "utf8");
@@ -61,7 +66,10 @@ describe("K-371 前の DB の関数を消す", () => {
   it("K371-DB-002 残す関数は在り、kaname_app が呼べる：credential_login_check_enqueue・credential_service・bridge_set_browser・bridge_state と、新しい bridge_credential_for_job・credential_check_start・credential_check_answer・bridge_credential_check_report。確かめの仕事が止まったときの引き金（bridge_jobs_login_check_stopped）も在る", async () => {
     for (const s of KEPT_SIGS) {
       expect(await exists(s), `${s} が無い`).toBe(true);
-      const ok = await admin.query<{ ok: boolean }>("select has_function_privilege('kaname_app', $1, 'execute') as ok", [s]);
+      const ok = await admin.query<{ ok: boolean }>(
+        "select has_function_privilege('kaname_app', $1, 'execute') as ok",
+        [s],
+      );
       expect(ok.rows[0]!.ok, `${s} を kaname_app が呼べない`).toBe(true);
     }
     const names = await admin.query<{ proname: string }>(
@@ -69,7 +77,9 @@ describe("K-371 前の DB の関数を消す", () => {
       [KEPT_NAMES],
     );
     expect(names.rows.map((r) => r.proname).sort()).toEqual([...KEPT_NAMES].sort());
-    const trg = await admin.query("select 1 from pg_trigger where tgname = 'bridge_jobs_login_check_stopped' and not tgisinternal");
+    const trg = await admin.query(
+      "select 1 from pg_trigger where tgname = 'bridge_jobs_login_check_stopped' and not tgisinternal",
+    );
     expect(trg.rowCount).toBe(1);
   });
 
@@ -77,7 +87,9 @@ describe("K-371 前の DB の関数を消す", () => {
     expect(FILE.length).toBe(1);
     expect(existsSync(join(PKG, "migrations", FILE[0]!))).toBe(true);
     const sql = body().replace(/--[^\n]*/g, "");
-    const drops = [...sql.matchAll(/drop function if exists (app\.[a-z_]+\([^)]*\))\s*;/gi)].map((m) => m[1]!.replace(/\s+/g, " "));
+    const drops = [...sql.matchAll(/drop function if exists (app\.[a-z_]+\([^)]*\))\s*;/gi)].map((m) =>
+      m[1]!.replace(/\s+/g, " "),
+    );
     expect(drops.sort()).toEqual(GONE.map(sig).sort());
     expect(sql).not.toMatch(/\bcascade\b/i);
     expect(sql.replace(/drop function if exists app\.[a-z_]+\([^)]*\)\s*;/gi, "").trim()).toBe("");
@@ -93,7 +105,10 @@ describe("K-371 前の DB の関数を消す", () => {
     try {
       await c.query("begin");
       for (const f of GONE) {
-        const params = f.args.split(", ").map((t, i) => `p${i} ${t}`).join(", ");
+        const params = f.args
+          .split(", ")
+          .map((t, i) => `p${i} ${t}`)
+          .join(", ");
         await c.query(`create function app.${f.name}(${params}) returns int language sql as 'select 1'`);
       }
       await c.query("create view public.k371_dep as select app.agent_browser_check(null::uuid, null::text) as v");
@@ -114,7 +129,20 @@ describe("K-371 前の DB の関数を消す", () => {
 
 // ---- 使う所が残っていない（ファイルを読む） ----
 
-const DIRS = ["apps/api/src", "apps/api/test", "apps/bridge/src", "apps/bridge/test", "apps/web/app", "apps/web/features", "apps/web/lib", "apps/web/components", "apps/web/tests", "packages", "scripts", "05_flow"];
+const DIRS = [
+  "apps/api/src",
+  "apps/api/test",
+  "apps/bridge/src",
+  "apps/bridge/test",
+  "apps/web/app",
+  "apps/web/features",
+  "apps/web/lib",
+  "apps/web/components",
+  "apps/web/tests",
+  "packages",
+  "scripts",
+  "05_flow",
+];
 const SKIP = new Set(["node_modules", "dist", ".next", "migrations"]);
 const SELF = relative(ROOT, fileURLToPath(import.meta.url));
 
@@ -132,7 +160,9 @@ describe("K-371 使う所", () => {
     const re = new RegExp(`app\\.(${GONE.map((f) => f.name).join("|")})\\b`);
     const all = DIRS.flatMap((d) => files(join(ROOT, d)));
     expect(all.length).toBeGreaterThan(100);
-    const hits = all.map((f) => relative(ROOT, f)).filter((f) => f !== SELF && re.test(readFileSync(join(ROOT, f), "utf8")));
+    const hits = all
+      .map((f) => relative(ROOT, f))
+      .filter((f) => f !== SELF && re.test(readFileSync(join(ROOT, f), "utf8")));
     expect(hits, hits.join("\n")).toEqual([]);
   });
 });

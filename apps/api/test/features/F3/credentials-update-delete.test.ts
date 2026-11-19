@@ -458,9 +458,9 @@ describe("K-353 消す口", () => {
     );
     const r = await patch(me, c.id, { login: "new@example.com", password: NEW_PW });
     expect(r.status, await r.clone().text()).toBe(200);
-    expect((((await h.json(r)).data as Record<string, unknown>)["login_check"] as Record<string, unknown>)["state"]).toBe(
-      "pending",
-    );
+    expect(
+      (((await h.json(r)).data as Record<string, unknown>)["login_check"] as Record<string, unknown>)["state"],
+    ).toBe("pending");
     const after = (
       await h.admin.query<{ state_id: string; finished_at: Date | null }>(
         "select state_id, finished_at from bridge_jobs where credential_id = $1 and kind = 'login_check' order by created_at",

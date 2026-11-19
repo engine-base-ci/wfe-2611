@@ -85,7 +85,13 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "cred-code", screen: "credentials", label: "確かめの途中：SMS のコードを入れる" },
 ];
 
-function Page({ theme, tab = "workspace", items = ITEMS, failed, dialog }: {
+function Page({
+  theme,
+  tab = "workspace",
+  items = ITEMS,
+  failed,
+  dialog,
+}: {
   theme: Theme;
   tab?: "workspace" | "personal";
   items?: readonly CredentialItem[];
@@ -116,7 +122,9 @@ function Page({ theme, tab = "workspace", items = ITEMS, failed, dialog }: {
   );
 }
 
-const one = (s: CredentialItem["state"], note?: string): CredentialItem[] => [{ ...ITEMS[1]!, state: s, note: note ?? null }];
+const one = (s: CredentialItem["state"], note?: string): CredentialItem[] => [
+  { ...ITEMS[1]!, state: s, note: note ?? null },
+];
 
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
   switch (id) {
@@ -125,7 +133,21 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
     case "cred-empty":
       return <Page theme={theme} items={[]} />;
     case "cred-personal":
-      return <Page theme={theme} tab="personal" items={[{ ...ITEMS[0]!, id: "p1", name: "MY_NOTE_LOGIN", description: "自分のメモアプリ", usage: "まだ使っていない" }]} />;
+      return (
+        <Page
+          theme={theme}
+          tab="personal"
+          items={[
+            {
+              ...ITEMS[0]!,
+              id: "p1",
+              name: "MY_NOTE_LOGIN",
+              description: "自分のメモアプリ",
+              usage: "まだ使っていない",
+            },
+          ]}
+        />
+      );
     case "cred-failed":
       return <Page theme={theme} failed />;
     case "cred-checking":
@@ -133,7 +155,12 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
     case "cred-no-pc":
       return <Page theme={theme} items={one("no_pc", "PC をつなぐと、1 回ログインして確かめる")} />;
     case "cred-forbidden":
-      return <Page theme={theme} items={one("forbidden", "このサービスは規約で自動のログインを禁止しているので、分身は使わない")} />;
+      return (
+        <Page
+          theme={theme}
+          items={one("forbidden", "このサービスは規約で自動のログインを禁止しているので、分身は使わない")}
+        />
+      );
     case "cred-add-login":
       return <Page theme={theme} dialog={<AddCredentialDialog open kind="login" workspaceName={WS} />} />;
     case "cred-add-key":
@@ -153,11 +180,21 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         />
       );
     case "cred-stepup":
-      return <Page theme={theme} dialog={<StepUpDialog open reason="ログイン情報を預ける前に、本人か確かめます" withCode={false} />} />;
+      return (
+        <Page
+          theme={theme}
+          dialog={<StepUpDialog open reason="ログイン情報を預ける前に、本人か確かめます" withCode={false} />}
+        />
+      );
     case "cred-edit":
       return <Page theme={theme} dialog={<EditCredentialDialog open item={ITEMS[3]!} />} />;
     case "cred-remove":
-      return <Page theme={theme} dialog={<RemoveCredentialConfirm open name="SEIKO_PORTAL" onOpenChange={() => undefined} />} />;
+      return (
+        <Page
+          theme={theme}
+          dialog={<RemoveCredentialConfirm open name="SEIKO_PORTAL" onOpenChange={() => undefined} />}
+        />
+      );
     case "cred-code":
       return <Page theme={theme} dialog={<CheckCodeDialog open name="HACCHU_NAVI_LOGIN" via="sms" />} />;
     default:

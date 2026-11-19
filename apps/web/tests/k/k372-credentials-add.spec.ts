@@ -555,7 +555,11 @@ const AFTER_STEP_UP: {
   },
   {
     label: "503（調子が悪い）",
-    reply: err(503, "SERVICE_UNAVAILABLE", "いま Kaname の調子が悪くなっています。少し待ってから、もう一度押してください"),
+    reply: err(
+      503,
+      "SERVICE_UNAVAILABLE",
+      "いま Kaname の調子が悪くなっています。少し待ってから、もう一度押してください",
+    ),
     see: async (page) => {
       await expect(addDialog(page).locator('[role="alert"]')).toHaveText(/いま Kaname の調子が悪くなっています/);
     },

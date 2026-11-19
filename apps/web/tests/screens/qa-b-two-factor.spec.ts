@@ -36,10 +36,9 @@ async function openCode(page: Page, name: string) {
 const asksOf = async (memberId: string) =>
   Number(
     (
-      await admin<{ n: string }>(
-        "select count(*) as n from bridge_job_events where member_id = $1 and kind = 'ask'",
-        [memberId],
-      )
+      await admin<{ n: string }>("select count(*) as n from bridge_job_events where member_id = $1 and kind = 'ask'", [
+        memberId,
+      ])
     )[0]!.n,
   );
 

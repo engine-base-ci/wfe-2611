@@ -33,7 +33,7 @@ test.afterEach(() => stopBridges());
 function filesContain(dir: string, needle: string): string[] {
   const hits: string[] = [];
   const walk = (p: string): void => {
-    let names: string[] = [];
+    let names: string[];
     try {
       names = readdirSync(p);
     } catch (e) {
@@ -170,7 +170,8 @@ test("K370-DOC-001 正本の行：BRG-05-004〜006・BRG-14-001・002・005・00
   }
   for (const id of kept) {
     const r = rowOf(id);
-    if (r && !/screens\/qa-b-(login-check|two-factor)\.spec\.ts/.test(r)) bad.push(`${id}：結果の欄が新しい試験のファイルを指さない`);
+    if (r && !/screens\/qa-b-(login-check|two-factor)\.spec\.ts/.test(r))
+      bad.push(`${id}：結果の欄が新しい試験のファイルを指さない`);
   }
   for (const [id, re] of Object.entries(moved)) {
     const r = rowOf(id);

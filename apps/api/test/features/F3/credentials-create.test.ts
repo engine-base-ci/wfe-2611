@@ -275,7 +275,16 @@ describe("K-352 預ける口", () => {
     const noDest = Object.fromEntries(Object.entries(keyBody()).filter(([k]) => k !== "destinations"));
     await expect422(await post(me, noDest), "E-CRED-003", "destinations");
     const many = Array.from({ length: 21 }, (_, i) => `s${i}.example.com`);
-    for (const bad of [["localhost"], ["192.168.0.1"], ["exa mple.com"], ["https://"], many, ["co.jp"], ["*.co.jp"], ["NE.JP"]])
+    for (const bad of [
+      ["localhost"],
+      ["192.168.0.1"],
+      ["exa mple.com"],
+      ["https://"],
+      many,
+      ["co.jp"],
+      ["*.co.jp"],
+      ["NE.JP"],
+    ])
       await expect422(await post(me, keyBody({ destinations: bad })), "E-CRED-002", "destinations");
     expect(h.vault.puts.length).toBe(puts);
     expect(await rowsOf(me)).toHaveLength(0);

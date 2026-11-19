@@ -355,7 +355,7 @@ export function RemovePcConfirm({
 /** 受け取る入れ物の OS（connect-dialog.tsx の Os と同じ値） */
 export type InstallerOs = "mac" | "win";
 
-/** 閉じた形で出す見出し（前の画面 /setup/bridge/legacy の字のまま・BRG-06-011） */
+/** 閉じた形で出す見出し（前の「PC をつなぐ」画面の字のまま・BRG-06-011） */
 export const OS_WARNING_SUMMARY = "「開いていません」「PC が保護されました」と出たとき";
 
 /** 署名（Apple の公証・Windows のコード署名）が済むまでは、初めて開くと OS が止める。越え方だけを案内し、手順は変えない（D-015.7・D-109）。

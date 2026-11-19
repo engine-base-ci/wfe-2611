@@ -348,7 +348,9 @@ describe("K-351 名前・説明・層の列（migration）", () => {
     await cred(me, { name: "DUP_REVOKED", revoked: true });
     await expect(cred(me, { name: "DUP_REVOKED" })).resolves.toMatchObject({ id: expect.any(String) });
     await cred(boss, { name: "DUP_WS_REVOKED", layer: "workspace", revoked: true });
-    await expect(cred(boss, { name: "DUP_WS_REVOKED", layer: "workspace" })).resolves.toMatchObject({ id: expect.any(String) });
+    await expect(cred(boss, { name: "DUP_WS_REVOKED", layer: "workspace" })).resolves.toMatchObject({
+      id: expect.any(String),
+    });
     await cred(other, { name: "DUP_WS", layer: "workspace" }); // 別の会社なら同じ名前で入る
   });
 

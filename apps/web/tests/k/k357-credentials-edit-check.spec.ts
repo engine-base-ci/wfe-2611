@@ -187,65 +187,68 @@ async function mockApi(page: Page, items: Item[], o: Partial<Mock> = {}): Promis
     m.items = m.items.map((it) => (it.id === id ? { ...it, login_check: lc(state, { at: NOW }) } : it));
   };
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
-  await page.route(/\/api\/v1\/(credentials|me\/security|auth\/step-up)(\/|\?|$)/, async (route: Route, req: Request) => {
-    const p = new URL(req.url()).pathname;
-    const method = req.method();
-    const body = () => (req.postDataJSON() as Record<string, unknown> | null) ?? {};
-    const id = p.split("/")[4] ?? "";
-    let r: Reply | "abort" = err(404, "NOT_FOUND");
-    if (method === "GET" && p === "/api/v1/credentials") {
-      m.reads += 1;
-      if (m.after && m.reads >= m.after.at) m.items = structuredClone(m.after.items);
-      r = take("read") ?? ok(m.items);
-    } else if (method === "POST" && p === "/api/v1/credentials") {
-      m.creates += 1;
-    } else if (method === "PATCH" && /^\/api\/v1\/credentials\/[^/]+$/.test(p)) {
-      m.updates.push({ id, body: body() });
-      if (m.hold.update) return never();
-      const once = take("update");
-      if (once) r = once;
-      else if (m.needStepUp) r = err(403, "STEP_UP_REQUIRED");
-      else {
-        if (m.items.find((it) => it.id === id)?.kind === "login") setState(id, "pending");
-        r = ok(m.items.find((it) => it.id === id));
+  await page.route(
+    /\/api\/v1\/(credentials|me\/security|auth\/step-up)(\/|\?|$)/,
+    async (route: Route, req: Request) => {
+      const p = new URL(req.url()).pathname;
+      const method = req.method();
+      const body = () => (req.postDataJSON() as Record<string, unknown> | null) ?? {};
+      const id = p.split("/")[4] ?? "";
+      let r: Reply | "abort" = err(404, "NOT_FOUND");
+      if (method === "GET" && p === "/api/v1/credentials") {
+        m.reads += 1;
+        if (m.after && m.reads >= m.after.at) m.items = structuredClone(m.after.items);
+        r = take("read") ?? ok(m.items);
+      } else if (method === "POST" && p === "/api/v1/credentials") {
+        m.creates += 1;
+      } else if (method === "PATCH" && /^\/api\/v1\/credentials\/[^/]+$/.test(p)) {
+        m.updates.push({ id, body: body() });
+        if (m.hold.update) return never();
+        const once = take("update");
+        if (once) r = once;
+        else if (m.needStepUp) r = err(403, "STEP_UP_REQUIRED");
+        else {
+          if (m.items.find((it) => it.id === id)?.kind === "login") setState(id, "pending");
+          r = ok(m.items.find((it) => it.id === id));
+        }
+      } else if (method === "DELETE" && /^\/api\/v1\/credentials\/[^/]+$/.test(p)) {
+        m.removes.push(id);
+        if (m.hold.remove) return never();
+        const once = take("remove");
+        if (once) r = once;
+        else {
+          m.items = m.items.filter((it) => it.id !== id);
+          r = ok({ id });
+        }
+      } else if (method === "POST" && /\/login-check$/.test(p)) {
+        m.rechecks.push(id);
+        if (m.hold.recheck) return never();
+        const once = take("recheck");
+        if (once) r = once;
+        else {
+          setState(id, "pending");
+          r = ok({ state: "pending", job_id: `job-${id}` }, 201);
+        }
+      } else if (method === "POST" && /\/login-check\/answer$/.test(p)) {
+        m.answers.push({ id, body: body() });
+        if (m.hold.answer) return never();
+        const once = take("answer");
+        if (once) r = once;
+        else {
+          setState(id, "waiting");
+          r = ok({ accepted: true }, 201);
+        }
+      } else if (method === "GET" && p === "/api/v1/me/security") {
+        r = ok({ passkeys: [], has_password: true, two_factor: false, backup_codes_left: null, mfa_pending: false });
+      } else if (method === "POST" && p === "/api/v1/auth/step-up") {
+        m.stepUps.push(body());
+        r = take("stepUp") ?? ok({ step_up_at: NOW }, 201);
+        if (r !== "abort" && r.status === 201) m.needStepUp = false;
       }
-    } else if (method === "DELETE" && /^\/api\/v1\/credentials\/[^/]+$/.test(p)) {
-      m.removes.push(id);
-      if (m.hold.remove) return never();
-      const once = take("remove");
-      if (once) r = once;
-      else {
-        m.items = m.items.filter((it) => it.id !== id);
-        r = ok({ id });
-      }
-    } else if (method === "POST" && /\/login-check$/.test(p)) {
-      m.rechecks.push(id);
-      if (m.hold.recheck) return never();
-      const once = take("recheck");
-      if (once) r = once;
-      else {
-        setState(id, "pending");
-        r = ok({ state: "pending", job_id: `job-${id}` }, 201);
-      }
-    } else if (method === "POST" && /\/login-check\/answer$/.test(p)) {
-      m.answers.push({ id, body: body() });
-      if (m.hold.answer) return never();
-      const once = take("answer");
-      if (once) r = once;
-      else {
-        setState(id, "waiting");
-        r = ok({ accepted: true }, 201);
-      }
-    } else if (method === "GET" && p === "/api/v1/me/security") {
-      r = ok({ passkeys: [], has_password: true, two_factor: false, backup_codes_left: null, mfa_pending: false });
-    } else if (method === "POST" && p === "/api/v1/auth/step-up") {
-      m.stepUps.push(body());
-      r = take("stepUp") ?? ok({ step_up_at: NOW }, 201);
-      if (r !== "abort" && r.status === 201) m.needStepUp = false;
-    }
-    if (r === "abort") return route.abort("internetdisconnected");
-    await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
-  });
+      if (r === "abort") return route.abort("internetdisconnected");
+      await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+    },
+  );
   return m;
 }
 
@@ -388,7 +391,12 @@ for (const [id, act] of Object.entries(DIALOG_PROD)) {
 test("K357-UI-003 行の操作：上書き・消す は自分が書ける行（can_edit）だけ押せる（書けない行は灰色・口を呼ばない）。コードを入れる は asking の行だけ、もう一度確かめる は パスワードが違う・画像の確認・止まった・まだ確かめていない のログインの行だけ", async ({
   page,
 }) => {
-  const L = (name: string, state: CheckState | null): Item => ({ ...C1, id: name, name, login_check: lc(state, { at: NOW }) });
+  const L = (name: string, state: CheckState | null): Item => ({
+    ...C1,
+    id: name,
+    name,
+    login_check: lc(state, { at: NOW }),
+  });
   const m = await ready(page, [
     ...LIST,
     L("CAPTCHA_SITE", "captcha"),
@@ -414,7 +422,9 @@ test("K357-UI-003 行の操作：上書き・消す は自分が書ける行（c
 test("K357-UI-004 確かめている（running）：札「確かめている」と「PC がログインして確かめている」。3 秒ごとに一覧を読み直し、結果（ok）が来たら札が「使える」に替わって読み直しをやめる", async ({
   page,
 }) => {
-  const m = await ready(page, one("running"), { after: { at: 3, items: [{ ...C2, login_check: lc("ok", { at: NOW }) }] } });
+  const m = await ready(page, one("running"), {
+    after: { at: 3, items: [{ ...C2, login_check: lc("ok", { at: NOW }) }] },
+  });
   await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-pill")).toHaveText("確かめている");
   await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-detail")).toContainText("PC がログインして確かめている");
   expect(m.reads).toBe(1);
@@ -436,7 +446,9 @@ test("K357-UI-005 PC がつながっていない（no_bridge）・規約で禁�
     { ...C4, login_check: lc("forbidden", { at: NOW }) },
   ]);
   await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-pill")).toHaveText("PC がつながると確かめる");
-  await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-detail")).toContainText("PC をつなぐと、1 回ログインして確かめる");
+  await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-detail")).toContainText(
+    "PC をつなぐと、1 回ログインして確かめる",
+  );
   await expect(row(page, "SEIKO_PORTAL").locator(".k-set-pill")).toHaveText("規約で禁止・試さない");
   await expect(row(page, "SEIKO_PORTAL").locator(".k-set-detail")).toContainText(
     "このサービスは規約で自動のログインを禁止しているので、分身は使わない",
@@ -451,7 +463,9 @@ test("K357-UI-006 もう一度確かめる：POST /api/v1/credentials/c4/login-c
   browser,
 }) => {
   const m = await ready(page, LIST, { hold: { recheck: true } });
-  const sent = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/v1/credentials/c4/login-check"));
+  const sent = page.waitForRequest(
+    (r) => r.method() === "POST" && r.url().endsWith("/api/v1/credentials/c4/login-check"),
+  );
   await rowBtn(page, "SEIKO_PORTAL", "もう一度確かめる").click();
   await sent;
   await rowBtn(page, "SEIKO_PORTAL", "もう一度確かめる").click({ force: true });
@@ -542,7 +556,15 @@ test("K357-UI-012 「あとで」：何も送らず閉じる。コードを待�
   const m = await ready(page, LIST, {
     after: {
       at: 2,
-      items: [C1, { ...C2, login_check: lc("no_answer", { at: NOW, detail: "10 分のあいだにコードが届かなかったので止めました" }) }, C3, C4],
+      items: [
+        C1,
+        {
+          ...C2,
+          login_check: lc("no_answer", { at: NOW, detail: "10 分のあいだにコードが届かなかったので止めました" }),
+        },
+        C3,
+        C4,
+      ],
     },
   });
   await rowBtn(page, "HACCHU_NAVI_LOGIN", "コードを入れる").click();
@@ -636,12 +658,16 @@ test("K357-UI-015 上書きの取り直し：口が 403 STEP_UP_REQUIRED → 上
 test("K357-UI-016 手順 S1 の失敗：422 は欄の下に口の文（小窓は閉じない）。409（E-CRED-009 ほかが先に替えた）は小窓の赤の知らせ。404（別のタブで消された）は小窓を閉じ、口の文の知らせを出し、読み直して行が消える", async ({
   page,
 }) => {
-  const m = await ready(page, LIST, { once: { update: fieldErr({ destinations: "使える場所を 1 つ以上入れてください" }) } });
+  const m = await ready(page, LIST, {
+    once: { update: fieldErr({ destinations: "使える場所を 1 つ以上入れてください" }) },
+  });
   await rowBtn(page, "FREEE_API_KEY", "上書き").click();
   const d = editDialog(page, "FREEE_API_KEY");
   await d.getByLabel("使える場所").fill("");
   await d.getByRole("button", { name: "本人確認して上書き" }).click();
-  await expect(d.locator(".k-field", { has: page.getByLabel("使える場所") })).toContainText("使える場所を 1 つ以上入れてください");
+  await expect(d.locator(".k-field", { has: page.getByLabel("使える場所") })).toContainText(
+    "使える場所を 1 つ以上入れてください",
+  );
   const raced = "ほかの所で先に上書きされました。開き直してください";
   m.once.update = err(409, "E-CRED-009", raced);
   await d.getByLabel("使える場所").fill("api.freee.co.jp");
@@ -722,7 +748,9 @@ test("K357-UI-019 二度押し：答えを止めた間に「本人確認して�
   expect(m.removes).toHaveLength(1);
 });
 
-test("K357-UI-020 幅 320〜1440（上書き・消す・コードの小窓）：横溢れ 0・小窓が画面の中で主ボタンが見える", async ({ page }) => {
+test("K357-UI-020 幅 320〜1440（上書き・消す・コードの小窓）：横溢れ 0・小窓が画面の中で主ボタンが見える", async ({
+  page,
+}) => {
   await ready(page, LIST);
   const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const cases: [string, string, (p: Page) => ReturnType<typeof editDialog>, string][] = [
@@ -751,7 +779,9 @@ test("K357-UI-020 幅 320〜1440（上書き・消す・コードの小窓）：
 test("K357-UI-021 手順 S5 の失敗：確かめている間の読み直しが 503 でも、前の行と札を出したまま（赤の箱にしない）次の 3 秒でまた読み直す。読めたら札が替わる", async ({
   page,
 }) => {
-  const m = await ready(page, one("running"), { after: { at: 3, items: [{ ...C2, login_check: lc("ok", { at: NOW }) }] } });
+  const m = await ready(page, one("running"), {
+    after: { at: 3, items: [{ ...C2, login_check: lc("ok", { at: NOW }) }] },
+  });
   m.once.read = err(503, "E-PAGE-003");
   await tick(page, m);
   await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-pill")).toHaveText("確かめている");
@@ -795,7 +825,11 @@ const AFTER_STEP_UP: { label: string; reply: Reply; see: (page: Page, m: Mock) =
   },
   {
     label: "503（調子が悪い）",
-    reply: err(503, "SERVICE_UNAVAILABLE", "いま Kaname の調子が悪くなっています。少し待ってから、もう一度押してください"),
+    reply: err(
+      503,
+      "SERVICE_UNAVAILABLE",
+      "いま Kaname の調子が悪くなっています。少し待ってから、もう一度押してください",
+    ),
     see: async (page) => {
       const d = editDialog(page, "FREEE_API_KEY");
       await expect(d).toBeVisible();

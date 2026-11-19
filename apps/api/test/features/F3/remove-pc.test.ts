@@ -92,10 +92,9 @@ const stageId = (key: string) =>
   one<{ id: string }>("select id from ticket_stages where tenant_id = $1 and key = $2", [T1.tenantId, key]);
 const systemLines = async (ticket: string) =>
   (
-    await f.admin.query<{ body: string }>(
-      "select body from ticket_messages where ticket_id = $1 and kind = 'system'",
-      [ticket],
-    )
+    await f.admin.query<{ body: string }>("select body from ticket_messages where ticket_id = $1 and kind = 'system'", [
+      ticket,
+    ])
   ).rows.map((l) => l.body);
 /** チケットの仕事を 1 つ置く（phase make か execute・仕事と実行の記録の状態を同じにする・受け取った PC を決めて置く） */
 const ticketRun = async (p: Person, taken: string, phase: "make" | "execute", state: "running" | "asking") => {
@@ -314,9 +313,9 @@ describe("K-362 PC を外す：状態 × 入口 × 利用者の状態（口・�
     expect(r["status_id"]).toBe("stopped");
     expect(String(r["error_summary"])).toContain(REASON);
     expect(r["finished_at"]).not.toBeNull();
-    expect((await one<Record<string, unknown>>("select stage_id from tickets where id = $1", [t.ticket]))["stage_id"]).toBe(
-      (await stageId("doing")).id,
-    );
+    expect(
+      (await one<Record<string, unknown>>("select stage_id from tickets where id = $1", [t.ticket]))["stage_id"],
+    ).toBe((await stageId("doing")).id);
     expect((await systemLines(t.ticket)).filter((l) => l.includes(REASON))).toHaveLength(1);
   });
 

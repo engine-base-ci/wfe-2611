@@ -405,9 +405,9 @@ describe("K-365 入力・操作の揺れ・守り・失敗", () => {
       await f.admin.query(`create or replace function app.bridge_jobs_cancel_for_gone_device()
         returns trigger language plpgsql security definer set search_path = public, app, pg_temp as $$
         begin raise exception 'K365-API-021 の試験の失敗'; end $$`);
-      await expect(f.admin.query("update sessions set revoked_at = now() where id = $1", [d.device_id])).rejects.toThrow(
-        /K365-API-021/,
-      );
+      await expect(
+        f.admin.query("update sessions set revoked_at = now() where id = $1", [d.device_id]),
+      ).rejects.toThrow(/K365-API-021/);
     } finally {
       await f.admin.query(def);
     }
@@ -415,7 +415,8 @@ describe("K-365 入力・操作の揺れ・守り・失敗", () => {
       await f.admin.query<{ r: Date | null }>("select revoked_at as r from sessions where id = $1", [d.device_id])
     ).rows[0]!;
     expect(s.r).toBeNull();
-    const j = (await f.admin.query<{ s: string }>("select state_id as s from bridge_jobs where id = $1", [job])).rows[0]!;
+    const j = (await f.admin.query<{ s: string }>("select state_id as s from bridge_jobs where id = $1", [job]))
+      .rows[0]!;
     expect(j.s).toBe("queued");
   });
 });

@@ -1,7 +1,7 @@
 // K-375「Bridge が古い PC の行に、入れ直す一手（受け取る・OS の警告の越え方）を出す」の画面の試験（実 Chrome・実装より先に積む）。
 //   画面：/setup/bridge（K-57 の features/F3/connect-pc）。正のモック：/dev/mock/f3-pc の pc-bridge-outdated・pc-bridge-reinstalling・pc-bridge-reinstall-error・pc-bridge-outdated-phone
 //   （本番と同じ部品 apps/web/features/F3/connect-pc/pc-row-parts.tsx の BridgeReinstall・OsWarning。K-369 が本線に入れる）。
-//   代表の答え answer=7cf148a79dc9（2026-11-19）：前の画面 /setup/bridge/legacy にだけあった「Bridge が古いとき入れ直す口」を、新しい画面の PC の行に足す。
+//   代表の答え answer=7cf148a79dc9（2026-11-19）：前の「PC をつなぐ」画面（K-367 が消す）にだけあった「Bridge が古いとき入れ直す口」を、新しい画面の PC の行に足す。
 //   会話の帯（E-CONN-012・components/ai/agent-chat.tsx）の「PC の状態を見る」は /setup/bridge へ来るので、来た先で入れ直せる。
 //   「古い」は一覧 listMyDevices の自己診断 health の fix=update の行（ok false・口が約束の版より前の Bridge の知らせに足す・K-57 の OUTDATED_CHECK）。
 //   口（listMyDevices・downloadBridgeRelease）は網の手前（page.route）で差し替える。本人の Bridge（127.0.0.1:38617）には届かせない。
@@ -84,9 +84,9 @@ const dev = (id: string, label: string, o: Partial<Dev> = {}): Dev => ({
   revoke_reason: null,
   ...o,
 });
-const fresh = (id: string, label: string, o: Partial<Dev> = {}) => dev(id, label, { version: "0.9.4", health: [], ...o });
-const mini = (o: Partial<Dev> = {}) =>
-  fresh(D2, MINI, { state: "asleep", last_seen_at: "2026-11-15T00:02:00Z", ...o });
+const fresh = (id: string, label: string, o: Partial<Dev> = {}) =>
+  dev(id, label, { version: "0.9.4", health: [], ...o });
+const mini = (o: Partial<Dev> = {}) => fresh(D2, MINI, { state: "asleep", last_seen_at: "2026-11-15T00:02:00Z", ...o });
 
 interface Mock {
   devices: Dev[];
@@ -334,7 +334,11 @@ test("K375-UI-015 キーボード：「Mac 用を受け取る」に焦点 → En
   await summary.focus();
   await page.keyboard.press("Enter");
   await expect
-    .poll(() => part(page).locator("[data-os-warning]").evaluate((d) => (d as HTMLDetailsElement).open))
+    .poll(() =>
+      part(page)
+        .locator("[data-os-warning]")
+        .evaluate((d) => (d as HTMLDetailsElement).open),
+    )
     .toBe(true);
 });
 

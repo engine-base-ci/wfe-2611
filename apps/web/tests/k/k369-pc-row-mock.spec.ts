@@ -525,4 +525,3 @@ test("K369-UI-020 Bridge を入れ直す一手（幅 1440・375）：題は E-CO
   await expect(part().getByRole("button")).toHaveCount(0);
   await expect(part()).toContainText("その PC でこの画面を開いて、入れ直してください");
 });
-

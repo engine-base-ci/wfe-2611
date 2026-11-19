@@ -95,7 +95,12 @@ describe("K-355 checkCredentialLogin（もう一度確かめる）", () => {
         h.count("select count(*) as n from bridge_jobs where credential_id = $1 and kind = 'login_check'", [id]);
       expect(await jobsOf(login)).toBe(0);
       const beat = () =>
-        h.req("POST", "/api/v1/bridge/heartbeat", { health: [], protocol: PROTOCOL, version: "1.4.0" }, { headers: p.headers });
+        h.req(
+          "POST",
+          "/api/v1/bridge/heartbeat",
+          { health: [], protocol: PROTOCOL, version: "1.4.0" },
+          { headers: p.headers },
+        );
       const b1 = await beat();
       expect(b1.status, await b1.clone().text()).toBeLessThan(300);
       expect(await jobsOf(login)).toBe(1);
@@ -121,7 +126,9 @@ describe("K-355 checkCredentialLogin（もう一度確かめる）", () => {
       await h.admin.query(
         `create or replace function public.${fn}() returns trigger language plpgsql as $$ begin if new.credential_id = '${id}' then raise exception 'k355 block'; end if; return new; end $$`,
       );
-      await h.admin.query(`create trigger ${fn} before insert on bridge_jobs for each row execute function public.${fn}()`);
+      await h.admin.query(
+        `create trigger ${fn} before insert on bridge_jobs for each row execute function public.${fn}()`,
+      );
       try {
         const b = await h.req(
           "POST",

@@ -211,7 +211,9 @@ describe("K-354 取り出しを契約の口へ（封を開ける）", () => {
     expect(hostAllowed("hacchu-navi.example.evil.test", d)).toBe(false);
     expect(hostAllowed("evilhacchu-navi.example", d)).toBe(false);
     expect(hostAllowed("https://hacchu-navi.example@evil.test/", d)).toBe(false);
-    expect(hostAllowed("https://evil.test/hacchu-navi.example?u=hacchu-navi.example#hacchu-navi.example", d)).toBe(false);
+    expect(hostAllowed("https://evil.test/hacchu-navi.example?u=hacchu-navi.example#hacchu-navi.example", d)).toBe(
+      false,
+    );
     expect(hostAllowed("http://localhost:5173/login", d)).toBe(false);
     expect(hostAllowed("", d)).toBe(false);
     expect(hostAllowed("hacchu-navi.example", [])).toBe(false);
