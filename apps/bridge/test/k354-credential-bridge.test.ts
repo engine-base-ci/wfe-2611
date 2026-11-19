@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CredentialError, hostAllowed, withCredential, type Credential } from "../src/vault";
 import { askPerson } from "../src/two-factor";
 import { runLoginCheck } from "../src/login-check";
+import { startLoop } from "../src/loop";
 import { RESOLVE_PATH, reportPath, sealedAnswer, sealedForStranger } from "./fake-kaname-vault";
 // 作り物の秘密の値は apps/bridge/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
 import { K354_PASSWORD, K354_TOTP_SECRET } from "./_fake/secrets";
@@ -197,16 +198,44 @@ describe("K-354 取り出しを契約の口へ（封を開ける）", () => {
     expect(e.handoff).toBe("使える場所を見直す");
   });
 
-  it("K354-BRG-005 入れる場所の合わせ方 hostAllowed：同じ名前・下の階層・大文字・URL は通る。後ろに足した偽物・別の名前・空の場所は通らない", () => {
-    const d = ["hacchu-navi.example", "127.0.0.1"];
+  it("K354-BRG-005 入れる場所の合わせ方 hostAllowed（名前は new URL の hostname）：同じ名前・下の階層・大文字・URL・末尾の点・全角・日本語の名前は通る。後ろに足した偽物・前に字を足した名前・@ の前に名前を置いた偽物・道や問い合わせや断片にだけ名前がある URL・別の名前・空の場所は通らない。*.example.com は下の名前だけ（example.com 自身は通らない）", () => {
+    const d = ["hacchu-navi.example", "127.0.0.1", "xn--r8jz45g.jp"];
     expect(hostAllowed("hacchu-navi.example", d)).toBe(true);
     expect(hostAllowed("login.hacchu-navi.example", d)).toBe(true);
     expect(hostAllowed("https://LOGIN.Hacchu-Navi.example/sign-in", d)).toBe(true);
     expect(hostAllowed("http://127.0.0.1:5173/?mode=ok", d)).toBe(true);
+    expect(hostAllowed("hacchu-navi.example.", d)).toBe(true);
+    expect(hostAllowed("https://hacchu-navi.example./login", d)).toBe(true);
+    expect(hostAllowed("ｈａｃｃｈｕ－ｎａｖｉ．ｅｘａｍｐｌｅ", d)).toBe(true);
+    expect(hostAllowed("https://ログイン.例え.jp/", d)).toBe(true);
     expect(hostAllowed("hacchu-navi.example.evil.test", d)).toBe(false);
     expect(hostAllowed("evilhacchu-navi.example", d)).toBe(false);
+    expect(hostAllowed("https://hacchu-navi.example@evil.test/", d)).toBe(false);
+    expect(hostAllowed("https://evil.test/hacchu-navi.example?u=hacchu-navi.example#hacchu-navi.example", d)).toBe(false);
     expect(hostAllowed("http://localhost:5173/login", d)).toBe(false);
+    expect(hostAllowed("", d)).toBe(false);
     expect(hostAllowed("hacchu-navi.example", [])).toBe(false);
+    const wild = ["*.example.com"];
+    expect(hostAllowed("https://login.example.com/", wild)).toBe(true);
+    expect(hostAllowed("a.b.example.com", wild)).toBe(true);
+    expect(hostAllowed("https://example.com/", wild)).toBe(false);
+    expect(hostAllowed("evilexample.com", wild)).toBe(false);
+  });
+
+  it("K354-BRG-010 名前の取り出しと合わせ方は口と Bridge で同じ 1 つ：apps/bridge/src/host.ts と apps/api/src/features/F3/credentials/host.ts の区切り（名前の取り出しと合わせ方）の中が 1 字も違わない。どちらも外の部品を import しない", () => {
+    const region = (rel: string) => {
+      const s = readFileSync(join(__dirname, "..", "..", "..", rel), "utf8");
+      const m = /\/\/ ---- 名前の取り出しと合わせ方[^\n]*\n([\s\S]*?)\/\/ ---- ここまで ----/.exec(s);
+      expect(m, `${rel} に区切りが無い`).not.toBeNull();
+      return m![1]!;
+    };
+    const bridge = region("apps/bridge/src/host.ts");
+    const api = region("apps/api/src/features/F3/credentials/host.ts");
+    expect(bridge.length).toBeGreaterThan(0);
+    expect(bridge).toBe(api);
+    expect(bridge).not.toMatch(/\bimport\b|\brequire\(/);
+    expect(bridge).toMatch(/export function hostnameOf\(/);
+    expect(bridge).toMatch(/export function hostAllowed\(/);
   });
 
   it("K354-BRG-006 値をディスクとログに出さない：vault.ts は fs・console・保存の部品を呼ばない。前の道すじ（/api/auth-ext/bridge/credentials）をどのファイルも呼ばない", () => {
@@ -290,4 +319,69 @@ describe("K-354 確かめの 1 回のログイン：使える場所の外では�
     },
     120_000,
   );
+});
+
+describe("K-354 輪（loop）が確かめの仕事を契約の口へつなぐ", () => {
+  it("K354-BRG-011 偽の Kaname が login_check の仕事（開く先の無い prompt）を渡す：輪は Chrome を開かずに結果 unreachable を /api/v1/bridge/credentials/<情報の id>/check-result に { job_id, state, detail } で 1 回送る。取り出しの口と前の道すじ（/api/auth-ext）は呼ばない", async () => {
+    const got: { path: string; body: Record<string, unknown> }[] = [];
+    let handed = false;
+    let done: () => void = () => undefined;
+    const reported = new Promise<void>((r) => (done = r));
+    const fake = createServer((rq, rs) => {
+      let raw = "";
+      rq.on("data", (c) => (raw += c));
+      rq.on("end", () => {
+        const path = rq.url ?? "";
+        const b = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+        got.push({ path, body: b });
+        const send = (status: number, data: unknown) => {
+          rs.writeHead(status, { "content-type": "application/json" });
+          rs.end(JSON.stringify({ data }));
+        };
+        if (path === "/api/v1/bridge/heartbeat") return send(200, { ok: true });
+        if (path === "/api/v1/bridge/jobs/take") {
+          const job = handed
+            ? null
+            : {
+                job_id: JOB,
+                kind: "login_check",
+                credential_id: CRED,
+                prompt: "",
+                browser: "dedicated",
+                conversation_id: null,
+              };
+          handed = true;
+          return send(201, { job, forbidden_domains: [], next_ms: 50, outdated: false });
+        }
+        if (path === reportPath(CRED)) {
+          send(201, { accepted: true, code: null });
+          return done();
+        }
+        return send(201, {});
+      });
+    });
+    await new Promise<void>((r) => fake.listen(0, "127.0.0.1", r));
+    const a = fake.address();
+    const stop = startLoop({
+      apiBase: typeof a === "object" && a ? `http://127.0.0.1:${a.port}` : "",
+      sessionId: () => "kpc_session_loop",
+      health: async () => ({}),
+      onChange: () => undefined,
+      onGone: () => undefined,
+      dataDir,
+      loginCheckHeadless: true,
+    });
+    try {
+      await reported; // 結果の知らせが届くまで待つ（固定の待ちは使わない。届かなければ下の時間の上限で落ちる）
+    } finally {
+      stop();
+      await new Promise<void>((r) => fake.close(() => r()));
+    }
+    const reports = got.filter((g) => g.path === reportPath(CRED));
+    expect(reports).toHaveLength(1);
+    expect(Object.keys(reports[0]!.body).sort()).toEqual(["detail", "job_id", "state"]);
+    expect(reports[0]!.body).toMatchObject({ job_id: JOB, state: "unreachable" });
+    expect(got.some((g) => g.path === RESOLVE_PATH)).toBe(false);
+    expect(got.some((g) => g.path.includes("/api/auth-ext"))).toBe(false);
+  }, 30_000);
 });

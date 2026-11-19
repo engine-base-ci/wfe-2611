@@ -226,7 +226,7 @@ describe("K-360 自己診断を一覧で運ぶ（口・本物の DB）", { timeo
     }
   });
 
-  it("K360-API-013 失敗：生きている知らせを DB に書けない：503 で（DB の文は答えに出さない）、自己診断も報告の時刻も前のまま。一覧は前の報告を返す", async () => {
+  it("K360-API-013 失敗：生きている知らせを DB に書けない（app.bridge_beat が落ちる）：503・E-PAGE-003 で（DB の文は答えに出さない）、ログは例外の名前だけ。自己診断も報告の時刻も前のまま。一覧は前の報告を返す", async () => {
     const p = await newPerson();
     const d = await connect(p);
     await beatOk(d.device_token, body(INSTALL));
@@ -234,13 +234,20 @@ describe("K-360 自己診断を一覧で運ぶ（口・本物の DB）", { timeo
     await f.admin.query(`create or replace function app.k360_fail() returns trigger language plpgsql as $$ begin
       if new.id = '${d.device_id}' then raise exception 'k360 試験の失敗'; end if; return new; end $$`);
     await f.admin.query(
-      "create trigger k360_fail before update on sessions for each row execute function app.k360_fail()",
+      // last_seen_at を進める更新（app.bridge_beat）だけで落とす。PC の印の解決（app.bridge_device_check）の更新は通す
+      "create trigger k360_fail before update on sessions for each row when (new.last_seen_at is distinct from old.last_seen_at) execute function app.k360_fail()",
     );
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       const r = await beat(d.device_token, body(OK));
       expect(r.status).toBe(503);
-      expect(await r.text()).not.toContain("k360 試験の失敗");
+      const text = await r.text();
+      expect(text).not.toContain("k360 試験の失敗");
+      expect((JSON.parse(text) as Row)["code"]).toBe("E-PAGE-003");
+      const logs = spy.mock.calls.map((c) => c.map(String).join(" ")).join("\n");
+      expect(spy).toHaveBeenCalled();
+      expect(logs).not.toContain("k360 試験の失敗");
+      expect(logs).not.toContain(d.device_token);
     } finally {
       spy.mockRestore();
       await f.admin.query("drop trigger k360_fail on sessions");

@@ -88,6 +88,38 @@ const chatJob = async (p: Person, state: string, taken: string | null) => {
   return { job: job.id, conv: conv.id };
 };
 const job = (id: string) => one<Record<string, unknown>>("select * from bridge_jobs where id = $1", [id]);
+const stageId = (key: string) =>
+  one<{ id: string }>("select id from ticket_stages where tenant_id = $1 and key = $2", [T1.tenantId, key]);
+const systemLines = async (ticket: string) =>
+  (
+    await f.admin.query<{ body: string }>(
+      "select body from ticket_messages where ticket_id = $1 and kind = 'system'",
+      [ticket],
+    )
+  ).rows.map((l) => l.body);
+/** チケットの仕事を 1 つ置く（phase make か execute・仕事と実行の記録の状態を同じにする・受け取った PC を決めて置く） */
+const ticketRun = async (p: Person, taken: string, phase: "make" | "execute", state: "running" | "asking") => {
+  const kind = await one<{ id: string }>(
+    "select id from ticket_kinds where tenant_id = $1 and name = 'タスク' and deleted_at is null",
+    [T1.tenantId],
+  );
+  const t = await one<{ id: string }>(
+    `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, assignee_member_id, created_by, delegated_to_clone)
+     values ($1, $2, '', $3, $4, '請求書を送る', $5, $5, true) returning id`,
+    [T1.tenantId, T1.rootScope, kind.id, (await stageId("doing")).id, p.id],
+  );
+  const j = await one<{ id: string }>(
+    `insert into bridge_jobs (tenant_id, scope_id, member_id, kind, state_id, prompt, started_at, taken_session_id)
+     values ($1, $2, $3, 'ticket', $4, '（K362 のチケットの仕事）', now(), $5) returning id`,
+    [T1.tenantId, T1.rootScope, p.id, state, taken],
+  );
+  const run = await one<{ id: string }>(
+    `insert into action_runs (tenant_id, scope_id, ticket_id, phase, status_id, bridge_job_id, started_at, created_by)
+     values ($1, $2, $3, $4, $5, $6, now(), $7) returning id`,
+    [T1.tenantId, T1.rootScope, t.id, phase, state, j.id, p.id],
+  );
+  return { ticket: t.id, job: j.id, run: run.id };
+};
 
 beforeAll(async () => {
   f = await makeFixture();
@@ -138,7 +170,8 @@ describe("K-362 PC を外す：状態 × 入口 × 利用者の状態（口・�
     expect(new Date(String(d["revoked_at"])).getTime()).toBe((row["revoked_at"] as Date).getTime());
     const ev = await removedEvents(pc.id);
     expect(ev).toHaveLength(1);
-    expect(ev[0]!["member_id"]).toBe(p.id);
+    expect(ev[0]!["member_id"]).toBe(row["member_id"]);
+    expect(ev[0]!["tenant_id"]).toBe(row["tenant_id"]);
     expect(await listIds(p)).not.toContain(pc.id);
   });
 
@@ -270,6 +303,38 @@ describe("K-362 PC を外す：状態 × 入口 × 利用者の状態（口・�
     expect(lines.filter((l) => l.body.includes(REASON))).toHaveLength(1);
   });
 
+  it("K362-API-027 外す PC が受け取った承認の後の実行（phase execute）の仕事：仕事が止まり、実行の記録・段・やり取りの 1 行は引き金（0098）が書く。やり取りの理由の行はちょうど 1 つ（2 重に書かない）", async () => {
+    const p = await me();
+    const a = await connect(p, "A");
+    const t = await ticketRun(p, a.id, "execute", "running");
+    expect((await del(a.id, as(p))).status).toBe(200);
+    expect((await job(t.job))["state_id"]).toBe("stopped");
+    expect((await job(t.job))["stopped_reason"]).toBe(REASON);
+    const r = await one<Record<string, unknown>>("select * from action_runs where id = $1", [t.run]);
+    expect(r["status_id"]).toBe("stopped");
+    expect(String(r["error_summary"])).toContain(REASON);
+    expect(r["finished_at"]).not.toBeNull();
+    expect((await one<Record<string, unknown>>("select stage_id from tickets where id = $1", [t.ticket]))["stage_id"]).toBe(
+      (await stageId("doing")).id,
+    );
+    expect((await systemLines(t.ticket)).filter((l) => l.includes(REASON))).toHaveLength(1);
+  });
+
+  it("K362-API-028 外す PC が受け取ったチケットの作る段の仕事が聞き返し中（asking）：008 と同じく仕事と実行の記録が止まり、段は作業中・旗は下り、やり取りに 1 行", async () => {
+    const p = await me();
+    const a = await connect(p, "A");
+    const t = await ticketRun(p, a.id, "make", "asking");
+    expect((await del(a.id, as(p))).status).toBe(200);
+    expect((await job(t.job))["state_id"]).toBe("stopped");
+    const r = await one<Record<string, unknown>>("select * from action_runs where id = $1", [t.run]);
+    expect(r["status_id"]).toBe("stopped");
+    expect(String(r["error_summary"])).toContain(REASON);
+    const tk = await one<Record<string, unknown>>("select * from tickets where id = $1", [t.ticket]);
+    expect(tk["stage_id"]).toBe((await stageId("doing")).id);
+    expect(tk["delegated_to_clone"]).toBe(false);
+    expect((await systemLines(t.ticket)).filter((l) => l.includes(REASON))).toHaveLength(1);
+  });
+
   it("K362-API-009 外す PC が受け取った仕事の持ち主が、同じアカウントの別のワークスペースのメンバー：その仕事も止まる（受け取った PC で決める）", async () => {
     const p = await me();
     const p2 = await f.alsoIn(p, T2.tenantId, T2.rootScope);
@@ -305,7 +370,7 @@ describe("K-362 PC を外す：状態 × 入口 × 利用者の状態（口・�
     expect(await listIds(p)).toEqual([b.id]);
   });
 
-  it("K362-API-012 別のワークスペースでつないだ自分の PC を、今のワークスペースのログインから外す：200。どちらのワークスペースの一覧にも出ない", async () => {
+  it("K362-API-012 別のワークスペースでつないだ自分の PC を、今のワークスペースのログインから外す：200。どちらのワークスペースの一覧にも出ない。出来事は PC の持ち主の行（別のワークスペースのメンバー・その会社）に 1 つ", async () => {
     const p = await me();
     const p2 = await f.alsoIn(p, T2.tenantId, T2.rootScope);
     const pc = await connect(p2, "別の会社でつないだ PC");
@@ -313,6 +378,10 @@ describe("K-362 PC を外す：状態 × 入口 × 利用者の状態（口・�
     expect(r.status, await r.clone().text()).toBe(200);
     expect(await listIds(p)).not.toContain(pc.id);
     expect(await listIds(p2)).not.toContain(pc.id);
+    const ev = await removedEvents(pc.id);
+    expect(ev).toHaveLength(1);
+    expect(ev[0]!["member_id"]).toBe(p2.id);
+    expect(ev[0]!["tenant_id"]).toBe(T2.tenantId);
   });
 
   it("K362-API-013 同じ会社の他の人の PC・別の会社の人の PC を直に：どちらも 404・NOT_FOUND。外れず出来事も無い", async () => {
@@ -494,5 +563,36 @@ describe("K-362 PC を外す：状態 × 入口 × 利用者の状態（口・�
       expect(all).not.toContain(t);
       expect(all).not.toContain(sha(t));
     }
+  });
+  it("K362-API-026 2 重の守りの片方を壊す（D-128.166）：DB の関数 app.device_revoke を持ち主を確かめない版に一時置き換えても、口の app.device_owned だけで止まる。他の人の PC の id に DELETE すると 404・外れない・出来事 0", async () => {
+    const p = await me();
+    const q = await me(T1, "他の人");
+    const theirs = await connect(q);
+    const orig = (
+      await f.admin.query<{ def: string }>(
+        "select pg_get_functiondef('app.device_revoke(uuid, uuid)'::regprocedure) as def",
+      )
+    ).rows[0]!.def;
+    await f.admin.query(
+      `create or replace function app.device_revoke(p_member uuid, p_session uuid) returns jsonb
+       language plpgsql security definer set search_path = public, app, pg_temp as $$
+       declare s sessions%rowtype;
+       begin
+         update sessions set revoked_at = clock_timestamp(), revoke_reason_id = 'device_removed'
+          where id = p_session and kind_id = 'bridge' and revoked_at is null returning * into s;
+         if s.id is null then return null; end if;
+         perform app.record_security_event(s.tenant_id, 'device_removed', s.member_id, null, jsonb_build_object('device_id', s.id));
+         return jsonb_build_object('id', s.id, 'device_label', s.device_label, 'revoked_at', s.revoked_at, 'revoke_reason', '端末を外した');
+       end $$`,
+    );
+    try {
+      const r = await del(theirs.id, as(p));
+      expect(r.status).toBe(404);
+      expect((await json(r)).code).toBe("NOT_FOUND");
+    } finally {
+      await f.admin.query(orig);
+    }
+    expect((await sessionRow(theirs.id))["revoked_at"]).toBeNull();
+    expect(await removedEvents(theirs.id)).toHaveLength(0);
   });
 });

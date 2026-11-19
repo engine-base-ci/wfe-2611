@@ -4,7 +4,8 @@
 // 本番と同じ bootApi・本物の DB・本物の PC の印・本物の関門 C8（土台 credential-device.harness.ts・K-355 が持ち込む）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { generateKeyPairSync } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { MemoryVault, RateLimited } from "@kaname/secrets";
 import { E, msg, setupCredentialDevice, type Pc, type Sealed, type Who } from "./credential-device.harness.js";
 // 作り物の秘密の値は _fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
 import { K354_UNIQUE_PASSWORD, K355_KEY_VALUE, K355_PASSWORD } from "../../_fake/secrets.js";
@@ -133,16 +134,26 @@ describe("K-354 resolveCredential：取り出せるとき", () => {
   );
 
   it(
-    "K354-API-005 使える場所の合わせ方：下の階層（login.）・大文字・URL の形で送っても通る",
+    "K354-API-005 使える場所の合わせ方（名前の取り出しは new URL の hostname・口と Bridge で同じ関数）：下の階層（login.）・大文字・URL の形・末尾の点・全角・日本語の名前（punycode）で送っても通る",
     async () => {
-      const { w, p, id } = await setup("sub");
+      const w = await h.who("sub");
+      const id = await h.cred(w);
+      const jp = await h.cred(w, { destinations: ["例え.jp"] }); // 預ける口が xn--r8jz45g.jp に直して置く
+      const p = await h.pc(w);
       const job = await checkJob(w, p, id);
       for (const d of [
         "login.hacchu-navi.example",
         "HACCHU-NAVI.example",
         "https://Login.Hacchu-Navi.example/sign-in?x=1",
+        "hacchu-navi.example.",
+        "ｈａｃｃｈｕ－ｎａｖｉ．ｅｘａｍｐｌｅ",
       ]) {
         const r = await h.resolve(p, body(job, id, h.executorKey().pub, d));
+        expect(r.status, d).toBe(201);
+      }
+      const chat = await chatTaken(p, w.user.memberId, w.user.tenantId);
+      for (const d of ["例え.jp", "https://ログイン.例え.jp/", "xn--r8jz45g.jp"]) {
+        const r = await h.resolve(p, body(chat, jp, h.executorKey().pub, d));
         expect(r.status, d).toBe(201);
       }
     },
@@ -243,32 +254,47 @@ describe("K-354 resolveCredential：取り出せないとき", () => {
   );
 
   it(
-    "K354-API-010 使える場所の外（別のドメイン・名前の後ろに足した偽物）：403・E-CRED-015。持ち主に知らせ（credential.wrong_destination・行き先あり・値は無い）、証跡（理由 wrong_destination）",
+    "K354-API-010 使える場所の外（別のドメイン・名前の後ろに足した偽物・URL の @ の前に名前を置いた偽物・道や問い合わせや断片にだけ名前がある URL・*.example.com の名前そのもの）：403・E-CRED-015。持ち主に知らせ（credential.wrong_destination・取り出した名前あり・値は無い）は同じ情報・同じ場所なら 1 時間に 1 つにまとめる。証跡（理由 wrong_destination）は毎回。*.example.com の下の名前（login.example.com）は通る",
     async () => {
-      const { w, p, id } = await setup("wrong");
+      const w = await h.who("wrong");
+      const id = await h.cred(w);
+      const wild = await h.cred(w, { destinations: ["*.example.com"] });
+      const p = await h.pc(w);
       const job = await checkJob(w, p, id);
-      for (const d of ["evil.example", "hacchu-navi.example.evil.test"]) {
+      for (const d of [
+        "evil.example",
+        "hacchu-navi.example.evil.test",
+        "https://hacchu-navi.example@evil.test/",
+        "https://evil.test/hacchu-navi.example?u=hacchu-navi.example#hacchu-navi.example",
+        "evil.example", // 同じ場所をもう一度：知らせは増えない・証跡は増える
+      ]) {
         const r = await h.resolve(p, body(job, id, h.executorKey().pub, d));
         expect(r.status, d).toBe(403);
         const j = await h.json(r);
         expect(j["code"], d).toBe(E.wrongPlace);
         expect(String(j["message"] ?? ""), d).toBe(msg(E.wrongPlace));
       }
+      const chat = await chatTaken(p, w.user.memberId, w.user.tenantId);
+      const self = await h.resolve(p, body(chat, wild, h.executorKey().pub, "https://example.com/login"));
+      expect(self.status, "*.example.com に example.com 自身は当たらない").toBe(403);
+      expect((await h.json(self))["code"]).toBe(E.wrongPlace);
+      const sub = await h.resolve(p, body(chat, wild, h.executorKey().pub, "https://login.example.com/"));
+      expect(sub.status, "*.example.com の下の名前は通る").toBe(201);
       const n = (
         await h.admin.query(
-          "select payload::text as t from notifications where member_id = $1 and event_kind_id = 'credential.wrong_destination' order by created_at",
+          "select payload::text as t, payload->>'destination' as d from notifications where member_id = $1 and event_kind_id = 'credential.wrong_destination' order by created_at",
           [w.user.memberId],
         )
-      ).rows as { t: string }[];
-      expect(n).toHaveLength(2);
-      expect(n[0]!.t).toContain("evil.example");
+      ).rows as { t: string; d: string }[];
+      expect(n.map((x) => x.d)).toEqual(["evil.example", "hacchu-navi.example.evil.test", "evil.test", "example.com"]);
       expect(n.map((x) => x.t).join("")).not.toContain(PASSWORD);
+      expect(n.map((x) => x.t).join("")).not.toContain("?u=");
       expect(
         await h.count(
           "select count(*) as n from audit_events where action = 'credential.bridge_denied' and target_id = $1 and payload->>'reason' = 'wrong_destination'",
           [id],
         ),
-      ).toBe(2);
+      ).toBe(5);
       expect(await useCount(id)).toBe(0);
     },
     T,
@@ -408,6 +434,36 @@ describe("K-354 resolveCredential：取り出せないとき", () => {
           [w.user.memberId],
         ),
       ).toBe(0);
+    },
+    T,
+  );
+
+  it(
+    "K354-API-019 失敗 S2：預かり先に届かない → 502・E-SEC-001、預かり先の上限 → 503・E-SEC-003 と retry_after_sec 42。どちらも封を返さず、use_count はそのまま",
+    async () => {
+      const { w, p, id } = await setup("vault-down");
+      const job = await chatTaken(p, w.user.memberId, w.user.tenantId);
+      // 預かり先（開発の保管先 MemoryVault）の読みを 2 回だけ失敗させる（本番では Infisical に届かない・上限）
+      const spy = vi
+        .spyOn(MemoryVault.prototype, "get")
+        .mockRejectedValueOnce(new Error("預かり先に届かない"))
+        .mockRejectedValueOnce(new RateLimited(42));
+      try {
+        const r = await h.resolve(p, body(job, id, h.executorKey().pub));
+        expect(r.status, await r.clone().text()).toBe(502);
+        const j = await h.json(r);
+        expect(j["code"]).toBe("E-SEC-001");
+        expect(JSON.stringify(j)).not.toContain("ciphertext_for_executor");
+        const r2 = await h.resolve(p, body(job, id, h.executorKey().pub));
+        expect(r2.status, await r2.clone().text()).toBe(503);
+        const j2 = await h.json(r2);
+        expect(j2["code"]).toBe("E-SEC-003");
+        expect(j2["retry_after_sec"]).toBe(42);
+        expect(JSON.stringify(j2)).not.toContain("ciphertext_for_executor");
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await useCount(id)).toBe(0);
     },
     T,
   );

@@ -1,6 +1,9 @@
 // K-358 預けたログイン情報の前の道すじ（apps/api/src/auth/ext.ts の /api/auth-ext/vault/*・/bridge/credentials/*・/bridge/code）を消した。
 //   本番と同じ bootApi（土台 F1/login.harness.ts）。消した道は、ログインの有無に関わらず 404（道が無い）になる。
 //   画面の道具（apps/web/lib/auth/ext.ts）と Bridge（apps/bridge/src）にも前の道の字が残っていない。
+//   Bridge の loop.ts は前の道を頭（/api/auth-ext）なしの "/bridge/credentials/check-result" で呼んでいたので、引用符のすぐ後に
+//   /bridge/credentials/… が来る形も見る（契約の口 /api/v1/bridge/credentials/resolve・/v1/bridge/credentials/<id>/check-result は
+//   前に v1 が付くので当たらない）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -33,7 +36,7 @@ describe("K-358 前の道すじを消した", () => {
     }
   }, 60_000);
 
-  it("K358-API-002 画面の道具と Bridge に前の道の字が無い：apps/web/lib・apps/web/app・apps/web/features・apps/bridge/src のどのファイルにも /vault/credentials・auth-ext/bridge/credentials・/bridge/code が無い", () => {
+  it("K358-API-002 画面の道具と Bridge に前の道の字が無い：apps/web/lib・apps/web/app・apps/web/features・apps/bridge/src のどのファイルにも /vault/credentials・auth-ext/bridge/credentials・引用符で始まる /bridge/code・頭なしの /bridge/credentials/resolve と /bridge/credentials/check-result が無い", () => {
     const walk = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
         const p = join(dir, e.name);
@@ -45,7 +48,9 @@ describe("K-358 前の道すじを消した", () => {
     );
     expect(files.length).toBeGreaterThan(20);
     const hits = files.filter((f) =>
-      /\/vault\/credentials|auth-ext\/bridge\/credentials|["'`]\/bridge\/code["'`]/.test(readFileSync(f, "utf8")),
+      /\/vault\/credentials|auth-ext\/bridge\/credentials|["'`]\/bridge\/code["'`]|["'`]\/bridge\/credentials\/(resolve|check-result)["'`]/.test(
+        readFileSync(f, "utf8"),
+      ),
     );
     expect(hits.map((f) => f.replace(ROOT, ""))).toEqual([]);
   });

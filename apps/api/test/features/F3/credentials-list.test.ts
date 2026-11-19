@@ -332,7 +332,8 @@ describe("K-351 名前・説明・層の列（migration）", () => {
     ).rejects.toMatchObject({ code: "23514" });
   });
 
-  it("K351-API-013 同じ名前：ワークスペースで重なれば 23505。別の人の個人どうし・個人とワークスペース・消した物と同じ名前は入る。同じ人の個人で重なれば 23505", async () => {
+  // 失効しただけ（revoked_at あり・deleted_at なし）の物を名前の重なりから外す（代表の答え answer=449e72553c59）
+  it("K351-API-013 同じ名前：ワークスペースで重なれば 23505。別の人の個人どうし・個人とワークスペース・消した物・失効しただけの物と同じ名前は入る。同じ人の個人で重なれば 23505", async () => {
     const me = await freshPerson();
     const you = await freshPerson();
     await cred(boss, { name: "DUP_WS", layer: "workspace" });
@@ -343,7 +344,43 @@ describe("K-351 名前・説明・層の列（migration）", () => {
     await expect(cred(me, { name: "DUP_ME" })).rejects.toMatchObject({ code: "23505" });
     await cred(me, { name: "DUP_GONE", deleted: true });
     await expect(cred(me, { name: "DUP_GONE" })).resolves.toMatchObject({ id: expect.any(String) });
+    // 会社を止めたときの一括失効などで、失効しただけで消えていない物（一覧に出ず、上書きも 404）は名前をふさがない
+    await cred(me, { name: "DUP_REVOKED", revoked: true });
+    await expect(cred(me, { name: "DUP_REVOKED" })).resolves.toMatchObject({ id: expect.any(String) });
+    await cred(boss, { name: "DUP_WS_REVOKED", layer: "workspace", revoked: true });
+    await expect(cred(boss, { name: "DUP_WS_REVOKED", layer: "workspace" })).resolves.toMatchObject({ id: expect.any(String) });
     await cred(other, { name: "DUP_WS", layer: "workspace" }); // 別の会社なら同じ名前で入る
+  });
+
+  it("K351-API-020 上限：501 件ある人の一覧は 500 件で切り（名前の順の先頭 500 件）、ログに「一覧を 500 行で切った」が 1 行出る。ログに名前・値の参照は無い。500 件ちょうどの人はログに出ない", async () => {
+    await h.ready();
+    const many = await freshPerson();
+    const just = await freshPerson();
+    const fill = (p: Person, n: number, tag: string) =>
+      h.admin.query(
+        `insert into credentials (tenant_id, scope_id, owner_member_id, vault_ref, kind_id, two_factor_id, destinations, layer, name)
+         select $1, $2, $3, 'sec_k351_' || $4 || '_' || g, 'api_key', 'none', array['example.com'], 'personal', $4 || '_' || lpad(g::text, 4, '0')
+         from generate_series(1, $5) g`,
+        [p.tenantId, p.scopeId, p.id, tag, n],
+      );
+    await fill(many, 501, "MANY");
+    await fill(just, 500, "JUST");
+    let body: Record<string, unknown>[] = [];
+    const logs = await h.captureLogs(async () => {
+      body = (await list(many)).body;
+    });
+    expect(body).toHaveLength(500);
+    expect(body[0]!["name"]).toBe("MANY_0001");
+    expect(body[499]!["name"]).toBe("MANY_0500");
+    expect(logs.match(/一覧を 500 行で切った/g) ?? []).toHaveLength(1);
+    expect(logs).not.toContain("MANY_");
+    expect(logs).not.toContain("sec_k351_");
+    let justBody: Record<string, unknown>[] = [];
+    const quiet = await h.captureLogs(async () => {
+      justBody = (await list(just)).body;
+    });
+    expect(justBody).toHaveLength(500);
+    expect(quiet).not.toContain("一覧を 500 行で切った");
   });
 
   it("K351-API-014 行の守り（読む）：持ち主は自分の個人を読める。同じ会社のほかの人（管理者も）は他人の個人を 0 行。ワークスペースの物は誰でも読める", async () => {

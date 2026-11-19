@@ -211,7 +211,8 @@ describe("K-352 預ける口", () => {
     expect(await rowsOf(me)).toHaveLength(1);
   });
 
-  it("K352-API-007 同じ名前：同じ人の個人で重なれば 409・E-CRED-006 で金庫に置かない。個人とワークスペース・別の人の個人なら同じ名前で 201", async () => {
+  // 失効しただけ（消していない）の物は名前の重なりに数えない（代表の答え answer=449e72553c59）
+  it("K352-API-007 同じ名前：同じ人の個人で重なれば 409・E-CRED-006 で金庫に置かない。個人とワークスペース・別の人の個人・失効しただけの物となら同じ名前で 201", async () => {
     await h.ready();
     const me = await fresh({ admin: true });
     const you = await fresh();
@@ -226,9 +227,17 @@ describe("K-352 預ける口", () => {
     const ws = await post(me, keyBody({ name: "SAME_NAME", layer: "workspace" }));
     expect(ws.status).toBe(409);
     expect((await h.json(ws))["code"]).toBe("E-CRED-006");
+    // 会社を止めたときの一括失効などで失効しただけの物（一覧に出ず上書きも 404）は、同じ名前で預け直せる
+    const old = await post(me, keyBody({ name: "REVOKED_ONLY" }));
+    expect(old.status).toBe(201);
+    const oldId = ((await h.json(old)).data as { id: string }).id;
+    await h.admin.query("update credentials set revoked_at = now() where id = $1", [oldId]);
+    const again = await post(me, keyBody({ name: "REVOKED_ONLY" }));
+    expect(again.status, await again.clone().text()).toBe(201);
+    expect(((await h.json(again)).data as { id: string }).id).not.toBe(oldId);
   });
 
-  it("K352-API-008 使える場所の整え：URL の形・大文字・全角・道は落としてドメインに。重なりは 1 つに。頭の *. は残す。日本語のドメインは punycode", async () => {
+  it("K352-API-008 使える場所の整え：URL の形・大文字・全角・道・問い合わせ・断片・末尾の点は落として名前（new URL の hostname）に。URL の @ の前（userinfo）は名前に数えない。重なりは 1 つに。頭の *. は残す。日本語のドメインは punycode", async () => {
     await h.ready();
     const me = await fresh();
     const r = await post(
@@ -239,7 +248,10 @@ describe("K-352 預ける口", () => {
           "hacchu-navi.example",
           "*.Example.COM",
           "ｅｘａｍｐｌｅ．ｃｏｍ",
+          "example.com.",
           "例え.jp",
+          "https://hacchu-navi.example@evil.test/",
+          "https://a.example.net/https://evil.example/?next=evil.example#evil.example",
         ],
       }),
     );
@@ -249,10 +261,13 @@ describe("K-352 預ける口", () => {
       "*.example.com",
       "example.com",
       "xn--r8jz45g.jp",
+      "evil.test",
+      "a.example.net",
     ]);
   });
 
-  it("K352-API-009 使える場所の欠けと形違い：空の並び・無いは 422・E-CRED-003。点の無い名前・IP・空白入り・道だけ・21 個は 422・E-CRED-002。どれも何も置かない", async () => {
+  // 公開の接尾辞だけ（co.jp・*.co.jp・ne.jp）を断る（代表の答え answer=449e72553c59）
+  it("K352-API-009 使える場所の欠けと形違い：空の並び・無いは 422・E-CRED-003。点の無い名前・IP・空白入り・道だけ・21 個・公開の接尾辞だけ（co.jp・*.co.jp・ne.jp）は 422・E-CRED-002。どれも何も置かない", async () => {
     await h.ready();
     const me = await fresh();
     const puts = h.vault.puts.length;
@@ -260,7 +275,7 @@ describe("K-352 預ける口", () => {
     const noDest = Object.fromEntries(Object.entries(keyBody()).filter(([k]) => k !== "destinations"));
     await expect422(await post(me, noDest), "E-CRED-003", "destinations");
     const many = Array.from({ length: 21 }, (_, i) => `s${i}.example.com`);
-    for (const bad of [["localhost"], ["192.168.0.1"], ["exa mple.com"], ["https://"], many])
+    for (const bad of [["localhost"], ["192.168.0.1"], ["exa mple.com"], ["https://"], many, ["co.jp"], ["*.co.jp"], ["NE.JP"]])
       await expect422(await post(me, keyBody({ destinations: bad })), "E-CRED-002", "destinations");
     expect(h.vault.puts.length).toBe(puts);
     expect(await rowsOf(me)).toHaveLength(0);

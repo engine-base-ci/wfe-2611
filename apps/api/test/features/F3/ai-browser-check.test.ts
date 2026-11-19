@@ -336,4 +336,86 @@ describe("K-365 入力・操作の揺れ・守り・失敗", () => {
     expect(text).not.toContain(BROWSER_CHECK_PROMPT);
     expect(text).not.toContain(d.device_token);
   });
+
+  it("K365-API-019 PC を外したら：その PC 宛ての queued は cancelled。running とほかの仕事は前のまま。deleted_at の道でも同じ", async () => {
+    const p = await newPerson();
+    const a = await live(p, "PC A");
+    const b = await live(p, "PC B");
+    const c = await live(p, "PC C");
+    const jobA = String((await json(await check(p.auth, a.device_id))).data!["job_id"]);
+    const jobB = String((await json(await check(p.auth, b.device_id))).data!["job_id"]);
+    const jobC = String((await json(await check(p.auth, c.device_id))).data!["job_id"]);
+    await f.admin.query("update bridge_jobs set state_id = 'running' where id = $1", [jobB]);
+    const free = (
+      await f.admin.query<{ id: string }>(
+        `insert into bridge_jobs (tenant_id, member_id, state_id, prompt, created_by)
+         values ($1, $2, 'queued', '宛先の無い仕事', $2) returning id`,
+        [p.tenantId, p.id],
+      )
+    ).rows[0]!.id;
+    await f.admin.query("update sessions set revoked_at = now() where id = any($1::uuid[])", [
+      [a.device_id, b.device_id],
+    ]);
+    await f.admin.query("update sessions set deleted_at = now() where id = $1", [c.device_id]);
+    const state = async (id: string) =>
+      (
+        await f.admin.query<{ s: string; fin: Date | null }>(
+          "select state_id as s, finished_at as fin from bridge_jobs where id = $1",
+          [id],
+        )
+      ).rows[0]!;
+    const sa = await state(jobA);
+    expect(sa.s).toBe("cancelled");
+    expect(sa.fin).not.toBeNull();
+    const sc = await state(jobC);
+    expect(sc.s).toBe("cancelled");
+    expect(sc.fin).not.toBeNull();
+    expect((await state(jobB)).s).toBe("running");
+    expect((await state(free)).s).toBe("queued");
+  });
+
+  it("K365-API-020 queued のまま 80 秒前なら同じ仕事・100 秒前なら古い仕事を cancelled にして新しい仕事（queued は 1 つ）", async () => {
+    const p = await newPerson();
+    const d = await live(p);
+    const first = String((await json(await check(p.auth, d.device_id))).data!["job_id"]);
+    await f.admin.query("update bridge_jobs set created_at = now() - interval '80 seconds' where id = $1", [first]);
+    const near = await check(p.auth, d.device_id);
+    expect(near.status, await near.clone().text()).toBe(201);
+    expect((await json(near)).data!["job_id"]).toBe(first);
+    await f.admin.query("update bridge_jobs set created_at = now() - interval '100 seconds' where id = $1", [first]);
+    const far = await check(p.auth, d.device_id);
+    expect(far.status, await far.clone().text()).toBe(201);
+    const next = String((await json(far)).data!["job_id"]);
+    expect(next).not.toBe(first);
+    const jobs = await jobsFor(d.device_id);
+    expect(jobs.find((x) => x["id"] === first)?.["state_id"]).toBe("cancelled");
+    expect(jobs.filter((x) => x["state_id"] === "queued").map((x) => x["id"])).toEqual([next]);
+  });
+
+  it("K365-API-021 S2 の失敗：取り下げの trigger が落ちたら外す取引ごと戻る（PC は外れず・仕事は queued のまま）", async () => {
+    const p = await newPerson();
+    const d = await live(p);
+    const job = String((await json(await check(p.auth, d.device_id))).data!["job_id"]);
+    const def = (
+      await f.admin.query<{ d: string }>(
+        "select pg_get_functiondef('app.bridge_jobs_cancel_for_gone_device()'::regprocedure) as d",
+      )
+    ).rows[0]!.d;
+    try {
+      await f.admin.query(`create or replace function app.bridge_jobs_cancel_for_gone_device()
+        returns trigger language plpgsql security definer set search_path = public, app, pg_temp as $$
+        begin raise exception 'K365-API-021 の試験の失敗'; end $$`);
+      await expect(f.admin.query("update sessions set revoked_at = now() where id = $1", [d.device_id])).rejects.toThrow(
+        /K365-API-021/,
+      );
+    } finally {
+      await f.admin.query(def);
+    }
+    const s = (
+      await f.admin.query<{ r: Date | null }>("select revoked_at as r from sessions where id = $1", [d.device_id])
+    ).rows[0]!;
+    expect(s.r).toBeNull();
+    const j = (await f.admin.query<{ s: string }>("select state_id as s from bridge_jobs where id = $1", [job])).rows[0]!;
+    expect(j.s).toBe("queued");
+  });
 });

@@ -20,7 +20,10 @@
 //         → 金庫の物を失効させる（失敗しても 200・行はもう使えない・ログに参照と「後片付け」）
 //     他人の個人・別の会社・消した物・無い id → 404／ワークスペースの物で edit が無い → 403・E-CRED-007
 //     証跡 credential.delete
+//   中身を替える上書きは、前の値で動いている確かめの仕事（queued・running・asking）を、行を替える取引の中で cancelled にしてから新しい仕事を積む
+//   失効しただけ（revoked_at あり・消していない）の物は、上書きも消すも 404（一覧に出ない物・代表の答え answer=449e72553c59）
 import { beforeAll, describe, expect, it } from "vitest";
+import { RateLimited } from "@kaname/secrets";
 import { setupCredentials, type Person } from "./credentials.harness.js";
 // 作り物の秘密の値は _fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
 import {
@@ -258,17 +261,21 @@ describe("K-353 上書きの口", () => {
     expect(ok.status, await ok.clone().text()).toBe(200);
   });
 
-  it("K353-API-010 見えない物：他人の個人（管理者でも）・別の会社の物・消した物・無い id は 404 で、行も金庫も変わらない", async () => {
+  // 失効しただけの物（一覧に出ない）も 404（代表の答え answer=449e72553c59）
+  it("K353-API-010 見えない物：他人の個人（管理者でも）・別の会社の物・消した物・失効しただけの物・無い id は 404 で、行も金庫も変わらない", async () => {
     await h.ready();
     const me = await fresh();
     const c = await make(me, { kind: "key" });
     const gone = await make(me, { kind: "key" });
     await h.admin.query("update credentials set deleted_at = now() where id = $1", [gone.id]);
+    const revoked = await make(me, { kind: "key" });
+    await h.admin.query("update credentials set revoked_at = now() where id = $1", [revoked.id]);
     const puts = h.vault.puts.length;
     for (const [who, id] of [
       [boss, c.id],
       [other, c.id],
       [me, gone.id],
+      [me, revoked.id],
       [me, "00000000-0000-4000-8000-000000000000"],
     ] as const) {
       const r = await patch(who, id, { value: NEW_VALUE });
@@ -287,7 +294,7 @@ describe("K-353 上書きの口", () => {
     expect((await h.row(c.id))!["description"]).toBeNull();
   });
 
-  it("K353-API-012 手順 1 の失敗：新しい中身を金庫に置けないと 502・E-SEC-001。行は前の参照のままで、前の物は生きている", async () => {
+  it("K353-API-012 手順 1 の失敗：新しい中身を金庫に置けないと 502・E-SEC-001、上限なら 503・E-SEC-003 と retry_after_sec。どちらも行は前の参照のままで、前の物は生きている", async () => {
     await h.ready();
     const me = await fresh();
     const c = await make(me, { kind: "key" });
@@ -296,6 +303,12 @@ describe("K-353 上書きの口", () => {
       const r = await patch(me, c.id, { value: NEW_VALUE });
       expect(r.status).toBe(502);
       expect((await h.json(r))["code"]).toBe("E-SEC-001");
+      h.vault.failPut = new RateLimited(42);
+      const r2 = await patch(me, c.id, { value: NEW_VALUE });
+      expect(r2.status).toBe(503);
+      const j = await h.json(r2);
+      expect(j["code"]).toBe("E-SEC-003");
+      expect(j["retry_after_sec"]).toBe(42);
     } finally {
       h.vault.failPut = null;
     }
@@ -424,6 +437,40 @@ describe("K-353 上書きの口", () => {
 });
 
 describe("K-353 消す口", () => {
+  it("K353-API-028 中身を替える上書きは、前の値で動いている確かめの仕事（queued・asking）を cancelled（finished_at あり）にしてから新しい仕事を 1 つ積む（state pending）。終わった仕事（done）は変えない。中身を替えない上書き（説明だけ）は仕事を止めない", async () => {
+    await h.ready();
+    const me = await fresh();
+    await h.bridgeOn(me);
+    const c = await make(me); // 預けた直後の確かめの仕事が 1 つ（queued）
+    await h.admin.query(
+      `insert into bridge_jobs (tenant_id, scope_id, member_id, prompt, created_by, browser, kind, credential_id, state_id)
+       values ($1, $2, $3, '', $3, 'dedicated', 'login_check', $4, 'done')`,
+      [me.tenantId, me.scopeId, me.id, c.id],
+    );
+    // 説明だけの上書きでは、前の確かめは止まらない
+    expect((await patch(me, c.id, { description: "説明だけ" })).status).toBe(200);
+    const kept = await jobs(c.id);
+    expect(kept.filter((j) => j.state_id === "queued")).toHaveLength(1);
+    // 前の仕事を asking にしておく（コードを待っている途中）
+    await h.admin.query(
+      "update bridge_jobs set state_id = 'asking' where credential_id = $1 and kind = 'login_check' and state_id = 'queued'",
+      [c.id],
+    );
+    const r = await patch(me, c.id, { login: "new@example.com", password: NEW_PW });
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect((((await h.json(r)).data as Record<string, unknown>)["login_check"] as Record<string, unknown>)["state"]).toBe(
+      "pending",
+    );
+    const after = (
+      await h.admin.query<{ state_id: string; finished_at: Date | null }>(
+        "select state_id, finished_at from bridge_jobs where credential_id = $1 and kind = 'login_check' order by created_at",
+        [c.id],
+      )
+    ).rows;
+    expect(after.map((x) => x.state_id).sort()).toEqual(["cancelled", "done", "queued"]);
+    expect(after.find((x) => x.state_id === "cancelled")!.finished_at).not.toBeNull();
+  });
+
   it("K353-API-018 自分の個人を消す：200 { id }。一覧から消え、行に deleted_at と revoked_at・金庫の物は失効・証跡 credential.delete", async () => {
     await h.ready();
     const me = await fresh();
@@ -472,21 +519,26 @@ describe("K-353 消す口", () => {
     expect((await del(admin2, c.id)).status).toBe(200);
   });
 
-  it("K353-API-021 見えない物：他人の個人（管理者でも）・別の会社・消した物・無い id は 404 で、行も金庫も変わらない", async () => {
+  // 失効しただけの物（一覧に出ない）も 404（代表の答え answer=449e72553c59）
+  it("K353-API-021 見えない物：他人の個人（管理者でも）・別の会社・消した物・失効しただけの物・無い id は 404 で、行も金庫も変わらない", async () => {
     await h.ready();
     const me = await fresh();
     const c = await make(me, { kind: "key" });
     const gone = await make(me, { kind: "key" });
     expect((await del(me, gone.id)).status).toBe(200);
+    const revoked = await make(me, { kind: "key" });
+    await h.admin.query("update credentials set revoked_at = now() where id = $1", [revoked.id]);
     for (const [who, id] of [
       [boss, c.id],
       [other, c.id],
       [me, gone.id],
+      [me, revoked.id],
       [me, "00000000-0000-4000-8000-000000000000"],
     ] as const)
       expect((await del(who, id)).status, `${who.id} ${id}`).toBe(404);
     expect((await h.row(c.id))!["deleted_at"]).toBeNull();
     expect(await h.vault.live(c.ref)).toBe(true);
+    expect((await h.row(revoked.id))!["deleted_at"]).toBeNull();
   });
 
   it("K353-API-022 消した後に同じ名前で預け直せる（201）", async () => {

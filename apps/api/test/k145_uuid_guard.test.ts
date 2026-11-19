@@ -184,7 +184,7 @@ describe("K-145 画面の口（ログインの要る前の道すじ）の id は
 });
 
 describe("K-145 PC の口（x-bridge-session）の id も同じ部品で確かめる", () => {
-  it("K145-API-004 ask・answer・partial・steers・answer2・code・check-result の job_id、entries の conversation_id・job_id、attachment の job_id・attachment_id、credentials/resolve の job_id・credential_id が形違いなら 422・その欄。出来事・証跡は増えない（形違いの id と印の順は K145-API-018）", async () => {
+  it("K145-API-004 ask・answer・partial・steers・answer2 の job_id、entries の conversation_id・job_id、attachment の job_id・attachment_id が形違いなら 422・その欄。出来事・証跡は増えない（形違いの id と印の順は K145-API-018）", async () => {
     const r = await ready();
     const job = await newJob(r, "running");
     const events = await eventsOf(job.job_id);

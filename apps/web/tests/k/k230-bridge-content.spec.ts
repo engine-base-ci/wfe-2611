@@ -4,7 +4,7 @@
 //   前からの試験との約束（K-138 が持つ m2-bridge-ticket.spec.ts・staging の steps.ts と、K-220 が持つ connect-pc.spec.ts を壊さない）：
 //     本文の h1 はキャンバスどおり「PC と使った量」（K-220）・小窓の題「PC をつなぐ」も h1（小窓が開くと後ろは読み上げの木から外れるので、h1 は読み上げで 1 つ）・
 //     接続コードの data-testid="pairing-code" の innerText は 6 字のまま・「つながっています」で始まる role=status・region「切れています」・
-//     「Bridge を起こす」「新しいコード」「この PC の Bridge につなぐ」「このアカウントに切り替える」「戻る」「前の設定の画面」を残す。
+//     「Bridge を起こす」「新しいコード」「この PC の Bridge につなぐ」「このアカウントに切り替える」「戻る」を残す（「前の設定の画面」は K-367 で前の画面と一緒に消す）。
 //   口（API）とこの PC の中だけの口（127.0.0.1:38617）は網の手前で差し替える（本人の Bridge に届かせない）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readdirSync, readFileSync } from "node:fs";
@@ -524,7 +524,7 @@ interface Group {
 const CFG = JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: Group[] };
 const MINE = ["bridge-code", "bridge-connected", "bridge-installed"];
 
-test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・bridge-installed が enrolled・持ち主 K-230・bridge-code の足のボタンの組は両側とも「あとで」・描き足した 7 つの操作（新しいコード・Bridge を起こす・前の設定の画面 ×3・戻る・このアカウントに切り替える）の対が在る・前の設定の画面は縦の位置を比べない・戻るは ?from= つきで開く・鍵が在る", () => {
+test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・bridge-installed が enrolled・持ち主 K-230・bridge-code の足のボタンの組は両側とも「あとで」・描き足した 4 つの操作（新しいコード・Bridge を起こす・戻る・このアカウントに切り替える）の対が在る・戻るは ?from= つきで開く・鍵が在る", () => {
   for (const id of MINE) {
     const g = CFG.groups.find((x) => x.id === id);
     expect(g, id).toBeTruthy();
@@ -552,15 +552,13 @@ test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・br
     expect(pair!.canvas, `${name} の絵の側`).toBe(sel);
     expect(pair!.app, `${name} の画面の側`).toBe(sel);
   }
-  // K-257 が描き足した残りの 5 つ（前の設定の画面は 3 枚とも本文の最後・戻るは MePC の頭・切り替えるは MePCInstalled のつなぐの隣）
+  // K-257 が描き足した残りの 2 つ（戻るは MePC の頭・切り替えるは MePCInstalled のつなぐの隣）。
+  //   K-367：前の画面を消したので「前の設定の画面」の 3 つの対（[data-act="legacy"]）は見ない（fidelity.json から消すのは K-367 の作る段。
+  //   この版は K-363 と K-367 が carry で運ぶので、対が在っても無くても通る形にした）
   const byId = (id: string) => CFG.groups.find((x) => x.id === id)!;
-  const LEGACY = ["font-size", "font-weight", "color", "x"];
   const BACK = ["font-size", "font-weight", "color", "x", "y"];
   const PRIMARY = ["height", "background-color", "color", "font-size", "font-weight", "border-radius", "x", "y"];
   const more: [Group, string, string, string, string[]][] = [
-    [code, "前の設定の画面", '[data-act="legacy"]', "band-title", LEGACY],
-    [byId("bridge-connected"), "前の設定の画面", '[data-act="legacy"]', "band-title", LEGACY],
-    [byId("bridge-installed"), "前の設定の画面", '[data-act="legacy"]', "band-title", LEGACY],
     [byId("bridge-connected"), "戻る", '[data-act="back"]', "band-title", BACK],
     [byId("bridge-installed"), "このアカウントに切り替える", '[data-act="switch-account"]', "primary", PRIMARY],
   ];
@@ -571,8 +569,6 @@ test("K230-UI-018 突き合わせの設定：bridge-code・bridge-connected・br
     expect(pair!.app, `${g.id} の ${name} の画面の側`).toBe(sel);
     expect(pair!.role, `${g.id} の ${name} の役`).toBe(role);
     for (const prop of props) expect(pair!.props, `${g.id} の ${name} は ${prop} を比べる`).toContain(prop);
-    // 前の設定の画面は本文の最後の文の中で、上の中身の高さで縦の位置が変わるので y を比べない
-    if (name === "前の設定の画面") expect(pair!.props, `${g.id} の ${name}`).not.toContain("y");
   }
   // 戻るはほかの画面から開いたときだけ出るので、bridge-connected は ?from= つき（一覧から来た形）で開く
   expect(byId("bridge-connected").app).toBe("/setup/bridge?from=%2Ftickets");

@@ -3,7 +3,7 @@
 // 本番と同じ bootApi・本物の DB・本物の PC の印（土台 credential-device.harness.ts）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { describe, expect, it } from "vitest";
-import { E, msg, setupCredentialDevice, type Pc, type Who } from "./credential-device.harness.js";
+import { E, PROTOCOL, msg, setupCredentialDevice, type Pc, type Who } from "./credential-device.harness.js";
 
 const h = setupCredentialDevice("k355");
 const T = 60_000;
@@ -56,6 +56,89 @@ describe("K-355 checkCredentialLogin（もう一度確かめる）", () => {
       });
       expect((await h.credRow(id))["login_check_state"]).toBe("pending");
       expect(r.headers.get("cache-control") ?? "").toContain("no-store");
+    },
+    T,
+  );
+
+  it(
+    "K355-API-027 使える場所の 1 つ目が *. で始まる：開く先は *. で始まらない 1 つ目（https://login.example.org/）。全部が *. なら 1 つ目から *. を外した名前（https://example.com/）。開く先に * の字は入らない",
+    async () => {
+      const w = await h.who("wild");
+      const mixed = await h.cred(w, { destinations: ["*.example.com", "login.example.org"] });
+      const onlyWild = await h.cred(w, { destinations: ["*.example.com", "*.example.net"] });
+      await h.pc(w);
+      const prompts: string[] = [];
+      for (const id of [mixed, onlyWild]) {
+        const r = await h.check(w, id);
+        expect(r.status, await r.clone().text()).toBe(201);
+        prompts.push(String((await h.jobRow(String((await h.json(r)).data!["job_id"])))["prompt"]));
+      }
+      expect(prompts).toEqual(["https://login.example.org/", "https://example.com/"]);
+      for (const p of prompts) expect(p).not.toContain("*");
+    },
+    T,
+  );
+
+  it(
+    "K355-API-028 PC が初めて生きている知らせを送ったとき：まだ確かめていない（行が no_bridge）自分のログイン情報に確かめの仕事を 1 つずつ積み、行は pending。2 回目の知らせでは積まない。API キー・ほかの人の物・消した物には積まない",
+    async () => {
+      const w = await h.who("first");
+      const other = await h.who("first-other");
+      const login = await h.cred(w);
+      const key = await h.cred(w, { kind: "key" });
+      const gone = await h.cred(w);
+      const theirs = await h.cred(other);
+      await h.admin.query("update credentials set deleted_at = now() where id = $1", [gone]);
+      expect((await h.credRow(login))["login_check_state"]).toBe("no_bridge");
+      const p = await h.pc(w); // つないだだけ（まだ生きている知らせは無い）では積まない
+      const jobsOf = (id: string) =>
+        h.count("select count(*) as n from bridge_jobs where credential_id = $1 and kind = 'login_check'", [id]);
+      expect(await jobsOf(login)).toBe(0);
+      const beat = () =>
+        h.req("POST", "/api/v1/bridge/heartbeat", { health: [], protocol: PROTOCOL, version: "1.4.0" }, { headers: p.headers });
+      const b1 = await beat();
+      expect(b1.status, await b1.clone().text()).toBeLessThan(300);
+      expect(await jobsOf(login)).toBe(1);
+      expect((await h.credRow(login))["login_check_state"]).toBe("pending");
+      const b2 = await beat();
+      expect(b2.status, await b2.clone().text()).toBeLessThan(300);
+      expect(await jobsOf(login)).toBe(1);
+      expect(await jobsOf(key)).toBe(0);
+      expect(await jobsOf(gone)).toBe(0);
+      expect(await jobsOf(theirs)).toBe(0);
+      expect((await h.credRow(theirs))["login_check_state"]).toBe("no_bridge");
+    },
+    T,
+  );
+
+  it(
+    "K355-API-029 S4 の失敗（最初の知らせで積む所が断られる）：生きている知らせは 2xx のまま通り、PC は生きている扱いになる。仕事は 0・行は no_bridge のまま（画面の「もう一度確かめる」で積める）",
+    async () => {
+      const w = await h.who("first-fail");
+      const id = await h.cred(w);
+      const p = await h.pc(w);
+      const fn = `k355_block_${id.replace(/-/g, "")}`;
+      await h.admin.query(
+        `create or replace function public.${fn}() returns trigger language plpgsql as $$ begin if new.credential_id = '${id}' then raise exception 'k355 block'; end if; return new; end $$`,
+      );
+      await h.admin.query(`create trigger ${fn} before insert on bridge_jobs for each row execute function public.${fn}()`);
+      try {
+        const b = await h.req(
+          "POST",
+          "/api/v1/bridge/heartbeat",
+          { health: [], protocol: PROTOCOL, version: "1.4.0" },
+          { headers: p.headers },
+        );
+        expect(b.status, await b.clone().text()).toBeLessThan(300);
+      } finally {
+        await h.admin.query(`drop trigger if exists ${fn} on bridge_jobs`);
+        await h.admin.query(`drop function if exists public.${fn}()`);
+      }
+      expect(
+        await h.count("select count(*) as n from sessions where id = $1 and alive_at is not null", [p.sessionId]),
+      ).toBe(1);
+      expect(await h.count("select count(*) as n from bridge_jobs where credential_id = $1", [id])).toBe(0);
+      expect((await h.credRow(id))["login_check_state"]).toBe("no_bridge");
     },
     T,
   );

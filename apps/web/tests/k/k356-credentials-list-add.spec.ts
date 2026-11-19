@@ -234,6 +234,7 @@ test("K356-UI-025 行の操作はモックどおり出す（キャンバスに�
 test("K356-UI-027 幅 320〜1440（一覧）：横溢れ 0・h1 の 1 文字目が画面の中・タブが溢れない（小窓の幅は K372-UI-019）", async ({
   page,
 }) => {
+  test.setTimeout(180_000); // 幅 5 つ × 開き直しと person() を 1 本で流す（台が混んでも既定 60 秒で落ちない）
   const u = await person();
   await loginAs(page, u.token);
   await mockApi(page, [...LIST, P1]);

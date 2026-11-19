@@ -18,9 +18,6 @@ import { approveHooks } from "../../../src/hooks/approve-complete.js"; // K-185�
 import { delegateHooks } from "../../../src/hooks/delegate.js";
 import { setupTaskHooks } from "../../../src/hooks/setup-tasks.js"; // K-250：はじめにやることの口も同じ土台で叩く
 import { passkeysHooks } from "../../../src/hooks/passkeys.js"; // K-309：パスキーの名前を変える・外すの口も同じ土台で叩く
-import { credentialsHooks } from "../../../src/hooks/credentials.js"; // K-353：預けたログイン情報の口も同じ土台で叩く
-import { MemoryVault, SecretsGateway } from "@kaname/secrets"; // K-353
-import { createRepository } from "@kaname/db/repository"; // K-353
 import type { Auth } from "@kaname/auth"; // K-309
 import { ticketHooks } from "../../../src/hooks/tickets.js";
 import { makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
@@ -151,19 +148,10 @@ beforeAll(async () => {
   const noAuthSession = { api: { getSession: async () => null } } as unknown as Auth;
   Object.assign(f.hooks, passkeysHooks({ auth: noAuthSession, appPool: f.pool, authPool: f.pool }));
   // K-309 ここまで
-  // K-353 ここから：預けたログイン情報の口（K-351〜K-355）も足す（作った口の uuid の行 K144-API-065〜069 を叩くため）。
-  //   正しい uuid は無い行なので 404 の道を回る（秘密の関門は本物の形・保管はメモリ。値を預けない）
-  const credRepo = await createRepository(f.pool);
-  Object.assign(
-    f.hooks,
-    credentialsHooks({
-      appPool: f.pool,
-      repo: credRepo,
-      secrets: new SecretsGateway(credRepo, new MemoryVault(), Buffer.alloc(32, 9)),
-      env: "test",
-    }),
-  );
-  // K-353 ここまで
+  // 段 4 の預けたログイン情報の口は、葉ごとの hooks のファイルの register（K-326）を葉ごとの 1 行が自分の分だけ足す。最初の要求の前に 1 回だけ読む // K-353
+  //   正しい uuid は無い行なので 404 の道を回る（秘密の関門は本物の形・保管はメモリ。値を預けない）。K-355 の行は K-353 の行を当てにしない // K-353
+  (await import("../F3/credentials.harness.js")).addCredentialLeafHooks(f, "credentials-edit"); // K-353（上書き・消す：K144-API-065・066）
+  (await import("../F3/credentials.harness.js")).addCredentialLeafHooks(f, "credentials-check"); // K-355（確かめ 3 本：K144-API-067〜069）
   f.limits["createTicket"] = 10_000;
   f.limits["saveMyTicketDraft"] = 10_000;
   f.limits["createPairingCode"] = 10_000;
@@ -670,6 +658,48 @@ describe("K-144 ⑬ 類 C（回 6）：入口がセッションを解けない�
     expect(reached, "振る舞い（hooks）に届いた").toBe(0);
   });
 });
+
+// K-362 ここから
+describe("K-144 ㉖ 付けるまで進めない（K-321）：段 4 で作った口も、印（mfaPending）の立ったセッションは入口で 403・MFA_REQUIRED で止まり、振る舞いに届かない", () => {
+  it("K144-API-072 revokeMyDevice（PC を外す・DELETE /bridge/devices/:id）：印の立ったセッション（取り直し済み）は 403・MFA_REQUIRED。外す振る舞い（hooks）に届かず、外れた PC の行は増えない。契約で mfaOpen でなく、並びに 403 がある", async () => {
+    const d = def("revokeMyDevice");
+    expect(d.mfaOpen).toBe(false);
+    expect(d.errors).toContain(403);
+    let reached = 0;
+    const app = createApp({
+      version: "test",
+      repo: {} as never, // 入口で止まるので、表には届かない
+      resolve: (async () => ({
+        ctx: { tenantId: writer.tenantId, userId: writer.id, role: "member", stepUpAt: new Date() },
+        sessionId: "",
+        authUserId: "",
+        termsPending: false,
+        mfaPending: true,
+      })) as never,
+      contract: {
+        hooks: {
+          revokeMyDevice: {
+            before: async () => {
+              reached++;
+              return { status: 418, body: {} };
+            },
+          },
+        },
+      },
+    });
+    const revoked = () => count("select count(*) as n from sessions where kind_id = 'bridge' and revoked_at is not null");
+    const before = await revoked();
+    const r = await app.request(`http://localhost/api/v1/bridge/devices/${randomUUID()}`, {
+      method: "DELETE",
+      headers: { "content-type": "application/json", authorization: "Bearer k144-mfa", "x-forwarded-for": nextIp() },
+    });
+    expect(r.status).toBe(403);
+    expect(((await r.json()) as { code?: string }).code).toBe("MFA_REQUIRED");
+    expect(reached, "振る舞い（hooks）に届いた").toBe(0);
+    expect(await revoked()).toBe(before);
+  });
+});
+// K-362 ここまで
 
 // 類 E（回 9・Q5 回 8 追加-1）：口が「無い」ことで 422 にする欄（必須の欄）。契約の入力の形の required とちょうど同じ
 //   （scripts/ci/contract_shape_test.py の K144-SHAPE-020 が、この表と契約の required と口の読み取りの表 REQUIRED_INPUTS を 1 対 1 で見る）。

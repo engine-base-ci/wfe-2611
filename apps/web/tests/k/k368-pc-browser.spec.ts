@@ -207,7 +207,7 @@ const alert = (page: Page, text: string, name = MAC) => row(page, name).getByRol
 
 // ---------------------------------------------------------------- 選ぶ欄（口 updateMyDevice・K-364）
 
-test("K368-UI-002 つないだばかりの PC の行：本文の補足の下に選ぶ欄（題「AI が使うブラウザ」・ラジオ 3 つ・自分の Chrome に「（既定）」）。一覧の browser に印が付き、行ごとに別の組。口 PATCH は 0 回", async ({
+test("K368-UI-002 つないだばかりの PC の行：本文の補足の下に選ぶ欄（題「AI が使うブラウザ」・ラジオ 3 つ・自分の Chrome に「（既定）」）。一覧の browser に印が付き、行ごとに別の組。自己診断の Chrome の行が無い（health が空）chrome の行に一手は無い。口 PATCH は 0 回", async ({
   page,
 }) => {
   const m = await mockApi(page, [dev(D1, MAC), dev(D2, "会社の Windows", { browser: "off" })]);
@@ -227,6 +227,8 @@ test("K368-UI-002 つないだばかりの PC の行：本文の補足の下に�
     return !!d && !!f && (d.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   });
   expect(after, "選ぶ欄は補足の行の後").toBe(true);
+  await expect(fix(page), "Chrome の行が無い（health が空）ときは一手を出さない").toHaveCount(0);
+  await expect(fix(page, "会社の Windows")).toHaveCount(0);
   expect(m.patches).toEqual([]);
 });
 

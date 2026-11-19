@@ -506,6 +506,7 @@ test("K372-UI-018 手順 S4 の失敗：段を通す口（/api/auth-ext/setup-st
 test("K372-UI-019 幅 320〜1440（預ける小窓）：「預ける」が押せる（K-356 の灰色を外す）・小窓が画面の中で「本人確認して保存」が見える・横溢れ 0（元 K356-UI-027 の小窓の分）", async ({
   page,
 }) => {
+  test.setTimeout(180_000); // 幅 5 つ × 開き直しと person() を 1 本で流す（台が混んでも既定 60 秒で落ちない）
   const u = await person();
   await loginAs(page, u.token);
   await mockApi(page, [...LIST, P1]);
@@ -524,4 +525,93 @@ test("K372-UI-019 幅 320〜1440（預ける小窓）：「預ける」が押せ
     await addDialog(page).getByRole("button", { name: "やめる" }).click();
     await expect(addDialog(page)).toHaveCount(0);
   }
+});
+
+// ---------------------------------------------------------------- 取り直しの後の送り直しが失敗したとき（K-352 の順：422 → 403 E-CRED-007 → 403 STEP_UP_REQUIRED → 409）
+const AFTER_STEP_UP: {
+  label: string;
+  reply: Mock["once"]["create"];
+  see: (page: Page) => Promise<void>;
+}[] = [
+  {
+    label: "409 E-CRED-006（同じ名前）",
+    reply: err(409, "E-CRED-006", "同じ名前のものがもう預けてあります。別の名前にするか、前のものを上書きしてください"),
+    see: async (page) => {
+      const d = addDialog(page);
+      await expect(d.locator(".k-field", { has: page.getByLabel("名前", { exact: true }) })).toContainText(
+        "同じ名前のものがもう預けてあります",
+      );
+    },
+  },
+  {
+    label: "422（欄ごとの文）",
+    reply: fieldErr({ destinations: "使える場所を 1 つ以上入れてください" }),
+    see: async (page) => {
+      const d = addDialog(page);
+      await expect(d.locator(".k-field", { has: page.getByLabel("使える場所", { exact: true }) })).toContainText(
+        "使える場所を 1 つ以上入れてください",
+      );
+    },
+  },
+  {
+    label: "503（調子が悪い）",
+    reply: err(503, "SERVICE_UNAVAILABLE", "いま Kaname の調子が悪くなっています。少し待ってから、もう一度押してください"),
+    see: async (page) => {
+      await expect(addDialog(page).locator('[role="alert"]')).toHaveText(/いま Kaname の調子が悪くなっています/);
+    },
+  },
+  {
+    label: "401（ログインが切れた）",
+    reply: err(401, "UNAUTHENTICATED"),
+    see: async (page) => {
+      await expect(addDialog(page).locator('[role="alert"]')).toHaveText(new RegExp(msg("E-PAGE-005")));
+      await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+    },
+  },
+];
+
+for (const c of AFTER_STEP_UP) {
+  test(`K372-UI-020 取り直しが通った後の送り直しが ${c.label}：取り直しの小窓が閉じ、預ける小窓に戻ってその文を出す。入れた値（名前・パスワード）は残り、もう一度押せる。預けるは 2 回・取り直しは 1 回`, async ({
+    page,
+  }) => {
+    const u = await person();
+    await loginAs(page, u.token);
+    const m = await mockApi(page, LIST, { needStepUp: true });
+    await openList(page);
+    await openAdd(page);
+    await fillLogin(page);
+    await save(page).click();
+    await expect(checkDialog(page)).toBeVisible();
+    await checkDialog(page).getByLabel("パスワード", { exact: true }).fill(STEP_PW);
+    m.once.create = c.reply;
+    await checkDialog(page).getByRole("button", { name: "確かめる", exact: true }).click();
+    await expect(checkDialog(page)).toHaveCount(0);
+    await expect(addDialog(page)).toBeVisible();
+    await c.see(page);
+    await expect(addDialog(page).getByLabel("名前", { exact: true })).toHaveValue("HACCHU_NAVI_LOGIN");
+    await expect(addDialog(page).getByLabel("パスワード", { exact: true })).toHaveValue(FAKE_PW);
+    await expect(save(page)).toBeEnabled();
+    expect(m.creates).toHaveLength(2);
+    expect(m.creates[1]).toEqual(m.creates[0]);
+    expect(m.stepUps).toHaveLength(1);
+  });
+}
+
+test("K372-UI-021 1 回目の 403 が E-CRED-007（ワークスペースに書けない・見るだけの役）：取り直しを開かず（getMySecurity も呼ばない）、預ける小窓の中に赤の知らせ（口の文）。預けるは 1 回・値は残る", async ({
+  page,
+}) => {
+  const u = await person();
+  await loginAs(page, u.token);
+  const deny = "ワークスペースに預けたものを変えられるのは管理者だけです。自分だけのものとして預けてください";
+  const m = await mockApi(page, LIST, { once: { create: err(403, "E-CRED-007", deny) } });
+  await openList(page);
+  await openAdd(page);
+  await fillLogin(page);
+  await save(page).click();
+  await expect(addDialog(page).locator('[role="alert"]')).toHaveText(new RegExp(deny));
+  await expect(checkDialog(page)).toHaveCount(0);
+  await expect(addDialog(page).getByLabel("名前", { exact: true })).toHaveValue("HACCHU_NAVI_LOGIN");
+  expect(m.creates).toHaveLength(1);
+  expect(m.securityReads).toBe(0);
+  expect(m.stepUps).toHaveLength(0);
 });

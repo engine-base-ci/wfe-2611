@@ -387,6 +387,8 @@ test("K350-SH-002 幅 375（外枠の見本・探せる）：虫眼鏡を押す�
   await expect(bar.locator(".k-bell")).toBeHidden();
   const [b, f] = await Promise.all([bar.boundingBox(), bar.getByRole("search").boundingBox()]);
   expect(f!.width, "探す欄は帯の幅の 8 割以上").toBeGreaterThan(b!.width * 0.8);
+  const fontPx = await box.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(fontPx, "探す欄の字は 16px 以上（iPhone の Safari が焦点で画面を拡大しない）").toBeGreaterThanOrEqual(16);
   await box.fill("請求");
   await box.press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "「請求」を探す" })).toBeVisible();
