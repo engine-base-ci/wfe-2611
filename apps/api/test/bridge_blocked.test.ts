@@ -112,7 +112,7 @@ async function ready() {
   const B = { "x-bridge-session": bp.token };
   const member = (await admin.query("select member_id from sessions where id = $1", [bp.sid])).rows[0]
     .member_id as string;
-  return { H, B, member };
+  return { H, B, member, sid: bp.sid };
 }
 
 describe("禁止の宛先を Bridge に渡す・止めた記録（D-107）", () => {
