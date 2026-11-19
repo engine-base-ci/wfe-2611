@@ -4,7 +4,7 @@
 //   認証アプリは鍵から Bridge が 6 桁を作って入れる（頼まない）／SMS は画面でコードを入れる（Bridge だけに渡る）／一度通したら次は聞かれない／スマホのアプリで承認。
 //   選ぶ欄の形（認証アプリのときだけ鍵の欄）は K372-UI-004、返事が無いときに止まるのは K354-BRG-008・K355-API-019・K357-UI-012 が受ける（ここでは通さない）。
 //   名前の頭は 11_tickets/K-370.md の行 ID、続けて正本の行 ID（op_gate.py が読む）。本人の Bridge は使わない。固定の待ちは使わない。
-//   CI の画面の組は tests/screens を流さず、本物の Bridge の組み立て（apps/bridge/dist）も無いので、この 4 本は作る段で手元の実ブラウザで流して記録を残す（チケットの「人が確かめる」の行）。
+//   流すのは CI の画面の組の専用の段 G73（Bridge を組み立てた後・scripts/ci/web_run.py gate 73・K-379）。e2e:k の一覧（G48）には入れない（Bridge の組み立てが要る）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
 import { admin, signupViaApi } from "../_lib/api";
@@ -13,6 +13,7 @@ import {
   SMS_CODE,
   TOTP_KEY,
   aimAtFake,
+  cleanUp,
   deposit,
   dev,
   fakeUrl,
@@ -24,7 +25,7 @@ import {
 
 // 1 本の試験で本物の Chrome のログインを 1〜3 回通す（1 回 10〜20 秒）
 test.setTimeout(300_000);
-test.afterEach(() => stopBridges());
+test.afterEach(() => cleanUp());
 
 const codeDialog = (page: Page, name: string) => page.getByRole("dialog", { name: `${name} のコードを入れる` });
 /** 行の札が「コードが要る」になるまで待ち（画面は 3 秒ごとに読み直す・K357-UI-004）、「コードを入れる」で小窓を開く */

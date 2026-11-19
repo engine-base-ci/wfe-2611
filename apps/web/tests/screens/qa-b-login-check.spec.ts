@@ -3,8 +3,8 @@
 //   → 本物の Bridge の輪（apps/bridge/dist・取り出しと結果の知らせは契約の口・K-354）→ 本物の Chrome → 的のログイン画面（/dev/fake-login）で通す。
 //   的に向ける所（使える場所と仕事の開く先の直置き）は共通の道具 credential-e2e.ts の aimAtFake の注のとおり。
 //   名前の頭は 11_tickets/K-370.md の行 ID、続けて正本の行 ID（op_gate.py が読む）。本人の Bridge は使わない。固定の待ちは使わない。
-//   CI の画面の組は tests/screens を流さず、本物の Bridge の組み立て（apps/bridge/dist）も無いので、この 4 本は作る段で手元の実ブラウザで流して記録を残す
-//   （チケットの「人が確かめる」の行）。ファイルを読むだけの 2 行（K370-SRC-001・K370-DOC-001）は CI が流す apps/web/tests/k/k370-credential-e2e-docs.spec.ts に在る。
+//   流すのは CI の画面の組の専用の段 G73（Bridge を組み立てた後・scripts/ci/web_run.py gate 73・K-379）。e2e:k の一覧（G48）には入れない（Bridge の組み立てが要る）。
+//   ファイルを読むだけの 2 行（K370-SRC-001・K370-DOC-001）は G48 が流す apps/web/tests/k/k370-credential-e2e-docs.spec.ts に在る。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,18 +17,18 @@ import { K370_WRONG_PASSWORD } from "../../test/_fake/secrets";
 import {
   PASSWORD,
   aimAtFake,
+  cleanUp,
   deposit,
   fakeUrl,
   jobsOf,
   openFresh,
   runBridge,
   settled,
-  stopBridges,
 } from "./credential-e2e";
 
 // 1 本の試験で本物の Chrome のログインを 1〜2 回通す（1 回 10〜20 秒）
 test.setTimeout(240_000);
-test.afterEach(() => stopBridges());
+test.afterEach(() => cleanUp());
 
 function filesContain(dir: string, needle: string): string[] {
   const hits: string[] = [];

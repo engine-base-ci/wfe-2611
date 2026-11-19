@@ -3,9 +3,12 @@
 //   的は 127.0.0.1 の開発用の画面なので、預ける口は使える場所に通さない（IP は E-CRED-002・K352-API-009）。そこで、画面で「本物の名前」で預けた後、
 //   Bridge の輪を回す前に、その行の使える場所と確かめの仕事の開く先だけを行の直置きで的に向ける（aimAtFake）。値・金庫・取り出し・結果の知らせは本物のまま。
 //   本人の Bridge は使わない（試験の輪は tmp の kaname-bridge）。固定の待ちは使わない（行の札と DB の状態を待つ）。
+//   流すのは CI の画面の組の専用の段 G73（Bridge を組み立てた後・scripts/ci/web_run.py gate 73・K-379）。
+//   セッションの見張り（端末が変わると閉じる・K-20）とぶつからない形にしてある：ブラウザのログインの印を Node から使わない（下の nodeLogin の注）。
+//   Bridge の印（x-bridge-session）で口を叩くのは Bridge の輪だけ（試験の側から直には叩かない）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, type Page } from "@playwright/test";
-import { admin, loginAs, setupDone, signupViaApi } from "../_lib/api";
+import { expect, test, type Page } from "@playwright/test";
+import { PW, admin, api, loginAs, setupDone, signupViaApi } from "../_lib/api";
 import { startAgentBridge, type AgentBridge } from "../_lib/agent-bridge";
 import { PATH, SEC, addDialog, choose, openAdd, row, save } from "../k/credentials-mock";
 // 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
@@ -79,11 +82,41 @@ export async function aimAtFake(credentialId: string, url: string): Promise<stri
   return jobs[0]!.id;
 }
 
-/** この人の PC で本物の Bridge の輪を回し始める（積まれた確かめの仕事を取る） */
+/** Node から口を叩くための、この人の別のログイン。ブラウザのログインの印（u.token）は Node から使わない。
+ *  セッションの見張り（app.session_check・K-20）は、セッションごとに最初に来た要求の端末（User-Agent から読むブラウザの種類と OS）を覚え、
+ *  同じ印が違う端末から来たら「端末が変わった」でそのセッションを閉じる。ブラウザが使っている印を Node（名乗りが違う）から 1 回でも使うと、
+ *  画面のセッションが閉じて画面の口が 401 になる（2026-11-19 の CI のお試しで本線の版が落ちた訳）。
+ *  別のログイン＝別のセッションで、そちらは Node だけが使うので、どちらも閉じない（同じ人が別の端末からもログインしているのと同じ形） */
+async function nodeLogin(u: User): Promise<string> {
+  const r = await api<{ data?: { token?: string | null } }>("/api/v1/auth/sign-in", { email: u.email, password: PW });
+  const token = r.json.data?.token;
+  if (r.status !== 201 || !token) throw new Error(`Node 用のログインができない（sign-in ${r.status}）`);
+  return token;
+}
+
+/** この人の PC で本物の Bridge の輪を回し始める（積まれた確かめの仕事を取る）。
+ *  接続コード（この PC を登録するコード）は Node 用のログインで出す（startAgentBridge が Node から本人の印で口を叩くため）。Bridge の印で口を叩くのは輪だけ */
 export async function runBridge(u: User): Promise<AgentBridge> {
-  const b = await startAgentBridge(u.token, {});
+  const b = await startAgentBridge(await nodeLogin(u), {});
   bridges.push(b);
   return b;
+}
+
+/** 試験の後片付け：輪を止め、落ちた試験なら手がかりを CI の記録に出す（口の記録 api.log に Bridge の行は出ない）。
+ *  出すのは、この 15 分の確かめの仕事（login_check）とセッションの状態だけ（種類・結果・端末・閉じた訳。値は出さない） */
+export async function cleanUp(): Promise<void> {
+  stopBridges();
+  const info = test.info();
+  if (info.status === info.expectedStatus) return;
+  const jobs = await admin(
+    "select kind, state_id, result, browser from bridge_jobs where kind = 'login_check' and created_at > now() - interval '15 minutes' order by created_at",
+  );
+  const sessions = await admin(
+    "select kind_id, device, revoke_reason_id from sessions where issued_at > now() - interval '15 minutes' order by issued_at",
+  );
+  console.log(
+    `[K-370] 落ちた試験の手がかり\n  仕事：${JSON.stringify(jobs)}\n  セッション：${JSON.stringify(sessions)}`,
+  );
 }
 
 /** 画面の行（名前で引く）の札が、確かめの途中（確かめている）から抜けるまで待ち、DB の結果を返す（本物の Chrome で 1 回入るので 90 秒まで） */
