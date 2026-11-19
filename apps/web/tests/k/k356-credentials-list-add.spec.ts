@@ -48,7 +48,7 @@ const BODY_PROD: Record<string, { items: Item[]; o?: Partial<Mock>; tab?: "自�
 };
 for (const [id, c] of Object.entries(BODY_PROD)) {
   for (const w of MATCH_WIDTHS) {
-    test(`K356-UI-001 ${id} 幅 ${w}：外枠の中の本文（見出し・知らせ・タブ・カード・行の名前・中身の位置と字の大きさ・札・注）の値がモックと同じ（行の操作のボタンの薄さは K-357 まで、「預ける」の薄さは K-372 まで灰色なので比べない）`, async ({
+    test(`K356-UI-001 ${id} 幅 ${w}：外枠の中の本文（見出し・知らせ・タブ・カード・行の名前・中身の位置と字の大きさと字・札・注）の値がモックと同じ（行の操作のボタンの薄さは K-357 まで、「預ける」の薄さは K-372 まで灰色なので比べない）`, async ({
       browser,
     }) => {
       const u = await person();
@@ -99,7 +99,7 @@ test("K356-UI-003 開く：外枠・パンくず「自分の設定 › 預けた
   expect(m.securityReads).toBe(0);
 });
 
-test("K356-UI-004 行の中身：名前・説明・使える場所・使われ方（これまでに N 回 ・ 最後 MM/DD／今日／まだ使っていない）・札・補足（コードを待っている（あと N 分）・M/D HH:MM に確かめた・あと N 日で期限）。使うもの（やり方・取引先）は表に元の値が無いので出さない", async ({
+test("K356-UI-004 行の中身：名前・説明・使える場所・使われ方（これまでに N 回 ・ 最後 MM/DD／今日／まだ使っていない）・札・補足（コードを待っている（あと N 分）・M/D HH:MM に確かめた・あと N 日で期限）。使うもの（やり方・取引先）・この 1 か月の回数・チケット番号は出さない（代表の答え answer=e34268dbfbac）", async ({
   page,
 }) => {
   const u = await person();
@@ -116,31 +116,37 @@ test("K356-UI-004 行の中身：名前・説明・使える場所・使われ�
     "これまでに 22 回 ・ 最後 今日 ・ SMS のコードを待っている（あと 8 分）",
   );
   await expect(pill("HACCHU_NAVI_LOGIN")).toHaveText("コードが要る");
-  await expect(detail("FREEE_API_KEY")).toContainText("これまでに 3 回 ・ 最後 10/29 ・ あと 9 日で期限");
+  await expect(detail("FREEE_API_KEY")).toContainText("これまでに 3 回 ・ 最後 10/29 ・ あと 1 日で期限");
   await expect(pill("FREEE_API_KEY")).toHaveText("期限が近い");
   await expect(detail("SEIKO_PORTAL")).toContainText("これまでに 1 回 ・ 最後 11/01 ・ 11/18 10:20 に確かめた");
   await expect(pill("SEIKO_PORTAL")).toHaveText("パスワードが違う");
   await expect(page.locator(SEC)).not.toContainText("やり方「");
+  await expect(page.locator(SEC)).not.toContainText("この 1 か月");
   // 値・参照の番号は画面のどこにも出さない
   await expect(page.locator(SEC)).not.toContainText("vault");
   await expect(page.locator(SEC)).not.toContainText("sec_");
 });
 
-test("K356-UI-005 札の決め方：確かめが使える（か鍵）で、期限まで 14 日（その日を含む）なら「期限が近い」・15 日なら「使える」。期限が過ぎていれば「期限が近い」と「期限が過ぎています」。確かめが使えるでなければ確かめの札が先", async ({
+test("K356-UI-005 札の決め方（代表の答え answer=e34268dbfbac）：確かめが使える（か鍵）で、期限の 1 日前と当日は「期限が近い」（「あと 1 日で期限」「今日で期限」）・2 日前までは「使える」（期限の補足は出さない）。期限が過ぎていれば「期限が近い」と「期限が過ぎています」。確かめが使えるでなければ確かめの札が先", async ({
   page,
 }) => {
   const u = await person();
   await loginAs(page, u.token);
+  // 今日は日本の 11/18（NOW）
   await mockApi(page, [
-    { ...C3, id: "e14", name: "IN_14_DAYS", expires_on: "2026-12-02" },
-    { ...C3, id: "e15", name: "IN_15_DAYS", expires_on: "2026-12-03" },
+    { ...C3, id: "e1", name: "DUE_TOMORROW", expires_on: "2026-11-19" },
+    { ...C3, id: "e0", name: "DUE_TODAY", expires_on: "2026-11-18" },
+    { ...C3, id: "e2", name: "DUE_IN_2_DAYS", expires_on: "2026-11-20" },
     { ...C3, id: "ep", name: "PAST_DUE", expires_on: "2026-11-10" },
-    { ...C4, id: "eb", name: "BAD_AND_SOON", expires_on: "2026-11-20" },
+    { ...C4, id: "eb", name: "BAD_AND_SOON", expires_on: "2026-11-19" },
   ]);
   await openList(page);
-  await expect(row(page, "IN_14_DAYS").locator(".k-set-pill")).toHaveText("期限が近い");
-  await expect(row(page, "IN_14_DAYS").locator(".k-set-detail")).toContainText("あと 14 日で期限");
-  await expect(row(page, "IN_15_DAYS").locator(".k-set-pill")).toHaveText("使える");
+  await expect(row(page, "DUE_TOMORROW").locator(".k-set-pill")).toHaveText("期限が近い");
+  await expect(row(page, "DUE_TOMORROW").locator(".k-set-detail")).toContainText("あと 1 日で期限");
+  await expect(row(page, "DUE_TODAY").locator(".k-set-pill")).toHaveText("期限が近い");
+  await expect(row(page, "DUE_TODAY").locator(".k-set-detail")).toContainText("今日で期限");
+  await expect(row(page, "DUE_IN_2_DAYS").locator(".k-set-pill")).toHaveText("使える");
+  await expect(row(page, "DUE_IN_2_DAYS").locator(".k-set-detail")).not.toContainText("期限");
   await expect(row(page, "PAST_DUE").locator(".k-set-pill")).toHaveText("期限が近い");
   await expect(row(page, "PAST_DUE").locator(".k-set-detail")).toContainText("期限が過ぎています");
   await expect(row(page, "BAD_AND_SOON").locator(".k-set-pill")).toHaveText("パスワードが違う");

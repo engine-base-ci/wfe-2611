@@ -16,7 +16,7 @@ export const PATH = "/settings/credentials";
 export const SEC = 'section[aria-labelledby="credentials-title"]';
 export const ME_SUB = '[aria-label="自分の設定の中"]';
 export const WIDTHS = [320, 375, 768, 1024, 1440] as const;
-/** 日本の 11/18 12:00（モックの「今日」「あと 9 日」「あと 8 分」に合わせる） */
+/** 日本の 11/18 12:00（モックの「今日」「あと 1 日」「あと 8 分」に合わせる） */
 export const NOW = "2026-11-18T03:00:00Z";
 export const WS_NAME = "株式会社ENGINE BASE";
 export const ME_NAME = "高本 聖斗";
@@ -75,7 +75,7 @@ export const lc = (state: CheckState | null, o: Partial<Item["login_check"]> = {
   ...o,
 });
 export const T0 = "2026-09-01T00:00:00Z";
-/** モック cred-list の 4 行と同じ名前・説明・使える場所・札（使われ方は表に在る値＝これまでの回数と最後の時刻） */
+/** モック cred-list の 4 行と同じ名前・説明・使える場所・札・使われ方（これまでの回数と最後の時刻・代表の答え answer=e34268dbfbac） */
 export const C1: Item = {
   id: "c1",
   name: "GMAIL_WORK",
@@ -112,7 +112,8 @@ export const C3: Item = {
   kind: "key",
   two_factor: null,
   destinations: ["api.freee.co.jp"],
-  expires_on: "2026-11-27",
+  // 期限が近いは期限の 1 日前から（代表の答え answer=e34268dbfbac）。11/18 から見て 11/19 は「あと 1 日で期限」
+  expires_on: "2026-11-19",
   use_count: 3,
   last_used_at: "2026-10-29T05:00:00Z",
   login_check: lc(null),
@@ -328,8 +329,8 @@ export const BODY_PAIRS: FidelityPair[] = [
   pair("cred-card-head", `${SEC} .k-set-card-head`, ["x", "y", ...TXT]),
   pair("cred-row", `${SEC} .k-set-row`, [...BOX, "padding-top", "padding-left"]),
   pair("cred-name", `${SEC} .k-set-name`, ["x", "y", ...TXT]),
-  // 行の中身の字は比べない：モックの見本の字（使うもの・この 1 か月の回数・チケット番号）は表に元の値が無い（代表に聞く ③）。字の形は K356-UI-004 が見る
-  pair("cred-detail", `${SEC} .k-set-detail`, ["x", "y", "font-size", "color"]),
+  // 行の中身の字も比べる：モックの見本の字を表に在る値（これまでの回数・最後の日）にそろえた（代表の答え answer=e34268dbfbac）
+  pair("cred-detail", `${SEC} .k-set-detail`, ["x", "y", ...TXT]),
   pair("cred-pill", `${SEC} .k-set-pill`, [...BOX, "font-size", "color", "texts"]),
   pair("cred-btn", `${SEC} .k-set-btn`, [...BOX, "font-size", "color", "opacity", "texts"]),
   pair("cred-set-note", `${SEC} .k-set-note`, ["x", "y", "font-size", "color", "texts"]),

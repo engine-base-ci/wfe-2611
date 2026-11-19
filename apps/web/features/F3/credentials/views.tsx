@@ -3,6 +3,8 @@
 //   キャンバス MeSecrets・MeSecretAdd・MeSecretEdit（04_design/canvas_gen/me.py）。代表の答え answer=ac0813ee7c21：
 //   ① 扱うのは秘密だけ（ログイン情報と API キー）② 預ける先はワークスペースと個人（同じ名前なら個人が勝つ）
 //   ③ 預けた後に PC が 1 回ログインして確かめる（結果を行に・コードを入れる所）④ 見本のチケットは入れない
+//   代表の答え answer=e34268dbfbac：上書きでログイン情報を替えるときは ID とパスワードを両方入れ直す（上書きの小窓に「新しいログイン ID」）・
+//   使われ方は「これまでに N 回 ・ 最後 MM/DD」だけ（使うもの・この 1 か月の回数・チケット番号は出さない）
 //   段 1・段 2 の部品（components/k・setting-parts・auth-parts・F1/security の本人確認の取り直し）だけで組み、新しい見た目を書かない
 import type { ReactNode } from "react";
 import { KeyRound } from "lucide-react";
@@ -33,9 +35,7 @@ export interface CredentialItem {
   kind: "login" | "key";
   /** 使える場所（宛先のドメイン） */
   destinations: readonly string[];
-  /** 使うもの（やり方・取引先など） */
-  usedBy: string | null;
-  /** 使われ方（この 1 か月の回数・最後に使った日とチケット） */
+  /** 使われ方（「これまでに N 回 ・ 最後 MM/DD」・今日なら「最後 今日」・使っていなければ「まだ使っていない」） */
   usage: string;
   state: CheckState;
   /** 状態の補足（期限の日・止まった理由 など） */
@@ -110,7 +110,6 @@ function List({ p }: { p: CredentialsBodyProps }) {
               {it.description ?? (it.kind === "login" ? "ログイン情報" : "API キー・値")}
               {it.destinations.length ? <> ・ 使える場所：{it.destinations.join("・")}</> : null}
               <br />
-              {it.usedBy ? <>{it.usedBy} ・ </> : null}
               {it.usage}
               {it.note ? <> ・ {it.note}</> : null}
             </>
@@ -234,7 +233,7 @@ export function AddCredentialDialog({
   );
 }
 
-/** 上書き（小窓）：新しい値・使える場所・期限・なぜ上書きするか */
+/** 上書き（小窓）：新しい値（ログイン情報は新しいログイン ID と新しいパスワードの両方）・使える場所・期限・なぜ上書きするか */
 export function EditCredentialDialog({
   open,
   item,
@@ -259,10 +258,21 @@ export function EditCredentialDialog({
         </>
       }
     >
-      <PasswordField label={item.kind === "login" ? "新しいパスワード" : "新しい値"} name="value" />
+      {item.kind === "login" ? (
+        <>
+          <TextField label="新しいログイン ID" name="login" hint="パスワードだけを替えるときも、ID とパスワードを両方入れる" />
+          <PasswordField label="新しいパスワード" name="password" />
+        </>
+      ) : (
+        <PasswordField label="新しい値" name="value" />
+      )}
       <TextField label="使える場所" name="destinations" defaultValue={item.destinations.join(", ")} />
       <TextField label="期限（任意）" name="expires_at" defaultValue="2027/11/10" />
-      <TextField label="なぜ上書きするか（任意・記録に残る）" name="reason" defaultValue="会計ソフトで作り直したため" />
+      <TextField
+        label="なぜ上書きするか（任意・記録に残る）"
+        name="reason"
+        defaultValue={item.kind === "login" ? "サービスの側でパスワードを変えたため" : "会計ソフトで作り直したため"}
+      />
       <NoteBox>このあと実行される分から新しい値を使います。上書きしたら、PC がもう一度ログインして確かめます</NoteBox>
     </Dialog>
   );

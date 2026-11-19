@@ -1,6 +1,8 @@
 "use client";
 // 段 4（F3 使い始めの準備の残り：預けたログイン情報）の下絵のモック（部品先行・枝 c/段4）。本番と同じ部品（features/F3/credentials/views.tsx・components/k）を、決めた値で並べる。
 //   1 つの id ＝ 1 つの状態。代表の答え answer=ac0813ee7c21（秘密だけ・ワークスペースと個人・ログインの確かめを入れる）
+//   answer=e34268dbfbac：使われ方は「これまでに N 回 ・ 最後 MM/DD」だけ・期限が近いは期限の 1 日前から・上書き（ログイン情報）は ID とパスワードを両方入れ直す
+//   見本の値は画面の試験の口の答え（apps/web/tests/k/credentials-mock.ts の C1〜C4・P1・今日は 11/18 12:00）から値の直し方で出る字にそろえる
 import type { ReactNode } from "react";
 import { Shell, MeSub, Toaster } from "@/components/k";
 import {
@@ -25,8 +27,7 @@ const ITEMS: CredentialItem[] = [
     description: "会社の Gmail（送信用）",
     kind: "login",
     destinations: ["mail.google.com", "smtp.gmail.com"],
-    usedBy: "やり方「請求書を作って送る」ほか 2",
-    usage: "この 1 か月で 18 回 ・ 最後 11/01 EG-128",
+    usage: "これまでに 18 回 ・ 最後 11/01",
     state: "ok",
   },
   {
@@ -35,8 +36,7 @@ const ITEMS: CredentialItem[] = [
     description: "発注ナビのログイン",
     kind: "login",
     destinations: ["hacchu-navi.example"],
-    usedBy: "やり方「求人の応募文」",
-    usage: "この 1 か月で 22 回 ・ 最後 今日 EG-127",
+    usage: "これまでに 22 回 ・ 最後 今日",
     state: "needs_code",
     note: "SMS のコードを待っている（あと 8 分）",
   },
@@ -46,10 +46,9 @@ const ITEMS: CredentialItem[] = [
     description: "会計ソフトの API キー",
     kind: "key",
     destinations: ["api.freee.co.jp"],
-    usedBy: "やり方「経費の申請」",
-    usage: "この 1 か月で 3 回 ・ 最後 10/29",
+    usage: "これまでに 3 回 ・ 最後 10/29",
     state: "expiring",
-    note: "あと 9 日で期限",
+    note: "あと 1 日で期限",
   },
   {
     id: "c4",
@@ -57,8 +56,7 @@ const ITEMS: CredentialItem[] = [
     description: "セイコー様の請求書システム（見るだけ）",
     kind: "login",
     destinations: ["portal.seiko.example"],
-    usedBy: "取引先：セイコー",
-    usage: "この 1 か月で 1 回 ・ 最後 11/01",
+    usage: "これまでに 1 回 ・ 最後 11/01",
     state: "bad_password",
     note: "11/18 10:20 に確かめた",
   },
@@ -82,7 +80,7 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "cred-add-key", screen: "credentials", label: "預ける：API キー・値" },
   { id: "cred-add-error", screen: "credentials", label: "預ける：名前の形が違う・同じ名前がある" },
   { id: "cred-stepup", screen: "credentials", label: "預ける前の本人確認の取り直し" },
-  { id: "cred-edit", screen: "credentials", label: "上書き" },
+  { id: "cred-edit", screen: "credentials", label: "上書き（ログイン情報：ID とパスワードを両方入れ直す）" },
   { id: "cred-remove", screen: "credentials", label: "消す" },
   { id: "cred-code", screen: "credentials", label: "確かめの途中：SMS のコードを入れる" },
 ];
@@ -127,7 +125,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
     case "cred-empty":
       return <Page theme={theme} items={[]} />;
     case "cred-personal":
-      return <Page theme={theme} tab="personal" items={[{ ...ITEMS[0]!, id: "p1", name: "MY_NOTE_LOGIN", description: "自分のメモアプリ", usedBy: null, usage: "まだ使っていない" }]} />;
+      return <Page theme={theme} tab="personal" items={[{ ...ITEMS[0]!, id: "p1", name: "MY_NOTE_LOGIN", description: "自分のメモアプリ", usage: "まだ使っていない" }]} />;
     case "cred-failed":
       return <Page theme={theme} failed />;
     case "cred-checking":
@@ -157,7 +155,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
     case "cred-stepup":
       return <Page theme={theme} dialog={<StepUpDialog open reason="ログイン情報を預ける前に、本人か確かめます" withCode={false} />} />;
     case "cred-edit":
-      return <Page theme={theme} dialog={<EditCredentialDialog open item={ITEMS[2]!} />} />;
+      return <Page theme={theme} dialog={<EditCredentialDialog open item={ITEMS[3]!} />} />;
     case "cred-remove":
       return <Page theme={theme} dialog={<RemoveCredentialConfirm open name="SEIKO_PORTAL" onOpenChange={() => undefined} />} />;
     case "cred-code":

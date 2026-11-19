@@ -105,7 +105,8 @@ const C3: Item = {
   kind: "key",
   two_factor: null,
   destinations: ["api.freee.co.jp"],
-  expires_on: "2026-11-27",
+  // 期限が近いは期限の 1 日前から（代表の答え answer=e34268dbfbac）。11/18 から見て 11/19 は期限が近い（モックの札と同じ）
+  expires_on: "2026-11-19",
   use_count: 3,
   last_used_at: "2026-10-29T05:00:00Z",
   login_check: lc(null),
@@ -298,8 +299,8 @@ const BODY_PAIRS: FidelityPair[] = [
   pair("cred-card-head", `${SEC} .k-set-card-head`, ["x", "y", ...TXT]),
   pair("cred-row", `${SEC} .k-set-row`, [...BOX, "padding-top", "padding-left"]),
   pair("cred-name", `${SEC} .k-set-name`, ["x", "y", ...TXT]),
-  // 行の中身の字は比べない（モックの見本の字は表に元の値が無い・K-356 の決め）。札・ボタンの字は比べる
-  pair("cred-detail", `${SEC} .k-set-detail`, ["x", "y", "font-size", "color"]),
+  // 行の中身の字も比べる（モックの見本の字を表に在る値にそろえた・代表の答え answer=e34268dbfbac）。札・ボタンの字も比べる
+  pair("cred-detail", `${SEC} .k-set-detail`, ["x", "y", ...TXT]),
   pair("cred-pill", `${SEC} .k-set-pill`, [...BOX, "font-size", "color", "texts"]),
   pair("cred-btn", `${SEC} .k-set-btn`, [...BOX, "font-size", "color", "opacity", "texts"]),
   pair("me-sub", ME_SUB, ["width", "x", "y"]),
@@ -326,7 +327,7 @@ const BODY_PROD: Record<string, Item[]> = {
 };
 for (const [id, items] of Object.entries(BODY_PROD)) {
   for (const w of MATCH_WIDTHS) {
-    test(`K357-UI-001 ${id} 幅 ${w}：本文（行の名前・中身の位置と字の大きさ・札・行の操作のボタン（薄さも））の値がモックと同じ`, async ({
+    test(`K357-UI-001 ${id} 幅 ${w}：本文（行の名前・中身の位置と字の大きさと字・札・行の操作のボタン（薄さも））の値がモックと同じ`, async ({
       browser,
     }) => {
       const u = await person();
@@ -349,7 +350,7 @@ for (const [id, items] of Object.entries(BODY_PROD)) {
 }
 
 const DIALOG_PROD: Record<string, (p: Page) => Promise<void>> = {
-  "cred-edit": (p) => rowBtn(p, "FREEE_API_KEY", "上書き").click(),
+  "cred-edit": (p) => rowBtn(p, "SEIKO_PORTAL", "上書き").click(),
   "cred-remove": (p) => rowBtn(p, "SEIKO_PORTAL", "消す").click(),
   "cred-code": (p) => rowBtn(p, "HACCHU_NAVI_LOGIN", "コードを入れる").click(),
 };
@@ -550,14 +551,14 @@ test("K357-UI-012 「あとで」：何も送らず閉じる。コードを待�
   await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-pill")).toHaveText("止まった");
 });
 
-test("K357-UI-013 上書き（API キー）：小窓に今の使える場所と期限（2026/11/27）が入っている・理由は空・ログイン ID の欄は無い。新しい値と理由で「本人確認して上書き」→ PATCH /api/v1/credentials/c3 が 1 回・体は決めた形 → 閉じて読み直す。値の字は頁に残らない", async ({
+test("K357-UI-013 上書き（API キー）：小窓に今の使える場所と期限（2026/11/19）が入っている・理由は空・ログイン ID の欄は無い。新しい値と理由で「本人確認して上書き」→ PATCH /api/v1/credentials/c3 が 1 回・体は決めた形 → 閉じて読み直す。値の字は頁に残らない", async ({
   page,
 }) => {
   const m = await ready(page, LIST);
   await rowBtn(page, "FREEE_API_KEY", "上書き").click();
   const d = editDialog(page, "FREEE_API_KEY");
   await expect(d.getByLabel("使える場所")).toHaveValue("api.freee.co.jp");
-  await expect(d.getByLabel("期限（任意）")).toHaveValue("2026/11/27");
+  await expect(d.getByLabel("期限（任意）")).toHaveValue("2026/11/19");
   await expect(d.getByLabel("なぜ上書きするか（任意・記録に残る）")).toHaveValue("");
   await expect(d.getByLabel("新しいログイン ID")).toHaveCount(0);
   await d.getByLabel("新しい値").fill(FAKE_VALUE);
@@ -581,8 +582,8 @@ test("K357-UI-013 上書き（API キー）：小窓に今の使える場所と�
   expect(await page.content()).not.toContain(FAKE_VALUE);
 });
 
-// 代表に聞く（まとめ役が聞く）：パスワードだけ替えるときに ID も入れ直すか。勧め「両方入れ直す」（上書きの小窓に ID の欄を足す）の形で書いた。答えが違えば K357-UI-014 を直す
-test("K357-UI-014 上書き（ログイン情報）【代表の答えで変わる】：欄は「新しいログイン ID」と「新しいパスワード」。値を空のままなら送らない（使える場所だけ替える・表記ゆらぎは整える・期限を空にすると expires_on は null）。両方を入れると体に login と password。替えた行は読み直すと確かめている", async ({
+// 代表の答え answer=e34268dbfbac：パスワードだけ替えるときも ID とパスワードを両方入れ直す（上書きの小窓に「新しいログイン ID」の欄・部品は切る段で足し K-350 が運ぶ）
+test("K357-UI-014 上書き（ログイン情報・代表の答え answer=e34268dbfbac）：欄は「新しいログイン ID」と「新しいパスワード」。値を空のままなら送らない（使える場所だけ替える・表記ゆらぎは整える・期限を空にすると expires_on は null）。両方を入れると体に login と password。替えた行は読み直すと確かめている", async ({
   page,
 }) => {
   const m = await ready(page, LIST);
