@@ -113,15 +113,15 @@ test("K379-BRG-003 Bridge の Chrome で入れる・押すが通る（?mode=twos
     await expect.poll(text(page, submit), { timeout: 30_000 }).toBe("次へ");
     await expect.poll(count(page, 'input[name="password"]')).toBe(0);
     await page.locator(submit).click();
-    await expect.poll(text(page, '[role="alert"]')).toBe("メールアドレスを入れてください");
+    await expect.poll(text(page, 'form [role="alert"]')).toBe("メールアドレスを入れてください");
     await page.locator('input[name="email"]').fill("me@example.com");
     await page.locator(submit).click();
     await expect.poll(count(page, 'input[name="password"]')).toBe(1);
     await expect.poll(text(page, submit)).toBe("ログイン");
-    await expect.poll(count(page, '[role="alert"]')).toBe(0);
+    await expect.poll(count(page, 'form [role="alert"]')).toBe(0);
     await page.locator('input[name="password"]').fill("chigau");
     await page.locator(submit).click();
-    await expect.poll(text(page, '[role="alert"]')).toBe("メールアドレスかパスワードが違います");
+    await expect.poll(text(page, 'form [role="alert"]')).toBe("メールアドレスかパスワードが違います");
     expect(await count(page, 'input[name="password"]')()).toBe(1);
   });
 });

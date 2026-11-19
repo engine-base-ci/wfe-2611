@@ -226,7 +226,8 @@ class ScopeMap(unittest.TestCase):
 
     def test_K379_CI_006_full_runs_all_and_ticket_runs_selected(self) -> None:
         """K379-CI-006 web_run の専用の段 73：全部の CI は設定の一覧を全部・範囲の回は選んだ試験だけ・選ばれなければ命令 0。
-        範囲の回に一覧が渡っていなければ 1、73 が空でも G48 か G59 に流す物があれば 0、3 つとも空なら 1。全部に倒れる変更では 73 も全部"""
+        範囲の回に一覧が渡っていなければ 1、73 が空でも G48 か G59 かほかの専用の段（70）に流す物があれば 0、どの段も空なら 1。
+        70 が空で 73 に流す物がある回の gate 70 も 0。全部に倒れる変更では 73 も全部"""
         tests = gate()["tests"]
         rel = [t[len("apps/web/"):] for t in tests]
         run = [["pnpm", "--filter", "@kaname/web", "exec", "playwright", "test", *rel]]
@@ -249,9 +250,12 @@ class ScopeMap(unittest.TestCase):
         self.assertEqual(run_gate(CI_WEB_GATES=both), 1)
         # 73 だけが選ばれた回に G48・G59・G70 は「壊れている」で止まらない
         only = {**clean_env(), "CI_FULL": "false", "CI_WEB_SPECS": "[]", "CI_WEB_OTHER": "[]", "CI_WEB_GATES": json.dumps({"70": [], GID: tests})}
-        for part in (["g48"], ["g59"]):
+        for part in (["g48"], ["g59"], ["gate", "70"]):
             r = subprocess.run([sys.executable, str(HERE / "web_run.py"), *part], capture_output=True, text=True, env=only, cwd=ROOT)
             self.assertEqual(r.returncode, 0, " ".join(part) + r.stdout)
+        # 逆の形：70 だけが選ばれ、73・G48・G59 が空の回（突き合わせに入れた組が在ると 70 は毎回選ばれる。画面の行を持たない口だけの葉の回がこの形）。
+        #   73 は「選ばれなかっただけ」で 0。専用の段が 2 つになったので、自分の段が空のときは、ほかの専用の段に流す物が在るかも見る
+        self.assertEqual(run_gate(CI_WEB_GATES=json.dumps({"70": [FID], GID: []})), 0)
         # 画面の試験の設定・共通の画面のコードを変えた回（G48・G59 が全部に倒れる）は 73 も全部
         for f in (web_cfg()["all_on"][0], "apps/web/components/k/k379-sample.tsx"):
             self.assertEqual(pick([f])["gates"][GID], sorted(tests), f)
