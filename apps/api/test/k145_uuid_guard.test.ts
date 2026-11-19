@@ -225,10 +225,9 @@ describe("K-145 PC の口（x-bridge-session）の id も同じ部品で確か�
     }
     // 外した直後（0 秒）
     expect((await post("/bridge/mirror-targets", {}, r.B)).status).toBe(200);
-    // 外す前の道すじ（画面の auth-ext の外す口）は K-367 で消した（契約の口 revokeMyDevice は K-362 の試験が見る）。ここでは行を直に外す
-    await admin.query("update sessions set revoked_at = now(), revoke_reason_id = 'device_removed' where id = $1", [
-      r.sid,
-    ]);
+    // 外す前の道すじ（画面の auth-ext の外す口）は K-367 で消した（契約の口 revokeMyDevice は K-362 の試験が見る）。ここでは行を直に外す。
+    //   理由は前の口が書いていた値（logout）のまま：新しい理由の値（K-362 の migration が足す）に依らず、その migration の前の木でも後の木でも通る
+    await admin.query("update sessions set revoked_at = now(), revoke_reason_id = 'logout' where id = $1", [r.sid]);
     const gone = await post("/bridge/mirror-targets", {}, r.B);
     expect(gone.status).toBe(410);
     expect(await count("select count(*) as n from bridge_job_events where tenant_id = $1", [r.tenant])).toBe(events);
@@ -348,10 +347,9 @@ describe("K-145 正しい uuid は今までどおり中へ（500 にしない）
       expect((await post(path, body(bad), r.B)).status, `${path} 生きている印`).toBe(422);
     }
     // 外した印（形は合う）→ 形違いの id でも 410（Bridge は印を捨てる）
-    // 外す前の道すじ（画面の auth-ext の外す口）は K-367 で消した（契約の口 revokeMyDevice は K-362 の試験が見る）。ここでは行を直に外す
-    await admin.query("update sessions set revoked_at = now(), revoke_reason_id = 'device_removed' where id = $1", [
-      r.sid,
-    ]);
+    // 外す前の道すじ（画面の auth-ext の外す口）は K-367 で消した（契約の口 revokeMyDevice は K-362 の試験が見る）。ここでは行を直に外す。
+    //   理由は前の口が書いていた値（logout）のまま：新しい理由の値（K-362 の migration が足す）に依らず、その migration の前の木でも後の木でも通る
+    await admin.query("update sessions set revoked_at = now(), revoke_reason_id = 'logout' where id = $1", [r.sid]);
     for (const [path, body] of pcCases) {
       const x = await post(path, body(bad), r.B);
       expect(x.status, `${path} 外した印`).toBe(410);
