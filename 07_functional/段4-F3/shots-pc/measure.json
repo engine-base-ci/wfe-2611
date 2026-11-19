@@ -619,5 +619,32 @@
   "dialog": false,
   "buttonsSeen": null,
   "h1": "PC と使った量"
+ },
+ {
+  "id": "pc-phone",
+  "w": 375,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
+  "id": "pc-phone",
+  "w": 768,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
+  "id": "pc-phone",
+  "w": 1440,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
  }
 ]

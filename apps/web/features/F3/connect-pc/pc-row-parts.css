@@ -150,3 +150,11 @@
 .k-pc-menu-danger {
   color: var(--k-st-danger);
 }
+
+/* ---- 押せない「＋ PC をつなぐ」の理由（見出しの行のすぐ下・字は行の補足と同じ） ---- */
+.k-pc-add-reason {
+  margin: 0;
+  padding: 0 0 var(--k-s-sm);
+  font-size: var(--k-c-pc-detail-text);
+  color: var(--k-c-pc-detail-fg);
+}

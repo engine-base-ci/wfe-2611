@@ -3,11 +3,14 @@
 //   1 つの id ＝ 1 つの状態。チケット：K-361（Claude Code）・K-90 の画面の葉（K-364・K-365・K-366 の口を使う：AI が使うブラウザ）・K-363（PC を外す）
 //   行（MockRow）は pc-cards.tsx の Row と同じクラスと並び。本番では K-361 が PcList に作る差す所（renderExtra）に部品が入り、
 //   「…」は K-363 が PcMoreMenu に替える。下絵では今の Row を変えないので、ここで同じ形を組む
+//   pc-phone（代表の決め 2026-11-19）：スマホ（Bridge を入れられない端末）で開いた画面。「＋ PC をつなぐ」は押せない形で、すぐ下に理由。行の操作（ブラウザを選ぶ・「…」）は使える
 import type { ReactNode } from "react";
 import { Shell, MeSub, Toaster, Callout } from "@/components/k";
 import { errorText } from "@/components/k/error-of";
 import "@/features/F3/connect-pc/connect-pc.css";
 import {
+  AddPcButton,
+  AddPcReason,
   BrowserChoice,
   BrowserFix,
   ClaudeCodeFix,
@@ -28,29 +31,85 @@ export interface MockEntry {
 }
 
 export const MOCKS: readonly MockEntry[] = [
-  { id: "pc-claude-missing", screen: "bridge-setup", label: "Claude Code が入っていない（この PC）", ticket: "K-361 UI-001" },
+  {
+    id: "pc-claude-missing",
+    screen: "bridge-setup",
+    label: "Claude Code が入っていない（この PC）",
+    ticket: "K-361 UI-001",
+  },
   { id: "pc-claude-installing", screen: "bridge-setup", label: "Claude Code を入れている途中", ticket: "K-361 UI-002" },
   { id: "pc-claude-install-error", screen: "bridge-setup", label: "入れられなかった", ticket: "K-361 UI-004・017" },
-  { id: "pc-claude-broken", screen: "bridge-setup", label: "本体が落ちてきていない（取り直す）", ticket: "K-361 UI-003" },
+  {
+    id: "pc-claude-broken",
+    screen: "bridge-setup",
+    label: "本体が落ちてきていない（取り直す）",
+    ticket: "K-361 UI-003",
+  },
   { id: "pc-claude-login", screen: "bridge-setup", label: "ログインしていない", ticket: "K-361 UI-005" },
-  { id: "pc-claude-code", screen: "bridge-setup", label: "ログインの途中：入口とコードの欄", ticket: "K-361 UI-005・008" },
+  {
+    id: "pc-claude-code",
+    screen: "bridge-setup",
+    label: "ログインの途中：入口とコードの欄",
+    ticket: "K-361 UI-005・008",
+  },
   { id: "pc-claude-code-error", screen: "bridge-setup", label: "コードが違った", ticket: "K-361 UI-007" },
   { id: "pc-claude-done", screen: "bridge-setup", label: "ログインできた", ticket: "K-361 UI-006" },
-  { id: "pc-claude-other-device", screen: "bridge-setup", label: "ほかの PC の行：理由と開く場所だけ", ticket: "K-361 UI-010・011・014" },
+  {
+    id: "pc-claude-other-device",
+    screen: "bridge-setup",
+    label: "ほかの PC の行：理由と開く場所だけ",
+    ticket: "K-361 UI-010・011・014",
+  },
   { id: "pc-asleep", screen: "bridge-setup", label: "眠っている PC：報告の時刻", ticket: "K-361 UI-012" },
-  { id: "pc-browser-pick", screen: "bridge-setup", label: "AI が使うブラウザを選ぶ（自分の Chrome・既定）", ticket: "K-90 画面 UI-002" },
+  {
+    id: "pc-browser-pick",
+    screen: "bridge-setup",
+    label: "AI が使うブラウザを選ぶ（自分の Chrome・既定）",
+    ticket: "K-90 画面 UI-002",
+  },
   { id: "pc-browser-saved", screen: "bridge-setup", label: "選んだ：変えました", ticket: "K-90 画面 UI-003" },
-  { id: "pc-browser-fix", screen: "bridge-setup", label: "Chrome とつながらない：その場の一手", ticket: "K-90 画面 UI-010" },
+  {
+    id: "pc-browser-fix",
+    screen: "bridge-setup",
+    label: "Chrome とつながらない：その場の一手",
+    ticket: "K-90 画面 UI-010",
+  },
   { id: "pc-browser-checking", screen: "bridge-setup", label: "もう一度確かめている", ticket: "K-90 画面 UI-011・015" },
   { id: "pc-browser-ok", screen: "bridge-setup", label: "確かめた：つながった", ticket: "K-90 画面 UI-011" },
-  { id: "pc-browser-still", screen: "bridge-setup", label: "確かめた：まだつながっていない", ticket: "K-90 画面 UI-012" },
-  { id: "pc-browser-timeout", screen: "bridge-setup", label: "確かめた：結果が返ってこない", ticket: "K-90 画面 UI-013" },
-  { id: "pc-browser-asleep", screen: "bridge-setup", label: "眠っている PC で確かめた", ticket: "K-90 画面 UI-014・K-365 API-004" },
+  {
+    id: "pc-browser-still",
+    screen: "bridge-setup",
+    label: "確かめた：まだつながっていない",
+    ticket: "K-90 画面 UI-012",
+  },
+  {
+    id: "pc-browser-timeout",
+    screen: "bridge-setup",
+    label: "確かめた：結果が返ってこない",
+    ticket: "K-90 画面 UI-013",
+  },
+  {
+    id: "pc-browser-asleep",
+    screen: "bridge-setup",
+    label: "眠っている PC で確かめた",
+    ticket: "K-90 画面 UI-014・K-365 API-004",
+  },
   { id: "pc-menu", screen: "bridge-setup", label: "行の「…」：この PC を外す", ticket: "K-363 UI-001" },
   { id: "pc-remove", screen: "bridge-setup", label: "外す確かめの小窓", ticket: "K-363 UI-002" },
   { id: "pc-remove-stepup", screen: "bridge-setup", label: "外す前の本人確認の取り直し", ticket: "K-363 UI-006" },
   { id: "pc-removed", screen: "bridge-setup", label: "外した", ticket: "K-363 UI-004" },
-  { id: "pc-remove-error", screen: "bridge-setup", label: "外せなかった（Kaname の調子が悪い）", ticket: "K-363 UI-012" },
+  {
+    id: "pc-remove-error",
+    screen: "bridge-setup",
+    label: "外せなかった（Kaname の調子が悪い）",
+    ticket: "K-363 UI-012",
+  },
+  {
+    id: "pc-phone",
+    screen: "bridge-setup",
+    label: "スマホで開いた：PC をつなぐは押せず理由の 1 行・行の操作は使える",
+    ticket: "K-361",
+  },
 ];
 
 interface MockPc {
@@ -59,7 +118,12 @@ interface MockPc {
   state: "live" | "asleep";
   detail: string;
 }
-const MAC: MockPc = { id: "d1", name: "高本の MacBook", state: "live", detail: "11/02 につないだ ・ Kaname の常駐アプリ v0.9.4" };
+const MAC: MockPc = {
+  id: "d1",
+  name: "高本の MacBook",
+  state: "live",
+  detail: "11/02 につないだ ・ Kaname の常駐アプリ v0.9.4",
+};
 const MINI: MockPc = { id: "d2", name: "事務所の Mac mini", state: "asleep", detail: "最後に見えた 11/15 09:02" };
 
 function PcIcon() {
@@ -109,14 +173,22 @@ function MockRow({ pc, first, extra, more }: { pc: MockPc; first: boolean; extra
             <br />
             2. 「スリープしない」にしておくと、承認したあとすぐ実行される
             <br />
-            <span className="k-pc-fix-note">いつも使う PC が閉じているときは、承認したものは「実行待ち」になり、開いたら動く</span>
+            <span className="k-pc-fix-note">
+              いつも使う PC が閉じているときは、承認したものは「実行待ち」になり、開いたら動く
+            </span>
             <span className="k-pc-fix-msg">{errorText("E-CONN-001").entry.message}</span>
           </span>
         ) : null}
         {extra}
       </section>
       {more ?? (
-        <button type="button" className="k-pc-more" aria-disabled="true" tabIndex={-1} aria-label={`…（${pc.name} の操作）`}>
+        <button
+          type="button"
+          className="k-pc-more"
+          aria-disabled="true"
+          tabIndex={-1}
+          aria-label={`…（${pc.name} の操作）`}
+        >
           …
         </button>
       )}
@@ -130,7 +202,20 @@ interface RowSpec {
   more?: ReactNode;
 }
 
-function Page({ theme, rows, above, dialog }: { theme: Theme; rows: readonly RowSpec[]; above?: ReactNode; dialog?: ReactNode }) {
+/** add：見出しの行の「＋ PC をつなぐ」（無ければ出さない＝この PC に Bridge がある MePCInstalled の形）。canPair＝false で押せない形と理由 */
+function Page({
+  theme,
+  rows,
+  above,
+  dialog,
+  add,
+}: {
+  theme: Theme;
+  rows: readonly RowSpec[];
+  above?: ReactNode;
+  dialog?: ReactNode;
+  add?: { canPair: boolean };
+}) {
   return (
     <Toaster>
       <Shell
@@ -153,7 +238,9 @@ function Page({ theme, rows, above, dialog }: { theme: Theme; rows: readonly Row
             <section className="k-pc-card" aria-labelledby="pc-list-title">
               <div className="k-pc-card-head">
                 <h2 id="pc-list-title">つないでいる PC</h2>
+                {add ? <AddPcButton canPair={add.canPair} /> : null}
               </div>
+              {add ? <AddPcReason canPair={add.canPair} /> : null}
               {rows.length ? (
                 <ul className="k-pc-list">
                   {rows.map((r, i) => (
@@ -185,14 +272,22 @@ const withFix = (fix: ReactNode) => (
 const menu = (open = false) => <PcMoreMenu name={MAC.name} defaultOpen={open} />;
 
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
-  const one = (extra: ReactNode, more?: ReactNode) => <Page theme={theme} rows={[{ pc: MAC, extra, more }, { pc: MINI }]} />;
+  const one = (extra: ReactNode, more?: ReactNode) => (
+    <Page theme={theme} rows={[{ pc: MAC, extra, more }, { pc: MINI }]} />
+  );
   switch (id) {
     case "pc-claude-missing":
       return one(<ClaudeCodeFix fix="install" mine />);
     case "pc-claude-installing":
       return one(<ClaudeCodeFix fix="install" mine busy progress="Claude Code を入れています（1〜2 分）" />);
     case "pc-claude-install-error":
-      return one(<ClaudeCodeFix fix="install" mine error="この PC の Bridge に届きませんでした。Bridge が開いているか確かめてから、もう一度押してください" />);
+      return one(
+        <ClaudeCodeFix
+          fix="install"
+          mine
+          error="この PC の Bridge に届きませんでした。Bridge が開いているか確かめてから、もう一度押してください"
+        />,
+      );
     case "pc-claude-broken":
       return one(<ClaudeCodeFix fix="repair" mine />);
     case "pc-claude-login":
@@ -215,9 +310,28 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         </p>,
       );
     case "pc-claude-other-device":
-      return <Page theme={theme} rows={[{ pc: MAC }, { pc: { ...MINI, state: "live", detail: "10/28 につないだ ・ Kaname の常駐アプリ v0.9.4" }, extra: <ClaudeCodeFix fix="install" mine={false} /> }]} />;
+      return (
+        <Page
+          theme={theme}
+          rows={[
+            { pc: MAC },
+            {
+              pc: { ...MINI, state: "live", detail: "10/28 につないだ ・ Kaname の常駐アプリ v0.9.4" },
+              extra: <ClaudeCodeFix fix="install" mine={false} />,
+            },
+          ]}
+        />
+      );
     case "pc-asleep":
-      return <Page theme={theme} rows={[{ pc: MAC }, { pc: MINI, extra: <ClaudeCodeFix fix="install" mine={false} reportedAt="11/15 09:00" /> }]} />;
+      return (
+        <Page
+          theme={theme}
+          rows={[
+            { pc: MAC },
+            { pc: MINI, extra: <ClaudeCodeFix fix="install" mine={false} reportedAt="11/15 09:00" /> },
+          ]}
+        />
+      );
     case "pc-browser-pick":
       return one(pick());
     case "pc-browser-saved":
@@ -229,9 +343,21 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
     case "pc-browser-ok":
       return one(pick("chrome", { tone: "ok", text: "つながりました。AI は Chrome を使えます" }));
     case "pc-browser-still":
-      return one(withFix(<BrowserFix result={{ tone: "danger", text: "まだつながっていません。上の手順を見直してから、もう一度押してください" }} />));
+      return one(
+        withFix(
+          <BrowserFix
+            result={{ tone: "danger", text: "まだつながっていません。上の手順を見直してから、もう一度押してください" }}
+          />,
+        ),
+      );
     case "pc-browser-timeout":
-      return one(withFix(<BrowserFix result={{ tone: "danger", text: "結果が返ってきませんでした。PC の Bridge が動いているか確かめてください" }} />));
+      return one(
+        withFix(
+          <BrowserFix
+            result={{ tone: "danger", text: "結果が返ってきませんでした。PC の Bridge が動いているか確かめてください" }}
+          />,
+        ),
+      );
     case "pc-browser-asleep":
       return (
         <Page
@@ -243,7 +369,12 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
               extra: (
                 <>
                   <BrowserChoice deviceId={MINI.id} value="chrome" />
-                  <BrowserFix result={{ tone: "danger", text: "PC の Bridge が動いていないので確かめられません。Bridge を起こしてから押してください" }} />
+                  <BrowserFix
+                    result={{
+                      tone: "danger",
+                      text: "PC の Bridge が動いていないので確かめられません。Bridge を起こしてから押してください",
+                    }}
+                  />
                 </>
               ),
             },
@@ -253,13 +384,66 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
     case "pc-menu":
       return one(null, menu(true));
     case "pc-remove":
-      return <Page theme={theme} rows={[{ pc: MAC, more: menu() }, { pc: MINI, more: <PcMoreMenu name={MINI.name} /> }]} dialog={<RemovePcConfirm open name={MAC.name} onOpenChange={() => undefined} onConfirm={() => undefined} />} />;
+      return (
+        <Page
+          theme={theme}
+          rows={[
+            { pc: MAC, more: menu() },
+            { pc: MINI, more: <PcMoreMenu name={MINI.name} /> },
+          ]}
+          dialog={<RemovePcConfirm open name={MAC.name} onOpenChange={() => undefined} onConfirm={() => undefined} />}
+        />
+      );
     case "pc-remove-stepup":
-      return <Page theme={theme} rows={[{ pc: MAC, more: menu() }, { pc: MINI, more: <PcMoreMenu name={MINI.name} /> }]} dialog={<StepUpDialog open reason={REMOVE_PC_STEP_UP_REASON} withCode={false} />} />;
+      return (
+        <Page
+          theme={theme}
+          rows={[
+            { pc: MAC, more: menu() },
+            { pc: MINI, more: <PcMoreMenu name={MINI.name} /> },
+          ]}
+          dialog={<StepUpDialog open reason={REMOVE_PC_STEP_UP_REASON} withCode={false} />}
+        />
+      );
     case "pc-removed":
-      return <Page theme={theme} rows={[{ pc: MINI, more: <PcMoreMenu name={MINI.name} /> }]} above={<Callout tone="info">{REMOVED_PC_TEXT}</Callout>} />;
+      return (
+        <Page
+          theme={theme}
+          rows={[{ pc: MINI, more: <PcMoreMenu name={MINI.name} /> }]}
+          above={<Callout tone="info">{REMOVED_PC_TEXT}</Callout>}
+        />
+      );
     case "pc-remove-error":
-      return <Page theme={theme} rows={[{ pc: MAC, more: menu() }, { pc: MINI, more: <PcMoreMenu name={MINI.name} /> }]} above={<Callout tone="danger">{errorText("E-PAGE-003").entry.message}</Callout>} />;
+      return (
+        <Page
+          theme={theme}
+          rows={[
+            { pc: MAC, more: menu() },
+            { pc: MINI, more: <PcMoreMenu name={MINI.name} /> },
+          ]}
+          above={<Callout tone="danger">{errorText("E-PAGE-003").entry.message}</Callout>}
+        />
+      );
+    case "pc-phone":
+      return (
+        <Page
+          theme={theme}
+          add={{ canPair: false }}
+          rows={[
+            {
+              pc: MAC,
+              extra: (
+                <>
+                  {pick()}
+                  <ClaudeCodeFix fix="login" mine={false} />
+                </>
+              ),
+              more: menu(),
+            },
+            { pc: MINI, more: <PcMoreMenu name={MINI.name} /> },
+          ]}
+        />
+      );
     default:
       return <p>この状態はありません：{id}</p>;
   }

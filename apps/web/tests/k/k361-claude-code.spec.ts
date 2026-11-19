@@ -4,6 +4,7 @@
 //   待ちは出来事で決める（固定の待ちは使わない）。台が混んでも落ちないよう、見える・移るの待ちは 15 秒まで。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Browser, type BrowserContext, type Page, type Request, type Route } from "@playwright/test";
+import { canPairHere, type PairDeviceHints } from "../../features/F3/connect-pc/pair-device";
 
 const WS = "aaaaaaaa-0000-4000-8000-000000000361";
 const ME = "11111111-0000-4000-8000-000000000361";
@@ -15,6 +16,12 @@ const OLD = "2026-11-15T00:00:00Z"; // 日本時間で 11/15 09:00
 const GOOD = "K361-GOOD-CODE";
 const LOGIN_URL = "https://claude.ai/oauth/authorize?code=true&state=K361STATE";
 const WAIT = { timeout: 15_000 };
+/** スマホ（Bridge を入れられない端末）と PC の UA（代表の決め 2026-11-19：PC をつなぐのは PC だけ） */
+const IPHONE_UA =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+const MAC_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
+const PAIR_REASON = "つなぐ PC で、この画面を開いてください";
 
 test.use({ timezoneId: "UTC" });
 
@@ -71,6 +78,8 @@ interface Mock {
   local: Local;
   /** 口（/api/）に送られた体と URL（ログインのコードが Kaname に行かないことを見る） */
   apiSent: string[];
+  /** 接続のコードの口（POST /api/v1/bridge/pairing-codes）を呼んだ回数 */
+  pairings: number;
 }
 const live = (id: string, label: string, health: unknown, at: string | null = NOW): Dev => ({
   id,
@@ -101,7 +110,7 @@ async function mock(page: Page, devices: Dev[], local: Partial<Local> = {}): Pro
     progress: { running: false, steps: [] },
     ...local,
   };
-  const m: Mock = { devices, local: l, apiSent: [] };
+  const m: Mock = { devices, local: l, apiSent: [], pairings: 0 };
   await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), `tok-${WS}`);
   await page.route(/127\.0\.0\.1:38617/, async (route: Route, req: Request) => {
     if (!l.on) return route.abort("connectionrefused");
@@ -166,7 +175,13 @@ async function mock(page: Page, devices: Dev[], local: Partial<Local> = {}): Pro
       r = ok({ member_id: ME, tenant_id: WS, display_name: "高本", role_id: "owner", scope_id: null });
     else if (p === "/api/v1/scopes") r = ok([], { limit: 200, writable: [] });
     else if (p === "/api/v1/approvals/queue") r = ok([], { limit: 20, counts: { total: 0 }, cursor: null });
-    else if (p === "/api/v1/bridge/devices")
+    else if (p === "/api/v1/bridge/pairing-codes" && req.method() === "POST") {
+      m.pairings += 1;
+      r = {
+        status: 201,
+        body: { data: { code: "K361PC", expires_at: new Date(Date.now() + 600_000).toISOString() }, meta: {} },
+      };
+    } else if (p === "/api/v1/bridge/devices")
       r = ok(
         m.devices.map((d) => ({
           last_seen_at: d.state === "waiting" ? null : (d.health_at ?? NOW),
@@ -499,5 +514,94 @@ test.describe("K-361 PC の行の Claude Code", () => {
     await expect(f.locator("[data-login-step]")).toHaveCount(0);
     await expect(f.locator("[data-login-claude]")).toBeEnabled();
     expect(m.local.logins).toBe(1);
+  });
+  test("K361-UI-022 守り：スマホ（iPhone の UA・この端末に Bridge は無い）で開く（PC 0 台）：「＋ PC をつなぐ」は見えて押せず、すぐ下に理由の 1 行。押しても接続のコードの口を呼ばず、つなぐ小窓も開かない", async ({
+    browser,
+  }) => {
+    const ctx: BrowserContext = await (browser as Browser).newContext({
+      userAgent: IPHONE_UA,
+      hasTouch: true,
+      timezoneId: "UTC",
+    });
+    try {
+      const page = await ctx.newPage();
+      const m = await mock(page, [], { on: false });
+      await page.setViewportSize({ width: 375, height: 812 });
+      expect((await page.goto("/setup/bridge"))?.status()).toBe(200);
+      const add = page.locator(`${BODY} [data-act="add-pc"]`);
+      await expect(add).toHaveText("＋ PC をつなぐ", WAIT);
+      await expect(add).toBeDisabled();
+      await expect(add).toHaveAttribute("aria-describedby", "pc-add-reason");
+      await expect(page.locator(`${BODY} #pc-add-reason`)).toHaveText(PAIR_REASON);
+      await add.click({ force: true });
+      await expect(page.locator(`${BODY} .k-pc-empty`)).toBeVisible(WAIT);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(m.pairings).toBe(0);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test("K361-UI-023 入力：Bridge を入れられる端末かの見分け（canPairHere）は画面の幅でなく OS で決める。スマホ・タブレット（iPhone・Android・Mac を名乗る iPad・userAgentData の mobile／platform）は false、Mac・Windows・Bridge の窓は true", () => {
+    const cases: [string, PairDeviceHints, boolean][] = [
+      ["iPhone", { userAgent: IPHONE_UA }, false],
+      [
+        "Android のスマホ",
+        { userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/130.0 Mobile Safari/537.36" },
+        false,
+      ],
+      [
+        "Android のタブレット",
+        { userAgent: "Mozilla/5.0 (Linux; Android 15; SM-X910) Chrome/130.0 Safari/537.36" },
+        false,
+      ],
+      [
+        "Mac を名乗る iPad（触れる点 5）",
+        {
+          userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0 Safari/605.1.15",
+          maxTouchPoints: 5,
+        },
+        false,
+      ],
+      ["userAgentData の mobile が true", { userAgent: MAC_UA, mobile: true }, false],
+      [
+        "userAgentData の platform が Android",
+        { userAgent: "Mozilla/5.0 (X11; Linux x86_64)", mobile: false, platform: "Android" },
+        false,
+      ],
+      ["Mac の Chrome（触れる点 0）", { userAgent: MAC_UA, mobile: false, platform: "macOS", maxTouchPoints: 0 }, true],
+      [
+        "Windows の触れる PC（触れる点 10）",
+        {
+          userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36",
+          mobile: false,
+          platform: "Windows",
+          maxTouchPoints: 10,
+        },
+        true,
+      ],
+      ["Bridge の窓", { userAgent: `${MAC_UA} KanameBridge/1.5.0` }, true],
+    ];
+    const bad = cases.filter(([, h, want]) => canPairHere(h) !== want).map(([name, , want]) => `${name}：正は ${want}`);
+    expect(bad, bad.join("\n")).toEqual([]);
+  });
+
+  test("K361-UI-024 PC（Mac の UA）で開く（つながっている PC が 1 台・この PC に Bridge は無い）：「＋ PC をつなぐ」は今のまま押せて理由の行は出ない。押すと接続のコードの口を 1 回呼び、つなぐ小窓が開く", async ({
+    browser,
+  }) => {
+    const ctx: BrowserContext = await (browser as Browser).newContext({ userAgent: MAC_UA, timezoneId: "UTC" });
+    try {
+      const page = await ctx.newPage();
+      const m = await mock(page, [live(OTHER, "事務所の Mac mini", H.ok)], { on: false });
+      await open(page);
+      const add = page.locator(`${BODY} [data-act="add-pc"]`);
+      await expect(add).toBeEnabled(WAIT);
+      await expect(page.locator(`${BODY} [data-pair-reason]`)).toHaveCount(0);
+      await add.click();
+      await expect(page.getByRole("dialog")).toBeVisible(WAIT);
+      await expect.poll(() => m.pairings, WAIT).toBe(1);
+    } finally {
+      await ctx.close();
+    }
   });
 });

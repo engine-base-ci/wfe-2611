@@ -4,6 +4,7 @@
 //   BrowserChoice  … AI が使うブラウザを選ぶ（K-90 の画面の葉：自分の Chrome（既定）／Bridge 専用のブラウザ／使わない・口は K-364）
 //   BrowserFix     … Chrome とつながらないときのその場の一手（つなぎ方を見る・もう一度確かめる・Bridge 専用に切り替える・口は K-365）
 //   PcMoreMenu・RemovePcConfirm … 行の「…」のメニューと、外す確かめの小窓（K-363。取り直しは段 2 の StepUpDialog をそのまま使う）
+//   AddPcButton    … 「つないでいる PC」の見出しの行の「＋ PC をつなぐ」。Bridge を入れられない端末（スマホ・タブレット）では押せない形で、すぐ下に理由（K-361・代表の決め 2026-11-19）
 // どれも見せるだけの部品：値と押した結果は props で受け、口は呼ばない（口につなぐのは各チケットの画面の葉）。
 // 値は正本（DESIGN-kaname.md → styles/k-tokens.css）のトークンだけ。生の色・大きさは pc-row-parts.css にも書かない
 import { Menu as M } from "@base-ui/react/menu";
@@ -18,6 +19,43 @@ export function RowNote({ tone = "info", children }: { tone?: "info" | "ok" | "d
   return (
     <p className="k-pc-part-note" data-tone={tone} role={tone === "danger" ? "alert" : "status"}>
       {children}
+    </p>
+  );
+}
+
+/* ---------------- 「＋ PC をつなぐ」（K-361・代表の決め 2026-11-19） ---------------- */
+
+/** Bridge を入れられない端末で、押せない「＋ PC をつなぐ」のすぐ下に出す理由（スマホは PC の様子を見る・リモコンとして使う） */
+export const PAIR_ONLY_ON_PC_TEXT = "つなぐ PC で、この画面を開いてください";
+const PAIR_REASON_ID = "pc-add-reason";
+
+export interface AddPcButtonProps {
+  /** この端末に Bridge を入れられるか（pair-device.ts の canPairHere）。false なら押せない形と理由 */
+  canPair: boolean;
+  onAdd?: (() => void) | undefined;
+}
+
+/** 見出しの行のボタン。理由の 1 行は見出しの行の外（AddPcReason）に出す */
+export function AddPcButton({ canPair, onAdd }: AddPcButtonProps) {
+  return (
+    <Button
+      variant="outlined"
+      className="k-pc-btn"
+      data-act="add-pc"
+      disabled={!canPair}
+      aria-describedby={canPair ? undefined : PAIR_REASON_ID}
+      onClick={canPair ? onAdd : undefined}
+    >
+      ＋ PC をつなぐ
+    </Button>
+  );
+}
+
+/** 押せない「＋ PC をつなぐ」の理由（見出しの行のすぐ下・canPair が false のときだけ） */
+export function AddPcReason({ canPair }: { canPair: boolean }) {
+  return canPair ? null : (
+    <p className="k-pc-add-reason" id={PAIR_REASON_ID} data-pair-reason>
+      {PAIR_ONLY_ON_PC_TEXT}
     </p>
   );
 }
@@ -94,7 +132,15 @@ export function ClaudeCodeFix(p: ClaudeCodeFixProps) {
   );
 }
 
-function ClaudeLogin({ step, onCode, onSubmit }: { step: ClaudeLoginStep; onCode?: ((v: string) => void) | undefined; onSubmit?: (() => void) | undefined }) {
+function ClaudeLogin({
+  step,
+  onCode,
+  onSubmit,
+}: {
+  step: ClaudeLoginStep;
+  onCode?: ((v: string) => void) | undefined;
+  onSubmit?: (() => void) | undefined;
+}) {
   const empty = step.code.trim() === "";
   return (
     <div className="k-pc-login" data-login-step>
@@ -208,7 +254,13 @@ export function BrowserFix({ checking = false, result, openSteps = false, onChec
           <li>Chrome を開く（閉じていると AI は使えません）</li>
           <li>
             拡張機能「Claude in Chrome」を入れて有効にする：
-            <a className="k-link" href={CHROME_EXTENSION_URL} target="_blank" rel="noopener noreferrer" data-browser-install>
+            <a
+              className="k-link"
+              href={CHROME_EXTENSION_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-browser-install
+            >
               Chrome ウェブストアで開く
             </a>
             。初めて入れたときは Chrome を一度開き直す
@@ -232,7 +284,15 @@ export function BrowserFix({ checking = false, result, openSteps = false, onChec
 
 /* ---------------- 行の「…」のメニューと外す確かめ（K-363） ---------------- */
 
-export function PcMoreMenu({ name, onRemove, defaultOpen = false }: { name: string; onRemove?: () => void; defaultOpen?: boolean }) {
+export function PcMoreMenu({
+  name,
+  onRemove,
+  defaultOpen = false,
+}: {
+  name: string;
+  onRemove?: () => void;
+  defaultOpen?: boolean;
+}) {
   return (
     <M.Root defaultOpen={defaultOpen}>
       <M.Trigger className="k-pc-more k-pc-more-on" aria-label={`…（${name} の操作）`}>
