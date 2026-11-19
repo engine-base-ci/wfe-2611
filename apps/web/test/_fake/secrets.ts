@@ -66,3 +66,13 @@ export const K367_WEB_TOKEN = "k367-web-token";
 /** 画面に入れる作り物のログインの札（kaname.token） */
 export const K368_WEB_TOKEN = "k368-web-token";
 // ---- K-368 ここまで ----
+
+// ---- K-374（つなぐ小窓の OS の警告の越え方の画面の試験）----
+/** 画面に入れる作り物のログインの札（kaname.token） */
+export const K374_WEB_TOKEN = "k374-web-token";
+// ---- K-374 ここまで ----
+
+// ---- K-375（Bridge が古い PC の行の入れ直す一手の画面の試験）----
+/** 画面に入れる作り物のログインの札（kaname.token） */
+export const K375_WEB_TOKEN = "k375-web-token";
+// ---- K-375 ここまで ----

@@ -1,6 +1,6 @@
 "use client";
 // 段 4 の「PC と使った量」の PC の行に足す部品の下絵（部品先行・枝 c/段4）。本番と同じ部品（features/F3/connect-pc/pc-row-parts.tsx・components/k）を、決めた値で並べる。
-//   1 つの id ＝ 1 つの状態。チケット：K-361（Claude Code）・K-90 の画面の葉（K-364・K-365・K-366 の口を使う：AI が使うブラウザ）・K-363（PC を外す）
+//   1 つの id ＝ 1 つの状態。チケット：K-361（Claude Code）・K-373（スマホ）・K-368（AI が使うブラウザ）・K-363（PC を外す）・K-374（OS の警告の越え方）・K-375（Bridge を入れ直す）
 //   行（MockRow）は pc-cards.tsx の Row と同じクラスと並び。本番では K-361 が PcList に作る差す所（renderExtra）に部品が入り、
 //   「…」は K-363 が PcMoreMenu に替える。下絵では今の Row を変えないので、ここで同じ形を組む
 //   pc-phone（代表の決め 2026-11-19）：スマホ（Bridge を入れられない端末）で開いた画面。「＋ PC をつなぐ」は押せない形で、すぐ下に理由。行の操作（ブラウザを選ぶ・「…」）は使える
@@ -8,16 +8,22 @@
 //     ・見出しの行の「＋ PC をつなぐ」は、つながっている PC があれば出す（本番は onAdd があれば出す）
 //     ・眠っている行は直し方の箱の中に「Bridge を起こす」
 //     ・AI が使うブラウザを選ぶ欄は PC ごとにいつも出す（代表の答え A-2）。Claude Code が無い・ログインしていない行には出さない（A-3）
+//   代表の答え answer=7cf148a79dc9（2026-11-19）で足した 7 つ：
+//     pc-os-warning*（K-374）… つなぐ小窓（ConnectDialog）の受け取る段に、受け取った後だけ OS の警告の越え方（OsWarning）。受け取る前の小窓は今の絵（キャンバス EdPC）のまま
+//     pc-bridge-*（K-375）… Bridge が古い PC の行は、入れ直す区画（BridgeReinstall）だけを出す（先に直す物だけ・A-3 と同じ考え）。スマホでは受け取るボタンを出さず開く場所だけ
 import type { ReactNode } from "react";
 import { Button, Shell, MeSub, Toaster, Callout } from "@/components/k";
 import { errorText } from "@/components/k/error-of";
 import "@/features/F3/connect-pc/connect-pc.css";
+import { ConnectDialog, type Os } from "@/features/F3/connect-pc/connect-dialog";
 import {
   AddPcButton,
   AddPcReason,
+  BridgeReinstall,
   BrowserChoice,
   BrowserFix,
   ClaudeCodeFix,
+  OsWarning,
   PcMoreMenu,
   REMOVED_PC_TEXT,
   REMOVE_PC_STEP_UP_REASON,
@@ -112,7 +118,34 @@ export const MOCKS: readonly MockEntry[] = [
     id: "pc-phone",
     screen: "bridge-setup",
     label: "スマホで開いた：PC をつなぐは押せず理由の 1 行・行の操作は使える",
-    ticket: "K-361",
+    ticket: "K-373",
+  },
+  { id: "pc-os-warning", screen: "bridge-setup", label: "つなぐ小窓：Mac 用を受け取った後（越え方は閉じた形）", ticket: "K-374" },
+  { id: "pc-os-warning-mac", screen: "bridge-setup", label: "つなぐ小窓：Mac の越え方を開いた", ticket: "K-374" },
+  {
+    id: "pc-os-warning-win",
+    screen: "bridge-setup",
+    label: "つなぐ小窓：Windows の越え方を開いた",
+    ticket: "K-374",
+  },
+  { id: "pc-bridge-outdated", screen: "bridge-setup", label: "Bridge が古い：入れ直す一手", ticket: "K-375" },
+  {
+    id: "pc-bridge-reinstalling",
+    screen: "bridge-setup",
+    label: "入れ直し：Mac 用を受け取った（越え方つき）",
+    ticket: "K-375",
+  },
+  {
+    id: "pc-bridge-reinstall-error",
+    screen: "bridge-setup",
+    label: "入れ直し：受け取れなかった（まだ配布していない）",
+    ticket: "K-375",
+  },
+  {
+    id: "pc-bridge-outdated-phone",
+    screen: "bridge-setup",
+    label: "Bridge が古い：スマホで開いた（開く場所だけ）",
+    ticket: "K-375",
   },
 ];
 
@@ -280,6 +313,31 @@ const withFix = (fix: ReactNode) => (
   </>
 );
 const menu = (open = false) => <PcMoreMenu name={MAC.name} defaultOpen={open} />;
+/** Bridge が古い PC（約束の版より前の v0.8.1）。行の補足の版も古い */
+const OLD_MAC: MockPc = { ...MAC, detail: "11/02 につないだ ・ Kaname の常駐アプリ v0.8.1" };
+/** 接続コード（モックの決めた値・本物のコードではない） */
+const MOCK_CODE = "K7Q2MX";
+
+/** つなぐ小窓（本番の ConnectDialog）を、受け取った後の形で開く。越え方は受け取った OS の分だけ（K-374） */
+function connectDialog(os: Os, open: boolean) {
+  return (
+    <ConnectDialog
+      open
+      onOpenChange={() => undefined}
+      code={MOCK_CODE}
+      busy={false}
+      received
+      onTake={() => undefined}
+      onNewCode={() => undefined}
+      takeHelp={<OsWarning os={os} defaultOpen={open} />}
+      notice={
+        <p role="status" className="k-pc-dialog-note">
+          ダウンロードを始めました。入れて開くと、この画面が自分で気づきます
+        </p>
+      }
+    />
+  );
+}
 
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
   const one = (extra: ReactNode, more?: ReactNode) => (
@@ -446,6 +504,60 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
             // 1 行目はログイン済み（選ぶ欄と「…」が使える）、2 行目はログインしていない（A-3：選ぶ欄は出さず、PC で開く場所だけ）
             { pc: MAC, extra: pick(), more: menu() },
             { pc: MINI, extra: <ClaudeCodeFix fix="login" mine={false} />, more: <PcMoreMenu name={MINI.name} /> },
+          ]}
+        />
+      );
+    case "pc-os-warning":
+    case "pc-os-warning-mac":
+    case "pc-os-warning-win":
+      // はじめて開いた人（つないだ PC が無い）：本番は小窓を自分で開く。後ろの一覧は空で「＋ PC をつなぐ」
+      return (
+        <Page
+          theme={theme}
+          add={{ canPair: true }}
+          rows={[]}
+          dialog={connectDialog(id === "pc-os-warning-win" ? "win" : "mac", id !== "pc-os-warning")}
+        />
+      );
+    case "pc-bridge-outdated":
+      return (
+        <Page
+          theme={theme}
+          rows={[{ pc: OLD_MAC, extra: <BridgeReinstall canInstall />, more: menu() }, { pc: MINI, extra: miniPick }]}
+        />
+      );
+    case "pc-bridge-reinstalling":
+      return (
+        <Page
+          theme={theme}
+          rows={[
+            { pc: OLD_MAC, extra: <BridgeReinstall canInstall taken="mac" />, more: menu() },
+            { pc: MINI, extra: miniPick },
+          ]}
+        />
+      );
+    case "pc-bridge-reinstall-error":
+      return (
+        <Page
+          theme={theme}
+          rows={[
+            {
+              pc: OLD_MAC,
+              extra: <BridgeReinstall canInstall error={errorText("E-CONN-014").entry.message} />,
+              more: menu(),
+            },
+            { pc: MINI, extra: miniPick },
+          ]}
+        />
+      );
+    case "pc-bridge-outdated-phone":
+      return (
+        <Page
+          theme={theme}
+          add={{ canPair: false }}
+          rows={[
+            { pc: OLD_MAC, extra: <BridgeReinstall canInstall={false} />, more: menu() },
+            { pc: MINI, extra: miniPick, more: <PcMoreMenu name={MINI.name} /> },
           ]}
         />
       );

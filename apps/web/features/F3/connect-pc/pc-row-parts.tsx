@@ -5,6 +5,8 @@
 //   BrowserFix     … Chrome とつながらないときのその場の一手（つなぎ方を見る・もう一度確かめる・Bridge 専用に切り替える・口は K-365）
 //   PcMoreMenu・RemovePcConfirm … 行の「…」のメニューと、外す確かめの小窓（K-363。取り直しは段 2 の StepUpDialog をそのまま使う）
 //   AddPcButton    … 「つないでいる PC」の見出しの行の「＋ PC をつなぐ」。Bridge を入れられない端末（スマホ・タブレット）では押せない形で、すぐ下に理由（K-361・代表の決め 2026-11-19）
+//   OsWarning      … OS の警告（署名の前の版を初めて開くと止まる）の越え方。つなぐ小窓の受け取る段（K-374）と、入れ直す区画（K-375）に差す（代表の答え 2026-11-19 answer=7cf148a79dc9）
+//   BridgeReinstall … Bridge が古い（自己診断の fix=update・E-CONN-012）PC の行の、入れ直す一手（K-375・同じ答え）
 // どれも見せるだけの部品：値と押した結果は props で受け、口は呼ばない（口につなぐのは各チケットの画面の葉）。
 // 値は正本（DESIGN-kaname.md → styles/k-tokens.css）のトークンだけ。生の色・大きさは pc-row-parts.css にも書かない
 import { Menu as M } from "@base-ui/react/menu";
@@ -345,5 +347,115 @@ export function RemovePcConfirm({
       onOpenChange={onOpenChange}
       onConfirm={onConfirm}
     />
+  );
+}
+
+/* ---------------- OS の警告の越え方（K-374・K-375） ---------------- */
+
+/** 受け取る入れ物の OS（connect-dialog.tsx の Os と同じ値） */
+export type InstallerOs = "mac" | "win";
+
+/** 閉じた形で出す見出し（前の画面 /setup/bridge/legacy の字のまま・BRG-06-011） */
+export const OS_WARNING_SUMMARY = "「開いていません」「PC が保護されました」と出たとき";
+
+/** 署名（Apple の公証・Windows のコード署名）が済むまでは、初めて開くと OS が止める。越え方だけを案内し、手順は変えない（D-015.7・D-109）。
+ *  os：受け取った入れ物の OS（その OS の越え方だけ）。null なら両方。いまの macOS では「右クリック → 開く」では越えられない */
+export function OsWarning({ os, defaultOpen = false }: { os: InstallerOs | null; defaultOpen?: boolean }) {
+  return (
+    <details className="k-pc-os-warning" data-os-warning open={defaultOpen}>
+      <summary>{OS_WARNING_SUMMARY}</summary>
+      <div className="k-pc-os-warning-body">
+        <p>
+          いまは Apple と Microsoft の署名の手続き中のため、初回に OS が止めます。<b>中身の問題ではありません。</b>1
+          回越えれば次からは出ません。
+        </p>
+        {os !== "win" ? (
+          <div data-os-warning-os="mac">
+            <b className="k-pc-os-warning-os">Mac（「&quot;Kaname Bridge&quot; は開いていません」）</b>
+            <ol>
+              <li>「完了」を押す（「ゴミ箱に入れる」は押さない）</li>
+              <li>画面左上のアップルメニュー →「システム設定」→「プライバシーとセキュリティ」</li>
+              <li>
+                下の方の「&quot;Kaname Bridge&quot; は…ブロックされました」の横の「このまま開く」を押し、パスワードか
+                Touch ID を入れる
+              </li>
+              <li>もう一度 Kaname Bridge を開き、出てきた確認で「開く」を押す</li>
+            </ol>
+          </div>
+        ) : null}
+        {os !== "mac" ? (
+          <div data-os-warning-os="win">
+            <b className="k-pc-os-warning-os">Windows（「Windows によって PC が保護されました」）</b>
+            <ol>
+              <li>「詳細情報」を押す</li>
+              <li>「実行」を押す</li>
+            </ol>
+          </div>
+        ) : null}
+      </div>
+    </details>
+  );
+}
+
+/* ---------------- Bridge が古いときの入れ直す一手（K-375） ---------------- */
+
+/** 入れ直しの文（E-CONN-012 の題の下の 1 行・前の画面の [data-bridge-reinstall] の字のまま） */
+export const REINSTALL_TEXT = "書いたことは溜めておき、入れ直した後に順に片づけます。";
+/** この端末に Bridge を入れられない（スマホ・タブレット）ときの 1 行（PAIR_ONLY_ON_PC_TEXT と同じ考え） */
+export const REINSTALL_ON_PC_TEXT = "その PC でこの画面を開いて、入れ直してください";
+/** 受け取りを始めた後の知らせ。新しい Bridge が知らせを返すと、行の自己診断から「古い」が消え、この区画も消える */
+export const REINSTALL_TAKEN_TEXT =
+  "受け取りを始めました。受け取った Kaname Bridge を開いて入れ直すと、この知らせは自分で消えます";
+
+export interface BridgeReinstallProps {
+  /** この端末に Bridge を入れられるか（pair-device.ts の canPairHere）。false なら受け取るボタンを出さず、開く場所だけを言う */
+  canInstall: boolean;
+  /** 受け取りを始めた OS（その OS の越え方を出す） */
+  taken?: InstallerOs | null;
+  /** 受け取りの答えを待っている OS */
+  busy?: InstallerOs | null;
+  /** 受け取りの失敗（目録の文） */
+  error?: string | null;
+  onTake?: (os: InstallerOs) => void;
+}
+
+export function BridgeReinstall({ canInstall, taken = null, busy = null, error, onTake }: BridgeReinstallProps) {
+  return (
+    <section className="k-pc-part" data-part="bridge-reinstall" aria-label="Bridge を入れ直す">
+      <b className="k-pc-part-title">{errorText("E-CONN-012").entry.message}</b>
+      <p className="k-pc-part-text">{REINSTALL_TEXT}</p>
+      {canInstall ? (
+        <div className="k-pc-part-acts">
+          <Button
+            className="k-pc-btn"
+            data-reinstall="mac"
+            loading={busy === "mac"}
+            disabled={busy !== null}
+            onClick={() => onTake?.("mac")}
+          >
+            Mac 用を受け取る
+          </Button>
+          <Button
+            variant="outlined"
+            className="k-pc-btn"
+            data-reinstall="win"
+            loading={busy === "win"}
+            disabled={busy !== null}
+            onClick={() => onTake?.("win")}
+          >
+            Windows 用を受け取る
+          </Button>
+        </div>
+      ) : (
+        <p className="k-pc-part-meta">{REINSTALL_ON_PC_TEXT}</p>
+      )}
+      {canInstall && taken ? (
+        <>
+          <RowNote>{REINSTALL_TAKEN_TEXT}</RowNote>
+          <OsWarning os={taken} />
+        </>
+      ) : null}
+      {error ? <RowNote tone="danger">{error}</RowNote> : null}
+    </section>
   );
 }

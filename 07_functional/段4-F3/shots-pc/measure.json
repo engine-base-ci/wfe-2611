@@ -216,6 +216,69 @@
   "h1": "PC と使った量"
  },
  {
+  "id": "pc-os-warning",
+  "w": 375,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": true,
+  "buttonsSeen": true,
+  "h1": "PC と使った量|PC をつなぐ"
+ },
+ {
+  "id": "pc-os-warning-mac",
+  "w": 375,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": true,
+  "buttonsSeen": true,
+  "h1": "PC と使った量|PC をつなぐ"
+ },
+ {
+  "id": "pc-os-warning-win",
+  "w": 375,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": true,
+  "buttonsSeen": true,
+  "h1": "PC と使った量|PC をつなぐ"
+ },
+ {
+  "id": "pc-bridge-outdated",
+  "w": 375,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
+  "id": "pc-bridge-reinstalling",
+  "w": 375,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
+  "id": "pc-bridge-reinstall-error",
+  "w": 375,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
+  "id": "pc-bridge-outdated-phone",
+  "w": 375,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
   "id": "pc-claude-missing",
   "w": 768,
   "over": 0,
@@ -432,6 +495,69 @@
   "h1": "PC と使った量"
  },
  {
+  "id": "pc-os-warning",
+  "w": 768,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": true,
+  "buttonsSeen": true,
+  "h1": "PC と使った量|PC をつなぐ"
+ },
+ {
+  "id": "pc-os-warning-mac",
+  "w": 768,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": true,
+  "buttonsSeen": true,
+  "h1": "PC と使った量|PC をつなぐ"
+ },
+ {
+  "id": "pc-os-warning-win",
+  "w": 768,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": true,
+  "buttonsSeen": true,
+  "h1": "PC と使った量|PC をつなぐ"
+ },
+ {
+  "id": "pc-bridge-outdated",
+  "w": 768,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
+  "id": "pc-bridge-reinstalling",
+  "w": 768,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
+  "id": "pc-bridge-reinstall-error",
+  "w": 768,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
+  "id": "pc-bridge-outdated-phone",
+  "w": 768,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
   "id": "pc-claude-missing",
   "w": 1440,
   "over": 0,
@@ -640,6 +766,69 @@
  },
  {
   "id": "pc-phone",
+  "w": 1440,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
+  "id": "pc-os-warning",
+  "w": 1440,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": true,
+  "buttonsSeen": true,
+  "h1": "PC と使った量|PC をつなぐ"
+ },
+ {
+  "id": "pc-os-warning-mac",
+  "w": 1440,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": true,
+  "buttonsSeen": true,
+  "h1": "PC と使った量|PC をつなぐ"
+ },
+ {
+  "id": "pc-os-warning-win",
+  "w": 1440,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": true,
+  "buttonsSeen": true,
+  "h1": "PC と使った量|PC をつなぐ"
+ },
+ {
+  "id": "pc-bridge-outdated",
+  "w": 1440,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
+  "id": "pc-bridge-reinstalling",
+  "w": 1440,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
+  "id": "pc-bridge-reinstall-error",
+  "w": 1440,
+  "over": 0,
+  "tabsOver": 0,
+  "dialog": false,
+  "buttonsSeen": null,
+  "h1": "PC と使った量"
+ },
+ {
+  "id": "pc-bridge-outdated-phone",
   "w": 1440,
   "over": 0,
   "tabsOver": 0,
