@@ -1,5 +1,5 @@
 // K-363「PC の行の「…」から PC を外す：確かめの小窓・本人確認の取り直しの小窓（StepUp・K-318 の部品）」の画面の試験（実 Chrome・実装より先に積む）。
-//   画面：/setup/bridge（K-57 の features/F3/connect-pc）。正のモック（仮・代表の OK 待ち）：/dev/mock/f3-pc/pc-menu・pc-remove・pc-remove-stepup（K-369 が本線に入れる。pc-removed・pc-remove-error の字は K363-UI-002〜005 などの行が見る）。
+//   画面：/setup/bridge（K-57 の features/F3/connect-pc）。正のモック（代表の OK（2026-11-19・会話で・PC の行の下絵と A の 1〜8 は勧めの形のまま・PM の決定の控え））：/dev/mock/f3-pc/pc-menu・pc-remove・pc-remove-stepup（K-369 が本線に入れる。pc-removed・pc-remove-error の字は K363-UI-002〜005 などの行が見る）。
 //   口（listMyDevices・revokeMyDevice・getMySecurity・stepUp）は網の手前（page.route）で差し替える。口の振る舞いは
 //   apps/api/test/features/F3/remove-pc.test.ts（K-362）が本物の DB で持つ。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。
 //   固定の待ち（waitForTimeout）は使わない。答えを待たせる行は、口の答えを約束で止めて、押した後に放す。

@@ -67,7 +67,7 @@ export type ClaudeFix = "install" | "repair" | "login";
 const CLAUDE_TITLE: Record<ClaudeFix, () => string> = {
   install: () => "Claude Code が入っていません",
   repair: () => errorText("E-CONN-011").entry.message,
-  login: () => errorText("E-CONN-010").entry.message,
+  login: () => errorText("E-CONN-016").entry.message,
 };
 const CLAUDE_BUTTON: Record<Exclude<ClaudeFix, "login">, string> = {
   install: "Claude Code を入れる",

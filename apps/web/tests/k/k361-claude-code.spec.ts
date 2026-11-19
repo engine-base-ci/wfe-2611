@@ -5,6 +5,8 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Browser, type BrowserContext, type Page, type Request, type Route } from "@playwright/test";
 import { canPairHere, type PairDeviceHints } from "../../features/F3/connect-pc/pair-device";
+import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 
 const WS = "aaaaaaaa-0000-4000-8000-000000000361";
 const ME = "11111111-0000-4000-8000-000000000361";
@@ -605,3 +607,134 @@ test.describe("K-361 PC の行の Claude Code", () => {
     }
   });
 });
+
+// ---------------------------------------------------------------- モックとの突き合わせ（共通の道具 matchMock・置き場は /dev/mock/f3-pc・K-369 が本線に入れる）
+//   正の絵：/dev/mock/f3-pc の pc-claude-* の 9 つ（代表の OK 2026-11-19・会話で・PC の行の下絵と A の 1〜8 は勧めの形のまま）。
+//   比べるのは Claude Code の区画（箱・題・説明・開く場所・ボタン・ログインの入口とコードの欄・行の中の知らせ）だけ。
+//   行の字（名前・つないだ日・版）は一覧の値で変わるので比べず、縦の位置（y）も比べない（行の上の見出しの行の形は K-369・K-363 の物）
+
+const MATCH_BOX = ["width", "height", "x", "background-color", "border-top-color", "border-top-left-radius"];
+const MATCH_TXT = ["x", "font-size", "font-weight", "color", "line-height", "texts"];
+const MATCH_CTRL = ["width", "height", "x", "font-size", "color", "background-color", "opacity", "texts"];
+const FIX = '[data-part="claude-fix"]';
+const pairOf = (name: string, sel: string, props: string[]): FidelityPair => ({
+  name,
+  role: name,
+  canvas: sel,
+  app: sel,
+  props,
+});
+const MATCH_PAIRS: FidelityPair[] = [
+  pairOf("fix", FIX, MATCH_BOX),
+  pairOf("fix-title", `${FIX} .k-pc-part-title`, MATCH_TXT),
+  pairOf("fix-text", `${FIX} .k-pc-part-text`, MATCH_TXT),
+  pairOf("fix-meta", `${FIX} .k-pc-part-meta`, MATCH_TXT),
+  pairOf("fix-btn", `${FIX} .k-pc-part-acts button`, MATCH_CTRL),
+  pairOf("login-step", "[data-login-step]", ["width", "height", "x", "texts"]),
+  pairOf("login-link", "[data-login-step] a", ["x", "font-size", "color", "texts"]),
+  pairOf("login-input", "[data-login-step] input", ["width", "height", "x", "font-size", "border-top-color"]),
+  pairOf("login-btn", "[data-login-step] button", MATCH_CTRL),
+  pairOf("note", ".k-pc-row .k-pc-part-note", ["width", "background-color", ...MATCH_TXT]),
+];
+
+const CODE_FIELD = "ブラウザに出たコード";
+const toLogin = async (p: Page) => {
+  await fix(p, THIS).locator("[data-login-claude]").click();
+  await expect(fix(p, THIS).locator("[data-login-step]")).toBeVisible(WAIT);
+};
+const sendCode = async (p: Page, code: string) => {
+  await toLogin(p);
+  const step = fix(p, THIS).locator("[data-login-step]");
+  await step.getByLabel(CODE_FIELD).fill(code);
+  await step.getByRole("button", { name: "決定" }).click();
+};
+interface MatchDrive {
+  devs: () => Dev[];
+  local: Partial<Local>;
+  act: (p: Page) => Promise<void>;
+}
+const MATCH_DRIVE: Record<string, MatchDrive> = {
+  "pc-claude-missing": {
+    devs: () => [live(THIS, "高本の MacBook", H.install)],
+    local: { checks: H.install },
+    act: (p) => expect(fix(p, THIS).locator("[data-install-claude]")).toBeEnabled(WAIT),
+  },
+  "pc-claude-installing": {
+    devs: () => [live(THIS, "高本の MacBook", H.install)],
+    local: { checks: H.install, hold: true },
+    act: async (p) => {
+      await fix(p, THIS).locator("[data-install-claude]").click();
+      await expect(fix(p, THIS).getByRole("status")).toHaveText("Claude Code を入れています（1〜2 分）", WAIT);
+    },
+  },
+  "pc-claude-install-error": {
+    devs: () => [live(THIS, "高本の MacBook", H.install)],
+    local: { checks: H.install, installReply: "abort" },
+    act: async (p) => {
+      await fix(p, THIS).locator("[data-install-claude]").click();
+      await expect(fix(p, THIS).getByRole("alert")).toBeVisible(WAIT);
+      await expect(fix(p, THIS).locator("[data-install-claude]")).toBeEnabled(WAIT);
+    },
+  },
+  "pc-claude-broken": {
+    devs: () => [live(THIS, "高本の MacBook", H.repair)],
+    local: { checks: H.repair },
+    act: (p) => expect(fix(p, THIS).locator("[data-install-claude]")).toBeEnabled(WAIT),
+  },
+  "pc-claude-login": {
+    devs: () => [live(THIS, "高本の MacBook", H.login)],
+    local: { checks: H.login },
+    act: (p) => expect(fix(p, THIS).locator("[data-login-claude]")).toBeEnabled(WAIT),
+  },
+  "pc-claude-code": {
+    devs: () => [live(THIS, "高本の MacBook", H.login)],
+    local: { checks: H.login },
+    act: toLogin,
+  },
+  "pc-claude-code-error": {
+    devs: () => [live(THIS, "高本の MacBook", H.login)],
+    local: { checks: H.login },
+    act: async (p) => {
+      await sendCode(p, "K361-BAD-CODE");
+      await expect(fix(p, THIS).getByRole("alert")).toBeVisible(WAIT);
+    },
+  },
+  "pc-claude-done": {
+    devs: () => [live(THIS, "高本の MacBook", H.login)],
+    local: { checks: H.login },
+    act: async (p) => {
+      await sendCode(p, GOOD);
+      await expect(row(p, THIS).getByRole("status")).toHaveText("ログインできました。これで仕事を渡せます", WAIT);
+      await expect(fix(p, THIS)).toHaveCount(0, WAIT);
+    },
+  },
+  "pc-claude-other-device": {
+    devs: () => [live(THIS, "高本の MacBook", H.ok), live(OTHER, "事務所の Mac mini", H.install)],
+    local: { checks: H.ok },
+    act: (p) => expect(fix(p, OTHER)).toBeVisible(WAIT),
+  },
+};
+for (const [id, c] of Object.entries(MATCH_DRIVE)) {
+  for (const w of MATCH_WIDTHS) {
+    test(`K361-UI-021 ${id} 幅 ${w}：Claude Code の区画（箱・題・説明・開く場所・ボタン・ログインの入口とコードの欄・行の中の知らせ）の値がモック /dev/mock/f3-pc/${id} と同じ（共通の道具 matchMock）`, async ({
+      browser,
+    }) => {
+      const opts = { pairs: MATCH_PAIRS, base: "/dev/mock/f3-pc", blur: true } as MatchOptions & { base: string };
+      const { rows, bad } = await matchMock(
+        browser,
+        id,
+        w,
+        async (page) => {
+          await mock(page, c.devs(), c.local);
+          await open(page, w);
+          await c.act(page);
+          await page.evaluate(() => window.scrollTo(0, 0));
+        },
+        opts,
+      );
+      const parts = new Set(rows.map((r) => r.part));
+      expect(parts.has("fix") || parts.has("note"), "Claude Code の区画か行の中の知らせで比べた").toBe(true);
+      expect(bad).toEqual([]);
+    });
+  }
+}

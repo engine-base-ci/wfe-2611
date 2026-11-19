@@ -1,0 +1,34 @@
+{
+ "errors": [
+  {
+   "id": "E-CONN-016",
+   "class": "auth",
+   "where": {
+    "screen": "bridge-setup",
+    "state": "e"
+   },
+   "when": "「PC と使った量」の画面の PC の行で、その PC の Claude Code にログインしていない（自己診断の 2 行目が fix login）",
+   "false_when": "ログイン済み。または Claude Code がまだ入っていない（入れるが先）",
+   "message": "Claude Code にログインできていません。下の「ログインする」を押して、ブラウザで 1 回許可してください",
+   "action": "この画面の「ログインする」を押す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "Bridge"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "Bridge がつながっている PC で「PC と使った量」を開く",
+    "steps": [
+     "この PC の Claude Code にログインしていない状態で画面を開く"
+    ],
+    "needs": "この PC の Claude Code"
+   },
+   "source": [
+    "D-091",
+    "D-093.5"
+   ],
+   "severity": "high"
+  }
+ ]
+}

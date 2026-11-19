@@ -143,13 +143,13 @@ test("K369-MK-005 置き場の道 /dev/mock/f3-pc と /dev/mock/f3-pc/<状態> �
   expect(isBuilt("/dev/mock/f3-pc/pc-menu")).toBe(true);
 });
 
-test("K369-EC-001 部品とモックが引く目録の番号（E-CONN-001・E-CONN-010・E-CONN-011・E-PAGE-003）は errors.json に在り、ソースが引く番号はこの 4 つだけ", () => {
+test("K369-EC-001 部品とモックが引く目録の番号（E-CONN-001・E-CONN-011・E-CONN-016・E-PAGE-003。E-CONN-016 はこの画面用のログインしていないときの文・代表の答え 7）は errors.json に在り、ソースが引く番号はこの 4 つだけ", () => {
   const used = new Set(
     [readFileSync(PARTS_SRC, "utf8"), readFileSync(MOCKS_SRC, "utf8")].flatMap((s) =>
       [...s.matchAll(/errorText\("([A-Z]+-[A-Z]+-\d+)"\)/g)].map((m) => m[1]!),
     ),
   );
-  expect([...used].sort()).toEqual(["E-CONN-001", "E-CONN-010", "E-CONN-011", "E-PAGE-003"]);
+  expect([...used].sort()).toEqual(["E-CONN-001", "E-CONN-011", "E-CONN-016", "E-PAGE-003"]);
   for (const id of used)
     expect(
       ERRORS.some((e) => e.id === id),
@@ -240,7 +240,7 @@ test("K369-UI-006 Claude Code の区画（幅 1440）：入っていない／本
   await expect(part(MAC).getByRole("button", { name: "Claude Code を取り直す" })).toBeEnabled();
 
   await openState(page, "pc-claude-login", 1440);
-  await expect(part(MAC).locator(".k-pc-part-title")).toHaveText(msg("E-CONN-010"));
+  await expect(part(MAC).locator(".k-pc-part-title")).toHaveText(msg("E-CONN-016"));
   await expect(part(MAC).getByRole("button", { name: "ログインする" })).toBeEnabled();
 
   await openState(page, "pc-claude-code", 1440);
