@@ -426,17 +426,26 @@ const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
 const DLG = ".k-dialog";
 //   PC の行は 1 行目（高本の MacBook）だけを比べる（モックは 2 行。組の値はどちらの側もちょうど 1 つの要素で比べる）。
 //   行の高さは比べない：行の中に差す部品（Claude Code の直し方・AI が使うブラウザを選ぶ欄）の見た目は K-361・K-368 の受け持ちで、
-//   K-368 はこの葉の後に入る。行と「…」の位置（x・y）は、見出しの行の「＋ PC をつなぐ」の高さを含めて比べる
+//   この葉と順が無い。行の位置（x・y）は、見出しの行の「＋ PC をつなぐ」の高さを含めて比べる。
+//   「…」の縦の位置（y）は比べない：下絵の 1 行目は選ぶ欄つきで行が上ぞろえ（pc-row-parts.css）、この試験の作り物の PC は browser を持たず
+//   欄が出ないので行は中ぞろえ（connect-pc.css）。欄の有無で「…」が数 px 上下するのは K-368 の受け持ち。
+//   メニューと項目の y は「…」のボタンの上端から比べる（「…」からの並びだけを見る）
 const ROW1 = `${BODY} .k-pc-row:nth-child(1)`;
+const FROM_MORE = {
+  max_width: 1440,
+  canvas: `${ROW1} .k-pc-more`,
+  app: `${ROW1} .k-pc-more`,
+  why: "「…」の縦の位置は行の中の部品（選ぶ欄の有無＝K-368 の受け持ち）で変わる。メニューは「…」からの並びだけを比べる（K-363）",
+};
 const PAIRS: FidelityPair[] = [
   pair(
     "pc-row",
     ROW1,
     BOX.filter((p) => p !== "height"),
   ),
-  pair("pc-more", `${ROW1} .k-pc-more`, [...BOX, "color"]),
-  pair("pc-menu", '[role="menu"]', BOX),
-  pair("pc-menu-item", '[role="menuitem"]', [...BOX, ...TXT]),
+  pair("pc-more", `${ROW1} .k-pc-more`, [...BOX.filter((p) => p !== "y"), "color"]),
+  { ...pair("pc-menu", '[role="menu"]', BOX), y_from: FROM_MORE } as FidelityPair,
+  { ...pair("pc-menu-item", '[role="menuitem"]', [...BOX, ...TXT]), y_from: FROM_MORE } as FidelityPair,
   pair("dlg", DLG, BOX),
   pair("dlg-title", `${DLG} .k-dialog-title`, ["x", "y", ...TXT]),
   pair("dlg-desc", `${DLG} .k-dialog-describe`, ["x", "y", "font-size", "color"]),
