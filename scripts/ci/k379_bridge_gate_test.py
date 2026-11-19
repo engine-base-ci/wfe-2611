@@ -54,13 +54,14 @@ DELEGATE_BRIDGE = "/".join(["apps/api/src/features/F5/delegate", "bridge.ts"])  
 # Bridge の部品の一覧と組み立ての設定（on が名指しする実在のファイル。道を分けて書く・上の訳）
 BRIDGE_PKG = "/".join(["apps/bridge", "package.json"])
 BRIDGE_TSCONFIG = "/".join(["apps/bridge", "tsconfig.json"])
+CRED_API = "apps/api/src/features/F3/credentials/k379-sample.ts"   # 預けたログイン情報の口（K379-CI-008 が名前で指す）
 ON_HITS = [
     "apps/bridge/src/k379-sample.ts",
     "apps/bridge/src/renderer/k379-sample.html",
     "apps/bridge/scripts/k379-sample.mjs",
     BRIDGE_PKG,
     BRIDGE_TSCONFIG,
-    "apps/api/src/features/F3/credentials/k379-sample.ts",
+    CRED_API,
     "apps/api/src/hooks/credentials-k379.ts",
     "apps/api/src/features/F3/connect-pc/k379-sample.ts",
     DELEGATE_BRIDGE,
@@ -289,7 +290,7 @@ class ScopeMap(unittest.TestCase):
         cfg = web_cfg()
         without = {**cfg, "gates": {k: v for k, v in cfg["gates"].items() if k != GID}}
         cases = [([OTHER_SCREEN], "K-99"), ([PART], "K-99"), ([DOC], "K-3"),
-                 ([ON_HITS[0]], "K-99"), ([ON_HITS[3]], "K-1"), ([cfg["all_on"][0]], "K-99")]
+                 ([ON_HITS[0]], "K-99"), ([CRED_API], "K-1"), ([cfg["all_on"][0]], "K-99")]
         for changed, tid in cases:
             a, b = pick(changed, tid), pick(changed, tid, without)
             self.assertEqual((a["g48"], a["g59"], a["tasks"], a["gates"]["70"]), (b["g48"], b["g59"], b["tasks"], b["gates"]["70"]), changed)
