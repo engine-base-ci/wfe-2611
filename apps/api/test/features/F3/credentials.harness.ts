@@ -125,7 +125,7 @@ let ipSeq = 0;
 const nextIp = (): string => `203.0.113.${(ipSeq = (ipSeq % 250) + 1)}`;
 
 /** 共有の試験 k144-contract.test.ts の土台（fixture.ts の Fixture）に、葉の hooks のファイル（apps/api/src/hooks/<file>.ts の register・K-326）を足す。
- *  葉ごとの印の行（// K-353・// K-355）が自分のファイルの名前で 1 回ずつ呼ぶ（ほかの葉の行を当てにしない）。
+ *  葉ごとのファイル（contract/k144.d/K-353.ts・K-355.ts の setup）が自分のファイルの名前で 1 回ずつ呼ぶ（ほかの葉の行を当てにしない）。
  *  ファイルは最初の要求の前に 1 回だけ読む（準備で読まない：実装の前の smoke で、まだ無いファイルを準備で読んで準備ごと落とさない・answer=8f745003d023）。
  *  材料は預けたログイン情報の口が使う欄だけ（秘密の関門は本物の形・保管はメモリ。k144 は値を預けない） */
 export function addCredentialLeafHooks(f: Pick<Fixture, "pool" | "hooks" | "req">, file: string): void {

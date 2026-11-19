@@ -148,13 +148,6 @@ beforeAll(async () => {
   const noAuthSession = { api: { getSession: async () => null } } as unknown as Auth;
   Object.assign(f.hooks, passkeysHooks({ auth: noAuthSession, appPool: f.pool, authPool: f.pool }));
   // K-309 ここまで
-  // 段 4 の預けたログイン情報の口は、葉ごとの hooks のファイルの register（K-326）を葉ごとの 1 行が自分の分だけ足す。最初の要求の前に 1 回だけ読む // K-353
-  //   正しい uuid は無い行なので 404 の道を回る（秘密の関門は本物の形・保管はメモリ。値を預けない）。K-355 の行は K-353 の行を当てにしない // K-353
-  (await import("../F3/credentials.harness.js")).addCredentialLeafHooks(f, "credentials-edit"); // K-353（上書き・消す：K144-API-065・066）
-  (await import("../F3/credentials.harness.js")).addCredentialLeafHooks(f, "credentials-check"); // K-355（確かめ 3 本：K144-API-067〜069）
-  // 段 4 の PC の口も同じ：葉ごとの hooks のファイルを、葉ごとの 1 行が自分の分だけ足す（手助け leaf-hooks.ts は K-364 が運ぶ・最初の要求のときに 1 回だけ読む） // K-364
-  (await import("../F3/leaf-hooks.js")).leafHooks(f, ["device-browser"]); // K-364（ブラウザを選ぶ：K144-API-070）
-  (await import("../F3/leaf-hooks.js")).leafHooks(f, ["device-browser-check"]); // K-365（その PC に宛てる確かめ：K144-API-071）
   f.limits["createTicket"] = 10_000;
   f.limits["saveMyTicketDraft"] = 10_000;
   f.limits["createPairingCode"] = 10_000;
@@ -516,14 +509,6 @@ export const UUID_PARAM_CASES = [
   ["K144-API-058", "listSetupTasks", "query", "scope_id"], // K-250（一覧の口の問い合わせ scope_id）
   ["K144-API-059", "renamePasskey", "path", "id"], // K-309
   ["K144-API-060", "deletePasskey", "path", "id"], // K-309
-  ["K144-API-064", "revokeMyDevice", "path", "id"], // K-362（取り直しの無いセッションでも、形の違う id は取り直しの 403 より先に 422）
-  ["K144-API-065", "updateCredential", "path", "id"], // K-353
-  ["K144-API-066", "deleteCredential", "path", "id"], // K-353
-  ["K144-API-067", "checkCredentialLogin", "path", "id"], // K-355
-  ["K144-API-068", "answerCredentialLoginCheck", "path", "id"], // K-355
-  ["K144-API-069", "reportCredentialCheck", "path", "id"], // K-355（PC の口・PC の印で叩く）
-  ["K144-API-070", "updateMyDevice", "path", "id"], // K-364
-  ["K144-API-071", "checkMyDeviceBrowser", "path", "id"], // K-365
 ] as const;
 // まだ作っていない口（501）の代表：形の違う id は 422 が 501 より先（PM の決め 2026-11-08 09:22・D-129.42）
 export const UNBUILT_UUID_CASE = ["answerAgentPermission", "path", "pid"] as const;
@@ -537,10 +522,6 @@ const BODIES: Record<string, unknown> = {
   returnApproval: { note: "直してください" }, // K-163
   completeTicket: { todo_checked: [], todo_version: 1, conditions_confirmed: true }, // K-165
   renamePasskey: { name: "仕事の Mac" }, // K-309
-  updateCredential: { description: "説明" }, // K-353
-  answerCredentialLoginCheck: { request_id: "rq-k144", code: "123456" }, // K-355
-  reportCredentialCheck: { job_id: "3fa85f64-5717-4562-b3fc-2c963f66afa6", state: "ok" }, // K-355
-  updateMyDevice: { browser: "chrome" }, // K-364
 };
 /** uuid でない道の値（:name など）の正しい値。callKanameTool の道具の名前は決まった名前だけ（PATH_PATTERNS・K-62） */
 const OTHER_PATH: Record<string, string> = { name: "ticket_read" };
@@ -661,49 +642,6 @@ describe("K-144 ⑬ 類 C（回 6）：入口がセッションを解けない�
     expect(reached, "振る舞い（hooks）に届いた").toBe(0);
   });
 });
-
-// K-362 ここから
-describe("K-144 ㉖ 付けるまで進めない（K-321）：段 4 で作った口も、印（mfaPending）の立ったセッションは入口で 403・MFA_REQUIRED で止まり、振る舞いに届かない", () => {
-  it("K144-API-072 revokeMyDevice（PC を外す・DELETE /bridge/devices/:id）：印の立ったセッション（取り直し済み）は 403・MFA_REQUIRED。外す振る舞い（hooks）に届かず、外れた PC の行は増えない。契約で mfaOpen でなく、並びに 403 がある", async () => {
-    const d = def("revokeMyDevice");
-    expect(d.mfaOpen).toBe(false);
-    expect(d.errors).toContain(403);
-    let reached = 0;
-    const app = createApp({
-      version: "test",
-      repo: {} as never, // 入口で止まるので、表には届かない
-      resolve: (async () => ({
-        ctx: { tenantId: writer.tenantId, userId: writer.id, role: "member", stepUpAt: new Date() },
-        sessionId: "",
-        authUserId: "",
-        termsPending: false,
-        mfaPending: true,
-      })) as never,
-      contract: {
-        hooks: {
-          revokeMyDevice: {
-            before: async () => {
-              reached++;
-              return { status: 418, body: {} };
-            },
-          },
-        },
-      },
-    });
-    const revoked = () =>
-      count("select count(*) as n from sessions where kind_id = 'bridge' and revoked_at is not null");
-    const before = await revoked();
-    const r = await app.request(`http://localhost/api/v1/bridge/devices/${randomUUID()}`, {
-      method: "DELETE",
-      headers: { "content-type": "application/json", authorization: "Bearer k144-mfa", "x-forwarded-for": nextIp() },
-    });
-    expect(r.status).toBe(403);
-    expect(((await r.json()) as { code?: string }).code).toBe("MFA_REQUIRED");
-    expect(reached, "振る舞い（hooks）に届いた").toBe(0);
-    expect(await revoked()).toBe(before);
-  });
-});
-// K-362 ここまで
 
 // 類 E（回 9・Q5 回 8 追加-1）：口が「無い」ことで 422 にする欄（必須の欄）。契約の入力の形の required とちょうど同じ
 //   （scripts/ci/contract_shape_test.py の K144-SHAPE-020 が、この表と契約の required と口の読み取りの表 REQUIRED_INPUTS を 1 対 1 で見る）。
