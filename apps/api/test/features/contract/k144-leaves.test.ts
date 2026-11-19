@@ -25,6 +25,9 @@ const BODY = join(HERE, "k144-contract.test.ts");
 const PLACE = join(HERE, "k144.d");
 // 置き場の説明のファイルの名前。字のまま 1 つに書くと、範囲の検査（ci_scope.py の no_test_path_reads）が根の同じ名前の文書を読む試験と数えるので、分けて書く
 const README = ["README", "md"].join(".");
+const OWN_LEAF = "K-378.ts"; // この葉のつなぎの確かめのファイル（本体の回の中で流れる）
+// 本体の回の中で流れる行。この置き場の試験の題には書かない（題に在ると、本体が葉だけの試験を流さなくても「流れた」に数えられる）
+const OWN_ROW = "K378-KL-019";
 
 interface Loader {
   K144LeafError: new (message?: string) => Error;
@@ -359,6 +362,24 @@ describe("K-378 ④ 本物の置き場と本体", () => {
     const all = readdirSync(PLACE);
     expect(all).toContain("_base.ts");
     expect(all).toContain(README);
+  });
+
+  it("K378-KL-018 置き場に、この葉のつなぎの確かめのファイル（K-378.ts）が在る：出すのは leaf だけで鍵は setup と tests・入口の uuid の行と体を持たない・試験の土台を値で読み込まない・本体の回の中で流れる行の題をちょうど 1 つ持つ", () => {
+    expect(leafNames()).toContain(OWN_LEAF);
+    const own = readFileSync(join(PLACE, OWN_LEAF), "utf8");
+    expect(own).toMatch(/^export const leaf: K144Leaf = \{$/m);
+    expect(own.match(/^export /gm) ?? []).toHaveLength(1);
+    expect(own).toMatch(/^ {2}setup: /m);
+    expect(own).toMatch(/^ {2}tests: /m);
+    expect(rowsIn(own)).toEqual([]);
+    expect(own).not.toMatch(/^ {2}(UUID_PARAM_CASES|BODIES)\b/m);
+    // 試験の土台（DB の住所を読み込みの時に読む）は値で読み込まない。型は _base.ts から
+    expect([...own.matchAll(/^import (type )?.* from "([^"]+)";$/gm)].map((m) => `${m[1] ?? ""}${m[2]}`)).toEqual([
+      "vitest",
+      "type ./_base.js",
+    ]);
+    // 本体の回の中で流れる行（CI は、この題の試験が本体の回で通ったかで判定する。本体が葉だけの試験を並べなければ「流れていない」になる）
+    expect(own.match(new RegExp(`\\bit\\("${OWN_ROW} `, "g")) ?? []).toHaveLength(1);
   });
 
   it("K378-KL-016 本体の前からの行は 1 つも減っていない：入口の uuid の行 23・体の鍵 7・行 ID 001〜060（行と試験の題の頭）が本体に全部在る", () => {

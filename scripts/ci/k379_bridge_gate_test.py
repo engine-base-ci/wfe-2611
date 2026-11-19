@@ -51,10 +51,15 @@ BUILD = "pnpm --filter @kaname/bridge build"
 #   「そのファイルを使う試験」としてこの試験を拾い、そのファイルを変える葉の全部に「替えない」の行を書かせることになる。
 # on に当たる変更（1 つずつ）。Bridge の道と、預けたログイン情報の口・DB・画面と、的のログイン画面
 DELEGATE_BRIDGE = "/".join(["apps/api/src/features/F5/delegate", "bridge.ts"])   # on がファイル 1 つを名指しする物（道を分けて書く・上の訳）
+# Bridge の部品の一覧と組み立ての設定（on が名指しする実在のファイル。道を分けて書く・上の訳）
+BRIDGE_PKG = "/".join(["apps/bridge", "package.json"])
+BRIDGE_TSCONFIG = "/".join(["apps/bridge", "tsconfig.json"])
 ON_HITS = [
     "apps/bridge/src/k379-sample.ts",
     "apps/bridge/src/renderer/k379-sample.html",
     "apps/bridge/scripts/k379-sample.mjs",
+    BRIDGE_PKG,
+    BRIDGE_TSCONFIG,
     "apps/api/src/features/F3/credentials/k379-sample.ts",
     "apps/api/src/hooks/credentials-k379.ts",
     "apps/api/src/features/F3/connect-pc/k379-sample.ts",
@@ -187,7 +192,7 @@ class ScopeMap(unittest.TestCase):
         self.assertEqual(len(g70["on"]), 4, "70 の on は前のまま 4 個（比べ方の道具 2 つ・突き合わせの設定・キャンバスの絵。当たり方は K379-CI-008 と K-238 の試験が見る）")
 
     def test_K379_CI_004_on_changes_pick_gate(self) -> None:
-        """K379-CI-004 チケットの CI：on に当たる変更（Bridge の src と台本・預けたログイン情報の口と登録・PC をつなぐ口・仕事を取る口・預けたログイン情報の migration と行の守り・
+        """K379-CI-004 チケットの CI：on に当たる変更（Bridge の src と台本・Bridge の部品の一覧と組み立ての設定・預けたログイン情報の口と登録・PC をつなぐ口・仕事を取る口・預けたログイン情報の migration と行の守り・
         預けたログイン情報の画面・的のログイン画面）のどれか 1 つで、73 に段の試験が全部選ばれ、web の組が起きる回に止める文が出ない。
         チケット自身・依存のチケットの tests に在る／段の試験が読み込む部品を変えた、でも選ばれる"""
         mine = sorted(gate()["tests"])
@@ -264,7 +269,7 @@ class ScopeMap(unittest.TestCase):
         """K379-CI-007 on に当たる変更で画面の組そのものが起きる：jobs.web.paths に Bridge の src と台本が在り、on の glob はどれも apps/web の中か jobs.web.paths に当たる
         （当たらない on は「選ばれたのに組が起きない」）"""
         paths = json.loads(SCOPE.read_text(encoding="utf-8"))["jobs"]["web"]["paths"]
-        for p in ("apps/bridge/src/**", "apps/bridge/scripts/**"):
+        for p in ("apps/bridge/src/**", "apps/bridge/scripts/**", BRIDGE_PKG, BRIDGE_TSCONFIG):
             self.assertIn(p, paths)
         for pat in gate()["on"]:
             f = sample(pat)
