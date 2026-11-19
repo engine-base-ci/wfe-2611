@@ -6,10 +6,12 @@
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { E, msg, setupCredentialDevice, type Pc, type Sealed, type Who } from "./credential-device.harness.js";
+// 作り物の秘密の値は _fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K354_UNIQUE_PASSWORD, K355_KEY_VALUE, K355_PASSWORD } from "../../_fake/secrets.js";
 
 const h = setupCredentialDevice("k354");
 const T = 60_000;
-const PASSWORD = "S3cret-Plain!";
+const PASSWORD = K355_PASSWORD;
 
 /** 本人・PC・個人のログイン情報（PC をつなぐ前に預けるので、預けた直後の確かめは積まれない） */
 async function setup(tag: string, o: Parameters<typeof h.cred>[1] = {}): Promise<{ w: Who; p: Pc; id: string }> {
@@ -125,7 +127,7 @@ describe("K-354 resolveCredential：取り出せるとき", () => {
       const k = h.executorKey();
       const r = await h.resolve(pb, body(job, id, k.pub));
       expect(r.status, await r.clone().text()).toBe(201);
-      expect(k.open(await sealed(r), job, id)["password"]).toBe("S3cret-Plain!");
+      expect(k.open(await sealed(r), job, id)["password"]).toBe(K355_PASSWORD);
     },
     T,
   );
@@ -151,7 +153,7 @@ describe("K-354 resolveCredential：取り出せるとき", () => {
     "K354-API-006 API キー（kind key）：201・kind key・開けると { value }",
     async () => {
       const w = await h.who("key");
-      const id = await h.cred(w, { kind: "key", value: "sk_test_value_0000" });
+      const id = await h.cred(w, { kind: "key", value: K355_KEY_VALUE });
       const p = await h.pc(w);
       const job = await chatTaken(p, w.user.memberId, w.user.tenantId);
       const k = h.executorKey();
@@ -159,7 +161,7 @@ describe("K-354 resolveCredential：取り出せるとき", () => {
       expect(r.status, await r.clone().text()).toBe(201);
       const s = await sealed(r);
       expect(s.kind).toBe("key");
-      expect(k.open(s, job, id)).toEqual({ value: "sk_test_value_0000" });
+      expect(k.open(s, job, id)).toEqual({ value: K355_KEY_VALUE });
     },
     T,
   );
@@ -362,7 +364,7 @@ describe("K-354 resolveCredential：取り出せないとき", () => {
   it(
     "K354-API-016 秘密を出さない：取り出す間のログに、ログイン名・パスワード・鍵の値の字が無い",
     async () => {
-      const { w, p, id } = await setup("log", { password: "Zq9-unique-pass-777" });
+      const { w, p, id } = await setup("log", { password: K354_UNIQUE_PASSWORD });
       const job = await checkJob(w, p, id);
       const logs = await h.captureLogs(async () => {
         expect((await h.resolve(p, body(job, id, h.executorKey().pub))).status).toBe(201);

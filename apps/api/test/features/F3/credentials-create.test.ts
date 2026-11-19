@@ -21,6 +21,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { RateLimited } from "@kaname/secrets";
 import { setupCredentials, type Person } from "./credentials.harness.js";
+// 作り物の秘密の値は _fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K352_KEY_VALUE, K352_PASSWORD, K352_TOTP_SECRET, K352_TOTP_SECRET_SPACED } from "../../_fake/secrets.js";
 
 const h = setupCredentials();
 const KEYS = [
@@ -39,8 +41,8 @@ const KEYS = [
   "updated_at",
   "use_count",
 ];
-const PASSWORD = "Pass-word-K352-zz";
-const KEY_VALUE = "sk_live_k352_value_zz";
+const PASSWORD = K352_PASSWORD;
+const KEY_VALUE = K352_KEY_VALUE;
 const jstDay = (offsetDays = 0) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date(Date.now() + offsetDays * 86_400_000));
 
@@ -298,17 +300,17 @@ describe("K-352 預ける口", () => {
       "totp_secret",
     );
     await expect422(
-      await post(me, loginBody({ two_factor: "sms", totp_secret: "JBSWY3DPEHPK3PXP" })),
+      await post(me, loginBody({ two_factor: "sms", totp_secret: K352_TOTP_SECRET })),
       "E-VAL-003",
       "totp_secret",
     );
-    const r = await post(me, loginBody({ two_factor: "totp", totp_secret: "jbsw y3dp ehpk 3pxp" }));
+    const r = await post(me, loginBody({ two_factor: "totp", totp_secret: K352_TOTP_SECRET_SPACED }));
     expect(r.status, await r.clone().text()).toBe(201);
     const d = (await h.json(r)).data as Record<string, unknown>;
     expect(d["two_factor"]).toBe("totp");
     const row = (await h.row(String(d["id"])))!;
     expect(row["kind_id"]).toBe("password_totp");
-    expect((await h.plain(me, String(row["vault_ref"])))?.["totp_secret"]).toBe("JBSWY3DPEHPK3PXP");
+    expect((await h.plain(me, String(row["vault_ref"])))?.["totp_secret"]).toBe(K352_TOTP_SECRET);
   });
 
   it("K352-API-013 知らない欄（vault_ref・owner_member_id）と、決まった値の外（layer・kind・two_factor）は 422 で何も置かない", async () => {

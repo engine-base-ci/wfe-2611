@@ -40,6 +40,8 @@ import {
   type PairsOptions,
 } from "./credentials-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+// 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K372_WRONG_STEP_PW } from "../../test/_fake/secrets";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -339,7 +341,7 @@ test("K372-UI-011 手順 S3 の失敗：取り直しの口が 401 STEP_UP_FAILED
   await openAdd(page);
   await fillLogin(page);
   await save(page).click();
-  await checkDialog(page).getByLabel("パスワード", { exact: true }).fill(["wrong", "k356"].join("-"));
+  await checkDialog(page).getByLabel("パスワード", { exact: true }).fill(K372_WRONG_STEP_PW);
   await checkDialog(page).getByRole("button", { name: "確かめる", exact: true }).click();
   await expect(checkDialog(page)).toContainText(wrong);
   expect(m.creates).toHaveLength(1);

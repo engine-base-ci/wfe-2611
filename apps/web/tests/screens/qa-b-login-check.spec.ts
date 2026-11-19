@@ -11,6 +11,8 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { admin } from "../_lib/api";
 import { row } from "../k/credentials-mock";
+// 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K370_WRONG_PASSWORD } from "../../test/_fake/secrets";
 import {
   PASSWORD,
   aimAtFake,
@@ -78,7 +80,7 @@ test("K370-E2E-002 CHT-38-002 パスワードが違う → 行の札が「パス
   page,
 }) => {
   const u = await openFresh(page);
-  const id = await deposit(page, { name: "K370_BAD", password: ["wrong", "password", "k370"].join("-") });
+  const id = await deposit(page, { name: "K370_BAD", password: K370_WRONG_PASSWORD });
   await aimAtFake(id, fakeUrl("ok"));
   await runBridge(u);
   expect(await settled(page, id, "K370_BAD")).toBe("bad_password");

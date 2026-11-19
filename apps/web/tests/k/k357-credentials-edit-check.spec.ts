@@ -9,6 +9,8 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { admin, loginAs, setupStep, signupViaApi } from "../_lib/api";
 import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
+// 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K357_FAKE_PW, K357_FAKE_VALUE, K357_STEP_PW } from "../../test/_fake/secrets";
 
 const PATH = "/settings/credentials";
 const SEC = 'section[aria-labelledby="credentials-title"]';
@@ -20,10 +22,10 @@ const NOW = "2026-11-18T03:00:00Z";
 const POLL_MS = 3_000;
 const WS_NAME = "株式会社ENGINE BASE";
 const ME_NAME = "高本 聖斗";
-/** 試験の作り物の値（秘密の検査に引っかからないよう組み立てる・本物の秘密ではない） */
-const FAKE_VALUE = ["value", "k357", "new"].join("-");
-const FAKE_PW = ["plain", "k357", "new"].join("-");
-const STEP_PW = ["step", "k357", "ok"].join("-");
+/** 試験の作り物の値（本物の秘密ではない・値は _fake/secrets.ts の K-357 の区切り） */
+const FAKE_VALUE = K357_FAKE_VALUE;
+const FAKE_PW = K357_FAKE_PW;
+const STEP_PW = K357_STEP_PW;
 const USER_MAIL = "user-k357@example.com";
 
 test.use({ timezoneId: "Asia/Tokyo" });

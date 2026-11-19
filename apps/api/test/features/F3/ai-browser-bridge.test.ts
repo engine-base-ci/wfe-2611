@@ -5,6 +5,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
 import { leafHooks } from "./leaf-hooks.js";
+// 作り物の秘密の値は _fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K366_UNKNOWN_DEVICE_TOKEN } from "../../_fake/secrets.js";
 
 let f: Fixture;
 let T1: { tenantId: string; rootScope: string };
@@ -94,7 +96,7 @@ describe("K-366 Bridge の窓から選び直す（口・本物の DB）", () => 
     await f.admin.query("update sessions set revoked_at = now() where id = $1", [gone.device_id]);
     const body = { browser: "off" };
     expect((await choose({}, body)).status).toBe(401);
-    expect((await choose(dev(`kpc_${"b".repeat(43)}`), body)).status).toBe(401);
+    expect((await choose(dev(K366_UNKNOWN_DEVICE_TOKEN), body)).status).toBe(401);
     expect((await choose(dev(gone.device_token), body)).status).toBe(401);
     expect((await choose(p.auth, body)).status).toBe(403);
     expect(await browserOf(d.device_id)).toBe("chrome");

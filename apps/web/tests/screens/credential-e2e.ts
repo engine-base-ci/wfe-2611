@@ -8,13 +8,15 @@ import { expect, type Page } from "@playwright/test";
 import { admin, loginAs, setupDone, signupViaApi } from "../_lib/api";
 import { startAgentBridge, type AgentBridge } from "../_lib/agent-bridge";
 import { PATH, SEC, addDialog, choose, openAdd, row, save } from "../k/credentials-mock";
+// 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K370_PASSWORD, K370_TOTP_KEY } from "../../test/_fake/secrets";
 
 export const WEB = process.env["BASE_URL"] ?? "http://127.0.0.1:3124";
 /** 的（/dev/fake-login）が通すログイン名とパスワード（apps/web/app/(dev)/dev/fake-login/page.tsx の頭の注） */
 export const LOGIN = "me@example.com";
-export const PASSWORD = ["S3cret", "Plain!"].join("-");
+export const PASSWORD = K370_PASSWORD;
 export const SMS_CODE = "246810";
-export const TOTP_KEY = ["JBSW", "Y3DP", "EHPK", "3PXP"].join("");
+export const TOTP_KEY = K370_TOTP_KEY;
 
 export type User = Awaited<ReturnType<typeof signupViaApi>>;
 /** 預ける小窓の「2 段階の種類」の選び（K-372 の小窓の字） */

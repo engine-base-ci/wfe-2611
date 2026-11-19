@@ -9,6 +9,8 @@ import { expect, type Page, type Request, type Route } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { admin, setupStep, signupViaApi } from "../_lib/api";
 import type { MatchOptions } from "./stage2-match";
+// 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K356_FAKE_PW, K356_FAKE_TOTP, K356_FAKE_VALUE, K356_STEP_PW } from "../../test/_fake/secrets";
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, "../../../..");
@@ -26,11 +28,11 @@ export const ERRORS = (
   }
 ).errors;
 export const msg = (id: string): string => ERRORS.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
-/** 試験の作り物の値（秘密の検査に引っかからないよう組み立てる・本物の秘密ではない） */
-export const FAKE_PW = ["plain", "k356", "login"].join("-");
-export const FAKE_VALUE = ["value", "k356", "key"].join("-");
-export const FAKE_TOTP = ["JBSW", "Y3DP", "EHPK", "3PXP"].join("");
-export const STEP_PW = ["step", "k356", "ok"].join("-");
+/** 試験の作り物の値（本物の秘密ではない・値は _fake/secrets.ts の K-356 の区切り） */
+export const FAKE_PW = K356_FAKE_PW;
+export const FAKE_VALUE = K356_FAKE_VALUE;
+export const FAKE_TOTP = K356_FAKE_TOTP;
+export const STEP_PW = K356_STEP_PW;
 export const USER_MAIL = "user-k356@example.com";
 
 // ---------------------------------------------------------------- 口の答え（K-351 の toCredential の形・正は 11_tickets/K-351.md）

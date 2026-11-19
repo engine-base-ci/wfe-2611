@@ -22,11 +22,20 @@
 //     証跡 credential.delete
 import { beforeAll, describe, expect, it } from "vitest";
 import { setupCredentials, type Person } from "./credentials.harness.js";
+// 作り物の秘密の値は _fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import {
+  K353_NEW_PW,
+  K353_NEW_VALUE,
+  K353_OLD_PW,
+  K353_OLD_VALUE,
+  K353_RACE_VALUE_1,
+  K353_RACE_VALUE_2,
+} from "../../_fake/secrets.js";
 
 const h = setupCredentials();
-const OLD_PW = "Old-pass-K353-zz";
-const NEW_PW = "New-pass-K353-yy";
-const NEW_VALUE = "sk_live_k353_new_value";
+const OLD_PW = K353_OLD_PW;
+const NEW_PW = K353_NEW_PW;
+const NEW_VALUE = K353_NEW_VALUE;
 
 let A: { tenantId: string; rootScope: string };
 let B: { tenantId: string; rootScope: string };
@@ -64,7 +73,7 @@ const make = async (
           layer: o.layer ?? "personal",
           kind: "key",
           name,
-          value: "sk_old_value",
+          value: K353_OLD_VALUE,
           destinations: ["api.old.example.com"],
         };
   const r = await h.req("POST", "/credentials", { body, headers: h.as(p) });
@@ -365,7 +374,10 @@ describe("K-353 上書きの口", () => {
     const me = await fresh();
     const c = await make(me, { kind: "key" });
     const puts = h.vault.puts.length;
-    const rs = await Promise.all([patch(me, c.id, { value: "sk_race_1" }), patch(me, c.id, { value: "sk_race_2" })]);
+    const rs = await Promise.all([
+      patch(me, c.id, { value: K353_RACE_VALUE_1 }),
+      patch(me, c.id, { value: K353_RACE_VALUE_2 }),
+    ]);
     expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
     expect((await h.json(rs.find((r) => r.status === 409)!))["code"]).toBe("E-CRED-009");
     const ref = String((await h.row(c.id))!["vault_ref"]);

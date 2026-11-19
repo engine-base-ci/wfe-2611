@@ -28,6 +28,8 @@ import type { Config } from "@kaname/config";
 import type { MailLike } from "@kaname/notify";
 import { agreeCurrentTerms } from "../../../../../packages/db/test/agree-terms.js";
 import { bootApi, type BootOptions } from "../../../src/server.js";
+// K-358：書き直した行の作り物の秘密の値は _fake/secrets.ts に置いて import する（K-328）
+import { K358_K321_PASSWORD } from "../../_fake/secrets.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DB_PKG = join(HERE, "..", "..", "..", "..", "..", "packages", "db");
@@ -304,7 +306,7 @@ describe("K-321 付けるまで進めない：入口の止め", () => {
           layer: "personal",
           kind: "login",
           login: "k321",
-          password: "k321-secret-0000",
+          password: K358_K321_PASSWORD,
           two_factor: "none",
           destinations: ["k321.example.com"],
         },

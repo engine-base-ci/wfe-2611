@@ -26,6 +26,8 @@ import {
 import { expect } from "vitest";
 import { BRIDGE_PROTOCOL_MIN } from "../../../src/features/F3/connect-pc/hooks.js";
 import { PW, VERIFY_CODE, msg, pendingOf, setupLogin, totp, type Login, type User } from "../F1/login.harness.js";
+// 作り物の秘密の値は _fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K355_KEY_VALUE, K355_PASSWORD } from "../../_fake/secrets.js";
 
 export { PW, msg, type User };
 export const CREDENTIALS = "/api/v1/credentials";
@@ -244,11 +246,11 @@ export function setupCredentialDevice(prefix: string): CredHarness {
       ...(kind === "login"
         ? {
             login: o.login ?? "me@example.com",
-            password: o.password ?? "S3cret-Plain!",
+            password: o.password ?? K355_PASSWORD,
             two_factor: o.twoFactor ?? "none",
             ...(o.totpSecret ? { totp_secret: o.totpSecret } : {}),
           }
-        : { value: o.value ?? "sk_test_value_0000" }),
+        : { value: o.value ?? K355_KEY_VALUE }),
     };
     const r = await h.req("POST", CREDENTIALS, body, { headers: w.bearer });
     expect(r.status, await r.clone().text()).toBe(201);

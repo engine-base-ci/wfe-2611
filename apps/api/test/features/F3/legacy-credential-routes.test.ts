@@ -7,6 +7,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { setupLogin } from "../F1/login.harness.js";
+// 作り物の秘密の値は _fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K358_UNKNOWN_DEVICE_TOKEN } from "../../_fake/secrets.js";
 
 const h = setupLogin("k358");
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
@@ -26,7 +28,7 @@ describe("K-358 前の道すじを消した", () => {
     for (const [method, path, body] of GONE) {
       const plain = await h.req(method, path, body);
       expect(plain.status, `${method} ${path}`).toBe(404);
-      const withPc = await h.req(method, path, body, { headers: { "x-bridge-session": `kpc_${"a".repeat(43)}` } });
+      const withPc = await h.req(method, path, body, { headers: { "x-bridge-session": K358_UNKNOWN_DEVICE_TOKEN } });
       expect(withPc.status, `${method} ${path}（PC の印）`).toBe(404);
     }
   }, 60_000);
