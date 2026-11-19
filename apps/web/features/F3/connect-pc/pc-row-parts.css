@@ -105,6 +105,9 @@
 }
 .k-pc-choice input {
   flex: none;
+  /* 丸を 1 行目の字の真ん中にそろえる（箱の高さを行の高さに・丸は箱の真ん中に描かれる） */
+  height: 1lh;
+  margin-block: 0;
   accent-color: var(--k-primary);
 }
 .k-pc-choice input:disabled,
