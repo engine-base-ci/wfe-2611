@@ -1,0 +1,412 @@
+// K-354 PC がログイン情報を取り出す口 resolveCredential（POST /api/v1/bridge/credentials/resolve・D-128.57 ②④）。
+//   取り出せるのは、つないだ PC が取った動いている仕事のためだけ・持ち主の分身（個人の物）かその範囲の人（ワークスペースの物）だけ・
+//   使える場所（宛先のドメイン）に入れるときだけ。答えは PC の鍵でしか開けない封（平文を返さない形）。
+// 本番と同じ bootApi・本物の DB・本物の PC の印・本物の関門 C8（土台 credential-device.harness.ts・K-355 が持ち込む）。
+// テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
+import { generateKeyPairSync } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { E, msg, setupCredentialDevice, type Pc, type Sealed, type Who } from "./credential-device.harness.js";
+
+const h = setupCredentialDevice("k354");
+const T = 60_000;
+const PASSWORD = "S3cret-Plain!";
+
+/** 本人・PC・個人のログイン情報（PC をつなぐ前に預けるので、預けた直後の確かめは積まれない） */
+async function setup(tag: string, o: Parameters<typeof h.cred>[1] = {}): Promise<{ w: Who; p: Pc; id: string }> {
+  const w = await h.who(tag);
+  const id = await h.cred(w, o);
+  const p = await h.pc(w);
+  return { w, p, id };
+}
+/** 確かめの仕事を積んで PC が取る */
+async function checkJob(w: Who, p: Pc, id: string): Promise<string> {
+  const r = await h.check(w, id);
+  expect(r.status, await r.clone().text()).toBe(201);
+  const job = await h.take(p);
+  expect(job, "確かめの仕事を取る").not.toBeNull();
+  return job!.job_id;
+}
+/** 会話の仕事を積んで PC が取る */
+async function chatTaken(p: Pc, memberId: string, tenantId: string): Promise<string> {
+  const id = await h.chatJob(memberId, tenantId);
+  const got = await h.take(p);
+  expect(got?.job_id, "会話の仕事を取る").toBe(id);
+  return id;
+}
+const body = (job: string, cred: string, pub: string, destination = "hacchu-navi.example") => ({
+  job_id: job,
+  credential_id: cred,
+  destination,
+  executor_key: pub,
+});
+const sealed = async (r: Response) => (await h.json(r)).data as unknown as Sealed;
+const useCount = async (id: string) => Number((await h.credRow(id))["use_count"]);
+
+describe("K-354 resolveCredential：取り出せるとき", () => {
+  it(
+    "K354-API-001 確かめの仕事・使える場所に入れる：201。答えの鍵は決めた 10 個で、PC の鍵で開けるとログイン名・パスワード・鍵。答えの字に平文は無い・no-store",
+    async () => {
+      const { w, p, id } = await setup("ok", { password: PASSWORD, twoFactor: "sms" });
+      const job = await checkJob(w, p, id);
+      const k = h.executorKey();
+      const r = await h.resolve(p, body(job, id, k.pub));
+      const text = await r.clone().text();
+      expect(r.status, text).toBe(201);
+      const s = await sealed(r);
+      expect(Object.keys(s).sort()).toEqual(
+        [
+          "ciphertext_for_executor",
+          "credential_id",
+          "destinations",
+          "expires_at",
+          "iv",
+          "kind",
+          "name",
+          "server_key",
+          "tag",
+          "two_factor",
+        ].sort(),
+      );
+      expect(s).toMatchObject({
+        credential_id: id,
+        kind: "login",
+        destinations: ["hacchu-navi.example"],
+        two_factor: "sms",
+      });
+      expect(k.open(s, job, id)).toEqual({ login: "me@example.com", password: PASSWORD, totp_secret: null });
+      expect(text).not.toContain(PASSWORD);
+      expect(text).not.toContain("me@example.com");
+      expect(r.headers.get("cache-control") ?? "").toContain("no-store");
+    },
+    T,
+  );
+
+  it(
+    "K354-API-002 使った記録：use_count が 1 増え last_used_at が入る。証跡 credential.bridge_resolve（job_id つき・値は無い）が 1 つ",
+    async () => {
+      const { w, p, id } = await setup("used");
+      const job = await checkJob(w, p, id);
+      expect((await h.resolve(p, body(job, id, h.executorKey().pub))).status).toBe(201);
+      const row = await h.credRow(id);
+      expect(Number(row["use_count"])).toBe(1);
+      expect(row["last_used_at"]).not.toBeNull();
+      const a = (
+        await h.admin.query(
+          "select payload::text as t from audit_events where action = 'credential.bridge_resolve' and target_id = $1",
+          [id],
+        )
+      ).rows as { t: string }[];
+      expect(a).toHaveLength(1);
+      expect(a[0]!.t).toContain(job);
+      expect(a[0]!.t).not.toContain(PASSWORD);
+    },
+    T,
+  );
+
+  it(
+    "K354-API-003 持ち主の分身の会話の仕事で、自分の個人の物：201",
+    async () => {
+      const { w, p, id } = await setup("chat");
+      const job = await chatTaken(p, w.user.memberId, w.user.tenantId);
+      expect((await h.resolve(p, body(job, id, h.executorKey().pub))).status).toBe(201);
+    },
+    T,
+  );
+
+  it(
+    "K354-API-004 ワークスペースの物は、同じワークスペースのほかの人の仕事でも 201（その範囲の人の実行）",
+    async () => {
+      const a = await h.who("ws-a");
+      const id = await h.cred(a, { layer: "workspace" });
+      const b = await h.who("ws-b");
+      const bm = await h.joinWorkspace(b.user, a.user.tenantId);
+      const pb = await h.pc(b);
+      const job = await chatTaken(pb, bm, a.user.tenantId);
+      const k = h.executorKey();
+      const r = await h.resolve(pb, body(job, id, k.pub));
+      expect(r.status, await r.clone().text()).toBe(201);
+      expect(k.open(await sealed(r), job, id)["password"]).toBe("S3cret-Plain!");
+    },
+    T,
+  );
+
+  it(
+    "K354-API-005 使える場所の合わせ方：下の階層（login.）・大文字・URL の形で送っても通る",
+    async () => {
+      const { w, p, id } = await setup("sub");
+      const job = await checkJob(w, p, id);
+      for (const d of [
+        "login.hacchu-navi.example",
+        "HACCHU-NAVI.example",
+        "https://Login.Hacchu-Navi.example/sign-in?x=1",
+      ]) {
+        const r = await h.resolve(p, body(job, id, h.executorKey().pub, d));
+        expect(r.status, d).toBe(201);
+      }
+    },
+    T,
+  );
+
+  it(
+    "K354-API-006 API キー（kind key）：201・kind key・開けると { value }",
+    async () => {
+      const w = await h.who("key");
+      const id = await h.cred(w, { kind: "key", value: "sk_test_value_0000" });
+      const p = await h.pc(w);
+      const job = await chatTaken(p, w.user.memberId, w.user.tenantId);
+      const k = h.executorKey();
+      const r = await h.resolve(p, body(job, id, k.pub));
+      expect(r.status, await r.clone().text()).toBe(201);
+      const s = await sealed(r);
+      expect(s.kind).toBe("key");
+      expect(k.open(s, job, id)).toEqual({ value: "sk_test_value_0000" });
+    },
+    T,
+  );
+});
+
+describe("K-354 resolveCredential：取り出せないとき", () => {
+  it(
+    "K354-API-007 個人の物を、同じワークスペースのほかの人の仕事で：404（在るかを漏らさない）。証跡 credential.bridge_denied（理由 not_owner）・use_count はそのまま",
+    async () => {
+      const a = await h.who("own-a");
+      const id = await h.cred(a, { layer: "personal" });
+      const b = await h.who("own-b");
+      const bm = await h.joinWorkspace(b.user, a.user.tenantId);
+      const pb = await h.pc(b);
+      const job = await chatTaken(pb, bm, a.user.tenantId);
+      const r = await h.resolve(pb, body(job, id, h.executorKey().pub));
+      expect(r.status).toBe(404);
+      expect(await useCount(id)).toBe(0);
+      const denied = (
+        await h.admin.query(
+          "select payload->>'reason' as r from audit_events where action = 'credential.bridge_denied' and target_id = $1",
+          [id],
+        )
+      ).rows as { r: string }[];
+      expect(denied.map((x) => x.r)).toEqual(["not_owner"]);
+    },
+    T,
+  );
+
+  it(
+    "K354-API-008 ほかのワークスペースの物・消した物・確かめの仕事に結んでいない物：どれも 404・use_count はそのまま",
+    async () => {
+      const { w, p, id } = await setup("nf");
+      const other = await h.who("nf-other");
+      const theirs = await h.cred(other);
+      const gone = await h.cred(w);
+      await h.admin.query("update credentials set deleted_at = now() where id = $1", [gone]);
+      const second = await h.cred(w);
+      await h.drain(p);
+      const job = await checkJob(w, p, id);
+      for (const [label, c] of [
+        ["ほかのワークスペース", theirs],
+        ["消した", gone],
+        ["結んでいない", second],
+      ] as const) {
+        const r = await h.resolve(p, body(job, c, h.executorKey().pub));
+        expect(r.status, label).toBe(404);
+        expect(await useCount(c), label).toBe(0);
+      }
+    },
+    T,
+  );
+
+  it(
+    "K354-API-009 仕事が動いていない（まだ取っていない・終わった）：403・E-CRED-010 と目録の文。ほかのアカウントの仕事：404",
+    async () => {
+      const { w, p, id } = await setup("job");
+      const queued = await h.chatJob(w.user.memberId, w.user.tenantId);
+      let r = await h.resolve(p, body(queued, id, h.executorKey().pub));
+      expect(r.status).toBe(403);
+      const j = await h.json(r);
+      expect(j["code"]).toBe(E.jobNotRunning);
+      expect(String(j["message"] ?? "")).toBe(msg(E.jobNotRunning));
+      const taken = await h.take(p);
+      await h.admin.query("update bridge_jobs set state_id = 'done', finished_at = now() where id = $1", [
+        taken!.job_id,
+      ]);
+      r = await h.resolve(p, body(taken!.job_id, id, h.executorKey().pub));
+      expect(r.status).toBe(403);
+      expect((await h.json(r))["code"]).toBe(E.jobNotRunning);
+      const stranger = await h.who("job-stranger");
+      const ps = await h.pc(stranger);
+      const theirs = await chatTaken(ps, stranger.user.memberId, stranger.user.tenantId);
+      r = await h.resolve(p, body(theirs, id, h.executorKey().pub));
+      expect(r.status).toBe(404);
+      expect(await useCount(id)).toBe(0);
+    },
+    T,
+  );
+
+  it(
+    "K354-API-010 使える場所の外（別のドメイン・名前の後ろに足した偽物）：403・E-CRED-015。持ち主に知らせ（credential.wrong_destination・行き先あり・値は無い）、証跡（理由 wrong_destination）",
+    async () => {
+      const { w, p, id } = await setup("wrong");
+      const job = await checkJob(w, p, id);
+      for (const d of ["evil.example", "hacchu-navi.example.evil.test"]) {
+        const r = await h.resolve(p, body(job, id, h.executorKey().pub, d));
+        expect(r.status, d).toBe(403);
+        const j = await h.json(r);
+        expect(j["code"], d).toBe(E.wrongPlace);
+        expect(String(j["message"] ?? ""), d).toBe(msg(E.wrongPlace));
+      }
+      const n = (
+        await h.admin.query(
+          "select payload::text as t from notifications where member_id = $1 and event_kind_id = 'credential.wrong_destination' order by created_at",
+          [w.user.memberId],
+        )
+      ).rows as { t: string }[];
+      expect(n).toHaveLength(2);
+      expect(n[0]!.t).toContain("evil.example");
+      expect(n.map((x) => x.t).join("")).not.toContain(PASSWORD);
+      expect(
+        await h.count(
+          "select count(*) as n from audit_events where action = 'credential.bridge_denied' and target_id = $1 and payload->>'reason' = 'wrong_destination'",
+          [id],
+        ),
+      ).toBe(2);
+      expect(await useCount(id)).toBe(0);
+    },
+    T,
+  );
+
+  it(
+    "K354-API-011 失効した・期限が過ぎた：403・E-CRED-011。use_count はそのまま",
+    async () => {
+      const { w, p, id } = await setup("revoked");
+      const job = await chatTaken(p, w.user.memberId, w.user.tenantId);
+      await h.admin.query("update credentials set revoked_at = now() where id = $1", [id]);
+      let r = await h.resolve(p, body(job, id, h.executorKey().pub));
+      expect(r.status).toBe(403);
+      expect((await h.json(r))["code"]).toBe(E.revoked);
+      await h.admin.query(
+        "update credentials set revoked_at = null, expires_at = now() - interval '1 minute' where id = $1",
+        [id],
+      );
+      r = await h.resolve(p, body(job, id, h.executorKey().pub));
+      expect(r.status).toBe(403);
+      expect((await h.json(r))["code"]).toBe(E.revoked);
+      expect(await useCount(id)).toBe(0);
+    },
+    T,
+  );
+
+  it(
+    "K354-API-012 預かり先の物が読めない（参照が壊れた）：403・E-CRED-011（預け直す）。封も平文も返さない・use_count はそのまま",
+    async () => {
+      const { w, p, id } = await setup("vault");
+      const job = await chatTaken(p, w.user.memberId, w.user.tenantId);
+      await h.admin.query(
+        "update credentials set vault_ref = 'sec_00000000-0000-7000-8000-000000000000' where id = $1",
+        [id],
+      );
+      const r = await h.resolve(p, body(job, id, h.executorKey().pub));
+      expect(r.status).toBe(403);
+      const j = await h.json(r);
+      expect(j["code"]).toBe(E.revoked);
+      expect(JSON.stringify(j)).not.toContain("ciphertext_for_executor");
+      expect(await useCount(id)).toBe(0);
+    },
+    T,
+  );
+
+  it(
+    "K354-API-013 入力：PC の鍵が base64 でない・長さが違う・X25519 でない（Ed25519）、場所が空・254 文字、job_id が無い は 422。use_count はそのまま",
+    async () => {
+      const { w, p, id } = await setup("input");
+      const job = await chatTaken(p, w.user.memberId, w.user.tenantId);
+      const ed = generateKeyPairSync("ed25519").publicKey.export({ type: "spki", format: "der" }).toString("base64");
+      const pub = h.executorKey().pub;
+      for (const b of [
+        body(job, id, "これは鍵でない"),
+        body(job, id, Buffer.alloc(10).toString("base64")),
+        body(job, id, ed),
+        body(job, id, pub, ""),
+        body(job, id, pub, `${"a".repeat(250)}.com`),
+        { credential_id: id, destination: "hacchu-navi.example", executor_key: pub },
+      ]) {
+        const r = await h.resolve(p, b);
+        expect(r.status, JSON.stringify(b).slice(0, 90)).toBe(422);
+      }
+      expect(await useCount(id)).toBe(0);
+    },
+    T,
+  );
+
+  it(
+    "K354-API-014 利用者の状態：外した PC の印 → 401。use_count はそのまま",
+    async () => {
+      const { w, p, id } = await setup("gone");
+      const job = await chatTaken(p, w.user.memberId, w.user.tenantId);
+      await h.admin.query("update sessions set revoked_at = now() where id = $1", [p.sessionId]);
+      expect((await h.resolve(p, body(job, id, h.executorKey().pub))).status).toBe(401);
+      expect(await useCount(id)).toBe(0);
+    },
+    T,
+  );
+
+  it("K354-API-015 守り：同じ PC から 1 分に 61 回目は 429・retry_after_sec は 1〜60", async () => {
+    const { w, p, id } = await setup("rate");
+    const job = await chatTaken(p, w.user.memberId, w.user.tenantId);
+    const pub = h.executorKey().pub;
+    let last: Response | null = null;
+    for (let i = 0; i < 61; i++) last = await h.resolve(p, body(job, id, pub, "nowhere.invalid"));
+    expect(last!.status).toBe(429);
+    const s = Number((await h.json(last!))["retry_after_sec"]);
+    expect(s).toBeGreaterThanOrEqual(1);
+    expect(s).toBeLessThanOrEqual(60);
+  }, 180_000);
+
+  it(
+    "K354-API-016 秘密を出さない：取り出す間のログに、ログイン名・パスワード・鍵の値の字が無い",
+    async () => {
+      const { w, p, id } = await setup("log", { password: "Zq9-unique-pass-777" });
+      const job = await checkJob(w, p, id);
+      const logs = await h.captureLogs(async () => {
+        expect((await h.resolve(p, body(job, id, h.executorKey().pub))).status).toBe(201);
+      });
+      expect(logs).not.toContain("Zq9-unique-pass-777");
+      expect(logs).not.toContain("me@example.com");
+    },
+    T,
+  );
+
+  it(
+    "K354-API-017 失敗 S3：使った記録の関数が使えない → 503・E-PAGE-003。封は返さない（記録できない取り出しはしない）・use_count はそのまま",
+    async () => {
+      const { w, p, id } = await setup("s3");
+      const job = await checkJob(w, p, id);
+      await h.withoutFn("app.credential_used(uuid, uuid, uuid)", async () => {
+        const r = await h.resolve(p, body(job, id, h.executorKey().pub));
+        expect(r.status).toBe(503);
+        const j = await h.json(r);
+        expect(j["code"]).toBe("E-PAGE-003");
+        expect(JSON.stringify(j)).not.toContain("ciphertext_for_executor");
+      });
+      expect(await useCount(id)).toBe(0);
+    },
+    T,
+  );
+
+  it(
+    "K354-API-018 失敗 S4：使える場所の外の知らせの関数が使えない → それでも 403・E-CRED-015（止める側に倒す）。知らせは 0",
+    async () => {
+      const { w, p, id } = await setup("s4");
+      const job = await checkJob(w, p, id);
+      await h.withoutFn("app.credential_wrong_place(uuid, uuid, uuid, text)", async () => {
+        const r = await h.resolve(p, body(job, id, h.executorKey().pub, "evil.example"));
+        expect(r.status).toBe(403);
+        expect((await h.json(r))["code"]).toBe(E.wrongPlace);
+      });
+      expect(
+        await h.count(
+          "select count(*) as n from notifications where member_id = $1 and event_kind_id = 'credential.wrong_destination'",
+          [w.user.memberId],
+        ),
+      ).toBe(0);
+    },
+    T,
+  );
+});

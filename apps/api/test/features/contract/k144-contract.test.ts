@@ -509,6 +509,7 @@ export const UUID_PARAM_CASES = [
   ["K144-API-058", "listSetupTasks", "query", "scope_id"], // K-250（一覧の口の問い合わせ scope_id）
   ["K144-API-059", "renamePasskey", "path", "id"], // K-309
   ["K144-API-060", "deletePasskey", "path", "id"], // K-309
+  ["K144-API-064", "revokeMyDevice", "path", "id"], // K-362（取り直しの無いセッションでも、形の違う id は取り直しの 403 より先に 422）
 ] as const;
 // まだ作っていない口（501）の代表：形の違う id は 422 が 501 より先（PM の決め 2026-11-08 09:22・D-129.42）
 export const UNBUILT_UUID_CASE = ["answerAgentPermission", "path", "pid"] as const;

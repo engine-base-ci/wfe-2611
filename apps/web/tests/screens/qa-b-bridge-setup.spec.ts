@@ -303,7 +303,7 @@ test("SCR-BRIDGE-SETUP-090 SCR-BRIDGE-SETUP-091 SCR-BRIDGE-SETUP-092 状態「�
   for (const [name, url, h1] of [
     ["2. 話す", /\/onboard\/interview$/, "自分のAIと話す"],
     ["3. たたき台", /\/onboard\/draft$/, "たたき台を確かめる"],
-    ["4. ログイン情報", /\/settings\/credentials$/, "ログイン情報を預ける"],
+    ["4. ログイン情報", /\/settings\/credentials$/, "預けたログイン情報"], // K-356：新しい画面の見出し
   ] as const) {
     await page.goto("/setup/bridge/legacy");
     await expect(page.locator('[data-state="ok"]')).toBeVisible({ timeout: 20_000 });

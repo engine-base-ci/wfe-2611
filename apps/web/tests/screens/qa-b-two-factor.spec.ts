@@ -5,6 +5,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { admin, loginAs, setupDone, signupViaApi } from "../_lib/api";
 import { startAgentBridge, type AgentBridge } from "../_lib/agent-bridge";
 
+// K-356 が /settings/credentials を新しい画面（契約の口 listCredentials・createCredential）に作り替えたので、前の画面の作り（data-state・「追加する」「保存する」）で
+//   預けるこのファイルの試験は通らない。前の道すじ（/api/auth-ext/vault・/bridge/credentials）を消して Bridge を契約の口に移す K-358 が、新しい画面と契約の口で書き直すまで止める（CHT-39 の行は置き換え先 K-358 の BLOCKED）
+test.fixme(true, "K-358 が新しい画面と契約の口で書き直すまで止める（K-356 が前の画面を作り替えた）");
+
 const WEB = process.env["BASE_URL"] ?? "http://127.0.0.1:3124";
 const PASSWORD = "S3cret-Plain!";
 const SMS_CODE = "246810";

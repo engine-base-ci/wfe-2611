@@ -407,7 +407,7 @@ test("K230-UI-011 切れている：小窓は開かない。橙の札「切れ�
   await expect(page.locator('iframe[src="kaname-bridge://open"]')).toHaveCount(1);
 });
 
-test("K230-UI-012 つないでいる PC の一覧：カードの行は上に線 #EDF0F4 で区切り（点の並びではない）。行の「…」は使えない（aria-disabled・見た目の薄さ 0.55・押してもメニューが開かない）。札「いつも使う」は 2 台でも最初の行の 1 つだけ", async ({
+test("K230-UI-012 つないでいる PC の一覧：カードの行は上に線 #EDF0F4 で区切り（点の並びではない）。行の「…」は押せて、メニューに「この PC を外す」が出る（K-363）。札「いつも使う」は 2 台でも最初の行の 1 つだけ", async ({
   page,
 }) => {
   await mockApi(page, { devices: ["live", "asleep"] });
@@ -417,10 +417,12 @@ test("K230-UI-012 つないでいる PC の一覧：カードの行は上に線 
   for (let i = 0; i < 2; i += 1) {
     expect(await color(rows.nth(i), "border-top-color")).toBe(LINE_SOFT);
     expect(await color(rows.nth(i), "list-style-type")).not.toBe("disc");
+    // 「…」は K-363 から押せる（PC の操作のメニュー。いまの項目は「この PC を外す」）。開いたら Esc で閉じる
     const more = rows.nth(i).getByRole("button", { name: /^…/ });
-    await expect(more).toHaveAttribute("aria-disabled", "true");
-    expect(await seenOpacity(more), "先祖まで掛けた薄さ（二重にしない）").toBeCloseTo(0.55, 2);
-    await more.click({ force: true });
+    await expect(more).not.toHaveAttribute("aria-disabled", "true");
+    await more.click();
+    await expect(page.getByRole("menuitem", { name: "この PC を外す" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
   }
   await expect(page.locator(`${BODY} ul:not([class])`)).toHaveCount(0);

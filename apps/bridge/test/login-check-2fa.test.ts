@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runLoginCheck } from "../src/login-check";
 import { totpCode } from "../src/two-factor";
+import { RESOLVE_PATH, reportPath, sealedAnswer } from "./fake-kaname-vault";
 
 // Bridge は本人の Google Chrome を使う（channel: "chrome"）。Chrome の無い手元の PC では飛ばし、CI（Chrome が入っている）では必ず流す
 const HAS_CHROME =
@@ -87,29 +88,30 @@ beforeAll(async () => {
     let raw = "";
     req.on("data", (c) => (raw += c));
     req.on("end", () => {
-      const path = (req.url ?? "").replace("/api/auth-ext", "");
+      // K-354：取り出しは契約の口（封の形）、頼む・待つは確かめの口の asking・waiting（切る段で替えた・carry）
+      const path = req.url ?? "";
       const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
       const send = (status: number, data: unknown) => {
         res.writeHead(status, { "content-type": "application/json" });
         res.end(JSON.stringify({ data }));
       };
-      if (path === "/bridge/credentials/resolve")
-        return send(200, {
-          login: LOGIN,
-          password: PASSWORD,
-          totp_secret: totpSecret,
-          service_name: serviceName,
-          service_domain: "127.0.0.1",
-          two_factor: twoFactor,
-        });
-      if (path === "/bridge/ask") {
+      if (path === RESOLVE_PATH)
+        return send(
+          201,
+          sealedAnswer(
+            body,
+            { login: LOGIN, password: PASSWORD, totp_secret: totpSecret },
+            { destinations: ["127.0.0.1"], two_factor: twoFactor },
+          ),
+        );
+      if (path === reportPath(CRED) && body["state"] === "asking") {
         asks.push(body);
-        return send(201, { ok: true });
+        return send(201, { accepted: true, code: null });
       }
-      if (path === "/bridge/code") {
+      if (path === reportPath(CRED) && body["state"] === "waiting") {
         const c = answer;
         answer = null;
-        return send(200, { code: c });
+        return send(201, { accepted: true, code: c });
       }
       send(404, null);
     });
@@ -142,6 +144,7 @@ const run = async (
     },
     JOB,
     CRED,
+    serviceName,
   );
 };
 
@@ -179,8 +182,8 @@ describe("CHT-39-002 SMS・メール・スマホ承認は Bridge が止まって
       expect(r.state).toBe("ok");
       expect(r.detail).toContain("入れてもらったコード");
       expect(asks).toHaveLength(1);
-      expect(asks[0]).toMatchObject({ job_id: JOB, tool: "TwoFactorCode" });
-      expect(String(asks[0]!["summary"])).toContain("SMSのコードを入れてください");
+      expect(asks[0]).toMatchObject({ job_id: JOB, ask_kind: "code" });
+      expect(String(asks[0]!["text"])).toContain("SMSのコードを入れてください");
       expect(JSON.stringify(r)).not.toContain(SMS_CODE);
     },
     60_000,
@@ -210,7 +213,7 @@ describe("CHT-39-002 SMS・メール・スマホ承認は Bridge が止まって
       const r = await run("push", "push");
       expect(r.state).toBe("ok");
       expect(r.detail).toContain("スマホで承認");
-      expect(asks[0]).toMatchObject({ tool: "TwoFactorApprove" });
+      expect(asks[0]).toMatchObject({ ask_kind: "approve" });
     },
     60_000,
   );

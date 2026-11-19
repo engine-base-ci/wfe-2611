@@ -3,7 +3,7 @@
 import { expect, test } from "@playwright/test";
 import { bridgeRow, loginAs, setupStep, signupViaApi } from "../_lib/api";
 
-test("SCR-BRIDGE-SETUP-093 SCR-BRIDGE-SETUP-094 SCR-CREDENTIALS-038 SCR-CREDENTIALS-039 SCR-ONBOARD-DRAFT-030 SCR-ONBOARD-DRAFT-031 SCR-ONBOARD-INTERVIEW-059 SCR-ONBOARD-INTERVIEW-060 SCR-ONBOARD-TESTRUN-010 SCR-ONBOARD-TESTRUN-027 SCR-ONBOARD-GOLIVE-027 通し終えた人：どの段の画面からも「5. テスト」「6. 本番へ」がリンクで、実在ルート（200）で開く", async ({
+test("SCR-BRIDGE-SETUP-093 SCR-BRIDGE-SETUP-094 SCR-ONBOARD-DRAFT-030 SCR-ONBOARD-DRAFT-031 SCR-ONBOARD-INTERVIEW-059 SCR-ONBOARD-INTERVIEW-060 SCR-ONBOARD-TESTRUN-010 SCR-ONBOARD-TESTRUN-027 SCR-ONBOARD-GOLIVE-027 通し終えた人：どの段の画面からも「5. テスト」「6. 本番へ」がリンクで、実在ルート（200）で開く", async ({
   page,
 }) => {
   const u = await signupViaApi();
@@ -13,7 +13,7 @@ test("SCR-BRIDGE-SETUP-093 SCR-BRIDGE-SETUP-094 SCR-CREDENTIALS-038 SCR-CREDENTI
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const from of [
     "/setup/bridge",
-    "/settings/credentials",
+    // /settings/credentials は K-356 で外した（新しい画面に段の帯は無い・SCR-CREDENTIALS-038・039 は置き換え先 K356-UI-026 の BLOCKED）
     "/onboard/draft",
     "/onboard/interview",
     "/onboard/testrun",

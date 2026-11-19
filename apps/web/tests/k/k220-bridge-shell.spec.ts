@@ -215,7 +215,7 @@ test("K220-UI-007 第 2 ナビの注：「アカウントは 1 人 1 つ。預�
   expect((await note.boundingBox())!.y).toBeGreaterThan(last.y);
 });
 
-test("K220-UI-008 第 2 ナビの幅：1440 は 232px（項目の字が出る）・1023 は 64px（絵だけ・字は隠れる）・375 は本文の上の横 1 列（横に送れ、画面は溢れない）", async ({
+test("K220-UI-008 第 2 ナビの幅：1440 は 232px（項目の字が出る）・1023 は 64px（絵だけ・字は隠れる）・375 は本文の上のボタン 1 つ「自分の設定 › PC と使った量 ▾」（項目の列は隠れ、画面は溢れない・2026-11-18 代表の直し・K-350）", async ({
   page,
 }) => {
   await mockApi(page, { devices: [{ state: "live" }] });
@@ -228,8 +228,10 @@ test("K220-UI-008 第 2 ナビの幅：1440 は 232px（項目の字が出る）
   const s = await rect(page, SUB);
   const h = await rect(page, `${BODY} h1`);
   expect(s.y + s.height).toBeLessThanOrEqual(h.y);
-  expect(await css(page, SUB, "overflow-x")).toBe("auto");
-  expect(await css(page, SUB, "flex-direction")).toBe("row");
+  const pick = page.locator(SUB).getByRole("button", { name: "自分の設定の中を選ぶ" });
+  await expect(pick).toBeVisible();
+  await expect(pick).toHaveText("自分の設定 › PC と使った量 ▾");
+  await expect(page.locator(`${SUB} .k-me-sub-t`).first()).toBeHidden();
   expect(await overflowX(page)).toBe(0);
 });
 
