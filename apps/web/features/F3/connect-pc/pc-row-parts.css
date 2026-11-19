@@ -105,8 +105,9 @@
 }
 .k-pc-choice input {
   flex: none;
-  /* 丸を 1 行目の字の真ん中にそろえる（箱の高さを行の高さに・丸は箱の真ん中に描かれる） */
-  height: 1lh;
+  /* 丸を 1 行目の字の真ん中にそろえる（箱の高さを行の高さに・丸は箱の真ん中に描かれる）。
+     行の高さ＝この行の字の大きさ × 行の高さの割合（上の .k-pc-choice と同じ 2 つのトークン。生の 1lh は書かない・D8） */
+  height: calc(var(--k-c-dialog-check-text) * var(--k-c-dialog-check-lh));
   margin-block: 0;
   accent-color: var(--k-primary);
 }
@@ -146,6 +147,10 @@
 }
 .k-pc-more.k-pc-more-on:hover {
   background: var(--k-select);
+}
+/* 「…」で開くメニューの箱（幅の下限は正本の pc-menu-min。外枠の自分のメニューの決まり .k-menu は本文で使わない・G67） */
+.k-pc-menu {
+  min-width: var(--k-c-pc-menu-min-width);
 }
 .k-pc-menu-danger {
   color: var(--k-st-danger);
