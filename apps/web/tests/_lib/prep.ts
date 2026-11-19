@@ -7,7 +7,7 @@
 //   api.ts は画面の試験のほとんどが読むので、ここでは変えない（変えると、チケットの範囲の CI が読んでいる試験を全部流す）
 import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { API, PW, admin, api, sha256, uniqEmail, withTestEntry } from "./api";
+import { API, PW, addTestEntry, admin, api, sha256, uniqEmail } from "./api";
 import type { Newcomer } from "./newcomer";
 import { testPc, type TestPc } from "./test-pc";
 
@@ -95,6 +95,6 @@ export async function teammate(me: Newcomer, name = "同僚"): Promise<{ memberI
     `select u.id, m.id as m from kaname_auth."user" u join members m on m.auth_user_id = u.id where u.email = $1`,
     [email],
   );
-  await withTestEntry(u[0]!.id); // 入り方を 1 つ持つ人にする（付けるまで進めないの印を下ろす・K-337）
+  await addTestEntry(u[0]!.id); // 入り方を 1 つ持つ人にする（付けるまで進めないの印を下ろす・K-337）
   return { memberId: u[0]!.m, token: r.json.data.token };
 }

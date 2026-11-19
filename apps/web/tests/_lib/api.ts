@@ -200,30 +200,8 @@ export async function viewerViaApi() {
   });
   if (r.status !== 201) throw new Error(`accept ${r.status} ${JSON.stringify(r.json)}`);
   const u = await admin<{ id: string }>('select id from kaname_auth."user" where email = $1', [email]);
-  await withTestEntry(u[0]!.id);
+  await addTestEntry(u[0]!.id); // 入り方を 1 つ持つ人にする（K-321 の道具・K-337）
   return { ...boss, token: r.json.data.token, email };
-}
-
-/** 招待で入った人を、入り方を 1 つ持つ人にする（段 2 の K-321 の「試験の鍵」と同じ・付けるまで進めないの印を下ろす。K-337）。
- *  パスキーの表・印の列がまだ無ければ何もしない */
-export async function withTestEntry(userId: string): Promise<void> {
-  const [t] = await admin<{ t: string | null }>("select to_regclass('kaname_auth.passkey')::text as t");
-  if (t?.t)
-    await admin(
-      `insert into kaname_auth.passkey (id, name, "publicKey", "userId", "credentialID", counter, "deviceType", "backedUp", transports, "createdAt")
-       select gen_random_uuid()::text, '試験の鍵', 'test-entry', $1, 'test-entry-' || gen_random_uuid()::text, 0, 'singleDevice', false, 'internal', now()
-        where not exists (select 1 from kaname_auth.passkey where "userId" = $1 and name = '試験の鍵')`,
-      [userId],
-    );
-  const col = await admin(
-    "select 1 from information_schema.columns where table_schema = 'public' and table_name = 'sessions' and column_name = 'mfa_pending'",
-  );
-  if (col.length)
-    await admin(
-      `update sessions set mfa_pending = false where member_id in (
-         select id from members where auth_user_id = $1 union select member_id from tenant_memberships where auth_user_id = $1)`,
-      [userId],
-    );
 }
 
 /** 今の版の利用規約とプライバシーポリシーに同意済みにし、その人のセッションの同意し直しの印を下ろす（K-53）。
