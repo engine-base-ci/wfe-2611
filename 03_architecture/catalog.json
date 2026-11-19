@@ -5,14 +5,14 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 366,
-  "api_built": 52,
+  "api": 367,
+  "api_built": 54,
   "api_only_later_phase": 20,
-  "legacy_routes": 28,
+  "legacy_routes": 26,
   "db": 144,
   "ui": 17,
   "packages": 13,
-  "errors": 185,
+  "errors": 192,
   "stack": 56,
   "env": 41
  },
@@ -362,9 +362,26 @@
    "tables": [
     "invitations"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-55"
+    "K-332"
+   ]
+  },
+  {
+   "op": "requestInvitationResend",
+   "method": "POST",
+   "path": "/api/v1/auth/invitations/:token/resend-request",
+   "what": "作成・実行（auth）— 招待を受けて参加する（今のアカウントで別のテナントにも）",
+   "flows": [
+    "F2"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "invitations"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-334"
    ]
   },
   {
@@ -672,8 +689,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-57",
-    "K-360"
+    "K-57"
    ]
   },
   {
@@ -743,8 +759,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
-    "K-57",
-    "K-360"
+    "K-57"
    ]
   },
   {
@@ -5920,8 +5935,6 @@
   "/bridge/credentials/check-result",
   "/bridge/credentials/resolve",
   "/bridge/state",
-  "/invitations/:token",
-  "/invitations/:token/accept",
   "/me",
   "/onboard/draft",
   "/onboard/golive",

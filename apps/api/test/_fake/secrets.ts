@@ -8,6 +8,10 @@ export const TEST_AUTH_SECRET = "test-secret-0123456789-abcdefghijklmnop";
 export const K313_AUTH_SECRET = "test-secret-k313-0123456789-abcdefghij";
 /** パスワードの再設定の試験の鍵 */
 export const K314_AUTH_SECRET = "test-secret-k314-0123456789-abcdefghij";
+/** K-333：ログイン中の参加で送っても使わないパスワード（使われないことを確かめる） */
+export const K333_UNUSED_PASSWORD = "unused-password-1234";
+/** K-333：無い招待の札（404 を確かめる） */
+export const K333_MISSING_INVITE_TOKEN = "no-such-token-k333";
 /** 中継（edge）の秘密の代わり */
 export const K262_EDGE_SECRET = "k262-edge-secret-0123456789abcdef";
 /** 契約の fuzz の的の鍵 */
@@ -63,3 +67,5 @@ export const K358_K321_PASSWORD = "k321-secret-0000";
 /** 形は正しいが、どの PC にも無い PC の札 */
 export const K366_UNKNOWN_DEVICE_TOKEN = "kpc_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 // ---- K-366 ここまで ----
+/** K-337：前の道すじに送る招待の札（どんな札でも 404） */
+export const K337_ANY_INVITE_TOKEN = "any-token-k337";

@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:f95d8fdda83b5462
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:8909ff4e1ff27152
 export type EndpointKind = "list" | "get" | "create" | "update" | "delete";
 export interface EndpointDef {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -1137,9 +1137,9 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "operationId": "acceptInvitation",
     "table": "invitations",
     "kind": "create",
-    "input": "InvitationsInput",
+    "input": "InvitationAcceptInput",
     "success": 201,
-    "output": "Invitations",
+    "output": "InvitationAccepted",
     "outputList": false,
     "generic": false,
     "auth": "public",
@@ -1152,8 +1152,14 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "C2"
     ],
     "errors": [
-      409,
       422,
+      403,
+      403,
+      404,
+      409,
+      409,
+      410,
+      503,
       413,
       429,
       503
@@ -1161,6 +1167,57 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "acts": [
       "A03",
       "A96"
+    ],
+    "screens": [
+      "invite-accept"
+    ],
+    "perm": {
+      "word": "public",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/invitations/:token/resend-request",
+    "operationId": "requestInvitationResend",
+    "table": "invitations",
+    "kind": "create",
+    "input": "InvitationResendInput",
+    "success": 201,
+    "output": "InvitationResendResult",
+    "outputList": false,
+    "generic": false,
+    "auth": "public",
+    "rateLimit": {
+      "perMinute": 10,
+      "key": "ip"
+    },
+    "uuidParams": [],
+    "chokePoints": [
+      "C2",
+      "C6"
+    ],
+    "errors": [
+      409,
+      422,
+      404,
+      410,
+      503,
+      413,
+      429,
+      503
+    ],
+    "acts": [
+      "A03"
     ],
     "screens": [
       "invite-accept"
@@ -19392,4 +19449,4 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   }
 ];
-export const OPENAPI_HASH = "f95d8fdda83b5462";
+export const OPENAPI_HASH = "8909ff4e1ff27152";

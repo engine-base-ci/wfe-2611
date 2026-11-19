@@ -26,6 +26,9 @@
   "ci": [
    ".github/**",
    "05_flow/build_testplan.py",
+   "scripts/ci/gate_cmds.py",
+   "scripts/ci/g65.d/**",
+   "scripts/ci/g47.d/**",
    "scripts/dev/**",
    "scripts/spec-sync/**",
    ".act-ci.env",
@@ -850,6 +853,58 @@
    ],
    "tests": [
     "apps/api/test/k326-api-registry.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/features/F2/invitations/**",
+    "apps/api/src/hooks/invitations.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F2/invitation-accept-new.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F2/invitation-accept-new.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_auth_invitations_token_accept.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/features/F2/invitations/**",
+    "apps/api/src/hooks/invitations.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F2/invitation-accept-signed.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F2/invitation-accept-signed.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_auth_invitations_token_accept.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/features/F2/invitations/**",
+    "apps/api/src/hooks/invitations.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F2/invitation-resend-request.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F2/invitation-resend-request.test.ts",
+    "apps/api/test/features/F2/invite.harness.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_auth_invitations_token_resend_request.test.ts"
    ]
   },
   {
