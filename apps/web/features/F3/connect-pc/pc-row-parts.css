@@ -1,6 +1,11 @@
 /* PC の行に差す部品（pc-row-parts.tsx・段 4 の下絵）。値は正本のトークン（--k-*）だけ。生の色・大きさを書かない。
    箱は今の「直し方」の箱（.k-pc-fix・--k-c-pc-fix-*）と同じ形。選ぶ欄の字は小窓の選ぶ行（--k-c-dialog-check-*）と同じ */
 
+/* ---- 部品を差した行は、切れている行と同じく上に揃える（PC の絵と「…」が行の真ん中に下がらない） ---- */
+.k-pc-row:has(.k-pc-part, .k-pc-browser, .k-pc-part-note) {
+  align-items: flex-start;
+}
+
 /* ---- 区画の箱（Claude Code・ブラウザの直し方） ---- */
 .k-pc-part {
   display: flex;
@@ -57,6 +62,7 @@
 }
 .k-pc-login-steps {
   margin: 0;
+  list-style: decimal;
   padding-left: var(--k-s-lg);
   color: var(--k-on-surface-variant);
 }
@@ -125,6 +131,7 @@
 }
 .k-pc-fix-steps > ol {
   margin: var(--k-s-xs) 0 0;
+  list-style: decimal;
   padding-left: var(--k-s-lg);
   color: var(--k-on-surface-variant);
 }
