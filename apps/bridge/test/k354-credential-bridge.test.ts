@@ -28,6 +28,16 @@ if (process.env["CI"] && !HAS_CHROME)
 
 const JOB = "11111111-1111-4111-8111-111111111111";
 const CRED = "22222222-2222-4222-8222-222222222222";
+
+/** 宛先の判定の表（口の試験 credential-resolve.test.ts と同じ 1 つのファイルを字として読む。片方だけ直って、口と Bridge の判定がずれる事を止める）。
+ *  target＝送る宛先、host＝ブラウザが読む行き先の名前（名前として読めない宛先は null）、allowed＝使える場所 destinations に入るか */
+type HostCase = { target: string; host: string | null; allowed: boolean; note: string };
+const HOST_CASES = JSON.parse(
+  readFileSync(
+    join(__dirname, "..", "..", "..", "apps", "api", "test", "features", "F3", "credential-host-cases.json"),
+    "utf8",
+  ),
+) as { destinations: string[]; cases: HostCase[] };
 const VALUE = { login: "me@example.com", password: K354_PASSWORD, totp_secret: K354_TOTP_SECRET };
 
 type Mode = "ok" | "stranger" | "plain" | "403" | "404" | "401" | "410" | "502" | "key";
@@ -198,22 +208,34 @@ describe("K-354 取り出しを契約の口へ（封を開ける）", () => {
     expect(e.handoff).toBe("使える場所を見直す");
   });
 
-  it("K354-BRG-005 入れる場所の合わせ方 hostAllowed（名前は new URL の hostname）：同じ名前・下の階層・大文字・URL・末尾の点・全角・日本語の名前は通る。後ろに足した偽物・前に字を足した名前・@ の前に名前を置いた偽物・道や問い合わせや断片にだけ名前がある URL・別の名前・空の場所は通らない。*.example.com は下の名前だけ（example.com 自身は通らない）", () => {
+  it("K354-BRG-005 入れる場所の合わせ方 hostAllowed（名前は new URL の hostname・読む前に字を変えない）：口の試験と同じ表（credential-host-cases.json）の 30 件で、通る・通らないと取り出した名前が表と同じ。全角の区切り（／ ＃ ？ ＼）と小さい形（﹖ ﹟ ﹨）を @ の前に置いた宛先は @ の後ろの名前になり通らない。Bridge だけの行：ポートつきの 127.0.0.1・日本語の名前は通る。localhost・空の文字・空の使える場所は通らない。*.example.com は下の名前だけ（example.com 自身は通らない）", () => {
+    const { destinations, cases } = HOST_CASES;
+    expect(destinations).toEqual(["hacchu-navi.example"]);
+    // 表の中身が減っていない（通る 9・使える場所の外 16・名前として読めない 5）
+    expect(cases.filter((c) => c.allowed)).toHaveLength(9);
+    expect(cases.filter((c) => !c.allowed && c.host !== null)).toHaveLength(16);
+    expect(cases.filter((c) => c.host === null)).toHaveLength(5);
+    // K-352 のレビューで見つかった穴の形が表に在る：全角の区切りを @ の前に置いた宛先は、@ の後ろの名前（evil.test）になり通らない
+    for (const ch of ["／", "＃", "？", "＼", "﹖", "﹟", "﹨"])
+      expect(
+        cases.some((c) => c.target.includes(`${ch}@`) && c.host === "evil.test" && !c.allowed),
+        `表に ${ch} を @ の前に置いた行が無い`,
+      ).toBe(true);
+    for (const c of cases) {
+      expect(hostAllowed(c.target, destinations), `${c.note}: ${c.target}`).toBe(c.allowed);
+      if (c.host === null) {
+        // 名前として読めない宛先は、どの使える場所にも当たらない
+        expect(hostAllowed(c.target, ["evil.test", "hacchu-navi.example"]), `${c.note}: ${c.target}`).toBe(false);
+      } else {
+        // 取り出した名前が表の名前ちょうど：その名前には当たり、その下の名前だけの印（*.）には当たらない
+        expect(hostAllowed(c.target, [c.host]), `${c.note}: ${c.target} の名前`).toBe(true);
+        expect(hostAllowed(c.target, [`*.${c.host}`]), `${c.note}: ${c.target} の名前`).toBe(false);
+      }
+    }
+    // Bridge だけの行（口は使える場所に IP を預かれない・空の宛先は口では 422）
     const d = ["hacchu-navi.example", "127.0.0.1", "xn--r8jz45g.jp"];
-    expect(hostAllowed("hacchu-navi.example", d)).toBe(true);
-    expect(hostAllowed("login.hacchu-navi.example", d)).toBe(true);
-    expect(hostAllowed("https://LOGIN.Hacchu-Navi.example/sign-in", d)).toBe(true);
     expect(hostAllowed("http://127.0.0.1:5173/?mode=ok", d)).toBe(true);
-    expect(hostAllowed("hacchu-navi.example.", d)).toBe(true);
-    expect(hostAllowed("https://hacchu-navi.example./login", d)).toBe(true);
-    expect(hostAllowed("ｈａｃｃｈｕ－ｎａｖｉ．ｅｘａｍｐｌｅ", d)).toBe(true);
     expect(hostAllowed("https://ログイン.例え.jp/", d)).toBe(true);
-    expect(hostAllowed("hacchu-navi.example.evil.test", d)).toBe(false);
-    expect(hostAllowed("evilhacchu-navi.example", d)).toBe(false);
-    expect(hostAllowed("https://hacchu-navi.example@evil.test/", d)).toBe(false);
-    expect(hostAllowed("https://evil.test/hacchu-navi.example?u=hacchu-navi.example#hacchu-navi.example", d)).toBe(
-      false,
-    );
     expect(hostAllowed("http://localhost:5173/login", d)).toBe(false);
     expect(hostAllowed("", d)).toBe(false);
     expect(hostAllowed("hacchu-navi.example", [])).toBe(false);

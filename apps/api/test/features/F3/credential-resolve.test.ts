@@ -4,6 +4,9 @@
 // 本番と同じ bootApi・本物の DB・本物の PC の印・本物の関門 C8（土台 credential-device.harness.ts・K-355 が持ち込む）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { generateKeyPairSync } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { MemoryVault, RateLimited } from "@kaname/secrets";
 import { E, msg, setupCredentialDevice, type Pc, type Sealed, type Who } from "./credential-device.harness.js";
@@ -13,6 +16,19 @@ import { K354_UNIQUE_PASSWORD, K355_KEY_VALUE, K355_PASSWORD } from "../../_fake
 const h = setupCredentialDevice("k354");
 const T = 60_000;
 const PASSWORD = K355_PASSWORD;
+
+/** 宛先の判定の表（Bridge の試験 apps/bridge/test/k354-credential-bridge.test.ts の K354-BRG-005 と同じ 1 つのファイルを字として読む。
+ *  片方だけ直って、口と Bridge の判定がずれる事を止める）。target＝送る宛先、host＝ブラウザが読む行き先の名前（名前として読めない宛先は null）、
+ *  allowed＝使える場所 destinations に入るか。口は allowed なら 201（K354-API-005）、host が在って外なら 403（K354-API-010）、host が null なら 422（K354-API-013）。
+ *  入口は体の字を先に NFKC にする（apps/api/src/contract/op.ts の normalize）ので、口は宛先だけ、その前の字で名前を取り出す。
+ *  NFKC の後の字で読むと、全角の区切り（／ ＃ ？ ＼）を @ の前に置いた宛先が、ブラウザの行き先と違う名前で使える場所に当たる */
+type HostCase = { target: string; host: string | null; allowed: boolean; note: string };
+const HOST_CASES = JSON.parse(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "credential-host-cases.json"), "utf8"),
+) as { destinations: string[]; cases: HostCase[] };
+const HOST_INSIDE = HOST_CASES.cases.filter((c) => c.allowed);
+const HOST_OUTSIDE = HOST_CASES.cases.filter((c) => !c.allowed && c.host !== null);
+const HOST_UNREADABLE = HOST_CASES.cases.filter((c) => c.host === null);
 
 /** 本人・PC・個人のログイン情報（PC をつなぐ前に預けるので、預けた直後の確かめは積まれない）。
  *  PC が最初に仕事を問い合わせた時（alive_at が初めて入る）に、まだ確かめていない物（行が no_bridge）の確かめが積まれる（K-355 の引き金）。
@@ -136,22 +152,17 @@ describe("K-354 resolveCredential：取り出せるとき", () => {
   );
 
   it(
-    "K354-API-005 使える場所の合わせ方（名前の取り出しは new URL の hostname・口と Bridge で同じ関数）：下の階層（login.）・大文字・URL の形・末尾の点・全角・日本語の名前（punycode）で送っても通る",
+    "K354-API-005 使える場所の合わせ方（名前の取り出しは new URL の hostname・口と Bridge で同じ関数）：Bridge の試験と同じ表（credential-host-cases.json）の「通る」の宛先（同じ名前・下の階層 login.・大文字・URL の形・末尾の点・全角の英字と点・@ の後ろが使える場所の URL・道の中に全角の区切りと @ が在る URL）と、日本語の名前（punycode）で送っても通る",
     async () => {
       const w = await h.who("sub");
-      const id = await h.cred(w);
+      const id = await h.cred(w, { destinations: HOST_CASES.destinations });
       const jp = await h.cred(w, { destinations: ["例え.jp"] }); // 預ける口が xn--r8jz45g.jp に直して置く
       const p = await h.pc(w);
       const job = await checkJob(w, p, id);
-      for (const d of [
-        "login.hacchu-navi.example",
-        "HACCHU-NAVI.example",
-        "https://Login.Hacchu-Navi.example/sign-in?x=1",
-        "hacchu-navi.example.",
-        "ｈａｃｃｈｕ－ｎａｖｉ．ｅｘａｍｐｌｅ",
-      ]) {
-        const r = await h.resolve(p, body(job, id, h.executorKey().pub, d));
-        expect(r.status, d).toBe(201);
+      expect(HOST_INSIDE.length, "表の「通る」の行").toBeGreaterThanOrEqual(9);
+      for (const c of HOST_INSIDE) {
+        const r = await h.resolve(p, body(job, id, h.executorKey().pub, c.target));
+        expect(r.status, `${c.note}: ${c.target}`).toBe(201);
       }
       // PC の最初の問い合わせ（上の checkJob）で、2 つ目の物（jp）の確かめが積まれている。会話の仕事より先に返るので片付ける
       await h.drain(p);
@@ -258,25 +269,23 @@ describe("K-354 resolveCredential：取り出せないとき", () => {
   );
 
   it(
-    "K354-API-010 使える場所の外（別のドメイン・名前の後ろに足した偽物・URL の @ の前に名前を置いた偽物・道や問い合わせや断片にだけ名前がある URL・*.example.com の名前そのもの）：403・E-CRED-015。持ち主に知らせ（credential.wrong_destination・取り出した名前あり・値は無い）は同じ情報・同じ場所なら 1 時間に 1 つにまとめる。証跡（理由 wrong_destination）は毎回。*.example.com の下の名前（login.example.com）は通る",
+    "K354-API-010 使える場所の外（Bridge の試験と同じ表 credential-host-cases.json の「外」の宛先：別のドメイン・名前の後ろに足した偽物・前に字を足した偽物・URL の @ の前に名前を置いた偽物・道や問い合わせや断片にだけ名前がある URL・全角の区切り ／ ＃ ？ ＼ と小さい形 ﹖ ﹟ ﹨ を @ の前に置いた偽物。それと *.example.com の名前そのもの）：403・E-CRED-015。持ち主に知らせ（credential.wrong_destination・取り出した名前あり・値は無い）は同じ情報・同じ場所なら 1 時間に 1 つにまとめる（全角の区切りの偽物は @ の後ろの名前 evil.test になる）。証跡（理由 wrong_destination）は毎回。*.example.com の下の名前（login.example.com）は通る",
     async () => {
       const w = await h.who("wrong");
-      const id = await h.cred(w);
+      const id = await h.cred(w, { destinations: HOST_CASES.destinations });
       const wild = await h.cred(w, { destinations: ["*.example.com"] });
       const p = await h.pc(w);
       const job = await checkJob(w, p, id);
-      for (const d of [
-        "evil.example",
-        "hacchu-navi.example.evil.test",
-        "https://hacchu-navi.example@evil.test/",
-        "https://evil.test/hacchu-navi.example?u=hacchu-navi.example#hacchu-navi.example",
-        "evil.example", // 同じ場所をもう一度：知らせは増えない・証跡は増える
-      ]) {
-        const r = await h.resolve(p, body(job, id, h.executorKey().pub, d));
-        expect(r.status, d).toBe(403);
+      // 表の「外」の宛先が取り出す名前（出た順）。全角の区切りと小さい形の偽物は、どれも @ の後ろの evil.test
+      const names = [...new Set(HOST_OUTSIDE.map((c) => c.host))];
+      expect(names).toEqual(["evil.example", "hacchu-navi.example.evil.test", "evilhacchu-navi.example", "evil.test"]);
+      // 最後は同じ場所（表の 1 行目）をもう一度：知らせは増えない・証跡は増える
+      for (const c of [...HOST_OUTSIDE, HOST_OUTSIDE[0]!]) {
+        const r = await h.resolve(p, body(job, id, h.executorKey().pub, c.target));
+        expect(r.status, `${c.note}: ${c.target}`).toBe(403);
         const j = await h.json(r);
-        expect(j["code"], d).toBe(E.wrongPlace);
-        expect(String(j["message"] ?? ""), d).toBe(msg(E.wrongPlace));
+        expect(j["code"], c.target).toBe(E.wrongPlace);
+        expect(String(j["message"] ?? ""), c.target).toBe(msg(E.wrongPlace));
       }
       // PC の最初の問い合わせ（上の checkJob）で、ほかの物の確かめが積まれていれば、会話の仕事より先に返るので片付ける
       await h.drain(p);
@@ -292,15 +301,16 @@ describe("K-354 resolveCredential：取り出せないとき", () => {
           [w.user.memberId],
         )
       ).rows as { t: string; d: string }[];
-      expect(n.map((x) => x.d)).toEqual(["evil.example", "hacchu-navi.example.evil.test", "evil.test", "example.com"]);
+      expect(n.map((x) => x.d)).toEqual([...names, "example.com"]);
       expect(n.map((x) => x.t).join("")).not.toContain(PASSWORD);
       expect(n.map((x) => x.t).join("")).not.toContain("?u=");
+      expect(n.map((x) => x.t).join("")).not.toContain("@"); // 知らせに載るのは取り出した名前だけ（@ の前の字・全角の区切りは載らない）
       expect(
         await h.count(
           "select count(*) as n from audit_events where action = 'credential.bridge_denied' and target_id = $1 and payload->>'reason' = 'wrong_destination'",
           [id],
         ),
-      ).toBe(5);
+      ).toBe(HOST_OUTSIDE.length + 1); // 表の「外」の 16 件と、もう一度の 1 件
       expect(await useCount(id)).toBe(0);
     },
     T,
@@ -347,7 +357,7 @@ describe("K-354 resolveCredential：取り出せないとき", () => {
   );
 
   it(
-    "K354-API-013 入力：PC の鍵が base64 でない・長さが違う・X25519 でない（Ed25519）、場所が空・254 文字、job_id が無い は 422。use_count はそのまま",
+    "K354-API-013 入力：PC の鍵が base64 でない・長さが違う・X25519 でない（Ed25519）、場所が空・254 文字、job_id が無い、Bridge の試験と同じ表（credential-host-cases.json）の「名前として読めない」宛先（全角の区切りや全角の ＠ が @ 無しで名前の中・途中に空白・http(s) でない）は 422。use_count はそのまま",
     async () => {
       const { w, p, id } = await setup("input");
       const job = await chatTaken(p, w.user.memberId, w.user.tenantId);
@@ -363,6 +373,12 @@ describe("K-354 resolveCredential：取り出せないとき", () => {
       ]) {
         const r = await h.resolve(p, b);
         expect(r.status, JSON.stringify(b).slice(0, 90)).toBe(422);
+      }
+      // 名前として読めない宛先：入口の NFKC の後の字で読むと「hacchu-navi.example/evil.test/」になり使える場所に当たってしまう形を含む
+      expect(HOST_UNREADABLE.length, "表の「名前として読めない」行").toBeGreaterThanOrEqual(5);
+      for (const c of HOST_UNREADABLE) {
+        const r = await h.resolve(p, body(job, id, pub, c.target));
+        expect(r.status, `${c.note}: ${c.target}`).toBe(422);
       }
       expect(await useCount(id)).toBe(0);
     },
