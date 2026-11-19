@@ -246,8 +246,9 @@ describe("K-354 取り出しを契約の口へ（封を開ける）", () => {
       /from "node:fs|from "fs"|writeFile|appendFile|console\.|electron|localStorage|safeStorage/,
     );
     for (const f of ["vault.ts", "login-check.ts", "two-factor.ts", "loop.ts"]) {
-      expect(src(f), f).not.toContain('/bridge/credentials/resolve"');
+      // 見るのは前の道すじ（auth-ext）の字だけ。新しい道（…/v1/bridge/credentials/resolve）は、どの引用符で書いても落とさない
       expect(src(f), f).not.toContain("auth-ext/bridge/credentials");
+      expect(src(f), f).not.toMatch(/["'`]\/bridge\/credentials\/resolve["'`]/);
       expect(src(f), f).not.toMatch(/["'`]\/bridge\/code["'`]/);
       expect(src(f), f).not.toMatch(/["'`]\/bridge\/credentials\/check-result["'`]/);
     }
@@ -288,15 +289,17 @@ describe("K-354 確かめの途中を契約の口へ（コードを頼む・待�
     seen = [];
     waits = 0;
     answerAfter = 0;
-    const t0 = Date.now();
+    // 壁の時計では比べない（台が混むと落ちる）。上限を守ることは、待つ問い合わせの数で見る：
+    //   上限 1 秒・50 ミリ秒ごとなら多くても 21 回ほど。上限を超えて送り続ける実装は 25 回を超える（上限の無い実装は試験の時間の上限で落ちる）
     expect(
-      await askPerson(askDeps({ answerWaitMs: 400, pollMs: 50 }), JOB, CRED, "approve", "スマホで承認してください"),
+      await askPerson(askDeps({ answerWaitMs: 1000, pollMs: 50 }), JOB, CRED, "approve", "スマホで承認してください"),
     ).toBeNull();
-    expect(Date.now() - t0).toBeLessThan(3000);
     const asks = seen.filter((s) => s.body["state"] === "asking");
     expect(asks).toHaveLength(1);
     expect(asks[0]!.body["ask_kind"]).toBe("approve");
-    expect(seen.filter((s) => s.body["state"] === "waiting").length).toBeGreaterThanOrEqual(3);
+    const waited = seen.filter((s) => s.body["state"] === "waiting").length;
+    expect(waited).toBeGreaterThanOrEqual(3);
+    expect(waited).toBeLessThanOrEqual(25);
   });
 });
 
@@ -324,7 +327,7 @@ describe("K-354 確かめの 1 回のログイン：使える場所の外では�
 });
 
 describe("K-354 輪（loop）が確かめの仕事を契約の口へつなぐ", () => {
-  it("K354-BRG-011 偽の Kaname が login_check の仕事（開く先の無い prompt）を渡す：輪は Chrome を開かずに結果 unreachable を /api/v1/bridge/credentials/<情報の id>/check-result に { job_id, state, detail } で 1 回送る。取り出しの口と前の道すじ（/api/auth-ext）は呼ばない", async () => {
+  it("K354-BRG-011 偽の Kaname が login_check の仕事（開く先の無い prompt）を渡す：輪は Chrome を開かずに結果 unreachable を /api/v1/bridge/credentials/<情報の id>/check-result に { job_id, state, detail } で 1 回送る。取り出しの口と、前の道すじの確かめ・取り出しの口は呼ばない", async () => {
     const got: { path: string; body: Record<string, unknown> }[] = [];
     let handed = false;
     let done: () => void = () => undefined;
@@ -384,6 +387,13 @@ describe("K-354 輪（loop）が確かめの仕事を契約の口へつなぐ", 
     expect(Object.keys(reports[0]!.body).sort()).toEqual(["detail", "job_id", "state"]);
     expect(reports[0]!.body).toMatchObject({ job_id: JOB, state: "unreachable" });
     expect(got.some((g) => g.path === RESOLVE_PATH)).toBe(false);
-    expect(got.some((g) => g.path.includes("/api/auth-ext"))).toBe(false);
+    // 前の道すじは、確かめと取り出しの口だけを見る（輪は、まだ契約に移していない口 /api/auth-ext/bridge/mirror-targets などを呼ぶ）
+    const OLD_CHECK_ROUTES = [
+      "/api/auth-ext/bridge/credentials/resolve",
+      "/api/auth-ext/bridge/credentials/check-result",
+      "/api/auth-ext/bridge/code",
+      "/api/auth-ext/bridge/ask",
+    ];
+    expect(got.map((g) => g.path).filter((x) => OLD_CHECK_ROUTES.some((o) => x.startsWith(o)))).toEqual([]);
   }, 30_000);
 });

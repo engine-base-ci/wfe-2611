@@ -3,6 +3,7 @@
 //   口（listMyDevices・revokeMyDevice・getMySecurity・stepUp）は網の手前（page.route）で差し替える。口の振る舞いは
 //   apps/api/test/features/F3/remove-pc.test.ts（K-362）が本物の DB で持つ。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。
 //   固定の待ち（waitForTimeout）は使わない。答えを待たせる行は、口の答えを約束で止めて、押した後に放す。
+//   壁の時計で比べない。「定期の読みより先に読み直した」（K363-UI-004）は、画面の時計を止めて（page.clock）定期の読みが起きない間の読みを数える。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -19,8 +20,6 @@ const BODY = 'section[aria-labelledby="pc-list-title"]';
 const NAME = "高本の MacBook";
 const REASON = "PC を外す前に、本人か確かめます";
 const DONE = "外しました。もう一度つなぐときは、この画面からつなぎ直してください";
-/** 一覧の定期の読みの間（apps/web/features/F3/connect-pc/devices.ts の POLL_MS と同じ） */
-const POLL_MS = 5_000;
 const TITLE = `「${NAME}」を外しますか？`;
 const DESC =
   "外すと、この PC の Bridge は Kaname に仕事を取りに来なくなり、預けたログイン情報もこの PC からは取り出せなくなります。この PC が動かしていた仕事は止まります。待っている仕事は消えません。もう一度使うときは、この画面からつなぎ直します";
@@ -77,9 +76,8 @@ interface Mock {
   devices: Dev[];
   sec: Sec;
   reads: number;
-  /** 一覧を読んだ時刻（ms）と、外す口が答えた時刻（定期の読みより先に読み直したかを数える） */
-  readAt: number[];
-  deletedAt: number | null;
+  /** 外す口が「外した」と答えた時点までに、一覧を読んだ回数（その後に増えた分が、外した後の読み。null はまだ外していない） */
+  readsAtDelete: number | null;
   deletes: string[];
   stepUps: Record<string, unknown>[];
   /** 外すが取り直しを求める（stepUp が通るまで 403） */
@@ -100,8 +98,7 @@ async function mockApi(page: Page, o: { devices?: Dev[]; sec?: Sec; needStepUp?:
     devices: structuredClone(o.devices ?? [pc(D1, NAME)]),
     sec: o.sec ?? PASSWORD_ONLY,
     reads: 0,
-    readAt: [],
-    deletedAt: null,
+    readsAtDelete: null,
     deletes: [],
     stepUps: [],
     needStepUp: o.needStepUp ?? false,
@@ -121,7 +118,6 @@ async function mockApi(page: Page, o: { devices?: Dev[]; sec?: Sec; needStepUp?:
     let r: Reply = err(404, "NOT_FOUND");
     if (method === "GET" && p === "/api/v1/bridge/devices") {
       m.reads += 1;
-      m.readAt.push(Date.now());
       r = take("list") ?? ok(m.devices);
     } else if (method === "DELETE" && p.startsWith("/api/v1/bridge/devices/")) {
       const id = p.split("/").pop()!;
@@ -145,7 +141,7 @@ async function mockApi(page: Page, o: { devices?: Dev[]; sec?: Sec; needStepUp?:
           revoked_at: new Date().toISOString(),
           revoke_reason: "端末を外した",
         });
-        m.deletedAt = Date.now();
+        m.readsAtDelete = m.reads;
       }
     } else if (method === "GET" && p === "/api/v1/me/security") {
       r = ok({ ...m.sec, two_factor_required: false, mfa_pending: false });
@@ -217,24 +213,27 @@ test("K363-UI-003 確かめの小窓の「やめる」：閉じて口を呼ば�
 test("K363-UI-004 「外す」（取り直しが 15 分の内）：DELETE がその PC にちょうど 1 回 → 次の定期の読み（5 秒）を待たずに一覧を読み直し、行が消え、一覧の上の帯（role=status）に知らせが出る", async ({
   page,
 }) => {
+  // 定期の読み（前の読みの答えから 5 秒後・devices.ts の pollDevices の setTimeout）は、画面の時計を止めて起こさない。
+  //   壁の時計で比べない（台が混んでも同じ結果）。定期の読みが画面の時計で動くことは K57-UI-016 が見ている
+  await page.clock.install();
   const m = await mockApi(page, { devices: [pc(D1, NAME), pc(D2, "会社の Windows")] });
   await open(page);
   await startRemove(page);
-  // 定期の読みが 1 回届いた直後に外す（次の定期の読みはその 5 秒後）
-  await page.waitForResponse(
-    (r) => r.request().method() === "GET" && new URL(r.url()).pathname === "/api/v1/bridge/devices",
-  );
-  const lastPoll = m.readAt[m.readAt.length - 1]!;
+  // ここで時計を止める（K60-UI-033 と同じ形）。止めるまでに出た定期の読みは「外す」を押すより前に口に届くので、下の数では「外す前」に入る
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
   await pressRemove(page);
+  // 外す口が答えた後に、一覧の読みが 1 回以上増える。時計は止まっているので、定期の読みでは満たせない（＝外した後の読み直し）
+  await expect
+    .poll(() => (m.readsAtDelete === null ? 0 : m.reads - m.readsAtDelete), {
+      message: "外した答えの後に、定期の読みを待たずに一覧を読み直した",
+    })
+    .toBeGreaterThanOrEqual(1);
+  expect(m.deletes).toEqual([D1]);
+  await page.clock.resume();
   await expect(page.getByRole("status").filter({ hasText: DONE })).toBeVisible();
   await expect(row(page)).toHaveCount(0);
   await expect(row(page, "会社の Windows")).toHaveCount(1);
   expect(m.deletes).toEqual([D1]);
-  const deletedAt = m.deletedAt!;
-  const reread = m.readAt.find((t) => t >= deletedAt);
-  expect(reread, "外した後に一覧を読み直した").toBeDefined();
-  // 外した答えの後の最初の読みが、次の定期の読み（lastPoll + 5 秒）より 1 秒以上前（定期の読みでは満たせない）
-  expect(reread!).toBeLessThan(lastPoll + POLL_MS - 1_000);
 });
 
 test("K363-UI-005 外したのが最後の PC：一覧は「まだありません」と「＋ PC をつなぐ」の形（PC 無し）に変わる", async ({

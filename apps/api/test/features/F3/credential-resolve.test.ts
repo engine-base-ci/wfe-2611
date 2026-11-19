@@ -14,7 +14,9 @@ const h = setupCredentialDevice("k354");
 const T = 60_000;
 const PASSWORD = K355_PASSWORD;
 
-/** 本人・PC・個人のログイン情報（PC をつなぐ前に預けるので、預けた直後の確かめは積まれない） */
+/** 本人・PC・個人のログイン情報（PC をつなぐ前に預けるので、預けた直後の確かめは積まれない）。
+ *  PC が最初に仕事を問い合わせた時（alive_at が初めて入る）に、まだ確かめていない物（行が no_bridge）の確かめが積まれる（K-355 の引き金）。
+ *  預けた物が 2 つある試験は、会話の仕事を取る前に h.drain で片付ける（積まれた確かめが、後から積む会話の仕事より先に返るため） */
 async function setup(tag: string, o: Parameters<typeof h.cred>[1] = {}): Promise<{ w: Who; p: Pc; id: string }> {
   const w = await h.who(tag);
   const id = await h.cred(w, o);
@@ -151,6 +153,8 @@ describe("K-354 resolveCredential：取り出せるとき", () => {
         const r = await h.resolve(p, body(job, id, h.executorKey().pub, d));
         expect(r.status, d).toBe(201);
       }
+      // PC の最初の問い合わせ（上の checkJob）で、2 つ目の物（jp）の確かめが積まれている。会話の仕事より先に返るので片付ける
+      await h.drain(p);
       const chat = await chatTaken(p, w.user.memberId, w.user.tenantId);
       for (const d of ["例え.jp", "https://ログイン.例え.jp/", "xn--r8jz45g.jp"]) {
         const r = await h.resolve(p, body(chat, jp, h.executorKey().pub, d));
@@ -274,6 +278,8 @@ describe("K-354 resolveCredential：取り出せないとき", () => {
         expect(j["code"], d).toBe(E.wrongPlace);
         expect(String(j["message"] ?? ""), d).toBe(msg(E.wrongPlace));
       }
+      // PC の最初の問い合わせ（上の checkJob）で、ほかの物の確かめが積まれていれば、会話の仕事より先に返るので片付ける
+      await h.drain(p);
       const chat = await chatTaken(p, w.user.memberId, w.user.tenantId);
       const self = await h.resolve(p, body(chat, wild, h.executorKey().pub, "https://example.com/login"));
       expect(self.status, "*.example.com に example.com 自身は当たらない").toBe(403);
@@ -395,7 +401,7 @@ describe("K-354 resolveCredential：取り出せないとき", () => {
       const logs = await h.captureLogs(async () => {
         expect((await h.resolve(p, body(job, id, h.executorKey().pub))).status).toBe(201);
       });
-      expect(logs).not.toContain("Zq9-unique-pass-777");
+      expect(logs).not.toContain(K354_UNIQUE_PASSWORD);
       expect(logs).not.toContain("me@example.com");
     },
     T,

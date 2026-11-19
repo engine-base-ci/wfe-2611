@@ -345,6 +345,7 @@ test("K375-UI-015 キーボード：「Mac 用を受け取る」に焦点 → En
 test("K375-UI-016 幅 320・375・768・1024・1440 で受け取って越え方を開いた形：どの幅も横のはみ出し 0。ボタンは幅も高さも 24px 以上", async ({
   page,
 }) => {
+  test.setTimeout(180_000); // 幅 5 つで開き直す（台が混んでも時間切れで落とさない）
   await mockApi(page, [dev(D1, MAC), mini()]);
   const bad: string[] = [];
   for (const width of [320, 375, 768, 1024, 1440]) {

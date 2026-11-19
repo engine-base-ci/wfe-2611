@@ -174,6 +174,22 @@ test("K374-UI-007 受け取りに失敗（口が 503・E-PAGE-007）：越え方
   await expect(step1(page).locator(".k-step-dot")).toHaveText("1");
 });
 
+test("K374-UI-012 Mac 用を受け取れた後に Windows 用の受け取りが失敗（口が 503・E-PAGE-007）：越え方は前に受け取れた Mac の分のまま 1 つ・1 段目の丸は ✓ のまま・小窓に「読み込めませんでした」", async ({
+  page,
+}) => {
+  const m = await mockApi(page);
+  await open(page);
+  await take(page, m, "mac");
+  m.downloadStatus = 503;
+  await step1(page).getByRole("button", { name: "Windows 用を受け取る" }).click();
+  await expect.poll(() => m.downloads).toEqual(["mac", "win"]);
+  await expect(dialog(page).getByText(/読み込めませんでした/)).toBeVisible();
+  await expect(step1(page).locator(".k-step-dot")).toHaveText("✓");
+  await expect(warning(page)).toHaveCount(1);
+  await expect(warning(page).locator('[data-os-warning-os="mac"]')).toHaveCount(1);
+  await expect(warning(page).locator('[data-os-warning-os="win"]')).toHaveCount(0);
+});
+
 test("K374-UI-008 キーボード：受け取るの字のリンクに焦点 → Enter で受け取り、越え方の見出しに Tab で焦点 → Enter で開き、もう一度 Enter で閉じる", async ({
   page,
 }) => {
@@ -226,6 +242,7 @@ test("K374-UI-011 受け取った後に画面を読み込み直す：小窓は�
 test("K374-UI-010 幅 320・375・768・1024・1440（高さ 812 と 560）で越え方を開いた小窓：横のはみ出し 0、小窓の頭と足（ボタン）は画面の中（中身だけがスクロールする）", async ({
   page,
 }) => {
+  test.setTimeout(180_000); // 幅 5 つ × 高さ 2 つで 10 回開き直す（台が混んでも時間切れで落とさない）
   const m = await mockApi(page);
   const bad: string[] = [];
   for (const width of [320, 375, 768, 1024, 1440]) {

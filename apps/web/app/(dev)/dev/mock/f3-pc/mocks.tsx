@@ -167,6 +167,8 @@ const MAC: MockPc = {
   detail: "11/02 につないだ ・ Kaname の常駐アプリ v0.9.4",
 };
 const MINI: MockPc = { id: "d2", name: "事務所の Mac mini", state: "asleep", detail: "最後に見えた 11/15 09:02" };
+/** 生きているほかの PC の行（ほかの PC の今の報告を出す状態で使う。眠っている行は報告の時刻を出す・pc-asleep） */
+const MINI_LIVE: MockPc = { ...MINI, state: "live", detail: "10/28 につないだ ・ Kaname の常駐アプリ v0.9.4" };
 
 function PcIcon() {
   return (
@@ -397,10 +399,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
           theme={theme}
           rows={[
             { pc: MAC, extra: pick() },
-            {
-              pc: { ...MINI, state: "live", detail: "10/28 につないだ ・ Kaname の常駐アプリ v0.9.4" },
-              extra: <ClaudeCodeFix fix="install" mine={false} />,
-            },
+            { pc: MINI_LIVE, extra: <ClaudeCodeFix fix="install" mine={false} /> },
           ]}
         />
       );
@@ -512,9 +511,14 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
           theme={theme}
           add={{ canPair: false }}
           rows={[
-            // 1 行目はログイン済み（選ぶ欄と「…」が使える）、2 行目はログインしていない（A-3：選ぶ欄は出さず、PC で開く場所だけ）
+            // 1 行目はログイン済み（選ぶ欄と「…」が使える）、2 行目はログインしていない（A-3：選ぶ欄は出さず、PC で開く場所だけ）。
+            //   2 行目は生きている行（今の報告なので報告の時刻は出さない。眠っている行なら報告の時刻が要る・2 回目の精査 K-373）
             { pc: MAC, extra: pick(), more: menu() },
-            { pc: MINI, extra: <ClaudeCodeFix fix="login" mine={false} />, more: <PcMoreMenu name={MINI.name} /> },
+            {
+              pc: MINI_LIVE,
+              extra: <ClaudeCodeFix fix="login" mine={false} />,
+              more: <PcMoreMenu name={MINI_LIVE.name} />,
+            },
           ]}
         />
       );

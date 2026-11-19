@@ -21,6 +21,9 @@
 //     他人の個人・別の会社・消した物・無い id → 404／ワークスペースの物で edit が無い → 403・E-CRED-007
 //     証跡 credential.delete
 //   中身を替える上書きは、前の値で動いている確かめの仕事（queued・running・asking）を、行を替える取引の中で cancelled にしてから新しい仕事を積む
+//     止めるのは DB の関数 app.credential_cancel_checks（行の守りの外）。ワークスペースの物を別の管理者が替えるとき、前の持ち主の仕事も止まる
+//     （bridge_jobs の行の守りは自分の仕事だけを直せるので、素の update では 0 行になり黙って止まらない）
+//     止めた後に新しい仕事を積めなかった回は、行は stopped のまま残る（0065 の引き金が止めた時に写す）
 //   失効しただけ（revoked_at あり・消していない）の物は、上書きも消すも 404（一覧に出ない物・代表の答え answer=449e72553c59）
 import { beforeAll, describe, expect, it } from "vitest";
 import { RateLimited } from "@kaname/secrets";
@@ -433,6 +436,61 @@ describe("K-353 上書きの口", () => {
     expect(row["vault_ref"]).not.toBe(c.ref);
     expect((await h.plain(me, String(row["vault_ref"])))?.["password"]).toBe(NEW_PW);
     expect(row["login_check_state"]).toBe(stateBefore);
+
+    // 前の確かめ（queued）を止めた回：止めた時に行は stopped になり、積めなかったのでそのまま残る。新しい仕事は無い
+    const you = await fresh();
+    await h.bridgeOn(you);
+    const c2 = await make(you); // 預けた直後の確かめの仕事が 1 つ（queued）・行は pending
+    expect((await jobs(c2.id)).map((j) => j.state_id)).toEqual(["queued"]);
+    const undo2 = await block("bridge_jobs", "member_id", you, "insert");
+    try {
+      const logs = await h.captureLogs(async () => {
+        const r = await patch(you, c2.id, { login: "s4b@example.com", password: NEW_PW });
+        expect(r.status, await r.clone().text()).toBe(200);
+      });
+      expect(logs).toContain(c2.id);
+      expect(logs).toContain("確かめ");
+      expect(logs).not.toContain(NEW_PW);
+    } finally {
+      await undo2();
+    }
+    const row2 = (await h.row(c2.id))!;
+    expect(row2["vault_ref"]).not.toBe(c2.ref);
+    expect(row2["login_check_state"]).toBe("stopped");
+    expect((await jobs(c2.id)).map((j) => j.state_id)).toEqual(["cancelled"]);
+  });
+
+  it("K353-API-029 ワークスペースの物で前の持ち主の確かめが途中（asking）のときに、別の管理者が中身を替える：200・state pending。前の持ち主の仕事は cancelled（finished_at あり）・新しい仕事は上書きした人宛てに 1 つだけ", async () => {
+    await h.ready();
+    const first = await fresh({ admin: true });
+    const second = await fresh({ admin: true });
+    await h.bridgeOn(first);
+    await h.bridgeOn(second);
+    const c = await make(first, { layer: "workspace" }); // 預けた直後の確かめの仕事が 1 つ（first 宛て・queued）
+    // 前の持ち主の仕事を asking にしておく（コードを待っている途中）
+    const moved = await h.admin.query(
+      "update bridge_jobs set state_id = 'asking' where credential_id = $1 and kind = 'login_check' and member_id = $2 and state_id = 'queued'",
+      [c.id, first.id],
+    );
+    expect(moved.rowCount).toBe(1);
+    const r = await patch(second, c.id, { login: "ws2@example.com", password: NEW_PW });
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(
+      (((await h.json(r)).data as Record<string, unknown>)["login_check"] as Record<string, unknown>)["state"],
+    ).toBe("pending");
+    expect((await h.row(c.id))!["owner_member_id"]).toBe(second.id);
+    const after = (
+      await h.admin.query<{ member_id: string; state_id: string; finished_at: Date | null }>(
+        "select member_id, state_id, finished_at from bridge_jobs where credential_id = $1 and kind = 'login_check' order by created_at",
+        [c.id],
+      )
+    ).rows;
+    // 前の持ち主の仕事は止まり、新しい仕事は上書きした人宛ての 1 つだけ（前の持ち主宛ての新しい仕事は無い）
+    expect(after.map((x) => [x.member_id, x.state_id])).toEqual([
+      [first.id, "cancelled"],
+      [second.id, "queued"],
+    ]);
+    expect(after[0]!.finished_at).not.toBeNull();
   });
 });
 

@@ -61,20 +61,34 @@ describe("K-355 checkCredentialLogin（もう一度確かめる）", () => {
   );
 
   it(
-    "K355-API-027 使える場所の 1 つ目が *. で始まる：開く先は *. で始まらない 1 つ目（https://login.example.org/）。全部が *. なら 1 つ目から *. を外した名前（https://example.com/）。開く先に * の字は入らない",
+    "K355-API-027 使える場所の 1 つ目が *. で始まる：開く先は *. で始まらない 1 つ目（https://login.example.org/）で、開く先に * の字は入らない。全部が *. の物は開く先を決められないので確かめの仕事を積まず、201 { state: no_target, job_id: null }・行は unreachable と「使える場所に足してください」を含む文（仮の形・代表の答えで変わる）",
     async () => {
       const w = await h.who("wild");
       const mixed = await h.cred(w, { destinations: ["*.example.com", "login.example.org"] });
       const onlyWild = await h.cred(w, { destinations: ["*.example.com", "*.example.net"] });
+      // 預けた直後（PC なし）：全部が *. の物は、PC の有る無しより先に「開く先が決められない」になる（no_bridge にしない）
+      expect((await h.credRow(mixed))["login_check_state"]).toBe("no_bridge");
+      expect((await h.credRow(onlyWild))["login_check_state"]).toBe("unreachable");
       await h.pc(w);
-      const prompts: string[] = [];
-      for (const id of [mixed, onlyWild]) {
-        const r = await h.check(w, id);
-        expect(r.status, await r.clone().text()).toBe(201);
-        prompts.push(String((await h.jobRow(String((await h.json(r)).data!["job_id"])))["prompt"]));
-      }
-      expect(prompts).toEqual(["https://login.example.org/", "https://example.com/"]);
-      for (const p of prompts) expect(p).not.toContain("*");
+      const r1 = await h.check(w, mixed);
+      expect(r1.status, await r1.clone().text()).toBe(201);
+      const prompt = String((await h.jobRow(String((await h.json(r1)).data!["job_id"])))["prompt"]);
+      expect(prompt).toBe("https://login.example.org/");
+      expect(prompt).not.toContain("*");
+      const r2 = await h.check(w, onlyWild);
+      expect(r2.status, await r2.clone().text()).toBe(201);
+      expect((await h.json(r2)).data).toEqual({ state: "no_target", job_id: null });
+      expect(await h.count("select count(*) as n from bridge_jobs where credential_id = $1", [onlyWild])).toBe(0);
+      const row = await h.credRow(onlyWild);
+      expect(row["login_check_state"]).toBe("unreachable");
+      expect(String(row["login_check_detail"])).toContain("使える場所に足してください");
+      // Bridge に * 入りの開く先は 1 つも渡らない（example.com を開かせて「使える場所の外」の偽の知らせを出さない）
+      expect(
+        await h.count(
+          "select count(*) as n from bridge_jobs where member_id = $1 and kind = 'login_check' and prompt like '%*%'",
+          [w.user.memberId],
+        ),
+      ).toBe(0);
     },
     T,
   );
@@ -117,7 +131,7 @@ describe("K-355 checkCredentialLogin（もう一度確かめる）", () => {
   );
 
   it(
-    "K355-API-029 S4 の失敗（最初の知らせで積む所が断られる）：生きている知らせは 2xx のまま通り、PC は生きている扱いになる。仕事は 0・行は no_bridge のまま（画面の「もう一度確かめる」で積める）",
+    "K355-API-029 S4 の失敗（最初の知らせで積む所が断られる）：生きている知らせは 2xx のまま通り、PC は生きている扱いになる。仕事は 0・行は no_bridge のまま（残った行は、中身を上書きすると確かめ直る・K-353）",
     async () => {
       const w = await h.who("first-fail");
       const id = await h.cred(w);
@@ -151,7 +165,7 @@ describe("K-355 checkCredentialLogin（もう一度確かめる）", () => {
   );
 
   it(
-    "K355-API-002 PC をつないでいない：201 { state: no_pc, job_id: null }。仕事は積まない。行は no_bridge と「PC をつないでから」の文",
+    "K355-API-002 PC をつないでいない：201 { state: no_pc, job_id: null }。仕事は積まない。行は no_bridge と「PC をつないで」を含む文（PC をつなぐと自動で 1 回試す）",
     async () => {
       const w = await h.who("nopc");
       const id = await h.cred(w);
@@ -224,10 +238,11 @@ describe("K-355 checkCredentialLogin（もう一度確かめる）", () => {
     async () => {
       const a = await h.who("own-a");
       const b = await h.who("own-b");
-      await h.pc(b);
       const mine = await h.cred(a);
       const gone = await h.cred(b);
       await h.admin.query("update credentials set deleted_at = now() where id = $1", [gone]);
+      // PC は預けた後につなぐ（つないだ後に預けると、預ける口が確かめの仕事を 1 つ積み、下の「仕事は 0」を満たせない）
+      await h.pc(b);
       for (const [label, id] of [
         ["ほかの人・ほかのワークスペース", mine],
         ["消した", gone],
@@ -576,7 +591,8 @@ describe("K-355 reportCredentialCheck（PC が途中と結果を知らせる）"
         const r = await h.report(pcx, credId, { job_id: jobId, state: "ok", detail: "x" });
         expect(r.status, label).toBe(404);
       }
-      expect((await h.credRow(id))["login_check_state"]).toBe("pending");
+      // 行は running（PC が確かめの仕事を取った時に、取る関数 app.bridge_take_job が pending から running にしている）
+      expect((await h.credRow(id))["login_check_state"]).toBe("running");
       expect((await h.jobRow(job))["state_id"]).toBe("running");
     },
     T,
@@ -608,7 +624,8 @@ describe("K-355 reportCredentialCheck（PC が途中と結果を知らせる）"
         const r = await h.report(p, id, body);
         expect(r.status, JSON.stringify(body).slice(0, 80)).toBe(422);
       }
-      expect((await h.credRow(id))["login_check_state"]).toBe("pending");
+      // 行は running（PC が確かめの仕事を取った時に、取る関数 app.bridge_take_job が pending から running にしている）
+      expect((await h.credRow(id))["login_check_state"]).toBe("running");
       expect((await h.jobRow(job))["state_id"]).toBe("running");
     },
     T,
@@ -621,7 +638,7 @@ describe("K-355 reportCredentialCheck（PC が途中と結果を知らせる）"
       await h.admin.query("update sessions set revoked_at = now() where id = $1", [p.sessionId]);
       const r = await h.report(p, id, { job_id: job, state: "ok" });
       expect(r.status).toBe(401);
-      expect((await h.credRow(id))["login_check_state"]).toBe("pending");
+      expect((await h.credRow(id))["login_check_state"]).toBe("running");
     },
     T,
   );
@@ -638,7 +655,8 @@ describe("K-355 reportCredentialCheck（PC が途中と結果を知らせる）"
           expect((await h.json(r))["code"]).toBe("E-PAGE-003");
         },
       );
-      expect((await h.credRow(id))["login_check_state"]).toBe("pending");
+      // 行は running（PC が確かめの仕事を取った時に、取る関数 app.bridge_take_job が pending から running にしている）
+      expect((await h.credRow(id))["login_check_state"]).toBe("running");
       expect((await h.jobRow(job))["state_id"]).toBe("running");
       expect(
         await h.count(

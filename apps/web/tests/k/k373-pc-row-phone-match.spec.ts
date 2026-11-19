@@ -52,10 +52,16 @@ test.describe("K-373 スマホでは PC をつながない", () => {
       await expect(add).toBeDisabled();
       await expect(add).toHaveAttribute("aria-describedby", "pc-add-reason");
       await expect(page.locator(`${BODY} #pc-add-reason`)).toHaveText(PAIR_REASON);
-      await add.click({ force: true });
       await expect(page.locator(`${BODY} .k-pc-empty`)).toBeVisible(WAIT);
+      // 押した後に「少し待って」も 0 のままかを見る：一覧の読み直し（5 秒ごと）が押した後にもう 1 回来るまで待つ（固定の待ちは使わない）。
+      //   それまでに、開いた最初の 1 回のつなぐ小窓と接続のコードの口が動く間は過ぎている
+      const reads = () => m.apiSent.filter((u) => u.includes("/api/v1/bridge/devices")).length;
+      const readsBefore = reads();
+      await add.click({ force: true });
+      await expect.poll(reads, WAIT).toBeGreaterThan(readsBefore);
       await expect(page.getByRole("dialog")).toHaveCount(0);
       expect(m.pairings).toBe(0);
+      await expect(page.locator(`${BODY} .k-pc-empty`)).toBeVisible();
     } finally {
       await ctx.close();
     }
@@ -233,7 +239,10 @@ const MATCH_DRIVE: Record<string, MatchDrive> = {
     local: { checks: H.login },
     act: async (p) => {
       await sendCode(p, GOOD);
-      await expect(row(p, THIS).getByRole("status")).toHaveText("ログインできました。これで仕事を渡せます", WAIT);
+      // 生きている行は読み上げ用の status（札の字）も持つので、知らせの字で 1 つに絞る（K-361 の K361-UI-009 と同じ見つけ方）
+      await expect(
+        row(p, THIS).getByRole("status").filter({ hasText: "ログインできました。これで仕事を渡せます" }),
+      ).toBeVisible(WAIT);
       await expect(fix(p, THIS)).toHaveCount(0, WAIT);
     },
   },
@@ -252,7 +261,7 @@ const MATCH_DRIVE: Record<string, MatchDrive> = {
     act: (p) => expect(fix(p, OTHER)).toContainText("11/15 09:00 の報告", WAIT),
   },
   // スマホで開いた画面（K373-UI-001 の見た目）：押せない「＋ PC をつなぐ」と理由の 1 行・ほかの端末の行のログインしていない区画。
-  //   モックの 2 行目は眠っている形だが報告の時刻を出していないので、本番は生きている行で同じ区画にする（行の字と縦の位置は比べない）
+  //   モックの 2 行目も本番も生きている行（今の報告なので報告の時刻は出さない）。行の字と縦の位置は比べない
   "pc-phone": {
     devs: () => [live(THIS, "高本の MacBook", H.ok), live(OTHER, "事務所の Mac mini", H.login)],
     local: { on: false },

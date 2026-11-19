@@ -152,6 +152,9 @@ beforeAll(async () => {
   //   正しい uuid は無い行なので 404 の道を回る（秘密の関門は本物の形・保管はメモリ。値を預けない）。K-355 の行は K-353 の行を当てにしない // K-353
   (await import("../F3/credentials.harness.js")).addCredentialLeafHooks(f, "credentials-edit"); // K-353（上書き・消す：K144-API-065・066）
   (await import("../F3/credentials.harness.js")).addCredentialLeafHooks(f, "credentials-check"); // K-355（確かめ 3 本：K144-API-067〜069）
+  // 段 4 の PC の口も同じ：葉ごとの hooks のファイルを、葉ごとの 1 行が自分の分だけ足す（手助け leaf-hooks.ts は K-364 が運ぶ・最初の要求のときに 1 回だけ読む） // K-364
+  (await import("../F3/leaf-hooks.js")).leafHooks(f, ["device-browser"]); // K-364（ブラウザを選ぶ：K144-API-070）
+  (await import("../F3/leaf-hooks.js")).leafHooks(f, ["device-browser-check"]); // K-365（その PC に宛てる確かめ：K144-API-071）
   f.limits["createTicket"] = 10_000;
   f.limits["saveMyTicketDraft"] = 10_000;
   f.limits["createPairingCode"] = 10_000;
