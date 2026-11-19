@@ -18,7 +18,6 @@ const MOCKS_SRC = join(WEB, "app/(dev)/dev/mock/f2/mocks.tsx");
 const VIEWS_SRC = join(WEB, "features/F2/invite/views.tsx");
 const CUT_DOC = join(ROOT, "07_functional/段3-F2/切り方.md");
 const SHOTS_SRC = join(ROOT, "07_functional/段3-F2/mock-shots.mjs");
-const WIDTHS = [375, 768, 1440] as const;
 
 /** 画面の葉と、その葉が本物にするモックの状態（mocks.tsx の受け持ちと 07_functional/段3-F2/切り方.md の表のとおり・15 個） */
 const LEAVES: Record<string, readonly string[]> = {
@@ -224,8 +223,11 @@ test("K330-UI-007 新しく作って参加（inv-new）：頭文字の印・「�
   await page.getByRole("button", { name: /パスワードを(見る|表示)/ }).click();
   await expect(pw).toHaveAttribute("type", "text");
   await expect(page.getByRole("button", { name: "参加する" })).toBeEnabled();
-  await expect(page.getByRole("link", { name: "利用規約" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "プライバシー" })).toBeVisible();
+  // 同意の文（main の中）のリンク。枠の足元（nav「Kaname について」）にも同じ名前のリンクがあるので main に絞る
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: "利用規約" })).toHaveAttribute("href", "/legal/terms");
+  await expect(main.getByRole("link", { name: "プライバシー" })).toHaveAttribute("href", "/legal/privacy");
+  await expect(main.getByText("に同意したことになる")).toBeVisible();
   await expect(page.getByRole("link", { name: "ログインして入る" })).toHaveAttribute(
     "href",
     /^\/login\?next=%2Finvite%2F/,

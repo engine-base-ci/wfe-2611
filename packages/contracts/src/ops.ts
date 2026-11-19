@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:1c580b500e9a1ac6
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:103501792376b03d
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -22,12 +22,12 @@ export interface Ops {
   restoreArtifactVersion: { params: { id: string }; query: never; body: T.ArtifactVersionsInput; data: T.ArtifactVersions };
   updateArtifact: { params: { id: string }; query: never; body: T.ArtifactsInput; data: T.Artifacts };
   listAuditEvents: { params: never; query: { "q"?: string | number; "kind"?: string | number; "member_id"?: string | number; "ticket_id"?: string | number; "from"?: string | number; "to"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.AuditEvents[] };
-  getInvitation: { params: { token: string }; query: never; body: never; data: T.Invitations };
+  getInvitation: { params: { token: string }; query: never; body: never; data: T.InvitationPreview };
   acceptInvitation: { params: { token: string }; query: never; body: T.InvitationsInput; data: T.Invitations };
   requestInvitationResend: { params: { token: string }; query: never; body: T.InvitationsInput; data: T.Invitations };
   requestPasswordReset: { params: never; query: never; body: T.PasswordForgotInput; data: T.PasswordForgotAccepted };
   resetPassword: { params: never; query: never; body: T.PasswordResetInput; data: T.PasswordResetDone };
-  requestAdminRecovery: { params: never; query: never; body: T.SecurityEventsInput; data: T.SecurityEvents };
+  requestAdminRecovery: { params: never; query: never; body: T.AdminRecoveryInput; data: T.AdminRecoveryResult };
   getServiceStatus: { params: never; query: never; body: never; data: T.PublicServiceStatus };
   signInWithPassword: { params: never; query: never; body: T.SignInInput; data: T.SignInResult };
   signOut: { params: never; query: never; body: T.SignOutInput; data: T.SignedOut };
@@ -167,9 +167,10 @@ export interface Ops {
   getNotificationSettings: { params: never; query: { "tenant_id"?: string | number }; body: never; data: T.NotificationSettings };
   updateNotificationSettings: { params: never; query: never; body: T.NotificationSettingsInput; data: T.NotificationSettings };
   copyNotificationSettings: { params: never; query: never; body: T.NotificationSettingsInput; data: T.NotificationSettings };
-  renamePasskey: { params: { id: string }; query: never; body: T.PasskeysInput; data: T.Passkeys };
+  renamePasskey: { params: { id: string }; query: never; body: T.PasskeyRenameInput; data: T.Passkeys };
   deletePasskey: { params: { id: string }; query: never; body: never; data: T.Passkeys };
-  changePassword: { params: never; query: never; body: T.SecurityEventsInput; data: T.SecurityEvents };
+  setMyPassword: { params: never; query: never; body: T.PasswordSetInput; data: T.PasswordSet };
+  changePassword: { params: never; query: never; body: T.PasswordChangeInput; data: T.PasswordChanged };
   getMySecurity: { params: never; query: never; body: never; data: T.MySecurity };
   listMySessions: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.Sessions[] };
   revokeMySession: { params: { id: string }; query: never; body: never; data: T.Sessions };
@@ -179,8 +180,8 @@ export interface Ops {
   listMyTicketDrafts: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.TicketDraft[] };
   saveMyTicketDraft: { params: never; query: never; body: T.TicketDraftInput; data: T.TicketDraft };
   disableTwoFactor: { params: never; query: never; body: never; data: T.SecurityEvents };
-  confirmTwoFactor: { params: never; query: never; body: T.SecurityEventsInput; data: T.BackupCodes };
-  startTwoFactor: { params: never; query: never; body: T.SecurityEventsInput; data: T.TwoFactorSetup };
+  confirmTwoFactor: { params: never; query: never; body: T.TwoFactorConfirmInput; data: T.TwoFactorEnabled };
+  startTwoFactor: { params: never; query: never; body: T.TwoFactorStartInput; data: T.TwoFactorSetup };
   getMyUsage: { params: never; query: never; body: never; data: T.MyUsage };
   leaveWorkspace: { params: { id: string }; query: never; body: never; data: T.TenantMemberships };
   listMembers: { params: never; query: { "scope_id"?: string | number; "q"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.Members[] };

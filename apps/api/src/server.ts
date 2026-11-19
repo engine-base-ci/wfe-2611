@@ -30,6 +30,12 @@ import { passwordResetHooks } from "./hooks/password-reset.js";
 import { consentTermsHooks } from "./hooks/consent-terms.js";
 import { serviceStatusHooks } from "./hooks/service-status.js";
 import { loginHooks } from "./hooks/login.js";
+import { invitationHooks } from "./hooks/invitations.js";
+import { mySecurityHooks } from "./hooks/my-security.js";
+import { passkeysHooks } from "./hooks/passkeys.js";
+import { adminRecoveryHooks } from "./hooks/admin-recovery.js";
+import { twoFactorHooks } from "./hooks/two-factor.js";
+import { changePasswordHooks } from "./hooks/change-password.js";
 import { nearLimitNotifier } from "./ops-alert.js";
 
 export interface BootOptions {
@@ -161,6 +167,29 @@ export async function bootApi(config: Config, o: BootOptions = {}): Promise<Boot
         ...serviceStatusHooks({ appPool }),
         // ログイン（K-301 パスワード。K-302 確認のコード・K-306 ログアウトも同じ hooks に足す）
         ...loginHooks({ auth, appPool, authPool, config: { opsEmail: config.opsEmail } }),
+        // 招かれて参加する（K-331 下見。K-332・K-333 参加・K-334 送り直しも同じ hooks に足す）
+        ...invitationHooks({
+          auth,
+          appPool,
+          authPool,
+          ...(mailer ? { mailer } : {}),
+          config: { opsEmail: config.opsEmail, webBaseUrl: config.webBaseUrl ?? "" },
+        }),
+        // 自分の安全の設定を読む（K-308）
+        ...mySecurityHooks({ auth, appPool, authPool }),
+        // パスキーの名前を変える・外す（K-309）
+        ...passkeysHooks({ auth, appPool, authPool }),
+        // 2 段階認証を付ける（K-311）。鍵とバックアップコードは部品が包んで持つ（関門 C8）
+        ...twoFactorHooks({ auth, appPool, authPool }),
+        // パスワードを変える・決める（K-312）。変えたら今の画面のほかを全部のワークスペースで切る。漏れたパスワードの照合は関門 C1
+        ...changePasswordHooks({ auth, appPool, actions }),
+        // 端末をなくした：管理者に頼む（K-305）。メールは関門 C6 の 1 か所（mailer）を通る。本文に運営の連絡先
+        ...adminRecoveryHooks({
+          appPool,
+          authPool,
+          ...(mailer ? { mailer } : {}),
+          config: { opsEmail: config.opsEmail },
+        }),
         ...bridgeHooks({
           appPool,
           release: { dir: config.bridgeReleaseDir ?? "", base: config.bridgeReleaseBase ?? "" },

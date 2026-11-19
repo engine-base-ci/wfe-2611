@@ -128,7 +128,8 @@
    "file": "apps/api/test/features/F1/service-status.test.ts",
    "reason": "いまの様子は、運営のテナントの障害とお知らせの行と、行の守りの外で読む DB の関数で確かめる。生成の試験の土台には障害とお知らせが無い（K-307）",
    "covers": {
-    "test_get_auth_service_status_ok": "K307-API-001", "test_get_auth_service_status_ok_2": "K307-API-001",
+    "test_get_auth_service_status_ok": "K307-API-001",
+    "test_get_auth_service_status_ok_2": "K307-API-001",
     "test_get_auth_service_status_rejected_422": "K307-API-013",
     "test_get_auth_service_status_rate_limited": "K307-API-014",
     "test_get_auth_service_status_server_error": "K307-API-015",
@@ -137,6 +138,22 @@
      "file": "apps/api/test/features/contract/k144-contract.test.ts",
      "mark": "K144-API-032"
     }
+   }
+  },
+  "getInvitation": {
+   "file": "apps/api/test/features/F2/invitation-preview.test.ts",
+   "reason": "招待の下見は、本物のトークン（DB にはハッシュだけ）の招待の行と、本物のログインの部品のセッション（ログイン中の様子）と、認証の表（宛てのアカウントの有無）で確かめる。生成の試験の土台（偽のセッション・uuid の id）では確かめられない。道の値はトークンで 422 にする形が無く、受け付けない値（でたらめ・空白入り・長すぎ）は 404 で断る（K-331）",
+   "covers": {
+    "test_get_auth_invitations_token_ok": "K331-API-001",
+    "test_get_auth_invitations_token_rejected_422": "K331-API-006",
+    "test_get_auth_invitations_token_not_found": "K331-API-006",
+    "test_get_auth_invitations_token_session_unresolved": "K331-API-016",
+    "test_get_auth_invitations_token_rate_limited": "K331-API-013",
+    "test_get_auth_invitations_token_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_get_auth_invitations_token_shape": "K331-API-001"
    }
   },
   "createPairingCode": {
@@ -857,6 +874,14 @@
     "test_post_auth_two_factor_verify_too_large": {
      "file": "apps/api/test/features/contract/k144-contract.test.ts",
      "mark": "K144-API-042"
+    },
+    "test_post_auth_two_factor_verify_rejected_403_2": {
+     "file": "apps/api/test/features/F1/sign-in-code-gate.test.ts",
+     "mark": "K305-API-022"
+    },
+    "test_post_auth_two_factor_verify_unavailable": {
+     "file": "apps/api/test/features/F1/sign-in-code-gate.test.ts",
+     "mark": "K305-API-023"
     }
    }
   },
@@ -899,6 +924,207 @@
      "file": "apps/api/test/features/contract/k144-contract.test.ts",
      "mark": "K144-API-032"
     }
+   }
+  },
+  "getMySecurity": {
+   "file": "apps/api/test/features/F1/my-security.test.ts",
+   "reason": "安全の設定を読む口は、本物のログインの部品（Better Auth のセッション・パスキーの表・2 段階とバックアップコード）と sessions の印（mfa_pending）で確かめる。生成の試験の偽のセッションでは部品のセッションが無く、入り方の数も印も作れない（K-308）",
+   "covers": {
+    "test_get_me_security_ok": "K308-API-001",
+    "test_get_me_security_ok_2": "K308-API-002",
+    "test_get_me_security_rejected_401": "K308-API-008",
+    "test_get_me_security_rate_limited": "K308-API-009",
+    "test_get_me_security_shape": "K308-API-004",
+    "test_get_me_security_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_get_me_security_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_get_me_security_rejected_403": "本人だけの口で役を見ない（権限を何も持たない人も自分の分は読める・受けは K308-API-006）",
+    "test_get_me_security_rejected_422": "入力を受けない GET（一覧の問い合わせは形だけ確かめて無視する）"
+   }
+  },
+  "requestAdminRecovery": {
+   "file": "apps/api/test/features/F1/admin-recovery.test.ts",
+   "reason": "管理者に頼むは、本物のログインの部品の待ちの印・本物の DB の頼みの関数・差し込んだメールの送出先で確かめる。生成の試験の偽のセッションでは確かめられない（K-305）",
+   "covers": {
+    "test_post_auth_recovery_admin_request_ok": "K305-API-001",
+    "test_post_auth_recovery_admin_request_rejected_422": "K305-API-013",
+    "test_post_auth_recovery_admin_request_rejected_422_2": "K305-API-011",
+    "test_post_auth_recovery_admin_request_rejected_401": "K305-API-012",
+    "test_post_auth_recovery_admin_request_rate_limited": "K305-API-014",
+    "test_post_auth_recovery_admin_request_server_error": "K305-API-017",
+    "test_post_auth_recovery_admin_request_shape": "K305-API-018",
+    "test_post_auth_recovery_admin_request_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_auth_recovery_admin_request_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   }
+  },
+  "startTwoFactor": {
+   "file": "apps/api/test/features/F1/two-factor-enable.test.ts",
+   "reason": "2 段階を付ける口は、本物のログインの部品（Better Auth のセッション・2 段階の表・バックアップコード）と、認証アプリの 6 けた（鍵から作る）で確かめる。生成の試験の偽のセッションでは部品のセッションも鍵も無い（K-311）",
+   "covers": {
+    "test_post_me_two_factor_enable_ok": "K311-API-001",
+    "test_post_me_two_factor_enable_rejected_401": "K311-API-019",
+    "test_post_me_two_factor_enable_rejected_403": "K311-API-010",
+    "test_post_me_two_factor_enable_rejected_422": "K311-API-009",
+    "test_post_me_two_factor_enable_shape": "K311-API-001",
+    "test_post_me_two_factor_enable_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_me_two_factor_enable_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_post_me_two_factor_enable_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    }
+   },
+   "na": {
+    "test_post_me_two_factor_enable_rejected_422_2": "入力の欄は password 1 つで、2 つ目の 422 の型が無い",
+    "test_post_me_two_factor_enable_rate_limited": "回数は入口の共通の数え。同じ型の確かめは confirmTwoFactor の K311-API-020 が持つ"
+   }
+  },
+  "confirmTwoFactor": {
+   "file": "apps/api/test/features/F1/two-factor-enable.test.ts",
+   "reason": "2 段階を付ける口は、本物のログインの部品（Better Auth のセッション・2 段階の表・バックアップコード）と、認証アプリの 6 けた（鍵から作る）で確かめる。生成の試験の偽のセッションでは部品のセッションも鍵も無い（K-311）",
+   "covers": {
+    "test_post_me_two_factor_confirm_ok": "K311-API-002",
+    "test_post_me_two_factor_confirm_rejected_401": "K311-API-019",
+    "test_post_me_two_factor_confirm_rejected_422": "K311-API-007",
+    "test_post_me_two_factor_confirm_rejected_422_2": "K311-API-008",
+    "test_post_me_two_factor_confirm_rate_limited": "K311-API-020",
+    "test_post_me_two_factor_confirm_shape": "K311-API-002",
+    "test_post_me_two_factor_confirm_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_me_two_factor_confirm_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_post_me_two_factor_confirm_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    }
+   },
+   "na": {
+    "test_post_me_two_factor_confirm_rejected_403": "取り直しの要らない本人の口で、役を見ない"
+   }
+  },
+  "renamePasskey": {
+   "file": "apps/api/test/features/F1/passkeys.test.ts",
+   "reason": "パスキーの名前を変える・外す口は、本物のログインの部品（Better Auth のセッション・kaname_auth.passkey の表・2 段階とパスワードの行）で確かめる。生成の試験の偽のセッションでは部品のセッションも認証の表も無い（K-309）",
+   "covers": {
+    "test_patch_me_passkeys_id_ok": "K309-API-008",
+    "test_patch_me_passkeys_id_rejected_401": "K309-API-023",
+    "test_patch_me_passkeys_id_not_found": "K309-API-012",
+    "test_patch_me_passkeys_id_rejected_422": "K309-API-009",
+    "test_patch_me_passkeys_id_rate_limited": "K309-API-024",
+    "test_patch_me_passkeys_id_shape": "K309-API-008",
+    "test_patch_me_passkeys_id_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_patch_me_passkeys_id_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_patch_me_passkeys_id_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    }
+   },
+   "na": {
+    "test_patch_me_passkeys_id_rejected_403": "本人だけの口で役を見ない。取り直しも要らない。他人の行は 404（K309-API-012）"
+   }
+  },
+  "deletePasskey": {
+   "file": "apps/api/test/features/F1/passkeys.test.ts",
+   "reason": "パスキーの名前を変える・外す口は、本物のログインの部品（Better Auth のセッション・kaname_auth.passkey の表・2 段階とパスワードの行）で確かめる。生成の試験の偽のセッションでは部品のセッションも認証の表も無い（K-309）",
+   "covers": {
+    "test_delete_me_passkeys_id_ok": "K309-API-014",
+    "test_delete_me_passkeys_id_rejected_401": "K309-API-023",
+    "test_delete_me_passkeys_id_rejected_403": "K309-API-018",
+    "test_delete_me_passkeys_id_not_found": "K309-API-012",
+    "test_delete_me_passkeys_id_shape": "K309-API-014",
+    "test_delete_me_passkeys_id_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_delete_me_passkeys_id_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_delete_me_passkeys_id_conflict": "K309-API-016"
+   },
+   "na": {
+    "test_delete_me_passkeys_id_rejected_422": "体を受けない。id の形は入口の共通の確かめ（K-144）",
+    "test_delete_me_passkeys_id_rate_limited": "回数は入口の共通の数えで、同じ口の型の確かめは renamePasskey の K309-API-024 が持つ"
+   }
+  },
+  "changePassword": {
+   "file": "apps/api/test/features/F1/change-password.test.ts",
+   "reason": "パスワードを変える・決める口は、本物のログインの部品（Better Auth のセッション・kaname_auth.account のパスワードの行）と、全部のワークスペースのセッションで確かめる。生成の試験の偽のセッションでは部品のセッションもパスワードの行も無い（K-312）",
+   "covers": {
+    "test_patch_me_password_ok": "K312-API-001",
+    "test_patch_me_password_rejected_401": "K312-API-012",
+    "test_patch_me_password_rejected_403": "K312-API-008",
+    "test_patch_me_password_rejected_422": "K312-API-005",
+    "test_patch_me_password_rate_limited": "K312-API-013",
+    "test_patch_me_password_shape": "K312-API-001",
+    "test_patch_me_password_session_unresolved": "K312-API-011",
+    "test_patch_me_password_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_patch_me_password_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_patch_me_password_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    }
+   }
+  },
+  "setMyPassword": {
+   "file": "apps/api/test/features/F1/change-password.test.ts",
+   "reason": "パスワードを変える・決める口は、本物のログインの部品（Better Auth のセッション・kaname_auth.account のパスワードの行）と、全部のワークスペースのセッションで確かめる。生成の試験の偽のセッションでは部品のセッションもパスワードの行も無い（K-312）",
+   "covers": {
+    "test_post_me_password_ok": "K312-API-015",
+    "test_post_me_password_rejected_401": "K312-API-019",
+    "test_post_me_password_rejected_403": "K312-API-018",
+    "test_post_me_password_rejected_422": "K312-API-017",
+    "test_post_me_password_conflict": "K312-API-016",
+    "test_post_me_password_shape": "K312-API-015",
+    "test_post_me_password_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_post_me_password_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_me_password_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    }
+   },
+   "na": {
+    "test_post_me_password_rate_limited": "回数は入口の共通の数え。同じ型の確かめは changePassword の K312-API-013 が持つ"
    }
   }
  }

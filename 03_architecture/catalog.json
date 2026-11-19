@@ -5,15 +5,15 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 366,
-  "api_built": 44,
+  "api": 367,
+  "api_built": 52,
   "api_only_later_phase": 20,
-  "legacy_routes": 30,
+  "legacy_routes": 28,
   "db": 144,
   "ui": 17,
   "packages": 13,
-  "errors": 177,
-  "stack": 55,
+  "errors": 184,
+  "stack": 56,
   "env": 41
  },
  "api": [
@@ -344,7 +344,7 @@
    "tables": [
     "invitations"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-331"
    ]
@@ -364,6 +364,7 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": [
+    "K-55",
     "K-332"
    ]
   },
@@ -432,7 +433,7 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": [
-    "K-74"
+    "K-305"
    ]
   },
   {
@@ -2662,9 +2663,9 @@
    "tables": [
     "passkeys"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-75"
+    "K-309"
    ]
   },
   {
@@ -2679,9 +2680,26 @@
    "tables": [
     "passkeys"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-75"
+    "K-309"
+   ]
+  },
+  {
+   "op": "setMyPassword",
+   "method": "POST",
+   "path": "/api/v1/me/password",
+   "what": "作成・実行（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定",
+   "flows": [
+    "F1"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "security_events"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-312"
    ]
   },
   {
@@ -2696,9 +2714,9 @@
    "tables": [
     "security_events"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-75"
+    "K-312"
    ]
   },
   {
@@ -2713,9 +2731,9 @@
    "tables": [
     "passkeys"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-75"
+    "K-308"
    ]
   },
   {
@@ -2862,9 +2880,9 @@
    "tables": [
     "security_events"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-75"
+    "K-311"
    ]
   },
   {
@@ -2877,9 +2895,9 @@
    "tables": [
     "security_events"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-75"
+    "K-311"
    ]
   },
   {
@@ -5918,8 +5936,6 @@
   "/onboard/testrun/cancel",
   "/setup-state",
   "/setup-step",
-  "/sign-in",
-  "/two-factor/verify",
   "/vault/credentials",
   "/vault/credentials/:id/answer",
   "/vault/credentials/:id/login-check"
@@ -7510,6 +7526,10 @@
    {
     "package": "@better-auth/passkey",
     "for": "パスキーで入る（ログインの部品のパスキー。中で @simplewebauthn/server・K-304・D-128.91）"
+   },
+   {
+    "package": "@simplewebauthn/browser",
+    "for": "パスキーを足す・パスキーで本人確認を取り直す画面の端末の手順（startRegistration・startAuthentication。部品 @better-auth/passkey の中と同じ版・チャレンジを頭で受け渡すため部品の addPasskey を使わない・K-318）"
    },
    {
     "package": "@simplewebauthn/server",

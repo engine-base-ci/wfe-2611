@@ -193,7 +193,6 @@ SCREEN_API = {
     "invite-accept": [
         ("GET", "/auth/invitations/:token", "A03", "invitations", "getInvitation", ["tenants", "scopes"]),
         ("POST", "/auth/invitations/:token/accept", "A03|A96", "invitations", "acceptInvitation", ["members", "tenant_memberships", "terms_consents"]),
-        ("POST", "/auth/invitations/:token/resend-request", "A03", "invitations", "requestInvitationResend", ["notifications"]),
     ],
     "mfa-setup": [
         ("GET", "/me/security", "A97|A04", "passkeys", "getMySecurity", ["sessions", "security_events"]),
@@ -204,6 +203,7 @@ SCREEN_API = {
         ("DELETE", "/me/two-factor", "A04", "security_events", "disableTwoFactor", []),
         ("POST", "/me/backup-codes", "A04", "security_events", "regenerateBackupCodes", []),
         ("PATCH", "/me/password", "A97", "security_events", "changePassword", ["sessions"]),
+        ("POST", "/me/password", "A97", "security_events", "setMyPassword", ["sessions"]),   # K-312：パスワードの無い人（パスキーだけ）が決める（代表の答え ②）
         ("GET", "/me/sessions", "A74", "sessions", "listMySessions", []),
         ("DELETE", "/me/sessions/:id", "A74", "sessions", "revokeMySession", ["security_events"]),
         ("POST", "/me/sessions/revoke-others", "A74", "sessions", "revokeOtherSessions", ["security_events"]),
@@ -496,7 +496,10 @@ SCREEN_API = {
 # 表の行ではない答えの形（operationId → 名前と項目）。項目の型は string／integer／number／boolean／object／array／uuid／uuid[]／string[]（後ろの ? は null 可）
 # 表の行ではない入力の形（K-19）。無い口は「表の名前＋Input」
 INPUTS = {
-    "stepUp": ("StepUpInput", {"password": "string", "code": "string"}),
+    # 取り直し（K-19・K-309）：パスワード（2 段階の人はコードも）か、パスキーの応答（object・頭 x-passkey-challenge）のどちらか 1 つ
+    "stepUp": ("StepUpInput", {"password": "string", "code": "string", "passkey": "object"}),
+    # パスキーの名前を変える（K-309）：名前だけ（strict・ほかの欄は 422）。前後の空白を除き NFKC・1〜40 文字・制御文字なしは口が確かめる
+    "renamePasskey": ("PasskeyRenameInput", {"name": "string"}),
     # 登録（K-51）：保留の申し込みに預ける 4 つだけ。会社名は空でよい（D-125.135）。表の列（pw_iv など）は入力に出さない
     "createSignup": ("SignupInput", {"email": "string", "name": "string", "company_name": "string", "password": "string"}),
     # 送り直しは申し込みの印（頭 x-signup-token）だけで引く。本文にメールを載せない（D-128.142）
@@ -511,6 +514,16 @@ INPUTS = {
     "verifySignInCode": ("SignInCodeInput", {"pending": "string", "code": "string?", "backup_code": "string?"}),
     # ログアウト（K-306）：空の体だけ（strict・all・session_id などほかの欄は 422）。閉じるのは要求の印のセッションだけ
     "signOut": ("SignOutInput", {}),
+    # 管理者に頼む（K-305）：待ちの印だけ（strict・ほかの欄は 422。欄の名前は K-302 の verifySignInCode と同じ）
+    "requestAdminRecovery": ("AdminRecoveryInput", {"pending": "string"}),
+    # 2 段階を始める（K-311）：パスワードだけ（strict）。無い・空でも入口では断らない（パスワードの無い人の 409・E-AUTH-020 を先に返すため。空の 422 は口が持つ）
+    "startTwoFactor": ("TwoFactorStartInput", {"password": "string?"}),
+    # 2 段階を確かめる（K-311）：認証アプリの 6 けただけ（strict）。全角・間の空白は口が直す
+    "confirmTwoFactor": ("TwoFactorConfirmInput", {"code": "string"}),
+    # パスワードを変える（K-312）：今と新しいパスワードだけ（strict）。値は入口が表記ゆらぎを直す前の体を口が読む（打ったとおり）
+    "changePassword": ("PasswordChangeInput", {"current_password": "string", "new_password": "string"}),
+    # パスワードを決める（K-312）：新しいパスワードだけ（strict）。パスワードの無い人だけ（ある人は 409）
+    "setMyPassword": ("PasswordSetInput", {"new_password": "string"}),
     # 新しいパスワードを決める（K-314）：リンクの手がかりと新しいパスワードだけ。本人は手がかりから引く（体に入れさせない）
     "resetPassword": ("PasswordResetInput", {"token": "string", "new_password": "string"}),
     # 規約に同意する（K-53）：同意の印と、同意する今の版（利用規約・プライバシーポリシー）の ID だけ。テナントと人はセッションから決める（体に入れても無視する）
@@ -546,6 +559,10 @@ LIST_OPS = {"getCurrentTerms"}
 # 同意し直しの間も止めない口（K-53・D-125.162）：規約の 2 つ・ログアウト・自分の取得。ここが正本で、契約（registry の termsOpen）に生成し、
 #   口の入口（apps/api/src/contract/op.ts）と 403・E-AUTH-010 の EARS の規則（05_flow/build_api.py の four()）がそれを読む
 TERMS_OPEN_OPS = {"consentToTerms", "getCurrentTerms", "signOut", "getMe"}
+# 付けるまで進めないの間も止めない口（K-321・D-128.141・代表の答え ⑮ answer=6bdcb125e8f7）：安全の設定を読む・2 段階を付ける 2 つ・取り直し・
+#   ログアウト・自分の取得・規約の 2 つ。名前を変える・外す・パスワードを変える・決める は入れない。ここが正本で、契約（registry の mfaOpen）に生成し、
+#   口の入口（apps/api/src/contract/op.ts）と 403・MFA_REQUIRED の EARS の規則（05_flow/build_api.py の four()）がそれを読む
+MFA_OPEN_OPS = {"getMySecurity", "startTwoFactor", "confirmTwoFactor", "stepUp", "signOut", "getMe", "getCurrentTerms", "consentToTerms"}
 
 # API を呼ばない画面の台帳（K-53・テスターのレビュー HIGH）。偽の API の対応を書かずに、理由つきでここに載せる。
 #   api_gate.py の A3・fb_gate.py の FB3・FB8 は、ここにあって scripts/ci/static_screens.py の S1〜S4 を満たす画面を被覆済みと数える
@@ -591,15 +608,6 @@ ERRORS_4XX = {
          "trigger": "止めの確かめ（app.login_gate）が落ちた・読めない（K-303・止める側に倒す）",
          "ears_form": "UNWANTED: IF 止めの確かめができなかったなら、Kaname は 503 を返し、セッションを作らない"},
     ],
-    # 6 けたで入る（K-302 が振る舞いを作る）。止めの 1 か所（K-303）で断られたら 403 と止めの文・止めの確かめが落ちたら 503（振り分けは K-302・確かめは K-305）
-    "verifySignInCode": [
-        {"status": 403, "code": "E-AUTH-011", "body": {"error": "auth", "code": "E-AUTH-011"}, "errors": ["E-AUTH-011", "E-AUTH-012"],
-         "trigger": "6 けた（かバックアップコード）は合っているが、人（members.suspended_at・所属の status = suspended）かワークスペース（subscriptions.suspended_at）が止められている（K-303・止めはセッションを作る前の 1 か所）",
-         "ears_form": "UNWANTED: IF 人かワークスペースが止められているなら、Kaname は 403 と止めの理由の文を返し、セッションを作らない"},
-        {"status": 503, "code": "E-PAGE-003", "body": {"error": "unavailable", "code": "E-PAGE-003"}, "errors": ["E-PAGE-003"],
-         "trigger": "止めの確かめ（app.login_gate）が落ちた・読めない（K-303・止める側に倒す）",
-         "ears_form": "UNWANTED: IF 止めの確かめができなかったなら、Kaname は 503 を返し、セッションを作らない"},
-    ],
     # 確認のコードで入る（K-302・D-128.141）。コードが違う・待ちの印が切れた（401）・会社の人が無い（403）・入力（422）・6 けたの止め（429）・写す所の失敗（500）
     "verifySignInCode": [
         {"status": 401, "code": "E-AUTH-004", "body": {"error": "auth", "code": "E-AUTH-004"}, "errors": ["E-AUTH-004"],
@@ -623,6 +631,31 @@ ERRORS_4XX = {
         {"status": 500, "code": "E-PAGE-003", "body": {"error": "internal", "code": "E-PAGE-003"}, "errors": ["E-PAGE-003"],
          "trigger": "セッションを写す所で失敗した・部品の確かめの途中で DB が落ちた",
          "ears_form": "UNWANTED: IF セッションを写す所が落ちたなら、Kaname は 500 と E-PAGE-003 を返し、認証側のセッションも残さない"},
+        # 止めの 1 か所（K-303）に断られた・止めの確かめが落ちた（振り分けは K-302・確かめは K-305。前は同じ鍵が 2 つあり、こちらが消えていた）
+        {"status": 403, "code": "E-AUTH-011", "body": {"error": "auth", "code": "E-AUTH-011"}, "errors": ["E-AUTH-011", "E-AUTH-012"],
+         "trigger": "6 けた（かバックアップコード）は合っているが、人（members.suspended_at・所属の status = suspended）かワークスペース（subscriptions.suspended_at）が止められている（K-303・止めはセッションを作る前の 1 か所）",
+         "ears_form": "UNWANTED: IF 人かワークスペースが止められているなら、Kaname は 403 と止めの理由の文を返し、セッションを作らない"},
+        {"status": 503, "code": "E-PAGE-003", "body": {"error": "unavailable", "code": "E-PAGE-003"}, "errors": ["E-PAGE-003"],
+         "trigger": "止めの確かめ（app.login_gate）が落ちた・読めない（K-303・止める側に倒す）",
+         "ears_form": "UNWANTED: IF 止めの確かめができなかったなら、Kaname は 503 を返し、セッションを作らない"},
+    ],
+    # パスキーを外す（K-309・D-128.61）。最後の入り方（409・E-AUTH-015／パスワードだけで 2 段階が無くなる E-AUTH-016）は外さない
+    "deletePasskey": [
+        {"status": 409, "code": "E-AUTH-015", "body": {"error": "conflict", "code": "E-AUTH-015"}, "errors": ["E-AUTH-015", "E-AUTH-016"],
+         "trigger": "外すとパスキーが 0 本で、パスワードも 2 段階も無くなる（E-AUTH-015）・パスワードはあるが 2 段階が無い（E-AUTH-016）",
+         "ears_form": "UNWANTED: IF 外すと入り方が無くなるか、パスワードだけで 2 段階が無い状態になるなら、Kaname は 409 と E-AUTH-015・E-AUTH-016 を返し、パスキーを外さない"},
+    ],
+    # 端末をなくした：管理者に頼む（K-305・D-128.141）。待ちの印が切れた（401）・入力（422）・頼みを書く DB が落ちた（500）。冪等キーの 409 は使わない（1 時間の内の 2 回目は 201・already）
+    "requestAdminRecovery": [
+        {"status": 401, "code": "E-AUTH-013", "body": {"error": "auth", "code": "E-AUTH-013"}, "errors": ["E-AUTH-013"],
+         "trigger": "待ちの印が切れた（5 分）・でたらめ",
+         "ears_form": "UNWANTED: IF 待ちの印が切れているかでたらめなら、Kaname は 401 を返し、管理者に何も送らない"},
+        {"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "details": []}, "errors": [],
+         "trigger": "待ちの印の欄が無い・文字でない・本文に知らない欄（strict）",
+         "ears_form": "UNWANTED: IF 待ちの印が無いか本文に知らない欄があるなら、Kaname は 422 と項目ごとの理由を返し、何も書かない"},
+        {"status": 500, "code": "E-PAGE-003", "body": {"error": "internal", "code": "E-PAGE-003"}, "errors": ["E-PAGE-003"],
+         "trigger": "頼みを書く DB（app.request_admin_recovery）が落ちた・使えない",
+         "ears_form": "UNWANTED: IF 頼みを書く DB が落ちたなら、Kaname は 500 と E-PAGE-003 を返し、何も送らない"},
     ],
     # 承認する（K-162）。決まった・取り下げた承認（409・E-CONF-003）・入力の 422（体に知らない欄・id が uuid でない）・守りの判定で例外（503・E-PAGE-003）
     "approveApproval": [
@@ -693,6 +726,15 @@ ERRORS_4XX = {
          "ears_form": "UNWANTED: IF 今の版を読む DB が落ちたなら、Kaname は 500 と E-PAGE-003 を返し、版も url も返さない"},
     ],
     # いまの様子を読む（K-307）。DB が落ちたら「ふつう」（空）を返さず中身も返さない
+    # 招待の下見（K-331・D-128.62・D-128.63）。使えない招待（期限切れ・取り消し・使われた）は 200 の state で返し、行が無いときだけ 404
+    "getInvitation": [
+        {"status": 404, "code": "E-INV-001", "body": {"error": "not_found", "code": "E-INV-001"}, "errors": ["E-INV-001"],
+         "trigger": "招待のリンクの印が見つからない（でたらめ・古い・空白入り・512 文字を超える）",
+         "ears_form": "UNWANTED: IF 招待のリンクの印が見つからないなら、Kaname は 404 と E-INV-001 を返し、招待の中身を返さない"},
+        {"status": 503, "code": "E-PAGE-003", "body": {"error": "unavailable", "code": "E-PAGE-003"}, "errors": ["E-PAGE-003"],
+         "trigger": "招待の下見を読む DB（app.invitation_preview2）かセッションを読む所が落ちた",
+         "ears_form": "UNWANTED: IF 招待の下見を読む DB が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、何も変えない"},
+    ],
     "getServiceStatus": [
         {"status": 500, "code": "E-PAGE-003", "body": {"error": "internal", "code": "E-PAGE-003"}, "errors": ["E-PAGE-003"],
          "trigger": "稼働状況を読む DB（障害とお知らせ）が落ちた",
@@ -719,6 +761,24 @@ ERRORS_4XX = {
         {"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "details": []}, "errors": ["E-VAL-004"],
          "trigger": "メールアドレスが無い・空・形が違う（全角・大文字・前後と途中の空白は直してから見る）",
          "ears_form": "UNWANTED: IF メールアドレスが空か形が違うなら、Kaname は 422 と欄 email の理由を返し、何も送らない"},
+    ],
+    # パスワードを変える（K-312・D-125.137・D-128.141）。新しいパスワードの決まり・今のパスワードが違う（422）・切る所か変える所で落ちた（503）
+    "changePassword": [
+        {"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "details": []}, "errors": ["E-VAL-005", "E-VAL-026", "E-VAL-011"],
+         "trigger": "新しいパスワードが 12 文字より短い・128 文字を超える・漏れたもの（欄 new_password）・今のパスワードが違う（欄 current_password・401 にしない）",
+         "ears_form": "UNWANTED: IF 新しいパスワードが決まりに合わないか今のパスワードが違うなら、Kaname は 422 と欄の理由を返し、端末を切らずパスワードを変えない"},
+        {"status": 503, "code": "E-PAGE-003", "body": {"error": "unavailable", "code": "E-PAGE-003"}, "errors": ["E-PAGE-003"],
+         "trigger": "ほかの端末を切る所（DB の関数）か、パスワードを変える所で落ちた",
+         "ears_form": "UNWANTED: IF ほかの端末を切る所で落ちたなら、Kaname は 503 と E-PAGE-003 を返し、パスワードを変えない"},
+    ],
+    # パスワードを決める（K-312・代表の答え ②）。もうある（409）・決まり（422）
+    "setMyPassword": [
+        {"status": 409, "code": "CONFLICT", "body": {"error": "conflict", "code": "CONFLICT"},
+         "trigger": "もうパスワードがある人が決めようとした（変えるのは changePassword）",
+         "ears_form": "UNWANTED: IF もうパスワードがあるなら、Kaname は 409 を返し、パスワードを変えない"},
+        {"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "details": []}, "errors": ["E-VAL-005", "E-VAL-026", "E-VAL-011"],
+         "trigger": "新しいパスワードが 12 文字より短い・128 文字を超える・漏れたもの（欄 new_password）",
+         "ears_form": "UNWANTED: IF 新しいパスワードが決まりに合わないなら、Kaname は 422 と欄 new_password の理由を返し、パスワードを決めない"},
     ],
     # 新しいパスワードを決める（K-314・D-125.137・D-125.140・D-128.62）。冪等キーは使わない（汎用の 409 は NO_GENERIC_409 で外す）
     "resetPassword": [
@@ -799,8 +859,12 @@ REQUIRED_INPUTS = {
     "requestPasswordReset": ["email"],                                   # apps/api/src/features/F1/password-reset/index.ts（無い・空・形違いは 422 E-VAL-004・K-313）
     "signInWithPassword": ["email", "password"],                         # apps/api/src/features/F1/login/sign-in.ts（無い・空は 422 E-VAL-008）
     "verifySignInCode": ["pending"],                                     # apps/api/src/features/F1/login/sign-in-code.ts（待ちの印が無いと 422。code と backup_code はどちらか 1 つ・条件つき）
+    "requestAdminRecovery": ["pending"],                                 # apps/api/src/features/F1/admin-recovery/index.ts（待ちの印が無いと 422・K-302 と同じ）
+    "confirmTwoFactor": ["code"],                                        # apps/api/src/features/F1/two-factor/index.ts（無い・空・6 けたでないは 422 欄 code・K-311）
     "resetPassword": ["token", "new_password"],                          # apps/api/src/features/F1/password-reset/index.ts（無い・文字でないは 422・K-314）
-    "stepUp": ["password"],                                              # apps/api/src/hooks/auth.ts:23
+    "changePassword": ["current_password", "new_password"],              # apps/api/src/features/F1/change-password/index.ts（無い・文字でないは 422・欄ごと・K-312）
+    "setMyPassword": ["new_password"],                                   # apps/api/src/features/F1/change-password/index.ts（無い・文字でないは 422・K-312）
+    "renamePasskey": ["name"],                                           # apps/api/src/features/F1/passkeys/index.ts（無い・空・41 文字以上・制御文字は 422・欄 name・K-309）
     "consentToTerms": ["agree", "terms_version_id", "privacy_version_id"],   # apps/api/src/features/F1/consent-terms/index.ts:72・88〜90（E-VAL-019）
     "claimPairingCode": ["code"],                                        # apps/api/src/features/F3/connect-pc/code.ts:28
     "saveMyTicketDraft": ["draft_id"],                                   # apps/api/src/features/F4/create-ticket/hooks.ts:170
@@ -847,7 +911,8 @@ VALUE_RANGES = {
     "verifySignup": {"token": {"pattern": "\\S"}},      # apps/api/src/features/F1/verify-email/index.ts:226〜227
     "signInWithPassword": {"email": {"pattern": "\\S"}, "password": {"pattern": "\\S"}},   # apps/api/src/features/F1/login/sign-in.ts（空は 422 E-VAL-008）
     "verifySignInCode": {"code": {"pattern": "\\S", "maxLength": 64}, "backup_code": {"pattern": "\\S", "maxLength": 64}},   # apps/api/src/features/F1/login/sign-in-code.ts（空・64 文字を超えると 422 E-VAL-009）
-    "stepUp": {"password": {"pattern": "\\S"}},         # apps/api/src/hooks/auth.ts:21〜23
+    "renamePasskey": {"name": {"pattern": "\\S"}},     # apps/api/src/features/F1/passkeys/index.ts（空・空白だけは 422・K-309）
+    "confirmTwoFactor": {"code": {"pattern": "\\S", "maxLength": 64}},   # apps/api/src/features/F1/two-factor/index.ts（空・6 けたでないは 422 欄 code・K-311）
     "consentToTerms": {"agree": {"enum": [True]}},      # apps/api/src/features/F1/consent-terms/index.ts:72
     "completeTicket": {   # apps/api/src/features/F5/approve-complete/complete.ts と app.ticket_complete（0100）。負の番号は 422 E-VAL-022・false は 422 E-VAL-023
         "todo_checked": {"items": {"type": "integer", "minimum": 0}},
@@ -865,8 +930,11 @@ UNEXPRESSIBLE_422 = {
     "updateConversation": ["名前が null（空と同じ）"],
     "updateMemory": ["覚えることが null（空と同じ）"],
     "createMemory": ["種類・承認した人・要約・置き換え先がその会社に無い（外部キーの在りか）", "確かさが四捨五入で 10 以上になる（9.995 など）"],
+    "changePassword": ["漏れたことのあるパスワード（E-VAL-011）", "12 文字より短い・128 文字を超える新しいパスワード（E-VAL-005・E-VAL-026・文字の数で数える）", "今のパスワードが違う（欄 current_password）"],
+    "setMyPassword": ["漏れたことのあるパスワード（E-VAL-011）", "12 文字より短い・128 文字を超える新しいパスワード（E-VAL-005・E-VAL-026・文字の数で数える）"],
     "createSignup": ["漏れたことのあるパスワード（E-VAL-011）", "制御文字・NFKC で形や長さが変わるメール・名前・会社名"],
-    "stepUp": ["2 段階を使う人のコードが空（条件つき）"],
+    "stepUp": ["2 段階を使う人のコードが空（条件つき）", "password も passkey も無い・password が空（どちらか 1 つ・K-309）", "passkey が object でない"],
+    "renamePasskey": ["NFKC と前後の空白を除いて 41 文字以上の名前", "制御文字（改行・タブ・NUL など）を含む名前"],
     "signInWithPassword": ["メールアドレスの形が違う（E-VAL-004・NFKC で直し空白を除いた後で判定）"],
     "verifySignInCode": ["code と backup_code の両方・どちらも無い（どちらか 1 つ）"],
     "consentToTerms": ["無い版の ID（版の ID の在りか）"],
@@ -911,6 +979,8 @@ RESPONSES = {
     "verifySignInCode": ("SignInCodeResult", {"token": "string", "backup_codes_left": "integer"}),
     # ログアウトした（K-306）。いつも signed_out=true。閉じたのはその画面のセッションだけ（別のブラウザ・PC は残る）
     "signOut": ("SignedOut", {"signed_out": "boolean"}),
+    # 管理者に頼んだ（K-305）。sent（届けた）・already（1 時間の内に頼んである）・failed（1 通でも送れなかった・押し直せる）・no_admin（本人のほかに管理者がいない・運営が戻す）
+    "requestAdminRecovery": ("AdminRecoveryResult", {"result": "string"}),
     # 新しいパスワードを決めた（K-314）。いつも reset=true。ログインの印は入れない（再設定の後は自動で入らない・D-125.140）
     "resetPassword": ("PasswordResetDone", {"reset": "boolean"}),
     # 規約の今の版（K-53）：kind ごとに 1 つ。作った人・運営のテナントの ID は返さない
@@ -920,11 +990,17 @@ RESPONSES = {
     "createConversation": ("ConversationCreated", {"id": "uuid", "conversation_id": "uuid"}),
     "updateConversation": ("ConversationUpdated", {"id": "uuid", "ok": "boolean"}),
     "updateMemory": ("MemoryUpdated", {"id": "uuid", "ok": "boolean"}),
-    "getMySecurity": ("MySecurity", {"passkeys": "array", "has_password": "boolean", "two_factor": "boolean", "two_factor_required": "boolean", "backup_codes_left": "integer", "sessions": "array", "recent_events": "array"}),
-    "startTwoFactor": ("TwoFactorSetup", {"otpauth_uri": "string", "secret_masked": "string", "expires_at": "string"}),
-    "confirmTwoFactor": ("BackupCodes", {"codes": "array"}),
+    # K-308：端末の一覧（sessions）と安全の記録（recent_events）は F10 の口に回した。mfa_pending は付けるまで進めない印（D-128.141）。backup_codes_left は部品が読めないとき null（K308-API-013）
+    "getMySecurity": ("MySecurity", {"passkeys": "array", "has_password": "boolean", "two_factor": "boolean", "two_factor_required": "boolean", "backup_codes_left": "integer?", "mfa_pending": "boolean"}),
+    # K-311：secret は認証アプリに手で入れる鍵の文字（この答えの 1 回だけ）。期限は設けない（PM が決めた作り方 2026-11-17）
+    "startTwoFactor": ("TwoFactorSetup", {"otpauth_uri": "string", "secret": "string"}),
+    # K-311：バックアップコード 10 個はこの答えの 1 回だけ。部品がセッションを作り直したら token に新しい印（無ければ null・画面は差し替える）
+    "confirmTwoFactor": ("TwoFactorEnabled", {"backup_codes": "string[]", "token": "string?"}),
     "regenerateBackupCodes": ("BackupCodes", {"codes": "array"}),
     "stepUp": ("StepUp", {"step_up_at": "string", "valid_until": "string"}),
+    # K-312：revoked は切った Kaname のセッションの数（今の画面のほか・全部のワークスペースの端末と PC）
+    "changePassword": ("PasswordChanged", {"revoked": "integer"}),
+    "setMyPassword": ("PasswordSet", {"ok": "boolean"}),
     "getMe": ("Me", {"member": "object", "workspaces": "array", "workspace_name": "string?"}),   # workspace_name：今いる会社の名前（前後の空白を取り、空なら null）。今は GET /api/auth-ext/me が返す（K-253）
     "getMyUsage": ("MyUsage", {"five_hour": "object", "month": "object", "by_workspace": "array", "notify_at_percent": "integer", "on_exhausted": "string"}),
     # K-250：はじめにやること（passkey・pc・credentials の 3 つ）。passkey は機能ができるまで available false・行き先 null（D-145.11）。credentials は任意（optional）で「あとで」で飛ばせる（skipped・D-145.13）
@@ -1009,6 +1085,10 @@ RESPONSES = {
     "getOpsNotice": ("OpsNoticeDetail", {"notice": "object", "updates": "array", "affects": "object", "placements": "array"}),
     # いまの様子（K-307・誰でも）：直っていない障害（公開したお知らせに結んだもの）といま中のメンテナンスだけ。ログイン後の口の型 ServiceStatus とは分ける
     "getServiceStatus": ("PublicServiceStatus", {"incidents": "array", "maintenance": "object?"}),
+    # 招待の下見（K-331）：表の写し（token_hash まで出る）でなく、画面が形を決める欄だけ。signed_in はログイン中だけ { email, email_matches, already_member }
+    "getInvitation": ("InvitationPreview", {"state": "string", "workspace_name": "string", "inviter_name": "string?", "group_name": "string?",
+                                            "role": "string", "message": "string?", "email": "string", "expires_at": "string",
+                                            "account_exists": "boolean", "signed_in": "object?"}),
     "getServiceStatusForMember": ("ServiceStatus", {"components": "array", "banner": "object", "maintenance": "object"}),
 }
 # 一覧の答えの meta に足す数（数だけの API を作らず、一覧の 1 回目で返す・D-128.111）。値は型の名前か、型の決まりの辞書（null を返す欄・K-92）
@@ -1220,18 +1300,18 @@ PERMS = {
     "signOut": ("self", "本人", False),
     "requestPasswordReset": ("public", "誰でも。メールの有る無しにかかわらず同じ答え", False),
     "resetPassword": ("public", "再設定のリンクを持つ人（1 回だけ・期限つき）。済んだら全部の端末と Bridge を切る（D-125.140）", False),
-    "getInvitation": ("public", "招待のリンクを持つ人（期限つき）。見せるのはワークスペースの名前・役割・招いた人だけ", False),
+    "getInvitation": ("public", "招待のリンクを持つ人（期限つき）。見せるのはワークスペースの名前・招いた人・グループ・役割・ひとことと、招待の状態・宛てのアカウントの有無・ログイン中の様子だけ（K-331）", False),
     "acceptInvitation": ("public", "招待のリンクを持つ人。ログイン中なら今のアカウントで入り、無ければ作る（D-125.150）", False),
-    "requestInvitationResend": ("public", "期限切れの招待のリンクを持つ人。招いた人（居なければ管理者）に送り直しを頼む知らせが届く。同じ招待で 1 日 1 回（D-128.63・K-334）", False),
     # 自分の安全の設定
     "getMySecurity": ("self", "自分のものだけ", False),
     "renamePasskey": ("self", "自分のパスキーだけ", False),
-    "deletePasskey": ("self", "自分のパスキーだけ。最後の入り方は消せない", True),
-    "startTwoFactor": ("self", "本人", True),
+    "deletePasskey": ("self", "自分のパスキーだけ。最後の入り方は消せない。取り直しか、ログインから 15 分の内（K-309・代表の答え ⑬）", "login_or_step_up"),
+    "startTwoFactor": ("self", "本人。パスワードの無い人（パスキーだけ）は先にパスワードを決める（409・E-AUTH-020）", "login_or_step_up"),
     "confirmTwoFactor": ("self", "本人（コードがそろったら付く。バックアップコードは 1 回だけ見せる）", False),
     "disableTwoFactor": ("self", "本人。パスキーを持たずパスワードだけで入る人は外せない（D-128.61）", True),
     "regenerateBackupCodes": ("self", "本人（前のコードは使えなくなる）", True),
-    "changePassword": ("self", "本人。変えたら全部の端末と Bridge を切る", True),
+    "changePassword": ("self", "本人。変えたら今の画面だけ残し、全部のワークスペースのほかの端末と Bridge を切る（D-128.141）。取り直しか、ログインから 15 分の内（代表の答え ⑬）", "login_or_step_up"),
+    "setMyPassword": ("self", "本人。パスワードの無い人（パスキーだけ）だけ。ある人は 409（代表の答え ②）。取り直しか、ログインから 15 分の内（代表の答え ⑬）", "login_or_step_up"),
     "listMySessions": ("self", "自分の端末だけ", False),
     "revokeMySession": ("self", "自分の端末だけ", False),
     "revokeOtherSessions": ("self", "自分の端末だけ（この端末以外）", False),
@@ -1459,3 +1539,13 @@ PERMS = {
     "getServiceStatus": ("public", "誰でも（稼働状況とメンテの予定だけ。どのワークスペースのことも出さない）", False),
     "listPortalNotices": ("client", "取引先の人（全部向けの障害・メンテだけ）", False),
 }
+
+# チケットごとのファイル（screen_api.d/K-xxx.py）の分を足す（K-325）。同じ鍵・同じ operationId が 2 つあれば止まる
+import sys as _sys  # noqa: E402
+from pathlib import Path as _Path  # noqa: E402
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent / "scripts" / "ci"))
+from registry_d import merge_py as _merge_py  # noqa: E402
+
+_merge_py(globals(), _Path(__file__).resolve().parent / "screen_api.d", screen_lists=("SCREEN_API",),
+          helpers={"T": T, "_CODE_SEP": _CODE_SEP, "_CODE_CHAR": _CODE_CHAR})

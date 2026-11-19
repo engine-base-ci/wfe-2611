@@ -5,8 +5,9 @@ import { ENDPOINTS, isUuid, type EndpointDef } from "@kaname/contracts";
 import { SCHEMAS } from "@kaname/contracts/schemas";
 import type { Row, TableName } from "@kaname/db/repository";
 import type { Vars } from "../middleware/tenant.js";
-import type { ContractDeps, Hook, HookArgs } from "./deps.js";
-import { checkFor, stepUpFresh } from "./permissions.js";
+import type { ContractDeps, Hook, HookArgs, HookReply } from "./deps.js";
+import type { TenantContext } from "@kaname/db/context";
+import { checkFor, stepUpFresh, stepUpOrFreshLogin } from "./permissions.js";
 import { kanameError } from "@kaname/errors";
 export type { ContractDeps } from "./deps.js";
 
@@ -48,10 +49,32 @@ const decodeCursor = (s: string | undefined, keyed = false): number | null => {
 const isRlsError = (e: unknown) => /row-level security|permission denied/.test(String(e));
 const pgCode = (e: unknown) => (e as { code?: string }).code ?? "";
 
+const STEP_UP_REQUIRED: HookReply = {
+  status: 403,
+  body: { error: "step_up_required", code: "STEP_UP_REQUIRED", message: "本人確認を取り直してから" },
+};
+/** hooks に渡す本人確認の守り 2 つ（入口の HookArgs もこれを使う）。通れば undefined、通らなければ 403・STEP_UP_REQUIRED
+ *  requireStepUp：直前 15 分の取り直し（D-125.139）／requireStepUpOrFreshLogin：取り直しかログインから 15 分の内（K-308） */
+export function stepUpGuards(
+  ctx: TenantContext,
+  now?: number,
+): Required<Pick<HookArgs, "requireStepUp" | "requireStepUpOrFreshLogin">> {
+  return {
+    requireStepUp: () => (stepUpFresh(ctx, now ?? Date.now()) ? undefined : STEP_UP_REQUIRED),
+    requireStepUpOrFreshLogin: () => (stepUpOrFreshLogin(ctx, now ?? Date.now()) ? undefined : STEP_UP_REQUIRED),
+  };
+}
+
 /** 同意し直しが要る（403・E-AUTH-010）。文は正本（errors.json）から引く */
 export const termsRequired = (c: Context) => {
   const e = kanameError("E-AUTH-010").toJSON() as { message?: string };
   return c.json({ error: "forbidden", code: "E-AUTH-010", message: e.message ?? "" }, 403);
+};
+
+/** 付けるまで進めない（403・MFA_REQUIRED・K-321・D-128.141）：パスキーも 2 段階も無い人のセッション。文は正本（errors.json の E-AUTH-019）から引く */
+export const mfaRequired = (c: Context) => {
+  const e = kanameError("E-AUTH-019").toJSON() as { message?: string };
+  return c.json({ error: "forbidden", code: "MFA_REQUIRED", message: e.message ?? "" }, 403);
 };
 
 /** 入口の止めでセッションを解けなかった（K-53）：止める側に倒して 503・E-PAGE-003。ログには理由の種類だけ（メール・IP・トークンを出さない） */
@@ -179,6 +202,10 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
       //      ほかを止める。副作用の前・記録も書かない。画面の表示に頼らず口で止める（PC のセッションには印が立たない・D-128.137）
       //      止めない口は契約の termsOpen（正本は 05_flow/screen_api.py の TERMS_OPEN_OPS）
       if (c.get("termsPending") && !def.termsOpen) return termsRequired(c);
+      // 2.55) 付けるまで進めない（K-321・D-128.141・代表の答え ⑮）：パスキーも 2 段階も無い人のセッション（印 mfa_pending）は、
+      //      安全の設定を読む・2 段階を付ける・取り直し・ログアウト・自分の取得・規約の口のほかを止める。同意し直しの次・役と権限より前・副作用の前・記録も書かない。
+      //      PC のセッションには印が立たない（D-128.137）。止めない口は契約の mfaOpen（正本は 05_flow/screen_api.py の MFA_OPEN_OPS）
+      if (c.get("mfaPending") && !def.mfaOpen) return mfaRequired(c);
       // 役は契約の auth と合うものだけ通す（合わなければ止める・ZT2・ZT4・ZT10）
       //   ops：運営の人だけ ／ client：取引先の人だけ（/portal/ の API）／ device：PC の印だけ（/bridge/ の API）
       //   member：社内の人。取引先の人と PC の印は通さない。運営は「中を見る」の許可がある間だけ
@@ -301,13 +328,7 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
       input,
       id,
       c,
-      requireStepUp: () =>
-        stepUpFresh(ctx)
-          ? undefined
-          : {
-              status: 403,
-              body: { error: "step_up_required", code: "STEP_UP_REQUIRED", message: "本人確認を取り直してから" },
-            },
+      ...stepUpGuards(ctx),
     };
     const run = execute(deps.hooks[operationId], args, list).then((r) => ({ hash: inputHash, ...r }));
     if (idemKey)

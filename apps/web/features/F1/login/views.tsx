@@ -4,7 +4,7 @@
 //   キャンバス AuthLogin・Auth2FA・AuthRecover・AuthAddPasskey。キャンバスに無い状態（ロック・止め・帯・別のアカウント・パスキーで入れない）は
 //   同じ部品で足した（07_functional/段2-F1/機能分解.md の 2 章）
 import Link from "next/link";
-import { useRef, type ReactNode } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
 import { Fingerprint, KeyRound, UserCog } from "lucide-react";
 import { Button, PasswordField, TextField } from "@/components/k";
 import { AuthIcon, ChoiceCard, NoteBox, ResultBox, StatusStrip, type ServiceIncident } from "@/components/k/auth-parts";
@@ -23,6 +23,12 @@ export function AuthPage({ status = [], children }: { status?: readonly ServiceI
     </div>
   );
 }
+
+/** 値を受ける口：変わったときの関数があれば呼ぶ側が値を持つ（本番）、無ければ決めた値を最初に入れるだけ（モック） */
+const valueOf = (value: string | undefined, onChange: ((v: string) => void) | undefined) =>
+  onChange
+    ? { value: value ?? "", onChange: (e: { target: { value: string } }) => onChange(e.target.value) }
+    : { defaultValue: value };
 
 function Alert({ msg }: { msg: string | null | undefined }) {
   return msg ? (
@@ -50,6 +56,13 @@ export interface LoginMainProps {
   onPasskey?: () => void;
   onSubmit?: () => void;
   onRecover?: () => void;
+  /** 欄が変わったとき（本番が値を持つ）。無ければ email・password は最初の値だけ（モック） */
+  onEmailChange?: (v: string) => void;
+  onPasswordChange?: (v: string) => void;
+  /** 「パスワードを忘れた」を押したとき（移る前に呼ぶ） */
+  onForgot?: () => void;
+  /** パスキーの手順の途中：回る印で押せない（二度押しで問いを 2 回出さない） */
+  passkeyBusy?: boolean;
 }
 
 /** ログイン（通常・失敗・ロック・パスキーで入れない・パスキーを使えない・別のアカウント） */
@@ -72,11 +85,14 @@ export function LoginMain(p: LoginMainProps) {
             いまは <b>{p.signedInAs}</b> でログイン中です。別のアカウントで入ると、今のログインは閉じます
           </NoteBox>
         ) : null}
+        {/* 使えないと分かったら別の要素にする（押せる形から薄く変わる途中を見せない・次への key と同じ） */}
         <Button
+          key={p.passkeyUnsupported ? "pk-unsupported" : "pk"}
           type="button"
           size="lg"
           data-act="passkey"
           icon={<Fingerprint size={18} />}
+          loading={p.passkeyBusy}
           disabled={p.passkeyUnsupported}
           aria-disabled={p.passkeyUnsupported || undefined}
           onClick={p.onPasskey}
@@ -115,7 +131,7 @@ export function LoginMain(p: LoginMainProps) {
             inputMode="email"
             autoComplete="email"
             placeholder="メール"
-            defaultValue={p.email}
+            {...valueOf(p.email, p.onEmailChange)}
             aria-invalid={p.msg ? true : undefined}
           />
           <PasswordField
@@ -125,16 +141,26 @@ export function LoginMain(p: LoginMainProps) {
             aria-label="パスワード"
             autoComplete="current-password"
             placeholder="パスワード"
-            defaultValue={p.password}
+            {...valueOf(p.password, p.onPasswordChange)}
             aria-invalid={p.msg ? true : undefined}
           />
         </div>
         <Alert msg={p.msg} />
-        <Button type="submit" size="lg" variant="outlined" loading={p.busy} disabled={p.locked}>
+        {/* 押せない間は別の要素にする（押せる形から薄く変わる途中を見せず、すぐ押せない形で出す） */}
+        <Button
+          key={p.locked ? "locked" : "open"}
+          type="submit"
+          size="lg"
+          variant="outlined"
+          loading={p.busy}
+          disabled={p.locked}
+        >
           次へ
         </Button>
         <div className="k-login-links">
-          <Link href="/password-reset">パスワードを忘れた</Link>
+          <Link href="/password-reset" onClick={p.onForgot}>
+            パスワードを忘れた
+          </Link>
           <button type="button" className="k-login-textbtn" onClick={p.onRecover}>
             端末をなくした
           </button>
@@ -161,14 +187,30 @@ export interface LoginCodeProps {
   onRestart?: () => void;
   /** 端末をなくした（管理者に頼む・answer=9177d9dbe0d9 ④） */
   onLost?: () => void;
+  /** バックアップコードの欄が変わったとき（本番が値を持つ）。無ければ backupValue は最初の値だけ（モック） */
+  onBackupChange?: (v: string) => void;
+  /** 「入る」を押したとき・Enter */
+  onSubmit?: () => void;
+  /** 6 つの枠（呼ぶ側が 1 つめへ戻すとき）。無ければ部品が持つ */
+  inputs?: RefObject<(HTMLInputElement | null)[]>;
 }
 
 /** 確認のコード（6 けた・バックアップコード・止め・待ちの印が切れた） */
 export function LoginCode(p: LoginCodeProps) {
-  const inputs = useRef<(HTMLInputElement | null)[]>([]);
+  const own = useRef<(HTMLInputElement | null)[]>([]);
+  const inputs = p.inputs ?? own;
   return (
     <AuthFrame>
-      <form className="k-auth-form" data-auth="login" data-state="m" noValidate onSubmit={(e) => e.preventDefault()}>
+      <form
+        className="k-auth-form"
+        data-auth="login"
+        data-state="m"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          p.onSubmit?.();
+        }}
+      >
         {p.backup ? (
           <>
             <h1>バックアップコードで入る</h1>
@@ -182,7 +224,7 @@ export function LoginCode(p: LoginCodeProps) {
               aria-label="バックアップコード"
               autoComplete="off"
               placeholder="例：7KQM-2XPA"
-              defaultValue={p.backupValue}
+              {...valueOf(p.backupValue, p.onBackupChange)}
             />
           </>
         ) : (
@@ -202,11 +244,11 @@ export function LoginCode(p: LoginCodeProps) {
         )}
         <Alert msg={p.msg} />
         {p.stopped && p.onRestart ? (
-          <Button type="button" size="lg" variant="outlined" onClick={p.onRestart}>
+          <Button key="restart" type="button" size="lg" variant="outlined" onClick={p.onRestart}>
             最初からログインし直す
           </Button>
         ) : (
-          <Button type="submit" size="lg" loading={p.busy} disabled={p.stopped}>
+          <Button key={p.stopped ? "stopped" : "enter"} type="submit" size="lg" loading={p.busy} disabled={p.stopped}>
             入る
           </Button>
         )}
