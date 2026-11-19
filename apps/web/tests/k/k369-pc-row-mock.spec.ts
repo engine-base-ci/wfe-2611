@@ -3,7 +3,7 @@
 //   モックは本番と同じ部品（features/F3/connect-pc/pc-row-parts.tsx・components/k）を決めた値で並べたもの（段 4 の下絵・2026-11-19 まとめ役。代表の OK は聞いている最中）。
 //   見ること：24 の状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・状態の持ち主は画面の葉（K-361・K-368・K-363）・部品は見た目だけ・正本の値の検査が緑・
 //   部品の字と役（Claude Code の直し方・AI が使うブラウザ・その場の一手・「…」のメニュー・外す小窓）。
-//   【代表の答えで変わる】の印の行は、代表の答え（.ticket-flow/side-notes/段4-代表に聞くこと.md の 2〜8）で部品が変わると、行の期待も直す（切る段のうちに直し、作る段では変えない）。
+//   代表の OK（2026-11-19）を受けた形。下絵の字と形が正
 //   口は呼ばない（モックは値を決めて並べるだけ）。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { execFileSync } from "node:child_process";
@@ -143,7 +143,7 @@ test("K369-MK-005 置き場の道 /dev/mock/f3-pc と /dev/mock/f3-pc/<状態> �
   expect(isBuilt("/dev/mock/f3-pc/pc-menu")).toBe(true);
 });
 
-test("K369-EC-001 【代表の答えで変わる】部品とモックが引く目録の番号（E-CONN-001・E-CONN-010・E-CONN-011・E-PAGE-003）は errors.json に在り、ソースが引く番号はこの 4 つだけ", () => {
+test("K369-EC-001 部品とモックが引く目録の番号（E-CONN-001・E-CONN-010・E-CONN-011・E-PAGE-003）は errors.json に在り、ソースが引く番号はこの 4 つだけ", () => {
   const used = new Set(
     [readFileSync(PARTS_SRC, "utf8"), readFileSync(MOCKS_SRC, "utf8")].flatMap((s) =>
       [...s.matchAll(/errorText\("([A-Z]+-[A-Z]+-\d+)"\)/g)].map((m) => m[1]!),
@@ -225,7 +225,7 @@ test("K369-UI-005 24 の状態を開いても、ページの誤り（pageerror�
 
 // ---- 実ブラウザ：部品の字と役 ----
 
-test("K369-UI-006 【代表の答えで変わる】Claude Code の区画（幅 1440）：入っていない／本体が無い／ログインしていない の題とボタン、ログインの途中の入口とコードの欄、ほかの PC と眠っている PC は押せるボタンが無い", async ({
+test("K369-UI-006 Claude Code の区画（幅 1440）：入っていない／本体が無い／ログインしていない の題とボタン、ログインの途中の入口とコードの欄、ほかの PC と眠っている PC は押せるボタンが無い", async ({
   page,
 }) => {
   await guard(page);
@@ -277,7 +277,7 @@ test("K369-UI-007 行の中の知らせの役（幅 1440）：入れている途
   await expect(mac().getByRole("status")).toHaveText("ログインできました。これで仕事を渡せます");
 });
 
-test("K369-UI-008 【代表の答えで変わる】AI が使うブラウザを選ぶ欄（幅 1440）：見出し「AI が使うブラウザ」の組に 3 つ（自分の Chrome（既定）・Bridge 専用のブラウザ・使わない）。選ぶ前は自分の Chrome、選んだ後は Bridge 専用で「変えました。次の仕事から使います」", async ({
+test("K369-UI-008 AI が使うブラウザを選ぶ欄（幅 1440）：見出し「AI が使うブラウザ」の組に 3 つ（自分の Chrome（既定）・Bridge 専用のブラウザ・使わない）。選ぶ前は自分の Chrome、選んだ後は Bridge 専用で「変えました。次の仕事から使います」", async ({
   page,
 }) => {
   await guard(page);
@@ -296,7 +296,7 @@ test("K369-UI-008 【代表の答えで変わる】AI が使うブラウザを�
   await expect(group().getByRole("status")).toHaveText("変えました。次の仕事から使います");
 });
 
-test("K369-UI-009 【代表の答えで変わる】Chrome とつながらないときのその場の一手（幅 1440）：題・つなぎ方（公式の入口）・もう一度確かめる・Bridge 専用に切り替える。確かめている間は押せず、結果の文は alert。眠っている PC では起こしてから押す文", async ({
+test("K369-UI-009 Chrome とつながらないときのその場の一手（幅 1440）：題・つなぎ方（公式の入口）・もう一度確かめる・Bridge 専用に切り替える。確かめている間は押せず、結果の文は alert。眠っている PC では起こしてから押す文", async ({
   page,
 }) => {
   await guard(page);
@@ -323,7 +323,7 @@ test("K369-UI-009 【代表の答えで変わる】Chrome とつながらない�
   await expect(fix(MINI).getByRole("alert")).toContainText("Bridge を起こしてから押してください");
 });
 
-test("K369-UI-010 【代表の答えで変わる】行の「…」のメニュー（pc-menu・幅 1440）：「…（高本の MacBook の操作）」で開いたメニューの項目は「この PC を外す」の 1 つ", async ({
+test("K369-UI-010 行の「…」のメニュー（pc-menu・幅 1440）：「…（高本の MacBook の操作）」で開いたメニューの項目は「この PC を外す」の 1 つ", async ({
   page,
 }) => {
   await guard(page);
@@ -334,7 +334,7 @@ test("K369-UI-010 【代表の答えで変わる】行の「…」のメニュ�
   await expect(menu.getByRole("menuitem")).toHaveText(["この PC を外す"]);
 });
 
-test("K369-UI-011 【代表の答えで変わる】外す確かめの小窓（pc-remove・幅 1440）：題「「高本の MacBook」を外しますか？」、本文に取り出せなくなること・待っている仕事は消えないこと、ボタンは やめる と 外す、開いたときの焦点は やめる", async ({
+test("K369-UI-011 外す確かめの小窓（pc-remove・幅 1440）：題「「高本の MacBook」を外しますか？」、本文に取り出せなくなること・待っている仕事は消えないこと、ボタンは やめる と 外す、開いたときの焦点は やめる", async ({
   page,
 }) => {
   await guard(page);
@@ -359,7 +359,7 @@ test("K369-UI-012 外す前の本人確認の取り直し（pc-remove-stepup・�
   await expect(dlg.locator(".k-dialog-actions").getByRole("button")).toHaveText(["やめる", "確かめる"]);
 });
 
-test("K369-UI-013 【代表の答えで変わる】外した後と外せなかったとき（幅 1440）：外した は一覧の上に「外しました。…」の知らせで一覧は事務所の Mac mini だけ。外せなかった は E-PAGE-003 の文で一覧は 2 台のまま", async ({
+test("K369-UI-013 外した後と外せなかったとき（幅 1440）：外した は一覧の上に「外しました。…」の知らせで一覧は事務所の Mac mini だけ。外せなかった は E-PAGE-003 の文で一覧は 2 台のまま", async ({
   page,
 }) => {
   await guard(page);
@@ -374,7 +374,7 @@ test("K369-UI-013 【代表の答えで変わる】外した後と外せなか�
   await expect(page.locator(".k-pc-list > li")).toHaveCount(2);
 });
 
-test("K369-UI-014 【代表の答えで変わる】キーボード（pc-removed・幅 1440）：「…」に焦点 → Enter でメニューが開き項目に焦点 → Esc で閉じて焦点は「…」に戻る", async ({
+test("K369-UI-014 キーボード（pc-removed・幅 1440）：「…」に焦点 → Enter でメニューが開き項目に焦点 → Esc で閉じて焦点は「…」に戻る", async ({
   page,
 }) => {
   await guard(page);
