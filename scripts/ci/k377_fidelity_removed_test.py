@@ -6,12 +6,14 @@
 設定 04_design/fidelity.json の頭に、外した対の記録 "removed" を足す：
   "removed": [{"group": 組の id, "pair": 対の name, "ticket": 外したチケット, "decision": 決定の番号, "why": 訳, "gone": 消した画面のファイル}]
 外せるのは「その画面そのものを消すチケットが、訳と決定の番号を書いたとき」だけ（PM の決め 2026-11-19）：
-  ・gone のファイルは、分かれ目（--base-ref）の版に在って、今の木には無い（画面を本当に消した）
+  ・gone は画面のファイル（apps/web/app/ の下の page.tsx）で、分かれ目（--base-ref）の版に在って、今の木には無い（画面を本当に消した）
   ・ticket の md が在り、頭の欄 decisions: に decision が、changes: に gone が書いてある
   ・why は 10 字以上・decision は D-<数>（.<数>）の形・知らない欄は書けない
   ・通るのは、記録に書いた組の、記録に書いた対を「対ごと」外すことだけ。値や幅を減らす・セレクタを替える・組を消す・enrolled を戻す・
     記録に無い対を外す、は今までどおり赤。対を残したまま記録だけ書くのも赤
   ・記録は消せない・書き替えられない（分かれ目に在った記録は今の版にもそのまま在る）
+  ・赤から外す力を持つのは、この版で新しく足した記録だけ。前に入った記録は残っていることだけを見て、もう何も通さない
+  ・--no-base（分かれ目と比べない回）は、記録の形だけを見る（弱めない検査を流さない回なので、記録が何かを通すことも無い）
 作りものの設定は tempfile の中の git に作る（土台は K-216 の試験の Fake・group を使う）。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 """
 from __future__ import annotations
@@ -28,6 +30,7 @@ sys.path.insert(0, str(HERE))
 from k216_fidelity_config_test import Fake, group  # noqa: E402
 
 GONE = "apps/web/app/old/page.tsx"
+NOT_SCREEN = "apps/web/lib/old-util.ts"   # 分かれ目に在るが画面ではないファイル
 PAIR = {"name": "前の画面への導線", "role": "band-title", "canvas": '[data-act="old"]', "app": '[data-act="old"]',
         "props": ["font-size", "font-weight", "color", "x"]}
 
@@ -52,8 +55,12 @@ class RemovedTest(unittest.TestCase):
         g1, g2 = group("g1", enrolled=True), group("g2", enrolled=True)
         g1["pairs"].append(copy.deepcopy(PAIR))
         g2["pairs"].append(copy.deepcopy(PAIR))
+        # 種類 page に要らない物を足しておく（外すと「形の検査」ではなく「弱めない検査」だけが赤にする・K216-VF-014 と同じ形）
+        g1["pairs"][0]["props"].append("letter-spacing")
+        g1["widths"].append(768)
         self.base = [g1, g2]
         self.f.write(GONE, "export default function Old() { return null; }\n")
+        self.f.write(NOT_SCREEN, "export const old = 1;\n")
         self.f.write("11_tickets/K-900.md", ticket_md())
         self.f.config(self.base)
         self.f.git("add", "-A")
@@ -85,7 +92,9 @@ class RemovedTest(unittest.TestCase):
 
     def code(self, groups: list[dict], removed: object = None) -> int:
         self.put(groups, removed)
-        return self.run_gate().returncode
+        r = self.run_gate()
+        self.assertNotIn("Traceback", r.stderr, "検査が例外で落ちた（1 で終わっても、赤と数えない）")
+        return r.returncode
 
     # ---- 行
     def test_K377_FR_001_removed_with_reason_passes(self) -> None:
@@ -110,9 +119,11 @@ class RemovedTest(unittest.TestCase):
         self.assertEqual(self.code(self.without("g1"), [entry()]), 1)
 
     def test_K377_FR_004_gone_never_existed_is_red(self) -> None:
-        """K377-FR-004 gone が分かれ目の版に無かったファイル（もともと無い道）・根の外を指す道・空なら 1"""
+        """K377-FR-004 gone が分かれ目の版に無かったファイル（もともと無い道）・根の外を指す道・空・
+        分かれ目に在って今は無いが画面のファイル（apps/web/app/ の下の page.tsx）でない物なら 1"""
         self.delete_screen()
-        for gone in ("apps/web/app/never/page.tsx", "../outside.tsx", "/etc/hosts", ""):
+        (self.f.root / NOT_SCREEN).unlink()
+        for gone in ("apps/web/app/never/page.tsx", "../outside.tsx", "/etc/hosts", "", NOT_SCREEN):
             self.f.write("11_tickets/K-900.md", ticket_md(changes=f"{gone}, 04_design/fidelity.json"))
             self.assertEqual(self.code(self.without("g1"), [entry(gone=gone)]), 1, gone)
 
@@ -123,6 +134,8 @@ class RemovedTest(unittest.TestCase):
         self.assertEqual(self.code(cur, [entry(ticket="K-901")]), 1, "md が無い")
         self.f.write("11_tickets/K-900.md", ticket_md(decisions="D-1"))
         self.assertEqual(self.code(cur, [entry()]), 1, "decisions に無い")
+        self.f.write("11_tickets/K-900.md", ticket_md(decisions="D-128.1640, D-1"))
+        self.assertEqual(self.code(cur, [entry()]), 1, "字の含みで比べない（D-128.1640 は D-128.164 ではない）")
         self.f.write("11_tickets/K-900.md", ticket_md(changes="04_design/fidelity.json"))
         self.assertEqual(self.code(cur, [entry()]), 1, "changes に無い")
         self.f.write("11_tickets/K-900.md", ticket_md())
@@ -145,6 +158,9 @@ class RemovedTest(unittest.TestCase):
             del e[k]
             bads[f"{k} が欠ける"] = e
         for why, e in bads.items():
+            # 決定の形の 2 つは、チケットの md にも同じ値を書く（「md に無い」ではなく「形が違う」で赤になることを見る）
+            dec = e.get("decision") if isinstance(e.get("decision"), str) else "D-128.164"
+            self.f.write("11_tickets/K-900.md", ticket_md(decisions=f"{dec}, D-128.164, D-1"))
             self.assertEqual(self.code(cur, [e]), 1, why)
 
     def test_K377_FR_007_only_whole_pair(self) -> None:
@@ -152,7 +168,7 @@ class RemovedTest(unittest.TestCase):
         self.delete_screen()
         edits = {
             "値を減らした": lambda g: g[0]["pairs"][-1]["props"].remove("color"),
-            "幅を減らした": lambda g: g[0]["widths"].pop(),
+            "幅を減らした": lambda g: g[0]["widths"].remove(768),
             "セレクタを替えた": lambda g: g[0]["pairs"][-1].update(app="body"),
         }
         for why, edit in edits.items():
@@ -166,14 +182,17 @@ class RemovedTest(unittest.TestCase):
         self.assertEqual(self.code(copy.deepcopy(self.base), [entry()]), 1)
 
     def test_K377_FR_009_one_record_covers_one_pair(self) -> None:
-        """K377-FR-009 1 つの記録が通すのは、その組のその対だけ：別の組 g2 の同じ対・同じ組の別の対（h1）を一緒に外すと 1。組ごとに記録を書けば 0"""
+        """K377-FR-009 1 つの記録が通すのは、その組のその対だけ：別の組 g2 の同じ対・同じ組の別の対（h1）の値や幅を一緒に外すと 1。組ごとに記録を書けば 0"""
         self.delete_screen()
         both = self.without("g1", "g2")
         self.assertEqual(self.code(both, [entry()]), 1, "g2 の記録が無い")
         self.assertEqual(self.code(both, [entry(), entry(group="g2")]), 0, "組ごとに書けば通る")
         other = self.without("g1")
-        other[0]["pairs"] = [p for p in other[0]["pairs"] if p["name"] != "h1"]
-        self.assertEqual(self.code(other, [entry()]), 1, "記録に無い対 h1")
+        other[0]["pairs"][0]["props"].remove("letter-spacing")
+        self.assertEqual(self.code(other, [entry()]), 1, "記録に無い対 h1 の値（種類に要らない値なので、弱めない検査だけが赤にする）")
+        width = self.without("g1")
+        width[0]["widths"].remove(768)
+        self.assertEqual(self.code(width, [entry()]), 1, "記録の対と一緒に、組の幅 768 を外した（ほかの対の比べる物も減る）")
 
     def test_K377_FR_010_group_level_changes_stay_red(self) -> None:
         """K377-FR-010 組ごと消す・enrolled を false に戻す・絵（canvas）を替えるのは、記録を書いても 1"""
@@ -189,7 +208,8 @@ class RemovedTest(unittest.TestCase):
         self.assertEqual(self.code(st, [entry()]), 1, "絵を替えた")
 
     def test_K377_FR_011_records_are_permanent(self) -> None:
-        """K377-FR-011 入った記録は消せない・書き替えられない。そのままなら、次の版でも 0（対はもう分かれ目に無い）"""
+        """K377-FR-011 入った記録は消せない・書き替えられない。そのままなら、次の版でも 0（対はもう分かれ目に無い）。
+        前に入った記録は何も通さない：対を足し直すのは 0、その後で記録はそのままに対をまた外すと 1"""
         self.delete_screen()
         cur = self.without("g1")
         self.put(cur, [entry()])
@@ -201,6 +221,11 @@ class RemovedTest(unittest.TestCase):
         self.assertEqual(self.code(cur, None), 1, "removed ごと消した")
         self.assertEqual(self.code(cur, [entry(why="別の訳に書き替えた。前の訳とは違う文")]), 1, "訳を書き替えた")
         self.assertEqual(self.code(cur, [entry(decision="D-1")]), 1, "決定を書き替えた")
+        # 前に入った記録は、もう何も通さない：対を足し直すのは 0（増やすだけ）。それを入れた後、記録はそのままで対をまた外すと 1
+        self.assertEqual(self.code(copy.deepcopy(self.base), [entry()]), 0, "対を足し直した（前の記録は残したまま）")
+        self.f.git("add", "-A")
+        self.f.git("commit", "-qm", "re-add")
+        self.assertEqual(self.code(cur, [entry()]), 1, "前の記録のまま、対をまた外した")
 
     def test_K377_FR_012_removed_list_shape(self) -> None:
         """K377-FR-012 removed が並びでない・要素が入れ物でない・同じ（組, 対）が 2 つ・無い組や分かれ目に無かった対を指すなら 1"""
@@ -217,18 +242,27 @@ class RemovedTest(unittest.TestCase):
             self.assertEqual(self.code(cur, removed), 1, why)
 
     def test_K377_FR_013_needs_base(self) -> None:
-        """K377-FR-013 --no-base（比べる版なし）では、removed の記録が在れば 1（消した画面が前に在ったかを確かめられない）。記録が無ければ今までどおり 0"""
+        """K377-FR-013 --no-base（分かれ目と比べない回）は記録の形だけを見る：形の正しい記録が在っても 0・記録が無くても 0（今までどおり）・
+        形の誤った記録（訳が短い・欄が欠ける・並びでない）は 1"""
         self.delete_screen()
         self.put(self.without("g1"), [entry()])
-        self.assertEqual(self.f.run("--no-base", required="g1,g2").returncode, 1)
+        r = self.f.run("--no-base", required="g1,g2")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.put(self.without("g1"))
         self.assertEqual(self.f.run("--no-base", required="g1,g2").returncode, 0)
+        short = entry(why="消した")
+        lacking = {k: v for k, v in entry().items() if k != "gone"}
+        for why, removed in {"訳が短い": [short], "欄が欠ける": [lacking], "並びでない": {"g1": entry()}}.items():
+            self.put(self.without("g1"), removed)
+            r = self.f.run("--no-base", required="g1,g2")
+            self.assertEqual(r.returncode, 1, why)
+            self.assertNotIn("Traceback", r.stderr, why)
 
 
 class RealRepoTest(unittest.TestCase):
     def test_K377_FR_014_real_config_and_registry(self) -> None:
         """K377-FR-014 本物の木：検査の頭の説明に removed の決まりが書いてあり、G65 の置き場にこの試験の命令が 1 行在る。
-        本物の設定の removed（在れば）は、どれも消したファイルが今の木に無く、チケットの md が在る"""
+        本物の設定の removed（在れば）は、どれもチケットの md が在る（消したファイルが無いことは、記録を足した回の検査が見た）"""
         doc = (HERE / "fidelity_config.py").read_text(encoding="utf-8").split('"""')[1]
         for word in ("removed", "gone", "decision"):
             self.assertIn(word, doc, f"fidelity_config.py の頭の説明に {word} が無い")
@@ -238,7 +272,6 @@ class RealRepoTest(unittest.TestCase):
         self.assertEqual(hits, ["K-377.txt"], "G65 の置き場（scripts/ci/g65.d/K-377.txt）にこの試験の命令がちょうど 1 行")
         data = json.loads((ROOT / "04_design" / "fidelity.json").read_text(encoding="utf-8"))
         for e in data.get("removed") or []:
-            self.assertFalse((ROOT / e["gone"]).exists(), f"{e['gone']} がまだ在る")
             self.assertTrue((ROOT / "11_tickets" / f"{e['ticket']}.md").is_file(), e["ticket"])
 
 
