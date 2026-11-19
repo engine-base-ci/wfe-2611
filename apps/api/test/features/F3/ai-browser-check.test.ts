@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { CATALOG } from "@kaname/errors";
 import { BROWSER_CHECK_PROMPT } from "../../../src/auth/conventions.js";
 import { makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
+import { leafHooks } from "./leaf-hooks.js";
 
 let f: Fixture;
 let T1: { tenantId: string; rootScope: string };
@@ -65,6 +66,7 @@ const newPerson = (o: Parameters<Fixture["person"]>[2] = {}) => f.person(T1.tena
 
 beforeAll(async () => {
   f = await makeFixture();
+  leafHooks(f, ["device-browser-check"]); // 葉の hooks のファイル（K-326 の register）を最初の要求で足す
   T1 = await f.company("K365 の会社 1");
   T2 = await f.company("K365 の会社 2");
 }, 60_000);

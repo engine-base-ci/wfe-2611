@@ -1962,3 +1962,230 @@ CI の G59 と同じく、本物の口（4342・メールは試験用の受け�
 何十回も続けて口を叩く試験は、1 回の口が重い（パスワードを確かめる K312-API-013 は 61 回で手元 3.8 秒）と、CI の VM が混んだときに既定の 5 秒（vitest の testTimeout）を超える。期待（60 回まで上限の内・61 回目は 429・待つ秒数）は変えず、時間の上限を前からの手本（K306-API-009・K62-API-053 の `}, 60_000)`）と同じ 60 秒にする。送り方を並べる（同時に送る）案は取らない：回数の数え方は同じでも、パスワードを確かめる重さは CPU で、並べても速くならず、同時に送ると「61 回目」の順が決まらなくなる。","- [ ] K342-UI-001 が緑（`apps/web/tests/skeleton/k342-terms-then-enter.spec.ts`）。印を下ろすのを同意の後にすると赤になる
 - [ ] K342-UI-002・003・K342-API-001 を手元で確かめた（下の judge-skip）
 - [ ] 手元の CI（このチケットの範囲）が緑"
+K-350,段 4 の外枠・自分の設定・小窓の直しと、預けたログイン情報の部品とモック（/dev/mock/f3 の 14 の状態）を本線に入れ、キャンバスの絵も決めに合わせる。K-57 を閉じる（K-56 の葉・W0）,タスク,K-56,未着手,実装,2026-11-21,F3・画面,"段 4（K-56・F3 使い始めの準備の残り）の切る段の枝 `c/段4` で作り終えた物を本線に入れる。中身は 2 つ：
+
+1. **外枠と自分の設定と小窓の直し**（下絵を見た代表の直し・2026-11-18 の会話と answer=0a262be577b2）
+   - スマホ（幅 767 以下）にも上の帯を出す：左に会社の印と名前、右に 探す（虫眼鏡を押すと帯の幅いっぱいに開く）・知らせ・自分のアイコン。いまの場所と帯の題は出さない（題は本文の h1）。引き出しの自分のメニューは外す
+   - 本文の見出しの右の鈴（ShellBell）はやめる（帯に鈴があるので）。呼んでいる 4 か所も外す
+   - 自分の設定の第 2 ナビ（MeSub）は、スマホで横に流れる帯をやめ、「自分の設定 › いまの項目 ▾」のボタン 1 つの一覧にする
+   - 小窓（.k-dialog）は頭と足（ボタン）を固定し、中身だけスクロールする（どの小窓でもボタンが画面の下に隠れない）
+2. **預けたログイン情報の部品とモック**：部品 `features/F3/credentials/views.tsx`（見た目だけ）と、それを並べた開発用の置き場 `/dev/mock/f3`（14 の状態）。画面の葉 K-356・K-357 はこのモックを正の絵として本番の画面をつなぐ
+
+あわせて、キャンバス MobileList の決め（スマホでは上の帯を出さない・鈴は本文の見出しの右）を変えたことを決定ログと正本 DESIGN-kaname.md に書き、**キャンバスの絵（04_design/canvas）も新しい決めに合わせる**（下の「確かめたこと」：合わせないと見た目の突き合わせ G70 の幅 375 の組が赤になる）。
+K-57（PC をつなぐ）は PM の決め（`.ticket-flow/pm-decisions-2026-11-18.md`）で閉じる（stage を完了に）。","- [ ] 下の表の行（K350-MK-001〜005・K350-DS-001・K350-DC-001〜002・K350-CV-001・K350-UI-001〜007・K350-SH-001〜006・K350-MS-001〜003）が緑：`apps/web/tests/k/k350-stage4-mock.spec.ts`
+- [ ] K350-UI-008（人が確かめる）を代表が実機で見て OK
+- [ ] 切る段で替えた前からの試験 2 本（K138-SH-030・K220-UI-008）が緑（carry で運ぶ）
+- [ ] 見た目の突き合わせ `apps/web/tests/fidelity/fidelity.spec.ts` の入れた組が全部の幅で緑（外枠を変えたので G70 は全部の組を流す・canvas: [全部の組]）
+- [ ] 手元の CI（このチケットの範囲・画面の試験は鎖の終わりの ci.py web）が緑"
+K-351,預けたログイン情報の一覧の口（listCredentials）と、名前・説明・層の列・個人の物は持ち主だけが書ける行の守り（K-56 の葉）,タスク,K-56,未着手,実装,2026-11-24,F3・預けたログイン情報,"「自分の設定 › 預けたログイン情報」の画面（K-356）が開いたときに呼ぶ契約の口 `listCredentials`（GET /api/v1/credentials）を作る（今は 501）。
+答えは、自分の個人の物と、自分のワークスペースの物を、名前の順に返す（名前で並ぶ・値は誰にも見せない・D-128.55・D-125.151）。答えに金庫の参照（vault_ref）と持ち主の id を出さない（K-250 の申し送り・D-128.57）。
+
+あわせて、表 `credentials` に **名前・説明・層（ワークスペース／個人）** の列を足し（D-125.148・代表の答え ac0813ee7c21 ②「ワークスペースと個人」）、
+行の守りを **個人の物は持ち主だけが書ける** 形に直す（D-128.57 ①）。今の守りは「持ち主（self_only_write）」と「credentials の edit の権限（permission_write）」の **または** なので、
+権限のある人が他人の個人の物を書けてしまう。
+
+預ける口は K-352、上書きと消すは K-353、画面は K-356。","- [ ] 下の表の 18 行（K351-API-001〜018）が緑：`apps/api/test/features/F3/credentials-list.test.ts`（土台 `credentials.harness.ts`）
+- [ ] 契約の口 `listCredentials` が 501 でない。生成の試験 `apps/api/test/generated/get_credentials.test.ts` の it.todo が、na（理由つき）を除いて 0（`07_qa/test-plan/ears-elsewhere.d/K-351.json` の covers）
+- [ ] 前からの試験は下の「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-352,預ける口（createCredential・本人確認の取り直し・金庫に入れてから行を作る・同じ層で同じ名前は断る・使える場所と期限・2 段階の種類・確かめの仕事を積む）（K-56 の葉）,タスク,K-56,未着手,実装,2026-11-25,F3・預けたログイン情報,"「預ける」の小窓（K-372・K-356 から分けた）で「本人確認して保存」を押したときに呼ぶ契約の口 `createCredential`（POST /api/v1/credentials）を作る（今は 501）。
+名前・説明・預ける先（ワークスペースか自分だけ）・種類（ログイン情報か API キー・値）・中身・2 段階の種類・使える場所・期限を受け、
+**中身は秘密の関門（packages/secrets・会社ごとの鍵で AES-256-GCM）で金庫に入れてから**、表 credentials に参照だけの行を作る（D-101・D-128.57）。
+保存の前に本人確認を取り直す（直前 15 分の取り直しか、ログインから 15 分の内なら省く・D-125.139・K-308 の判定 requireStepUpOrFreshLogin）。
+ログイン情報なら、預けた人の PC に 1 回ログインを試す仕事を積む（D-117・代表の答え ac0813ee7c21 ③）。確かめの口そのもの（もう一度試す・コードを答える・PC が結果を返す）は K-355。","- [ ] 下の表の 25 行（K352-API-001〜025）が緑：`apps/api/test/features/F3/credentials-create.test.ts`（土台 credentials.harness.ts・K-351）
+- [ ] 契約の口 `createCredential` が 501 でない。生成の試験 `apps/api/test/generated/post_credentials.test.ts` の it.todo が、na（理由つき）を除いて 0（`07_qa/test-plan/ears-elsewhere.d/K-352.json` の covers）
+- [ ] 前からの試験は下の「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-353,上書きの口（updateCredential・値・使える場所・期限・理由・本人確認）と消す口（deleteCredential・金庫から失効・すぐ使えない）（K-56 の葉）,タスク,K-56,未着手,実装,2026-11-26,F3・預けたログイン情報,"預けたログイン情報の「上書き」の小窓で「本人確認して上書き」を押したときの口 `updateCredential`（PATCH /api/v1/credentials/:id）と、
+「消す」の確かめで「消す」を押したときの口 `deleteCredential`（DELETE /api/v1/credentials/:id）を作る（どちらも今は 501）。
+
+- 上書き：新しい値（ログイン情報なら ID とパスワード、API キー・値なら値）・使える場所・期限・説明・2 段階の種類と、なぜ上書きするか（記録に残る）を受ける。値は見せない・上書きだけ（D-125.151）。前の値は金庫で失効させ、戻せない。値を変えたら PC がもう一度ログインして確かめる（D-117・下絵の小窓の文）。保存の前に本人確認を取り直す（D-128.57「預ける・上書きは本人確認を取り直す」・K-308 の判定）。名前・層・種類は変えられない（D-125.151）
+- 消す：行を消し（論理削除・D-128.84）、すぐ使えなくし（revoked_at）、金庫の物を失効させる。確かめの途中の仕事は止める。消した後は同じ名前でもう一度預けられる（下絵の注意の文）
+
+画面は K-357。","- [ ] 下の表の 27 行（K353-API-001〜027）が緑：`apps/api/test/features/F3/credentials-update-delete.test.ts`（土台 credentials.harness.ts・K-351）
+- [ ] 契約の口 `updateCredential`・`deleteCredential` が 501 でない。生成の試験 `patch_credentials_id.test.ts`・`delete_credentials_id.test.ts` の it.todo が、na（理由つき）を除いて 0（`07_qa/test-plan/ears-elsewhere.d/K-353.json`）
+- [ ] 前からの試験は下の「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-354,PC がログイン情報を取り出す口 resolveCredential（PC の印・動いている仕事・持ち主の分身か範囲の人・使える場所だけ・PC の鍵でしか開けない封）と、Bridge の取り出しと確かめを契約の口へつなぎ替える（K-56 の葉）,タスク,K-56,未着手,実装,2026-11-26,F3・預けたログイン情報,"PC（Bridge）の実行器が、いま動いている仕事のためにだけ、預けたログイン情報を 1 件取り出す契約の口 `resolveCredential`（POST /api/v1/bridge/credentials/resolve・device）を作る（今は 501）。D-128.57 の 4 つの守りのうち、口の側で持つ ②④ と ① を入れる：
+
+1. 取り出しを頼めるのは、つないだ PC の常駐アプリ（PC の印）で、その PC が取った動いている仕事（running・asking）のためだけ（④・D-102.2）
+2. 個人の物は持ち主の分身の仕事だけ。ワークスペースの物はそのワークスペースの人の仕事だけ（①）
+3. 入れる場所（宛先のドメイン）が、その情報の「使える場所」の中のときだけ。外なら止めて持ち主に知らせる（②）
+4. 答えは平文を返さない形：PC がその回だけの鍵の組を作って公開の鍵を送り、口はそれでしか開けない封で返す（関門 C8 の外に平文が出ない。ログ・中継・AI の道に乗っても読めない）
+
+あわせて Bridge の取り出し（apps/bridge/src/vault.ts）と、確かめの道（login-check.ts・two-factor.ts・loop.ts）を、前の道すじ（/api/auth-ext/bridge/credentials/resolve・/bridge/credentials/check-result・/bridge/ask・/bridge/code）から契約の口（この口と K-355 の reportCredentialCheck）へつなぎ替える。前の道すじの口そのものは K-358 が消す。","- [ ] 下の表の 27 行（K354-API-001〜018・K354-BRG-001〜009）が緑：`apps/api/test/features/F3/credential-resolve.test.ts`・`apps/bridge/test/k354-credential-bridge.test.ts`
+- [ ] 契約の口 `resolveCredential` が 501 でない。生成の試験の it.todo が `07_qa/test-plan/ears-elsewhere.d/K-354.json` の covers か na（理由つき）で全部結ばれる
+- [ ] 前からの Bridge の試験 5 本（切る段で替えて carry で運ぶ）が緑。ほかの前からの試験は下の「前からの試験を替えた所」のとおりで緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-355,預けた後のログインの確かめの口（checkCredentialLogin・answerCredentialLoginCheck・reportCredentialCheck・確かめの仕事は使える場所の 1 つ目を開く・コードは PC にだけ 1 回渡る）（K-56 の葉）,タスク,K-56,未着手,実装,2026-11-25,F3・預けたログイン情報,"預けたログイン情報で、自分の PC（Bridge）が 1 回だけログインして確かめる動き（D-117・代表の答え answer=ac0813ee7c21 ③「段 4 に入れる」）の口を、契約の口として作る（今はどれも 501）。
+
+- `checkCredentialLogin`（POST /api/v1/credentials/:id/login-check・本人）：「もう一度確かめる」。確かめの仕事を 1 つ積む
+- `answerCredentialLoginCheck`（POST /api/v1/credentials/:id/login-check/answer・本人）：確かめの途中で PC が頼んだコード（SMS・メール）か「スマホで承認した」を返す
+- `reportCredentialCheck`（POST /api/v1/bridge/credentials/:id/check-result・PC）：PC が途中（コードを頼む・答えを待つ）と結果を知らせる
+
+前の道すじ（apps/api/src/auth/ext.ts の `/vault/credentials/:id/login-check`・`/vault/credentials/:id/answer`・`/bridge/credentials/check-result`・`/bridge/code`・Bridge の `/bridge/ask` の確かめの分）の中身を、契約の口に移す（08_api/phase1/05_自分の設定とPC.md §3：`/bridge/code` は check-result に入る）。前の道すじはこの葉では消さない（今の画面・Bridge・前からの試験が使う。消すのは K-358）。Bridge をこの口へつなぎ替えるのは K-354。
+
+預けた直後に 1 回積む（createCredential の中）は K-352。その時に呼ぶ「積む」関数は、この葉で作り直す（下の実施事項 ①）。","- [ ] 下の表の 26 行（K355-API-001〜026）が緑：`apps/api/test/features/F3/credential-login-check.test.ts`
+- [ ] 3 本の口が 501 でない。生成の試験 3 本の it.todo が `07_qa/test-plan/ears-elsewhere.d/K-355.json` の covers か na（理由つき）で全部結ばれる
+- [ ] 前からの試験は下の「前からの試験を替えた所」のとおりで緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-356,預けたログイン情報の画面（/settings/credentials）を口につなぐ：一覧・空・読めない・自分だけのタブ。前の画面（T-U-10）を作り替え、前からの試験を片付ける（K-56 の葉・預ける小窓は K-372）,タスク,K-56,未着手,実装,2026-11-26,F3・画面,"自分の設定 › 預けたログイン情報（`/settings/credentials`・画面 credentials）を、段 4 の部品（`features/F3/credentials/views.tsx`・K-350 が本線に入れる）と契約の口 listCredentials（K-351）につなぐ。
+この葉は **一覧（ワークスペース・自分だけのタブ）・空・読めない** の分と、前の画面の作り替え・前からの試験の片付け。預ける小窓（本人確認して保存・はじめの設定の段 4）は K-372、上書き・消す・確かめの結果・もう一度確かめる・コードを入れる は K-357。
+正の絵はモック `/dev/mock/f3/<状態>`（代表 OK answer=0a262be577b2）。前の画面（T-U-10・WizardLayout・状態 n/a/i/s/ge・462 行）は、この葉で新しい入れ物に作り替える（下の「## 依存の理由」）。","- [ ] 下の表の行（K356-UI-001・003〜009・025・027・029）が緑：`apps/web/tests/k/k356-credentials-list-add.spec.ts`
+- [ ] 切る段で替えた前からの試験（下の「## 前からの試験を替えた所」・carry で運ぶ）が緑（止めた 4 本は fixme のまま）
+- [ ] 正本の行（credentials.md ほか）を置き換え先つきの BLOCKED にし、台帳（result-ledger.json）から外した（K-318 と同じ形）
+- [ ] 手元の CI（このチケットの範囲・画面の試験は鎖の終わりの ci.py web）が緑"
+K-357,預けたログイン情報の画面を口につなぐ：上書き・消す・確かめの結果（確かめている・PC が無い・規約で禁止）と読み直し・もう一度確かめる・コードを入れる（K-56 の葉）,タスク,K-56,未着手,実装,2026-11-26,F3・画面,"預けたログイン情報の画面（`/settings/credentials`・K-356 が入れ物を作る）の行の操作を本物にする：**上書き・消す・もう一度確かめる・コードを入れる**と、**確かめの結果**（確かめている・PC がつながっていない・規約で禁止）の出し方と読み直し。
+D-117：預けた・上書きした後に PC が 1 回ログインして確かめ、SMS・メール・スマホのときは PC が止まって本人にコードを頼む。コードは PC にだけ渡る。
+正の絵はモック `/dev/mock/f3/cred-checking・cred-no-pc・cred-forbidden・cred-edit・cred-remove・cred-code`（代表 OK answer=0a262be577b2・answer=e34268dbfbac で cred-edit をログイン情報の上書き（ID とパスワード）にし、行の中身の字を表に在る値にそろえた）と、行の操作が押せる形の cred-list。","- [ ] 下の表の行（K357-UI-001〜021）が緑：`apps/web/tests/k/k357-credentials-edit-check.spec.ts`
+- [ ] K-356・K-372 の試験（k356-credentials-list-add.spec.ts・k372-credentials-add.spec.ts）が緑のまま（行の操作が押せる形でも通る作り）
+- [ ] 手元の CI（このチケットの範囲・画面の試験は鎖の終わりの ci.py web）が緑"
+K-358,預けたログイン情報の前の道すじ（/api/auth-ext/vault/*・/bridge/credentials/*・/bridge/code）を消し、それを使う前からの試験を契約の口と行の直置きに移す（K-56 の葉）,タスク,K-56,未着手,実装,2026-11-27,F3・預けたログイン情報,"預けたログイン情報の前の道すじ（apps/api/src/auth/ext.ts）を消す（08_api/phase1/05_自分の設定とPC.md §3 の行き先：`/vault/credentials` の 4 本 → `/credentials` の口（K-351〜K-353・K-355）、`/bridge/credentials/resolve`・`/bridge/credentials/check-result`・`/bridge/code` → resolveCredential・reportCredentialCheck（K-354・K-355））。
+
+| 消す口 | 行き先 |
+|---|---|
+| `GET /api/auth-ext/vault/credentials` | listCredentials（K-351） |
+| `POST /api/auth-ext/vault/credentials` | createCredential（K-352） |
+| `POST /api/auth-ext/vault/credentials/:id/login-check` | checkCredentialLogin（K-355） |
+| `POST /api/auth-ext/vault/credentials/:id/answer` | answerCredentialLoginCheck（K-355） |
+| `POST /api/auth-ext/bridge/code` | reportCredentialCheck の waiting（K-355） |
+| `POST /api/auth-ext/bridge/credentials/check-result` | reportCredentialCheck（K-355） |
+| `POST /api/auth-ext/bridge/credentials/resolve` | resolveCredential（K-354） |
+
+前の道すじは、値を平文で返す・宛先を確かめない・本人確認の取り直しが無い（D-128.57・D-125.139）。契約の口と新しい画面（K-356・K-357）と Bridge（K-354）が入った後は、使う所は前からの試験だけなので、それらを移してから消す（段 3 の K-337 と同じ形）。","- [ ] 下の表の 2 行（K358-API-001・002）が緑：`apps/api/test/features/F3/legacy-credential-routes.test.ts`
+- [ ] 前からの試験（下の「前からの試験を替えた所」・切る段で替えて carry で運ぶ）が緑。消す試験のファイル 3 本が無い
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-359,Bridge の側で Claude Code の自己診断と直し方を整える（無い・本体が落ちてきていない・ログインしていない／入れる作業の重なりと時間切れと途中の行・ログインの待ち・この PC の口）（K-89 の葉 ①）,タスク,K-56,未着手,実装,2026-11-21,F3・PC,"古い K-89「Claude Code を入れてログインする」の Bridge（PC 側）の分。画面（K-361）が PC の行に「足りない物と直し方」を出し、押した後の様子を見せられるように、Bridge の側を整える。
+
+- 自己診断の Claude Code の 2 行（ある・ログインできている）を、electron を読まずに試せる関数 `claudeChecks()` に外へ出し、直し方（fix：install／repair／login）とエラーの ID（code：repair は E-CONN-011・login は E-CONN-010）を付ける
+- 「入れる」は 2 つ重ならない（押し重ねたら走っている方の結末を返す）・最長 10 分で走らせた物（npm）を止める・途中の行をこの PC の口 `GET /install-progress` で画面にも流す
+- ログインは今の形（claude auth login がブラウザの入口を出す → 本人が承認 → 出たコードを貼る）のまま。**ログインが確定するのは、Bridge が `claude auth status` に聞いて「入れている」と返った時点**（コードを渡しただけで合格にしない）
+- この PC の口 `/login-code` は本文が JSON として読めないとき 422 で返し、口ごと落ちない
+- 画面が「この行はこの PC か」を見分けられるように、Bridge は生きている知らせの答えの `device_id`（K-360 が足す）を覚え、この PC の口 `/ping` で返す
+
+本人の資格情報（パスワード・コード・トークン）は Bridge も Kaname も AI も持たない（D-017・D-092 ①）。コードは Claude Code の標準入力にそのまま渡すだけで、Kaname のサーバーには届かない。","- [ ] 下の表の 27 行（K359-BR-001〜027）が緑：`apps/bridge/test/k359-claude-setup.test.ts`
+- [ ] 前からの試験（下の「前からの試験を替えた所」）が替えずに緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-360,PC の一覧に自己診断の時刻（health_at）を足し、生きている知らせの答えに PC の番号（device_id）を足す（listMyDevices・sendHeartbeat・BridgeDevice の契約・migration 1 本）（K-89 の葉 ②）,タスク,K-56,未着手,実装,2026-11-21,F3・PC,"古い K-89 の口・DB・契約の分。PC の行に「足りない物と直し方」を出す画面（K-361）が要る値を、契約の口で運べるようにする。
+
+- `listMyDevices`（GET /api/v1/bridge/devices）の各 PC に、自己診断が届いた時刻 `health_at` を足す。自己診断 `health` は今も返しているが、いつの報告か分からないので、眠っている PC の古い報告を「〈時刻〉の報告」と出せない
+- `sendHeartbeat`（POST /api/v1/bridge/heartbeat）の答えに、その PC の番号 `device_id`（一覧の id と同じ・PC の印ではない）を足す。Bridge（K-359）がこれを覚えてこの PC の口 /ping で返し、画面が「この行はこの PC か」を見分ける（名前では見分けない・D-128.174）
+- 契約 `BridgeDevice`（知らない鍵を通さない strictObject）と `BridgeHeartbeat` に 2 つの欄を足す。足さずに返すと契約の形の試験（K144-API-010）が落ちる
+
+自己診断を運ぶのは今の生きている知らせ（K-57）のまま（D-090「自己診断は Kaname に返す」）。新しい表・列は作らない（`sessions.health`・`sessions.health_at` は migration 0027 からある）。","- [ ] 下の表の 13 行（K360-API-001〜013）が本物の DB の上で緑：`apps/api/test/features/F3/device-health.test.ts`
+- [ ] 契約の形の試験（apps/api/test/features/contract/k144-contract.test.ts の K144-API-010）と K-57 の口の試験（apps/api/test/features/F3/connect-pc.test.ts）が替えずに緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-361,PC の行に Claude Code の足りない物と直し方を出す（入れる・取り直す・ログインする・ほかの端末では理由だけ・眠っている PC は報告の時刻）。行に部品を差す所を作る。スマホでは「＋ PC をつなぐ」を押せない形と理由にする（K-89 の葉 ③）,タスク,K-56,未着手,実装,2026-11-24,F3・画面,"古い K-89 の画面の分。「PC と使った量」（/setup/bridge・K-57 の `features/F3/connect-pc`）の「つないでいる PC」の行に、その PC の Claude Code の足りない物（入っていない・本体が落ちてきていない・ログインしていない）と直し方を出す。人はターミナルを触らない（D-091）。
+
+- **この PC の行**（この PC の Bridge の /ping の device_id と行の id が同じ・K-359）：直し方のボタン（「Claude Code を入れる」／「Claude Code を取り直す」／「ログインする」）が押せる。押すとこの PC の口（K-359）が動き、入れている途中の行・結果が行の中に出る。ログインは入口のリンクとコードの欄を出し、Bridge が `claude auth status` で確かめて「できた」と返したら区画が消える
+- **ほかの PC の行・Bridge の無い端末で開いたとき・古い Bridge**：足りない物と「Bridge が入っている PC でこの画面を開いてください」だけ。押せるボタンは出さない（D-091「どこから押せるか」）
+- **眠っている PC の古い報告**：「〈MM/DD HH:MM〉の報告」と時刻を添える（一覧の health_at・K-360）
+- **スマホ・タブレット（Bridge を入れられない端末）で開いたとき**：見出しの行の「＋ PC をつなぐ」は隠さず押せない形で出し、すぐ下に理由「つなぐ PC で、この画面を開いてください」を 1 行出す。押しても接続のコードの口を呼ばず、開いた最初の 1 回のつなぐ小窓も開かない。スマホで見えるのは PC の様子と、行の操作（ブラウザを選ぶ・外す・もう一度確かめる＝リモコン・K-363・K-368 の物）。見分けは画面の幅ではなく端末の OS（代表の決め 2026-11-19）
+- 行に部品を差す所が無いので作る（`PcList` に `renderExtra`）。外す（K-363）・AI が使うブラウザ（K-365）も同じ所に差す
+
+入っていてログイン済みなら何も出さない（済んだ手順を見せ続けない）。Claude Code が無くても、チケットを作る・自分で進めることはできる（D-125.142・D-125.143）。この区画に「入れるまで先へ行けない」の道は作らない。","- [ ] 下の表の 23 行（K361-UI-001〜020・022〜024）が緑：`apps/web/tests/k/k361-claude-code.spec.ts`（実 Chrome）
+- [ ] 人が確かめる 1 行（K361-UI-021・下の judge-skip）が OK
+- [ ] 前からの試験（下の「前からの試験を替えた所」）が替えずに緑
+- [ ] 手元の CI（このチケットの範囲・画面の試験は鎖の終わりの ci.py web）が緑"
+K-362,PC を外す口（revokeMyDevice・本人確認の取り直し 15 分・外した PC の印を使えなくする・その PC が受け取った仕事だけ止める・セキュリティの出来事に 1 件）（K-56 の葉・古い K-91 の ①）,タスク,K-56,未着手,実装,2026-11-24,F3・PC,"つないだ本人が「この PC を外す」を押したときに呼ぶ契約の口 `revokeMyDevice`（DELETE /api/v1/bridge/devices/:id）を作る（今は 501）。
+外すと **その PC の印が次の知らせから全部の口で使えなくなる**（生きている知らせ・仕事を取りに来る・預けたログイン情報を取り出す。どれも K-57 の PC の印の解決 `app.bridge_device_check` が `revoked_at` の付いた行を引かないので 401）。
+**その PC が受け取って動いていた仕事だけ** を「止まった」にし、理由「PC を外したので止まりました」を残す。もう 1 台が受け取った仕事・まだ誰も受け取っていない待ちの仕事は変えない（D-128.155・D-128.163）。
+外すのは大事な操作なので、**直前 15 分の内に本人確認を取り直していなければ口は止める**（契約の stepUp: always・D-125.139。入口 op.ts の 3.2 が 403・STEP_UP_REQUIRED）。
+
+画面（PC の行の「この PC を外す」・確かめの小窓・取り直しの小窓）は K-363。前の画面と前の道すじ `/api/auth-ext/agent/bridge-revoke` を消すのは K-367。","- [ ] 下の表の 25 行（K362-API-001〜025）が緑：`apps/api/test/features/F3/remove-pc.test.ts`
+- [ ] 契約の口 `revokeMyDevice` が 501 でない。生成の試験 `apps/api/test/generated/delete_bridge_devices_id.test.ts` の it.todo が 0（`07_qa/test-plan/ears-elsewhere.d/K-362.json` の covers）
+- [ ] 前からの試験は下の「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-363,PC の行の「…」から PC を外す：確かめの小窓・本人確認の取り直しの小窓（StepUp）・外した後の一覧（K-56 の葉・古い K-91 の ②）,タスク,K-56,未着手,実装,2026-11-25,F3・画面,"「PC と使った量」（/setup/bridge・K-57 の画面）の「つないでいる PC」の行の「…」（PC の操作のメニュー・今はグレーで押せない）を押せるようにし、メニューの「この PC を外す」→ 確かめの小窓の「外す」で、口 `revokeMyDevice`（K-362）を呼ぶ。
+口が 403・STEP_UP_REQUIRED を返したら、本人確認の取り直しの小窓（段 2 の部品 `StepUp`・K-318・D-128.162）を出し、通ったら同じ PC を続けて外す（もう一度押させない）。外したら一覧を読み直して行を消し、「外しました。もう一度つなぐときは、この画面からつなぎ直してください」を出す。
+
+前の画面 /setup/bridge/legacy の「この端末を外す」は、この葉では消さない（前の画面ごと K-367 が消す）。この画面の下の「前の設定の画面」の文も K-367 が消す（それまで前の画面にも外すがあるので、文は正しい）。","- [ ] 下の表の 18 行（K363-UI-001〜018・018 はモック 3 つ × 幅 3 つ）が緑：`apps/web/tests/k/k363-remove-pc.spec.ts`
+- [ ] 前からの画面の試験 K230-UI-012（切る段で替えて carry で運ぶ）が緑
+- [ ] 手元の CI（このチケットの範囲・画面の試験は鎖の終わりの ci.py web）が緑"
+K-364,AI が使うブラウザを PC ごとに選ぶ口（updateMyDevice・browser だけ）・一覧に browser・PC はアカウントのもの（守りは口と DB の関数の 2 重）（K-90 の葉 ①）,タスク,K-56,未着手,実装,2026-11-26,F3・PC,"PC をつないだ人が、**その PC で AI が使うブラウザ**を 3 つから選べる口を作る：自分の Chrome（`chrome`・既定）／Bridge 専用のブラウザ（`dedicated`）／使わない（`off`）（D-119・D-120）。
+契約の口 `updateMyDevice`（PATCH /api/v1/bridge/devices/:id・今は 501）を、`{ browser }` だけを受ける口にする。名前・いつも使う PC は段 4 では作らない（代表の答え answer=0a262be577b2 ③・F3 の後のチケットで同じ口に欄を足す）。
+
+選んだ値が確定するのは、この口が 200 を返した時点。その時点で `sessions.browser` が変わり、その PC の次の生きている知らせ（K-57 の sendHeartbeat の答えの `browser`・今のまま）で Bridge に伝わる。走っている仕事のブラウザは変えない（Bridge が仕事を取ったときに決める・今の browserFor のまま）。
+一覧の口 `listMyDevices` の 1 行にも `browser` を足す（画面の選ぶ欄が今の値を出すため）。
+
+PC はアカウントのもの（D-128.137・D-128.156・代表の答え ④）。どのワークスペースの画面からでも自分の PC を選べ、他の人の PC には触れない。
+今の入口の行の確かめ（perm.row `member_id = app.user_id()`）は、行の守り（sessions は `tenant_id = app.tenant_id()`）の中で読むので、別のワークスペースでつないだ自分の PC が 404 になる。だから `/api/v1/bridge/devices/:id` の口は入口の行の確かめから外し（row_rules.mjs の ROW_EXEMPT）、「自分のアカウントの PC か」を **口の中と DB の関数の 2 重**で確かめる（D-128.166）。この外し方は同じ道の revokeMyDevice（K-362）・checkMyDeviceBrowser（K-365）にも効く（PM の決め：perm.row は K-90 の葉が持つ）。
+
+画面の選ぶ欄とその場の一手（BrowserFix）は、画面の重さ（web）を別の葉に分ける（weight の決まり：1 本が触る重い組は 1 つ。この葉は db）。Bridge の窓から選び直す口は K-366。","- [ ] 下の表の 22 行（K364-API-001〜022）が緑：`apps/api/test/features/F3/ai-browser-pick.test.ts`
+- [ ] 契約の口 `updateMyDevice` が 501 でない。生成の試験 `apps/api/test/generated/patch_bridge_devices_id.test.ts` の it.todo が 0（`07_qa/test-plan/ears-elsewhere.d/K-364.json` の covers）
+- [ ] 前からの試験は下の「前からの試験を替えた所」のとおり（`apps/api/src/contract/authz.test.ts` は切る段で替えた版を carry: で運ぶ）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-365,もう一度確かめる仕事をその PC に宛てる口（checkMyDeviceBrowser・新しい口）・仕事の宛先の列と受け取る関数の条件（K-90 の葉 ②）,タスク,K-56,未着手,実装,2026-11-27,F3・PC,"AI が Chrome とつながっていないとき、その場で「もう一度確かめる」を押すと、**押した PC に宛てた**小さな仕事（タブの一覧を見るだけ）を 1 つ積む口を作る（D-120「もう一度確かめる」・代表の答え answer=0a262be577b2 ①）。
+契約に口 `checkMyDeviceBrowser`（POST /api/v1/bridge/devices/:id/browser-check・本人・10 回／分／人）を足す。
+
+前の道すじ `POST /api/auth-ext/agent/browser-check` の中身 `app.agent_browser_check`（0057）は**人に宛てる**ので、PC が 2 台あると押していない PC が確かめてしまう。仕事に宛先の PC の列 `bridge_jobs.target_session_id` を足し、仕事を受け取る関数 `app.bridge_take_job` に「宛先が無いか、自分宛て」の条件を 1 つ足す。
+確かめの結果は、Bridge がその仕事の後に送る自己診断（生きている知らせの health・K-57 のまま）で PC の行に出る。会話には出さない（D-120）。PC が眠っているときは始めず、理由を返す。
+
+画面のその場の一手（BrowserFix）がこの口を呼ぶ。BrowserFix は画面の重さ（web）を別の葉に分ける（この葉は db）。","- [ ] 下の表の 18 行（K365-API-001〜018）が緑：`apps/api/test/features/F3/ai-browser-check.test.ts`
+- [ ] 契約に口 `checkMyDeviceBrowser` が在り、生成の試験 `apps/api/test/generated/post_bridge_devices_id_browser_check.test.ts` の it.todo が 0（`07_qa/test-plan/ears-elsewhere.d/K-365.json` の covers）
+- [ ] 前からの試験は下の「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-366,Bridge の窓でも AI が使うブラウザを選び直せる口（setBridgeBrowser・新しい口）と Bridge の窓の呼び先（K-90 の葉 ③）,タスク,K-56,未着手,実装,2026-11-27,F3・PC,"PC の中の Bridge の窓でも、その PC で AI が使うブラウザを選び直せるようにする（D-120「Bridge の窓でも変えられる」・代表の答え answer=0a262be577b2 ②）。Kaname が正本で、窓で変えても画面で変えても同じ値（`sessions.browser`）が変わる。
+契約に PC が呼ぶ口 `setBridgeBrowser`（POST /api/v1/bridge/browser・PC の印・60 回／分）を足し、前の道すじ `POST /api/auth-ext/bridge/browser`（apps/api/src/auth/ext.ts 472〜481 行）の中身（`app.bridge_set_browser`・0057）を移す。
+Bridge の窓の「AI が使うブラウザ」（apps/bridge/src/main.ts 203〜222 行の `bridge:set-browser`）の呼び先を、前の道すじから新しい口に替える。呼び方は electron を読まずに試せるよう `apps/bridge/src/browser-choice.ts` に出す（pairing.ts の claimCode と同じ形）。
+
+PC の印で呼ぶので、その PC 自身の値だけが変わる（他の PC は選べない）。DB は変えない（今の関数を使う）。","- [ ] 下の表の 14 行（K366-API-001〜008・K366-BR-001〜006）が緑：`apps/api/test/features/F3/ai-browser-bridge.test.ts`・`apps/bridge/test/browser-choice.test.ts`（K366-BR-006 は人が確かめる）
+- [ ] 契約に口 `setBridgeBrowser` が在り、生成の試験 `apps/api/test/generated/post_bridge_browser.test.ts` の it.todo が 0（`07_qa/test-plan/ears-elsewhere.d/K-366.json` の covers）
+- [ ] 前からの試験は下の「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-367,前の「PC をつなぐ」画面 /setup/bridge/legacy と、もう使わない前の道すじ（/api/auth-ext/agent/bridge-revoke・/agent/browser・/agent/browser-check・/bridge/browser）を消し、台帳・画面の正本・前からの試験を片付け、K-96 を閉じる（K-56 の葉）,タスク,K-56,未着手,実装,2026-11-26,F3・画面,"前の「PC をつなぐ」画面（T-U-09・道 /setup/bridge/legacy・802 行）を消す。この画面は D-128.150・D-128.164 で「Claude Code を入れてログインする（K-89）・AI が使うブラウザを選ぶ（K-90）・端末を外す（K-91）が新しい画面に移るまで」残していた。
+3 つが移った後（K-361・K-363・K-365・K-366）は、使うのは前からの試験と、新しい画面の「前の設定の画面」のリンクだけになるので、それらを片付けてから消す。前の画面だけが呼ぶ前の道すじ `POST /api/auth-ext/agent/bridge-revoke` と画面の口 `agentRevokeBridge` も消す（外すのは契約の口 revokeMyDevice・K-362）。あわせて、契約の口に移った後は誰も呼ばない前のブラウザの道すじ `POST /api/auth-ext/agent/browser`・`/agent/browser-check`（画面の選ぶ欄と会話のその場の一手は K-368 が契約の口へ）・`/bridge/browser`（Bridge の窓は K-366 が setBridgeBrowser へ）と画面の口 `agentSetBrowser`・`agentBrowserCheck` を消す（2026-11-19 まとめ役）。
+あわせて K-96（前の画面が接続コードを 2 回出す）を閉じる（直す先の画面が無くなるので・PM の決め 2026-11-18 ②）。
+
+段 3 の K-337（前の道すじを消す・前からの試験と道具を切る段で替えて carry で運ぶ）と同じ形。","- [ ] 下の表の行（K367-API-001・002・K367-UI-001・002）が緑
+- [ ] 前からの試験（下の「前からの試験を替えた所」・切る段で替えて carry で運ぶ）が緑
+- [ ] 生の値の台帳・画面の正本・絵の作り手の検査が緑（G72・k257_canvas_boards_test）
+- [ ] 11_tickets/K-96.md が閉じている（stage 完了・閉じた訳）
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-369,段 4 の PC の行の部品（Claude Code の直し方・AI が使うブラウザ・その場の一手・「…」のメニュー・外す小窓）とモック（/dev/mock/f3-pc の 24 の状態）を本線に入れる（K-56 の葉・W0 と同じ形）,タスク,K-56,未着手,実装,2026-11-22,F3・画面,"段 4（K-56・F3 使い始めの準備の残り）の切る段の枝 `c/段4` で作った「PC と使った量」の PC の行の部品と、それを並べた開発用の置き場 `/dev/mock/f3-pc`（24 の状態）を本線に入れる（W0 の K-350 と同じ形の、部品先行の葉）。
+
+- 部品 `apps/web/features/F3/connect-pc/pc-row-parts.tsx`（と `pc-row-parts.css`）：見た目だけ。値と押した結果は props で受け、口は呼ばない
+  - `ClaudeCodeFix`：Claude Code の足りない物と直し方（入れる・取り直す・ログインする・ほかの PC では理由だけ・眠っている PC は報告の時刻）→ K-361
+  - `BrowserChoice`・`BrowserFix`：AI が使うブラウザを選ぶ欄と、Chrome とつながらないときのその場の一手 → K-368
+  - `PcMoreMenu`・`RemovePcConfirm`：行の「…」のメニューと、外す確かめの小窓（取り直しは段 2 の StepUpDialog）→ K-363
+- モック `/dev/mock/f3-pc`：本番と同じ部品（features/F3/connect-pc・components/k）を決めた値で並べた 24 の状態。画面の葉 K-361・K-368・K-363 はこのモックを正の絵として本番の画面をつなぐ（見た目の突き合わせはこのモックと比べる）
+
+キャンバス（04_design/canvas の MePC・EdPC・MePCInstalled）には PC の行の自己診断の区画・選ぶ欄・メニュー・外す小窓の絵が無い（K-361・K-363 の「探した結果」）。だから正の絵はこのモックにする（design-system.md §8・D-146.1）。","- [ ] 下の表の行（K369-MK-001〜005・K369-EC-001・K369-DS-001・K369-UI-001〜016）が緑：`apps/web/tests/k/k369-pc-row-mock.spec.ts`
+- [ ] K369-UI-017（人が確かめる）：代表が下絵（24 の状態 × 3 幅）を見て OK と言った（答えの記録 answer=… を決定ログの節に結ぶ）
+- [ ] 前からの試験（下の「前からの試験を替えた所」）が替えずに緑
+- [ ] 手元の CI（このチケットの範囲・画面の試験は鎖の終わりの ci.py web）が緑"
+K-370,預けたログイン情報の通しの画面の試験（qa-b-* の 4 本・K-356 が止めた）を、新しい画面と契約の口と本物の Bridge で書き直す。新しい葉の試験と重なる行は置き換え先つきで外し、止めを外す（K-56 の葉）,タスク,K-56,未着手,実装,2026-11-28,F3・預けたログイン情報,"K-356 が `/settings/credentials` を新しい画面（契約の口 listCredentials・createCredential）に作り替えたので、前の画面の作りで預けて本物の Bridge で確かめていた通しの画面の試験 4 本（`apps/web/tests/screens/qa-b-credential-vault.spec.ts`・`qa-b-infisical.spec.ts`・`qa-b-login-check.spec.ts`・`qa-b-two-factor.spec.ts`・計 774 行・17 本）は、ファイルの頭の `test.fixme` で止まっている。その間の守りは、口の葉（K-351〜K-355）と画面の葉（K-356・K-372・K-357）の単体の試験だけになる。
+
+この葉は、4 本の観点を 1 つずつ、新しい葉の試験と突き合わせて：
+
+- **重ならない観点だけを残して書き直す**：新しい画面で預け → 本物の API → 確かめの仕事 → **本物の Bridge の輪（apps/bridge/dist）→ 本物の Chrome → 的のログイン画面** を通して、結果が画面の札に出るまで（新しい葉の試験はどれも、Bridge を偽の Kaname で、画面を口の差し替えで試すので、端から端までの道を通す試験はこの葉だけ）
+- **重なる観点は置き換え先の行 ID つきで外す**（行は消さず、正本の行を BLOCKED にして置き換え先を書く）
+- 止め（test.fixme）を外し、K-356 が付けた「置き換え先 K-370」の止めを正本から外す","- [ ] 下の表の行（K370-E2E-001〜008・K370-SRC-001・K370-DOC-001）が緑：`apps/web/tests/screens/qa-b-login-check.spec.ts`・`qa-b-two-factor.spec.ts`
+- [ ] K370-HC-001（人が確かめる）：staging で Infisical の会社の置き場に暗号文だけ・別の会社の置き場から読めないことを見た記録を残した
+- [ ] 前からの試験（下の「前からの試験を替えた所」）が替えずに緑
+- [ ] 手元の CI（このチケットの範囲・画面の試験は鎖の終わりの ci.py web）が緑"
+K-371,前の預けたログイン情報とブラウザの DB の関数（app.my_credentials・bridge_take_code ほか 6 つと agent_set_browser・agent_browser_check）を migration で消す。使う所が残っていないことを機械で見る（K-56 の葉）,タスク,K-56,未着手,実装,2026-11-28,F3・預けたログイン情報,"前の預けたログイン情報の道すじ（`/api/auth-ext/vault/*`・`/bridge/credentials/*`・`/bridge/code`）は K-358 が、前のブラウザの道（`/api/auth-ext/agent/browser`・`/agent/browser-check`）は K-367 が消す。その道すじだけが呼んでいた DB の関数は、K-358・K-367 では重さの決まり（db と web を 1 本で触らない）で残した（K-358 の「前提と制約」・K-367 の 51 行目）。この葉はそれを migration で消し、使う所が残っていないことを機械で見る。
+
+消す 8 つ（引数は最後の版）：
+
+| 関数 | 作った所 | 呼んでいた道 | 消す葉 |
+|---|---|---|---|
+| `app.my_credentials(uuid)` | 0047・0065・0066 | GET /api/auth-ext/vault/credentials | K-358 |
+| `app.bridge_credential(uuid, uuid, uuid)` | 0064・0065・0066 | POST /api/auth-ext/bridge/credentials/resolve | K-358 |
+| `app.credential_login_check_retry(uuid, uuid)` | 0066 | POST /api/auth-ext/vault/credentials/:id/login-check | K-358 |
+| `app.agent_answer_code(uuid, uuid, text, text)` | 0066 | POST /api/auth-ext/vault/credentials/:id/answer | K-358 |
+| `app.bridge_take_code(uuid, uuid, text)` | 0066 | POST /api/auth-ext/bridge/code | K-358 |
+| `app.bridge_login_check_result(uuid, uuid, text, text)` | 0065・0066 | POST /api/auth-ext/bridge/credentials/check-result | K-358 |
+| `app.agent_set_browser(uuid, text)` | 0057 | POST /api/auth-ext/agent/browser | K-367 |
+| `app.agent_browser_check(uuid, text)` | 0057 | POST /api/auth-ext/agent/browser-check | K-367 |","- [ ] 下の表の行（K371-DB-001〜005・K371-SRC-001）が緑：`packages/db/test/legacy_credential_functions.test.ts`
+- [ ] 前からの試験（下の「前からの試験を替えた所」）が替えずに緑
+- [ ] 手元の CI（このチケットの範囲・db と shared の組）が緑"
+K-372,預けたログイン情報の画面の「預ける」小窓（本人確認して保存）を契約の口 createCredential につなぎ、はじめの設定の段 4 を通す（K-56 の葉・K-356 から分けた）,タスク,K-56,未着手,実装,2026-11-26,F3・画面,"預けたログイン情報の画面（`/settings/credentials`・入れ物は K-356）の「預ける」を押せるようにし、小窓（ログイン情報／API キー・値・預ける先・2 段階の種類・使える場所・期限）を契約の口 createCredential（K-352）につなぐ。
+口が本人確認の取り直しを求めたら段 2 の取り直し（StepUp・K-318）をはさみ、同じ体で 1 回だけ送り直す。はじめの設定の途中の人が 1 件預けたら段 4（D-089・「ログイン情報を 1 件預ける」）を通す。
+正の絵はモック `/dev/mock/f3/cred-add-login`・`cred-add-key`・`cred-add-error`・`cred-stepup`（代表 OK answer=0a262be577b2）。
+
+この葉は K-356 から分けた（2026-11-19 まとめ役・K-356 の見込みが 1.5 時間で上限を超えたため）。行は消さずに移し、行 ID を K356-UI-0xx から K372-UI-0xx に振り直した（下の表の「元」）。","- [ ] 下の表の行（K372-UI-001〜019）が緑：`apps/web/tests/k/k372-credentials-add.spec.ts`
+- [ ] 切る段で替えた通しの試験 j02 の J02-05（carry で運ぶ）が緑
+- [ ] K-356 の試験（k356-credentials-list-add.spec.ts）が緑のまま（「預ける」が押せる形でも通る作り）
+- [ ] 正本の行（credentials.md の保存・取り直し・段の帯の行）の置き換え先が K372 の行 ID になっている
+- [ ] 手元の CI（このチケットの範囲・画面の試験は鎖の終わりの ci.py web）が緑"

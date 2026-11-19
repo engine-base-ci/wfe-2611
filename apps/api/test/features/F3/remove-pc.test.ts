@@ -11,19 +11,21 @@ import { createDeviceResolver } from "@kaname/auth/resolver";
 import { createApp } from "../../../src/app.js";
 import { withDevice } from "../../../src/middleware/tenant.js";
 import { makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
+import { leafHooks } from "./leaf-hooks.js";
 
 const REASON = "PC を外したので止まりました";
 const MIN = 60_000;
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 let f: Fixture;
 let app: ReturnType<typeof createApp>;
+let ready: () => Promise<void> = async () => {};
 let T1: { tenantId: string; rootScope: string };
 let T2: { tenantId: string; rootScope: string };
 
 type J = Record<string, unknown> & { data?: Record<string, unknown>; code?: string };
 const json = async (r: Response) => (await r.json()) as J;
 const req = (method: string, path: string, o: { body?: unknown; headers?: Record<string, string> } = {}) =>
-  Promise.resolve(
+  ready().then(() =>
     app.request(`http://localhost/api/v1${path}`, {
       method,
       headers: { "content-type": "application/json", "x-forwarded-for": nextIp(), ...(o.headers ?? {}) },
@@ -89,6 +91,7 @@ const job = (id: string) => one<Record<string, unknown>>("select * from bridge_j
 
 beforeAll(async () => {
   f = await makeFixture();
+  ready = leafHooks(f, ["device-revoke"]); // 葉の hooks のファイル（K-326 の register）を最初の要求で足す
   T1 = await f.company("K362 の会社 1", "RV");
   T2 = await f.company("K362 の会社 2", "RW");
   const web = async (h: Headers) => {

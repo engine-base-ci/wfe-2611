@@ -37,7 +37,7 @@ const KEPT_SIGS = [
 ];
 const KEPT_NAMES = ["bridge_credential_for_job", "credential_check_start", "credential_check_answer", "bridge_credential_check_report"];
 
-const FILE = MIGRATIONS.filter((m) => /^\d{4}_drop_legacy_credential_functions\.sql$/.test(m));
+const FILE = MIGRATIONS.filter((m) => /^\d{14}_drop_legacy_credential_functions\.sql$/.test(m));
 const body = () => readFileSync(join(PKG, "migrations", FILE[0]!), "utf8");
 const exists = async (s: string) =>
   (await admin.query<{ p: string | null }>("select to_regprocedure($1)::text as p", [s])).rows[0]!.p !== null;
@@ -73,7 +73,7 @@ describe("K-371 前の DB の関数を消す", () => {
     expect(trg.rowCount).toBe(1);
   });
 
-  it("K371-DB-003 migration は 1 本（名前 <4 けた>_drop_legacy_credential_functions.sql・並びに載り、ファイルが在る）で、中身は 8 つの drop function if exists app.…(引数) だけ（cascade を使わない）", () => {
+  it("K371-DB-003 migration は 1 本（名前 <時刻 14 けた>_drop_legacy_credential_functions.sql・K-327 の時刻の名前・並びに載り、ファイルが在る）で、中身は 8 つの drop function if exists app.…(引数) だけ（cascade を使わない）", () => {
     expect(FILE.length).toBe(1);
     expect(existsSync(join(PKG, "migrations", FILE[0]!))).toBe(true);
     const sql = body().replace(/--[^\n]*/g, "");

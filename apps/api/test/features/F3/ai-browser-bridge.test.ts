@@ -4,6 +4,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
+import { leafHooks } from "./leaf-hooks.js";
 
 let f: Fixture;
 let T1: { tenantId: string; rootScope: string };
@@ -32,6 +33,7 @@ const newPerson = () => f.person(T1.tenantId, T1.rootScope);
 
 beforeAll(async () => {
   f = await makeFixture();
+  leafHooks(f, ["device-browser", "bridge-browser"]); // 葉の hooks のファイル（K-326 の register）を最初の要求で足す
   T1 = await f.company("K366 の会社");
 }, 60_000);
 afterAll(async () => {

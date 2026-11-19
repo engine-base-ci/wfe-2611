@@ -4,18 +4,19 @@
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
 // 組み立ては K-57・K-60 の土台（apps/api/test/features/fixture.ts）と同じ：本物の Postgres（migration を全部当てる）・本物の口の入口（createApp と契約の op）・
-//   本物の口の振る舞い（apps/api/src/hooks/credentials.ts の credentialsHooks）。画面のログインだけは偽（Bearer に会社・人・役・ログインと取り直しの時刻を書く）。
+//   本物の口の振る舞い（葉ごとの hooks のファイル apps/api/src/hooks/credentials-*.ts の register・K-326）。画面のログインだけは偽（Bearer に会社・人・役・ログインと取り直しの時刻を書く）。
 //   秘密の関門（packages/secrets の SecretsGateway・AES-256-GCM・会社ごとの鍵）は本物。保管の実体だけ試験の TestVault（メモリ＋失敗を起こせる）に差し替える。
 //
 // 口の振る舞いの読み込みは、試験の本体（it の中）の h.ready() で 1 回だけする。実装の前（切る段の smoke）に、
 //   まだ無いファイルを土台の頭で読みに行って準備ごと落とさないため（準備の赤と本体の赤を分ける・answer=8f745003d023）。
 //
-// 試験が決める振る舞いの差し込み口（K-351 が作る・K-352・K-353 も同じ物を使う）:
-//   apps/api/src/hooks/credentials.ts
-//     export function credentialsHooks(d: CredentialsDeps): Record<string, Hook>
-//     export interface CredentialsDeps { appPool: pg.Pool; repo: Repository; secrets: SecretsGateway; env: string }
-//   d.env と d.secrets.durable は要求ごとに読む（作った時に写さない）。試験が h.deps.env・h.vault.durable を途中で変える
+// 試験が決める振る舞いの差し込み口（口の登録は葉ごとの hooks のファイル・K-326）:
+//   apps/api/src/hooks/credentials-list.ts（K-351）・credentials-create.ts（K-352）・credentials-edit.ts（K-353）
+//     export const register = defineHooks({ name, make: (d: HookDeps) => …, fuzz: "same" })
+//   材料 HookDeps の secrets は K-351 が足す。土台は在る credentials-*.ts を全部読み、make に { appPool, repo, secrets, config } を渡す
+//   d.config.env と d.secrets.durable は要求ごとに読む（作った時に写さない）。試験が h.deps.env・h.vault.durable を途中で変える
 import pg from "pg";
+import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, vi } from "vitest";
@@ -28,13 +29,14 @@ import { MemoryVault, SecretsGateway, type StoredSecret, type Vault } from "@kan
 import { createApp } from "../../../src/app.js";
 import { withDevice } from "../../../src/middleware/tenant.js";
 import type { Hook } from "../../../src/contract/deps.js";
+import type { HookDeps, HookModule } from "../../../src/hooks/registry.js";
 
 const DB_URL = process.env["DATABASE_URL"]!;
 const APP_URL = DB_URL.replace(/\/\/[^@]*@/, "//kaname_app:kaname_app@");
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DB_PKG = join(HERE, "..", "..", "..", "..", "..", "packages", "db");
-/** 口の振る舞いの在りか（試験の本体で読む） */
-const HOOKS_MODULE = join(HERE, "..", "..", "..", "src", "hooks", "credentials.ts");
+/** 口の振る舞いの在りか（試験の本体で読む）。葉ごとのファイル credentials-*.ts（まだ入っていない葉の物は無い） */
+const HOOKS_DIR = join(HERE, "..", "..", "..", "src", "hooks");
 /** 試験の主の鍵（試験だけのもの・32 バイト） */
 export const MASTER_KEY = Buffer.alloc(32, 9);
 
@@ -189,16 +191,15 @@ export function setupCredentials(): CredHarness {
     limits,
     ready: async () => {
       if (loaded) return;
-      const m = (await import(HOOKS_MODULE)) as {
-        credentialsHooks: (d: {
-          appPool: pg.Pool;
-          repo: Repository;
-          secrets: SecretsGateway;
-          env: string;
-        }) => Record<string, Hook>;
-      };
-      // 差し込み口は deps を写さずそのまま渡す（env を試験が途中で変える）
-      Object.assign(hooks, m.credentialsHooks(Object.assign(deps, { appPool: pool, repo, secrets })));
+      const files = readdirSync(HOOKS_DIR)
+        .filter((n) => /^credentials-[a-z-]+\.ts$/.test(n))
+        .sort();
+      // 設定（config）は deps を写さずそのまま渡す（env を試験が途中で変える）。ほかの欄は預けたログイン情報の口は使わない
+      const d = { appPool: pool, repo, secrets, config: deps } as unknown as HookDeps;
+      for (const n of files) {
+        const m = (await import(join(HOOKS_DIR, n))) as { register: HookModule };
+        Object.assign(hooks, m.register.make(d));
+      }
       loaded = true;
     },
     req: (method, path, o = {}) =>

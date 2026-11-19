@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
+import { leafHooks } from "./leaf-hooks.js";
 
 type Browser = "chrome" | "dedicated" | "off";
 let f: Fixture;
@@ -41,6 +42,7 @@ const newPerson = (o: Parameters<Fixture["person"]>[2] = {}) => f.person(T1.tena
 
 beforeAll(async () => {
   f = await makeFixture();
+  leafHooks(f, ["device-browser"]); // 葉の hooks のファイル（K-326 の register）を最初の要求で足す
   T1 = await f.company("K364 の会社 1");
   T2 = await f.company("K364 の会社 2");
 }, 60_000);
