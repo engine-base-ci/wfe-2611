@@ -11,6 +11,8 @@ import { CredentialError, hostAllowed, withCredential, type Credential } from ".
 import { askPerson } from "../src/two-factor";
 import { runLoginCheck } from "../src/login-check";
 import { RESOLVE_PATH, reportPath, sealedAnswer, sealedForStranger } from "./fake-kaname-vault";
+// 作り物の秘密の値は apps/bridge/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K354_PASSWORD, K354_TOTP_SECRET } from "./_fake/secrets";
 
 const HAS_CHROME =
   process.platform === "darwin"
@@ -25,7 +27,7 @@ if (process.env["CI"] && !HAS_CHROME)
 
 const JOB = "11111111-1111-4111-8111-111111111111";
 const CRED = "22222222-2222-4222-8222-222222222222";
-const VALUE = { login: "me@example.com", password: "S3cret-Plain!", totp_secret: "JBSWY3DPEHPK3PXP" };
+const VALUE = { login: "me@example.com", password: K354_PASSWORD, totp_secret: K354_TOTP_SECRET };
 
 type Mode = "ok" | "stranger" | "plain" | "403" | "404" | "401" | "410" | "502" | "key";
 let mode: Mode = "ok";

@@ -7,6 +7,8 @@ import { expect, test, type Browser, type BrowserContext, type Page, type Reques
 import { canPairHere, type PairDeviceHints } from "../../features/F3/connect-pc/pair-device";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
+// 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K361_WEB_TOKEN } from "../../test/_fake/secrets";
 
 const WS = "aaaaaaaa-0000-4000-8000-000000000361";
 const ME = "11111111-0000-4000-8000-000000000361";
@@ -113,7 +115,7 @@ async function mock(page: Page, devices: Dev[], local: Partial<Local> = {}): Pro
     ...local,
   };
   const m: Mock = { devices, local: l, apiSent: [], pairings: 0 };
-  await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), `tok-${WS}`);
+  await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), K361_WEB_TOKEN);
   await page.route(/127\.0\.0\.1:38617/, async (route: Route, req: Request) => {
     if (!l.on) return route.abort("connectionrefused");
     const cors = {
@@ -377,13 +379,16 @@ test.describe("K-361 PC の行の Claude Code", () => {
     await expect(fix(page, THIS)).toHaveCount(0);
   });
 
-  test("K361-UI-011 この PC に Bridge が無い（スマホ・別の端末）で login の行：理由と開く場所だけ。押せるボタンは無い", async ({
+  test("K361-UI-011 この PC に Bridge が無い（スマホ・別の端末）で login の行：題はボタンを言わない文（E-CONN-017）、理由と開く場所だけ。押せるボタンは無い", async ({
     page,
   }) => {
     await mock(page, [live(THIS, "高本の MacBook", H.login)], { on: false });
     await open(page);
     const f = fix(page, THIS);
     await expect(f).toHaveAttribute("data-fix", "login", WAIT);
+    // 題は目録 E-CONN-017 の文（07_qa/test-specs/errors.json）。E-CONN-016 の「下の『ログインする』を押して…」は、ボタンの無い行では出さない
+    await expect(f.locator(".k-pc-part-title")).toHaveText("この PC の Claude Code にログインできていません");
+    await expect(f).not.toContainText("ログインする");
     await expect(f.getByText("Bridge が入っている PC でこの画面を開いてください")).toBeVisible();
     await expect(f.locator("button")).toHaveCount(0);
   });

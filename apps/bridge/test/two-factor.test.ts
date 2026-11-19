@@ -5,6 +5,8 @@ import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ANSWER_WAIT_MS, askPerson, totpCode } from "../src/two-factor";
 import { reportPath } from "./fake-kaname-vault";
+// 作り物の秘密の値は apps/bridge/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K354_RFC_KEY } from "./_fake/secrets";
 
 let kaname: Server;
 let base = "";
@@ -57,7 +59,7 @@ const CRED = "22222222-2222-4222-8222-222222222222";
 
 describe("CHT-39-001 認証アプリは鍵から Bridge が 6 桁を作る（D-017.2）", () => {
   it("RFC 6238 の見本（SHA-1・鍵 12345678901234567890）：T=59 → 287082・T=1111111109 → 081804・T=1234567890 → 005924", () => {
-    const secret = ["GEZDGNBV", "GY3TQOJQ"].join("").repeat(2); // "12345678901234567890" の Base32（秘密の検査に拾わせないよう組み立てる）
+    const secret = K354_RFC_KEY; // "12345678901234567890" の Base32
     expect(totpCode(secret, 59 * 1000)).toBe("287082");
     expect(totpCode(secret, 1111111109 * 1000)).toBe("081804");
     expect(totpCode(secret, 1234567890 * 1000)).toBe("005924");

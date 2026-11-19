@@ -192,6 +192,47 @@ test("K350-CV-001 キャンバスの絵も決めに合わせる：どの絵も�
     expect(readFileSync(join(CANVAS, f), "utf8"), f).not.toContain("main header>div::after");
 });
 
+test("K350-SC-001 作り物の秘密の置き場 2 つ（apps/bridge/test/_fake/secrets.ts・apps/e2e/_fake/secrets.ts）が在り、頭の注は api・web の置き場と同じ（本物の秘密ではない・.gitleaks.toml が外す）で、葉ごとの区切りの見出しを持つ", () => {
+  for (const rel of ["apps/bridge/test/_fake/secrets.ts", "apps/e2e/_fake/secrets.ts"]) {
+    const src = readFileSync(join(ROOT, rel), "utf8");
+    const head = src.split("\n").slice(0, 3).join("\n");
+    expect(head, rel).toContain("本物の秘密ではない");
+    expect(head, rel).toContain(".gitleaks.toml");
+    expect(head, rel).toBe(readFileSync(join(ROOT, "apps/api/test/_fake/secrets.ts"), "utf8").split("\n").slice(0, 3).join("\n"));
+    expect(src, rel).toContain("// ---- 段 4 の葉ごとの区切り");
+  }
+});
+
+test("K350-SC-002 秘密の検査の設定（.gitleaks.toml）は既定の規則のまま、外す道は試験の作り物の置き場 4 つ（api・web・bridge・e2e）だけで、ほかの道には当たらない", () => {
+  const conf = readFileSync(join(ROOT, ".gitleaks.toml"), "utf8");
+  expect(conf).toMatch(/^useDefault = true$/m);
+  expect(conf.match(/^\[\[allowlists\]\]$/gm) ?? []).toHaveLength(1);
+  expect(conf).not.toMatch(/^(regexes|stopwords|commits)\s*=/m);
+  const line = conf.split("\n").find((l) => l.startsWith("paths = "));
+  expect(line, "paths の行が無い").toBeTruthy();
+  const paths = [...line!.matchAll(/'''([^']+)'''/g)].map((m) => m[1]!);
+  expect([...paths].sort()).toEqual(
+    ["^apps/api/test/_fake/", "^apps/bridge/test/_fake/", "^apps/e2e/_fake/", "^apps/web/test/_fake/"].sort(),
+  );
+  const hit = (p: string): boolean => paths.some((r) => new RegExp(r).test(p));
+  for (const p of [
+    "apps/api/test/_fake/secrets.ts",
+    "apps/web/test/_fake/secrets.ts",
+    "apps/bridge/test/_fake/secrets.ts",
+    "apps/e2e/_fake/secrets.ts",
+  ])
+    expect(hit(p), p).toBe(true);
+  for (const p of [
+    "apps/bridge/test/login-check.test.ts",
+    "apps/bridge/src/_fake/x.ts",
+    "apps/bridge/test/_fake2/x.ts",
+    "apps/e2e/journeys/j02.spec.ts",
+    "apps/e2e/journeys/_fake/x.ts",
+    "x/apps/e2e/_fake/x.ts",
+  ])
+    expect(hit(p), p).toBe(false);
+});
+
 // ---- 実ブラウザ：モックの全部の状態が描ける ----
 
 test("K350-UI-001 索引 /dev/mock/f3：見出し credentials と 14 のリンクが出て、各リンクの先は /dev/mock/f3/<状態>", async ({

@@ -6,9 +6,11 @@ import { expect, test } from "@playwright/test";
 import { PW, admin, api, hideRealBridge, loginAs, signupViaApi } from "../../web/tests/_lib/api";
 import { startAgentBridge, type AgentBridge } from "../../web/tests/_lib/agent-bridge";
 import { localBridge } from "../../web/tests/_lib/local-bridge";
+// 作り物の秘密の値は apps/e2e/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K372_J02_FAKE_PW } from "../_fake/secrets";
 
 /** 試験の作り物のパスワード（秘密の検査に引っかからないよう組み立てる） */
-const FAKE_PW = ["plain", "j02", "login"].join("-");
+const FAKE_PW = K372_J02_FAKE_PW;
 
 test.describe.serial("J-02 はじめの設定", () => {
   let u: Awaited<ReturnType<typeof signupViaApi>>;

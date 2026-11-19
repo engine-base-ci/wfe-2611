@@ -2,11 +2,13 @@
 //   口は網の手前で差し替える（つないでいる PC の一覧は空）。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Request, type Route } from "@playwright/test";
+// 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K367_WEB_TOKEN } from "../../test/_fake/secrets";
 
 const BODY = 'section[aria-labelledby="pc-list-title"]';
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), "k367-web-token");
+  await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), K367_WEB_TOKEN);
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route: Route, req: Request) => {
     const p = new URL(req.url()).pathname;

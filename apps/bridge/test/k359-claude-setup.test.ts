@@ -13,6 +13,8 @@ import { authStatus, cancelLogin, startLogin, submitCode } from "../src/login";
 import { startLocalServer } from "../src/local";
 import { startLoop } from "../src/loop";
 import { forgetClaude } from "../src/runner";
+// 作り物の秘密の値は apps/bridge/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K359_FAKE_API_KEY } from "./_fake/secrets";
 
 const ORIGIN = "http://127.0.0.1:3124";
 const GOOD = "K359-GOOD-CODE";
@@ -622,7 +624,7 @@ describe("K-359 ログイン（auth status に聞いてから「できた」）"
 
   it("K359-BR-026 守り：請求先を変える値（ANTHROPIC_API_KEY・ANTHROPIC_BASE_URL）を claude に渡さない", async () => {
     loggedOut();
-    process.env["ANTHROPIC_API_KEY"] = "k359-not-a-key";
+    process.env["ANTHROPIC_API_KEY"] = K359_FAKE_API_KEY;
     process.env["ANTHROPIC_BASE_URL"] = "https://k359.example";
     await authStatus();
     await startLogin();

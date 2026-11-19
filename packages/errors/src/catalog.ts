@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。185 件
+// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。186 件
 export interface CatalogEntry {
   id: string;
   cls: string;
@@ -3366,6 +3366,24 @@ export const CATALOG: Record<string, CatalogEntry> = {
     "undo": false,
     "severity": "high",
     "support_code": "E-CONN-016",
+    "must_not": false,
+    "layers": [
+      "UI",
+      "Bridge"
+    ],
+    "where": {
+      "screen": "bridge-setup",
+      "state": "e"
+    }
+  },
+  "E-CONN-017": {
+    "id": "E-CONN-017",
+    "cls": "auth",
+    "message": "この PC の Claude Code にログインできていません",
+    "action": "その PC でこの画面を開いて、ログインする",
+    "undo": false,
+    "severity": "high",
+    "support_code": "E-CONN-017",
     "must_not": false,
     "layers": [
       "UI",

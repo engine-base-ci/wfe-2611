@@ -6,8 +6,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import { chooseBrowserOnKaname } from "../src/browser-choice";
 import { BRIDGE_UA } from "../src/pairing";
+// 作り物の秘密の値は apps/bridge/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K366_BRIDGE_TOKEN } from "./_fake/secrets";
 
-const TOKEN = `kpc_${"c".repeat(43)}`;
+const TOKEN = K366_BRIDGE_TOKEN;
 let server: Server;
 let api = "";
 let reply: { status: number; body: unknown } = { status: 201, body: {} };

@@ -42,3 +42,27 @@ export const K370_TOTP_KEY = "JBSWY3DPEHPK3PXP";
 /** 的が通さないパスワード */
 export const K370_WRONG_PASSWORD = "wrong-password-k370";
 // ---- K-370 ここまで ----
+
+// ---- K-361（PC の行の Claude Code の区画の画面の試験）----
+/** 画面に入れる作り物のログインの札（kaname.token） */
+export const K361_WEB_TOKEN = "tok-aaaaaaaa-0000-4000-8000-000000000361";
+// ---- K-361 ここまで ----
+
+// ---- K-363（PC を外す画面の試験）----
+/** 本人確認の小窓に入れる自分のパスワード */
+export const K363_STEP_PW = "correct-horse-battery-1";
+/** 本人確認の小窓に入れる違うパスワード */
+export const K363_WRONG_STEP_PW = "wrong-password-123";
+/** 画面に入れる作り物のログインの札（kaname.token） */
+export const K363_WEB_TOKEN = "k363-web-token";
+// ---- K-363 ここまで ----
+
+// ---- K-367（前の画面 /setup/bridge/legacy を消す試験）----
+/** 画面に入れる作り物のログインの札（kaname.token） */
+export const K367_WEB_TOKEN = "k367-web-token";
+// ---- K-367 ここまで ----
+
+// ---- K-368（PC の行の AI が使うブラウザの画面の試験）----
+/** 画面に入れる作り物のログインの札（kaname.token） */
+export const K368_WEB_TOKEN = "k368-web-token";
+// ---- K-368 ここまで ----

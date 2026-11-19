@@ -143,13 +143,13 @@ test("K369-MK-005 置き場の道 /dev/mock/f3-pc と /dev/mock/f3-pc/<状態> �
   expect(isBuilt("/dev/mock/f3-pc/pc-menu")).toBe(true);
 });
 
-test("K369-EC-001 部品とモックが引く目録の番号（E-CONN-001・E-CONN-011・E-CONN-016・E-PAGE-003。E-CONN-016 はこの画面用のログインしていないときの文・代表の答え 7）は errors.json に在り、ソースが引く番号はこの 4 つだけ", () => {
+test("K369-EC-001 部品とモックが引く目録の番号（E-CONN-001・E-CONN-011・E-CONN-016・E-CONN-017・E-PAGE-003。E-CONN-016 はこの画面用のログインしていないときの文・代表の答え 7。E-CONN-017 はほかの端末で見ている行の、ボタンを言わない文・2026-11-19 PM）は errors.json に在り、ソースが引く番号はこの 5 つだけ", () => {
   const used = new Set(
     [readFileSync(PARTS_SRC, "utf8"), readFileSync(MOCKS_SRC, "utf8")].flatMap((s) =>
       [...s.matchAll(/errorText\("([A-Z]+-[A-Z]+-\d+)"\)/g)].map((m) => m[1]!),
     ),
   );
-  expect([...used].sort()).toEqual(["E-CONN-001", "E-CONN-011", "E-CONN-016", "E-PAGE-003"]);
+  expect([...used].sort()).toEqual(["E-CONN-001", "E-CONN-011", "E-CONN-016", "E-CONN-017", "E-PAGE-003"]);
   for (const id of used)
     expect(
       ERRORS.some((e) => e.id === id),
@@ -258,6 +258,13 @@ test("K369-UI-006 Claude Code の区画（幅 1440）：入っていない／本
 
   await openState(page, "pc-asleep", 1440);
   await expect(part(MINI)).toContainText("11/15 09:00 の報告");
+  await expect(part(MINI).getByRole("button")).toHaveCount(0);
+
+  // ほかの端末で見ている行が login：押せるボタンが無いので、題はボタンを言わない E-CONN-017（E-CONN-016 の「下の『ログインする』を押して」は出さない）
+  await openState(page, "pc-phone", 1440);
+  await expect(part(MINI).locator(".k-pc-part-title")).toHaveText(msg("E-CONN-017"));
+  await expect(part(MINI)).not.toContainText("ログインする");
+  await expect(part(MINI)).toContainText("Bridge が入っている PC でこの画面を開いてください");
   await expect(part(MINI).getByRole("button")).toHaveCount(0);
 });
 

@@ -8,6 +8,8 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { playwright, runLoginCheck, targetUrl } from "../src/login-check";
 import { RESOLVE_PATH, sealedAnswer } from "./fake-kaname-vault";
+// 作り物の秘密の値は apps/bridge/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K354_PASSWORD, K354_WRONG_PASSWORD } from "./_fake/secrets";
 
 // Bridge は本人の Google Chrome を使う（channel: "chrome"）。Chrome の無い手元の PC では飛ばし、CI（Chrome が入っている）では必ず流す
 const HAS_CHROME =
@@ -21,9 +23,9 @@ const HAS_CHROME =
 if (process.env["CI"] && !HAS_CHROME)
   throw new Error("CI には Google Chrome が要る（Bridge のログインの確認は本人の Chrome で動く）");
 const LOGIN = "me@example.com";
-const PASSWORD = "S3cret-Plain!";
-/** 偽サービスが通さない値（秘密の検査に作り物の値を拾わせないよう組み立てる） */
-const WRONG_PASSWORD = ["wrong", "pass", "1234"].join("-");
+const PASSWORD = K354_PASSWORD;
+/** 偽サービスが通さない値 */
+const WRONG_PASSWORD = K354_WRONG_PASSWORD;
 const JOB = "11111111-1111-4111-8111-111111111111";
 const CRED = "22222222-2222-4222-8222-222222222222";
 let site: Server;

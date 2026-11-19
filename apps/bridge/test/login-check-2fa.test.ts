@@ -8,6 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runLoginCheck } from "../src/login-check";
 import { totpCode } from "../src/two-factor";
 import { RESOLVE_PATH, reportPath, sealedAnswer } from "./fake-kaname-vault";
+// 作り物の秘密の値は apps/bridge/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K354_PASSWORD, K354_RFC_KEY } from "./_fake/secrets";
 
 // Bridge は本人の Google Chrome を使う（channel: "chrome"）。Chrome の無い手元の PC では飛ばし、CI（Chrome が入っている）では必ず流す
 const HAS_CHROME =
@@ -21,7 +23,7 @@ const HAS_CHROME =
 if (process.env["CI"] && !HAS_CHROME)
   throw new Error("CI には Google Chrome が要る（Bridge のログインの確認は本人の Chrome で動く）");
 const LOGIN = "me@example.com";
-const PASSWORD = "S3cret-Plain!";
+const PASSWORD = K354_PASSWORD;
 const SECRET = "JBSWY3DPEHPK3PXP";
 const SMS_CODE = "246810";
 const JOB = "11111111-1111-4111-8111-111111111111";
@@ -162,7 +164,7 @@ describe("CHT-39-001 認証アプリは鍵から自動（D-017.2）", () => {
   it.skipIf(!HAS_CHROME)(
     "CHT-39-001 鍵が違う → bad_code と預け直しの一手。種類を選んでいない（none）のにコードを求められた → needs_2fa",
     async () => {
-      const wrong = await run("totp", "totp", { secret: ["GEZDGNBV", "GY3TQOJQ"].join("").repeat(2) });
+      const wrong = await run("totp", "totp", { secret: K354_RFC_KEY });
       expect(wrong.state).toBe("bad_code");
       expect(wrong.detail).toContain("預け直して");
       const none = await run("totp", "none");

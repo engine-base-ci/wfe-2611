@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
+// 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K363_STEP_PW, K363_WEB_TOKEN, K363_WRONG_STEP_PW } from "../../test/_fake/secrets";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -20,7 +22,7 @@ const DONE = "外しました。もう一度つなぐときは、この画面か
 const TITLE = `「${NAME}」を外しますか？`;
 const DESC =
   "外すと、この PC の Bridge は Kaname に仕事を取りに来なくなり、預けたログイン情報もこの PC からは取り出せなくなります。この PC が動かしていた仕事は止まります。待っている仕事は消えません。もう一度使うときは、この画面からつなぎ直します";
-const PW = "correct-horse-battery-1";
+const PW = K363_STEP_PW;
 /** 文は正本（07_qa/test-specs/errors.json）から番号で引く */
 const ERRORS = (
   JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
@@ -99,7 +101,7 @@ async function mockApi(page: Page, o: { devices?: Dev[]; sec?: Sec; needStepUp?:
     once: {},
     hold: null,
   };
-  await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), "k363-web-token");
+  await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), K363_WEB_TOKEN);
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route: Route, req: Request) => {
     const p = new URL(req.url()).pathname;
@@ -292,7 +294,7 @@ test("K363-UI-010 取り直しのパスワードが違う（stepUp 401・STEP_UP
   await open(page);
   await startRemove(page);
   await pressRemove(page);
-  await checkDlg(page).getByLabel("パスワード").fill("wrong-password-123");
+  await checkDlg(page).getByLabel("パスワード").fill(K363_WRONG_STEP_PW);
   await checkDlg(page).getByRole("button", { name: "確かめる", exact: true }).click();
   await expect(checkDlg(page)).toContainText(msg("E-AUTH-021"));
   await expect(checkDlg(page)).toBeVisible();

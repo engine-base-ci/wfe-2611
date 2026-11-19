@@ -11,6 +11,8 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
+// 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { K368_WEB_TOKEN } from "../../test/_fake/secrets";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -127,7 +129,7 @@ async function mockApi(page: Page, devices: Dev[]): Promise<Mock> {
     hold: {},
   };
   let pending: string | null = null; // 確かめを積んだ PC（次の一覧の読みで答えを入れる）
-  await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), "k368-web-token");
+  await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), K368_WEB_TOKEN);
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route: Route, req: Request) => {
     const p = new URL(req.url()).pathname;

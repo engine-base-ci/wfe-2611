@@ -69,6 +69,10 @@ const CLAUDE_TITLE: Record<ClaudeFix, () => string> = {
   repair: () => errorText("E-CONN-011").entry.message,
   login: () => errorText("E-CONN-016").entry.message,
 };
+/** ほかの端末で見ている行（mine=false）の題。押せるボタンが無いので、ボタンを言わない文にする（E-CONN-016 は「下の『ログインする』を押して」と言う） */
+function claudeTitle(fix: ClaudeFix, mine: boolean): string {
+  return !mine && fix === "login" ? errorText("E-CONN-017").entry.message : CLAUDE_TITLE[fix]();
+}
 const CLAUDE_BUTTON: Record<Exclude<ClaudeFix, "login">, string> = {
   install: "Claude Code を入れる",
   repair: "Claude Code を取り直す",
@@ -105,7 +109,7 @@ export function ClaudeCodeFix(p: ClaudeCodeFixProps) {
   const { fix, mine, reportedAt, progress, busy = false, error, login } = p;
   return (
     <section className="k-pc-part" data-part="claude-fix" data-fix={fix} aria-label="Claude Code">
-      <b className="k-pc-part-title">{CLAUDE_TITLE[fix]()}</b>
+      <b className="k-pc-part-title">{claudeTitle(fix, mine)}</b>
       <p className="k-pc-part-text">自分のAIもAI社員も、あなたのサブスクの Claude Code で動きます。</p>
       {reportedAt ? <p className="k-pc-part-meta">{reportedAt} の報告</p> : null}
       {mine ? (
