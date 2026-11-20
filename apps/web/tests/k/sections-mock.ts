@@ -159,6 +159,8 @@ function okOf(m: SectionsMock, s: SecRow, extra: Record<string, unknown> = {}): 
 
 /** 口 updateTicketSection の既定の振る舞い（K-432 の決まりを写す） */
 function applyPatch(m: SectionsMock, key: string, b: Record<string, unknown>): Reply {
+  // K-432：別の口が持つ区画（テスト仕様・成果物・決定ログ）はこの口で書けない（404・E-PAGE-001）
+  if (key === "tests" || key === "artifacts" || key === "decisions") return notFound();
   const sec = m.sections.find((s) => s.key === key);
   const kind = m.kind.find((k) => k.key === key);
   const isFree = key === "free" || /^free_[a-z0-9]{1,16}$/.test(key);

@@ -492,6 +492,46 @@ test("K444-UI-023 入力：詳細の小窓（理由つき）も幅 1440・768・
   }
 });
 
+test("K444-UI-026 入口：いまの期限が過去（11/10・13 日過ぎ）の詳細で、小窓は今月（2026年 11月）・選ばれた日なし・赤い理由は出さず・「決める」は押せない。対象の行は「いまの期限 11/10（火）」。来週の月曜と理由で変えられる", async ({
+  page,
+}) => {
+  const a = await detailWith(page, { due_on: "2026-11-10" });
+  await expect(dueRow(page)).toContainText("11/10（火）");
+  await openDue(page);
+  const d = dlgD(page);
+  await expect(d).toContainText("いまの期限 11/10（火）");
+  await expect(d.getByText("2026年 11月", { exact: true })).toBeVisible();
+  await expect(d.locator(".k-f4-due-day[aria-pressed='true']")).toHaveCount(0);
+  await expect(d.getByRole("alert")).toHaveCount(0);
+  await expect(ok0(d, "決める")).toBeDisabled();
+  await quick(d, "来週の月曜").click();
+  await reasonBox(d).fill(REASON);
+  await ok0(d, "11/30 にする").click();
+  await expect(dlgD(page)).toHaveCount(0);
+  expect(a.d.patches).toHaveLength(1);
+  expect(a.d.patches[0]!.body).toEqual({ due_on: "2026-11-30", due_reason: REASON });
+  await expect(dueRow(page)).toContainText("11/30（月）");
+});
+
+test("K444-UI-027 入口：期限が空の古い詳細（due_on が null）では、頭の行とパネルの期限は空で、小窓の対象の行に「いまの期限」は出ない。今月・選びなしで開き、日付と理由で決められる（送る体は due_on と due_reason）", async ({
+  page,
+}) => {
+  const a = await detailWith(page, { due_on: null });
+  await expect(page.locator('[data-part="due"]')).not.toContainText("/");
+  await openDue(page);
+  const d = dlgD(page);
+  await expect(d).toContainText(`${NUMBER} ${TITLE}`);
+  await expect(d).not.toContainText("いまの期限");
+  await expect(d.getByText("2026年 11月", { exact: true })).toBeVisible();
+  await expect(ok0(d, "決める")).toBeDisabled();
+  await quick(d, "来週の月曜").click();
+  await reasonBox(d).fill(REASON);
+  await ok0(d, "11/30 にする").click();
+  await expect(dlgD(page)).toHaveCount(0);
+  expect(a.d.patches[0]!.body).toEqual({ due_on: "2026-11-30", due_reason: REASON });
+  await expect(dueRow(page)).toContainText("11/30（月）");
+});
+
 // ================================================================ モックとの突き合わせ（共通の道具 matchMock・base は /dev/mock/f4）
 const STATES: Record<string, (page: Page, w: number) => Promise<void>> = {
   "f4-due-dialog": async (page, w) => {

@@ -77,7 +77,8 @@ const DOC_PAIRS = mk([
   ["head", ".k-f4-add-head", ["x", "width", "font-size", "font-weight", "color", "line-height", "border-bottom-color"]],
   ["grip", ".k-f4-add-grip", ["x", "width", "height", "color", "opacity"]],
   ["required", ".k-f4-add-head .k-badge", ["x", "width", "height", "font-size", "color", "background-color", "texts"]],
-  ["remove", ".k-f4-add-head .k-btn", CTL],
+  ["start", '.k-f4-add-head button[aria-label$="を書く"]', CTL],
+  ["remove", '.k-f4-add-head button[aria-label$="を消す"]', CTL],
   ["trigger", ".k-f4-add-trigger", ["x", "width", "height", "font-size", "color", "border-top-color", "opacity", "texts"]],
   ["popup", ".k-f4-add-popup", BOX],
   ["caption", ".k-f4-add-caption", TXT],
@@ -98,6 +99,7 @@ const mock3 = (): SecRow[] => [
   { key: "purpose", label: "目的", text: MOCK_GOAL, version: 1, position: 10 },
   { key: "done", label: "完了の条件", text: MOCK_DONE, version: 1, position: 20 },
   { key: FREE, label: "調査メモ", text: MOCK_FREE, version: 1, position: 30, free: true },
+  { key: "decisions", label: "決定ログ", text: "11/20 高本：回答は今日中に一次返信する", version: 1, position: 40 },
 ];
 async function driveMock(page: Page, width: number, step: "menu" | "name" | "remove"): Promise<void> {
   await mockSections(page, { sections: mock3(), kind: KIND_MOCK5 });
@@ -140,11 +142,11 @@ test("K448-UI-001 入口：読む形の各区画の見出しに、左のつま�
   expect(m.patches).toHaveLength(0);
 });
 
-test("K448-UI-002 入口：「＋ 見出しを足す」を押すと「足す見出しを選ぶ」の一覧：必須でない種別の区画（前提と制約・相手・成果物・決定ログ・リスクと懸念）と最後に「自由欄」（名前を付けて、自由に書く）。もうある区画は「もうあります」で押せない。テスト仕様と隠れた自由欄（free）は並べない。ボタンの字は並べた名前に「など」", async ({
+test("K448-UI-002 入口：「＋ 見出しを足す」を押すと「足す見出しを選ぶ」の一覧：必須でない種別の区画（前提と制約・相手・成果物・決定ログ・リスクと懸念）と最後に「自由欄」（名前を付けて、自由に書く）。もうある区画は「もうあります」で押せない。成果物・決定ログは押せない形（「ここでは足せません」・口が書けない区画）。テスト仕様と隠れた自由欄（free）は並べない。ボタンの字は並べた名前に「など」", async ({
   page,
 }) => {
   const sections = [...DEFAULT_SECTIONS(), { key: "constraints", label: "前提と制約", text: "- 月末まで", version: 1, position: 30 }];
-  await open(page, { sections });
+  const m = await open(page, { sections });
   await expect(trigger(page)).toHaveText(triggerName(MEMBERS5));
   await trigger(page).click();
   await expect(popup(page)).toContainText("足す見出しを選ぶ");
@@ -155,6 +157,13 @@ test("K448-UI-002 入口：「＋ 見出しを足す」を押すと「足す見�
   await expect(item(page, "成果物")).toContainText("作ったもの（請求書・見積・メール など）");
   await expect(item(page, "自由欄")).toContainText("名前を付けて、自由に書く");
   await expect(popup(page).getByRole("menuitem", { name: /^テスト仕様/ })).toHaveCount(0);
+  for (const l of ["成果物", "決定ログ"]) {
+    await expect(item(page, l)).toHaveAttribute("data-disabled", "");
+    await expect(item(page, l).locator("[title]").first()).toHaveAttribute("title", "ここでは足せません");
+    await item(page, l).click({ force: true });
+  }
+  expect(await names(page)).toEqual(["目的", "完了の条件", "実施事項", "前提と制約"]);
+  expect(m.patches).toHaveLength(0);
 });
 
 // ---------------------------------------------------------------- 足す
@@ -283,7 +292,7 @@ test("K448-UI-009 入力：目的のつまみで ↓ キー：口に 1 回（PAT
   expect(m.patches[1]!.body).toEqual({ position: 0 });
 });
 
-test("K448-UI-010 入力：いちばん上の区画の ↑ といちばん下の区画の ↓ は何もしない（口に 0 回）。つまみは Tab で止まらず、押した Enter・Space でも何も起きない", async ({
+test("K448-UI-010 入力：いちばん上の区画の ↑ といちばん下の区画の ↓ は何もしない（口に 0 回）。押した Enter・Space でも何も起きない", async ({
   page,
 }) => {
   const m = await open(page);
@@ -495,6 +504,12 @@ test("K448-UI-021 入口：キーボードだけで足す：「＋ 見出しを�
   await expect(readSection(page, "前提と制約")).toBeVisible();
   expect(m.patches).toHaveLength(1);
   expect(m.patches[0]!.key).toBe("constraints");
+  await startBtn(page, "目的").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(grip(page, "目的")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => m.patches.length).toBe(2);
+  expect(m.patches[1]!.body).toEqual({ position: 1 });
 });
 
 test("K448-UI-022 失敗：getTicket の答えに種別の区画（kind.sections）が無い（前の口）：必須の印は出さず、「消す」は鍵で決める（自由欄だけ押せる）。「＋ 見出しを足す」は「自由欄」だけで、ボタンの字は「（自由欄 など）」。足す・消す・並べ替えは動く", async ({
@@ -550,6 +565,32 @@ test("K448-UI-023 入力：幅 375・768・1440：読む形（長い名前の自
     expect(await overflowX(page), `消す確かめ 幅 ${w}`).toBe(0);
     await dialog(page).getByRole("button", { name: "やめる", exact: true }).click();
   }
+});
+
+test("K448-UI-027 守り：口が書けない区画（成果物・決定ログ。K-432 は 404）は読むだけ：見出しにつまみ・「書く」・「消す」・必須の印が出ず、本文は読める。足す一覧の「成果物」「決定ログ」は押せない形（title「ここでは足せません」）で、押しても口 0 回。足せる区画の数には数える（口が数える消していない区画の全部）", async ({
+  page,
+}) => {
+  const sections: SecRow[] = [
+    ...DEFAULT_SECTIONS(),
+    { key: "artifacts", label: "成果物", text: "11 月分の請求書（PDF）", version: 1, position: 60 },
+    { key: "decisions", label: "決定ログ", text: "- 回答は今日中に一次返信する", version: 1, position: 70 },
+  ];
+  const m = await open(page, { sections });
+  for (const l of ["成果物", "決定ログ"]) {
+    await expect(readSection(page, l).locator("p.k-pre")).not.toHaveText("");
+    await expect(readSection(page, l).getByRole("button")).toHaveCount(0);
+    await expect(readSection(page, l).locator(".k-badge")).toHaveCount(0);
+  }
+  await grip(page, "目的").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => m.patches.length).toBe(1);
+  expect(m.patches[0]!.body).toEqual({ position: 1 });
+  await trigger(page).click();
+  for (const l of ["成果物", "決定ログ"]) {
+    await expect(item(page, l)).toHaveAttribute("data-disabled", "");
+    await item(page, l).click({ force: true });
+  }
+  expect(m.patches).toHaveLength(1);
 });
 
 // ---------------------------------------------------------------- 見た目（モックとの突き合わせ）

@@ -1,7 +1,17 @@
 {
  "data_links": [
-  {"paths": ["apps/web/features/F4/test-spec/test-spec-block.tsx", "apps/web/features/F4/test-spec/use-test-specs.ts", "apps/web/features/F4/test-spec/spec-form.ts", "apps/web/features/F4/test-spec/views.tsx", "apps/web/features/F4/test-spec/test-spec.css"],
-   "tests": ["apps/web/tests/k/k450-test-spec.spec.ts"]}
+  {
+   "paths": [
+    "apps/web/features/F4/test-spec/test-spec-block.tsx",
+    "apps/web/features/F4/test-spec/use-test-specs.ts",
+    "apps/web/features/F4/test-spec/spec-form.ts",
+    "apps/web/features/F4/test-spec/views.tsx",
+    "apps/web/features/F4/test-spec/test-spec.css"
+   ],
+   "tests": [
+    "apps/web/tests/k/k450-test-spec.spec.ts"
+   ]
+  }
  ],
  "reads_ok": {
   "apps/web/tests/k/test-spec-mock.ts": "試験の共通の道具。文言の正本 07_qa/test-specs/errors.json を読む（口の差し替えの答えの文）。jobs.web.paths に在る（実ブラウザの試験は web の組が流す）・K-450"

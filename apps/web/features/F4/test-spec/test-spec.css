@@ -1,5 +1,28 @@
 /* テスト仕様の表と抜けの点検（段 5・K-450・K-451・キャンバス Create・TdCheck）の部品。値は正本のトークン（--k-*）だけを読む。生の大きさ・色を書かない */
 
+/* ---- 閉じた形（見出し・件数・開く の 1 行） ---- */
+.k-f4-spec-fold {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-xs) var(--k-s-sm);
+  min-width: 0;
+  margin: var(--k-c-section-title-form-margin);
+  padding: var(--k-c-section-title-form-pad);
+  border-bottom: var(--k-c-section-title-form-border-bottom);
+}
+.k-f4-spec-fold h2 {
+  margin: 0;
+  font-size: var(--k-c-section-title-form-text);
+  font-weight: var(--k-c-section-title-form-fw);
+  line-height: var(--k-c-section-title-form-lh);
+}
+.k-f4-spec-fold-count {
+  margin-right: auto;
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
+
 /* ---- 区画（見出し・道具の行・表） ---- */
 .k-f4-spec {
   display: flow-root;

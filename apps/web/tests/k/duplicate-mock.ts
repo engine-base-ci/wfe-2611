@@ -80,7 +80,7 @@ export const D128: Src = {
   stage: "完了",
   due_on: "2026-11-01",
   scope: EG,
-  assignee: { id: ME, display_name: "高本" },
+  assignee: { id: BOSS, display_name: "佐藤" },
   children: 2,
 };
 export const D103: Src = {
@@ -248,8 +248,10 @@ export interface DetailDup {
 export interface DetailOptions {
   /** 直接の子の数（既定 2） */
   children?: number;
-  /** 見ているチケットの期限（既定 2026-11-27） */
-  due_on?: string;
+  /** 見ているチケットの期限（既定 2026-11-27。null なら期限が空の古いチケット） */
+  due_on?: string | null;
+  /** 見ているチケットの担当者（既定は佐藤。null なら担当者のいないチケット）。見ている人は高本 */
+  assignee?: { id: string; display_name: string } | null;
   band?: Band;
 }
 /** 詳細（土台 mockApi）に、複製の小窓に要る答え（getTicket の scope_id・kind_id・担当者の id・child_count・グループの一覧・作る口）を足す */
@@ -268,13 +270,13 @@ export async function setupDetail(page: Page, o: DetailOptions = {}): Promise<{ 
           ...base.ticket,
           number: NUMBER,
           title: TITLE,
-          due_on: o.due_on ?? "2026-11-27",
+          due_on: o.due_on === undefined ? "2026-11-27" : o.due_on,
           start_on: "2026-11-20",
           scope_id: SCOPE,
           kind_id: TASK,
         },
         kind: { id: TASK, name: "タスク" },
-        assignee: { id: ME, display_name: "高本" },
+        assignee: o.assignee === undefined ? { id: BOSS, display_name: "佐藤" } : o.assignee,
         // K-560 が足す getTicket の列（直接の子の数）
         child_count: o.children ?? 2,
       }),

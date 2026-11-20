@@ -13,6 +13,7 @@ import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import {
   WT_A,
   WT_B,
+  WT_GONE,
   WT_DIALOG_PAIRS,
   WT_NAME_PAIRS,
   WT_NOTE_PAIRS,
@@ -475,6 +476,13 @@ test("K445-UI-019 詳細・選んである：行は getTicket の版どおり「
   await expect(page.getByText("選んだ型 v3")).toHaveCount(0);
   await expect(again(page)).toBeVisible();
   expect(c.calls).toBe(0);
+
+  // 候補に無い id（取り下げた型）でも、行は版だけで同じに出る
+  const page2 = await page.context().newPage();
+  await setupDetail(page2, { workTypeId: WT_GONE, version: 4, items: [WT_A, WT_B] });
+  await openTicketSettled(page2);
+  await expect(page2.getByText("選んだ型 v4", { exact: true })).toBeVisible();
+  await expect(again(page2)).toBeVisible();
 });
 
 test("K445-UI-020 詳細・選び直す：「選び直す」で小窓は今の型が選ばれた形で開き、別の型を決めると { work_type_id } が 1 回・行が新しい版「選んだ型 v1」になる", async ({

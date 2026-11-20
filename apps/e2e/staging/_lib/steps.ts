@@ -102,6 +102,26 @@ export interface TicketBody {
   todo: string;
 }
 const jst = (days: number): string => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+/** 期限を入れる：日付の欄（textbox「期限」）でも、押すと小窓が開くボタン（K-444 の後）でも通る。
+ *  apps/web/tests/k/create-mock.ts の fillDue の写し（e2e は web の試験の道具を読まない。K-431 が 2 つを同じ形に保つ）。
+ *  小窓では月を送ってカレンダーの日（名前「12月1日（月）」）を押し、「〜にする」を押す。今日より前は小窓で選べないので投げる */
+export async function fillDue(page: Page, ymd: string): Promise<void> {
+  const box = page.getByRole("textbox", { name: "期限", exact: true });
+  const button = page.getByRole("button", { name: "期限", exact: true });
+  await expect(box.or(button)).toBeVisible();
+  if ((await box.count()) > 0) return box.fill(ymd);
+  if (ymd === "") return;
+  if (ymd < jst(0)) throw new Error(`期限の小窓は今日より前（${ymd}）を選べない`);
+  await button.click();
+  const dlg = page.getByRole("dialog", { name: "期限を決める", exact: true });
+  const [y, m, d] = ymd.split("-").map(Number) as [number, number, number];
+  for (let i = 0; i < 24 && (await dlg.getByText(`${y}年 ${m}月`, { exact: true }).count()) === 0; i += 1)
+    await dlg.getByRole("button", { name: "次の月", exact: true }).click();
+  const week = "日月火水木金土"[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  await dlg.getByRole("button", { name: `${m}月${d}日（${week}）`, exact: true }).click();
+  await dlg.getByRole("button", { name: /にする$/ }).click();
+  await expect(dlg).toHaveCount(0);
+}
 /** チェックリストの区画（行の欄・K-442）に項目を入れる。text は「- 」で始まる行（先頭の「- 」と「- [x] 」は外して 1 行 1 件）。
  *  1 件目は最初から在る欄に、2 件目からは「＋ 項目を足す」で足して書く */
 async function fillRows(page: Page, name: string, text: string): Promise<void> {
@@ -128,18 +148,8 @@ export async function createTicket(page: Page, me: Person, title: string, body: 
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者" }).click();
   await page.getByRole("option", { name: me.name, exact: true }).click();
-  // 期限：日付の欄（前の形）でも、押すと小窓が開くボタン（K-444 の後）でも入れる。小窓は「来週の月曜」を選んで「〜にする」
-  const dueBox = page.getByRole("textbox", { name: "期限", exact: true });
-  const dueButton = page.getByRole("button", { name: "期限", exact: true });
-  await expect(dueBox.or(dueButton)).toBeVisible();
-  if (await dueBox.count()) await dueBox.fill(jst(3));
-  else {
-    await dueButton.click();
-    const dlg = page.getByRole("dialog", { name: "期限を決める", exact: true });
-    await dlg.getByRole("button", { name: /^来週の月曜/ }).click();
-    await dlg.getByRole("button", { name: /にする$/ }).click();
-    await expect(dlg).toHaveCount(0);
-  }
+  // 期限：日付の欄でも小窓のボタンでも入れる（fillDue・apps/web/tests/k/create-mock.ts の fillDue の写し）
+  await fillDue(page, jst(3));
   await page.getByRole("textbox", { name: "目的", exact: true }).fill(body.purpose);
   await fillRows(page, "完了の条件", body.done);
   await fillRows(page, "実施事項", body.todo);

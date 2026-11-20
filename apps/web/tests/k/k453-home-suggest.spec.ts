@@ -7,7 +7,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
-import { loaded } from "./create-mock";
+import { fillDue, loaded } from "./create-mock";
 import { ME, SALES, TASK, mockList, ok, open, overflowX } from "./list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
@@ -114,7 +114,7 @@ test("K453-UI-005 押した結果まで：おすすめの題名で担当者・�
   await loaded(page);
   await page.getByRole("combobox", { name: "担当者" }).click();
   await page.getByRole("option", { name: "高本", exact: true }).click();
-  await page.getByRole("textbox", { name: "期限", exact: true }).fill(jstNow(3));
+  await fillDue(page, jstNow(3));
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0]!["title"]).toBe(SUGGEST[0]);

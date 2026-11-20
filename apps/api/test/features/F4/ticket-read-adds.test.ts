@@ -4,6 +4,8 @@
 //   ② 詳細の口 getTicket の答えに parent（親の { id, number, title, due_on, stage: { id, key, name }, visible: true }。
 //      親が見えない物は { id: null, number, title: null, due_on: null, stage: null, visible: false }・親が無い・消した物は null）
 //   ③ getTicket の答えに child_count（直接の子で、消していなくて、呼んだ人に見える物の数）
+//   ③' getTicket の答えに test_spec_count（消していないテスト仕様の数・OFF も数える）と link_count（消していないつながり
+//      〔関連と派生元の合計・向きは問わない〕の数・相手が見えなくても数える・消した相手のつながりは数えない）。件数だけで中身は返さない
 //   ④ getTicket の答えの kind.sections（その種別の区画 [{ key, label, mode, content_type, hint, used_for_acceptance }]・位置順・
 //      消した区画を除く・隠れた区画も含む）
 // 試験ごとに別の会社を作り、ほかの試験のチケットを混ぜない。チケットは作る口（K-60）で作り、並びの値・親・段・消した印は管理の接続で直す。
@@ -152,7 +154,7 @@ const familyOf = (tenantId: string, who: Person, id: string) =>
   withTenant(
     f.pool,
     { tenantId, userId: who.id, role: "member" as const, stepUpAt: null },
-    async (c) => (await c.query<{ v: Row | null }>("select app.ticket_family($1) as v", [id])).rows[0]!.v,
+    async (c) => (await c.query<{ v: Row | null }>("select app.ticket_read_adds($1) as v", [id])).rows[0]!.v,
   );
 
 beforeAll(async () => {
@@ -300,6 +302,8 @@ describe("K-560 詳細の答えの parent と child_count", () => {
     expect(Object.keys(d)).toContain("child_count");
     expect(d["parent"]).toBeNull();
     expect(d["child_count"]).toBe(0);
+    expect(d["test_spec_count"]).toBe(0);
+    expect(d["link_count"]).toBe(0);
   });
 
   it("K560-API-011 見える親がある：parent は { id, number, title, due_on, stage: { id, key, name }, visible: true }（鍵ちょうど 6・stage は 3）", async () => {
@@ -399,7 +403,7 @@ describe("K-560 詳細の答えの parent と child_count", () => {
     expect((p["stage"] as Row)["key"]).toBe("doing");
   });
 
-  it("K560-API-018 DB の関数 app.ticket_family を口を通さずに呼ぶ（2 層目）：見える人は { parent, child_count }・別の会社の人と見えない人は null・読んでも行は変わらない", async () => {
+  it("K560-API-018 DB の関数 app.ticket_read_adds を口を通さずに呼ぶ（2 層目）：見える人は { parent, child_count }・別の会社の人と見えない人は null・読んでも行は変わらない", async () => {
     const w = await world();
     const other = await world("OT");
     const hid = await hiddenGroup(w, "経理室", "KR");
@@ -410,7 +414,7 @@ describe("K-560 詳細の答えの parent と child_count", () => {
     const before = (await f.admin.query<{ u: Date }>("select updated_at as u from tickets where id = $1", [child.id]))
       .rows[0]!.u;
     const mine = await familyOf(w.tenantId, w.me, child.id);
-    expect(keysOf(mine)).toEqual(["child_count", "parent"]);
+    expect(keysOf(mine)).toEqual(["child_count", "link_count", "parent", "test_spec_count"]);
     expect((mine!["parent"] as Row)["id"]).toBe(parent.id);
     expect(mine!["child_count"]).toBe(0);
     expect(await familyOf(other.tenantId, other.me, child.id)).toBeNull();
@@ -435,6 +439,8 @@ describe("K-560 詳細の答えの parent と child_count", () => {
       "completed",
       "parent",
       "child_count",
+      "test_spec_count",
+      "link_count",
     ])
       expect(Object.keys(d), k).toContain(k);
     expect(d["ticket"]).toMatchObject({ id: t.id, number: t.number });
@@ -451,6 +457,58 @@ describe("K-560 詳細の答えの parent と child_count", () => {
     expect(body).not.toContain("child_count");
     expect(body).not.toContain("sections");
     expect((await f.req("GET", `/tickets/${child.id}`)).status).toBe(401);
+  });
+
+  it("K560-API-029 test_spec_count は消していないテスト仕様の数（OFF も数える・消した物と別のチケットの物は数えない・チケットが完了していても同じ）。件数だけで中身を返さない", async () => {
+    const w = await world();
+    const t = await make(w, { title: "仕様を持つ" });
+    const other = await make(w, { title: "別のチケット" });
+    const spec = (ticket: string, kind: string, title: string, o: { off?: string; gone?: boolean } = {}) =>
+      f.admin.query(
+        "insert into test_specs (tenant_id, ticket_id, check_kind, title, off_reason, deleted_at) values ($1, $2, $3, $4, $5, $6)",
+        [w.tenantId, ticket, kind, title, o.off ?? null, o.gone ? new Date().toISOString() : null],
+      );
+    await spec(t.id, "machine", "金額が一致する");
+    await spec(t.id, "ai", "宛名が正しい");
+    await spec(t.id, "human", "送付先を確かめる", { off: "今回は確かめない" });
+    await spec(t.id, "machine", "消した仕様", { gone: true });
+    await spec(other.id, "machine", "別のチケットの仕様");
+    const r = await detail(w.me, t.id);
+    const text = await r.clone().text();
+    expect(((await asJson(r)).data as Row)["test_spec_count"]).toBe(3);
+    expect(text).not.toContain("金額が一致する");
+    await setStage(t.id, "done");
+    expect((await detailOk(w.me, t.id))["test_spec_count"]).toBe(3);
+    expect((await detailOk(w.me, other.id))["test_spec_count"]).toBe(1);
+  });
+
+  it("K560-API-030 link_count は消していないつながり（関連・派生元の合計・向きは問わない・見えない相手も数える）。外したつながりと消した相手のつながりは数えない・相手の番号や題名は返さない", async () => {
+    const w = await world();
+    const hid = await hiddenGroup(w, "極秘の経理室", "KRX");
+    const a = await make(w, { title: "つながりを持つ" });
+    const b = await make(w, { title: "関連の相手" });
+    const c = await make(w, { title: "派生元を持つ側" });
+    const gone = await make(w, { title: "消した相手" });
+    const removed = await make(w, { title: "外した相手" });
+    const hidden = await make({ ...w, me: hid.member }, { title: "見えない相手", scope: hid.id, assignee: hid.member });
+    const link = (from: string, to: string, kind: string, deletedAt: string | null = null) =>
+      f.admin.query(
+        "insert into ticket_links (tenant_id, from_ticket_id, to_ticket_id, kind, deleted_at) values ($1, $2, $3, $4, $5)",
+        [w.tenantId, from, to, kind, deletedAt],
+      );
+    await link(a.id, b.id, "related");
+    await link(c.id, a.id, "derived_from");
+    await link(a.id, gone.id, "related");
+    await link(a.id, removed.id, "related", new Date().toISOString());
+    await link(a.id, hidden.id, "related");
+    await setCols(gone.id, { deleted_at: new Date().toISOString() });
+    const r = await detail(w.me, a.id);
+    const text = await r.clone().text();
+    expect(((await asJson(r)).data as Row)["link_count"]).toBe(3);
+    expect(text).not.toContain(hidden.number);
+    expect(text).not.toContain("見えない相手");
+    expect((await detailOk(w.me, b.id))["link_count"]).toBe(1);
+    expect((await detailOk(w.me, c.id))["link_count"]).toBe(1);
   });
 });
 

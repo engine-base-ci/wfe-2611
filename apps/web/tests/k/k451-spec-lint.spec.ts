@@ -15,6 +15,7 @@ import {
   choose,
   conflict,
   dialogOf,
+  FORBIDDEN_TEXT,
   expectSameAsMock,
   failed,
   invalid,
@@ -120,11 +121,16 @@ test("K451-UI-003 結果（全部足りている）：口が missing・warnings 
   await expect(d.getByRole("button", { name: "直す", exact: true })).toHaveCount(0);
 });
 
-test("K451-UI-004 入力：口の 6 つの code を 4 つの見出しに分ける。no_specs・required_missing・required_off は「必須の確認が無い」、empty_title は「空の項目」、no_judge_type は「判定の型が無い」、duplicate_title は「同じ題名」。文は口の message のまま。口の順（missing → warnings）を並べ替えず、見つかった見出しは「今ので足りている」から外れる", async ({
+test("K451-UI-004 入力：口の code を 4 つの見出しに分ける（実在する組：required_missing 2 件・required_off・empty_title・no_judge_type・duplicate_title。同じ見出しが 3 行並んでも行が重ならない）。no_specs（項目が 1 つも無いとき missing はこれだけ・K451-UI-006）・required_missing・required_off は「必須の確認が無い」、empty_title は「空の項目」、no_judge_type は「判定の型が無い」、duplicate_title は「同じ題名」。文は口の message のまま。口の順（missing → warnings）を並べ替えず、見つかった見出しは「今ので足りている」から外れる", async ({
   page,
 }) => {
   const all: LintItem[] = [
-    { code: "no_specs", message: "ON のテスト仕様が 1 つもありません", spec_ids: [], title: null },
+    {
+      code: "required_missing",
+      message: "種別が必須とする確認「金額が合っている」がありません",
+      spec_ids: [],
+      title: "金額が合っている",
+    },
     {
       code: "required_missing",
       message: "種別が必須とする確認「振込先が正しい」がありません",
@@ -149,7 +155,7 @@ test("K451-UI-004 入力：口の 6 つの code を 4 つの見出しに分け�
   await expect(d.getByText("今ので足りている 0", { exact: true })).toBeVisible();
   const items = list(d, "足りないかも").getByRole("listitem");
   const want: [string, string][] = [
-    ["必須の確認が無い", "ON のテスト仕様が 1 つもありません"],
+    ["必須の確認が無い", "種別が必須とする確認「金額が合っている」がありません"],
     ["必須の確認が無い", "種別が必須とする確認「振込先が正しい」がありません"],
     ["空の項目", EMPTY.message],
     ["判定の型が無い", NOJUDGE.message],
@@ -192,7 +198,7 @@ test("K451-UI-005 入口：見つかった行の「直す」。点検の小窓�
   expect(s.reads).toBe(reads);
 });
 
-test("K451-UI-006 入口：「必須の確認が無い」の「足す」。口 0 回で、小窓の下の「自分で項目を足す」の確認することに、口の title（振込先が正しい）が入り、そこに焦点が移る。no_specs（title なし）の「足す」は確認することが空のまま焦点だけ移る。点検の小窓は開いたまま", async ({
+test("K451-UI-006 入口：「必須の確認が無い」の「足す」。口 0 回で、小窓の下の「自分で項目を足す」の確認することに、口の title（required_missing 2 件のどちらでも、その行の題名）が入り、そこに焦点が移る。no_specs（項目が 1 つも無いとき・title なし）の「足す」は確認することが空のまま焦点だけ移る。点検の小窓は開いたまま", async ({
   page,
 }) => {
   const miss: LintItem = {
@@ -201,16 +207,26 @@ test("K451-UI-006 入口：「必須の確認が無い」の「足す」。口 0
     spec_ids: [],
     title: "振込先が正しい",
   };
+  const miss2: LintItem = {
+    code: "required_missing",
+    message: "種別が必須とする確認「金額が合っている」がありません",
+    spec_ids: [],
+    title: "金額が合っている",
+  };
   const none: LintItem = { code: "no_specs", message: "ON のテスト仕様が 1 つもありません", spec_ids: [], title: null };
-  const { s } = await openSpecs(page, { specs: GAP, lintAnswer: { missing: [none, miss], warnings: [] } });
-  const d = await openLint(page);
+  const { s } = await openSpecs(page, { specs: GAP, lintAnswer: { missing: [miss2, miss], warnings: [] } });
+  let d = await openLint(page);
   const items = list(d, "足りないかも").getByRole("listitem");
   await expect(items.nth(1).getByRole("button", { name: "足す", exact: true })).toBeVisible();
   await items.nth(1).getByRole("button", { name: "足す", exact: true }).click();
   await expect(d.getByLabel("確認すること", { exact: true })).toHaveValue("振込先が正しい");
   await expect(d.getByLabel("確認すること", { exact: true })).toBeFocused();
-  await d.getByLabel("確認すること", { exact: true }).fill("");
   await items.nth(0).getByRole("button", { name: "足す", exact: true }).click();
+  await expect(d.getByLabel("確認すること", { exact: true })).toHaveValue("金額が合っている");
+  await d.getByRole("button", { name: "やめる", exact: true }).click();
+  s.lintAnswer = { missing: [none], warnings: [] };
+  d = await openLint(page);
+  await list(d, "足りないかも").getByRole("button", { name: "足す", exact: true }).click();
   await expect(d.getByLabel("確認すること", { exact: true })).toHaveValue("");
   await expect(d.getByLabel("確認すること", { exact: true })).toBeFocused();
   await expect(d).toBeVisible();
@@ -323,7 +339,7 @@ test("K451-UI-011 入口：「AI でも点検する」は押せない形（aria-
   expect(s.lints.length, "点検の口は開いた 1 回だけ").toBe(1);
 });
 
-test("K451-UI-012 失敗：点検の口が 503 → 小窓の中に role=alert で口の文（E-PAGE-003）と「もう一度点検」。自分で項目を足す欄は使える。口を直して「もう一度点検」を押すと口の 2 回目で結果が出る", async ({
+test("K451-UI-012 失敗：点検の口が 503 → 小窓の中に role=alert で口の文（E-PAGE-003）と「もう一度点検」。口が 403（入口の FORBIDDEN・message 無し・権限を外された直後）→ 既定の文（「この操作をする権限がありません。権限が変わったかもしれません。画面を読み直してください」）。口が 404（NOT_FOUND・message 無し）→ E-PAGE-001 の文。自分で項目を足す欄は使える。口を直して「もう一度点検」を押すと口の次の回で結果が出る", async ({
   page,
 }) => {
   const { s } = await openSpecs(page, { specs: GAP, lintAnswer: FOUND3 });
@@ -332,11 +348,17 @@ test("K451-UI-012 失敗：点検の口が 503 → 小窓の中に role=alert �
   const d = dialogOf(page, "抜けを点検する");
   await expect(d.getByRole("alert")).toContainText(msg("E-PAGE-003"));
   await expect(d.getByLabel("確認すること", { exact: true })).toBeEnabled();
+  s.lintStatus = 403;
+  await d.getByRole("button", { name: "もう一度点検", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText(FORBIDDEN_TEXT);
+  s.lintStatus = 404;
+  await d.getByRole("button", { name: "もう一度点検", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText(msg("E-PAGE-001"));
   s.lintStatus = 201;
   await d.getByRole("button", { name: "もう一度点検", exact: true }).click();
   await expect(d.getByText("足りないかも 3", { exact: true })).toBeVisible();
   await expect(d.getByRole("alert")).toHaveCount(0);
-  expect(s.lints.length).toBe(2);
+  expect(s.lints.length).toBe(4);
 });
 
 test("K451-UI-013 入口：点検を待つ間。答えを止めている間は小窓に role=status「点検しています」（aria-busy）が出て、結果の札と一覧は出ない。答えが来ると消えて結果が出る", async ({

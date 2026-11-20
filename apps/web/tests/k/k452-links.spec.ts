@@ -1,7 +1,8 @@
 // K-452「詳細の子チケット・つながり（子の一覧・つながりの一覧・外す確かめ・つながりを足す小窓・「子チケットを作る」から作る面へ）を契約の口につなぐ」の試験
 //   （実 Chrome・口は網の手前で差し替え：前からの土台 mockApi の上に tests/k/links-mock.ts・実装より先に積む）。
 //   口の形は口の葉 K-441 の md（listTicketLinks・createTicketLink・deleteTicketLink・断り E-LNK-001〜003）と同じ。
-//   子の一覧は listTicketLinks の答えの meta.children（K-452 の md の「子の一覧の読み口」）。候補は前からの一覧の口 listTickets（view=all・q）で探す。
+//   子の一覧は listTicketLinks の答えの meta.children（K-441）。候補は前からの一覧の口 listTickets（view=all・q・グループは行の scope＝K-560）で探す。
+//   区画は閉じた形が既定（見出しの行に件数 子 N ・ つながり M と「開く」）。「開く」を押したときに口を 1 回読む（k237 の口の数 6 を保つ・K452-UI-026）。
 //   つながりは「関連」「派生元」の 2 つだけ（D-150.16・D-150.22）。画面は役の名前で出し分けず、口の答え（can_remove・visible・side）で出し分ける。
 //   見ること：足す・外すの結果は画面だけでなく、開き直して口を読み直した答えにも出る。固定の待ちは使わない（要素と口の数を待つ）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -9,7 +10,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { openTicket } from "../features/F5/approve-complete.harness";
 import {
   C1,
+  EG130,
   EG97,
+  FORBIDDEN_TEXT,
   KR31,
   OTHER,
   REL,
@@ -22,6 +25,7 @@ import {
   conflict,
   expectSameAsMock,
   failed,
+  forbidden,
   gone,
   hidden,
   link,
@@ -35,11 +39,14 @@ import {
   overflowX,
   reloadLinks,
   search,
+  twoLinks,
   unlinkBtn,
   variantLinks,
 } from "./links-mock";
 import { toastOf } from "./test-spec-mock";
 
+/** モック f4-links-collapsed の「つながり 3」（見える 2 つ＋関連 1 つ） */
+const twoLinksPlus = (): LinkApi[] => [...twoLinks(), link("related", KR31)];
 const cardCss = (page: Page) => page.locator(".k-detail-links");
 const heading3 = (page: Page, text: string) => card(page).getByRole("heading", { level: 3, name: text, exact: true });
 
@@ -181,14 +188,17 @@ test("K452-UI-009 失敗：外すのに口が 404（別の人が先に外して�
   await expect(heading3(page, "つながり 1")).toBeVisible();
 });
 
-test("K452-UI-010 失敗：外すのに口が 503 → 確かめの中の role=alert に E-PAGE-003 の文・確かめは閉じず・行は残る。押し直して 200 になると確かめが閉じ行が消える", async ({
+test("K452-UI-010 失敗：外すのに口が 403（入口の FORBIDDEN・message 無し・両端に書けなくなった直後）→ 確かめの中の role=alert に既定の文（「この操作をする権限がありません。権限が変わったかもしれません。画面を読み直してください」）。口が 503 → E-PAGE-003 の文。どちらも確かめは閉じず・行は残る。押し直して 200 になると確かめが閉じ行が消える", async ({
   page,
 }) => {
   const { l } = await openLinks(page);
   const ok = l.on.remove;
-  l.on.remove = () => failed();
+  l.on.remove = () => forbidden();
   await unlinkBtn(page, "EG-110").click();
   const c = page.getByRole("alertdialog");
+  await c.getByRole("button", { name: "外す", exact: true }).click();
+  await expect(c.getByRole("alert")).toContainText(FORBIDDEN_TEXT);
+  l.on.remove = () => failed();
   await c.getByRole("button", { name: "外す", exact: true }).click();
   await expect(c.getByRole("alert")).toContainText(msg("E-PAGE-003"));
   await expect(cardCss(page).getByText("EG-110", { exact: true })).toBeVisible();
@@ -196,7 +206,7 @@ test("K452-UI-010 失敗：外すのに口が 503 → 確かめの中の role=al
   await c.getByRole("button", { name: "外す", exact: true }).click();
   await expect(c).toHaveCount(0);
   await expect(linkRow(page, "EG-110")).toHaveCount(0);
-  expect(l.removes.length).toBe(2);
+  expect(l.removes.length).toBe(3);
 });
 
 test("K452-UI-011 入口：「つながりを足す」を押すと小窓「つながりを足す」（対象にこのチケットの番号と題名）。タブ「今あるチケットとつなぐ」「子チケットを作る」・つながりの種類（関連「つながりがあるだけ。順番は決めない」・派生元「このチケットは、選んだチケットから生まれた」・既定は関連）・探す欄「チケットを探す」（番号か題名で探す）・「やめる」「つなぐ」（候補を選ぶまで押せない）。開いても口は 0 回", async ({
@@ -220,7 +230,7 @@ test("K452-UI-011 入口：「つながりを足す」を押すと小窓「つ�
   expect(l.searches.length + l.adds.length).toBe(0);
 });
 
-test("K452-UI-012 入力：探す。打ち終わってから一覧の口 listTickets を view=all・q＝打った字で 1 回だけ呼び（打つたびには呼ばない）、候補に番号・題名・グループの名前（番号の頭から引く）・段の札。「保守契約」→ EG-097 セイコー様 保守契約の見積・営業・完了。全角「ＥＧ－０９７」でも同じ候補が出る", async ({
+test("K452-UI-012 入力：探す。打ち終わってから一覧の口 listTickets を view=all・q＝打った字で 1 回だけ呼び（打つたびには呼ばない）、候補に番号・題名・グループの名前（一覧の行の scope＝今のグループ・K-560）・段の札。「保守契約」→ EG-097 セイコー様 保守契約の見積・営業・完了。番号の頭は EG のまま経理へ移したチケット（EG-099）は経理と出る。全角「ＥＧ－０９７」でも同じ候補が出る", async ({
   page,
 }) => {
   const { l } = await openLinks(page);
@@ -235,6 +245,9 @@ test("K452-UI-012 入力：探す。打ち終わってから一覧の口 listTic
   await expect(c).toContainText("営業");
   await expect(c).toContainText("完了");
   expect(l.searches.length, "打つたびには呼ばない").toBe(1);
+  await search(d, "移した確認");
+  await expect(candidate(d, "EG-099")).toContainText("経理");
+  await expect(candidate(d, "EG-099")).not.toContainText("営業");
   await search(d, "ＥＧ－０９７");
   await expect(candidate(d, "EG-097")).toBeVisible();
   await expect(d.getByRole("list", { name: "候補" }).getByRole("button")).toHaveCount(1);
@@ -338,7 +351,7 @@ test("K452-UI-017 入力：派生元でつなぐ。種類を「派生元」に�
   expect(await order()).toEqual(["EG-110", "EG-097", "JD-150"]);
 });
 
-test("K452-UI-018 失敗：つなぐのに口が 409（E-LNK-001 同じチケットとはつなげられない・E-LNK-002 もうつながっている・E-LNK-003 派生元が輪になる）→ 小窓の上の role=alert に口の文。口が 404（相手が消えた・E-PAGE-001／入口が返す NOT_FOUND）→ どちらも候補の下に E-PAGE-001 の文（状態コード 404 で出し分ける）。口が 503 → alert に E-PAGE-003 の文。どれも選んだ候補と種類は残り小窓は開いたまま・「つなぐ」は押せる", async ({
+test("K452-UI-018 失敗：つなぐのに口が 409（E-LNK-001 同じチケットとはつなげられない・E-LNK-002 もうつながっている・E-LNK-003 派生元が輪になる）→ 小窓の上の role=alert に口の文。口が 404（相手が消えた・E-PAGE-001／入口が返す NOT_FOUND）→ どちらも候補の下に E-PAGE-001 の文（状態コード 404 で出し分ける）。口が 403（読むだけの人・FORBIDDEN・message 無し）→ 小窓の上の alert に既定の文。口が 503 → alert に E-PAGE-003 の文。どれも選んだ候補と種類は残り小窓は開いたまま・「つなぐ」は押せる", async ({
   page,
 }) => {
   const { l } = await openLinks(page);
@@ -356,10 +369,13 @@ test("K452-UI-018 失敗：つなぐのに口が 409（E-LNK-001 同じチケッ
   l.on.add = () => gone("NOT_FOUND");
   await d.getByRole("button", { name: "つなぐ", exact: true }).click();
   await expect(d.getByText(msg("E-PAGE-001"), { exact: true })).toBeVisible();
+  l.on.add = () => forbidden();
+  await d.getByRole("button", { name: "つなぐ", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText(FORBIDDEN_TEXT);
   l.on.add = () => failed();
   await d.getByRole("button", { name: "つなぐ", exact: true }).click();
   await expect(d.getByRole("alert")).toContainText(msg("E-PAGE-003"));
-  expect(l.adds.length).toBe(6);
+  expect(l.adds.length).toBe(7);
   await expect(candidate(d, "EG-097")).toHaveAttribute("aria-pressed", "true");
   await expect(d.getByRole("radio", { name: /^関連/ })).toBeChecked();
   await expect(d.getByRole("button", { name: "つなぐ", exact: true })).toBeEnabled();
@@ -453,7 +469,7 @@ test("K452-UI-022 入口：幅 375・768・1440 で、カードと、つなが�
   }
 });
 
-test("K452-UI-023 守り（速さ）：カードを画面に入れたとき、つながりの口は 1 回だけ（二重なし・見えたカードだけが読み、子の一覧も同じ答えで来るので別の口を呼ばない・K452-UI-026）。小窓を開く・外す確かめを開くだけでは口は 0 回。探す口は打ち終わりごとに 1 回", async ({
+test("K452-UI-023 守り（速さ）：「開く」を押したとき、つながりの口は 1 回だけ（二重なし・子の一覧も同じ答えで来るので別の口を呼ばない・K452-UI-026）。小窓を開く・外す確かめを開くだけでは口は 0 回。探す口は打ち終わりごとに 1 回", async ({
   page,
 }) => {
   const seen: string[] = [];
@@ -473,16 +489,21 @@ test("K452-UI-023 守り（速さ）：カードを画面に入れたとき、�
   expect(seen.length - before, "小窓を開いて閉じるだけで増えた口").toBe(0);
 });
 
-test("K452-UI-024 入力：モックとの突き合わせ（5 の状態 × 幅 375・768・1440）。f4-links・f4-links-variants（派生元・派生先・見えない派生先・関連の 4 つ）・f4-links-empty・f4-link-remove・f4-link-add を本番で同じ形にして、カード・行・小窓・候補の役の値（大きさ・色・字・字の中身）がモックと同じ（px は ±2。位置は比べない）。f4-link-add は「保守」で探して EG-097 を選んだ形（候補は 3 つ：JD-150 はもうつながっている）", async ({
+test("K452-UI-024 入力：モックとの突き合わせ（6 の状態 × 幅 375・768・1440）。f4-links・f4-links-collapsed（閉じた形・子 2 ・ つながり 3）・f4-links-variants（派生元・派生先・見えない派生先・関連の 4 つ）・f4-links-empty・f4-link-remove・f4-link-add を本番で同じ形にして、カード・行・小窓・候補の役の値（大きさ・色・字・字の中身）がモックと同じ（px は ±2。位置は比べない）。f4-link-add は「保守」で探して EG-097 を選んだ形（候補は 3 つ：JD-150 はもうつながっている）", async ({
   browser,
 }) => {
   test.setTimeout(360_000);
   const cases: {
     id: string;
-    setup: { links?: LinkApi[]; children?: TicketApi[] };
+    setup: { links?: LinkApi[]; children?: TicketApi[]; closed?: boolean };
     drive: (page: Page, l: LinksMock) => Promise<void>;
   }[] = [
     { id: "f4-links", setup: {}, drive: async () => undefined },
+    {
+      id: "f4-links-collapsed",
+      setup: { links: [...twoLinksPlus()], closed: true },
+      drive: async () => undefined,
+    },
     { id: "f4-links-variants", setup: { links: variantLinks() }, drive: async () => undefined },
     { id: "f4-links-empty", setup: { links: [], children: [] }, drive: async () => undefined },
     {
@@ -520,28 +541,45 @@ test("K452-UI-025 入口：子チケットの番号はリンクで、押すと�
   expect(l.adds.length + l.removes.length).toBe(0);
 });
 
-test("K452-UI-026 守り（速さ）：詳細を開いても、つながりの口は呼ばない。カードが画面の外にあるあいだは枠と見出しだけ（「読み込み中」の字も、子・つながりの一覧も、空の文も、押せる物も出ない・D-144.8）。カードを画面に入れると口を 1 回読んで一覧が出る。画面の外へ出して戻しても読み直さない（口 6 の数え方で、開いたときの口につながりは入らない）", async ({
+test("K452-UI-026 守り（速さ）：閉じた形が既定。詳細を開いても、つながりの口は呼ばない。見出しの行に件数（getTicket の child_count・link_count＝「子 2 ・ つながり 2」）と「開く」（aria-expanded=false）だけが出て、子・つながりの一覧・空の文・「子を足す」「つながりを足す」は出ない。「開く」を押したとき口を 1 回読んで一覧が出る（口 6 の数え方で、開いたときの口につながりは入らない）", async ({
   page,
 }) => {
   const seen: string[] = [];
   page.on("request", (r) => {
     if (/\/api\//.test(r.url()) && r.method() !== "OPTIONS") seen.push(`${r.method()} ${new URL(r.url()).pathname}`);
   });
-  const { l } = await openLinks(page, { long: true, stay: true });
+  const { l } = await openLinks(page, { closed: true });
   await expect.poll(() => seen.some((x) => x === `GET /api/v1/tickets/${TICKET}`)).toBe(true);
-  const inView = await card(page).evaluate((e) => e.getBoundingClientRect().top < window.innerHeight);
-  expect(inView, "カードが最初の画面の外にある").toBe(false);
   await expect(card(page).getByRole("heading", { level: 2, name: "子チケット・つながり", exact: true })).toBeVisible();
-  await expect(page.locator(".k-f4-links-idle")).toHaveCount(1);
+  await expect(card(page)).toContainText("子 2 ・ つながり 2");
+  const open = card(page).getByRole("button", { name: "開く", exact: true });
+  await expect(open).toHaveAttribute("aria-expanded", "false");
+  await expect(card(page).getByRole("button")).toHaveCount(1);
   await expect(card(page).getByRole("listitem")).toHaveCount(0);
-  await expect(card(page).getByRole("button")).toHaveCount(0);
-  expect(l.reads, "画面の外では読まない").toBe(0);
+  expect(l.reads, "閉じたままは読まない").toBe(0);
   expect(seen.filter((x) => x.endsWith("/links")).length, "つながりの口").toBe(0);
-  await card(page).scrollIntoViewIfNeeded();
+  await open.click();
   await expect.poll(() => l.reads).toBe(1);
   await expect(heading3(page, "つながり 2")).toBeVisible();
-  await expect(page.locator(".k-f4-links-idle")).toHaveCount(0);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await card(page).scrollIntoViewIfNeeded();
-  expect(l.reads, "見えるたびには読まない").toBe(1);
+  await expect(heading3(page, "子チケット 2")).toBeVisible();
+});
+
+test("K452-UI-027 入口：作る面で子を作って戻る。「子を足す」で作る面へ移り、子が 1 つ増えたあとブラウザの戻るで詳細に戻ると、閉じた形の件数は getTicket の読み直しで「子 3」になり、戻っただけではつながりの口を読まない。「開く」で口を読み直すと新しい子が出る（古い一覧を出さない）", async ({
+  page,
+}) => {
+  const { l } = await openLinks(page);
+  expect(l.reads).toBe(1);
+  await card(page).getByRole("button", { name: "子を足す", exact: true }).click();
+  await page.waitForURL(
+    (u) => u.pathname === "/tickets" && u.searchParams.get("new") === "1" && u.searchParams.get("parent") === TICKET,
+  );
+  l.children = [...l.children, EG130]; // 作る面で子ができた
+  await page.goBack();
+  await expect(card(page)).toBeVisible();
+  await expect(card(page)).toContainText("子 3");
+  expect(l.reads, "戻っただけでは読まない").toBe(1);
+  await card(page).getByRole("button", { name: "開く", exact: true }).click();
+  await expect.poll(() => l.reads).toBe(2);
+  await expect(heading3(page, "子チケット 3")).toBeVisible();
+  await expect(card(page).getByRole("listitem").filter({ hasText: "EG-130" })).toBeVisible();
 });

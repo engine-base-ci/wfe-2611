@@ -22,6 +22,7 @@ import {
   routeParents,
   setupDetail,
   type DetailOptions,
+  type ListState,
 } from "./parent-mock";
 
 test.use({ timezoneId: "Asia/Tokyo" });
@@ -59,7 +60,7 @@ const panelRow = (p: Page) =>
     .locator('aside[aria-label="チケットのパネル"] .k-detail-field')
     .filter({ has: p.locator("dt", { hasText: /^親$/ }) });
 
-async function createWith(page: Page, body: Record<string, unknown> = {}, width = 1440) {
+async function createWith(page: Page, body: Record<string, unknown> = {}, width = 1440, prep?: (l: ListState) => void) {
   await page.clock.setFixedTime(NOW);
   const m = await mockCreate(page, {
     drafts: [
@@ -71,6 +72,7 @@ async function createWith(page: Page, body: Record<string, unknown> = {}, width 
     ],
   });
   const l = await routeParents(page);
+  prep?.(l);
   await openCreate(page, width);
   await loaded(page);
   return { m, l };
@@ -527,6 +529,82 @@ test("K443-UI-025 入力：詳細の小窓も幅 1440・768・375 で横溢れ 0
     expect(d.y + d.height, `幅 ${w} の足のボタン`).toBeLessThanOrEqual(vh);
     expect(await overflowX(page), `幅 ${w} の横溢れ`).toBe(0);
   }
+});
+
+test("K443-UI-027 入口：見えない親（getTicket の parent が番号だけ・visible false）の詳細では、札は番号だけ「親：EG-124」（題名の字も null も出ない）で、「親を外す」と札を押して変えるが使える（変えるは新しい親を 1 回・外すは null を 1 回）", async ({
+  page,
+}) => {
+  const a = await detailWith(page, { parent: R124, hidden: true });
+  const chipBtn = panelRow(page).getByRole("button", { name: "親：EG-124", exact: true });
+  await expect(chipBtn).toBeVisible();
+  await expect(panelRow(page).locator(".k-f4-par-chip")).not.toContainText("【親】");
+  await expect(panelRow(page).locator(".k-f4-par-chip")).not.toContainText("null");
+  await expect(panelRow(page).getByRole("button", { name: "親を外す", exact: true })).toBeEnabled();
+  await chipBtn.click();
+  await expect(dlg(page)).toBeVisible();
+  await search(page).fill("保守");
+  await pick(page, /JD-150/).click();
+  await decide(page).click();
+  await expect(dlg(page)).toHaveCount(0);
+  expect(a.p.patches).toHaveLength(1);
+  expect(a.p.patches[0]!.body).toEqual({ parent_ticket_id: J150.id });
+  await expect(panelRow(page).locator(".k-f4-par-chip")).toContainText("親：JD-150 京蟻 保守運用（年間）");
+  await panelRow(page).getByRole("button", { name: "親を外す", exact: true }).click();
+  await expect.poll(() => a.p.patches.length).toBe(2);
+  expect(a.p.patches[1]!.body).toEqual({ parent_ticket_id: null });
+});
+
+test("K443-UI-028 失敗：詳細の「親を外す」は小窓を開かないので、口が断ったときは小さな知らせ（5 秒で消える）で出す。500 はページ共通の「読み込めませんでした。」・403 は権限の文の 1 文目・404（E-PAGE-001）は正本の文。札は残り、親は変わらない", async ({
+  page,
+}) => {
+  const a = await detailWith(page, { parent: R124 });
+  const out = panelRow(page).getByRole("button", { name: "親を外す", exact: true });
+  a.p.on.patch = () => SERVER_ERROR;
+  await out.click();
+  await expect(page.getByText(firstOf("E-PAGE-007"), { exact: true })).toBeVisible();
+  await expect(panelRow(page).locator(".k-f4-par-chip")).toContainText(CHIP);
+  a.p.on.patch = () => ({ status: 403, body: { error: "forbidden", code: "FORBIDDEN" } });
+  await out.click();
+  await expect(page.getByText(firstOf("E-PAGE-002"), { exact: true })).toBeVisible();
+  a.p.on.patch = () => errReply(404, "E-PAGE-001", "parent_ticket_id");
+  await out.click();
+  await expect(page.getByText(msgOf("E-PAGE-001"), { exact: true })).toBeVisible();
+  await expect(panelRow(page).locator(".k-f4-par-chip")).toContainText(CHIP);
+  expect(a.p.patches).toHaveLength(3);
+  expect(a.p.ticketReads).toBe(1);
+});
+
+test("K443-UI-029 操作の揺れ：答えを止めた間に「親を外す」を押し直しても口へは 1 回だけ届き（押せない形になる）、答えると札が消えて「親チケットを決める」が戻る", async ({
+  page,
+}) => {
+  const a = await detailWith(page, { parent: R124 });
+  const out = panelRow(page).getByRole("button", { name: "親を外す", exact: true });
+  const release = a.p.hold();
+  await out.click();
+  await expect.poll(() => a.p.patches.length).toBe(1);
+  await expect(out).toBeDisabled();
+  await out.click({ force: true });
+  expect(a.p.patches).toHaveLength(1);
+  release();
+  await expect(panelRow(page).getByRole("button", { name: ENTRY, exact: true })).toBeVisible();
+  expect(a.p.patches).toHaveLength(1);
+  expect(a.p.patches[0]!.body).toEqual({ parent_ticket_id: null });
+});
+
+test("K443-UI-030 失敗：下書きから戻した親が読めない（親が消えた・見えない・口が落ちた）と、札は「親を読み込めませんでした」で「親を外す」が使える。外すと「親チケットを決める」が戻り、作ると親は届かない", async ({
+  page,
+}) => {
+  const { m } = await createWith(page, { parent_ticket_id: J150.id }, 1440, (l) => {
+    l.readStatus = 404;
+  });
+  await expect(chip(page)).toHaveText("親を読み込めませんでした");
+  await chip(page).getByRole("button", { name: "親を外す", exact: true }).click();
+  await expect(chip(page)).toHaveCount(0);
+  await expect(entryBtn(page)).toBeVisible();
+  await makeBtn(page).click();
+  await expect.poll(() => m.creates.length).toBe(1);
+  expect(m.creates[0]!["parent_ticket_id"] ?? null).toBeNull();
+  await settledDetail(page);
 });
 
 // ================================================================ モックとの突き合わせ（共通の道具 matchMock・base は /dev/mock/f4）

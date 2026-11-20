@@ -2,7 +2,6 @@
  "data_links": [
   {
    "paths": [
-    "apps/web/features/F4/use-when-visible.ts",
     "apps/web/features/F4/links/links-block.tsx",
     "apps/web/features/F4/links/use-links.ts",
     "apps/web/features/F4/links/link-search.ts",

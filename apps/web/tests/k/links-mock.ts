@@ -21,9 +21,9 @@ import {
   type Reply,
 } from "../features/F5/approve-complete.harness";
 import { matchMock, type MatchOptions } from "./stage2-match";
-import { conflict, failed, longDoc, matchTicket, msg } from "./test-spec-mock";
+import { FORBIDDEN_TEXT, conflict, failed, forbidden, matchTicket, msg } from "./test-spec-mock";
 
-export { conflict, failed, msg, TICKET };
+export { FORBIDDEN_TEXT, conflict, failed, forbidden, msg, TICKET };
 export const WIDTHS = [375, 768, 1440] as const;
 const T0 = "2026-11-20T01:00:00Z";
 
@@ -47,6 +47,8 @@ export interface TicketApi {
   number: string;
   title: string;
   stage: StageApi;
+  /** 今のグループ（K-560 が一覧の行に足す scope）。無ければ番号の頭から引く（移していないチケット） */
+  scope?: { id: string; name: string };
 }
 const t = (n: number, number: string, title: string, stage: StageApi): TicketApi => ({
   id: `6c000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -61,12 +63,20 @@ export const SRC = t(3, "EG-110", "山田様からの問い合わせを受ける
 export const REL = t(4, "JD-150", "京蟻 保守運用（年間）", DOING);
 export const EG97 = t(5, "EG-097", "セイコー様 保守契約の見積", DONE);
 export const KR31 = t(6, "KR-031", "入金の照合（11月分）", TODO);
+/** 番号の頭は営業（EG）のまま、今のグループは経理に移したチケット（候補のグループ名は番号でなく scope を使う） */
+export const MOVED: TicketApi = {
+  id: "6c000000-0000-4000-8000-0000000000a1",
+  number: "EG-099",
+  title: "移した確認の件",
+  stage: TODO,
+  scope: { id: "sc-kr", name: "経理" },
+};
 export const OTHER = t(7, "EG-140", "この件から生まれた確認", TODO);
 /** モック f4-links-variants の派生先（このチケットから生まれた物） */
 export const EG130 = t(9, "EG-130", "回答の控えを台帳に残す", TODO);
 /** いま開いている詳細のチケット自身（土台 mockApi の getTicket と同じ id・番号・題名）。足す小窓の候補に出てはいけない */
 export const SELF: TicketApi = { id: TICKET, number: "EG-133", title: "11 月分の請求書を送る", stage: DOING };
-export const CATALOG: TicketApi[] = [C1, C2, SRC, REL, EG97, KR31, OTHER, EG130, SELF];
+export const CATALOG: TicketApi[] = [C1, C2, SRC, REL, EG97, KR31, OTHER, EG130, MOVED, SELF];
 
 export interface LinkApi {
   id: string;
@@ -100,7 +110,7 @@ export function link(kind: LinkApi["kind"], other: TicketApi, o: Partial<LinkApi
       number: other.number,
       title: other.title,
       stage: other.stage,
-      scope: scopeOf(other.number),
+      scope: other.scope ?? scopeOf(other.number),
       visible: true,
     },
     can_remove: true,
@@ -162,6 +172,7 @@ const row = (x: TicketApi) => ({
   id: x.id,
   number: x.number,
   title: x.title,
+  scope: x.scope ?? scopeOf(x.number),
   kind: { id: "k1", name: "タスク" },
   stage: x.stage,
   assignee: null,
@@ -173,9 +184,11 @@ const row = (x: TicketApi) => ({
   depth: 1,
 });
 
+/** host（土台 mockApi の Mock）を渡すと、詳細 getTicket の答えに閉じた形の件数（link_count・child_count・K-560）を足して返す */
 export async function mockLinks(
   page: Page,
   o: Partial<Pick<LinksMock, "links" | "children" | "readStatus">> = {},
+  host?: Mock,
 ): Promise<LinksMock> {
   const m: LinksMock = {
     links: o.links ?? twoLinks(),
@@ -233,7 +246,19 @@ export async function mockLinks(
     const p = u.pathname;
     const method = req.method();
     let reply: Reply | null = null;
-    if (p === `/api/v1/tickets/${TICKET}/links` && method === "GET") {
+    if (host && p === `/api/v1/tickets/${TICKET}` && method === "GET") {
+      const r = await host.on.ticket(req);
+      const b = r.body as { data?: Record<string, unknown> };
+      reply = b.data
+        ? {
+            status: r.status,
+            body: {
+              ...b,
+              data: { ...b.data, test_spec_count: 0, link_count: m.links.length, child_count: m.children.length },
+            },
+          }
+        : r;
+    } else if (p === `/api/v1/tickets/${TICKET}/links` && method === "GET") {
       m.reads++;
       reply = await m.on.list(req);
     } else if (p === `/api/v1/tickets/${TICKET}/links` && method === "POST") {
@@ -288,32 +313,36 @@ export interface OpenOptions {
   children?: TicketApi[];
   readStatus?: number;
   band?: Band;
-  /** 本文を長くして、カードを最初の画面の外に押し出す（K452-UI-026） */
-  long?: boolean;
-  /** 開いたあとカードを画面に入れない（既定は入れる：読む口はカードが見えたとき 1 回） */
-  stay?: boolean;
+  /** 閉じた形のまま止める（既定は「開く」を押して読ませる：読む口は「開く」を押したとき 1 回） */
+  closed?: boolean;
 }
-/** カードを画面に入れる（見えたとき 1 回読む） */
-export const reveal = (page: Page): Promise<void> => card(page).scrollIntoViewIfNeeded();
-/** 開き直す。カードが出て、画面に入れる（読み直しの口が呼ばれる） */
+/** 閉じた形の「開く」を押して、カードが開く（読む口が呼ばれる）のを待つ */
+export async function openCard(page: Page): Promise<void> {
+  await card(page).getByRole("button", { name: "開く", exact: true }).click();
+  await expect(page.locator(".k-f4-links-body")).toBeVisible();
+}
+/** 開き直す。カードは閉じた形で出るので、「開く」を押す（読み直しの口が呼ばれる） */
 export async function reloadLinks(page: Page): Promise<void> {
   await page.reload();
   await expect(card(page)).toBeVisible();
-  await reveal(page);
+  await openCard(page);
 }
-/** 詳細を、つながりの口を差し替えて開く。カードの見出しが出るのを待つ（既定ではカードを画面に入れて読ませる） */
+/** 詳細を、つながりの口を差し替えて開く。カードは閉じた形で出る。既定では「開く」を押して読ませる */
 export async function openLinks(page: Page, o: OpenOptions = {}): Promise<{ m: Mock; l: LinksMock }> {
   const m = await mockApi(page, o.band ?? { stage: "doing" });
-  const l = await mockLinks(page, {
-    ...(o.links ? { links: o.links } : {}),
-    ...(o.children ? { children: o.children } : {}),
-    ...(o.readStatus !== undefined ? { readStatus: o.readStatus } : {}),
-  });
-  if (o.long) longDoc(m, o.band);
+  const l = await mockLinks(
+    page,
+    {
+      ...(o.links ? { links: o.links } : {}),
+      ...(o.children ? { children: o.children } : {}),
+      ...(o.readStatus !== undefined ? { readStatus: o.readStatus } : {}),
+    },
+    m,
+  );
   await openTicket(page, o.width ?? 1440);
   await expect(card(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  if (!o.stay) await reveal(page);
+  if (!o.closed) await openCard(page);
   return { m, l };
 }
 /** 「つながりを足す」を押して小窓を開く */
@@ -344,6 +373,7 @@ const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
 /** 位置（x・y）は比べない：本番の詳細は前後に別の区画が並ぶ */
 export const LINK_PAIRS: FidelityPair[] = [
   pair("card", ".k-detail-links", BOX),
+  pair("count", ".k-f4-links-count", [...TXT, "texts"]),
   pair("head", ".k-detail-links-head h2", [...TXT, "texts"]),
   pair("head-btn", ".k-detail-links-head button", [...CTRL, "texts"]),
   pair("group", ".k-f4-links-group h3", [...TXT, "texts"]),
@@ -376,17 +406,22 @@ export async function expectSameAsMock(
     async (page) => {
       const m = await mockApi(page, { stage: "doing" });
       matchTicket(m);
-      const l = await mockLinks(page, {
-        ...(setup.links ? { links: setup.links } : {}),
-        ...(setup.children ? { children: setup.children } : {}),
-      });
+      const l = await mockLinks(
+        page,
+        {
+          ...(setup.links ? { links: setup.links } : {}),
+          ...(setup.children ? { children: setup.children } : {}),
+        },
+        m,
+      );
       await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
       const res = await page.goto(`/tickets/${TICKET}`);
       expect(res?.status(), `本番の詳細（${id}）`).toBe(200);
       await expect(card(page)).toBeVisible();
-      await reveal(page);
-      await expect.poll(() => l.reads).toBeGreaterThanOrEqual(1);
-      await expect(page.locator(".k-f4-links-idle")).toHaveCount(0);
+      if (!setup.closed) {
+        await openCard(page);
+        await expect.poll(() => l.reads).toBeGreaterThanOrEqual(1);
+      }
       await drive(page, l);
     },
     { base: "/dev/mock/f4", pairs: LINK_PAIRS, ...(opts.skip ? { skip: opts.skip } : {}), blur: true },

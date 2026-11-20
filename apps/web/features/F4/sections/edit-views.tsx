@@ -6,7 +6,7 @@
 //   先に別の人が直していたときは帯（Band）で知らせ、書いた分は消えないことと次の一手を小さな案内で添える。
 import { Check } from "lucide-react";
 import { useId, type ReactNode } from "react";
-import { Badge, Band, BandLine, Button, Prose } from "@/components/k";
+import { Badge, Band, Button, Prose } from "@/components/k";
 import "./edit.css";
 
 /** 区画の入力の形（文章・箇条書き・チェックリスト・表・日付）のうち、直す形。文章だけが今ここで直せる */
@@ -23,6 +23,8 @@ export interface EditSectionData {
   draft?: boolean;
   /** 先に別の人が直していた版の番号（あれば「先に直されました」を出す） */
   conflictVersion?: number;
+  /** 書けない区画（成果物・決定ログ・実行の記録など。口が書かせない鍵）。読むだけで、「書く」もつまみも出さない */
+  readonly?: boolean;
 }
 
 const OFF_NOTE: Record<Exclude<EditKind, "text">, string> = {
@@ -74,30 +76,63 @@ export function EditBar({
   );
 }
 
-/** 先に別の人が直していたときの帯と小さな案内（枠の上に置く）。「比べる」は版と差分へ */
-export function EditConflict({ version, onCompare }: { version: number; onCompare?: () => void }) {
+/** 先に別の人が直していたときの帯（決定 D-150.13：読み直してから、もう一度直す）。名前が分からないときは「ほかの人」 */
+export function EditConflict({
+  by,
+  onReload,
+  onCompare,
+}: {
+  /** 先に直した人の名前（「鈴木」。分からなければ付けない） */
+  by?: string;
+  onReload?: () => void;
+  onCompare?: () => void;
+}) {
   return (
     <div className="k-f4-edit-notice">
       <Band
         tone="wait"
         role="alert"
-        title="ほかの人が先にこのチケットを直しました"
-        sub={`先に直された内容は版 ${version} になっています。`}
+        title={`${by ? `${by}さん` : "ほかの人"}が先に直しました`}
+        sub="読み直してから、もう一度直してください。"
         acts={
-          <Button variant="outlined" size="sm" onClick={onCompare}>
-            比べる
+          <>
+            {onCompare ? (
+              <Button variant="outlined" size="sm" onClick={onCompare}>
+                比べる
+              </Button>
+            ) : null}
+            <Button variant="outlined" size="sm" onClick={onReload}>
+              読み直す
+            </Button>
+          </>
+        }
+      />
+    </div>
+  );
+}
+
+/** ログインが切れたときの赤い箱。入り直しても書いた内容は残らない（続きから書けるとは約束しない） */
+export function EditSessionLost({ onLogin }: { onLogin?: () => void }) {
+  return (
+    <div className="k-f4-edit-notice">
+      <Band
+        tone="danger"
+        role="alert"
+        title="ログインが切れました"
+        sub="入り直すと、いま書いている内容は消えます。必要なら、先に別の場所へ写してください。"
+        acts={
+          <Button variant="outlined" size="sm" onClick={onLogin}>
+            ログインし直す
           </Button>
         }
-      >
-        <BandLine>あなたが書いた分は、この画面に残っています。</BandLine>
-      </Band>
-      <p className="k-f4-edit-hint">比べてから、もう一度「書き終える」を押してください。</p>
+      />
     </div>
   );
 }
 
 /** 区画の見出しの右の印：先に直された／書きかけ／版 */
 function VersionMark({ s }: { s: EditSectionData }) {
+  if (s.readonly) return <span className="k-f4-edit-ver">{`版 ${s.version}・読むだけ`}</span>;
   if (s.conflictVersion !== undefined)
     return <Badge tone="danger">{`先に直されました（版 ${s.conflictVersion}）`}</Badge>;
   if (s.draft) return <Badge tone="warning">{`書きかけ（版 ${s.version} → ${s.version + 1}）`}</Badge>;
@@ -125,11 +160,13 @@ export function EditSection({
   return (
     <section className="k-f4-edit-sec" aria-labelledby={nameId} data-active={active || undefined}>
       <h2>
-        {grip}
+        {section.readonly ? null : grip}
         <span id={nameId}>{section.label}</span>
         <VersionMark s={section} />
       </h2>
-      {section.kind === "text" ? (
+      {section.readonly ? (
+        <Prose>{section.text}</Prose>
+      ) : section.kind === "text" ? (
         <textarea
           className="k-input k-f4-edit-area"
           name={`sections.${section.key}`}

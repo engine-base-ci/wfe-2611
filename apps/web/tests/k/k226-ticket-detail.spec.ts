@@ -23,6 +23,7 @@ import {
 import {
   DETAIL_INERT,
   DETAIL_LATER,
+  isMayAppear,
   DISABLED_OPACITY,
   DOC_TOOLS,
   LINE,
@@ -377,6 +378,9 @@ test("K226-UI-013 パネルのタブ：属性（今いる）・やり取り・�
 });
 
 /** パネルの区画の「項目名 → 値」 */
+/** 後ろの葉が値を入れる行（業務の型・親）は、値を見ない（K-431：どちらの形でも通る） */
+const omit = <T extends Record<string, string>>(o: T, ...keys: string[]) =>
+  Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 async function fieldsOf(page: Page, section: string) {
   return panel(page)
     .getByRole("region", { name: section })
@@ -398,35 +402,34 @@ test("K226-UI-014 担当：担当者は名前・承認する人は承認待ち�
   page,
 }) => {
   const m = await open(page, { stage: "awaiting_approval", approval: pending({ approver_name: "佐藤" }) });
-  expect(await fieldsOf(page, "担当")).toEqual({ 担当者: "高本", 業務の型: "", 承認する人: "佐藤" });
+  expect(omit(await fieldsOf(page, "担当"), "業務の型")).toEqual({ 担当者: "高本", 承認する人: "佐藤" });
   m.on.ticket = () => ({ status: 200, body: { data: detail({ stage: "doing" }) } });
   await page.reload();
-  expect(await fieldsOf(page, "担当")).toEqual({ 担当者: "高本", 業務の型: "", 承認する人: "" });
+  expect(omit(await fieldsOf(page, "担当"), "業務の型")).toEqual({ 担当者: "高本", 承認する人: "" });
 });
 
 test("K226-UI-015 日付と時間：開始日と期限は「MM/DD（曜）」・過ぎた期限は赤で「N 日過ぎ」と押せない「期限を変える」（▾）・予定と実績は空", async ({
   page,
 }) => {
-  const writes = countWrites(page);
   await open(page, { stage: "doing" }, { due_on: jst(-2) });
   const f = await fieldsOf(page, "日付と時間");
   expect(f).toEqual({ 開始日: mdw("2026-10-30"), 期限: `${mdw(jst(-2))}2 日過ぎ`, 予定: "", 実績: "" });
   const due = panel(page).getByRole("region", { name: "日付と時間" }).locator("dd").nth(1);
   expect(await cssOf(due, "color")).toBe(RED_TEXT);
-  await expectInert(page, due.getByRole("button", { name: "期限を変える" }), "期限を変える", writes);
+  // 「期限を変える」は K-444 が押せる形にする：在る（1 個）だけ見る（K-431 が 1 回だけ替えた）
+  await expect(due.getByRole("button", { name: "期限を変える" })).toHaveCount(1);
 });
 
 test("K226-UI-016 分類：グループは名前と接頭辞「営業（EG）」・優先度は中（high は高）・分類・節目・取引先・親は空。グループの口が 500 ならグループだけ空", async ({
   page,
 }) => {
   const m = await open(page);
-  expect(await fieldsOf(page, "分類")).toEqual({
+  expect(omit(await fieldsOf(page, "分類"), "親")).toEqual({
     グループ: "営業（EG）",
     分類: "",
     節目: "",
     取引先: "",
     優先度: "中",
-    親: "",
   });
   // 優先度が high なら「高」
   m.on.ticket = () => ({ status: 200, body: { data: detail({ stage: "doing" }, { priority: "high" }) } });
@@ -593,7 +596,9 @@ test("K226-UI-025 操作要素の漏れ：詳細の本文と右のパネルの�
   );
   const leak = (await controlsOf(page, ".k-detail"))
     .map((c) => `${c.role}|${c.name}`)
-    .filter((k) => !inBands.has(k) && !have.has(k));
+    .filter((k) => !inBands.has(k) && !have.has(k))
+    // 後ろの葉が足す操作要素（本文を書く・並べ替える・消す・親・テスト仕様など）は漏れと数えない（DETAIL_MAY_APPEAR・K-431）
+    .filter((k) => !isMayAppear(k.slice(k.indexOf("|") + 1)));
   expect(leak).toEqual([]);
 });
 

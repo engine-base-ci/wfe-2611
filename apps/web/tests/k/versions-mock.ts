@@ -103,6 +103,10 @@ export interface VersionsMock {
   rows: VerRow[];
   kind: KindLite[];
   withKindSections: boolean;
+  /** 1 ページに返す件数の上限（無ければ要求の limit のまま）。下絵の「長い一覧」の見た目を作るのに使う */
+  cap: number | null;
+  /** true なら続きのページの先頭が 1 つ前のページの最後と重なる（読む間に新しい版が足された形・K-433 の申し送り） */
+  overlap: boolean;
   /** 一覧の口に飛んだ要求の query */
   lists: URLSearchParams[];
   restores: RestoreCall[];
@@ -142,14 +146,15 @@ function answer(m: VersionsMock, band: Band) {
 
 function listReply(m: VersionsMock, q: URLSearchParams): Reply {
   const only = q.get("section_key");
-  const limit = Math.min(200, Number(q.get("limit") ?? 50) || 50);
+  const limit = Math.min(200, Number(q.get("limit") ?? 50) || 50, m.cap ?? 200);
   const offset = Number(q.get("cursor") ?? 0) || 0;
   if (only && !keys(m).includes(only)) return notFound();
   const sorted = m.rows
     .filter((r) => !only || r.key === only)
     .sort((a, b) => b.at.localeCompare(a.at) || (POS[a.key] ?? 99) - (POS[b.key] ?? 99) || b.version - a.version);
-  const page = sorted.slice(offset, offset + limit);
-  const next = offset + limit < sorted.length ? String(offset + limit) : null;
+  const start = m.overlap && offset > 0 ? offset - 1 : offset;
+  const page = sorted.slice(start, start + limit);
+  const next = start + limit < sorted.length ? String(start + limit) : null;
   return {
     status: 200,
     body: {
@@ -206,6 +211,8 @@ export async function mockVersions(
     rows: o.rows ?? DEFAULT_ROWS(),
     kind: o.kind ?? KIND,
     withKindSections: o.withKindSections ?? true,
+    cap: null,
+    overlap: false,
     lists: [],
     restores: [],
     ticketReads: 0,

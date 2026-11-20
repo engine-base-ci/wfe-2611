@@ -47,9 +47,16 @@ export function VersionList({
   versions,
   currentNumber,
   selected,
+  hasMore = false,
+  moreBusy = false,
   onSelect,
+  onMore,
 }: {
   versions: readonly VersionItem[];
+  /** 一覧の外にまだ前の版がある（口が返す上限の外）。「前の版をもっと見る」を出す */
+  hasMore?: boolean;
+  moreBusy?: boolean;
+  onMore?: (() => void) | undefined;
   /** いまの版の番号（「（いま）」の印） */
   currentNumber: number;
   /** 見ている版の番号 */
@@ -80,6 +87,11 @@ export function VersionList({
           </li>
         ))}
       </ul>
+      {hasMore ? (
+        <Button variant="outlined" size="sm" loading={moreBusy} onClick={onMore}>
+          前の版をもっと見る
+        </Button>
+      ) : null}
       <p className="k-f4-ver-note">本文を保存するたびに版が増える。書いている途中の自動保存は版にしない</p>
     </aside>
   );
@@ -101,7 +113,9 @@ function VersionPick({
       label={<span className="sr-only">{label}</span>}
       name={label}
       value={String(value)}
-      options={versions.map((v) => ({ value: String(v.number), label: `版 ${v.number}` }))}
+      options={[...(versions.some((v) => v.number === value) ? [] : [value]), ...versions.map((v) => v.number)].map(
+        (n) => ({ value: String(n), label: `版 ${n}` }),
+      )}
       onValueChange={(v) => {
         if (v !== null) onChange?.(Number(v));
       }}
@@ -142,6 +156,10 @@ export interface VersionsBodyProps {
   staleChecks?: number;
   /** 「← チケットに戻る」の行き先 */
   backHref: string;
+  /** 一覧の外にまだ前の版がある（「前の版をもっと見る」を出す） */
+  hasMore?: boolean;
+  moreBusy?: boolean;
+  onMore?: () => void;
   onFrom?: (n: number) => void;
   onTo?: (n: number) => void;
   onMode?: (mode: DiffMode) => void;
@@ -156,7 +174,15 @@ export function VersionsBody(p: VersionsBodyProps) {
   const places = changedBlocks(p.blocks).length;
   return (
     <div className="k-f4-ver">
-      <VersionList versions={p.versions} currentNumber={p.currentNumber} selected={p.toNumber} onSelect={p.onTo} />
+      <VersionList
+        versions={p.versions}
+        currentNumber={p.currentNumber}
+        selected={p.toNumber}
+        hasMore={Boolean(p.hasMore)}
+        moreBusy={Boolean(p.moreBusy)}
+        onSelect={p.onTo}
+        onMore={p.onMore}
+      />
       <section className="k-f4-ver-main" aria-labelledby="k-f4-ver-title">
         <div className="k-f4-ver-bar">
           <a className="k-f4-ver-back" href={p.backHref}>
@@ -190,6 +216,11 @@ export function VersionsBody(p: VersionsBodyProps) {
             </>
           )}
         </div>
+        {p.hasMore && !p.versions.some((v) => v.number === p.fromNumber) ? (
+          <p className="k-f4-ver-hint" role="status">
+            {`比べる元の版 ${p.fromNumber} は、一覧の外にあります。「前の版をもっと見る」で一覧に出せます。`}
+          </p>
+        ) : null}
         {only ? (
           <p className="k-f4-ver-only" role="status">
             版は 1 つだけです。本文を書き終えるたびに、版が増えます。

@@ -144,12 +144,36 @@ export interface SpecSectionProps extends SpecActions {
   rows: readonly SpecRow[];
   /** 書けない人（口の答えの can_edit が false・完了したチケット）。道具の行と直す・消すを出さず、「使う」は押せない形 */
   readOnly?: boolean;
+  /** 閉じた形（詳細を開いたときは件数だけ出し、「開く」を押したときに読む）。見出しの行だけを出す */
+  collapsed?: boolean;
+  /** 閉じた形の件数（まだ読んでいないので rows ではなく口の件数を渡す） */
+  count?: number;
+  onOpen?: (() => void) | undefined;
   /** 表の代わりに箱の中へ出す物（読めない赤い箱と「もう一度読む」など）。あれば道具の行も出さない */
   notice?: ReactNode;
 }
 
 /** 詳細の本文のテスト仕様の区画（見出し・道具の行・表／空） */
-export function SpecSection({ rows, readOnly = false, notice, ...actions }: SpecSectionProps) {
+export function SpecSection({
+  rows,
+  readOnly = false,
+  notice,
+  collapsed = false,
+  count,
+  onOpen,
+  ...actions
+}: SpecSectionProps) {
+  if (collapsed) {
+    return (
+      <section className="k-f4-spec-fold" aria-labelledby="k-f4-spec-title">
+        <h2 id="k-f4-spec-title">テスト仕様</h2>
+        <span className="k-f4-spec-fold-count">{`${count ?? rows.length} 件`}</span>
+        <Button variant="outlined" size="sm" aria-expanded={false} onClick={onOpen}>
+          開く
+        </Button>
+      </section>
+    );
+  }
   const used = rows.filter((r) => r.on).length;
   const tools = !readOnly && !notice;
   return (

@@ -18,13 +18,18 @@ export interface AddOption {
   hint: string;
   /** もうその区画がある（自由欄はいくつでも足せるので付けない） */
   exists?: boolean;
+  /** ここでは足せない（口が書けない区画：成果物は実行が作り、決定ログは別の口が持つ）。押せない形で出す */
+  locked?: boolean;
 }
+
+/** 足せない区画の title */
+export const ADD_LOCKED_TITLE = "ここでは足せません";
 
 /** 足せる見出し（キャンバス Create・EdSection の字） */
 export const ADD_OPTIONS: readonly AddOption[] = [
   { key: "party", label: "相手", hint: "宛先・CC・先方の担当" },
-  { key: "artifact", label: "成果物", hint: "作ったもの（請求書・見積・メール など）" },
-  { key: "decision", label: "決定ログ", hint: "決まったこと" },
+  { key: "artifact", label: "成果物", hint: "作ったもの（請求書・見積・メール など）", locked: true },
+  { key: "decision", label: "決定ログ", hint: "決まったこと", locked: true },
   { key: "handover", label: "申し送り", hint: "完了にするときに書く" },
   { key: "free", label: "自由欄", hint: "名前を付けて、自由に書く" },
 ];
@@ -54,7 +59,7 @@ export function SectionGrip({
       aria-label={`${label}を並べ替える`}
       title="つかんで並べ替える（↑↓ キーでも動かせる）"
       aria-disabled={disabled || undefined}
-      tabIndex={disabled ? -1 : undefined}
+      tabIndex={disabled ? -1 : 0}
       onKeyDown={key}
     >
       <GripVertical size={16} aria-hidden="true" />
@@ -88,12 +93,15 @@ export function RemoveSectionButton({
 export function ArrangeSection({
   label,
   required = false,
+  writable = true,
   onMove,
   onRemove,
   children,
 }: {
   label: string;
   required?: boolean;
+  /** 書ける区画か。書けない区画（成果物・決定ログ・実行の記録など）は読むだけで、つまみも消すも出さない */
+  writable?: boolean;
   onMove?: (direction: -1 | 1) => void;
   onRemove?: () => void;
   children: ReactNode;
@@ -102,10 +110,10 @@ export function ArrangeSection({
   return (
     <section className="k-f4-add-sec" aria-labelledby={nameId}>
       <h2 className="k-f4-add-head">
-        <SectionGrip label={label} onMove={onMove} />
+        {writable ? <SectionGrip label={label} onMove={onMove} /> : null}
         <span id={nameId}>{label}</span>
         {required ? <Badge tone="neutral">必須</Badge> : null}
-        <RemoveSectionButton label={label} required={required} onRemove={onRemove} />
+        {writable ? <RemoveSectionButton label={label} required={required} onRemove={onRemove} /> : null}
       </h2>
       {children}
     </section>
@@ -128,7 +136,10 @@ export function AddSectionMenu({
   onPick?: (key: string) => void;
 }) {
   const full = count >= limit;
-  const names = options.map((o) => o.label).join("・");
+  const names = options
+    .filter((o) => !o.locked)
+    .map((o) => o.label)
+    .join("・");
   return (
     <div>
       <Menu defaultOpen={defaultOpen && !full}>
@@ -141,10 +152,10 @@ export function AddSectionMenu({
             <MenuItem
               key={o.key}
               className="k-f4-add-item"
-              disabled={Boolean(o.exists)}
-              onSelect={o.exists ? undefined : () => onPick?.(o.key)}
+              disabled={Boolean(o.exists) || Boolean(o.locked)}
+              onSelect={o.exists || o.locked ? undefined : () => onPick?.(o.key)}
             >
-              <span className="k-f4-add-main">
+              <span className="k-f4-add-main" {...(o.locked ? { title: ADD_LOCKED_TITLE } : {})}>
                 <span>{o.label}</span>
                 <small>{o.exists ? "もうあります" : o.hint}</small>
               </span>

@@ -200,26 +200,52 @@ export const css = (page: Page, sel: string, prop: string) =>
     .evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 export const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+/** 今日（日本時間）から days 日後の YYYY-MM-DD */
+export const jstDay = (days = 0): string =>
+  new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+
+/** 期限の欄が小窓のボタンか（K-444 の後）。日付の欄（textbox「期限」）なら false。どちらも出るまで待つ */
+export async function dueIsDialog(page: Page): Promise<boolean> {
+  const box = page.getByRole("textbox", { name: "期限", exact: true });
+  const button = page.getByRole("button", { name: "期限", exact: true });
+  await expect(box.or(button)).toBeVisible();
+  return (await box.count()) === 0;
+}
+
+/** 期限を入れる（K-431 が持つ・日付の欄でも小窓のボタンでも通る）。空（""）は何も入れない。
+ *  小窓では、月を送ってカレンダーの日（名前「12月1日（月）」）を押し、「〜にする」を押す。小窓は今日より前を選べないので、過去の日は投げる
+ *  （過去を試す行は dueIsDialog で分ける）。作る面の欄の形が替わっても、この道具だけを直す */
+export async function fillDue(page: Page, ymd: string): Promise<void> {
+  if (!(await dueIsDialog(page))) return page.getByRole("textbox", { name: "期限", exact: true }).fill(ymd);
+  if (ymd === "") return;
+  if (ymd < jstDay(0)) throw new Error(`期限の小窓は今日より前（${ymd}）を選べない`);
+  await page.getByRole("button", { name: "期限", exact: true }).click();
+  const dlg = page.getByRole("dialog", { name: "期限を決める", exact: true });
+  const [y, m, d] = ymd.split("-").map(Number) as [number, number, number];
+  for (let i = 0; i < 24 && (await dlg.getByText(`${y}年 ${m}月`, { exact: true }).count()) === 0; i += 1)
+    await dlg.getByRole("button", { name: "次の月", exact: true }).click();
+  const week = "日月火水木金土"[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  await dlg.getByRole("button", { name: `${m}月${d}日（${week}）`, exact: true }).click();
+  await dlg.getByRole("button", { name: /にする$/ }).click();
+  await expect(dlg).toHaveCount(0);
+}
+
+/** 区画に字を書く（K-431 が持つ）：文章の欄（textbox「<区画の名前>」）でも、チェックリスト・箇条書きの 1 件目の欄（list「<区画の名前>」の中の「1 件目」）でも通る */
+export async function fillSection(page: Page, name: string, text: string): Promise<void> {
+  const box = page.getByRole("textbox", { name, exact: true });
+  const first = page.getByRole("list", { name, exact: true }).getByRole("textbox", { name: "1 件目", exact: true });
+  await expect(box.or(first)).toBeVisible();
+  if (await box.count()) await box.fill(text);
+  else await first.fill(text);
+}
+
 /** 作る口に送れるところまで欄を埋める（担当者は高本・期限は 3 日後・必須の区画） */
 export async function fillRequired(page: Page, title = "請求書を送る") {
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者" }).click();
   await page.getByRole("option", { name: "高本", exact: true }).click();
-  // 期限：日付の欄（前の形）でも、押すと小窓が開くボタン（K-444 の後）でも入れられる。小窓なら「来週の月曜」を選んで「〜にする」
-  const dueBox = page.getByRole("textbox", { name: "期限", exact: true });
-  const dueButton = page.getByRole("button", { name: "期限", exact: true });
-  await expect(dueBox.or(dueButton)).toBeVisible();
-  if (await dueBox.count()) {
-    await dueBox.fill(new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10));
-  } else {
-    await dueButton.click();
-    const dlg = page.getByRole("dialog");
-    await dlg.getByRole("button", { name: /^来週の月曜/ }).click();
-    await dlg.getByRole("button", { name: /にする$/ }).click();
-    await expect(dlg).toHaveCount(0);
-  }
-  for (const n of ["目的", "完了の条件", "実施事項"])
-    await page.getByRole("textbox", { name: n, exact: true }).fill("書いた");
+  await fillDue(page, jstDay(3));
+  for (const n of ["目的", "完了の条件", "実施事項"]) await fillSection(page, n, "書いた");
 }
 export const gate = () => {
   let release!: () => void;

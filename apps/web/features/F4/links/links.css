@@ -1,6 +1,11 @@
 /* 子チケット・つながり（段 5・K-452・キャンバス TdLink）の部品。値は正本のトークン（--k-*）だけを読む。生の大きさ・色を書かない。
    外側のカードと頭の行は詳細のカード（.k-detail-links・.k-detail-links-head）のまま。ここは中の並びと小窓の中 */
 
+.k-detail-links-head .k-f4-links-count {
+  margin-left: auto;
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
 .k-f4-links-body {
   display: grid;
   gap: var(--k-s-md);

@@ -151,7 +151,13 @@ const detailOf = (r: Row) => ({
   stage: { name: r.stage },
   assignee: r.assignee,
 });
-const parentOf = (r: Row | null) => (r ? { id: r.id, number: r.number, title: r.title, due_on: r.due_on } : null);
+/** K-560 が足す getTicket の parent（6 つの鍵）。見えない親は番号だけ（id・title・due_on・stage は null・visible false） */
+const parentOf = (r: Row | null, hidden = false) =>
+  r
+    ? hidden
+      ? { id: null, number: r.number, title: null, due_on: null, stage: null, visible: false }
+      : { id: r.id, number: r.number, title: r.title, due_on: r.due_on, stage: r.stage, visible: true }
+    : null;
 
 export interface ListState {
   rows: Row[];
@@ -161,11 +167,13 @@ export interface ListState {
   status: number;
   /** 親の候補の 1 件を getTicket で読んだ回数（下書きから戻した親の札を引く） */
   reads: number;
+  /** 親の候補の 1 件の getTicket の答えの状態。null なら 200・404 なら入口の NOT_FOUND・500 なら落ちる（下書きの親が読めない） */
+  readStatus: number | null;
 }
 
 /** 親の候補の一覧の口と、候補 1 件の詳細の口を差し替える（作る面・詳細のどちらにも足せる） */
 export async function routeParents(page: Page, rows: Row[] = ROWS): Promise<ListState> {
-  const l: ListState = { rows, calls: [], status: 200, reads: 0 };
+  const l: ListState = { rows, calls: [], status: 200, reads: 0, readStatus: null };
   await page.route(API_RE, async (route: Route, req: Request) => {
     if (req.method() !== "GET") return route.fallback();
     const u = new URL(req.url());
@@ -181,7 +189,12 @@ export async function routeParents(page: Page, rows: Row[] = ROWS): Promise<List
       const one = l.rows.find((r) => u.pathname === `/api/v1/tickets/${r.id}`);
       if (one) {
         l.reads++;
-        reply = ok(detailOf(one));
+        reply =
+          l.readStatus === null
+            ? ok(detailOf(one))
+            : l.readStatus === 404
+              ? { status: 404, body: { error: "not_found", code: "NOT_FOUND" } }
+              : SERVER_ERROR;
       }
     }
     if (!reply) return route.fallback();
@@ -198,6 +211,8 @@ export interface DetailParent {
   ticketReads: number;
   /** いま親に決まっているもの（getTicket の parent） */
   parent: Row | null;
+  /** 見ている人に親が見えない（getTicket の parent は番号だけ・visible false・K-560） */
+  hidden: boolean;
   /** 書く口の答えを止めておく。返した関数を呼ぶと答える（時間で待たない・二度押しを見る） */
   hold: () => () => void;
   gate: Promise<void>;
@@ -207,6 +222,8 @@ export interface DetailParent {
 }
 export interface DetailOptions {
   parent?: Row | null;
+  /** 親が見えない人（番号だけ） */
+  hidden?: boolean;
   /** 見ているチケットの期限（既定 2026-11-27） */
   due_on?: string;
   rows?: Row[];
@@ -225,6 +242,7 @@ export async function setupDetail(
     patches: [],
     ticketReads: 0,
     parent: o.parent ?? null,
+    hidden: o.hidden ?? false,
     gate: Promise.resolve(),
     hold: () => {
       let open = () => {};
@@ -233,6 +251,7 @@ export async function setupDetail(
     },
     ok: (req) => {
       const b = req.postDataJSON() as { parent_ticket_id?: string | null };
+      p.hidden = false;
       p.parent = b.parent_ticket_id ? (l.rows.find((r) => r.id === b.parent_ticket_id) ?? null) : null;
       return ok({
         ticket: {
@@ -261,7 +280,7 @@ export async function setupDetail(
           parent_ticket_id: p.parent?.id ?? null,
         },
         // K-560 が足す getTicket の列（親の番号・題名・期限と、直接の子の数）
-        parent: parentOf(p.parent),
+        parent: parentOf(p.parent, p.hidden),
         child_count: 0,
       }),
     );

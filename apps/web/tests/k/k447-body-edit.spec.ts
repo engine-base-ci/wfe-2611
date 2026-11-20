@@ -1,5 +1,5 @@
 // K-447「画面：詳細の区画を書き直す（読む形の見出しの「書く」→ 区画ごとの紺の太線の枠・入力欄・自動保存の印・書きかけの印・書き終える・やめる・先に直されたとき 409 の帯と「比べる」・書いた中身は残る）」の画面の試験（実 Chrome・実装より先に積む）。
-//   正のモック：/dev/mock/f4/f4-edit-section・f4-edit-conflict（本番と同じ部品 features/F4/sections/edit-views.tsx・まとめ役の下絵の直しの後の形＝1 つの区画だけが枠になり、ほかの区画は読む形）。
+//   正のモック：/dev/mock/f4/f4-edit-section・f4-edit-conflict・f4-edit-session-lost（本番と同じ部品 features/F4/sections/edit-views.tsx・まとめ役の下絵の直しの後の形＝1 つの区画だけが枠になり、ほかの区画は読む形）。
 //   詳細の画面と getTicket は前からの土台（approve-complete.harness.ts の mockApi）。区画を直す口 updateTicketSection は網の手前で差し替える
 //   （口の葉 K-432 と同時に書いているため。答えの形は 11_tickets/K-432.md の「実施事項」）。差し替えの道具は sections-mock.ts（この葉が持つ・K-448 が使う）。
 //   書き方は 11_tickets/K-447.md の「画面の形」「画面が送る値」。口は呼ぶだけで、本物の DB には触らない。本人の Bridge（127.0.0.1:38617）にも届かせない。
@@ -17,6 +17,7 @@ import {
   cancelBtn,
   fieldOf,
   finishBtn,
+  conflict as conflict409,
   frameOf,
   framesCount,
   mockSections,
@@ -40,12 +41,17 @@ test.use({ timezoneId: "Asia/Tokyo" });
 const COPY = (key: string): string => `kaname.ticket-draft.body.${TICKET}.${key}`;
 const SAVED_AT = "2026-11-20T01:42:00Z"; // 日本時間 10:42
 const SAVED_TEXT = "自動で保存しました（10:42）";
-const BAND_TITLE = "ほかの人が先にこのチケットを直しました";
-const BAND_LINE = "あなたが書いた分は、この画面に残っています。";
+/** 409 の帯の字は決定 D-150.13（口の文の名前入り「〇〇さんが先に直しました。読み直してから、もう一度直してください」を 2 つに分けて出す。名前が分からないときは「ほかの人」） */
+const BAND_TITLE = "佐藤さんが先に直しました";
+const BAND_TITLE_NONAME = "ほかの人が先に直しました";
+const BAND_SUB = "読み直してから、もう一度直してください。";
+/** ログインが切れたときの赤い箱（下絵 f4-edit-session-lost の字。入り直すと書いている内容は消える） */
+const LOST_TITLE = "ログインが切れました";
+const LOST_SUB = "入り直すと、いま書いている内容は消えます。必要なら、先に別の場所へ写してください。";
 const OPEN_VERSIONS = "kaname:f4:open-versions"; // 「比べる」が投げる合図（K-449 の版と差分の小窓が聞く・K-447.md）
 
-const conflictBand = (page: Page, label: string): Locator =>
-  readSection(page, label).getByRole("alert").filter({ hasText: BAND_TITLE });
+const conflictBand = (page: Page, label: string, title = BAND_TITLE): Locator =>
+  readSection(page, label).getByRole("alert").filter({ hasText: title });
 const copyOf = (page: Page, key: string) =>
   page.evaluate((k) => {
     const v = window.localStorage.getItem(k);
@@ -82,8 +88,6 @@ const TXT = ["font-size", "font-weight", "color", "line-height", "x", "y", "text
 const CTL = ["width", "height", "x", "y", "font-size", "color", "background-color", "border-top-color", "texts"];
 const EDIT_PAIRS: FidelityPair[] = (
   [
-    ["head", ".k-f4-sec-head", ["x", "width", "font-size", "font-weight", "color", "line-height", "border-bottom-color"]],
-    ["start", ".k-f4-sec-head > .k-btn", CTL],
     ["frame", ".k-f4-edit-frame", BOX],
     ["bar", ".k-f4-edit-bar", ["x", "y", "width", "height", "border-bottom-color"]],
     ["save", ".k-f4-edit-save", TXT],
@@ -91,7 +95,6 @@ const EDIT_PAIRS: FidelityPair[] = (
     ["cancel", '.k-f4-edit-bar button[data-variant="outlined"]', CTL],
     ["band", ".k-f4-edit-notice .k-band", [...BOX, "texts"]],
     ["compare", ".k-f4-edit-notice .k-band button", CTL],
-    ["hint", ".k-f4-edit-hint", TXT],
     ["mark", ".k-f4-edit-frame .k-badge", [...BOX, "font-size", "color", "texts"]],
     ["ver", ".k-f4-edit-frame .k-f4-edit-ver", ["font-size", "color", "texts"]],
   ] as const
@@ -106,13 +109,16 @@ const mockSections5 = (): SecRow[] => [
   { key: "todo", label: "実施事項", text: "- 山田様の問い合わせを読む\n- [x] 保守の範囲を確かめる\n- 返信の文面を書く", version: 2, position: 50 },
 ];
 
-async function driveEdit(page: Page, width: number, conflict: boolean): Promise<void> {
+async function driveEdit(page: Page, width: number, kind: "plain" | "conflict" | "session"): Promise<void> {
+  const conflict = kind === "conflict";
   await page.clock.setFixedTime(new Date(SAVED_AT));
   const m = await mockSections(page, { sections: mockSections5(), kind: KIND_MOCK5 });
   m.before = (_n, key, mm) => {
     const s = mm.sections.find((x) => x.key === "done");
     if (conflict && key === "done" && s) s.version = 3;
   };
+  if (conflict) m.next = [conflict409("鈴木さんが先に直しました。読み直してから、もう一度直してください")];
+  if (kind === "session") m.next = [{ status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } }];
   await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
   expect((await page.goto(`/tickets/${TICKET}`))?.status()).toBe(200);
   await startBtn(page, "完了の条件").click();
@@ -121,16 +127,25 @@ async function driveEdit(page: Page, width: number, conflict: boolean): Promise<
   await expect(statusOf(page, "完了の条件")).toHaveText(SAVED_TEXT);
   if (conflict) {
     await finishBtn(page, "完了の条件").click();
-    await expect(conflictBand(page, "完了の条件")).toBeVisible();
+    await expect(conflictBand(page, "完了の条件", "鈴木さんが先に直しました")).toBeVisible();
+  }
+  if (kind === "session") {
+    await finishBtn(page, "完了の条件").click();
+    await expect(readSection(page, "完了の条件").getByRole("alert").filter({ hasText: LOST_TITLE })).toBeVisible();
   }
 }
 
 // ---------------------------------------------------------------- 入口
 
-test("K447-UI-001 入口：読む形では各区画の見出しの右に「〇〇を書く」（目的を書く・完了の条件を書く・実施事項を書く・押せる）。区画は今の見た目のまま（見出しと本文）で、枠も帯も出ない。開いた時点の口は getTicket 1 回だけ（ticket_kinds も PATCH も 0 回）", async ({
+test("K447-UI-001 入口：読む形では各区画の見出しの右に「〇〇を書く」（目的を書く・完了の条件を書く・実施事項を書く・押せる）。口が書けない区画（成果物・決定ログ。テスト仕様も）には「書く」が出ない（読むだけ）。区画は今の見た目のまま（見出しと本文）で、枠も帯も出ない。開いた時点の口は getTicket 1 回だけ（ticket_kinds も PATCH も 0 回）", async ({
   page,
 }) => {
-  const m = await mockSections(page);
+  const sections: SecRow[] = [
+    ...DEFAULT_SECTIONS(),
+    { key: "artifacts", label: "成果物", text: "11 月分の請求書（PDF）", version: 1, position: 60 },
+    { key: "decisions", label: "決定ログ", text: "- 回答は今日中に一次返信する", version: 1, position: 70 },
+  ];
+  const m = await mockSections(page, { sections });
   await openDetail(page);
   for (const s of DEFAULT_SECTIONS()) {
     const sec = readSection(page, s.label);
@@ -138,6 +153,11 @@ test("K447-UI-001 入口：読む形では各区画の見出しの右に「〇�
     await expect(sec.locator("p.k-pre")).toHaveText(s.text);
     await expect(startBtn(page, s.label)).toBeVisible();
     await expect(startBtn(page, s.label)).not.toHaveAttribute("aria-disabled", "true");
+  }
+  for (const label of ["成果物", "決定ログ"]) {
+    await expect(readSection(page, label).locator("p.k-pre")).not.toHaveText("");
+    await expect(startBtn(page, label)).toHaveCount(0);
+    await expect(readSection(page, label).getByRole("button")).toHaveCount(0);
   }
   await expect(framesCount(page)).toHaveCount(0);
   expect(m.ticketReads).toBe(1);
@@ -318,15 +338,15 @@ test("K447-UI-009 失敗：種別の区画が答えに無い（前の口）で�
 
 // ---------------------------------------------------------------- 先に直された（409・E-SEC-004）
 
-test("K447-UI-010 失敗：完了の条件を書き終えると 409（E-SEC-004・別の人が先に版 3）：その区画の枠の上に「ほかの人が先にこのチケットを直しました」の帯と「比べる」・見出しの札「先に直されました（版 3）」・書いた分は残る。getTicket は 2 回目。ほかの区画は読む形のまま", async ({
+test("K447-UI-010 失敗：完了の条件を書き終えると 409（E-SEC-004・別の人が先に版 3）：その区画の枠の上に、口の文を 2 つに分けた帯「佐藤さんが先に直しました」「読み直してから、もう一度直してください。」と「比べる」「読み直す」・見出しの札「先に直されました（版 3）」・書いた分は残る。getTicket は 2 回目。ほかの区画は読む形のまま", async ({
   page,
 }) => {
   const m = await conflictOnDone(page);
   expect(sent(m)).toEqual([{ key: "done", version: 2, text: "- 先方が請求書を受け取った（PDF）" }]);
   const band = conflictBand(page, "完了の条件");
   await expect(band.getByRole("button", { name: "比べる", exact: true })).toBeVisible();
-  await expect(band).toContainText("先に直された内容は版 3 になっています。");
-  await expect(readSection(page, "完了の条件").getByText(BAND_LINE, { exact: true })).toBeVisible();
+  await expect(band.getByRole("button", { name: "読み直す", exact: true })).toBeVisible();
+  await expect(band).toContainText(BAND_SUB);
   await expect(frameOf(page, "完了の条件").getByText("先に直されました（版 3）", { exact: true })).toBeVisible();
   await expect(done1(page)).toHaveValue("先方が請求書を受け取った（PDF）");
   await expect(frameOf(page, "完了の条件")).toBeVisible();
@@ -349,7 +369,7 @@ test("K447-UI-011 操作の揺れ：先に直された帯が出たあと、も�
   expect(m.sections.find((s) => s.key === "done")!.version).toBe(4);
 });
 
-test("K447-UI-012 操作の揺れ：帯の「比べる」を押すと、版と差分の小窓を開く合図（window の kaname:f4:open-versions・detail に ticketId と sectionKey「done」）を 1 回投げる。書いた分・札・帯・口（PATCH・getTicket）は変わらない・道も変わらない（開く先は K-449）", async ({
+test("K447-UI-012 操作の揺れ：帯の「比べる」を押すと、版と差分の小窓を開く合図（window の kaname:f4:open-versions・detail に ticketId と sectionKey「done」）を 1 回投げる。書いた分・札・帯・口（PATCH・getTicket）は変わらない・道も変わらない（開く先は K-449）。「読み直す」を押すと、書いた字を捨てて先に直された本文を欄に読み込み、帯と札が消える（口は呼ばない・枠は開いたまま）", async ({
   page,
 }) => {
   const m = await conflictOnDone(page);
@@ -369,9 +389,14 @@ test("K447-UI-012 操作の揺れ：帯の「比べる」を押すと、版と�
   await expect(done1(page)).toHaveValue("先方が請求書を受け取った（PDF）");
   expect(m.patches).toHaveLength(before.patches);
   expect(m.ticketReads).toBe(before.reads);
+  await conflictBand(page, "完了の条件").getByRole("button", { name: "読み直す", exact: true }).click();
+  await expect(done1(page)).toHaveValue("先方が請求書を受け取り、支払いも済んだ");
+  await expect(conflictBand(page, "完了の条件")).toHaveCount(0);
+  await expect(frameOf(page, "完了の条件").getByText(/先に直されました/)).toHaveCount(0);
+  await expect(frameOf(page, "完了の条件")).toBeVisible();
+  expect(m.patches).toHaveLength(before.patches);
+  expect(m.ticketReads).toBe(before.reads);
 });
-
-// ---------------------------------------------------------------- そのほかの失敗
 
 test("K447-UI-013 手順 S1 の失敗：失敗：口が 403（書けない人）：その区画の枠の上の赤い箱（role=alert）に正本 E-PAGE-002 の文。枠は開いたまま・書いた中身は残る・口 1 回・読み直さない", async ({
   page,
@@ -407,7 +432,7 @@ test("K447-UI-014 手順 S1 の失敗：失敗：口が 503（E-PAGE-003）：�
   ]);
 });
 
-test("K447-UI-015 利用者の状態：口が 401（ログインが切れた）：入り直しへ移さず、赤い箱に正本 E-PAGE-005 の文。書いた中身は欄に残り、この PC の写しも残る（入り直すと続きから書ける）", async ({
+test("K447-UI-015 利用者の状態：口が 401（ログインが切れた）：入り直しへは勝手に移さず、その区画の上に赤い箱（題「ログインが切れました」・「入り直すと、いま書いている内容は消えます。必要なら、先に別の場所へ写してください。」・ボタン「ログインし直す」）。書いた中身は欄に残り枠は開いたまま。「ログインし直す」を押すと、この PC の写しを消してログインの画面へ移る（続きから書けるとは約束しない）", async ({
   page,
 }) => {
   const m = await mockSections(page);
@@ -417,11 +442,17 @@ test("K447-UI-015 利用者の状態：口が 401（ログインが切れた）�
   await expect(statusOf(page, "目的")).toHaveText(/^自動で保存しました（\d\d:\d\d）$/);
   const url = page.url();
   await finishBtn(page, "目的").click();
-  await expect(readSection(page, "目的").getByRole("alert").filter({ hasText: msg("E-PAGE-005") })).toBeVisible();
+  const box = readSection(page, "目的").getByRole("alert").filter({ hasText: LOST_TITLE });
+  await expect(box).toBeVisible();
+  await expect(box).toContainText(LOST_SUB);
   expect(page.url()).toBe(url);
   await expect(fieldOf(page, "目的")).toHaveValue("書いた目的");
-  expect((await copyOf(page, "purpose"))?.text).toBe("書いた目的");
+  await expect(frameOf(page, "目的")).toBeVisible();
   expect(m.patches).toHaveLength(1);
+  const login = page.waitForRequest((r) => /\/login/.test(r.url()) && /next=/.test(r.url()));
+  await box.getByRole("button", { name: "ログインし直す", exact: true }).click();
+  await login;
+  await expect.poll(() => copyOf(page, "purpose")).toBeNull();
 });
 
 test("K447-UI-016 手順 S1 の失敗：失敗：口が 404（code E-PAGE-001＝消えた・NOT_FOUND＝入口の無い id の 2 通り）：どちらも赤い箱に正本 E-PAGE-001 の文・書いた中身は残る・枠は開いたまま。2 回目の書き終えるも同じ（PATCH は合計 2 回）", async ({
@@ -523,7 +554,7 @@ test("K447-UI-021 時間の流れ：写しを作ったあとに別の人が版�
   );
   await openDetail(page);
   await expect(frameOf(page, "目的")).toBeVisible();
-  await expect(conflictBand(page, "目的")).toBeVisible();
+  await expect(conflictBand(page, "目的", BAND_TITLE_NONAME)).toBeVisible();
   await expect(frameOf(page, "目的").getByText("先に直されました（版 3）", { exact: true })).toBeVisible();
   await expect(fieldOf(page, "目的")).toHaveValue("書きかけの目的");
   expect(m.patches).toHaveLength(0);
@@ -643,16 +674,17 @@ test("K447-UI-027 入力：幅 375・768・1440：読む形も書く形も横溢
 
 // ---------------------------------------------------------------- 見た目（モックとの突き合わせ）
 
-for (const [rowId, id, conflict] of [
-  ["K447-UI-028", "f4-edit-section", false],
-  ["K447-UI-029", "f4-edit-conflict", true],
+for (const [rowId, id, kind] of [
+  ["K447-UI-028", "f4-edit-section", "plain"],
+  ["K447-UI-029", "f4-edit-conflict", "conflict"],
+  ["K447-UI-029", "f4-edit-session-lost", "session"],
 ] as const) {
-  test(`${rowId} 見た目：モック ${id} と本番の同じ状態を幅 375・768・1440 で比べる：読む形の区画の見出しと「書く」・太線の枠・上の帯・自動保存の印・やめる／書き終える・版の札・書きかけの札${conflict ? "・先に直されたの帯と「比べる」・案内の字・見出しの札" : ""}の値が同じ（px は ±2）。つまみと入力欄の中身は比べない`, async ({
+  test(`${rowId} 見た目：モック ${id} と本番の同じ状態を幅 375・768・1440 で比べる：太線の枠・上の帯・自動保存の印・やめる／書き終える・版の札・書きかけの札${kind === "conflict" ? "・先に直されたの帯（D-150.13 の字）と「比べる」「読み直す」・見出しの札" : ""}${kind === "session" ? "・ログインが切れた赤い箱とボタン" : ""}の値が同じ（px は ±2）。つまみ・入力欄の中身・読む形の見出しは比べない`, async ({
     browser,
   }) => {
     test.setTimeout(180_000);
     for (const w of MATCH_WIDTHS) {
-      const { bad } = await matchMock(browser, id, w, (app) => driveEdit(app, w, conflict), {
+      const { bad } = await matchMock(browser, id, w, (app) => driveEdit(app, w, kind), {
         pairs: EDIT_PAIRS,
         base: "/dev/mock/f4",
       });

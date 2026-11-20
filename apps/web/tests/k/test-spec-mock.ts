@@ -166,13 +166,19 @@ export const invalid = (field: string, message: string): Reply => ({
 });
 export const conflict = (code: string): Reply => err(409, code, msg(code));
 export const failed = (): Reply => err(503, "E-PAGE-003");
+/** 入口が返す 403（message が無い・code FORBIDDEN）。画面は既定の文を出す（FORBIDDEN_TEXT） */
+export const forbidden = (): Reply => err(403, "FORBIDDEN");
+/** 口の 403（message が無い）のときに画面が出す既定の文（正本に無い新しい文・代表に聞く項目 1。決まったらここと画面の 1 か所を直す） */
+export const FORBIDDEN_TEXT = "この操作をする権限がありません。権限が変わったかもしれません。画面を読み直してください";
 /** 404（無い・消された・見えない）。口の文は E-PAGE-001 */
 export const notFound = (code: "E-PAGE-001" | "NOT_FOUND" = "E-PAGE-001"): Reply =>
   err(404, code, code === "E-PAGE-001" ? msg("E-PAGE-001") : undefined);
 
+/** host（土台 mockApi の Mock）を渡すと、詳細 getTicket の答えに閉じた形の件数（test_spec_count・link_count・child_count・K-560）を足して返す */
 export async function mockTestSpecs(
   page: Page,
   o: Partial<Pick<SpecMock, "specs" | "canEdit" | "readStatus" | "lintAnswer">> = {},
+  host?: Mock,
 ) {
   const m: SpecMock = {
     specs: o.specs ?? sixSpecs(),
@@ -243,14 +249,37 @@ export async function mockTestSpecs(
         return { status: 200, body: { data: gone } };
       },
       lint: () =>
-        m.lintStatus === 201 ? { status: 201, body: { data: m.lintAnswer } } : err(m.lintStatus, "E-PAGE-003"),
+        m.lintStatus === 201
+          ? { status: 201, body: { data: m.lintAnswer } }
+          : m.lintStatus === 403
+            ? forbidden()
+            : m.lintStatus === 404
+              ? notFound("NOT_FOUND")
+              : err(m.lintStatus, "E-PAGE-003"),
     },
   };
   await page.route(API_RE, async (route: Route, req: Request) => {
     const p = new URL(req.url()).pathname;
     const method = req.method();
     let reply: Reply | null = null;
-    if (p === `/api/v1/tickets/${TICKET}/test-specs` && method === "GET") {
+    if (host && p === `/api/v1/tickets/${TICKET}` && method === "GET") {
+      const r = await host.on.ticket(req);
+      const b = r.body as { data?: Record<string, unknown> };
+      reply = b.data
+        ? {
+            status: r.status,
+            body: {
+              ...b,
+              data: {
+                ...b.data,
+                test_spec_count: m.specs.filter((x) => x.deleted_at === null).length,
+                link_count: 0,
+                child_count: 0,
+              },
+            },
+          }
+        : r;
+    } else if (p === `/api/v1/tickets/${TICKET}/test-specs` && method === "GET") {
       m.reads++;
       reply = await m.on.list(req);
     } else if (p === `/api/v1/tickets/${TICKET}/test-specs` && method === "POST") {
@@ -303,52 +332,38 @@ export interface OpenOptions {
   readStatus?: number;
   lintAnswer?: SpecMock["lintAnswer"];
   band?: Band;
-  /** 本文を長くして、区画を最初の画面の外に押し出す（区画が見えたときに読む形を見る・K450-UI-027） */
-  long?: boolean;
-  /** 開いたあと区画を画面に入れない（既定は入れる：読む口は区画が見えたときに 1 回） */
-  stay?: boolean;
+  /** 閉じた形のまま止める（既定は「開く」を押して読ませる：読む口は「開く」を押したとき 1 回） */
+  closed?: boolean;
 }
 
-/** 詳細の本文を長くする（区画を画面の外へ押し出す）。getTicket の答えの区画の字を 200 行にするだけ */
-export function longDoc(m: Mock, band: Band = { stage: "doing" }): void {
-  m.on.ticket = () => {
-    const base = ticketOf(band) as unknown as Record<string, unknown>;
-    const line = "本文の行です。".repeat(10);
-    const text = Array.from({ length: 200 }, (_, i) => `${i + 1} ${line}`).join("\n");
-    return {
-      status: 200,
-      body: {
-        data: withBand(band, {
-          ...base,
-          sections: [{ key: "purpose", label: "目的", body: { text }, version: 1 }],
-        }),
-      },
-    };
-  };
+/** 閉じた形の「開く」を押して、区画が開く（読む口が呼ばれる）のを待つ */
+export async function openBlock(page: Page): Promise<void> {
+  await block(page).getByRole("button", { name: "開く", exact: true }).click();
+  await expect(page.locator("section.k-f4-spec")).toBeVisible();
 }
-
-/** 区画を画面に入れる（見えたとき 1 回読むので、読む口はここで呼ばれる） */
-export const reveal = (page: Page): Promise<void> => block(page).scrollIntoViewIfNeeded();
-/** 開き直す。区画が出て、画面に入れる（読み直しの口が呼ばれる） */
+/** 開き直す。区画は閉じた形で出るので、「開く」を押す（読み直しの口が呼ばれる） */
 export async function reloadSpecs(page: Page): Promise<void> {
   await page.reload();
   await expect(block(page)).toBeVisible();
-  await reveal(page);
+  await openBlock(page);
 }
-/** 詳細（/tickets/[id]）を、テスト仕様の口を差し替えて開く。区画が出る（読めなかったときは区画の見出しまで）のを待つ */
+/** 詳細（/tickets/[id]）を、テスト仕様の口を差し替えて開く。区画は閉じた形で出る。既定では「開く」を押して読ませる（読めなかったときは赤い箱まで） */
 export async function openSpecs(page: Page, o: OpenOptions = {}): Promise<{ m: Mock; s: SpecMock }> {
   const m = await mockApi(page, o.band ?? { stage: "doing" });
-  const s = await mockTestSpecs(page, {
-    ...(o.specs ? { specs: o.specs } : {}),
-    ...(o.canEdit !== undefined ? { canEdit: o.canEdit } : {}),
-    ...(o.readStatus !== undefined ? { readStatus: o.readStatus } : {}),
-    ...(o.lintAnswer ? { lintAnswer: o.lintAnswer } : {}),
-  });
-  if (o.long) longDoc(m, o.band);
+  const s = await mockTestSpecs(
+    page,
+    {
+      ...(o.specs ? { specs: o.specs } : {}),
+      ...(o.canEdit !== undefined ? { canEdit: o.canEdit } : {}),
+      ...(o.readStatus !== undefined ? { readStatus: o.readStatus } : {}),
+      ...(o.lintAnswer ? { lintAnswer: o.lintAnswer } : {}),
+    },
+    m,
+  );
   await openTicket(page, o.width ?? 1440);
   await expect(block(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  if (!o.stay) await reveal(page);
+  if (!o.closed) await openBlock(page);
   return { m, s };
 }
 
@@ -365,6 +380,10 @@ const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
 });
 /** 区画（表・道具の行・空）の役。位置（x・y）は比べない：本番の詳細は区画の前後に別の区画が並ぶので、値の入った大きさ・色・字を比べる */
 export const SPEC_PAIRS: FidelityPair[] = [
+  pair("fold", ".k-f4-spec-fold", BOX),
+  pair("fold-heading", ".k-f4-spec-fold h2", [...TXT, "texts"]),
+  pair("fold-count", ".k-f4-spec-fold-count", [...TXT, "texts"]),
+  pair("fold-open", ".k-f4-spec-fold button", [...CTRL, "texts"]),
   pair("section", ".k-f4-spec", BOX),
   pair("heading", ".k-f4-spec h2", [...TXT, "texts"]),
   pair("hint", ".k-f4-spec-hint", TXT),
@@ -444,18 +463,23 @@ export async function expectSameAsMock(
     async (page) => {
       const m = await mockApi(page, { stage: "doing" });
       matchTicket(m);
-      const s = await mockTestSpecs(page, {
-        ...(setup.specs ? { specs: setup.specs } : {}),
-        ...(setup.canEdit !== undefined ? { canEdit: setup.canEdit } : {}),
-        ...(setup.lintAnswer ? { lintAnswer: setup.lintAnswer } : {}),
-      });
+      const s = await mockTestSpecs(
+        page,
+        {
+          ...(setup.specs ? { specs: setup.specs } : {}),
+          ...(setup.canEdit !== undefined ? { canEdit: setup.canEdit } : {}),
+          ...(setup.lintAnswer ? { lintAnswer: setup.lintAnswer } : {}),
+        },
+        m,
+      );
       await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
       const res = await page.goto(`/tickets/${TICKET}`);
       expect(res?.status(), `本番の詳細（${id}）`).toBe(200);
       await expect(block(page)).toBeVisible();
-      await reveal(page);
-      await expect.poll(() => s.reads).toBeGreaterThanOrEqual(1);
-      await expect(page.locator(".k-f4-spec-idle")).toHaveCount(0);
+      if (!setup.closed) {
+        await openBlock(page);
+        await expect.poll(() => s.reads).toBeGreaterThanOrEqual(1);
+      }
       await drive(page, s);
     },
     {

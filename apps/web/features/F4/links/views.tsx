@@ -28,6 +28,8 @@ export type LinkKind = "derived" | "source" | "related";
 export interface LinkRow extends TicketRef {
   id: string;
   kind: LinkKind;
+  /** 外せる（口の答えの can_remove）。false なら「外す」を出さない。無ければ外せる */
+  canRemove?: boolean;
 }
 /** 小窓で足せる種類（派生先は相手の側から足すので、ここには出ない） */
 export type AddLinkKind = "related" | "derived";
@@ -85,6 +87,11 @@ export interface LinksSectionProps {
   /** 子チケット */
   childTickets: readonly TicketRef[];
   links: readonly LinkRow[];
+  /** 閉じた形（詳細を開いたときは件数だけ出し、「開く」を押したときに読む）。見出しの行だけを出す */
+  collapsed?: boolean;
+  /** 閉じた形の件数（まだ読んでいないので、口の件数を渡す） */
+  counts?: { children: number; links: number };
+  onOpen?: (() => void) | undefined;
   /** 子もつながりの代わりに出す物（読めない赤い箱と「もう一度読む」など）。あれば足すボタンも出さない */
   notice?: ReactNode;
   onAddChild?: (() => void) | undefined;
@@ -95,7 +102,30 @@ export interface LinksSectionProps {
 const KIND_ORDER: readonly LinkKind[] = ["derived", "source", "related"];
 
 /** 詳細の「子チケット・つながり」のカード（外側のクラスは詳細のカードのまま） */
-export function LinksSection({ childTickets, links, notice, onAddChild, onAddLink, onUnlink }: LinksSectionProps) {
+export function LinksSection({
+  childTickets,
+  links,
+  notice,
+  collapsed = false,
+  counts,
+  onOpen,
+  onAddChild,
+  onAddLink,
+  onUnlink,
+}: LinksSectionProps) {
+  if (collapsed) {
+    return (
+      <section className="k-detail-links" aria-label="子チケット・つながり">
+        <div className="k-detail-links-head">
+          <h2>子チケット・つながり</h2>
+          <span className="k-f4-links-count">{`子 ${counts?.children ?? childTickets.length} ・ つながり ${counts?.links ?? links.length}`}</span>
+          <Button variant="outlined" size="sm" aria-expanded={false} onClick={onOpen}>
+            開く
+          </Button>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="k-detail-links" aria-label="子チケット・つながり">
       <div className="k-detail-links-head">
@@ -142,14 +172,16 @@ export function LinksSection({ childTickets, links, notice, onAddChild, onAddLin
                       <li key={l.id} className="k-f4-links-row">
                         <Badge tone="neutral">{LINK_KIND_LABEL[l.kind]}</Badge>
                         <RefBody t={l} />
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`${l.number} とのつながりを外す`}
-                          onClick={() => onUnlink?.(l.id)}
-                        >
-                          外す
-                        </Button>
+                        {l.canRemove === false ? null : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`${l.number} とのつながりを外す`}
+                            onClick={() => onUnlink?.(l.id)}
+                          >
+                            外す
+                          </Button>
+                        )}
                       </li>
                     )),
                 )}

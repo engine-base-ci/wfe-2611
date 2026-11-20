@@ -87,7 +87,7 @@ function Results({
       {found.length > 0 ? (
         <ul className="k-f4-lint-list" aria-label="足りないかも">
           {found.map((f) => (
-            <Finding key={`${f.kind}-${f.rowIds.join(",")}`} f={f} onFix={onFix} />
+            <Finding key={`${f.kind}:${f.rowIds.join(",")}:${f.message}`} f={f} onFix={onFix} />
           ))}
         </ul>
       ) : (

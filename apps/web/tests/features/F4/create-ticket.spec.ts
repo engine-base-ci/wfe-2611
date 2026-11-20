@@ -6,6 +6,8 @@ import { dirname, join } from "node:path";
 import type { BrowserContext, Page, Request, Route } from "@playwright/test";
 import { expect, missingRows, row, rowsOf } from "../../_lib/row";
 import { WIDTHS } from "../../_lib/api";
+// 期限の入れ方（日付の欄でも小窓のボタンでも通る）は K-431 が create-mock.ts に 1 か所だけ持つ
+import { dueIsDialog, fillDue } from "../../k/create-mock";
 
 const SPEC = join(dirname(fileURLToPath(import.meta.url)), "../../../../../07_qa/test-specs/k/create-ticket.md");
 const ROWS = rowsOf(SPEC);
@@ -271,28 +273,6 @@ const reasonOf = async (page: Page, label: string) => {
       .map((id) => page.locator(`[id="${id}"]`).innerText()),
   );
   return texts.join(" ");
-};
-/** 期限を入れる（K-444）：日付の欄（前の形）でも、押すと小窓が開くボタン（K-444 の後）でも入れられる。
- *  空（""）は何も入れない。小窓では、月を送ってカレンダーの日を押し、「〜にする」を押す。今日より前の日は小窓では選べないので、
- *  過去の日を試す行は dueIsDialog で分ける */
-const dueIsDialog = async (page: Page): Promise<boolean> => {
-  const box = page.getByRole("textbox", { name: "期限", exact: true });
-  const button = page.getByRole("button", { name: "期限", exact: true });
-  await expect(box.or(button)).toBeVisible();
-  return (await box.count()) === 0;
-};
-const fillDue = async (page: Page, ymd: string): Promise<void> => {
-  if (!(await dueIsDialog(page))) return page.getByRole("textbox", { name: "期限", exact: true }).fill(ymd);
-  if (ymd === "") return;
-  await page.getByRole("button", { name: "期限", exact: true }).click();
-  const dlg = page.getByRole("dialog", { name: "期限を決める", exact: true });
-  const [y, m, d] = ymd.split("-").map(Number) as [number, number, number];
-  for (let i = 0; i < 24 && (await dlg.getByText(`${y}年 ${m}月`, { exact: true }).count()) === 0; i += 1)
-    await dlg.getByRole("button", { name: "次の月", exact: true }).click();
-  const week = "日月火水木金土"[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-  await dlg.getByRole("button", { name: `${m}月${d}日（${week}）`, exact: true }).click();
-  await dlg.getByRole("button", { name: /にする$/ }).click();
-  await expect(dlg).toHaveCount(0);
 };
 const fillAll = async (page: Page, o: { title?: string; due?: string } = {}) => {
   await expect(form(page)).toBeVisible();

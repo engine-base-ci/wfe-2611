@@ -83,7 +83,8 @@ export function SpecFields({
   const set = (patch: Partial<SpecDraft>): void => onChange?.({ ...draft, ...patch });
   const fields = draft.kind === "machine" ? (paramFields[draft.judgeType] ?? []) : [];
   const pickType = (key: string): void => {
-    const keep = draft.params.target ? { target: draft.params.target } : {};
+    const target = draft.params.target;
+    const keep: Record<string, string> = target ? { target } : {};
     set({ judgeType: key, params: keep });
   };
   return (

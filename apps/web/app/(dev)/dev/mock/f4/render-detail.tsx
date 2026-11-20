@@ -1,7 +1,7 @@
 "use client";
 // 詳細の下絵の描き分け（K-431・K-447〜K-452）。持っていない id は null を返す。
 //   部品は features/F4/<区画>/views.tsx。ここは決めた値を渡して並べるだけ（口は呼ばない）。
-//   MOCKS にまだ無い id（f4-add-section-name・f4-remove-section・f4-spec-delete・f4-links-empty・f4-link-remove）も描ける（足すかはまとめ役が決める。f4-specs-readonly＝書けない人の表・f4-links-variants＝派生先と見えない相手）
+//   MOCKS にまだ無い id（f4-add-section-name・f4-remove-section・f4-spec-delete・f4-links-empty・f4-link-remove）も描ける（足すかはまとめ役が決める。f4-edit-session-lost＝ログイン切れ・f4-versions-more＝長い版の一覧・f4-specs-readonly＝書けない人の表・f4-links-variants＝派生先と見えない相手）
 import type { ReactNode } from "react";
 import type { Theme } from "@/lib/theme";
 import {
@@ -34,6 +34,7 @@ import {
   LINT_FOUND,
   ReadDoc,
   LINKS_VARIANTS,
+  LONG_VERSIONS,
   SPEC_GAP_ROWS,
   SPEC_TARGET,
   SPEC_ROWS,
@@ -56,19 +57,28 @@ function ArrangeDoc({ open }: { open: boolean }) {
       <ArrangeSection label="実施事項">
         <Prose>{"☐ 山田様の問い合わせを読む\n☑ 保守の範囲を確かめる\n☐ 返信の文面を書く"}</Prose>
       </ArrangeSection>
-      <AddSectionMenu count={SECTIONS.length + 1} defaultOpen={open} />
+      <ArrangeSection label="決定ログ" writable={false}>
+        <Prose>11/20 高本：回答は今日中に一次返信する</Prose>
+      </ArrangeSection>
+      <AddSectionMenu count={SECTIONS.length + 2} defaultOpen={open} />
     </>
   );
 }
 
-function specDetail(theme: Theme, rows: readonly SpecRow[], dialog?: ReactNode, readOnly = false): ReactNode {
+function specDetail(
+  theme: Theme,
+  rows: readonly SpecRow[],
+  dialog?: ReactNode,
+  readOnly = false,
+  collapsed = false,
+): ReactNode {
   return (
     <DetailFrame
       theme={theme}
       tools={<VersionsButton />}
       doc={
         <ReadDoc>
-          <SpecSection rows={rows} readOnly={readOnly} />
+          <SpecSection rows={rows} readOnly={readOnly} collapsed={collapsed} count={rows.length} />
         </ReadDoc>
       }
       dialog={dialog}
@@ -76,7 +86,7 @@ function specDetail(theme: Theme, rows: readonly SpecRow[], dialog?: ReactNode, 
   );
 }
 
-function versionsPage(theme: Theme, dialog?: ReactNode): ReactNode {
+function versionsPage(theme: Theme, dialog?: ReactNode, long = false): ReactNode {
   return (
     <Frame
       theme={theme}
@@ -84,10 +94,11 @@ function versionsPage(theme: Theme, dialog?: ReactNode): ReactNode {
       dialog={dialog}
     >
       <VersionsBody
-        versions={VERSIONS}
-        currentNumber={3}
-        fromNumber={2}
-        toNumber={3}
+        versions={long ? LONG_VERSIONS : VERSIONS}
+        currentNumber={long ? 230 : 3}
+        fromNumber={long ? 205 : 2}
+        toNumber={long ? 230 : 3}
+        hasMore={long}
         mode="changes"
         blocks={DIFF}
         staleChecks={3}
@@ -97,13 +108,18 @@ function versionsPage(theme: Theme, dialog?: ReactNode): ReactNode {
   );
 }
 
-function linksDetail(theme: Theme, empty: boolean, dialog?: ReactNode, variants = false): ReactNode {
+function linksDetail(theme: Theme, empty: boolean, dialog?: ReactNode, variants = false, collapsed = false): ReactNode {
   return (
     <DetailFrame
       theme={theme}
       tools={<VersionsButton />}
       links={
-        <LinksSection childTickets={empty ? [] : CHILDREN} links={empty ? [] : variants ? LINKS_VARIANTS : LINKS} />
+        <LinksSection
+          collapsed={collapsed}
+          counts={{ children: 2, links: 3 }}
+          childTickets={empty ? [] : CHILDREN}
+          links={empty ? [] : variants ? LINKS_VARIANTS : LINKS}
+        />
       }
       dialog={dialog}
     />
@@ -128,7 +144,9 @@ export function renderDetail(id: string, theme: Theme): ReactNode | null {
     case "f4-edit-section":
       return <DetailFrame theme={theme} tools={<VersionsButton />} doc={<EditDemo />} />;
     case "f4-edit-conflict":
-      return <DetailFrame theme={theme} tools={<VersionsButton />} doc={<EditDemo conflict />} />;
+      return <DetailFrame theme={theme} tools={<VersionsButton />} doc={<EditDemo variant="conflict" />} />;
+    case "f4-edit-session-lost":
+      return <DetailFrame theme={theme} tools={<VersionsButton />} doc={<EditDemo variant="session" />} />;
     case "f4-add-section":
       return <DetailFrame theme={theme} tools={<VersionsButton />} doc={<ArrangeDoc open />} />;
     case "f4-add-section-name":
@@ -151,10 +169,16 @@ export function renderDetail(id: string, theme: Theme): ReactNode | null {
       );
     case "f4-versions":
       return versionsPage(theme);
+    case "f4-versions-more":
+      return versionsPage(theme, undefined, true);
     case "f4-versions-restore":
       return versionsPage(theme, <RestoreConfirm open restoreNumber={2} currentNumber={3} />);
     case "f4-specs":
       return specDetail(theme, SPEC_ROWS);
+    case "f4-specs-collapsed":
+      return specDetail(theme, SPEC_ROWS.slice(0, 5), undefined, false, true);
+    case "f4-links-collapsed":
+      return linksDetail(theme, false, undefined, false, true);
     case "f4-specs-readonly":
       return specDetail(theme, SPEC_ROWS, undefined, true);
     case "f4-specs-empty":

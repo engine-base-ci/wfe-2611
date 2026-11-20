@@ -57,8 +57,8 @@ export interface DetailDue {
   patches: { body: Record<string, unknown>; key: string | undefined }[];
   /** getTicket を読んだ回数 */
   ticketReads: number;
-  /** いま決まっている期限（getTicket の ticket.due_on） */
-  due: string;
+  /** いま決まっている期限（getTicket の ticket.due_on）。期限が空の古い詳細は null */
+  due: string | null;
   /** 書く口の答えを止めておく。返した関数を呼ぶと答える（時間で待たない・二度押しを見る） */
   hold: () => () => void;
   gate: Promise<void>;
@@ -67,8 +67,8 @@ export interface DetailDue {
   on: { patch: (req: Request) => Reply | Promise<Reply> };
 }
 export interface DueOptions {
-  /** 見ているチケットの期限（既定 2026-11-27） */
-  due_on?: string;
+  /** 見ているチケットの期限（既定 2026-11-27。null なら期限が空の古い詳細） */
+  due_on?: string | null;
   band?: Band;
   /** 番号と題名（既定は下絵の見本の EG-119。小窓の頭の対象の行に出る） */
   number?: string;
@@ -82,7 +82,7 @@ export async function setupDue(page: Page, o: DueOptions = {}): Promise<{ api: M
   const d: DetailDue = {
     patches: [],
     ticketReads: 0,
-    due: o.due_on ?? "2026-11-27",
+    due: o.due_on === undefined ? "2026-11-27" : o.due_on,
     gate: Promise.resolve(),
     hold: () => {
       let open = () => {};

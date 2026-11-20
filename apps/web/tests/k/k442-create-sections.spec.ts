@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { addDays, mmddWeek } from "../../features/F4/due/dates";
-import { ME, NEW_ID, SCOPE, TASK, gate, loaded, mockCreate, openCreate, overflowX, type CreateMock } from "./create-mock";
+import { ME, NEW_ID, SCOPE, TASK, fillDue, gate, loaded, mockCreate, openCreate, overflowX, type CreateMock } from "./create-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -113,7 +113,7 @@ async function fillBase(page: Page): Promise<void> {
   await page.getByRole("textbox", { name: "題名", exact: true }).fill("請求書を送る");
   await page.getByRole("combobox", { name: "担当者" }).click();
   await page.getByRole("option", { name: "高本", exact: true }).click();
-  await page.getByRole("textbox", { name: "期限", exact: true }).fill(jstNow(3));
+  await fillDue(page, jstNow(3));
 }
 
 const doc = (page: Page): Locator => page.getByRole("region", { name: "本文" });
@@ -420,8 +420,9 @@ test("K442-UI-018 書きかけの戻し：下書きの実施事項「- [x] 見�
   await createBtn(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
   const s = lastCreate(m).sections;
+  // 打たない限り文字は変わらない（開いただけで「- 」に直さない・読んだままで送る）
   expect(s["todo"]).toBe("- [x] 見積を確かめる\n- 請求書を作る");
-  expect(s["constraints"]).toBe("- 書いた");
+  expect(s["constraints"]).toBe("書いた");
 });
 
 test("K442-UI-019 書きかけの保存：箇条書きの 1 行目を書くと下書きの口に sections.constraints が「- 支払は月末締め」の文字で届く", async ({
@@ -582,6 +583,7 @@ const PAIRS: FidelityPair[] = [
   props: props as string[],
 }));
 
+/** モック（render-create.tsx の BUILDERS）の区画の並び：目的・完了の条件・前提と制約・実施事項・参照するもの・未決事項。表と日付は f4-create-table だけ（請求の内訳・支払期日が実施事項の前） */
 const MOCK_KINDS: SecDef[] = [
   sec("purpose", "目的", "required", "text"),
   sec("done", "完了の条件", "required", "text", "テスト仕様の元になる"),
@@ -589,12 +591,17 @@ const MOCK_KINDS: SecDef[] = [
   sec("todo", "実施事項", "show", "checklist"),
   sec("refs", "参照するもの", "show", "bullets", "# でチケット、ナレッジのページ名、添付を置く"),
   sec("risks", "未決事項と質問・リスクと懸念", "show", "text", "「/注意」で注意の枠、「/質問」で質問の枠"),
+];
+const TABLE_KINDS: SecDef[] = [
+  ...MOCK_KINDS.slice(0, 3),
   sec("billing", "請求の内訳", "show", "table"),
   sec("pay_date", "支払期日", "show", "date"),
+  ...MOCK_KINDS.slice(3),
 ];
 const GOAL = "セイコー様に 12 月分の保守費を請求し、12/31 までに入金してもらう。";
 const DONE3 =
   "金額が見積 EG-097 の月額と一致している\nインボイスの必須記載事項を満たしている\nPDF が経理部 山田様 に送られている（CC 鈴木様）";
+const TODO3 = "- 見積の月額を確かめる\n- 請求書 PDF を作る\n- メールで送る";
 const BASE_SECTIONS = { purpose: GOAL, done: DONE3 };
 const BILL = "| 項目 | 数量 | 単価 |\n| 月額保守費（12 月分） | 1 | 80,000 |\n| 追加対応（10 月分） | 2 | 15,000 |";
 
@@ -605,12 +612,14 @@ interface StateDrive {
   act?: (p: Page) => Promise<void>;
   post500?: boolean;
 }
+// 状態ごとに、区画の並びと書きかけをモック（render-create.tsx）と同じにする：役ごとの「当たった数」が両側で同じになる
 const STATES: Record<string, StateDrive> = {
   "f4-create-text": {
     kinds: MOCK_KINDS,
     sections: {
       ...BASE_SECTIONS,
       constraints: "支払期日は月末締め翌月末。請求書は PDF で、経理部の山田様宛に送る。",
+      todo: TODO3,
       refs: "- EG-097 保守契約の見積\n- ナレッジ「請求のルール」",
     },
   },
@@ -622,12 +631,13 @@ const STATES: Record<string, StateDrive> = {
     },
   },
   "f4-create-table": {
-    kinds: MOCK_KINDS,
-    sections: { ...BASE_SECTIONS, billing: BILL, pay_date: "2026-12-31", todo: "- 見積の月額を確かめる" },
+    kinds: TABLE_KINDS,
+    sections: { ...BASE_SECTIONS, billing: BILL, pay_date: "2026-12-31", todo: TODO3 },
   },
   "f4-create-missing": {
+    // 必須の 2 区画（目的・完了の条件）だけ空。実施事項 3 件は書きかけ
     kinds: MOCK_KINDS,
-    sections: {},
+    sections: { todo: TODO3 },
     act: async (p) => {
       await createBtn(p).click();
       await expect(p.locator(".k-create-doc .k-err").first()).toBeVisible();
@@ -635,7 +645,7 @@ const STATES: Record<string, StateDrive> = {
   },
   "f4-create-error": {
     kinds: MOCK_KINDS,
-    sections: BASE_SECTIONS,
+    sections: { ...BASE_SECTIONS, todo: TODO3 },
     post500: true,
     act: async (p) => {
       await createBtn(p).click();

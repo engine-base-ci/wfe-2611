@@ -4,7 +4,14 @@
 import { useState, type ReactNode } from "react";
 import { Prose } from "@/components/k";
 import { SectionGrip } from "@/features/F4/sections/add-views";
-import { EditBar, EditConflict, EditFrame, EditSection, type EditSectionData } from "@/features/F4/sections/edit-views";
+import {
+  EditBar,
+  EditConflict,
+  EditFrame,
+  EditSection,
+  EditSessionLost,
+  type EditSectionData,
+} from "@/features/F4/sections/edit-views";
 import { SPEC_JUDGE_AI, SPEC_JUDGE_HUMAN, type SpecDraft, type SpecRow } from "@/features/F4/test-spec/views";
 import type { LintFinding } from "@/features/F4/test-spec/lint-views";
 import type { LinkCandidate, LinkRow, TicketRef } from "@/features/F4/links/views";
@@ -39,7 +46,8 @@ const edit = (key: string, label: string, text: string, rest: Partial<EditSectio
 });
 
 /** 本文を書いている見本（文章の欄は打てる。チェックリストは押せない形） */
-export function EditDemo({ conflict = false }: { conflict?: boolean }) {
+export function EditDemo({ variant = "plain" }: { variant?: "plain" | "conflict" | "session" }) {
+  const conflict = variant === "conflict";
   const [texts, setTexts] = useState<Record<string, string>>({
     goal: SECTIONS[0]?.text ?? "",
     done: SECTIONS[1]?.text ?? "",
@@ -49,10 +57,12 @@ export function EditDemo({ conflict = false }: { conflict?: boolean }) {
     edit("goal", "目的", texts.goal ?? ""),
     edit("done", "完了の条件", texts.done ?? "", conflict ? { conflictVersion: 3, draft: true } : { draft: true }),
     edit("todo", "実施事項", DO_TEXT, { kind: "checklist" }),
+    edit("log", "決定ログ", "11/20 高本：回答は今日中に一次返信する", { readonly: true }),
   ];
   return (
     <>
-      {conflict ? <EditConflict version={3} /> : null}
+      {conflict ? <EditConflict by="鈴木" /> : null}
+      {variant === "session" ? <EditSessionLost /> : null}
       <EditFrame bar={<EditBar save={{ kind: "saved", at: "10:42" }} />}>
         {sections.map((s) => (
           <EditSection
@@ -186,3 +196,11 @@ export const LINKS_VARIANTS: readonly LinkRow[] = [
   { id: "l4", kind: "source", ...hidden("KR-044") },
   ...LINKS.slice(1),
 ];
+
+/** 長い版の一覧（一覧の外にまだ前の版がある・比べる元の版は一覧の外） */
+export const LONG_VERSIONS: readonly VersionItem[] = Array.from({ length: 12 }, (_, i) => ({
+  number: 230 - i,
+  by: i % 3 === 1 ? "鈴木" : "高本",
+  at: `11/20 ${String(10 - Math.floor(i / 6)).padStart(2, "0")}:${String(50 - i * 4).padStart(2, "0")}`,
+  summary: i === 0 ? "完了の条件：電話の確認をやめ、期日を伝えるに" : "本文を直した",
+}));

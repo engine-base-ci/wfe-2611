@@ -9,7 +9,7 @@
 //   固定の待ちは使わない（要素と答えを待つ・二度押しは答えを止めて見る）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { TICKET } from "../features/F5/approve-complete.harness";
-import { ME, SCOPE, TASK, loaded, mockCreate, openCreate, overflowX, settledDetail } from "./create-mock";
+import { BOSS, ME, SCOPE, TASK, loaded, mockCreate, openCreate, overflowX, settledDetail } from "./create-mock";
 import {
   D128,
   DUP_PAIRS,
@@ -88,7 +88,8 @@ const full = (o: Record<string, unknown> = {}) => ({
   scope_id: SCOPE,
   kind_id: TASK,
   title: TITLE,
-  assignee_member_id: ME,
+  // 担当者・承認する人を写すときは元の担当者（佐藤）・外したときは複製した本人（見ている人＝高本）を送る
+  assignee_member_id: BOSS,
   due_on: "2026-11-27",
   duplicate_of: TICKET,
   copy: ALL,
@@ -155,12 +156,14 @@ test("K446-UI-004 入力：写すもののチェックを外すと copy から�
   await go(page).click();
   await expect(alertOf(page)).toBeVisible();
   expect(a.d.post.posts[0]!.body["copy"]).toEqual([]);
+  expect(a.d.post.posts[0]!.body["assignee_member_id"]).toBe(ME);
   await check(page, "参照するもの").check();
   await check(page, "本文").check();
   await go(page).click();
   await settledDetail(page);
   expect(a.d.post.posts).toHaveLength(2);
   expect(a.d.post.posts[1]!.body["copy"]).toEqual(["body", "references"]);
+  expect(a.d.post.posts[1]!.body["assignee_member_id"]).toBe(ME);
   expect(a.d.post.posts[1]!.body["copy"]).not.toContain("attachments");
 });
 
@@ -274,7 +277,9 @@ test("K446-UI-010 利用者の状態：元の担当者が抜けた（404・E-VAL
   await go(page).click();
   await settledDetail(page);
   expect(a.d.post.posts).toHaveLength(3);
+  expect(a.d.post.posts[0]!.body["assignee_member_id"]).toBe(BOSS);
   expect(a.d.post.posts[2]!.body["copy"]).toEqual(["body", "test_specs", "references", "children"]);
+  expect(a.d.post.posts[2]!.body["assignee_member_id"]).toBe(ME);
 });
 
 test("K446-UI-011 失敗：口が 500 だと下絵の失敗の文（「複製できませんでした。…もう一度「複製して開く」を押してください」）が小窓の上の赤い箱に出て、書いた中身は残る。押し直すと同じ Idempotency-Key で 2 回目を送り、通ると作った詳細へ移る", async ({
@@ -416,7 +421,7 @@ test("K446-UI-017 入力：元（EG-128）を選んで「この元から作る�
     scope_id: SCOPE,
     kind_id: TASK,
     title: D128.title,
-    assignee_member_id: ME,
+    assignee_member_id: BOSS,
     due_on: "2026-11-24",
     duplicate_of: D128.id,
     copy: ALL,
@@ -442,6 +447,63 @@ test("K446-UI-018 失敗：選んだ元の詳細が読めない（404・E-PAGE-0
   await fromHere(page).click();
   await expect(dlg(page)).toBeVisible();
   await expect(pickDlg(page)).toHaveCount(0);
+});
+
+test("K446-UI-024 入力：元に担当者がいない詳細では、「担当者・承認する人」は外れたまま押せない形（title「元に担当者がいません」）。「複製して開く」で送る担当者は複製した本人（高本）で、copy に assignee は無い", async ({
+  page,
+}) => {
+  const a = await detailWith(page, { assignee: null });
+  await openDup(page);
+  const box = check(page, "担当者・承認する人");
+  await expect(box).not.toBeChecked();
+  await expect(box).toBeDisabled();
+  await expect(
+    dlg(page).locator(".k-f4-dup-row[aria-disabled='true']").filter({ hasText: "担当者・承認する人" }),
+  ).toHaveAttribute("title", "元に担当者がいません");
+  await go(page).click();
+  await settledDetail(page);
+  expect(a.d.post.posts).toHaveLength(1);
+  expect(a.d.post.posts[0]!.body).toEqual(
+    full({ assignee_member_id: ME, copy: ["body", "test_specs", "references", "children"] }),
+  );
+});
+
+test("K446-UI-025 入力：元の期限が空（null）の詳細では、期限は「日付を選ぶ」で開き、「複製して開く」を押しても口へ送らず期限の下に「期限を入れてください」。日付の小窓で 11/24 を選ぶと理由が消え、その日で送れる", async ({
+  page,
+}) => {
+  const a = await detailWith(page, { due_on: null });
+  await openDup(page);
+  await expect(dueBtn(page)).toContainText("日付を選ぶ");
+  await go(page).click();
+  await expect(dlg(page).getByText("期限を入れてください", { exact: true })).toBeVisible();
+  expect(a.d.post.posts).toEqual([]);
+  await dueBtn(page).click();
+  await dateDlg(page).getByRole("button", { name: "11月24日（火）", exact: true }).click();
+  await dateDlg(page).getByRole("button", { name: "11/24 にする", exact: true }).click();
+  await expect(dueBtn(page)).toContainText("11/24（火）");
+  await expect(dlg(page).getByText("期限を入れてください", { exact: true })).toHaveCount(0);
+  await go(page).click();
+  await settledDetail(page);
+  expect(a.d.post.posts).toHaveLength(1);
+  expect(a.d.post.posts[0]!.body["due_on"]).toBe("2026-11-24");
+});
+
+test("K446-UI-026 失敗：元の種別が選べなくなった（404・E-VAL-014・欄 kind_id）と、正本の文が箱に出る。小窓に種別を選び直す欄は無く、直した題名は残り、押し直しても送る種別は元のまま（黙って変えない）", async ({
+  page,
+}) => {
+  const a = await detailWith(page);
+  a.d.post.on.create = () => errReply(404, "E-VAL-014", "kind_id");
+  await openDup(page);
+  await titleBox(page).fill("12 月分の請求書を送る");
+  await go(page).click();
+  await expect(alertOf(page)).toHaveText(msgOf("E-VAL-014"));
+  await expect(dlg(page).getByRole("combobox", { name: "種別" })).toHaveCount(0);
+  await go(page).click();
+  await expect(alertOf(page)).toHaveText(msgOf("E-VAL-014"));
+  expect(a.d.post.posts).toHaveLength(2);
+  expect(a.d.post.posts[1]!.body["kind_id"]).toBe(TASK);
+  expect(a.d.post.posts[1]!.body["title"]).toBe("12 月分の請求書を送る");
+  expect(page.url()).toContain(`/tickets/${TICKET}`);
 });
 
 // ================================================================ 幅・突き合わせ・口の数・キーボード
