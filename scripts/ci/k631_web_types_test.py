@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import pathlib
 import re
@@ -70,6 +71,10 @@ class DeferStillChecksTypes(unittest.TestCase):
         self.assertTrue(step_runs("defer", "true"), "画面の範囲を含み、画面の試験を後回しにする回（web=defer）でも型の確かめは流れる")
         self.assertFalse(web_job_builds("defer", "true"), "（前提）defer の回は web の組＝next build が流れない。だから型の段が要る")
         self.assertIn("steps.scope.outputs.web", str(st.get("if")), "条件は範囲の台本（G0）の答え web を読む")
+        steps = JOBS["static"]["steps"]
+        scope_at = [i for i, x in enumerate(steps) if x.get("id") == "scope"]
+        self.assertEqual(len(scope_at), 1, "static の組に id: scope の段（G0）がちょうど 1 つ")
+        self.assertGreater(steps.index(st), scope_at[0], "型の段は G0 より後ろ（前に置くと出力 web が空で、一度も流れない静かな死に段になる）")
 
     def test_K631_CI_002_not_run_twice_and_not_without_screens(self):
         self.assertFalse(step_runs("run", "true"), "web=run の回は web の組の next build が同じ型を見る。二重に流さない")
@@ -84,7 +89,11 @@ class DeferStillChecksTypes(unittest.TestCase):
     def test_K631_CI_003_the_step_is_light_and_in_the_pre_push_check(self):
         job, st = the_step()
         run = str(st["run"])
-        self.assertRegex(run, r"next typegen[^&]*&&[^&]*tsc --noEmit", "route の型を作ってから tsc（next build の型の確かめと同じ物。typegen を飛ばすと typedRoutes の型が無く弱い）")
+        self.assertRegex(run, r"NEXT_DIST_DIR=\.next-prod\s+pnpm[^&]*next typegen\s*&&[^&]*tsc --noEmit",
+                         "route の型を .next-prod に作ってから tsc。出力先は build:test と同じ：tsconfig は .next を除き .next-prod/types だけを数えるので、揃えないと Link の型（link.d.ts）とページの型（validator.ts）が tsc に入らず、next build より弱い確かめになる")
+        web_dir = ROOT / "apps" / "web"
+        self.assertIn(".next-prod/types/**/*.ts", (web_dir / "tsconfig.json").read_text(encoding="utf-8"), "（前提）tsc が数える route の型の置き場")
+        self.assertIn("NEXT_DIST_DIR=.next-prod", json.loads((web_dir / "package.json").read_text(encoding="utf-8"))["scripts"]["build:test"], "（前提）build:test の出力先も .next-prod")
         self.assertIn("@kaname/web", run, "画面（apps/web）の型を見る")
         for heavy in ("build:test", "next build", "docker", "playwright", "db:migrate"):
             self.assertNotIn(heavy, run, f"軽い段にする（{heavy} を呼ばない）")
