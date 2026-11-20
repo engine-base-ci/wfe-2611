@@ -3,8 +3,8 @@
 //   詳細の部品 features/F4/create-ticket/detail-head.tsx・components/k）を、決めた値で並べる。1 つの id ＝ 1 つの状態。
 //   代表の答え（段7-代表に聞くこと.md の末尾・answer=eaa451436670・f5cd1647389f）：⑤ 開き直すを入れる／⑧ 読める人は書ける／⑨ 知らせる人の欄を残す／
 //   ⑬「新しい」の印とタブの数を出す／⑯ AI の決定の案は人が書く所まで（AI の案の欄はグレー）／⑰ 決定の取り消しは印と理由を付けて残す／残りの 17 個は勧めのとおり
-//   本番の詳細の部品（ticket-detail.tsx・detail-panel.tsx）は変えない。差し込み口（S7-D0）ができるまで、詳細の並びはここで同じクラスで組む。
-//   ticket は今は流れのまとめ（K-66）。葉の番号を PM が決めたら、leaf（切り方.md の仮の名前）の葉の番号に替える
+//   本番の詳細の部品（ticket-detail.tsx・detail-panel.tsx）はここでは使わない。詳細の並びはここで同じクラスで組む（差し込み口は K-380・その先の入れ物は K-382）。
+//   ticket はその状態を本物にする画面の葉（K-382・K-392〜K-398・段 7 の切る段で決めた番号）
 //   製品の時点（ps）：PS0 登録直後（PC なし）／PS2 使っている（AI の実行・承認待ちが在る）
 import { PanelRight } from "lucide-react";
 import type { ReactNode } from "react";
@@ -52,10 +52,8 @@ export interface MockEntry {
   /** 製品の時点 */
   ps: ProductState;
   label: string;
-  /** この状態を本物にする葉（今は流れのまとめ。番号が決まったら葉に替える） */
+  /** この状態を本物にする画面の葉（K-382・K-392〜K-398。頭の欄 mock: と両向きで合う・canvas_field_gate） */
   ticket: string;
-  /** 切り方.md の仮の葉の名前 */
-  leaf: string;
 }
 
 export const MOCKS: readonly MockEntry[] = [
@@ -64,186 +62,163 @@ export const MOCKS: readonly MockEntry[] = [
     screen: "tickets",
     ps: "PS0",
     label: "詳細の全体：段 7 で生きる 4 つの所",
-    ticket: "K-66",
-    leaf: "S7-W0",
+    ticket: "K-382",
   },
   {
     id: "prog-menu",
     screen: "tickets",
     ps: "PS0",
     label: "段の札を押した（未着手のチケット・選ぶ物は色つきの札）",
-    ticket: "K-66",
-    leaf: "S7-W4",
+    ticket: "K-395",
   },
   {
     id: "prog-hold-dialog",
     screen: "tickets",
     ps: "PS0",
     label: "保留にする小窓（再開の条件が空で押した）",
-    ticket: "K-66",
-    leaf: "S7-W4",
+    ticket: "K-395",
   },
   {
     id: "prog-hold-band",
     screen: "tickets",
     ps: "PS0",
     label: "保留中のチケット（題名の下の帯）",
-    ticket: "K-66",
-    leaf: "S7-W4",
+    ticket: "K-395",
   },
   {
     id: "prog-locked",
     screen: "tickets",
     ps: "PS2",
     label: "承認待ちの間は段を変えられない（鍵の札）",
-    ticket: "K-66",
-    leaf: "S7-W4",
+    ticket: "K-395",
   },
   {
     id: "prog-time",
     screen: "tickets",
     ps: "PS2",
     label: "実績（人が使った時間）を直す",
-    ticket: "K-66",
-    leaf: "S7-W4",
+    ticket: "K-395",
   },
   {
     id: "prog-readonly",
     screen: "tickets",
     ps: "PS2",
     label: "閲覧のみの人：段は字の札・実績に「直す」が無い",
-    ticket: "K-66",
-    leaf: "S7-W4",
+    ticket: "K-395",
   },
   {
     id: "prog-reopen",
     screen: "tickets",
     ps: "PS2",
     label: "完了したチケットを開き直す（段の札のメニュー）",
-    ticket: "K-66",
-    leaf: "S7-W4",
+    ticket: "K-395",
   },
   {
     id: "talk-list",
     screen: "tickets",
     ps: "PS2",
     label: "やり取り：ふつう（新しい方から 20 件・前の書き込みを見る・変更の 1 行・AI の実行・新しい印）",
-    ticket: "K-66",
-    leaf: "S7-W1",
+    ticket: "K-392",
   },
   {
     id: "talk-empty",
     screen: "tickets",
     ps: "PS0",
     label: "やり取り：「話だけ」で絞って何も無い",
-    ticket: "K-66",
-    leaf: "S7-W1",
+    ticket: "K-392",
   },
   {
     id: "talk-loading-failed",
     screen: "tickets",
     ps: "PS0",
     label: "やり取り：読めない（もう一度読む）",
-    ticket: "K-66",
-    leaf: "S7-W1",
+    ticket: "K-392",
   },
   {
     id: "talk-compose",
     screen: "tickets",
     ps: "PS0",
     label: "書く欄：@ の候補・知らせる人",
-    ticket: "K-66",
-    leaf: "S7-W2",
+    ticket: "K-393",
   },
   {
     id: "talk-compose-stage",
     screen: "tickets",
     ps: "PS0",
     label: "書く欄：状態 ▾ で保留を選んだ（理由と再開の条件）",
-    ticket: "K-66",
-    leaf: "S7-W5",
+    ticket: "K-396",
   },
   {
     id: "talk-edit",
     screen: "tickets",
     ps: "PS0",
     label: "自分の書き込みの「…」・直した印・その場で直す",
-    ticket: "K-66",
-    leaf: "S7-W3",
+    ticket: "K-394",
   },
   {
     id: "talk-delete",
     screen: "tickets",
     ps: "PS0",
     label: "書き込みを消す確かめと、消した跡の 1 行",
-    ticket: "K-66",
-    leaf: "S7-W3",
+    ticket: "K-394",
   },
   {
     id: "talk-send",
     screen: "tickets",
     ps: "PS0",
     label: "送れなかった（書いた字は残る）",
-    ticket: "K-66",
-    leaf: "S7-W2",
+    ticket: "K-393",
   },
   {
     id: "talk-cannot",
     screen: "tickets",
     ps: "PS2",
     label: "完了したチケットの書く欄（書けるが状態 ▾ は押せない）",
-    ticket: "K-66",
-    leaf: "S7-W2",
+    ticket: "K-393",
   },
   {
     id: "talk-narrow",
     screen: "tickets",
     ps: "PS2",
     label: "狭い幅：題名の下に「やり取り 3 ↓」・パネルは本文の下",
-    ticket: "K-66",
-    leaf: "S7-W1",
+    ticket: "K-392",
   },
   {
     id: "dec-log",
     screen: "tickets",
     ps: "PS0",
     label: "本文の決定ログ：一覧（改められた・取り消した・元の書き込みへ）",
-    ticket: "K-66",
-    leaf: "S7-W6",
+    ticket: "K-397",
   },
-  { id: "dec-empty", screen: "tickets", ps: "PS0", label: "決定がまだ無い", ticket: "K-66", leaf: "S7-W6" },
+  { id: "dec-empty", screen: "tickets", ps: "PS0", label: "決定がまだ無い", ticket: "K-397" },
   {
     id: "dec-from-message",
     screen: "tickets",
     ps: "PS0",
     label: "書き込みを決定にする小窓（AI の案はグレー）",
-    ticket: "K-66",
-    leaf: "S7-W7",
+    ticket: "K-398",
   },
   {
     id: "dec-add",
     screen: "tickets",
     ps: "PS0",
     label: "決定を足す小窓（直接書く・空で押した）",
-    ticket: "K-66",
-    leaf: "S7-W6",
+    ticket: "K-397",
   },
-  { id: "dec-revise", screen: "tickets", ps: "PS0", label: "決定を改める小窓", ticket: "K-66", leaf: "S7-W7" },
+  { id: "dec-revise", screen: "tickets", ps: "PS0", label: "決定を改める小窓", ticket: "K-398" },
   {
     id: "dec-cancel",
     screen: "tickets",
     ps: "PS0",
     label: "決定を取り消す確かめ（理由が空で押した）",
-    ticket: "K-66",
-    leaf: "S7-W7",
+    ticket: "K-398",
   },
   {
     id: "dec-conflict",
     screen: "tickets",
     ps: "PS0",
     label: "同時にほかの人が改めていた",
-    ticket: "K-66",
-    leaf: "S7-W7",
+    ticket: "K-398",
   },
 ];
 
@@ -387,7 +362,7 @@ function MockMeta({ stage }: { stage: ReactNode }) {
       <span data-part="created" className="k-detail-created">
         作成 10/30 17:44
       </span>
-      <span className="k-detail-meta-side k-prog-meta-side">
+      <span className="k-detail-meta-side">
         <span data-part="start">
           開始日 <b>10/30</b>
         </span>
@@ -622,7 +597,7 @@ function view(id: string, theme: Theme): ReactNode {
           ps="PS2"
           stage={menu(ST.done!, true)}
           band={<Band tone="ok" title={completedLine({ at: "2026-11-02T06:30:00Z", by: "高本 聖斗" })} />}
-          panel={<TalkBody items={THREAD_FULL} composer={{ stageLocked: true }} />}
+          panel={<TalkBody items={THREAD_FULL} composer={{ notify: DEFAULT_NOTIFY, stageLocked: true }} />}
         />
       );
     case "talk-list":
@@ -745,7 +720,7 @@ function view(id: string, theme: Theme): ReactNode {
           ps="PS2"
           stage={menu(ST.done!)}
           band={<Band tone="ok" title={completedLine({ at: "2026-11-02T06:30:00Z", by: "高本 聖斗" })} />}
-          panel={<TalkBody items={THREAD_FULL} composer={{ stageLocked: true }} />}
+          panel={<TalkBody items={THREAD_FULL} composer={{ notify: DEFAULT_NOTIFY, stageLocked: true }} />}
         />
       );
     case "talk-narrow":

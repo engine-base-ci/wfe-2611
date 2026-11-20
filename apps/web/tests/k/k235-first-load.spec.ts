@@ -103,19 +103,24 @@ test("K235-UI-002 作る画面（/tickets?new=1）：答えの前に種別・人
   expect(dups([...l.before, ...l.after])).toEqual([]);
 });
 
-test("K235-UI-003 詳細（/tickets/:id）：答えの前に詳細と実行の一覧と /me が出る・答えの後に出た口 0・同じ口 2 回 0・口は 6 本以下", async ({
+test("K235-UI-003 詳細（/tickets/:id）：答えの前に詳細と実行の一覧とやり取りの最初の 20 件（K-392）と /me が出る・答えの後に出た口 0・同じ口 2 回 0・口は 7 本以下", async ({
   page,
 }) => {
   const l = await firstLoad(
     page,
     `/tickets/${TICKET}`,
-    [`GET /api/v1/tickets/${TICKET}`, `GET /api/v1/tickets/${TICKET}/runs`, "GET /api/auth-ext/me"],
+    [
+      `GET /api/v1/tickets/${TICKET}`,
+      `GET /api/v1/tickets/${TICKET}/runs`,
+      `GET /api/v1/tickets/${TICKET}/timeline`, // K-392：タブの読んでいない数を出すため、詳細の答えを待たずに同時に読む
+      "GET /api/auth-ext/me",
+    ],
     "detail",
   );
   const all = [...l.before, ...l.after];
   expect(l.after).toEqual([]);
   expect(dups(all)).toEqual([]);
-  expect(all.length, all.join("\n")).toBeLessThanOrEqual(6);
+  expect(all.length, all.join("\n")).toBeLessThanOrEqual(7); // K-392 がやり取りの読む口を 1 本足した（台帳 perf_budget.json と同じ）
 });
 
 test("K235-UI-004 承認待ち（/approvals）：答えの前に承認待ちと /me が出る・答えの後に出た口 0・同じ口 2 回 0・口は 4 本以下", async ({

@@ -18,11 +18,7 @@
   align-items: center;
   gap: var(--k-s-xs);
 }
-/* 箱は本文の道具の帯（詳細の上に貼り付く・z-index 1）より上に出す。メニューの型の置き場（Base UI の Positioner）は transform で重なりの層を作るので、層の順は置き場に持たせる（箱の z-index では届かない）。
-   本来はメニューの型（components/k/menu.tsx）が置き場に順を持つべき所。直すまで、使う側の箱を持つ置き場に当てる */
-[role="presentation"]:has(> .k-prog-menu) {
-  z-index: 2;
-}
+/* 箱を本文の道具の帯（詳細の上に貼り付く）より上に出すのは、メニューの型の置き場の重なりの順（K-381・components/k の .k-popup-layer）。ここでは当てない */
 .k-prog-menu {
   min-width: calc(var(--k-s-2xl) * 2);
 }
@@ -69,14 +65,4 @@
   gap: var(--k-s-sm);
 }
 
-/* ---- 幅 767 以下の頭の行（代表の直し 2026-11-20）：開始日・期限・段の札を横に並べ、頭の行を 2 行までにする。
-   今の詳細（ticket-detail.css）は 2 列の格子で段の札が 3 行目に落ちる。本番に入れるのは S7-D0／W0（K-350 の detail-head と重なる） ---- */
-@media (max-width: 767px) {
-  .k-detail-meta-side.k-prog-meta-side {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--k-s-xs) var(--k-s-sm);
-    margin-left: 0;
-  }
-}
+/* 幅 767 以下の頭の行（開始日・期限・段の札を横に並べて 2 行まで・代表の直し answer=fabd031f9b37）は、詳細の CSS（features/F4/create-ticket/ticket-detail.css）の 1 か所が持つ（K-380）。ここに同じ物を持たない */
