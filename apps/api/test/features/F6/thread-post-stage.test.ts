@@ -11,9 +11,9 @@ import {
   setupProgress,
   CONF_BUSY,
   CONF_DONE,
-  VAL_STAGE,
+  CONF_STAGE,
+  CONF_HOLD_NEED,
   HOLD_RESUME_TEXT,
-  VAL_HOLD_RESUME,
   STAGE_KIND,
   f,
   T,
@@ -97,16 +97,16 @@ describe("K-389 書き込みと一緒に段を変える", () => {
     ]);
   });
 
-  it("K389-API-003 保留にするのに再開の条件が無い：422 E-VAL-047（欄 resume_condition・文は「再開の条件を書いてください」）・書き込みも段も残らない（1 つの取引）", async () => {
+  it("K389-API-003 段の id で保留を選んで再開の条件が無い：409 E-CONF-035（欄 resume_condition・文は「再開の条件を書いてください」）・書き込みも段も残らない（1 つの取引）", async () => {
     const t = await ticket({ stage: "doing" });
     const r = await say(boss, t.id, {
       body: "止めます",
       stage_id: await stageOf(T.tenantId, "hold"),
       hold_reason: "待ち",
     });
-    expect(r.status).toBe(422);
+    expect(r.status).toBe(409);
     const j = await json(r);
-    expect(j["code"]).toBe(VAL_HOLD_RESUME);
+    expect(j["code"]).toBe(CONF_HOLD_NEED);
     expect(fields(j)).toEqual(["resume_condition"]);
     expect(j.details?.[0]?.message).toBe(HOLD_RESUME_TEXT);
     await nothing(t.id, "doing");
@@ -120,12 +120,12 @@ describe("K-389 書き込みと一緒に段を変える", () => {
     await nothing(t.id, "todo");
   });
 
-  it("K389-API-005 行き先が仕組みの段・完了：422 E-VAL-040・書き込みも残らない", async () => {
+  it("K389-API-005 段の id で行き先が仕組みの段・完了：409 E-CONF-034・書き込みも残らない", async () => {
     const t = await ticket({ stage: "doing" });
     for (const key of ["awaiting_approval", "done"]) {
       const r = await say(boss, t.id, { body: "変えます", stage_id: await stageOf(T.tenantId, key) });
-      expect(r.status, key).toBe(422);
-      expect((await json(r))["code"], key).toBe(VAL_STAGE);
+      expect(r.status, key).toBe(409);
+      expect((await json(r))["code"], key).toBe(CONF_STAGE);
     }
     await nothing(t.id, "doing");
   });
