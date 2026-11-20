@@ -337,15 +337,12 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     }
   });
 
-  it("K60-API-022 入力：開始が期限より後：409（E-DUE-004・欄なし・K-639 で 422 から替えた）", async () => {
+  it("K60-API-022 入力：開始が期限より後：422", async () => {
     const r = await create(writer, body({ start_on: jst(10), due_on: jst(3) }));
-    expect(r.status, await r.clone().text()).toBe(409);
-    const j = await json(r);
-    expect(j["code"]).toBe("E-DUE-004");
-    expect(j["details"]).toBeUndefined();
+    expect(fields(await json(r))).toContain("start_on");
   });
 
-  it("K60-API-023 入力：期限が今日より前：409（E-VAL-012・D-128.138・K-639 で 422 から替えた）。今日は作れる。開始は過去も入れられる", async () => {
+  it("K60-API-023 入力：期限が今日より前：422（E-VAL-012・D-128.138）。今日は作れる。開始は過去も入れられる", async () => {
     // 今日の日付は試験の外から渡す（日本時間の 0 時をまたいでも落ちない）。境目そのものは checkCreate と todayJst で見る
     const today = "2026-11-07";
     const base = { ...body(), due_on: today };
@@ -359,7 +356,7 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     expect(todayJst(new Date("2026-11-06T15:00:00.000Z"))).toBe("2026-11-07");
     // 口でも止まる。0 時をまたいでも結果が変わらない幅（2 日前・2 日後）で見る
     const r = await create(writer, body({ due_on: jst(-2) }));
-    expect(r.status).toBe(409);
+    expect(r.status).toBe(422);
     expect((await json(r))["code"]).toBe("E-VAL-012");
     await createOk(writer, body({ start_on: jst(-30), due_on: jst(2) }));
   });

@@ -1,25 +1,21 @@
 // K-639「記憶・接続コードの引き取り・チケットを作るの契約 fuzz の借り」の単体の試験（口・本物の DB）。名前の頭の行 ID（K639-API-…）は 11_tickets/K-639.md の表と 1 対 1。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 //   形どおりの入力（契約に合う入力）は 422 で断らない。形の誤りは契約に書いた形のとおり 422。
-//   DB の中身・今日の日付で決まる断りは 422 にしない：使えない接続コードは 404 E-CONN-013、今日より前の期限は 409 E-VAL-012。
+//   DB の中身で決まる断りは 422 にしない：使えない接続コードは 404 E-CONN-013。チケットを作るの分は K-437 へ移した。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHash, randomUUID } from "node:crypto";
 import { CATALOG } from "@kaname/errors";
 import { agentHooks } from "../../../src/hooks/agent.js";
-import { ticketHooks } from "../../../src/hooks/tickets.js";
 import { makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
 
 let f: Fixture;
 let T: { tenantId: string; rootScope: string };
 let writer: Person;
-let mate: Person;
-let task: { id: string };
 
 type Json = Record<string, unknown> & { data?: Record<string, unknown>; details?: { field: string }[] };
 const json = async (r: Response) => (await r.clone().json()) as Json;
 const fields = (j: Json) => (j.details ?? []).map((d) => d.field);
 const msg = (code: string) => CATALOG[code]?.message ?? `（errors.json に ${code} が無い）`;
-const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 const count = async (sql: string, p: unknown[] = []) => Number((await f.admin.query<{ n: string }>(sql, p)).rows[0]!.n);
 
 const remember = (body: Record<string, unknown>) => f.req("POST", "/memories", { body, headers: writer.auth });
@@ -37,29 +33,12 @@ const claim = (code: string) =>
 const bridgeRows = (memberId: string) =>
   count("select count(*) as n from sessions where member_id = $1 and kind_id = 'bridge'", [memberId]);
 
-const ticketBody = (extra: Record<string, unknown> = {}) => ({
-  scope_id: T.rootScope,
-  kind_id: task.id,
-  title: "契約の形を確かめる",
-  assignee_member_id: mate.id,
-  due_on: jst(3),
-  sections: { purpose: "目的", done: "完了の条件", todo: "実施事項" },
-  ...extra,
-});
-const create = (b: unknown) => f.req("POST", "/tickets", { body: b, headers: writer.auth });
-const ticketsOf = () => count("select count(*) as n from tickets where tenant_id = $1", [T.tenantId]);
 
 beforeAll(async () => {
-  f = await makeFixture([ticketHooks, agentHooks]);
-  for (const op of ["createTicket", "createMemory", "updateMemory", "createPairingCode"]) f.limits[op] = 10_000;
+  f = await makeFixture([agentHooks]);
+  for (const op of ["createMemory", "updateMemory", "createPairingCode"]) f.limits[op] = 10_000;
   T = await f.company("K639 の会社", "KF");
   writer = await f.person(T.tenantId, T.rootScope, { name: "書く人", ticketAbility: "edit" });
-  mate = await f.person(T.tenantId, T.rootScope, { name: "担当の人", ticketAbility: "edit" });
-  const kinds = (await json(await f.req("GET", "/ticket_kinds", { headers: writer.auth }))).data as unknown as {
-    id: string;
-    name: string;
-  }[];
-  task = kinds.find((k) => k.name === "タスク")!;
 }, 60_000);
 afterAll(async () => {
   await f?.close();
@@ -192,78 +171,6 @@ describe("K-639 PC をつなぐ（引き取り）：使えない接続コード�
     const r = await claim(code);
     expect(r.status, await r.clone().text()).toBe(201);
     expect(await bridgeRows(p.id)).toBe(1);
-  });
-});
-
-describe("K-639 チケットを作る：期限・開始は暦にある日付、期限切れは 409", () => {
-  it("K639-API-009 期限・開始が暦に無い日付（0000-00-00・2026-02-30・2026-13-01）は 422・欄 due_on／start_on。暦にある日付（うるう日を含む）と、開始が空は 201", async () => {
-    const before = await ticketsOf();
-    for (const due_on of ["0000-00-00", "2026-02-30", "2026-13-01"]) {
-      const r = await create(ticketBody({ due_on }));
-      expect(r.status, due_on).toBe(422);
-      expect(fields(await json(r)), due_on).toContain("due_on");
-    }
-    for (const start_on of ["0000-00-00", "2026-02-30"]) {
-      const r = await create(ticketBody({ start_on }));
-      expect(r.status, start_on).toBe(422);
-      expect(fields(await json(r)), start_on).toContain("start_on");
-    }
-    expect(await ticketsOf()).toBe(before);
-    for (const b of [ticketBody({ due_on: "2096-02-29" }), ticketBody({ start_on: "" }), ticketBody({ start_on: "2020-02-29" })]) {
-      const r = await create(b);
-      expect(r.status, `${JSON.stringify(b)}：${await r.clone().text()}`).toBe(201);
-    }
-  });
-
-  it("K639-API-010 期限が今日より前：409・E-VAL-012・正本の文（422 にしない）。チケットは増えない。今日は 201", async () => {
-    const before = await ticketsOf();
-    const r = await create(ticketBody({ due_on: jst(-1) }));
-    expect(r.status, await r.clone().text()).toBe(409);
-    const j = await json(r);
-    expect(j["code"]).toBe("E-VAL-012");
-    expect(j["message"]).toBe(msg("E-VAL-012"));
-    expect(j["details"], "409 には details を付けない").toBeUndefined();
-    const both = await create(ticketBody({ due_on: jst(-1), title: "" }));
-    expect(both.status, "期限の断りが先（ほかの欄の誤りと一緒でも 409）").toBe(409);
-    expect((await json(both))["code"]).toBe("E-VAL-012");
-    expect(await ticketsOf()).toBe(before);
-    const today = await create(ticketBody({ due_on: jst(0) }));
-    expect(today.status, await today.clone().text()).toBe(201);
-  });
-
-  it("K639-API-011 優先度「高」は理由が要る：理由が無い・空白だけは 422・欄 priority_reason。理由があれば 201。優先度が空・中は理由を見ない", async () => {
-    const before = await ticketsOf();
-    for (const extra of [{ priority: "high" }, { priority: "high", priority_reason: "   " }]) {
-      const r = await create(ticketBody(extra));
-      expect(r.status, JSON.stringify(extra)).toBe(422);
-      expect(fields(await json(r)), JSON.stringify(extra)).toContain("priority_reason");
-    }
-    expect(await ticketsOf()).toBe(before);
-    for (const extra of [{ priority: "high", priority_reason: "取引先が待っている" }, { priority: "" }, { priority: "mid" }]) {
-      const r = await create(ticketBody(extra));
-      expect(r.status, `${JSON.stringify(extra)}：${await r.clone().text()}`).toBe(201);
-    }
-  });
-});
-
-describe("K-639 チケットを作る：開始が期限より後は 409 E-DUE-004", () => {
-  it("K639-API-012 開始が期限より後：409・E-DUE-004・正本の文・欄／details なし・チケットは増えない。開始と期限が同じ日・開始が前の日は 201。期限が今日より前も重なれば E-VAL-012 が先", async () => {
-    const before = await ticketsOf();
-    const r = await create(ticketBody({ start_on: jst(10), due_on: jst(3) }));
-    expect(r.status, await r.clone().text()).toBe(409);
-    const j = await json(r);
-    expect(j["code"]).toBe("E-DUE-004");
-    expect(j["message"]).toBe(msg("E-DUE-004"));
-    expect(j["error"]).toBe("conflict");
-    for (const k of ["field", "details"]) expect(j[k], k).toBeUndefined();
-    expect(await ticketsOf()).toBe(before);
-    const both = await create(ticketBody({ start_on: jst(-1), due_on: jst(-3) }));
-    expect(both.status).toBe(409);
-    expect((await json(both))["code"], "期限が今日より前の断りが先").toBe("E-VAL-012");
-    for (const extra of [{ start_on: jst(3), due_on: jst(3) }, { start_on: jst(1), due_on: jst(3) }]) {
-      const ok = await create(ticketBody(extra));
-      expect(ok.status, `${JSON.stringify(extra)}：${await ok.clone().text()}`).toBe(201);
-    }
   });
 });
 
