@@ -264,3 +264,48 @@ test("K591-M1-05 運営のお知らせの読む側（E6）：行き先の無い�
   expect(rows.find((n) => n.id === noDest)!.read_at, "行き先の無い行が既読").not.toBeNull();
   expect(rows.find((n) => n.kind === "ops.announcement")!.read_at, "知らない種類の行は触らない").toBeNull();
 });
+
+test("K591-M1-06 鈴の口で見る：承認待ちの知らせは GET /notifications に札 approval・行き先 /tickets/<id>・題名つきの未読で出て、押して既読にすると未読だけの一覧から消える（F5 → F7。もとの K463-DB-011）", async ({
+  page,
+}) => {
+  const r = await ready(page, "口で見る");
+  const { number } = await ticketFacts(r.t);
+  // 任せるのは口で（画面で任せる道は M1-01 が通る）。PC が作る段を中身のある結果で終えると承認待ちになる
+  const delegated = await asPerson(page, r.me.token, "POST", `/tickets/${r.t}/delegate`, {});
+  expect(delegated.status, "任せる口が受ける").toBe(201);
+  const job = await takeSoon(r, "任せた仕事は任せた人の PC に渡る");
+  expect(await r.w.finish(job.job_id, { state: "done", result: AI.made, agent_session_id: r.session })).toEqual({
+    status: 201,
+    outcome: "awaiting_approval",
+  });
+  interface Item {
+    id: string;
+    kind: string;
+    tag: string;
+    href: string | null;
+    ticket_id: string | null;
+    title: string | null;
+    read: boolean;
+  }
+  const unreadItems = async (): Promise<Item[]> =>
+    ((await asPerson(page, r.me.token, "GET", "/notifications?unread=true")).data as unknown as Item[] | null) ?? [];
+  const item = (await unreadItems()).find((x) => x.kind === "approval.requested");
+  expect(item, "承認待ちの知らせが未読の一覧に出る").toBeDefined();
+  expect(item, "札・行き先・題名つきの未読で出る").toMatchObject({
+    tag: "approval",
+    href: `/tickets/${r.t}`,
+    ticket_id: r.t,
+    title: r.title,
+    read: false,
+  });
+  // 押す（画面）→ 既読の口が通り、未読だけの一覧から消える
+  await page.goto("/tickets");
+  await openBell(page);
+  const read = answered(page, "PATCH", NOTICE_RE);
+  await noticeRow(page, MSG.approvalText(number)).click();
+  expect((await read).status(), "既読の口が受ける").toBe(200);
+  expect(
+    (await unreadItems()).map((x) => x.id),
+    "既読にすると未読だけの一覧から消える",
+  ).not.toContain(item!.id);
+});

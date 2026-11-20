@@ -2,7 +2,7 @@
 //   正のモック：/dev/mock/f7 の f7-calendar・f7-calendar-day・f7-view-empty（本番と同じ部品 features/F7/calendar・代表 OK 待ち）。
 //   口：月の範囲は listTickets（view=all・scope_id・due_from・due_to・sort=due_on・limit=100・K-473）を、答えの next_cursor が無くなるまで読む。
 //   期限が決まっていないものは listTickets に due=none を付けて読む（仮の名前・K-473 に足してもらう物・K-481 の md「PM に確かめたいこと」1）。
-//   期限を動かすのは updateTicket（PATCH /api/v1/tickets/:id・体は due_on・due_reason・expected_due_on・K-483。エラーは E-DUE-001・002・004〜009〈003 は欠番・過去日は 409 E-DUE-009〉）。
+//   期限を動かすのは updateTicket（PATCH /api/v1/tickets/:id・体は due_on・due_reason・expected_due_on・K-483。エラーは E-DUE-001・002・004〜009〈003 は欠番・004 は K-639 が定義・過去日は 409 E-VAL-012〉）。
 //   外枠・一覧・口は前からの土台 list-mock.ts と K-478 の f7-list-mock.ts。固定の待ちは使わない。時計は page.clock で固定する（2026-11-02 月曜 10:00 日本時間）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
@@ -285,9 +285,9 @@ test("K481-UI-008 動かす先が今日より前・今の期限と同じ：前�
   await expect(d.getByRole("button", { name: "動かす", exact: true })).toHaveAttribute("aria-disabled", "true");
   await d.getByRole("button", { name: "動かす", exact: true }).click({ force: true });
   expect(c.patches).toEqual([]);
-  // 手元の確かめを抜けた日を、口が 409 E-DUE-009（今日より前）で断った：同じ文が動かす先の欄の下に出て、理由と動かす先は残る
+  // 手元の確かめを抜けた日を、口が 409 E-VAL-012（今日より前）で断った：同じ文が動かす先の欄の下に出て、理由と動かす先は残る
   await d.getByLabel("動かす先", { exact: true }).fill("2026-11-09");
-  c.next = () => fail(409, "E-DUE-009");
+  c.next = () => fail(409, "E-VAL-012");
   await d.getByRole("button", { name: "動かす", exact: true }).click();
   await expect.poll(() => c.patches.length).toBe(1);
   await expect(d.getByText(TEXT.past, { exact: true })).toBeVisible();

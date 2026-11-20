@@ -6,7 +6,7 @@
 //        → 200 { data: { ticket, changed, message_id } }。画面は成功の答えの中身を使わず getTicket を読み直す。体に K-483 が欄を足しても、試験は見る欄だけを見る（toMatchObject）
 //     GET   /api/v1/tickets/:id（getTicket）→ 前からの答えに can.due（書ける人かつ完了していない）を足す（K-483）
 //     失敗は KanameError の形 { error, code, message, detail }。番号は K-483 の表：
-//        422 E-DUE-001 理由が空／422 E-DUE-002 理由が 200 字を超える／409 E-DUE-009 期限が今日より前（文は E-VAL-012 と同じ）／409 E-DUE-004 開始日は期限より後にできない／
+//        422 E-DUE-001 理由が空／422 E-DUE-002 理由が 200 字を超える／409 E-VAL-012 期限が今日より前（K-639 が 409 にした番号・details なし）／409 E-DUE-004 開始日は期限より後にできない／
 //        409 E-DUE-005 子の期限が親の期限より後／409 E-DUE-006 この期限より後の期限を持つ子がいる／409 E-DUE-007 完了したチケット／409 E-DUE-008 同時に変えられた
 //   名前と日付はモック（apps/web/features/F7/saved/sample.ts・apps/web/app/(dev)/dev/mock/f7/states/saved.tsx）と同じにする（matchMock で字を比べるため）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）

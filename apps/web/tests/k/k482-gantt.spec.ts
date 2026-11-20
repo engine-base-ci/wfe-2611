@@ -4,7 +4,7 @@
 //   確かめの小窓（MoveImpactDialog）に渡す（やめれば棒は元の位置のまま・「動かす」で口に送り、読み直して描く）。
 //   口：棒の行は listTickets（view=all・scope_id・due_from＝見える範囲の最初の日・fields=start_on・sort=due_on・limit=100・K-473）を next_cursor が無くなるまで。
 //   開始・期限が無いものは due=none（仮の名前・K-473 に足してもらう物・K-482 の md「PM に確かめたいこと」1）。保留の理由と再開の条件は getTicket の hold（K-387）。
-//   期限を動かすのは updateTicket（PATCH /api/v1/tickets/:id・体は due_on・start_on・due_reason・expected_due_on・expected_start_on・K-483。E-DUE-001・002・004〜009〈003 は欠番・過去日は 409 E-DUE-009〉）。
+//   期限を動かすのは updateTicket（PATCH /api/v1/tickets/:id・体は due_on・start_on・due_reason・expected_due_on・expected_start_on・K-483。E-DUE-001・002・004〜009〈003 は欠番・004 は K-639 が定義・過去日は 409 E-VAL-012〉）。
 //   外枠・一覧・口は前からの土台 list-mock.ts と K-478 の f7-list-mock.ts。固定の待ちは使わない。時計は page.clock で固定（2026-11-02 月曜 10:00 日本時間）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
@@ -361,7 +361,7 @@ test("K482-UI-010 動かす（成功）：理由を入れて「11/09 にする�
   expect(c.list.length).toBeGreaterThanOrEqual(2);
 });
 
-test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）・409 E-DUE-009（今日より前）・403・500 は小窓の上の role=alert に正本の文（E-DUE-005・E-DUE-009・E-PAGE-002・E-PAGE-007 の 1 文目）。理由は残り、小窓は開いたまま・棒は動かない。二度押しは口に 1 回だけ（押している間は押せない形）", async ({
+test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）・409 E-VAL-012（今日より前）・403・500 は小窓の上の role=alert に正本の文（E-DUE-005・E-VAL-012・E-PAGE-002・E-PAGE-007 の 1 文目）。理由は残り、小窓は開いたまま・棒は動かない。二度押しは口に 1 回だけ（押している間は押せない形）", async ({
   page,
 }) => {
   const { c } = await setup(page);
@@ -372,7 +372,7 @@ test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）�
   await reasonBox(page).fill("理由");
   for (const [r, text] of [
     [fail(409, "E-DUE-005"), TEXT.overParent],
-    [fail(409, "E-DUE-009"), TEXT.past],
+    [fail(409, "E-VAL-012"), TEXT.past],
     [fail(403, "FORBIDDEN"), "この画面を見る権限がありません。"],
     [fail(500, "INTERNAL"), TEXT.loadFailed],
   ] as const) {
@@ -452,9 +452,9 @@ test("K482-UI-014 日を入れる：「EG-131 に日を入れる」を押すと�
   await d.getByRole("button", { name: "10/30 にする", exact: true }).click();
   await expect(d.getByText(TEXT.past, { exact: true })).toBeVisible();
   expect(c.patches).toEqual([]);
-  // 手元の確かめを抜けた日を、口が 409 E-DUE-009 で断った：同じ文が期限の欄の下に出て、小窓は開いたまま
+  // 手元の確かめを抜けた日を、口が 409 E-VAL-012 で断った：同じ文が期限の欄の下に出て、小窓は開いたまま
   await d.getByLabel("期限", { exact: true }).fill("2026-11-12");
-  c.next = () => fail(409, "E-DUE-009");
+  c.next = () => fail(409, "E-VAL-012");
   await d.getByRole("button", { name: "11/12 にする", exact: true }).click();
   await expect.poll(() => c.patches.length).toBe(1);
   await expect(d.getByText(TEXT.past, { exact: true })).toBeVisible();

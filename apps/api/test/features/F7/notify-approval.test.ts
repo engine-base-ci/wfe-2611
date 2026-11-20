@@ -13,16 +13,17 @@
 import { describe, expect, it } from "vitest";
 import {
   ARTIFACT,
+  approved,
   auth,
   boss,
   delegated,
   f,
   finish,
   json,
+  lastSeen,
   member,
   one,
   outsider,
-  pageOf,
   ready,
   req,
   setupNotify,
@@ -271,26 +272,7 @@ describe("K-463 承認待ちになったとき承認する人に知らせを書�
     expect(JSON.stringify(rows)).not.toContain("御中");
   });
 
-  it("K463-DB-011 鈴に出る：書いた知らせは K-461 の一覧に札「approval」・行き先 /tickets/<id> で出て、押す（既読）と未読の一覧から消える", async () => {
-    await ready();
-    const tm = await team("AI を動かす人");
-    const t = await ticket({ assignee: tm.by, title: "鈴に出るチケット" });
-    await aiFinishes(t, tm);
-    const page = await pageOf(tm.by, "unread=true");
-    const item = page.data.find((x) => x.kind === KIND)!;
-    expect(item).toMatchObject({
-      tag: "approval",
-      href: `/tickets/${t.id}`,
-      ticket_id: t.id,
-      title: "鈴に出るチケット",
-      read: false,
-    });
-    const r = await req("PATCH", `/notifications/${item.id}`, { body: { read: true }, headers: auth(tm.by) });
-    expect(r.status).toBe(200);
-    expect((await pageOf(tm.by, "unread=true")).data.map((x) => x.id)).not.toContain(item.id);
-  });
-
-  it("K463-DB-012 引き金の形：approvals への足し（行ごと）だけで動く・security definer・search_path 固定。作る段の終わりの関数（app.bridge_finish_job）は作り直していない", async () => {
+  it("K463-DB-011 引き金の形：approvals への足し（行ごと）だけで動く・security definer・search_path 固定。作る段の終わりの関数（app.bridge_finish_job）は作り直していない", async () => {
     await ready();
     const trg = await one<{ def: string; enabled: string }>(
       "select pg_get_triggerdef(t.oid) as def, t.tgenabled as enabled from pg_trigger t where t.tgname = 'approvals_notify_requested' and t.tgrelid = 'approvals'::regclass and not t.tgisinternal",
@@ -308,5 +290,25 @@ describe("K-463 承認待ちになったとき承認する人に知らせを書�
       "select pg_get_functiondef('app.bridge_finish_job(uuid,uuid,text,text,text,text)'::regprocedure) as def",
     );
     expect(finishDef.def).not.toContain("approval.requested");
+  });
+
+  it("K463-DB-012 24 時間の聞き直しで承認待ちに戻る（切り替わりの瞬間）：承認から 24 時間を過ぎた実行の仕事を PC が取りに来る前の片付けで止めると、新しい承認の行が足されて、承認待ちの知らせが承認の id ごとに 1 つずつ（最初と聞き直しで計 2 つ）になる", async () => {
+    await ready();
+    const t = await ticket({ title: "24 時間を過ぎるチケット" });
+    const a = await approved(t);
+    await f.admin.query(
+      "update approvals set decided_at = now() - interval '24 hours 1 minute' where ticket_id = $1 and decision is not null",
+      [t.id],
+    );
+    await lastSeen(a.pc.sid, 1);
+    await take(a.pc);
+    const asks = await rowsOf(boss.id);
+    const mine = asks.filter((r) => (r["payload"] as { ticket_id?: string }).ticket_id === t.id);
+    expect(mine, "最初の承認待ちと聞き直しの承認待ちで 1 つずつ").toHaveLength(2);
+    const ids = (await approvalsOf(t.id)).map((x) => x.id).sort();
+    expect(ids, "承認の行も 2 つ").toHaveLength(2);
+    expect(mine.map((r) => String(r["dedupe_key"])).sort(), "dedupe_key は承認の id ごと").toEqual(
+      ids.map((id) => `${KIND}:${id}`).sort(),
+    );
   });
 });

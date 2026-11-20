@@ -165,7 +165,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     await untouched(t.id, before);
   });
 
-  it("K483-API-007 過去の日：期限が昨日以前は 409 E-DUE-009（今日の日付で決まる断りなので 422 でなく 409・何も変わらない）。今日は通る。開始日は過去でもよい", async () => {
+  it("K483-API-007 過去の日：期限が昨日以前は 409 E-VAL-012（今日の日付で決まる断りなので 422 でなく 409・details なし・何も変わらない）。今日は通る。開始日は過去でもよい", async () => {
     const t = await ticket({ due: jst(5), start: jst(-3) });
     const before = await row(t.id);
     const r = await patch(boss, t.id, due(jst(-1)));

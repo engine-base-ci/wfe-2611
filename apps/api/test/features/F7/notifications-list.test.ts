@@ -411,7 +411,7 @@ describe("K-461 知らせを読む口", () => {
     expect(hrefOf("ticket.assigned", {})).toBeNull();
   });
 
-  it("K461-API-016 種類の表：本線の migration が書く種類は全部ある。段 7・段 9・段 8 の種類も入っている。札は決まった 6 つのどれか", async () => {
+  it("K461-API-016 種類の表：本線の migration が書く種類は全部ある。段 5・段 7・段 9・段 8 の種類も入っている。札は決まった 6 つのどれか", async () => {
     const { KINDS, KNOWN_KINDS, TICKET_KINDS, PARAM_KEYS } =
       await import("../../../src/features/F7/notifications/kinds.js");
     const dir = join(ROOT, "packages", "db", "migrations");
@@ -430,6 +430,7 @@ describe("K-461 知らせを読む口", () => {
       "ticket.stage_changed",
       "ticket.decision",
       "ticket.due_changed",
+      "ticket.sort_changed",
       "ticket.stopped",
       "approval.requested",
       "handover.requested",
@@ -455,6 +456,8 @@ describe("K-461 知らせを読む口", () => {
     for (const [kind, rule] of Object.entries(KINDS)) expect(tags.has(rule.tag), `${kind} の札 ${rule.tag}`).toBe(true);
     expect([...KNOWN_KINDS].sort()).toEqual(Object.keys(KINDS).sort());
     expect(TICKET_KINDS.every((k) => KINDS[k]!.ticket)).toBe(true);
+    // 段 5（K-440）が優先度・親を変えたとき担当者に書く知らせ：札 write・チケットに結ぶ
+    expect(KINDS["ticket.sort_changed"]).toMatchObject({ tag: "write", ticket: true });
     expect(KINDS["ticket.mentioned"]!.tag).toBe("mention");
     expect(KINDS["ticket.stopped"]!.tag).toBe("stopped");
     expect(KINDS["approval.requested"]!.tag).toBe("approval");

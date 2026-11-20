@@ -191,6 +191,11 @@ test("K597-X1-03 走っている AI を消す：PC が取った仕事と実行�
   const job = await takeSoon(r, "任せた仕事が PC に届く（走っている）");
   expect((await runsOf(r.t))[0], "消す前は走っている").toMatchObject({ job_state: "running" });
   expect(await deleteOnScreen(page, r.t, r.title)).toBe(200);
+  // 消す印を先に立ててから止めるので、K-464 の「止まったら担当者に知らせ」の引き金は消えたチケットでは書かない（受け箱の行で数える）
+  expect(
+    (await notesOf(r.me.memberId)).filter((n) => n.kind === "ticket.stopped"),
+    "消したのに「止まりました」の知らせが担当者に出ない",
+  ).toHaveLength(0);
   const runs = await runsOf(r.t);
   expect(runs[0], "仕事と実行が止まった").toMatchObject({ job_state: "stopped", status_id: "stopped" });
   expect(runs[0]!.why, "止めた理由").toBe(MSG.stoppedWhy);

@@ -346,16 +346,13 @@ describe("K-488 消す：承認待ち・走っている AI・消えた後の見�
     expect(by[decided]!).toMatchObject({ withdrawn_at: null, decision: "approve" });
   });
 
-  it("K488-API-018 走っている AI（動いている）は止まる：仕事・実行が stopped（理由はチケットが消されたので止めました）・旗が下りる・段は作業中に戻る・PC に止める合図・後から結果が来ても生き返らない・担当者への知らせは出ない。答えの stopped_runs は 1", async () => {
+  it("K488-API-018 走っている AI（動いている）は止まる：仕事・実行が stopped（理由はチケットが消されたので止めました）・旗が下りる・段は作業中に戻る・PC に止める合図・後から結果が来ても生き返らない。答えの stopped_runs は 1（担当者への知らせが出ないことは K-597 の K597-X1-03 が見る）", async () => {
     const p = await fresh("動いているのを消す人");
     const pc = await w.pcOf(p);
     const t = await w.make(p);
     const { runId, jobId } = await w.runningRun(p, pc, t);
-    const noticesBefore = await notices();
     const v = await done(p, t);
     expect(v.stopped_runs).toBe(1);
-    // 消す印（deleted_at）を先に立ててから止めるので、K-464 の「止まったら担当者に知らせ」の引き金は消えたチケットでは書かない
-    expect(await notices()).toBe(noticesBefore);
     const stopped = "チケットが消されたので止めました";
     expect((await q("select * from action_runs where id = $1", [runId]))[0]).toMatchObject({
       status_id: "stopped",
@@ -538,7 +535,7 @@ describe("K-488 消す：失敗の手順と守り", () => {
     expect((await q("select status_id from action_runs where id = $1", [runId]))[0]!["status_id"]).toBe("running");
   });
 
-  it("K488-API-027 手順「知らせ」は出さない：消しても受け箱の行は 1 つも増えない（取り下げた承認の承認する人にも・止めた AI の人にも）", async () => {
+  it("K488-API-027 手順「知らせ」は出さない：消しても受け箱の行は 1 つも増えない（取り下げた承認の承認する人にも。止めた AI の担当者の分は K-464 の引き金がつながる K-597 の K597-X1-03 が見る）", async () => {
     const t = await w.make(w.creator);
     await w.approval(t, w.creator);
     const before = await notices();

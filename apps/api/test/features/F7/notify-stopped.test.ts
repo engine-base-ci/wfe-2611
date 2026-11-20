@@ -321,7 +321,7 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect(item.params["reason"]).toBe("発注ナビの画面が変わっていた");
   });
 
-  it("K464-DB-014 24 時間の聞き直しで止めた仕事にも出る（切り替わりの瞬間）：承認から 24 時間を過ぎた実行の仕事を PC が取りに来る前の片付けで止めると、「止まった」と「承認待ち」の知らせが両方出る", async () => {
+  it("K464-DB-014 24 時間の聞き直しで止めた仕事にも出る（切り替わりの瞬間）：承認から 24 時間を過ぎた実行の仕事を PC が取りに来る前の片付けで止めると、「止まった」知らせが 1 つ出る（承認待ちの知らせを数えるのは K-463 の K463-DB-012）", async () => {
     await ready();
     const t = await ticket({ title: "24 時間を過ぎるチケット" });
     const a = await approved(t);
@@ -334,11 +334,6 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     const stopped = (await rowsOf(boss.id)).filter((r) => (r["payload"] as { ticket_id: string }).ticket_id === t.id);
     expect(stopped).toHaveLength(1);
     expect((stopped[0]!["payload"] as { reason: string }).reason).toContain("24 時間");
-    const asks = await f.admin.query(
-      "select 1 from notifications where member_id = $1 and event_kind_id = 'approval.requested' and payload->>'ticket_id' = $2",
-      [boss.id, t.id],
-    );
-    expect(asks.rowCount).toBe(2);
   });
 
   it("K464-DB-016 人を止めた・外したとき（G-14）：AI を動かした人が止められたとき、担当者が別なら担当者に出る。担当者本人が止められたなら出ない（宛先が今のメンバーでない）", async () => {

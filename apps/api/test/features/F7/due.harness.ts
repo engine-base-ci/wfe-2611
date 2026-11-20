@@ -16,13 +16,13 @@ import { makeFixture, type Fixture, type Person } from "../fixture.js";
 // ---- 決めた番号と文（11_tickets/K-483.md の表・errors.d/K-483.json）----
 export const DUE_NO_REASON = "E-DUE-001"; // 期限を変える理由を書いてください（422）
 export const DUE_REASON_LONG = "E-DUE-002"; // 理由は 200 文字までにしてください（422）
-// E-DUE-003 は使わない（欠番）。開始日と期限の前後は、両方を送っても片方だけ送っても 409 E-DUE-004（欄どうしの比べ合いは契約に書けない・PM の決め 2026-11-21）。
+// E-DUE-003 は使わない（欠番）。開始日と期限の前後は、両方を送っても片方だけ送っても 409 E-DUE-004（欄どうしの比べ合いは契約に書けない・PM の決め 2026-11-21）。E-DUE-004 は K-639（チケットを作る口の直し）が先に定義する物を使うだけで、K-483 は定義しない（文は K-483 の決め・K-639 が定義する）。
 export const DUE_ORDER_STATE = "E-DUE-004"; // 開始日は期限より後にできません（409・両方を送ったときも片方だけ送ったときも）
 export const DUE_OVER_PARENT = "E-DUE-005"; // 子のチケットの期限は、親のチケットの期限より後にできません（409）
 export const DUE_UNDER_CHILD = "E-DUE-006"; // この期限より後の期限を持つ子のチケットがあります（409）
 export const DUE_DONE = "E-DUE-007"; // 完了したチケットの期限は変えられません（409）
 export const DUE_STALE = "E-DUE-008"; // ほかの人が先に期限を変えました（409）
-export const DUE_PAST = "E-DUE-009"; // 期限は今日か、それより後の日にしてください（409・今日の日付で決まる。文は作る口の E-VAL-012 と同じ字・この口は E-VAL-012 を使わない）
+export const DUE_PAST = "E-VAL-012"; // 期限は今日か、それより後の日にしてください（409・class conflict・details なし。今日の日付で決まる断り。K-639 が E-VAL-012 を 409 にし、作る口もこの口も同じ番号を使う。新しい E-DUE- の番号は作らない）
 export const VAL_NOT_YET = "E-VAL-018"; // まだ変えられない欄（担当者は F8 の渡す口・題名・見込みは今は変えられない。優先度・親は K-440 の組）
 export const TEXT: Readonly<Record<string, string>> = {
   [DUE_NO_REASON]: "期限を変える理由を書いてください",
