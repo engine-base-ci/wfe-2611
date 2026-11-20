@@ -245,12 +245,12 @@ test("K446-UI-008 失敗：写すと親子が 3 段を超える（409・E-DUP-00
   expect(a.d.post.posts[1]!.body["copy"]).toEqual(["body", "assignee", "test_specs", "references"]);
 });
 
-test("K446-UI-009 失敗：本文を写さないと必須の区画が空で作れない（422・E-VAL-013）と、正本の文が箱に出る。「本文」を入れ直すと作れる", async ({
+test("K446-UI-009 失敗：本文を写さないと必須の区画が空で作れない（409・E-VAL-013・欄なし）と、正本の文が箱に出る。「本文」を入れ直すと作れる", async ({
   page,
 }) => {
   const a = await detailWith(page);
   let n = 0;
-  a.d.post.on.create = () => (++n === 1 ? errReply(422, "E-VAL-013", "sections") : a.d.post.ok());
+  a.d.post.on.create = () => (++n === 1 ? errReply(409, "E-VAL-013") : a.d.post.ok());
   await openDup(page);
   await check(page, "本文").uncheck();
   await go(page).click();

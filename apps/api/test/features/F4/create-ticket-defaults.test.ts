@@ -410,7 +410,7 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
     expect(await ticketsIn(T.tenantId)).toBe(before);
   });
 
-  it("K437-API-015 前から同じ番号のまま：親が無い・消えた・別の会社 → 404・E-PAGE-001／書けないグループ・別の会社のグループ → 403／必須の区画が空 → 422・E-VAL-013", async () => {
+  it("K437-API-015 前から同じ番号のまま：親が無い・消えた・別の会社 → 404・E-PAGE-001／書けないグループ・別の会社のグループ → 403／必須の区画が空 → 409・E-VAL-013・欄なし（PM の決め 2026-11-21 02:00：DB の種別の形で決まる物は契約に書けない）", async () => {
     const p = await createOk(writer);
     await f.admin.query("update tickets set deleted_at = now(), deleted_by = $2 where id = $1", [p["id"], writer.id]);
     const r1 = await create(writer, body({ parent_ticket_id: p["id"] }));
@@ -418,11 +418,13 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
     const r2 = await create(writer, body({ scope_id: O.rootScope }));
     expect(r2.status).toBe(403);
     const r3 = await create(writer, body({ sections: { purpose: "", done: "x", todo: "y" } }));
-    expect(r3.status).toBe(422);
-    expect((await json(r3))["code"]).toBe("E-VAL-013");
+    expect(r3.status).toBe(409);
+    const j3 = await json(r3);
+    expect(j3["code"]).toBe("E-VAL-013");
+    noFields(j3);
   });
 
-  it("K437-API-016 答えの体：404・409 にも code・正本の文（message）が付き、欄（field）・details・detail は付かない。404 の文は「見つかりませんでした」・409 の文は「親子は 3 段まで」", async () => {
+  it("K437-API-016 答えの体：404・409 にも code・正本の文（message）が付き、欄（field）・details・detail は付かない。404 の文は「見つかりませんでした」・409 の文は 3 つ（親子は 3 段まで・期限は今日か後・必須の区画は書かないと作れない）", async () => {
     const k = (
       await f.admin.query<{ id: string }>(
         "insert into ticket_kinds (tenant_id, name) values ($1, '消す種別 2') returning id",
@@ -442,10 +444,25 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
     expect(r409.status).toBe(409);
     expect(j409["message"]).toBe("チケットの親子は 3 段までです。ほかの親を選んでください");
     noFields(j409);
+    // 契約に書けない断り（今日で決まる期限・DB の種別の形で決まる必須の区画）も 409・欄なし（PM の決め 2026-11-21 02:00）
+    const rDue = await create(writer, body({ due_on: jst(-2) }));
+    const jDue = await json(rDue);
+    expect(rDue.status).toBe(409);
+    expect(jDue["code"]).toBe("E-VAL-012");
+    expect(jDue["message"]).toBe("期限は今日か、それより後の日にしてください");
+    noFields(jDue);
+    const rSec = await create(writer, body({ sections: { purpose: "", done: "x", todo: "y" } }));
+    const jSec = await json(rSec);
+    expect(rSec.status).toBe(409);
+    expect(jSec["code"]).toBe("E-VAL-013");
+    expect(jSec["message"]).toBe("この区画は書かないと作れません");
+    noFields(jSec);
   });
 
-  it("K437-API-017 エラーの正本と契約：E-VAL-015 は conflict（409）・E-PAGE-001 は 404 で、口が返す状態と正本から引いた状態が同じ。契約の createTicket の 4xx に 404 の E-PAGE-001・E-WT-001 と 409 の E-VAL-015 があり、404 の E-VAL-014 は無い（選べない選び先は E-PAGE-001）。正本（errors.json）に E-VAL-014 が無い（口がもう出さない番号は外した）", async () => {
+  it("K437-API-017 エラーの正本と契約：E-VAL-012・E-VAL-013・E-VAL-015 は conflict（409）・E-PAGE-001 は 404 で、口が返す状態と正本から引いた状態が同じ。契約の createTicket の 4xx に 404 の E-PAGE-001・E-WT-001 と 409 の E-VAL-012・E-VAL-013・E-VAL-015 があり、404 の E-VAL-014 は無い（選べない選び先は E-PAGE-001）。正本（errors.json）に E-VAL-014 が無い（口がもう出さない番号は外した）", async () => {
     expect(new KanameError("E-VAL-015").status).toBe(409);
+    expect(new KanameError("E-VAL-012").status).toBe(409);
+    expect(new KanameError("E-VAL-013").status).toBe(409);
     expect(new KanameError("E-PAGE-001").status).toBe(404);
     const eps = JSON.parse(
       readFileSync(fileURLToPath(new URL("../../../../../08_api/endpoints.json", import.meta.url)), "utf8"),
@@ -457,6 +474,8 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
     expect(pairs).toContain("404 E-PAGE-001");
     expect(pairs).toContain("404 E-WT-001");
     expect(pairs).toContain("409 E-VAL-015");
+    expect(pairs).toContain("409 E-VAL-012");
+    expect(pairs).toContain("409 E-VAL-013");
     expect(pairs).not.toContain("404 E-VAL-014");
     expect(pairs).not.toContain("422 E-VAL-014");
     const cat = JSON.parse(

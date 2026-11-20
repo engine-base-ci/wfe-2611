@@ -157,7 +157,7 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
     expect(secs["purpose"]).toBeUndefined(); // 課題に無い鍵は写らない
     expect(secs["constraints"]).toBeUndefined();
   });
-  it("K438-API-006 本文を写す：必須の区画が元にも入力にも空 × 作る：422・E-VAL-013（前のまま）・何も作られない", async () => {
+  it("K438-API-006 本文を写す：必須の区画が元にも入力にも空 × 作る：409・E-VAL-013・欄なし（K-437 が 422 から 409 に直した番号と同じ形）・何も作られない", async () => {
     const src = await makeSource();
     await f.admin.query(
       "delete from ticket_section_versions where ticket_id = $1 and section_id in (select id from ticket_sections where ticket_id = $1 and section_key = 'purpose')",
@@ -166,10 +166,10 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
     await f.admin.query("delete from ticket_sections where ticket_id = $1 and section_key = 'purpose'", [src["id"]]);
     const before = await snapshot();
     const r = await create(writer, body({ duplicate_of: src["id"], copy: ["body"] }));
-    expect(r.status).toBe(422);
+    expect(r.status).toBe(409);
     const j = await json(r);
     expect(j["code"]).toBe("E-VAL-013");
-    expect((j["details"] as { field: string }[]).map((d) => d.field)).toEqual(["sections.purpose"]);
+    noFields(j);
     expect(await snapshot()).toEqual(before);
   });
   it("K438-API-007 担当者を写す：担当者は元の担当者になる（入力の担当者は使わない）。その人の受け箱に「担当になりました」が 1 つ。担当者を外して複製（copy に assignee なし・入力は自分の id）なら入力の担当者（自分）", async () => {
@@ -358,14 +358,16 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
       ]),
     ).toBe(2);
   });
-  it("K438-API-021 複製の直後：期限は入力どおり（元の期限を渡せば元のまま）・題名に「（複製）」を付けない。今日より前の期限は前のまま 422・E-VAL-012", async () => {
+  it("K438-API-021 複製の直後：期限は入力どおり（元の期限を渡せば元のまま）・題名に「（複製）」を付けない。今日より前の期限は 409・E-VAL-012・欄なし", async () => {
     const src = await makeSource();
     const t = await createOk(writer, body({ duplicate_of: src["id"], title: src["title"], due_on: src["due_on"] }));
     expect(t["title"]).toBe("元の請求書");
     expect(t["due_on"]).toBe(src["due_on"]);
     const r = await create(writer, body({ duplicate_of: src["id"], due_on: jst(-1) }));
-    expect(r.status).toBe(422);
-    expect((await json(r))["code"]).toBe("E-VAL-012");
+    expect(r.status).toBe(409);
+    const jd = await json(r);
+    expect(jd["code"]).toBe("E-VAL-012");
+    noFields(jd);
   });
   it("K438-API-022 証跡：audit_events に ticket.duplicate が 1 行（元の id・写した物の並び・写した子の数）。題名と本文は入れない", async () => {
     const src = await makeSource();

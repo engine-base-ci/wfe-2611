@@ -46,6 +46,12 @@ const expectGone = (status: number, j: Record<string, unknown>, label = "") => {
   expect(j["code"], label).toBe("E-PAGE-001");
   for (const k of ["field", "details", "detail"]) expect(k in j, `${label} ${k}`).toBe(false);
 };
+/** 今日・DB の種別の形で決まる断り（PM の決め 2026-11-21 02:00・E-VAL-015 と同じ形）：409 で、欄・details・detail を付けない。「どの欄か」は画面が code で決める */
+const expectConflict = (status: number, j: Record<string, unknown>, code: string, label = "") => {
+  expect(status, label).toBe(409);
+  expect(j["code"], label).toBe(code);
+  for (const k of ["field", "details", "detail"]) expect(k in j, `${label} ${k}`).toBe(false);
+};
 const fields = (j: Record<string, unknown>) =>
   ((j["details"] as { field: string }[] | undefined) ?? []).map((d) => d.field);
 
@@ -311,15 +317,12 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     expect(t["title"]).toBe("ABC請求");
   });
 
-  it("K60-API-020 入力：必須の区画が空（タスクの目的・完了の条件・実施事項）：422（E-VAL-013）・その区画の理由", async () => {
+  it("K60-API-020 入力：必須の区画が空（タスクの目的・完了の条件・実施事項）：409（E-VAL-013・欄なし・PM の決め 2026-11-21 02:00）。何が空かは画面が種別の形から欄の下に出す", async () => {
     const r = await create(writer, body({ sections: { purpose: "目的だけ" } }));
-    expect(r.status).toBe(422);
-    const j = await json(r);
-    expect(j["code"]).toBe("E-VAL-013");
-    expect(fields(j)).toEqual(["sections.done", "sections.todo"]);
+    expectConflict(r.status, await json(r), "E-VAL-013", "タスク");
     // 種別ごとの必須（課題は 起きていること・影響・完了の条件）。マスタ 1 か所から引く
     const r2 = await create(writer, body({ kind_id: issue.id, sections: { happening: "止まる" } }));
-    expect(fields(await json(r2))).toEqual(["sections.impact", "sections.done"]);
+    expectConflict(r2.status, await json(r2), "E-VAL-013", "課題");
     // 会社が種別の必須を直せば、それに従う（D-125.53）
     await f.admin.query("update kind_sections set mode = 'show' where kind_id = $1 and section_key = 'todo'", [
       task.id,
@@ -348,7 +351,7 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     expect(fields(await json(r))).toContain("start_on");
   });
 
-  it("K60-API-023 入力：期限が今日より前：422（E-VAL-012・D-128.138）。今日は作れる。開始は過去も入れられる", async () => {
+  it("K60-API-023 入力：期限が今日より前：409（E-VAL-012・欄なし・今日で決まる物なので契約に書けない・PM の決め 2026-11-21 02:00・D-128.138）。今日は作れる。開始は過去も入れられる", async () => {
     // 今日の日付は試験の外から渡す（日本時間の 0 時をまたいでも落ちない）。境目そのものは checkCreate と todayJst で見る
     const today = "2026-11-07";
     const base = { ...body(), due_on: today };
@@ -362,8 +365,7 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     expect(todayJst(new Date("2026-11-06T15:00:00.000Z"))).toBe("2026-11-07");
     // 口でも止まる。0 時をまたいでも結果が変わらない幅（2 日前・2 日後）で見る
     const r = await create(writer, body({ due_on: jst(-2) }));
-    expect(r.status).toBe(422);
-    expect((await json(r))["code"]).toBe("E-VAL-012");
+    expectConflict(r.status, await json(r), "E-VAL-012");
     await createOk(writer, body({ start_on: jst(-30), due_on: jst(2) }));
   });
 

@@ -3,7 +3,7 @@
 //     POST /api/v1/tickets（createTicket）← { scope_id, kind_id, title, assignee_member_id, due_on, duplicate_of, copy: 写す物の名前の並び }（K-438。頭 idempotency-key）
 //                                          → 201 { data: { id, number, title } }。写す物の名前は body・assignee・test_specs・references・children の 5 つ（添付は無い・D-150.9）
 //     失敗は KanameError の形 { error, code, message, field? }（K-438：元が無い＝404 E-DUP-001（欄なし）・親子が 3 段を超える＝409 E-DUP-002（欄なし）・
-//       本文を写さず必須の区画が空＝422 E-VAL-013・選び先（担当者・種別）が選べない＝404 E-PAGE-001（欄なし・控え帳）・過去の期限＝422 E-VAL-012・書けない＝403）
+//       本文を写さず必須の区画が空＝409 E-VAL-013（欄なし・PM の決め 2026-11-21 02:00）・選び先（担当者・種別）が選べない＝404 E-PAGE-001（欄なし・控え帳）・過去の期限＝409 E-VAL-012（欄なし・今日で決まる物）・書けない＝403）
 //     GET /api/v1/tickets?q=…&view=all&limit=20 → 行（K-92。行に scope: { id, name } を足す＝K-560 が足す口）
 //     GET /api/v1/tickets/:id（getTicket）       → 前からの答え ＋ child_count（直接の子の数・K-560 が足す口）。元の ticket に scope_id・kind_id・due_on・title がある
 //   作る面の口（下書き・グループの一覧）は前からの土台 create-mock.ts の mockCreate、詳細は前からの土台 mockApi をそのまま使う。
@@ -42,7 +42,7 @@ export const ok = (data: unknown, meta?: Record<string, unknown>): Reply => ({
   status: 200,
   body: { data, ...(meta ? { meta } : {}) },
 });
-/** 口の断り（正本の番号つき）。field は 422 のときだけ欄の理由として付ける（404・409 は付けない） */
+/** 口の断り（正本の番号つき）。field は 422（契約に書ける形の誤り）のときだけ欄の理由として付ける（404・409 は付けない） */
 export const errReply = (status: number, code: string, field?: string): Reply => ({
   status,
   body: {

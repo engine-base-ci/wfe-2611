@@ -193,16 +193,16 @@ test("K444-UI-008 時間の流れ（切り替わりの瞬間）：今日は日�
   await expect(quick(dlgC(page), "今日")).toContainText("11/23（月）");
 });
 
-test("K444-UI-009 失敗：作る口が期限を断ると（422・E-VAL-012・開いたまま日が替わった）、正本の理由が期限の欄のすぐ下に出て欄は aria-invalid、書いた中身は残る", async ({
+test("K444-UI-009 失敗：作る口が期限を断ると（409・E-VAL-012・欄なし・開いたまま日が替わった）、画面が code で決めて正本の理由を期限の欄のすぐ下に出し、欄は aria-invalid、書いた中身は残る", async ({
   page,
 }) => {
   const m = await createWith(page, { due_on: "2026-12-01" });
   await page.route(/\/api\/v1\/tickets$/, (route) =>
     route.request().method() === "POST"
       ? route.fulfill({
-          status: 422,
+          status: 409,
           contentType: "application/json",
-          body: JSON.stringify(errReply(422, "E-VAL-012", "due_on").body),
+          body: JSON.stringify(errReply(409, "E-VAL-012").body),
         })
       : route.fallback(),
   );

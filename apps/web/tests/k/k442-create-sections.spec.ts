@@ -540,27 +540,26 @@ test("K442-UI-022 二度押し：答えを止めた間に作るを押し、題�
   expect(posts).toBe(1);
 });
 
-test("K442-UI-023 口が必須の区画の欠けを返した（422・欄 sections.purpose・E-VAL-013）：目的の欄の下にその文が出て、書いた字は残る", async ({
+test("K442-UI-023 口が必須の区画の欠けを返した（409・E-VAL-013・欄なし）：画面が code で決めて必須の区画（目的・完了の条件）の欄の下にその文が出て、書いた字は残る", async ({
   page,
 }) => {
   await setup(page);
   await routeCreate(page, (route) =>
     route.fulfill({
-      status: 422,
+      status: 409,
       contentType: "application/json",
-      body: JSON.stringify({
-        error: "validation_failed",
-        code: "E-VAL-013",
-        message: msg("E-VAL-013"),
-        details: [{ field: "sections.purpose", message: msg("E-VAL-013") }],
-      }),
+      body: JSON.stringify({ error: "conflict", code: "E-VAL-013", message: msg("E-VAL-013") }),
     }),
   );
   await fillAll(page);
   await createBtn(page).click();
   await expect(fieldOf(page, "前提と制約")).toBeVisible();
+  // 口は欄を教えない（409・欄なし）。画面は code から、種別の必須の区画（目的・完了の条件）の下に出す
   const under = page.locator(".k-field").filter({ has: page.getByRole("textbox", { name: "目的", exact: true }) });
   await expect(under.locator(".k-err")).toHaveText(msg("E-VAL-013"));
+  await expect(fieldOf(page, "完了の条件").locator(".k-err")).toHaveText(msg("E-VAL-013"));
+  await expect(fieldOf(page, "前提と制約").locator(".k-err"), "必須でない区画には出ない").toHaveCount(0);
+  await expect(page.locator('[data-state="error"]'), "欄の下に出すので画面全体の赤い箱は出ない").toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "目的", exact: true })).toHaveValue("セイコー様に請求する");
 });
 
