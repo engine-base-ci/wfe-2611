@@ -66,7 +66,7 @@ afterAll(async () => {
 });
 
 describe("K-639 記憶：形どおりの入力は断らない", () => {
-  it("K639-API-001 記憶を直す：覚えること（body）が null・空白だけは 422（欄 body）。文字なら 200。記憶は変わらない", async () => {
+  it("K639-API-001 記憶を直す・作る：覚えること（body）が null は 422（欄 body・作る口も同じ）。直す口は空白だけも 422・文字なら 200。記憶は変わらず増えない", async () => {
     const made = await remember({ title: "直す前", body: "元の文" });
     expect(made.status, await made.clone().text()).toBe(201);
     const id = String((await json(made)).data!["id"]);
@@ -76,6 +76,13 @@ describe("K-639 記憶：形どおりの入力は断らない", () => {
       expect(fields(await json(r))).toContain("body");
     }
     expect((await memoryRow(id))["body"]).toBe("元の文");
+    const before = await count("select count(*) as n from memories where tenant_id = $1", [T.tenantId]);
+    for (const body of [{ body: null }, { title: "題", body: null }]) {
+      const r = await remember(body);
+      expect(r.status, `作る口も body が null は 422：${JSON.stringify(body)}`).toBe(422);
+      expect(fields(await json(r))).toContain("body");
+    }
+    expect(await count("select count(*) as n from memories where tenant_id = $1", [T.tenantId])).toBe(before);
     const ok = await edit(id, { body: "直した文" });
     expect(ok.status, await ok.clone().text()).toBe(200);
     expect((await memoryRow(id))["body"]).toBe("直した文");
@@ -257,5 +264,29 @@ describe("K-639 チケットを作る：開始が期限より後は 409 E-DUE-00
       const ok = await create(ticketBody(extra));
       expect(ok.status, `${JSON.stringify(extra)}：${await ok.clone().text()}`).toBe(201);
     }
+  });
+});
+
+describe("K-639 記憶を作る：実物（G36）の形どおりの体は通る", () => {
+  it("K639-API-013 実物の体（覚えることは文字・承認の時刻と各 uuid と種類 null・確かさ 0 を含む）：201。本人が決めない欄は入らず、覚えることは入る", async () => {
+    const r = await remember({
+      approved_at: "2000-01-01T00:00:00Z",
+      approved_by: randomUUID(),
+      body: "実物の形の覚えること",
+      confidence: "0",
+      digest_id: randomUUID(),
+      kind_id: null,
+      owner_member_id: randomUUID(),
+      source_ref_id: randomUUID(),
+      source_type_id: null,
+      superseded_by: randomUUID(),
+    });
+    expect(r.status, await r.clone().text()).toBe(201);
+    const row = await memoryRow(String((await json(r)).data!["id"]));
+    expect(row["body"]).toBe("実物の形の覚えること");
+    expect(row["approved_by"]).toBeNull();
+    expect(row["digest_id"]).toBeNull();
+    expect(row["superseded_by"]).toBeNull();
+    expect(row["owner_member_id"]).toBe(writer.id);
   });
 });

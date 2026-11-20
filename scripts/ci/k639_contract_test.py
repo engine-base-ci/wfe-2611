@@ -22,11 +22,16 @@ def unexpressible(op: str) -> list[str]:
 
 
 class K639ContractTest(unittest.TestCase):
-    def test_K639_SHAPE_001_update_memory_body_is_text(self) -> None:
+    def test_K639_SHAPE_001_memory_body_is_text(self) -> None:
         self.assertTrue(fits("updateMemory", {"body": "覚える"}))
         self.assertTrue(fits("updateMemory", {"title": None, "body": "覚える"}))
         for b in [{"body": None}, {}, {"body": ""}, {"body": "  "}, {"body": 1}]:
             self.assertFalse(fits("updateMemory", b), b)
+        # 記憶を作る口も、覚えること null は契約に合わない（無いのは合う・実物の失敗は両方の口の body が null）
+        self.assertTrue(fits("createMemory", {}))
+        self.assertTrue(fits("createMemory", {"body": "覚える", "kind_id": None, "approved_by": "3fa85f64-5717-4562-b3fc-2c963f66afa6"}))
+        for b in [{"body": None}, {"title": "題", "body": None}, {"body": 1}]:
+            self.assertFalse(fits("createMemory", b), b)
 
     def test_K639_SHAPE_002_create_memory_kind_and_confidence_match_the_database(self) -> None:
         for kind in ["rule", "preference", "example", None]:
