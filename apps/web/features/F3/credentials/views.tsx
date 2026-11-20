@@ -6,7 +6,7 @@
 //   代表の答え answer=e34268dbfbac：上書きでログイン情報を替えるときは ID とパスワードを両方入れ直す（上書きの小窓に「新しいログイン ID」）・
 //   使われ方は「これまでに N 回 ・ 最後 MM/DD」だけ（使うもの・この 1 か月の回数・チケット番号は出さない）
 //   段 1・段 2 の部品（components/k・setting-parts・auth-parts・F1/security の本人確認の取り直し）だけで組み、新しい見た目を書かない
-import type { ReactNode } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 import { KeyRound } from "lucide-react";
 import { Button, Confirm, Dialog, PasswordField, Select, Tabs, TextField } from "@/components/k";
 import { NoteBox, ResultBox } from "@/components/k/auth-parts";
@@ -14,16 +14,27 @@ import { Pill, RowButton, SettingCard, SettingNote, SettingRow, type PillTone } 
 
 /** ログインの確かめの結果（D-117・PC が 1 回ログインして確かめる） */
 export type CheckState =
-  "ok" | "checking" | "bad_password" | "needs_code" | "captcha" | "forbidden" | "no_pc" | "expiring";
+  | "ok"
+  | "unchecked"
+  | "checking"
+  | "bad_password"
+  | "needs_code"
+  | "captcha"
+  | "forbidden"
+  | "no_pc"
+  | "stopped"
+  | "expiring";
 
 export const CHECK_LABEL: Record<CheckState, { tone: PillTone; label: string }> = {
   ok: { tone: "success", label: "使える" },
+  unchecked: { tone: "neutral", label: "まだ確かめていない" },
   checking: { tone: "neutral", label: "確かめている" },
   bad_password: { tone: "warning", label: "パスワードが違う" },
   needs_code: { tone: "warning", label: "コードが要る" },
   captcha: { tone: "warning", label: "画像の確認で止まった" },
   forbidden: { tone: "neutral", label: "規約で禁止・試さない" },
   no_pc: { tone: "neutral", label: "PC がつながると確かめる" },
+  stopped: { tone: "warning", label: "止まった" },
   expiring: { tone: "warning", label: "期限が近い" },
 };
 
@@ -52,6 +63,10 @@ export interface CredentialsBodyProps {
   items: readonly CredentialItem[];
   /** 一覧を読めなかった（口の失敗） */
   failed?: boolean;
+  /** タブを替えた（入れ物がタブを持つ。口は呼び直さない） */
+  onTab?: (tab: "workspace" | "personal") => void;
+  /** 行の操作（上書き・消す・コードを入れる・もう一度確かめる）を押せる。既定は押せない灰色（押せるようにするのは上書きと確かめの葉） */
+  rowActionsReady?: boolean;
   onAdd?: () => void;
   onEdit?: (id: string) => void;
   onRemove?: (id: string) => void;
@@ -59,12 +74,13 @@ export interface CredentialsBodyProps {
   onCode?: (id: string) => void;
 }
 
-export function CredentialsHead({ onAdd }: { onAdd?: () => void }) {
+/** 見出し。「預ける」は出すが、addReady が無ければ灰色で押せない（押せるようにするのは預ける小窓の葉・D-145.9） */
+export function CredentialsHead({ onAdd, addReady = false }: { onAdd?: () => void; addReady?: boolean }) {
   return (
     <header className="k-page-head">
       <h1 id="credentials-title">預けたログイン情報</h1>
       <p className="k-desc">分身が使うパスワードと鍵。名前で呼び、値は誰にも見せない</p>
-      <Button icon={<KeyRound size={16} />} onClick={onAdd}>
+      <Button icon={<KeyRound size={16} />} onClick={onAdd} disabled={!addReady}>
         預ける
       </Button>
     </header>
@@ -72,18 +88,25 @@ export function CredentialsHead({ onAdd }: { onAdd?: () => void }) {
 }
 
 function rowActions(it: CredentialItem, p: CredentialsBodyProps): ReactNode {
+  const off = !p.rowActionsReady;
   return (
     <>
       {it.state === "needs_code" ? (
-        <RowButton variant="primary" onClick={() => p.onCode?.(it.id)}>
+        <RowButton variant="primary" disabled={off} onClick={() => p.onCode?.(it.id)}>
           コードを入れる
         </RowButton>
       ) : null}
       {it.state === "bad_password" || it.state === "captcha" ? (
-        <RowButton onClick={() => p.onRecheck?.(it.id)}>もう一度確かめる</RowButton>
+        <RowButton disabled={off} onClick={() => p.onRecheck?.(it.id)}>
+          もう一度確かめる
+        </RowButton>
       ) : null}
-      <RowButton onClick={() => p.onEdit?.(it.id)}>上書き</RowButton>
-      <RowButton onClick={() => p.onRemove?.(it.id)}>消す</RowButton>
+      <RowButton disabled={off} onClick={() => p.onEdit?.(it.id)}>
+        上書き
+      </RowButton>
+      <RowButton disabled={off} onClick={() => p.onRemove?.(it.id)}>
+        消す
+      </RowButton>
     </>
   );
 }
@@ -139,6 +162,7 @@ export function CredentialsBody(p: CredentialsBodyProps) {
       <Tabs
         label="預ける先"
         value={p.tab}
+        onValueChange={(v) => p.onTab?.(v === "personal" ? "personal" : "workspace")}
         items={[
           { value: "workspace", label: "ワークスペース", panel: p.tab === "workspace" ? <List p={p} /> : null },
           { value: "personal", label: "自分だけ", panel: p.tab === "personal" ? <List p={p} /> : null },
@@ -155,64 +179,128 @@ export function CredentialsBody(p: CredentialsBodyProps) {
   );
 }
 
-/** 預ける（小窓）。種類：ログイン情報（ID・パスワード・2 段階の種類）／API キー・値 */
+/** 2 段階の種類（ログイン情報のときだけ） */
+export type CredentialTwoFactor = "none" | "totp" | "sms" | "email" | "push";
+/** 預ける小窓の欄（口の欄の名前と同じ。欄ごとの文はこの名前で受ける） */
+export type CredentialField =
+  | "name"
+  | "description"
+  | "login"
+  | "password"
+  | "value"
+  | "two_factor"
+  | "totp_secret"
+  | "destinations"
+  | "expires_on";
+/** 預ける小窓に入れた値（入れたままの字。直し方と送る形は入れ物が持つ） */
+export interface AddCredentialValues {
+  kind: "login" | "key";
+  layer: "workspace" | "personal";
+  name: string;
+  description: string;
+  login: string;
+  password: string;
+  value: string;
+  two_factor: CredentialTwoFactor;
+  totp_secret: string;
+  destinations: string;
+  expires_on: string;
+}
+/** 開いたときの値：ログイン情報・ワークスペース・2 段階 なし・欄は空 */
+export const EMPTY_CREDENTIAL: AddCredentialValues = {
+  kind: "login",
+  layer: "workspace",
+  name: "",
+  description: "",
+  login: "",
+  password: "",
+  value: "",
+  two_factor: "none",
+  totp_secret: "",
+  destinations: "",
+  expires_on: "",
+};
+export type AddCredentialErrors = Partial<Record<CredentialField, string>>;
+
+const TWO_FACTORS: readonly CredentialTwoFactor[] = ["none", "totp", "sms", "email", "push"];
+const asTwoFactor = (v: string | null): CredentialTwoFactor => TWO_FACTORS.find((t) => t === v) ?? "none";
+
+/** 預ける（小窓）。種類：ログイン情報（ID・パスワード・2 段階の種類）／API キー・値。
+ *  欄はブラウザの自動入力と保存を止める（本人の Kaname のパスワードを外のサイトの物として預けない・外のサイトの値をブラウザに残さない・D-128.57）。
+ *  値と押す関数は入れ物（本番は credentials-screen・モックは mocks.tsx）が渡す。error は小窓の赤の知らせ（口の文） */
 export function AddCredentialDialog({
   open,
-  kind,
+  values,
   workspaceName,
   errors,
+  error,
+  busy = false,
+  onValue,
+  onSubmit,
   onOpenChange,
 }: {
   open: boolean;
-  kind: "login" | "key";
+  values: AddCredentialValues;
   workspaceName: string;
-  errors?: { name?: string; value?: string; destinations?: string };
+  errors?: AddCredentialErrors;
+  error?: string | null;
+  busy?: boolean;
+  /** 欄を替えた（替えた欄だけ） */
+  onValue?: (patch: Partial<AddCredentialValues>) => void;
+  onSubmit?: () => void;
   onOpenChange?: (o: boolean) => void;
 }) {
+  const v = values;
+  const text = (
+    k: "name" | "description" | "login" | "password" | "value" | "totp_secret" | "destinations" | "expires_on",
+  ) => ({
+    value: v[k],
+    onChange: (e: ChangeEvent<HTMLInputElement>) => onValue?.({ [k]: e.target.value }),
+    error: errors?.[k],
+  });
   return (
     <Dialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(o) => {
+        if (!o && busy) return; // 送っている間は閉じない
+        onOpenChange?.(o);
+      }}
       title="ログイン情報を預ける"
       subtitle="保存したら、値は二度と見られない"
       actions={
         <>
-          <Button variant="outlined" onClick={() => onOpenChange?.(false)}>
+          <Button variant="outlined" disabled={busy} onClick={() => onOpenChange?.(false)}>
             やめる
           </Button>
-          <Button>本人確認して保存</Button>
+          <Button loading={busy} onClick={onSubmit}>
+            本人確認して保存
+          </Button>
         </>
       }
     >
+      {error ? <ResultBox tone="bad">{error}</ResultBox> : null}
       <Select
         label="種類"
         name="kind"
-        value={kind}
+        value={v.kind}
+        onValueChange={(k) => onValue?.({ kind: k === "key" ? "key" : "login" })}
         options={[
           { value: "login", label: "ログイン情報（ID とパスワード）" },
           { value: "key", label: "API キー・値" },
         ]}
       />
-      <TextField
-        label="名前"
-        name="name"
-        defaultValue={kind === "login" ? "HACCHU_NAVI_LOGIN" : "FREEE_API_KEY"}
-        hint="英大文字と _。分身はこの名前で頼む"
-        error={errors?.name}
-      />
-      <TextField
-        label="説明（任意）"
-        name="description"
-        defaultValue={kind === "login" ? "発注ナビのログイン" : "会計ソフトの API キー"}
-      />
-      {kind === "login" ? (
+      <TextField label="名前" name="name" hint="英大文字と _。分身はこの名前で頼む" {...text("name")} />
+      <TextField label="説明（任意）" name="description" {...text("description")} />
+      {v.kind === "login" ? (
         <>
-          <TextField label="ログイン ID" name="login" defaultValue="takamoto@engine-base.example" />
-          <PasswordField label="パスワード" name="password" error={errors?.value} />
+          <TextField label="ログイン ID" name="login" autoComplete="off" {...text("login")} />
+          <PasswordField label="パスワード" name="password" autoComplete="new-password" {...text("password")} />
           <Select
             label="2 段階の種類"
             name="two_factor"
-            value="sms"
+            value={v.two_factor}
+            onValueChange={(t) => onValue?.({ two_factor: asTwoFactor(t) })}
+            error={errors?.two_factor}
             description="SMS・メール・スマホのときは、確かめるときに PC が止まってあなたにコードを頼む"
             options={[
               { value: "none", label: "なし" },
@@ -222,27 +310,35 @@ export function AddCredentialDialog({
               { value: "push", label: "スマホのアプリで承認" },
             ]}
           />
+          {v.two_factor === "totp" ? (
+            <PasswordField
+              label="認証アプリの鍵"
+              name="totp_secret"
+              autoComplete="new-password"
+              {...text("totp_secret")}
+            />
+          ) : null}
         </>
       ) : (
-        <PasswordField label="値" name="value" error={errors?.value} />
+        <PasswordField label="値" name="value" autoComplete="new-password" {...text("value")} />
       )}
       <TextField
         label="使える場所"
         name="destinations"
-        defaultValue={kind === "login" ? "hacchu-navi.example" : "api.freee.co.jp"}
         hint="この宛先にだけ入れる・送る。ほかの所では使わない（カンマで複数）"
-        error={errors?.destinations}
+        {...text("destinations")}
       />
       <Select
         label="預ける先"
-        name="scope"
-        value="workspace"
+        name="layer"
+        value={v.layer}
+        onValueChange={(l) => onValue?.({ layer: l === "personal" ? "personal" : "workspace" })}
         options={[
           { value: "workspace", label: workspaceName },
           { value: "personal", label: "自分だけ" },
         ]}
       />
-      <TextField label="期限（任意）" name="expires_at" defaultValue="2027/11/10" hint="近づいたら知らせる" />
+      <TextField label="期限（任意）" name="expires_on" hint="近づいたら知らせる" {...text("expires_on")} />
       <NoteBox>保存の前にパスキーで本人確認を取り直します（15 分の内に確かめていれば省きます）</NoteBox>
     </Dialog>
   );

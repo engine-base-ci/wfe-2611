@@ -7,11 +7,13 @@ import type { ReactNode } from "react";
 import { Shell, MeSub, Toaster } from "@/components/k";
 import {
   AddCredentialDialog,
+  EMPTY_CREDENTIAL,
   CheckCodeDialog,
   CredentialsBody,
   CredentialsHead,
   EditCredentialDialog,
   RemoveCredentialConfirm,
+  type AddCredentialValues,
   type CredentialItem,
 } from "@/features/F3/credentials/views";
 import { StepUpDialog } from "@/features/F1/security/views";
@@ -61,6 +63,25 @@ const ITEMS: CredentialItem[] = [
     note: "11/18 10:20 に確かめた",
   },
 ];
+
+/** 預ける小窓の見本の値（部品の既定から外した物・モックの見た目は前と同じ） */
+const ADD_LOGIN: AddCredentialValues = {
+  ...EMPTY_CREDENTIAL,
+  name: "HACCHU_NAVI_LOGIN",
+  description: "発注ナビのログイン",
+  login: "takamoto@engine-base.example",
+  two_factor: "sms",
+  destinations: "hacchu-navi.example",
+  expires_on: "2027/11/10",
+};
+const ADD_KEY: AddCredentialValues = {
+  ...EMPTY_CREDENTIAL,
+  kind: "key",
+  name: "FREEE_API_KEY",
+  description: "会計ソフトの API キー",
+  destinations: "api.freee.co.jp",
+  expires_on: "2027/11/10",
+};
 
 export interface MockEntry {
   id: string;
@@ -124,8 +145,16 @@ function Page({
         <div className="k-me-wrap">
           <MeSub current="credentials" />
           <section className="k-page k-me-page" aria-labelledby="credentials-title">
-            <CredentialsHead />
-            <CredentialsBody workspaceName={WS} personalName={ME} tab={tab} items={items} failed={failed} />
+            {/* モックは押せる形で見せる（キャンバスどおり。本番は口がつながるまで灰色：「預ける」は預ける小窓の葉・行の操作は上書きと確かめの葉） */}
+            <CredentialsHead addReady />
+            <CredentialsBody
+              workspaceName={WS}
+              personalName={ME}
+              tab={tab}
+              items={items}
+              failed={failed}
+              rowActionsReady
+            />
           </section>
         </div>
       </Shell>
@@ -174,9 +203,9 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         />
       );
     case "cred-add-login":
-      return <Page theme={theme} dialog={<AddCredentialDialog open kind="login" workspaceName={WS} />} />;
+      return <Page theme={theme} dialog={<AddCredentialDialog open values={ADD_LOGIN} workspaceName={WS} />} />;
     case "cred-add-key":
-      return <Page theme={theme} dialog={<AddCredentialDialog open kind="key" workspaceName={WS} />} />;
+      return <Page theme={theme} dialog={<AddCredentialDialog open values={ADD_KEY} workspaceName={WS} />} />;
     case "cred-add-error":
       return (
         <Page
@@ -184,7 +213,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
           dialog={
             <AddCredentialDialog
               open
-              kind="key"
+              values={ADD_KEY}
               workspaceName={WS}
               errors={{ name: "名前は英大文字と _ だけ。この名前は、このワークスペースにもうあります" }}
             />
