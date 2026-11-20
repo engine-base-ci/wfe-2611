@@ -1,10 +1,10 @@
-// K-400「段 9 の部品とモック・探す欄の型・招くの部品を本線に入れ、K-380 の差し込み口の先に空の区画をつなぐ・決定ログ D-148.1〜51」の試験
+// K-400「段 9 の部品とモック・探す欄の型・招くの部品を本線に入れ、K-380 の差し込み口の先に空の区画をつなぐ」の試験（決定ログ §148 は K-425 に移した）
 //   （実 Chrome と、ファイル・検査の道具を読む試験・実装より先に積む）。
 //   的：開発用の置き場 /dev/mock/f8（索引）と /dev/mock/f8/<状態>・本番の詳細 /tickets/:id と承認待ち /approvals（口は網の手前で差し替え）。
 //   モックは本番と同じ部品（features/F8/handover/views.tsx・features/F10/invite/views.tsx・components/k）を決めた値で並べたもの
 //   （代表 OK：2026-11-20 の下絵を見た会話・answer=fabd031f9b37）。
 //   見ること：37 の状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・状態の持ち主は画面の葉・区画のファイルが在り差し込み口の先から配られる・
-//   渡しが無く何もできない詳細と渡しの行が無い承認待ちは今のまま・正本の値の検査が緑・決定ログの 51 行と答えの記録と決定の検査。
+//   渡しが無く何もできない詳細と渡しの行が無い承認待ちは今のまま・正本の値の検査が緑（決定ログの §148・答えの記録・決定の検査の行は K-425 に移した）。
 //   SL の行は、後ろの画面の葉（K-411〜K-415）が区画のファイルを本物にしても崩れない形にした（精査 2026-11-20・後ろの葉がこの試験を替えない）。
 //   この葉の回だけの「まだ何も出さない」は、作る段の手元の確かめ（md の実施事項）で見る
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -23,12 +23,9 @@ const WEB = join(HERE, "../..");
 const F8 = join(WEB, "features/F8/handover");
 const MOCKS_SRC = join(WEB, "app/(dev)/dev/mock/f8/mocks.tsx");
 const SHOTS_SRC = join(ROOT, "07_functional/段9-F8/mock-shots.mjs");
-const DECISIONS = join(ROOT, "01_hearing/決定ログ_進行中.md");
-const ANSWERS = join(ROOT, "01_hearing/decider-answers.jsonl");
 const DESIGN = join(ROOT, "04_design/DESIGN-kaname.md");
 const TOKENS = join(WEB, "styles/k-tokens.css");
 const GATE = join(ROOT, "design-gate.json");
-const SELF = join(ROOT, "11_tickets/K-400.md");
 
 /** 画面の葉と、その葉が本物にするモックの状態（11_tickets/K-400.md の MK-001・切り方.md 0 章） */
 const LEAVES: Record<string, readonly string[]> = {
@@ -289,93 +286,6 @@ test("K400-DS-003 探す欄の部品 search-focus：正本（2px solid {colors.p
   const gate = JSON.parse(readFileSync(GATE, "utf8")) as { component_exempt?: { part: string; reason: string }[] };
   const row = (gate.component_exempt ?? []).find((r) => r.part === "search-focus");
   expect(row?.reason.trim().length ?? 0).toBeGreaterThan(0);
-});
-
-/** 決定ログの §148 の「### 決めたこと」の表の行（ID の欄が D-148.n）を表の順に */
-function decisionRows(): { rows: Map<string, string[]>; order: string[] } {
-  const t = readFileSync(DECISIONS, "utf8");
-  const start = t.search(/^## 148\./m);
-  expect(start, "§148 が無い").toBeGreaterThanOrEqual(0);
-  const next = t.slice(start + 1).search(/^## \d+\./m);
-  const body = next < 0 ? t.slice(start) : t.slice(start, start + 1 + next);
-  const out = new Map<string, string[]>();
-  const order: string[] = [];
-  for (const ln of body.split("\n")) {
-    const m = /^\|\s*(D-148\.\d+)\s*\|/.exec(ln);
-    if (!m) continue;
-    out.set(m[1]!, [...(out.get(m[1]!) ?? []), ln]);
-    order.push(m[1]!);
-  }
-  return { rows: out, order };
-}
-
-test("K400-DC-001 決定ログの §148 の表に D-148.1〜51 が順にちょうど 1 回ずつ（51 行・n 行目が D-148.n）在り、どの行も「高本さん」・2026-11-20・答えの番号を持つ（番号は行ごとに決めた物）", () => {
-  const { rows, order } = decisionRows();
-  const want = Array.from({ length: 51 }, (_, i) => `D-148.${1 + i}`);
-  const bad: string[] = [];
-  // 1・2・3・6＝56812da22008／5＝eaa451436670／4・7〜21＝f5cd1647389f／22〜38＝fabd031f9b37（下絵と知らせの消え方）／39〜51＝3d444fc8d59f（詳細を切って出た問い 21〜33）
-  const ans = (n: number) =>
-    [1, 2, 3, 6].includes(n)
-      ? "56812da22008"
-      : n === 5
-        ? "eaa451436670"
-        : n >= 39
-          ? "3d444fc8d59f"
-          : n >= 22
-            ? "fabd031f9b37"
-            : "f5cd1647389f";
-  for (const id of want) {
-    const ls = rows.get(id) ?? [];
-    if (ls.length !== 1) {
-      bad.push(`${id}：${ls.length} 行`);
-      continue;
-    }
-    const ln = ls[0]!;
-    const n = Number(id.split(".")[1]);
-    if (!ln.includes("高本さん") || !ln.includes("2026-11-20")) bad.push(`${id}：高本さん・日付が無い`);
-    if (!ln.includes(`answer=${ans(n)}`)) bad.push(`${id}：answer=${ans(n)} が無い`);
-  }
-  expect(bad, bad.join("\n")).toEqual([]);
-  // trace_gate は表の何行目かで番号を数える：表の順がちょうど D-148.1〜51 で、ほかの行が無い
-  expect(order, "§148 の表の並び（n 行目が D-148.n）").toEqual(want);
-});
-
-test("K400-DC-002 答えの記録（G60）：decider-answers.jsonl に 5 つの番号の行（日付 2026-11-20）が在り、decision_source_gate が 0 で終わる", () => {
-  const ids = new Map<string, string>();
-  for (const ln of readFileSync(ANSWERS, "utf8").split("\n")) {
-    if (!ln.trim()) continue;
-    const r = JSON.parse(ln) as { id?: string; at?: string };
-    if (r.id) ids.set(r.id, String(r.at ?? ""));
-  }
-  for (const id of ["56812da22008", "eaa451436670", "f5cd1647389f", "fabd031f9b37", "3d444fc8d59f"])
-    expect(ids.get(id)?.slice(0, 10), `answer=${id}`).toBe("2026-11-20");
-  runPy([
-    "scripts/ci/decision_source_gate.py",
-    "--log",
-    "01_hearing/決定ログ_進行中.md",
-    "--answers",
-    "01_hearing/decider-answers.jsonl",
-    "--label",
-    "高本さん",
-    "--since",
-    "D-130",
-  ]);
-});
-
-test("K400-DC-003 決定の検査（trace_gate：T3 文が在る・T6 reflect_in・T8 文の被覆）が 0 で終わる", () => {
-  const out = runPy(["scripts/ci/trace_gate.py"]);
-  expect(out).not.toMatch(/\bT3\b[^\n]*D-148\.\d+|\bT8\b[^\n]*D-148\.\d+/);
-});
-
-test("K400-DC-004 この葉の頭の decisions: に D-148.1〜51 が全部在る（文の被覆 T8 の導出物）", () => {
-  const head = /^---\n([\s\S]*?)\n---/.exec(readFileSync(SELF, "utf8"))?.[1] ?? "";
-  const dec =
-    /^decisions:\s*\[(.*)\]$/m
-      .exec(head)?.[1]
-      ?.split(",")
-      .map((s) => s.trim()) ?? [];
-  const missing = Array.from({ length: 51 }, (_, i) => `D-148.${1 + i}`).filter((d) => !dec.includes(d));
-  expect(missing).toEqual([]);
 });
 
 // ---- 本番の詳細と承認待ちは今のまま（区画はまだ何も出さない） ----
