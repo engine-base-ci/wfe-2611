@@ -313,7 +313,7 @@ describe("K-354 resolveCredential：取り出せないとき", () => {
       ).toBe(HOST_OUTSIDE.length + 1); // 表の「外」の 16 件と、もう一度の 1 件
       expect(await useCount(id)).toBe(0);
     },
-    T,
+    2 * T, // 口への取り出しが 19 回（表の「外」16 件・もう一度・通る名前）。台が混んでも足りるよう 120 秒
   );
 
   it(
