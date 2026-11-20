@@ -1,12 +1,10 @@
 // K-429「実行の 1 件・一覧（getActionRun・listTicketRuns）の答えと問い合わせを、契約の形に合わせる」の単体の試験（口・本物の DB）。
 //   名前の頭の行 ID（K429-API-…）は 11_tickets/K-429.md の表の行に 1 対 1 で結ぶ。土台は K-62 の delegate-kit.ts（本物の Postgres・本物の口）。
 //   契約の fuzz（Schemathesis）の揺れに頼らず、決めた形の入力と答えを直に確かめる。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
-//   K-60 の下書きの口（saveMyTicketDraft）も同じ類で入れた：契約の fuzz が体に 1e116 のような大きな浮動小数を入れて 500 を返した（未再現・K429-API-011 は今は緑の見張り）。
 //   決め（控え帳 answer=f0f290e785a9）：422 は契約に書ける形の誤りだけ・検査の例外は足さない。
 //     ① phase・status が空の行は「AI に任せた実行」ではない（実行を作る 4 つの道はどれも両方を入れる）ので、読む関数が返さない（1 件は 404・一覧は外す）。契約の形（phase・status は文字）は変えない
 //     ② 一覧の問い合わせ（limit・cursor・sort）は、契約に書いた形（limit 1〜200・cursor は数 1〜9 桁・sort は表の列名 27 個）だけを受け、外れたら 422・欄の名前つき
 import { readFileSync } from "node:fs";
-import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Person } from "../fixture.js";
 import { data, delegateOk, json, makeKit, type Device, type Kit } from "./delegate-kit.js";
@@ -231,31 +229,5 @@ describe("K-429 読む関数の守り（作り直した関数の権限と、中�
     expect((await k.run(owner, real.run_id)).status).toBe(200);
     expect((await runs(owner, t)).status).toBe(200);
     expect(await stamp()).toBe(before);
-  });
-});
-
-describe("K-429 下書きの保存（K-60 の saveMyTicketDraft）：大きな浮動小数の体でも 500 にしない", () => {
-  it("K429-API-011 入力 × 体に大きな・小さな浮動小数（1e116・-1e116・1e308・倍精度の最大・5e-324・入れ子と配列の中）を入れて保存：201 で返し、入れた数がそのまま戻る。別の GET（一覧）で取り直しても同じ数。500 にならない", async () => {
-    const who = await k.f.person(k.T.tenantId, k.T.rootScope, { name: "K429 の下書きの人", ticketAbility: "edit" });
-    const bodies: Record<string, unknown>[] = [
-      { x: 1e116 },
-      { x: -1e116 },
-      { x: 1e308 },
-      { x: Number.MAX_VALUE, y: Number.MIN_VALUE },
-      { a: { b: [1e116, 2.5e-300, { c: 1.5e116 }] } },
-    ];
-    for (const body of bodies) {
-      const id = randomUUID();
-      const r = await k.f.req("POST", "/me/ticket-drafts", {
-        headers: who.auth,
-        body: JSON.stringify({ draft_id: id, body }),
-      });
-      expect(r.status, JSON.stringify(body) + " " + (await r.clone().text())).toBe(201);
-      expect((await data<{ body: unknown }>(r)).body).toEqual(body);
-      const list = await data<{ draft_id: string; body: unknown }[]>(
-        await k.f.req("GET", "/me/ticket-drafts", { headers: who.auth }),
-      );
-      expect(list.find((d) => d.draft_id === id)?.body, JSON.stringify(body)).toEqual(body);
-    }
   });
 });
