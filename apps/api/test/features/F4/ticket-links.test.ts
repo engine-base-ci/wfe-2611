@@ -16,6 +16,7 @@
 //   実装の前（切る段の smoke）に、まだ無いファイルを準備で読んで準備ごと落とさないため（準備の赤と本体の赤を分ける・answer=8f745003d023）。
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { HookDeps, HookModule } from "../../../src/hooks/registry.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
@@ -660,5 +661,32 @@ describe("K-441 つながりの口", () => {
     await link(w, a.id, b.id, "related");
     expect((await listOk(w.e1, a.id)).map((l) => l.can_remove)).toEqual([true]);
     expect((await listOk(w.viewer, a.id)).map((l) => l.can_remove)).toEqual([false]);
+  });
+
+  it("K441-API-028 失敗（手順 S3・読む）：一覧を読むときに DB へつなげない → 503・E-PAGE-003・例外の文が出ない／つなげる状態に戻せば 200", async () => {
+    const w = await world();
+    const a = await mk(w, w.g1);
+    const b = await mk(w, w.g1);
+    await link(w, a.id, b.id, "related");
+    const m = (await import(join(HOOKS_DIR, "ticket-links.ts"))) as { register: HookModule };
+    // つなげない接続の入れ物で作った hooks に差し替える（読む手順は書かないので、引き金は使えない）
+    const broken = {
+      connect: async () => {
+        throw new Error("K-441 の試験でわざとつなげない");
+      },
+    } as unknown as pg.Pool;
+    const saved = f.hooks["listTicketLinks"]!;
+    f.hooks["listTicketLinks"] = m.register.make({ appPool: broken } as unknown as HookDeps)["listTicketLinks"]!;
+    try {
+      const r = await list(w.boss, a.id);
+      const text = await r.text();
+      expect(r.status).toBe(503);
+      expect(JSON.parse(text).code).toBe("E-PAGE-003");
+      expect(text).not.toContain("わざとつなげない");
+    } finally {
+      f.hooks["listTicketLinks"] = saved;
+    }
+    expect((await listOk(w.boss, a.id)).length).toBe(1);
+    expect((await live(a.id, b.id)).length).toBe(1);
   });
 });

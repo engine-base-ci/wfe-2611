@@ -158,7 +158,10 @@ describe("K-432 区画を直す：状態 × 入口 × 利用者の状態（口�
   it("K432-API-002 やり取りに変更の 1 行・証跡 1 行が残り、どちらにも本文の文字は入らない", async () => {
     const id = await newTicket();
     const text = "秘密の中身 ABC-123";
+    const notices = () => count("select count(*) as n from notifications where payload->>'ticket_id' = $1", [id]);
+    const noticesBefore = await notices();
     await ok(await patch(writer, id, "purpose", { version: 1, text }));
+    expect(await notices()).toBe(noticesBefore); // 本文を直しても担当者に知らせない（代表に聞くことの 1 のおすすめ (a)）
     const lines = await changeLines(id);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({

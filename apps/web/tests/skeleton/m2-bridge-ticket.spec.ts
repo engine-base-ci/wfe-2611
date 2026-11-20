@@ -81,8 +81,15 @@ async function createTicket(page: Page, me: Newcomer, title: string): Promise<st
   await page.getByRole("option", { name: me.name, exact: true }).click();
   await page.getByRole("textbox", { name: "期限", exact: true }).fill(jst(3));
   await page.getByRole("textbox", { name: "目的", exact: true }).fill("中間テスト 2 の目的");
-  await page.getByRole("textbox", { name: "完了の条件", exact: true }).fill("中間テスト 2 の完了の条件");
-  await page.getByRole("textbox", { name: "実施事項", exact: true }).fill("中間テスト 2 の実施事項");
+  // 完了の条件・実施事項はチェックリストの区画（K-442）：入れ物（role list・名前は区画の名前）の 1 件目の欄に書く
+  await page
+    .getByRole("list", { name: "完了の条件", exact: true })
+    .getByRole("textbox", { name: "1 件目", exact: true })
+    .fill("中間テスト 2 の完了の条件");
+  await page
+    .getByRole("list", { name: "実施事項", exact: true })
+    .getByRole("textbox", { name: "1 件目", exact: true })
+    .fill("中間テスト 2 の実施事項");
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect(page).toHaveURL(/\/tickets\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();

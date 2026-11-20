@@ -591,15 +591,16 @@ test("K224-UI-028 親のチケット：口が落ちると欄の下に「候補�
   expect([...(await p4.inputValue())].length).toBe(100);
   await expect.poll(() => m4.listCalls.length).toBeGreaterThan(0);
   expect(m4.listCalls.every((q) => [...(q.get("q") ?? "")].length <= 100)).toBe(true);
-  // (f) 作る口が親を断った（E-VAL-015・親子は 3 段まで）：正本の理由を親の欄のすぐ下に出し、欄は aria-invalid。答えは本物と同じ形（fromCatalog）
+  // (f) 作る口が親を断った（E-VAL-015・親子は 3 段まで）：正本の理由を親の欄のすぐ下に出し、欄は aria-invalid。答えは本物と同じ形（fromCatalog）。
+  //   今の状態では作れない断りなので 409（K-437・控え帳：409＝今の状態ではできない）。画面は code を先に見て欄に出す
   await mockCreate(page);
   await page.route(/\/api\/v1\/tickets$/, (route) =>
     route.request().method() === "POST"
       ? route.fulfill({
-          status: 422,
+          status: 409,
           contentType: "application/json",
           body: JSON.stringify({
-            error: "validation",
+            error: "conflict",
             code: "E-VAL-015",
             field: "parent_ticket_id",
             message: TOO_DEEP,

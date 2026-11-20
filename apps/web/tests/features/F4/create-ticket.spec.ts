@@ -797,10 +797,11 @@ row(R["K60-UI-041"], async (page) => {
 
 row(R["K60-UI-021"], async (page) => {
   const m = await mockApi(page);
+  // 選べなくなった（E-VAL-014）は DB の中身で決まる断りなので 404（K-437・控え帳：422＝契約に書ける形の誤りだけ）。画面は code を先に見て欄に出す
   m.on.create = () => ({
-    status: 422,
+    status: 404,
     body: {
-      error: "validation",
+      error: "not_found",
       code: "E-VAL-014",
       field: "kind_id",
       details: [
