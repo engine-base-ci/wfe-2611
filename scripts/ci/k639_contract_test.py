@@ -62,11 +62,12 @@ class K639ContractTest(unittest.TestCase):
                       {"priority": "high", "priority_reason": "   "}, {"priority": "low"}]:
             self.assertFalse(fits("createTicket", ticket(**extra)), extra)
 
-    def test_K639_SHAPE_006_create_ticket_declares_409_for_a_past_due_date(self) -> None:
+    def test_K639_SHAPE_006_create_ticket_declares_409_for_a_past_due_date_and_start_after_due(self) -> None:
         r409 = response("createTicket", "409")
         self.assertIn("E-VAL-012", r409.get("description", ""))
+        self.assertIn("E-DUE-004", r409.get("description", ""))
         left = " ".join(unexpressible("createTicket"))
-        for gone in ("期限が今日より前", "暦に無い日付", "優先度が高で理由が空"):
+        for gone in ("期限が今日より前", "暦に無い日付", "優先度が高で理由が空", "開始が期限より後"):
             self.assertNotIn(gone, left)
 
     def test_K639_SHAPE_007_no_unexpressible_422_is_left_for_what_the_contract_now_writes(self) -> None:

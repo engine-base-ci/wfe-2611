@@ -215,6 +215,7 @@ describe("K-639 チケットを作る：期限・開始は暦にある日付、�
     const j = await json(r);
     expect(j["code"]).toBe("E-VAL-012");
     expect(j["message"]).toBe(msg("E-VAL-012"));
+    expect(j["details"], "409 には details を付けない").toBeUndefined();
     const both = await create(ticketBody({ due_on: jst(-1), title: "" }));
     expect(both.status, "期限の断りが先（ほかの欄の誤りと一緒でも 409）").toBe(409);
     expect((await json(both))["code"]).toBe("E-VAL-012");
@@ -234,6 +235,27 @@ describe("K-639 チケットを作る：期限・開始は暦にある日付、�
     for (const extra of [{ priority: "high", priority_reason: "取引先が待っている" }, { priority: "" }, { priority: "mid" }]) {
       const r = await create(ticketBody(extra));
       expect(r.status, `${JSON.stringify(extra)}：${await r.clone().text()}`).toBe(201);
+    }
+  });
+});
+
+describe("K-639 チケットを作る：開始が期限より後は 409 E-DUE-004", () => {
+  it("K639-API-012 開始が期限より後：409・E-DUE-004・正本の文・欄／details なし・チケットは増えない。開始と期限が同じ日・開始が前の日は 201。期限が今日より前も重なれば E-VAL-012 が先", async () => {
+    const before = await ticketsOf();
+    const r = await create(ticketBody({ start_on: jst(10), due_on: jst(3) }));
+    expect(r.status, await r.clone().text()).toBe(409);
+    const j = await json(r);
+    expect(j["code"]).toBe("E-DUE-004");
+    expect(j["message"]).toBe(msg("E-DUE-004"));
+    expect(j["error"]).toBe("conflict");
+    for (const k of ["field", "details"]) expect(j[k], k).toBeUndefined();
+    expect(await ticketsOf()).toBe(before);
+    const both = await create(ticketBody({ start_on: jst(-1), due_on: jst(-3) }));
+    expect(both.status).toBe(409);
+    expect((await json(both))["code"], "期限が今日より前の断りが先").toBe("E-VAL-012");
+    for (const extra of [{ start_on: jst(3), due_on: jst(3) }, { start_on: jst(1), due_on: jst(3) }]) {
+      const ok = await create(ticketBody(extra));
+      expect(ok.status, `${JSON.stringify(extra)}：${await ok.clone().text()}`).toBe(201);
     }
   });
 });

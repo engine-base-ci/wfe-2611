@@ -337,9 +337,12 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     }
   });
 
-  it("K60-API-022 入力：開始が期限より後：422", async () => {
+  it("K60-API-022 入力：開始が期限より後：409（E-DUE-004・欄なし・K-639 で 422 から替えた）", async () => {
     const r = await create(writer, body({ start_on: jst(10), due_on: jst(3) }));
-    expect(fields(await json(r))).toContain("start_on");
+    expect(r.status, await r.clone().text()).toBe(409);
+    const j = await json(r);
+    expect(j["code"]).toBe("E-DUE-004");
+    expect(j["details"]).toBeUndefined();
   });
 
   it("K60-API-023 入力：期限が今日より前：409（E-VAL-012・D-128.138・K-639 で 422 から替えた）。今日は作れる。開始は過去も入れられる", async () => {
