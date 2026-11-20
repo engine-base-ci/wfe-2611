@@ -43,6 +43,7 @@ const CODE = {
   reasonEmpty: "E-HND-007",
   duePast: "E-HND-008",
   unavailable: "E-HND-006",
+  gone: "E-HND-014",
   waitingOther: "E-HND-004",
   aiBusy: "E-HND-003",
 } as const;
@@ -282,13 +283,27 @@ test("K411-UI-011 返事の期限が過去：送らず、期限の欄の下に�
 
 test("K411-UI-012 相手が選べなくなった（口 409）：相手の欄の下に訳（{名前} は田中）・理由は残る", async ({ page }) => {
   const { h } = await setup(page);
-  h.on.pass = () => errReply(422, CODE.unavailable, { 名前: "田中", 訳: "止まっています" });
+  h.on.pass = () => errReply(409, CODE.unavailable, { 名前: "田中", 訳: "止まっています" });
   await openPass(page);
   await reasonBox(page).fill(REASON);
   await passDialog(page).getByRole("button", { name: PASS }).click();
   await expect(field(page, "渡す相手").locator(".k-err")).toHaveText(
     "田中さんは今は選べません（止まっています）。別の人を選んでください",
   );
+  await expect(reasonBox(page)).toHaveValue(REASON);
+  await expect(passDialog(page)).toBeVisible();
+});
+
+test("K411-UI-025 相手が会社を抜けた（小窓を開いた後・口 404 E-HND-014）：相手の欄の下に正本の文・小窓の上の alert は出ない・理由は残る", async ({
+  page,
+}) => {
+  const { h } = await setup(page);
+  h.on.pass = () => errReply(404, CODE.gone);
+  await openPass(page);
+  await reasonBox(page).fill(REASON);
+  await passDialog(page).getByRole("button", { name: PASS }).click();
+  await expect(field(page, "渡す相手").locator(".k-err")).toHaveText("選んだ人が見つかりません。選び直してください");
+  await expect(passDialog(page).getByRole("alert")).toHaveCount(0);
   await expect(reasonBox(page)).toHaveValue(REASON);
   await expect(passDialog(page)).toBeVisible();
 });

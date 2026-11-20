@@ -250,7 +250,7 @@ const STATES: Record<string, (page: Page, mk: MMock) => Promise<void>> = {
   },
   "inv-error": async (page, mk) => {
     mk.on.invite = () =>
-      err(422, "E-INV-010", [
+      err(409, "E-INV-010", [
         {
           field: "emails",
           email: "suzuki@engine-base.example",
@@ -521,30 +521,53 @@ test("K420-UI-011 2 人以上を招くと知らせは「N 人に招待を送り�
   ).toBeVisible();
 });
 
-test("K420-UI-012 口が 422（形の違う宛て・もう入っている人）：小窓は閉じず欄の下に宛てごとの文を 1 つの赤字に並べる・書いた中身（並び・グループ・役割・ひとこと）は残る", async ({
+test("K420-UI-012 口が断る（409 E-INV-010 もう入っている人 2 人 → 並びを替えて 422 E-INV-009 画面の形の確かめは通った送った宛て 1 つを口が断った）：どちらも小窓は閉じず欄の下に宛てごとの文を 1 つの赤字で出す（409 は「。」でつなぐ）・上の赤い箱は出ない・書いた中身（並び・グループ・役割）は残る", async ({
   page,
 }) => {
   const mk = await mockMembers(page);
+  // 形の誤りが先：形の違う宛てと入っている人が混じる回は口が 422 の E-INV-009 だけを返す（K-419）ので、2 つの番号を 1 回に混ぜず、2 回の間で並びを替える
+  const inside = (email: string) => ({
+    field: "emails",
+    email,
+    code: "E-INV-010",
+    message: "もうこのワークスペースに入っています",
+  });
   mk.on.invite = () =>
-    err(422, "E-INV-010", [
-      { field: "emails", email: "kimura@engine-base", code: "E-INV-009", message: "メールの形ではありません" },
-      {
-        field: "emails",
-        email: "suzuki@engine-base.example",
-        code: "E-INV-010",
-        message: "もうこのワークスペースに入っています",
-      },
-    ]);
+    mk.invites.length === 1
+      ? err(409, "E-INV-010", [inside("suzuki@engine-base.example"), inside("ito@engine-base.example")])
+      : err(422, "E-INV-009", [
+          {
+            field: "emails",
+            email: "nakamura@engine-base.example",
+            code: "E-INV-009",
+            message: "メールの形ではありません",
+          },
+        ]);
   await openMembers(page, owner.token);
   await openDialog(page);
   await addMail(page, "suzuki@engine-base.example");
+  await addMail(page, "ito@engine-base.example");
+  await page.locator(DLG).getByLabel("グループ").selectOption({ label: "受託開発" });
   await page.locator(DLG).getByLabel("役割").selectOption({ label: "閲覧のみ" });
+  const kept = async (chips: string[]) => {
+    await expect(page.locator(`${DLG} [role='alert']`)).toHaveCount(0);
+    await expect(page.locator(".k-inv-chip-t")).toHaveText(chips);
+    await expect(page.locator(DLG).getByLabel("グループ")).toHaveValue(G_DEV);
+    await expect(page.locator(DLG).getByLabel("役割")).toHaveValue("viewer");
+  };
   await sendBtn(page).click();
   await expect(page.locator(`${DLG} .k-err`)).toHaveText(
-    "kimura@engine-base はメールの形ではありません。suzuki@engine-base.example はもうこのワークスペースに入っています",
+    "suzuki@engine-base.example はもうこのワークスペースに入っています。ito@engine-base.example はもうこのワークスペースに入っています",
   );
-  await expect(page.locator(".k-inv-chip-t")).toHaveText(["suzuki@engine-base.example"]);
-  await expect(page.locator(DLG).getByLabel("役割")).toHaveValue("viewer");
+  await kept(["suzuki@engine-base.example", "ito@engine-base.example"]);
+  await page.getByRole("button", { name: "suzuki@engine-base.example を外す" }).click();
+  await page.getByRole("button", { name: "ito@engine-base.example を外す" }).click();
+  await addMail(page, "nakamura@engine-base.example");
+  await sendBtn(page).click();
+  await expect(page.locator(`${DLG} .k-err`)).toHaveText("nakamura@engine-base.example はメールの形ではありません");
+  await kept(["nakamura@engine-base.example"]);
+  expect(mk.invites).toHaveLength(2);
+  expect(mk.invites[1]!.body["emails"]).toEqual(["nakamura@engine-base.example"]);
 });
 
 test("K420-UI-013 口が 503：小窓の上の赤い箱に正本の文・中身は残る・もう一度押すと送れる（D-148.31）", async ({
@@ -583,6 +606,49 @@ test("K420-UI-013 口が 503：小窓の上の赤い箱に正本の文・中身�
   await sendBtn(page).click();
   await expect(page.locator(DLG)).toHaveCount(0);
   expect(mk.invites).toHaveLength(2);
+});
+
+test("K420-UI-031 招く口が 404 E-INV-011（グループが無い・別の会社・消した）：小窓の上の赤い箱に正本の文・欄の下の赤字は出ない・書いた中身は残る・もう一度押すと送れる", async ({
+  page,
+}) => {
+  const mk = await mockMembers(page);
+  const ok = mk.on.invite;
+  mk.on.invite = (b) => (mk.invites.length === 1 ? err(404, "E-INV-011") : ok(b));
+  await openMembers(page, owner.token);
+  await openDialog(page);
+  await addMail(page, "kimura@engine-base.example");
+  await page.locator(DLG).getByLabel("グループ").selectOption({ label: "受託開発" });
+  await page.locator(DLG).getByLabel("役割").selectOption({ label: "閲覧のみ" });
+  await sendBtn(page).click();
+  const box = page.locator(`${DLG} [role='alert']`);
+  await expect(box).toContainText(msgOf("E-INV-011"));
+  await expect(page.locator(`${DLG} .k-err`)).toHaveCount(0);
+  await expect(page.locator(".k-inv-chip-t")).toHaveText(["kimura@engine-base.example"]);
+  await expect(page.locator(DLG).getByLabel("グループ")).toHaveValue(G_DEV);
+  await expect(page.locator(DLG).getByLabel("役割")).toHaveValue("viewer");
+  await sendBtn(page).click();
+  await expect(page.locator(DLG)).toHaveCount(0);
+  expect(mk.invites).toHaveLength(2);
+});
+
+test("K420-UI-032 招く口が 422 E-INV-012（51 人以上・details なし）：欄の下に正本の文・小窓の上の赤い箱は出ない・並び（51 人）・グループ・役割は残る", async ({
+  page,
+}) => {
+  const mk = await mockMembers(page);
+  mk.on.invite = () => err(422, "E-INV-012");
+  await openMembers(page, owner.token);
+  await openDialog(page);
+  const mails = Array.from({ length: 51 }, (_, i) => `member${i + 1}@engine-base.example`);
+  await addMail(page, mails.join(","));
+  await page.locator(DLG).getByLabel("グループ").selectOption({ label: "受託開発" });
+  await page.locator(DLG).getByLabel("役割").selectOption({ label: "閲覧のみ" });
+  await sendBtn(page).click();
+  await expect(page.locator(`${DLG} .k-err`)).toHaveText(msgOf("E-INV-012"));
+  await expect(page.locator(`${DLG} [role='alert']`)).toHaveCount(0);
+  await expect(page.locator(".k-inv-chip-t")).toHaveText(mails);
+  await expect(page.locator(DLG).getByLabel("グループ")).toHaveValue(G_DEV);
+  await expect(page.locator(DLG).getByLabel("役割")).toHaveValue("viewer");
+  expect(mk.invites).toHaveLength(1);
 });
 
 test("K420-UI-014 管理者として招く：口が 403・STEP_UP_REQUIRED → 本人確認の小窓 → 本物のパスワードで取り直す → 招くを 1 回だけ送り直して閉じる", async ({
@@ -766,7 +832,7 @@ const LINK_OK: Reply = {
   body: { data: { url: "https://kaname.example/invite/xxxxxxxx", expires_at: INVITED.expires_at } },
 };
 
-test("K420-UI-028 管理者として入るリンク：口が 403・STEP_UP_REQUIRED → 本人確認の小窓 → 本物のパスワードで取り直す → リンクの口を 1 回だけ送り直してリンクの欄が出る（口 2 回・2 回目も role_id admin）", async ({
+test("K420-UI-028 管理者として入るリンク：口が 403・STEP_UP_REQUIRED → 本人確認の小窓 → 本物のパスワードで取り直す → リンクの口を 1 回だけ送り直してリンクの欄が出る（口 2 回・2 回目も role_key admin）", async ({
   page,
 }) => {
   const mk = await mockMembers(page);
@@ -788,12 +854,12 @@ test("K420-UI-028 管理者として入るリンク：口が 403・STEP_UP_REQUI
   expect(mk.links[1]!["role_key"]).toBe("admin");
 });
 
-test("K420-UI-029 リンクの口が断る：422 E-INV-011 → 小窓の上の赤い箱に正本の文・リンクの欄は出ない。503 E-PAGE-003 → 同じ所に正本の文。押し直すと通ってリンクの欄が出る（口 3 回）", async ({
+test("K420-UI-029 リンクの口が断る：404 E-INV-011 → 小窓の上の赤い箱に正本の文・リンクの欄は出ない。503 E-PAGE-003 → 同じ所に正本の文。押し直すと通ってリンクの欄が出る（口 3 回）", async ({
   page,
 }) => {
   const mk = await mockMembers(page);
   mk.on.link = () =>
-    mk.links.length === 1 ? err(422, "E-INV-011") : mk.links.length === 2 ? err(503, "E-PAGE-003") : LINK_OK;
+    mk.links.length === 1 ? err(404, "E-INV-011") : mk.links.length === 2 ? err(503, "E-PAGE-003") : LINK_OK;
   await openMembers(page, owner.token);
   await openDialog(page);
   await page.locator(".k-inv-more-sum").click();
