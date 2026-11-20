@@ -172,6 +172,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect(r.status).toBe(409);
     const j = await json(r);
     expect([j["code"], j["message"]]).toEqual([DUE_PAST, TEXT[DUE_PAST]]);
+    expect([j["field"], j["details"], j["detail"]]).toEqual([undefined, undefined, undefined]);
     await untouched(t.id, before);
     expect((await patch(boss, t.id, { start_on: jst(-10) })).status).toBe(200);
     expect((await patch(boss, t.id, due(jst(0)))).status).toBe(200);
@@ -251,17 +252,18 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect(await audits(t.id)).toHaveLength(1);
   });
 
-  it("K483-API-013 開始日が期限より後（両方を送った）：409 E-DUE-004（欄どうしの比べ合いは契約に書けないので 422 でなく 409）。何も変わらない", async () => {
+  it("K483-API-013 開始日が期限より後（両方を送った）：409 E-VAL-028（欄なし・欄どうしの比べ合いは契約に書けないので 422 でなく 409）。何も変わらない", async () => {
     const t = await ticket({ due: jst(5), start: jst(1) });
     const before = await row(t.id);
     const r = await patch(boss, t.id, { due_on: jst(5), start_on: jst(6), due_reason: "順番を間違える" });
     expect(r.status).toBe(409);
     const j = await json(r);
     expect([j["code"], j["message"]]).toEqual([DUE_ORDER_STATE, TEXT[DUE_ORDER_STATE]]);
+    expect([j["field"], j["details"], j["detail"]]).toEqual([undefined, undefined, undefined]);
     await untouched(t.id, before);
   });
 
-  it("K483-API-014 片方だけ送って今の値と合わない：期限を今の開始日より前にする／開始日を今の期限より後にする は 409 E-DUE-004。何も変わらない", async () => {
+  it("K483-API-014 片方だけ送って今の値と合わない：期限を今の開始日より前にする／開始日を今の期限より後にする は 409 E-VAL-028（欄なし）。何も変わらない", async () => {
     const t = await ticket({ due: jst(10), start: jst(5) });
     const before = await row(t.id);
     const a = await patch(boss, t.id, due(jst(3)));
@@ -270,6 +272,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
       expect(r.status).toBe(409);
       const j = await json(r);
       expect([j["code"], j["message"]]).toEqual([DUE_ORDER_STATE, TEXT[DUE_ORDER_STATE]]);
+      expect([j["field"], j["details"], j["detail"]]).toEqual([undefined, undefined, undefined]);
     }
     await untouched(t.id, before);
   });

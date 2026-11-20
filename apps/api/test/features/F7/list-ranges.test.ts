@@ -13,6 +13,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { NOT_YET } from "../../../src/features/F4/ticket-list/query.js";
 import {
   addApproval,
+  expectUnreadableCursor,
   fieldsOf,
   ids,
   list,
@@ -85,15 +86,17 @@ describe("K-473 日付の範囲・期限切れ・炎", () => {
     expect(ids(await L(w, "view=all&start_from=2000-01-01"))).not.toContain(none);
   });
 
-  it("K473-API-004 日付の形：2026/12/01・2026-13-01・2026-02-30・abc は 422・欄の名前つき（4 つの欄とも）。空の値は指定なし", async () => {
+  it("K473-API-004 日付の形：2026/12/01・2026-13-01・2026-02-30・0000-01-01・abc は 422・欄の名前つき（4 つの欄とも）。空の値は指定なし。端の日（0001-01-01・9999-12-31）は 200（契約の format: date と同じ決まり）", async () => {
     const w = await world();
     await dated(w, "2026-12-03");
     for (const name of ["due_from", "due_to", "start_from", "start_to"]) {
-      for (const v of ["2026/12/01", "2026-13-01", "2026-02-30", "abc"]) {
+      for (const v of ["2026/12/01", "2026-13-01", "2026-02-30", "0000-01-01", "abc"]) {
         const r = await list(f, w.me, `view=all&${name}=${encodeURIComponent(v)}`);
         expect(r.status, `${name}=${v}`).toBe(422);
         expect(await fieldsOf(r), `${name}=${v}`).toContain(name);
       }
+      for (const v of ["0001-01-01", "9999-12-31"])
+        expect((await list(f, w.me, `view=all&${name}=${v}`)).status, `${name}=${v}`).toBe(200);
       expect(ids(await L(w, `view=all&${name}=`)), `${name}=（空）`).toHaveLength(1);
     }
   });
@@ -250,7 +253,7 @@ describe("K-473 親・並び・見せる欄", () => {
     expect(ids(await L(w, "view=all&sort="))).toHaveLength(1);
   });
 
-  it("K473-API-015 sort をまたぐ次の分：4 つの並び × view（mine・all）で、同じ値が続く 5 件（と値の無い 2 件）を 2 件ずつ読んで重ならず抜けない。鍵は 200 字以内。別の並び・別の view の鍵（cursor）は 422・欄 cursor", async () => {
+  it("K473-API-015 sort をまたぐ次の分：4 つの並び × view（mine・all）で、同じ値が続く 5 件（と値の無い 2 件）を 2 件ずつ読んで重ならず抜けない。鍵は 200 字以内。別の並び・別の view の鍵（cursor）は 409・E-LST-001・欄なし。形に合わない鍵は 422・欄 cursor", async () => {
     const w = await world();
     const same: string[] = [];
     for (let i = 0; i < 5; i += 1) same.push(await dated(w, "2026-12-30", "2026-12-02"));
@@ -292,10 +295,12 @@ describe("K-473 親・並び・見せる欄", () => {
       `view=all&sort=updated_at&limit=2&cursor=${cur}`,
       `view=mine&sort=start_on&limit=2&cursor=${cur}`,
     ]) {
-      const r = await list(f, w.me, q);
-      expect(r.status, q).toBe(422);
-      expect(await fieldsOf(r), q).toContain("cursor");
+      await expectUnreadableCursor(await list(f, w.me, q), q);
     }
+    // 形に合わない鍵は入口が 422（欄 cursor）
+    const bad = await list(f, w.me, "view=all&sort=due_on&cursor=!!!");
+    expect(bad.status).toBe(422);
+    expect(await fieldsOf(bad)).toContain("cursor");
   });
 
   it("K473-API-016 fields：付けた欄だけ 1 件の鍵に足す（start_on・priority・estimate_minutes・actual_minutes・scope を空白なしでコンマでつなぐ。重なりは 1 つ）。付けなければ K-92 の 12 個のまま", async () => {

@@ -507,7 +507,7 @@ describe("K-92 一覧の口：次の分（keyset）", () => {
 });
 
 describe("K-92 一覧の口：入力・守り", () => {
-  it("K92-API-023 view・limit・cursor の受け付けない値は 422（欄ごとの理由）", async () => {
+  it("K92-API-023 view・limit・cursor の受け付けない値は 422（欄ごとの理由）。形に合うのに読めない鍵は 409・E-LST-001", async () => {
     const w = await world();
     for (let i = 0; i < 3; i += 1) await make(w);
     const p = await listOk(w.me, "view=all&limit=1");
@@ -518,13 +518,20 @@ describe("K-92 一覧の口：入力・守り", () => {
       ["limit=101", "limit"],
       ["limit=abc", "limit"],
       ["cursor=%%%", "cursor"],
-      ["cursor=eyJ4IjoxfQ", "cursor"],
-      [`view=mine&cursor=${encodeURIComponent(allCursor)}`, "cursor"],
     ] as const) {
       const r = await list(w.me, q);
       expect(r.status, q).toBe(422);
       const fields = (((await r.json()) as { details?: { field: string }[] }).details ?? []).map((d) => d.field);
       expect(fields, q).toContain(field);
+    }
+    // 形に合うのに今の状態では読めない鍵（中身が合わない・別の view の鍵）は 422 でなく 409・E-LST-001・欄なし（K-472・PM 2026-11-21）
+    for (const q of ["cursor=eyJ4IjoxfQ", `view=mine&cursor=${encodeURIComponent(allCursor)}`]) {
+      const r = await list(w.me, q);
+      expect(r.status, q).toBe(409);
+      const body = (await r.json()) as { code?: string; field?: unknown; details?: unknown };
+      expect(body.code, q).toBe("E-LST-001");
+      expect(body.field, q).toBeUndefined();
+      expect(body.details, q).toBeUndefined();
     }
   });
 

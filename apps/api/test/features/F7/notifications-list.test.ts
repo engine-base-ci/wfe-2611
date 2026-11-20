@@ -275,17 +275,30 @@ describe("K-461 知らせを読む口", () => {
     expect(JSON.stringify(await json(await listNotices(p, "limit=51")))).toContain("limit");
   });
 
-  it("K461-API-011 続きの鍵が壊れている：鍵の形でない・中身が合わない鍵は 422（欄 cursor）。500 にしない", async () => {
+  it("K461-API-011 続きの鍵：形（base64url の 1〜200 字）に合わない鍵は 422（欄 cursor・入口）。形に合うのに今の状態では読めない鍵（JSON でない・中身が合わない）は 409・E-NTF-001・欄なし。500 にしない。最初から読み直せば 200", async () => {
     await ready();
     const p = await member("読む人");
     await notice(p, { kind: "bridge.connected", payload: bridge() });
-    const wrongInside = Buffer.from(JSON.stringify(["いつか", "id でない"]), "utf8").toString("base64url");
-    const notJson = Buffer.from("これは鍵ではない", "utf8").toString("base64url");
-    for (const cursor of ["!!!", wrongInside, notJson]) {
+    const b64 = (v: string) => Buffer.from(v, "utf8").toString("base64url");
+    const unreadable = [
+      b64(JSON.stringify(["いつか", "id でない"])),
+      b64("これは鍵ではない"),
+      b64(JSON.stringify({ x: 1 })),
+    ];
+    for (const cursor of ["!!!", "a".repeat(201)]) {
       const r = await listNotices(p, `cursor=${cursor}`);
       expect(r.status, cursor).toBe(422);
       expect(JSON.stringify(await json(r))).toContain("cursor");
     }
+    for (const cursor of unreadable) {
+      const r = await listNotices(p, `cursor=${cursor}`);
+      expect(r.status, cursor).toBe(409);
+      const body = await json(r);
+      expect(body["code"], cursor).toBe("E-NTF-001");
+      expect(body["field"], cursor).toBeUndefined();
+      expect(body["details"], cursor).toBeUndefined();
+    }
+    expect((await pageOf(p)).data).toHaveLength(1);
   });
 
   it("K461-API-012 知らない種類は読み飛ばす：表に無い種類の行は出ず、あとの行は出る（500 にしない）", async () => {

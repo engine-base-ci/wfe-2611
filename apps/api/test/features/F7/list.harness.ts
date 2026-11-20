@@ -190,6 +190,14 @@ export async function readAll(f: Fixture, who: Person, q: string, limit: number)
   }
   throw new Error("次の分が終わらない");
 }
+/** 続きの鍵が形に合うのに今の状態では読めないときの答え（K-472・K-473）：409・E-LST-001・欄（field・details）なし */
+export async function expectUnreadableCursor(r: Response, label: string): Promise<void> {
+  expect(r.status, label).toBe(409);
+  const body = (await r.json()) as { code?: string; field?: unknown; details?: unknown };
+  expect(body.code, label).toBe("E-LST-001");
+  expect(body.field, label).toBeUndefined();
+  expect(body.details, label).toBeUndefined();
+}
 /** 422 の答えの欄の名前の並び（details の field） */
 export async function fieldsOf(r: Response): Promise<string[]> {
   return (((await r.json()) as { details?: { field: string }[] }).details ?? []).map((d) => d.field);

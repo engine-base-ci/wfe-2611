@@ -18,6 +18,9 @@
 //                             （外枠の答えに載せるのは、左のメニューの並びを口を増やさず出すため・K-479）。口は毎回この鍵を付ける
 //   1 つの取引・文は 4 つ（本人と数と帯・グループと件数・未読の数・保存した条件）。どれかが失敗したら全体が 503 E-PAGE-003（部分の答えは返さない）
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   auth,
   breakWritable,
@@ -41,6 +44,8 @@ import {
 } from "./notify.harness.js";
 
 setupNotify();
+
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 const KEYS = [
   "approvals_waiting",
@@ -472,5 +477,12 @@ describe("K-465 外枠の数と帯を 1 本で返す", () => {
     for (const col of ["tenant_id", "created_by", "updated_by", "deleted_at"]) expect(text).not.toContain(col);
     expect((await shell(w.viewer)).saved_views.map((v) => v["name"])).toEqual(["C 同僚が見せた条件"]);
     expect((await shell(w.none)).saved_views).toEqual([]);
+  });
+
+  it("K465-API-018 速さの台帳の試験（k237_perf_budget.test.ts）が、口を手で組む所に getShell の振る舞い（hooks/shell.ts の shellHooks）を差している：差さないと台帳に足す /api/v1/shell の行（K-466）が 501 になる。ほかの 5 つの口も差したまま", () => {
+    const src = readFileSync(join(HERE, "..", "..", "k237_perf_budget.test.ts"), "utf8");
+    expect(src).toContain('"hooks", "shell.ts"');
+    expect(src).toMatch(/\.\.\.shellHooks\b/);
+    expect(src.match(/\.\.\.\w*[Hh]ooks\b/g)?.length ?? 0).toBeGreaterThanOrEqual(6);
   });
 });

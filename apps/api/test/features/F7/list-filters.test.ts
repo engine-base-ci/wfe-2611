@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   addApproval,
+  expectUnreadableCursor,
   fieldsOf,
   ids,
   list,
@@ -246,5 +247,41 @@ describe("K-472 一覧の絞り込み：人・段・種別・取引先・完了"
     expect(ids(await L(w, `view=all&assignee_id=${w.me.id}&q=${q("api")}`))).toEqual([t.id]);
     expect(ids(await L(w, `view=all&assignee_id=${w.me.id}&q=${q(`${head}‐${num}`)}`))).toEqual([t.id]);
     expect(ids(await L(w, `view=all&assignee_id=${w.mate.id}&q=${q("api")}`))).toEqual([]);
+  });
+
+  it("K472-API-016 続きの鍵：形（base64url の 1〜200 字）に合わない鍵は 422（欄 cursor・入口）。形に合うのに今の状態では読めない鍵（JSON でない・中身が合わない・別の view の鍵）は 409・E-LST-001・欄なし。500 にしない。鍵を付けずに読み直せば 200", async () => {
+    const w = await world();
+    for (let i = 0; i < 3; i += 1) await make(w);
+    const mineKey = (await L(w, "view=mine&limit=1")).meta.next_cursor!;
+    const b64 = (v: string) => Buffer.from(v, "utf8").toString("base64url");
+    for (const cursor of ["%%%", "a".repeat(201)]) {
+      const r = await list(f, w.me, `view=all&cursor=${q(cursor)}`);
+      expect(r.status, cursor).toBe(422);
+      expect(await fieldsOf(r), cursor).toContain("cursor");
+    }
+    for (const cursor of [
+      b64("これは鍵ではない"),
+      b64(JSON.stringify({ x: 1 })),
+      b64(JSON.stringify(["all", "いつか", "id でない"])),
+      mineKey,
+    ])
+      await expectUnreadableCursor(await list(f, w.me, `view=all&limit=1&cursor=${q(cursor)}`), cursor);
+    expect((await L(w, "view=all&limit=1")).data).toHaveLength(1);
+  });
+
+  it("K472-API-017 q の長さは送られたままの文字で数える：101 文字（前後の空白を足した 101 も）は 422・E-VAL-017・欄 q。空白を含めて 100 文字と、正規化で伸びる字（㌔）の 60 文字は 200", async () => {
+    const w = await world();
+    const hit = await make(w, { title: "あいう" });
+    const status = async (value: string) => (await list(f, w.me, `view=all&q=${q(value)}`)).status;
+    for (const over of ["あ".repeat(101), ` ${"あ".repeat(100)}`, `${"あ".repeat(100)} `]) {
+      const r = await list(f, w.me, `view=all&q=${q(over)}`);
+      expect(r.status, over).toBe(422);
+      expect(((await r.json()) as { code?: string }).code, over).toBe("E-VAL-017");
+      expect(await fieldsOf(r), over).toContain("q");
+    }
+    expect(await status(`${" ".repeat(10)}${"あ".repeat(90)}`)).toBe(200);
+    expect(await status("㌔".repeat(60))).toBe(200);
+    // 探すときの扱い（前後の空白・全角半角）は今までどおり
+    expect(ids(await L(w, `view=all&q=${q("  あいう  ")}`))).toEqual([hit.id]);
   });
 });

@@ -51,7 +51,8 @@ const ERRORS = JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"
 };
 const msg = (id: string): string => {
   const m = ERRORS.errors.find((e) => e.id === id)?.message;
-  if (!m) throw new Error(`正本 errors.json に無い番号：${id}（K-483 が足す）`);
+  if (!m)
+    throw new Error(`正本 errors.json に無い番号：${id}（E-DUE- は K-483・E-VAL-012・E-VAL-028 は K-437 が足す）`);
   return m;
 };
 const firstSentence = (id: string) => {
@@ -59,13 +60,13 @@ const firstSentence = (id: string) => {
   const i = m.indexOf("。");
   return i < 0 ? m : m.slice(0, i + 1);
 };
-/** K-483 の番号（文は errors.json から引く。手元の過去日の確かめも口の答え（409）も同じ番号 E-VAL-012・同じ字） */
+/** K-483 の番号（文は errors.json から引く。手元の過去日の確かめも口の答え（409）も同じ番号 E-VAL-012・同じ字。開始日と期限の前後は E-VAL-028。どちらも段 5 の K-437 が定義した文） */
 const T = {
   reasonEmpty: () => msg("E-DUE-001"),
   reasonLong: () => msg("E-DUE-002"),
   past: () => msg("E-VAL-012"),
   pastServer: () => msg("E-VAL-012"),
-  order: () => msg("E-DUE-004"),
+  order: () => msg("E-VAL-028"),
   overParent: () => msg("E-DUE-005"),
   underChild: () => msg("E-DUE-006"),
   done: () => msg("E-DUE-007"),
@@ -352,7 +353,7 @@ test("K484-UI-014 別のタブで先に変えられた（409・E-DUE-008）：�
   await expect(noticeOf(page)).toHaveCount(0);
 });
 
-test("K484-UI-015 口の断り：完了した（409・E-DUE-007）は赤い箱・権限が無い（403）は E-PAGE-002 の 1 文目・消えた（404）は小窓が閉じて見つからない画面・日付に関わる断り（子の期限が親より後 E-DUE-005・子より前 E-DUE-006・開始日と期限の前後 E-DUE-004・口が見た過去日 E-VAL-012（409））は日付の欄（格子の下）で赤い箱は出ない。理由は残る", async ({
+test("K484-UI-015 口の断り：完了した（409・E-DUE-007）は赤い箱・権限が無い（403）は E-PAGE-002 の 1 文目・消えた（404）は小窓が閉じて見つからない画面・日付に関わる断り（子の期限が親より後 E-DUE-005・子より前 E-DUE-006・開始日と期限の前後 E-VAL-028・口が見た過去日 E-VAL-012（409））は日付の欄（格子の下）で赤い箱は出ない。理由は残る", async ({
   page,
 }) => {
   const d = await setup(page);
@@ -376,7 +377,7 @@ test("K484-UI-015 口の断り：完了した（409・E-DUE-007）は赤い箱�
   for (const [status, code, text] of [
     [409, "E-DUE-005", T.overParent()],
     [409, "E-DUE-006", T.underChild()],
-    [409, "E-DUE-004", T.order()],
+    [409, "E-VAL-028", T.order()],
     [409, "E-VAL-012", T.pastServer()],
   ] as const) {
     const f = await again(page);
