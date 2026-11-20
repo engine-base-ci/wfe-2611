@@ -27,11 +27,10 @@
   min-width: calc(var(--k-s-2xl) * 2);
 }
 .k-prog-item {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--k-s-md);
+  gap: var(--k-s-sm);
 }
 .k-prog-item-note {
+  margin-left: auto;
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-label-md);
 }
@@ -68,4 +67,16 @@
 .k-prog-time-acts {
   display: flex;
   gap: var(--k-s-sm);
+}
+
+/* ---- 幅 767 以下の頭の行（代表の直し 2026-11-20）：開始日・期限・段の札を横に並べ、頭の行を 2 行までにする。
+   今の詳細（ticket-detail.css）は 2 列の格子で段の札が 3 行目に落ちる。本番に入れるのは S7-D0／W0（K-350 の detail-head と重なる） ---- */
+@media (max-width: 767px) {
+  .k-detail-meta-side.k-prog-meta-side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--k-s-xs) var(--k-s-sm);
+    margin-left: 0;
+  }
 }

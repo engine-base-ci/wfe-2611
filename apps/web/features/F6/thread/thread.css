@@ -301,11 +301,24 @@
 .k-talk-box .k-field {
   gap: 0;
 }
+/* 書く欄の字と高さ（代表の直し 2026-11-20：字が大きい）。広い幅は本文の書き込みと同じ字（13px・行 1.5）・1 行の高さから。
+   幅 767 以下の打った字は 16px のまま（16px 未満だと iPhone が入力のたびに拡大する・D-144.7 の下限）。薄い字（案内）はどの幅も本文の字 */
 .k-talk-box .k-input {
-  min-height: var(--k-s-xl);
+  min-height: calc(var(--k-s-lg) + var(--k-s-md));
+  padding: var(--k-s-sm);
   border: 0;
   border-radius: var(--k-r-field) var(--k-r-field) 0 0;
+  font-size: var(--k-text-body);
+  line-height: var(--k-lh-body-sm);
   resize: vertical;
+}
+.k-talk-box .k-input::placeholder {
+  font-size: var(--k-text-body);
+}
+@media (max-width: 767px) {
+  .k-talk-box .k-input {
+    font-size: var(--k-text-input);
+  }
 }
 .k-talk-tools {
   display: flex;
@@ -334,6 +347,15 @@
   font: inherit;
   font-size: var(--k-text-body-sm);
   cursor: pointer;
+}
+.k-talk-stage-btn .k-detail-stage {
+  margin: 0 var(--k-s-xs);
+}
+.k-talk-stage-item {
+  gap: var(--k-s-sm);
+}
+.k-talk-stage-item .k-talk-sub {
+  margin-left: auto;
 }
 .k-talk-stage-btn b {
   font-weight: var(--k-fw-label-md);

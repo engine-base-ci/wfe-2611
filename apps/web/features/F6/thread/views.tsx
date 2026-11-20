@@ -8,6 +8,7 @@ import { Bot, Paperclip } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, Callout, Confirm, Menu, MenuItem, MenuPopup, MenuTrigger, TextArea, TextField } from "@/components/k";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
+import { STAGES, StageTag, type StageView } from "@/features/F6/progress/views";
 import "./thread.css";
 
 export type Tone = "lavender" | "indigo" | "teal";
@@ -219,12 +220,15 @@ export function RunCard({ title, meta, result }: { title: ReactNode; meta: strin
   );
 }
 
-export function ThreadList({ items, more }: { items: readonly ThreadItem[]; more?: boolean }) {
+/** 最初に出す件数（新しい方から）。古い書き込みは「前の書き込みを見る（あと N 件）」で同じ件数ずつ足す（代表の直し 2026-11-20） */
+export const THREAD_PAGE = 20;
+
+export function ThreadList({ items, olderCount }: { items: readonly ThreadItem[]; olderCount?: number }) {
   return (
     <div className="k-talk-thread" role="feed" aria-label="やり取り">
-      {more ? (
-        <Button variant="ghost" size="sm" className="k-talk-more">
-          前のやり取りを読む
+      {olderCount ? (
+        <Button variant="outlined" size="sm" className="k-talk-more">
+          前の書き込みを見る（あと {olderCount} 件）
         </Button>
       ) : null}
       {items.map((it, i) => {
@@ -295,6 +299,12 @@ export interface ComposerProps {
   failed?: boolean;
 }
 
+const STAGE_OF: Record<Exclude<StageChoice, "変えない">, StageView> = {
+  未着手: STAGES.todo,
+  作業中: STAGES.doing,
+  "保留…": STAGES.hold,
+};
+
 function StageSelect({ stage, locked, open }: { stage: StageChoice; locked?: boolean; open?: boolean }) {
   if (locked)
     return (
@@ -302,14 +312,19 @@ function StageSelect({ stage, locked, open }: { stage: StageChoice; locked?: boo
         状態 変えない ▾
       </InertButton>
     );
+  // 選ぶ物は頭の段の札と同じ色つきの札（代表の直し 2026-11-20）。「変えない」だけは字
   return (
     <Menu defaultOpen={open ?? false}>
       <MenuTrigger className="k-talk-stage-btn" label={`状態 ${stage}`}>
-        状態 <b>{stage}</b> ▾
+        状態 {stage === "変えない" ? <b>変えない</b> : <StageTag stage={STAGE_OF[stage]} />} ▾
       </MenuTrigger>
       <MenuPopup align="start" className="k-talk-menu">
         {STAGE_CHOICES.map((c) => (
-          <MenuItem key={c}>{c === stage ? `${c} ✓` : c}</MenuItem>
+          <MenuItem key={c} className="k-talk-stage-item">
+            {c === "変えない" ? "変えない" : <StageTag stage={STAGE_OF[c]} />}
+            {c === stage ? <span aria-label="選んでいる">✓</span> : null}
+            {c === "保留…" ? <span className="k-talk-sub">理由を書く</span> : null}
+          </MenuItem>
         ))}
       </MenuPopup>
     </Menu>
@@ -348,7 +363,7 @@ export function Composer({
           name="message_body"
           placeholder="書き込む（@ で人を呼べます）"
           defaultValue={text}
-          rows={2}
+          rows={1}
         />
         <div className="k-talk-tools">
           <StageSelect

@@ -24,6 +24,23 @@ export interface StageView {
   name: string;
 }
 
+/** 人が動かせる作業の段（札の色は詳細の .k-detail-stage[data-stage]） */
+export const STAGES = {
+  todo: { key: "todo", name: "未着手" },
+  doing: { key: "doing", name: "作業中" },
+  hold: { key: "hold", name: "保留" },
+  done: { key: "done", name: "完了" },
+} as const satisfies Record<string, StageView>;
+
+/** 段の札（頭の行の札と同じ形と色・押せない字の札） */
+export function StageTag({ stage }: { stage: StageView }) {
+  return (
+    <span className="k-detail-stage" data-stage={stage.key}>
+      {stage.name}
+    </span>
+  );
+}
+
 /** 仕組みの段（AI が動いている間と承認待ちの間）は人が変えられない（D-125.38） */
 export const LOCKED_TEXT = "AI が動いている間と承認待ちの間は、状態を変えられません";
 
@@ -59,12 +76,12 @@ export function StageMenu({ stage, canChange, locked, open }: StageMenuProps) {
       </span>
     );
   const done = stage.key === "done";
-  const item = (key: string, label: string, note?: string, disabled?: boolean) => (
-    <MenuItem key={key} disabled={disabled ?? false}>
-      <span className="k-prog-item">
-        <span>{key === stage.key ? `${label} ✓` : label}</span>
-        {note ? <span className="k-prog-item-note">{note}</span> : null}
-      </span>
+  // 選ぶ物は頭の段の札と同じ色つきの札で並べる（代表の直し 2026-11-20・answer=fabd031f9b37）
+  const item = (to: StageView, note?: string, disabled?: boolean) => (
+    <MenuItem key={`${to.key}-${note ?? ""}`} disabled={disabled ?? false} className="k-prog-item">
+      <StageTag stage={to} />
+      {to.key === stage.key && !note ? <span aria-label="いまの段">✓</span> : null}
+      {note ? <span className="k-prog-item-note">{note}</span> : null}
     </MenuItem>
   );
   return (
@@ -76,20 +93,19 @@ export function StageMenu({ stage, canChange, locked, open }: StageMenuProps) {
       <MenuPopup className="k-prog-menu">
         {done ? (
           <>
-            {item("done", "完了")}
+            {item(STAGES.done)}
             <hr className="k-prog-sep" />
-            {item("reopen", "開き直す", "作業中に戻す")}
+            {item(STAGES.doing, "開き直す")}
           </>
         ) : (
           <>
-            {item("todo", "未着手")}
-            {item("doing", "作業中")}
-            {item("hold", "保留…", "理由を書く")}
+            {item(STAGES.todo)}
+            {item(STAGES.doing)}
+            {item(STAGES.hold, stage.key === "hold" ? undefined : "理由を書く")}
             <hr className="k-prog-sep" />
             {item(
-              "complete",
-              "完了にする…",
-              stage.key === "doing" ? "確かめてから" : "作業中にしてから",
+              STAGES.done,
+              stage.key === "doing" ? "確かめて完了にする…" : "作業中にしてから",
               stage.key !== "doing",
             )}
           </>

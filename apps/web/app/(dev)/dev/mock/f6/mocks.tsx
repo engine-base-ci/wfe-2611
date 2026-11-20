@@ -71,7 +71,7 @@ export const MOCKS: readonly MockEntry[] = [
     id: "prog-menu",
     screen: "tickets",
     ps: "PS0",
-    label: "段の札を押した（未着手のチケット）",
+    label: "段の札を押した（未着手のチケット・選ぶ物は色つきの札）",
     ticket: "K-66",
     leaf: "S7-W4",
   },
@@ -127,7 +127,7 @@ export const MOCKS: readonly MockEntry[] = [
     id: "talk-list",
     screen: "tickets",
     ps: "PS2",
-    label: "やり取り：ふつう（書き込み・変更の 1 行・AI の実行・新しい印）",
+    label: "やり取り：ふつう（新しい方から 20 件・前の書き込みを見る・変更の 1 行・AI の実行・新しい印）",
     ticket: "K-66",
     leaf: "S7-W1",
   },
@@ -387,7 +387,7 @@ function MockMeta({ stage }: { stage: ReactNode }) {
       <span data-part="created" className="k-detail-created">
         作成 10/30 17:44
       </span>
-      <span className="k-detail-meta-side">
+      <span className="k-detail-meta-side k-prog-meta-side">
         <span data-part="start">
           開始日 <b>10/30</b>
         </span>
@@ -446,9 +446,10 @@ interface TalkProps {
   filter?: Filter;
   items?: readonly ThreadItem[] | "empty" | "failed";
   composer?: ComposerProps;
-  more?: boolean;
+  /** 新しい方から 20 件より前の書き込みの数（「前の書き込みを見る（あと N 件）」） */
+  older?: number;
 }
-function TalkBody({ filter = "all", items = THREAD_PS0, composer = { notify: DEFAULT_NOTIFY }, more }: TalkProps) {
+function TalkBody({ filter = "all", items = THREAD_PS0, composer = { notify: DEFAULT_NOTIFY }, older }: TalkProps) {
   return (
     <div className="k-talk">
       <ThreadFilters active={filter} {...(items !== "empty" && items !== "failed" ? { mineCount: 1 } : {})} />
@@ -457,7 +458,7 @@ function TalkBody({ filter = "all", items = THREAD_PS0, composer = { notify: DEF
       ) : items === "failed" ? (
         <ThreadFailed />
       ) : (
-        <ThreadList items={items} {...(more ? { more: true } : {})} />
+        <ThreadList items={items} {...(older ? { olderCount: older } : {})} />
       )}
       <Composer {...composer} />
     </div>
@@ -631,7 +632,7 @@ function view(id: string, theme: Theme): ReactNode {
           ps="PS2"
           stage={menu(ST.hold!)}
           count={1}
-          panel={<TalkBody items={THREAD_FULL} more composer={{ notify: DEFAULT_NOTIFY }} />}
+          panel={<TalkBody items={THREAD_FULL} older={14} composer={{ notify: DEFAULT_NOTIFY }} />}
         />
       );
     case "talk-empty":
@@ -755,7 +756,7 @@ function view(id: string, theme: Theme): ReactNode {
           stage={menu(ST.hold!)}
           count={1}
           jump={3}
-          panel={<TalkBody items={THREAD_FULL} composer={{ notify: DEFAULT_NOTIFY }} />}
+          panel={<TalkBody items={THREAD_FULL} older={14} composer={{ notify: DEFAULT_NOTIFY }} />}
         />
       );
     case "dec-log":

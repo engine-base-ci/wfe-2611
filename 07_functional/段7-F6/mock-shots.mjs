@@ -40,8 +40,8 @@ for (const w of [375, 768, 1440]) {
     });
     res.push({ id, w, ...m });
     if (w === 768) continue;
-    // 固定の部品（左のメニュー・下のタブ）がページの途中に写らないように、画面の高さをページの高さに合わせてから撮る（小窓・メニューは画面の高さのまま）
-    const full = m.dialog || m.menu ? base : await p.evaluate(() => document.documentElement.scrollHeight);
+    // 固定の部品（左のメニュー・下のタブ）がページの途中に写らないように、画面の高さをページの高さに合わせてから撮る（小窓は画面の高さのまま。開いたメニューは頁に付いて動くので、頁の高さで撮る）
+    const full = m.dialog ? base : await p.evaluate(() => document.documentElement.scrollHeight);
     await p.setViewportSize({ width: w, height: Math.max(base, full) });
     await p.waitForTimeout(200);
     if (w === 1440) await p.screenshot({ path: `${out}/${id}-${w}.jpg`, type: "jpeg", quality: 80 });
