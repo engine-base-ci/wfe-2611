@@ -27,7 +27,6 @@ const OLD_FK_SQL =
 const seen: string[] = []; // 1 回目の種で出した文だけ（2 回目の前に区切る）
 let seeded: Awaited<ReturnType<typeof seedAccessMatrix>>;
 let firstCount = 0;
-let seededAgain: Awaited<ReturnType<typeof seedAccessMatrix>>;
 
 /** 外部キーを引く文＝列の別名 "refTable" を持つ文（種が読む形） */
 const fkQueries = () => seen.slice(0, firstCount).filter((s) => s.includes('"refTable"'));
@@ -74,7 +73,6 @@ beforeAll(async () => {
     });
     seeded = await seedAccessMatrix(spy);
     firstCount = seen.length;
-    seededAgain = await seedAccessMatrix(spy);
   } finally {
     c.release();
   }
@@ -146,9 +144,29 @@ describe("場合表の種の外部キーの問い合わせ", () => {
     expect(bad).toEqual([]);
   });
 
-  it("K428-DB-005 種の出来は前と同じ：種を 2 回流しても落ちず、表ごとの種（rows）の表の集合が同じで、外部キーを持つ表にも種がある", async () => {
+  it("K428-DB-007 先の表が別のスキーマ：public の表から別のスキーマの表への外部キーは、前の文と同じに 0 行（種は public の表どうしの外部キーだけを見る）", async () => {
+    const sql = fkSql();
+    const got = await inRolledBackTx(async (c) => {
+      await c.query("create schema k428_other");
+      await c.query("create table k428_other.k428_base (id int primary key)");
+      await c.query("create table public.k428_x (b int references k428_other.k428_base (id))");
+      const before = (await c.query<FkRow>(`${OLD_FK_SQL} and tc.table_name = 'k428_x'`)).rows;
+      expect(before).toEqual([]); // 前の文は別のスキーマの先を返さない（この行の基準）
+      return (await c.query<FkRow>(sql)).rows.filter((r) => r.table === "k428_x");
+    });
+    expect(got).toEqual([]);
+  });
+
+  it("K428-DB-005 種の出来は前と同じ：種を 2 回流しても落ちず、表ごとの種（rows）の表の集合が同じで、外部キーを持つ表にも種がある（2 回目はこの試験の中で流す）", async () => {
     const first = Object.keys(seeded.rows).sort();
-    const second = Object.keys(seededAgain.rows).sort();
+    const c = await admin.connect();
+    let again: Awaited<ReturnType<typeof seedAccessMatrix>>;
+    try {
+      again = await seedAccessMatrix(c);
+    } finally {
+      c.release();
+    }
+    const second = Object.keys(again.rows).sort();
     expect(first.length).toBeGreaterThan(100);
     expect(second).toEqual(first);
     const fk = (await admin.query<FkRow>(fkSql())).rows;
@@ -158,7 +176,7 @@ describe("場合表の種の外部キーの問い合わせ", () => {
     expect(noSeed.length).toBeLessThan(children.length / 2);
     expect(first).toContain("tickets");
     expect(first).toContain("members");
-  });
+  }, 60_000);
 });
 
 // K428-DB-006 は人が確かめる（下の judge-skip）
