@@ -9,6 +9,8 @@
 // 試験が決める口の形（K-405.md の「答えの形」）:
 //   listApprovalQueue   GET /approvals/queue（K-161）→ 行に渡しも並ぶ。渡しの行は kind "handover"・handover_kind（pass／offer／distribute）・reply_due・carry_children を持つ。
 //                       AI の成果物の行も同じ 3 つの鍵を null で持つ。並びの鍵 due_on は「その行で答える期限の日付」（渡しは返事の期限の日本の日付・無ければチケットの期限）
+//   getTicket           GET /tickets/:id → data.handover に今の渡し（待っている 1 件か、無ければ一番新しく作った 1 件・形は listTicketHandovers の 1 件と同じ 17 の鍵）か null。
+//                       詳細を開いたときは listTicketHandovers を呼ばない（PM の決め・口は 6 本のまま）。getTicket の読む文は K-387 が 1 文にした物に関数を 1 つ足す
 //   listTicketHandovers GET /tickets/:id/handovers → 200 { data: HandoverView[]（新しい順・最大 50）, meta: { limit } }。
 //                       1 件の形は画面の葉の道具 apps/web/tests/k/handover-mock.ts の HView（K-400）と同じ入れ子（from・to・to_scope・switch・can）。
 //                       帯を 1 回だけ出す・断られた帯を閉じるの覚えは画面の手元（K-400 の use-handovers.ts）で、この口は書かない
@@ -168,6 +170,20 @@ async function listOk(p: Person, ticketId: string): Promise<Row[]> {
   const r = await list(p, ticketId);
   expect(r.status, await r.clone().text()).toBe(200);
   return rowsOf(r);
+}
+/** 詳細の答え getTicket の handover_kinds（見ている人ができる種類・入口の出し分け） */
+async function kindsOf(p: Person, ticketId: string): Promise<unknown> {
+  const r = await req("GET", `/tickets/${ticketId}`, { headers: auth(p) });
+  expect(r.status, await r.clone().text()).toBe(200);
+  return ((await json(r)).data as unknown as Row)["handover_kinds"];
+}
+/** 詳細の答え getTicket（K-60・K-387 の後の形）の handover（今の渡し・PM の決め：詳細を開いたときの口は 6 本のまま） */
+async function currentOf(p: Person, ticketId: string): Promise<Row | null> {
+  const r = await req("GET", `/tickets/${ticketId}`, { headers: auth(p) });
+  expect(r.status, await r.clone().text()).toBe(200);
+  const d = (await json(r)).data as unknown as Row;
+  expect(Object.keys(d), "getTicket の答えに handover の鍵が在る（無ければ null）").toContain("handover");
+  return (d["handover"] as Row | null) ?? null;
 }
 
 describe("K-405 承認待ちに渡しも並ぶ（listApprovalQueue・本物の DB）", () => {
@@ -617,5 +633,91 @@ describe("K-405 詳細で渡しの今と記録を読む（listTicketHandovers・
       to_scope: { id: jd, name: "受託開発 021", code: "JM" },
       ticket_scope: { id: eg, name: "営業 021", code: "EM" },
     });
+  });
+  it("K405-API-022 getTicket の今の渡し（待っている）× 詳細を開く × 渡した人と渡された人：答えの handover は待っている 1 件（鍵ちょうど 17・can は人ごと）。前に断られた渡しが在っても待っている 1 件。渡しが無いチケットは null", async () => {
+    await ready();
+    const from = await person("高本 022");
+    const to = await person("佐藤 022");
+    const other = await person("鈴木 022");
+    const t = await ticket({ assignee: from });
+    await handover(t, { from, to: other, state: "declined", ago: 30 });
+    const waiting = await handover(t, { from, to, replyDue: at18(jstDate(2)), ago: 5 });
+    const mine = await currentOf(from, t.id);
+    expect(mine).not.toBeNull();
+    expect(Object.keys(mine!).sort()).toEqual(LIST_KEYS);
+    expect(mine).toMatchObject({
+      id: waiting,
+      state: "waiting",
+      to: { member_id: to.id, display_name: "佐藤 022" },
+      can: { answer: false, withdraw: true, remind: true, reassign: true },
+    });
+    const theirs = await currentOf(to, t.id);
+    expect(theirs).toMatchObject({
+      id: waiting,
+      can: { answer: true, withdraw: false, remind: false, reassign: false },
+    });
+    expect(await currentOf(from, (await ticket({ assignee: from })).id)).toBeNull();
+  });
+
+  it("K405-API-023 getTicket の今の渡し（決まった後）・2 層目：待っている渡しが無ければ一番新しく作った 1 件（断られた帯の元）。消した渡しだけなら null。app.ticket_handover_current を別の会社の文脈で直に呼ぶと null", async () => {
+    await ready();
+    const from = await person("高本 023");
+    const to = await person("佐藤 023");
+    const t = await ticket({ assignee: from });
+    await handover(t, { from, to, state: "withdrawn", ago: 3 });
+    const declined = await handover(t, {
+      from,
+      to,
+      state: "declined",
+      declineReason: "今週は手が空かない",
+      ago: 1,
+    });
+    expect(await currentOf(from, t.id)).toMatchObject({
+      id: declined,
+      state: "declined",
+      decline_reason: "今週は手が空かない",
+      can: { reassign: true },
+    });
+    const gone = await ticket({ assignee: from });
+    const del = await handover(gone, { from, to });
+    await f.admin.query("update ticket_handovers set deleted_at = now() where id = $1", [del]);
+    expect(await currentOf(from, gone.id)).toBeNull();
+    const call = (tenantId: string, userId: string) =>
+      withTenant(f.pool, { tenantId, userId, role: "member", stepUpAt: null }, async (cl) => {
+        const r = await cl.query<{ v: unknown }>("select app.ticket_handover_current($1) as v", [t.id]);
+        return r.rows[0]?.v ?? null;
+      });
+    expect(await call(O.tenantId, outsider.id)).toBeNull();
+    expect(await call(T.tenantId, from.id)).toMatchObject({ id: declined });
+  });
+
+  it("K405-API-024 getTicket の見ている人ができる種類 × 詳細を開く × 担当者・マネージャー・メンバー・閲覧のみ・別の会社：handover_kinds は [pass]・[distribute, offer]・[offer]・[]。別の会社の人は 404。包む関数は kaname_app から呼べ、app.handover_kinds は呼べない", async () => {
+    await ready();
+    const owner = await person("担当者 024");
+    const mgr = await person("マネージャー 024");
+    await f.admin.query(
+      "insert into scope_memberships (tenant_id, scope_id, member_id, role) values ($1, $2, $3, 'manager')",
+      [T.tenantId, T.rootScope, mgr.id],
+    );
+    const member = await person("メンバー 024");
+    const viewer = await person("閲覧 024", T.rootScope, T.tenantId, "view");
+    const t = await ticket({ assignee: owner });
+    expect(await kindsOf(owner, t.id)).toEqual(["pass"]);
+    expect(await kindsOf(mgr, t.id)).toEqual(["distribute", "offer"]);
+    expect(await kindsOf(member, t.id)).toEqual(["offer"]);
+    expect(await kindsOf(viewer, t.id)).toEqual([]);
+    const away = await req("GET", `/tickets/${t.id}`, { headers: auth(outsider) });
+    expect(away.status).toBe(404);
+    expect((await json(away)).data).toBeUndefined();
+    const ctx = { tenantId: T.tenantId, userId: owner.id, role: "member", stepUpAt: null };
+    const wrapped = await withTenant(
+      f.pool,
+      ctx,
+      async (cl) => (await cl.query<{ v: string[] }>("select app.ticket_handover_kinds($1) as v", [t.id])).rows[0]?.v,
+    );
+    expect(wrapped).toEqual(["pass"]);
+    await expect(
+      withTenant(f.pool, ctx, (cl) => cl.query("select app.handover_kinds($1, $2)", [t.id, owner.id])),
+    ).rejects.toThrow(/permission denied/);
   });
 });

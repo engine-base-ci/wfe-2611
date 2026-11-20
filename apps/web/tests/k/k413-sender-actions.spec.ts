@@ -1,7 +1,8 @@
 // K-413「画面：渡した人が 催促する・取り消す・別の人にする」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f8 の f8-waiting-sender・f8-reminded・f8-withdraw・f8-overdue・f8-declined-sender
 //     （代表 OK：2026-11-20 の下絵を見た会話・answer=fabd031f9b37）。
-//   口は網の手前で差し替える（前からの土台 mockApi の上に tests/k/handover-mock.ts の mockHandovers）。口の形は仮（K-402・K-406・K-407 の md に合わせる）。
+//   口は網の手前で差し替える（前からの土台 mockApi の上に tests/k/handover-mock.ts の mockHandovers）。口の形は K-402・K-406・K-407 の md に合わせる。
+//   帯は getTicket の handover（今の渡し）から出る（PM の決め 2026-11-20）。押した直後の口の数は expect.poll で待ち、busy を見てから 2 回目を押す
 //   エラーの番号は K-406 の表（E-HND-080 今日はもう催促した）と K-401 の共通（E-HND-005 もう決まっている）。文は正本の 1 件。
 //   固定の待ちは使わない（要素と答えを待つ。2 回押しは答えを止めて見る）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
@@ -53,7 +54,8 @@ const passDialog = (p: Page) => p.getByRole("dialog", { name: "引き継いで�
 
 /** 渡した人（高本・担当者）として、先頭の渡しを差し替えて開く */
 async function asSender(page: Page, o: HOptions = {}) {
-  const r = await mockHandovers(page, { role: "owner", list: [hview()], ...o });
+  // 既定の見ている人は高本＝担当者・会社を作った人（role_id null）・handover_kinds ["pass"]
+  const r = await mockHandovers(page, { list: [hview()], ...o });
   r.h.on.preview = () => ok(preview());
   return r;
 }
@@ -153,16 +155,19 @@ test("K413-UI-007 二度押し：答えを止めた間に 取り消す・催促�
   let release = h.hold();
   const remind = band(page, SENDING).getByRole("button", { name: "催促する" });
   await remind.click();
+  await expect.poll(() => h.reminds.length).toBe(1);
+  await expect(remind).toBeDisabled();
   await remind.click({ force: true });
-  expect(h.reminds.length).toBe(1);
   release();
   await expect(page.getByText("佐藤さんに催促しました（同じ渡しは 1 日 1 回まで）")).toBeVisible();
+  expect(h.reminds.length).toBe(1);
   release = h.hold();
   await band(page, SENDING).getByRole("button", { name: "取り消す" }).click();
   const yes = confirm(page).getByRole("button", { name: "取り消す" });
   await yes.click();
+  await expect.poll(() => h.withdraws.length).toBe(1);
+  await expect(yes).toBeDisabled();
   await yes.click({ force: true });
-  expect(h.withdraws.length).toBe(1);
   release();
   await expect(confirm(page)).toHaveCount(0);
   expect(h.withdraws.length).toBe(1);
@@ -181,6 +186,8 @@ test("K413-UI-008 送れない（口 500）：催促は帯の中の alert、取�
   await band(page, SENDING).getByRole("button", { name: "取り消す" }).click();
   await confirm(page).getByRole("button", { name: "取り消す" }).click();
   await expect(confirm(page)).toHaveCount(0);
+  // 帯の中の知らせは 1 つ（新しい失敗が前の文を置き換える）
+  await expect(bandsOf(page).getByRole("alert")).toHaveCount(1);
   await expect(bandsOf(page).getByRole("alert")).toContainText(firstSentence("E-PAGE-007"));
   await expect(band(page, SENDING)).toBeVisible();
 });
@@ -257,7 +264,7 @@ test("K413-UI-014 断られた後に別の人にする：鈴木に渡す・中�
   await passDialog(page).locator("textarea").first().fill("営業の会議で話が出たため");
   await passDialog(page).getByRole("button", { name: "引き継いでもらう" }).click();
   await expect(passDialog(page)).toHaveCount(0);
-  expect(h.passes.length).toBe(1);
+  await expect.poll(() => h.passes.length).toBe(1);
   expect(h.passes[0]!.body.to_member_id).toBe(SUZUKI);
   expect(h.passes[0]!.body.replaces).toBeUndefined();
   await expect(band(page, "鈴木さんの返事を待っています（渡し中）")).toBeVisible();

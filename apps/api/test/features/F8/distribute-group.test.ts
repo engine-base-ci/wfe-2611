@@ -49,6 +49,28 @@ describe("K-410 グループに配る", () => {
     const t = await h.ticket({ assignee: P().boss });
     const r = await h.distribute(P().mgr, t.id, toGroup(h.JD));
     expect(r.status, await r.clone().text()).toBe(201);
+    // 答えは K-401 の成功の答えの形（16 の鍵・app.handover_json）。to は空・to_scope が受託開発
+    const data = (await h.json(r))["data"] as Record<string, unknown>;
+    expect(Object.keys(data).sort()).toEqual([
+      "ask",
+      "created_at",
+      "decided_at",
+      "decline_reason",
+      "from",
+      "id",
+      "kind",
+      "notify_managers",
+      "reason",
+      "reply_due",
+      "state",
+      "switch",
+      "switch_applied",
+      "ticket_id",
+      "to",
+      "to_scope",
+    ]);
+    expect(data).toMatchObject({ kind: "distribute", state: "waiting", to: null });
+    expect((data["to_scope"] as Record<string, unknown>)["id"]).toBe(h.JD);
     const rows = await h.handoversOf(t.id);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
@@ -226,6 +248,22 @@ describe("K-410 グループに配る", () => {
     expect(groups).toEqual(want.map((g) => ({ id: g.id, name: g.name, code: g.code })));
     expect(groups.map((g) => g["id"])).not.toContain(h.O.rootScope);
   });
+
+  it("K410-API-028 チケットと同じグループ（営業）に配る（登録したての会社はグループが 1 つ・K-418 の STG-02 の形）：201・to_scope 営業・E-HND-012 にならない・担当者は配った人（佐藤）", async () => {
+    await h.ready();
+    const t = await h.ticket({ assignee: P().boss });
+    const r = await h.distribute(P().mgr, t.id, toGroup(h.T.rootScope));
+    expect(r.status, await r.clone().text()).toBe(201);
+    const rows = await h.handoversOf(t.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kind: "distribute",
+      state: "waiting",
+      to_scope_id: h.T.rootScope,
+      to_member_id: null,
+    });
+    expect(await h.assigneeOf(t.id)).toBe(P().mgr.id);
+  });
 });
 
 describe("K-410 グループに来たものを引き取る（自分が持つ＝答える口・人を決める＝claimTicketHandover）", () => {
@@ -246,6 +284,26 @@ describe("K-410 グループに来たものを引き取る（自分が持つ＝�
     const before = h.mails.length;
     const r = await take(P().jdMgr, id);
     expect(r.status, await r.clone().text()).toBe(200);
+    const data = (await h.json(r))["data"] as Record<string, unknown>;
+    expect(Object.keys(data).sort()).toEqual([
+      "ask",
+      "created_at",
+      "decided_at",
+      "decline_reason",
+      "from",
+      "id",
+      "kind",
+      "notify_managers",
+      "reason",
+      "reply_due",
+      "state",
+      "switch",
+      "switch_applied",
+      "ticket_id",
+      "to",
+      "to_scope",
+    ]);
+    expect(data).toMatchObject({ id, state: "accepted" });
     expect(await h.handover(id)).toMatchObject({ state: "accepted", to_member_id: P().jdMgr.id, to_scope_id: h.JD });
     expect(await h.assigneeOf(t.id)).toBe(P().jdMgr.id);
     expect(of(t.id)(await h.notes(P().mgr.id, EV.claimed))).toHaveLength(1);
@@ -287,7 +345,8 @@ describe("K-410 グループに来たものを引き取る（自分が持つ＝�
         "insert into tenant_memberships (tenant_id, member_id, role, status) values ($1, $2, $3, $4)",
         [h.T.tenantId, p.id, o.viewer ? "viewer" : "member", o.stopped ? "suspended" : "active"],
       );
-      if (o.stopped) await h.f.admin.query("update members set suspended_at = now() where id = $1", [p.id]);
+      if (o.stopped)
+        await h.f.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [p.id]);
       return p;
     };
     for (const p of [await mk("受託の閲覧のみ", { viewer: true }), await mk("受託の止めた人", { stopped: true })]) {
@@ -298,13 +357,14 @@ describe("K-410 グループに来たものを引き取る（自分が持つ＝�
     expect((await h.handover(id))!["state"]).toBe("waiting");
   });
 
-  it("K410-API-016 受託開発の普通のメンバー・配った人（受託開発の権限なし）が「自分が持つ」「人を決める」：どちらも 403（見えなければ 404）・waiting のまま・担当者そのまま", async () => {
+  it("K410-API-016 配った人（営業のマネージャー・チケットは見える・答える人でない）は「自分が持つ」「人を決める」とも 403（入口の行の確かめ）。受託開発の普通のメンバー（営業のチケットは見えない・答える人でない）は両方とも 404。waiting のまま・担当者そのまま", async () => {
     await h.ready();
     const { t, id } = await grouped();
-    for (const who of [P().jdMember, P().mgr]) {
-      expect([403, 404], who.email).toContain((await take(who, id)).status);
-      expect([403, 404], who.email).toContain((await h.claim(who, id, { member_id: P().jdMember.id })).status);
-    }
+    // 入口の行の確かめ（recipient＝app.handover_answerer）で止まる 403（番号は入口の共通の物）
+    expect((await take(P().mgr, id)).status, "配った人").toBe(403);
+    expect((await h.claim(P().mgr, id, { member_id: P().jdMember.id })).status, "配った人").toBe(403);
+    expect((await take(P().jdMember, id)).status, "受託開発のメンバー").toBe(404);
+    expect((await h.claim(P().jdMember, id, { member_id: P().jdMember.id })).status, "受託開発のメンバー").toBe(404);
     expect((await h.handover(id))!["state"]).toBe("waiting");
     expect(await h.assigneeOf(t.id)).toBe(P().mgr.id);
   });

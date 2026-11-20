@@ -114,11 +114,7 @@ export interface HandoverHarness {
   failMailTo: Set<string>;
   /** 試験ごとに新しい会社と人を作る（試験どうしで人を使い回さない・順番に頼らない） */
   world: () => Promise<World>;
-  req: (
-    method: string,
-    path: string,
-    o?: { body?: unknown; headers?: Record<string, string> },
-  ) => Promise<Response>;
+  req: (method: string, path: string, o?: { body?: unknown; headers?: Record<string, string> }) => Promise<Response>;
   json: (r: Response) => Promise<J>;
   /** 渡す前の下見 */
   preview: (p: Person, ticketId: string) => Promise<Response>;
@@ -211,7 +207,12 @@ export function setupHandover(prefix = "K401"): HandoverHarness {
     const web = async (hd: Headers) => {
       const m = /^Bearer fake:(member|ops|client):([0-9a-f-]{36}):([0-9a-f-]{36})$/.exec(hd.get("authorization") ?? "");
       if (!m) return null;
-      const ctx: TenantContext = { tenantId: m[2]!, userId: m[3]!, role: m[1] as TenantContext["role"], stepUpAt: null };
+      const ctx: TenantContext = {
+        tenantId: m[2]!,
+        userId: m[3]!,
+        role: m[1] as TenantContext["role"],
+        stepUpAt: null,
+      };
       return { ctx, termsPending: false, sessionId: "", authUserId: "" };
     };
     Object.assign(hooks, f.hooks);
@@ -222,7 +223,13 @@ export function setupHandover(prefix = "K401"): HandoverHarness {
       contract: { hooks, limits },
     });
     // この試験は 1 人で何度も呼ぶ。上限は上限の行だけで確かめ、ほかでは上げておく
-    for (const op of ["previewTicketHandover", "createTicketHandover", "answerTicketHandover", "listHandoverRules", "getTicket"])
+    for (const op of [
+      "previewTicketHandover",
+      "createTicketHandover",
+      "answerTicketHandover",
+      "listHandoverRules",
+      "getTicket",
+    ])
       limits[op] = 10_000;
   }, 120_000);
 
@@ -301,7 +308,7 @@ export function setupHandover(prefix = "K401"): HandoverHarness {
     await manager(mgr, co.eg);
     const viewer = await person(co.tenantId, co.eg, "閲覧 太郎", { ability: "view" });
     const stopped = await person(co.tenantId, co.eg, "田中 美咲");
-    await admin().query("update members set suspended_at = now() where id = $1", [stopped.id]);
+    await admin().query("update members set suspended_at = now(), suspended_by = id where id = $1", [stopped.id]);
     const invited = await person(co.tenantId, co.eg, "木村 誠");
     await admin().query(
       "insert into tenant_memberships (tenant_id, member_id, role, status) values ($1, $2, 'member', 'invited')",
@@ -380,12 +387,10 @@ export function setupHandover(prefix = "K401"): HandoverHarness {
     return t;
   };
   h.link = async (w, from, to, kind) => {
-    await admin().query("insert into ticket_links (tenant_id, from_ticket_id, to_ticket_id, kind) values ($1, $2, $3, $4)", [
-      w.co.tenantId,
-      from,
-      to,
-      kind,
-    ]);
+    await admin().query(
+      "insert into ticket_links (tenant_id, from_ticket_id, to_ticket_id, kind) values ($1, $2, $3, $4)",
+      [w.co.tenantId, from, to, kind],
+    );
   };
   h.waiting = async (w, o) => {
     const state = o.state ?? "waiting";
@@ -445,7 +450,9 @@ export function setupHandover(prefix = "K401"): HandoverHarness {
       )
     ).rows;
   h.handoverNotes = async (tenantId) =>
-    h.num("select count(*) as n from notifications where tenant_id = $1 and event_kind_id like 'handover.%'", [tenantId]);
+    h.num("select count(*) as n from notifications where tenant_id = $1 and event_kind_id like 'handover.%'", [
+      tenantId,
+    ]);
   h.audits = async (id, action) =>
     h.num(
       "select count(*) as n from audit_events where action = $2 and (target_id = $1 or payload->>'ticket_id' = $1::text)",
@@ -454,7 +461,11 @@ export function setupHandover(prefix = "K401"): HandoverHarness {
   h.num = async (sql, p = []) => Number((await one<{ n: string }>(sql, p)).n);
   h.one = one;
   h.asMember = async <R = Record<string, unknown>>(p: Person, sql: string, params: unknown[] = []) =>
-    withTenant(h.f.pool, { tenantId: p.tenantId, userId: p.id, role: "member" }, async (cl) => (await cl.query(sql, params)).rows as R[]);
+    withTenant(
+      h.f.pool,
+      { tenantId: p.tenantId, userId: p.id, role: "member" },
+      async (cl) => (await cl.query(sql, params)).rows as R[],
+    );
   const ownerRun = async <R>(p: Person, sql: string, params: unknown[], end: "commit" | "rollback"): Promise<R[]> => {
     const cl: pg.PoolClient = await admin().connect();
     try {

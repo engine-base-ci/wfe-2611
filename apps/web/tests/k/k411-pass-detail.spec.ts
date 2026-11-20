@@ -1,7 +1,10 @@
 // K-411「画面：詳細の「担当者 ▾」から相手を選んで引き継いでもらう」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f8 の f8-detail-owner・f8-pick・f8-pick-search・f8-pick-none・f8-pass・f8-pass-error・f8-pass-refused・
 //     f8-blocked・f8-noperm・f8-failed（代表 OK：2026-11-20 の下絵を見た会話・answer=fabd031f9b37）。
-//   口は網の手前で差し替える（前からの土台 mockApi の上に tests/k/handover-mock.ts の mockHandovers）。口の形は仮（K-401・K-402・K-405 の md に合わせる）。
+//   口は網の手前で差し替える（前からの土台 mockApi の上に tests/k/handover-mock.ts の mockHandovers）。口の形は K-401・K-402・K-405 の md に合わせる。
+//   帯・担当者の欄・▾ は getTicket の handover（今の渡し）と handover_kinds（見ている人ができる種類）だけで決める（詳細の口は 6 のまま・
+//   役の名前で出し分けない・PM の決め 2026-11-20）。記録の読む口（listTicketHandovers）は詳細を開いても呼ばない。
+//   押した直後の口の数は expect.poll で待つ（台が混んでも口の差し替えに届く前に数えない）。
 //   エラーの番号は K-401 の共通の番号（11_tickets/K-401.md の表）。文は正本の 1 件（{名前}・{訳} に答えの detail を入れる）。
 //   固定の待ちは使わない（要素と答えを待つ。2 回押しは答えを止めて見る）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
@@ -9,7 +12,9 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { TICKET, pending } from "../features/F5/approve-complete.harness";
 import {
+  GROUP_EG,
   GROUP_JD,
+  HND,
   HND_PAIRS,
   KIMURA,
   ME,
@@ -20,12 +25,14 @@ import {
   YAMAGUCHI,
   assigneeOf,
   bandsOf,
+  created,
   errReply,
   hview,
   mockHandovers,
   openDetail,
   preview,
   type HOptions,
+  type HView,
   type Preview,
 } from "./handover-mock";
 import { ROOT, box, overflowX } from "./kit";
@@ -81,7 +88,8 @@ const dueBox = (p: Page) => field(p, "返事の期限").locator("input");
 const item = (p: Page, name: RegExp | string) => pickDialog(p).locator(".k-hnd-pick-item").filter({ hasText: name });
 
 async function setup(page: Page, o: HOptions & { pv?: Preview } = {}) {
-  const r = await mockHandovers(page, { role: "owner", ...o });
+  // 既定の見ている人は高本＝担当者・会社を作った人（/me の role_id null）・できる種類は ["pass"]
+  const r = await mockHandovers(page, o);
   r.h.on.preview = () => ok(o.pv ?? preview());
   return r;
 }
@@ -96,7 +104,7 @@ async function openPass(page: Page, who = "佐藤 花子", width = 1440) {
   await expect(passDialog(page)).toBeVisible();
 }
 
-test("K411-UI-001 担当者本人の詳細に ▾。開いた時点で下見は呼ばず、押すと 1 回だけ読んで「担当者を選ぶ」の小窓（対象・intro）", async ({
+test("K411-UI-001 担当者本人（会社を作った人・role_id null・handover_kinds pass）の詳細に ▾。開いた時点で下見は呼ばず、押すと 1 回だけ読んで「担当者を選ぶ」の小窓（対象・intro）", async ({
   page,
 }) => {
   const { h } = await setup(page);
@@ -108,7 +116,7 @@ test("K411-UI-001 担当者本人の詳細に ▾。開いた時点で下見は�
   await expect(pickDialog(page)).toBeVisible();
   await expect(pickDialog(page)).toContainText("EG-119 問い合わせ（山田様）に一次返信する");
   await expect(pickDialog(page).getByText(INTRO)).toBeVisible();
-  expect(h.previewReads).toBe(1);
+  await expect.poll(() => h.previewReads).toBe(1);
 });
 
 test("K411-UI-002 人の並び：自分は（自分）✓で押せない・今週の件数・止まっている／招待中は「選べません」で押せない（押しても進まず書かない）", async ({
@@ -215,7 +223,7 @@ test("K411-UI-008 渡す（正常）：中身と冪等の鍵を 1 回送り、�
   await reasonBox(page).fill(REASON);
   await passDialog(page).getByRole("button", { name: PASS }).click();
   await expect(passDialog(page)).toHaveCount(0);
-  expect(h.passes.length).toBe(1);
+  await expect.poll(() => h.passes.length).toBe(1);
   expect(h.passes[0]!.body).toMatchObject({
     kind: "pass",
     to_member_id: SATO,
@@ -236,15 +244,18 @@ test("K411-UI-008 渡す（正常）：中身と冪等の鍵を 1 回送り、�
   await expect(assigneeOf(page)).toContainText("→ 佐藤 花子（返事待ち）");
 });
 
-test("K411-UI-009 開き直す（再取得）：読む口をもう一度読み、渡し中の帯と返事待ちが出る", async ({ page }) => {
+test("K411-UI-009 開き直す（再取得）：getTicket をもう一度読み、その今の渡しから渡し中の帯と返事待ちが出る（記録の読む口は呼ばない）", async ({
+  page,
+}) => {
   const { h } = await setup(page);
   await openPass(page);
   await reasonBox(page).fill(REASON);
   await passDialog(page).getByRole("button", { name: PASS }).click();
   await expect(passDialog(page)).toHaveCount(0);
-  const before = h.listReads;
+  const before = h.ticketReads;
   await openDetail(page);
-  expect(h.listReads).toBeGreaterThan(before);
+  await expect.poll(() => h.ticketReads).toBeGreaterThan(before);
+  expect(h.listReads).toBe(0);
   await expect(bandsOf(page)).toContainText("佐藤さんの返事を待っています（渡し中）");
   await expect(assigneeOf(page)).toContainText("→ 佐藤 花子（返事待ち）");
 });
@@ -304,7 +315,9 @@ test("K411-UI-014 送れない（口 500）：alert に E-PAGE-007 の文・理�
   h.on.pass = (req) => {
     n++;
     if (n === 1) return { status: 500, body: { error: "internal", code: "INTERNAL" } };
-    return ok(hview({ reason: (req.postDataJSON() as { reason: string }).reason }), 201);
+    const v = hview({ reason: (req.postDataJSON() as { reason: string }).reason });
+    h.list = [v];
+    return ok(created(v), 201); // 渡す口の答えは K-401 の 16 の鍵（読む口の形を作らない）
   };
   await openPass(page);
   await reasonBox(page).fill(REASON);
@@ -313,7 +326,7 @@ test("K411-UI-014 送れない（口 500）：alert に E-PAGE-007 の文・理�
   await expect(reasonBox(page)).toHaveValue(REASON);
   await passDialog(page).getByRole("button", { name: PASS }).click();
   await expect(passDialog(page)).toHaveCount(0);
-  expect(h.passes.length).toBe(2);
+  await expect.poll(() => h.passes.length).toBe(2);
   expect(h.passes[1]!.key).toBe(h.passes[0]!.key);
 });
 
@@ -326,9 +339,9 @@ test("K411-UI-015 二度押し：答えを止めた間に 2 回押しても口�
   const release = h.hold();
   const send = passDialog(page).getByRole("button", { name: PASS });
   await send.click();
+  await expect.poll(() => h.passes.length).toBe(1);
   await expect(send).toBeDisabled();
   await send.click({ force: true });
-  expect(h.passes.length).toBe(1);
   release();
   await expect(passDialog(page)).toHaveCount(0);
   expect(h.passes.length).toBe(1);
@@ -372,13 +385,14 @@ test("K411-UI-017 承認待ち：小窓の訳は同じ。開いた後に AI に�
   await expect(passDialog(page).locator(".k-callout")).toHaveText(BLOCKED);
 });
 
-for (const [who, me, role] of [
-  ["閲覧のみ（山口）", YAMAGUCHI, "viewer"],
-  ["取引先", KIMURA, "guest"],
-  ["担当者でないメンバー（鈴木）", SUZUKI, "member"],
+// 種類は DB（K-401 の app.handover_kinds）が決め、getTicket の handover_kinds で来る。閲覧のみ・取引先は []・申し出だけの人は ["offer"]
+for (const [who, me, role, kinds] of [
+  ["閲覧のみ（山口・viewer）", YAMAGUCHI, "viewer", []],
+  ["取引先（木村・requester）", KIMURA, "requester", []],
+  ["担当者でない申し出だけの人（鈴木・member）", SUZUKI, "member", ["offer"]],
 ] as const) {
-  test(`K411-UI-018 権限の無い人：${who} の詳細では担当者は字だけで ▾ が 0 個・下見の口は 0 回`, async ({ page }) => {
-    const { h } = await setup(page, { me, role, assignee: ME });
+  test(`K411-UI-018 ▾ を出さない人：${who} の詳細では担当者は字だけで ▾ が 0 個・下見の口は 0 回`, async ({ page }) => {
+    const { h } = await setup(page, { me, role, kinds: [...kinds], assignee: ME });
     await openDetail(page);
     await expect(assigneeOf(page)).toContainText("高本 聖斗");
     await expect(page.locator(".k-hnd-assignee-btn")).toHaveCount(0);
@@ -386,22 +400,24 @@ for (const [who, me, role] of [
   });
 }
 
-test("K411-UI-019 渡しの様子を読めない（読む口 500）：alert の帯・本文は見える・「もう一度読む」で読み直して消える", async ({
+/** getTicket の handover の形が違う（state・from が無い）答え。読めない帯の元（K-400 の handoverOf の invalid） */
+const BROKEN = { id: HND } as unknown as HView;
+
+test("K411-UI-019 渡しの様子を読めない（getTicket の handover の形が違う）：alert の帯・本文は見える・「もう一度読む」で getTicket を読み直して消える", async ({
   page,
 }) => {
-  const { h } = await setup(page);
-  let fail = true;
-  h.on.list = () => (fail ? { status: 500, body: { error: "internal", code: "INTERNAL" } } : ok([]));
+  const { h } = await setup(page, { list: [BROKEN] });
   await openDetail(page);
   const band = bandsOf(page).getByRole("alert").filter({ hasText: "渡しの様子を読み込めませんでした" });
   await expect(band).toBeVisible();
   await expect(band).toContainText("本文はそのまま読めます");
   await expect(page.getByText("月末の請求を出す")).toBeVisible(); // 本文（目的の区画）はそのまま読める
-  const before = h.listReads;
-  fail = false;
+  const before = h.ticketReads;
+  h.list = [];
   await band.getByRole("button", { name: "もう一度読む" }).click();
   await expect(bandsOf(page).getByText("渡しの様子を読み込めませんでした")).toHaveCount(0);
-  expect(h.listReads).toBe(before + 1);
+  await expect.poll(() => h.ticketReads).toBe(before + 1);
+  expect(h.listReads).toBe(0);
 });
 
 test("K411-UI-020 キーボード：▾ に焦点 → Enter で開き → Esc で閉じて焦点は ▾。引き継いでもらうの「やめる」で閉じ、口に 0 回", async ({
@@ -516,14 +532,13 @@ const DRIVE: Record<string, { skip?: string[]; go: (p: Page, w: number) => Promi
   },
   "f8-noperm": {
     go: async (p, w) => {
-      await setup(p, { me: YAMAGUCHI, role: "viewer" });
+      await setup(p, { me: YAMAGUCHI, role: "viewer", kinds: [] });
       await openDetail(p, w);
     },
   },
   "f8-failed": {
     go: async (p, w) => {
-      const { h } = await setup(p);
-      h.on.list = () => ({ status: 500, body: { error: "internal", code: "INTERNAL" } });
+      await setup(p, { list: [BROKEN] });
       await openDetail(p, w);
       await expect(bandsOf(p).getByRole("alert")).toBeVisible();
     },
@@ -547,21 +562,39 @@ for (const [id, d] of Object.entries(DRIVE)) {
   }
 }
 
-test("K411-UI-023 口の数と段：詳細を開くと読む口が 1 回だけ（帯と担当者で 2 回呼ばない）・詳細の答えを止めた間に出る・下見は 0 回", async ({
+test("K411-UI-023 口の数（速さ）：渡し中のチケットの詳細を開くと、getTicket は 1 回で帯と返事待ちが出て、記録の読む口・下見の口は 0 回（詳細の口は 6 のまま）", async ({
   page,
 }) => {
-  const { h } = await setup(page);
-  let seen = () => {};
-  const listAsked = new Promise<void>((r) => (seen = r));
+  const hits: string[] = [];
   page.on("request", (r) => {
-    if (new URL(r.url()).pathname === `/api/v1/tickets/${TICKET}/handovers`) seen();
+    const p = new URL(r.url()).pathname;
+    if (p === `/api/v1/tickets/${TICKET}/handovers` || p === `/api/v1/tickets/${TICKET}/handover-preview`) hits.push(p);
   });
-  await page.route(new RegExp(`/api/v1/tickets/${TICKET}$`), async (route) => {
-    await listAsked; // 読む口が出るまで詳細の答えを止める（段 1 なら止めた間に出る）
-    await route.fallback();
+  const { h } = await setup(page, { list: [hview()] });
+  await openDetail(page);
+  await expect(bandsOf(page)).toContainText("佐藤さんの返事を待っています（渡し中）");
+  await expect(assigneeOf(page)).toContainText("→ 佐藤 花子（返事待ち）");
+  expect(h.ticketReads).toBe(1);
+  expect(hits).toEqual([]);
+});
+
+test("K411-UI-024 返事待ちの字は渡しの種類で分ける：申し出が待っていると担当者の下に返事待ちの字は無く、グループに配った渡しが待っていると「→ グループ「受託開発」（返事待ち）」", async ({
+  page,
+}) => {
+  const r = await setup(page, {
+    list: [
+      hview({
+        kind: "offer",
+        from: { member_id: SUZUKI, display_name: "鈴木 一郎" },
+        to: { member_id: ME, display_name: "高本 聖斗" },
+        reply_due: null,
+      }),
+    ],
   });
   await openDetail(page);
   await expect(assigneeOf(page)).toContainText("高本 聖斗");
-  expect(h.listReads).toBe(1);
-  expect(h.previewReads).toBe(0);
+  await expect(assigneeOf(page)).not.toContainText("返事待ち");
+  r.h.list = [hview({ kind: "distribute", to: null, to_scope: GROUP_JD, ticket_scope: GROUP_EG })];
+  await openDetail(page);
+  await expect(assigneeOf(page)).toContainText("→ グループ「受託開発」（返事待ち）");
 });

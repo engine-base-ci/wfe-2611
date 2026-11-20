@@ -1,7 +1,7 @@
 // K-419「招く（口）：メンバーの並びを読む getWorkspaceMembers・メールで招く createInvitations」の口の試験（本物の DB・本物の行の守り・
 //   口の入口は createApp と契約の op・偽の画面のログイン（:su= で本人確認の取り直しの時刻）・メールは試験の偽）。
 //   行 ID（K419-API-…）は 11_tickets/K-419.md の表と 1 対 1。口の振る舞いは葉の hooks のファイル apps/api/src/hooks/workspace-invitations.ts の register（K-326）。
-//   招待のリンク（createInvitationLink）はこの葉に入れない（11_tickets/K-419.md「PM に確かめたいこと」）。
+//   招待のリンク（createInvitationLink）は K-421（PM の決め 2026-11-20・apps/api/test/features/F10/invite-link.test.ts）。
 //   入力の形（K-419 の契約・05_flow/screen_api.d/K-419.py）:
 //     getWorkspaceMembers  GET  /workspace/members → 200 { data: { groups: [{ id, code, name, members: [{ id, name, email, role, group_role, primary, other_groups, self, suspended, pc, pc_days_away }] }],
 //                                                               invitations: [{ id, email, scope_id, role, expires_at, left_days }], alerts: [], count } }
@@ -25,7 +25,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..", "..", "..", "..");
 const HOOK_FILE = join(HERE, "..", "..", "..", "src", "hooks", "workspace-invitations.ts");
 const ERRORS = (
-  JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as { errors: { id: string; message: string }[] }
+  JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
+    errors: { id: string; message: string }[];
+  }
 ).errors;
 const msg = (code: string): string => ERRORS.find((e) => e.id === code)?.message ?? `（errors.json に ${code} が無い）`;
 const WS = "株式会社K419";
@@ -43,9 +45,14 @@ let JD: string;
 type P = Person & { email: string };
 let admin: P, mgr: P, member: P, viewer: P, inviter: P, kenmu: P, stopped: P, pcAway: P, outsider: P;
 
-type J = Record<string, unknown> & { data?: Record<string, unknown>; details?: { field: string; message: string; email?: string; code?: string }[] };
+type J = Record<string, unknown> & {
+  data?: Record<string, unknown>;
+  details?: { field: string; message: string; email?: string; code?: string }[];
+};
 const json = async (r: Response) => (await r.clone().json()) as J;
-const auth = (p: Person, su?: number) => ({ authorization: `Bearer fake:member:${p.tenantId}:${p.id}${su === undefined ? "" : `:su=${su}`}` });
+const auth = (p: Person, su?: number) => ({
+  authorization: `Bearer fake:member:${p.tenantId}:${p.id}${su === undefined ? "" : `:su=${su}`}`,
+});
 const req = (method: string, path: string, o: { body?: unknown; headers?: Record<string, string> } = {}) =>
   Promise.resolve(
     app.request(`http://localhost/api/v1${path}`, {
@@ -82,7 +89,12 @@ const base = (emails: string[], o: Record<string, unknown> = {}) => ({
 });
 const fresh = (tag: string) => `${tag}-${randomUUID().slice(0, 8)}@engine-base.example`;
 const invRows = async (email: string) =>
-  (await f.admin.query("select * from invitations where tenant_id = $1 and lower(email) = lower($2) order by created_at", [T.tenantId, email])).rows;
+  (
+    await f.admin.query(
+      "select * from invitations where tenant_id = $1 and lower(email) = lower($2) order by created_at",
+      [T.tenantId, email],
+    )
+  ).rows;
 const n = async (sql: string, p: unknown[] = []) => Number((await f.admin.query<{ n: string }>(sql, p)).rows[0]!.n);
 async function failOn(table: string, cond: string, fn: () => Promise<void>): Promise<void> {
   const name = `k419_fail_${randomUUID().replaceAll("-", "")}`;
@@ -101,19 +113,40 @@ async function failOn(table: string, cond: string, fn: () => Promise<void>): Pro
 beforeAll(async () => {
   f = await makeFixture();
   const web = async (hd: Headers) => {
-    const m = /^Bearer fake:(member):([0-9a-f-]{36}):([0-9a-f-]{36})(?::su=(\d+))?$/.exec(hd.get("authorization") ?? "");
+    const m = /^Bearer fake:(member):([0-9a-f-]{36}):([0-9a-f-]{36})(?::su=(\d+))?$/.exec(
+      hd.get("authorization") ?? "",
+    );
     if (!m) return null;
-    const ctx: TenantContext = { tenantId: m[2]!, userId: m[3]!, role: "member", stepUpAt: m[4] ? new Date(Number(m[4])) : null };
+    const ctx: TenantContext = {
+      tenantId: m[2]!,
+      userId: m[3]!,
+      role: "member",
+      stepUpAt: m[4] ? new Date(Number(m[4])) : null,
+    };
     return { ctx, termsPending: false, sessionId: "", authUserId: "" };
   };
   Object.assign(hooks, f.hooks);
-  app = createApp({ version: "test", repo: await createRepository(f.pool), resolve: withDevice(web, createDeviceResolver(f.pool)) as never, contract: { hooks, limits } });
+  app = createApp({
+    version: "test",
+    repo: await createRepository(f.pool),
+    resolve: withDevice(web, createDeviceResolver(f.pool)) as never,
+    contract: { hooks, limits },
+  });
   for (const op of ["getWorkspaceMembers", "createInvitations"]) limits[op] = 10_000;
   T = await f.company(WS, "EG");
   O = await f.company("K419 の別の会社", "OT");
   await f.admin.query("update scopes set name = '営業' where id = $1", [T.rootScope]);
-  JD = (await f.admin.query<{ id: string }>("insert into scopes (tenant_id, parent_id, name, ticket_prefix) values ($1, $2, '受託開発', 'JD') returning id", [T.tenantId, T.rootScope])).rows[0]!.id;
-  const make = async (key: string, name: string, o: { tenant?: string; scope?: string; role?: string; stopped?: boolean } = {}): Promise<P> => {
+  JD = (
+    await f.admin.query<{ id: string }>(
+      "insert into scopes (tenant_id, parent_id, name, ticket_prefix) values ($1, $2, '受託開発', 'JD') returning id",
+      [T.tenantId, T.rootScope],
+    )
+  ).rows[0]!.id;
+  const make = async (
+    key: string,
+    name: string,
+    o: { tenant?: string; scope?: string; role?: string; stopped?: boolean } = {},
+  ): Promise<P> => {
     const tenant = o.tenant ?? T.tenantId;
     const authUserId = randomUUID();
     const email = `${key}-${authUserId.slice(0, 8)}@engine-base.example`;
@@ -121,11 +154,17 @@ beforeAll(async () => {
       'insert into kaname_auth."user" (id, name, email, "emailVerified", "createdAt", "updatedAt", "twoFactorEnabled") values ($1, $2, $3, true, now(), now(), false)',
       [authUserId, name, email],
     );
-    const p = await f.person(tenant, o.scope ?? (tenant === T.tenantId ? T.rootScope : O.rootScope), { name, authUserId });
-    await f.admin.query("insert into tenant_memberships (tenant_id, member_id, auth_user_id, role, status) values ($1, $2, $3, $4, $5)", [
-      tenant, p.id, authUserId, o.role ?? "member", o.stopped ? "suspended" : "active",
-    ]);
-    if (o.stopped) await f.admin.query("update members set suspended_at = now() where id = $1", [p.id]);
+    const p = await f.person(tenant, o.scope ?? (tenant === T.tenantId ? T.rootScope : O.rootScope), {
+      name,
+      authUserId,
+    });
+    await f.admin.query(
+      "insert into tenant_memberships (tenant_id, member_id, auth_user_id, role, status) values ($1, $2, $3, $4, $5)",
+      [tenant, p.id, authUserId, o.role ?? "member", o.stopped ? "suspended" : "active"],
+    );
+    // members_suspended_ck（0078）：止めた時刻と止めた人は両方そろえる（止めたのは会社の管理者・止めた人は管理者の後に作る）
+    if (o.stopped)
+      await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [p.id, admin.id]);
     return { ...p, email };
   };
   admin = await make("takamoto", "高本 聖斗", { role: "admin" });
@@ -133,14 +172,23 @@ beforeAll(async () => {
   member = await make("suzuki", "鈴木 一郎");
   viewer = await make("yamaguchi", "山口 健", { scope: JD, role: "viewer" });
   inviter = await make("inviter", "招く権限の人");
-  await f.admin.query("insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'members', null, 'invite')", [T.tenantId, inviter.id]);
+  await f.admin.query(
+    "insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'members', null, 'invite')",
+    [T.tenantId, inviter.id],
+  );
   kenmu = await make("tanaka", "田中 美咲");
-  await f.admin.query("insert into scope_memberships (tenant_id, scope_id, member_id, role) values ($1, $2, $3, 'member')", [T.tenantId, JD, kenmu.id]);
+  await f.admin.query(
+    "insert into scope_memberships (tenant_id, scope_id, member_id, role) values ($1, $2, $3, 'member')",
+    [T.tenantId, JD, kenmu.id],
+  );
   stopped = await make("stopped", "止めた人", { stopped: true });
   pcAway = await make("away", "PC の人");
   outsider = await make("outsider", "別の会社の人", { tenant: O.tenantId });
   // PC：田中は 3 日前、高本は今（sessions の bridge の行）
-  for (const [p, days] of [[kenmu, 3], [admin, 0]] as const)
+  for (const [p, days] of [
+    [kenmu, 3],
+    [admin, 0],
+  ] as const)
     await f.admin.query(
       "insert into sessions (tenant_id, member_id, kind_id, device_label, last_seen_at) values ($1, $2, 'bridge', 'PC', now() - make_interval(days => $3))",
       [T.tenantId, p.id, days],
@@ -156,7 +204,11 @@ describe("K-419 メンバーの並びを読む（getWorkspaceMembers）", () => 
     const r = await list(admin);
     expect(r.status, await r.clone().text()).toBe(200);
     expect(r.headers.get("cache-control") ?? "").toContain("no-store");
-    const d = (await json(r)).data as { groups: { id: string; name: string; members: Record<string, unknown>[] }[]; invitations: unknown[]; count: number };
+    const d = (await json(r)).data as {
+      groups: { id: string; name: string; members: Record<string, unknown>[] }[];
+      invitations: unknown[];
+      count: number;
+    };
     expect(d.groups.map((g) => g.name)).toEqual(["営業", "受託開発"]);
     const sales = d.groups[0]!.members;
     const me = sales.find((m) => m["id"] === admin.id)!;
@@ -178,7 +230,16 @@ describe("K-419 メンバーの並びを読む（getWorkspaceMembers）", () => 
       f.admin.query(
         `insert into invitations (tenant_id, email, scope_id, role_id, token_hash, expires_at, created_by, revoked_at, accepted_member_id)
          values ($1, $2, $3, 'member', $4, now() + ($5::text)::interval, $6, $7, $8)`,
-        [T.tenantId, email, T.rootScope, createHash("sha256").update(randomUUID()).digest("hex"), o.expires, admin.id, o.revoked ? new Date() : null, o.used ? member.id : null],
+        [
+          T.tenantId,
+          email,
+          T.rootScope,
+          createHash("sha256").update(randomUUID()).digest("hex"),
+          o.expires,
+          admin.id,
+          o.revoked ? new Date() : null,
+          o.used ? member.id : null,
+        ],
       );
     const live = fresh("live");
     await mk(live, { expires: "6 days 2 hours" });
@@ -186,7 +247,10 @@ describe("K-419 メンバーの並びを読む（getWorkspaceMembers）", () => 
     await mk(fresh("revoked"), { expires: "3 days", revoked: true });
     await mk(fresh("used"), { expires: "3 days", used: true });
     const d = (await json(await list(admin))).data as { invitations: Record<string, unknown>[] };
-    const mine = d.invitations.filter((i) => String(i["email"]).includes("@engine-base.example") && /^(live|expired|revoked|used)-/.test(String(i["email"])));
+    const mine = d.invitations.filter(
+      (i) =>
+        String(i["email"]).includes("@engine-base.example") && /^(live|expired|revoked|used)-/.test(String(i["email"])),
+    );
     expect(mine.map((i) => i["email"])).toEqual([live]);
     expect(mine[0]).toMatchObject({ role: "member", scope_id: T.rootScope, left_days: 7 });
   });
@@ -205,7 +269,10 @@ describe("K-419 メンバーの並びを読む（getWorkspaceMembers）", () => 
   it("K419-API-004 止めた人は suspended で出る・外した人（status left・消した）は出ない", async () => {
     await ready();
     const left = await f.person(T.tenantId, T.rootScope, { name: "外した人" });
-    await f.admin.query("insert into tenant_memberships (tenant_id, member_id, role, status) values ($1, $2, 'member', 'left')", [T.tenantId, left.id]);
+    await f.admin.query(
+      "insert into tenant_memberships (tenant_id, member_id, role, status) values ($1, $2, 'member', 'left')",
+      [T.tenantId, left.id],
+    );
     const d = (await json(await list(admin))).data as { groups: { members: Record<string, unknown>[] }[] };
     const all = d.groups.flatMap((g) => g.members);
     expect(all.find((m) => m["id"] === stopped.id)).toMatchObject({ suspended: true });
@@ -225,10 +292,19 @@ describe("K-419 メンバーの並びを読む（getWorkspaceMembers）", () => 
   it("K419-API-006 別の会社の管理者の並びに、この会社の人と招待は 1 つも出ない", async () => {
     await ready();
     const oAdminAuth = randomUUID();
-    await f.admin.query('insert into kaname_auth."user" (id, name, email, "emailVerified", "createdAt", "updatedAt", "twoFactorEnabled") values ($1, $2, $3, true, now(), now(), false)', [oAdminAuth, "別の会社の管理者", `oadmin-${oAdminAuth.slice(0, 8)}@example.com`]);
+    await f.admin.query(
+      'insert into kaname_auth."user" (id, name, email, "emailVerified", "createdAt", "updatedAt", "twoFactorEnabled") values ($1, $2, $3, true, now(), now(), false)',
+      [oAdminAuth, "別の会社の管理者", `oadmin-${oAdminAuth.slice(0, 8)}@example.com`],
+    );
     const oAdmin = await f.person(O.tenantId, O.rootScope, { name: "別の会社の管理者", authUserId: oAdminAuth });
-    await f.admin.query("insert into tenant_memberships (tenant_id, member_id, auth_user_id, role, status) values ($1, $2, $3, 'admin', 'active')", [O.tenantId, oAdmin.id, oAdminAuth]);
-    const d = (await json(await list(oAdmin))).data as { groups: { members: Record<string, unknown>[] }[]; invitations: Record<string, unknown>[] };
+    await f.admin.query(
+      "insert into tenant_memberships (tenant_id, member_id, auth_user_id, role, status) values ($1, $2, $3, 'admin', 'active')",
+      [O.tenantId, oAdmin.id, oAdminAuth],
+    );
+    const d = (await json(await list(oAdmin))).data as {
+      groups: { members: Record<string, unknown>[] }[];
+      invitations: Record<string, unknown>[];
+    };
     const ids = d.groups.flatMap((g) => g.members.map((m) => m["id"]));
     for (const p of [admin, mgr, member, kenmu]) expect(ids).not.toContain(p.id);
     expect(d.invitations.every((i) => !String(i["email"]).endsWith("@engine-base.example"))).toBe(true);
@@ -247,7 +323,14 @@ describe("K-419 メールで招く（createInvitations）", () => {
     expect(out[0]).toMatchObject({ email: e, mail: "sent" });
     const rows = await invRows(e);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ scope_id: T.rootScope, role_id: "member", message: "営業の問い合わせをいっしょに回してもらいます", created_by: admin.id, revoked_at: null, accepted_member_id: null });
+    expect(rows[0]).toMatchObject({
+      scope_id: T.rootScope,
+      role_id: "member",
+      message: "営業の問い合わせをいっしょに回してもらいます",
+      created_by: admin.id,
+      revoked_at: null,
+      accepted_member_id: null,
+    });
     expect(String(rows[0]!["token_hash"])).toMatch(/^[0-9a-f]{64}$/);
     const days = (new Date(rows[0]!["expires_at"] as string).getTime() - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(6.99);
@@ -259,7 +342,12 @@ describe("K-419 メールで招く（createInvitations）", () => {
     expect(link, "本文に招待のリンク").not.toBeNull();
     expect(createHash("sha256").update(link![1]!).digest("hex")).toBe(rows[0]!["token_hash"]);
     expect(m[0]!.text).toContain("営業の問い合わせをいっしょに回してもらいます");
-    expect(await n("select count(*) as n from audit_events where tenant_id = $1 and action = 'invitation.created' and target_id = $2", [T.tenantId, String(rows[0]!["id"])])).toBe(1);
+    expect(
+      await n(
+        "select count(*) as n from audit_events where tenant_id = $1 and action = 'invitation.created' and target_id = $2",
+        [T.tenantId, String(rows[0]!["id"])],
+      ),
+    ).toBe(1);
   });
 
   it("K419-API-008 3 人を一度に招く：201・答え 3 件・招待の行 3 つ・メール 3 通（宛てごとに別のリンク）", async () => {
@@ -341,7 +429,12 @@ describe("K-419 メールで招く（createInvitations）", () => {
 
   it("K419-API-014 グループが別の会社の物・在らない id・消した：422・E-INV-011・招待 0", async () => {
     await ready();
-    const gone = (await f.admin.query<{ id: string }>("insert into scopes (tenant_id, parent_id, name, ticket_prefix, deleted_at) values ($1, $2, '消した', 'XX', now()) returning id", [T.tenantId, T.rootScope])).rows[0]!.id;
+    const gone = (
+      await f.admin.query<{ id: string }>(
+        "insert into scopes (tenant_id, parent_id, name, ticket_prefix, deleted_at) values ($1, $2, '消した', 'XX', now()) returning id",
+        [T.tenantId, T.rootScope],
+      )
+    ).rows[0]!.id;
     for (const s of [O.rootScope, randomUUID(), gone]) {
       const e = fresh("scope");
       const r = await invite(admin, base([e], { scope_id: s }));
@@ -444,7 +537,12 @@ describe("K-419 メールで招く（createInvitations）", () => {
       expect(await invRows(b)).toHaveLength(1);
       const d = (await json(await list(admin))).data as { invitations: Record<string, unknown>[] };
       expect(d.invitations.map((i) => i["email"])).toContain(b);
-      expect(await n("select count(*) as n from audit_events where tenant_id = $1 and action = 'invitation.mail_failed' and payload->>'email_domain' = 'engine-base.example'", [T.tenantId])).toBeGreaterThanOrEqual(1);
+      expect(
+        await n(
+          "select count(*) as n from audit_events where tenant_id = $1 and action = 'invitation.mail_failed' and payload->>'email_domain' = 'engine-base.example'",
+          [T.tenantId],
+        ),
+      ).toBeGreaterThanOrEqual(1);
     } finally {
       failMailTo.delete(b);
     }

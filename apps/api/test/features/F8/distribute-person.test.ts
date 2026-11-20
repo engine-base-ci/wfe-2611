@@ -26,10 +26,37 @@ describe("K-409 人に配る", () => {
     const t = await h.ticket({ assignee: P().boss });
     const r = await h.distribute(P().mgr, t.id, body(P().suzuki.id, { ask: "金曜までに一次返信" }));
     expect(r.status, await r.clone().text()).toBe(201);
+    // 答えは K-401 の成功の答えの形（16 の鍵・app.handover_json）
+    const data = (await h.json(r))["data"] as Record<string, unknown>;
+    expect(Object.keys(data).sort()).toEqual([
+      "ask",
+      "created_at",
+      "decided_at",
+      "decline_reason",
+      "from",
+      "id",
+      "kind",
+      "notify_managers",
+      "reason",
+      "reply_due",
+      "state",
+      "switch",
+      "switch_applied",
+      "ticket_id",
+      "to",
+      "to_scope",
+    ]);
+    expect(data).toMatchObject({ kind: "distribute", state: "accepted", ticket_id: t.id });
+    expect((data["to"] as Record<string, unknown>)["id"]).toBe(P().suzuki.id);
     expect(await h.assigneeOf(t.id)).toBe(P().suzuki.id);
     const rows = await h.handoversOf(t.id);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ kind: "distribute", state: "accepted", from_member_id: P().mgr.id, to_member_id: P().suzuki.id });
+    expect(rows[0]).toMatchObject({
+      kind: "distribute",
+      state: "accepted",
+      from_member_id: P().mgr.id,
+      to_member_id: P().suzuki.id,
+    });
     expect(rows[0]!["decided_at"]).not.toBeNull();
     expect(rows[0]!["reason"]).toBe("来週の展示会の準備を優先してもらうため");
     expect(await h.audits(t.id, "handover.distributed")).toBe(1);
@@ -45,7 +72,8 @@ describe("K-409 人に配る", () => {
     expect(notes.filter((n) => (n["payload"] as Record<string, unknown>)["ticket_id"] === t.id)).toHaveLength(1);
     const mine = h.mails.slice(before).filter((m) => m.to === P().suzuki.email);
     expect(mine).toHaveLength(1);
-    const number = (await h.f.admin.query<{ n: string }>("select number as n from tickets where id = $1", [t.id])).rows[0]!.n;
+    const number = (await h.f.admin.query<{ n: string }>("select number as n from tickets where id = $1", [t.id]))
+      .rows[0]!.n;
     expect(mine[0]!.subject).toContain(number);
     expect(mine[0]!.text).not.toContain("理由の字XYZ");
     expect(mine[0]!.text).not.toContain("お願いの字ABC");
@@ -159,7 +187,7 @@ describe("K-409 人に配る", () => {
     expect(await h.assigneeOf(t.id)).toBe(P().boss.id);
   });
 
-  it("K409-API-012 完了したチケット・消したチケット：409・E-HND-009（K-401 の共通の確かめ）", async () => {
+  it("K409-API-012 完了したチケット：409・E-HND-009（K-401 の共通の確かめ）。消したチケット：見えないチケットと同じ 404（app.ticket_visible が外す・0102）", async () => {
     await h.ready();
     const done = await h.ticket({ assignee: P().boss, stage: "done" });
     await h.f.admin.query("update tickets set completed_at = now() where id = $1", [done.id]);
@@ -169,7 +197,7 @@ describe("K-409 人に配る", () => {
     const gone = await h.ticket({ assignee: P().boss });
     await h.f.admin.query("update tickets set deleted_at = now() where id = $1", [gone.id]);
     const r2 = await h.distribute(P().mgr, gone.id, body(P().suzuki.id));
-    expect([404, 409]).toContain(r2.status);
+    expect(r2.status).toBe(404);
     expect(await h.assigneeOf(gone.id)).toBe(P().boss.id);
   });
 
@@ -201,7 +229,9 @@ describe("K-409 人に配る", () => {
     expect(await r2.text()).toBe(await r1.text());
     expect(await h.handoversOf(t.id)).toHaveLength(1);
     expect(
-      (await h.notes(P().suzuki.id, EV.distributed)).filter((n) => (n["payload"] as Record<string, unknown>)["ticket_id"] === t.id),
+      (await h.notes(P().suzuki.id, EV.distributed)).filter(
+        (n) => (n["payload"] as Record<string, unknown>)["ticket_id"] === t.id,
+      ),
     ).toHaveLength(1);
     expect(h.mails.slice(before).filter((m) => m.to === P().suzuki.email)).toHaveLength(1);
   });
@@ -222,11 +252,12 @@ describe("K-409 人に配る", () => {
     const t = await h.ticket({ assignee: P().boss });
     expect((await h.distribute(P().mgr, t.id, body(P().jdMember.id))).status).toBe(201);
     expect(await h.assigneeOf(t.id)).toBe(P().jdMember.id);
-    const s = (await h.f.admin.query<{ s: string }>("select scope_id as s from tickets where id = $1", [t.id])).rows[0]!.s;
+    const s = (await h.f.admin.query<{ s: string }>("select scope_id as s from tickets where id = $1", [t.id])).rows[0]!
+      .s;
     expect(s).toBe(h.T.rootScope);
   });
 
-  it("K409-API-018 手順 1（渡しの行・担当者・受け箱・証跡を 1 つの取引で書く）が失敗：503・E-PAGE-003・担当者そのまま・渡しの行 0・受け箱 0・メール 0", async () => {
+  it("K409-API-018 手順 S1（渡しの行・担当者・受け箱・証跡を 1 つの取引で書く）が失敗：503・E-PAGE-003・担当者そのまま・渡しの行 0・受け箱 0・メール 0", async () => {
     await h.ready();
     const t = await h.ticket({ assignee: P().boss });
     const fn = `k409_fail_${randomUUID().replaceAll("-", "")}`;
@@ -234,7 +265,9 @@ describe("K-409 人に配る", () => {
       `create function app.${fn}() returns trigger language plpgsql as $$ begin
          if new.ticket_id = '${t.id}' then raise exception 'K409 試験の失敗'; end if; return new; end $$`,
     );
-    await h.f.admin.query(`create trigger ${fn} before insert on ticket_handovers for each row execute function app.${fn}()`);
+    await h.f.admin.query(
+      `create trigger ${fn} before insert on ticket_handovers for each row execute function app.${fn}()`,
+    );
     try {
       const before = h.mails.length;
       const r = await h.distribute(P().mgr, t.id, body(P().suzuki.id));
@@ -242,7 +275,9 @@ describe("K-409 人に配る", () => {
       expect((await h.json(r))["code"]).toBe("E-PAGE-003");
       await unchanged(t.id, P().boss.id, before);
       expect(
-        (await h.notes(P().suzuki.id, EV.distributed)).filter((n) => (n["payload"] as Record<string, unknown>)["ticket_id"] === t.id),
+        (await h.notes(P().suzuki.id, EV.distributed)).filter(
+          (n) => (n["payload"] as Record<string, unknown>)["ticket_id"] === t.id,
+        ),
       ).toHaveLength(0);
     } finally {
       await h.f.admin.query(`drop trigger if exists ${fn} on ticket_handovers`);
@@ -250,7 +285,7 @@ describe("K-409 人に配る", () => {
     }
   });
 
-  it("K409-API-019 手順 2（メール）が失敗 [残る]：201・担当者は鈴木のまま・受け箱の行は残り、送れなかった印（failed_at・K-401 の app.handover_mail_mark）が付く", async () => {
+  it("K409-API-019 手順 S2（メール）が失敗 [残る]：201・担当者は鈴木のまま・受け箱の行は残り、送れなかった印（failed_at・K-401 の app.handover_mail_mark）が付く", async () => {
     await h.ready();
     const t = await h.ticket({ assignee: P().boss });
     h.failMailTo.add(P().suzuki.email);
@@ -259,7 +294,9 @@ describe("K-409 人に配る", () => {
       expect(r.status).toBe(201);
       expect(await h.assigneeOf(t.id)).toBe(P().suzuki.id);
       expect(
-        (await h.notes(P().suzuki.id, EV.distributed)).filter((n) => (n["payload"] as Record<string, unknown>)["ticket_id"] === t.id),
+        (await h.notes(P().suzuki.id, EV.distributed)).filter(
+          (n) => (n["payload"] as Record<string, unknown>)["ticket_id"] === t.id,
+        ),
       ).toHaveLength(1);
       const failed = await h.num(
         "select count(*) as n from notifications where member_id = $1 and event_kind_id = $2 and failed_at is not null and payload->>'ticket_id' = $3",
@@ -271,7 +308,7 @@ describe("K-409 人に配る", () => {
     }
   });
 
-  it("K409-API-020 手順 2 の後片付け（送れなかった印を書く・1 回やり直す）も失敗：201 のまま・担当者は鈴木・ログに送れなかった行と印を書けなかった行（[handover] の行が 2 つ以上・宛てのメールの字は出さない）", async () => {
+  it("K409-API-020 手順 S2 の後片付け（手順 S3：送れなかった印を書く・1 回やり直す）も失敗：201 のまま・担当者は鈴木・ログに送れなかった行と印を書けなかった行（[handover] の行が 2 つ以上・宛てのメールの字は出さない）", async () => {
     await h.ready();
     const t = await h.ticket({ assignee: P().boss });
     h.failMailTo.add(P().suzuki.email);
@@ -280,7 +317,9 @@ describe("K-409 人に配る", () => {
       `create function app.${fn}() returns trigger language plpgsql as $$ begin
          if new.payload->>'ticket_id' = '${t.id}' and new.failed_at is not null then raise exception 'K409 試験の失敗'; end if; return new; end $$`,
     );
-    await h.f.admin.query(`create trigger ${fn} before update on notifications for each row execute function app.${fn}()`);
+    await h.f.admin.query(
+      `create trigger ${fn} before update on notifications for each row execute function app.${fn}()`,
+    );
     const logs: string[] = [];
     const orig = console.error;
     console.error = (...a: unknown[]) => logs.push(a.map(String).join(" "));
@@ -306,7 +345,9 @@ describe("K-409 人に配る", () => {
     const none = h.createBody({ kind: "distribute" });
     const r1 = await h.distribute(P().mgr, t.id, both);
     expect(r1.status).toBe(422);
-    expect(((await h.json(r1))["details"] as { field: string }[] | undefined)?.map((d) => d.field)).toContain("to_member_id");
+    expect(((await h.json(r1))["details"] as { field: string }[] | undefined)?.map((d) => d.field)).toContain(
+      "to_member_id",
+    );
     const r2 = await h.distribute(P().mgr, t.id, none);
     expect(r2.status).toBe(422);
     expect((await h.json(r2))["code"]).toBe("E-HND-013");
@@ -323,9 +364,33 @@ describe("K-409 合意ありで配ったものに答える（待っている行�
     const before = h.mails.length;
     const r = await h.answer(P().suzuki, id, h.answerBody(true));
     expect(r.status, await r.clone().text()).toBe(200);
+    const data = (await h.json(r))["data"] as Record<string, unknown>;
+    expect(Object.keys(data).sort()).toEqual([
+      "ask",
+      "created_at",
+      "decided_at",
+      "decline_reason",
+      "from",
+      "id",
+      "kind",
+      "notify_managers",
+      "reason",
+      "reply_due",
+      "state",
+      "switch",
+      "switch_applied",
+      "ticket_id",
+      "to",
+      "to_scope",
+    ]);
+    expect(data).toMatchObject({ id, state: "accepted" });
     expect((await h.handover(id))!["state"]).toBe("accepted");
     expect(await h.assigneeOf(t.id)).toBe(P().suzuki.id);
-    expect((await h.notes(P().mgr.id, EV.accepted)).filter((n) => (n["payload"] as Record<string, unknown>)["handover_id"] === id)).toHaveLength(1);
+    expect(
+      (await h.notes(P().mgr.id, EV.accepted)).filter(
+        (n) => (n["payload"] as Record<string, unknown>)["handover_id"] === id,
+      ),
+    ).toHaveLength(1);
     expect(h.mails.slice(before).filter((m) => m.to === P().mgr.email)).toHaveLength(0);
   });
 
@@ -336,9 +401,16 @@ describe("K-409 合意ありで配ったものに答える（待っている行�
     const before = h.mails.length;
     const r = await h.answer(P().suzuki, id, h.answerBody(false, "今週は展示会の準備で手が空かない"));
     expect(r.status).toBe(200);
-    expect(await h.handover(id)).toMatchObject({ state: "declined", decline_reason: "今週は展示会の準備で手が空かない" });
+    expect(await h.handover(id)).toMatchObject({
+      state: "declined",
+      decline_reason: "今週は展示会の準備で手が空かない",
+    });
     expect(await h.assigneeOf(t.id)).toBe(P().boss.id);
-    expect((await h.notes(P().mgr.id, EV.declined)).filter((n) => (n["payload"] as Record<string, unknown>)["handover_id"] === id)).toHaveLength(1);
+    expect(
+      (await h.notes(P().mgr.id, EV.declined)).filter(
+        (n) => (n["payload"] as Record<string, unknown>)["handover_id"] === id,
+      ),
+    ).toHaveLength(1);
     const mine = h.mails.slice(before).filter((m) => m.to === P().mgr.email);
     expect(mine).toHaveLength(1);
     expect(mine[0]!.text).not.toContain("展示会の準備で手が空かない");
@@ -353,7 +425,11 @@ describe("K-409 合意ありで配ったものに答える（待っている行�
       expect(r.status, JSON.stringify(reason)).toBe(422);
     }
     expect((await h.handover(id))!["state"]).toBe("waiting");
-    expect(await h.notes(P().mgr.id, EV.declined).then((x) => x.filter((n) => (n["payload"] as Record<string, unknown>)["handover_id"] === id))).toHaveLength(0);
+    expect(
+      await h
+        .notes(P().mgr.id, EV.declined)
+        .then((x) => x.filter((n) => (n["payload"] as Record<string, unknown>)["handover_id"] === id)),
+    ).toHaveLength(0);
   });
 
   it("K409-API-025 配られた人でない人（配った人・同じグループの人）が答える：403・waiting のまま・担当者そのまま", async () => {
@@ -388,12 +464,20 @@ describe("K-409 配ったチケットが完了したら配った人に知らせ�
     const t = await h.ticket({ assignee: P().boss });
     expect((await h.distribute(P().mgr, t.id, body(P().suzuki.id))).status).toBe(201);
     const before = h.mails.length;
-    await h.f.admin.query("update tickets set completed_at = now(), completed_by = $2 where id = $1", [t.id, P().suzuki.id]);
+    await h.f.admin.query("update tickets set completed_at = now(), completed_by = $2 where id = $1", [
+      t.id,
+      P().suzuki.id,
+    ]);
     const mine = () =>
-      h.notes(P().mgr.id, EV.done).then((x) => x.filter((n) => (n["payload"] as Record<string, unknown>)["ticket_id"] === t.id));
+      h
+        .notes(P().mgr.id, EV.done)
+        .then((x) => x.filter((n) => (n["payload"] as Record<string, unknown>)["ticket_id"] === t.id));
     expect(await mine()).toHaveLength(1);
     await h.f.admin.query("update tickets set completed_at = null, completed_by = null where id = $1", [t.id]);
-    await h.f.admin.query("update tickets set completed_at = now(), completed_by = $2 where id = $1", [t.id, P().suzuki.id]);
+    await h.f.admin.query("update tickets set completed_at = now(), completed_by = $2 where id = $1", [
+      t.id,
+      P().suzuki.id,
+    ]);
     expect(await mine()).toHaveLength(1);
     expect(h.mails.slice(before).filter((m) => m.to === P().mgr.email)).toHaveLength(0);
   });
@@ -406,7 +490,9 @@ describe("K-409 配ったチケットが完了したら配った人に知らせ�
     await h.f.admin.query("update tickets set assignee_member_id = $2 where id = $1", [t1.id, P().suzuki.id]);
     await h.f.admin.query("update tickets set completed_at = now() where id = $1", [t1.id]);
     expect(
-      (await h.notes(P().boss.id, EV.done)).filter((n) => (n["payload"] as Record<string, unknown>)["ticket_id"] === t1.id),
+      (await h.notes(P().boss.id, EV.done)).filter(
+        (n) => (n["payload"] as Record<string, unknown>)["ticket_id"] === t1.id,
+      ),
     ).toHaveLength(0);
 
     const t2 = await h.ticket({ assignee: P().boss });
@@ -414,7 +500,9 @@ describe("K-409 配ったチケットが完了したら配った人に知らせ�
     expect((await h.distribute(P().admin, t2.id, body(P().jdMember.id))).status).toBe(201);
     await h.f.admin.query("update tickets set completed_at = now() where id = $1", [t2.id]);
     const of = (m: string) =>
-      h.notes(m, EV.done).then((x) => x.filter((n) => (n["payload"] as Record<string, unknown>)["ticket_id"] === t2.id));
+      h
+        .notes(m, EV.done)
+        .then((x) => x.filter((n) => (n["payload"] as Record<string, unknown>)["ticket_id"] === t2.id));
     expect(await of(P().admin.id)).toHaveLength(1);
     expect(await of(P().mgr.id)).toHaveLength(0);
   });

@@ -923,6 +923,8 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
     case "f8-declined-sender":
       return <Detail theme={theme} band={<HandoverBand kind="declined" who="佐藤" at="11/20 10:12" reason={WHY} />} />;
     case "f8-taken-sender":
+      // 見ている人（高本）は配る権限の無い人（getTicket の handover_kinds が offer だけ・まとめの直し 2026-11-20）。
+      //   配る権限のある人なら ▾ が出る（D-148.3・K-415）。担当者は佐藤に移ったので、高本の欄は字だけ
       return (
         <Detail
           theme={theme}
@@ -1077,7 +1079,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         <Detail
           theme={theme}
           viewer="sato"
-          assignee={<AssigneeValue name="佐藤 花子" mode="can" />}
+          assignee={<AssigneeValue name="佐藤 花子" mode="can" waitingFor="グループ「受託開発」" />}
           band={<HandoverBand kind="group" who="受託開発" at="11/20 10:12" />}
           toast="受託開発に配りました"
         />

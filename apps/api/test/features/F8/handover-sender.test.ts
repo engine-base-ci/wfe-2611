@@ -321,7 +321,7 @@ describe("K-406 取り消す（withdrawTicketHandover・本物の DB）", () => 
     expect(await audits(t.id, "handover.withdraw")).toBe(1);
   });
 
-  it("K406-API-008 渡し中に渡した人が完了にする（D-148.5・引き金 S4）：待っている渡しは自動で withdrawn と決めた時刻。前に断られた渡しは変えない。担当者は渡した人のまま", async () => {
+  it("K406-API-008 渡し中に渡した人が完了にする（D-148.5・引き金 S4）：待っている渡しは自動で withdrawn と決めた時刻。前に断られた渡しは変えない。担当者は渡した人のまま。完了は会社の文脈の無い admin の update でも落ちず（引き金は NEW.tenant_id で見る）、証跡の actor_role は system", async () => {
     await ready();
     const from = await human("高本 008");
     const to = await human("佐藤 008");
@@ -335,6 +335,11 @@ describe("K-406 取り消す（withdrawTicketHandover・本物の DB）", () => 
     expect((await one<{ a: string }>("select assignee_member_id as a from tickets where id = $1", [done.id])).a).toBe(
       from.id,
     );
+    const audit = await one<{ r: string; m: string | null }>(
+      "select actor_role as r, actor_member_id::text as m from audit_events where target_id = $1 and action = 'handover.withdraw'",
+      [done.id],
+    );
+    expect(audit).toEqual({ r: "system", m: null });
   });
 
   it("K406-API-009 守り（2 層目）× DB の関数を直に呼ぶ：渡された人の文脈で app.handover_withdraw を呼ぶと断る答え（403）で、渡しは待ったまま・受け箱は増えない", async () => {

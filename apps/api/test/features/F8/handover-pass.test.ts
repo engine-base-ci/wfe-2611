@@ -316,7 +316,11 @@ describe("K-402 引き継いでもらう（createTicketHandover・kind pass）",
     expect(prev["decided_at"]).not.toBeNull();
     const rows = await h.handoversOf(t.id);
     expect(rows.filter((x) => x["state"] === "waiting").map((x) => x["id"])).toEqual([d["id"]]);
-    expect((await h.notes(w.suzuki.id, "handover.withdrawn")).length).toBe(1);
+    const withdrawn = await h.notes(w.suzuki.id, "handover.withdrawn");
+    expect(withdrawn.length).toBe(1);
+    // K-406 の取り消すと同じ読み方：cause で訳を分け、dedupe_key は <渡し>:<相手>
+    expect((withdrawn[0]!["payload"] as Record<string, unknown>)["cause"]).toBe("replaced");
+    expect(withdrawn[0]!["dedupe_key"]).toBe(`handover_withdrawn:${old}:${w.suzuki.id}`);
     expect(h.mails.filter((m) => m.to === w.suzuki.email).length).toBe(0);
     expect((await h.notes(w.sato.id, "handover.requested")).length).toBe(1);
     expect(h.mails.length - before).toBe(1);

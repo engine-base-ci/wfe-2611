@@ -37,7 +37,7 @@ const HOOKS_DIR = join(HERE, "..", "..", "..", "src", "hooks");
 /** 段 9 の口の hooks のファイル（在る物だけ読む。K-410 の物は K-410 が入るまで無い） */
 const HOOK_FILES = ["handovers", "handover-claim"] as const;
 
-// ---- 決めた文（決定ログ D-147.1xx・errors.json）----
+// ---- 決めた文（決定ログ D-148・errors.json）----
 /** 待っている渡しが在るときの断り（D-148.20）。〇〇は相手の名前 */
 export const WAITING_TEXT = "返事を待っています";
 /** AI が動いている・承認待ちのチケット（D-148.6） */
@@ -88,14 +88,34 @@ export interface DistHarness {
   auth: (p: Person, o?: { su?: number }) => Record<string, string>;
   req: (method: string, path: string, o?: { body?: unknown; headers?: Record<string, string> }) => Promise<Response>;
   json: (r: Response) => Promise<J>;
-  ticket: (o?: { assignee?: Person; scope?: string; tenant?: string; title?: string; stage?: string; parent?: string }) => Promise<{ id: string; number: string }>;
-  createBody: (o: { kind: string; to_member_id?: string; to_scope_id?: string; reason?: unknown; ask?: string }) => Record<string, unknown>;
+  ticket: (o?: {
+    assignee?: Person;
+    scope?: string;
+    tenant?: string;
+    title?: string;
+    stage?: string;
+    parent?: string;
+  }) => Promise<{ id: string; number: string }>;
+  createBody: (o: {
+    kind: string;
+    to_member_id?: string;
+    to_scope_id?: string;
+    reason?: unknown;
+    ask?: string;
+  }) => Record<string, unknown>;
   answerBody: (accept: boolean, reason?: unknown) => Record<string, unknown>;
   distribute: (p: Person, ticketId: string, body: Record<string, unknown>, o?: { key?: string }) => Promise<Response>;
   answer: (p: Person, handoverId: string, body: Record<string, unknown>) => Promise<Response>;
   claim: (p: Person, handoverId: string, body?: Record<string, unknown>, o?: { key?: string }) => Promise<Response>;
   /** 待っている渡しの行を DB に直に置く（合意ありで配った形・グループに配った形を作る） */
-  waiting: (o: { ticketId: string; kind: string; from: Person; toMember?: Person; toScope?: string; reason?: string }) => Promise<string>;
+  waiting: (o: {
+    ticketId: string;
+    kind: string;
+    from: Person;
+    toMember?: Person;
+    toScope?: string;
+    reason?: string;
+  }) => Promise<string>;
   handover: (id: string) => Promise<Record<string, unknown> | undefined>;
   handoversOf: (ticketId: string) => Promise<Record<string, unknown>[]>;
   assigneeOf: (ticketId: string) => Promise<string>;
@@ -150,7 +170,14 @@ export function setupDistribute(prefix: string): DistHarness {
     const make = async (
       key: string,
       name: string,
-      o: { scope?: string; tenant?: string; role?: string; ability?: "edit" | "view"; scopeRole?: string; stopped?: boolean },
+      o: {
+        scope?: string;
+        tenant?: string;
+        role?: string;
+        ability?: "edit" | "view";
+        scopeRole?: string;
+        stopped?: boolean;
+      },
     ) => {
       const tenant = o.tenant ?? h.T.tenantId;
       const scope = o.scope ?? h.T.rootScope;
@@ -167,13 +194,12 @@ export function setupDistribute(prefix: string): DistHarness {
         [tenant, p.id, authUserId, o.role ?? "member", o.stopped ? "suspended" : "active"],
       );
       if (o.scopeRole)
-        await f.admin.query("insert into scope_memberships (tenant_id, scope_id, member_id, role) values ($1, $2, $3, $4)", [
-          tenant,
-          scope,
-          p.id,
-          o.scopeRole,
-        ]);
-      if (o.stopped) await f.admin.query("update members set suspended_at = now() where id = $1", [p.id]);
+        await f.admin.query(
+          "insert into scope_memberships (tenant_id, scope_id, member_id, role) values ($1, $2, $3, $4)",
+          [tenant, scope, p.id, o.scopeRole],
+        );
+      if (o.stopped)
+        await f.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [p.id]);
       return { ...p, email };
     };
     h.people = {
@@ -234,24 +260,43 @@ export function setupDistribute(prefix: string): DistHarness {
     const tenant = o.tenant ?? h.T.tenantId;
     const scope = o.scope ?? h.T.rootScope;
     const q = async (sql: string, p: unknown[]) => (await h.f.admin.query<{ id: string }>(sql, p)).rows[0]!.id;
-    const kind = await q("select id from ticket_kinds where tenant_id = $1 and name = 'タスク' and deleted_at is null", [tenant]);
-    const stage = await q("select id from ticket_stages where tenant_id = $1 and key = $2", [tenant, o.stage ?? "doing"]);
+    const kind = await q(
+      "select id from ticket_kinds where tenant_id = $1 and name = 'タスク' and deleted_at is null",
+      [tenant],
+    );
+    const stage = await q("select id from ticket_stages where tenant_id = $1 and key = $2", [
+      tenant,
+      o.stage ?? "doing",
+    ]);
     const r = await h.f.admin.query<{ id: string; number: string }>(
       `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, assignee_member_id, created_by, parent_ticket_id)
        values ($1, $2, '', $3, $4, $5, $6, $6, $7) returning id, number`,
-      [tenant, scope, kind, stage, o.title ?? "問い合わせ（山田様）に一次返信する", (o.assignee ?? h.people.boss).id, o.parent ?? null],
+      [
+        tenant,
+        scope,
+        kind,
+        stage,
+        o.title ?? "問い合わせ（山田様）に一次返信する",
+        (o.assignee ?? h.people.boss).id,
+        o.parent ?? null,
+      ],
     );
     return r.rows[0]!;
   };
   h.createBody = (o) => {
-    const b: Record<string, unknown> = { kind: o.kind, reason: o.reason === undefined ? "来週の展示会の準備を優先してもらうため" : o.reason };
+    const b: Record<string, unknown> = {
+      kind: o.kind,
+      reason: o.reason === undefined ? "来週の展示会の準備を優先してもらうため" : o.reason,
+    };
     if (o.to_member_id) b["to_member_id"] = o.to_member_id;
     if (o.to_scope_id) b["to_scope_id"] = o.to_scope_id;
     if (o.ask) b["ask"] = o.ask;
     return b;
   };
   h.answerBody = (accept, reason) =>
-    accept ? { decision: "accept" } : { decision: "decline", ...(reason === undefined ? {} : { decline_reason: reason }) };
+    accept
+      ? { decision: "accept" }
+      : { decision: "decline", ...(reason === undefined ? {} : { decline_reason: reason }) };
   h.distribute = (p, ticketId, body, o = {}) =>
     h.req("POST", `/tickets/${ticketId}/handovers`, {
       body,
@@ -268,7 +313,15 @@ export function setupDistribute(prefix: string): DistHarness {
     const r = await h.f.admin.query<{ id: string }>(
       `insert into ticket_handovers (tenant_id, ticket_id, kind, from_member_id, to_member_id, to_scope_id, reason, state, created_by)
        values ($1, $2, $3, $4, $5, $6, $7, 'waiting', $4) returning id`,
-      [t.rows[0]!.tenant_id, o.ticketId, o.kind, o.from.id, o.toMember?.id ?? null, o.toScope ?? null, o.reason ?? "試験の理由"],
+      [
+        t.rows[0]!.tenant_id,
+        o.ticketId,
+        o.kind,
+        o.from.id,
+        o.toMember?.id ?? null,
+        o.toScope ?? null,
+        o.reason ?? "試験の理由",
+      ],
     );
     return r.rows[0]!.id;
   };
@@ -276,7 +329,8 @@ export function setupDistribute(prefix: string): DistHarness {
   h.handoversOf = async (ticketId) =>
     (await h.f.admin.query("select * from ticket_handovers where ticket_id = $1 order by created_at", [ticketId])).rows;
   h.assigneeOf = async (ticketId) =>
-    (await h.f.admin.query<{ a: string }>("select assignee_member_id as a from tickets where id = $1", [ticketId])).rows[0]!.a;
+    (await h.f.admin.query<{ a: string }>("select assignee_member_id as a from tickets where id = $1", [ticketId]))
+      .rows[0]!.a;
   h.notes = async (memberId, kind) =>
     (
       await h.f.admin.query(

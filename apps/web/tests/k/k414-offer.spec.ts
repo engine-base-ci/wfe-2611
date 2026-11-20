@@ -6,6 +6,7 @@
 //   primary_action give）・K-406（取り消すの答えは 201 { id, state, decided_at }）に合わせた。申し出の口そのものは K-408 の口の試験が本物の DB で持つ。
 //   エラーの文は文言の正本 07_qa/test-specs/errors.json から番号で引く（K-401 の共通の番号。K-408 は申し出だけの番号を足さない）。
 //   申し出た人の帯（待っている・受けてもらえた・断られた）の字は代表に聞くこと（K-414.md の Q1）の勧めのとおり。答えで変われば切る段で直す。
+//   入口（申し出のボタン・▾）は getTicket の handover_kinds で決まる（役の名前で出し分けない・PM の決め 2026-11-20）。帯は getTicket の handover から。
 //   本人の Bridge（127.0.0.1:38617）には届かせない（土台が 404 にする）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { readFileSync } from "node:fs";
@@ -17,6 +18,8 @@ import {
   HND,
   HND_PAIRS,
   NUMBER,
+  KIMURA,
+  SATO,
   SUZUKI,
   TITLE,
   YAMAGUCHI,
@@ -113,8 +116,8 @@ const aiRow = () =>
     primary_action: "approve",
   });
 
-/** 申し出る人（鈴木・同じグループのメンバー）の詳細 */
-const AS_OFFERER: HOptions = { me: SUZUKI, role: "member", assignee: ME };
+/** 申し出る人（鈴木・同じグループのメンバー・DB の handover_kinds は offer だけ）の詳細 */
+const AS_OFFERER: HOptions = { me: SUZUKI, role: "member", kinds: ["offer"], assignee: ME };
 /** 担当者（高本）の詳細・承認待ち（申し出が来ている） */
 const AS_ASSIGNEE: HOptions = { list: [offerAtAssignee()], queue: [offerRow(), aiRow()] };
 
@@ -265,7 +268,7 @@ test("K414-UI-006 申し出る：口 POST /tickets/:id/handovers に { kind: off
   const { h, setAssignee } = await mockHandovers(page, AS_OFFERER);
   const seen = onOffer(h, setAssignee);
   await openDetail(page);
-  const reads = h.listReads;
+  const reads = h.ticketReads;
   await entryBtn(page).click();
   await reasonBox(page).fill(T.reason);
   await dialogOf(page).getByRole("button", { name: "申し出る", exact: true }).click();
@@ -274,7 +277,8 @@ test("K414-UI-006 申し出る：口 POST /tickets/:id/handovers に { kind: off
   expect(h.passes[0]!.key, "冪等キーを付ける").toBeTruthy();
   await expect(bandOf(page, T.offering)).toHaveCount(1);
   await expect(entryBtn(page)).toHaveCount(0);
-  expect(h.listReads, "申し出た後に渡しの並びを読み直す").toBeGreaterThan(reads);
+  expect(h.ticketReads, "申し出た後に getTicket を読み直す").toBeGreaterThan(reads);
+  expect(h.listReads, "記録の読む口は呼ばない").toBe(0);
 });
 
 test("K414-UI-007 失敗：口が 409 E-HND-004（いま別の渡しの返事を待っている）→ 小窓の上の赤い箱に errors.json の文（名前は details から）・書いた理由は残る・小窓は開いたまま（D-148.20・D-148.31）", async ({
@@ -310,9 +314,12 @@ test("K414-UI-009 失敗：網が切れた → 赤い箱に E-PAGE-008 の文・
   const { h, setAssignee } = await mockHandovers(page, AS_OFFERER);
   onOffer(h, setAssignee);
   let down = true;
-  await page.route(/\/api\/v1\/tickets\/[^/]+\/handovers$/, (route) =>
-    down && route.request().method() === "POST" ? route.abort("internetdisconnected") : route.fallback(),
-  );
+  const cut: (string | undefined)[] = [];
+  await page.route(/\/api\/v1\/tickets\/[^/]+\/handovers$/, (route) => {
+    if (!down || route.request().method() !== "POST") return route.fallback();
+    cut.push(route.request().headers()["idempotency-key"]); // 網の手前で切った 1 回目の鍵を控える
+    return route.abort("internetdisconnected");
+  });
   await openDetail(page);
   await entryBtn(page).click();
   await reasonBox(page).fill(T.reason);
@@ -322,7 +329,10 @@ test("K414-UI-009 失敗：網が切れた → 赤い箱に E-PAGE-008 の文・
   down = false;
   await dialogOf(page).getByRole("button", { name: "申し出る", exact: true }).click();
   await expect(dialogOf(page)).toHaveCount(0);
-  expect(h.passes).toHaveLength(1);
+  // 道具に届く口は 1 回（1 回目は網の手前で切れる）。2 回目の鍵は 1 回目と同じ
+  await expect.poll(() => h.passes.length).toBe(1);
+  expect(cut).toHaveLength(1);
+  expect(h.passes[0]!.key).toBe(cut[0]);
 });
 
 test("K414-UI-010 操作の揺れ：答えを待つ間に「申し出る」を 2 回押しても書く口は 1 回（押している間は押せない形）", async ({
@@ -343,12 +353,15 @@ test("K414-UI-010 操作の揺れ：答えを待つ間に「申し出る」を 2
   expect(h.passes).toHaveLength(1);
 });
 
-test("K414-UI-011 守り：閲覧のみ（山口・viewer）と取引先（guest）には、申し出のボタンも担当者の ▾ も出ず、下見の口も呼ばない（D-148.18）", async ({
+test("K414-UI-011 守り：閲覧のみ（山口・viewer）と取引先（木村・requester）は DB の handover_kinds が [] なので、申し出のボタンも担当者の ▾ も出ず、下見の口も呼ばない（D-148.18）", async ({
   browser,
 }) => {
-  for (const role of ["viewer", "guest"] as const) {
+  for (const [me, role] of [
+    [YAMAGUCHI, "viewer"],
+    [KIMURA, "requester"],
+  ] as const) {
     const page = await browser.newPage();
-    const { h } = await mockHandovers(page, { me: YAMAGUCHI, role, assignee: ME });
+    const { h } = await mockHandovers(page, { me, role, kinds: [], assignee: ME });
     await openDetail(page);
     await expect(entryBtn(page)).toHaveCount(0);
     await expect(assigneeBtn(page)).toHaveCount(0);
@@ -361,6 +374,16 @@ test("K414-UI-012 担当者本人（高本）には申し出のボタンが出�
   await mockHandovers(page);
   await openDetail(page);
   await expect(entryBtn(page)).toHaveCount(0);
+});
+
+test("K414-UI-030 入口：ほかのグループのマネージャー（佐藤・role manager・DB の handover_kinds は offer だけ・D-148.12 の「別のグループはそのグループを書ける人」）にも題名の下に「引き継ぐ（申し出る）」が出て、▾ は出ない", async ({
+  page,
+}) => {
+  const { h } = await mockHandovers(page, { me: SATO, role: "manager", kinds: ["offer"], assignee: ME });
+  await openDetail(page);
+  await expect(entryBtn(page)).toHaveCount(1);
+  await expect(assigneeBtn(page)).toHaveCount(0);
+  expect(h.previewReads).toBe(0);
 });
 
 // ---------------------------------------------------------------- 申し出に答える（担当者：高本）

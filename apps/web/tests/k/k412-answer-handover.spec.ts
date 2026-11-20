@@ -1,13 +1,15 @@
 // K-412「画面：渡された人が受ける／断る＋承認待ちのスマホのカード」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f8 の f8-queue・f8-decline・f8-waiting-recipient・f8-accepted・f8-gone・f8-taken-sender
 //     （代表 OK：2026-11-20 の下絵を見た会話・answer=fabd031f9b37）。
-//   口は網の手前で差し替える（前からの土台 mockApi の上に tests/k/handover-mock.ts の mockHandovers）。口の形は仮（K-403・K-405 の md に合わせる）。
+//   口は網の手前で差し替える（前からの土台 mockApi の上に tests/k/handover-mock.ts の mockHandovers）。口の形は K-403・K-405 の md に合わせる。
+//   詳細の帯は getTicket の handover（今の渡し）から、▾ は handover_kinds から出る（役の名前で出し分けない・PM の決め 2026-11-20）。
+//   押した直後の口の数は expect.poll で待つ。スマホのカードは全部の種類（AI の成果物・渡された・申し出・グループに配られた）をこの葉が描く
 //   エラーの番号は K-401 の共通の番号（11_tickets/K-401.md の表）。文は正本の 1 件。
 //   固定の待ちは使わない（要素と答えを待つ。2 回押しは答えを止めて見る）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { QUEUE, openQueue, qrow } from "../features/F5/approve-complete.harness";
+import { ME, QUEUE, openQueue, qrow } from "../features/F5/approve-complete.harness";
 import {
   AT,
   AT_WITHDRAWN,
@@ -72,6 +74,37 @@ const AI_ROW = qrow("0193c5a0-0000-7000-8000-0000000a0009", {
   handover_kind: null,
   reply_due: null,
   carry_children: null,
+  to_scope_name: null,
+  ticket_scope_name: null,
+});
+/** 申し出の行（K-405：primary give・secondary decline・返事の期限なし。モック f8-offer-answer と同じ字） */
+const OFFER_ROW = handoverRow({
+  id: "0193c5a0-0000-7000-8000-0000000f0005",
+  handover_kind: "offer",
+  from_member_id: SUZUKI,
+  from_name: "鈴木",
+  reply_due: null,
+  carry_children: 0,
+  primary_action: "give",
+  secondary_action: "decline",
+  note: "手が空いたので、こちらで返します",
+});
+/** グループに配られた行（K-405：primary claim＝自分が持つ・secondary assign＝人を決める。モック f8-group と同じ字） */
+const GROUP_ROW = handoverRow({
+  id: "0193c5a0-0000-7000-8000-0000000f0006",
+  ticket_id: "0193c5a0-0000-7000-8000-00000000c140",
+  ticket_number: "EG-140",
+  title: "展示会の来場者に礼状を送る",
+  handover_kind: "distribute",
+  from_member_id: SATO,
+  from_name: "佐藤",
+  due_on: "2026-11-30",
+  reply_due: null,
+  carry_children: 0,
+  primary_action: "claim",
+  secondary_action: "assign",
+  note: "技術の質問なので受託開発で見てほしい",
+  to_scope_name: "受託開発",
 });
 
 /** 渡された人（佐藤）として、承認待ちの行を答えに合わせて減らす形で開く */
@@ -123,7 +156,7 @@ test("K412-UI-002 行で受ける：小窓なしで { answer: accept } と冪等
   await passRow(page).getByRole("button", { name: "受ける" }).click();
   await expect(passRow(page)).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  expect(h.answers.length).toBe(1);
+  await expect.poll(() => h.answers.length).toBe(1);
   expect(h.answers[0]!.body).toMatchObject({ decision: "accept" });
   expect(h.answers[0]!.key ?? "").not.toBe("");
   await expect(sub(page)).toHaveText("あなたが決めるもの 3 件");
@@ -154,7 +187,7 @@ test("K412-UI-004 断る（正常）：{ answer: decline, decline_reason } を 1
   await declineDialog(page).getByRole("button", { name: "断る" }).click();
   await expect(declineDialog(page)).toHaveCount(0);
   await expect(passRow(page)).toHaveCount(0);
-  expect(h.answers.length).toBe(1);
+  await expect.poll(() => h.answers.length).toBe(1);
   expect(h.answers[0]!.body).toMatchObject({ decision: "decline", decline_reason: WHY });
 });
 
@@ -199,9 +232,9 @@ test("K412-UI-008 行の二度押し：答えを止めた間に 2 回押して�
   const release = h.hold();
   const b = passRow(page).getByRole("button", { name: "受ける" });
   await b.click();
+  await expect.poll(() => h.answers.length).toBe(1);
   await expect(b).toBeDisabled();
   await b.click({ force: true });
-  expect(h.answers.length).toBe(1);
   release();
   await expect(passRow(page)).toHaveCount(0);
   expect(h.answers.length).toBe(1);
@@ -235,7 +268,7 @@ test("K412-UI-010 断る小窓で送れない（口 500）：小窓の上の ale
   await expect(declineBox(page)).toHaveValue(WHY);
 });
 
-test("K412-UI-011 スマホのカード（幅 375）：表は見えず、行の数だけカードが期限の順。渡された・AI の成果物の字とボタン・札は横に送る・横溢れ 0", async ({
+test("K412-UI-011 スマホのカード（幅 375）：表は見えず、行の数だけカード（並びは K63-UI-001）。渡された・AI の成果物の字とボタン・札は横に送る・横溢れ 0", async ({
   page,
 }) => {
   await asRecipient(page, { queue: [handoverRow(), AI_ROW, ...QUEUE()] });
@@ -266,20 +299,21 @@ test("K412-UI-012 カードで受ける・断る（幅 375）：受けるで口�
   await openQueue(page, 375);
   await card(page, TITLE).getByRole("button", { name: "受ける" }).click();
   await expect(card(page, TITLE)).toHaveCount(0);
-  expect(h.answers.length).toBe(1);
+  await expect.poll(() => h.answers.length).toBe(1);
   expect(h.answers[0]!.body).toMatchObject({ decision: "accept" });
   await card(page, "【親】京蟻 v2.1 リリース").getByRole("button", { name: "断る" }).click();
   await expect(declineDialog(page)).toBeVisible();
 });
 
-test("K412-UI-013 カードの AI の成果物（幅 375）：承認する → 確かめの小窓・差し戻す → 差し戻しの小窓（表の行と同じ）", async ({
+test("K412-UI-013 カードの AI の成果物（幅 375）：承認する → 前からの確かめの小窓（題「承認します」）・差し戻す → 差し戻しの小窓（表の行と同じ）", async ({
   page,
 }) => {
   await asRecipient(page, { queue: [handoverRow(), AI_ROW, ...QUEUE()] });
   await openQueue(page, 375);
   await card(page, "セイコー様へ 11月分の請求書を送る").getByRole("button", { name: "承認する" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page.getByRole("dialog")).toContainText("EG-128");
+  // 前からの ApproveConfirm は題「承認します」とボタンだけ（番号・題名は出さない・この葉は approve-confirm.tsx を触らない）
+  await expect(page.getByRole("dialog")).toContainText("承認します");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await card(page, "セイコー様へ 11月分の請求書を送る").getByRole("button", { name: "差し戻す" }).click();
@@ -310,6 +344,7 @@ test("K412-UI-015 帯で受ける：口に 1 回。読み直して「担当者�
   const answer = r.h.on.answer;
   r.h.on.answer = (req) => {
     r.setAssignee(SATO);
+    r.h.kinds = ["pass"]; // 受けた後は佐藤が担当者（DB が pass を返す）
     return answer(req);
   };
   await openDetail(page);
@@ -317,12 +352,12 @@ test("K412-UI-015 帯で受ける：口に 1 回。読み直して「担当者�
   const b = band(page, "担当者になりました");
   await expect(b).toBeVisible();
   await expect(b).toContainText("高本さんから引き継ぎ ・ 11/20 10:12");
-  // グループの名前は読む口の答えの ticket_scope.name（K-405）から出す
+  // グループの名前は getTicket の今の渡しの ticket_scope.name（K-405）から出す
   await expect(b).toContainText(
     `子チケット 2 件も一緒に移りました ・ グループは${r.h.list[0]!.ticket_scope.name}のまま`,
   );
   expect(r.h.list[0]!.ticket_scope.name).toBe("営業");
-  expect(r.h.answers.length).toBe(1);
+  await expect.poll(() => r.h.answers.length).toBe(1);
   expect(r.h.answers[0]!.body).toMatchObject({ decision: "accept" });
   await expect(page.getByRole("button", { name: "担当者 佐藤 花子（担当者を変える）" })).toBeVisible();
   await expect(page.getByText("担当者になりました")).toHaveCount(1); // 帯だけ（同じ字の小さな知らせを重ねない）
@@ -347,16 +382,24 @@ test("K412-UI-017 帯で断る：断る小窓 → { answer: decline } 1 回・�
   await declineDialog(page).getByRole("button", { name: "断る" }).click();
   await expect(declineDialog(page)).toHaveCount(0);
   await expect(band(page, "頼まれています")).toHaveCount(0);
-  expect(h.answers.length).toBe(1);
+  await expect.poll(() => h.answers.length).toBe(1);
   expect(h.answers[0]!.body).toMatchObject({ decision: "decline", decline_reason: WHY });
   await expect(assigneeOf(page)).toContainText("高本 聖斗");
   await expect(assigneeOf(page)).not.toContainText("返事待ち");
 });
 
-test("K412-UI-018 渡した人の「引き継ぎました」：題・要約・担当者は佐藤 花子で ▾ なし。開き直すと出ない", async ({
+// 渡した人（高本）は配る権限の無い人（handover_kinds が offer だけ・モック f8-taken-sender の注）。配る権限のある人なら ▾ が出る（D-148.3・K-415）
+const TAKEN: HOptions = {
+  role: "member",
+  kinds: ["offer"],
+  assignee: SATO,
+  list: [hview({ state: "accepted", decided_at: AT })],
+};
+
+test("K412-UI-018 渡した人（配る権限の無い人）の「引き継ぎました」：題・要約・担当者は佐藤 花子で ▾ なし。開き直すと出ない", async ({
   page,
 }) => {
-  await mockHandovers(page, { role: "owner", assignee: SATO, list: [hview({ state: "accepted", decided_at: AT })] });
+  await mockHandovers(page, TAKEN);
   await openDetail(page);
   const b = band(page, "佐藤さんが引き継ぎました");
   await expect(b).toBeVisible();
@@ -433,6 +476,25 @@ test("K412-UI-023 幅 375・768・1024・1440：渡された行のある承認�
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
+test("K412-UI-025 スマホのカードは全部の種類を描く（幅 375）：申し出の行は「渡された ・ 鈴木さんから」・断る／渡す（渡すで答える口に accept 1 回）、グループに配られた行は「渡された ・ 佐藤さんから」・「期限 11/30」・人を決める／自分が持つ", async ({
+  page,
+}) => {
+  const { h } = await asRecipient(page, { me: ME, queue: [OFFER_ROW, GROUP_ROW, AI_ROW] });
+  await openQueue(page, 375);
+  const offer = card(page, TITLE);
+  await expect(offer.locator(".k-hnd-mcard-from")).toHaveText("渡された ・ 鈴木さんから");
+  await expect(offer.getByRole("button", { name: "断る" })).toBeVisible();
+  await expect(offer.getByRole("button", { name: "渡す" })).toBeVisible();
+  const group = card(page, "展示会の来場者に礼状を送る");
+  await expect(group.locator(".k-hnd-mcard-from")).toHaveText("渡された ・ 佐藤さんから");
+  await expect(group).toContainText("期限 11/30");
+  await expect(group.getByRole("button", { name: "人を決める" })).toBeVisible();
+  await expect(group.getByRole("button", { name: "自分が持つ" })).toBeVisible();
+  await offer.getByRole("button", { name: "渡す" }).click();
+  await expect.poll(() => h.answers.length).toBe(1);
+  expect(h.answers[0]!.body).toMatchObject({ decision: "accept" });
+});
+
 /** 本番をモックの状態にする手順 */
 const DRIVE: Record<string, (p: Page, w: number) => Promise<void>> = {
   "f8-queue": async (p, w) => {
@@ -462,7 +524,7 @@ const DRIVE: Record<string, (p: Page, w: number) => Promise<void>> = {
     await expect(band(p, "この渡しは取り消されました")).toBeVisible();
   },
   "f8-taken-sender": async (p, w) => {
-    await mockHandovers(p, { role: "owner", assignee: SATO, list: [hview({ state: "accepted", decided_at: AT })] });
+    await mockHandovers(p, TAKEN);
     await openDetail(p, w);
     await expect(band(p, "佐藤さんが引き継ぎました")).toBeVisible();
   },

@@ -3,8 +3,10 @@
 //   的：開発用の置き場 /dev/mock/f8（索引）と /dev/mock/f8/<状態>・本番の詳細 /tickets/:id と承認待ち /approvals（口は網の手前で差し替え）。
 //   モックは本番と同じ部品（features/F8/handover/views.tsx・features/F10/invite/views.tsx・components/k）を決めた値で並べたもの
 //   （代表 OK：2026-11-20 の下絵を見た会話・answer=fabd031f9b37）。
-//   見ること：37 の状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・状態の持ち主は画面の葉・区画のファイルは在るがまだ何も出さず口も呼ばない・
-//   正本の値の検査が緑・決定ログの 38 行と答えの記録と決定の検査。
+//   見ること：37 の状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・状態の持ち主は画面の葉・区画のファイルが在り差し込み口の先から配られる・
+//   渡しが無く何もできない詳細と渡しの行が無い承認待ちは今のまま・正本の値の検査が緑・決定ログの 38 行と答えの記録と決定の検査。
+//   SL の行は、後ろの画面の葉（K-411〜K-415）が区画のファイルを本物にしても崩れない形にした（精査 2026-11-20・後ろの葉がこの試験を替えない）。
+//   この葉の回だけの「まだ何も出さない」は、作る段の手元の確かめ（md の実施事項）で見る
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -12,8 +14,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { isBuilt } from "../../lib/built-routes";
-import { QUEUE, openQueue } from "../features/F5/approve-complete.harness";
-import { assigneeOf, bandsOf, handoverRow, mockHandovers, openDetail } from "./handover-mock";
+import { openQueue } from "../features/F5/approve-complete.harness";
+import { assigneeOf, bandsOf, mockHandovers, openDetail } from "./handover-mock";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -184,35 +186,52 @@ test("K400-MK-006 部品は値と動きを受ける任意の口を持つ（後�
   expect(blocked, "blocked の ▾ に aria-disabled が残っている（D-148.24）").toBe(false);
 });
 
-test("K400-SL-005 渡し中の帯のボタン：SenderActions は「催促する」「取り消す」「別の人にする」を押せない形（aria-disabled）で出す（隠さない・D-145.9）", () => {
-  const src = readFileSync(join(F8, "band-sender-actions.tsx"), "utf8");
-  expect(src).toMatch(/export function SenderActions/);
-  for (const label of ["催促する", "取り消す", "別の人にする"]) expect(src, label).toContain(label);
-  expect(src).toContain("aria-disabled");
-});
-
-test("K400-SL-001 差し込み口の先：detail-slots.tsx・use-handovers.ts と区画のファイル 10 個が在り、detail-slots.tsx は 10 個を全部読む。区画は口を呼ばず、HANDOVER_READS は false", () => {
+test("K400-SL-001 差し込み口の先：detail-slots.tsx は K-380 の 4 つの名前（AssigneeSlot・DetailScope・HandoverBandSlot・QueueRowSlot）だけを配り分けの slot-dispatch.tsx から書き出し、slot-dispatch.tsx は区画のファイル 10 個を全部読む。use-handovers.ts は getTicket の今の渡しと種類から帯・入口・返事待ちの字を決める純な関数を書き出す", () => {
   const slots = readFileSync(join(F8, "detail-slots.tsx"), "utf8");
-  for (const name of ["AssigneeSlot", "HandoverBandSlot", "QueueRowSlot"])
-    expect(slots, name).toContain(`function ${name}`);
+  // 書き出しは export function／export const／export { … } from のどれでもよい（K380-SL-002 と同じ数え方）
+  const exported = new Set<string>();
+  for (const m of slots.matchAll(/export\s+(?:async\s+)?(?:function|const)\s+(\w+)/g)) exported.add(m[1]!);
+  for (const m of slots.matchAll(/export\s*\{([^}]*)\}/g))
+    for (const n of m[1]!.split(",")) {
+      const name = n
+        .trim()
+        .split(/\s+as\s+/)
+        .at(-1)
+        ?.trim();
+      if (name && !name.startsWith("type ")) exported.add(name);
+    }
+  expect([...exported].sort()).toEqual(["AssigneeSlot", "DetailScope", "HandoverBandSlot", "QueueRowSlot"]);
+  // 中身は書き出しだけ（K380-SL-002 が export function の中身を見る形にしない・配り分けは slot-dispatch.tsx）
+  expect(slots).toMatch(/from "\.\/slot-dispatch"/);
+  expect(slots).not.toMatch(/export\s+function/);
+  const dispatch = readFileSync(join(F8, "slot-dispatch.tsx"), "utf8");
   const missing: string[] = [];
   for (const s of SECTIONS) {
-    const f = join(F8, `${s}.tsx`);
-    if (!existsSync(f)) {
+    if (!existsSync(join(F8, `${s}.tsx`))) {
       missing.push(`${s}.tsx が無い`);
       continue;
     }
-    if (!new RegExp(`from "\\./${s}"`).test(slots)) missing.push(`detail-slots.tsx が ${s} を読まない`);
-    const src = readFileSync(f, "utf8");
-    if (/\bfetch\(|lib\/api/.test(src)) missing.push(`${s}.tsx が口を呼ぶ`);
+    if (!new RegExp(`from "\\./${s}"`).test(dispatch)) missing.push(`slot-dispatch.tsx が ${s} を読まない`);
   }
   expect(missing, missing.join("\n")).toEqual([]);
   const reads = readFileSync(join(F8, "use-handovers.ts"), "utf8");
-  expect(reads).toMatch(/export const HANDOVER_READS\s*=\s*false/);
-  expect(reads).toMatch(/export function bandKindOf/);
+  for (const fn of ["handoverOf", "bandKindOf", "entryOf", "waitingNoteOf"])
+    expect(reads, `${fn} を書き出していない`).toMatch(new RegExp(`export function ${fn}\\b`));
   // 帯の種類の名前はこの葉が決める（申し出の分け方も・K-414 は使うだけ）
-  for (const kind of ["offered", "offering", "offer-accepted", "offer-declined", "taken"])
+  for (const kind of [
+    "sending",
+    "receiving",
+    "taken",
+    "gone",
+    "offered",
+    "offering",
+    "offer-accepted",
+    "offer-declined",
+    "group",
+  ])
     expect(reads, `bandKindOf の種類 ${kind}`).toContain(`"${kind}"`);
+  // 役の名前で出し分けない（入口は getTicket の handover_kinds・PM の決め 2026-11-20）
+  expect(reads).not.toMatch(/role_id|"owner"|"guest"|"manager"/);
 });
 
 test("K400-SL-004 下絵の頭の横並びの決まりと、当たらなくなった blocked の ▾ の決まりを消した：handover.css に .k-hnd-head・.k-detail-meta-side・.k-hnd-assignee-btn[aria-disabled の字が無い", () => {
@@ -220,6 +239,12 @@ test("K400-SL-004 下絵の頭の横並びの決まりと、当たらなくな�
   expect(css).not.toContain(".k-hnd-head");
   expect(css).not.toContain("k-detail-meta-side");
   expect(css).not.toContain(".k-hnd-assignee-btn[aria-disabled");
+});
+
+test("K400-SL-005 渡し中の帯のボタン：band-sender-actions.tsx は SenderActions を書き出し、「催促する」「取り消す」「別の人にする」の 3 つを持つ（キャンバスに在る物を隠さない・D-145.9）", () => {
+  const src = readFileSync(join(F8, "band-sender-actions.tsx"), "utf8");
+  expect(src).toMatch(/export function SenderActions/);
+  for (const label of ["催促する", "取り消す", "別の人にする"]) expect(src, label).toContain(label);
 });
 
 test("K400-DS-001 正本の値の検査（design_gate --part --scales --usage）に FAIL が無い", () => {
@@ -346,30 +371,32 @@ test("K400-DC-004 この葉の頭の decisions: に D-148.1〜38 が全部在る
 
 // ---- 本番の詳細と承認待ちは今のまま（区画はまだ何も出さない） ----
 
-test("K400-SL-002 詳細は今のまま：担当者＝見ている人でも、渡しの帯も ▾ も出ず、担当者の欄は名前だけ。開いている間に /handovers・/handover-preview を呼ばない", async ({
+test("K400-SL-002 渡しが無く何もできない詳細は今のまま：getTicket の handover が null・handover_kinds が [] なら、渡しの帯も ▾ も申し出のボタンも出ず、担当者の欄は名前だけ・帯の入れ物の data-shown に handover が無い。開いている間に /handovers・/handover-preview を呼ばない", async ({
   page,
 }) => {
   const hits: string[] = [];
   page.on("request", (r) => {
     if (/\/handovers|\/handover-preview/.test(new URL(r.url()).pathname)) hits.push(r.url());
   });
-  await mockHandovers(page);
+  await mockHandovers(page, { kinds: [], list: [] });
   await openDetail(page, 1440);
   await expect(assigneeOf(page)).toContainText("高本 聖斗");
   await expect(page.locator(".k-hnd-assignee-btn")).toHaveCount(0);
+  await expect(page.locator(".k-hnd-offer")).toHaveCount(0);
   await expect(bandsOf(page).locator("[class*='k-hnd-']")).toHaveCount(0);
-  await expect(bandsOf(page)).not.toContainText(/渡し中|頼まれています|断られました/);
+  await expect(bandsOf(page)).not.toContainText(/渡し中|頼まれています|断られました|申し出/);
+  expect((await bandsOf(page).getAttribute("data-shown")) ?? "").not.toContain("handover");
   expect(hits).toEqual([]);
 });
 
-test("K400-SL-003 承認待ちは今のまま：答えに「渡された」の行（kind handover）が在っても、渡しの行（tr.k-hnd-row）とスマホのカード（.k-hnd-mcard）は出ない", async ({
+test("K400-SL-003 渡しの行が無い承認待ちは今のまま：AI の成果物の行だけの答えでは、渡しの行（tr.k-hnd-row）も見えるカード（.k-hnd-mcard）も 0 で、前からの行の題名が出る（幅 1440）", async ({
   page,
 }) => {
-  await mockHandovers(page, { queue: [handoverRow(), ...QUEUE()] });
+  await mockHandovers(page);
   await openQueue(page, 1440);
   await expect(page.getByRole("main").getByText("見積を出す")).toBeVisible();
   await expect(page.locator("tr.k-hnd-row")).toHaveCount(0);
-  await expect(page.locator(".k-hnd-mcard")).toHaveCount(0);
+  await expect(page.locator(".k-hnd-mcard").filter({ visible: true })).toHaveCount(0);
 });
 
 // ---- モックの置き場（実 Chrome） ----

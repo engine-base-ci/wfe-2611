@@ -6,7 +6,11 @@
 //     POST  /api/v1/tickets/:id/handovers        ← PassBody（頭 idempotency-key）→ 201 { data: Created }（K-401 の成功の答え・鍵 16・from/to は {id,name}）
 //     PATCH /api/v1/ticket_handovers/:id         ← { decision: "accept" } | { decision: "decline", decline_reason } → 200 { data: Created }（K-403・K-408・K-409。
 //                                                   グループに配られた渡しの「自分が持つ」も { decision: "accept" }・K-410）
-//     GET   /api/v1/tickets/:id/handovers        → { data: HView[], meta: { limit: 50 } }（K-405 の TicketHandover・新しい順・今の渡しが先頭）
+//     GET   /api/v1/tickets/:id/handovers        → { data: HView[], meta: { limit: 50 } }（K-405 の TicketHandover・新しい順・今の渡しが先頭）。
+//                                                   詳細を開いたときは呼ばない（記録を開いたときだけ・PM の決め 2026-11-20）
+//     GET   /api/v1/tickets/:id（getTicket）       → 前からの答えに handover（今の渡し 1 件・HView か null）と handover_kinds（見ている人が
+//                                                   できる種類・下見の kinds と同じ app.handover_kinds）を足す（K-405。詳細の口の数は 6 のまま）。
+//                                                   帯・担当者の欄・入口（▾／申し出）は、この 2 つだけで決める（役の名前を見ない・PM の決め）
 //     POST  /api/v1/ticket_handovers/:id/withdraw ← {} → 201 { data: { id, state, decided_at } }（K-406）
 //     POST  /api/v1/ticket_handovers/:id/remind   ← {} → 201 { data: { id, reminded_at }, meta: { mail: "sent" | "failed" } }（K-406）
 //     POST  /api/v1/ticket_handovers/:id/claim    ← { member_id }（人を決める）→ 200 { data: { id, state, ticket_id, assignee_member_id } }（K-410）
@@ -28,6 +32,9 @@ import {
 } from "../features/F5/approve-complete.harness";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 
+/** 見ている人の既定（高本・土台と同じ id）。画面の葉の試験が読む */
+export { ME };
+
 /** モックの人（mocks.tsx の MEMBERS と同じ名前・メール） */
 export const SATO = "11111111-0000-4000-8000-000000000003";
 export const SUZUKI = "11111111-0000-4000-8000-000000000004";
@@ -47,8 +54,12 @@ export const NAME: Record<string, string> = {
   [KIMURA]: "木村 誠",
   [YAMAGUCHI]: "山口 健",
 };
-/** 見ている人の役（me の role_id）。閲覧のみは viewer・取引先は guest（K-138 の役の名前） */
-export type Role = "owner" | "admin" | "manager" | "member" | "viewer" | "guest";
+/** 見ている人の役（本物の /me の role_id＝members.role_id）。会社を作った人は null（0020_signup は入れない）、
+ *  招いた人は admin・manager・member・viewer・requester（取引先）。"owner"・"guest" は本物に無いので使わない（精査 2026-11-20）。
+ *  画面は役の名前で出し分けない（入口は getTicket の handover_kinds）。役は外枠のナビにだけ効く */
+export type Role = null | "admin" | "manager" | "member" | "viewer" | "requester";
+/** 見ている人ができる種類（K-401 の app.handover_kinds・getTicket の handover_kinds と下見の kinds） */
+export type Kind = "pass" | "offer" | "distribute";
 
 /** モックと同じ字の日付（返事の期限 11/23（月）18:00・決めた時刻 11/20 10:12・取り消し 11/20 11:40・日本時間） */
 export const DUE = "2026-11-23T09:00:00.000Z";
@@ -262,8 +273,11 @@ export const handoverRow = (o: Record<string, unknown> = {}) => ({
 
 export type Handler = (req: Request) => Reply | Promise<Reply>;
 export interface HMock {
-  /** 今の読む口の答え（試験が差し替える。書く口の既定の答えもここを書き換える） */
+  /** 渡しの並び（新しい順・先頭が今の渡し）。getTicket の handover は先頭（無ければ null）、記録の読む口はこの並び。
+   *  試験が差し替える。書く口の既定の答えもここを書き換える */
   list: HView[];
+  /** getTicket の handover_kinds（試験が差し替える） */
+  kinds: Kind[];
   passes: { body: PassBody; key: string | undefined }[];
   answers: { id: string; body: Record<string, unknown>; key: string | undefined }[];
   withdraws: string[];
@@ -271,7 +285,10 @@ export interface HMock {
   /** 人を決める（claim）の中身（K-410） */
   claims: { id: string; body: Record<string, unknown>; key: string | undefined }[];
   previewReads: number;
+  /** 記録の読む口（listTicketHandovers）の回数。詳細を開いただけでは 0 のまま */
   listReads: number;
+  /** getTicket の回数（開き直し・押した後の読み直しを数える） */
+  ticketReads: number;
   /** 書く口の答えを止めておく。返した関数を呼ぶと答える（時間で待たない・2 回押しを見る） */
   hold: () => () => void;
   gate: Promise<void>;
@@ -288,12 +305,15 @@ export interface HMock {
 export interface HOptions {
   /** 見ている人（既定は高本＝担当者） */
   me?: string;
+  /** 見ている人の役。既定は null（会社を作った人）。外枠のナビにだけ効く */
   role?: Role;
+  /** getTicket の handover_kinds。既定は見ている人が担当者なら ["pass"]、ほかは []（DB が決める物なので試験が渡す） */
+  kinds?: Kind[];
   /** 詳細の帯（実行・承認）。既定は作業中で承認も実行も無い */
   band?: Band;
   /** 担当者（既定は高本） */
   assignee?: string | null;
-  /** 読む口の最初の答え */
+  /** 渡しの並びの最初の値（getTicket の handover は先頭） */
   list?: HView[];
   /** 承認待ちの行（既定は前からの QUEUE のまま） */
   queue?: Record<string, unknown>[];
@@ -314,12 +334,16 @@ export async function mockHandovers(
     assignee = id;
   };
   api.on.ticket = () => {
+    h.ticketReads++;
     const base = ticketOf(band) as unknown as { ticket: Record<string, unknown> } & Record<string, unknown>;
     return ok(
       withBand(band, {
         ...base,
         ticket: { ...base.ticket, number: NUMBER, title: TITLE },
         assignee: assignee ? { id: assignee, display_name: NAME[assignee] } : null,
+        // K-405 が getTicket に足す 2 つ（今の渡し・見ている人ができる種類）
+        handover: h.list[0] ?? null,
+        handover_kinds: h.kinds,
       }),
     );
   };
@@ -329,6 +353,7 @@ export async function mockHandovers(
   }
   const h: HMock = {
     list: o.list ?? [],
+    kinds: o.kinds ?? (me === assignee ? ["pass"] : []),
     passes: [],
     answers: [],
     withdraws: [],
@@ -336,6 +361,7 @@ export async function mockHandovers(
     claims: [],
     previewReads: 0,
     listReads: 0,
+    ticketReads: 0,
     gate: Promise.resolve(),
     hold: () => {
       let open = () => {};
@@ -343,7 +369,7 @@ export async function mockHandovers(
       return () => open();
     },
     on: {
-      preview: () => ok(preview()),
+      preview: () => ok(preview({ kinds: h.kinds.length > 0 ? h.kinds : ["pass"] })),
       list: () => ({ status: 200, body: { data: h.list, meta: { limit: 50 } } }),
       pass: (req) => {
         const b = req.postDataJSON() as PassBody;
@@ -425,13 +451,14 @@ export async function mockHandovers(
       h.claims.push({ id: p.split("/").at(-2)!, body: (req.postDataJSON() ?? {}) as Record<string, unknown>, key });
       await h.gate;
       reply = await h.on.claim(req);
-    } else if (/\/me$/.test(p) && (me !== ME || o.role)) {
+    } else if (/\/me$/.test(p)) {
+      // 本物の /me の形（role_id は members.role_id・既定は会社を作った人の null）。土台の "owner" を上書きする
       const n = NAME[me] ?? "高本";
       reply = ok({
         id: me,
         member_id: me,
         display_name: n.split(" ")[0],
-        role_id: o.role ?? "owner",
+        role_id: o.role === undefined ? null : o.role,
         roles: ["member"],
         name: n.split(" ")[0],
       });

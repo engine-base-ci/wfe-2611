@@ -7,6 +7,7 @@
 //   口そのものは K-409・K-410 の口の試験が持つ。
 //   エラーの文は文言の正本 07_qa/test-specs/errors.json から番号で引く（K-401・K-409・K-410 の番号）。
 //   「人を決める」の小窓の 1 行と、配り中の「取り消す」の確かめの字は代表に聞くこと（K-415.md の Q1）の勧めのとおり。
+//   入口（配るの ▾）は getTicket の handover_kinds に distribute があるかで決まる（役の名前で出し分けない・PM の決め 2026-11-20）。帯は getTicket の handover から。
 //   本人の Bridge（127.0.0.1:38617）には届かせない（土台が 404 にする）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { readFileSync } from "node:fs";
@@ -144,8 +145,10 @@ const aiRow = () =>
     primary_action: "approve",
   });
 
-/** マネージャー（佐藤）がほかの人（高本）のチケットを開く */
-const AS_MANAGER: HOptions = { me: SATO, role: "manager", assignee: ME };
+/** マネージャー（佐藤）がほかの人（高本）のチケットを開く（DB の handover_kinds は distribute と offer） */
+const AS_MANAGER: HOptions = { me: SATO, role: "manager", kinds: ["distribute", "offer"], assignee: ME };
+/** 配った後の佐藤（自分が担当者・グループに配り中）。担当者本人なので DB の handover_kinds は pass */
+const AS_DISTRIBUTOR: HOptions = { me: SATO, role: "manager", kinds: ["pass"], assignee: SATO };
 /** グループの人（高本・管理者）が承認待ちを開く */
 const AS_GROUP: HOptions = { queue: [groupRow(), aiRow()] };
 
@@ -240,7 +243,7 @@ async function expectLikeMock(page: Page, id: string, drive: (p: Page) => Promis
 }
 
 // ---------------------------------------------------------------- 配る（マネージャー：佐藤・ほかの人のチケット）
-test("K415-UI-001 マネージャー（佐藤・役 manager）がほかの人のチケットの詳細を開くと担当者 ▾ が出る（開いた時点で下見は 0 回）。押すと下見が 1 回で、小窓「担当者を選ぶ」：配るの 1 行・探す欄「名前・メール・グループで探す」・人 5 人（自分・今の担当者の印・今週の件数）・「グループ「受託開発」に配る」", async ({
+test("K415-UI-001 マネージャー（佐藤・handover_kinds に distribute）がほかの人のチケットの詳細を開くと担当者 ▾ が出る（開いた時点で下見は 0 回）。押すと下見が 1 回で、小窓「担当者を選ぶ」：配るの 1 行・探す欄「名前・メール・グループで探す」・人 5 人（自分・今の担当者の印・今週の件数）・「グループ「受託開発」に配る」", async ({
   page,
 }) => {
   const { h, setAssignee } = await mockHandovers(page, AS_MANAGER);
@@ -400,7 +403,7 @@ test("K415-UI-009 グループへ配る：口に { kind: distribute, to_scope_id
   await expect(b.getByRole("button", { name: "取り消す", exact: true })).toBeVisible();
   await expect(panelAssignee(page)).toContainText("佐藤 花子");
   await expectLikeMock(page, "f8-group-waiting", async (p) => {
-    const m = await mockHandovers(p, { ...AS_MANAGER, assignee: SATO, list: [toGroup()] });
+    const m = await mockHandovers(p, { ...AS_DISTRIBUTOR, list: [toGroup()] });
     onDistribute(m.h, m.setAssignee);
     await gotoDetail(p);
   });
@@ -409,7 +412,7 @@ test("K415-UI-009 グループへ配る：口に { kind: distribute, to_scope_id
 test("K415-UI-010 配り中の帯の「取り消す」→ 確かめの小窓「配るのを取り消しますか？」→「やめる」で口 0 回 → もう一度 →「取り消す」→ 口 POST /ticket_handovers/:id/withdraw 1 回 → 帯が消える（Q1 の勧め）", async ({
   page,
 }) => {
-  const { h, setAssignee } = await mockHandovers(page, { ...AS_MANAGER, assignee: SATO, list: [toGroup()] });
+  const { h, setAssignee } = await mockHandovers(page, { ...AS_DISTRIBUTOR, list: [toGroup()] });
   onDistribute(h, setAssignee);
   await openDetail(page);
   const c = page
@@ -427,7 +430,7 @@ test("K415-UI-010 配り中の帯の「取り消す」→ 確かめの小窓「�
 test("K415-UI-025 手順 S3（取り消す口を呼ぶ）の失敗：配り中の「取り消す」→ 確かめ →「取り消す」で口が 503 E-PAGE-003 → 確かめが閉じ、帯の中の role=alert に errors.json の文・配り中の帯はそのまま", async ({
   page,
 }) => {
-  const { h, setAssignee } = await mockHandovers(page, { ...AS_MANAGER, assignee: SATO, list: [toGroup()] });
+  const { h, setAssignee } = await mockHandovers(page, { ...AS_DISTRIBUTOR, list: [toGroup()] });
   onDistribute(h, setAssignee);
   h.on.withdraw = () => ({ status: 503, body: { error: "unavailable", code: E.down, message: E.down } });
   await openDetail(page);
@@ -504,18 +507,49 @@ test("K415-UI-014 下見の blocked が ai_running（AI が動いている）→
   await expect(d.getByRole("button", { name: new RegExp(`^${T.groupItem}`) })).toHaveAttribute("aria-disabled", "true");
 });
 
-test("K415-UI-015 利用者の状態：マネージャーでも自分が担当のチケット → 小窓の 1 行は「引き継いでもらう」の文で、グループの並びは出ない（配るにならない・D-148.3）", async ({
+test("K415-UI-015 利用者の状態：マネージャーが自分が担当のチケットを開く（下見は kinds pass・グループを管理するので groups あり・K-401 の契約）→ 小窓の 1 行は「引き継いでもらう」の文で、人を押すと引き継いでもらうの小窓（人は配るにならない・D-148.3）。グループの並びは出る", async ({
   page,
 }) => {
-  const { h, setAssignee } = await mockHandovers(page, { me: SATO, role: "manager", assignee: SATO });
-  onDistribute(h, setAssignee, managerPreview({ kinds: ["pass"], groups: [] }));
+  const { h, setAssignee } = await mockHandovers(page, AS_DISTRIBUTOR);
+  onDistribute(h, setAssignee, managerPreview({ kinds: ["pass"], groups: [JD] }));
   await openDetail(page);
   await assigneeBtn(page).click();
   await expect(pick(page).locator(".k-hnd-intro")).toHaveText(T.passIntro);
-  await expect(pick(page).getByRole("list", { name: "グループ" })).toHaveCount(0);
+  await expect(pick(page).getByRole("list", { name: "グループ" })).toContainText(T.groupItem);
+  await pick(page)
+    .getByRole("button", { name: /^鈴木 一郎/ })
+    .click();
+  await expect(page.getByRole("dialog", { name: "引き継いでもらう" })).toBeVisible();
+  await expect(dist(page)).toHaveCount(0);
 });
 
-test("K415-UI-016 下見の kinds に distribute が無い（ほかのグループのマネージャー）→ 相手を選ぶ小窓の上に「このチケットでは、この操作はできません」（E-HND-002）・人もグループも押せない", async ({
+test("K415-UI-027 自分が担当のチケットをグループに配る（K-401 の handover_kinds の p_to_scope の枝・下絵 f8-group-waiting）：マネージャー（佐藤・担当者）が ▾ → 「グループ「受託開発」に配る」→ 小窓「配る」（配るグループ 受託開発）→ 理由 → 口に { kind: distribute, to_scope_id, reason } を 1 回 → 帯「グループ「受託開発」に配り中」", async ({
+  page,
+}) => {
+  const { h, setAssignee } = await mockHandovers(page, AS_DISTRIBUTOR);
+  const seen = onDistribute(h, setAssignee, managerPreview({ kinds: ["pass"], groups: [JD] }));
+  await openDetail(page);
+  await openDistribute(page, "group");
+  await expect(dist(page).locator(".k-hnd-to")).toContainText("受託開発");
+  await dist(page).getByRole("textbox", { name: /^理由/ }).fill(T.reasonG);
+  await dist(page).getByRole("button", { name: "配る", exact: true }).click();
+  await expect(dist(page)).toHaveCount(0);
+  expect(seen.creates).toEqual([{ kind: "distribute", to_scope_id: JD.id, reason: T.reasonG }]);
+  await expect(bandOf(page, T.bandGroup)).toBeVisible();
+});
+
+test("K415-UI-026 入口は役の名前でなく種類で決まる：会社を作った人（高本・/me の role_id null・handover_kinds に distribute）が鈴木担当のチケットを開くと配るの ▾ が出て、押すと配るの 1 行の小窓（D-148.3・統合 K418-STG-02 の前提）", async ({
+  page,
+}) => {
+  const { h, setAssignee } = await mockHandovers(page, { kinds: ["distribute", "offer"], assignee: SUZUKI });
+  onDistribute(h, setAssignee);
+  await openDetail(page);
+  await expect(assigneeBtn(page)).toHaveCount(1);
+  await assigneeBtn(page).click();
+  await expect(pick(page).locator(".k-hnd-intro")).toHaveText(T.managerIntro);
+});
+
+test("K415-UI-016 権限を外された直後（getTicket の handover_kinds には distribute が在ったが、押して読んだ下見の kinds は offer だけ）→ 相手を選ぶ小窓の上に「このチケットでは、この操作はできません」（E-HND-002）・人もグループも押せない", async ({
   page,
 }) => {
   const { h, setAssignee } = await mockHandovers(page, AS_MANAGER);
@@ -530,7 +564,7 @@ test("K415-UI-016 下見の kinds に distribute が無い（ほかのグルー�
 test("K415-UI-017 配られた人（鈴木）の帯「佐藤さんから配られました」・11/20 10:12・理由・ボタンなし。開き直すと帯は出ない（1 回だけ・D-148.35）。f8-distributed と 3 幅で同じ", async ({
   page,
 }) => {
-  await mockHandovers(page, { me: SUZUKI, role: "member", assignee: SUZUKI, list: [toMember()] });
+  await mockHandovers(page, { me: SUZUKI, role: "member", kinds: ["pass"], assignee: SUZUKI, list: [toMember()] });
   await openDetail(page);
   const b = bandOf(page, T.bandDist);
   await expect(b.locator(".k-band-sub")).toHaveText("11/20 10:12");
@@ -539,7 +573,7 @@ test("K415-UI-017 配られた人（鈴木）の帯「佐藤さんから配ら�
   await openDetail(page);
   await expect(bands(page)).toHaveCount(0);
   await expectLikeMock(page, "f8-distributed", async (p) => {
-    await mockHandovers(p, { me: SUZUKI, role: "member", assignee: SUZUKI, list: [toMember()] });
+    await mockHandovers(p, { me: SUZUKI, role: "member", kinds: ["pass"], assignee: SUZUKI, list: [toMember()] });
     await gotoDetail(p);
   });
 });
@@ -665,7 +699,7 @@ test("K415-UI-024 幅 320・375・768・1024・1440：相手を選ぶ小窓（�
     if ((await overflowX(a)) > 0) bad.push(`幅 ${width}・配る小窓`);
     await a.close();
     const b = await browser.newPage();
-    await mockHandovers(b, { ...AS_MANAGER, assignee: SATO, list: [toGroup()], queue: [groupRow(), aiRow()] });
+    await mockHandovers(b, { ...AS_DISTRIBUTOR, list: [toGroup()], queue: [groupRow(), aiRow()] });
     await openDetail(b, width);
     await expect(bandOf(b, T.bandGroup)).toBeVisible();
     if ((await overflowX(b)) > 0) bad.push(`幅 ${width}・配り中の帯`);

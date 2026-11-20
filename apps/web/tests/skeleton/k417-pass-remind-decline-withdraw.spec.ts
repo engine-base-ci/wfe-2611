@@ -131,7 +131,9 @@ test("K417-M2-02 催促：期限切れの帯の「催促する」→ 小さな�
   await expect.poll(() => handoverMails(r.mate.email).length).toBe(mails + 1);
   const again = answered(page, "POST", REMIND_RE);
   await bandOf(page, new RegExp(MSG.overdue)).getByRole("button", { name: "催促する", exact: true }).click();
-  expect((await again).status(), "同じ渡しは 1 日 1 回まで").toBeGreaterThanOrEqual(400);
+  const second = await again;
+  expect(second.status(), "同じ渡しは 1 日 1 回まで（K-406 の 409）").toBe(409);
+  expect(((await second.json()) as { code?: string }).code, "K-406 の番号（今日はもう催促しました）").toBe("E-HND-080");
   await expect(page.getByRole("alert")).toBeVisible();
   expect(await handoverNotesOf(r.mate.memberId, r.t)).toHaveLength(notes + 1);
   expect(handoverMails(r.mate.email)).toHaveLength(mails + 1);
@@ -178,9 +180,7 @@ test("K417-M2-04 別の人にする：断られた帯の「別の人にする」
   const res = answered(page, "POST", /^\/api\/v1\/tickets\/[^/]+\/handovers$/);
   await d.getByRole("button", { name: "引き継いでもらう", exact: true }).click();
   expect((await res).status()).toBe(201);
-  await expect(bandOf(page, new RegExp(MSG.declined)), "別の人に渡したら断られた帯は消える（D-148.34）").toHaveCount(
-    0,
-  );
+  await expect(bandOf(page, new RegExp(MSG.declined)), "別の人に渡したら断られた帯は消える（D-148.34）").toHaveCount(0);
   await openQueue(third.page);
   expect(await acceptInQueue(third.page, r.title)).toBe(200);
   await expect.poll(() => assigneeOf(r.t)).toBe(third.memberId);
