@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { KanameError } from "@kaname/errors";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
+import { TITLE_MAX } from "../../../src/features/F4/create-ticket/input.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
 
 let f: Fixture;
@@ -502,6 +503,9 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
     expect(prop("start_on")).toContain("anyOf");
     expect(prop("start_on")).toContain("format: date");
     expect(prop("title")).toContain("pattern: \\S");
+    // 題名の長さ：契約の maxLength と口の TITLE_MAX が同じ定数（D-150.34・題名は NFKC で整えず生の字で数える・PM の決め 06:40）
+    const titleMax = /\n\s+maxLength: (\d+)/.exec(prop("title"))?.[1];
+    expect(Number(titleMax), "契約の title の maxLength").toBe(TITLE_MAX);
     const from = oa.indexOf("      operationId: createTicket\n");
     expect(from).toBeGreaterThan(0);
     const op = oa.slice(from, oa.indexOf("\n  /", from));

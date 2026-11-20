@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
-import { checkCreate, todayJst } from "../../../src/features/F4/create-ticket/input.js";
+import { checkCreate, TITLE_MAX, todayJst } from "../../../src/features/F4/create-ticket/input.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
 
 let f: Fixture;
@@ -311,10 +311,31 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     await createOk(writer, body({ title: "あ".repeat(200) }));
   });
 
-  it("K60-API-019 入力：題名の前後の空白・全角半角：正規化してから判定（前後の空白だけの題名は空）", async () => {
+  it("K60-API-019 入力：題名は NFKC で整えず前後の空白だけ落とす（長さは生の字で数える・契約の maxLength と口が同じ TITLE_MAX・K-437・D-150.34・PM の決め 2026-11-21 06:40）", async () => {
+    // 前後の空白だけの題名は空：422・欄 title（契約の pattern \S と口）
     expect(fields(await json(await create(writer, body({ title: "　 　" }))))).toContain("title");
+    // 全角の英数は伸ばさずそのまま保存し、前後の空白（半角・全角・タブ）だけ落とす
     const t = await createOk(writer, body({ title: "  ＡＢＣ請求  " }));
-    expect(t["title"]).toBe("ABC請求");
+    expect(t["title"]).toBe("ＡＢＣ請求");
+    const t2 = await createOk(writer, body({ title: "\t　全角の空白とタブ　\t" }));
+    expect(t2["title"]).toBe("全角の空白とタブ");
+    // 「㈱」は NFKC で 3 字（(株)）に伸びるが、伸ばさないので 70 字のまま受ける（伸ばすと 210 字で 422 になってしまう題名）
+    const kabu = "㈱".repeat(70);
+    const t3 = await createOk(writer, body({ title: kabu }));
+    expect(t3["title"]).toBe(kabu);
+    expect(TITLE_MAX).toBe(200);
+    // 長さは打たれた生の字で数える：前後に空白を付けた 200 字は生の字で 201 字なので 422・欄 title（契約の maxLength と同じ数え方）
+    const r = await create(writer, body({ title: ` ${"あ".repeat(200)}` }));
+    expect(r.status).toBe(422);
+    expect(fields(await json(r))).toContain("title");
+    // 前後の空白を落とすだけなら 200 字ちょうどは受ける（落とした後の長さ）
+    expect((await createOk(writer, body({ title: "あ".repeat(200) })))["title"]).toBe("あ".repeat(200));
+    // 試験の外から渡す生の題名（入口が直す前）を使う：checkCreate の 3 つ目の引数。無ければ入口が整えた題名にする
+    const today = "2026-11-07";
+    const base = { ...body(), due_on: today };
+    const viaRaw = checkCreate({ ...base, title: "ABC" }, today, "  ＡＢＣ  ");
+    expect(viaRaw.ok ? viaRaw.value["title"] : null, "直す前の題名を使う").toBe("ＡＢＣ");
+    expect(checkCreate({ ...base, title: "ABC" }, today).ok ? "ok" : "ng", "3 つ目が無ければ入口の題名").toBe("ok");
   });
 
   it("K60-API-020 入力：必須の区画が空（タスクの目的・完了の条件・実施事項）：409（E-VAL-013・欄なし・PM の決め 2026-11-21 02:00）。何が空かは画面が種別の形から欄の下に出す", async () => {
