@@ -32,7 +32,11 @@ beforeAll(async () => {
   OPS = (await admin.query<{ id: string }>("select app.ops_tenant_id()::text as id")).rows[0]!.id;
 }, T);
 afterAll(async () => {
-  if (made.creds.length) await admin.query("delete from credentials where id = any($1::uuid[])", [made.creds]);
+  // 実装の前（引き金が無い）は DB-005 の挿し込みが通って行が残るので、作った台帳の行を指す credentials もまとめて消す
+  await admin.query("delete from credentials where id = any($1::uuid[]) or service_id = any($2::uuid[])", [
+    made.creds,
+    made.services,
+  ]);
   if (made.services.length)
     await admin.query("delete from service_registry where id = any($1::uuid[])", [made.services]);
   await admin.end();
