@@ -69,6 +69,14 @@ async function makeEnds(t: { id: string }, tm: Awaited<ReturnType<typeof team>>,
   await finish(tm.pc, jobId, body(e));
   return jobId;
 }
+/** 本物の「AI に任せる」→ PC が作る段の仕事を取る（まだ返さない＝動いている）。返すのは作る段の仕事の id */
+async function startMake(t: { id: string }, tm: Awaited<ReturnType<typeof team>>): Promise<string> {
+  const r = await req("POST", `/tickets/${t.id}/delegate`, { body: {}, headers: auth(tm.by) });
+  expect(r.status, await r.clone().text()).toBe(201);
+  const jobId = String(((await json(r)).data as Record<string, unknown>)["job_id"]);
+  expect((await take(tm.pc))?.id).toBe(jobId);
+  return jobId;
+}
 /** 承認して実行の仕事を積み、PC が取って、この終わり方で返す（承認の後の実行） */
 async function execEnds(t: Awaited<ReturnType<typeof ticket>>, e: End) {
   const a = await approved(t);
@@ -171,7 +179,7 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect((await runsOf(t1.id, "make"))[0]!.status_id).toBe("cancelled");
   });
 
-  it("K464-DB-006 消されたチケット：チケットが消えているときは知らせを書かず、止まった扱いは成功する", async () => {
+  it("K464-DB-006 消されたチケット：チケットが消えているときは知らせを書かず、止まった扱いは成功する（消す口 K-488 は deleted_at を先に立ててから実行を止めるので、同じ順で書かない）", async () => {
     await ready();
     const tm = await team("AI を動かす人");
     const t = await ticket({ assignee: tm.by, title: "消されるチケット" });
@@ -194,7 +202,11 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect(r.status, await r.clone().text()).toBe(201);
     const jobId = String(((await json(r)).data as Record<string, unknown>)["job_id"]);
     expect((await take(tm.pc))?.id).toBe(jobId);
-    await f.admin.query("update members set suspended_at = now() where id = $1", [stopped.id]);
+    // members_suspended_ck：止めた時刻と止めた人は一緒に入れる（F5 の止めた人の作り方と同じ）
+    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [
+      stopped.id,
+      boss.id,
+    ]);
     await finish(tm.pc, jobId, { state: "stopped", reason: "担当者が止められた後に止まった" });
     expect((await runsOf(t.id, "make"))[0]!.status_id).toBe("stopped");
     expect(await rowsOf(stopped.id)).toEqual([]);
@@ -327,6 +339,61 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
       [boss.id, t.id],
     );
     expect(asks.rowCount).toBe(2);
+  });
+
+  it("K464-DB-016 人を止めた・外したとき（G-14）：AI を動かした人が止められたとき、担当者が別なら担当者に出る。担当者本人が止められたなら出ない（宛先が今のメンバーでない）", async () => {
+    await ready();
+    const pusher = await team("AI を動かす人");
+    const t1 = await ticket({ assignee: boss, title: "押した人が止められるチケット" });
+    await startMake(t1, pusher);
+    // members_suspended_ck：止めた時刻と止めた人は一緒に入れる
+    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [
+      pusher.by.id,
+      boss.id,
+    ]);
+    expect((await runsOf(t1.id, "make"))[0]!.status_id).toBe("stopped");
+    const mine = (await rowsOf(boss.id)).filter((r) => (r["payload"] as { ticket_id: string }).ticket_id === t1.id);
+    expect(mine).toHaveLength(1);
+    const reason = (mine[0]!["payload"] as { reason: unknown }).reason;
+    expect(typeof reason === "string" && reason.length > 0).toBe(true);
+    expect(await rowsOf(pusher.by.id)).toEqual([]);
+    const self = await team("自分で動かす人");
+    const t2 = await ticket({ assignee: self.by, title: "担当者本人が止められるチケット" });
+    await startMake(t2, self);
+    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [
+      self.by.id,
+      boss.id,
+    ]);
+    expect((await runsOf(t2.id, "make"))[0]!.status_id).toBe("stopped");
+    expect(await rowsOf(self.by.id)).toEqual([]);
+  });
+
+  it("K464-DB-017 PC を外したとき：動いている作る段が「PC を外したので止まりました」で止まり、担当者に知らせが 1 つ出る", async () => {
+    await ready();
+    const tm = await team("AI を動かす人");
+    const t = await ticket({ assignee: tm.by, title: "PC を外されるチケット" });
+    await startMake(t, tm);
+    await f.admin.query("select app.device_revoke($1, $2)", [tm.by.id, tm.pc.sid]);
+    expect((await runsOf(t.id, "make"))[0]!.status_id).toBe("stopped");
+    const rows = await rowsOf(tm.by.id);
+    expect(rows).toHaveLength(1);
+    expect((rows[0]!["payload"] as { reason: string }).reason).toBe("PC を外したので止まりました");
+  });
+
+  it("K464-DB-018 PC がつながり直したときの後始末：途中で止まった作る段が止まった扱いになり、担当者に知らせが 1 つ出る。同じ後始末をもう一度呼んでも増えない", async () => {
+    await ready();
+    const tm = await team("AI を動かす人");
+    const t = await ticket({ assignee: tm.by, title: "つながり直しで片付くチケット" });
+    await startMake(t, tm);
+    const sweep = async () =>
+      Number((await f.admin.query<{ n: number }>("select app.bridge_sweep_orphans($1) as n", [tm.pc.sid])).rows[0]!.n);
+    expect(await sweep()).toBeGreaterThanOrEqual(1);
+    expect((await runsOf(t.id, "make"))[0]!.status_id).toBe("stopped");
+    const rows = await rowsOf(tm.by.id);
+    expect(rows).toHaveLength(1);
+    expect((rows[0]!["payload"] as { reason: string }).reason).toContain("Bridge が途中で止まった");
+    await sweep();
+    expect(await rowsOf(tm.by.id)).toHaveLength(1);
   });
 
   it("K464-DB-015 引き金の形：action_runs の status_id を直すときだけ（行ごと）動く・security definer・search_path 固定。止まる所の関数（作る段の終わり・実行の終わり）は作り直していない", async () => {

@@ -271,6 +271,8 @@ describe("K-461 知らせを読む口", () => {
     expect((await pageOf(p, "limit=50")).data).toHaveLength(22);
     expect((await pageOf(p, "limit=3")).data).toHaveLength(3);
     for (const bad of ["limit=0", "limit=51", "limit=abc"]) expect((await listNotices(p, bad)).status, bad).toBe(422);
+    // 入口（op.ts）は既定 50・上限 200 を見るだけ。51 は入口を通るので、口が自分で欄 limit の 422 を返す
+    expect(JSON.stringify(await json(await listNotices(p, "limit=51")))).toContain("limit");
   });
 
   it("K461-API-011 続きの鍵が壊れている：鍵の形でない・中身が合わない鍵は 422（欄 cursor）。500 にしない", async () => {
@@ -295,33 +297,59 @@ describe("K-461 知らせを読む口", () => {
     expect(page.data.map((x) => x.id)).toEqual([known]);
   });
 
-  it("K461-API-013 payload は決めた欄だけ：本文や知らない欄は出ない。文字は 200 字で切る", async () => {
+  it("K461-API-013 payload は決めた欄だけ：本文・url・due_on・知らない欄は出ない。文字は文字の単位で 200 字に切る。stage は key と name だけ。題名の無い ticket.completed は title が null", async () => {
     await ready();
     const p = await member("読む人");
     const t = await ticket({ assignee: p, title: "書き込みのあったチケット" });
-    await notice(p, {
+    const title = "書き込みのあったチケット";
+    const msg = await notice(p, {
       kind: "ticket.message",
-      payload: ticketPayload(t, "書き込みのあったチケット", {
+      payload: ticketPayload(t, title, {
         message_id: "m-1",
+        url: `/tickets/${t.id}`,
+        due_on: "2099-12-31",
         body: "秘密の本文",
         secret: "s3cret",
         note: "メモ",
       }),
+      ageMin: 6,
+    });
+    const stopped = await notice(p, {
+      kind: "ticket.stopped",
+      payload: ticketPayload(t, title, { reason: "あ".repeat(300), job_id: "j-1" }),
+      ageMin: 5,
+    });
+    const emoji = await notice(p, {
+      kind: "ticket.stopped",
+      payload: ticketPayload(t, title, { reason: "😀".repeat(300), job_id: "j-2" }),
+      ageMin: 4,
+    });
+    const staged = await notice(p, {
+      kind: "ticket.stage_changed",
+      payload: ticketPayload(t, title, { message_id: "m-2", stage: { key: "doing", name: "作業中", extra: "余分" } }),
+      ageMin: 3,
+    });
+    const badStage = await notice(p, {
+      kind: "ticket.decision",
+      payload: ticketPayload(t, title, { decision_id: "d-1", action: "add", stage: { key: "doing", name: 5 } }),
       ageMin: 2,
     });
-    await notice(p, {
-      kind: "ticket.stopped",
-      payload: ticketPayload(t, "書き込みのあったチケット", { reason: "あ".repeat(300), job_id: "j-1" }),
+    const completed = await notice(p, {
+      kind: "ticket.completed",
+      payload: { ticket_id: t.id, number: t.number, url: `/tickets/${t.id}` },
       ageMin: 1,
     });
     const page = await pageOf(p);
-    const msg = page.data.find((x) => x.kind === "ticket.message")!;
-    expect(msg.params).toEqual({ message_id: "m-1" });
-    const stopped = page.data.find((x) => x.kind === "ticket.stopped")!;
-    expect(Object.keys(stopped.params).sort()).toEqual(["job_id", "reason"]);
-    expect(String(stopped.params["reason"])).toHaveLength(200);
+    const by = (id: string) => page.data.find((x) => x.id === id)!;
+    expect(by(msg).params).toEqual({ message_id: "m-1" });
+    expect(Object.keys(by(stopped).params).sort()).toEqual(["job_id", "reason"]);
+    expect(String(by(stopped).params["reason"])).toHaveLength(200);
+    expect(by(emoji).params["reason"]).toBe("😀".repeat(200));
+    expect(by(staged).params).toEqual({ message_id: "m-2", stage: { key: "doing", name: "作業中" } });
+    expect(by(badStage).params).toEqual({ decision_id: "d-1", action: "add" });
+    expect(by(completed)).toMatchObject({ title: null, number: t.number, href: `/tickets/${t.id}`, params: {} });
     const text = JSON.stringify(page);
-    for (const leak of ["秘密の本文", "s3cret", "メモ"]) expect(text).not.toContain(leak);
+    for (const leak of ["秘密の本文", "s3cret", "メモ", "余分", "2099-12-31"]) expect(text).not.toContain(leak);
   });
 
   it("K461-API-014 見えないチケットの行は出ない：権限の無いグループ・消したチケット・権限を外された後。担当者になれば見える", async () => {
@@ -375,12 +403,17 @@ describe("K-461 知らせを読む口", () => {
     }
     expect([...seen].sort()).toEqual(["/mfa-setup", "/setup/bridge"]);
     expect(hrefOf("invitation_resend_requested", {})).toBeNull();
+    // 管理者が受け取る知らせは本人の 2 段階認証の設定の道では用が足りない。取り消し系は押せない行
+    expect(hrefOf("security.admin_recovery_requested", { ticket_id: id })).toBeNull();
+    expect(hrefOf("handover.withdrawn", { ticket_id: id })).toBeNull();
+    expect(hrefOf("security.new_device", {})).toBe("/mfa-setup");
     expect(hrefOf("ticket.assigned", { ticket_id: "uuid でない" })).toBeNull();
     expect(hrefOf("ticket.assigned", {})).toBeNull();
   });
 
   it("K461-API-016 種類の表：本線の migration が書く種類は全部ある。段 7・段 9・段 8 の種類も入っている。札は決まった 6 つのどれか", async () => {
-    const { KINDS, KNOWN_KINDS, TICKET_KINDS } = await import("../../../src/features/F7/notifications/kinds.js");
+    const { KINDS, KNOWN_KINDS, TICKET_KINDS, PARAM_KEYS } =
+      await import("../../../src/features/F7/notifications/kinds.js");
     const dir = join(ROOT, "packages", "db", "migrations");
     const written = new Set<string>();
     for (const name of readdirSync(dir).filter((n) => n.endsWith(".sql"))) {
@@ -400,6 +433,7 @@ describe("K-461 知らせを読む口", () => {
       "ticket.stopped",
       "approval.requested",
       "handover.requested",
+      "handover.offered",
       "handover.accepted",
       "handover.declined",
       "handover.withdrawn",
@@ -426,6 +460,28 @@ describe("K-461 知らせを読む口", () => {
     expect(KINDS["approval.requested"]!.tag).toBe("approval");
     expect(KINDS["handover.requested"]!.tag).toBe("handover");
     expect(KINDS["bridge.connected"]!.ticket).toBe(false);
+    expect(KINDS["handover.offered"]).toMatchObject({ tag: "handover", ticket: true });
+    // 取り消し系は消した後も出す（D-148.5）：チケットの見え方を見ず・行き先なし
+    expect(KINDS["handover.withdrawn"]).toMatchObject({ tag: "write", ticket: false, href: null, afterDelete: true });
+    expect(
+      Object.entries(KINDS)
+        .filter(([, r]) => r.afterDelete)
+        .map(([k]) => k),
+    ).toEqual(["handover.withdrawn"]);
+    expect(KINDS["security.admin_recovery_requested"]!.href).toBeNull();
+    expect([...PARAM_KEYS].sort()).toEqual([
+      "action",
+      "approval_id",
+      "decision_id",
+      "device_label",
+      "from_name",
+      "handover_id",
+      "job_id",
+      "message_id",
+      "reason",
+      "reply_due",
+      "stage",
+    ]);
   });
 
   it("K461-API-017 ログインしていない：401 で、一覧を返さない", async () => {
@@ -612,5 +668,43 @@ describe("K-461 知らせを読む口", () => {
       expect(r.status, role).toBe(403);
       expect((await json(r))["data"]).toBeUndefined();
     }
+  });
+
+  it("K461-API-030 取り消し系（handover.withdrawn）はチケットを消した後・見えないグループでも出る。番号だけで、題名とチケットの id と行き先は無い", async () => {
+    await ready();
+    const p = await member("読む人");
+    const other = await member("担当の人");
+    const gone = await ticket({ assignee: other, title: "消したチケット" });
+    const sc = await one<{ id: string }>(
+      "insert into scopes (tenant_id, name, ticket_prefix) values ($1, '見えないグループ 30', 'ZY') returning id",
+      [T.tenantId],
+    );
+    const hidden = await ticket({ assignee: other, scope: sc.id, title: "見えないグループのチケット" });
+    const body = (t: { id: string; number: string }, title: string) =>
+      ticketPayload(t, title, { handover_id: "h-1", from_name: "渡した人", cause: "deleted" });
+    const w1 = await notice(p, { kind: "handover.withdrawn", payload: body(gone, "消したチケット"), ageMin: 4 });
+    const w2 = await notice(p, {
+      kind: "handover.withdrawn",
+      payload: body(hidden, "見えないグループのチケット"),
+      ageMin: 3,
+    });
+    const w3 = await notice(p, {
+      kind: "handover.withdrawn",
+      payload: { number: "EG-9", handover_id: "h-3", from_name: "渡した人" },
+      ageMin: 2,
+    });
+    const a1 = await notice(p, { kind: "ticket.assigned", payload: ticketPayload(gone, "消したチケット"), ageMin: 1 });
+    await f.admin.query("update tickets set deleted_at = now() where id = $1", [gone.id]);
+    const page = await pageOf(p);
+    expect(page.data.map((x) => x.id)).toEqual([w3, w2, w1]);
+    for (const x of page.data) {
+      expect(x).toMatchObject({ kind: "handover.withdrawn", tag: "write", href: null, ticket_id: null, title: null });
+    }
+    expect(page.data.map((x) => x.number)).toEqual(["EG-9", hidden.number, gone.number]);
+    expect(page.data.find((x) => x.id === w1)!.params).toEqual({ handover_id: "h-1", from_name: "渡した人" });
+    expect(page.data.map((x) => x.id)).not.toContain(a1);
+    const text = JSON.stringify(page);
+    for (const leak of ["消したチケット", "見えないグループのチケット", gone.id, hidden.id])
+      expect(text).not.toContain(leak);
   });
 });

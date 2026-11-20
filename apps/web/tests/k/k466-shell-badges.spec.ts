@@ -79,15 +79,23 @@ test("K466-SL-002 ベルの数は 99 を超えたら「99+」：components/k/she
   expect(ts).not.toMatch(/banner\.incidents|maintenance/);
 });
 
-test("K466-LG-001 速さの台帳（scripts/ci/perf_budget.json）の画面の行が締まる：/tickets は 7 以下・/tickets?new=1 は 8 以下・/tickets/:id は 4 以下・/approvals は 2 以下。どの行にも /api/v1/shell が calls と marks に在り、/api/v1/scopes と /api/v1/bridge/devices は無い", () => {
+test("K466-SL-003 小さな知らせの置き場（Toaster）は TicketShell に 1 つだけ：ticket-shell.tsx が Toaster を components/k から読んで Shell を包み、security-screen.tsx は Toaster を自分で包まない（同じ id の置き場が 2 つあると同じ知らせが 2 回出る）", () => {
+  const ts = code(src("features/F4/create-ticket/ticket-shell.tsx"));
+  expect(ts).toMatch(/import\s*\{[^}]*\bToaster\b[^}]*\}\s*from\s*"@\/components\/k"/);
+  expect(ts).toMatch(/<Toaster>[\s\S]*<Shell\b[\s\S]*<\/Shell>[\s\S]*<\/Toaster>/);
+  expect(code(src("features/F1/security/security-screen.tsx"))).not.toMatch(/<Toaster\b/);
+});
+
+test("K466-LG-001 速さの台帳（scripts/ci/perf_budget.json）の画面の行が締まる：/tickets は 7 以下・/tickets?new=1 は 8 以下・/tickets/:id は 6 以下（段 7 の K-392 のやり取り・K-397 の決定の一覧を含む）・/approvals は 2 以下。どの行にも /api/v1/shell が calls と marks に在り、/api/v1/scopes と /api/v1/bridge/devices は無い。/tickets/:id の calls に timeline と decisions が在り、api にその 2 行が在る。api の /api/v1/shell は文 4・取引 1（外枠の 3 文＋保存した条件の 1 文・K-465）", () => {
   const d = JSON.parse(readFileSync(join(ROOT, "scripts/ci/perf_budget.json"), "utf8")) as {
     screens: { path: string; marks: string[]; calls: string[]; max_calls: number; max_stages: number }[];
+    api: { path: string; max_statements: number; max_begins: number }[];
   };
   const by = new Map(d.screens.map((s) => [s.path, s]));
   const want: [string, number][] = [
     ["/tickets", 7],
     ["/tickets?new=1", 8],
-    ["/tickets/:id", 4],
+    ["/tickets/:id", 6],
     ["/approvals", 2],
   ];
   for (const [path, max] of want) {
@@ -100,6 +108,15 @@ test("K466-LG-001 速さの台帳（scripts/ci/perf_budget.json）の画面の�
     expect(s!.calls, path).not.toContain("/api/v1/bridge/devices");
     expect(s!.calls, path).not.toContain("/api/v1/scopes");
   }
+  const detail = by.get("/tickets/:id")!;
+  expect(detail.calls).toContain("/api/v1/tickets/:id/timeline");
+  expect(detail.calls).toContain("/api/v1/tickets/:id/decisions");
+  expect(detail.marks).toContain("GET /api/v1/tickets/:id/decisions");
+  const apis = new Map(d.api.map((a) => [a.path, a]));
+  for (const path of ["/api/v1/tickets/:id/timeline?limit=20", "/api/v1/tickets/:id/decisions", "/api/v1/shell"])
+    expect(apis.get(path), `台帳の api に ${path} が無い`).toBeTruthy();
+  // getShell は 1 取引・文 4（本人と数と帯・グループと件数・未読・保存した条件）。台帳は目標と同じ 4・1（緩めない・締めすぎて K-465 を赤にしない）
+  expect(apis.get("/api/v1/shell")).toMatchObject({ max_statements: 4, max_begins: 1 });
 });
 
 // ---- 外枠の数と印（全部の画面） ----
@@ -157,7 +174,7 @@ test("K466-UI-003 承認待ちの数が 0：/tickets と /tickets/:id で、承�
 });
 
 for (const s of SCREENS) {
-  test(`K466-UI-004 ${s}：グループは getShell の groups 3 行（営業 EG 18・受託開発 JD 42・経理 KR 9）。件数は open_count・札は番号の頭・行はグレーで押せない（絞り込みの画面ができるまで・D-145.18）`, async ({
+  test(`K466-UI-004 ${s}：グループは getShell の groups 3 行（営業 EG 18・受託開発 JD 42・経理 KR 9）。件数は open_count・札は番号の頭・行は、概要がまだ無い間（K-480 の区画が準備中）はグレーで押せない形、概要ができた後（K-480 が区画を本物にしたとき・K-599 の groupHref）は概要へのリンク（D-145.18）`, async ({
     page,
   }) => {
     await openScreen(page, s, BADGES);
@@ -167,11 +184,18 @@ for (const s of SCREENS) {
     await expect(groupRows(page).locator(".k-nav-count")).toHaveText(["18", "42", "9"]);
     for (let i = 0; i < 3; i++) {
       const g = groupRows(page).nth(i);
-      await expect(g).toHaveAttribute("aria-disabled", "true");
-      await expect(g).not.toHaveAttribute("href", /./);
-      const before = page.url();
-      await g.click({ force: true });
-      expect(page.url()).toBe(before);
+      const href = await g.getAttribute("href");
+      if (href === null) {
+        // 概要がまだ無い間：グレーで押せない形（href なし・押しても URL が変わらない）
+        await expect(g).toHaveAttribute("aria-disabled", "true");
+        const before = page.url();
+        await g.click({ force: true });
+        expect(page.url()).toBe(before);
+      } else {
+        // 概要ができた後（K-480）：概要へのリンク（その行のグループ）。押せない印は付かない
+        expect(href).toBe(`/tickets?view=overview&scope=${[SALES, DEV, ACCT][i]}`);
+        await expect(g).not.toHaveAttribute("aria-disabled", "true");
+      }
     }
   });
 }
@@ -208,6 +232,18 @@ test("K466-UI-006 ベルの数：未読 3 は「3」（読み上げ「知らせ�
     await expect(bell(page)).toHaveCount(1);
     await expect(bell(page)).toHaveAttribute("aria-label", label);
     expect((await bell(page).innerText()).trim(), `未読 ${unread}`).toBe(text);
+    if (unread > 0) {
+      // 数の箱から字がはみ出さず、箱が帯の外に出ない（3 字の「99+」でも）
+      const fit = await bell(page)
+        .locator("b")
+        .evaluate((b) => {
+          const r = b.getBoundingClientRect();
+          return { over: b.scrollWidth - b.clientWidth, left: r.left, right: r.right, vw: window.innerWidth };
+        });
+      expect(fit.over, `未読 ${unread}・字が箱からはみ出す`).toBeLessThanOrEqual(0);
+      expect(fit.left, `未読 ${unread}`).toBeGreaterThanOrEqual(0);
+      expect(fit.right, `未読 ${unread}`).toBeLessThanOrEqual(fit.vw);
+    }
   }
 });
 
@@ -279,6 +315,37 @@ test("K466-UI-011 障害の帯：getShell の banner に障害（title）と保�
   await expect(page.getByText("分身の実行が遅れています")).toHaveCount(0);
   await expect(page.getByText("メンテナンス")).toHaveCount(0);
   expect(await overflowX(page)).toBe(0);
+});
+
+test("K466-UI-015 小さな知らせの置き場：一覧・詳細・承認待ちの 3 画面で、置き場（section の aria-label が「知らせ」で始まる）がちょうど 1 つ（0 個で緑にしない・ログインと安全の包みを外したことは K466-SL-003 が読む）", async ({
+  page,
+}) => {
+  const toasters = (p: Page) => p.locator('section[aria-label^="知らせ "]');
+  for (const s of SCREENS) {
+    await openScreen(page, s, BADGES);
+    await expect(toasters(page), s).toHaveCount(1);
+  }
+});
+
+test("K466-UI-016 getShell の答えの任意の鍵 saved_views：配列がある・配列でない・鍵が無い、のどれでも外枠の答え全体は「形が違う」にならず、左のメニューの項目・数・グループ・PC の印は同じに出る。口は 1 回・pageerror 0（読むのは K-479。この葉は通すだけ）", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const views = [{ id: "33333333-0000-4000-8000-000000000001", name: "今週の提案", scope_id: SALES }];
+  for (const [label, o] of [
+    ["配列", { savedViews: views }],
+    ["配列でない", { savedViews: "壊れた答え" }],
+    ["鍵が無い（8 鍵の答え）", {}],
+  ] as const) {
+    const m = await openScreen(page, "list", { ...BADGES, ...o });
+    await expect(leftNav(page).getByRole("link", { name: /^チケット/ }), label).toBeVisible();
+    await expect(groupRows(page), label).toHaveCount(3);
+    await expect(groupRows(page).locator(".k-nav-count"), label).toHaveText(["18", "42", "9"]);
+    await expect(leftNav(page).locator(".k-pc"), label).toHaveText("PC つながっている");
+    expect(count(m, "/api/v1/shell"), label).toBe(1);
+  }
+  expect(errors, errors.join("\n")).toEqual([]);
 });
 
 // ---- 失敗 ----

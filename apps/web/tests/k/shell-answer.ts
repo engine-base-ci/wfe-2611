@@ -5,6 +5,8 @@
 //   形は K-465 の試験（apps/api/test/features/F7/shell.test.ts）に合わせた。形が変わったらここだけを直す：
 //     member { id, name, role_id }・workspace { id, name }・approvals_waiting・notifications_unread・
 //     groups [{ id, name, ticket_prefix, writable, open_count }]・pc { connected, count }・setup_left・banner { incidents, maintenance }
+//   と、契約で任意の鍵 saved_views（保存した検索条件の一覧・K-475 の一覧と同じ 13 鍵の配列。既定では付けない＝8 鍵の答え。K-479 の試験は付けて使う。
+//   渡すと付く。渡さない（`undefined` も同じ）なら JSON に鍵が出ない＝古い 8 鍵の答えを作れる）
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 export const WS = "aaaaaaaa-0000-4000-8000-000000000001";
 export const ME = "11111111-0000-4000-8000-000000000001";
@@ -33,6 +35,8 @@ export interface ShellOpts {
   setupLeft?: number;
   incidents?: { state: string; title: string; started_at: string }[];
   maintenance?: { title: string; from: string; to: string } | null;
+  /** 任意の鍵 saved_views の中身（配列でない値も入れられる＝形の外れた答えを作る）。渡さなければ鍵を付けない */
+  savedViews?: unknown;
 }
 
 /** 試験の既定のグループ（営業 EG・書ける）。前からの試験の「scopes」の答え（SALES・EG）と同じ */
@@ -44,9 +48,9 @@ export const GROUP_SALES: ShellGroup = {
   open_count: 0,
 };
 
-/** getShell の答えの data（鍵は 8 個） */
+/** getShell の答えの data（鍵は 8 個。`savedViews` を渡したときだけ 9 つ目の saved_views が付く） */
 export function shellData(o: ShellOpts = {}) {
-  return {
+  const base = {
     member: {
       id: ME,
       name: o.name === undefined ? "高本" : o.name,
@@ -60,6 +64,7 @@ export function shellData(o: ShellOpts = {}) {
     setup_left: o.setupLeft ?? 0,
     banner: { incidents: o.incidents ?? [], maintenance: o.maintenance ?? null },
   };
+  return "savedViews" in o ? { ...base, saved_views: o.savedViews } : base;
 }
 
 /** 口の答えの形の体（{ data }）。前からの試験の差し替えは `r = shellReply({ … })` と書く */

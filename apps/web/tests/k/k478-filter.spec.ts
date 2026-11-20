@@ -145,6 +145,11 @@ test("K478-UI-005 絞りの札：すべて・自分が担当 11・AI に任せ�
     writes,
   );
   expect(m.listCalls.length).toBe(calls);
+  // 「条件を保存」は K-479 が動かすまで押せない形のボタン（button の役・aria-disabled・Tab で止まらない・title に準備中）
+  const save = bar(page).getByRole("button", { name: "条件を保存", exact: true });
+  await expectInert(page, save, "条件を保存", writes);
+  await expect(save).toHaveAttribute("tabindex", "-1");
+  expect(await save.getAttribute("title")).toContain("準備中");
   await chip(page, "自分が担当").click();
   await expect(chip(page, "自分が担当")).toHaveAttribute("aria-pressed", "true");
   await expect(chip(page, "すべて")).toHaveAttribute("aria-pressed", "false");
@@ -416,6 +421,10 @@ test("K478-UI-017 一覧のかんたん：分類・節目の選びは押せな�
     const it = box(page).locator('[aria-disabled="true"]', { hasText: t }).first();
     await expectInert(page, it, t, writes);
   }
+  // 「検索条件を保存」は K-479 が動かすまで押せない形のボタン
+  const save = box(page).getByRole("button", { name: "検索条件を保存", exact: true });
+  await expectInert(page, save, "検索条件を保存", writes);
+  await expect(save).toHaveAttribute("tabindex", "-1");
   await box(page)
     .getByRole("group", { name: "状態", exact: true })
     .getByRole("button", { name: "完了以外", exact: true })
@@ -523,7 +532,7 @@ test("K478-UI-021 条件を組むの押せない物：「まとまり」を足�
   await expect(builder(page).getByRole("list", { name: "条件", exact: true }).getByRole("listitem")).toHaveCount(1);
 });
 
-test("K478-UI-022 一覧の表示設定：「1 行の高さ」を「詰める」にすると行が低くなり、開き直しても残る。「並べ方」は口の sort に出る。「まとめる」の 4 つと「この見え方をグループの全員の既定にする」は押せない形", async ({
+test("K478-UI-022 一覧の表示設定（箱の名前は前からの「一覧の見え方」・列の group は「表に出す列」）：「1 行の高さ」を「詰める」にすると行が低くなり、開き直しても残る。「並べ方」は口の sort に出る。「まとめる」の 4 つと「この見え方をグループの全員の既定にする」は押せない形。箱は 1 つで「はじめに戻す」も 1 つ", async ({
   page,
 }) => {
   const m = await mockMine(page);
@@ -536,7 +545,10 @@ test("K478-UI-022 一覧の表示設定：「1 行の高さ」を「詰める」
       .evaluate((e) => e.getBoundingClientRect().height);
   const before = await h();
   await settingsBtn(page).click();
-  const dlg = page.getByRole("dialog", { name: "表示設定", exact: true });
+  const dlg = page.getByRole("dialog", { name: "一覧の見え方", exact: true });
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(dlg.getByRole("button", { name: "はじめに戻す", exact: true })).toHaveCount(1);
+  await expect(dlg.getByRole("group", { name: "表に出す列", exact: true }).getByRole("checkbox")).toHaveCount(9);
   await dlg.getByRole("button", { name: "詰める", exact: true }).click();
   await expect(dlg.getByRole("button", { name: "詰める", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(await h()).toBeLessThan(before);
@@ -544,8 +556,10 @@ test("K478-UI-022 一覧の表示設定：「1 行の高さ」を「詰める」
   await expect(rowsOf(page)).toHaveCount(3);
   expect(await h()).toBeLessThan(before);
   await settingsBtn(page).click();
-  await dlg.getByRole("combobox", { name: "並べ方", exact: true }).selectOption({ label: "更新が新しい順" });
-  await expect.poll(() => lastQuery(m)["sort"]).toBe("updated_at");
+  const sel = dlg.getByRole("combobox", { name: "並べ方", exact: true });
+  await expect(sel).toHaveValue("updated_at");
+  await sel.selectOption({ label: "期限の近い順" });
+  await expect.poll(() => lastQuery(m)["sort"]).toBe("due_on");
   for (const t of ["親子", "状態", "担当", "なし"]) {
     const it = dlg
       .getByRole("group", { name: "まとめる", exact: true })
@@ -559,6 +573,78 @@ test("K478-UI-022 一覧の表示設定：「1 行の高さ」を「詰める」
     writes,
     1,
   );
+});
+
+test("K478-UI-026 並びの既定の字：自分に関わるものは「期限の近い順」・一覧（view=all）は「更新が新しい順」で、どちらも既定のときは口に sort を付けない。既定と違う並びを選ぶと sort が付き、既定に戻すと外れる（URL も同じ）", async ({
+  page,
+}) => {
+  const m = await mockMine(page);
+  await open(page, "/tickets");
+  await expect(rowsOf(page)).toHaveCount(3);
+  await expect(sortBtn(page)).toHaveText(/^並び：期限の近い順/);
+  expect(queryOf(m.listCalls[0]!)["sort"]).toBeUndefined();
+  await sortBtn(page).click();
+  await page.getByRole("menuitem", { name: "更新が新しい順", exact: true }).click();
+  await expect.poll(() => lastQuery(m)["sort"]).toBe("updated_at");
+  await sortBtn(page).click();
+  await page.getByRole("menuitem", { name: "期限の近い順", exact: true }).click();
+  await expect(sortBtn(page)).toHaveText(/^並び：期限の近い順/);
+  await expect.poll(() => lastQuery(m)["sort"]).toBeUndefined();
+  await expect(page).not.toHaveURL(/sort=/);
+  const p2 = await page.context().newPage();
+  const m2 = await mockMine(p2);
+  await open(p2, "/tickets?view=all");
+  await expect(rowsOf(p2)).toHaveCount(3);
+  expect(queryOf(m2.listCalls[0]!)["sort"]).toBeUndefined();
+  await settingsBtn(p2).click();
+  const sel = p2.getByRole("dialog", { name: "一覧の見え方", exact: true }).getByRole("combobox", {
+    name: "並べ方",
+    exact: true,
+  });
+  await expect(sel).toHaveValue("updated_at");
+  await sel.selectOption({ label: "期限の近い順" });
+  await expect.poll(() => lastQuery(m2)["sort"]).toBe("due_on");
+  await expect(p2).toHaveURL(/[?&]sort=due_on(&|$)/);
+  await sel.selectOption({ label: "更新が新しい順" });
+  await expect.poll(() => lastQuery(m2)["sort"]).toBeUndefined();
+  await expect(p2).not.toHaveURL(/sort=/);
+});
+
+test("K478-UI-027 URL に絞りの欄が付いて直に開く：かんたんの欄（担当者・種別・状態の完了以外・親子・AI に任せている）は最初の口の問い合わせから付き、操作の部品が同じ値を指す（絞りなしを先に読まない）。stage_id が付いたときは口にそのまま送り、状態の札は押した形にせず、段の口は読まない（「すべて」を押すと外れる）", async ({
+  page,
+}) => {
+  const m = await mockMine(page);
+  await open(page, `/tickets?view=all&assignee_id=${SUZUKI}&kind_id=${KIND_QA}&done=false&parent=none&delegated=true`);
+  await expect(rowsOf(page)).toHaveCount(3);
+  expect(queryOf(m.listCalls[0]!)).toMatchObject({
+    view: "all",
+    assignee_id: SUZUKI,
+    kind_id: KIND_QA,
+    done: "false",
+    parent: "none",
+    delegated: "true",
+  });
+  const b = box(page);
+  await expect(b.getByRole("combobox", { name: "担当者", exact: true })).toHaveValue(SUZUKI);
+  await expect(b.getByRole("combobox", { name: "種別", exact: true })).toHaveValue(KIND_QA);
+  await expect(b.getByRole("combobox", { name: "AI に任せている", exact: true })).toHaveValue("true");
+  await expect(
+    b.getByRole("group", { name: "状態", exact: true }).getByRole("button", { name: "完了以外", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    b.getByRole("group", { name: "親子", exact: true }).getByRole("button", { name: "親だけ", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const p2 = await page.context().newPage();
+  const m2 = await mockMine(p2);
+  await open(p2, `/tickets?view=all&stage_id=${STAGE_DOING}`);
+  await expect(rowsOf(p2)).toHaveCount(3);
+  expect(queryOf(m2.listCalls[0]!)).toMatchObject({ view: "all", stage_id: STAGE_DOING });
+  const states = box(p2).getByRole("group", { name: "状態", exact: true });
+  await expect(states.locator('[aria-pressed="true"]')).toHaveCount(0);
+  expect(m2.reads.stages).toBe(0);
+  await states.getByRole("button", { name: "すべて", exact: true }).click();
+  await expect.poll(() => lastQuery(m2)["stage_id"]).toBeUndefined();
+  expect(m2.reads.stages).toBe(0);
 });
 
 // ---------------------------------------------------------------- 幅・書く口・口の数・モック
@@ -615,9 +701,37 @@ const MINE_PAIRS = [
   pair("chip", '[aria-label="絞りの札"] > button', CTRL),
   pair("filter-bar", '[aria-label="自分に関わるものの絞り込み"]', BOXP),
 ];
-const POP_PAIRS = [pair("pop", ".k-f7-saved-pop", BOXP), pair("pop-group", ".k-f7-saved-group", ["x", "width"])];
+// 設定の箱は 1 つ（本番は前からの箱 `.k-list-columns` に class `k-f7-saved-pop` を足す）。本番の箱には「表に出す列」の group も入るので、
+// group は class の数でなく役の名前で当てる：自分に関わるもの＝モックと同じ 3 つの group の名前／一覧＝箱の直下の role=group（モックの「出す列」・本番の「表に出す列」の 1 つ）
+const MINE_SET_PAIRS = [
+  pair("pop", ".k-f7-saved-pop", BOXP),
+  pair("pop-cards", '[role="group"][aria-label="上の数字（つかんで並べ替え）"]', ["x", "width"]),
+  pair("pop-side", '[role="group"][aria-label="右に出すもの（つかんで並べ替え）"]', ["x", "width"]),
+  pair("pop-include", '[role="group"][aria-label="入れるもの"]', ["x", "width"]),
+];
+const VIEW_SET_PAIRS = [
+  pair("pop", ".k-f7-saved-pop", BOXP),
+  pair("pop-group", '.k-f7-saved-pop > [role="group"]', ["x", "width"]),
+];
+// モックの見本の行は 3 行（担当者が 鈴木・期限が 今週・状態でない 完了。まとまりの行は無い）。本番も同じ 3 行を組んで数をそろえる
 const COND_PAIRS = [pair("cond", ".k-f7-saved-cond", BOXP), pair("cond-row", ".k-f7-saved-cond-row", ["x", "height"])];
 const BASE = "/dev/mock/f7";
+/** モックの見本と同じ 3 行（担当者が 鈴木・期限が 今週・状態でない 完了）を組む（口には飛ばさない） */
+async function addSampleRows(p: Page): Promise<void> {
+  const list = () => builder(p).getByRole("list", { name: "条件", exact: true }).getByRole("listitem");
+  const add = () => builder(p).getByRole("button", { name: "＋ 条件", exact: true }).click();
+  await add();
+  await list().nth(0).getByRole("combobox", { name: "項目", exact: true }).selectOption("担当者");
+  await list().nth(0).getByRole("combobox", { name: "値", exact: true }).selectOption({ label: "鈴木" });
+  await add();
+  await list().nth(1).getByRole("combobox", { name: "項目", exact: true }).selectOption("期限");
+  await list().nth(1).getByRole("combobox", { name: "値", exact: true }).selectOption({ label: "今週" });
+  await add();
+  await list().nth(2).getByRole("combobox", { name: "項目", exact: true }).selectOption("状態");
+  await list().nth(2).getByRole("combobox", { name: "言い方", exact: true }).selectOption("でない");
+  await list().nth(2).getByRole("combobox", { name: "値", exact: true }).selectOption({ label: "完了" });
+  await expect(list()).toHaveCount(3);
+}
 
 for (const w of MATCH_WIDTHS.filter((x) => x !== 768)) {
   test(`K478-UI-025 モックとの突き合わせ 幅 ${w}：f7-mine・f7-tidy-numbers・f7-mine-settings（1440）／f7-mine-mobile（375）／f7-view-settings・f7-filter-advanced（375・1440）の、数の札・絞りの札・絞りの行・設定の箱・条件を組むの値（位置・大きさ・色・角丸。数と字は見本の値なので比べない）が本番と同じ`, async ({
@@ -648,7 +762,7 @@ for (const w of MATCH_WIDTHS.filter((x) => x !== 768)) {
           await expect(card(p, "期限切れ")).toHaveAttribute("aria-pressed", "true");
         }),
       );
-      await run("f7-mine-settings", POP_PAIRS, (p) =>
+      await run("f7-mine-settings", MINE_SET_PAIRS, (p) =>
         mine(p, async () => {
           await settingsBtn(p).click();
           await expect(p.getByRole("dialog", { name: "自分に関わるものの見え方", exact: true })).toBeVisible();
@@ -657,16 +771,17 @@ for (const w of MATCH_WIDTHS.filter((x) => x !== 768)) {
     } else {
       await run("f7-mine-mobile", [pair("phone-chips", ".k-f7-overview-phone-chips", ["x", "width"])], (p) => mine(p));
     }
-    await run("f7-view-settings", POP_PAIRS, (p) =>
+    await run("f7-view-settings", VIEW_SET_PAIRS, (p) =>
       all(p, async () => {
         await settingsBtn(p).click();
-        await expect(p.getByRole("dialog", { name: "表示設定", exact: true })).toBeVisible();
+        await expect(p.getByRole("dialog", { name: "一覧の見え方", exact: true })).toBeVisible();
       }),
     );
     await run("f7-filter-advanced", COND_PAIRS, (p) =>
       all(p, async () => {
         await box(p).getByRole("button", { name: "詳しく", exact: true }).click();
         await expect(builder(p)).toBeVisible();
+        await addSampleRows(p);
       }),
     );
     expect(bad, bad.join("\n")).toEqual([]);

@@ -49,19 +49,22 @@ const LEAVES: Record<string, readonly string[]> = {
 const ALL = Object.values(LEAVES).flat();
 const OWNER = new Map(Object.entries(LEAVES).flatMap(([k, ids]) => ids.map((id) => [id, k] as const)));
 
-/** 状態のファイルから、状態の id と持ち主（id の後ろ 700 字の中で最初の "K-数"。消すの状態は deleted(…) が "K-590" を渡す）を拾う */
-function mockEntries(): { id: string; ticket: string }[] {
-  const out: { id: string; ticket: string }[] = [];
-  for (const f of readdirSync(STATES).filter((n) => n.endsWith(".tsx"))) {
-    const src = readFileSync(join(STATES, f), "utf8");
-    for (const m of src.matchAll(/(?:\bid: |\bentry\(\s*|\bdeleted\(\s*)"(f7-[a-z0-9-]+)"/g)) {
-      const id = m[1]!;
-      const near = src.slice(m.index!, m.index! + 700).match(/"(K-\d+)"/)?.[1];
-      out.push({ id, ticket: id.startsWith("f7-delete-") ? "K-590" : (near ?? "") });
-    }
-  }
-  return out;
+/** 集め場所 mocks.tsx から、状態の id・持ち主（ticket）・leaf を拾う（1 つの状態は id → screen → label → ticket → leaf の順に並ぶ。ラベルに } は入れない）。
+ *  states/*.tsx は 3 つの書き方（辞書の鍵・id:・entry(…)・deleted(…)）が混ざるので持ち主は読まず、中身が在るかの確かめ（statesBodyKeys）にだけ使う */
+function mockEntries(): { id: string; ticket: string; leaf: string }[] {
+  const src = readFileSync(join(WEB, "app/(dev)/dev/mock/f7/mocks.tsx"), "utf8");
+  return [...src.matchAll(/\bid: "(f7-[a-z0-9-]+)",[^}]*?\bticket: "(K-\d+)",\s*leaf: "(K-\d+)"/g)].map((m) => ({
+    id: m[1]!,
+    ticket: m[2]!,
+    leaf: m[3]!,
+  }));
 }
+/** states/*.tsx の全部をつないだ字（状態の中身が在るかを、id の字が文字列として在るかで確かめる） */
+const statesText = () =>
+  readdirSync(STATES)
+    .filter((n) => n.endsWith(".tsx"))
+    .map((n) => readFileSync(join(STATES, n), "utf8"))
+    .join("\n");
 const walk = (dir: string, ext: string[]): string[] =>
   readdirSync(dir).flatMap((n) => {
     const p = join(dir, n);
@@ -96,9 +99,12 @@ test("K460-MK-001 モックの状態は 42 個で、画面の葉 11 本（K-466 
 
 test("K460-MK-002 各状態の持ち主は画面の葉（口の葉・試験の葉を指さない）・leaf の欄と ticket の欄が同じ字・screen は shell か tickets", () => {
   const bad = mockEntries()
-    .filter((e) => OWNER.get(e.id) !== e.ticket)
-    .map((e) => `${e.id}：${e.ticket || "持ち主なし"}（正は ${OWNER.get(e.id) ?? "無い"}）`);
+    .filter((e) => OWNER.get(e.id) !== e.ticket || e.leaf !== e.ticket)
+    .map((e) => `${e.id}：ticket ${e.ticket || "持ち主なし"}・leaf ${e.leaf}（正は ${OWNER.get(e.id) ?? "無い"}）`);
   expect(bad, bad.join("\n")).toEqual([]);
+  const text = statesText();
+  const missing = ALL.filter((id) => !text.includes(`"${id}"`));
+  expect(missing, `states/ に中身が無い状態：${missing.join("・")}`).toEqual([]);
   const types = readFileSync(join(WEB, "app/(dev)/dev/mock/f7/types.ts"), "utf8");
   expect(types).toMatch(/screen: "shell" \| "tickets"/);
   expect(types).toMatch(/\bticket: string/);
@@ -134,6 +140,70 @@ test("K460-MK-005 ガントの数の値（行の高さ・目盛りの高さ・�
   expect(src).toMatch(/--k-c-gantt-(row|scale|cell)/);
 });
 
+test("K460-MK-006 下絵の探す結果の会話の行は押せる形：states/notice.tsx の kind が conversation の行に href（/ai/chat?c=…）がある（K-471 が押せる行を本番にする・D-145.9 の「行き先が在れば押せる」）", () => {
+  const src = readFileSync(join(STATES, "notice.tsx"), "utf8");
+  const at = src.indexOf('kind: "conversation",\n    hits:');
+  expect(at, "会話の組が無い").toBeGreaterThan(-1);
+  expect(src.slice(at, at + 500)).toMatch(/href: "\/ai\/chat\?c=/);
+});
+
+test("K460-TL-001 中間・またぐ試験の道具 tests/_lib/f7-flow.ts の形：決めた 29 の名前を書き出し、口を page.route で作り物にせず、固定の待ち（waitForTimeout）を使わず、前からの道具（./api・./newcomer・./prep）だけを読む。これを読む段 8 の中間の試験（skeleton の K-591〜K-595・K-597・K-598）がどれも同じ道具を import する", () => {
+  const file = join(WEB, "tests/_lib/f7-flow.ts");
+  expect(existsSync(file), "f7-flow.ts が無い").toBe(true);
+  const raw = readFileSync(file, "utf8");
+  const src = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const names = [...src.matchAll(/^export\s+(?:async\s+)?(?:function|const|interface)\s+([A-Za-z_]\w*)/gm)].map(
+    (m) => m[1]!,
+  );
+  const want = [
+    "Mate",
+    "mateOf",
+    "answered",
+    "NOTICE_RE",
+    "READ_ALL_RE",
+    "SEARCH_RE",
+    "TICKET_RE",
+    "RESTORE_RE",
+    "SAVED_RE",
+    "ticketFacts",
+    "scopeOf",
+    "noteRow",
+    "dropPcNotice",
+    "notesOf",
+    "ticketRow",
+    "setDueDays",
+    "completeByDb",
+    "jst",
+    "ticketFor",
+    "openTicket",
+    "bell",
+    "bellCount",
+    "noticeBox",
+    "openBell",
+    "noticeRow",
+    "approvalsBadge",
+    "searchFor",
+    "deleteOnScreen",
+    "handoversOf",
+  ];
+  expect(want.length).toBe(29);
+  expect([...names].sort()).toEqual([...want].sort());
+  expect(src, "口を網の手前で作り物にしている").not.toMatch(/\.route\(/);
+  expect(src, "固定の待ち").not.toMatch(/waitForTimeout\(/);
+  const imports = [...src.matchAll(/from "([^"]+)"/g)].map((m) => m[1]!).sort();
+  expect(imports).toEqual(["./api", "./newcomer", "./prep", "@playwright/test"]);
+  const SKELETON = join(WEB, "tests/skeleton");
+  const readers = ["k591", "k592", "k593", "k594", "k595", "k597", "k598"].map((k) =>
+    readdirSync(SKELETON).find((n) => n.startsWith(`${k}-`) && n.endsWith(".spec.ts")),
+  );
+  expect(
+    readers.filter((r) => !r),
+    "中間の試験が無い葉がある",
+  ).toEqual([]);
+  const notReading = readers.filter((r) => !/_lib\/f7-flow/.test(readFileSync(join(SKELETON, r!), "utf8")));
+  expect(notReading, `f7-flow を読まない中間の試験：${notReading.join("・")}`).toEqual([]);
+});
+
 // ---- 正本の値 ----
 
 /** 下絵が借りていた値を、そのままの値で正本の名前にしたもの（名前 → 欄 → 値）。11_tickets/K-460.md の「足す値」の表 */
@@ -144,6 +214,7 @@ const ADDED: Record<string, Record<string, string>> = {
   "more-menu-min": { width: "220px" },
   "calendar-day": { height: "112px" },
   "calendar-day-compact": { height: "56px" },
+  "calendar-tray": { width: "384px" },
   "f7-dot": { width: "6px", height: "6px" },
   "gantt-body": { height: "624px" },
   "gantt-row": { height: "36px" },
@@ -170,7 +241,7 @@ const TONES = [
   "sage",
 ];
 
-test("K460-DS-001 正本（DESIGN-kaname.md の components）と生成物（k-tokens.css）に、足す値 13 の部品・14 の欄が入っている（値は下絵が借りていた値のまま）", () => {
+test("K460-DS-001 正本（DESIGN-kaname.md の components）と生成物（k-tokens.css）に、足す値 14 の部品・17 の欄が入っている（値は下絵が借りていた値のまま）", () => {
   const design = readFileSync(DESIGN, "utf8");
   const tokens = readFileSync(TOKENS, "utf8");
   const bad: string[] = [];
@@ -189,11 +260,12 @@ test("K460-DS-001 正本（DESIGN-kaname.md の components）と生成物（k-to
       if (!tokens.includes(css)) bad.push(`k-tokens.css に ${css} が無い`);
     }
   }
-  expect(count).toBe(14);
+  expect(Object.keys(ADDED).length).toBe(14);
+  expect(count).toBe(17);
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
-test("K460-DS-002 下絵が借りていた値の置き換えを CSS に反映した：notice.css・search.css・calendar.css・gantt.css・delete.css が新しい名前を読み、前の借り物（--k-c-dialog-form-width・--k-c-dialog-connect-width・--k-c-detail-avatar-*・--k-c-pc-menu-min-width・--k-s-xl を掛ける式）が無い", () => {
+test("K460-DS-002 下絵が借りていた値の置き換えを CSS に反映した：notice.css・search.css・calendar.css・gantt.css・delete.css が新しい名前を読み、前の借り物（--k-c-dialog-form-width・--k-c-dialog-connect-width・--k-c-detail-avatar-*・--k-c-pc-menu-min-width・--k-s-xl を掛ける式・due.css の 1px の影）が無く、F7 の CSS に 100vw・100dvh が無い", () => {
   const css = (a: string, f: string) => readFileSync(join(F7, a, f), "utf8");
   const notice = css("notice", "notice.css");
   expect(notice).toContain("var(--k-c-notice-panel-width)");
@@ -207,10 +279,17 @@ test("K460-DS-002 下絵が借りていた値の置き換えを CSS に反映し
   expect(cal).toContain("var(--k-c-calendar-day-height)");
   expect(cal).toContain("var(--k-c-calendar-day-compact-height)");
   expect(cal).toContain("var(--k-c-f7-dot-width)");
+  expect(cal).toContain("var(--k-c-calendar-tray-width)");
   expect(cal).not.toMatch(/calc\(var\(--k-s-xl\)|--k-s-xs\) \* 1\.5/);
   const gantt = css("gantt", "gantt.css");
   expect(gantt).toContain("var(--k-c-gantt-body-height)");
   expect(gantt).not.toMatch(/--k-s-xl\) \* 13/);
+  expect(css("due", "due.css")).not.toMatch(/inset 0 0 0 1px/);
+  // 画面の幅・高さの生の式（100vw・100dvh）は D8 が赤にする。許す例外は足さない（控え帳）ので、親の大きさ（%）に替える
+  const raw = walk(F7, [".css"]).filter((f) =>
+    /\b100(vw|dvh|vh)\b/.test(readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "")),
+  );
+  expect(raw, `100vw・100dvh が残る：${raw.join("・")}`).toEqual([]);
   expect(css("delete", "delete.css")).toContain("var(--k-c-more-menu-min-width)");
   expect(css("delete", "delete.css")).not.toContain("pc-menu-min");
 });
@@ -238,15 +317,18 @@ test("K460-DS-004 正本の値の検査（design_gate の D1〜D8）に FAIL が
     "--css",
     "apps/web/styles/k-tokens.css",
   ];
-  expect(runPy([...base, "--part", "--scales", "--usage", "apps/web", "apps/bridge/src"])).not.toMatch(/\bFAIL\b/);
-  expect(runPy([...base, "--part", "--no-components", "--raw-lengths"])).not.toMatch(/\bFAIL\b/);
+  expect(runPy([...base, "--part", "--scales", "--usage", "apps/web", "apps/bridge/src"])).not.toMatch(
+    /\bFAIL\b|不合格/,
+  );
+  // 台帳との比べ方を指定しないと design_gate は「D8 比べ方の指定が無い」で終わる（k261 の RL-010）。手元・容れ物とも --no-base
+  expect(runPy([...base, "--part", "--no-components", "--raw-lengths", "--no-base"])).not.toMatch(/\bFAIL\b|不合格/);
   const gate = JSON.parse(readFileSync(GATE, "utf8")) as { component_exempt?: { part: string; reason: string }[] };
   for (const r of gate.component_exempt ?? []) expect(r.reason.trim().length, r.part).toBeGreaterThan(0);
 });
 
 // ---- カレンダー・知らせのボタン（決定ログの §151 は K-601 の試験が見る） ----
 
-test("K460-CAL-001 カレンダーの部品：外の部品（FullCalendar・schedule-x・react-big-calendar）は入れない。決めを 07_functional/段8-F7/カレンダーの部品.md に書き（理由 3 つ以上・K-481 に残す決め）、selected-stack.json の calendar が「未定」のままでない", () => {
+test("K460-CAL-001 カレンダーの部品：外の部品（FullCalendar・schedule-x・react-big-calendar）は入れない。決めを 07_functional/段8-F7/カレンダーの部品.md に書き（理由 3 つ以上・K-481 に残す決め）、selected-stack.json の calendar・timeline が「未定」のままでない（timeline は svar-gantt）", () => {
   const pkg = readFileSync(join(WEB, "package.json"), "utf8");
   expect(pkg).not.toMatch(/fullcalendar|schedule-x|react-big-calendar/i);
   const doc = join(DOC, "カレンダーの部品.md");
@@ -256,24 +338,37 @@ test("K460-CAL-001 カレンダーの部品：外の部品（FullCalendar・sche
   expect((md.match(/^\s*[-・]\s*理由/gm) ?? []).length).toBeGreaterThanOrEqual(3);
   expect(md).toContain("K-481");
   const stack = JSON.parse(readFileSync(join(ROOT, "02_tech_stack/selected-stack.json"), "utf8")) as {
-    stack: { frontend: { task_views: { calendar: string } } };
+    stack: { frontend: { task_views: { calendar: string; timeline: string } } };
   };
   const cal = stack.stack.frontend.task_views.calendar;
   expect(cal).not.toContain("未定");
   expect(cal).toContain("features/F7/calendar");
+  const timeline = stack.stack.frontend.task_views.timeline;
+  expect(timeline, "timeline が「未定」のまま（ガントは svar-gantt・D-079）").not.toContain("未定");
+  expect(timeline).toContain("svar-gantt");
+  expect(pkg).toContain("@svar-ui/react-gantt");
 });
 
-test("K460-NT-001 知らせに押せるボタン：useNotify は action（{ label, onClick }）を受ける。UndoToast は sonner を直に読まず useNotify を使う。k.css に .k-toast-action があり正本のトークンだけを読む", () => {
+test("K460-NT-001 知らせに押せるボタン：components/k/notice.tsx は notify（action・duration を受け、知らせの鍵を返す）と dismissNotify(鍵) を書き出し、useNotify は notify を返す。UndoToast は sonner を直に読まず notify・dismissNotify だけを使う。k.css に .k-toast-action があり正本のトークンだけを読む", () => {
   const notice = readFileSync(join(WEB, "components/k/notice.tsx"), "utf8");
   expect(notice).toMatch(/action\?:\s*\{\s*label:\s*string;\s*onClick:/);
+  expect(notice).toMatch(/duration\?:\s*number/);
   expect(notice).toMatch(/actionButton:\s*"k-toast-action"/);
+  expect(notice, "スマホで下のタブに重なる").toMatch(/mobileOffset=\{\{\s*bottom:[^}]*--k-c-shell-tabs-height/);
+  expect(notice).toMatch(/export function notify\(/);
+  expect(notice).toMatch(/export function dismissNotify\(/);
+  expect(notice).toMatch(/export function useNotify\(\)[\s\S]{0,80}return notify/);
   const undo = readFileSync(join(F7, "delete/undo-toast.tsx"), "utf8");
   expect(undo).not.toMatch(/from "sonner"/);
-  expect(undo).toMatch(/useNotify/);
+  expect(undo).not.toMatch(/TOASTER_ID/);
+  expect(undo).toMatch(/from "@\/components\/k"/);
+  expect(undo).toMatch(/\bnotify\(/);
+  expect(undo).toMatch(/\bdismissNotify\(/);
   const css = readFileSync(join(WEB, "components/k/k.css"), "utf8");
   const rule = /\.k-toast-action\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
   expect(rule.length, ".k-toast-action の規則が無い").toBeGreaterThan(0);
   expect(rule).not.toMatch(/#[0-9a-fA-F]{3,6}\b|\b\d+px\b/);
+  expect(readFileSync(join(F7, "delete/delete.css"), "utf8")).not.toContain("k-f7-undo-btn");
 });
 
 // ---- モックの置き場（実 Chrome） ----
@@ -290,35 +385,83 @@ test("K460-UI-001 索引 /dev/mock/f7 に 42 のリンク（/dev/mock/f7/<状態
   expect([...hrefs].sort()).toEqual(ALL.map((id) => `/dev/mock/f7/${id}`).sort());
 });
 
-for (const width of [375, 768, 1440] as const) {
-  test(`K460-UI-00${width === 375 ? 2 : width === 768 ? 3 : 4} 幅 ${width}：42 の状態が 200 で開き、「この状態はありません」が無く、横のはみ出し 0`, async ({
-    page,
-  }) => {
-    test.setTimeout(240_000);
-    await guard(page);
-    const bad: string[] = [];
-    for (const id of ALL) {
-      await openState(page, id, width);
-      await expect(page.getByText("この状態はありません")).toHaveCount(0);
-      const over = await overflowX(page);
-      if (over > 0) bad.push(`${id}：横に ${over}px はみ出す`);
-    }
-    expect(bad, bad.join("\n")).toEqual([]);
-  });
+/** 42 の状態を前半 21・後半 21 に分けて開く（1 つの試験に 42 を詰めると、台が混んだときに上限の 240 秒に足りなくなる） */
+const FIRST = ALL.slice(0, 21);
+const SECOND = ALL.slice(21);
+
+/** ids の状態を幅 width で開き、「この状態はありません」と横のはみ出しを数える */
+async function statesAt(page: Page, ids: readonly string[], width: number) {
+  await guard(page);
+  const bad: string[] = [];
+  for (const id of ids) {
+    await openState(page, id, width);
+    await expect(page.getByText("この状態はありません")).toHaveCount(0);
+    const over = await overflowX(page);
+    if (over > 0) bad.push(`${id}：横に ${over}px はみ出す`);
+  }
+  expect(bad, bad.join("\n")).toEqual([]);
 }
 
-test("K460-UI-005 描き直し：42 の状態で pageerror と hydration の知らせが 0", async ({ page }) => {
+test("K460-UI-002 幅 375（前半 21 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
+  page,
+}) => {
   test.setTimeout(240_000);
+  await statesAt(page, FIRST, 375);
+});
+test("K460-UI-009 幅 375（後半 21 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await statesAt(page, SECOND, 375);
+});
+test("K460-UI-003 幅 768（前半 21 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await statesAt(page, FIRST, 768);
+});
+test("K460-UI-010 幅 768（後半 21 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await statesAt(page, SECOND, 768);
+});
+test("K460-UI-004 幅 1440（前半 21 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await statesAt(page, FIRST, 1440);
+});
+test("K460-UI-011 幅 1440（後半 21 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await statesAt(page, SECOND, 1440);
+});
+
+/** ids の状態を開き直して、pageerror と hydration の知らせを集める。描き終わりは「ブラウザの手が空く」まで待つ（networkidle は 1 状態ごとに遅い） */
+async function errorsOf(page: Page, ids: readonly string[]) {
   await guard(page);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
     if (m.type() === "error" && /hydrat/i.test(m.text())) errors.push(m.text());
   });
-  for (const id of ALL) {
+  for (const id of ids) {
     await openState(page, id, 1440);
-    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => new Promise<void>((done) => window.requestIdleCallback(() => done(), { timeout: 2000 })));
   }
+  return errors;
+}
+
+test("K460-UI-005 描き直し（前半 21 の状態）：pageerror と hydration の知らせが 0", async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = await errorsOf(page, FIRST);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+test("K460-UI-012 描き直し（後半 21 の状態）：pageerror と hydration の知らせが 0", async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = await errorsOf(page, SECOND);
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
@@ -327,7 +470,8 @@ test("K460-UI-006 知らせの「元に戻す」：f7-delete-undo に、知ら�
 }) => {
   await guard(page);
   await openState(page, "f7-delete-undo", 1440);
-  const region = page.getByRole("region", { name: "知らせ" });
+  // 置き場の読み上げの名前は「知らせ alt+T」（sonner が操作のキーを足す）。名前の一部で探すと通知の箱と取り違えるので、頭の字で選ぶ
+  const region = page.locator('section[aria-label^="知らせ "]');
   const btn = region.getByRole("button", { name: "元に戻す", exact: true });
   await expect(btn).toBeVisible();
   const box = (await btn.boundingBox())!;

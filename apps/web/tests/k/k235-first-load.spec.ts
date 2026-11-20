@@ -115,7 +115,7 @@ test("K235-UI-002 作る画面（/tickets?new=1）：答えの前に種別・人
   expect(dups([...l.before, ...l.after])).toEqual([]);
 });
 
-test("K235-UI-003 詳細（/tickets/:id）：答えの前に詳細と実行の一覧と /me が出る・答えの後に出た口 0・同じ口 2 回 0・口は 4 本以下（K-466：外枠の口が 4 本から getShell 1 本になった）", async ({
+test("K235-UI-003 詳細（/tickets/:id）：答えの前に詳細と実行の一覧とやり取りの最初の 20 件（K-392）と決定の一覧（K-397）と /me と外枠の口（getShell）が出る・答えの後に出た口 0・同じ口 2 回 0・口は 6 本以下（K-466：外枠の口が 4 本から getShell 1 本になった。K-466 は K-392・K-397 の後に入る）", async ({
   page,
 }) => {
   const l = await firstLoad(
@@ -124,6 +124,8 @@ test("K235-UI-003 詳細（/tickets/:id）：答えの前に詳細と実行の�
     [
       `GET /api/v1/tickets/${TICKET}`,
       `GET /api/v1/tickets/${TICKET}/runs`,
+      `GET /api/v1/tickets/${TICKET}/timeline`, // K-392：タブの読んでいない数を出すため、詳細の答えを待たずに同時に読む
+      `GET /api/v1/tickets/${TICKET}/decisions`, // K-397：決定の一覧も詳細と同時に読む
       "GET /api/auth-ext/me",
       "GET /api/v1/shell",
     ],
@@ -132,7 +134,8 @@ test("K235-UI-003 詳細（/tickets/:id）：答えの前に詳細と実行の�
   const all = [...l.before, ...l.after];
   expect(l.after).toEqual([]);
   expect(dups(all)).toEqual([]);
-  expect(all.length, all.join("\n")).toBeLessThanOrEqual(4);
+  // 6 ＝ getShell・/me・詳細・実行の一覧・やり取り（K-392）・決定の一覧（K-397）。段 7 が足す 2 本を含めた数（台帳 perf_budget.json の /tickets/:id も 6）
+  expect(all.length, all.join("\n")).toBeLessThanOrEqual(6);
 });
 
 test("K235-UI-004 承認待ち（/approvals）：答えの前に承認待ちと getShell が出る・答えの後に出た口 0・同じ口 2 回 0・口は 2 本以下（getShell と承認待ち。K-466：自分の口と外枠の 3 つの口が getShell 1 本になった）", async ({

@@ -15,6 +15,7 @@ import {
   approvalsBadge,
   bell,
   bellCount,
+  dropPcNotice,
   noteRow,
   noticeBox,
   noticeRow,
@@ -57,22 +58,34 @@ const SECTIONS = {
   todo: "- 見積を作る\n- 先方に送る",
 } as const;
 
-interface Ready {
+/** 登録した人・チケット 1 枚（PC を使わない筋 M1-04・05 はこれだけ。CI の台が登録 1 回ぶん軽い） */
+interface Signed {
   me: Newcomer;
-  pc: TestPc;
-  w: PcWork;
   t: string;
   title: string;
   session: string;
 }
-/** 登録した人・つないだ PC・チケット 1 枚（K-64 の m3 と同じ形） */
+async function ticketReady(page: Page, me: Newcomer, tag: string): Promise<Signed> {
+  const title = `見積を送る 段8M1 ${tag}`;
+  const t = await ticketOf(page, me, title, SECTIONS);
+  return { me, t, title, session: randomUUID() };
+}
+async function signedUp(page: Page, tag: string): Promise<Signed> {
+  return ticketReady(page, await newcomer(page, box, tag), tag);
+}
+interface Ready extends Signed {
+  pc: TestPc;
+  w: PcWork;
+}
+/** 登録した人・つないだ PC・チケット 1 枚（K-64 の m3 と同じ形）。PC をつなぐと本線の app.bridge_code_claim（0089）が bridge.connected の知らせ
+ *  （未読・設定の札・鈴にも数にも出る）を書くので、準備で消して、始めの受け箱を空にする（鈴の数・行の数は試験が起こした知らせだけで数える） */
 async function ready(page: Page, tag: string): Promise<Ready> {
   const me = await newcomer(page, box, tag);
   const pc = await pairedPc(page, me.token, `中間 M1 の MacBook (${tag})`);
   pcs.push(pc);
-  const title = `見積を送る 段8M1 ${tag}`;
-  const t = await ticketOf(page, me, title, SECTIONS);
-  return { me, pc, w: workOf(pc), t, title, session: randomUUID() };
+  await dropPcNotice(me.memberId);
+  expect(await notesOf(me.memberId), "始めの受け箱は空（PC をつないだ知らせは消してある）").toHaveLength(0);
+  return { ...(await ticketReady(page, me, tag)), pc, w: workOf(pc) };
 }
 const aiBand = (page: Page) => page.getByRole("region", { name: "AI に任せる" });
 const execBand = (page: Page) => page.getByRole("region", { name: "承認と実行" });
@@ -101,7 +114,7 @@ test("K591-M1-01 承認待ちになる → 鈴に出る → 押す → 詳細 �
   const { number } = await ticketFacts(r.t);
   expect(
     (await notesOf(r.me.memberId)).filter((n) => n.kind === "approval.requested"),
-    "承認待ちになる前は知らせが無い",
+    "承認待ちになる前は知らせが無い（始めの受け箱は空）",
   ).toHaveLength(0);
   await delegateToApproval(page, r);
   // 書く側（K-463）：承認する人（担当者の本人）に受け箱の行が 1 つ・未読
@@ -206,7 +219,7 @@ test("K591-M1-03 すべて既読にする：承認待ちの知らせ 1 つとほ
 test("K591-M1-04 ほかの人の知らせは見えない：同じ会社の 2 人目宛ての知らせ（チケットの題名入り）は、1 人目の鈴にも数にも出ない", async ({
   page,
 }) => {
-  const r = await ready(page, "他人");
+  const r = await signedUp(page, "他人");
   const mate = await teammate(r.me, "同僚の佐藤");
   const secretTitle = `同僚だけの題名 ${randomUUID().slice(0, 8)}`;
   const other = await ticketOf(page, r.me, secretTitle, SECTIONS);
@@ -232,7 +245,7 @@ test("K591-M1-04 ほかの人の知らせは見えない：同じ会社の 2 人
 test("K591-M1-05 運営のお知らせの読む側（E6）：行き先の無い行は押すと既読になるだけで画面は動かず、知らない種類の行は鈴にも数にも出ない", async ({
   page,
 }) => {
-  const r = await ready(page, "運営");
+  const r = await signedUp(page, "運営");
   const noDest = await noteRow(r.me.memberId, "invitation_resend_requested"); // 開く画面がまだ無い種類（運営のお知らせの代わり）
   await noteRow(r.me.memberId, "ops.announcement"); // 表に無い種類（F12 が足すまで読み飛ばす）
   await page.goto("/tickets");

@@ -4,7 +4,7 @@
 //
 // 試験が決める口の形（契約は 05_flow/screen_api.py の RESPONSES と 05_flow/screen_api.d/K-465.py で直す）:
 //   getShell  GET /api/v1/shell（会社の人・120 回／分／人。取引先の人・運営は 403）
-//     200 { data: Shell }・Cache-Control: private, no-store。Shell の鍵はちょうど 8 個：
+//     200 { data: Shell }・Cache-Control: private, no-store。Shell の鍵はちょうど 9 個（8 個＋任意の saved_views）：
 //       member               { id, name, role_id }  … 自分（今の me の口の分）
 //       workspace            { id, name }  … 今の会社（名前は前後の空白を取る）
 //       approvals_waiting    整数  … app.approval_queue_count() の答えそのまま（段 9 が渡しを足して直しても同じ関数を使い続ける）
@@ -14,7 +14,9 @@
 //       pc                   { connected, count }  … 自分の PC（アカウント全体）：つながっている物があるか・外していない台数
 //       setup_left           整数  … はじめにやることの残り（使えない物・飛ばした物・済みの物・箱を閉じた後は数えない）
 //       banner               { incidents, maintenance }  … app.public_service_status() の答えそのまま
-//   1 つの取引・文は 3 つ（本人と数と帯・グループと件数・未読の数）。どれかが失敗したら全体が 503 E-PAGE-003（部分の答えは返さない）
+//       saved_views          SavedView[]  … 保存した検索条件（K-475 の一覧と同じ文・同じ 13 個の鍵・名前の順・500 行まで）。契約では任意の鍵
+//                             （外枠の答えに載せるのは、左のメニューの並びを口を増やさず出すため・K-479）。口は毎回この鍵を付ける
+//   1 つの取引・文は 4 つ（本人と数と帯・グループと件数・未読の数・保存した条件）。どれかが失敗したら全体が 503 E-PAGE-003（部分の答えは返さない）
 import { describe, expect, it } from "vitest";
 import {
   auth,
@@ -47,8 +49,25 @@ const KEYS = [
   "member",
   "notifications_unread",
   "pc",
+  "saved_views",
   "setup_left",
   "workspace",
+];
+/** 保存した条件の 1 件の鍵（K-475 の答えと同じ 13 個ちょうど） */
+const VIEW_KEYS = [
+  "can_edit",
+  "columns",
+  "created_at",
+  "density",
+  "filters",
+  "id",
+  "member_id",
+  "member_name",
+  "mine",
+  "name",
+  "scope_id",
+  "share",
+  "updated_at",
 ];
 const RUN = `k465-${Date.now().toString(36)}`;
 
@@ -64,6 +83,7 @@ interface Shell {
     incidents: { state: string; title: string; started_at: string }[];
     maintenance: Record<string, string> | null;
   };
+  saved_views: Record<string, unknown>[];
 }
 const shellOf = async (p: Person, role = "member"): Promise<Response> =>
   req("GET", "/shell", { headers: auth(p, { role }) });
@@ -95,12 +115,28 @@ const mk = (
   });
 const countFor = async (p: Person) =>
   Number((await rowsAs<{ n: number }>(p, "select app.approval_queue_count() as n"))[0]!.n);
+/** 保存した条件を管理の接続で直に置く（書く口の確かめは K-475 の試験が持つ。ここは読む側の入力を作るだけ） */
+const seedView = async (
+  by: Person,
+  name: string,
+  o: { share?: "self" | "group"; scope?: string; deleted?: boolean; minutesAgo?: number } = {},
+) =>
+  (
+    await one<{ id: string }>(
+      `insert into saved_views (tenant_id, member_id, name, share, scope_id, filters, columns, density, deleted_at, created_at)
+       values ($1, $2, $3, $4, $5, '{}'::jsonb, '[]'::jsonb, 'normal', case when $6::boolean then now() else null end,
+               now() - make_interval(mins => $7::int))
+       returning id`,
+      [by.tenantId, by.id, name, o.share ?? "self", o.scope ?? null, o.deleted === true, o.minutesAgo ?? 0],
+    )
+  ).id;
 
 describe("K-465 外枠の数と帯を 1 本で返す", () => {
-  it("K465-API-001 答えの形：鍵はちょうど 8 個・型は決めたとおり。星付きや並べ替えの欄は無い", async () => {
+  it("K465-API-001 答えの形：鍵はちょうど 9 個（saved_views を含む）・型は決めたとおり。星付きや並べ替えの欄は無い", async () => {
     await ready();
     const w = await world();
     await mk(w.co, { assignee: w.me });
+    await seedView(w.me, "形を見る条件");
     const s = await shell(w.me);
     expect(Object.keys(s).sort()).toEqual(KEYS);
     expect(Number.isInteger(s.approvals_waiting)).toBe(true);
@@ -113,7 +149,10 @@ describe("K-465 外枠の数と帯を 1 本で返す", () => {
     expect(Object.keys(s.workspace).sort()).toEqual(["id", "name"]);
     for (const g of s.groups)
       expect(Object.keys(g).sort()).toEqual(["id", "name", "open_count", "ticket_prefix", "writable"]);
-    expect(JSON.stringify(s)).not.toMatch(/star|pinned|favorite/i);
+    expect(Array.isArray(s.saved_views)).toBe(true);
+    expect(s.saved_views).toHaveLength(1);
+    for (const v of s.saved_views) expect(Object.keys(v).sort()).toEqual(VIEW_KEYS);
+    for (const key of Object.keys(s)) expect(key).not.toMatch(/star|pinned|favorite/i);
   });
 
   it("K465-API-002 自分と会社：member は自分の id・名前・役、workspace は今の会社の id と名前（前後の空白を取る）。別の会社の人には別の会社が出る", async () => {
@@ -189,7 +228,7 @@ describe("K-465 外枠の数と帯を 1 本で返す", () => {
     expect(g.name).toContain("K465 の会社");
   });
 
-  it("K465-API-006 下のグループも数える：親のグループの件数には、下のグループのチケットも入る（一覧でグループを選んだときの件数と同じ）", async () => {
+  it("K465-API-006 下のグループも数える：親のグループの件数には、下のグループのチケットも入る（一覧でグループを選んだときの件数と同じ）。一部の枝しか見られない人でも、見える親の件数は一覧と同じで、見えない枝の分は入らない", async () => {
     await ready();
     const w = await world();
     const child = await one<{ id: string }>(
@@ -208,6 +247,29 @@ describe("K-465 外枠の数と帯を 1 本で返す", () => {
       data: unknown[];
     };
     expect(listed.data).toHaveLength(3);
+    // 一部の枝しか見られない人：親 P（下に C）だけに view を持つ。兄弟の S は見えず、件数にも一覧にも入らない
+    const scope = (name: string, prefix: string, parent: string) =>
+      one<{ id: string }>(
+        "insert into scopes (tenant_id, name, ticket_prefix, parent_id) values ($1, $2, $3, $4) returning id",
+        [w.co.tenantId, name, prefix, parent],
+      );
+    const p = await scope("見える親", "KP", w.co.rootScope);
+    const c = await scope("見える親の下", "KC", p.id);
+    const sib = await scope("見えない兄弟", "KS2", w.co.rootScope);
+    await mk(w.co, { assignee: w.me, scope: p.id, title: "P のチケット" });
+    await mk(w.co, { assignee: w.me, scope: c.id, title: "C のチケット" });
+    await mk(w.co, { assignee: w.me, scope: sib.id, title: "S のチケット" });
+    await f.admin.query(
+      "insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'tickets', $3, 'view')",
+      [w.co.tenantId, w.none.id, p.id],
+    );
+    const seen = (await shell(w.none)).groups;
+    expect(seen.map((x) => x.id).sort()).toEqual([p.id, c.id].sort());
+    expect(seen.find((x) => x.id === p.id)!.open_count).toBe(2);
+    const partial = (await json(
+      await req("GET", `/tickets?view=all&scope_id=${p.id}&limit=100`, { headers: auth(w.none) }),
+    )) as unknown as { data: unknown[] };
+    expect(partial.data).toHaveLength(2);
   });
 
   it("K465-API-007 見えるグループだけ：見られないグループは出ない（件数も漏れない）。見られる人には出る。何も見られない人は groups が空で、ほかの欄は出る", async () => {
@@ -254,6 +316,13 @@ describe("K-465 外枠の数と帯を 1 本で返す", () => {
     expect((await shell(tm.by)).pc).toEqual({ connected: true, count: 1 });
     await lastSeen(tm.pc.sid, 300);
     expect((await shell(tm.by)).pc).toEqual({ connected: false, count: 1 });
+    // まだ一度も知らせていない PC（つないだばかり・waiting）も 1 台に数える。外した PC は数えない
+    await f.admin.query("update sessions set alive_at = null where id = $1", [tm.pc.sid]);
+    expect((await shell(tm.by)).pc).toEqual({ connected: false, count: 1 });
+    await f.admin.query("update sessions set revoked_at = now(), revoke_reason_id = 'device_removed' where id = $1", [
+      tm.pc.sid,
+    ]);
+    expect((await shell(tm.by)).pc).toEqual({ connected: false, count: 0 });
   });
 
   it("K465-API-010 はじめにやることの残り：PC を預けていない新しい人は 2（PC・ログイン情報。パスキーは使えないので数えない）。PC をつなぐと 1・「あとで」で飛ばすと 0。箱を閉じていれば 0", async () => {
@@ -376,5 +445,32 @@ describe("K-465 外枠の数と帯を 1 本で返す", () => {
     await shell(tm.by);
     await shell(tm.by);
     expect(await snap()).toBe(before);
+  });
+
+  it("K465-API-017 保存した条件：自分の物と、見えるグループの全員向けの物だけが名前の順に出る。消した物・同僚の自分だけの物・見えないグループ向けの物・別の会社の物は出ない。1 件の鍵は 13 個で、表の列（tenant_id など）は出ない。条件が無い人は空の配列", async () => {
+    await ready();
+    const w = await world();
+    const mate = await member("同僚", { co: w.co });
+    const hiddenScope = await one<{ id: string }>(
+      "insert into scopes (tenant_id, name, ticket_prefix) values ($1, '見えない保存先のグループ', 'ZV') returning id",
+      [w.co.tenantId],
+    );
+    await seedView(w.me, "B 自分の条件", { minutesAgo: 3 });
+    await seedView(w.me, "A 自分の条件", { minutesAgo: 5 });
+    await seedView(mate, "C 同僚が見せた条件", { share: "group", scope: w.co.rootScope });
+    await seedView(mate, "D 同僚だけの条件");
+    await seedView(mate, "E 見えないグループ向け", { share: "group", scope: hiddenScope.id });
+    await seedView(w.me, "F 消した条件", { deleted: true });
+    await seedView(outsider, "G 別の会社の条件");
+    const views = (await shell(w.me)).saved_views;
+    expect(views.map((v) => v["name"])).toEqual(["A 自分の条件", "B 自分の条件", "C 同僚が見せた条件"]);
+    for (const v of views) expect(Object.keys(v).sort()).toEqual(VIEW_KEYS);
+    expect(views.map((v) => v["mine"])).toEqual([true, true, false]);
+    const text = JSON.stringify(views);
+    for (const hidden of ["同僚だけの条件", "見えないグループ向け", "消した条件", "別の会社の条件"])
+      expect(text).not.toContain(hidden);
+    for (const col of ["tenant_id", "created_by", "updated_by", "deleted_at"]) expect(text).not.toContain(col);
+    expect((await shell(w.viewer)).saved_views.map((v) => v["name"])).toEqual(["C 同僚が見せた条件"]);
+    expect((await shell(w.none)).saved_views).toEqual([]);
   });
 });

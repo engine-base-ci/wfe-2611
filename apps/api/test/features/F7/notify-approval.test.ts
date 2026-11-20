@@ -72,8 +72,8 @@ async function addApproval(
   o: { requestedBy?: string; decision?: string | null; withdrawn?: boolean } = {},
 ): Promise<string> {
   const r = await one<{ id: string }>(
-    `insert into approvals (tenant_id, scope_id, kind, ticket_id, approver_member_id, requested_by, status_id, irreversible, decision, withdrawn_at, created_by)
-     values ($1, $2, 'artifact', $3, $4, $5, 'pending', true, $6, $7, $5) returning id`,
+    `insert into approvals (tenant_id, scope_id, kind, ticket_id, approver_member_id, requested_by, status_id, irreversible, decision, decided_at, withdrawn_at, created_by)
+     values ($1, $2, 'artifact', $3, $4, $5, 'pending', true, $6, $7, $8, $5) returning id`,
     [
       t.tenant,
       t.scope,
@@ -81,6 +81,8 @@ async function addApproval(
       approver,
       o.requestedBy ?? writer.id,
       o.decision ?? null,
+      // approvals_decided_ck：決まっている承認は decision と decided_at を一緒に入れる
+      o.decision ? new Date() : null,
       o.withdrawn ? new Date() : null,
     ],
   );
@@ -183,7 +185,7 @@ describe("K-463 承認待ちになったとき承認する人に知らせを書�
   it("K463-DB-005 書かない場合：もう決まっている承認・取り下げた承認を足したときは知らせを書かない", async () => {
     await ready();
     const t = await ticket({ assignee: boss, title: "最初から決まっているチケット" });
-    await addApproval(t, boss.id, { decision: "approved" });
+    await addApproval(t, boss.id, { decision: "approve" });
     await addApproval(t, boss.id, { withdrawn: true });
     const mine = (await rowsOf(boss.id)).filter((r) => (r["payload"] as { ticket_id?: string }).ticket_id === t.id);
     expect(mine).toEqual([]);
@@ -194,7 +196,11 @@ describe("K-463 承認待ちになったとき承認する人に知らせを書�
     const stopped = await member("止められた人");
     const gone = await member("抜けた人");
     const t = await ticket({ assignee: boss, title: "宛先が使えなくなるチケット" });
-    await f.admin.query("update members set suspended_at = now() where id = $1", [stopped.id]);
+    // members_suspended_ck：止めた時刻と止めた人は一緒に入れる（F5 の止めた人の作り方と同じ）
+    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [
+      stopped.id,
+      boss.id,
+    ]);
     await f.admin.query("update members set deleted_at = now() where id = $1", [gone.id]);
     const a = await addApproval(t, stopped.id);
     const b = await addApproval(t, gone.id);

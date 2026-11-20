@@ -56,12 +56,28 @@ const tab = (p: Page, name: string) => panel(p).getByRole("button", { name, exac
 const overflowX = (p: Page) =>
   p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-async function setup(page: Page, rows: Hit[] = ROWS, o: { width?: number; search?: Partial<SearchMock> } = {}) {
+/** 一覧の表が 3 行出るまで待つ（外枠の ⌘K の聞き手が付くのは移り終わってから。押したキーを失わない） */
+const settle = (p: Page) =>
+  expect(p.getByRole("table", { name: "チケットの一覧" }).locator("tbody tr[data-ticket]")).toHaveCount(3);
+
+/** 時計を止める時刻（時間は runFor だけで進める） */
+const T0 = new Date("2026-11-02T08:30:00Z");
+
+async function setup(
+  page: Page,
+  rows: Hit[] = ROWS,
+  o: { width?: number; search?: Partial<SearchMock>; pause?: boolean } = {},
+) {
+  // 時計を止めてから開く（実時間で流れると、遅い台では 200 ミリ秒の間や 3 秒の境目の前に時間が進んで揺れる・K-251 の UI-013 と同じ）。時間は runFor だけで進める
+  if (o.pause) {
+    await page.clock.install({ time: T0 });
+    await page.clock.pauseAt(new Date(T0.getTime() + 1000));
+  }
   await mockList(page, { list: () => ({ status: 200, body: { data: items(3), meta: { next_cursor: null } } }) });
   await mockShell(page, { approvals: 2 });
   const m = await mockSearch(page, rows, o.search ?? {});
   await open(page, "/tickets", o.width ?? 1440);
-  await expect(page.getByRole("table", { name: "チケットの一覧" }).locator("tbody tr[data-ticket]")).toHaveCount(3);
+  await settle(page);
   return m;
 }
 /** 広い幅：⌘K で開いて、箱の入力に打つ。口の数が n になるまで待つ */
@@ -105,11 +121,13 @@ test("K471-UI-001 広い幅：上の帯の探す欄に焦点を置く（⌘K・C
 test("K471-UI-002 打つと間をおいて口を 1 回だけ呼ぶ（q は打った字・limit 5・kinds なし・打つたびには呼ばない）。結果は チケット（2）・決定（1）・会話（1）の順で、ナレッジ（0 件）の見出しは「すべて」では出ない・探した字（セイコー・請求）は強調・札に件数は出ない", async ({
   page,
 }) => {
-  const m = await setup(page);
+  const m = await setup(page, ROWS, { pause: true });
   await page.keyboard.press("Control+k");
   await expect(panelInput(page)).toBeFocused();
-  await panelInput(page).pressSequentially("セイコー", { delay: 0 });
-  await panelInput(page).pressSequentially(" 請求", { delay: 0 });
+  // 1 字ずつ打っても、時計は止まっているので「打つのをやめた」間（200 ミリ秒）は来ない。時間は runFor だけで進める
+  await panelInput(page).pressSequentially(QUERY, { delay: 0 });
+  expect(m.calls, "打つたびには呼ばない").toEqual([]);
+  await page.clock.runFor(200);
   await expect.poll(() => m.calls.length).toBe(1);
   expect(m.calls[0]!.get("q")).toBe(QUERY);
   expect(m.calls[0]!.get("limit")).toBe("5");
@@ -130,6 +148,7 @@ test("K471-UI-002 打つと間をおいて口を 1 回だけ呼ぶ（q は打っ
   // 同じ字を打ち直しても、口は呼び直さない（同じ問い合わせの答えを使う）
   await panelInput(page).fill("");
   await panelInput(page).fill(QUERY);
+  await page.clock.runFor(200);
   await expect(hits(panel(page))).toHaveCount(4);
   expect(m.calls).toHaveLength(1);
 });
@@ -163,12 +182,15 @@ test("K471-UI-004 行を押すと開く：チケットの行は /tickets/<id>・
   await expect(panel(page)).toHaveCount(0);
   await page.goBack();
   await open(page, "/tickets", 1440);
+  await settle(page);
   await typeQuery(page, m, QUERY, 2);
   await hits(panel(page)).last().click();
   await expect(page).toHaveURL(new RegExp(`/ai/chat\\?c=${CONV}$`));
   // 結果が無いとき Enter は何もしない
   await page.goto("/tickets");
+  await settle(page);
   await page.keyboard.press("Control+k");
+  await expect(panelInput(page)).toBeFocused();
   await panelInput(page).fill("該当なしの言葉");
   await expect.poll(() => m.calls.length).toBe(3);
   const url = page.url();
@@ -220,14 +242,15 @@ test("K471-UI-007 合うものが無い：「「セイコー 見積書」に合�
   await expect(hits(panel(page))).toHaveCount(4);
 });
 
-test("K471-UI-008 探している間：箱と枠はすぐ出る・「探しています…」は 2.9 秒では出ず 3 秒を過ぎて出る・答えが来ると結果になる", async ({
+test("K471-UI-008 探している間（時計を止めて runFor だけで進める）：箱と枠はすぐ出る・「探しています…」は口を呼んでから 2.9 秒では出ず 3 秒を過ぎて出る・答えが来ると結果になる", async ({
   page,
 }) => {
-  await page.clock.install();
-  const m = await setup(page);
+  const m = await setup(page, ROWS, { pause: true });
   const release = m.hold();
   await page.keyboard.press("Control+k");
+  await expect(panelInput(page)).toBeFocused();
   await panelInput(page).fill(QUERY);
+  await page.clock.runFor(200); // 打つのをやめて 200 ミリ秒＝ここで口を呼ぶ
   await expect.poll(() => m.calls.length).toBe(1);
   await expect(panel(page)).toBeVisible();
   await page.clock.runFor(2_900);
@@ -349,6 +372,7 @@ test("K471-UI-014 スマホ（幅 375）：虫眼鏡で帯いっぱいに欄が�
   await barInput(page).press("Enter");
   await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET_A}$`));
   await open(page, "/tickets", 375);
+  await settle(page);
   await bar(page).getByRole("button", { name: "探す", exact: true }).click();
   await barInput(page).fill(QUERY);
   await expect(hits(panel(page))).toHaveCount(4);
@@ -376,6 +400,28 @@ for (const w of [320, 768, 1024, 1440] as const) {
     expect(await overflowX(page), `幅 ${w}`).toBe(0);
   });
 }
+
+test("K471-UI-017 箱が開いている間の ⌘K（Ctrl+K）と帯の探す欄：⌘K をもう一度押すと焦点は箱の入力に戻り（帯の探す欄へ抜けない）、打った字と結果は変わらず口も呼び直さない。帯の探す欄を押しても焦点は箱の入力へ渡り、字は箱の入力に入る（広い幅は箱の入力 1 つに打つ決め）", async ({
+  page,
+}) => {
+  const m = await setup(page);
+  await typeQuery(page, m);
+  await expect(hits(panel(page))).toHaveCount(4);
+  // 開いている間の ⌘K：焦点は箱の入力のまま・字も結果も口も変わらない
+  await page.keyboard.press("Control+k");
+  await expect(panelInput(page)).toBeFocused();
+  await expect(barInput(page)).not.toBeFocused();
+  await expect(panelInput(page)).toHaveValue(QUERY);
+  await expect(hits(panel(page))).toHaveCount(4);
+  expect(m.calls).toHaveLength(1);
+  // 帯の探す欄を押しても、焦点は箱の入力へ渡る。そこで打った字は箱の入力の字になる
+  await barInput(page).click();
+  await expect(panelInput(page)).toBeFocused();
+  await page.keyboard.type("あ");
+  await expect(panelInput(page)).toHaveValue(`${QUERY}あ`);
+  await expect(barInput(page)).toHaveValue("");
+  await expect(panel(page)).toBeVisible();
+});
 
 const mk = (list: [string, string, string[]][]): FidelityPair[] =>
   list.map(([role, sel, props]) => ({ name: role, role, canvas: sel, app: sel, props }));

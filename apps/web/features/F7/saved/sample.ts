@@ -158,14 +158,6 @@ export const COND_ITEMS: readonly ConditionItem[] = [
   { kind: "row", row: { field: "担当者", op: "が", values: ["鈴木"] } },
   { kind: "row", row: { field: "期限", op: "が", text: "今週（11/02〜11/08）" } },
   { kind: "row", row: { field: "状態", op: "でない", values: ["完了"] } },
-  {
-    kind: "group",
-    join: "どれか 1 つ",
-    rows: [
-      { field: "分類", op: "が", values: ["提案"] },
-      { field: "題名", op: "に含む", text: "見積" },
-    ],
-  },
 ];
 
 export const SECTIONS = [

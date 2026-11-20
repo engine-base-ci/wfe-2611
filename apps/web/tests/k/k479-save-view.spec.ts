@@ -1,18 +1,21 @@
 // K-479「検索条件を保存する・開く・直す・消す（保存の小窓・左のメニューのグループの下の並び）」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f7 の f7-save-dialog・f7-save-error・f7-saved-menu（本番と同じ部品 features/F7/saved・代表 OK 待ち）。
-//   口は網の手前で差し替える：保存した条件の口（listSavedViews・createSavedView・updateSavedView・deleteSavedView）は K-475・K-476 の md の形
-//   （答えの 1 件は 13 個の鍵・入力は name・share・scope_id・filters・columns・density・エラーは E-VWS-001〜008・020・021）。
+//   口は網の手前で差し替える：保存した条件の「読み」は外枠の口 getShell の答えの saved_views（K-465 が載せる・1 件は K-475 の 13 個の鍵・K-466 が画面ごとの口の数を増やさないために 1 本で読む）。
+//   書く口（createSavedView・updateSavedView・deleteSavedView）は K-475・K-476 の md の形（入力は name・share・scope_id・filters・columns・density・エラーは E-VWS-001〜008・020・021）。
+//   listSavedViews（GET /api/v1/saved_views）は画面から呼ばない（0 回を見る）。書いたあとは外枠の答えを読み直す（K479-UI-019）。
 //   一覧の口・絞りの部品は K-478 の道具 f7-list-mock.ts。固定の待ちは使わない（答えと移り終わりを待つ）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { countWrites, overflowX, WIDTHS } from "./kit";
 import { gate, idOf, open, rowsOf } from "./list-mock";
-import { ME, SALES, SUZUKI, mockMine, queryOf, type Reply } from "./f7-list-mock";
+import { ME, SALES, STAGE_DOING, SUZUKI, mockMine, queryOf, type Reply } from "./f7-list-mock";
+import { ACCT, GROUP_SALES, shellData } from "./shell-answer";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
 const GROUP_PATH = `/tickets?view=all&scope=${SALES}`;
+const GROUP_ACCT = { id: ACCT, name: "経理", ticket_prefix: "AC", writable: true, open_count: 0 };
 const COLUMNS_KEY = "kaname.ticket-list.columns";
 const ALL_COLUMNS = ["kind", "number", "title", "stage", "assignee", "scope", "due", "estimate", "updated"];
 /** 正本（errors.json・K-475・K-476）の文。画面は番号から引いた文をそのまま出す */
@@ -60,26 +63,38 @@ interface Saved {
   views: SavedView[];
   /** 口に届いた書き込み（方法・体・Idempotency-Key） */
   writes: { method: string; path: string; body: Record<string, unknown> | null; key: string | null }[];
+  /** 外枠の口 getShell を読んだ数（保存した条件の読みはこの答えの saved_views） */
   reads: number;
-  /** 一覧の読みを失敗させる（状態コード）。null＝成功 */
-  readFail: number | null;
+  /** 画面から listSavedViews（GET /api/v1/saved_views）を呼んだ数（0 でなければならない） */
+  listReads: number;
+  /** 外枠の答えの saved_views の形：ok＝配列・missing＝鍵が無い（古い口）・notarray＝配列でない */
+  shape: "ok" | "missing" | "notarray";
   /** 次の書き込みの答えを替える（1 回だけ使う） */
   next: (method: string) => Reply | undefined | Promise<Reply | undefined>;
 }
 
 /** 保存した条件の口の差し替え（mockMine の後に呼ぶ。後から足した道すじが先に当たる） */
 async function mockSaved(page: Page, views: SavedView[] = []): Promise<Saved> {
-  const s: Saved = { views: [...views], writes: [], reads: 0, readFail: null, next: () => undefined };
+  const s: Saved = { views: [...views], writes: [], reads: 0, listReads: 0, shape: "ok", next: () => undefined };
+  // 外枠の口（後から足した道すじが先に当たる）：営業と経理の 2 グループ・保存した条件は saved_views に載せる
+  await page.route(/\/api\/v1\/shell(\?|$)/, async (route: Route) => {
+    s.reads += 1;
+    const data = shellData({ groups: [GROUP_SALES, GROUP_ACCT] });
+    const extra =
+      s.shape === "ok" ? { saved_views: s.views } : s.shape === "notarray" ? { saved_views: "読めない形" } : {};
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: { ...data, ...extra } }),
+    });
+  });
   await page.route(/\/api\/v1\/saved_views(\/[^/?]+)?(\?|$)/, async (route: Route) => {
     const req = route.request();
     const id = new URL(req.url()).pathname.split("/")[4] ?? null;
     let r: Reply;
     if (req.method() === "GET") {
-      s.reads += 1;
-      r =
-        s.readFail === null
-          ? { status: 200, body: { data: s.views, meta: { limit: 500 } } }
-          : { status: s.readFail, body: { error: "error", code: "INTERNAL" } };
+      s.listReads += 1;
+      r = { status: 200, body: { data: s.views, meta: { limit: 500 } } };
     } else {
       const body = (req.postDataJSON() as Record<string, unknown> | null) ?? null;
       s.writes.push({
@@ -202,7 +217,7 @@ test("K479-UI-003 押せない物：「左のメニューに出す」「当て�
   expect(saved.writes).toEqual([]);
 });
 
-test("K479-UI-004 保存（自分だけ）：名前を入れて「保存する」を押すと、口に 1 回 { name, share: self, scope_id: 営業, filters: { v: 1, view: all, params: 今の絞り }, columns: 9 つ, density: normal } が飛び、小窓が閉じ、「「…」を保存しました」が出て、左のメニューの営業の下に並ぶ（一覧を読み直して）", async ({
+test("K479-UI-004 保存（自分だけ）：名前を入れて「保存する」を押すと、口に 1 回 { name, share: self, scope_id: 営業, filters: { v: 1, view: all, params: 今の絞り }, columns: 9 つ, density: normal } が飛び、小窓が閉じ、「「…」を保存しました」が出て、左のメニューの営業の下に並ぶ（外枠の答えを読み直して）", async ({
   page,
 }) => {
   const { saved } = await setup(page);
@@ -425,12 +440,11 @@ test("K479-UI-014 キーボード：Esc で小窓を閉じ、焦点は「検索�
 test("K479-UI-015 左のメニューの並び：営業の下に営業の保存した条件が名前の順に並ぶ（全員向けは札「全員」）。ほかのグループの条件は営業の下に出ない。作った人（can_edit）の項目にだけ「…」があり、開く・直す・消すの口は 0 回", async ({
   page,
 }) => {
-  const other = "77777777-0000-4000-8000-000000000001";
   const { saved } = await setup(page, [
     view(1, { name: "鈴木さん 今週の提案", share: "group" }),
     view(2, { name: "期限が近い承認待ち" }),
     view(3, { name: "セイコー様まわり", share: "group", mine: false, can_edit: false, member_name: "鈴木" }),
-    view(4, { name: "経理の条件", scope_id: other }),
+    view(4, { name: "経理の条件", scope_id: ACCT }),
   ]);
   const writes = countWrites(page);
   await open(page, GROUP_PATH);
@@ -443,6 +457,11 @@ test("K479-UI-015 左のメニューの並び：営業の下に営業の保存�
   await expect(menuBtn(page, "セイコー様まわり")).toHaveCount(0);
   expect(writes.n).toBe(0);
   expect(saved.writes).toEqual([]);
+  // グループの行は外枠が描く 1 つだけ（並びは行を描き足さない）。経理の下には経理の条件が並ぶ
+  await expect(page.locator('nav[aria-label="メニュー"] [data-group="営業"]')).toHaveCount(1);
+  await expect(
+    page.getByRole("list", { name: "経理の保存した検索条件", exact: true }).getByRole("listitem"),
+  ).toHaveCount(1);
 });
 
 test("K479-UI-016 名前を直す：「…」→「名前を直す」→ 今の名前が入った小窓 → 変えて「直す」で、口に PATCH（体は name だけ）が 1 回・左のメニューの字が替わる。同じ名前（409 E-VWS-005）は欄の下に正本の文で、小窓は開いたまま", async ({
@@ -509,20 +528,22 @@ test("K479-UI-018 開いている条件を消す：その条件を開いた画�
   await expect(page).toHaveURL(/done=false/);
 });
 
-test("K479-UI-022 保存した条件の口が読めない（500・404）：左のメニューは今のまま（営業の行だけ・並びは出ない）で、エラーの箱も小窓も出ない。一覧の画面は使え、「検索条件を保存」は押せる（口を読めないだけで、保存の小窓は開く）", async ({
-  page,
+test("K479-UI-022 保存した条件が外枠の答えに無い（鍵が無い古い口）・配列でない：左のメニューは今のまま（営業の行だけ・並びは出ない）で、エラーの箱も小窓も出ない。外枠のほかの物（グループ）は出て、一覧の画面は使え、「検索条件を保存」は押せる（読めないだけで、保存の小窓は開く）", async ({
+  browser,
 }) => {
-  for (const status of [500, 404]) {
-    const { saved } = await setup(page);
-    saved.readFail = status;
-    await open(page, GROUP_PATH);
-    await expect(rowsOf(page)).toHaveCount(3);
-    await expect(nav(page)).toHaveCount(0);
-    await expect(page.getByRole("alert")).toHaveCount(0);
-    await saveBtn(page).click();
-    await expect(dlg(page)).toBeVisible();
-    await page.keyboard.press("Escape");
-    await page.unroute(/\/api\/v1\/saved_views(\/[^/?]+)?(\?|$)/);
+  for (const shape of ["missing", "notarray"] as const) {
+    const p = await browser.newPage();
+    const { saved } = await setup(p, [view(1, { name: "読めない並び" })]);
+    saved.shape = shape;
+    await open(p, GROUP_PATH);
+    await expect(rowsOf(p)).toHaveCount(3);
+    await expect(p.locator('nav[aria-label="メニュー"] [data-group="営業"]')).toHaveCount(1);
+    await expect(nav(p)).toHaveCount(0);
+    await expect(p.getByRole("alert")).toHaveCount(0);
+    await saveBtn(p).click();
+    await expect(dlg(p)).toBeVisible();
+    expect(saved.listReads).toBe(0);
+    await p.close();
   }
 });
 
@@ -550,7 +571,7 @@ test("K479-UI-023 中身が読めない保存（filters が決めた形でない
 });
 
 // ---------------------------------------------------------------- 口の数・幅・書く口
-test("K479-UI-019 口の数：画面を開いたとき保存した条件の口は 1 回（グループごとには読まない）・保存したあと読み直しで +1・開くだけでは書く口は 0・保存で書く口は 1。同じ問い合わせの二重は無い", async ({
+test("K479-UI-019 口の数：保存した条件は外枠の口 getShell の答えから読むので、画面を開いたとき外枠の口は 1 回・保存した条件の口 listSavedViews は 0 回（口は増えない）・保存したあと外枠の答えを読み直して +1・開くだけでは書く口は 0・保存で書く口は 1。同じ問い合わせの二重は無い", async ({
   page,
 }) => {
   const { saved, m } = await setup(page, [view(1, { name: "ひとつ目" })]);
@@ -559,12 +580,14 @@ test("K479-UI-019 口の数：画面を開いたとき保存した条件の口�
   await expect(rowsOf(page)).toHaveCount(3);
   await expect(item(page, "ひとつ目")).toBeVisible();
   expect(saved.reads).toBe(1);
+  expect(saved.listReads).toBe(0);
   expect(writes.n).toBe(0);
   await saveBtn(page).click();
   await nameBox(page).fill("ふたつ目");
   await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
   await expect(item(page, "ふたつ目")).toBeVisible();
   expect(saved.reads).toBe(2);
+  expect(saved.listReads).toBe(0);
   expect(writes.n).toBe(1);
   const keys = m.listCalls.map((q) => q.toString());
   expect(new Set(keys).size, "一覧の口を同じ問い合わせで二重に読んでいない").toBe(keys.length);
@@ -588,6 +611,65 @@ test("K479-UI-020 幅 320・375・768・1024・1440：小窓（保存・名前�
     expect(await overflowX(page), `幅 ${w}`).toBe(0);
     await page.keyboard.press("Escape");
   }
+});
+
+test("K479-UI-024 グループを選んでいないすべての一覧（?view=all・scope なし）の「検索条件を保存」も押せない形：aria-disabled・押しても小窓は開かず口を呼ばない（保存先のグループが決まらない）", async ({
+  page,
+}) => {
+  const { saved } = await setup(page);
+  await open(page, "/tickets?view=all");
+  await expect(rowsOf(page)).toHaveCount(3);
+  const b = saveBtn(page);
+  await expect(b).toHaveAttribute("aria-disabled", "true");
+  expect(await b.getAttribute("title")).toContain("グループの一覧で保存できます");
+  await b.click({ force: true });
+  await expect(dlg(page)).toHaveCount(0);
+  expect(saved.writes).toEqual([]);
+});
+
+test("K479-UI-025 状態の札が段の絞り（stage_id）のとき：小窓を開いたときに段の口を 1 回だけ読み、条件の札は「状態：{段の名前}」になる（開く前・小窓を開き直しても段の口は 1 回のまま）。保存の体の params には stage_id が入る", async ({
+  page,
+}) => {
+  const { m, saved } = await setup(page);
+  await open(page, `${GROUP_PATH}&stage_id=${STAGE_DOING}`);
+  await expect(rowsOf(page)).toHaveCount(3);
+  expect(m.reads.stages).toBe(0);
+  await saveBtn(page).click();
+  await expect(dlg(page).getByRole("list", { name: "条件", exact: true }).getByRole("listitem")).toContainText([
+    "状態：作業中",
+    "列：9",
+  ]);
+  expect(m.reads.stages).toBe(1);
+  await page.keyboard.press("Escape");
+  await saveBtn(page).click();
+  await expect(dlg(page)).toBeVisible();
+  expect(m.reads.stages).toBe(1);
+  await nameBox(page).fill("作業中の物");
+  await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
+  await expect(dlg(page)).toHaveCount(0);
+  expect(saved.writes[0]!.body).toMatchObject({ filters: { v: 1, view: "all", params: { stage_id: STAGE_DOING } } });
+});
+
+test("K479-UI-026 URL から開いた絞りも保存の体に入る：札や選びの部品に無い条件（assignee_id が鈴木・done=true・期限の範囲など、URL に付いたままの欄）を付けて開いて保存すると、体の filters.params に URL の欄がそのまま入る（今の絞りの全部＝K-478 の欄の名前の集まりのうち URL に付いている物。部品に出ない欄を黙って捨てない）", async ({
+  page,
+}) => {
+  const { saved } = await setup(page);
+  await open(page, `${GROUP_PATH}&assignee_id=${SUZUKI}&done=true&due_from=2026-11-02&due_to=2026-11-08`);
+  await expect(rowsOf(page)).toHaveCount(3);
+  await saveBtn(page).click();
+  await expect(dlg(page).getByRole("list", { name: "条件", exact: true }).getByRole("listitem")).toContainText([
+    "担当者：鈴木",
+  ]);
+  await nameBox(page).fill("URL から開いた絞り");
+  await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
+  await expect(dlg(page)).toHaveCount(0);
+  expect(saved.writes[0]!.body).toMatchObject({
+    filters: {
+      v: 1,
+      view: "all",
+      params: { assignee_id: SUZUKI, done: "true", due_from: "2026-11-02", due_to: "2026-11-08" },
+    },
+  });
 });
 
 // ---------------------------------------------------------------- モックとの突き合わせ（共通の道具 matchMock・base は /dev/mock/f7）
@@ -651,16 +733,22 @@ for (const w of MATCH_WIDTHS.filter((x) => x !== 768)) {
     await run("f7-save-dialog", DIALOG_PAIRS, (p) => openDialog(p, false), ["chip:texts", "chips:texts"]);
     await run("f7-save-error", DIALOG_PAIRS, (p) => openDialog(p, true), ["chip:texts", "chips:texts"]);
     // 左のメニューの項目：375 は左のメニューが開く窓の中なので、1440 だけ比べる（375 の並びは K479-UI-020 が幅と溢れを見る）
+    // モックの見本は 1 つ目が「いま開いている」（aria-current）・全員向けが 2 つ・「…」が 2 つ。本番も 1 つ目の条件の URL で開いて同じ形にする
     if (w === 1440)
       await run("f7-saved-menu", NAV_PAIRS, async (p) => {
         await setup(p, [
-          view(1, { name: "鈴木さん 今週の提案", share: "group" }),
+          view(1, {
+            name: "鈴木さん 今週の提案",
+            share: "group",
+            filters: { v: 1, view: "all", params: { done: "false", assignee_id: SUZUKI } },
+          }),
           view(2, { name: "期限が近い承認待ち" }),
           view(3, { name: "セイコー様まわり", share: "group", mine: false, can_edit: false }),
         ]);
-        await open(p, GROUP_PATH, w);
+        await open(p, `${GROUP_PATH}&done=false&assignee_id=${SUZUKI}`, w);
         await expect(rowsOf(p)).toHaveCount(3);
         await expect(nav(p).getByRole("listitem")).toHaveCount(3);
+        await expect(item(p, "鈴木さん 今週の提案")).toHaveAttribute("aria-current", "page");
       });
     expect(bad, bad.join("\n")).toEqual([]);
   });

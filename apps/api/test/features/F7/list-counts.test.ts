@@ -77,7 +77,7 @@ async function scenario() {
 describe("K-474 一覧の上の数の札：何を数えるか", () => {
   it("K474-API-001 鍵はちょうど 5 つ（overdue・today・assigned・ai・approve）で、どれも 0 以上の整数。チケットが 1 件も無い会社では全部 0（null にしない）", async () => {
     const w = await world();
-    const empty = await counts(w.me);
+    const empty = await counts(w.me, "view=mine&limit=1"); // 1 件も返らない答えにも counts は付く（行が 0 件でも数える）
     expect(Object.keys(empty).sort()).toEqual(KEYS);
     expect(empty).toEqual({ overdue: 0, today: 0, assigned: 0, ai: 0, approve: 0 });
     const s = await scenario();
@@ -219,7 +219,7 @@ describe("K-474 一覧の上の数の札：いつ付くか・変わらないも�
     expect(await counts(s.w.me)).toEqual({ overdue: 2, today: 1, assigned: 4, ai: 1, approve: 1 });
   });
 
-  it("K474-API-011 権限が変わった後：担当のチケットはグループの権限を外されても担当として見えて数える。消したら数が減る（見えなくなったものは数えない）", async () => {
+  it("K474-API-011 権限が変わった後：担当のチケットは、担当者のグループの権限を外されても担当として数える。消したら数が減る（見えなくなったものは数えない）", async () => {
     const s = await scenario();
     at();
     const viewer = await f.person(s.w.tenantId, s.w.root, { name: "見る人" });
@@ -228,9 +228,13 @@ describe("K-474 一覧の上の数の札：いつ付くか・変わらないも�
       scope: s.grp,
       by: s.writer,
     });
-    expect((await counts(viewer)).assigned).toBe(1);
-    await f.admin.query("delete from permissions where grantee_member_id = $1", [s.writer.id]);
-    expect((await counts(viewer)).assigned, "担当者は権限が無くても自分の担当として見える").toBe(1);
+    await f.admin.query(
+      "insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'tickets', $3, 'view')",
+      [s.w.tenantId, viewer.id, s.grp],
+    );
+    expect((await counts(viewer)).assigned, "グループの見る権限がある間").toBe(1);
+    await f.admin.query("delete from permissions where grantee_member_id = $1 and scope_id = $2", [viewer.id, s.grp]);
+    expect((await counts(viewer)).assigned, "担当者は権限を外されても自分の担当として数える").toBe(1);
     await setCols(f, t, { deleted_at: new Date().toISOString() });
     expect((await counts(viewer)).assigned).toBe(0);
   });
@@ -259,10 +263,18 @@ describe("K-474 一覧の上の数の札：いつ付くか・変わらないも�
   it("K474-API-014 文の数は増えない：counts の付く「自分に関わるもの」の 1 回目と、counts の付かない view=all・次の分で、1 要求が DB に流す文の数が同じ（counts は同じ 1 文の中で数える・速さの台帳の上限を緩めない）", async () => {
     const s = await scenario();
     at();
+    // 入口の最初の middleware（serverTiming）が要求ごとに自分の数え器をかけるので、外側から withDbCount で包んでも口の文は数えられない。
+    // 口の before を数え器で包み、口が流した文だけを数える（K468-API-019 が f.hooks を差し替えるのと同じ作法）
+    const original = f.hooks["listTickets"]!;
     const statements = async (query: string) => {
       const count = { statements: 0, ms: 0 };
-      const r = await withDbCount(count, () => list(f, s.w.me, query));
-      expect(r.status, query).toBe(200);
+      f.hooks["listTickets"] = { ...original, before: (a) => withDbCount(count, () => original.before!(a)) };
+      try {
+        const r = await list(f, s.w.me, query);
+        expect(r.status, query).toBe(200);
+      } finally {
+        f.hooks["listTickets"] = original;
+      }
       return count.statements;
     };
     const mineFirst = await statements("view=mine&limit=2");

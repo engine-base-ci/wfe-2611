@@ -172,6 +172,12 @@ describe("K-485 止まった理由の種類（getActionRun・listTicketRuns の 
     ["K485-API-010 取り消し（cancelled）で止まった実行も種類を持つ", "cancelled", TEXT.pcClosed, "pc_closed"],
     ["K485-API-010 文が null の止まりは unknown", "stopped", null, "unknown"],
     ["K485-API-010 止まっていない状態は null（queued・running・asking・done）", "running", TEXT.pcClosed, null],
+    [
+      "K485-API-010 「拡張機能」だけで Chrome が文に無い自由な文は browser_unreachable にしない（当て推量しない）",
+      "stopped",
+      "拡張機能の読み込みを待っていましたが、返事がありませんでした",
+      "unknown",
+    ],
   ] as const)("%s", async (_n, status, reason, kind) => {
     const { reasonKindOf } = await reasonKindModule();
     expect(reasonKindOf(status, reason)).toBe(kind);

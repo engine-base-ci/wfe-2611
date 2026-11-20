@@ -69,9 +69,7 @@ export function DeleteBody({ data, choice, parent, reason, onReasonChange }: Del
           <p key={t}>{`・ ${t}`}</p>
         ))}
       </div>
-      <p className="k-f7-del-note">
-        {`消したチケットは ${data.restorableDays} 日間ワークスペースの管理 › 記録 の「消した」から戻せる。記録（いつ誰が消したか）は残る`}
-      </p>
+      <p className="k-f7-del-note">{`消したチケットは ${data.restorableDays} 日以内なら戻せます`}</p>
       <TextField
         name="reason"
         label="理由"

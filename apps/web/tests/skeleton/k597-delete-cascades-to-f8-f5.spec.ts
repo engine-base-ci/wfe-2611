@@ -1,7 +1,7 @@
 // K-597 流れをまたぐテスト（段 8・X1）：消す（F7・K-488・K-590）→ 待っている渡しが自動で取り消される（F8・段 9 の K-406 の引き金）・承認待ちが取り下げられ数が減る（F5）・走っている AI の実行が止まる。
 //   F7 が後から作るので F7 が持つ（範囲.md 6 章）。中の 1 本 1 本（取り下げの件数・止めの理由・引き金の中身）は単体（K-488・K-406 の試験）が持つ。ここはつないだときだけ出るもの。
 //   口は網の手前で差し替えない（届く頭 x-forwarded-for だけを足す）。PC は K-58 の試験の PC（_lib/test-pc.ts）に、契約の口で仕事を運ばせる（_lib/f5-flow.ts の workOf）。
-//   この PC の中だけの口（38617）は開かない（本人の Bridge に触らない）。AI は決まった答え。道具は K-591 が持ち込む _lib/f7-flow.ts を読むだけ。
+//   この PC の中だけの口（38617）は開かない（本人の Bridge に触らない）。AI は決まった答え。道具は K-460 が運ぶ _lib/f7-flow.ts を読むだけ。
 //   消すは画面（K-590）で押す。渡しを作るのは契約の口（K-402）で、この試験は渡す画面を通らない（渡す画面は K-411 の試験が持つ）。
 //   固定の待ちは置かない。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
@@ -11,10 +11,16 @@ import {
   approvalsBadge,
   bellCount,
   deleteOnScreen,
+  dropPcNotice,
   handoversOf,
+  mateOf,
+  noticeBox,
   notesOf,
+  openBell,
   openTicket,
+  ticketFacts,
   ticketRow,
+  type Mate,
 } from "../_lib/f7-flow";
 import { Mailbox } from "../_lib/mailbox";
 import { newcomer, ownIp, type Newcomer } from "../_lib/newcomer";
@@ -30,8 +36,10 @@ test.beforeEach(async ({ context }) => {
   await ownIp(context, 97);
 });
 const pcs: TestPc[] = [];
+const mates: Mate[] = [];
 test.afterEach(async () => {
   await Promise.all(pcs.splice(0).map((p) => p.close()));
+  await Promise.all(mates.splice(0).map((m) => m.ctx.close()));
 });
 
 /** 文言（K-590・K-63・K-488 の仕様の表から。実装から書かない） */
@@ -53,10 +61,13 @@ interface Ready {
   title: string;
   session: string;
 }
+/** 登録した人・つないだ PC・チケット 1 枚。PC をつなぐと本線の app.bridge_code_claim（0089）が bridge.connected の知らせ（未読・鈴にも数にも出る）を
+ *  書くので、準備で消して始めの受け箱を空にする（鈴の数は試験が起こした知らせだけで数える・K-591 と同じ） */
 async function ready(page: Page, tag: string): Promise<Ready> {
   const me = await newcomer(page, box, tag);
   const pc = await pairedPc(page, me.token, `中間 X1 の MacBook (${tag})`);
   pcs.push(pc);
+  await dropPcNotice(me.memberId);
   const title = `見積を送る 段8X1 ${tag}`;
   const t = await ticketOf(page, me, title, SECTIONS);
   return { me, pc, w: workOf(pc), t, title, session: randomUUID() };
@@ -72,40 +83,79 @@ const delegate = async (page: Page, r: Ready): Promise<void> => {
   await expect(page.getByRole("region", { name: "AI に任せる" })).toContainText("に任せました");
 };
 
-test("K597-X1-01 渡し中に消す：待っている渡しが自動で取り消され（F8）、相手は担当者のまま替わらず、相手の鈴には取り消しの知らせが出ない（消したチケットの題名は出さない）", async ({
+test("K597-X1-01 渡し中に消す：待っている渡しが自動で取り消され（F8）、相手は担当者のまま替わらず、相手の鈴には「取り消されました」が番号だけで出る（題名・チケットの id は出ない・押しても移らない）", async ({
   page,
+  browser,
 }) => {
-  const r = await ready(page, "渡し");
-  const mate = await teammate(r.me, "渡される人");
-  const made = await asPerson(page, r.me.token, "POST", `/tickets/${r.t}/handovers`, {
+  // この筋は PC を使わない（渡しと消すだけ）。登録だけで始める
+  const me = await newcomer(page, box, "渡し");
+  const title = "見積を送る 段8X1 渡し";
+  const t = await ticketOf(page, me, title, SECTIONS);
+  const mate = await mateOf(browser, me, "渡される人");
+  mates.push(mate);
+  const { number } = await ticketFacts(t);
+  const made = await asPerson(page, me.token, "POST", `/tickets/${t}/handovers`, {
     kind: "pass",
     to_member_id: mate.memberId,
     reason: "来週から担当してほしい",
   });
   expect(made.status, "渡す口が受ける（K-402）").toBe(201);
   expect(
-    (await handoversOf(r.t)).map((h) => h.state),
+    (await handoversOf(t)).map((h) => h.state),
     "消す前は待っている",
   ).toEqual(["waiting"]);
-  expect(await deleteOnScreen(page, r.t, r.title), "消す口が受ける").toBe(200);
-  const after = await handoversOf(r.t);
+  expect(await deleteOnScreen(page, t, title), "消す口が受ける").toBe(200);
+  const after = await handoversOf(t);
   expect(after, "渡しの行は 1 つのまま").toHaveLength(1);
   expect(after[0]).toMatchObject({ state: "withdrawn", to_member_id: mate.memberId });
   expect(after[0]!.decided_at, "取り消した時刻が入る").not.toBeNull();
-  expect((await ticketRow(r.t)).assignee_member_id, "担当者は渡した人のまま（渡しは成り立っていない）").toBe(
-    r.me.memberId,
-  );
-  const notes = (await notesOf(mate.memberId)).filter((n) => n.kind === "handover.withdrawn");
-  expect(notes, "相手の受け箱には取り消しの行が 1 つある（K-406）").toHaveLength(1);
-  // 読む側（K-461）：消したチケットの行は鈴にも数にも出ない（題名を漏らさない）。つなぎ目の事実として固定する
-  const theirs = await asPerson(page, mate.token, "GET", "/notifications");
-  expect(theirs.status).toBe(200);
-  expect(JSON.stringify(theirs.data), "相手の鈴の口に、消したチケットの行が無い").not.toContain(r.title);
-  const shell = await asPerson(page, mate.token, "GET", "/shell");
+  expect((await ticketRow(t)).assignee_member_id, "担当者は渡した人のまま（渡しは成り立っていない）").toBe(me.memberId);
   expect(
-    (shell.data as { notifications_unread?: number } | null)?.notifications_unread,
-    "相手の外枠の数にも数えない",
-  ).toBe(0);
+    (await notesOf(mate.memberId)).filter((n) => n.kind === "handover.withdrawn"),
+    "相手の受け箱に取り消しの行が 1 つある（K-406）",
+  ).toHaveLength(1);
+  // 読む側（K-461・D-148.5）：取り消し系は、チケットを消した後でも出す。本文は番号だけ・題名とチケットの id は出さず・行き先も無い
+  const listed = await asPerson(mate.page, mate.token, "GET", "/notifications");
+  expect(listed.status).toBe(200);
+  const rows =
+    (listed.data as unknown as
+      | {
+          kind: string;
+          number: string | null;
+          ticket_id: string | null;
+          title: string | null;
+          href: string | null;
+          read: boolean;
+        }[]
+      | null) ?? [];
+  const withdrawn = rows.filter((n) => n.kind === "handover.withdrawn");
+  expect(withdrawn, "相手の鈴の口に取り消しの行が 1 つ（消したチケットでも出る）").toHaveLength(1);
+  expect(withdrawn[0], "番号だけ。題名・チケットの id・行き先は無い").toMatchObject({
+    number,
+    ticket_id: null,
+    title: null,
+    href: null,
+    read: false,
+  });
+  expect(JSON.stringify(listed.data), "答えのどこにも消したチケットの題名が無い").not.toContain(title);
+  // 外枠の数は未読の行の数と同じ（相手の始めの受け箱の中身には頼らない）
+  const unreadRows = await asPerson(mate.page, mate.token, "GET", "/notifications?unread=true");
+  const unread = ((unreadRows.data as unknown as unknown[] | null) ?? []).length;
+  const shell = await asPerson(mate.page, mate.token, "GET", "/shell");
+  const shellCount = (shell.data as { notifications_unread?: number } | null)?.notifications_unread;
+  expect(unread, "未読の行に取り消しの行が入っている").toBeGreaterThanOrEqual(1);
+  expect(shellCount, "外枠の数は未読の行の数と同じ（取り消しの知らせを数える）").toBe(unread);
+  // 画面（K-467）：相手の鈴を開く → 番号だけの行・題名はどこにも出ない・チケットへ移るリンクは無い
+  await mate.page.goto("/tickets");
+  expect(await bellCount(mate.page), "鈴の数は口の数と同じ").toBe(unread);
+  const panel = await openBell(mate.page);
+  await expect(panel, "取り消しの行に番号が出る").toContainText(number);
+  await expect(
+    panel.getByRole("link").filter({ hasText: number }),
+    "チケットへ移るリンクは無い（行き先が無い）",
+  ).toHaveCount(0);
+  await expect(mate.page.getByText(title), "消したチケットの題名が画面のどこにも出ない").toHaveCount(0);
+  await expect(noticeBox(mate.page)).toBeVisible();
 });
 
 test("K597-X1-02 承認待ちがある物を消す：承認が取り下げられ、承認待ちの画面は空になり、左の数が 0 に減る（F5）。承認待ちになった知らせも鈴に出ない", async ({

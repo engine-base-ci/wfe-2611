@@ -1,7 +1,7 @@
 // K-593 中間テスト（段 8・M3）：絞る（K-472〜K-474・K-478）→ 保存する（K-475・K-479）→ 開き直す → 別の人には（グループに見せたもの以外は）見えない（K-476）を、
 //   本物のブラウザ・本物の DB・本物の口でつなぐ。2 人目は同じ会社のメンバーを別のブラウザで持つ（_lib/f7-flow.ts の mateOf）。
 //   中の 1 本 1 本の分岐（13 欄の絞り・数の札・名前の長さと同名・上限・小窓の誤り・幅）は単体（K-472〜K-479 の試験）が持つ。ここはつないだときだけ出るもの。
-//   口は網の手前で差し替えない（届く頭 x-forwarded-for だけを足す）。道具は K-591 が持ち込む _lib/f7-flow.ts を読むだけ。
+//   口は網の手前で差し替えない（届く頭 x-forwarded-for だけを足す）。道具は K-460 が運ぶ _lib/f7-flow.ts を読むだけ。
 //   完了のチケットは DB で完了にする（完了の口の道は F5 の試験が持つ）。固定の待ちは置かない。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
@@ -121,9 +121,14 @@ test("K593-M3-02 保存する（自分だけ）：絞った条件に名前を付
   expect(row, "DB に 1 件").toMatchObject({ share: "self", member_id: w.me.memberId });
   expect(row!.filters.params, "絞りがそのまま入っている").toMatchObject({ done: false });
   const mine = (await viewsFor(page, w.me.token)).filter((v) => v.name === name);
-  expect(mine, "別の GET の読み直しに 1 件・作った人は直せる").toEqual([
-    { name, share: "self", mine: true, can_edit: true },
-  ]);
+  expect(mine, "別の GET の読み直しに 1 件").toHaveLength(1);
+  // 口の答えは 13 個の鍵を返す（id・scope_id・filters …）。必要な鍵だけを比べる（toEqual は余分な鍵で落ちる）
+  expect(mine[0], "作った人の条件・自分のもので直せる").toMatchObject({
+    name,
+    share: "self",
+    mine: true,
+    can_edit: true,
+  });
 });
 
 test("K593-M3-03 開き直す：保存した条件を左のメニューから開くと、同じ絞りで表が出る（aria-current・URL・行）。別の画面から戻っても同じ", async ({

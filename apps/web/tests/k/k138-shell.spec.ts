@@ -334,7 +334,7 @@ test("K138-SH-008 承認待ちの口の数 2：/tickets でも /approvals でも
   }
 });
 
-test("K138-SH-009 グループ：見出し「グループ」と★（グレーで押せない）の下に 営業・経理 の 2 行。絞り込みができるまでグレーで押せない（D-145.18）・件数は getShell の open_count（営業 18・経理 9・K-466）・札は番号の頭（無ければ名前の頭 1 字）で 18px", async ({
+test("K138-SH-009 グループ：見出し「グループ」と★（グレーで押せない）の下に 営業・経理 の 2 行。グループの画面ができるまではグレーで押せない（D-145.18・K-480 が作った後はその画面へのリンク）・件数は getShell の open_count（営業 18・経理 9・K-466）・札は番号の頭（無ければ名前の頭 1 字）で 18px", async ({
   page,
 }) => {
   await mockApi(page);
@@ -352,24 +352,31 @@ test("K138-SH-009 グループ：見出し「グループ」と★（グレー�
   await expect(groups.locator(".k-group-mark")).toHaveText(["EG", "経"]);
   for (const i of [0, 1]) {
     const g = groups.nth(i);
-    await expect(g).toHaveAttribute("role", "link");
-    await expect(g).toHaveAttribute("aria-disabled", "true");
-    await expect(g).toHaveAttribute("tabindex", "0");
     await expect(g).toHaveAttribute("data-group", ["営業", "経理"][i]!);
-    // 札の字はキャンバスどおり 10px・太さ普通
+    // 札の字はキャンバスどおり 10px・太さ普通（押せない形でもリンクでも同じ）
     expect(
       await g.locator(".k-group-mark").evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).fontWeight]),
     ).toEqual(["10px", "400"]);
-    await expect(g).not.toHaveAttribute("href", /./);
-    expect(await g.getAttribute("title")).toContain("準備中");
-    expect(await g.evaluate((e) => getComputedStyle(e).opacity)).toBe(DISABLED_OPACITY);
     const box = await g
       .locator(".k-group-mark")
       .evaluate((e) => [e.getBoundingClientRect().width, e.getBoundingClientRect().height]);
     expect(box.map(Math.round)).toEqual([18, 18]);
-    const before = page.url();
-    await g.click({ force: true });
-    expect(page.url()).toBe(before);
+    const href = await g.getAttribute("href");
+    if (href === null) {
+      // 行き先の画面がまだ無い間：グレーで押せない形（K-480 が区画を本物にするまで・K-599 の groupHref が null）
+      await expect(g).toHaveAttribute("role", "link");
+      await expect(g).toHaveAttribute("aria-disabled", "true");
+      await expect(g).toHaveAttribute("tabindex", "0");
+      expect(await g.getAttribute("title")).toContain("準備中");
+      expect(await g.evaluate((e) => getComputedStyle(e).opacity)).toBe(DISABLED_OPACITY);
+      const before = page.url();
+      await g.click({ force: true });
+      expect(page.url()).toBe(before);
+    } else {
+      // 行き先の画面ができたあと（K-480）：そのグループの画面へのリンク（押せない印は付かない）
+      expect(href).toMatch(/^\/tickets\?view=\w+&scope=[0-9a-f-]{36}$/);
+      await expect(g).not.toHaveAttribute("aria-disabled", "true");
+    }
   }
   // 札の幅がそろい、名前の左の端が 2 行でそろう（札がはみ出して名前がずれない）
   const lefts = await groups

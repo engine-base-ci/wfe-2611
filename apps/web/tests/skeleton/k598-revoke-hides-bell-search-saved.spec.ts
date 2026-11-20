@@ -3,7 +3,7 @@
 //   中の 1 本 1 本（行の守り・見える範囲の文・口の形）は単体（K-461・K-468〜K-470・K-475 の試験）が持つ。ここは、同じ会社の 2 人目を別のブラウザで持ち、
 //   付けた直後は出る → 外した直後は出ない → 付け直すと出る を、鈴・探す・保存した条件の 3 つで揃って見る。
 //   1 人目はグループ（根の下に置かない）を作って権限を付け、チケット・決定・知らせの行・グループに見せた保存した条件を用意する。口は網の手前で差し替えない（届く頭 x-forwarded-for だけを足す）。
-//   道具は K-591 が持ち込む _lib/f7-flow.ts を読むだけ。固定の待ちは置かない。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
+//   道具は K-460 が運ぶ _lib/f7-flow.ts を読むだけ。固定の待ちは置かない。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { admin } from "../_lib/api";
@@ -13,6 +13,7 @@ import {
   mateOf,
   noteRow,
   noticeBox,
+  notesOf,
   openBell,
   searchFor,
   ticketFor,
@@ -60,6 +61,9 @@ async function world(page: Page, browser: Parameters<typeof mateOf>[0], tag: str
   const me = await newcomer(page, box, tag);
   const mate = await mateOf(browser, me, "権限を外される人");
   mates.push(mate);
+  // 2 人の始めの受け箱は空（鈴の数を「ちょうど 1」と置く前提。招待で入る人・最初のログインが新しい端末の知らせを書くと、ここで原因が分かる）
+  expect(await notesOf(me.memberId), "1 人目の始めの受け箱は空").toHaveLength(0);
+  expect(await notesOf(mate.memberId), "2 人目の始めの受け箱は空").toHaveLength(0);
   const [t] = await admin<{ t: string }>("select tenant_id as t from members where id = $1", [me.memberId]);
   const key = `ZP${randomUUID().slice(0, 6)}`;
   const [g] = await admin<{ id: string }>(

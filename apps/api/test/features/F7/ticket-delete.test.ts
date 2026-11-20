@@ -233,7 +233,7 @@ describe("K-488 消す：子・孫がいる親の扱い（D-125.62）", () => {
     expect((await w.audit("tickets.delete", c))[0]!.payload).toMatchObject({ cause: "cascade" });
   });
 
-  it("K488-API-014 cascade の子に、自分が消せない物（別のグループで edit が無く作った人でもない）がある：403・E-DEL-013。親も子も消えない", async () => {
+  it("K488-API-014 cascade の子に、自分が消せない物（別のグループで edit が無く作った人でもない）がある：403・E-DEL-013。親も子も消えない。見えない子がいる親は扱いを選ばなければ E-DEL-010・move と detach は通る", async () => {
     const p = await w.make(w.creator);
     const mine = await w.make(w.creator, { parent: p });
     const theirs = await w.make(w.creator, { parent: p });
@@ -246,6 +246,32 @@ describe("K-488 消す：子・孫がいる親の扱い（D-125.62）", () => {
     expect(r.status).toBe(403);
     expect(await code(r)).toBe("E-DEL-013");
     expect([await isDeleted(p), await isDeleted(mine), await isDeleted(theirs)]).toEqual([false, false, false]);
+    // 見えない子（別のグループ・作った人でも edit でもない）がいる親：関数は定義者の権限で子を全部数える（K-487 の下見と同じ数え方）。
+    // 扱いを選ばなければ E-DEL-010・move と detach は見えない子も付け替えて通る（見えない子を残して親だけが消えることは無い）
+    const hiddenOf = async (parent: string) => {
+      const h = await w.make(w.creator, { parent });
+      await w.k.f.admin.query("update tickets set scope_id = $2, created_by = $3 where id = $1", [
+        h,
+        w.otherScope,
+        w.stranger.id,
+      ]);
+      return h;
+    };
+    const p2 = await w.make(w.creator);
+    const hidden2 = await hiddenOf(p2);
+    const none = await w.del(w.creator, p2);
+    expect(none.status).toBe(409);
+    expect(await code(none)).toBe("E-DEL-010");
+    expect(await isDeleted(p2)).toBe(false);
+    const dest = await w.make(w.creator);
+    const moved = await w.del(w.creator, p2, { children: "move", parent_id: dest });
+    expect(moved.status, await moved.clone().text()).toBe(200);
+    expect((await w.row(hidden2)).parent_ticket_id).toBe(dest);
+    const p3 = await w.make(w.creator);
+    const hidden3 = await hiddenOf(p3);
+    const detached = await w.del(w.creator, p3, { children: "detach" });
+    expect(detached.status, await detached.clone().text()).toBe(200);
+    expect((await w.row(hidden3)).parent_ticket_id).toBeNull();
   });
 
   it("K488-API-015 子が無いのに children を付けても無視する（子が消えた後・別のタブで先に外された後でも消せる）：200", async () => {
@@ -297,13 +323,16 @@ describe("K-488 消す：承認待ち・走っている AI・消えた後の見�
     expect(by[decided]!).toMatchObject({ withdrawn_at: null, decision: "approve" });
   });
 
-  it("K488-API-018 走っている AI（動いている）は止まる：仕事・実行が stopped（理由はチケットが消されたので止めました）・旗が下りる・段は作業中に戻る・PC に止める合図・後から結果が来ても生き返らない。答えの stopped_runs は 1", async () => {
+  it("K488-API-018 走っている AI（動いている）は止まる：仕事・実行が stopped（理由はチケットが消されたので止めました）・旗が下りる・段は作業中に戻る・PC に止める合図・後から結果が来ても生き返らない・担当者への知らせは出ない。答えの stopped_runs は 1", async () => {
     const p = await fresh("動いているのを消す人");
     const pc = await w.pcOf(p);
     const t = await w.make(p);
     const { runId, jobId } = await w.runningRun(p, pc, t);
+    const noticesBefore = await notices();
     const v = await done(p, t);
     expect(v.stopped_runs).toBe(1);
+    // 消す印（deleted_at）を先に立ててから止めるので、K-464 の「止まったら担当者に知らせ」の引き金は消えたチケットでは書かない
+    expect(await notices()).toBe(noticesBefore);
     const stopped = "チケットが消されたので止めました";
     expect((await q("select * from action_runs where id = $1", [runId]))[0]).toMatchObject({
       status_id: "stopped",

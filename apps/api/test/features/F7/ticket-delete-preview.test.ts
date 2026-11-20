@@ -1,7 +1,10 @@
 // K-487「消す前の下見（previewTicketDelete）」の単体の試験（口・本物の DB）。名前の頭の行 ID（K487-API-…）は 11_tickets/K-487.md の行の表と 1 対 1。
 // 口：GET /api/v1/tickets/:id/delete-preview → 200 { data: TicketDeletePreview }
-//   { children, descendants, attachments, artifacts, pending_approvals, links, running_runs, restorable_until }（件数は整数・restorable_until は 30 日後の ISO）
-//   消す人（作った人か、そのグループで tickets の edit を持つ人・D-125.62・PM の決め P14）だけが読める。数えるのはそのチケット自身の物（子・孫の物は数えない）。
+//   { children, descendants, attachments, artifacts, pending_approvals, links, running_runs, descendant_pending_approvals, descendant_running_runs, restorable_until }
+//   （件数は整数・restorable_until は 30 日後の ISO）
+//   消す人（作った人か、そのグループで tickets の edit を持つ人・D-125.62・PM の決め P14）だけが読める。承認待ち・添付・成果物・つながり・走っている実行は、そのチケット自身の物を数える。
+//   子・孫の分は別の 2 つ（descendant_pending_approvals・descendant_running_runs＝「一緒に消す」を選んだときに取り下げ・止まる分）。子と孫の数え方は消す口（K-488）と同じ
+//   （DB の関数で、呼んだ人に見えない子も全部数える。つながりだけは呼んだ人に見える相手との分）。
 // 土台は ticket-delete.harness.ts（K-62 の試験の道具の上・口の振る舞いは apps/api/src/hooks/ticket-delete-preview.ts を最初の要求のときに読む）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -24,12 +27,16 @@ type Preview = {
   pending_approvals: number;
   links: number;
   running_runs: number;
+  descendant_pending_approvals: number;
+  descendant_running_runs: number;
   restorable_until: string;
 };
 const KEYS = [
   "artifacts",
   "attachments",
   "children",
+  "descendant_pending_approvals",
+  "descendant_running_runs",
   "descendants",
   "links",
   "pending_approvals",
@@ -45,7 +52,7 @@ const setDeleted = (id: string, when = "now()") =>
   w.k.f.admin.query(`update tickets set deleted_at = ${when}, deleted_by = $2 where id = $1`, [id, w.creator.id]);
 
 describe("K-487 消す前の下見：件数", () => {
-  it("K487-API-001 何も付いていないチケットを作った人が下見：200・件数はどれも 0・restorable_until は今から 30 日後。答えの鍵は 8 個ちょうど・Cache-Control は private と no-store", async () => {
+  it("K487-API-001 何も付いていないチケットを作った人が下見：200・件数はどれも 0・restorable_until は今から 30 日後。答えの鍵は 10 個ちょうど・Cache-Control は private と no-store", async () => {
     const t = await w.make(w.creator);
     const r = await w.preview(w.creator, t);
     expect(r.status, await r.clone().text()).toBe(200);
@@ -61,6 +68,8 @@ describe("K-487 消す前の下見：件数", () => {
       pending_approvals: 0,
       links: 0,
       running_runs: 0,
+      descendant_pending_approvals: 0,
+      descendant_running_runs: 0,
     });
     const days = (Date.parse(v.restorable_until) - Date.now()) / 86400_000;
     expect(Number.isNaN(days)).toBe(false);
@@ -152,6 +161,90 @@ describe("K-487 消す前の下見：件数", () => {
     await w.link(c, p);
     expect(await ok(w.creator, p)).toMatchObject({ attachments: 0, pending_approvals: 0, links: 1, children: 1 });
     expect(await ok(w.creator, c)).toMatchObject({ attachments: 1, pending_approvals: 1, links: 1 });
+  });
+});
+
+describe("K-487 消す前の下見：子・孫の分と見えない子", () => {
+  it("K487-API-018 子・孫の分：descendant_pending_approvals は子と孫の決まっていない承認、descendant_running_runs は子と孫の走っている実行。そのチケット自身の分は pending_approvals・running_runs のまま。子は自分の子孫の分だけ", async () => {
+    const pc = await w.pcOf(w.creator);
+    const p = await w.make(w.creator);
+    const c = await w.make(w.creator, { parent: p });
+    const g = await w.make(w.creator, { parent: c });
+    await w.approval(p, w.creator); // 自分の分
+    await w.approval(c, w.creator);
+    await w.approval(c, w.creator, { decided: true }); // 決まった承認は数えない
+    await w.approval(g, w.creator);
+    const run = await w.runningRun(w.creator, pc, c);
+    expect(await ok(w.creator, p)).toMatchObject({
+      pending_approvals: 1,
+      running_runs: 0,
+      descendant_pending_approvals: 2,
+      descendant_running_runs: 1,
+    });
+    expect(await ok(w.creator, c)).toMatchObject({
+      pending_approvals: 1, // 決まっていない 1 つだけ（決まった 1 つは数えない）
+      running_runs: 1,
+      descendant_pending_approvals: 1,
+      descendant_running_runs: 0,
+    });
+    expect(await ok(w.creator, g)).toMatchObject({ descendant_pending_approvals: 0, descendant_running_runs: 0 });
+    const f = await w.k.finish(pc, run.jobId, { state: "stopped", reason: "止まりました" });
+    expect(f.status).toBe(201);
+    expect(await ok(w.creator, p)).toMatchObject({ descendant_running_runs: 0, descendant_pending_approvals: 2 });
+  });
+
+  it("K487-API-019 見えない子：呼んだ人に見えないグループの子・孫も children・descendants と子・孫の分の件数に入る（消す口 K-488 と同じ数え方）。つながりだけは呼んだ人に見える相手との分で、見えない子とのつながりは入らない", async () => {
+    const p = await w.make(w.creator);
+    await w.make(w.creator, { parent: p }); // 見える子
+    const hidden = await w.make(w.creator, { parent: p });
+    await w.k.f.admin.query("update tickets set scope_id = $2, created_by = $3 where id = $1", [
+      hidden,
+      w.otherScope,
+      w.stranger.id,
+    ]);
+    const hiddenGrand = await w.make(w.stranger, { parent: hidden, scope: w.otherScope });
+    await w.approval(hidden, w.stranger);
+    await w.approval(hiddenGrand, w.stranger);
+    await w.link(p, hidden);
+    const mine = await ok(w.creator, p);
+    expect(mine).toMatchObject({ children: 2, descendants: 3, descendant_pending_approvals: 2, links: 0 });
+    // 見えない子の側からは、親が見えないので 404（子を覗けない）
+    expect((await w.preview(w.creator, hidden)).status).toBe(404);
+  });
+
+  it("K487-API-020 DB の関数の守り（2 層目）：子・孫を数える app.ticket_descendant_counts は security definer・search_path に pg_temp・public から外し kaname_app だけに渡す。別の会社の文脈で直に呼ぶと { ok: false }・何も書かない", async () => {
+    const fn = (
+      await w.k.q<{ definer: boolean; cfg: string[] | null; pub: boolean; app: boolean }>(
+        `select p.prosecdef as definer, p.proconfig as cfg, has_function_privilege('public', p.oid, 'execute') as pub,
+                has_function_privilege('kaname_app', p.oid, 'execute') as app
+           from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and p.proname = 'ticket_descendant_counts'`,
+      )
+    )[0]!;
+    expect(fn.definer).toBe(true);
+    expect(fn.cfg?.join(",") ?? "").toMatch(/search_path=.*pg_temp/);
+    expect(fn.pub).toBe(false);
+    expect(fn.app).toBe(true);
+    const t = await w.make(w.creator);
+    await w.make(w.creator, { parent: t });
+    const call = async (tenantId: string, userId: string) => {
+      const c = await w.k.f.pool.connect();
+      try {
+        await c.query("begin");
+        await c.query(
+          "select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true), set_config('app.role', 'member', true)",
+          [tenantId, userId],
+        );
+        const r = (await c.query<{ v: Record<string, unknown> }>("select app.ticket_descendant_counts($1) as v", [t]))
+          .rows[0]!.v;
+        await c.query("rollback");
+        return r;
+      } finally {
+        c.release();
+      }
+    };
+    expect(await call(w.k.O.tenantId, w.outsider.id)).toMatchObject({ ok: false });
+    expect(await call(w.k.T.tenantId, w.creator.id)).toMatchObject({ ok: true, children: 1, descendants: 1 });
+    expect(await w.k.n("select count(*) as n from tickets where id = $1 and deleted_at is not null", [t])).toBe(0);
   });
 });
 

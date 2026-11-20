@@ -50,7 +50,7 @@ function brokenOf(cause: BrokenCause | undefined): { line: string; sub: string }
       };
     case "browser":
       return {
-        line: "AI が Chrome を使えません。",
+        line: "AI がブラウザを使えませんでした。",
         sub: "「PC をつなぐ」の画面に、つなぎ方と「もう一度確かめる」があります",
       };
     default:

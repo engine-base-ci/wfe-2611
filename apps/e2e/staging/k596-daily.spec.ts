@@ -108,14 +108,15 @@ test("K596-STG-01 毎日見る（本物のメール・本物の PC の輪）：�
     .or(noticeBox(page).getByRole("button"))
     .filter({ hasText: MSG.approvalText });
   await expect(row, "承認待ちの行が 1 つ").toHaveCount(1);
+  // 数は「押す前から 1 減る」で比べる：PC をつなぐと本物の口が「PC をつなぎました」の知らせ（bridge.connected・未読）を書くので、押した後の数は 0 にならない。staging では DB を触れず消せない
+  const unreadBefore = unreadOf(await readAs(page, "/shell"));
   expect(await pressAndAnswer(page, row, "PATCH", NOTICE_RE), "既読の口が受ける（200）").toBe(200);
   await expect.poll(() => pathOf(page), "押した行のチケットの詳細へ").toBe(`/tickets/${t}`);
   await expect(h1(page, title)).toBeVisible();
-  const unread = await readAs(page, "/shell");
-  expect(
-    (unread.data as { notifications_unread?: number } | null)?.notifications_unread,
-    "外枠の数は 0（別の GET の読み直し）",
-  ).toBe(0);
+  expect(unreadBefore, "押す前の数は承認待ちの知らせを含む").toBeGreaterThanOrEqual(1);
+  expect(unreadOf(await readAs(page, "/shell")), "外枠の数が押す前から 1 減る（別の GET の読み直し）").toBe(
+    unreadBefore - 1,
+  );
   // 探す：題名で見つけて開く
   await page.goto("/tickets");
   const found = await searchFor(page, key);
@@ -124,8 +125,9 @@ test("K596-STG-01 毎日見る（本物のメール・本物の PC の輪）：�
   await hit.click();
   await expect.poll(() => pathOf(page), "探した行のチケットへ").toBe(`/tickets/${t}`);
   // 絞って保存：グループの一覧で「完了以外」→ 保存 → 左のメニューに並ぶ
-  const detail = (await readAs(page, `/tickets/${t}`)).data as { scope_id?: string; scope?: { id?: string } } | null;
-  const scope = detail?.scope_id ?? detail?.scope?.id ?? "";
+  // getTicket の答えは { ticket, sections, kind, stage, … }。グループの id は ticket.scope_id（最上段に scope_id は無い）
+  const detail = (await readAs(page, `/tickets/${t}`)).data as { ticket?: { scope_id?: string } } | null;
+  const scope = detail?.ticket?.scope_id ?? "";
   expect(scope, "チケットのグループが分かる").not.toBe("");
   await page.goto(`/tickets?view=all&scope=${scope}`);
   const viewName = `統合 ${key}`;
@@ -144,6 +146,10 @@ test("K596-STG-01 毎日見る（本物のメール・本物の PC の輪）：�
   await expect(h1(page, title), "戻した詳細に題名が出る").toBeVisible();
   expect((await readAs(page, `/tickets/${t}`)).status, "別の GET で読める").toBe(200);
 });
+
+/** 口 /shell の答えの未読の数（getShell の notifications_unread） */
+const unreadOf = (r: { data: unknown }): number =>
+  (r.data as { notifications_unread?: number } | null)?.notifications_unread ?? -1;
 
 /** 消す → 一覧へ移る → 知らせ「…を消しました」の「元に戻す」を押す。戻す口の答えの番号を返す */
 async function deleteHereAndUndo(page: Page, t: string, title: string): Promise<number> {
@@ -174,5 +180,9 @@ test("K596-STG-02 会社の分け：別の会社の人は、1 本目の会社の
   expect(res?.status(), "画面は開く").toBe(200);
   await expect(page.getByText(MSG.notFound), "見つかりませんでしたの画面").toBeVisible();
   await page.goto("/tickets");
-  await expect(bell(page), "別の会社の鈴に 1 本目の知らせは出ない").toHaveAttribute("aria-label", "知らせ");
+  // 鈴の数 0 は期待しない：登録の直後の最初のログインは新しい端末の知らせを出さない（K52-API-025）が、2 段階を付ける道で設定の知らせが増えるかは
+  // K-319・K-321 に書いていない。守りたいのは「1 本目の会社の知らせが混ざらない」ことなので、箱を開いて 1 本目の行・題名が無いことを見る
+  const theirBox = await openBell(page);
+  await expect(theirBox.getByText(MSG.approvalText), "別の会社の鈴に 1 本目の承認待ちの知らせは出ない").toHaveCount(0);
+  await expect(page.getByText(handoff.key!), "別の会社の画面のどこにも 1 本目の印が出ない").toHaveCount(0);
 });

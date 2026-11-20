@@ -2,7 +2,7 @@
 // 口：GET /api/v1/scopes/:id/overview（getScopeOverview）。読むだけ。
 //   答え：{ by_stage: [{ stage: { id, key, name }, count }], milestones: [], recent: [{ ticket: { id, number, title }, at, by: { id, display_name } | null, kind, text, count }], total }
 //   見える範囲：そのグループとその下のグループのチケットのうち、呼んだ人に見える（行の守り）・消していない・他人の取り込みの下書きでない物。
-//   グループが呼んだ人に見えない（席の木の外）・無い・別の会社・消した は 404 E-PAGE-001。
+//   見えないグループの 404 の code は 2 通り：入口の行の確かめ（op.ts・scopes は行の守りで見える物）が先に返す無い uuid・別の会社の人・別の会社のグループは NOT_FOUND、口が返す見えるが席の木の外・消したグループは E-PAGE-001。
 //   最近の更新：直近 14 日のやり取り（書き込み・変更の 1 行・仕組みの 1 行）がある物を、チケットごとに最新の 1 行にまとめ、新しい順に 10 件まで。count は 14 日の中の件数。
 // 口の振る舞いは apps/api/src/hooks/scope-overview.ts。口の振る舞いは準備では読まず、最初の要求の前に 1 回だけ読む（切る段の smoke の決まり）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
@@ -58,17 +58,17 @@ const counts = (o: Overview) => Object.fromEntries(o.by_stage.map((x) => [x.stag
 async function world(label: string): Promise<World> {
   const A = await f.company(`K477 ${label}`, "OA");
   const B = await f.company(`K477 ${label} の別の会社`, "OB");
-  const scope = async (name: string, parent: string) =>
+  // チケットの番号は「グループの頭＋連番」で、会社の中で 1 つだけ（tickets_tenant_id_number_key）。頭を付けないと全部のグループが T-1 から始めて重なるので、グループごとに別の頭を付ける
+  const scope = async (name: string, parent: string, prefix: string) =>
     (
-      await one<{ id: string }>("insert into scopes (tenant_id, parent_id, name) values ($1, $2, $3) returning id", [
-        A.tenantId,
-        parent,
-        name,
-      ])
+      await one<{ id: string }>(
+        "insert into scopes (tenant_id, parent_id, name, ticket_prefix) values ($1, $2, $3, $4) returning id",
+        [A.tenantId, parent, name, prefix],
+      )
     ).id;
-  const g1 = await scope("営業", A.rootScope);
-  const g1a = await scope("営業の下", g1);
-  const g2 = await scope("開発", A.rootScope);
+  const g1 = await scope("営業", A.rootScope, "G1");
+  const g1a = await scope("営業の下", g1, "G1A");
+  const g2 = await scope("開発", A.rootScope, "G2");
   return {
     tenantId: A.tenantId,
     root: A.rootScope,
@@ -135,7 +135,7 @@ async function message(
   o: {
     by?: Person | null;
     kind?: "post" | "change" | "system";
-    body?: string;
+    body?: string | null;
     daysAgo?: number;
     minutesAgo?: number;
     deleted?: boolean;
@@ -151,7 +151,7 @@ async function message(
       t.id,
       by?.id ?? null,
       kind,
-      o.body ?? "進めました",
+      o.body === undefined ? "進めました" : o.body,
       o.daysAgo ?? 0,
       o.minutesAgo ?? 0,
       o.deleted === true,
@@ -263,7 +263,7 @@ describe("K-477 グループの概要を読む（getScopeOverview・本物の DB
     expect((await overviewOk(w.a, w.g1)).total).toBe(2); // 取り込んだ本人には下書きも数える
   });
 
-  it("K477-API-006 見えないグループは 404 E-PAGE-001（件数を返さない）：別のグループの席・席の木の外の上のグループ・別の会社の人・無い uuid・消したグループ・別の会社のグループ", async () => {
+  it("K477-API-006 見えないグループは 404（件数を返さない）：入口が先に止める 3 つ（別の会社の人・無い uuid・別の会社のグループ）は code NOT_FOUND、口が止める 3 つ（別のグループの席・席の木の外の上のグループ・消したグループ）は E-PAGE-001", async () => {
     const w = await world("見えない");
     await ticket(w, { scope: w.g1 });
     const gone = (
@@ -272,19 +272,20 @@ describe("K-477 グループの概要を読む（getScopeOverview・本物の DB
         [w.tenantId, w.root],
       )
     ).id;
-    const cases: [Person, string][] = [
-      [w.b, w.g1], // g2 の席から g1
-      [w.a, w.root], // g1 の席から上の root
-      [w.outsider, w.g1], // 別の会社の人から会社 A のグループ
-      [w.top, randomUUID()],
-      [w.top, gone],
-      [w.top, w.otherRoot], // 会社 A の人から別の会社のグループ
+    // 入口の行の確かめ（op.ts）が先に返す 404 の code は NOT_FOUND。口まで来た 404 は E-PAGE-001
+    const cases: [Person, string, string][] = [
+      [w.b, w.g1, "E-PAGE-001"], // g2 の席から g1（見えるが席の木の外）
+      [w.a, w.root, "E-PAGE-001"], // g1 の席から上の root（席の木の外）
+      [w.outsider, w.g1, "NOT_FOUND"], // 別の会社の人から会社 A のグループ
+      [w.top, randomUUID(), "NOT_FOUND"], // 無い uuid
+      [w.top, gone, "E-PAGE-001"], // 消したグループ
+      [w.top, w.otherRoot, "NOT_FOUND"], // 会社 A の人から別の会社のグループ
     ];
-    for (const [who, scope] of cases) {
+    for (const [who, scope, code] of cases) {
       const r = await overview(who, scope);
       expect(r.status, scope).toBe(404);
       const j = await json(r);
-      expect(j["code"]).toBe("E-PAGE-001");
+      expect(j["code"], scope).toBe(code);
       expect(JSON.stringify(j)).not.toContain("by_stage");
     }
   });
@@ -363,6 +364,11 @@ describe("K-477 グループの概要を読む（getScopeOverview・本物の DB
     const text = Object.fromEntries(d.recent.map((x) => [x.ticket.title, x.text]));
     expect(text["80"]).toBe("あ".repeat(80));
     expect(text["81"]).toBe(`${"い".repeat(80)}…`);
+    // 本文が無い（null）やり取り（本文を入れない仕組みの 1 行）は text が空の字・500 にしない
+    const empty = await ticket(w, { scope: w.g1, title: "本文なし" });
+    await message(w, empty, { by: null, kind: "system", body: null, minutesAgo: 5 });
+    const d2 = await overviewOk(w.a, w.g1);
+    expect(d2.recent.find((x) => x.ticket.title === "本文なし")!.text).toBe("");
   });
 
   it("K477-API-012 最近の更新に出さない物：消したやり取り・消したチケット・ほかのグループのチケット・他の人の取り込みの下書き", async () => {

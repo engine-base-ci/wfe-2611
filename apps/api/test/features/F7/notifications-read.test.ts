@@ -58,25 +58,35 @@ const markRead = (p: Person, id: string, read: unknown = true) =>
 const readAll = (p: Person, body: unknown = {}) => req("POST", "/notifications/read-all", { body, headers: auth(p) });
 const readAt = async (id: string) => (await rowOf(id))!["read_at"] as Date | null;
 
-/** この試験の中だけ、notifications の行の守り（読む・書く）を「同じ会社なら誰でも」に緩め、終わったら元に戻す（上流を故意に壊して口の文の条件を見る・G-02） */
+/**
+ * この試験の中だけ、notifications の行の守り（読む・書く）を「同じ会社なら誰でも」に緩め、終わったら元に戻す（上流を故意に壊して口の文の条件を見る・G-02）。
+ * K-461 の gen_rls が作る守りは操作ごとに 4 本：notifications_self_read（select）と
+ * notifications_self_only_write_insert・_update・_delete。insert は with check だけ・delete は using だけ・update は両方を持つので、操作ごとに緩める。
+ */
 async function loosened<R>(body: () => Promise<R>): Promise<R> {
   const rows = (
-    await f.admin.query<{ policyname: string; qual: string | null; with_check: string | null }>(
-      "select policyname, qual, with_check from pg_policies where tablename = 'notifications' and policyname in ('notifications_self_read', 'notifications_self_only_write')",
+    await f.admin.query<{ policyname: string; cmd: string; qual: string | null; with_check: string | null }>(
+      "select policyname, cmd, qual, with_check from pg_policies where tablename = 'notifications' and (policyname = 'notifications_self_read' or policyname like 'notifications\\_self\\_only\\_write\\_%') order by policyname",
     )
   ).rows;
-  expect(rows.map((r) => r.policyname).sort()).toEqual(["notifications_self_only_write", "notifications_self_read"]);
+  expect(rows.map((r) => r.policyname)).toEqual([
+    "notifications_self_only_write_delete",
+    "notifications_self_only_write_insert",
+    "notifications_self_only_write_update",
+    "notifications_self_read",
+  ]);
+  const clause = (r: (typeof rows)[number], open: boolean): string => {
+    const using = open ? "true" : r.qual;
+    const check = open ? "true" : (r.with_check ?? r.qual);
+    if (r.cmd === "INSERT") return `with check (${check})`;
+    if (r.cmd === "UPDATE") return `using (${using}) with check (${check})`;
+    return `using (${using})`;
+  };
   try {
-    for (const r of rows) {
-      const check = r.policyname === "notifications_self_only_write" ? " with check (true)" : "";
-      await f.admin.query(`alter policy ${r.policyname} on notifications using (true)${check}`);
-    }
+    for (const r of rows) await f.admin.query(`alter policy ${r.policyname} on notifications ${clause(r, true)}`);
     return await body();
   } finally {
-    for (const r of rows) {
-      const check = r.with_check ? ` with check (${r.with_check})` : "";
-      await f.admin.query(`alter policy ${r.policyname} on notifications using (${r.qual})${check}`);
-    }
+    for (const r of rows) await f.admin.query(`alter policy ${r.policyname} on notifications ${clause(r, false)}`);
   }
 }
 
@@ -93,6 +103,7 @@ async function breakUpdate<R>(id: string, body: () => Promise<R>): Promise<R> {
     return await body();
   } finally {
     await f.admin.query(`drop trigger if exists ${name} on notifications`);
+    await f.admin.query("drop function if exists app.k462_test_raise()");
   }
 }
 

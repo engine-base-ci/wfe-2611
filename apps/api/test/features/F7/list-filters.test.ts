@@ -156,7 +156,7 @@ describe("K-472 一覧の絞り込み：人・段・種別・取引先・完了"
     }
   });
 
-  it("K472-API-011 全部 AND：担当者・段・題名（q）・グループ（scope_id）を重ねると、全部に合うものだけ", async () => {
+  it("K472-API-011 全部 AND：担当者・段・題名（q）・グループ（scope_id）を重ねると、全部に合うものだけ。完了（done）と段（stage_id）の組も同じ（done=false に完了の段は 0 件）", async () => {
     const w = await world();
     const grp = (
       await f.admin.query<{ id: string }>(
@@ -173,6 +173,14 @@ describe("K-472 一覧の絞り込み：人・段・種別・取引先・完了"
       .rows[0]!.s;
     const query = `view=all&assignee_id=${w.me.id}&stage_id=${todoStage}&q=${q("請求")}&scope_id=${grp}`;
     expect(ids(await L(w, query))).toEqual([hit.id]);
+    // done と stage_id を重ねる：完了でない・完了の段の組は 0 件、組が合えば出る
+    const doneStage = (
+      await f.admin.query<{ s: string }>("select stage_id as s from tickets where id = $1", [wrongStage.id])
+    ).rows[0]!.s;
+    const inGroup = `view=all&scope_id=${grp}`;
+    expect(ids(await L(w, `${inGroup}&done=false&stage_id=${doneStage}`))).toEqual([]);
+    expect(ids(await L(w, `${inGroup}&done=true&stage_id=${todoStage}`))).toEqual([]);
+    expect(ids(await L(w, `${inGroup}&done=true&stage_id=${doneStage}`))).toEqual([wrongStage.id]);
   });
 
   it("K472-API-012 見えないものは絞っても出ない：見えないグループ・消した・他の人の下書きのチケットは、担当者の指定でも出ない", async () => {

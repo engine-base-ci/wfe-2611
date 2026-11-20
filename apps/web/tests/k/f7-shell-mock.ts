@@ -10,8 +10,9 @@
 //     GET   /api/v1/search               → { data: SearchHit[] }（K-468〜K-470。SearchHit は kind・id・title・snippet・url の 5 つ。問い合わせ q・kinds・limit。
 //                                           q が空なら data は空。kinds の名前は ticket・decision・conversation・knowledge）
 //     失敗は { error, code } の体（文は正本の E-PAGE-007 など）。口に飛んだ要求は calls に "METHOD /path?query" で残す
-//   知らせの params の欄（reply_due・due_on・reason）は K-461 の kinds.ts の PARAM_KEYS に合わせて仮に置いた（K-461 の md が欄の名前を決めていない）。差があればここと
-//   画面の文の表（features/F7/notice/notice-text.ts）の 2 か所を直す。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
+//   知らせの params の欄（reply_due・reason ほか）は K-461 の kinds.ts の `PARAM_KEYS`（全体の 11 個の集まり。K-461 の md の「params に通す欄」の表）に合わせた。`due_on` は
+//   入れない（期限の変更の知らせは日付を持たない・P13）。差があればここと画面の文の表（features/F7/notice/notice-text.ts）の 2 か所を直す。
+//   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import type { Page, Request, Route } from "@playwright/test";
 import { shellData, type ShellOpts } from "./shell-answer";
 

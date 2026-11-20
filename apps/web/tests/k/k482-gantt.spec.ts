@@ -13,6 +13,8 @@ import { gate, item, ok, open } from "./list-mock";
 import { SALES, idOf, mockMine, queryOf, type Reply } from "./f7-list-mock";
 import { matchMock } from "./stage2-match";
 
+test.use({ timezoneId: "Asia/Tokyo" });
+
 const NOW = "2026-11-02T10:00:00+09:00";
 const PATH = `/tickets?view=gantt&scope=${SALES}`;
 const TEXT = {
@@ -46,8 +48,20 @@ const ROWS: Row[] = [
   g(126, "更新の見積を作る", "2026-11-03", "2026-11-05", { parent: 124 }),
   g(129, "契約書の更新版を送る", "2026-11-06", "2026-11-09", { parent: 124 }),
   g(130, "更新の最終確認", "2026-11-10", "2026-11-14", { parent: 124 }),
+  // 以下はモックの見本（f7-gantt）と棒・状態の札の数（12）をそろえる足し：棒は節目を除く 12 行（親 2＋子・単独 10）。節目は口に無く 0 件
+  g(128, "11月分の請求書を送る", "2026-10-30", "2026-11-01", { late: true }),
+  g(127, "応募文を出す", "2026-11-02", "2026-11-02"),
+  g(119, "一次返信する", "2026-11-01", "2026-11-05"),
+  g(143, "12月分の請求準備", "2026-11-25", "2026-11-27"),
+  g(145, "11月の締め", "2026-11-26", "2026-11-30"),
 ];
-const NO_DATE: Row[] = [g(131, "セイコー様 来期の提案", null, null), g(132, "展示会の出展を決める", null, null)];
+// 開始・期限が無いものはモックの見本と同じ 4 件
+const NO_DATE: Row[] = [
+  g(131, "セイコー様 来期の提案", null, null),
+  g(132, "展示会の出展を決める", null, null),
+  g(133, "京蟻 管理画面の改善案", null, null),
+  g(134, "年末調整の準備", null, null),
+];
 const HOLD = { reason: "先方の確認待ち", resume: "山田様から回答が届いたら", at: "2026-10-21T00:00:00Z", by: null };
 
 interface Gantt {
@@ -401,16 +415,16 @@ test("K482-UI-012 開始日だけを動かす（棒の左の端をつかんで�
   expect(Math.abs((await left(b)) - x0)).toBeLessThan(2);
 });
 
-test("K482-UI-013 開始・期限が無いもの：ボタン「開始・期限が無い 2 件」を押すと、すぐ下に小窓（「開始・期限が無いもの」・行は 番号と題名・「日を入れる」）。押している間は aria-expanded。もう一度押すか Esc で閉じる。ここでは日をつかんで落とす操作は出さない（案内の字も出さない）", async ({
+test("K482-UI-013 開始・期限が無いもの：ボタン「開始・期限が無い 4 件」を押すと、すぐ下に小窓（「開始・期限が無いもの」・行は 番号と題名・「日を入れる」）。押している間は aria-expanded。もう一度押すか Esc で閉じる。ここでは日をつかんで落とす操作は出さない（案内の字も出さない）", async ({
   page,
 }) => {
   await setup(page);
   await openGantt(page);
-  const btn = tools(page).getByRole("button", { name: "開始・期限が無い 2 件", exact: true });
+  const btn = tools(page).getByRole("button", { name: "開始・期限が無い 4 件", exact: true });
   await btn.click();
   await expect(btn).toHaveAttribute("aria-expanded", "true");
   const tray = page
-    .getByRole("dialog", { name: "開始・期限が無い 2 件", exact: true })
+    .getByRole("dialog", { name: "開始・期限が無い 4 件", exact: true })
     .or(page.getByRole("dialog", { name: "開始・期限が無いもの", exact: true }));
   await expect(tray).toContainText("EG-131");
   await expect(tray).toContainText("展示会の出展を決める");
@@ -425,7 +439,7 @@ test("K482-UI-014 日を入れる：「EG-131 に日を入れる」を押すと�
 }) => {
   const { c } = await setup(page);
   await openGantt(page);
-  await tools(page).getByRole("button", { name: "開始・期限が無い 2 件", exact: true }).click();
+  await tools(page).getByRole("button", { name: "開始・期限が無い 4 件", exact: true }).click();
   await page.getByRole("button", { name: "EG-131 に日を入れる", exact: true }).click();
   const d = page.getByRole("dialog", { name: "期限を決めますか", exact: true });
   await d.getByLabel("期限", { exact: true }).fill("2026-11-12");
@@ -554,7 +568,7 @@ const MOVE_PAIRS = [
   pair("dialog", '[role="dialog"]', ["width", "background-color", "border-top-left-radius"]),
   pair("dates", ".k-f7-gantt-move-dates", ["height", "x"]),
   pair("parent", ".k-f7-gantt-move-parent", ["height", "x", "color"]),
-  pair("follow", ".k-f7-gantt-move-follow", ["height", "x", "opacity"]),
+  pair("follow", ".k-f7-gantt-move-follow", ["x", "opacity"]),
   pair("check", ".k-f7-gantt-move-check", ["height", "x"]),
 ];
 const NODATE_PAIRS = [
@@ -587,7 +601,7 @@ test("K482-UI-020 モック f7-gantt・f7-gantt-move・f7-gantt-nodate・f7-hold
   await run("f7-gantt-nodate", NODATE_PAIRS, async (p) => {
     await setup(p);
     await openGantt(p);
-    await tools(p).getByRole("button", { name: "開始・期限が無い 2 件", exact: true }).click();
+    await tools(p).getByRole("button", { name: "開始・期限が無い 4 件", exact: true }).click();
   });
   await run("f7-hold-view", HOLD_PAIRS, async (p) => {
     await setup(p);

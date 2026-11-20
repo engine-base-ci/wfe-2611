@@ -1,7 +1,8 @@
 // K-599「段 8 の外枠と詳細の差し込み口（外枠の鈴と探す欄・左のメニューの保存した条件・詳細の期限と「…」・止まった箱ぜんたい）を、入れた時点では何も出さずに足す」の試験
 //   （実 Chrome と、ファイルを読む試験・実装より先に積む）。一覧の差し込み口（見え方のタブ・期限の印・数の札と絞りの札・extra と counts）は K-600 が持つ（試験は k600-f7-list-slots.spec.ts）。
 //   差し込み口の名前と形（後ろの画面の葉 K-466・K-467・K-471・K-479・K-484・K-486・K-590 が読む）：
-//     features/F7/shell-slots.tsx  …… useNoticeSlot・NoticeSlot・useSearchSlot・SearchSlot・SavedViewSlot（外枠。Shell の props に渡す shellProps と、Shell の中に置く node）
+//     features/F7/shell-slots.tsx  …… useNoticeSlot・NoticeSlot・useSearchSlot・SearchSlot・SavedViewSlot（外枠。Shell の props に渡す shellProps と、Shell の中に置く node）・
+//                                      groupHref（左のメニューのグループの行の行き先。概要が本物になるまで null＝行は押せない形。K-466 が外枠の groups に使い、K-480 が区画を本物にする）
 //     features/F7/detail-slots.tsx …… DueSlot（期限を変える）・MoreMenuSlot（「…」）・StoppedHandSlot（止まった箱ぜんたい。ticket・run 全体・delegate・children）
 //   2 つの入口は区画のファイル（features/F7/<区画>/…-slot.tsx）からの書き出しだけ。後ろの葉は自分の区画のファイルだけを直す。
 //   どの差し込み口も、この葉では「中身（children＝今の要素）をそのまま返すか、何も出さない」。だから本番の外枠と詳細の見た目と操作は今のまま。
@@ -43,7 +44,14 @@ const exportsOf = (s: string) => {
 
 const F7 = "features/F7";
 const COLLECTORS: Record<string, readonly string[]> = {
-  [`${F7}/shell-slots.tsx`]: ["NoticeSlot", "SavedViewSlot", "SearchSlot", "useNoticeSlot", "useSearchSlot"],
+  [`${F7}/shell-slots.tsx`]: [
+    "NoticeSlot",
+    "SavedViewSlot",
+    "SearchSlot",
+    "groupHref",
+    "useNoticeSlot",
+    "useSearchSlot",
+  ],
   [`${F7}/detail-slots.tsx`]: ["DueSlot", "MoreMenuSlot", "StoppedHandSlot"],
 };
 /** 区画のファイル（後ろの葉が自分のファイルだけを直す）。入口の書き出し元 */
@@ -54,11 +62,12 @@ const SECTIONS = [
   "due/due-slot",
   "delete/more-menu-slot",
   "stopped/stopped-hand-slot",
+  "overview/group-link-slot",
 ] as const;
 
 // ---- ファイルを読む（ブラウザ不要） ----
 
-test("K599-SL-001 差し込み口の入口 2 つ：shell-slots.tsx（5）・detail-slots.tsx（3）が、決めた名前をちょうど書き出す（export function でも export { … } from でもよい）。区画のファイルからの書き出しがある", () => {
+test("K599-SL-001 差し込み口の入口 2 つ：shell-slots.tsx（6）・detail-slots.tsx（3）が、決めた名前をちょうど書き出す（export function でも export { … } from でもよい）。区画のファイルからの書き出しがある", () => {
   for (const [file, names] of Object.entries(COLLECTORS)) {
     const s = src(file);
     expect(exportsOf(s), file).toEqual([...names].sort());
@@ -66,7 +75,7 @@ test("K599-SL-001 差し込み口の入口 2 つ：shell-slots.tsx（5）・deta
   }
 });
 
-test("K599-SL-002 区画のファイル 6 個が在り、2 つの入口のどれかがそのファイルを読む（読まれないファイルが無い）。区画のファイルは口を呼ぶ部品を直に import しない形にはまだ縛らない（後ろの葉が本物にする）", () => {
+test("K599-SL-002 区画のファイル 7 個が在り、2 つの入口のどれかがそのファイルを読む（読まれないファイルが無い）。区画のファイルは口を呼ぶ部品を直に import しない形にはまだ縛らない（後ろの葉が本物にする）", () => {
   const all = Object.keys(COLLECTORS)
     .map((f) => src(f))
     .join("\n");
@@ -83,7 +92,7 @@ test("K599-SL-002 区画のファイル 6 個が在り、2 つの入口のどれ
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
-test("K599-SL-003 差し込み口は前からのファイルに入っている：ticket-shell.tsx（useNoticeSlot・useSearchSlot・NoticeSlot・SearchSlot・belowGroups に SavedViewSlot）・detail-panel.tsx（DueSlot・「日付と時間」の区画に k-f7-due-anchor）・detail-head.tsx（MoreMenuSlot）・ticket-detail.tsx（DelegateBand に slot）・delegate-band.tsx（止まった箱ぜんたい＝RunBox と確認の結果の表を入れた k-check-stack を StoppedHandSlot が包み、ticket・run・delegate を渡す）", () => {
+test("K599-SL-003 差し込み口は前からのファイルに入っている：ticket-shell.tsx（useNoticeSlot・useSearchSlot・NoticeSlot・SearchSlot・belowGroups に SavedViewSlot）・detail-panel.tsx（DueSlot・「日付と時間」の区画に k-f7-due-anchor）・detail-head.tsx（MoreMenuSlot）・ticket-detail.tsx（DelegateBand に slot）・delegate-band.tsx（止まった箱ぜんたい＝RunBox と確認の結果の表を入れた k-check-stack を StoppedHandSlot が包み、ticket・run・delegate・onChanged を渡す）", () => {
   const want: [string, string[]][] = [
     [
       "features/F4/create-ticket/ticket-shell.tsx",
@@ -105,6 +114,9 @@ test("K599-SL-003 差し込み口は前からのファイルに入っている�
   if (!m) bad.push("delegate-band.tsx に <F7.StoppedHandSlot …>…</F7.StoppedHandSlot> が無い");
   else if (!/k-check-stack/.test(m[0]) || !/<RunBox/.test(m[0]) || !/<CheckTable/.test(m[0]))
     bad.push("StoppedHandSlot が止まった箱ぜんたい（k-check-stack・RunBox・CheckTable）を包んでいない");
+  // 読み直し onChanged を渡す（包みの開きタグの中＝k-check-stack より前）。K-486 が書き込みの後に呼ぶ
+  else if (!/onChanged=\{/.test(m[0].slice(0, m[0].indexOf("k-check-stack"))))
+    bad.push("StoppedHandSlot に onChanged（読み直し）を渡していない");
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
@@ -159,7 +171,7 @@ function watch(page: Page) {
   return hits;
 }
 
-test("K599-SL-006 全部の区画のファイル（6 個）が `export const READY`（true か false）を持つ（この葉ではどれも false・本物にする葉が true にする）", () => {
+test("K599-SL-006 全部の区画のファイル（7 個）が `export const READY`（true か false）を持つ（この葉ではどれも false・本物にする葉が true にする）", () => {
   const bad: string[] = [];
   for (const s of SECTIONS) {
     const c = code(src(`${F7}/${s}.tsx`));
@@ -176,6 +188,15 @@ test("K599-SL-007 前からの型の足し：RunView（use-run.ts）に reason_k
   const line = band.split("\n").find((l) => /const showRun\b/.test(l)) ?? "";
   expect(line, "showRun の行が無い").not.toBe("");
   expect(line).toMatch(/taken_over_at/);
+});
+
+test("K599-SL-008 グループの行の行き先 groupHref（overview/group-link-slot.tsx）：scopeId を受けて string か null を返す。READY が false のあいだは null（行は押せない形のまま）で、true のときだけ `/tickets?view=overview&scope=` を頭にした行き先を返す形に書いてある（K-480 が READY を true にする）", () => {
+  const c = code(src(`${F7}/overview/group-link-slot.tsx`));
+  expect(c).toMatch(/export function groupHref\(\s*scopeId:\s*string\s*\):\s*string\s*\|\s*null/);
+  expect(c).toMatch(/READY\s*\?/);
+  expect(c).toContain("/tickets?view=overview&scope=");
+  expect(c, "groupHref が口や状態を使う").not.toMatch(/\bfetch\(|lib\/api|useQuery|useState|useEffect/);
+  if (!ready("overview/group-link-slot")) expect(c).toMatch(/:\s*null\b/);
 });
 
 test("K599-UI-001 外枠（/tickets・幅 1440）は区画が本物になるまで今のまま：鈴と探す欄が在る（READY が false なら鈴は aria-disabled で押せない・探す欄は打てない）・左のメニューの保存した条件の口を呼ばない。F7 の新しい口を呼ばない", async ({

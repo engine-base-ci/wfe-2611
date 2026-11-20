@@ -200,7 +200,6 @@ export async function mockStopped(page: Page, o: StopOptions = {}): Promise<Stop
       const id = viewer === "other" ? SUZUKI : "11111111-0000-4000-8000-000000000007";
       const name = viewer === "other" ? "鈴木" : "山口";
       reply = ok({
-        id,
         member_id: id,
         display_name: name,
         role_id: viewer === "other" ? "member" : "viewer",

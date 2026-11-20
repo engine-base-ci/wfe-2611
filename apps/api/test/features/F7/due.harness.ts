@@ -23,7 +23,7 @@ export const DUE_UNDER_CHILD = "E-DUE-006"; // この期限より後の期限を
 export const DUE_DONE = "E-DUE-007"; // 完了したチケットの期限は変えられません（409）
 export const DUE_STALE = "E-DUE-008"; // ほかの人が先に期限を変えました（409）
 export const VAL_PAST = "E-VAL-012"; // 期限は今日か、それより後の日にしてください（前からある・作る口と同じ）
-export const VAL_NOT_YET = "E-VAL-018"; // まだ変えられない欄（担当者は F8・題名ほかは段 5）
+export const VAL_NOT_YET = "E-VAL-018"; // まだ変えられない欄（担当者は F8 の渡す口・題名・見込みは今は変えられない。優先度・親は K-440 の組）
 export const TEXT: Readonly<Record<string, string>> = {
   [DUE_NO_REASON]: "期限を変える理由を書いてください",
   [DUE_REASON_LONG]: "理由は 200 文字までにしてください",
@@ -120,7 +120,11 @@ export function setupDue() {
     approver = await f.person(T.tenantId, T.rootScope, { name: "承認する人", ticketAbility: "edit" });
     viewer = await f.person(T.tenantId, T.rootScope, { name: "見るだけの人", ticketAbility: "view" });
     stopped = await f.person(T.tenantId, T.rootScope, { name: "止められた人", ticketAbility: "edit" });
-    await f.admin.query("update members set suspended_at = now() where id = $1", [stopped.id]);
+    // members_suspended_ck：止めた時刻と止めた人は一緒に入れる（F5 の止めた人の作り方と同じ）
+    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [
+      stopped.id,
+      boss.id,
+    ]);
     outsider = await f.person(O.tenantId, O.rootScope, { name: "別の会社の人", ticketAbility: "edit" });
     f.limits["updateTicket"] = 10_000;
     f.limits["getTicket"] = 10_000;

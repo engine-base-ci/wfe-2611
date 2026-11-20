@@ -1,7 +1,7 @@
 // K-594 中間テスト（段 8・M4）：期限切れ（K-484 の炎・K-478 の札）→ 期限を変える（K-483・K-484・理由が必須）→ 札が減る（K-474）・カレンダー（K-481）・ガント（K-482）に出る を、
 //   本物のブラウザ・本物の DB・本物の口でつなぐ。中の 1 本 1 本の分岐（日付の境目・同時に変えられた・親子の前後・小窓の誤り・幅）は単体（K-483・K-484・K-481・K-482 の試験）が持つ。
 //   ここはつないだときだけ出るもの：期限の口が書いた値を、一覧の札・月の格子・ガントの行が別の GET で読み直して揃えて出すこと。
-//   口は網の手前で差し替えない（届く頭 x-forwarded-for だけを足す）。道具は K-591 が持ち込む _lib/f7-flow.ts を読むだけ。期限切れは DB で作る（口は過去日を断るため）。
+//   口は網の手前で差し替えない（届く頭 x-forwarded-for だけを足す）。道具は K-460 が運ぶ _lib/f7-flow.ts を読むだけ。期限切れは DB で作る（口は過去日を断るため）。
 //   固定の待ちは置かない（口の答え・画面の要素・DB の値が変わるのを待つ）。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
@@ -80,6 +80,14 @@ test("K594-M4-02 理由が必須：理由を書かずに押しても口は呼ば
 }) => {
   const w = await world(page, "理由");
   const today = jst(0);
+  const changeLines = async (): Promise<number> =>
+    (
+      await admin<{ n: number }>(
+        "select count(*)::int as n from ticket_messages where ticket_id = $1 and kind = 'change'",
+        [w.late],
+      )
+    )[0]!.n;
+  const linesBefore = await changeLines();
   await openTicket(page, w.late, `${w.key} 期限切れの一つ目`);
   const calls: string[] = [];
   page.on("request", (r) => {
@@ -104,11 +112,7 @@ test("K594-M4-02 理由が必須：理由を書かずに押しても口は呼ば
   await expect(page.getByText(MSG.changedTo(md(today)))).toBeVisible();
   await expect(page.getByRole("img", { name: MSG.flame }), "炎が消える（詳細の読み直し）").toHaveCount(0);
   expect((await ticketRow(w.late)).due_on, "DB の期限が変わっている").toBe(today);
-  const lines = await admin<{ n: number }>(
-    "select count(*)::int as n from ticket_messages where ticket_id = $1 and kind = 'change'",
-    [w.late],
-  );
-  expect(lines[0]!.n, "やり取りに変更の 1 行").toBeGreaterThanOrEqual(1);
+  expect(await changeLines(), "やり取りに変更の行がちょうど 1 つ増える（K-483：変更の 1 行）").toBe(linesBefore + 1);
 });
 
 test("K594-M4-03 札が減る：期限を変えた後、一覧の札「期限切れ」は 1 に減り、「今日まで」は 1 に増える（数は一覧の口の 1 回目の答えから）", async ({
@@ -175,9 +179,12 @@ test("K594-M4-06 親の期限を超える変更は断られる：子の期限を
   await openTicket(page, child, `${w.key} 子`);
   await page.getByRole("button", { name: "期限を変える", exact: true }).click();
   const d = page.getByRole("dialog", { name: "期限を変える" });
-  const after = new Date(Date.now() + 9 * 3600_000 + 9 * 86400_000);
-  const now = new Date(Date.now() + 9 * 3600_000);
-  if (after.getUTCMonth() !== now.getUTCMonth()) await d.getByRole("button", { name: "次の月", exact: true }).click();
+  // 小窓の格子が開く月は「今の期限（+4 日）の月」（K-484：今の期限が今日以後ならその日の月）。月末の 4 日間は +4 日がもう翌月なので、
+  // 押すかどうかは「+9 日の月」を「開いている月（+4 日の月）」と比べて決める（今日の月と比べると、月末だけ翌々月へ進んで落ちる）
+  const after = new Date(`${jst(9)}T00:00:00Z`);
+  const opened = new Date(`${jst(4)}T00:00:00Z`);
+  if (after.getUTCMonth() !== opened.getUTCMonth())
+    await d.getByRole("button", { name: "次の月", exact: true }).click();
   await d.getByRole("button", { name: `${after.getUTCMonth() + 1}月${after.getUTCDate()}日`, exact: true }).click();
   await d.getByRole("textbox", { name: "理由" }).fill("親より後にしたい");
   const res = answered(page, "PATCH", TICKET_RE);

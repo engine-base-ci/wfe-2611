@@ -4,7 +4,7 @@
 //   口は網の手前で差し替える（前からの土台 mockApi の上に tests/k/stopped-mock.ts の mockStopped）。口の形と番号は K-485 の md に合わせる。
 //   止まった帯が出るのは、作る段（phase make）の止まった・やめた実行で、まだ引き取っていないときだけ（承認の後の実行・動いている・待っている実行は前からの帯のまま）。
 //   理由の種類は口の答えの reason_kind。理由が届かない・種類が決まらないときは「理由は届いていません」（黙って別の種類にしない）。
-//   一手の押せる・押せないは、AI に任せる＝getTicket の can.delegate・自分で直す＝担当者本人（getTicket の assignee.id と /me の id が同じ）で決める（役の名前では決めない）。
+//   一手の押せる・押せないは、AI に任せる＝getTicket の can.delegate・自分で直す＝担当者本人（getTicket の assignee.id と /me の member_id が同じ）で決める（役の名前では決めない）。
 //   押した直後の口の数は expect.poll で待つ。固定の待ちは使わない（要素と答えを待つ）。文は正本 errors.json の 1 件（番号で引く）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
@@ -69,12 +69,12 @@ const BROKEN: Record<string, { kind: ReasonKind; line: () => string; sub: string
   },
   "claude-login": {
     kind: "claude_login",
-    line: () => msg("E-CONN-017"),
+    line: () => firstSentence("E-CONN-010"),
     sub: "「PC をつなぐ」の画面の「ログインする」を押して、ブラウザで 1 回許可してください",
   },
   browser: {
     kind: "browser_unreachable",
-    line: () => "AI が Chrome を使えません。",
+    line: () => firstSentence("E-STP-011"),
     sub: "「PC をつなぐ」の画面に、つなぎ方と「もう一度確かめる」があります",
   },
 };
@@ -391,7 +391,7 @@ for (const w of MATCH_WIDTHS) {
   });
 }
 
-test("K486-UI-022 口の数（速さ）：詳細を開くと getTicket 1 回・実行の一覧 1 回・実行の 1 件の読みはなし（今までの口の数 6 のまま）。自分で直すを押した時だけ口が 1 本増え、そのあとの読み直しは getTicket と実行の一覧が 1 回ずつ", async ({
+test("K486-UI-022 口の数（速さ）：詳細を開くと getTicket 1 回・実行の一覧 1 回（今の実行の 1 件の読みは今までのまま・この葉は増やさない・口の数 6 のまま）。自分で直すを押した時だけ口が 1 本増え、そのあとの読み直しは getTicket と実行の一覧が 1 回ずつ", async ({
   page,
 }) => {
   const hits: string[] = [];

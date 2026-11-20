@@ -13,6 +13,7 @@ import {
   DELETE_PAIRS,
   PARENT,
   PARENT_OF,
+  PARENT_OF_BUSY,
   PLAIN,
   TICKET,
   cancelBtn,
@@ -133,9 +134,7 @@ test("K590-UI-002 「消す」→ 下見を 1 回読んで確認の小窓：題�
     "子チケット 0 件、つながり 2 件は外れるだけで残る",
     "添付 1 件・成果物 1 件も消える",
   ]);
-  await expect(dlg(page).locator(".k-f7-del-note")).toHaveText(
-    "消したチケットは 30 日間ワークスペースの管理 › 記録 の「消した」から戻せる。記録（いつ誰が消したか）は残る",
-  );
+  await expect(dlg(page).locator(".k-f7-del-note")).toHaveText("消したチケットは 30 日以内なら戻せます");
   await expect(reasonInput(page)).toHaveValue("");
   await expect(dlg(page).getByRole("radio")).toHaveCount(0);
   await expect(cancelBtn(page)).toBeVisible();
@@ -217,15 +216,31 @@ test("K590-UI-006 別の親へ移す：親を探す欄（前からの「親の�
   expect(d.deletes[0]!.q).toEqual({ children: "move", parent_id: PARENT, reason: REASON });
 });
 
-test("K590-UI-007 一緒に消す：選ぶと親を探す欄が消え、一緒に起きることの行が「子チケット 4 件・孫 2 件も一緒に消える。…」に替わり、「消す」が押せる。口の問い合わせは children=cascade（parent_id なし）", async ({
+test("K590-UI-007 一緒に消す：選ぶと親を探す欄が消え、一緒に起きることの行が「子チケット 4 件・孫 2 件も一緒に消える。…」に替わり、「消す」が押せる。子・孫の承認待ち・走っている AI の実行の数は一緒に消すを選んだときだけ数に足される。口の問い合わせは children=cascade（parent_id なし）", async ({
   page,
 }) => {
-  const d = await setup(page, children());
+  const d = await setup(page, children({ preview: PARENT_OF_BUSY }));
   await openDetail(page, d);
   await openConfirm(page);
+  // 子・孫の分（承認待ち 2・走っている実行 1）は、一緒に消すを選んだときだけ数に足される（別の親へ移す・親を外すは自分の分だけ）
+  expect(await togetherOf(page)).toEqual([
+    "承認待ちから取り下げられる（1 件）",
+    "走っている AI の実行 1 件は止まる",
+    "子チケット 4 件・孫 2 件は選んだ親の下へ移る。つながり 1 件は外れるだけで残る",
+  ]);
   await choice(page, "一緒に消す").check();
   await expect(parentBox(page)).toHaveCount(0);
-  expect((await togetherOf(page))[0]).toBe("子チケット 4 件・孫 2 件も一緒に消える。つながり 1 件は外れるだけで残る");
+  expect(await togetherOf(page)).toEqual([
+    "承認待ちから取り下げられる（3 件）",
+    "走っている AI の実行 2 件は止まる",
+    "子チケット 4 件・孫 2 件も一緒に消える。つながり 1 件は外れるだけで残る",
+  ]);
+  await choice(page, "親を外して単体にする").check();
+  expect((await togetherOf(page)).slice(0, 2)).toEqual([
+    "承認待ちから取り下げられる（1 件）",
+    "走っている AI の実行 1 件は止まる",
+  ]);
+  await choice(page, "一緒に消す").check();
   await goBtn(page).click();
   await expect.poll(() => d.deletes.length).toBe(1);
   expect(d.deletes[0]!.q).toEqual({ children: "cascade" });

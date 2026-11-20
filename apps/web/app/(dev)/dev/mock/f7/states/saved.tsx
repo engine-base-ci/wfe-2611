@@ -562,7 +562,7 @@ export const SAVED_MOCKS: readonly MockEntry[] = [
             columns={VIEW_COLUMNS}
             density="normal"
             groupBy="family"
-            sort="期限の近い順"
+            sort="更新が新しい順"
             asDefault={false}
             canSetDefault
           />

@@ -1,4 +1,4 @@
-// 段 8（F7 毎日見る・探す・片付ける）の中間・またぐ試験の道具（K-591 が持ち込む・K-592〜K-595・K-597・K-598 も読む）：
+// 段 8（F7 毎日見る・探す・片付ける）の中間・またぐ試験の道具（K-460 が持ち込む・K-591〜K-595・K-597・K-598 が読む）：
 //   同じ会社の 2 人目を自分のブラウザで入れる・知らせの行を DB に直に置く・鈴を開く・チケットの番号と区画を引く・子チケットを口で作る・
 //   期限と完了を DB で動かす・口の答えを待つ。人の 1 人目は newcomer.ts（画面とメール）、2 人目は prep.ts の teammate にブラウザを持たせる。
 //   口は網の手前で差し替えない（page.route で答えを作らない。1 人目だけ届く頭 x-forwarded-for を足す・K-64 と同じ）。
@@ -77,6 +77,17 @@ export async function noteRow(
     ],
   );
   return r[0]!.id;
+}
+/** PC をつないだ直後にその人の受け箱へ入る「PC をつなぎました」の知らせ（bridge.connected・未読・設定の札）を消す（deleted_at を立てる）。
+ *  本線の app.bridge_code_claim（0089）が PC を引き取るたびに必ず書き、K-461 の種類の表では鈴にも数にも出る。始めの受け箱を空にして、鈴の数・行の数を
+ *  試験が起こした知らせだけで数えるための準備。読んだ印だけでは足りない（読んだ行も箱に 30 日残る）。消した行の数を返す */
+export async function dropPcNotice(memberId: string): Promise<number> {
+  const rows = await admin(
+    `update notifications set deleted_at = now()
+      where member_id = $1 and event_kind_id = 'bridge.connected' and channel_id = 'inapp' and deleted_at is null returning id`,
+    [memberId],
+  );
+  return rows.length;
 }
 /** その人の受け箱の行（inapp・新しい順）。種類と読んだ時刻 */
 export const notesOf = (memberId: string) =>

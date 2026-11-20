@@ -11,6 +11,8 @@ import { gate, idOf, open } from "./list-mock";
 import { SALES, SUZUKI, mockMine, type Reply } from "./f7-list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
+test.use({ timezoneId: "Asia/Tokyo" });
+
 const NOW = "2026-11-02T10:00:00+09:00"; // 月曜
 const PATH = `/tickets?view=overview&scope=${SALES}`;
 const TEXT = {
@@ -77,8 +79,19 @@ const RECENT = [
     "更新の条件、先方から月額据え置きで了承をもらいました",
     3,
   ),
+  ev(
+    204,
+    "JD-204",
+    "京蟻 追加開発の見積を出す",
+    "2026-11-01T22:00:00Z",
+    "高本",
+    "post",
+    "見積は 1,826,000 円で出すことにしました",
+  ),
   ev(117, "EG-117", "新規 3 社にお礼のメール", "2026-11-01T03:00:00Z", "田中", "change", "完了の条件を満たした"),
+  ev(110, "EG-110", "請求書の期限を直す", "2026-11-01T05:00:00Z", "高本", "change", "期限：10/31 → 11/01"),
 ];
+// 6 件（11月2日 4 件・11月1日 2 件）。モックの見本の件数と同じにして突き合わせの「当たった数」（更新の 1 件・札・丸い印）をそろえる。同じチケットは 1 行なので 6 件とも別のチケット
 const overview = (o: Record<string, unknown> = {}) => ({
   by_stage: STAGES.map(stage),
   milestones: [],
@@ -163,7 +176,7 @@ test("K480-UI-004 最近の更新：日ごとの見出し（11月2日（月）�
   await mockOverview(page);
   await openOverview(page);
   await expect(feed(page).getByRole("heading", { level: 3 })).toHaveText(["11月2日（月）", "11月1日（日）"]);
-  await expect(events(page)).toHaveCount(4);
+  await expect(events(page)).toHaveCount(6);
   const e124 = events(page).filter({ hasText: "EG-124" });
   await expect(e124).toContainText("鈴木");
   await expect(e124).toContainText("書き込み");
@@ -200,7 +213,7 @@ test("K480-UI-006 更新の種類の札：「人」は書いた人がいる行�
   await openOverview(page);
   await expect(filter(page, "すべて")).toHaveAttribute("aria-pressed", "true");
   await filter(page, "人").click();
-  await expect(events(page)).toHaveCount(3);
+  await expect(events(page)).toHaveCount(5);
   await expect(events(page).filter({ hasText: "EG-128" })).toHaveCount(0);
   await filter(page, "AI の実行").click();
   await expect(events(page)).toHaveCount(1);
@@ -208,7 +221,7 @@ test("K480-UI-006 更新の種類の札：「人」は書いた人がいる行�
   await expectInert(page, filter(page, "決定"), "決定", writes);
   await expect(events(page)).toHaveCount(1);
   await filter(page, "すべて").click();
-  await expect(events(page)).toHaveCount(4);
+  await expect(events(page)).toHaveCount(6);
   expect(ov.reads).toBe(1);
 });
 
@@ -239,6 +252,24 @@ test("K480-UI-008 グループを選んでいない概要（/tickets?view=overvi
   await expect(
     page.getByRole("navigation", { name: "メニュー", exact: true }).getByRole("link", { name: "営業" }).first(),
   ).toBeVisible();
+});
+
+test("K480-UI-016 左のメニューのグループの行：概要へのリンク（a・href は /tickets?view=overview&scope=営業の id・押せない印が無く title は名前だけ）。押すと概要が開き（URL に view=overview と scope）、概要の口は 1 回・一覧の口は 0 回", async ({
+  page,
+}) => {
+  const { ov, m } = await mockOverview(page);
+  await open(page, "/tickets?view=overview");
+  const row = page.getByRole("navigation", { name: "メニュー", exact: true }).locator('a[data-group="営業"]');
+  await expect(row).toHaveCount(1);
+  await expect(row).toHaveAttribute("href", `/tickets?view=overview&scope=${SALES}`);
+  await expect(row).not.toHaveAttribute("aria-disabled", "true");
+  await expect(row).toHaveAttribute("title", "営業");
+  expect(ov.reads).toBe(0);
+  await row.click();
+  await expect(page).toHaveURL(new RegExp(`view=overview.*scope=${SALES}`));
+  await expect(feed(page)).toBeVisible();
+  expect(ov.reads).toBe(1);
+  expect(m.listCalls).toHaveLength(0);
 });
 
 test("K480-UI-009 概要の口が 404（見えない・無いグループ）：正本 E-PAGE-001 の文「見つかりませんでした。消されたか、見る権限が無いかもしれません」。最近の更新・状態の箱は出ない", async ({
@@ -278,7 +309,7 @@ test("K480-UI-011 読み込み中（答えを止めた間）：箱はまだ出�
   await expect(feed(page)).toHaveCount(0);
   hold.open();
   await expect(feed(page)).toBeVisible();
-  await expect(events(page)).toHaveCount(4);
+  await expect(events(page)).toHaveCount(6);
 });
 
 test("K480-UI-012 見え方のタブ：概要のタブは押せるリンク（/tickets?view=overview&scope=…）になり、自分に関わるものの画面から押すと概要に移る。カレンダー・ガントのタブはこの葉ではまだ押せない形のまま（K-481・K-482 が 1 つずつ押せるようにする）", async ({
@@ -352,7 +383,7 @@ for (const w of MATCH_WIDTHS.filter((x) => x !== 768)) {
       async (p) => {
         await mockOverview(p);
         await openOverview(p, w);
-        await expect(events(p)).toHaveCount(4);
+        await expect(events(p)).toHaveCount(6);
       },
       { pairs: OV_PAIRS, base: "/dev/mock/f7", skip: ["feed:width", "event:width", "side:width"] },
     );

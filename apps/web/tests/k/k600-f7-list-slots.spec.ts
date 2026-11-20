@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { items, mockList, open, rowsOf, views, type Reply } from "./list-mock";
+import { SALES, items, mockList, open, rowsOf, views, type Reply } from "./list-mock";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -165,6 +165,16 @@ test("K600-SL-006 一覧の絞りの組と数：use-ticket-list.ts は filter �
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
+test('K600-SL-007 グループを選んだときの見え方：list-page.tsx の listView の式は、overview・calendar・gantt の見え方を scope があっても残す形を持つ（`scope !== null ? "all" : view` だけを残さない）。place・ListHead の view は listView から作る。list-views.tsx のタブのリンクが scope を足せる', () => {
+  const page = code(src("features/F4/ticket-list/list-page.tsx"));
+  const line = page.split("\n").find((l) => /const listView\b/.test(l)) ?? "";
+  expect(line, "listView の行が無い").not.toBe("");
+  expect(line, "listView が scope だけで all に決まる").toMatch(/overview|calendar|gantt|viewReady|isViewTab/);
+  expect(page, "place が listView から作られていない").toMatch(/const place\s*=\s*`\$\{listView\}/);
+  expect(page, "ListHead に listView を渡していない").toMatch(/<ListHead[^>]*view=\{listView\}/);
+  expect(code(src("features/F4/ticket-list/list-views.tsx")), "タブのリンクに scope が無い").toMatch(/scope/);
+});
+
 const VIEWS = [
   ["概要", "overview", "overview/overview-slot"],
   ["カレンダー", "calendar", "calendar/calendar-slot"],
@@ -217,6 +227,35 @@ test("K600-UI-002 ?view=overview・?view=calendar・?view=gantt は、その区�
     await expect(views(page).locator('[aria-current="page"]'), v).toHaveText("自分に関わるもの");
   }
   expect(hits, hits.join("\n")).toEqual([]);
+});
+
+test("K600-UI-006 グループを選んだ見え方（?view=overview・calendar・gantt&scope=<id>）：その区画の READY が false のあいだは今のまま＝グループの一覧（表が出る・今いるのは「一覧」・一覧の口の問い合わせは view=all と scope_id・概要の口を呼ばない）。true の区画は見ない（その葉の試験が見る）", async ({
+  page,
+}) => {
+  const hits = watch(page);
+  const m = await mockList(page, { list: () => listOk(items(3)) });
+  for (const [, v, sec] of VIEWS) {
+    if (ready(sec)) continue;
+    await open(page, `/tickets?view=${v}&scope=${SALES}`, 1440);
+    await expect(rowsOf(page), v).toHaveCount(3);
+    await expect(views(page).locator('[aria-current="page"]'), v).toHaveText("一覧");
+    const last = m.listCalls[m.listCalls.length - 1]!;
+    expect(last.get("view"), v).toBe("all");
+    expect(last.get("scope_id"), v).toBe(SALES);
+  }
+  expect(hits, hits.join("\n")).toEqual([]);
+});
+
+test("K600-UI-007 グループだけの URL（?scope=<id>・view 無し）は今のまま：グループの一覧（表が出る・今いるのは「一覧」・口の問い合わせは view=all と scope_id）", async ({
+  page,
+}) => {
+  const m = await mockList(page, { list: () => listOk(items(3)) });
+  await open(page, `/tickets?scope=${SALES}`, 1440);
+  await expect(rowsOf(page)).toHaveCount(3);
+  await expect(views(page).locator('[aria-current="page"]')).toHaveText("一覧");
+  const last = m.listCalls[m.listCalls.length - 1]!;
+  expect(last.get("view")).toBe("all");
+  expect(last.get("scope_id")).toBe(SALES);
 });
 
 test("K600-UI-003 表の期限セル（/tickets?view=all・期限切れの行）：期限切れの炎（読み上げ「期限切れ」）がちょうど 1 つ出る（差し込み口が印を二重に描かない。期限の印の区画が本物になっても炎は 1 つ）", async ({

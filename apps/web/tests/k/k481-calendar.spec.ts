@@ -11,6 +11,8 @@ import { gate, item, ok, open } from "./list-mock";
 import { SALES, mockMine, queryOf, type Reply } from "./f7-list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
+test.use({ timezoneId: "Asia/Tokyo" });
+
 const NOW = "2026-11-02T10:00:00+09:00";
 const PATH = `/tickets?view=calendar&scope=${SALES}`;
 const TEXT = {
@@ -26,13 +28,29 @@ const TEXT = {
 type Row = ReturnType<typeof item>;
 const t = (i: number, due: string | null, o: Record<string, unknown> = {}): Row =>
   item(i, { number: `EG-${i}`, title: `チケット ${i}`, due_on: due, ...o });
+// 月の格子に出る項目（1 日 2 件まで）は 17 個：モックの見本（f7-calendar）と同じ数にして、突き合わせの「当たった数」（項目・点）をそろえる。
+//   11/1 1・11/2 2（3 件のうち 2 つ）・11/5 1・11/20 1 に、ほかの日の 10 個（3・4・6・7・8・10・12・14・15・18 日に 1 つずつ）と 11/30 の 3 件（2 つ）を足して 5＋10＋2＝17。
+//   先頭の項目（11/1）はモックと同じ「期限切れ・種別 課題（橙の点）」
 const MONTH_ROWS: Row[] = [
-  t(100, "2026-11-01", { overdue: true }),
+  t(100, "2026-11-01", { overdue: true, kind: { id: "k-issue", name: "課題" } }),
   t(101, "2026-11-02"),
   t(102, "2026-11-02"),
   t(103, "2026-11-02", { kind: { id: "k-qa", name: "QA" } }),
   t(105, "2026-11-05", { title: "セイコー様の締め" }),
   t(120, "2026-11-20"),
+  t(106, "2026-11-03"),
+  t(107, "2026-11-04"),
+  t(108, "2026-11-06"),
+  t(109, "2026-11-07"),
+  t(110, "2026-11-08"),
+  t(111, "2026-11-10"),
+  t(112, "2026-11-12"),
+  t(113, "2026-11-14"),
+  t(114, "2026-11-15"),
+  t(115, "2026-11-18"),
+  t(140, "2026-11-30"),
+  t(141, "2026-11-30"),
+  t(142, "2026-11-30"),
 ];
 const NO_DATE: Row[] = [
   t(131, null, { title: "セイコー様 来期の提案" }),

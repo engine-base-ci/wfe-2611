@@ -1,9 +1,9 @@
 // K-483「期限・開始日を変える」の単体の試験（口・本物の DB）。名前の頭の行 ID（K483-API-…）は 11_tickets/K-483.md の行の表と 1 対 1。
 // 口：PATCH /api/v1/tickets/:id（updateTicket）の期限の組。体：{ due_on?, start_on?, due_reason?, expected_due_on?, expected_start_on? }。
 //   due_on を送るときは due_reason が要る（期限をなくす null も・最初に決めるときも）。start_on だけの直しは理由が要らない。
-//   答え：{ data: { ticket: { id, number, due_on, start_on, updated_at }, changed, message_id } }。
+//   答え：{ data: { ticket, changed, message_id } }。ticket は id・number・updated_at と、送った欄の列（due_on・start_on のうち送った欄）だけ。stage は付けない（K-440 の答えの組み立て：stage は段・実績・保留の組の鍵が送られたときだけ）。
 //   変えたらやり取りに変更の 1 行（kind change）。期限を変えたときだけ、承認する人（決まっていない承認の人・無ければ担当者）と担当者のうち、変えた人でない人の受け箱に知らせ 1 つずつ。
-// 土台 due.harness.ts（K-483 が運ぶ）。口の振る舞いは段 7 の K-387 の hooks（apps/api/src/hooks/ticket-update.ts）の欄の表に、この葉が組を足す。
+// 土台 due.harness.ts（K-483 が運ぶ）。口の振る舞いは段 7 の K-387 の hooks（apps/api/src/hooks/ticket-update.ts）の欄の表に、K-440・K-459 の後ろにこの葉が組を足す（組が複数でも通る・断れば取引ごと戻るのは K-440 の振り分け）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -63,13 +63,13 @@ async function untouched(id: string, before: Awaited<ReturnType<typeof row>>) {
 }
 
 describe("K-483 期限を変える（updateTicket の期限の組・本物の DB）", () => {
-  it("K483-API-001 期限を変える（担当者本人）：200・答えの鍵（changed・message_id・ticket）・ticket は id・number・due_on・start_on・updated_at ちょうど・期限が新しい日・変更の 1 行が 1 つ（書いた人は担当者・文「高本 が期限を MM/DD → MM/DD に変えた（理由：…）」・changes はちょうど due_on の from・to・note）・知らせ 0（自分が担当者で変えたので）", async () => {
+  it("K483-API-001 期限を変える（担当者本人）：200・答えの鍵（changed・message_id・ticket ちょうど・stage は付かない）・ticket は id・number・due_on・updated_at ちょうど（送った欄の列だけ）・期限が新しい日・変更の 1 行が 1 つ（書いた人は担当者・文「高本 が期限を MM/DD → MM/DD に変えた（理由：…）」・changes はちょうど due_on の from・to・note）・知らせ 0（自分が担当者で変えたので）", async () => {
     const t = await ticket({ due: jst(5) });
     const r = await patch(boss, t.id, due(jst(10), "先方の都合"));
     expect(r.status, await r.clone().text()).toBe(200);
     const d = (await json(r)).data as Record<string, unknown>;
     expect(Object.keys(d).sort()).toEqual(["changed", "message_id", "ticket"]);
-    expect(Object.keys(d["ticket"] as object).sort()).toEqual(["due_on", "id", "number", "start_on", "updated_at"]);
+    expect(Object.keys(d["ticket"] as object).sort()).toEqual(["due_on", "id", "number", "updated_at"]);
     expect([d["changed"], (d["ticket"] as Record<string, unknown>)["due_on"]]).toEqual([true, jst(10)]);
     expect((await row(t.id)).due_on).toBe(jst(10));
     const ls = await lines(t.id);
@@ -81,7 +81,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect(await notices(t.id)).toHaveLength(0);
   });
 
-  it("K483-API-002 担当者でない人が変える：担当者の受け箱に知らせ 1 つ（inapp・種類 ticket.due_changed・dedupe_key は種類と変更の 1 行の id・payload の鍵は message_id・number・ticket_id・title ちょうど・理由と日付の字は無い）。変えた人には 0", async () => {
+  it("K483-API-002 担当者でない人が変える：担当者の受け箱に知らせ 1 つ（inapp・種類 ticket.due_changed・dedupe_key は種類と変更の 1 行の id・payload の鍵は message_id・number・ticket_id・title ちょうど・理由と日付の字は無い）。変えた人には 0。担当者がいない・止められているときも 0（K-440 の知らせと同じ形）", async () => {
     const t = await ticket({ due: jst(5), title: "知らせを見る" });
     const r = await patch(writer, t.id, due(jst(9), "社内の事情"));
     expect(r.status).toBe(200);
@@ -94,6 +94,13 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     const text = JSON.stringify(ns[0]!.payload);
     expect(text).not.toContain("社内の事情");
     expect(text).not.toContain(jst(9));
+    // 担当者がいない・担当者が止められているときは、変えた人が別の人でも届かない
+    const nobody = await ticket({ due: jst(5), assignee: null, title: "担当者がいない" });
+    expect((await patch(writer, nobody.id, due(jst(9)))).status).toBe(200);
+    expect(await notices(nobody.id)).toHaveLength(0);
+    const gone = await ticket({ due: jst(5), assignee: stopped, title: "担当者が止められている" });
+    expect((await patch(writer, gone.id, due(jst(9)))).status).toBe(200);
+    expect(await notices(gone.id)).toHaveLength(0);
   });
 
   it("K483-API-003 承認する人：決まっていない承認の人と担当者の両方に 1 つずつ（変えた人は除く）。承認する人が担当者なら 1 つ・変えた人が承認する人ならその人には 0・決まった承認・取り下げた承認の人には届かない", async () => {
@@ -173,10 +180,10 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect((await row(t.id)).due_on).toBe(jst(0));
   });
 
-  it("K483-API-008 日付の形：暦に無い日（2 月 30 日）・斜線・文字・数・空の文字は 422 VALIDATION_ERROR（欄 due_on／start_on）。何も変わらない", async () => {
+  it("K483-API-008 日付の形：暦に無い日（2 月 30 日）・斜線・文字・数・空の文字・時刻つきの字（時刻は持たない・D-150.4）は 422 VALIDATION_ERROR（欄 due_on／start_on）。何も変わらない", async () => {
     const t = await ticket({ due: jst(5) });
     const before = await row(t.id);
-    for (const bad of ["2027-02-30", "2027/03/05", "来週", 20270305, ""]) {
+    for (const bad of ["2027-02-30", "2027/03/05", "来週", 20270305, "", "2027-03-05T18:00:00"]) {
       const a = await patch(boss, t.id, { due_on: bad, due_reason: "形" });
       expect(a.status, JSON.stringify(bad)).toBe(422);
       expect(fields(await json(a))).toContain("due_on");
@@ -223,6 +230,8 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect(ls).toHaveLength(1);
     expect(ls[0]!.body).toBe(`佐藤 が開始日を ${mmdd(jst(2))} → ${mmdd(jst(4))} に変えた`);
     expect(ls[0]!.changes).toEqual([{ field: "start_on", from: jst(2), to: jst(4) }]);
+    const d = (await json(r)).data as Record<string, unknown>;
+    expect(Object.keys(d["ticket"] as object).sort()).toEqual(["id", "number", "start_on", "updated_at"]);
     expect(await notices(t.id)).toHaveLength(0);
   });
 
@@ -238,6 +247,8 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
       `佐藤 が期限を ${mmdd(jst(5))} → ${mmdd(jst(8))} に変えた（理由：全体を後ろへ）・開始日を ${mmdd(jst(1))} → ${mmdd(jst(3))} に変えた`,
     );
     expect(ls[0]!.changes.map((c) => c.field)).toEqual(["due_on", "start_on"]);
+    const d = (await json(r)).data as Record<string, unknown>;
+    expect(Object.keys(d["ticket"] as object).sort()).toEqual(["due_on", "id", "number", "start_on", "updated_at"]);
     expect((await notices(t.id)).map((n) => n.member_id)).toEqual([boss.id]);
     expect(await audits(t.id)).toHaveLength(1);
   });
@@ -335,6 +346,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect(r.status).toBe(200);
     const d = (await json(r)).data as Record<string, unknown>;
     expect([d["changed"], d["message_id"]]).toEqual([false, null]);
+    expect(Object.keys(d).sort()).toEqual(["changed", "message_id", "ticket"]); // 変わらなくても答えの鍵は同じ 3 つ
     await untouched(t.id, before);
   });
 
@@ -351,23 +363,25 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     await untouched(t.id, before);
   });
 
-  it("K483-API-021 段・実績・保留と一緒には送れない：期限の欄と stage_key・actual_minutes などを同じ要求に混ぜると 422（欄 body）。どちらも変わらない", async () => {
-    const t = await ticket({ due: jst(5) });
-    const before = await row(t.id);
-    for (const mix of [{ stage_key: "hold" }, { actual_minutes: 30 }]) {
-      const r = await patch(boss, t.id, { ...due(jst(8)), ...mix });
-      expect(r.status, JSON.stringify(mix)).toBe(422);
-      expect(fields(await json(r))).toContain("body");
-    }
-    await untouched(t.id, before);
-    const stage = await one<{ s: string }>(
-      "select s.key as s from tickets t join ticket_stages s on s.id = t.stage_id where t.id = $1",
-      [t.id],
-    );
-    expect(stage.s).toBe("doing");
+  it("K483-API-021 期限と実績・段を一緒に送る：期限の欄に actual_minutes を添えると 200 で両方書く（期限の変更の 1 行は 1 つ）。段の組が断られる要求（存在しない段の id）を添えると期限も書かない（取引ごと戻る）", async () => {
+    const ok = await ticket({ due: jst(5) });
+    const r = await patch(boss, ok.id, { ...due(jst(8)), actual_minutes: 30 });
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect((await row(ok.id)).due_on).toBe(jst(8));
+    const actual = await one<{ actual_minutes: number | null }>("select actual_minutes from tickets where id = $1", [
+      ok.id,
+    ]);
+    expect(actual.actual_minutes).toBe(30);
+    expect(await lines(ok.id)).toHaveLength(1);
+    const bad = await ticket({ due: jst(5) });
+    const before = await row(bad.id);
+    const refused = await patch(boss, bad.id, { ...due(jst(8)), stage_id: randomUUID() });
+    expect(refused.status).toBeGreaterThanOrEqual(400); // 段の組の断りの番号は K-387 の物（ここでは見ない）
+    expect(refused.status).toBeLessThan(500);
+    await untouched(bad.id, before);
   });
 
-  it("K483-API-022 ほかの欄はまだ変えられない：題名・優先度・見込みなどは 422 E-VAL-018（欄ごと）。担当者も同じ（担当を変えるのは渡す口・F8）。期限の欄を添えても何も書かない", async () => {
+  it("K483-API-022 ほかの欄はまだ変えられない：題名・見込みなどは 422 E-VAL-018（欄ごと。優先度・親は K-440 の組）。担当者も同じ（担当を変えるのは渡す口・F8）。期限の欄を添えても何も書かない", async () => {
     const t = await ticket({ due: jst(5) });
     const before = await row(t.id);
     const a = await patch(boss, t.id, { ...due(jst(8)), title: "題名は直せない" });

@@ -1,7 +1,7 @@
 // 段 8（F7）の画面の葉 K-484「詳細で期限を変える」が読む試験の道具（K-484 の切る段で作る・2026-11-20）。
 //   口は網の手前で差し替える。土台は前からの tests/features/F5/approve-complete.harness.ts の mockApi（詳細・実行・me）で、
 //   ここはその上に「期限を変える口」だけを足す（後から足した page.route が先に当たる。道が違えば route.fallback() で土台へ回す）。
-//   口の形は口の葉 K-483 の md（2026-11-20 に同時に書かれた）に合わせる。形が変わったらここだけを直す：
+//   口の形は口の葉 K-483 の md（精査 1 回目の直しを入れた 2026-11-21 の版：答えは ticket・changed・message_id で stage は無い）に合わせる。形が変わったらここだけを直す：
 //     PATCH /api/v1/tickets/:id（updateTicket の期限の組）← { due_on: "YYYY-MM-DD" | null, due_reason: "<理由>", expected_due_on?: <画面が見ていた期限の日か null> }
 //        → 200 { data: { ticket, changed, message_id } }。画面は成功の答えの中身を使わず getTicket を読み直す。体に K-483 が欄を足しても、試験は見る欄だけを見る（toMatchObject）
 //     GET   /api/v1/tickets/:id（getTicket）→ 前からの答えに can.due（書ける人かつ完了していない）を足す（K-483）

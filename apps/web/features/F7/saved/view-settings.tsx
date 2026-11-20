@@ -9,7 +9,7 @@ export interface ViewSettingsProps {
   columns: readonly CheckItem[];
   density: "normal" | "tight";
   groupBy: "family" | "state" | "owner" | "none";
-  /** 並べ方の字（期限の近い順） */
+  /** 並べ方の字（更新が新しい順） */
   sort: string;
   /** この見え方をグループの全員の既定にする（入っている） */
   asDefault: boolean;
@@ -41,9 +41,9 @@ function Head({ title }: { title: string }) {
 
 export function ViewSettings({ columns, density, groupBy, sort, asDefault, canSetDefault }: ViewSettingsProps) {
   return (
-    <section className="k-f7-saved-pop" role="dialog" aria-label="表示設定">
-      <Head title="表示設定" />
-      <CheckList title="出す列（つかんで並べ替え）" items={columns} grip />
+    <section className="k-f7-saved-pop" role="dialog" aria-label="一覧の見え方">
+      <Head title="一覧の見え方" />
+      <CheckList title="表に出す列" items={columns} grip />
       <div className="k-f7-saved-opts">
         <div className="k-f7-saved-opt">
           <span className="k-f7-saved-opt-name">1 行の高さ</span>

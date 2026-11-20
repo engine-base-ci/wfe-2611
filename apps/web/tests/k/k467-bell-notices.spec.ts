@@ -48,7 +48,7 @@ const SEEDS: NoticeSeed[] = [
     kind: "ticket.due_changed",
     actor: SATO,
     ticket: EG128,
-    params: { due_on: "2026-11-02" },
+    // K-483 の知らせは日付を入れない（P13・K-461 の PARAM_KEYS に due_on は無い）。文の「（期限を … に）」の括弧は常に出ない
     at: jst("2026-11-02T10:41:00"),
     read: true,
   },
@@ -66,7 +66,7 @@ const TEXTS = [
   "佐藤さんが EG-119 を渡しました。返事の期限 11/03",
   "EG-128 の確認が終わり、あなたの承認を待っています",
   "鈴木さんが EG-128 であなたを @ しました",
-  "佐藤さんが EG-128 に書き込みました（期限を 11/02 に）",
+  "佐藤さんが EG-128 に書き込みました",
   "EG-127 が止まりました：発注ナビの画面が変わっていた",
   "新しい PC からログインがありました。心当たりが無いときは設定で確かめてください",
 ];
@@ -80,9 +80,11 @@ interface Ctx {
 async function setup(
   page: Page,
   seeds: NoticeSeed[] = SEEDS,
-  o: { unread?: number; width?: number; notice?: Partial<NoticeMock> } = {},
+  o: { unread?: number; width?: number; notice?: Partial<NoticeMock>; pause?: boolean } = {},
 ): Promise<Ctx> {
   await page.clock.install({ time: NOW });
+  // 時計を止めてから開く（実時間で流れると、遅い台では 3 秒の境目の前に時間が進んで揺れる・K-251 の UI-013 と同じ）。時間は runFor だけで進める
+  if (o.pause) await page.clock.pauseAt(new Date(NOW.getTime() + 1000));
   await mockList(page, { list: () => ({ status: 200, body: { data: items(3), meta: { next_cursor: null } } }) });
   const unread = o.unread ?? seeds.filter((x) => !x.read).length;
   const s = await mockShell(page, { unread, approvals: 2 });
@@ -326,10 +328,10 @@ test("K467-UI-010 知らせが 1 件も無い：「知らせはまだありま�
   await expect(bell(page)).toHaveAttribute("aria-label", "知らせ");
 });
 
-test("K467-UI-011 読み込みの間：箱と枠はすぐ出る・「読み込んでいます…」は 2.9 秒では出ず 3 秒を過ぎて出る・答えが来ると行になる", async ({
+test("K467-UI-011 読み込みの間（時計を止めて runFor だけで進める）：箱と枠はすぐ出る・「読み込んでいます…」は 2.9 秒では出ず 3 秒を過ぎて出る・答えが来ると行になる", async ({
   page,
 }) => {
-  const { n } = await setup(page);
+  const { n } = await setup(page, SEEDS, { pause: true });
   const release = n.hold();
   await bell(page).click();
   await expect(panel(page)).toBeVisible();
@@ -477,3 +479,90 @@ for (const [id, w] of [
     expect(bad, bad.join("\n")).toEqual([]);
   });
 }
+
+test("K467-UI-017 既読の口が 404（もう無い知らせ：権限を外された・30 日を過ぎた・別のタブで消えた）：行き先の無い行を押すと、その行を一覧から外して一覧を読み直し（口 1 回）、「未読 N」と鈴の数は読み直しの答えと同じ値になる（外枠の数を戻して食い違わせない）。赤い知らせは出さない", async ({
+  page,
+}) => {
+  const seeds = [NO_HREF, ...SEEDS];
+  const { n } = await setup(page, seeds);
+  await openBell(page);
+  await expect(panel(page).locator(".k-f7-notice-count")).toHaveText("未読 4");
+  const lists = n.lists.length;
+  // 別のタブで消えた行を押す：サーバーにはもう無い
+  n.rows = n.rows.filter((r) => r.id !== NO_HREF.id);
+  await rowsOf(panel(page)).first().click();
+  await expect.poll(() => n.patches.length).toBe(1);
+  await expect.poll(() => n.lists.length).toBe(lists + 1);
+  await expect(rowsOf(panel(page))).toHaveCount(6);
+  await expect(panel(page).locator(".k-f7-notice-count")).toHaveText("未読 3");
+  await expect(bell(page)).toHaveAttribute("aria-label", "知らせ（3 件）");
+  await expect(page.getByText("既読にできませんでした")).toHaveCount(0);
+  expect(n.lists.length).toBe(lists + 1);
+});
+
+test("K467-UI-018 すでに読んだ行（行き先あり）を押すと、既読の口を呼ばずにそのチケットの詳細（/tickets/<id>）へ移る。数は変わらない", async ({
+  page,
+}) => {
+  const { n } = await setup(page);
+  await openBell(page);
+  const read = rowsOf(panel(page)).nth(3);
+  await expect(read).not.toHaveAttribute("data-unread", /./);
+  await read.click();
+  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET_A}$`));
+  expect(n.patches).toEqual([]);
+  await expect(bell(page)).toHaveAttribute("aria-label", "知らせ（3 件）");
+});
+
+const TAIL: NoticeSeed[] = [
+  {
+    id: NOTICE_IDS[7]!,
+    kind: "handover.withdrawn",
+    actor: SATO,
+    ticket: { id: EG119.id, number: EG119.number, title: "" },
+    href: null,
+    at: jst("2026-11-02T16:40:00"),
+  },
+  { id: NOTICE_IDS[8]!, kind: "security.admin_recovery_requested", href: null, at: jst("2026-11-02T16:35:00") },
+  { id: NOTICE_IDS[9]!, kind: "ticket.completed", actor: SUZUKI, ticket: EG127, at: jst("2026-11-02T16:20:00") },
+];
+
+test("K467-UI-019 種類の表（K-461 の PARAM_KEYS に合わせた文）：取り消し系の handover.withdrawn（番号だけ・題名なし）と管理者の復旧の知らせ security.admin_recovery_requested は押せない行（押すと既読になるだけで画面は動かない）。題名が来ない ticket.completed も番号と人だけの文。reply_due は日付（MM/DD）にする", async ({
+  page,
+}) => {
+  const { n } = await setup(page, [...TAIL, ...SEEDS]);
+  await openBell(page);
+  const rows = rowsOf(panel(page));
+  await expect(rows.nth(0).locator(".k-f7-notice-text")).toContainText("EG-119");
+  await expect(rows.nth(0).locator(".k-f7-notice-text")).not.toContainText("問い合わせ");
+  await expect(rows.nth(1).locator(".k-f7-notice-text")).toContainText("設定のお知らせがあります");
+  // 3 行目は渡し（16:30）・4 行目が完了の知らせ（16:20）。題名が来なくても番号と人だけの文
+  await expect(rows.nth(3).locator(".k-f7-notice-text")).toContainText("鈴木さんが EG-127");
+  await expect(rows.nth(3).locator(".k-f7-notice-text")).not.toContainText("undefined");
+  // 押せない行：リンクでなく、押しても URL が変わらず既読の口だけが 1 回呼ばれる
+  const url = page.url();
+  for (const i of [0, 1]) {
+    await expect(rows.nth(i).locator("a")).toHaveCount(0);
+    await rows.nth(i).click();
+  }
+  await expect.poll(() => n.patches.length).toBe(2);
+  expect(page.url()).toBe(url);
+  await expect(panel(page)).toBeVisible();
+  // 渡しの返事の期限は日付（MM/DD）にして文に入れる
+  await expect(rows.nth(2).locator(".k-f7-notice-text")).toContainText("返事の期限 11/03");
+});
+
+test("K467-UI-020 幅 375：既読の口が失敗して出る赤い知らせ（自分で閉じるまで残る）は、下のタブに重ならない（置き場が下のタブの上に出る）", async ({
+  page,
+}) => {
+  const { n } = await setup(page, [NO_HREF, ...SEEDS], { width: 375 });
+  await bell(page).click();
+  await expect(sheet(page)).toBeVisible();
+  n.patchStatus = 500;
+  await rowsOf(sheet(page)).first().click();
+  const toast = page.locator("li.k-toast-error");
+  await expect(toast).toBeVisible();
+  const t = (await toast.boundingBox())!;
+  const tabs = (await page.getByRole("navigation", { name: "下のタブ" }).boundingBox())!;
+  expect(t.y + t.height, "赤い知らせが下のタブに重なる").toBeLessThanOrEqual(tabs.y + 1);
+  expect(await overflowX(page)).toBe(0);
+});

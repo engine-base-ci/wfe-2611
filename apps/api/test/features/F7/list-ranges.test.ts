@@ -20,11 +20,11 @@ import {
   make as makeT,
   makeWorld,
   outsideGroup,
-  readAll,
   setCols,
   setStage,
   setupList,
   type Fixture,
+  type Page,
   type World,
 } from "./list.harness.js";
 
@@ -164,7 +164,7 @@ describe("K-473 親・並び・見せる欄", () => {
     expect(set(ids(await L(w, "view=all&parent=any")))).toEqual(set([child.id, grand.id]));
   });
 
-  it("K473-API-010 parent=<uuid>：その直接の子だけ（孫は出ない）。見えない・別の会社・無い親の uuid は 200・0 件。uuid でも none・any でもない値は 422・欄 parent", async () => {
+  it("K473-API-010 parent=<uuid>：その直接の子だけ（孫は出ない）。見えない親（子は見える）・別の会社・無い親の uuid は 200・0 件。uuid でも none・any でもない値は 422・欄 parent", async () => {
     const w = await world("EG");
     const o = await world("OT");
     const root = await make(w, { title: "親" });
@@ -172,6 +172,14 @@ describe("K-473 親・並び・見せる欄", () => {
     await make(w, { title: "孫", parent: child.id });
     const theirs = await make(o);
     expect(ids(await L(w, `view=all&parent=${root.id}`))).toEqual([child.id]);
+    // 親がグループの外で見えない人の「子」：子は一覧に出るが、親の指定では出さない（親の存在を新しく答えない）
+    const grp = await outsideGroup(f, w);
+    const acct = await f.person(w.tenantId, grp, { name: "経理の人", ticketAbility: "edit" });
+    const hiddenParent = await make({ ...w, me: acct }, { scope: grp, assignee: acct, title: "見えない親" });
+    const seenChild = await make(w, { title: "見える子" });
+    await setCols(f, seenChild.id, { parent_ticket_id: hiddenParent.id });
+    expect(ids(await L(w, "view=all"))).toContain(seenChild.id);
+    expect(ids(await L(w, `view=all&parent=${hiddenParent.id}`))).toEqual([]);
     for (const p of [theirs.id, "0193c5a0-0000-7000-8000-0000000a4730"])
       expect(ids(await L(w, `view=all&parent=${p}`)), p).toEqual([]);
     for (const v of ["root", "abc", "3fa85f64-5717-0562-b3fc"]) {
@@ -242,14 +250,41 @@ describe("K-473 親・並び・見せる欄", () => {
     expect(ids(await L(w, "view=all&sort="))).toHaveLength(1);
   });
 
-  it("K473-API-015 sort をまたぐ次の分：start_on の並びで同じ値が続いても、2 件ずつ読んで重ならず抜けない。別の並び・別の view の鍵（cursor）は 422・欄 cursor", async () => {
+  it("K473-API-015 sort をまたぐ次の分：4 つの並び × view（mine・all）で、同じ値が続く 5 件（と値の無い 2 件）を 2 件ずつ読んで重ならず抜けない。鍵は 200 字以内。別の並び・別の view の鍵（cursor）は 422・欄 cursor", async () => {
     const w = await world();
-    const made: string[] = [];
-    for (let i = 0; i < 5; i += 1) made.push(await dated(w, "2026-12-30", "2026-12-02"));
-    for (const id of made) await setCols(f, id, { updated_at: "2026-11-05T00:00:00Z" });
-    const paged = await readAll(f, w.me, "view=all&sort=start_on", 2);
-    expect(paged).toEqual([...made].sort());
-    expect(paged).toEqual(await readAll(f, w.me, "view=all&sort=start_on", 2));
+    const same: string[] = [];
+    for (let i = 0; i < 5; i += 1) same.push(await dated(w, "2026-12-30", "2026-12-02"));
+    const blank: string[] = [];
+    for (let i = 0; i < 2; i += 1) blank.push(await dated(w, null, null));
+    const everyone = [...same, ...blank];
+    // 更新・作成の時刻も全部同じ（マイクロ秒つき）：続きの条件は最後の id まで進む。鍵が一番長くなる形
+    for (const id of everyone)
+      await setCols(f, id, { updated_at: "2026-11-05T00:00:00.123456Z", created_at: "2026-10-05T00:00:00.654321Z" });
+    const cursorLengths: number[] = [];
+    const pageThrough = async (q: string): Promise<string[]> => {
+      const out: string[] = [];
+      let cursor: string | null = null;
+      for (let i = 0; i < 20; i += 1) {
+        const p: Page = await L(w, `${q}&limit=2${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+        out.push(...ids(p));
+        cursor = p.meta.next_cursor;
+        if (!cursor) return out;
+        cursorLengths.push(cursor.length);
+      }
+      throw new Error("次の分が終わらない");
+    };
+    for (const view of ["mine", "all"]) {
+      for (const sort of ["due_on", "start_on", "updated_at", "created_at"]) {
+        const q = `view=${view}&sort=${sort}`;
+        const paged = await pageThrough(q);
+        expect(paged, q).toHaveLength(7);
+        expect(set(paged), q).toEqual(set(everyone));
+        expect(paged, q).toEqual(ids(await L(w, `${q}&limit=100`)));
+        expect(paged, `${q}（読み直し）`).toEqual(await pageThrough(q));
+        if (sort === "due_on" || sort === "start_on") expect(set(paged.slice(5)), q).toEqual(set(blank));
+      }
+    }
+    expect(Math.max(...cursorLengths), "次の分の鍵の長さ").toBeLessThanOrEqual(200);
     const first = await L(w, "view=all&sort=start_on&limit=2");
     const cur = encodeURIComponent(first.meta.next_cursor!);
     for (const q of [
@@ -308,6 +343,25 @@ describe("K-473 親・並び・見せる欄", () => {
         await L(w, `view=all&sort=due_on&limit=1&cursor=${encodeURIComponent(plain.meta.next_cursor!)}&fields=scope`),
       ),
     ).toEqual([b]);
+  });
+
+  it("K473-API-024 fields=scope：見えるグループは { id, name }・担当だけで見えるチケットの見えないグループは null（名前を出さない）。付けても行の数・並びは変わらない", async () => {
+    const w = await world();
+    const grp = await outsideGroup(f, w, "経理だけのグループ");
+    const acct = await f.person(w.tenantId, grp, { name: "経理の人", ticketAbility: "edit" });
+    const seen = await make(w, { title: "見えるグループ" });
+    const viaAssignee = await make({ ...w, me: acct }, { scope: grp, assignee: acct, title: "担当だけで見える" });
+    await setCols(f, viaAssignee.id, { assignee_member_id: w.me.id });
+    const rootName = (await f.admin.query<{ n: string }>("select name as n from scopes where id = $1", [w.root]))
+      .rows[0]!.n;
+    const plain = await L(w, "view=all");
+    const withScope = await L(w, "view=all&fields=scope");
+    expect(set(ids(plain))).toEqual(set([seen.id, viaAssignee.id]));
+    expect(ids(withScope)).toEqual(ids(plain));
+    const scopeOf = Object.fromEntries(withScope.data.map((x) => [x.id, x["scope"]]));
+    expect(scopeOf[seen.id]).toEqual({ id: w.root, name: rootName });
+    expect(scopeOf[viaAssignee.id]).toBeNull();
+    expect(JSON.stringify(withScope)).not.toContain("経理だけのグループ");
   });
 });
 

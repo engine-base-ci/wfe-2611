@@ -45,6 +45,14 @@ const pathAndHash = (page: Page): string => {
   const u = new URL(page.url());
   return `${u.pathname}${u.search}${u.hash}`;
 };
+/** 箱の入力に焦点を戻して全選択し、打ち直す（札を押すと焦点は札のボタンにある）。口の答え（字が変わるたびに 1 回）を待って 200 を確かめる */
+async function retype(page: Page, found: ReturnType<Page["getByRole"]>, text: string): Promise<void> {
+  await found.getByRole("textbox").click();
+  await page.keyboard.press("ControlOrMeta+A");
+  const answer = answered(page, "GET", SEARCH_RE);
+  await page.keyboard.type(text);
+  expect((await answer).status(), "字が変わると探し直す").toBe(200);
+}
 const hitLink = (box: ReturnType<Page["getByRole"]>, text: string) => box.getByRole("link").filter({ hasText: text });
 
 test("K592-M2-01 題名で探して開く：打つとチケット 2 件が出て、押すとそのチケットの詳細が開く（箱は閉じる）", async ({
@@ -86,7 +94,7 @@ test("K592-M2-03 決定：決めたことの字で探すと「決定」の組に
 }) => {
   const s = await seeded(page, "決定");
   await page.goto("/tickets");
-  const found = await searchFor(page, `${s.key} 月末にまとめて`);
+  const found = await searchFor(page, `${s.key} 請求は月末`); // 決定の文と続いた形（口は text・reason の部分一致）
   await expect(found.getByRole("heading", { name: "決定" })).toBeVisible();
   const hit = hitLink(found, "月末にまとめて送る");
   await expect(hit).toHaveCount(1);
@@ -102,13 +110,14 @@ test("K592-M2-04 自分の会話：会話の名前で探すと「会話」の組
   const s = await seeded(page, "会話");
   const mate = await teammate(s.me, "同僚の会話");
   const [mc] = await admin<{ id: string }>("select app.agent_new_conversation($1, false) as id", [mate.memberId]);
-  await admin("update conversations set title = $2 where id = $1", [mc!.id, `${s.key} 同僚の相談`]);
+  // 探す字は題と続いた形（口は q 全体の部分一致）。同僚の題も同じ字を含めて、「同じ字に当たるのに出ない」ことで見える範囲を確かめる
+  await admin("update conversations set title = $2 where id = $1", [mc!.id, `${s.key} 請求の相談 同僚用`]);
   await page.goto("/tickets");
-  const found = await searchFor(page, `${s.key} 相談`);
+  const found = await searchFor(page, `${s.key} 請求の相談`);
   await expect(found.getByRole("heading", { name: "会話" })).toBeVisible();
-  await expect(hitLink(found, `${s.key} 同僚の相談`), "ほかの人の会話は出ない").toHaveCount(0);
+  await expect(hitLink(found, "同僚用"), "同じ字に当たるほかの人の会話は出ない").toHaveCount(0);
   const mine = hitLink(found, `${s.key} 請求の相談`);
-  await expect(mine, "自分の会話").toHaveCount(1);
+  await expect(mine, "自分の会話だけ（同僚の分が混ざれば 2 件になる）").toHaveCount(1);
   await mine.click();
   await expect.poll(() => pathAndHash(page), "会話の画面へ").toBe(`/ai/chat?c=${s.conv}`);
 });
@@ -127,15 +136,9 @@ test("K592-M2-05 ナレッジは 0 件：札「ナレッジ」を押すと案内
   await expect(found).not.toContainText(MSG.noKnowledge);
   // 合うものが無い字 → 案内。打ち足して探し直すと戻る（口は字が変わるたびに 1 回）
   const none = `${s.key}ありえない`;
-  await page.keyboard.press("Control+A");
-  const empty = answered(page, "GET", SEARCH_RE);
-  await page.keyboard.type(none);
-  expect((await empty).status()).toBe(200);
+  await retype(page, found, none);
   await expect(found).toContainText(MSG.noHit(none));
-  await page.keyboard.press("Control+A");
-  const back = answered(page, "GET", SEARCH_RE);
-  await page.keyboard.type(`${s.key} 請求書`);
-  expect((await back).status()).toBe(200);
+  await retype(page, found, `${s.key} 請求書`);
   await expect(hitLink(found, `${s.key} 請求書を送る`)).toHaveCount(1);
 });
 

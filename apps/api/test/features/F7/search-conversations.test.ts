@@ -92,12 +92,12 @@ describe("K-469 探す：自分の会話", () => {
     expect(byId[ai]!.snippet).toContain("見積の件は完了です");
   });
 
-  it("K469-API-003 他人の会話は出ない：同じ会社の人・会社の管理者の会話にも同じ語があっても、本人の分だけ", async () => {
+  it("K469-API-003 他人の会話は出ない：同じ会社の人・権限の強い別の人の会話にも同じ語があっても、本人の分だけ", async () => {
     const w = await world();
     const mine = await conv(w.me, { title: "請求の相談" });
     await conv(w.mate, { title: "請求の相談（山田）", bodies: [{ body: "請求の本文" }] });
-    const boss = await f().person(w.tenantId, w.root, { name: "管理者", ticketAbility: "edit" });
-    await conv(boss, { title: "請求の相談（管理者）" });
+    const boss = await f().person(w.tenantId, w.root, { name: "権限の強い人", ticketAbility: "edit" });
+    await conv(boss, { title: "請求の相談（権限の強い人）" });
     expect(ids(convHits(await ok(w.me, qs("請求"))))).toEqual([mine]);
     expect(ids(convHits(await ok(w.mate, qs("請求")))).length).toBe(1);
     expect(ids(convHits(await ok(boss, qs("請求"))))).toHaveLength(1);

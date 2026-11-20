@@ -2,11 +2,11 @@
 //   口は網の手前で差し替える。土台は前からの tests/features/F5/approve-complete.harness.ts の mockApi（詳細・実行・me）で、
 //   ここはその上に「消す前の下見・消す・戻す・チケットの一覧（消した後に出ない）」を足す（後から足した page.route が先に当たる。
 //   道が違えば route.fallback() で土台へ回す）。口の形は口の葉の md（K-487・K-488・K-489。2026-11-20 に同時に書かれた）に合わせる。形が変わったらここだけを直す：
-//     GET    /api/v1/tickets/:id/delete-preview → 200 { data: { children, descendants, attachments, artifacts, pending_approvals, links, running_runs, restorable_until } }
-//                                                 （K-487・件数は整数・鍵は 8 個ちょうど。つながりの番号・承認の宛先の名前は答えに無い）
+//     GET    /api/v1/tickets/:id/delete-preview → 200 { data: { children, descendants, attachments, artifacts, pending_approvals, links, running_runs, descendant_pending_approvals, descendant_running_runs, restorable_until } }
+//                                                 （K-487・件数は整数・鍵は 10 個ちょうど。子と孫の数え方は消す口と同じ＝見えない子も入る。descendant_* は「一緒に消す」を選んだときだけ増える子・孫の分。つながりの番号・承認の宛先の名前は答えに無い）
 //     DELETE /api/v1/tickets/:id?children=move|cascade|detach&parent_id=<uuid>&reason=<字> → 200 { data: { id, deleted_count, withdrawn_approvals, stopped_runs, restorable_until } }
 //                                                 （K-488・問い合わせは children・parent_id・reason だけ。子・孫が無いときは children を付けない。理由は 400 字まで）
-//     POST   /api/v1/tickets/:id/restore  ← {} → 200 { data: { id, restored_count } }（K-489。30 日以内・消した本人かそのグループのマネージャー・管理者）
+//     POST   /api/v1/tickets/:id/restore  ← {} → 201 { data: { id, restored_count } }（K-489・POST の既定で 201。30 日以内・消した本人かそのグループのマネージャー・管理者）
 //     GET    /api/v1/tickets/:id（getTicket）→ 消した後は 404（E-PAGE-001）
 //     失敗は KanameError の形 { error, code, message, detail }。番号（K-487・K-488・K-489 の表）：
 //        E-DEL-001 消せない人（下見も消す口も・403）／E-DEL-010 子・孫がいるのに扱いを選んでいない（409）／E-DEL-011 移し先が自分か自分の子孫（409）／
@@ -45,6 +45,10 @@ export interface Preview {
   pending_approvals: number;
   links: number;
   running_runs: number;
+  /** 子・孫の決まっていない承認（「一緒に消す」を選んだときだけ一緒に取り下げられる分） */
+  descendant_pending_approvals: number;
+  /** 子・孫の走っている AI の実行（「一緒に消す」を選んだときだけ一緒に止まる分） */
+  descendant_running_runs: number;
   restorable_until: string;
 }
 /** 子・孫が無い EG-128（モック f7-delete-confirm と同じ件数：承認待ち 1・つながり 2・添付 1・成果物 1・走っている実行 0） */
@@ -56,6 +60,8 @@ export const PLAIN: Preview = {
   pending_approvals: 1,
   links: 2,
   running_runs: 0,
+  descendant_pending_approvals: 0,
+  descendant_running_runs: 0,
   restorable_until: UNTIL,
 };
 /** 子 4・孫 2 の親 EG-124（モック f7-delete-children） */
@@ -67,7 +73,17 @@ export const PARENT_OF: Preview = {
   pending_approvals: 0,
   links: 1,
   running_runs: 0,
+  descendant_pending_approvals: 0,
+  descendant_running_runs: 0,
   restorable_until: UNTIL,
+};
+/** 子 4・孫 2 の親で、自分にも承認待ち 1・走っている実行 1 があり、子・孫に承認待ち 2・走っている実行 1 がある（「一緒に消す」を選ぶと取り下げ 3・止まる 2 に増える） */
+export const PARENT_OF_BUSY: Preview = {
+  ...PARENT_OF,
+  pending_approvals: 1,
+  running_runs: 1,
+  descendant_pending_approvals: 2,
+  descendant_running_runs: 1,
 };
 
 export interface DeleteOptions {
@@ -150,7 +166,7 @@ export async function mockDelete(page: Page, o: DeleteOptions = {}): Promise<Del
       },
       restore: () => {
         d.deleted = false;
-        return ok({ id: TICKET, restored_count: 1 });
+        return ok({ id: TICKET, restored_count: 1 }, 201);
       },
     },
   };
