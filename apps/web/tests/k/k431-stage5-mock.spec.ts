@@ -8,7 +8,7 @@
 //   作る面と詳細と空の一覧は「今のまま」（後ろの画面の葉が区画のファイルを本物にしても崩れない形：ラベルと押せない物のうち段 6 以降のものだけを見る）。
 //   K431-UI-012（代表が下絵を見る）は人が確かめる行で、md の judge-skip に書いた（試験は置かない）。
 //   速さの台帳（perf_budget.json）は緩めない：今の数（詳細 6・作る面 9）のままを見る（K431-PB-001）。
-//   前からの試験 2 本（create-ticket.spec.ts の K60-UI-021・k224-create-frame.spec.ts の K224-UI-028）は、K-437 が本物の状態（404・409）にするのに合わせて替えた（carry）。
+//   前からの試験：create-ticket.spec.ts の K60-UI-021 は K-437 が本物の状態（404）にするのに合わせて替えた（carry）。k224 は K-443 が 1 つの版で持つ。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -328,24 +328,27 @@ test("K431-SL-007 作る面の道具の受け渡し：create-form.ts が CreateF
   expect(code(read(join(F4, "work-type/work-type-field.tsx"))), "WorkTypeField が CreateForm を読まない").toMatch(/CreateForm/);
 });
 
-test("K431-ST-001 前からの画面の試験 2 本は、K-437 が本物の状態にするのに合わせた：create-ticket.spec.ts の K60-UI-021 は E-VAL-014 を 404（not_found）、k224-create-frame.spec.ts の K224-UI-028 は E-VAL-015 を 409（conflict）で答える（422 でない）。画面は code を先に見て欄に出すので、画面のコードは変えない", () => {
+test("K431-ST-001 前からの画面の試験と道具：create-ticket.spec.ts の K60-UI-021 は E-VAL-014 を 404（not_found）で答える（422 でない）。画面は code を先に見て欄に出すので create-ticket.tsx の分岐は残す。create-mock.ts の fillRequired は期限を日付の欄でも小窓のボタンでも入れられる。detail-kit.ts は後ろの葉が本物にする 5 つ（複製・ほかの操作・版と差分・子を足す・つながりを足す）を DETAIL_INERT から外して DETAIL_LATER に置き、k226 の K226-UI-008 はそれを「在る」だけ見る。k224 は K-443 が 1 つの版で持つのでこの葉は替えない", () => {
   const a = read(join(WEB, "tests/features/F4/create-ticket.spec.ts"));
   expect(a).toMatch(/status:\s*404,\s*body:\s*\{\s*error:\s*"not_found",\s*code:\s*"E-VAL-014"/);
   expect(a).not.toMatch(/status:\s*422,\s*body:\s*\{\s*error:\s*"validation",\s*code:\s*"E-VAL-014"/);
-  const b = read(join(WEB, "tests/k/k224-create-frame.spec.ts"));
-  expect(b).toMatch(/status:\s*409,[\s\S]{0,200}error:\s*"conflict",\s*code:\s*"E-VAL-015"/);
-  expect(b).not.toMatch(/status:\s*422,[\s\S]{0,200}code:\s*"E-VAL-015"/);
   const screen = code(read(join(CT, "create-ticket.tsx")));
   expect(screen).toMatch(/code === "E-VAL-014"/);
   expect(screen).toMatch(/code === "E-VAL-015"/);
-  // 作る面の期限が小窓になっても前からの試験が通る道具：期限の欄が日付の欄でも小窓のボタンでも入れられる
   const mock = read(join(HERE, "create-mock.ts"));
   expect(mock).toMatch(/getByRole\("textbox",\s*\{\s*name:\s*"期限"/);
   expect(mock).toMatch(/getByRole\("button",\s*\{\s*name:\s*"期限"/);
   expect(mock).toContain("来週の月曜");
-  // 詳細の前からの試験は、後ろの葉が本物にする 4 つ（複製・版と差分・子を足す・つながりを足す）を「在る」だけ見て、押せないかは見ない
+  const kit = read(join(HERE, "detail-kit.ts"));
+  const inert = /export const DETAIL_INERT = \[([^\]]*)\]/.exec(kit)?.[1] ?? "";
+  const later = /export const DETAIL_LATER = \[([^\]]*)\]/.exec(kit)?.[1] ?? "";
+  for (const n of ["複製", "ほかの操作", "版と差分", "子を足す", "つながりを足す"]) {
+    expect(later, `DETAIL_LATER に ${n} が無い`).toContain(`"${n}"`);
+    expect(inert, `DETAIL_INERT に ${n} が残っている`).not.toContain(`"${n}"`);
+  }
+  expect(kit, "detailRows が DETAIL_LATER を数えない").toMatch(/\.\.\.DETAIL_LATER/);
   const k226 = read(join(HERE, "k226-ticket-detail.spec.ts"));
-  expect(k226).toMatch(/LATER_REAL[\s\S]{0,200}"複製"[\s\S]{0,80}"版と差分"[\s\S]{0,80}"子を足す"[\s\S]{0,80}"つながりを足す"/);
+  expect(k226).toMatch(/for \(const n of DETAIL_LATER\)[^\n]*toHaveCount\(1\)/);
 });
 
 test("K431-DS-001 正本の値の検査（design_gate --part --scales --usage）に FAIL が無い", () => {

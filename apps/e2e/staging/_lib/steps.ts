@@ -128,7 +128,18 @@ export async function createTicket(page: Page, me: Person, title: string, body: 
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者" }).click();
   await page.getByRole("option", { name: me.name, exact: true }).click();
-  await page.getByRole("textbox", { name: "期限", exact: true }).fill(jst(3));
+  // 期限：日付の欄（前の形）でも、押すと小窓が開くボタン（K-444 の後）でも入れる。小窓は「来週の月曜」を選んで「〜にする」
+  const dueBox = page.getByRole("textbox", { name: "期限", exact: true });
+  const dueButton = page.getByRole("button", { name: "期限", exact: true });
+  await expect(dueBox.or(dueButton)).toBeVisible();
+  if (await dueBox.count()) await dueBox.fill(jst(3));
+  else {
+    await dueButton.click();
+    const dlg = page.getByRole("dialog", { name: "期限を決める", exact: true });
+    await dlg.getByRole("button", { name: /^来週の月曜/ }).click();
+    await dlg.getByRole("button", { name: /にする$/ }).click();
+    await expect(dlg).toHaveCount(0);
+  }
   await page.getByRole("textbox", { name: "目的", exact: true }).fill(body.purpose);
   await fillRows(page, "完了の条件", body.done);
   await fillRows(page, "実施事項", body.todo);

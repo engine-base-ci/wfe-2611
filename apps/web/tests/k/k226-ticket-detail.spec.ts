@@ -22,6 +22,7 @@ import {
 } from "../features/F5/approve-complete.harness";
 import {
   DETAIL_INERT,
+  DETAIL_LATER,
   DISABLED_OPACITY,
   DOC_TOOLS,
   LINE,
@@ -280,14 +281,11 @@ test("K226-UI-008 まだ使えない操作（複製・ほかの操作・本文�
   const writes = countWrites(page);
   await open(page);
   const main = page.locator(".k-detail");
-  // 後ろの葉が本物にする 4 つ（K-446 複製・K-449 版と差分・K-452 子を足す・つながりを足す）は「在る」だけ見て、押せないかは見ない
-  //   （押せるようになっても赤にならない・K-431 が 1 回だけ替えた）
-  const LATER_REAL = ["複製", "版と差分", "子を足す", "つながりを足す"];
-  for (const n of [...DETAIL_INERT, "高本のAI と話す", "高本のAI"]) {
-    const it = main.getByRole("button", { name: n, exact: true });
-    if (LATER_REAL.includes(n)) await expect(it, n).toHaveCount(1);
-    else await expectInert(page, it, n, writes);
-  }
+  // 後ろの葉が本物にする 5 つ（DETAIL_LATER：K-446 複製・K-458 ほかの操作・K-449 版と差分・K-452 子を足す・つながりを足す）は
+  //   「在る」だけ見て、押せないかは見ない（押せるようになっても赤にならない・K-431 が 1 回だけ替えた）
+  for (const n of DETAIL_LATER) await expect(main.getByRole("button", { name: n, exact: true }), n).toHaveCount(1);
+  for (const n of [...DETAIL_INERT, "高本のAI と話す", "高本のAI"])
+    await expectInert(page, main.getByRole("button", { name: n, exact: true }), n, writes);
 });
 
 test("K226-UI-009 本文の道具の帯：14 個がキャンバスの順に並び、右に「「/」で部品を入れる ・ 本文の版 4」（区画の版のいちばん大きい数）と 版と差分。帯の見た目（地・上下の線・左右 20px・上に貼り付く（幅 1440 は外枠の上の帯の下の top 48・幅 375 は top 0）・高さ 28 で幅 30 以上・中の字があふれない・押せないグレー）はキャンバスどおり（部品 DocTools が生まれるこのチケットで見る）", async ({
