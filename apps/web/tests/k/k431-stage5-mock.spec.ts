@@ -12,6 +12,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
@@ -243,7 +244,7 @@ test("K431-MK-005 carry の抜け：モックの置き場（mock/f4 の全部の
   expect(gone, `carry にあるが実在しない：\n${gone.join("\n")}`).toEqual([]);
 });
 
-test("K431-SL-001 区画のファイル 14 個が在り、それぞれ決めた名前の部品（ParentField と ParentRow・DueField と DueChange を含む）と props の型（<名前>Props）を書き出す", () => {
+test("K431-SL-001 区画のファイル 14 個が在り、それぞれ決めた名前の部品（ParentField と ParentRow・DueField と DueChange を含む）と props の型（<名前>Props）を書き出す。「比べる」の合図 sections/compare-event.ts が OPEN_VERSIONS_EVENT・openVersions・OpenVersionsDetail を書き出し、openVersions を呼ぶと detail（ticketId・sectionKey）つきで window に届く", async () => {
   expect(SECTION_FILES.length).toBe(14);
   const bad: string[] = [];
   for (const s of SECTION_FILES) {
@@ -260,6 +261,24 @@ test("K431-SL-001 区画のファイル 14 個が在り、それぞれ決めた�
     }
   }
   expect(bad, bad.join("\n")).toEqual([]);
+  // 「比べる」の合図（K-447 が呼び K-449 が聞く・K-449 が K-447 を待たないため K-431 が持つ）
+  const evFile = join(F4, "sections/compare-event.ts");
+  expect(existsSync(evFile), "sections/compare-event.ts が無い").toBe(true);
+  const src = read(evFile);
+  expect(src).toMatch(/export const OPEN_VERSIONS_EVENT\s*=\s*"kaname:f4:open-versions"/);
+  expect(src).toMatch(/export function openVersions\(\s*ticketId: string,\s*sectionKey: string\s*\): void/);
+  expect(src).toMatch(/export type OpenVersionsDetail\s*=\s*\{\s*ticketId: string;\s*sectionKey: string\s*\}/);
+  const ts = await import("typescript");
+  const js = ts.transpileModule(src, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const win = new EventTarget();
+  const mod: { exports: Record<string, unknown> } = { exports: {} };
+  runInNewContext(js, { module: mod, exports: mod.exports, window: win, CustomEvent });
+  const got: unknown[] = [];
+  win.addEventListener("kaname:f4:open-versions", (e) => got.push((e as CustomEvent).detail));
+  (mod.exports["openVersions"] as (t: string, k: string) => void)("t-1", "purpose");
+  expect(got).toEqual([{ ticketId: "t-1", sectionKey: "purpose" }]);
 });
 
 test("K431-SL-002 前からの 7 ファイル（create-sections・create-ticket・create-head・detail-panel・detail-head・ticket-detail・list-empty）が区画のファイルを読んで呼ぶ", () => {
