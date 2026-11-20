@@ -8,7 +8,17 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { openTicketSettled } from "../features/F5/approve-complete.harness";
-import { SCOPE, ME, TASK, fillRequired, loaded, mockCreate, openCreate, overflowX, type CreateMock } from "./create-mock";
+import {
+  SCOPE,
+  ME,
+  TASK,
+  fillRequired,
+  loaded,
+  mockCreate,
+  openCreate,
+  overflowX,
+  type CreateMock,
+} from "./create-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import {
   WT_A,
@@ -35,15 +45,13 @@ const NONE_CREATE = "使える型がまだありません。このまま作れ�
 const NONE_DETAIL = "使える型がまだありません";
 const READING = "候補を読んでいます";
 const READ_FAILED = "業務の型を読み込めませんでした";
-/** 選べなくなった選び先の断り（控え帳：欄なし。業務の型は 404 E-WT-001）を画面が 1 つの文で出す（K-431 の failure・文は E-VAL-014 の文と同じ） */
-const PICK_GONE =
-  "選んだものが、いまは選べなくなりました。選び直してください。書いたものは残っています";
 const NO_MATCH = (q: string) => `「${q}」に合う型がありません。名前の一部で探してください`;
 
 const trigger = (page: Page): Locator => page.getByRole("button", { name: "業務の型", exact: true });
 const again = (page: Page): Locator => page.getByRole("button", { name: "選び直す", exact: true });
 const dlg = (page: Page): Locator => page.getByRole("dialog", { name: "業務の型を選ぶ" });
-const radio = (page: Page, c: Cand): Locator => dlg(page).getByRole("radio", { name: new RegExp(c.name.replace(/[()（）]/g, ".")) });
+const radio = (page: Page, c: Cand): Locator =>
+  dlg(page).getByRole("radio", { name: new RegExp(c.name.replace(/[()（）]/g, ".")) });
 const confirm = (page: Page): Locator => dlg(page).getByRole("button", { name: "この型にする", exact: true });
 const create = (page: Page): Locator => page.getByRole("button", { name: "作る", exact: true });
 const fieldBox = (page: Page): Locator => page.locator(".k-field").filter({ hasText: "業務の型" }).first();
@@ -210,7 +218,9 @@ test("K445-UI-006 選び直す：「選び直す」を押すと小窓は今の�
   expect(lastBody(m)["work_type_id"]).toBe(WT_A.id);
 });
 
-test("K445-UI-007 やめる・Esc：小窓を閉じても欄は前のまま（「選ぶ」）・何も送らず・焦点が欄の入口に戻る", async ({ page }) => {
+test("K445-UI-007 やめる・Esc：小窓を閉じても欄は前のまま（「選ぶ」）・何も送らず・焦点が欄の入口に戻る", async ({
+  page,
+}) => {
   const { m } = await openWith(page);
   for (const how of ["やめる", "Esc"] as const) {
     await trigger(page).click();
@@ -293,23 +303,28 @@ test("K445-UI-010 読んでいる間でも作れる：入口を押して候補�
   release();
 });
 
-test("K445-UI-011 作る口が 404（E-WT-001・欄なし）：選んだ型が選べなくなったとき、作る面の箱の下の赤い箱に「選んだものが、いまは選べなくなりました。選び直してください。書いたものは残っています」の 1 つの文だけが出る（どの欄かは出さない）・題名と本文と選んだ型は残り・選び直せる（何も作られない）", async ({
+test("K445-UI-011 作る口が 404（E-WT-001・欄なし）：選んだ型が選べなくなったとき、作る面は答えの code で正本 E-WT-001 の文を 1 つの赤い箱（data-state=error・data-code=E-WT-001）に出す（どの欄かは出さない・E-PAGE-001 の箱は出ない）・題名と本文と選んだ型は残り・選び直せる（何も作られない）", async ({
   page,
 }) => {
   const { m } = await openWith(page);
   await page.route(/\/api\/v1\/tickets$/, async (route: Route) => {
     if (route.request().method() !== "POST") return route.fallback();
     // 控え帳：選べない・見えない選び先の断りは欄なし（field・details は付かない）。業務の型は 404 E-WT-001
-    await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify(errReply(404, "E-WT-001").body) });
+    await route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify(errReply(404, "E-WT-001").body),
+    });
   });
   await trigger(page).click();
   await radio(page, WT_B).click();
   await confirm(page).click();
   await fillRequired(page, "請求書を送る");
   await create(page).click();
-  const box = page.getByRole("alert").filter({ hasText: PICK_GONE.split("。")[0]! });
+  const box = page.locator('[data-state="error"][data-code="E-WT-001"]');
   await expect(box).toBeVisible();
-  await expect(box).toContainText(PICK_GONE.slice(PICK_GONE.indexOf("。") + 1));
+  await expect(box).toContainText(first(msgOf("E-WT-001")));
+  await expect(page.locator('[data-state="error"][data-code="E-PAGE-001"]')).toHaveCount(0);
   await expect(page.locator(".k-err")).toHaveCount(0); // どの欄の下にも理由は出ない
   await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("請求書を送る");
   await expect(page.getByRole("textbox", { name: "目的", exact: true })).toHaveValue("書いた");
@@ -324,7 +339,9 @@ test("K445-UI-012 書きかけを開き直すと選びは空に戻る（選び�
   page,
 }) => {
   const { m } = await openWith(page, [WT_A, WT_B], { drafts: draftWith() });
-  await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("セイコー様へ 12月分の請求書を送る");
+  await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue(
+    "セイコー様へ 12月分の請求書を送る",
+  );
   await expect(trigger(page)).toContainText("選ぶ");
   await expect(again(page)).toHaveCount(0);
   await create(page).click();
@@ -339,7 +356,11 @@ test("K445-UI-013 作れなかったとき（500）：選んだ型は画面に�
   let fail = true;
   await page.route(/\/api\/v1\/tickets$/, (route: Route) =>
     route.request().method() === "POST" && fail
-      ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "internal", code: null }) })
+      ? route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "internal", code: null }),
+        })
       : route.fallback(),
   );
   await trigger(page).click();

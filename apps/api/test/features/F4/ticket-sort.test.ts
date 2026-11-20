@@ -115,7 +115,15 @@ async function mk(w: World, scope: string, o: Opts = {}): Promise<{ id: string; 
 }
 const row = async (id: string): Promise<Json> =>
   (await f.admin.query("select t.*, t.due_on::text as due_text from tickets t where t.id = $1", [id])).rows[0] as Json;
-const lines = async (id: string): Promise<{ body: string; changes: { field: string; from: unknown; to: unknown; note?: string }[]; author_member_id: string | null }[]> =>
+const lines = async (
+  id: string,
+): Promise<
+  {
+    body: string;
+    changes: { field: string; from: unknown; to: unknown; note?: string }[];
+    author_member_id: string | null;
+  }[]
+> =>
   (
     await f.admin.query(
       "select body, changes, author_member_id from ticket_messages where ticket_id = $1 and kind = 'change' order by created_at, id",
@@ -123,7 +131,12 @@ const lines = async (id: string): Promise<{ body: string; changes: { field: stri
     )
   ).rows;
 const audits = async (tenantId: string): Promise<Json[]> =>
-  (await f.admin.query("select * from audit_events where tenant_id = $1 and action = 'ticket.sort' order by occurred_at", [tenantId])).rows as Json[];
+  (
+    await f.admin.query(
+      "select * from audit_events where tenant_id = $1 and action = 'ticket.sort' order by occurred_at",
+      [tenantId],
+    )
+  ).rows as Json[];
 
 const patch = (who: Person, id: string, body: unknown) => f.req("PATCH", `/tickets/${id}`, { headers: who.auth, body });
 async function patchOk(who: Person, id: string, body: unknown): Promise<Json> {
@@ -143,7 +156,9 @@ async function failingInsert(table: string, cond: string, body: () => Promise<vo
   await f.admin.query(
     `create function public.${name}() returns trigger language plpgsql as $$ begin raise exception 'K-440 の試験でわざと落とした'; end $$`,
   );
-  await f.admin.query(`create trigger ${name} before insert on ${table} for each row when (${cond}) execute function public.${name}()`);
+  await f.admin.query(
+    `create trigger ${name} before insert on ${table} for each row when (${cond}) execute function public.${name}()`,
+  );
   try {
     await body();
   } finally {
@@ -169,7 +184,8 @@ const sortSet = (who: { id: string; tenantId: string }, ticket: string, p: objec
     f.pool,
     { tenantId: who.tenantId, userId: who.id, role: "member", stepUpAt: null },
     async (cl) =>
-      (await cl.query<{ v: Json }>("select app.ticket_sort_set($1::uuid, $2::jsonb) as v", [ticket, JSON.stringify(p)])).rows[0]!.v,
+      (await cl.query<{ v: Json }>("select app.ticket_sort_set($1::uuid, $2::jsonb) as v", [ticket, JSON.stringify(p)]))
+        .rows[0]!.v,
   );
 
 describe("K-440 優先度・親", () => {
@@ -307,10 +323,10 @@ describe("K-440 優先度・親", () => {
       const r = await patch(w.boss, t.id, { parent_ticket_id: parent });
       expect(r.status, parent).toBe(409);
       {
-      const b = await asJson(r);
-      expect(b["code"]).toBe("E-TKT-002");
-      bare(b);
-    }
+        const b = await asJson(r);
+        expect(b["code"]).toBe("E-TKT-002");
+        bare(b);
+      }
     }
     expect((await row(t.id))["parent_ticket_id"]).toBeNull();
   });
@@ -368,7 +384,8 @@ describe("K-440 優先度・親", () => {
     const before = await row(t.id);
     await patchOk(w.boss, t.id, { parent_ticket_id: p.id });
     const after = await row(t.id);
-    for (const col of ["assignee_member_id", "scope_id", "client_id", "kind_id", "title"]) expect(after[col], col).toEqual(before[col]);
+    for (const col of ["assignee_member_id", "scope_id", "client_id", "kind_id", "title"])
+      expect(after[col], col).toEqual(before[col]);
     expect(after["parent_ticket_id"]).toBe(p.id);
     expect(after["assignee_member_id"]).toBe(w.e1.id);
   });
@@ -402,7 +419,14 @@ describe("K-440 優先度・親", () => {
     const t = await mk(w, w.g1, { due: jst(3) });
     const d = await patchOk(w.boss, t.id, { priority: "high", priority_reason: "先方が急ぐ", parent_ticket_id: p.id });
     expect(d["changed"]).toBe(true);
-    expect(sorted(d["ticket"] as object)).toEqual(["id", "number", "parent_ticket_id", "priority", "priority_reason", "updated_at"]);
+    expect(sorted(d["ticket"] as object)).toEqual([
+      "id",
+      "number",
+      "parent_ticket_id",
+      "priority",
+      "priority_reason",
+      "updated_at",
+    ]);
     const ls = await lines(t.id);
     expect(ls.length).toBe(1);
     expect(ls[0]!.changes.map((c) => c.field)).toEqual(["priority", "parent"]);
@@ -417,7 +441,9 @@ describe("K-440 優先度・親", () => {
     const other = await world();
     const t = await mk(w, w.g1);
     const foreignStage = (
-      await f.admin.query<{ id: string }>("select id from ticket_stages where tenant_id = $1 and key = 'todo'", [other.tenantId])
+      await f.admin.query<{ id: string }>("select id from ticket_stages where tenant_id = $1 and key = 'todo'", [
+        other.tenantId,
+      ])
     ).rows[0]!.id;
     // 別の会社の段は K-387 の控え帳の決めで 404・E-PAGE-001（欄 stage_id）。ここで見るのは断りの種類でなく、組をまたいで戻ること
     const r = await patch(w.boss, t.id, { stage_id: foreignStage, priority: "high", priority_reason: "ついでに" });
@@ -431,7 +457,10 @@ describe("K-440 優先度・親", () => {
     expect(ok["changed"]).toBe(true);
     expect(await row(t.id)).toMatchObject({ priority: "high", priority_reason: "一緒に" });
     const stage = (
-      await f.admin.query<{ key: string | null }>("select s.key from tickets t join ticket_stages s on s.id = t.stage_id where t.id = $1", [t.id])
+      await f.admin.query<{ key: string | null }>(
+        "select s.key from tickets t join ticket_stages s on s.id = t.stage_id where t.id = $1",
+        [t.id],
+      )
     ).rows[0]!.key;
     expect(stage).toBe("doing");
     expect((await lines(t.id)).length).toBe(2);
@@ -559,8 +588,13 @@ describe("K-440 優先度・親", () => {
     expect(await sortSet(w.viewer, t.id, p)).toMatchObject({ error: "not_writable" });
     expect(await sortSet(stopped, t.id, p)).toMatchObject({ error: "not_member" });
     expect(await sortSet(other.boss, t.id, p)).toMatchObject({ error: "not_found" });
-    expect(await sortSet(w.boss, t.id, { priority: "high" })).toMatchObject({ error: "reason_required", field: "priority_reason" });
-    expect(await sortSet(w.boss, t.id, { priority: "high", priority_reason: "  " })).toMatchObject({ error: "reason_required" });
+    expect(await sortSet(w.boss, t.id, { priority: "high" })).toMatchObject({
+      error: "reason_required",
+      field: "priority_reason",
+    });
+    expect(await sortSet(w.boss, t.id, { priority: "high", priority_reason: "  " })).toMatchObject({
+      error: "reason_required",
+    });
     expect(await row(t.id)).toMatchObject({ priority: "mid", priority_reason: null });
     expect((await lines(t.id)).length).toBe(0);
   });
@@ -605,7 +639,14 @@ describe("K-440 優先度・親", () => {
     const batch = await notesOf(all.id);
     expect(batch.length).toBe(1);
     expect((batch[0]!["payload"] as { fields: string[] }).fields).toEqual(["priority", "parent"]);
-    expect((await f.admin.query("select count(*)::int as n from notifications where tenant_id = $1 and channel_id <> 'inapp'", [w.tenantId])).rows[0].n).toBe(0);
+    expect(
+      (
+        await f.admin.query(
+          "select count(*)::int as n from notifications where tenant_id = $1 and channel_id <> 'inapp'",
+          [w.tenantId],
+        )
+      ).rows[0].n,
+    ).toBe(0);
   });
 
   it("K440-API-025 知らせない場合：本人（担当者）が変えた・担当者がいない・担当者が止められている・何も変わらなかった → 行が増えない", async () => {

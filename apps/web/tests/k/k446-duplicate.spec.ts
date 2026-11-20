@@ -32,7 +32,7 @@ test.use({ timezoneId: "Asia/Tokyo" });
 
 const NOW = "2026-11-23T10:00:00+09:00";
 const ENTRY = "過去のチケットから複製";
-/** 複製の元が無い・見えない（K-438：404 E-DUP-001・欄 duplicate_of・details なし）と、元の詳細が読めない（入口の 404）のときの 1 つの文 */
+/** 複製の元が無い・見えない（K-438：404 E-DUP-001・欄なし）と、元の詳細が読めない（入口の 404）のときの 1 つの文 */
 const SRC_GONE = "元のチケットが見つかりません";
 const ALL = ["body", "assignee", "test_specs", "references", "children"];
 
@@ -216,7 +216,7 @@ test("K446-UI-007 失敗：元が消えた・見えない（404・E-DUP-001）�
   page,
 }) => {
   const a = await detailWith(page);
-  a.d.post.on.create = () => errReply(404, "E-DUP-001", "duplicate_of");
+  a.d.post.on.create = () => errReply(404, "E-DUP-001");
   await openDup(page);
   await titleBox(page).fill("12 月分の請求書を送る");
   await check(page, "参照するもの").uncheck();

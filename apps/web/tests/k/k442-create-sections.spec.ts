@@ -11,14 +11,28 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { addDays, mmddWeek } from "../../features/F4/due/dates";
-import { ME, NEW_ID, SCOPE, TASK, fillDue, gate, loaded, mockCreate, openCreate, overflowX, type CreateMock } from "./create-mock";
+import {
+  ME,
+  NEW_ID,
+  SCOPE,
+  TASK,
+  fillDue,
+  gate,
+  loaded,
+  mockCreate,
+  openCreate,
+  overflowX,
+  type CreateMock,
+} from "./create-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
-const ERRORS = (JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
-  errors: { id: string; message: string }[];
-}).errors;
+const ERRORS = (
+  JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
+    errors: { id: string; message: string }[];
+  }
+).errors;
 const msg = (id: string): string => ERRORS.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
 /** 作れなかったときの知らせの文（下絵の字・K-431 が failure で渡す）。見出しは最初の 1 文の「。」を除いた字・続きは本文 */
 const FAIL =
@@ -205,8 +219,7 @@ test("K442-UI-008 チェックリスト：完了の条件に 1 件目を書い�
   expect(lastCreate(m2).sections["done"]).toBe("- 金額が一致している");
 });
 
-const TABLE3 =
-  "| 項目 | 数量 | 単価 |\n| 月額保守費（12 月分） | 1 | 80,000 |\n| 追加対応（10 月分） | 2 | 15,000 |";
+const TABLE3 = "| 項目 | 数量 | 単価 |\n| 月額保守費（12 月分） | 1 | 80,000 |\n| 追加対応（10 月分） | 2 | 15,000 |";
 
 test("K442-UI-009 表：下書きの 3 列（項目・数量・単価・2 行）を直す・行を足す・外す。作ると見出し行つきの文字で届き、数量と単価の欄は右寄せ", async ({
   page,
@@ -269,7 +282,9 @@ test("K442-UI-011 日付：「日付を選ぶ」の欄から小窓を開き「�
   await expect(dlg).toBeVisible();
   await dlg.getByRole("button", { name: /^明日/ }).click();
   const tomorrow = addDays(jstNow(0), 1);
-  await dlg.getByRole("button", { name: `${tomorrow.slice(5, 7)}/${tomorrow.slice(8, 10)} にする`, exact: true }).click();
+  await dlg
+    .getByRole("button", { name: `${tomorrow.slice(5, 7)}/${tomorrow.slice(8, 10)} にする`, exact: true })
+    .click();
   await expect(dlg).toHaveCount(0);
   await expect(field).toContainText(mmddWeek(tomorrow));
   await expect(field).toBeFocused();
@@ -303,7 +318,10 @@ test("K442-UI-013 必須の印・補足・薄い手がかり：必須の見出�
   page,
 }) => {
   await setup(page);
-  const h2 = (name: string) => doc(page).locator("h2").filter({ has: page.locator("span", { hasText: name }) });
+  const h2 = (name: string) =>
+    doc(page)
+      .locator("h2")
+      .filter({ has: page.locator("span", { hasText: name }) });
   await expect(h2("目的").locator("b")).toHaveText("必須");
   await expect(h2("完了の条件").locator("b")).toHaveText("必須");
   await expect(h2("完了の条件")).toContainText("ここからテスト仕様の案ができる");
@@ -455,7 +473,11 @@ test("K442-UI-020 作る口が 500：箱の下の alert に「作れませんで
   let fail = true;
   await routeCreate(page, (route) =>
     fail
-      ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "internal", code: null }) })
+      ? route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "internal", code: null }),
+        })
       : route.fallback(),
   );
   await fillAll(page);
@@ -562,12 +584,10 @@ test("K442-UI-024 幅 375・768・1440：5 つの形が全部出ている作る�
   }
 });
 
-test("K442-UI-026 選べなくなった選び先（作る口が 404・E-PAGE-001・欄なし・field も details も無い）：本文の箱の区画の並びの下の赤い箱に「選んだものが、いまは選べなくなりました。選び直してください。書いたものは残っています」の 1 つの文だけが出る・どの欄の下にも理由は出ない・書いた字は残り押し直せる", async ({
+test("K442-UI-026 選べなくなった選び先（作る口が 404・E-PAGE-001・欄なし・field も details も無い）：作る面は答えの code で正本 E-PAGE-001 の文を 1 つの赤い箱（data-state=error・data-code=E-PAGE-001）に出す・どの欄の下にも理由は出ない・書いた字は残り押し直せる", async ({
   page,
 }) => {
   const m = await setup(page);
-  const gone =
-    "選んだものが、いまは選べなくなりました。選び直してください。書いたものは残っています";
   await routeCreate(page, (route) =>
     route.fulfill({
       status: 404,
@@ -577,9 +597,9 @@ test("K442-UI-026 選べなくなった選び先（作る口が 404・E-PAGE-001
   );
   await fillAll(page);
   await createBtn(page).click();
-  const note = page.getByRole("alert").filter({ hasText: gone.split("。")[0]! });
+  const note = page.locator('[data-state="error"][data-code="E-PAGE-001"]');
   await expect(note).toBeVisible();
-  await expect(note).toContainText(gone.slice(gone.indexOf("。") + 1));
+  await expect(note).toContainText(msg("E-PAGE-001").split("。")[0]!);
   await expect(page.locator(".k-err")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "目的", exact: true })).toHaveValue("セイコー様に請求する");
   await expect(createBtn(page)).toBeEnabled();
@@ -692,7 +712,11 @@ for (const [id, c] of Object.entries(STATES)) {
           await withKinds(page, c.kinds);
           if (c.post500)
             await routeCreate(page, (route) =>
-              route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "internal", code: null }) }),
+              route.fulfill({
+                status: 500,
+                contentType: "application/json",
+                body: JSON.stringify({ error: "internal", code: null }),
+              }),
             );
           await openCreate(page, w);
           await loaded(page);

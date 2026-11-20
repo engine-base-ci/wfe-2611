@@ -444,7 +444,7 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
     noFields(j409);
   });
 
-  it("K437-API-017 エラーの正本と契約：E-VAL-015 は conflict（409）・E-PAGE-001 は 404 で、口が返す状態と正本から引いた状態が同じ。契約の createTicket の 4xx に 404 の E-PAGE-001・E-WT-001 と 409 の E-VAL-015 があり、404 の E-VAL-014 は無い（選べない選び先は E-PAGE-001）", async () => {
+  it("K437-API-017 エラーの正本と契約：E-VAL-015 は conflict（409）・E-PAGE-001 は 404 で、口が返す状態と正本から引いた状態が同じ。契約の createTicket の 4xx に 404 の E-PAGE-001・E-WT-001 と 409 の E-VAL-015 があり、404 の E-VAL-014 は無い（選べない選び先は E-PAGE-001）。正本（errors.json）に E-VAL-014 が無い（口がもう出さない番号は外した）", async () => {
     expect(new KanameError("E-VAL-015").status).toBe(409);
     expect(new KanameError("E-PAGE-001").status).toBe(404);
     const eps = JSON.parse(
@@ -459,6 +459,10 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
     expect(pairs).toContain("409 E-VAL-015");
     expect(pairs).not.toContain("404 E-VAL-014");
     expect(pairs).not.toContain("422 E-VAL-014");
+    const cat = JSON.parse(
+      readFileSync(fileURLToPath(new URL("../../../../../07_qa/test-specs/errors.json", import.meta.url)), "utf8"),
+    ) as { errors: { id: string }[] };
+    expect(cat.errors.map((x) => x.id)).not.toContain("E-VAL-014");
   });
 
   it("K437-API-018 失敗（手順 S1）：既定のテスト仕様を書く所で DB が落ちる：500・チケットも区画も版も test_specs も受け箱も残らない（全部戻る）", async () => {

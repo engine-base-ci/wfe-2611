@@ -26,7 +26,9 @@ const patch = (who: World["writer"] | null, id: string, body: unknown, headers?:
 const del = (who: World["writer"] | null, id: string) => h.call(who, "DELETE", `/test_specs/${id}`);
 const data = async (r: Response) => (await h.json(r)).data as SpecRow;
 const updatedAt = async (id: string) =>
-  (await h.f.admin.query<{ u: Date }>("select updated_at as u from test_specs where id = $1", [id])).rows[0]!.u.toISOString();
+  (
+    await h.f.admin.query<{ u: Date }>("select updated_at as u from test_specs where id = $1", [id])
+  ).rows[0]!.u.toISOString();
 
 /** チケットとテスト仕様 1 行（準備は DB に直に入れる） */
 async function setup(o: Parameters<typeof h.seed>[1] = {}): Promise<{ t: { id: string }; s: SpecRow }> {
@@ -41,7 +43,11 @@ beforeAll(async () => {
 
 describe("K-435 テスト仕様を直す（updateTestSpec）", () => {
   it("K435-API-001 題名を直す：200・版 +1・題名は前後の空白を落とす・ほかの欄はそのまま・直した人・証跡 1（題名の文は入れない）", async () => {
-    const { t, s } = await setup({ check_kind: "machine", judge_type: "required_field", params: { target: "purpose" } });
+    const { t, s } = await setup({
+      check_kind: "machine",
+      judge_type: "required_field",
+      params: { target: "purpose" },
+    });
     const r = await patch(w.writer, s.id, { version: 1, title: "　新しい題名 " });
     expect(r.status, await r.clone().text()).toBe(200);
     const d = await data(r);
@@ -144,7 +150,13 @@ describe("K-435 テスト仕様を直す（updateTestSpec）", () => {
 
   it("K435-API-008 version が欠け・0・負・小数・文字：422（欄 version）。行は変わらない", async () => {
     const { s } = await setup();
-    for (const body of [{ title: "版なし" }, { version: 0, title: "0" }, { version: -1, title: "負" }, { version: 1.5, title: "小数" }, { version: "1", title: "文字" }]) {
+    for (const body of [
+      { title: "版なし" },
+      { version: 0, title: "0" },
+      { version: -1, title: "負" },
+      { version: 1.5, title: "小数" },
+      { version: "1", title: "文字" },
+    ]) {
       const r = await patch(w.writer, s.id, body);
       expect(r.status, JSON.stringify(body)).toBe(422);
       expect(fieldsOf(await h.json(r))).toContain("version");
@@ -184,7 +196,12 @@ describe("K-435 テスト仕様を直す（updateTestSpec）", () => {
     const { s } = await setup({ off_reason: "手で見る" });
     const at = await updatedAt(s.id);
     const before = await h.audits(w.tenantId, "test_spec.update", s.id);
-    const r = await patch(w.writer, s.id, { version: 1, title: "宛名を確かめる", check_kind: "human", off_reason: "手で見る" });
+    const r = await patch(w.writer, s.id, {
+      version: 1,
+      title: "宛名を確かめる",
+      check_kind: "human",
+      off_reason: "手で見る",
+    });
     expect(r.status, await r.clone().text()).toBe(200);
     expect(await data(r)).toMatchObject({ version: 1, title: "宛名を確かめる" });
     expect(await updatedAt(s.id)).toBe(at);
@@ -431,8 +448,8 @@ describe("K-435 テスト仕様を消す（deleteTestSpec）", () => {
         const r = await pending;
         expect(r.status, op).toBe(409);
         const j409 = await h.json(r);
-    expect(j409["code"]).toBe("E-SPEC-001");
-    expect(bareKeys(j409), "field・details・detail を付けない").toEqual(BARE);
+        expect(j409["code"]).toBe("E-SPEC-001");
+        expect(bareKeys(j409), "field・details・detail を付けない").toEqual(BARE);
       } finally {
         if (!committed) await c.query("rollback");
         c.release();

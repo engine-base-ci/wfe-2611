@@ -732,7 +732,7 @@ test("K431-UI-011 URL から入る作る面（seed）：/tickets?new=1&title=…
   await d.p.close();
 });
 
-test("K431-UI-012 口の断り：欄ごとの理由を出すのは 422 の形の誤り（欄つき）だけ（番号が何でも E-VAL-016 でも答えの欄 sections.purpose の理由を口の文で出す）。選べない選び先の 404 E-PAGE-001 と親が深すぎる 409 E-VAL-015 は欄なし（field・details なし）なので、1 つの文を赤い箱（data-state=error）に出し、どれも書いた題名は残る", async ({
+test("K431-UI-012 口の断り：欄ごとの理由を出すのは 422 の形の誤り（欄つき）だけ（番号が何でも E-VAL-016 でも答えの欄 sections.purpose の理由を口の文で出す）。選べない選び先の 404 E-PAGE-001・選べない業務の型の 404 E-WT-001・親が深すぎる 409 E-VAL-015 は欄なし（field・details なし）なので、答えの code の文を 1 つ赤い箱（data-state=error・data-code）に出し、どれも書いた題名は残る", async ({
   page,
 }) => {
   await mockCreate(page);
@@ -767,6 +767,16 @@ test("K431-UI-012 口の断り：欄ごとの理由を出すのは 422 の形の
   await expect(gone, "404 E-PAGE-001（欄なし）").toBeVisible();
   await expect(page.getByText(MSG)).toHaveCount(0);
   await expect(title).toHaveValue("断られても残る題名");
+  reply = { status: 404, body: { error: "not_found", code: "E-WT-001" } };
+  await send.click();
+  const wt = page.locator('[data-state="error"][data-code="E-WT-001"]');
+  await expect(wt, "404 E-WT-001（欄なし）は E-WT-001 の箱").toBeVisible();
+  await expect(gone, "E-WT-001 の答えに E-PAGE-001 の箱は出ない").toHaveCount(0);
+  await expect(title).toHaveValue("断られても残る題名");
+  reply = { status: 404, body: { error: "not_found", code: "NOT_FOUND" } };
+  await send.click();
+  await expect(gone, "code が正本に無い 404 は E-PAGE-001 の箱に倒す").toBeVisible();
+  await expect(wt).toHaveCount(0);
   reply = { status: 409, body: { error: "conflict", code: "E-VAL-015" } };
   await send.click();
   const deep = page.locator('[data-state="error"][data-code="E-VAL-015"]');
