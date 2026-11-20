@@ -144,6 +144,18 @@
   font-size: var(--k-c-pc-wait-text);
   color: var(--k-c-pc-wait-fg);
 }
+/* 待っている印の行（下絵の比べ・置き場は代表の答え待ち）。足の帯の外に置くときは 1 行に分ける。本文の下は真ん中（AuthQR・K-211 の前例） */
+.k-pc-wait-line {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+.k-pc-wait-line[data-wait-at="step"] {
+  margin: var(--k-c-pc-code-foot-margin);
+}
+.k-pc-wait-line[data-wait-at="body"] {
+  justify-content: center;
+}
 .k-wait-dot {
   width: var(--k-c-pc-wait-dot-width);
   height: var(--k-c-pc-wait-dot-height);

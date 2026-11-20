@@ -3,6 +3,8 @@
 //   幅は size="connect"（580）・題は h1（小窓が開くと後ろが読み上げの木から外れ、読み上げの h1 を小窓の題 1 つにする）・頭の補足は subtitle。
 //   本文は 3 段（丸・題・説明）と共用の PC の注意、足は「あとで」と待っている印。開いたときのフォーカスは足の最初のボタン（「あとで」）。
 //   接続コードの 1 字ずつの箱は inline の箱で並べる（innerText を改行の無い 6 字にする・staging と m2 が読む）
+//   waitAt：「アプリからの返事を待っています…」の置き場（下絵の比べ・2026-11-20 代表「足の帯ではない」・置き場は代表の答え待ち。
+//     foot＝足の帯（今）・step＝2 段目（コードの段）の下の状態の行・head＝頭の題の補足の下・body＝本文の下に真ん中そろえ。答えが出たら 1 つに決めて、この切り替えは消す）
 //   takeHelp：受け取る段（1 段目）の中、受け取るの字のリンクの下に差す物（K-374 が受け取った後に OS の警告の越え方 OsWarning を渡す）。渡さなければ今の絵のまま
 import type { KeyboardEvent, ReactNode } from "react";
 import { Button, Dialog } from "@/components/k";
@@ -67,6 +69,20 @@ export interface ConnectDialogProps {
   notice?: ReactNode;
   /** 受け取る段の中に差す物（受け取った後の OS の警告の越え方・K-374） */
   takeHelp?: ReactNode;
+  /** 待っている印の置き場（下絵の比べ・代表の答え待ち。既定は今の足の帯） */
+  waitAt?: WaitAt;
+}
+
+export type WaitAt = "foot" | "step" | "head" | "body";
+
+/** 橙の点つきの「アプリからの返事を待っています…」 */
+function Wait() {
+  return (
+    <span className="k-pc-wait">
+      <span className="k-wait-dot" aria-hidden="true" />
+      アプリからの返事を待っています…
+    </span>
+  );
 }
 
 export function ConnectDialog({
@@ -79,6 +95,7 @@ export function ConnectDialog({
   onNewCode,
   notice,
   takeHelp,
+  waitAt = "foot",
 }: ConnectDialogProps) {
   return (
     <Dialog
@@ -87,16 +104,24 @@ export function ConnectDialog({
       size="connect"
       titleLevel={1}
       title="PC をつなぐ"
-      subtitle="分身はこの PC で動く。3 分ほど"
+      subtitle={
+        waitAt === "head" ? (
+          <>
+            分身はこの PC で動く。3 分ほど
+            <span className="k-pc-wait-line" data-wait-at="head">
+              <Wait />
+            </span>
+          </>
+        ) : (
+          "分身はこの PC で動く。3 分ほど"
+        )
+      }
       actions={
         <>
           <Button variant="outlined" className="k-pc-btn" onClick={() => onOpenChange(false)}>
             あとで
           </Button>
-          <span className="k-pc-wait">
-            <span className="k-wait-dot" aria-hidden="true" />
-            アプリからの返事を待っています…
-          </span>
+          {waitAt === "foot" ? <Wait /> : null}
         </>
       }
     >
@@ -129,6 +154,11 @@ export function ConnectDialog({
               新しいコード
             </button>
           </span>
+          {waitAt === "step" ? (
+            <span className="k-pc-wait-line" data-wait-at="step">
+              <Wait />
+            </span>
+          ) : null}
         </Step>
         <Step n={3} state="todo" title="試しに動かす">
           分身が「ナレッジのページを開いて閉じる」を試す。終わればつながった
@@ -138,6 +168,11 @@ export function ConnectDialog({
         <b aria-hidden="true">!</b>
         <span>つなぐ PC は、あなたしか使わないものにする。共用の PC だと、ほかの人があなたの分身の作業を見られる</span>
       </div>
+      {waitAt === "body" ? (
+        <p className="k-pc-wait-line" data-wait-at="body">
+          <Wait />
+        </p>
+      ) : null}
       {notice}
     </Dialog>
   );
