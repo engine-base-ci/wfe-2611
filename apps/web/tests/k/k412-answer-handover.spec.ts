@@ -147,7 +147,7 @@ test("K412-UI-001 承認待ちの渡された行（幅 1440）：— ・渡さ�
   await expect(r.getByRole("button", { name: "受ける" })).toHaveAttribute("data-variant", "primary");
 });
 
-test("K412-UI-002 行で受ける：小窓なしで { answer: accept } と冪等の鍵を 1 回。読み直して行が消え、数が 1 減る", async ({
+test("K412-UI-002 行で受ける：小窓なしで { answer: accept } と冪等の鍵を 1 回。読み直して行が消え、数が 1 減り、小さな知らせ「EG-119 の担当者になりました」", async ({
   page,
 }) => {
   const { h } = await asRecipient(page);
@@ -160,6 +160,8 @@ test("K412-UI-002 行で受ける：小窓なしで { answer: accept } と冪等
   expect(h.answers[0]!.body).toMatchObject({ decision: "accept" });
   expect(h.answers[0]!.key ?? "").not.toBe("");
   await expect(sub(page)).toHaveText("あなたが決めるもの 3 件");
+  // 承認待ちには帯が無いので、受けた直後に小さな知らせを 5 秒（D-148.44・answer=3d444fc8d59f）
+  await expect(page.getByRole("status").filter({ hasText: "EG-119 の担当者になりました" })).toBeVisible();
 });
 
 test("K412-UI-003 断る小窓：題・対象・断る理由（必須・空）・注・やめる／断る", async ({ page }) => {

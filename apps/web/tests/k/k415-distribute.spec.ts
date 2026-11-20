@@ -6,7 +6,7 @@
 //   「自分が持つ」は答える口 PATCH /ticket_handovers/:id に { decision: "accept" }・「人を決める」は POST /ticket_handovers/:id/claim に { member_id }）に合わせた。
 //   口そのものは K-409・K-410 の口の試験が持つ。
 //   エラーの文は文言の正本 07_qa/test-specs/errors.json から番号で引く（K-401・K-409・K-410 の番号）。
-//   「人を決める」の小窓の 1 行と、配り中の「取り消す」の確かめの字は代表に聞くこと（K-415.md の Q1）の勧めのとおり。
+//   「人を決める」の小窓の 1 行と、配り中の「取り消す」の確かめの字は D-148.46（代表の答え answer=3d444fc8d59f・勧め (a)）のとおり。
 //   入口（配るの ▾）は getTicket の handover_kinds に distribute があるかで決まる（役の名前で出し分けない・PM の決め 2026-11-20）。帯は getTicket の handover から。
 //   本人の Bridge（127.0.0.1:38617）には届かせない（土台が 404 にする）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
@@ -51,7 +51,7 @@ const E = {
   offline: "E-PAGE-008",
   reasonEmpty: "E-HND-007",
 } as const;
-/** 画面の字（モック f8-pick-manager・f8-distribute*・f8-distributed・f8-group*・決定 D-148.17・D-148.25・D-148.30・Q1 の勧め） */
+/** 画面の字（モック f8-pick-manager・f8-distribute*・f8-distributed・f8-group*・決定 D-148.17・D-148.25・D-148.30・D-148.46） */
 const T = {
   pickTitle: "担当者を選ぶ",
   managerIntro:
@@ -409,7 +409,7 @@ test("K415-UI-009 グループへ配る：口に { kind: distribute, to_scope_id
   });
 });
 
-test("K415-UI-010 配り中の帯の「取り消す」→ 確かめの小窓「配るのを取り消しますか？」→「やめる」で口 0 回 → もう一度 →「取り消す」→ 口 POST /ticket_handovers/:id/withdraw 1 回 → 帯が消える（Q1 の勧め）", async ({
+test("K415-UI-010 配り中の帯の「取り消す」→ 確かめの小窓「配るのを取り消しますか？」→「やめる」で口 0 回 → もう一度 →「取り消す」→ 口 POST /ticket_handovers/:id/withdraw 1 回 → 帯が消える（D-148.46）", async ({
   page,
 }) => {
   const { h, setAssignee } = await mockHandovers(page, { ...AS_DISTRIBUTOR, list: [toGroup()] });
@@ -618,7 +618,7 @@ test("K415-UI-019 行の「自分が持つ」→ 答える口 PATCH /ticket_hand
   await expect(bandOf(page, T.became).locator(".k-band-sub")).toHaveText("佐藤さんから引き継ぎ ・ 11/20 10:12");
 });
 
-test("K415-UI-020 行の「人を決める」→ 相手を選ぶ小窓（1 行「グループ「受託開発」の人から担当者を選びます…」・グループの並びなし）→ 鈴木 一郎 → 口 claim に { member_id: 鈴木 } を 1 回 → 行が消え、知らせ「鈴木さんに配りました」（Q1 の勧め）", async ({
+test("K415-UI-020 行の「人を決める」→ 相手を選ぶ小窓（1 行「グループ「受託開発」の人から担当者を選びます…」・グループの並びなし）→ 鈴木 一郎 → 口 claim に { member_id: 鈴木 } を 1 回 → 行が消え、知らせ「鈴木さんに配りました」（D-148.46）", async ({
   page,
 }) => {
   const { api, h } = await mockHandovers(page, AS_GROUP);
