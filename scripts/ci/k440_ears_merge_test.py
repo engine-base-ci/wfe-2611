@@ -45,7 +45,7 @@ class Tmp(unittest.TestCase):
 
 class EarsMerge(Tmp):
     def test_K440_SHAPE_001_same_op_covers_add_up(self) -> None:
-        """同じ口 opA の covers が 4 つの断片（K-1・K-2・K-3・K-10）に分かれていても 1 つの口に足し合わさる：file・reason は書いた断片の値のまま（file が同じ値なら 2 つ目以降が書いてもよい・covers しか書かない断片も許す）、covers は全部が番号の順（K-10 は K-3 の後）に並び、{file, mark} の形も別の名前が同じ行 ID を持つ形も残り、同じ covers の名前を同じ値で 2 つの断片が結ぶ形は 1 つにまとまり（止まらない）、断片が _base.json の口 opB に covers だけを足す形も通り（_base.json の物が先）、_base.json の別の口 opZ・断片 1 つだけの別の口 opC・_doc は変わらず、作り直しても同じ"""
+        """同じ口 opA の covers が 4 つの断片（K-1・K-2・K-3・K-10）に分かれていても 1 つの口に足し合わさる：file・reason は書いた断片の値のまま（file が同じ値なら 2 つ目以降が書いてもよい・covers しか書かない断片も許す）、covers は全部が番号の順（K-10 は K-3 の後）に並び、{file, mark} の形も別の名前が同じ行 ID を持つ形も残り、同じ covers の名前を同じ値で 2 つの断片が結ぶ形（文字の行 ID も {file, mark} の形も）は 1 つにまとまり（止まらない）、断片が _base.json の口 opB に covers だけを足す形も通り（_base.json の物が先）、_base.json の別の口 opZ・断片 1 つだけの別の口 opC・_doc は変わらず、作り直しても同じ"""
         self.put_json("_base.json", {"_doc": "d", "ops": {
             "opZ": {"file": "z.test.ts"},
             "opB": {"file": "base.test.ts", "covers": {"t_base": "ROW-B0"}}}})
@@ -53,7 +53,8 @@ class EarsMerge(Tmp):
             "opA": {"file": "a.test.ts", "reason": "r", "covers": {"t_one": "ROW-1"}},
             "opC": {"file": "c.test.ts", "covers": {"t_c": "ROW-C"}}}})
         self.put_json("K-2.json", {"ops": {"opA": {"covers": {"t_two": {"file": "b.test.ts", "mark": "ROW-2"}}}}})
-        self.put_json("K-3.json", {"ops": {"opA": {"file": "a.test.ts", "covers": {"t_three": "ROW-1", "t_one": "ROW-1"}}}})
+        self.put_json("K-3.json", {"ops": {"opA": {"file": "a.test.ts", "covers": {
+            "t_three": "ROW-1", "t_one": "ROW-1", "t_two": {"file": "b.test.ts", "mark": "ROW-2"}}}}})
         self.put_json("K-10.json", {"ops": {
             "opA": {"covers": {"t_ten": "ROW-10"}},
             "opB": {"covers": {"t_frag": "ROW-B1"}}}})
@@ -63,7 +64,7 @@ class EarsMerge(Tmp):
         self.assertEqual(a["reason"], "r")
         self.assertEqual(list(a["covers"]), ["t_one", "t_two", "t_three", "t_ten"])
         self.assertEqual(a["covers"]["t_one"], "ROW-1")   # K-3 も同じ値で結んでいる：1 つにまとまる
-        self.assertEqual(a["covers"]["t_two"], {"file": "b.test.ts", "mark": "ROW-2"})
+        self.assertEqual(a["covers"]["t_two"], {"file": "b.test.ts", "mark": "ROW-2"})   # K-3 も {file, mark} の同じ値で結んでいる：1 つにまとまる
         self.assertEqual(a["covers"]["t_three"], "ROW-1")
         self.assertEqual(a["covers"]["t_ten"], "ROW-10")
         self.assertEqual(out["ops"]["opC"], {"file": "c.test.ts", "covers": {"t_c": "ROW-C"}})
