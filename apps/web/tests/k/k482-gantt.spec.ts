@@ -4,7 +4,7 @@
 //   確かめの小窓（MoveImpactDialog）に渡す（やめれば棒は元の位置のまま・「動かす」で口に送り、読み直して描く）。
 //   口：棒の行は listTickets（view=all・scope_id・due_from＝見える範囲の最初の日・fields=start_on・sort=due_on・limit=100・K-473）を next_cursor が無くなるまで。
 //   開始・期限が無いものは due=none（仮の名前・K-473 に足してもらう物・K-482 の md「PM に確かめたいこと」1）。保留の理由と再開の条件は getTicket の hold（K-387）。
-//   期限を動かすのは updateTicket（PATCH /api/v1/tickets/:id・体は due_on・start_on・due_reason・expected_due_on・expected_start_on・K-483。E-DUE-001・002・004〜009〈003 は欠番・004 は K-639 が定義・過去日は 409 E-VAL-012〉）。
+//   期限を動かすのは updateTicket（PATCH /api/v1/tickets/:id・体は due_on・start_on・due_reason・expected_due_on・expected_start_on・K-483。E-DUE-001・002・004〜008 と E-VAL-012〈003 は欠番・004 は K-639 が定義・過去日は 409 E-VAL-012〉）。
 //   外枠・一覧・口は前からの土台 list-mock.ts と K-478 の f7-list-mock.ts。固定の待ちは使わない。時計は page.clock で固定（2026-11-02 月曜 10:00 日本時間）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
