@@ -31,7 +31,6 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "f4-parent-none", screen: "tickets", label: "親を決める小窓：合うチケットが無い", ticket: "K-443", leaf: "K-443" },
   { id: "f4-parent-limit", screen: "tickets", label: "親を決める小窓：3 段目は選べない", ticket: "K-443", leaf: "K-443" },
   { id: "f4-due-dialog", screen: "tickets", label: "期限を決める小窓（作る面）", ticket: "K-444", leaf: "K-444" },
-  { id: "f4-due-reason", screen: "tickets", label: "期限を変える小窓（詳細・理由）", ticket: "K-444", leaf: "K-444" },
   { id: "f4-due-past", screen: "tickets", label: "期限を決める小窓：過去は選べない", ticket: "K-444", leaf: "K-444" },
   { id: "f4-wt-auto", screen: "tickets", label: "業務の型：候補が 1 つで自動", ticket: "K-445", leaf: "K-445" },
   { id: "f4-wt-pick", screen: "tickets", label: "業務の型を選ぶ小窓（候補が複数）", ticket: "K-445", leaf: "K-445" },
