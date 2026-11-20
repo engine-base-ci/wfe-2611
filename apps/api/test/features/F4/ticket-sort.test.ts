@@ -133,23 +133,33 @@ const field422 = async (r: Response, field: string, label: string): Promise<void
   expect(text, label).toContain(field);
 };
 
-/** 証跡を書く所だけを、その会社の ticket.sort のときに落とす引き金 */
-async function failingAudit(tenantId: string, body: () => Promise<void>): Promise<void> {
+/** 指定した表への insert だけを、その条件のときに落とす引き金（ほかの会社・ほかの試験に当たらない） */
+async function failingInsert(table: string, cond: string, body: () => Promise<void>): Promise<void> {
   const name = `k440_fail_${Math.random().toString(36).slice(2, 8)}`;
   await f.admin.query(
     `create function public.${name}() returns trigger language plpgsql as $$ begin raise exception 'K-440 の試験でわざと落とした'; end $$`,
   );
-  await f.admin.query(
-    `create trigger ${name} before insert on audit_events for each row
-       when (new.tenant_id = '${tenantId}' and new.action = 'ticket.sort') execute function public.${name}()`,
-  );
+  await f.admin.query(`create trigger ${name} before insert on ${table} for each row when (${cond}) execute function public.${name}()`);
   try {
     await body();
   } finally {
-    await f.admin.query(`drop trigger if exists ${name} on audit_events`);
+    await f.admin.query(`drop trigger if exists ${name} on ${table}`);
     await f.admin.query(`drop function if exists public.${name}()`);
   }
 }
+/** 証跡を書く所（手順 S1）だけを、その会社の ticket.sort のときに落とす */
+const failingAudit = (tenantId: string, body: () => Promise<void>): Promise<void> =>
+  failingInsert("audit_events", `new.tenant_id = '${tenantId}' and new.action = 'ticket.sort'`, body);
+/** 知らせの受け箱の行を書く所（手順 S2）だけを、その会社の ticket.sort_changed のときに落とす */
+const failingNote = (tenantId: string, body: () => Promise<void>): Promise<void> =>
+  failingInsert("notifications", `new.tenant_id = '${tenantId}' and new.event_kind_id = 'ticket.sort_changed'`, body);
+const notesOf = async (ticketId: string): Promise<Json[]> =>
+  (
+    await f.admin.query(
+      "select * from notifications where event_kind_id = 'ticket.sort_changed' and payload->>'ticket_id' = $1 order by created_at, id",
+      [ticketId],
+    )
+  ).rows as Json[];
 const sortSet = (who: { id: string; tenantId: string }, ticket: string, p: object): Promise<Json> =>
   withTenant(
     f.pool,
@@ -230,7 +240,7 @@ describe("K-440 期限・優先度・親", () => {
     expect(String((await row(t.id))["due_text"])).toBe(before);
   });
 
-  it("K440-API-005 期限：同じ日・同じ理由をもう一度 → 200・changed false・message_id null・更新時刻も行も変わらない", async () => {
+  it("K440-API-005 同じ値をもう一度（同じ日・同じ親・親が無いのに外す）→ 200・changed false・message_id null・更新時刻も行も変わらない", async () => {
     const w = await world();
     const t = await mk(w, w.g1, { due: jst(3) });
     const to = jst(5);
@@ -241,6 +251,18 @@ describe("K-440 期限・優先度・親", () => {
     expect(second["message_id"]).toBeNull();
     expect(((await row(t.id))["updated_at"] as Date).getTime()).toBe(stamp.getTime());
     expect((await lines(t.id)).length).toBe(1);
+    // 同じ親をもう一度・親が無いのに外す（旧 018 の分）も何も書かない
+    const p = await mk(w, w.g1, { due: jst(8) });
+    await patchOk(w.boss, t.id, { parent_ticket_id: p.id });
+    const pstamp = ((await row(t.id))["updated_at"] as Date).getTime();
+    const again = await patchOk(w.boss, t.id, { parent_ticket_id: p.id });
+    expect(again["changed"]).toBe(false);
+    expect(again["message_id"]).toBeNull();
+    const free = await mk(w, w.g1);
+    expect((await patchOk(w.boss, free.id, { parent_ticket_id: null }))["changed"]).toBe(false);
+    expect(((await row(t.id))["updated_at"] as Date).getTime()).toBe(pstamp);
+    expect((await lines(t.id)).length).toBe(2);
+    expect((await lines(free.id)).length).toBe(0);
   });
 
   it("K440-API-006 親の期限：後の期限・期限が親より後のチケットに親を決める → 409・E-TKT-004／同じ日は 200", async () => {
@@ -426,21 +448,37 @@ describe("K-440 期限・優先度・親", () => {
     expect(after["assignee_member_id"]).toBe(w.e1.id);
   });
 
-  it("K440-API-018 同じ親をもう一度・親が無いのに外す → 200・changed false・行も更新時刻も変わらない", async () => {
+  it("K440-API-018 知らせ：担当者でない人が期限・優先度・親を変える → 担当者の受け箱に行が 1 つ（種類 ticket.sort_changed・理由と題名の字が無い・メールなし）・3 つ一緒でも 1 通", async () => {
     const w = await world();
-    const p = await mk(w, w.g1, { due: jst(8) });
-    const t = await mk(w, w.g1);
+    const p = await mk(w, w.g1, { due: jst(10) });
+    const t = await mk(w, w.g1, { due: jst(3), assignee: w.e1.id });
+    await patchOk(w.boss, t.id, { due_on: jst(5), due_reason: "秘密の理由その一" });
+    const one = await notesOf(t.id);
+    expect(one.length).toBe(1);
+    expect(one[0]).toMatchObject({ member_id: w.e1.id, channel_id: "inapp", event_kind_id: "ticket.sort_changed" });
+    const payload = one[0]!["payload"] as { fields: string[]; message_id: string } & Json;
+    expect(sorted(payload)).toEqual(["fields", "message_id", "number", "ticket_id", "url"]);
+    expect(payload.fields).toEqual(["due_on"]);
+    expect(one[0]!["dedupe_key"]).toBe(`ticket.sort_changed:${payload.message_id}`);
+    expect(JSON.stringify(payload)).not.toContain("秘密の理由");
+    expect(JSON.stringify(payload)).not.toContain("振り分けるチケット");
+    await patchOk(w.boss, t.id, { priority: "high", priority_reason: "秘密の理由その二" });
     await patchOk(w.boss, t.id, { parent_ticket_id: p.id });
-    const stamp = ((await row(t.id))["updated_at"] as Date).getTime();
-    const again = await patchOk(w.boss, t.id, { parent_ticket_id: p.id });
-    expect(again["changed"]).toBe(false);
-    expect(again["message_id"]).toBeNull();
-    const free = await mk(w, w.g1);
-    const nothing = await patchOk(w.boss, free.id, { parent_ticket_id: null });
-    expect(nothing["changed"]).toBe(false);
-    expect(((await row(t.id))["updated_at"] as Date).getTime()).toBe(stamp);
-    expect((await lines(t.id)).length).toBe(1);
-    expect((await lines(free.id)).length).toBe(0);
+    const three = await notesOf(t.id);
+    expect(three.length).toBe(3);
+    expect(three.map((n) => (n["payload"] as { fields: string[] }).fields)).toEqual([["due_on"], ["priority"], ["parent"]]);
+    const all = await mk(w, w.g1, { due: jst(3), assignee: w.e1.id });
+    await patchOk(w.boss, all.id, {
+      due_on: jst(6),
+      due_reason: "まとめて",
+      priority: "high",
+      priority_reason: "急ぎ",
+      parent_ticket_id: p.id,
+    });
+    const batch = await notesOf(all.id);
+    expect(batch.length).toBe(1);
+    expect((batch[0]!["payload"] as { fields: string[] }).fields).toEqual(["due_on", "priority", "parent"]);
+    expect((await f.admin.query("select count(*)::int as n from notifications where tenant_id = $1 and channel_id <> 'inapp'", [w.tenantId])).rows[0].n).toBe(0);
   });
 
   it("K440-API-019 期限・優先度・親を一緒に変える → 200・変更の 1 行は 1 つ（3 つの changes をこの順・「・」でつなぐ）・証跡 1 行（fields が 3 つ）", async () => {
@@ -614,7 +652,7 @@ describe("K-440 期限・優先度・親", () => {
     const other = await world();
     const t = await mk(w, w.g1, { due: jst(3) });
     const stopped = await f.person(w.tenantId, w.g1, { name: "止められた人", ticketAbility: "edit" });
-    await f.admin.query("update members set suspended_at = now() where id = $1", [stopped.id]);
+    await f.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [stopped.id]);
     const p = { due_on: jst(5), due_reason: "理由" };
     expect(await sortSet(w.viewer, t.id, p)).toMatchObject({ error: "not_writable" });
     expect(await sortSet(stopped, t.id, p)).toMatchObject({ error: "not_member" });
@@ -641,5 +679,40 @@ describe("K-440 期限・優先度・親", () => {
     expect(tk["priority"]).toBe("high");
     expect(tk["priority_reason"]).toBe("急ぎの理由");
     expect(tk["parent_ticket_id"]).toBe(p.id);
+  });
+
+  it("K440-API-029 知らせない場合：本人が変えた・担当者がいない・担当者が止められている・何も変わらなかった → 行が増えない", async () => {
+    const w = await world();
+    const stopped = await f.person(w.tenantId, w.g1, { name: "止められた人", ticketAbility: "edit" });
+    await f.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [stopped.id]);
+    const own = await mk(w, w.g1, { due: jst(3), assignee: w.boss.id });
+    const nobody = await mk(w, w.g1, { due: jst(3) });
+    const gone = await mk(w, w.g1, { due: jst(3), assignee: stopped.id });
+    const same = await mk(w, w.g1, { due: jst(3), assignee: w.e1.id });
+    for (const t of [own, nobody, gone]) await patchOk(w.boss, t.id, { due_on: jst(5), due_reason: "理由" });
+    for (const t of [own, nobody, gone]) expect((await notesOf(t.id)).length, t.number).toBe(0);
+    await patchOk(w.boss, same.id, { due_on: jst(5), due_reason: "一度目" });
+    expect((await notesOf(same.id)).length).toBe(1);
+    const again = await patchOk(w.boss, same.id, { due_on: jst(5), due_reason: "二度目" });
+    expect(again["changed"]).toBe(false);
+    expect((await notesOf(same.id)).length).toBe(1);
+  });
+
+  it("K440-API-030 失敗（手順 S2・知らせ）：担当者の受け箱の行を書く所で DB が落ちる → 500・E-PAGE-003・取引ごと戻る（期限・変更の 1 行・証跡が前のまま）", async () => {
+    const w = await world();
+    const before = jst(3);
+    const t = await mk(w, w.g1, { due: before, assignee: w.e1.id });
+    await failingNote(w.tenantId, async () => {
+      const r = await patch(w.boss, t.id, { due_on: jst(5), due_reason: "理由の字" });
+      const text = await r.text();
+      expect(r.status).toBe(500);
+      expect(JSON.parse(text).code).toBe("E-PAGE-003");
+      expect(text).not.toContain("わざと落とした");
+      expect(text).not.toContain("理由の字");
+    });
+    expect(String((await row(t.id))["due_text"])).toBe(before);
+    expect((await lines(t.id)).length).toBe(0);
+    expect((await audits(w.tenantId)).length).toBe(0);
+    expect((await notesOf(t.id)).length).toBe(0);
   });
 });

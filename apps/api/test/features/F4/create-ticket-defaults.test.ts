@@ -71,11 +71,12 @@ const setDefaults = (kindId: string, sectionKey: string, v: unknown) =>
 const clearDefaults = (kindId: string) =>
   f.admin.query("update kind_sections set default_test_specs = null where kind_id = $1", [kindId]);
 
+// ① 機械の項目は K-434 の 8 つの判定の型から選び、設定値は型ごとの最小限の形だけ（word_list：target と、禁止語 forbidden・必須語 required の文字の並び）
 const SPEC_M = {
   check_kind: "machine",
-  title: "請求額が見積と一致する",
-  judge_type: "number_match",
-  params: { fields: ["amount"], nested: { tolerance: 0 } },
+  title: "目的に禁止語が入っていない",
+  judge_type: "word_list",
+  params: { target: "purpose", forbidden: ["至急", "ASAP"], required: ["請求"] },
 };
 const SPEC_A = { check_kind: "ai", title: "文面がていねいか", params: {} };
 const SPEC_H = { check_kind: "human", title: "先方の担当者が内容を見た" };
@@ -170,12 +171,12 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
     const t = await createOk(writer);
     const rows = await specsOf(t["id"]);
     expect(rows.map((r) => r.title).sort()).toEqual(
-      ["先方の担当者が内容を見た", "請求額が見積と一致する", "文面がていねいか"].sort(),
+      ["先方の担当者が内容を見た", "目的に禁止語が入っていない", "文面がていねいか"].sort(),
     );
     const m = rows.find((r) => r.check_kind === "machine")!;
     expect(m).toMatchObject({
-      judge_type: "number_match",
-      params: { fields: ["amount"], nested: { tolerance: 0 } },
+      judge_type: "word_list",
+      params: { target: "purpose", forbidden: ["至急", "ASAP"], required: ["請求"] },
       version: 1,
       off_reason: null,
       created_by: writer.id,
@@ -183,11 +184,14 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
     });
     expect(rows.find((r) => r.check_kind === "ai")).toMatchObject({ judge_type: null, params: {}, version: 1 });
     expect(rows.find((r) => r.check_kind === "human")).toMatchObject({ judge_type: null, params: {}, version: 1 });
-    // 写した後に元の既定を壊しても、写した行の中身（入れ子の params まで）は変わらない（値で写している）
-    await setDefaults(task.id, "done", [{ check_kind: "machine", title: "書き換えた", params: { fields: [] } }]);
+    // 写した後に元の既定を壊しても、写した行の中身（語の並びの要素と並び順まで）は変わらない（値で写している）
+    await setDefaults(task.id, "done", [
+      { check_kind: "machine", title: "書き換えた", judge_type: "required_field", params: { target: "done" } },
+    ]);
     expect((await specsOf(t["id"])).find((r) => r.check_kind === "machine")!.params).toEqual({
-      fields: ["amount"],
-      nested: { tolerance: 0 },
+      target: "purpose",
+      forbidden: ["至急", "ASAP"],
+      required: ["請求"],
     });
     await clearDefaults(task.id);
   });
@@ -252,7 +256,7 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
     }
   });
 
-  it("K437-API-006 形の合わない項目は飛ばして、合う項目だけ写す：201（種類が 3 つ以外・題名が空・201 字・オブジェクトでない・params が入れ物でない）", async () => {
+  it("K437-API-006 形の合わない項目は飛ばして、合う項目だけ写す：201（種類が 3 つ以外・題名が空・201 字・オブジェクトでない・params の形違い・① で型が無い／型が 8 つの外／設定値が形違い・② ③ に型や設定値がある）", async () => {
     await clearDefaults(task.id);
     await setDefaults(task.id, "done", [
       SPEC_A,
@@ -261,11 +265,27 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
       { check_kind: "human", title: "あ".repeat(201) },
       "文字だけの項目",
       { check_kind: "ai", title: "params が配列", params: [1, 2] },
+      { check_kind: "machine", title: "① で型が無い", params: { target: "purpose" } },
+      { check_kind: "machine", title: "型が 8 つの外", judge_type: "number_match", params: { target: "purpose" } },
+      { check_kind: "machine", title: "設定値が形違い（target が無い）", judge_type: "required_field", params: {} },
+      {
+        check_kind: "machine",
+        title: "設定値に余計な鍵",
+        judge_type: "required_field",
+        params: { target: "purpose", extra: 1 },
+      },
+      { check_kind: "human", title: "② ③ に型がある", judge_type: "required_field", params: { target: "purpose" } },
+      { check_kind: "ai", title: "② ③ に設定値がある", params: { x: 1 } },
       { check_kind: "human", title: "あ".repeat(200) },
+      { check_kind: "human", title: "\t　前後の空白（全角・タブ）　 " },
+      { check_kind: "machine", title: "合う機械の項目", judge_type: "required_field", params: { target: "purpose" } },
     ]);
     try {
       const t = await createOk(writer);
-      expect((await specsOf(t["id"])).map((r) => r.title).sort()).toEqual([SPEC_A.title, "あ".repeat(200)].sort());
+      // 前後の空白は K-434 の足す口と同じ落とし方（半角に加え全角の空白・タブも落とす）で、落とした題名で残る
+      expect((await specsOf(t["id"])).map((r) => r.title).sort()).toEqual(
+        [SPEC_A.title, "あ".repeat(200), "前後の空白（全角・タブ）", "合う機械の項目"].sort(),
+      );
     } finally {
       await clearDefaults(task.id);
     }

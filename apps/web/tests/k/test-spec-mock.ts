@@ -153,7 +153,11 @@ export interface SpecMock {
 
 const err = (status: number, code: string, message?: string): Reply => ({
   status,
-  body: { error: status === 409 ? "conflict" : status === 404 ? "not_found" : "server_error", code, ...(message ? { message } : {}) },
+  body: {
+    error: status === 409 ? "conflict" : status === 404 ? "not_found" : "server_error",
+    code,
+    ...(message ? { message } : {}),
+  },
 });
 /** 422（契約に書ける形の誤り・番号なし）。欄ごとの理由 */
 export const invalid = (field: string, message: string): Reply => ({
@@ -162,8 +166,14 @@ export const invalid = (field: string, message: string): Reply => ({
 });
 export const conflict = (code: string): Reply => err(409, code, msg(code));
 export const failed = (): Reply => err(503, "E-PAGE-003");
+/** 404（無い・消された・見えない）。口の文は E-PAGE-001 */
+export const notFound = (code: "E-PAGE-001" | "NOT_FOUND" = "E-PAGE-001"): Reply =>
+  err(404, code, code === "E-PAGE-001" ? msg("E-PAGE-001") : undefined);
 
-export async function mockTestSpecs(page: Page, o: Partial<Pick<SpecMock, "specs" | "canEdit" | "readStatus" | "lintAnswer">> = {}) {
+export async function mockTestSpecs(
+  page: Page,
+  o: Partial<Pick<SpecMock, "specs" | "canEdit" | "readStatus" | "lintAnswer">> = {},
+) {
   const m: SpecMock = {
     specs: o.specs ?? sixSpecs(),
     canEdit: o.canEdit ?? true,
@@ -233,9 +243,7 @@ export async function mockTestSpecs(page: Page, o: Partial<Pick<SpecMock, "specs
         return { status: 200, body: { data: gone } };
       },
       lint: () =>
-        m.lintStatus === 201
-          ? { status: 201, body: { data: m.lintAnswer } }
-          : err(m.lintStatus, "E-PAGE-003"),
+        m.lintStatus === 201 ? { status: 201, body: { data: m.lintAnswer } } : err(m.lintStatus, "E-PAGE-003"),
     },
   };
   await page.route(API_RE, async (route: Route, req: Request) => {
@@ -272,8 +280,7 @@ export async function mockTestSpecs(page: Page, o: Partial<Pick<SpecMock, "specs
 /** 区画（見出し「テスト仕様」の region）。表・道具の行・空の表示はこの中 */
 export const block = (page: Page): Locator => page.getByRole("region", { name: /テスト仕様/ });
 export const specTable = (page: Page): Locator => block(page).getByRole("table");
-export const rowOf = (page: Page, title: string): Locator =>
-  block(page).getByRole("row").filter({ hasText: title });
+export const rowOf = (page: Page, title: string): Locator => block(page).getByRole("row").filter({ hasText: title });
 export const useBox = (page: Page, title: string): Locator =>
   block(page).getByRole("checkbox", { name: `${title}を使う`, exact: true });
 export const editBtn = (page: Page, title: string): Locator =>
@@ -296,6 +303,37 @@ export interface OpenOptions {
   readStatus?: number;
   lintAnswer?: SpecMock["lintAnswer"];
   band?: Band;
+  /** 本文を長くして、区画を最初の画面の外に押し出す（区画が見えたときに読む形を見る・K450-UI-027） */
+  long?: boolean;
+  /** 開いたあと区画を画面に入れない（既定は入れる：読む口は区画が見えたときに 1 回） */
+  stay?: boolean;
+}
+
+/** 詳細の本文を長くする（区画を画面の外へ押し出す）。getTicket の答えの区画の字を 200 行にするだけ */
+export function longDoc(m: Mock, band: Band = { stage: "doing" }): void {
+  m.on.ticket = () => {
+    const base = ticketOf(band) as unknown as Record<string, unknown>;
+    const line = "本文の行です。".repeat(10);
+    const text = Array.from({ length: 200 }, (_, i) => `${i + 1} ${line}`).join("\n");
+    return {
+      status: 200,
+      body: {
+        data: withBand(band, {
+          ...base,
+          sections: [{ key: "purpose", label: "目的", body: { text }, version: 1 }],
+        }),
+      },
+    };
+  };
+}
+
+/** 区画を画面に入れる（見えたとき 1 回読むので、読む口はここで呼ばれる） */
+export const reveal = (page: Page): Promise<void> => block(page).scrollIntoViewIfNeeded();
+/** 開き直す。区画が出て、画面に入れる（読み直しの口が呼ばれる） */
+export async function reloadSpecs(page: Page): Promise<void> {
+  await page.reload();
+  await expect(block(page)).toBeVisible();
+  await reveal(page);
 }
 /** 詳細（/tickets/[id]）を、テスト仕様の口を差し替えて開く。区画が出る（読めなかったときは区画の見出しまで）のを待つ */
 export async function openSpecs(page: Page, o: OpenOptions = {}): Promise<{ m: Mock; s: SpecMock }> {
@@ -306,9 +344,11 @@ export async function openSpecs(page: Page, o: OpenOptions = {}): Promise<{ m: M
     ...(o.readStatus !== undefined ? { readStatus: o.readStatus } : {}),
     ...(o.lintAnswer ? { lintAnswer: o.lintAnswer } : {}),
   });
+  if (o.long) longDoc(m, o.band);
   await openTicket(page, o.width ?? 1440);
   await expect(block(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+  if (!o.stay) await reveal(page);
   return { m, s };
 }
 
@@ -367,7 +407,12 @@ export function matchTicket(m: Mock, band: Band = { stage: "doing" }): void {
             created_at: "2026-11-20T00:40:00Z",
           },
           sections: [
-            { key: "goal", label: "目的", body: { text: "山田様の問い合わせ（保守の範囲）に、今日中に一次返信する" }, version: 1 },
+            {
+              key: "goal",
+              label: "目的",
+              body: { text: "山田様の問い合わせ（保守の範囲）に、今日中に一次返信する" },
+              version: 1,
+            },
             {
               key: "done",
               label: "完了の条件",
@@ -408,9 +453,17 @@ export async function expectSameAsMock(
       const res = await page.goto(`/tickets/${TICKET}`);
       expect(res?.status(), `本番の詳細（${id}）`).toBe(200);
       await expect(block(page)).toBeVisible();
+      await reveal(page);
+      await expect.poll(() => s.reads).toBeGreaterThanOrEqual(1);
+      await expect(page.locator(".k-f4-spec-idle")).toHaveCount(0);
       await drive(page, s);
     },
-    { base: "/dev/mock/f4", pairs: opts.pairs ?? [...SPEC_PAIRS, ...DIALOG_PAIRS], ...(opts.skip ? { skip: opts.skip } : {}), blur: true },
+    {
+      base: "/dev/mock/f4",
+      pairs: opts.pairs ?? [...SPEC_PAIRS, ...DIALOG_PAIRS],
+      ...(opts.skip ? { skip: opts.skip } : {}),
+      blur: true,
+    },
   );
   expect(rows.length, `${id} 幅 ${width}：比べた値が 0 件`).toBeGreaterThan(0);
   expect(bad, bad.join("\n")).toEqual([]);
@@ -431,4 +484,5 @@ export async function openEdit(page: Page, title: string): Promise<Locator> {
   await expect(d).toBeVisible();
   return d;
 }
-export const toastOf = (page: Page, text: string): Locator => page.getByRole("region", { name: "知らせ" }).getByText(text);
+export const toastOf = (page: Page, text: string): Locator =>
+  page.getByRole("region", { name: "知らせ" }).getByText(text);

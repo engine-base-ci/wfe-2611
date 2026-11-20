@@ -4,7 +4,7 @@
 //   見ること：書く・直す・使わないにする・消すの結果は、画面の表だけでなく、開き直して口を読み直した答えにも出る（作った答えだけで合格にしない）。
 //   画面は役の名前で出し分けず、口の答え（meta.can_edit）で出し分ける。固定の待ちは使わない（要素と口の数を待つ）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { countWrites, expectInert } from "./kit";
 import {
   DIALOG_PAIRS,
@@ -18,6 +18,7 @@ import {
   failed,
   invalid,
   msg,
+  notFound,
   openAdd,
   openEdit,
   openSpecs,
@@ -37,8 +38,7 @@ const T3 = "返信に回答の期日が書かれている";
 const T4 = "保守の範囲どおりの答えになっている";
 const T5 = "送る前に文面を目で見る";
 const T6 = "添付に保守契約書が付いている";
-const trOf = (page: import("@playwright/test").Page, title: string) =>
-  page.locator(".k-f4-spec tbody tr").filter({ hasText: title });
+const trOf = (page: Page, title: string) => page.locator(".k-f4-spec tbody tr").filter({ hasText: title });
 const SPEC_ROUTE = /\/api\/v1\/(tickets\/[^/]+\/test-specs|test_specs\/)/;
 
 test("K450-UI-001 読む：書ける人の詳細の本文の下に見出し「テスト仕様」（種類と判定のしかたを確かめる）と、表「項目 6 件（使う 5 件）」。行は 6：題名・種類の札（① 機械 ② AI ③ 人）・判定のしかた（①は「型の言い方（対象）」・②は「別のセッションで 2 回判定・引用つき」・③は「承認する人がチェック」）。使わない項目は薄く「使わない理由：…」が出て「使う」のチェックだけ外れている。口は 1 回だけ読む", async ({
@@ -375,7 +375,12 @@ test("K450-UI-017 入力：使わない（OFF）。担当者でない書ける�
   page,
 }) => {
   const { m, s } = await openSpecs(page);
-  m.on.ticket = () => ({ status: 200, body: { data: withBand({ stage: "doing" }, { ...ticketOf({ stage: "doing" }), assignee: { display_name: "佐藤" } }) } });
+  m.on.ticket = () => ({
+    status: 200,
+    body: {
+      data: withBand({ stage: "doing" }, { ...ticketOf({ stage: "doing" }), assignee: { display_name: "佐藤" } }),
+    },
+  });
   await page.reload();
   await expect(block(page)).toBeVisible();
   await useBox(page, T1).uncheck();
@@ -467,7 +472,7 @@ test("K450-UI-021 入力：消す（正常）。確かめの「消す」→口�
   await expect(specTable(page)).toHaveCount(0);
 });
 
-test("K450-UI-022 失敗：消すのに口が 409（E-SPEC-001・完了後）→ 確かめの中の role=alert に口の文・確かめは閉じず・行は残る。口が 503 → E-PAGE-003 の文。押し直して 200 になると確かめが閉じ行が消える", async ({
+test("K450-UI-022 失敗：消すのに口が 409（E-SPEC-001・完了後）→ 確かめの中の role=alert に口の文・確かめは閉じず・行は残る。口が 404（もう消えていた・E-PAGE-001）→ 同じ場所に E-PAGE-001 の文。口が 503 → E-PAGE-003 の文。押し直して 200 になると確かめが閉じ行が消える", async ({
   page,
 }) => {
   const { s } = await openSpecs(page);
@@ -477,10 +482,13 @@ test("K450-UI-022 失敗：消すのに口が 409（E-SPEC-001・完了後）→
   await c.getByRole("button", { name: "消す", exact: true }).click();
   await expect(c.getByRole("alert")).toContainText(msg("E-SPEC-001"));
   await expect(trOf(page, T5)).toHaveCount(1);
+  s.on.remove = () => notFound();
+  await c.getByRole("button", { name: "消す", exact: true }).click();
+  await expect(c.getByRole("alert")).toContainText(msg("E-PAGE-001"));
   s.on.remove = () => failed();
   await c.getByRole("button", { name: "消す", exact: true }).click();
   await expect(c.getByRole("alert")).toContainText(msg("E-PAGE-003"));
-  expect(s.deletes.length).toBe(2);
+  expect(s.deletes.length).toBe(3);
   s.on.remove = (req) => {
     const id = new URL(req.url()).pathname.split("/").at(-1)!;
     const cur = s.specs.find((x) => x.id === id)!;
@@ -552,14 +560,21 @@ test("K450-UI-025 入力：モックとの突き合わせ（6 の状態 × 幅 3
   browser,
 }) => {
   test.setTimeout(480_000);
-  const cases: { id: string; specs?: SpecApi[]; drive: (page: import("@playwright/test").Page) => Promise<void>; skip?: string[] }[] = [
+  const cases: {
+    id: string;
+    specs?: SpecApi[];
+    drive: (page: Page) => Promise<void>;
+    skip?: string[];
+  }[] = [
     { id: "f4-specs", drive: async () => undefined },
     { id: "f4-specs-empty", specs: [], drive: async () => undefined },
     {
       id: "f4-spec-off",
       drive: async (page) => {
         await useBox(page, T3).uncheck();
-        await dialogOf(page, "この項目を使わない").getByLabel("使わない理由", { exact: true }).fill("今回は期日を口頭で伝えるため");
+        await dialogOf(page, "この項目を使わない")
+          .getByLabel("使わない理由", { exact: true })
+          .fill("今回は期日を口頭で伝えるため");
       },
     },
     { id: "f4-spec-edit", drive: async (page) => void (await openEdit(page, T3)) },

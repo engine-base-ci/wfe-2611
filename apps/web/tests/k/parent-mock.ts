@@ -126,8 +126,7 @@ const HYPHENS = /[‐‑‒–—―ー−－]/g;
 const hit = (r: Row, q: string): boolean => {
   const n = q.normalize("NFKC").trim().toLowerCase();
   return (
-    r.title.normalize("NFKC").toLowerCase().includes(n) ||
-    r.number.toLowerCase().includes(n.replace(HYPHENS, "-"))
+    r.title.normalize("NFKC").toLowerCase().includes(n) || r.number.toLowerCase().includes(n.replace(HYPHENS, "-"))
   );
 };
 const item = (r: Row) => ({
@@ -177,10 +176,7 @@ export async function routeParents(page: Page, rows: Row[] = ROWS): Promise<List
       reply =
         l.status !== 200
           ? { status: l.status, body: { error: "server_error", code: "INTERNAL" } }
-          : ok(
-              q.trim() === "" ? [] : l.rows.filter((r) => hit(r, q)).map(item),
-              { next_cursor: null },
-            );
+          : ok(q.trim() === "" ? [] : l.rows.filter((r) => hit(r, q)).map(item), { next_cursor: null });
     } else {
       const one = l.rows.find((r) => u.pathname === `/api/v1/tickets/${r.id}`);
       if (one) {
@@ -271,7 +267,8 @@ export async function setupDetail(
     );
   };
   await page.route(API_RE, async (route: Route, req: Request) => {
-    if (req.method() !== "PATCH" || new URL(req.url()).pathname !== `/api/v1/tickets/${TICKET}`) return route.fallback();
+    if (req.method() !== "PATCH" || new URL(req.url()).pathname !== `/api/v1/tickets/${TICKET}`)
+      return route.fallback();
     p.patches.push({ body: req.postDataJSON() as Record<string, unknown>, key: req.headers()["idempotency-key"] });
     await p.gate;
     const r = await p.on.patch(req);
@@ -282,7 +279,18 @@ export async function setupDetail(
 
 // ---------------------------------------------------------------- モックとの突き合わせの役（小窓。モック /dev/mock/f4 と本番で同じセレクタ・同じ部品）
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
-const CTRL = ["width", "height", "x", "y", "font-size", "color", "background-color", "border-top-color", "opacity", "texts"];
+const CTRL = [
+  "width",
+  "height",
+  "x",
+  "y",
+  "font-size",
+  "color",
+  "background-color",
+  "border-top-color",
+  "opacity",
+  "texts",
+];
 export const PARENT_PAIRS: FidelityPair[] = [
   ["dialog", ".k-dialog", ["width", "x", "y", "background-color", "border-top-left-radius"]],
   ["title", ".k-dialog h2", ["x", "y", ...TEXT]],

@@ -9,7 +9,7 @@ import { SPEC_JUDGE_AI, SPEC_JUDGE_HUMAN, type SpecDraft, type SpecRow } from "@
 import type { LintFinding } from "@/features/F4/test-spec/lint-views";
 import type { LinkCandidate, LinkRow, TicketRef } from "@/features/F4/links/views";
 import type { DiffBlock, VersionItem } from "@/features/F4/versions/views";
-import { SECTIONS } from "./frame";
+import { SECTIONS, TICKET } from "./frame";
 
 // ---------------------------------------------------------------- 本文
 const DO_TEXT = "☐ 山田様の問い合わせを読む\n☑ 保守の範囲を確かめる\n☐ 返信の文面を書く";
@@ -106,22 +106,29 @@ export const SPEC_GAP_ROWS: readonly SpecRow[] = [
 ];
 
 export const LINT_FOUND: readonly LintFinding[] = [
-  { kind: "empty-title", message: "題名が空の項目が 1 つあります。", rowIds: ["g3"] },
+  { kind: "empty-title", message: "題名が空白だけのテスト仕様があります", rowIds: ["g3"] },
   {
     kind: "no-judge",
-    message: "「返信に回答の期日が書かれている」は ① 機械ですが、判定の型が決まっていません。",
+    message: "① 機械の確認「返信に回答の期日が書かれている」に判定の型が決まっていません",
     rowIds: ["g2"],
   },
-  { kind: "same-title", message: "「送る前に文面を目で見る」が 2 つあります。", rowIds: ["g4", "g5"] },
+  {
+    kind: "same-title",
+    message: "同じ題名「送る前に文面を目で見る」のテスト仕様が 2 個あります",
+    rowIds: ["g4", "g5"],
+  },
 ];
 
-export const EMPTY_DRAFT: SpecDraft = { title: "", kind: "machine", judgeType: "", judgeDetail: "" };
+export const EMPTY_DRAFT: SpecDraft = { title: "", kind: "machine", judgeType: "", params: {} };
 export const EDIT_DRAFT: SpecDraft = {
   title: "返信に回答の期日が書かれている",
   kind: "machine",
-  judgeType: "日付の前後と範囲",
-  judgeDetail: "今日から 7 日以内",
+  judgeType: "date_range",
+  params: { target: "回答の期日", before: "2026-11-27" },
 };
+
+/** 小窓の対象の行（このチケットの番号と題名） */
+export const SPEC_TARGET = `${TICKET.number} ${TICKET.title}`;
 
 // ---------------------------------------------------------------- 版と差分
 export const VERSIONS: readonly VersionItem[] = [
@@ -144,12 +151,19 @@ export const DIFF: readonly DiffBlock[] = [
 ];
 
 // ---------------------------------------------------------------- 子・つながり
+/** 番号の行き先（モックでは同じ詳細の状態に戻る） */
+const HERE = "/dev/mock/f4/f4-links";
+
 const ref = (number: string, title: string, stage: string, stageTone: TicketRef["stageTone"]): TicketRef => ({
   number,
   title,
   stage,
   stageTone,
+  href: HERE,
 });
+
+/** 見えない相手（番号だけ・題名と段は出さない・リンクにしない） */
+const hidden = (number: string): TicketRef => ({ number, title: "", stage: "", stageTone: "neutral", visible: false });
 
 export const CHILDREN: readonly TicketRef[] = [
   ref("EG-120", "回答の下書きを作る", "作業中", "progress"),
@@ -163,4 +177,12 @@ export const CANDIDATES: readonly LinkCandidate[] = [
   { group: "受託開発", linked: true, ...ref("JD-150", "京蟻 保守運用（年間）", "作業中", "progress") },
   { group: "営業", ...ref("EG-097", "セイコー様 保守契約の見積", "完了", "success") },
   { group: "経理", ...ref("KR-031", "入金の照合（11月分）", "未着手", "neutral") },
+];
+
+/** 種類がそろった見本（派生元・派生先・関連・見えない相手） */
+export const LINKS_VARIANTS: readonly LinkRow[] = [
+  ...LINKS.slice(0, 1),
+  { id: "l3", kind: "source", ...ref("EG-130", "回答の控えを台帳に残す", "未着手", "neutral") },
+  { id: "l4", kind: "source", ...hidden("KR-044") },
+  ...LINKS.slice(1),
 ];

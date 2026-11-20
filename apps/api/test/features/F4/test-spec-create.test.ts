@@ -440,7 +440,7 @@ describe("K-434 テスト仕様を足す（createTestSpec）", () => {
     ];
     for (const [why, o] of bad) await expect(h.seed(t.id, o), why).rejects.toMatchObject({ code: "23514" });
     expect((await h.rows(t.id)).length).toBe(0);
-    // ① で型がまだ決まっていない行は入る（K-437 が写す既定・段 6 の AI の案。点検が警告にする・K-436）
+    // ① で型がまだ決まっていない行は入る（段 6 の AI の案が作る。点検が警告にする・K-436）
     const pending = await h.seed(t.id, { check_kind: "machine", judge_type: null });
     expect(pending.judge_type).toBeNull();
   });
@@ -464,7 +464,7 @@ describe("K-434 テスト仕様を足す（createTestSpec）", () => {
     for (const k of JUDGE_KEYS) expect(defs, `DB の守りに ${k} が無い`).toContain(`'${k}'`);
   });
 
-  it("K434-API-023 種別が必須とする確認の既定の読み方：形の壊れた物は捨て、題名の前後の空白を落とし、必須の印を残す（K-436・K-437 が同じ読み方を使う）", async () => {
+  it("K434-API-023 種別が必須とする確認の既定の読み方：形の壊れた物は捨て、題名の前後の空白を落とし、必須の印を残す。② ③ に型が付いた件は残す緩い読み（K-436 の点検が使う。K-437 の写しは SQL の確かめで別に決める）", async () => {
     const { readDefaultSpecs } = (await import("../../../src/features/F4/test-spec/defaults.js")) as {
       readDefaultSpecs: (raw: unknown) => {
         check_kind: string;
@@ -479,13 +479,17 @@ describe("K-434 テスト仕様を足す（createTestSpec）", () => {
       { check_kind: "machine", title: "目的が空でない", judge_type: "required_field", params: { target: "purpose" } },
       { check_kind: "robot", title: "種類が違う" },
       { check_kind: "human", title: "   " },
-      { check_kind: "ai", title: "型が付いている", judge_type: "format" },
+      { check_kind: "ai", title: "型が付いた ②（緩い読みなので残す。写すかは K-437 が決める）", judge_type: "format" },
       "文字だけ",
       null,
       { check_kind: "human", title: "あ".repeat(201) },
     ]);
-    expect(got.map((x) => x.title)).toEqual(["宛名を確かめる", "目的が空でない"]);
-    expect(got.map((x) => x.required)).toEqual([true, false]);
+    expect(got.map((x) => x.title)).toEqual([
+      "宛名を確かめる",
+      "目的が空でない",
+      "型が付いた ②（緩い読みなので残す。写すかは K-437 が決める）",
+    ]);
+    expect(got.map((x) => x.required)).toEqual([true, false, false]);
     expect(got[1]).toMatchObject({ check_kind: "machine", judge_type: "required_field", params: { target: "purpose" } });
     expect(readDefaultSpecs(null)).toEqual([]);
     expect(readDefaultSpecs({ check_kind: "human", title: "配列でない" })).toEqual([]);

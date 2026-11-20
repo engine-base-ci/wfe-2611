@@ -123,6 +123,14 @@
   color: var(--k-on-surface);
 }
 
+/* ---- 表の代わりの知らせ・小窓の上の知らせ ---- */
+.k-f4-spec-notice {
+  padding: var(--k-s-md);
+}
+.k-f4-spec-dialog-notice {
+  min-width: 0;
+}
+
 /* ---- 小窓の中 ---- */
 .k-f4-spec-note {
   margin: 0;

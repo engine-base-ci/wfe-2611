@@ -20,7 +20,6 @@ import {
   candidate,
   card,
   conflict,
-  dialogOf,
   expectSameAsMock,
   failed,
   gone,
@@ -204,7 +203,10 @@ test("K452-UI-011 入口：「つながりを足す」を押すと小窓「つ�
   const { l } = await openLinks(page);
   const d = await openAdd(page);
   await expect(d).toContainText("EG-133 11 月分の請求書を送る");
-  await expect(d.getByRole("tab", { name: "今あるチケットとつなぐ", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(d.getByRole("tab", { name: "今あるチケットとつなぐ", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await expect(d.getByRole("tab", { name: "子チケットを作る", exact: true })).toBeVisible();
   await expect(d.getByRole("radio", { name: /^関連/ })).toBeChecked();
   await expect(d).toContainText("つながりがあるだけ。順番は決めない");
@@ -390,7 +392,9 @@ test("K452-UI-020 入口：子チケットは作る面で作る。「子を足�
   await expect(card(page)).toBeVisible();
   const d = await openAdd(page);
   await d.getByRole("tab", { name: "子チケットを作る", exact: true }).click();
-  await expect(d).toContainText("子チケットは、親の担当・期限を写して作れます。作る面が、このチケットを親にして開きます。");
+  await expect(d).toContainText(
+    "子チケットは、親の担当・期限を写して作れます。作る面が、このチケットを親にして開きます。",
+  );
   await d.getByRole("button", { name: "子チケットを作る", exact: true }).click();
   await page.waitForURL(at);
   expect(l.adds.length + l.removes.length, "書く口").toBe(0);

@@ -14,6 +14,7 @@ import {
   KIND_MOCK5,
   WIDTHS,
   conflict,
+  frameOf,
   mockSections,
   msg,
   openDetail,
@@ -451,19 +452,26 @@ test("K448-UI-019 操作の揺れ：二度押し：答えを止めた間に確�
 
 // ---------------------------------------------------------------- そのほかの守り
 
-test("K448-UI-020 守り：本文を書いている間（K-447）は、読む形の頭（つまみ・消す）が書く形の頭に替わり、「＋ 見出しを足す」は押せない形（title「書き終えてから足します」）。押しても一覧は開かず、口に 0 回。書き終える・やめるで元に戻り、押せる", async ({
+test("K448-UI-020 守り：どれかの区画を書いている間（K-447）は、見出しのつまみと「消す」と「＋ 見出しを足す」が押せない形（title「書き終えてから」）：押しても一覧・確かめは開かず、口に 0 回。書いている区画の頭は書く形の頭に替わる。書き終える・やめるで元に戻り、押せる", async ({
   page,
 }) => {
   const m = await open(page, { sections: withFree() });
-  await startBtn(page).click();
+  await startBtn(page, "目的").click();
+  await expect(frameOf(page, "目的")).toBeVisible();
   await expect(trigger(page)).toHaveAttribute("aria-disabled", "true");
   await expect(trigger(page)).toHaveAttribute("title", "書き終えてから足します");
   await trigger(page).click({ force: true });
   await expect(popup(page)).toHaveCount(0);
-  await expect(page.locator("h2.k-f4-add-head")).toHaveCount(0);
+  await expect(grip(page, "完了の条件")).toHaveAttribute("aria-disabled", "true");
+  await expect(removeBtn(page, "調査メモ")).toHaveAttribute("aria-disabled", "true");
+  await removeBtn(page, "調査メモ").click({ force: true });
+  await expect(dialog(page)).toHaveCount(0);
+  await grip(page, "完了の条件").focus();
+  await page.keyboard.press("ArrowDown");
   expect(m.patches).toHaveLength(0);
-  await page.getByRole("group", { name: "本文を書いている", exact: true }).getByRole("button", { name: "やめる", exact: true }).click();
+  await frameOf(page, "目的").getByRole("button", { name: "やめる", exact: true }).click();
   await expect(trigger(page)).not.toHaveAttribute("aria-disabled", "true");
+  await expect(removeBtn(page, "調査メモ")).not.toHaveAttribute("aria-disabled", "true");
   await trigger(page).click();
   await expect(popup(page)).toBeVisible();
 });

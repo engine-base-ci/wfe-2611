@@ -272,11 +272,33 @@ const reasonOf = async (page: Page, label: string) => {
   );
   return texts.join(" ");
 };
+/** 期限を入れる（K-444）：日付の欄（前の形）でも、押すと小窓が開くボタン（K-444 の後）でも入れられる。
+ *  空（""）は何も入れない。小窓では、月を送ってカレンダーの日を押し、「〜にする」を押す。今日より前の日は小窓では選べないので、
+ *  過去の日を試す行は dueIsDialog で分ける */
+const dueIsDialog = async (page: Page): Promise<boolean> => {
+  const box = page.getByRole("textbox", { name: "期限", exact: true });
+  const button = page.getByRole("button", { name: "期限", exact: true });
+  await expect(box.or(button)).toBeVisible();
+  return (await box.count()) === 0;
+};
+const fillDue = async (page: Page, ymd: string): Promise<void> => {
+  if (!(await dueIsDialog(page))) return page.getByRole("textbox", { name: "期限", exact: true }).fill(ymd);
+  if (ymd === "") return;
+  await page.getByRole("button", { name: "期限", exact: true }).click();
+  const dlg = page.getByRole("dialog", { name: "期限を決める", exact: true });
+  const [y, m, d] = ymd.split("-").map(Number) as [number, number, number];
+  for (let i = 0; i < 24 && (await dlg.getByText(`${y}年 ${m}月`, { exact: true }).count()) === 0; i += 1)
+    await dlg.getByRole("button", { name: "次の月", exact: true }).click();
+  const week = "日月火水木金土"[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  await dlg.getByRole("button", { name: `${m}月${d}日（${week}）`, exact: true }).click();
+  await dlg.getByRole("button", { name: /にする$/ }).click();
+  await expect(dlg).toHaveCount(0);
+};
 const fillAll = async (page: Page, o: { title?: string; due?: string } = {}) => {
   await expect(form(page)).toBeVisible();
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(o.title ?? "請求書を送る");
   await pick(page, "担当者", "山田");
-  await page.getByRole("textbox", { name: "期限", exact: true }).fill(o.due ?? jst(3));
+  await fillDue(page, o.due ?? jst(3));
   await page.getByRole("textbox", { name: "目的", exact: true }).fill("月末の請求を出す");
   await page.getByRole("textbox", { name: "完了の条件", exact: true }).fill("先方が受け取った");
   await page.getByRole("textbox", { name: "実施事項", exact: true }).fill("作る・送る");
@@ -416,9 +438,23 @@ row(R["K60-UI-009"], async (page) => {
   await fillAll(page, { due: "" });
   await create(page).click();
   await expect.poll(() => reasonOf(page, "期限")).toContain("期限を入れてください");
-  await page.getByRole("textbox", { name: "期限", exact: true }).fill(jst(-1));
-  await create(page).click();
-  await expect.poll(() => reasonOf(page, "期限")).toContain("期限は今日か、それより後の日にしてください");
+  if (await dueIsDialog(page)) {
+    // 小窓では今日より前の日は選べない（押せない形・赤い理由）。過去の日を押しても作る口へは行かない（昨日が前の月なら今月に過去の日は無いので押さない）
+    await page.getByRole("button", { name: "期限", exact: true }).click();
+    const dlg = page.getByRole("dialog", { name: "期限を決める", exact: true });
+    const [yy, mo, dd] = jst(-1).split("-").map(Number) as [number, number, number];
+    const week = "日月火水木金土"[new Date(Date.UTC(yy, mo - 1, dd)).getUTCDay()];
+    const past = dlg.getByRole("button", { name: `${mo}月${dd}日（${week}）`, exact: true });
+    if (await past.count()) {
+      await past.click({ force: true });
+      await expect(dlg.getByRole("alert")).toContainText("期限は今日か、それより後の日にしてください");
+    }
+    await dlg.getByRole("button", { name: "やめる", exact: true }).click();
+  } else {
+    await page.getByRole("textbox", { name: "期限", exact: true }).fill(jst(-1));
+    await create(page).click();
+    await expect.poll(() => reasonOf(page, "期限")).toContain("期限は今日か、それより後の日にしてください");
+  }
   expect(m.creates).toHaveLength(0);
 });
 

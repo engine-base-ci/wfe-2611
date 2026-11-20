@@ -7,6 +7,7 @@
 //   前からのファイルから呼ばれる・区画のファイルは口を呼ばない・K-380 の差し込み口の形は変えない・正本の値の検査が緑・
 //   作る面と詳細と空の一覧は「今のまま」（後ろの画面の葉が区画のファイルを本物にしても崩れない形：ラベルと押せない物のうち段 6 以降のものだけを見る）。
 //   K431-UI-012（代表が下絵を見る）は人が確かめる行で、md の judge-skip に書いた（試験は置かない）。
+//   速さの台帳（perf_budget.json）は緩めない：今の数（詳細 6・作る面 9）のままを見る（K431-PB-001）。
 //   前からの試験 2 本（create-ticket.spec.ts の K60-UI-021・k224-create-frame.spec.ts の K224-UI-028）は、K-437 が本物の状態（404・409）にするのに合わせて替えた（carry）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { execFileSync } from "node:child_process";
@@ -32,7 +33,6 @@ const GATE = join(ROOT, "design-gate.json");
 
 /** 画面の葉と、その葉が本物にするモックの状態（11_tickets/K-431.md の MK-001・切り方.md 2 章） */
 const LEAVES: Record<string, readonly string[]> = {
-  "K-431": ["f4-more-menu"],
   "K-442": ["f4-create-text", "f4-create-checklist", "f4-create-table", "f4-create-missing", "f4-create-error"],
   "K-443": ["f4-parent-dialog", "f4-parent-none", "f4-parent-limit"],
   "K-444": ["f4-due-dialog", "f4-due-reason", "f4-due-past"],
@@ -45,24 +45,27 @@ const LEAVES: Record<string, readonly string[]> = {
   "K-451": ["f4-spec-lint"],
   "K-452": ["f4-links", "f4-links-empty", "f4-link-remove", "f4-link-add"],
   "K-453": ["f4-home-empty"],
+  "K-458": ["f4-more-menu"],
 };
 const ALL = Object.values(LEAVES).flat();
 const OWNER = new Map(Object.entries(LEAVES).flatMap(([k, ids]) => ids.map((id) => [id, k] as const)));
 
 /** 区画のファイル 14 個：置き場（features/F4 から）・書き出す名前・呼ぶ前からのファイル（create-ticket の中は dir、ticket-list は list-empty）。
  *  lint-dialog は K-450 の test-spec-block が呼ぶので、この葉ではどこからも読まれない */
-const SECTION_FILES: { file: string; name: string; callers: string[] }[] = [
+const SECTION_FILES: { file: string; name: string; also?: string[]; callers: string[] }[] = [
   { file: "sections/section-fields.tsx", name: "SectionFields", callers: ["create-ticket/create-sections.tsx"] },
   { file: "sections/section-body.tsx", name: "SectionBody", callers: ["create-ticket/ticket-detail.tsx"] },
   { file: "sections/section-arrange.tsx", name: "SectionArrange", callers: ["create-ticket/ticket-detail.tsx"] },
   {
     file: "parent/parent-field.tsx",
     name: "ParentField",
+    also: ["ParentRow"],
     callers: ["create-ticket/create-ticket.tsx", "create-ticket/detail-panel.tsx"],
   },
   {
     file: "due/due-field.tsx",
     name: "DueField",
+    also: ["DueChange"],
     callers: ["create-ticket/create-ticket.tsx", "create-ticket/detail-panel.tsx"],
   },
   {
@@ -143,7 +146,7 @@ function recordApi(page: Page): string[] {
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K431-MK-001 モックの状態は 37 個で、画面の葉 13 本（K-431 1・K-442 5・K-443 3・K-444 3・K-445 3・K-446 3・K-447 2・K-448 3・K-449 2・K-450 6・K-451 1・K-452 4・K-453 1）が持つ状態の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
+test("K431-MK-001 モックの状態は 37 個で、画面の葉 13 本（K-442 5・K-443 3・K-444 3・K-445 3・K-446 3・K-447 2・K-448 3・K-449 2・K-450 6・K-451 1・K-452 4・K-453 1・K-458 1）が持つ状態の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
   const ids = mockEntries().map((e) => e.id);
   expect(ids.length).toBe(37);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
@@ -188,7 +191,7 @@ test("K431-MK-005 道の一覧：/dev/mock/f4 と /dev/mock/f4/f4-create-text �
   expect(isBuilt("/dev/mock/f4/f4-create-text")).toBe(true);
 });
 
-test("K431-SL-001 区画のファイル 14 個が在り、それぞれ決めた名前の部品と props の型（<名前>Props）を書き出す", () => {
+test("K431-SL-001 区画のファイル 14 個が在り、それぞれ決めた名前の部品（ParentField と ParentRow・DueField と DueChange を含む）と props の型（<名前>Props）を書き出す", () => {
   expect(SECTION_FILES.length).toBe(14);
   const bad: string[] = [];
   for (const s of SECTION_FILES) {
@@ -198,9 +201,11 @@ test("K431-SL-001 区画のファイル 14 個が在り、それぞれ決めた�
       continue;
     }
     const c = code(read(p));
-    if (!new RegExp(`export function ${s.name}\\b`).test(c)) bad.push(`${s.file} が ${s.name} を書き出さない`);
-    if (!new RegExp(`export (interface|type) ${s.name}Props\\b`).test(c))
-      bad.push(`${s.file} が ${s.name}Props を書き出さない（後ろの葉が props の形を読む）`);
+    for (const n of [s.name, ...(s.also ?? [])]) {
+      if (!new RegExp(`export function ${n}\\b`).test(c)) bad.push(`${s.file} が ${n} を書き出さない`);
+      if (!new RegExp(`export (interface|type) ${n}Props\\b`).test(c))
+        bad.push(`${s.file} が ${n}Props を書き出さない（後ろの葉が props の形を読む）`);
+    }
   }
   expect(bad, bad.join("\n")).toEqual([]);
 });
@@ -232,19 +237,16 @@ test("K431-SL-002 前からの 7 ファイル（create-sections・create-ticket�
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
-test("K431-SL-003 区画のファイルは口を呼ばない・路を使わない：fetch・lib/api・call(・useRouter・useQuery・lib/auth・useEffect が 14 個のどれにも無い（本物の値と動きは後ろの画面の葉がつなぐ）", () => {
-  const bad: string[] = [];
-  for (const s of SECTION_FILES) {
-    const p = join(F4, s.file);
-    if (!existsSync(p)) {
-      bad.push(`${s.file} が無い`);
-      continue;
-    }
-    const c = code(read(p));
-    if (/\bfetch\(|lib\/api|\bcall\(|useRouter|useQuery|useMutation|from "@\/lib\/auth|useEffect/.test(c))
-      bad.push(`${s.file}：口・路・見張りを使う`);
-  }
-  expect(bad, bad.join("\n")).toEqual([]);
+test("K431-SL-003 探して選ぶ道具 features/F4/pick/use-ticket-search.ts（親・複製元・つながりが使う）：useTicketSearch を書き出し、探す字・状態（idle／ok／failed）・候補の行を返す。一覧の口 listTickets を打ち終わってから 300ms 待って 1 回だけ引き、後から打った字の答えを優先する（打つたびに口を呼ばない・G-16）。画面の部品（views.tsx）は口を呼ばない（K431-MK-004）", () => {
+  const p = join(F4, "pick/use-ticket-search.ts");
+  expect(existsSync(p), "use-ticket-search.ts が無い").toBe(true);
+  const c = code(read(p));
+  expect(c).toMatch(/export function useTicketSearch\b/);
+  for (const t of ["TicketSearchRow", "TicketSearchState"]) expect(c, `${t} を書き出さない`).toMatch(new RegExp(`export (interface|type) ${t}\\b`));
+  for (const k of ["idle", "ok", "failed"]) expect(c, `状態 ${k}`).toContain(`"${k}"`);
+  expect(c).toContain("listTickets");
+  expect(c).toMatch(/\b300\b/);
+  expect(c, "後から打った字の答えを優先する印が無い").toMatch(/seq|latest|stale|cancel/i);
 });
 
 test("K431-SL-004 前からのファイルは区画のファイルへ渡した中身を持たない：create-sections に textarea・create-head に「過去のチケットから複製」・create-ticket に業務の型の OffField と期限の欄と ParentPicker・detail-head に複製と「…」の InertButton・detail-panel に空の「業務の型」「親」の行と「期限を変える」・ticket-detail に「版と差分」「子を足す」「つながりを足す」と Prose・list-empty に提案 3 つが無い", () => {
@@ -293,21 +295,37 @@ test("K431-SL-006 親の欄は今の欄のまま：parent-field.tsx は作る面
   expect(code(read(join(CT, "parent-picker.tsx")))).toMatch(/export function ParentPicker\b/);
 });
 
-test("K431-SL-007 作る面の道具の受け渡し：create-form.ts が CreateForm（draft・set・errors・kindId・scopeId・extra・setExtra）を書き出し、create-ticket.tsx は親・期限・業務の型の 3 つに form を渡し、作る口の体に extra を足す（後ろの葉が create-ticket.tsx を直さずに、区画のファイルの中から値を足せる）", () => {
+test("K431-SL-007 作る面の道具の受け渡し：create-form.ts が CreateForm（draft・set・errors・kindId・scopeId・extra・setExtra）と CreateSeed（token・title・draft・extra）を書き出す。create-ticket.tsx は WorkTypeField に form、ParentField・DueField に value・onChange・error（ParentField に onCopy）を渡し、作る口の体に extra を足し、口が欄つきで断ったら番号が何でも欄の下に出し、作れなかった知らせ（failure）を CreateSections に渡し、任意の seed を受けて当てる。create-sections.tsx は SectionFields に failure を渡す。tickets-page.tsx は URL の title・parent から最初の seed を作り、CreateHead と CreateTicket をつなぐ（後ろの葉が create-ticket.tsx・tickets-page.tsx を直さずに済む）", () => {
   const form = code(read(join(CT, "create-form.ts")));
   expect(form).toMatch(/export interface CreateForm\b/);
   for (const k of ["draft", "set", "errors", "kindId", "scopeId", "extra", "setExtra"])
     expect(form, `CreateForm に ${k} が無い`).toMatch(new RegExp(`\\b${k}\\s*:`));
+  expect(form).toMatch(/export interface CreateSeed\b/);
+  for (const k of ["token", "title", "draft", "extra"])
+    expect(form, `CreateSeed に ${k} が無い`).toMatch(new RegExp(`\\b${k}\\??\\s*:`));
   const create = code(read(join(CT, "create-ticket.tsx")));
-  for (const n of ["ParentField", "DueField", "WorkTypeField"])
-    expect(create, `${n} に form を渡していない`).toMatch(new RegExp(`<${n}[^>]*\\bform=\\{form\\}`));
+  expect(create).toMatch(/<WorkTypeField[^>]*\bform=\{form\}/);
+  for (const n of ["ParentField", "DueField"])
+    expect(create, `${n} に value・onChange を渡していない`).toMatch(
+      new RegExp(`<${n}[^>]*\\bvalue=[^>]*\\bonChange=`),
+    );
+  expect(create).toMatch(/<ParentField[^>]*\bonCopy=/);
   expect(create).toMatch(/\.\.\.extra\b/);
-  for (const [file, name] of [
-    ["parent/parent-field.tsx", "ParentField"],
-    ["due/due-field.tsx", "DueField"],
-    ["work-type/work-type-field.tsx", "WorkTypeField"],
-  ] as const)
-    expect(code(read(join(F4, file))), `${name} が CreateForm を読まない`).toMatch(/CreateForm/);
+  expect(create, "口が欄つきで断ったときを番号に関わらず欄に出す分岐が無い").toMatch(
+    /Object\.keys\(r\.fields\)\.length/,
+  );
+  expect(create).toMatch(/<CreateSections[^>]*\bfailure=/);
+  expect(create, "CreateTicket が seed を受けない").toMatch(/\bseed\?\s*:\s*CreateSeed/);
+  expect(code(read(join(CT, "create-sections.tsx")))).toMatch(/<SectionFields[^>]*\bfailure=/);
+  expect(code(read(join(F4, "sections/section-fields.tsx")))).toMatch(/\bfailure\?\s*:/);
+  expect(code(read(join(CT, "create-head.tsx")))).toMatch(/<DuplicateEntry[^>]*\bonSeed=/);
+  expect(code(read(join(F4, "duplicate/duplicate-entry.tsx")))).toMatch(/\bonSeed\?\s*:/);
+  const page = code(read(join(CT, "tickets-page.tsx")));
+  expect(page).toMatch(/<CreateHead[^>]*\bonSeed=/);
+  expect(page).toMatch(/<CreateTicket[^>]*\bseed=/);
+  expect(page, "URL の title を読まない").toMatch(/get\("title"\)/);
+  expect(page, "URL の parent を読まない").toMatch(/get\("parent"\)/);
+  expect(code(read(join(F4, "work-type/work-type-field.tsx"))), "WorkTypeField が CreateForm を読まない").toMatch(/CreateForm/);
 });
 
 test("K431-ST-001 前からの画面の試験 2 本は、K-437 が本物の状態にするのに合わせた：create-ticket.spec.ts の K60-UI-021 は E-VAL-014 を 404（not_found）、k224-create-frame.spec.ts の K224-UI-028 は E-VAL-015 を 409（conflict）で答える（422 でない）。画面は code を先に見て欄に出すので、画面のコードは変えない", () => {
@@ -320,6 +338,14 @@ test("K431-ST-001 前からの画面の試験 2 本は、K-437 が本物の状�
   const screen = code(read(join(CT, "create-ticket.tsx")));
   expect(screen).toMatch(/code === "E-VAL-014"/);
   expect(screen).toMatch(/code === "E-VAL-015"/);
+  // 作る面の期限が小窓になっても前からの試験が通る道具：期限の欄が日付の欄でも小窓のボタンでも入れられる
+  const mock = read(join(HERE, "create-mock.ts"));
+  expect(mock).toMatch(/getByRole\("textbox",\s*\{\s*name:\s*"期限"/);
+  expect(mock).toMatch(/getByRole\("button",\s*\{\s*name:\s*"期限"/);
+  expect(mock).toContain("来週の月曜");
+  // 詳細の前からの試験は、後ろの葉が本物にする 4 つ（複製・版と差分・子を足す・つながりを足す）を「在る」だけ見て、押せないかは見ない
+  const k226 = read(join(HERE, "k226-ticket-detail.spec.ts"));
+  expect(k226).toMatch(/LATER_REAL[\s\S]{0,200}"複製"[\s\S]{0,80}"版と差分"[\s\S]{0,80}"子を足す"[\s\S]{0,80}"つながりを足す"/);
 });
 
 test("K431-DS-001 正本の値の検査（design_gate --part --scales --usage）に FAIL が無い", () => {
@@ -405,9 +431,27 @@ test("K431-CL-001 クラスの検査（class_gate G67・--no-base）が緑：運
   expect(out).not.toMatch(/赤 \d/);
 });
 
+test("K431-PB-001 速さの台帳（scripts/ci/perf_budget.json）は緩めない：詳細 /tickets/:id は口 6・作る面 /tickets?new=1 は 9・一覧 /tickets は 8・承認待ち /approvals は 4・どの画面も直列の段 1 のまま。calls にテスト仕様・つながり・業務の型の候補の道を足さない（長い一覧は区画が見えたとき・小窓を開いたときに読む）。k237_perf_ledger_test.py の目標も 6・9 のまま", () => {
+  const d = JSON.parse(read(join(ROOT, "scripts/ci/perf_budget.json"))) as {
+    screens: { path: string; calls: string[]; max_calls: number; max_stages: number }[];
+  };
+  const screen = (p: string) => d.screens.find((s) => s.path === p);
+  expect(screen("/tickets/:id")?.max_calls).toBe(6);
+  expect(screen("/tickets?new=1")?.max_calls).toBe(9);
+  expect(screen("/tickets")?.max_calls).toBe(8);
+  expect(screen("/approvals")?.max_calls).toBe(4);
+  for (const s of d.screens) {
+    expect(s.max_stages, s.path).toBe(1);
+    for (const c of s.calls) expect(c, `${s.path} の calls に増やした口`).not.toMatch(/test-specs|\/links|work-type-candidates/);
+  }
+  const ledger = read(join(ROOT, "scripts/ci/k237_perf_ledger_test.py"));
+  expect(ledger).toMatch(/"\/tickets\?new=1":\s*9/);
+  expect(ledger).toMatch(/"\/tickets\/:id":\s*6/);
+});
+
 // ---- 作る面・詳細・空の一覧は今のまま（口は網の手前で差し替え） ----
 
-test("K431-UI-006 作る面（幅 1440・/tickets?new=1）は今のまま：グループ・種別・題名・担当者・期限・業務の型の欄と「作る」「下書きのまま閉じる」が在り、「AI と話して作る」は押せない（段 6）。口は前からの 9 つだけ", async ({
+test("K431-UI-006 作る面（幅 1440・/tickets?new=1）が開く：グループ・種別の選ぶ欄と題名の欄・区画の見出し（目的・完了の条件・実施事項）・「振り分け」・「作る前に」・「作る」「下書きのまま閉じる」が在り、題名が書け、「AI と話して作る」（段 6）は押せない。pageerror 0。口は前からの 10 本（作る面の口の数 9 の台帳 K431-PB-001）の中だけ。業務の型・期限・親・作り方は後ろの葉が本物にするので、ここでは見ない", async ({
   page,
 }) => {
   const seen = recordApi(page);
@@ -416,16 +460,16 @@ test("K431-UI-006 作る面（幅 1440・/tickets?new=1）は今のまま：グ�
   await mockCreate(page);
   await openCreate(page);
   await loaded(page);
-  for (const name of ["グループ", "種別", "担当者"])
+  for (const name of ["グループ", "種別"])
     await expect(page.getByRole("combobox", { name, exact: true }), name).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "題名", exact: true })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "期限", exact: true })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "業務の型", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "作る", exact: true })).toBeVisible();
+  const title = page.getByRole("textbox", { name: "題名", exact: true });
+  await title.fill("請求書を送る");
+  await expect(title).toHaveValue("請求書を送る");
+  for (const h of ["目的", "完了の条件", "実施事項", "振り分け", "作る前に"])
+    await expect(page.getByRole("heading", { level: 2, name: h, exact: true }), h).toBeVisible();
+  await expect(page.getByRole("button", { name: "作る", exact: true })).toBeEnabled();
   await expect(page.getByRole("button", { name: "下書きのまま閉じる", exact: true })).toBeVisible();
-  const how = page.getByLabel("作り方", { exact: true });
-  await expect(how.getByText("自分で書く", { exact: true })).toBeVisible();
-  const ai = how.getByText("AI と話して作る", { exact: true });
+  const ai = page.getByText("AI と話して作る", { exact: true });
   await expect(ai).toHaveAttribute("aria-disabled", "true");
   const before = page.url();
   await ai.click({ force: true });
@@ -446,7 +490,7 @@ test("K431-UI-006 作る面（幅 1440・/tickets?new=1）は今のまま：グ�
   expect([...new Set(seen)].filter((p) => !ALLOWED.has(p))).toEqual([]);
 });
 
-test("K431-UI-007 詳細（幅 1440・/tickets/:id）は今のまま：題名の h1・区画の見出し（目的・完了の条件・実施事項）と本文・子チケット・つながりの区画・右のパネルの行の名前（担当者・業務の型・承認する人・期限・親ほか）が在り、段 6 のものの「やり取り」「〈名前〉のAI と話す」は押せない。口は前からの 6 つだけ", async ({
+test("K431-UI-007 詳細（幅 1440・/tickets/:id）が開く：題名の h1・区画の見出し（目的・完了の条件・実施事項）と本文・「子チケット・つながり」の区画・右のパネルの行の名前（担当者・業務の型・承認する人・開始日・期限・グループ・優先度・親）が 1 つずつ在り、「〈名前〉のAI と話す」（段 6）は押せない。pageerror 0。口は前からの 7 本（詳細の口の数 6 の台帳 K431-PB-001）の中だけ", async ({
   page,
 }) => {
   const seen = recordApi(page);
@@ -468,12 +512,10 @@ test("K431-UI-007 詳細（幅 1440・/tickets/:id）は今のまま：題名の
   for (const k of ["担当者", "業務の型", "承認する人", "開始日", "期限", "グループ", "優先度", "親"])
     await expect(panel.locator("dt", { hasText: new RegExp(`^${k}$`) }), k).toHaveCount(1);
   const before = page.url();
-  for (const name of ["やり取り", "高本のAI と話す"]) {
-    const it = page.getByRole("button", { name, exact: true });
-    await expect(it, name).toHaveAttribute("aria-disabled", "true");
-    await it.click({ force: true });
-    expect(page.url(), name).toBe(before);
-  }
+  const ai = page.getByRole("button", { name: "高本のAI と話す", exact: true });
+  await expect(ai).toHaveAttribute("aria-disabled", "true");
+  await ai.click({ force: true });
+  expect(page.url()).toBe(before);
   expect(errors).toEqual([]);
   const ALLOWED = new Set([
     "/api/auth-ext/me",

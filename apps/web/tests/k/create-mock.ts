@@ -205,9 +205,19 @@ export async function fillRequired(page: Page, title = "請求書を送る") {
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者" }).click();
   await page.getByRole("option", { name: "高本", exact: true }).click();
-  await page
-    .getByRole("textbox", { name: "期限", exact: true })
-    .fill(new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10));
+  // 期限：日付の欄（前の形）でも、押すと小窓が開くボタン（K-444 の後）でも入れられる。小窓なら「来週の月曜」を選んで「〜にする」
+  const dueBox = page.getByRole("textbox", { name: "期限", exact: true });
+  const dueButton = page.getByRole("button", { name: "期限", exact: true });
+  await expect(dueBox.or(dueButton)).toBeVisible();
+  if (await dueBox.count()) {
+    await dueBox.fill(new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10));
+  } else {
+    await dueButton.click();
+    const dlg = page.getByRole("dialog");
+    await dlg.getByRole("button", { name: /^来週の月曜/ }).click();
+    await dlg.getByRole("button", { name: /にする$/ }).click();
+    await expect(dlg).toHaveCount(0);
+  }
   for (const n of ["目的", "完了の条件", "実施事項"])
     await page.getByRole("textbox", { name: n, exact: true }).fill("書いた");
 }

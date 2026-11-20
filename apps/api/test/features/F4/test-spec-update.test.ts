@@ -366,7 +366,7 @@ describe("K-435 テスト仕様を消す（deleteTestSpec）", () => {
     expect((await h.row(s.id))!.deleted_at).not.toBeNull();
   });
 
-  it("K435-API-024 手順 S1 失敗（DB に書く所で落ちる）：503・E-PAGE-003。行は残り、証跡も無い", async () => {
+  it("K435-API-024 手順 S2 失敗（消す DB の書き込みで落ちる）：503・E-PAGE-003。行は残り、証跡も無い", async () => {
     const { s } = await setup();
     const before = await h.audits(w.tenantId, "test_spec.delete", s.id);
     const undo = await h.breakAudit(w.tenantId, "test_spec.delete");
@@ -396,5 +396,36 @@ describe("K-435 テスト仕様を消す（deleteTestSpec）", () => {
       h.limit("deleteTestSpec", 100_000);
     }
     expect((await h.row(ids[2]!))!.deleted_at).toBeNull();
+  });
+
+  it("K435-API-026 完了の確定と同時に直す・消す：チケットの行のロックを待ち、完了が確定した後は 409・E-SPEC-001（行は変わらず証跡も増えない）", async () => {
+    for (const op of ["update", "delete"] as const) {
+      const { t, s } = await setup();
+      const before = await h.audits(w.tenantId, `test_spec.${op}`, s.id);
+      const c = await h.f.admin.connect();
+      let committed = false;
+      try {
+        await c.query("begin");
+        await c.query("select 1 from tickets where id = $1 for update", [t.id]);
+        const pending =
+          op === "update" ? patch(w.writer, s.id, { version: 1, title: "完了と同時に直す" }) : del(w.writer, s.id);
+        await h.untilLockWaiter(`test_spec_${op}`);
+        await c.query(
+          `update tickets t set stage_id = d.id, completed_at = now(), completed_by = t.assignee_member_id
+             from ticket_stages d where t.id = $1 and d.tenant_id = t.tenant_id and d.key = 'done'`,
+          [t.id],
+        );
+        await c.query("commit");
+        committed = true;
+        const r = await pending;
+        expect(r.status, op).toBe(409);
+        expect((await h.json(r))["code"]).toBe("E-SPEC-001");
+      } finally {
+        if (!committed) await c.query("rollback");
+        c.release();
+      }
+      expect(await h.row(s.id), op).toMatchObject({ title: "宛名を確かめる", version: 1, deleted_at: null });
+      expect(await h.audits(w.tenantId, `test_spec.${op}`, s.id), op).toBe(before);
+    }
   });
 });

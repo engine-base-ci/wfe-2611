@@ -94,13 +94,13 @@ async function world(): Promise<World> {
 }
 
 /** チケットを管理の接続で直に入れる（行の守りの外）。number は引き金が付ける */
-async function mk(w: World, scope: string, title = "つなぐチケット"): Promise<{ id: string; number: string }> {
+async function mk(w: World, scope: string, title = "つなぐチケット", parent: string | null = null): Promise<{ id: string; number: string }> {
   const r = await f.admin.query<{ id: string; number: string }>(
-    `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, due_on)
+    `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, due_on, parent_ticket_id)
      select $1, $2, 'pending', (select id from ticket_kinds where tenant_id = $1 and name = 'タスク'),
-            (select id from ticket_stages where tenant_id = $1 and key = 'todo'), $3, current_date + 7
+            (select id from ticket_stages where tenant_id = $1 and key = 'todo'), $3, current_date + 7, $4
      returning id, number`,
-    [w.tenantId, scope, title],
+    [w.tenantId, scope, title, parent],
   );
   return r.rows[0]!;
 }
@@ -190,7 +190,8 @@ describe("K-441 つながりの口", () => {
     const r = await list(w.boss, a.id);
     expect(r.status).toBe(200);
     expect(r.headers.get("cache-control") ?? "").toContain("no-store");
-    const data = (await asJson(r))["data"] as Link[];
+    const body = await asJson(r);
+    const data = body["data"] as Link[];
     expect(data.length).toBe(2);
     expect(data.map((l) => l.kind)).toEqual(["derived_from", "related"]);
     expect(data.map((l) => l.side)).toEqual(["derived", null]);
@@ -204,6 +205,7 @@ describe("K-441 つながりの口", () => {
     expect(sorted(data[0]!.other.scope!)).toEqual(["id", "name"]);
     expect(data[0]!.other.scope!.id).toBe(w.g1);
     expect(data[1]!.other).toMatchObject({ id: rel.id, title: "関連のチケット" });
+    expect(body["meta"]).toEqual({ limit: 200, children: [] });
     expect((await f.admin.query("select count(*)::int as n from ticket_links where tenant_id = $1", [w.tenantId])).rows[0].n).toBe(2);
   });
 
@@ -620,13 +622,13 @@ describe("K-441 つながりの口", () => {
     expect((await audits("ticket_link.create", w.tenantId)).length).toBe(0);
   });
 
-  it("K441-API-025 app.ticket_link_derive を同じ組で 2 回／外した行がある → created false・同じ id・行は増えない（外した行は生き返る）", async () => {
+  it("K441-API-025 app.ticket_link_derive を同じ組で 2 回／外した行がある → 2 回目は {error: duplicate}・外した行がある組は {ok, created: false} で同じ id（行が生き返る）・行は増えない", async () => {
     const w = await world();
     const origin = await mk(w, w.g1);
     const copy = await mk(w, w.g1);
     const first = await derive(w, w.boss, copy.id, origin.id);
-    const second = await derive(w, w.boss, copy.id, origin.id);
-    expect(second).toMatchObject({ ok: true, created: false, id: first["id"] });
+    expect(first).toMatchObject({ ok: true, created: true });
+    expect(await derive(w, w.boss, copy.id, origin.id)).toMatchObject({ error: "duplicate" });
     expect((await rows(copy.id, origin.id)).length).toBe(1);
     await f.admin.query("update ticket_links set deleted_at = now() where id = $1", [first["id"]]);
     const third = await derive(w, w.boss, copy.id, origin.id);
@@ -689,4 +691,51 @@ describe("K-441 つながりの口", () => {
     expect((await listOk(w.boss, a.id)).length).toBe(1);
     expect((await live(a.id, b.id)).length).toBe(1);
   });
+
+  it("K441-API-029 一覧の子（meta.children）：見える子 2・見えない子 1・消した子 1・別のチケットの子 1 → 見える 2 つだけ（作った順）・親の行は入らない・子が無いチケットは []", async () => {
+    const w = await world();
+    const grand = await mk(w, w.g1, "親の親");
+    const a = await mk(w, w.g1, "中心のチケット", grand.id);
+    const c1 = await mk(w, w.g1, "見える子 1", a.id);
+    const c2 = await mk(w, w.g1, "見える子 2", a.id);
+    const hidden = await mk(w, w.g2, "秘密の子ナイショ", a.id);
+    const gone = await mk(w, w.g1, "消した子ナイショ", a.id);
+    await f.admin.query("update tickets set deleted_at = now() where id = $1", [gone.id]);
+    const stranger = await mk(w, w.g1, "別のチケットの子ナイショ", grand.id);
+    const r = await list(w.e1, a.id);
+    const text = await r.text();
+    expect(r.status, text).toBe(200);
+    for (const ng of ["秘密の子ナイショ", "消した子ナイショ", "別のチケットの子ナイショ", hidden.number, gone.number, stranger.number, "親の親"])
+      expect(text, ng).not.toContain(ng);
+    const j = JSON.parse(text) as { data: Link[]; meta: { limit: number; children: Json[] } };
+    expect(j.meta.children.map((c) => c["id"])).toEqual([c1.id, c2.id]);
+    for (const c of j.meta.children) {
+      expect(sorted(c)).toEqual(["id", "number", "scope", "stage", "title"]);
+      expect(sorted(c["stage"] as object)).toEqual(["id", "key", "name"]);
+      expect(sorted(c["scope"] as object)).toEqual(["id", "name"]);
+    }
+    expect(j.meta.children[0]).toMatchObject({ number: c1.number, title: "見える子 1" });
+    expect(j.meta.children[0]!["scope"]).toMatchObject({ id: w.g1 });
+    expect(j.data).toEqual([]);
+    const lonely = await mk(w, w.g1, "子の無いチケット");
+    expect((await asJson(await list(w.boss, lonely.id)))["meta"]).toEqual({ limit: 200, children: [] });
+  });
+
+  it("K441-API-030 一覧の子：子が 201 つあるチケット → meta.children は 200 件（上限）・作った順・201 つ目は出ない・DB の行は変わらない", async () => {
+    const w = await world();
+    const a = await mk(w, w.g1, "たくさんの子の親");
+    await f.admin.query(
+      `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, due_on, parent_ticket_id, created_at)
+       select $1, $2, 'pending', (select id from ticket_kinds where tenant_id = $1 and name = 'タスク'),
+              (select id from ticket_stages where tenant_id = $1 and key = 'todo'), '子 ' || lpad(g::text, 3, '0'), current_date + 7, $3,
+              now() + g * interval '1 second'
+         from generate_series(1, 201) g`,
+      [w.tenantId, w.g1, a.id],
+    );
+    const j = (await asJson(await list(w.boss, a.id)))["meta"] as { children: { title: string }[] };
+    expect(j.children.length).toBe(200);
+    expect(j.children[0]!.title).toBe("子 001");
+    expect(j.children[199]!.title).toBe("子 200");
+    expect((await f.admin.query("select count(*)::int as n from tickets where parent_ticket_id = $1", [a.id])).rows[0].n).toBe(201);
+  }, 60_000);
 });

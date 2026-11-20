@@ -393,7 +393,7 @@ describe("K-459 業務の型を選び直す", () => {
     const t = await mk(w, w.g1);
     const s = await skill({ name: "請求書を作る" });
     const stopped = await f.person(w.tenantId, w.g1, { name: "止められた人", ticketAbility: "edit" });
-    await f.admin.query("update members set suspended_at = now() where id = $1", [stopped.id]);
+    await f.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [stopped.id]);
     const p = { work_type_id: s.id };
     expect(await setAs(w.tenantId, w.viewer.id, t.id, p)).toMatchObject({ error: "not_writable" });
     expect(await setAs(w.tenantId, stopped.id, t.id, p)).toMatchObject({ error: "not_member" });

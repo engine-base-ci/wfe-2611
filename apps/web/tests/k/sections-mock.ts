@@ -134,7 +134,9 @@ const err = (status: number, error: string, code: string, message: string): Repl
   body: { error, code, message },
 });
 export const conflict = (code: string, message = msg(code)): Reply => err(409, "conflict", code, message);
-export const notFound = (): Reply => err(404, "not_found", "E-PAGE-001", msg("E-PAGE-001"));
+/** 404：口の中で消えた・無い物は E-PAGE-001、入口の無い id・別の会社は NOT_FOUND（どちらも画面は E-PAGE-001 の文） */
+export const notFound = (code: "E-PAGE-001" | "NOT_FOUND" = "E-PAGE-001"): Reply =>
+  err(404, "not_found", code, msg("E-PAGE-001"));
 
 function okOf(m: SectionsMock, s: SecRow, extra: Record<string, unknown> = {}): Reply {
   return {
@@ -256,13 +258,22 @@ export async function openDetail(page: Page, width = 1440): Promise<void> {
   await expect(page.locator(".k-detail-doc")).toBeVisible();
 }
 export const tools = (page: Page): Locator => page.getByRole("toolbar", { name: "本文の道具", exact: true });
-export const startBtn = (page: Page): Locator => tools(page).getByRole("button", { name: "本文を書く", exact: true });
-export const frame = (page: Page): Locator => page.getByRole("group", { name: "本文を書いている", exact: true });
-export const fieldOf = (page: Page, name: string): Locator => frame(page).getByRole("textbox", { name, exact: true });
-export const finishBtn = (page: Page): Locator => frame(page).getByRole("button", { name: "書き終える", exact: true });
-export const cancelBtn = (page: Page): Locator => frame(page).getByRole("button", { name: "やめる", exact: true });
-export const statusOf = (page: Page): Locator => frame(page).getByRole("status");
+/** 読む形の区画（`section.k-section[aria-label]`・書いている間も同じ入れ物の中に枠が入る） */
 export const readSection = (page: Page, label: string): Locator => page.locator(`section.k-section[aria-label="${label}"]`);
+/** 区画の見出しの「書く」（名前「〈区画の名前〉を書く」・読む形の見出しの中） */
+export const startBtn = (page: Page, label: string): Locator =>
+  readSection(page, label).getByRole("button", { name: `${label}を書く`, exact: true });
+/** 書いている区画の紺の太線の枠（role=group・名前「〈区画の名前〉を書いている」） */
+export const frameOf = (page: Page, label: string): Locator =>
+  page.getByRole("group", { name: `${label}を書いている`, exact: true });
+export const fieldOf = (page: Page, label: string): Locator => frameOf(page, label).getByRole("textbox", { name: label, exact: true });
+export const finishBtn = (page: Page, label: string): Locator =>
+  frameOf(page, label).getByRole("button", { name: "書き終える", exact: true });
+export const cancelBtn = (page: Page, label: string): Locator =>
+  frameOf(page, label).getByRole("button", { name: "やめる", exact: true });
+export const statusOf = (page: Page, label: string): Locator => frameOf(page, label).getByRole("status");
+/** 本文を直す途中の区画の数（枠の数） */
+export const framesCount = (page: Page): Locator => page.getByRole("group", { name: /を書いている$/ });
 export const overflowX = (page: Page): Promise<number> =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 export const gate = (): { wait: Promise<void>; open: () => void } => {

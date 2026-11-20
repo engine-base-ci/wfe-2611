@@ -4,7 +4,7 @@
 //   複製は別の口でなく createTicket（POST /tickets）に duplicate_of（元のチケットの id）と copy[]（写す物）を足した物（D-150.6・D-150.27）
 //   copy の名前：body（本文）・assignee（担当者と承認する人）・test_specs・references（参照するもの）・children（子チケット）。添付は段 5 では作らない（D-150.9）ので 422
 //   写すと選んだ物は元から取り、入力の同じ欄は（元に中身がある限り）使わない。元へのつながりは copy に関わらず ticket_links（kind derived_from）に 1 行
-//   前提：K-437（種別の既定のテスト仕様を写す）・K-441（つながりを入れる内側の関数）が先に入っている。区画の本文の形は今の {text} と、チェックの区画の {items:[{text, checked}]}
+//   前提：K-437（種別の既定のテスト仕様を写す）・K-441（元へのつながりを入れる内側の関数 app.ticket_link_derive）が先に入っている。区画の本文は K-432 の決めどおり {text: <1 つの文字>}（自由欄だけ label も持つ）。チェックの区画は「- 」の行と、済みの「- [x] 」の行の文字。チェックの印を外す＝行頭の「- [x] 」「- [X] 」を「- 」にする
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -34,7 +34,8 @@ const body = (extra: Row = {}) => ({
   title: "複製した請求書",
   assignee_member_id: writer.id,
   due_on: jst(5),
-  sections: {},
+  // 種別タスクの必須の区画（目的・完了の条件・実施事項）。copy に body を含まない呼び出しは入力のこの区画で足りる（006 だけ空を明示する）
+  sections: { purpose: "入力の目的", done: "入力の完了", todo: "- 入力の実施" },
   ...extra,
 });
 const sourceBody = (extra: Row = {}) => ({
@@ -111,21 +112,21 @@ const childrenOf = (id: unknown) =>
 async function makeSource(extra: Row = {}) {
   const t = await createOk(writer, sourceBody(extra));
   const id = t["id"] as string;
+  // 実施事項（チェックの区画）に済みの行を入れる（K-432 の形：1 つの文字・済みは「- [x] 」）。自由欄（free_*）の区画も 1 つ持つ
   await f.admin.query("update ticket_sections set body = $2::jsonb where ticket_id = $1 and section_key = 'todo'", [
     id,
-    JSON.stringify({
-      items: [
-        { text: "作る", checked: true },
-        { text: "送る", checked: false },
-      ],
-    }),
+    JSON.stringify({ text: "- [x] 作る\n- [X] 送る\n- 残す" }),
   ]);
+  await f.admin.query(
+    "insert into ticket_sections (tenant_id, ticket_id, section_key, position, body, version, created_by, updated_by) values ($1, $2, 'free_ab12', 200, $3::jsonb, 1, $4, $4)",
+    [T.tenantId, id, JSON.stringify({ text: "調べたこと", label: "調査メモ" }), writer.id],
+  );
   const spec = (kind: string, title: string, judge: string | null, params: Row, off: string | null, del: boolean) =>
     f.admin.query(
       "insert into test_specs (tenant_id, ticket_id, check_kind, title, judge_type, params, off_reason, deleted_at, created_by) values ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9)",
       [T.tenantId, id, kind, title, judge, JSON.stringify(params), off, del ? new Date() : null, writer.id],
     );
-  await spec("machine", "請求額が見積と一致する", "number_match", { fields: ["amount"] }, null, false);
+  await spec("machine", "請求額が見積と一致する", "required_field", { target: "purpose" }, null, false);
   await spec("ai", "文面がていねいか", null, {}, "今回は AI を使わない", false);
   await spec("human", "消した項目", null, {}, null, true);
   const ref = (type: string, url: string | null, title: string, del: boolean) =>
@@ -216,11 +217,11 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
       parent_ticket_id: null,
     });
     const secs = await sectionsOf(t["id"]);
-    expect(Object.keys(secs).sort()).toEqual(["constraints", "done", "purpose", "todo"].sort());
+    expect(Object.keys(secs).sort()).toEqual(["constraints", "done", "free_ab12", "purpose", "todo"].sort());
     expect(Object.values(secs).every((s) => s.version === 1)).toBe(true);
     expect(
       await count("select count(*) as n from ticket_section_versions where ticket_id = $1 and version = 1", [t["id"]]),
-    ).toBe(4);
+    ).toBe(5);
     expect((await specsOf(t["id"])).map((s) => s.title)).toEqual(["文面がていねいか", "請求額が見積と一致する"]);
     expect(await count("select count(*) as n from reference_logs where ticket_id = $1", [t["id"]])).toBe(2);
     expect(await linksFrom(t["id"])).toEqual([{ to_ticket_id: src["id"], kind: "derived_from" }]);
@@ -257,7 +258,7 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
     }
   });
 
-  it("K438-API-003 元のチケットは変わらない：元の行・区画・版・テスト仕様・参照・子・つながりが複製の前と同じ", async () => {
+  it("K438-API-003 元のチケットは変わらない：元の行・区画・版・テスト仕様・参照・子・元から出るつながりが複製の前と同じ", async () => {
     const src = await makeSource();
     const child = await addChild(src["id"], "子 1");
     const dump = async () =>
@@ -266,7 +267,10 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
         await q("select * from ticket_sections where ticket_id = $1 order by section_key", [src["id"]]),
         await q("select * from test_specs where ticket_id = $1 order by title", [src["id"]]),
         await q("select * from reference_logs where ticket_id = $1 order by title", [src["id"]]),
-        await q("select * from ticket_links where from_ticket_id = $1 or to_ticket_id = $1", [src["id"]]),
+        // 元から出る線と、元への関連の線（複製は元への derived_from を 1 本足すので、それは K438-API-020 が見る）
+        await q("select * from ticket_links where from_ticket_id = $1 or (to_ticket_id = $1 and kind = 'related')", [
+          src["id"],
+        ]),
         await q("select count(*) from tickets where parent_ticket_id = $1", [src["id"]]),
       ]);
     const before = await dump();
@@ -274,7 +278,7 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
     expect(await dump()).toBe(before);
   });
 
-  it("K438-API-004 本文を写す：決定ログ・申し送り・成果物・テスト仕様と確認の結果の区画は写さない・チェックの印は外す・中身は元のとおり", async () => {
+  it("K438-API-004 本文を写す：決定ログ・申し送り・成果物・テスト仕様と確認の結果の区画は写さない・チェックの印は外す・自由欄も写す・中身は元のとおり", async () => {
     const src = await makeSource();
     await f.admin.query(
       "insert into ticket_sections (tenant_id, ticket_id, section_key, position, body, version, created_by, updated_by) select $1, $2, 'risks', ks.position, '{\"text\":\"気になること\"}'::jsonb, 1, $3, $3 from kind_sections ks where ks.kind_id = $4 and ks.section_key = 'risks'",
@@ -282,17 +286,13 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
     );
     const t = await createOk(writer, body({ duplicate_of: src["id"], copy: ["body"] }));
     const secs = await sectionsOf(t["id"]);
-    expect(Object.keys(secs).sort()).toEqual(["constraints", "done", "purpose", "risks", "todo"]);
+    expect(Object.keys(secs).sort()).toEqual(["constraints", "done", "free_ab12", "purpose", "risks", "todo"]);
     for (const dropped of ["decisions", "handoff", "artifacts", "tests"])
       expect(secs[dropped], dropped).toBeUndefined();
     expect(secs["purpose"]!.body).toEqual({ text: "月末の請求を出す" });
     expect(secs["risks"]!.body).toEqual({ text: "気になること" });
-    expect(secs["todo"]!.body).toEqual({
-      items: [
-        { text: "作る", checked: false },
-        { text: "送る", checked: false },
-      ],
-    });
+    expect(secs["todo"]!.body).toEqual({ text: "- 作る\n- 送る\n- 残す" }); // 済みの印（- [x]・- [X]）だけが外れる
+    expect(secs["free_ab12"]!.body).toEqual({ text: "調べたこと", label: "調査メモ" }); // 自由欄は名前ごと写る（新しい種別に無い鍵でも）
     expect(secs["done"]!.body).toEqual({ text: "先方が受け取った" });
     expect(Object.values(secs).every((s) => s.version === 1)).toBe(true);
   });
@@ -311,12 +311,7 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
     const secs = await sectionsOf(t["id"]);
     // 課題の区画：happening・impact・done・cause・fix_plan・todo・tests・decisions・handoff。元（タスク）と鍵が重なるのは done・todo だけ
     expect(secs["done"]!.body).toEqual({ text: "先方が受け取った" }); // 元に中身がある → 元
-    expect(secs["todo"]!.body).toEqual({
-      items: [
-        { text: "作る", checked: false },
-        { text: "送る", checked: false },
-      ],
-    });
+    expect(secs["todo"]!.body).toEqual({ text: "- 作る\n- 送る\n- 残す" });
     expect(secs["happening"]!.body).toEqual({ text: "入力の起きていること" }); // 元に無い区画 → 入力
     expect(secs["impact"]!.body).toEqual({ text: "入力の影響" });
     expect(secs["purpose"]).toBeUndefined(); // 課題に無い鍵は写らない
@@ -382,8 +377,8 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
         judge_type: null,
       });
       expect(rows.find((s) => s.check_kind === "machine")).toMatchObject({
-        judge_type: "number_match",
-        params: { fields: ["amount"] },
+        judge_type: "required_field",
+        params: { target: "purpose" },
         off_reason: null,
         version: 1,
       });
@@ -413,10 +408,11 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
     expect(rows.every((r) => r.action_run_id === null && r.seen_at >= t0)).toBe(true);
   });
 
-  it("K438-API-011 子を写す：直接の子だけ・新しい番号・親は複製・題名・種別・優先度・本文・未着手・子ごとに元へのつながり。孫・消した子・見えない子は写さない", async () => {
+  it("K438-API-011 子を写す：直接の子だけ・新しい番号・親は複製・題名・種別・優先度・本文（チェックの印を外す）・未着手・子ごとに元へのつながり・テスト仕様と参照と業務の型は付けない。孫・消した子・見えない子・種別が消えた子は写さない", async () => {
     const src = await makeSource();
     const c1 = await addChild(src["id"], "子 A", { priority: "high", priority_reason: "急ぎ" });
     const c2 = await addChild(src["id"], "子 B");
+    const c3 = await addChild(src["id"], "種別が消えた子");
     await addChild(c1["id"], "孫 A"); // 孫は写さない
     const gone = await addChild(src["id"], "消した子");
     await f.admin.query("update tickets set deleted_at = now(), deleted_by = $2 where id = $1", [
@@ -431,6 +427,26 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
     )[0]!;
     const hidden = await addChild(src["id"], "他の人の取り込み中の子");
     await f.admin.query("update tickets set draft_import_id = $2 where id = $1", [hidden["id"], imp.id]);
+    // 子 A に済みの行・テスト仕様・参照を持たせる（テスト仕様と参照は写されないことを確かめる）。種別が消えた子の種別を消す
+    await f.admin.query("update ticket_sections set body = $2::jsonb where ticket_id = $1 and section_key = 'todo'", [
+      c1["id"],
+      JSON.stringify({ text: "- [x] 子の作業\n- 子の次" }),
+    ]);
+    await f.admin.query(
+      "insert into test_specs (tenant_id, ticket_id, check_kind, title, created_by) values ($1, $2, 'human', '子のテスト仕様', $3)",
+      [T.tenantId, c1["id"], writer.id],
+    );
+    await f.admin.query(
+      "insert into reference_logs (tenant_id, ticket_id, ref_type, url, title, created_by) values ($1, $2, 'url', 'https://example.com/c', '子の参照', $3)",
+      [T.tenantId, c1["id"], writer.id],
+    );
+    const dead = (
+      await q<{ id: string }>(
+        "insert into ticket_kinds (tenant_id, name, deleted_at) values ($1, '消した種別', now()) returning id",
+        [T.tenantId],
+      )
+    )[0]!.id;
+    await f.admin.query("update tickets set kind_id = $2 where id = $1", [c3["id"], dead]);
     const t = await createOk(writer, body({ duplicate_of: src["id"], copy: ["children"] }));
     const kids = await childrenOf(t["id"]);
     expect(kids.map((k) => k.title)).toEqual(["子 A", "子 B"]);
@@ -440,10 +456,15 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
       expect(k.stage_key).toBe("todo");
       expect(k.kind_id).toBe(task.id);
       expect(await linksFrom(k.id)).toHaveLength(1);
+      expect(await specsOf(k.id)).toHaveLength(0);
+      expect(await count("select count(*) as n from reference_logs where ticket_id = $1", [k.id])).toBe(0);
+      expect(await count("select count(*) as n from tickets where id = $1 and work_type_id is null", [k.id])).toBe(1);
     }
     expect(kids[0]!.priority).toBe("high");
     expect(await linksFrom(kids[0]!.id)).toEqual([{ to_ticket_id: c1["id"], kind: "derived_from" }]);
-    expect((await sectionsOf(kids[0]!.id))["purpose"]!.body).toEqual({ text: "子 Aの目的" });
+    const secs = await sectionsOf(kids[0]!.id);
+    expect(secs["purpose"]!.body).toEqual({ text: "子 Aの目的" });
+    expect(secs["todo"]!.body).toEqual({ text: "- 子の作業\n- 子の次" }); // チェックの印は子の本文でも外れる
     expect(await count("select count(*) as n from tickets where parent_ticket_id = $1", [kids[0]!.id])).toBe(0);
   });
 

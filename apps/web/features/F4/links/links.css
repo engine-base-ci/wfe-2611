@@ -39,6 +39,17 @@
   font-size: var(--k-text-body-sm);
   color: var(--k-on-surface-variant);
 }
+.k-f4-links-link {
+  color: var(--k-primary);
+  text-decoration: underline;
+}
+.k-f4-links-hidden {
+  color: var(--k-on-surface-variant);
+}
+.k-f4-links-dialog-notice {
+  min-width: 0;
+  margin-bottom: var(--k-s-sm);
+}
 .k-f4-links-title {
   flex: 1 1 var(--k-c-create-pick-width);
   min-width: 0;

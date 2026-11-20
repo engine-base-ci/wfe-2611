@@ -20,9 +20,11 @@ const ERRORS = (JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json
   errors: { id: string; message: string }[];
 }).errors;
 const msg = (id: string): string => ERRORS.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
-/** 失敗の知らせの見出し（最初の 1 文の「。」を除いた字）と続き */
-const failTitle = (): string => msg("E-PAGE-009").split("。")[0]!;
-const failRest = (): string => msg("E-PAGE-009").slice(msg("E-PAGE-009").indexOf("。") + 1);
+/** 作れなかったときの知らせの文（下絵の字・K-431 が failure で渡す）。見出しは最初の 1 文の「。」を除いた字・続きは本文 */
+const FAIL =
+  "作れませんでした。ネットがつながっていないか、Kaname が混み合っています。書いたものはこの画面に残っています。もう一度「作る」を押してください";
+const failTitle = (): string => FAIL.split("。")[0]!;
+const failRest = (): string => FAIL.slice(FAIL.indexOf("。") + 1);
 
 const jstNow = (days: number): string =>
   new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
@@ -445,7 +447,7 @@ async function fillAll(page: Page): Promise<void> {
   await fillRequired(page);
 }
 
-test("K442-UI-020 作る口が 500：箱の下の alert に「作れませんでした」と続き（E-PAGE-009）・書いた字は残り作るは押せる。通るようにして押し直すと 1 回で作れて、読み直した詳細に作った題名が出る", async ({
+test("K442-UI-020 作る口が 500：箱の下の alert に「作れませんでした」と続き・書いた字は残り作るは押せる。通るようにして押し直すと 1 回で作れて、読み直した詳細に作った題名が出る", async ({
   page,
 }) => {
   const m = await setup(page);

@@ -93,7 +93,14 @@ export function link(kind: LinkApi["kind"], other: TicketApi, o: Partial<LinkApi
     id: `7d000000-0000-4000-8000-${String(seq).padStart(12, "0")}`,
     kind,
     side: kind === "derived_from" ? "derived" : null,
-    other: { id: other.id, number: other.number, title: other.title, stage: other.stage, scope: scopeOf(other.number), visible: true },
+    other: {
+      id: other.id,
+      number: other.number,
+      title: other.title,
+      stage: other.stage,
+      scope: scopeOf(other.number),
+      visible: true,
+    },
     can_remove: true,
     created_at: T0,
     ...o,
@@ -101,10 +108,14 @@ export function link(kind: LinkApi["kind"], other: TicketApi, o: Partial<LinkApi
 }
 /** 見えない相手（番号だけ） */
 export const hidden = (kind: LinkApi["kind"], number: string, o: Partial<LinkApi> = {}): LinkApi =>
-  link(kind, { id: "", number, title: "", stage: DONE }, {
-    other: { id: null, number, title: null, stage: null, scope: null, visible: false },
-    ...o,
-  });
+  link(
+    kind,
+    { id: "", number, title: "", stage: DONE },
+    {
+      other: { id: null, number, title: null, stage: null, scope: null, visible: false },
+      ...o,
+    },
+  );
 /** モック f4-links と同じ 2 つのつながり（派生元 → 関連の順＝口の並び） */
 export const twoLinks = (): LinkApi[] => [link("derived_from", SRC), link("related", REL)];
 
@@ -128,7 +139,11 @@ export interface LinksMock {
 }
 const err = (status: number, code: string, message?: string): Reply => ({
   status,
-  body: { error: status === 409 ? "conflict" : status === 404 ? "not_found" : "server_error", code, ...(message ? { message } : {}) },
+  body: {
+    error: status === 409 ? "conflict" : status === 404 ? "not_found" : "server_error",
+    code,
+    ...(message ? { message } : {}),
+  },
 });
 export const gone = (): Reply => err(404, "E-PAGE-001", msg("E-PAGE-001"));
 
@@ -171,7 +186,22 @@ export async function mockLinks(
       list: () =>
         m.readStatus !== 200
           ? err(m.readStatus, "E-PAGE-003")
-          : { status: 200, body: { data: m.links, meta: { limit: 200, children: m.children.map((c) => ({ id: c.id, number: c.number, title: c.title, stage: c.stage, scope: scopeOf(c.number) })) } } },
+          : {
+              status: 200,
+              body: {
+                data: m.links,
+                meta: {
+                  limit: 200,
+                  children: m.children.map((c) => ({
+                    id: c.id,
+                    number: c.number,
+                    title: c.title,
+                    stage: c.stage,
+                    scope: scopeOf(c.number),
+                  })),
+                },
+              },
+            },
       add: (req) => {
         const b = req.postDataJSON() as Record<string, unknown>;
         const other = CATALOG.find((x) => x.id === b["other_ticket_id"]) ?? EG97;
@@ -214,7 +244,13 @@ export async function mockLinks(
           ? err(m.searchStatus, "E-PAGE-003")
           : { status: 200, body: { data: hit.map(row), meta: { next_cursor: null } } };
     } else if (p === "/api/v1/scopes" && method === "GET") {
-      reply = { status: 200, body: { data: SCOPES.map((s) => ({ ...s, tenant_id: "aaaaaaaa-0000-4000-8000-000000000001" })), meta: { limit: 200, writable: SCOPES.map((s) => s.id) } } };
+      reply = {
+        status: 200,
+        body: {
+          data: SCOPES.map((s) => ({ ...s, tenant_id: "aaaaaaaa-0000-4000-8000-000000000001" })),
+          meta: { limit: 200, writable: SCOPES.map((s) => s.id) },
+        },
+      };
     }
     if (!reply) return route.fallback();
     return route.fulfill({ status: reply.status, contentType: "application/json", body: JSON.stringify(reply.body) });
@@ -273,7 +309,13 @@ export const candidate = (d: Locator, number: string): Locator =>
 const BOX = ["width", "height", "background-color", "border-top-color", "border-top-left-radius"];
 const TXT = ["font-size", "font-weight", "color", "line-height"];
 const CTRL = ["width", "height", "font-size", "color", "background-color", "border-top-color", "opacity"];
-const pair = (name: string, sel: string, props: string[]): FidelityPair => ({ name, role: name, canvas: sel, app: sel, props });
+const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
+  name,
+  role: name,
+  canvas: sel,
+  app: sel,
+  props,
+});
 /** 位置（x・y）は比べない：本番の詳細は前後に別の区画が並ぶ */
 export const LINK_PAIRS: FidelityPair[] = [
   pair("card", ".k-detail-links", BOX),

@@ -1,7 +1,7 @@
 "use client";
 // 詳細の下絵の描き分け（K-431・K-447〜K-452）。持っていない id は null を返す。
 //   部品は features/F4/<区画>/views.tsx。ここは決めた値を渡して並べるだけ（口は呼ばない）。
-//   MOCKS にまだ無い id（f4-add-section-name・f4-remove-section・f4-spec-delete・f4-links-empty・f4-link-remove）も描ける（足すかはまとめ役が決める）
+//   MOCKS にまだ無い id（f4-add-section-name・f4-remove-section・f4-spec-delete・f4-links-empty・f4-link-remove）も描ける（足すかはまとめ役が決める。f4-specs-readonly＝書けない人の表・f4-links-variants＝派生先と見えない相手）
 import type { ReactNode } from "react";
 import type { Theme } from "@/lib/theme";
 import {
@@ -33,7 +33,9 @@ import {
   LINKS,
   LINT_FOUND,
   ReadDoc,
+  LINKS_VARIANTS,
   SPEC_GAP_ROWS,
+  SPEC_TARGET,
   SPEC_ROWS,
   VERSIONS,
 } from "./detail-samples";
@@ -59,14 +61,14 @@ function ArrangeDoc({ open }: { open: boolean }) {
   );
 }
 
-function specDetail(theme: Theme, rows: readonly SpecRow[], dialog?: ReactNode): ReactNode {
+function specDetail(theme: Theme, rows: readonly SpecRow[], dialog?: ReactNode, readOnly = false): ReactNode {
   return (
     <DetailFrame
       theme={theme}
       tools={<VersionsButton />}
       doc={
         <ReadDoc>
-          <SpecSection rows={rows} />
+          <SpecSection rows={rows} readOnly={readOnly} />
         </ReadDoc>
       }
       dialog={dialog}
@@ -95,12 +97,14 @@ function versionsPage(theme: Theme, dialog?: ReactNode): ReactNode {
   );
 }
 
-function linksDetail(theme: Theme, empty: boolean, dialog?: ReactNode): ReactNode {
+function linksDetail(theme: Theme, empty: boolean, dialog?: ReactNode, variants = false): ReactNode {
   return (
     <DetailFrame
       theme={theme}
       tools={<VersionsButton />}
-      links={<LinksSection childTickets={empty ? [] : CHILDREN} links={empty ? [] : LINKS} />}
+      links={
+        <LinksSection childTickets={empty ? [] : CHILDREN} links={empty ? [] : variants ? LINKS_VARIANTS : LINKS} />
+      }
       dialog={dialog}
     />
   );
@@ -151,21 +155,29 @@ export function renderDetail(id: string, theme: Theme): ReactNode | null {
       return versionsPage(theme, <RestoreConfirm open restoreNumber={2} currentNumber={3} />);
     case "f4-specs":
       return specDetail(theme, SPEC_ROWS);
+    case "f4-specs-readonly":
+      return specDetail(theme, SPEC_ROWS, undefined, true);
     case "f4-specs-empty":
       return specDetail(theme, []);
     case "f4-spec-off":
       return specDetail(
         theme,
         SPEC_ROWS,
-        <SpecOffDialog open title={OFF_ROW?.title ?? ""} reason="今回は期日を口頭で伝えるため" />,
+        <SpecOffDialog open target={SPEC_TARGET} title={OFF_ROW?.title ?? ""} reason="今回は期日を口頭で伝えるため" />,
       );
     case "f4-spec-edit":
-      return specDetail(theme, SPEC_ROWS, <SpecEditDialog open mode="edit" draft={EDIT_DRAFT} />);
+      return specDetail(theme, SPEC_ROWS, <SpecEditDialog open mode="edit" target={SPEC_TARGET} draft={EDIT_DRAFT} />);
     case "f4-spec-add":
       return specDetail(
         theme,
         SPEC_ROWS,
-        <SpecEditDialog open mode="add" draft={EMPTY_DRAFT} errors={{ title: "確認することを書いてください" }} />,
+        <SpecEditDialog
+          open
+          mode="add"
+          target={SPEC_TARGET}
+          draft={EMPTY_DRAFT}
+          errors={{ title: "確認することを書いてください" }}
+        />,
       );
     case "f4-spec-delete":
       return specDetail(theme, SPEC_ROWS, <SpecRemoveConfirm open title="添付に保守契約書が付いている" />);
@@ -177,6 +189,8 @@ export function renderDetail(id: string, theme: Theme): ReactNode | null {
       );
     case "f4-links":
       return linksDetail(theme, false);
+    case "f4-links-variants":
+      return linksDetail(theme, false, undefined, true);
     case "f4-links-empty":
       return linksDetail(theme, true);
     case "f4-link-add":

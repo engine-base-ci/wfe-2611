@@ -107,7 +107,9 @@ test("K451-UI-003 結果（全部足りている）：口が missing・warnings 
   const d = await openLint(page);
   await expect(d.getByText("足りないかも 0", { exact: true })).toBeVisible();
   await expect(d.getByText("今ので足りている 4", { exact: true })).toBeVisible();
-  await expect(d.getByRole("status").filter({ hasText: "足りないかもしれない所は見つかりませんでした。" })).toBeVisible();
+  await expect(
+    d.getByRole("status").filter({ hasText: "足りないかもしれない所は見つかりませんでした。" }),
+  ).toBeVisible();
   await expect(list(d, "今ので足りている").getByRole("listitem")).toHaveText([
     "✓ 題名が空の項目は無い",
     "✓ ① 機械の項目に、判定の型が決まっていないものは無い",
@@ -122,13 +124,23 @@ test("K451-UI-004 入力：口の 6 つの code を 4 つの見出しに分け�
 }) => {
   const all: LintItem[] = [
     { code: "no_specs", message: "ON のテスト仕様が 1 つもありません", spec_ids: [], title: null },
-    { code: "required_missing", message: "種別が必須とする確認「振込先が正しい」がありません", spec_ids: [], title: "振込先が正しい" },
+    {
+      code: "required_missing",
+      message: "種別が必須とする確認「振込先が正しい」がありません",
+      spec_ids: [],
+      title: "振込先が正しい",
+    },
   ];
   const warn: LintItem[] = [
     EMPTY,
     NOJUDGE,
     DUP,
-    { code: "required_off", message: "種別が必須とする確認「添付に保守契約書が付いている」が OFF になっています", spec_ids: [G1.id], title: "添付に保守契約書が付いている" },
+    {
+      code: "required_off",
+      message: "種別が必須とする確認「添付に保守契約書が付いている」が OFF になっています",
+      spec_ids: [G1.id],
+      title: "添付に保守契約書が付いている",
+    },
   ];
   await openSpecs(page, { specs: GAP, lintAnswer: { missing: all, warnings: warn } });
   const d = await openLint(page);
@@ -162,7 +174,11 @@ test("K451-UI-005 入口：見つかった行の「直す」。点検の小窓�
     [2, "送る前に文面を目で見る", "③ 人"],
   ] as const) {
     const d = await openLint(page);
-    await list(d, "足りないかも").getByRole("listitem").nth(i).getByRole("button", { name: "直す", exact: true }).click();
+    await list(d, "足りないかも")
+      .getByRole("listitem")
+      .nth(i)
+      .getByRole("button", { name: "直す", exact: true })
+      .click();
     await expect(dialogOf(page, "抜けを点検する")).toHaveCount(0);
     const e = dialogOf(page, "テスト項目を直す");
     await expect(e).toBeVisible();
@@ -178,7 +194,12 @@ test("K451-UI-005 入口：見つかった行の「直す」。点検の小窓�
 test("K451-UI-006 入口：「必須の確認が無い」の「足す」。口 0 回で、小窓の下の「自分で項目を足す」の確認することに、口の title（振込先が正しい）が入り、そこに焦点が移る。no_specs（title なし）の「足す」は確認することが空のまま焦点だけ移る。点検の小窓は開いたまま", async ({
   page,
 }) => {
-  const miss: LintItem = { code: "required_missing", message: "種別が必須とする確認「振込先が正しい」がありません", spec_ids: [], title: "振込先が正しい" };
+  const miss: LintItem = {
+    code: "required_missing",
+    message: "種別が必須とする確認「振込先が正しい」がありません",
+    spec_ids: [],
+    title: "振込先が正しい",
+  };
   const none: LintItem = { code: "no_specs", message: "ON のテスト仕様が 1 つもありません", spec_ids: [], title: null };
   const { s } = await openSpecs(page, { specs: GAP, lintAnswer: { missing: [none, miss], warnings: [] } });
   const d = await openLint(page);
@@ -198,8 +219,18 @@ test("K451-UI-006 入口：「必須の確認が無い」の「足す」。口 0
 test("K451-UI-007 入力：必須の確認が OFF（required_off・口の spec_ids の項目）の行の「直す」は、小窓を出さず口に 1 回 { version: 3, off_reason: null }（使うに戻す）。そのあと点検を 1 回やり直し（口 2 回目・答えは見つからない）、行は消え、表のその項目は「使う」になり、「使うに戻しました」が出る", async ({
   page,
 }) => {
-  const off = spec("添付に保守契約書が付いている", { off_reason: "今回は添付なしで返すため", version: 3, judge_type: "size", params: { target: "添付", max_files: 1 } });
-  const item: LintItem = { code: "required_off", message: "種別が必須とする確認「添付に保守契約書が付いている」が OFF になっています", spec_ids: [off.id], title: off.title };
+  const off = spec("添付に保守契約書が付いている", {
+    off_reason: "今回は添付なしで返すため",
+    version: 3,
+    judge_type: "size",
+    params: { target: "添付", max_files: 1 },
+  });
+  const item: LintItem = {
+    code: "required_off",
+    message: "種別が必須とする確認「添付に保守契約書が付いている」が OFF になっています",
+    spec_ids: [off.id],
+    title: off.title,
+  };
   const { s } = await openSpecs(page, { specs: [off], lintAnswer: { missing: [], warnings: [item] } });
   const d = await openLint(page);
   s.lintAnswer = { missing: [], warnings: [] };
@@ -385,7 +416,14 @@ test("K451-UI-017 入口：幅 375・768・1440 で、点検の小窓（結果�
       const b = e.getBoundingClientRect();
       const body = e.querySelector(".k-dialog-body");
       const foot = e.querySelector(".k-dialog-actions button")?.getBoundingClientRect();
-      return { left: b.left, right: b.right, foot: foot?.bottom ?? 0, vw: innerWidth, vh: innerHeight, scrolls: body ? body.scrollWidth - body.clientWidth : 0 };
+      return {
+        left: b.left,
+        right: b.right,
+        foot: foot?.bottom ?? 0,
+        vw: innerWidth,
+        vh: innerHeight,
+        scrolls: body ? body.scrollWidth - body.clientWidth : 0,
+      };
     });
     expect(r.left, `幅 ${w} の左`).toBeGreaterThanOrEqual(0);
     expect(r.right, `幅 ${w} の右`).toBeLessThanOrEqual(r.vw);
@@ -396,7 +434,13 @@ test("K451-UI-017 入口：幅 375・768・1440 で、点検の小窓（結果�
   }
 });
 
-const pair = (name: string, sel: string, props: string[]): FidelityPair => ({ name, role: name, canvas: sel, app: sel, props });
+const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
+  name,
+  role: name,
+  canvas: sel,
+  app: sel,
+  props,
+});
 const BOX = ["width", "height", "background-color", "border-top-color", "border-top-left-radius"];
 const TXT = ["font-size", "font-weight", "color", "line-height"];
 /** 点検の小窓だけの役。message の字は口の文（下絵の字と違ってよい）なので body は字を比べない */
@@ -404,7 +448,15 @@ const LINT_PAIRS: FidelityPair[] = [
   pair("chips", ".k-f4-lint-chips", ["height"]),
   pair("item", ".k-f4-lint-item", BOX),
   pair("body", ".k-f4-lint-body", TXT),
-  pair("item-btn", ".k-f4-lint-item button", ["width", "height", "font-size", "color", "background-color", "border-top-color", "texts"]),
+  pair("item-btn", ".k-f4-lint-item button", [
+    "width",
+    "height",
+    "font-size",
+    "color",
+    "background-color",
+    "border-top-color",
+    "texts",
+  ]),
   pair("ok", ".k-f4-lint-ok li", [...TXT, "texts"]),
   pair("sub", ".k-f4-lint-sub", [...TXT, "texts"]),
   pair("off", ".k-f4-lint-off", ["opacity", "texts"]),

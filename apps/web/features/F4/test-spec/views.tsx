@@ -1,189 +1,157 @@
 "use client";
 // テスト仕様の表の見た目（段 5・K-450。枝 c/段5 の下絵・部品先行）。口とはまだつながず、値と押したときの関数を props で受けて描くだけ。
-//   代表に聞くことのおすすめ（07_functional/段5-F4/代表に聞くこと.md）：種類は ① 機械 ② AI ③ 人。① のときは判定の型を選ぶ（8 つ）。
+//   代表に聞くことのおすすめ（07_functional/段5-F4/代表に聞くこと.md）：種類は ① 機械 ② AI ③ 人。① のときは判定の型を選び、型ごとの設定値を入れる。
 //   使わない（OFF）にするときは理由が必須。AI の案・AI の点検は押せない形（まだ使えません）。
+//   書けない人（readOnly）には、足す・点検・AI の案・直す・消すを出さず、「使う」のチェックだけ押せない形で残す。
+//   読めない・待つ・断りは notice（赤い箱など）で渡す。幅 767 以下は表をやめ、1 項目 1 枚のカードにする。
 //   ③ の項目を「誰が見るか未定」と出す行（キャンバスの △）は出さない。確認の結果の列は段 6 なので出さない。
-import type { ChangeEvent } from "react";
-import { Badge, Button, Confirm, Dialog, Select, Table, TextArea, TextField, type Column } from "@/components/k";
+import type { ChangeEvent, ReactNode } from "react";
+import { Badge, Button, Confirm, Dialog, Table, TextArea, type Column } from "@/components/k";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
+import { SpecFields, type SpecFieldsProps } from "./spec-fields";
+import { SPEC_KIND_LABEL, type SpecDraft, type SpecDraftErrors, type SpecKind, type SpecRow } from "./spec-types";
 import "./test-spec.css";
 
+// 型・字・設定値の表は spec-types.ts。これまでの import 先（views）でも読めるように出し直す
+export * from "./spec-types";
+export { SpecFields, type SpecFieldsProps } from "./spec-fields";
+
 const noop = (): void => undefined;
-
-export type SpecKind = "machine" | "ai" | "human";
-
-export const SPEC_KIND_LABEL: Record<SpecKind, string> = {
-  machine: "① 機械",
-  ai: "② AI",
-  human: "③ 人",
-};
-/** 種類の説明（キャンバス TdCheck） */
-export const SPEC_KIND_HELP =
-  "① 機械：決まった調べ方で白黒つく ・ ② AI：別のセッションが根拠つきで判定 ・ ③ 人：人が見て決める";
-/** ② ③ の判定のしかた（キャンバスの字） */
-export const SPEC_JUDGE_AI = "別のセッションで 2 回判定・引用つき";
-export const SPEC_JUDGE_HUMAN = "承認する人がチェック";
-
-/** ① 機械の判定の型（8 つ） */
-export const SPEC_JUDGE_TYPES: readonly string[] = [
-  "必須の欄",
-  "数値の一致と計算",
-  "日付の前後と範囲",
-  "登録値との照合",
-  "禁止語と必須語",
-  "形式",
-  "文字数と添付",
-  "他の成果物や前回との一致",
-];
-
-export interface SpecRow {
-  id: string;
-  title: string;
-  kind: SpecKind;
-  /** 判定のしかた（表に出す字。① は「型（対象）」・型が無ければ空） */
-  judge: string;
-  /** 使う（ON） */
-  on: boolean;
-  /** 使わない理由（OFF のとき） */
-  offReason?: string;
-}
+const nameOf = (r: SpecRow): string => r.title || "題名の無い項目";
 
 export interface SpecActions {
-  onAdd?: () => void;
-  onLint?: () => void;
-  onToggle?: (id: string) => void;
-  onEdit?: (id: string) => void;
-  onRemove?: (id: string) => void;
+  onAdd?: (() => void) | undefined;
+  onLint?: (() => void) | undefined;
+  onToggle?: ((id: string) => void) | undefined;
+  onEdit?: ((id: string) => void) | undefined;
+  onRemove?: ((id: string) => void) | undefined;
 }
 
 function KindBadge({ kind }: { kind: SpecKind }) {
   return <Badge tone={kind === "ai" ? "ai" : "neutral"}>{SPEC_KIND_LABEL[kind]}</Badge>;
 }
 
-function columns(a: SpecActions): Column<SpecRow>[] {
-  return [
+function UseCheck({ r, readOnly, onToggle }: { r: SpecRow; readOnly: boolean; onToggle?: (() => void) | undefined }) {
+  return (
+    <input
+      type="checkbox"
+      className="k-f4-spec-use"
+      aria-label={`${nameOf(r)}を使う`}
+      checked={r.on}
+      disabled={readOnly}
+      onChange={() => onToggle?.()}
+    />
+  );
+}
+
+function TitleCell({ r }: { r: SpecRow }) {
+  return (
+    <span className="k-f4-spec-title" data-off={r.on ? undefined : true}>
+      <span>{r.title || "（題名が空です）"}</span>
+      {r.on || !r.offReason ? null : <span className="k-f4-spec-off">{`使わない理由：${r.offReason}`}</span>}
+    </span>
+  );
+}
+
+function JudgeCell({ r }: { r: SpecRow }) {
+  return (
+    <span className="k-f4-spec-judge" data-off={r.on ? undefined : true}>
+      {r.judge || "（判定の型が決まっていません）"}
+    </span>
+  );
+}
+
+function RowActs({ r, a }: { r: SpecRow; a: SpecActions }) {
+  return (
+    <span className="k-f4-spec-row-acts">
+      <Button variant="ghost" size="sm" aria-label={`${nameOf(r)}を直す`} onClick={() => a.onEdit?.(r.id)}>
+        直す
+      </Button>
+      <Button variant="ghost" size="sm" aria-label={`${nameOf(r)}を消す`} onClick={() => a.onRemove?.(r.id)}>
+        消す
+      </Button>
+    </span>
+  );
+}
+
+function columns(a: SpecActions, readOnly: boolean): Column<SpecRow>[] {
+  const cols: Column<SpecRow>[] = [
     {
       key: "use",
       header: "使う",
-      cell: (r) => (
-        <input
-          type="checkbox"
-          className="k-f4-spec-use"
-          aria-label={`${r.title || "題名の無い項目"}を使う`}
-          checked={r.on}
-          onChange={() => a.onToggle?.(r.id)}
-        />
-      ),
+      cell: (r) => <UseCheck r={r} readOnly={readOnly} onToggle={() => a.onToggle?.(r.id)} />,
     },
-    {
-      key: "title",
-      header: "確認項目",
-      cell: (r) => (
-        <span className="k-f4-spec-title" data-off={r.on ? undefined : true}>
-          <span>{r.title || "（題名が空です）"}</span>
-          {r.on || !r.offReason ? null : <span className="k-f4-spec-off">{`使わない理由：${r.offReason}`}</span>}
-        </span>
-      ),
-    },
+    { key: "title", header: "確認項目", cell: (r) => <TitleCell r={r} /> },
     { key: "kind", header: "種類", cell: (r) => <KindBadge kind={r.kind} /> },
-    {
-      key: "judge",
-      header: "判定のしかた",
-      cell: (r) => (
-        <span className="k-f4-spec-judge" data-off={r.on ? undefined : true}>
-          {r.judge || "（判定の型が決まっていません）"}
-        </span>
-      ),
-    },
-    {
-      key: "acts",
-      header: <span className="sr-only">操作</span>,
-      cell: (r) => (
-        <span className="k-f4-spec-row-acts">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={`${r.title || "題名の無い項目"}を直す`}
-            onClick={() => a.onEdit?.(r.id)}
-          >
-            直す
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={`${r.title || "題名の無い項目"}を消す`}
-            onClick={() => a.onRemove?.(r.id)}
-          >
-            消す
-          </Button>
-        </span>
-      ),
-    },
+    { key: "judge", header: "判定のしかた", cell: (r) => <JudgeCell r={r} /> },
+  ];
+  if (readOnly) return cols;
+  return [
+    ...cols,
+    { key: "acts", header: <span className="sr-only">操作</span>, cell: (r) => <RowActs r={r} a={a} /> },
   ];
 }
 
-const nameOf = (r: SpecRow): string => r.title || "題名の無い項目";
-
 /** 幅 767 以下：表をやめ、1 項目 1 枚のカードを縦に並べる（768 以上は出さない） */
-function SpecCards({ rows, actions, used }: { rows: readonly SpecRow[]; actions: SpecActions; used: number }) {
+function SpecCards({
+  rows,
+  actions,
+  used,
+  readOnly,
+}: {
+  rows: readonly SpecRow[];
+  actions: SpecActions;
+  used: number;
+  readOnly: boolean;
+}) {
   return (
     <ul className="k-f4-spec-cards" aria-label={`項目 ${rows.length} 件（使う ${used} 件）`}>
       {rows.map((r) => (
         <li key={r.id} className="k-f4-spec-card">
           <label className="k-f4-spec-card-head">
-            <input
-              type="checkbox"
-              className="k-f4-spec-use"
-              checked={r.on}
-              aria-label={`${nameOf(r)}を使う`}
-              onChange={() => actions.onToggle?.(r.id)}
-            />
-            <span className="k-f4-spec-title" data-off={r.on ? undefined : true}>
-              <span>{r.title || "（題名が空です）"}</span>
-              {r.on || !r.offReason ? null : <span className="k-f4-spec-off">{`使わない理由：${r.offReason}`}</span>}
-            </span>
+            <UseCheck r={r} readOnly={readOnly} onToggle={() => actions.onToggle?.(r.id)} />
+            <TitleCell r={r} />
           </label>
           <div className="k-f4-spec-card-meta">
             <KindBadge kind={r.kind} />
-            <span className="k-f4-spec-judge" data-off={r.on ? undefined : true}>
-              {r.judge || "（判定の型が決まっていません）"}
-            </span>
+            <JudgeCell r={r} />
           </div>
-          <span className="k-f4-spec-row-acts">
-            <Button variant="ghost" size="sm" aria-label={`${nameOf(r)}を直す`} onClick={() => actions.onEdit?.(r.id)}>
-              直す
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`${nameOf(r)}を消す`}
-              onClick={() => actions.onRemove?.(r.id)}
-            >
-              消す
-            </Button>
-          </span>
+          {readOnly ? null : <RowActs r={r} a={actions} />}
         </li>
       ))}
     </ul>
   );
 }
 
-/** 項目が無いとき */
-export function SpecEmpty({ onAdd }: { onAdd?: (() => void) | undefined }) {
+/** 項目が無いとき（書けない人には足すボタンを出さない） */
+export function SpecEmpty({ onAdd, readOnly = false }: { onAdd?: (() => void) | undefined; readOnly?: boolean }) {
   return (
     <div className="k-f4-spec-empty" role="status">
       <strong>テスト仕様の項目がありません</strong>
-      <p>完了の条件に合わせて、確かめることを足してください。</p>
-      <Button variant="outlined" size="sm" onClick={onAdd}>
-        項目を足す
-      </Button>
+      {readOnly ? null : (
+        <>
+          <p>完了の条件に合わせて、確かめることを足してください。</p>
+          <Button variant="outlined" size="sm" onClick={onAdd}>
+            項目を足す
+          </Button>
+        </>
+      )}
     </div>
   );
 }
 
+export interface SpecSectionProps extends SpecActions {
+  rows: readonly SpecRow[];
+  /** 書けない人（口の答えの can_edit が false・完了したチケット）。道具の行と直す・消すを出さず、「使う」は押せない形 */
+  readOnly?: boolean;
+  /** 表の代わりに箱の中へ出す物（読めない赤い箱と「もう一度読む」など）。あれば道具の行も出さない */
+  notice?: ReactNode;
+}
+
 /** 詳細の本文のテスト仕様の区画（見出し・道具の行・表／空） */
-export function SpecSection({ rows, ...actions }: { rows: readonly SpecRow[] } & SpecActions) {
+export function SpecSection({ rows, readOnly = false, notice, ...actions }: SpecSectionProps) {
   const used = rows.filter((r) => r.on).length;
+  const tools = !readOnly && !notice;
   return (
     <section className="k-section k-f4-spec" aria-labelledby="k-f4-spec-title">
       <h2 id="k-f4-spec-title">
@@ -191,30 +159,34 @@ export function SpecSection({ rows, ...actions }: { rows: readonly SpecRow[] } &
         <span className="k-f4-spec-hint">種類と判定のしかたを確かめる</span>
       </h2>
       <div className="k-f4-spec-box">
-        <div className="k-f4-spec-acts">
-          <Button variant="outlined" size="sm" onClick={actions.onAdd}>
-            ＋ 項目を足す
-          </Button>
-          <Button variant="outlined" size="sm" onClick={actions.onLint}>
-            抜けを点検する
-          </Button>
-          <InertButton size="sm" label="AI の案を出す（まだ使えません）">
-            AI の案を出す
-          </InertButton>
-        </div>
-        {rows.length === 0 ? (
-          <SpecEmpty onAdd={actions.onAdd} />
+        {tools ? (
+          <div className="k-f4-spec-acts">
+            <Button variant="outlined" size="sm" onClick={actions.onAdd}>
+              ＋ 項目を足す
+            </Button>
+            <Button variant="outlined" size="sm" onClick={actions.onLint}>
+              抜けを点検する
+            </Button>
+            <InertButton size="sm" label="AI の案を出す（まだ使えません）">
+              AI の案を出す
+            </InertButton>
+          </div>
+        ) : null}
+        {notice ? (
+          <div className="k-f4-spec-notice">{notice}</div>
+        ) : rows.length === 0 ? (
+          <SpecEmpty onAdd={actions.onAdd} readOnly={readOnly} />
         ) : (
           <>
             <div className="k-f4-spec-table">
               <Table
                 caption={`項目 ${rows.length} 件（使う ${used} 件）`}
-                columns={columns(actions)}
+                columns={columns(actions, readOnly)}
                 rows={[...rows]}
                 rowKey={(r) => r.id}
               />
             </div>
-            <SpecCards rows={rows} actions={actions} used={used} />
+            <SpecCards rows={rows} actions={actions} used={used} readOnly={readOnly} />
           </>
         )}
       </div>
@@ -222,97 +194,32 @@ export function SpecSection({ rows, ...actions }: { rows: readonly SpecRow[] } &
   );
 }
 
-export interface SpecDraft {
-  title: string;
-  kind: SpecKind;
-  /** ① のときの判定の型（空なら決めていない） */
-  judgeType: string;
-  /** ① のときの対象・条件（「EG-097 の月額」など） */
-  judgeDetail: string;
-}
-export interface SpecDraftErrors {
-  title?: string;
-}
-
-/** 項目を足す・直す小窓の中身（点検の小窓の「自分で項目を足す」も同じ形を使う） */
-export function SpecFields({
-  draft,
-  errors = {},
-  onChange,
-}: {
-  draft: SpecDraft;
-  errors?: SpecDraftErrors;
-  onChange?: (next: SpecDraft) => void;
-}) {
-  const set = (patch: Partial<SpecDraft>): void => onChange?.({ ...draft, ...patch });
-  const machine = draft.kind === "machine";
-  return (
-    <div className="k-dialog-stack">
-      <TextField
-        label="確認すること"
-        name="spec-title"
-        required
-        value={draft.title}
-        error={errors.title}
-        placeholder="例：振込先が正しい"
-        {...(onChange
-          ? { onChange: (e: ChangeEvent<HTMLInputElement>) => set({ title: e.target.value }) }
-          : { readOnly: true })}
-      />
-      <Select
-        label="種類"
-        name="spec-kind"
-        value={draft.kind}
-        options={(Object.keys(SPEC_KIND_LABEL) as SpecKind[]).map((k) => ({ value: k, label: SPEC_KIND_LABEL[k] }))}
-        description={SPEC_KIND_HELP}
-        onValueChange={(v) => {
-          if (v) set({ kind: v as SpecKind });
-        }}
-      />
-      {machine ? (
-        <>
-          <Select
-            label="判定の型"
-            name="spec-judge-type"
-            value={draft.judgeType || null}
-            placeholder="選ぶ"
-            options={SPEC_JUDGE_TYPES.map((t) => ({ value: t, label: t }))}
-            description="決めておかないと、抜けの点検で「判定の型が無い」と出ます"
-            onValueChange={(v) => set({ judgeType: v ?? "" })}
-          />
-          <TextField
-            label="調べる対象・条件"
-            name="spec-judge-detail"
-            value={draft.judgeDetail}
-            placeholder="例：EG-097 の月額"
-            {...(onChange
-              ? { onChange: (e: ChangeEvent<HTMLInputElement>) => set({ judgeDetail: e.target.value }) }
-              : { readOnly: true })}
-          />
-        </>
-      ) : (
-        <p className="k-f4-spec-note">{draft.kind === "ai" ? SPEC_JUDGE_AI : SPEC_JUDGE_HUMAN}</p>
-      )}
-    </div>
-  );
-}
-
 /** 項目を足す・直す小窓 */
 export function SpecEditDialog({
   open,
   mode,
+  target,
   draft,
   errors,
+  notice,
   busy = false,
+  judgeTypes,
+  paramFields,
   onChange,
   onSubmit,
   onCancel,
 }: {
   open: boolean;
   mode: "add" | "edit";
+  /** 小窓の対象の行（このチケットの番号と題名） */
+  target: string;
   draft: SpecDraft;
   errors?: SpecDraftErrors;
+  /** 小窓の上の赤い箱（口の断り・「読み直す」など） */
+  notice?: ReactNode;
   busy?: boolean;
+  judgeTypes?: SpecFieldsProps["judgeTypes"];
+  paramFields?: SpecFieldsProps["paramFields"];
   onChange?: (next: SpecDraft) => void;
   onSubmit?: () => void;
   onCancel?: () => void;
@@ -324,7 +231,7 @@ export function SpecEditDialog({
       onOpenChange={(o) => {
         if (!o) onCancel?.();
       }}
-      target="EG-119 問い合わせ（山田様）に一次返信する"
+      target={target}
       actions={
         <>
           <Button variant="outlined" disabled={busy} onClick={onCancel}>
@@ -336,7 +243,14 @@ export function SpecEditDialog({
         </>
       }
     >
-      <SpecFields draft={draft} {...(errors ? { errors } : {})} {...(onChange ? { onChange } : {})} />
+      {notice ? <div className="k-f4-spec-dialog-notice">{notice}</div> : null}
+      <SpecFields
+        draft={draft}
+        {...(errors ? { errors } : {})}
+        {...(judgeTypes ? { judgeTypes } : {})}
+        {...(paramFields ? { paramFields } : {})}
+        {...(onChange ? { onChange } : {})}
+      />
     </Dialog>
   );
 }
@@ -344,19 +258,24 @@ export function SpecEditDialog({
 /** 項目を使わない（OFF）小窓。理由が必須 */
 export function SpecOffDialog({
   open,
+  target,
   title,
   reason,
   error,
+  notice,
   busy = false,
   onReasonChange,
   onSubmit,
   onCancel,
 }: {
   open: boolean;
+  /** 小窓の対象の行（このチケットの番号と題名） */
+  target: string;
   /** 使わなくする項目の題名 */
   title: string;
   reason: string;
   error?: string | undefined;
+  notice?: ReactNode;
   busy?: boolean;
   onReasonChange?: (reason: string) => void;
   onSubmit?: () => void;
@@ -369,7 +288,7 @@ export function SpecOffDialog({
       onOpenChange={(o) => {
         if (!o) onCancel?.();
       }}
-      target={title}
+      target={target}
       actions={
         <>
           <Button variant="outlined" disabled={busy} onClick={onCancel}>
@@ -381,18 +300,22 @@ export function SpecOffDialog({
         </>
       }
     >
-      <TextArea
-        label="使わない理由"
-        name="spec-off-reason"
-        required
-        rows={3}
-        value={reason}
-        error={error}
-        description="使わない項目も表に残り、理由が一緒に出ます。あとで使うに戻せます。"
-        {...(onReasonChange
-          ? { onChange: (e: ChangeEvent<HTMLTextAreaElement>) => onReasonChange(e.target.value) }
-          : { readOnly: true })}
-      />
+      <div className="k-dialog-stack">
+        {notice}
+        <p className="k-f4-spec-note">{`項目：${title || "題名の無い項目"}`}</p>
+        <TextArea
+          label="使わない理由"
+          name="spec-off-reason"
+          required
+          rows={3}
+          value={reason}
+          error={error}
+          description="使わない項目も表に残り、理由が一緒に出ます。あとで使うに戻せます。"
+          {...(onReasonChange
+            ? { onChange: (e: ChangeEvent<HTMLTextAreaElement>) => onReasonChange(e.target.value) }
+            : { readOnly: true })}
+        />
+      </div>
     </Dialog>
   );
 }
@@ -401,12 +324,15 @@ export function SpecOffDialog({
 export function SpecRemoveConfirm({
   open,
   title,
+  notice,
   busy = false,
   onOpenChange,
   onConfirm,
 }: {
   open: boolean;
   title: string;
+  /** 確かめの中の赤い箱（口の断り・「読み直す」など） */
+  notice?: ReactNode;
   busy?: boolean;
   onOpenChange?: (open: boolean) => void;
   onConfirm?: () => void;
@@ -420,6 +346,8 @@ export function SpecRemoveConfirm({
       busy={busy}
       onOpenChange={onOpenChange ?? noop}
       onConfirm={onConfirm ?? noop}
-    />
+    >
+      {notice}
+    </Confirm>
   );
 }

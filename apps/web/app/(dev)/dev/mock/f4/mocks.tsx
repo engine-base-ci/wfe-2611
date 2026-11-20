@@ -55,10 +55,12 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "f4-spec-edit", screen: "tickets", label: "テスト仕様：項目を直す", ticket: "K-450", leaf: "K-450" },
   { id: "f4-spec-add", screen: "tickets", label: "テスト仕様：項目を足す小窓", ticket: "K-450", leaf: "K-450" },
   { id: "f4-spec-delete", screen: "tickets", label: "テスト仕様：項目を消す確かめ", ticket: "K-450", leaf: "K-450" },
+  { id: "f4-specs-readonly", screen: "tickets", label: "テスト仕様：書けない人（閲覧のみ）", ticket: "K-450", leaf: "K-450" },
   { id: "f4-spec-lint", screen: "tickets", label: "抜けを点検する小窓", ticket: "K-451", leaf: "K-451" },
   { id: "f4-links", screen: "tickets", label: "子・つながり", ticket: "K-452", leaf: "K-452" },
   { id: "f4-links-empty", screen: "tickets", label: "子・つながり：どちらも無い", ticket: "K-452", leaf: "K-452" },
   { id: "f4-link-remove", screen: "tickets", label: "つながりを外す確かめ", ticket: "K-452", leaf: "K-452" },
+  { id: "f4-links-variants", screen: "tickets", label: "子・つながり：派生先と見えない相手", ticket: "K-452", leaf: "K-452" },
   { id: "f4-link-add", screen: "tickets", label: "つながりを足す小窓", ticket: "K-452", leaf: "K-452" },
 ];
 

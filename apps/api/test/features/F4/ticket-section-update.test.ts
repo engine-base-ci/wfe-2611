@@ -161,7 +161,7 @@ describe("K-432 区画を直す：状態 × 入口 × 利用者の状態（口�
     const notices = () => count("select count(*) as n from notifications where payload->>'ticket_id' = $1", [id]);
     const noticesBefore = await notices();
     await ok(await patch(writer, id, "purpose", { version: 1, text }));
-    expect(await notices()).toBe(noticesBefore); // 本文を直しても担当者に知らせない（代表に聞くことの 1 のおすすめ (a)）
+    expect(await notices()).toBe(noticesBefore); // 本文を直しても担当者に知らせない（D-150.29）
     const lines = await changeLines(id);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({
@@ -222,12 +222,14 @@ describe("K-432 区画を直す：状態 × 入口 × 利用者の状態（口�
     expect(await audits(id)).toHaveLength(0);
   });
 
-  it("K432-API-007 区画がもう在るのに version を送らない：409・E-SEC-004（誰かが先に足した）", async () => {
+  it("K432-API-007 区画がもう在るのに version を送らない：409・E-SEC-004（誰かが先に足した。今の版を書いたのが本人なら名前なしの文）", async () => {
     const id = await newTicket();
     const r = await patch(writer, id, "purpose", { text: "version なし" });
     expect(r.status).toBe(409);
     const j = await json(r);
     expect(j["code"]).toBe("E-SEC-004");
+    // 今の版を書いたのが呼んだ本人（作った本人）のときは、名前を出さず「ほかの画面で」の文にする
+    expect(j["message"]).toBe("ほかの画面で先に直されました。読み直してから、もう一度直してください");
     noFieldNoDetails(j);
     expect((await secRow(id, "purpose"))!.version).toBe(1);
   });
@@ -276,10 +278,10 @@ describe("K-432 区画を直す：状態 × 入口 × 利用者の状態（口�
     });
   });
 
-  it("K432-API-011 このチケットの種別に無い鍵（課題の区画・でたらめ）：404・E-PAGE-001・field も details も付けない・行は増えない", async () => {
+  it("K432-API-011 このチケットの種別に無い鍵・別の口が持つ区画（テスト仕様・成果物・決定ログ）：404・E-PAGE-001・field も details も付けない・行は増えない", async () => {
     const id = await newTicket();
     const before = await count("select count(*) as n from ticket_sections where ticket_id = $1", [id]);
-    for (const key of ["nokey", "happening", "impact"]) {
+    for (const key of ["nokey", "happening", "impact", "tests", "artifacts", "decisions"]) {
       const r = await patch(writer, id, key, { text: "x" });
       expect(r.status, key).toBe(404);
       const j = await json(r);
@@ -399,7 +401,7 @@ describe("K-432 区画を直す：状態 × 入口 × 利用者の状態（口�
     expect(d).toMatchObject({ order: ["purpose", "done", "todo"], version: 2, body: { text: "佐藤が直した" } });
   });
 
-  it("K432-API-020 見えない物：別の会社の人・無いチケット・消したチケットは 404・E-PAGE-001（有ることを漏らさない）", async () => {
+  it("K432-API-020 見えない物：別の会社の人・無い id は入口が 404・NOT_FOUND、消したチケットは口が 404・E-PAGE-001（有ることを漏らさない）", async () => {
     const id = await newTicket();
     for (const [who, tid] of [
       [outsider, id],
@@ -408,12 +410,16 @@ describe("K-432 区画を直す：状態 × 入口 × 利用者の状態（口�
       const r = await patch(who, tid, "purpose", { version: 1, text: "x" });
       expect(r.status).toBe(404);
       const j = await json(r);
-      expect(j["code"]).toBe("E-PAGE-001");
+      expect(j["code"]).toBe("NOT_FOUND");
       noFieldNoDetails(j);
     }
     const gone = await newTicket();
     await f.admin.query("update tickets set deleted_at = now() where id = $1", [gone]);
-    expect((await patch(writer, gone, "purpose", { version: 1, text: "x" })).status).toBe(404);
+    const rg = await patch(writer, gone, "purpose", { version: 1, text: "x" });
+    expect(rg.status).toBe(404);
+    const jg = await json(rg);
+    expect(jg["code"]).toBe("E-PAGE-001");
+    noFieldNoDetails(jg);
     expect((await secRow(id, "purpose"))!.version).toBe(1);
   });
 
@@ -433,12 +439,16 @@ describe("K-432 区画を直す：状態 × 入口 × 利用者の状態（口�
     expect((await secRow(id, "purpose"))!.version).toBe(1);
   });
 
-  it("K432-API-023 入力：知らない欄（番号・区画の id・作った人）・形の誤り・何も変えない体は 422（欄ごとの理由）・何も書かない", async () => {
+  it("K432-API-023 入力：知らない欄（番号・区画の id・作った人）は 422（strict・field は body）・形の誤り・何も変えない体は 422（形の誤りは欄ごとの理由）・何も書かない", async () => {
     const id = await newTicket();
+    for (const b of [
+      { version: 1, text: "x", number: "EG-9" },
+      { version: 1, text: "x", section_id: randomUUID() },
+      { version: 1, text: "x", created_by: writer.id },
+    ]) {
+      expect((await patch(writer, id, "purpose", b)).status, JSON.stringify(b)).toBe(422);
+    }
     const bad: [string, unknown][] = [
-      ["number", { version: 1, text: "x", number: "EG-9" }],
-      ["section_id", { version: 1, text: "x", section_id: randomUUID() }],
-      ["created_by", { version: 1, text: "x", created_by: writer.id }],
       ["version", { version: 0, text: "x" }],
       ["version", { version: "1", text: "x" }],
       ["text", { version: 1, text: 5 }],
@@ -460,7 +470,7 @@ describe("K-432 区画を直す：状態 × 入口 × 利用者の状態（口�
     expect((await secRow(id, "purpose"))!.version).toBe(1);
   });
 
-  it("K432-API-024 完了したチケットも本文を直せる：200・版が増える（版に残るので戻せる・代表の答え待ちの既定）", async () => {
+  it("K432-API-024 完了したチケットも本文を直せる：200・版が増える（版に残るので戻せる・D-150.30）", async () => {
     const id = await newTicket();
     await f.admin.query(
       "update tickets set completed_at = now(), completed_by = $2, stage_id = (select id from ticket_stages where tenant_id = $3 and key = 'done') where id = $1",
@@ -560,5 +570,14 @@ describe("K-432 区画を直す：状態 × 入口 × 利用者の状態（口�
     );
     expect(r.error).toBe("todo_changed");
     expect((await secRow(id, "todo"))!.version).toBe(2);
+  });
+
+  it("K432-API-030 本文（text）を送らずに足す：position だけ・label だけでも 200・空の本文の版 1 ができる（空の見出しを足せる）", async () => {
+    const id = await newTicket();
+    const a = await ok(await patch(writer, id, "counterpart", { position: 0 }));
+    expect(a).toMatchObject({ key: "counterpart", body: { text: "" }, version: 1, order: ["counterpart", "purpose", "done", "todo"] });
+    const b = await ok(await patch(writer, id, "free_e1", { label: "空の見出し" }));
+    expect(b).toMatchObject({ key: "free_e1", label: "空の見出し", body: { text: "", label: "空の見出し" }, version: 1 });
+    expect((await verRows(id, "free_e1")).map((x) => x.version)).toEqual([1]);
   });
 });

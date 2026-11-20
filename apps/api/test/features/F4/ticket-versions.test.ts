@@ -183,7 +183,7 @@ describe("K-433 版を読む：状態 × 入口 × 利用者の状態（口・�
     expect(p3.meta["next_cursor"]).toBeNull();
   });
 
-  it("K433-API-004 見える範囲：閲覧のみの人は読める・別の会社の人・無いチケット・消したチケットは 404・E-PAGE-001（field も details も付けない）", async () => {
+  it("K433-API-004 見える範囲：閲覧のみの人は読める・別の会社の人・無い id は入口が 404・NOT_FOUND、消したチケットは口が 404・E-PAGE-001（field も details も付けない）", async () => {
     const id = await history();
     expect(tag((await rows(await list(viewer, id, "?section_key=purpose"))).data)).toHaveLength(3);
     for (const [who, tid] of [
@@ -193,12 +193,16 @@ describe("K-433 版を読む：状態 × 入口 × 利用者の状態（口・�
       const r = await list(who, tid);
       expect(r.status).toBe(404);
       const j = await json(r);
-      expect(j["code"]).toBe("E-PAGE-001");
+      expect(j["code"]).toBe("NOT_FOUND"); // 入口の行の確かめ（4.1）が先に止める
       noFieldNoDetails(j);
     }
     const gone = await history();
     await f.admin.query("update tickets set deleted_at = now() where id = $1", [gone]);
-    expect((await list(writer, gone)).status).toBe(404);
+    const rg = await list(writer, gone);
+    expect(rg.status).toBe(404);
+    const jg = await json(rg);
+    expect(jg["code"]).toBe("E-PAGE-001"); // 消したチケットは入口を通り、口が断る
+    noFieldNoDetails(jg);
   });
 
   it("K433-API-005 区画：無い鍵・形の違う鍵・消した自由欄は 404・E-PAGE-001。消した自由欄の版は、チケット全体の一覧にも出ない", async () => {
@@ -309,7 +313,7 @@ describe("K-433 版を戻す：状態 × 入口 × 利用者の状態（口・�
     expect((await verRows(id, "purpose")).map((x) => x.version)).toEqual([1, 2, 3]);
   });
 
-  it("K433-API-012 見える範囲と権限：閲覧のみの人は 403・別の会社の人は 404・ログインしていないは 401・何も書かない", async () => {
+  it("K433-API-012 見える範囲と権限：閲覧のみの人は 403・別の会社の人は 404・NOT_FOUND・ログインしていないは 401・何も書かない", async () => {
     const id = await history();
     const b = { section_key: "purpose", current_version: 3 };
     const rv = await restore(viewer, id, 1, b);
@@ -317,24 +321,28 @@ describe("K-433 版を戻す：状態 × 入口 × 利用者の状態（口・�
     expect((await json(rv))["code"]).toBe("FORBIDDEN");
     const ro = await restore(outsider, id, 1, b);
     expect(ro.status).toBe(404);
-    expect((await json(ro))["code"]).toBe("E-PAGE-001");
+    expect((await json(ro))["code"]).toBe("NOT_FOUND"); // 入口の行の確かめ（4.1）が先に止める
     expect((await restore(null, id, 1, b)).status).toBe(401);
     expect((await secRow(id, "purpose"))!.version).toBe(3);
   });
 
-  it("K433-API-013 入力：section_key か current_version が無い・知らない欄（本文・番号）・current_version が 0 は 422", async () => {
+  it("K433-API-013 入力：知らない欄（本文・番号）は 422（strict・field は body）・section_key か current_version が無い・current_version が 0 は 422（欄の名前が出る）", async () => {
     const id = await history();
-    const bad: [string, string | number, unknown][] = [
-      ["section_key", 1, { current_version: 3 }],
-      ["current_version", 1, { section_key: "purpose" }],
-      ["current_version", 1, { section_key: "purpose", current_version: 0 }],
-      ["text", 1, { section_key: "purpose", current_version: 3, text: "x" }],
-      ["number", 1, { section_key: "purpose", current_version: 3, number: "EG-9" }],
+    for (const b of [
+      { section_key: "purpose", current_version: 3, text: "x" },
+      { section_key: "purpose", current_version: 3, number: "EG-9" },
+    ]) {
+      expect((await restore(writer, id, 1, b)).status, JSON.stringify(b)).toBe(422);
+    }
+    const bad: [string, unknown][] = [
+      ["section_key", { current_version: 3 }],
+      ["current_version", { section_key: "purpose" }],
+      ["current_version", { section_key: "purpose", current_version: 0 }],
     ];
-    for (const [field, v, b] of bad) {
-      const r = await restore(writer, id, v, b);
-      expect(r.status, `${v} ${JSON.stringify(b)}`).toBe(422);
-      expect(fields(await json(r)), `${v} ${JSON.stringify(b)}`).toContain(field);
+    for (const [field, b] of bad) {
+      const r = await restore(writer, id, 1, b);
+      expect(r.status, JSON.stringify(b)).toBe(422);
+      expect(fields(await json(r)), JSON.stringify(b)).toContain(field);
     }
     expect((await secRow(id, "purpose"))!.version).toBe(3);
   });
