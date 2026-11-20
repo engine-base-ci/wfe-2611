@@ -267,7 +267,7 @@ test("K230-UI-004 受け取る：1 段目の説明の中の字のリンク「Mac
   await expect(page.getByText("ダウンロードを始めました")).toBeVisible();
 });
 
-test("K230-UI-005 足の帯：「あとで」（高さ 30・白地・線 #DDE2E9）と、橙の点（8px・#B45309）つきの「アプリからの返事を待っています…」", async ({
+test("K230-UI-005 足の帯：「あとで」（高さ 30・白地・線 #DDE2E9）。橙の点（8px・#B45309）つきの「アプリからの返事を待っています…」は小窓の中に 1 つ（置き場はコードの段の下・K-374・代表の答え answer=8d3ada64dcbd。置き場は K-374 の行が見る）", async ({
   page,
 }) => {
   await mockApi(page);
@@ -277,9 +277,11 @@ test("K230-UI-005 足の帯：「あとで」（高さ 30・白地・線 #DDE2E9
   expect(Math.round((await later.boundingBox())!.height)).toBe(30);
   expect(await color(later, "background-color")).toBe(WHITE);
   expect(await color(later, "border-top-color")).toBe(LINE);
-  const wait = foot.getByText("アプリからの返事を待っています…");
+  //   待っている印は足の帯から 2 段目の下へ移る（K-374）。この版は K-363・K-367 が carry で運び、K-374 の前でも後でも通る形にした
+  const wait = dialog(page).getByText("アプリからの返事を待っています…");
   await expect(wait).toBeVisible();
-  const dot = foot.locator(".k-wait-dot");
+  await expect(wait).toHaveCount(1);
+  const dot = dialog(page).locator(".k-wait-dot");
   expect(Math.round((await dot.boundingBox())!.width)).toBe(8);
   expect(await color(dot, "background-color")).toBe("rgb(180, 83, 9)");
 });
@@ -432,7 +434,7 @@ test("K230-UI-012 つないでいる PC の一覧：カードの行は上に線 
   await expect(rows.nth(0).locator(".k-pc-pill", { hasText: "いつも使う" })).toHaveCount(1);
 });
 
-test("K230-UI-013 返事を待っている PC：一覧の行に灰の札「返事を待っています」と「高本の MacBook はつながりました」。小窓の足の帯は待っている印のまま", async ({
+test("K230-UI-013 返事を待っている PC：一覧の行に灰の札「返事を待っています」と「高本の MacBook はつながりました」。小窓の中は待っている印のまま（置き場はコードの段の下・K-374）", async ({
   page,
 }) => {
   await mockApi(page, { devices: ["waiting"] });
@@ -441,7 +443,7 @@ test("K230-UI-013 返事を待っている PC：一覧の行に灰の札「返�
   const pill = page.locator(`${BODY} .k-pc-pill`, { hasText: "返事を待っています" });
   await expect(pill).toBeAttached();
   expect(await color(pill, "color")).toBe(MUTED);
-  await expect(page.locator(".k-dialog-actions").getByText("アプリからの返事を待っています…")).toBeVisible();
+  await expect(dialog(page).getByText("アプリからの返事を待っています…")).toBeVisible();
 });
 
 test("K230-UI-014 この PC に Bridge が入っている：小窓は開かない。白いカード「この PC の Bridge」（角丸 10）に版つきの文と紺の小さなボタン「この PC の Bridge につなぐ」（高さ 30）。一覧のカードは「まだありません」", async ({

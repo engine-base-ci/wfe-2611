@@ -19,7 +19,7 @@ import type { ReactNode } from "react";
 import { Button, Shell, MeSub, Toaster, Callout } from "@/components/k";
 import { errorText } from "@/components/k/error-of";
 import "@/features/F3/connect-pc/connect-pc.css";
-import { ConnectDialog, type Os, type WaitAt } from "@/features/F3/connect-pc/connect-dialog";
+import { ConnectDialog, type Os } from "@/features/F3/connect-pc/connect-dialog";
 import {
   AddPcButton,
   AddPcReason,
@@ -187,21 +187,6 @@ export const MOCKS: readonly MockEntry[] = [
     label: "Bridge が古い：スマホで開いた（開く場所だけ）",
     ticket: "K-375",
   },
-  // 比べ：「アプリからの返事を待っています…」の置き場（2026-11-20 代表「足の帯ではない。上か、別の場所」）。答えが出たら 1 つを残して pc-wait-* は消す（K-374 か K-347 が運ぶ）
-  {
-    id: "pc-wait-foot",
-    screen: "bridge-setup",
-    label: "待っている印：今の置き場（足の帯・あとでの横）",
-    ticket: "K-374",
-  },
-  {
-    id: "pc-wait-step",
-    screen: "bridge-setup",
-    label: "待っている印・案 1：コードの段の下の状態の行",
-    ticket: "K-374",
-  },
-  { id: "pc-wait-head", screen: "bridge-setup", label: "待っている印・案 2：頭の題の補足の下", ticket: "K-374" },
-  { id: "pc-wait-body", screen: "bridge-setup", label: "待っている印・案 3：本文の下に真ん中そろえ", ticket: "K-374" },
 ];
 
 interface MockPc {
@@ -396,22 +381,6 @@ function connectDialog(os: Os, open: boolean) {
   );
 }
 
-/** つなぐ小窓（本番の ConnectDialog）を、開いた直後の形（受け取る前・キャンバス EdPC）で開く。待っている印の置き場だけを替えて比べる */
-function waitDialog(waitAt: WaitAt) {
-  return (
-    <ConnectDialog
-      open
-      onOpenChange={() => undefined}
-      code={MOCK_CODE}
-      busy={false}
-      received={false}
-      onTake={() => undefined}
-      onNewCode={() => undefined}
-      waitAt={waitAt}
-    />
-  );
-}
-
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
   const one = (extra: ReactNode, more?: ReactNode) => (
     <Page
@@ -598,18 +567,6 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
           add={{ canPair: true }}
           rows={[]}
           dialog={connectDialog(id === "pc-os-warning-win" ? "win" : "mac", id !== "pc-os-warning")}
-        />
-      );
-    case "pc-wait-foot":
-    case "pc-wait-step":
-    case "pc-wait-head":
-    case "pc-wait-body":
-      return (
-        <Page
-          theme={theme}
-          add={{ canPair: true }}
-          rows={[]}
-          dialog={waitDialog(id.slice("pc-wait-".length) as WaitAt)}
         />
       );
     case "pc-bridge-outdated":

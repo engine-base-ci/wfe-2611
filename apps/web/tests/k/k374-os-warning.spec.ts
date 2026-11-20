@@ -265,6 +265,45 @@ test("K374-UI-010 幅 320・375・768・1024・1440（高さ 812 と 560）で�
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
+// ---------------------------------------------------------------- 待っている印の置き場（代表の答え answer=8d3ada64dcbd・2026-11-20）
+const WAIT = "アプリからの返事を待っています…";
+const step2 = (page: Page) => dialog(page).locator(".k-steps > li").nth(1);
+const foot = (page: Page) => dialog(page).locator(".k-dialog-actions");
+
+test("K374-UI-013 受け取る前の小窓：待っている字と橙の点は 2 段目（コードの段）の「新しいコード」の下に 1 つ。足の帯はボタン「あとで」だけ", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await open(page);
+  await expect(dialog(page).getByText(WAIT)).toHaveCount(1);
+  const wait = step2(page).getByText(WAIT);
+  await expect(wait).toBeVisible();
+  const dot = step2(page).locator(".k-wait-dot");
+  await expect(dot).toHaveCount(1);
+  expect(Math.round((await dot.boundingBox())!.width)).toBe(8);
+  expect(await dot.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(180, 83, 9)");
+  const again = (await step2(page).getByRole("button", { name: "新しいコード" }).boundingBox())!;
+  expect((await wait.boundingBox())!.y, "待っている字は「新しいコード」より下").toBeGreaterThanOrEqual(
+    again.y + again.height,
+  );
+  await expect(foot(page).getByText(WAIT)).toHaveCount(0);
+  await expect(foot(page).locator(".k-wait-dot")).toHaveCount(0);
+  await expect(foot(page).getByRole("button")).toHaveCount(1);
+  await expect(foot(page).getByRole("button", { name: "あとで" })).toBeVisible();
+});
+
+test("K374-UI-014 Mac 用を受け取って越え方が出た後も、待っている字は 2 段目の中に 1 つ（越え方は 1 段目の中）。足の帯に待っている字は無い", async ({
+  page,
+}) => {
+  const m = await mockApi(page);
+  await open(page);
+  await take(page, m, "mac");
+  await expect(step1(page).locator("[data-os-warning]")).toHaveCount(1);
+  await expect(dialog(page).getByText(WAIT)).toHaveCount(1);
+  await expect(step2(page).getByText(WAIT)).toBeVisible();
+  await expect(foot(page).getByText(WAIT)).toHaveCount(0);
+});
+
 // ---------------------------------------------------------------- モックとの突き合わせ（共通の道具 matchMock・置き場は /dev/mock/f3-pc・K-369 が本線に入れる）
 //   小窓の 1 段目の丸と、越え方の箱・見出し・OS の名前・手順・受け取りの知らせを、手順の並び（.k-steps）の上端からの y で比べる。
 //   接続コードの字は試験とモックで違うので比べない（小窓の形は K-230 の K230-UI-019 がキャンバス EdPC と比べる）
