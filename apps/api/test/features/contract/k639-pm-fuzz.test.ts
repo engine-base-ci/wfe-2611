@@ -284,6 +284,7 @@ describe("K-639 記憶を作る：実物（G36）の形どおりの体は通る"
     expect(r.status, await r.clone().text()).toBe(201);
     const row = await memoryRow(String((await json(r)).data!["id"]));
     expect(row["body"]).toBe("実物の形の覚えること");
+    expect(row["approved_at"]).toBeNull();
     expect(row["approved_by"]).toBeNull();
     expect(row["digest_id"]).toBeNull();
     expect(row["superseded_by"]).toBeNull();
