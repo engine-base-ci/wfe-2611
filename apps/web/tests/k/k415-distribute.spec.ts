@@ -1,8 +1,10 @@
 // K-415「画面：配る（人・グループ）・配られた帯・グループに来た行」の画面の試験（実 Chrome・実装より先に積む・段 9 の切る段）。
 //   正の絵：モック /dev/mock/f8/<状態>（f8-pick-manager・f8-distribute・f8-distribute-group・f8-distributed・f8-group-waiting・f8-group）。
-//   口は網の手前で差し替える。土台は段 9 の画面の葉の共通の道具 handover-mock.ts（K-400 が運ぶ）。配るだけの口（配る・引き取る）の答えはこの試験の中で差し替える。
-//   口の形は K-401 の契約（下見の kinds・groups／配るの入力）・K-405（渡しの並び・グループに来た行の primary_action claim／assign）・K-406（取り消す）・
-//   K-409（人へ配る）・K-410（グループへ配る・引き取る口 POST /ticket_handovers/:id/claim の { member_id? }）に合わせた。口そのものは K-409・K-410 の口の試験が持つ。
+//   口は網の手前で差し替える。土台は段 9 の画面の葉の共通の道具 handover-mock.ts（K-400 が運ぶ）。配るだけの口（配る・取り消す）の答えはこの試験の中で差し替える。
+//   口の形は K-401 の契約（下見の kinds・groups／配るの入力・答えは道具の created()＝16 の鍵）・K-405（渡しの並び・グループに来た行の primary_action claim／assign・
+//   to_scope_name・ticket_scope_name）・K-406（取り消すの答えは 201 { id, state, decided_at }）・K-409（人へ配る）・K-410（グループへ配る・
+//   「自分が持つ」は答える口 PATCH /ticket_handovers/:id に { decision: "accept" }・「人を決める」は POST /ticket_handovers/:id/claim に { member_id }）に合わせた。
+//   口そのものは K-409・K-410 の口の試験が持つ。
 //   エラーの文は文言の正本 07_qa/test-specs/errors.json から番号で引く（K-401・K-409・K-410 の番号）。
 //   「人を決める」の小窓の 1 行と、配り中の「取り消す」の確かめの字は代表に聞くこと（K-415.md の Q1）の勧めのとおり。
 //   本人の Bridge（127.0.0.1:38617）には届かせない（土台が 404 にする）。固定の待ちは使わない。
@@ -18,6 +20,7 @@ import {
   SATO,
   SUZUKI,
   TITLE,
+  created,
   errReply,
   handoverRow,
   hview,
@@ -37,12 +40,13 @@ const ERRORS = (
   }
 ).errors;
 const msg = (id: string): string => ERRORS.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
-/** 口が断ったときの番号（K-401・K-409・K-410 の md の番号。errors.d が出たら、まとめ役が文と合わせる） */
+/** 口が断ったときの番号（K-401・K-410 の md の表の番号） */
 const E = {
   waiting: "E-HND-004", // いま{名前}さんの返事を待っています…（D-148.20・K-401）
-  noPerm: "E-HND-130", // 配る権限が無い（K-409・D-148.3）
-  notInGroup: "E-HND-151", // 人を決める：選んだ人がそのグループの人でない（K-410）
-  taken: "E-HND-153", // 引き取る：もう決まっていた（ほかの人が持った・取り消された・K-410）
+  noPerm: "E-HND-002", // このチケットでは、この操作はできません（配る権限が無い・K-401・D-148.3）
+  notInGroup: "E-HND-150", // 人を決める：選んだ人がそのグループの人でない（K-410）
+  taken: "E-HND-005", // この渡しはもう決まっています（ほかの人が持った・取り消された・K-401 の共通・K-410 の表）
+  down: "E-PAGE-003", // Kaname の調子が悪い（口の 503）
   offline: "E-PAGE-008",
   reasonEmpty: "E-HND-007",
 } as const;
@@ -65,6 +69,7 @@ const T = {
   bandGroup: "グループ「受託開発」に配り中",
   bandGroupSub: "そのグループの人が担当を決めるまで、担当者はあなたのまま ・ 11/20 10:12",
   bandDist: "佐藤さんから配られました",
+  // グループの名前は承認待ちの行の to_scope_name（K-405）から出す
   rowSub: "グループ「受託開発」に配られました ・ 担当者を決めてください",
   blocked: "AI の実行（承認）が終わってから渡してください",
   assignIntro: "グループ「受託開発」の人から担当者を選びます。選ぶとすぐその人が担当者になり、知らせが届きます",
@@ -86,7 +91,7 @@ const toMember = (o: Partial<HView> = {}): HView =>
     reason: T.reasonM,
     ask: null,
     reply_due: null,
-    switch: { children: 0, scope: false },
+    switch: { children: 0, group: false },
     decided_at: AT,
     created_at: AT,
     can: NO,
@@ -119,9 +124,9 @@ const groupRow = () =>
     from_name: "佐藤",
     due_on: "2026-11-30", // 返事の期限が無いのでチケットの期限（K-405・モックの注）
     reply_due: null,
-    switch_summary: null,
-    to_scope_name: "受託開発", // K-405 の行に足してもらう鍵（まとめ役に頼む）
-    reason: T.reasonG,
+    carry_children: 0,
+    to_scope_name: JD.name, // グループ宛ての名前（K-405）
+    ticket_scope_name: "営業", // チケットの今のグループ（K-405）
     note: T.reasonG,
     primary_action: "claim",
     secondary_action: "assign",
@@ -147,11 +152,10 @@ const AS_GROUP: HOptions = { queue: [groupRow(), aiRow()] };
 const ok = (data: unknown, status = 200): Reply => ({ status, body: { data } });
 interface Seen {
   creates: Record<string, unknown>[];
-  claims: Record<string, unknown>[];
 }
 /** 配るだけの口の答えを差し替える（下見・配る・取り消す）。書いた中身を返す */
 function onDistribute(h: HMock, setAssignee: (id: string | null) => void, previewOf = managerPreview()): Seen {
-  const seen: Seen = { creates: [], claims: [] };
+  const seen: Seen = { creates: [] };
   h.on.preview = () => ok(previewOf);
   h.on.pass = (req: Request) => {
     const b = req.postDataJSON() as Record<string, unknown>;
@@ -160,30 +164,27 @@ function onDistribute(h: HMock, setAssignee: (id: string | null) => void, previe
     const v = group ? toGroup() : toMember({ can: NO });
     h.list = group ? [v] : [];
     setAssignee(group ? SATO : SUZUKI); // グループへ配ったら決まるまで配った人（D-148.17）
-    return ok(v, 201);
+    return ok(created(v), 201);
   };
   h.on.withdraw = () => {
     const v = toGroup({ state: "withdrawn", decided_at: AT });
     h.list = [v];
-    return ok(v);
+    return ok({ id: v.id, state: v.state, decided_at: v.decided_at }, 201);
   };
   return seen;
 }
-/** 引き取る口（K-410）。土台に無い道なので、後から足す（後から足した route が先に当たる） */
-async function onClaim(
-  page: Page,
-  seen: Seen,
-  answer: () => Reply = () => ok({ id: HND, state: "accepted", ticket_id: G_TICKET, assignee_member_id: ME }),
-) {
-  await page.route(/\/api\/v1\/ticket_handovers\/[^/]+\/claim$/, async (route) => {
-    seen.claims.push((route.request().postDataJSON() as Record<string, unknown>) ?? {});
-    const r = answer();
-    await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
-  });
+/** グループに来た行の口（K-410）：「自分が持つ」は答える口に { decision: "accept" }、「人を決める」は claim に { member_id }。
+ *  道具の h.answers・h.claims に入る。答えを替えるときは h.on.answer・h.on.claim を差し替える */
+function onGroupRow(h: HMock) {
+  h.list = [toGroup({ from: SATO_W, can: { ...NO, answer: true } })];
+  h.on.claim = (req: Request) => {
+    const b = req.postDataJSON() as { member_id: string };
+    return ok({ id: HND, state: "accepted", ticket_id: G_TICKET, assignee_member_id: b.member_id });
+  };
 }
-const queueAfterClaim = (api: Awaited<ReturnType<typeof mockHandovers>>["api"], seen: Seen) => {
+const queueAfterClaim = (api: Awaited<ReturnType<typeof mockHandovers>>["api"], h: HMock) => {
   api.on.queue = () => {
-    const rows = seen.claims.length ? [aiRow()] : [groupRow(), aiRow()];
+    const rows = h.answers.length || h.claims.length ? [aiRow()] : [groupRow(), aiRow()];
     return { status: 200, body: { data: rows, meta: { limit: 20, counts: { total: rows.length } } } };
   };
 };
@@ -423,12 +424,30 @@ test("K415-UI-010 配り中の帯の「取り消す」→ 確かめの小窓「�
   expect(h.withdraws).toEqual([HND]);
 });
 
-test("K415-UI-011 失敗：配る口が 409 E-HND-004（いま別の渡しの返事を待っている）→ 403 E-HND-130（配る権限が無い）→ 小窓の上の赤い箱に errors.json の文・書いた理由は残る・担当者は高本 聖斗のまま", async ({
+test("K415-UI-025 手順 S3（取り消す口を呼ぶ）の失敗：配り中の「取り消す」→ 確かめ →「取り消す」で口が 503 E-PAGE-003 → 確かめが閉じ、帯の中の role=alert に errors.json の文・配り中の帯はそのまま", async ({
+  page,
+}) => {
+  const { h, setAssignee } = await mockHandovers(page, { ...AS_MANAGER, assignee: SATO, list: [toGroup()] });
+  onDistribute(h, setAssignee);
+  h.on.withdraw = () => ({ status: 503, body: { error: "unavailable", code: E.down, message: E.down } });
+  await openDetail(page);
+  const c = page
+    .getByRole("alertdialog", { name: T.withdrawTitle })
+    .or(page.getByRole("dialog", { name: T.withdrawTitle }));
+  await bandOf(page, T.bandGroup).getByRole("button", { name: "取り消す", exact: true }).click();
+  await c.getByRole("button", { name: "取り消す", exact: true }).click();
+  await expect(c).toHaveCount(0);
+  await expect(page.locator(".k-detail-bands").getByRole("alert")).toContainText(msg(E.down));
+  await expect(bandOf(page, T.bandGroup)).toHaveCount(1);
+  expect(h.withdraws).toEqual([HND]);
+});
+
+test("K415-UI-011 失敗：配る口が 409 E-HND-004（いま別の渡しの返事を待っている）→ 403 E-HND-002（配る権限が無い）→ 小窓の上の赤い箱に errors.json の文・書いた理由は残る・担当者は高本 聖斗のまま", async ({
   page,
 }) => {
   const { h, setAssignee } = await mockHandovers(page, AS_MANAGER);
   onDistribute(h, setAssignee);
-  h.on.pass = () => errReply(409, E.waiting, { name: "鈴木" });
+  h.on.pass = () => errReply(409, E.waiting, { 名前: "鈴木" });
   await openDetail(page);
   await openDistribute(page, "鈴木 一郎");
   const d = dist(page);
@@ -546,17 +565,18 @@ test("K415-UI-018 グループの人（高本）の承認待ちの行：種別�
   });
 });
 
-test("K415-UI-019 行の「自分が持つ」→ 口 POST /ticket_handovers/:id/claim に {}（自分）を 1 回 → 行が消え「1 件」。詳細を開くと帯「担当者になりました」（佐藤さんから引き継ぎ）", async ({
+test("K415-UI-019 行の「自分が持つ」→ 答える口 PATCH /ticket_handovers/:id に { decision: accept } を 1 回（claim は呼ばない）→ 行が消え「1 件」。詳細を開くと帯「担当者になりました」（佐藤さんから引き継ぎ）", async ({
   page,
 }) => {
   const { api, h, setAssignee } = await mockHandovers(page, AS_GROUP);
-  const seen: Seen = { creates: [], claims: [] };
-  await onClaim(page, seen);
-  queueAfterClaim(api, seen);
+  onGroupRow(h);
+  queueAfterClaim(api, h);
   await openQueue(page);
   await groupRowOf(page).getByRole("button", { name: "自分が持つ", exact: true }).click();
   await expect(groupRowOf(page)).toHaveCount(0);
-  expect(seen.claims).toEqual([{}]);
+  expect(h.answers.map((a) => [a.id, a.body])).toEqual([[HND, { decision: "accept" }]]);
+  expect(h.answers[0]!.key, "冪等キーを付ける").toBeTruthy();
+  expect(h.claims).toEqual([]);
   await expect(page.locator(".k-page-sub")).toContainText("1 件");
   setAssignee(ME);
   h.list = [toGroup({ state: "accepted", to: { member_id: ME, display_name: "高本 聖斗" }, decided_at: AT, can: NO })];
@@ -569,9 +589,8 @@ test("K415-UI-020 行の「人を決める」→ 相手を選ぶ小窓（1 行�
 }) => {
   const { api, h } = await mockHandovers(page, AS_GROUP);
   h.on.preview = () => ok(managerPreview({ kinds: ["pass"], groups: [] }));
-  const seen: Seen = { creates: [], claims: [] };
-  await onClaim(page, seen);
-  queueAfterClaim(api, seen);
+  onGroupRow(h);
+  queueAfterClaim(api, h);
   await openQueue(page);
   await groupRowOf(page).getByRole("button", { name: "人を決める", exact: true }).click();
   const d = pick(page);
@@ -579,30 +598,31 @@ test("K415-UI-020 行の「人を決める」→ 相手を選ぶ小窓（1 行�
   await expect(d.getByRole("list", { name: "グループ" })).toHaveCount(0);
   await d.getByRole("button", { name: /^鈴木 一郎/ }).click();
   await expect(groupRowOf(page)).toHaveCount(0);
-  expect(seen.claims).toEqual([{ member_id: SUZUKI }]);
+  expect(h.claims.map((c) => [c.id, c.body])).toEqual([[HND, { member_id: SUZUKI }]]);
+  expect(h.answers).toEqual([]);
   await expect(toast(page, T.toastM)).toBeVisible();
 });
 
-test("K415-UI-021 時間の流れ：「自分が持つ」がもう決まっていた（409 E-HND-153）→ errors.json の文が知らせ（role=alert）に出て、読み直した一覧から行が消える", async ({
+test("K415-UI-021 時間の流れ：「自分が持つ」がもう決まっていた（答える口が 409 E-HND-005）→ errors.json の文が知らせ（role=alert）に出て、読み直した一覧から行が消える", async ({
   page,
 }) => {
-  const { api } = await mockHandovers(page, AS_GROUP);
-  const seen: Seen = { creates: [], claims: [] };
-  await onClaim(page, seen, () => errReply(409, E.taken));
-  queueAfterClaim(api, seen);
+  const { api, h } = await mockHandovers(page, AS_GROUP);
+  onGroupRow(h);
+  h.on.answer = () => errReply(409, E.taken, { 状態: "accepted" });
+  queueAfterClaim(api, h);
   await openQueue(page);
   await groupRowOf(page).getByRole("button", { name: "自分が持つ", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: msg(E.taken) })).toBeVisible();
   await expect(groupRowOf(page)).toHaveCount(0);
 });
 
-test("K415-UI-022 入力：「人を決める」でグループの人でない人を選んだ（422 E-HND-151）→ 小窓の上の赤い箱に errors.json の文・行は残る", async ({
+test("K415-UI-022 入力：「人を決める」でグループの人でない人を選んだ（claim が 422 E-HND-150）→ 小窓の上の赤い箱に errors.json の文・行は残る", async ({
   page,
 }) => {
   const { h } = await mockHandovers(page, AS_GROUP);
   h.on.preview = () => ok(managerPreview({ kinds: ["pass"], groups: [] }));
-  const seen: Seen = { creates: [], claims: [] };
-  await onClaim(page, seen, () => errReply(422, E.notInGroup));
+  onGroupRow(h);
+  h.on.claim = () => errReply(422, E.notInGroup);
   await openQueue(page);
   await groupRowOf(page).getByRole("button", { name: "人を決める", exact: true }).click();
   await pick(page)
@@ -610,6 +630,7 @@ test("K415-UI-022 入力：「人を決める」でグループの人でない�
     .click();
   await expect(pick(page).getByRole("alert")).toHaveText(msg(E.notInGroup));
   await expect(groupRowOf(page)).toHaveCount(1);
+  expect(h.claims).toHaveLength(1);
 });
 
 test("K415-UI-023 幅 375 の承認待ち：グループに来た行は 1 枚のカード（「渡された ・ 佐藤さんから」・「期限 11/30」・人を決める／自分が持つ）で表は見えない", async ({

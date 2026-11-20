@@ -70,7 +70,7 @@ export function AssigneeValue({
           className="k-hnd-assignee-btn"
           aria-haspopup="dialog"
           aria-label={`担当者 ${name}（担当者を変える）`}
-          {...(mode === "blocked" ? { "aria-disabled": true, tabIndex: -1, title: reason } : {})}
+          {...(mode === "blocked" && reason ? { title: reason } : {})}
         >
           {who}
           <ChevronDown size={14} aria-hidden="true" />

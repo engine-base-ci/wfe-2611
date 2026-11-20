@@ -78,7 +78,9 @@ const QUEUE_HANDOVER_KEYS = [
   "secondary_action",
   "ticket_id",
   "ticket_number",
+  "ticket_scope_name",
   "title",
+  "to_scope_name",
 ];
 const LIST_KEYS = [
   "can",
@@ -96,6 +98,7 @@ const LIST_KEYS = [
   "switch",
   "to",
   "to_scope",
+  "ticket_scope",
   "ask",
 ].sort();
 
@@ -168,7 +171,7 @@ async function listOk(p: Person, ticketId: string): Promise<Row[]> {
 }
 
 describe("K-405 承認待ちに渡しも並ぶ（listApprovalQueue・本物の DB）", () => {
-  it("K405-API-001 待っている渡し × 承認待ちを開く × 渡された人：渡しの行が 1 つ並ぶ。鍵はちょうど 18 個・種類 handover／pass・受ける／断る・その場で決める・理由が note・返事の期限・期限の日付・数も 1", async () => {
+  it("K405-API-001 待っている渡し × 承認待ちを開く × 渡された人：渡しの行が 1 つ並ぶ。鍵はちょうど 20 個・種類 handover／pass・受ける／断る・その場で決める・理由が note・返事の期限・期限の日付・数も 1", async () => {
     const who = await person("渡された人 001");
     const from = await person("高本 001");
     const t = await ticket({ assignee: from, due: jstDate(9), title: "見積もりを山田様に送る" });
@@ -195,6 +198,7 @@ describe("K-405 承認待ちに渡しも並ぶ（listApprovalQueue・本物の D
       secondary_action: "decline",
       note: "先方と面識があるので",
       carry_children: 0,
+      to_scope_name: null,
     });
     expect(new Date(String(rows[0]!["reply_due"])).toISOString()).toBe(at18(jstDate(1)));
     expect(await totalOf(r)).toBe(1);
@@ -333,7 +337,7 @@ describe("K-405 承認待ちに渡しも並ぶ（listApprovalQueue・本物の D
     expect(j2.meta!["cursor"]).toBeUndefined();
   });
 
-  it("K405-API-008 AI の成果物の行 × 承認待ちを開く：今の鍵（K-161）に足した 3 つ（handover_kind・reply_due・carry_children）を null で持つ。ほかの値は今のまま", async () => {
+  it("K405-API-008 AI の成果物の行 × 承認待ちを開く：今の鍵（K-161）に足した 5 つ（handover_kind・reply_due・carry_children・to_scope_name・ticket_scope_name）を null で持つ。ほかの値は今のまま", async () => {
     const who = await person("成果物の人 008");
     const d = await delegated(await ticket({ assignee: who, due: jstDate(2) }), { irreversible: false });
     const row = (await rowsOf(await queue(who)))[0]!;
@@ -344,6 +348,8 @@ describe("K-405 承認待ちに渡しも並ぶ（listApprovalQueue・本物の D
       handover_kind: null,
       reply_due: null,
       carry_children: null,
+      to_scope_name: null,
+      ticket_scope_name: null,
       primary_action: "approve",
       secondary_action: "return",
       due_on: jstDate(2),
@@ -372,7 +378,7 @@ describe("K-405 承認待ちに渡しも並ぶ（listApprovalQueue・本物の D
 });
 
 describe("K-405 詳細で渡しの今と記録を読む（listTicketHandovers・本物の DB）", () => {
-  it("K405-API-010 待っている渡し × 詳細を開く × 渡した人と渡された人：1 件・鍵はちょうど 16 個（入れ子は from・to・to_scope・switch・can）。渡した人は取り消せる・催促できる・別の人にできる、渡された人は答えられるだけ。理由・お願い・返事の期限・名前", async () => {
+  it("K405-API-010 待っている渡し × 詳細を開く × 渡した人と渡された人：1 件・鍵はちょうど 17 個（入れ子は from・to・to_scope・ticket_scope・switch・can）。渡した人は取り消せる・催促できる・別の人にできる、渡された人は答えられるだけ。理由・お願い・返事の期限・名前", async () => {
     await ready();
     const from = await person("高本 010");
     const to = await person("佐藤 010");
@@ -394,6 +400,7 @@ describe("K-405 詳細で渡しの今と記録を読む（listTicketHandovers・
       from: { member_id: from.id, display_name: "高本 010" },
       to: { member_id: to.id, display_name: "佐藤 010" },
       to_scope: null,
+      ticket_scope: { id: T.rootScope },
       reason: "先方と面識があるので",
       ask: "金曜までに一次返信を",
       overdue: false,
@@ -581,5 +588,34 @@ describe("K-405 詳細で渡しの今と記録を読む（listTicketHandovers・
     expect(await call(T.tenantId, to.id)).not.toBeNull();
     const after = await one<{ u: string }>("select updated_at::text as u from ticket_handovers where id = $1", [id]);
     expect(after.u).toBe(before.u);
+  });
+  it("K405-API-021 グループの名前 × 承認待ちと詳細：グループ宛ての渡しの行は to_scope_name に宛てのグループ（受託開発）・ticket_scope_name にチケットの今のグループ（営業）。人宛ての行の to_scope_name は null。詳細の 1 件の ticket_scope は { id, name, code } で今のグループ（受けた後の帯の「グループは〇〇のまま」に使う）", async () => {
+    await ready();
+    const eg = await scopeOf("営業 021", "EM");
+    const jd = await scopeOf("受託開発 021", "JM");
+    const jdMgr = await person("受託開発のマネージャー 021", jd);
+    await f.admin.query(
+      "insert into scope_memberships (tenant_id, scope_id, member_id, role) values ($1, $2, $3, 'manager')",
+      [T.tenantId, jd, jdMgr.id],
+    );
+    const mgr = await person("配る人 021");
+    const t = await ticket({ assignee: mgr, scope: eg });
+    const group = await handover(t, { kind: "distribute", from: mgr, to: null, toScope: jd, replyDue: null });
+    const toPerson = await handover(await ticket({ assignee: mgr, scope: eg }), { from: mgr, to: jdMgr });
+    const rows = await rowsOf(await queue(jdMgr));
+    const g = rows.find((x) => x["id"] === group)!;
+    expect(Object.keys(g).sort()).toEqual(QUEUE_HANDOVER_KEYS);
+    expect(g).toMatchObject({ to_scope_name: "受託開発 021", ticket_scope_name: "営業 021" });
+    expect(rows.find((x) => x["id"] === toPerson)).toMatchObject({
+      to_scope_name: null,
+      ticket_scope_name: "営業 021",
+    });
+    const d = await listOk(jdMgr, t.id);
+    expect(Object.keys(d[0]!).sort()).toEqual(LIST_KEYS);
+    expect(d[0]).toMatchObject({
+      id: group,
+      to_scope: { id: jd, name: "受託開発 021", code: "JM" },
+      ticket_scope: { id: eg, name: "営業 021", code: "EM" },
+    });
   });
 });

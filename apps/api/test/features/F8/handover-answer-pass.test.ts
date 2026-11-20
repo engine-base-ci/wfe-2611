@@ -32,7 +32,11 @@ const decline = (why = WHY) => ({ decision: "decline", decline_reason: why });
 /** 高本が担当のチケットと、佐藤（か to）への待っている渡し */
 async function waitingPass(w: World, o: { to?: World["sato"]; replyDue?: string } = {}) {
   const t = await h.ticket(w);
-  const hid = await h.waiting(w, { ticketId: t.id, to: o.to ?? w.sato, ...(o.replyDue ? { replyDue: o.replyDue } : {}) });
+  const hid = await h.waiting(w, {
+    ticketId: t.id,
+    to: o.to ?? w.sato,
+    ...(o.replyDue ? { replyDue: o.replyDue } : {}),
+  });
   return { t, hid };
 }
 
@@ -58,7 +62,9 @@ describe("K-403 受ける／断る（answerTicketHandover・kind pass）", () =>
     expect(n.length).toBe(1);
     expect((n[0]!["payload"] as Record<string, unknown>)["to_name"]).toBe("佐藤 花子");
     expect(h.mails.filter((m) => m.to === w.boss.email).length).toBe(0);
-    expect(await h.num("select count(*) as n from audit_events where action = 'handover.accept' and target_id = $1", [hid])).toBe(1);
+    expect(
+      await h.num("select count(*) as n from audit_events where action = 'handover.accept' and target_id = $1", [hid]),
+    ).toBe(1);
   });
 
   it("K403-API-002 断る：200・断られた・理由は残る（制御文字は取り除く）・担当者は変わらない・受け箱の行とメール（理由は書かない）・証跡に理由が無い", async () => {
@@ -79,7 +85,11 @@ describe("K-403 受ける／断る（answerTicketHandover・kind pass）", () =>
     expect(mails[0]!.subject).toBe(`【Kaname】佐藤 花子さんが引き継ぎを断りました（${t.number}）`);
     expect(mails[0]!.text).toContain(`${WEB}/tickets/${t.id}`);
     expect(mails[0]!.text).not.toContain("月次の締め");
-    const a = (await h.f.admin.query("select payload from audit_events where action = 'handover.decline' and target_id = $1", [hid])).rows;
+    const a = (
+      await h.f.admin.query("select payload from audit_events where action = 'handover.decline' and target_id = $1", [
+        hid,
+      ])
+    ).rows;
     expect(a.length).toBe(1);
     expect(JSON.stringify(a[0]!["payload"])).not.toContain("月次の締め");
   });
@@ -118,7 +128,9 @@ describe("K-403 受ける／断る（answerTicketHandover・kind pass）", () =>
     expect((await h.json(again)).code).toBe("E-HND-005");
     expect(await h.assigneeOf(t.id)).toBe(w.sato.id);
     expect((await h.notes(w.boss.id, "handover.accepted")).length).toBe(1);
-    expect(await h.num("select count(*) as n from audit_events where action = 'handover.accept' and target_id = $1", [hid])).toBe(1);
+    expect(
+      await h.num("select count(*) as n from audit_events where action = 'handover.accept' and target_id = $1", [hid]),
+    ).toBe(1);
   });
 
   it("K403-API-006 渡した後に AI に任せた：受けると 409・E-HND-003（待っているまま）・断るは押せる", async () => {
@@ -163,7 +175,9 @@ describe("K-403 受ける／断る（answerTicketHandover・kind pass）", () =>
     const w = await h.world();
     const { t, hid } = await waitingPass(w, { to: w.jdMember });
     const seen = async () =>
-      Number((await h.asMember<{ n: string }>(w.jdMember, "select count(*) as n from tickets where id = $1", [t.id]))[0]!.n);
+      Number(
+        (await h.asMember<{ n: string }>(w.jdMember, "select count(*) as n from tickets where id = $1", [t.id]))[0]!.n,
+      );
     expect(await seen()).toBe(1);
     expect((await h.answer(w.jdMember, hid, decline())).status).toBe(200);
     expect(await seen()).toBe(0);
@@ -213,7 +227,7 @@ describe("K-403 受ける／断る（answerTicketHandover・kind pass）", () =>
     expect((await h.handover(hid))!["state"]).toBe("waiting");
   });
 
-  it("K403-API-013 手順 S2 の後片付け（送った印）の失敗：200・断られた・メールは届く・ログに「印を書けなかった」", async () => {
+  it("K403-API-013 手順 S3 失敗（送った印を書けない＝S2 の後片付けの失敗）：200・断られた・メールは届く・ログに「印を書けなかった」", async () => {
     await h.ready();
     const w = await h.world();
     const { hid } = await waitingPass(w);

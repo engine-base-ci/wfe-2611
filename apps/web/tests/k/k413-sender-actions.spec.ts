@@ -58,7 +58,9 @@ async function asSender(page: Page, o: HOptions = {}) {
   return r;
 }
 
-test("K413-UI-001 渡し中の帯のボタン：催促する・取り消す・別の人にする がこの順で、どれも押せる outlined", async ({ page }) => {
+test("K413-UI-001 渡し中の帯のボタン：催促する・取り消す・別の人にする がこの順で、どれも押せる outlined", async ({
+  page,
+}) => {
   await asSender(page);
   await openDetail(page);
   const b = band(page, SENDING);
@@ -79,7 +81,9 @@ test("K413-UI-002 催促する：remind に 1 回と冪等の鍵・知らせ・�
   await expect(band(page, SENDING)).toBeVisible();
 });
 
-test("K413-UI-003 催促は 1 日 1 回まで（口 409）：帯の中の alert に正本 E-HND-081 の文・帯はそのまま", async ({ page }) => {
+test("K413-UI-003 催促は 1 日 1 回まで（口 409）：帯の中の alert に正本 E-HND-080 の文・帯はそのまま", async ({
+  page,
+}) => {
   const { h } = await asSender(page);
   h.on.remind = () => errReply(409, CODE.remindOnce);
   await openDetail(page);
@@ -88,7 +92,9 @@ test("K413-UI-003 催促は 1 日 1 回まで（口 409）：帯の中の alert 
   await expect(band(page, SENDING)).toBeVisible();
 });
 
-test("K413-UI-004 取り消す確かめ：題・本文・やめる／取り消す・焦点はやめる。Esc で閉じて焦点は帯の取り消す・口に 0 回", async ({ page }) => {
+test("K413-UI-004 取り消す確かめ：題・本文・やめる／取り消す・焦点はやめる。Esc で閉じて焦点は帯の取り消す・口に 0 回", async ({
+  page,
+}) => {
   const { h } = await asSender(page);
   await openDetail(page);
   const btn = band(page, SENDING).getByRole("button", { name: "取り消す" });
@@ -106,7 +112,9 @@ test("K413-UI-004 取り消す確かめ：題・本文・やめる／取り消�
   expect(h.withdraws).toEqual([]);
 });
 
-test("K413-UI-005 取り消す（正常）と再取得：withdraw に 1 回・帯と返事待ちが消える・開き直しても出ない", async ({ page }) => {
+test("K413-UI-005 取り消す（正常）と再取得：withdraw に 1 回・帯と返事待ちが消える・開き直しても出ない", async ({
+  page,
+}) => {
   const { h } = await asSender(page);
   await openDetail(page);
   await expect(assigneeOf(page)).toContainText("→ 佐藤 花子（返事待ち）");
@@ -120,7 +128,9 @@ test("K413-UI-005 取り消す（正常）と再取得：withdraw に 1 回・�
   await expect(band(page, SENDING)).toHaveCount(0);
 });
 
-test("K413-UI-006 もう答えが出ていた（相手が先に受けた・口 409）：確かめが閉じ、知らせに正本 E-HND-082 の文、読み直して帯が消える", async ({ page }) => {
+test("K413-UI-006 もう答えが出ていた（相手が先に受けた・口 409）：確かめが閉じ、知らせに正本 E-HND-005 の文、読み直して帯が消える", async ({
+  page,
+}) => {
   const r = await asSender(page);
   r.h.on.withdraw = () => {
     r.h.list = [hview({ state: "accepted", decided_at: AT })];
@@ -135,7 +145,9 @@ test("K413-UI-006 もう答えが出ていた（相手が先に受けた・口 4
   await expect(band(page, SENDING)).toHaveCount(0);
 });
 
-test("K413-UI-007 二度押し：答えを止めた間に 取り消す・催促する を 2 回ずつ押しても、それぞれ口に 1 回", async ({ page }) => {
+test("K413-UI-007 二度押し：答えを止めた間に 取り消す・催促する を 2 回ずつ押しても、それぞれ口に 1 回", async ({
+  page,
+}) => {
   const { h } = await asSender(page);
   await openDetail(page);
   let release = h.hold();
@@ -156,7 +168,9 @@ test("K413-UI-007 二度押し：答えを止めた間に 取り消す・催促�
   expect(h.withdraws.length).toBe(1);
 });
 
-test("K413-UI-008 送れない（口 500）：催促は帯の中の alert、取り消すは確かめを閉じて帯の中の alert に E-PAGE-007 の 1 文目・帯はそのまま", async ({ page }) => {
+test("K413-UI-008 送れない（口 500）：催促は帯の中の alert、取り消すは確かめを閉じて帯の中の alert に E-PAGE-007 の 1 文目・帯はそのまま", async ({
+  page,
+}) => {
   const { h } = await asSender(page);
   const fail = () => ({ status: 500, body: { error: "internal", code: "INTERNAL" } });
   h.on.remind = fail;
@@ -182,7 +196,9 @@ test("K413-UI-009 返事が無い帯：題・要約・取り消す／別の人�
   await expect(assigneeOf(page)).toContainText("→ 佐藤 花子（返事待ち）");
 });
 
-test("K413-UI-010 期限の直前と直後：期限が過去でも overdue が false なら渡し中、期限が先でも overdue が true なら返事が無い（時計で決めない）", async ({ page }) => {
+test("K413-UI-010 期限の直前と直後：期限が過去でも overdue が false なら渡し中、期限が先でも overdue が true なら返事が無い（時計で決めない）", async ({
+  page,
+}) => {
   const r = await asSender(page, { list: [hview({ overdue: false, reply_due: DUE_PAST })] });
   await openDetail(page);
   await expect(band(page, SENDING)).toBeVisible();
@@ -204,7 +220,9 @@ test("K413-UI-011 返事が無い帯から催促・取り消す：remind に 1 �
   expect(h.withdraws).toEqual([HND]);
 });
 
-test("K413-UI-012 断られた帯：題・要約・理由・閉じる／別の人にする（主）。担当者は高本 聖斗で返事待ちなし・▾ あり", async ({ page }) => {
+test("K413-UI-012 断られた帯：題・要約・理由・閉じる／別の人にする（主）。担当者は高本 聖斗で返事待ちなし・▾ あり", async ({
+  page,
+}) => {
   await asSender(page, { list: [hview({ state: "declined", decided_at: AT, decline_reason: WHY })] });
   await openDetail(page);
   const b = band(page, DECLINED);
@@ -229,7 +247,9 @@ test("K413-UI-013 断られた帯を閉じる：口に 0 回で消え、開き�
   expect(h.withdraws.length + h.reminds.length + h.passes.length).toBe(0);
 });
 
-test("K413-UI-014 断られた後に別の人にする：鈴木に渡す・中身に replaces が無い・帯は鈴木さんの渡し中・断られた帯は出ない", async ({ page }) => {
+test("K413-UI-014 断られた後に別の人にする：鈴木に渡す・中身に replaces が無い・帯は鈴木さんの渡し中・断られた帯は出ない", async ({
+  page,
+}) => {
   const { h } = await asSender(page, { list: [hview({ state: "declined", decided_at: AT, decline_reason: WHY })] });
   await openDetail(page);
   await band(page, DECLINED).getByRole("button", { name: "別の人にする" }).click();
@@ -244,7 +264,9 @@ test("K413-UI-014 断られた後に別の人にする：鈴木に渡す・中�
   await expect(band(page, DECLINED)).toHaveCount(0);
 });
 
-test("K413-UI-015 渡し中に別の人にする：渡す口に 1 回で replaces が今の渡しの id・withdraw は呼ばない・帯と返事待ちが鈴木に替わる", async ({ page }) => {
+test("K413-UI-015 渡し中に別の人にする：渡す口に 1 回で replaces が今の渡しの id・withdraw は呼ばない・帯と返事待ちが鈴木に替わる", async ({
+  page,
+}) => {
   const { h } = await asSender(page);
   await openDetail(page);
   await band(page, SENDING).getByRole("button", { name: "別の人にする" }).click();
@@ -262,7 +284,9 @@ for (const [who, me, list] of [
   ["渡された人（佐藤）", SATO, [incoming()]],
   ["ほかの人（鈴木）", SUZUKI, [hview({ can: { answer: false, withdraw: false, remind: false, reassign: false } })]],
 ] as const) {
-  test(`K413-UI-016 ほかの人にはボタンが出ない：${who} の詳細に 催促する・取り消す・別の人にする が 0 個`, async ({ page }) => {
+  test(`K413-UI-016 ほかの人にはボタンが出ない：${who} の詳細に 催促する・取り消す・別の人にする が 0 個`, async ({
+    page,
+  }) => {
     await mockHandovers(page, { me, role: "member", list: [...list] });
     await openDetail(page);
     await expect(assigneeOf(page)).toContainText("高本 聖斗");
@@ -270,7 +294,9 @@ for (const [who, me, list] of [
   });
 }
 
-test("K413-UI-017 幅 375・768・1440：渡し中・返事が無い・断られた帯で横溢れ 0・ボタンは帯の中。取り消す確かめは画面の中", async ({ page }) => {
+test("K413-UI-017 幅 375・768・1440：渡し中・返事が無い・断られた帯で横溢れ 0・ボタンは帯の中。取り消す確かめは画面の中", async ({
+  page,
+}) => {
   const r = await asSender(page);
   const bad: string[] = [];
   const cases = [
@@ -336,7 +362,9 @@ const DRIVE: Record<string, (p: Page, w: number) => Promise<void>> = {
 
 for (const [id, go] of Object.entries(DRIVE)) {
   for (const w of MATCH_WIDTHS) {
-    test(`K413-UI-018 ${id} 幅 ${w}：帯・担当者の欄・取り消す確かめの値がモックと同じ（共通の道具 matchMock・役は HND_PAIRS）`, async ({ browser }) => {
+    test(`K413-UI-018 ${id} 幅 ${w}：帯・担当者の欄・取り消す確かめの値がモックと同じ（共通の道具 matchMock・役は HND_PAIRS）`, async ({
+      browser,
+    }) => {
       const { rows, bad } = await matchMock(browser, id, w, (p) => go(p, w), {
         base: "/dev/mock/f8",
         pairs: HND_PAIRS,

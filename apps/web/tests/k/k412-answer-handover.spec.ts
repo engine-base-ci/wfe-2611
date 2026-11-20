@@ -93,7 +93,9 @@ const sub = (p: Page) => p.locator("header.k-page-head .k-page-sub");
 const card = (p: Page, text: string) => p.locator("#k-main .k-hnd-mcard").filter({ hasText: text });
 const band = (p: Page, title: string) => bandsOf(p).locator(".k-band").filter({ hasText: title });
 
-test("K412-UI-001 承認待ちの渡された行（幅 1440）：— ・渡された・番号のリンク・題名・要約・誰から・返事の期限・断る／受ける", async ({ page }) => {
+test("K412-UI-001 承認待ちの渡された行（幅 1440）：— ・渡された・番号のリンク・題名・要約・誰から・返事の期限・断る／受ける", async ({
+  page,
+}) => {
   await asRecipient(page);
   await openQueue(page, 1440);
   const r = passRow(page);
@@ -101,7 +103,10 @@ test("K412-UI-001 承認待ちの渡された行（幅 1440）：— ・渡さ�
   const td = r.locator("td");
   await expect(td.nth(0)).toHaveText("—");
   await expect(td.nth(1)).toHaveText("渡された");
-  await expect(r.getByRole("link", { name: "EG-119" })).toHaveAttribute("href", /\/tickets\/0193c5a0-0000-7000-8000-00000000c063$/);
+  await expect(r.getByRole("link", { name: "EG-119" })).toHaveAttribute(
+    "href",
+    /\/tickets\/0193c5a0-0000-7000-8000-00000000c063$/,
+  );
   await expect(r).toContainText(SUB);
   await expect(td.nth(5)).toContainText("高本");
   await expect(td.nth(7)).toHaveText("11/23 18:00");
@@ -109,7 +114,9 @@ test("K412-UI-001 承認待ちの渡された行（幅 1440）：— ・渡さ�
   await expect(r.getByRole("button", { name: "受ける" })).toHaveAttribute("data-variant", "primary");
 });
 
-test("K412-UI-002 行で受ける：小窓なしで { answer: accept } と冪等の鍵を 1 回。読み直して行が消え、数が 1 減る", async ({ page }) => {
+test("K412-UI-002 行で受ける：小窓なしで { answer: accept } と冪等の鍵を 1 回。読み直して行が消え、数が 1 減る", async ({
+  page,
+}) => {
   const { h } = await asRecipient(page);
   await openQueue(page, 1440);
   await expect(sub(page)).toHaveText("あなたが決めるもの 4 件");
@@ -137,7 +144,9 @@ test("K412-UI-003 断る小窓：題・対象・断る理由（必須・空）�
   await expect(d.getByRole("button", { name: "断る" })).toBeVisible();
 });
 
-test("K412-UI-004 断る（正常）：{ answer: decline, decline_reason } を 1 回・小窓が閉じ・行が消える", async ({ page }) => {
+test("K412-UI-004 断る（正常）：{ answer: decline, decline_reason } を 1 回・小窓が閉じ・行が消える", async ({
+  page,
+}) => {
   const { h } = await asRecipient(page);
   await openQueue(page, 1440);
   await passRow(page).getByRole("button", { name: "断る" }).click();
@@ -159,7 +168,9 @@ test("K412-UI-005 断る理由が空：送らず、欄の下に「理由を書�
   expect(h.answers).toEqual([]);
 });
 
-test("K412-UI-006 もう取り消された（別のタブで先に決めた・口 409）：読み直して行が消え、知らせに正本 E-HND-041 の文", async ({ page }) => {
+test("K412-UI-006 もう取り消された（別のタブで先に決めた・口 409）：読み直して行が消え、知らせに正本 E-HND-005 の文", async ({
+  page,
+}) => {
   const r = await asRecipient(page);
   r.h.on.answer = () => {
     r.api.on.queue = () => ({ status: 200, body: { data: QUEUE(), meta: { limit: 20, counts: { total: 3 } } } });
@@ -196,7 +207,9 @@ test("K412-UI-008 行の二度押し：答えを止めた間に 2 回押して�
   expect(h.answers.length).toBe(1);
 });
 
-test("K412-UI-009 行で送れない（口 500）：行の中の alert に E-PAGE-007 の 1 文目・押し直すと同じ冪等の鍵", async ({ page }) => {
+test("K412-UI-009 行で送れない（口 500）：行の中の alert に E-PAGE-007 の 1 文目・押し直すと同じ冪等の鍵", async ({
+  page,
+}) => {
   const r = await asRecipient(page);
   const answer = r.h.on.answer;
   let n = 0;
@@ -209,7 +222,9 @@ test("K412-UI-009 行で送れない（口 500）：行の中の alert に E-PAG
   expect(r.h.answers[1]!.key).toBe(r.h.answers[0]!.key);
 });
 
-test("K412-UI-010 断る小窓で送れない（口 500）：小窓の上の alert に E-PAGE-007 の 1 文目・理由は残る", async ({ page }) => {
+test("K412-UI-010 断る小窓で送れない（口 500）：小窓の上の alert に E-PAGE-007 の 1 文目・理由は残る", async ({
+  page,
+}) => {
   const { h } = await asRecipient(page);
   h.on.answer = () => ({ status: 500, body: { error: "internal", code: "INTERNAL" } });
   await openQueue(page, 1440);
@@ -220,7 +235,9 @@ test("K412-UI-010 断る小窓で送れない（口 500）：小窓の上の ale
   await expect(declineBox(page)).toHaveValue(WHY);
 });
 
-test("K412-UI-011 スマホのカード（幅 375）：表は見えず、行の数だけカードが期限の順。渡された・AI の成果物の字とボタン・札は横に送る・横溢れ 0", async ({ page }) => {
+test("K412-UI-011 スマホのカード（幅 375）：表は見えず、行の数だけカードが期限の順。渡された・AI の成果物の字とボタン・札は横に送る・横溢れ 0", async ({
+  page,
+}) => {
   await asRecipient(page, { queue: [handoverRow(), AI_ROW, ...QUEUE()] });
   await openQueue(page, 375);
   await expect(page.locator("#k-main section.k-ap-card")).toBeHidden();
@@ -242,7 +259,9 @@ test("K412-UI-011 スマホのカード（幅 375）：表は見えず、行の�
   expect(await overflowX(page)).toBe(0);
 });
 
-test("K412-UI-012 カードで受ける・断る（幅 375）：受けるで口に 1 回・カードが消える。断るで断る小窓", async ({ page }) => {
+test("K412-UI-012 カードで受ける・断る（幅 375）：受けるで口に 1 回・カードが消える。断るで断る小窓", async ({
+  page,
+}) => {
   const { h } = await asRecipient(page, { queue: [handoverRow(), ROW2, ...QUEUE()] });
   await openQueue(page, 375);
   await card(page, TITLE).getByRole("button", { name: "受ける" }).click();
@@ -253,7 +272,9 @@ test("K412-UI-012 カードで受ける・断る（幅 375）：受けるで口�
   await expect(declineDialog(page)).toBeVisible();
 });
 
-test("K412-UI-013 カードの AI の成果物（幅 375）：承認する → 確かめの小窓・差し戻す → 差し戻しの小窓（表の行と同じ）", async ({ page }) => {
+test("K412-UI-013 カードの AI の成果物（幅 375）：承認する → 確かめの小窓・差し戻す → 差し戻しの小窓（表の行と同じ）", async ({
+  page,
+}) => {
   await asRecipient(page, { queue: [handoverRow(), AI_ROW, ...QUEUE()] });
   await openQueue(page, 375);
   await card(page, "セイコー様へ 11月分の請求書を送る").getByRole("button", { name: "承認する" }).click();
@@ -265,7 +286,9 @@ test("K412-UI-013 カードの AI の成果物（幅 375）：承認する → �
   await expect(page.getByRole("dialog")).toContainText("差し戻す");
 });
 
-test("K412-UI-014 詳細の頼まれています帯：題・要約・理由・お願い・断る／受ける。担当者は高本 聖斗で ▾ なし・「→ あなた（返事待ち）」", async ({ page }) => {
+test("K412-UI-014 詳細の頼まれています帯：題・要約・理由・お願い・断る／受ける。担当者は高本 聖斗で ▾ なし・「→ あなた（返事待ち）」", async ({
+  page,
+}) => {
   await asRecipient(page);
   await openDetail(page);
   const b = band(page, "高本さんから、引き継いでほしいと頼まれています");
@@ -280,7 +303,9 @@ test("K412-UI-014 詳細の頼まれています帯：題・要約・理由・�
   await expect(page.locator(".k-hnd-assignee-btn")).toHaveCount(0);
 });
 
-test("K412-UI-015 帯で受ける：口に 1 回。読み直して「担当者になりました」の帯・担当者は佐藤 花子で ▾。小さな知らせは出ない", async ({ page }) => {
+test("K412-UI-015 帯で受ける：口に 1 回。読み直して「担当者になりました」の帯・担当者は佐藤 花子で ▾。小さな知らせは出ない", async ({
+  page,
+}) => {
   const r = await asRecipient(page);
   const answer = r.h.on.answer;
   r.h.on.answer = (req) => {
@@ -292,7 +317,11 @@ test("K412-UI-015 帯で受ける：口に 1 回。読み直して「担当者�
   const b = band(page, "担当者になりました");
   await expect(b).toBeVisible();
   await expect(b).toContainText("高本さんから引き継ぎ ・ 11/20 10:12");
-  await expect(b).toContainText("子チケット 2 件も一緒に移りました ・ グループは営業のまま");
+  // グループの名前は読む口の答えの ticket_scope.name（K-405）から出す
+  await expect(b).toContainText(
+    `子チケット 2 件も一緒に移りました ・ グループは${r.h.list[0]!.ticket_scope.name}のまま`,
+  );
+  expect(r.h.list[0]!.ticket_scope.name).toBe("営業");
   expect(r.h.answers.length).toBe(1);
   expect(r.h.answers[0]!.body).toMatchObject({ decision: "accept" });
   await expect(page.getByRole("button", { name: "担当者 佐藤 花子（担当者を変える）" })).toBeVisible();
@@ -308,7 +337,9 @@ test("K412-UI-016 1 回だけ：担当者になりました の帯を見た後�
   await expect(band(page, "担当者になりました")).toHaveCount(0);
 });
 
-test("K412-UI-017 帯で断る：断る小窓 → { answer: decline } 1 回・帯が消え・担当者の欄に返事待ちが無い", async ({ page }) => {
+test("K412-UI-017 帯で断る：断る小窓 → { answer: decline } 1 回・帯が消え・担当者の欄に返事待ちが無い", async ({
+  page,
+}) => {
   const { h } = await asRecipient(page);
   await openDetail(page);
   await band(page, "頼まれています").getByRole("button", { name: "断る" }).click();
@@ -322,7 +353,9 @@ test("K412-UI-017 帯で断る：断る小窓 → { answer: decline } 1 回・�
   await expect(assigneeOf(page)).not.toContainText("返事待ち");
 });
 
-test("K412-UI-018 渡した人の「引き継ぎました」：題・要約・担当者は佐藤 花子で ▾ なし。開き直すと出ない", async ({ page }) => {
+test("K412-UI-018 渡した人の「引き継ぎました」：題・要約・担当者は佐藤 花子で ▾ なし。開き直すと出ない", async ({
+  page,
+}) => {
   await mockHandovers(page, { role: "owner", assignee: SATO, list: [hview({ state: "accepted", decided_at: AT })] });
   await openDetail(page);
   const b = band(page, "佐藤さんが引き継ぎました");
@@ -346,7 +379,9 @@ test("K412-UI-019 取り消された渡しを開く：題・要約・行・ボ�
   await expect(band(page, "この渡しは取り消されました")).toHaveCount(0);
 });
 
-test("K412-UI-020 返事の期限が過ぎた渡し（渡された人）：帯は頼まれていますのまま・受ける／断るが押せる", async ({ page }) => {
+test("K412-UI-020 返事の期限が過ぎた渡し（渡された人）：帯は頼まれていますのまま・受ける／断るが押せる", async ({
+  page,
+}) => {
   await asRecipient(page, { list: [incoming({ overdue: true, reply_due: "2026-11-19T09:00:00.000Z" })] });
   await openDetail(page);
   const b = band(page, "高本さんから、引き継いでほしいと頼まれています");
@@ -355,7 +390,9 @@ test("K412-UI-020 返事の期限が過ぎた渡し（渡された人）：帯�
   await expect(bandsOf(page)).not.toContainText("返事がまだありません");
 });
 
-test("K412-UI-021 ほかの人（鈴木）：待っている渡しのチケットで、頼まれています・渡し中の帯が出ない", async ({ page }) => {
+test("K412-UI-021 ほかの人（鈴木）：待っている渡しのチケットで、頼まれています・渡し中の帯が出ない", async ({
+  page,
+}) => {
   await mockHandovers(page, {
     me: SUZUKI,
     role: "member",
@@ -377,7 +414,9 @@ test("K412-UI-022 AI に任せた後（帯・口 409）：帯の区画の中の�
   await expect(band(page, "頼まれています")).toBeVisible();
 });
 
-test("K412-UI-023 幅 375・768・1024・1440：渡された行のある承認待ちと頼まれています帯の詳細で、頁の横溢れ 0", async ({ page }) => {
+test("K412-UI-023 幅 375・768・1024・1440：渡された行のある承認待ちと頼まれています帯の詳細で、頁の横溢れ 0", async ({
+  page,
+}) => {
   await asRecipient(page, { queue: [handoverRow(), ROW2, AI_ROW, ...QUEUE()] });
   const bad: string[] = [];
   for (const w of [375, 768, 1024, 1440]) {
@@ -431,7 +470,9 @@ const DRIVE: Record<string, (p: Page, w: number) => Promise<void>> = {
 
 for (const [id, go] of Object.entries(DRIVE)) {
   for (const w of MATCH_WIDTHS) {
-    test(`K412-UI-024 ${id} 幅 ${w}：渡された行・カード・帯・断る小窓の値がモックと同じ（共通の道具 matchMock・役は HND_PAIRS）`, async ({ browser }) => {
+    test(`K412-UI-024 ${id} 幅 ${w}：渡された行・カード・帯・断る小窓の値がモックと同じ（共通の道具 matchMock・役は HND_PAIRS）`, async ({
+      browser,
+    }) => {
       const { rows, bad } = await matchMock(browser, id, w, (p) => go(p, w), {
         base: "/dev/mock/f8",
         pairs: HND_PAIRS,

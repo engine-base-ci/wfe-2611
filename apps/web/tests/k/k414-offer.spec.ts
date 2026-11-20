@@ -1,9 +1,10 @@
 // K-414「画面：引き継ぎを申し出る・申し出に答える」の画面の試験（実 Chrome・実装より先に積む・段 9 の切る段）。
 //   正の絵：モック /dev/mock/f8/<状態>（f8-offer-entry・f8-offer・f8-offer-answer・f8-offer-band。本番と同じ部品 features/F8/handover/views.tsx）。
 //   口は網の手前で差し替える。土台は段 9 の画面の葉の共通の道具 handover-mock.ts（K-400 が運ぶ・前からの approve-complete.harness.ts の上に渡しの口を足す）。
-//   申し出だけの口（申し出る・答える・取り消す）の答えはこの試験の中で差し替える（h.on.*）。口の形は K-401 の契約（答える体は { decision, decline_reason }）・
-//   K-405 の読む口（渡しの並び・承認待ちの行の primary_action give）・K-406（取り消す）に合わせた。申し出の口そのものは K-408 の口の試験が本物の DB で持つ。
-//   エラーの文は文言の正本 07_qa/test-specs/errors.json から番号で引く（K-401 の共通の番号。K-408 が申し出だけの番号を足したら合わせる）。
+//   申し出だけの口（申し出る・答える・取り消す）の答えはこの試験の中で差し替える（h.on.*）。口の形は K-401 の契約（渡す・答えるの答えは
+//   TicketHandoverCreated の 16 の鍵＝道具の created()・答える体は { decision, decline_reason }）・K-405 の読む口（TicketHandover[]・承認待ちの行の
+//   primary_action give）・K-406（取り消すの答えは 201 { id, state, decided_at }）に合わせた。申し出の口そのものは K-408 の口の試験が本物の DB で持つ。
+//   エラーの文は文言の正本 07_qa/test-specs/errors.json から番号で引く（K-401 の共通の番号。K-408 は申し出だけの番号を足さない）。
 //   申し出た人の帯（待っている・受けてもらえた・断られた）の字は代表に聞くこと（K-414.md の Q1）の勧めのとおり。答えで変われば切る段で直す。
 //   本人の Bridge（127.0.0.1:38617）には届かせない（土台が 404 にする）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
@@ -19,6 +20,7 @@ import {
   SUZUKI,
   TITLE,
   YAMAGUCHI,
+  created,
   errReply,
   handoverRow,
   hview,
@@ -37,7 +39,7 @@ const ERRORS = (
   }
 ).errors;
 const msg = (id: string): string => ERRORS.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
-/** 口が断ったときの番号（K-401 の共通の番号。K-408 が申し出だけの番号を足したら、まとめ役がここを合わせる） */
+/** 口が断ったときの番号（K-401 の共通の番号。申し出だけの番号は無い・K-408） */
 const E = {
   noPerm: "E-HND-002", // このチケットでは、この操作はできません（申し出られない人・D-148.12・D-148.18）
   aiRunning: "E-HND-003", // AI の実行（承認）が終わってから渡してください（D-148.6）
@@ -45,6 +47,7 @@ const E = {
   decided: "E-HND-005", // この渡しはもう決まっています
   reasonEmpty: "E-HND-007", // 理由を書いてください
   offline: "E-PAGE-008",
+  down: "E-PAGE-003", // Kaname の調子が悪い（口の 503）
 } as const;
 /** 画面の字（モック f8-offer-* の字・決定 D-148.12・D-148.21・D-148.30・代表に聞くこと Q1 の勧め） */
 const T = {
@@ -78,7 +81,7 @@ const offer = (o: Partial<HView> = {}): HView =>
     reason: T.reason,
     ask: null,
     reply_due: null,
-    switch: { children: 0, scope: false },
+    switch: { children: 0, group: false },
     created_at: OFFERED_AT,
     can: NO,
     ...o,
@@ -92,9 +95,8 @@ const offerRow = () =>
     from_name: "鈴木",
     due_on: "2026-11-27", // 申し出に返事の期限は無いので、並びの鍵はチケットの期限（K-405）
     reply_due: null,
-    switch_summary: null,
-    reason: T.reason,
     note: T.reason,
+    carry_children: 0,
     primary_action: "give",
     secondary_action: "decline",
     created_at: OFFERED_AT,
@@ -128,7 +130,7 @@ function onOffer(h: HMock, setAssignee: (id: string | null) => void): Bodies {
     seen.creates.push(req.postDataJSON() as Record<string, unknown>);
     const v = offerAtOfferer();
     h.list = [v];
-    return ok(v, 201);
+    return ok(created(v), 201);
   };
   h.on.answer = (req: Request) => {
     const b = req.postDataJSON() as Record<string, unknown>;
@@ -141,12 +143,12 @@ function onOffer(h: HMock, setAssignee: (id: string | null) => void): Bodies {
     });
     h.list = [v];
     if (accepted) setAssignee(SUZUKI);
-    return ok(v);
+    return ok(created(v));
   };
   h.on.withdraw = () => {
     const v = offer({ state: "withdrawn", decided_at: AT });
     h.list = [v];
-    return ok(v);
+    return ok({ id: v.id, state: v.state, decided_at: v.decided_at }, 201);
   };
   return seen;
 }
@@ -279,7 +281,7 @@ test("K414-UI-007 失敗：口が 409 E-HND-004（いま別の渡しの返事を
   page,
 }) => {
   const { h } = await mockHandovers(page, AS_OFFERER);
-  h.on.pass = () => errReply(409, E.waiting, { name: "佐藤" });
+  h.on.pass = () => errReply(409, E.waiting, { 名前: "佐藤" });
   await openDetail(page);
   await entryBtn(page).click();
   await reasonBox(page).fill(T.reason);
@@ -557,6 +559,20 @@ test("K414-UI-025 申し出た人：断られた → 帯「高本さんに断ら
   await openDetail(page);
   await expect(bands(page)).toHaveCount(0);
   await expect(entryBtn(page)).toHaveCount(1);
+});
+
+test("K414-UI-029 手順 S3（取り消す口を呼ぶ）の失敗：取り消す口が 503 E-PAGE-003 → 帯の中の role=alert に errors.json の文・申し出の帯はそのまま・入口は出ない", async ({
+  page,
+}) => {
+  const { h, setAssignee } = await mockHandovers(page, { ...AS_OFFERER, list: [offerAtOfferer()] });
+  onOffer(h, setAssignee);
+  h.on.withdraw = () => ({ status: 503, body: { error: "unavailable", code: E.down, message: E.down } });
+  await openDetail(page);
+  await bandOf(page, T.offering).getByRole("button", { name: "取り消す", exact: true }).click();
+  await expect(page.locator(".k-detail-bands").getByRole("alert")).toContainText(msg(E.down));
+  await expect(bandOf(page, T.offering)).toHaveCount(1);
+  await expect(entryBtn(page)).toHaveCount(0);
+  expect(h.withdraws).toEqual([HND]);
 });
 
 // ---------------------------------------------------------------- 幅・入口

@@ -99,12 +99,24 @@ export const MOCKS: readonly MockEntry[] = [
     leaf: "K-411",
   },
   { id: "f8-waiting-sender", screen: "tickets", label: "渡した人：渡し中の帯", ticket: "K-413", leaf: "K-413" },
-  { id: "f8-reminded", screen: "tickets", label: "渡した人：催促した（1 日 1 回まで）", ticket: "K-413", leaf: "K-413" },
+  {
+    id: "f8-reminded",
+    screen: "tickets",
+    label: "渡した人：催促した（1 日 1 回まで）",
+    ticket: "K-413",
+    leaf: "K-413",
+  },
   { id: "f8-withdraw", screen: "tickets", label: "渡した人：取り消す確かめ", ticket: "K-413", leaf: "K-413" },
   { id: "f8-overdue", screen: "tickets", label: "渡した人：返事の期限が過ぎた", ticket: "K-413", leaf: "K-413" },
   { id: "f8-declined-sender", screen: "tickets", label: "渡した人：断られた", ticket: "K-413", leaf: "K-413" },
   { id: "f8-taken-sender", screen: "tickets", label: "渡した人：受けてもらえた", ticket: "K-412", leaf: "K-412" },
-  { id: "f8-queue", screen: "approvals", label: "渡された人：承認待ちに「渡された」の行", ticket: "K-412", leaf: "K-412" },
+  {
+    id: "f8-queue",
+    screen: "approvals",
+    label: "渡された人：承認待ちに「渡された」の行",
+    ticket: "K-412",
+    leaf: "K-412",
+  },
   {
     id: "f8-waiting-recipient",
     screen: "tickets",
@@ -112,7 +124,13 @@ export const MOCKS: readonly MockEntry[] = [
     ticket: "K-412",
     leaf: "K-412",
   },
-  { id: "f8-decline", screen: "approvals", label: "渡された人：断る小窓（理由が必須）", ticket: "K-412", leaf: "K-412" },
+  {
+    id: "f8-decline",
+    screen: "approvals",
+    label: "渡された人：断る小窓（理由が必須）",
+    ticket: "K-412",
+    leaf: "K-412",
+  },
   {
     id: "f8-accepted",
     screen: "tickets",
@@ -120,7 +138,13 @@ export const MOCKS: readonly MockEntry[] = [
     ticket: "K-412",
     leaf: "K-412",
   },
-  { id: "f8-gone", screen: "tickets", label: "渡された人：もう取り消された渡しを開いた", ticket: "K-412", leaf: "K-412" },
+  {
+    id: "f8-gone",
+    screen: "tickets",
+    label: "渡された人：もう取り消された渡しを開いた",
+    ticket: "K-412",
+    leaf: "K-412",
+  },
   {
     id: "f8-offer-entry",
     screen: "tickets",
@@ -159,9 +183,27 @@ export const MOCKS: readonly MockEntry[] = [
     ticket: "K-415",
     leaf: "K-415",
   },
-  { id: "f8-distributed", screen: "tickets", label: "配られた人：すぐ担当者（合意なし）", ticket: "K-415", leaf: "K-415" },
-  { id: "f8-group-waiting", screen: "tickets", label: "配った人：グループに配り中の帯", ticket: "K-415", leaf: "K-415" },
-  { id: "f8-group", screen: "approvals", label: "グループの人：担当を決める・自分が持つ", ticket: "K-415", leaf: "K-415" },
+  {
+    id: "f8-distributed",
+    screen: "tickets",
+    label: "配られた人：すぐ担当者（合意なし）",
+    ticket: "K-415",
+    leaf: "K-415",
+  },
+  {
+    id: "f8-group-waiting",
+    screen: "tickets",
+    label: "配った人：グループに配り中の帯",
+    ticket: "K-415",
+    leaf: "K-415",
+  },
+  {
+    id: "f8-group",
+    screen: "approvals",
+    label: "グループの人：担当を決める・自分が持つ",
+    ticket: "K-415",
+    leaf: "K-415",
+  },
   // 共通
   { id: "f8-noperm", screen: "tickets", label: "閲覧のみの人：▾ も申し出も出ない", ticket: "K-411", leaf: "K-411" },
   { id: "f8-failed", screen: "tickets", label: "渡しの様子を読めない", ticket: "K-411", leaf: "K-411" },
@@ -176,7 +218,13 @@ export const MOCKS: readonly MockEntry[] = [
     leaf: "K-420",
   },
   { id: "inv-link", screen: "members", label: "招くの小窓：招待のリンクを作った", ticket: "K-420", leaf: "K-420" },
-  { id: "inv-stepup", screen: "members", label: "管理者として招く前の本人確認の取り直し", ticket: "K-420", leaf: "K-420" },
+  {
+    id: "inv-stepup",
+    screen: "members",
+    label: "管理者として招く前の本人確認の取り直し",
+    ticket: "K-420",
+    leaf: "K-420",
+  },
   { id: "inv-sent", screen: "members", label: "招いた：招待中の行", ticket: "K-420", leaf: "K-420" },
 ];
 
@@ -227,10 +275,8 @@ const MEMBERS: PickMember[] = [
     unavailable: "選べません（招待中）",
   },
 ];
-const CARRY: CarryItem[] = [
-  { label: "子チケット 2 件も渡す（ほかの人の 1 件はそのまま）", checked: true },
-  { label: "グループを「営業」から「受託開発」に移す", checked: false },
-];
+// 相手の佐藤 花子は営業（チケットのグループ）にいるので、グループを移す選び方は出さない（D-148.11・受けた帯の「グループは営業のまま」と合う）
+const CARRY: CarryItem[] = [{ label: "子チケット 2 件も渡す（ほかの人の 1 件はそのまま）", checked: true }];
 const VALUES = {
   reason: "先方と面識があるので、佐藤さんから返したほうが早い",
   ask: "今日中に一次返信だけお願いします",
@@ -625,6 +671,7 @@ const SALES: MemberRow[] = [
     name: "佐藤 花子",
     email: "sato@engine-base.example",
     role: "マネージャー",
+    note: "受託開発も兼ねる",
     state: "分身 動いている",
     stateTone: "ok",
   },
@@ -664,6 +711,15 @@ const DEV: MemberRow[] = [
     note: "兼ねている",
     state: "分身 動いている",
     stateTone: "ok",
+  },
+  {
+    id: "p7",
+    name: "田中 美咲",
+    email: "tanaka@engine-base.example",
+    role: "メンバー",
+    note: "兼ねている",
+    state: "PC 3 日つながっていない",
+    stateTone: "warn",
   },
   {
     id: "p6",

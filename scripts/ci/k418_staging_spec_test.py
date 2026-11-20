@@ -4,6 +4,7 @@
 staging にはつながない（試験の本体が流れるのは、main から手で起こす staging-e2e.yml の回だけ）。チケットの CI（G65）で流れる"""
 from __future__ import annotations
 
+import json
 import pathlib
 import re
 import subprocess
@@ -118,6 +119,32 @@ class HandoverStagingShape(unittest.TestCase):
         self.assertTrue(G65.is_file(), "G65 の置き場（g65.d/K-418.txt）に命令が在る")
         lines = [ln.strip() for ln in read(G65).splitlines() if ln.strip()]
         self.assertEqual(lines, ["python3 scripts/ci/k418_staging_spec_test.py"], "1 行 1 命令・この形の試験だけ")
+
+    def test_K418_FM_010_generated_ok_bound(self) -> None:
+        # 渡す口・答える口の生成の試験の ok を、K-401 の断片で種類の葉の行に結んだ（まとめ役の決め・C.11 案 (b)）
+        frag = json.loads(read(ROOT / "07_qa" / "test-plan" / "ears-elsewhere.d" / "K-401.json"))["ops"]
+        want = {
+            "createTicketHandover": {
+                "test_post_tickets_id_handovers_ok_4": ("apps/api/test/features/F8/handover-pass.test.ts", "K402-API-001"),
+                "test_post_tickets_id_handovers_shape": ("apps/api/test/features/F8/handover-pass.test.ts", "K402-API-001"),
+                "test_post_tickets_id_handovers_ok_3": ("apps/api/test/features/F8/handover-offer.test.ts", "K408-API-001"),
+                "test_post_tickets_id_handovers_ok": ("apps/api/test/features/F8/distribute-person.test.ts", "K409-API-001"),
+            },
+            "answerTicketHandover": {
+                "test_patch_ticket_handovers_id_ok": ("apps/api/test/features/F8/handover-answer-pass.test.ts", "K403-API-001"),
+                "test_patch_ticket_handovers_id_shape": ("apps/api/test/features/F8/handover-answer-pass.test.ts", "K403-API-001"),
+            },
+        }
+        for op, names in want.items():
+            covers = frag[op]["covers"]
+            for name, (file, mark) in names.items():
+                self.assertEqual(covers.get(name), {"file": file, "mark": mark}, f"{op}.covers.{name}")
+                self.assertIn(mark, read(ROOT / file), f"{file} に {mark} の試験が在る")
+        gen = ROOT / "apps" / "api" / "test" / "generated"
+        for path, op in [("post_tickets_id_handovers.test.ts", "createTicketHandover"), ("patch_ticket_handovers_id.test.ts", "answerTicketHandover")]:
+            text = read(gen / path)
+            todo = [n for n in want[op] if f'it.todo("{n}")' in text]
+            self.assertEqual(todo, [], f"{path} に ok の it.todo が残っている（作り手で作り直す）")
 
     def test_K418_FM_009_totp_matches_rfc6238(self) -> None:
         # RFC 6238 の付録 B の見本（鍵 "12345678901234567890"・SHA-1・59 秒 → 287082）を、道具の totpOf と同じ式で照らす

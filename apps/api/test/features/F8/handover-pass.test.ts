@@ -106,7 +106,8 @@ describe("K-402 引き継いでもらう（createTicketHandover・kind pass）",
     const m = await h.notes(w.mgr.id, "handover.managers");
     expect(m.length).toBe(1);
     expect((m[0]!["payload"] as Record<string, unknown>)["to_name"]).toBe("佐藤 花子");
-    for (const p of [w.boss, w.sato, w.viewer, w.jdMgr]) expect((await h.notes(p.id, "handover.managers")).length).toBe(0);
+    for (const p of [w.boss, w.sato, w.viewer, w.jdMgr])
+      expect((await h.notes(p.id, "handover.managers")).length).toBe(0);
     expect(h.mails.filter((x) => x.to === w.mgr.email).length).toBe(0);
     const t2 = await h.ticket(w);
     expect((await h.create(w.boss, t2.id, h.passBody(w.sato))).status).toBe(201);
@@ -137,7 +138,9 @@ describe("K-402 引き継いでもらう（createTicketHandover・kind pass）",
     const w = await h.world();
     const t = await h.ticket(w);
     const seen = async () =>
-      Number((await h.asMember<{ n: string }>(w.jdMember, "select count(*) as n from tickets where id = $1", [t.id]))[0]!.n);
+      Number(
+        (await h.asMember<{ n: string }>(w.jdMember, "select count(*) as n from tickets where id = $1", [t.id]))[0]!.n,
+      );
     expect(await seen()).toBe(0);
     expect((await h.create(w.boss, t.id, h.passBody(w.jdMember))).status).toBe(201);
     expect(await seen()).toBe(1);
@@ -234,11 +237,16 @@ describe("K-402 引き継いでもらう（createTicketHandover・kind pass）",
     });
     expect((await h.handoversOf(t.id)).length).toBe(0);
     expect(await h.handoverNotes(w.co.tenantId)).toBe(0);
-    expect(await h.num("select count(*) as n from audit_events where action = 'handover.pass' and payload->>'ticket_id' = $1", [t.id])).toBe(0);
+    expect(
+      await h.num(
+        "select count(*) as n from audit_events where action = 'handover.pass' and payload->>'ticket_id' = $1",
+        [t.id],
+      ),
+    ).toBe(0);
     expect(h.mails.length).toBe(before);
   });
 
-  it("K402-API-012 手順 S2 の後片付け（送った印）の失敗：201・メールは届く・ログに渡しの id と「印を書けなかった」", async () => {
+  it("K402-API-012 手順 S3 失敗（送った印を書けない＝S2 の後片付けの失敗）：201・メールは届く・ログに渡しの id と「印を書けなかった」", async () => {
     await h.ready();
     const w = await h.world();
     const t = await h.ticket(w);
@@ -276,7 +284,11 @@ describe("K-402 引き継いでもらう（createTicketHandover・kind pass）",
     await h.ready();
     const w = await h.world();
     const t = await h.ticket(w);
-    const r = await h.create(w.boss, t.id, h.passBody(w.sato, { reason: "先方\u0007と\n面識\tあり", ask: "今日\u0001中に" }));
+    const r = await h.create(
+      w.boss,
+      t.id,
+      h.passBody(w.sato, { reason: "先方\u0007と\n面識\tあり", ask: "今日\u0001中に" }),
+    );
     expect(r.status, await r.clone().text()).toBe(201);
     const row = (await h.handoversOf(t.id))[0]!;
     expect(row["reason"]).toBe("先方と\n面識\tあり");
@@ -286,5 +298,62 @@ describe("K-402 引き継いでもらう（createTicketHandover・kind pass）",
     const r2 = await h.create(w.boss, t2.id, h.passBody(w.sato, { reason: long }));
     expect(r2.status, (await r2.clone().text()).slice(0, 300)).toBe(201);
     expect(String((await h.handoversOf(t2.id))[0]!["reason"]).length).toBe(100_000);
+  });
+
+  it("K402-API-015 別の人にする（replaces）：前の渡しは取り消され、新しい渡しが待っている。前の相手に取り消しの受け箱の行（メールなし）", async () => {
+    await h.ready();
+    const w = await h.world();
+    const t = await h.ticket(w);
+    const old = await h.waiting(w, { ticketId: t.id, to: w.suzuki });
+    const before = h.mails.length;
+    const r = await h.create(w.boss, t.id, h.passBody(w.sato, { replaces: old }));
+    expect(r.status, await r.clone().text()).toBe(201);
+    const d = (await h.json(r)).data!;
+    expect(d["state"]).toBe("waiting");
+    expect(d["to"]).toEqual({ id: w.sato.id, name: "佐藤 花子" });
+    const prev = (await h.handover(old))!;
+    expect(prev["state"]).toBe("withdrawn");
+    expect(prev["decided_at"]).not.toBeNull();
+    const rows = await h.handoversOf(t.id);
+    expect(rows.filter((x) => x["state"] === "waiting").map((x) => x["id"])).toEqual([d["id"]]);
+    expect((await h.notes(w.suzuki.id, "handover.withdrawn")).length).toBe(1);
+    expect(h.mails.filter((m) => m.to === w.suzuki.email).length).toBe(0);
+    expect((await h.notes(w.sato.id, "handover.requested")).length).toBe(1);
+    expect(h.mails.length - before).toBe(1);
+    const audits = (
+      await h.f.admin.query("select payload from audit_events where action = 'handover.withdraw' and target_id = $1", [
+        old,
+      ])
+    ).rows;
+    expect(audits.length).toBe(1);
+    expect((audits[0]!["payload"] as Record<string, unknown>)["replaced_by"]).toBe(d["id"]);
+  });
+
+  it("K402-API-016 replaces が自分の待っている渡しでない：別の人が渡した物・でたらめは 403・E-HND-002、もう決まった物は 409・E-HND-005。何も変わらない", async () => {
+    await h.ready();
+    const w = await h.world();
+    const t = await h.ticket(w);
+    const others = await h.waiting(w, { ticketId: t.id, from: w.suzuki, to: w.mgr });
+    const before = h.mails.length;
+    const r1 = await h.create(w.boss, t.id, h.passBody(w.sato, { replaces: others }));
+    expect(r1.status).toBe(403);
+    expect((await h.json(r1)).code).toBe("E-HND-002");
+    const r2 = await h.create(w.boss, t.id, h.passBody(w.sato, { replaces: randomUUID() }));
+    expect(r2.status).toBe(403);
+    expect((await h.json(r2)).code).toBe("E-HND-002");
+    expect((await h.handover(others))!["state"]).toBe("waiting");
+    const t2 = await h.ticket(w);
+    const declined = await h.waiting(w, { ticketId: t2.id, to: w.suzuki, state: "declined" });
+    const r3 = await h.create(w.boss, t2.id, h.passBody(w.sato, { replaces: declined }));
+    expect(r3.status).toBe(409);
+    const j3 = await h.json(r3);
+    expect(j3.code).toBe("E-HND-005");
+    expect(JSON.stringify(j3)).toContain("declined");
+    expect((await h.handover(declined))!["state"]).toBe("declined");
+    expect((await h.handoversOf(t.id)).length).toBe(1);
+    expect((await h.handoversOf(t2.id)).length).toBe(1);
+    expect((await h.notes(w.sato.id, "handover.requested")).length).toBe(0);
+    expect((await h.notes(w.suzuki.id, "handover.withdrawn")).length).toBe(0);
+    expect(h.mails.length).toBe(before);
   });
 });

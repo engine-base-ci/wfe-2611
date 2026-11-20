@@ -55,16 +55,17 @@ const INTRO = "選んだ人に「引き継いでもらう」を頼みます。�
 const BLOCKED = "AI の実行（承認）が終わってから渡してください";
 const BLOCKED_INTRO = "AI が動いている・承認を待っているあいだは、担当者を変えられません";
 const CHILDREN = "子チケット 2 件も渡す（ほかの人の 1 件はそのまま）";
-const SCOPE = "グループを「営業」から「受託開発」に移す";
+/** グループを移す行（相手がチケットのグループに入っていないときだけ出る・D-148.11） */
+const SCOPE = /グループを「営業」から/;
 const NOTIFY = "上の層（マネージャー）にも知らせる";
 
-/** 佐藤を「チケットのグループに入っていない・主のグループ 受託開発」にした下見（モック f8-pass のグループの行の字に合わせる・
- *  モック f8-pick の佐藤の「営業 マネージャー」とは食い違う。相手を選ぶ小窓の試験は既定の preview() を使う） */
-const PV = (o: Partial<Preview> = {}): Preview => {
+/** 相手がチケットのグループ（営業）に入っていない下見（グループを移す行が出る形・D-148.11）。
+ *  モック f8-pass の相手の佐藤は営業にいるので、グループを移す行は出ない（既定の preview() の佐藤は in_group true・主のグループ 営業） */
+const OUTSIDE = (id: string, o: Partial<Preview> = {}): Preview => {
   const base = preview(o);
   return {
     ...base,
-    candidates: base.candidates.map((m) => (m.id === SATO ? { ...m, in_group: false, group: GROUP_JD } : m)),
+    candidates: base.candidates.map((m) => (m.id === id ? { ...m, in_group: false, group: GROUP_JD } : m)),
   };
 };
 const rulesWith = (children: "ask" | "always" | "never"): Preview["rules"] =>
@@ -73,7 +74,8 @@ const rulesWith = (children: "ask" | "always" | "never"): Preview["rules"] =>
 const ok = (data: unknown, status = 200) => ({ status, body: { data } });
 const pickDialog = (p: Page) => p.getByRole("dialog", { name: PICK });
 const passDialog = (p: Page) => p.getByRole("dialog", { name: PASS });
-const field = (p: Page, label: string) => passDialog(p).locator("label.k-field, div.k-field").filter({ hasText: label });
+const field = (p: Page, label: string) =>
+  passDialog(p).locator("label.k-field, div.k-field").filter({ hasText: label });
 const reasonBox = (p: Page) => field(p, "理由").first().locator("textarea");
 const dueBox = (p: Page) => field(p, "返事の期限").locator("input");
 const item = (p: Page, name: RegExp | string) => pickDialog(p).locator(".k-hnd-pick-item").filter({ hasText: name });
@@ -94,7 +96,9 @@ async function openPass(page: Page, who = "佐藤 花子", width = 1440) {
   await expect(passDialog(page)).toBeVisible();
 }
 
-test("K411-UI-001 担当者本人の詳細に ▾。開いた時点で下見は呼ばず、押すと 1 回だけ読んで「担当者を選ぶ」の小窓（対象・intro）", async ({ page }) => {
+test("K411-UI-001 担当者本人の詳細に ▾。開いた時点で下見は呼ばず、押すと 1 回だけ読んで「担当者を選ぶ」の小窓（対象・intro）", async ({
+  page,
+}) => {
   const { h } = await setup(page);
   await openDetail(page);
   const btn = page.getByRole("button", { name: BTN });
@@ -107,7 +111,9 @@ test("K411-UI-001 担当者本人の詳細に ▾。開いた時点で下見は�
   expect(h.previewReads).toBe(1);
 });
 
-test("K411-UI-002 人の並び：自分は（自分）✓で押せない・今週の件数・止まっている／招待中は「選べません」で押せない（押しても進まず書かない）", async ({ page }) => {
+test("K411-UI-002 人の並び：自分は（自分）✓で押せない・今週の件数・止まっている／招待中は「選べません」で押せない（押しても進まず書かない）", async ({
+  page,
+}) => {
   const { h } = await setup(page);
   await openPick(page);
   await expect(pickDialog(page).locator(".k-hnd-pick-item")).toHaveCount(5);
@@ -123,7 +129,9 @@ test("K411-UI-002 人の並び：自分は（自分）✓で押せない・今�
   expect(h.passes).toEqual([]);
 });
 
-test("K411-UI-003 探す（表記ゆらぎ）：suzuki・前後の空白と大文字・全角・漢字のどれでも鈴木 一郎の 1 行", async ({ page }) => {
+test("K411-UI-003 探す（表記ゆらぎ）：suzuki・前後の空白と大文字・全角・漢字のどれでも鈴木 一郎の 1 行", async ({
+  page,
+}) => {
   await setup(page);
   await openPick(page);
   const s = pickDialog(page).getByRole("searchbox", { name: "名前・メールで探す" });
@@ -144,8 +152,10 @@ test("K411-UI-004 合う人がいない：「山田」で行は 0、role=status 
   );
 });
 
-test("K411-UI-005 引き継いでもらうの小窓：相手・理由（必須）・お願い・返事の期限（既定）・一緒に切り替える物・上の層・注・ボタン", async ({ page }) => {
-  await setup(page, { pv: PV() });
+test("K411-UI-005 引き継いでもらうの小窓：相手・理由（必須）・お願い・返事の期限（既定）・一緒に切り替える物・上の層・注・ボタン", async ({
+  page,
+}) => {
+  await setup(page);
   await openPass(page);
   await expect(pickDialog(page)).toHaveCount(0);
   await expect(field(page, "渡す相手")).toContainText("佐藤 花子");
@@ -156,25 +166,37 @@ test("K411-UI-005 引き継いでもらうの小窓：相手・理由（必須�
   await expect(dueBox(page)).toHaveValue("2026-11-23T18:00");
   await expect(passDialog(page).getByRole("checkbox", { name: CHILDREN })).toBeChecked();
   await expect(passDialog(page).getByRole("checkbox", { name: CHILDREN })).toBeEnabled();
-  await expect(passDialog(page).getByRole("checkbox", { name: SCOPE })).not.toBeChecked();
+  // 佐藤 花子は営業（チケットのグループ）にいるので、グループを移す行は無い（D-148.11・モック f8-pass と同じ）
+  await expect(passDialog(page).getByRole("checkbox", { name: SCOPE })).toHaveCount(0);
   await expect(passDialog(page).getByRole("checkbox", { name: NOTIFY })).not.toBeChecked();
-  await expect(passDialog(page)).toContainText("相手が受けるまで担当者はあなたのまま（渡し中）。断られたら理由つきで戻ってきます。");
+  await expect(passDialog(page)).toContainText(
+    "相手が受けるまで担当者はあなたのまま（渡し中）。断られたら理由つきで戻ってきます。",
+  );
   await expect(passDialog(page).getByRole("button", { name: "やめる" })).toBeVisible();
   await expect(passDialog(page).getByRole("button", { name: PASS })).toBeVisible();
 });
 
-test("K411-UI-006 一緒に切り替える物の決まり：always は外せない・never は行が無い・相手がグループに入っていればグループの行が無い", async ({ page }) => {
+test("K411-UI-006 一緒に切り替える物の決まり：always は外せない・never は行が無い・相手がグループに入っていればグループの行が無い", async ({
+  page,
+}) => {
   const r = await setup(page, { pv: preview({ rules: rulesWith("always") }) });
   await openPass(page, "鈴木 一郎");
   await expect(passDialog(page).getByRole("checkbox", { name: CHILDREN })).toBeChecked();
   await expect(passDialog(page).getByRole("checkbox", { name: CHILDREN })).toBeDisabled();
   await expect(passDialog(page).getByRole("checkbox", { name: /グループを/ })).toHaveCount(0);
+  r.h.on.preview = () => ok(OUTSIDE(SUZUKI));
+  await openPass(page, "鈴木 一郎");
+  await expect(
+    passDialog(page).getByRole("checkbox", { name: "グループを「営業」から「受託開発」に移す" }),
+  ).not.toBeChecked();
   r.h.on.preview = () => ok(preview({ rules: rulesWith("never") }));
   await openPass(page, "鈴木 一郎");
   await expect(passDialog(page).getByRole("checkbox", { name: /子チケット/ })).toHaveCount(0);
 });
 
-test("K411-UI-007 相手を変える：理由の字を残したまま相手を選ぶ小窓に戻り、鈴木を選ぶと相手が替わる", async ({ page }) => {
+test("K411-UI-007 相手を変える：理由の字を残したまま相手を選ぶ小窓に戻り、鈴木を選ぶと相手が替わる", async ({
+  page,
+}) => {
   await setup(page);
   await openPass(page);
   await reasonBox(page).fill("締めで手が空かない");
@@ -185,7 +207,9 @@ test("K411-UI-007 相手を変える：理由の字を残したまま相手を�
   await expect(reasonBox(page)).toHaveValue("締めで手が空かない");
 });
 
-test("K411-UI-008 渡す（正常）：中身と冪等の鍵を 1 回送り、小窓が閉じ、知らせ・渡し中の帯（ボタン 3 つ）・担当者の下の返事待ち", async ({ page }) => {
+test("K411-UI-008 渡す（正常）：中身と冪等の鍵を 1 回送り、小窓が閉じ、知らせ・渡し中の帯（ボタン 3 つ）・担当者の下の返事待ち", async ({
+  page,
+}) => {
   const { h } = await setup(page);
   await openPass(page);
   await reasonBox(page).fill(REASON);
@@ -207,7 +231,8 @@ test("K411-UI-008 渡す（正常）：中身と冪等の鍵を 1 回送り、�
   await expect(band).toBeVisible();
   await expect(band).toContainText("返事の期限 11/23（月）18:00 ・ 担当者は返事が来るまであなたのまま");
   await expect(band).toContainText(`理由：${REASON}`);
-  for (const b of ["催促する", "取り消す", "別の人にする"]) await expect(band.getByRole("button", { name: b })).toHaveCount(1);
+  for (const b of ["催促する", "取り消す", "別の人にする"])
+    await expect(band.getByRole("button", { name: b })).toHaveCount(1);
   await expect(assigneeOf(page)).toContainText("→ 佐藤 花子（返事待ち）");
 });
 
@@ -257,17 +282,23 @@ test("K411-UI-012 相手が選べなくなった（口 409）：相手の欄の�
   await expect(passDialog(page)).toBeVisible();
 });
 
-test("K411-UI-013 別の渡しの返事待ち（別のタブで先に渡した・口 409）：小窓の上の alert に訳（{名前} は鈴木）・理由は残る", async ({ page }) => {
+test("K411-UI-013 別の渡しの返事待ち（別のタブで先に渡した・口 409）：小窓の上の alert に訳（{名前} は鈴木）・理由は残る", async ({
+  page,
+}) => {
   const { h } = await setup(page);
   h.on.pass = () => errReply(409, CODE.waitingOther, { 名前: "鈴木" });
   await openPass(page);
   await reasonBox(page).fill(REASON);
   await passDialog(page).getByRole("button", { name: PASS }).click();
-  await expect(passDialog(page).getByRole("alert")).toHaveText("いま鈴木さんの返事を待っています。先にその渡しを取り消してください");
+  await expect(passDialog(page).getByRole("alert")).toHaveText(
+    "いま鈴木さんの返事を待っています。先にその渡しを取り消してください",
+  );
   await expect(reasonBox(page)).toHaveValue(REASON);
 });
 
-test("K411-UI-014 送れない（口 500）：alert に E-PAGE-007 の文・理由は残り、押し直すと同じ冪等の鍵で 2 回目を送る", async ({ page }) => {
+test("K411-UI-014 送れない（口 500）：alert に E-PAGE-007 の文・理由は残り、押し直すと同じ冪等の鍵で 2 回目を送る", async ({
+  page,
+}) => {
   const { h } = await setup(page);
   let n = 0;
   h.on.pass = (req) => {
@@ -286,7 +317,9 @@ test("K411-UI-014 送れない（口 500）：alert に E-PAGE-007 の文・理�
   expect(h.passes[1]!.key).toBe(h.passes[0]!.key);
 });
 
-test("K411-UI-015 二度押し：答えを止めた間に 2 回押しても口は 1 回・ボタンは busy。答えると閉じる", async ({ page }) => {
+test("K411-UI-015 二度押し：答えを止めた間に 2 回押しても口は 1 回・ボタンは busy。答えると閉じる", async ({
+  page,
+}) => {
   const { h } = await setup(page);
   await openPass(page);
   await reasonBox(page).fill(REASON);
@@ -301,7 +334,9 @@ test("K411-UI-015 二度押し：答えを止めた間に 2 回押しても口�
   expect(h.passes.length).toBe(1);
 });
 
-test("K411-UI-016 AI が動いている：▾ は押せ（aria-disabled なし）・名前の下に訳。押すと橙の訳・intro・人は全部押せない", async ({ page }) => {
+test("K411-UI-016 AI が動いている：▾ は押せ（aria-disabled なし）・名前の下に訳。押すと橙の訳・intro・人は全部押せない", async ({
+  page,
+}) => {
   await setup(page, {
     band: { stage: "doing", run: { phase: "execute", status: "running" } },
     pv: preview({ blocked: "ai_running" }),
@@ -319,8 +354,13 @@ test("K411-UI-016 AI が動いている：▾ は押せ（aria-disabled なし�
   for (let i = 0; i < n; i++) await expect(items.nth(i)).toHaveAttribute("aria-disabled", "true");
 });
 
-test("K411-UI-017 承認待ち：小窓の訳は同じ。開いた後に AI に任せて口が 409（E-HND-025）なら引き継いでもらうの小窓の上に橙の訳", async ({ page }) => {
-  const r = await setup(page, { band: { stage: "awaiting_approval", approval: pending() }, pv: preview({ blocked: "approval" }) });
+test("K411-UI-017 承認待ち：小窓の訳は同じ。開いた後に AI に任せて口が 409（E-HND-003）なら引き継いでもらうの小窓の上に橙の訳", async ({
+  page,
+}) => {
+  const r = await setup(page, {
+    band: { stage: "awaiting_approval", approval: pending() },
+    pv: preview({ blocked: "approval" }),
+  });
   await openPick(page);
   await expect(pickDialog(page).locator(".k-callout")).toHaveText(BLOCKED);
   await page.keyboard.press("Escape");
@@ -346,7 +386,9 @@ for (const [who, me, role] of [
   });
 }
 
-test("K411-UI-019 渡しの様子を読めない（読む口 500）：alert の帯・本文は見える・「もう一度読む」で読み直して消える", async ({ page }) => {
+test("K411-UI-019 渡しの様子を読めない（読む口 500）：alert の帯・本文は見える・「もう一度読む」で読み直して消える", async ({
+  page,
+}) => {
   const { h } = await setup(page);
   let fail = true;
   h.on.list = () => (fail ? { status: 500, body: { error: "internal", code: "INTERNAL" } } : ok([]));
@@ -362,7 +404,9 @@ test("K411-UI-019 渡しの様子を読めない（読む口 500）：alert の�
   expect(h.listReads).toBe(before + 1);
 });
 
-test("K411-UI-020 キーボード：▾ に焦点 → Enter で開き → Esc で閉じて焦点は ▾。引き継いでもらうの「やめる」で閉じ、口に 0 回", async ({ page }) => {
+test("K411-UI-020 キーボード：▾ に焦点 → Enter で開き → Esc で閉じて焦点は ▾。引き継いでもらうの「やめる」で閉じ、口に 0 回", async ({
+  page,
+}) => {
   const { h } = await setup(page);
   await openDetail(page);
   const btn = page.getByRole("button", { name: BTN });
@@ -378,7 +422,9 @@ test("K411-UI-020 キーボード：▾ に焦点 → Enter で開き → Esc �
   expect(h.passes).toEqual([]);
 });
 
-test("K411-UI-021 幅 375・768・1440：2 つの小窓を開いても横溢れ 0・小窓は画面の中（足のボタンも高さの中）", async ({ page }) => {
+test("K411-UI-021 幅 375・768・1440：2 つの小窓を開いても横溢れ 0・小窓は画面の中（足のボタンも高さの中）", async ({
+  page,
+}) => {
   await setup(page);
   const bad: string[] = [];
   for (const w of [375, 768, 1440]) {
@@ -431,7 +477,7 @@ const DRIVE: Record<string, { skip?: string[]; go: (p: Page, w: number) => Promi
   },
   "f8-pass": {
     go: async (p, w) => {
-      await setup(p, { pv: PV() });
+      await setup(p);
       await openPass(p, "佐藤 花子", w);
     },
   },
@@ -439,7 +485,7 @@ const DRIVE: Record<string, { skip?: string[]; go: (p: Page, w: number) => Promi
     // モックは 3 つの誤りを同時に描くが、本番は手元の確かめ（理由・期限）と口の断り（相手）が別の回に出る。字は UI-010〜012 が見る
     skip: ["dialog-err:当たった数"],
     go: async (p, w) => {
-      const pv = PV();
+      const pv = preview();
       await setup(p, {
         pv: { ...pv, candidates: pv.candidates.map((m) => (m.id === TANAKA ? { ...m, state: "active" as const } : m)) },
       });
@@ -451,7 +497,7 @@ const DRIVE: Record<string, { skip?: string[]; go: (p: Page, w: number) => Promi
   },
   "f8-pass-refused": {
     go: async (p, w) => {
-      const { h } = await setup(p, { pv: PV() });
+      const { h } = await setup(p);
       h.on.pass = () => errReply(409, CODE.waitingOther, { 名前: "鈴木" });
       await openPass(p, "佐藤 花子", w);
       await reasonBox(p).fill(REASON);
@@ -461,7 +507,10 @@ const DRIVE: Record<string, { skip?: string[]; go: (p: Page, w: number) => Promi
   },
   "f8-blocked": {
     go: async (p, w) => {
-      await setup(p, { band: { stage: "doing", run: { phase: "execute", status: "running" } }, pv: preview({ blocked: "ai_running" }) });
+      await setup(p, {
+        band: { stage: "doing", run: { phase: "execute", status: "running" } },
+        pv: preview({ blocked: "ai_running" }),
+      });
       await openPick(p, w);
     },
   },
@@ -483,7 +532,9 @@ const DRIVE: Record<string, { skip?: string[]; go: (p: Page, w: number) => Promi
 
 for (const [id, d] of Object.entries(DRIVE)) {
   for (const w of MATCH_WIDTHS) {
-    test(`K411-UI-022 ${id} 幅 ${w}：担当者の欄・帯・小窓の値がモックと同じ（共通の道具 matchMock・役は HND_PAIRS）`, async ({ browser }) => {
+    test(`K411-UI-022 ${id} 幅 ${w}：担当者の欄・帯・小窓の値がモックと同じ（共通の道具 matchMock・役は HND_PAIRS）`, async ({
+      browser,
+    }) => {
       const { rows, bad } = await matchMock(browser, id, w, (p) => d.go(p, w), {
         base: "/dev/mock/f8",
         pairs: HND_PAIRS,
@@ -496,7 +547,9 @@ for (const [id, d] of Object.entries(DRIVE)) {
   }
 }
 
-test("K411-UI-023 口の数と段：詳細を開くと読む口が 1 回だけ（帯と担当者で 2 回呼ばない）・詳細の答えを止めた間に出る・下見は 0 回", async ({ page }) => {
+test("K411-UI-023 口の数と段：詳細を開くと読む口が 1 回だけ（帯と担当者で 2 回呼ばない）・詳細の答えを止めた間に出る・下見は 0 回", async ({
+  page,
+}) => {
   const { h } = await setup(page);
   let seen = () => {};
   const listAsked = new Promise<void>((r) => (seen = r));

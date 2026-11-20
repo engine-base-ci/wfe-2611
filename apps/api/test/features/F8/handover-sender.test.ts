@@ -166,6 +166,35 @@ const scopeOf = async (name: string, prefix: string) =>
     )
   ).id;
 
+/**
+ * 受け箱（notifications）の書き込みを、その人・その種類の行だけ壊す（試験の中だけ・返す関数で外す）。
+ * insert を壊すと DB に書く手順（S1・S4）が、update を壊すと送れた／送れなかったの印（S3・app.handover_mail_mark）が失敗する。
+ * 壊すのはこの試験が作った人の行だけなので、ほかの試験には効かない（K407-API-009 と同じ壊し方）。
+ */
+async function breakNotes(memberId: string, when: "insert" | "update", kind: string): Promise<() => Promise<void>> {
+  const fn = `k406_break_${randomUUID().replace(/-/g, "").slice(0, 8)}`;
+  const r = when === "insert" ? "new" : "old";
+  await f.admin.query(
+    `create function app.${fn}() returns trigger language plpgsql as $$ begin
+       if ${r}.member_id = '${memberId}'::uuid and ${r}.event_kind_id = '${kind}' then raise exception 'K406 の試験で受け箱を壊した'; end if;
+       return new; end $$`,
+  );
+  await f.admin.query(`create trigger ${fn} before ${when} on notifications for each row execute function app.${fn}()`);
+  return async () => {
+    await f.admin.query(`drop trigger if exists ${fn} on notifications`);
+    await f.admin.query(`drop function if exists app.${fn}()`);
+  };
+}
+const causeOfAudits = async (ticketId: string) =>
+  (
+    await f.admin.query<{ c: string | null }>(
+      "select payload->>'cause' as c from audit_events where target_id = $1 and action = 'handover.withdraw' order by occurred_at",
+      [ticketId],
+    )
+  ).rows.map((x) => x.c);
+const completedAt = async (ticketId: string) =>
+  (await one<{ c: string | null }>("select completed_at::text as c from tickets where id = $1", [ticketId])).c;
+
 describe("K-406 取り消す（withdrawTicketHandover・本物の DB）", () => {
   it("K406-API-001 待っている渡し × 渡し中の帯の「取り消す」× 渡した人：201・渡しは withdrawn と決めた時刻・担当者は渡した人のまま・渡された人の受け箱に「取り消されました」が 1 行（メールは出さない・理由とお願いは入れない）・証跡 1", async () => {
     await ready();
@@ -292,7 +321,7 @@ describe("K-406 取り消す（withdrawTicketHandover・本物の DB）", () => 
     expect(await audits(t.id, "handover.withdraw")).toBe(1);
   });
 
-  it("K406-API-008 渡し中に渡した人が完了にする・消す（D-148.5）：待っている渡しは自動で withdrawn・渡された人の受け箱に「取り消されました」（理由は完了／消した）。決まった渡しは変えない", async () => {
+  it("K406-API-008 渡し中に渡した人が完了にする（D-148.5・引き金 S4）：待っている渡しは自動で withdrawn と決めた時刻。前に断られた渡しは変えない。担当者は渡した人のまま", async () => {
     await ready();
     const from = await human("高本 008");
     const to = await human("佐藤 008");
@@ -301,13 +330,11 @@ describe("K-406 取り消す（withdrawTicketHandover・本物の DB）", () => 
     const old = await handover(done, { from, to: await human("鈴木 008"), state: "declined" });
     await f.admin.query("update tickets set completed_at = now() where id = $1", [done.id]);
     expect((await row(h1)).state).toBe("withdrawn");
+    expect((await row(h1)).decided_at).not.toBeNull();
     expect((await row(old)).state).toBe("declined");
-    const gone = await ticket({ assignee: from });
-    const h2 = await handover(gone, { from, to });
-    await f.admin.query("update tickets set deleted_at = now() where id = $1", [gone.id]);
-    expect((await row(h2)).state).toBe("withdrawn");
-    const n = await notes(to.id, "handover.withdrawn");
-    expect(n.map((x) => x.payload["cause"])).toEqual(["completed", "deleted"]);
+    expect((await one<{ a: string }>("select assignee_member_id as a from tickets where id = $1", [done.id])).a).toBe(
+      from.id,
+    );
   });
 
   it("K406-API-009 守り（2 層目）× DB の関数を直に呼ぶ：渡された人の文脈で app.handover_withdraw を呼ぶと断る答え（403）で、渡しは待ったまま・受け箱は増えない", async () => {
@@ -322,6 +349,130 @@ describe("K-406 取り消す（withdrawTicketHandover・本物の DB）", () => 
         (await cl.query<{ v: Record<string, unknown> }>("select app.handover_withdraw($1) as v", [id])).rows[0]!.v,
     );
     expect(v).toMatchObject({ ok: false, status: 403 });
+    expect((await row(id)).state).toBe("waiting");
+    expect(await notes(to.id, "handover.withdrawn")).toHaveLength(0);
+  });
+});
+
+describe("K-406 完了・消すときの自動の取り消しと、失敗の道（本物の DB）", () => {
+  it("K406-API-019 渡し中にチケットを消す（D-148.5・引き金 S4）：待っている渡しは自動で withdrawn と決めた時刻。もう取り消された渡しは変えない", async () => {
+    await ready();
+    const from = await human("高本 019");
+    const to = await human("佐藤 019");
+    const gone = await ticket({ assignee: from });
+    const h = await handover(gone, { from, to });
+    const old = await handover(gone, { from, to: await human("鈴木 019"), state: "withdrawn" });
+    const oldAt = (await row(old)).decided_at;
+    await f.admin.query("update tickets set deleted_at = now() where id = $1", [gone.id]);
+    expect((await row(h)).state).toBe("withdrawn");
+    expect((await row(h)).decided_at).not.toBeNull();
+    expect(await row(old)).toMatchObject({ state: "withdrawn", decided_at: oldAt });
+  });
+
+  it("K406-API-020 自動の取り消しの知らせ（D-148.19）：完了・消したとき、人宛ては渡された人に、グループ宛てはそのグループで答える人（マネージャー）に受け箱「取り消されました」が 1 行（cause が completed／deleted・理由とお願いは入れない）。メールは出さない・渡した人には 0・証跡 handover.withdraw に cause", async () => {
+    await ready();
+    const from = await human("高本 020");
+    const to = await human("佐藤 020");
+    const before = mails.length;
+    const done = await ticket({ assignee: from });
+    await handover(done, { from, to });
+    await f.admin.query("update tickets set completed_at = now() where id = $1", [done.id]);
+    const gone = await ticket({ assignee: from });
+    await handover(gone, { from, to });
+    await f.admin.query("update tickets set deleted_at = now() where id = $1", [gone.id]);
+    const n = await notes(to.id, "handover.withdrawn");
+    expect(n.map((x) => x.payload["cause"])).toEqual(["completed", "deleted"]);
+    expect(n.map((x) => x.channel_id)).toEqual(["inapp", "inapp"]);
+    expect(n[0]!.payload).toMatchObject({ ticket_id: done.id, number: done.number, from_name: "高本 020" });
+    expect(JSON.stringify(n)).not.toContain(REASON);
+    expect(JSON.stringify(n)).not.toContain(ASK);
+    expect(await causeOfAudits(done.id)).toEqual(["completed"]);
+    expect(await causeOfAudits(gone.id)).toEqual(["deleted"]);
+    const jd = await scopeOf("受託開発 020", "JL");
+    const jdMgr = await human("受託開発のマネージャー 020", { scope: jd });
+    await f.admin.query(
+      "insert into scope_memberships (tenant_id, scope_id, member_id, role) values ($1, $2, $3, 'manager')",
+      [T.tenantId, jd, jdMgr.id],
+    );
+    const g = await ticket({ assignee: from });
+    await handover(g, { kind: "distribute", from, to: null, toScope: jd, replyDue: null });
+    await f.admin.query("update tickets set completed_at = now() where id = $1", [g.id]);
+    expect((await notes(jdMgr.id, "handover.withdrawn")).map((x) => x.payload["cause"])).toEqual(["completed"]);
+    expect(await notes(from.id, "handover.withdrawn")).toHaveLength(0);
+    expect(mails.length).toBe(before);
+  });
+
+  it("K406-API-021 手順 S1（DB に書く）の失敗：取り消す・催促するの途中で受け箱の行が書けないと 503・E-PAGE-003。取引ごと戻り、渡しは待ったまま・催促した時刻・受け箱・証跡・メールはどれも残らない", async () => {
+    await ready();
+    const from = await human("高本 021");
+    const to = await human("佐藤 021");
+    const t = await ticket({ assignee: from });
+    const id = await handover(t, { from, to });
+    const before = mails.length;
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fix = [
+      await breakNotes(to.id, "insert", "handover.withdrawn"),
+      await breakNotes(to.id, "insert", "handover.reminded"),
+    ];
+    try {
+      for (const call of [() => withdraw(from, id), () => remind(from, id)]) {
+        const r = await call();
+        expect(r.status, await r.clone().text()).toBe(503);
+        expect((await json(r))["code"]).toBe("E-PAGE-003");
+      }
+    } finally {
+      err.mockRestore();
+      for (const x of fix) await x();
+    }
+    expect(await row(id)).toMatchObject({ state: "waiting", decided_at: null, reminded_at: null });
+    expect(await notes(to.id, "handover.withdrawn")).toHaveLength(0);
+    expect(await notes(to.id, "handover.reminded")).toHaveLength(0);
+    expect(await audits(t.id, "handover.withdraw")).toBe(0);
+    expect(await audits(t.id, "handover.remind")).toBe(0);
+    expect(mails.length).toBe(before);
+  });
+
+  it("K406-API-022 手順 S2（メールを送る）の後片付け＝手順 S3（送れなかった印を書く）の失敗：送れず、印も書けない（やり直しても落ちる）とき 201・meta.mail failed のまま。催促した時刻と受け箱の行は残り、印は sent_at も failed_at も空。ログに宛先と理由の字を出さない", async () => {
+    await ready();
+    const from = await human("高本 022");
+    const to = await human("佐藤 022");
+    const id = await handover(await ticket({ assignee: from }), { from, to });
+    failMailTo.add(to.email);
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fix = await breakNotes(to.id, "update", "handover.reminded");
+    try {
+      const r = await remind(from, id);
+      expect(r.status, await r.clone().text()).toBe(201);
+      expect((await json(r)).meta).toMatchObject({ mail: "failed" });
+      const logged = err.mock.calls.map((c) => c.join(" ")).join("\n");
+      expect(err.mock.calls.length).toBeGreaterThan(0);
+      expect(logged).not.toContain(to.email);
+      expect(logged).not.toContain(REASON);
+    } finally {
+      failMailTo.delete(to.email);
+      err.mockRestore();
+      await fix();
+    }
+    expect((await row(id)).reminded_at).not.toBeNull();
+    expect(await notes(to.id, "handover.reminded")).toHaveLength(1);
+    expect(await sentMark(to.id, "handover.reminded")).toEqual({ sent: false, failed: false });
+  });
+
+  it("K406-API-023 手順 S4（引き金の自動の取り消し）の失敗：取り消しの知らせが書けないと、完了にする書き込みごと戻る（完了の時刻は空・渡しは待ったまま・受け箱 0）。渡しが宙に浮かない", async () => {
+    await ready();
+    const from = await human("高本 023");
+    const to = await human("佐藤 023");
+    const t = await ticket({ assignee: from });
+    const id = await handover(t, { from, to });
+    const fix = await breakNotes(to.id, "insert", "handover.withdrawn");
+    try {
+      await expect(f.admin.query("update tickets set completed_at = now() where id = $1", [t.id])).rejects.toThrow(
+        /K406 の試験で受け箱を壊した/,
+      );
+    } finally {
+      await fix();
+    }
+    expect(await completedAt(t.id)).toBeNull();
     expect((await row(id)).state).toBe("waiting");
     expect(await notes(to.id, "handover.withdrawn")).toHaveLength(0);
   });
@@ -413,7 +564,7 @@ describe("K-406 催促する（remindTicketHandover・本物の DB）", () => {
     expect(mails.length).toBe(before);
   });
 
-  it("K406-API-014 メールが送れない・宛てが無い × 催促する：201・meta.mail failed・受け箱の行は残り（送れなかった印）、催促した時刻も書く（1 日 1 回に数える）。ログに宛先と理由の字を出さない", async () => {
+  it("K406-API-014 手順 S2（メールを送る）の失敗：メールが送れない・宛てが無い × 催促する：201・meta.mail failed・受け箱の行は残り（送れなかった印）、催促した時刻も書く（1 日 1 回に数える）。ログに宛先と理由の字を出さない", async () => {
     await ready();
     const from = await human("高本 014");
     const to = await human("佐藤 014");

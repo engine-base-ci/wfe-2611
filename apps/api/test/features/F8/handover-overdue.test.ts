@@ -249,7 +249,7 @@ describe("K-407 返事の期限が過ぎたら、渡した人が開いたとき�
     expect(await overdueNotes(from.id)).toHaveLength(0);
   });
 
-  it("K407-API-008 メールが送れない × 開く：承認待ちは 200・受け箱の行は残る（送れなかった印）・知らせた時刻も入る。もう一度開いても送り直さない（1 回だけ）。ログに宛先と理由の字を出さない", async () => {
+  it("K407-API-008 手順 S2（メールを送る）の失敗：メールが送れない × 開く：承認待ちは 200・受け箱の行は残る（送れなかった印）・知らせた時刻も入る。もう一度開いても送り直さない（1 回だけ）。ログに宛先と理由の字を出さない", async () => {
     await ready();
     const from = await human("高本 008");
     const to = await human("佐藤 008");
@@ -272,7 +272,7 @@ describe("K-407 返事の期限が過ぎたら、渡した人が開いたとき�
     expect(mails.length).toBe(before);
   });
 
-  it("K407-API-009 片付けが例外（受け箱の行を入れられない）× 開く：承認待ちは 200 で読めた行と数を返す・渡しの知らせた時刻は空のまま・受け箱もメールも無い・飛ばしたことをログに 1 行（次に開いたときにまた片付ける）", async () => {
+  it("K407-API-009 手順 S1（DB に書く）の失敗：片付けが例外（受け箱の行を入れられない）× 開く：承認待ちは 200 で読めた行と数を返す・渡しの知らせた時刻は空のまま・受け箱もメールも無い・飛ばしたことをログに 1 行（次に開いたときにまた片付ける）", async () => {
     await ready();
     const from = await human("高本 009");
     const to = await human("佐藤 009");
@@ -314,5 +314,40 @@ describe("K-407 返事の期限が過ぎたら、渡した人が開いたとき�
     expect(await overdueNotes(from.id)).toHaveLength(1);
     expect(mails.length - before).toBe(1);
     expect(await num("select count(*) as n from notifications where member_id = $1", [to.id])).toBe(0);
+  });
+  it("K407-API-011 手順 S2（メールを送る）の後片付け＝手順 S3（送れなかった印を書く）の失敗：送れず、印も書けない（やり直しても落ちる）とき承認待ちは 200。知らせた時刻と受け箱の行は残り、印は sent_at も failed_at も空。もう一度開いても送り直さない・ログに宛先と理由の字を出さない", async () => {
+    await ready();
+    const from = await human("高本 011");
+    const to = await human("佐藤 011");
+    const id = await handover(await ticket({ assignee: from }), { from, to, due: -60 });
+    const fn = `k407_mark_${randomUUID().replace(/-/g, "").slice(0, 8)}`;
+    await f.admin.query(
+      `create function app.${fn}() returns trigger language plpgsql as $$ begin
+         if old.member_id = '${from.id}'::uuid and old.event_kind_id = 'handover.overdue' then raise exception 'K407 の試験で印を壊した'; end if;
+         return new; end $$`,
+    );
+    await f.admin.query(
+      `create trigger ${fn} before update on notifications for each row execute function app.${fn}()`,
+    );
+    failMailTo.add(from.email);
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await openOk(from);
+      const logged = err.mock.calls.map((c) => c.join(" ")).join("\n");
+      expect(err.mock.calls.length).toBeGreaterThan(0);
+      expect(logged).not.toContain(from.email);
+      expect(logged).not.toContain(REASON);
+    } finally {
+      failMailTo.delete(from.email);
+      err.mockRestore();
+      await f.admin.query(`drop trigger if exists ${fn} on notifications`);
+      await f.admin.query(`drop function if exists app.${fn}()`);
+    }
+    expect(await notifiedAt(id)).not.toBeNull();
+    expect(await overdueNotes(from.id)).toEqual([expect.objectContaining({ sent: false, failed: false })]);
+    const before = mails.length;
+    await openOk(from);
+    expect(mails.length).toBe(before);
+    expect(await overdueNotes(from.id)).toHaveLength(1);
   });
 });

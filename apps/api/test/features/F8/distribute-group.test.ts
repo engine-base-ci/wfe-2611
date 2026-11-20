@@ -12,7 +12,8 @@ import { AI_RUNNING_TEXT, EV, WAITING_TEXT, msg, setupDistribute } from "./distr
 
 const h = setupDistribute("K410");
 const P = () => h.people;
-const toGroup = (scope: string, o: { reason?: unknown } = {}) => h.createBody({ kind: "distribute", to_scope_id: scope, ...o });
+const toGroup = (scope: string, o: { reason?: unknown } = {}) =>
+  h.createBody({ kind: "distribute", to_scope_id: scope, ...o });
 const of = (ticketId: string) => (rows: Record<string, unknown>[]) =>
   rows.filter((n) => (n["payload"] as Record<string, unknown>)["ticket_id"] === ticketId);
 
@@ -31,7 +32,9 @@ async function failOn(table: string, when: "insert" | "update", cond: string, fn
   await h.f.admin.query(
     `create function app.${name}() returns trigger language plpgsql as $$ begin if ${cond} then raise exception 'K410 試験の失敗'; end if; return new; end $$`,
   );
-  await h.f.admin.query(`create trigger ${name} before ${when} on ${table} for each row execute function app.${name}()`);
+  await h.f.admin.query(
+    `create trigger ${name} before ${when} on ${table} for each row execute function app.${name}()`,
+  );
   try {
     await fn();
   } finally {
@@ -48,7 +51,13 @@ describe("K-410 グループに配る", () => {
     expect(r.status, await r.clone().text()).toBe(201);
     const rows = await h.handoversOf(t.id);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ kind: "distribute", state: "waiting", to_scope_id: h.JD, to_member_id: null, from_member_id: P().mgr.id });
+    expect(rows[0]).toMatchObject({
+      kind: "distribute",
+      state: "waiting",
+      to_scope_id: h.JD,
+      to_member_id: null,
+      from_member_id: P().mgr.id,
+    });
     expect(rows[0]!["decided_at"]).toBeNull();
     expect(await h.assigneeOf(t.id)).toBe(P().mgr.id);
     expect(await h.audits(t.id, "handover.group_distributed")).toBe(1);
@@ -180,9 +189,14 @@ describe("K-410 グループに配る", () => {
     const orig = console.error;
     console.error = (...a: unknown[]) => logs.push(a.map(String).join(" "));
     try {
-      await failOn("notifications", "update", `new.payload->>'ticket_id' = '${t.id}' and new.failed_at is not null`, async () => {
-        expect((await h.distribute(P().mgr, t.id, toGroup(h.JD))).status).toBe(201);
-      });
+      await failOn(
+        "notifications",
+        "update",
+        `new.payload->>'ticket_id' = '${t.id}' and new.failed_at is not null`,
+        async () => {
+          expect((await h.distribute(P().mgr, t.id, toGroup(h.JD))).status).toBe(201);
+        },
+      );
       const lines = logs.filter((l) => l.includes("[handover]"));
       expect(lines.length).toBeGreaterThanOrEqual(2);
       expect(lines.join("\n")).not.toContain(P().jdMgr.email);
@@ -191,11 +205,35 @@ describe("K-410 グループに配る", () => {
       h.failMailTo.delete(P().jdMgr.email);
     }
   });
+
+  it("K410-API-027 担当者でグループを管理する人（佐藤）が自分のチケットの下見を開く（K-401 の handover_kinds の p_to_scope の枝・下見の groups）：200・kinds は pass のまま・groups に会社のグループ（消していない）が名前の順で全部・1 件の鍵は id・name・code", async () => {
+    await h.ready();
+    h.limits["previewTicketHandover"] = 10_000;
+    const t = await h.ticket({ assignee: P().mgr });
+    const r = await h.req("GET", `/tickets/${t.id}/handover-preview`, { headers: h.auth(P().mgr) });
+    expect(r.status, await r.clone().text()).toBe(200);
+    const d = (await h.json(r)).data as Record<string, unknown>;
+    expect(d["kinds"]).toEqual(["pass"]);
+    const want = (
+      await h.f.admin.query<{ id: string; name: string; code: string }>(
+        "select id, name, ticket_prefix as code from scopes where tenant_id = $1 and deleted_at is null order by name",
+        [h.T.tenantId],
+      )
+    ).rows;
+    expect(want.map((g) => g.id)).toContain(h.JD);
+    const groups = d["groups"] as Record<string, unknown>[];
+    expect(groups.map((g) => Object.keys(g).sort())).toEqual(want.map(() => ["code", "id", "name"]));
+    expect(groups).toEqual(want.map((g) => ({ id: g.id, name: g.name, code: g.code })));
+    expect(groups.map((g) => g["id"])).not.toContain(h.O.rootScope);
+  });
 });
 
 describe("K-410 グループに来たものを引き取る（自分が持つ＝答える口・人を決める＝claimTicketHandover）", () => {
   const take = (p: Person, id: string, key?: string) =>
-    h.req("PATCH", `/ticket_handovers/${id}`, { body: h.answerBody(true), headers: { ...h.auth(p), ...(key ? { "idempotency-key": key } : {}) } });
+    h.req("PATCH", `/ticket_handovers/${id}`, {
+      body: h.answerBody(true),
+      headers: { ...h.auth(p), ...(key ? { "idempotency-key": key } : {}) },
+    });
   const failedOf = (member: string, kind: string, ticketId: string) =>
     h.num(
       "select count(*) as n from notifications where member_id = $1 and event_kind_id = $2 and failed_at is not null and payload->>'ticket_id' = $3",
@@ -245,12 +283,10 @@ describe("K-410 グループに来たものを引き取る（自分が持つ＝�
     const { id } = await grouped();
     const mk = async (key: string, o: { viewer?: boolean; stopped?: boolean }) => {
       const p = await h.f.person(h.T.tenantId, h.JD, { name: key, ticketAbility: o.viewer ? "view" : "edit" });
-      await h.f.admin.query("insert into tenant_memberships (tenant_id, member_id, role, status) values ($1, $2, $3, $4)", [
-        h.T.tenantId,
-        p.id,
-        o.viewer ? "viewer" : "member",
-        o.stopped ? "suspended" : "active",
-      ]);
+      await h.f.admin.query(
+        "insert into tenant_memberships (tenant_id, member_id, role, status) values ($1, $2, $3, $4)",
+        [h.T.tenantId, p.id, o.viewer ? "viewer" : "member", o.stopped ? "suspended" : "active"],
+      );
       if (o.stopped) await h.f.admin.query("update members set suspended_at = now() where id = $1", [p.id]);
       return p;
     };
@@ -335,7 +371,9 @@ describe("K-410 グループに来たものを引き取る（自分が持つ＝�
     await h.ready();
     const { id } = await grouped();
     expect((await h.claim(P().outsider, id, { member_id: P().jdMember.id })).status).toBe(404);
-    expect((await h.req("POST", `/ticket_handovers/${id}/claim`, { body: { member_id: P().jdMember.id } })).status).toBe(401);
+    expect(
+      (await h.req("POST", `/ticket_handovers/${id}/claim`, { body: { member_id: P().jdMember.id } })).status,
+    ).toBe(401);
     expect((await h.handover(id))!["state"]).toBe("waiting");
   });
 

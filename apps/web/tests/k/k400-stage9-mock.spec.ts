@@ -45,7 +45,14 @@ const LEAVES: Record<string, readonly string[]> = {
   "K-412": ["f8-taken-sender", "f8-queue", "f8-waiting-recipient", "f8-decline", "f8-accepted", "f8-gone"],
   "K-413": ["f8-waiting-sender", "f8-reminded", "f8-withdraw", "f8-overdue", "f8-declined-sender"],
   "K-414": ["f8-offer-entry", "f8-offer", "f8-offer-answer", "f8-offer-band"],
-  "K-415": ["f8-pick-manager", "f8-distribute", "f8-distribute-group", "f8-distributed", "f8-group-waiting", "f8-group"],
+  "K-415": [
+    "f8-pick-manager",
+    "f8-distribute",
+    "f8-distribute-group",
+    "f8-distributed",
+    "f8-group-waiting",
+    "f8-group",
+  ],
   "K-420": ["inv-members", "inv-dialog", "inv-error", "inv-link", "inv-stepup", "inv-sent"],
 };
 const ALL = Object.values(LEAVES).flat();
@@ -67,9 +74,9 @@ const NAVY = "rgb(34, 52, 92)";
 function mockEntries(): { id: string; screen: string; ticket: string }[] {
   const src = readFileSync(MOCKS_SRC, "utf8");
   const arr = /export const MOCKS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(src)?.[1] ?? "";
-  return [...arr.matchAll(/\{\s*id: "([^"]+)",\s*screen: "([^"]+)",\s*label:\s*"[^"]*",\s*ticket: "([^"]+)"[^{}]*\}/g)].map(
-    (m) => ({ id: m[1]!, screen: m[2]!, ticket: m[3]! }),
-  );
+  return [
+    ...arr.matchAll(/\{\s*id: "([^"]+)",\s*screen: "([^"]+)",\s*label:\s*"[^"]*",\s*ticket: "([^"]+)"[^{}]*\}/g),
+  ].map((m) => ({ id: m[1]!, screen: m[2]!, ticket: m[3]! }));
 }
 
 async function guard(page: Page) {
@@ -122,7 +129,11 @@ test("K400-MK-003 写しを撮る台本（mock-shots.mjs）は f8 の mocks.tsx 
 });
 
 test("K400-MK-004 部品は見た目だけ：F8 と F10 の views.tsx と探す欄の型は口を呼ばない（fetch・lib/api・useRouter・lib/auth）・生の色や大きさを書かない（style=・#色・px）", () => {
-  for (const f of [join(F8, "views.tsx"), join(WEB, "features/F10/invite/views.tsx"), join(WEB, "components/k/search-field.tsx")]) {
+  for (const f of [
+    join(F8, "views.tsx"),
+    join(WEB, "features/F10/invite/views.tsx"),
+    join(WEB, "components/k/search-field.tsx"),
+  ]) {
     const src = readFileSync(f, "utf8");
     expect(src, f).not.toMatch(/\bfetch\(|lib\/api|useRouter|from "@\/lib\/auth/);
     expect(src, f).not.toMatch(/style=\{|#[0-9a-fA-F]{3,6}\b|\d+px/);
@@ -163,7 +174,10 @@ test("K400-MK-006 部品は値と動きを受ける任意の口を持つ（後�
     for (const pr of props) if (!new RegExp(`\\b${pr}\\?:`).test(body + iface)) bad.push(`${part}.${pr}`);
   }
   expect(bad, bad.join("\n")).toEqual([]);
-  expect(/export function matchesQuery[\s\S]{0,400}normalize\("NFKC"\)/.test(src), "探す字を NFKC でそろえていない").toBe(true);
+  expect(
+    /export function matchesQuery[\s\S]{0,400}normalize\("NFKC"\)/.test(src),
+    "探す字を NFKC でそろえていない",
+  ).toBe(true);
   expect(src).not.toContain("onOpenChange={() => undefined}");
   expect(src).not.toContain("onConfirm={() => undefined}");
   const blocked = /mode === "blocked" \? \{[^}]*aria-disabled/.test(src);
@@ -179,7 +193,8 @@ test("K400-SL-005 渡し中の帯のボタン：SenderActions は「催促する
 
 test("K400-SL-001 差し込み口の先：detail-slots.tsx・use-handovers.ts と区画のファイル 10 個が在り、detail-slots.tsx は 10 個を全部読む。区画は口を呼ばず、HANDOVER_READS は false", () => {
   const slots = readFileSync(join(F8, "detail-slots.tsx"), "utf8");
-  for (const name of ["AssigneeSlot", "HandoverBandSlot", "QueueRowSlot"]) expect(slots, name).toContain(`function ${name}`);
+  for (const name of ["AssigneeSlot", "HandoverBandSlot", "QueueRowSlot"])
+    expect(slots, name).toContain(`function ${name}`);
   const missing: string[] = [];
   for (const s of SECTIONS) {
     const f = join(F8, `${s}.tsx`);
@@ -195,12 +210,16 @@ test("K400-SL-001 差し込み口の先：detail-slots.tsx・use-handovers.ts �
   const reads = readFileSync(join(F8, "use-handovers.ts"), "utf8");
   expect(reads).toMatch(/export const HANDOVER_READS\s*=\s*false/);
   expect(reads).toMatch(/export function bandKindOf/);
+  // 帯の種類の名前はこの葉が決める（申し出の分け方も・K-414 は使うだけ）
+  for (const kind of ["offered", "offering", "offer-accepted", "offer-declined", "taken"])
+    expect(reads, `bandKindOf の種類 ${kind}`).toContain(`"${kind}"`);
 });
 
-test("K400-SL-004 下絵の頭の横並びの決まりを消した：handover.css に .k-hnd-head と .k-detail-meta-side の字が無い", () => {
+test("K400-SL-004 下絵の頭の横並びの決まりと、当たらなくなった blocked の ▾ の決まりを消した：handover.css に .k-hnd-head・.k-detail-meta-side・.k-hnd-assignee-btn[aria-disabled の字が無い", () => {
   const css = readFileSync(join(F8, "handover.css"), "utf8");
   expect(css).not.toContain(".k-hnd-head");
   expect(css).not.toContain("k-detail-meta-side");
+  expect(css).not.toContain(".k-hnd-assignee-btn[aria-disabled");
 });
 
 test("K400-DS-001 正本の値の検査（design_gate --part --scales --usage）に FAIL が無い", () => {
@@ -247,27 +266,30 @@ test("K400-DS-003 探す欄の部品 search-focus：正本（2px solid {colors.p
   expect(row?.reason.trim().length ?? 0).toBeGreaterThan(0);
 });
 
-/** 決定ログの §147 の「### 決めたこと」の表の行（ID の欄が D-147.n） */
-function decisionRows(): Map<string, string[]> {
+/** 決定ログの §148 の「### 決めたこと」の表の行（ID の欄が D-148.n）を表の順に */
+function decisionRows(): { rows: Map<string, string[]>; order: string[] } {
   const t = readFileSync(DECISIONS, "utf8");
-  const start = t.search(/^## 147\./m);
-  expect(start, "§147 が無い").toBeGreaterThanOrEqual(0);
+  const start = t.search(/^## 148\./m);
+  expect(start, "§148 が無い").toBeGreaterThanOrEqual(0);
   const next = t.slice(start + 1).search(/^## \d+\./m);
   const body = next < 0 ? t.slice(start) : t.slice(start, start + 1 + next);
   const out = new Map<string, string[]>();
+  const order: string[] = [];
   for (const ln of body.split("\n")) {
-    const m = /^\|\s*(D-147\.\d+)\s*\|/.exec(ln);
-    if (m) out.set(m[1]!, [...(out.get(m[1]!) ?? []), ln]);
+    const m = /^\|\s*(D-148\.\d+)\s*\|/.exec(ln);
+    if (!m) continue;
+    out.set(m[1]!, [...(out.get(m[1]!) ?? []), ln]);
+    order.push(m[1]!);
   }
-  return out;
+  return { rows: out, order };
 }
 
-test("K400-DC-001 決定ログの §147 の表に D-148.1〜38 がちょうど 1 回ずつ（38 行）在り、どの行も「高本さん」・2026-11-20・答えの番号を持つ（番号は行ごとに決めた物）", () => {
-  const rows = decisionRows();
-  const want = Array.from({ length: 38 }, (_, i) => `D-147.${100 + i}`);
+test("K400-DC-001 決定ログの §148 の表に D-148.1〜38 が順にちょうど 1 回ずつ（38 行・n 行目が D-148.n）在り、どの行も「高本さん」・2026-11-20・答えの番号を持つ（番号は行ごとに決めた物）", () => {
+  const { rows, order } = decisionRows();
+  const want = Array.from({ length: 38 }, (_, i) => `D-148.${1 + i}`);
   const bad: string[] = [];
   const ans = (n: number) =>
-    [100, 101, 102, 105].includes(n) ? "56812da22008" : n === 104 ? "eaa451436670" : n >= 121 ? "fabd031f9b37" : "f5cd1647389f";
+    [1, 2, 3, 6].includes(n) ? "56812da22008" : n === 5 ? "eaa451436670" : n >= 22 ? "fabd031f9b37" : "f5cd1647389f";
   for (const id of want) {
     const ls = rows.get(id) ?? [];
     if (ls.length !== 1) {
@@ -280,7 +302,8 @@ test("K400-DC-001 決定ログの §147 の表に D-148.1〜38 がちょうど 1
     if (!ln.includes(`answer=${ans(n)}`)) bad.push(`${id}：answer=${ans(n)} が無い`);
   }
   expect(bad, bad.join("\n")).toEqual([]);
-  expect([...rows.keys()].filter((k) => Number(k.split(".")[1]) >= 100 && Number(k.split(".")[1]) <= 139).length).toBe(38);
+  // trace_gate は表の何行目かで番号を数える：表の順がちょうど D-148.1〜38 で、ほかの行が無い
+  expect(order, "§148 の表の並び（n 行目が D-148.n）").toEqual(want);
 });
 
 test("K400-DC-002 答えの記録（G60）：decider-answers.jsonl に 4 つの番号の行（日付 2026-11-20）が在り、decision_source_gate が 0 で終わる", () => {
@@ -307,13 +330,17 @@ test("K400-DC-002 答えの記録（G60）：decider-answers.jsonl に 4 つの�
 
 test("K400-DC-003 決定の検査（trace_gate：T3 文が在る・T6 reflect_in・T8 文の被覆）が 0 で終わる", () => {
   const out = runPy(["scripts/ci/trace_gate.py"]);
-  expect(out).not.toMatch(/\bT3\b[^\n]*D-147\.1\d\d|\bT8\b[^\n]*D-147\.1\d\d/);
+  expect(out).not.toMatch(/\bT3\b[^\n]*D-148\.\d+|\bT8\b[^\n]*D-148\.\d+/);
 });
 
 test("K400-DC-004 この葉の頭の decisions: に D-148.1〜38 が全部在る（文の被覆 T8 の導出物）", () => {
   const head = /^---\n([\s\S]*?)\n---/.exec(readFileSync(SELF, "utf8"))?.[1] ?? "";
-  const dec = /^decisions:\s*\[(.*)\]$/m.exec(head)?.[1]?.split(",").map((s) => s.trim()) ?? [];
-  const missing = Array.from({ length: 38 }, (_, i) => `D-147.${100 + i}`).filter((d) => !dec.includes(d));
+  const dec =
+    /^decisions:\s*\[(.*)\]$/m
+      .exec(head)?.[1]
+      ?.split(",")
+      .map((s) => s.trim()) ?? [];
+  const missing = Array.from({ length: 38 }, (_, i) => `D-148.${1 + i}`).filter((d) => !dec.includes(d));
   expect(missing).toEqual([]);
 });
 
@@ -409,8 +436,12 @@ test("K400-UI-006 探す欄の焦点：f8-pick で入力に焦点を入れると
   expect(await field.locator("input").evaluate((e) => getComputedStyle(e).outlineWidth)).toBe("0px");
 });
 
-test("K400-UI-007 探す欄の字（幅 375）：f8-pick の探す欄の入力の字は 16px（iPhone が拡大しない・D-144.7）", async ({ page }) => {
+test("K400-UI-007 探す欄の字（幅 375）：f8-pick の探す欄の入力の字は 16px（iPhone が拡大しない・D-144.7）", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "f8-pick", 375);
-  expect(await page.locator(".k-dialog .k-search-field input").evaluate((e) => getComputedStyle(e).fontSize)).toBe("16px");
+  expect(await page.locator(".k-dialog .k-search-field input").evaluate((e) => getComputedStyle(e).fontSize)).toBe(
+    "16px",
+  );
 });

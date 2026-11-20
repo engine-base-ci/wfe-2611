@@ -4,9 +4,12 @@
 //   口の形は口の葉の md（2026-11-20 の切る段で同時に書いた 11_tickets/K-401・K-402・K-403・K-405・K-406・K-407）に合わせた。形が変わったらここだけを直す：
 //     GET   /api/v1/tickets/:id/handover-preview → { data: Preview }（K-401 の HandoverPreview・鍵 10）
 //     POST  /api/v1/tickets/:id/handovers        ← PassBody（頭 idempotency-key）→ 201 { data: Created }（K-401 の成功の答え・鍵 16・from/to は {id,name}）
-//     PATCH /api/v1/ticket_handovers/:id         ← { decision: "accept" } | { decision: "decline", decline_reason } → 200 { data: Created }（K-403）
+//     PATCH /api/v1/ticket_handovers/:id         ← { decision: "accept" } | { decision: "decline", decline_reason } → 200 { data: Created }（K-403・K-408・K-409。
+//                                                   グループに配られた渡しの「自分が持つ」も { decision: "accept" }・K-410）
 //     GET   /api/v1/tickets/:id/handovers        → { data: HView[], meta: { limit: 50 } }（K-405 の TicketHandover・新しい順・今の渡しが先頭）
-//     POST  /api/v1/ticket_handovers/:id/withdraw・/remind ← {} → 200（K-406）
+//     POST  /api/v1/ticket_handovers/:id/withdraw ← {} → 201 { data: { id, state, decided_at } }（K-406）
+//     POST  /api/v1/ticket_handovers/:id/remind   ← {} → 201 { data: { id, reminded_at }, meta: { mail: "sent" | "failed" } }（K-406）
+//     POST  /api/v1/ticket_handovers/:id/claim    ← { member_id }（人を決める）→ 200 { data: { id, state, ticket_id, assignee_member_id } }（K-410）
 //     失敗は KanameError の形 { error, code, message, detail: { 名前, 訳, 状態 … } }（文の {名前} {訳} は detail から入れる）
 //     期限切れは読む口の答えの overdue（K-405・K-407）。画面は手元の時計で決めない
 //   名前と日付はモック（apps/web/app/(dev)/dev/mock/f8/mocks.tsx）と同じにする（matchMock で字を比べるため）。
@@ -63,7 +66,7 @@ export interface Who {
   member_id: string;
   display_name: string;
 }
-/** 渡しの 1 件（K-405 の listTicketHandovers の 1 件 TicketHandover・鍵 16 ＋ 仮の scope） */
+/** 渡しの 1 件（K-405 の listTicketHandovers の 1 件 TicketHandover・鍵 17：16 の鍵 ＋ ticket_scope） */
 export interface HView {
   id: string;
   kind: "pass" | "offer" | "distribute" | "escalate";
@@ -83,10 +86,15 @@ export interface HView {
   created_at: string;
   /** 見ている人ができること（口が決める・画面は形だけ見る） */
   can: { answer: boolean; withdraw: boolean; remind: boolean; reassign: boolean };
-  /** 仮（K-405 の 16 の鍵に無い）：チケットのグループの名前（受けた後の帯「グループは営業のまま」）。どこから読むかはまとめ役が決める */
-  scope: { name: string };
+  /** チケットの今のグループ（受けた後の帯「グループは営業のまま」・K-405 が足す鍵） */
+  ticket_scope: { id: string; name: string; code: string };
 }
 const who = (id: string): Who => ({ member_id: id, display_name: NAME[id] ?? id });
+/** モックのグループ（mocks.tsx の GROUPS と同じ名前・札） */
+const EG = { id: "0193c5a0-0000-7000-8000-00000000e601", name: "営業", code: "EG" };
+const JD = { id: "0193c5a0-0000-7000-8000-00000000e602", name: "受託開発", code: "JD" };
+/** 営業のグループ（チケットの今のグループ・既定） */
+export const GROUP_EG = EG;
 
 export const hview = (o: Partial<HView> = {}): HView => ({
   id: HND,
@@ -105,7 +113,7 @@ export const hview = (o: Partial<HView> = {}): HView => ({
   reminded_at: null,
   created_at: "2026-11-20T00:50:00.000Z",
   can: { answer: false, withdraw: true, remind: true, reassign: true },
-  scope: { name: "営業" },
+  ticket_scope: EG,
   ...o,
 });
 /** 渡された人（佐藤）から見た待っている渡し */
@@ -155,7 +163,14 @@ export interface Rule {
 export interface Preview {
   kinds: ("pass" | "offer" | "distribute")[];
   blocked: null | "closed" | "ai_running" | "approval" | "waiting";
-  waiting: null | { id: string; kind: string; from: { id: string; name: string }; to: { id: string; name: string } | null; to_scope: null; reply_due: string | null };
+  waiting: null | {
+    id: string;
+    kind: string;
+    from: { id: string; name: string };
+    to: { id: string; name: string } | null;
+    to_scope: { id: string; name: string; code: string } | null;
+    reply_due: string | null;
+  };
   default_reply_due: string;
   rules: Rule[];
   children: { mine: number; others: number };
@@ -164,8 +179,6 @@ export interface Preview {
   candidates: Candidate[];
   groups: { id: string; name: string; code: string }[];
 }
-const EG = { id: "0193c5a0-0000-7000-8000-00000000e601", name: "営業", code: "EG" };
-const JD = { id: "0193c5a0-0000-7000-8000-00000000e602", name: "受託開発", code: "JD" };
 const cand = (id: string, email: string, week: number, o: Partial<Candidate> = {}): Candidate => ({
   id,
   name: NAME[id]!,
@@ -206,21 +219,21 @@ export const preview = (o: Partial<Preview> = {}): Preview => ({
 /** 受託開発のグループ（相手がチケットのグループの外にいる形を作る） */
 export const GROUP_JD = JD;
 
-/** 引き継いでもらうの小窓が送る中身（K-401 の TicketHandoverCreateInput の pass） */
+/** 渡す口が受ける中身（K-401 の TicketHandoverCreateInput。pass＝引き継いでもらう・offer＝申し出・distribute＝配る） */
 export interface PassBody {
-  kind: "pass";
-  to_member_id: string;
+  kind: "pass" | "offer" | "distribute";
+  to_member_id: string | null;
   to_scope_id: string | null;
   reason: string;
   ask: string | null;
-  reply_due: string;
+  reply_due: string | null;
   switch: { children: boolean; links: boolean; group: boolean; axes: string[] };
   notify_managers: boolean;
-  /** 別の人にする（K-413）：今待っている渡しの id。口が取り消しと新しい渡しを 1 回でする（K-402 の入力に無い・まとめ役に頼む・仮） */
+  /** 別の人にする（K-413）：今待っている自分の渡しの id。口がその渡しの取り消しと新しい渡しを 1 取引でする（K-401 の入力・K-402 の中身） */
   replaces?: string;
 }
 
-/** 承認待ちの渡しの行（K-405 の app.handover_item_json・鍵 18） */
+/** 承認待ちの渡しの行（K-405 の app.handover_item_json・鍵 20：18 の鍵 ＋ to_scope_name・ticket_scope_name） */
 export const handoverRow = (o: Record<string, unknown> = {}) => ({
   kind: "handover",
   handover_kind: "pass",
@@ -239,6 +252,10 @@ export const handoverRow = (o: Record<string, unknown> = {}) => ({
   secondary_action: "decline",
   note: REASON,
   carry_children: 2,
+  /** グループ宛ての渡しのグループの名前（人宛ては null・K-405） */
+  to_scope_name: null,
+  /** チケットの今のグループの名前（K-405） */
+  ticket_scope_name: EG.name,
   created_at: "2026-11-20T00:50:00.000Z",
   ...o,
 });
@@ -251,12 +268,22 @@ export interface HMock {
   answers: { id: string; body: Record<string, unknown>; key: string | undefined }[];
   withdraws: string[];
   reminds: string[];
+  /** 人を決める（claim）の中身（K-410） */
+  claims: { id: string; body: Record<string, unknown>; key: string | undefined }[];
   previewReads: number;
   listReads: number;
   /** 書く口の答えを止めておく。返した関数を呼ぶと答える（時間で待たない・2 回押しを見る） */
   hold: () => () => void;
   gate: Promise<void>;
-  on: { preview: Handler; pass: Handler; answer: Handler; withdraw: Handler; remind: Handler; list: Handler };
+  on: {
+    preview: Handler;
+    pass: Handler;
+    answer: Handler;
+    withdraw: Handler;
+    remind: Handler;
+    claim: Handler;
+    list: Handler;
+  };
 }
 export interface HOptions {
   /** 見ている人（既定は高本＝担当者） */
@@ -306,6 +333,7 @@ export async function mockHandovers(
     answers: [],
     withdraws: [],
     reminds: [],
+    claims: [],
     previewReads: 0,
     listReads: 0,
     gate: Promise.resolve(),
@@ -321,12 +349,15 @@ export async function mockHandovers(
         const b = req.postDataJSON() as PassBody;
         const v = hview({
           id: b.replaces ? HND_NEXT : HND,
-          to: who(b.to_member_id),
+          kind: b.kind,
+          to: b.to_member_id ? who(b.to_member_id) : null,
           reason: b.reason,
           ask: b.ask,
           reply_due: b.reply_due,
         });
-        const old = h.list.map((x) => (x.id === b.replaces ? { ...x, state: "withdrawn" as const, decided_at: AT } : x));
+        const old = h.list.map((x) =>
+          x.id === b.replaces ? { ...x, state: "withdrawn" as const, decided_at: AT } : x,
+        );
         h.list = [v, ...old];
         return ok(created(v), 201);
       },
@@ -346,12 +377,19 @@ export async function mockHandovers(
       withdraw: () => {
         const v: HView = { ...(h.list[0] ?? hview()), state: "withdrawn", decided_at: AT_WITHDRAWN };
         h.list = [v, ...h.list.slice(1)];
-        return ok(created(v));
+        return ok({ id: v.id, state: v.state, decided_at: v.decided_at }, 201);
       },
       remind: () => {
         const v: HView = { ...(h.list[0] ?? hview()), reminded_at: AT };
         h.list = [v, ...h.list.slice(1)];
-        return ok(created(v));
+        return { status: 201, body: { data: { id: v.id, reminded_at: v.reminded_at }, meta: { mail: "sent" } } };
+      },
+      claim: (req) => {
+        const b = (req.postDataJSON() ?? {}) as { member_id?: string };
+        const cur = h.list[0] ?? hview();
+        const v: HView = { ...cur, state: "accepted", to: b.member_id ? who(b.member_id) : cur.to, decided_at: AT };
+        h.list = [v, ...h.list.slice(1)];
+        return ok({ id: v.id, state: v.state, ticket_id: TICKET, assignee_member_id: b.member_id ?? me });
       },
     },
   };
@@ -383,6 +421,10 @@ export async function mockHandovers(
       h.reminds.push(p.split("/").at(-2)!);
       await h.gate;
       reply = await h.on.remind(req);
+    } else if (m === "POST" && /^\/api\/v1\/ticket_handovers\/[^/]+\/claim$/.test(p)) {
+      h.claims.push({ id: p.split("/").at(-2)!, body: (req.postDataJSON() ?? {}) as Record<string, unknown>, key });
+      await h.gate;
+      reply = await h.on.claim(req);
     } else if (/\/me$/.test(p) && (me !== ME || o.role)) {
       const n = NAME[me] ?? "高本";
       reply = ok({
@@ -418,7 +460,8 @@ export async function openDetail(page: Page, width = 1440): Promise<void> {
 /** 詳細の題名の下の帯の区画（承認・実行の帯と同じ .k-detail-bands） */
 export const bandsOf = (page: Page) => page.locator(".k-detail-bands");
 /** パネルの「担当者」の値（F8 の部品 AssigneeValue の外箱） */
-export const assigneeOf = (page: Page) => page.locator('aside[aria-label="チケットのパネル"] .k-detail-field').filter({ hasText: "担当者" });
+export const assigneeOf = (page: Page) =>
+  page.locator('aside[aria-label="チケットのパネル"] .k-detail-field').filter({ hasText: "担当者" });
 
 const BOX = ["width", "height", "background-color", "border-top-color", "border-top-left-radius"];
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];

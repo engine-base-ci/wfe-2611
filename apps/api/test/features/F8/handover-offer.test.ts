@@ -16,7 +16,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { withTenant } from "@kaname/db/context";
 import type { HookDeps, HookModule } from "../../../src/hooks/registry.js";
 import type { Person } from "../fixture.js";
@@ -134,6 +134,43 @@ const notes = (memberId: string, kind: string) =>
     .then((r) => r.rows);
 const audits = (ticketId: string, action: string) =>
   num("select count(*) as n from audit_events where target_id = $1 and action = $2", [ticketId, action]);
+/** 手順の失敗を起こす一時の引き金（試験の会社の行だけ・試験の中だけ・finally で消す） */
+async function breakOn(table: string, op: "insert" | "update", fn: () => Promise<void>): Promise<void> {
+  const name = `k408_boom_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+  await f.admin.query(
+    `create function app.${name}() returns trigger language plpgsql as $$ begin raise exception '試験で起こした DB の失敗' using errcode = 'XX000'; end $$`,
+  );
+  await f.admin.query(
+    `create trigger ${name} before ${op} on "${table}" for each row when (new.tenant_id = '${T.tenantId}'::uuid) execute function app.${name}()`,
+  );
+  try {
+    await fn();
+  } finally {
+    await f.admin.query(`drop trigger if exists ${name} on "${table}"`);
+    await f.admin.query(`drop function if exists app.${name}()`);
+  }
+}
+/** 口が出すログを集める（試験の中だけ） */
+async function captureLogs(fn: () => Promise<void>): Promise<string> {
+  const out: string[] = [];
+  const spies = (["log", "info", "warn", "error", "debug"] as const).map((k) =>
+    vi.spyOn(console, k).mockImplementation((...a: unknown[]) => void out.push(a.map(String).join(" "))),
+  );
+  try {
+    await fn();
+  } finally {
+    for (const s of spies) s.mockRestore();
+  }
+  return out.join("\n");
+}
+const noteRows = (memberId: string, kind: string) =>
+  f.admin
+    .query<{ sent_at: Date | null; failed_at: Date | null }>(
+      "select sent_at, failed_at from notifications where member_id = $1 and event_kind_id = $2 order by created_at",
+      [memberId, kind],
+    )
+    .then((r) => r.rows);
+
 /** 申し出が待っている形を口で作る（担当者 a のチケットに b が申し出る） */
 async function offered(
   a: Human,
@@ -233,7 +270,7 @@ describe("K-408 引き継ぎを申し出る（createTicketHandover の offer・�
     expect(mails.length - before).toBe(1);
   });
 
-  it("K408-API-005 メールが送れない × 申し出る：201・渡しは待っている・担当者の受け箱の行は残る（送れなかった印）", async () => {
+  it("K408-API-005 手順 S2（メールを送る）の失敗：メールが送れない × 申し出る：201・渡しは待っている・担当者の受け箱の行は残る（送れなかった印）", async () => {
     await ready();
     const a = await human("高本 005");
     const b = await human("鈴木 005");
@@ -265,6 +302,69 @@ describe("K-408 引き継ぎを申し出る（createTicketHandover の offer・�
     expect(v["ok"]).not.toBe(true);
     expect(v["error"]).toBe("forbidden");
     expect(await handoversOf(t.id)).toHaveLength(0);
+  });
+
+  it("K408-API-015 手順 S1（DB に書く）の失敗：申し出るときに受け箱の行を入れる所で DB が落ちる：503・E-PAGE-003。取引ごと戻り、渡しの行・担当者の受け箱・証跡が残らず、メールも 0 通", async () => {
+    await ready();
+    const a = await human("高本 015");
+    const b = await human("鈴木 015");
+    const t = await ticket({ assignee: a });
+    const before = mails.length;
+    await breakOn("notifications", "insert", async () => {
+      const r = await offer(b, t.id);
+      expect(r.status).toBe(503);
+      expect((await json(r))["code"]).toBe("E-PAGE-003");
+    });
+    expect(await handoversOf(t.id)).toHaveLength(0);
+    expect(await notes(a.id, "handover.offered")).toHaveLength(0);
+    expect(await audits(t.id, "handover.offer")).toBe(0);
+    expect(mails.length).toBe(before);
+    expect(await assigneeOf(t.id)).toBe(a.id);
+  });
+
+  it("K408-API-016 手順 S3（送れた印を書く）の失敗：メールは届いたが印を書けない（1 回やり直しても落ちる）：201 のまま・ログに「印を書けなかった」（宛てのメールの字は無い）・受け箱の行は sent_at も failed_at も空で残る", async () => {
+    await ready();
+    const a = await human("高本 016");
+    const b = await human("鈴木 016");
+    const t = await ticket({ assignee: a });
+    const before = mails.length;
+    let status = 0;
+    const logs = await captureLogs(async () => {
+      await breakOn("notifications", "update", async () => {
+        status = (await offer(b, t.id)).status;
+      });
+    });
+    expect(status).toBe(201);
+    expect(mails.slice(before).filter((m) => m.to === a.email)).toHaveLength(1);
+    expect(logs).toContain("印を書けなかった");
+    expect(logs).not.toContain(a.email);
+    expect(await noteRows(a.id, "handover.offered")).toEqual([{ sent_at: null, failed_at: null }]);
+    expect((await handoversOf(t.id))[0]).toMatchObject({ state: "waiting" });
+  });
+
+  it("K408-API-017 手順 S2（メールを送る）の失敗の後片付け（S3 で送れなかった印を書く）も失敗：201 のまま・メール 0 通・ログに「印を書けなかった」（宛てのメールの字は無い）・受け箱の行は sent_at も failed_at も空で残る", async () => {
+    await ready();
+    const a = await human("高本 017");
+    const b = await human("鈴木 017");
+    const t = await ticket({ assignee: a });
+    const before = mails.length;
+    let status = 0;
+    failMailTo.add(a.email);
+    try {
+      const logs = await captureLogs(async () => {
+        await breakOn("notifications", "update", async () => {
+          status = (await offer(b, t.id)).status;
+        });
+      });
+      expect(logs).toContain("印を書けなかった");
+      expect(logs).not.toContain(a.email);
+    } finally {
+      failMailTo.delete(a.email);
+    }
+    expect(status).toBe(201);
+    expect(mails.length).toBe(before);
+    expect(await noteRows(a.id, "handover.offered")).toEqual([{ sent_at: null, failed_at: null }]);
+    expect((await handoversOf(t.id))[0]).toMatchObject({ state: "waiting" });
   });
 });
 
