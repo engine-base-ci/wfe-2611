@@ -4,7 +4,7 @@
 //   口の形（K-422 の契約・05_flow/screen_api.d/K-422.py と screen_api.py の acceptInvitation）:
 //     acceptInvitation       POST /api/v1/auth/invitations/:token/accept ← ログインしていない人のリンクの参加は { name, password, email }
 //                            → 202 { data: { state: "sent" | "failed", email: <伏せたメール> } }（利用者も所属も作らない・確認のメールを 1 通）
-//     confirmInvitationJoin  POST /api/v1/auth/invitations/confirm ← { token } → 201 { data: { workspace_id, next: "/mfa-setup" } }
+//     confirmInvitationJoin  POST /api/v1/auth/invitations/confirm ← { token } → 201 { data: { token, workspace_id, next: "/mfa-setup" } }
 //   代表の答え（問い 33・answer=3d444fc8d59f・D-148.51）：確認のメールを押すまで参加は決まらない
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { randomUUID } from "node:crypto";
@@ -111,8 +111,8 @@ describe("K-422 リンクで参加を押す（利用者も所属も作らず、�
     const d = (await h.json(r)).data!;
     expect(Object.keys(d).sort()).toEqual(["email", "state"]);
     expect(d["state"]).toBe("sent");
-    expect(String(d["email"])).toContain("***");
-    expect(String(d["email"])).not.toBe(email);
+    expect(String(d["email"])).toMatch(/^[^@*]{2}\*{4}@/);
+    expect(String(d["email"])).toBe(`${email.slice(0, 2)}****@${email.split("@")[1]}`);
     expect(mails.length - before).toBe(1);
     expect(lastMailTo(email)).toBeTruthy();
     expect(await h.authUsers(email)).toBe(0);
@@ -135,6 +135,10 @@ describe("K-422 リンクで参加を押す（利用者も所属も作らず、�
     expect(m.subject).toContain("参加を確かめてください");
     expect(m.subject).toContain("株式会社確認002");
     expect(m.text).toContain(NAME);
+    const inviter = (
+      await h.admin.query<{ display_name: string }>("select display_name from members where id = $1", [host.memberId])
+    ).rows[0]!.display_name;
+    expect(m.text).toContain(inviter);
     expect(m.text).toContain("24 時間");
     expect(m.text).toMatch(/\/invite\/confirm\/[A-Za-z0-9_-]{43}/);
     expect(m.text + m.subject).not.toContain(PW);
@@ -207,7 +211,7 @@ describe("K-422 リンクで参加を押す（利用者も所属も作らず、�
 });
 
 describe("K-422 確認のリンクを押す（confirmInvitationJoin）", () => {
-  it('K422-API-007 確認のリンクを押す：201・workspace_id と next "/mfa-setup"・no-store。利用者 1（emailVerified true）・所属 1（リンクの役割・active）・招待は使われた・保留の行に確認した時刻', async () => {
+  it('K422-API-007 確認のリンクを押す：201・token と workspace_id と next "/mfa-setup"（その token でログインできている）・no-store。利用者 1（emailVerified true）・所属 1（リンクの役割・active）・招待は使われた・保留の行に確認した時刻', async () => {
     const host = await h.owner("host007");
     const tk = await linkOf(host, "manager");
     const email = h.email("new007");
@@ -215,7 +219,11 @@ describe("K-422 確認のリンクを押す（confirmInvitationJoin）", () => {
     const r = await confirm(confirmTokenOf(email));
     expect(r.status, await r.clone().text()).toBe(201);
     expect(r.headers.get("cache-control") ?? "").toMatch(/no-store/);
-    expect((await h.json(r)).data).toMatchObject({ workspace_id: host.tenantId, next: "/mfa-setup" });
+    const d = (await h.json(r)).data!;
+    expect(Object.keys(d).sort()).toEqual(["next", "token", "workspace_id"]);
+    expect(d).toMatchObject({ workspace_id: host.tenantId, next: "/mfa-setup" });
+    expect(typeof d["token"]).toBe("string");
+    expect(await h.resolves(d["token"] as string)).toBe(true);
     const u = await h.admin.query<{ id: string; emailVerified: boolean }>(
       'select id, "emailVerified" from kaname_auth."user" where email = $1',
       [email.toLowerCase()],
@@ -275,7 +283,7 @@ describe("K-422 確認のリンクを押す（confirmInvitationJoin）", () => {
     expect(await membersOf(host.tenantId, email)).toBe(1);
   });
 
-  it("K422-API-011 ほかの人のメールで先に押された（確認されない）：そのメールの利用者は 0。持ち主は登録できる（202）。同じリンクで持ち主が押すと前の確認のリンクは使えず、持ち主に届いた新しい確認のリンクで入れる", async () => {
+  it("K422-API-011 ほかの人のメールで先に押された（確認されない）：そのメールの利用者は 0。持ち主は登録できる（202）。同じリンクで持ち主が押すと前の確認のリンクは 404・E-INV-001 で、持ち主に届いた新しい確認のリンクで入れる", async () => {
     const host = await h.owner("host011");
     const tk = await linkOf(host);
     const victim = h.email("victim011");
@@ -292,7 +300,9 @@ describe("K-422 確認のリンクを押す（confirmInvitationJoin）", () => {
     expect((await join(tk, victim, "本当の持ち主")).status).toBe(202);
     const second = confirmTokenOf(victim);
     expect(second).not.toBe(first);
-    expect([404, 410]).toContain((await confirm(first)).status);
+    const stale = await confirm(first);
+    expect(stale.status).toBe(404);
+    expect(JSON.stringify(await h.json(stale))).toContain("E-INV-001");
     const ok = await confirm(second);
     expect(ok.status, await ok.clone().text()).toBe(201);
     expect(await membersOf(host.tenantId, victim)).toBe(1);
@@ -394,7 +404,7 @@ describe("K-422 確認のリンクを押す（confirmInvitationJoin）", () => {
     }
   });
 
-  it("K422-API-018 確認のトークンが無い・空：422。でたらめ：404・E-INV-001。どれも利用者は増えない", async () => {
+  it("K422-API-018 確認のトークンが無い・空白だけ（前後の空白を落として空）：422。でたらめ：404・E-INV-001。どれも利用者は増えない", async () => {
     const before = await n('select count(*) as n from kaname_auth."user"');
     expect((await confirm(undefined)).status).toBe(422);
     expect((await confirm("   ")).status).toBe(422);
@@ -565,5 +575,73 @@ describe("K-422 失敗の道", () => {
     expect((await confirm(confirmTokenOf(email))).status).toBe(201);
     const signIn = await h.req("POST", "/api/v1/auth/sign-in", { email, password: PW });
     expect(signIn.status, await signIn.clone().text()).toBeLessThan(300);
+  });
+  it("K422-API-028 同じリンクで別々の 2 人が押し、2 人が同時に確認する（競り）：201 は 1 つ・もう 1 人は 410・E-INV-004・その人の利用者 0・その人の保留の行は閉じる・所属は勝った人だけ", async () => {
+    const host = await h.owner("host028");
+    const tk = await linkOf(host);
+    const ea = h.email("a028");
+    const eb = h.email("b028");
+    expect((await join(tk, ea)).status).toBe(202);
+    expect((await join(tk, eb)).status).toBe(202);
+    const [ra, rb] = await Promise.all([confirm(confirmTokenOf(ea)), confirm(confirmTokenOf(eb))]);
+    expect([ra.status, rb.status].sort()).toEqual([201, 410]);
+    const [loser, lost] = ra.status === 410 ? [ra, ea] : [rb, eb];
+    const won = lost === ea ? eb : ea;
+    expect(JSON.stringify(await h.json(loser))).toContain("E-INV-004");
+    expect(await h.authUsers(lost)).toBe(0);
+    expect(await h.authUsers(won)).toBe(1);
+    const row = (await joinsOf(lost)).rows[0]!;
+    expect(row.deleted_at).not.toBeNull();
+    expect(row.confirmed_at).not.toBeNull();
+    expect(await membersOf(host.tenantId, won)).toBe(1);
+    expect(await membersOf(host.tenantId, lost)).toBe(0);
+  });
+
+  it("K422-API-029 手順 S6（セッションを作る）の失敗：503・E-PAGE-003・利用者 1 と所属 1 は残る・招待は使われた・確認の印は付いたまま。押し直すと 410・E-INV-015。そのメールとパスワードでログインできる", async () => {
+    const host = await h.owner("host029");
+    const tk = await linkOf(host);
+    const email = h.email("new029");
+    expect((await join(tk, email)).status).toBe(202);
+    const token = confirmTokenOf(email);
+    let r!: Response;
+    await failOn(
+      "kaname_auth.session",
+      "insert",
+      `exists (select 1 from kaname_auth."user" u where u.id = new."userId" and lower(u.email) = lower('${email}'))`,
+      async () => {
+        await h.captureLogs(async () => {
+          r = await confirm(token);
+        });
+      },
+    );
+    expect(r.status).toBe(503);
+    expect(JSON.stringify(await h.json(r))).toContain("E-PAGE-003");
+    expect(await h.authUsers(email)).toBe(1);
+    expect(await membersOf(host.tenantId, email)).toBe(1);
+    expect(await linkUsed(host.tenantId)).not.toBeNull();
+    expect((await joinsOf(email)).rows[0]!.confirmed_at).not.toBeNull();
+    const again = await confirm(token);
+    expect(again.status).toBe(410);
+    expect(JSON.stringify(await h.json(again))).toContain("E-INV-015");
+    const signIn = await h.req("POST", "/api/v1/auth/sign-in", { email, password: PW });
+    expect(signIn.status, await signIn.clone().text()).toBeLessThan(300);
+  });
+
+  it("K422-API-030 同じメールで参加を同時に 2 回押す：2 回とも 202・保留の行は 1・確認のメールは 2 通・2 つの確認のリンクのうち 1 つだけが 201（もう 1 つは 404・E-INV-001）", async () => {
+    const host = await h.owner("host030");
+    const tk = await linkOf(host);
+    const email = h.email("new030");
+    const before = mails.length;
+    const [a, b] = await Promise.all([join(tk, email), join(tk, email)]);
+    expect([a.status, b.status]).toEqual([202, 202]);
+    expect((await joinsOf(email)).rows.filter((x) => x.deleted_at === null)).toHaveLength(1);
+    const sent = mails.slice(before).filter((m) => m.to === email.toLowerCase());
+    expect(sent).toHaveLength(2);
+    const tokens = sent.map((m) => /\/invite\/confirm\/([A-Za-z0-9_-]{43})/.exec(m.text)?.[1] ?? "");
+    const results = [await confirm(tokens[0]), await confirm(tokens[1])];
+    expect(results.map((x) => x.status).sort()).toEqual([201, 404]);
+    const miss = results.find((x) => x.status === 404)!;
+    expect(JSON.stringify(await h.json(miss))).toContain("E-INV-001");
+    expect(await h.authUsers(email)).toBe(1);
   });
 });

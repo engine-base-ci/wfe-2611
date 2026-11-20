@@ -42,6 +42,7 @@ const CATALOG = (
 ).errors;
 const msgOf = (id: string) => CATALOG.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
 const E_INV_013 = msgOf("E-INV-013");
+const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 async function openLinkInvite(
   page: Page,
@@ -69,7 +70,8 @@ async function openLinkInvite(
 const inviteForm = (page: Page) => page.locator('[data-auth="invite"]');
 const JOINED: Reply = { status: 201, body: { data: { token: null, next: null } } }; // ログイン中の人の今のアカウントで参加（K-421・201）
 
-// リンクで新しく入る人は確認のメールを押すまで参加が決まらない（D-148.51・answer=3d444fc8d59f・口は K-422）。参加の口は 202 で { state, email（伏せたメール） } を返す
+// リンクで新しく入る人は確認のメールを押すまで参加が決まらない（D-148.51・answer=3d444fc8d59f・口は K-422）。参加の口は 202 で { state, email（伏せたメール） } を返す。
+//   送りましたの文は 1 つの NoteBox の字（伏せたメールを太字などの別の要素に分けない）なので、getByText で文ごと当てる
 const SENT: Reply = { status: 202, body: { data: { state: "sent", email: "ki****@engine-base.example" } } };
 const SENT_TEXT =
   "確認のメールを送りました。メールのリンクを押すと参加が決まります（ki****@engine-base.example・24 時間で切れます）";
@@ -105,7 +107,9 @@ test("K423-UI-002 リンクの招待の参加を口が断る：メールが空�
         },
   );
   await fillNew(page, null);
-  await expect(inviteForm(page).locator(".k-field").filter({ hasText: "メール" }).getByText(E_INV_013)).toBeVisible();
+  // 文はメールの欄の説明（aria-describedby）につながる。名前の欄にはつながらない（文に「メール」の字が入るので欄の字で絞らない）
+  await expect(inviteForm(page).getByLabel("メール")).toHaveAccessibleDescription(new RegExp(esc(E_INV_013)));
+  await expect(inviteForm(page).getByLabel("名前")).not.toHaveAccessibleDescription(new RegExp(esc(E_INV_013)));
   await expect(inviteForm(page).getByLabel("名前")).toHaveValue("木村 誠");
   expect(Object.keys(bodies[0]!).sort()).toEqual(["name", "password"]);
   await fillNew(page, "kimura@engine-base.example");
@@ -164,12 +168,15 @@ const confirmBtn = (page: Page) => page.getByRole("button", { name: "参加を�
 
 interface CMock {
   bodies: Record<string, unknown>[];
+  /** 確認の後に移った先（/mfa-setup）が呼んだ口と、そのときの Authorization（印は localStorage でなく届いた頭で見る） */
+  auths: { path: string; auth: string | undefined }[];
   hold: () => () => void;
   gate: Promise<void>;
 }
 async function openConfirm(page: Page, reply: () => Reply, token = CONFIRM_TOKEN, width = 1440): Promise<CMock> {
   const m: CMock = {
     bodies: [],
+    auths: [],
     gate: Promise.resolve(),
     hold: () => {
       let open = () => {};
@@ -178,6 +185,30 @@ async function openConfirm(page: Page, reply: () => Reply, token = CONFIRM_TOKEN
     },
   };
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
+  // 移った先の /mfa-setup（security-screen.tsx）と外枠が呼ぶ口を差し替える（k318-security.spec.ts の形）。
+  //   本物の口へ作り物の印で行くと 401 → 入り直し（/login）になり、台が混むと落ちる試験になるため
+  await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route: Route, req: Request) => {
+    const p = new URL(req.url()).pathname;
+    if (p === CONFIRM_PATH) return route.fallback();
+    if (m.bodies.length > 0) m.auths.push({ path: p, auth: req.headers()["authorization"] });
+    const ok = (data: unknown) => ({ status: 200, body: { data } });
+    const r: Reply =
+      p === "/api/v1/me/security"
+        ? ok({ passkeys: [], has_password: true, two_factor: false, two_factor_required: true, mfa_pending: true })
+        : p === "/api/v1/me" || p === "/api/auth-ext/me"
+          ? ok({
+              member_id: "m1",
+              tenant_id: "w1",
+              display_name: "木村",
+              role_id: "member",
+              scope_id: null,
+              workspace_name: WS_NAME,
+            })
+          : p === "/api/v1/scopes"
+            ? { status: 200, body: { data: [], meta: { limit: 200, writable: [] } } }
+            : ok([]);
+    await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+  });
   await page.route(
     (u) => u.pathname === CONFIRM_PATH,
     async (route: Route, req: Request) => {
@@ -192,7 +223,8 @@ async function openConfirm(page: Page, reply: () => Reply, token = CONFIRM_TOKEN
   await expect(page.locator('[data-auth="invite-confirm"]')).toBeVisible();
   return m;
 }
-const tokenNow = (page: Page) => page.evaluate(() => window.localStorage.getItem("kaname.token"));
+/** 移った先で最初に呼んだ口（getMySecurity）に、確認の口が返した印が付いているか */
+const authOnSecurity = (m: CMock) => () => m.auths.find((a) => a.path === "/api/v1/me/security")?.auth;
 
 test("K423-UI-005 確認のリンクを開く：開いただけでは口を呼ばず、題「参加を確かめる」とボタン「参加を決める」が出る", async ({
   page,
@@ -210,7 +242,7 @@ test("K423-UI-006 「参加を決める」→ 口に { token } を 1 回 → 201
   await confirmBtn(page).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/mfa-setup");
   expect(m.bodies).toEqual([{ token: CONFIRM_TOKEN }]);
-  expect(await tokenNow(page)).toBe(SESSION);
+  await expect.poll(authOnSecurity(m)).toBe(`Bearer ${SESSION}`);
 });
 
 test("K423-UI-007 確認の期限（24 時間）が過ぎた（410 E-INV-014）：正本の文が出て、「参加を決める」は消え、招待のリンクからやり直す案内だけ（画面は移らない）", async ({
@@ -250,10 +282,10 @@ test("K423-UI-010 ログイン中の人が確認のリンクを開いて押す�
   page,
 }) => {
   await page.addInitScript(() => window.localStorage.setItem("kaname.token", "k423-old-session"));
-  await openConfirm(page, () => CONFIRMED);
+  const m = await openConfirm(page, () => CONFIRMED);
   await confirmBtn(page).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/mfa-setup");
-  expect(await tokenNow(page)).toBe(SESSION);
+  await expect.poll(authOnSecurity(m)).toBe(`Bearer ${SESSION}`);
 });
 
 test("K423-UI-011 壊れた確認のリンク（印の形が違う）：口を呼ばず、正本 E-INV-001 の文が出て、「参加を決める」は出ない", async ({

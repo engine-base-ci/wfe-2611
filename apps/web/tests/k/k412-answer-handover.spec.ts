@@ -147,7 +147,7 @@ test("K412-UI-001 承認待ちの渡された行（幅 1440）：— ・渡さ�
   await expect(r.getByRole("button", { name: "受ける" })).toHaveAttribute("data-variant", "primary");
 });
 
-test("K412-UI-002 行で受ける：小窓なしで { answer: accept } と冪等の鍵を 1 回。読み直して行が消え、数が 1 減り、小さな知らせ「EG-119 の担当者になりました」", async ({
+test("K412-UI-002 行で受ける：小窓なしで { decision: accept } と冪等の鍵を 1 回。読み直して行が消え、数が 1 減り、小さな知らせ「EG-119 の担当者になりました」", async ({
   page,
 }) => {
   const { h } = await asRecipient(page);
@@ -179,7 +179,7 @@ test("K412-UI-003 断る小窓：題・対象・断る理由（必須・空）�
   await expect(d.getByRole("button", { name: "断る" })).toBeVisible();
 });
 
-test("K412-UI-004 断る（正常）：{ answer: decline, decline_reason } を 1 回・小窓が閉じ・行が消える", async ({
+test("K412-UI-004 断る（正常）：{ decision: decline, decline_reason } を 1 回・小窓が閉じ・行が消える", async ({
   page,
 }) => {
   const { h } = await asRecipient(page);
@@ -294,7 +294,7 @@ test("K412-UI-011 スマホのカード（幅 375）：表は見えず、行の�
   expect(await overflowX(page)).toBe(0);
 });
 
-test("K412-UI-012 カードで受ける・断る（幅 375）：受けるで口に 1 回・カードが消える。断るで断る小窓", async ({
+test("K412-UI-012 カードで受ける・断る（幅 375）：受けるで口に 1 回・カードが消え、知らせ「EG-119 の担当者になりました」。断るで断る小窓", async ({
   page,
 }) => {
   const { h } = await asRecipient(page, { queue: [handoverRow(), ROW2, ...QUEUE()] });
@@ -303,6 +303,8 @@ test("K412-UI-012 カードで受ける・断る（幅 375）：受けるで口�
   await expect(card(page, TITLE)).toHaveCount(0);
   await expect.poll(() => h.answers.length).toBe(1);
   expect(h.answers[0]!.body).toMatchObject({ decision: "accept" });
+  // カードで受けた直後も 5 秒の知らせ（D-148.44）
+  await expect(page.getByRole("status").filter({ hasText: "EG-119 の担当者になりました" })).toBeVisible();
   await card(page, "【親】京蟻 v2.1 リリース").getByRole("button", { name: "断る" }).click();
   await expect(declineDialog(page)).toBeVisible();
 });
@@ -374,7 +376,7 @@ test("K412-UI-016 1 回だけ：担当者になりました の帯を見た後�
   await expect(band(page, "担当者になりました")).toHaveCount(0);
 });
 
-test("K412-UI-017 帯で断る：断る小窓 → { answer: decline } 1 回・帯が消え・担当者の欄に返事待ちが無い", async ({
+test("K412-UI-017 帯で断る：断る小窓 → { decision: decline } 1 回・帯が消え・担当者の欄に返事待ちが無い", async ({
   page,
 }) => {
   const { h } = await asRecipient(page);
