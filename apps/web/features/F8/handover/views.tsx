@@ -5,9 +5,9 @@
 //   AI が動いている・承認を待っているチケットは渡せない（answer=56812da22008）。渡し中も渡した人は全部できる（answer=eaa451436670）。
 //   形は正本の部品（Dialog・Confirm・Band・Button・components/k の欄の型）だけで組む。値は正本のトークン（handover.css）だけ。
 //   画面に出る文は全部「仮」（代表に聞くこと 20 の勧めのとおり）。エラーの番号（E-HND-…）は契約を書くときに一覧にする
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
-import { Band, BandLine, Button, Callout, Confirm, Dialog, NoticeBox } from "@/components/k";
+import { Band, BandLine, Button, Callout, Confirm, Dialog, NoticeBox, SearchField } from "@/components/k";
 import "./handover.css";
 
 /** 相手を選ぶ小窓の 1 人 */
@@ -144,17 +144,7 @@ export function PickDialog({
       <div className="k-dialog-stack">
         {blocked ? <Callout tone="warn">{blocked}</Callout> : null}
         <p className="k-hnd-intro">{intro}</p>
-        <label className="k-hnd-search">
-          <Search size={14} aria-hidden="true" />
-          <input
-            className="k-hnd-search-input"
-            type="search"
-            aria-label={groups ? "名前・メール・グループで探す" : "名前・メールで探す"}
-            placeholder={groups ? "名前・メール・グループで探す" : "名前・メールで探す"}
-            value={query}
-            readOnly
-          />
-        </label>
+        <SearchField label={groups ? "名前・メール・グループで探す" : "名前・メールで探す"} value={query} readOnly />
         {none ? (
           <p className="k-hnd-empty" role="status">
             {`「${query.trim()}」に合う人がいません。名前かメールの一部で探してください（止まっている人・招待中の人も出ます）`}

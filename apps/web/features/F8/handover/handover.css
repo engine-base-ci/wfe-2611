@@ -123,27 +123,7 @@
   background: var(--k-select);
 }
 
-/* ---- 相手を選ぶ小窓の探す欄（名前・メールで絞る）と、合う人がいないときの 1 行 ---- */
-.k-hnd-search {
-  display: flex;
-  align-items: center;
-  gap: var(--k-s-sm);
-  min-height: var(--k-c-dialog-select-height);
-  padding: 0 var(--k-s-sm);
-  border: var(--k-c-input-border);
-  border-radius: var(--k-r-field);
-  background: var(--k-card);
-  color: var(--k-on-surface-variant);
-}
-.k-hnd-search-input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: none;
-  color: var(--k-on-surface);
-  font: inherit;
-  font-size: var(--k-text-body);
-}
+/* ---- 相手を選ぶ小窓：合う人がいないときの 1 行（探す欄は components/k の SearchField） ---- */
 .k-hnd-empty {
   margin: 0;
   padding: var(--k-s-md);
