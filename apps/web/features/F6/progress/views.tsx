@@ -174,6 +174,29 @@ export function HoldBand({ reason, resume, by, canChange }: HoldBandProps) {
   );
 }
 
+export interface HoldReasonProps {
+  reason: string;
+  resume: string;
+  /** 「11/01 10:41 佐藤 が保留にした」 */
+  by: string;
+  /** 箱を開いておく（モック） */
+  open?: boolean;
+}
+
+/** 保留の帯が前の帯（承認と実行）に譲っている間、段の札の横に出す「理由を見る」（代表の答え ㉓）。押すと理由・再開の条件・保留にした人と時刻の箱 */
+export function HoldReason({ reason, resume, by, open }: HoldReasonProps) {
+  return (
+    <Menu defaultOpen={open ?? false}>
+      <MenuTrigger className="k-prog-reason-btn">理由を見る</MenuTrigger>
+      <MenuPopup align="start" className="k-prog-reason">
+        <p>理由：{reason}</p>
+        <p>再開の条件：{resume}</p>
+        <p className="k-prog-reason-by">{by}</p>
+      </MenuPopup>
+    </Menu>
+  );
+}
+
 /** 分 → 「1 時間 12 分」 */
 export function hm(minutes: number): string {
   const h = Math.floor(minutes / 60);

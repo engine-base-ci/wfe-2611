@@ -1,5 +1,5 @@
 // K-395「チケットの詳細で段を変える・保留・実績」の画面の試験（実 Chrome・実装より先に積む）。
-//   正のモック：/dev/mock/f6/prog-menu・prog-hold-dialog・prog-hold-band・prog-locked・prog-time・prog-readonly・prog-reopen
+//   正のモック：/dev/mock/f6/prog-menu・prog-hold-dialog・prog-hold-band・prog-locked・prog-time・prog-readonly・prog-reopen・prog-hold-reason
 //     （本番と同じ部品 features/F6/progress/views.tsx・K-382 が本線に入れる・下絵 OK answer=fabd031f9b37）。見比べは共通の道具 stage2-match.ts の matchMock だけ。
 //   詳細の口は前からの土台 tests/features/F5/approve-complete.harness.ts の mockApi で網の手前で差し替え、getTicket の答えに口の葉 K-387 が足す
 //     can.progress・hold・time を重ねる（形は K-395.md の「画面が読む値・送る値」）。段・保留・実績を変える口 updateTicket（PATCH /api/v1/tickets/:id）だけを
@@ -18,9 +18,9 @@ test.use({ timezoneId: "Asia/Tokyo" });
 // ---------------------------------------------------------------- 文（代表の答え ㉒・正本 errors.json・モックから。実装から書かない）
 const LOCKED = "AI が動いている間と承認待ちの間は、状態を変えられません"; // ㉒・E-CONF-030（K-387）
 const MSG = {
-  reasonReq: "保留の理由を書いてください", // 口の葉 K-387 が正本に足す（モック prog-hold-dialog の欄の下の文と同じ形）
-  resumeReq: "再開の条件を書いてください", // モック prog-hold-dialog
-  timeBad: "時間と分は 0 以上の整数で入れてください（分は 0〜59）", // 切る段の仮（K-395.md の決定ログ）
+  reasonReq: "保留の理由を書いてください", // E-VAL-041（口の葉 K-387 が正本に足す・モック prog-hold-dialog の欄の下の文と同じ字）
+  resumeReq: "再開の条件を書いてください", // E-VAL-047（同じ・欄ごとに番号を分けた）
+  timeBad: "時間と分は 0 以上の整数で入れてください（分は 0〜59）", // E-VAL-046（仮の番号・この葉の errors.d/K-395.json・切る段の仮の文）
   holdNote: "保留の間も、やり取りと決定は書けます", // ㉒
   aiAuto: "AI が動いた時間（12 分）は自動で足されます", // ㉒ 実績の欄の補足
   onlyDoing: "完了にできるのは作業中のチケットだけです", // E-CONF-019
@@ -247,6 +247,9 @@ const PROG_PAIRS: FidelityPair[] = (
     ["menu-item", ".k-prog-menu .k-prog-item", ["height", ...TEXT]],
     ["menu-tag", ".k-prog-menu .k-detail-stage", ["height", "background-color", ...TEXT]],
     ["menu-note", ".k-prog-menu .k-prog-item-note", TEXT],
+    ["reason-btn", ".k-detail-meta .k-prog-reason-btn", [...FLOW, "font-size", "color", "texts"]],
+    ["reason-box", ".k-prog-reason", ["width", "background-color", "border-top-color", "border-top-left-radius"]],
+    ["reason-line", ".k-prog-reason p", TEXT],
     ["dialog", '[role="dialog"] .k-dialog-head', BOX],
     ["dialog-title", '[role="dialog"] .k-dialog-title', ["x", "y", ...TEXT]],
     ["dialog-target", '[role="dialog"] .k-dialog-target', ["x", "y", ...TEXT]],
@@ -316,6 +319,18 @@ const DRIVE: Record<string, { s: S; go: (page: Page) => Promise<void>; also?: "b
       await expect(menu(page)).toBeVisible();
     },
     also: "band",
+  },
+  // 保留の帯が承認と実行の帯に譲っている間の「理由を見る」（㉓）。帯はモックでは置き物（F5 の帯は今のまま）なので帯の役は比べない
+  "prog-hold-reason": {
+    s: {
+      stage: "hold",
+      run: { phase: "execute", status: "stopped", pc: "live", stopped_reason: "PC が答えませんでした" },
+      asMock: true,
+    },
+    go: async (page) => {
+      await meta(page).getByRole("button", { name: "理由を見る" }).click();
+      await expect(page.locator(".k-prog-reason")).toBeVisible();
+    },
   },
 };
 const pairsOf = (also?: "band" | "time") =>

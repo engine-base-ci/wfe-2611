@@ -20,6 +20,7 @@ import {
   outsider,
   json,
   num,
+  one,
   fields,
   asMember,
   ticket,
@@ -133,15 +134,21 @@ describe("K-390 決定を足す", () => {
     expect((await decisionsOf(t.id))[0]).toMatchObject({ decided_by: boss.id, decided_note: "先方と合意" });
   });
 
-  it("K390-API-006 書き込みから決定にする：201・source は {id, deleted: false}。後で元の書き込みが消されても決定は残り source.deleted が true（⑪）", async () => {
+  it("K390-API-006 書き込みから決定にする：201・source は {id, at（元の書き込みの時刻）, deleted: false}。後で元の書き込みが消されても決定は残り source は {id, at, deleted: true}（⑪・画面 K-397 の「元：やり取り MM/DD HH:MM →」）", async () => {
     const t = await ticket();
     const m = await post(t, writer);
+    const { at } = await one<{ at: Date }>("select created_at as at from ticket_messages where id = $1", [m]);
     const d = await created(await add(boss, t.id, { text: "支払いは翌月末", source_message_id: m }));
-    expect(d.decision["source"]).toEqual({ id: m, deleted: false });
+    const src = d.decision["source"] as { id: string; at: string; deleted: boolean };
+    expect(Object.keys(src).sort()).toEqual(["at", "deleted", "id"]);
+    expect(src).toMatchObject({ id: m, deleted: false });
+    expect(Date.parse(src.at)).toBe(at.getTime());
     await f.admin.query("update ticket_messages set deleted_at = now() where id = $1", [m]);
     const after = (await listOf(boss, t.id))[0]!;
     expect(after["text"]).toBe("支払いは翌月末");
-    expect(after["source"]).toEqual({ id: m, deleted: true });
+    const gone = after["source"] as { id: string; at: string; deleted: boolean };
+    expect(gone).toMatchObject({ id: m, deleted: true });
+    expect(Date.parse(gone.at)).toBe(at.getTime());
   });
 
   it("K390-API-007 元の書き込みが別のチケット・変更の 1 行・消した書き込み・無い uuid：422 E-VAL-044・欄 source_message_id・何も書かない", async () => {

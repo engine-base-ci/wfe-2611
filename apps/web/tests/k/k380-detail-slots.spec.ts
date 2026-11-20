@@ -3,7 +3,8 @@
 //   差し込み口の名前と形（段 7・段 9 の後ろの画面の葉が読む）：
 //     features/F4/create-ticket/detail-slots.ts …… 題名の下の帯の順 BAND_ORDER（承認・実行 → 渡し → 保留・代表の答え ㉓）・譲る先 bandYieldTo・
 //                                                   差し込み口に渡す値の形 SlotTicket・帯の順の器 useBandOrder（F5 の帯が出ているかを見張る）
-//     features/F6/detail-slots.tsx ……………………… DetailScope・StageSlot・TitleSlot・HoldBandSlot・SectionSlot・PanelTabsSlot・ActualTimeSlot
+//     features/F6/detail-slots.tsx ……………………… DetailScope・StageSlot・TitleSlot・HoldBandSlot・SectionSlot・PanelTabsSlot・ActualTimeSlot・
+//                                                   usePrefetchDetail（詳細の本体 DetailBody が useRuns の横で呼ぶ先読みの差し込み口・この葉では何もしない・K-392 が中身）
 //     features/F8/handover/detail-slots.tsx ……… DetailScope・AssigneeSlot・HandoverBandSlot・QueueRowSlot
 //   どの差し込み口も、この葉では「中身（children）をそのまま返す」か「何も出さない（null）」。だから詳細と承認待ちの見た目と操作は今のまま。
 //   題名の下の帯の入れ物 .k-detail-bands は、出ている帯の鍵を data-shown（BAND_ORDER の順・空白区切り・無ければ属性なし）に出す。
@@ -72,8 +73,18 @@ const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 /** 宣言だけを見る（注を外す） */
 const code = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-const exportsOf = (s: string) =>
-  [...code(s).matchAll(/export\s+(?:function|const)\s+([A-Z]\w*)/g)].map((m) => m[1]!).sort();
+/** 書き出す名前（export function・export const・export { … } from のどれでも。K-382 が区画のファイルからの書き出しに替えても同じ名前を数える） */
+const exportsOf = (s: string) => {
+  const c = code(s);
+  const direct = [...c.matchAll(/export\s+(?:function|const)\s+([A-Za-z]\w*)/g)].map((m) => m[1]!);
+  const re = [...c.matchAll(/export\s*\{([^}]*)\}\s*from/g)].flatMap((m) =>
+    m[1]!
+      .split(",")
+      .map((n) => n.trim().split(/\s+as\s+/).pop()!.trim())
+      .filter(Boolean),
+  );
+  return [...direct, ...re].sort();
+};
 
 // ---- ファイルを読む（ブラウザ不要） ----
 
@@ -89,11 +100,20 @@ test("K380-SL-001 題名の下の帯の順は 1 か所（detail-slots.ts の BAN
   expect(bandYieldTo("approve", set("handover", "hold"))).toBeNull();
 });
 
-test("K380-SL-002 差し込み口の先の 2 つのファイル：F6 は DetailScope・StageSlot・TitleSlot・HoldBandSlot・SectionSlot・PanelTabsSlot・ActualTimeSlot、F8 は DetailScope・AssigneeSlot・HandoverBandSlot・QueueRowSlot をちょうど書き出し、口を呼ばず要素も描かない（中身をそのまま返すか null）", () => {
+test("K380-SL-002 差し込み口の先の 2 つのファイル：F6 は DetailScope・StageSlot・TitleSlot・HoldBandSlot・SectionSlot・PanelTabsSlot・ActualTimeSlot・usePrefetchDetail、F8 は DetailScope・AssigneeSlot・HandoverBandSlot・QueueRowSlot をちょうど書き出す（export { … } from でもよい）。ファイルの中に定義が在れば、口を呼ばず要素も描かない（中身をそのまま返すか null）", () => {
   const f6 = src(F6_SLOTS);
   const f8 = src(F8_SLOTS);
   expect(exportsOf(f6)).toEqual(
-    ["ActualTimeSlot", "DetailScope", "HoldBandSlot", "PanelTabsSlot", "SectionSlot", "StageSlot", "TitleSlot"].sort(),
+    [
+      "ActualTimeSlot",
+      "DetailScope",
+      "HoldBandSlot",
+      "PanelTabsSlot",
+      "SectionSlot",
+      "StageSlot",
+      "TitleSlot",
+      "usePrefetchDetail",
+    ].sort(),
   );
   expect(exportsOf(f8)).toEqual(["AssigneeSlot", "DetailScope", "HandoverBandSlot", "QueueRowSlot"].sort());
   for (const [name, s] of [
@@ -101,6 +121,8 @@ test("K380-SL-002 差し込み口の先の 2 つのファイル：F6 は DetailS
     [F8_SLOTS, f8],
   ] as const) {
     const c = code(s);
+    // 区画のファイルからの書き出しだけ（K-382 の後）なら中身はここに無い：区画のファイルは K382-SL-001 と各画面の葉の試験が見る
+    if (!/export\s+function\b/.test(c)) continue;
     expect(c, `${name} が口や見張りを使う`).not.toMatch(
       /\bfetch\(|lib\/api|useEffect|useQuery|useState|from "@\/lib\/auth/,
     );
@@ -109,7 +131,7 @@ test("K380-SL-002 差し込み口の先の 2 つのファイル：F6 は DetailS
   }
 });
 
-test("K380-SL-003 差し込み口は前からのファイルに入っている：ticket-detail.tsx に F6.DetailScope・F8.DetailScope・F6.StageSlot・F6.TitleSlot・F8.HandoverBandSlot・F6.HoldBandSlot・F6.SectionSlot、detail-panel.tsx に F6.PanelTabsSlot・F6.ActualTimeSlot・F8.AssigneeSlot、queue-table.tsx に F8.QueueRowSlot、detail-head.tsx の頭の行は段の札の差し込み口 stageSlot を受ける", () => {
+test("K380-SL-003 差し込み口は前からのファイルに入っている：ticket-detail.tsx の DetailBody に先読みの F6.usePrefetchDetail、ticket-detail.tsx に F6.DetailScope・F8.DetailScope・F6.StageSlot・F6.TitleSlot・F8.HandoverBandSlot・F6.HoldBandSlot・F6.SectionSlot、detail-panel.tsx に F6.PanelTabsSlot・F6.ActualTimeSlot・F8.AssigneeSlot、queue-table.tsx に F8.QueueRowSlot、detail-head.tsx の頭の行は段の札の差し込み口 stageSlot を受ける", () => {
   const want: [string, string[]][] = [
     [
       `${F4}/ticket-detail.tsx`,
@@ -131,6 +153,10 @@ test("K380-SL-003 差し込み口は前からのファイルに入っている�
     const c = code(src(file));
     for (const n of names) if (!c.includes(`<${n}`)) bad.push(`${file} に <${n} が無い`);
   }
+  const detail = code(src(`${F4}/ticket-detail.tsx`));
+  const body = detail.slice(detail.indexOf("function DetailBody"), detail.indexOf("function DetailView"));
+  if (!/F6\.usePrefetchDetail\(\s*id\s*,/.test(body))
+    bad.push("ticket-detail.tsx の DetailBody に F6.usePrefetchDetail(id, …) が無い（詳細の答えを待たない先読み）");
   const head = code(src(`${F4}/detail-head.tsx`));
   if (!/stageSlot\??\s*:/.test(head)) bad.push("detail-head.tsx の DetailMeta が stageSlot を受けない");
   if (!/export function StagePill\b/.test(head)) bad.push("detail-head.tsx が StagePill（今の段の札）を書き出さない");
@@ -181,7 +207,7 @@ test("K380-CV-001 キャンバスの詳細の形の絵 7 枚と作り手 k257.py
 
 // ---- 実ブラウザ：差し込み口を入れても詳細と承認待ちは今のまま ----
 
-test("K380-UI-001 幅 1440・作業中（帯なし）：頭の行・題名・パネルのタブ・属性・区画が今のまま（段の札「作業中」・タブ 属性／やり取り（押せない）／高本のAI・担当者「高本」・実績は空・区画 3 つ）。帯の入れ物は空で data-shown が無い・描き直しの誤り 0", async ({
+test("K380-UI-001 幅 1440・作業中（帯なし）：頭の行・題名・パネルのタブ・属性・区画が今のまま（段の札「作業中」・タブ 属性／やり取り／高本のAI・担当者「高本」・実績は空・区画 3 つ）。帯の入れ物は空で data-shown が無い・描き直しの誤り 0", async ({
   page,
 }) => {
   const { errors } = await openWith(page, { stage: "doing" }, 1440, {}, "作業中");
@@ -189,7 +215,7 @@ test("K380-UI-001 幅 1440・作業中（帯なし）：頭の行・題名・パ
   await expect(part(page, "start")).toContainText("開始日 10/30");
   const tabs = panel(page).getByRole("navigation", { name: "パネルのタブ" });
   await expect(tabs.getByRole("button")).toHaveText(["属性", "やり取り", "高本のAI"]);
-  await expect(tabs.getByRole("button", { name: "やり取り", exact: true })).toHaveAttribute("aria-disabled", "true");
+  // やり取りが押せるかは見ない（押せない形は前からの K226-UI-008 が見て、押せる形にする K-392 がそちらを替える）
   const field = (k: string) =>
     panel(page)
       .locator(".k-detail-field")

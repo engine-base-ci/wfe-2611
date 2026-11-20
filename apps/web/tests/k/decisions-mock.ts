@@ -1,7 +1,7 @@
 // 決定ログの画面の試験の道具（K-397 が持つ。K-398 も読む・替えない）。網の手前の差し替えと、詳細を開く手順と、区画の引き方。
 //   詳細の口は前からの土台 tests/features/F5/approve-complete.harness.ts の mockApi で差し替え、本文に「決定ログ」の区画（鍵 decisions）を足す。
 //   決定の口の形（正は口の葉 K-390・K-391 の md。K-397.md の「画面が読む値・送る値」）：
-//     GET   /api/v1/tickets/:id/decisions   → { data: Decision[]（K-390 の 12 の鍵・source に元の書き込みの時刻 at を足す頼み）, meta: { can_write } }
+//     GET   /api/v1/tickets/:id/decisions   → { data: Decision[]（K-390 の 12 の鍵・source は {id, at, deleted}）, meta: { can_write } }
 //     POST  /api/v1/tickets/:id/decisions   ← { text, reason, decided_by_member_id, decided_note, source_message_id? } → 201 { data: { decision, message_id } }
 //     PATCH /api/v1/ticket_decisions/:id    ← { action: "revise", text, reason } | { action: "cancel", reason } → 200 { data: { decision, previous, message_id } }（K-398）
 //   決めた人の候補は前からの口 GET /api/v1/members（scope_id）。本人の Bridge（127.0.0.1:38617）には届かせない（土台が止める）。固定の待ちは使わない。
@@ -26,7 +26,7 @@ export interface Who {
   id: string;
   display_name: string;
 }
-/** K-390 の決定の答えの形（12 の鍵）。source.at（元の書き込みの時刻）は K-390 に足してもらう頼み（K-397.md） */
+/** K-390 の決定の答えの形（12 の鍵）。source は {id, at（元の書き込みの時刻）, deleted}（K-390.md・K390-API-006） */
 export interface Decision {
   id: string;
   ticket_id: string;

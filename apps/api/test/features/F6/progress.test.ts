@@ -8,7 +8,10 @@ import {
   CONF_BUSY,
   CONF_DONE,
   VAL_STAGE,
-  VAL_HOLD,
+  HOLD_REASON_TEXT,
+  HOLD_RESUME_TEXT,
+  VAL_HOLD_REASON,
+  VAL_HOLD_RESUME,
   VAL_NOT_YET,
   NOT_YET_FIELD,
   STAGE_KIND,
@@ -111,22 +114,24 @@ describe("K-387 段を変える（作業の段・人が動かす）", () => {
     expect((await lines(t.id)).map((l) => l.body)).toEqual(["高本 が保留の理由を直した（理由：見積の確認待ち・再開の条件：11/25 に聞き直す）"]);
   });
 
-  it("K387-API-005 保留にするのに理由か再開の条件が無い・空・空白だけ（全角の空白も）：422 E-VAL-041・無い欄ごとの明細・何も書かない", async () => {
+  it("K387-API-005 保留にするのに理由か再開の条件が無い・空・空白だけ（全角の空白も）：422・理由が足りなければ E-VAL-041・条件だけなら E-VAL-047・無い欄ごとの明細（欄ごとの文）・何も書かない", async () => {
     const t = await ticket({ stage: "doing" });
     const hold = await stageOf(T.tenantId, "hold");
     const before = await snapshot(t.id);
-    const cases: [Record<string, unknown>, string[]][] = [
-      [{ stage_id: hold }, ["hold_reason", "resume_condition"]],
-      [{ stage_id: hold, hold_reason: "返事待ち" }, ["resume_condition"]],
-      [{ stage_id: hold, hold_reason: "　 ", resume_condition: "来たら" }, ["hold_reason"]],
-      [{ stage_id: hold, hold_reason: "返事待ち", resume_condition: "" }, ["resume_condition"]],
+    const text: Record<string, string> = { hold_reason: HOLD_REASON_TEXT, resume_condition: HOLD_RESUME_TEXT };
+    const cases: [Record<string, unknown>, string, string[]][] = [
+      [{ stage_id: hold }, VAL_HOLD_REASON, ["hold_reason", "resume_condition"]],
+      [{ stage_id: hold, hold_reason: "返事待ち" }, VAL_HOLD_RESUME, ["resume_condition"]],
+      [{ stage_id: hold, hold_reason: "　 ", resume_condition: "来たら" }, VAL_HOLD_REASON, ["hold_reason"]],
+      [{ stage_id: hold, hold_reason: "返事待ち", resume_condition: "" }, VAL_HOLD_RESUME, ["resume_condition"]],
     ];
-    for (const [body, want] of cases) {
+    for (const [body, code, want] of cases) {
       const r = await patch(boss, t.id, body);
       expect(r.status, JSON.stringify(body)).toBe(422);
       const j = await json(r);
-      expect(j["code"], JSON.stringify(body)).toBe(VAL_HOLD);
+      expect(j["code"], JSON.stringify(body)).toBe(code);
       expect(fields(j).sort(), JSON.stringify(body)).toEqual(want);
+      for (const d of j.details ?? []) expect(d.message, `${JSON.stringify(body)} ${d.field}`).toBe(text[d.field]);
     }
     expect(await snapshot(t.id)).toEqual(before);
   });

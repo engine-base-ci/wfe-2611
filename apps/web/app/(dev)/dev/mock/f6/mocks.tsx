@@ -17,6 +17,7 @@ import {
   ActualTimeEdit,
   HoldBand,
   HoldDialog,
+  HoldReason,
   StageMenu,
   type StageView,
 } from "@/features/F6/progress/views";
@@ -111,6 +112,13 @@ export const MOCKS: readonly MockEntry[] = [
     screen: "tickets",
     ps: "PS2",
     label: "完了したチケットを開き直す（段の札のメニュー）",
+    ticket: "K-395",
+  },
+  {
+    id: "prog-hold-reason",
+    screen: "tickets",
+    ps: "PS2",
+    label: "保留中だが承認と実行の帯が出ている：保留の帯は譲り、段の札の横に「理由を見る」（開いた）",
     ticket: "K-395",
   },
   {
@@ -598,6 +606,27 @@ function view(id: string, theme: Theme): ReactNode {
           stage={menu(ST.done!, true)}
           band={<Band tone="ok" title={completedLine({ at: "2026-11-02T06:30:00Z", by: "高本 聖斗" })} />}
           panel={<TalkBody items={THREAD_FULL} composer={{ notify: DEFAULT_NOTIFY, stageLocked: true }} />}
+        />
+      );
+    case "prog-hold-reason":
+      return (
+        <Page
+          theme={theme}
+          ps="PS2"
+          stage={
+            <>
+              {menu(ST.hold!)}
+              <HoldReason
+                reason="先方の検収が終わるまで請求できないため"
+                resume="検収の完了の連絡が来たら"
+                by="11/01 10:41 佐藤 が保留にした"
+                open
+              />
+            </>
+          }
+          band={<Band tone="danger" role="alert" title="実行が止まりました" sub="（承認と実行の帯は今のまま）" />}
+          count={1}
+          panel={<TalkBody items={THREAD_FULL} composer={{ notify: DEFAULT_NOTIFY }} />}
         />
       );
     case "talk-list":

@@ -21,9 +21,11 @@ import {
   viewer,
   outsider,
   json,
+  one,
   fields,
   asMember,
   ticket,
+  post,
   decision,
   list,
   change,
@@ -125,6 +127,28 @@ describe("K-391 決定を改める", () => {
 });
 
 describe("K-391 決定を取り消す", () => {
+  it("K391-API-017 取り消した決定の元の書き込みは「決定にした」でなくなる（やり取りの message.decided の関数 app.ticket_message_decided が false・K-383 の関数をこの葉が作り直す）。改めた決定の元は true のまま", async () => {
+    const t = await ticket();
+    const cancelSrc = await post(t, writer, "郵送もしてほしいと先方から");
+    const reviseSrc = await post(t, writer, "支払いは翌月末でよいと先方から");
+    const put = async (text: string, src: string) =>
+      (
+        await one<{ id: string }>(
+          "insert into ticket_decisions (tenant_id, ticket_id, text, decided_by, source_message_id, created_by) values ($1, $2, $3, $4, $5, $4) returning id",
+          [t.tenant, t.id, text, boss.id, src],
+        )
+      ).id;
+    const decidedOf = async (m: string) => (await one<{ v: boolean }>("select app.ticket_message_decided($1) as v", [m])).v;
+    const toCancel = await put("郵送もする", cancelSrc);
+    const toRevise = await put("支払いは翌月末", reviseSrc);
+    expect(await decidedOf(cancelSrc)).toBe(true);
+    expect(await decidedOf(reviseSrc)).toBe(true);
+    await ok(await change(writer, toCancel, { action: "cancel", reason: "先方が不要と" }));
+    await ok(await change(writer, toRevise, { action: "revise", text: "支払いは翌々月末", reason: "先方の締めが変わった" }));
+    expect(await decidedOf(cancelSrc)).toBe(false);
+    expect(await decidedOf(reviseSrc)).toBe(true);
+  });
+
   it("K391-API-006 理由を付けて取り消す：200・取り消した時刻と人と理由・字はそのまま・行は消えない・やり取りに 1 行・一覧の下に回る", async () => {
     const t = await ticket();
     const keep = await decision(t, { text: "見積は税込", agoMin: 40 });

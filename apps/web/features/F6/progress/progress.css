@@ -30,6 +30,32 @@
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-label-md);
 }
+.k-prog-reason-btn {
+  border: 0;
+  background: transparent;
+  padding: 0 var(--k-s-xs);
+  color: var(--k-primary);
+  font-family: inherit;
+  font-size: var(--k-text-label-md);
+  cursor: pointer;
+}
+.k-prog-reason-btn:focus-visible {
+  outline: var(--k-c-approvals-chip-on-border);
+  outline-offset: var(--k-s-xs);
+}
+.k-prog-reason {
+  display: grid;
+  gap: var(--k-s-xs);
+  min-width: calc(var(--k-s-2xl) * 2);
+  padding: var(--k-s-sm);
+  font-size: var(--k-text-body-sm);
+}
+.k-prog-reason p {
+  margin: 0;
+}
+.k-prog-reason-by {
+  color: var(--k-on-surface-variant);
+}
 .k-prog-sep {
   margin: var(--k-s-xs) 0;
   border: 0;

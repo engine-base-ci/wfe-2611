@@ -1,9 +1,10 @@
-// K-382「段 7 の部品とモック（/dev/mock/f6 の 25 の状態）を本線に入れ、差し込み口の先に『まだ』の形の入れ物をつなぐ」の試験
+// K-382「段 7 の部品とモック（/dev/mock/f6 の 26 の状態）を本線に入れ、差し込み口の先に『まだ』の形の入れ物をつなぐ」の試験
 //   （実 Chrome と、ファイルと検査の道具を読む試験・実装より先に積む）。
 //   的：開発用の置き場 /dev/mock/f6（索引）と /dev/mock/f6/<状態>。モックは本番と同じ部品（features/F6/{progress,thread,decisions}/views.tsx・
 //     詳細の部品 features/F4/create-ticket/detail-head.tsx・components/k）を決めた値で並べたもの（段 7 の下絵・代表の OK answer=fabd031f9b37）。
 //   差し込み口の先（K-380 が置いた features/F6/detail-slots.tsx）は、区画ごとのファイルに配る：scope.tsx（DetailScope）・progress/slot.tsx（StageSlot・HoldBandSlot・ActualTimeSlot）・
-//     decisions/slot.tsx（SectionSlot）・thread/panel.tsx（PanelTabsSlot・TitleSlot）。この葉ではどれも「まだ」（中身をそのまま返すか null）で、本番の詳細は今のまま。
+//     decisions/slot.tsx（SectionSlot）・thread/panel.tsx（PanelTabsSlot・TitleSlot）・thread/prefetch.ts（usePrefetchDetail・詳細の本体が詳細と同時に呼ぶ先読み）。
+//     この葉ではどれも「まだ」（中身をそのまま返すか null・先読みは何もしない）で、本番の詳細は今のまま。
 //     後ろの画面の葉が直す入れ物 thread/composer.tsx・message-menu.tsx・from-message.tsx・composer-stage.tsx もこの葉が「まだ」（null を返す）で置く。
 //   口は呼ばない（モックは網の手前で 599・本番の詳細は前からの土台で差し替える）。本人の Bridge（127.0.0.1:38617）は 404。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -24,7 +25,7 @@ const VIEWS = ["progress/views.tsx", "thread/views.tsx", "decisions/views.tsx"].
 const CSS = ["progress/progress.css", "thread/thread.css", "decisions/decisions.css"].map((f) => join(F6, f));
 const TITLE = "セイコー様へ 11 月分の請求書を送る";
 
-/** 画面の葉と、その葉が本物にするモックの状態（11_tickets/K-382.md・K-392〜K-398.md の頭の欄 mock: と同じ・25 個） */
+/** 画面の葉と、その葉が本物にするモックの状態（11_tickets/K-382.md・K-392〜K-398.md の頭の欄 mock: と同じ・26 個） */
 const LEAVES: Record<string, readonly string[]> = {
   "K-382": ["prog-overview"],
   "K-395": [
@@ -35,6 +36,7 @@ const LEAVES: Record<string, readonly string[]> = {
     "prog-time",
     "prog-readonly",
     "prog-reopen",
+    "prog-hold-reason",
   ],
   "K-392": ["talk-list", "talk-empty", "talk-loading-failed", "talk-narrow"],
   "K-393": ["talk-compose", "talk-send", "talk-cannot"],
@@ -83,9 +85,9 @@ const topmostInside = (item: Locator) =>
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K382-MK-001 モックの状態は 25 個で、画面の葉 8 本（K-382・K-392〜K-398）が持つ状態の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
+test("K382-MK-001 モックの状態は 26 個で、画面の葉 8 本（K-382・K-392〜K-398）が持つ状態の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
   const ids = mockEntries().map((e) => e.id);
-  expect(ids.length).toBe(25);
+  expect(ids.length).toBe(26);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
   expect([...ids].sort()).toEqual([...ALL].sort());
 });
@@ -140,13 +142,14 @@ test("K382-MK-005 置き場の道 /dev/mock/f6 と /dev/mock/f6/<状態> は作�
   expect(isBuilt("/dev/mock/f6/prog-overview")).toBe(true);
 });
 
-test("K382-SL-001 差し込み口の先 features/F6/detail-slots.tsx は区画ごとのファイル（scope.tsx・progress/slot.tsx・decisions/slot.tsx・thread/panel.tsx）から 7 つを読んで書き出す。入れ物 thread/composer.tsx（TalkComposer）・message-menu.tsx（MessageMenu）・from-message.tsx（FromMessageAction）・composer-stage.tsx（ComposerStage）が在る。どれもこの葉ではまだ口を呼ばない", () => {
+test("K382-SL-001 差し込み口の先 features/F6/detail-slots.tsx は区画ごとのファイル（scope.tsx・progress/slot.tsx・decisions/slot.tsx・thread/panel.tsx・thread/prefetch.ts）から 8 つを読んで書き出す。入れ物 thread/composer.tsx（TalkComposer）・message-menu.tsx（MessageMenu）・from-message.tsx（FromMessageAction）・composer-stage.tsx（ComposerStage）が在る。どれもこの葉ではまだ口を呼ばない", () => {
   const slots = noComments(readFileSync(join(F6, "detail-slots.tsx"), "utf8"));
   const want: [string, string[]][] = [
     ["./scope", ["DetailScope"]],
     ["./progress/slot", ["StageSlot", "HoldBandSlot", "ActualTimeSlot"]],
     ["./decisions/slot", ["SectionSlot"]],
     ["./thread/panel", ["PanelTabsSlot", "TitleSlot"]],
+    ["./thread/prefetch", ["usePrefetchDetail"]],
   ];
   const bad: string[] = [];
   for (const [from, names] of want) {
@@ -177,6 +180,11 @@ test("K382-SL-001 差し込み口の先 features/F6/detail-slots.tsx は区画�
     if (!new RegExp(`export function ${n}\\b`).test(s)) bad.push(`${f} が ${n} を書き出さない`);
     if (/\bfetch\(|lib\/api|useQuery|useMutation/.test(s)) bad.push(`${f} がまだ口を呼んでいる`);
   }
+  // 先読みの口（K-392 が中身を作る・react-query で口を呼ぶのが正しい形）は、名前だけを見る（中身の字は見ない）
+  const prefetch = join(F6, "thread/prefetch.ts");
+  if (!existsSync(prefetch)) bad.push("thread/prefetch.ts が無い");
+  else if (!/export function usePrefetchDetail\b/.test(noComments(readFileSync(prefetch, "utf8"))))
+    bad.push("thread/prefetch.ts が usePrefetchDetail を書き出さない");
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
@@ -199,17 +207,27 @@ test("K382-DS-001 design_gate の D1〜D8（--part --scales --usage）が緑：�
   expect(out).not.toMatch(/\bFAIL\b/);
 });
 
-test("K382-DC-001 決定ログ：段 7 の代表の答え（answer=eaa451436670・f5cd1647389f・56812da22008・fabd031f9b37）がどれも決定の行に結ばれ、仮の名前（D-147.x7-…）が残っていない", () => {
+test("K382-DC-001 決定ログ：段 7 の節 §149（D-149.1〜）の行が 07_functional/段7-F6/決定ログに足す行.md の行とちょうど同じで、代表の答え（answer=eaa451436670・f5cd1647389f・56812da22008・fabd031f9b37）がどれも決定の行と答えの記録に結ばれ、前に決めて訂正した枠の番号（D-147.60〜・仮の D-147.x7）が残っていない", () => {
   const log = readFileSync(join(ROOT, "01_hearing/決定ログ_進行中.md"), "utf8");
-  expect(log).not.toMatch(/D-147\.x7/);
+  const plan = readFileSync(join(ROOT, "07_functional/段7-F6/決定ログに足す行.md"), "utf8");
+  expect(log).not.toMatch(/D-147\.x7|D-147\.(6\d|[7-9]\d)\b/);
+  const d149 = (s: string) => s.split("\n").filter((l) => /^\| D-149\.\d+ \|/.test(l));
+  const want = d149(plan);
+  expect(want.length, "決定ログに足す行.md の D-149 の行").toBe(27);
+  expect(want.map((l) => l.match(/D-149\.(\d+)/)![1])).toEqual(want.map((_, i) => String(i + 1)));
+  expect(log).toMatch(/^## 149\. /m);
+  expect(d149(log)).toEqual(want);
   const rows = log.split("\n").filter((l) => /^\| D-\d+(\.\d+)? \|/.test(l));
   const missing = ANSWERS.filter((a) => !rows.some((r) => r.includes(a)));
   expect(missing, `決定の行に結ばれていない答え：${missing.join("・")}`).toEqual([]);
+  const answers = readFileSync(join(ROOT, "01_hearing/decider-answers.jsonl"), "utf8");
+  const unrecorded = ANSWERS.filter((a) => !answers.includes(`"${a}"`));
+  expect(unrecorded, `答えの記録に無い答え：${unrecorded.join("・")}`).toEqual([]);
 });
 
 // ---- 実ブラウザ：モックの全部の状態が描ける ----
 
-test("K382-UI-001 索引 /dev/mock/f6：見出し tickets と 25 のリンクが出て、各リンクの先は /dev/mock/f6/<状態>", async ({
+test("K382-UI-001 索引 /dev/mock/f6：見出し tickets と 26 のリンクが出て、各リンクの先は /dev/mock/f6/<状態>", async ({
   page,
 }) => {
   await guard(page);
@@ -228,7 +246,7 @@ for (const [row, w] of [
   ["K382-UI-003", 768],
   ["K382-UI-004", 1440],
 ] as const) {
-  test(`${row} 幅 ${w}：25 の状態が 200 で開き、「この状態はありません」が無く、頁の h1 がちょうど 1 つで題名「${TITLE}」・横のはみ出し 0`, async ({
+  test(`${row} 幅 ${w}：26 の状態が 200 で開き、「この状態はありません」が無く、頁の h1 がちょうど 1 つで題名「${TITLE}」・横のはみ出し 0`, async ({
     page,
   }) => {
     test.setTimeout(240_000);
@@ -247,7 +265,7 @@ for (const [row, w] of [
   });
 }
 
-test("K382-UI-005 25 の状態（幅 1440）で pageerror と hydration の知らせが 0", async ({ page }) => {
+test("K382-UI-005 26 の状態（幅 1440）で pageerror と hydration の知らせが 0", async ({ page }) => {
   test.setTimeout(180_000);
   await guard(page);
   const errors: string[] = [];
@@ -286,7 +304,7 @@ test("K382-UI-007 段のメニュー（prog-menu・幅 1440 と 375）：開い�
   }
 });
 
-test("K382-UI-008 本番の詳細（/tickets/<id>・幅 1440・作業中）は差し込み口の先をつないでも今のまま：段の札「作業中」は押せる形でない・タブは 属性／やり取り（押せない）／高本のAI・実績は空・題名の下に帯も「やり取り N」も無い", async ({
+test("K382-UI-008 本番の詳細（/tickets/<id>・幅 1440・作業中）は差し込み口の先をつないでも今のまま：段の札「作業中」は押せる形でない・タブは 属性／やり取り／高本のAI（やり取りが押せるかは K-392 の試験が見る）・実績は空・題名の下に帯も「やり取り N」も無い", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -304,7 +322,8 @@ test("K382-UI-008 本番の詳細（/tickets/<id>・幅 1440・作業中）は�
   expect(await stage.evaluate((e) => e.tagName)).toBe("SPAN");
   const tabs = page.getByRole("navigation", { name: "パネルのタブ" });
   await expect(tabs.getByRole("button")).toHaveText(["属性", "やり取り", "高本のAI"]);
-  await expect(tabs.getByRole("button", { name: "やり取り", exact: true })).toHaveAttribute("aria-disabled", "true");
+  // やり取りのタブは在って名前が「やり取り」であることだけを見る（押せる形にするのは K-392・押せることは K392 の行と前からの K226-UI-008 が見る）
+  await expect(tabs.getByRole("button", { name: "やり取り", exact: true })).toHaveCount(1);
   const actual = page
     .locator(".k-detail-field")
     .filter({ has: page.locator('dt:text-is("実績")') })

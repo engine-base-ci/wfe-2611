@@ -19,7 +19,10 @@ import { makeFixture, type Fixture, type Person } from "../fixture.js";
 export const CONF_BUSY = "E-CONF-030"; // AI が動いている間と承認待ちの間は、状態を変えられません（㉒）
 export const CONF_DONE = "E-CONF-032"; // 完了したチケットは、開き直してから状態を変える
 export const VAL_STAGE = "E-VAL-040"; // この状態には、ここから変えられません（仕組みの段・完了・無い段）
-export const VAL_HOLD = "E-VAL-041"; // 保留の理由と再開の条件を書いてください（D-125.33）
+export const VAL_HOLD_REASON = "E-VAL-041"; // 保留の理由を書いてください（D-125.33・正のモック prog-hold-dialog の欄の下の文）
+export const VAL_HOLD_RESUME = "E-VAL-047"; // 再開の条件を書いてください（同じ・欄ごとに番号を分けた）
+export const HOLD_REASON_TEXT = "保留の理由を書いてください";
+export const HOLD_RESUME_TEXT = "再開の条件を書いてください";
 export const VAL_NOT_YET = "E-VAL-018"; // まだ使えない（ほかの欄は段 8 で作る・K-92 と同じやり方）
 export const NOT_YET_FIELD = "この欄はまだ変えられません";
 export const STAGE_KIND = "ticket.stage_changed"; // 担当者でない人が段を変えたときの受け箱の知らせ（⑦）

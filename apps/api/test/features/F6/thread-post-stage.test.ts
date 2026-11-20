@@ -12,7 +12,8 @@ import {
   CONF_BUSY,
   CONF_DONE,
   VAL_STAGE,
-  VAL_HOLD,
+  HOLD_RESUME_TEXT,
+  VAL_HOLD_RESUME,
   STAGE_KIND,
   f,
   T,
@@ -89,13 +90,14 @@ describe("K-389 書き込みと一緒に段を変える", () => {
     ]);
   });
 
-  it("K389-API-003 保留にするのに理由か再開の条件が無い：422 E-VAL-041・書き込みも段も残らない（1 つの取引）", async () => {
+  it("K389-API-003 保留にするのに再開の条件が無い：422 E-VAL-047（欄 resume_condition・文は「再開の条件を書いてください」）・書き込みも段も残らない（1 つの取引）", async () => {
     const t = await ticket({ stage: "doing" });
     const r = await say(boss, t.id, { body: "止めます", stage_id: await stageOf(T.tenantId, "hold"), hold_reason: "待ち" });
     expect(r.status).toBe(422);
     const j = await json(r);
-    expect(j["code"]).toBe(VAL_HOLD);
+    expect(j["code"]).toBe(VAL_HOLD_RESUME);
     expect(fields(j)).toEqual(["resume_condition"]);
+    expect(j.details?.[0]?.message).toBe(HOLD_RESUME_TEXT);
     await nothing(t.id, "doing");
   });
 

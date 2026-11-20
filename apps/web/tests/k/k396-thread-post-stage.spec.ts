@@ -28,6 +28,9 @@ test.use({ timezoneId: "Asia/Tokyo" });
 const CATALOG: Record<string, string> = Object.fromEntries(Object.values(ENTRIES).map((e) => [e.id, e.message]));
 const LOCKED_TEXT = "AI が動いている間と承認待ちの間は、状態を変えられません";
 const FAILED = "送れませんでした。もう一度お試しください（書いた字は残っています）";
+/** 保留の欄ごとの文（K-387 が正本に足す E-VAL-041・E-VAL-047。モック prog-hold-dialog の欄の下と同じ字・確かめは K-395 の progress/hold-fields.ts） */
+const HOLD_REASON_REQ = "保留の理由を書いてください";
+const HOLD_RESUME_REQ = "再開の条件を書いてください";
 const stageBtn = (page: Page) => panel(page).getByRole("button", { name: /^状態 / });
 const send = (page: Page) => panel(page).getByRole("button", { name: /^(書き込む|送っています…)$/ });
 const reason = (page: Page) => panel(page).getByRole("textbox", { name: /^保留の理由/ });
@@ -138,6 +141,11 @@ test("K396-UI-004 保留…を選ぶと書く欄の中に「保留の理由」�
   await send(page).click();
   await expect(reason(page)).toHaveAttribute("aria-invalid", "true");
   await expect(resume(page)).toHaveAttribute("aria-invalid", "true");
+  const hold = panel(page).locator(".k-talk-hold");
+  await expect(hold).toContainText(HOLD_REASON_REQ);
+  await expect(hold).toContainText(HOLD_RESUME_REQ);
+  expect(CATALOG["E-VAL-041"]).toBe(HOLD_REASON_REQ);
+  expect(CATALOG["E-VAL-047"]).toBe(HOLD_RESUME_REQ);
   expect(t.posts).toHaveLength(0);
 });
 

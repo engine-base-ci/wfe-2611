@@ -500,3 +500,45 @@ test("K392-UI-023 仕組みの行（system）は本文の字をそのまま 1 �
   await openThread(page);
   await expect(panel(page).locator(".k-talk-line")).toHaveText([/高本のAI に任せました\s*09:00/, /承認から 24 時間を過ぎました\s*09:30/]);
 });
+
+test("K392-UI-024 変更の 1 行の字（口の葉 K-387・K-388・K-390・K-391 が書く changes の形）：名前は頭に 1 回・欄ごとの字を「・」でつなぐ。実績・開き直した・保留にした・保留の理由を直した・決定を足した／改めた／取り消した。書き込みの要素の id は msg-<書き込みの id>（K-397・K-398 の飛び先）", async ({
+  page,
+}) => {
+  await mockThread(page, {
+    items: [
+      change(SATO_W, "2025-11-01 09:00", [{ field: "actual_minutes", from: null, to: "1 時間" }]),
+      change(SATO_W, "2025-11-01 09:05", [
+        { field: "stage", from: "完了", to: "作業中", note: "開き直した" },
+        { field: "actual_minutes", from: "1 時間", to: "30 分" },
+      ]),
+      change(TAKA_W, "2025-11-01 09:10", [
+        { field: "stage", from: "作業中", to: "保留" },
+        { field: "hold_reason", from: null, to: "返事待ち" },
+        { field: "resume_condition", from: null, to: "返事が来たら" },
+      ]),
+      change(TAKA_W, "2025-11-01 09:15", [
+        { field: "hold_reason", from: "返事待ち", to: "見積の確認待ち" },
+        { field: "resume_condition", from: "返事が来たら", to: "11/25 に聞き直す" },
+      ]),
+      change(TAKA_W, "2025-11-01 09:20", [{ field: "actual_minutes", from: "30 分", to: null }]),
+      change(TAKA_W, "2025-11-01 09:25", [{ field: "decision", from: null, to: "0193c5a0-0000-7000-8000-0000000d0001", note: "add" }]),
+      change(TAKA_W, "2025-11-01 09:30", [
+        { field: "decision", from: "0193c5a0-0000-7000-8000-0000000d0001", to: "0193c5a0-0000-7000-8000-0000000d0002", note: "revise" },
+      ]),
+      change(TAKA_W, "2025-11-01 09:35", [{ field: "decision", from: "0193c5a0-0000-7000-8000-0000000d0002", to: null, note: "cancel" }]),
+      post(SUZU_W, "2025-11-01 10:20", "確認しました", { id: P_TAKA_ID }),
+    ],
+  });
+  await openThread(page);
+  await expect(panel(page).locator(".k-talk-line")).toHaveText([
+    /^\s*佐藤 が実績を 1 時間 に変えた\s*09:00\s*$/,
+    /^\s*佐藤 が開き直した・実績を 30 分 に変えた\s*09:05\s*$/,
+    /^\s*高本 が保留にした（理由：返事待ち・再開の条件：返事が来たら）\s*09:10\s*$/,
+    /^\s*高本 が保留の理由を直した（理由：見積の確認待ち・再開の条件：11\/25 に聞き直す）\s*09:15\s*$/,
+    /^\s*高本 が実績を空にした\s*09:20\s*$/,
+    /^\s*高本 が決定を足した\s*09:25\s*$/,
+    /^\s*高本 が決定を改めた\s*09:30\s*$/,
+    /^\s*高本 が決定を取り消した\s*09:35\s*$/,
+  ]);
+  await expect(postOf(page, "鈴木 一郎", "10:20")).toHaveAttribute("id", `msg-${P_TAKA_ID}`);
+});
