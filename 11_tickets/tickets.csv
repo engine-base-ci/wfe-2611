@@ -2435,7 +2435,7 @@ K-629,本線の木で spec-sync の監査（A・B・C・D・F・G・H・L・P・
 - **全体を見る確かめ（K-623・K-625・K-626 の試験から移した物。試験にせず、この葉の完了の条件で 1 回流す）**：
   - [ ] `python3 scripts/spec-sync/tier_d.py --project-root .` が赤を出さない（D0・D8・AD の線・D6。D-148 までの未登録・未判定が無い）
   - [ ] 本物の絵 183 枚が全部、上の帯（`kn-mobile-bar` か `kn-mbar`）を持つ
-  - [ ] `python3 scripts/spec-sync/project_audit.py --project-root . --json` の status が `pass`（P1〜P5 が空）
+  - [ ] `python3 scripts/spec-sync/project_audit.py --project-root . --json` の status が `pass`（P1〜P5 が空）・`sources` が `[""01_hearing/決定ログ_進行中.md""]` だけ（決定ログ以外の .md を決定として読んでいない）・`artifacts` が 500 より多い（見ない宣言が広すぎない）
   - [ ] `python3 scripts/ci/layer_audit.py`（--run なし）と `python3 scripts/ci/ci_wiring_gate.py` が緑
   - [ ] `python3 scripts/ci/pipeline-next.py check-spec-sync` が `OK`（印が今の決定ログと同じ。CI では G27＝G21 の skill-pipeline の行が毎回見る）
 - [ ] `python3 scripts/ci/layer_audit.py --run --db-range true` が緑（L の DB の層は K-627 の道具で）

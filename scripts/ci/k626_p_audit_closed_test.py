@@ -101,7 +101,7 @@ class PAuditClosedTest(unittest.TestCase):
             shutil.copy(MAP, t / "spec-dependencies.yaml")
             (t / "01_hearing").mkdir()
             shutil.copy(LOG, t / "01_hearing/決定ログ_進行中.md")
-            for rel in ("11_tickets/_old/KN-1.md", "07_qa/ci-results/x.json", "scripts/ci/zz_new_ledger.json"):
+            for rel in ("11_tickets/_old/KN-1.md", "11_tickets/K-1.md", "07_qa/ci-results/x.json", "scripts/ci/zz_new_ledger.json"):
                 (t / rel).parent.mkdir(parents=True, exist_ok=True)
                 (t / rel).write_text("{}" if rel.endswith(".json") else "# 保管\n", encoding="utf-8")
             r = subprocess.run([sys.executable, str(AUDIT), "--project-root", str(t), "--json"], capture_output=True, text=True, cwd=t)
@@ -110,6 +110,8 @@ class PAuditClosedTest(unittest.TestCase):
             self.assertNotIn("11_tickets/_old/KN-1.md", seen)
             self.assertNotIn("07_qa/ci-results/x.json", seen)
             self.assertIn("scripts/ci/zz_new_ledger.json", seen)
+            # 生きているチケット（11_tickets/K-1.md）は宣言に巻き込まれず、数えられたまま（`11_tickets/*` を丸ごと隠す宣言を許さない）
+            self.assertEqual(out["by_group"]["11_tickets"]["n"], 1)
 
     def test_K626_PAU_007_g65_place_holds_this_test_exactly_once(self) -> None:
         hits = [p.name for p in (ROOT / "scripts/ci/g65.d").glob("*.txt") if "k626_p_audit_closed_test.py" in p.read_text(encoding="utf-8")]
