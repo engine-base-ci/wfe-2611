@@ -151,6 +151,22 @@ describe("K-427 入口：NUL（U+0000）を含む入力は 422", () => {
     expect((await list(w, "view=all&q=a")).status).toBe(200);
   });
 
+  it("K427-API-009 道の値（uuid でない token）の NUL：公開の口 getInvitation・acceptInvitation は 401 を挟まず 422・VALIDATION_ERROR・欄 token。NUL の無い token は入口の確かめを通る（422 にならない）", async () => {
+    for (const [method, path] of [
+      ["GET", `/auth/invitations/ab%00cd`],
+      ["POST", `/auth/invitations/ab%00cd/accept`],
+    ] as const) {
+      const r = await f.req(method, path, method === "POST" ? { body: {} } : {});
+      const text = await r.clone().text();
+      expect(r.status, `${method} ${path} ${text}`).toBe(422);
+      const b = await json(r);
+      expect(b["code"]).toBe("VALIDATION_ERROR");
+      expect(detailsOf(b).map((d) => d.field)).toEqual(["token"]);
+    }
+    const plain = await f.req("GET", "/auth/invitations/abcd");
+    expect(plain.status, await plain.clone().text()).not.toBe(422);
+  });
+
   it("K427-API-007 2 層目：DB が NUL で落ちた番号（text の 22021・jsonb の 22P05）は DB の決まりに合わない入力として数える。無関係の番号は数えない", () => {
     expect(dbInputFailure({ code: "22021" })).not.toBeNull();
     expect(dbInputFailure({ code: "22P05" })).not.toBeNull();

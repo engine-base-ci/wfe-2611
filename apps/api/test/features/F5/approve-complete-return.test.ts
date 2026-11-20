@@ -166,7 +166,10 @@ describe("K-63 承認して完了する：入力・失敗・守り（口・本�
     // NUL は入口の 422（VALIDATION_ERROR・欄 note）。空になった理由の E-VAL-020 ではない
     const nul = await giveBack(boss, d3.approvalId, "戻す\u0000");
     expect(nul.status, await nul.clone().text()).toBe(422);
-    expect(JSON.stringify(await json(nul))).not.toContain(VAL_REASON_EMPTY);
+    const nulBody = (await json(nul)) as { code?: string; details?: { field: string }[] };
+    expect(nulBody.code).toBe("VALIDATION_ERROR");
+    expect((nulBody.details ?? []).map((d) => d.field)).toEqual(["note"]);
+    expect(JSON.stringify(nulBody)).not.toContain(VAL_REASON_EMPTY);
   });
 
   it("K63-API-049 守り × 承認・差し戻しの答えの形：id・decision・decided_at・status_id・ticket_id・run_id・pc（live／asleep）だけ", async () => {

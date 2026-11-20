@@ -718,7 +718,9 @@ describe("K-57 入力・失敗・操作の揺れ・守り", () => {
     const code = (await pair(d)).code;
     const nul = await claim(code, "My\u0000PC");
     expect(nul.status, await nul.clone().text()).toBe(422);
-    expect(JSON.stringify(await json(nul))).toContain("device_label");
+    const nulBody = (await json(nul)) as { code?: string; details?: { field: string }[] };
+    expect(nulBody.code).toBe("VALIDATION_ERROR");
+    expect((nulBody.details ?? []).map((d) => d.field)).toEqual(["device_label"]);
     expect((await sessionRow((await claimOk(code, "MyPC")).device_id))["device_label"]).toBe("MyPC");
   });
 

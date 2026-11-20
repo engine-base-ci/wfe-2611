@@ -527,7 +527,9 @@ describe("K-51 入力", () => {
     // K-427：NUL（Postgres の text に入らない字）は入口が 422・欄 name で断る（前は黙って取り除いて 201 にしていた）。登録の行は増えない
     const nul = await signup(okBody("html-nul", { name: "高本\u0000" }));
     expect(nul.status, await nul.clone().text()).toBe(422);
-    expect(JSON.stringify(await nul.json())).toContain("name");
+    const nulBody = (await nul.json()) as { code?: string; details?: { field: string }[] };
+    expect(nulBody.code).toBe("VALIDATION_ERROR");
+    expect((nulBody.details ?? []).map((d) => d.field)).toEqual(["name"]);
     expect(await pending(email("html-nul"))).toHaveLength(0);
     const r = await signup(
       okBody("html", { name: "<img src=x onerror=alert(1)>\u0001高本\u0007", company_name: "<b>社</b>\u001b" }),
