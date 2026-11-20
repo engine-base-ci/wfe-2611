@@ -377,7 +377,7 @@ describe("K-421 リンクの下見と参加（F2 の口の直し）", () => {
     expect((await h.authUsers(ea)) + (await h.authUsers(eb))).toBe(1);
   });
 
-  it("K421-API-022 新しい人の参加の手順 S2（受諾：所属を書く）の失敗：503・E-PAGE-003・手順 S1 で作った利用者は後片付けで消える・招待は使われない", async () => {
+  it("K421-API-022 新しい人の参加の手順 S3（受諾：所属を書く）の失敗：503・E-PAGE-003・手順 S2 で作った利用者は後片付けで消える・招待は使われない", async () => {
     const host = await h.owner("host022");
     const tk = await linkOf(host);
     const email = h.email("new022");
@@ -390,7 +390,7 @@ describe("K-421 リンクの下見と参加（F2 の口の直し）", () => {
     expect((await linkRows(host.tenantId)).rows[0]!.accepted_member_id).toBeNull();
   });
 
-  it("K421-API-023 手順 S2 の失敗の後片付け（作った利用者を消す）も失敗：503・ログに「作った利用者を消せなかった」の 1 行（メールの字は出さない）・利用者は 1 人残る", async () => {
+  it("K421-API-023 手順 S3 の失敗の後片付け（作った利用者を消す）も失敗：503・ログに「作った利用者を消せなかった」の 1 行（メールの字は出さない）・利用者は 1 人残る", async () => {
     const host = await h.owner("host023");
     const tk = await linkOf(host);
     const email = h.email("new023");
@@ -406,6 +406,34 @@ describe("K-421 リンクの下見と参加（F2 の口の直し）", () => {
     expect(logs).toContain("作った利用者を消せなかった");
     expect(logs).not.toContain(email);
     expect(await h.authUsers(email)).toBe(1);
+  });
+
+  it("K421-API-024 手順 S4（今のアカウントで参加）の失敗：503・E-PAGE-003・所属 0・招待は使われない（ほかの人がまだ使える）・そのログインの印は元の会社のまま", async () => {
+    const host = await h.owner("host024");
+    const me = await h.makeUser("me024");
+    const tk = await linkOf(host);
+    const t = await h.tokenOf(me);
+    const before = await h.admin.query<{ tenant_id: string | null }>(
+      "select x.tenant_id from sessions x join kaname_auth.session a on a.id = x.auth_session_id where a.token = $1",
+      [t],
+    );
+    await failOn("tenant_memberships", "insert", `new.tenant_id = '${host.tenantId}'`, async () => {
+      const r = await h.accept(tk, {}, { headers: h.bearer(t) });
+      expect(r.status, await r.clone().text()).toBe(503);
+      expect(JSON.stringify(await h.json(r))).toContain("E-PAGE-003");
+    });
+    expect(
+      await n("select count(*) as n from tenant_memberships where tenant_id = $1 and auth_user_id = $2", [
+        host.tenantId,
+        me.userId,
+      ]),
+    ).toBe(0);
+    expect((await linkRows(host.tenantId)).rows[0]!.accepted_member_id).toBeNull();
+    const after = await h.admin.query<{ tenant_id: string | null }>(
+      "select x.tenant_id from sessions x join kaname_auth.session a on a.id = x.auth_session_id where a.token = $1",
+      [t],
+    );
+    expect(after.rows[0]?.tenant_id ?? null).toBe(before.rows[0]?.tenant_id ?? null);
   });
 });
 
