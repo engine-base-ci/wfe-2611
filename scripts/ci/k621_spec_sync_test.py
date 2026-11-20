@@ -124,6 +124,11 @@ class SpecSyncTest(unittest.TestCase):
         self.assertEqual(r.check()[0], 0)
         r.record(stamp="not-a-hash")  # 印が決定ログの印でなければ赤
         self.assertEqual(r.check()[0], 1)
+        rec = r.record()
+        rec.write_text("{壊れた記録", encoding="utf-8")  # 読めない記録は例外で落ちず赤の文で終わる
+        code, msg = r.check()
+        self.assertEqual(code, 1, msg)
+        self.assertTrue(msg.startswith("FAIL"), msg)
 
     def test_K621_SYNC_005_not_pass_is_red_even_when_stamp_matches(self) -> None:
         r = self.root()
