@@ -2,7 +2,7 @@
 //   名前の頭の行 ID（K429-API-…）は 11_tickets/K-429.md の表の行に 1 対 1 で結ぶ。土台は K-62 の delegate-kit.ts（本物の Postgres・本物の口）。
 //   契約の fuzz（Schemathesis）の揺れに頼らず、決めた形の入力と答えを直に確かめる。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
 //   決め（控え帳 answer=f0f290e785a9）：422 は契約に書ける形の誤りだけ・検査の例外は足さない。
-//     ① phase・status が空の行は「AI に任せた実行」ではない（実行を作る 3 つの道はどれも両方を入れる）ので、読む関数が返さない（1 件は 404・一覧は外す）。契約の形（phase・status は文字）は変えない
+//     ① phase・status が空の行は「AI に任せた実行」ではない（実行を作る 4 つの道はどれも両方を入れる）ので、読む関数が返さない（1 件は 404・一覧は外す）。契約の形（phase・status は文字）は変えない
 //     ② 一覧の問い合わせ（limit・cursor・sort）は、契約に書いた形（limit 1〜200・cursor は数 1〜9 桁・sort は表の列名 27 個）だけを受け、外れたら 422・欄の名前つき
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -180,12 +180,16 @@ describe("K-429 一覧の問い合わせは契約の形だけを受ける（limi
     }
   });
 
-  it("K429-API-009 守り × 順番：PC の印で一覧を呼ぶと、形の違う sort でも 403（権限の確かめが先・422 を先に返さない）。別の会社の人が契約の形の問い合わせで呼ぶと 404（存在を漏らさない）", async () => {
+  it("K429-API-009 守り × 順番（権限 → 見えない物 → 形の誤り）：セッション無しは形の違う sort でも 401・PC の印は 403・別の会社の人は形の違う sort でも 404（存在を漏らさない・422 を先に返さない）。別の会社の人が契約の形で呼んでも 404。どれも体に data が無い", async () => {
     const t = await k.ticket(owner);
     await delegateOk(k, owner, t);
+    const none = await k.f.req("GET", `/tickets/${t}/runs?sort=-58800`);
+    expect(none.status).toBe(401);
     const asPc = await k.f.req("GET", `/tickets/${t}/runs?sort=-58800`, { headers: { "x-bridge-session": ownerPc.token } });
     expect(asPc.status).toBe(403);
-    expect((await json(asPc))["data"]).toBeUndefined();
+    const hidden = await runs(outsider, t, "?sort=-58800");
+    expect(hidden.status).toBe(404);
+    for (const r of [none, asPc, hidden]) expect((await json(r))["data"]).toBeUndefined();
     expect((await runs(outsider, t, "?sort=created_at")).status).toBe(404);
   });
 
