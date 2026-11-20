@@ -4,8 +4,8 @@
 //     ・絞りの口（members・ticket_stages・ticket_kinds）の差し替えと、読んだ数
 //     ・口に飛んだ問い合わせを「名前 → 値」の形で読む（queryOf）・日本時間の今日（todayJst）
 //   一覧の口の絞りの欄の名前は K-472・K-473 の md のとおり（assignee_id・stage_id・kind_id・client_id・done・due_from・due_to・start_from・start_to・
-//   overdue・fire・parent・sort・fields）。「AI に任せている」「自分が承認」の札・チップを押したときの欄（delegated・approving）は、
-//   K-473 に足してもらう物の仮の名前（K-478 の md「PM に確かめたいこと」1）。決まったら、まとめ役がこの道具と試験の字を合わせる。
+//   overdue・fire・parent・sort・fields）。「AI に任せている」「自分が承認」の札・チップを押したときの欄（delegated・approving・どちらも done=false を重ねる）と期限なし（due=none）は、
+//   K-473 が足す 13 欄の外の欄（K-474 の数 ai・approve と同じ集まり）。
 //   本人の Bridge（127.0.0.1:38617）には届かせない（list-mock.ts の mockList が網の手前で 404）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import type { Page, Route } from "@playwright/test";

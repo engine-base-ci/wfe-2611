@@ -421,7 +421,7 @@ const DRIVE: Record<
 > = {
   "f7-stop-broken": {
     widths: [375, 1440],
-    // モックは 4 つの原因を 1 枚に並べる。本番は 1 つずつなので、最初の 1 つ（Bridge が古い）を比べる（4 つの字は UI-002 が全部見る）
+    // モックは 1 つの原因（Bridge が古い）だけを出す。本番も reason_kind が bridge_outdated の 1 つで比べる（4 つの原因の字は reason_kind を替えて UI-002 が 1 つずつ見る）
     pairs: STOP_PAIRS,
     go: async (p, w) => {
       await open(p, { runs: stopped("bridge_outdated", "（内部の文）") }, w);

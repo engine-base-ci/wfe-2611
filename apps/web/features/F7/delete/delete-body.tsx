@@ -1,7 +1,7 @@
 "use client";
 // 消す前の確認の中身（F7・段 8・A116・キャンバス TdDelete）：「一緒に起きること」の赤い箱・30 日戻せる注意・理由（任意）。
 //   小窓 2 つ（子・孫が無い DeletePreview／ある DeleteChildrenDialog）が同じ中身を使う。値は props（口の下見の答え）で受けて描くだけ。
-//   文はキャンバスの字のまま。承認待ち・つながり・走っている実行の件数は絵に無いので案（D-151.14・D-151.15）
+//   文はキャンバスの字のまま。承認待ち・走っている実行の件数は絵に無いので案（D-151.14・D-151.15）
 import { TextField } from "@/components/k";
 import "./delete.css";
 
@@ -12,13 +12,13 @@ export type ChildChoice = "move" | "cascade" | "detach";
 export interface DeletePreviewData {
   number: string;
   title: string;
-  /** 取り下げられる承認待ちの件数と宛先（「高本」） */
+  /** 取り下げられる承認待ちの件数と宛先（「高本」。宛先の名前が分からないときは無しでよい） */
   approvals: number;
   approvalTo?: string | undefined;
   children: number;
   grandchildren?: number | undefined;
-  /** つながりの番号（外れるだけで残る） */
-  links: readonly string[];
+  /** つながりの数（外れるだけで残る。下見の答えは数だけで、番号は無い） */
+  links: number;
   attachments: number;
   artifacts: number;
   /** 走っている AI の実行（止める・案） */
@@ -29,7 +29,7 @@ export interface DeletePreviewData {
 
 /** 子・孫の行。選んだ扱いで言い方が変わる（子・孫が無ければ選びは出さず、つながりの行だけ） */
 function childLine(d: DeletePreviewData, choice: ChildChoice | undefined, parent: string | undefined): string {
-  const links = `つながり ${d.links.length} 件${d.links.length ? `（${d.links.join("・")}）` : ""}は外れるだけで残る`;
+  const links = `つながり ${d.links} 件は外れるだけで残る`;
   const kids = `子チケット ${d.children} 件${d.grandchildren ? `・孫 ${d.grandchildren} 件` : ""}`;
   if (choice === "move") return `${kids}は${parent ?? "選んだ親"}の下へ移る。${links}`;
   if (choice === "cascade") return `${kids}も一緒に消える。${links}`;
@@ -40,7 +40,10 @@ function childLine(d: DeletePreviewData, choice: ChildChoice | undefined, parent
 /** 「一緒に起きること」の行（件数が 0 のものは出さない。子・つながりの行は絵のとおりいつも出す） */
 export function togetherLines(d: DeletePreviewData, choice?: ChildChoice, parent?: string): string[] {
   const lines: string[] = [];
-  if (d.approvals > 0) lines.push(`承認待ちから取り下げられる（${d.approvalTo ?? ""} 宛 ${d.approvals} 件）`);
+  if (d.approvals > 0) {
+    const to = d.approvalTo ? `${d.approvalTo} 宛 ` : "";
+    lines.push(`承認待ちから取り下げられる（${to}${d.approvals} 件）`);
+  }
   if (d.runs > 0) lines.push(`走っている AI の実行 ${d.runs} 件は止まる`);
   lines.push(childLine(d, choice, parent));
   if (d.attachments + d.artifacts > 0) lines.push(`添付 ${d.attachments} 件・成果物 ${d.artifacts} 件も消える`);

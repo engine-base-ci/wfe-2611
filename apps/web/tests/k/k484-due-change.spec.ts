@@ -223,7 +223,7 @@ test("K484-UI-007 過去日：10/30 を選ぶとその場で格子の下に E-VA
   await expect.poll(() => errsOf(page)).not.toContain(T.past());
 });
 
-test("K484-UI-008 期限を延ばす（正常）：11/05 と理由を書いて押すと口に 1 回（due_on と reason）。小窓が閉じ、知らせ「期限を 11/05 に変えました」・期限の行が「11/05（木）」・炎と「過ぎ」が消える（getTicket の読み直しで）", async ({
+test("K484-UI-008 期限を延ばす（正常）：11/05 と理由を書いて押すと口に 1 回（due_on と due_reason）。小窓が閉じ、知らせ「期限を 11/05 に変えました」・期限の行が「11/05（木）」・炎と「過ぎ」が消える（getTicket の読み直しで）", async ({
   page,
 }) => {
   const d = await setup(page);
@@ -268,7 +268,7 @@ test("K484-UI-010 期限をなくす・理由が空：口に 0 回・理由の�
   await expect(popup(page)).toBeVisible();
 });
 
-test("K484-UI-011 期限をなくす（正常）：理由を書いて押すと口に due_on null と reason を 1 回。小窓が閉じ、知らせ「期限をなくしました」・期限の行の値が空・炎が消える。開き直しても同じ（再取得）", async ({
+test("K484-UI-011 期限をなくす（正常）：理由を書いて押すと口に due_on null と due_reason を 1 回。小窓が閉じ、知らせ「期限をなくしました」・期限の行の値が空・炎が消える。開き直しても同じ（再取得）", async ({
   page,
 }) => {
   const d = await setup(page);
@@ -310,7 +310,7 @@ test("K484-UI-012 炎の出方：期限が昨日は炎 1 つ（role=img 名前�
   await expect(flame(page)).toHaveCount(0);
 });
 
-test("K484-UI-013 期限なしのチケット：初めの選びは今日・「期限をなくす」は押せない（aria-disabled・押しても口に 0 回）。理由を書いて今日にすると口に due_on 11/02 と reason を 1 回", async ({
+test("K484-UI-013 期限なしのチケット：初めの選びは今日・「期限をなくす」は押せない（aria-disabled・押しても口に 0 回）。理由を書いて今日にすると口に due_on 11/02 と due_reason を 1 回", async ({
   page,
 }) => {
   const d = await setup(page, { due: null });

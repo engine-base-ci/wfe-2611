@@ -155,6 +155,7 @@ const GROUPS_ALL: readonly SearchGroupView[] = [
         title: "セイコー様の請求の相談",
         snippet: "請求書の送り先を先に確かめましょう",
         meta: "11/02",
+        href: "/ai/chat?c=c1",
       },
     ],
   },
@@ -294,65 +295,65 @@ function Search({ query = QUERY, kind = "all", status, groups = [], activeId, pl
 // ---------------------------------------------------------------- 状態の一覧（下絵の状態の一覧 5 章の #1〜#11）
 export const NOTICE_RENDERS: Record<string, (theme: Theme) => ReactNode> = {
   "f7-bell-open": (theme) => (
-      <Frame theme={theme}>
-        <Notices />
-      </Frame>
-    ),
+    <Frame theme={theme}>
+      <Notices />
+    </Frame>
+  ),
   "f7-bell-past": (theme) => (
-      <Frame theme={theme}>
-        <Notices past={PAST} />
-      </Frame>
-    ),
+    <Frame theme={theme}>
+      <Notices past={PAST} />
+    </Frame>
+  ),
   "f7-bell-filter": (theme) => (
-      <Frame theme={theme}>
-        <Notices items={UNREAD} onlyUnread peopleOpen />
-      </Frame>
-    ),
+    <Frame theme={theme}>
+      <Notices items={UNREAD} onlyUnread peopleOpen />
+    </Frame>
+  ),
   "f7-bell-empty": (theme) => (
-      <Frame theme={theme} notices={0}>
-        <Notices items={[]} />
-      </Frame>
-    ),
+    <Frame theme={theme} notices={0}>
+      <Notices items={[]} />
+    </Frame>
+  ),
   "f7-bell-failed": (theme) => (
-      <Frame theme={theme} notices={0}>
-        <Notices items={[]} status="failed" />
-      </Frame>
-    ),
+    <Frame theme={theme} notices={0}>
+      <Notices items={[]} status="failed" />
+    </Frame>
+  ),
   "f7-bell-mobile": (theme) => (
-      <Frame theme={theme}>
-        <Notices />
-      </Frame>
-    ),
+    <Frame theme={theme}>
+      <Notices />
+    </Frame>
+  ),
   "f7-shell-badges": (theme) => <Frame theme={theme} approvals={9} notices={3} />,
   "f7-search-start": (theme) => (
-      <Frame theme={theme}>
-        <Search query="" status="start" />
-      </Frame>
-    ),
+    <Frame theme={theme}>
+      <Search query="" status="start" />
+    </Frame>
+  ),
   "f7-search-results": (theme) => (
-      <Frame theme={theme}>
-        <OpenMobileSearch query={QUERY} />
-        <Search status="ready" groups={GROUPS_ALL} activeId="s1" />
-      </Frame>
-    ),
+    <Frame theme={theme}>
+      <OpenMobileSearch query={QUERY} />
+      <Search status="ready" groups={GROUPS_ALL} activeId="s1" />
+    </Frame>
+  ),
   "f7-search-empty": (theme) => (
-      <Frame theme={theme}>
-        <OpenMobileSearch query="セイコー 見積書" />
-        <Search query="セイコー 見積書" status="empty" />
-      </Frame>
-    ),
+    <Frame theme={theme}>
+      <OpenMobileSearch query="セイコー 見積書" />
+      <Search query="セイコー 見積書" status="empty" />
+    </Frame>
+  ),
   "f7-search-wait": (theme) => (
-      <Frame theme={theme}>
-        <Row>
-          <Search status="loading" placement="inline" />
-          <Search status="failed" placement="inline" />
-        </Row>
-      </Frame>
-    ),
+    <Frame theme={theme}>
+      <Row>
+        <Search status="loading" placement="inline" />
+        <Search status="failed" placement="inline" />
+      </Row>
+    </Frame>
+  ),
   "f7-search-mobile": (theme) => (
-      <Frame theme={theme}>
-        <OpenMobileSearch query={QUERY} />
-        <Search status="ready" groups={GROUPS_ALL} />
-      </Frame>
-    ),
+    <Frame theme={theme}>
+      <OpenMobileSearch query={QUERY} />
+      <Search status="ready" groups={GROUPS_ALL} />
+    </Frame>
+  ),
 };

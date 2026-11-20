@@ -1,7 +1,7 @@
 // K-478「絞る：自分に関わるものの数の札・絞りの札・並び・見え方の設定／一覧のかんたん・条件を組む・表示設定」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f7 の f7-mine・f7-mine-mobile・f7-filter-advanced・f7-view-settings・f7-mine-settings・f7-tidy-numbers（本番と同じ部品・代表 OK 待ち）。
 //   絞りは全部、一覧の口（listTickets）の問い合わせの欄で行う（K-472・K-473・K-474）。状態は URL の問い合わせ（?overdue=true など）が正。
-//   札の数は答えの meta.counts（K-474）。「AI に任せている」「自分が承認」の欄の名前 delegated・approving は K-473 に足してもらう物の仮の名前。
+//   札の数は答えの meta.counts（K-474）。「AI に任せている」「自分が承認」の欄の名前 delegated・approving は K-473 が足す欄（札は完了を数えないので done=false も付ける）。
 //   口は網の手前で差し替える（tests/k/f7-list-mock.ts）。固定の待ちは使わない（答えと移り終わりを待つ）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
@@ -81,7 +81,7 @@ test("K478-UI-002 期限切れの札を押す：口に overdue=true（view は m
   await expect.poll(() => lastQuery(m)["cursor"]).toBeUndefined();
 });
 
-test("K478-UI-003 今日まで・自分が承認・AI が動いている の札：口の問い合わせは 今日まで＝due_from と due_to が日本時間の今日・done=false／自分が承認＝approving=true／AI が動いている＝delegated=true（欄の名前は K-473 に合わせる）。押した札だけが押した形", async ({
+test("K478-UI-003 今日まで・自分が承認・AI が動いている の札：口の問い合わせは 今日まで＝due_from と due_to が日本時間の今日・done=false／自分が承認＝approving=true・done=false／AI が動いている＝delegated=true・done=false（欄の名前は K-473 のとおり）。押した札だけが押した形", async ({
   page,
 }) => {
   const m = await mockMine(page);
@@ -94,11 +94,11 @@ test("K478-UI-003 今日まで・自分が承認・AI が動いている の札�
   await card(page, "自分が承認").click();
   await expect(card(page, "自分が承認")).toHaveAttribute("aria-pressed", "true");
   await expect(card(page, "今日まで")).toHaveAttribute("aria-pressed", "false");
-  await expect.poll(() => lastQuery(m)).toMatchObject({ approving: "true" });
+  await expect.poll(() => lastQuery(m)).toMatchObject({ approving: "true", done: "false" });
   await expect.poll(() => lastQuery(m)["due_from"]).toBeUndefined();
   await card(page, "AI が動いている").click();
   await expect(card(page, "AI が動いている")).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => lastQuery(m)).toMatchObject({ delegated: "true" });
+  await expect.poll(() => lastQuery(m)).toMatchObject({ delegated: "true", done: "false" });
   await expect.poll(() => lastQuery(m)["approving"]).toBeUndefined();
 });
 

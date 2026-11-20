@@ -5,7 +5,7 @@
 //   画面に出す文はキャンバス（StFailed・TdMore・TdDelete）の字のまま。絵に無い所の文は部品のコメントに「案」と書いてある
 import { Bot, PanelRight } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
-import { Confirm, DocTools, MenuItem, Prose, Shell, Toaster, useNotify, type Crumb, type Group } from "@/components/k";
+import { DocTools, MenuItem, Prose, Shell, Toaster, useNotify, type Crumb, type Group } from "@/components/k";
 import { DetailMeta, InertButton } from "@/features/F4/create-ticket/detail-head";
 import { ListTable } from "@/features/F4/ticket-list/list-table";
 import { ListViews } from "@/features/F4/ticket-list/list-views";
@@ -259,14 +259,23 @@ const FAILED_REASON = "金額が見積 EG-097 の月額と合いませんでし�
 const hand = (kind: Parameters<typeof StopHand>[0]["kind"], canAct = true) => (
   <StopHand kind={kind} canAct={canAct} assignee="高本" />
 );
-const BROKEN: readonly BrokenCause[] = ["bridge-old", "claude-broken", "claude-login", "browser"];
-const running = withStage(INVOICE, "running", "実行中");
 
 function StopFailed({ canAct = true }: { canAct?: boolean }) {
   return (
     <StopReason who={WHO} kind="check-failed" detail={FAILED_REASON} hand={hand("check-failed", canAct)}>
       <CheckTable />
     </StopReason>
+  );
+}
+
+/** 壊れた帯。原因（口の答えの reason_kind から決まる 4 つ）を props で替えられる。見本は Bridge が古い */
+function StopBroken({ theme, cause = "bridge-old" }: { theme: Theme; cause?: BrokenCause }) {
+  return (
+    <Detail
+      theme={theme}
+      t={INVOICE}
+      band={<StopReason who={WHO} kind="broken" cause={cause} hand={hand("broken")} />}
+    />
   );
 }
 
@@ -280,50 +289,11 @@ const entry = (
 
 const STOP_ENTRIES: readonly MockEntry[] = [
   entry(
-    "f7-stop-pc-closed",
-    "理由：PC が閉じている（承認済みで実行待ち・承認から 3 時間）",
-    "K-486",
-    [375, 1440],
-    (theme) => (
-      <Detail
-        theme={theme}
-        t={running}
-        band={<StopReason who={WHO} kind="pc-closed" since="承認から 3 時間" hand={hand("pc-closed")} />}
-      />
-    ),
-  ),
-  entry("f7-stop-ask-again", "承認から 24 時間を過ぎた：実行の前にもう一度聞く", "K-486", [1440], (theme) => (
-    <Detail
-      theme={theme}
-      t={running}
-      band={<StopReason who={WHO} kind="ask-again" hand={hand("ask-again")} />}
-      dialog={
-        <Confirm
-          title="もう一度、実行してよいですか？"
-          description="EG-128 は 11/19 20:00 に承認されましたが、PC が閉じていたため、まだ実行されていません。承認から 24 時間を過ぎたので、実行の前にもう一度聞いています。"
-          confirmLabel="実行する"
-          tone="primary"
-          open
-          onOpenChange={() => undefined}
-          onConfirm={() => undefined}
-        />
-      }
-    />
-  )),
-  entry(
     "f7-stop-broken",
-    "理由：PC か AI が壊れた（Bridge が古い・本体が落ちてきていない・ログインしていない・ブラウザとつながらない）→ PC をつなぐへ",
+    "理由：PC か AI が壊れた（Bridge が古い。ほかの 3 つは理由の字と案内だけが替わる）→ PC をつなぐへ",
     "K-486",
     [375, 1440],
-    (theme) => (
-      <Detail
-        theme={theme}
-        t={INVOICE}
-        band={BROKEN.map((c) => (
-          <StopReason key={c} who={WHO} kind="broken" cause={c} hand={hand("broken")} />
-        ))}
-      />
-    ),
+    (theme) => <StopBroken theme={theme} />,
   ),
   entry(
     "f7-stop-retry",
@@ -340,7 +310,12 @@ const STOP_ENTRIES: readonly MockEntry[] = [
     ),
   ),
   entry("f7-stop-takeover", "一手：自分で直す（AI の仕事を外し、担当者が自分で進める）", "K-486", [1440], (theme) => (
-    <Detail theme={theme} t={INVOICE} band={<StopFailed />} dialog={<TakeoverConfirm open who={WHO} />} />
+    <Detail
+      theme={theme}
+      t={INVOICE}
+      band={<StopFailed />}
+      dialog={<TakeoverConfirm open who={WHO} assigneeName="高本" />}
+    />
   )),
   entry(
     "f7-stop-denied",
@@ -378,7 +353,7 @@ const DEL_DATA: DeletePreviewData = {
   approvals: 1,
   approvalTo: "高本",
   children: 0,
-  links: ["EG-097", "KR-031"],
+  links: 2,
   attachments: 1,
   artifacts: 1,
   runs: 0,
@@ -390,16 +365,14 @@ const DEL_PARENT: DeletePreviewData = {
   approvals: 0,
   children: 4,
   grandchildren: 2,
-  links: ["EG-097"],
+  links: 1,
   attachments: 0,
   artifacts: 0,
   runs: 0,
   restorableDays: 30,
 };
 const noop = () => undefined;
-const menu = (withArchive: boolean, canDelete = true) => (
-  <DeleteMenu defaultOpen withArchive={withArchive} canDelete={canDelete} others={STAGE5_ITEMS} />
-);
+const menu = (canDelete = true) => <DeleteMenu defaultOpen canDelete={canDelete} others={STAGE5_ITEMS} />;
 
 const deleted = (id: string, label: string, widths: MockEntry["widths"], render: MockEntry["render"]) =>
   entry(id, label, "K-590", widths, render);
@@ -433,7 +406,7 @@ const ROWS: readonly ListItem[] = [
 
 const DELETE_ENTRIES: readonly MockEntry[] = [
   deleted("f7-delete-menu", "「…」を開いた：消す（ほかの項目は段 5 の物・押せない形）", [375, 1440], (theme) => (
-    <Detail theme={theme} t={awaiting} more={menu(false)} />
+    <Detail theme={theme} t={awaiting} more={menu()} />
   )),
   deleted("f7-delete-confirm", "消す前の確認（一緒に起きること・30 日・理由・やめる／消す）", [375, 1440], (theme) => (
     <Detail
@@ -472,7 +445,7 @@ const DELETE_ENTRIES: readonly MockEntry[] = [
           open
           data={{ ...DEL_DATA, approvals: 0 }}
           reason="重複して作ってしまった"
-          notice="このチケットを消せるのは、作った人か、このグループで編集できる人だけです。消す必要があれば、その人に頼んでください"
+          notice="このチケットを消せるのは、作った人と、このグループで編集の権限を持つ人です"
           onOpenChange={noop}
         />
       }
@@ -511,9 +484,6 @@ const DELETE_ENTRIES: readonly MockEntry[] = [
         </div>
       </div>
     </Frame>
-  )),
-  deleted("f7-delete-archive", "アーカイブ（押せない形で 1 つだけ置く案・準備中）", [1440], (theme) => (
-    <Detail theme={theme} t={awaiting} more={menu(true)} />
   )),
 ];
 

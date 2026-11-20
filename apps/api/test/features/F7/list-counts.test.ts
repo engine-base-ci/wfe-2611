@@ -273,4 +273,20 @@ describe("K-474 一覧の上の数の札：いつ付くか・変わらないも�
     expect(mineFirst).toBe(allFirst);
     expect(mineFirst).toBe(mineNext);
   });
+
+  it("K474-API-015 札の絞りと数が同じ集まり：ai の数は mine を delegated=true・done=false で絞った件数と同じ・approve の数は mine を approving=true・done=false で絞った件数と同じ・today の数は due_from・due_to を今日にして done=false で絞った件数と同じ（K-473 の欄と数が同じ定義）", async () => {
+    const s = await scenario();
+    at();
+    await ticketWith(s.w, "2026-12-01", { assignee: s.w.mate, ai: true });
+    const c = await counts(s.w.me);
+    expect(c.ai).toBeGreaterThan(0);
+    expect(c.approve).toBeGreaterThan(0);
+    expect(c.today).toBeGreaterThan(0);
+    const ai = await listOk(f, s.w.me, "view=mine&delegated=true&done=false&limit=100");
+    expect(ai.data).toHaveLength(c.ai);
+    const approve = await listOk(f, s.w.me, "view=mine&approving=true&done=false&limit=100");
+    expect(approve.data).toHaveLength(c.approve);
+    const today = await listOk(f, s.w.me, "view=mine&due_from=2026-11-20&due_to=2026-11-20&done=false&limit=100");
+    expect(today.data).toHaveLength(c.today);
+  });
 });

@@ -8,79 +8,7 @@
   }
 }
 
-/* ---- 見出しの右端のメンバーの顔（概要・押せない形） ---- */
-.k-f7-overview-faces {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-s-xs);
-  margin-left: auto;
-  opacity: var(--k-c-button-disabled-opacity);
-  cursor: not-allowed;
-}
-.k-f7-overview-face {
-  display: grid;
-  place-items: center;
-  width: calc(var(--k-c-list-avatar-width) + var(--k-s-sm));
-  height: calc(var(--k-c-list-avatar-height) + var(--k-s-sm));
-  border-radius: var(--k-r-full);
-  background: var(--k-f7-tone);
-  color: var(--k-on-primary);
-  font-size: var(--k-text-label-md);
-}
-
-/* ---- 数の札 ---- */
-.k-f7-overview-cards {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--k-c-list-cards-gap);
-}
-.k-f7-overview-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-  padding: var(--k-c-list-card-pad);
-  border: var(--k-c-list-card-border);
-  border-radius: var(--k-c-list-card-radius);
-  background: var(--k-c-list-card-bg);
-  color: var(--k-on-surface-variant);
-  font: inherit;
-  font-size: var(--k-text-body-sm);
-  text-align: left;
-  cursor: pointer;
-}
-.k-f7-overview-card:hover {
-  background: var(--k-select);
-}
-.k-f7-overview-card[data-tone="danger"] {
-  border-color: var(--k-st-danger-line);
-  color: var(--k-st-on-danger-container);
-}
-.k-f7-overview-card[data-tone="warning"] {
-  border-color: var(--k-st-warning-line);
-  color: var(--k-st-on-warning-container);
-}
-.k-f7-overview-card[aria-pressed="true"] {
-  border-color: var(--k-primary);
-  background: var(--k-primary-soft);
-}
-.k-f7-overview-card-value {
-  color: var(--k-on-surface);
-  font-size: var(--k-c-list-card-value-text);
-  font-weight: var(--k-c-list-card-value-fw);
-  line-height: var(--k-c-list-card-value-lh);
-}
-
-/* ---- 表の箱の頭：見出し・件数・絞りの札・道具 ---- */
-.k-f7-overview-filter {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-c-list-filter-gap);
-  padding: var(--k-c-list-filter-pad);
-  border-bottom: var(--k-c-list-filter-border-bottom);
-}
+/* ---- 絞りの札（最近の更新の種類の札。自分に関わるものの札は features/F7/due） ---- */
 .k-f7-overview-chips {
   display: flex;
   flex-wrap: wrap;
@@ -383,11 +311,4 @@
 /* ---- 空 ---- */
 .k-f7-overview-empty {
   padding: var(--k-c-list-body-pad);
-}
-
-/* ---- 狭い幅 ---- */
-@media (max-width: 767px) {
-  .k-f7-overview-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }

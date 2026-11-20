@@ -33,28 +33,16 @@ export interface StopHandProps {
   assignee?: string | undefined;
   /** 「AI に任せる」（前からの帯の口・もう一度） */
   onDelegate?: (() => void) | undefined;
-  /** 「実行する」（24 時間を過ぎたときのもう一度聞く） */
-  onAskAgain?: (() => void) | undefined;
   /** 「自分で直す」 */
   onTakeover?: (() => void) | undefined;
 }
 
 /** 一手のボタン列（帯の右）。理由ごとに主ボタンは 1 つ。理由が PC・AI の壊れなら主は「PC をつなぐ」 */
-export function StopHand({ kind, canAct, assignee, onDelegate, onAskAgain, onTakeover }: StopHandProps) {
+export function StopHand({ kind, canAct, assignee, onDelegate, onTakeover }: StopHandProps) {
   const off = canAct
     ? {}
     : ({ "aria-disabled": true, tabIndex: -1, title: `押せるのは担当者の${assignee ?? ""}さんだけです` } as const);
   const press = (f?: () => void) => (canAct ? { onClick: f } : {});
-  if (kind === "pc-closed") return <SetupLink label="PC の状態を見る" primary={false} />;
-  if (kind === "ask-again")
-    return (
-      <>
-        <Button {...off} {...press(onAskAgain)}>
-          実行する
-        </Button>
-        <SetupLink label="PC の状態を見る" primary={false} />
-      </>
-    );
   const delegate = (primary: boolean) => (
     <Button variant={primary ? "primary" : "outlined"} {...off} {...press(onDelegate)}>
       AI に任せる
@@ -89,8 +77,6 @@ export interface StopReasonProps {
   cause?: BrokenCause | undefined;
   /** 確認で落ちた理由の全文（口が返した字のまま） */
   detail?: string | undefined;
-  /** 実行待ちの経過（「承認から 3 時間」） */
-  since?: string | undefined;
   /** 一手のボタン列（StopHand）。無ければ帯に一手を出さない */
   hand?: ReactNode;
   /** 押した結果の失敗（口が断った・もう直っていた）。帯の上の赤い箱 */
@@ -99,13 +85,13 @@ export interface StopReasonProps {
   children?: ReactNode;
 }
 
-/** 止まった理由の帯（詳細の題名の下）。理由の文は stop-copy.ts。止まった（失敗）は role=alert、待っているだけは status */
-export function StopReason({ who, kind, cause, detail, since, hand, notice, children }: StopReasonProps) {
-  const c = stopCopy({ who, kind, cause, detail, since });
+/** 止まった理由の帯（詳細の題名の下）。理由の文は stop-copy.ts。止まった（失敗）なので role=alert */
+export function StopReason({ who, kind, cause, detail, hand, notice, children }: StopReasonProps) {
+  const c = stopCopy({ who, kind, cause, detail });
   return (
     <section aria-label="止まった理由" className="k-f7-stop">
       {notice ? <NoticeBox>{notice}</NoticeBox> : null}
-      <Band tone={c.tone} role={c.tone === "danger" ? "alert" : "status"} title={c.title} sub={c.sub} acts={hand}>
+      <Band tone={c.tone} role="alert" title={c.title} sub={c.sub} acts={hand}>
         {c.lines.map((t) => (
           <BandLine key={t}>{t}</BandLine>
         ))}
@@ -133,6 +119,8 @@ export interface TakeoverConfirmProps {
   open: boolean;
   /** 「高本のAI」 */
   who: string;
+  /** 担当者の名前（やり取りに残る 1 行「〈名〉が自分で進めることにしました」の名前・K-485 が書く 1 行と同じ字） */
+  assigneeName: string;
   /** 口が断った（もう直っていた・担当者でなくなった）の赤い箱 */
   notice?: string | undefined;
   busy?: boolean;
@@ -141,11 +129,19 @@ export interface TakeoverConfirmProps {
 }
 
 /** 自分で直す：AI の仕事を外し、担当者が自分で進める。段は作業中のまま・やり取りに 1 行残る（D-151.17。字は案） */
-export function TakeoverConfirm({ open, who, notice, busy = false, onOpenChange, onConfirm }: TakeoverConfirmProps) {
+export function TakeoverConfirm({
+  open,
+  who,
+  assigneeName,
+  notice,
+  busy = false,
+  onOpenChange,
+  onConfirm,
+}: TakeoverConfirmProps) {
   return (
     <Confirm
       title="自分で直しますか？"
-      description={`${who} の仕事を外して、担当者のあなたが自分で進めます。チケットの段は「作業中」のままです。やり取りに「AI の仕事を外して、自分で進めます」と 1 行残ります。`}
+      description={`${who} の仕事を外して、担当者のあなたが自分で進めます。チケットの段は「作業中」のままです。やり取りに「${assigneeName}が自分で進めることにしました」と 1 行残ります。`}
       confirmLabel="自分で直す"
       tone="primary"
       open={open}

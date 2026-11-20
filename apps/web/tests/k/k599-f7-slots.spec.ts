@@ -1,22 +1,21 @@
-// K-599「段 8 の差し込み口（外枠の鈴と探す欄・左のメニューの保存した条件・見え方のタブ・期限の印・数の札と絞りの札・詳細の期限と「…」・止まった帯の「自分で直す」）を、入れた時点では何も出さずに足す」の試験
-//   （実 Chrome と、ファイルを読む試験・実装より先に積む）。
-//   差し込み口の名前と形（後ろの画面の葉 K-466・K-467・K-471・K-478〜K-482・K-484・K-486・K-590 が読む）：
+// K-599「段 8 の外枠と詳細の差し込み口（外枠の鈴と探す欄・左のメニューの保存した条件・詳細の期限と「…」・止まった箱ぜんたい）を、入れた時点では何も出さずに足す」の試験
+//   （実 Chrome と、ファイルを読む試験・実装より先に積む）。一覧の差し込み口（見え方のタブ・期限の印・数の札と絞りの札・extra と counts）は K-600 が持つ（試験は k600-f7-list-slots.spec.ts）。
+//   差し込み口の名前と形（後ろの画面の葉 K-466・K-467・K-471・K-479・K-484・K-486・K-590 が読む）：
 //     features/F7/shell-slots.tsx  …… useNoticeSlot・NoticeSlot・useSearchSlot・SearchSlot・SavedViewSlot（外枠。Shell の props に渡す shellProps と、Shell の中に置く node）
-//     features/F7/list-slots.tsx   …… OverviewSlot・CalendarSlot・GanttSlot・viewReady（見え方）・DueMarkSlot（表の期限セルの印）・NumberCardsSlot・MineChipsSlot（自分に関わるもの）
-//     features/F7/detail-slots.tsx …… DueSlot（期限を変える）・MoreMenuSlot（「…」）・StoppedHandSlot（止まった帯の「自分で直す」）
-//   3 つの入口は区画のファイル（features/F7/<区画>/…-slot.tsx）からの書き出しだけ。後ろの葉は自分の区画のファイルだけを直す。
-//   どの差し込み口も、この葉では「中身（children＝今の要素）をそのまま返すか、何も出さない」。だから本番の外枠・一覧・詳細の見た目と操作は今のまま。
-//   見え方のタブは viewReady（区画の READY）が true になるまで、今と同じ押せない形のまま。?view=overview|calendar|gantt は今は ?view=mine と同じ。
-//   「今のまま」を確かめる行（UI）は、後ろの葉が区画を本物にしても崩れない形にした（鈴・探す欄・タブ・数の札を押せる形に変える葉が自分の試験で見る）：
-//   見るのは「F7 の新しい口（知らせ・探す・保存した条件・概要・下見）を呼ばない」と「前からの物が残っている」だけ。
-//   口は網の手前で差し替える（一覧は tests/k/list-mock.ts・詳細は前からの土台 tests/features/F5/approve-complete.harness.ts）。固定の待ちは使わない。
+//     features/F7/detail-slots.tsx …… DueSlot（期限を変える）・MoreMenuSlot（「…」）・StoppedHandSlot（止まった箱ぜんたい。ticket・run 全体・delegate・children）
+//   2 つの入口は区画のファイル（features/F7/<区画>/…-slot.tsx）からの書き出しだけ。後ろの葉は自分の区画のファイルだけを直す。
+//   どの差し込み口も、この葉では「中身（children＝今の要素）をそのまま返すか、何も出さない」。だから本番の外枠と詳細の見た目と操作は今のまま。
+//   前からの帯の条件は 1 つだけ変わる：引き取った実行（taken_over_at がある止まった実行）は止まった箱を出さない（K-486 が自分で直すを作る前に、条件の足しだけを入れる）。
+//   「今のまま」を確かめる行（UI）は、後ろの葉が区画を本物にしても崩れない形にした（鈴・探す欄・「期限を変える」「ほかの操作」・自分で直すを押せる形に変える葉が自分の試験で見る）：
+//   見るのは「F7 の新しい口（知らせ・探す・保存した条件・消す下見）を呼ばない」と「前からの物が残っている」だけ。
+//   口は網の手前で差し替える（外枠は tests/k/list-mock.ts・詳細は前からの土台 tests/features/F5/approve-complete.harness.ts）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { mockApi, openTicket, ticketOf, withBand, type Band } from "../features/F5/approve-complete.harness";
-import { items, mockList, open, rowsOf, views } from "./list-mock";
+import { mockApi, openTicket, runView, ticketOf, withBand, type Band } from "../features/F5/approve-complete.harness";
+import { items, mockList, open } from "./list-mock";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -45,15 +44,6 @@ const exportsOf = (s: string) => {
 const F7 = "features/F7";
 const COLLECTORS: Record<string, readonly string[]> = {
   [`${F7}/shell-slots.tsx`]: ["NoticeSlot", "SavedViewSlot", "SearchSlot", "useNoticeSlot", "useSearchSlot"],
-  [`${F7}/list-slots.tsx`]: [
-    "CalendarSlot",
-    "DueMarkSlot",
-    "GanttSlot",
-    "MineChipsSlot",
-    "NumberCardsSlot",
-    "OverviewSlot",
-    "viewReady",
-  ],
   [`${F7}/detail-slots.tsx`]: ["DueSlot", "MoreMenuSlot", "StoppedHandSlot"],
 };
 /** 区画のファイル（後ろの葉が自分のファイルだけを直す）。入口の書き出し元 */
@@ -61,12 +51,6 @@ const SECTIONS = [
   "notice/notice-slot",
   "search/search-slot",
   "saved/saved-view-slot",
-  "overview/overview-slot",
-  "calendar/calendar-slot",
-  "gantt/gantt-slot",
-  "due/due-mark-slot",
-  "due/number-cards-slot",
-  "due/mine-chips-slot",
   "due/due-slot",
   "delete/more-menu-slot",
   "stopped/stopped-hand-slot",
@@ -74,7 +58,7 @@ const SECTIONS = [
 
 // ---- ファイルを読む（ブラウザ不要） ----
 
-test("K599-SL-001 差し込み口の入口 3 つ：shell-slots.tsx（5）・list-slots.tsx（7）・detail-slots.tsx（3）が、決めた名前をちょうど書き出す（export function でも export { … } from でもよい）。区画のファイルからの書き出しがある", () => {
+test("K599-SL-001 差し込み口の入口 2 つ：shell-slots.tsx（5）・detail-slots.tsx（3）が、決めた名前をちょうど書き出す（export function でも export { … } from でもよい）。区画のファイルからの書き出しがある", () => {
   for (const [file, names] of Object.entries(COLLECTORS)) {
     const s = src(file);
     expect(exportsOf(s), file).toEqual([...names].sort());
@@ -82,7 +66,7 @@ test("K599-SL-001 差し込み口の入口 3 つ：shell-slots.tsx（5）・list
   }
 });
 
-test("K599-SL-002 区画のファイル 12 個が在り、3 つの入口のどれかがそのファイルを読む（読まれないファイルが無い）。区画のファイルは口を呼ぶ部品を直に import しない形にはまだ縛らない（後ろの葉が本物にする）", () => {
+test("K599-SL-002 区画のファイル 6 個が在り、2 つの入口のどれかがそのファイルを読む（読まれないファイルが無い）。区画のファイルは口を呼ぶ部品を直に import しない形にはまだ縛らない（後ろの葉が本物にする）", () => {
   const all = Object.keys(COLLECTORS)
     .map((f) => src(f))
     .join("\n");
@@ -99,30 +83,28 @@ test("K599-SL-002 区画のファイル 12 個が在り、3 つの入口のど�
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
-test("K599-SL-003 差し込み口は前からのファイルに入っている：ticket-shell.tsx（useNoticeSlot・useSearchSlot・NoticeSlot・SearchSlot・belowGroups に SavedViewSlot）・detail-panel.tsx（DueSlot）・detail-head.tsx（MoreMenuSlot）・delegate-band.tsx（StoppedHandSlot）・list-table.tsx（DueMarkSlot）・list-page.tsx（NumberCardsSlot・MineChipsSlot・OverviewSlot・CalendarSlot・GanttSlot）・list-views.tsx（viewReady）・use-ticket-list.ts（ListView に overview・calendar・gantt）", () => {
+test("K599-SL-003 差し込み口は前からのファイルに入っている：ticket-shell.tsx（useNoticeSlot・useSearchSlot・NoticeSlot・SearchSlot・belowGroups に SavedViewSlot）・detail-panel.tsx（DueSlot・「日付と時間」の区画に k-f7-due-anchor）・detail-head.tsx（MoreMenuSlot）・ticket-detail.tsx（DelegateBand に slot）・delegate-band.tsx（止まった箱ぜんたい＝RunBox と確認の結果の表を入れた k-check-stack を StoppedHandSlot が包み、ticket・run・delegate を渡す）", () => {
   const want: [string, string[]][] = [
     [
       "features/F4/create-ticket/ticket-shell.tsx",
       ["useNoticeSlot(", "useSearchSlot(", "<F7.NoticeSlot", "<F7.SearchSlot", "belowGroups={", "<F7.SavedViewSlot"],
     ],
-    ["features/F4/create-ticket/detail-panel.tsx", ["<F7.DueSlot"]],
+    ["features/F4/create-ticket/detail-panel.tsx", ["<F7.DueSlot", "k-f7-due-anchor"]],
     ["features/F4/create-ticket/detail-head.tsx", ["<F7.MoreMenuSlot"]],
-    ["features/F5/delegate/delegate-band.tsx", ["<F7.StoppedHandSlot"]],
-    ["features/F4/ticket-list/list-table.tsx", ["<F7.DueMarkSlot"]],
-    [
-      "features/F4/ticket-list/list-page.tsx",
-      ["<F7.NumberCardsSlot", "<F7.MineChipsSlot", "<F7.OverviewSlot", "<F7.CalendarSlot", "<F7.GanttSlot"],
-    ],
-    ["features/F4/ticket-list/list-views.tsx", ["viewReady("]],
+    ["features/F4/create-ticket/ticket-detail.tsx", ["slot={st}"]],
+    ["features/F5/delegate/delegate-band.tsx", ["<F7.StoppedHandSlot", "ticket={slot}", "run={run}", "delegate={{"]],
   ];
   const bad: string[] = [];
   for (const [file, needles] of want) {
     const c = code(src(file));
     for (const n of needles) if (!c.includes(n)) bad.push(`${file} に ${n} が無い`);
   }
-  const hook = code(src("features/F4/ticket-list/use-ticket-list.ts"));
-  if (!/export type ListView = "mine" \| "all" \| "overview" \| "calendar" \| "gantt"/.test(hook))
-    bad.push('use-ticket-list.ts の ListView が "mine" | "all" | "overview" | "calendar" | "gantt" でない');
+  // 止まった箱ぜんたいを包む：StoppedHandSlot の中に k-check-stack（RunBox と CheckTable）が入る（自分で直すのボタン 1 つだけを包まない）
+  const band = code(src("features/F5/delegate/delegate-band.tsx"));
+  const m = band.match(/<F7\.StoppedHandSlot[\s\S]*?<\/F7\.StoppedHandSlot>/);
+  if (!m) bad.push("delegate-band.tsx に <F7.StoppedHandSlot …>…</F7.StoppedHandSlot> が無い");
+  else if (!/k-check-stack/.test(m[0]) || !/<RunBox/.test(m[0]) || !/<CheckTable/.test(m[0]))
+    bad.push("StoppedHandSlot が止まった箱ぜんたい（k-check-stack・RunBox・CheckTable）を包んでいない");
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
@@ -164,7 +146,6 @@ const ready = (section: (typeof SECTIONS)[number]): boolean =>
 function forbidden(): RegExp {
   const parts: string[] = [];
   if (!ready("saved/saved-view-slot")) parts.push("saved_views");
-  if (!ready("overview/overview-slot")) parts.push("scopes\\/[^/]+\\/overview");
   if (!ready("delete/more-menu-slot")) parts.push("delete-preview", "restore");
   return new RegExp(`/api/v1/.*(${parts.join("|") || "$^"})`);
 }
@@ -178,74 +159,43 @@ function watch(page: Page) {
   return hits;
 }
 
-test("K599-SL-006 全部の区画のファイル（12 個）が `export const READY`（true か false）を持つ（この葉ではどれも false・本物にする葉が true にする）。viewReady は概要・カレンダー・ガントの READY を読む", () => {
+test("K599-SL-006 全部の区画のファイル（6 個）が `export const READY`（true か false）を持つ（この葉ではどれも false・本物にする葉が true にする）", () => {
   const bad: string[] = [];
   for (const s of SECTIONS) {
     const c = code(src(`${F7}/${s}.tsx`));
     if (!/export const READY\s*(?::\s*boolean\s*)?=\s*(true|false)\b/.test(c)) bad.push(`${s} に READY が無い`);
   }
   expect(bad, bad.join("\n")).toEqual([]);
-  const view = code(src(`${F7}/overview/overview-slot.tsx`));
-  expect(view).toMatch(/export function viewReady\b/);
-  for (const f of ["overview/overview-slot", "calendar/calendar-slot", "gantt/gantt-slot"])
-    expect(view + code(src(`${F7}/${f}.tsx`)), f).toContain("READY");
 });
 
-const VIEWS = [
-  ["概要", "overview", "overview/overview-slot"],
-  ["カレンダー", "calendar", "calendar/calendar-slot"],
-  ["ガント", "gantt", "gantt/gantt-slot"],
-] as const;
+test("K599-SL-007 前からの型の足し：RunView（use-run.ts）に reason_kind と taken_over_at（どちらも無くてよい・null もある）が在り、止まった箱を出す条件 showRun（delegate-band.tsx）に「taken_over_at が無い」が入っている", () => {
+  const run = code(src("features/F5/delegate/use-run.ts"));
+  expect(run).toMatch(/\breason_kind\?:\s*string\s*\|\s*null/);
+  expect(run).toMatch(/\btaken_over_at\?:\s*string\s*\|\s*null/);
+  const band = code(src("features/F5/delegate/delegate-band.tsx"));
+  const line = band.split("\n").find((l) => /const showRun\b/.test(l)) ?? "";
+  expect(line, "showRun の行が無い").not.toBe("");
+  expect(line).toMatch(/taken_over_at/);
+});
 
-test("K599-UI-001 自分に関わるもの（/tickets・幅 1440）は区画が本物になるまで今のまま：見え方のタブ 5 つ（概要・カレンダー・ガントは READY が false なら押せない形＝aria-disabled でリンクでない・true ならリンク）・今いるのは「自分に関わるもの」・数の札の組（4 つ）・絞りの札 5 つ（READY が false のとき）・鈴と探す欄が在る。F7 の新しい口を呼ばない", async ({
+test("K599-UI-001 外枠（/tickets・幅 1440）は区画が本物になるまで今のまま：鈴と探す欄が在る（READY が false なら鈴は aria-disabled で押せない・探す欄は打てない）・左のメニューの保存した条件の口を呼ばない。F7 の新しい口を呼ばない", async ({
   page,
 }) => {
   const hits = watch(page);
   await mockList(page, { list: () => ({ status: 200, body: { data: items(3), meta: { next_cursor: null } } }) });
   await open(page, "/tickets", 1440);
-  await expect(rowsOf(page)).toHaveCount(3);
-  await expect(views(page).locator(".k-list-view")).toHaveCount(5);
-  for (const [name, , sec] of VIEWS) {
-    const t = views(page).getByText(name, { exact: true });
-    if (ready(sec)) {
-      expect(await t.evaluate((e) => e.tagName), name).toBe("A");
-      continue;
-    }
-    await expect(t, name).toHaveAttribute("aria-disabled", "true");
-    expect(await t.evaluate((e) => e.tagName), name).not.toBe("A");
-  }
-  await expect(views(page).locator('[aria-current="page"]')).toHaveText("自分に関わるもの");
-  await expect(page.getByRole("group", { name: "数の札" }).locator(":scope > *, :scope > * > *")).not.toHaveCount(0);
-  if (!ready("due/number-cards-slot"))
-    await expect(page.getByRole("group", { name: "数の札" }).locator(".k-list-card")).toHaveCount(4);
-  if (!ready("due/mine-chips-slot"))
-    await expect(page.getByRole("group", { name: "自分に関わるものの絞り込み" }).locator("[data-chip]")).toHaveCount(5);
-  // 鈴と探す欄は在る（開く・押せるは K-467・K-471 の試験が見る。ここでは押さない：後ろの葉が入ると F7 の口を呼ぶ）
-  await expect(page.locator("header.k-bar .k-bell")).toHaveCount(1);
-  await expect(page.locator('header.k-bar input[name="q"]')).toHaveCount(1);
-  expect(hits, hits.join("\n")).toEqual([]);
-});
-
-test("K599-UI-002 ?view=overview・?view=calendar・?view=gantt は、その区画の READY が false のあいだ ?view=mine と同じ（今いるのは「自分に関わるもの」・表が出る・F7 の新しい口を呼ばない）。true の区画は見ない（READY が true であることだけ）", async ({
-  page,
-}) => {
-  const hits = watch(page);
-  await mockList(page, { list: () => ({ status: 200, body: { data: items(3), meta: { next_cursor: null } } }) });
-  for (const [, v, sec] of VIEWS) {
-    if (ready(sec)) {
-      expect(src(`${F7}/${sec}.tsx`)).toMatch(/READY\s*(?::\s*boolean\s*)?=\s*true/);
-      continue;
-    }
-    await open(page, `/tickets?view=${v}`, 1440);
-    await expect(rowsOf(page), v).toHaveCount(3);
-    await expect(views(page).locator('[aria-current="page"]'), v).toHaveText("自分に関わるもの");
-  }
+  const bell = page.locator("header.k-bar .k-bell");
+  const search = page.locator('header.k-bar input[name="q"]');
+  await expect(bell).toHaveCount(1);
+  await expect(search).toHaveCount(1);
+  if (!ready("notice/notice-slot")) await expect(bell).toHaveAttribute("aria-disabled", "true");
+  if (!ready("search/search-slot")) await expect(search).toBeDisabled();
   expect(hits, hits.join("\n")).toEqual([]);
 });
 
 const doing: Band = { stage: "doing", approval: null, can_delegate: true };
 
-test("K599-UI-003 詳細（/tickets/:id・幅 1440）：「期限」の行の「期限を変える」と題名の行の「ほかの操作」が在る。それぞれの区画の READY が false のあいだは押せない形（aria-disabled）・押しても小窓もメニューも開かない。F7 の新しい口を呼ばない", async ({
+test("K599-UI-002 詳細（/tickets/:id・幅 1440）：「期限」の行の「期限を変える」と題名の行の「ほかの操作」が在る。それぞれの区画の READY が false のあいだは押せない形（aria-disabled）・押しても小窓もメニューも開かない。F7 の新しい口を呼ばない", async ({
   page,
 }) => {
   const hits = watch(page);
@@ -265,10 +215,20 @@ test("K599-UI-003 詳細（/tickets/:id・幅 1440）：「期限」の行の「
   }
   if (!ready("due/due-slot") && !ready("delete/more-menu-slot"))
     await expect(page.locator('[role="dialog"], [role="alertdialog"], [role="menu"]')).toHaveCount(0);
+  await expect(page.locator("section.k-detail-panel-sec.k-f7-due-anchor")).toHaveAccessibleName("日付と時間");
   expect(hits, hits.join("\n")).toEqual([]);
 });
 
-test("K599-UI-004 止まった帯（AI が止まった詳細・幅 1440）：理由の字が帯に出て、「自分で直す」が在る。止まった帯の区画の READY が false のあいだは押せない形で、押しても書く口を呼ばず小窓も開かない", async ({
+const STOPPED: Band = {
+  stage: "doing",
+  approval: null,
+  can_delegate: true,
+  run: { phase: "make", status: "stopped", pc: "live", stopped_reason: "金額が見積の月額と合いませんでした" },
+};
+const RUNS = /\/api\/v1\/tickets\/[^/]+\/runs$/;
+const ONE_RUN = /\/api\/v1\/action_runs\/[^/]+$/;
+
+test("K599-UI-003 止まった帯（AI が止まった詳細・幅 1440）：理由の字が帯に出て、「AI に任せる」「直し方を AI に伝える」「自分で直す」が在る。止まった帯の区画の READY が false のあいだは「自分で直す」「直し方を AI に伝える」は押せない形で、押しても書く口を呼ばず小窓も開かない", async ({
   page,
 }) => {
   const writes: string[] = [];
@@ -276,19 +236,15 @@ test("K599-UI-004 止まった帯（AI が止まった詳細・幅 1440）：理
     if (/\/api\//.test(r.url()) && r.method() !== "GET" && r.method() !== "OPTIONS")
       writes.push(`${r.method()} ${new URL(r.url()).pathname}`);
   });
-  const stopped: Band = {
-    stage: "doing",
-    approval: null,
-    can_delegate: true,
-    run: { phase: "make", status: "stopped", pc: "live", stopped_reason: "金額が見積の月額と合いませんでした" },
-  };
-  const m = await mockApi(page, stopped);
-  m.on.ticket = () => ({ status: 200, body: { data: withBand(stopped, ticketOf(stopped)) } });
+  const m = await mockApi(page, STOPPED);
+  m.on.ticket = () => ({ status: 200, body: { data: withBand(STOPPED, ticketOf(STOPPED)) } });
   await openTicket(page, 1440);
   const band = page.locator("section.k62-band");
   await expect(band).toContainText("金額が見積の月額と合いませんでした");
+  await expect(band.getByRole("button", { name: "AI に任せる", exact: true })).toBeVisible();
   const self = band.getByRole("button", { name: "自分で直す", exact: true });
   await expect(self).toBeVisible();
+  await expect(band.getByRole("button", { name: "直し方を AI に伝える", exact: true })).toBeVisible();
   if (!ready("stopped/stopped-hand-slot")) {
     await expect(self).toHaveAttribute("aria-disabled", "true");
     await self.click({ force: true });
@@ -297,19 +253,18 @@ test("K599-UI-004 止まった帯（AI が止まった詳細・幅 1440）：理
   }
 });
 
-test("K599-UI-005 表の期限セル（/tickets?view=all・期限切れの行）：期限切れの炎（読み上げ「期限切れ」）がちょうど 1 つ出る（差し込み口が印を二重に描かない。期限の印の区画が本物になっても炎は 1 つ）", async ({
+test("K599-UI-004 引き取った実行（止まっていて taken_over_at がある・reason_kind は何でも）は止まった箱を出さない：region「AI に任せる」には白い箱の「AI に任せる」だけが出る（role=alert の止まった箱・理由の字・直し方・自分で直すは出ない）。taken_over_at が無い同じ実行は止まった箱が出る（UI-003）", async ({
   page,
 }) => {
-  await mockList(page, {
-    list: () => ({
-      status: 200,
-      body: {
-        data: [...items(2), { ...items(1, 3)[0], due_on: "2026-11-01", overdue: true }],
-        meta: { next_cursor: null },
-      },
-    }),
-  });
-  await open(page, "/tickets?view=all", 1440);
-  await expect(rowsOf(page)).toHaveCount(3);
-  await expect(page.getByRole("img", { name: "期限切れ", exact: true })).toHaveCount(1);
+  await mockApi(page, STOPPED);
+  const taken = { ...runView(STOPPED)!, reason_kind: "unknown", taken_over_at: "2026-11-20T01:12:00.000Z" };
+  await page.route(RUNS, (r) => r.fulfill({ json: { data: [taken], meta: { limit: 50 } } }));
+  await page.route(ONE_RUN, (r) => r.fulfill({ json: { data: taken } }));
+  await openTicket(page, 1440);
+  const band = page.getByRole("region", { name: "AI に任せる" });
+  await expect(band.getByRole("button", { name: "AI に任せる", exact: true })).toBeVisible();
+  await expect(band.getByRole("alert")).toHaveCount(0);
+  await expect(band).not.toContainText("金額が見積の月額と合いませんでした");
+  await expect(band.getByRole("button", { name: "自分で直す", exact: true })).toHaveCount(0);
+  await expect(band.getByRole("button", { name: "直し方を AI に伝える", exact: true })).toHaveCount(0);
 });

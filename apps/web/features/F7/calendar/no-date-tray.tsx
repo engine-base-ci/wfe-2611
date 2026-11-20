@@ -1,6 +1,6 @@
 "use client";
 // 期限が決まっていないもの（キャンバス Calendar の右の列・GtNoDate の小窓）。カレンダーとガントで同じ部品を使う。
-//   calendar：右の列。カレンダーの日へつかんで置くと期限が決まる。gantt：ツールバーの下に開く小窓。ガントの日へ落とすとその日が開始になる。
+//   calendar：右の列。カレンダーの日へつかんで置くと期限が決まる。gantt：ツールバーの下に開く小窓。「日を入れる」で期限を決める（つかんで落とす案内は出さない・落とす操作は作らない）。
 //   つかむ・日を入れるは本番の葉が動かす。ここは並べるだけ
 import { GripVertical } from "lucide-react";
 import { Button } from "@/components/k";
@@ -59,7 +59,6 @@ export function NoDateTray({ variant, items }: NoDateTrayProps) {
           </li>
         ))}
       </ul>
-      <p className="k-f7-calendar-tray-hint">つかんでガントの日へ落とすと、その日が開始になる</p>
     </section>
   );
 }

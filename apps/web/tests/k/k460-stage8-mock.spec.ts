@@ -1,10 +1,10 @@
-// K-460「段 8 の部品とモック（/dev/mock/f7 の 45 の状態）・正本に足す値・カレンダーの部品の決め・知らせに押せるボタン（useNotify の action）・決定ログ §151 を本線に入れる」の試験
+// K-460「段 8 の部品とモック（/dev/mock/f7 の 42 の状態）・正本に足す値・カレンダーの部品の決め・知らせに押せるボタン（useNotify の action）」の試験
 //   （実 Chrome と、ファイル・検査の道具を読む試験・実装より先に積む）。
 //   的：開発用の置き場 /dev/mock/f7（索引）と /dev/mock/f7/<状態>。モックは本番と同じ部品（features/F7/<区画>/views.tsx・components/k・前からの features/F4・F5）を
 //   決めた値で並べたもの。後ろの画面の葉（K-466・K-467・K-471・K-478〜K-482・K-484・K-486・K-590）が、このモックを正の絵にして本物の値と動きをつなぐ。
-//   見ること：45 の状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・状態の持ち主は画面の葉・部品は見た目だけ・
-//   下絵が借りていた値を正本の名前にした（値は見た目が変わらない）・決定ログ §151・カレンダーの部品の決め・知らせの「元に戻す」ボタン。
-//   差し込み口（外枠・一覧・詳細）は K-599 が持つので、ここでは見ない。
+//   見ること：42 の状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・状態の持ち主は画面の葉・部品は見た目だけ・
+//   下絵が借りていた値を正本の名前にした（値は見た目が変わらない）・カレンダーの部品の決め・知らせの「元に戻す」ボタン。
+//   差し込み口は外枠と詳細が K-599・一覧が K-600 が持つので、ここでは見ない。決定ログの §151 は K-601 が持つ（試験は scripts/ci/k601_decision_log_test.py）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -21,7 +21,6 @@ const F7 = join(WEB, "features/F7");
 const DESIGN = join(ROOT, "04_design/DESIGN-kaname.md");
 const TOKENS = join(WEB, "styles/k-tokens.css");
 const GATE = join(ROOT, "design-gate.json");
-const LOG = join(ROOT, "01_hearing/決定ログ_進行中.md");
 const DOC = join(ROOT, "07_functional/段8-F7");
 
 /** 画面の葉と、その葉が本物にするモックの状態（11_tickets/K-460.md の MK-001・切り方.md 2 章。口の葉・試験の葉は持たない） */
@@ -44,22 +43,8 @@ const LEAVES: Record<string, readonly string[]> = {
   "K-481": ["f7-calendar", "f7-calendar-day", "f7-view-empty"],
   "K-482": ["f7-gantt", "f7-gantt-move", "f7-gantt-nodate", "f7-hold-view"],
   "K-484": ["f7-tidy-due", "f7-tidy-due-error"],
-  "K-486": [
-    "f7-stop-pc-closed",
-    "f7-stop-ask-again",
-    "f7-stop-broken",
-    "f7-stop-retry",
-    "f7-stop-takeover",
-    "f7-stop-denied",
-  ],
-  "K-590": [
-    "f7-delete-menu",
-    "f7-delete-confirm",
-    "f7-delete-children",
-    "f7-delete-denied",
-    "f7-delete-undo",
-    "f7-delete-archive",
-  ],
+  "K-486": ["f7-stop-broken", "f7-stop-retry", "f7-stop-takeover", "f7-stop-denied"],
+  "K-590": ["f7-delete-menu", "f7-delete-confirm", "f7-delete-children", "f7-delete-denied", "f7-delete-undo"],
 };
 const ALL = Object.values(LEAVES).flat();
 const OWNER = new Map(Object.entries(LEAVES).flatMap(([k, ids]) => ids.map((id) => [id, k] as const)));
@@ -101,12 +86,12 @@ const runPy = (args: string[]) =>
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K460-MK-001 モックの状態は 45 個で、画面の葉 11 本（K-466 1・K-467 6・K-471 5・K-478 8・K-479 3・K-480 1・K-481 3・K-482 4・K-484 2・K-486 6・K-590 6）が持つ状態の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
+test("K460-MK-001 モックの状態は 42 個で、画面の葉 11 本（K-466 1・K-467 6・K-471 5・K-478 8・K-479 3・K-480 1・K-481 3・K-482 4・K-484 2・K-486 4・K-590 5）が持つ状態の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
   const ids = mockEntries().map((e) => e.id);
-  expect(ids.length).toBe(45);
+  expect(ids.length).toBe(42);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
   expect([...ids].sort()).toEqual([...ALL].sort());
-  expect(ALL.length).toBe(45);
+  expect(ALL.length).toBe(42);
 });
 
 test("K460-MK-002 各状態の持ち主は画面の葉（口の葉・試験の葉を指さない）・leaf の欄と ticket の欄が同じ字・screen は shell か tickets", () => {
@@ -259,32 +244,7 @@ test("K460-DS-004 正本の値の検査（design_gate の D1〜D8）に FAIL が
   for (const r of gate.component_exempt ?? []) expect(r.reason.trim().length, r.part).toBeGreaterThan(0);
 });
 
-// ---- 決定ログ・カレンダー・知らせのボタン ----
-
-test("K460-DC-001 決定ログに §151（題に「段 8」）がちょうど 1 つ。confirmed の decision の印を持ち、表に D-151.1〜D-151.20 が順に抜けなく（n 行目が D-151.n）並ぶ。『決定ログに足す行.md』の行の ID と同じ集まり", () => {
-  const text = readFileSync(LOG, "utf8");
-  const heads = [...text.matchAll(/^## 151\.[^\n]*$/gm)];
-  expect(heads.length).toBe(1);
-  expect(heads[0]![0]).toContain("段 8");
-  const body = text.slice(heads[0]!.index!).split(/\n## \d+\./)[0]!;
-  expect(body).toMatch(/<!-- decision: D-151\s+status: confirmed/);
-  const ids = [...body.matchAll(/^\|\s*(D-151\.\d+)\s*\|/gm)].map((m) => m[1]);
-  expect(ids.length).toBeGreaterThanOrEqual(20);
-  expect(ids).toEqual(ids.map((_, i) => `D-151.${i + 1}`));
-  const doc = readFileSync(join(DOC, "決定ログに足す行.md"), "utf8");
-  const docIds = [...doc.matchAll(/^\|\s*(D-151\.\d+)\s*\|/gm)].map((m) => m[1]);
-  expect(docIds).toEqual(ids);
-});
-
-test("K460-DC-002 決定の検査（trace_gate）が 0 で終わり、D-151 の赤が無い。この葉の decisions: に D-151.1〜D-151.20 が全部ある", () => {
-  // 赤なら runPy が stdout・stderr つきの例外を投げる（trace_gate の終わり方が 0 でない）
-  const out = runPy(["scripts/ci/trace_gate.py"]);
-  expect(out).not.toMatch(/\bT[0-9]\b[^\n]*D-151\.\d+/);
-  const head = readFileSync(join(ROOT, "11_tickets/K-460.md"), "utf8").split("---")[1]!;
-  const dec = (/^decisions:\s*\[(.*)\]$/m.exec(head)?.[1] ?? "").split(",").map((x) => x.trim());
-  const missing = Array.from({ length: 20 }, (_, i) => `D-151.${i + 1}`).filter((d) => !dec.includes(d));
-  expect(missing).toEqual([]);
-});
+// ---- カレンダー・知らせのボタン（決定ログの §151 は K-601 の試験が見る） ----
 
 test("K460-CAL-001 カレンダーの部品：外の部品（FullCalendar・schedule-x・react-big-calendar）は入れない。決めを 07_functional/段8-F7/カレンダーの部品.md に書き（理由 3 つ以上・K-481 に残す決め）、selected-stack.json の calendar が「未定」のままでない", () => {
   const pkg = readFileSync(join(WEB, "package.json"), "utf8");
@@ -318,20 +278,20 @@ test("K460-NT-001 知らせに押せるボタン：useNotify は action（{ labe
 
 // ---- モックの置き場（実 Chrome） ----
 
-test("K460-UI-001 索引 /dev/mock/f7 に 45 のリンク（/dev/mock/f7/<状態>）。「この状態はありません」が無い", async ({
+test("K460-UI-001 索引 /dev/mock/f7 に 42 のリンク（/dev/mock/f7/<状態>）。「この状態はありません」が無い", async ({
   page,
 }) => {
   await guard(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await page.goto("/dev/mock/f7"))?.status()).toBe(200);
   const links = page.locator('a[href^="/dev/mock/f7/"]');
-  await expect(links).toHaveCount(45);
+  await expect(links).toHaveCount(42);
   const hrefs = await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")));
   expect([...hrefs].sort()).toEqual(ALL.map((id) => `/dev/mock/f7/${id}`).sort());
 });
 
 for (const width of [375, 768, 1440] as const) {
-  test(`K460-UI-00${width === 375 ? 2 : width === 768 ? 3 : 4} 幅 ${width}：45 の状態が 200 で開き、「この状態はありません」が無く、横のはみ出し 0`, async ({
+  test(`K460-UI-00${width === 375 ? 2 : width === 768 ? 3 : 4} 幅 ${width}：42 の状態が 200 で開き、「この状態はありません」が無く、横のはみ出し 0`, async ({
     page,
   }) => {
     test.setTimeout(240_000);
@@ -347,7 +307,7 @@ for (const width of [375, 768, 1440] as const) {
   });
 }
 
-test("K460-UI-005 描き直し：45 の状態で pageerror と hydration の知らせが 0", async ({ page }) => {
+test("K460-UI-005 描き直し：42 の状態で pageerror と hydration の知らせが 0", async ({ page }) => {
   test.setTimeout(240_000);
   await guard(page);
   const errors: string[] = [];

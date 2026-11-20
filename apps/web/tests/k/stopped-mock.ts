@@ -243,7 +243,7 @@ const DIALOG: [string, string, string[]][] = [
   ["dialog-btn", ".k-dialog button[data-variant]", ["x", "y", ...CTRL]],
 ];
 /** 止まった帯の役（モック /dev/mock/f7 と本番で同じセレクタ・同じ部品）。位置は詳細の本文の量で変わるので帯では比べない。
- *  帯は「最初の 1 つ」だけ比べる（モックの f7-stop-broken は 4 つの原因を 1 枚に並べるので :first-child）。小窓は画面に重なるので位置も比べる */
+ *  帯は 1 つ（モックの f7-stop-broken は 1 つの原因＝Bridge が古い だけを出す。ほかの 3 つの原因は reason_kind を替えて 1 つずつ K486-UI-002 が字を見る）。小窓は画面に重なるので位置も比べる */
 export const STOP_PAIRS: FidelityPair[] = [
   ...pairs(".k-f7-stop:first-child", [
     ["band", ".k-band", [...BOX, "texts"]],

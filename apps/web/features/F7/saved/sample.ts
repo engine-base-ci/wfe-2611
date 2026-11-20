@@ -129,7 +129,7 @@ export const CHIPS: MineChip[] = [
   { key: "mine", label: "自分が担当", count: 11 },
   { key: "ai", label: "AI に任せている", count: 5 },
   { key: "approve", label: "自分が承認", count: 2 },
-  { key: "handed", label: "渡されたもの", count: 1, pending: true },
+  { key: "handed", label: "渡されたもの", pending: true },
 ];
 
 export const check = (key: string, label: string, checked: boolean, fixed = false): CheckItem => ({
@@ -155,7 +155,7 @@ export const VIEW_COLUMNS: CheckItem[] = [
 ];
 
 export const COND_ITEMS: readonly ConditionItem[] = [
-  { kind: "row", row: { field: "担当者", op: "が", values: ["鈴木", "鈴木のAI"] } },
+  { kind: "row", row: { field: "担当者", op: "が", values: ["鈴木"] } },
   { kind: "row", row: { field: "期限", op: "が", text: "今週（11/02〜11/08）" } },
   { kind: "row", row: { field: "状態", op: "でない", values: ["完了"] } },
   {
@@ -184,7 +184,6 @@ export const DUE_BASE: DuePopoverProps = {
     { label: "来週の月曜", value: "2026-11-09" },
   ],
   time: "18:00",
-  clientDeadline: "2026-11-05",
   approver: "高本",
   reason: "先方から入金の予定日の確認待ちで、1 日待ちます",
 };

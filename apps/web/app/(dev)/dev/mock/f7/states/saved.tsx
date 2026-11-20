@@ -6,6 +6,7 @@
 import { Flame } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, DocTools, Prose, Shell, Toaster, type Crumb } from "@/components/k";
+import { errorText } from "@/components/k/error-of";
 import { DetailTitle, InertButton } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import { ListSearch } from "@/features/F4/ticket-list/list-filter";
@@ -46,6 +47,13 @@ import {
 } from "@/features/F7/saved/sample";
 import type { Theme } from "@/lib/theme";
 import type { MockEntry } from "../types";
+
+// ---------------------------------------------------------------- 断りの字（正本の文）
+//   E-VWS-005・E-DUE-001・E-DUE-008 は errors.json にまだ無い（K-475・K-483 が errors.d に足す）ので、md に書かれた字をそのまま置く。
+//   足されたら errorText(番号) に置き換える。E-VAL-012・E-PAGE-007 は今の正本から引く
+const TEXT_VWS_005 = "同じ名前の保存した条件が、もうあります。別の名前にしてください";
+const TEXT_DUE_001 = "期限を変える理由を書いてください";
+const TEXT_DUE_008 = "ほかの人が先に期限を変えました。開き直してから、もう一度変えてください";
 
 // ---------------------------------------------------------------- 画面の組み立て
 function Frame({
@@ -459,7 +467,7 @@ export const SAVED_MOCKS: readonly MockEntry[] = [
             open
             name="鈴木さん 今週の提案"
             conditions={[
-              "担当者：鈴木・鈴木のAI",
+              "担当者：鈴木",
               "期限：今週",
               "状態：完了でない",
               "分類：提案 または 題名に「見積」",
@@ -486,9 +494,9 @@ export const SAVED_MOCKS: readonly MockEntry[] = [
           <SaveViewDialog
             open
             name="鈴木さん 今週の提案"
-            nameError="同じ名前の検索条件があります。別の名前にしてください"
-            notice="保存できませんでした。しばらくしてからもう一度保存してください。書いた中身は消えません"
-            conditions={["担当者：鈴木・鈴木のAI", "期限：今週", "状態：完了でない"]}
+            nameError={TEXT_VWS_005}
+            notice={errorText("E-PAGE-007").title}
+            conditions={["担当者：鈴木", "期限：今週", "状態：完了でない"]}
             share="group"
             groupName="営業"
           />
@@ -535,9 +543,7 @@ export const SAVED_MOCKS: readonly MockEntry[] = [
     render: (theme) => (
       <AllPage
         theme={theme}
-        middle={
-          <ConditionBuilder count={12} aiSample="鈴木さん担当で今週期限の提案、終わってないもの" items={COND_ITEMS} />
-        }
+        middle={<ConditionBuilder aiSample="鈴木さん担当で今週期限の提案、終わってないもの" items={COND_ITEMS} />}
       />
     ),
   },
@@ -570,7 +576,7 @@ export const SAVED_MOCKS: readonly MockEntry[] = [
     label: "自分に関わるものの見え方（上の数字・右に出すもの・表の分け方・入れるもの）",
     ticket: "K-478",
     leaf: "K-478",
-    widths: [375, 1440],
+    widths: [1440],
     render: (theme) => (
       <MinePage
         theme={theme}
@@ -627,7 +633,7 @@ export const SAVED_MOCKS: readonly MockEntry[] = [
     label: "数の札を押して絞った（期限切れ。もう一度押すと戻る）",
     ticket: "K-478",
     leaf: "K-478",
-    widths: [375, 1440],
+    widths: [1440],
     render: (theme) => (
       <MinePage theme={theme} pressed="overdue" note="期限切れで絞っています。もう一度押すと戻ります" />
     ),
@@ -663,9 +669,9 @@ export const SAVED_MOCKS: readonly MockEntry[] = [
             {...DUE_BASE}
             picked="2026-10-30"
             reason=""
-            dateError="今日より前の日は選べません"
-            reasonError="理由を書いてください"
-            notice="ほかの人が先に期限を変えました。開き直して、いまの期限を見てからやり直してください"
+            dateError={errorText("E-VAL-012").entry.message}
+            reasonError={TEXT_DUE_001}
+            notice={TEXT_DUE_008}
           />
         }
       />

@@ -6,6 +6,8 @@
 //   概要は契約どおり（P5）：「残りの量」「分類ごと」は空の枠のグレー・節目は 0 件。ガントの節目の旗は部品の見本として 2 つ置く
 import type { ReactNode } from "react";
 import { Toaster, Shell, type Crumb, type Group } from "@/components/k";
+import { MineChips, NumberCards, type MineChip } from "@/features/F7/due/views";
+import { CARDS, CHIPS } from "@/features/F7/saved/sample";
 import { ColumnSettings, COLUMN_KEYS, type Columns } from "@/features/F4/ticket-list/list-columns";
 import { MainSide } from "@/features/F4/ticket-list/list-side";
 import { ListTable, mmdd } from "@/features/F4/ticket-list/list-table";
@@ -20,14 +22,11 @@ import {
 } from "@/features/F7/calendar/views";
 import { GanttChart, HoldHint, MoveImpactDialog, type GanttRow } from "@/features/F7/gantt/views";
 import {
-  MineCountCards,
-  MineFilterBar,
   MobileMineBody,
   OverviewPanels,
   ScopeHead,
   ViewEmpty,
   ViewTabs,
-  type MineChipData,
   type MobileSection,
   type OverviewPanelsProps,
   type ViewKey,
@@ -83,23 +82,13 @@ function Frame({
   );
 }
 
-/** グループの見え方の頭（営業）：概要だけ補足とメンバーの顔つき */
-function GroupHead({ view, detail }: { view: ViewKey; detail?: boolean }) {
+/** グループの見え方の頭（営業）：見出しは前からの一覧と同じ「営業（EG）」。メンバーの顔・人数は口に値が無いので出さない */
+function GroupHead({ view }: { view: ViewKey }) {
   return (
     <ScopeHead
       title="営業"
       mark={{ code: "EG", tone: "teal" }}
-      {...(detail
-        ? {
-            sub: "（EG）・メンバー 4 人・高本のAI 4",
-            faces: [
-              { initial: "高", tone: "lavender" },
-              { initial: "佐", tone: "teal" },
-              { initial: "鈴", tone: "indigo" },
-              { initial: "田", tone: "amber" },
-            ],
-          }
-        : {})}
+      sub="（EG）"
       tabs={<ViewTabs current={view} hrefs={HREFS} />}
     />
   );
@@ -302,17 +291,10 @@ const APPROVALS: Approvals = {
     { id: "a2", ticket_id: "JD-204", ticket_number: "JD-204", title: "京蟻 追加開発の見積を出す（1,826,000 円）" },
   ],
 };
-const MINE_CHIPS: MineChipData[] = [
-  { label: "すべて", current: true },
-  { label: "自分が担当", count: 11 },
-  { label: "AI に任せている", count: 5 },
-  { label: "自分が承認", count: 2 },
-  { label: "渡されたもの", disabled: true },
-];
-const PHONE_CHIPS: MineChipData[] = [
-  { label: "すべて", count: 14, current: true },
-  { label: "自分が担当", count: 11 },
-  { label: "AI が動いている", count: 3 },
+const PHONE_CHIPS: MineChip[] = [
+  { key: "all", label: "すべて", count: 14 },
+  { key: "mine", label: "自分が担当", count: 11 },
+  { key: "ai", label: "AI が動いている", count: 3 },
 ];
 
 function MineDesktop({ theme }: { theme: Theme }) {
@@ -322,21 +304,22 @@ function MineDesktop({ theme }: { theme: Theme }) {
         <ScopeHead title="チケット" sub="すべてのグループ" tabs={<ViewTabs current="mine" hrefs={HREFS} />} />
         <div className="k-list-body">
           <section className="k-list-main" aria-labelledby="tickets-title">
-            <MineCountCards
-              cards={[
-                { label: "期限切れ", value: 2, tone: "danger" },
-                { label: "今日まで", value: 3 },
-                { label: "自分が承認", value: 2, tone: "warning" },
-                { label: "AI が動いている", value: 3 },
-              ]}
-            />
+            <NumberCards cards={CARDS} />
             <div className="k-list-panel">
-              <MineFilterBar
-                total={MINE_ROWS.length}
-                chips={MINE_CHIPS}
-                sortLabel="並び：期限の近い順 ▾"
-                settings={<ColumnSettings columns={COLUMNS} title="自分に関わるものの見え方" />}
-              />
+              <div className="k-list-filter" role="group" aria-label="自分に関わるものの絞り込み">
+                <b>自分に関わるもの</b>
+                <span className="k-list-dim">{MINE_ROWS.length} 件</span>
+                <MineChips chips={CHIPS} current="all" />
+                <span className="k-list-tools">
+                  <button type="button" className="k-list-tool" aria-haspopup="menu">
+                    並び：期限の近い順 ▾
+                  </button>
+                  <button type="button" className="k-list-tool">
+                    条件を保存
+                  </button>
+                  <ColumnSettings columns={COLUMNS} title="自分に関わるものの見え方" />
+                </span>
+              </div>
               <ListTable
                 rows={MINE_ROWS}
                 columns={[...COLUMN_KEYS]}
@@ -375,7 +358,7 @@ function MinePhone({ theme }: { theme: Theme }) {
     <Frame theme={theme} crumbs={MINE_CRUMBS}>
       <div className="k-root k-list-page">
         <ScopeHead title="チケット" sub={`${MINE_ROWS.length} 件`} tabs={<ViewTabs current="mine" hrefs={HREFS} />} />
-        <MobileMineBody chips={PHONE_CHIPS} sections={PHONE_SECTIONS} />
+        <MobileMineBody chips={PHONE_CHIPS} current="all" sections={PHONE_SECTIONS} />
       </div>
     </Frame>
   );
@@ -390,12 +373,12 @@ const OVERVIEW: OverviewPanelsProps = {
         label: "11月2日（月）",
         items: [
           {
-            initial: "AI",
+            initial: "仕",
             avatarTone: "hold",
-            who: "高本のAI",
-            verb: "チケットを",
-            tag: "実行",
-            tagTone: "progress",
+            who: "仕組み",
+            verb: "チケットで",
+            tag: "仕組み",
+            tagTone: "hold",
             when: "4時間前",
             number: "EG-128",
             title: "セイコー様へ 11月分の請求書を送る",
@@ -406,8 +389,8 @@ const OVERVIEW: OverviewPanelsProps = {
             avatarTone: "teal",
             who: "佐藤",
             verb: "チケットを",
-            tag: "渡した",
-            tagTone: "amber",
+            tag: "変更",
+            tagTone: "indigo",
             when: "1時間前",
             number: "EG-119",
             title: "問い合わせ（山田様）に一次返信する",
@@ -423,19 +406,19 @@ const OVERVIEW: OverviewPanelsProps = {
             when: "2時間前",
             number: "EG-124",
             title: "セイコー様 保守契約の更新",
-            change: "「更新の条件、先方から月額据え置きで了承をもらいました」",
+            change: "「更新の条件、先方から月額据え置きで了承をもらいました」 ・ ほか 2 件",
           },
           {
             initial: "高",
             avatarTone: "lavender",
             who: "高本",
-            verb: "チケットで",
-            tag: "決定",
-            tagTone: "success",
+            verb: "チケットに",
+            tag: "書き込み",
+            tagTone: "neutral",
             when: "3時間前",
             number: "JD-204",
             title: "京蟻 追加開発の見積を出す",
-            change: "決定：見積は 1,826,000 円で出す（スレッドから確定）",
+            change: "「見積は 1,826,000 円で出すことにしました」",
           },
         ],
       },
@@ -447,24 +430,24 @@ const OVERVIEW: OverviewPanelsProps = {
             avatarTone: "amber",
             who: "田中",
             verb: "チケットを",
-            tag: "完了",
-            tagTone: "success",
+            tag: "変更",
+            tagTone: "indigo",
             when: "昨日",
             number: "EG-117",
             title: "新規 3 社にお礼のメール",
-            change: "完了の条件を満たした（送信 3 件・実行後の確認 OK）",
+            change: "状態：確認中 → 完了",
           },
           {
             initial: "高",
             avatarTone: "lavender",
             who: "高本",
             verb: "チケットを",
-            tag: "追加",
+            tag: "変更",
             tagTone: "indigo",
             when: "昨日",
             number: "EG-128",
             title: "セイコー様へ 11月分の請求書を送る",
-            change: "種別：タスク・期限 11/01・業務の型：請求書を作る v3",
+            change: "期限：10/31 → 11/01",
           },
         ],
       },
@@ -752,7 +735,7 @@ export const OVERVIEW_MOCKS: readonly MockEntry[] = [
     render: (theme) => (
       <Frame theme={theme} crumbs={groupCrumbs("概要")}>
         <div className="k-root k-list-page">
-          <GroupHead view="overview" detail />
+          <GroupHead view="overview" />
           <OverviewPanels {...OVERVIEW} />
         </div>
       </Frame>
@@ -844,10 +827,7 @@ export const OVERVIEW_MOCKS: readonly MockEntry[] = [
             to="11/08（日）"
             shift="3 日後ろへ"
             parent={{ number: "EG-124", due: "11/15", fits: true }}
-            followers={[
-              { text: "EG-129 契約書の更新版を送る（11/06 開始）が重なる" },
-              { text: "EG-130 更新の最終確認（11/14）は間に合う" },
-            ]}
+            followers={[{ text: "つながりの「続く」はまだ使えません" }]}
             followLabel="あとに続く EG-129 も 3 日ずらす"
             followNote="11/06〜11/12 → 11/09〜11/15"
             weekend={{ checked: true, note: "11/08（日）→ 11/09（月）になる" }}

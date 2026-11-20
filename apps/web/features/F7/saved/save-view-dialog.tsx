@@ -11,7 +11,7 @@ export interface SaveViewDialogProps {
   name: string;
   /** 名前の欄の下の赤い字（名前が空・同じ名前） */
   nameError?: string | undefined;
-  /** 条件の要約（1 行ずつ。「担当者：鈴木・鈴木のAI」など） */
+  /** 条件の要約（1 行ずつ。「担当者：鈴木」など） */
   conditions: readonly string[];
   share: "self" | "group";
   /** 「営業グループの全員」の「営業」 */

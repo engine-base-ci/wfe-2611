@@ -2,7 +2,9 @@
 // 消す前の確認の小窓 2 つ（F7・段 8・A116）。口とはまだつながず、値と押した結果を props で受けて描くだけ。
 //   DeletePreview … 子・孫が無いチケット（キャンバス TdDelete）。DeleteChildrenDialog … 子・孫がいる親（3 択・D-125.62・字は案）。
 //   口が断ったときは小窓の上の橙の箱（権限が無い・同時に直された。書いた理由は消さない）。消せない人には「消す」を押せない形で出す
+import type { ReactNode } from "react";
 import { Button, Callout, Dialog, NoticeBox } from "@/components/k";
+import "@/features/F4/create-ticket/create-ticket.css";
 import { DeleteBody, type ChildChoice, type DeletePreviewData } from "./delete-body";
 import "./delete.css";
 
@@ -97,12 +99,45 @@ const CHOICES: readonly { key: ChildChoice; label: string; sub: (d: DeletePrevie
 
 export interface DeleteChildrenProps extends Common {
   choice: ChildChoice;
-  /** 「別の親へ移す」で選んだ親（本番は F4 の親を決める小窓で選ぶ） */
+  /** 「別の親へ移す」で選んだ親（親を探す欄に出す字。選んでいなければ無し） */
   parent?: { number: string; title: string } | undefined;
-  /** 移す先を選んでいないときの赤い字 */
+  /** 親を探す欄そのもの。本番は前からの F4 の ParentPicker を渡す。無ければ同じ形の欄を描く（口は呼ばない） */
+  parentField?: ReactNode;
+  /** 移す先を選んでいないときの赤い字（親を探す欄の下） */
   parentError?: string | undefined;
   onChoice?: ((c: ChildChoice) => void) | undefined;
-  onPickParent?: (() => void) | undefined;
+}
+
+/** 前からの ParentPicker（features/F4/create-ticket/parent-picker.tsx）と同じ並びと字の欄。描くだけ */
+function ParentField({ parent }: { parent: { number: string; title: string } | undefined }) {
+  return (
+    <div className="k-create-assign-row">
+      <div className="k-field">
+        <label className="k-label" htmlFor="del-parent-in">
+          親のチケット
+        </label>
+        <div className="k-create-parent">
+          <input
+            id="del-parent-in"
+            className="k-input"
+            role="combobox"
+            name="parent_ticket"
+            autoComplete="off"
+            aria-autocomplete="list"
+            aria-expanded={false}
+            placeholder="番号か題名で探す"
+            readOnly
+            value={parent ? `${parent.number} ${parent.title}` : ""}
+          />
+        </div>
+      </div>
+      {parent ? (
+        <Button variant="ghost" size="sm">
+          親を外す
+        </Button>
+      ) : null}
+    </div>
+  );
 }
 
 /** 子・孫がいる親を消す（別の親へ移す・一緒に消す・親を外して単体にする を選ぶ段） */
@@ -111,12 +146,12 @@ export function DeleteChildrenDialog({
   data,
   choice,
   parent,
+  parentField,
   parentError,
   reason,
   notice,
   busy = false,
   onChoice,
-  onPickParent,
   onReasonChange,
   onOpenChange,
   onConfirm,
@@ -151,18 +186,11 @@ export function DeleteChildrenDialog({
               <span className="k-f7-del-choice-text">
                 <b>{c.label}</b>
                 <span className="k-f7-del-sub">{c.sub(data)}</span>
-                {c.key === "move" && choice === "move" ? (
-                  <span className="k-f7-del-parent">
-                    <span>{parentLabel ? `移す先：${parentLabel}` : "移す先：まだ選んでいません"}</span>
-                    <Button variant="ghost" size="sm" onClick={onPickParent}>
-                      {parent ? "変える" : "選ぶ"}
-                    </Button>
-                  </span>
-                ) : null}
               </span>
             </label>
           ))}
         </fieldset>
+        {choice === "move" ? (parentField ?? <ParentField parent={parent} />) : null}
         {parentError ? (
           <p className="k-err" role="alert">
             {parentError}

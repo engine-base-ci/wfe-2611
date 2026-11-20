@@ -75,24 +75,17 @@ export function ViewTabs({ current, hrefs }: { current: ViewKey; hrefs?: Partial
   );
 }
 
-export interface Face {
-  initial: string;
-  tone: Tone;
-}
-
 export interface ScopeHeadProps {
   title: string;
   /** グループの印（頭字と色）。「すべてのグループ」の見出しには付けない */
   mark?: { code: string; tone: Tone };
-  /** 見出しの右の補足（「すべてのグループ」「（EG）・メンバー 4 人・高本のAI 4」） */
+  /** 見出しの右の補足（「すべてのグループ」「（EG）」）。メンバーの顔・人数は口に値が無いので出さない（D-144.3） */
   sub?: string;
-  /** 見出しの右端のメンバーの顔（概要）。押すとメンバーと決まり（F9・F10）だが、まだ無いので押せない形 */
-  faces?: readonly Face[];
   /** 見え方のタブ（ViewTabs） */
   tabs: ReactNode;
 }
 
-export function ScopeHead({ title, mark, sub, faces, tabs }: ScopeHeadProps) {
+export function ScopeHead({ title, mark, sub, tabs }: ScopeHeadProps) {
   return (
     <header className="k-page-head k-list-head">
       <div className="k-list-head-row">
@@ -103,16 +96,6 @@ export function ScopeHead({ title, mark, sub, faces, tabs }: ScopeHeadProps) {
         ) : null}
         <h1 id="tickets-title">{title}</h1>
         {sub ? <span className="k-list-dim">{sub}</span> : null}
-        {faces?.length ? (
-          <span className="k-f7-overview-faces" aria-disabled="true" title="メンバーと決まり（準備中）">
-            {faces.map((f) => (
-              <span key={f.initial} className="k-f7-overview-face" data-f7-tone={f.tone} aria-hidden="true">
-                {f.initial}
-              </span>
-            ))}
-            <span className="sr-only">メンバーと決まり</span>
-          </span>
-        ) : null}
       </div>
       {tabs}
     </header>

@@ -4,8 +4,9 @@
 //   「（案）」は決定ログに字が無く、案で書いた所（報告に書く）
 import { errorText } from "@/components/k/error-of";
 
-/** 止まった理由の種類：PC が閉じている（実行待ち）・承認から 24 時間（もう一度聞く）・PC か AI が壊れた・確認で落ちた・理由が届かない */
-export type StopKind = "pc-closed" | "ask-again" | "broken" | "check-failed" | "unknown";
+/** 止まった理由の種類：PC か AI が壊れた・確認で落ちた・理由が届かない。
+ *  実行中に PC が閉じた・承認から 24 時間は、前からの承認と実行の帯（features/F5/approve-complete）が同じ場面を持つので、ここでは出さない（D-128.178） */
+export type StopKind = "broken" | "check-failed" | "unknown";
 /** 壊れた中身：Bridge が古い・本体が落ちてきていない・ログインしていない・ブラウザとつながらない（直し方は F3 の PC をつなぐ画面） */
 export type BrokenCause = "bridge-old" | "claude-broken" | "claude-login" | "browser";
 
@@ -19,13 +20,11 @@ export interface StopCopyInput {
   cause?: BrokenCause | undefined;
   /** 確認で落ちた理由の全文（口が返した字のまま） */
   detail?: string | undefined;
-  /** 実行待ちの経過（「承認から 3 時間」） */
-  since?: string | undefined;
 }
 
 export interface StopCopy {
-  /** wait＝まだ失敗ではない（PC が開くのを待っている・もう一度聞く）／danger＝止まった */
-  tone: "wait" | "danger";
+  /** 止まった（失敗）。帯の色の種類 */
+  tone: "danger";
   title: string;
   /** 題の下の 12px の要約 */
   sub?: string | undefined;
@@ -33,13 +32,8 @@ export interface StopCopy {
   lines: readonly string[];
 }
 
-/** D-131.13：実行中に PC が眠っている */
-const PC_CLOSED_TITLE = "実行中・PC が閉じています。開くと続きます";
 /** D-129.47：理由が届かないとき */
 const NO_REASON_LINE = "AI が途中で止まりました（理由は届いていません）。もう一度「AI に任せる」を押せます";
-/** D-128.98：24 時間は決まっていて変えられない。実行の前にもう一度聞く（D-127.9）。字は案 */
-const ASK_AGAIN_TITLE = "承認から 24 時間を過ぎました。実行の前にもう一度聞きます";
-const ASK_AGAIN_SUB = "PC が開いても自動では動きません。実行してよければ「実行する」を押してください";
 
 /** 壊れた中身ごとの理由の 1 行と、直す場所の案内（案内の字は F3 の画面のボタン名のとおり・案） */
 function brokenOf(cause: BrokenCause | undefined): { line: string; sub: string } {
@@ -51,7 +45,7 @@ function brokenOf(cause: BrokenCause | undefined): { line: string; sub: string }
       };
     case "claude-login":
       return {
-        line: errorText("E-CONN-017").entry.message,
+        line: errorText("E-CONN-010").title,
         sub: "「PC をつなぐ」の画面の「ログインする」を押して、ブラウザで 1 回許可してください",
       };
     case "browser":
@@ -71,15 +65,6 @@ function brokenOf(cause: BrokenCause | undefined): { line: string; sub: string }
 export function stopCopy(p: StopCopyInput): StopCopy {
   const stopped = `${p.who} が止まりました`;
   switch (p.kind) {
-    case "pc-closed":
-      return {
-        tone: "wait",
-        title: PC_CLOSED_TITLE,
-        sub: p.since ? `承認済み。PC が開いたら実行（${p.since}）` : undefined,
-        lines: [],
-      };
-    case "ask-again":
-      return { tone: "wait", title: ASK_AGAIN_TITLE, sub: ASK_AGAIN_SUB, lines: [] };
     case "broken": {
       const b = brokenOf(p.cause);
       return { tone: "danger", title: stopped, sub: b.sub, lines: [b.line] };

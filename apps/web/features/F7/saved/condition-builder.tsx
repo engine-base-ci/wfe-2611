@@ -1,6 +1,6 @@
 "use client";
 // 条件を組む（キャンバス LsFilter・一覧の検索条件「詳しく」）。値を受け取って描くだけ（口は呼ばない）。
-//   上から：題と「いま N 件」／ことばで探す（AI・まだ使えないので押せない形・D-145.9）／条件の行（かつ）と まとまり（どれか 1 つ・または）／＋ 条件・＋ まとまり／足の行。
+//   上から：題（件数は出さない：口が総数を返さない）／ことばで探す（AI・まだ使えないので押せない形・D-145.9）／条件の行（かつ）と まとまり（どれか 1 つ・または）／＋ 条件・＋ まとまり／足の行。
 //   各行は 項目 ▾・が（でない・に含む）▾・値の札（×で外す）。値の札は担当者・状態・分類の複数、期限・題名の 1 つ
 import { Button } from "@/components/k";
 
@@ -18,8 +18,6 @@ export type ConditionItem =
   { kind: "row"; row: ConditionRow } | { kind: "group"; join: string; rows: readonly ConditionRow[] };
 
 export interface ConditionBuilderProps {
-  /** いま当てはまる件数 */
-  count: number;
   /** ことばで探すの見本の文（AI がまだ使えない間は押せない形） */
   aiSample: string;
   items: readonly ConditionItem[];
@@ -57,12 +55,11 @@ function Row({ lead, row }: { lead: string; row: ConditionRow }) {
   );
 }
 
-export function ConditionBuilder({ count, aiSample, items }: ConditionBuilderProps) {
+export function ConditionBuilder({ aiSample, items }: ConditionBuilderProps) {
   return (
     <section className="k-f7-saved-cond" aria-label="条件を組む">
       <div className="k-f7-saved-cond-head">
         <b>条件を組む</b>
-        <span className="k-f7-saved-sub">いま {count} 件</span>
       </div>
       <div className="k-f7-saved-ai" aria-disabled="true" title="ことばで探す（準備中）">
         <span className="k-f7-saved-ai-mark" aria-hidden="true">
@@ -105,7 +102,7 @@ export function ConditionBuilder({ count, aiSample, items }: ConditionBuilderPro
           <Button variant="outlined" size="sm">
             検索条件を保存
           </Button>
-          <Button size="sm">{count} 件を見る</Button>
+          <Button size="sm">この条件で見る</Button>
         </span>
       </div>
     </section>

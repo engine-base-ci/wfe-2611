@@ -50,14 +50,6 @@
   gap: var(--k-s-xs);
   min-width: 0;
 }
-.k-f7-del-parent {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-s-sm);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 
 /* ---- 消した直後の知らせの「元に戻す」（知らせの箱は k.css の .k-toast：濃い地に明るい字） ---- */
 .k-f7-undo-btn {

@@ -64,7 +64,7 @@ export interface MineChip {
 
 export function MineChips({ chips, current }: { chips: readonly MineChip[]; current: string }) {
   return (
-    <span className="k-f7-due-chips" role="group" aria-label="自分に関わるものの絞り込み">
+    <span className="k-f7-due-chips" role="group" aria-label="絞りの札">
       {chips.map((c) => (
         <button
           key={c.key}

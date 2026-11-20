@@ -5,11 +5,14 @@
 //   parent（none＝親の無いもの／any＝親のあるもの／<uuid>＝その直接の子）
 //   sort（due_on・start_on＝近い順で日の無いものは最後／updated_at・created_at＝新しい順。同じ値は更新の新しい順 → id）
 //   fields（start_on・priority・estimate_minutes・actual_minutes・scope をコンマで。付けた欄だけ 1 件の鍵に足す）
+//   due（none＝期限の無いものだけ）・delegated（true＝自分が AI に任せているもの＝担当が自分で delegated_to_clone／false＝それ以外）・
+//   approving（true＝自分が承認する決めていないもの／false＝それ以外）。13 欄の外の 3 欄（K-472 の done と同じ）。数の札 ai・approve（K-474）と同じ定義
 //   絞り込みは全部 AND で、K-472 の欄・見える範囲・自分に関わるもの（view）・q・scope_id と重ねて使える。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { NOT_YET } from "../../../src/features/F4/ticket-list/query.js";
 import {
+  addApproval,
   fieldsOf,
   ids,
   list,
@@ -338,7 +341,7 @@ describe("K-473 重ねて使う・見える範囲・13 欄", () => {
     expect(ids(await listOk(f, acct, `view=all&${range}`))).toContain(secret.id);
   });
 
-  it("K473-API-020 13 欄ぜんぶ使えるようになった：どの欄も空の値で 200（まだ使えない欄は残らない）。K-92 の 12 の鍵・並び・view の既定は変わらない", async () => {
+  it("K473-API-020 13 欄ぜんぶ使えるようになった：どの欄も空の値で 200（まだ使えない欄は残らない）。13 欄の外の 4 欄（done・due・delegated・approving）も空の値で 200。K-92 の 12 の鍵・並び・view の既定は変わらない", async () => {
     const w = await world();
     await make(w);
     for (const name of [
@@ -355,10 +358,81 @@ describe("K-473 重ねて使う・見える範囲・13 欄", () => {
       "parent",
       "fields",
       "sort",
+      "done",
+      "due",
+      "delegated",
+      "approving",
     ]) {
       const r = await list(f, w.me, `${name}=`);
       expect(r.status, name).toBe(200);
     }
     expect([...NOT_YET]).toEqual([]);
+  });
+});
+
+describe("K-473 期限なし・AI に任せている・自分が承認", () => {
+  it("K473-API-021 due=none：期限の無いチケットだけ。none 以外の値（any・2026-12-01・true）は 422・欄 due。空の値は指定なし。期限の範囲と重ねると期限の無いものは出ない", async () => {
+    const w = await world();
+    const a = await dated(w, "2026-12-03");
+    const none1 = await dated(w, null);
+    const none2 = await dated(w, null);
+    expect(set(ids(await L(w, "view=all&due=none")))).toEqual(set([none1, none2]));
+    expect(set(ids(await L(w, "view=all&due=")))).toEqual(set([a, none1, none2]));
+    expect(ids(await L(w, "view=all&due=none&due_from=2000-01-01"))).toEqual([]);
+    for (const v of ["any", "2026-12-01", "true"]) {
+      const r = await list(f, w.me, `view=all&due=${v}`);
+      expect(r.status, v).toBe(422);
+      expect(await fieldsOf(r), v).toContain("due");
+    }
+  });
+
+  it("K473-API-022 delegated=true：担当が自分で AI に任せているものだけ（ほかの人の AI は出ない）。false はそれ以外。true・false 以外は 422・欄 delegated。K-474 の数 ai と同じ集まり", async () => {
+    const w = await world();
+    const mine = await make(w, { title: "自分の AI" });
+    const plain = await make(w, { title: "任せていない" });
+    const theirs = await make(w, { title: "山田の AI", assignee: w.mate });
+    await setCols(f, mine.id, { delegated_to_clone: true });
+    await setCols(f, theirs.id, { delegated_to_clone: true });
+    expect(ids(await L(w, "view=all&delegated=true"))).toEqual([mine.id]);
+    expect(set(ids(await L(w, "view=all&delegated=false")))).toEqual(set([plain.id, theirs.id]));
+    expect(ids(await L(w, "view=mine&delegated=true"))).toEqual([mine.id]);
+    for (const v of ["yes", "1", "True", "任せ"]) {
+      const r = await list(f, w.me, `view=all&delegated=${encodeURIComponent(v)}`);
+      expect(r.status, v).toBe(422);
+      expect(await fieldsOf(r), v).toContain("delegated");
+    }
+  });
+
+  it("K473-API-023 approving=true：自分が承認する決めていないものだけ（決めた・取り下げ・承認の行を消した・チケットを消したものは出ない）。false はそれ以外。true・false 以外は 422・欄 approving。K-474 の数 approve と同じ集まり", async () => {
+    const w = await world();
+    const grp = await outsideGroup(f, w);
+    const writer = await f.person(w.tenantId, grp, { name: "経理の人", ticketAbility: "edit" });
+    const ww = { ...w, me: writer };
+    const open = await make(ww, { scope: grp, assignee: writer });
+    await addApproval(f, w, open.id, w.me, grp, writer);
+    const decided = await make(ww, { scope: grp, assignee: writer });
+    const dec = await addApproval(f, w, decided.id, w.me, grp, writer);
+    await f.admin.query("update approvals set decision = 'approve', decided_at = now() where id = $1", [dec]);
+    const withdrawn = await make(ww, { scope: grp, assignee: writer });
+    const wd = await addApproval(f, w, withdrawn.id, w.me, grp, writer);
+    await f.admin.query("update approvals set withdrawn_at = now() where id = $1", [wd]);
+    const rowGone = await make(ww, { scope: grp, assignee: writer });
+    const rg = await addApproval(f, w, rowGone.id, w.me, grp, writer);
+    await f.admin.query("update approvals set deleted_at = now() where id = $1", [rg]);
+    const gone = await make(ww, { scope: grp, assignee: writer });
+    await addApproval(f, w, gone.id, w.me, grp, writer);
+    await setCols(f, gone.id, { deleted_at: new Date().toISOString() });
+    const plain = await make(w);
+    expect(ids(await L(w, "view=mine&approving=true"))).toEqual([open.id]);
+    expect(ids(await L(w, "view=all&approving=true"))).toEqual([open.id]);
+    const rest = ids(await L(w, "view=all&approving=false"));
+    expect(rest).toContain(plain.id);
+    expect(rest).not.toContain(open.id);
+    expect(rest).not.toContain(gone.id);
+    for (const v of ["yes", "1", "承認"]) {
+      const r = await list(f, w.me, `view=all&approving=${encodeURIComponent(v)}`);
+      expect(r.status, v).toBe(422);
+      expect(await fieldsOf(r), v).toContain("approving");
+    }
   });
 });
