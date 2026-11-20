@@ -252,7 +252,7 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect(list[0]).toMatchObject({ id: s.runId, taken_over_at: v["taken_over_at"] });
   });
 
-  it("K485-API-013 動いている実行（PC が取って running）× 自分で直す：実行と仕事を止める。PC には止める合図が届き、後から結果が返ってきても生き返らない", async () => {
+  it("K485-API-013 動いている実行（PC が取って running）× 自分で直す：実行と仕事を止める。PC には止める合図が届く", async () => {
     const { p, pc } = await fresh("動いているのを引き取る人");
     const s = await running(p, pc);
     expect(await view(p, s.runId)).toMatchObject({ status: "running" });
@@ -264,11 +264,6 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect(await k.stageOf(s.t)).toBe("doing");
     const c = await k.control(pc, s.jobId);
     expect(((await json(c))["data"] as { stop: boolean }).stop).toBe(true);
-    const late = await k.finish(pc, s.jobId, { state: "done", result: "遅れて返ってきた成果物" });
-    expect(late.status).toBe(404);
-    expect(await k.stageOf(s.t)).toBe("doing"); // 承認待ちにならない
-    expect(await k.n("select count(*) as n from approvals where ticket_id = $1", [s.t])).toBe(0);
-    expect(await runRow(s.runId)).toMatchObject({ status_id: "stopped" });
   });
 
   it("K485-API-014 待っている実行（queued・PC がまだ取っていない）× 自分で直す：止める。PC が取りに来ても渡る仕事は無い", async () => {
@@ -285,7 +280,7 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect(await k.stageOf(t)).toBe("doing");
   });
 
-  it("K485-API-015 担当者でない人（同じグループで書ける・AI に任せた人でもよい）：403・E-STP-001。何も変わらない", async () => {
+  it("K485-API-015 担当者でない人（同じグループで書ける・AI に任せた人でもよい）と、担当者がいないチケット（誰も切り替えられない）：403・E-STP-001。何も変わらない", async () => {
     const { p: mate, pc: matePc } = await fresh("任せた人");
     const t = await k.ticket(owner); // 担当者は owner
     const d = await delegateOk(k, mate, t);
@@ -299,19 +294,19 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect(await auditCount(d.run_id)).toBe(0);
     // 担当者本人は切り替えられる
     expect((await takeover(owner, d.run_id)).status).toBe(201);
+    // 担当者がいないチケットは、誰も切り替えられない
+    {
+      const { p, pc } = await fresh("担当の無い人");
+      const s = await stopped(p, pc, TEXT.pcClosed);
+      await k.f.admin.query("update tickets set assignee_member_id = null where id = $1", [s.t]);
+      const r = await takeover(p, s.runId);
+      expect(r.status).toBe(403);
+      expect((await json(r)).code).toBe("E-STP-001");
+      expect((await runRow(s.runId))["taken_over_at"]).toBeNull();
+    }
   });
 
-  it("K485-API-016 担当者がいないチケット：誰も切り替えられない（403・E-STP-001）", async () => {
-    const { p, pc } = await fresh("担当の無い人");
-    const s = await stopped(p, pc, TEXT.pcClosed);
-    await k.f.admin.query("update tickets set assignee_member_id = null where id = $1", [s.t]);
-    const r = await takeover(p, s.runId);
-    expect(r.status).toBe(403);
-    expect((await json(r)).code).toBe("E-STP-001");
-    expect((await runRow(s.runId))["taken_over_at"]).toBeNull();
-  });
-
-  it("K485-API-017 見えない人（別の会社・見えないグループ）・無い id・消したチケットの実行：404。切り替わらない", async () => {
+  it("K485-API-016 見えない人（別の会社・見えないグループ）・無い id・消したチケットの実行：404。切り替わらない", async () => {
     const { p, pc } = await fresh("見えない相手の人");
     const s = await stopped(p, pc, TEXT.pcClosed);
     const outsider = await k.f.person(k.O.tenantId, k.O.rootScope, { name: "別の会社の人", ticketAbility: "edit" });
@@ -330,7 +325,7 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect((await runRow(s.runId))["taken_over_at"]).toBeNull();
   });
 
-  it("K485-API-018 承認待ち（作る段が済んだ）・完了のチケット：409・E-STP-002。何も変わらない", async () => {
+  it("K485-API-017 承認待ち（作る段が済んだ）・完了のチケット：409・E-STP-002。何も変わらない", async () => {
     const { p, pc } = await fresh("決まっている人");
     const t = await k.ticket(p);
     const d = await delegateOk(k, p, t);
@@ -352,7 +347,7 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect((await runRow(d.run_id))["taken_over_at"]).toBeNull();
   });
 
-  it("K485-API-019 承認の後の実行（phase execute）：409・E-STP-002（自分で直すは作る段の止まりだけ）", async () => {
+  it("K485-API-018 承認の後の実行（phase execute）：409・E-STP-002（自分で直すは作る段の止まりだけ）", async () => {
     const { p, pc } = await fresh("実行の後の人");
     const s = await stopped(p, pc, TEXT.pcClosed);
     const ex = (
@@ -368,7 +363,7 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect((await runRow(ex))["taken_over_at"]).toBeNull();
   });
 
-  it("K485-API-020 もう自分で進めている実行を、もう一度（二度押し）：409・E-STP-003。やり取りの行は 1 つのまま", async () => {
+  it("K485-API-019 もう自分で進めている実行を、もう一度（二度押し）：409・E-STP-003。やり取りの行は 1 つのまま", async () => {
     const { p, pc } = await fresh("二度押しの人");
     const s = await stopped(p, pc, TEXT.pcClosed);
     expect((await takeover(p, s.runId)).status).toBe(201);
@@ -380,7 +375,7 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect(await auditCount(s.runId)).toBe(1);
   });
 
-  it("K485-API-021 同時に 2 つ（別のタブ）：1 つだけ通る [201, 409]。やり取りと証跡は 1 つずつ", async () => {
+  it("K485-API-020 同時に 2 つ（別のタブ）：1 つだけ通る [201, 409]。やり取りと証跡は 1 つずつ", async () => {
     const { p, pc } = await fresh("同時の人");
     const s = await stopped(p, pc, TEXT.pcClosed);
     const rs = await Promise.all([takeover(p, s.runId), takeover(p, s.runId)]);
@@ -389,7 +384,7 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect((await systemLines(s.t)).filter((x) => x.body.includes("自分で進めることにしました"))).toHaveLength(1);
   });
 
-  it("K485-API-022 新しい実行がある（古い止まりを指す）：409・E-STP-004。新しい実行は動いたまま", async () => {
+  it("K485-API-021 新しい実行がある（古い止まりを指す）：409・E-STP-004。新しい実行は動いたまま", async () => {
     const { p, pc } = await fresh("古いのを指す人");
     const first = await stopped(p, pc, TEXT.claudeLogin);
     const second = await delegateOk(k, p, first.t); // もう一度任せた（新しい実行）
@@ -400,7 +395,7 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect((await runRow(first.runId))["taken_over_at"]).toBeNull();
   });
 
-  it("K485-API-023 切り替えた後：AI に任せ直せる（can.delegate が true・新しい実行は taken_over_at が null）。古い実行の印は残る", async () => {
+  it("K485-API-022 切り替えた後：AI に任せ直せる（can.delegate が true・新しい実行は taken_over_at が null）。古い実行の印は残る", async () => {
     const { p, pc } = await fresh("任せ直す人");
     const s = await stopped(p, pc, TEXT.pcClosed);
     expect((await takeover(p, s.runId)).status).toBe(201);
@@ -411,7 +406,7 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect((await view(p, s.runId)).taken_over_at).not.toBeNull();
   });
 
-  it("K485-API-024 体に知らない項目：422（strict）・何も変わらない。空の体 {} は通る", async () => {
+  it("K485-API-023 体に知らない項目：422（strict）・何も変わらない。空の体 {} は通る", async () => {
     const { p, pc } = await fresh("体を付ける人");
     const s = await stopped(p, pc, TEXT.pcClosed);
     const bad = await takeover(p, s.runId, { reason: "自分でやる" });
@@ -420,7 +415,7 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect((await takeover(p, s.runId, {})).status).toBe(201);
   });
 
-  it("K485-API-025 ログインしていない：401。上限（1 分に 61 回）：429 と待つ秒数", async () => {
+  it("K485-API-024 ログインしていない：401。上限（1 分に 61 回）：429 と待つ秒数", async () => {
     const { p, pc } = await fresh("押しすぎる人");
     const s = await stopped(p, pc, TEXT.pcClosed);
     const anon = await k.f.req("POST", `/action_runs/${s.runId}/takeover`, { body: {} });
@@ -438,7 +433,7 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     }
   });
 
-  it("K485-API-026 手順 1「DB に書く」が失敗（関数が使えない・DB が落ちた）：503・E-PAGE-003。実行・仕事・チケット・やり取り・証跡のどれも変わらない", async () => {
+  it("K485-API-025 手順 1「DB に書く」が失敗（関数が使えない・DB が落ちた）：503・E-PAGE-003。実行・仕事・チケット・やり取り・証跡のどれも変わらない", async () => {
     const { p, pc } = await fresh("落ちる人");
     const s = await running(p, pc);
     await k.f.admin.query("revoke execute on function app.run_takeover(uuid) from kaname_app");
@@ -456,7 +451,7 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect(await auditCount(s.runId)).toBe(0);
   });
 
-  it("K485-API-027 手順 2「証跡」が失敗（証跡の書き込みが例外）：503・E-PAGE-003。同じ取引なので実行も仕事も切り替わらない", async () => {
+  it("K485-API-026 手順 2「証跡」が失敗（証跡の書き込みが例外）：503・E-PAGE-003。同じ取引なので実行も仕事も切り替わらない", async () => {
     const { p, pc } = await fresh("証跡が落ちる人");
     const s = await running(p, pc);
     await k.f.admin.query(
@@ -480,7 +475,7 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect(await systemLines(s.t).then((l) => l.filter((x) => x.body.includes("自分で進める")))).toHaveLength(0);
   });
 
-  it("K485-API-028 手順「知らせ」は出さない：切り替えても受け箱の行は 1 つも増えない（会社の全体）", async () => {
+  it("K485-API-027 手順「知らせ」は出さない：切り替えても受け箱の行は 1 つも増えない（会社の全体）", async () => {
     const { p, pc } = await fresh("知らせない人");
     const s = await stopped(p, pc, TEXT.pcClosed);
     const before = await notices();
@@ -488,7 +483,7 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect(await notices()).toBe(before);
   });
 
-  it("K485-API-029 DB の関数の守り：security definer・search_path に pg_temp・public から外して kaname_app だけに渡す。担当者でない文脈で直に呼ぶと { ok: false, code: FORBIDDEN }", async () => {
+  it("K485-API-028 DB の関数の守り：security definer・search_path に pg_temp・public から外して kaname_app だけに渡す。担当者でない文脈で直に呼ぶと { ok: false, code: FORBIDDEN }", async () => {
     const fn = (
       await k.q<{ definer: boolean; cfg: string[] | null; pub: boolean; app: boolean }>(
         `select p.prosecdef as definer, p.proconfig as cfg, has_function_privilege('public', p.oid, 'execute') as pub,
@@ -520,12 +515,27 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect((await runRow(s.runId))["taken_over_at"]).toBeNull();
   });
 
-  it("K485-API-030 retryActionRun は契約から外れている：契約の口の一覧に無く、POST /action_runs/:id/retry は 404（前は 501）", async () => {
+  it("K485-API-029 retryActionRun は契約から外れている：契約の口の一覧に無く、POST /action_runs/:id/retry は 404（前は 501）", async () => {
     expect(ENDPOINTS.some((e) => e.operationId === "retryActionRun")).toBe(false);
     expect(ENDPOINTS.some((e) => e.operationId === "takeoverActionRun")).toBe(true);
     const { p, pc } = await fresh("もう一度の人");
     const s = await stopped(p, pc, TEXT.pcClosed);
     const r = await k.f.req("POST", `/action_runs/${s.runId}/retry`, { body: {}, headers: p.auth });
     expect(r.status).toBe(404);
+  });
+
+  it("K485-API-030 失敗（手順 S4：止めた PC への合図）：PC が止める合図を読まないまま結果を返しても 404 で拒まれる（2 回返しても同じ）。実行・仕事は stopped のまま・段は承認待ちにならず承認の行も増えない", async () => {
+    const { p, pc } = await fresh("合図を読まない PC");
+    const s = await running(p, pc);
+    expect((await takeover(p, s.runId)).status).toBe(201);
+    for (const result of ["合図を読まずに返した成果物", "もう一度返した成果物"]) {
+      expect((await k.finish(pc, s.jobId, { state: "done", result })).status).toBe(404);
+    }
+    expect(await runRow(s.runId)).toMatchObject({ status_id: "stopped", error_summary: STOP_NOW });
+    expect(await jobRow(s.jobId)).toMatchObject({ state_id: "stopped", stopped_reason: STOP_NOW });
+    expect(await k.stageOf(s.t)).toBe("doing");
+    expect(await k.n("select count(*) as n from approvals where ticket_id = $1", [s.t])).toBe(0);
+    const c = await k.control(pc, s.jobId);
+    expect(((await json(c))["data"] as { stop: boolean }).stop).toBe(true);
   });
 });

@@ -338,17 +338,27 @@ describe("K-475 検索条件を保存する（createSavedView・本物の DB）"
     expect(await viewsOf(p)).toBe(0);
   });
 
-  it("K475-API-019 条件と列の形：filters が入れ物（object）でない・columns が文字の並びでない・列が 51 個以上・列の名前が 41 文字以上・filters が 16 KB を超える は 422 E-VWS-007（欄は filters か columns）。境目（列 50 個・名前 40 文字・16 KB ちょうど）は通る", async () => {
+  it("K475-API-019 条件と列の形：filters が入れ物でない・欄が 9 個以上・欄の名前が決まりの外・値が配列か null・文字が 501 字以上・入れ物の中が 33 欄以上か入れ物の入れ物、columns が文字の並びでない・51 個以上・名前が 41 文字以上は 422 E-VWS-007（欄は filters か columns）。境目（欄 8 個・名前 40 字・文字 500 字・入れ物の中 32 欄・列 50 個・列の名前 40 文字）は通る", async () => {
     const p = await freshPerson("形を間違える人");
+    const pairs = (n: number, value: unknown = "v") =>
+      Object.fromEntries(Array.from({ length: n }, (_, i) => [`k${i}`, value]));
     const bad: [Record<string, unknown>, string][] = [
       [{ filters: [] }, "filters"],
       [{ filters: "view=mine" }, "filters"],
       [{ filters: null }, "filters"],
+      [{ filters: pairs(9) }, "filters"],
+      [{ filters: { "a-b": "x" } }, "filters"],
+      [{ filters: { ["k".repeat(41)]: "x" } }, "filters"],
+      [{ filters: { memo: ["x"] } }, "filters"],
+      [{ filters: { memo: null } }, "filters"],
+      [{ filters: { memo: "x".repeat(501) } }, "filters"],
+      [{ filters: { params: pairs(33) } }, "filters"],
+      [{ filters: { params: { inner: { deep: "x" } } } }, "filters"],
+      [{ filters: { params: { memo: "x".repeat(501) } } }, "filters"],
       [{ columns: { a: 1 } }, "columns"],
       [{ columns: ["title", 1] }, "columns"],
       [{ columns: Array.from({ length: 51 }, (_, i) => `c${i}`) }, "columns"],
       [{ columns: ["あ".repeat(41)] }, "columns"],
-      [{ filters: { memo: "x".repeat(16 * 1024) } }, "filters"],
     ];
     for (const [extra, field] of bad) {
       const r = await createView(p, { name: `形 ${Math.random().toString(36).slice(2, 8)}`, ...extra });
@@ -365,9 +375,13 @@ describe("K-475 検索条件を保存する（createSavedView・本物の DB）"
     expect(edge.status).toBe(201);
     const longCol = await createView(p, { name: "境目 2", columns: ["あ".repeat(40)] });
     expect(longCol.status).toBe(201);
-    const filler = JSON.stringify({ memo: "" }).length; // 入れ物の分を引いて、書いた形のまま 16 KB ちょうどにする
-    const exact = await createView(p, { name: "境目 3", filters: { memo: "x".repeat(16 * 1024 - filler) } });
-    expect(exact.status, await exact.clone().text()).toBe(201);
+    const fullTop = await createView(p, {
+      name: "境目 3",
+      filters: { ...pairs(4), v: 1, view: "all", q: "x".repeat(500), params: pairs(32, "y".repeat(500)) },
+    });
+    expect(fullTop.status, await fullTop.clone().text()).toBe(201);
+    const longKey = await createView(p, { name: "境目 4", filters: { ["k".repeat(40)]: true, n: 1.5 } });
+    expect(longKey.status, await longKey.clone().text()).toBe(201);
   });
 
   it("K475-API-020 同じ名前は 1 人 1 つ：大文字小文字・全角半角の違いも同じ名前として 409 E-VWS-005（欄 name）。別の人は同じ名前で作れる。消したあとは同じ名前で作り直せる", async () => {

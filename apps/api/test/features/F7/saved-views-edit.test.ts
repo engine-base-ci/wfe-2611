@@ -287,7 +287,9 @@ describe("K-476 検索条件を直す（updateSavedView・本物の DB）", () =
       [{ filters: null }, "filters", VWS_BAD_SHAPE],
       [{ columns: { a: 1 } }, "columns", VWS_BAD_SHAPE],
       [{ columns: Array.from({ length: 51 }, (_, i) => `c${i}`) }, "columns", VWS_BAD_SHAPE],
-      [{ filters: { memo: "x".repeat(16 * 1024) } }, "filters", VWS_BAD_SHAPE],
+      [{ filters: { memo: "x".repeat(501) } }, "filters", VWS_BAD_SHAPE],
+      [{ filters: { memo: ["x"] } }, "filters", VWS_BAD_SHAPE],
+      [{ filters: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`k${i}`, "v"])) }, "filters", VWS_BAD_SHAPE],
     ];
     for (const [body, field, c2] of cases) {
       const r = await patchView(c, id, body);

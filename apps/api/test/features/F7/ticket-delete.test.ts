@@ -8,6 +8,9 @@
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。時刻は眠らずに DB の行の時刻を動かす。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { data, json, setupDelete, withLimit, type DeleteWorld, type Person } from "./ticket-delete.harness.js";
 
 let w: DeleteWorld;
@@ -105,6 +108,12 @@ describe("K-488 消す：チケット 1 枚（子なし）", () => {
     expect(r.status).toBe(422);
     expect(((await json(r))["details"] as { field: string }[]).map((x) => x.field)).toEqual(["reason"]);
     expect(await isDeleted(d)).toBe(false);
+    // 字数は前後の空白を落とす前で数える（落とせば 400 字に収まっても、契約の maxLength 400 を超えたら 422）
+    const e = await w.make(w.creator);
+    const padded = await w.del(w.creator, e, { reason: `　　${"あ".repeat(400)}` });
+    expect(padded.status).toBe(422);
+    expect(((await json(padded))["details"] as { field: string }[]).map((x) => x.field)).toEqual(["reason"]);
+    expect(await isDeleted(e)).toBe(false);
   });
 
   it("K488-API-006 消しただけで済む物：添付・成果物・つながりには何も書かない（戻すときそのまま見える）。チケットの番号と題名は変わらない", async () => {
@@ -159,7 +168,7 @@ describe("K-488 消す：子・孫がいる親の扱い（D-125.62）", () => {
     expect(got.parent_ticket_id).toBe(dest);
   });
 
-  it("K488-API-009 move の移し先が使えない：見えない・別の会社・無い・消えている → 404・E-DEL-014。何も変わらない", async () => {
+  it("K488-API-009 move の移し先が使えない：見えない・別の会社・無い・消えている・指していない（parent_id が無い・空）→ 404・E-DEL-014（欄は付けない）。何も変わらない", async () => {
     const p = await w.make(w.creator);
     const c = await w.make(w.creator, { parent: p });
     const hidden = await w.make(w.stranger, { scope: w.otherScope });
@@ -170,6 +179,14 @@ describe("K-488 消す：子・孫がいる親の扱い（D-125.62）", () => {
       const r = await w.del(w.creator, p, { children: "move", parent_id: dest });
       expect(r.status, dest).toBe(404);
       expect(await code(r), dest).toBe("E-DEL-014");
+    }
+    for (const query of [{ children: "move" }, { children: "move", parent_id: "" }]) {
+      const r = await w.del(w.creator, p, query); // 移し先を指していない move は、指した物が無いのと同じ答え（422 にしない）
+      expect(r.status, JSON.stringify(query)).toBe(404);
+      const body = await json(r);
+      expect(body["code"], JSON.stringify(query)).toBe("E-DEL-014");
+      expect(body["field"], JSON.stringify(query)).toBeUndefined();
+      expect(body["details"], JSON.stringify(query)).toBeUndefined();
     }
     expect(await isDeleted(p)).toBe(false);
     expect((await w.row(c)).parent_ticket_id).toBe(p);
@@ -274,31 +291,37 @@ describe("K-488 消す：子・孫がいる親の扱い（D-125.62）", () => {
     expect((await w.row(hidden3)).parent_ticket_id).toBeNull();
   });
 
-  it("K488-API-015 子が無いのに children を付けても無視する（子が消えた後・別のタブで先に外された後でも消せる）：200", async () => {
+  it("K488-API-015 子が無いのに children を付けても、move 以外に parent_id を付けても無視する：200（子が消えた後・別のタブで先に外された後でも消せる。detach・cascade の parent_id は読まない）", async () => {
     const a = await w.make(w.creator);
     await done(w.creator, a, { children: "cascade" });
     const b = await w.make(w.creator);
     await done(w.creator, b, { children: "detach" });
     const c = await w.make(w.creator);
     await done(w.creator, c, { children: "move", parent_id: randomUUID() }); // 子が無いので移し先は見ない
+    const dest = await w.make(w.creator);
+    const p1 = await w.make(w.creator);
+    const c1 = await w.make(w.creator, { parent: p1 });
+    const detached = await done(w.creator, p1, { children: "detach", parent_id: dest }); // detach は parent_id を読まない
+    expect(detached.deleted_count).toBe(1);
+    expect((await w.row(c1)).parent_ticket_id).toBeNull();
+    const p2 = await w.make(w.creator);
+    const c2 = await w.make(w.creator, { parent: p2 });
+    const cascaded = await done(w.creator, p2, { children: "cascade", parent_id: dest }); // cascade も読まない
+    expect(cascaded.deleted_count).toBe(2);
+    expect(await isDeleted(c2)).toBe(true);
+    expect(await isDeleted(dest)).toBe(false);
   });
 
-  it("K488-API-016 形の誤り：知らない children の値・move に移し先が無い・move 以外に移し先がある → 422（欄を示す）。何も変わらない", async () => {
+  it("K488-API-016 形の誤り：知らない children の値・parent_id が uuid でない → 422（欄 children・parent_id）。何も変わらない（移し先の組み合わせは 422 にしない・K488-API-009・015）", async () => {
     const p = await w.make(w.creator);
     await w.make(w.creator, { parent: p });
-    const dest = await w.make(w.creator);
     const fields = async (r: Response) => ((await json(r))["details"] as { field: string }[]).map((x) => x.field);
     const bad = await w.del(w.creator, p, { children: "remove" });
     expect(bad.status).toBe(422);
     expect(await fields(bad)).toEqual(["children"]);
-    const noDest = await w.del(w.creator, p, { children: "move" });
-    expect(noDest.status).toBe(422);
-    expect(await fields(noDest)).toEqual(["parent_id"]);
-    for (const children of ["cascade", "detach"]) {
-      const extra = await w.del(w.creator, p, { children, parent_id: dest });
-      expect(extra.status, children).toBe(422);
-      expect(await fields(extra), children).toEqual(["parent_id"]);
-    }
+    const notUuid = await w.del(w.creator, p, { children: "move", parent_id: "not-a-uuid" });
+    expect(notUuid.status).toBe(422);
+    expect(await fields(notUuid)).toEqual(["parent_id"]);
     expect(await isDeleted(p)).toBe(false);
   });
 });
@@ -563,5 +586,43 @@ describe("K-488 消す：失敗の手順と守り", () => {
     expect(await call(w.k.T.tenantId, w.viewer.id)).toMatchObject({ ok: false, code: "FORBIDDEN" });
     expect(await call(w.k.O.tenantId, w.outsider.id)).toMatchObject({ ok: false, code: "NOT_FOUND" });
     expect(await isDeleted(t)).toBe(false);
+  });
+});
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
+
+describe("K-488 消す：契約の問い合わせ", () => {
+  it("K488-API-030 契約の問い合わせ（作り直した openapi.yaml の deleteTicket）：children の enum は '' と move・cascade・detach の 4 つちょうど・parent_id は format uuid・reason は maxLength 400。3 つとも任意で、422 に契約に書けない決まりの印が無い", () => {
+    const yaml = readFileSync(join(ROOT, "08_api", "openapi.yaml"), "utf8");
+    const start = yaml.indexOf("\n  /api/v1/tickets/{id}:\n");
+    expect(start, "openapi.yaml に /api/v1/tickets/{id} が無い").toBeGreaterThan(-1);
+    const after = yaml.slice(start + 1);
+    const end = after.slice(1).search(/\n {2}\/\S/);
+    const path = end < 0 ? after : after.slice(0, end + 1);
+    const del = path.slice(path.indexOf("\n    delete:\n") + 1);
+    expect(del.startsWith("    delete:"), "deleteTicket（delete）が無い").toBe(true);
+    const block = del.split(/\n {4}(?:get|post|put|patch):\n/)[0]!;
+    expect(block).not.toMatch(/x-unexpressible-422/);
+    const param = (name: string) => {
+      const m = new RegExp(`\\n {6}- name: ${name}\\n([\\s\\S]*?)(?=\\n {6}- name: |\\n {6}[a-z-]+:|$)`).exec(block);
+      expect(m, `問い合わせ ${name} が契約に無い`).not.toBeNull();
+      return m![1]!;
+    };
+    const children = param("children");
+    expect(children).toMatch(/in: query/);
+    expect(children).toMatch(/allowEmptyValue: true/);
+    expect(children).not.toMatch(/required: true/);
+    const values = [...children.slice(children.indexOf("enum:")).matchAll(/\n {10}- ('?[a-z]*'?)/g)].map((x) =>
+      x[1]!.replace(/'/g, ""),
+    );
+    expect(values).toEqual(["", "move", "cascade", "detach"]);
+    const parent = param("parent_id");
+    expect(parent).toMatch(/in: query/);
+    expect(parent).toMatch(/format: uuid/);
+    expect(parent).not.toMatch(/required: true/);
+    const reason = param("reason");
+    expect(reason).toMatch(/in: query/);
+    expect(reason).toMatch(/maxLength: 400/);
+    expect(reason).not.toMatch(/required: true/);
   });
 });

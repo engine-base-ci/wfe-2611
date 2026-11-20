@@ -128,7 +128,7 @@ describe("K-468 探す口：チケットの探し方と答えの形", () => {
       expect(await ok(w.me, q), JSON.stringify(q)).toEqual([]);
   });
 
-  it("K468-API-007 q が 100 文字を超えると 422・E-SRC-001・欄 q。100 文字ちょうど（全角半角をそろえた後で数える）は 200", async () => {
+  it("K468-API-007 q の長さは送られたままの文字で数える（契約の maxLength 100）：101 文字は 422・E-SRC-001・欄 q。100 文字ちょうどは 200。前後の空白も数え、全角は 1 文字・正規化で伸びる字（㌔）も 100 文字なら断らない", async () => {
     const w = await world();
     const r = await search(f(), w.me, qs("あ".repeat(101)));
     expect(r.status).toBe(422);
@@ -138,22 +138,41 @@ describe("K-468 探す口：チケットの探し方と答えの形", () => {
     expect((await search(f(), w.me, qs("あ".repeat(100)))).status).toBe(200);
     expect((await search(f(), w.me, qs(wide("a".repeat(100))))).status).toBe(200);
     expect((await search(f(), w.me, qs(wide("a".repeat(101))))).status).toBe(422);
+    expect(
+      (await search(f(), w.me, qs(`  ${"a".repeat(99)}`))).status,
+      "前後の空白も 1 文字に数える（99 字 + 空白 2 つ = 101）",
+    ).toBe(422);
+    expect((await search(f(), w.me, qs(`  ${"a".repeat(98)}`))).status, "98 字 + 空白 2 つ = 100").toBe(200);
+    expect(
+      (await search(f(), w.me, qs("㌔".repeat(100)))).status,
+      "NFKC で 200 文字に伸びても、送られた字が 100 なら断らない",
+    ).toBe(200);
   });
 
-  it("K468-API-008 kinds の選び方：ticket だけ・チケット以外だけ（会社にデータが無いので 0 件）・空は全部・複数は種類の順で重ならない。前後の空白・大文字・重複は同じ扱い", async () => {
+  it("K468-API-008 kinds の選び方：ticket だけ・チケット以外だけ（会社にデータが無いので 0 件）・空は全部・複数は種類の順で重ならない。同じ種類を重ねても同じ（名前は小文字・空白なしの決まった形のまま）", async () => {
     const w = await world();
     const t = await make(w, { title: "請求の件" });
     expect(ids(await ok(w.me, qs("請求", "kinds=ticket")))).toEqual([t.id]);
     expect(await ok(w.me, qs("請求", "kinds=decision,conversation,knowledge"))).toEqual([]);
     expect(ids(await ok(w.me, qs("請求", "kinds=")))).toEqual([t.id]);
     expect(ids(await ok(w.me, qs("請求", "kinds=conversation,ticket")))).toEqual([t.id]);
-    expect(ids(await ok(w.me, qs("請求", `kinds=${encodeURIComponent(" Ticket , ticket ")}`)))).toEqual([t.id]);
+    expect(ids(await ok(w.me, qs("請求", "kinds=ticket,ticket")))).toEqual([t.id]);
     expect(kindsOf(await ok(w.me, qs("請求")))).toEqual(["ticket"]);
   });
 
-  it("K468-API-009 kinds に知らない種類（空の項目・page・ticket,foo）は 422・E-SRC-002・欄 kinds", async () => {
+  it("K468-API-009 kinds が契約の形（小文字の 4 つの名前をコンマでつないだだけ）に合わなければ 422・E-SRC-002・欄 kinds：知らない種類・空の項目・大文字・全角・空白", async () => {
     const w = await world();
-    for (const kinds of ["foo", "page", "ticket,foo", "ticket,,decision", ","]) {
+    for (const kinds of [
+      "foo",
+      "page",
+      "ticket,foo",
+      "ticket,,decision",
+      ",",
+      " Ticket , ticket ",
+      "Ticket",
+      "ＴＩＣＫＥＴ",
+      "ticket, decision",
+    ]) {
       const r = await search(f(), w.me, qs("請求", `kinds=${encodeURIComponent(kinds)}`));
       expect(r.status, kinds).toBe(422);
       const b = await json(r);

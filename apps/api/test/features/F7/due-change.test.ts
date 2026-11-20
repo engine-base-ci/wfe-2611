@@ -11,7 +11,6 @@ import {
   DUE_DONE,
   DUE_KIND,
   DUE_NO_REASON,
-  DUE_ORDER,
   DUE_ORDER_STATE,
   DUE_OVER_PARENT,
   DUE_REASON_LONG,
@@ -20,7 +19,7 @@ import {
   REASON_MAX,
   TEXT,
   VAL_NOT_YET,
-  VAL_PAST,
+  DUE_PAST,
   approver,
   asMember,
   audits,
@@ -166,14 +165,13 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     await untouched(t.id, before);
   });
 
-  it("K483-API-007 過去の日：期限が昨日以前は 422 E-VAL-012（欄 due_on・何も変わらない）。今日は通る。開始日は過去でもよい", async () => {
+  it("K483-API-007 過去の日：期限が昨日以前は 409 E-DUE-009（今日の日付で決まる断りなので 422 でなく 409・何も変わらない）。今日は通る。開始日は過去でもよい", async () => {
     const t = await ticket({ due: jst(5), start: jst(-3) });
     const before = await row(t.id);
     const r = await patch(boss, t.id, due(jst(-1)));
-    expect(r.status).toBe(422);
+    expect(r.status).toBe(409);
     const j = await json(r);
-    expect([j["code"], j["message"]]).toEqual([VAL_PAST, TEXT[VAL_PAST]]);
-    expect(fields(j)).toEqual(["due_on"]);
+    expect([j["code"], j["message"]]).toEqual([DUE_PAST, TEXT[DUE_PAST]]);
     await untouched(t.id, before);
     expect((await patch(boss, t.id, { start_on: jst(-10) })).status).toBe(200);
     expect((await patch(boss, t.id, due(jst(0)))).status).toBe(200);
@@ -253,14 +251,13 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect(await audits(t.id)).toHaveLength(1);
   });
 
-  it("K483-API-013 開始日が期限より後（両方を送った）：422 E-DUE-003（欄 start_on）。何も変わらない", async () => {
+  it("K483-API-013 開始日が期限より後（両方を送った）：409 E-DUE-004（欄どうしの比べ合いは契約に書けないので 422 でなく 409）。何も変わらない", async () => {
     const t = await ticket({ due: jst(5), start: jst(1) });
     const before = await row(t.id);
     const r = await patch(boss, t.id, { due_on: jst(5), start_on: jst(6), due_reason: "順番を間違える" });
-    expect(r.status).toBe(422);
+    expect(r.status).toBe(409);
     const j = await json(r);
-    expect([j["code"], j["message"]]).toEqual([DUE_ORDER, TEXT[DUE_ORDER]]);
-    expect(fields(j)).toEqual(["start_on"]);
+    expect([j["code"], j["message"]]).toEqual([DUE_ORDER_STATE, TEXT[DUE_ORDER_STATE]]);
     await untouched(t.id, before);
   });
 

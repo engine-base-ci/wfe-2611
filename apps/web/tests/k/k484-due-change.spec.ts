@@ -59,11 +59,12 @@ const firstSentence = (id: string) => {
   const i = m.indexOf("。");
   return i < 0 ? m : m.slice(0, i + 1);
 };
-/** K-483 の番号（文は errors.json から引く。過去日だけは前からの E-VAL-012） */
+/** K-483 の番号（文は errors.json から引く。手元の過去日の確かめは前からの E-VAL-012 の字・口の答えは 409 E-DUE-009。2 つは同じ字） */
 const T = {
   reasonEmpty: () => msg("E-DUE-001"),
   reasonLong: () => msg("E-DUE-002"),
   past: () => msg("E-VAL-012"),
+  pastServer: () => msg("E-DUE-009"),
   order: () => msg("E-DUE-004"),
   overParent: () => msg("E-DUE-005"),
   underChild: () => msg("E-DUE-006"),
@@ -351,7 +352,7 @@ test("K484-UI-014 別のタブで先に変えられた（409・E-DUE-008）：�
   await expect(noticeOf(page)).toHaveCount(0);
 });
 
-test("K484-UI-015 口の断り：完了した（409・E-DUE-007）は赤い箱・権限が無い（403）は E-PAGE-002 の 1 文目・消えた（404）は小窓が閉じて見つからない画面・日付に関わる断り（子の期限が親より後 E-DUE-005・子より前 E-DUE-006・開始日と期限の前後 E-DUE-004・口が見た過去日 E-VAL-012）は日付の欄（格子の下）で赤い箱は出ない。理由は残る", async ({
+test("K484-UI-015 口の断り：完了した（409・E-DUE-007）は赤い箱・権限が無い（403）は E-PAGE-002 の 1 文目・消えた（404）は小窓が閉じて見つからない画面・日付に関わる断り（子の期限が親より後 E-DUE-005・子より前 E-DUE-006・開始日と期限の前後 E-DUE-004・口が見た過去日 E-DUE-009）は日付の欄（格子の下）で赤い箱は出ない。理由は残る", async ({
   page,
 }) => {
   const d = await setup(page);
@@ -376,7 +377,7 @@ test("K484-UI-015 口の断り：完了した（409・E-DUE-007）は赤い箱�
     [409, "E-DUE-005", T.overParent()],
     [409, "E-DUE-006", T.underChild()],
     [409, "E-DUE-004", T.order()],
-    [422, "E-VAL-012", T.past()],
+    [409, "E-DUE-009", T.pastServer()],
   ] as const) {
     const f = await again(page);
     f.on.patch = () => errReply(status, code);
