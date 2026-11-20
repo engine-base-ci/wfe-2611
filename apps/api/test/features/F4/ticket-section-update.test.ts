@@ -10,7 +10,7 @@
 //       position 並べ替えの位置（0 から数える・今ある区画の数を超えたら末尾）
 //       remove   自由欄を消す
 //     200 { data: { key, label, body, version, position, order, changed, removed } }（order＝今ある区画の key の並び）
-//     409 E-SEC-004（先に直された・「〇〇さんが先に直しました。読み直してから、もう一度直してください」）／E-SEC-005（必須の区画は空にできない）／
+//     409 E-SEC-004（先に直された・名前を入れない決まった文「先に直されました。読み直してから、もう一度直してください」）／E-SEC-005（必須の区画は空にできない）／
 //         E-SEC-006（区画は 20 まで）／E-SEC-007（名前を付けられるのは自由欄だけ）／E-SEC-008（消せるのは自由欄だけ）。404・409 には field・details を付けない（控え帳）
 //   本文の持ち方：区画の body は { text } の 1 つの文字（createTicket の sections・F5 の実施事項「- [x]」の読みと同じ）。自由欄だけ { text, label }
 //   DB：app.ticket_section_set(p_ticket, p_key, p jsonb) が区画の行・版の行・やり取りの変更の 1 行・証跡を 1 つの取引で書く（二重書き・lessons L-002）
@@ -184,7 +184,7 @@ describe("K-432 区画を直す：状態 × 入口 × 利用者の状態（口�
     expect((await changeLines(id))[0]!.body).toBe("担当だけの人が「目的」を直した（版 1 → 2）");
   });
 
-  it("K432-API-004 版が古い：409・E-SEC-004・先に直した人の名前の文・field も details も付けない・書いた中身は残らない", async () => {
+  it("K432-API-004 版が古い：409・E-SEC-004・名前の無い決まった文・field も details も付けない・書いた中身は残らない", async () => {
     const id = await newTicket();
     await ok(await patch(mate, id, "purpose", { version: 1, text: "佐藤が先に直した" }));
     const r = await patch(writer, id, "purpose", { version: 1, text: "鈴木の直し" });
@@ -192,7 +192,7 @@ describe("K-432 区画を直す：状態 × 入口 × 利用者の状態（口�
     const j = await json(r);
     expect(j["error"]).toBe("conflict");
     expect(j["code"]).toBe("E-SEC-004");
-    expect(j["message"]).toBe("佐藤さんが先に直しました。読み直してから、もう一度直してください");
+    expect(j["message"]).toBe("先に直されました。読み直してから、もう一度直してください"); // 誰が直したかは答えに入れない（控え帳 01:15・20:50）
     noFieldNoDetails(j);
     expect(await secRow(id, "purpose")).toMatchObject({ version: 2, body: { text: "佐藤が先に直した" } });
     expect((await verRows(id, "purpose")).map((x) => x.version)).toEqual([1, 2]);
@@ -222,14 +222,13 @@ describe("K-432 区画を直す：状態 × 入口 × 利用者の状態（口�
     expect(await audits(id)).toHaveLength(0);
   });
 
-  it("K432-API-007 区画がもう在るのに version を送らない：409・E-SEC-004（誰かが先に足した。今の版を書いたのが本人なら名前なしの文）", async () => {
+  it("K432-API-007 区画がもう在るのに version を送らない：409・E-SEC-004（誰かが先に足した）", async () => {
     const id = await newTicket();
     const r = await patch(writer, id, "purpose", { text: "version なし" });
     expect(r.status).toBe(409);
     const j = await json(r);
     expect(j["code"]).toBe("E-SEC-004");
-    // 今の版を書いたのが呼んだ本人（作った本人）のときは、名前を出さず「ほかの画面で」の文にする
-    expect(j["message"]).toBe("ほかの画面で先に直されました。読み直してから、もう一度直してください");
+    expect(j["message"]).toBe("先に直されました。読み直してから、もう一度直してください");
     noFieldNoDetails(j);
     expect((await secRow(id, "purpose"))!.version).toBe(1);
   });

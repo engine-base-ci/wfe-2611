@@ -4,7 +4,7 @@
 //     GET   /api/v1/tickets?q=…&view=all&limit=20 → { data: 行[], meta: { next_cursor } }（K-92。行に scope: { id, name } を足す＝K-560 が足す口）
 //     GET   /api/v1/tickets/:id（getTicket）       → 前からの答え ＋ parent（{ id, number, title, due_on } か null）＋ child_count（K-560 が足す口）
 //     PATCH /api/v1/tickets/:id（updateTicket）    ← { parent_ticket_id: uuid | null }（頭 idempotency-key）→ 200 { data: { ticket: { id, number, updated_at, parent_ticket_id }, changed, message_id } }（K-440）
-//     失敗は KanameError の形 { error, code, message, field?, details? }（K-440：親にできない＝409 E-TKT-001〜004・無い親＝404 E-PAGE-001・書けない＝403）
+//     失敗は KanameError の形 { error, code, message }（K-440：親にできない＝409 E-TKT-001〜004・無い・選べない親＝404 E-PAGE-001・書けない＝403。404・409 に field・details は付けない＝控え帳）
 //   作る面の口（createTicket・下書き）は前からの土台 create-mock.ts の mockCreate をそのまま使う（ここは親の候補の一覧だけを足す）。
 //   名前と日付は下絵 /dev/mock/f4 の見本（f4-parent-dialog・f4-parent-none・f4-parent-limit）と同じにする（matchMock で字を比べるため）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -49,7 +49,9 @@ export const errReply = (status: number, code: string, field?: string): Reply =>
     error: status === 409 ? "conflict" : status === 404 ? "not_found" : "validation_failed",
     code,
     message: msgOf(code),
-    ...(field ? { field, details: [{ field, message: msgOf(code) }] } : {}),
+    // 控え帳の決め：404・409 は欄も details も付けない（422 だけ欄の理由を持つ）。欄を特定できないので画面は 1 つの文を赤い箱に出す
+    ...(field ? { field } : {}),
+    ...(field && status === 422 ? { details: [{ field, message: msgOf(code) }] } : {}),
   },
 });
 export const SERVER_ERROR: Reply = { status: 500, body: { error: "server_error", code: "INTERNAL" } };

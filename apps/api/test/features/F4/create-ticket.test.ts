@@ -40,6 +40,12 @@ const createOk = async (who: Person, b: unknown = body()) => {
 };
 const count = async (sql: string, p: unknown[] = []) => Number((await f.admin.query<{ n: string }>(sql, p)).rows[0]!.n);
 const ticketsIn = (tenant: string) => count("select count(*) as n from tickets where tenant_id = $1", [tenant]);
+/** 選べない・見えない選び先の断り（控え帳 2026-11-21 01:15・20:50）：404 の E-PAGE-001 で、欄・details・detail を付けない（在るかを漏らさない） */
+const expectGone = (status: number, j: Record<string, unknown>, label = "") => {
+  expect(status, label).toBe(404);
+  expect(j["code"], label).toBe("E-PAGE-001");
+  for (const k of ["field", "details", "detail"]) expect(k in j, `${label} ${k}`).toBe(false);
+};
 const fields = (j: Record<string, unknown>) =>
   ((j["details"] as { field: string }[] | undefined) ?? []).map((d) => d.field);
 
@@ -177,14 +183,16 @@ describe("K-60 チケットを作る：状態 × 入口 × 利用者の状態（
     expect(low["parent_ticket_id"]).toBe(mid["id"]);
   });
 
-  it("K60-API-010 親（3 段目）× 親を選んで作る：409・「チケットの親子は 3 段まで」（E-VAL-015・今の状態ではできない・K-437 で 422 から直した）", async () => {
+  it("K60-API-010 親（3 段目）× 親を選んで作る：409・「チケットの親子は 3 段まで」（E-VAL-015・今の状態ではできない・K-437 で 422 から直した・欄と details は付けない）", async () => {
     const a = await createOk(writer);
     const b = await createOk(writer, body({ parent_ticket_id: a["id"] }));
     const c = await createOk(writer, body({ parent_ticket_id: b["id"] }));
     const before = await ticketsIn(T.tenantId);
     const r = await create(writer, body({ parent_ticket_id: c["id"] }));
     expect(r.status).toBe(409);
-    expect((await json(r))["code"]).toBe("E-VAL-015");
+    const j15 = await json(r);
+    expect(j15["code"]).toBe("E-VAL-015");
+    for (const k of ["field", "details", "detail"]) expect(k in j15, k).toBe(false);
     expect(await ticketsIn(T.tenantId)).toBe(before);
   });
 
@@ -192,8 +200,7 @@ describe("K-60 チケットを作る：状態 × 入口 × 利用者の状態（
     const p = await createOk(writer);
     await f.admin.query("update tickets set deleted_at = now(), deleted_by = $2 where id = $1", [p["id"], writer.id]);
     const r = await create(writer, body({ parent_ticket_id: p["id"] }));
-    expect(r.status).toBe(404);
-    expect((await json(r))["code"]).toBe("E-PAGE-001");
+    expectGone(r.status, await json(r));
   });
 
   it("K60-API-012 親（他の人の取り込みの下書き・別の会社）× 親の id を直に：見つからない扱い。中身は返さない", async () => {
@@ -222,15 +229,14 @@ describe("K-60 チケットを作る：状態 × 入口 × 利用者の状態（
     await f.admin.query("update tickets set draft_import_id = $2 where id = $1", [d["id"], imp.id]);
     const before = await ticketsIn(T.tenantId);
     const r2 = await create(writer, body({ parent_ticket_id: d["id"] }));
-    expect(r2.status).toBe(404);
-    expect((await json(r2))["code"]).toBe("E-PAGE-001");
+    expectGone(r2.status, await json(r2));
     expect(
       JSON.stringify(await f.req("GET", `/tickets/${d["id"]}`, { headers: writer.auth }).then((x) => x.json())),
     ).not.toContain("秘密");
     expect(await ticketsIn(T.tenantId), "子は増えない").toBe(before);
   });
 
-  it("K60-API-013 種別（消した・書いている間に消された）× 「作る」：404（E-VAL-014・選べなくなった・K-437 で 422 から直した）・種別を選び直す", async () => {
+  it("K60-API-013 種別（消した・書いている間に消された）× 「作る」：404・E-PAGE-001・欄なし（K-437 で 422 の E-VAL-014 から直した）", async () => {
     const k = (
       await f.admin.query<{ id: string }>(
         "insert into ticket_kinds (tenant_id, name) values ($1, '消す種別') returning id",
@@ -241,11 +247,10 @@ describe("K-60 チケットを作る：状態 × 入口 × 利用者の状態（
     const r = await create(writer, body({ kind_id: k }));
     expect(r.status).toBe(404);
     const j = await json(r);
-    expect(j["code"]).toBe("E-VAL-014");
-    expect(j["field"]).toBe("kind_id");
+    expectGone(r.status, j);
   });
 
-  it("K60-API-014 担当者（抜けた・止められた・書いている間に）× 「作る」：404（E-VAL-014・K-437 で 422 から直した）・担当者を選び直す", async () => {
+  it("K60-API-014 担当者（抜けた・止められた・書いている間に）× 「作る」：404・E-PAGE-001・欄なし（K-437 で 422 の E-VAL-014 から直した）", async () => {
     const gone = await f.person(T.tenantId, T.rootScope, { name: "抜けた人" });
     await f.admin.query("update members set deleted_at = now() where id = $1", [gone.id]);
     const stop = await f.person(T.tenantId, T.rootScope, { name: "止められた人" });
@@ -259,8 +264,7 @@ describe("K-60 チケットを作る：状態 × 入口 × 利用者の状態（
       const r = await create(writer, body({ assignee_member_id: p.id }));
       expect(r.status, p.id).toBe(404);
       const j = await json(r);
-      expect(j["code"], p.id).toBe("E-VAL-014");
-      expect(j["field"]).toBe("assignee_member_id");
+      expectGone(r.status, j, p.id);
     }
   });
 
@@ -457,13 +461,14 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     ).rows[0]!.id;
     const before = await ticketsIn(T.tenantId);
     expect((await create(writer, body({ scope_id: O.rootScope }))).status).toBe(403);
-    expect((await json(await create(writer, body({ kind_id: otherKind }))))["field"]).toBe("kind_id");
-    expect((await json(await create(writer, body({ assignee_member_id: outsider.id }))))["field"]).toBe(
-      "assignee_member_id",
-    );
-    expect((await json(await create(writer, body({ notify_member_ids: [outsider.id] }))))["field"]).toBe(
-      "notify_member_ids",
-    );
+    for (const extra of [
+      { kind_id: otherKind },
+      { assignee_member_id: outsider.id },
+      { notify_member_ids: [outsider.id] },
+    ]) {
+      const r = await create(writer, body(extra));
+      expectGone(r.status, await json(r), JSON.stringify(Object.keys(extra)));
+    }
     expect(await ticketsIn(T.tenantId)).toBe(before);
   });
 

@@ -813,25 +813,16 @@ row(R["K60-UI-041"], async (page) => {
 
 row(R["K60-UI-021"], async (page) => {
   const m = await mockApi(page);
-  // 選べなくなった（E-VAL-014）は DB の中身で決まる断りなので 404（K-437・控え帳：422＝契約に書ける形の誤りだけ）。画面は code を先に見て欄に出す
-  m.on.create = () => ({
-    status: 404,
-    body: {
-      error: "not_found",
-      code: "E-VAL-014",
-      field: "kind_id",
-      details: [
-        {
-          field: "kind_id",
-          message: "選んだものが、いまは選べなくなりました。選び直してください。書いたものは残っています",
-        },
-      ],
-    },
-  });
+  // 選べなくなった（種別・担当者・知らせる人）は DB の中身で決まる断りなので 404 の E-PAGE-001 で、欄は特定できない
+  //   （field・details を付けない＝在るかを漏らさない・控え帳 K-385・K-401）。欄ごとの理由は 422 の形の誤り（欄つき）だけ。
+  //   画面は 1 つの文（E-PAGE-001 の正本の文）を赤い箱に出し、書いたものは残す
+  m.on.create = () => ({ status: 404, body: { error: "not_found", code: "E-PAGE-001" } });
   await open(page);
   await fillAll(page);
   await create(page).click();
-  await expect(page.getByText(/選んだものが、いまは選べなくなりました/).first()).toBeVisible();
+  const box = page.locator('[data-state="error"][data-code="E-PAGE-001"]');
+  await expect(box).toBeVisible();
+  await expect(box).toContainText("見つかりませんでした");
   await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("請求書を送る");
 });
 

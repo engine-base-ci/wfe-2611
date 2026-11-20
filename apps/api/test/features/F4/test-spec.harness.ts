@@ -111,6 +111,10 @@ export interface SpecHarness {
   untilLockWaiter: (fn: string) => Promise<void>;
 }
 
+/** 404・409 の答えの体は error と code だけ（field・details・detail を付けない＝在るかを漏らさない・控え帳 2026-11-21 01:15 K-385） */
+export const bareKeys = (j: Record<string, unknown>): string[] => Object.keys(j).sort();
+export const BARE = ["code", "error"];
+
 export const OPS = ["listTestSpecs", "createTestSpec", "updateTestSpec", "deleteTestSpec", "lintTestSpecs"] as const;
 
 /** 各試験のファイルの頭で 1 回呼ぶ。files は自分の葉の hooks のファイル名（拡張子なし）。例 ["test-specs-create"] */

@@ -1,5 +1,5 @@
 // K-442「作る面の区画の入力の形（文章・箇条書き・チェックリスト・表・日付）と作る前の確かめ・作れなかったときの知らせ」の画面の試験（実 Chrome・実装より先に積む）。
-//   行 ID は 11_tickets/K-442.md の行の表（K442-UI-006〜025。001〜005 は形の読み書きの単体試験 apps/web/test/k442-section-codec.test.ts）。
+//   行 ID は 11_tickets/K-442.md の行の表（K442-UI-006〜026。001〜005 は形の読み書きの単体試験 apps/web/test/k442-section-codec.test.ts）。
 //   正のモック：/dev/mock/f4/f4-create-text・f4-create-checklist・f4-create-table・f4-create-missing・f4-create-error（本番と同じ部品 features/F4/sections/input-views.tsx）。
 //   口は網の手前で差し替える：前からの道具 create-mock.ts の mockCreate の上に、種別の口だけを区画の形（content_type）つきの答えに重ねる
 //   （後から足した route が先に効く）。本人の Bridge（127.0.0.1:38617）にも届かせない（mockCreate が 404）。固定の待ちは使わない。
@@ -560,6 +560,30 @@ test("K442-UI-024 幅 375・768・1440：5 つの形が全部出ている作る�
     await page.keyboard.press("Escape");
     await expect(dlg).toHaveCount(0);
   }
+});
+
+test("K442-UI-026 選べなくなった選び先（作る口が 404・E-PAGE-001・欄なし・field も details も無い）：本文の箱の区画の並びの下の赤い箱に「選んだものが、いまは選べなくなりました。選び直してください。書いたものは残っています」の 1 つの文だけが出る・どの欄の下にも理由は出ない・書いた字は残り押し直せる", async ({
+  page,
+}) => {
+  const m = await setup(page);
+  const gone =
+    "選んだものが、いまは選べなくなりました。選び直してください。書いたものは残っています";
+  await routeCreate(page, (route) =>
+    route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "not_found", code: "E-PAGE-001", message: msg("E-PAGE-001") }),
+    }),
+  );
+  await fillAll(page);
+  await createBtn(page).click();
+  const note = page.getByRole("alert").filter({ hasText: gone.split("。")[0]! });
+  await expect(note).toBeVisible();
+  await expect(note).toContainText(gone.slice(gone.indexOf("。") + 1));
+  await expect(page.locator(".k-err")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "目的", exact: true })).toHaveValue("セイコー様に請求する");
+  await expect(createBtn(page)).toBeEnabled();
+  expect(m.creates).toHaveLength(0);
 });
 
 // ---------------------------------------------------------------- モックとの突き合わせ（共通の道具 matchMock）

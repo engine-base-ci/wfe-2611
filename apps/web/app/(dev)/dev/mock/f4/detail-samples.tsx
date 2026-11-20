@@ -61,7 +61,7 @@ export function EditDemo({ variant = "plain" }: { variant?: "plain" | "conflict"
   ];
   return (
     <>
-      {conflict ? <EditConflict by="鈴木" /> : null}
+      {conflict ? <EditConflict /> : null}
       {variant === "session" ? <EditSessionLost /> : null}
       <EditFrame bar={<EditBar save={{ kind: "saved", at: "10:42" }} />}>
         {sections.map((s) => (

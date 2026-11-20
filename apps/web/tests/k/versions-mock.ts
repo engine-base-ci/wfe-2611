@@ -35,7 +35,7 @@ const ERRORS = (
 ).errors;
 /** 正本（errors.json）の文。画面で文を作らない */
 export const msg = (id: string): string => ERRORS.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
-export const CONFLICT_TEXT = "佐藤さんが先に直しました。読み直してから、もう一度直してください";
+export const CONFLICT_TEXT = "先に直されました。読み直してから、もう一度直してください";
 export const KIND_ID = "55555555-0000-4000-8000-000000000001";
 export const ME_ID = "11111111-0000-4000-8000-000000000001";
 

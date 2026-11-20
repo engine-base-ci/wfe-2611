@@ -41,9 +41,8 @@ test.use({ timezoneId: "Asia/Tokyo" });
 const COPY = (key: string): string => `kaname.ticket-draft.body.${TICKET}.${key}`;
 const SAVED_AT = "2026-11-20T01:42:00Z"; // 日本時間 10:42
 const SAVED_TEXT = "自動で保存しました（10:42）";
-/** 409 の帯の字は決定 D-150.13（口の文の名前入り「〇〇さんが先に直しました。読み直してから、もう一度直してください」を 2 つに分けて出す。名前が分からないときは「ほかの人」） */
-const BAND_TITLE = "佐藤さんが先に直しました";
-const BAND_TITLE_NONAME = "ほかの人が先に直しました";
+/** 409 の帯の字は決定 D-150.13（口の文は名前を返せないので、題は名前なしの固定「ほかの人が先に直しました」・2026-11-21 PM の決め） */
+const BAND_TITLE = "ほかの人が先に直しました";
 const BAND_SUB = "読み直してから、もう一度直してください。";
 /** ログインが切れたときの赤い箱（下絵 f4-edit-session-lost の字。入り直すと書いている内容は消える） */
 const LOST_TITLE = "ログインが切れました";
@@ -117,7 +116,7 @@ async function driveEdit(page: Page, width: number, kind: "plain" | "conflict" |
     const s = mm.sections.find((x) => x.key === "done");
     if (conflict && key === "done" && s) s.version = 3;
   };
-  if (conflict) m.next = [conflict409("鈴木さんが先に直しました。読み直してから、もう一度直してください")];
+  if (conflict) m.next = [conflict409("先に直されました。読み直してから、もう一度直してください")];
   if (kind === "session") m.next = [{ status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } }];
   await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
   expect((await page.goto(`/tickets/${TICKET}`))?.status()).toBe(200);
@@ -127,7 +126,7 @@ async function driveEdit(page: Page, width: number, kind: "plain" | "conflict" |
   await expect(statusOf(page, "完了の条件")).toHaveText(SAVED_TEXT);
   if (conflict) {
     await finishBtn(page, "完了の条件").click();
-    await expect(conflictBand(page, "完了の条件", "鈴木さんが先に直しました")).toBeVisible();
+    await expect(conflictBand(page, "完了の条件")).toBeVisible();
   }
   if (kind === "session") {
     await finishBtn(page, "完了の条件").click();
@@ -338,7 +337,7 @@ test("K447-UI-009 失敗：種別の区画が答えに無い（前の口）で�
 
 // ---------------------------------------------------------------- 先に直された（409・E-SEC-004）
 
-test("K447-UI-010 失敗：完了の条件を書き終えると 409（E-SEC-004・別の人が先に版 3）：その区画の枠の上に、口の文を 2 つに分けた帯「佐藤さんが先に直しました」「読み直してから、もう一度直してください。」と「比べる」「読み直す」・見出しの札「先に直されました（版 3）」・書いた分は残る。getTicket は 2 回目。ほかの区画は読む形のまま", async ({
+test("K447-UI-010 失敗：完了の条件を書き終えると 409（E-SEC-004・別の人が先に版 3）：その区画の枠の上に、固定の字の帯「ほかの人が先に直しました」（名前なし）「読み直してから、もう一度直してください。」と「比べる」「読み直す」・見出しの札「先に直されました（版 3）」・書いた分は残る。getTicket は 2 回目。ほかの区画は読む形のまま", async ({
   page,
 }) => {
   const m = await conflictOnDone(page);
@@ -554,7 +553,7 @@ test("K447-UI-021 時間の流れ：写しを作ったあとに別の人が版�
   );
   await openDetail(page);
   await expect(frameOf(page, "目的")).toBeVisible();
-  await expect(conflictBand(page, "目的", BAND_TITLE_NONAME)).toBeVisible();
+  await expect(conflictBand(page, "目的")).toBeVisible();
   await expect(frameOf(page, "目的").getByText("先に直されました（版 3）", { exact: true })).toBeVisible();
   await expect(fieldOf(page, "目的")).toHaveValue("書きかけの目的");
   expect(m.patches).toHaveLength(0);

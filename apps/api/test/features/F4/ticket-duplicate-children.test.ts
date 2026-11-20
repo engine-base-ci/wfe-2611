@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   closeDup,
   setupDup,
+  noFields,
   f,
   T,
   writer,
@@ -105,7 +106,7 @@ describe("K-438 子を写す（口・本物の DB）", () => {
     expect(kids["早い子"]!.due_on).toBe(jst(2));
     expect(kids["担当が抜けた子"]).toMatchObject({ assignee_member_id: writer.id, due_on: jst(3) });
   });
-  it("K438-API-013 子を写す：複製の親が 2 段目で、子を写すと 3 段を超える × 作る：409・E-DUP-002・欄 copy・何も作られない。子を写さなければ 201", async () => {
+  it("K438-API-013 子を写す：複製の親が 2 段目で、子を写すと 3 段を超える × 作る：409・E-DUP-002・欄・details・detail なし・何も作られない。子を写さなければ 201", async () => {
     const src = await makeSource();
     await addChild(src["id"], "子 1");
     const a = await createOk(writer, body({ title: "上の親" }));
@@ -115,7 +116,7 @@ describe("K-438 子を写す（口・本物の DB）", () => {
     expect(r.status).toBe(409);
     const j = await json(r);
     expect(j["code"]).toBe("E-DUP-002");
-    expect(j["field"]).toBe("copy");
+    noFields(j);
     expect(await snapshot()).toEqual(before);
     expect(
       (await create(writer, body({ duplicate_of: src["id"], copy: ["body"], parent_ticket_id: b["id"] }))).status,

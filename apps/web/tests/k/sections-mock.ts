@@ -33,8 +33,8 @@ const ERRORS = (
 ).errors;
 /** 正本（errors.json）の文。画面で文を作らない */
 export const msg = (id: string): string => ERRORS.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
-/** 先に直した人の名前が入った 409 の文（口が「◯◯」を名前に替えて返す・K-432） */
-export const CONFLICT_TEXT = "佐藤さんが先に直しました。読み直してから、もう一度直してください";
+/** 409（E-SEC-004）の口の文。名前の無い決まった文（K-432・エラー正本） */
+export const CONFLICT_TEXT = "先に直されました。読み直してから、もう一度直してください";
 export const KIND_ID = "55555555-0000-4000-8000-000000000001";
 
 export type Shape = "text" | "bullets" | "checklist" | "table" | "date";

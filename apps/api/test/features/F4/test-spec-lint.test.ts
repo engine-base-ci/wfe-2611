@@ -13,7 +13,7 @@
 //     並び：missing は no_specs → 必須の確認の並び。warnings は empty_title → no_judge_type → duplicate_title → required_off の順で、同じ種類は作った順
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { setupSpecs, type Json, type World } from "./test-spec.harness.js";
+import { BARE, bareKeys, setupSpecs, type Json, type World } from "./test-spec.harness.js";
 
 const h = setupSpecs(["test-specs-lint"]);
 
@@ -242,6 +242,7 @@ describe("K-436 抜けを点検する（lintTestSpecs）", () => {
     ] as const) {
       const r = await lint(who, id);
       expect(r.status, `${who?.id ?? "未ログイン"}`).toBe(status);
+      if (status === 404) expect(bareKeys(await h.json(r)), "field・details・detail を付けない").toEqual(BARE);
     }
   });
 

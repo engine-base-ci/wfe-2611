@@ -5,7 +5,7 @@
 // 試験が決める口の形（口と欄ごとの処理の表は段 7 の K-387・K-440 が作る。この葉が組 workType を足す。選べる型の確かめは K-439 の app.work_type_pick）:
 //   updateTicket  PATCH /api/v1/tickets/:id  body { work_type_id }
 //     200 { data: { ticket: { id, number, updated_at, work_type_id, work_type_version }, changed, message_id } }
-//     断る：404 E-WT-001（選べない型・K-439 が持つ番号と文）／409 E-WT-020（承認の手続きに入った・完了した）／404 E-PAGE-001・403 FORBIDDEN／422／500 E-PAGE-003
+//     断る：404 E-WT-001・欄なし（選べない型・K-439 が持つ番号と文。無い uuid と候補外は同じ答え）／409 E-WT-020（承認の手続きに入った・完了した）／404 E-PAGE-001・403 FORBIDDEN／422／500 E-PAGE-003
 //     変更の 1 行：「<名前> が業務の型を <前の名前 か なし> → <後の名前> に変えた」（changes は [{field: "work_type", from, to}]）。証跡 ticket.work_type
 // DB の関数（packages/db/migrations/20261122095900_ticket_work_type_set.sql）:
 //   app.ticket_work_type_set(p_ticket uuid, p jsonb) returns jsonb … 失敗は { error: not_member | not_found | not_writable | not_candidate | locked }
@@ -48,6 +48,10 @@ afterAll(async () => {
 type Json = Record<string, unknown>;
 const asJson = async (r: Response): Promise<Json> => (await r.json()) as Json;
 const sorted = (o: object): string[] => Object.keys(o).sort();
+/** 404・409 の答えは field・details・detail を付けない（在るかを漏らさない・控え帳 2026-11-21 01:15・20:50） */
+const bare = (j: Json): void => {
+  for (const k of ["field", "details", "detail"]) expect(Object.keys(j), `${k} を付けない`).not.toContain(k);
+};
 const NO_SUCH = "00000000-0000-4000-8000-0000000000aa";
 const jst = (days = 0): string => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 
@@ -273,7 +277,7 @@ describe("K-459 業務の型を選び直す", () => {
       const j = await asJson(r);
       expect(r.status, id).toBe(404);
       expect(j["code"], id).toBe("E-WT-001");
-      expect(JSON.stringify(j)).toContain("work_type_id");
+      bare(j);
     }
     expect(await row(t.id)).toMatchObject({ work_type_id: null, work_type_version: null });
     expect((await lines(t.id)).length).toBe(0);
@@ -295,7 +299,7 @@ describe("K-459 業務の型を選び直す", () => {
     expect(locked.status).toBe(409);
     const lj = await asJson(locked);
     expect(lj["code"]).toBe("E-WT-020");
-    expect(JSON.stringify(lj)).toContain("work_type_id");
+    bare(lj);
     expect((await row(t.id))["work_type_id"]).toBe(a.id);
     await f.admin.query("update approvals set decision = 'approve', decided_at = now() where id = $1", [ap]);
     expect((await patch(w.boss, t.id, { work_type_id: b.id })).status, "決まった承認").toBe(409);
@@ -308,7 +312,11 @@ describe("K-459 業務の型を選び直す", () => {
     );
     const r = await patch(w.boss, done.id, { work_type_id: a.id });
     expect(r.status).toBe(409);
-    expect((await asJson(r))["code"]).toBe("E-WT-020");
+    {
+      const b = await asJson(r);
+      expect(b["code"]).toBe("E-WT-020");
+      bare(b);
+    }
     expect((await row(done.id))["work_type_id"]).toBeNull();
   });
   it("K459-API-007 入力：work_type_id が null・uuid でない・数・知らない欄を一緒に送る → 前 3 つは 422・欄 work_type_id／知らない欄は 422・E-VAL-018・列は変わらない", async () => {
@@ -336,6 +344,7 @@ describe("K-459 業務の型を選び直す", () => {
     const rt = await r.text();
     expect(r.status, rt).toBe(404);
     expect(JSON.parse(rt).code).toBe("E-WT-001");
+    bare(JSON.parse(rt) as Json);
     expect(await row(t.id)).toMatchObject({ priority: "mid", priority_reason: null, work_type_id: null });
     expect((await lines(t.id)).length).toBe(0);
     const ok = await patchOk(w.boss, t.id, { work_type_id: s.id, priority: "high", priority_reason: "一緒に" });
@@ -413,5 +422,25 @@ describe("K-459 業務の型を選び直す", () => {
     const tk = (((await asJson(r))["data"] ?? {}) as Json)["ticket"] as Json;
     expect(tk["work_type_id"]).toBe(s.id);
     expect(tk["work_type_version"]).toBe(2);
+  });
+
+  it("K459-API-014 選べない型の答えの同一：無い uuid と候補外の 7 つ（下書きだけ・消した・別の種類・会社の型・個人の型・使っている版なし・現行が下書き）→ 状態・番号・本文まで全部同じ・field・details・detail が無い・列は変わらない", async () => {
+    const w = await world();
+    const t = await mk(w, w.g1);
+    /** 要求ごとに変わる鍵（request_ref・request_id）を除いた答えの本文 */
+    const shape = async (id: string): Promise<{ status: number; body: string }> => {
+      const r = await patch(w.boss, t.id, { work_type_id: id });
+      const j = (await r.json()) as Json;
+      delete j["request_ref"];
+      delete j["request_id"];
+      bare(j);
+      return { status: r.status, body: JSON.stringify(j, Object.keys(j).sort()) };
+    };
+    const nothing = await shape(NO_SUCH);
+    expect(nothing.status).toBe(404);
+    expect(JSON.parse(nothing.body).code).toBe("E-WT-001");
+    for (const id of await invalidSkills(w)) expect(await shape(id), id).toEqual(nothing);
+    expect(await row(t.id)).toMatchObject({ work_type_id: null, work_type_version: null });
+    expect((await lines(t.id)).length).toBe(0);
   });
 });

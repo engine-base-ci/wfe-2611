@@ -13,6 +13,7 @@ import { KanameError } from "@kaname/errors";
 import {
   closeDup,
   setupDup,
+  noFields,
   f,
   T,
   O,
@@ -185,7 +186,7 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
     expect(u["assignee_member_id"]).toBe(writer.id);
     expect(u["assignee_member_id"]).not.toBe(mate.id);
   });
-  it("K438-API-008 担当者を写す：元の担当者が抜けた・止められた × 作る：404・E-VAL-014・欄 assignee_member_id・何も作られない。写さない作り方なら 201", async () => {
+  it("K438-API-008 担当者を写す：元の担当者が抜けた・止められた × 作る：404・E-PAGE-001・欄なし・何も作られない。写さない作り方なら 201", async () => {
     const gone = await f.person(T.tenantId, T.rootScope, { name: "抜けた担当者", ticketAbility: "edit" });
     const src = await makeSource({ assignee_member_id: gone.id });
     await f.admin.query("update members set deleted_at = now() where id = $1", [gone.id]);
@@ -193,8 +194,8 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
     const r = await create(writer, body({ duplicate_of: src["id"], copy: ["assignee"] }));
     expect(r.status).toBe(404);
     const j = await json(r);
-    expect(j["code"]).toBe("E-VAL-014");
-    expect(j["field"]).toBe("assignee_member_id");
+    expect(j["code"]).toBe("E-PAGE-001");
+    noFields(j);
     expect(await snapshot()).toEqual(before);
     expect((await create(writer, body({ duplicate_of: src["id"], copy: ["body"] }))).status).toBe(201);
   });
@@ -243,7 +244,7 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
     ]);
     expect(rows.every((r) => r.action_run_id === null && r.seen_at >= t0)).toBe(true);
   });
-  it("K438-API-015 元が無い（でたらめの id）・消えた × 作る：404・E-DUP-001・欄 duplicate_of・details に欄と文・何も作られない", async () => {
+  it("K438-API-015 元が無い（でたらめの id）・消えた × 作る：404・E-DUP-001・欄・details・detail なし・何も作られない", async () => {
     const src = await makeSource();
     await f.admin.query("update tickets set deleted_at = now(), deleted_by = $2 where id = $1", [src["id"], writer.id]);
     const before = await snapshot();
@@ -252,8 +253,7 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
       expect(r.status, id).toBe(404);
       const j = await json(r);
       expect(j["code"], id).toBe("E-DUP-001");
-      expect(j["field"], id).toBe("duplicate_of");
-      expect(j["details"], id).toEqual([{ field: "duplicate_of", message: j["message"] }]);
+      noFields(j, id);
     }
     expect(await snapshot()).toEqual(before);
   });
@@ -292,6 +292,7 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
       expect(r.status).toBe(404);
       const text = await r.text();
       expect(JSON.parse(text)["code"]).toBe("E-DUP-001");
+      noFields(JSON.parse(text));
       expect(text).not.toContain("秘密");
     }
     expect(await snapshot()).toEqual(before);

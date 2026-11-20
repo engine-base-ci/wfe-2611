@@ -15,7 +15,7 @@
 //   word_list 禁止語と必須語／format 形式／size 文字数と添付／compare 他の成果物や前回との一致
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { setupSpecs, type Json, type SpecRow, type World } from "./test-spec.harness.js";
+import { BARE, bareKeys, setupSpecs, type Json, type SpecRow, type World } from "./test-spec.harness.js";
 
 const h = setupSpecs(["test-specs-create"]);
 
@@ -160,7 +160,9 @@ describe("K-434 テスト仕様を読む（listTestSpecs）", () => {
     ] as const) {
       const r = await h.call(who, "GET", listPath(id));
       expect(r.status, why).toBe(404);
-      expect((await h.json(r))["error"], why).toBe("not_found");
+      const j = await h.json(r);
+      expect(j["error"], why).toBe("not_found");
+      expect(bareKeys(j), `${why}：field・details・detail を付けない`).toEqual(BARE);
     }
   });
 
@@ -351,7 +353,9 @@ describe("K-434 テスト仕様を足す（createTestSpec）", () => {
     const auditsBefore = await h.audits(w.tenantId, "test_spec.create");
     const r = await add(w.writer, t.id, human());
     expect(r.status).toBe(409);
-    expect((await h.json(r))["code"]).toBe("E-SPEC-001");
+    const j409 = await h.json(r);
+    expect(j409["code"]).toBe("E-SPEC-001");
+    expect(bareKeys(j409), "field・details・detail を付けない").toEqual(BARE);
     expect((await h.rows(t.id)).length).toBe(1);
     expect(await h.audits(w.tenantId, "test_spec.create"), "証跡も増えない").toBe(auditsBefore);
   });

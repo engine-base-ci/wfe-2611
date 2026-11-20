@@ -80,8 +80,8 @@ const MSG = {
   again: "選び直す",
   autosaved: "自動で保存しました", // K-447 の保存の印（時刻は後ろに付く）
   conflictCode: "E-SEC-004", // 区画の版が合わない（K-432）
-  conflictWords: "先に直しました", // その文の一部（先に直した人の名前は前に付く）
-  reopenedBand: "ほかの人が先に直しました", // 開き直した後の帯（名前が分からない・K447-UI-021）
+  conflictWords: "先に直されました", // 口の文の一部（名前の無い決まった文・K-432 の E-SEC-004）
+  reopenedBand: "ほかの人が先に直しました", // 開き直した後の帯（409 の直後と同じ名前なしの固定の題・K447-UI-021）
   todoChanged: "実施事項が変わりました。読み直してから完了にしてください", // E-CONF-017（K-63）
   confirmed: "完了の条件を満たしたことを確かめました", // 完了の小窓の確かめ
 } as const;
@@ -301,7 +301,7 @@ test("K454-M1-05 同時に直す：A は読む形のまま置き、B が先に�
   await expect(verItem(d, "実施事項", 2)).toHaveAttribute("aria-current", "true");
   await page.keyboard.press("Escape");
   await expect(vdialog(page)).toHaveCount(0);
-  // 開き直す：書きかけ（この PC の写し）が戻り、先に直された帯も出る（名前の分からない文）。口は書かれない（DB は B のまま・版 2）
+  // 開き直す：書きかけ（この PC の写し）が戻り、先に直された帯も出る（名前なしの同じ題）。口は書かれない（DB は B のまま・版 2）
   await page.reload();
   await expect(frameOf(page, "実施事項")).toBeVisible();
   await expect(frameOf(page, "実施事項").getByRole("textbox", { name: `${n} 件目`, exact: true })).toHaveValue("A の項目");

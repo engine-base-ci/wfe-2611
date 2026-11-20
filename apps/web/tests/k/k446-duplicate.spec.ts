@@ -32,6 +32,8 @@ test.use({ timezoneId: "Asia/Tokyo" });
 
 const NOW = "2026-11-23T10:00:00+09:00";
 const ENTRY = "過去のチケットから複製";
+/** 複製の元が無い・見えない（K-438：404 E-DUP-001・欄 duplicate_of・details なし）と、元の詳細が読めない（入口の 404）のときの 1 つの文 */
+const SRC_GONE = "元のチケットが見つかりません";
 const ALL = ["body", "assignee", "test_specs", "references", "children"];
 
 const dupBtn = (p: Page) => p.getByRole("button", { name: "複製", exact: true });
@@ -210,7 +212,7 @@ test("K446-UI-006 時間の流れ：元の期限が過去（11/01）だと、小
   expect(a.d.post.posts[0]!.body["due_on"]).toBe("2026-12-01");
 });
 
-test("K446-UI-007 失敗：元が消えた・見えない（404・E-DUP-001）と、正本の文が小窓の上の赤い箱に出て、小窓は開いたまま・直した題名と外したチェックは残り、移らない", async ({
+test("K446-UI-007 失敗：元が消えた・見えない（404・E-DUP-001）と、「元のチケットが見つかりません」が小窓の上の赤い箱に出て、小窓は開いたまま・直した題名と外したチェックは残り、移らない", async ({
   page,
 }) => {
   const a = await detailWith(page);
@@ -219,7 +221,7 @@ test("K446-UI-007 失敗：元が消えた・見えない（404・E-DUP-001）�
   await titleBox(page).fill("12 月分の請求書を送る");
   await check(page, "参照するもの").uncheck();
   await go(page).click();
-  await expect(alertOf(page)).toHaveText(msgOf("E-DUP-001"));
+  await expect(alertOf(page)).toHaveText(SRC_GONE);
   await expect(titleBox(page)).toHaveValue("12 月分の請求書を送る");
   await expect(check(page, "参照するもの")).not.toBeChecked();
   expect(page.url()).toContain(`/tickets/${TICKET}`);
@@ -231,7 +233,7 @@ test("K446-UI-008 失敗：写すと親子が 3 段を超える（409・E-DUP-00
 }) => {
   const a = await detailWith(page);
   let n = 0;
-  a.d.post.on.create = () => (++n === 1 ? errReply(409, "E-DUP-002", "copy") : a.d.post.ok());
+  a.d.post.on.create = () => (++n === 1 ? errReply(409, "E-DUP-002") : a.d.post.ok());
   await openDup(page);
   await go(page).click();
   await expect(alertOf(page)).toHaveText(msgOf("E-DUP-002"));
@@ -261,14 +263,14 @@ test("K446-UI-009 失敗：本文を写さないと必須の区画が空で作�
   expect(a.d.post.posts[1]!.body["copy"]).toContain("body");
 });
 
-test("K446-UI-010 利用者の状態：元の担当者が抜けた（404・E-VAL-014）は正本の文が箱に出る。書けない人は 403 でページ共通の権限の文の 1 文目。「担当者・承認する人」を外すと担当者を写さずに作れる", async ({
+test("K446-UI-010 利用者の状態：選び先（元の担当者など）が選べなくなった（404・E-PAGE-001・欄なし）は正本の E-PAGE-001 の文が箱に出る。書けない人は 403 でページ共通の権限の文の 1 文目。「担当者・承認する人」を外すと担当者を写さずに作れる", async ({
   page,
 }) => {
   const a = await detailWith(page);
-  a.d.post.on.create = () => errReply(404, "E-VAL-014", "assignee_member_id");
+  a.d.post.on.create = () => errReply(404, "E-PAGE-001");
   await openDup(page);
   await go(page).click();
-  await expect(alertOf(page)).toHaveText(msgOf("E-VAL-014"));
+  await expect(alertOf(page)).toHaveText(msgOf("E-PAGE-001"));
   a.d.post.on.create = () => ({ status: 403, body: { error: "forbidden", code: "FORBIDDEN" } });
   await go(page).click();
   await expect(alertOf(page)).toHaveText(firstOf("E-PAGE-002"));
@@ -429,7 +431,7 @@ test("K446-UI-017 入力：元（EG-128）を選んで「この元から作る�
   expect(m.draftDeletes).toBe(0);
 });
 
-test("K446-UI-018 失敗：選んだ元の詳細が読めない（404・E-PAGE-001）と、元を選ぶ小窓の上の箱に正本の文が出て、選びは残り、複製の小窓は開かない。500 はページ共通の「読み込めませんでした。」。直った後に押し直すと進める", async ({
+test("K446-UI-018 失敗：選んだ元の詳細が読めない（404）と、元を選ぶ小窓の上の箱に「元のチケットが見つかりません」が出て、選びは残り、複製の小窓は開かない。500 はページ共通の「読み込めませんでした。」。直った後に押し直すと進める", async ({
   page,
 }) => {
   const { s } = await createWith(page);
@@ -437,7 +439,7 @@ test("K446-UI-018 失敗：選んだ元の詳細が読めない（404・E-PAGE-0
   await pickItem(page, /EG-128/).click();
   s.detailStatus = 404;
   await fromHere(page).click();
-  await expect(pickDlg(page).getByRole("alert")).toHaveText(firstOf("E-PAGE-001"));
+  await expect(pickDlg(page).getByRole("alert")).toHaveText(SRC_GONE);
   await expect(pickItem(page, /EG-128/)).toHaveAttribute("aria-checked", "true");
   await expect(dlg(page)).toHaveCount(0);
   s.detailStatus = 500;
@@ -488,18 +490,18 @@ test("K446-UI-025 入力：元の期限が空（null）の詳細では、期限�
   expect(a.d.post.posts[0]!.body["due_on"]).toBe("2026-11-24");
 });
 
-test("K446-UI-026 失敗：元の種別が選べなくなった（404・E-VAL-014・欄 kind_id）と、正本の文が箱に出る。小窓に種別を選び直す欄は無く、直した題名は残り、押し直しても送る種別は元のまま（黙って変えない）", async ({
+test("K446-UI-026 失敗：元の種別が選べなくなった（404・E-PAGE-001・欄なし）と、正本の E-PAGE-001 の文が箱に出る。小窓に種別を選び直す欄は無く、直した題名は残り、押し直しても送る種別は元のまま（黙って変えない）", async ({
   page,
 }) => {
   const a = await detailWith(page);
-  a.d.post.on.create = () => errReply(404, "E-VAL-014", "kind_id");
+  a.d.post.on.create = () => errReply(404, "E-PAGE-001");
   await openDup(page);
   await titleBox(page).fill("12 月分の請求書を送る");
   await go(page).click();
-  await expect(alertOf(page)).toHaveText(msgOf("E-VAL-014"));
+  await expect(alertOf(page)).toHaveText(msgOf("E-PAGE-001"));
   await expect(dlg(page).getByRole("combobox", { name: "種別" })).toHaveCount(0);
   await go(page).click();
-  await expect(alertOf(page)).toHaveText(msgOf("E-VAL-014"));
+  await expect(alertOf(page)).toHaveText(msgOf("E-PAGE-001"));
   expect(a.d.post.posts).toHaveLength(2);
   expect(a.d.post.posts[1]!.body["kind_id"]).toBe(TASK);
   expect(a.d.post.posts[1]!.body["title"]).toBe("12 月分の請求書を送る");

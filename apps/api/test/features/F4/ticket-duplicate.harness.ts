@@ -17,6 +17,10 @@ export let task: { id: string };
 export let issue: { id: string };
 
 export type Row = Record<string, unknown>;
+/** 選べない・見えない選び先の断り（控え帳 2026-11-21 01:15・20:50）：404 も 409 も欄（field）・details・detail を付けない（在るかを漏らさない） */
+export const noFields = (j: Row, label = ""): void => {
+  for (const k of ["field", "details", "detail"]) expect(k in j, `${label} ${k}`).toBe(false);
+};
 export const json = async (r: Response) => (await r.json()) as Row & { data?: Row };
 export const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 export const body = (extra: Row = {}) => ({

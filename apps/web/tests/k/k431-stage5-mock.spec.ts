@@ -405,12 +405,12 @@ test("K431-SL-007 作る面の道具の受け渡し：create-form.ts が CreateF
   );
 });
 
-test("K431-ST-001 前からの画面の試験と道具：create-ticket.spec.ts の K60-UI-021 は E-VAL-014 を 404（not_found）で答える（422 でない）。画面は code を先に見て欄に出すので create-ticket.tsx の分岐は残す。create-mock.ts の fillRequired は期限を日付の欄でも小窓のボタンでも入れられる。detail-kit.ts は後ろの葉が本物にする 5 つ（複製・ほかの操作・版と差分・子を足す・つながりを足す）を DETAIL_INERT から外して DETAIL_LATER に置き、k226 の K226-UI-008 はそれを「在る」だけ見る。k224 は K-443 が 1 つの版で持つのでこの葉は替えない", () => {
+test("K431-ST-001 前からの画面の試験と道具：create-ticket.spec.ts の K60-UI-021 は選べない選び先を 404・E-PAGE-001（欄なし・field・details なし）で答え、赤い箱に 1 つの文を出す（E-VAL-014 の 404・field つきはやめた）。create-ticket.tsx は 409 の E-VAL-015（欄なし）を見る分岐を残し、E-VAL-014 の分岐は持たない。create-mock.ts の fillRequired は期限を日付の欄でも小窓のボタンでも入れられる。detail-kit.ts は後ろの葉が本物にする 5 つ（複製・ほかの操作・版と差分・子を足す・つながりを足す）を DETAIL_INERT から外して DETAIL_LATER に置き、k226 の K226-UI-008 はそれを「在る」だけ見る。k224 は K-443 が 1 つの版で持つのでこの葉は替えない", () => {
   const a = read(join(WEB, "tests/features/F4/create-ticket.spec.ts"));
-  expect(a).toMatch(/status:\s*404,\s*body:\s*\{\s*error:\s*"not_found",\s*code:\s*"E-VAL-014"/);
-  expect(a).not.toMatch(/status:\s*422,\s*body:\s*\{\s*error:\s*"validation",\s*code:\s*"E-VAL-014"/);
+  expect(a).toMatch(/status:\s*404,\s*body:\s*\{\s*error:\s*"not_found",\s*code:\s*"E-PAGE-001"\s*\}/);
+  expect(a).not.toMatch(/code:\s*"E-VAL-014"/);
   const screen = code(read(join(CT, "create-ticket.tsx")));
-  expect(screen).toMatch(/code === "E-VAL-014"/);
+  expect(screen).not.toMatch(/code === "E-VAL-014"/);
   expect(screen).toMatch(/code === "E-VAL-015"/);
   const mock = read(join(HERE, "create-mock.ts"));
   expect(mock).toMatch(/getByRole\("textbox",\s*\{\s*name:\s*"期限"/);
@@ -732,36 +732,47 @@ test("K431-UI-011 URL から入る作る面（seed）：/tickets?new=1&title=…
   await d.p.close();
 });
 
-test("K431-UI-012 口が欄つきで断ったとき：番号が何でも（前から決まっている E-VAL-012〜015 でない E-VAL-016 でも）、答えの欄（sections.purpose）の理由が口の文で画面に出て、書いた題名は残る。422 でも 404 でも同じ", async ({
+test("K431-UI-012 口の断り：欄ごとの理由を出すのは 422 の形の誤り（欄つき）だけ（番号が何でも E-VAL-016 でも答えの欄 sections.purpose の理由を口の文で出す）。選べない選び先の 404 E-PAGE-001 と親が深すぎる 409 E-VAL-015 は欄なし（field・details なし）なので、1 つの文を赤い箱（data-state=error）に出し、どれも書いた題名は残る", async ({
   page,
 }) => {
   await mockCreate(page);
   const MSG = "この区画は短くしてください（試験用の文）";
-  let status = 422;
+  type Reply = { status: number; body: Record<string, unknown> };
+  let reply: Reply = {
+    status: 422,
+    body: {
+      error: "validation",
+      code: "E-VAL-016",
+      field: "sections.purpose",
+      message: MSG,
+      details: [{ field: "sections.purpose", message: MSG }],
+    },
+  };
   await page.route(/\/api\/v1\/tickets$/, (route) =>
     route.request().method() === "POST"
-      ? route.fulfill({
-          status,
-          contentType: "application/json",
-          body: JSON.stringify({
-            error: status === 422 ? "validation" : "not_found",
-            code: "E-VAL-016",
-            field: "sections.purpose",
-            message: MSG,
-            details: [{ field: "sections.purpose", message: MSG }],
-          }),
-        })
+      ? route.fulfill({ status: reply.status, contentType: "application/json", body: JSON.stringify(reply.body) })
       : route.fallback(),
   );
   await openCreate(page);
   await loaded(page);
-  await fillRequired(page, "欄つきで断られる");
-  for (const st of [422, 404]) {
-    status = st;
-    await page.getByRole("button", { name: "作る", exact: true }).click();
-    await expect(page.getByText(MSG).first(), `${st}`).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("欄つきで断られる");
-  }
+  await fillRequired(page, "断られても残る題名");
+  const send = page.getByRole("button", { name: "作る", exact: true });
+  const title = page.getByRole("textbox", { name: "題名", exact: true });
+  await send.click();
+  await expect(page.getByText(MSG).first(), "422 の欄つき").toBeVisible();
+  await expect(title).toHaveValue("断られても残る題名");
+  reply = { status: 404, body: { error: "not_found", code: "E-PAGE-001" } };
+  await send.click();
+  const gone = page.locator('[data-state="error"][data-code="E-PAGE-001"]');
+  await expect(gone, "404 E-PAGE-001（欄なし）").toBeVisible();
+  await expect(page.getByText(MSG)).toHaveCount(0);
+  await expect(title).toHaveValue("断られても残る題名");
+  reply = { status: 409, body: { error: "conflict", code: "E-VAL-015" } };
+  await send.click();
+  const deep = page.locator('[data-state="error"][data-code="E-VAL-015"]');
+  await expect(deep, "409 E-VAL-015（欄なし）").toBeVisible();
+  await expect(deep).toContainText("3 段まで");
+  await expect(title).toHaveValue("断られても残る題名");
 });
 
 // ---- モックの置き場（実 Chrome） ----

@@ -45,6 +45,10 @@ afterAll(async () => {
 type Json = Record<string, unknown>;
 const asJson = async (r: Response): Promise<Json> => (await r.json()) as Json;
 const sorted = (o: object): string[] => Object.keys(o).sort();
+/** 404・409 の答えは field・details・detail を付けない（在るかを漏らさない・控え帳 2026-11-21 01:15・20:50） */
+const bare = (j: Json): void => {
+  for (const k of ["field", "details", "detail"]) expect(Object.keys(j), `${k} を付けない`).not.toContain(k);
+};
 const NO_SUCH = "00000000-0000-4000-8000-0000000000aa";
 const jst = (days = 0): string => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 
@@ -275,7 +279,7 @@ describe("K-440 優先度・親", () => {
       const j = await asJson(r);
       expect(r.status, parent).toBe(404);
       expect(j["code"]).toBe("E-PAGE-001");
-      expect(JSON.stringify(j)).toContain("parent_ticket_id");
+      bare(j);
     }
     expect((await row(t.id))["parent_ticket_id"]).toBeNull();
     expect((await lines(t.id)).length).toBe(0);
@@ -286,7 +290,11 @@ describe("K-440 優先度・親", () => {
     const t = await mk(w, w.g1);
     const r = await patch(w.boss, t.id, { parent_ticket_id: t.id });
     expect(r.status).toBe(409);
-    expect((await asJson(r))["code"]).toBe("E-TKT-001");
+    {
+      const b = await asJson(r);
+      expect(b["code"]).toBe("E-TKT-001");
+      bare(b);
+    }
     expect((await row(t.id))["parent_ticket_id"]).toBeNull();
   });
 
@@ -298,7 +306,11 @@ describe("K-440 優先度・親", () => {
     for (const parent of [c.id, g.id]) {
       const r = await patch(w.boss, t.id, { parent_ticket_id: parent });
       expect(r.status, parent).toBe(409);
-      expect((await asJson(r))["code"]).toBe("E-TKT-002");
+      {
+      const b = await asJson(r);
+      expect(b["code"]).toBe("E-TKT-002");
+      bare(b);
+    }
     }
     expect((await row(t.id))["parent_ticket_id"]).toBeNull();
   });
@@ -311,12 +323,20 @@ describe("K-440 優先度・親", () => {
     const t = await mk(w, w.g1, { due: jst(3) });
     const tooDeep = await patch(w.boss, t.id, { parent_ticket_id: x3.id });
     expect(tooDeep.status).toBe(409);
-    expect((await asJson(tooDeep))["code"]).toBe("E-TKT-003");
+    {
+      const b = await asJson(tooDeep);
+      expect(b["code"]).toBe("E-TKT-003");
+      bare(b);
+    }
     const withChild = await mk(w, w.g1, { due: jst(3) });
     await mk(w, w.g1, { due: jst(3), parent: withChild.id });
     const deepenChild = await patch(w.boss, withChild.id, { parent_ticket_id: x2.id });
     expect(deepenChild.status).toBe(409);
-    expect((await asJson(deepenChild))["code"]).toBe("E-TKT-003");
+    {
+      const b = await asJson(deepenChild);
+      expect(b["code"]).toBe("E-TKT-003");
+      bare(b);
+    }
     expect((await row(t.id))["parent_ticket_id"]).toBeNull();
     expect((await row(withChild.id))["parent_ticket_id"]).toBeNull();
     const ok = await patchOk(w.boss, t.id, { parent_ticket_id: x2.id });
@@ -331,7 +351,7 @@ describe("K-440 優先度・親", () => {
     expect(r.status).toBe(409);
     const j = await asJson(r);
     expect(j["code"]).toBe("E-TKT-004");
-    expect(JSON.stringify(j)).toContain("parent_ticket_id");
+    bare(j);
     expect((await row(late.id))["parent_ticket_id"]).toBeNull();
     expect((await lines(late.id)).length).toBe(0);
     const same = await mk(w, w.g1, { due: jst(5) });
@@ -499,7 +519,11 @@ describe("K-440 優先度・親", () => {
     ]);
     expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
     const lost = rs.find((r) => r.status === 409)!;
-    expect((await asJson(lost))["code"]).toBe("E-TKT-002");
+    {
+      const b = await asJson(lost);
+      expect(b["code"]).toBe("E-TKT-002");
+      bare(b);
+    }
     const parents = [(await row(a.id))["parent_ticket_id"], (await row(b.id))["parent_ticket_id"]];
     expect(parents.filter((p) => p !== null).length).toBe(1);
   });

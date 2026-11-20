@@ -281,8 +281,8 @@ export const frameOf = (page: Page, label: string): Locator => page.getByRole("g
 export const finishBtn = (page: Page, label: string): Locator =>
   frameOf(page, label).getByRole("button", { name: "書き終える", exact: true });
 export const statusOf = (page: Page, label: string): Locator => frameOf(page, label).getByRole("status");
-/** 先に直されたときの帯の題：409 の直後は口の文の名前つき「〇〇さんが先に直しました」、開き直した後（名前が分からない）は「ほかの人が先に直しました」（K-447・D-150.13）。どちらも「が先に直しました」で見る */
-export const BAND_RE = /が先に直しました/;
+/** 先に直されたときの帯の題：409 の直後も開き直した後も、名前なしの固定「ほかの人が先に直しました」（K-447・D-150.13・2026-11-21 PM の決め） */
+export const BAND_RE = /ほかの人が先に直しました/;
 export const conflictBand = (page: Page, label: string): Locator =>
   readSection(page, label).getByRole("alert").filter({ hasText: BAND_RE });
 /** チェックリストの区画を書く形にして、項目を 1 つ足す（「＋ 項目を足す」→ 最後の欄に書く）。書き終えるまではしない。足した欄の番号（n 件目）を返す */

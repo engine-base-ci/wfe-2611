@@ -42,6 +42,10 @@ type Json = Record<string, unknown>;
 const asJson = async (r: Response): Promise<Json> => (await r.json()) as Json;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const sorted = (o: object): string[] => Object.keys(o).sort();
+/** 404・409 の答えは field・details・detail を付けない（在るかを漏らさない・控え帳 2026-11-21 01:15・20:50） */
+const bare = (j: Json): void => {
+  for (const k of ["field", "details", "detail"]) expect(Object.keys(j), `${k} を付けない`).not.toContain(k);
+};
 const NO_SUCH = "00000000-0000-4000-8000-0000000000aa";
 
 interface Link {
@@ -259,7 +263,11 @@ describe("K-441 つながりの口", () => {
     ];
     for (const r of results) {
       expect(r.status).toBe(404);
-      expect((await asJson(r))["code"]).toBe("E-PAGE-001");
+      {
+      const b = await asJson(r);
+      expect(b["code"]).toBe("E-PAGE-001");
+      bare(b);
+    }
     }
   });
 
@@ -314,7 +322,11 @@ describe("K-441 つながりの口", () => {
     for (const [id, other, kind] of cases) {
       const r = await add(w.boss, id, { other_ticket_id: other, kind });
       expect(r.status, `${kind}`).toBe(409);
-      expect((await asJson(r))["code"]).toBe("E-LNK-002");
+      {
+      const b = await asJson(r);
+      expect(b["code"]).toBe("E-LNK-002");
+      bare(b);
+    }
     }
     expect((await rows(a.id, b.id)).length).toBe(1);
     expect((await rows(a.id, c.id)).length).toBe(1);
@@ -342,7 +354,11 @@ describe("K-441 つながりの口", () => {
     for (const kind of ["related", "derived_from"] as const) {
       const r = await add(w.boss, a.id, { other_ticket_id: a.id, kind });
       expect(r.status).toBe(409);
-      expect((await asJson(r))["code"]).toBe("E-LNK-001");
+      {
+      const b = await asJson(r);
+      expect(b["code"]).toBe("E-LNK-001");
+      bare(b);
+    }
     }
     expect((await f.admin.query("select count(*)::int as n from ticket_links where tenant_id = $1", [w.tenantId])).rows[0].n).toBe(0);
   });
@@ -360,7 +376,7 @@ describe("K-441 つながりの口", () => {
       const j = await asJson(r);
       expect(r.status, target).toBe(404);
       expect(j["code"]).toBe("E-PAGE-001");
-      expect(JSON.stringify(j)).toContain("other_ticket_id");
+      bare(j);
     }
     expect((await f.admin.query("select count(*)::int as n from ticket_links where tenant_id = $1", [w.tenantId])).rows[0].n).toBe(0);
   });
@@ -395,11 +411,19 @@ describe("K-441 つながりの口", () => {
     await link(w, b.id, a.id, "derived_from"); // B の派生元は A
     const r1 = await add(w.boss, a.id, { other_ticket_id: b.id, kind: "derived_from" });
     expect(r1.status).toBe(409);
-    expect((await asJson(r1))["code"]).toBe("E-LNK-003");
+    {
+      const b = await asJson(r1);
+      expect(b["code"]).toBe("E-LNK-003");
+      bare(b);
+    }
     await link(w, c.id, b.id, "derived_from"); // C の派生元は B（C←B←A）
     const r2 = await add(w.boss, a.id, { other_ticket_id: c.id, kind: "derived_from" });
     expect(r2.status).toBe(409);
-    expect((await asJson(r2))["code"]).toBe("E-LNK-003");
+    {
+      const b = await asJson(r2);
+      expect(b["code"]).toBe("E-LNK-003");
+      bare(b);
+    }
     expect((await f.admin.query("select count(*)::int as n from ticket_links where tenant_id = $1", [w.tenantId])).rows[0].n).toBe(2);
     // 関連は輪にならない：同じ組を関連で足すのは通る（別の kind）
     expect((await add(w.boss, a.id, { other_ticket_id: b.id, kind: "related" })).status).toBe(201);
@@ -443,7 +467,11 @@ describe("K-441 つながりの口", () => {
     ]);
     expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
     const lost = both.find((r) => r.status === 409)!;
-    expect((await asJson(lost))["code"]).toBe("E-LNK-002");
+    {
+      const b = await asJson(lost);
+      expect(b["code"]).toBe("E-LNK-002");
+      bare(b);
+    }
     expect((await live(a.id, b.id)).length).toBe(1);
     expect((await live(c.id, d.id)).length).toBe(1);
     expect((await audits("ticket_link.create", w.tenantId)).length).toBe(2);
@@ -487,7 +515,11 @@ describe("K-441 つながりの口", () => {
     expect(r403.status).toBe(403);
     const r404 = await rm(w.e2, id); // 開発グループの人には g1 の 2 枚とも見えない
     expect(r404.status).toBe(404);
-    expect((await asJson(r404))["code"]).toBe("E-PAGE-001");
+    {
+      const b = await asJson(r404);
+      expect(b["code"]).toBe("E-PAGE-001");
+      bare(b);
+    }
     const rOther = await rm(other.boss, id);
     expect(rOther.status).toBe(404);
     expect((await live(a.id, b.id)).length).toBe(1);
@@ -503,7 +535,11 @@ describe("K-441 つながりの口", () => {
     for (const id of [l.id, NO_SUCH]) {
       const r = await rm(w.boss, id);
       expect(r.status).toBe(404);
-      expect((await asJson(r))["code"]).toBe("E-PAGE-001");
+      {
+      const b = await asJson(r);
+      expect(b["code"]).toBe("E-PAGE-001");
+      bare(b);
+    }
     }
   });
 

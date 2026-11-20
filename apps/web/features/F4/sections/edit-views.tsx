@@ -76,14 +76,11 @@ export function EditBar({
   );
 }
 
-/** 先に別の人が直していたときの帯（決定 D-150.13：読み直してから、もう一度直す）。名前が分からないときは「ほかの人」 */
+/** 先に別の人が直していたときの帯（決定 D-150.13：読み直してから、もう一度直す）。口が名前を返せないので、題は名前なしの固定（D-150.13・2026-11-21） */
 export function EditConflict({
-  by,
   onReload,
   onCompare,
 }: {
-  /** 先に直した人の名前（「鈴木」。分からなければ付けない） */
-  by?: string;
   onReload?: () => void;
   onCompare?: () => void;
 }) {
@@ -92,7 +89,7 @@ export function EditConflict({
       <Band
         tone="wait"
         role="alert"
-        title={`${by ? `${by}さん` : "ほかの人"}が先に直しました`}
+        title="ほかの人が先に直しました"
         sub="読み直してから、もう一度直してください。"
         acts={
           <>

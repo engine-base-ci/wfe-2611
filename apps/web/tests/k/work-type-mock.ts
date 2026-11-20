@@ -4,7 +4,7 @@
 //           （listWorkTypeCandidates・K-439：チケットの id の無い道。型を選ぶ小窓を開くときに読む＝作る面・詳細を開いたときは読まない）
 //     PATCH /api/v1/tickets/:id（updateTicket）← { work_type_id: uuid }（頭 idempotency-key）→ 200
 //           { data: { ticket: { id, number, work_type_id, work_type_version, updated_at }, changed, message_id } }（K-459）
-//           失敗は KanameError の形 { error, code, message, field?, details? }：選べない型＝404 E-WT-001／承認の手続きに入った・完了した＝409 E-WT-020／書けない＝403
+//           失敗は KanameError の形 { error, code, message }（404・409 に field・details は付かない）：選べない型＝404 E-WT-001（欄なし・控え帳）／承認の手続きに入った・完了した＝409 E-WT-020／書けない＝403
 //     GET   /api/v1/tickets/:id（getTicket）→ 前からの答えの ticket に work_type_id・work_type_version（0071 の列・前から在る）
 //   作る面の口（createTicket・下書き）は前からの土台 create-mock.ts の mockCreate をそのまま使う。
 //   名前・版は下絵 /dev/mock/f4 の見本（f4-wt-auto・f4-wt-pick・f4-wt-none）と同じ（請求書を作る v3・請求書（シンプル） v1）にする。

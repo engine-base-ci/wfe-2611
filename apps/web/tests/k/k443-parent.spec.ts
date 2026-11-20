@@ -32,6 +32,9 @@ const ENTRY = "親チケットを決める";
 const CHIP = "親：EG-124 【親】セイコー様 保守契約の更新";
 const NOTE = (due: string) => `親にすると、親の期限（${due}）より後にはできない。親の進みにこの子が数えられる`;
 const TITLE = "11 月分の請求書を送る";
+/** 親を決める口の断り（控え帳：404・409 は欄なし。画面は 1 つの文を赤い箱に出し、どの欄かは出さない） */
+const GONE = "その親は選べなくなりました。選び直してください";
+const DEEP = "3 段目の下には作れません";
 const DRAFT_BODY = {
   title: "請求書を送る",
   scope_id: SCOPE,
@@ -283,7 +286,7 @@ test("K443-UI-010 失敗：候補を読む口が落ちると小窓の中に「�
   await settledDetail(page);
 });
 
-test("K443-UI-011 失敗：作る口が親を断ると（409・E-VAL-015）、正本の理由が札のすぐ下に出て札は aria-invalid、書いた中身と親は残り、作れない", async ({
+test("K443-UI-011 失敗：作る口が親を断ると（409・E-VAL-015・欄なし）、欄を特定できないので正本の文が作る面の赤い箱（問題の箱）に 1 つ出て、札と書いた中身は残り、作れない", async ({
   page,
 }) => {
   const { m } = await createWith(page);
@@ -292,7 +295,7 @@ test("K443-UI-011 失敗：作る口が親を断ると（409・E-VAL-015）、�
       ? route.fulfill({
           status: 409,
           contentType: "application/json",
-          body: JSON.stringify(errReply(409, "E-VAL-015", "parent_ticket_id").body),
+          body: JSON.stringify(errReply(409, "E-VAL-015").body),
         })
       : route.fallback(),
   );
@@ -300,9 +303,7 @@ test("K443-UI-011 失敗：作る口が親を断ると（409・E-VAL-015）、�
   await pick(page, /EG-131/).click();
   await decide(page).click();
   await makeBtn(page).click();
-  const entry = page.locator(".k-f4-par-entry");
-  await expect(entry.getByText(msgOf("E-VAL-015"), { exact: true })).toBeVisible();
-  await expect(entry.locator("[aria-invalid='true']")).toHaveCount(1);
+  await expect(page.getByText(firstOf("E-VAL-015")).first()).toBeVisible();
   await expect(chip(page)).toContainText("親：EG-131");
   await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("請求書を送る");
   expect(m.creates).toEqual([]);
@@ -426,16 +427,16 @@ test("K443-UI-019 守り：詳細で、この子の期限（11/27）が親の期
   await expect(decide(page)).toBeEnabled();
 });
 
-test("K443-UI-020 失敗：口が親にできない（409）と答えると、正本の番号の文が小窓の上の赤い箱に出る（E-TKT-001〜004）。小窓は開いたまま・探した字も選んだ候補も残り、親は変わらない", async ({
+test("K443-UI-020 失敗：口が親にできない（409・欄なし）と答えると、1 つの文が小窓の上の赤い箱に出る（E-TKT-001・002・004 は正本の文・E-TKT-003 は「3 段目の下には作れません」）。小窓は開いたまま・探した字も選んだ候補も残り、親は変わらない", async ({
   page,
 }) => {
   const a = await detailWith(page);
   for (const code of ["E-TKT-001", "E-TKT-002", "E-TKT-003", "E-TKT-004"]) {
-    a.p.on.patch = () => errReply(409, code, "parent_ticket_id");
+    a.p.on.patch = () => errReply(409, code);
     await detailPick(page, "保守", /EG-124/);
     const before = a.p.patches.length;
     await decide(page).click();
-    await expect(dlg(page).getByRole("alert")).toHaveText(msgOf(code));
+    await expect(dlg(page).getByRole("alert")).toHaveText(code === "E-TKT-003" ? DEEP : msgOf(code));
     expect(a.p.patches.length).toBe(before + 1);
     await expect(search(page)).toHaveValue("保守");
     await expect(pick(page, /EG-124/)).toHaveAttribute("aria-checked", "true");
@@ -445,7 +446,7 @@ test("K443-UI-020 失敗：口が親にできない（409）と答えると、�
   }
 });
 
-test("K443-UI-021 利用者の状態：書けない人の「親にする」は口が 403 で止め（ページ共通の権限の文の 1 文目）、選んだ親が消された・見えないときは 404 E-PAGE-001 の文が箱に出る。どちらも親は変わらない", async ({
+test("K443-UI-021 利用者の状態：書けない人の「親にする」は口が 403 で止め（ページ共通の権限の文の 1 文目）、選んだ親が消された・見えない（404・E-PAGE-001・欄なし）ときは「その親は選べなくなりました。選び直してください」が箱に出る。どちらも親は変わらない", async ({
   page,
 }) => {
   const a = await detailWith(page);
@@ -454,9 +455,9 @@ test("K443-UI-021 利用者の状態：書けない人の「親にする」は�
   await decide(page).click();
   await expect(dlg(page).getByRole("alert")).toHaveText(firstOf("E-PAGE-002"));
   await expect(panelRow(page).locator(".k-f4-par-chip")).toHaveCount(0);
-  a.p.on.patch = () => errReply(404, "E-PAGE-001", "parent_ticket_id");
+  a.p.on.patch = () => errReply(404, "E-PAGE-001");
   await decide(page).click();
-  await expect(dlg(page).getByRole("alert")).toHaveText(msgOf("E-PAGE-001"));
+  await expect(dlg(page).getByRole("alert")).toHaveText(GONE);
   await expect(search(page)).toHaveValue("保守");
   await expect(panelRow(page).locator(".k-f4-par-chip")).toHaveCount(0);
 });
@@ -566,7 +567,7 @@ test("K443-UI-028 失敗：詳細の「親を外す」は小窓を開かない�
   a.p.on.patch = () => ({ status: 403, body: { error: "forbidden", code: "FORBIDDEN" } });
   await out.click();
   await expect(page.getByText(firstOf("E-PAGE-002"), { exact: true })).toBeVisible();
-  a.p.on.patch = () => errReply(404, "E-PAGE-001", "parent_ticket_id");
+  a.p.on.patch = () => errReply(404, "E-PAGE-001");
   await out.click();
   await expect(page.getByText(msgOf("E-PAGE-001"), { exact: true })).toBeVisible();
   await expect(panelRow(page).locator(".k-f4-par-chip")).toContainText(CHIP);

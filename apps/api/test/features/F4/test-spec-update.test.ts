@@ -14,7 +14,7 @@
 //   証跡：test_spec.update（payload { ticket_id, changed: [欄の名前], off }）・test_spec.delete（payload { ticket_id }）。題名・理由の文は入れない
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { setupSpecs, type Json, type SpecRow, type World } from "./test-spec.harness.js";
+import { BARE, bareKeys, setupSpecs, type Json, type SpecRow, type World } from "./test-spec.harness.js";
 
 const h = setupSpecs(["test-specs-create", "test-specs-edit"]);
 
@@ -152,7 +152,7 @@ describe("K-435 テスト仕様を直す（updateTestSpec）", () => {
     expect(await h.row(s.id)).toMatchObject({ title: "宛名を確かめる", version: 1 });
   });
 
-  it("K435-API-009 先に直された（version が今の版と違う）：409・E-SPEC-020・欄 version。行は変わらず、証跡も増えない", async () => {
+  it("K435-API-009 先に直された（version が今の版と違う）：409・E-SPEC-020・体は error と code だけ。行は変わらず、証跡も増えない", async () => {
     const { s } = await setup({ version: 4 });
     const before = await h.audits(w.tenantId, "test_spec.update", s.id);
     for (const version of [3, 5]) {
@@ -160,7 +160,7 @@ describe("K-435 テスト仕様を直す（updateTestSpec）", () => {
       expect(r.status, `版 ${version}`).toBe(409);
       const j = await h.json(r);
       expect(j["code"]).toBe("E-SPEC-020");
-      expect(fieldsOf(j)).toContain("version");
+      expect(bareKeys(j), "field・details・detail を付けない").toEqual(BARE);
     }
     expect(await h.row(s.id)).toMatchObject({ title: "宛名を確かめる", version: 4 });
     expect(await h.audits(w.tenantId, "test_spec.update", s.id)).toBe(before);
@@ -213,7 +213,9 @@ describe("K-435 テスト仕様を直す（updateTestSpec）", () => {
     await h.finish(done.t.id);
     const r = await patch(w.writer, done.s.id, { version: 1, title: "完了後の直し" });
     expect(r.status).toBe(409);
-    expect((await h.json(r))["code"]).toBe("E-SPEC-001");
+    const j409 = await h.json(r);
+    expect(j409["code"]).toBe("E-SPEC-001");
+    expect(bareKeys(j409), "field・details・detail を付けない").toEqual(BARE);
     expect(await h.row(done.s.id)).toMatchObject({ title: "宛名を確かめる", version: 1 });
     const gone = await setup();
     await h.removeTicket(gone.t.id);
@@ -237,8 +239,13 @@ describe("K-435 テスト仕様を直す（updateTestSpec）", () => {
 
   it("K435-API-015 消した行・無い id：404（在るかを漏らさない）", async () => {
     const { s } = await setup({ deleted: true });
-    expect((await patch(w.writer, s.id, { version: 1, title: "消した行を直す" })).status).toBe(404);
-    expect((await patch(w.writer, randomUUID(), { version: 1, title: "無い行" })).status).toBe(404);
+    for (const r of [
+      await patch(w.writer, s.id, { version: 1, title: "消した行を直す" }),
+      await patch(w.writer, randomUUID(), { version: 1, title: "無い行" }),
+    ]) {
+      expect(r.status).toBe(404);
+      expect(bareKeys(await h.json(r)), "field・details・detail を付けない").toEqual(BARE);
+    }
     expect((await h.row(s.id))!.version).toBe(1);
   });
 
@@ -319,8 +326,10 @@ describe("K-435 テスト仕様を消す（deleteTestSpec）", () => {
     const { s } = await setup();
     expect((await del(w.writer, s.id)).status).toBe(200);
     const before = await h.audits(w.tenantId, "test_spec.delete", s.id);
-    expect((await del(w.writer, s.id)).status).toBe(404);
-    expect((await del(w.writer, randomUUID())).status).toBe(404);
+    for (const r of [await del(w.writer, s.id), await del(w.writer, randomUUID())]) {
+      expect(r.status).toBe(404);
+      expect(bareKeys(await h.json(r)), "field・details・detail を付けない").toEqual(BARE);
+    }
     expect(await h.audits(w.tenantId, "test_spec.delete", s.id)).toBe(before);
   });
 
@@ -339,7 +348,9 @@ describe("K-435 テスト仕様を消す（deleteTestSpec）", () => {
     await h.finish(done.t.id);
     const r = await del(w.writer, done.s.id);
     expect(r.status).toBe(409);
-    expect((await h.json(r))["code"]).toBe("E-SPEC-001");
+    const j409 = await h.json(r);
+    expect(j409["code"]).toBe("E-SPEC-001");
+    expect(bareKeys(j409), "field・details・detail を付けない").toEqual(BARE);
     expect((await h.row(done.s.id))!.deleted_at).toBeNull();
     const gone = await setup();
     await h.removeTicket(gone.t.id);
@@ -419,7 +430,9 @@ describe("K-435 テスト仕様を消す（deleteTestSpec）", () => {
         committed = true;
         const r = await pending;
         expect(r.status, op).toBe(409);
-        expect((await h.json(r))["code"]).toBe("E-SPEC-001");
+        const j409 = await h.json(r);
+    expect(j409["code"]).toBe("E-SPEC-001");
+    expect(bareKeys(j409), "field・details・detail を付けない").toEqual(BARE);
       } finally {
         if (!committed) await c.query("rollback");
         c.release();

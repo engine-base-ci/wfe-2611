@@ -35,6 +35,9 @@ const NONE_CREATE = "使える型がまだありません。このまま作れ�
 const NONE_DETAIL = "使える型がまだありません";
 const READING = "候補を読んでいます";
 const READ_FAILED = "業務の型を読み込めませんでした";
+/** 選べなくなった選び先の断り（控え帳：欄なし。業務の型は 404 E-WT-001）を画面が 1 つの文で出す（K-431 の failure・文は E-VAL-014 の文と同じ） */
+const PICK_GONE =
+  "選んだものが、いまは選べなくなりました。選び直してください。書いたものは残っています";
 const NO_MATCH = (q: string) => `「${q}」に合う型がありません。名前の一部で探してください`;
 
 const trigger = (page: Page): Locator => page.getByRole("button", { name: "業務の型", exact: true });
@@ -290,30 +293,27 @@ test("K445-UI-010 読んでいる間でも作れる：入口を押して候補�
   release();
 });
 
-test("K445-UI-011 作る口が 404（E-WT-001・欄 work_type_id）：欄の下に正本の文・題名と本文は残り・選び直せる（何も作られない）", async ({
+test("K445-UI-011 作る口が 404（E-WT-001・欄なし）：選んだ型が選べなくなったとき、作る面の箱の下の赤い箱に「選んだものが、いまは選べなくなりました。選び直してください。書いたものは残っています」の 1 つの文だけが出る（どの欄かは出さない）・題名と本文と選んだ型は残り・選び直せる（何も作られない）", async ({
   page,
 }) => {
   const { m } = await openWith(page);
   await page.route(/\/api\/v1\/tickets$/, async (route: Route) => {
     if (route.request().method() !== "POST") return route.fallback();
-    await route.fulfill({
-      status: 404,
-      contentType: "application/json",
-      body: JSON.stringify({
-        ...(errReply(404, "E-WT-001").body as object),
-        field: "work_type_id",
-        details: [{ field: "work_type_id", message: msgOf("E-WT-001") }],
-      }),
-    });
+    // 控え帳：選べない・見えない選び先の断りは欄なし（field・details は付かない）。業務の型は 404 E-WT-001
+    await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify(errReply(404, "E-WT-001").body) });
   });
   await trigger(page).click();
   await radio(page, WT_B).click();
   await confirm(page).click();
   await fillRequired(page, "請求書を送る");
   await create(page).click();
-  await expect(fieldBox(page).locator(".k-err")).toHaveText(msgOf("E-WT-001"));
+  const box = page.getByRole("alert").filter({ hasText: PICK_GONE.split("。")[0]! });
+  await expect(box).toBeVisible();
+  await expect(box).toContainText(PICK_GONE.slice(PICK_GONE.indexOf("。") + 1));
+  await expect(page.locator(".k-err")).toHaveCount(0); // どの欄の下にも理由は出ない
   await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("請求書を送る");
   await expect(page.getByRole("textbox", { name: "目的", exact: true })).toHaveValue("書いた");
+  await expect(fieldBox(page)).toContainText(labelOf(WT_B));
   await expect(again(page)).toBeVisible();
   expect(m.creates).toHaveLength(0);
   await again(page).click();
@@ -515,7 +515,7 @@ test("K445-UI-021 詳細・承認の手続きに入った・完了した（409�
   await expect(page.getByText("選んだ型 v3", { exact: true })).toBeVisible();
 });
 
-test("K445-UI-022 詳細・選べない型（404・E-WT-001）：小窓の上の role=alert に正本の文・小窓は開いたまま・もう一度選べる", async ({
+test("K445-UI-022 詳細・選べない型（404・E-WT-001・欄なし）：小窓の上の role=alert に正本の文・小窓は開いたまま・もう一度選べる", async ({
   page,
 }) => {
   const { d } = await setupDetail(page);

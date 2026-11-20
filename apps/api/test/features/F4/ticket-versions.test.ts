@@ -268,13 +268,13 @@ describe("K-433 版を戻す：状態 × 入口 × 利用者の状態（口・�
     expect(JSON.stringify([lines, a])).not.toContain(FIRST);
   });
 
-  it("K433-API-009 今見ている版が古い（先に直された）：409・E-SEC-004・先に直した人の名前の文・field も details も付けない・何も変わらない", async () => {
+  it("K433-API-009 今見ている版が古い（先に直された）：409・E-SEC-004・名前の無い決まった文・field も details も付けない・何も変わらない", async () => {
     const id = await history();
     const r = await restore(mate, id, 1, { section_key: "purpose", current_version: 2 });
     expect(r.status).toBe(409);
     const j = await json(r);
     expect(j["code"]).toBe("E-SEC-004");
-    expect(j["message"]).toBe("鈴木さんが先に直しました。読み直してから、もう一度直してください");
+    expect(j["message"]).toBe("先に直されました。読み直してから、もう一度直してください");
     noFieldNoDetails(j);
     expect(await secRow(id, "purpose")).toMatchObject({ version: 3, body: { text: "鈴木の直し" } });
     expect((await verRows(id, "purpose")).map((x) => x.version)).toEqual([1, 2, 3]);
