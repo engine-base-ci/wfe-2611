@@ -8,6 +8,7 @@
 import { expect, type Page, type Route } from "@playwright/test";
 import { TICKET, executedBand, jst, mockApi, qrow, type Band } from "../features/F5/approve-complete.harness";
 import { mockCreate } from "../k/create-mock";
+import { shellData } from "../k/shell-answer";
 
 export { routeCanvasFonts } from "../../../../scripts/ci/fidelity_compare.mjs";
 
@@ -51,6 +52,37 @@ async function shellApi(page: Page, approvals: number, o: ShellOpts = {}): Promi
         scope_id: null,
         workspace_name: "ENGINE BASE",
       });
+    // 外枠の口 getShell（K-466）：キャンバス Main と同じ人・会社・承認待ち・グループの件数（18・42・9）・PC
+    else if (p === "/api/v1/shell")
+      r = ok(
+        shellData({
+          approvals,
+          pcConnected: (o.devices ?? [{ state: "live" }]).some((d) => (d as { state?: string }).state === "live"),
+          groups: [
+            {
+              id: "22222222-0000-4000-8000-000000000001",
+              name: "営業",
+              ticket_prefix: "EG",
+              writable: true,
+              open_count: 18,
+            },
+            {
+              id: "22222222-0000-4000-8000-000000000002",
+              name: "受託開発",
+              ticket_prefix: "JD",
+              writable: false,
+              open_count: 42,
+            },
+            {
+              id: "22222222-0000-4000-8000-000000000003",
+              name: "経理",
+              ticket_prefix: "KR",
+              writable: false,
+              open_count: 9,
+            },
+          ],
+        }),
+      );
     else if (p === "/api/v1/scopes")
       r = ok(
         [

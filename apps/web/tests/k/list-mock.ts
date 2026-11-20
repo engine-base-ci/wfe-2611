@@ -17,6 +17,7 @@ import {
   type FidelityPair,
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
+import { shellData } from "./shell-answer";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, "../../../..");
@@ -119,6 +120,7 @@ const QUIET = new Set([
   "/api/auth/get-session",
   "/api/auth-ext/me",
   "/api/v1/scopes",
+  "/api/v1/shell",
   "/api/v1/ticket_kinds",
   "/api/v1/members",
   "/api/v1/approvals/queue",
@@ -162,6 +164,18 @@ export async function mockList(page: Page, o: Partial<ListMock> = {}): Promise<L
       };
     else if (p === "/api/auth-ext/me")
       r = ok({ member_id: ME, tenant_id: WS, display_name: "高本", role_id: "owner", scope_id: null });
+    // 外枠の口 getShell（K-466）。グループは前の scopes の答えと同じ（営業・EG・書けるか＝writable）。承認待ちの数は承認待ちの行の数。グループの口が失敗する試験は getShell の失敗として答える
+    else if (p === "/api/v1/shell" && m.scopesStatus !== 200)
+      r = { status: m.scopesStatus, body: { error: "server_error", code: "INTERNAL" } };
+    else if (p === "/api/v1/shell")
+      r = ok(
+        shellData({
+          approvals: m.approvals.length,
+          groups: [
+            { id: SALES, name: "営業", ticket_prefix: "EG", writable: m.writable.includes(SALES), open_count: 0 },
+          ],
+        }),
+      );
     else if (p === "/api/v1/scopes" && m.scopesStatus !== 200)
       r = { status: m.scopesStatus, body: { error: "server_error", code: "INTERNAL" } };
     else if (p === "/api/v1/scopes")

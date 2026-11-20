@@ -1,0 +1,364 @@
+// K-473「一覧の絞り込み：期限・開始日の範囲・期限切れ・炎・親・並び・見せる欄」の単体の試験（口・本物の DB）。名前の頭の行 ID（K473-API-…）は 11_tickets/K-473.md の行の表と 1 対 1。
+// 口：GET /api/v1/tickets（listTickets）。新しく受ける欄：
+//   due_from・due_to・start_from・start_to（YYYY-MM-DD・両端を含む・日の無いチケットは範囲を付けると出ない・空の値は指定なし）
+//   overdue・fire（true＝期限切れ・炎のあるものだけ／false＝それ以外。炎は今は期限切れと同じ・期限間近は F9 の後）
+//   parent（none＝親の無いもの／any＝親のあるもの／<uuid>＝その直接の子）
+//   sort（due_on・start_on＝近い順で日の無いものは最後／updated_at・created_at＝新しい順。同じ値は更新の新しい順 → id）
+//   fields（start_on・priority・estimate_minutes・actual_minutes・scope をコンマで。付けた欄だけ 1 件の鍵に足す）
+//   絞り込みは全部 AND で、K-472 の欄・見える範囲・自分に関わるもの（view）・q・scope_id と重ねて使える。
+// テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { NOT_YET } from "../../../src/features/F4/ticket-list/query.js";
+import {
+  fieldsOf,
+  ids,
+  list,
+  listOk,
+  make as makeT,
+  makeWorld,
+  outsideGroup,
+  readAll,
+  setCols,
+  setStage,
+  setupList,
+  type Fixture,
+  type World,
+} from "./list.harness.js";
+
+let f: Fixture;
+const world = (prefix = "EG") => makeWorld(f, prefix);
+const make = (w: World, o: Parameters<typeof makeT>[2] = {}) => makeT(f, w, o);
+const L = (w: World, query: string) => listOk(f, w.me, query);
+const set = (s: string[]) => new Set(s);
+
+beforeAll(async () => {
+  f = await setupList();
+}, 60_000);
+afterEach(() => {
+  vi.useRealTimers();
+});
+afterAll(async () => {
+  await f?.close();
+});
+
+/** 期限・開始日を決めたチケットを作る（開始日は期限より後にできない・start が無ければ開始日なし） */
+async function dated(w: World, due: string | null, start: string | null = null, o: Parameters<typeof makeT>[2] = {}) {
+  const t = await make(w, o);
+  await setCols(f, t.id, { due_on: due, start_on: start });
+  return t.id;
+}
+
+describe("K-473 日付の範囲・期限切れ・炎", () => {
+  it("K473-API-001 due_from・due_to：期限が範囲の中（両端を含む）のチケットだけ。期限の無いチケットは範囲を付けると出ない", async () => {
+    const w = await world();
+    const a = await dated(w, "2026-12-01");
+    const b = await dated(w, "2026-12-03");
+    const c = await dated(w, "2026-12-05");
+    const none = await dated(w, null);
+    expect(set(ids(await L(w, "view=all&due_from=2026-12-03")))).toEqual(set([b, c]));
+    expect(set(ids(await L(w, "view=all&due_to=2026-12-03")))).toEqual(set([a, b]));
+    expect(ids(await L(w, "view=all&due_from=2026-12-03&due_to=2026-12-03"))).toEqual([b]);
+    expect(set(ids(await L(w, "view=all")))).toEqual(set([a, b, c, none]));
+    expect(ids(await L(w, "view=all&due_from=2000-01-01&due_to=2100-01-01"))).not.toContain(none);
+  });
+
+  it("K473-API-002 範囲の始めが終わりより後（due_from > due_to）は、間違いではなく 200・0 件", async () => {
+    const w = await world();
+    await dated(w, "2026-12-03");
+    const r = await list(f, w.me, "view=all&due_from=2026-12-05&due_to=2026-12-01");
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { data: unknown[] }).data).toEqual([]);
+  });
+
+  it("K473-API-003 start_from・start_to：開始日が範囲の中（両端を含む）のチケットだけ。開始日の無いチケットは範囲を付けると出ない", async () => {
+    const w = await world();
+    const a = await dated(w, "2026-12-20", "2026-12-01");
+    const b = await dated(w, "2026-12-20", "2026-12-03");
+    const c = await dated(w, "2026-12-20", "2026-12-05");
+    const none = await dated(w, "2026-12-20", null);
+    expect(set(ids(await L(w, "view=all&start_from=2026-12-03")))).toEqual(set([b, c]));
+    expect(set(ids(await L(w, "view=all&start_to=2026-12-03")))).toEqual(set([a, b]));
+    expect(ids(await L(w, "view=all&start_from=2026-12-03&start_to=2026-12-03"))).toEqual([b]);
+    expect(ids(await L(w, "view=all&start_from=2000-01-01"))).not.toContain(none);
+  });
+
+  it("K473-API-004 日付の形：2026/12/01・2026-13-01・2026-02-30・abc は 422・欄の名前つき（4 つの欄とも）。空の値は指定なし", async () => {
+    const w = await world();
+    await dated(w, "2026-12-03");
+    for (const name of ["due_from", "due_to", "start_from", "start_to"]) {
+      for (const v of ["2026/12/01", "2026-13-01", "2026-02-30", "abc"]) {
+        const r = await list(f, w.me, `view=all&${name}=${encodeURIComponent(v)}`);
+        expect(r.status, `${name}=${v}`).toBe(422);
+        expect(await fieldsOf(r), `${name}=${v}`).toContain(name);
+      }
+      expect(ids(await L(w, `view=all&${name}=`)), `${name}=（空）`).toHaveLength(1);
+    }
+  });
+
+  it("K473-API-005 overdue=true：期限が日本時間の今日より前で、完了でないものだけ。期限が今日のもの・完了・期限の無いものは出ない（境目は日本時間の 0 時）", async () => {
+    const w = await world();
+    const open = await dated(w, "2026-11-20");
+    const done = await dated(w, "2026-11-20");
+    await setStage(f, done, "done");
+    const today = await dated(w, "2026-11-21");
+    await dated(w, null);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-20T14:59:59Z")); // 日本時間 11/20 23:59:59
+    expect(ids(await L(w, "view=all&overdue=true"))).toEqual([]);
+    vi.setSystemTime(new Date("2026-11-20T15:00:01Z")); // 日本時間 11/21 0:00:01
+    expect(ids(await L(w, "view=all&overdue=true"))).toEqual([open]);
+    expect(ids(await L(w, "view=all&overdue=true"))).not.toContain(today);
+  });
+
+  it("K473-API-006 overdue=false：期限切れでないもの（完了・期限の無いもの・期限が今日以降のもの）だけ", async () => {
+    const w = await world();
+    const open = await dated(w, "2026-11-20");
+    const done = await dated(w, "2026-11-20");
+    await setStage(f, done, "done");
+    const today = await dated(w, "2026-11-21");
+    const none = await dated(w, null);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-20T15:00:01Z"));
+    const got = set(ids(await L(w, "view=all&overdue=false")));
+    expect(got).toEqual(set([done, today, none]));
+    expect(got.has(open)).toBe(false);
+  });
+
+  it("K473-API-007 overdue・fire が true・false 以外（yes・1・True）は 422・欄の名前つき", async () => {
+    const w = await world();
+    for (const name of ["overdue", "fire"])
+      for (const v of ["yes", "1", "True", "炎"]) {
+        const r = await list(f, w.me, `${name}=${encodeURIComponent(v)}`);
+        expect(r.status, `${name}=${v}`).toBe(422);
+        expect(await fieldsOf(r), `${name}=${v}`).toContain(name);
+      }
+  });
+
+  it("K473-API-008 fire=true は炎の付いたもの（今は期限切れと同じ）・fire=false はそれ以外。overdue と同じ集まりになる（期限間近が足されたらここだけ広がる）", async () => {
+    const w = await world();
+    await dated(w, "2026-11-10");
+    await dated(w, "2026-11-30");
+    const done = await dated(w, "2026-11-10");
+    await setStage(f, done, "done");
+    await dated(w, null);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-20T03:00:00Z"));
+    const fire = ids(await L(w, "view=all&fire=true"));
+    expect(fire).toHaveLength(1);
+    expect(set(fire)).toEqual(set(ids(await L(w, "view=all&overdue=true"))));
+    expect(set(ids(await L(w, "view=all&fire=false")))).toEqual(set(ids(await L(w, "view=all&overdue=false"))));
+  });
+});
+
+describe("K-473 親・並び・見せる欄", () => {
+  it("K473-API-009 parent=none：親の無いチケットだけ。parent=any：親のあるもの（子・孫）だけ", async () => {
+    const w = await world();
+    const root = await make(w, { title: "親" });
+    const child = await make(w, { title: "子", parent: root.id });
+    const grand = await make(w, { title: "孫", parent: child.id });
+    const alone = await make(w, { title: "単体" });
+    expect(set(ids(await L(w, "view=all&parent=none")))).toEqual(set([root.id, alone.id]));
+    expect(set(ids(await L(w, "view=all&parent=any")))).toEqual(set([child.id, grand.id]));
+  });
+
+  it("K473-API-010 parent=<uuid>：その直接の子だけ（孫は出ない）。見えない・別の会社・無い親の uuid は 200・0 件。uuid でも none・any でもない値は 422・欄 parent", async () => {
+    const w = await world("EG");
+    const o = await world("OT");
+    const root = await make(w, { title: "親" });
+    const child = await make(w, { title: "子", parent: root.id });
+    await make(w, { title: "孫", parent: child.id });
+    const theirs = await make(o);
+    expect(ids(await L(w, `view=all&parent=${root.id}`))).toEqual([child.id]);
+    for (const p of [theirs.id, "0193c5a0-0000-7000-8000-0000000a4730"])
+      expect(ids(await L(w, `view=all&parent=${p}`)), p).toEqual([]);
+    for (const v of ["root", "abc", "3fa85f64-5717-0562-b3fc"]) {
+      const r = await list(f, w.me, `parent=${encodeURIComponent(v)}`);
+      expect(r.status, v).toBe(422);
+      expect(await fieldsOf(r), v).toContain("parent");
+    }
+  });
+
+  it("K473-API-011 sort=due_on（all でも）：期限の近い順・無いものは最後・同じ期限は更新の新しい順 → id。付けない時の並び（mine は期限順・all は更新順）は変わらない", async () => {
+    const w = await world();
+    const a = await dated(w, "2026-12-05");
+    const b = await dated(w, "2026-12-01");
+    const c = await dated(w, null);
+    const d = await dated(w, "2026-12-05");
+    for (const [id, at] of [
+      [a, "2026-11-01T00:00:00Z"],
+      [b, "2026-11-02T00:00:00Z"],
+      [c, "2026-11-09T00:00:00Z"],
+      [d, "2026-11-05T00:00:00Z"],
+    ] as const)
+      await setCols(f, id, { updated_at: at });
+    expect(ids(await L(w, "view=all&sort=due_on"))).toEqual([b, d, a, c]);
+    expect(ids(await L(w, "view=all"))).toEqual([c, d, b, a]); // all の既定は更新の新しい順
+    expect(ids(await L(w, "view=mine"))).toEqual([b, d, a, c]); // mine の既定は期限の近い順
+    expect(ids(await L(w, "view=mine&sort=due_on"))).toEqual([b, d, a, c]);
+  });
+
+  it("K473-API-012 sort=updated_at（mine でも）：更新の新しい順。sort=created_at：作った新しい順（同じ値は id）", async () => {
+    const w = await world();
+    const a = await dated(w, "2026-12-01");
+    const b = await dated(w, "2026-12-09");
+    const c = await dated(w, "2026-12-05");
+    for (const [id, upd, cre] of [
+      [a, "2026-11-09T00:00:00Z", "2026-10-01T00:00:00Z"],
+      [b, "2026-11-01T00:00:00Z", "2026-10-03T00:00:00Z"],
+      [c, "2026-11-05T00:00:00Z", "2026-10-02T00:00:00Z"],
+    ] as const)
+      await setCols(f, id, { updated_at: upd, created_at: cre });
+    expect(ids(await L(w, "view=mine&sort=updated_at"))).toEqual([a, c, b]);
+    expect(ids(await L(w, "view=all&sort=created_at"))).toEqual([b, c, a]);
+  });
+
+  it("K473-API-013 sort=start_on：開始日の近い順・無いものは最後・同じ開始日は更新の新しい順 → id", async () => {
+    const w = await world();
+    const a = await dated(w, "2026-12-30", "2026-12-05");
+    const b = await dated(w, "2026-12-30", "2026-12-01");
+    const c = await dated(w, "2026-12-30", null);
+    const d = await dated(w, "2026-12-30", "2026-12-05");
+    for (const [id, at] of [
+      [a, "2026-11-01T00:00:00Z"],
+      [b, "2026-11-02T00:00:00Z"],
+      [c, "2026-11-09T00:00:00Z"],
+      [d, "2026-11-05T00:00:00Z"],
+    ] as const)
+      await setCols(f, id, { updated_at: at });
+    expect(ids(await L(w, "view=all&sort=start_on"))).toEqual([b, d, a, c]);
+  });
+
+  it("K473-API-014 sort に使えない値（title・client_share・tenant_id・due・-due_on・DESC）は 422・欄 sort。空の値は指定なし", async () => {
+    const w = await world();
+    await make(w);
+    for (const v of ["title", "client_share", "tenant_id", "due", "-due_on", "DESC", "due_on,updated_at"]) {
+      const r = await list(f, w.me, `sort=${encodeURIComponent(v)}`);
+      expect(r.status, v).toBe(422);
+      expect(await fieldsOf(r), v).toContain("sort");
+    }
+    expect(ids(await L(w, "view=all&sort="))).toHaveLength(1);
+  });
+
+  it("K473-API-015 sort をまたぐ次の分：start_on の並びで同じ値が続いても、2 件ずつ読んで重ならず抜けない。別の並び・別の view の鍵（cursor）は 422・欄 cursor", async () => {
+    const w = await world();
+    const made: string[] = [];
+    for (let i = 0; i < 5; i += 1) made.push(await dated(w, "2026-12-30", "2026-12-02"));
+    for (const id of made) await setCols(f, id, { updated_at: "2026-11-05T00:00:00Z" });
+    const paged = await readAll(f, w.me, "view=all&sort=start_on", 2);
+    expect(paged).toEqual([...made].sort());
+    expect(paged).toEqual(await readAll(f, w.me, "view=all&sort=start_on", 2));
+    const first = await L(w, "view=all&sort=start_on&limit=2");
+    const cur = encodeURIComponent(first.meta.next_cursor!);
+    for (const q of [
+      `view=all&sort=due_on&limit=2&cursor=${cur}`,
+      `view=all&sort=updated_at&limit=2&cursor=${cur}`,
+      `view=mine&sort=start_on&limit=2&cursor=${cur}`,
+    ]) {
+      const r = await list(f, w.me, q);
+      expect(r.status, q).toBe(422);
+      expect(await fieldsOf(r), q).toContain("cursor");
+    }
+  });
+
+  it("K473-API-016 fields：付けた欄だけ 1 件の鍵に足す（start_on・priority・estimate_minutes・actual_minutes・scope）。付けなければ K-92 の 12 個のまま", async () => {
+    const w = await world();
+    const t = await dated(w, "2026-12-30", "2026-12-02");
+    await setCols(f, t, { priority: "high", priority_reason: "急ぎ", estimate_minutes: 90, actual_minutes: 30 });
+    const scopeName = (await f.admin.query<{ n: string }>("select name as n from scopes where id = $1", [w.root]))
+      .rows[0]!.n;
+    const base = (await L(w, "view=all")).data[0]!;
+    expect(Object.keys(base)).toHaveLength(12);
+    const one = (await L(w, "view=all&fields=start_on,priority")).data[0]!;
+    expect(one["start_on"]).toBe("2026-12-02");
+    expect(one["priority"]).toBe("high");
+    expect(Object.keys(one)).toHaveLength(14);
+    const all = (
+      await L(
+        w,
+        `view=all&fields=${encodeURIComponent("start_on, priority,estimate_minutes,actual_minutes,scope,start_on")}`,
+      )
+    ).data[0]!;
+    expect(all["estimate_minutes"]).toBe(90);
+    expect(all["actual_minutes"]).toBe(30);
+    expect(all["scope"]).toEqual({ id: w.root, name: scopeName });
+    expect(Object.keys(all)).toHaveLength(17);
+    const blank = (await L(w, "view=all&fields=")).data[0]!;
+    expect(Object.keys(blank)).toHaveLength(12);
+  });
+
+  it("K473-API-017 fields に知らない欄（title・secret・start_on,foo）・空の項目は 422・欄 fields。付けても絞り込み・並び・次の分は変わらない", async () => {
+    const w = await world();
+    const a = await dated(w, "2026-12-01");
+    const b = await dated(w, "2026-12-02");
+    for (const v of ["title", "secret", "start_on,foo", "start_on,,priority"]) {
+      const r = await list(f, w.me, `view=all&fields=${encodeURIComponent(v)}`);
+      expect(r.status, v).toBe(422);
+      expect(await fieldsOf(r), v).toContain("fields");
+    }
+    const plain = await L(w, "view=all&sort=due_on&limit=1");
+    const withFields = await L(w, "view=all&sort=due_on&limit=1&fields=scope,priority");
+    expect(ids(withFields)).toEqual(ids(plain));
+    expect(ids(plain)).toEqual([a]);
+    expect(withFields.meta.next_cursor).toBe(plain.meta.next_cursor);
+    expect(
+      ids(
+        await L(w, `view=all&sort=due_on&limit=1&cursor=${encodeURIComponent(plain.meta.next_cursor!)}&fields=scope`),
+      ),
+    ).toEqual([b]);
+  });
+});
+
+describe("K-473 重ねて使う・見える範囲・13 欄", () => {
+  it("K473-API-018 全部 AND：期限の範囲（遠い先の日付で、試験を流す日に期限切れにならない形）・期限切れでない・親なし・担当者（K-472）を重ねると、全部に合うものだけ", async () => {
+    const w = await world();
+    const hit = await dated(w, "2099-12-03", null, { title: "合う" });
+    await dated(w, "2099-12-03", null, { title: "担当が違う", assignee: w.mate });
+    await dated(w, "2099-12-20", null, { title: "範囲の外" });
+    const parent = await dated(w, "2099-12-03", null, { title: "親" });
+    await dated(w, "2099-12-03", null, { title: "子", parent });
+    const query = `view=all&due_from=2099-12-01&due_to=2099-12-10&overdue=false&parent=none&assignee_id=${w.me.id}`;
+    expect(set(ids(await L(w, query)))).toEqual(set([hit, parent]));
+  });
+
+  it("K473-API-019 見えないものは範囲・並び・親の指定でも出ない：見えないグループ・消した・他の人の下書き。自分に関わるもの（mine）と範囲の AND は mine の中だけ", async () => {
+    const w = await world();
+    const grp = await outsideGroup(f, w);
+    const acct = await f.person(w.tenantId, grp, { name: "経理の人", ticketAbility: "edit" });
+    const secret = await make({ ...w, me: acct }, { scope: grp, assignee: acct });
+    await setCols(f, secret.id, { due_on: "2026-12-03" });
+    const outsider = await f.person(w.tenantId, w.root, { name: "外の人", ticketAbility: "view" });
+    const gone = await dated(w, "2026-12-03");
+    await setCols(f, gone, { deleted_at: new Date().toISOString() });
+    const mineIn = await dated(w, "2026-12-03");
+    const mateOnly = await dated(w, "2026-12-03", null, { assignee: w.mate });
+    const range = "due_from=2026-12-01&due_to=2026-12-10";
+    expect(set(ids(await listOk(f, outsider, `view=all&${range}`)))).toEqual(set([mineIn, mateOnly]));
+    expect(ids(await listOk(f, outsider, `view=all&${range}&sort=due_on&parent=none`))).not.toContain(secret.id);
+    expect(ids(await L(w, `view=mine&${range}`))).toEqual([mineIn]);
+    expect(ids(await listOk(f, acct, `view=all&${range}`))).toContain(secret.id);
+  });
+
+  it("K473-API-020 13 欄ぜんぶ使えるようになった：どの欄も空の値で 200（まだ使えない欄は残らない）。K-92 の 12 の鍵・並び・view の既定は変わらない", async () => {
+    const w = await world();
+    await make(w);
+    for (const name of [
+      "kind_id",
+      "stage_id",
+      "assignee_id",
+      "client_id",
+      "due_from",
+      "due_to",
+      "start_from",
+      "start_to",
+      "overdue",
+      "fire",
+      "parent",
+      "fields",
+      "sort",
+    ]) {
+      const r = await list(f, w.me, `${name}=`);
+      expect(r.status, name).toBe(200);
+    }
+    expect([...NOT_YET]).toEqual([]);
+  });
+});

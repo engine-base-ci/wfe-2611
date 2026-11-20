@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { shellData } from "./shell-answer";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -262,6 +263,8 @@ async function openApprovals(page: Page, width: number) {
         status: 200,
         json: { data: [], meta: { limit: 20, counts: { total: 0 }, cursor: null } },
       });
+    if (u.pathname === "/api/v1/shell")
+      return route.fulfill({ status: 200, json: { data: shellData({ groups: [] }), meta: {} } }); // 外枠の口 getShell（K-466）
     if (u.pathname === "/api/v1/bridge/devices")
       return route.fulfill({ status: 200, json: { data: [], meta: { limit: 0 } } });
     return route.fulfill({ status: 404, json: { error: "not_found", code: "NOT_FOUND" } });
@@ -354,6 +357,15 @@ async function openTickets(page: Page, width: number) {
       return ok({ data: { member_id: ME, tenant_id: WS, display_name: "高本", role_id: "staff" } });
     if (p === "/api/v1/scopes")
       return ok({ data: [{ id: "s1", name: "営業", tenant_id: WS }], meta: { limit: 200, writable: ["s1"] } });
+    if (p === "/api/v1/shell")
+      // 外枠の口 getShell（K-466）：グループは前の scopes の答えと同じ（営業・書ける）
+      return ok({
+        data: shellData({
+          roleId: "staff",
+          groups: [{ id: "s1", name: "営業", ticket_prefix: null, writable: true, open_count: 0 }],
+        }),
+        meta: {},
+      });
     if (p === "/api/v1/ticket_kinds")
       return ok({ data: [{ id: "k1", name: "タスク", sections: [] }], meta: { limit: 2 } });
     if (p === "/api/v1/members") return ok({ data: [{ id: ME, display_name: "高本" }], meta: { limit: 200 } });

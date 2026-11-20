@@ -1,6 +1,7 @@
 // 作る画面（/tickets?new=1）の試験の網の手前の差し替え（K-224・K-225 の試験が使う）。口の形は前からある口（K-60）と一覧の口（K-92）。
 //   本人の Bridge（127.0.0.1:38617）に届かせない（網の手前で 404）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
+import { shellData } from "./shell-answer";
 import { expect, type Page, type Request, type Route } from "@playwright/test";
 
 export const WS = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -94,6 +95,9 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
       };
     else if (p === "/api/auth-ext/me")
       r = ok({ member_id: ME, tenant_id: WS, display_name: "高本", role_id: "owner", scope_id: null });
+    // 外枠の口 getShell（K-466）：グループは前の scopes の答えと同じ（営業・EG・書ける）
+    else if (p === "/api/v1/shell")
+      r = ok(shellData({ groups: [{ id: SCOPE, name: "営業", ticket_prefix: "EG", writable: true, open_count: 0 }] }));
     else if (p === "/api/v1/scopes")
       r = ok([{ id: SCOPE, name: "営業", tenant_id: WS, ticket_prefix: "EG" }], { limit: 200, writable: [SCOPE] });
     else if (p === "/api/v1/ticket_kinds") r = ok(KINDS, { limit: 50 });

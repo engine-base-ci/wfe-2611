@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import type { BrowserContext, Page, Request, Route } from "@playwright/test";
 import { expect, missingRows, row, rowsOf } from "../../_lib/row";
 import { WIDTHS } from "../../_lib/api";
+import { shellData } from "../../k/shell-answer";
 
 const SPEC = join(dirname(fileURLToPath(import.meta.url)), "../../../../../07_qa/test-specs/k/create-ticket.md");
 const ROWS = rowsOf(SPEC);
@@ -185,7 +186,35 @@ async function mockApi(page: Page | BrowserContext, o: { ws?: string; token?: bo
             },
           }
         : { status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } };
-    else if (p === "/api/v1/scopes") reply = m.on.scopes();
+    else if (p === "/api/v1/shell") {
+      // 外枠の口 getShell（K-466）。グループと書けるグループは前の scopes の答え（m.on.scopes）をそのまま写す。scopes が失敗なら getShell も同じ失敗
+      const sc = m.on.scopes();
+      if (!auth) reply = { status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } };
+      else if (sc.status !== 200) reply = sc;
+      else {
+        const b = sc.body as {
+          data: { id: string; name: string; ticket_prefix?: string | null }[];
+          meta: { writable?: string[] };
+        };
+        reply = {
+          status: 200,
+          body: {
+            data: shellData({
+              roleId: "staff",
+              name: MEMBERS.find((x) => x.id === who.member)?.display_name ?? "人",
+              groups: b.data.map((g) => ({
+                id: g.id,
+                name: g.name,
+                ticket_prefix: g.ticket_prefix ?? null,
+                writable: (b.meta.writable ?? []).includes(g.id),
+                open_count: 0,
+              })),
+            }),
+            meta: {},
+          },
+        };
+      }
+    } else if (p === "/api/v1/scopes") reply = m.on.scopes();
     else if (p === "/api/v1/ticket_kinds") reply = m.on.kinds();
     else if (p === "/api/v1/members") reply = { status: 200, body: { data: MEMBERS, meta: { limit: 200 } } };
     else if (p === "/api/v1/tickets" && req.method() === "GET") reply = m.on.list();

@@ -43,7 +43,7 @@ test("K251-UI-001 帯：白い帯の中に h1「チケット」18px・700 と「
   await expect(head(page).getByRole("button", { name: /チケットを作る/ })).toHaveCount(0);
 });
 
-test("K251-UI-002 見え方のタブ：自分に関わるもの（今いる）・概要・一覧・カレンダー・ガントの順。概要・カレンダー・ガントは押せない（title に準備中）", async ({
+test("K251-UI-002 見え方のタブ：自分に関わるもの（今いる）・概要・一覧・カレンダー・ガントの順。概要は押せるリンク（K-480）・カレンダー・ガントは、まだ作っていない間は押せない（title に準備中）で、作った後は view=<名前> へのリンク（K-481・K-482 で 1 つずつ押せるようにする。この行は 3 つ目まで替えない）", async ({
   page,
 }) => {
   await mockList(page);
@@ -53,8 +53,16 @@ test("K251-UI-002 見え方のタブ：自分に関わるもの（今いる）�
     .evaluateAll((els) => els.map((e) => e.textContent?.trim()));
   expect(names).toEqual(["自分に関わるもの", "概要", "一覧", "カレンダー", "ガント"]);
   await expect(views(page).getByRole("link", { name: "自分に関わるもの" })).toHaveAttribute("aria-current", "page");
-  for (const name of ["概要", "カレンダー", "ガント"]) {
-    await expect(views(page).getByRole("link", { name }), name).toHaveCount(0);
+  await expect(views(page).getByRole("link", { name: "概要", exact: true })).toHaveAttribute("href", /view=overview/);
+  for (const [name, view] of [
+    ["カレンダー", "calendar"],
+    ["ガント", "gantt"],
+  ] as const) {
+    const link = views(page).getByRole("link", { name, exact: true });
+    if ((await link.count()) > 0) {
+      await expect(link, name).toHaveAttribute("href", new RegExp(`view=${view}`));
+      continue;
+    }
     const it = views(page).locator('[aria-disabled="true"]', { hasText: name });
     await expect(it, name).toHaveCount(1);
     expect(await it.getAttribute("title"), name).toContain("準備中");
@@ -495,7 +503,7 @@ test("K251-UI-025 ログイン情報を預けるの横の「あとで」（キ�
   await expect(box.locator('[data-task="pc"]').getByRole("button", { name: "あとで" })).toHaveCount(0); // 任意でない項目は飛ばせない
 });
 
-test("K251-UI-026 自分に関わるもの（キャンバス Main）の部品：数の札 4 つと「自分に関わるもの」の件数は在るが数は空・絞りの札 5 つ・並び・条件を保存はグレーで押せない（D-145.9。表示設定は 032 で押せる）", async ({
+test("K251-UI-026 自分に関わるもの（キャンバス Main）の部品：数の札 4 つと「自分に関わるもの」の件数は在る・口が数を返さないあいだ（meta.counts が無い）は数は空・絞りの札は「すべて」「自分が担当」「AI に任せている」「自分が承認」が押せて「渡されたもの」だけグレーで押せない・並びは押せる（K-478 で押せるようにした。条件を保存は K-479 の試験が見る。表示設定は 032 で押せる）", async ({
   page,
 }) => {
   const m = await mockList(page);
@@ -504,24 +512,21 @@ test("K251-UI-026 自分に関わるもの（キャンバス Main）の部品：
   const cards = page.locator('[aria-label="数の札"]');
   const names = await cards
     .locator(":scope > *")
-    .evaluateAll((els) => els.map((e) => e.querySelector("[data-label]")?.textContent?.trim()));
+    .evaluateAll((els) => els.map((e) => e.querySelector("[class$='-label']")?.textContent?.trim()));
   expect(names).toEqual(["期限切れ", "今日まで", "自分が承認", "AI が動いている"]);
-  for (const v of await cards.locator("[data-value]").allInnerTexts()) expect(v.trim()).toBe("");
-  for (const c of await cards.locator(":scope > *").all()) await expectDisabled(page, c, "数の札");
+  for (const c of await cards.locator(":scope > *").all()) await expect(c).not.toHaveAttribute("aria-disabled", "true");
+  expect((await cards.innerText()).replace(/期限切れ|今日まで|自分が承認|AI が動いている/g, "").trim()).toBe("");
   const bar = page.locator('[aria-label="自分に関わるものの絞り込み"]');
   await expect(bar).toContainText("自分に関わるもの");
-  expect((await bar.locator("[data-value]").first().innerText()).trim()).toBe("");
-  for (const t of [
-    "すべて",
-    "自分が担当",
-    "AI に任せている",
-    "自分が承認",
+  const chips = page.getByRole("group", { name: "絞りの札", exact: true });
+  for (const t of ["すべて", "自分が担当", "AI に任せている", "自分が承認"])
+    await expect(chips.getByRole("button", { name: t, exact: true }), t).not.toHaveAttribute("aria-disabled", "true");
+  await expectDisabled(
+    page,
+    chips.locator('[aria-disabled="true"]', { hasText: "渡されたもの" }).first(),
     "渡されたもの",
-    "並び：期限の近い順",
-    "条件を保存",
-  ])
-    await expectDisabled(page, bar.locator('[aria-disabled="true"]', { hasText: t }).first(), t);
-  for (const v of await bar.locator("[data-chip] [data-value]").allInnerTexts()) expect(v.trim()).toBe("");
+  );
+  await expect(bar.getByRole("button", { name: /^並び：期限の近い順/ })).not.toHaveAttribute("aria-disabled", "true");
   expect(m.otherCalls.filter((c) => !c.startsWith("GET "))).toEqual([]);
 });
 
@@ -849,7 +854,7 @@ test("K251-UI-040 一覧（?view=all）の表示設定の箱：名前は「一�
     await expect(box.getByRole("group", { name: title }), title).toHaveCount(0);
 });
 
-test("K251-UI-036 一覧（?view=all）は右の列を描かず、承認待ちの口を呼ぶのは 1 回だけ（自分に関わるものも 1 回：外枠の数と右の列が同じ問い合わせを分け合う・K-235）", async ({
+test("K251-UI-036 一覧（?view=all）は右の列を描かず、承認待ちの口を呼ばない（0 回）。自分に関わるものは右の列が 1 回だけ呼ぶ（外枠の数は getShell から読み、承認待ちの口を読まない・K-466）", async ({
   page,
 }) => {
   const count = async (path: string) => {
@@ -871,11 +876,11 @@ test("K251-UI-036 一覧（?view=all）は右の列を描かず、承認待ち�
   };
   const mine = await count("/tickets");
   const all = await count("/tickets?view=all");
-  expect(all).toBe(1);
-  expect(mine).toBe(all);
+  expect(all).toBe(0);
+  expect(mine).toBe(1);
 });
 
-test("K251-UI-037 自分に関わるものの表示設定の箱：キャンバス MnView の項目（上の数字・右に出すもの・表の分け方・入れるもの）を見出しと並べ、どれもグレーで押せない・口を呼ばない・箱に影がある（D-145.9）", async ({
+test("K251-UI-037 自分に関わるものの表示設定の箱：キャンバス MnView の項目（上の数字・右に出すもの・表の分け方・入れるもの）を見出しと並べる。使える項目（期限切れ・今日まで・自分が承認・AI が動いている・自分の承認を待っているもの・のAI のいま・最近の知らせ・表の分け方の期限）は押せ、まだ使えない項目（今週まで・自分が担当・承認するものの動き・表の分け方の グループ・状態・入れるもの 3 つ）はグレーで押せない・口を呼ばない・箱に影がある（K-478 で使える項目を押せるようにした・D-145.9）", async ({
   page,
 }) => {
   const m = await mockList(page);
@@ -887,31 +892,36 @@ test("K251-UI-037 自分に関わるものの表示設定の箱：キャンバ�
   expect(await box.evaluate((e) => getComputedStyle(e).boxShadow)).not.toBe("none");
   const side = page.locator("aside.k-list-side");
   const sideHeads = await side.getByRole("heading").allInnerTexts();
-  const cardNames = await page.locator('[aria-label="数の札"] [data-label]').allInnerTexts();
   const groups: [string, string[]][] = [
-    ["上の数字", ["期限切れ", "今日まで", "自分が承認", "AI が動いている", "今週まで"]],
+    ["上の数字（つかんで並べ替え）", ["期限切れ", "今日まで", "自分が承認", "AI が動いている", "今週まで"]],
     [
-      "右に出すもの",
+      "右に出すもの（つかんで並べ替え）",
       ["自分の承認を待っているもの", "高本のAI のいま", "最近の知らせ", "自分が担当・承認するものの動き"],
     ],
     ["表の分け方", ["期限", "グループ", "状態"]],
     ["入れるもの", ["担当しているもの", "承認するもの・渡されたもの", "自分が担当・承認するもの"]],
   ];
+  const PENDING = new Set([
+    "今週まで",
+    "自分が担当・承認するものの動き",
+    "グループ",
+    "状態",
+    "担当しているもの",
+    "承認するもの・渡されたもの",
+    "自分が担当・承認するもの",
+  ]);
   for (const [title, names] of groups) {
-    const g = box.getByRole("group", { name: title });
+    const g = box.getByRole("group", { name: title, exact: true });
     await expect(g, title).toBeVisible();
-    await expect(g.locator('[aria-disabled="true"]'), title).toHaveCount(names.length);
-    for (const name of names) {
+    await expect(g.locator('[aria-disabled="true"]'), title).toHaveCount(names.filter((n) => PENDING.has(n)).length);
+    for (const name of names.filter((n) => PENDING.has(n))) {
       const it = g.locator('[aria-disabled="true"]', { hasText: name }).first();
       await expect(it, name).toHaveCount(1);
-      await expect(it.getByRole("checkbox"), name).toHaveCount(0);
-      await expect(it.getByRole("radio"), name).toHaveCount(0);
       await expectDisabled(page, it, name); // 押しても Enter でも URL が変わらない・グレー・リンクでない
     }
   }
-  // 押しても表の列・数の札・右の列は変わらない
+  // 押せない項目を押しても表の列・右の列は変わらない
   await expect(table(page).getByRole("columnheader")).toHaveText(COLUMNS);
-  expect(await page.locator('[aria-label="数の札"] [data-label]').allInnerTexts()).toEqual(cardNames);
   expect(await side.getByRole("heading").allInnerTexts()).toEqual(sideHeads);
   expect(m.otherCalls.filter((c) => !c.startsWith("GET "))).toEqual([]);
 });

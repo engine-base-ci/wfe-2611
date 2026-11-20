@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test";
+import { shellData } from "./shell-answer";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIR = join(HERE, "../../features/F3/connect-pc");
@@ -227,6 +228,8 @@ async function mockApi(page: Page, o: Partial<Pick<Mock, "devices" | "installed"
     if (p === "/api/auth-ext/me")
       r = ok({ member_id: ME, tenant_id: WS, display_name: "高本", role_id: "owner", scope_id: null });
     else if (p === "/api/v1/scopes") r = ok([], { limit: 200, writable: [] });
+    else if (p === "/api/v1/shell")
+      r = ok(shellData({ groups: [] })); // 外枠の口 getShell（K-466）
     else if (p === "/api/v1/approvals/queue") r = ok([], { limit: 20, counts: { total: 0 }, cursor: null });
     else if (p === "/api/v1/bridge/devices") r = ok(m.devices);
     else if (p === "/api/v1/bridge/pairing-codes" && req.method() === "POST") {

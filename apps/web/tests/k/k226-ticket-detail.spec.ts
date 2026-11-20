@@ -274,7 +274,7 @@ test("K226-UI-030 番号をコピーできない（クリップボードが断�
   await expect(page.getByText("番号をコピーしました")).toHaveCount(0);
 });
 
-test("K226-UI-008 まだ使えない操作（複製・ほかの操作・本文の道具 14 個・版と差分・パネルのやり取りと AI・子を足す・つながりを足す・AI と話す）：在る・aria-disabled・薄さ 0.55・押しても Enter でも何も起きない", async ({
+test("K226-UI-008 まだ使えない操作（複製・本文の道具 14 個・版と差分・パネルのやり取りと AI・子を足す・つながりを足す・AI と話す）：在る・aria-disabled・薄さ 0.55・押しても Enter でも何も起きない", async ({
   page,
 }) => {
   const writes = countWrites(page);

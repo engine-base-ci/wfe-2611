@@ -28,12 +28,13 @@ API_TARGETS = {  # 道 → (文, begin)
     "/api/v1/approvals/queue": (8, 1),
     "/api/v1/bridge/devices": (3, 0),
     "/api/v1/me/setup-tasks": (7, 1),
+    "/api/v1/shell": (3, 1),  # 外枠の口 getShell（K-466・K-465 の取引 1・文 3）
 }
 SCREEN_TARGETS = {  # 画面の道 → 口の数の上限（直列の段はどれも 1）
-    "/tickets": 8,
-    "/tickets?new=1": 9,
-    "/tickets/:id": 6,
-    "/approvals": 4,
+    "/tickets": 7,  # K-466：外枠の口 4 本（me・scopes・approvals・devices）が getShell 1 本になった（me は本文が読み、承認待ちは右の列が読む）
+    "/tickets?new=1": 8,
+    "/tickets/:id": 4,
+    "/approvals": 2,
 }
 STAGING_TARGETS = {  # (住所の名前, 方法, 道) → 答えまでの時間の中央値の上限（ms）
     ("STAGING_BASE_URL", "GET", "/login"): 800,
