@@ -466,7 +466,7 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
     noFields(jSec);
   });
 
-  it("K437-API-017 エラーの正本と契約：E-VAL-012・E-VAL-013・E-VAL-015・E-VAL-028 は conflict（409）・E-PAGE-001 は 404 で、口が返す状態と正本から引いた状態が同じ。契約の createTicket の 4xx に 404 の E-PAGE-001・E-WT-001 と 409 の E-VAL-012・E-VAL-013・E-VAL-015・E-VAL-028 があり、404 の E-VAL-014 は無い（選べない選び先は E-PAGE-001）。正本（errors.json）に E-VAL-014 が無い（口がもう出さない番号は外した）", async () => {
+  it("K437-API-017 エラーの正本と契約：E-VAL-012・E-VAL-013・E-VAL-015・E-VAL-028 は conflict（409）・E-PAGE-001 は 404 で、口が返す状態と正本から引いた状態が同じ。契約の createTicket の 4xx に 404 の E-PAGE-001・E-WT-001 と 409 の E-VAL-012・E-VAL-013・E-VAL-015・E-VAL-028 があり、404 の E-VAL-014 は無い（選べない選び先は E-PAGE-001）。正本（errors.json）に E-VAL-014 が無い（口がもう出さない番号は外した）。契約の入力の形が期限に format: date・開始に空か format: date の anyOf・題名に pattern を持ち、createTicket の 422 に x-unexpressible-422 が無い（UNEXPRESSIBLE_422 の createTicket が空）", async () => {
     expect(new KanameError("E-VAL-015").status).toBe(409);
     expect(new KanameError("E-VAL-012").status).toBe(409);
     expect(new KanameError("E-VAL-013").status).toBe(409);
@@ -491,6 +491,21 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
       readFileSync(fileURLToPath(new URL("../../../../../07_qa/test-specs/errors.json", import.meta.url)), "utf8"),
     ) as { errors: { id: string }[] };
     expect(cat.errors.map((x) => x.id)).not.toContain("E-VAL-014");
+    // 契約の借りを全部この葉が持つ（PM の決め 2026-11-21 05:50）：暦に無い日付は format: date・題名の空白だけは pattern で契約が断り、
+    // UNEXPRESSIBLE_422 の createTicket は空（createTicket の 422 に x-unexpressible-422 が無い）
+    const oa = readFileSync(fileURLToPath(new URL("../../../../../08_api/openapi.yaml", import.meta.url)), "utf8");
+    const input = /\n {4}TicketCreateInput:\n([\s\S]*?)\n {4}[A-Za-z]\w*:\n/.exec(oa)?.[1] ?? "";
+    expect(input).not.toBe("");
+    const prop = (name: string) =>
+      new RegExp(`\\n {8}${name}:\\n([\\s\\S]*?)(?=\\n {8}[a-z_]+:\\n|$)`).exec(input)?.[1] ?? "";
+    expect(prop("due_on")).toContain("format: date");
+    expect(prop("start_on")).toContain("anyOf");
+    expect(prop("start_on")).toContain("format: date");
+    expect(prop("title")).toContain("pattern: \\S");
+    const from = oa.indexOf("      operationId: createTicket\n");
+    expect(from).toBeGreaterThan(0);
+    const op = oa.slice(from, oa.indexOf("\n  /", from));
+    expect(op).not.toContain("x-unexpressible-422");
   });
 
   it("K437-API-018 失敗（手順 S1）：既定のテスト仕様を書く所で DB が落ちる：500・チケットも区画も版も test_specs も受け箱も残らない（全部戻る）", async () => {
