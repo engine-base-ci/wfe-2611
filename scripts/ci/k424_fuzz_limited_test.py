@@ -13,12 +13,15 @@ import re
 import subprocess
 import sys
 import tempfile
+import json
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 TOOL = HERE / "fuzz_limited.py"
 FUZZ_SH = HERE / "fuzz.sh"
+sys.path.insert(0, str(HERE))
+import ci_scope  # noqa: E402
 
 
 def run(log: pathlib.Path) -> subprocess.CompletedProcess:
@@ -93,6 +96,18 @@ class FuzzLimitedTest(unittest.TestCase):
         cmds = [l.strip() for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
         self.assertIn("python3 scripts/ci/k424_fuzz_limited_test.py", cmds)
         self.assertTrue(all(re.match(r"^python3 scripts/ci/\S+\.py$", c) for c in cmds), cmds)
+
+    def test_K424_CI_007_fuzz_files_wake_g36_and_database_job(self):
+        """K424-CI-007 的・fuzz.sh・数える道具を変えた回は、チケットの CI でも G36 と database の組が起きる（範囲の地図）"""
+        rules = json.loads((HERE / "ci_scope.json").read_text(encoding="utf-8"))
+        fuzz_files = ["scripts/ci/fuzz.sh", "scripts/ci/fuzz_limited.py", "scripts/ci/fuzz_targets.py",
+                      "apps/api/test/fuzz/server.ts", "apps/api/test/fuzz/limits.ts"]
+        for f in fuzz_files:
+            self.assertIn("36", ci_scope.gates_for([f], rules, full=False), f"{f} を変えても G36 が流れない")
+        db_paths = rules["jobs"]["database"]["paths"]
+        for f in fuzz_files[:3]:   # apps/api/test は @kaname/api の中なので packages で組が起きる
+            self.assertTrue(ci_scope.match(f, db_paths), f"{f} を変えても database の組が起きない")
+        self.assertNotIn("36", ci_scope.gates_for(["apps/web/README.md"], rules, full=False))
 
 
 if __name__ == "__main__":

@@ -100,14 +100,17 @@ describe("K-424 入口の 429 の見分けと記録", () => {
   });
 
   it("K424-FZ-008 記録の置き場が無い（手で的を立てた）ときは何も書かず、答えはそのまま返す", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "k424-"));
+    // 置き場が無いときに、今いるフォルダへ「undefined」などの名前で書く誤りを見る（書き先になりうる所の前後を比べる）
+    const cwd = process.cwd();
+    const before = readdirSync(cwd).sort();
     const f = recordEntryLimited(() => json(429, { code: "RATE_LIMITED" }), undefined);
     const r = await f(new Request("http://127.0.0.1/api/v1/busy"));
     expect(r.status).toBe(429);
-    expect(readdirSync(dir)).toEqual([]);
+    expect(((await r.json()) as { code: string }).code).toBe("RATE_LIMITED");
     const g = recordEntryLimited(() => json(429, { code: "RATE_LIMITED" }), "");
     expect((await g(new Request("http://127.0.0.1/api/v1/busy"))).status).toBe(429);
-    expect(existsSync("")).toBe(false);
+    expect(readdirSync(cwd).sort()).toEqual(before);
+    expect(existsSync(join(cwd, "undefined"))).toBe(false);
   });
 
   it("K424-FZ-009 本番のコード（apps/api/src）は的の上限の差し替えを読まない", () => {
