@@ -1,25 +1,25 @@
-// K-455 中間テスト（段 5・M2）：親・期限・つながりを決める（作る面と詳細の両方）。親（K-443）・期限（K-444）・つながり／子（K-452）を、本物のブラウザ・本物の DB・本物の口で
-//   つなぐ（段 5 の中間テスト 2・D-128.131）。中の 1 本 1 本の分岐は単体の試験（口：apps/api/test/features/F4 の ticket-sort・ticket-links・画面：apps/web/tests/k の k443・k444・k452）が持つ。
-//   ここは「つないだときにだけ出るもの」を見る：作る面で決めた親・期限が作った詳細と親の詳細の「子チケット」に出るか・詳細で決める／変える／外すが DB・やり取りの変更の 1 行・
-//   読み直した画面にそろうか・期限は親の期限より後にできず、親を延ばすと通るか・関連は両方のチケットに出て片方で外すと両方から消え、派生元は輪にできないか・
+// K-455 中間テスト（段 5・M2）：親・優先度・つながりを決める（作る面で期限・優先度・親を決める／詳細で親・つながりを決める）。親（K-443）・作る面の期限（K-444）・つながり／子（K-452）を、
+//   本物のブラウザ・本物の DB・本物の口でつなぐ（段 5 の中間テスト 2・D-128.131）。**詳細で期限を変えるのは段 8（K-483・K-484）の物**で、ここは作る面で決める分だけ。
+//   中の 1 本 1 本の分岐は単体の試験（口：apps/api/test/features/F4 の ticket-sort・ticket-links・画面：apps/web/tests/k の k443・k444・k452）が持つ。
+//   ここは「つないだときにだけ出るもの」を見る：作る面で決めた親・期限・優先度が作った詳細と親の詳細の「子チケット」に出るか・詳細で決める／変える／外すが DB・やり取りの変更の 1 行・
+//   読み直した画面にそろうか・親の期限より後の期限の子は親にできず、親の期限が延びると親にできるか・関連は両方のチケットに出て片方で外すと両方から消え、派生元は輪にできないか・
 //   「子を足す」が親つきの作る面を開くか・3 段目の下と別の会社のチケットは親・つながりに選べないか。
 //   口は網の手前で差し替えない（1 人目だけ届く頭 x-forwarded-for を足す・K-64 と同じ）。準備は DB に直に入れる（まだ無い口を使わない）。PC・AI・メールは使わない。
 //   固定の待ちは置かない（押した結果は口の答え・画面の要素・DB の値が変わるのを待つ）。
-//   ★前提：CI の web の組の G59 と同じ。★K-387（段 7）の後でないと動かない：詳細の親・期限は updateTicket（K-440）を通る（K-440 が K-387 の表に組を足す）。
+//   ★前提：CI の web の組の G59 と同じ。★K-387（段 7）の後でないと動かない：詳細の親は updateTicket（K-440）を通る（K-440 が K-387 の表に組を足す）。
 //   ★期限の「来週の月曜」は押した日から数えて 1〜7 日後の月曜。日付は固定せず、DB の値が月曜で今日より後・7 日以内かで見る。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Page } from "@playwright/test";
-import { signupViaApi } from "../_lib/api";
+import { admin, signupViaApi } from "../_lib/api";
 import {
   PARENT_ENTRY,
+  CREATE_TICKET_RE,
   UPDATE_TICKET_RE,
   answered,
-  changeDueOnDetail,
   changeLinesOf,
   childOf,
   childrenOf,
   createOnScreen,
-  dueDialog,
   dueRow,
   esc,
   fillAndCreate,
@@ -58,8 +58,8 @@ test.beforeEach(async ({ context }) => {
 
 /** 文言（K-443・K-444・K-452 の md・画面の試験・errors.json の正本から。実装から書かない） */
 const MSG = {
-  needReason: "期限を変える理由を書いてください", // 理由が空のまま「〜にする」（K-444）
-  dueChanged: /^期限を .+に変えました$/, // 変えた後の小さな知らせ（K-444）
+  needPriorityReason: "優先度を高にする理由を書いてください", // 優先度を高にして理由が空のまま作る（作る面・D-150.20）
+  dueAfterParent: "より後です", // 親の期限より後の子を親にしようとした注意（K-443）
   linked: (number: string): string => `${number} とつなぎました`, // つないだ後の小さな知らせ（K-452）
   unlinkAsk: "つながりを外しますか", // 外す確かめ（K-452）
   tooDeep: "3 段目のチケットの下には作れません", // 親の候補の 3 段目の理由（K-443）
@@ -91,6 +91,17 @@ function countPatches(page: Page): Counter {
   });
   return c;
 }
+/** 作る口（POST /tickets）の要求の数を数える */
+function countPosts(page: Page): Counter {
+  const c: Counter = { n: 0 };
+  page.on("request", (rq) => {
+    if (rq.method() === "POST" && CREATE_TICKET_RE.test(new URL(rq.url()).pathname)) c.n += 1;
+  });
+  return c;
+}
+/** DB：優先度と理由 */
+const priorityOf = async (id: string) =>
+  (await admin<{ priority: string; priority_reason: string | null }>("select priority, priority_reason from tickets where id = $1", [id]))[0]!;
 /** 親になるチケットを口で作り、期限を遠く（30 日後）にする（子の期限が親より後にならない） */
 async function parentTicket(page: Page, me: Newcomer, title: string): Promise<string> {
   const id = await ticketOf(page, me, title, SECTIONS);
@@ -106,14 +117,26 @@ test("K455-M2-01 作る面：期限の小窓で「来週の月曜」・親の小
   const parentTitle = `親になる 中間5 ${tag}`;
   const title = `子を作る 中間5 ${tag}`;
   const p = await parentTicket(page, me, parentTitle);
+  const posts = countPosts(page);
   const id = await createOnScreen(page, me, title, {
     due: "来週の月曜",
-    extra: (pg) => pickParentOnCreate(pg, tag, parentTitle),
+    extra: async (pg) => {
+      await pickParentOnCreate(pg, tag, parentTitle);
+      // 優先度を高にして理由なしで作ろうとすると、理由を求められて口へ届かない → 理由を書く
+      await pg.getByRole("combobox", { name: "優先度", exact: true }).click();
+      await pg.getByRole("option", { name: "高", exact: true }).click();
+      await pg.getByRole("button", { name: "作る", exact: true }).click();
+      await expect(pg.getByText(MSG.needPriorityReason, { exact: true })).toBeVisible();
+      await expect(pg.getByRole("textbox", { name: "高にする理由", exact: true })).toBeVisible();
+      expect(posts.n, "理由が無いと作る口へ届かない").toBe(0);
+      await pg.getByRole("textbox", { name: "高にする理由", exact: true }).fill("先方の締め切りが早いため");
+    },
   });
   const row = await ticketRow(id);
   expect(row.parent_ticket_id, "決めた親が書かれる").toBe(p);
   expectNextMonday(row.due_on);
   expect(row.assignee_member_id).toBe(me.memberId);
+  expect(await priorityOf(id), "優先度は高・理由が書かれる").toEqual({ priority: "high", priority_reason: "先方の締め切りが早いため" });
   // 作った詳細：親の札と期限
   await expect(parentRow(page).locator(".k-f4-par-chip")).toContainText(parentTitle);
   await expect(dueRow(page)).toContainText(mmdd(row.due_on));
@@ -167,7 +190,7 @@ test("K455-M2-02 詳細の親：決める → 変える → 外す が、読み�
   expect(await sortNotesOf(me.memberId, c), "担当者が自分で変えたら知らせは出ない").toBe(0);
 });
 
-test("K455-M2-03 詳細の期限：理由が無いと送れない → 親の期限より後は 409・期限は変わらない → 親の期限を延ばすと、子も同じ日まで変えられる（理由がやり取りに残る）", async ({
+test("K455-M2-03 親 × 期限：親の期限より後の期限の子は、詳細の親の小窓で注意が出て「親にする」が押せず口へ届かない → 親の期限が延びると親にできる（やり取りに 1 行）", async ({
   page,
 }) => {
   const me = await newcomer(page, box, "m2-03");
@@ -175,49 +198,32 @@ test("K455-M2-03 詳細の期限：理由が無いと送れない → 親の期�
   const pTitle = `期限の親 中間5 ${tag}`;
   const cTitle = `期限の子 中間5 ${tag}`;
   const p = await ticketOf(page, me, pTitle, SECTIONS);
-  const c = await childOf(page, me, p, cTitle, SECTIONS);
-  await setDue(p, jstDay(0)); // 親の期限を今日に（子の期限は 2 日後のまま。前倒しは止めない）
+  const c = await ticketOf(page, me, cTitle, SECTIONS);
+  await setDue(p, jstDay(0)); // 親の期限を今日に（子の期限は 3 日後）
   const childDue = (await ticketRow(c)).due_on;
   const patches = countPatches(page);
   await openTicket(page, c, cTitle);
-  await page.getByRole("button", { name: "期限を変える", exact: true }).click();
-  const d = dueDialog(page);
-  await expect(d).toBeVisible();
-  await d.getByRole("button", { name: /^来週の月曜/ }).click();
-  // ① 理由が空：欄の下の文・口へ送らない
-  await d.getByRole("button", { name: /にする$/ }).click();
-  await expect(d.getByText(MSG.needReason, { exact: true })).toBeVisible();
-  expect(patches.n, "理由が無いと口へ届かない").toBe(0);
-  // ② 理由あり・親の期限（今日）より後：口が 409。画面は口の文を赤い箱に出し、小窓は開いたまま・期限は変わらない
-  await d.getByRole("textbox", { name: "理由", exact: true }).fill("先方の返事が来週になるため");
-  const res = answered(page, "PATCH", UPDATE_TICKET_RE);
-  await d.getByRole("button", { name: /にする$/ }).click();
-  const refused = await res;
-  expect(refused.status(), "親の期限より後にはできない").toBe(409);
-  const body = (await refused.json()) as { code?: string; message?: string };
-  expect(body.code).toBe(MSG.tooLate);
-  await expect(d.getByRole("alert")).toHaveText(body.message ?? "(口の文が無い)");
-  expect((await ticketRow(c)).due_on).toBe(childDue);
-  expect(await changeLinesOf(c)).toHaveLength(0);
+  const entry = parentRow(page).getByRole("button", { name: PARENT_ENTRY, exact: true });
+  // ① 子の期限が親の期限より後：注意が出て「親にする」は押せない・口へ届かない・親は決まらない
+  await entry.click();
+  await searchAndPickParent(page, tag, pTitle);
+  const d = parentDialog(page);
+  await expect(d.locator(".k-callout")).toContainText(MSG.dueAfterParent);
+  await expect(d.getByRole("button", { name: "親にする", exact: true })).toBeDisabled();
+  expect(patches.n, "押せないので口へ届かない").toBe(0);
+  expect((await ticketRow(c)).parent_ticket_id).toBeNull();
   await d.getByRole("button", { name: "やめる", exact: true }).click();
-  await expect(dueDialog(page)).toHaveCount(0);
-  // ③ 親の期限を延ばす（来週の月曜・理由つき）
-  await openTicket(page, p, pTitle);
-  expect((await changeDueOnDetail(page, "来週の月曜", "親の都合で延ばす")).status()).toBe(200);
-  await expect(page.getByText(MSG.dueChanged)).toBeVisible();
-  const monday = (await ticketRow(p)).due_on;
-  expectNextMonday(monday);
-  await expect(dueRow(page)).toContainText(mmdd(monday));
-  // ④ 子も同じ日まで変えられる（親と同じ日は通る）
+  await expect(parentDialog(page)).toHaveCount(0);
+  // ② 親の期限が延びた（30 日後）：同じ小窓で注意が消え、親にできる
+  await setDue(p, jstDay(30));
   await openTicket(page, c, cTitle);
-  expect((await changeDueOnDetail(page, "来週の月曜", "親に合わせる")).status()).toBe(200);
-  expect((await ticketRow(c)).due_on).toBe(monday);
-  await expect(dueRow(page)).toContainText(mmdd(monday));
-  // やり取りの変更の 1 行（理由つき）・自分で変えたので知らせは出ない
-  expect((await changeLinesOf(p))[0]).toMatch(/が期限を .+ → .+ に変えた（理由：親の都合で延ばす）/);
-  expect((await changeLinesOf(c))[0]).toMatch(/が期限を .+ → .+ に変えた（理由：親に合わせる）/);
+  expect(await setParentOnDetail(page, entry, tag, pTitle), "親を決める口（updateTicket）が受ける").toBe(200);
+  await expect(parentRow(page).locator(".k-f4-par-chip")).toContainText(pTitle);
+  const row = await ticketRow(c);
+  expect(row.parent_ticket_id).toBe(p);
+  expect(row.due_on, "子の期限は変わらない（期限は段 8 の物）").toBe(childDue);
   expect(await changeLinesOf(c)).toHaveLength(1);
-  expect(await sortNotesOf(me.memberId, p)).toBe(0);
+  expect((await changeLinesOf(c))[0]).toMatch(/親を .+ に決めた/);
   expect(await sortNotesOf(me.memberId, c)).toBe(0);
 });
 

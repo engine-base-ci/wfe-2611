@@ -1,5 +1,5 @@
 // 段 5（F4 チケットを作って中身を決める）の中間テストの道具（K-454 が持ち込む・K-455 も読む）：作る面を画面で通す・複製を画面で通す・本文の区画を書き直す・
-//   テスト仕様を足す・版を戻す・業務の型を選ぶ・親を決める・期限を変える・つながりを足す／外す の 1 歩と、DB を読む・準備の行を DB に直に入れる道具。
+//   テスト仕様を足す・版を戻す・業務の型を選ぶ・作る面で期限を決める・親を決める・つながりを足す／外す の 1 歩と、DB を読む・準備の行を DB に直に入れる道具。
 //   口は網の手前で差し替えない（page.route で答えを作らない）。人は newcomer.ts（画面とメール）、チケットは prep.ts の ticketOf（口の道）。
 //   探したが無かった：目録（03_architecture/catalog.json）と apps/web/tests/_lib に、段 5 の画面（複製・区画の書き直し・テスト仕様・版・業務の型・親・期限・つながり）を
 //   実ブラウザで押す道具は無い。似たもの：apps/web/tests/k の *-mock.ts は口を網の手前で差し替える単体の道具（本物の口に使えない）・skeleton/m2-bridge-ticket.spec.ts の
@@ -458,18 +458,6 @@ export async function setParentOnDetail(page: Page, entry: Locator, search: stri
   const res = answered(page, "PATCH", UPDATE_TICKET_RE);
   await parentDialog(page).getByRole("button", { name: "親にする", exact: true }).click();
   return (await res).status();
-}
-export const dueDialog = (page: Page): Locator => page.getByRole("dialog", { name: "期限を変える", exact: true });
-/** 詳細：「期限を変える」→ すぐ決める（quick）→ 理由 →「〜にする」。口の答えを返す（小窓は呼ぶ側が見る） */
-export async function changeDueOnDetail(page: Page, quick: string, reason: string): Promise<Response> {
-  await page.getByRole("button", { name: "期限を変える", exact: true }).click();
-  const d = dueDialog(page);
-  await expect(d).toBeVisible();
-  await d.getByRole("button", { name: new RegExp(`^${esc(quick)}`) }).click();
-  await d.getByRole("textbox", { name: "理由", exact: true }).fill(reason);
-  const res = answered(page, "PATCH", UPDATE_TICKET_RE);
-  await d.getByRole("button", { name: /にする$/ }).click();
-  return res;
 }
 export const linkCard = (page: Page): Locator => page.getByRole("region", { name: "子チケット・つながり", exact: true });
 export const linkDialog = (page: Page): Locator => page.getByRole("dialog", { name: "つながりを足す", exact: true });

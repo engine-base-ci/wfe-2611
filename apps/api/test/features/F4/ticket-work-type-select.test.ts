@@ -328,20 +328,22 @@ describe("K-459 業務の型を選び直す", () => {
     expect(et).toContain("bogus");
     expect(await row(t.id)).toMatchObject({ work_type_id: null });
   });
-  it("K459-API-008 型と期限を一緒に送る：型が選べなくて断られたら期限も書かない（取引ごと戻る）／両方正しければ両方書く", async () => {
+  it("K459-API-008 型と優先度を一緒に送る：型が選べなくて断られたら優先度も書かない（取引ごと戻る）／両方正しければ両方書く", async () => {
     const w = await world();
-    const before = jst(3);
-    const t = await mk(w, w.g1, { due: before });
+    const t = await mk(w, w.g1);
     const s = await skill({ name: "請求書を作る" });
-    const r = await patch(w.boss, t.id, { work_type_id: NO_SUCH, due_on: jst(5), due_reason: "ついでに" });
-    expect(r.status, await r.clone().text()).toBe(404);
-    expect(String((await row(t.id))["due_text"])).toBe(before);
+    const r = await patch(w.boss, t.id, { work_type_id: NO_SUCH, priority: "high", priority_reason: "ついでに" });
+    const rt = await r.text();
+    expect(r.status, rt).toBe(404);
+    expect(JSON.parse(rt).code).toBe("E-WT-001");
+    expect(await row(t.id)).toMatchObject({ priority: "mid", priority_reason: null, work_type_id: null });
     expect((await lines(t.id)).length).toBe(0);
-    const ok = await patchOk(w.boss, t.id, { work_type_id: s.id, due_on: jst(5), due_reason: "一緒に" });
+    const ok = await patchOk(w.boss, t.id, { work_type_id: s.id, priority: "high", priority_reason: "一緒に" });
     expect(ok["changed"]).toBe(true);
-    expect((await row(t.id))["work_type_id"]).toBe(s.id);
+    expect(await row(t.id)).toMatchObject({ work_type_id: s.id, priority: "high", priority_reason: "一緒に" });
     expect((await lines(t.id)).length).toBe(2);
   });
+
   it("K459-API-009 選ぶ：読むだけの人・別の会社の人・消したチケット・見えないチケット → 403・404・404・404・何も変わらない", async () => {
     const w = await world();
     const other = await world();

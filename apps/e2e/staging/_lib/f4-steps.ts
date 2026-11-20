@@ -1,4 +1,4 @@
-// 統合テスト（staging）の段 5 の画面の 1 歩（K-456）：区画を書き直す（K-447）・テスト仕様を足す（K-450）・複製（K-446）・親（K-443）・期限（K-444）・
+// 統合テスト（staging）の段 5 の画面の 1 歩（K-456）：区画を書き直す（K-447）・テスト仕様を足す（K-450）・複製（K-446）・親（K-443）・
 //   つながり（K-452）・版を戻す（K-449）と、口を読み直す道具。操作と選び方は中間テスト（apps/web/tests/skeleton の k454・k455 と _lib/f4-flow.ts）と同じ
 //   （写しを置いた訳は steps.ts と同じ：あちらは DB・手元の受け箱・送り元の付け替えを前提にする。staging では DB を読まない・PM の決め 2）。
 //   環境の値は読まない（住所と鍵は site.ts と resend.ts だけが読む）。ここは進むための 1 歩だけを持ち、行の期待結果の確かめは試験に書く。
@@ -17,7 +17,6 @@ const RESTORE_RE = /^\/api\/v1\/tickets\/[^/]+\/versions\/\d+\/restore$/;
 const LINK_RE = /^\/api\/v1\/tickets\/[^/]+\/links$/;
 const CREATE_RE = /^\/api\/v1\/tickets$/;
 
-export const jstDay = (days = 0): string => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 export const openTicket = async (page: Page, id: string, title: string): Promise<void> => {
   expect((await page.goto(`/tickets/${id}`))?.status()).toBe(200);
   await expect(h1(page, title)).toBeVisible();
@@ -108,16 +107,12 @@ export async function duplicateOnDetail(page: Page, title: string): Promise<{ st
   return { status, id: idOf(page) };
 }
 
-// ---------------------------------------------------------------- 親・期限（K-443・K-444）
+// ---------------------------------------------------------------- 親（K-443）
 const PARENT_ENTRY = "親チケットを決める";
 export const parentRow = (page: Page): Locator =>
   page
     .locator('aside[aria-label="チケットのパネル"] .k-detail-field')
     .filter({ has: page.locator("dt", { hasText: /^親$/ }) });
-export const dueRow = (page: Page): Locator =>
-  page
-    .locator('aside[aria-label="チケットのパネル"] .k-detail-field')
-    .filter({ has: page.locator("dt", { hasText: /^期限$/ }) });
 /** 詳細：パネルの「親チケットを決める」→ 探して選び「親にする」。口 updateTicket の答えの番号を返す */
 export async function setParentOnDetail(page: Page, search: string, title: string): Promise<number> {
   await parentRow(page).getByRole("button", { name: PARENT_ENTRY, exact: true }).click();
@@ -137,18 +132,6 @@ export async function parentCandidates(page: Page, search: string, title: string
   await d.getByRole("textbox", { name: "番号か題名で探す", exact: true }).fill(search);
   return { dialog: d, hits: d.getByRole("radio", { name: new RegExp(esc(title)) }) };
 }
-/** 詳細：「期限を変える」→ すぐ決める（quick）→ 理由 →「〜にする」。口 updateTicket の答えの番号を返す */
-export async function changeDueOnDetail(page: Page, quick: string, reason: string): Promise<number> {
-  await page.getByRole("button", { name: "期限を変える", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "期限を変える", exact: true });
-  await expect(d).toBeVisible();
-  await d.getByRole("button", { name: new RegExp(`^${esc(quick)}`) }).click();
-  await d.getByRole("textbox", { name: "理由", exact: true }).fill(reason);
-  const res = answered(page, "PATCH", UPDATE_RE);
-  await d.getByRole("button", { name: /にする$/ }).click();
-  return (await res).status();
-}
-
 // ---------------------------------------------------------------- つながり・子（K-452）
 export const linkCard = (page: Page): Locator => page.getByRole("region", { name: "子チケット・つながり" });
 /** カードを画面に入れる（見えたとき 1 回読む）。見出しが出るまで待つ */

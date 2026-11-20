@@ -1,7 +1,7 @@
-// K-456 統合テスト（段 5・F4）：登録した人が、作る面でチケットを作る（K-442）→ 区画を書き直す（K-447）→ テスト仕様を足す（K-450）→ 複製する（K-446）→ 親・期限・つながりを決める
-//   （K-443・K-444・K-452）→ 版を戻す（K-449）を、staging（本番と同じ形・D-128.144）の上で端から端まで通す。AI と PC は使わない（段 5 は AI を呼ばない）。
+// K-456 統合テスト（段 5・F4）：登録した人が、作る面でチケットを作る（K-442）→ 区画を書き直す（K-447）→ テスト仕様を足す（K-450）→ 複製する（K-446）→ 親・つながりを決める
+//   （K-443・K-452）→ 版を戻す（K-449）を、staging（本番と同じ形・D-128.144）の上で端から端まで通す。AI と PC は使わない（段 5 は AI を呼ばない）。
 //   中の分岐は単体（K-430〜K-453・K-458・K-459・K-560）と中間テスト（K-454・K-455）が開発の環境で持つ。ここで見るのは 2 つだけ：
-//   ① 作る → 書く → テスト仕様 → 複製 → 親・期限・つながり → 版を戻す が、本物のメールで入った 1 人の上で、別の住所の口と画面でつながること
+//   ① 作る → 書く → テスト仕様 → 複製 → 親・つながり → 版を戻す が、本物のメールで入った 1 人の上で、別の住所の口と画面でつながること
 //   ② staging でしか出ないもの（口と画面が別の住所でログインの印が通る・接続の束ね役ごしの会社の分け：別の会社の人は、このチケットを開けず、親・つながり・複製の元にも選べない）。
 //   流れるのは main から手で起こす staging-e2e.yml の回だけ（K-204・K-65 と同じ）。「できた」はその回の JUnit の記録で決める。チケットの CI（枝）では流れない。
 //   ★試験のための抜け道を作らない：page.route を使わない・製品に試験用の分かれ道を足さない・DB は読みも書きもしない（確かめは画面・同じブラウザからの口の読み直し・
@@ -15,11 +15,8 @@ import { enterWithTwoFactor, nthMailTo } from "./_lib/auth-steps";
 import {
   addHumanSpec,
   appendAndFinish,
-  changeDueOnDetail,
-  dueRow,
   duplicateOnDetail,
   itemCount,
-  jstDay,
   linkCandidates,
   linkKinds,
   linkRow,
@@ -43,10 +40,8 @@ import { createTicket, person, readAs, submitSignup, type Person } from "./_lib/
 /** 文言（K-442〜K-452 の md・画面の試験・errors.json の正本から。実装から書かない） */
 const MSG = {
   notFound: "見つかりませんでした。消されたか、見る権限が無いかもしれません", // E-PAGE-001
-  dueChanged: /^期限を .+に変えました$/, // K-444
 } as const;
 const BODY = { purpose: "先方に出す見積のたたき台を作って送る", done: "- 先方が見積を受け取った", todo: "- 見積を作る\n- 先方に送る" };
-const mmdd = (day: string): string => `${day.slice(5, 7)}/${day.slice(8, 10)}`;
 /** 02 が 01 の会社のチケットを開こうとするため、01 のチケットの id を渡す（同じ働き手の中だけ・書き出さない） */
 const shared: { id01: string | null } = { id01: null };
 
@@ -58,7 +53,7 @@ async function signUp(page: Page, p: Person): Promise<void> {
   await enterWithTwoFactor(page, link!, p);
 }
 
-test("K456-STG-01 F4 の通し：作る面で作る → 実施事項を書き直す → テスト仕様を足す → 複製する → 親・期限・つながりを決める → 版を戻す（本物のメールで入った 1 人・口の読み直しで確かめる）", async ({
+test("K456-STG-01 F4 の通し：作る面で作る → 実施事項を書き直す → テスト仕様を足す → 複製する → 親・つながりを決める → 版を戻す（本物のメールで入った 1 人・口の読み直しで確かめる）", async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -89,12 +84,9 @@ test("K456-STG-01 F4 の通し：作る面で作る → 実施事項を書き直
   expect(await sectionOf(page, dup.id, "todo"), "本文（書き直した版）が写る・複製は版 1").toEqual({ version: 1, text: v2.text });
   expect(await specTitles(page, dup.id), "テスト仕様が写る").toContain(spec);
   expect(await sectionOf(page, id, "todo"), "元は変わらない").toEqual(v2);
-  // ④ 親・期限：複製の詳細で、親を元にして、期限を今日にする（元の期限より前なので通る）
+  // ④ 親：複製の詳細で、親を元にする（複製の期限は元と同じ日で、親の期限より後ではないので通る）
   expect(await setParentOnDetail(page, "k456-01", title), "親を決める口（updateTicket）が受ける").toBe(200);
   await expect(parentRow(page).locator(".k-f4-par-chip")).toContainText(title);
-  expect(await changeDueOnDetail(page, "今日", "先に出す必要があるため"), "期限を変える口が受ける").toBe(200);
-  await expect(page.getByText(MSG.dueChanged)).toBeVisible();
-  await expect(dueRow(page)).toContainText(mmdd(jstDay(0)));
   // ④ つながり：別のチケットを作り、元の詳細で関連をつなぐ。元の詳細の子チケットに複製が出る
   const third = "つなぐ先 統合テスト k456-01";
   await createTicket(page, a, third, BODY);

@@ -130,7 +130,7 @@ class F4StagingShape(unittest.TestCase):
     def test_K456_FM_009_screen_names_match_the_screens(self) -> None:
         # 画面の名前は K-442〜K-452 の md と、その画面の試験から。道具の中の名前が書き換わって黙って別の物を押さないよう、決め手の名前を照らす
         text = read(STEPS)
-        for name in ["複製して開く", "親にする", "親チケットを決める", "期限を変える", "つながりを足す", "つなぐ", "版と差分", "＋ 項目を足す",
+        for name in ["複製して開く", "親にする", "親チケットを決める", "つながりを足す", "つなぐ", "版と差分", "＋ 項目を足す",
                      "テスト項目を足す", "書き終える", "子チケット・つながり", "番号か題名で探す", "チケットを探す"]:
             self.assertIn(name, text, f"f4-steps.ts：画面の名前「{name}」を押す・探す 1 歩がある")
         for pattern in [r"版 \$\{n\} に戻す", r"\$\{existing \+ 1\} 件目", r"\$\{label\}を書く", r"\$\{label\}を書いている"]:
