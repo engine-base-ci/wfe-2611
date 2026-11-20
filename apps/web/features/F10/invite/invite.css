@@ -1,0 +1,86 @@
+/* 招く（F10 の葉・段 9 の前に出す）の部品（切る段の下絵）。値は正本のトークン（--k-*）だけを読む。生の大きさ・色を書かない。
+   小窓・欄・表・ボタンの形は components/k の型のまま。ここは並べ方だけ */
+
+.k-inv-body {
+  display: grid;
+  gap: var(--k-s-md);
+  min-width: 0;
+}
+.k-inv-who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+.k-inv-who-main {
+  display: grid;
+  min-width: 0;
+}
+.k-inv-sub {
+  margin: 0;
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+}
+
+/* ---- 小窓：メールの札を並べる欄 ---- */
+.k-inv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-xs);
+  min-width: 0;
+  padding: var(--k-s-xs);
+  border: var(--k-c-input-border);
+  border-radius: var(--k-r-field);
+  background: var(--k-card);
+}
+.k-inv-chips[aria-invalid="true"] {
+  border-color: var(--k-error);
+}
+.k-inv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+  max-width: 100%;
+  padding: 0 var(--k-s-xs) 0 var(--k-s-sm);
+  border-radius: var(--k-r-full);
+  background: var(--k-surface-variant);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body);
+  overflow-wrap: anywhere;
+}
+.k-inv-chip-x {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--k-on-surface-variant);
+  cursor: pointer;
+}
+.k-inv-chip-input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--k-s-xs);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--k-text-body);
+}
+.k-inv-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--k-s-sm);
+}
+.k-inv-link {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+.k-inv-link .k-input {
+  flex: 1;
+  min-width: 0;
+}
