@@ -1,7 +1,7 @@
 // K-410「グループに配る・グループに来たものを引き取る」の口の試験（本物の DB・本物の行の守り・口の入口は createApp と契約の op・偽の画面のログイン）。
 //   行 ID（K410-API-…）は 11_tickets/K-410.md の表と 1 対 1。土台は distribute.harness.ts（K-409 が carry で運ぶ）。
 //   グループに配る：createTicketHandover の kind distribute・to_scope_id（中身は apps/api/src/features/F8/handovers/create/distribute-group.ts）。
-//   自分が持つ：answerTicketHandover の decision accept（K-401 の振り分けが answer/distribute-group.ts の answerDistributeGroup へ渡す）。断るは 422（グループ宛ては断れない）。
+//   自分が持つ：answerTicketHandover の decision accept（K-401 の振り分けが answer/distribute-group.ts の answerDistributeGroup へ渡す）。断るは 409（グループ宛ては断れない）。
 //   人を決める：claimTicketHandover（POST /ticket_handovers/:id/claim・{ member_id }。中身は claim.ts・登録は hooks/handover-claim.ts）。
 //   共通の断り（見えない・答える人でない・決まった渡し・グループが無い・配る権限が無い）は K-401 の番号（E-PAGE-001・E-HND-002・005・012）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
@@ -324,19 +324,19 @@ describe("K-410 グループに来たものを引き取る（自分が持つ＝�
     expect(of(t.id)(await h.notes(P().mgr.id, EV.claimed))).toHaveLength(1);
   });
 
-  it("K410-API-014 人を決める相手が受託開発の人でない（営業の鈴木）・別の会社の人：422・E-HND-150・waiting のまま", async () => {
+  it("K410-API-014 人を決める相手が受託開発の人でない（営業の鈴木）・別の会社の人：409・E-HND-150・waiting のまま", async () => {
     await h.ready();
     const { t, id } = await grouped();
     for (const m of [P().suzuki.id, P().outsider.id]) {
       const r = await h.claim(P().jdMgr, id, { member_id: m });
-      expect(r.status, m).toBe(422);
+      expect(r.status, m).toBe(409);
       expect((await h.json(r))["code"]).toBe("E-HND-150");
     }
     expect((await h.handover(id))!["state"]).toBe("waiting");
     expect(await h.assigneeOf(t.id)).toBe(P().mgr.id);
   });
 
-  it("K410-API-015 人を決める相手が閲覧のみ・止まっている（受託開発の中）：422・E-HND-151・waiting のまま", async () => {
+  it("K410-API-015 人を決める相手が閲覧のみ・止まっている（受託開発の中）：409・E-HND-151・waiting のまま", async () => {
     await h.ready();
     const { id } = await grouped();
     const mk = async (key: string, o: { viewer?: boolean; stopped?: boolean }) => {
@@ -351,7 +351,7 @@ describe("K-410 グループに来たものを引き取る（自分が持つ＝�
     };
     for (const p of [await mk("受託の閲覧のみ", { viewer: true }), await mk("受託の止めた人", { stopped: true })]) {
       const r = await h.claim(P().jdMgr, id, { member_id: p.id });
-      expect(r.status).toBe(422);
+      expect(r.status).toBe(409);
       expect((await h.json(r))["code"]).toBe("E-HND-151");
     }
     expect((await h.handover(id))!["state"]).toBe("waiting");
@@ -464,11 +464,11 @@ describe("K-410 グループに来たものを引き取る（自分が持つ＝�
     }
   });
 
-  it("K410-API-025 グループに配られたものを答える口で断る：422・E-HND-152（自分が持つか人を決める）・waiting のまま・知らせ 0", async () => {
+  it("K410-API-025 グループに配られたものを答える口で断る：409・E-HND-152（自分が持つか人を決める）・waiting のまま・知らせ 0", async () => {
     await h.ready();
     const { t, id } = await grouped();
     const r = await h.answer(P().jdMgr, id, h.answerBody(false, "受託開発では受けられない"));
-    expect(r.status).toBe(422);
+    expect(r.status).toBe(409);
     expect((await h.json(r))["code"]).toBe("E-HND-152");
     expect((await h.handover(id))!["state"]).toBe("waiting");
     expect(of(t.id)(await h.notes(P().mgr.id, EV.declined))).toHaveLength(0);

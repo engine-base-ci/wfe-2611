@@ -3,7 +3,7 @@
 //   （本物の DB・本番と同じ bootApi・本物のログインの部品。土台は F2 の invite.harness.ts（K-331）。メールは試験の偽 mails）。
 //   行 ID（K421-API-…）は 11_tickets/K-421.md の表と 1 対 1。
 //   口の形（K-421 の契約・05_flow/screen_api.d/K-421.py と screen_api.py の acceptInvitation・getInvitation）:
-//     createInvitationLink  POST /api/v1/invitations/link ← { scope_id, role_id }（strict）→ 201 { data: { url, expires_at } }・Cache-Control private, no-store・冪等の器に残さない
+//     createInvitationLink  POST /api/v1/invitations/link ← { scope_id, role_key }（strict）→ 201 { data: { url, expires_at } }・Cache-Control private, no-store・冪等の器に残さない
 //     getInvitation         GET  /api/v1/auth/invitations/:token → リンクの招待は email が null（ログイン中は email_matches が true）
 //     acceptInvitation      POST /api/v1/auth/invitations/:token/accept ← ログイン中の人は体なし。ログインしていない人のリンクの参加は K-422 まで 401・後は 202（K-422）
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
@@ -54,7 +54,7 @@ const n = async (sql: string, p: unknown[] = []) => Number((await h.admin.query<
 /** 管理者がリンクを 1 本作り、平文のトークンを返す */
 const linkOf = async (host: User, o: Record<string, unknown> = {}) => {
   const t = await h.tokenOf(host);
-  const r = await makeLink(t, { scope_id: await topOf(host), role_id: "member", ...o });
+  const r = await makeLink(t, { scope_id: await topOf(host), role_key: "member", ...o });
   expect(r.status, await r.clone().text()).toBe(201);
   return tokenOfUrl((await h.json(r)).data!["url"]);
 };
@@ -88,7 +88,7 @@ describe("K-421 招待のリンクを作る（createInvitationLink）", () => {
     const host = await h.owner("host001");
     const t = await h.tokenOf(host);
     const top = await topOf(host);
-    const r = await makeLink(t, { scope_id: top, role_id: "member" });
+    const r = await makeLink(t, { scope_id: top, role_key: "member" });
     expect(r.status, await r.clone().text()).toBe(201);
     expect(r.headers.get("cache-control") ?? "").toMatch(/private/);
     expect(r.headers.get("cache-control") ?? "").toMatch(/no-store/);
@@ -128,7 +128,7 @@ describe("K-421 招待のリンクを作る（createInvitationLink）", () => {
       )
     ).rows[0]!.id;
     for (const scope of [await topOf(other), randomUUID(), gone]) {
-      const r = await makeLink(t, { scope_id: scope, role_id: "member" });
+      const r = await makeLink(t, { scope_id: scope, role_key: "member" });
       expect(r.status, await r.clone().text()).toBe(422);
       expect(JSON.stringify(await h.json(r))).toContain("E-INV-011");
     }
@@ -141,13 +141,13 @@ describe("K-421 招待のリンクを作る（createInvitationLink）", () => {
     const top = await topOf(host);
     for (const secs of [null, 16 * 60]) {
       await stepUp(t, secs);
-      const r = await makeLink(t, { scope_id: top, role_id: "admin" });
+      const r = await makeLink(t, { scope_id: top, role_key: "admin" });
       expect(r.status, await r.clone().text()).toBe(403);
       expect(JSON.stringify(await h.json(r))).toContain("STEP_UP_REQUIRED");
     }
     expect((await linkRows(host.tenantId)).rows).toHaveLength(0);
     await stepUp(t, 60);
-    const ok = await makeLink(t, { scope_id: top, role_id: "admin" });
+    const ok = await makeLink(t, { scope_id: top, role_key: "admin" });
     expect(ok.status, await ok.clone().text()).toBe(201);
     expect((await linkRows(host.tenantId)).rows.map((x) => x.role_id)).toEqual(["admin"]);
   });
@@ -160,10 +160,10 @@ describe("K-421 招待のリンクを作る（createInvitationLink）", () => {
       ["mgr004", "manager"],
     ] as const) {
       const { token } = await joinedAs(host, tag, role);
-      const r = await makeLink(token, { scope_id: top, role_id: "member" });
+      const r = await makeLink(token, { scope_id: top, role_key: "member" });
       expect(r.status, `${role}：${await r.clone().text()}`).toBe(403);
     }
-    const anon = await h.req("POST", LINK, { scope_id: top, role_id: "member" });
+    const anon = await h.req("POST", LINK, { scope_id: top, role_key: "member" });
     expect(anon.status).toBe(401);
     expect((await linkRows(host.tenantId)).rows).toHaveLength(0);
   });
@@ -173,9 +173,9 @@ describe("K-421 招待のリンクを作る（createInvitationLink）", () => {
     const t = await h.tokenOf(host);
     const top = await topOf(host);
     for (const body of [
-      { scope_id: top, role_id: "owner" },
-      { scope_id: top, role_id: "member", email: "x@example.com" },
-      { role_id: "member" },
+      { scope_id: top, role_key: "owner" },
+      { scope_id: top, role_key: "member", email: "x@example.com" },
+      { role_key: "member" },
     ]) {
       const r = await makeLink(t, body);
       expect(r.status, JSON.stringify(body)).toBe(422);
@@ -186,7 +186,7 @@ describe("K-421 招待のリンクを作る（createInvitationLink）", () => {
   it("K421-API-006 二度押し（同じ Idempotency-Key で 2 回）：答えを器に残さないので 2 回とも 201 で、違うリンクが 2 本・どちらも下見で使える（state ok）", async () => {
     const host = await h.owner("host006");
     const t = await h.tokenOf(host);
-    const body = { scope_id: await topOf(host), role_id: "member" };
+    const body = { scope_id: await topOf(host), role_key: "member" };
     const key = randomUUID();
     const a = await makeLink(t, body, { "idempotency-key": key });
     const b = await makeLink(t, body, { "idempotency-key": key });
@@ -203,7 +203,7 @@ describe("K-421 招待のリンクを作る（createInvitationLink）", () => {
     const t = await h.tokenOf(host);
     const top = await topOf(host);
     await failOn("invitations", "insert", `new.tenant_id = '${host.tenantId}'`, async () => {
-      const r = await makeLink(t, { scope_id: top, role_id: "member" });
+      const r = await makeLink(t, { scope_id: top, role_key: "member" });
       expect(r.status, await r.clone().text()).toBe(503);
       expect(JSON.stringify(await h.json(r))).toContain("E-PAGE-003");
     });
@@ -239,7 +239,7 @@ describe("K-421 リンクの下見と参加（F2 の口の直し）", () => {
   it('K421-API-009 ログイン中の人がリンクで参加：201・next "/"・招かれた会社に所属（リンクの役割・active）・そのログインの印が切り替わる・招待は使われた', async () => {
     const host = await h.owner("host009");
     const me = await h.makeUser("me009");
-    const tk = await linkOf(host, { role_id: "manager" });
+    const tk = await linkOf(host, { role_key: "manager" });
     const t = await h.tokenOf(me);
     const r = await h.accept(tk, {}, { headers: h.bearer(t) });
     expect(r.status, await r.clone().text()).toBe(201);

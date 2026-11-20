@@ -650,13 +650,13 @@ test("K415-UI-021 時間の流れ：「自分が持つ」がもう決まって�
   await expect(groupRowOf(page)).toHaveCount(0);
 });
 
-test("K415-UI-022 入力：「人を決める」でグループの人でない人を選んだ（claim が 422 E-HND-150）→ 小窓の上の赤い箱に errors.json の文・行は残る", async ({
+test("K415-UI-022 入力：「人を決める」でグループの人でない人を選んだ（claim が 409 E-HND-150）→ 小窓の上の赤い箱に errors.json の文・行は残る", async ({
   page,
 }) => {
   const { h } = await mockHandovers(page, AS_GROUP);
   h.on.preview = () => ok(managerPreview({ kinds: ["pass"], groups: [] }));
   onGroupRow(h);
-  h.on.claim = () => errReply(422, E.notInGroup);
+  h.on.claim = () => errReply(409, E.notInGroup);
   await openQueue(page);
   await groupRowOf(page).getByRole("button", { name: "人を決める", exact: true }).click();
   await pick(page)

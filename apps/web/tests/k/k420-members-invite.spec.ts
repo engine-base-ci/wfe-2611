@@ -462,7 +462,7 @@ test("K420-UI-009 招く人が 0 人で欄も空のまま「招く」：口を�
   expect(mk.invites[0]!.body["emails"]).toEqual(["kimura@engine-base.example"]);
 });
 
-test("K420-UI-010 招く：口に emails・scope_id（選んだグループの id）・role_id・message が届く・小窓が閉じ「〇〇 に招待を送りました」の知らせ・並びを読み直して招待中の行が出る", async ({
+test("K420-UI-010 招く：口に emails・scope_id（選んだグループの id）・role_key・message が届く・小窓が閉じ「〇〇 に招待を送りました」の知らせ・並びを読み直して招待中の行が出る", async ({
   page,
 }) => {
   const mk = await mockMembers(page);
@@ -479,7 +479,7 @@ test("K420-UI-010 招く：口に emails・scope_id（選んだグループの i
   expect(mk.invites[0]!.body).toEqual({
     emails: ["kimura@engine-base.example"],
     scope_id: G_DEV,
-    role_id: "manager",
+    role_key: "manager",
     message: "受託の案件を一緒に回してください",
   });
   expect(mk.invites[0]!.key, "冪等の鍵を付ける").toBeTruthy();
@@ -619,7 +619,7 @@ test("K420-UI-014 管理者として招く：口が 403・STEP_UP_REQUIRED → �
   expect((await stepUp).status()).toBeLessThan(300);
   await expect(page.locator(".k-toast")).toContainText("kimura@engine-base.example に招待を送りました");
   expect(mk.invites).toHaveLength(2);
-  expect(mk.invites[1]!.body["role_id"]).toBe("admin");
+  expect(mk.invites[1]!.body["role_key"]).toBe("admin");
 });
 
 test("K420-UI-015 本人確認の小窓で「やめる」：口を送り直さない・招くの小窓に戻って中身が残る", async ({ page }) => {
@@ -651,7 +651,7 @@ test("K420-UI-016 二度押し：答えを待つ間「招く」は押せず、�
   expect(mk.invites).toHaveLength(1);
 });
 
-test("K420-UI-017 ひとこと・リンクで招く → リンクを作る：口に scope_id と role_id・リンクの欄とコピー。コピーを押すとリンクの字がクリップボードに入る", async ({
+test("K420-UI-017 ひとこと・リンクで招く → リンクを作る：口に scope_id と role_key・リンクの欄とコピー。コピーを押すとリンクの字がクリップボードに入る", async ({
   page,
   context,
 }) => {
@@ -663,7 +663,7 @@ test("K420-UI-017 ひとこと・リンクで招く → リンクを作る：口
   await page.locator(".k-inv-more-sum").click();
   await page.locator(DLG).getByRole("button", { name: "招待のリンクを作る（7 日・1 回だけ）" }).click();
   await expect(page.locator(DLG).getByLabel("招待のリンク")).toHaveValue("https://kaname.example/invite/xxxxxxxx");
-  expect(mk.links).toEqual([{ scope_id: G_SALES, role_id: "viewer" }]);
+  expect(mk.links).toEqual([{ scope_id: G_SALES, role_key: "viewer" }]);
   await page.locator(DLG).getByRole("button", { name: "コピー" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("https://kaname.example/invite/xxxxxxxx");
 });
@@ -785,7 +785,7 @@ test("K420-UI-028 管理者として入るリンク：口が 403・STEP_UP_REQUI
   expect((await stepUp).status()).toBeLessThan(300);
   await expect(page.locator(DLG).getByLabel("招待のリンク")).toHaveValue("https://kaname.example/invite/xxxxxxxx");
   expect(mk.links).toHaveLength(2);
-  expect(mk.links[1]!["role_id"]).toBe("admin");
+  expect(mk.links[1]!["role_key"]).toBe("admin");
 });
 
 test("K420-UI-029 リンクの口が断る：422 E-INV-011 → 小窓の上の赤い箱に正本の文・リンクの欄は出ない。503 E-PAGE-003 → 同じ所に正本の文。押し直すと通ってリンクの欄が出る（口 3 回）", async ({

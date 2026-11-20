@@ -142,22 +142,22 @@ describe("K-409 人に配る", () => {
     }
   });
 
-  it("K409-API-008 相手が閲覧のみ・依頼する側（取引先）：422・E-HND-130（D-148.18）", async () => {
+  it("K409-API-008 相手が閲覧のみ・依頼する側（取引先）：409・E-HND-130（D-148.18）", async () => {
     await h.ready();
     for (const to of [P().viewer.id, P().requester.id]) {
       const t = await h.ticket({ assignee: P().boss });
       const r = await h.distribute(P().mgr, t.id, body(to));
-      expect(r.status).toBe(422);
+      expect(r.status).toBe(409);
       expect((await h.json(r))["code"]).toBe("E-HND-130");
       expect(await h.assigneeOf(t.id)).toBe(P().boss.id);
     }
   });
 
-  it("K409-API-009 相手が今の担当者：422・E-HND-131", async () => {
+  it("K409-API-009 相手が今の担当者：409・E-HND-131", async () => {
     await h.ready();
     const t = await h.ticket({ assignee: P().boss });
     const r = await h.distribute(P().mgr, t.id, body(P().boss.id));
-    expect(r.status).toBe(422);
+    expect(r.status).toBe(409);
     expect((await h.json(r))["code"]).toBe("E-HND-131");
   });
 

@@ -31,7 +31,7 @@ const linkOf = async (host: User, role = "member") => {
   const r = await h.req(
     "POST",
     LINK,
-    { scope_id: await topOf(host), role_id: role },
+    { scope_id: await topOf(host), role_key: role },
     { headers: h.bearer(await h.tokenOf(host)) },
   );
   expect(r.status, await r.clone().text()).toBe(201);
