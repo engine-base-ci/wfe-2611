@@ -41,7 +41,7 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "f4-dup-error", screen: "tickets", label: "複製できなかった", ticket: "K-446", leaf: "K-446" },
   { id: "f4-home-empty", screen: "tickets", label: "空の一覧のおすすめ 3 つ", ticket: "K-453", leaf: "K-453" },
   // 詳細
-  { id: "f4-more-menu", screen: "tickets", label: "詳細の「…」（使える物と押せない物）", ticket: "K-431", leaf: "K-431" },
+  { id: "f4-more-menu", screen: "tickets", label: "詳細の「…」（使える物と押せない物）", ticket: "K-458", leaf: "K-458" },
   { id: "f4-edit-section", screen: "tickets", label: "本文を書いている", ticket: "K-447", leaf: "K-447" },
   { id: "f4-edit-conflict", screen: "tickets", label: "本文を書いている：先に直されていた", ticket: "K-447", leaf: "K-447" },
   { id: "f4-add-section", screen: "tickets", label: "見出しを足す", ticket: "K-448", leaf: "K-448" },

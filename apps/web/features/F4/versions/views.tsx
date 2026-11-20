@@ -114,7 +114,7 @@ function DiffView({ blocks, mode }: { blocks: readonly DiffBlock[]; mode: DiffMo
   return (
     <div className="k-f4-ver-diff">
       {shown.map((b) => (
-        <section key={b.heading} aria-label={b.heading} className="k-f4-ver-block">
+        <section key={b.heading} aria-label={b.heading}>
           <h3 className="k-f4-ver-heading">{b.heading}</h3>
           {b.lines.map((l, i) => (
             <div key={i} className="k-f4-ver-line" data-kind={l.kind}>

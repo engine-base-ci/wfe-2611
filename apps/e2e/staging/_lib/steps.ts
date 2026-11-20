@@ -102,6 +102,20 @@ export interface TicketBody {
   todo: string;
 }
 const jst = (days: number): string => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+/** チェックリストの区画（行の欄・K-442）に項目を入れる。text は「- 」で始まる行（先頭の「- 」と「- [x] 」は外して 1 行 1 件）。
+ *  1 件目は最初から在る欄に、2 件目からは「＋ 項目を足す」で足して書く */
+async function fillRows(page: Page, name: string, text: string): Promise<void> {
+  const items = text
+    .split("\n")
+    .map((l) => l.replace(/^\s*-\s*(\[[ xX]\]\s*)?/, "").trim())
+    .filter((l) => l !== "");
+  const list = page.getByRole("list", { name, exact: true });
+  const field = page.locator(".k-field").filter({ has: list });
+  for (const [i, t] of items.entries()) {
+    if (i > 0) await field.getByRole("button", { name: "＋ 項目を足す", exact: true }).click();
+    await list.getByRole("textbox", { name: `${i + 1} 件目`, exact: true }).fill(t);
+  }
+}
 /** 左のメニューの「チケットを作る」から作る → 詳細へ。できたチケットの id を返す */
 export async function createTicket(page: Page, me: Person, title: string, body: TicketBody): Promise<string> {
   await page.goto("/tickets");
@@ -116,8 +130,8 @@ export async function createTicket(page: Page, me: Person, title: string, body: 
   await page.getByRole("option", { name: me.name, exact: true }).click();
   await page.getByRole("textbox", { name: "期限", exact: true }).fill(jst(3));
   await page.getByRole("textbox", { name: "目的", exact: true }).fill(body.purpose);
-  await page.getByRole("textbox", { name: "完了の条件", exact: true }).fill(body.done);
-  await page.getByRole("textbox", { name: "実施事項", exact: true }).fill(body.todo);
+  await fillRows(page, "完了の条件", body.done);
+  await fillRows(page, "実施事項", body.todo);
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect.poll(() => pathOf(page), "作ったら詳細へ移る").toMatch(/^\/tickets\/[0-9a-f-]{36}$/);
   await expect(h1(page, title)).toBeVisible();
