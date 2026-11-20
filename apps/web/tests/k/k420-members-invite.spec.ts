@@ -167,6 +167,7 @@ async function mockMembers(page: Page): Promise<MMock> {
       reply = mk.on.read();
     } else if (req.method() === "POST" && p.endsWith("/invitations/link")) {
       mk.links.push(req.postDataJSON() as Record<string, unknown>);
+      await mk.gate; // 二度押しを見る試験が hold() で答えを止める（K420-UI-030）
       reply = mk.on.link();
     } else if (req.method() === "POST" && p.endsWith("/invitations")) {
       const b = req.postDataJSON() as Record<string, unknown>;
@@ -752,7 +753,7 @@ test("K420-UI-022 キーボード：Tab で「＋ 招く」に届き Enter で�
 
 // ---------------------------------------------------------------- リンクの招待で参加する画面（F2 の /invite/:token・口は K-421）
 //   下見 getInvitation と参加 acceptInvitation だけを網の手前で差し替える（口の振る舞いと DB は K-421 の試験が本物の DB で持つ）。
-//   ログインしていない人（この試験は印を置かない）が、宛てのメールを持たない招待（下見の email が null）を開く形
+//   宛てのメールを持たない招待（下見の email が null）を開く形。ログインしていない形は印を置かず、ログイン中の形は下見の signed_in で作る
 const LINK_TOKEN = "k420-link-token-0000000000000000";
 const LINK_PATH = `/api/v1/auth/invitations/${LINK_TOKEN}`;
 const linkPreview = {
@@ -767,16 +768,19 @@ const linkPreview = {
   account_exists: false,
   signed_in: null,
 };
-const E_INV_013 =
-  (
-    JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
-      errors: { id: string; message: string }[];
-    }
-  ).errors.find((e) => e.id === "E-INV-013")?.message ?? "(E-INV-013 が errors.json に無い)";
+const CATALOG = (
+  JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
+    errors: { id: string; message: string }[];
+  }
+).errors;
+const msgOf = (id: string) => CATALOG.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
+const E_INV_013 = msgOf("E-INV-013");
 
 async function openLinkInvite(
   page: Page,
   accept: (body: Record<string, unknown>) => Reply,
+  preview: Record<string, unknown> = linkPreview,
+  state = "new",
 ): Promise<Record<string, unknown>[]> {
   const bodies: Record<string, unknown>[] = [];
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
@@ -784,25 +788,24 @@ async function openLinkInvite(
     (u) => u.pathname === LINK_PATH || u.pathname === `${LINK_PATH}/accept`,
     async (route: Route, req: Request) => {
       const p = new URL(req.url()).pathname;
-      const reply =
-        p === LINK_PATH
-          ? { status: 200, body: { data: linkPreview } }
-          : accept((req.postDataJSON() ?? {}) as Record<string, unknown>);
-      if (p !== LINK_PATH) bodies.push((req.postDataJSON() ?? {}) as Record<string, unknown>);
+      const body = (req.postDataJSON() ?? {}) as Record<string, unknown>;
+      if (p !== LINK_PATH) bodies.push(body);
+      const reply = p === LINK_PATH ? { status: 200, body: { data: preview } } : accept(body);
       await route.fulfill({ status: reply.status, contentType: "application/json", body: JSON.stringify(reply.body) });
     },
   );
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await page.goto(`/invite/${LINK_TOKEN}`))?.status()).toBe(200);
-  await expect(page.locator('[data-auth="invite"][data-state="new"]')).toBeVisible();
+  await expect(page.locator(`[data-auth="invite"][data-state="${state}"]`)).toBeVisible();
   return bodies;
 }
 const inviteForm = (page: Page) => page.locator('[data-auth="invite"]');
+const JOINED: Reply = { status: 201, body: { data: { token: null, next: null } } };
 
 test("K420-UI-023 リンクの招待で参加する（ログインしていない・下見の email が null）：「メール」の欄が書け、メール・名前・パスワードで「参加する」→ acceptInvitation の体に email（前後の空白を除く）が 1 回入り、ログインの画面へ移る", async ({
   page,
 }) => {
-  const bodies = await openLinkInvite(page, () => ({ status: 201, body: { data: { token: null, next: null } } }));
+  const bodies = await openLinkInvite(page, () => JOINED);
   const mail = inviteForm(page).getByLabel("メール");
   await expect(mail).not.toHaveAttribute("readonly", /.*/);
   await mail.fill(" kimura@engine-base.example ");
@@ -814,17 +817,12 @@ test("K420-UI-023 リンクの招待で参加する（ログインしていな�
   await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
 });
 
-test("K420-UI-024 リンクの招待でメールが空：「参加する」で口が 422 E-INV-013（欄 email）→ メールの欄の下に正本 E-INV-013 の文・名前の字は残り、画面は移らない", async ({
+test("K420-UI-024 リンクの招待でメールが空：体に email の鍵を入れずに送り（K-421 の 012 と同じ形）、口が 422 E-INV-013（detail.field email）→ メールの欄の下に正本 E-INV-013 の文・名前の字は残り、画面は移らない", async ({
   page,
 }) => {
-  await openLinkInvite(page, () => ({
+  const bodies = await openLinkInvite(page, () => ({
     status: 422,
-    body: {
-      error: "validation",
-      code: "E-INV-013",
-      message: E_INV_013,
-      details: [{ field: "email", message: E_INV_013 }],
-    },
+    body: { error: "validation", code: "E-INV-013", message: E_INV_013, detail: { field: "email" } }, // 本物の kanameError の形
   }));
   await inviteForm(page).getByLabel("名前").fill("木村 誠");
   await inviteForm(page).getByLabel("パスワード").fill(PW);
@@ -832,4 +830,106 @@ test("K420-UI-024 リンクの招待でメールが空：「参加する」で�
   await expect(inviteForm(page).locator(".k-field").filter({ hasText: "メール" }).getByText(E_INV_013)).toBeVisible();
   await expect(inviteForm(page).getByLabel("名前")).toHaveValue("木村 誠");
   expect(new URL(page.url()).pathname).toBe(`/invite/${LINK_TOKEN}`);
+  expect(bodies).toHaveLength(1);
+  expect(Object.keys(bodies[0]!).sort()).toEqual(["name", "password"]);
+});
+
+test("K420-UI-026 ログイン中の人がリンクの招待を開く（下見の email が null・signed_in の email_matches が true）：メールの欄はログイン中のメール（読むだけ・空にしない）で、「今のアカウントで参加する」で体なし（{}）を 1 回送る", async ({
+  page,
+}) => {
+  const bodies = await openLinkInvite(
+    page,
+    () => JOINED,
+    { ...linkPreview, signed_in: { email: "kimura@engine-base.example", email_matches: true, already_member: false } },
+    "signed",
+  );
+  await expect(inviteForm(page).getByLabel("メール")).toHaveValue("kimura@engine-base.example");
+  await inviteForm(page).getByRole("button", { name: "今のアカウントで参加する" }).click();
+  await expect.poll(() => bodies.length).toBe(1);
+  expect(bodies[0]).toEqual({});
+});
+
+test("K420-UI-027 リンクの招待で入れたメールにもうアカウントがある（口が 409 E-INV-006）：文は入れたメールで「kimura@engine-base.example には、もう Kaname のアカウントがあります。ログインしてから参加してください」・「ログインして参加する」が出る", async ({
+  page,
+}) => {
+  await openLinkInvite(page, () => ({
+    status: 409,
+    body: { error: "conflict", code: "E-INV-006", message: msgOf("E-INV-006") },
+  }));
+  await inviteForm(page).getByLabel("メール").fill("kimura@engine-base.example");
+  await inviteForm(page).getByLabel("名前").fill("木村 誠");
+  await inviteForm(page).getByLabel("パスワード").fill(PW);
+  await inviteForm(page).getByRole("button", { name: "参加する" }).click();
+  const acc = page.locator('[data-auth="invite"][data-state="account"]');
+  await expect(acc).toContainText(
+    "kimura@engine-base.example には、もう Kaname のアカウントがあります。ログインしてから参加してください",
+  );
+  await expect(acc.getByText("ログインして参加する")).toBeVisible();
+});
+
+// ---------------------------------------------------------------- 招待のリンクを作る段の失敗と揺れ（口は K-421 の createInvitationLink）
+const linkBtn = (page: Page) => page.locator(DLG).getByRole("button", { name: "招待のリンクを作る（7 日・1 回だけ）" });
+const LINK_OK: Reply = {
+  status: 201,
+  body: { data: { url: "https://kaname.example/invite/xxxxxxxx", expires_at: INVITED.expires_at } },
+};
+
+test("K420-UI-028 管理者として入るリンク：口が 403・STEP_UP_REQUIRED → 本人確認の小窓 → 本物のパスワードで取り直す → リンクの口を 1 回だけ送り直してリンクの欄が出る（口 2 回・2 回目も role_id admin）", async ({
+  page,
+}) => {
+  const mk = await mockMembers(page);
+  mk.on.link = () => (mk.links.length === 1 ? err(403, "STEP_UP_REQUIRED") : LINK_OK);
+  await openMembers(page, owner.token);
+  await openDialog(page);
+  await page.locator(DLG).getByLabel("役割").selectOption({ label: "管理者" });
+  await page.locator(".k-inv-more-sum").click();
+  await linkBtn(page).click();
+  await expect(page.getByText("管理者として招く前に、本人か確かめます")).toBeVisible();
+  await page.getByLabel("パスワード").fill(PW);
+  const stepUp = page.waitForResponse(
+    (r) => /\/api\/v1\/auth\/step-up/.test(r.url()) && r.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "確かめる" }).click();
+  expect((await stepUp).status()).toBeLessThan(300);
+  await expect(page.locator(DLG).getByLabel("招待のリンク")).toHaveValue("https://kaname.example/invite/xxxxxxxx");
+  expect(mk.links).toHaveLength(2);
+  expect(mk.links[1]!["role_id"]).toBe("admin");
+});
+
+test("K420-UI-029 リンクの口が断る：422 E-INV-011 → 小窓の上の赤い箱に正本の文・リンクの欄は出ない。503 E-PAGE-003 → 同じ所に正本の文。押し直すと通ってリンクの欄が出る（口 3 回）", async ({
+  page,
+}) => {
+  const mk = await mockMembers(page);
+  mk.on.link = () =>
+    mk.links.length === 1 ? err(422, "E-INV-011") : mk.links.length === 2 ? err(503, "E-PAGE-003") : LINK_OK;
+  await openMembers(page, owner.token);
+  await openDialog(page);
+  await page.locator(".k-inv-more-sum").click();
+  const box = page.locator(`${DLG} [role='alert']`);
+  await linkBtn(page).click();
+  await expect(box).toContainText(msgOf("E-INV-011"));
+  await expect(page.locator(DLG).getByLabel("招待のリンク")).toHaveCount(0);
+  await linkBtn(page).click();
+  await expect(box).toContainText(msgOf("E-PAGE-003"));
+  await expect(page.locator(DLG).getByLabel("招待のリンク")).toHaveCount(0);
+  await linkBtn(page).click();
+  await expect(page.locator(DLG).getByLabel("招待のリンク")).toHaveValue("https://kaname.example/invite/xxxxxxxx");
+  expect(mk.links).toHaveLength(3);
+});
+
+test("K420-UI-030 リンクの二度押し：答えを待つ間「招待のリンクを作る」は押せず、口は 1 回だけ（2 本できない）", async ({
+  page,
+}) => {
+  const mk = await mockMembers(page);
+  await openMembers(page, owner.token);
+  await openDialog(page);
+  await page.locator(".k-inv-more-sum").click();
+  const release = mk.hold();
+  await linkBtn(page).click();
+  await expect.poll(() => mk.links.length).toBe(1);
+  await expect(linkBtn(page)).toBeDisabled();
+  await linkBtn(page).click({ force: true });
+  release();
+  await expect(page.locator(DLG).getByLabel("招待のリンク")).toHaveValue("https://kaname.example/invite/xxxxxxxx");
+  expect(mk.links).toHaveLength(1);
 });
