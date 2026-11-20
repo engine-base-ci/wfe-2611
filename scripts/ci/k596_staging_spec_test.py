@@ -125,5 +125,34 @@ class DailyStagingShape(unittest.TestCase):
         self.assertEqual(out, "287082", "道具と同じ式が RFC の見本の値を出す")
 
 
+    def test_K596_FM_010_step_s1_failure_goes_red(self) -> None:
+        # 手順 S1（staging に作る）が途中で失敗しても、待ちに上限があり、赤で止まる（緑と言わない）
+        spec = code(SPEC)
+        for limit in ("firstView", "toApproval"):
+            self.assertRegex(spec, rf"timeout:\s*LIMIT\.{limit}\b", f"待ち（LIMIT.{limit}）が試験の timeout に渡る")
+        self.assertRegex(spec, r"firstView:\s*30_000", "PC の輪の最初の知らせは 30 秒まで")
+        self.assertRegex(spec, r"toApproval:\s*120_000", "承認待ちの帯は 120 秒まで")
+        self.assertRegex(code(STEPS), r"timeout:\s*90_000", "確認のメールが Resend の記録に出るのを待つのは 90 秒まで")
+        for name in titles():
+            self.assertRegex(body_of(name), r"expect\(await signUpAndEnter\([^)]*\)[^)]*\)\.toBe\(201\)",
+                             f"{name.split(' ')[0]}：登録の口が 201 を返すことを確かめる")
+        second = body_of(titles()[1])
+        self.assertRegex(second, r"handoff\.id !== null && handoff\.key !== null[^\n]*\.toBe\(true\)",
+                         "2 本目は 1 本目の id と印が無ければ先頭で赤")
+
+    def test_K596_FM_011_no_cleanup_of_staging_things(self) -> None:
+        # 手順 S1 の後片付けが失敗する形が無い：片付ける口が無いので片付けない。afterEach は PC の輪と窓を閉じるだけ
+        spec = code(SPEC)
+        hook = re.search(r"test\.afterEach\(async \(\) => \{(.*?)\n\}\);", spec, flags=re.S)
+        self.assertIsNotNone(hook, "afterEach が在る（PC の輪とブラウザの窓を閉じる）")
+        body = hook.group(1)
+        calls = sorted(re.findall(r"\b(\w+(?:\.\w+)*)\(", body))
+        self.assertEqual(calls, ["Promise.all", "c.close", "contexts.splice", "map", "pc.close", "pcs.splice"],
+                         "afterEach が呼ぶのは輪と窓を閉じる分だけ")
+        for p in (SPEC, STEPS):
+            self.assertNotRegex(code(p).replace('"DELETE", TICKET_RE', ""), r"""["']DELETE["']|\.delete\(|\.remove\(|\.destroy\(""",
+                                f"{p.name}：staging の物を消す・外す呼び出しを持たない（消すの確かめは画面の「消す」ボタンだけ）")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
