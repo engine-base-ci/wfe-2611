@@ -67,7 +67,7 @@ export async function childOf(
 
 // ---------------------------------------------------------------- 画面の 1 歩
 /** 画面の「〇〇さん」の〇〇（姓と名の間の空白の前・空白が無ければ全部。K-411 の帯の字の出し方） */
-export const shortOf = (name: string): string => name.split(/[\s　]/)[0] ?? name;
+export const shortOf = (name: string): string => name.split(/[\s\u3000]/)[0] ?? name;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** 「〇〇さん」（姓でも名前全部でもよい） */
 export const san = (name: string): RegExp => new RegExp(`(${esc(name)}|${esc(shortOf(name))})さん`);

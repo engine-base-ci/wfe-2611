@@ -368,7 +368,7 @@ describe("K-419 メールで招く（createInvitations）", () => {
     const id = randomUUID().slice(0, 6);
     const plain = `nakamura${id}@engine-base.example`;
     const wide = [...plain].map((c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0)).join("");
-    const r = await invite(admin, base([`　NAKAMURA${id.toUpperCase()}@Engine-Base.Example `, wide, plain]));
+    const r = await invite(admin, base([`\u3000NAKAMURA${id.toUpperCase()}@Engine-Base.Example `, wide, plain]));
     expect(r.status).toBe(201);
     const out = ((await json(r)).data as { invitations: Record<string, unknown>[] }).invitations;
     expect(out.map((x) => x["email"])).toEqual([plain]);

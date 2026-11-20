@@ -6,6 +6,10 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { setupHandover, msg, type World } from "./handover.harness.js";
 
+/** 体から 1 つの欄を外した写し（元は変えない） */
+const without = (body: Record<string, unknown>, key: string): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(body).filter(([k]) => k !== key));
+
 const h = setupHandover("K401");
 
 const PREVIEW_KEYS = [
@@ -20,7 +24,18 @@ const PREVIEW_KEYS = [
   "rules",
   "waiting",
 ].sort();
-const CANDIDATE_KEYS = ["current", "email", "group", "id", "in_group", "manager", "name", "self", "state", "week"].sort();
+const CANDIDATE_KEYS = [
+  "current",
+  "email",
+  "group",
+  "id",
+  "in_group",
+  "manager",
+  "name",
+  "self",
+  "state",
+  "week",
+].sort();
 const RULE_KEYS = ["axis_id", "axis_name", "id", "mode", "target"].sort();
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 type Cand = Record<string, unknown> & { id: string };
@@ -216,7 +231,9 @@ describe("K-401 渡す前の下見（previewTicketHandover）", () => {
     expect(await due("2026-11-26T23:59:00+09:00")).toBe("2026-11-27T09:00:00.000Z"); // 木 23:59 → 金
     const t = await h.ticket(w);
     const before = await due(new Date().toISOString());
-    const got = new Date(String((await h.json(await h.preview(w.boss, t.id))).data!["default_reply_due"])).toISOString();
+    const got = new Date(
+      String((await h.json(await h.preview(w.boss, t.id))).data!["default_reply_due"]),
+    ).toISOString();
     const after = await due(new Date().toISOString());
     expect([before, after]).toContain(got);
   });
@@ -293,15 +310,25 @@ describe("K-401 渡す口の振り分けの前の確かめ（createTicketHandove
     await h.ready();
     const w = await h.world();
     const t = await h.ticket(w);
-    const { kind: _k, ...noKind } = h.passBody(w.sato);
+    const noKind = without(h.passBody(w.sato), "kind");
     await shape422(await h.create(w.boss, t.id, noKind), "kind");
     await shape422(await h.create(w.boss, t.id, h.passBody(w.sato, { kind: "hand" })), "kind");
     expect((await h.create(w.boss, t.id, h.passBody(w.sato, { from_member_id: w.sato.id }))).status).toBe(422);
     expect((await h.create(w.boss, t.id, h.passBody(w.sato, { state: "accepted" }))).status).toBe(422);
     await shape422(await h.create(w.boss, t.id, h.passBody(w.sato, { reply_due: "明日" })), "reply_due");
     await shape422(await h.create(w.boss, t.id, h.passBody(w.sato, { reply_due: "2026-11-23" })), "reply_due");
-    await refused(await h.create(w.boss, t.id, h.passBody(w.sato, { switch: { owner: true } })), 422, "E-HND-011", "switch");
-    await refused(await h.create(w.boss, t.id, h.passBody(w.sato, { switch: { children: "yes" } })), 422, "E-HND-011", "switch");
+    await refused(
+      await h.create(w.boss, t.id, h.passBody(w.sato, { switch: { owner: true } })),
+      422,
+      "E-HND-011",
+      "switch",
+    );
+    await refused(
+      await h.create(w.boss, t.id, h.passBody(w.sato, { switch: { children: "yes" } })),
+      422,
+      "E-HND-011",
+      "switch",
+    );
     await shape422(
       await h.create(w.sato, t.id, { kind: "offer", to_member_id: w.boss.id, reason: "手が空いたので" }),
       "to_member_id",
@@ -314,7 +341,7 @@ describe("K-401 渡す口の振り分けの前の確かめ（createTicketHandove
     await h.ready();
     const w = await h.world();
     const t = await h.ticket(w);
-    const { reason: _r, ...noReason } = h.passBody(w.sato);
+    const noReason = without(h.passBody(w.sato), "reason");
     for (const body of [
       noReason,
       h.passBody(w.sato, { reason: "" }),
@@ -347,7 +374,7 @@ describe("K-401 渡す口の振り分けの前の確かめ（createTicketHandove
     await h.ready();
     const w = await h.world();
     const t = await h.ticket(w);
-    const { to_member_id: _t, ...noTo } = h.passBody(w.sato);
+    const noTo = without(h.passBody(w.sato), "to_member_id");
     await refused(await h.create(w.boss, t.id, noTo), 422, "E-HND-013", "to_member_id");
     await refused(await h.create(w.boss, t.id, h.passBody(w.boss)), 422, "E-HND-010", "to_member_id");
     const s = await refused(await h.create(w.boss, t.id, h.passBody(w.stopped)), 422, "E-HND-006", "to_member_id");
@@ -400,8 +427,18 @@ describe("K-401 渡す口の振り分けの前の確かめ（createTicketHandove
     await h.f.admin.query("update handover_rules set mode = 'never' where tenant_id = $1 and target = 'children'", [
       w.co.tenantId,
     ]);
-    await refused(await h.create(w.boss, t.id, h.passBody(w.sato, { switch: { children: true } })), 422, "E-HND-011", "switch");
-    await refused(await h.create(w.boss, t.id, h.passBody(w.sato, { switch: { group: true } })), 422, "E-HND-011", "switch");
+    await refused(
+      await h.create(w.boss, t.id, h.passBody(w.sato, { switch: { children: true } })),
+      422,
+      "E-HND-011",
+      "switch",
+    );
+    await refused(
+      await h.create(w.boss, t.id, h.passBody(w.sato, { switch: { group: true } })),
+      422,
+      "E-HND-011",
+      "switch",
+    );
     await refused(
       await h.create(w.boss, t.id, h.passBody(w.jdMember, { switch: { axes: [randomUUID()] } })),
       422,
@@ -426,7 +463,11 @@ describe("K-401 答える口の振り分けの前の確かめ（answerTicketHand
     await h.ready();
     const w = await h.world();
     const theirs = await h.ticket({ ...w, co: w.other, boss: w.outsider } as World, { assignee: w.outsider });
-    const hid = await h.waiting({ ...w, co: w.other } as World, { ticketId: theirs.id, from: w.outsider, to: w.outsider });
+    const hid = await h.waiting({ ...w, co: w.other } as World, {
+      ticketId: theirs.id,
+      from: w.outsider,
+      to: w.outsider,
+    });
     expect((await h.answer(w.sato, randomUUID(), { decision: "accept" })).status).toBe(404);
     expect((await h.answer(w.sato, hid, { decision: "accept" })).status).toBe(404);
     expect((await h.handover(hid))!["state"]).toBe("waiting");
@@ -471,7 +512,10 @@ describe("K-401 答える口の振り分けの前の確かめ（answerTicketHand
     await shape422(await h.answer(w.sato, hid, { decision: "yes" }), "decision");
     for (const reason of [undefined, "", "　\n"])
       await refused(
-        await h.answer(w.sato, hid, { decision: "decline", ...(reason === undefined ? {} : { decline_reason: reason }) }),
+        await h.answer(w.sato, hid, {
+          decision: "decline",
+          ...(reason === undefined ? {} : { decline_reason: reason }),
+        }),
         422,
         "E-HND-007",
         "decline_reason",
@@ -530,7 +574,12 @@ describe("K-401 共通の判定の DB の関数", () => {
     expect(await ans(decided, w.sato)).toBe(false);
     const toStopped = await h.waiting(w, { ticketId: (await h.ticket(w)).id, to: w.stopped });
     expect(await ans(toStopped, w.stopped)).toBe(false);
-    const gid = await h.waiting(w, { ticketId: (await h.ticket(w)).id, kind: "distribute", from: w.boss, toScope: w.co.jd });
+    const gid = await h.waiting(w, {
+      ticketId: (await h.ticket(w)).id,
+      kind: "distribute",
+      from: w.boss,
+      toScope: w.co.jd,
+    });
     expect(await ans(gid, w.jdMgr)).toBe(true);
     expect(await ans(gid, w.jdMember)).toBe(false);
     const other = await h.f.person(w.co.tenantId, w.co.eg, { name: "営業の人（管理しない）", ticketAbility: "edit" });
@@ -547,7 +596,9 @@ describe("K-401 共通の判定の DB の関数", () => {
     const w = await h.world();
     const t = await h.ticket(w);
     const seen = async () =>
-      Number((await h.asMember<{ n: string }>(w.jdMgr, "select count(*) as n from tickets where id = $1", [t.id]))[0]!.n);
+      Number(
+        (await h.asMember<{ n: string }>(w.jdMgr, "select count(*) as n from tickets where id = $1", [t.id]))[0]!.n,
+      );
     expect(await seen()).toBe(0);
     const gid = await h.waiting(w, { ticketId: t.id, kind: "distribute", from: w.mgr, toScope: w.co.jd });
     expect(await seen()).toBe(1);
@@ -583,7 +634,10 @@ describe("K-401 共通の判定の DB の関数", () => {
     await h.asMember(w.boss, "select app.handover_rules_list() as v");
     await h.asMember(w.boss, "select app.handover_answerer($1, $2) as v", [hid, w.sato.id]);
     await h.asMember(w.boss, "select app.handover_preview($1) as v", [t.id]);
-    await h.asMember(w.boss, "select app.handover_gate($1, $2::jsonb) as v", [t.id, JSON.stringify(h.passBody(w.sato))]);
+    await h.asMember(w.boss, "select app.handover_gate($1, $2::jsonb) as v", [
+      t.id,
+      JSON.stringify(h.passBody(w.sato)),
+    ]);
     await h.asMember(w.sato, "select app.handover_answer_gate($1) as v", [hid]);
     await h.asMember(w.boss, "select app.handover_mail_mark($1::uuid[], $2::uuid[])", [[], []]);
     for (const [sql, params] of [
@@ -592,7 +646,9 @@ describe("K-401 共通の判定の DB の関数", () => {
       ["select app.handover_switch_normalize($1, $2, '{}'::jsonb)", [t.id, w.sato.id]],
     ] as const)
       await expect(h.asMember(w.boss, sql, [...params])).rejects.toThrow(/permission denied/);
-    await expect(h.asMember(w.boss, "select app.handover_apply_switch($1, $2, $3)", [hid, w.boss.id, w.sato.id])).rejects.toThrow(/permission denied/);
+    await expect(
+      h.asMember(w.boss, "select app.handover_apply_switch($1, $2, $3)", [hid, w.boss.id, w.sato.id]),
+    ).rejects.toThrow(/permission denied/);
   });
 
   it("K401-DB-030 送った印：渡しの知らせの行だけ sent_at／failed_at を入れる。ほかの会社・ほかの種類・印のある行は変えない", async () => {
@@ -611,13 +667,17 @@ describe("K-401 共通の判定の DB の関数", () => {
     const otherKind = await add(w.co.tenantId, w.sato.id, "ticket.assigned");
     const otherCo = await add(w.other.tenantId, w.outsider.id, "handover.requested");
     const marked = await add(w.co.tenantId, w.sato.id, "handover.requested", true);
-    const before = (await h.one<{ sent_at: Date }>("select sent_at from notifications where id = $1", [marked])).sent_at;
+    const before = (await h.one<{ sent_at: Date }>("select sent_at from notifications where id = $1", [marked]))
+      .sent_at;
     await h.asMember(w.boss, "select app.handover_mail_mark($1::uuid[], $2::uuid[])", [
       [ok, otherKind, otherCo, marked],
       [bad],
     ]);
     const row = (id: string) =>
-      h.one<{ sent_at: Date | null; failed_at: Date | null }>("select sent_at, failed_at from notifications where id = $1", [id]);
+      h.one<{ sent_at: Date | null; failed_at: Date | null }>(
+        "select sent_at, failed_at from notifications where id = $1",
+        [id],
+      );
     expect((await row(ok)).sent_at).not.toBeNull();
     expect((await row(bad)).failed_at).not.toBeNull();
     expect((await row(bad)).sent_at).toBeNull();

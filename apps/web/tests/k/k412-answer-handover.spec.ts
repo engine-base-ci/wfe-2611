@@ -46,7 +46,6 @@ const firstSentence = (id: string) => {
 const BLOCKED = "AI の実行（承認）が終わってから渡してください";
 const TITLE = "問い合わせ（山田様）に一次返信する";
 const SUB = "高本さんから ・ 子チケット 2 件も一緒に ・ 理由：先方と面識があるので…";
-const ok = (data: unknown, status = 200) => ({ status, body: { data } });
 
 /** 2 つ目の渡された行と AI の成果物の行（モック f8-queue の JD-190・EG-128 と同じ字） */
 const ROW2 = handoverRow({

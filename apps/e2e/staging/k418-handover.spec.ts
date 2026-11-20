@@ -40,7 +40,7 @@ const MSG = {
   notFound: "見つかりませんでした。消されたか、見る権限が無いかもしれません", // E-PAGE-001
 } as const;
 const REASON = "先方と面識があるので、こちらから返したほうが早い";
-const short = (p: Person): string => p.name.split(/[\s　]/)[0] ?? p.name;
+const short = (p: Person): string => p.name.split(/[\s\u3000]/)[0] ?? p.name;
 /** 会社の分けを見るため、01 のチケットの id を 02 に渡す（同じ働き手の中だけ・書き出さない） */
 const shared: { ticketOf01: string | null } = { ticketOf01: null };
 
