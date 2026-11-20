@@ -1,7 +1,7 @@
 // K-409「人に配る」の口の試験（本物の DB・本物の行の守り・口の入口は createApp と契約の op・偽の画面のログイン）。
 //   行 ID（K409-API-…）は 11_tickets/K-409.md の表と 1 対 1。土台は distribute.harness.ts（この葉が carry で運ぶ・K-410 も使う）。
 //   配る：createTicketHandover の kind distribute・to_member_id（中身は apps/api/src/features/F8/handovers/create/distribute.ts）。
-//   合意ありで配った後に答える：answerTicketHandover（中身は answer/distribute.ts）。合意ありの設定の欄は F9・F10（D-147.115）なので、待っている行は DB に直に置く。
+//   合意ありで配った後に答える：answerTicketHandover（中身は answer/distribute.ts）。合意ありの設定の欄は F9・F10（D-148.16）なので、待っている行は DB に直に置く。
 //   配ったチケットが完了したら配った人に知らせる（D-125.99）：tickets の completed_at を書いたときの引き金（DB）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { randomUUID } from "node:crypto";
@@ -35,7 +35,7 @@ describe("K-409 人に配る", () => {
     expect(await h.audits(t.id, "handover.distributed")).toBe(1);
   });
 
-  it("K409-API-002 配られた人に受け箱の行 1 つとメール 1 通。メールの件名に番号、本文に理由とお願いの字が無い（D-147.118）", async () => {
+  it("K409-API-002 配られた人に受け箱の行 1 つとメール 1 通。メールの件名に番号、本文に理由とお願いの字が無い（D-148.19）", async () => {
     await h.ready();
     const t = await h.ticket({ assignee: P().boss, title: "セイコー様へ 11月分の請求書を送る" });
     const before = h.mails.length;
@@ -88,7 +88,7 @@ describe("K-409 人に配る", () => {
     await unchanged(t.id, P().boss.id, before);
   });
 
-  it("K409-API-006 マネージャーが自分が担当のチケットで配る：403・E-HND-002（担当者本人ができるのは「引き継いでもらう」だけ・D-147.102・K-401 の共通の確かめ）", async () => {
+  it("K409-API-006 マネージャーが自分が担当のチケットで配る：403・E-HND-002（担当者本人ができるのは「引き継いでもらう」だけ・D-148.3・K-401 の共通の確かめ）", async () => {
     await h.ready();
     const t = await h.ticket({ assignee: P().mgr });
     const before = h.mails.length;
@@ -114,7 +114,7 @@ describe("K-409 人に配る", () => {
     }
   });
 
-  it("K409-API-008 相手が閲覧のみ・依頼する側（取引先）：422・E-HND-130（D-147.117）", async () => {
+  it("K409-API-008 相手が閲覧のみ・依頼する側（取引先）：422・E-HND-130（D-148.18）", async () => {
     await h.ready();
     for (const to of [P().viewer.id, P().requester.id]) {
       const t = await h.ticket({ assignee: P().boss });
@@ -133,7 +133,7 @@ describe("K-409 人に配る", () => {
     expect((await h.json(r))["code"]).toBe("E-HND-131");
   });
 
-  it("K409-API-010 待っている渡しが在る（引き継いでもらう中）：409・文に「返事を待っています」・何も変わらない（D-147.119）", async () => {
+  it("K409-API-010 待っている渡しが在る（引き継いでもらう中）：409・文に「返事を待っています」・何も変わらない（D-148.20）", async () => {
     await h.ready();
     const t = await h.ticket({ assignee: P().boss });
     await h.waiting({ ticketId: t.id, kind: "pass", from: P().boss, toMember: P().jdMember });
@@ -145,7 +145,7 @@ describe("K-409 人に配る", () => {
     expect(h.mails.length).toBe(before);
   });
 
-  it("K409-API-011 AI の承認待ちのチケット：409・文は「AI の実行（承認）が終わってから渡してください」・何も変わらない（D-147.105）", async () => {
+  it("K409-API-011 AI の承認待ちのチケット：409・文は「AI の実行（承認）が終わってから渡してください」・何も変わらない（D-148.6）", async () => {
     await h.ready();
     const t = await h.ticket({ assignee: P().boss, stage: "awaiting_approval" });
     await h.f.admin.query(

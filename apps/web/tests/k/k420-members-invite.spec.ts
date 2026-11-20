@@ -335,7 +335,7 @@ test("K420-UI-007 足す：並びに出て欄は空になる・カンマで分�
   await expect(sendBtn(page)).toHaveText("招く");
 });
 
-test("K420-UI-008 足すで形の違う字：欄の下に「〇〇 はメールの形ではありません」・並びに入らない・欄の字は残る（D-147.131）", async ({ page }) => {
+test("K420-UI-008 足すで形の違う字：欄の下に「〇〇 はメールの形ではありません」・並びに入らない・欄の字は残る（D-148.32）", async ({ page }) => {
   await mockMembers(page);
   await openMembers(page, owner.token);
   await openDialog(page);
@@ -415,7 +415,7 @@ test("K420-UI-012 口が 422（形の違う宛て・もう入っている人）�
   await expect(page.locator(DLG).getByLabel("役割")).toHaveValue("viewer");
 });
 
-test("K420-UI-013 口が 503：小窓の上の赤い箱に正本の文・中身は残る・もう一度押すと送れる（D-147.130）", async ({ page }) => {
+test("K420-UI-013 口が 503：小窓の上の赤い箱に正本の文・中身は残る・もう一度押すと送れる（D-148.31）", async ({ page }) => {
   const mk = await mockMembers(page);
   let first = true;
   mk.on.invite = (b) => {

@@ -9,7 +9,7 @@
 //   withdrawTicketHandover POST /ticket_handovers/:id/withdraw ← {}（strict）→ 201 { data: { id, state: "withdrawn", decided_at } }
 //   remindTicketHandover   POST /ticket_handovers/:id/remind   ← {}（strict）→ 201 { data: { id, reminded_at }, meta: { mail: "sent" | "failed" } }
 //   断る：もう決まっていた 409 E-HND-005（K-401 の番号）・今日はもう催促した 409 E-HND-080・催促できない種類 409 E-HND-081・渡した人でない 403・見えない 404
-// 受け箱の行の種類：handover.withdrawn（取り消された・受け箱だけ・D-147.118）・handover.reminded（催促・受け箱＋メール）。
+// 受け箱の行の種類：handover.withdrawn（取り消された・受け箱だけ・D-148.19）・handover.reminded（催促・受け箱＋メール）。
 //   メールは K-401 の部品（notify.ts の sendHandoverMails・mail.ts の event reminded の件名・送れた／送れなかったの印は app.handover_mail_mark）
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -198,7 +198,7 @@ describe("K-406 取り消す（withdrawTicketHandover・本物の DB）", () => 
     expect(await audits(t.id, "handover.withdraw")).toBe(1);
   });
 
-  it("K406-API-002 取り消した後 × 渡された人：承認待ちに並ばない（数 0）。同じチケットに新しい渡しを待たせられる（待っている渡しは 1 つの決まりから外れる・D-147.119）", async () => {
+  it("K406-API-002 取り消した後 × 渡された人：承認待ちに並ばない（数 0）。同じチケットに新しい渡しを待たせられる（待っている渡しは 1 つの決まりから外れる・D-148.20）", async () => {
     await ready();
     const from = await human("高本 002");
     const to = await human("佐藤 002");
@@ -292,7 +292,7 @@ describe("K-406 取り消す（withdrawTicketHandover・本物の DB）", () => 
     expect(await audits(t.id, "handover.withdraw")).toBe(1);
   });
 
-  it("K406-API-008 渡し中に渡した人が完了にする・消す（D-147.104）：待っている渡しは自動で withdrawn・渡された人の受け箱に「取り消されました」（理由は完了／消した）。決まった渡しは変えない", async () => {
+  it("K406-API-008 渡し中に渡した人が完了にする・消す（D-148.5）：待っている渡しは自動で withdrawn・渡された人の受け箱に「取り消されました」（理由は完了／消した）。決まった渡しは変えない", async () => {
     await ready();
     const from = await human("高本 008");
     const to = await human("佐藤 008");
@@ -328,7 +328,7 @@ describe("K-406 取り消す（withdrawTicketHandover・本物の DB）", () => 
 });
 
 describe("K-406 催促する（remindTicketHandover・本物の DB）", () => {
-  it("K406-API-010 待っている渡し × 帯の「催促する」× 渡した人：201・催促した時刻・渡された人の受け箱に 1 行とメール 1 通（件名に番号、本文に題名・返事の期限・開くリンク。理由とお願いは書かない・D-147.118）・meta.mail sent・証跡 1", async () => {
+  it("K406-API-010 待っている渡し × 帯の「催促する」× 渡した人：201・催促した時刻・渡された人の受け箱に 1 行とメール 1 通（件名に番号、本文に題名・返事の期限・開くリンク。理由とお願いは書かない・D-148.19）・meta.mail sent・証跡 1", async () => {
     await ready();
     const from = await human("高本 010");
     const to = await human("佐藤 010");
@@ -355,7 +355,7 @@ describe("K-406 催促する（remindTicketHandover・本物の DB）", () => {
     expect(await audits(t.id, "handover.remind")).toBe(1);
   });
 
-  it("K406-API-011 同じ日（日本の日付）に 2 回目 × 催促する：409・E-HND-080（今日はもう催促しました）・受け箱もメールも増えない。前の催促が昨日なら 201（D-147.107 は 1 日 1 回）", async () => {
+  it("K406-API-011 同じ日（日本の日付）に 2 回目 × 催促する：409・E-HND-080（今日はもう催促しました）・受け箱もメールも増えない。前の催促が昨日なら 201（D-148.8 は 1 日 1 回）", async () => {
     await ready();
     const from = await human("高本 011");
     const to = await human("佐藤 011");
@@ -373,7 +373,7 @@ describe("K-406 催促する（remindTicketHandover・本物の DB）", () => {
     expect(await notes(to.id, "handover.reminded")).toHaveLength(2);
   });
 
-  it("K406-API-012 返事の期限の前と後（G-12）× 催促する：期限の 1 分前でも、1 秒過ぎた後でも 201（期限の前でも押せる・D-147.107）", async () => {
+  it("K406-API-012 返事の期限の前と後（G-12）× 催促する：期限の 1 分前でも、1 秒過ぎた後でも 201（期限の前でも押せる・D-148.8）", async () => {
     await ready();
     const from = await human("高本 012");
     const to = await human("佐藤 012");

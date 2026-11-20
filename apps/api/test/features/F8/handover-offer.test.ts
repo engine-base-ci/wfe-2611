@@ -201,7 +201,7 @@ describe("K-408 引き継ぎを申し出る（createTicketHandover の offer・�
     expect(await assigneeOf(t.id)).toBe(a.id);
   });
 
-  it("K408-API-003 同じチケットに 2 人が同時に申し出る（D-147.119 待っている渡しは 1 つ）：1 つが 201・もう 1 つは 409 E-HND-004。渡しの行は 1 つ・担当者の受け箱も 1 行", async () => {
+  it("K408-API-003 同じチケットに 2 人が同時に申し出る（D-148.20 待っている渡しは 1 つ）：1 つが 201・もう 1 つは 409 E-HND-004。渡しの行は 1 つ・担当者の受け箱も 1 行", async () => {
     await ready();
     const a = await human("高本 003");
     const b = await human("鈴木 003");
@@ -315,7 +315,7 @@ describe("K-408 申し出に答える（answerTicketHandover の offer・本物�
     expect(await audits(t.id, "handover.decline")).toBe(1);
   });
 
-  it("K408-API-009 AI が動いている・承認を待っているチケット × 「渡す」（D-147.105）：409 E-HND-003（AI の実行（承認）が終わってから渡してください）・申し出は待ったまま・担当者は替わらない。断るはできる", async () => {
+  it("K408-API-009 AI が動いている・承認を待っているチケット × 「渡す」（D-148.6）：409 E-HND-003（AI の実行（承認）が終わってから渡してください）・申し出は待ったまま・担当者は替わらない。断るはできる", async () => {
     await ready();
     const a = await human("高本 009");
     const b = await human("鈴木 009");

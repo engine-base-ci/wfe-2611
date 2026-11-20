@@ -100,7 +100,7 @@ export const REMIND_RE = /^\/api\/v1\/ticket_handovers\/[^/]+\/remind$/;
 export interface PassInput {
   reason: string;
   ask?: string;
-  /** 一緒に切り替えるもの（子チケット）の印を付けるか。既定は付ける（決まりは「毎回聞く」・D-147.110） */
+  /** 一緒に切り替えるもの（子チケット）の印を付けるか。既定は付ける（決まりは「毎回聞く」・D-148.11） */
   children?: boolean;
 }
 /** 詳細の担当者 ▾ → 相手を選ぶ小窓で相手 → 引き継いでもらう小窓 → 引き継いでもらう。口の答えの番号を返す（開いている詳細の上で） */

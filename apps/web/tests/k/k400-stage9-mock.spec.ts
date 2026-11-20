@@ -1,4 +1,4 @@
-// K-400「段 9 の部品とモック・探す欄の型・招くの部品を本線に入れ、K-380 の差し込み口の先に空の区画をつなぐ・決定ログ D-147.100〜137」の試験
+// K-400「段 9 の部品とモック・探す欄の型・招くの部品を本線に入れ、K-380 の差し込み口の先に空の区画をつなぐ・決定ログ D-148.1〜38」の試験
 //   （実 Chrome と、ファイル・検査の道具を読む試験・実装より先に積む）。
 //   的：開発用の置き場 /dev/mock/f8（索引）と /dev/mock/f8/<状態>・本番の詳細 /tickets/:id と承認待ち /approvals（口は網の手前で差し替え）。
 //   モックは本番と同じ部品（features/F8/handover/views.tsx・features/F10/invite/views.tsx・components/k）を決めた値で並べたもの
@@ -167,7 +167,7 @@ test("K400-MK-006 部品は値と動きを受ける任意の口を持つ（後�
   expect(src).not.toContain("onOpenChange={() => undefined}");
   expect(src).not.toContain("onConfirm={() => undefined}");
   const blocked = /mode === "blocked" \? \{[^}]*aria-disabled/.test(src);
-  expect(blocked, "blocked の ▾ に aria-disabled が残っている（D-147.123）").toBe(false);
+  expect(blocked, "blocked の ▾ に aria-disabled が残っている（D-148.24）").toBe(false);
 });
 
 test("K400-SL-005 渡し中の帯のボタン：SenderActions は「催促する」「取り消す」「別の人にする」を押せない形（aria-disabled）で出す（隠さない・D-145.9）", () => {
@@ -262,7 +262,7 @@ function decisionRows(): Map<string, string[]> {
   return out;
 }
 
-test("K400-DC-001 決定ログの §147 の表に D-147.100〜137 がちょうど 1 回ずつ（38 行）在り、どの行も「高本さん」・2026-11-20・答えの番号を持つ（番号は行ごとに決めた物）", () => {
+test("K400-DC-001 決定ログの §147 の表に D-148.1〜38 がちょうど 1 回ずつ（38 行）在り、どの行も「高本さん」・2026-11-20・答えの番号を持つ（番号は行ごとに決めた物）", () => {
   const rows = decisionRows();
   const want = Array.from({ length: 38 }, (_, i) => `D-147.${100 + i}`);
   const bad: string[] = [];
@@ -310,7 +310,7 @@ test("K400-DC-003 決定の検査（trace_gate：T3 文が在る・T6 reflect_in
   expect(out).not.toMatch(/\bT3\b[^\n]*D-147\.1\d\d|\bT8\b[^\n]*D-147\.1\d\d/);
 });
 
-test("K400-DC-004 この葉の頭の decisions: に D-147.100〜137 が全部在る（文の被覆 T8 の導出物）", () => {
+test("K400-DC-004 この葉の頭の decisions: に D-148.1〜38 が全部在る（文の被覆 T8 の導出物）", () => {
   const head = /^---\n([\s\S]*?)\n---/.exec(readFileSync(SELF, "utf8"))?.[1] ?? "";
   const dec = /^decisions:\s*\[(.*)\]$/m.exec(head)?.[1]?.split(",").map((s) => s.trim()) ?? [];
   const missing = Array.from({ length: 38 }, (_, i) => `D-147.${100 + i}`).filter((d) => !dec.includes(d));

@@ -31,7 +31,7 @@ row(R["K63-UI-001"], async (page) => {
         .allInnerTexts(); // 外枠の「今日」（左のメニュー・下タブ）に当てない
       expect(order).toEqual(["期限切れ", "今日", "期限なし"]);
     } else {
-      // 767 以下は 1 件 1 枚のカードを期限の順に（区切りの見出しは無い・D-147.125・K-412 が切る段で替えた 2026-11-20）
+      // 767 以下は 1 件 1 枚のカードを期限の順に（区切りの見出しは無い・D-148.26・K-412 が切る段で替えた 2026-11-20）
       const titles = await page.locator("#k-main .k-hnd-mcard .k-hnd-mcard-title").allInnerTexts();
       expect(titles).toEqual(["見積を出す", "11 月分の請求書を送る", "応募文を出す"]);
     }

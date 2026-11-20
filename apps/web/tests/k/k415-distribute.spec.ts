@@ -39,14 +39,14 @@ const ERRORS = (
 const msg = (id: string): string => ERRORS.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
 /** 口が断ったときの番号（K-401・K-409・K-410 の md の番号。errors.d が出たら、まとめ役が文と合わせる） */
 const E = {
-  waiting: "E-HND-004", // いま{名前}さんの返事を待っています…（D-147.119・K-401）
-  noPerm: "E-HND-130", // 配る権限が無い（K-409・D-147.102）
+  waiting: "E-HND-004", // いま{名前}さんの返事を待っています…（D-148.20・K-401）
+  noPerm: "E-HND-130", // 配る権限が無い（K-409・D-148.3）
   notInGroup: "E-HND-151", // 人を決める：選んだ人がそのグループの人でない（K-410）
   taken: "E-HND-153", // 引き取る：もう決まっていた（ほかの人が持った・取り消された・K-410）
   offline: "E-PAGE-008",
   reasonEmpty: "E-HND-007",
 } as const;
-/** 画面の字（モック f8-pick-manager・f8-distribute*・f8-distributed・f8-group*・決定 D-147.116・D-147.124・D-147.129・Q1 の勧め） */
+/** 画面の字（モック f8-pick-manager・f8-distribute*・f8-distributed・f8-group*・決定 D-148.17・D-148.25・D-148.30・Q1 の勧め） */
 const T = {
   pickTitle: "担当者を選ぶ",
   managerIntro:
@@ -159,7 +159,7 @@ function onDistribute(h: HMock, setAssignee: (id: string | null) => void, previe
     const group = Boolean(b["to_scope_id"]);
     const v = group ? toGroup() : toMember({ can: NO });
     h.list = group ? [v] : [];
-    setAssignee(group ? SATO : SUZUKI); // グループへ配ったら決まるまで配った人（D-147.116）
+    setAssignee(group ? SATO : SUZUKI); // グループへ配ったら決まるまで配った人（D-148.17）
     return ok(v, 201);
   };
   h.on.withdraw = () => {
@@ -472,7 +472,7 @@ test("K415-UI-013 操作の揺れ：答えを待つ間に「配る」を 2 回�
   expect(h.passes).toHaveLength(1);
 });
 
-test("K415-UI-014 下見の blocked が ai_running（AI が動いている）→ 相手を選ぶ小窓の上に橙の箱「AI の実行（承認）が終わってから渡してください」・人もグループも押せない（D-147.105・D-147.136）", async ({
+test("K415-UI-014 下見の blocked が ai_running（AI が動いている）→ 相手を選ぶ小窓の上に橙の箱「AI の実行（承認）が終わってから渡してください」・人もグループも押せない（D-148.6・D-148.37）", async ({
   page,
 }) => {
   const { h, setAssignee } = await mockHandovers(page, AS_MANAGER);
@@ -485,7 +485,7 @@ test("K415-UI-014 下見の blocked が ai_running（AI が動いている）→
   await expect(d.getByRole("button", { name: new RegExp(`^${T.groupItem}`) })).toHaveAttribute("aria-disabled", "true");
 });
 
-test("K415-UI-015 利用者の状態：マネージャーでも自分が担当のチケット → 小窓の 1 行は「引き継いでもらう」の文で、グループの並びは出ない（配るにならない・D-147.102）", async ({
+test("K415-UI-015 利用者の状態：マネージャーでも自分が担当のチケット → 小窓の 1 行は「引き継いでもらう」の文で、グループの並びは出ない（配るにならない・D-148.3）", async ({
   page,
 }) => {
   const { h, setAssignee } = await mockHandovers(page, { me: SATO, role: "manager", assignee: SATO });
@@ -508,7 +508,7 @@ test("K415-UI-016 下見の kinds に distribute が無い（ほかのグルー�
 });
 
 // ---------------------------------------------------------------- 配られた人・グループの人
-test("K415-UI-017 配られた人（鈴木）の帯「佐藤さんから配られました」・11/20 10:12・理由・ボタンなし。開き直すと帯は出ない（1 回だけ・D-147.134）。f8-distributed と 3 幅で同じ", async ({
+test("K415-UI-017 配られた人（鈴木）の帯「佐藤さんから配られました」・11/20 10:12・理由・ボタンなし。開き直すと帯は出ない（1 回だけ・D-148.35）。f8-distributed と 3 幅で同じ", async ({
   page,
 }) => {
   await mockHandovers(page, { me: SUZUKI, role: "member", assignee: SUZUKI, list: [toMember()] });

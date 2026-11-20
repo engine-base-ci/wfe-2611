@@ -105,7 +105,7 @@ const totalOf = async (r: Response) => ((await json(r)).meta!["counts"] as { tot
 /** 試験ごとの新しい人（人を試験どうしで使い回さない） */
 const person = (name: string, scope = T.rootScope, tenant = T.tenantId, ability: "edit" | "view" = "edit") =>
   f.person(tenant, scope, { name, ticketAbility: ability });
-/** 日本の日付 day の 18:00（UTC の 09:00）。返事の期限の既定の形（D-147.103） */
+/** 日本の日付 day の 18:00（UTC の 09:00）。返事の期限の既定の形（D-148.4） */
 const at18 = (day: string) => `${day}T09:00:00.000Z`;
 
 /** T のいちばん上のグループの下に、新しいグループを 1 つ作る */
@@ -222,7 +222,7 @@ describe("K-405 承認待ちに渡しも並ぶ（listApprovalQueue・本物の D
     expect(await totalOf(r)).toBe(4);
   });
 
-  it("K405-API-003 申し出（D-147.111）× 担当者の承認待ち：種類は「渡された」のまま handover_kind offer・渡す／断る（give／decline）・返事の期限は null・期限の日付はチケットの期限・note は申し出の理由", async () => {
+  it("K405-API-003 申し出（D-148.12）× 担当者の承認待ち：種類は「渡された」のまま handover_kind offer・渡す／断る（give／decline）・返事の期限は null・期限の日付はチケットの期限・note は申し出の理由", async () => {
     const who = await person("担当者 003");
     const offerer = await person("申し出る人 003");
     const t = await ticket({ assignee: who, due: jstDate(6) });
@@ -241,7 +241,7 @@ describe("K-405 承認待ちに渡しも並ぶ（listApprovalQueue・本物の D
     });
   });
 
-  it("K405-API-004 配る（D-125.92・D-147.115）× 答える人の承認待ち：グループに配った行は claim／assign（そのグループのマネージャー）、合意ありで人に配った行は accept／decline", async () => {
+  it("K405-API-004 配る（D-125.92・D-148.16）× 答える人の承認待ち：グループに配った行は claim／assign（そのグループのマネージャー）、合意ありで人に配った行は accept／decline", async () => {
     const jd = await scopeOf("受託開発 004", "JE");
     const jdMgr = await person("受託開発のマネージャー 004", jd);
     await f.admin.query(
@@ -276,7 +276,7 @@ describe("K-405 承認待ちに渡しも並ぶ（listApprovalQueue・本物の D
     });
   });
 
-  it("K405-API-005 もう決まった・消した・上へ上げる × 承認待ちを開く：受けた・断られた・取り消された・消した渡し・消したチケットの渡し・上へ上げる（束 C は後・D-147.100）は並ばない。数も 0", async () => {
+  it("K405-API-005 もう決まった・消した・上へ上げる × 承認待ちを開く：受けた・断られた・取り消された・消した渡し・消したチケットの渡し・上へ上げる（束 C は後・D-148.1）は並ばない。数も 0", async () => {
     const who = await person("並ばない人 005");
     const from = await person("渡す人 005");
     for (const state of ["accepted", "declined", "withdrawn"] as const)
@@ -350,7 +350,7 @@ describe("K-405 承認待ちに渡しも並ぶ（listApprovalQueue・本物の D
     });
   });
 
-  it("K405-API-009 一緒に移す子（D-147.110）× 承認待ちの行と詳細：switch に子の印があれば、渡す人が担当の子・孫で終わっていない・消していない物の数。印が無ければ 0", async () => {
+  it("K405-API-009 一緒に移す子（D-148.11）× 承認待ちの行と詳細：switch に子の印があれば、渡す人が担当の子・孫で終わっていない・消していない物の数。印が無ければ 0", async () => {
     const who = await person("受ける人 009");
     const from = await person("渡す人 009");
     const other = await person("ほかの人 009");
@@ -464,7 +464,7 @@ describe("K-405 詳細で渡しの今と記録を読む（listTicketHandovers・
     expect((await listOk(a, decided.id))[0]!["overdue"]).toBe(false);
   });
 
-  it("K405-API-014 渡した人ができること（can）× 詳細を開く：催促は待っている人宛ての渡し（渡す・人に配る）で、今日（日本の日付）まだ催促していないときだけ（K-406 と同じ式・D-147.107）。別の人にするは、いちばん新しい渡しが待っている・断られたで、今も担当者のときだけ。申し出・グループ宛ては催促できない", async () => {
+  it("K405-API-014 渡した人ができること（can）× 詳細を開く：催促は待っている人宛ての渡し（渡す・人に配る）で、今日（日本の日付）まだ催促していないときだけ（K-406 と同じ式・D-148.8）。別の人にするは、いちばん新しい渡しが待っている・断られたで、今も担当者のときだけ。申し出・グループ宛ては催促できない", async () => {
     await ready();
     const from = await person("高本 014");
     const to = await person("佐藤 014");

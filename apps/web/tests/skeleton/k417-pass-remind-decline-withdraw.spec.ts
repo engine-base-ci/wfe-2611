@@ -45,7 +45,7 @@ test.afterEach(async () => {
   await Promise.all(mates.splice(0).map((m) => m.ctx.close()));
 });
 
-/** 文言（K-411〜K-413 の仕様の表・モック /dev/mock/f8・決定 D-147.107・D-147.108・D-147.118・D-147.120 から。実装から書かない） */
+/** 文言（K-411〜K-413 の仕様の表・モック /dev/mock/f8・決定 D-148.8・D-148.9・D-148.19・D-148.21 から。実装から書かない） */
 const MSG = {
   waiting: "の返事を待っています（渡し中）", // f8-waiting-sender
   overdue: "の返事がまだありません", // f8-overdue
@@ -88,7 +88,7 @@ async function passed(page: Page, r: Ready, to = r.mate.name): Promise<string> {
   return hs.at(-1)!.id;
 }
 
-test("K417-M2-01 返事が無い：返事の期限を 1 分過ぎた後に渡した人が詳細を開く → 帯「〇〇さんの返事がまだありません」・渡した人の受け箱の行とメールが 1 回だけ（開き直しても増えない・D-147.108）", async ({
+test("K417-M2-01 返事が無い：返事の期限を 1 分過ぎた後に渡した人が詳細を開く → 帯「〇〇さんの返事がまだありません」・渡した人の受け箱の行とメールが 1 回だけ（開き直しても増えない・D-148.9）", async ({
   page,
   browser,
 }) => {
@@ -113,7 +113,7 @@ test("K417-M2-01 返事が無い：返事の期限を 1 分過ぎた後に渡し
   expect(row!.state, "期限を過ぎても渡しは待ったまま").toBe("waiting");
 });
 
-test("K417-M2-02 催促：期限切れの帯の「催促する」→ 小さな知らせ「〇〇さんに催促しました（同じ渡しは 1 日 1 回まで）」・相手の受け箱の行とメールが 1 つずつ増える。同じ日にもう一度押すと口が断り、相手の知らせは増えない（D-147.107）", async ({
+test("K417-M2-02 催促：期限切れの帯の「催促する」→ 小さな知らせ「〇〇さんに催促しました（同じ渡しは 1 日 1 回まで）」・相手の受け箱の行とメールが 1 つずつ増える。同じ日にもう一度押すと口が断り、相手の知らせは増えない（D-148.8）", async ({
   page,
   browser,
 }) => {
@@ -178,7 +178,7 @@ test("K417-M2-04 別の人にする：断られた帯の「別の人にする」
   const res = answered(page, "POST", /^\/api\/v1\/tickets\/[^/]+\/handovers$/);
   await d.getByRole("button", { name: "引き継いでもらう", exact: true }).click();
   expect((await res).status()).toBe(201);
-  await expect(bandOf(page, new RegExp(MSG.declined)), "別の人に渡したら断られた帯は消える（D-147.133）").toHaveCount(
+  await expect(bandOf(page, new RegExp(MSG.declined)), "別の人に渡したら断られた帯は消える（D-148.34）").toHaveCount(
     0,
   );
   await openQueue(third.page);
@@ -193,7 +193,7 @@ test("K417-M2-04 別の人にする：断られた帯の「別の人にする」
   await expect(bandOf(page, new RegExp(`${san(third.name).source}${MSG.taken}`))).toBeVisible();
 });
 
-test("K417-M2-05 途中で取り消す：渡し中の帯の「取り消す」→ 確かめ「渡しを取り消しますか？」→ 取り消す → 相手の承認待ちから消え、相手の詳細は「この渡しは取り消されました」。開いたままの古い承認待ちで受けても口が断る。相手への知らせは受け箱の行だけ（メールは増えない・D-147.118）", async ({
+test("K417-M2-05 途中で取り消す：渡し中の帯の「取り消す」→ 確かめ「渡しを取り消しますか？」→ 取り消す → 相手の承認待ちから消え、相手の詳細は「この渡しは取り消されました」。開いたままの古い承認待ちで受けても口が断る。相手への知らせは受け箱の行だけ（メールは増えない・D-148.19）", async ({
   page,
   browser,
 }) => {

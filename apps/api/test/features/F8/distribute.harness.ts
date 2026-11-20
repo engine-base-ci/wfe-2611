@@ -38,9 +38,9 @@ const HOOKS_DIR = join(HERE, "..", "..", "..", "src", "hooks");
 const HOOK_FILES = ["handovers", "handover-claim"] as const;
 
 // ---- 決めた文（決定ログ D-147.1xx・errors.json）----
-/** 待っている渡しが在るときの断り（D-147.119）。〇〇は相手の名前 */
+/** 待っている渡しが在るときの断り（D-148.20）。〇〇は相手の名前 */
 export const WAITING_TEXT = "返事を待っています";
-/** AI が動いている・承認待ちのチケット（D-147.105） */
+/** AI が動いている・承認待ちのチケット（D-148.6） */
 export const AI_RUNNING_TEXT = "AI の実行（承認）が終わってから渡してください";
 /** 配る小窓の「配る」の知らせ（受け箱の行の種類） */
 export const EV = {

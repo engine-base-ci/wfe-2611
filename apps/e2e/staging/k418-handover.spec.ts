@@ -28,7 +28,7 @@ import {
 import { countTo, verifyLink } from "./_lib/resend";
 import { person, readAs, submitSignup, type Person } from "./_lib/steps";
 
-/** 文言（K-411・K-412・K-415・K-420 の仕様の表・モック /dev/mock/f8・決定 D-147.118・D-147.129 から。実装から書かない） */
+/** 文言（K-411・K-412・K-415・K-420 の仕様の表・モック /dev/mock/f8・決定 D-148.19・D-148.30 から。実装から書かない） */
 const MSG = {
   waiting: "の返事を待っています（渡し中）",
   asked: "から、引き継いでほしいと頼まれています",
@@ -36,7 +36,7 @@ const MSG = {
   taken: "が引き継ぎました",
   distributed: "から配られました",
   groupWaiting: /^グループ「.+」に配り中$/,
-  passMail: /引き継ぎの頼みが届きました/, // 代表に聞くこと 18 の勧め（D-147.118）
+  passMail: /引き継ぎの頼みが届きました/, // 代表に聞くこと 18 の勧め（D-148.19）
   notFound: "見つかりませんでした。消されたか、見る権限が無いかもしれません", // E-PAGE-001
 } as const;
 const REASON = "先方と面識があるので、こちらから返したほうが早い";
@@ -84,7 +84,7 @@ test("K418-STG-01 招く → 参加する → 引き継いでもらう → 受�
   await expect(bandOf(page, new RegExp(MSG.waiting))).toContainText(short(b));
   const mail = await nthMailTo(b.email, 2);
   expect(mail.subject, "渡しのメールが本当に届く").toMatch(MSG.passMail);
-  expect(mail.text, "メールに理由を書かない（D-147.118）").not.toContain(REASON);
+  expect(mail.text, "メールに理由を書かない（D-148.19）").not.toContain(REASON);
   expect(mail.lastEvent ?? "", "送れなかったにならない").not.toMatch(/bounced|failed/);
   await openTicket(pb, id, title);
   await expect(bandOf(pb, new RegExp(MSG.asked))).toContainText(REASON);
@@ -116,7 +116,7 @@ test("K418-STG-02 配る：管理者が、招いたメンバーのチケット�
   const id1 = await createTicketFor(page, t1, b.name, "展示会の来場者に礼状を送る");
   await openTicket(page, id1, t1);
   expect(await distributeOnScreen(page, c.name, "来週の展示会の準備を優先してもらうため"), "配る口が受ける").toBe(201);
-  await expect.poll(() => assigneeName(page, id1), "合意なしですぐ担当者が替わる（D-147.115）").toBe(c.name);
+  await expect.poll(() => assigneeName(page, id1), "合意なしですぐ担当者が替わる（D-148.16）").toBe(c.name);
   const mail = await nthMailTo(c.email, 2);
   expect(mail.subject.length, "配られたのメールが届く（件名は口の葉が決める）").toBeGreaterThan(0);
   expect(mail.lastEvent ?? "").not.toMatch(/bounced|failed/);

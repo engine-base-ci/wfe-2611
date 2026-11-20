@@ -105,7 +105,7 @@ describe("K-410 グループに配る", () => {
     expect(await h.handoversOf(t.id)).toHaveLength(0);
   });
 
-  it("K410-API-006 待っている渡しが在る（引き継いでもらう中）：409・文に「返事を待っています」・何も変わらない（D-147.119）", async () => {
+  it("K410-API-006 待っている渡しが在る（引き継いでもらう中）：409・文に「返事を待っています」・何も変わらない（D-148.20）", async () => {
     await h.ready();
     const t = await h.ticket({ assignee: P().boss });
     await h.waiting({ ticketId: t.id, kind: "pass", from: P().boss, toMember: P().suzuki });
@@ -115,7 +115,7 @@ describe("K-410 グループに配る", () => {
     expect(await h.handoversOf(t.id)).toHaveLength(1);
   });
 
-  it("K410-API-007 AI の承認待ちのチケット：409・文は「AI の実行（承認）が終わってから渡してください」（D-147.105）", async () => {
+  it("K410-API-007 AI の承認待ちのチケット：409・文は「AI の実行（承認）が終わってから渡してください」（D-148.6）", async () => {
     await h.ready();
     const t = await h.ticket({ assignee: P().boss, stage: "awaiting_approval" });
     await h.f.admin.query(

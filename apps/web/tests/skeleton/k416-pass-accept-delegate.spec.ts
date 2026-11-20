@@ -50,14 +50,14 @@ test.afterEach(async () => {
   await Promise.all(mates.splice(0).map((m) => m.ctx.close()));
 });
 
-/** 文言（K-411・K-412 の仕様の表・モック /dev/mock/f8・決定 D-147.105・D-147.118・D-147.120 から。実装から書かない） */
+/** 文言（K-411・K-412 の仕様の表・モック /dev/mock/f8・決定 D-148.6・D-148.19・D-148.21 から。実装から書かない） */
 const MSG = {
   waiting: "の返事を待っています（渡し中）", // 渡した人の帯（f8-waiting-sender）
   asked: "から、引き継いでほしいと頼まれています", // 渡された人の帯（f8-waiting-recipient）
   became: "担当者になりました", // 受けた人の帯（f8-accepted）
   taken: "が引き継ぎました", // 渡した人の帯（f8-taken-sender）
-  aiBusy: "AI の実行（承認）が終わってから渡してください", // D-147.105（受けるときも同じ文）
-  mail: /引き継ぎの頼みが届きました/, // 渡された人へのメールの件名（代表に聞くこと 18 の勧め・D-147.118）
+  aiBusy: "AI の実行（承認）が終わってから渡してください", // D-148.6（受けるときも同じ文）
+  mail: /引き継ぎの頼みが届きました/, // 渡された人へのメールの件名（代表に聞くこと 18 の勧め・D-148.19）
   empty: "いま決めるものはありません", // K-63 の承認待ちの画面・空
 } as const;
 const SECTIONS = {
@@ -113,7 +113,7 @@ test("K416-M1-01 正常：渡す人が画面で引き継いでもらう（子 1 
   expect(await assigneeOf(r.t)).toBe(r.me.memberId);
   // 渡された人：メール 1 通（理由とお願いは書かない）・受け箱の行・承認待ちの行・答える前の詳細
   const mail = await box.waitFor(r.mate.email, 1, MSG.mail);
-  expect(mail.text, "メールに理由とお願いは書かない（D-147.118）").not.toContain(REASON);
+  expect(mail.text, "メールに理由とお願いは書かない（D-148.19）").not.toContain(REASON);
   expect(mail.text).not.toContain(ASK);
   expect(await handoverNotesOf(r.mate.memberId, r.t), "渡された人の受け箱に 1 行").toHaveLength(1);
   await openTicket(r.mate.page, r.t, r.title);
@@ -137,8 +137,8 @@ test("K416-M1-01 正常：渡す人が画面で引き継いでもらう（子 1 
   await expect(bandOf(page, new RegExp(`${san(r.mate.name).source}${MSG.taken}`))).toBeVisible();
   await expect(panelAssignee(page)).toContainText(r.mate.name);
   await openTicket(page, r.t, r.title);
-  await expect(handoverBands(page), "「引き継ぎました」は 1 回だけ（D-147.134）").toHaveCount(0);
-  // 知らせ：渡した人には受け箱の行だけ（受けてもらえたはメールを出さない・D-147.118）
+  await expect(handoverBands(page), "「引き継ぎました」は 1 回だけ（D-148.35）").toHaveCount(0);
+  // 知らせ：渡した人には受け箱の行だけ（受けてもらえたはメールを出さない・D-148.19）
   expect(await handoverNotesOf(r.me.memberId, r.t)).toHaveLength(1);
   expect(box.mails(r.me.email, /引き継/), "渡した人にメールは出ない").toHaveLength(0);
 });
@@ -190,7 +190,7 @@ test("K416-M1-03 一緒に移す印を外して渡す → 受けても子は渡�
   expect(await assigneeOf(child), "印を外した子は移らない").toBe(r.me.memberId);
 });
 
-test("K416-M1-04 ほかの人が担当の子はそのまま：小窓は「子チケット 1 件も渡す（ほかの人の 1 件はそのまま）」と出し、受けると自分の子だけが移る（D-147.110）", async ({
+test("K416-M1-04 ほかの人が担当の子はそのまま：小窓は「子チケット 1 件も渡す（ほかの人の 1 件はそのまま）」と出し、受けると自分の子だけが移る（D-148.11）", async ({
   page,
   browser,
 }) => {
@@ -219,7 +219,7 @@ test("K416-M1-04 ほかの人が担当の子はそのまま：小窓は「子チ
   expect(await assigneeOf(theirs), "ほかの人が担当の子はそのまま").toBe(third.memberId);
 });
 
-test("K416-M1-05 渡し中に渡す人が AI に任せた → 渡された人が受けると「AI の実行（承認）が終わってから渡してください」・渡しは待ったまま・担当者は渡す人のまま（D-147.104・D-147.105）", async ({
+test("K416-M1-05 渡し中に渡す人が AI に任せた → 渡された人が受けると「AI の実行（承認）が終わってから渡してください」・渡しは待ったまま・担当者は渡す人のまま（D-148.5・D-148.6）", async ({
   page,
   browser,
 }) => {
@@ -229,7 +229,7 @@ test("K416-M1-05 渡し中に渡す人が AI に任せた → 渡された人が
   await openTicket(page, r.t, r.title);
   expect(await passOnScreen(page, r.mate.name, { reason: REASON })).toBe(201);
   await openTicket(page, r.t, r.title);
-  await delegateBtn(page).click(); // 渡し中も渡した人は全部できる（D-147.104）
+  await delegateBtn(page).click(); // 渡し中も渡した人は全部できる（D-148.5）
   await takeSoon(workOf(pc), "渡し中でも渡す人の AI が動く");
   await openQueue(r.mate.page);
   expect(await acceptInQueue(r.mate.page, r.title), "受けられない").toBe(409);

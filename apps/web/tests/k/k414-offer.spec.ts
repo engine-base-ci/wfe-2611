@@ -39,14 +39,14 @@ const ERRORS = (
 const msg = (id: string): string => ERRORS.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
 /** 口が断ったときの番号（K-401 の共通の番号。K-408 が申し出だけの番号を足したら、まとめ役がここを合わせる） */
 const E = {
-  noPerm: "E-HND-002", // このチケットでは、この操作はできません（申し出られない人・D-147.111・D-147.117）
-  aiRunning: "E-HND-003", // AI の実行（承認）が終わってから渡してください（D-147.105）
-  waiting: "E-HND-004", // いま{名前}さんの返事を待っています…（同時に 1 つだけ・D-147.119）
+  noPerm: "E-HND-002", // このチケットでは、この操作はできません（申し出られない人・D-148.12・D-148.18）
+  aiRunning: "E-HND-003", // AI の実行（承認）が終わってから渡してください（D-148.6）
+  waiting: "E-HND-004", // いま{名前}さんの返事を待っています…（同時に 1 つだけ・D-148.20）
   decided: "E-HND-005", // この渡しはもう決まっています
   reasonEmpty: "E-HND-007", // 理由を書いてください
   offline: "E-PAGE-008",
 } as const;
-/** 画面の字（モック f8-offer-* の字・決定 D-147.111・D-147.120・D-147.129・代表に聞くこと Q1 の勧め） */
+/** 画面の字（モック f8-offer-* の字・決定 D-148.12・D-148.21・D-148.30・代表に聞くこと Q1 の勧め） */
 const T = {
   entry: "引き継ぐ（申し出る）",
   dialog: "引き継ぎを申し出る",
@@ -241,7 +241,7 @@ test("K414-UI-004 見た目：f8-offer（理由を書いた小窓）と本番が
   });
 });
 
-test("K414-UI-005 入力：理由が空・空白だけ（全角を含む）で「申し出る」→ 欄の下に「理由を書いてください」（aria-invalid）・書く口は 0 回・小窓は開いたまま（D-147.131）", async ({
+test("K414-UI-005 入力：理由が空・空白だけ（全角を含む）で「申し出る」→ 欄の下に「理由を書いてください」（aria-invalid）・書く口は 0 回・小窓は開いたまま（D-148.32）", async ({
   page,
 }) => {
   const { h } = await mockHandovers(page, AS_OFFERER);
@@ -275,7 +275,7 @@ test("K414-UI-006 申し出る：口 POST /tickets/:id/handovers に { kind: off
   expect(h.listReads, "申し出た後に渡しの並びを読み直す").toBeGreaterThan(reads);
 });
 
-test("K414-UI-007 失敗：口が 409 E-HND-004（いま別の渡しの返事を待っている）→ 小窓の上の赤い箱に errors.json の文（名前は details から）・書いた理由は残る・小窓は開いたまま（D-147.119・D-147.130）", async ({
+test("K414-UI-007 失敗：口が 409 E-HND-004（いま別の渡しの返事を待っている）→ 小窓の上の赤い箱に errors.json の文（名前は details から）・書いた理由は残る・小窓は開いたまま（D-148.20・D-148.31）", async ({
   page,
 }) => {
   const { h } = await mockHandovers(page, AS_OFFERER);
@@ -341,7 +341,7 @@ test("K414-UI-010 操作の揺れ：答えを待つ間に「申し出る」を 2
   expect(h.passes).toHaveLength(1);
 });
 
-test("K414-UI-011 守り：閲覧のみ（山口・viewer）と取引先（guest）には、申し出のボタンも担当者の ▾ も出ず、下見の口も呼ばない（D-147.117）", async ({
+test("K414-UI-011 守り：閲覧のみ（山口・viewer）と取引先（guest）には、申し出のボタンも担当者の ▾ も出ず、下見の口も呼ばない（D-148.18）", async ({
   browser,
 }) => {
   for (const role of ["viewer", "guest"] as const) {
@@ -431,7 +431,7 @@ test("K414-UI-017 入力：断る理由が空・空白だけ → 欄の下に「
   expect(h.answers).toHaveLength(0);
 });
 
-test("K414-UI-018 失敗：「渡す」が 409 E-HND-003（AI が動いている・承認待ち）→ errors.json の文が知らせ（role=alert）に出て、行は残る（D-147.105）", async ({
+test("K414-UI-018 失敗：「渡す」が 409 E-HND-003（AI が動いている・承認待ち）→ errors.json の文が知らせ（role=alert）に出て、行は残る（D-148.6）", async ({
   page,
 }) => {
   const { h } = await mockHandovers(page, AS_ASSIGNEE);
@@ -478,7 +478,7 @@ test("K414-UI-020 詳細の申し出の帯（高本）：題「鈴木さんが�
   });
 });
 
-test("K414-UI-021 帯の「渡す」→ 口 PATCH { decision: accept } 1 回 → 帯が「鈴木さんが引き継ぎました」（11/20 10:12 ・ 担当者は鈴木さんです）に替わり、パネルの担当者が鈴木 一郎。開き直すと帯は出ない（1 回だけ・D-147.134）", async ({
+test("K414-UI-021 帯の「渡す」→ 口 PATCH { decision: accept } 1 回 → 帯が「鈴木さんが引き継ぎました」（11/20 10:12 ・ 担当者は鈴木さんです）に替わり、パネルの担当者が鈴木 一郎。開き直すと帯は出ない（1 回だけ・D-148.35）", async ({
   page,
 }) => {
   const { h, setAssignee } = await mockHandovers(page, AS_ASSIGNEE);

@@ -160,7 +160,7 @@ describe("K-407 返事の期限が過ぎたら、渡した人が開いたとき�
     expect(await notifiedAt(id)).not.toBeNull();
   });
 
-  it("K407-API-002 もう知らせた渡し × もう一度開く（1 回だけ・D-147.108）：受け箱もメールも増えない・知らせた時刻は最初のまま", async () => {
+  it("K407-API-002 もう知らせた渡し × もう一度開く（1 回だけ・D-148.9）：受け箱もメールも増えない・知らせた時刻は最初のまま", async () => {
     await ready();
     const from = await human("高本 002");
     const to = await human("佐藤 002");
