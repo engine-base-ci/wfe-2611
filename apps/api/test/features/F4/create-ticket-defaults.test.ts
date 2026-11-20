@@ -424,7 +424,7 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
     noFields(j3);
   });
 
-  it("K437-API-016 答えの体：404・409 にも code・正本の文（message）が付き、欄（field）・details・detail は付かない。404 の文は「見つかりませんでした」・409 の文は 3 つ（親子は 3 段まで・期限は今日か後・必須の区画は書かないと作れない）", async () => {
+  it("K437-API-016 答えの体：404・409 にも code・正本の文（message）が付き、欄（field）・details・detail は付かない。404 の文は「見つかりませんでした」・409 の文は 4 つ（親子は 3 段まで・期限は今日か後・開始日は期限より前・必須の区画は書かないと作れない）", async () => {
     const k = (
       await f.admin.query<{ id: string }>(
         "insert into ticket_kinds (tenant_id, name) values ($1, '消す種別 2') returning id",
@@ -451,6 +451,13 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
     expect(jDue["code"]).toBe("E-VAL-012");
     expect(jDue["message"]).toBe("期限は今日か、それより後の日にしてください");
     noFields(jDue);
+    // 欄どうしの比べ合い（開始が期限より後）も契約に書けないので 409・欄なし（PM の決め 2026-11-21・D-150.34・番号 E-VAL-028）
+    const rStart = await create(writer, body({ start_on: jst(10), due_on: jst(3) }));
+    const jStart = await json(rStart);
+    expect(rStart.status).toBe(409);
+    expect(jStart["code"]).toBe("E-VAL-028");
+    expect(jStart["message"]).toBe("開始日は期限より前の日にしてください");
+    noFields(jStart);
     const rSec = await create(writer, body({ sections: { purpose: "", done: "x", todo: "y" } }));
     const jSec = await json(rSec);
     expect(rSec.status).toBe(409);
@@ -459,10 +466,11 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
     noFields(jSec);
   });
 
-  it("K437-API-017 エラーの正本と契約：E-VAL-012・E-VAL-013・E-VAL-015 は conflict（409）・E-PAGE-001 は 404 で、口が返す状態と正本から引いた状態が同じ。契約の createTicket の 4xx に 404 の E-PAGE-001・E-WT-001 と 409 の E-VAL-012・E-VAL-013・E-VAL-015 があり、404 の E-VAL-014 は無い（選べない選び先は E-PAGE-001）。正本（errors.json）に E-VAL-014 が無い（口がもう出さない番号は外した）", async () => {
+  it("K437-API-017 エラーの正本と契約：E-VAL-012・E-VAL-013・E-VAL-015・E-VAL-028 は conflict（409）・E-PAGE-001 は 404 で、口が返す状態と正本から引いた状態が同じ。契約の createTicket の 4xx に 404 の E-PAGE-001・E-WT-001 と 409 の E-VAL-012・E-VAL-013・E-VAL-015・E-VAL-028 があり、404 の E-VAL-014 は無い（選べない選び先は E-PAGE-001）。正本（errors.json）に E-VAL-014 が無い（口がもう出さない番号は外した）", async () => {
     expect(new KanameError("E-VAL-015").status).toBe(409);
     expect(new KanameError("E-VAL-012").status).toBe(409);
     expect(new KanameError("E-VAL-013").status).toBe(409);
+    expect(new KanameError("E-VAL-028").status).toBe(409);
     expect(new KanameError("E-PAGE-001").status).toBe(404);
     const eps = JSON.parse(
       readFileSync(fileURLToPath(new URL("../../../../../08_api/endpoints.json", import.meta.url)), "utf8"),
@@ -476,6 +484,7 @@ describe("K-437 作るとき種別の既定のテスト仕様を写す（口・�
     expect(pairs).toContain("409 E-VAL-015");
     expect(pairs).toContain("409 E-VAL-012");
     expect(pairs).toContain("409 E-VAL-013");
+    expect(pairs).toContain("409 E-VAL-028");
     expect(pairs).not.toContain("404 E-VAL-014");
     expect(pairs).not.toContain("422 E-VAL-014");
     const cat = JSON.parse(

@@ -346,9 +346,9 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     }
   });
 
-  it("K60-API-022 入力：開始が期限より後：422", async () => {
+  it("K60-API-022 入力：開始が期限より後：409（E-VAL-028・欄なし・欄どうしの比べ合いなので契約に書けない・PM の決め 2026-11-21・D-150.34）", async () => {
     const r = await create(writer, body({ start_on: jst(10), due_on: jst(3) }));
-    expect(fields(await json(r))).toContain("start_on");
+    expectConflict(r.status, await json(r), "E-VAL-028");
   });
 
   it("K60-API-023 入力：期限が今日より前：409（E-VAL-012・欄なし・今日で決まる物なので契約に書けない・PM の決め 2026-11-21 02:00・D-128.138）。今日は作れる。開始は過去も入れられる", async () => {

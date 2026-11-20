@@ -732,7 +732,7 @@ test("K431-UI-011 URL から入る作る面（seed）：/tickets?new=1&title=…
   await d.p.close();
 });
 
-test("K431-UI-012 口の断り：欄ごとの理由を口の答えの欄から出すのは 422 の形の誤り（欄つき）だけ（番号が何でも E-VAL-016 でも答えの欄 sections.purpose の理由を口の文で出す）。選べない選び先の 404 E-PAGE-001・選べない業務の型の 404 E-WT-001・親が深すぎる 409 E-VAL-015 は欄なし（field・details なし）なので、答えの code の文を 1 つ赤い箱（data-state=error・data-code）に出す。今日で決まる期限（409 E-VAL-012）と DB の種別の形で決まる必須の区画（409 E-VAL-013）も欄なしだが、画面が code で欄を決めて期限の欄・必須の区画の欄の下に正本の文を出す（赤い箱は出ない）。どれも書いた題名は残る", async ({
+test("K431-UI-012 口の断り：欄ごとの理由を口の答えの欄から出すのは 422 の形の誤り（欄つき）だけ（番号が何でも E-VAL-016 でも答えの欄 sections.purpose の理由を口の文で出す）。選べない選び先の 404 E-PAGE-001・選べない業務の型の 404 E-WT-001・親が深すぎる 409 E-VAL-015 は欄なし（field・details なし）なので、答えの code の文を 1 つ赤い箱（data-state=error・data-code）に出す。今日で決まる期限（409 E-VAL-012）・開始が期限より後（409 E-VAL-028）・DB の種別の形で決まる必須の区画（409 E-VAL-013）も欄なしだが、画面が code で欄を決めて期限の欄・必須の区画の欄の下に正本の文を出す（赤い箱は出ない）。どれも書いた題名は残る", async ({
   page,
 }) => {
   await mockCreate(page);
@@ -783,7 +783,7 @@ test("K431-UI-012 口の断り：欄ごとの理由を口の答えの欄から�
   await expect(deep, "409 E-VAL-015（欄なし）").toBeVisible();
   await expect(deep).toContainText("3 段まで");
   await expect(title).toHaveValue("断られても残る題名");
-  // 409・欄なしでも、欄は画面が code で決める（PM の決め 2026-11-21 02:00）：E-VAL-012 → 期限の欄の下／E-VAL-013 → 必須の区画の欄の下
+  // 409・欄なしでも、欄は画面が code で決める（PM の決め 2026-11-21 02:00・D-150.34）：E-VAL-012・E-VAL-028 → 期限の欄の下／E-VAL-013 → 必須の区画の欄の下
   const DUE_MSG = "期限は今日か、それより後の日にしてください";
   const SEC_MSG = "この区画は書かないと作れません";
   reply = { status: 409, body: { error: "conflict", code: "E-VAL-012", message: DUE_MSG } };
@@ -792,6 +792,16 @@ test("K431-UI-012 口の断り：欄ごとの理由を口の答えの欄から�
   await expect(page.locator('[data-state="error"]'), "赤い箱は出ない").toHaveCount(0);
   await expect(deep).toHaveCount(0);
   await expect(title).toHaveValue("断られても残る題名");
+  const START_MSG = "開始日は期限より前の日にしてください";
+  reply = { status: 409, body: { error: "conflict", code: "E-VAL-028", message: START_MSG } };
+  await send.click();
+  await expect(
+    page.getByText(START_MSG, { exact: true }).first(),
+    "409 E-VAL-028（欄なし）も期限の欄の下",
+  ).toBeVisible();
+  await expect(page.getByText(DUE_MSG, { exact: true }), "E-VAL-028 に E-VAL-012 の文は出ない").toHaveCount(0);
+  await expect(page.locator('[data-state="error"]'), "赤い箱は出ない").toHaveCount(0);
+  await expect(title).toHaveValue("断られても残る題名");
   reply = { status: 409, body: { error: "conflict", code: "E-VAL-013", message: SEC_MSG } };
   await send.click();
   await expect(
@@ -799,6 +809,7 @@ test("K431-UI-012 口の断り：欄ごとの理由を口の答えの欄から�
     "409 E-VAL-013（欄なし）は必須の区画の下",
   ).toBeVisible();
   await expect(page.getByText(DUE_MSG, { exact: true }), "E-VAL-013 に期限の理由は出ない").toHaveCount(0);
+  await expect(page.getByText(START_MSG, { exact: true }), "E-VAL-013 に開始の理由は出ない").toHaveCount(0);
   await expect(page.locator('[data-state="error"]'), "赤い箱は出ない").toHaveCount(0);
   await expect(title).toHaveValue("断られても残る題名");
 });

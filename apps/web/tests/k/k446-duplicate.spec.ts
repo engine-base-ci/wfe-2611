@@ -212,6 +212,33 @@ test("K446-UI-006 時間の流れ：元の期限が過去（11/01）だと、小
   expect(a.d.post.posts[0]!.body["due_on"]).toBe("2026-12-01");
 });
 
+test("K446-UI-027 失敗：小窓を開いたまま日が替わり、口が期限を断る（409・E-VAL-012・欄なし）と、画面が code で決めて正本の理由を期限の欄の下に出す（小窓の上の赤い箱は出ない・K-431・K-444 と同じ出し方）。欄は aria-invalid・書いた題名と外したチェックは残る。期限を選び直して押し直すと作れる", async ({
+  page,
+}) => {
+  const a = await detailWith(page);
+  let n = 0;
+  a.d.post.on.create = () => (++n === 1 ? errReply(409, "E-VAL-012") : a.d.post.ok());
+  await openDup(page);
+  await titleBox(page).fill("12 月分の請求書を送る");
+  await check(page, "参照するもの").uncheck();
+  await go(page).click();
+  await expect(dlg(page).getByText(msgOf("E-VAL-012"), { exact: true })).toBeVisible();
+  await expect(alertOf(page)).toHaveCount(0);
+  await expect(dueBtn(page)).toHaveAttribute("aria-invalid", "true");
+  await expect(titleBox(page)).toHaveValue("12 月分の請求書を送る");
+  await expect(check(page, "参照するもの")).not.toBeChecked();
+  expect(page.url()).toContain(`/tickets/${TICKET}`);
+  await dueBtn(page).click();
+  await dateDlg(page).getByRole("button", { name: "次の月", exact: true }).click();
+  await dateDlg(page).getByRole("button", { name: "12月1日（火）", exact: true }).click();
+  await dateDlg(page).getByRole("button", { name: "12/01 にする", exact: true }).click();
+  await expect(dlg(page).getByText(msgOf("E-VAL-012"), { exact: true })).toHaveCount(0);
+  await go(page).click();
+  await settledDetail(page);
+  expect(a.d.post.posts).toHaveLength(2);
+  expect(a.d.post.posts[1]!.body["due_on"]).toBe("2026-12-01");
+});
+
 test("K446-UI-007 失敗：元が消えた・見えない（404・E-DUP-001）と、「元のチケットが見つかりません」が小窓の上の赤い箱に出て、小窓は開いたまま・直した題名と外したチェックは残り、移らない", async ({
   page,
 }) => {
