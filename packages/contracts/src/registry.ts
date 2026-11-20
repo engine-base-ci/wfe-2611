@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:e24b85e7c869348c
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:9f9df27a0139fa5c
 export type EndpointKind = "list" | "get" | "create" | "update" | "delete";
 export interface EndpointDef {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -2129,9 +2129,9 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "operationId": "updateMyDevice",
     "table": "sessions",
     "kind": "update",
-    "input": "SessionsInput",
+    "input": "DeviceBrowserInput",
     "success": 200,
-    "output": "Sessions",
+    "output": "DeviceBrowser",
     "outputList": false,
     "generic": false,
     "auth": "member",
@@ -2173,10 +2173,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "adminOnly": false,
       "cap": null,
       "stepUp": null,
-      "row": {
-        "table": "sessions",
-        "sql": "member_id = app.user_id()"
-      }
+      "row": null
     },
     "termsOpen": false,
     "mfaOpen": false,
@@ -2231,10 +2228,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "adminOnly": false,
       "cap": null,
       "stepUp": "always",
-      "row": {
-        "table": "sessions",
-        "sql": "member_id = app.user_id()"
-      }
+      "row": null
     },
     "termsOpen": false,
     "mfaOpen": false,
@@ -5235,9 +5229,9 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "operationId": "createCredential",
     "table": "credentials",
     "kind": "create",
-    "input": "CredentialsInput",
+    "input": "CredentialCreateInput",
     "success": 201,
-    "output": "Credentials",
+    "output": "Credential",
     "outputList": false,
     "generic": false,
     "auth": "member",
@@ -5255,6 +5249,9 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       403,
       409,
       422,
+      403,
+      502,
+      503,
       413,
       429,
       403,
@@ -5274,7 +5271,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "scope": "workspace",
       "adminOnly": false,
       "cap": null,
-      "stepUp": "always",
+      "stepUp": "login_or_step_up",
       "row": null
     },
     "termsOpen": false,
@@ -5287,9 +5284,9 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "operationId": "updateCredential",
     "table": "credentials",
     "kind": "update",
-    "input": "CredentialsInput",
+    "input": "CredentialUpdateInput",
     "success": 200,
-    "output": "Credentials",
+    "output": "Credential",
     "outputList": false,
     "generic": false,
     "auth": "member",
@@ -5309,6 +5306,10 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       403,
       404,
       422,
+      403,
+      409,
+      502,
+      503,
       413,
       429,
       403,
@@ -5328,10 +5329,10 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "scope": "workspace",
       "adminOnly": false,
       "cap": null,
-      "stepUp": "always",
+      "stepUp": "login_or_step_up",
       "row": {
         "table": "credentials",
-        "sql": "owner_member_id = app.user_id()"
+        "sql": "true"
       }
     },
     "termsOpen": false,
@@ -5346,7 +5347,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "kind": "delete",
     "input": null,
     "success": 200,
-    "output": "Credentials",
+    "output": "CredentialDeleted",
     "outputList": false,
     "generic": false,
     "auth": "member",
@@ -5366,6 +5367,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       403,
       404,
       422,
+      503,
       429,
       403,
       403,
@@ -5387,7 +5389,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "stepUp": null,
       "row": {
         "table": "credentials",
-        "sql": "owner_member_id = app.user_id()"
+        "sql": "true"
       }
     },
     "termsOpen": false,
@@ -19447,4 +19449,4 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   }
 ];
-export const OPENAPI_HASH = "e24b85e7c869348c";
+export const OPENAPI_HASH = "9f9df27a0139fa5c";
