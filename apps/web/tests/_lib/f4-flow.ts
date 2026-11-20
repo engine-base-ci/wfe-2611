@@ -201,9 +201,9 @@ export interface CreateOpts {
 }
 /** 開いている作る面に書いて「作る」を押す。作る口が 201 を答え、詳細へ移るまで待つ。できたチケットの id を返す */
 export async function fillAndCreate(page: Page, me: Newcomer, title: string, o: CreateOpts = {}): Promise<string> {
-  await expect(page.getByRole("region", { name: "チケットを作る" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "チケットを作る", exact: true })).toBeVisible();
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
-  await page.getByRole("combobox", { name: "担当者" }).click();
+  await page.getByRole("combobox", { name: "担当者", exact: true }).click();
   await page.getByRole("option", { name: me.name, exact: true }).click();
   await decideDue(page, o.due ?? "来週の月曜");
   if (o.extra) await o.extra(page);
@@ -228,9 +228,9 @@ export async function openCreateFromMenu(page: Page): Promise<void> {
   await page.goto("/tickets");
   await page
     .getByRole("navigation", { name: "メニュー", exact: true })
-    .getByRole("button", { name: "チケットを作る" })
+    .getByRole("button", { name: "チケットを作る", exact: true })
     .click();
-  await expect(page.getByRole("region", { name: "チケットを作る" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "チケットを作る", exact: true })).toBeVisible();
 }
 export async function createOnScreen(page: Page, me: Newcomer, title: string, o: CreateOpts = {}): Promise<string> {
   await openCreateFromMenu(page);
@@ -281,9 +281,10 @@ export const frameOf = (page: Page, label: string): Locator => page.getByRole("g
 export const finishBtn = (page: Page, label: string): Locator =>
   frameOf(page, label).getByRole("button", { name: "書き終える", exact: true });
 export const statusOf = (page: Page, label: string): Locator => frameOf(page, label).getByRole("status");
-export const BAND_TITLE = "ほかの人が先にこのチケットを直しました"; // K-447 の先に直されたときの帯（口の E-SEC-004 の文とは別の見出し）
+/** 先に直されたときの帯の題：409 の直後は口の文の名前つき「〇〇さんが先に直しました」、開き直した後（名前が分からない）は「ほかの人が先に直しました」（K-447・D-150.13）。どちらも「が先に直しました」で見る */
+export const BAND_RE = /が先に直しました/;
 export const conflictBand = (page: Page, label: string): Locator =>
-  readSection(page, label).getByRole("alert").filter({ hasText: BAND_TITLE });
+  readSection(page, label).getByRole("alert").filter({ hasText: BAND_RE });
 /** チェックリストの区画を書く形にして、項目を 1 つ足す（「＋ 項目を足す」→ 最後の欄に書く）。書き終えるまではしない。足した欄の番号（n 件目）を返す */
 export async function startAndAppend(page: Page, label: string, item: string, existing: number): Promise<number> {
   await startBtn(page, label).click();
@@ -409,7 +410,7 @@ export async function restoreWorkTypes(): Promise<void> {
   if (stash.length > 0) await admin("update skills set deleted_at = null where id = any($1::uuid[])", [stash.splice(0)]);
 }
 export const typeButton = (page: Page): Locator => page.getByRole("button", { name: "業務の型", exact: true });
-export const typeDialog = (page: Page): Locator => page.getByRole("dialog", { name: "業務の型を選ぶ" });
+export const typeDialog = (page: Page): Locator => page.getByRole("dialog", { name: "業務の型を選ぶ", exact: true });
 /** 業務の型の入口（作る面・詳細とも同じ名前）→ 小窓で候補 name →「この型にする」。小窓が閉じるまで待つ（口の答えは呼ぶ側が待つ） */
 export async function chooseType(page: Page, name: string): Promise<void> {
   await typeButton(page).click();
@@ -470,7 +471,7 @@ export async function changeDueOnDetail(page: Page, quick: string, reason: strin
   await d.getByRole("button", { name: /にする$/ }).click();
   return res;
 }
-export const linkCard = (page: Page): Locator => page.getByRole("region", { name: "子チケット・つながり" });
+export const linkCard = (page: Page): Locator => page.getByRole("region", { name: "子チケット・つながり", exact: true });
 export const linkDialog = (page: Page): Locator => page.getByRole("dialog", { name: "つながりを足す", exact: true });
 /** 詳細のカードを画面に入れる（見えたとき 1 回読む・K-452）。見出しが出るまで待つ */
 export async function showLinks(page: Page): Promise<void> {
@@ -489,7 +490,7 @@ export async function openLinkDialog(page: Page, kind: "関連" | "派生元", s
   await expect(d).toBeVisible();
   await d.getByRole("radio", { name: new RegExp(`^${kind}`) }).check();
   await d.getByLabel("チケットを探す", { exact: true }).fill(search);
-  await d.getByRole("list", { name: "候補" }).getByRole("button").filter({ hasText: numRe(number) }).click();
+  await d.getByRole("list", { name: "候補", exact: true }).getByRole("button").filter({ hasText: numRe(number) }).click();
   return d;
 }
 /** 小窓の「つなぐ」。口の答えを返す */

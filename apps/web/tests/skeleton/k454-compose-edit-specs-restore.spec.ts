@@ -46,6 +46,7 @@ import {
   specCaption,
   specsOf,
   startAndAppend,
+  startBtn,
   statusOf,
   tagOf,
   ticketRow,
@@ -80,6 +81,7 @@ const MSG = {
   autosaved: "自動で保存しました", // K-447 の保存の印（時刻は後ろに付く）
   conflictCode: "E-SEC-004", // 区画の版が合わない（K-432）
   conflictWords: "先に直しました", // その文の一部（先に直した人の名前は前に付く）
+  reopenedBand: "ほかの人が先に直しました", // 開き直した後の帯（名前が分からない・K447-UI-021）
   todoChanged: "実施事項が変わりました。読み直してから完了にしてください", // E-CONF-017（K-63）
   confirmed: "完了の条件を満たしたことを確かめました", // 完了の小窓の確かめ
 } as const;
@@ -101,6 +103,8 @@ interface Ready {
   t: string;
   title: string;
   child: string | null;
+  /** 子の題名（元の題名・探す字を含まない：元を選ぶ小窓の候補が 2 つに当たらない） */
+  childTitle: string;
 }
 /** 人を 1 人作り、元のチケットを口で 1 枚作る。opts で、子 1 件・済みの実施事項の行・テスト仕様 2 件を DB に直に足す */
 async function ready(
@@ -112,11 +116,12 @@ async function ready(
   const mark = tagOf(tag);
   const title = `見積を送る 中間5 ${mark}`;
   const t = await ticketOf(page, me, title, SECTIONS);
+  const childTitle = `内訳の下ごしらえ ${tagOf("child")}`;
   let child: string | null = null;
-  if (opts.child) child = await childOf(page, me, t, `見積の内訳を作る ${title}`, SECTIONS);
+  if (opts.child) child = await childOf(page, me, t, childTitle, SECTIONS);
   if (opts.checked) await markTodoChecked(t, "- [x] 見積を作る\n- 先方に送る");
   if (opts.specs) await seedSpecs(t, me.memberId, [...SEEDS]);
-  return { me, tag: mark, t, title, child };
+  return { me, tag: mark, t, title, child, childTitle };
 }
 const itemCount = (text: string): number => text.split("\n").filter((l) => l.trim() !== "").length;
 
@@ -165,7 +170,7 @@ test("K454-M1-01 複製（詳細から）：「複製」で子もテスト仕様
   expect(copied.map((s) => s.title)).toEqual(SEEDS.map((s) => s.title));
   expect(copied.every((s) => s.version === 1 && s.off_reason === null)).toBe(true);
   const kids = await childrenOf(dup.id);
-  expect(kids.map((k) => k.title), "子は元の子と同じ題名").toEqual([`見積の内訳を作る ${r.title}`]);
+  expect(kids.map((k) => k.title), "子は元の子と同じ題名").toEqual([r.childTitle]);
   expect(kids[0]!.id).not.toBe(r.child);
   // 元は変わらない：実施事項は済みの行のまま・版 1・子は元の親のまま・テスト仕様も 2 件のまま
   expect(await sectionNow(r.t, "todo")).toMatchObject({ version: 1, text: "- [x] 見積を作る\n- 先方に送る" });
@@ -262,21 +267,23 @@ test("K454-M1-04 型の選び：候補 0 件でも作れる → 候補が出た�
   expect((await ticketRow(id)).work_type_version).toBe(1);
 });
 
-test("K454-M1-05 同時に直す：2 つのタブで同じ区画を直す → 後から保存した方は 409 の帯・書いた中身は残る → 比べる（版と差分）→ 開き直すと書きかけが戻り、書き終えると新しい版になる（先の版は消えない）", async ({
+test("K454-M1-05 同時に直す：A は読む形のまま置き、B が先に書き終える → A が書き始めて書き終えると 409 の帯・書いた中身は残る → 比べる（版と差分）→ 開き直すと書きかけが戻り、帯は名前なしの文になる（先の版は消えない）", async ({
   page,
 }) => {
   const r = await ready(page, "m1-05");
   const base = SECTIONS.todo;
-  // タブ A：書き始めて 1 件足す（自動保存まで）。まだ書き終えない
+  // タブ A：詳細を開いて読む形のまま置く（書き始めない。2 つのタブは同じブラウザの写し（localStorage）を共有するので、A が先に書き始めると B も書く形で開いてしまう）
   await openTicket(page, r.t, r.title);
-  const n = await startAndAppend(page, "実施事項", "A の項目", itemCount(base));
-  await expect(statusOf(page, "実施事項")).toContainText(MSG.autosaved);
+  await expect(startBtn(page, "実施事項")).toBeVisible();
   // タブ B：同じ区画を先に書き終える（版 2）
   const tabB = await page.context().newPage();
   await openTicket(tabB, r.t, r.title);
   expect(await appendAndFinish(tabB, "実施事項", "B の項目", itemCount(base))).toBe(200);
   expect(await sectionNow(r.t, "todo")).toMatchObject({ version: 2, text: `${base}\n- B の項目` });
-  // タブ A：書き終える → 口は 409。帯が出て、書いた中身（A の項目）は欄に残る。DB は B のまま
+  await tabB.close();
+  // タブ A（読み直さない）：書き始めて 1 件足す（自動保存まで）→ 書き終える → 口は 409。帯が出て、書いた中身（A の項目）は欄に残る。DB は B のまま
+  const n = await startAndAppend(page, "実施事項", "A の項目", itemCount(base));
+  await expect(statusOf(page, "実施事項")).toContainText(MSG.autosaved);
   const res = answered(page, "PATCH", SECTION_RE);
   await finishBtn(page, "実施事項").click();
   const rejected = await res;
@@ -294,19 +301,13 @@ test("K454-M1-05 同時に直す：2 つのタブで同じ区画を直す → �
   await expect(verItem(d, "実施事項", 2)).toHaveAttribute("aria-current", "true");
   await page.keyboard.press("Escape");
   await expect(vdialog(page)).toHaveCount(0);
-  // 開き直す：書きかけ（この PC の写し）が戻り、先に直された帯も出る。書き終えると新しい版 3 ができる
+  // 開き直す：書きかけ（この PC の写し）が戻り、先に直された帯も出る（名前の分からない文）。口は書かれない（DB は B のまま・版 2）
   await page.reload();
   await expect(frameOf(page, "実施事項")).toBeVisible();
   await expect(frameOf(page, "実施事項").getByRole("textbox", { name: `${n} 件目`, exact: true })).toHaveValue("A の項目");
-  await expect(conflictBand(page, "実施事項")).toBeVisible();
-  const second = answered(page, "PATCH", SECTION_RE);
-  await finishBtn(page, "実施事項").click();
-  expect((await second).status(), "読み直した版で書き終えられる").toBe(200);
-  await expect(frameOf(page, "実施事項")).toHaveCount(0);
-  expect(await sectionNow(r.t, "todo")).toMatchObject({ version: 3, text: `${base}\n- A の項目`, versions: 3 });
-  expect(await sectionAt(r.t, "todo", 2), "B の版は消えない（追記だけ）").toBe(`${base}\n- B の項目`);
-  await expect(readSection(page, "実施事項")).toContainText("A の項目");
-  await tabB.close();
+  await expect(conflictBand(page, "実施事項")).toContainText(MSG.reopenedBand);
+  expect(await sectionNow(r.t, "todo")).toMatchObject({ version: 2, text: `${base}\n- B の項目`, versions: 2 });
+  expect(await sectionAt(r.t, "todo", 1), "先の版は消えない（追記だけ）").toBe(base);
 });
 
 test("K454-M1-06 F4 → F5：完了の小窓を開いた後に実施事項を書き直す → 古い小窓の「確かめて完了にする」は 409 で止まる → 開き直すと新しい項目が出て完了できる", async ({

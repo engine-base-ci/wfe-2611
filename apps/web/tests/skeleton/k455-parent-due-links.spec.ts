@@ -238,7 +238,7 @@ test("K455-M2-04 つながり：関連は両方の詳細に出て、片方で外
   let d = await openLinkDialog(page, "関連", tag, nb);
   const added = await submitLink(page, d);
   expect(added.status(), "つながりを足す口が受ける").toBe(201);
-  await expect(page.getByRole("region", { name: "知らせ" }).getByText(MSG.linked(nb), { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "知らせ", exact: true }).getByText(MSG.linked(nb), { exact: true })).toBeVisible();
   await expect(linkRow(page, numRe(nb))).toContainText("関連");
   expect(await linksOf(a)).toHaveLength(1);
   // 相手の詳細にも出る（関連は向きが無い）
@@ -341,7 +341,7 @@ test("K455-M2-06 守り：3 段目のチケットは親に選べない・別の�
   await linkCard(page).getByRole("button", { name: "つながりを足す", exact: true }).click();
   const ld = page.getByRole("dialog", { name: "つながりを足す", exact: true });
   await ld.getByLabel("チケットを探す", { exact: true }).fill(tag);
-  const list = ld.getByRole("list", { name: "候補" }).getByRole("button");
+  const list = ld.getByRole("list", { name: "候補", exact: true }).getByRole("button");
   await expect(list.filter({ hasText: pTitle })).toBeVisible();
   await expect(list.filter({ hasText: xTitle }), "別の会社のチケットは候補に出ない").toHaveCount(0);
   await ld.getByLabel("チケットを探す", { exact: true }).fill(xTitle);
