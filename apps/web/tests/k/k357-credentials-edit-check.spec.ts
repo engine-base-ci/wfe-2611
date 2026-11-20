@@ -58,7 +58,7 @@ interface Item {
   expires_on: string | null;
   use_count: number;
   last_used_at: string | null;
-  /** request_id は asking のときだけ（コードを返す口 answerCredentialLoginCheck に要る・K-351／K-355 に足してもらう欄） */
+  /** request_id（一覧で読む欄）は asking のときだけ（コードを返す口 answerCredentialLoginCheck の入力 request_ref の値になる・K-351／K-355 に足してもらう欄） */
   login_check: { state: CheckState | null; detail: string | null; at: string | null; request_id?: string | null };
   can_edit: boolean;
   created_at: string;
@@ -494,7 +494,7 @@ test("K357-UI-007 手順 S3 の失敗：503 → 口の文の赤の知らせ、�
   await expect(row(page, "SEIKO_PORTAL").locator(".k-set-pill")).toHaveText("確かめている");
 });
 
-test("K357-UI-008 コードを入れる（SMS）：小窓「HACCHU_NAVI_LOGIN のコードを入れる」・「SMS で届いた」→ 6 けたを入れて「PC に渡す」→ answer の口に { request_id, code } が 1 回 → 小窓が閉じ、読み直して札が「確かめている」", async ({
+test("K357-UI-008 コードを入れる（SMS）：小窓「HACCHU_NAVI_LOGIN のコードを入れる」・「SMS で届いた」→ 6 けたを入れて「PC に渡す」→ answer の口に { request_ref, code } が 1 回 → 小窓が閉じ、読み直して札が「確かめている」", async ({
   page,
 }) => {
   const m = await ready(page, LIST);
@@ -505,7 +505,7 @@ test("K357-UI-008 コードを入れる（SMS）：小窓「HACCHU_NAVI_LOGIN �
   await d.getByRole("button", { name: "PC に渡す" }).click();
   await expect(d).toHaveCount(0);
   await expect(row(page, "HACCHU_NAVI_LOGIN").locator(".k-set-pill")).toHaveText("確かめている");
-  expect(m.answers).toEqual([{ id: "c2", body: { request_id: "rq-c2", code: "123456" } }]);
+  expect(m.answers).toEqual([{ id: "c2", body: { request_ref: "rq-c2", code: "123456" } }]);
 });
 
 test("K357-UI-009 コードの表記ゆらぎと誤り：全角・空白入り（１２３ ４５６）は 123456 で送る。口の 422（E-VAL-009）は欄の下に口の文・小窓は閉じない・入れた字は残る", async ({
@@ -519,7 +519,7 @@ test("K357-UI-009 コードの表記ゆらぎと誤り：全角・空白入り�
   await d.getByRole("button", { name: "PC に渡す" }).click();
   await expect(d).toContainText(bad);
   await expect(d.getByLabel("コード")).toHaveValue("１２３ ４５６");
-  expect(m.answers[0]!.body).toEqual({ request_id: "rq-c2", code: "123456" });
+  expect(m.answers[0]!.body).toEqual({ request_ref: "rq-c2", code: "123456" });
 });
 
 test("K357-UI-010 手順 S4 の失敗：もう頼まれていない（404 E-CRED-014・待つのが終わった）→ 小窓を閉じ、口の文の知らせを出し、一覧を 1 回読み直す", async ({
@@ -537,7 +537,7 @@ test("K357-UI-010 手順 S4 の失敗：もう頼まれていない（404 E-CRED
   await expect.poll(() => m.reads).toBe(reads + 1);
 });
 
-test("K357-UI-011 スマホのアプリで承認（2 段階が push）：コードの欄は出さず、「PC に渡す」で { request_id, approved: true } を送る", async ({
+test("K357-UI-011 スマホのアプリで承認（2 段階が push）：コードの欄は出さず、「PC に渡す」で { request_ref, approved: true } を送る", async ({
   page,
 }) => {
   const m = await ready(page, [{ ...C2, two_factor: "push" }]);
@@ -547,7 +547,7 @@ test("K357-UI-011 スマホのアプリで承認（2 段階が push）：コー�
   await expect(d).toContainText("スマホのアプリで「承認」を押してから");
   await d.getByRole("button", { name: "PC に渡す" }).click();
   await expect(d).toHaveCount(0);
-  expect(m.answers).toEqual([{ id: "c2", body: { request_id: "rq-c2", approved: true } }]);
+  expect(m.answers).toEqual([{ id: "c2", body: { request_ref: "rq-c2", approved: true } }]);
 });
 
 test("K357-UI-012 「あとで」：何も送らず閉じる。コードを待っている（asking）間は 3 秒ごとに読み直す（待つのが終わったら札が替わる）", async ({
