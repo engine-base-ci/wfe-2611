@@ -33,8 +33,10 @@ import {
   openAdd,
   openLinks,
   overflowX,
+  reloadLinks,
   search,
   unlinkBtn,
+  variantLinks,
 } from "./links-mock";
 import { toastOf } from "./test-spec-mock";
 
@@ -160,7 +162,7 @@ test("K452-UI-008 入力：外す（正常）。確かめの「外す」→口�
   await expect(linkRow(page, "EG-110")).toHaveCount(0);
   await expect(heading3(page, "つながり 1")).toBeVisible();
   await expect(heading3(page, "子チケット 2")).toBeVisible();
-  await page.reload();
+  await reloadLinks(page);
   await expect(heading3(page, "つながり 1")).toBeVisible();
   await expect(linkRow(page, "EG-110")).toHaveCount(0);
 });
@@ -309,7 +311,7 @@ test("K452-UI-016 入力：関連でつなぐ（正常）。候補 EG-097 を選
   await expect(linkRow(page, "EG-097")).toContainText("関連");
   await expect(heading3(page, "子チケット 2")).toBeVisible();
   const reads = l.reads;
-  await page.reload();
+  await reloadLinks(page);
   await expect(linkRow(page, "EG-097")).toBeVisible();
   expect(l.reads).toBeGreaterThan(reads);
 });
@@ -331,12 +333,12 @@ test("K452-UI-017 入力：派生元でつなぐ。種類を「派生元」に�
     return items.slice(2).map((t) => /(EG-110|EG-097|JD-150)/.exec(t)?.[1]);
   };
   expect(await order()).toEqual(["EG-110", "EG-097", "JD-150"]);
-  await page.reload();
+  await reloadLinks(page);
   await expect(linkRow(page, "EG-097")).toBeVisible();
   expect(await order()).toEqual(["EG-110", "EG-097", "JD-150"]);
 });
 
-test("K452-UI-018 失敗：つなぐのに口が 409（E-LNK-001 同じチケットとはつなげられない・E-LNK-002 もうつながっている・E-LNK-003 派生元が輪になる）→ 小窓の上の role=alert に口の文。口が 404（相手が消えた・E-PAGE-001）→ 候補の下に口の文。口が 503 → alert に E-PAGE-003 の文。どれも選んだ候補と種類は残り小窓は開いたまま・「つなぐ」は押せる", async ({
+test("K452-UI-018 失敗：つなぐのに口が 409（E-LNK-001 同じチケットとはつなげられない・E-LNK-002 もうつながっている・E-LNK-003 派生元が輪になる）→ 小窓の上の role=alert に口の文。口が 404（相手が消えた・E-PAGE-001／入口が返す NOT_FOUND）→ どちらも候補の下に E-PAGE-001 の文（状態コード 404 で出し分ける）。口が 503 → alert に E-PAGE-003 の文。どれも選んだ候補と種類は残り小窓は開いたまま・「つなぐ」は押せる", async ({
   page,
 }) => {
   const { l } = await openLinks(page);
@@ -351,10 +353,13 @@ test("K452-UI-018 失敗：つなぐのに口が 409（E-LNK-001 同じチケッ
   l.on.add = () => gone();
   await d.getByRole("button", { name: "つなぐ", exact: true }).click();
   await expect(d.getByText(msg("E-PAGE-001"), { exact: true })).toBeVisible();
+  l.on.add = () => gone("NOT_FOUND");
+  await d.getByRole("button", { name: "つなぐ", exact: true }).click();
+  await expect(d.getByText(msg("E-PAGE-001"), { exact: true })).toBeVisible();
   l.on.add = () => failed();
   await d.getByRole("button", { name: "つなぐ", exact: true }).click();
   await expect(d.getByRole("alert")).toContainText(msg("E-PAGE-003"));
-  expect(l.adds.length).toBe(5);
+  expect(l.adds.length).toBe(6);
   await expect(candidate(d, "EG-097")).toHaveAttribute("aria-pressed", "true");
   await expect(d.getByRole("radio", { name: /^関連/ })).toBeChecked();
   await expect(d.getByRole("button", { name: "つなぐ", exact: true })).toBeEnabled();
@@ -448,7 +453,7 @@ test("K452-UI-022 入口：幅 375・768・1440 で、カードと、つなが�
   }
 });
 
-test("K452-UI-023 守り（速さ）：詳細を開いたときつながりの口は 1 回だけ（二重なし・getTicket と同じ段で同時に読み、子の一覧も同じ答えで来るので別の口を呼ばない）。小窓を開く・外す確かめを開くだけでは口は 0 回。探す口は打ち終わりごとに 1 回", async ({
+test("K452-UI-023 守り（速さ）：カードを画面に入れたとき、つながりの口は 1 回だけ（二重なし・見えたカードだけが読み、子の一覧も同じ答えで来るので別の口を呼ばない・K452-UI-026）。小窓を開く・外す確かめを開くだけでは口は 0 回。探す口は打ち終わりごとに 1 回", async ({
   page,
 }) => {
   const seen: string[] = [];
@@ -468,7 +473,7 @@ test("K452-UI-023 守り（速さ）：詳細を開いたときつながりの�
   expect(seen.length - before, "小窓を開いて閉じるだけで増えた口").toBe(0);
 });
 
-test("K452-UI-024 入力：モックとの突き合わせ（4 の状態 × 幅 375・768・1440）。f4-links・f4-links-empty・f4-link-remove・f4-link-add を本番で同じ形にして、カード・行・小窓・候補の役の値（大きさ・色・字・字の中身）がモックと同じ（px は ±2。位置は比べない）。f4-link-add は「保守」で探して EG-097 を選んだ形（候補は 3 つ：JD-150 はもうつながっている）", async ({
+test("K452-UI-024 入力：モックとの突き合わせ（5 の状態 × 幅 375・768・1440）。f4-links・f4-links-variants（派生元・派生先・見えない派生先・関連の 4 つ）・f4-links-empty・f4-link-remove・f4-link-add を本番で同じ形にして、カード・行・小窓・候補の役の値（大きさ・色・字・字の中身）がモックと同じ（px は ±2。位置は比べない）。f4-link-add は「保守」で探して EG-097 を選んだ形（候補は 3 つ：JD-150 はもうつながっている）", async ({
   browser,
 }) => {
   test.setTimeout(360_000);
@@ -478,6 +483,7 @@ test("K452-UI-024 入力：モックとの突き合わせ（4 の状態 × 幅 3
     drive: (page: Page, l: LinksMock) => Promise<void>;
   }[] = [
     { id: "f4-links", setup: {}, drive: async () => undefined },
+    { id: "f4-links-variants", setup: { links: variantLinks() }, drive: async () => undefined },
     { id: "f4-links-empty", setup: { links: [], children: [] }, drive: async () => undefined },
     {
       id: "f4-link-remove",
@@ -512,4 +518,30 @@ test("K452-UI-025 入口：子チケットの番号はリンクで、押すと�
   await card(page).getByRole("link", { name: "EG-120", exact: true }).click();
   await page.waitForURL((u) => u.pathname === `/tickets/${C1.id}`);
   expect(l.adds.length + l.removes.length).toBe(0);
+});
+
+test("K452-UI-026 守り（速さ）：詳細を開いても、つながりの口は呼ばない。カードが画面の外にあるあいだは枠と見出しだけ（「読み込み中」の字も、子・つながりの一覧も、空の文も、押せる物も出ない・D-144.8）。カードを画面に入れると口を 1 回読んで一覧が出る。画面の外へ出して戻しても読み直さない（口 6 の数え方で、開いたときの口につながりは入らない）", async ({
+  page,
+}) => {
+  const seen: string[] = [];
+  page.on("request", (r) => {
+    if (/\/api\//.test(r.url()) && r.method() !== "OPTIONS") seen.push(`${r.method()} ${new URL(r.url()).pathname}`);
+  });
+  const { l } = await openLinks(page, { long: true, stay: true });
+  await expect.poll(() => seen.some((x) => x === `GET /api/v1/tickets/${TICKET}`)).toBe(true);
+  const inView = await card(page).evaluate((e) => e.getBoundingClientRect().top < window.innerHeight);
+  expect(inView, "カードが最初の画面の外にある").toBe(false);
+  await expect(card(page).getByRole("heading", { level: 2, name: "子チケット・つながり", exact: true })).toBeVisible();
+  await expect(page.locator(".k-f4-links-idle")).toHaveCount(1);
+  await expect(card(page).getByRole("listitem")).toHaveCount(0);
+  await expect(card(page).getByRole("button")).toHaveCount(0);
+  expect(l.reads, "画面の外では読まない").toBe(0);
+  expect(seen.filter((x) => x.endsWith("/links")).length, "つながりの口").toBe(0);
+  await card(page).scrollIntoViewIfNeeded();
+  await expect.poll(() => l.reads).toBe(1);
+  await expect(heading3(page, "つながり 2")).toBeVisible();
+  await expect(page.locator(".k-f4-links-idle")).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await card(page).scrollIntoViewIfNeeded();
+  expect(l.reads, "見えるたびには読まない").toBe(1);
 });

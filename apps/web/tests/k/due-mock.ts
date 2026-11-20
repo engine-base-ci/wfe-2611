@@ -14,7 +14,6 @@ import {
   API_RE,
   TICKET,
   mockApi,
-  pending,
   ticketOf,
   withBand,
   type Band,
@@ -53,9 +52,6 @@ export const SERVER_ERROR: Reply = { status: 500, body: { error: "server_error",
 /** 下絵の見本と同じチケット（モックの TICKET） */
 export const NUMBER = "EG-119";
 export const TITLE = "問い合わせ（山田様）に一次返信する";
-/** 承認待ちの帯つき（承認する人 高本が分かる・「期限を延ばすと承認する人に知らせが出る」の注記を出す） */
-export const WITH_APPROVER: Band = { stage: "awaiting_approval", approval: pending() };
-
 export interface DetailDue {
   /** 期限を変える口（updateTicket）に届いた要求 */
   patches: { body: Record<string, unknown>; key: string | undefined }[];

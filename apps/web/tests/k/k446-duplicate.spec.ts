@@ -1,7 +1,7 @@
 // K-446「画面：複製（詳細の複製の小窓・作る面の「過去のチケットから複製」の元を選ぶ小窓）」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f4 の f4-dup-pick・f4-dup-dialog・f4-dup-error（下絵・2026-11-20）。
 //   口は網の手前で差し替える（作る面は前からの土台 create-mock.ts の mockCreate・詳細は前からの土台 mockApi ＋ tests/k/duplicate-mock.ts）。
-//   口の形は K-438（createTicket の duplicate_of・copy[]・E-DUP-001・002）の md と、PM に頼んだ口の足し（一覧の行の scope・getTicket の child_count）に合わせた。
+//   口の形は K-438（createTicket の duplicate_of・copy[]・E-DUP-001・002）の md と、K-560 が足す口（一覧の行の scope・getTicket の child_count）に合わせた。
 //   形が変わったら duplicate-mock.ts だけを直す。時計は 2026-11-23（月）10:00（日本時間）に止める。
 //   作る面の「過去のチケットから複製」は、元を選んだら詳細と同じ「複製する」小窓（写す物を選ぶ）を開き、「複製して開く」で作った詳細へ移る（作った後の着地は K-60 と同じ）。
 //   複製の小窓は詳細の「複製」ボタンからも・外（K-458 の「…」のメニュー）からも開ける（開く・閉じるを props で受ける）。この試験はボタンと作る面の入口を見る。
@@ -432,7 +432,7 @@ test("K446-UI-018 失敗：選んだ元の詳細が読めない（404・E-PAGE-0
   await pickItem(page, /EG-128/).click();
   s.detailStatus = 404;
   await fromHere(page).click();
-  await expect(pickDlg(page).getByRole("alert")).toHaveText(msgOf("E-PAGE-001"));
+  await expect(pickDlg(page).getByRole("alert")).toHaveText(firstOf("E-PAGE-001"));
   await expect(pickItem(page, /EG-128/)).toHaveAttribute("aria-checked", "true");
   await expect(dlg(page)).toHaveCount(0);
   s.detailStatus = 500;

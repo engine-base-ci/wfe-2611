@@ -21,7 +21,7 @@ import {
   type Reply,
 } from "../features/F5/approve-complete.harness";
 import { matchMock, type MatchOptions } from "./stage2-match";
-import { conflict, failed, matchTicket, msg } from "./test-spec-mock";
+import { conflict, failed, longDoc, matchTicket, msg } from "./test-spec-mock";
 
 export { conflict, failed, msg, TICKET };
 export const WIDTHS = [375, 768, 1440] as const;
@@ -62,9 +62,11 @@ export const REL = t(4, "JD-150", "京蟻 保守運用（年間）", DOING);
 export const EG97 = t(5, "EG-097", "セイコー様 保守契約の見積", DONE);
 export const KR31 = t(6, "KR-031", "入金の照合（11月分）", TODO);
 export const OTHER = t(7, "EG-140", "この件から生まれた確認", TODO);
+/** モック f4-links-variants の派生先（このチケットから生まれた物） */
+export const EG130 = t(9, "EG-130", "回答の控えを台帳に残す", TODO);
 /** いま開いている詳細のチケット自身（土台 mockApi の getTicket と同じ id・番号・題名）。足す小窓の候補に出てはいけない */
 export const SELF: TicketApi = { id: TICKET, number: "EG-133", title: "11 月分の請求書を送る", stage: DOING };
-export const CATALOG: TicketApi[] = [C1, C2, SRC, REL, EG97, KR31, OTHER, SELF];
+export const CATALOG: TicketApi[] = [C1, C2, SRC, REL, EG97, KR31, OTHER, EG130, SELF];
 
 export interface LinkApi {
   id: string;
@@ -118,6 +120,13 @@ export const hidden = (kind: LinkApi["kind"], number: string, o: Partial<LinkApi
   );
 /** モック f4-links と同じ 2 つのつながり（派生元 → 関連の順＝口の並び） */
 export const twoLinks = (): LinkApi[] => [link("derived_from", SRC), link("related", REL)];
+/** モック f4-links-variants と同じ 4 つ：派生元 EG-110・派生先 EG-130・派生先（見えない）KR-044・関連 JD-150 */
+export const variantLinks = (): LinkApi[] => [
+  link("derived_from", SRC),
+  link("derived_from", EG130, { side: "source" }),
+  hidden("derived_from", "KR-044", { side: "source" }),
+  link("related", REL),
+];
 
 // ---------------------------------------------------------------- 口の差し替え
 export type Handler = (req: Request) => Reply | Promise<Reply>;
@@ -145,7 +154,9 @@ const err = (status: number, code: string, message?: string): Reply => ({
     ...(message ? { message } : {}),
   },
 });
-export const gone = (): Reply => err(404, "E-PAGE-001", msg("E-PAGE-001"));
+/** 404。口の中で消えた・無い物は E-PAGE-001（文つき）・入口が返す無い・見えない物は NOT_FOUND（文なし）。画面はどちらも状態コード 404 で E-PAGE-001 の文を出す */
+export const gone = (code: "E-PAGE-001" | "NOT_FOUND" = "E-PAGE-001"): Reply =>
+  err(404, code, code === "E-PAGE-001" ? msg("E-PAGE-001") : undefined);
 
 const row = (x: TicketApi) => ({
   id: x.id,
@@ -277,8 +288,20 @@ export interface OpenOptions {
   children?: TicketApi[];
   readStatus?: number;
   band?: Band;
+  /** 本文を長くして、カードを最初の画面の外に押し出す（K452-UI-026） */
+  long?: boolean;
+  /** 開いたあとカードを画面に入れない（既定は入れる：読む口はカードが見えたとき 1 回） */
+  stay?: boolean;
 }
-/** 詳細を、つながりの口を差し替えて開く。カードの見出しが出るのを待つ */
+/** カードを画面に入れる（見えたとき 1 回読む） */
+export const reveal = (page: Page): Promise<void> => card(page).scrollIntoViewIfNeeded();
+/** 開き直す。カードが出て、画面に入れる（読み直しの口が呼ばれる） */
+export async function reloadLinks(page: Page): Promise<void> {
+  await page.reload();
+  await expect(card(page)).toBeVisible();
+  await reveal(page);
+}
+/** 詳細を、つながりの口を差し替えて開く。カードの見出しが出るのを待つ（既定ではカードを画面に入れて読ませる） */
 export async function openLinks(page: Page, o: OpenOptions = {}): Promise<{ m: Mock; l: LinksMock }> {
   const m = await mockApi(page, o.band ?? { stage: "doing" });
   const l = await mockLinks(page, {
@@ -286,9 +309,11 @@ export async function openLinks(page: Page, o: OpenOptions = {}): Promise<{ m: M
     ...(o.children ? { children: o.children } : {}),
     ...(o.readStatus !== undefined ? { readStatus: o.readStatus } : {}),
   });
+  if (o.long) longDoc(m, o.band);
   await openTicket(page, o.width ?? 1440);
   await expect(card(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+  if (!o.stay) await reveal(page);
   return { m, l };
 }
 /** 「つながりを足す」を押して小窓を開く */
@@ -359,6 +384,9 @@ export async function expectSameAsMock(
       const res = await page.goto(`/tickets/${TICKET}`);
       expect(res?.status(), `本番の詳細（${id}）`).toBe(200);
       await expect(card(page)).toBeVisible();
+      await reveal(page);
+      await expect.poll(() => l.reads).toBeGreaterThanOrEqual(1);
+      await expect(page.locator(".k-f4-links-idle")).toHaveCount(0);
       await drive(page, l);
     },
     { base: "/dev/mock/f4", pairs: LINK_PAIRS, ...(opts.skip ? { skip: opts.skip } : {}), blur: true },

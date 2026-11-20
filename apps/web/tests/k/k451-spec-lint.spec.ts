@@ -21,6 +21,7 @@ import {
   msg,
   openSpecs,
   overflowX,
+  reloadSpecs,
   rowOf,
   spec,
   toastOf,
@@ -266,7 +267,7 @@ test("K451-UI-008 入力：自分で項目を足す（正常）。確認する�
   await expect(dialogOf(page, "抜けを点検する")).toHaveCount(0);
   await expect(toastOf(page, "項目を足しました")).toBeVisible();
   await expect(rowOf(page, "振込先が正しい")).toContainText("登録値との照合（振込先）");
-  await page.reload();
+  await reloadSpecs(page);
   await expect(rowOf(page, "振込先が正しい")).toBeVisible();
 });
 

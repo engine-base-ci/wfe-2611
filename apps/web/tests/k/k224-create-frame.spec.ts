@@ -21,27 +21,13 @@ import {
   type FidelityPair,
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
-import {
-  BOSS,
-  ME,
-  css,
-  fillRequired,
-  form,
-  gate,
-  loaded,
-  mockCreate,
-  openCreate,
-  overflowX,
-  settledDetail,
-} from "./create-mock";
+import { BOSS, ME, css, fillRequired, form, gate, loaded, mockCreate, openCreate, overflowX } from "./create-mock";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
 const LINE = "rgb(221, 226, 233)";
 const WHITE = "rgb(255, 255, 255)";
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
-/** 親子が 3 段を超えたときの正本の理由（E-VAL-015） */
-const TOO_DEEP = "チケットの親子は 3 段までです。ほかの親を選んでください";
 const DISABLED_OPACITY = 0.55; // 数で比べる（本番の組み立ては CSS を縮めて ".55" と書くことがある）
 const box = async (page: Page, sel: string) => (await page.locator(sel).first().boundingBox())!;
 
@@ -98,7 +84,7 @@ test("K224-UI-003 帯：h1「チケットを作る」18px・700。一覧の h1�
   await expect(page.locator("h1")).toHaveCount(1);
 });
 
-test("K224-UI-004 作り方：自分で書く が今いる（aria-current）・AI と話して作る と 過去のチケットから複製 は押せない（グレー 0.55・押しても Enter でも動かない・title に準備中・目に見える「準備中」は無い）", async ({
+test("K224-UI-004 作り方：自分で書く が今いる（aria-current）・AI と話して作る は押せない（過去のチケットから複製 は K-446 が押せる形にした・K446-UI-015 が受ける）（グレー 0.55・押しても Enter でも動かない・title に準備中・目に見える「準備中」は無い）", async ({
   page,
 }) => {
   const m = await mockCreate(page);
@@ -106,7 +92,7 @@ test("K224-UI-004 作り方：自分で書く が今いる（aria-current）・A
   await loaded(page);
   const how = page.locator('header.k-page-head [aria-label="作り方"]');
   await expect(how.locator('[aria-current="true"]')).toHaveText("自分で書く");
-  for (const name of ["AI と話して作る", "過去のチケットから複製"]) {
+  for (const name of ["AI と話して作る"]) {
     await expect(how.getByRole("link", { name }), name).toHaveCount(0);
     await expect(how.getByRole("button", { name }), name).toHaveCount(0);
     const it = how.locator('[aria-disabled="true"]', { hasText: name });
@@ -205,7 +191,11 @@ test("K224-UI-009 幅 375：振り分けは 1 列（担当者の下に期限）"
   await loaded(page);
   const sec = page.getByRole("region", { name: "振り分け" });
   const a = (await sec.getByRole("combobox", { name: "担当者" }).boundingBox())!;
-  const d = (await sec.getByRole("textbox", { name: "期限", exact: true }).boundingBox())!;
+  // 期限の欄は、日付の欄（前の形）でも、押すと小窓が開くボタン（K-444 の後）でも、担当者の下に来る
+  const dueField = sec
+    .getByRole("textbox", { name: "期限", exact: true })
+    .or(sec.getByRole("button", { name: "期限", exact: true }));
+  const d = (await dueField.boundingBox())!;
   expect(d.y).toBeGreaterThan(a.y + a.height - 1);
 });
 
@@ -327,26 +317,6 @@ test("K224-UI-015 作ったことを知らせる人：名前で絞り込む欄�
   expect(m.creates).toHaveLength(1); // Enter で 1 回作っていれば 2 回になる（または「作る」を押す前に画面が移る）
   expect(m.creates[0]!["notify_member_ids"]).toEqual([BOSS]);
   expect(m.creates[0]!["assignee_member_id"]).toBe(ME);
-});
-
-test("K224-UI-016 親のチケット：「月次」と打つと一覧の口を q=月次・view=all で 1 回引き、候補が出る。3 段目は選べず、選んだ親が作る口に届く", async ({
-  page,
-}) => {
-  const m = await mockCreate(page);
-  await openCreate(page);
-  await loaded(page);
-  const before = m.listCalls.length;
-  const parent = page.getByRole("combobox", { name: "親のチケット" });
-  await parent.pressSequentially("月次", { delay: 30 });
-  await expect(page.getByRole("option", { name: /EG-101/ })).toBeVisible();
-  const calls = m.listCalls.slice(before);
-  expect(calls.map((q) => [q.get("q"), q.get("view")])).toEqual([["月次", "all"]]);
-  await expect(page.getByRole("option", { name: /EG-103/ })).toHaveAttribute("aria-disabled", "true");
-  await page.getByRole("option", { name: /EG-102/ }).click();
-  await fillRequired(page, "子のチケット");
-  await page.getByRole("button", { name: "作る", exact: true }).click();
-  await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]!["parent_ticket_id"]).toBe("p2");
 });
 
 test("K224-UI-017 右の「高本のAI から」：箱と見出しは在り、AI の文は 1 字も出ない（D-145.6）", async ({ page }) => {
@@ -541,99 +511,6 @@ test("K224-UI-027 幅 375・320：帯の h1「チケットを作る」と題名�
     });
     expect(firstChar, `幅 ${w} の h1 の 1 文字目`).toBeGreaterThanOrEqual(0);
   }
-});
-
-test("K224-UI-028 親のチケット：口が落ちると欄の下に「候補を読み込めませんでした」で親なしで作れる・0 件は「見つかりません」・選んだ親は外せる・下書きから戻した親は番号と題名・101 字は打てない・作る口が親を断ると理由を欄の下に出す", async ({
-  page,
-}) => {
-  const m = await mockCreate(page, { listStatus: 500 });
-  await openCreate(page);
-  await loaded(page);
-  const parent = page.getByRole("combobox", { name: "親のチケット" });
-  // (a) 口が落ちた
-  await parent.pressSequentially("月次", { delay: 30 });
-  await expect(page.getByText("候補を読み込めませんでした")).toBeVisible();
-  await fillRequired(page, "親なしで作る");
-  await page.getByRole("button", { name: "作る", exact: true }).click();
-  await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]!["parent_ticket_id"] ?? null).toBeNull();
-  await settledDetail(page);
-  // (b) 0 件・(c) 選んで外す
-  const m2 = await mockCreate(page);
-  await openCreate(page);
-  await loaded(page);
-  const p2 = page.getByRole("combobox", { name: "親のチケット" });
-  await p2.pressSequentially("該当なし", { delay: 30 });
-  await expect(page.getByText("見つかりません")).toBeVisible();
-  await p2.fill("");
-  await p2.pressSequentially("月次", { delay: 30 });
-  await page.getByRole("option", { name: /EG-102/ }).click();
-  await page.getByRole("button", { name: "親を外す" }).click();
-  await fillRequired(page, "外した");
-  await page.getByRole("button", { name: "作る", exact: true }).click();
-  await expect.poll(() => m2.creates.length).toBe(1);
-  expect(m2.creates[0]!["parent_ticket_id"] ?? null).toBeNull();
-  await settledDetail(page);
-  // (d) 下書きから戻した親
-  await mockCreate(page, {
-    drafts: [{ draft_id: "d1", body: { title: "戻した", parent_ticket_id: "p2" }, saved_at: "2026-11-16T01:42:00Z" }],
-  });
-  await page.evaluate(() => window.localStorage.clear());
-  await openCreate(page);
-  await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("戻した");
-  await expect(page.getByRole("combobox", { name: "親のチケット" })).toHaveValue(/EG-102/);
-  // (e) 101 字
-  const m4 = await mockCreate(page);
-  await openCreate(page);
-  await loaded(page);
-  const p4 = page.getByRole("combobox", { name: "親のチケット" });
-  await p4.fill("あ".repeat(101));
-  expect([...(await p4.inputValue())].length).toBe(100);
-  await expect.poll(() => m4.listCalls.length).toBeGreaterThan(0);
-  expect(m4.listCalls.every((q) => [...(q.get("q") ?? "")].length <= 100)).toBe(true);
-  // (f) 作る口が親を断った（E-VAL-015・親子は 3 段まで）：正本の理由を親の欄のすぐ下に出し、欄は aria-invalid。答えは本物と同じ形（fromCatalog）。
-  //   今の状態では作れない断りなので 409（K-437・控え帳：409＝今の状態ではできない）。画面は code を先に見て欄に出す
-  await mockCreate(page);
-  await page.route(/\/api\/v1\/tickets$/, (route) =>
-    route.request().method() === "POST"
-      ? route.fulfill({
-          status: 409,
-          contentType: "application/json",
-          body: JSON.stringify({
-            error: "conflict",
-            code: "E-VAL-015",
-            field: "parent_ticket_id",
-            message: TOO_DEEP,
-            details: [{ field: "parent_ticket_id", message: TOO_DEEP }],
-          }),
-        })
-      : route.fallback(),
-  );
-  await openCreate(page);
-  await loaded(page);
-  const p5 = page.getByRole("combobox", { name: "親のチケット" });
-  await p5.pressSequentially("月次", { delay: 30 });
-  await page.getByRole("option", { name: /EG-102/ }).click();
-  await fillRequired(page, "断られる親");
-  await page.getByRole("button", { name: "作る", exact: true }).click();
-  await expect(p5).toHaveAttribute("aria-invalid", "true");
-  // 理由は aria-describedby の先の、目に見える・親の欄と同じ行の中・欄のすぐ下の要素に出る（下の知らせの箱だけに出るのでは足りない）
-  const where = await p5.evaluate((el, text) => {
-    const box = el.getBoundingClientRect();
-    return (el.getAttribute("aria-describedby") ?? "")
-      .split(" ")
-      .map((id) => document.getElementById(id))
-      .filter((e): e is HTMLElement => !!e && (e.textContent ?? "").includes(text))
-      .map((e) => {
-        const r = e.getBoundingClientRect();
-        return {
-          visible: r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden",
-          below: r.top >= box.bottom - 1,
-          sameRow: e.closest(".k-create-assign-row") === el.closest(".k-create-assign-row"),
-        };
-      });
-  }, TOO_DEEP);
-  expect(where).toEqual([{ visible: true, below: true, sameRow: true }]);
 });
 
 test("K224-UI-029 幅 375：足元の帯は下のタブの上に乗り、「作る」が見えて押せる（押すと作る口が 1 回）", async ({

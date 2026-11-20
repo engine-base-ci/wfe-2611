@@ -2,7 +2,7 @@
 //   正のモック：/dev/mock/f4 の f4-parent-dialog・f4-parent-none・f4-parent-limit（下絵・2026-11-20）。
 //   口は網の手前で差し替える（作る面は前からの土台 create-mock.ts の mockCreate ＋ tests/k/parent-mock.ts の候補の一覧・
 //   詳細は前からの土台 mockApi ＋ parent-mock.ts の setupDetail）。口の形は K-440（updateTicket の親の組・E-TKT-001〜004）・K-92（一覧の口の q）の md と、
-//   PM に頼んだ口の足し（一覧の行の scope・getTicket の parent）に合わせた。形が変わったら parent-mock.ts だけを直す。
+//   K-560 が足す口（一覧の行の scope・getTicket の parent）に合わせた。形が変わったら parent-mock.ts だけを直す。
 //   作る面は下書きから戻した値（期限・担当者・必須の区画）で開く（期限の入れ方は K-444 で変わるので、この試験は期限の欄に触らない）。
 //   時計は 2026-11-23（月）10:00（日本時間）に止める。画面は役の名前で出し分けず、口の答えで出し分ける（書けない人は押すと口が 403）。
 //   固定の待ちは使わない（要素と答えを待つ・二度押しは答えを止めて見る）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）

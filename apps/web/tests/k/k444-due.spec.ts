@@ -14,7 +14,6 @@ import {
   NUMBER,
   SERVER_ERROR,
   TITLE,
-  WITH_APPROVER,
   errReply,
   firstOf,
   msgOf,
@@ -306,18 +305,19 @@ test("K444-UI-012 入口：詳細のパネルの「期限を変える」を押�
   await expect(d.locator(".k-label").filter({ hasText: "理由" }).locator(".k-req")).toHaveCount(1);
   await expect(ok0(d, "決める")).toBeDisabled();
   await expect(d.locator(".k-f4-due-time")).toHaveAttribute("aria-disabled", "true");
-  await expect(d.locator(".k-f4-due-note")).toHaveCount(0);
+  await expect(d.locator(".k-f4-due-note")).toHaveText("期限を延ばすと、承認する人（高本）に知らせが出る");
   expect(a.d.ticketReads).toBe(1);
   expect(a.d.patches).toEqual([]);
   expect(writes.n).toBe(0);
 });
 
-test("K444-UI-013 入力：承認する人が分かる詳細（承認待ち）では、注記「期限を延ばすと、承認する人（高本）に知らせが出る」が出る", async ({
+test("K444-UI-013 入力：担当者（＝承認する人）がいない詳細では、注記「期限を延ばすと、承認する人（…）に知らせが出る」を出さない", async ({
   page,
 }) => {
-  await detailWith(page, { band: WITH_APPROVER });
+  await detailWith(page, { band: { stage: "doing", assignee: null } });
   await openDue(page);
-  await expect(dlgD(page).locator(".k-f4-due-note")).toHaveText("期限を延ばすと、承認する人（高本）に知らせが出る");
+  await expect(dlgD(page)).toBeVisible();
+  await expect(dlgD(page).locator(".k-f4-due-note")).toHaveCount(0);
 });
 
 test("K444-UI-014 入力：理由が空・空白だけのまま「11/30 にする」を押すと口へ送らず、理由の欄の下に「期限を変える理由を書いてください」が出て欄は aria-invalid。理由を書くと送れる", async ({
@@ -478,7 +478,7 @@ test("K444-UI-022 入力：幅 1440・768・375 のどれでも、作る面の�
 });
 
 test("K444-UI-023 入力：詳細の小窓（理由つき）も幅 1440・768・375 で横溢れ 0・小窓は画面の中", async ({ page }) => {
-  await detailWith(page, { band: WITH_APPROVER });
+  await detailWith(page);
   await fillChange(page);
   for (const w of [1440, 768, 375]) {
     await page.setViewportSize({ width: w, height: w === 375 ? 812 : 900 });
@@ -500,7 +500,7 @@ const STATES: Record<string, (page: Page, w: number) => Promise<void>> = {
     await expect(dlgC(page)).toBeVisible();
   },
   "f4-due-reason": async (page, w) => {
-    await detailWith(page, { band: WITH_APPROVER }, w);
+    await detailWith(page, {}, w);
     await openDue(page);
     await quick(dlgD(page), "来週の月曜").click();
     await reasonBox(dlgD(page)).fill("先方の返事が来週になると連絡があったため");

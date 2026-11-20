@@ -1,7 +1,7 @@
 // K-445「業務の型を選ぶ」の画面の試験の道具（K-445 の試験だけが読む・切る段で作り carry しない・2026-11-20）。
 //   口は網の手前で差し替える。口の形は口の葉の md にそろえた（口の葉が直ったら、この道具と K-445 の md の字を合わせる）：
 //     GET   /api/v1/work-type-candidates → { data: [{ id, name, purpose, version, fields }], meta: { limit } }
-//           （listWorkTypeCandidates・K-439。**チケットの id の無い道**にする案：作る面はまだチケットが無いので :id の道では読めない。まとめ役に頼んだ・K-445 の md の「まとめ役に頼むこと」）
+//           （listWorkTypeCandidates・K-439：チケットの id の無い道。型を選ぶ小窓を開くときに読む＝作る面・詳細を開いたときは読まない）
 //     PATCH /api/v1/tickets/:id（updateTicket）← { work_type_id: uuid }（頭 idempotency-key）→ 200
 //           { data: { ticket: { id, number, work_type_id, work_type_version, updated_at }, changed, message_id } }（K-459）
 //           失敗は KanameError の形 { error, code, message, field?, details? }：選べない型＝404 E-WT-001／承認の手続きに入った・完了した＝409 E-WT-020／書けない＝403
@@ -198,25 +198,22 @@ export async function setupDetail(
   return { api, d, c };
 }
 
-// ---------------------------------------------------------------- モックとの突き合わせの役（欄と小窓。モック /dev/mock/f4 と本番で同じセレクタ・同じ部品）
+// ---------------------------------------------------------------- モックとの突き合わせの役（モック /dev/mock/f4 と本番で同じセレクタ・同じ部品）
+//   候補は小窓を開いたときに読むので、下絵の 3 つは次のように読み替えて、モックにも本番にも在る役だけを比べる：
+//     f4-wt-pick＝小窓（候補 2 件・最初が選ばれた形）の箱・題・探す欄・候補の数と幅・ボタン（欄の字は比べない：下絵は「選んでください（候補 2）」・本番は「選ぶ」）
+//     f4-wt-auto＝小窓を開いて 1 件だけで選ばれている形を決めたあとの欄の名前（下絵の「自動で入りました」の注は本番に無い）
+//     f4-wt-none＝入口を押して候補が 0 件だったあとの欄の注「使える型がまだありません。このまま作れます」
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
 const CTRL = ["width", "height", "font-size", "color", "background-color", "border-top-color", "opacity", "texts"];
-export const WT_PAIRS: FidelityPair[] = [
-  ["value", ".k-f4-wt-value", ["width", "height", ...TEXT]],
-  ["name", ".k-f4-wt-name", TEXT],
-  ["note", ".k-f4-wt-note", TEXT],
-  ["trigger", ".k-f4-wt-pick", CTRL],
-  ["again", ".k-f4-wt-again", ["font-size", "color", "texts"]],
+const mk = (rows: [string, string, string[]][]): FidelityPair[] =>
+  rows.map(([role, sel, props]) => ({ name: role, role, canvas: sel, app: sel, props }));
+export const WT_DIALOG_PAIRS: FidelityPair[] = mk([
   ["dialog", ".k-dialog", ["width", "background-color", "border-top-left-radius"]],
   ["title", ".k-dialog h2", TEXT],
   ["search", ".k-dialog input[name='pick_query']", ["width", "height", "border-top-color", "font-size"]],
   // 候補の行の数と幅だけ比べる（行の中の字は、モックの見本の「出どころ・使った回数」と口の答えの「説明」で違う・下絵の直し）
   ["item", ".k-f4-pick-item", ["width"]],
   ["btn", ".k-dialog button[data-variant]", CTRL],
-].map(([role, sel, props]) => ({
-  name: String(role),
-  role: String(role),
-  canvas: String(sel),
-  app: String(sel),
-  props: props as string[],
-}));
+]);
+export const WT_NAME_PAIRS: FidelityPair[] = mk([["name", ".k-f4-wt-name", TEXT]]);
+export const WT_NOTE_PAIRS: FidelityPair[] = mk([["note", ".k-f4-wt-note", TEXT]]);

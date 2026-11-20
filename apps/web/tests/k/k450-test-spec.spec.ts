@@ -22,6 +22,7 @@ import {
   openAdd,
   openEdit,
   openSpecs,
+  reloadSpecs,
   overflowX,
   removeBtn,
   rowOf,
@@ -31,7 +32,7 @@ import {
   useBox,
   type SpecApi,
 } from "./test-spec-mock";
-import { ticketOf, withBand } from "../features/F5/approve-complete.harness";
+import { TICKET, ticketOf, withBand } from "../features/F5/approve-complete.harness";
 
 const T1 = "一次返信のメールが送られている";
 const T3 = "返信に回答の期日が書かれている";
@@ -165,7 +166,7 @@ test("K450-UI-007 入力：① 機械を足す（正常）。前後の空白（�
   await expect(specTable(page).locator("caption")).toHaveText("項目 7 件（使う 6 件）");
   await expect(rowOf(page, "一次返信の宛先を確かめる")).toContainText("必須の欄（purpose）");
   const reads = s.reads;
-  await page.reload();
+  await reloadSpecs(page);
   await expect(rowOf(page, "一次返信の宛先を確かめる")).toBeVisible();
   expect(s.reads, "開き直すと口を読み直す").toBeGreaterThan(reads);
 });
@@ -316,7 +317,7 @@ test("K450-UI-014 入力：題名を直す（正常）。変えた欄だけを�
   await d2.getByRole("button", { name: "直す", exact: true }).click();
   await expect.poll(() => s.updates.length).toBe(2);
   expect(s.updates[1]!.body).toEqual({ version: 2, title: "一次返信が今日中に届いている" });
-  await page.reload();
+  await reloadSpecs(page);
   await expect(rowOf(page, "一次返信が今日中に届いている")).toBeVisible();
 });
 
@@ -381,7 +382,7 @@ test("K450-UI-017 入力：使わない（OFF）。担当者でない書ける�
       data: withBand({ stage: "doing" }, { ...ticketOf({ stage: "doing" }), assignee: { display_name: "佐藤" } }),
     },
   });
-  await page.reload();
+  await reloadSpecs(page);
   await expect(block(page)).toBeVisible();
   await useBox(page, T1).uncheck();
   const d = dialogOf(page, "この項目を使わない");
@@ -395,7 +396,7 @@ test("K450-UI-017 入力：使わない（OFF）。担当者でない書ける�
   await expect(rowOf(page, T1)).toContainText("使わない理由：今回は手で見る");
   await expect(useBox(page, T1)).not.toBeChecked();
   await expect(specTable(page).locator("caption")).toHaveText("項目 6 件（使う 4 件）");
-  await page.reload();
+  await reloadSpecs(page);
   await expect(rowOf(page, T1)).toContainText("使わない理由：今回は手で見る");
 });
 
@@ -430,7 +431,7 @@ test("K450-UI-019 入力：使うに戻す。使わない行のチェックを�
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(rowOf(page, T6)).not.toContainText("使わない理由");
   await expect(specTable(page).locator("caption")).toHaveText("項目 6 件（使う 6 件）");
-  await page.reload();
+  await reloadSpecs(page);
   await expect(useBox(page, T6)).toBeChecked();
 });
 
@@ -460,19 +461,19 @@ test("K450-UI-021 入力：消す（正常）。確かめの「消す」→口�
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(rowOf(page, T5)).toHaveCount(0);
   await expect(specTable(page).locator("caption")).toHaveText("項目 5 件（使う 4 件）");
-  await page.reload();
+  await reloadSpecs(page);
   await expect(rowOf(page, T5)).toHaveCount(0);
   // 最後の 1 件
   const only: SpecApi[] = [spec("たった 1 つ")];
   s.specs = only;
-  await page.reload();
+  await reloadSpecs(page);
   await removeBtn(page, "たった 1 つ").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "消す", exact: true }).click();
   await expect(block(page).getByRole("status")).toContainText("テスト仕様の項目がありません");
   await expect(specTable(page)).toHaveCount(0);
 });
 
-test("K450-UI-022 失敗：消すのに口が 409（E-SPEC-001・完了後）→ 確かめの中の role=alert に口の文・確かめは閉じず・行は残る。口が 404（もう消えていた・E-PAGE-001）→ 同じ場所に E-PAGE-001 の文。口が 503 → E-PAGE-003 の文。押し直して 200 になると確かめが閉じ行が消える", async ({
+test("K450-UI-022 失敗：消すのに口が 409（E-SPEC-001・完了後）→ 確かめの中の role=alert に口の文・確かめは閉じず・行は残る。口が 404（もう消えていた・E-PAGE-001／入口が返す NOT_FOUND）→ どちらも同じ場所に E-PAGE-001 の文（状態コード 404 で出し分ける）。口が 503 → E-PAGE-003 の文。押し直して 200 になると確かめが閉じ行が消える", async ({
   page,
 }) => {
   const { s } = await openSpecs(page);
@@ -485,10 +486,13 @@ test("K450-UI-022 失敗：消すのに口が 409（E-SPEC-001・完了後）→
   s.on.remove = () => notFound();
   await c.getByRole("button", { name: "消す", exact: true }).click();
   await expect(c.getByRole("alert")).toContainText(msg("E-PAGE-001"));
+  s.on.remove = () => notFound("NOT_FOUND");
+  await c.getByRole("button", { name: "消す", exact: true }).click();
+  await expect(c.getByRole("alert")).toContainText(msg("E-PAGE-001"));
   s.on.remove = () => failed();
   await c.getByRole("button", { name: "消す", exact: true }).click();
   await expect(c.getByRole("alert")).toContainText(msg("E-PAGE-003"));
-  expect(s.deletes.length).toBe(3);
+  expect(s.deletes.length).toBe(4);
   s.on.remove = (req) => {
     const id = new URL(req.url()).pathname.split("/").at(-1)!;
     const cur = s.specs.find((x) => x.id === id)!;
@@ -500,7 +504,7 @@ test("K450-UI-022 失敗：消すのに口が 409（E-SPEC-001・完了後）→
   await expect(rowOf(page, T5)).toHaveCount(0);
 });
 
-test("K450-UI-023 守り（速さ）：詳細を開いたときテスト仕様の口は一覧 1 回だけ（二重なし・getTicket と同じ段で同時に読む）。足す・直す・使わない・消すの小窓を開くだけでは、どの口も 0 回。判定の型の一覧は一覧の口の meta で来るので別の口を呼ばない", async ({
+test("K450-UI-023 守り（速さ）：区画を画面に入れたとき、テスト仕様の口は一覧 1 回だけ（二重なし・見えた区画だけが読む・K450-UI-027）。足す・直す・使わない・消すの小窓を開くだけでは、どの口も 0 回。判定の型の一覧は一覧の口の meta で来るので別の口を呼ばない", async ({
   page,
 }) => {
   const seen: string[] = [];
@@ -556,17 +560,19 @@ test("K450-UI-024 入口：幅 375・768・1440 で、区画と足す小窓・�
   }
 });
 
-test("K450-UI-025 入力：モックとの突き合わせ（6 の状態 × 幅 375・768・1440）。f4-specs・f4-specs-empty・f4-spec-off・f4-spec-edit・f4-spec-add・f4-spec-delete を本番で同じ形にして、区画と小窓の役の値（大きさ・色・字・字の中身）がモックと同じ（px は ±2。位置は比べない・f4-spec-add の誤りの欄は数が違う道なので当たった数を除く）", async ({
+test("K450-UI-025 入力：モックとの突き合わせ（7 の状態 × 幅 375・768・1440）。f4-specs・f4-specs-readonly・f4-specs-empty・f4-spec-off・f4-spec-edit・f4-spec-add・f4-spec-delete を本番で同じ形にして、区画と小窓の役の値（大きさ・色・字・字の中身）がモックと同じ（px は ±2。位置は比べない・f4-spec-add の誤りの欄は数が違う道なので当たった数を除く）", async ({
   browser,
 }) => {
   test.setTimeout(480_000);
   const cases: {
     id: string;
     specs?: SpecApi[];
+    canEdit?: boolean;
     drive: (page: Page) => Promise<void>;
     skip?: string[];
   }[] = [
     { id: "f4-specs", drive: async () => undefined },
+    { id: "f4-specs-readonly", canEdit: false, drive: async () => undefined },
     { id: "f4-specs-empty", specs: [], drive: async () => undefined },
     {
       id: "f4-spec-off",
@@ -595,7 +601,7 @@ test("K450-UI-025 入力：モックとの突き合わせ（6 の状態 × 幅 3
         browser,
         c.id,
         w,
-        { ...(c.specs ? { specs: c.specs } : {}) },
+        { ...(c.specs ? { specs: c.specs } : {}), ...(c.canEdit !== undefined ? { canEdit: c.canEdit } : {}) },
         async (page) => c.drive(page),
         { pairs: [...SPEC_PAIRS, ...DIALOG_PAIRS], ...(c.skip ? { skip: c.skip } : {}) },
       );
@@ -622,4 +628,31 @@ test("K450-UI-026 入口：キーボード。「使う」のチェックは Spac
   await expect(dialogOf(page, "テスト項目を足す")).toHaveCount(0);
   await expect(add).toBeFocused();
   expect(s.updates.length + s.adds.length).toBe(0);
+});
+
+test("K450-UI-027 守り（速さ）：詳細を開いても、テスト仕様の口は呼ばない。区画が画面の外にあるあいだは枠と見出しだけ（「読み込み中」の字も、表も、空の表示も、押せる物も出ない・D-144.8）。区画を画面に入れると口を 1 回読んで表が出る。画面の外へ出して戻しても読み直さない（口 6 の数え方で、開いたときの口にテスト仕様は入らない）", async ({
+  page,
+}) => {
+  const seen: string[] = [];
+  page.on("request", (r) => {
+    if (/\/api\//.test(r.url()) && r.method() !== "OPTIONS") seen.push(`${r.method()} ${new URL(r.url()).pathname}`);
+  });
+  const { s } = await openSpecs(page, { long: true, stay: true });
+  await expect.poll(() => seen.some((x) => x === `GET /api/v1/tickets/${TICKET}`)).toBe(true);
+  const inView = await block(page).evaluate((e) => e.getBoundingClientRect().top < window.innerHeight);
+  expect(inView, "区画が最初の画面の外にある").toBe(false);
+  await expect(block(page).getByRole("heading", { level: 2 })).toContainText("テスト仕様");
+  await expect(page.locator(".k-f4-spec-idle")).toHaveCount(1);
+  await expect(specTable(page)).toHaveCount(0);
+  await expect(block(page).getByRole("status")).toHaveCount(0);
+  await expect(block(page).getByRole("button")).toHaveCount(0);
+  expect(s.reads, "画面の外では読まない").toBe(0);
+  expect(seen.filter((x) => SPEC_ROUTE.test(x)).length, "テスト仕様の口").toBe(0);
+  await block(page).scrollIntoViewIfNeeded();
+  await expect.poll(() => s.reads).toBe(1);
+  await expect(specTable(page).locator("caption")).toHaveText("項目 6 件（使う 5 件）");
+  await expect(page.locator(".k-f4-spec-idle")).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await block(page).scrollIntoViewIfNeeded();
+  expect(s.reads, "見えるたびには読まない").toBe(1);
 });

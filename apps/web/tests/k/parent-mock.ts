@@ -1,8 +1,8 @@
 // K-443「親を決める小窓」の画面の試験の道具（K-443 の試験だけが読む・切る段で作り carry しない・2026-11-20）。
 //   口は網の手前で差し替える。まだ作っていない口（K-440 の updateTicket の親の組・K-92 の一覧の口に足す scope・getTicket に足す parent）は、
 //   口の葉の md の答えの形にそろえた：
-//     GET   /api/v1/tickets?q=…&view=all&limit=20 → { data: 行[], meta: { next_cursor } }（K-92。行に scope: { id, name } を足す＝PM に頼んだ口の足し）
-//     GET   /api/v1/tickets/:id（getTicket）       → 前からの答え ＋ parent（{ id, number, title, due_on } か null）＋ child_count（PM に頼んだ口の足し）
+//     GET   /api/v1/tickets?q=…&view=all&limit=20 → { data: 行[], meta: { next_cursor } }（K-92。行に scope: { id, name } を足す＝K-560 が足す口）
+//     GET   /api/v1/tickets/:id（getTicket）       → 前からの答え ＋ parent（{ id, number, title, due_on } か null）＋ child_count（K-560 が足す口）
 //     PATCH /api/v1/tickets/:id（updateTicket）    ← { parent_ticket_id: uuid | null }（頭 idempotency-key）→ 200 { data: { ticket: { id, number, updated_at, parent_ticket_id }, changed, message_id } }（K-440）
 //     失敗は KanameError の形 { error, code, message, field?, details? }（K-440：親にできない＝409 E-TKT-001〜004・無い親＝404 E-PAGE-001・書けない＝403）
 //   作る面の口（createTicket・下書き）は前からの土台 create-mock.ts の mockCreate をそのまま使う（ここは親の候補の一覧だけを足す）。
@@ -260,7 +260,7 @@ export async function setupDetail(
           kind_id: TASK,
           parent_ticket_id: p.parent?.id ?? null,
         },
-        // PM に頼んだ getTicket の足し（親の番号・題名・期限と、直接の子の数）
+        // K-560 が足す getTicket の列（親の番号・題名・期限と、直接の子の数）
         parent: parentOf(p.parent),
         child_count: 0,
       }),

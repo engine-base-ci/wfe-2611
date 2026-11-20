@@ -1,11 +1,11 @@
 // K-446「複製（詳細の複製の小窓・作る面の「過去のチケットから複製」の元を選ぶ小窓）」の画面の試験の道具（K-446 の試験だけが読む・2026-11-20）。
-//   口は網の手前で差し替える。まだ作っていない口の形は、口の葉の md の答えと、PM に頼んだ口の足しにそろえた：
+//   口は網の手前で差し替える。まだ作っていない口の形は、口の葉の md の答えと、K-560 が足す口にそろえた：
 //     POST /api/v1/tickets（createTicket）← { scope_id, kind_id, title, assignee_member_id, due_on, duplicate_of, copy: 写す物の名前の並び }（K-438。頭 idempotency-key）
 //                                          → 201 { data: { id, number, title } }。写す物の名前は body・assignee・test_specs・references・children の 5 つ（添付は無い・D-150.9）
 //     失敗は KanameError の形 { error, code, message, field?, details? }（K-438：元が無い＝404 E-DUP-001・親子が 3 段を超える＝409 E-DUP-002・
 //       本文を写さず必須の区画が空＝422 E-VAL-013・担当者が選べない＝404 E-VAL-014・過去の期限＝422 E-VAL-012・書けない＝403）
-//     GET /api/v1/tickets?q=…&view=all&limit=20 → 行（K-92。行に scope: { id, name } を足す＝PM に頼んだ口の足し）
-//     GET /api/v1/tickets/:id（getTicket）       → 前からの答え ＋ child_count（直接の子の数・PM に頼んだ口の足し）。元の ticket に scope_id・kind_id・due_on・title がある
+//     GET /api/v1/tickets?q=…&view=all&limit=20 → 行（K-92。行に scope: { id, name } を足す＝K-560 が足す口）
+//     GET /api/v1/tickets/:id（getTicket）       → 前からの答え ＋ child_count（直接の子の数・K-560 が足す口）。元の ticket に scope_id・kind_id・due_on・title がある
 //   作る面の口（下書き・グループの一覧）は前からの土台 create-mock.ts の mockCreate、詳細は前からの土台 mockApi をそのまま使う。
 //   名前と日付は下絵 /dev/mock/f4 の見本（f4-dup-pick・f4-dup-dialog・f4-dup-error）と同じにする（matchMock で字を比べるため）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -52,6 +52,8 @@ export const errReply = (status: number, code: string, field?: string): Reply =>
     ...(field ? { field, details: [{ field, message: msgOf(code) }] } : {}),
   },
 });
+/** 入口の「無い・見えない」（getTicket の 404・code は NOT_FOUND。口の中で消えた・無い物の E-PAGE-001 とは別） */
+export const NOT_FOUND: Reply = { status: 404, body: { error: "not_found", code: "NOT_FOUND" } };
 export const SERVER_ERROR: Reply = { status: 500, body: { error: "server_error", code: "INTERNAL" } };
 /** 下絵の失敗の状態（f4-dup-error）の文：口が落ちた・つながらないときの、小窓の上の赤い知らせ */
 export const FAILED_TEXT =
@@ -176,12 +178,7 @@ export async function routeSources(page: Page, rows: Src[] = SOURCES): Promise<S
       const one = s.rows.find((r) => u.pathname === `/api/v1/tickets/${r.id}`);
       if (one) {
         s.reads++;
-        reply =
-          s.detailStatus === null
-            ? ok(detailOf(one))
-            : s.detailStatus === 404
-              ? errReply(404, "E-PAGE-001")
-              : SERVER_ERROR;
+        reply = s.detailStatus === null ? ok(detailOf(one)) : s.detailStatus === 404 ? NOT_FOUND : SERVER_ERROR;
       }
     }
     if (!reply) return route.fallback();
@@ -278,7 +275,7 @@ export async function setupDetail(page: Page, o: DetailOptions = {}): Promise<{ 
         },
         kind: { id: TASK, name: "タスク" },
         assignee: { id: ME, display_name: "高本" },
-        // PM に頼んだ getTicket の足し（直接の子の数）
+        // K-560 が足す getTicket の列（直接の子の数）
         child_count: o.children ?? 2,
       }),
     );
