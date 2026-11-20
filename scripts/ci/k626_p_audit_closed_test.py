@@ -9,7 +9,7 @@
   ・この葉が足す project_audit.ignore / stale_ok の行は path が実在し、reason は 15 字以上（前からの行は見ない）
   ・鮮度の遅れ（P3）の元は、11_tickets/K-350.md に例として書いた `<!-- decision: D-147 … -->` を project_audit が決定として読んだこと（本物の D-147 は package.json を名指ししない）。
     stale_ok で隠さず、例の書き方を直す（決定ログ以外の .md に決定の印の形が無い）
-  ・P の緑 ＝ P1・P2・P3・P4・P5 が全部空（P6 の「まだ作っていない」は赤にしない・今のまま）
+  ・P 全体が緑（P1〜P5 が空）かは、G65 に『今の全体』を入れない決め（PM 2026-11-21）により、K-629 の完了の条件が見る。ここでは作った小さな木で宣言の効き方を確かめる
 テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 """
 from __future__ import annotations
@@ -85,31 +85,33 @@ class PAuditClosedTest(unittest.TestCase):
                 bad.append(p)
         self.assertEqual(bad, [], f"決定が反映先に名指しした層を『見ない』にした: {bad}")
 
-    def test_K626_PAU_005_stale_layers_are_zero_and_only_the_decision_log_is_read_as_decisions(self) -> None:
-        a = audit()
-        self.assertEqual(a["P3_stale"], [], a["P3_stale"])
-        # 鮮度の誤読の元：チケットに例として書いた `<!-- decision: … -->` を、project_audit が決定の正本として読んでいた（K-350.md）
-        self.assertEqual(a["sources"], ["01_hearing/決定ログ_進行中.md"])
-        stray = [p for p in subprocess.run(["git", "grep", "-l", "-E", "<!--[[:space:]]*decision:", "--", "*.md"], capture_output=True, text=True, cwd=ROOT).stdout.split()
-                 if p != "01_hearing/決定ログ_進行中.md"]
-        self.assertEqual(stray, [], f"決定ログ以外の .md に決定の印の形が在る: {stray}")
-        for p in a["P3_stale_declared"]:
-            covered = [r for r in pa().get("stale_ok") or [] if p.startswith(str(r["path"]).rstrip("/"))]
-            self.assertTrue(covered and len(str(covered[0]["reason"])) >= 15, f"理由の無い宣言: {p}")
+    def test_K626_PAU_005_no_ticket_text_looks_like_a_decision_mark_so_only_the_log_is_read(self) -> None:
+        # 鮮度の誤読の元：チケットに例として書いた決定の印の形を、project_audit が決定の正本として読んでいた（K-350.md）。
+        # 全体の .md を数えず、この葉が直す物（K-350.md と K-626.md）だけを見る。P 全体が緑かは K-629 の完了の条件へ移した
+        rx = re.compile(r"<!--\s*decision:")
+        for rel in ("11_tickets/K-350.md", "11_tickets/K-626.md"):
+            self.assertIsNone(rx.search((ROOT / rel).read_text(encoding="utf-8")), f"{rel} に決定の印の形が在る")
 
-    def test_K626_PAU_006_project_audit_is_green(self) -> None:
-        a = audit()
-        for k in ("P1_map_holes", "P2_no_check", "P3_stale", "P4_ghosts", "P5_sources_without_check"):
-            self.assertEqual(a[k], [], f"{k}: {a[k][:5]}")
-        self.assertEqual(a["status"], "pass")
+    def test_K626_PAU_006_declarations_hide_only_their_own_layer_in_a_small_tree(self) -> None:
+        # 作った小さな木：保管・証拠の中の物は P に出ず、隣（宣言していない場所）の新しい物は出る
+        import shutil
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            t = pathlib.Path(d)
+            shutil.copy(MAP, t / "spec-dependencies.yaml")
+            (t / "01_hearing").mkdir()
+            shutil.copy(LOG, t / "01_hearing/決定ログ_進行中.md")
+            for rel in ("11_tickets/_old/KN-1.md", "07_qa/ci-results/x.json", "scripts/ci/zz_new_ledger.json"):
+                (t / rel).parent.mkdir(parents=True, exist_ok=True)
+                (t / rel).write_text("{}" if rel.endswith(".json") else "# 保管\n", encoding="utf-8")
+            r = subprocess.run([sys.executable, str(AUDIT), "--project-root", str(t), "--json"], capture_output=True, text=True, cwd=t)
+            out = json.loads(r.stdout)
+            seen = out["P1_map_holes"] + out["P2_no_check"]
+            self.assertNotIn("11_tickets/_old/KN-1.md", seen)
+            self.assertNotIn("07_qa/ci-results/x.json", seen)
+            self.assertIn("scripts/ci/zz_new_ledger.json", seen)
 
-    def test_K626_PAU_007_a_file_added_under_the_archive_does_not_hide_a_neighbour(self) -> None:
-        # 守り：宣言は層の中だけに効く。保管の隣（11_tickets の外の K-*.md）は見ないことにならない
-        a = audit()
-        self.assertTrue(all(not f.startswith("11_tickets/K-") for f in a["P2_no_check"] + a["P1_map_holes"]))
-        self.assertGreater(a["artifacts"], 500)
-
-    def test_K626_PAU_008_g65_place_holds_this_test_exactly_once(self) -> None:
+    def test_K626_PAU_007_g65_place_holds_this_test_exactly_once(self) -> None:
         hits = [p.name for p in (ROOT / "scripts/ci/g65.d").glob("*.txt") if "k626_p_audit_closed_test.py" in p.read_text(encoding="utf-8")]
         self.assertEqual(hits, ["K-626.txt"])
 

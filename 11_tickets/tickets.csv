@@ -2341,8 +2341,9 @@ K-623,決定ログの D-129〜D-148 の確定済みの決定 19 件を、spec-de
 | AD-129 | reflect_in が `要件一覧`（節の名前）で、道ではない | **設定の抜け**：線の file を `01_hearing/要件一覧.md` にする（要件一覧は T7 が決定ログから機械生成するので、D-129 の印が在る） |
 | AD-133 | 「全部」の語で『どこでも効く』と読まれ、画面の線が要る。だが D-133 は CI の範囲の決め（画面の決定ではない） | **正しい例外**：`not_applicable: <理由>`（K-156・K-160 の CI の決めで、画面に当たらない）を書く。画面の線を偽って足さない |
 | AD-145 | 「全画面の決まり：キャンバスに在る物は機能がまだでも出し、使えない物はグレーにして押せない形にする」。画面の線が無い | **本当の食い違いではなく線の抜け**：`gate: python3 scripts/ci/k219_canvas_states_test.py`（キャンバスの区画に使える形と使えない形＝aria-disabled と不透明度 0.55 が在ることを見る・D-145.9。実測：4 秒で緑）を画面の線にする |
-| AD-147 | 反映先 `04_design/canvas` を `*` で数えると README と canvas.json も数に入り 181/185 になる。実際は 183 枚の絵のうち 2 枚（MobileList・MobileDetail）は上の帯が別の名前（kn-mbar）で、D-147 の印の文字が無い | **線の書き方の抜け**：`marker` で数えず、`gate`：全部の `04_design/canvas/*.dc.html` が `kn-mobile-bar` か `kn-mbar` を持つ（実測：183 枚全部が持つ）を画面の線にする。印の文字を絵に足さない（絵は正の絵の側で、この葉の持ち物ではない） |","- [ ] 下の表の 9 行（K623-REG-001〜009）が緑：`python3 scripts/ci/k623_decisions_registered_test.py`
-- [ ] `python3 scripts/spec-sync/tier_d.py --project-root .` が、D0・D8 と AD-129〜AD-148 の線で 1 つも赤を出さない（D6 は K-624 の持ち物で、この葉では赤のまま）
+| AD-147 | 反映先 `04_design/canvas` を `*` で数えると README と canvas.json も数に入り 181/185 になる。実際は 183 枚の絵のうち 2 枚（MobileList・MobileDetail）は上の帯が別の名前（kn-mbar）で、D-147 の印の文字が無い | **線の書き方の抜け**：`marker` で数えず、`gate`：全部の `04_design/canvas/*.dc.html` が `kn-mobile-bar` か `kn-mbar` を持つ（実測：183 枚全部が持つ）を画面の線にする。印の文字を絵に足さない（絵は正の絵の側で、この葉の持ち物ではない） |","- [ ] 下の表の 8 行（K623-REG-001〜008）が緑：`python3 scripts/ci/k623_decisions_registered_test.py`
+- [ ] 手元で `python3 scripts/spec-sync/tier_d.py --project-root .` が、D0・D8 と AD-129〜AD-148 の線で 1 つも赤を出さない（D6 は K-624 の持ち物で、この葉では赤のまま。本物の木全体のこの確かめは試験でなく、K-629 の完了の条件が見る）
+- [ ] 本物の絵 183 枚が全部、上の帯（`kn-mobile-bar` か `kn-mbar`）を持つ（D-147 の gate を手元で流して 0）
 - [ ] G65 の置き場 `scripts/ci/g65.d/K-623.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義に入っている
 - [ ] 手元の CI（このチケットの範囲）が緑"
 K-624,spec-sync の D6（モック ↔ 画面）が、キャンバスの絵が無く「本番と同じ部品で作った開発用のモック」を正にした画面（canvas-screens.json の mock_only・理由つき）を『作っている画面』に数える（help が「作っていない画面」で赤・段 2 以降は画面が増えるたびに赤になる）,タスク,K-120,未着手,実装,2026-11-24,基盤・CI,"spec-sync の D6 は「flow.json の第 1 フェーズの画面が、全部モックに在るか（と逆）」を見る。Kaname のモックの正はキャンバスの絵（`04_design/canvas/*.dc.html`・対応表 `04_design/canvas-screens.json`）だが、K-315 で **キャンバスに絵が無く、正が本番と同じ部品で作った開発用のモック（/dev/mock）の画面**（help）ができ、対応表の `mock_only`（理由つき）に載せた。canvas_gate.py（CV4）はこれを知っているが、**tier_d.py の D6 は知らず、help を「作っていない画面」と赤にしている**（実測：D6 作っていない画面 1 / 37: help）。
@@ -2380,9 +2381,9 @@ K-625,spec-sync の P2「検査の穴」のうち、台帳・登録の断片（.
 | `ai-team.yaml`・`ci-gates.yaml` | 旧い進め方（ai-team-delivery）の設定：manual（今の進め方は ticket-flow.yaml・どの検査も読まない・理由を書く） |
 | `*.d/README.md`（断片の置き方の説明） | manual（理由：断片は <読む検査> が読んで使う） |
 
-候補は実測した物で、決めるのは実装の担当（置き場の名前を本当に読む検査だけ。試験 004 が名前を読むかを見る）。","- [ ] 下の表の 8 行（K625-LAY-001〜008）が緑：`python3 scripts/ci/k625_layer_ledgers_test.py`
+候補は実測した物で、決めるのは実装の担当（置き場の名前を本当に読む検査だけ。試験 004 が名前を読むかを見る）。","- [ ] 下の表の 7 行（K625-LAY-001〜007）が緑：`python3 scripts/ci/k625_layer_ledgers_test.py`
 - [ ] `python3 scripts/spec-sync/project_audit.py --project-root . --json` の P2 に、この葉の層（台帳・断片・設定）が 1 件も無い（`11_tickets/_old`・`07_qa/ci-results`・`聞くこと_K-146` は K-626）
-- [ ] 手元で `python3 scripts/ci/layer_audit.py`（--run なし）と `python3 scripts/ci/ci_wiring_gate.py` が緑（elsewhere の印が本当に流れている）
+- [ ] 手元で `python3 scripts/ci/layer_audit.py`（--run なし）と `python3 scripts/ci/ci_wiring_gate.py` が緑（elsewhere の印が本当に流れている。全体のこの確かめは試験でなく完了の条件で、K-629 も見る）
 - [ ] G65 の置き場 `scripts/ci/g65.d/K-625.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義に入っている
 - [ ] 手元の CI（このチケットの範囲）が緑"
 K-626,spec-sync の P（プロジェクト全体の棚卸し）の残りの穴を塞ぐ：保管・証拠の層 92 件は理由つきで『見ない』と宣言し、鮮度の遅れ 4 件（apps/*/package.json）は原因（K-350.md の例の書き方を決定と読む誤読）を直し、P が緑になる,タスク,K-120,未着手,実装,2026-11-24,基盤・CI,"K-625 で台帳・断片・設定の層を結んだ後、P に残る穴は次のとおり（実測）：
@@ -2395,8 +2396,8 @@ K-626,spec-sync の P（プロジェクト全体の棚卸し）の残りの穴�
 | P3 鮮度 4 件 | 4 | `apps/api|bridge|e2e|web/package.json` が「最新の参照 < この層を名指しした決定 D-147」 | **原因は分かった（実測）**：`11_tickets/K-350.md` の 96 行が例として書いた `〔HTML コメントの決定の印〕decision: D-147 status: confirmed … reflect_in: [apps/web/components/k, …] summary: … 〔印の終わり〕` を、project_audit.py の `decisions_in` が決定の正本として読んでいる（出力の sources に `K-350.md` が出る）。`need_by_artifact` は名前を部分一致で当てるので、反映先 `apps/web/components/k` の `k` が `package.json` の字に当たる。**本物の D-147 は package.json を名指ししない**。→ **本当の食い違い（例の書き方）を直す**：K-350.md の例を `〔HTML コメント〕` で始めない書き方にする（stale_ok で隠さない）。道具（写し）の読み方の直し（決定の正本だけを読む・部分一致をやめる）は組織のスキルの穴で、PM への申し送り |
 | P6 未着手 2 件 | 2 | `apps/bridge/release/builder-debug.yml`・`kaname-bridge.json`（配布物の組み立ての出力・組み立てた PC にだけ在る） | 赤にならない（P の status は P6 を数えない）。触らない |
 
-見ないと宣言してよいのは**保管（置き換え前の記録）と検査の証拠だけ**（既にある行の『同上』の理由・組み立ての出力の置き場の行は、この葉の範囲外）で、決定ログの reflect_in が名指しした層は宣言できない（試験 PAU-004）。","- [ ] 下の表の 8 行（K626-PAU-001〜008）が緑：`python3 scripts/ci/k626_p_audit_closed_test.py`
-- [ ] `python3 scripts/spec-sync/project_audit.py --project-root . --json` の status が `pass`（P1・P2・P3・P4・P5 が全部空）
+見ないと宣言してよいのは**保管（置き換え前の記録）と検査の証拠だけ**（既にある行の『同上』の理由・組み立ての出力の置き場の行は、この葉の範囲外）で、決定ログの reflect_in が名指しした層は宣言できない（試験 PAU-004）。","- [ ] 下の表の 7 行（K626-PAU-001〜007）が緑：`python3 scripts/ci/k626_p_audit_closed_test.py`
+- [ ] `python3 scripts/spec-sync/project_audit.py --project-root . --json` の status が `pass`（P1〜P5 が全部空・P3 の 4 件が消えた）。本物の木全体のこの確かめは試験でなく、K-629 の完了の条件が見る
 - [ ] G65 の置き場 `scripts/ci/g65.d/K-626.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義に入っている
 - [ ] 手元の CI（このチケットの範囲）が緑"
 K-627,spec-sync の L（層の棚卸し G21）の DB の層が、手元の古い kaname_test（migration が 0075 で止まった残り物）で偽の赤になる：手元では使い捨ての DB を作って試験を流し、終わったら必ず捨てる道具 db_fresh_run.mjs を足す（CI では渡された DB をそのまま使う）,タスク,K-120,未着手,実装,2026-11-24,基盤・CI,"spec-sync の L は `layer_audit.py --run` で、層ごとの check を実際に流す。その中の `packages/db/migrations/*.sql` の層（D-145・D-133.6 の db: true）は `pnpm exec vitest run packages/db/test` を流す。PM の実行では **29 件が赤**（32 秒）だった。原因を調べた（実測）：
@@ -2429,8 +2430,14 @@ K-629,本線の木で spec-sync の監査（A・B・C・D・F・G・H・L・P・
 2. 赤の段があれば、**記録を作らず**、赤の中身を PM に知らせる（直すのは K-622〜K-627 の持ち物。足りない直しが見つかったら新しい葉を切る）。『対象外』と書く・印だけ押す・手で書く道は無い（K-628）
 3. 書けた記録（`.qa/spec-sync/2026-11-24-pm-sync/result.json`）を `flow.py changes-add K-629 <記録> --why <訳>` でこの葉に足す
 
-これで、本線に K-621 が入った後の G27 が、本線の最後の記録の印と決定ログの印が同じで緑になる。","- [ ] 下の表の 6 行（K629-CAR-001〜006）が緑：`python3 scripts/ci/k629_record_carried_test.py`
+これで、本線に K-621 が入った後の G27 が、本線の最後の記録の印と決定ログの印が同じで緑になる。","- [ ] 下の表の 5 行（K629-CAR-001〜005）が緑：`python3 scripts/ci/k629_record_carried_test.py`
 - [ ] 手元で `python3 scripts/spec-sync/spec-validator.py --project-root .` の `overall` が `pass`（10 段・組織の版でなく写しで回す）
+- **全体を見る確かめ（K-623・K-625・K-626 の試験から移した物。試験にせず、この葉の完了の条件で 1 回流す）**：
+  - [ ] `python3 scripts/spec-sync/tier_d.py --project-root .` が赤を出さない（D0・D8・AD の線・D6。D-148 までの未登録・未判定が無い）
+  - [ ] 本物の絵 183 枚が全部、上の帯（`kn-mobile-bar` か `kn-mbar`）を持つ
+  - [ ] `python3 scripts/spec-sync/project_audit.py --project-root . --json` の status が `pass`（P1〜P5 が空）
+  - [ ] `python3 scripts/ci/layer_audit.py`（--run なし）と `python3 scripts/ci/ci_wiring_gate.py` が緑
+  - [ ] `python3 scripts/ci/pipeline-next.py check-spec-sync` が `OK`（印が今の決定ログと同じ。CI では G27＝G21 の skill-pipeline の行が毎回見る）
 - [ ] `python3 scripts/ci/layer_audit.py --run --db-range true` が緑（L の DB の層は K-627 の道具で）
 - [ ] G65 の置き場 `scripts/ci/g65.d/K-629.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義に入っている
 - [ ] 手元の CI（このチケットの範囲）が、記録を足した版で緑

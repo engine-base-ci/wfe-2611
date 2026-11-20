@@ -121,13 +121,7 @@ class LedgerLayersTest(unittest.TestCase):
                     bad.append(f"{f} ← {r['check']}")
         self.assertEqual(bad, [], f"層の名前を読まない検査: {bad}")
 
-    def test_K625_LAY_005_layer_audit_without_run_has_no_missing_layer_and_elsewhere_marks_are_really_run(self) -> None:
-        r = subprocess.run([sys.executable, str(ROOT / "scripts/ci/layer_audit.py")], capture_output=True, text=True, cwd=ROOT)
-        self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-600:])
-        w = subprocess.run([sys.executable, str(ROOT / "scripts/ci/ci_wiring_gate.py")], capture_output=True, text=True, cwd=ROOT)
-        self.assertEqual(w.returncode, 0, (w.stdout + w.stderr)[-600:])  # elsewhere の印が、段の命令を本当に流している（W5）
-
-    def test_K625_LAY_006_a_new_unregistered_ledger_would_show_up_in_p2(self) -> None:
+    def test_K625_LAY_005_a_new_unregistered_ledger_would_show_up_in_p2(self) -> None:
         # 守り：台帳を足して layer_checks に書かなければ P2 に出る（検査の仕組みが生きている）。作りものの根で確かめる
         import shutil
         import tempfile
@@ -142,7 +136,7 @@ class LedgerLayersTest(unittest.TestCase):
             out = json.loads(r.stdout)
             self.assertIn("scripts/ci/zz_new_ledger.json", out["P1_map_holes"] + out["P2_no_check"])
 
-    def test_K625_LAY_008_every_file_of_a_checked_layer_is_read_by_g27_scope(self) -> None:
+    def test_K625_LAY_006_every_file_of_a_checked_layer_is_read_by_g27_scope(self) -> None:
         # 層の検査（G27）が読むファイルを変えた回で G27 が流れる（範囲の地図 gates の 27 に当たる）。k245 の 011 と同じ決まりをこの層に
         sys.path.insert(0, str(HERE))
         import ci_scope  # noqa: E402

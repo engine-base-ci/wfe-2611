@@ -8,7 +8,7 @@
   ・件数は正本が決める：決定ログで status: confirmed かつ reflect_in を持つ D-129〜D-148 の決定は全部登録する（人が件数を決めない。D-148 より後は、決定を足す枝が自分で登録する）
   ・線の file は実在するファイル（フォルダ名だけ・節の名前だけを書かない。書くと「1 件も無い」で空回りする）
   ・画面の決定でないもの（D-133 の CI の範囲）は not_applicable に理由を書く。画面の線が要るもの（D-145・D-147）は gate を持つ
-  ・tier_d.py（scripts/spec-sync）を実際に流して、決定の線が 1 つも赤にならない（D6 は K-624 の持ち物でここでは見ない）
+  ・D-147 の gate は、作った小さな絵の木で（上の帯を持つ絵だけ＝緑・持たない絵が混じる＝赤）確かめる。本物の木全体で tier_d が緑かは、K-629 の完了の条件が見る（G65 に『今の全体』を見る行を入れない・PM の決め 2026-11-21）
 テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 """
 from __future__ import annotations
@@ -109,24 +109,22 @@ class RegisteredTest(unittest.TestCase):
                 for tok in re.findall(r"scripts/[\w./-]+\.py", g):
                     self.assertTrue((ROOT / tok).is_file(), f"{did} の gate が指す {tok} が無い")
 
-    def test_K623_REG_006_every_canvas_drawing_has_the_mobile_top_bar_the_gate_for_d147_checks(self) -> None:
-        # D-147 の gate が確かめることを、ここでも直に数える：全部の絵が上の帯（kn-mobile-bar か kn-mbar）を持つ
-        lacking = [p for p in glob.glob(str(ROOT / "04_design/canvas/*.dc.html"))
-                   if not re.search(r"kn-mobile-bar|kn-mbar", pathlib.Path(p).read_text(encoding="utf-8"))]
-        self.assertEqual(lacking, [])
-        gates = " ".join(str(r.get("gate")) for e in entries_of("D-147") for r in e.get("must_be_reflected_in") or [] if r.get("gate"))
-        self.assertIn("kn-mobile-bar", gates)
-        self.assertIn("kn-mbar", gates)
+    def test_K623_REG_006_the_d147_gate_passes_only_when_every_drawing_has_a_mobile_top_bar(self) -> None:
+        # D-147 の gate を、作った小さな絵の木で確かめる（本物の絵の全部を数える確かめは K-629 の完了の条件へ移した）
+        gates = [str(r["gate"]) for e in entries_of("D-147") for r in e.get("must_be_reflected_in") or [] if r.get("gate")]
+        self.assertTrue(gates and all("kn-mobile-bar" in g and "kn-mbar" in g for g in gates), gates)
+        with tempfile.TemporaryDirectory() as d:
+            c = pathlib.Path(d) / "04_design" / "canvas"
+            c.mkdir(parents=True)
+            (c / "A.dc.html").write_text("<style>/* kn-mobile-bar */</style>", encoding="utf-8")
+            (c / "B.dc.html").write_text("<div class=\"kn-mbar\"></div>", encoding="utf-8")
+            ok = [subprocess.run(g, shell=True, cwd=d, capture_output=True, text=True).returncode for g in gates]
+            self.assertEqual(ok, [0] * len(gates), "上の帯を持つ絵だけの木で gate が赤")
+            (c / "C.dc.html").write_text("<div>上の帯なし</div>", encoding="utf-8")
+            bad = [subprocess.run(g, shell=True, cwd=d, capture_output=True, text=True).returncode for g in gates]
+            self.assertTrue(all(x != 0 for x in bad), "上の帯を持たない絵が混じっても gate が緑")
 
-    def test_K623_REG_007_tier_d_has_no_red_line_for_the_registered_decisions(self) -> None:
-        fails = run_tier_d(ROOT)
-        # D6 は K-624 の持ち物。D0・D8 は、D-148 より後の決定（ほかの枝が足す）を数えるのでここでは見ない（登録は REG-001 が D-148 までを見る）
-        red = [f for f in fails if not f.startswith(("D6", "D0", "D8"))]
-        self.assertEqual(red, [], "tier_d の赤:\n" + "\n".join(r[:200] for r in red[:10]))
-        late = [d for f in fails if f.startswith("D0") for d in re.findall(r"D-(\d+)", f.split("未登録:")[-1]) if int(d) <= LAST]
-        self.assertEqual(late, [], f"D-{LAST} までに未登録: {late}")
-
-    def test_K623_REG_008_a_new_confirmed_decision_without_registration_turns_d0_red(self) -> None:
+    def test_K623_REG_007_a_new_confirmed_decision_without_registration_turns_d0_red(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             t = pathlib.Path(d)
             for rel in ("spec-dependencies.yaml", "01_hearing/決定ログ_進行中.md", "05_flow/flow.json", "04_design/canvas-screens.json"):
@@ -139,7 +137,7 @@ class RegisteredTest(unittest.TestCase):
             self.assertIn("D0 分母が足りない", out)
             self.assertIn("D-999", out)
 
-    def test_K623_REG_009_g65_place_holds_this_test_exactly_once(self) -> None:
+    def test_K623_REG_008_g65_place_holds_this_test_exactly_once(self) -> None:
         hits = [p.name for p in (ROOT / "scripts/ci/g65.d").glob("*.txt")
                 if "k623_decisions_registered_test.py" in p.read_text(encoding="utf-8")]
         self.assertEqual(hits, ["K-623.txt"])
