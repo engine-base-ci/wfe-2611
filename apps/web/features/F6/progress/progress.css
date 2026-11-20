@@ -1,0 +1,71 @@
+/* 段 7 の「自分で進める」（頭の行の段の札のメニュー・保留・実績）。下絵の部品（K-66 の切る段）。値は正本のトークン（--k-*）だけ。
+   段の札そのものの塗りは詳細の CSS（.k-detail-stage・data-stage）をそのまま使い、押せる形の印（▾）と鍵の印だけをここで足す */
+
+.k-prog-stage-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+.k-prog-stage-btn:focus-visible {
+  outline: var(--k-c-approvals-chip-on-border);
+  outline-offset: var(--k-s-xs);
+}
+.k-prog-stage-locked {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+}
+/* 箱は本文の道具の帯（詳細の上に貼り付く・z-index 1）より上に出す。メニューの型の置き場（Base UI の Positioner）は transform で重なりの層を作るので、層の順は置き場に持たせる（箱の z-index では届かない）。
+   本来はメニューの型（components/k/menu.tsx）が置き場に順を持つべき所。直すまで、使う側の箱を持つ置き場に当てる */
+[role="presentation"]:has(> .k-prog-menu) {
+  z-index: 2;
+}
+.k-prog-menu {
+  min-width: calc(var(--k-s-2xl) * 2);
+}
+.k-prog-item {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--k-s-md);
+}
+.k-prog-item-note {
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-label-md);
+}
+.k-prog-sep {
+  margin: var(--k-s-xs) 0;
+  border: 0;
+  border-top: var(--k-c-approvals-note-border-top);
+}
+
+/* ---- 実績（右のパネルの属性・日付と時間） ---- */
+.k-prog-time {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-xs);
+}
+.k-prog-time-sub {
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+}
+.k-prog-time-edit {
+  display: grid;
+  gap: var(--k-s-xs);
+}
+.k-prog-time-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--k-s-xs);
+}
+.k-prog-time-row .k-field {
+  width: var(--k-s-2xl);
+}
+.k-prog-time-acts {
+  display: flex;
+  gap: var(--k-s-sm);
+}
