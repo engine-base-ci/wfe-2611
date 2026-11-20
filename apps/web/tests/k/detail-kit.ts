@@ -28,14 +28,7 @@ export const DOC_TOOLS = [
 ] as const;
 
 /** まだ使えない操作（押せない形で出す・D-145.9）の名前。題名の行・本文の道具の帯・子チケットのカード（パネルのタブ「やり取り」は K-392 で押せる形になった） */
-export const DETAIL_INERT = [
-  "複製",
-  "ほかの操作",
-  ...DOC_TOOLS,
-  "版と差分",
-  "子を足す",
-  "つながりを足す",
-] as const;
+export const DETAIL_INERT = ["複製", "ほかの操作", ...DOC_TOOLS, "版と差分", "子を足す", "つながりを足す"] as const;
 
 const asRow = (role: string, name: string): SpecRow => ({
   id: "K226-UI-025",

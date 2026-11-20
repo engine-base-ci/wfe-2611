@@ -127,7 +127,9 @@ test("K392-UI-003 タブ「やり取り」を押す：古い順に 日付の区�
   await expect(panel(page).locator(".k-talk-day")).toHaveText(["10/28（火）", "10/30（木）", "11/01（土）"]);
   await expect(articles(page)).toHaveCount(3);
   const taka = postOf(page, "高本 聖斗", "14:02");
-  await expect(taka.locator(".k-talk-body")).toHaveText("山田様から、支払期日は月末締め翌月末でよいと返事がありました。");
+  await expect(taka.locator(".k-talk-body")).toHaveText(
+    "山田様から、支払期日は月末締め翌月末でよいと返事がありました。",
+  );
   await expect(taka).toContainText("知らせた：鈴木");
   await expect(panel(page).locator(".k-talk-line")).toHaveText([
     /高本 がチケットを作った\s*17:44/,
@@ -226,7 +228,9 @@ test("K392-UI-008 絞り込み：すべて（既定・押されている）・�
   t.on.timeline = () => ok([], meta({ mine_count: 1 }) as unknown as Record<string, unknown>);
   await chip(page, "話だけ").click();
   await expect(chip(page, "話だけ")).toHaveAttribute("aria-pressed", "true");
-  await expect(panel(page).getByText("まだやり取りはありません。気づいたこと・聞きたいことを書いてください")).toBeVisible();
+  await expect(
+    panel(page).getByText("まだやり取りはありません。気づいたこと・聞きたいことを書いてください"),
+  ).toBeVisible();
   expect(t.reads.at(-1)!.get("filter")).toBe("talk");
   t.on.timeline = () => ok([P_SUZU_LIKE()], meta({ mine_count: 1 }) as unknown as Record<string, unknown>);
   await chip(page, /^自分あて/).click();
@@ -274,7 +278,9 @@ test("K392-UI-010 やり取りが空（仕組みの行も無い）：「まだ�
 }) => {
   await mockThread(page, { items: [], meta: { post_count: 0 } });
   await openThread(page);
-  await expect(panel(page).getByText("まだやり取りはありません。気づいたこと・聞きたいことを書いてください")).toBeVisible();
+  await expect(
+    panel(page).getByText("まだやり取りはありません。気づいたこと・聞きたいことを書いてください"),
+  ).toBeVisible();
   await expect(talkTab(page).locator(".k-talk-count")).toHaveCount(0);
   await expect(moreBtn(page)).toHaveCount(0);
 });
@@ -327,11 +333,7 @@ test("K392-UI-013 消した跡：本人が消した行は「高本 が書き込�
   page,
 }) => {
   await mockThread(page, {
-    items: [
-      CREATED(),
-      deleted(TAKA_W, TAKA_W, "2025-11-01 11:09"),
-      deleted(SATO_W, SUZU_W, "2025-11-01 11:20", true),
-    ],
+    items: [CREATED(), deleted(TAKA_W, TAKA_W, "2025-11-01 11:09"), deleted(SATO_W, SUZU_W, "2025-11-01 11:20", true)],
   });
   await openThread(page);
   await expect(panel(page).locator(".k-talk-line")).toHaveText([
@@ -444,7 +446,9 @@ test("K392-UI-018 一覧の右に開く詳細（幅 1440・K-252）はパネル�
 });
 
 for (const w of [320, 375, 768, 1024, 1440]) {
-  test(`K392-UI-019 幅 ${w}：長い本文（区切りの無い長い字・長い名前）でも横溢れ 0・前の書き込みを見るが溢れない`, async ({ page }) => {
+  test(`K392-UI-019 幅 ${w}：長い本文（区切りの無い長い字・長い名前）でも横溢れ 0・前の書き込みを見るが溢れない`, async ({
+    page,
+  }) => {
     await mockThread(page, {
       items: [post(SUZU_W, "2025-11-01 10:20", `https://example.com/${"a".repeat(300)}`), ...THREAD_FULL()],
       meta: OLDER_14,
@@ -476,7 +480,9 @@ test("K392-UI-020 キーボード：Tab でタブ「やり取り」に移って 
   await expect(articles(page)).toHaveCount(4);
 });
 
-test("K392-UI-021 ブラウザの時間帯が日本でなくても、日付の区切りと時刻は日本時間（10/28（火）・14:02）", async ({ browser }) => {
+test("K392-UI-021 ブラウザの時間帯が日本でなくても、日付の区切りと時刻は日本時間（10/28（火）・14:02）", async ({
+  browser,
+}) => {
   const ctx = await browser.newContext({ timezoneId: "America/New_York" });
   const page = await ctx.newPage();
   await mockThread(page);
@@ -486,19 +492,29 @@ test("K392-UI-021 ブラウザの時間帯が日本でなくても、日付の�
   await ctx.close();
 });
 
-test("K392-UI-022 AI の実行の 1 枚を押すと「実行の記録」の板が開く（属性の「実行の記録をすべて見る」と同じ板）", async ({ page }) => {
+test("K392-UI-022 AI の実行の 1 枚を押すと「実行の記録」の板が開く（属性の「実行の記録をすべて見る」と同じ板）", async ({
+  page,
+}) => {
   await mockThread(page);
   await openThread(page);
   await panel(page).locator(".k-talk-run").click();
   await expect(page.getByRole("dialog", { name: "実行の記録" })).toBeVisible();
 });
 
-test("K392-UI-023 仕組みの行（system）は本文の字をそのまま 1 行で出す（AI に任せた・完了にした など F5 が書いた行）", async ({ page }) => {
+test("K392-UI-023 仕組みの行（system）は本文の字をそのまま 1 行で出す（AI に任せた・完了にした など F5 が書いた行）", async ({
+  page,
+}) => {
   await mockThread(page, {
-    items: [system(TAKA_W, "2025-11-01 09:00", "高本のAI に任せました"), system(null, "2025-11-01 09:30", "承認から 24 時間を過ぎました")],
+    items: [
+      system(TAKA_W, "2025-11-01 09:00", "高本のAI に任せました"),
+      system(null, "2025-11-01 09:30", "承認から 24 時間を過ぎました"),
+    ],
   });
   await openThread(page);
-  await expect(panel(page).locator(".k-talk-line")).toHaveText([/高本のAI に任せました\s*09:00/, /承認から 24 時間を過ぎました\s*09:30/]);
+  await expect(panel(page).locator(".k-talk-line")).toHaveText([
+    /高本のAI に任せました\s*09:00/,
+    /承認から 24 時間を過ぎました\s*09:30/,
+  ]);
 });
 
 test("K392-UI-024 変更の 1 行の字（口の葉 K-387・K-388・K-390・K-391 が書く changes の形）：名前は頭に 1 回・欄ごとの字を「・」でつなぐ。実績・開き直した・保留にした・保留の理由を直した・決定を足した／改めた／取り消した。書き込みの要素の id は msg-<書き込みの id>（K-397・K-398 の飛び先）", async ({
@@ -521,11 +537,20 @@ test("K392-UI-024 変更の 1 行の字（口の葉 K-387・K-388・K-390・K-39
         { field: "resume_condition", from: "返事が来たら", to: "11/25 に聞き直す" },
       ]),
       change(TAKA_W, "2025-11-01 09:20", [{ field: "actual_minutes", from: "30 分", to: null }]),
-      change(TAKA_W, "2025-11-01 09:25", [{ field: "decision", from: null, to: "0193c5a0-0000-7000-8000-0000000d0001", note: "add" }]),
-      change(TAKA_W, "2025-11-01 09:30", [
-        { field: "decision", from: "0193c5a0-0000-7000-8000-0000000d0001", to: "0193c5a0-0000-7000-8000-0000000d0002", note: "revise" },
+      change(TAKA_W, "2025-11-01 09:25", [
+        { field: "decision", from: null, to: "0193c5a0-0000-7000-8000-0000000d0001", note: "add" },
       ]),
-      change(TAKA_W, "2025-11-01 09:35", [{ field: "decision", from: "0193c5a0-0000-7000-8000-0000000d0002", to: null, note: "cancel" }]),
+      change(TAKA_W, "2025-11-01 09:30", [
+        {
+          field: "decision",
+          from: "0193c5a0-0000-7000-8000-0000000d0001",
+          to: "0193c5a0-0000-7000-8000-0000000d0002",
+          note: "revise",
+        },
+      ]),
+      change(TAKA_W, "2025-11-01 09:35", [
+        { field: "decision", from: "0193c5a0-0000-7000-8000-0000000d0002", to: null, note: "cancel" },
+      ]),
       post(SUZU_W, "2025-11-01 10:20", "確認しました", { id: P_TAKA_ID }),
     ],
   });

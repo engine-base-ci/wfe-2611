@@ -77,14 +77,26 @@ export interface TimelineItem {
   actor: Who | null;
   message: MessageView | null;
   changes: { field: string; from: string | null; to: string | null; note?: string | null }[] | null;
-  run: { id: string; summary: string; started_at: string; finished_at: string | null; minutes: number | null; result: string } | null;
+  run: {
+    id: string;
+    summary: string;
+    started_at: string;
+    finished_at: string | null;
+    minutes: number | null;
+    result: string;
+  } | null;
   deleted: { by: Who; author: Who; by_manager: boolean } | null;
 }
 
 let seq = 0;
 const nid = () => `0193c5a0-0000-7000-8000-${String(++seq).padStart(12, "0")}`;
 
-export function post(who: Who, at: string, body: string, o: Partial<MessageView> & { id?: string; changes?: TimelineItem["changes"] } = {}): TimelineItem {
+export function post(
+  who: Who,
+  at: string,
+  body: string,
+  o: Partial<MessageView> & { id?: string; changes?: TimelineItem["changes"] } = {},
+): TimelineItem {
   const { id, changes, ...m } = o;
   return {
     id: id ?? nid(),
@@ -143,7 +155,14 @@ export const system = (who: Who | null, at: string, body: string): TimelineItem 
   deleted: null,
 });
 /** result は実行の状態の鍵（done・running・asking・stopped・cancelled・failed・K-383）。字（通った など）にするのは画面 */
-export const runItem = (who: Who, start: string, end: string, minutes: number, summary: string, result = "done"): TimelineItem => ({
+export const runItem = (
+  who: Who,
+  start: string,
+  end: string,
+  minutes: number,
+  summary: string,
+  result = "done",
+): TimelineItem => ({
   id: nid(),
   kind: "run",
   at: jstAt(start),
@@ -176,11 +195,16 @@ export const P_TAKA = () =>
     decided: true,
   });
 export const P_SUZU = () =>
-  post(SUZU_W, "2025-11-01 10:20", "10/19 の追加対応は無償にした件、反映が要るかもしれません。@高本 さん確認お願いします", {
-    id: P_SUZU_ID,
-    mentions: [TAKA_W],
-    notified: [TAKA_W, SATO_W],
-  });
+  post(
+    SUZU_W,
+    "2025-11-01 10:20",
+    "10/19 の追加対応は無償にした件、反映が要るかもしれません。@高本 さん確認お願いします",
+    {
+      id: P_SUZU_ID,
+      mentions: [TAKA_W],
+      notified: [TAKA_W, SATO_W],
+    },
+  );
 export const P_SATO_NEW = () =>
   post(SATO_W, "2025-11-01 10:41", "無償で合意済みなら外して OK です。今日中に出せると助かります", {
     id: P_SATO_ID,
@@ -370,7 +394,12 @@ const BOX = ["width", "height", "x", "y", "background-color", "border-top-color"
 const TXT = ["font-size", "font-weight", "color", "line-height", "texts"];
 const P = "aside.k-detail-panel";
 /** 狭い幅（1023 以下）はパネルが本文の下に回り、本文の長さ（モックと本番で区画が違う）で上下が変わるので、y はパネルの上端から読む */
-const Y_FROM = { max_width: 1440, canvas: P, app: P, why: "パネルの上の本文の区画の数がモックと本番で違う（決定ログの区画・実施事項）ので、パネルの中の上下だけを比べる" };
+const Y_FROM = {
+  max_width: 1440,
+  canvas: P,
+  app: P,
+  why: "パネルの上の本文の区画の数がモックと本番で違う（決定ログの区画・実施事項）ので、パネルの中の上下だけを比べる",
+};
 export const pair = (name: string, sel: string, props: string[], yFrom = true): FidelityPair =>
   ({ name, role: name, canvas: sel, app: sel, props, ...(yFrom ? { y_from: Y_FROM } : {}) }) as FidelityPair;
 /** 読む側の役（K-392） */
@@ -401,8 +430,24 @@ export const COMPOSE_PAIRS: FidelityPair[] = [
   pair("talk-mentions", `${P} .k-talk-mentions`, [...BOX, "texts"]),
   pair("talk-hold", `${P} .k-talk-hold label`, ["x", "y", ...TXT]),
   pair("talk-notify", `${P} .k-talk-notify-who`, [...BOX, "font-size", "texts"]),
-  pair("talk-send", `${P} .k-talk-send button`, ["width", "height", "x", "y", "font-size", "color", "background-color", "texts"]),
-  pair("talk-callout", `${P} .k-talk-composer [role="alert"], ${P} .k-talk-composer .k-callout`, ["x", "y", "width", "font-size", "color", "texts"]),
+  pair("talk-send", `${P} .k-talk-send button`, [
+    "width",
+    "height",
+    "x",
+    "y",
+    "font-size",
+    "color",
+    "background-color",
+    "texts",
+  ]),
+  pair("talk-callout", `${P} .k-talk-composer [role="alert"], ${P} .k-talk-composer .k-callout`, [
+    "x",
+    "y",
+    "width",
+    "font-size",
+    "color",
+    "texts",
+  ]),
   pair("talk-sub", `${P} .k-talk-composer > p.k-talk-sub`, ["x", "y", "font-size", "color", "texts"]),
 ];
 /** 直す・消すの役（K-394）。小窓は頁の上に出るので y はそのまま */

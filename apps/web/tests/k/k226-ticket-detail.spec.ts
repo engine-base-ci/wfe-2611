@@ -283,7 +283,9 @@ test("K226-UI-008 まだ使えない操作（複製・ほかの操作・本文�
   for (const n of [...DETAIL_INERT, "高本のAI と話す", "高本のAI"])
     await expectInert(page, main.getByRole("button", { name: n, exact: true }), n, writes);
   // K-392：パネルのタブ「やり取り」は押せる形（aria-disabled が無い・tabIndex で飛ばさない）
-  const talk = panel(page).getByRole("navigation", { name: "パネルのタブ" }).getByRole("button", { name: "やり取り", exact: true });
+  const talk = panel(page)
+    .getByRole("navigation", { name: "パネルのタブ" })
+    .getByRole("button", { name: "やり取り", exact: true });
   await expect(talk).not.toHaveAttribute("aria-disabled", "true");
   await expect(talk).not.toHaveAttribute("tabindex", "-1");
 });

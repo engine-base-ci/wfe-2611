@@ -78,7 +78,11 @@ describe("K-390 決定を読む", () => {
     const newer = await decision(t, { text: "支払いは翌月末", agoMin: 5 });
     const oldLive = await decision(t, { text: "見積は税込で出す", agoMin: 20 });
     const revised = await decision(t, { text: "支払いは月末", agoMin: 30, superseded: newer });
-    const cancelled = await decision(t, { text: "郵送もする", agoMin: 15, cancelled: { by: writer, reason: "先方が不要と" } });
+    const cancelled = await decision(t, {
+      text: "郵送もする",
+      agoMin: 15,
+      cancelled: { by: writer, reason: "先方が不要と" },
+    });
     const ds = await listOf(viewer, t.id);
     expect(ds.map((d) => d.id)).toEqual([newer, oldLive, revised, cancelled]);
     for (const d of ds) expect(Object.keys(d).sort()).toEqual(KEYS);
@@ -139,7 +143,9 @@ describe("K-390 決定を足す", () => {
 
   it("K390-API-005 決めた人をほかのメンバーにし、ひとことを足す：201・decided_by はその人・decided_note が残る（⑱）", async () => {
     const t = await ticket();
-    const d = await created(await add(writer, t.id, { text: "納品は 12/10", decided_by_member_id: boss.id, decided_note: "先方と合意" }));
+    const d = await created(
+      await add(writer, t.id, { text: "納品は 12/10", decided_by_member_id: boss.id, decided_note: "先方と合意" }),
+    );
     expect(d.decision["decided_by"]).toEqual({ id: boss.id, display_name: "高本" });
     expect(d.decision["decided_note"]).toBe("先方と合意");
     expect((await decisionsOf(t.id))[0]).toMatchObject({ decided_by: boss.id, decided_note: "先方と合意" });
@@ -199,7 +205,12 @@ describe("K-390 決定を足す", () => {
     expect(missing.status).toBe(422);
     expect(fields(await json(missing))).toContain("text");
     // 入れさせない欄（書いた人・決めた時刻・改めた先）は入口の strict で 422
-    const extra = await add(boss, t.id, { text: "支払いは翌月末", created_by: writer.id, decided_at: "2026-11-01T00:00:00Z", revises_id: t.id });
+    const extra = await add(boss, t.id, {
+      text: "支払いは翌月末",
+      created_by: writer.id,
+      decided_at: "2026-11-01T00:00:00Z",
+      revises_id: t.id,
+    });
     expect(extra.status).toBe(422);
     expect((await json(extra))["code"]).toBe("VALIDATION_ERROR");
     expect(await snapshot(t.id)).toEqual(before);
@@ -221,7 +232,10 @@ describe("K-390 決定を足す", () => {
     const removed = await f.person(T.tenantId, T.rootScope, { name: "外された人" });
     await f.admin.query("update members set deleted_at = now() where id = $1", [removed.id]);
     const stopped = await f.person(T.tenantId, T.rootScope, { name: "止められた人" });
-    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [stopped.id, boss.id]);
+    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [
+      stopped.id,
+      boss.id,
+    ]);
     const before = await snapshot(t.id);
     for (const id of [outsider.id, removed.id, stopped.id, "6a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d"]) {
       const r = await add(boss, t.id, { text: "決めた", decided_by_member_id: id });
@@ -243,7 +257,9 @@ describe("K-390 決定を足す", () => {
     expect(j.details).toEqual([{ field: "promoted_to", message: CLIENT_RULE_LATER }]);
     expect((await add(boss, t.id, { text: "請求書は PDF", promoted_to: "everywhere" })).status).toBe(422);
     expect(await snapshot(t.id)).toEqual(before);
-    expect((await created(await add(boss, t.id, { text: "請求書は PDF", promoted_to: "ticket" }))).decision["promoted_to"]).toBe("ticket");
+    expect(
+      (await created(await add(boss, t.id, { text: "請求書は PDF", promoted_to: "ticket" }))).decision["promoted_to"],
+    ).toBe("ticket");
   });
 
   it("K390-API-012 知らせ：担当者でない人が足すと担当者に 1 つ（本文に決めたことの字は入れない）・担当者本人が足すと 0・担当者が止められていると 0（⑲）", async () => {
@@ -294,10 +310,11 @@ describe("K-390 決定を足す", () => {
   it("K390-API-015 DB の守りの 2 層目：見るだけの人が関数 app.ticket_decision_add を直に呼ぶと not_writable・何も書かない", async () => {
     const t = await ticket();
     const before = await snapshot(t.id);
-    const v = await asMember<{ v: Record<string, unknown> }>(viewer, "select app.ticket_decision_add($1, $2::jsonb) as v", [
-      t.id,
-      JSON.stringify({ text: "決めた" }),
-    ]);
+    const v = await asMember<{ v: Record<string, unknown> }>(
+      viewer,
+      "select app.ticket_decision_add($1, $2::jsonb) as v",
+      [t.id, JSON.stringify({ text: "決めた" })],
+    );
     expect(v.v["error"]).toBe("not_writable");
     expect(await snapshot(t.id)).toEqual(before);
   });
@@ -323,13 +340,20 @@ describe("K-390 決定を足す", () => {
   it("K390-API-018 表の決まり：決定は消せない（アプリの接続の delete は権限で断る）・空白だけの字は表が断る・2001 字は入る", async () => {
     const t = await ticket();
     const id = await decision(t);
+    await expect(asMember(boss, "delete from ticket_decisions where id = $1 returning id", [id])).rejects.toThrow(
+      /permission denied/,
+    );
     await expect(
-      asMember(boss, "delete from ticket_decisions where id = $1 returning id", [id]),
-    ).rejects.toThrow(/permission denied/);
-    await expect(
-      f.admin.query("insert into ticket_decisions (tenant_id, ticket_id, text) values ($1, $2, '   ')", [t.tenant, t.id]),
+      f.admin.query("insert into ticket_decisions (tenant_id, ticket_id, text) values ($1, $2, '   ')", [
+        t.tenant,
+        t.id,
+      ]),
     ).rejects.toThrow(/check constraint/);
-    await f.admin.query("insert into ticket_decisions (tenant_id, ticket_id, text) values ($1, $2, $3)", [t.tenant, t.id, "字".repeat(2001)]);
+    await f.admin.query("insert into ticket_decisions (tenant_id, ticket_id, text) values ($1, $2, $3)", [
+      t.tenant,
+      t.id,
+      "字".repeat(2001),
+    ]);
     expect(await num("select count(*) as n from ticket_decisions where ticket_id = $1", [t.id])).toBe(2);
   });
 

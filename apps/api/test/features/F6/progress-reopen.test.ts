@@ -50,7 +50,12 @@ describe("K-388 開き直す（完了 → 作業中）", () => {
     expect(d["changed"]).toBe(true);
     expect(d["stage"]).toMatchObject({ key: "doing", name: "作業中" });
     expect(d["ticket"]).toMatchObject({ completed_at: null, completed_by: null });
-    expect(await row(t.id)).toMatchObject({ stage_key: "doing", completed_at: null, completed_by: null, updated_by: writer.id });
+    expect(await row(t.id)).toMatchObject({
+      stage_key: "doing",
+      completed_at: null,
+      completed_by: null,
+      updated_by: writer.id,
+    });
     const ls = await lines(t.id);
     expect(ls.map((l) => l.body)).toEqual(["佐藤 が開き直した"]);
     expect(ls[0]!.changes).toEqual([{ field: "stage", from: "完了", to: "作業中", note: "開き直した" }]);
@@ -112,10 +117,11 @@ describe("K-388 開き直す（完了 → 作業中）", () => {
     const t = await doneTicket();
     const before = await snapshot(t.id);
     expect((await reopen(viewer, t.id)).status).toBe(403);
-    const v = await asMember<{ v: Record<string, unknown> }>(viewer, "select app.ticket_progress_set($1, $2::jsonb) as v", [
-      t.id,
-      JSON.stringify({ stage_id: await stageOf(T.tenantId, "doing") }),
-    ]);
+    const v = await asMember<{ v: Record<string, unknown> }>(
+      viewer,
+      "select app.ticket_progress_set($1, $2::jsonb) as v",
+      [t.id, JSON.stringify({ stage_id: await stageOf(T.tenantId, "doing") })],
+    );
     expect(v.v["error"]).toBe("not_writable");
     expect(await snapshot(t.id)).toEqual(before);
     expect(await row(t.id)).toMatchObject({ stage_key: "done", completed_by: boss.id });

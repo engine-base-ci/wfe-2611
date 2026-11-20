@@ -56,7 +56,9 @@ const nothing = async (ticketId: string, stageKey: string) => {
   expect(await posts(ticketId)).toHaveLength(0);
   expect(await lines(ticketId)).toHaveLength(0);
   expect((await row(ticketId)).stage_key).toBe(stageKey);
-  expect(await num("select count(*) as n from notifications where payload->>'ticket_id' = $1::text", [ticketId])).toBe(0);
+  expect(await num("select count(*) as n from notifications where payload->>'ticket_id' = $1::text", [ticketId])).toBe(
+    0,
+  );
 };
 
 describe("K-389 書き込みと一緒に段を変える", () => {
@@ -83,7 +85,11 @@ describe("K-389 書き込みと一緒に段を変える", () => {
       resume_condition: "先方の返事が来たら",
     });
     expect(r.status, await r.clone().text()).toBe(201);
-    expect(await row(t.id)).toMatchObject({ stage_key: "hold", hold_reason: "先方の返事待ち", resume_condition: "先方の返事が来たら" });
+    expect(await row(t.id)).toMatchObject({
+      stage_key: "hold",
+      hold_reason: "先方の返事待ち",
+      resume_condition: "先方の返事が来たら",
+    });
     expect((await posts(t.id))[0]!.changes).toEqual([
       { field: "stage", from: "作業中", to: "保留" },
       { field: "hold_reason", from: null, to: "先方の返事待ち" },
@@ -93,7 +99,11 @@ describe("K-389 書き込みと一緒に段を変える", () => {
 
   it("K389-API-003 保留にするのに再開の条件が無い：422 E-VAL-047（欄 resume_condition・文は「再開の条件を書いてください」）・書き込みも段も残らない（1 つの取引）", async () => {
     const t = await ticket({ stage: "doing" });
-    const r = await say(boss, t.id, { body: "止めます", stage_id: await stageOf(T.tenantId, "hold"), hold_reason: "待ち" });
+    const r = await say(boss, t.id, {
+      body: "止めます",
+      stage_id: await stageOf(T.tenantId, "hold"),
+      hold_reason: "待ち",
+    });
     expect(r.status).toBe(422);
     const j = await json(r);
     expect(j["code"]).toBe(VAL_HOLD_RESUME);
@@ -156,7 +166,10 @@ describe("K-389 書き込みと一緒に段を変える", () => {
     });
     expect(r2.status, await r2.clone().text()).toBe(201);
     expect(
-      await num("select count(*) as n from notifications where member_id = $1 and payload->>'ticket_id' = $2::text", [boss.id, u.id]),
+      await num("select count(*) as n from notifications where member_id = $1 and payload->>'ticket_id' = $2::text", [
+        boss.id,
+        u.id,
+      ]),
     ).toBe(1);
   });
 

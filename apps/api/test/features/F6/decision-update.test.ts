@@ -51,13 +51,15 @@ const ok = async (r: Response) => {
   expect(r.status, await r.clone().text()).toBe(200);
   return (await json(r)).data as { decision: Decision; previous: Decision | null; message_id: string };
 };
-const listed = async (ticketId: string) => (((await json(await list(boss, ticketId))).data ?? []) as Decision[]);
+const listed = async (ticketId: string) => ((await json(await list(boss, ticketId))).data ?? []) as Decision[];
 
 describe("K-391 決定を改める", () => {
   it("K391-API-001 担当者でない書ける人が改める：200・新しい行（決めた人は本人・理由）と、古い行に改めた先の印・古い字は変わらない・やり取りに 1 行・一覧は新しい方が先で古い方は「改められた」・previous と decision はどちらも決定の 12 の鍵", async () => {
     const t = await ticket();
     const old = await decision(t, { text: "支払いは月末", agoMin: 30 });
-    const d = await ok(await change(writer, old, { action: "revise", text: "支払いは翌月末", reason: "先方の締めに合わせる" }));
+    const d = await ok(
+      await change(writer, old, { action: "revise", text: "支払いは翌月末", reason: "先方の締めに合わせる" }),
+    );
     expect(Object.keys(d).sort()).toEqual(["decision", "message_id", "previous"]);
     expect(d.decision).toMatchObject({
       text: "支払いは翌月末",
@@ -69,7 +71,20 @@ describe("K-391 決定を改める", () => {
     });
     expect(d.previous).toMatchObject({ id: old, text: "支払いは月末", superseded_by_id: d.decision.id });
     // 改めた行（previous）も新しい行も、K-390 の決定と同じ 12 の鍵
-    const KEYS = ["cancelled", "decided_at", "decided_by", "decided_note", "id", "promoted_to", "reason", "revises_id", "source", "superseded_by_id", "text", "ticket_id"];
+    const KEYS = [
+      "cancelled",
+      "decided_at",
+      "decided_by",
+      "decided_note",
+      "id",
+      "promoted_to",
+      "reason",
+      "revises_id",
+      "source",
+      "superseded_by_id",
+      "text",
+      "ticket_id",
+    ];
     expect(Object.keys(d.previous!).sort()).toEqual(KEYS);
     expect(Object.keys(d.decision).sort()).toEqual(KEYS);
     const rows = await decisionsOf(t.id);
@@ -142,13 +157,16 @@ describe("K-391 決定を取り消す", () => {
           [t.tenant, t.id, text, boss.id, src],
         )
       ).id;
-    const decidedOf = async (m: string) => (await one<{ v: boolean }>("select app.ticket_message_decided($1) as v", [m])).v;
+    const decidedOf = async (m: string) =>
+      (await one<{ v: boolean }>("select app.ticket_message_decided($1) as v", [m])).v;
     const toCancel = await put("郵送もする", cancelSrc);
     const toRevise = await put("支払いは翌月末", reviseSrc);
     expect(await decidedOf(cancelSrc)).toBe(true);
     expect(await decidedOf(reviseSrc)).toBe(true);
     await ok(await change(writer, toCancel, { action: "cancel", reason: "先方が不要と" }));
-    await ok(await change(writer, toRevise, { action: "revise", text: "支払いは翌々月末", reason: "先方の締めが変わった" }));
+    await ok(
+      await change(writer, toRevise, { action: "revise", text: "支払いは翌々月末", reason: "先方の締めが変わった" }),
+    );
     expect(await decidedOf(cancelSrc)).toBe(false);
     expect(await decidedOf(reviseSrc)).toBe(true);
   });
@@ -159,12 +177,18 @@ describe("K-391 決定を取り消す", () => {
     const gone = await decision(t, { text: "郵送もする", agoMin: 5 });
     const d = await ok(await change(writer, gone, { action: "cancel", reason: "先方が不要と" }));
     expect(d.previous).toBeNull();
-    expect(d.decision).toMatchObject({ id: gone, text: "郵送もする", cancelled: { by: { id: writer.id, display_name: "佐藤" }, reason: "先方が不要と" } });
+    expect(d.decision).toMatchObject({
+      id: gone,
+      text: "郵送もする",
+      cancelled: { by: { id: writer.id, display_name: "佐藤" }, reason: "先方が不要と" },
+    });
     const row = (await decisionsOf(t.id)).find((r) => r.id === gone)!;
     expect(row).toMatchObject({ text: "郵送もする", cancelled_by: writer.id, cancel_reason: "先方が不要と" });
     expect(row.cancelled_at).not.toBeNull();
     expect((await changeLines(t.id)).map((l) => l.body)).toEqual(["佐藤 が決定を取り消した"]);
-    expect((await changeLines(t.id))[0]!.changes).toEqual([{ field: "decision", from: gone, to: null, note: "cancel" }]);
+    expect((await changeLines(t.id))[0]!.changes).toEqual([
+      { field: "decision", from: gone, to: null, note: "cancel" },
+    ]);
     expect((await listed(t.id)).map((x) => x.id)).toEqual([keep, gone]);
   });
 
@@ -188,7 +212,10 @@ describe("K-391 決定を取り消す", () => {
     const newer = await decision(t, { agoMin: 1 });
     const revised = await decision(t, { agoMin: 20, superseded: newer });
     const before = await snapshot(t.id);
-    for (const body of [{ action: "cancel", reason: "もう一度" }, { action: "revise", text: "直す" }]) {
+    for (const body of [
+      { action: "cancel", reason: "もう一度" },
+      { action: "revise", text: "直す" },
+    ]) {
       const r = await change(boss, cancelled, body);
       expect(r.status, JSON.stringify(body)).toBe(409);
       expect((await json(r))["code"]).toBe(CONF_CANCELLED);
@@ -237,7 +264,10 @@ describe("K-391 入力と守り", () => {
       [boss.id, "revise"],
       [boss.id, "cancel"],
     ]);
-    expect(ns.map((n) => n.dedupe_key)).toEqual([`${DECISION_KIND}:${d.decision.id}:revise`, `${DECISION_KIND}:${b}:cancel`]);
+    expect(ns.map((n) => n.dedupe_key)).toEqual([
+      `${DECISION_KIND}:${d.decision.id}:revise`,
+      `${DECISION_KIND}:${b}:cancel`,
+    ]);
     const mine = await ticket();
     const c = await decision(mine);
     await ok(await change(boss, c, { action: "cancel", reason: "自分で" }));
@@ -251,7 +281,10 @@ describe("K-391 入力と守り", () => {
     const goneId = await decision(gone);
     await f.admin.query("update tickets set deleted_at = now() where id = $1", [gone.id]);
     const stopped = await f.person(T.tenantId, T.rootScope, { name: "止められた人", ticketAbility: "edit" });
-    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [stopped.id, boss.id]);
+    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [
+      stopped.id,
+      boss.id,
+    ]);
     const body = { action: "cancel", reason: "取り消す" };
     const before = await snapshot(t.id);
     expect((await change(viewer, id, body)).status).toBe(403);
@@ -267,9 +300,17 @@ describe("K-391 入力と守り", () => {
     const t = await ticket();
     const id = await decision(t);
     const before = await snapshot(t.id);
-    const r1 = await asMember<{ v: Record<string, unknown> }>(viewer, "select app.ticket_decision_revise($1, $2, $3) as v", [id, "直す", null]);
+    const r1 = await asMember<{ v: Record<string, unknown> }>(
+      viewer,
+      "select app.ticket_decision_revise($1, $2, $3) as v",
+      [id, "直す", null],
+    );
     expect(r1.v["error"]).toBe("not_writable");
-    const r2 = await asMember<{ v: Record<string, unknown> }>(viewer, "select app.ticket_decision_cancel($1, $2) as v", [id, "取り消す"]);
+    const r2 = await asMember<{ v: Record<string, unknown> }>(
+      viewer,
+      "select app.ticket_decision_cancel($1, $2) as v",
+      [id, "取り消す"],
+    );
     expect(r2.v["error"]).toBe("not_writable");
     expect(await snapshot(t.id)).toEqual(before);
   });
@@ -304,8 +345,16 @@ describe("K-391 入力と守り", () => {
     f.limits["updateTicketDecision"] = 1;
     try {
       const ip = "198.51.100.91";
-      await f.req("PATCH", `/ticket_decisions/${a}`, { body: { action: "cancel", reason: "一回目" }, headers: boss.auth, ip });
-      const r = await f.req("PATCH", `/ticket_decisions/${b}`, { body: { action: "cancel", reason: "二回目" }, headers: boss.auth, ip });
+      await f.req("PATCH", `/ticket_decisions/${a}`, {
+        body: { action: "cancel", reason: "一回目" },
+        headers: boss.auth,
+        ip,
+      });
+      const r = await f.req("PATCH", `/ticket_decisions/${b}`, {
+        body: { action: "cancel", reason: "二回目" },
+        headers: boss.auth,
+        ip,
+      });
       expect(r.status).toBe(429);
       const s = Number((await json(r))["retry_after_sec"]);
       expect(Number.isInteger(s) && s >= 1 && s <= 60).toBe(true);

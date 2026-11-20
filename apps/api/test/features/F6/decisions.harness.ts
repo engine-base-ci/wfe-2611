@@ -37,7 +37,12 @@ export const one = async <R = Record<string, unknown>>(sql: string, p: unknown[]
   (await f.admin.query(sql, p)).rows[0] as R;
 export const num = async (sql: string, p: unknown[] = []) => Number((await one<{ n: string }>(sql, p)).n);
 export const fields = (j: J) => (j.details ?? []).map((d) => d.field);
-export const ctxOf = (p: Person): TenantContext => ({ tenantId: p.tenantId, userId: p.id, role: "member", stepUpAt: null });
+export const ctxOf = (p: Person): TenantContext => ({
+  tenantId: p.tenantId,
+  userId: p.id,
+  role: "member",
+  stepUpAt: null,
+});
 export const asMember = async <R>(p: Person, sql: string, args: unknown[] = []) =>
   withTenant(f.pool as pg.Pool, ctxOf(p), async (cl) => (await cl.query(sql, args)).rows[0] as R);
 
@@ -125,7 +130,13 @@ export const post = async (t: Ticket, by: Person, body = "支払いは翌月末�
 /** 決定の行を直に置く（K-391 の準備・K-390 の並びの確かめ） */
 export const decision = async (
   t: Ticket,
-  o: { text?: string; by?: Person; agoMin?: number; superseded?: string | null; cancelled?: { by: Person; reason: string } } = {},
+  o: {
+    text?: string;
+    by?: Person;
+    agoMin?: number;
+    superseded?: string | null;
+    cancelled?: { by: Person; reason: string };
+  } = {},
 ) =>
   (
     await one<{ id: string }>(
@@ -146,7 +157,8 @@ export const decision = async (
   ).id;
 
 // ---- 口を叩く ----
-export const list = (p: Person, ticketId: string) => f.req("GET", `/tickets/${ticketId}/decisions`, { headers: p.auth });
+export const list = (p: Person, ticketId: string) =>
+  f.req("GET", `/tickets/${ticketId}/decisions`, { headers: p.auth });
 export const add = (p: Person, ticketId: string, body: unknown, headers: Record<string, string> = {}) =>
   f.req("POST", `/tickets/${ticketId}/decisions`, { body, headers: { ...p.auth, ...headers } });
 export const change = (p: Person, decisionId: string, body: unknown) =>
@@ -199,7 +211,8 @@ export const breakWritable = async <R>(title: string, body: () => Promise<R>): P
   const orig = (
     await one<{ def: string }>("select pg_get_functiondef('app.ticket_writable(uuid)'::regprocedure) as def")
   ).def;
-  await f.admin.query(`create or replace function app.ticket_writable(tid uuid) returns boolean language plpgsql stable security definer set search_path = public, app as $$
+  await f.admin
+    .query(`create or replace function app.ticket_writable(tid uuid) returns boolean language plpgsql stable security definer set search_path = public, app as $$
     begin
       if exists (select 1 from tickets x where x.id = tid and x.title = '${title}') then
         raise exception 'K390 の試験で守りを壊した';

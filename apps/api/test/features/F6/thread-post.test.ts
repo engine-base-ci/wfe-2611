@@ -18,7 +18,8 @@ const h = setupThread(["ticket-message-post", "ticket-timeline"]);
 
 const send = (p: Person | null, t: Ticket, body: unknown, headers: Record<string, string> = {}) =>
   h.req(p, "POST", `/tickets/${t.id}/messages`, body, headers);
-const msgs = (t: Ticket) => h.num("select count(*) as n from ticket_messages where ticket_id = $1 and kind = 'post'", [t.id]);
+const msgs = (t: Ticket) =>
+  h.num("select count(*) as n from ticket_messages where ticket_id = $1 and kind = 'post'", [t.id]);
 const inbox = (t: Ticket) =>
   h.f.admin
     .query<{ member_id: string; event_kind_id: string; payload: Record<string, unknown>; dedupe_key: string }>(
@@ -26,12 +27,17 @@ const inbox = (t: Ticket) =>
       [t.id],
     )
     .then((r) => r.rows);
-const fieldsOf = async (r: Response) => (((await h.json(r))["details"] ?? []) as { field: string }[]).map((x) => x.field);
+const fieldsOf = async (r: Response) =>
+  (((await h.json(r))["details"] ?? []) as { field: string }[]).map((x) => x.field);
 
 describe("K-385 書き込む：ふつう", () => {
   it("K385-API-001 ふつう：本文と @ と知らせる人で書くと 201。答えは TimelineItem（kind post・自分の書き込みなので直す・消すができ、新しくない）。DB に 1 行、受け箱は自分以外に 1 人 1 通・貯めない", async () => {
     const t = await h.ticket();
-    const r = await send(h.writer, t, { body: "見積もりを見てください", mention_member_ids: [h.boss.id], notify_member_ids: [h.manager.id] });
+    const r = await send(h.writer, t, {
+      body: "見積もりを見てください",
+      mention_member_ids: [h.boss.id],
+      notify_member_ids: [h.manager.id],
+    });
     expect(r.status).toBe(201);
     const d = (await h.json(r)).data as Item;
     expect(Object.keys(d).sort()).toEqual(ITEM_KEYS);
@@ -97,7 +103,11 @@ describe("K-385 書き込む：ふつう", () => {
 
   it("K385-API-004 自分を @ しても・知らせる人に入れても、自分には知らせない。知らせる人の並びから自分を外して残す", async () => {
     const t = await h.ticket();
-    const r = await send(h.writer, t, { body: "メモ", mention_member_ids: [h.writer.id], notify_member_ids: [h.writer.id, h.boss.id] });
+    const r = await send(h.writer, t, {
+      body: "メモ",
+      mention_member_ids: [h.writer.id],
+      notify_member_ids: [h.writer.id, h.boss.id],
+    });
     expect(r.status).toBe(201);
     const d = (await h.json(r)).data as Item;
     expect(d.message!.notified.map((x) => x.member_id)).toEqual([h.boss.id]);
@@ -123,7 +133,10 @@ describe("K-385 書き込む：選べない人・引用・入力", () => {
     const left = await h.person("抜けた人");
     await h.f.admin.query("update members set deleted_at = now() where id = $1", [left.id]);
     const stopped = await h.person("止められた人");
-    await h.f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [stopped.id, h.boss.id]);
+    await h.f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [
+      stopped.id,
+      h.boss.id,
+    ]);
     for (const p of [h.stranger, h.outsider, left, stopped]) {
       const r = await send(h.writer, t, { body: "呼ぶ", mention_member_ids: [p.id] });
       expect(r.status, p.id).toBe(422);
@@ -152,8 +165,13 @@ describe("K-385 書き込む：選べない人・引用・入力", () => {
     expect(r.status).toBe(201);
     const d = (await h.json(r)).data as Item;
     expect(d.message!.quote).toEqual({ id: src, excerpt: "1 行目\n2 行目" });
-    await h.f.admin.query("update ticket_messages set deleted_at = now(), deleted_by = $2 where id = $1", [src, h.boss.id]);
-    expect((await h.one<{ q: string }>("select quote_text as q from ticket_messages where id = $1", [d.id])).q).toBe("1 行目\n2 行目");
+    await h.f.admin.query("update ticket_messages set deleted_at = now(), deleted_by = $2 where id = $1", [
+      src,
+      h.boss.id,
+    ]);
+    expect((await h.one<{ q: string }>("select quote_text as q from ticket_messages where id = $1", [d.id])).q).toBe(
+      "1 行目\n2 行目",
+    );
     const other = await h.post(await h.ticket(), h.boss, { body: "別のチケット" });
     const sys = await h.post(t, null, { kind: "system", body: "仕組みの行" });
     for (const q of [src, other, sys]) {
@@ -180,7 +198,9 @@ describe("K-385 書き込む：選べない人・引用・入力", () => {
     const big = "a".repeat(900_000);
     const r = await send(h.writer, t, { body: big });
     expect(r.status).toBe(201);
-    expect((await h.one<{ n: number }>("select length(body) as n from ticket_messages where ticket_id = $1", [t.id])).n).toBe(900_000);
+    expect(
+      (await h.one<{ n: number }>("select length(body) as n from ticket_messages where ticket_id = $1", [t.id])).n,
+    ).toBe(900_000);
     const tooBig = await send(h.writer, t, { body: "a".repeat(1_100_000) });
     expect(tooBig.status).toBe(413);
     expect(await msgs(t)).toBe(1);
@@ -208,7 +228,10 @@ describe("K-385 書き込む：段・二度押し・守り・失敗", () => {
       const t = await h.ticket({ stage });
       const r = await send(h.writer, t, { body: "お礼です" });
       expect(r.status, stage).toBe(201);
-      const k = await h.one<{ key: string }>("select s.key from tickets t join ticket_stages s on s.id = t.stage_id where t.id = $1", [t.id]);
+      const k = await h.one<{ key: string }>(
+        "select s.key from tickets t join ticket_stages s on s.id = t.stage_id where t.id = $1",
+        [t.id],
+      );
       expect(k.key, stage).toBe(stage);
     }
   });
@@ -216,7 +239,10 @@ describe("K-385 書き込む：段・二度押し・守り・失敗", () => {
   it("K385-API-013 二度押し：同じ冪等キーで同時に 2 回は 1 行・同じ答え。同じキーで違う本文は 409。キー無しで 2 回は 2 行（わざと 2 回書ける）", async () => {
     const t = await h.ticket();
     const key = { "idempotency-key": `k385-${t.id}` };
-    const [a, b] = await Promise.all([send(h.writer, t, { body: "一回だけ" }, key), send(h.writer, t, { body: "一回だけ" }, key)]);
+    const [a, b] = await Promise.all([
+      send(h.writer, t, { body: "一回だけ" }, key),
+      send(h.writer, t, { body: "一回だけ" }, key),
+    ]);
     expect([a.status, b.status]).toEqual([201, 201]);
     expect(((await h.json(a)).data as Item).id).toBe(((await h.json(b)).data as Item).id);
     expect(await msgs(t)).toBe(1);
@@ -229,7 +255,9 @@ describe("K-385 書き込む：段・二度押し・守り・失敗", () => {
   it("K385-API-014 守り：見えない人・別の会社の人・消したチケットは 404 で何も残らない。取引先の役は 403", async () => {
     const t = await h.ticket();
     for (const p of [h.stranger, h.outsider]) expect((await send(p, t, { body: "入る" })).status, p.id).toBe(404);
-    expect((await h.req(null, "POST", `/tickets/${t.id}/messages`, { body: "先方" }, h.f.as(h.boss, "client"))).status).toBe(403);
+    expect(
+      (await h.req(null, "POST", `/tickets/${t.id}/messages`, { body: "先方" }, h.f.as(h.boss, "client"))).status,
+    ).toBe(403);
     expect(await msgs(t)).toBe(0);
     const gone = await h.ticket();
     await h.f.admin.query("update tickets set deleted_at = now(), deleted_by = $2 where id = $1", [gone.id, h.boss.id]);
@@ -246,7 +274,11 @@ describe("K-385 書き込む：段・二度押し・守り・失敗", () => {
       const codes: number[] = [];
       let last: Response | null = null;
       for (let i = 0; i < 3; i++) {
-        last = await h.f.req("POST", `/tickets/${t.id}/messages`, { body: { body: `上限 ${i}` }, headers: p.auth, ip: "198.51.100.253" });
+        last = await h.f.req("POST", `/tickets/${t.id}/messages`, {
+          body: { body: `上限 ${i}` },
+          headers: p.auth,
+          ip: "198.51.100.253",
+        });
         codes.push(last.status);
       }
       expect(codes).toEqual([201, 201, 429]);
@@ -291,7 +323,7 @@ describe("K-385 書き込む：段・二度押し・守り・失敗", () => {
     const t = await h.ticket();
     const r = await send(h.writer, t, { body: "読めるか", mention_member_ids: [h.boss.id] });
     const id = ((await h.json(r)).data as Item).id;
-    const list = (((await h.json(await h.req(h.boss, "GET", `/tickets/${t.id}/timeline`))).data ?? []) as Item[]);
+    const list = ((await h.json(await h.req(h.boss, "GET", `/tickets/${t.id}/timeline`))).data ?? []) as Item[];
     const x = list.find((i) => i.id === id)!;
     expect(x.message!.body).toBe("読めるか");
     expect(x.message!.is_new).toBe(true);

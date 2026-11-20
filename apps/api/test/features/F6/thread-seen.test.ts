@@ -13,7 +13,8 @@ import { setupThread, type Item, type Person, type Ticket } from "./thread.harne
 
 const h = setupThread(["ticket-timeline-seen", "ticket-timeline"]);
 
-const mark = (p: Person | null, t: Ticket, body: unknown = {}) => h.req(p, "POST", `/tickets/${t.id}/timeline/seen`, body);
+const mark = (p: Person | null, t: Ticket, body: unknown = {}) =>
+  h.req(p, "POST", `/tickets/${t.id}/timeline/seen`, body);
 const row = (t: Ticket, p: Person) =>
   h.one<{ s: Date; n: string } | undefined>(
     "select max(seen_at) as s, count(*) as n from app.ticket_thread_seen where ticket_id = $1 and member_id = $2",
@@ -89,7 +90,9 @@ describe("K-384 最後に開いた時刻を書く", () => {
       expect((await mark(p, t)).status, p.id).toBe(404);
       expect(Number((await row(t, p))!.n)).toBe(0);
     }
-    expect((await h.req(null, "POST", `/tickets/${t.id}/timeline/seen`, {}, h.f.as(h.boss, "client"))).status).toBe(403);
+    expect((await h.req(null, "POST", `/tickets/${t.id}/timeline/seen`, {}, h.f.as(h.boss, "client"))).status).toBe(
+      403,
+    );
     const gone = await h.ticket();
     await h.f.admin.query("update tickets set deleted_at = now(), deleted_by = $2 where id = $1", [gone.id, h.boss.id]);
     expect((await mark(h.boss, gone)).status).toBe(404);
@@ -105,7 +108,11 @@ describe("K-384 最後に開いた時刻を書く", () => {
       const codes: number[] = [];
       let last: Response | null = null;
       for (let i = 0; i < 3; i++) {
-        last = await h.f.req("POST", `/tickets/${t.id}/timeline/seen`, { body: {}, headers: p.auth, ip: "198.51.100.252" });
+        last = await h.f.req("POST", `/tickets/${t.id}/timeline/seen`, {
+          body: {},
+          headers: p.auth,
+          ip: "198.51.100.252",
+        });
         codes.push(last.status);
       }
       expect(codes).toEqual([201, 201, 429]);
@@ -168,6 +175,8 @@ describe("K-384 最後に開いた時刻を書く", () => {
     const late = await h.post(t, h.writer, { body: "後", at: 0 });
     const b = await h.req(h.boss, "GET", `/tickets/${t.id}/timeline`);
     expect(((await h.json(b)).meta as Record<string, unknown>)["new_count"]).toBe(1);
-    expect((((await h.json(b)).data ?? []) as Item[]).filter((x) => x.message?.is_new).map((x) => x.id)).toEqual([late]);
+    expect((((await h.json(b)).data ?? []) as Item[]).filter((x) => x.message?.is_new).map((x) => x.id)).toEqual([
+      late,
+    ]);
   });
 });

@@ -23,10 +23,14 @@ const del = (p: Person | null, id: string) => h.req(p, "DELETE", `/ticket_messag
 const star = (p: Person | null, id: string, headers: Record<string, string> = {}) =>
   h.req(p, "POST", `/ticket_messages/${id}/star`, {}, headers);
 const msg = (id: string) =>
-  h.one<{ body: string; mentions: string[]; edited_at: Date | null; deleted_at: Date | null; deleted_by: string | null; reactions: Record<string, unknown> }>(
-    "select body, mentions, edited_at, deleted_at, deleted_by, reactions from ticket_messages where id = $1",
-    [id],
-  );
+  h.one<{
+    body: string;
+    mentions: string[];
+    edited_at: Date | null;
+    deleted_at: Date | null;
+    deleted_by: string | null;
+    reactions: Record<string, unknown>;
+  }>("select body, mentions, edited_at, deleted_at, deleted_by, reactions from ticket_messages where id = $1", [id]);
 const inboxOf = (id: string) =>
   h.f.admin
     .query<{ member_id: string; event_kind_id: string }>(
@@ -49,13 +53,18 @@ describe("K-386 直す", () => {
     const m = await msg(id);
     expect(m.body).toBe("見積もりは 12 万円です");
     expect(m.edited_at).not.toBeNull();
-    expect(await h.num("select count(*) as n from ticket_messages where ticket_id = $1 and body like '%10 万円%'", [t.id])).toBe(0);
+    expect(
+      await h.num("select count(*) as n from ticket_messages where ticket_id = $1 and body like '%10 万円%'", [t.id]),
+    ).toBe(0);
   });
 
   it("K386-API-002 直して新しく @ した人にだけ知らせる（ticket.mentioned・1 通）。前から @ していた人・自分には知らせない。同じ人を 2 回直して @ しても 2 通目は出さない", async () => {
     const t = await h.ticket();
     const id = await h.post(t, h.writer, { body: "@高本", mentions: [h.boss] });
-    const r = await edit(h.writer, id, { body: "@高本 @鈴木 @佐藤", mention_member_ids: [h.boss.id, h.viewer.id, h.writer.id] });
+    const r = await edit(h.writer, id, {
+      body: "@高本 @鈴木 @佐藤",
+      mention_member_ids: [h.boss.id, h.viewer.id, h.writer.id],
+    });
     expect(r.status).toBe(200);
     expect((await item(r)).message!.mentions.map((x) => x.member_id)).toEqual([h.boss.id, h.viewer.id, h.writer.id]);
     expect(await inboxOf(id)).toEqual([{ member_id: h.viewer.id, event_kind_id: "ticket.mentioned" }]);
@@ -67,9 +76,13 @@ describe("K-386 直す", () => {
   it("K386-API-003 直す守り：書いた本人でない人（マネージャーも）は 403、消した書き込みは 404、変更・仕組みの行は 403。どれも本文は変わらない", async () => {
     const t = await h.ticket();
     const id = await h.post(t, h.writer, { body: "そのまま" });
-    for (const p of [h.boss, h.manager, h.viewer]) expect((await edit(p, id, { body: "書き換え" })).status, p.id).toBe(403);
+    for (const p of [h.boss, h.manager, h.viewer])
+      expect((await edit(p, id, { body: "書き換え" })).status, p.id).toBe(403);
     const gone = await h.post(t, h.writer, { body: "消した" });
-    await h.f.admin.query("update ticket_messages set deleted_at = now(), deleted_by = $2 where id = $1", [gone, h.writer.id]);
+    await h.f.admin.query("update ticket_messages set deleted_at = now(), deleted_by = $2 where id = $1", [
+      gone,
+      h.writer.id,
+    ]);
     expect((await edit(h.writer, gone, { body: "書き換え" })).status).toBe(404);
     const sys = await h.post(t, null, { kind: "system", body: "仕組みの行" });
     expect((await edit(h.writer, sys, { body: "書き換え" })).status).toBe(403);
@@ -232,8 +245,8 @@ describe("K-386 ☆", () => {
     expect(((await msg(id)).reactions["star"] as string[]).sort()).toEqual([h.boss.id, h.manager.id].sort());
     const key = { "idempotency-key": `k386-${id}` };
     await Promise.all([star(h.viewer, id, key), star(h.viewer, id, key)]);
-    expect(((await msg(id)).reactions["star"] as string[])).toContain(h.viewer.id);
-    expect(((await msg(id)).reactions["star"] as string[])).toHaveLength(3);
+    expect((await msg(id)).reactions["star"] as string[]).toContain(h.viewer.id);
+    expect((await msg(id)).reactions["star"] as string[]).toHaveLength(3);
   });
 
   it("K386-API-014 ☆ の守り：閲覧のみの人・グループの外の担当者は押せる。見えない人・別の会社の人は 404。変更・仕組みの行は 404", async () => {
@@ -290,7 +303,11 @@ describe("K-386 3 つの口に共通の守り・失敗", () => {
       };
       // 直す：同じ書き込みを本人が 3 回直す
       await thrice((i) =>
-        h.f.req("PATCH", `/ticket_messages/${id}`, { body: { body: `上限 ${i}` }, headers: h.writer.auth, ip: "198.51.100.252" }),
+        h.f.req("PATCH", `/ticket_messages/${id}`, {
+          body: { body: `上限 ${i}` },
+          headers: h.writer.auth,
+          ip: "198.51.100.252",
+        }),
       );
       // 消す：本人が自分の別々の書き込みを 3 つ消す（同じ物を 2 回消すと 404 になるので別々に）
       const mine = [
@@ -298,9 +315,13 @@ describe("K-386 3 つの口に共通の守り・失敗", () => {
         await h.post(t, h.writer, { body: "消す 2" }),
         await h.post(t, h.writer, { body: "消す 3" }),
       ];
-      await thrice((i) => h.f.req("DELETE", `/ticket_messages/${mine[i]}`, { headers: h.writer.auth, ip: "198.51.100.253" }));
+      await thrice((i) =>
+        h.f.req("DELETE", `/ticket_messages/${mine[i]}`, { headers: h.writer.auth, ip: "198.51.100.253" }),
+      );
       // ☆：同じ書き込みに 3 回
-      await thrice(() => h.f.req("POST", `/ticket_messages/${id}/star`, { body: {}, headers: h.boss.auth, ip: "198.51.100.254" }));
+      await thrice(() =>
+        h.f.req("POST", `/ticket_messages/${id}/star`, { body: {}, headers: h.boss.auth, ip: "198.51.100.254" }),
+      );
     } finally {
       for (const op of ops) h.f.limits[op] = 10_000;
     }
