@@ -5,7 +5,7 @@
   python3 scripts/ci/k623_decisions_registered_test.py      行 ID は K623-REG-NNN（11_tickets/K-623.md の行の表と 1 対 1）
 
 決まり：
-  ・件数は正本が決める：決定ログで status: confirmed かつ reflect_in を持つ D-129 以降の決定は全部登録する（人が件数を決めない）
+  ・件数は正本が決める：決定ログで status: confirmed かつ reflect_in を持つ D-129〜D-148 の決定は全部登録する（人が件数を決めない。D-148 より後は、決定を足す枝が自分で登録する）
   ・線の file は実在するファイル（フォルダ名だけ・節の名前だけを書かない。書くと「1 件も無い」で空回りする）
   ・画面の決定でないもの（D-133 の CI の範囲）は not_applicable に理由を書く。画面の線が要るもの（D-145・D-147）は gate を持つ
   ・tier_d.py（scripts/spec-sync）を実際に流して、決定の線が 1 つも赤にならない（D6 は K-624 の持ち物でここでは見ない）
@@ -32,6 +32,7 @@ LOG = ROOT / "01_hearing" / "決定ログ_進行中.md"
 MAP = ROOT / "spec-dependencies.yaml"
 TIER_D = ROOT / "scripts" / "spec-sync" / "tier_d.py"
 FIRST = 129
+LAST = 148  # この葉が登録する範囲（D-129〜D-148）。これより後の決定は、それを足す枝が自分で登録する（ここで赤にして他の枝の CI を止めない）
 
 
 def log_decisions() -> dict[str, dict]:
@@ -39,7 +40,7 @@ def log_decisions() -> dict[str, dict]:
     out: dict[str, dict] = {}
     text = LOG.read_text(encoding="utf-8")
     for m in re.finditer(r"<!--\s*decision:\s*(D-(\d+))\s(.*?)-->", text, re.S):
-        if int(m.group(2)) < FIRST:
+        if not FIRST <= int(m.group(2)) <= LAST:
             continue
         meta = m.group(3)
         r = re.search(r"reflect_in:\s*\[(.*?)\]", meta, re.S)
@@ -118,8 +119,12 @@ class RegisteredTest(unittest.TestCase):
         self.assertIn("kn-mbar", gates)
 
     def test_K623_REG_007_tier_d_has_no_red_line_for_the_registered_decisions(self) -> None:
-        red = [f for f in run_tier_d(ROOT) if not f.startswith("D6")]
+        fails = run_tier_d(ROOT)
+        # D6 は K-624 の持ち物。D0・D8 は、D-148 より後の決定（ほかの枝が足す）を数えるのでここでは見ない（登録は REG-001 が D-148 までを見る）
+        red = [f for f in fails if not f.startswith(("D6", "D0", "D8"))]
         self.assertEqual(red, [], "tier_d の赤:\n" + "\n".join(r[:200] for r in red[:10]))
+        late = [d for f in fails if f.startswith("D0") for d in re.findall(r"D-(\d+)", f.split("未登録:")[-1]) if int(d) <= LAST]
+        self.assertEqual(late, [], f"D-{LAST} までに未登録: {late}")
 
     def test_K623_REG_008_a_new_confirmed_decision_without_registration_turns_d0_red(self) -> None:
         with tempfile.TemporaryDirectory() as d:

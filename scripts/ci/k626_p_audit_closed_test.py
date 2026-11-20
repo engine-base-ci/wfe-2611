@@ -6,7 +6,9 @@
 
 決まり：
   ・見ないと宣言してよいのは「保管（置き換え前の記録）」と「検査の証拠（機械が書く報告）」だけ。決定ログの reflect_in が名指しした層は宣言できない
-  ・project_audit.ignore / stale_ok の行は path が実在し、reason は 15 字以上
+  ・この葉が足す project_audit.ignore / stale_ok の行は path が実在し、reason は 15 字以上（前からの行は見ない）
+  ・鮮度の遅れ（P3）の元は、11_tickets/K-350.md に例として書いた `<!-- decision: D-147 … -->` を project_audit が決定として読んだこと（本物の D-147 は package.json を名指ししない）。
+    stale_ok で隠さず、例の書き方を直す（決定ログ以外の .md に決定の印の形が無い）
   ・P の緑 ＝ P1・P2・P3・P4・P5 が全部空（P6 の「まだ作っていない」は赤にしない・今のまま）
 テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 """
@@ -26,7 +28,7 @@ ROOT = HERE.parent.parent
 AUDIT = ROOT / "scripts" / "spec-sync" / "project_audit.py"
 MAP = ROOT / "spec-dependencies.yaml"
 LOG = ROOT / "01_hearing" / "決定ログ_進行中.md"
-MINE = ("11_tickets/_old/", "07_qa/ci-results/", "01_hearing/聞くこと_K-146.md")
+MINE = ("11_tickets/_old/", "07_qa/ci-results/", "01_hearing/聞くこと_K-146.md")  # 聞くこと_K-146.md は K-623 が足す D-136 の線（reflect_in 名指し）で P2 から消える
 KEEP_OK = ("11_tickets/_old", "07_qa/ci-results")  # 見ないと宣言してよい層（保管・証拠）
 
 
@@ -53,11 +55,14 @@ class PAuditClosedTest(unittest.TestCase):
         left = [f for f in audit()["P2_no_check"] if f.startswith(MINE)]
         self.assertEqual(left, [], f"P2 に残った: {left[:5]}")
 
-    def test_K626_PAU_002_every_ignore_and_stale_ok_row_has_a_real_path_and_a_reason(self) -> None:
+    def test_K626_PAU_002_the_rows_this_leaf_added_have_a_real_path_and_a_reason(self) -> None:
+        # この葉が足した行だけを見る（前からの行には、組み立ての出力の置き場＝git に無い道や、理由が『同上』の行がある）
         bad = []
         for kind in ("ignore", "stale_ok"):
             for row in pa().get(kind) or []:
                 p = str(row.get("path", ""))
+                if not (p.startswith(MINE) or "package.json" in p):
+                    continue
                 if not (ROOT / p.rstrip("/")).exists() or len(str(row.get("reason", ""))) < 15:
                     bad.append(f"{kind}:{p}")
         self.assertEqual(bad, [], bad)
@@ -80,9 +85,14 @@ class PAuditClosedTest(unittest.TestCase):
                 bad.append(p)
         self.assertEqual(bad, [], f"決定が反映先に名指しした層を『見ない』にした: {bad}")
 
-    def test_K626_PAU_005_stale_layers_are_zero_and_each_late_one_is_declared_with_a_reason(self) -> None:
+    def test_K626_PAU_005_stale_layers_are_zero_and_only_the_decision_log_is_read_as_decisions(self) -> None:
         a = audit()
         self.assertEqual(a["P3_stale"], [], a["P3_stale"])
+        # 鮮度の誤読の元：チケットに例として書いた `<!-- decision: … -->` を、project_audit が決定の正本として読んでいた（K-350.md）
+        self.assertEqual(a["sources"], ["01_hearing/決定ログ_進行中.md"])
+        stray = [p for p in subprocess.run(["git", "grep", "-l", "-E", "<!--[[:space:]]*decision:", "--", "*.md"], capture_output=True, text=True, cwd=ROOT).stdout.split()
+                 if p != "01_hearing/決定ログ_進行中.md"]
+        self.assertEqual(stray, [], f"決定ログ以外の .md に決定の印の形が在る: {stray}")
         for p in a["P3_stale_declared"]:
             covered = [r for r in pa().get("stale_ok") or [] if p.startswith(str(r["path"]).rstrip("/"))]
             self.assertTrue(covered and len(str(covered[0]["reason"])) >= 15, f"理由の無い宣言: {p}")

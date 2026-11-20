@@ -111,7 +111,8 @@ class FreshRunTest(unittest.TestCase):
             self.assertIn(name.group(1), run(["--list-tmp"], env_drop=("DATABASE_URL",)).stdout.split())  # type: ignore[union-attr]
         finally:  # 後片付け：雛形の印を外して捨てる（自分で作った残り物だけ）
             fix = ("const pg=require('pg');(async()=>{const n=process.argv[1];if(!n.startsWith('kaname_tmp_'))process.exit(2);"
-                   "const c=new pg.Client({connectionString:'postgres://postgres:postgres@127.0.0.1:55433/postgres'});await c.connect();"
+                   "const a=process.env.DATABASE_URL_ADMIN||'postgres://postgres:postgres@127.0.0.1:55433/postgres';"
+                   "const c=new pg.Client({connectionString:a.replace(/\\/[^/?]+$/,'/postgres')});await c.connect();"
                    "await c.query('alter database \"'+n+'\" is_template false');await c.query('drop database \"'+n+'\" with (force)');await c.end()})()")
             subprocess.run(["node", "-e", fix, name.group(1)], env={**os.environ, "NODE_PATH": pgdir}, cwd=ROOT, capture_output=True)  # type: ignore[union-attr]
 

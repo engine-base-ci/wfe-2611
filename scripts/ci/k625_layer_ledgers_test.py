@@ -111,10 +111,13 @@ class LedgerLayersTest(unittest.TestCase):
                 if not r.get("check"):
                     continue
                 toks = re.findall(r"scripts/[\w./-]+\.(?:py|mjs)", str(r["check"]))
-                hay = design + "".join((ROOT / t).read_text(encoding="utf-8") for t in toks if (ROOT / t).is_file())
+                hay = "".join((ROOT / t).read_text(encoding="utf-8") for t in toks if (ROOT / t).is_file())
+                if any(t.endswith("design_gate.py") for t in toks):
+                    hay += design  # 置き場を design-gate.json が名指しするのは design_gate.py を呼ぶ行だけ
                 name = pathlib.PurePosixPath(f).name
                 folder = pathlib.PurePosixPath(f).parent.name
-                if name not in hay and folder not in hay:
+                # 名前そのものを読むこと。置き場の名前で通してよいのは、親が `.d` で終わる断片の置き場だけ（`ci` や `web` で通さない）
+                if name not in hay and not (folder.endswith(".d") and folder in hay):
                     bad.append(f"{f} ← {r['check']}")
         self.assertEqual(bad, [], f"層の名前を読まない検査: {bad}")
 
