@@ -55,7 +55,10 @@ for (const w of MATCH_WIDTHS) {
       "talk-compose-stage",
       w,
       async (page) => {
-        await mockThread(page, { items: [CREATED()], extra: { can: { delegate: false, complete: false, progress: true } } });
+        await mockThread(page, {
+          items: [CREATED()],
+          extra: { can: { delegate: false, complete: false, progress: true } },
+        });
         await openThread(page, w);
         await box(page).fill("検収が終わるまで止めます");
         await choose(page, /保留/);
@@ -91,16 +94,37 @@ test("K396-UI-002 状態 ▾ を押す：変えない（✓）・未着手・作
   await expect(stageBtn(page)).toHaveText(/状態\s*変えない/);
 });
 
+test("K396-UI-012 保留中のチケットで状態 ▾ を押す：今の段（保留）の「保留」は押せない形で「理由を書く」の小さな字は出さない（K-395 の頭の札と同じ）。未着手・作業中は選べる", async ({
+  page,
+}) => {
+  await mockThread(page, {
+    band: { stage: "hold" },
+    extra: { stage: { key: "hold", name: "保留" }, can: { delegate: false, complete: false, progress: true } },
+  });
+  await openThread(page);
+  await stageBtn(page).click();
+  const items = page.getByRole("menuitem");
+  await expect(items).toHaveText([/^変えない\s*✓$/, /^未着手$/, /^作業中$/, /^保留$/]);
+  await expect(items.nth(3)).toHaveAttribute("aria-disabled", "true");
+  await expect(items.nth(1)).not.toHaveAttribute("aria-disabled", "true");
+  await expect(items.nth(2)).not.toHaveAttribute("aria-disabled", "true");
+});
+
 test("K396-UI-003 手順 S1：未着手のチケットで「作業中」を選んで書く → 送る値に段（stage_key: doing）。答えの書き込みに「状態：未着手 → 作業中」・詳細を読み直して頭の段の札が作業中・状態 ▾ は「変えない」に戻る", async ({
   page,
 }) => {
-  const t = await mockThread(page, { band: { stage: "todo" }, extra: { can: { delegate: false, complete: false, progress: true } } });
+  const t = await mockThread(page, {
+    band: { stage: "todo" },
+    extra: { can: { delegate: false, complete: false, progress: true } },
+  });
   await openThread(page);
   await choose(page, /^作業中$/);
   await expect(stageBtn(page).locator('[data-stage="doing"]')).toHaveCount(1);
   await box(page).fill("始めます");
   t.on.post = posted("未着手", "作業中");
-  const reread = page.waitForRequest((r) => r.method() === "GET" && /\/api\/v1\/tickets\/[^/]+$/.test(new URL(r.url()).pathname));
+  const reread = page.waitForRequest(
+    (r) => r.method() === "GET" && /\/api\/v1\/tickets\/[^/]+$/.test(new URL(r.url()).pathname),
+  );
   t.base.on.ticket = () => ({ status: 200, body: { data: { ...ticketDoing() } } });
   await send(page).click();
   await reread;
@@ -118,7 +142,14 @@ test("K396-UI-003 手順 S1：未着手のチケットで「作業中」を選�
 /** 読み直しの答え（段が作業中になった詳細） */
 function ticketDoing() {
   return {
-    ticket: { id: "0193c5a0-0000-7000-8000-00000000c063", number: "EG-133", title: "11 月分の請求書を送る", due_on: null, start_on: null, priority: "mid" },
+    ticket: {
+      id: "0193c5a0-0000-7000-8000-00000000c063",
+      number: "EG-133",
+      title: "11 月分の請求書を送る",
+      due_on: null,
+      start_on: null,
+      priority: "mid",
+    },
     sections: [{ key: "purpose", label: "目的", body: { text: "月末の請求を出す" }, version: 1 }],
     kind: { name: "タスク" },
     stage: { name: "作業中", key: "doing" },
@@ -187,17 +218,29 @@ test("K396-UI-006 保留…から「変えない」に戻すと欄は閉じ、�
   await box(page).fill("ただの書き込み");
   await send(page).click();
   await expect.poll(() => t.posts.length).toBe(1);
-  expect(Object.keys(t.posts[0]!.body).sort()).toEqual(["body", "mention_member_ids", "notify_member_ids", "quote_of_id"]);
+  expect(Object.keys(t.posts[0]!.body).sort()).toEqual([
+    "body",
+    "mention_member_ids",
+    "notify_member_ids",
+    "quote_of_id",
+  ]);
 });
 
 for (const [label, band, extra] of [
   ["確認中", { stage: "checking" }, { can: { delegate: false, complete: false, progress: false } }],
   ["承認待ち", { stage: "awaiting_approval" }, { can: { delegate: false, complete: false, progress: false } }],
   ["実行中", { stage: "running" }, { can: { delegate: false, complete: false, progress: false } }],
-  ["完了", { stage: "done", completed: { at: "2026-11-02T06:30:00Z", by: "高本 聖斗" } }, { can: { delegate: false, complete: false, progress: false } }],
+  // 完了は本物の形どおり can.progress が true（開き直すため・K387-API-026）。段が完了なので押せない形になる分かれ道を見る
+  [
+    "完了",
+    { stage: "done", completed: { at: "2026-11-02T06:30:00Z", by: "高本 聖斗" } },
+    { can: { delegate: false, complete: false, progress: true } },
+  ],
   ["閲覧のみ（作業中）", { stage: "doing" }, { can: { delegate: false, complete: false, progress: false } }],
 ] as const) {
-  test(`K396-UI-007 ${label}：状態 ▾ は押せない形（「状態 変えない（変えられません）」）。書き込むことはできる`, async ({ page }) => {
+  test(`K396-UI-007 ${label}：状態 ▾ は押せない形（「状態 変えない（変えられません）」）。書き込むことはできる`, async ({
+    page,
+  }) => {
     const t = await mockThread(page, { band, extra });
     await openThread(page);
     const locked = panel(page).getByRole("button", { name: "状態 変えない（変えられません）" });
@@ -211,7 +254,7 @@ for (const [label, band, extra] of [
   });
 }
 
-test("K396-UI-008 手順 S1 の失敗（409・その間に AI が動き出した）：K-387 の正本の文（AI が動いている間と承認待ちの間は、状態を変えられません）を出し、書いた字と選んだ段は残る。詳細を読み直して状態 ▾ は押せない形になる", async ({
+test("K396-UI-008 手順 S1 の失敗（409・その間に AI が動き出した）：K-387 の正本の文（AI が動いている間と承認待ちの間は、状態を変えられません）を出し、書いた字は残り、読み直して状態 ▾ は押せない形（変えないに戻る）", async ({
   page,
 }) => {
   const code = Object.entries(CATALOG).find(([, m]) => m === LOCKED_TEXT)?.[0];
@@ -223,7 +266,13 @@ test("K396-UI-008 手順 S1 の失敗（409・その間に AI が動き出した
   t.on.post = () => err(409, code!);
   t.base.on.ticket = () => ({
     status: 200,
-    body: { data: { ...ticketDoing(), stage: { name: "確認中", key: "checking" }, can: { delegate: false, complete: false, progress: false } } },
+    body: {
+      data: {
+        ...ticketDoing(),
+        stage: { name: "確認中", key: "checking" },
+        can: { delegate: false, complete: false, progress: false },
+      },
+    },
   });
   await send(page).click();
   await expect(panel(page).locator(".k-talk-composer").getByRole("alert")).toContainText(LOCKED_TEXT);
@@ -231,7 +280,9 @@ test("K396-UI-008 手順 S1 の失敗（409・その間に AI が動き出した
   await expect(panel(page).getByRole("button", { name: "状態 変えない（変えられません）" })).toBeVisible();
 });
 
-test("K396-UI-009 手順 S1 の失敗（503・422）：503 は「送れませんでした…」で字・段・保留の欄は残る。422 の保留の理由の項目は欄の下に出す", async ({ page }) => {
+test("K396-UI-009 手順 S1 の失敗（503・422）：503 は「送れませんでした…」で字・段・保留の欄は残る。422 の保留の理由の項目は欄の下に出す", async ({
+  page,
+}) => {
   const t = await mockThread(page, { extra: { can: { delegate: false, complete: false, progress: true } } });
   await openThread(page);
   await box(page).fill("止めます");
@@ -245,14 +296,23 @@ test("K396-UI-009 手順 S1 の失敗（503・422）：503 は「送れません
   await expect(stageBtn(page).locator('[data-stage="hold"]')).toHaveCount(1);
   t.on.post = () => ({
     status: 422,
-    body: { error: "invalid", code: "E-VAL-001", details: [{ field: "hold_reason", message: "保留の理由が長すぎます" }] },
+    body: {
+      error: "invalid",
+      code: "E-VAL-001",
+      details: [{ field: "hold_reason", message: "保留の理由が長すぎます" }],
+    },
   });
   await send(page).click();
   await expect(panel(page).locator(".k-talk-hold")).toContainText("保留の理由が長すぎます");
 });
 
-test("K396-UI-010 キーボード：状態 ▾ に Tab で移り Enter で開き、↓ と Enter で「作業中」を選べる（未着手のとき）", async ({ page }) => {
-  await mockThread(page, { band: { stage: "todo" }, extra: { can: { delegate: false, complete: false, progress: true } } });
+test("K396-UI-010 キーボード：状態 ▾ に Tab で移り Enter で開き、↓ と Enter で「作業中」を選べる（未着手のとき）", async ({
+  page,
+}) => {
+  await mockThread(page, {
+    band: { stage: "todo" },
+    extra: { can: { delegate: false, complete: false, progress: true } },
+  });
   await openThread(page);
   await stageBtn(page).focus();
   await page.keyboard.press("Enter");

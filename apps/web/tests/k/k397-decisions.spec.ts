@@ -387,7 +387,7 @@ test("K397-UI-016 答えを止めたまま「決定を足す」を 2 回：口�
 
 // ---------------------------------------------------------------- 失敗
 
-test("K397-UI-017 手順 S2 の失敗 422（決めた人の欄の断り E-VAL-043）・403（書く権限が外れた）：422 は小窓の中の欄の下、403 は閉じて区画の上の知らせ・読み直しで「＋ 決定を足す」が消える", async ({
+test("K397-UI-017 手順 S2 の失敗 422（決めた人の欄の断り E-VAL-043）・403（書く権限が外れた）：422 は小窓の中の決めた人の欄の下、403 は閉じて区画の中の頭の知らせ・読み直しで「＋ 決定を足す」が消える", async ({
   page,
 }) => {
   const d = await decisionsApi(page);
@@ -404,7 +404,11 @@ test("K397-UI-017 手順 S2 の失敗 422（決めた人の欄の断り E-VAL-04
     },
   });
   await sendBtn(page).click();
-  await expect(addDialog(page)).toContainText(MSG.byInvalid);
+  // 決めた人の欄（combobox を含む欄）の下の断りの字
+  const byField = addDialog(page)
+    .locator(".k-field")
+    .filter({ has: page.getByRole("combobox", { name: "決めた人" }) });
+  await expect(byField.locator(".k-err")).toHaveText(MSG.byInvalid);
   await expect(addDialog(page)).toBeVisible();
   d.failWrite.push({ status: 403, body: { error: "forbidden", code: "FORBIDDEN" } });
   d.canWrite = false;
@@ -440,7 +444,7 @@ test("K397-UI-018 手順 S2 の失敗 503・網の切れ・401：503 と網の�
   await expect(page).toHaveURL(new RegExp(`/login\\?next=%2Ftickets%2F${TICKET}$`));
 });
 
-test("K397-UI-019 手順 S3 の失敗（人の一覧の口が 503）：決めた人の候補は本人だけ・欄の下に文（仮）・本人で送れる", async ({
+test("K397-UI-019 手順 S3 の失敗（人の一覧の口が 503）：決めた人の候補は本人だけ（名前は /me の表示名）・欄の下に文（仮）・本人で送れる", async ({
   page,
 }) => {
   const d = await decisionsApi(page);
@@ -449,7 +453,8 @@ test("K397-UI-019 手順 S3 の失敗（人の一覧の口が 503）：決めた
   await openAdd(page);
   await expect(addDialog(page)).toContainText(MSG.peopleFailed);
   await byOf(page).click();
-  await expect(page.getByRole("option")).toHaveText(["高本 聖斗"]);
+  // 人の一覧が読めないとき本人の名前の出どころは /me だけ（土台の /me の display_name は「高本」）
+  await expect(page.getByRole("option")).toHaveText(["高本"]);
   await page.keyboard.press("Escape");
   await textOf(page).fill("見積は税込");
   await sendBtn(page).click();
@@ -474,7 +479,7 @@ test("K397-UI-020 幅 320・375・768・1024・1440 で区画（4 件）と小�
   }
 });
 
-test("K397-UI-021 口の数：開いたとき決定の一覧 1 回・人の一覧 0 回。小窓を開くと人の一覧 1 回、開き直しても増えない", async ({
+test("K397-UI-021 口の数：開いたとき決定の一覧 1 回・人の一覧 0 回。小窓を開くと人の一覧 1 回（scope_id を付けず limit 200）、開き直しても増えない", async ({
   page,
 }) => {
   const d = await decisionsApi(page);
@@ -484,13 +489,16 @@ test("K397-UI-021 口の数：開いたとき決定の一覧 1 回・人の一�
   expect(d.memberReads).toBe(0);
   await openAdd(page);
   await expect.poll(() => d.memberReads).toBe(1);
+  // 同じ会社の今のメンバーを読む（チケットのグループで絞らない・K-390 の「同じ会社の今のメンバーを選べる」）
+  expect(d.memberQueries[0]!.has("scope_id")).toBe(false);
+  expect(d.memberQueries[0]!.get("limit")).toBe("200");
   await addDialog(page).getByRole("button", { name: "やめる" }).click();
   await openAdd(page);
   await expect(byOf(page)).toContainText("高本 聖斗");
   expect(d.memberReads).toBe(1);
 });
 
-test("K397-UI-022 種別に決定ログの区画が無い・一覧の右に開く詳細：どちらも決定の一覧の口を呼ばず「＋ 決定を足す」は 0 個。右の詳細は区画の字のまま", async ({
+test("K397-UI-022 種別に決定ログの区画が無い：決定の一覧は詳細と同時に先読みで 1 回読むが区画は描かず「＋ 決定を足す」は 0 個。一覧の右に開く詳細：決定の一覧の口を呼ばず、区画の字のまま", async ({
   page,
 }) => {
   const d = await decisionsApi(page, { intro: "none" });
@@ -498,7 +506,8 @@ test("K397-UI-022 種別に決定ログの区画が無い・一覧の右に開�
   await expect(page.locator("#sec-purpose")).toBeVisible();
   await expect(page.locator("#sec-decisions")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "＋ 決定を足す" })).toHaveCount(0);
-  expect(d.reads).toBe(0);
+  // 頁の形の詳細は、区画の有無が詳細の答えで決まる前に決定の一覧を先読みする（直列の段を 1 に保つ・まとめ役の決め）。描かないだけ
+  await expect.poll(() => d.reads).toBe(1);
   // 一覧の右に開く詳細（K-252）
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await mockList(page, { list: () => ok([listItem(1)], { next_cursor: null }) });

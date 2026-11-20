@@ -59,8 +59,10 @@ interface S {
   /** 段の鍵（null は会社が足した段）。省くと stage と同じ */
   key?: string | null;
   name?: string;
-  /** can.progress（書ける人か） */
+  /** can.progress（書ける人か・仕組みの段の間は口が false を返す） */
   can?: boolean;
+  /** can.actual（実績を書けるか・省くと can と同じ。仕組みの段の間でも書ける人なら true・K-387） */
+  actual?: boolean;
   hold?: Hold | null;
   time?: Time;
   run?: Record<string, unknown> | null;
@@ -95,7 +97,7 @@ function detailOf(s: S): object {
     },
     kind: { name: "タスク", color: "#22345C" },
     stage: { key: s.key === undefined ? s.stage : s.key, name: s.name ?? NAME[s.stage] ?? s.stage },
-    can: { ...base["can"], progress: s.can ?? true },
+    can: { ...base["can"], progress: s.can ?? true, actual: s.actual ?? s.can ?? true },
     hold: s.stage === "hold" ? (s.hold === undefined ? HOLD : s.hold) : null,
     time: s.time ?? TIME,
   });
@@ -361,7 +363,7 @@ for (const [id, d] of Object.entries(DRIVE)) {
 
 // ---------------------------------------------------------------- 段のメニュー
 
-test("K395-UI-002 未着手・書ける人が札を押す（マウス）／Tab と Enter・↓・Esc（キーボード）：メニューの項目は 未着手 ✓・作業中・保留 理由を書く・完了 作業中にしてから の順で、中は色つきの札。Esc で閉じて焦点は札。開くだけでは口を呼ばない", async ({
+test("K395-UI-002 未着手・書ける人が札を押す（マウス）／Esc で焦点が札に戻り、そこから Enter・↓・Esc（キーボード）：メニューの項目は 未着手 ✓・作業中・保留 理由を書く・完了 作業中にしてから の順で、中は色つきの札。Esc で閉じて焦点は札。開くだけでは口を呼ばない", async ({
   page,
 }) => {
   const p = await progressApi(page, { stage: "todo" });
@@ -571,7 +573,7 @@ test("K395-UI-011 保留 ＋ 承認と実行の帯が「実行が止まりまし
 
 // ---------------------------------------------------------------- 変えられない段・人
 
-test("K395-UI-012 確認中・承認待ち・実行中（書ける人）：鍵の札で button ではない・title と読み上げに訳。押してもメニューは開かず口は 0 回", async ({
+test("K395-UI-012 確認中・承認待ち・実行中（書ける人）：鍵の札で button ではない・title と読み上げに訳。押してもメニューは開かず口は 0 回。その間も実績は can.actual で「直す」が出る", async ({
   page,
 }) => {
   const p = await progressApi(page, { stage: "checking" });
@@ -587,10 +589,16 @@ test("K395-UI-012 確認中・承認待ち・実行中（書ける人）：鍵�
     await lock.click();
     await expect(menu(page)).toHaveCount(0);
   }
+  // 仕組みの段の間は口が can.progress を false で返すが、書ける人なら can.actual は true（実績は入れられる・K-387）
+  p.s = { stage: "awaiting_approval", can: false, actual: true };
+  await page.reload();
+  await expect(meta(page).locator(".k-prog-stage-locked")).toHaveText("承認待ち");
+  await openAttr(page);
+  await expect(actual(page).getByRole("button", { name: "直す" })).toBeVisible();
   expect(p.patches).toEqual([]);
 });
 
-test("K395-UI-013 閲覧のみ（can.progress false）× 作業中・保留：札は字だけ・実績に「直す」が無い・保留の帯に「作業中に戻す」が無い・口は 0 回", async ({
+test("K395-UI-013 閲覧のみ（can.progress・can.actual false）× 作業中・保留：札は字だけ・実績に「直す」が無い・保留の帯に「作業中に戻す」が無い・口は 0 回", async ({
   page,
 }) => {
   const p = await progressApi(page, { stage: "doing", can: false });

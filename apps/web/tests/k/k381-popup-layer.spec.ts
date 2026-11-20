@@ -107,6 +107,21 @@ test('K381-SRC-001 apps/web の Base UI の置き場（Menu・Select の Positio
   expect(aim, aim.join("\n")).toEqual([]);
 });
 
+test("K381-SRC-002 メニューの型の開くボタン MenuTrigger は disabled?（送っている間などに押せない形）を受け、aria-disabled を付ける。Base UI の Trigger に native の disabled は渡さない（焦点を落とさない）。押しても開かないことは K395-UI-024 が画面で見る", () => {
+  const s = noComments(readFileSync(join(WEB, "components/k/menu.tsx"), "utf8"));
+  const props = s.match(/export interface MenuTriggerProps\s*\{([^}]*)\}/);
+  expect(props, "MenuTriggerProps が無い").not.toBeNull();
+  expect(props![1]).toMatch(/\bdisabled\?\s*:\s*boolean/);
+  const start = s.indexOf("export function MenuTrigger");
+  expect(start, "MenuTrigger が無い").toBeGreaterThan(-1);
+  const body = s.slice(start, s.indexOf("\nexport ", start + 1));
+  expect(body).toMatch(/\bdisabled\b/);
+  expect(body).toMatch(/aria-disabled/);
+  const trigger = body.match(/<M\.Trigger\b[^>]*>/);
+  expect(trigger, "MenuTrigger が M.Trigger を描かない").not.toBeNull();
+  expect(trigger![0], "M.Trigger に native の disabled を渡している（焦点が落ちる）").not.toMatch(/\sdisabled=/);
+});
+
 test("K381-TK-001 正本 DESIGN-kaname.md の components に popup-layer（zIndex）が在り、作り手 gen_tokens.py が --k-c-popup-layer-z を出す（k-tokens.css が正本どおり・--check が緑）。k.css の .k-popup-layer は z-index: var(--k-c-popup-layer-z) だけを読む", () => {
   const z = designZ();
   const tokens = readFileSync(join(WEB, "styles/k-tokens.css"), "utf8");

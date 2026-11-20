@@ -26,6 +26,7 @@ import {
   stageOf,
   ticket,
   doneTicket,
+  heldTicket,
   row,
   lines,
   notices,
@@ -183,5 +184,45 @@ describe("K-389 書き込みと一緒に段を変える", () => {
     expect(await changesOf(r)).toBeNull();
     expect((await posts(t.id))[0]!.changes).toBeNull();
     expect(await notices(t.id, STAGE_KIND)).toHaveLength(0);
+  });
+
+  it("K389-API-012 段の欄が無いのに保留の理由・再開の条件だけを付けて書く（作業中のチケット・保留中のチケット）：どちらも 422 VALIDATION_ERROR・欄ごとに「保留にするときだけ書けます」・書き込みも保留の列も変わらない（理由を直すのは頭の札の口 K-387）", async () => {
+    const t = await ticket({ stage: "doing" });
+    const r = await say(boss, t.id, { body: "理由だけ", hold_reason: "待ち", resume_condition: "来たら" });
+    expect(r.status).toBe(422);
+    const j = await json(r);
+    expect(j["code"]).toBe("VALIDATION_ERROR");
+    expect(j.details).toEqual([
+      { field: "hold_reason", message: "保留にするときだけ書けます" },
+      { field: "resume_condition", message: "保留にするときだけ書けます" },
+    ]);
+    await nothing(t.id, "doing");
+    const h = await heldTicket("先方の返事待ち", "先方の返事が来たら");
+    const r2 = await say(boss, h.id, { body: "理由を直したい", hold_reason: "見積の確認待ち" });
+    expect(r2.status).toBe(422);
+    expect((await json(r2)).details).toEqual([{ field: "hold_reason", message: "保留にするときだけ書けます" }]);
+    await nothing(h.id, "hold");
+    expect(await row(h.id)).toMatchObject({ hold_reason: "先方の返事待ち", resume_condition: "先方の返事が来たら" });
+  });
+
+  it("K389-API-013 S1 の失敗（段を書いた後、受け箱の行を書く所で DB が落ちた）：500・E-PAGE-003。1 つの取引なので段・保留の列・書き込み・知らせが前のまま", async () => {
+    const t = await ticket({ title: "K389 受け箱が書けない" });
+    await f.admin.query(`create or replace function public.k389_break() returns trigger language plpgsql as $$
+      begin raise exception 'K389 の試験で書けなくした'; end $$`);
+    await f.admin.query(
+      `create trigger k389_break before insert on notifications for each row when (new.payload->>'ticket_id' = '${t.id}') execute function public.k389_break()`,
+    );
+    try {
+      // 担当者（boss）でない人が @ 付きで段を変えて書く＝段を書いた後、受け箱の行を書く所で落ちる
+      const r = await say(writer, t.id, { body: "始めます", mention_member_ids: [boss.id], stage_key: "doing" });
+      expect(r.status).toBe(500);
+      const j = await json(r);
+      expect(j["code"]).toBe("E-PAGE-003");
+      expect(JSON.stringify(j)).not.toContain("書けなくした");
+    } finally {
+      await f.admin.query("drop trigger if exists k389_break on notifications");
+    }
+    await nothing(t.id, "todo");
+    expect((await row(t.id)).updated_by).not.toBe(writer.id);
   });
 });

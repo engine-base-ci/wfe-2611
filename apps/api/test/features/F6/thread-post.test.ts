@@ -57,7 +57,7 @@ describe("K-385 書き込む：ふつう", () => {
       kind: "post",
       author_member_id: h.writer.id,
       body: "見積もりを見てください",
-      mention_member_ids: [h.boss.id],
+      mentions: [h.boss.id],
       notify_member_ids: [h.manager.id],
       created_by: h.writer.id,
     });

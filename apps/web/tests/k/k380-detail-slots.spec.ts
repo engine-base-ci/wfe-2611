@@ -3,7 +3,7 @@
 //   差し込み口の名前と形（段 7・段 9 の後ろの画面の葉が読む）：
 //     features/F4/create-ticket/detail-slots.ts …… 題名の下の帯の順 BAND_ORDER（承認・実行 → 渡し → 保留・代表の答え ㉓）・譲る先 bandYieldTo・
 //                                                   差し込み口に渡す値の形 SlotTicket・帯の順の器 useBandOrder（F5 の帯が出ているかを見張る）
-//     features/F6/detail-slots.tsx ……………………… DetailScope・StageSlot・TitleSlot・HoldBandSlot・SectionSlot・PanelTabsSlot・ActualTimeSlot・
+//     features/F6/detail-slots.tsx ……………………… DetailScope・StageSlot・TitleSlot・HoldBandSlot・SectionSlot・PanelTabsSlot・ActualTimeSlot・EstimateSlot・
 //                                                   usePrefetchDetail（詳細の本体 DetailBody が useRuns の横で呼ぶ先読みの差し込み口・この葉では何もしない・K-392 が中身）
 //     features/F8/handover/detail-slots.tsx ……… DetailScope・AssigneeSlot・HandoverBandSlot・QueueRowSlot
 //   どの差し込み口も、この葉では「中身（children）をそのまま返す」か「何も出さない（null）」。だから詳細と承認待ちの見た目と操作は今のまま。
@@ -80,7 +80,13 @@ const exportsOf = (s: string) => {
   const re = [...c.matchAll(/export\s*\{([^}]*)\}\s*from/g)].flatMap((m) =>
     m[1]!
       .split(",")
-      .map((n) => n.trim().split(/\s+as\s+/).pop()!.trim())
+      .map((n) =>
+        n
+          .trim()
+          .split(/\s+as\s+/)
+          .pop()!
+          .trim(),
+      )
       .filter(Boolean),
   );
   return [...direct, ...re].sort();
@@ -100,13 +106,14 @@ test("K380-SL-001 題名の下の帯の順は 1 か所（detail-slots.ts の BAN
   expect(bandYieldTo("approve", set("handover", "hold"))).toBeNull();
 });
 
-test("K380-SL-002 差し込み口の先の 2 つのファイル：F6 は DetailScope・StageSlot・TitleSlot・HoldBandSlot・SectionSlot・PanelTabsSlot・ActualTimeSlot・usePrefetchDetail、F8 は DetailScope・AssigneeSlot・HandoverBandSlot・QueueRowSlot をちょうど書き出す（export { … } from でもよい）。ファイルの中に定義が在れば、口を呼ばず要素も描かない（中身をそのまま返すか null）", () => {
+test("K380-SL-002 差し込み口の先の 2 つのファイル：F6 は DetailScope・StageSlot・TitleSlot・HoldBandSlot・SectionSlot・PanelTabsSlot・ActualTimeSlot・EstimateSlot・usePrefetchDetail の 9 つ、F8 は DetailScope・AssigneeSlot・HandoverBandSlot・QueueRowSlot をちょうど書き出す（export { … } from でもよい）。ファイルの中に定義が在れば、口を呼ばず要素も描かない（中身をそのまま返すか null）", () => {
   const f6 = src(F6_SLOTS);
   const f8 = src(F8_SLOTS);
   expect(exportsOf(f6)).toEqual(
     [
       "ActualTimeSlot",
       "DetailScope",
+      "EstimateSlot",
       "HoldBandSlot",
       "PanelTabsSlot",
       "SectionSlot",
@@ -131,7 +138,7 @@ test("K380-SL-002 差し込み口の先の 2 つのファイル：F6 は DetailS
   }
 });
 
-test("K380-SL-003 差し込み口は前からのファイルに入っている：ticket-detail.tsx の DetailBody に先読みの F6.usePrefetchDetail、ticket-detail.tsx に F6.DetailScope・F8.DetailScope・F6.StageSlot・F6.TitleSlot・F8.HandoverBandSlot・F6.HoldBandSlot・F6.SectionSlot、detail-panel.tsx に F6.PanelTabsSlot・F6.ActualTimeSlot・F8.AssigneeSlot、queue-table.tsx に F8.QueueRowSlot、detail-head.tsx の頭の行は段の札の差し込み口 stageSlot を受ける", () => {
+test("K380-SL-003 差し込み口は前からのファイルに入っている：ticket-detail.tsx の DetailBody に先読みの F6.usePrefetchDetail、ticket-detail.tsx に F6.DetailScope・F8.DetailScope・F6.StageSlot・F6.TitleSlot・F8.HandoverBandSlot・F6.HoldBandSlot・F6.SectionSlot、detail-panel.tsx に F6.PanelTabsSlot・F6.EstimateSlot・F6.ActualTimeSlot・F8.AssigneeSlot、queue-table.tsx に F8.QueueRowSlot、detail-head.tsx の頭の行は段の札の差し込み口 stageSlot を受ける", () => {
   const want: [string, string[]][] = [
     [
       `${F4}/ticket-detail.tsx`,
@@ -145,7 +152,7 @@ test("K380-SL-003 差し込み口は前からのファイルに入っている�
         "F6.SectionSlot",
       ],
     ],
-    [`${F4}/detail-panel.tsx`, ["F6.PanelTabsSlot", "F6.ActualTimeSlot", "F8.AssigneeSlot"]],
+    [`${F4}/detail-panel.tsx`, ["F6.PanelTabsSlot", "F6.EstimateSlot", "F6.ActualTimeSlot", "F8.AssigneeSlot"]],
     ["features/F5/approve-complete/queue-table.tsx", ["F8.QueueRowSlot"]],
   ];
   const bad: string[] = [];
@@ -207,7 +214,7 @@ test("K380-CV-001 キャンバスの詳細の形の絵 7 枚と作り手 k257.py
 
 // ---- 実ブラウザ：差し込み口を入れても詳細と承認待ちは今のまま ----
 
-test("K380-UI-001 幅 1440・作業中（帯なし）：頭の行・題名・パネルのタブ・属性・区画が今のまま（段の札「作業中」・タブ 属性／やり取り／高本のAI・担当者「高本」・実績は空・区画 3 つ）。帯の入れ物は空で data-shown が無い・描き直しの誤り 0", async ({
+test("K380-UI-001 幅 1440・作業中（帯なし）：頭の行・題名・パネルのタブ・属性・区画が今のまま（段の札「作業中」・タブ 属性／やり取り／高本のAI・担当者「高本」・予定と実績は空・区画 3 つ）。帯の入れ物は空で data-shown が無い・描き直しの誤り 0", async ({
   page,
 }) => {
   const { errors } = await openWith(page, { stage: "doing" }, 1440, {}, "作業中");
@@ -221,6 +228,7 @@ test("K380-UI-001 幅 1440・作業中（帯なし）：頭の行・題名・パ
       .locator(".k-detail-field")
       .filter({ has: page.locator(`dt:text-is("${k}")`) });
   await expect(field("担当者").locator("dd .k-detail-who")).toContainText("高本");
+  await expect(field("予定").locator("dd")).toHaveText("");
   await expect(field("実績").locator("dd")).toHaveText("");
   await expect(page.locator("article.k-detail-card .k-detail-doc > section.k-section")).toHaveCount(3);
   await expect(bands(page)).toHaveCount(1);

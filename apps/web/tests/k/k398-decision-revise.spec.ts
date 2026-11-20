@@ -35,6 +35,7 @@ const MSG = {
   reviseSub: "前の決定は消えず、「改められた」の印が付きます", // ㉒
   cancelDesc: "取り消した印と理由が残ります（消えません）", // モック dec-cancel
   conflict: "この決定は、いま別の人が改めました。読み直してから、もう一度お試しください", // ㉒・E-CONF-031（K-391）
+  conflictCancelled: "この決定は、いま別の人が取り消しました。読み直してから、もう一度お試しください", // E-CONF-033（K-391・仮）
   clientLater: "取引先の画面ができてから使えます", // ㉒
   aiInert: "AI が一文にまとめた案 ── AI の案は、自分の AI と話す画面ができてから使えます", // ⑯
   newReq: "決めたことを書いてください", // E-VAL-042（K-390・K-391 の改めるで新しい決定が空のときも同じ番号）
@@ -456,7 +457,7 @@ test("K398-UI-011 改めるで 409（同時にほかの人が改めた）：小�
   expect(d.patches).toHaveLength(1);
 });
 
-test("K398-UI-012 取り消すで 409：確かめは閉じ、区画の上の知らせに同じ文・一覧を読み直す", async ({ page }) => {
+test("K398-UI-012 取り消すで 409：確かめは閉じ、区画の中の頭の知らせに同じ文・一覧を読み直す", async ({ page }) => {
   const { d } = await ready(page, [D2]);
   await openDetail(page);
   await openCancel(page, D2.text);
@@ -469,6 +470,39 @@ test("K398-UI-012 取り消すで 409：確かめは閉じ、区画の上の知�
   await expect(cancelDialog(page)).toHaveCount(0);
   await expect(logSec(page).locator('[role="alert"]')).toHaveText(MSG.conflict);
   await expect.poll(() => d.reads - before).toBe(1);
+});
+
+test("K398-UI-020 改める・取り消すで 409 E-CONF-033（開いている間にほかの人がその決定を取り消した）：改めるは小窓の中の赤の箱に E-CONF-033 の文（改めましたの字ではない）・ボタンは「閉じて読み直す」だけ・字は残る。取り消すは確かめを閉じて区画の中の頭の知らせに同じ文・一覧を読み直す", async ({
+  page,
+}) => {
+  const { d } = await ready(page, [D2]);
+  await openDetail(page);
+  // 改める
+  await openRevise(page, D2.text);
+  const dlg = reviseDialog(page);
+  await dlg.getByRole("textbox", { name: /新しい決定/ }).fill("月末締め翌月 20 日");
+  d.failWrite.push({ status: 409, body: { error: "conflict", code: "E-CONF-033", message: MSG.conflictCancelled } });
+  await dlg.getByRole("button", { name: "改める" }).click();
+  await expect(dlg).toContainText(MSG.conflictCancelled);
+  await expect(dlg).not.toContainText(MSG.conflict);
+  await expect(dlg.locator(".k-dialog-actions button")).toHaveText(["閉じて読み直す"]);
+  await expect(dlg.getByRole("textbox", { name: /新しい決定/ })).toHaveValue("月末締め翌月 20 日");
+  const before = d.reads;
+  await dlg.getByRole("button", { name: "閉じて読み直す" }).click();
+  await expect(reviseDialog(page)).toHaveCount(0);
+  await expect.poll(() => d.reads - before).toBe(1);
+  // 取り消す
+  await openCancel(page, D2.text);
+  await cancelDialog(page)
+    .getByRole("textbox", { name: /取り消す理由/ })
+    .fill("先方が取り下げた");
+  d.failWrite.push({ status: 409, body: { error: "conflict", code: "E-CONF-033", message: MSG.conflictCancelled } });
+  const before2 = d.reads;
+  await cancelDialog(page).getByRole("button", { name: "取り消す" }).click();
+  await expect(cancelDialog(page)).toHaveCount(0);
+  await expect(logSec(page).locator('[role="alert"]')).toHaveText(MSG.conflictCancelled);
+  await expect.poll(() => d.reads - before2).toBe(1);
+  expect(d.patches).toHaveLength(2);
 });
 
 test("K398-UI-013 決定にする小窓の「取引先のこれから」は押せない：選ばれず、体に promoted_to が無い", async ({

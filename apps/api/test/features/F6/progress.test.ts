@@ -313,7 +313,7 @@ describe("K-387 入力と守り", () => {
     const gone = await ticket();
     await f.admin.query("update tickets set deleted_at = now() where id = $1", [gone.id]);
     const stopped = await f.person(T.tenantId, T.rootScope, { name: "止められた人", ticketAbility: "edit" });
-    await f.admin.query("update members set suspended_at = now() where id = $1", [stopped.id]);
+    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [stopped.id, boss.id]);
     const body = { stage_id: await stageOf(T.tenantId, "doing") };
     const before = await snapshot(t.id);
     expect((await patch(viewer, t.id, body)).status).toBe(403);
@@ -327,7 +327,7 @@ describe("K-387 入力と守り", () => {
 
   it("K387-API-021 担当者が止められている・担当者がいない：担当者でない人が段を変えても知らせは 0・答えは 200", async () => {
     const away = await f.person(T.tenantId, T.rootScope, { name: "休みの人", ticketAbility: "edit" });
-    await f.admin.query("update members set suspended_at = now() where id = $1", [away.id]);
+    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [away.id, boss.id]);
     const doing = await stageOf(T.tenantId, "doing");
     for (const t of [await ticket({ assignee: away }), await ticket({ assignee: null })]) {
       const r = await patch(writer, t.id, { stage_id: doing });
@@ -343,7 +343,7 @@ describe("K-387 入力と守り", () => {
     const v = await asMember<{ v: Record<string, unknown> }>(viewer, "select app.ticket_progress_set($1, $2::jsonb) as v", [t.id, p]);
     expect(v.v["error"]).toBe("not_writable");
     const stopped = await f.person(T.tenantId, T.rootScope, { name: "止められた人 2", ticketAbility: "edit" });
-    await f.admin.query("update members set suspended_at = now() where id = $1", [stopped.id]);
+    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [stopped.id, boss.id]);
     const s = await asMember<{ v: Record<string, unknown> }>(stopped, "select app.ticket_progress_set($1, $2::jsonb) as v", [t.id, p]);
     expect(s.v["error"]).toBe("not_member");
     expect(await snapshot(t.id)).toEqual(before);
@@ -393,22 +393,46 @@ describe("K-387 入力と守り", () => {
       f.limits["updateTicket"] = 10_000;
     }
   });
+
+  it("K387-API-029 S1 の失敗（担当者への受け箱の行を書く所で DB が落ちた）：500・E-PAGE-003。1 つの処理なので段・保留の列・変更の 1 行・知らせが前のまま", async () => {
+    const t = await ticket({ title: "K387 受け箱が書けない" });
+    const before = await snapshot(t.id);
+    await f.admin.query(`create or replace function public.k387_break() returns trigger language plpgsql as $$
+      begin raise exception 'K387 の試験で書けなくした'; end $$`);
+    await f.admin.query(
+      `create trigger k387_break before insert on notifications for each row when (new.payload->>'ticket_id' = '${t.id}') execute function public.k387_break()`,
+    );
+    try {
+      // 担当者（boss）でない人が段を変える＝担当者の受け箱に 1 行を書く所で落ちる
+      const r = await patch(writer, t.id, { stage_key: "hold", hold_reason: "先方の返事待ち", resume_condition: "返事が来たら" });
+      expect(r.status).toBe(500);
+      const j = await json(r);
+      expect(j["code"]).toBe("E-PAGE-003");
+      expect(JSON.stringify(j)).not.toContain("書けなくした");
+      expect(JSON.stringify(j)).not.toContain("先方の返事待ち");
+    } finally {
+      await f.admin.query("drop trigger if exists k387_break on notifications");
+    }
+    expect(await snapshot(t.id)).toEqual(before);
+    expect(await lines(t.id)).toHaveLength(0);
+  });
 });
 
 describe("K-387 詳細（getTicket）の変えられるか・AI の分の時間・保留の帯", () => {
-  it("K387-API-026 can.progress：書ける人で作業中・完了は true、見るだけの人・承認待ちは false", async () => {
+  it("K387-API-026 can.progress（段を変えられるか）：書ける人で作業中・完了は true、見るだけの人・承認待ちは false。can.actual（実績を入れられるか）：書ける人なら作業中・完了・承認待ち（仕組みの段の間）でも true、見るだけの人は false", async () => {
     const doing = await ticket({ stage: "doing" });
     const done = await doneTicket();
     const waiting = await ticket({ stage: "awaiting_approval" });
     const can = async (p: typeof boss, id: string) => {
       const r = await detail(p, id);
       expect(r.status, await r.clone().text()).toBe(200);
-      return ((await json(r)).data!["can"] as Record<string, unknown>)["progress"];
+      const c = (await json(r)).data!["can"] as Record<string, unknown>;
+      return [c["progress"], c["actual"]];
     };
-    expect(await can(writer, doing.id)).toBe(true);
-    expect(await can(boss, done.id)).toBe(true);
-    expect(await can(viewer, doing.id)).toBe(false);
-    expect(await can(boss, waiting.id)).toBe(false);
+    expect(await can(writer, doing.id)).toEqual([true, true]);
+    expect(await can(boss, done.id)).toEqual([true, true]);
+    expect(await can(viewer, doing.id)).toEqual([false, false]);
+    expect(await can(boss, waiting.id)).toEqual([false, true]);
   });
 
   it("K387-API-027 time と hold：time は予定・人の分（実績）・AI の分（終わった実行の長さの合計 2 分＋10 分＝12。走っている実行・別のチケットの実行は数えない）。hold は保留のときだけ理由・再開の条件・時刻・押した人の名前、ほかは null", async () => {

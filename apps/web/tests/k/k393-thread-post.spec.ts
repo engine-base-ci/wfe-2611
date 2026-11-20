@@ -39,7 +39,8 @@ const FAILED = "送れませんでした。もう一度お試しください（�
 const DRAFT_KEY = `kaname.thread.draft.${TICKET}`;
 const send = (page: Page) => panel(page).getByRole("button", { name: /^(書き込む|送っています…)$/ });
 const notifyList = (page: Page) => panel(page).getByRole("list", { name: "知らせる人" });
-const candidates = (page: Page) => panel(page).getByRole("listbox", { name: "呼べる人（このチケットを見られる人だけ）" });
+const candidates = (page: Page) =>
+  panel(page).getByRole("listbox", { name: "呼べる人（このチケットを見られる人だけ）" });
 const composerAlert = (page: Page) => panel(page).locator(".k-talk-composer").getByRole("alert");
 
 // ---------------------------------------------------------------- モックと本番の突き合わせ
@@ -68,7 +69,10 @@ for (const [id, drive] of Object.entries(DRIVE)) {
     test(`K393-UI-001 ${id} 幅 ${w}：書く欄（箱・打つ所・道具・@ の候補・知らせる人・書き込む・失敗の知らせ・補足）の値がモックと同じ`, async ({
       browser,
     }) => {
-      const { rows, bad } = await matchMock(browser, id, w, (page) => drive(page, w), { pairs: COMPOSE_PAIRS, base: MOCK_BASE });
+      const { rows, bad } = await matchMock(browser, id, w, (page) => drive(page, w), {
+        pairs: COMPOSE_PAIRS,
+        base: MOCK_BASE,
+      });
       expect(new Set(rows.map((r) => r.part)), "書く欄で比べた").toContain("talk-box");
       expect(bad, bad.join("\n")).toEqual([]);
     });
@@ -86,16 +90,50 @@ for (const w of [375, 768, 1440]) {
     await openThread(page, w);
     await expect(box(page)).toHaveAttribute("placeholder", "書き込む（@ で人を呼べます）");
     expect(await cssOf(box(page), "font-size")).toBe(w <= 767 ? "16px" : "13px");
-    const ph = await box(page).evaluate((el) => getComputedStyle(el, "::placeholder").fontSize);
-    expect(ph).toBe("13px");
+    // 薄い案内の字：getComputedStyle の ::placeholder は前例が無く値が返る保証が無いので、ページに効いている CSS の規則を読む
+    //   （この幅で効く @media の中も含め、打つ所に当たる ::placeholder の規則のうち最後の font-size。var() はその場の値に直す）
+    const ph = await box(page).evaluate((el) => {
+      const sizes: string[] = [];
+      const walk = (rules: CSSRuleList) => {
+        for (const r of Array.from(rules)) {
+          if (r instanceof CSSMediaRule) {
+            if (matchMedia(r.conditionText).matches) walk(r.cssRules);
+          } else if (r instanceof CSSGroupingRule) walk(r.cssRules);
+          else if (r instanceof CSSStyleRule && r.selectorText.includes("::placeholder") && r.style.fontSize) {
+            const sels = r.selectorText
+              .split(",")
+              .filter((x) => x.includes("::placeholder"))
+              .map((x) => x.replace(/::placeholder/g, "").trim());
+            if (sels.some((x) => el.matches(x))) sizes.push(r.style.fontSize);
+          }
+        }
+      };
+      for (const sheet of Array.from(document.styleSheets)) walk(sheet.cssRules);
+      const last = sizes.at(-1) ?? "";
+      const v = last.match(/^var\((--[\w-]+)\)$/);
+      return v ? getComputedStyle(el).getPropertyValue(v[1]!).trim() : last;
+    });
+    expect(ph, "打つ所に当たる ::placeholder の font-size の規則").toBe("13px");
     const lh = Number.parseFloat(await cssOf(box(page), "line-height"));
     const h = (await box(page).boundingBox())!.height;
     expect(h, "1 行の高さ（2 行分より低い）").toBeLessThan(lh * 2);
     await expect(notifyList(page).locator(".k-talk-notify-who")).toHaveText([/鈴木/, /佐藤/]);
     await expect(notifyList(page)).not.toContainText("高本");
-    await expectInert(page, panel(page).getByRole("button", { name: "担当 変えない（まだ使えません）" }), "担当 ▾", writes);
-    await expectInert(page, panel(page).getByRole("button", { name: "ファイルを添える（まだ使えません）" }), "📎", writes);
-    await expect(panel(page).locator(".k-talk-composer > p.k-talk-sub")).toHaveText("状態を変えると、この書き込みと一緒に残る ・ @ で呼ぶ");
+    await expectInert(
+      page,
+      panel(page).getByRole("button", { name: "担当 変えない（まだ使えません）" }),
+      "担当 ▾",
+      writes,
+    );
+    await expectInert(
+      page,
+      panel(page).getByRole("button", { name: "ファイルを添える（まだ使えません）" }),
+      "📎",
+      writes,
+    );
+    await expect(panel(page).locator(".k-talk-composer > p.k-talk-sub")).toHaveText(
+      "状態を変えると、この書き込みと一緒に残る ・ @ で呼ぶ",
+    );
   });
 }
 
@@ -125,7 +163,9 @@ test("K393-UI-003 手順 S1：書いて「書き込む」→ POST /tickets/:id/m
   expect(t.reads, "書いた後に読み直さない").toHaveLength(1);
 });
 
-test("K393-UI-004 二度押し：送っている間は「送っています…」で押せない。押し直し・Enter でも口は 1 回", async ({ page }) => {
+test("K393-UI-004 二度押し：送っている間は「送っています…」で押せない。押し直し・Enter でも口は 1 回", async ({
+  page,
+}) => {
   const t = await mockThread(page);
   await openThread(page);
   await box(page).fill("了解です");
@@ -151,7 +191,9 @@ for (const [label, kind] of [
     const t = await mockThread(page);
     await openThread(page);
     if (kind === "abort")
-      await page.route(new RegExp(`/api/v1/tickets/${TICKET}/messages$`), (route) => route.abort("failed"), { times: 1 });
+      await page.route(new RegExp(`/api/v1/tickets/${TICKET}/messages$`), (route) => route.abort("failed"), {
+        times: 1,
+      });
     else t.on.post = () => err(503, "SERVICE_UNAVAILABLE");
     await box(page).fill("了解です。10/19 分を外して今日中に送ります");
     await send(page).click();
@@ -170,8 +212,13 @@ for (const [label, kind] of [
 for (const [status, code] of [
   [403, "E-PAGE-002"],
   [404, "E-PAGE-001"],
+  // 409 は段を一緒に変えたとき（K-389 の E-CONF-030・K-396）に出る。この葉の時点の正本に在る 409 の番号で、扱いの形（正本の文・字は残る・reset しない）だけを見る。
+  //   409 のときに読み直しの afterPost を呼ぶことは、afterPost に中身が入る K-396 の K396-UI-008 が見る（この葉の afterPost は何もしない形）
+  [409, "E-CONF-019"],
 ] as const) {
-  test(`K393-UI-006 手順 S1 の失敗（${status}）：正本の文（${code}）を書く欄の上に出し、書いた字は残る`, async ({ page }) => {
+  test(`K393-UI-006 手順 S1 の失敗（${status}）：正本の文（${code}）を書く欄の上に出し、書いた字は残る`, async ({
+    page,
+  }) => {
     const t = await mockThread(page);
     t.on.post = () => err(status, code);
     await openThread(page);
@@ -185,7 +232,11 @@ test("K393-UI-006 手順 S1 の失敗（422）：口の項目の理由（本文�
   const t = await mockThread(page);
   t.on.post = () => ({
     status: 422,
-    body: { error: "invalid", code: "E-VAL-014", details: [{ field: "mention_member_ids", message: "このチケットを見られない人は呼べません" }] },
+    body: {
+      error: "invalid",
+      code: "E-VAL-014",
+      details: [{ field: "mention_member_ids", message: "このチケットを見られない人は呼べません" }],
+    },
   });
   await openThread(page);
   await box(page).fill("了解です");
@@ -194,7 +245,9 @@ test("K393-UI-006 手順 S1 の失敗（422）：口の項目の理由（本文�
   await expect(box(page)).toHaveValue("了解です");
 });
 
-test("K393-UI-007 手順 S1 の失敗（401）：ログインへ移り、書きかけの字はこの端末に残る（入り直して開くと戻る）", async ({ page }) => {
+test("K393-UI-007 手順 S1 の失敗（401）：ログインへ移り、書きかけの字はこの端末に残る（入り直して開くと戻る）", async ({
+  page,
+}) => {
   const t = await mockThread(page);
   t.on.post = () => err(401, "UNAUTHENTICATED");
   await openThread(page);
@@ -234,7 +287,9 @@ test("K393-UI-009 @ の候補：「@鈴」でそのチケットを見られる�
   await box(page).pressSequentially("と@");
   await expect(candidates(page).getByRole("option")).toHaveText([/鈴木 一郎/, /佐藤 花子/, /鈴木 健/]);
   await expect(candidates(page)).not.toContainText("高本");
-  await candidates(page).getByRole("option", { name: /鈴木 健/ }).click();
+  await candidates(page)
+    .getByRole("option", { name: /鈴木 健/ })
+    .click();
   await expect(box(page)).toHaveValue("了解です。@鈴木 と@鈴木 健 ");
   await box(page).pressSequentially("@");
   await expect(candidates(page)).toBeVisible();
@@ -246,19 +301,25 @@ test("K393-UI-009 @ の候補：「@鈴」でそのチケットを見られる�
   expect(JSON.stringify(t.posts[0]!.body)).not.toContain(OUTSIDER);
 });
 
-test("K393-UI-010 表記ゆらぎと入力中の字：全角の「＠」でも候補が出る。かな漢字の変換中の Enter では候補を選ばない", async ({ page }) => {
+test("K393-UI-010 表記ゆらぎと入力中の字：全角の「＠」でも候補が出る。かな漢字の変換中の Enter では候補を選ばない", async ({
+  page,
+}) => {
   await mockThread(page);
   await openThread(page);
   await box(page).fill("＠佐");
   await expect(candidates(page).getByRole("option")).toHaveText([/佐藤 花子/]);
   await box(page).evaluate((el) =>
-    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true })),
+    el.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true }),
+    ),
   );
   await expect(box(page)).toHaveValue("＠佐");
   await expect(candidates(page)).toBeVisible();
 });
 
-test("K393-UI-011 送る前に「@鈴木」の字を消したら、その人は送る @ の人に入れない（字に残っている人だけ）", async ({ page }) => {
+test("K393-UI-011 送る前に「@鈴木」の字を消したら、その人は送る @ の人に入れない（字に残っている人だけ）", async ({
+  page,
+}) => {
   const t = await mockThread(page);
   await openThread(page);
   await box(page).fill("@鈴");
@@ -272,7 +333,7 @@ test("K393-UI-011 送る前に「@鈴木」の字を消したら、その人は�
 
 // ---------------------------------------------------------------- 知らせる人
 
-test("K393-UI-012 知らせる人：× で外す・＋ で「知らせる人を選ぶ」の小窓（今の部品 NotifyPicker・候補はそのチケットを見られる人だけ・自分は出ない・名前で絞れる・合う人がいません）。選んだ人を送る", async ({
+test("K393-UI-012 知らせる人：× で外す・＋ で「知らせる人を選ぶ」の小窓（今の部品 NotifyPicker・絞る欄の見出しは「知らせる人」・候補はそのチケットを見られる人だけ・自分は出ない・名前で絞れる・合う人がいません）。選んだ人を送る", async ({
   page,
 }) => {
   const t = await mockThread(page);
@@ -285,9 +346,13 @@ test("K393-UI-012 知らせる人：× で外す・＋ で「知らせる人を�
   const people = dlg.getByRole("group", { name: "知らせる人の候補" }).getByRole("checkbox");
   await expect(people).toHaveCount(3); // 鈴木 一郎・佐藤 花子・鈴木 健（見られない人・自分は出ない）
   await expect(dlg).not.toContainText("高本");
-  await dlg.getByRole("textbox", { name: "知らせる人" }).fill("ｹﾝ");
+  // NotifyPicker の字の口（この葉が足す label・placeholder）：作る画面の字（作ったことを知らせる人・自動で届く）は出さない
+  const filter = dlg.getByRole("textbox", { name: "知らせる人", exact: true });
+  await expect(filter).toHaveAttribute("placeholder", "名前で絞り込む");
+  await expect(dlg).not.toContainText("作ったことを知らせる人");
+  await filter.fill("ｹﾝ");
   await expect(dlg.getByText("合う人がいません")).toBeVisible();
-  await dlg.getByRole("textbox", { name: "知らせる人" }).fill("健");
+  await filter.fill("健");
   await dlg.getByRole("checkbox", { name: "鈴木 健" }).check();
   await dlg.getByRole("button", { name: "閉じる" }).click();
   await expect(dlg).toHaveCount(0);
@@ -305,9 +370,7 @@ test("K393-UI-013 引用：書き込みの「引用」を押すと書く欄の�
   page,
 }) => {
   const t = await mockThread(page, {
-    items: [
-      post(SUZU_W, "2025-11-01 10:20", "1 行目の字\n2 行目の字\n3 行目の字", { id: P_TAKA_ID }),
-    ],
+    items: [post(SUZU_W, "2025-11-01 10:20", "1 行目の字\n2 行目の字\n3 行目の字", { id: P_TAKA_ID })],
   });
   await openThread(page);
   await postOf(page, "鈴木 一郎", "10:20").getByRole("button", { name: "引用" }).click();
@@ -342,9 +405,14 @@ test("K393-UI-014 書きかけ：送るまでその端末に残る（一覧へ�
   await expect(box(page)).toHaveValue("書きかけの字");
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: /11 月分の請求書を送る/ })).toBeVisible();
-  await panel(page).getByRole("navigation", { name: "パネルのタブ" }).getByRole("button", { name: /^やり取り/ }).click();
+  await panel(page)
+    .getByRole("navigation", { name: "パネルのタブ" })
+    .getByRole("button", { name: /^やり取り/ })
+    .click();
   await expect(box(page)).toHaveValue("書きかけの字");
-  expect(await page.evaluate(() => Object.keys(window.localStorage).filter((k) => k.startsWith("kaname.thread.draft.")))).toEqual([DRAFT_KEY]);
+  expect(
+    await page.evaluate(() => Object.keys(window.localStorage).filter((k) => k.startsWith("kaname.thread.draft."))),
+  ).toEqual([DRAFT_KEY]);
   t.on.post = () => err(503, "SERVICE_UNAVAILABLE");
   await send(page).click();
   await expect(composerAlert(page)).toContainText(FAILED);
@@ -357,17 +425,28 @@ test("K393-UI-014 書きかけ：送るまでその端末に残る（一覧へ�
 
 // ---------------------------------------------------------------- 誰でも・どの段でも書ける
 
-test("K393-UI-015 完了したチケットにも書ける（⑭）：書く欄は押せ、状態 ▾ は押せない形。書いても段は変わらない（送る値に段を入れない）", async ({ page }) => {
-  const t = await mockThread(page, { band: { stage: "done", completed: { at: "2026-11-02T06:30:00Z", by: "高本 聖斗" } } });
+test("K393-UI-015 完了したチケットにも書ける（⑭）：書く欄は押せ、状態 ▾ は押せない形。書いても段は変わらない（送る値に段を入れない）", async ({
+  page,
+}) => {
+  const t = await mockThread(page, {
+    band: { stage: "done", completed: { at: "2026-11-02T06:30:00Z", by: "高本 聖斗" } },
+  });
   await openThread(page);
   await expect(panel(page).getByRole("button", { name: /^状態 変えない/ })).toHaveAttribute("aria-disabled", "true");
   await box(page).fill("お疲れさまでした");
   await send(page).click();
   await expect(postOf(page, "高本 聖斗", "11:02")).toBeVisible();
-  expect(Object.keys(t.posts[0]!.body).sort()).toEqual(["body", "mention_member_ids", "notify_member_ids", "quote_of_id"]);
+  expect(Object.keys(t.posts[0]!.body).sort()).toEqual([
+    "body",
+    "mention_member_ids",
+    "notify_member_ids",
+    "quote_of_id",
+  ]);
 });
 
-test("K393-UI-016 段を変えられない人（閲覧のみ・can.progress が false）も書ける（⑧ 読める人は書ける）", async ({ page }) => {
+test("K393-UI-016 段を変えられない人（閲覧のみ・can.progress が false）も書ける（⑧ 読める人は書ける）", async ({
+  page,
+}) => {
   const t = await mockThread(page, { extra: { can: { delegate: false, complete: false, progress: false } } });
   await openThread(page);
   await box(page).fill("質問です");
@@ -378,7 +457,9 @@ test("K393-UI-016 段を変えられない人（閲覧のみ・can.progress が 
 });
 
 test("K393-UI-017 書いた行が見える所まで動く（一覧が長くても、足した行がパネルの見える所に入る）", async ({ page }) => {
-  const many = Array.from({ length: 20 }, (_, i) => post(SUZU_W, `2025-11-01 0${Math.floor(i / 10)}:${String(10 + i).slice(-2)}`, `書き込み ${i}`));
+  const many = Array.from({ length: 20 }, (_, i) =>
+    post(SUZU_W, `2025-11-01 0${Math.floor(i / 10)}:${String(10 + i).slice(-2)}`, `書き込み ${i}`),
+  );
   await mockThread(page, { items: many });
   await openThread(page);
   await box(page).fill("いちばん下に足す");

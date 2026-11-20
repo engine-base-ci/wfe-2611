@@ -54,7 +54,7 @@ const ok = async (r: Response) => {
 const listed = async (ticketId: string) => (((await json(await list(boss, ticketId))).data ?? []) as Decision[]);
 
 describe("K-391 決定を改める", () => {
-  it("K391-API-001 担当者でない書ける人が改める：200・新しい行（決めた人は本人・理由）と、古い行に改めた先の印・古い字は変わらない・やり取りに 1 行・一覧は新しい方が先で古い方は「改められた」", async () => {
+  it("K391-API-001 担当者でない書ける人が改める：200・新しい行（決めた人は本人・理由）と、古い行に改めた先の印・古い字は変わらない・やり取りに 1 行・一覧は新しい方が先で古い方は「改められた」・previous と decision はどちらも決定の 12 の鍵", async () => {
     const t = await ticket();
     const old = await decision(t, { text: "支払いは月末", agoMin: 30 });
     const d = await ok(await change(writer, old, { action: "revise", text: "支払いは翌月末", reason: "先方の締めに合わせる" }));
@@ -68,6 +68,10 @@ describe("K-391 決定を改める", () => {
       cancelled: null,
     });
     expect(d.previous).toMatchObject({ id: old, text: "支払いは月末", superseded_by_id: d.decision.id });
+    // 改めた行（previous）も新しい行も、K-390 の決定と同じ 12 の鍵
+    const KEYS = ["cancelled", "decided_at", "decided_by", "decided_note", "id", "promoted_to", "reason", "revises_id", "source", "superseded_by_id", "text", "ticket_id"];
+    expect(Object.keys(d.previous!).sort()).toEqual(KEYS);
+    expect(Object.keys(d.decision).sort()).toEqual(KEYS);
     const rows = await decisionsOf(t.id);
     expect(rows).toHaveLength(2);
     expect(rows.find((r) => r.id === old)).toMatchObject({ text: "支払いは月末", superseded_by_id: d.decision.id });
@@ -247,7 +251,7 @@ describe("K-391 入力と守り", () => {
     const goneId = await decision(gone);
     await f.admin.query("update tickets set deleted_at = now() where id = $1", [gone.id]);
     const stopped = await f.person(T.tenantId, T.rootScope, { name: "止められた人", ticketAbility: "edit" });
-    await f.admin.query("update members set suspended_at = now() where id = $1", [stopped.id]);
+    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [stopped.id, boss.id]);
     const body = { action: "cancel", reason: "取り消す" };
     const before = await snapshot(t.id);
     expect((await change(viewer, id, body)).status).toBe(403);

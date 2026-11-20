@@ -4,7 +4,7 @@
 //     GET   /api/v1/tickets/:id/decisions   → { data: Decision[]（K-390 の 12 の鍵・source は {id, at, deleted}）, meta: { can_write } }
 //     POST  /api/v1/tickets/:id/decisions   ← { text, reason, decided_by_member_id, decided_note, source_message_id? } → 201 { data: { decision, message_id } }
 //     PATCH /api/v1/ticket_decisions/:id    ← { action: "revise", text, reason } | { action: "cancel", reason } → 200 { data: { decision, previous, message_id } }（K-398）
-//   決めた人の候補は前からの口 GET /api/v1/members（scope_id）。本人の Bridge（127.0.0.1:38617）には届かせない（土台が止める）。固定の待ちは使わない。
+//   決めた人の候補は前からの口 GET /api/v1/members（scope_id は付けない・limit 200＝同じ会社の今のメンバー・作る画面の tickets-page.tsx と同じ読み方）。本人の Bridge（127.0.0.1:38617）には届かせない（土台が止める）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, type Page, type Route } from "@playwright/test";
 import { ME, TICKET, mockApi, ticketOf, withBand, type Band, type Mock } from "../features/F5/approve-complete.harness";
@@ -110,6 +110,8 @@ export interface DecMock {
   canWrite: boolean;
   reads: number;
   memberReads: number;
+  /** 人の一覧の口の問い合わせ（URL の search。scope_id が無いことを見る） */
+  memberQueries: URLSearchParams[];
   posts: Record<string, unknown>[];
   patches: { id: string; body: Record<string, unknown> }[];
   /** 次の答え（順に使う）。"abort" は網の切れ */
@@ -177,6 +179,7 @@ export async function decisionsApi(page: Page, o: DecOptions = {}): Promise<DecM
     canWrite: o.canWrite ?? true,
     reads: 0,
     memberReads: 0,
+    memberQueries: [],
     posts: [],
     patches: [],
     failRead: [],
@@ -258,6 +261,7 @@ export async function decisionsApi(page: Page, o: DecOptions = {}): Promise<DecM
   await page.route("**/api/v1/members*", async (route: Route) => {
     if (route.request().method() !== "GET") return route.fallback();
     d.memberReads++;
+    d.memberQueries.push(new URL(route.request().url()).searchParams);
     const f = d.failMembers.shift();
     if (f) return json(route, f);
     return json(route, { status: 200, body: { data: PEOPLE, meta: { limit: 200 } } });

@@ -33,10 +33,17 @@ const CATALOG: Record<string, string> = Object.fromEntries(Object.values(ENTRIES
 const FAILED = "送れませんでした。もう一度お試しください（書いた字は残っています）";
 const MINE_ID = "0193c5a0-0000-7000-8000-0000000f0101";
 const OTHER_ID = "0193c5a0-0000-7000-8000-0000000f0102";
-const MINE = () => post(TAKA_W, "2025-11-01 11:02", "了解です。10/19 分を外して今日中に送ります", { id: MINE_ID, stars: 0 });
+const MINE = () =>
+  post(TAKA_W, "2025-11-01 11:02", "了解です。10/19 分を外して今日中に送ります", { id: MINE_ID, stars: 0 });
 const OTHER = (o: { can_delete?: boolean } = {}) =>
-  post(SUZU_W, "2025-11-01 10:20", "10/19 の追加対応は無償にした件", { id: OTHER_ID, stars: 1, can_edit: false, can_delete: o.can_delete ?? false });
-const more = (page: Page, name: string, time: string) => postOf(page, name, time).getByRole("button", { name: "この書き込みの操作" });
+  post(SUZU_W, "2025-11-01 10:20", "10/19 の追加対応は無償にした件", {
+    id: OTHER_ID,
+    stars: 1,
+    can_edit: false,
+    can_delete: o.can_delete ?? false,
+  });
+const more = (page: Page, name: string, time: string) =>
+  postOf(page, name, time).getByRole("button", { name: "この書き込みの操作" });
 const editBox = (page: Page) => panel(page).getByRole("textbox", { name: "書き込みを直す" });
 const dialog = (page: Page) => page.getByRole("alertdialog").or(page.getByRole("dialog"));
 
@@ -69,7 +76,10 @@ for (const [id, drive] of Object.entries(DRIVE)) {
     test(`K394-UI-001 ${id} 幅 ${w}：「…」のメニュー・その場で直す欄とボタン・消す確かめの小窓（題・引用・ボタン）の値がモックと同じ`, async ({
       browser,
     }) => {
-      const { rows, bad } = await matchMock(browser, id, w, (page) => drive(page, w), { pairs: EDIT_PAIRS, base: MOCK_BASE });
+      const { rows, bad } = await matchMock(browser, id, w, (page) => drive(page, w), {
+        pairs: EDIT_PAIRS,
+        base: MOCK_BASE,
+      });
       expect(rows.length, "比べた役がある").toBeGreaterThan(1);
       expect(bad, bad.join("\n")).toEqual([]);
     });
@@ -82,7 +92,11 @@ test("K394-UI-002 「…」：自分の書き込みは 直す・消す…／マ�
   page,
 }) => {
   await mockThread(page, {
-    items: [MINE(), OTHER({ can_delete: true }), post(SUZU_W, "2025-11-01 11:30", "別の人の書き込み", { can_edit: false, can_delete: false })],
+    items: [
+      MINE(),
+      OTHER({ can_delete: true }),
+      post(SUZU_W, "2025-11-01 11:30", "別の人の書き込み", { can_edit: false, can_delete: false }),
+    ],
   });
   await openThread(page);
   await more(page, "高本 聖斗", "11:02").click();
@@ -137,7 +151,9 @@ test("K394-UI-004 手順 S1：直す → その場の欄に今の本文。「や
   const p = postOf(page, "高本 聖斗", "11:02");
   await expect(p.locator(".k-talk-body")).toHaveText("了解です。10/19 分を外して明日送ります");
   await expect(p.locator(".k-talk-post-head")).toContainText("直した 11/01 11:05");
-  expect(t.edits).toEqual([{ id: MINE_ID, body: { body: "了解です。10/19 分を外して明日送ります", mention_member_ids: [] } }]);
+  expect(t.edits).toEqual([
+    { id: MINE_ID, body: { body: "了解です。10/19 分を外して明日送ります", mention_member_ids: [] } },
+  ]);
   expect(t.reads).toHaveLength(1);
 });
 
@@ -149,7 +165,9 @@ test("K394-UI-005 直して新しく @：直す欄でも @ の候補（K-393 の
   await more(page, "高本 聖斗", "11:02").click();
   await page.getByRole("menuitem", { name: "直す" }).click();
   await editBox(page).fill("確認してください @佐");
-  await expect(panel(page).getByRole("listbox", { name: "呼べる人（このチケットを見られる人だけ）" }).getByRole("option")).toHaveText([/佐藤 花子/]);
+  await expect(
+    panel(page).getByRole("listbox", { name: "呼べる人（このチケットを見られる人だけ）" }).getByRole("option"),
+  ).toHaveText([/佐藤 花子/]);
   await editBox(page).press("Enter");
   await expect(editBox(page)).toHaveValue("確認してください @佐藤 ");
   await panel(page).getByRole("button", { name: "直す", exact: true }).click();
@@ -186,7 +204,9 @@ test("K394-UI-007 直す欄が空白だけなら「直す」を押せない・Es
   await expect(panel(page).getByRole("button", { name: "直す", exact: true })).toBeDisabled();
   await editBox(page).press("Escape");
   await expect(editBox(page)).toHaveCount(0);
-  await expect(postOf(page, "高本 聖斗", "11:02").locator(".k-talk-body")).toHaveText("了解です。10/19 分を外して今日中に送ります");
+  await expect(postOf(page, "高本 聖斗", "11:02").locator(".k-talk-body")).toHaveText(
+    "了解です。10/19 分を外して今日中に送ります",
+  );
   expect(t.edits).toHaveLength(0);
 });
 
@@ -242,7 +262,9 @@ test("K394-UI-010 マネージャーが人の書き込みを消す：確かめ�
   await page.getByRole("menuitem", { name: "消す…" }).click();
   await expect(dialog(page)).toContainText("「マネージャーの 高本 が 鈴木 の書き込みを消しました」の 1 行が残ります");
   await dialog(page).getByRole("button", { name: "消す", exact: true }).click();
-  await expect(panel(page).locator(".k-talk-line")).toHaveText([/マネージャーの 高本 が 鈴木 の書き込みを消しました\s*11:20/]);
+  await expect(panel(page).locator(".k-talk-line")).toHaveText([
+    /マネージャーの 高本 が 鈴木 の書き込みを消しました\s*11:20/,
+  ]);
   expect(t.deletes).toEqual([OTHER_ID]);
 });
 
@@ -293,6 +315,9 @@ test("K394-UI-013 手順 S3：☆ を押すと POST /ticket_messages/:id/star・
   await expect(star()).toHaveAttribute("aria-pressed", "true");
   open();
   await expect.poll(() => t.stars.length).toBe(1);
+  // 1 回目の答えが画面に着いて押せる形に戻ってから 2 回目を押す（答えを待つ間の押しは捨てる決まり・K394-UI-014）
+  await expect(star()).not.toHaveAttribute("aria-disabled", "true");
+  await expect(star()).toHaveText("☆ 2");
   t.on.star = (id) => ({ status: 200, body: { data: { id, stars: 1, starred: false } } });
   await star().click();
   await expect(star()).toHaveText("☆ 1");
@@ -317,9 +342,12 @@ for (const [label, kind] of [
   ["503", "503"],
   ["網の切れ", "abort"],
 ] as const) {
-  test(`K394-UI-015 手順 S3 の失敗（${label}）：押した形と数は元（☆ 1）に戻り、パネルに知らせを出す`, async ({ page }) => {
+  test(`K394-UI-015 手順 S3 の失敗（${label}）：押した形と数は元（☆ 1）に戻り、パネルに知らせを出す`, async ({
+    page,
+  }) => {
     const t = await mockThread(page, { items: [OTHER()] });
-    if (kind === "abort") await page.route(/\/api\/v1\/ticket_messages\/[^/]+\/star$/, (route) => route.abort("failed"));
+    if (kind === "abort")
+      await page.route(/\/api\/v1\/ticket_messages\/[^/]+\/star$/, (route) => route.abort("failed"));
     else t.on.star = () => err(503, "SERVICE_UNAVAILABLE");
     await openThread(page);
     const star = postOf(page, "鈴木 一郎", "10:20").locator(".k-talk-act").first();

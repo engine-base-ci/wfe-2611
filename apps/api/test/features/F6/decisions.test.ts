@@ -98,7 +98,7 @@ describe("K-390 決定を読む", () => {
 });
 
 describe("K-390 決定を足す", () => {
-  it("K390-API-004 書ける人が直接書く（決めた人を送らない）：201・決めた人は本人・行が 1 つ・やり取りに 1 行「佐藤 が決定を足した」・答えの形", async () => {
+  it("K390-API-004 書ける人が直接書く（決めた人を送らない）：201・決めた人は本人・行が 1 つ・やり取りに 1 行「佐藤 が決定を足した」・証跡 1 行（ticket_decision.add・C2・payload は決定の id だけ）・答えの形", async () => {
     const t = await ticket();
     const d = await created(await add(writer, t.id, { text: "支払いは翌月末", reason: "先方の締めに合わせる" }));
     expect(Object.keys(d).sort()).toEqual(["decision", "message_id"]);
@@ -122,6 +122,17 @@ describe("K-390 決定を足す", () => {
     expect(ls.map((l) => l.body)).toEqual(["佐藤 が決定を足した"]);
     expect(ls[0]!.changes).toEqual([{ field: "decision", from: null, to: d.decision.id, note: "add" }]);
     expect(ls[0]!.author_member_id).toBe(writer.id);
+    // 証跡（関門 C2）：action ticket_decision.add の 1 行・payload は決定の id だけ（決めたことの字は入れない）
+    const audits = await f.admin
+      .query<{ actor_member_id: string; choke_point_id: string; payload: Record<string, unknown> }>(
+        "select actor_member_id, choke_point_id, payload from audit_events where action = 'ticket_decision.add' and payload::text like '%' || $1 || '%'",
+        [d.decision.id],
+      )
+      .then((r) => r.rows);
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({ actor_member_id: writer.id, choke_point_id: "C2" });
+    expect(Object.values(audits[0]!.payload)).toEqual([d.decision.id]);
+    expect(JSON.stringify(audits[0]!.payload)).not.toContain("翌月末");
     // 別の GET で読み直しても同じ 1 件
     expect((await listOf(boss, t.id)).map((x) => x.id)).toEqual([d.decision.id]);
   });
@@ -174,7 +185,7 @@ describe("K-390 決定を足す", () => {
     expect(await snapshot(t.id)).toEqual(before);
   });
 
-  it("K390-API-008 決めたことが空・空白だけ（全角）・制御文字だけ・欄が無い：422（空は E-VAL-042・欄 text）・何も書かない", async () => {
+  it("K390-API-008 決めたことが空・空白だけ（全角）・制御文字だけ・欄が無い：422（空は E-VAL-042・欄 text）。入れさせない欄（created_by・decided_at・revises_id）は 422 VALIDATION_ERROR（strict）。どれも何も書かない", async () => {
     const t = await ticket();
     const before = await snapshot(t.id);
     for (const text of ["", "　 ", "\u0001\u0002"]) {
@@ -187,6 +198,10 @@ describe("K-390 決定を足す", () => {
     const missing = await add(boss, t.id, { reason: "理由だけ" });
     expect(missing.status).toBe(422);
     expect(fields(await json(missing))).toContain("text");
+    // 入れさせない欄（書いた人・決めた時刻・改めた先）は入口の strict で 422
+    const extra = await add(boss, t.id, { text: "支払いは翌月末", created_by: writer.id, decided_at: "2026-11-01T00:00:00Z", revises_id: t.id });
+    expect(extra.status).toBe(422);
+    expect((await json(extra))["code"]).toBe("VALIDATION_ERROR");
     expect(await snapshot(t.id)).toEqual(before);
   });
 
@@ -206,7 +221,7 @@ describe("K-390 決定を足す", () => {
     const removed = await f.person(T.tenantId, T.rootScope, { name: "外された人" });
     await f.admin.query("update members set deleted_at = now() where id = $1", [removed.id]);
     const stopped = await f.person(T.tenantId, T.rootScope, { name: "止められた人" });
-    await f.admin.query("update members set suspended_at = now() where id = $1", [stopped.id]);
+    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [stopped.id, boss.id]);
     const before = await snapshot(t.id);
     for (const id of [outsider.id, removed.id, stopped.id, "6a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d"]) {
       const r = await add(boss, t.id, { text: "決めた", decided_by_member_id: id });
@@ -244,7 +259,7 @@ describe("K-390 決定を足す", () => {
     await created(await add(boss, mine.id, { text: "値引きはしない" }));
     expect(await notices(mine.id)).toHaveLength(0);
     const away = await f.person(T.tenantId, T.rootScope, { name: "休みの人", ticketAbility: "edit" });
-    await f.admin.query("update members set suspended_at = now() where id = $1", [away.id]);
+    await f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [away.id, boss.id]);
     const awayT = await ticket({ assignee: away });
     await created(await add(writer, awayT.id, { text: "値引きはしない" }));
     expect(await notices(awayT.id)).toHaveLength(0);

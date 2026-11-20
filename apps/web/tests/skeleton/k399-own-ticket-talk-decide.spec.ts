@@ -10,7 +10,7 @@
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 import { randomUUID } from "node:crypto";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { API, admin } from "../_lib/api";
+import { API, admin, loginAs } from "../_lib/api";
 import { AI, ticketState, workOf, type Job, type PcWork } from "../_lib/f5-flow";
 import { Mailbox } from "../_lib/mailbox";
 import { newcomer, ownIp, type Newcomer } from "../_lib/newcomer";
@@ -29,6 +29,8 @@ const MSG = {
   stageLine: "が状態を 未着手 → 作業中 に変えた", // ㉒ 更新の記録の 1 行
   timeLine: "が実績を 1 時間 に変えた", // ㉒
   decisionLine: "が決定を足した", // ㉒
+  holdChange: "状態：作業中 → 保留", // ⑮4 書き込みと一緒に残った変更（K-392 の字）
+  holdBand: "保留中です", // ④ 保留の帯（K-395・㉒）
   waitingMe: "あなたの承認を待っています", // K-63 の帯
 } as const;
 const SECTIONS = {
@@ -59,6 +61,8 @@ const openTalk = async (page: Page) => {
   await tab(page, /^やり取り/).click();
   await expect(tab(page, /^やり取り/)).toHaveAttribute("aria-current", "page");
 };
+/** DB の今の時刻（受け箱の数の起点。台の時計と DB の時計のずれに左右されない） */
+const dbNow = async (): Promise<Date> => (await admin<{ n: Date }>("select now() as n"))[0]!.n;
 /** やり取りに書いて、口が 201 で受けるのを待つ */
 async function write(page: Page, text: string): Promise<void> {
   await openTalk(page);
@@ -109,7 +113,7 @@ test.describe.serial("通し：自分でやるチケットを進めて、話し�
   let ctx: BrowserContext;
   let page: Page;
   let me: Newcomer;
-  let mate: { memberId: string };
+  let mate: { memberId: string; token: string };
   let t: string;
   const title = `請求書を送る 段7 通し ${randomUUID().slice(0, 6)}`;
   let postAt = new Date();
@@ -125,7 +129,7 @@ test.describe.serial("通し：自分でやるチケットを進めて、話し�
       me.memberId,
       m.memberId,
     ]);
-    mate = { memberId: m.memberId };
+    mate = { memberId: m.memberId, token: m.token };
     t = await ticketOf(page, me, title, SECTIONS);
   });
   test.afterAll(async () => {
@@ -144,13 +148,19 @@ test.describe.serial("通し：自分でやるチケットを進めて、話し�
     await expect(panel(page)).toContainText(MSG.stageLine);
   });
 
-  test("K399-T1-002 やり取りで @ して書く：一覧の下に出る・DB に kind post が 1 つ（mentions に同僚）・同僚の受け箱にちょうど 1 通・自分には 0", async () => {
-    postAt = new Date(Date.now() - 1000);
+  test("K399-T1-002 やり取りで @ して、知らせる人にも同僚を足して書く：一覧の下に出る・DB に kind post が 1 つ（mentions に同僚）・同僚の受け箱にちょうど 1 通（@ と知らせる人の両方でも 1 通）・自分には 0", async () => {
+    postAt = await dbNow();
     await openTalk(page);
     await composer(page).fill("宛名を確かめます @同僚");
     await panel(page)
       .getByRole("option", { name: /同僚 七/ })
       .click();
+    // 知らせる人にも同僚を足す（最初の知らせる人は担当者と承認する人＝本人なので外れている）
+    await panel(page).getByRole("button", { name: "知らせる人を足す" }).click();
+    const pick = page.getByRole("dialog", { name: "知らせる人を選ぶ" });
+    await pick.getByRole("checkbox", { name: /同僚 七/ }).check();
+    await pick.getByRole("button", { name: "閉じる" }).click();
+    await expect(panel(page).getByRole("list", { name: "知らせる人" })).toContainText("同僚 七");
     const res = page.waitForResponse(
       (r) => r.request().method() === "POST" && /\/api\/v1\/tickets\/[^/]+\/messages$/.test(new URL(r.url()).pathname),
     );
@@ -216,6 +226,59 @@ test.describe.serial("通し：自分でやるチケットを進めて、話し�
     expect(row!.m).toBe(60);
     await openTalk(page);
     await expect(panel(page)).toContainText(MSG.timeLine);
+  });
+
+  test("K399-T1-006 同僚（担当者でない人）が書く欄の「状態 ▾」で保留を選び、理由と再開の条件を入れて書く：DB の段が hold・その書き込みに段の変更・同僚の画面に「状態：作業中 → 保留」・本人（担当者）の受け箱にちょうど 1 通・本人の画面に保留の帯。本人が帯から作業中に戻す", async ({
+    browser,
+  }) => {
+    const ctx2 = await browser.newContext({ timezoneId: "Asia/Tokyo" });
+    await ownIp(ctx2, 69);
+    const since = await dbNow();
+    try {
+      const page2 = await ctx2.newPage();
+      await loginAs(page2, mate.token);
+      await openTicket(page2, t, title);
+      await tab(page2, /^やり取り/).click();
+      await composer(page2).fill("先方の検収を待ちます");
+      await panel(page2)
+        .getByRole("button", { name: /^状態 / })
+        .click();
+      await stageItem(page2, "hold").click();
+      await panel(page2)
+        .getByRole("textbox", { name: /保留の理由/ })
+        .fill("先方の検収待ち");
+      await panel(page2)
+        .getByRole("textbox", { name: /再開の条件/ })
+        .fill("検収の連絡が来たら");
+      const res = page2.waitForResponse(
+        (r) =>
+          r.request().method() === "POST" && /\/api\/v1\/tickets\/[^/]+\/messages$/.test(new URL(r.url()).pathname),
+      );
+      await sendBtn(page2).click();
+      expect((await res).status(), "書き込みと段を 1 つの口で").toBe(201);
+      const posted = panel(page2).locator("article.k-talk-post").filter({ hasText: "先方の検収を待ちます" });
+      await expect(posted).toContainText(MSG.holdChange);
+    } finally {
+      await ctx2.close();
+    }
+    expect((await ticketState(t)).stage).toBe("hold");
+    const [row] = await admin<{ changes: { field: string }[] | null }>(
+      "select changes from ticket_messages where ticket_id = $1 and kind = 'post' and body = $2",
+      [t, "先方の検収を待ちます"],
+    );
+    expect(row!.changes?.map((c) => c.field)).toContain("stage");
+    await expect
+      .poll(() => noticesFor(me.memberId, since), "担当者への知らせは 1 通（書き込みの知らせと段の知らせを重ねない）")
+      .toBe(1);
+    // 本人の画面：保留の帯（理由・再開の条件）→ 帯から作業中に戻す（次の完了の前提）
+    await openTicket(page, t, title);
+    const band = page.locator(".k-detail-bands .k-band").filter({ hasText: MSG.holdBand });
+    await expect(band).toContainText("先方の検収待ち");
+    await expect(band).toContainText("検収の連絡が来たら");
+    await band.getByRole("button", { name: "作業中に戻す" }).click();
+    await expect(stagePart(page)).toHaveText("作業中");
+    await expect(band).toHaveCount(0);
+    expect((await ticketState(t)).stage).toBe("doing");
   });
 
   test("K399-T1-005 段のメニューの「完了 確かめて完了にする…」から完了の小窓で終える：札は「完了」・題名の下に「完了しました（…）」・DB は done で completed_by が本人", async () => {

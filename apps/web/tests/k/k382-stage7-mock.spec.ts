@@ -2,8 +2,9 @@
 //   （実 Chrome と、ファイルと検査の道具を読む試験・実装より先に積む）。
 //   的：開発用の置き場 /dev/mock/f6（索引）と /dev/mock/f6/<状態>。モックは本番と同じ部品（features/F6/{progress,thread,decisions}/views.tsx・
 //     詳細の部品 features/F4/create-ticket/detail-head.tsx・components/k）を決めた値で並べたもの（段 7 の下絵・代表の OK answer=fabd031f9b37）。
-//   差し込み口の先（K-380 が置いた features/F6/detail-slots.tsx）は、区画ごとのファイルに配る：scope.tsx（DetailScope）・progress/slot.tsx（StageSlot・HoldBandSlot・ActualTimeSlot）・
-//     decisions/slot.tsx（SectionSlot）・thread/panel.tsx（PanelTabsSlot・TitleSlot）・thread/prefetch.ts（usePrefetchDetail・詳細の本体が詳細と同時に呼ぶ先読み）。
+//   差し込み口の先（K-380 が置いた features/F6/detail-slots.tsx）は、区画ごとのファイルに配る：scope.tsx（DetailScope）・progress/slot.tsx（StageSlot・HoldBandSlot・ActualTimeSlot・EstimateSlot）・
+//     decisions/slot.tsx（SectionSlot）・thread/panel.tsx（PanelTabsSlot・TitleSlot）・prefetch.ts（usePrefetchDetail・詳細の本体が詳細と同時に呼ぶ先読み。
+//     中で thread/prefetch.ts の usePrefetchThread（K-392 が中身）と decisions/prefetch.ts の usePrefetchDecisions（K-397 が中身）を呼ぶ）。
 //     この葉ではどれも「まだ」（中身をそのまま返すか null・先読みは何もしない）で、本番の詳細は今のまま。
 //     後ろの画面の葉が直す入れ物 thread/composer.tsx・message-menu.tsx・from-message.tsx・composer-stage.tsx もこの葉が「まだ」（null を返す）で置く。
 //   口は呼ばない（モックは網の手前で 599・本番の詳細は前からの土台で差し替える）。本人の Bridge（127.0.0.1:38617）は 404。固定の待ちは使わない。
@@ -119,11 +120,13 @@ test('K382-MK-003 部品は見た目だけ：F6 の views.tsx 3 つは口を呼�
   for (const f of VIEWS) {
     const s = noComments(readFileSync(f, "utf8"));
     expect(s, f).not.toMatch(/\bfetch\(|lib\/api|useEffect|useRouter|from "@\/lib\/auth/);
-    expect(s, f).not.toMatch(/style=\{|#[0-9a-fA-F]{3,6}\b|\d+px/);
+    // 色は後ろを締める（飛び先の名前 #add-… のような字を色と見ない）
+    expect(s, f).not.toMatch(/style=\{|#[0-9a-fA-F]{3,8}\b(?![-\w])|\d+px/);
   }
   for (const f of CSS) {
-    const css = noComments(readFileSync(f, "utf8"));
-    expect(css, f).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|\d+px/);
+    // @media の区切りの px は数えない（正本の決まり「生の大きさは書かない（@media の区切りのほか）」と同じ）
+    const css = noComments(readFileSync(f, "utf8")).replace(/@media[^{]*\{/g, "");
+    expect(css, f).not.toMatch(/#[0-9a-fA-F]{3,8}\b(?![-\w])|rgba?\(|hsla?\(|\d+px/);
     expect(css, f).toMatch(/var\(--k-/);
     expect(css, f).not.toMatch(/\[role="presentation"\]|k-prog-meta-side/);
   }
@@ -142,14 +145,14 @@ test("K382-MK-005 置き場の道 /dev/mock/f6 と /dev/mock/f6/<状態> は作�
   expect(isBuilt("/dev/mock/f6/prog-overview")).toBe(true);
 });
 
-test("K382-SL-001 差し込み口の先 features/F6/detail-slots.tsx は区画ごとのファイル（scope.tsx・progress/slot.tsx・decisions/slot.tsx・thread/panel.tsx・thread/prefetch.ts）から 8 つを読んで書き出す。入れ物 thread/composer.tsx（TalkComposer）・message-menu.tsx（MessageMenu）・from-message.tsx（FromMessageAction）・composer-stage.tsx（ComposerStage）が在る。どれもこの葉ではまだ口を呼ばない", () => {
+test("K382-SL-001 差し込み口の先 features/F6/detail-slots.tsx は区画ごとのファイル（scope.tsx・progress/slot.tsx・decisions/slot.tsx・thread/panel.tsx・prefetch.ts）から 9 つを読んで書き出す。prefetch.ts は thread/prefetch.ts の usePrefetchThread と decisions/prefetch.ts の usePrefetchDecisions を呼ぶ。入れ物 thread/composer.tsx（TalkComposer）・message-menu.tsx（MessageMenu）・from-message.tsx（FromMessageAction）・composer-stage.tsx（ComposerStage）が在る。どれもこの葉ではまだ口を呼ばない", () => {
   const slots = noComments(readFileSync(join(F6, "detail-slots.tsx"), "utf8"));
   const want: [string, string[]][] = [
     ["./scope", ["DetailScope"]],
-    ["./progress/slot", ["StageSlot", "HoldBandSlot", "ActualTimeSlot"]],
+    ["./progress/slot", ["StageSlot", "HoldBandSlot", "ActualTimeSlot", "EstimateSlot"]],
     ["./decisions/slot", ["SectionSlot"]],
     ["./thread/panel", ["PanelTabsSlot", "TitleSlot"]],
-    ["./thread/prefetch", ["usePrefetchDetail"]],
+    ["./prefetch", ["usePrefetchDetail"]],
   ];
   const bad: string[] = [];
   for (const [from, names] of want) {
@@ -180,11 +183,33 @@ test("K382-SL-001 差し込み口の先 features/F6/detail-slots.tsx は区画�
     if (!new RegExp(`export function ${n}\\b`).test(s)) bad.push(`${f} が ${n} を書き出さない`);
     if (/\bfetch\(|lib\/api|useQuery|useMutation/.test(s)) bad.push(`${f} がまだ口を呼んでいる`);
   }
-  // 先読みの口（K-392 が中身を作る・react-query で口を呼ぶのが正しい形）は、名前だけを見る（中身の字は見ない）
-  const prefetch = join(F6, "thread/prefetch.ts");
-  if (!existsSync(prefetch)) bad.push("thread/prefetch.ts が無い");
-  else if (!/export function usePrefetchDetail\b/.test(noComments(readFileSync(prefetch, "utf8"))))
-    bad.push("thread/prefetch.ts が usePrefetchDetail を書き出さない");
+  // 先読みの入れ物 prefetch.ts（この葉が持つ・後ろの葉は触らない）は、区画ごとの先読みを 2 つ呼ぶだけ（自分では口を呼ばない）
+  const prefetch = join(F6, "prefetch.ts");
+  if (!existsSync(prefetch)) bad.push("prefetch.ts が無い");
+  else {
+    const s = noComments(readFileSync(prefetch, "utf8"));
+    if (!/export function usePrefetchDetail\b/.test(s)) bad.push("prefetch.ts が usePrefetchDetail を書き出さない");
+    for (const [n, from] of [
+      ["usePrefetchThread", "./thread/prefetch"],
+      ["usePrefetchDecisions", "./decisions/prefetch"],
+    ] as const) {
+      if (!new RegExp(`import\\s*\\{[^}]*\\b${n}\\b[^}]*\\}\\s*from\\s*"${from.replace(/[./]/g, "\\$&")}"`).test(s))
+        bad.push(`prefetch.ts が ${from} から ${n} を読まない`);
+      if (!new RegExp(`\\b${n}\\(\\s*id\\s*,\\s*enabled\\s*\\)`).test(s))
+        bad.push(`prefetch.ts が ${n}(id, enabled) を呼ばない`);
+    }
+    if (/\bfetch\(|lib\/api|useQuery|useMutation|prefetchQuery/.test(s)) bad.push("prefetch.ts が自分で口を呼んでいる");
+  }
+  // 区画ごとの先読み（K-392・K-397 が中身を作る・react-query で口を呼ぶのが正しい形）は、名前だけを見る（中身の字は見ない）
+  for (const [f, n] of [
+    ["thread/prefetch.ts", "usePrefetchThread"],
+    ["decisions/prefetch.ts", "usePrefetchDecisions"],
+  ] as const) {
+    const p = join(F6, f);
+    if (!existsSync(p)) bad.push(`${f} が無い`);
+    else if (!new RegExp(`export function ${n}\\b`).test(noComments(readFileSync(p, "utf8"))))
+      bad.push(`${f} が ${n} を書き出さない`);
+  }
   expect(bad, bad.join("\n")).toEqual([]);
 });
 

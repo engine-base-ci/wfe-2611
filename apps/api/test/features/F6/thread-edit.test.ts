@@ -268,24 +268,41 @@ describe("K-386 3 つの口に共通の守り・失敗", () => {
     expect((await msg(id)).deleted_at).toBeNull();
   });
 
-  it("K386-API-016 ログインしていない：3 つとも 401。上限（1 分に 60 回）を超えたら 429・retry_after_sec", async () => {
+  it("K386-API-016 ログインしていない：3 つとも 401。上限を超えたら直す・消す・☆ のどれも 3 回目が 429・retry_after_sec", async () => {
     const t = await h.ticket();
     const id = await h.post(t, h.writer, { body: "上限" });
     expect((await edit(null, id, { body: "x" })).status).toBe(401);
     expect((await del(null, id)).status).toBe(401);
     expect((await star(null, id)).status).toBe(401);
-    h.f.limits["starTicketMessage"] = 2;
+    const ops = ["updateTicketMessage", "deleteTicketMessage", "starTicketMessage"] as const;
+    for (const op of ops) h.f.limits[op] = 2;
     try {
-      const codes: number[] = [];
-      let last: Response | null = null;
-      for (let i = 0; i < 3; i++) {
-        last = await h.f.req("POST", `/ticket_messages/${id}/star`, { body: {}, headers: h.boss.auth, ip: "198.51.100.254" });
-        codes.push(last.status);
-      }
-      expect(codes).toEqual([200, 200, 429]);
-      expect(Number.isInteger((await h.json(last!))["retry_after_sec"])).toBe(true);
+      const thrice = async (call: (i: number) => Promise<Response>) => {
+        const codes: number[] = [];
+        let last: Response | null = null;
+        for (let i = 0; i < 3; i++) {
+          last = await call(i);
+          codes.push(last.status);
+        }
+        expect(codes).toEqual([200, 200, 429]);
+        const s = Number((await h.json(last!))["retry_after_sec"]);
+        expect(Number.isInteger(s) && s >= 1 && s <= 60).toBe(true);
+      };
+      // 直す：同じ書き込みを本人が 3 回直す
+      await thrice((i) =>
+        h.f.req("PATCH", `/ticket_messages/${id}`, { body: { body: `上限 ${i}` }, headers: h.writer.auth, ip: "198.51.100.252" }),
+      );
+      // 消す：本人が自分の別々の書き込みを 3 つ消す（同じ物を 2 回消すと 404 になるので別々に）
+      const mine = [
+        await h.post(t, h.writer, { body: "消す 1" }),
+        await h.post(t, h.writer, { body: "消す 2" }),
+        await h.post(t, h.writer, { body: "消す 3" }),
+      ];
+      await thrice((i) => h.f.req("DELETE", `/ticket_messages/${mine[i]}`, { headers: h.writer.auth, ip: "198.51.100.253" }));
+      // ☆：同じ書き込みに 3 回
+      await thrice(() => h.f.req("POST", `/ticket_messages/${id}/star`, { body: {}, headers: h.boss.auth, ip: "198.51.100.254" }));
     } finally {
-      h.f.limits["starTicketMessage"] = 10_000;
+      for (const op of ops) h.f.limits[op] = 10_000;
     }
   });
 
