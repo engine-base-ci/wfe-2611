@@ -9,7 +9,9 @@
     変わったのに spec-sync の記録が古いまま）。更新時刻は見ない（取り出す順で入れ替わっても結果は同じ）
   ・印の無い記録は赤（古い形の記録。spec-sync を回し直して stamp-spec-sync で印を押す）。PASS でない記録も赤
   ・stamp-spec-sync は、直近の記録が PASS のときだけ、今の決定ログの印を記録に押す（ほかの欄は変えない）
-  ・どちらも --root <根> を取れる（試験は一時の根で流す）。根を渡さなければ今までどおりリポジトリの根
+  ・stamp-spec-sync は、まだ印の無い記録か、今の決定ログと同じ印の記録にだけ押す（別の印＝前の決定ログの印は上書きしない。spec-sync を回し直して新しい記録を作る）
+  ・読めない記録（JSON の誤り・辞書でない）は、検査も印押しも例外で落ちず FAIL の文で終わる。決定ログはバイトで読む
+  ・どちらも --root <根> を取れる（試験は一時の根で流す・相対の --root は呼んだ場所から読む）。根を渡さなければ今までどおりリポジトリの根
 作りものの根は tempfile の中に作る。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 """
 from __future__ import annotations
@@ -125,10 +127,16 @@ class SpecSyncTest(unittest.TestCase):
         r.record(stamp="not-a-hash")  # 印が決定ログの印でなければ赤
         self.assertEqual(r.check()[0], 1)
         rec = r.record()
-        rec.write_text("{壊れた記録", encoding="utf-8")  # 読めない記録は例外で落ちず赤の文で終わる
-        code, msg = r.check()
-        self.assertEqual(code, 1, msg)
-        self.assertTrue(msg.startswith("FAIL"), msg)
+        for broken in ("{壊れた記録", "", "[]", "null", '"文字だけ"'):  # 読めない・辞書でない記録は例外で落ちず赤の文で終わる
+            rec.write_text(broken, encoding="utf-8")
+            code, msg = r.check()
+            self.assertEqual(code, 1, f"{broken!r}: {msg}")
+            self.assertTrue(msg.startswith("FAIL"), msg)
+        for bad_stamp in (None, 123, ["a"], {"a": 1}):  # 印が文字列でない
+            r.record(stamp=None, extra={KEY: bad_stamp})
+            code, msg = r.check()
+            self.assertEqual(code, 1, f"{bad_stamp!r}: {msg}")
+            self.assertTrue(msg.startswith("FAIL"), msg)
 
     def test_K621_SYNC_005_not_pass_is_red_even_when_stamp_matches(self) -> None:
         r = self.root()
@@ -224,6 +232,35 @@ class SpecSyncTest(unittest.TestCase):
         r.set_log("# 変えた\n")
         d = run("check-spec-sync")
         self.assertEqual(d.returncode, 1, d.stdout)
+        r.set_log("# 決定ログ\n§1 決めたこと\n")  # 相対の --root は呼んだ場所から読む（リポジトリの根からではない）
+        e = subprocess.run([sys.executable, str(SCRIPT), "check-spec-sync", "--root", r.dir.name],
+                           capture_output=True, text=True, timeout=60, cwd=str(r.dir.parent))
+        self.assertEqual(e.returncode, 0, e.stdout + e.stderr)
+        self.assertTrue(e.stdout.startswith("OK"), e.stdout)
+
+    def test_K621_SYNC_014_stamp_does_not_overwrite_a_stamp_of_an_older_log(self) -> None:
+        r = self.root()
+        rec = r.record()                                   # 今の決定ログの印を持つ記録
+        r.set_log(r.log.read_text(encoding="utf-8") + "§2 新しい決定\n")
+        before = rec.read_bytes()
+        code, msg = r.stamp()                              # spec-sync を回さずに印だけ押し直す道は無い
+        self.assertEqual(code, 1, msg)
+        self.assertIn("spec-sync", msg)
+        self.assertEqual(rec.read_bytes(), before)
+        self.assertEqual(r.check()[0], 1)                  # 赤のまま
+        r.record(day="2026-11-02", stamp=None)             # spec-sync を回して新しい記録ができたら、それに押せる
+        self.assertEqual(r.stamp()[0], 0)
+        self.assertEqual(r.check()[0], 0)
+
+    def test_K621_SYNC_015_stamp_on_unreadable_record_fails_without_writing(self) -> None:
+        r = self.root()
+        rec = r.record()
+        for broken in ("{壊れた記録", "", "[]", "null"):
+            rec.write_text(broken, encoding="utf-8")
+            code, msg = r.stamp()
+            self.assertEqual(code, 1, f"{broken!r}: {msg}")
+            self.assertTrue(msg.startswith("FAIL"), msg)
+            self.assertEqual(rec.read_text(encoding="utf-8"), broken)
 
 
 if __name__ == "__main__":
