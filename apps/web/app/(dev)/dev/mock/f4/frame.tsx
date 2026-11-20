@@ -4,7 +4,7 @@
 import { Bot, PanelRight } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { DocTools, Prose, Shell, Toaster, useNotify, type Crumb, type Group } from "@/components/k";
-import { DetailMeta, DetailTitle, InertButton } from "@/features/F4/create-ticket/detail-head";
+import { DetailMeta, InertButton } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/create-ticket.css";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import type { Theme } from "@/lib/theme";
@@ -151,13 +151,41 @@ export function Panel({ values = {} }: { values?: PanelValues }) {
   );
 }
 
+
+/** 詳細の題名の行（今の detail-head.tsx の DetailTitle と同じクラスと並び。「…」だけ差し込める） */
+function MockTitle({ title, me, more }: { title: string; me: string; more?: ReactNode }) {
+  return (
+    <header className="k-page-head">
+      <div className="k-detail-title">
+        <h1 id="ticket-title" title={title}>
+          {title}
+        </h1>
+      </div>
+      <div className="k-page-acts">
+        <InertButton>複製</InertButton>
+        <InertButton>
+          <Bot size={13} aria-hidden="true" />
+          {`${me}のAI と話す`}
+        </InertButton>
+        {more ?? (
+          <InertButton label="ほかの操作" className="k-detail-more">
+            …
+          </InertButton>
+        )}
+      </div>
+    </header>
+  );
+}
+
 export interface DetailFrameProps {
   theme: Theme;
   /** 本文の区画の並び（無ければ見本の 2 区画を読むだけで出す） */
   doc?: ReactNode;
   /** 「本文の道具」の帯の右の物（版と差分のボタンなど。無ければ押せない版と差分） */
   tools?: ReactNode;
-  /** 頭の右の物（複製・「…」など） */
+  /** 題名の行の「…」の差し込み（無ければ押せない「…」） */
+  more?: ReactNode;
+  /** 子・つながりの区画（無ければ押せない 2 つのボタン） */
   links?: ReactNode;
   panel?: PanelValues;
   dialog?: ReactNode;
@@ -165,7 +193,7 @@ export interface DetailFrameProps {
 }
 
 /** チケットの詳細（今の ticket-detail.tsx と同じクラスと並び。差し込む物だけ props） */
-export function DetailFrame({ theme, doc, tools, links, panel, dialog, toast }: DetailFrameProps) {
+export function DetailFrame({ theme, doc, tools, more, links, panel, dialog, toast }: DetailFrameProps) {
   return (
     <Frame
       theme={theme}
@@ -181,7 +209,7 @@ export function DetailFrame({ theme, doc, tools, links, panel, dialog, toast }: 
         <section className="k-root k-page" aria-labelledby="ticket-title">
           <article className="k-detail-card">
             <DetailMeta ticket={TICKET} kind={KIND} stage={STAGE} />
-            <DetailTitle title={TICKET.title} me={ME.name} />
+            <MockTitle title={TICKET.title} me={ME.name} more={more} />
             <DocTools label="本文の道具" note="「/」で部品を入れる ・ 本文の版 1">
               {tools ?? (
                 <InertButton size="sm" className="k-detail-versions">

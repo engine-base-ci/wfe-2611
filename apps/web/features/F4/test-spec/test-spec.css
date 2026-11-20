@@ -1,0 +1,189 @@
+/* テスト仕様の表と抜けの点検（段 5・K-450・K-451・キャンバス Create・TdCheck）の部品。値は正本のトークン（--k-*）だけを読む。生の大きさ・色を書かない */
+
+/* ---- 区画（見出し・道具の行・表） ---- */
+.k-f4-spec {
+  display: flow-root;
+  min-width: 0;
+}
+.k-f4-spec-hint {
+  margin-left: var(--k-s-sm);
+  font-size: var(--k-text-label-md);
+  font-weight: var(--k-fw-body);
+  color: var(--k-on-surface-variant);
+}
+.k-f4-spec-box {
+  min-width: 0;
+  overflow: hidden;
+  border: var(--k-c-create-spec-border);
+  border-radius: var(--k-c-create-spec-radius);
+}
+.k-f4-spec-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-c-create-spec-acts-gap);
+  padding: var(--k-c-create-spec-acts-pad);
+  background: var(--k-c-create-spec-acts-bg);
+}
+.k-f4-spec-acts .k-btn {
+  min-height: var(--k-c-doc-tool-height);
+}
+.k-f4-spec-box .k-table-wrap {
+  border: 0;
+  border-radius: 0;
+}
+.k-f4-spec-box .k-table td {
+  height: auto;
+  padding: var(--k-s-sm) var(--k-s-md);
+  vertical-align: top;
+  white-space: normal;
+}
+.k-f4-spec-use {
+  accent-color: var(--k-primary);
+}
+.k-f4-spec-title {
+  display: grid;
+  gap: var(--k-s-xs);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.k-f4-spec-title[data-off] > span:first-child,
+.k-f4-spec-judge[data-off] {
+  color: var(--k-on-surface-variant);
+}
+.k-f4-spec-title[data-off] > span:first-child {
+  text-decoration: line-through;
+}
+.k-f4-spec-off {
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-f4-spec-row-acts {
+  display: flex;
+  gap: var(--k-s-xs);
+  white-space: nowrap;
+}
+
+/* ---- 幅 767 以下：表をやめ、カードを縦に並べる。768 以上はカードを出さない ---- */
+.k-f4-spec-cards {
+  display: none;
+}
+@media (max-width: 767px) {
+  .k-f4-spec-table {
+    display: none;
+  }
+  .k-f4-spec-cards {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-width: 0;
+  }
+  .k-f4-spec-card {
+    display: grid;
+    gap: var(--k-s-xs);
+    min-width: 0;
+    padding: var(--k-s-sm) var(--k-s-md);
+    border-top: var(--k-c-doc-toolbar-border-bottom);
+  }
+  .k-f4-spec-card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--k-s-sm);
+    min-width: 0;
+  }
+  .k-f4-spec-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--k-s-xs) var(--k-s-sm);
+    min-width: 0;
+    font-size: var(--k-text-body-sm);
+    line-height: var(--k-lh-body-sm);
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ---- 空 ---- */
+.k-f4-spec-empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-md);
+}
+.k-f4-spec-empty p {
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-f4-spec-empty strong {
+  font-size: var(--k-text-body);
+  color: var(--k-on-surface);
+}
+
+/* ---- 小窓の中 ---- */
+.k-f4-spec-note {
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+}
+
+/* ---- 抜けの点検 ---- */
+.k-f4-lint-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-sm);
+}
+.k-f4-lint-list {
+  display: grid;
+  gap: var(--k-s-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-f4-lint-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-sm) var(--k-s-md);
+  border: var(--k-c-dialog-group-border);
+  border-radius: var(--k-r-field);
+}
+.k-f4-lint-body {
+  display: grid;
+  flex: 1 1 var(--k-c-create-pick-width);
+  gap: var(--k-s-xs);
+  min-width: 0;
+  font-size: var(--k-text-body);
+  line-height: var(--k-lh-body);
+  overflow-wrap: anywhere;
+}
+.k-f4-lint-ok {
+  display: grid;
+  gap: var(--k-s-xs);
+  margin: 0;
+  padding: var(--k-s-sm) var(--k-s-md);
+  list-style: none;
+  background: var(--k-surface);
+  border-radius: var(--k-r-field);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-f4-lint-sub {
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+  font-weight: var(--k-fw-label-md);
+}
+.k-f4-lint-grid {
+  display: grid;
+  gap: var(--k-s-sm);
+}
+.k-f4-lint-off {
+  opacity: var(--k-c-button-disabled-opacity);
+  cursor: not-allowed;
+}
