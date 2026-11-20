@@ -46,7 +46,7 @@ const MSG = {
 } as const;
 
 const textOf = (page: Page) => addDialog(page).getByRole("textbox", { name: /決めたこと/ });
-const reasonOf = (page: Page) => addDialog(page).getByRole("textbox", { name: "理由" });
+const reasonOf = (page: Page) => addDialog(page).getByRole("textbox", { name: "理由", exact: true });
 const noteOf = (page: Page) => addDialog(page).getByRole("textbox", { name: "ひとこと" });
 const byOf = (page: Page) => addDialog(page).getByRole("combobox", { name: "決めた人" });
 const sendBtn = (page: Page) => addDialog(page).getByRole("button", { name: "決定を足す" });

@@ -185,7 +185,7 @@ const DRIVE: Record<string, (page: Page) => Promise<void>> = {
     await fromDialog(page).getByRole("combobox", { name: "決めた人" }).click();
     await page.getByRole("option", { name: "鈴木 一郎" }).click();
     await fromDialog(page).getByRole("textbox", { name: "ひとこと" }).fill("先方と合意");
-    await fromDialog(page).getByRole("textbox", { name: "理由" }).fill("先方の都合による作業のため");
+    await fromDialog(page).getByRole("textbox", { name: "理由", exact: true }).fill("先方の都合による作業のため");
   },
   "dec-revise": async (page) => {
     await ready(page, [D2_PREV]);
@@ -274,7 +274,7 @@ test("K398-UI-003 決定にする：体（source_message_id つき・promoted_to
   await dlg.getByRole("combobox", { name: "決めた人" }).click();
   await page.getByRole("option", { name: "鈴木 一郎" }).click();
   await dlg.getByRole("textbox", { name: "ひとこと" }).fill("先方と合意");
-  await dlg.getByRole("textbox", { name: "理由" }).fill("先方の都合による作業のため");
+  await dlg.getByRole("textbox", { name: "理由", exact: true }).fill("先方の都合による作業のため");
   await dlg.getByRole("button", { name: "決定にする" }).click();
   await expect(fromDialog(page)).toHaveCount(0);
   expect(d.posts).toEqual([

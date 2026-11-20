@@ -309,7 +309,7 @@ const DRIVE: Record<string, { s: S; go: (page: Page) => Promise<void>; also?: "b
     go: async (page) => {
       await openAttr(page);
       await actual(page).getByRole("button", { name: "直す" }).click();
-      await expect(panel(page).getByRole("textbox", { name: "時間" })).toBeVisible();
+      await expect(panel(page).getByRole("textbox", { name: "時間", exact: true })).toBeVisible();
     },
     also: "time",
   },
@@ -660,8 +660,8 @@ test("K395-UI-016 実績を直す：欄は今の人の分（1・0）と補足で
   await openDetail(page);
   await openAttr(page);
   await actual(page).getByRole("button", { name: "直す" }).click();
-  const hours = panel(page).getByRole("textbox", { name: "時間" });
-  const minutes = panel(page).getByRole("textbox", { name: "分" });
+  const hours = panel(page).getByRole("textbox", { name: "時間", exact: true });
+  const minutes = panel(page).getByRole("textbox", { name: "分", exact: true });
   await expect(hours).toHaveValue("1");
   await expect(minutes).toHaveValue("0");
   await expect(panel(page)).toContainText(MSG.aiAuto);
@@ -683,8 +683,8 @@ test("K395-UI-017 実績の入力の確かめ：-1・abc・1.5・分 60 は口�
   await openDetail(page);
   await openAttr(page);
   await actual(page).getByRole("button", { name: "直す" }).click();
-  const hours = panel(page).getByRole("textbox", { name: "時間" });
-  const minutes = panel(page).getByRole("textbox", { name: "分" });
+  const hours = panel(page).getByRole("textbox", { name: "時間", exact: true });
+  const minutes = panel(page).getByRole("textbox", { name: "分", exact: true });
   const save = panel(page).getByRole("button", { name: "保存" });
   for (const [h, mm] of [
     ["-1", "0"],
@@ -716,8 +716,8 @@ test("K395-UI-018 時間に 9999：画面は削らずに { actual_minutes: 59994
   await openDetail(page);
   await openAttr(page);
   await actual(page).getByRole("button", { name: "直す" }).click();
-  await panel(page).getByRole("textbox", { name: "時間" }).fill("9999");
-  await panel(page).getByRole("textbox", { name: "分" }).fill("0");
+  await panel(page).getByRole("textbox", { name: "時間", exact: true }).fill("9999");
+  await panel(page).getByRole("textbox", { name: "分", exact: true }).fill("0");
   p.fail.push({
     status: 422,
     body: {
@@ -728,7 +728,7 @@ test("K395-UI-018 時間に 9999：画面は削らずに { actual_minutes: 59994
   });
   await panel(page).getByRole("button", { name: "保存" }).click();
   await expect(panel(page)).toContainText(MSG.tooLong);
-  await expect(panel(page).getByRole("textbox", { name: "時間" })).toHaveValue("9999");
+  await expect(panel(page).getByRole("textbox", { name: "時間", exact: true })).toHaveValue("9999");
   expect(p.patches).toEqual([{ actual_minutes: 599940 }]);
 });
 
@@ -802,11 +802,11 @@ test("K395-UI-021 手順 S1〜S3 の失敗 503・網の切れ：知らせに正�
   await page.reload();
   await openAttr(page);
   await actual(page).getByRole("button", { name: "直す" }).click();
-  await panel(page).getByRole("textbox", { name: "時間" }).fill("2");
+  await panel(page).getByRole("textbox", { name: "時間", exact: true }).fill("2");
   p.fail.push({ status: 503, body: { error: "unavailable", code: "SERVICE_UNAVAILABLE" } });
   await panel(page).getByRole("button", { name: "保存" }).click();
   await expect(page.getByText(MSG.maintenance).first()).toBeVisible();
-  await expect(panel(page).getByRole("textbox", { name: "時間" })).toHaveValue("2");
+  await expect(panel(page).getByRole("textbox", { name: "時間", exact: true })).toHaveValue("2");
   await panel(page).getByRole("button", { name: "保存" }).click();
   await expect(actual(page).locator(".k-prog-time")).toContainText("2 時間 12 分");
   expect(p.patches.at(-1)).toEqual({ actual_minutes: 120 });
@@ -876,7 +876,7 @@ test("K395-UI-024 答えを止めたまま、段の項目・「保留にする�
   // 保存
   await openAttr(page);
   await actual(page).getByRole("button", { name: "直す" }).click();
-  await panel(page).getByRole("textbox", { name: "時間" }).fill("3");
+  await panel(page).getByRole("textbox", { name: "時間", exact: true }).fill("3");
   open = p.hold();
   const save = panel(page).getByRole("button", { name: "保存" });
   await save.click();

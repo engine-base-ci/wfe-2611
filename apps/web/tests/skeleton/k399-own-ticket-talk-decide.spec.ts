@@ -48,7 +48,7 @@ const tab = (page: Page, name: RegExp) =>
   panel(page).getByRole("navigation", { name: "パネルのタブ" }).getByRole("button", { name });
 const stageItem = (page: Page, key: string) =>
   page.getByRole("menuitem").filter({ has: page.locator(`.k-detail-stage[data-stage="${key}"]`) });
-const composer = (page: Page) => panel(page).getByRole("textbox", { name: "書き込み" });
+const composer = (page: Page) => panel(page).getByRole("textbox", { name: "書き込み", exact: true });
 const sendBtn = (page: Page) => panel(page).getByRole("button", { name: "書き込む", exact: true });
 const logSec = (page: Page) => page.locator("section:has(#sec-decisions)").first();
 
@@ -183,7 +183,7 @@ test.describe.serial("通し：自分でやるチケットを進めて、話し�
     const dlg = page.getByRole("dialog", { name: "決定にする" });
     await expect(dlg).toBeVisible();
     await dlg.getByRole("textbox", { name: /決めたこと/ }).fill("宛名は経理部 山田様");
-    await dlg.getByRole("textbox", { name: "理由" }).fill("先方の指定");
+    await dlg.getByRole("textbox", { name: "理由", exact: true }).fill("先方の指定");
     await dlg.getByRole("button", { name: "決定にする" }).click();
     await expect(dlg).toHaveCount(0);
     await expect(posted).toContainText("✓ 決定にした");
@@ -218,8 +218,8 @@ test.describe.serial("通し：自分でやるチケットを進めて、話し�
       .filter({ hasText: "実績" })
       .locator("dd");
     await actual.getByRole("button", { name: "直す" }).click();
-    await panel(page).getByRole("textbox", { name: "時間" }).fill("1");
-    await panel(page).getByRole("textbox", { name: "分" }).fill("0");
+    await panel(page).getByRole("textbox", { name: "時間", exact: true }).fill("1");
+    await panel(page).getByRole("textbox", { name: "分", exact: true }).fill("0");
     await panel(page).getByRole("button", { name: "保存" }).click();
     await expect(actual.locator(".k-prog-time")).toContainText("1 時間");
     const [row] = await admin<{ m: number }>("select actual_minutes as m from tickets where id = $1", [t]);
