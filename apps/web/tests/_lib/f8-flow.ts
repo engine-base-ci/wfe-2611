@@ -5,7 +5,7 @@
 //   似たもの：prep.ts の teammate（ブラウザもメールも返さない）・api.ts の loginAs（印を持たせるだけ）。prep.ts・api.ts は変えない（読む試験が多い・K-64 の申し送り）。
 //   画面の字は K-411・K-412・K-413 の仕様の表とモック /dev/mock/f8 から（実装から書かない）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, type Browser, type BrowserContext, type Locator, type Page, type Response } from "@playwright/test";
 import { admin, loginAs } from "./api";
 import type { Newcomer } from "./newcomer";
 import { asPerson, teammate, type TicketSections } from "./prep";
@@ -90,7 +90,7 @@ export const panelAssignee = (page: Page): Locator =>
   page.locator('aside[aria-label="チケットのパネル"] .k-hnd-assignee');
 
 /** 口の答えを待つ（押した後に DB を読むと、口が書く前に読んでしまう・時間では待たない） */
-export const answered = (page: Page, method: string, re: RegExp): Promise<{ status: () => number }> =>
+export const answered = (page: Page, method: string, re: RegExp): Promise<Response> =>
   page.waitForResponse((r) => r.request().method() === method && re.test(new URL(r.url()).pathname));
 export const CREATE_RE = /^\/api\/v1\/tickets\/[^/]+\/handovers$/;
 export const ANSWER_RE = /^\/api\/v1\/ticket_handovers\/[^/]+$/;

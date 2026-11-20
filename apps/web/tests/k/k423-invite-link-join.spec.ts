@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import { PW } from "../_lib/api";
 import { ROOT, overflowX } from "./kit";
+import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -49,6 +50,7 @@ async function openLinkInvite(
   accept: (body: Record<string, unknown>) => Reply,
   preview: Record<string, unknown> = linkPreview,
   state = "new",
+  width = 1440,
 ): Promise<Record<string, unknown>[]> {
   const bodies: Record<string, unknown>[] = [];
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
@@ -62,7 +64,7 @@ async function openLinkInvite(
       await route.fulfill({ status: reply.status, contentType: "application/json", body: JSON.stringify(reply.body) });
     },
   );
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width, height: width < 768 ? 812 : 900 });
   expect((await page.goto(`/invite/${LINK_TOKEN}`))?.status()).toBe(200);
   await expect(page.locator(`[data-auth="invite"][data-state="${state}"]`)).toBeVisible();
   return bodies;
@@ -345,3 +347,69 @@ test("K423-UI-013 幅 375・768・1440：確認のメールを送りましたの
   }
   expect(bad, bad.join("\n")).toEqual([]);
 });
+
+// ---------------------------------------------------------------- 見た目の突き合わせ（正の絵は /dev/mock/f2/<id>・PM の決め 2026-11-20）
+//   本番の値をモックの値（mocks.tsx の PV：株式会社ENGINE BASE・高本 聖斗・経理グループ・ひとこと・期限 11/25）にそろえて、同じ幅で比べる（共通の道具 matchMock・役は AUTH_PAIRS）
+const MOCK_PV = {
+  ...linkPreview,
+  workspace_name: "株式会社ENGINE BASE",
+  inviter_name: "高本 聖斗",
+  group_name: "経理グループ",
+  message: "経理の月次をいっしょに回してもらいます。よろしくお願いします",
+  expires_at: "2026-11-25T03:00:00Z",
+};
+const E422: Reply = {
+  status: 422,
+  body: { error: "validation", code: "E-INV-013", message: E_INV_013, detail: { field: "email" } },
+};
+const FAILED: Reply = { status: 202, body: { data: { state: "failed", email: "ki****@engine-base.example" } } };
+const DRIVE: Record<string, (p: Page, w: number) => Promise<void>> = {
+  "inv-link-new": async (p, w) => {
+    await openLinkInvite(p, () => SENT, MOCK_PV, "new", w);
+  },
+  "inv-link-error": async (p, w) => {
+    await openLinkInvite(p, () => E422, MOCK_PV, "new", w);
+    await inviteForm(p).getByRole("button", { name: "参加する" }).click();
+    await expect(inviteForm(p).getByLabel("メール")).toHaveAccessibleDescription(new RegExp(esc(E_INV_013)));
+  },
+  "inv-link-sent": async (p, w) => {
+    await openLinkInvite(p, () => SENT, MOCK_PV, "new", w);
+    await fillNew(p, "kimura@engine-base.example");
+    await expect(p.locator('[data-auth="invite"][data-state="sent"]')).toBeVisible();
+  },
+  "inv-link-failed": async (p, w) => {
+    await openLinkInvite(p, () => FAILED, MOCK_PV, "new", w);
+    await fillNew(p, "kimura@engine-base.example");
+    await expect(inviteForm(p).getByRole("alert")).toBeVisible();
+  },
+  "inv-confirm": async (p, w) => {
+    await openConfirm(p, () => CONFIRMED, CONFIRM_TOKEN, w);
+  },
+  "inv-confirm-expired": async (p, w) => {
+    await openConfirm(p, () => errOf(410, "E-INV-014"), CONFIRM_TOKEN, w);
+    await confirmBtn(p).click();
+    await expect(confirmBtn(p)).toHaveCount(0);
+  },
+  "inv-confirm-used": async (p, w) => {
+    await openConfirm(p, () => errOf(410, "E-INV-015"), CONFIRM_TOKEN, w);
+    await confirmBtn(p).click();
+    await expect(confirmBtn(p)).toHaveCount(0);
+  },
+  "inv-confirm-down": async (p, w) => {
+    await openConfirm(p, () => errOf(503, "E-PAGE-003"), CONFIRM_TOKEN, w);
+    await confirmBtn(p).click();
+    await expect(p.locator('[data-auth="invite-confirm"]').getByRole("alert")).toBeVisible();
+  },
+};
+
+for (const [id, go] of Object.entries(DRIVE)) {
+  for (const w of MATCH_WIDTHS) {
+    test(`K423-UI-014 ${id} 幅 ${w}：本番がモック /dev/mock/f2/${id} と同じ役の値（箱・見出し・文・入力・主ボタン・px は ±2・共通の道具 matchMock）`, async ({
+      browser,
+    }) => {
+      const { rows, bad } = await matchMock(browser, id, w, (p) => go(p, w), { base: "/dev/mock/f2" });
+      expect(rows.length, "比べた役が 1 つも無い").toBeGreaterThan(1);
+      expect(bad, bad.join("\n")).toEqual([]);
+    });
+  }
+}
