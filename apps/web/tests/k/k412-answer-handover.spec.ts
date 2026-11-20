@@ -135,7 +135,7 @@ test("K412-UI-001 承認待ちの渡された行（幅 1440）：— ・渡さ�
   const td = r.locator("td");
   await expect(td.nth(0)).toHaveText("—");
   await expect(td.nth(1)).toHaveText("渡された");
-  await expect(r.getByRole("link", { name: "EG-119" })).toHaveAttribute(
+  await expect(r.getByRole("link", { name: "EG-119", exact: true })).toHaveAttribute(
     "href",
     /\/tickets\/0193c5a0-0000-7000-8000-00000000c063$/,
   );

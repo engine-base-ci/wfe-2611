@@ -92,7 +92,7 @@ export async function inviteOnScreen(page: Page, email: string, role: InviteRole
 /** 招待のリンクを開き、名前とパスワードで「参加する」→（2 段階を付ける）→ 中の画面へ入る */
 export async function joinByInvite(page: Page, link: string, p: Person): Promise<void> {
   expect((await page.goto(link))?.status(), "招待のリンクの先が開ける").toBe(200);
-  await page.getByLabel("名前").fill(p.name);
+  await page.getByLabel("名前", { exact: true }).fill(p.name);
   await page.getByLabel("パスワード", { exact: true }).fill(p.password);
   await page.getByRole("button", { name: "参加する" }).click();
   await expect.poll(() => pathOf(page), { message: "招待の画面を離れる", timeout: 30_000 }).not.toMatch(/^\/invite\//);
@@ -111,7 +111,7 @@ export async function createTicketFor(page: Page, title: string, assignee: strin
     .click();
   await expect(page.getByRole("region", { name: "チケットを作る" })).toBeVisible();
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
-  await page.getByRole("combobox", { name: "担当者" }).click();
+  await page.getByRole("combobox", { name: "担当者", exact: true }).click();
   await page.getByRole("option", { name: assignee, exact: true }).click();
   await page.getByRole("textbox", { name: "期限", exact: true }).fill(jst(3));
   await page.getByRole("textbox", { name: "目的", exact: true }).fill(purpose);
@@ -145,7 +145,8 @@ export const CLAIM_RE = /^\/api\/v1\/ticket_handovers\/[^/]+\/claim$/;
 async function pickTarget(page: Page, to: string | "group"): Promise<void> {
   await page.getByRole("button", { name: /^担当者 .+（担当者を変える）$/ }).click();
   const pick = page.getByRole("dialog", { name: "担当者を選ぶ" });
-  if (to === "group") await pick.getByRole("list", { name: "グループ" }).getByRole("button").first().click();
+  if (to === "group")
+    await pick.getByRole("list", { name: "グループ", exact: true }).getByRole("button").first().click();
   else await pick.getByRole("button", { name: new RegExp(`^${esc(to)}`) }).click();
 }
 /** 引き継いでもらう（渡す）。渡す口の答えの番号を返す */

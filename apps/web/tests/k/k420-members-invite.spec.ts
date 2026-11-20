@@ -611,7 +611,7 @@ test("K420-UI-014 管理者として招く：口が 403・STEP_UP_REQUIRED → �
   await page.locator(DLG).getByLabel("役割").selectOption({ label: "管理者" });
   await sendBtn(page).click();
   await expect(page.getByText("管理者として招く前に、本人か確かめます")).toBeVisible();
-  await page.getByLabel("パスワード").fill(PW);
+  await page.getByLabel("パスワード", { exact: true }).fill(PW);
   const stepUp = page.waitForResponse(
     (r) => /\/api\/v1\/auth\/step-up/.test(r.url()) && r.request().method() === "POST",
   );
@@ -777,7 +777,7 @@ test("K420-UI-028 管理者として入るリンク：口が 403・STEP_UP_REQUI
   await page.locator(".k-inv-more-sum").click();
   await linkBtn(page).click();
   await expect(page.getByText("管理者として招く前に、本人か確かめます")).toBeVisible();
-  await page.getByLabel("パスワード").fill(PW);
+  await page.getByLabel("パスワード", { exact: true }).fill(PW);
   const stepUp = page.waitForResponse(
     (r) => /\/api\/v1\/auth\/step-up/.test(r.url()) && r.request().method() === "POST",
   );

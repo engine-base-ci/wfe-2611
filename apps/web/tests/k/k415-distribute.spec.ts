@@ -254,10 +254,10 @@ test("K415-UI-001 マネージャー（佐藤・handover_kinds に distribute）
   const d = pick(page);
   await expect(d.locator(".k-hnd-intro")).toHaveText(T.managerIntro);
   await expect(searchBox(page)).toBeVisible();
-  await expect(d.getByRole("list", { name: "人" }).getByRole("listitem")).toHaveCount(5);
+  await expect(d.getByRole("list", { name: "人", exact: true }).getByRole("listitem")).toHaveCount(5);
   await expect(d.getByRole("button", { name: /佐藤 花子（自分）/ })).toBeVisible();
   await expect(d.getByRole("button", { name: /^鈴木 一郎/ })).toContainText("営業 ・ 今週 4 件");
-  await expect(d.getByRole("list", { name: "グループ" })).toContainText(T.groupItem);
+  await expect(d.getByRole("list", { name: "グループ", exact: true })).toContainText(T.groupItem);
   expect(h.previewReads, "押したときに下見を 1 回だけ読む").toBe(1);
 });
 
@@ -280,14 +280,14 @@ test("K415-UI-003 入力：探す欄に「受託」→ 人は 0・グループ 1
   await assigneeBtn(page).click();
   const d = pick(page);
   await searchBox(page).fill("受託");
-  await expect(d.getByRole("list", { name: "人" })).toHaveCount(0);
-  await expect(d.getByRole("list", { name: "グループ" }).getByRole("listitem")).toHaveCount(1);
+  await expect(d.getByRole("list", { name: "人", exact: true })).toHaveCount(0);
+  await expect(d.getByRole("list", { name: "グループ", exact: true }).getByRole("listitem")).toHaveCount(1);
   await searchBox(page).fill("山田");
   await expect(d.getByRole("status")).toHaveText(
     "「山田」に合う人がいません。名前かメールの一部で探してください（止まっている人・招待中の人も出ます）",
   );
   await searchBox(page).fill(" SUZUKI ");
-  await expect(d.getByRole("list", { name: "人" }).getByRole("listitem")).toHaveCount(1);
+  await expect(d.getByRole("list", { name: "人", exact: true }).getByRole("listitem")).toHaveCount(1);
 });
 
 test("K415-UI-004 守り：止まっている人・招待中の人は「選べません（…）」の押せない形で、今の担当者（✓）も押せない。押しても配る小窓は開かない", async ({
@@ -515,7 +515,7 @@ test("K415-UI-015 利用者の状態：マネージャーが自分が担当の�
   await openDetail(page);
   await assigneeBtn(page).click();
   await expect(pick(page).locator(".k-hnd-intro")).toHaveText(T.passIntro);
-  await expect(pick(page).getByRole("list", { name: "グループ" })).toContainText(T.groupItem);
+  await expect(pick(page).getByRole("list", { name: "グループ", exact: true })).toContainText(T.groupItem);
   await pick(page)
     .getByRole("button", { name: /^鈴木 一郎/ })
     .click();
@@ -629,7 +629,7 @@ test("K415-UI-020 行の「人を決める」→ 相手を選ぶ小窓（1 行�
   await groupRowOf(page).getByRole("button", { name: "人を決める", exact: true }).click();
   const d = pick(page);
   await expect(d.locator(".k-hnd-intro")).toHaveText(T.assignIntro);
-  await expect(d.getByRole("list", { name: "グループ" })).toHaveCount(0);
+  await expect(d.getByRole("list", { name: "グループ", exact: true })).toHaveCount(0);
   await d.getByRole("button", { name: /^鈴木 一郎/ }).click();
   await expect(groupRowOf(page)).toHaveCount(0);
   expect(h.claims.map((c) => [c.id, c.body])).toEqual([[HND, { member_id: SUZUKI }]]);

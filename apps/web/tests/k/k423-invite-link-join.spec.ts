@@ -80,7 +80,7 @@ const SENT_TEXT =
 const fillNew = async (page: Page, mail: string | null) => {
   if (mail !== null) await inviteForm(page).getByLabel("メール").fill(mail);
   await inviteForm(page).getByLabel("名前").fill("木村 誠");
-  await inviteForm(page).getByLabel("パスワード").fill(PW);
+  await inviteForm(page).getByLabel("パスワード", { exact: true }).fill(PW);
   await inviteForm(page).getByRole("button", { name: "参加する" }).click();
 };
 
