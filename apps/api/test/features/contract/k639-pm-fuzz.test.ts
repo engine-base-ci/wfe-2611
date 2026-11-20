@@ -88,7 +88,7 @@ describe("K-639 記憶：形どおりの入力は断らない", () => {
       approved_at: "2026-01-01T00:00:00Z",
       digest_id: randomUUID(),
       superseded_by: randomUUID(),
-      owner_member_id: mate.id,
+      owner_member_id: (await f.person(T.tenantId, T.rootScope, { name: "別の人" })).id,
     });
     expect(r.status, await r.clone().text()).toBe(201);
     const row = await memoryRow(String((await json(r)).data!["id"]));
