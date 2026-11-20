@@ -10,7 +10,7 @@
   ・監査の 10 段（A・B・C・D・F・G・H・L・P・T）が全部あり、全部 pass のときだけ書く。1 つでも fail・欠け・skipped のままなら 1 で終わり、何も書かない
     （builtin の A・B・C が skipped でも、external_tiers の同じ段が pass なら pass。F は tier_f_downstream_coverage）
   ・書く記録：written_by は `scripts/spec-sync/write_record.py`、status は `PASS（A・B・C・D・F・G・H・L・P・T すべて緑）`、checks は段ごとに {tier, status: pass, detail}、run_id・executed_at・change
-  ・書いた直後に、scripts/ci/pipeline-next.py stamp-spec-sync --root <根> と同じ印（decision_log_sha256）を押す。押せなければ記録を残さず 1 で終わる
+  ・印（decision_log_sha256）は scripts/ci/pipeline-next.py の log_fingerprint と同じ計算で、書く前に作って最初から入れる（書いてから押さない）。作れなければ何も書かず 1 で終わる
   ・同じ名前の記録が在れば上書きしない（1 で終わる）。--day の既定は今日の日付（YYYY-MM-DD）
   ・--status のような「PASS と書かせる」引数は持たない
 作りものの根は tempfile の中に作る。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）

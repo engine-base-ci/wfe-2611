@@ -9,6 +9,7 @@
   ・DATABASE_URL が env に在れば（CI の容れ物・手元で自分で渡した時）、何も作らずその DB のまま命令を流す
   ・無ければ、管理者の接続（DATABASE_URL_ADMIN の道を /postgres に替えた物。無ければ postgres://postgres:postgres@127.0.0.1:55433/postgres）で
     `kaname_tmp_<英数 8 字>` を作り、DATABASE_URL をそれにして命令を流し、命令が終わったら成功でも失敗でも DB を捨てる（命令の終わりの値をそのまま返す）
+  ・DB の作成（手順 1）に失敗したら命令を流さず終わりの値 1。捨てる（手順 3）に失敗したら名前を標準エラーに出して終わりの値 1（DB は kaname_tmp_ の名前で残る）
   ・--dry-run は DB に触らず、選んだ DB の名前と命令を出すだけ。--list-tmp は残っている kaname_tmp_ の DB の名前を 1 行ずつ出す
   ・手元の kaname_dev・kaname_test には一切書かない・消さない（名前が kaname_tmp_ で始まらない DB は捨てない）
   ・層の検査（spec-dependencies.yaml の packages/db/migrations/*.sql の行）は、この道具の中で vitest を流す。ci:rls-enabled・ci:no-vendor-sql は今のまま残す
@@ -94,6 +95,33 @@ class FreshRunTest(unittest.TestCase):
         r = run(["--", "pnpm", "exec", "vitest", "run", "packages/db/test/repository.test.ts", "--no-file-parallelism", "--reporter=dot"],
                 env_drop=("DATABASE_URL",), timeout=600)
         self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-800:])
+
+    def test_K627_FRESH_011_a_drop_that_fails_is_reported_and_leaves_only_a_tmp_name(self) -> None:
+        # 手順 3 の失敗：命令が DB を「雛形の DB」にして捨てられなくする → 終わりの値 1・名前を標準エラーに出す・kaname_tmp_ の名前で残る
+        pgdir = str(ROOT / "packages" / "db" / "node_modules")
+        sabotage = ("const pg=require('pg');(async()=>{const u=process.env.DATABASE_URL;const n=u.split('/').pop();"
+                    "const c=new pg.Client({connectionString:u.replace(/\\/[^/]+$/,'/postgres')});await c.connect();"
+                    "console.log(n);await c.query('alter database \"'+n+'\" is_template true');await c.end()})()")
+        r = run(["--", "node", "-e", sabotage], env_drop=("DATABASE_URL",), env_add={"NODE_PATH": pgdir})
+        name = re.search(r"(kaname_tmp_[A-Za-z0-9]{8})", r.stdout)
+        self.assertTrue(name, r.stdout + r.stderr[-300:])
+        try:
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr[-300:])
+            self.assertIn(name.group(1), r.stderr)  # type: ignore[union-attr]
+            self.assertIn(name.group(1), run(["--list-tmp"], env_drop=("DATABASE_URL",)).stdout.split())  # type: ignore[union-attr]
+        finally:  # 後片付け：雛形の印を外して捨てる（自分で作った残り物だけ）
+            fix = ("const pg=require('pg');(async()=>{const n=process.argv[1];if(!n.startsWith('kaname_tmp_'))process.exit(2);"
+                   "const c=new pg.Client({connectionString:'postgres://postgres:postgres@127.0.0.1:55433/postgres'});await c.connect();"
+                   "await c.query('alter database \"'+n+'\" is_template false');await c.query('drop database \"'+n+'\" with (force)');await c.end()})()")
+            subprocess.run(["node", "-e", fix, name.group(1)], env={**os.environ, "NODE_PATH": pgdir}, cwd=ROOT, capture_output=True)  # type: ignore[union-attr]
+
+    def test_K627_FRESH_012_unreachable_admin_database_stops_before_the_command(self) -> None:
+        # 手順 1 の失敗：管理 DB につなげない → 命令は流れない・終わりの値 1・何も作らない
+        r = run(["--", "python3", "-c", "print('RAN')"], env_drop=("DATABASE_URL",),
+                env_add={"DATABASE_URL_ADMIN": "postgres://postgres:postgres@127.0.0.1:1/postgres"})
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr[-300:])
+        self.assertNotIn("RAN", r.stdout)
+        self.assertNotRegex(r.stdout, r"kaname_tmp_")
 
     def test_K627_FRESH_010_g65_place_holds_this_test_exactly_once(self) -> None:
         hits = [p.name for p in (ROOT / "scripts/ci/g65.d").glob("*.txt") if "k627_db_fresh_run_test.py" in p.read_text(encoding="utf-8")]

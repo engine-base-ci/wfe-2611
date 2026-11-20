@@ -2411,14 +2411,14 @@ K-627,spec-sync の L（層の棚卸し G21）の DB の層が、手元の古い
 | 29 件（古い kaname_test） | **検査の設定の抜け**：製品の食い違いではなく、手元の DB が古い。CI は毎回まっさらな DB なので出ない。手元の `kaname_test` を作り直す（Docker に触る・本人の DB を壊す）のではなく、**層の検査が自分で使い捨ての DB を作って捨てる**ようにする（memory の「DATABASE_URL_ADMIN=…/kaname_tmp_<番号>（使い捨て）」と同じ運用を道具にする） |
 | 1 件（repository.test.ts） | **本当の食い違い（試験の誤り）**：名前を決め打ちしない書き方に直す（`/\/[^/?]+$/`）。carry: で切る段が直した版を運ぶ |
 
-検査は緩めない：vitest は今のまま全部流す（`packages/db/test` 全部）。DB を黙って切り替えるのではなく、DATABASE_URL が env に在れば（CI）そのまま使い、無いときだけ使い捨てを作る。","- [ ] 下の表の 10 行（K627-FRESH-001〜010）が緑：`python3 scripts/ci/k627_db_fresh_run_test.py`（手元の PG（55433）が立っているときに流す。行 004・005・009 は DB を作って捨てる）
+検査は緩めない：vitest は今のまま全部流す（`packages/db/test` 全部）。DB を黙って切り替えるのではなく、DATABASE_URL が env に在れば（CI）そのまま使い、無いときだけ使い捨てを作る。","- [ ] 下の表の 12 行（K627-FRESH-001〜012）が緑：`python3 scripts/ci/k627_db_fresh_run_test.py`（手元の PG（55433）が立っているときに流す。行 004・005・009・011 は DB を作って捨てる）
 - [ ] `packages/db/test/repository.test.ts` が名前を決め打ちせず、使い捨ての DB でも緑（行 008・009）
 - [ ] 層の検査 `packages/db/migrations/*.sql` が、手元で `python3 scripts/ci/layer_audit.py --run --db-range true` の中で緑（古い kaname_test のままでも）
 - [ ] G65 の置き場 `scripts/ci/g65.d/K-627.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義に入っている
 - [ ] 手元の CI（このチケットの範囲）が緑"
 K-628,spec-sync の記録（.qa/spec-sync/<日付>/result.json）を、監査の出力から機械で書く道具 write_record.py を足す（10 段が全部緑のときだけ書き、書いた直後に決定ログの印を押す・手で『PASS』と書いた記録を作らない）,タスク,K-120,未着手,実装,2026-11-24,基盤・CI,"spec-sync の記録は今まで、人（や AI）が `result.json` を**手で書いて**いた。2026-11-07 の記録も手書きで、2026-10-20 には「前からの穴・対象外」と手で書いて PASS にして指摘された（memory：『「前からの穴・対象外」と書いて緑にしない』）。K-621 は記録の古さを決定ログの印で見るが、**記録の中身が本当に監査の結果かどうか**は見ない。印だけ押して緑にする道も、人が status に PASS と書く道も残っている。
 
-この葉は、記録を**監査の出力から機械で書く**道具を足す：`python3 scripts/spec-sync/write_record.py --project-root .`。10 段（A・B・C・D・F・G・H・L・P・T）が全部あり全部 pass のときだけ書き、書いた直後に K-621 の印を押す。**PASS と書かせる引数は持たない**。これで、監査が本当に緑のときしか緑の記録が作れず、記録の PASS が人の言葉でなくなる（L-003・L-020 と同じ考え：AI の自己申告を判定に使わない）。","- [ ] 下の表の 9 行（K628-REC-001〜009）が緑：`python3 scripts/ci/k628_write_record_test.py`
+この葉は、記録を**監査の出力から機械で書く**道具を足す：`python3 scripts/spec-sync/write_record.py --project-root .`。10 段（A・B・C・D・F・G・H・L・P・T）が全部あり全部 pass のときだけ書き、印（K-621 の log_fingerprint と同じ計算）を最初から入れて 1 回で書く（書いてから押さない）。**PASS と書かせる引数は持たない**。これで、監査が本当に緑のときしか緑の記録が作れず、記録の PASS が人の言葉でなくなる（L-003・L-020 と同じ考え：AI の自己申告を判定に使わない）。","- [ ] 下の表の 9 行（K628-REC-001〜009）が緑：`python3 scripts/ci/k628_write_record_test.py`
 - [ ] `python3 scripts/spec-sync/write_record.py --help` に `--payload`・`spec-validator.py` が出て、`--status` は無い
 - [ ] G65 の置き場 `scripts/ci/g65.d/K-628.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義に入っている
 - [ ] 手元の CI（このチケットの範囲）が緑"
