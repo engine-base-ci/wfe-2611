@@ -316,6 +316,45 @@ test("K467-UI-009 過去の知らせ：最初は 20 件だけ。「過去の知�
   await expect(link(panel(page), "過去の知らせ")).toBeDisabled();
 });
 
+test("K467-UI-021 過去の知らせの続きの鍵が読めない（口が 409・E-NTF-001）：続きを足さず、鍵なしで最初の分を 1 回読み直し、正本の文の赤い知らせが出る。「過去の知らせ」はもう一度押せて、押すと続きが読める", async ({
+  page,
+}) => {
+  const { n } = await setup(page, MANY, { unread: 0 });
+  // 続きの鍵つきの 1 回目だけ 409（体は口の答えと同じ形で message を持たない：画面は code から正本の文を引く）
+  const cursors: (string | null)[] = [];
+  let broken = true;
+  await page.route(/\/api\/v1\/notifications(\?|$)/, async (route) => {
+    const cursor = new URL(route.request().url()).searchParams.get("cursor");
+    cursors.push(cursor);
+    if (broken && cursor) {
+      broken = false;
+      return route.fulfill({
+        status: 409,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "conflict", code: "E-NTF-001" }),
+      });
+    }
+    return route.fallback();
+  });
+  await openBell(page);
+  await expect(rowsOf(panel(page))).toHaveCount(20);
+  const past = link(panel(page), "過去の知らせ");
+  await past.click();
+  await expect(page.getByText("知らせの続きを読めませんでした。最初から読み直してください")).toBeVisible();
+  await expect(rowsOf(panel(page))).toHaveCount(20);
+  await expect(panel(page).locator("h3.k-f7-notice-past-head")).toHaveCount(0);
+  expect(cursors).toHaveLength(3);
+  expect(cursors[0]).toBeNull();
+  expect(cursors[1]).toBeTruthy();
+  expect(cursors[2]).toBeNull();
+  // 読み直した後は続きが読める
+  await expect(past).toBeEnabled();
+  await past.click();
+  await expect(rowsOf(panel(page))).toHaveCount(25);
+  await expect(panel(page).locator("h3.k-f7-notice-past-head")).toHaveText("過去の知らせ");
+  expect(n.lists.at(-1)!.get("cursor")).toBeTruthy();
+});
+
 test("K467-UI-010 知らせが 1 件も無い：「知らせはまだありません」と説明の 1 行・「すべて既読にする」と「過去の知らせ」は押せない・鈴に数なし", async ({
   page,
 }) => {

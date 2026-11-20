@@ -82,7 +82,7 @@
       "name": "外枠（getShell）",
       "method": "GET",
       "path": "/api/v1/shell",
-      "max_statements": 4,
+      "max_statements": 9,
       "max_begins": 1
     },
     {

@@ -21,6 +21,8 @@ const TEXT = {
   noReason: "期限を変える理由を書いてください",
   overParent: "子のチケットの期限は、親のチケットの期限より後にできません",
   past: "期限は今日か、それより後の日にしてください",
+  underChild: "この期限より後の期限を持つ子のチケットがあります。先に子の期限を変えてください",
+  order: "開始日は期限より前の日にしてください",
   loadFailed: "読み込めませんでした。",
 } as const;
 
@@ -361,7 +363,7 @@ test("K482-UI-010 動かす（成功）：理由を入れて「11/09 にする�
   expect(c.list.length).toBeGreaterThanOrEqual(2);
 });
 
-test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）・409 E-VAL-012（今日より前）・403・500 は小窓の上の role=alert に正本の文（E-DUE-005・E-VAL-012・E-PAGE-002・E-PAGE-007 の 1 文目）。理由は残り、小窓は開いたまま・棒は動かない。二度押しは口に 1 回だけ（押している間は押せない形）", async ({
+test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）・409 E-DUE-006（子より前）・409 E-VAL-028（開始日と期限の前後）・409 E-VAL-012（今日より前）・403・500 は小窓の上の role=alert に正本の文（E-DUE-005・E-VAL-012・E-PAGE-002・E-PAGE-007 の 1 文目）。理由は残り、小窓は開いたまま・棒は動かない。二度押しは口に 1 回だけ（押している間は押せない形）", async ({
   page,
 }) => {
   const { c } = await setup(page);
@@ -372,6 +374,8 @@ test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）�
   await reasonBox(page).fill("理由");
   for (const [r, text] of [
     [fail(409, "E-DUE-005"), TEXT.overParent],
+    [fail(409, "E-DUE-006"), TEXT.underChild],
+    [fail(409, "E-VAL-028"), TEXT.order],
     [fail(409, "E-VAL-012"), TEXT.past],
     [fail(403, "FORBIDDEN"), "この画面を見る権限がありません。"],
     [fail(500, "INTERNAL"), TEXT.loadFailed],

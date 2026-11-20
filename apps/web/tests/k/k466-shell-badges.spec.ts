@@ -86,7 +86,7 @@ test("K466-SL-003 小さな知らせの置き場（Toaster）は TicketShell に
   expect(code(src("features/F1/security/security-screen.tsx"))).not.toMatch(/<Toaster\b/);
 });
 
-test("K466-LG-001 速さの台帳（scripts/ci/perf_budget.json）の画面の行が締まる：/tickets は 7 以下・/tickets?new=1 は 8 以下・/tickets/:id は 6 以下（段 7 の K-392 のやり取り・K-397 の決定の一覧を含む）・/approvals は 2 以下。どの行にも /api/v1/shell が calls と marks に在り、/api/v1/scopes と /api/v1/bridge/devices は無い。/tickets/:id の calls に timeline と decisions が在り、api にその 2 行が在る。api の /api/v1/shell は文 4・取引 1（外枠の 3 文＋保存した条件の 1 文・K-465）", () => {
+test("K466-LG-001 速さの台帳（scripts/ci/perf_budget.json）の画面の行が締まる：/tickets は 7 以下・/tickets?new=1 は 8 以下・/tickets/:id は 6 以下（段 7 の K-392 のやり取り・K-397 の決定の一覧を含む）・/approvals は 2 以下。どの行にも /api/v1/shell が calls と marks に在り、/api/v1/scopes と /api/v1/bridge/devices は無い。/tickets/:id の calls に timeline と decisions が在り、api にその 2 行が在る。api の /api/v1/shell は台帳の数え方で文 9・取引 1（口の中の文 4＋入口の 5 文）", () => {
   const d = JSON.parse(readFileSync(join(ROOT, "scripts/ci/perf_budget.json"), "utf8")) as {
     screens: { path: string; marks: string[]; calls: string[]; max_calls: number; max_stages: number }[];
     api: { path: string; max_statements: number; max_begins: number }[];
@@ -115,8 +115,8 @@ test("K466-LG-001 速さの台帳（scripts/ci/perf_budget.json）の画面の�
   const apis = new Map(d.api.map((a) => [a.path, a]));
   for (const path of ["/api/v1/tickets/:id/timeline?limit=20", "/api/v1/tickets/:id/decisions", "/api/v1/shell"])
     expect(apis.get(path), `台帳の api に ${path} が無い`).toBeTruthy();
-  // getShell は 1 取引・文 4（本人と数と帯・グループと件数・未読・保存した条件）。台帳は目標と同じ 4・1（緩めない・締めすぎて K-465 を赤にしない）
-  expect(apis.get("/api/v1/shell")).toMatchObject({ max_statements: 4, max_begins: 1 });
+  // getShell は 1 取引・口の中の文 4（本人と数と帯・グループと件数・未読・保存した条件）に入口の 5 文を足した台帳の数え方で 9。台帳は目標と同じ 9・1（緩めない・締めすぎて K-465 を赤にしない）
+  expect(apis.get("/api/v1/shell")).toMatchObject({ max_statements: 9, max_begins: 1 });
 });
 
 // ---- 外枠の数と印（全部の画面） ----

@@ -28,7 +28,7 @@ API_TARGETS = {  # 道 → (文, begin)
     "/api/v1/approvals/queue": (8, 1),
     "/api/v1/bridge/devices": (3, 0),
     "/api/v1/me/setup-tasks": (7, 1),
-    "/api/v1/shell": (4, 1),  # 外枠の口 getShell（K-466・K-465 の取引 1・文 4＝本人と数と帯・グループと件数・未読・保存した条件）
+    "/api/v1/shell": (9, 1),  # 外枠の口 getShell（K-466・取引 1・台帳の数え方で 9＝口の中の文 4（本人と数と帯・グループと件数・未読・保存した条件）＋入口の 5 文。1 文の口 listTickets・setup-tasks が 6 になるのと同じ数え方）
 }
 SCREEN_TARGETS = {  # 画面の道 → 口の数の上限（直列の段はどれも 1）
     "/tickets": 7,  # K-466：外枠の口 4 本（me・scopes・approvals・devices）が getShell 1 本になった（me は本文が読み、承認待ちは右の列が読む）

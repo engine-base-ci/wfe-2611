@@ -787,3 +787,33 @@ for (const w of MATCH_WIDTHS.filter((x) => x !== 768)) {
     expect(bad, bad.join("\n")).toEqual([]);
   });
 }
+
+test("K478-UI-028 「もっと見る」の続きの鍵が読めない（口が 409・E-LST-001）：続きを足さず（行は 3 のまま）、鍵なしで最初の分を 1 回読み直し、表の下に正本の文が出る。「もっと見る」はもう一度押せて、押すと続きが足される", async ({
+  page,
+}) => {
+  let broken = true;
+  const FIRST = [item(1), item(2), item(3)];
+  const m = await mockMine(page, {
+    // 体は口の答えと同じ形で message を持たない（画面は code から正本の文を引く）
+    reply: (q) => {
+      if (!q.get("cursor")) return ok(FIRST, { next_cursor: "QUJD" });
+      if (broken) {
+        broken = false;
+        return { status: 409, body: { error: "conflict", code: "E-LST-001" } };
+      }
+      return ok([item(4)], { next_cursor: null });
+    },
+  });
+  await open(page, "/tickets");
+  await expect(rowsOf(page)).toHaveCount(3);
+  const more = page.getByRole("button", { name: "もっと見る", exact: true });
+  await more.click();
+  await expect(page.getByText("一覧の続きを読めませんでした。最初から読み直してください")).toBeVisible();
+  await expect(rowsOf(page)).toHaveCount(3);
+  expect(m.listCalls).toHaveLength(3);
+  expect(queryOf(m.listCalls[1]!)["cursor"]).toBe("QUJD");
+  expect(queryOf(m.listCalls[2]!)["cursor"]).toBeUndefined();
+  await expect(more).toBeEnabled();
+  await more.click();
+  await expect(rowsOf(page)).toHaveCount(4);
+});
