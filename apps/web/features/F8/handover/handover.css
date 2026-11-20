@@ -122,3 +122,134 @@
 .k-hnd-row[data-highlight] td {
   background: var(--k-select);
 }
+
+/* ---- 相手を選ぶ小窓の探す欄（名前・メールで絞る）と、合う人がいないときの 1 行 ---- */
+.k-hnd-search {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  min-height: var(--k-c-dialog-select-height);
+  padding: 0 var(--k-s-sm);
+  border: var(--k-c-input-border);
+  border-radius: var(--k-r-field);
+  background: var(--k-card);
+  color: var(--k-on-surface-variant);
+}
+.k-hnd-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--k-on-surface);
+  font: inherit;
+  font-size: var(--k-text-body);
+}
+.k-hnd-empty {
+  margin: 0;
+  padding: var(--k-s-md);
+  border: var(--k-c-state-empty-border);
+  border-radius: var(--k-r-md);
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  text-align: center;
+}
+
+/* ---- 承認待ち：幅 767 以下は表をやめ、カードを縦に並べる（キャンバス MbApprovals）。768 以上はカードを出さない ---- */
+.k-hnd-mq {
+  display: none;
+}
+@media (max-width: 767px) {
+  .k-ap-card.k-hnd-q-table {
+    display: none;
+  }
+  .k-hnd-mq {
+    display: grid;
+    gap: var(--k-s-sm);
+    min-width: 0;
+  }
+}
+.k-hnd-mchips {
+  display: flex;
+  gap: var(--k-s-xs);
+  overflow-x: auto;
+  min-width: 0;
+}
+.k-hnd-mchips .k-ap-chip {
+  flex: none;
+}
+.k-hnd-mcards {
+  display: grid;
+  gap: var(--k-s-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-hnd-mcard {
+  display: grid;
+  gap: var(--k-s-xs);
+  min-width: 0;
+  padding: var(--k-s-md);
+  border: var(--k-c-card-border);
+  border-radius: var(--k-r-card);
+  background: var(--k-card);
+}
+.k-hnd-mcard-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-xs) var(--k-s-sm);
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+}
+.k-hnd-mcard-num {
+  padding: 0 var(--k-s-sm);
+  border-radius: var(--k-r-sm);
+  background: var(--k-surface-variant);
+  color: var(--k-on-surface);
+}
+.k-hnd-mcard-from {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.k-hnd-mcard-title {
+  color: var(--k-on-surface);
+  font-size: var(--k-text-body-md);
+  font-weight: var(--k-fw-h3);
+  line-height: var(--k-lh-body);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.k-hnd-mcard-sub,
+.k-hnd-mcard-note {
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  overflow-wrap: anywhere;
+}
+.k-hnd-mcard-sub {
+  color: var(--k-on-surface-variant);
+}
+.k-hnd-mcard-note {
+  color: var(--k-st-on-warning-container);
+}
+.k-hnd-mcard-acts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--k-s-sm);
+  margin-top: var(--k-s-sm);
+}
+
+/* ---- 詳細の頭（幅 767 以下）：開始日・期限・段の札を横に並べ、頭の行を 2 行までにする。
+   段 7（c/段7 の features/F6/progress/progress.css の .k-detail-meta-side.k-prog-meta-side）と同じ並べ方。
+   今の詳細（ticket-detail.css）は 2 列の格子で段の札が 3 行目に落ちる。本番は detail-head の直しを 1 回だけ入れる（段 7 の S7-D0 か段 9 の 9-W0 の先に入る方） ---- */
+@media (max-width: 767px) {
+  .k-hnd-head .k-detail-meta-side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--k-s-xs) var(--k-s-sm);
+    margin-left: 0;
+  }
+}

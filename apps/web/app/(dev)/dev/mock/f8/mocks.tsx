@@ -27,8 +27,17 @@ import {
   type CarryItem,
   type HandoverQueueRow,
   type PickMember,
+  type QueueCardView,
+  QueueCardMobile,
 } from "@/features/F8/handover/views";
-import { InviteDialog, MembersBody, type MemberRow } from "@/features/F10/invite/views";
+import {
+  InviteDialog,
+  MembersBody,
+  WsHead,
+  WsSub,
+  type MemberGroup,
+  type MemberRow,
+} from "@/features/F10/invite/views";
 import { StepUpDialog } from "@/features/F1/security/views";
 import type { RoleId } from "@/lib/nav";
 import type { Theme } from "@/lib/theme";
@@ -52,7 +61,21 @@ export const MOCKS: readonly MockEntry[] = [
     ticket: "K-0",
     leaf: "9-W1",
   },
-  { id: "f8-pick", screen: "tickets", label: "相手を選ぶ小窓（今週の件数・選べない人）", ticket: "K-0", leaf: "9-W1" },
+  {
+    id: "f8-pick",
+    screen: "tickets",
+    label: "相手を選ぶ小窓（探す欄・今週の件数・選べない人）",
+    ticket: "K-0",
+    leaf: "9-W1",
+  },
+  {
+    id: "f8-pick-search",
+    screen: "tickets",
+    label: "相手を選ぶ小窓：名前・メールで絞った",
+    ticket: "K-0",
+    leaf: "9-W1",
+  },
+  { id: "f8-pick-none", screen: "tickets", label: "相手を選ぶ小窓：合う人がいない", ticket: "K-0", leaf: "9-W1" },
   { id: "f8-pass", screen: "tickets", label: "引き継いでもらうの小窓", ticket: "K-0", leaf: "9-W1" },
   {
     id: "f8-pass-error",
@@ -176,11 +199,33 @@ const GROUPS: Group[] = [
   { code: "JD", name: "受託開発", href: "/tickets?scope=jd", pending: true, tone: "plum" },
 ];
 const MEMBERS: PickMember[] = [
-  { id: "m1", name: "高本 聖斗", sub: "営業", week: 7, self: true, current: true },
-  { id: "m2", name: "鈴木 一郎", sub: "営業", week: 4 },
-  { id: "m3", name: "佐藤 花子", sub: "営業 マネージャー", week: 9 },
-  { id: "m4", name: "田中 美咲", sub: "営業", week: 0, unavailable: "選べません（止まっています）" },
-  { id: "m5", name: "木村 誠", sub: "経理", week: 0, unavailable: "選べません（招待中）" },
+  {
+    id: "m1",
+    name: "高本 聖斗",
+    sub: "営業",
+    week: 7,
+    email: "takamoto@engine-base.example",
+    self: true,
+    current: true,
+  },
+  { id: "m2", name: "鈴木 一郎", sub: "営業", week: 4, email: "suzuki@engine-base.example" },
+  { id: "m3", name: "佐藤 花子", sub: "営業 マネージャー", week: 9, email: "sato@engine-base.example" },
+  {
+    id: "m4",
+    name: "田中 美咲",
+    sub: "営業",
+    week: 0,
+    email: "tanaka@engine-base.example",
+    unavailable: "選べません（止まっています）",
+  },
+  {
+    id: "m5",
+    name: "木村 誠",
+    sub: "営業",
+    week: 0,
+    email: "kimura@engine-base.example",
+    unavailable: "選べません（招待中）",
+  },
 ];
 const CARRY: CarryItem[] = [
   { label: "子チケット 2 件も渡す（ほかの人の 1 件はそのまま）", checked: true },
@@ -343,7 +388,7 @@ function Detail({ theme, viewer = "takamoto", band, assignee, approvals = 1, dia
     >
       <div className="k-detail">
         <section className="k-root k-page" aria-labelledby="ticket-title">
-          <article className="k-detail-card">
+          <article className="k-detail-card k-hnd-head">
             <DetailMeta ticket={TICKET} kind={KIND} stage={STAGE} />
             <DetailTitle title={TICKET.title} me={VIEWER[viewer].name} />
             {band ? <div className="k-detail-bands">{band}</div> : null}
@@ -450,7 +495,7 @@ function Queue({
           <Button className="k-ap-next" {...inert}>{`続けて裁く（${total} 件）`}</Button>
         </header>
         <div className="k-ap-body">
-          <section className="k-ap-card" aria-label="承認待ちの一覧">
+          <section className="k-ap-card k-hnd-q-table" aria-label="承認待ちの一覧">
             <div className="k-ap-tools">
               <div className="k-ap-chips" role="group" aria-label="絞り込み">
                 <button type="button" className="k-ap-chip" aria-pressed="true">
@@ -509,11 +554,49 @@ function Queue({
               件ずつ中身を見て決めるもの（取り消せない操作・あなたが見る項目がある）。押すとチケットの詳細の承認の帯へ
             </p>
           </section>
+          <section className="k-hnd-mq" aria-label="承認待ちの一覧（スマホ）">
+            <div className="k-hnd-mchips" role="group" aria-label="絞り込み">
+              <button type="button" className="k-ap-chip" aria-pressed="true">
+                すべて {total}
+              </button>
+              {FILTERS.map((f) => (
+                <button key={f} type="button" className="k-ap-chip" aria-pressed="false" {...inert}>
+                  {f}
+                </button>
+              ))}
+            </div>
+            <ul className="k-hnd-mcards">
+              {rows.map((r) => (
+                <QueueCardMobile key={r.id} card={toCard(r)} />
+              ))}
+              <QueueCardMobile card={AI_CARD} />
+            </ul>
+          </section>
         </div>
       </section>
     </Frame>
   );
 }
+
+/** 表の 1 行と同じ中身をスマホのカードに（番号の札の右に誰から・種類、題名、中身の 1 行、期限、2 つのボタン） */
+const toCard = (r: HandoverQueueRow): QueueCardView => ({
+  id: r.id,
+  number: r.number,
+  meta: `渡された ・ ${r.from}さんから`,
+  title: r.title,
+  sub: r.sub.replace(`${r.from}さんから ・ `, ""),
+  // グループに配られた行の期限はチケットの期限（返事の期限ではない）
+  ...(r.due ? { note: `${r.acts[1] === "自分が持つ" ? "期限" : "返事の期限"} ${r.due}` } : {}),
+  acts: r.acts,
+});
+const AI_CARD: QueueCardView = {
+  id: "ai1",
+  number: "EG-128",
+  meta: "佐藤のAI が作成 ・ 確認 通過 3",
+  title: "セイコー様へ 11月分の請求書を送る",
+  sub: "1,716,000 円 ・ 送り先 山田様（CC 鈴木様）",
+  acts: ["差し戻す", "承認する"],
+};
 
 const PASS_ROW: HandoverQueueRow = {
   id: "h1",
@@ -535,21 +618,77 @@ const PASS_ROW2: HandoverQueueRow = {
   acts: ["断る", "受ける"],
 };
 
-// ---- メンバー（招く）
-const PEOPLE: MemberRow[] = [
-  { id: "p1", name: "高本 聖斗", email: "takamoto@engine-base.example", group: "営業", role: "管理者", self: true },
-  { id: "p2", name: "佐藤 花子", email: "sato@engine-base.example", group: "営業", role: "マネージャー" },
-  { id: "p3", name: "鈴木 一郎", email: "suzuki@engine-base.example", group: "営業", role: "メンバー" },
+// ---- メンバー（招く）。キャンバス WsPeople の並び
+const SALES: MemberRow[] = [
+  {
+    id: "p2",
+    name: "佐藤 花子",
+    email: "sato@engine-base.example",
+    role: "マネージャー",
+    state: "分身 動いている",
+    stateTone: "ok",
+  },
+  {
+    id: "p1",
+    name: "高本 聖斗",
+    email: "takamoto@engine-base.example",
+    role: "管理者",
+    note: "自分",
+    state: "分身 動いている",
+    stateTone: "ok",
+  },
+  {
+    id: "p3",
+    name: "鈴木 一郎",
+    email: "suzuki@engine-base.example",
+    role: "メンバー",
+    state: "分身 動いている",
+    stateTone: "ok",
+  },
+  {
+    id: "p4",
+    name: "田中 美咲",
+    email: "tanaka@engine-base.example",
+    role: "メンバー",
+    note: "受託開発も兼ねる",
+    state: "PC 3 日つながっていない",
+    stateTone: "warn",
+  },
+];
+const DEV: MemberRow[] = [
+  {
+    id: "p5",
+    name: "佐藤 花子",
+    email: "sato@engine-base.example",
+    role: "マネージャー",
+    note: "兼ねている",
+    state: "分身 動いている",
+    stateTone: "ok",
+  },
+  {
+    id: "p6",
+    name: "山口 健",
+    email: "yamaguchi@engine-base.example",
+    role: "閲覧のみ",
+    state: "分身なし（見るだけ）",
+    stateTone: "none",
+  },
 ];
 const INVITED: MemberRow = {
   id: "p9",
   name: "",
   email: "kimura@engine-base.example",
-  group: "営業",
   role: "メンバー",
+  state: "",
+  stateTone: "none",
   invitedLeft: "7 日",
 };
+const groupsOf = (invited: boolean): MemberGroup[] => [
+  { code: "EG", name: "営業", tone: "teal", rows: invited ? [...SALES, INVITED] : SALES },
+  { code: "JD", name: "受託開発", tone: "plum", rows: DEV },
+];
 const INVITE_VALUES = {
+  typing: "",
   emails: ["kimura@engine-base.example"],
   group: "営業",
   role: "メンバー",
@@ -558,15 +697,16 @@ const INVITE_VALUES = {
 
 function Members({
   theme,
-  rows = PEOPLE,
-  sent,
+  invited = false,
   dialog,
+  toast,
 }: {
   theme: Theme;
-  rows?: readonly MemberRow[];
-  sent?: string;
+  invited?: boolean;
   dialog?: ReactNode;
+  toast?: string;
 }) {
+  const groups = groupsOf(invited);
   return (
     <Frame
       theme={theme}
@@ -574,9 +714,18 @@ function Members({
       screen="members"
       crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}
       approvals={1}
-      dialog={dialog}
+      dialog={
+        <>
+          {dialog}
+          {toast ? <Toast title={toast} /> : null}
+        </>
+      }
     >
-      <MembersBody rows={rows} {...(sent ? { sent } : {})} />
+      <WsHead name="株式会社ENGINE BASE" initial="E" />
+      <div className="k-me-wrap">
+        <WsSub members={groups.reduce((n, g) => n + g.rows.length, 0)} />
+        <MembersBody groups={groups} />
+      </div>
     </Frame>
   );
 }
@@ -596,6 +745,34 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
             <PickDialog
               open
               members={MEMBERS}
+              intro="選んだ人に「引き継いでもらう」を頼みます。相手が受けるまで担当者はあなたのままです"
+            />
+          }
+        />
+      );
+    case "f8-pick-search":
+      return (
+        <Detail
+          theme={theme}
+          dialog={
+            <PickDialog
+              open
+              members={MEMBERS}
+              query="suzuki"
+              intro="選んだ人に「引き継いでもらう」を頼みます。相手が受けるまで担当者はあなたのままです"
+            />
+          }
+        />
+      );
+    case "f8-pick-none":
+      return (
+        <Detail
+          theme={theme}
+          dialog={
+            <PickDialog
+              open
+              members={MEMBERS}
+              query="山田"
               intro="選んだ人に「引き継いでもらう」を頼みます。相手が受けるまで担当者はあなたのままです"
             />
           }
@@ -695,7 +872,6 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
           theme={theme}
           assignee={<AssigneeValue name="佐藤 花子" mode="plain" />}
           band={<HandoverBand kind="taken" who="佐藤" at="11/20 10:12" />}
-          toast="佐藤さんが受けました"
         />
       );
     case "f8-queue":
@@ -738,7 +914,6 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
               carry="子チケット 2 件も一緒に移りました ・ グループは営業のまま"
             />
           }
-          toast="引き継ぎました"
         />
       );
     case "f8-gone":
@@ -882,9 +1057,14 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
     case "f8-failed":
       return <Detail theme={theme} band={<HandoverBand kind="failed" who="" />} />;
     case "inv-members":
-      return <Members theme={theme} rows={[...PEOPLE]} />;
+      return <Members theme={theme} />;
     case "inv-dialog":
-      return <Members theme={theme} dialog={<InviteDialog open values={INVITE_VALUES} />} />;
+      return (
+        <Members
+          theme={theme}
+          dialog={<InviteDialog open values={{ ...INVITE_VALUES, typing: "nakamura@engine-base.example" }} />}
+        />
+      );
     case "inv-error":
       return (
         <Members
@@ -892,7 +1072,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
           dialog={
             <InviteDialog
               open
-              values={{ ...INVITE_VALUES, emails: ["kimura@engine-base", "suzuki@engine-base.example"] }}
+              values={{ ...INVITE_VALUES, typing: "kimura@engine-base", emails: ["suzuki@engine-base.example"] }}
               errors={{
                 emails:
                   "kimura@engine-base はメールの形ではありません。suzuki@engine-base.example はもうこのワークスペースに入っています",
@@ -908,6 +1088,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
           dialog={
             <InviteDialog
               open
+              more
               values={{ ...INVITE_VALUES, emails: [] }}
               link="https://kaname.example/invite/xxxxxxxx"
             />
@@ -922,7 +1103,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         />
       );
     case "inv-sent":
-      return <Members theme={theme} rows={[...PEOPLE, INVITED]} sent="kimura@engine-base.example" />;
+      return <Members theme={theme} invited toast="kimura@engine-base.example に招待を送りました" />;
     default:
       return <p>この状態はありません：{id}</p>;
   }

@@ -5,7 +5,7 @@
 //   AI が動いている・承認を待っているチケットは渡せない（answer=56812da22008）。渡し中も渡した人は全部できる（answer=eaa451436670）。
 //   形は正本の部品（Dialog・Confirm・Band・Button・components/k の欄の型）だけで組む。値は正本のトークン（handover.css）だけ。
 //   画面に出る文は全部「仮」（代表に聞くこと 20 の勧めのとおり）。エラーの番号（E-HND-…）は契約を書くときに一覧にする
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { Band, BandLine, Button, Callout, Confirm, Dialog, NoticeBox } from "@/components/k";
 import "./handover.css";
@@ -18,6 +18,8 @@ export interface PickMember {
   sub: string;
   /** 今週の件数（担当者でまだ終わっていない・期限が今週・聞くこと 14 の勧め） */
   week: number;
+  /** メール（名前と同じく探す欄で絞れる） */
+  email: string;
   /** 見ている人 */
   self?: boolean;
   /** 今の担当者（✓・選べない） */
@@ -80,13 +82,43 @@ export function AssigneeValue({
   );
 }
 
-/** 相手を選ぶ小窓（キャンバス TdAssignee の「担当者」の箱を小窓にした形） */
+/** 探す字で絞る（名前・メール・グループ名。前後の空白・大文字小文字は見ない） */
+export function matchesQuery(text: readonly string[], query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return q === "" || text.some((t) => t.toLowerCase().includes(q));
+}
+
+function MemberItem({ m, blocked }: { m: PickMember; blocked: boolean }) {
+  const off = blocked || Boolean(m.unavailable) || Boolean(m.current);
+  const mark = m.self ? "（自分）" : m.current ? "（今の担当者）" : "";
+  return (
+    <li>
+      <button
+        type="button"
+        className="k-hnd-pick-item"
+        aria-current={m.current || undefined}
+        {...(off ? { "aria-disabled": true, tabIndex: -1 } : {})}
+      >
+        <Avatar name={m.name} />
+        <span className="k-hnd-pick-main">
+          <span className="k-hnd-pick-name">{`${m.name}${mark}`}</span>
+          <span className="k-hnd-pick-sub">{m.unavailable ? m.unavailable : `${m.sub} ・ 今週 ${m.week} 件`}</span>
+          <span className="k-hnd-pick-sub">{m.email}</span>
+        </span>
+        {m.current ? <Check size={14} aria-label="今の担当者" /> : null}
+      </button>
+    </li>
+  );
+}
+
+/** 相手を選ぶ小窓（キャンバス TdAssignee の「担当者」の箱を小窓にした形）。上に探す欄（名前・メールで絞る・代表の直し 2026-11-20） */
 export function PickDialog({
   open,
   members,
   groups,
   blocked,
   intro,
+  query = "",
 }: {
   open: boolean;
   members: readonly PickMember[];
@@ -96,7 +128,12 @@ export function PickDialog({
   blocked?: string;
   /** 一覧の上の 1 行（引き継いでもらう／配る のどちらになるか） */
   intro: string;
+  /** 探す欄に入っている字 */
+  query?: string;
 }) {
+  const people = members.filter((m) => matchesQuery([m.name, m.email], query));
+  const teams = (groups ?? []).filter((g) => matchesQuery([g.name, g.code], query));
+  const none = people.length === 0 && teams.length === 0;
   return (
     <Dialog
       title="担当者を選ぶ"
@@ -107,33 +144,32 @@ export function PickDialog({
       <div className="k-dialog-stack">
         {blocked ? <Callout tone="warn">{blocked}</Callout> : null}
         <p className="k-hnd-intro">{intro}</p>
-        <ul className="k-hnd-pick" aria-label="人">
-          {members.map((m) => {
-            const off = Boolean(blocked) || Boolean(m.unavailable) || Boolean(m.current);
-            return (
-              <li key={m.id}>
-                <button
-                  type="button"
-                  className="k-hnd-pick-item"
-                  aria-current={m.current || undefined}
-                  {...(off ? { "aria-disabled": true, tabIndex: -1 } : {})}
-                >
-                  <Avatar name={m.name} />
-                  <span className="k-hnd-pick-main">
-                    <span className="k-hnd-pick-name">{`${m.name}${m.self ? "（自分）" : m.current ? "（今の担当者）" : ""}`}</span>
-                    <span className="k-hnd-pick-sub">
-                      {m.unavailable ? m.unavailable : `${m.sub} ・ 今週 ${m.week} 件`}
-                    </span>
-                  </span>
-                  {m.current ? <Check size={14} aria-label="今の担当者" /> : null}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        {groups?.length ? (
+        <label className="k-hnd-search">
+          <Search size={14} aria-hidden="true" />
+          <input
+            className="k-hnd-search-input"
+            type="search"
+            aria-label={groups ? "名前・メール・グループで探す" : "名前・メールで探す"}
+            placeholder={groups ? "名前・メール・グループで探す" : "名前・メールで探す"}
+            value={query}
+            readOnly
+          />
+        </label>
+        {none ? (
+          <p className="k-hnd-empty" role="status">
+            {`「${query.trim()}」に合う人がいません。名前かメールの一部で探してください（止まっている人・招待中の人も出ます）`}
+          </p>
+        ) : null}
+        {people.length ? (
+          <ul className="k-hnd-pick" aria-label="人">
+            {people.map((m) => (
+              <MemberItem key={m.id} m={m} blocked={Boolean(blocked)} />
+            ))}
+          </ul>
+        ) : null}
+        {teams.length ? (
           <ul className="k-hnd-pick" aria-label="グループ">
-            {groups.map((g) => (
+            {teams.map((g) => (
               <li key={g.id}>
                 <button type="button" className="k-hnd-pick-item">
                   <span className="k-hnd-code" aria-hidden="true">
@@ -591,5 +627,39 @@ export function HandoverRow({ row }: { row: HandoverQueueRow }) {
         </span>
       </td>
     </tr>
+  );
+}
+
+/** 承認待ちのスマホの 1 枚（キャンバス MbApprovals のカード：番号の札と誰から・題名・中身の 1 行・2 つのボタン）。
+ *  幅 767 以下は表の代わりにこのカードを縦に並べる（表を横に送らない・代表の直し 2026-11-20） */
+export interface QueueCardView {
+  id: string;
+  number: string;
+  /** 番号の札の右の 1 行（「高本さんから ・ 渡された」「佐藤のAI ・ 確認 通過 3」） */
+  meta: string;
+  title: string;
+  sub?: string;
+  /** 返事の期限など（橙の字） */
+  note?: string;
+  acts: readonly [string, string];
+}
+
+export function QueueCardMobile({ card }: { card: QueueCardView }) {
+  return (
+    <li className="k-hnd-mcard">
+      <div className="k-hnd-mcard-meta">
+        <span className="k-hnd-mcard-num">{card.number}</span>
+        <span className="k-hnd-mcard-from">{card.meta}</span>
+      </div>
+      <a className="k-hnd-mcard-title" href="#ticket">
+        {card.title}
+      </a>
+      {card.sub ? <p className="k-hnd-mcard-sub">{card.sub}</p> : null}
+      {card.note ? <p className="k-hnd-mcard-note">{card.note}</p> : null}
+      <div className="k-hnd-mcard-acts">
+        <Button variant="outlined">{card.acts[0]}</Button>
+        <Button>{card.acts[1]}</Button>
+      </div>
+    </li>
   );
 }
