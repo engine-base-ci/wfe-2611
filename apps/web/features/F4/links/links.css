@@ -127,3 +127,14 @@
   color: var(--k-on-surface-variant);
   text-align: center;
 }
+
+/* ---- 小窓のタブ：幅が狭いときは折り返し、字を収める（375 で小窓の外へはみ出さない） ---- */
+.k-f4-links-tabs .k-tabs-list {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+.k-f4-links-tabs .k-tab {
+  flex: 1 1 auto;
+  padding: 0 var(--k-s-sm);
+  white-space: normal;
+}

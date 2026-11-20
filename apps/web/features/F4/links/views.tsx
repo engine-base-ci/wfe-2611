@@ -327,13 +327,15 @@ export function LinkAddDialog(p: LinkAddDialogProps) {
       }
     >
       {p.notice ? <div className="k-f4-links-dialog-notice">{p.notice}</div> : null}
-      <Tabs
-        label="つなぎ方"
-        items={[
-          { value: "link", label: "今あるチケットとつなぐ", panel: <LinkPanel p={p} /> },
-          { value: "child", label: "子チケットを作る", panel: <ChildPanel onCreateChild={p.onCreateChild} /> },
-        ]}
-      />
+      <div className="k-f4-links-tabs">
+        <Tabs
+          label="つなぎ方"
+          items={[
+            { value: "link", label: "今あるチケットとつなぐ", panel: <LinkPanel p={p} /> },
+            { value: "child", label: "子チケットを作る", panel: <ChildPanel onCreateChild={p.onCreateChild} /> },
+          ]}
+        />
+      </div>
     </Dialog>
   );
 }

@@ -38,18 +38,14 @@ def jpeg(path: Path, width: int | None, q: int) -> str:
 
 
 def asks() -> list[tuple[str, str, str, str]]:
-    """代表に聞くこと A 章の (番号と題, 選ぶ物, おすすめ, 訳)"""
+    """代表に聞くこと B 章（PM の既定）の (物, 既定, 根拠, "")。A 章（代表に聞くこと）は 0 個"""
     text = ASK.read_text(encoding="utf-8")
-    a = text.split("## A.", 1)[1].split("## B.", 1)[0]
+    b = text.split("## B.", 1)[1].split("## C.", 1)[0]
     out = []
-    for blk in re.split(r"\n### ", "\n" + a)[1:]:
-        pass
-    for m in re.finditer(r"\*\*(\d+)\. (.+?)\*\*\n((?:- .+\n?)+)", a):
-        body = m.group(3)
-        pick = re.search(r"- 選ぶ物：(.+)", body)
-        rec = re.search(r"- おすすめ：(.+)", body)
-        why = re.search(r"- 訳：(.+)", body)
-        out.append((f"{m.group(1)}. {m.group(2)}", pick.group(1) if pick else "", rec.group(1) if rec else "", why.group(1) if why else ""))
+    for ln in b.splitlines():
+        cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+        if len(cells) == 4 and cells[0].isdigit():
+            out.append((f"{cells[0]}. {cells[1]}", cells[2], cells[3], ""))
     return out
 
 
@@ -80,8 +76,8 @@ def build(shots: Path, what: dict[str, str], q: int, wide: int | None) -> str:
         "<li><b>テスト仕様</b>：項目を足す・直す・OFF にする（理由が必須）。抜けを機械で点検する</li>"
         "<li><b>振り分ける</b>：期限・優先度・親・子・つながり（関連と派生元）を決める</li>"
         "</ol><p>AI と話して作る・AI の案・AI の点検は PC がつながる AI の段で作るので、押せない形のまま出します。分類・添付・取引先・節目も押せない形です。どの状態も登録した直後（製品の時点 PS0）から出ます。</p></section>",
-        "<section><h2>代表に聞くこと（16 個・おすすめで下絵を作りました）</h2>"
-        "<table><tr><th>問い</th><th>選ぶ物</th><th>おすすめ</th></tr>",
+        "<section><h2>代表に聞くこと：0 個（決めたことの一覧・違うときだけ教えてください）</h2>"
+        "<table><tr><th>物</th><th>既定</th><th>根拠</th></tr>",
     ]
     out += [f"<tr><td>{E(t)}</td><td>{E(p)}</td><td>{E(r)}</td></tr>" for t, p, r, _w in asks()]
     out.append("</table></section>")
