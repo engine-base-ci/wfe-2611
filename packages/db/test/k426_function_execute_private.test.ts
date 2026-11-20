@@ -251,7 +251,7 @@ describe("K-426 DB の関数は、誰でも（PUBLIC）呼べない", () => {
     for (const sig of NEEDED) expect(await can("kaname_app", sig), `${sig} を kaname_app が実行できる`).toBe(true);
   });
 
-  it("K426-DB-011 失敗：migration の文の後ろで落ちたら全部戻る（半分だけ外した形・既定の権限だけ変えた形を残さない）", async () => {
+  it("K426-DB-011 失敗 S1・S2・S3：migration の文の後ろで落ちたら全部戻る（半分だけ外した形・既定の権限だけ変えた形を残さない）", async () => {
     const c = await admin.connect();
     const defaults = async () =>
       (
