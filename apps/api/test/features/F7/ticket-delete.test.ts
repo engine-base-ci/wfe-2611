@@ -322,6 +322,28 @@ describe("K-488 消す：承認待ち・走っている AI・消えた後の見�
     expect((await q("select status_id from action_runs where id = $1", [runId]))[0]!["status_id"]).toBe("stopped");
   });
 
+  it("K488-API-029 失敗（手順 S4：止めた PC への合図）：PC が止める合図を読まないまま結果を返しても 404 で拒まれる（2 回返しても同じ）。実行・仕事は stopped のまま理由も変わらず、合図はその後も stop を返し続ける", async () => {
+    const p = await fresh("合図を読まない PC");
+    const pc = await w.pcOf(p);
+    const t = await w.make(p);
+    const { runId, jobId } = await w.runningRun(p, pc, t);
+    await done(p, t);
+    const stopped = "チケットが消されたので止めました";
+    for (const result of ["合図を読まずに返した成果物", "もう一度返した成果物"]) {
+      expect((await w.k.finish(pc, jobId, { state: "done", result })).status).toBe(404);
+    }
+    expect((await q("select * from action_runs where id = $1", [runId]))[0]).toMatchObject({
+      status_id: "stopped",
+      error_summary: stopped,
+    });
+    expect((await q("select * from bridge_jobs where id = $1", [jobId]))[0]).toMatchObject({
+      state_id: "stopped",
+      stopped_reason: stopped,
+    });
+    const c = await w.k.control(pc, jobId);
+    expect(((await json(c))["data"] as { stop: boolean }).stop).toBe(true);
+  });
+
   it("K488-API-019 待っている AI（queued）も止まる：PC が取りに来ても渡る仕事は無い。止まった実行は数えない（stopped_runs 0）", async () => {
     const p = await fresh("待っているのを消す人");
     const pc = await w.pcOf(p);

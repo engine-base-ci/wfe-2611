@@ -515,4 +515,31 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect((await row(t.id)).due_on).toBe(ls[1]!.changes[0]!.to);
     expect(ls[0]!.changes[0]!.from).toBe(jst(5));
   });
+
+  it("K483-API-030 失敗（手順 S3：証跡を書く）：証跡を書く所で DB が落ちると 500。期限・やり取り・知らせ・証跡は 1 つも残らない（1 つの取引）。ログに理由の字は無い。戻れば同じ操作が通る", async () => {
+    const t = await ticket({ due: jst(5), title: "K483 壊れる証跡" });
+    const before = await row(t.id);
+    await f.admin.query(`create or replace function public.k483_boom_audit() returns trigger language plpgsql as $$
+      begin
+        if new.action = 'ticket.due' and new.target_id = '${t.id}' then raise exception 'K483 の試験で証跡を壊した'; end if;
+        return new;
+      end $$`);
+    await f.admin.query(
+      "create trigger k483_boom_audit before insert on audit_events for each row execute function public.k483_boom_audit()",
+    );
+    try {
+      let status = 0;
+      const logs = await captureLogs(async () => {
+        status = (await patch(writer, t.id, due(jst(8), "秘密の理由"))).status;
+      });
+      expect(status).toBe(500);
+      expect(logs).not.toContain("秘密の理由");
+      await untouched(t.id, before);
+    } finally {
+      await f.admin.query("drop trigger if exists k483_boom_audit on audit_events");
+      await f.admin.query("drop function if exists public.k483_boom_audit()");
+    }
+    expect((await patch(writer, t.id, due(jst(8)))).status).toBe(200);
+    expect(await audits(t.id)).toHaveLength(1);
+  });
 });
