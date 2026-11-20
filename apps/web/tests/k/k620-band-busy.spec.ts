@@ -132,11 +132,13 @@ test("K620-UI-007 承認待ち・担当者なし：「承認と実行」の帯�
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
-test("K620-UI-008 承認の後の実行が running（PC が開いている）・queued（PC が閉じている）：「承認と実行」の帯（実行中／実行待ち）に data-busy が付き、data-shown は approve", async ({
+test("K620-UI-008 承認の後の実行が running（PC 開）・running（PC 閉）・asking・queued（PC 閉）：「承認と実行」の帯（実行中／実行中・PC が閉じています／許可を求めています／実行待ち）に data-busy が付き、data-shown は approve", async ({
   page,
 }) => {
   const cases = [
     { status: "running", pc: "live", text: "実行中" },
+    { status: "running", pc: "asleep", text: "実行中・PC が閉じています。開くと続きます" },
+    { status: "asking", pc: "live", text: "AI が許可を求めています。許可は自動で断られ、続けられなければ止まります" },
     { status: "queued", pc: "asleep", text: "実行待ち ・ PC が閉じています" },
   ] as const;
   for (const c of cases) {
@@ -216,6 +218,42 @@ test("K620-UI-011 切り替わり（作っています → 止まった）：読
   // 走っている間は 3 秒ごとに読み直す（K-62 の use-run）。固定の待ちは置かず、帯が替わるのを待つ
   await expect(delegateBand(page).getByRole("alert")).toBeVisible();
   await expect(delegateBand(page)).toHaveAttribute("data-k620", "same");
+  await notBusy(delegateBand(page));
+  await notCounted(page);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
+test("K620-UI-012 印だけの付け外し：作っています（approve）の帯から、中身を替えずに data-busy だけを外すと data-shown が無くなり、付け直すと approve に戻る（見張りが印の付け外しを見る）", async ({
+  page,
+}) => {
+  const { errors } = await openWith(page, {
+    stage: "doing",
+    can_delegate: true,
+    run: { phase: "make", status: "running" },
+  });
+  await counted(page);
+  await delegateBand(page).evaluate((el) => el.removeAttribute("data-busy"));
+  await notCounted(page);
+  await delegateBand(page).evaluate((el) => el.setAttribute("data-busy", ""));
+  await counted(page);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
+test("K620-UI-013 任せる前に押して口が 429：「押しすぎです。…」の知らせと任せる前の箱が見え、「AI に任せる」の帯に data-busy が無く、data-shown が無い（知らせは数えに入らない）", async ({
+  page,
+}) => {
+  const { errors } = await openWith(page, { stage: "doing", can_delegate: true });
+  await page.route(`**/api/v1/tickets/${TICKET}/delegate`, async (route: Route) => {
+    await route.fulfill({
+      status: 429,
+      contentType: "application/json",
+      headers: { "Retry-After": "60" },
+      body: JSON.stringify({ error: "rate_limited", code: "RATE_LIMITED" }),
+    });
+  });
+  await delegateBand(page).getByRole("button", { name: "AI に任せる" }).click();
+  await expect(delegateBand(page).getByText(/押しすぎです。/)).toBeVisible();
+  await expect(delegateBand(page).getByRole("button", { name: "AI に任せる" })).toBeVisible();
   await notBusy(delegateBand(page));
   await notCounted(page);
   expect(errors, errors.join("\n")).toEqual([]);
