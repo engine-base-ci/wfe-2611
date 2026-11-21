@@ -110,11 +110,11 @@ test("K449-UI-002 入口の実在：頁の道 /tickets/:id/versions が道の一
   expect(src).toMatch(/export (function|const) versionsHref/);
 });
 
-test("K449-UI-030 入口の張り替え：題の行の「版と差分」の入れ物（create-ticket/detail-entry-slots.tsx の VersionsEntry）が versionsHref の Link を書き出し、押せない形（aria-disabled・まだ使えません）を持たない", () => {
-  const file = join(ROOT, "apps/web/features/F4/create-ticket/detail-entry-slots.tsx");
-  expect(existsSync(file), "K-571 が置く入れ物が無い").toBe(true);
+test("K449-UI-030 入口の張り替え：題の行の「版と差分」の入れ物の先（versions/versions-entry.tsx の VersionsEntryFill）が versionsHref の Link を書き出し、押せない形（aria-disabled・まだ使えません）を持たない", () => {
+  const file = join(ROOT, "apps/web/features/F4/versions/versions-entry.tsx");
+  expect(existsSync(file), "K-571 が先に置く入れ物の先のファイルが無い").toBe(true);
   const src = readFileSync(file, "utf8").replace(/\/\/[^\n]*/g, "");
-  const body = src.slice(src.indexOf("VersionsEntry"));
+  const body = src.slice(src.indexOf("VersionsEntryFill"));
   expect(body, "versionsHref を使っていない").toContain("versionsHref");
   expect(body.slice(0, 800), "Link を書き出していない").toMatch(/<Link\b/);
   expect(body.slice(0, 800), "押せない形のまま").not.toMatch(/aria-disabled|まだ使えません/);

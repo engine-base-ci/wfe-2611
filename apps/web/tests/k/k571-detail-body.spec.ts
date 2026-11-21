@@ -2,7 +2,7 @@
 //   正の絵：下絵 v2 /dev/mock/f4v2/f4v2-detail-new・f4v2-detail-worked（部品 features/F4/doc/detail-views.tsx・views.tsx）。
 //   口は網の手前で差し替える：tests/k/detail-body-mock.ts の mockDetail（K-560 の答え）。会社の項目の保存は K-569・確認項目は K-450 の口。
 //   前の形（区画の並び）の答えも読めること（K-575 まで）。固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
@@ -121,6 +121,11 @@ test("K571-UI-007 差し込み口が残り、入口が足される（複製・�
   for (const n of ["F6.PanelTabsSlot", "F6.EstimateSlot", "F6.ActualTimeSlot", "F8.AssigneeSlot"]) if (!p.includes(`<${n}`)) bad.push(`detail-panel.tsx に <${n} が無い`);
   const e = src("detail-entry-slots.tsx");
   for (const n of ["DuplicateEntry", "VersionsEntry", "BodySlot", "ParentRowSlot", "LinksEntry", "CompleteActSlot", "DelegateActSlot"]) if (!new RegExp(`export function ${n}\\b`).test(e)) bad.push(`detail-entry-slots.tsx が ${n} を書き出さない`);
+  for (const [n, f] of [["DuplicateEntry", "duplicate/detail-entry.tsx"], ["VersionsEntry", "versions/versions-entry.tsx"], ["BodySlot", "body-edit/body-slot.tsx"], ["ParentRowSlot", "parent/detail-row-slot.tsx"], ["LinksEntry", "links/detail-entry.tsx"], ["CompleteActSlot", "../F5/approve-complete/complete-act-slot.tsx"], ["DelegateActSlot", "../F5/delegate/delegate-act-slot.tsx"]]) {
+    if (!new RegExp(`<${n}Fill\\b`).test(e)) bad.push(`detail-entry-slots.tsx の ${n} が先の ${n}Fill を呼ばない`);
+    const fp = join(ROOT, "apps/web/features/F4", f);
+    if (!existsSync(fp) || !new RegExp(`export function ${n}Fill\\b`).test(readFileSync(fp, "utf8"))) bad.push(`先のファイル ${f} が ${n}Fill を書き出さない`);
+  }
   if (!/<(DuplicateEntry|E\.DuplicateEntry)\b/.test(src("detail-head.tsx") + d)) bad.push("題の行に複製の入口が無い");
   if (!/<(VersionsEntry|E\.VersionsEntry)\b/.test(src("detail-head.tsx") + d)) bad.push("題の行に版と差分の入口が無い");
   if (!/<(BodySlot|E\.BodySlot)\b/.test(d)) bad.push("本文に BodySlot が無い");
