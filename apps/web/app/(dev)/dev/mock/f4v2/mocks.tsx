@@ -36,6 +36,7 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "f4v2-versions", screen: "tickets", label: "版と差分（本文）", ticket: "K-449", leaf: "K-449" },
   { id: "f4v2-versions-items", screen: "tickets", label: "版と差分（項目の変更）", ticket: "K-449", leaf: "K-449" },
   // 葉を書く途中で出た「下絵に無い小さな画面」を足した状態（2026-11-22・描き分けは ./more-mocks.tsx）
+  { id: "f4v2-body-read", screen: "tickets", label: "詳細：本文を読む形（長い本文・表・画像・チェックの箱）", ticket: "K-577", leaf: "K-577" },
   { id: "f4v2-create-head", screen: "tickets", label: "作る面：頭（作り方・下書きの保存の状態・下書きのまま閉じる）", ticket: "K-442", leaf: "K-442" },
   { id: "f4v2-create-group", screen: "tickets", label: "作る面：グループの欄（書けるグループが 2 つ以上の人）", ticket: "K-442", leaf: "K-442" },
   { id: "f4v2-create-missing-types", screen: "tickets", label: "作る面：必須が空の型ごとの誤りの文（7 つの型）", ticket: "K-569", leaf: "K-569" },

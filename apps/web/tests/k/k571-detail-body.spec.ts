@@ -278,7 +278,7 @@ test("K571-UI-019 本文のチェックの箱は読む形では押せない：ar
 });
 
 test("K571-UI-020 幅 375・768・1440 のはみ出し 0：長い本文（空白の無い 300 字・表）・結果の場所・パネル。右のパネルは 1023 以下で本文の下に出る", async ({ page }) => {
-  await mockDetail(page, { results: RESULTS, body: { doc: doc(P("あ".repeat(300)), ...answer().body.doc.content.slice(0, 5)), text: "x", version: 1 } });
+  await mockDetail(page, { results: RESULTS, body: { doc: doc(P("あ".repeat(300)), ...(answer().body.doc as ReturnType<typeof doc>).content.slice(0, 5)), text: "x", version: 1 } });
   const bad: string[] = [];
   for (const w of WIDTHS) {
     await openDetail(page, w);

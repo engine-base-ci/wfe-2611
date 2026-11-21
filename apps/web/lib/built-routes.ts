@@ -24,6 +24,8 @@ export const BUILT_ROUTES: readonly string[] = [
   "/dev/mock/f3/:id",
   "/dev/mock/f4",
   "/dev/mock/f4/:id",
+  "/dev/mock/f4v2",
+  "/dev/mock/f4v2/:id",
   "/dev/shell",
   "/dev/ui",
   "/dev/views",

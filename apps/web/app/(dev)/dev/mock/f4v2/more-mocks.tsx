@@ -137,6 +137,8 @@ export function renderMore(id: string, theme: Theme): ReactNode | null {
           </>
         ),
       });
+    case "f4v2-body-read":
+      return detail({ theme, body: <FreeDoc long /> });
     case "f4v2-detail-empty":
       return detail({ theme, empty: true, enter: <EnterButton /> });
     case "f4v2-detail-edit-enter":

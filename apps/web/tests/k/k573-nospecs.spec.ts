@@ -58,7 +58,7 @@ test("K573-UI-001 入口：確認項目が 0 件で「AI に任せる」を押�
   await expect(d.getByRole("alert").filter({ hasText: TITLE })).toBeVisible();
   await expect(d.getByText(LEAD, { exact: true })).toBeVisible();
   await expect(reasonBox(page)).toBeVisible();
-  await expect(reasonBox(page)).toBeRequired();
+  await expect(reasonBox(page)).toHaveJSProperty("required", true);
   await expect(reasonBox(page)).toHaveValue("");
   await expect(reasonBox(page)).toHaveAttribute("placeholder", `例：${REASON}`);
   await expect(d.locator(".k-dialog-actions").getByRole("button")).toHaveText(["やめる", "確認項目を足す", "理由を書いて任せる"]);

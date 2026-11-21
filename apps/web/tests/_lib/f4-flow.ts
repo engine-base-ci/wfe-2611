@@ -196,11 +196,11 @@ export const childrenOf = (ticketId: string) =>
     "select id, title, assignee_member_id from tickets where parent_ticket_id = $1 and deleted_at is null order by created_at, id",
     [ticketId],
   );
-export interface ChangeRow {
+export type ChangeRow = {
   author_member_id: string | null;
   body: string;
   changes: { field: string; from?: unknown; to?: unknown; note?: string }[];
-}
+};
 /** やり取りの更新の行（古い順）。文は画面が changes から作る（K-574）ので、ここでは鍵と値を見る */
 export const changeRowsOf = (ticketId: string) =>
   admin<ChangeRow>(

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { stage5ChangeText, type ChangeCtx, type ChangeEntry } from "@/features/F4/thread-lines/change-text";
 
 const FID = "6f000000-0000-4000-8000-000000000001";
-const ctx: ChangeCtx = { fieldName: (id) => (id === FID ? "部署" : null) };
+const ctx: ChangeCtx = { fieldName: (id: string) => (id === FID ? "部署" : null) };
 const t = (c: ChangeEntry, x: ChangeCtx = ctx) => stage5ChangeText(c, x);
 const spec = (from: unknown, to: unknown, note?: string): ChangeEntry => ({ field: "test_spec", from, to, ...(note === undefined ? {} : { note }) }) as ChangeEntry;
 
