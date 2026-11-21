@@ -6,6 +6,8 @@
 //   画面に出す字と並びは下絵が正。下絵に無い小さな物（色の名前・表の道具・貼れなかった知らせ）の字は K-568 の「画面の文」の勧めのとおり。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
+import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { matchMock } from "./stage2-match";
 
 type Node = { type: string; attrs?: Record<string, unknown>; content?: Node[]; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[] };
 const BASE = "/dev/mock/f4v2-editor/f4v2-editor-more";
@@ -321,3 +323,66 @@ test("K568-UI-017 幅 375・768・1440：広い表（列 8）を貼っても頁�
     await page.keyboard.press("Escape");
   }
 });
+
+// ---- 下絵 v2 に足された 4 つの状態（画像は押せない形・文字の色のメニュー・表の道具・Markdown を貼れなかった知らせ）との突き合わせ
+const BAR_PAIRS: FidelityPair[] = [
+  { name: "image", role: "image", canvas: ".k-f4d-bar button[aria-label=\"画像\"], .k-f4d-bar button[title=\"まだ使えません\"]", app: ".k-f4d-bar button[aria-label=\"画像\"], .k-f4d-bar button[title=\"まだ使えません\"]", props: ["width", "height", "opacity"] },
+];
+const COLOR_PAIRS: FidelityPair[] = [
+  { name: "menu", role: "menu", canvas: ".k-f4d-menu", app: ".k-f4d-menu", props: ["width", "background-color", "border-top-left-radius"] },
+  { name: "item", role: "item", canvas: ".k-f4d-menu button", app: ".k-f4d-menu button", props: ["height", "font-size", "color", "texts"] },
+  { name: "dot", role: "dot", canvas: ".k-f4d-dot", app: ".k-f4d-dot", props: ["width", "height", "background-color"] },
+];
+const TABLE_PAIRS: FidelityPair[] = [
+  { name: "tbar", role: "tbar", canvas: ".k-f4d-tbar", app: ".k-f4d-tbar", props: ["height", "background-color"] },
+  { name: "tbtn", role: "tbtn", canvas: ".k-f4d-tbar button", app: ".k-f4d-tbar button", props: ["height", "font-size", "color", "opacity", "texts"] },
+];
+const NOTE_PAIRS: FidelityPair[] = [{ name: "note", role: "note", canvas: ".k-f4d-editnote", app: ".k-f4d-editnote", props: ["font-size", "color", "texts"] }];
+const STATES: { id: string; pairs: FidelityPair[]; setup: (page: Page, w: number) => Promise<void> }[] = [
+  {
+    id: "f4v2-editor-image-off",
+    pairs: BAR_PAIRS,
+    setup: async (page, w) => {
+      await open(page, "plain", w);
+      await expect(tool(page, "画像")).toBeDisabled();
+    },
+  },
+  {
+    id: "f4v2-editor-color",
+    pairs: COLOR_PAIRS,
+    setup: async (page, w) => {
+      await open(page, "plain", w);
+      await selectAll(page);
+      await tool(page, "文字の色").click();
+      await expect(page.getByRole("menu", { name: "文字の色", exact: true })).toBeVisible();
+    },
+  },
+  {
+    id: "f4v2-editor-table",
+    pairs: TABLE_PAIRS,
+    setup: async (page, w) => {
+      await open(page, "empty", w);
+      await insertTable(page);
+      await expect(tableBar(page)).toBeVisible();
+    },
+  },
+  {
+    id: "f4v2-editor-paste-fail",
+    pairs: NOTE_PAIRS,
+    setup: async (page, w) => {
+      await open(page, "plain", w);
+      await body(page).click();
+      await paste(page, { "text/plain": Array.from({ length: 30 }, (_, i) => `${"  ".repeat(i)}- 段 ${i}`).join("\n") });
+      await expect(page.getByRole("status")).toHaveText(NOTICE);
+    },
+  },
+];
+for (const s of STATES) {
+  test(`K568-UI-018 下絵との突き合わせ（${s.id}）：幅 375・768・1440 で ${s.id === "f4v2-editor-image-off" ? "画像のボタン（薄く・押せない）" : s.id === "f4v2-editor-color" ? "文字の色のメニュー（幅・項目の高さと字・色の点）" : s.id === "f4v2-editor-table" ? "表の道具（高さ・ボタンの字・押せない行を消す）" : "貼れなかったときの知らせの字"}が下絵と同じ値`, async ({ browser }) => {
+    for (const w of WIDTHS) {
+      const { rows, bad } = await matchMock(browser, s.id, w, (page) => s.setup(page, w), { base: "/dev/mock/f4v2", pairs: s.pairs, blur: true });
+      expect(rows.length, `${s.id} 幅 ${w}：比べた値が 0 件`).toBeGreaterThan(0);
+      expect(bad, bad.join("\n")).toEqual([]);
+    }
+  });
+}

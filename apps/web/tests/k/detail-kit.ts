@@ -39,6 +39,7 @@ export const DETAIL_MAY_APPEAR: readonly RegExp[] = [
   /^抜けを点検する$/,
   /^AI の案を出す$/,
   /^直す$/,
+  /^本文を直す$/, // 本文を見たまま直す入口（K-447・K-571 の BodySlot の中。K226-UI-025 の漏れに数えない）
   /^使う$/,
   /^版 \d+/,
   /^子を足す$/,

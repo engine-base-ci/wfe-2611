@@ -491,26 +491,97 @@ const PAIRS: FidelityPair[] = [
   { name: "frame", role: "frame", canvas: ".k-f4d-editor", app: ".k-f4d-editor", props: ["border-top-color", "border-top-left-radius", "background-color"] },
   { name: "bar", role: "bar", canvas: ".k-f4d-bar", app: ".k-f4d-bar", props: ["height", "background-color"] },
 ];
-test("K447-UI-030 下絵との突き合わせ（f4v2-detail-editing × 幅 375・768・1440）：上の帯（印・やめる・書き終える）・太線の枠・道具の帯が下絵と同じ値（px は ±2）", async ({ browser }) => {
-  for (const w of WIDTHS) {
-    const { rows, bad } = await matchMock(
-      browser,
-      "f4v2-detail-editing",
-      w,
-      async (page) => {
-        await fixClock(page);
-        await mockBodyEdit(page, bodyServer());
-        await startEdit(page, w);
-        await typeAtEnd(page, "。");
-        await expect(statusOf(page)).toHaveText(SAVED_TEXT);
-      },
-      { base: "/dev/mock/f4v2", pairs: PAIRS, blur: true },
-    );
-    expect(rows.length, `幅 ${w}：比べた値が 0 件`).toBeGreaterThan(0);
-    expect(bad, bad.join("\n")).toEqual([]);
-  }
-  void OTHER_DOC;
-  void BASE_DOC;
-  void BAND_TITLE;
-  void LOST_TITLE;
-});
+void [OTHER_DOC, BASE_DOC, BAND_TITLE, LOST_TITLE];
+const NOTICE_PAIRS: FidelityPair[] = [
+  { name: "notice", role: "notice", canvas: ".k-f4d-notice", app: ".k-f4d-notice", props: ["font-size", "color", "texts"] },
+  { name: "notice-btn", role: "notice-btn", canvas: ".k-f4d-notice button", app: ".k-f4d-notice button", props: ["height", "font-size", "color", "texts"] },
+];
+const ENTER_PAIRS: FidelityPair[] = [{ name: "enter", role: "enter", canvas: ".k-f4d-enter button", app: ".k-f4d-enter button", props: ["height", "font-size", "color", "texts"] }];
+const DIALOG_PAIRS: FidelityPair[] = [
+  { name: "dialog", role: "dialog", canvas: ".k-dialog", app: ".k-dialog", props: ["width", "background-color", "border-top-left-radius"] },
+  { name: "dialog-btn", role: "dialog-btn", canvas: ".k-dialog-actions button", app: ".k-dialog-actions button", props: ["height", "font-size", "color", "texts"] },
+];
+const STATES: { id: string; pairs: FidelityPair[]; setup: (page: Page, w: number) => Promise<void> }[] = [
+  {
+    id: "f4v2-detail-editing",
+    pairs: PAIRS,
+    setup: async (page, w) => {
+      await fixClock(page);
+      await mockBodyEdit(page, bodyServer());
+      await startEdit(page, w);
+      await typeAtEnd(page, "。");
+      await expect(statusOf(page)).toHaveText(SAVED_TEXT);
+    },
+  },
+  {
+    id: "f4v2-detail-edit-enter",
+    pairs: ENTER_PAIRS,
+    setup: async (page, w) => {
+      await mockBodyEdit(page, bodyServer());
+      await openDetail(page, w);
+      await expect(enterBtn(page)).toBeVisible();
+    },
+  },
+  {
+    id: "f4v2-detail-edit-discard",
+    pairs: [...PAIRS.filter((p) => p.name === "band"), ...DIALOG_PAIRS],
+    setup: async (page, w) => {
+      await fixClock(page);
+      await mockBodyEdit(page, bodyServer());
+      await startEdit(page, w);
+      await typeAtEnd(page, "。");
+      await cancelBtn(page).click();
+      await expect(page.getByRole("dialog", { name: "書いた内容を捨てますか", exact: true })).toBeVisible();
+    },
+  },
+  {
+    id: "f4v2-detail-edit-conflict",
+    pairs: [...PAIRS.filter((p) => p.name === "band"), ...NOTICE_PAIRS],
+    setup: async (page, w) => {
+      const s = bodyServer();
+      await mockBodyEdit(page, s);
+      await startEdit(page, w);
+      await typeAtEnd(page, ADDED);
+      s.elsewhere();
+      await finishBtn(page).click();
+      await expect(conflictBand(page)).toBeVisible();
+    },
+  },
+  {
+    id: "f4v2-detail-edit-session",
+    pairs: [...PAIRS.filter((p) => p.name === "band"), ...NOTICE_PAIRS],
+    setup: async (page, w) => {
+      await fixClock(page);
+      const s = bodyServer();
+      await mockBodyEdit(page, s);
+      await startEdit(page, w);
+      await typeAtEnd(page, ADDED);
+      s.replies.push(fail(401, "UNAUTHENTICATED", "unauthenticated"));
+      await finishBtn(page).click();
+      await expect(lostBand(page)).toBeVisible();
+    },
+  },
+  {
+    id: "f4v2-detail-edit-failed",
+    pairs: [...PAIRS.filter((p) => p.name === "band"), ...NOTICE_PAIRS],
+    setup: async (page, w) => {
+      await breakCopyStorage(page);
+      const s = bodyServer();
+      await mockBodyEdit(page, s);
+      await startEdit(page, w);
+      await typeAtEnd(page, ADDED);
+      s.replies.push(fail(403, "FORBIDDEN", "forbidden"));
+      await finishBtn(page).click();
+      await expect(failBox(page, msg("E-PAGE-002"))).toBeVisible();
+    },
+  },
+];
+for (const s of STATES) {
+  test(`K447-UI-030 下絵との突き合わせ（${s.id} × 幅 375・768・1440）：入口・上の帯（印・やめる・書き終える）・太線の枠・道具の帯・確かめの小窓・先に直された／ログイン切れ／断りの帯が下絵と同じ値（px は ±2）`, async ({ browser }) => {
+    for (const w of WIDTHS) {
+      const { rows, bad } = await matchMock(browser, s.id, w, (page) => s.setup(page, w), { base: "/dev/mock/f4v2", pairs: s.pairs, blur: true });
+      expect(rows.length, `${s.id} 幅 ${w}：比べた値が 0 件`).toBeGreaterThan(0);
+      expect(bad, bad.join("\n")).toEqual([]);
+    }
+  });
+}

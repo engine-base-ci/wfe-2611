@@ -1,7 +1,7 @@
-// K-431「段 5 の下絵 v2（/dev/mock/f4v2 の 16 の状態）と、残す前の下絵（/dev/mock/f4 の 16 の状態）を本線に入れ、
+// K-431「段 5 の下絵 v2（/dev/mock/f4v2 の 40 の状態）と、残す前の下絵（/dev/mock/f4 の 16 の状態）を本線に入れ、
 //   区画の入力・テスト仕様・業務の型・前の版と差分の下絵と部品を外す（K-59 の葉・W0）」の試験
 //   （実 Chrome と、ファイルを読む試験・実装より先に積む）。
-//   的：開発用の置き場 /dev/mock/f4v2（索引と 16 の状態）・/dev/mock/f4（索引と残す 16 の状態）。
+//   的：開発用の置き場 /dev/mock/f4v2（索引と 40 の状態）・/dev/mock/f4（索引と残す 16 の状態）。
 //   モックは本番と同じ部品（features/F4/doc・features/F4/<区画>/views.tsx・components/k）を決めた値で並べたもの（代表が OK を出した下絵 v2）。
 //   見ること：全部の状態が描ける・幅 375／768／1440 で横のはみ出し 0・状態の持ち主は画面の葉（切り方.md の表どおり）・
 //   外した状態と部品が無い・作る面の担当者と期限に必須の印（D-125.51・D-128.25）・部品は口を呼ばない。
@@ -22,7 +22,7 @@ const V2_SRC = join(MOCK_DIR, "f4v2/mocks.tsx");
 const V1_SRC = join(MOCK_DIR, "f4/mocks.tsx");
 const F4 = join(WEB, "features/F4");
 
-/** 新しい下絵の状態と持ち主の葉（07_functional/段5-F4/切り方.md の画面の表のとおり） */
+/** 新しい下絵の状態と持ち主の葉（40 の状態。葉を書く途中で足した 24 を含む・07_functional/段5-F4/切り方.md の画面の表のとおり） */
 const V2_OWNER: Record<string, string> = {
   "f4v2-create-template": "K-442",
   "f4v2-create-free": "K-442",
@@ -40,6 +40,30 @@ const V2_OWNER: Record<string, string> = {
   "f4v2-nospecs": "K-573",
   "f4v2-versions": "K-449",
   "f4v2-versions-items": "K-449",
+  "f4v2-create-head": "K-442",
+  "f4v2-create-group": "K-442",
+  "f4v2-create-missing-types": "K-569",
+  "f4v2-detail-item-edit": "K-569",
+  "f4v2-detail-item-error": "K-569",
+  "f4v2-spec-edit": "K-450",
+  "f4v2-spec-add-error": "K-450",
+  "f4v2-create-specs": "K-450",
+  "f4v2-detail-more": "K-571",
+  "f4v2-detail-empty": "K-571",
+  "f4v2-detail-edit-enter": "K-447",
+  "f4v2-detail-edit-discard": "K-447",
+  "f4v2-detail-edit-conflict": "K-447",
+  "f4v2-detail-edit-session": "K-447",
+  "f4v2-detail-edit-failed": "K-447",
+  "f4v2-versions-items-restored": "K-579",
+  "f4v2-create-links": "K-580",
+  "f4v2-create-link-add": "K-580",
+  "f4v2-editor-image-off": "K-568",
+  "f4v2-editor-link": "K-567",
+  "f4v2-editor-link-error": "K-567",
+  "f4v2-editor-color": "K-568",
+  "f4v2-editor-table": "K-568",
+  "f4v2-editor-paste-fail": "K-568",
 };
 /** 残す前の下絵の状態と持ち主の葉（親・期限・複製・つながり・空の一覧のおすすめ・「…」） */
 const V1_OWNER: Record<string, string> = {
@@ -81,7 +105,9 @@ const REMOVED = [
   "f4-spec-lint",
 ];
 /** 外した部品の置き場とファイル */
-const REMOVED_DIRS = ["sections", "test-spec", "work-type", "versions"] as const;
+const REMOVED_DIRS = ["sections", "test-spec", "work-type"] as const;
+/** 前の版と差分の部品。K-449 が同じ置き場 features/F4/versions/ に新しい物（versions-view.tsx ほか）を置くので、置き場は数えず前の 2 ファイルだけを見る */
+const REMOVED_FILES = ["versions/versions.css", "versions/views.tsx"] as const;
 const WIDTHS = [375, 768, 1440] as const;
 
 const read = (f: string) => readFileSync(f, "utf8");
@@ -144,10 +170,11 @@ test("K431-MK-002 前の下絵に残る状態は残す表と同じで、外し�
   for (const id of REMOVED) expect(ids, `${id} は外した`).not.toContain(id);
 });
 
-test("K431-MK-003 外した部品（sections・test-spec・work-type・versions）と区画の入力の組み立て（create-surface.tsx）が無く、どこからも読まれない", () => {
+test("K431-MK-003 外した部品（sections・test-spec・work-type・前の版と差分の versions/views.tsx・versions.css）と区画の入力の組み立て（create-surface.tsx）が無く、どこからも読まれない", () => {
   for (const d of REMOVED_DIRS) expect(existsSync(join(F4, d)), `features/F4/${d} が残っている`).toBe(false);
+  for (const f of REMOVED_FILES) expect(existsSync(join(F4, f)), `features/F4/${f} が残っている`).toBe(false);
   expect(existsSync(join(MOCK_DIR, "f4/create-surface.tsx"))).toBe(false);
-  const re = new RegExp(`F4/(${REMOVED_DIRS.join("|")})/|create-surface`);
+  const re = new RegExp(`F4/(${REMOVED_DIRS.join("|")})/|F4/(${REMOVED_FILES.join("|").replace(/\./g, "\\.")})|create-surface`);
   for (const dir of [join(WEB, "app"), join(WEB, "features"), join(WEB, "components")]) {
     for (const f of sources(dir)) expect(read(f), `${f} が外した部品を読んでいる`).not.toMatch(re);
   }
@@ -174,7 +201,10 @@ test("K431-MK-004 残す部品（親・期限・複製・つながり・おす�
   const views = [
     ...sources(join(F4, "doc")),
     ...["parent", "due", "duplicate", "links", "home", "detail-more"].flatMap((d) => sources(join(F4, d))),
-  ].filter((f) => f.endsWith(".tsx"));
+  ]
+    .filter((f) => f.endsWith(".tsx"))
+    // K-458 が後で置く入れ物 more-menu.tsx（複製の小窓を開く・版と差分の頁へ移る）は、この葉の部品の確かめに数えない
+    .filter((f) => !f.endsWith("detail-more/more-menu.tsx"));
   for (const f of views) {
     expect(read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, ""), `${f} が口を呼ぶ`).not.toMatch(
       /\bfetch\(|apiFetch|\/api\/v1/,
@@ -211,7 +241,7 @@ test("K431-CG-001 画面の持ち主の検査（canvas_field_gate.py）が、2 �
 
 // ---- 実ブラウザ ----
 
-test("K431-UI-001 索引 /dev/mock/f4v2 は 16 の状態の見出しを並べ、押すとその状態が開く", async ({ page }) => {
+test("K431-UI-001 索引 /dev/mock/f4v2 は 40 の状態の見出しを並べ、押すとその状態が開く", async ({ page }) => {
   await guard(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await page.goto("/dev/mock/f4v2"))?.status()).toBe(200);

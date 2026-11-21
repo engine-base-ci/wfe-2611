@@ -1,7 +1,7 @@
 // K-569「項目の表（作る面の 2 列の表と詳細の右のパネル「項目」：用意してある項目と会社が足した項目 7 つの型を同じ並びで・必須・説明・
 //   誤りの出し方・種別を変えると入れ替わる・詳細で値を直す）」の試験
 //   （実 Chrome・口は網の手前で差し替え：tests/k/items-mock.ts・実装より先に積む）。開く場所は開発用の頁 /dev/f4-items（作る面と詳細は
-//   K-442・K-571 がこの部品を組む。この葉は部品の動きを見る）。モックとの突き合わせは /dev/mock/f4v2 の 2 つの状態。
+//   K-442・K-571 がこの部品を組む。この葉は部品の動きを見る）。モックとの突き合わせは /dev/mock/f4v2 の 5 つの状態（create-custom・create-missing・create-missing-types・detail-item-edit・detail-item-error）。
 //   見ること：直した値は画面だけでなく、頁を読み直した答えにも出る（作った答えだけで合格にしない）。断りは口の番号と正本の文のまま。
 //   画面は役の名前で出し分けず、口の答えで出し分ける。固定の待ちは使わない（要素と口の数を待つ）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -616,4 +616,62 @@ test("K569-UI-029 口の数：作る面は listTicketFields が種別ごとに 1
   await expect.poll(() => m.patches.length).toBe(1);
   expect(m.writes).toEqual([]);
   expect(bridge).toEqual([]);
+});
+
+// ---------------------------------------------------------------- 下絵に足された 3 つの状態（誤りの型ごとの文・詳細でその場で直す・直して断られた）
+const MISSING_PAIRS: FidelityPair[] = [
+  pair("name", ".k-f4d-grid > .k-f4d-pair .k-f4d-name", TXT),
+  pair("err", ".k-f4d-grid > .k-f4d-pair .k-err", ["font-size", "color", "texts"]),
+];
+const EDIT_PAIRS: FidelityPair[] = [
+  pair("input", ".k-f4d-grid .k-input", CTRL),
+  pair("err", ".k-f4d-grid .k-err", ["font-size", "color", "texts"]),
+];
+test("K569-UI-030 下絵との突き合わせ（f4v2-create-missing-types・f4v2-detail-item-edit・f4v2-detail-item-error）：幅 375・768・1440 で誤りの文 7 つ・その場で直している入力・断られた欄の下の赤い字が下絵と同じ値", async ({
+  browser,
+}) => {
+  const states = [
+    {
+      id: "f4v2-create-missing-types",
+      pairs: MISSING_PAIRS,
+      setup: async (page: Page, w: number) => {
+        await mockFields(page, { masters: { [KIND_A]: MASTER_REQ7 } });
+        await openHost(page, { mode: "create", width: w });
+        await make(page).click();
+        await expect(pairOf(page, "確認済み")).toContainText("確認済みにチェックを付けてください");
+      },
+    },
+    {
+      id: "f4v2-detail-item-edit",
+      pairs: EDIT_PAIRS,
+      setup: async (page: Page, w: number) => {
+        await mockFields(page);
+        await openHost(page, { mode: "detail", width: w });
+        await editBtn(page, "先方の担当者名").click();
+        await expect(box(page, "先方の担当者名")).toBeVisible();
+      },
+    },
+    {
+      id: "f4v2-detail-item-error",
+      pairs: EDIT_PAIRS,
+      setup: async (page: Page, w: number) => {
+        const m = await mockFields(page);
+        await openHost(page, { mode: "detail", width: w });
+        m.next = [conflict("E-FLD-004")];
+        await edit(page, "先方の担当者名", "x");
+        await expect(pairOf(page, "先方の担当者名")).toContainText(msg("E-FLD-004"));
+      },
+    },
+  ];
+  for (const s of states) {
+    for (const w of WIDTHS) {
+      const { rows, bad } = await matchMock(browser, s.id, w, (page) => s.setup(page, w), {
+        base: "/dev/mock/f4v2",
+        pairs: s.pairs,
+        blur: true,
+      });
+      expect(rows.length, `${s.id} 幅 ${w}：比べた値が 0 件`).toBeGreaterThan(0);
+      expect(bad, bad.join("\n")).toEqual([]);
+    }
+  }
 });

@@ -203,7 +203,7 @@ test("K442-UI-011 確認項目：項目の表の中で足した文が、作る�
   expect(lastCreate(m).specs).toEqual(["請求書が宛先に届いている", "送る前に文面を目で見る"]);
 });
 
-test("K442-UI-012 差し込み口の既定：親を選ぶと parent_ticket_id・期限の欄に入れると due_on・「私が担当」で担当者が自分になる。「＋ つながりを足す」は押せる形（K-580 の後。押した後の動きは K-580 の試験が受ける）", async ({ page }) => {
+test("K442-UI-012 差し込み口の既定：親を選ぶと parent_ticket_id・期限の欄に入れると due_on・「私が担当」で担当者が自分になる。「＋ つながりを足す」が在る（押せるか・押した後の動きは K-580 の試験が受ける。この葉は在ることだけを見る）", async ({ page }) => {
   const m = await open(page);
   await fillRequired(page);
   await page.getByRole("combobox", { name: "担当者" }).click();
@@ -214,11 +214,23 @@ test("K442-UI-012 差し込み口の既定：親を選ぶと parent_ticket_id・
   await page.getByRole("combobox", { name: /親/ }).first().fill("月次");
   await page.getByRole("option", { name: /EG-102/ }).click();
   const link = page.getByRole("button", { name: /つながりを足す/ });
-  await expect(link).toBeEnabled(); // K-580：押せる（押すと小窓。口は小窓を開いても呼ばれない）
-  await expect(link).not.toHaveAttribute("aria-disabled", "true");
+  await expect(link).toBeVisible(); // 押せるか（K-580 の後）・押せない形か（K-580 の前）には依らない
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
   expect(lastCreate(m)).toMatchObject({ parent_ticket_id: "p2", assignee_member_id: ME, due_on: jstDay(3) });
+  // /tickets?new=1&parent=<id>：uuid の形の id は親の初期値に入り、形の違う値は捨てる
+  const PARENT_ID = "0193c5a0-0000-7000-8000-00000000c442";
+  for (const [q, want] of [[PARENT_ID, PARENT_ID], ["zzz", undefined]] as const) {
+    const p2 = await page.context().newPage();
+    const m2 = await mockCreate(p2);
+    expect((await p2.goto(`/tickets?new=1&parent=${q}`))?.status()).toBe(200);
+    await loaded(p2);
+    await fillRequired(p2);
+    await make(p2).click();
+    await expect.poll(() => m2.creates.length).toBe(1);
+    if (want) expect(lastCreate(m2)).toMatchObject({ parent_ticket_id: want });
+    else expect(lastCreate(m2).parent_ticket_id).toBeUndefined();
+  }
 });
 
 test("K442-UI-013 二度押し：答えを待つ間は「作る」が押せない形で、作る口は 1 回だけ。答えが来ると詳細へ移る", async ({ page }) => {
@@ -430,8 +442,19 @@ const PAIRS: FidelityPair[] = [
   { name: "grid-name", role: "grid-name", canvas: ".k-f4d-grid .k-f4d-name", app: ".k-f4d-grid .k-f4d-name", props: ["font-size", "color", "texts"] },
   { name: "addlink", role: "addlink", canvas: ".k-f4d-addlink", app: ".k-f4d-addlink", props: ["font-size", "color", "texts"] },
 ];
-for (const [row, ids] of [["K442-UI-024", ["f4v2-create-template", "f4v2-create-blank"]], ["K442-UI-025", ["f4v2-create-free", "f4v2-create-long"]]] as const) {
-  test(`${row} 下絵との突き合わせ（${ids.join("・")}）：幅 375・768・1440 で題名の欄・ひな形の注・道具の帯・項目の名前・つながりの字が下絵と同じ`, async ({ browser }) => {
+const HEAD_PAIRS: FidelityPair[] = [
+  { name: "saved", role: "saved", canvas: ".k-create-saved", app: ".k-create-saved", props: ["font-size", "color"] },
+  { name: "acts", role: "acts", canvas: ".k-f4d-head-acts button", app: ".k-f4d-head-acts button", props: ["height", "font-size", "color", "background-color", "texts"] },
+];
+const GROUP_PAIRS: FidelityPair[] = [
+  { name: "group", role: "group", canvas: ".k-f4d-kind .k-select-trigger", app: ".k-f4d-kind .k-select-trigger", props: ["width", "height", "font-size", "border-top-color"] },
+  { name: "group-label", role: "group-label", canvas: ".k-f4d-kind .k-label", app: ".k-f4d-kind .k-label", props: ["font-size", "color", "texts"] },
+];
+for (const [row, ids] of [
+  ["K442-UI-024", ["f4v2-create-template", "f4v2-create-blank"]],
+  ["K442-UI-025", ["f4v2-create-free", "f4v2-create-long", "f4v2-create-head", "f4v2-create-group"]],
+] as const) {
+  test(`${row} 下絵との突き合わせ（${ids.join("・")}）：幅 375・768・1440 で題名の欄・ひな形の注・道具の帯・項目の名前・つながりの字・頭の「作る」と「下書きのまま閉じる」と保存の状態・グループの欄が下絵と同じ`, async ({ browser }) => {
     for (const id of ids)
       for (const w of WIDTHS) {
         const { rows, bad } = await matchMock(
@@ -440,13 +463,17 @@ for (const [row, ids] of [["K442-UI-024", ["f4v2-create-template", "f4v2-create-
           w,
           async (page) => {
             await mockCreate(page, { masters: { [TASK]: [...MASTER_ALL] } });
+            if (id === "f4v2-create-group")
+              await page.route(/\/api\/v1\/scopes$/, (r) =>
+                r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: [{ id: SCOPE, name: "営業", ticket_prefix: "EG" }, { id: "22222222-0000-4000-8000-000000000009", name: "受託開発", ticket_prefix: "JD" }], meta: { limit: 200, writable: [SCOPE, "22222222-0000-4000-8000-000000000009"] } }) }),
+              );
             await openCreate(page, w);
             await loaded(page);
             await titleBox(page).fill("セイコー商事の 11 月分の請求書を送る");
             if (id === "f4v2-create-blank") await page.getByRole("button", { name: "ひな形を消す", exact: true }).click();
             await fillDue(page, jstDay(3));
           },
-          { base: "/dev/mock/f4v2", pairs: PAIRS, blur: true },
+          { base: "/dev/mock/f4v2", pairs: id === "f4v2-create-head" ? HEAD_PAIRS : id === "f4v2-create-group" ? GROUP_PAIRS : PAIRS, blur: true },
         );
         expect(rows.length, `${id} 幅 ${w}：比べた値が 0 件`).toBeGreaterThan(0);
         expect(bad, bad.join("\n")).toEqual([]);

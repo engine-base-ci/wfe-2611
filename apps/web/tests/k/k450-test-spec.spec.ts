@@ -1,7 +1,7 @@
 // K-450「確認項目の欄（項目の表の中の 1 つの項目：作る面は画面の中に持って作るとき文の並びで送る／詳細のパネルは「N 件・開く」で畳み、
 //   開くと読む・チェックを付け外す・文を直す・外す・足す小窓。AI の案は押せない形）」の試験
 //   （実 Chrome・口は網の手前で差し替え：tests/k/test-spec-mock.ts・実装より先に積む）。開く場所は開発用の頁 /dev/f4-specs（作る面と詳細は
-//   K-442・K-571 がこの部品を組む。この葉は部品の動きを見る）。モックとの突き合わせは /dev/mock/f4v2 の 2 つの状態。
+//   K-442・K-571 がこの部品を組む。この葉は部品の動きを見る）。モックとの突き合わせは /dev/mock/f4v2 の 5 つの状態（specs・spec-add・spec-edit・spec-add-error・create-specs）。
 //   見ること：足す・付け外す・直す・外すの結果は、画面だけでなく、頁を読み直して開き直した答えにも出る（作った答えだけで合格にしない）。
 //   画面は役の名前で出し分けず、口の答え（meta.can_edit）で出し分ける。固定の待ちは使わない（要素と口の数を待つ）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -17,6 +17,7 @@ import {
   HERE,
   HINT,
   ROOT,
+  TICKET,
   WIDTHS,
   addBtn,
   aiBtn,
@@ -501,30 +502,83 @@ const DIALOG_PAIRS: FidelityPair[] = [
   pair("input", ".k-dialog .k-input", ["width", "font-size", "border-top-color"]),
   pair("actions", ".k-dialog-actions button", CTRL),
 ];
-for (const [id, withDialog] of [
-  ["f4v2-specs", false],
-  ["f4v2-spec-add", true],
-] as const) {
-  test(`K450-UI-026 下絵との突き合わせ（${id}）：幅 375・768・1440 で ${withDialog ? "足す小窓の大きさと字" : "行の字・箱・外すと足すのボタンの値"}が下絵と同じ`, async ({ browser }) => {
+type MockState = { id: string; what: string; pairs: FidelityPair[]; setup: (page: Page, w: number) => Promise<void> };
+const detailOpen = async (page: Page, w: number): Promise<void> => {
+  await mockTestSpecs(page, { specs: fiveSpecs() });
+  await openHost(page, { mode: "detail", width: w, count: 5 });
+  await openBtn(page).click();
+  await expect(lines(page)).toHaveCount(5);
+};
+const STATES: MockState[] = [
+  { id: "f4v2-specs", what: "行の字・箱・外すと足すのボタンの値", pairs: SPEC_PAIRS, setup: detailOpen },
+  {
+    id: "f4v2-spec-add",
+    what: "足す小窓の大きさと字",
+    pairs: [...SPEC_PAIRS, ...DIALOG_PAIRS],
+    setup: async (page, w) => {
+      await detailOpen(page, w);
+      await openAdd(page);
+    },
+  },
+  {
+    id: "f4v2-spec-edit",
+    what: "その場で直している行の入力（チェックの付いた行は押せない）",
+    pairs: [...SPEC_PAIRS, pair("edit", ".k-f4d-specs .k-f4d-spec-edit .k-input", ["width", "height", "font-size", "border-top-color"])],
+    setup: async (page, w) => {
+      await detailOpen(page, w);
+      await lines(page).first().getByRole("button", { name: T[0], exact: true }).click();
+      await expect(editor(page)).toBeVisible();
+    },
+  },
+  {
+    id: "f4v2-spec-add-error",
+    what: "足す小窓で書かずに足したときの欄の下の赤い字",
+    pairs: [...DIALOG_PAIRS, pair("err", ".k-dialog .k-err", ["font-size", "color", "texts"])],
+    setup: async (page, w) => {
+      await detailOpen(page, w);
+      await openAdd(page);
+      await press(page).click();
+      await expect(dialogOf(page)).toContainText("確かめることを書いてください");
+    },
+  },
+  {
+    id: "f4v2-create-specs",
+    what: "作る面の確認項目（チェックの箱は押せない形）の行の字・箱",
+    pairs: SPEC_PAIRS,
+    setup: async (page, w) => {
+      await mockTestSpecs(page);
+      await openHost(page, { mode: "create", width: w, n: 2 });
+      await expect(lines(page)).toHaveCount(2);
+    },
+  },
+];
+for (const s of STATES) {
+  test(`K450-UI-026 下絵との突き合わせ（${s.id}）：幅 375・768・1440 で ${s.what}が下絵と同じ`, async ({ browser }) => {
     for (const w of WIDTHS) {
-      const { rows, bad } = await matchMock(
-        browser,
-        id,
-        w,
-        async (page) => {
-          await mockTestSpecs(page, { specs: fiveSpecs() });
-          await openHost(page, { mode: "detail", width: w, count: 5 });
-          await openBtn(page).click();
-          await expect(lines(page)).toHaveCount(5);
-          if (withDialog) await openAdd(page);
-        },
-        { base: "/dev/mock/f4v2", pairs: withDialog ? [...SPEC_PAIRS, ...DIALOG_PAIRS] : SPEC_PAIRS, blur: true },
-      );
-      expect(rows.length, `${id} 幅 ${w}：比べた値が 0 件`).toBeGreaterThan(0);
+      const { rows, bad } = await matchMock(browser, s.id, w, (page) => s.setup(page, w), { base: "/dev/mock/f4v2", pairs: s.pairs, blur: true });
+      expect(rows.length, `${s.id} 幅 ${w}：比べた値が 0 件`).toBeGreaterThan(0);
       expect(bad, bad.join("\n")).toEqual([]);
     }
   });
 }
+
+// 合図 kaname:f4:open-spec-add（K-573 の「確認項目を足す」が出す）を聞いて、足す小窓を開く（作る面は聞かない）
+test("K450-UI-027 合図を聞く：詳細で window に kaname:f4:open-spec-add（detail は { ticketId }）を出すと足す小窓が開く・口は 0 回。別のチケットの id・作る面では開かない", async ({ page }) => {
+  const m = await mockTestSpecs(page, { specs: fiveSpecs() });
+  await openHost(page, { mode: "detail", count: 5 });
+  const reqs = (): number => m.reads + m.adds.length + m.updates.length + m.deletes.length;
+  const before = reqs();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("kaname:f4:open-spec-add", { detail: { ticketId: "00000000-0000-4000-8000-0000000000ff" } })));
+  await expect(dialogOf(page)).toHaveCount(0);
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("kaname:f4:open-spec-add", { detail: { ticketId: id } })), TICKET);
+  await expect(dialogOf(page)).toBeVisible();
+  expect(reqs(), "小窓を開くだけで口は呼ばない").toBe(before);
+  const p2 = await page.context().newPage();
+  await mockTestSpecs(p2);
+  await openHost(p2, { mode: "create" });
+  await p2.evaluate((id) => window.dispatchEvent(new CustomEvent("kaname:f4:open-spec-add", { detail: { ticketId: id } })), TICKET);
+  await expect(dialogOf(p2)).toHaveCount(0);
+});
 
 test("K450-MK-001 共有の名前：test-spec-mock.ts が K-452 の links-mock.ts の import している名前と k452-links.spec.ts の toastOf を全部持っている", () => {
   const names = (file: string): string[] => {

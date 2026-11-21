@@ -1,4 +1,4 @@
-// K-571「詳細：本文を読む形・結果の場所・右のパネルの項目」の画面の試験（実 Chrome）。行 ID は 11_tickets/K-571.md の行の表（K571-UI-001〜025）。
+// K-571「詳細：本文を読む形・結果の場所・右のパネルの項目」の画面の試験（実 Chrome）。行 ID は 11_tickets/K-571.md の行の表（K571-UI-001〜027）。
 //   正の絵：下絵 v2 /dev/mock/f4v2/f4v2-detail-new・f4v2-detail-worked（部品 features/F4/doc/detail-views.tsx・views.tsx）。
 //   口は網の手前で差し替える：tests/k/detail-body-mock.ts の mockDetail（K-560 の答え）。会社の項目の保存は K-569・確認項目は K-450 の口。
 //   前の形（区画の並び）の答えも読めること（K-575 まで）。固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -59,11 +59,13 @@ test("K571-UI-002 本文を読む形で出す：見出し・段落・チェッ�
   await expect(bodyRegion(p2).getByRole("columnheader")).toHaveText(["項目", "金額"]);
 });
 
-test("K571-UI-003 本文が空（空の木・区画の並びも無い）：場所（region「本文」）は在り、字もエラーも出ない。薄い節だけの本文も字は出さない", async ({ page }) => {
+test("K571-UI-003 本文が空（空の木・区画の並びも無い）：場所（region「本文」・.k-detail-doc）は在り、本文の字もエラーも出ない（入口「本文を直す」は K-447 が足す）。薄い節だけの本文も字は出さない", async ({ page }) => {
   await mockDetail(page, { body: { doc: EMPTY, text: "", version: 0 } });
   await openDetail(page);
   await expect(bodyRegion(page)).toBeVisible();
-  expect((await bodyRegion(page).innerText()).trim()).toBe("");
+  // 「本文を直す」の入口（K-447・BodySlot が足す）は .k-detail-doc の外。本文の字だけを見る
+  await expect(bodyRegion(page).locator(".k-detail-doc")).toHaveCount(1);
+  expect((await bodyRegion(page).locator(".k-detail-doc").innerText()).trim()).toBe("");
   await expect(page.locator('[data-state="error"]')).toHaveCount(0);
   const p2 = await page.context().newPage();
   await mockDetail(p2, { body: { doc: doc(GHOST("書いていない説明")), text: "", version: 1 } });
@@ -125,18 +127,11 @@ test("K571-UI-007 差し込み口が残り、入口が足される：ticket-deta
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
-test("K571-UI-008 題の行：h1 の右に 複製・版と差分（在るが押せない形：aria-disabled・title「まだ使えません」・押しても口が呼ばれない）。本文の道具の帯（DocTools）の「版と差分」は無い。業務の型の行は出ない", async ({ page }) => {
-  const m = await mockDetail(page);
+test("K571-UI-008 題の行：h1 の右に 複製・版と差分・ほかの操作が在る（押せるかは K-446・K-449・K-458 が決める。この葉は在ることだけを見る＝押せない形でも押せる形でも緑）。「版と差分」は 1 つ・業務の型は出ない", async ({ page }) => {
+  await mockDetail(page);
   await openDetail(page);
   const head = page.locator("header.k-page-head");
-  const before = m.seen.length;
-  for (const n of ["複製", "版と差分"]) {
-    const b = head.getByRole("button", { name: n, exact: true });
-    await expect(b, n).toHaveAttribute("aria-disabled", "true");
-    await expect(b, n).toHaveAttribute("title", "まだ使えません");
-    await b.click({ force: true });
-  }
-  expect(m.seen.length, "押しても口は呼ばれない").toBe(before);
+  for (const n of ["複製", "版と差分", "ほかの操作"]) await expect(head.getByRole("button", { name: n, exact: true }), n).toHaveCount(1);
   await expect(page.getByRole("button", { name: "版と差分", exact: true })).toHaveCount(1);
   await expect(page.getByText("業務の型")).toHaveCount(0);
 });
@@ -225,11 +220,12 @@ test("K571-UI-014 段 7・8・9 の差し込み口と帯の順が前のまま：
   await expect(field(page, "期限")).toBeVisible();
 });
 
-test("K571-UI-015 子チケット・つながりのカードは前のまま：本文のカードの下に別のカード・見出し・子を足す／つながりを足す（押せない形）・嘘の行を出さない", async ({ page }) => {
+test("K571-UI-015 子チケット・つながりのカードは前のまま：本文のカードの下に別のカード・見出し・子を足す／つながりを足す（在るだけを見る・押せない形か押せる形かは K-452 が決める）・嘘の行を出さない", async ({ page }) => {
   await mockDetail(page);
   await openDetail(page);
   const card = page.getByRole("region", { name: "子チケット・つながり" });
-  for (const n of ["子を足す", "つながりを足す"]) await expect(card.getByRole("button", { name: n, exact: true })).toHaveAttribute("aria-disabled", "true");
+  // 在ることだけを見る（押せるか・押せない形かは K-452 が決める。K-452 が入っても赤くならない）
+  for (const n of ["子を足す", "つながりを足す"]) await expect(card.getByRole("button", { name: n, exact: true }), n).toHaveCount(1);
   await expect(card.locator("a, li")).toHaveCount(0);
 });
 
@@ -344,6 +340,37 @@ for (const [row, id, results] of [["K571-UI-023", "f4v2-detail-new", {}], ["K571
           await expect(panel(page)).toBeVisible();
         },
         { base: "/dev/mock/f4v2", pairs: PAIRS, blur: true },
+      );
+      expect(rows.length, `${id} 幅 ${w}：比べた値が 0 件`).toBeGreaterThan(0);
+      expect(bad, bad.join("\n")).toEqual([]);
+    }
+  });
+}
+
+const MORE_PAIRS: FidelityPair[] = [
+  { name: "more", role: "more", canvas: ".k-page-head [aria-label=\"ほかの操作\"], .k-page-head .k-f4-more-btn", app: ".k-page-head [aria-label=\"ほかの操作\"], .k-page-head .k-detail-more, .k-page-head .k-f4-more-btn", props: ["width", "height"] },
+  { name: "tabs", role: "tabs", canvas: ".k-detail-tabs button", app: ".k-detail-tabs button", props: ["font-size", "color", "texts"] },
+  { name: "field-dt", role: "field-dt", canvas: ".k-detail-field dt", app: ".k-detail-field dt", props: ["font-size", "color", "texts"] },
+  { name: "field-dd", role: "field-dd", canvas: ".k-detail-field dd", app: ".k-detail-field dd", props: ["font-size", "color", "texts"] },
+];
+const EMPTY_PAIRS: FidelityPair[] = PAIRS.filter((p) => ["h1", "tabs", "sec-h2", "field-dt"].includes(p.name));
+for (const [row, id, pairs, body] of [
+  ["K571-UI-026", "f4v2-detail-more", MORE_PAIRS, undefined],
+  ["K571-UI-027", "f4v2-detail-empty", EMPTY_PAIRS, { doc: EMPTY, text: "", version: 0 }],
+] as const) {
+  test(`${row} 下絵との突き合わせ（${id}）：幅 375・768・1440 で${id === "f4v2-detail-more" ? "題の行の「ほかの操作」の箱とグループの行" : "本文が空のときの題・パネルのタブと区の見出し・項目の名前"}が下絵と同じ値`, async ({ browser }) => {
+    for (const w of WIDTHS) {
+      const { rows, bad } = await matchMock(
+        browser,
+        id,
+        w,
+        async (page) => {
+          await mockDetail(page, body ? { body } : {});
+          await openDetail(page, w);
+          await expect(panel(page)).toBeVisible();
+          if (body) await expect(bodyRegion(page)).toBeVisible();
+        },
+        { base: "/dev/mock/f4v2", pairs: [...pairs], blur: true },
       );
       expect(rows.length, `${id} 幅 ${w}：比べた値が 0 件`).toBeGreaterThan(0);
       expect(bad, bad.join("\n")).toEqual([]);

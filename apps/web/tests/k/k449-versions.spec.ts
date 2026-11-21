@@ -110,6 +110,16 @@ test("K449-UI-002 入口の実在：頁の道 /tickets/:id/versions が道の一
   expect(src).toMatch(/export (function|const) versionsHref/);
 });
 
+test("K449-UI-030 入口の張り替え：題の行の「版と差分」の入れ物（create-ticket/detail-entry-slots.tsx の VersionsEntry）が versionsHref の Link を書き出し、押せない形（aria-disabled・まだ使えません）を持たない", () => {
+  const file = join(ROOT, "apps/web/features/F4/create-ticket/detail-entry-slots.tsx");
+  expect(existsSync(file), "K-571 が置く入れ物が無い").toBe(true);
+  const src = readFileSync(file, "utf8").replace(/\/\/[^\n]*/g, "");
+  const body = src.slice(src.indexOf("VersionsEntry"));
+  expect(body, "versionsHref を使っていない").toContain("versionsHref");
+  expect(body.slice(0, 800), "Link を書き出していない").toMatch(/<Link\b/);
+  expect(body.slice(0, 800), "押せない形のまま").not.toMatch(/aria-disabled|まだ使えません/);
+});
+
 // ---------------------------------------------------------------- 本文の版と差分
 
 test("K449-UI-003 対象の状態：版の一覧は新しい順（版 3（いま）・版 2・版 1）で「直した人 ・ 日時（日本時間）・短い説明」。比べる 2 つの版（元＝版 2・先＝版 3）に印。AI が直した版は「AI」・戻した版は「版 1 に戻した」", async ({

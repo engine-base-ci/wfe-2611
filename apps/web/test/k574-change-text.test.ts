@@ -1,4 +1,4 @@
-// K-574「やり取りの更新の行の文（段 5 の分）」の純粋な部分の試験。行 ID は 11_tickets/K-574.md の行の表（K574-UN-001〜007）。
+// K-574「やり取りの更新の行の文（段 5 の分）」の純粋な部分の試験。行 ID は 11_tickets/K-574.md の行の表（K574-UN-001〜008）。
 //   文は「〈名前〉が」の後ろだけを返す（名前と「が」は段 7 の流れの部品が付ける）。知らない欄は null（段 7 の字に落とす）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { describe, expect, it } from "vitest";
@@ -49,10 +49,16 @@ describe("K-574 更新の行の文", () => {
     expect(t(spec(false, true))).toBe("確認項目にチェックを付けました");
     expect(t(spec("true", "false", "文"))).toBe("確認項目『文』のチェックを外しました");
   });
-  it("K574-UN-007 規則の表に足せる：extra の規則（K-576 の「項目を戻した」の形）が先に当たり、当たらなければ段 5 の規則・それも無ければ null", () => {
+  it("K574-UN-007 規則の表に足せる：extra の規則（ほかの葉が足す見本の規則）が先に当たり、当たらなければ段 5 の規則・それも無ければ null", () => {
     const extra = [{ id: "restore-items", match: (c: ChangeEntry) => c.field === "items", text: () => "項目を版 2 の値に戻しました" }];
     expect(stage5ChangeText({ field: "items", from: null, to: null }, ctx, extra)).toBe("項目を版 2 の値に戻しました");
     expect(stage5ChangeText({ field: "body", from: 1, to: 2 }, ctx, extra)).toBe("本文を直しました");
     expect(stage5ChangeText({ field: "zzz", from: 1, to: 2 }, ctx, extra)).toBeNull();
+  });
+  it("K574-UN-008 項目を戻したまとめの行（K-576 が書く item_restore）：from の版の番号で「項目を版 N の形に戻しました」・番号でなければ「項目を戻しました」・値の字を入れない", () => {
+    expect(t({ field: "item_restore", from: "2", to: "5", note: "点 2 の形に戻した" })).toBe("項目を版 2 の形に戻しました");
+    expect(t({ field: "item_restore", from: "12", to: "13", note: "点 12 の形に戻した" })).toBe("項目を版 12 の形に戻しました");
+    expect(t({ field: "item_restore", from: null, to: "5" })).toBe("項目を戻しました");
+    expect(t({ field: "item_restore", from: "あ", to: "5", note: "<b>x</b>" })).toBe("項目を戻しました");
   });
 });

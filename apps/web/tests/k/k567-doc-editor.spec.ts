@@ -8,6 +8,8 @@
 //   画面に出す字と並びは下絵（features/F4/doc の DocBar・FreeDoc）が正。下絵に無い小さな入力（リンク）の字は K-567 の「画面の文」の勧めのとおり。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
+import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { matchMock } from "./stage2-match";
 
 type Node = { type: string; attrs?: Record<string, unknown>; content?: Node[]; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[] };
 const BASE = "/dev/mock/f4v2-editor/f4v2-editor-tools";
@@ -317,3 +319,37 @@ test("K567-UI-018 幅 375・768・1440：帯は折り返してはみ出さず、
     expect(await overflowX(page), `幅 ${w}・長い字`).toBe(0);
   }
 });
+
+// ---- 下絵 v2 に足された 2 つの状態（リンクの小さな入力・使えない値の赤い字）との突き合わせ
+const LINK_PAIRS: FidelityPair[] = [
+  { name: "pop", role: "pop", canvas: ".k-f4d-pop-link", app: ".k-f4d-pop-link", props: ["width", "background-color", "border-top-left-radius"] },
+  { name: "title", role: "title", canvas: ".k-f4d-pop-title", app: ".k-f4d-pop-title", props: ["font-size", "font-weight", "color", "texts"] },
+  { name: "input", role: "input", canvas: ".k-f4d-pop-link .k-input", app: ".k-f4d-pop-link .k-input", props: ["height", "font-size", "border-top-color"] },
+  { name: "acts", role: "acts", canvas: ".k-f4d-pop-acts button", app: ".k-f4d-pop-acts button", props: ["height", "font-size", "color", "texts"] },
+  { name: "err", role: "err", canvas: ".k-f4d-pop-link .k-err", app: ".k-f4d-pop-link .k-err", props: ["font-size", "color", "texts"] },
+];
+for (const [id, bad] of [["f4v2-editor-link", false], ["f4v2-editor-link-error", true]] as const) {
+  test(`K567-UI-019 下絵との突き合わせ（${id}）：幅 375・768・1440 でリンクの小さな入力の大きさ・題・入力の高さ・『リンクを外す』『付ける』・${bad ? "使えない値の赤い字" : "字"}が下絵と同じ値`, async ({ browser }) => {
+    for (const w of WIDTHS) {
+      const { rows, bad: diff } = await matchMock(
+        browser,
+        id,
+        w,
+        async (page) => {
+          await open(page, "plain", w);
+          await selectAll(page);
+          await tool(page, "リンク").click();
+          const dlg = page.getByRole("dialog", { name: "リンク", exact: true });
+          await dlg.getByRole("textbox", { name: "リンク先", exact: true }).fill(bad ? "javascript:alert(1)" : "https://www.seiko-shoji.example/invoice");
+          if (bad) {
+            await dlg.getByRole("button", { name: "付ける", exact: true }).click();
+            await expect(dlg.getByRole("alert")).toBeVisible();
+          }
+        },
+        { base: "/dev/mock/f4v2", pairs: LINK_PAIRS, blur: true },
+      );
+      expect(rows.length, `${id} 幅 ${w}：比べた値が 0 件`).toBeGreaterThan(0);
+      expect(diff, diff.join("\n")).toEqual([]);
+    }
+  });
+}
