@@ -119,7 +119,7 @@ export function BillTable() {
 export function Template() {
   const g: readonly [string, string][] = [
     ["目的", "このチケットで何を実現したいかを書きます"],
-    ["完了の条件", "どうなれば終わりかを書きます。ここから確認項目を作って機械が確かめます"],
+    ["完了の条件", "どうなれば終わりかを書きます"],
     ["実施事項", "やることを 1 行ずつ書き、済んだらチェックを付けます"],
     ["前提と制約", "守ってほしい条件や、決まっている範囲があれば書きます"],
     ["参考", "元のメールや資料のリンクを貼ります"],
@@ -230,9 +230,14 @@ export function Pair({
 }
 
 export type SpecKind = "machine" | "ai" | "human";
+export type SpecResult = "pending" | "ok" | "ng";
 export interface SpecLine {
   text: string;
   kind: SpecKind;
+  /** 確かめた結果（詳細だけ） */
+  result?: SpecResult;
+  /** 誰がいつ確かめたか */
+  by?: string;
 }
 const KIND_LABEL: Record<SpecKind, string> = { machine: "機械", ai: "AI", human: "人" };
 const KIND_TONE: Record<SpecKind, BadgeTone> = { machine: "progress", ai: "ai", human: "neutral" };
@@ -242,6 +247,16 @@ export const SPEC_LINES: readonly SpecLine[] = [
   { text: "請求額が明細の合計と合っている", kind: "ai" },
   { text: "送る前に文面を目で見る", kind: "human" },
 ];
+/** 詳細の見本：確かめた結果つき */
+export const SPEC_RESULTS: readonly SpecLine[] = [
+  { text: "請求書が宛先に届いている", kind: "machine", result: "ok", by: "機械 11/21 10:40" },
+  { text: "PDF の合計が請求額と合う", kind: "machine", result: "ng", by: "機械 11/21 10:41" },
+  { text: "請求額が明細の合計と合っている", kind: "ai", result: "pending" },
+  { text: "承認する人が中身を見る", kind: "human", result: "ok", by: "佐藤 11/21 10:42" },
+  { text: "送る前に文面を目で見る", kind: "human", result: "pending" },
+];
+const RESULT_LABEL = { pending: "まだ", ok: "OK", ng: "NG" } as const;
+const RESULT_TONE: Record<SpecResult, BadgeTone> = { pending: "neutral", ok: "success", ng: "danger" };
 
 /** 確認項目（項目の表の中の 1 つの項目）。1 件ずつ「確かめること・判定する人の札・外す」と、足す入口。0 件は 1 行の説明 */
 export function SpecsItem({ lines, compact = false }: { lines: readonly SpecLine[]; compact?: boolean }) {
@@ -253,8 +268,24 @@ export function SpecsItem({ lines, compact = false }: { lines: readonly SpecLine
         <ul className="k-f4d-spec-list" aria-label="確認項目">
           {lines.map((l) => (
             <li key={l.text}>
-              <span className="k-f4d-spec-text">{l.text}</span>
+              <span className="k-f4d-spec-text">
+                {l.result && l.kind === "human" ? (
+                  <input
+                    type="checkbox"
+                    className="k-f4d-spec-box"
+                    defaultChecked={l.result === "ok"}
+                    aria-label={`${l.text}：確かめたらチェックを付けて OK にする`}
+                  />
+                ) : null}
+                {l.text}
+              </span>
               <Badge tone={KIND_TONE[l.kind]}>{KIND_LABEL[l.kind]}</Badge>
+              {l.result ? (
+                <span className="k-f4d-spec-res">
+                  <Badge tone={RESULT_TONE[l.result]}>{RESULT_LABEL[l.result]}</Badge>
+                  {l.by ? <small>{l.by}</small> : null}
+                </span>
+              ) : null}
               <Button variant="ghost" size="sm" aria-label={`${l.text}を外す`}>
                 外す
               </Button>
@@ -311,16 +342,6 @@ export function ItemsTable({ specs }: { specs: readonly SpecLine[] }) {
       </Pair>
       <Pair name="取引先">
         <Select label="取引先" name="client" value="c1" options={[{ value: "c1", label: "セイコー商事" }]} />
-      </Pair>
-      <Pair name="AI に任せるか" full>
-        <Select
-          label="AI に任せるか"
-          name="ai"
-          disabled
-          placeholder="任せない"
-          description="まだ使えません（PC がつながると選べます）"
-          options={[]}
-        />
       </Pair>
       <Pair name="確認項目" full>
         <SpecsItem lines={specs} />
@@ -471,7 +492,6 @@ export function CreateForm({ titleValue = "", body, specs = [], allCustom = fals
 export function BodyView({ children, writing = false }: { children: ReactNode; writing?: boolean }) {
   return (
     <section className="k-f4d-body-wrap" aria-label="本文">
-      {writing ? <span className="k-f4d-drafting">書きかけ（版 2 → 3）</span> : null}
       {writing ? <DocEditor writing>{children}</DocEditor> : <div className="k-f4d-doc">{children}</div>}
     </section>
   );

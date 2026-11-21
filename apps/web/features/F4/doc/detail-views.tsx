@@ -45,7 +45,6 @@ export function ItemsPanel({ specs, specsOpen }: { specs: readonly SpecLine[]; s
           <dl className="k-detail-fields">
             <Item k="担当者" v={ME.full} />
             <Item k="承認する人" v={ME.full} />
-            <Item k="AI に任せるか" v="任せない" off />
           </dl>
         </section>
         <section aria-label="日付と時間" className="k-detail-panel-sec">
@@ -129,7 +128,7 @@ export function DetailPage({
                       <Bot size={13} aria-hidden="true" />
                       AI に任せる
                     </InertButton>
-                    <Button>完了にする</Button>
+                    <Button className="k-f4d-done">完了にする</Button>
                   </>
                 )}
               </div>
@@ -146,7 +145,7 @@ export function DetailPage({
 export function EditBand() {
   return (
     <div className="k-f4d-editband" role="status">
-      <span>本文を直しています ・ 自動で保存しました（10:42）</span>
+      <span>自動で保存しました（10:42）</span>
       <span className="k-f4d-editband-acts">
         <Button variant="outlined" size="sm">
           やめる
@@ -167,7 +166,7 @@ export function CompleteDialog() {
       actions={
         <>
           <Button variant="outlined">戻って付ける</Button>
-          <Button>このまま完了にする</Button>
+          <Button className="k-f4d-done">このまま完了にする</Button>
         </>
       }
     >
@@ -222,8 +221,8 @@ export function VersionsView({ field }: { field: "本文" | "項目の変更" })
             </li>
           ))}
         </ul>
-        <p className="k-f4d-sub">{field}の版</p>
-        <ol className="k-f4d-vlist">
+        <p className="k-f4d-sub k-f4d-vlist-wrap">{field}の版</p>
+        <ol className="k-f4d-vlist k-f4d-vlist-wrap">
           {VERS.map((v) => (
             <li key={v.n} data-from={v.n === 2} data-to={v.n === 3}>
               版 {v.n}
@@ -235,8 +234,16 @@ export function VersionsView({ field }: { field: "本文" | "項目の変更" })
       </aside>
       <div className="k-f4d-ver-main">
         <div className="k-f4d-items">
-          <Select label="比べる元" name="from" value="2" options={[{ value: "2", label: "版 2" }, { value: "1", label: "版 1" }]} />
-          <Select label="比べる先" name="to" value="3" options={[{ value: "3", label: "版 3（いま）" }]} />
+          <Select
+            label="比べる元"
+            name="from"
+            value="2"
+            options={[
+              { value: "2", label: "版 2 ・ 鈴木 11/21 10:05" },
+              { value: "1", label: "版 1 ・ 高本 11/21 09:40" },
+            ]}
+          />
+          <Select label="比べる先" name="to" value="3" options={[{ value: "3", label: "版 3（いま）・ 高本 11/21 10:42" }]} />
         </div>
         <p className="k-f4d-sub">{`${field}：版 2 → 版 3`}</p>
         <ul className="k-f4d-diff" aria-label="差分">
@@ -266,10 +273,12 @@ export function NoSpecsDialog() {
       target="EG-119 セイコー商事の 11 月分の請求書を送る"
       actions={
         <>
-          <Button variant="outlined">やめる</Button>
+          <Button variant="outlined" className="k-f4d-left">
+            やめる
+          </Button>
           <Button variant="outlined">確認項目を足す</Button>
           <Button disabled title="理由を書くか、確認項目を足してください">
-            使わない理由を書いて任せる
+            理由を書いて任せる
           </Button>
         </>
       }
@@ -278,6 +287,94 @@ export function NoSpecsDialog() {
         足すか、使わない理由を書いてください。確認項目が無いと、終わったときに機械と人が確かめられません。
       </Callout>
       <TextArea label="確認項目を使わない理由" name="no_spec_reason" rows={3} required value="" readOnly placeholder="例：定型の作業で、送ったメールを見れば確かめられる" />
+    </Dialog>
+  );
+}
+
+/** 版と差分の頭：チケットの詳細の中で開く物だと分かるように、番号と題名・「詳細に戻る」を出す */
+export function VersionsHead() {
+  return (
+    <header className="k-f4d-vhead">
+      <a className="k-f4d-back" href="/dev/mock/f4v2/f4v2-detail-new">
+        ← 詳細に戻る
+      </a>
+      <p className="k-f4d-vticket">
+        <b>EG-119</b> セイコー商事の 11 月分の請求書を送る
+      </p>
+      <h1>版と差分</h1>
+    </header>
+  );
+}
+
+/** 記録（Backlog の更新の記録と同じ形・チャットのように並ぶ） */
+const LOG: readonly { who: string; text: string; at: string }[] = [
+  { who: "高", text: "高本が担当者を 佐藤 → 高本 に変えました", at: "11/21 10:30" },
+  { who: "高", text: "高本が確認項目を足しました：承認する人が中身を見る", at: "11/21 10:36" },
+  { who: "機", text: "機械が確認項目『請求書が宛先に届いている』を確かめました：OK", at: "11/21 10:40" },
+  { who: "機", text: "機械が確認項目『PDF の合計が請求額と合う』を確かめました：NG", at: "11/21 10:41" },
+  { who: "佐", text: "佐藤が確認項目『承認する人が中身を見る』を OK にしました", at: "11/21 10:42" },
+];
+export function LogView() {
+  return (
+    <section className="k-f4d-logwrap" aria-label="記録">
+      <h2>記録</h2>
+      <ol className="k-f4d-logs">
+        {LOG.map((l) => (
+          <li key={l.text}>
+            <span className="k-f4d-avatar" aria-hidden="true">
+              {l.who}
+            </span>
+            <span className="k-f4d-logtext">{l.text}</span>
+            <small>{l.at}</small>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** 確認項目を足す小窓：確かめること・誰が確かめるか（機械を選ぶと判定の型） */
+export function SpecAddDialog() {
+  return (
+    <Dialog
+      open
+      onOpenChange={() => undefined}
+      title="確認項目を足す"
+      target="EG-119 セイコー商事の 11 月分の請求書を送る"
+      actions={
+        <>
+          <Button variant="outlined">やめる</Button>
+          <Button>足す</Button>
+        </>
+      }
+    >
+      <TextArea label="確かめること" name="spec_text" required rows={2} value="PDF の合計が請求額と合う" readOnly />
+      <Select
+        label="誰が確かめるか"
+        name="spec_kind"
+        required
+        value="machine"
+        options={[
+          { value: "machine", label: "機械" },
+          { value: "ai", label: "AI（まだ使えません）", disabled: true },
+          { value: "human", label: "人" },
+        ]}
+      />
+      <Select
+        label="判定の型（機械のとき）"
+        name="spec_judge"
+        value="number_calc"
+        options={[
+          { value: "required_field", label: "必須の欄" },
+          { value: "number_calc", label: "数値の一致と計算" },
+          { value: "date_range", label: "日付の前後と範囲" },
+          { value: "registry_match", label: "登録値との照合" },
+          { value: "word_list", label: "禁止語と必須語" },
+          { value: "format", label: "形式" },
+          { value: "size", label: "文字数と添付" },
+          { value: "compare", label: "他の成果物や前回との一致" },
+        ]}
+      />
     </Dialog>
   );
 }
