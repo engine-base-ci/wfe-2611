@@ -2,7 +2,7 @@
 // 段 5 の作り直した下絵の部品（項目＋目的＋完了の条件＋自由な本文）。見た目だけ・値は props・口は呼ばない。
 //   本番では段 5 の葉が本物のデータと動きをつなぐ。色・字・余白は doc.css（正本のトークンだけ）
 import type { ReactNode } from "react";
-import { Button, Select, TextArea, TextField } from "@/components/k";
+import { Badge, Button, Select, TextArea, TextField, type BadgeTone } from "@/components/k";
 import { ParentEntry } from "@/features/F4/parent/views";
 import { NotifyPicker } from "@/features/F4/create-ticket/notify-picker";
 import "./doc.css";
@@ -136,21 +136,32 @@ export function Template() {
   );
 }
 
+/** ひな形を消して白紙から自由に書いた本文（見出しなし・普通の文章と箇条書きだけ） */
+export function BlankDoc() {
+  return (
+    <>
+      <p>セイコー商事の 11 月分の請求書を、今週中に佐藤さんの確認を通して送る。</p>
+      <p>支払期日は 12/15。先月と同じ書式でよい。</p>
+      <ul>
+        <li>明細を集める</li>
+        <li>請求書を作って佐藤さんに見てもらう</li>
+        <li>送ったら入金の予定日を控える</li>
+      </ul>
+    </>
+  );
+}
+
 /** 自由に書いた本文。long で長く書いたとき（補足の節・表・画像を足す） */
-export function FreeDoc({ writing = false, long = false, noDone = false }: { writing?: boolean; long?: boolean; noDone?: boolean }) {
+export function FreeDoc({ writing = false, long = false }: { writing?: boolean; long?: boolean }) {
   return (
     <>
       <h2>目的</h2>
       <p>セイコー商事に 11 月分の請求を間違いなく届ける。</p>
-      {noDone ? null : (
-        <>
-          <h2>完了の条件</h2>
-          <ul>
-            <li>請求書が送られ、宛先が登録した連絡先と合っている</li>
-            <li>支払期日が 12/15 になっている</li>
-          </ul>
-        </>
-      )}
+      <h2>完了の条件</h2>
+      <ul>
+        <li>請求書が送られ、宛先が登録した連絡先と合っている</li>
+        <li>支払期日が 12/15 になっている</li>
+      </ul>
       <h2>実施事項</h2>
       <Checks
         items={[
@@ -218,7 +229,52 @@ export function Pair({
   );
 }
 
-export function ItemsTable() {
+export type SpecKind = "machine" | "ai" | "human";
+export interface SpecLine {
+  text: string;
+  kind: SpecKind;
+}
+const KIND_LABEL: Record<SpecKind, string> = { machine: "機械", ai: "AI", human: "人" };
+const KIND_TONE: Record<SpecKind, BadgeTone> = { machine: "progress", ai: "ai", human: "neutral" };
+export const SPEC_LINES: readonly SpecLine[] = [
+  { text: "請求書が宛先に届いている", kind: "machine" },
+  { text: "支払期日が 12/15 になっている", kind: "machine" },
+  { text: "請求額が明細の合計と合っている", kind: "ai" },
+  { text: "送る前に文面を目で見る", kind: "human" },
+];
+
+/** 確認項目（項目の表の中の 1 つの項目）。1 件ずつ「確かめること・判定する人の札・外す」と、足す入口。0 件は 1 行の説明 */
+export function SpecsItem({ lines, compact = false }: { lines: readonly SpecLine[]; compact?: boolean }) {
+  return (
+    <div className="k-f4d-specs" data-compact={compact}>
+      {lines.length === 0 ? (
+        <p className="k-f4d-hint">確認項目はまだありません。足すと、終わったときに機械と人が確かめます</p>
+      ) : (
+        <ul className="k-f4d-spec-list" aria-label="確認項目">
+          {lines.map((l) => (
+            <li key={l.text}>
+              <span className="k-f4d-spec-text">{l.text}</span>
+              <Badge tone={KIND_TONE[l.kind]}>{KIND_LABEL[l.kind]}</Badge>
+              <Button variant="ghost" size="sm" aria-label={`${l.text}を外す`}>
+                外す
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="k-f4d-spec-acts">
+        <Button variant="outlined" size="sm">
+          ＋ 確認項目を足す
+        </Button>
+        <Button variant="outlined" size="sm" aria-disabled="true" tabIndex={-1} title="まだ使えません">
+          AI の案を出す
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function ItemsTable({ specs }: { specs: readonly SpecLine[] }) {
   return (
     <div className="k-f4d-grid" role="group" aria-label="項目">
       <Pair name="状態">
@@ -265,6 +321,9 @@ export function ItemsTable() {
           description="まだ使えません（PC がつながると選べます）"
           options={[]}
         />
+      </Pair>
+      <Pair name="確認項目" full>
+        <SpecsItem lines={specs} />
       </Pair>
     </div>
   );
@@ -350,12 +409,13 @@ export function CustomItems({ all = false, errors = {} }: { all?: boolean; error
 // ---------------------------------------------------------------- 作る面（Backlog の「課題の追加」と同じ並び）
 export interface CreateProps {
   titleValue?: string;
-  body: "template" | "free" | "long";
+  body: "template" | "free" | "long" | "blank";
+  specs?: readonly SpecLine[];
   allCustom?: boolean;
   errors?: { title?: string; due?: string; pj?: string };
 }
 
-export function CreateForm({ titleValue = "", body, allCustom = false, errors = {} }: CreateProps) {
+export function CreateForm({ titleValue = "", body, specs = [], allCustom = false, errors = {} }: CreateProps) {
   return (
     <form className="k-f4d-page" noValidate>
       <header className="k-f4d-head">
@@ -370,15 +430,23 @@ export function CreateForm({ titleValue = "", body, allCustom = false, errors = 
       </div>
       <TextField label="題名" name="title" required value={titleValue} readOnly placeholder="題名" error={errors.title} />
       <section className="k-f4d-box" aria-label="本文">
+        {body === "blank" ? null : (
+          <div className="k-f4d-tplnote">
+            <span>種別「タスク」のひな形が入っています。消しても、自由に書き換えても構いません</span>
+            <Button variant="ghost" size="sm">
+              ひな形を消す
+            </Button>
+          </div>
+        )}
         <DocEditor note="Markdown を貼ると変換します">
           <div className="k-f4d-big" data-long={body === "long"}>
-            {body === "template" ? <Template /> : <FreeDoc long={body === "long"} />}
+            {body === "template" ? <Template /> : body === "blank" ? <BlankDoc /> : <FreeDoc long={body === "long"} />}
           </div>
         </DocEditor>
         <button type="button" className="k-f4d-addlink">
           ＋ つながりを足す<span className="k-f4d-hint">関連・派生元のチケットを足します</span>
         </button>
-        <ItemsTable />
+        <ItemsTable specs={specs} />
         <CustomItems all={allCustom} errors={{ ...(errors.due ? { due: errors.due } : {}), ...(errors.pj ? { pj: errors.pj } : {}) }} />
       </section>
       <div className="k-create-drop" role="group" aria-label="ファイルを置く" aria-disabled="true">

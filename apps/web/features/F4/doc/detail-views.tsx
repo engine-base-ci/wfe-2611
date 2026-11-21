@@ -2,8 +2,9 @@
 // 詳細の組み立て（段 5 の作り直した下絵）。今の詳細（k-detail-*）と同じ外枠・題の行。項目は右のパネル。見た目だけ
 import { Bot, PanelRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { Callout, Dialog, Button, Select } from "@/components/k";
+import { Callout, Dialog, Button, Select, TextArea } from "@/components/k";
 import { DetailMeta, InertButton } from "@/features/F4/create-ticket/detail-head";
+import { SpecsItem, type SpecLine } from "./views";
 import { Frame, KIND, ME, STAGE, TICKET } from "@/app/(dev)/dev/mock/f4/frame";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import "@/features/F4/create-ticket/create-ticket.css";
@@ -20,7 +21,7 @@ function Item({ k, v, off }: { k: string; v: ReactNode; off?: boolean }) {
 }
 
 /** 項目の並び（右のパネル）。会社の項目は在るときだけ。AI に任せるかは AI が無い時点では押せない形 */
-export function ItemsPanel() {
+export function ItemsPanel({ specs, specsOpen }: { specs: readonly SpecLine[]; specsOpen: boolean }) {
   return (
     <aside aria-label="項目" className="k-detail-panel">
       <button type="button" className="k-detail-panel-close" aria-label="パネルを閉じる" title="パネルを閉じる">
@@ -64,6 +65,19 @@ export function ItemsPanel() {
             <Item k="親" v="" />
           </dl>
         </section>
+        <section aria-label="確認項目" className="k-detail-panel-sec">
+          <h2>確認項目</h2>
+          {specsOpen ? (
+            <SpecsItem lines={specs} compact />
+          ) : (
+            <p className="k-f4d-hint">
+              {`${specs.length} 件 ・ `}
+              <button type="button" className="k-f4d-link">
+                開く
+              </button>
+            </p>
+          )}
+        </section>
         <section aria-label="会社の項目" className="k-detail-panel-sec">
           <h2>会社の項目</h2>
           <dl className="k-detail-fields">
@@ -83,11 +97,15 @@ export function DetailPage({
   children,
   dialog,
   acts,
+  specs = [],
+  specsOpen = false,
 }: {
   theme: Theme;
   children: ReactNode;
   dialog?: ReactNode;
   acts?: ReactNode;
+  specs?: readonly SpecLine[];
+  specsOpen?: boolean;
 }) {
   const title = "セイコー商事の 11 月分の請求書を送る";
   return (
@@ -119,7 +137,7 @@ export function DetailPage({
             {children}
           </article>
         </section>
-        <ItemsPanel />
+        <ItemsPanel specs={specs} specsOpen={specsOpen} />
       </div>
     </Frame>
   );
@@ -238,27 +256,28 @@ export function VersionsView({ field }: { field: "本文" | "項目の変更" })
   );
 }
 
-/** AI に任せる前の点検：本文に完了の条件が書いていないと任せられない */
-export function PrecheckDialog() {
+/** 「AI に任せる」を押したが確認項目が 0 件：足すか、使わない理由を書くまで止まる */
+export function NoSpecsDialog() {
   return (
     <Dialog
       open
       onOpenChange={() => undefined}
-      title="AI に任せる前の点検"
+      title="AI に任せる"
       target="EG-119 セイコー商事の 11 月分の請求書を送る"
       actions={
         <>
           <Button variant="outlined">やめる</Button>
-          <Button>本文に戻って書く</Button>
-          <Button variant="outlined" disabled title="完了の条件が書いてありません">
-            任せる
+          <Button variant="outlined">確認項目を足す</Button>
+          <Button disabled title="理由を書くか、確認項目を足してください">
+            使わない理由を書いて任せる
           </Button>
         </>
       }
     >
-      <Callout tone="danger" title="完了の条件が書いてありません">
-        本文に「完了の条件」の見出しと、その中身が無いと、AI に任せられません（何をもって終わりかが分からないため）。本文に書いてから、もう一度任せてください。
+      <Callout tone="danger" title="確認項目がありません">
+        足すか、使わない理由を書いてください。確認項目が無いと、終わったときに機械と人が確かめられません。
       </Callout>
+      <TextArea label="確認項目を使わない理由" name="no_spec_reason" rows={3} required value="" readOnly placeholder="例：定型の作業で、送ったメールを見れば確かめられる" />
     </Dialog>
   );
 }

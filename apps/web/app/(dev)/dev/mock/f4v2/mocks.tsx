@@ -4,10 +4,9 @@
 import type { ReactNode } from "react";
 import type { Theme } from "@/lib/theme";
 import { Frame } from "../f4/frame";
-import { SpecSection, type SpecRow } from "@/features/F4/test-spec/views";
-import { SPEC_ROWS } from "../f4/detail-samples";
-import { CreateForm, BodyView, FreeDoc, Results } from "@/features/F4/doc/views";
-import { CompleteDialog, DetailPage, EditBand, PrecheckDialog, VersionsView } from "@/features/F4/doc/detail-views";
+import { CreateForm, BodyView, FreeDoc, Results, SPEC_LINES } from "@/features/F4/doc/views";
+import type { SpecLine } from "@/features/F4/doc/views";
+import { CompleteDialog, DetailPage, EditBand, NoSpecsDialog, VersionsView } from "@/features/F4/doc/detail-views";
 import "@/features/F4/create-ticket/create-ticket.css";
 
 export interface MockEntry {
@@ -22,14 +21,15 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "f4v2-create-template", screen: "tickets", label: "作る面：種別を選んだ直後（ひな形）", ticket: "段5", leaf: "段5" },
   { id: "f4v2-create-free", screen: "tickets", label: "作る面：本文を自由に書いた", ticket: "段5", leaf: "段5" },
   { id: "f4v2-create-long", screen: "tickets", label: "作る面：本文を長く書いたとき", ticket: "段5", leaf: "段5" },
+  { id: "f4v2-create-blank", screen: "tickets", label: "作る面：ひな形を消して白紙から自由に書いた", ticket: "段5", leaf: "段5" },
   { id: "f4v2-create-custom", screen: "tickets", label: "作る面：会社が足した項目（7 つの型）", ticket: "段5", leaf: "段5" },
   { id: "f4v2-create-missing", screen: "tickets", label: "作る面：必須が足りない", ticket: "段5", leaf: "段5" },
   { id: "f4v2-detail-new", screen: "tickets", label: "詳細：作った直後（結果の場所は出ていない）", ticket: "段5", leaf: "段5" },
   { id: "f4v2-detail-worked", screen: "tickets", label: "詳細：AI や人が進めた後（成果物・決定ログ・申し送り）", ticket: "段5", leaf: "段5" },
   { id: "f4v2-detail-editing", screen: "tickets", label: "詳細：本文を直している", ticket: "段5", leaf: "段5" },
-  { id: "f4v2-specs", screen: "tickets", label: "詳細：確認項目（テスト仕様）", ticket: "段5", leaf: "段5" },
+  { id: "f4v2-specs", screen: "tickets", label: "詳細：項目の「確認項目」を開いた形", ticket: "段5", leaf: "段5" },
   { id: "f4v2-complete", screen: "tickets", label: "完了にする小窓（未チェックが残っている）", ticket: "段5", leaf: "段5" },
-  { id: "f4v2-precheck", screen: "tickets", label: "AI に任せる前の点検（完了の条件が無い）", ticket: "段5", leaf: "段5" },
+  { id: "f4v2-nospecs", screen: "tickets", label: "「AI に任せる」を押したが確認項目が 0 件", ticket: "段5", leaf: "段5" },
   { id: "f4v2-versions", screen: "tickets", label: "版と差分（本文）", ticket: "段5", leaf: "段5" },
   { id: "f4v2-versions-items", screen: "tickets", label: "版と差分（項目の変更）", ticket: "段5", leaf: "段5" },
 ];
@@ -45,16 +45,15 @@ function Create({ theme, children }: { theme: Theme; children: ReactNode }) {
   );
 }
 
-const rows: readonly SpecRow[] = SPEC_ROWS.slice(0, 5);
 
 const FILLED = "セイコー商事の 11 月分の請求書を送る";
 
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
-  const detail = (extra?: ReactNode, dialog?: ReactNode, writing = false, acts?: ReactNode, noDone = false): ReactNode => (
-    <DetailPage theme={theme} {...(dialog ? { dialog } : {})} {...(acts ? { acts } : {})}>
+  const detail = (extra?: ReactNode, dialog?: ReactNode, writing = false, acts?: ReactNode, specs: readonly SpecLine[] = SPEC_LINES, open = false): ReactNode => (
+    <DetailPage theme={theme} specs={specs} specsOpen={open} {...(dialog ? { dialog } : {})} {...(acts ? { acts } : {})}>
       {writing ? <EditBand /> : null}
       <BodyView writing={writing}>
-        <FreeDoc writing={writing} noDone={noDone} />
+        <FreeDoc writing={writing} />
       </BodyView>
       {extra}
     </DetailPage>
@@ -69,19 +68,25 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
     case "f4v2-create-free":
       return (
         <Create theme={theme}>
-          <CreateForm titleValue={FILLED} body="free" />
+          <CreateForm titleValue={FILLED} body="free" specs={SPEC_LINES} />
         </Create>
       );
     case "f4v2-create-long":
       return (
         <Create theme={theme}>
-          <CreateForm titleValue={FILLED} body="long" />
+          <CreateForm titleValue={FILLED} body="long" specs={SPEC_LINES} />
+        </Create>
+      );
+    case "f4v2-create-blank":
+      return (
+        <Create theme={theme}>
+          <CreateForm titleValue={FILLED} body="blank" specs={SPEC_LINES.slice(0, 2)} />
         </Create>
       );
     case "f4v2-create-custom":
       return (
         <Create theme={theme}>
-          <CreateForm titleValue={FILLED} body="free" allCustom />
+          <CreateForm titleValue={FILLED} body="free" specs={SPEC_LINES} allCustom />
         </Create>
       );
     case "f4v2-create-missing":
@@ -100,15 +105,11 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
     case "f4v2-detail-editing":
       return detail(undefined, undefined, true, <></>);
     case "f4v2-specs":
-      return detail(
-        <div className="k-f4d-body-wrap">
-          <SpecSection rows={rows} />
-        </div>,
-      );
+      return detail(undefined, undefined, false, undefined, SPEC_LINES, true);
     case "f4v2-complete":
       return detail(undefined, <CompleteDialog />);
-    case "f4v2-precheck":
-      return detail(undefined, <PrecheckDialog />, false, undefined, true);
+    case "f4v2-nospecs":
+      return detail(undefined, <NoSpecsDialog />, false, undefined, [], true);
     case "f4v2-versions":
     case "f4v2-versions-items":
       return (

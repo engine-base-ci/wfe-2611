@@ -661,3 +661,56 @@
 .k-f4d-body-wrap {
   border-top: 0;
 }
+
+/* ---- 確認項目（項目の表の中の 1 項目） ---- */
+.k-f4d-specs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+.k-f4d-spec-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.k-f4d-spec-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-xs) 0;
+  border-bottom: 1px solid var(--k-line-soft);
+  font-size: var(--k-text-body);
+}
+.k-f4d-spec-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.k-f4d-spec-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-sm);
+}
+.k-f4d-specs[data-compact="true"] .k-f4d-spec-list li {
+  flex-wrap: wrap;
+}
+.k-f4d-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--k-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.k-f4d-tplnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-s-sm);
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
