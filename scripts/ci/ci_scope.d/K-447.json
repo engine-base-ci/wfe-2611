@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/features/F4/body-edit/"], "tests": ["apps/web/tests/k/k447-body-edit.spec.ts"]}
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/body-edit-mock.ts": "試験の共通の道具。文言の正本 07_qa/test-specs/errors.json を readFileSync で読む（口の差し替えの答えの文）。jobs.web.paths に在る（実ブラウザの試験は web の組が流す）・K-447"
+ }
+}
