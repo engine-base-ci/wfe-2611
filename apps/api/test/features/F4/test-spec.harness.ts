@@ -1,27 +1,25 @@
-// 段 5「テスト仕様の口」（K-434 読む・足す／K-435 直す・OFF・消す／K-436 抜けの点検）の試験の共通の土台。
-//   行（it）は葉ごとのファイル test-spec-create.test.ts（K-434）・test-spec-update.test.ts（K-435）・test-spec-lint.test.ts（K-436）にある。
-//   土台は各ファイルの頭で setupSpecs([自分の hooks のファイル名]) を 1 回呼ぶ（K-435・K-436 は K-434 のこの土台を使う）。
+// 段 5「確認項目の口」（K-434 読む・足す／K-435 チェックを付ける・外す・直す・外す）の試験の共通の土台（2026-11-21 の作り直し）。
+//   行（it）は葉ごとのファイル test-spec-create.test.ts（K-434）・test-spec-update.test.ts（K-435）にある。
+//   土台は各ファイルの頭で setupSpecs([自分の hooks のファイル名]) を 1 回呼ぶ（K-435 は K-434 のこの土台を使う）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
-// 組み立ては K-60・K-92 の土台（apps/api/test/features/fixture.ts の makeFixture）と同じ：本物の Postgres（migration を全部当てる）・本物の口の入口・
-//   チケットを作る口（K-60 の ticketHooks）。画面のログインだけは偽（Bearer に会社・人・役を書く）。
-//   テスト仕様の口の振る舞いは葉ごとの hooks のファイル apps/api/src/hooks/test-specs-*.ts の register（K-326）。最初の要求のときに 1 回だけ読む
+// 組み立ては K-60・K-92 の土台（apps/api/test/features/fixture.ts の makeFixture）と同じ：本物の Postgres（migration を全部当てる）・本物の口の入口。
+//   画面のログインだけは偽（Bearer に会社・人・役を書く）。チケットは DB に直に入れる（チケットを作る口 createTicket は K-437 が作り直すので、
+//   この土台は作る口に依らない。準備は行の守りの外・admin）。
+//   確認項目の口の振る舞いは葉ごとの hooks のファイル apps/api/src/hooks/test-specs-*.ts の register（K-326）。最初の要求のときに 1 回だけ読む
 //   （準備で読まない：実装の前の smoke で、まだ無いファイルを準備で読んで準備ごと落とさない・answer=8f745003d023）。
-// 準備の行は DB に直に入れる（行の守りの外・admin）。テスト仕様を作る口を、直す・消す・点検の試験の準備に使わない（口どうしの依存を作らない）。
 //
-// 試験が決める口の形（契約は 05_flow/screen_api.py と 05_flow/screen_api.d/K-434.py〜K-436.py で作る）:
-//   listTestSpecs    GET   /api/v1/tickets/:id/test-specs        200 { data: TestSpec[], meta: { limit, judge_types, can_edit } }
-//   createTestSpec   POST  /api/v1/tickets/:id/test-specs        201 { data: TestSpec }
-//   updateTestSpec   PATCH /api/v1/test_specs/:id                200 { data: TestSpec }
-//   deleteTestSpec   DELETE /api/v1/test_specs/:id               200 { data: TestSpec（deleted_at が入った行） }
-//   lintTestSpecs    POST  /api/v1/tickets/:id/test-specs/lint   201 { data: { missing: Item[], warnings: Item[] } }
-//   TestSpec = { id, tenant_id, ticket_id, check_kind, title, judge_type, params, version, off_reason, created_at, updated_at, created_by, updated_by, deleted_at }
-//   OFF は off_reason が入っている状態（ON は null）。①機械＝machine・②AI＝ai・③人＝human
+// 試験が決める口の形（契約は 05_flow/screen_api.py と 05_flow/screen_api.d/K-434.py・K-435.py で作る）:
+//   listTestSpecs    GET   /api/v1/tickets/:id/test-specs   200 { data: SpecItem[], meta: { count, limit, can_edit } }
+//   createTestSpec   POST  /api/v1/tickets/:id/test-specs   201 { data: SpecItem }（体は { title } だけ）
+//   updateTestSpec   PATCH /api/v1/test_specs/:id           200 { data: SpecItem }（K-435）
+//   deleteTestSpec   DELETE /api/v1/test_specs/:id          200 { data: SpecItem }（K-435）
+//   SpecItem = { id, title, checked, position, source }（position は作った順の 1 から。source は manual・knowledge・ai）
+//   チェック＝checked_at が入っている状態（付けた人は checked_by_member_id か checked_by_ai）。check_kind・judge_type・params・off_reason は使わない（列は残す）
 import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, vi } from "vitest";
-import { ticketHooks } from "../../../src/hooks/tickets.js";
 import type { HookDeps, HookModule } from "../../../src/hooks/registry.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
 
@@ -35,24 +33,34 @@ export interface SpecRow {
   id: string;
   tenant_id: string;
   ticket_id: string;
-  check_kind: string;
+  check_kind: string | null;
   title: string;
-  judge_type: string | null;
-  params: Record<string, unknown>;
   version: number;
-  off_reason: string | null;
+  checked_at: string | null;
+  checked_by_member_id: string | null;
+  checked_by_ai: boolean;
+  source: string;
+  source_ref_id: string | null;
   created_by: string | null;
   updated_by: string | null;
   deleted_at: string | null;
+}
+
+/** やり取りの 1 行（ticket_messages） */
+export interface MessageRow {
+  id: string;
+  kind: string;
+  author_member_id: string | null;
+  body: string | null;
+  changes: { field: string; from: unknown; to: unknown }[] | null;
 }
 
 /** 試験の会社 1 つ分（ほかの試験の会社を混ぜない） */
 export interface World {
   tenantId: string;
   rootScope: string;
-  /** 種別「タスク」の id と、その必須の区画の鍵 */
+  /** 種別「タスク」の id */
   kindId: string;
-  required: string[];
   /** チケットを書ける人（グループの edit） */
   writer: Person;
   /** 読むだけの人（グループの view・担当者でない） */
@@ -62,12 +70,13 @@ export interface World {
 }
 
 export interface SeedOpts {
-  check_kind?: "machine" | "ai" | "human";
   title?: string;
-  judge_type?: string | null;
-  params?: Record<string, unknown>;
-  off_reason?: string | null;
-  version?: number;
+  /** 直に入れる物（口を通さない）。check_kind は使わない列なので既定は null */
+  check_kind?: string | null;
+  /** チェックを付けた形で入れる（人＝by か書く人・AI＝checked_by_ai） */
+  checked?: "member" | "ai";
+  source?: string;
+  source_ref_id?: string;
   deleted?: boolean;
   by?: Person;
 }
@@ -85,7 +94,7 @@ export interface SpecHarness {
   /** 1 分あたりの上限を差し替える（口の名前）。既定は試験が混ざらない大きさ */
   limit: (op: string, perMinute: number) => void;
   world: (label: string) => Promise<World>;
-  /** チケットを作る口（K-60）で 1 件作る。担当者は書く人 */
+  /** チケットを DB に直に 1 件入れる（段は未着手）。担当者は書く人 */
   ticket: (w: World, o?: { by?: Person; title?: string }) => Promise<{ id: string; number: string }>;
   /** テスト仕様の行を DB に直に入れる（行の守りの外）。返すのは行 */
   seed: (ticketId: string, o?: SeedOpts) => Promise<SpecRow>;
@@ -97,8 +106,10 @@ export interface SpecHarness {
   finish: (ticketId: string) => Promise<void>;
   /** チケットを消す（deleted_at を入れる） */
   removeTicket: (ticketId: string) => Promise<void>;
-  /** 種別「タスク」の区画 tests に、種別が必須とする確認の既定を入れる（kind_sections.default_test_specs） */
-  kindDefaults: (w: World, sectionKey: string, entries: unknown) => Promise<void>;
+  /** チケットのやり取りの変更の行（kind change）を作った順に */
+  messages: (ticketId: string) => Promise<MessageRow[]>;
+  /** 人の名前（app.member_name）。やり取りの文の頭に出る */
+  name: (p: Person) => Promise<string>;
   /** 数を 1 つ返す SQL（列の名前は n）を、行の守りの外で流す */
   count: (sql: string, p?: unknown[]) => Promise<number>;
   /** 証跡（audit_events）の数 */
@@ -115,7 +126,7 @@ export interface SpecHarness {
 export const bareKeys = (j: Record<string, unknown>): string[] => Object.keys(j).sort();
 export const BARE = ["code", "error"];
 
-export const OPS = ["listTestSpecs", "createTestSpec", "updateTestSpec", "deleteTestSpec", "lintTestSpecs"] as const;
+export const OPS = ["listTestSpecs", "createTestSpec", "updateTestSpec", "deleteTestSpec"] as const;
 
 /** 各試験のファイルの頭で 1 回呼ぶ。files は自分の葉の hooks のファイル名（拡張子なし）。例 ["test-specs-create"] */
 export function setupSpecs(files: readonly string[]): SpecHarness {
@@ -132,8 +143,8 @@ export function setupSpecs(files: readonly string[]): SpecHarness {
     })());
 
   beforeAll(async () => {
-    f = await makeFixture([ticketHooks]);
-    for (const op of ["createTicket", ...OPS]) f.limits[op] = 100_000;
+    f = await makeFixture([]);
+    for (const op of OPS) f.limits[op] = 100_000;
   }, 60_000);
 
   afterAll(async () => {
@@ -142,7 +153,7 @@ export function setupSpecs(files: readonly string[]): SpecHarness {
 
   const one = async (sql: string, p: unknown[]) => (await f.admin.query<{ id: string }>(sql, p)).rows[0]!.id;
   const COLS =
-    "id, tenant_id, ticket_id, check_kind, title, judge_type, params, version, off_reason, created_by, updated_by, deleted_at";
+    "id, tenant_id, ticket_id, check_kind, title, version, checked_at, checked_by_member_id, checked_by_ai, source, source_ref_id, created_by, updated_by, deleted_at";
 
   const h: SpecHarness = {
     get f() {
@@ -168,17 +179,10 @@ export function setupSpecs(files: readonly string[]): SpecHarness {
         "select id from ticket_kinds where tenant_id = $1 and name = 'タスク' and deleted_at is null",
         [c.tenantId],
       );
-      const required = (
-        await f.admin.query<{ k: string }>(
-          "select section_key as k from kind_sections where kind_id = $1 and mode = 'required' and deleted_at is null",
-          [kindId],
-        )
-      ).rows.map((r) => r.k);
       return {
         tenantId: c.tenantId,
         rootScope: c.rootScope,
         kindId,
-        required,
         writer,
         viewer,
         stranger,
@@ -186,40 +190,34 @@ export function setupSpecs(files: readonly string[]): SpecHarness {
     },
     ticket: async (w, o = {}) => {
       const jst = new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10);
-      const r = await f.req("POST", "/tickets", {
-        body: {
-          scope_id: w.rootScope,
-          kind_id: w.kindId,
-          title: o.title ?? "請求書を送る",
-          assignee_member_id: w.writer.id,
-          due_on: jst,
-          sections: Object.fromEntries(w.required.map((k) => [k, "書いた"])),
-        },
-        headers: (o.by ?? w.writer).auth,
-      });
-      expect(r.status, await r.clone().text()).toBe(201);
-      const d = ((await r.json()) as { data: { id: string; number: string } }).data;
-      return { id: d.id, number: d.number };
+      const stage = await one("select id from ticket_stages where tenant_id = $1 and key = 'todo' and deleted_at is null", [w.tenantId]);
+      const r = await f.admin.query<{ id: string; number: string }>(
+        `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, assignee_member_id, due_on, created_by, updated_by)
+         values ($1, $2, '', $3, $4, $5, $6, $7, $8, $8) returning id, number`,
+        [w.tenantId, w.rootScope, w.kindId, stage, o.title ?? "請求書を送る", w.writer.id, jst, (o.by ?? w.writer).id],
+      );
+      return { id: r.rows[0]!.id, number: r.rows[0]!.number };
     },
     seed: async (ticketId, o = {}) => {
       const t = (await f.admin.query<{ tenant_id: string; assignee_member_id: string }>(
         "select tenant_id, assignee_member_id from tickets where id = $1",
         [ticketId],
       )).rows[0]!;
-      const kind = o.check_kind ?? "human";
+      const who = (o.by?.id ?? t.assignee_member_id) as string;
       const id = await one(
-        `insert into test_specs (tenant_id, ticket_id, check_kind, title, judge_type, params, version, off_reason, created_by, updated_by, deleted_at)
-         values ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $9, $10) returning id`,
+        `insert into test_specs (tenant_id, ticket_id, check_kind, title, source, source_ref_id, checked_at, checked_by_member_id, checked_by_ai, created_by, updated_by, deleted_at)
+         values ($1, $2, $3, $4, coalesce($5, 'manual'), $6, $7, $8, $9, $10, $10, $11) returning id`,
         [
           t.tenant_id,
           ticketId,
-          kind,
+          o.check_kind === undefined ? null : o.check_kind,
           o.title ?? `確認 ${randomUUID().slice(0, 8)}`,
-          o.judge_type === undefined ? null : o.judge_type,
-          JSON.stringify(o.params ?? {}),
-          o.version ?? 1,
-          o.off_reason ?? null,
-          (o.by?.id ?? t.assignee_member_id) as string,
+          o.source ?? null,
+          o.source_ref_id ?? null,
+          o.checked ? new Date().toISOString() : null,
+          o.checked === "member" ? who : null,
+          o.checked === "ai",
+          who,
           o.deleted ? new Date().toISOString() : null,
         ],
       );
@@ -243,13 +241,14 @@ export function setupSpecs(files: readonly string[]): SpecHarness {
     removeTicket: async (ticketId) => {
       await f.admin.query("update tickets set deleted_at = now() where id = $1", [ticketId]);
     },
-    kindDefaults: async (w, sectionKey, entries) => {
-      const r = await f.admin.query(
-        "update kind_sections set default_test_specs = $3::jsonb where tenant_id = $1 and kind_id = $2 and section_key = $4",
-        [w.tenantId, w.kindId, JSON.stringify(entries), sectionKey],
-      );
-      expect(r.rowCount, `種別の区画 ${sectionKey} が無い`).toBe(1);
-    },
+    messages: async (ticketId) =>
+      (
+        await f.admin.query<MessageRow>(
+          "select id, kind, author_member_id, body, changes from ticket_messages where ticket_id = $1 and kind = 'change' order by created_at, id",
+          [ticketId],
+        )
+      ).rows,
+    name: async (p) => (await f.admin.query<{ n: string }>("select app.member_name($1) as n", [p.id])).rows[0]!.n,
     count: async (sql, p = []) => Number((await f.admin.query<{ n: string }>(sql, p)).rows[0]!.n),
     audits: async (tenantId, action, targetId) =>
       Number(

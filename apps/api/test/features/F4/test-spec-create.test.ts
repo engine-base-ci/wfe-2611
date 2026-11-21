@@ -1,86 +1,31 @@
-// K-434「テスト仕様を読む・足す口（listTestSpecs・createTestSpec）と、①の判定の型の一覧」の単体の試験（口と DB・本物の Postgres）。
+// K-434「確認項目を読む・足す口（listTestSpecs・createTestSpec）と表の形」の単体の試験（口と DB・本物の Postgres）。2026-11-21 の作り直し。
 // テストの名前の頭の行 ID（K434-API-…）は 11_tickets/K-434.md の表の行に 1 対 1 で結ぶ。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
 // 試験が決める口の形（土台 test-spec.harness.ts の頭にも書いた）:
-//   listTestSpecs   GET  /api/v1/tickets/:id/test-specs  200 { data: TestSpec[], meta: { limit, judge_types: [{ key, label }], can_edit } }
-//     並びは作った順（created_at・id）。消した行は出さない。OFF の行（off_reason あり）も出す。完了後・読むだけの人は読めて can_edit が false
-//   createTestSpec  POST /api/v1/tickets/:id/test-specs  201 { data: TestSpec }
-//     体 { check_kind, title, judge_type?, params? }（strict）。ticket_id は道から決める。OFF の理由・版・id は体に入れさせない（足したときは ON・版 1）
-//     check_kind は machine（①）・ai（②）・human（③）。①は judge_type が 8 つの名前のどれかで params が型ごとの最小限の形。②③は judge_type なし・params は空
-//     title は前後の空白を落として 1〜200 字（落とす前の長さが 200 を超えれば 422）。チケットが完了なら 409・E-SPEC-001、消されていれば 404
-//   422 の details は { field, message }：title・check_kind・judge_type・params のどれか
-// 判定の型の名前（D-125.80・D-150.10。決定ログは「7 つ」と書くが数えると 8 つ）：
-//   required_field 必須の欄／number_calc 数値の一致と計算／date_range 日付の前後と範囲／registry_match 登録値との照合／
-//   word_list 禁止語と必須語／format 形式／size 文字数と添付／compare 他の成果物や前回との一致
+//   listTestSpecs   GET  /api/v1/tickets/:id/test-specs  200 { data: SpecItem[], meta: { count, limit, can_edit } }
+//     SpecItem = { id, title, checked, position, source }（鍵はちょうど 5）。並びは作った順（created_at・id）で position は 1 から。消した行は出さない
+//     完了後・読むだけの人は読めて can_edit が false
+//   createTestSpec  POST /api/v1/tickets/:id/test-specs  201 { data: SpecItem }
+//     体は { title } だけ（strict）。種類・判定の型・設定値・出どころ・チェック・id・版などは受けない（知らない欄は 422）
+//     title は前後の空白を落として 1〜200 字（落とす前の長さが 200 を超えれば 422）。足したときはチェック無し・source manual
+//     同じ取引でやり取りに変更の行（ticket_messages の kind change・「〈名前〉が確認項目を足しました：〈文〉」）を 1 つ書く
+//     チケットが完了なら 409・E-SPEC-001、消されていれば 404
+//   422 の details は { field, message }：欄は title
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { BARE, bareKeys, setupSpecs, type Json, type SpecRow, type World } from "./test-spec.harness.js";
+import { BARE, bareKeys, setupSpecs, type Json, type World } from "./test-spec.harness.js";
 
 const h = setupSpecs(["test-specs-create"]);
 
-const KEYS = [
-  "check_kind",
-  "created_at",
-  "created_by",
-  "deleted_at",
-  "id",
-  "judge_type",
-  "off_reason",
-  "params",
-  "tenant_id",
-  "ticket_id",
-  "title",
-  "updated_at",
-  "updated_by",
-  "version",
-];
-const JUDGE_KEYS = [
-  "required_field",
-  "number_calc",
-  "date_range",
-  "registry_match",
-  "word_list",
-  "format",
-  "size",
-  "compare",
-];
-const LABELS = [
-  "必須の欄",
-  "数値の一致と計算",
-  "日付の前後と範囲",
-  "登録値との照合",
-  "禁止語と必須語",
-  "形式",
-  "文字数と添付",
-  "他の成果物や前回との一致",
-];
-/** 型ごとの最小限の形（通る例と通らない例） */
-const PARAMS_OK: Record<string, Record<string, unknown>> = {
-  required_field: { target: "purpose" },
-  number_calc: { target: "amount", expected: 1000 },
-  date_range: { target: "due", after: "2026-01-01" },
-  registry_match: { target: "customer", registry: "customers" },
-  word_list: { target: "body", forbidden: ["至急"] },
-  format: { target: "mail", format: "email" },
-  size: { target: "body", max_chars: 2000 },
-  compare: { target: "amount", against: "previous" },
-};
-const PARAMS_BAD: [string, Record<string, unknown>][] = [
-  ["required_field", {}],
-  ["required_field", { target: "" }],
-  ["required_field", { target: "purpose", extra: 1 }],
-  ["number_calc", { target: "amount" }],
-  ["date_range", { target: "due" }],
-  ["date_range", { target: "due", after: "2026/01/01" }],
-  ["registry_match", { target: "customer" }],
-  ["word_list", { target: "body" }],
-  ["word_list", { target: "body", forbidden: [] }],
-  ["format", { target: "mail" }],
-  ["size", { target: "body" }],
-  ["size", { target: "body", max_chars: 0 }],
-  ["compare", { target: "amount", against: "other" }],
-];
+const KEYS = ["checked", "id", "position", "source", "title"];
+interface Item {
+  id: string;
+  title: string;
+  checked: boolean;
+  position: number;
+  source: string;
+}
 
 let w: World; // 会社 A
 let wb: World; // 会社 B（別の会社）
@@ -88,42 +33,43 @@ const fieldsOf = (j: Json): string[] => ((j["details"] as { field: string }[] | 
 const listPath = (id: string) => `/tickets/${id}/test-specs`;
 const add = (who: World["writer"] | null, ticketId: string, body: unknown, headers?: Record<string, string>) =>
   h.call(who, "POST", listPath(ticketId), { body, ...(headers ? { headers } : {}) });
-const human = (title = "請求書の宛名を確かめる") => ({ check_kind: "human", title });
+const spec = (title = "請求書の宛名を確かめる") => ({ title });
 
 beforeAll(async () => {
   w = await h.world("K434 会社 A");
   wb = await h.world("K434 会社 B");
 }, 60_000);
 
-describe("K-434 テスト仕様を読む（listTestSpecs）", () => {
-  it("K434-API-001 一覧：作った順・消した行と別のチケットの行は出ない・OFF の行は出る・鍵はちょうど 14", async () => {
+describe("K-434 確認項目を読む（listTestSpecs）", () => {
+  it("K434-API-001 一覧：作った順・position は 1 から・チェックの有無・消した行と別のチケットの行は出ない・鍵はちょうど 5", async () => {
     const t = await h.ticket(w);
     const other = await h.ticket(w);
     const a = await h.seed(t.id, { title: "最初" });
-    const b = await h.seed(t.id, { title: "OFF の行", off_reason: "今回は手で見る" });
+    const b = await h.seed(t.id, { title: "人がチェックした行", checked: "member" });
     await h.seed(t.id, { title: "消した行", deleted: true });
-    const c = await h.seed(t.id, { check_kind: "machine", judge_type: "required_field", params: { target: "purpose" } });
+    const c = await h.seed(t.id, { title: "AI がチェックした行", checked: "ai" });
     await h.seed(other.id, { title: "別のチケットの行" });
     const r = await h.call(w.writer, "GET", listPath(t.id));
     expect(r.status, await r.clone().text()).toBe(200);
-    const j = await h.json(r);
-    const data = j.data as SpecRow[];
+    const data = (await h.json(r)).data as Item[];
     expect(data.map((x) => x.id)).toEqual([a.id, b.id, c.id]);
+    expect(data.map((x) => x.position)).toEqual([1, 2, 3]);
+    expect(data.map((x) => x.checked)).toEqual([false, true, true]);
+    expect(data[1]!.title).toBe("人がチェックした行");
     expect(Object.keys(data[0]!).sort()).toEqual(KEYS);
-    expect(data[1]!.off_reason).toBe("今回は手で見る");
-    expect(data[2]!.params).toEqual({ target: "purpose" });
     expect(r.headers.get("cache-control") ?? "").toContain("no-store");
   });
 
-  it("K434-API-002 一覧の meta：判定の型の 8 つ（名前と言い方・決まった並び）と can_edit・limit", async () => {
+  it("K434-API-002 一覧の meta：件数・can_edit・limit。0 件でも data は [] で meta は付く", async () => {
     const t = await h.ticket(w);
-    const j = await h.json(await h.call(w.writer, "GET", listPath(t.id)));
-    const meta = j.meta as { judge_types: { key: string; label: string }[]; can_edit: boolean; limit: number };
-    expect(meta.judge_types.map((x) => x.key)).toEqual(JUDGE_KEYS);
-    expect(meta.judge_types.map((x) => x.label)).toEqual(LABELS);
-    expect(meta.can_edit).toBe(true);
-    expect(typeof meta.limit).toBe("number");
-    expect(j.data).toEqual([]); // 0 件でも meta は付く
+    const empty = await h.json(await h.call(w.writer, "GET", listPath(t.id)));
+    expect(empty.data).toEqual([]);
+    expect(empty.meta).toMatchObject({ count: 0, can_edit: true });
+    expect(typeof (empty.meta as { limit: unknown }).limit).toBe("number");
+    await h.seed(t.id);
+    await h.seed(t.id);
+    const two = await h.json(await h.call(w.writer, "GET", listPath(t.id)));
+    expect((two.meta as { count: number }).count).toBe(2);
   });
 
   it("K434-API-003 読むだけの人：200 で読め、can_edit は false（書けるかは口の答えで決める）", async () => {
@@ -132,7 +78,7 @@ describe("K-434 テスト仕様を読む（listTestSpecs）", () => {
     const r = await h.call(w.viewer, "GET", listPath(t.id));
     expect(r.status).toBe(200);
     const j = await h.json(r);
-    expect((j.data as SpecRow[]).length).toBe(1);
+    expect((j.data as Item[]).length).toBe(1);
     expect((j.meta as { can_edit: boolean }).can_edit).toBe(false);
   });
 
@@ -143,11 +89,11 @@ describe("K-434 テスト仕様を読む（listTestSpecs）", () => {
     const r = await h.call(w.writer, "GET", listPath(t.id));
     expect(r.status).toBe(200);
     const j = await h.json(r);
-    expect((j.data as SpecRow[]).length).toBe(1);
+    expect((j.data as Item[]).length).toBe(1);
     expect((j.meta as { can_edit: boolean }).can_edit).toBe(false);
   });
 
-  it("K434-API-005 見えない・無い・消された・別の会社：どれも 404（在るかを漏らさない）", async () => {
+  it("K434-API-005 見えない・無い・消された・別の会社：一覧はどれも 404（体は error と code だけ・在るかを漏らさない）", async () => {
     const t = await h.ticket(w);
     await h.seed(t.id);
     const gone = await h.ticket(w);
@@ -166,10 +112,9 @@ describe("K-434 テスト仕様を読む（listTestSpecs）", () => {
     }
   });
 
-  it("K434-API-006 ログインしていない：401。読めない", async () => {
+  it("K434-API-006 ログインしていない一覧は 401。読めない", async () => {
     const t = await h.ticket(w);
-    const r = await h.call(null, "GET", listPath(t.id));
-    expect(r.status).toBe(401);
+    expect((await h.call(null, "GET", listPath(t.id))).status).toBe(401);
   });
 
   it("K434-API-007 上限：1 分あたりの上限を超えた一覧は 429・retry_after_sec が付く", async () => {
@@ -186,146 +131,123 @@ describe("K-434 テスト仕様を読む（listTestSpecs）", () => {
       h.limit("listTestSpecs", 100_000);
     }
   });
+
+  it("K434-API-019 出どころの列：直に入れて省くと manual・knowledge と ai の行は答えの source にそのまま出る・出どころの id は答えに出ない", async () => {
+    const t = await h.ticket(w);
+    const page = randomUUID();
+    const m = await h.seed(t.id, { title: "人が足した" });
+    await h.seed(t.id, { title: "ナレッジから", source: "knowledge", source_ref_id: page });
+    await h.seed(t.id, { title: "AI が足した", source: "ai" });
+    expect(m.source).toBe("manual");
+    expect(m.source_ref_id).toBeNull();
+    const data = (await h.json(await h.call(w.writer, "GET", listPath(t.id)))).data as Item[];
+    expect(data.map((x) => x.source)).toEqual(["manual", "knowledge", "ai"]);
+    expect(Object.keys(data[1]!).sort()).toEqual(KEYS);
+    expect(JSON.stringify(data)).not.toContain(page);
+  });
+
+  it("K434-API-021 件数が多いとき：501 行あっても一覧は先頭の 500 行で切り、ログに 1 行（題名は出さない）。meta の count は 500", async () => {
+    const t = await h.ticket(w);
+    await h.f.admin.query(
+      `insert into test_specs (tenant_id, ticket_id, title, created_by, updated_by, created_at)
+       select $1, $2, '大量の行 ' || g, $3, $3, now() + (g || ' milliseconds')::interval from generate_series(1, 501) g`,
+      [w.tenantId, t.id, w.writer.id],
+    );
+    let j: Json = {};
+    const logs = await h.captureLogs(async () => {
+      j = await h.json(await h.call(w.writer, "GET", listPath(t.id)));
+    });
+    const data = j.data as Item[];
+    expect(data.length).toBe(500);
+    expect(data[0]!.title).toBe("大量の行 1");
+    expect(data[499]!.position).toBe(500);
+    expect((j.meta as { count: number }).count).toBe(500);
+    expect(logs).toContain("[test-spec] 一覧を 500 行で切った");
+    expect(logs).not.toContain("大量の行");
+  });
 });
 
-describe("K-434 テスト仕様を足す（createTestSpec）", () => {
-  it("K434-API-008 ① 機械を足す：201・鍵 14・版 1・ON・足した人・DB の行 1・証跡 1・別の GET の一覧に出る", async () => {
+describe("K-434 確認項目を足す（createTestSpec）", () => {
+  it("K434-API-008 足す：201・鍵 5・チェック無し・manual・足した人・DB の行 1（版 1・種類なし・チェックの列は空）・やり取りに 1 行・証跡 1・別の GET の一覧に出る", async () => {
     const t = await h.ticket(w);
-    const body = { check_kind: "machine", title: "目的が空でない", judge_type: "required_field", params: { target: "purpose" } };
-    const r = await add(w.writer, t.id, body);
+    const r = await add(w.writer, t.id, spec("目的が空でない"));
     expect(r.status, await r.clone().text()).toBe(201);
-    const d = (await h.json(r)).data as SpecRow;
+    const d = (await h.json(r)).data as Item;
     expect(Object.keys(d).sort()).toEqual(KEYS);
-    expect(d).toMatchObject({
-      ticket_id: t.id,
+    expect(d).toMatchObject({ title: "目的が空でない", checked: false, position: 1, source: "manual" });
+    const rows = await h.rows(t.id);
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toMatchObject({
+      id: d.id,
       tenant_id: w.tenantId,
-      check_kind: "machine",
+      ticket_id: t.id,
+      check_kind: null,
       title: "目的が空でない",
-      judge_type: "required_field",
-      params: { target: "purpose" },
       version: 1,
-      off_reason: null,
+      checked_at: null,
+      checked_by_member_id: null,
+      checked_by_ai: false,
+      source: "manual",
+      source_ref_id: null,
       deleted_at: null,
       created_by: w.writer.id,
       updated_by: w.writer.id,
     });
-    const rows = await h.rows(t.id);
-    expect(rows.length).toBe(1);
-    expect(rows[0]).toMatchObject({ id: d.id, title: "目的が空でない", version: 1, off_reason: null });
+    const msgs = await h.messages(t.id);
+    expect(msgs.length).toBe(1);
+    expect(msgs[0]!.author_member_id).toBe(w.writer.id);
+    expect(msgs[0]!.body).toBe(`${await h.name(w.writer)}が確認項目を足しました：目的が空でない`);
+    expect(msgs[0]!.changes).toEqual([{ field: "test_spec", from: null, to: "目的が空でない" }]);
     expect(await h.audits(w.tenantId, "test_spec.create", d.id)).toBe(1);
-    const got = (await h.json(await h.call(w.writer, "GET", listPath(t.id)))).data as SpecRow[];
+    const got = (await h.json(await h.call(w.writer, "GET", listPath(t.id)))).data as Item[];
     expect(got.map((x) => x.id)).toEqual([d.id]);
   });
 
-  it("K434-API-009 ② AI・③ 人：judge_type を送らない・null で送る・params を省く・空で送る、どれも 201（型なし・設定値は空）", async () => {
+  it("K434-API-009 題名：前後の空白（全角も）は落として残す・200 字ちょうどは通り・201 字・空・空白だけ・欠け・文字でない値は 422（欄 title）。行もやり取りも増えない", async () => {
     const t = await h.ticket(w);
-    const cases = [
-      { check_kind: "ai", title: "AI が読んで違和感が無いか" },
-      { check_kind: "human", title: "担当者が目で見る", judge_type: null },
-      { check_kind: "human", title: "人 その 2", params: {} },
-    ];
-    for (const body of cases) {
-      const r = await add(w.writer, t.id, body);
-      expect(r.status, await r.clone().text()).toBe(201);
-      const d = (await h.json(r)).data as SpecRow;
-      expect(d.judge_type).toBeNull();
-      expect(d.params).toEqual({});
-      expect(d.check_kind).toBe(body.check_kind);
-    }
-    expect((await h.rows(t.id)).length).toBe(3);
-  });
-
-  it("K434-API-010 題名：前後の空白（全角も）は落として残す・200 字ちょうどは通り・201 字・空・空白だけは 422（欄 title）", async () => {
-    const t = await h.ticket(w);
-    const ok = await add(w.writer, t.id, human("　 前後に空白 　"));
+    const ok = await add(w.writer, t.id, spec("　 前後に空白 　"));
     expect(ok.status).toBe(201);
-    expect(((await h.json(ok)).data as SpecRow).title).toBe("前後に空白");
-    expect((await add(w.writer, t.id, human("あ".repeat(200)))).status).toBe(201);
-    for (const title of ["あ".repeat(201), "", "   ", "　\t　"]) {
-      const r = await add(w.writer, t.id, human(title));
-      expect(r.status, `題名「${title.slice(0, 4)}」`).toBe(422);
+    expect(((await h.json(ok)).data as Item).title).toBe("前後に空白");
+    expect((await add(w.writer, t.id, spec("あ".repeat(200)))).status).toBe(201);
+    for (const body of [spec("あ".repeat(201)), spec(""), spec("   "), spec("　\t　"), {}, { title: 1 }, { title: null }, { title: ["a"] }]) {
+      const r = await add(w.writer, t.id, body);
+      expect(r.status, JSON.stringify(body).slice(0, 30)).toBe(422);
       const j = await h.json(r);
       expect(j["code"]).toBe("VALIDATION_ERROR");
       expect(fieldsOf(j)).toContain("title");
     }
     expect((await h.rows(t.id)).length).toBe(2);
+    expect((await h.messages(t.id)).length).toBe(2);
   });
 
-  it("K434-API-011 種類：machine・ai・human の外・欠け・数は 422（欄 check_kind）", async () => {
-    const t = await h.ticket(w);
-    for (const body of [
-      { title: "種類なし" },
-      { check_kind: "robot", title: "知らない種類" },
-      { check_kind: "", title: "空の種類" },
-      { check_kind: 1, title: "数の種類" },
-      { check_kind: "MACHINE", title: "大文字" },
-    ]) {
-      const r = await add(w.writer, t.id, body);
-      expect(r.status, JSON.stringify(body)).toBe(422);
-      expect(fieldsOf(await h.json(r))).toContain("check_kind");
-    }
-    expect((await h.rows(t.id)).length).toBe(0);
-  });
-
-  it("K434-API-012 判定の型：① で無い・null・8 つの外は 422（欄 judge_type）。② ③ で型を送ると 422（欄 judge_type）", async () => {
-    const t = await h.ticket(w);
-    const bad: [Record<string, unknown>, string][] = [
-      [{ check_kind: "machine", title: "型なし", params: { target: "x" } }, "judge_type"],
-      [{ check_kind: "machine", title: "型 null", judge_type: null, params: { target: "x" } }, "judge_type"],
-      [{ check_kind: "machine", title: "知らない型", judge_type: "magic", params: { target: "x" } }, "judge_type"],
-      [{ check_kind: "machine", title: "型が大文字", judge_type: "REQUIRED_FIELD", params: { target: "x" } }, "judge_type"],
-      [{ check_kind: "ai", title: "AI に型", judge_type: "required_field" }, "judge_type"],
-      [{ check_kind: "human", title: "人に型", judge_type: "format", params: {} }, "judge_type"],
-    ];
-    for (const [body, field] of bad) {
-      const r = await add(w.writer, t.id, body);
-      expect(r.status, JSON.stringify(body)).toBe(422);
-      expect(fieldsOf(await h.json(r))).toContain(field);
-    }
-    expect((await h.rows(t.id)).length).toBe(0);
-  });
-
-  it("K434-API-013 設定値：型ごとの最小限の形 8 つは通り、足りない・余る・形違い 13 通りは 422（欄 params）。② ③ の設定値は空だけ", async () => {
-    const t = await h.ticket(w);
-    for (const jt of JUDGE_KEYS) {
-      const r = await add(w.writer, t.id, { check_kind: "machine", title: `型 ${jt}`, judge_type: jt, params: PARAMS_OK[jt] });
-      expect(r.status, `${jt}: ${await r.clone().text()}`).toBe(201);
-    }
-    expect((await h.rows(t.id)).length).toBe(8);
-    for (const [jt, params] of PARAMS_BAD) {
-      const r = await add(w.writer, t.id, { check_kind: "machine", title: `悪い ${jt}`, judge_type: jt, params });
-      expect(r.status, `${jt} ${JSON.stringify(params)}`).toBe(422);
-      expect(fieldsOf(await h.json(r))).toContain("params");
-    }
-    for (const kind of ["ai", "human"]) {
-      const r = await add(w.writer, t.id, { check_kind: kind, title: `${kind} に設定値`, params: { target: "x" } });
-      expect(r.status).toBe(422);
-      expect(fieldsOf(await h.json(r))).toContain("params");
-    }
-    expect((await h.rows(t.id)).length, "悪い物は 1 行も増えない").toBe(8);
-  });
-
-  it("K434-API-014 体に入れさせない欄（ticket_id・id・version・off_reason・tenant_id・deleted_at・知らない欄）は 422。行は増えない", async () => {
+  it("K434-API-010 知らない欄：種類・判定の型・設定値・出どころ・チェック・ticket_id・id・version・off_reason・tenant_id・deleted_at・知らない欄を足すと 422。行は増えない", async () => {
     const t = await h.ticket(w);
     const other = await h.ticket(w);
     for (const extra of [
+      { check_kind: "human" },
+      { judge_type: "required_field" },
+      { params: {} },
+      { source: "ai" },
+      { source_ref_id: randomUUID() },
+      { checked_at: "2026-01-01T00:00:00Z" },
+      { checked_by_ai: true },
       { ticket_id: other.id },
       { id: randomUUID() },
       { version: 5 },
       { off_reason: "最初から OFF" },
       { tenant_id: wb.tenantId },
       { deleted_at: "2026-01-01T00:00:00Z" },
-      { created_by: w.viewer.id },
       { unknown_field: 1 },
     ]) {
-      const r = await add(w.writer, t.id, { ...human(), ...extra });
+      const r = await add(w.writer, t.id, { ...spec(), ...extra });
       expect(r.status, JSON.stringify(extra)).toBe(422);
+      expect((await h.json(r))["code"]).toBe("VALIDATION_ERROR");
     }
     expect((await h.rows(t.id)).length).toBe(0);
     expect((await h.rows(other.id)).length).toBe(0);
   });
 
-  it("K434-API-015 足せない人：読むだけ 403・見えない 404・別の会社 404・消されたチケット 404・ログインなし 401。行も証跡も増えない", async () => {
+  it("K434-API-011 足せない人：読むだけ 403・見えない 404・別の会社 404・消されたチケット 404・ログインなし 401。行もやり取りも証跡も増えない", async () => {
     const t = await h.ticket(w);
     const gone = await h.ticket(w);
     await h.removeTicket(gone.id);
@@ -338,36 +260,40 @@ describe("K-434 テスト仕様を足す（createTestSpec）", () => {
       [null, t.id, 401],
     ];
     for (const [who, id, status] of cases) {
-      const r = await add(who, id, human());
+      const r = await add(who, id, spec());
       expect(r.status, `${who?.id ?? "未ログイン"}`).toBe(status);
+      if (status === 404) expect(bareKeys(await h.json(r))).toEqual(BARE);
     }
     expect((await h.rows(t.id)).length).toBe(0);
     expect((await h.rows(gone.id)).length).toBe(0);
+    expect((await h.messages(t.id)).length).toBe(0);
     expect(await h.audits(w.tenantId, "test_spec.create"), "証跡も増えない").toBe(auditsBefore);
   });
 
-  it("K434-API-016 完了した後：足せない 409・E-SPEC-001。行も証跡も増えない（読むのは 200）", async () => {
+  it("K434-API-012 完了した後：足せない 409・E-SPEC-001（体は code と error だけ）。行もやり取りも証跡も増えない。読むのは 200", async () => {
     const t = await h.ticket(w);
     await h.seed(t.id, { title: "完了前の行" });
     await h.finish(t.id);
     const auditsBefore = await h.audits(w.tenantId, "test_spec.create");
-    const r = await add(w.writer, t.id, human());
+    const r = await add(w.writer, t.id, spec());
     expect(r.status).toBe(409);
-    const j409 = await h.json(r);
-    expect(j409["code"]).toBe("E-SPEC-001");
-    expect(bareKeys(j409), "field・details・detail を付けない").toEqual(BARE);
+    const j = await h.json(r);
+    expect(j["code"]).toBe("E-SPEC-001");
+    expect(bareKeys(j), "field・details・detail を付けない").toEqual(BARE);
     expect((await h.rows(t.id)).length).toBe(1);
+    expect((await h.messages(t.id)).length).toBe(0);
     expect(await h.audits(w.tenantId, "test_spec.create"), "証跡も増えない").toBe(auditsBefore);
+    expect((await h.call(w.writer, "GET", listPath(t.id))).status).toBe(200);
   });
 
-  it("K434-API-017 完了の確定と同時：チケットの行のロックを待ち、完了が確定した後は 409・E-SPEC-001（足した行は残らない）", async () => {
+  it("K434-API-013 完了の確定と同時：チケットの行のロックを待ち、完了が確定した後は 409・E-SPEC-001（足した行もやり取りも残らない）", async () => {
     const t = await h.ticket(w);
     const c = await h.f.admin.connect();
     let committed = false;
     try {
       await c.query("begin");
       await c.query("select 1 from tickets where id = $1 for update", [t.id]);
-      const pending = add(w.writer, t.id, human("完了と同時に足す"));
+      const pending = add(w.writer, t.id, spec("完了と同時に足す"));
       await h.untilLockWaiter("test_spec_create");
       await c.query(
         `update tickets t set stage_id = s.id, completed_at = now(), completed_by = t.assignee_member_id
@@ -384,34 +310,38 @@ describe("K-434 テスト仕様を足す（createTestSpec）", () => {
       c.release();
     }
     expect((await h.rows(t.id)).length).toBe(0);
+    expect((await h.messages(t.id)).length).toBe(0);
   });
 
-  it("K434-API-018 二度押し（同じ冪等キー）：2 回とも 201・同じ id・行 1・証跡 1", async () => {
+  it("K434-API-014 二度押し（同じ冪等キー）：2 回とも 201・同じ id・行 1・やり取り 1・証跡 1", async () => {
     const t = await h.ticket(w);
     const headers = { "idempotency-key": randomUUID() };
-    const r1 = await add(w.writer, t.id, human("二度押し"), headers);
-    const r2 = await add(w.writer, t.id, human("二度押し"), headers);
+    const r1 = await add(w.writer, t.id, spec("二度押し"), headers);
+    const r2 = await add(w.writer, t.id, spec("二度押し"), headers);
     expect([r1.status, r2.status]).toEqual([201, 201]);
-    const a = ((await h.json(r1)).data as SpecRow).id;
-    const b = ((await h.json(r2)).data as SpecRow).id;
+    const a = ((await h.json(r1)).data as Item).id;
+    const b = ((await h.json(r2)).data as Item).id;
     expect(a).toBe(b);
     expect((await h.rows(t.id)).length).toBe(1);
+    expect((await h.messages(t.id)).length).toBe(1);
     expect(await h.audits(w.tenantId, "test_spec.create", a)).toBe(1);
   });
 
-  it("K434-API-019 同時に 2 つ（別の冪等キー）・同じ題名：2 つとも 201 で別の行（同じ題名は足せる。点検が警告にする・K-436）", async () => {
+  it("K434-API-015 同時に 2 つ（別の冪等キー・同じ題名）：2 つとも 201 で別の行・position は 1 と 2（同じ題名は足せる）", async () => {
     const t = await h.ticket(w);
     const [r1, r2] = await Promise.all([
-      add(w.writer, t.id, human("同じ題名"), { "idempotency-key": randomUUID() }),
-      add(w.writer, t.id, human("同じ題名"), { "idempotency-key": randomUUID() }),
+      add(w.writer, t.id, spec("同じ題名"), { "idempotency-key": randomUUID() }),
+      add(w.writer, t.id, spec("同じ題名"), { "idempotency-key": randomUUID() }),
     ]);
     expect([r1.status, r2.status]).toEqual([201, 201]);
-    const ids = new Set([((await h.json(r1)).data as SpecRow).id, ((await h.json(r2)).data as SpecRow).id]);
+    const ids = new Set([((await h.json(r1)).data as Item).id, ((await h.json(r2)).data as Item).id]);
     expect(ids.size).toBe(2);
-    expect((await h.rows(t.id)).map((x) => x.version)).toEqual([1, 1]);
+    const got = (await h.json(await h.call(w.writer, "GET", listPath(t.id)))).data as Item[];
+    expect(got.map((x) => x.position)).toEqual([1, 2]);
+    expect((await h.messages(t.id)).length).toBe(2);
   });
 
-  it("K434-API-020 手順 S1 失敗（DB に書く所で落ちる）：503・E-PAGE-003。行も証跡も無い。ログに題名を出さない", async () => {
+  it("K434-API-016 手順 S1 失敗（DB に書く所で落ちる）：503・E-PAGE-003。行もやり取りも証跡も無い。ログに題名を出さない", async () => {
     const t = await h.ticket(w);
     const auditsBefore = await h.audits(w.tenantId, "test_spec.create");
     const undo = await h.breakAudit(w.tenantId, "test_spec.create");
@@ -419,7 +349,7 @@ describe("K-434 テスト仕様を足す（createTestSpec）", () => {
       let status = 0;
       let code: unknown;
       const logs = await h.captureLogs(async () => {
-        const r = await add(w.writer, t.id, human("秘密の題名ABC"));
+        const r = await add(w.writer, t.id, spec("秘密の題名ABC"));
         status = r.status;
         code = (await h.json(r))["code"];
       });
@@ -430,88 +360,47 @@ describe("K-434 テスト仕様を足す（createTestSpec）", () => {
       await undo();
     }
     expect((await h.rows(t.id)).length, "同じ取引なので行も残らない").toBe(0);
+    expect((await h.messages(t.id)).length, "やり取りの行も残らない").toBe(0);
     expect(await h.audits(w.tenantId, "test_spec.create"), "証跡も増えない").toBe(auditsBefore);
   });
 
-  it("K434-API-021 DB の守り（口を通さずに書く）：型の名前の外・② ③ に型・設定値が object でない・種類の外は DB が断る", async () => {
+  it("K434-API-017 DB の守り（口を通さずに書く）：チェックの時刻が無いのに付けた人がいる・人と AI の両方・出どころが 3 つの外は DB が断る。種類なし・時刻と人・時刻と AI は入る", async () => {
     const t = await h.ticket(w);
-    const bad: [string, Parameters<typeof h.seed>[1]][] = [
-      ["型の名前の外", { check_kind: "machine", judge_type: "magic", params: { target: "x" } }],
-      ["② に型", { check_kind: "ai", judge_type: "required_field" }],
-      ["③ に型", { check_kind: "human", judge_type: "format" }],
-      ["設定値が配列", { check_kind: "human", params: [] as never }],
-      ["種類の外", { check_kind: "robot" as never }],
-    ];
-    for (const [why, o] of bad) await expect(h.seed(t.id, o), why).rejects.toMatchObject({ code: "23514" });
+    const ins = (cols: string, vals: string) =>
+      h.f.admin.query(`insert into test_specs (tenant_id, ticket_id, title, ${cols}) values ($1, $2, 'DB の守り', ${vals})`, [w.tenantId, t.id]);
+    await expect(ins("checked_by_member_id", `'${w.writer.id}'`), "時刻なしで人").rejects.toMatchObject({ code: "23514" });
+    await expect(ins("checked_by_ai", "true"), "時刻なしで AI").rejects.toMatchObject({ code: "23514" });
+    await expect(ins("checked_at, checked_by_member_id, checked_by_ai", `now(), '${w.writer.id}', true`), "人と AI の両方").rejects.toMatchObject({ code: "23514" });
+    await expect(ins("source", "'robot'"), "出どころの外").rejects.toMatchObject({ code: "23514" });
     expect((await h.rows(t.id)).length).toBe(0);
-    // ① で型がまだ決まっていない行は入る（段 6 の AI の案が作る。点検が警告にする・K-436）
-    const pending = await h.seed(t.id, { check_kind: "machine", judge_type: null });
-    expect(pending.judge_type).toBeNull();
+    await ins("check_kind", "null");
+    await ins("checked_at, checked_by_member_id", `now(), '${w.writer.id}'`);
+    await ins("checked_at, checked_by_ai", "now(), true");
+    expect((await h.rows(t.id)).length).toBe(3);
   });
 
-  it("K434-API-022 判定の型の名前は 3 か所で同じ 8 つ：口の定数（言い方つき）・契約の meta・DB の守り", async () => {
-    const mod = (await import("../../../src/features/F4/test-spec/judge-types.js")) as {
-      JUDGE_TYPES: { key: string; label: string }[];
-    };
-    expect(mod.JUDGE_TYPES.map((x) => x.key)).toEqual(JUDGE_KEYS);
-    expect(mod.JUDGE_TYPES.map((x) => x.label)).toEqual(LABELS);
-    const t = await h.ticket(w);
-    const meta = (await h.json(await h.call(w.writer, "GET", listPath(t.id)))).meta as { judge_types: { key: string }[] };
-    expect(meta.judge_types.map((x) => x.key)).toEqual(mod.JUDGE_TYPES.map((x) => x.key));
-    const defs = (
-      await h.f.admin.query<{ d: string }>(
-        "select pg_get_constraintdef(oid) as d from pg_constraint where conrelid = 'test_specs'::regclass and contype = 'c'",
-      )
-    ).rows
-      .map((x) => x.d)
-      .join("\n");
-    for (const k of JUDGE_KEYS) expect(defs, `DB の守りに ${k} が無い`).toContain(`'${k}'`);
-  });
-
-  it("K434-API-023 種別が必須とする確認の既定の読み方：形の壊れた物は捨て、題名の前後の空白を落とし、必須の印を残す。② ③ に型が付いた件は残す緩い読み（K-436 の点検が使う。K-437 の写しは SQL の確かめで別に決める）", async () => {
-    const { readDefaultSpecs } = (await import("../../../src/features/F4/test-spec/defaults.js")) as {
-      readDefaultSpecs: (raw: unknown) => {
-        check_kind: string;
-        title: string;
-        judge_type: string | null;
-        params: Record<string, unknown>;
-        required: boolean;
-      }[];
-    };
-    const got = readDefaultSpecs([
-      { check_kind: "human", title: "  宛名を確かめる ", required: true },
-      { check_kind: "machine", title: "目的が空でない", judge_type: "required_field", params: { target: "purpose" } },
-      { check_kind: "robot", title: "種類が違う" },
-      { check_kind: "human", title: "   " },
-      { check_kind: "ai", title: "型が付いた ②（緩い読みなので残す。写すかは K-437 が決める）", judge_type: "format" },
-      "文字だけ",
-      null,
-      { check_kind: "human", title: "あ".repeat(201) },
-    ]);
-    expect(got.map((x) => x.title)).toEqual([
-      "宛名を確かめる",
-      "目的が空でない",
-      "型が付いた ②（緩い読みなので残す。写すかは K-437 が決める）",
-    ]);
-    expect(got.map((x) => x.required)).toEqual([true, false, false]);
-    expect(got[1]).toMatchObject({ check_kind: "machine", judge_type: "required_field", params: { target: "purpose" } });
-    expect(readDefaultSpecs(null)).toEqual([]);
-    expect(readDefaultSpecs({ check_kind: "human", title: "配列でない" })).toEqual([]);
-  });
-
-  it("K434-API-024 上限：1 分あたりの上限を超えた「足す」は 429・retry_after_sec が付き、行は増えない", async () => {
+  it("K434-API-018 1 分あたりの上限を超えた「足す」は 429・retry_after_sec が付き、行は増えない", async () => {
     const t = await h.ticket(w);
     const me = await h.f.person(w.tenantId, w.rootScope, { name: "数える人 2", ticketAbility: "edit" });
     h.limit("createTestSpec", 2);
     try {
-      expect((await add(me, t.id, human("1"))).status).toBe(201);
-      expect((await add(me, t.id, human("2"))).status).toBe(201);
-      const r = await add(me, t.id, human("3"));
+      expect((await add(me, t.id, spec("1"))).status).toBe(201);
+      expect((await add(me, t.id, spec("2"))).status).toBe(201);
+      const r = await add(me, t.id, spec("3"));
       expect(r.status).toBe(429);
       expect(typeof (await h.json(r))["retry_after_sec"]).toBe("number");
     } finally {
       h.limit("createTestSpec", 100_000);
     }
     expect((await h.rows(t.id)).length).toBe(2);
+  });
+
+  it("K434-API-020 AI に任せるときの使わない理由の列（tickets.no_spec_reason）：既定は空・文は入る・空白だけは DB が断る（使うのは K-565）", async () => {
+    const t = await h.ticket(w);
+    const get = async () => (await h.f.admin.query<{ r: string | null }>("select no_spec_reason as r from tickets where id = $1", [t.id])).rows[0]!.r;
+    expect(await get()).toBeNull();
+    await expect(h.f.admin.query("update tickets set no_spec_reason = '   ' where id = $1", [t.id])).rejects.toMatchObject({ code: "23514" });
+    await h.f.admin.query("update tickets set no_spec_reason = '見て分かるのでチェックは要らない' where id = $1", [t.id]);
+    expect(await get()).toBe("見て分かるのでチェックは要らない");
   });
 });
