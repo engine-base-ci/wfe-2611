@@ -93,7 +93,7 @@ async function newTicket(who: Person, scope: string, assignee: Person): Promise<
       title: "1 つの取引で読む",
       assignee_member_id: assignee.id,
       due_on: jst(3),
-      sections: { purpose: "数える", done: "数えた", todo: "- 数える" },
+      body: { doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "数える" }] }] } },
     },
   });
   expect(r.status, await r.clone().text()).toBe(201);

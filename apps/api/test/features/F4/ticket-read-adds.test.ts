@@ -1,15 +1,13 @@
 // K-560「詳細と一覧の読みの足し」の単体の試験（口・本物の DB）。名前の頭の行 ID（K560-API-…）は 11_tickets/K-560.md の行の表と 1 対 1。
-// 足す物は 4 つ（どれも読むだけ・口の数も getTicket の文の数も増やさない）：
-//   ① 一覧の口 listTickets の行に scope（チケットを置いたグループ { id, name, code }・code は頭文字＝ticket_prefix か null）
-//   ② 詳細の口 getTicket の答えに parent（親の { id, number, title, due_on, stage: { id, key, name }, visible: true }。
-//      親が見えない物は { id: null, number, title: null, due_on: null, stage: null, visible: false }・親が無い・消した物は null）
-//   ③ getTicket の答えに child_count（直接の子で、消していなくて、呼んだ人に見える物の数）
-//   ③' getTicket の答えに test_spec_count（消していないテスト仕様の数・OFF も数える）と link_count（消していないつながり
-//      〔関連と派生元の合計・向きは問わない〕の数・相手が見えなくても数える・消した相手のつながりは数えない）。件数だけで中身は返さない
-//   ④ getTicket の答えの kind.sections（その種別の区画 [{ key, label, mode, content_type, hint, used_for_acceptance }]・位置順・
-//      消した区画を除く・隠れた区画も含む）
-// 試験ごとに別の会社を作り、ほかの試験のチケットを混ぜない。チケットは作る口（K-60）で作り、並びの値・親・段・消した印は管理の接続で直す。
+// 段 5 の作り直し（本文 1 枚・会社が足す項目・確認項目は文とチェックだけ）後の形。足す物（どれも読むだけ・口の数も getTicket の文の数も増やさない）：
+//   ① 一覧 listTickets の行に scope（チケットを置いたグループ { id, name, code }・code は頭文字＝ticket_prefix か null）
+//   ② 詳細 getTicket の答えに parent・child_count・link_count（前のまま）
+//   ③ 詳細の答えに body { doc, text, version }・fields（その種別で出す会社の項目と値）・spec_count・spec_unchecked・no_spec_reason・results（成果物・決定ログ・申し送りが在るときだけ）
+//      sections の並びは K-575 まで残す（鍵 body の行は並びから除く）。kind の中に sections は足さない（前の版の kind.sections は作らない）
+//   ④ listTicketKinds の各種別に body_template（ひな形）。sections（区画）は K-575 まで残す
+// 試験ごとに別の会社を作り、ほかの試験のチケットを混ぜない。チケットは作る口（K-437 の新しい形・body で）で作り、並びの値・親・段・消した印は管理の接続で直す。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withTenant } from "@kaname/db/context";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
@@ -70,13 +68,12 @@ async function hiddenGroup(w: World, name: string, prefix: string): Promise<{ id
   return { id, member: await f.person(w.tenantId, id, { name: "経理の人", ticketAbility: "edit" }) };
 }
 
-/** 作る口でチケットを 1 件作る。種別は名前で選ぶ（必須の区画は全部「書いた」で埋める） */
+/** 作る口でチケットを 1 件作る。種別は名前で選ぶ（本文は「書いた」の 1 段落） */
 async function make(
   w: World,
   o: { title?: string; kind?: string; by?: Person; assignee?: Person; scope?: string; parent?: string } = {},
 ): Promise<Made> {
   const kind = w.kinds[o.kind ?? "タスク"]!;
-  const sections = Object.fromEntries(kind.sections.filter((s) => s.mode === "required").map((s) => [s.key, "書いた"]));
   const r = await f.req("POST", "/tickets", {
     body: {
       scope_id: o.scope ?? w.root,
@@ -84,7 +81,7 @@ async function make(
       title: o.title ?? "請求書を送る",
       assignee_member_id: (o.assignee ?? w.me).id,
       due_on: jst(3),
-      sections,
+      body: { doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "書いた" }] }] } },
       ...(o.parent ? { parent_ticket_id: o.parent } : {}),
     },
     headers: (o.by ?? w.me).auth,
@@ -119,13 +116,6 @@ async function setStage(id: string, key: string) {
     [id, key],
   );
 }
-async function setKindSection(kindId: string, key: string, cols: Record<string, unknown>) {
-  const keys = Object.keys(cols);
-  await f.admin.query(
-    `update kind_sections set ${keys.map((k, i) => `${k} = $${i + 3}`).join(", ")} where kind_id = $1 and section_key = $2`,
-    [kindId, key, ...keys.map((k) => cols[k])],
-  );
-}
 
 const list = (who: Person, q = "") => f.req("GET", `/tickets${q ? `?${q}` : ""}`, { headers: who.auth });
 type Page = { data: Row[]; meta: { next_cursor: string | null } };
@@ -140,15 +130,6 @@ async function detailOk(who: Person, id: string): Promise<Row> {
   expect(r.status, await r.clone().text()).toBe(200);
   return (await asJson(r)).data as Row;
 }
-type Sec = {
-  key: string;
-  label: string;
-  mode: string;
-  content_type: string;
-  hint: string | null;
-  used_for_acceptance: boolean;
-};
-const secsOf = (d: Row) => (d["kind"] as Row)["sections"] as Sec[];
 /** DB の関数を口を通さずに、その人の文脈で呼ぶ（2 層目） */
 const familyOf = (tenantId: string, who: Person, id: string) =>
   withTenant(
@@ -302,7 +283,7 @@ describe("K-560 詳細の答えの parent と child_count", () => {
     expect(Object.keys(d)).toContain("child_count");
     expect(d["parent"]).toBeNull();
     expect(d["child_count"]).toBe(0);
-    expect(d["test_spec_count"]).toBe(0);
+    expect(d["spec_count"]).toBe(0);
     expect(d["link_count"]).toBe(0);
   });
 
@@ -414,7 +395,7 @@ describe("K-560 詳細の答えの parent と child_count", () => {
     const before = (await f.admin.query<{ u: Date }>("select updated_at as u from tickets where id = $1", [child.id]))
       .rows[0]!.u;
     const mine = await familyOf(w.tenantId, w.me, child.id);
-    expect(keysOf(mine)).toEqual(["child_count", "link_count", "parent", "test_spec_count"]);
+    expect(keysOf(mine)).toEqual(["body", "child_count", "fields", "link_count", "no_spec_reason", "parent", "results", "spec_count", "spec_unchecked"]);
     expect((mine!["parent"] as Row)["id"]).toBe(parent.id);
     expect(mine!["child_count"]).toBe(0);
     expect(await familyOf(other.tenantId, other.me, child.id)).toBeNull();
@@ -424,13 +405,16 @@ describe("K-560 詳細の答えの parent と child_count", () => {
     expect(after.toISOString()).toBe(before.toISOString());
   });
 
-  it("K560-API-019 前からの鍵はそのまま（ticket・sections・kind・stage・assignee・can・approval・completed）に parent と child_count が足される", async () => {
+  it("K560-API-019 前からの鍵はそのまま（ticket・sections・kind・stage・assignee・can・approval・completed）に parent・child_count・body・fields・spec_count などが足され、kind の中に sections は無い", async () => {
     const w = await world();
     const t = await make(w);
     const d = await detailOk(w.me, t.id);
     for (const k of [
       "ticket",
       "sections",
+      "body",
+      "fields",
+      "results",
       "kind",
       "stage",
       "assignee",
@@ -439,14 +423,17 @@ describe("K-560 詳細の答えの parent と child_count", () => {
       "completed",
       "parent",
       "child_count",
-      "test_spec_count",
+      "spec_count",
+      "spec_unchecked",
+      "no_spec_reason",
       "link_count",
     ])
       expect(Object.keys(d), k).toContain(k);
     expect(d["ticket"]).toMatchObject({ id: t.id, number: t.number });
+    expect(keysOf(d["kind"])).toEqual(["color", "id", "name"]);
   });
 
-  it("K560-API-020 別の会社の人は 404（parent・child_count・区画の形を返さない）・ログインなしは 401", async () => {
+  it("K560-API-020 別の会社の人は 404（parent・child_count・本文・項目を返さない）・ログインなしは 401", async () => {
     const w = await world();
     const other = await world("OT");
     const parent = await make(w, { title: "親" });
@@ -455,34 +442,12 @@ describe("K-560 詳細の答えの parent と child_count", () => {
     expect(r.status).toBe(404);
     const body = await r.clone().text();
     expect(body).not.toContain("child_count");
-    expect(body).not.toContain("sections");
+    expect(body).not.toContain("body");
+    expect(body).not.toContain("fields");
     expect((await f.req("GET", `/tickets/${child.id}`)).status).toBe(401);
   });
 
-  it("K560-API-029 test_spec_count は消していないテスト仕様の数（OFF も数える・消した物と別のチケットの物は数えない・チケットが完了していても同じ）。件数だけで中身を返さない", async () => {
-    const w = await world();
-    const t = await make(w, { title: "仕様を持つ" });
-    const other = await make(w, { title: "別のチケット" });
-    const spec = (ticket: string, kind: string, title: string, o: { off?: string; gone?: boolean } = {}) =>
-      f.admin.query(
-        "insert into test_specs (tenant_id, ticket_id, check_kind, title, off_reason, deleted_at) values ($1, $2, $3, $4, $5, $6)",
-        [w.tenantId, ticket, kind, title, o.off ?? null, o.gone ? new Date().toISOString() : null],
-      );
-    await spec(t.id, "machine", "金額が一致する");
-    await spec(t.id, "ai", "宛名が正しい");
-    await spec(t.id, "human", "送付先を確かめる", { off: "今回は確かめない" });
-    await spec(t.id, "machine", "消した仕様", { gone: true });
-    await spec(other.id, "machine", "別のチケットの仕様");
-    const r = await detail(w.me, t.id);
-    const text = await r.clone().text();
-    expect(((await asJson(r)).data as Row)["test_spec_count"]).toBe(3);
-    expect(text).not.toContain("金額が一致する");
-    await setStage(t.id, "done");
-    expect((await detailOk(w.me, t.id))["test_spec_count"]).toBe(3);
-    expect((await detailOk(w.me, other.id))["test_spec_count"]).toBe(1);
-  });
-
-  it("K560-API-030 link_count は消していないつながり（関連・派生元の合計・向きは問わない・見えない相手も数える）。外したつながりと消した相手のつながりは数えない・相手の番号や題名は返さない", async () => {
+  it("K560-API-029 link_count は消していないつながり（関連・派生元の合計・向きは問わない・見えない相手も数える）。外したつながりと消した相手のつながりは数えない・相手の番号や題名は返さない", async () => {
     const w = await world();
     const hid = await hiddenGroup(w, "極秘の経理室", "KRX");
     const a = await make(w, { title: "つながりを持つ" });
@@ -512,120 +477,176 @@ describe("K-560 詳細の答えの parent と child_count", () => {
   });
 });
 
-describe("K-560 詳細の答えの kind.sections（その種別の区画の形）", () => {
-  it("K560-API-021 種別タスク：区画 10 件・位置順・鍵ちょうど 6（key・label・mode・content_type・hint・used_for_acceptance）・隠れた自由欄も含む", async () => {
+// ---------------------------------------------------------------- 新しい形（段 5 の作り直し）：本文・項目・確認項目の数・結果の場所・種別のひな形
+const emptyDoc = { type: "doc", content: [] };
+const docOf = (...texts: string[]) => ({
+  type: "doc",
+  content: texts.map((t) => ({ type: "paragraph", content: [{ type: "text", text: t }] })),
+});
+/** 本文の行（ticket_sections の鍵 body）を DB に直に入れる（口を通さない・準備） */
+const putBody = (w: World, ticketId: string, doc: unknown, text: string, version = 1) =>
+  f.admin.query(
+    "insert into ticket_sections (tenant_id, ticket_id, section_key, position, body, version, created_by, updated_by) values ($1, $2, 'body', 0, $3::jsonb, $4, $5, $5)",
+    [w.tenantId, ticketId, JSON.stringify({ doc, text }), version, w.me.id],
+  );
+/** 会社の項目を入れる（kinds＝出す種別。空なら全部の種別）。返すのは項目の id */
+async function putField(
+  w: World,
+  o: { name: string; type: string; position: number; required?: boolean; description?: string; options?: unknown[]; kinds?: string[]; gone?: boolean },
+): Promise<string> {
+  const id = (
+    await f.admin.query<{ id: string }>(
+      "insert into custom_fields (tenant_id, name, field_type, required, description, options, position, deleted_at) values ($1, $2, $3, $4, $5, $6::jsonb, $7, $8) returning id",
+      [w.tenantId, o.name, o.type, o.required ?? false, o.description ?? null, JSON.stringify(o.options ?? []), o.position, o.gone ? new Date().toISOString() : null],
+    )
+  ).rows[0]!.id;
+  for (const k of o.kinds ?? [])
+    await f.admin.query("insert into custom_field_kinds (tenant_id, field_id, kind_id) values ($1, $2, $3)", [w.tenantId, id, k]);
+  return id;
+}
+const putValue = (w: World, ticketId: string, fieldId: string, value: unknown, gone = false) =>
+  f.admin.query(
+    "insert into ticket_field_values (tenant_id, ticket_id, field_id, value, deleted_at) values ($1, $2, $3, $4::jsonb, $5)",
+    [w.tenantId, ticketId, fieldId, JSON.stringify(value), gone ? new Date().toISOString() : null],
+  );
+const FIELD_KEYS = ["description", "field_type", "id", "name", "options", "position", "required", "value"];
+
+describe("K-560 詳細の答えの本文・項目・確認項目の数・結果の場所と、種別のひな形", () => {
+  it("K560-API-021 body は { doc, text, version }：本文の行（鍵 body）がある物はその中身と版・無いチケットは空の本文（doc が空・text が空・version 0）。sections の並びに鍵 body は出ない", async () => {
     const w = await world();
     const t = await make(w);
-    const secs = secsOf(await detailOk(w.me, t.id));
-    expect(secs.map((s) => s.key)).toEqual([
-      "purpose",
-      "done",
-      "constraints",
-      "counterpart",
-      "todo",
-      "tests",
-      "artifacts",
-      "decisions",
-      "risks",
-      "free",
-    ]);
-    for (const s of secs)
-      expect(keysOf(s)).toEqual(["content_type", "hint", "key", "label", "mode", "used_for_acceptance"]);
-    const by = Object.fromEntries(secs.map((s) => [s.key, s]));
-    expect(by["purpose"]).toMatchObject({
-      label: "目的",
-      mode: "required",
-      content_type: "text",
-      used_for_acceptance: false,
-    });
-    expect(by["done"]).toMatchObject({
-      label: "完了の条件",
-      mode: "required",
-      content_type: "checklist",
-      used_for_acceptance: true,
-    });
-    expect(typeof by["done"]!.hint).toBe("string");
-    expect(by["free"]).toMatchObject({ label: "自由欄", mode: "hidden", hint: null, used_for_acceptance: false });
-    expect(secs.filter((s) => s.used_for_acceptance).map((s) => s.key)).toEqual(["done"]);
-  });
-
-  it("K560-API-022 消した区画（種別の区画に deleted_at）は出ない", async () => {
-    const w = await world();
-    const t = await make(w);
-    await setKindSection(w.kinds["タスク"]!.id, "risks", { deleted_at: new Date().toISOString() });
-    const keys = secsOf(await detailOk(w.me, t.id)).map((s) => s.key);
-    expect(keys).not.toContain("risks");
-    expect(keys.length).toBe(9);
-  });
-
-  it("K560-API-023 区画の位置を直すと並びが変わる（位置の小さい順）", async () => {
-    const w = await world();
-    const t = await make(w);
-    await setKindSection(w.kinds["タスク"]!.id, "purpose", { position: 95 });
-    const keys = secsOf(await detailOk(w.me, t.id)).map((s) => s.key);
-    const expected = (
-      await f.admin.query<{ k: string }>(
-        "select section_key as k from kind_sections where kind_id = $1 and deleted_at is null order by position",
-        [w.kinds["タスク"]!.id],
-      )
-    ).rows.map((r) => r.k);
-    expect(keys).toEqual(expected);
-    expect(keys[0]).toBe("done");
-    expect(keys.indexOf("purpose")).toBeGreaterThan(keys.indexOf("risks"));
-  });
-
-  it("K560-API-024 種別が違うチケット（課題）：その種別の区画だけ（タスクの区画は混じらない）", async () => {
-    const w = await world();
-    const t = await make(w, { kind: "課題" });
-    const secs = secsOf(await detailOk(w.me, t.id));
-    expect(secs.map((s) => s.key)).toEqual([
-      "happening",
-      "impact",
-      "done",
-      "cause",
-      "fix_plan",
-      "todo",
-      "tests",
-      "decisions",
-      "handoff",
-    ]);
-    expect(secs.find((s) => s.key === "done")).toMatchObject({ mode: "required", used_for_acceptance: true });
-  });
-
-  it("K560-API-025 区画の見出し・必須・確認に使う印を直した直後に読むと、新しい値が出る（本文の区画 sections の label も同じ）", async () => {
-    const w = await world();
-    const t = await make(w);
-    await setKindSection(w.kinds["タスク"]!.id, "done", {
-      label: "完了のめやす",
-      mode: "show",
-      used_for_acceptance: false,
-    });
+    const d0 = await detailOk(w.me, t.id);
+    expect(keysOf(d0["body"])).toEqual(["doc", "text", "version"]);
+    expect(d0["body"]).toMatchObject({ doc: emptyDoc, text: "", version: 0 });
+    const doc = docOf("月末の請求を出す", "先方に送る");
+    await putBody(w, t.id, doc, "月末の請求を出す\n先方に送る", 3);
     const d = await detailOk(w.me, t.id);
-    expect(secsOf(d).find((s) => s.key === "done")).toMatchObject({
-      label: "完了のめやす",
-      mode: "show",
-      used_for_acceptance: false,
-    });
-    expect((d["sections"] as Row[]).find((s) => s["key"] === "done")!["label"]).toBe("完了のめやす");
+    expect(d["body"]).toEqual({ doc, text: "月末の請求を出す\n先方に送る", version: 3 });
+    expect((d["sections"] as { key: string }[]).map((s) => s.key)).not.toContain("body");
   });
 
-  it("K560-API-026 kind の鍵はちょうど { id, name, color, sections }（区画の形は kind の中に入る・答えの上の階層に足さない）", async () => {
+  it("K560-API-022 fields は、その種別で出す項目を並びの順に { id, name, field_type, required, description, options, position, value }（鍵ちょうど 8）で返す。値が無い項目は value が null・選ぶ型の options は { id, name, position }", async () => {
     const w = await world();
     const t = await make(w);
-    const d = await detailOk(w.me, t.id);
-    expect(keysOf(d["kind"])).toEqual(["color", "id", "name", "sections"]);
-    expect(d["kind"]).toMatchObject({ id: w.kinds["タスク"]!.id, name: "タスク" });
-    expect(Object.keys(d)).not.toContain("kind_sections");
+    const opt = [{ id: randomUUID(), name: "A 社", position: 1 }, { id: randomUUID(), name: "B 社", position: 2 }];
+    const a = await putField(w, { name: "支払期日", type: "date", position: 2, required: true, description: "先方の締めに合わせる" });
+    const b = await putField(w, { name: "取引先区分", type: "select", position: 1, options: opt });
+    const c = await putField(w, { name: "金額", type: "number", position: 3 });
+    await putValue(w, t.id, a, "2026-12-15");
+    await putValue(w, t.id, b, opt[1]!.id);
+    const fields = (await detailOk(w.me, t.id))["fields"] as Row[];
+    expect(fields.map((x) => x["id"])).toEqual([b, a, c]);
+    for (const x of fields) expect(keysOf(x)).toEqual(FIELD_KEYS);
+    expect(fields[0]).toMatchObject({ field_type: "select", required: false, description: null, value: opt[1]!.id, options: opt });
+    expect(fields[1]).toMatchObject({ field_type: "date", required: true, description: "先方の締めに合わせる", value: "2026-12-15", options: [] });
+    expect(fields[2]).toMatchObject({ field_type: "number", value: null, options: [] });
   });
 
-  it("K560-API-027 別の会社の種別の区画は混じらない（相手の会社で見出しを変えても、こちらは前のまま）", async () => {
+  it("K560-API-023 fields の絞り込み：その種別の行がある項目はその種別だけ・種別の行が無い項目は全部の種別・消した項目と消した値と別の会社の項目は出ない。項目が無い会社は空の並び", async () => {
     const w = await world();
     const other = await world("OT");
+    const task = w.kinds["タスク"]!.id;
+    const issue = w.kinds["課題"]!.id;
+    const only = await putField(w, { name: "タスクだけ", type: "short_text", position: 1, kinds: [task] });
+    const never = await putField(w, { name: "課題だけ", type: "short_text", position: 2, kinds: [issue] });
+    const all = await putField(w, { name: "全部", type: "check", position: 3 });
+    await putField(w, { name: "消した項目", type: "short_text", position: 4, gone: true });
+    await putField(other, { name: "別の会社の項目", type: "short_text", position: 1 });
     const t = await make(w);
-    await setKindSection(other.kinds["タスク"]!.id, "purpose", { label: "相手だけの見出し" });
-    const secs = secsOf(await detailOk(w.me, t.id));
-    expect(secs.find((s) => s.key === "purpose")!.label).toBe("目的");
-    expect(JSON.stringify(secs)).not.toContain("相手だけの見出し");
+    await putValue(w, t.id, all, true, true);
+    const fields = (await detailOk(w.me, t.id))["fields"] as Row[];
+    expect(fields.map((x) => x["id"])).toEqual([only, all]);
+    expect(fields.find((x) => x["id"] === all)!["value"]).toBeNull();
+    expect(JSON.stringify(fields)).not.toContain(never);
+    expect(JSON.stringify(fields)).not.toContain("別の会社の項目");
+    const empty = await world();
+    expect((await detailOk(empty.me, (await make(empty)).id))["fields"]).toEqual([]);
+  });
+
+  it("K560-API-024 spec_count は消していない確認項目の数・spec_unchecked は未チェックの数（消した物と別のチケットの物は数えない・完了後も同じ）。件数だけで文は返さない", async () => {
+    const w = await world();
+    const t = await make(w, { title: "確認を持つ" });
+    const other = await make(w, { title: "別のチケット" });
+    const spec = (ticket: string, title: string, o: { checked?: boolean; gone?: boolean } = {}) =>
+      f.admin.query(
+        "insert into test_specs (tenant_id, ticket_id, title, checked_at, checked_by_member_id, deleted_at) values ($1, $2, $3, $4, $5, $6)",
+        [w.tenantId, ticket, title, o.checked ? new Date().toISOString() : null, o.checked ? w.me.id : null, o.gone ? new Date().toISOString() : null],
+      );
+    expect(await detailOk(w.me, t.id)).toMatchObject({ spec_count: 0, spec_unchecked: 0 });
+    await spec(t.id, "金額が一致する", { checked: true });
+    await spec(t.id, "宛名が正しい");
+    await spec(t.id, "送付先を確かめる");
+    await spec(t.id, "消した確認", { gone: true });
+    await spec(other.id, "別のチケットの確認");
+    const r = await detail(w.me, t.id);
+    expect(await r.clone().text()).not.toContain("金額が一致する");
+    expect((await asJson(r)).data).toMatchObject({ spec_count: 3, spec_unchecked: 2 });
+    await setStage(t.id, "done");
+    expect(await detailOk(w.me, t.id)).toMatchObject({ spec_count: 3, spec_unchecked: 2 });
+    expect(await detailOk(w.me, other.id)).toMatchObject({ spec_count: 1, spec_unchecked: 1 });
+  });
+
+  it("K560-API-025 no_spec_reason は使わない理由の文（無ければ null）。空白だけは保存できないので null と同じ扱いは要らず、書いた文がそのまま返る", async () => {
+    const w = await world();
+    const t = await make(w);
+    expect((await detailOk(w.me, t.id))["no_spec_reason"]).toBeNull();
+    await f.admin.query("update tickets set no_spec_reason = '今回は人が目で確かめるので要らない' where id = $1", [t.id]);
+    expect((await detailOk(w.me, t.id))["no_spec_reason"]).toBe("今回は人が目で確かめるので要らない");
+  });
+
+  it("K560-API-026 results は成果物・決定ログ・申し送りが在るときだけ鍵が出る（無ければ空の入れ物 {}）。成果物は区画 artifacts の行・決定ログは ticket_decisions（改めた物と消した物を除く）・申し送りは ticket_handovers の理由か頼みごとの文", async () => {
+    const w = await world();
+    const t = await make(w);
+    expect((await detailOk(w.me, t.id))["results"]).toEqual({});
+    await f.admin.query(
+      "insert into ticket_sections (tenant_id, ticket_id, section_key, position, body, version, created_by, updated_by) values ($1, $2, 'artifacts', 70, $3::jsonb, 1, $4, $4)",
+      [w.tenantId, t.id, JSON.stringify({ text: "請求書.pdf を作りました" }), w.me.id],
+    );
+    const d1 = ((await detailOk(w.me, t.id))["results"] as Row);
+    expect(Object.keys(d1)).toEqual(["artifacts"]);
+    expect(d1["artifacts"]).toMatchObject({ text: "請求書.pdf を作りました", version: 1 });
+    const old = (
+      await f.admin.query<{ id: string }>(
+        "insert into ticket_decisions (tenant_id, ticket_id, text, decided_by) values ($1, $2, '支払期日は 12/01', $3) returning id",
+        [w.tenantId, t.id, w.me.id],
+      )
+    ).rows[0]!.id;
+    const now = (
+      await f.admin.query<{ id: string }>(
+        "insert into ticket_decisions (tenant_id, ticket_id, text, decided_by) values ($1, $2, '支払期日は 12/15 にする', null) returning id",
+        [w.tenantId, t.id],
+      )
+    ).rows[0]!.id;
+    await f.admin.query("update ticket_decisions set superseded_by_id = $2 where id = $1", [old, now]);
+    await f.admin.query("insert into ticket_decisions (tenant_id, ticket_id, text, deleted_at) values ($1, $2, '消した決定', now())", [w.tenantId, t.id]);
+    await f.admin.query(
+      "insert into ticket_handovers (tenant_id, ticket_id, kind, from_member_id, to_member_id, reason, ask) values ($1, $2, 'pass', $3, $4, '宛先が変わっていないか見てください', null)",
+      [w.tenantId, t.id, w.me.id, w.mate.id],
+    );
+    const r = (await detailOk(w.me, t.id))["results"] as Row;
+    expect(Object.keys(r).sort()).toEqual(["artifacts", "decisions", "handoff"]);
+    const dec = r["decisions"] as Row[];
+    expect(dec.map((x) => x["text"])).toEqual(["支払期日は 12/15 にする"]);
+    expect(dec[0]!["decided_by_name"]).toBeNull();
+    expect(r["handoff"]).toMatchObject({ text: "宛先が変わっていないか見てください" });
+    expect(JSON.stringify(r)).not.toContain("消した決定");
+    expect(JSON.stringify(r)).not.toContain("12/01");
+  });
+
+  it("K560-API-027 listTicketKinds の各種別に body_template（ひな形の文書の木・無ければ null）が付く。sections（区画）は前のまま残る・別の会社のひな形は混じらない", async () => {
+    const w = await world();
+    const other = await world("OT");
+    const tpl = docOf("目的");
+    await f.admin.query("update ticket_kinds set body_template = $2::jsonb where id = $1", [w.kinds["タスク"]!.id, JSON.stringify(tpl)]);
+    await f.admin.query("update ticket_kinds set body_template = null where id = $1", [w.kinds["課題"]!.id]);
+    await f.admin.query("update ticket_kinds set body_template = $2::jsonb where id = $1", [other.kinds["タスク"]!.id, JSON.stringify(docOf("相手のひな形"))]);
+    const kinds = (await asJson(await f.req("GET", "/ticket_kinds", { headers: w.me.auth }))).data as Row[];
+    const task = kinds.find((k) => k["name"] === "タスク")!;
+    const issue = kinds.find((k) => k["name"] === "課題")!;
+    expect(task["body_template"]).toEqual(tpl);
+    expect(issue["body_template"]).toBeNull();
+    expect(Array.isArray(task["sections"])).toBe(true);
+    expect(JSON.stringify(kinds)).not.toContain("相手のひな形");
   });
 });
 

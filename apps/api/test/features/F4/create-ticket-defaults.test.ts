@@ -1,19 +1,23 @@
-// K-437「作るとき種別の既定のテスト仕様を写す（app.ticket_create）と、選べなくなった・親が深すぎるの断りを 404・409 に直す」の単体の試験（口・本物の DB）。
+// K-437「作る口 createTicket を新しい形に（本文 body.doc・会社の項目 fields・確認項目 specs[]）」の単体の試験（口・本物の DB）。
 // 名前の頭の行 ID（K437-API-…）は 11_tickets/K-437.md の表のマスに 1 対 1 で結ぶ。
-// テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
-//   既定のテスト仕様 ＝ kind_sections.default_test_specs（区画ごとの jsonb の配列）。作る時点の種別の形を写す（D-150.12）
-//   1 項目の形 ＝ { check_kind: machine|ai|human, title: 1〜200 字, judge_type?: 文字, params?: 入れ物 }（K-434 の createTestSpec の入力と同じ形）
-//   作るときの業務の型（D-150.11）：入力 work_type_id（任意）。無ければ候補（app.work_type_candidates）が 1 つのときだけ自動で入り、0 件・複数なら選ばないまま作れる。
-//   入力があれば app.work_type_pick（K-439・{id,name,version} か null）で確かめ、null は 404（E-WT-001・欄なし）。選んだ時点の今の版を work_type_version に残す（選んだ版のまま）
-//   前からの createTicket の試験（create-ticket.test.ts・K-60）は K-437 が carry で替えた版（404・409 の期待）。ここは足す分だけ
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+// テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
+// 段 5 の作り直し（2026-11-21）の形：
+//   入力 body ＝ { doc }（任意。無ければ空の本文）。text は口が doc から作る（画面から受けない）。区画の入力 sections は契約から外れた（知らない欄は 422）
+//   入力 fields ＝ { "<項目の id>": 値 }（会社の項目の値）・specs ＝ 確認項目の文の並び（0〜50 件・文だけ）
+//   書く先：本文は ticket_sections の鍵 body（版 1・版の表にも 1 行）・項目の値は ticket_field_values・確認項目は test_specs（check_kind なし・チェック無し・source manual）
+//   作るときに止めるのは 題名・種別・担当者・期限・会社が必須にした項目だけ。必須の区画（E-VAL-013）は無い
+//   断る番号：422＝契約に書ける形の誤りだけ（欄つき）／404＝無い・見えない（欄なし・E-PAGE-001）／409＝今の状態ではできない（欄なし）
+//   前からの createTicket の試験（create-ticket.test.ts・K-60）は K-437 が carry で替えた版。ここは足す分だけ
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { KanameError } from "@kaname/errors";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
 import { TITLE_MAX } from "../../../src/features/F4/create-ticket/input.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
+
+/** 会社の項目の値の確かめの断りの番号。K-564（updateTicket で値を書く葉）が決めた番号と同じ関数・同じ番号を使う（切る段の仮・K-564 の確定後に合わせる） */
+const FLD = { required: "E-FLD-001", option: "E-FLD-002", notShown: "E-FLD-003" } as const;
 
 let f: Fixture;
 let T: { tenantId: string; rootScope: string };
@@ -26,15 +30,16 @@ let task: { id: string };
 let issue: { id: string };
 let otherTask: { id: string };
 
-const json = async (r: Response) => (await r.json()) as Record<string, unknown> & { data?: Record<string, unknown> };
+type J = Record<string, unknown> & { data?: Record<string, unknown> };
+const json = async (r: Response) => (await r.json()) as J;
 const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const para = (...t: string[]) => ({ type: "doc", content: t.map((x) => ({ type: "paragraph", content: [{ type: "text", text: x }] })) });
 const body = (extra: Record<string, unknown> = {}) => ({
   scope_id: T.rootScope,
   kind_id: task.id,
   title: "請求書を送る",
   assignee_member_id: mate.id,
   due_on: jst(3),
-  sections: { purpose: "月末の請求を出す", done: "先方が受け取った", todo: "- 作る\n- 送る" },
   ...extra,
 });
 const create = (who: Person, b: unknown = body(), headers: Record<string, string> = {}) =>
@@ -46,93 +51,75 @@ const createOk = async (who: Person, b: unknown = body()) => {
 };
 const count = async (sql: string, p: unknown[] = []) => Number((await f.admin.query<{ n: string }>(sql, p)).rows[0]!.n);
 const ticketsIn = (tenant: string) => count("select count(*) as n from tickets where tenant_id = $1", [tenant]);
-const specsOf = async (ticketId: unknown) =>
+const bodyRow = async (ticketId: unknown) =>
   (
-    await f.admin.query<{
-      check_kind: string;
-      title: string;
-      judge_type: string | null;
-      params: Record<string, unknown>;
-      version: number;
-      off_reason: string | null;
-      created_by: string | null;
-      tenant_id: string;
-    }>(
-      "select check_kind, title, judge_type, params, version, off_reason, created_by, tenant_id from test_specs where ticket_id = $1 and deleted_at is null order by title",
+    await f.admin.query<{ body: { doc: unknown; text: string }; version: number; position: number }>(
+      "select body, version, position from ticket_sections where ticket_id = $1 and section_key = 'body' and deleted_at is null",
       [ticketId],
     )
   ).rows;
-/** 種別の区画の既定のテスト仕様を置く（null で外す） */
-const setDefaults = (kindId: string, sectionKey: string, v: unknown) =>
-  f.admin.query("update kind_sections set default_test_specs = $3::jsonb where kind_id = $1 and section_key = $2", [
-    kindId,
-    sectionKey,
-    v === null ? null : JSON.stringify(v),
-  ]);
-const clearDefaults = (kindId: string) =>
-  f.admin.query("update kind_sections set default_test_specs = null where kind_id = $1", [kindId]);
-
-// ① 機械の項目は K-434 の 8 つの判定の型から選び、設定値は型ごとの最小限の形だけ（word_list：target と、禁止語 forbidden・必須語 required の文字の並び）
-/** 選べない・見えない選び先の断り（控え帳 2026-11-21 01:15・20:50）：404 で、欄（field）・details・detail は付けない（在るかを漏らさない）。409 も同じ */
+const specsOf = async (ticketId: unknown) =>
+  (
+    await f.admin.query<{
+      title: string;
+      check_kind: string | null;
+      checked_at: string | null;
+      checked_by_member_id: string | null;
+      checked_by_ai: boolean;
+      source: string;
+      version: number;
+      created_by: string | null;
+      tenant_id: string;
+    }>(
+      "select title, check_kind, checked_at, checked_by_member_id, checked_by_ai, source, version, created_by, tenant_id from test_specs where ticket_id = $1 and deleted_at is null order by created_at, id",
+      [ticketId],
+    )
+  ).rows;
+const valuesOf = async (ticketId: unknown) =>
+  Object.fromEntries(
+    (
+      await f.admin.query<{ field_id: string; value: unknown }>(
+        "select field_id, value from ticket_field_values where ticket_id = $1 and deleted_at is null",
+        [ticketId],
+      )
+    ).rows.map((r) => [r.field_id, r.value]),
+  );
+const changeLines = (ticketId: unknown) =>
+  count("select count(*) as n from ticket_messages where ticket_id = $1 and kind = 'change'", [ticketId]);
+/** 会社の項目を入れる（kinds＝出す種別。空なら全部の種別） */
+async function putField(
+  tenant: string,
+  o: { name: string; type: string; required?: boolean; options?: { id: string; name: string; position: number }[]; kinds?: string[]; gone?: boolean },
+): Promise<string> {
+  const id = (
+    await f.admin.query<{ id: string }>(
+      "insert into custom_fields (tenant_id, name, field_type, required, options, position, deleted_at) values ($1, $2, $3, $4, $5::jsonb, 1, $6) returning id",
+      [tenant, o.name, o.type, o.required ?? false, JSON.stringify(o.options ?? []), o.gone ? new Date().toISOString() : null],
+    )
+  ).rows[0]!.id;
+  for (const k of o.kinds ?? [])
+    await f.admin.query("insert into custom_field_kinds (tenant_id, field_id, kind_id) values ($1, $2, $3)", [tenant, id, k]);
+  return id;
+}
+/** 404・409 の体は欄（field）・details・detail を付けない（在るかを漏らさない・控え帳 2026-11-21 01:15・20:50） */
 const noFields = (j: Record<string, unknown>, label = "") => {
   for (const k of ["field", "details", "detail"]) expect(k in j, `${label} ${k}`).toBe(false);
 };
-const gone = (status: number, j: Record<string, unknown>, code = "E-PAGE-001", label = "") => {
+const gone = (status: number, j: Record<string, unknown>, label = "") => {
   expect(status, label).toBe(404);
+  expect(j["code"], label).toBe("E-PAGE-001");
+  noFields(j, label);
+};
+const conflict = (status: number, j: Record<string, unknown>, code: string, label = "") => {
+  expect(status, label).toBe(409);
   expect(j["code"], label).toBe(code);
   noFields(j, label);
 };
-
-const SPEC_M = {
-  check_kind: "machine",
-  title: "目的に禁止語が入っていない",
-  judge_type: "word_list",
-  params: { target: "purpose", forbidden: ["至急", "ASAP"], required: ["請求"] },
-};
-const SPEC_A = { check_kind: "ai", title: "文面がていねいか", params: {} };
-const SPEC_H = { check_kind: "human", title: "先方の担当者が内容を見た" };
-
-// 業務の型（運営の会社の全社向けの型。候補の条件は K-439：kind_id が work_type・消していない・current_version の版が active）
-const OPS = "00000000-0000-4000-8000-000000000001";
-let stash: string[] = [];
-const made: string[] = [];
-/** 運営の型を 1 つ置く（各試験の終わりに消した扱いになる）。version は current_version の版 */
-async function skill(o: {
-  name: string;
-  kind?: string;
-  scope?: string | null;
-  deleted?: boolean;
-  draftOnly?: boolean;
-}) {
-  const key = `k437-${Math.random().toString(36).slice(2, 10)}`;
-  const id = (
-    await f.admin.query<{ id: string }>(
-      `insert into skills (tenant_id, key, name, kind_id, purpose, current_version, scope_id, deleted_at)
-       values ($1, $2, $3, $4, $5, 1, $6, $7) returning id`,
-      [OPS, key, o.name, o.kind ?? "work_type", `${o.name}ための型`, o.scope ?? null, o.deleted ? new Date() : null],
-    )
-  ).rows[0]!.id;
-  await f.admin.query(
-    "insert into skill_versions (skill_id, version, state, fields, released_at) values ($1, 1, $2, '{}'::jsonb, now())",
-    [id, o.draftOnly ? "draft" : "active"],
-  );
-  made.push(id);
-  return id;
-}
-const nextVersion = async (id: string, version: number) => {
-  await f.admin.query(
-    "insert into skill_versions (skill_id, version, state, fields, released_at) values ($1, $2, 'active', '{}'::jsonb, now())",
-    [id, version],
-  );
-  await f.admin.query("update skills set current_version = $2 where id = $1", [id, version]);
-};
-const typeOf = async (ticketId: unknown) =>
-  (
-    await f.admin.query<{ work_type_id: string | null; work_type_version: number | null }>(
-      "select work_type_id, work_type_version from tickets where id = $1",
-      [ticketId],
-    )
-  ).rows[0]!;
+const fieldsOf = (j: Record<string, unknown>) => ((j["details"] as { field: string }[] | undefined) ?? []).map((d) => d.field);
+const OPT = [
+  { id: randomUUID(), name: "A 社", position: 1 },
+  { id: randomUUID(), name: "B 社", position: 2 },
+];
 
 beforeAll(async () => {
   f = await makeFixture([ticketHooks]);
@@ -143,563 +130,384 @@ beforeAll(async () => {
   mate = await f.person(T.tenantId, T.rootScope, { name: "担当の人", ticketAbility: "edit" });
   viewer = await f.person(T.tenantId, T.rootScope, { name: "見るだけの人", ticketAbility: "view" });
   outsider = await f.person(O.tenantId, O.rootScope, { name: "別の会社の人", ticketAbility: "edit" });
-  const kinds = (await json(await f.req("GET", "/ticket_kinds", { headers: writer.auth }))).data as unknown as {
-    id: string;
-    name: string;
-  }[];
-  task = kinds.find((k) => k.name === "タスク")!;
-  issue = kinds.find((k) => k.name === "課題")!;
-  const ok = (await json(await f.req("GET", "/ticket_kinds", { headers: outsider.auth }))).data as unknown as {
-    id: string;
-    name: string;
-  }[];
-  otherTask = ok.find((k) => k.name === "タスク")!;
-  // 今ある業務の型は消した扱いにして始める（終わりに戻す）。候補が 0 件の所から各試験が型を置く
-  stash = (
-    await f.admin.query<{ id: string }>(
-      "select id from skills where tenant_id = $1 and kind_id = 'work_type' and deleted_at is null",
-      [OPS],
-    )
-  ).rows.map((r) => r.id);
-  await f.admin.query("update skills set deleted_at = now() where id = any($1::uuid[])", [stash]);
+  const mine = (await json(await f.req("GET", "/ticket_kinds", { headers: writer.auth }))).data as unknown as { id: string; name: string }[];
+  task = mine.find((k) => k.name === "タスク")!;
+  issue = mine.find((k) => k.name === "課題")!;
+  const theirs = (await json(await f.req("GET", "/ticket_kinds", { headers: outsider.auth }))).data as unknown as { id: string; name: string }[];
+  otherTask = theirs.find((k) => k.name === "タスク")!;
 }, 60_000);
-afterEach(async () => {
-  await f.admin.query("update skills set deleted_at = now() where id = any($1::uuid[])", [made.splice(0)]);
-});
 afterAll(async () => {
-  if (f) {
-    await f.admin.query("update skills set deleted_at = now() where id = any($1::uuid[])", [made.splice(0)]);
-    await f.admin.query("update skills set deleted_at = null where id = any($1::uuid[])", [stash]);
-    await f.close();
-  }
+  await f?.close();
 });
 
-describe("K-437 作るとき種別の既定のテスト仕様を写す（口・本物の DB）", () => {
-  it("K437-API-001 既定あり（3 つの種類）× 作る：test_specs が 3 行。値は写し元のとおり・版 1・OFF の理由なし・作った人と同じ会社", async () => {
-    await clearDefaults(task.id);
-    await setDefaults(task.id, "done", [SPEC_M, SPEC_A]);
-    await setDefaults(task.id, "purpose", [SPEC_H]);
-    const t = await createOk(writer);
-    const rows = await specsOf(t["id"]);
-    expect(rows.map((r) => r.title).sort()).toEqual(
-      ["先方の担当者が内容を見た", "目的に禁止語が入っていない", "文面がていねいか"].sort(),
-    );
-    const m = rows.find((r) => r.check_kind === "machine")!;
-    expect(m).toMatchObject({
-      judge_type: "word_list",
-      params: { target: "purpose", forbidden: ["至急", "ASAP"], required: ["請求"] },
-      version: 1,
-      off_reason: null,
-      created_by: writer.id,
-      tenant_id: T.tenantId,
-    });
-    expect(rows.find((r) => r.check_kind === "ai")).toMatchObject({ judge_type: null, params: {}, version: 1 });
-    expect(rows.find((r) => r.check_kind === "human")).toMatchObject({ judge_type: null, params: {}, version: 1 });
-    // 写した後に元の既定を壊しても、写した行の中身（語の並びの要素と並び順まで）は変わらない（値で写している）
-    await setDefaults(task.id, "done", [
-      { check_kind: "machine", title: "書き換えた", judge_type: "required_field", params: { target: "done" } },
-    ]);
-    expect((await specsOf(t["id"])).find((r) => r.check_kind === "machine")!.params).toEqual({
-      target: "purpose",
-      forbidden: ["至急", "ASAP"],
-      required: ["請求"],
-    });
-    await clearDefaults(task.id);
+describe("K-437 本文 body.doc", () => {
+  it("K437-API-001 本文を付けて作る：ticket_sections の鍵 body に 1 行（位置 0・版 1・doc は渡した物・text は口が doc から作った素の文）・版の表に版 1 が 1 行・区画の行は 0", async () => {
+    const doc = para("月末の請求を出す", "先方に送る");
+    const t = await createOk(writer, body({ body: { doc } }));
+    const rows = await bodyRow(t["id"]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ version: 1, position: 0 });
+    expect(rows[0]!.body.doc).toEqual(doc);
+    expect(rows[0]!.body.text).toBe("月末の請求を出す\n先方に送る");
+    expect(await count("select count(*) as n from ticket_section_versions where ticket_id = $1 and version = 1", [t["id"]])).toBe(1);
+    expect(await count("select count(*) as n from ticket_sections where ticket_id = $1 and section_key <> 'body'", [t["id"]])).toBe(0);
+    // 別の取得で読み直しても同じ（作った答えだけで合格にしない）
+    const again = await bodyRow(t["id"]);
+    expect(again[0]!.body).toEqual(rows[0]!.body);
   });
 
-  it("K437-API-002 作った後に種別の既定を書き換える：前に作ったチケットは変わらず、次に作るチケットは新しい中身（作る時点の形・D-150.12・E3）", async () => {
-    await clearDefaults(task.id);
-    await setDefaults(task.id, "done", [SPEC_A]);
-    const before = await createOk(writer);
-    await setDefaults(task.id, "done", [SPEC_H, { check_kind: "ai", title: "もう 1 つ足した" }]);
-    const after = await createOk(writer);
-    expect((await specsOf(before["id"])).map((r) => r.title)).toEqual([SPEC_A.title]);
-    expect((await specsOf(after["id"])).map((r) => r.title).sort()).toEqual([SPEC_H.title, "もう 1 つ足した"].sort());
-    await clearDefaults(task.id);
-  });
-
-  it("K437-API-003 既定なし（null・空の配列）の種別 × 作る：201・test_specs は 0 行", async () => {
-    await clearDefaults(task.id);
-    const a = await createOk(writer);
-    expect(await specsOf(a["id"])).toHaveLength(0);
-    await setDefaults(task.id, "done", []);
-    const b = await createOk(writer);
-    expect(await specsOf(b["id"])).toHaveLength(0);
-    await clearDefaults(task.id);
-  });
-
-  it("K437-API-004 外した区画（mode hidden）・消した区画の既定は写さない。使っている区画の分だけ写る", async () => {
-    await clearDefaults(task.id);
-    await setDefaults(task.id, "done", [SPEC_A]);
-    await setDefaults(task.id, "free", [SPEC_H]); // タスクの自由欄は初めから外してある（hidden）
-    await setDefaults(task.id, "risks", [{ check_kind: "human", title: "消した区画の分" }]);
-    await f.admin.query("update kind_sections set deleted_at = now() where kind_id = $1 and section_key = 'risks'", [
-      task.id,
-    ]);
-    try {
-      const t = await createOk(writer);
-      expect((await specsOf(t["id"])).map((r) => r.title)).toEqual([SPEC_A.title]);
-    } finally {
-      await f.admin.query("update kind_sections set deleted_at = null where kind_id = $1 and section_key = 'risks'", [
-        task.id,
-      ]);
-      await clearDefaults(task.id);
+  it("K437-API-002 本文が無い・空の木：どちらも 201（本文は空でも作れる）。鍵 body の行ができて text は空・必須の区画で止まらない（E-VAL-013 は無い）", async () => {
+    const a = await createOk(writer, body({ kind_id: issue.id }));
+    const b = await createOk(writer, body({ kind_id: task.id, body: { doc: { type: "doc", content: [] } } }));
+    for (const t of [a, b]) {
+      const rows = await bodyRow(t["id"]);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.body.text).toBe("");
+      expect(rows[0]!.version).toBe(1);
     }
+    // 前の版で必須だった区画（タスクの目的・完了の条件・実施事項）の行は作られない
+    expect(await count("select count(*) as n from ticket_sections where tenant_id = $1 and section_key in ('purpose', 'done', 'todo') and ticket_id = any($2)", [T.tenantId, [a["id"], b["id"]]])).toBe(0);
   });
 
-  it("K437-API-005 別の種別・別の会社の既定は混ざらない（作る種別の既定だけ）", async () => {
-    await clearDefaults(task.id);
-    await clearDefaults(issue.id);
-    await clearDefaults(otherTask.id);
-    await setDefaults(issue.id, "done", [{ check_kind: "human", title: "課題の分" }]);
-    await setDefaults(otherTask.id, "done", [{ check_kind: "human", title: "別の会社のタスクの分" }]);
-    await setDefaults(task.id, "done", [SPEC_A]);
-    try {
-      const t = await createOk(writer);
-      expect((await specsOf(t["id"])).map((r) => r.title)).toEqual([SPEC_A.title]);
-      expect(
-        await count("select count(*) as n from test_specs where tenant_id = $1 and title = '課題の分'", [T.tenantId]),
-      ).toBe(0);
-    } finally {
-      await clearDefaults(task.id);
-      await clearDefaults(issue.id);
-      await clearDefaults(otherTask.id);
-    }
-  });
-
-  it("K437-API-006 形の合わない項目は飛ばして、合う項目だけ写す：201（種類が 3 つ以外・題名が空・201 字・オブジェクトでない・params の形違い・① で型が無い／型が 8 つの外／設定値が形違い・② ③ に型や設定値がある）", async () => {
-    await clearDefaults(task.id);
-    await setDefaults(task.id, "done", [
-      SPEC_A,
-      { check_kind: "robot", title: "種類が違う" },
-      { check_kind: "human", title: "   " },
-      { check_kind: "human", title: "あ".repeat(201) },
-      "文字だけの項目",
-      { check_kind: "ai", title: "params が配列", params: [1, 2] },
-      { check_kind: "machine", title: "① で型が無い", params: { target: "purpose" } },
-      { check_kind: "machine", title: "型が 8 つの外", judge_type: "number_match", params: { target: "purpose" } },
-      { check_kind: "machine", title: "設定値が形違い（target が無い）", judge_type: "required_field", params: {} },
-      {
-        check_kind: "machine",
-        title: "設定値に余計な鍵",
-        judge_type: "required_field",
-        params: { target: "purpose", extra: 1 },
-      },
-      { check_kind: "human", title: "② ③ に型がある", judge_type: "required_field", params: { target: "purpose" } },
-      { check_kind: "ai", title: "② ③ に設定値がある", params: { x: 1 } },
-      { check_kind: "human", title: "あ".repeat(200) },
-      { check_kind: "human", title: "\t　前後の空白（全角・タブ）　 " },
-      { check_kind: "machine", title: "合う機械の項目", judge_type: "required_field", params: { target: "purpose" } },
-    ]);
-    try {
-      const t = await createOk(writer);
-      // 前後の空白は K-434 の足す口と同じ落とし方（半角に加え全角の空白・タブも落とす）で、落とした題名で残る
-      expect((await specsOf(t["id"])).map((r) => r.title).sort()).toEqual(
-        [SPEC_A.title, "あ".repeat(200), "前後の空白（全角・タブ）", "合う機械の項目"].sort(),
-      );
-    } finally {
-      await clearDefaults(task.id);
-    }
-  });
-
-  it("K437-API-007 区画の既定が配列でない（オブジェクト・文字・数）：全部飛ばして 201。チケットも区画も作られる", async () => {
-    await clearDefaults(task.id);
-    await setDefaults(task.id, "done", { check_kind: "ai", title: "配列でない" });
-    await setDefaults(task.id, "purpose", "文字だけ");
-    await setDefaults(task.id, "todo", 7);
-    try {
-      const t = await createOk(writer);
-      expect(await specsOf(t["id"])).toHaveLength(0);
-      expect(await count("select count(*) as n from ticket_sections where ticket_id = $1", [t["id"]])).toBe(3);
-    } finally {
-      await clearDefaults(task.id);
-    }
-  });
-
-  it("K437-API-008 同じ題名の項目が 2 つ：2 つとも写す（同じ題名の点検は lintTestSpecs＝K-436 が見る。作る口では断らない）", async () => {
-    await clearDefaults(task.id);
-    await setDefaults(task.id, "done", [SPEC_A, { ...SPEC_A }]);
-    try {
-      const t = await createOk(writer);
-      expect(await specsOf(t["id"])).toHaveLength(2);
-    } finally {
-      await clearDefaults(task.id);
-    }
-  });
-
-  it("K437-API-009 担当者は、書ける人なら誰でも指定できる（D-150.7）：別の人を担当者にして 201・その人の受け箱に「担当になりました」。見るだけの権限の人を担当者にしても同じ（答えで変わる物 7）", async () => {
-    for (const p of [mate, viewer]) {
-      const t = await createOk(writer, body({ assignee_member_id: p.id }));
-      expect(t["assignee_member_id"]).toBe(p.id);
-      const n = await f.admin.query<{ member_id: string; event_kind_id: string }>(
-        "select member_id, event_kind_id from notifications where payload->>'ticket_id' = $1",
-        [t["id"]],
-      );
-      expect(n.rows).toEqual([{ member_id: p.id, event_kind_id: "ticket.assigned" }]);
-    }
-  });
-
-  it("K437-API-010 種別（消した・書いている間に消された）× 作る：404・E-PAGE-001・欄なし・何も作られない", async () => {
-    const k = (
-      await f.admin.query<{ id: string }>(
-        "insert into ticket_kinds (tenant_id, name) values ($1, '消す種別') returning id",
-        [T.tenantId],
-      )
-    ).rows[0]!.id;
-    await f.admin.query("update ticket_kinds set deleted_at = now() where id = $1", [k]);
+  it("K437-API-003 text は画面から受けない：body に text や知らない鍵を付けると 422（欄 body）・何も作られない。区画の入力 sections も 422（契約から外れた）", async () => {
     const before = await ticketsIn(T.tenantId);
-    const r = await create(writer, body({ kind_id: k }));
-    gone(r.status, await json(r));
+    const r1 = await create(writer, body({ body: { doc: para("本文"), text: "すり替えた素の文" } }));
+    expect(r1.status).toBe(422);
+    expect(fieldsOf(await json(r1)).some((x) => x.startsWith("body"))).toBe(true);
+    const r2 = await create(writer, body({ sections: { purpose: "目的" } }));
+    expect(r2.status).toBe(422);
+    expect(fieldsOf(await json(r2))).toContain("sections");
     expect(await ticketsIn(T.tenantId)).toBe(before);
   });
 
-  it("K437-API-011 担当者（抜けた・止められた・ワークスペースを抜けた）× 作る：404・E-PAGE-001・欄なし・何も作られない", async () => {
-    const gone = await f.person(T.tenantId, T.rootScope, { name: "抜けた人" });
-    await f.admin.query("update members set deleted_at = now() where id = $1", [gone.id]);
-    const stop = await f.person(T.tenantId, T.rootScope, { name: "止められた人" });
-    await f.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [stop.id]);
-    const left = await f.person(T.tenantId, T.rootScope, { name: "ワークスペースを抜けた人" });
-    await f.admin.query("insert into tenant_memberships (tenant_id, member_id, status) values ($1, $2, 'left')", [
-      T.tenantId,
-      left.id,
-    ]);
+  it("K437-API-004 形の違う木（知らない節・見出しの level が 4・javascript: のリンク・入れ子が深すぎる・doc でない）は 422・欄 body。何も作られない・入口の上限（節 5,000 個）の手前の正しい木は通る", async () => {
     const before = await ticketsIn(T.tenantId);
-    for (const p of [gone, stop, left]) {
-      const r = await create(writer, body({ assignee_member_id: p.id }));
-      gone(r.status, await json(r), "E-PAGE-001", p.id);
+    const para1 = (marks: unknown[]) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x", marks }] }] });
+    const deep = (n: number): unknown => (n === 0 ? { type: "paragraph" } : { type: "bulletList", content: [{ type: "listItem", content: [deep(n - 1)] }] });
+    const bad: unknown[] = [
+      { type: "doc", content: [{ type: "scriptBlock" }] },
+      { type: "doc", content: [{ type: "heading", attrs: { level: 4 }, content: [{ type: "text", text: "x" }] }] },
+      para1([{ type: "link", attrs: { href: "javascript:alert(1)" } }]),
+      { type: "doc", content: [deep(8)] },
+      { type: "paragraph" },
+    ];
+    for (const doc of bad) {
+      const r = await create(writer, body({ body: { doc } }));
+      expect(r.status, JSON.stringify(doc)).toBe(422);
+      expect(fieldsOf(await json(r)).some((x) => x.startsWith("body"))).toBe(true);
     }
     expect(await ticketsIn(T.tenantId)).toBe(before);
+    await createOk(writer, body({ body: { doc: { type: "doc", content: Array.from({ length: 4999 }, () => ({ type: "paragraph" })) } } }));
   });
+});
 
-  it("K437-API-012 知らせる人（抜けた）× 作る：404・E-PAGE-001・欄なし・何も作られない。受け箱も増えない", async () => {
-    const gone = await f.person(T.tenantId, T.rootScope, { name: "抜けた知らせる人" });
-    await f.admin.query("update members set deleted_at = now() where id = $1", [gone.id]);
-    const before = await ticketsIn(T.tenantId);
-    const notes = await count("select count(*) as n from notifications where tenant_id = $1", [T.tenantId]);
-    const r = await create(writer, body({ notify_member_ids: [viewer.id, gone.id] }));
-    gone(r.status, await json(r));
-    expect(await ticketsIn(T.tenantId)).toBe(before);
-    expect(await count("select count(*) as n from notifications where tenant_id = $1", [T.tenantId])).toBe(notes);
-  });
-
-  it("K437-API-013 別の会社の種別・担当者・知らせる人 × 作る：同じ 404・E-PAGE-001・欄なし。「ある」ことも相手の名前も返さない", async () => {
-    const before = await ticketsIn(T.tenantId);
-    for (const [extra, field] of [
-      [{ kind_id: otherTask.id }, "kind_id"],
-      [{ assignee_member_id: outsider.id }, "assignee_member_id"],
-      [{ notify_member_ids: [outsider.id] }, "notify_member_ids"],
-    ] as const) {
-      const r = await create(writer, body(extra));
-      const text = await r.text();
-      gone(r.status, JSON.parse(text), "E-PAGE-001", field);
-      expect(text, field).not.toContain("別の会社の人");
-    }
-    expect(await ticketsIn(T.tenantId)).toBe(before);
-  });
-
-  it("K437-API-014 親が深すぎる（3 段目を親にする）× 作る：409・E-VAL-015・欄・details なし・何も作られない。2 段目までは 201", async () => {
-    const a = await createOk(writer);
-    const b = await createOk(writer, body({ parent_ticket_id: a["id"] }));
-    const c = await createOk(writer, body({ parent_ticket_id: b["id"] }));
-    expect(c["parent_ticket_id"]).toBe(b["id"]);
-    const before = await ticketsIn(T.tenantId);
-    const r = await create(writer, body({ parent_ticket_id: c["id"] }));
-    expect(r.status).toBe(409);
-    const j = await json(r);
-    expect(j["code"]).toBe("E-VAL-015");
-    noFields(j);
-    expect(await ticketsIn(T.tenantId)).toBe(before);
-  });
-
-  it("K437-API-015 前から同じ番号のまま：親が無い・消えた・別の会社 → 404・E-PAGE-001／書けないグループ・別の会社のグループ → 403／必須の区画が空 → 409・E-VAL-013・欄なし（PM の決め 2026-11-21 02:00：DB の種別の形で決まる物は契約に書けない）", async () => {
-    const p = await createOk(writer);
-    await f.admin.query("update tickets set deleted_at = now(), deleted_by = $2 where id = $1", [p["id"], writer.id]);
-    const r1 = await create(writer, body({ parent_ticket_id: p["id"] }));
-    gone(r1.status, await json(r1));
-    const r2 = await create(writer, body({ scope_id: O.rootScope }));
-    expect(r2.status).toBe(403);
-    const r3 = await create(writer, body({ sections: { purpose: "", done: "x", todo: "y" } }));
-    expect(r3.status).toBe(409);
-    const j3 = await json(r3);
-    expect(j3["code"]).toBe("E-VAL-013");
-    noFields(j3);
-  });
-
-  it("K437-API-016 答えの体：404・409 にも code・正本の文（message）が付き、欄（field）・details・detail は付かない。404 の文は「見つかりませんでした」・409 の文は 4 つ（親子は 3 段まで・期限は今日か後・開始日は期限より前・必須の区画は書かないと作れない）", async () => {
-    const k = (
-      await f.admin.query<{ id: string }>(
-        "insert into ticket_kinds (tenant_id, name) values ($1, '消す種別 2') returning id",
-        [T.tenantId],
-      )
-    ).rows[0]!.id;
-    await f.admin.query("update ticket_kinds set deleted_at = now() where id = $1", [k]);
-    const r404 = await create(writer, body({ kind_id: k }));
-    const j404 = await json(r404);
-    gone(r404.status, j404);
-    expect(j404["message"]).toBe("見つかりませんでした。消されたか、見る権限が無いかもしれません");
-    const a = await createOk(writer);
-    const b = await createOk(writer, body({ parent_ticket_id: a["id"] }));
-    const c = await createOk(writer, body({ parent_ticket_id: b["id"] }));
-    const r409 = await create(writer, body({ parent_ticket_id: c["id"] }));
-    const j409 = await json(r409);
-    expect(r409.status).toBe(409);
-    expect(j409["message"]).toBe("チケットの親子は 3 段までです。ほかの親を選んでください");
-    noFields(j409);
-    // 契約に書けない断り（今日で決まる期限・DB の種別の形で決まる必須の区画）も 409・欄なし（PM の決め 2026-11-21 02:00）
-    const rDue = await create(writer, body({ due_on: jst(-2) }));
-    const jDue = await json(rDue);
-    expect(rDue.status).toBe(409);
-    expect(jDue["code"]).toBe("E-VAL-012");
-    expect(jDue["message"]).toBe("期限は今日か、それより後の日にしてください");
-    noFields(jDue);
-    // 欄どうしの比べ合い（開始が期限より後）も契約に書けないので 409・欄なし（PM の決め 2026-11-21・D-150.34・番号 E-VAL-028）
-    const rStart = await create(writer, body({ start_on: jst(10), due_on: jst(3) }));
-    const jStart = await json(rStart);
-    expect(rStart.status).toBe(409);
-    expect(jStart["code"]).toBe("E-VAL-028");
-    expect(jStart["message"]).toBe("開始日は期限より前の日にしてください");
-    noFields(jStart);
-    const rSec = await create(writer, body({ sections: { purpose: "", done: "x", todo: "y" } }));
-    const jSec = await json(rSec);
-    expect(rSec.status).toBe(409);
-    expect(jSec["code"]).toBe("E-VAL-013");
-    expect(jSec["message"]).toBe("この区画は書かないと作れません");
-    noFields(jSec);
-  });
-
-  it("K437-API-017 エラーの正本と契約：E-VAL-012・E-VAL-013・E-VAL-015・E-VAL-028 は conflict（409）・E-PAGE-001 は 404 で、口が返す状態と正本から引いた状態が同じ。契約の createTicket の 4xx に 404 の E-PAGE-001・E-WT-001 と 409 の E-VAL-012・E-VAL-013・E-VAL-015・E-VAL-028 があり、404 の E-VAL-014 は無い（選べない選び先は E-PAGE-001）。正本（errors.json）に E-VAL-014 が無い（口がもう出さない番号は外した）。契約の入力の形が期限に format: date・開始に空か format: date の anyOf・題名に pattern を持ち、createTicket の 422 に x-unexpressible-422 が無い（UNEXPRESSIBLE_422 の createTicket が空）", async () => {
-    expect(new KanameError("E-VAL-015").status).toBe(409);
-    expect(new KanameError("E-VAL-012").status).toBe(409);
-    expect(new KanameError("E-VAL-013").status).toBe(409);
-    expect(new KanameError("E-VAL-028").status).toBe(409);
-    expect(new KanameError("E-PAGE-001").status).toBe(404);
-    const eps = JSON.parse(
-      readFileSync(fileURLToPath(new URL("../../../../../08_api/endpoints.json", import.meta.url)), "utf8"),
-    ) as {
-      endpoints: { operation_id?: string; outputs_4xx: { status: number; code: string }[] }[];
+describe("K-437 会社の項目 fields", () => {
+  it("K437-API-005 7 つの型の値を付けて作る：ticket_field_values に項目ごとの値が入る（短い文字・長い文章・数・日付・1 つ選ぶ・複数選ぶ・チェック）。別の取得で読み直しても同じ", async () => {
+    const ids = {
+      short: await putField(T.tenantId, { name: "K437 短い文字", type: "short_text" }),
+      long: await putField(T.tenantId, { name: "K437 長い文章", type: "long_text" }),
+      num: await putField(T.tenantId, { name: "K437 数", type: "number" }),
+      date: await putField(T.tenantId, { name: "K437 日付", type: "date" }),
+      sel: await putField(T.tenantId, { name: "K437 選ぶ", type: "select", options: OPT }),
+      multi: await putField(T.tenantId, { name: "K437 複数選ぶ", type: "multi_select", options: OPT }),
+      chk: await putField(T.tenantId, { name: "K437 チェック", type: "check" }),
     };
-    const e = eps.endpoints.find((x) => x.operation_id === "createTicket")!;
-    const pairs = e.outputs_4xx.map((o) => `${o.status} ${o.code}`);
-    expect(pairs).toContain("404 E-PAGE-001");
-    expect(pairs).toContain("404 E-WT-001");
-    expect(pairs).toContain("409 E-VAL-015");
-    expect(pairs).toContain("409 E-VAL-012");
-    expect(pairs).toContain("409 E-VAL-013");
-    expect(pairs).toContain("409 E-VAL-028");
-    expect(pairs).not.toContain("404 E-VAL-014");
-    expect(pairs).not.toContain("422 E-VAL-014");
-    const cat = JSON.parse(
-      readFileSync(fileURLToPath(new URL("../../../../../07_qa/test-specs/errors.json", import.meta.url)), "utf8"),
-    ) as { errors: { id: string }[] };
-    expect(cat.errors.map((x) => x.id)).not.toContain("E-VAL-014");
-    // 契約の借りを全部この葉が持つ（PM の決め 2026-11-21 05:50）：暦に無い日付は format: date・題名の空白だけは pattern で契約が断り、
-    // UNEXPRESSIBLE_422 の createTicket は空（createTicket の 422 に x-unexpressible-422 が無い）
-    const oa = readFileSync(fileURLToPath(new URL("../../../../../08_api/openapi.yaml", import.meta.url)), "utf8");
-    const input = /\n {4}TicketCreateInput:\n([\s\S]*?)\n {4}[A-Za-z]\w*:\n/.exec(oa)?.[1] ?? "";
-    expect(input).not.toBe("");
-    const prop = (name: string) =>
-      new RegExp(`\\n {8}${name}:\\n([\\s\\S]*?)(?=\\n {8}[a-z_]+:\\n|$)`).exec(input)?.[1] ?? "";
-    expect(prop("due_on")).toContain("format: date");
-    expect(prop("start_on")).toContain("anyOf");
-    expect(prop("start_on")).toContain("format: date");
-    expect(prop("title")).toContain("pattern: \\S");
-    // 題名の長さ：契約の maxLength と口の TITLE_MAX が同じ定数（D-150.34・題名は NFKC で整えず生の字で数える・PM の決め 06:40）
-    const titleMax = /\n\s+maxLength: (\d+)/.exec(prop("title"))?.[1];
-    expect(Number(titleMax), "契約の title の maxLength").toBe(TITLE_MAX);
-    const from = oa.indexOf("      operationId: createTicket\n");
-    expect(from).toBeGreaterThan(0);
-    const op = oa.slice(from, oa.indexOf("\n  /", from));
-    expect(op).not.toContain("x-unexpressible-422");
+    const fields = {
+      [ids.short]: "請求先",
+      [ids.long]: "1 行目\n2 行目",
+      [ids.num]: 12000.5,
+      [ids.date]: "2026-12-15",
+      [ids.sel]: OPT[1]!.id,
+      [ids.multi]: [OPT[0]!.id, OPT[1]!.id],
+      [ids.chk]: true,
+    };
+    const t = await createOk(writer, body({ fields }));
+    expect(await valuesOf(t["id"])).toEqual(fields);
+    expect(await count("select count(*) as n from ticket_field_values where ticket_id = $1", [t["id"]])).toBe(7);
   });
 
-  it("K437-API-018 失敗（手順 S1）：既定のテスト仕様を書く所で DB が落ちる：500・チケットも区画も版も test_specs も受け箱も残らない（全部戻る）", async () => {
-    await clearDefaults(task.id);
-    await setDefaults(task.id, "done", [SPEC_A, { check_kind: "human", title: "途中で落ちる項目" }]);
-    await f.admin.query(`create or replace function app.k437_fail() returns trigger language plpgsql as $$ begin
-      if new.title = '途中で落ちる項目' then raise exception 'k437 試験の失敗'; end if; return new; end $$`);
-    await f.admin.query(
-      "create trigger k437_fail before insert on test_specs for each row execute function app.k437_fail()",
-    );
+  it("K437-API-006 会社が必須にした項目が空だと 409（欄なし・何も作られない）：渡さない・空の文字・空の並び・null のどれも。値を入れれば作れる。必須のチェックは付けないと作れない", async () => {
+    const need = await putField(T.tenantId, { name: "K437 必須の文字", type: "short_text", required: true, kinds: [issue.id] });
+    const multi = await putField(T.tenantId, { name: "K437 必須の複数", type: "multi_select", required: true, options: OPT, kinds: [issue.id] });
+    const chk = await putField(T.tenantId, { name: "K437 必須のチェック", type: "check", required: true, kinds: [issue.id] });
+    const full = { [need]: "ある", [multi]: [OPT[0]!.id], [chk]: true };
     const before = await ticketsIn(T.tenantId);
+    for (const fields of [
+      {},
+      { ...full, [need]: "" },
+      { ...full, [need]: "　 " },
+      { ...full, [multi]: [] },
+      { ...full, [multi]: null },
+      { ...full, [chk]: false },
+    ]) {
+      const r = await create(writer, body({ kind_id: issue.id, fields }));
+      conflict(r.status, await json(r), FLD.required, JSON.stringify(fields));
+    }
+    expect(await ticketsIn(T.tenantId)).toBe(before);
+    // 出さない種別（タスク）では必須にならない・満たせば課題でも作れる
+    await createOk(writer, body({ kind_id: task.id }));
+    const ok = await createOk(writer, body({ kind_id: issue.id, fields: full }));
+    expect(await valuesOf(ok["id"])).toEqual(full);
+  });
+
+  it("K437-API-007 選択肢に無い値・その種別に出ない項目は 409（欄なし）：1 つ選ぶ・複数選ぶの外の id・別の項目の選択肢・タスクだけの項目を課題に付ける。何も作られない", async () => {
+    const sel = await putField(T.tenantId, { name: "K437 選ぶ 2", type: "select", options: OPT });
+    const multi = await putField(T.tenantId, { name: "K437 複数 2", type: "multi_select", options: OPT });
+    const only = await putField(T.tenantId, { name: "K437 タスクだけ", type: "short_text", kinds: [task.id] });
+    const before = await ticketsIn(T.tenantId);
+    const stray = randomUUID();
+    for (const fields of [{ [sel]: stray }, { [multi]: [OPT[0]!.id, stray] }, { [sel]: OPT[0]!.id, [multi]: [stray] }]) {
+      const r = await create(writer, body({ fields }));
+      conflict(r.status, await json(r), FLD.option, JSON.stringify(fields));
+    }
+    const r2 = await create(writer, body({ kind_id: issue.id, fields: { [only]: "課題には出ない" } }));
+    conflict(r2.status, await json(r2), FLD.notShown, "出ない項目");
+    expect(await ticketsIn(T.tenantId)).toBe(before);
+    await createOk(writer, body({ kind_id: task.id, fields: { [only]: "タスクには出る" } }));
+  });
+
+  it("K437-API-008 無い項目・消した項目・別の会社の項目の id は 404・E-PAGE-001（欄なし・相手の名前を返さない）。何も作られない", async () => {
+    const gonef = await putField(T.tenantId, { name: "K437 消した項目", type: "short_text", gone: true });
+    const theirs = await putField(O.tenantId, { name: "K437 相手だけの項目", type: "short_text" });
+    const before = await ticketsIn(T.tenantId);
+    for (const id of [randomUUID(), gonef, theirs]) {
+      const r = await create(writer, body({ fields: { [id]: "x" } }));
+      const j = await json(r);
+      gone(r.status, j, id);
+      expect(JSON.stringify(j)).not.toContain("相手だけの項目");
+    }
+    expect(await ticketsIn(T.tenantId)).toBe(before);
+  });
+
+  it("K437-API-009 値の型の形の誤り（数でない・暦に無い日付・複数選ぶが並びでない・チェックが真偽でない・文字が文字でない）と、項目の id でない鍵は 422（欄 fields…）。何も作られない", async () => {
+    const num = await putField(T.tenantId, { name: "K437 数 2", type: "number" });
+    const date = await putField(T.tenantId, { name: "K437 日付 2", type: "date" });
+    const multi = await putField(T.tenantId, { name: "K437 複数 3", type: "multi_select", options: OPT });
+    const chk = await putField(T.tenantId, { name: "K437 チェック 2", type: "check" });
+    const txt = await putField(T.tenantId, { name: "K437 文字 2", type: "short_text" });
+    const before = await ticketsIn(T.tenantId);
+    for (const fields of [{ [num]: "12000" }, { [date]: "2026-02-30" }, { [multi]: OPT[0]!.id }, { [chk]: "yes" }, { [txt]: 5 }, { "not-a-uuid": "x" }]) {
+      const r = await create(writer, body({ fields }));
+      expect(r.status, JSON.stringify(fields)).toBe(422);
+      expect(fieldsOf(await json(r)).some((x) => x.startsWith("fields"))).toBe(true);
+    }
+    expect(await ticketsIn(T.tenantId)).toBe(before);
+  });
+
+  it("K437-API-010 必須でない項目の空（null・空の文字・空の並び）は値の行を作らない・値のある項目だけ入る", async () => {
+    const a = await putField(T.tenantId, { name: "K437 任意の文字", type: "short_text" });
+    const b = await putField(T.tenantId, { name: "K437 任意の複数", type: "multi_select", options: OPT });
+    const c = await putField(T.tenantId, { name: "K437 任意の数", type: "number" });
+    const t = await createOk(writer, body({ fields: { [a]: "", [b]: [], [c]: 0 } }));
+    expect(await valuesOf(t["id"])).toEqual({ [c]: 0 });
+  });
+});
+
+describe("K-437 確認項目 specs[]", () => {
+  it("K437-API-011 specs を付けて作る：test_specs に文の数だけ行（前後の空白を落とした文・check_kind なし・チェック無し・出どころ manual・版 1・作った人・同じ会社）が渡した順に入る", async () => {
+    const t = await createOk(writer, body({ specs: ["  金額が一致する  ", "宛名が正しい", "　送付先を確かめる\t"] }));
+    const rows = await specsOf(t["id"]);
+    expect(rows.map((r) => r.title)).toEqual(["金額が一致する", "宛名が正しい", "送付先を確かめる"]);
+    for (const r of rows)
+      expect(r).toMatchObject({ check_kind: null, checked_at: null, checked_by_member_id: null, checked_by_ai: false, source: "manual", version: 1, created_by: writer.id, tenant_id: T.tenantId });
+  });
+
+  it("K437-API-012 specs が無い・空の並び：確認項目は 0 件。種別の既定のテスト仕様（kind_sections.default_test_specs）は写さない（作るときは specs[] だけ）", async () => {
+    await f.admin.query("update kind_sections set default_test_specs = $2::jsonb where kind_id = $1 and section_key = 'done'", [task.id, JSON.stringify([{ check_kind: "human", title: "既定の確認" }])]);
+    try {
+      const a = await createOk(writer);
+      const b = await createOk(writer, body({ specs: [] }));
+      expect(await specsOf(a["id"])).toHaveLength(0);
+      expect(await specsOf(b["id"])).toHaveLength(0);
+    } finally {
+      await f.admin.query("update kind_sections set default_test_specs = null where kind_id = $1", [task.id]);
+    }
+  });
+
+  it("K437-API-013 文の誤り（空白だけ・生の字で 201 字・文字でない・51 件）は 422（欄 specs…）。何も作られない。200 字ちょうど・同じ文が 2 つは入る", async () => {
+    const before = await ticketsIn(T.tenantId);
+    for (const specs of [["良い文", "　 "], ["あ".repeat(201)], [5], Array.from({ length: 51 }, (_, i) => `文 ${i}`)]) {
+      const r = await create(writer, body({ specs }));
+      expect(r.status, JSON.stringify(specs).slice(0, 40)).toBe(422);
+      expect(fieldsOf(await json(r)).some((x) => x.startsWith("specs"))).toBe(true);
+    }
+    expect(await ticketsIn(T.tenantId)).toBe(before);
+    const t = await createOk(writer, body({ specs: ["あ".repeat(200), "同じ文", "同じ文"] }));
+    expect((await specsOf(t["id"])).map((r) => r.title)).toEqual(["あ".repeat(200), "同じ文", "同じ文"]);
+    const many = await createOk(writer, body({ specs: Array.from({ length: 50 }, (_, i) => `文 ${i}`) }));
+    expect(await specsOf(many["id"])).toHaveLength(50);
+  });
+
+  it("K437-API-014 作るときはやり取りに更新の行を足さない（本文・項目・確認項目を付けて作っても kind change の行は 0）・知らせは担当者への 1 通のまま", async () => {
+    const fld = await putField(T.tenantId, { name: "K437 行の確かめ", type: "short_text" });
+    const t = await createOk(writer, body({ body: { doc: para("本文") }, fields: { [fld]: "値" }, specs: ["確認 1", "確認 2"] }));
+    expect(await changeLines(t["id"])).toBe(0);
+    expect(await count("select count(*) as n from notifications where tenant_id = $1 and payload->>'ticket_id' = $2 and event_kind_id = 'ticket.assigned'", [T.tenantId, String(t["id"])])).toBe(1);
+  });
+});
+
+describe("K-437 断り・守り・前からの決め", () => {
+  it("K437-API-015 選べない選び先（種別が消えた・担当者が抜けた・知らせる人が抜けた）は 404・E-PAGE-001（欄なし）。何も作られない（本文・項目・確認項目も残らない）", async () => {
+    const k = (await f.admin.query<{ id: string }>("insert into ticket_kinds (tenant_id, name) values ($1, '消す種別') returning id", [T.tenantId])).rows[0]!.id;
+    await f.admin.query("update ticket_kinds set deleted_at = now() where id = $1", [k]);
+    const left = await f.person(T.tenantId, T.rootScope, { name: "抜ける人", ticketAbility: "edit" });
+    await f.admin.query("update members set status = 'left' where id = $1", [left.id]).catch(() => undefined);
+    await f.admin.query("update members set deleted_at = now() where id = $1", [left.id]);
+    const before = await ticketsIn(T.tenantId);
+    const sections = await count("select count(*) as n from ticket_sections where tenant_id = $1", [T.tenantId]);
     const specs = await count("select count(*) as n from test_specs where tenant_id = $1", [T.tenantId]);
-    const secs = await count("select count(*) as n from ticket_sections where tenant_id = $1", [T.tenantId]);
-    const notes = await count("select count(*) as n from notifications where tenant_id = $1", [T.tenantId]);
+    const extra = { body: { doc: para("残らない") }, specs: ["残らない確認"] };
+    for (const [label, over] of [
+      ["種別", { kind_id: k }],
+      ["担当者", { assignee_member_id: left.id }],
+      ["知らせる人", { notify_member_ids: [left.id] }],
+    ] as const) {
+      const r = await create(writer, body({ ...over, ...extra }));
+      gone(r.status, await json(r), label);
+    }
+    expect(await ticketsIn(T.tenantId)).toBe(before);
+    expect(await count("select count(*) as n from ticket_sections where tenant_id = $1", [T.tenantId])).toBe(sections);
+    expect(await count("select count(*) as n from test_specs where tenant_id = $1", [T.tenantId])).toBe(specs);
+  });
+
+  it("K437-API-016 別の会社の種別・担当者・知らせる人・親を直に：4 つとも 404・E-PAGE-001（欄なし・相手の名前を返さない）。何も作られない", async () => {
+    const theirParent = (await f.admin.query<{ id: string }>("select id from tickets where tenant_id = $1 limit 1", [O.tenantId])).rows[0]?.id ?? randomUUID();
+    const before = await ticketsIn(T.tenantId);
+    for (const over of [{ kind_id: otherTask.id }, { assignee_member_id: outsider.id }, { notify_member_ids: [outsider.id] }, { parent_ticket_id: theirParent }]) {
+      const r = await create(writer, body(over));
+      const j = await json(r);
+      gone(r.status, j, JSON.stringify(over));
+      expect(JSON.stringify(j)).not.toContain("別の会社の人");
+    }
+    expect(await ticketsIn(T.tenantId)).toBe(before);
+  });
+
+  it("K437-API-017 親が 3 段目なら 409・E-VAL-015（欄なし）。2 段目までは 201", async () => {
+    const root = await createOk(writer, body({ title: "根" }));
+    const c1 = await createOk(writer, body({ title: "子", parent_ticket_id: root["id"] }));
+    const c2 = await createOk(writer, body({ title: "孫", parent_ticket_id: c1["id"] }));
+    const r = await create(writer, body({ title: "ひ孫", parent_ticket_id: c2["id"] }));
+    conflict(r.status, await json(r), "E-VAL-015");
+  });
+
+  it("K437-API-018 作るときの担当者は書ける人なら誰でも指定できる（D-150.7）：見るだけの権限の人を担当者にしても 201・その人の受け箱に ticket.assigned が 1 つ", async () => {
+    const t = await createOk(writer, body({ assignee_member_id: viewer.id }));
+    expect(t["assignee_member_id"]).toBe(viewer.id);
+    expect(await count("select count(*) as n from notifications where tenant_id = $1 and payload->>'ticket_id' = $2 and event_kind_id = 'ticket.assigned'", [T.tenantId, String(t["id"])])).toBe(1);
+  });
+
+  it("K437-API-019 見るだけの人・別の会社のグループ・ログインなしは 403・403・401。何も作られない", async () => {
+    const before = await ticketsIn(T.tenantId);
+    expect((await create(viewer)).status).toBe(403);
+    expect((await create(outsider)).status).toBe(403);
+    expect((await f.req("POST", "/tickets", { body: body() })).status).toBe(401);
+    expect(await ticketsIn(T.tenantId)).toBe(before);
+  });
+
+  it("K437-API-020 正本と契約：createTicket の入力に body・fields・specs があり sections が無い・題名の maxLength は口の TITLE_MAX と同じ・4xx に 404 E-PAGE-001・409 E-VAL-015・E-VAL-012・E-VAL-028 があり E-VAL-013・E-VAL-014 は無い。正本（errors.json）から E-VAL-013・E-VAL-014 が消えている", async () => {
+    const root = fileURLToPath(new URL("../../../../../", import.meta.url));
+    const ep = JSON.parse(readFileSync(`${root}08_api/endpoints.json`, "utf8")) as unknown;
+    const op = (JSON.stringify(ep).match(/"createTicket"[\s\S]{0,40000}/) ?? [""])[0];
+    for (const code of ["E-PAGE-001", "E-VAL-015", "E-VAL-012", "E-VAL-028"]) expect(op, code).toContain(code);
+    expect(op).not.toContain("E-VAL-013");
+    expect(op).not.toContain("E-VAL-014");
+    const yaml = readFileSync(`${root}08_api/openapi.yaml`, "utf8");
+    const m = /TicketCreateInput:[\s\S]*?(?=\n    [A-Z][A-Za-z]*:)/.exec(yaml)?.[0] ?? "";
+    for (const k of ["body:", "fields:", "specs:"]) expect(m, k).toContain(k);
+    expect(m).not.toContain("sections:");
+    expect(m).toContain(`maxLength: ${TITLE_MAX}`);
+    const errors = readFileSync(`${root}07_qa/test-specs/errors.json`, "utf8");
+    expect(errors).not.toContain('"E-VAL-013"');
+    expect(errors).not.toContain('"E-VAL-014"');
+  });
+
+  it("K437-API-021 失敗（手順 S1）：確認項目を書く所で DB が落ちる：500・チケット・本文・項目の値・確認項目・受け箱の行が前のまま（全部戻る）", async () => {
+    await f.admin.query(`create or replace function app.k437_fail1() returns trigger language plpgsql as $$ begin
+      if new.title = '途中で落ちる確認' then raise exception 'k437 試験の失敗 1'; end if; return new; end $$`);
+    await f.admin.query("create trigger k437_fail1 before insert on test_specs for each row execute function app.k437_fail1()");
+    const fld = await putField(T.tenantId, { name: "K437 戻る項目", type: "short_text" });
+    const before = { t: await ticketsIn(T.tenantId), s: await count("select count(*) as n from ticket_sections where tenant_id = $1", [T.tenantId]), v: await count("select count(*) as n from ticket_field_values where tenant_id = $1", [T.tenantId]), n: await count("select count(*) as n from notifications where tenant_id = $1", [T.tenantId]) };
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      expect((await create(writer)).status).toBe(500);
+      expect((await create(writer, body({ body: { doc: para("戻る") }, fields: { [fld]: "戻る" }, specs: ["途中で落ちる確認"] }))).status).toBe(500);
     } finally {
       spy.mockRestore();
-      await f.admin.query("drop trigger k437_fail on test_specs");
-      await f.admin.query("drop function app.k437_fail()");
-      await clearDefaults(task.id);
+      await f.admin.query("drop trigger k437_fail1 on test_specs");
+      await f.admin.query("drop function app.k437_fail1()");
     }
-    expect(await ticketsIn(T.tenantId)).toBe(before);
-    expect(await count("select count(*) as n from test_specs where tenant_id = $1", [T.tenantId])).toBe(specs);
-    expect(await count("select count(*) as n from ticket_sections where tenant_id = $1", [T.tenantId])).toBe(secs);
-    expect(await count("select count(*) as n from notifications where tenant_id = $1", [T.tenantId])).toBe(notes);
+    expect(await ticketsIn(T.tenantId)).toBe(before.t);
+    expect(await count("select count(*) as n from ticket_sections where tenant_id = $1", [T.tenantId])).toBe(before.s);
+    expect(await count("select count(*) as n from ticket_field_values where tenant_id = $1", [T.tenantId])).toBe(before.v);
+    expect(await count("select count(*) as n from notifications where tenant_id = $1", [T.tenantId])).toBe(before.n);
   });
 
-  it("K437-API-019 失敗（手順 S2）：担当者への知らせ（受け箱の行）を書く所で DB が落ちる：500・写したはずの test_specs も残らない", async () => {
-    await clearDefaults(task.id);
-    await setDefaults(task.id, "done", [SPEC_A]);
+  it("K437-API-022 失敗（手順 S2）：担当者への受け箱の行を書く所で DB が落ちる：500・書いたはずの本文・項目の値・確認項目も残らない", async () => {
     await f.admin.query(`create or replace function app.k437_fail2() returns trigger language plpgsql as $$ begin
       if new.event_kind_id = 'ticket.assigned' and new.payload->>'title' = '知らせで落ちる' then raise exception 'k437 試験の失敗 2'; end if; return new; end $$`);
-    await f.admin.query(
-      "create trigger k437_fail2 before insert on notifications for each row execute function app.k437_fail2()",
-    );
-    const before = await ticketsIn(T.tenantId);
-    const specs = await count("select count(*) as n from test_specs where tenant_id = $1", [T.tenantId]);
+    await f.admin.query("create trigger k437_fail2 before insert on notifications for each row execute function app.k437_fail2()");
+    const before = { t: await ticketsIn(T.tenantId), sp: await count("select count(*) as n from test_specs where tenant_id = $1", [T.tenantId]), s: await count("select count(*) as n from ticket_sections where tenant_id = $1", [T.tenantId]) };
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      expect((await create(writer, body({ title: "知らせで落ちる" }))).status).toBe(500);
+      expect((await create(writer, body({ title: "知らせで落ちる", body: { doc: para("戻る") }, specs: ["戻る確認"] }))).status).toBe(500);
     } finally {
       spy.mockRestore();
       await f.admin.query("drop trigger k437_fail2 on notifications");
       await f.admin.query("drop function app.k437_fail2()");
-      await clearDefaults(task.id);
     }
-    expect(await ticketsIn(T.tenantId)).toBe(before);
-    expect(await count("select count(*) as n from test_specs where tenant_id = $1", [T.tenantId])).toBe(specs);
+    expect(await ticketsIn(T.tenantId)).toBe(before.t);
+    expect(await count("select count(*) as n from test_specs where tenant_id = $1", [T.tenantId])).toBe(before.sp);
+    expect(await count("select count(*) as n from ticket_sections where tenant_id = $1", [T.tenantId])).toBe(before.s);
   });
 
-  it("K437-API-020 二度押し（同じ冪等キー）：同じチケットを返す。test_specs は 1 回分だけ（二重に入らない）", async () => {
-    await clearDefaults(task.id);
-    await setDefaults(task.id, "done", [SPEC_A, SPEC_H]);
-    try {
-      const key = { "idempotency-key": randomUUID() };
-      const r1 = await create(writer, body(), key);
-      const r2 = await create(writer, body(), key);
-      expect(r1.status).toBe(201);
-      expect(r2.status).toBe(201);
-      const id1 = ((await json(r1)).data as Record<string, unknown>)["id"];
-      expect(((await json(r2)).data as Record<string, unknown>)["id"]).toBe(id1);
-      expect(await specsOf(id1)).toHaveLength(2);
-    } finally {
-      await clearDefaults(task.id);
-    }
+  it("K437-API-023 二度押し（同じ冪等キー）：2 回とも 201・同じ id・本文の行は 1 つ・確認項目は 1 回分だけ", async () => {
+    const key = { "idempotency-key": randomUUID() };
+    const b = body({ body: { doc: para("二度押し") }, specs: ["確認 A", "確認 B"] });
+    const r1 = await create(writer, b, key);
+    const r2 = await create(writer, b, key);
+    expect([r1.status, r2.status]).toEqual([201, 201]);
+    const id = ((await json(r1)).data as Record<string, unknown>)["id"];
+    expect(((await json(r2)).data as Record<string, unknown>)["id"]).toBe(id);
+    expect(await bodyRow(id)).toHaveLength(1);
+    expect(await specsOf(id)).toHaveLength(2);
   });
 
-  it("K437-API-021 同時に 2 人が作る：それぞれのチケットに既定が 1 回ずつ入る。番号は重ならない", async () => {
-    await clearDefaults(task.id);
-    await setDefaults(task.id, "done", [SPEC_A]);
-    try {
-      const [a, b] = await Promise.all([
-        create(writer, body({ title: "同時 1" })),
-        create(mate, body({ title: "同時 2" })),
-      ]);
-      expect(a.status).toBe(201);
-      expect(b.status).toBe(201);
-      const ta = (await json(a)).data as Record<string, unknown>;
-      const tb = (await json(b)).data as Record<string, unknown>;
-      expect(ta["number"]).not.toBe(tb["number"]);
-      expect(await specsOf(ta["id"])).toHaveLength(1);
-      expect(await specsOf(tb["id"])).toHaveLength(1);
-    } finally {
-      await clearDefaults(task.id);
+  it("K437-API-024 同時に 2 人が作る：どちらも 201・番号が違う・それぞれに本文と確認項目が 1 回ずつ", async () => {
+    const [a, b] = await Promise.all([
+      create(writer, body({ title: "同時 1", body: { doc: para("1") }, specs: ["確認 1"] })),
+      create(mate, body({ title: "同時 2", body: { doc: para("2") }, specs: ["確認 2"] })),
+    ]);
+    expect([a.status, b.status]).toEqual([201, 201]);
+    const ta = (await json(a)).data as Record<string, unknown>;
+    const tb = (await json(b)).data as Record<string, unknown>;
+    expect(ta["number"]).not.toBe(tb["number"]);
+    for (const [t, n] of [[ta, "確認 1"], [tb, "確認 2"]] as const) {
+      expect((await specsOf(t["id"])).map((r) => r.title)).toEqual([n]);
+      expect(await bodyRow(t["id"])).toHaveLength(1);
     }
   });
 
-  it("K437-API-022 守り：ログにチケットの題名と既定の項目の題名が出ない", async () => {
-    await clearDefaults(task.id);
-    await setDefaults(task.id, "done", [{ check_kind: "human", title: "ログに出してはいけない項目の題名" }]);
+  it("K437-API-025 ログに題名・本文・項目の値・確認項目の文が出ない（成功も断りも）", async () => {
+    const fld = await putField(T.tenantId, { name: "K437 ログの項目", type: "short_text" });
     const logs: string[] = [];
     const spies = (["log", "info", "warn", "error"] as const).map((m) =>
       vi.spyOn(console, m).mockImplementation((...a: unknown[]) => void logs.push(a.map(String).join(" "))),
     );
     try {
-      await createOk(writer, body({ title: "ログに出してはいけない題名" }));
+      await createOk(writer, body({ title: "ログに出ない題名", body: { doc: para("ログに出ない本文") }, fields: { [fld]: "ログに出ない値" }, specs: ["ログに出ない確認"] }));
+      await create(writer, body({ title: "ログに出ない題名", due_on: jst(-3) }));
     } finally {
       for (const s of spies) s.mockRestore();
-      await clearDefaults(task.id);
     }
-    const all = logs.join("\n");
-    expect(all).not.toContain("ログに出してはいけない題名");
-    expect(all).not.toContain("ログに出してはいけない項目の題名");
+    expect(logs.join("\n")).not.toMatch(/ログに出ない/);
   });
 
-  it("K437-API-024 業務の型：候補が 1 つ・入力なし × 作る：その型が自動で入る（work_type_id と、そのときの今の版 work_type_version）。別の GET の詳細でも同じ", async () => {
-    const id = await skill({ name: "請求書を作る" });
-    const t = await createOk(writer);
-    expect(t["work_type_id"]).toBe(id);
-    expect(t["work_type_version"]).toBe(1);
-    expect(await typeOf(t["id"])).toEqual({ work_type_id: id, work_type_version: 1 });
-    const d = (await json(await f.req("GET", `/tickets/${t["id"]}`, { headers: writer.auth }))).data!;
-    expect((d["ticket"] as Record<string, unknown>)["work_type_id"]).toBe(id);
-  });
-
-  it("K437-API-025 業務の型：候補が 0 件・複数で、入力なし × 作る：どちらも 201・型は空のまま（選ばないまま作れる・D-150.11）", async () => {
-    const none = await createOk(writer);
-    expect(await typeOf(none["id"])).toEqual({ work_type_id: null, work_type_version: null });
-    await skill({ name: "型 A" });
-    await skill({ name: "型 B" });
-    const many = await createOk(writer);
-    expect(await typeOf(many["id"])).toEqual({ work_type_id: null, work_type_version: null });
-  });
-
-  it("K437-API-026 業務の型：入力の work_type_id（候補が複数のうちの 1 つ・候補が 1 つのときの同じ型）× 作る：その型とそのときの今の版", async () => {
-    const a = await skill({ name: "型 A" });
-    const b = await skill({ name: "型 B" });
-    const t = await createOk(writer, body({ work_type_id: b }));
-    expect(await typeOf(t["id"])).toEqual({ work_type_id: b, work_type_version: 1 });
-    await f.admin.query("update skills set deleted_at = now() where id = $1", [a]);
-    const u = await createOk(writer, body({ work_type_id: b }));
-    expect(await typeOf(u["id"])).toEqual({ work_type_id: b, work_type_version: 1 });
-  });
-
-  it("K437-API-027 業務の型：選べない型（無い id・別の種類の型・消した型・下書きの版だけの型・会社の型）× 作る：404・E-WT-001・欄なし・何も作られない・受け箱も増えない", async () => {
-    await skill({ name: "候補に出る型" });
-    const bad = [
-      randomUUID(),
-      await skill({ name: "目標の型", kind: "goal" }),
-      await skill({ name: "消した型", deleted: true }),
-      await skill({ name: "下書きだけの型", draftOnly: true }),
-      await skill({ name: "会社の型", scope: T.rootScope }),
-    ];
-    const before = await ticketsIn(T.tenantId);
-    const notes = await count("select count(*) as n from notifications where tenant_id = $1", [T.tenantId]);
-    for (const id of bad) {
-      const r = await create(writer, body({ work_type_id: id }));
-      gone(r.status, await json(r), "E-WT-001", id);
-    }
-    expect(await ticketsIn(T.tenantId)).toBe(before);
-    expect(await count("select count(*) as n from notifications where tenant_id = $1", [T.tenantId])).toBe(notes);
-  });
-
-  it("K437-API-028 業務の型：型の新しい版が出た後 × 作る：前に作ったチケットは選んだ版のまま・次に作るチケットは新しい版", async () => {
-    const id = await skill({ name: "請求書を作る" });
-    const before = await createOk(writer);
-    await nextVersion(id, 2);
-    const after = await createOk(writer);
-    expect(await typeOf(before["id"])).toEqual({ work_type_id: id, work_type_version: 1 });
-    expect(await typeOf(after["id"])).toEqual({ work_type_id: id, work_type_version: 2 });
-  });
-
-  it("K437-API-029 業務の型：work_type_id の形（uuid でない・空・null・数）× 作る：422・欄 work_type_id・何も作られない", async () => {
-    const before = await ticketsIn(T.tenantId);
-    for (const v of ["abc", "", null, 7]) {
-      const r = await create(writer, body({ work_type_id: v }));
-      expect(r.status, String(v)).toBe(422);
-      expect(JSON.stringify((await json(r))["details"]), String(v)).toContain("work_type_id");
-    }
-    expect(await ticketsIn(T.tenantId)).toBe(before);
-  });
-
-  it("K437-API-023 権限・口を直に：見るだけの人は 403・別の会社のグループは 403・ログインなしは 401。どれも test_specs は増えない。アプリの役は写しの内側の関数を直に呼べない", async () => {
-    await clearDefaults(task.id);
-    await setDefaults(task.id, "done", [SPEC_A]);
-    const specs = await count("select count(*) as n from test_specs where tenant_id = $1", [T.tenantId]);
-    try {
-      expect((await create(viewer)).status).toBe(403);
-      expect((await create(writer, body({ scope_id: O.rootScope }))).status).toBe(403);
-      expect((await f.req("POST", "/tickets", { body: body() })).status).toBe(401);
-    } finally {
-      await clearDefaults(task.id);
-    }
-    expect(await count("select count(*) as n from test_specs where tenant_id = $1", [T.tenantId])).toBe(specs);
-    // 写しの内側の関数は、作る関数の中からだけ呼ぶ（アプリの役には渡さない）
-    const priv = await f.admin.query<{ copy: boolean; create: boolean }>(
-      "select has_function_privilege('kaname_app', 'app.ticket_default_specs_copy(uuid,uuid)', 'execute') as copy, has_function_privilege('kaname_app', 'app.ticket_create(jsonb)', 'execute') as create",
-    );
-    expect(priv.rows[0]).toEqual({ copy: false, create: true });
+  it("K437-API-026 行の守り：アプリの役は本文・項目の値・確認項目の行を作る内側の関数を直に呼べない（作る関数 app.ticket_create だけが実行できる）", async () => {
+    const can = async (sig: string) =>
+      (await f.admin.query<{ ok: boolean }>("select has_function_privilege('kaname_app', $1, 'execute') as ok", [sig])).rows[0]!.ok;
+    expect(await can("app.ticket_create(jsonb)")).toBe(true);
+    const inner = (await f.admin.query<{ sig: string }>(
+      "select p.oid::regprocedure::text as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and p.proname in ('ticket_default_specs_copy')",
+    )).rows;
+    expect(inner).toHaveLength(0);
   });
 });

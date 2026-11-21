@@ -1,6 +1,6 @@
 // K-60「チケットを作る」の単体の試験（口・本物の DB）。名前の頭の行 ID（K60-API-…）は 11_tickets/K-60.md の表のマスに 1 対 1 で結ぶ。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
-//   必須：題名・種別・担当者・期限と、その種別の必須の区画（kind_sections.mode = required・タスクは目的・完了の条件・実施事項）
+//   必須：題名・種別・担当者・期限と、会社が必須にした項目（K-437 の作り直し：本文は 1 枚の文書 body.doc・空でも作れる・必須の区画は無い）
 //   期限は入れた時点（日本時間の今日）より前は不可・開始は過去も可（D-128.138）。知らせる人は最初から選べる（D-128.138）
 //   書きかけの下書きはサーバーに残す（listMyTicketDrafts・saveMyTicketDraft・D-128.138）
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -22,13 +22,14 @@ let issue: { id: string; sections: { key: string; mode: string }[] };
 
 const json = async (r: Response) => (await r.json()) as Record<string, unknown> & { data?: Record<string, unknown> };
 const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const para = (t: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: t }] }] });
 const body = (extra: Record<string, unknown> = {}) => ({
   scope_id: T.rootScope,
   kind_id: task.id,
   title: "請求書を送る",
   assignee_member_id: mate.id,
   due_on: jst(3),
-  sections: { purpose: "月末の請求を出す", done: "先方が受け取った", todo: "- 作る\n- 送る" },
+  body: { doc: para("月末の請求を出す") },
   ...extra,
 });
 const create = (who: Person, b: unknown = body(), headers: Record<string, string> = {}) =>
@@ -84,7 +85,7 @@ afterAll(async () => {
 });
 
 describe("K-60 チケットを作る：状態 × 入口 × 利用者の状態（口・本物の DB）", () => {
-  it("K60-API-001 無し（新しく作る）× ログイン中・書ける：番号（グループの頭＋連番）・未着手・区画の版 1 ができる", async () => {
+  it("K60-API-001 無し（新しく作る）× ログイン中・書ける：番号（グループの頭＋連番）・未着手・本文の行（鍵 body・版 1）ができる", async () => {
     const t = await createOk(writer);
     expect(String(t["number"])).toMatch(/^EG-\d+$/);
     const stage = await f.admin.query<{ key: string }>(
@@ -96,19 +97,14 @@ describe("K-60 チケットを作る：状態 × 入口 × 利用者の状態（
       "select section_key, version from ticket_sections where ticket_id = $1 order by position",
       [t["id"]],
     );
-    expect(secs.rows.map((r) => r.section_key)).toEqual(["purpose", "done", "todo"]);
+    expect(secs.rows.map((r) => r.section_key)).toEqual(["body"]);
     expect(secs.rows.every((r) => r.version === 1)).toBe(true);
     expect(
       await count("select count(*) as n from ticket_section_versions where ticket_id = $1 and version = 1", [t["id"]]),
-    ).toBe(3);
-    // 読むだけの詳細（getTicket）で、属性と区画が読める
+    ).toBe(1);
+    // 読むだけの詳細（getTicket）で、属性が読める（本文の答えは K-560 が見る）
     const d = (await json(await f.req("GET", `/tickets/${t["id"]}`, { headers: writer.auth }))).data!;
     expect(d["ticket"]).toMatchObject({ id: t["id"], number: t["number"], title: "請求書を送る" });
-    expect((d["sections"] as { key: string; label: string }[]).map((s) => s.label)).toEqual([
-      "目的",
-      "完了の条件",
-      "実施事項",
-    ]);
     expect(d["stage"]).toMatchObject({ key: "todo", name: "未着手" });
     expect(d["kind"]).toMatchObject({ name: "タスク" });
     expect(d["assignee"]).toMatchObject({ id: mate.id });
@@ -338,23 +334,12 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     expect(checkCreate({ ...base, title: "ABC" }, today).ok ? "ok" : "ng", "3 つ目が無ければ入口の題名").toBe("ok");
   });
 
-  it("K60-API-020 入力：必須の区画が空（タスクの目的・完了の条件・実施事項）：409（E-VAL-013・欄なし・PM の決め 2026-11-21 02:00）。何が空かは画面が種別の形から欄の下に出す", async () => {
+  it("K60-API-020 入力：必須の区画は無い（K-437 の作り直し）：本文を送らなくても・空の木でも、どの種別でも 201。区画の入力 sections を送ると 422", async () => {
+    await createOk(writer, body({ body: undefined }));
+    await createOk(writer, body({ kind_id: issue.id, body: { doc: { type: "doc", content: [] } } }));
     const r = await create(writer, body({ sections: { purpose: "目的だけ" } }));
-    expectConflict(r.status, await json(r), "E-VAL-013", "タスク");
-    // 種別ごとの必須（課題は 起きていること・影響・完了の条件）。マスタ 1 か所から引く
-    const r2 = await create(writer, body({ kind_id: issue.id, sections: { happening: "止まる" } }));
-    expectConflict(r2.status, await json(r2), "E-VAL-013", "課題");
-    // 会社が種別の必須を直せば、それに従う（D-125.53）
-    await f.admin.query("update kind_sections set mode = 'show' where kind_id = $1 and section_key = 'todo'", [
-      task.id,
-    ]);
-    try {
-      await createOk(writer, body({ sections: { purpose: "目的", done: "条件" } }));
-    } finally {
-      await f.admin.query("update kind_sections set mode = 'required' where kind_id = $1 and section_key = 'todo'", [
-        task.id,
-      ]);
-    }
+    expect(r.status).toBe(422);
+    expect(fields(await json(r))).toContain("sections");
   });
 
   it("K60-API-021 入力：期限が空・日付でない：422（D-125.51）", async () => {
@@ -523,7 +508,7 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
       writer,
       body({
         title: "<script>alert(1)</script>",
-        sections: { purpose: "<img src=x onerror=alert(1)>", done: "d", todo: "t" },
+        body: { doc: para("<img src=x onerror=alert(1)>") },
       }),
     );
     expect(t["title"]).toBe("<script>alert(1)</script>");
@@ -537,7 +522,7 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     try {
       await createOk(
         writer,
-        body({ title: "ログに出ない題名", sections: { purpose: "ログに出ない本文", done: "d", todo: "t" } }),
+        body({ title: "ログに出ない題名", body: { doc: para("ログに出ない本文") } }),
       );
       await create(writer, body({ title: "ログに出ない題名", due_on: jst(-3) }));
     } finally {
