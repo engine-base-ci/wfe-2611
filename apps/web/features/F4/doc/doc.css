@@ -183,6 +183,7 @@
   color: inherit;
 }
 .k-f4d-doc ul {
+  list-style: disc;
   margin: 0;
   padding-left: var(--k-s-lg);
 }
@@ -243,7 +244,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  aspect-ratio: 16 / 5;
+  aspect-ratio: 16 / 9;
+  max-width: calc(var(--k-s-2xl) * 4);
   border: 1px solid var(--k-line);
   border-radius: var(--k-r-md);
   background: var(--k-surface-variant);
@@ -532,4 +534,130 @@
   flex-direction: column;
   gap: var(--k-s-md);
   padding-top: var(--k-s-md);
+}
+
+/* ---- 作る面（Backlog と同じ並び・密度を低く） ---- */
+.k-f4d-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-md) var(--k-s-lg);
+  min-width: 0;
+}
+.k-f4d-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-s-md);
+}
+.k-f4d-head h1 {
+  margin: 0;
+  font-size: var(--k-text-page-title);
+  line-height: var(--k-lh-page-title);
+  font-weight: var(--k-fw-page-title);
+}
+.k-f4d-kind {
+  max-width: var(--k-c-create-aside-width);
+}
+.k-f4d-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-md);
+  background: var(--k-card);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-r-card);
+  min-width: 0;
+}
+.k-f4d-big {
+  min-height: calc(var(--k-s-2xl) * 4);
+}
+.k-f4d-big[data-long="true"] {
+  min-height: calc(var(--k-s-2xl) * 7);
+}
+.k-f4d-addlink {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-sm) var(--k-s-md);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-r-md);
+  background: var(--k-table-head);
+  color: var(--k-on-surface);
+  font: inherit;
+  font-size: var(--k-text-body);
+  text-align: left;
+  cursor: pointer;
+}
+.k-f4d-addlink:focus-visible {
+  outline: 2px solid var(--k-primary);
+  outline-offset: 2px;
+}
+.k-f4d-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--k-c-create-aside-width) * 1.6)), 1fr));
+  column-gap: var(--k-s-lg);
+  min-width: 0;
+}
+.k-f4d-pair {
+  display: grid;
+  grid-template-columns: var(--k-s-2xl) minmax(0, 1fr);
+  gap: var(--k-s-sm);
+  align-items: start;
+  padding: var(--k-s-sm) 0;
+  border-bottom: 1px solid var(--k-line-soft);
+  min-width: 0;
+}
+.k-f4d-pair[data-full="true"] {
+  grid-column: 1 / -1;
+}
+.k-f4d-name {
+  padding-top: var(--k-s-sm);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-f4d-cell {
+  min-width: 0;
+}
+.k-f4d-cell .k-field > .k-label,
+.k-f4d-cell .k-field > .k-label-row,
+.k-f4d-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.k-f4d-cell .k-select-trigger,
+.k-f4d-cell .k-input {
+  max-width: var(--k-c-create-aside-width);
+}
+.k-f4d-cell textarea.k-input {
+  max-width: none;
+}
+.k-f4d-inline {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-s-sm);
+  flex-wrap: wrap;
+}
+.k-f4d-custom {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.k-f4d-custom-h {
+  margin: var(--k-s-sm) 0 0;
+  padding-bottom: var(--k-s-xs);
+  border-bottom: 1px solid var(--k-line);
+  font-size: var(--k-text-body-md);
+  font-weight: 700;
+}
+.k-f4d-list .k-f4d-pair {
+  grid-template-columns: var(--k-s-2xl) minmax(0, 1fr);
+}
+.k-f4d-body-wrap {
+  border-top: 0;
 }

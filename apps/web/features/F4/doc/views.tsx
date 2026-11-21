@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { Button, Select, TextArea, TextField } from "@/components/k";
 import { ParentEntry } from "@/features/F4/parent/views";
+import { NotifyPicker } from "@/features/F4/create-ticket/notify-picker";
 import "./doc.css";
 
 const noop = (): void => undefined;
@@ -114,24 +115,42 @@ export function BillTable() {
   );
 }
 
-/** 種別のひな形（見出しと薄い字の説明） */
+/** 種別のひな形（見出しと薄い字の説明。目的・完了の条件も本文の中の見出し） */
 export function Template() {
+  const g: readonly [string, string][] = [
+    ["目的", "このチケットで何を実現したいかを書きます"],
+    ["完了の条件", "どうなれば終わりかを書きます。ここから確認項目を作って機械が確かめます"],
+    ["実施事項", "やることを 1 行ずつ書き、済んだらチェックを付けます"],
+    ["前提と制約", "守ってほしい条件や、決まっている範囲があれば書きます"],
+    ["参考", "元のメールや資料のリンクを貼ります"],
+  ];
   return (
     <>
-      <h2 className="k-f4d-ghost-h">実施事項</h2>
-      <p className="k-f4d-ghost">やることを 1 行ずつ書き、済んだらチェックを付けます</p>
-      <h2 className="k-f4d-ghost-h">前提と制約</h2>
-      <p className="k-f4d-ghost">守ってほしい条件や、決まっている範囲があれば書きます</p>
-      <h2 className="k-f4d-ghost-h">参考</h2>
-      <p className="k-f4d-ghost">元のメールや資料のリンクを貼ります</p>
+      {g.map(([h, t]) => (
+        <section key={h}>
+          <h2 className="k-f4d-ghost-h">{h}</h2>
+          <p className="k-f4d-ghost">{t}</p>
+        </section>
+      ))}
     </>
   );
 }
 
-/** 自由に書いた本文（見出し・太字・色・表・チェック・画像） */
-export function FreeDoc({ writing = false }: { writing?: boolean }) {
+/** 自由に書いた本文。long で長く書いたとき（補足の節・表・画像を足す） */
+export function FreeDoc({ writing = false, long = false, noDone = false }: { writing?: boolean; long?: boolean; noDone?: boolean }) {
   return (
     <>
+      <h2>目的</h2>
+      <p>セイコー商事に 11 月分の請求を間違いなく届ける。</p>
+      {noDone ? null : (
+        <>
+          <h2>完了の条件</h2>
+          <ul>
+            <li>請求書が送られ、宛先が登録した連絡先と合っている</li>
+            <li>支払期日が 12/15 になっている</li>
+          </ul>
+        </>
+      )}
       <h2>実施事項</h2>
       <Checks
         items={[
@@ -147,301 +166,245 @@ export function FreeDoc({ writing = false }: { writing?: boolean }) {
         {writing ? <span className="k-f4d-caret" aria-hidden="true" /> : null}
       </p>
       <BillTable />
-      <h3>参考</h3>
+      <h2>参考</h2>
       <blockquote className="k-f4d-quote">先月と同じ書式でお願いします（セイコー商事・経理）</blockquote>
       <Img caption="先月の請求書の見本.png" />
+      {long ? (
+        <>
+          <h2>補足：過去の経緯</h2>
+          <p>
+            10 月分は追加対応が<span data-c="teal">3 件</span>あり、明細を分けて載せた。<b>今月も同じ形</b>にする。
+          </p>
+          <ul>
+            <li>先方の経理担当は山田さん（変わっていないか送る前に確かめる）</li>
+            <li>請求書の宛名は「セイコー商事 株式会社 御中」</li>
+            <li>送付はメールに PDF を添付する（郵送は不要）</li>
+          </ul>
+          <h2>補足：確かめたい点</h2>
+          <Checks
+            items={[
+              { text: "追加対応の単価が見積と合っている", done: false },
+              { text: "消費税の計算が合っている", done: false },
+            ]}
+          />
+          <Img caption="10 月分の送付メール.png" />
+        </>
+      ) : null}
     </>
   );
 }
 
-// ---------------------------------------------------------------- 項目
-export function PurposeDone({ purposeError, doneError }: { purposeError?: string; doneError?: string }) {
+// ---------------------------------------------------------------- 項目の表（2 列・左に薄い字の名前、右に入力）
+/** 1 つの組（名前と入力）。入力は k の部品で、その部品の名前（label）は見えない形にして、左の名前に読み上げをつなぐ */
+export function Pair({
+  name,
+  required = false,
+  children,
+  full = false,
+}: {
+  name: string;
+  required?: boolean;
+  children: ReactNode;
+  full?: boolean;
+}) {
   return (
-    <>
-      <TextArea
-        label="目的"
-        name="purpose"
-        required
-        rows={2}
-        description="このチケットで何を実現したいか。中の文章は自由です"
-        error={purposeError}
-        placeholder="例：セイコー商事に 11 月分の請求を間違いなく届ける"
-        value=""
-        readOnly
-      />
-      <TextArea
-        label="完了の条件"
-        name="done_when"
-        required
-        rows={3}
-        description="どうなれば終わりか。ここから確認項目を作って機械が確かめます"
-        error={doneError}
-        placeholder="例：請求書が送られ、宛先が登録した連絡先と合っている"
-        value=""
-        readOnly
-      />
-    </>
-  );
-}
-export function PurposeDoneFilled() {
-  return (
-    <>
-      <TextArea
-        label="目的"
-        name="purpose"
-        required
-        rows={2}
-        value="セイコー商事に 11 月分の請求を間違いなく届ける"
-        readOnly
-      />
-      <TextArea
-        label="完了の条件"
-        name="done_when"
-        required
-        rows={3}
-        value={"請求書が送られ、宛先が登録した連絡先と合っている\n支払期日が 12/15 になっている"}
-        readOnly
-      />
-    </>
-  );
-}
-
-/** 最初から見える項目（担当者・期限・優先度） */
-export function MainItems({ dueError }: { dueError?: string }) {
-  return (
-    <div className="k-f4d-items">
-      <Select label="担当者" name="assignee" required value="m1" options={PEOPLE} />
-      <TextField label="期限" name="due_on" type="date" value="2026-12-01" readOnly error={dueError} />
-      <Select
-        label="優先度"
-        name="priority"
-        value="mid"
-        options={[
-          { value: "mid", label: "中" },
-          { value: "high", label: "高" },
-        ]}
-      />
+    <div className="k-f4d-pair" data-full={full}>
+      <span className="k-f4d-name" aria-hidden="true">
+        {name}
+        {required ? <span className="k-f4d-req-mark"> ＊</span> : null}
+      </span>
+      <div className="k-f4d-cell">{children}</div>
     </div>
   );
 }
 
+export function ItemsTable() {
+  return (
+    <div className="k-f4d-grid" role="group" aria-label="項目">
+      <Pair name="状態">
+        <Select label="状態" name="stage" value="todo" options={[{ value: "todo", label: "未着手" }, { value: "doing", label: "作業中" }]} />
+      </Pair>
+      <Pair name="担当者">
+        <div className="k-f4d-inline">
+          <Select label="担当者" name="assignee" value="m1" options={PEOPLE} />
+          <Button variant="outlined" size="sm">
+            私が担当
+          </Button>
+        </div>
+      </Pair>
+      <Pair name="優先度">
+        <Select label="優先度" name="priority" value="mid" options={[{ value: "mid", label: "中" }, { value: "high", label: "高" }]} />
+      </Pair>
+      <Pair name="節目">
+        <Select label="節目" name="milestone" placeholder="選ぶ" options={[{ value: "m", label: "11 月の締め" }]} />
+      </Pair>
+      <Pair name="開始日">
+        <TextField label="開始日" name="start_on" type="date" value="2026-11-21" readOnly />
+      </Pair>
+      <Pair name="期限">
+        <TextField label="期限" name="due_on" type="date" value="2026-12-01" readOnly />
+      </Pair>
+      <Pair name="予定時間">
+        <TextField label="予定時間" name="est" value="2" description="このチケットにかかる見込みの時間です。例：1、0.25、36" readOnly />
+      </Pair>
+      <Pair name="実績時間">
+        <TextField label="実績時間" name="act" value="" description="かかった作業時間です" readOnly />
+      </Pair>
+      <Pair name="親">
+        <ParentEntry parent={null} onOpen={noop} />
+      </Pair>
+      <Pair name="取引先">
+        <Select label="取引先" name="client" value="c1" options={[{ value: "c1", label: "セイコー商事" }]} />
+      </Pair>
+      <Pair name="AI に任せるか" full>
+        <Select
+          label="AI に任せるか"
+          name="ai"
+          disabled
+          placeholder="任せない"
+          description="まだ使えません（PC がつながると選べます）"
+          options={[]}
+        />
+      </Pair>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- 会社が足した項目（1 列・説明の一文つき）
 export interface CustomErrors {
   due?: string;
   pj?: string;
 }
-/** 会社が足した必須の項目（最初から見える） */
-export function RequiredCustom({ errors = {} }: { errors?: CustomErrors }) {
+export function CustomItems({ all = false, errors = {} }: { all?: boolean; errors?: CustomErrors }) {
   return (
-    <div className="k-f4d-items">
-      <TextField
-        label="支払期日"
-        name="c_due"
-        type="date"
-        required
-        description="請求書に書く支払の期日"
-        error={errors.due}
-        value=""
-        readOnly
-      />
-      <Select
-        label="PJコード"
-        name="c_pj"
-        required
-        placeholder="選ぶ"
-        description="案件ごとのコード"
-        error={errors.pj}
-        options={[
-          { value: "a", label: "SK-2026-11 セイコー商事 保守" },
-          { value: "b", label: "SK-2026-12 セイコー商事 追加開発" },
-        ]}
-      />
-    </div>
-  );
-}
-
-/** 「ほかの項目」（畳む・開く）。開くと標準の項目と会社が足した必須でない項目 */
-export function MoreItems({
-  open,
-  customAll = false,
-  children,
-}: {
-  open: boolean;
-  customAll?: boolean;
-  children?: ReactNode;
-}) {
-  return (
-    <details className="k-f4d-more" open={open}>
-      <summary className="k-f4d-more-sum">ほかの項目（開始日・予定時間・親・節目・取引先・知らせる人 ほか）</summary>
-      <div className="k-f4d-more-body">
-        <div className="k-f4d-items">
-          <TextField label="開始日" name="start_on" type="date" value="2026-11-21" readOnly />
-          <TextField label="予定時間" name="est" description="かかる見込みの時間" value="2" readOnly />
-          <div className="k-field">
-            <span className="k-label">親</span>
-            <ParentEntry parent={null} onOpen={noop} />
-          </div>
-          <Select label="節目" name="milestone" placeholder="選ぶ" options={[{ value: "m", label: "11 月の締め" }]} />
-          <Select label="取引先" name="client" value="c1" options={[{ value: "c1", label: "セイコー商事" }]} />
+    <section className="k-f4d-custom" aria-labelledby="k-f4d-custom-h">
+      <h2 id="k-f4d-custom-h" className="k-f4d-custom-h">
+        会社が足した項目
+      </h2>
+      <div className="k-f4d-list">
+        <Pair name="支払期日" required>
+          <TextField label="支払期日" name="c_due" type="date" required description="請求書に書く支払の期日（日付）" error={errors.due} value="" readOnly />
+        </Pair>
+        <Pair name="PJコード" required>
           <Select
-            label="AI に任せるか"
-            name="ai"
-            disabled
-            placeholder="任せない"
-            description="まだ使えません（PC がつながると選べます）"
-            options={[]}
+            label="PJコード"
+            name="c_pj"
+            required
+            placeholder="選ぶ"
+            description="案件ごとのコード（一覧から 1 つ選ぶ）"
+            error={errors.pj}
+            options={[
+              { value: "a", label: "SK-2026-11 セイコー商事 保守" },
+              { value: "b", label: "SK-2026-12 セイコー商事 追加開発" },
+            ]}
           />
-        </div>
-        <fieldset className="k-f4d-multi">
-          <legend>作ったことを知らせる人</legend>
-          {PEOPLE.slice(1).map((p) => (
-            <label key={p.value}>
-              <input type="checkbox" /> {p.label}
-            </label>
-          ))}
-        </fieldset>
-        {customAll ? <CustomAll /> : <CustomFew />}
-        {children}
+        </Pair>
+        <Pair name="請求額">
+          <TextField label="請求額" name="c_amt" inputMode="numeric" description="税込の金額（円・数）" value="" readOnly />
+        </Pair>
+        {all ? (
+          <>
+            <Pair name="先方の担当者名">
+              <TextField label="先方の担当者名" name="t1" description="短い文字" value="" readOnly />
+            </Pair>
+            <Pair name="分類">
+              <Select
+                label="分類"
+                name="t4"
+                placeholder="選ぶ"
+                description="一覧から 1 つ選ぶ（今の分類の軸はここにまとめる）"
+                options={[{ value: "a", label: "請求" }]}
+              />
+            </Pair>
+            <Pair name="送る書類">
+              <fieldset className="k-f4d-multi">
+                <legend className="k-f4d-sr">送る書類</legend>
+                <label>
+                  <input type="checkbox" defaultChecked /> 請求書
+                </label>
+                <label>
+                  <input type="checkbox" defaultChecked /> 明細
+                </label>
+                <label>
+                  <input type="checkbox" /> 納品書
+                </label>
+                <p className="k-f4d-hint">一覧から複数選ぶ</p>
+              </fieldset>
+            </Pair>
+            <Pair name="原本の郵送">
+              <label className="k-f4d-check">
+                <input type="checkbox" /> 原本を郵送する
+                <span className="k-f4d-hint">チェック</span>
+              </label>
+            </Pair>
+            <Pair name="社内メモ">
+              <TextArea label="社内メモ" name="t7" rows={2} description="長い文章" value="" readOnly />
+            </Pair>
+          </>
+        ) : null}
       </div>
-    </details>
+    </section>
   );
 }
 
-function CustomFew() {
-  return (
-    <>
-      <hr className="k-f4d-line" />
-      <p className="k-f4d-sub">会社が足した項目</p>
-      <div className="k-f4d-items">
-        <TextField label="請求額" name="c_amt" description="税込の金額（円）" inputMode="numeric" value="" readOnly />
-        <Select
-          label="分類"
-          name="c_cat"
-          placeholder="選ぶ"
-          description="請求・問い合わせ・手続きなど"
-          options={[{ value: "a", label: "請求" }]}
-        />
-      </div>
-    </>
-  );
-}
-
-/** 会社が足せる項目の 7 つの型の見本 */
-export function CustomAll() {
-  return (
-    <>
-      <hr className="k-f4d-line" />
-      <p className="k-f4d-sub">
-        会社が足した項目<small>項目ごとに、必須・説明の一文・出す種別を会社が決めます</small>
-      </p>
-      <div className="k-f4d-items">
-        <TextField label="先方の担当者名" name="t1" description="短い文字" value="" readOnly />
-        <TextField label="請求額" name="t2" description="数（上の支払期日＝日付・PJコード＝一覧から選ぶ は必須なので最初から見える）" inputMode="numeric" value="" readOnly />
-        <Select
-          label="分類"
-          name="t4"
-          placeholder="選ぶ"
-          description="一覧から 1 つ選ぶ（今の分類の軸はここにまとめる）"
-          options={[{ value: "a", label: "請求" }]}
-        />
-        <fieldset className="k-f4d-multi">
-          <legend>送る書類</legend>
-          <label>
-            <input type="checkbox" defaultChecked /> 請求書
-          </label>
-          <label>
-            <input type="checkbox" defaultChecked /> 明細
-          </label>
-          <label>
-            <input type="checkbox" /> 納品書
-          </label>
-          <p className="k-f4d-hint">一覧から複数選ぶ</p>
-        </fieldset>
-        <label className="k-f4d-check">
-          <input type="checkbox" /> 原本を郵送する
-          <span className="k-f4d-hint">チェック</span>
-        </label>
-      </div>
-      <TextArea label="社内メモ" name="t7" rows={2} description="長い文章" value="" readOnly />
-    </>
-  );
-}
-
-// ---------------------------------------------------------------- 作る面
+// ---------------------------------------------------------------- 作る面（Backlog の「課題の追加」と同じ並び）
 export interface CreateProps {
   titleValue?: string;
-  open?: boolean;
-  customAll?: boolean;
-  /** 本文：ひな形のまま／自由に書いた */
-  body: "template" | "free";
-  errors?: { purpose?: string; done?: string; due?: string; pj?: string };
-  filled?: boolean;
+  body: "template" | "free" | "long";
+  allCustom?: boolean;
+  errors?: { title?: string; due?: string; pj?: string };
 }
 
-export function CreateForm({ titleValue = "", open = false, customAll = false, body, errors = {}, filled = false }: CreateProps) {
+export function CreateForm({ titleValue = "", body, allCustom = false, errors = {} }: CreateProps) {
   return (
-    <form className="k-f4d-top" noValidate>
-      <section className="k-create-card" aria-label="題名と種別">
-        <div className="k-create-pick">
-          <Select label="種別" name="kind" required value="task" options={[{ value: "task", label: "タスク" }]} />
-          <Select
-            label="グループ"
-            name="scope"
-            required
-            value="eg"
-            options={[{ value: "eg", label: "営業（EG）" }]}
-          />
-        </div>
-        <TextField label="題名" name="title" required value={titleValue} readOnly placeholder="例：11 月分の請求書を送る" />
-      </section>
-      <section className="k-create-card" aria-label="項目">
-        <p className="k-f4d-sub">項目</p>
-        <MainItems {...(errors.due ? { dueError: errors.due } : {})} />
-        <RequiredCustom errors={{ ...(errors.due ? {} : {}), ...(errors.pj ? { pj: errors.pj } : {}) }} />
-        {filled ? <PurposeDoneFilled /> : <PurposeDone {...(errors.purpose ? { purposeError: errors.purpose } : {})} {...(errors.done ? { doneError: errors.done } : {})} />}
-        <MoreItems open={open} customAll={customAll} />
-      </section>
-      <section className="k-create-card k-create-card-doc" aria-label="本文">
-        <div className="k-f4d-card-body">
-          <p className="k-f4d-sub">
-            本文<small>自由に書けます。種別「タスク」のひな形が最初に入っています</small>
-          </p>
-          <DocEditor note="Markdown を貼ると変換します">
-            {body === "template" ? <Template /> : <FreeDoc />}
-          </DocEditor>
-        </div>
-      </section>
-      <div className="k-create-foot">
-        <p>作るとチケットになり、担当者に知らせが届きます</p>
-        <div className="k-create-foot-acts">
-          <Button variant="outlined">下書きのまま閉じる</Button>
-          <Button>作る</Button>
-        </div>
+    <form className="k-f4d-page" noValidate>
+      <header className="k-f4d-head">
+        <h1 id="create-ticket-title">チケットを作る</h1>
+        <Button>作る</Button>
+      </header>
+      <div className="k-f4d-parent">
+        <ParentEntry parent={null} onOpen={noop} />
       </div>
+      <div className="k-f4d-kind">
+        <Select label="種別" name="kind" required value="task" options={[{ value: "task", label: "タスク" }]} />
+      </div>
+      <TextField label="題名" name="title" required value={titleValue} readOnly placeholder="題名" error={errors.title} />
+      <section className="k-f4d-box" aria-label="本文">
+        <DocEditor note="Markdown を貼ると変換します">
+          <div className="k-f4d-big" data-long={body === "long"}>
+            {body === "template" ? <Template /> : <FreeDoc long={body === "long"} />}
+          </div>
+        </DocEditor>
+        <button type="button" className="k-f4d-addlink">
+          ＋ つながりを足す<span className="k-f4d-hint">関連・派生元のチケットを足します</span>
+        </button>
+        <ItemsTable />
+        <CustomItems all={allCustom} errors={{ ...(errors.due ? { due: errors.due } : {}), ...(errors.pj ? { pj: errors.pj } : {}) }} />
+      </section>
+      <div className="k-create-drop" role="group" aria-label="ファイルを置く" aria-disabled="true">
+        ファイルをここに置くか、貼り付ける
+        <Button variant="outlined" size="sm" disabled title="ファイルを選ぶ（まだ使えません）">
+          ファイルを選ぶ
+        </Button>
+      </div>
+      <NotifyPicker
+        people={[
+          { id: "m2", display_name: "鈴木 一郎" },
+          { id: "m3", display_name: "佐藤 花子" },
+        ]}
+        chosen={[]}
+        onChange={() => undefined}
+      />
     </form>
   );
 }
 
 // ---------------------------------------------------------------- 詳細
-export function FieldView({ label, text }: { label: string; text: string }) {
-  return (
-    <section className="k-f4d-fieldview" aria-label={label}>
-      <h2>{label}</h2>
-      <p>{text}</p>
-    </section>
-  );
-}
 export function BodyView({ children, writing = false }: { children: ReactNode; writing?: boolean }) {
   return (
     <section className="k-f4d-body-wrap" aria-label="本文">
-      <h2>
-        本文
-        {writing ? <span className="k-f4d-drafting">書きかけ（版 2 → 3）</span> : null}
-      </h2>
-      {writing ? (
-        <DocEditor writing>{children}</DocEditor>
-      ) : (
-        <div className="k-f4d-doc">{children}</div>
-      )}
+      {writing ? <span className="k-f4d-drafting">書きかけ（版 2 → 3）</span> : null}
+      {writing ? <DocEditor writing>{children}</DocEditor> : <div className="k-f4d-doc">{children}</div>}
     </section>
   );
 }

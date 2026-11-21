@@ -107,6 +107,10 @@ export function DetailPage({
                   <>
                     <InertButton>複製</InertButton>
                     <InertButton>版と差分</InertButton>
+                    <InertButton>
+                      <Bot size={13} aria-hidden="true" />
+                      AI に任せる
+                    </InertButton>
                     <Button>完了にする</Button>
                   </>
                 )}
@@ -161,32 +165,38 @@ export function CompleteDialog() {
 }
 
 const VERS = [
-  { n: 3, by: "高本", at: "11/21 10:42", s: "完了の条件に、支払期日を足した" },
+  { n: 3, by: "高本", at: "11/21 10:42", s: "本文に、完了の条件を足した" },
   { n: 2, by: "鈴木", at: "11/21 10:05", s: "本文に表と画像を足した" },
   { n: 1, by: "高本", at: "11/21 09:40", s: "作成" },
 ];
-const DIFFS: Record<string, readonly { kind: "same" | "add" | "del"; text: string }[]> = {
-  目的: [{ kind: "same", text: "セイコー商事に 11 月分の請求を間違いなく届ける" }],
-  完了の条件: [
-    { kind: "same", text: "請求書が送られ、宛先が登録した連絡先と合っている" },
-    { kind: "add", text: "支払期日が 12/15 になっている" },
-  ],
+type DiffLine = { kind: "same" | "add" | "del"; text: string };
+const DIFFS: Record<string, readonly DiffLine[]> = {
   本文: [
-    { kind: "same", text: "実施事項" },
+    { kind: "same", text: "目的：セイコー商事に 11 月分の請求を間違いなく届ける" },
+    { kind: "add", text: "完了の条件：請求書が送られ、宛先が登録した連絡先と合っている" },
+    { kind: "add", text: "完了の条件：支払期日が 12/15 になっている" },
     { kind: "del", text: "☐ 請求書を作る" },
     { kind: "add", text: "☐ 請求書を作って佐藤さんに確かめてもらう" },
     { kind: "add", text: "表：保守費用（11 月分）1 × 80,000 円 ／ 追加対応 2 × 15,000 円" },
     { kind: "add", text: "画像：先月の請求書の見本.png" },
   ],
+  項目の変更: [
+    { kind: "del", text: "期限：11/27（金）" },
+    { kind: "add", text: "期限：12/01（火）" },
+    { kind: "del", text: "担当者：鈴木 一郎" },
+    { kind: "add", text: "担当者：高本 聖斗" },
+    { kind: "add", text: "支払期日：12/15（火）" },
+    { kind: "same", text: "優先度：中" },
+  ],
 };
 
-export function VersionsView({ field }: { field: "目的" | "完了の条件" | "本文" }) {
+export function VersionsView({ field }: { field: "本文" | "項目の変更" }) {
   return (
     <div className="k-f4d-ver">
       <aside className="k-f4d-ver-side" aria-label="版の一覧">
         <p className="k-f4d-sub">比べる物</p>
         <ul className="k-f4d-pick">
-          {(["目的", "完了の条件", "本文"] as const).map((f) => (
+          {(["本文", "項目の変更"] as const).map((f) => (
             <li key={f}>
               <button type="button" aria-pressed={f === field}>
                 {f}
@@ -225,5 +235,30 @@ export function VersionsView({ field }: { field: "目的" | "完了の条件" | 
         <p className="k-f4d-hint">戻すと、いまの版は消えずに新しい版（版 4）ができ、確認の結果が古くなります</p>
       </div>
     </div>
+  );
+}
+
+/** AI に任せる前の点検：本文に完了の条件が書いていないと任せられない */
+export function PrecheckDialog() {
+  return (
+    <Dialog
+      open
+      onOpenChange={() => undefined}
+      title="AI に任せる前の点検"
+      target="EG-119 セイコー商事の 11 月分の請求書を送る"
+      actions={
+        <>
+          <Button variant="outlined">やめる</Button>
+          <Button>本文に戻って書く</Button>
+          <Button variant="outlined" disabled title="完了の条件が書いてありません">
+            任せる
+          </Button>
+        </>
+      }
+    >
+      <Callout tone="danger" title="完了の条件が書いてありません">
+        本文に「完了の条件」の見出しと、その中身が無いと、AI に任せられません（何をもって終わりかが分からないため）。本文に書いてから、もう一度任せてください。
+      </Callout>
+    </Dialog>
   );
 }
