@@ -1,4 +1,4 @@
-// 段 8「知らせの口」（K-461 読む・K-462 既読・K-463 承認待ちの知らせ・K-464 止まった知らせ・K-465 外枠 getShell）の試験の共通の土台。
+// 段 8「お知らせの口」（K-461 読む・K-462 既読・K-463 承認待ちのお知らせ・K-464 止まったお知らせ・K-465 外枠 getShell）の試験の共通の土台。
 //   行（it）は葉ごとのファイル notifications-list.test.ts（K-461）・notifications-read.test.ts（K-462）・notify-approval.test.ts（K-463）・
 //   notify-stopped.test.ts（K-464）・shell.test.ts（K-465）にある。土台は各ファイルの頭で setupNotify() を 1 回呼ぶ。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
@@ -11,10 +11,10 @@
 // 試験が決める振る舞いの差し込み口（口の登録は葉ごとの hooks のファイル・K-326）:
 //   apps/api/src/hooks/notifications-list.ts（K-461）・notifications-read.ts（K-462）・shell.ts（K-465）
 //     export const register = defineHooks({ name, make: (d: HookDeps) => …, fuzz: "same" })
-//   土台は在るファイルを全部読み、make に { appPool, repo, config } を渡す（知らせの口は預かり先・メール・PC の関門を使わない）。
+//   土台は在るファイルを全部読み、make に { appPool, repo, config } を渡す（お知らせの口は預かり先・メール・PC の関門を使わない）。
 //   あわせてチケットの一覧の口 listTickets（K-92・本物）を差す（外枠の件数と一覧の件数を見比べる K-465 の試験が使う）
 //
-// 知らせの行は、書き手（段 1〜9 の DB の関数・K-463・K-464 の引き金）を通さずに管理の接続で直に置く（notice）。
+// お知らせの行は、書き手（段 1〜9 の DB の関数・K-463・K-464 の引き金）を通さずに管理の接続で直に置く（notice）。
 //   書き手の確かめは書き手の葉の試験（K-463・K-464 と、前の段の葉）が持つ。ここは「読む側」の入力を作るだけ。
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -110,7 +110,7 @@ export function addNotifyLeafHooks(fx: Pick<Fixture, "pool" | "hooks" | "req">, 
 }
 
 let seq = 0;
-/** 同じ会社（T）の新しい人（試験どうしで知らせの行を混ぜない）。ability は tickets の権限（既定 edit・null は何も無い） */
+/** 同じ会社（T）の新しい人（試験どうしでお知らせの行を混ぜない）。ability は tickets の権限（既定 edit・null は何も無い） */
 export const member = (
   name: string,
   o: { ability?: "edit" | "view" | null; co?: { tenantId: string; rootScope: string } } = {},
@@ -127,13 +127,13 @@ export interface NoticeOpt {
   kind?: string;
   /** payload（既定は空の {}・チケットの種類は ticket_id・number・title を渡す） */
   payload?: Record<string, unknown>;
-  /** 知らせを起こした人（created_by） */
+  /** お知らせを起こした人（created_by） */
   actor?: string | null;
   /** channel_id（既定 inapp） */
   channel?: string;
   /** 読んだ印：何日前に読んだか（null＝未読・既定） */
   readAgoDays?: number | null;
-  /** 知らせができた時刻（既定は ageMin 分前） */
+  /** お知らせができた時刻（既定は ageMin 分前） */
   createdAt?: Date;
   ageMin?: number;
   /** 消した行（deleted_at） */
@@ -143,7 +143,7 @@ export interface NoticeOpt {
   failedAt?: Date | null;
 }
 
-/** 知らせの行を管理の接続で直に置く（行の守りの外）。返すのは行の id */
+/** お知らせの行を管理の接続で直に置く（行の守りの外）。返すのは行の id */
 export async function notice(to: { id: string; tenantId: string }, o: NoticeOpt = {}): Promise<string> {
   const created = o.createdAt ?? new Date(Date.now() - (o.ageMin ?? 1) * 60_000);
   const readAt =
@@ -169,11 +169,11 @@ export async function notice(to: { id: string; tenantId: string }, o: NoticeOpt 
   return r.rows[0]!.id;
 }
 
-/** 知らせの行を管理の接続でそのまま読む */
+/** お知らせの行を管理の接続でそのまま読む */
 export const rowOf = async (id: string): Promise<Record<string, unknown> | undefined> =>
   (await f.admin.query("select * from notifications where id = $1", [id])).rows[0];
 
-/** チケットの種類の知らせの payload（題名と番号と id・チケットの種類は行き先がチケットなので要る） */
+/** チケットの種類のお知らせの payload（題名と番号と id・チケットの種類は行き先がチケットなので要る） */
 export const ticketPayload = (
   t: { id: string; number: string },
   title: string,

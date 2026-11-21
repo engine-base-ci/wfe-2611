@@ -1,6 +1,6 @@
-// 段 8 の外枠の葉（K-466 外枠の数・K-467 ベルの知らせ・K-471 探す欄）の画面の試験が読む、口の差し替えの道具（K-466 が切る段で作り carry で運ぶ・2026-11-20）。
+// 段 8 の外枠の葉（K-466 外枠の数・K-467 ベルのお知らせ・K-471 探す欄）の画面の試験が読む、口の差し替えの道具（K-466 が切る段で作り carry で運ぶ・2026-11-20）。
 //   土台は前からの tests/k/list-mock.ts（mockList：一覧・承認待ち・me・はじめにやること）か tests/features/F5/approve-complete.harness.ts（mockApi：詳細・承認待ち）。
-//   ここはその上に、外枠の口（getShell）・知らせの口・探すの口を足す。後から足した page.route が先に当たる（外枠の道でなければ route.fallback() で土台へ回す）。
+//   ここはその上に、外枠の口（getShell）・お知らせの口・探すの口を足す。後から足した page.route が先に当たる（外枠の道でなければ route.fallback() で土台へ回す）。
 //   口の形は口の葉の md・試験に合わせた。形が変わったらここだけを直す：
 //     GET   /api/v1/shell                → { data: Shell }（K-465・shell-answer.ts の shellData）
 //     GET   /api/v1/notifications        → { data: Item[], meta: { next_cursor, actors: [{ id, name }] } }（K-461。問い合わせ unread=true・actor_member_id・limit・cursor。
@@ -10,8 +10,8 @@
 //     GET   /api/v1/search               → { data: SearchHit[] }（K-468〜K-470。SearchHit は kind・id・title・snippet・url の 5 つ。問い合わせ q・kinds・limit。
 //                                           q が空なら data は空。kinds の名前は ticket・decision・conversation・knowledge）
 //     失敗は { error, code } の体（文は正本の E-PAGE-007 など）。口に飛んだ要求は calls に "METHOD /path?query" で残す
-//   知らせの params の欄（reply_due・reason ほか）は K-461 の kinds.ts の `PARAM_KEYS`（全体の 11 個の集まり。K-461 の md の「params に通す欄」の表）に合わせた。`due_on` は
-//   入れない（期限の変更の知らせは日付を持たない・P13）。差があればここと画面の文の表（features/F7/notice/notice-text.ts）の 2 か所を直す。
+//   お知らせの params の欄（reply_due・reason ほか）は K-461 の kinds.ts の `PARAM_KEYS`（全体の 11 個の集まり。K-461 の md の「params に通す欄」の表）に合わせた。`due_on` は
+//   入れない（期限の変更のお知らせは日付を持たない・P13）。差があればここと画面の文の表（features/F7/notice/notice-text.ts）の 2 か所を直す。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import type { Page, Request, Route } from "@playwright/test";
 import { shellData, type ShellOpts } from "./shell-answer";
@@ -32,7 +32,7 @@ export const TICKET_A = "0193c5a0-0000-7000-8000-000000000128"; // EG-128
 export const TICKET_B = "0193c5a0-0000-7000-8000-000000000119"; // EG-119
 export const TICKET_C = "0193c5a0-0000-7000-8000-000000000127"; // EG-127
 
-/** 知らせの種類 → 札（K-461 の kinds.ts の表） */
+/** お知らせの種類 → 札（K-461 の kinds.ts の表） */
 const TAG: Record<string, string> = {
   "handover.requested": "handover",
   "approval.requested": "approval",
@@ -60,7 +60,7 @@ export interface NoticeSeed {
 const nid = (n: number) => `0193c5a0-0000-7000-8000-00000000${String(n).padStart(4, "0")}`;
 export const NOTICE_IDS = Array.from({ length: 60 }, (_, i) => nid(i + 1));
 
-/** 知らせの 1 件（口の答えの形・鍵 12 個） */
+/** お知らせの 1 件（口の答えの形・鍵 12 個） */
 export function noticeItem(s: NoticeSeed, readAt: string | null = s.read ? s.at : null) {
   const tag = TAG[s.kind] ?? "write";
   const ticketId = TICKET_KIND(s.kind) ? (s.ticket?.id ?? null) : null;
@@ -104,7 +104,7 @@ export interface NoticeMock {
   gate: Promise<void>;
 }
 
-/** 知らせの口を差し替える（一覧は新しい順・unread・actor_member_id・limit（既定 20）・cursor（件数の目印）を見て返す） */
+/** お知らせの口を差し替える（一覧は新しい順・unread・actor_member_id・limit（既定 20）・cursor（件数の目印）を見て返す） */
 export async function mockNotices(page: Page, rows: NoticeSeed[], o: Partial<NoticeMock> = {}): Promise<NoticeMock> {
   const m: NoticeMock = {
     rows,

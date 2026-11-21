@@ -1,8 +1,8 @@
-// K-598 流れをまたぐテスト（段 8・X2・E1）：権限を外す → 鈴の知らせ（K-461・K-467）・探す（K-468〜K-470・K-471）・保存した条件（K-475・K-479）に出ない。
+// K-598 流れをまたぐテスト（段 8・X2・E1）：権限を外す → 鈴のお知らせ（K-461・K-467）・探す（K-468〜K-470・K-471）・保存した条件（K-475・K-479）に出ない。
 //   F10（人と権限の画面）が後から作る流れなので、F7 が受け持つ「見えないものは出ない」を確かめる。F10 の画面はまだ無いので、権限の付け外しは DB に直に行う（段 3 と同じ作法）。
 //   中の 1 本 1 本（行の守り・見える範囲の文・口の形）は単体（K-461・K-468〜K-470・K-475 の試験）が持つ。ここは、同じ会社の 2 人目を別のブラウザで持ち、
 //   付けた直後は出る → 外した直後は出ない → 付け直すと出る を、鈴・探す・保存した条件の 3 つで揃って見る。
-//   1 人目はグループ（根の下に置かない）を作って権限を付け、チケット・決定・知らせの行・グループに見せた保存した条件を用意する。口は網の手前で差し替えない（届く頭 x-forwarded-for だけを足す）。
+//   1 人目はグループ（根の下に置かない）を作って権限を付け、チケット・決定・お知らせの行・グループに見せた保存した条件を用意する。口は網の手前で差し替えない（届く頭 x-forwarded-for だけを足す）。
 //   道具は K-460 が運ぶ _lib/f7-flow.ts を読むだけ。固定の待ちは置かない。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
@@ -56,12 +56,12 @@ const revoke = (member: string, group: string) =>
   admin("delete from permissions where grantee_member_id = $1 and scope_id = $2", [member, group]);
 
 /** 登録した人（1 人目）と 2 人目と、根の下に無いグループ。1 人目は編集、2 人目は見るだけの権限を付ける。
- *  グループにチケット 1 枚・決定 1 つ・2 人目宛ての知らせ 1 つ・グループに見せた保存した条件 1 つを用意する */
+ *  グループにチケット 1 枚・決定 1 つ・2 人目宛てのお知らせ 1 つ・グループに見せた保存した条件 1 つを用意する */
 async function world(page: Page, browser: Parameters<typeof mateOf>[0], tag: string): Promise<World> {
   const me = await newcomer(page, box, tag);
   const mate = await mateOf(browser, me, "権限を外される人");
   mates.push(mate);
-  // 2 人の始めの受け箱は空（鈴の数を「ちょうど 1」と置く前提。招待で入る人・最初のログインが新しい端末の知らせを書くと、ここで原因が分かる）
+  // 2 人の始めの受け箱は空（鈴の数を「ちょうど 1」と置く前提。招待で入る人・最初のログインが新しい端末のお知らせを書くと、ここで原因が分かる）
   expect(await notesOf(me.memberId), "1 人目の始めの受け箱は空").toHaveLength(0);
   expect(await notesOf(mate.memberId), "2 人目の始めの受け箱は空").toHaveLength(0);
   const [t] = await admin<{ t: string }>("select tenant_id as t from members where id = $1", [me.memberId]);
@@ -101,7 +101,7 @@ const reopen = async (m: Mate): Promise<void> => {
   await expect(m.page.getByRole("heading", { level: 1 })).toBeVisible();
 };
 
-test("K598-X2-01 付けた人には出る：見る権限を付けた 2 人目の鈴に知らせが出て、探すで見つかり、保存した条件が左のメニューと口の一覧に出る", async ({
+test("K598-X2-01 付けた人には出る：見る権限を付けた 2 人目の鈴にお知らせが出て、探すで見つかり、保存した条件が左のメニューと口の一覧に出る", async ({
   page,
   browser,
 }) => {
@@ -118,7 +118,7 @@ test("K598-X2-01 付けた人には出る：見る権限を付けた 2 人目の
   await expect(menuLink(w.mate.page, w.viewName), "左のメニューのグループの下に出る").toHaveCount(1);
 });
 
-test("K598-X2-02 外した直後は出ない：権限を外すと、2 人目の鈴の数と一覧・探す・保存した条件・チケットの詳細から消える（知らせの行そのものは DB に残る）", async ({
+test("K598-X2-02 外した直後は出ない：権限を外すと、2 人目の鈴の数と一覧・探す・保存した条件・チケットの詳細から消える（お知らせの行そのものは DB に残る）", async ({
   page,
   browser,
 }) => {
@@ -129,7 +129,7 @@ test("K598-X2-02 外した直後は出ない：権限を外すと、2 人目の�
   await reopen(w.mate);
   expect(await bellCount(w.mate.page), "鈴の数が 0 になる").toBe(0);
   await openBell(w.mate.page);
-  await expect(noticeBox(w.mate.page), "箱に行が出ない").toContainText("知らせはまだありません");
+  await expect(noticeBox(w.mate.page), "箱に行が出ない").toContainText("お知らせはまだありません");
   await expect(w.mate.page.getByText(w.title), "題名がどこにも出ない").toHaveCount(0);
   await w.mate.page.keyboard.press("Escape");
   const found = await searchFor(w.mate.page, `${w.key} 経理`);
@@ -142,10 +142,10 @@ test("K598-X2-02 外した直後は出ない：権限を外すと、2 人目の�
     "select count(*)::int as n from notifications where member_id = $1 and deleted_at is null",
     [w.mate.memberId],
   );
-  expect(rows[0]!.n, "知らせの行は消さない（付け直すと戻る）").toBeGreaterThanOrEqual(1);
+  expect(rows[0]!.n, "お知らせの行は消さない（付け直すと戻る）").toBeGreaterThanOrEqual(1);
 });
 
-test("K598-X2-03 付け直すと戻る：権限を付け直すと、同じ知らせ・チケット・保存した条件がまた出る（外している間に消されたものは無い）", async ({
+test("K598-X2-03 付け直すと戻る：権限を付け直すと、同じお知らせ・チケット・保存した条件がまた出る（外している間に消されたものは無い）", async ({
   page,
   browser,
 }) => {
@@ -179,7 +179,7 @@ test("K598-X2-04 開いたまま外された：鈴の箱を開いて行を見て
   await expect(w.mate.page.getByText(MSG.notFound), "押した先は見つかりません").toBeVisible();
   await w.mate.page.goto("/tickets");
   await bell(w.mate.page).click();
-  await expect(noticeBox(w.mate.page)).toContainText("知らせはまだありません");
+  await expect(noticeBox(w.mate.page)).toContainText("お知らせはまだありません");
 });
 
 test("K598-X2-05 本人は影響を受けない：2 人目の権限を外しても、1 人目の鈴・探す・保存した条件は同じに出る（外した相手の変化が混ざらない）", async ({

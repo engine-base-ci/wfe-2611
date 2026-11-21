@@ -1,4 +1,4 @@
-// K-484「画面：詳細の「期限」の ▾ から期限を変える（理由が必須・延ばすと承認する人に知らせ・期限をなくす・失敗の出し方）と、期限切れの炎」の画面の試験
+// K-484「画面：詳細の「期限」の ▾ から期限を変える（理由が必須・延ばすと承認する人にお知らせ・期限をなくす・失敗の出し方）と、期限切れの炎」の画面の試験
 //   （実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f7 の f7-tidy-due・f7-tidy-due-error（本番と同じ部品 features/F7/due/views.tsx の DuePopover・LateMark）。
 //   口は網の手前で差し替える（前からの土台 mockApi の上に tests/k/due-mock.ts の mockDue）。口の形と番号は K-483 の md に合わせる（体は due_on・due_reason・expected_due_on）。
@@ -111,7 +111,7 @@ test("K484-UI-001 ▾ を押すと小窓が開く：期限を過ぎた詳細は�
   await expect(reasonBox(page)).toHaveValue("");
   await expect(reasonBox(page)).toHaveAttribute("aria-required", "true");
   await expect(timeBox(page)).toHaveValue("18:00");
-  await expect(noteOf(page)).toHaveText("期限を延ばすと、承認する人（高本）に知らせが出る");
+  await expect(noteOf(page)).toHaveText("期限を延ばすと、承認する人（高本）にお知らせが出る");
   await expect(clearBtn(page)).toBeVisible();
   await expect(send(page, TODAY)).toBeVisible();
   await expect(popup(page).getByText(/先方の締め/)).toHaveCount(0);
@@ -225,7 +225,7 @@ test("K484-UI-007 過去日：10/30 を選ぶとその場で格子の下に E-VA
   await expect.poll(() => errsOf(page)).not.toContain(T.past());
 });
 
-test("K484-UI-008 期限を延ばす（正常）：11/05 と理由を書いて押すと口に 1 回（due_on と due_reason）。小窓が閉じ、知らせ「期限を 11/05 に変えました」・期限の行が「11/05（木）」・炎と「過ぎ」が消える（getTicket の読み直しで）", async ({
+test("K484-UI-008 期限を延ばす（正常）：11/05 と理由を書いて押すと口に 1 回（due_on と due_reason）。小窓が閉じ、お知らせ「期限を 11/05 に変えました」・期限の行が「11/05（木）」・炎と「過ぎ」が消える（getTicket の読み直しで）", async ({
   page,
 }) => {
   const d = await setup(page);
@@ -247,7 +247,7 @@ test("K484-UI-009 承認待ちで延ばす：承認する人の名前は approva
 }) => {
   const d = await setup(page, { stage: "awaiting_approval", approver: "高本" });
   await openPop(page);
-  await expect(noteOf(page)).toHaveText("期限を延ばすと、承認する人（高本）に知らせが出る");
+  await expect(noteOf(page)).toHaveText("期限を延ばすと、承認する人（高本）にお知らせが出る");
   await dayBtn(page, "11月5日").click();
   await fillReason(page, REASON);
   await send(page, "2026-11-05").click();
@@ -255,7 +255,7 @@ test("K484-UI-009 承認待ちで延ばす：承認する人の名前は approva
   await expect(popup(page)).toHaveCount(0);
   await again(page, { stage: "doing", approver: null, assignee: "鈴木" });
   await openPop(page);
-  await expect(noteOf(page)).toHaveText("期限を延ばすと、承認する人（鈴木）に知らせが出る");
+  await expect(noteOf(page)).toHaveText("期限を延ばすと、承認する人（鈴木）にお知らせが出る");
   await again(page, { stage: "doing", approver: null, assignee: null });
   await openPop(page);
   await expect(noteOf(page)).toHaveCount(0);
@@ -270,7 +270,7 @@ test("K484-UI-010 期限をなくす・理由が空：口に 0 回・理由の�
   await expect(popup(page)).toBeVisible();
 });
 
-test("K484-UI-011 期限をなくす（正常）：理由を書いて押すと口に due_on null と due_reason を 1 回。小窓が閉じ、知らせ「期限をなくしました」・期限の行の値が空・炎が消える。開き直しても同じ（再取得）", async ({
+test("K484-UI-011 期限をなくす（正常）：理由を書いて押すと口に due_on null と due_reason を 1 回。小窓が閉じ、お知らせ「期限をなくしました」・期限の行の値が空・炎が消える。開き直しても同じ（再取得）", async ({
   page,
 }) => {
   const d = await setup(page);

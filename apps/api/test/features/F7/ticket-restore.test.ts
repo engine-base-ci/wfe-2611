@@ -292,7 +292,7 @@ describe("K-489 戻す：揺れ・失敗・守り", () => {
     expect([await isDeleted(p), await isDeleted(c)]).toEqual([true, true]);
   });
 
-  it("K489-API-019 手順「知らせ」は出さない：戻しても受け箱の行は 1 つも増えない", async () => {
+  it("K489-API-019 手順「お知らせ」は出さない：戻しても受け箱の行は 1 つも増えない", async () => {
     const t = await w.make(w.creator);
     await gone(t, w.creator);
     const before = await notices();

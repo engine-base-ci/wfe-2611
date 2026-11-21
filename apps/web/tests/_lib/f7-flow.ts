@@ -1,8 +1,8 @@
 // 段 8（F7 毎日見る・探す・片付ける）の中間・またぐ試験の道具（K-460 が持ち込む・K-591〜K-595・K-597・K-598 が読む）：
-//   同じ会社の 2 人目を自分のブラウザで入れる・知らせの行を DB に直に置く・鈴を開く・チケットの番号と区画を引く・子チケットを口で作る・
+//   同じ会社の 2 人目を自分のブラウザで入れる・お知らせの行を DB に直に置く・鈴を開く・チケットの番号と区画を引く・子チケットを口で作る・
 //   期限と完了を DB で動かす・口の答えを待つ。人の 1 人目は newcomer.ts（画面とメール）、2 人目は prep.ts の teammate にブラウザを持たせる。
 //   口は網の手前で差し替えない（page.route で答えを作らない。1 人目だけ届く頭 x-forwarded-for を足す・K-64 と同じ）。
-//   探したが無かった：目録（03_architecture/catalog.json）と apps/web/tests/_lib に、知らせの行を置く・鈴を開く・2 人目をブラウザで動かす道具は無い。
+//   探したが無かった：目録（03_architecture/catalog.json）と apps/web/tests/_lib に、お知らせの行を置く・鈴を開く・2 人目をブラウザで動かす道具は無い。
 //   似たもの：段 9 の f8-flow.ts の mateOf（c/段9・本線にまだ無いので読まず、同じ形を持つ）・prep.ts の teammate（ブラウザを返さない）・api.ts の loginAs。
 //   prep.ts・api.ts・newcomer.ts は変えない（読む試験が多い・K-64 の申し送り）。
 //   画面の字は K-467・K-471・K-478・K-479・K-481〜K-484・K-590 の仕様の表から（実装から書かない）。
@@ -54,7 +54,7 @@ export const scopeOf = async (memberId: string): Promise<string> =>
 const tenantOf = async (memberId: string): Promise<string> =>
   (await admin<{ t: string }>("select tenant_id as t from members where id = $1", [memberId]))[0]!.t;
 
-/** 知らせの行を 1 つ直に置く（受け箱・channel inapp）。チケットに結ぶ種類は ticket を渡す（番号と題名は DB から引く）。置いた行の id を返す */
+/** お知らせの行を 1 つ直に置く（受け箱・channel inapp）。チケットに結ぶ種類は ticket を渡す（番号と題名は DB から引く）。置いた行の id を返す */
 export async function noteRow(
   to: string,
   kind: string,
@@ -78,9 +78,9 @@ export async function noteRow(
   );
   return r[0]!.id;
 }
-/** PC をつないだ直後にその人の受け箱へ入る「PC をつなぎました」の知らせ（bridge.connected・未読・設定の札）を消す（deleted_at を立てる）。
+/** PC をつないだ直後にその人の受け箱へ入る「PC をつなぎました」のお知らせ（bridge.connected・未読・設定の札）を消す（deleted_at を立てる）。
  *  本線の app.bridge_code_claim（0089）が PC を引き取るたびに必ず書き、K-461 の種類の表では鈴にも数にも出る。始めの受け箱を空にして、鈴の数・行の数を
- *  試験が起こした知らせだけで数えるための準備。読んだ印だけでは足りない（読んだ行も箱に 30 日残る）。消した行の数を返す */
+ *  試験が起こしたお知らせだけで数えるための準備。読んだ印だけでは足りない（読んだ行も箱に 30 日残る）。消した行の数を返す */
 export async function dropPcNotice(memberId: string): Promise<number> {
   const rows = await admin(
     `update notifications set deleted_at = now()
@@ -171,23 +171,23 @@ export const openTicket = async (page: Page, ticketId: string, title: string): P
   expect((await page.goto(`/tickets/${ticketId}`))?.status(), "チケットの詳細が開く").toBe(200);
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 };
-/** 外枠の鈴（名前は「知らせ」か「知らせ（N 件）」・99 件を超えると「99 件以上」）。数は名前から読む（見える字は 99+ に丸まる） */
-export const bell = (page: Page): Locator => page.getByRole("button", { name: /^知らせ/ }).first();
+/** 外枠の鈴（名前は「お知らせ」か「お知らせ（N 件）」・99 件を超えると「99 件以上」）。数は名前から読む（見える字は 99+ に丸まる） */
+export const bell = (page: Page): Locator => page.getByRole("button", { name: /^お知らせ/ }).first();
 /** 鈴の未読の数（名前に件数が無ければ 0・99 件以上は 99） */
 export async function bellCount(page: Page): Promise<number> {
   const name = (await bell(page).getAttribute("aria-label")) ?? "";
   const m = /（(\d+) 件）/.exec(name);
   return m ? Number(m[1]) : /99 件以上/.test(name) ? 99 : 0;
 }
-/** 知らせの箱（広い幅は右上に重なる箱・題「知らせ」） */
-export const noticeBox = (page: Page): Locator => page.getByRole("region", { name: "知らせ", exact: true });
-/** 鈴を押して知らせの箱を開く */
+/** お知らせの箱（広い幅は右上に重なる箱・題「お知らせ」） */
+export const noticeBox = (page: Page): Locator => page.getByRole("region", { name: "お知らせ", exact: true });
+/** 鈴を押してお知らせの箱を開く */
 export async function openBell(page: Page): Promise<Locator> {
   await bell(page).click();
   await expect(noticeBox(page)).toBeVisible();
   return noticeBox(page);
 }
-/** 知らせの箱の行（文の一部で選ぶ） */
+/** お知らせの箱の行（文の一部で選ぶ） */
 export const noticeRow = (page: Page, text: string | RegExp): Locator =>
   noticeBox(page).getByRole("link").or(noticeBox(page).getByRole("button")).filter({ hasText: text });
 /** 左のメニューの「承認待ち」の数（無ければ 0） */

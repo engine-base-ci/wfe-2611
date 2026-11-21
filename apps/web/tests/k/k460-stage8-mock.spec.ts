@@ -1,9 +1,9 @@
-// K-460「段 8 の部品とモック（/dev/mock/f7 の 42 の状態）・正本に足す値・カレンダーの部品の決め・知らせに押せるボタン（useNotify の action）」の試験
+// K-460「段 8 の部品とモック（/dev/mock/f7 の 43 の状態）・正本に足す値・カレンダーの部品の決め・お知らせに押せるボタン（useNotify の action）」の試験
 //   （実 Chrome と、ファイル・検査の道具を読む試験・実装より先に積む）。
 //   的：開発用の置き場 /dev/mock/f7（索引）と /dev/mock/f7/<状態>。モックは本番と同じ部品（features/F7/<区画>/views.tsx・components/k・前からの features/F4・F5）を
 //   決めた値で並べたもの。後ろの画面の葉（K-466・K-467・K-471・K-478〜K-482・K-484・K-486・K-590）が、このモックを正の絵にして本物の値と動きをつなぐ。
-//   見ること：42 の状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・状態の持ち主は画面の葉・部品は見た目だけ・
-//   下絵が借りていた値を正本の名前にした（値は見た目が変わらない）・カレンダーの部品の決め・知らせの「元に戻す」ボタン。
+//   見ること：43 の状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・状態の持ち主は画面の葉・部品は見た目だけ・
+//   下絵が借りていた値を正本の名前にした（値は見た目が変わらない）・カレンダーの部品の決め・お知らせの「元に戻す」ボタン。
 //   差し込み口は外枠と詳細が K-599・一覧が K-600 が持つので、ここでは見ない。決定ログの §151 は K-601 が持つ（試験は scripts/ci/k601_decision_log_test.py）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { execFileSync } from "node:child_process";
@@ -27,7 +27,7 @@ const DOC = join(ROOT, "07_functional/段8-F7");
 const LEAVES: Record<string, readonly string[]> = {
   "K-466": ["f7-shell-badges"],
   "K-467": ["f7-bell-open", "f7-bell-past", "f7-bell-filter", "f7-bell-empty", "f7-bell-failed", "f7-bell-mobile"],
-  "K-471": ["f7-search-start", "f7-search-results", "f7-search-empty", "f7-search-wait", "f7-search-mobile"],
+  "K-471": ["f7-search-start", "f7-search-results", "f7-search-empty", "f7-search-wait", "f7-search-failed", "f7-search-mobile"],
   "K-478": [
     "f7-mine",
     "f7-mine-mobile",
@@ -89,12 +89,12 @@ const runPy = (args: string[]) =>
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K460-MK-001 モックの状態は 42 個で、画面の葉 11 本（K-466 1・K-467 6・K-471 5・K-478 8・K-479 3・K-480 1・K-481 3・K-482 4・K-484 2・K-486 4・K-590 5）が持つ状態の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
+test("K460-MK-001 モックの状態は 43 個で、画面の葉 11 本（K-466 1・K-467 6・K-471 6・K-478 8・K-479 3・K-480 1・K-481 3・K-482 4・K-484 2・K-486 4・K-590 5）が持つ状態の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
   const ids = mockEntries().map((e) => e.id);
-  expect(ids.length).toBe(42);
+  expect(ids.length).toBe(43);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
   expect([...ids].sort()).toEqual([...ALL].sort());
-  expect(ALL.length).toBe(42);
+  expect(ALL.length).toBe(43);
 });
 
 test("K460-MK-002 各状態の持ち主は画面の葉（口の葉・試験の葉を指さない）・leaf の欄と ticket の欄が同じ字・screen は shell か tickets", () => {
@@ -326,7 +326,7 @@ test("K460-DS-004 正本の値の検査（design_gate の D1〜D8）に FAIL が
   for (const r of gate.component_exempt ?? []) expect(r.reason.trim().length, r.part).toBeGreaterThan(0);
 });
 
-// ---- カレンダー・知らせのボタン（決定ログの §151 は K-601 の試験が見る） ----
+// ---- カレンダー・お知らせのボタン（決定ログの §151 は K-601 の試験が見る） ----
 
 test("K460-CAL-001 カレンダーの部品：外の部品（FullCalendar・schedule-x・react-big-calendar）は入れない。決めを 07_functional/段8-F7/カレンダーの部品.md に書き（理由 3 つ以上・K-481 に残す決め）、selected-stack.json の calendar・timeline が「未定」のままでない（timeline は svar-gantt）", () => {
   const pkg = readFileSync(join(WEB, "package.json"), "utf8");
@@ -349,7 +349,7 @@ test("K460-CAL-001 カレンダーの部品：外の部品（FullCalendar・sche
   expect(pkg).toContain("@svar-ui/react-gantt");
 });
 
-test("K460-NT-001 知らせに押せるボタン：components/k/notice.tsx は notify（action・duration を受け、知らせの鍵を返す）と dismissNotify(鍵) を書き出し、useNotify は notify を返す。UndoToast は sonner を直に読まず notify・dismissNotify だけを使う。k.css に .k-toast-action があり正本のトークンだけを読む", () => {
+test("K460-NT-001 お知らせに押せるボタン：components/k/notice.tsx は notify（action・duration を受け、お知らせの鍵を返す）と dismissNotify(鍵) を書き出し、useNotify は notify を返す。UndoToast は sonner を直に読まず notify・dismissNotify だけを使う。k.css に .k-toast-action があり正本のトークンだけを読む", () => {
   const notice = readFileSync(join(WEB, "components/k/notice.tsx"), "utf8");
   expect(notice).toMatch(/action\?:\s*\{\s*label:\s*string;\s*onClick:/);
   expect(notice).toMatch(/duration\?:\s*number/);
@@ -373,19 +373,19 @@ test("K460-NT-001 知らせに押せるボタン：components/k/notice.tsx は n
 
 // ---- モックの置き場（実 Chrome） ----
 
-test("K460-UI-001 索引 /dev/mock/f7 に 42 のリンク（/dev/mock/f7/<状態>）。「この状態はありません」が無い", async ({
+test("K460-UI-001 索引 /dev/mock/f7 に 43 のリンク（/dev/mock/f7/<状態>）。「この状態はありません」が無い", async ({
   page,
 }) => {
   await guard(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await page.goto("/dev/mock/f7"))?.status()).toBe(200);
   const links = page.locator('a[href^="/dev/mock/f7/"]');
-  await expect(links).toHaveCount(42);
+  await expect(links).toHaveCount(43);
   const hrefs = await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")));
   expect([...hrefs].sort()).toEqual(ALL.map((id) => `/dev/mock/f7/${id}`).sort());
 });
 
-/** 42 の状態を前半 21・後半 21 に分けて開く（1 つの試験に 42 を詰めると、台が混んだときに上限の 240 秒に足りなくなる） */
+/** 43 の状態を前半 21・後半 22 に分けて開く（1 つの試験に 43 を詰めると、台が混んだときに上限の 240 秒に足りなくなる） */
 const FIRST = ALL.slice(0, 21);
 const SECOND = ALL.slice(21);
 
@@ -408,7 +408,7 @@ test("K460-UI-002 幅 375（前半 21 の状態）：200 で開き、「この�
   test.setTimeout(240_000);
   await statesAt(page, FIRST, 375);
 });
-test("K460-UI-009 幅 375（後半 21 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
+test("K460-UI-009 幅 375（後半 22 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -420,7 +420,7 @@ test("K460-UI-003 幅 768（前半 21 の状態）：200 で開き、「この�
   test.setTimeout(240_000);
   await statesAt(page, FIRST, 768);
 });
-test("K460-UI-010 幅 768（後半 21 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
+test("K460-UI-010 幅 768（後半 22 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -432,14 +432,14 @@ test("K460-UI-004 幅 1440（前半 21 の状態）：200 で開き、「この�
   test.setTimeout(240_000);
   await statesAt(page, FIRST, 1440);
 });
-test("K460-UI-011 幅 1440（後半 21 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
+test("K460-UI-011 幅 1440（後半 22 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
   page,
 }) => {
   test.setTimeout(240_000);
   await statesAt(page, SECOND, 1440);
 });
 
-/** ids の状態を開き直して、pageerror と hydration の知らせを集める。描き終わりは「ブラウザの手が空く」まで待つ（networkidle は 1 状態ごとに遅い） */
+/** ids の状態を開き直して、pageerror と hydration のお知らせを集める。描き終わりは「ブラウザの手が空く」まで待つ（networkidle は 1 状態ごとに遅い） */
 async function errorsOf(page: Page, ids: readonly string[]) {
   await guard(page);
   const errors: string[] = [];
@@ -454,24 +454,24 @@ async function errorsOf(page: Page, ids: readonly string[]) {
   return errors;
 }
 
-test("K460-UI-005 描き直し（前半 21 の状態）：pageerror と hydration の知らせが 0", async ({ page }) => {
+test("K460-UI-005 描き直し（前半 21 の状態）：pageerror と hydration のお知らせが 0", async ({ page }) => {
   test.setTimeout(240_000);
   const errors = await errorsOf(page, FIRST);
   expect(errors, errors.join("\n")).toEqual([]);
 });
-test("K460-UI-012 描き直し（後半 21 の状態）：pageerror と hydration の知らせが 0", async ({ page }) => {
+test("K460-UI-012 描き直し（後半 22 の状態）：pageerror と hydration のお知らせが 0", async ({ page }) => {
   test.setTimeout(240_000);
   const errors = await errorsOf(page, SECOND);
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
-test("K460-UI-006 知らせの「元に戻す」：f7-delete-undo に、知らせの置き場（名前「知らせ」）の中で「元に戻す」のボタンが見え、位置が画面の中", async ({
+test("K460-UI-006 お知らせの「元に戻す」：f7-delete-undo に、お知らせの置き場（名前「お知らせ」）の中で「元に戻す」のボタンが見え、位置が画面の中", async ({
   page,
 }) => {
   await guard(page);
   await openState(page, "f7-delete-undo", 1440);
-  // 置き場の読み上げの名前は「知らせ alt+T」（sonner が操作のキーを足す）。名前の一部で探すと通知の箱と取り違えるので、頭の字で選ぶ
-  const region = page.locator('section[aria-label^="知らせ "]');
+  // 置き場の読み上げの名前は「お知らせ alt+T」（sonner が操作のキーを足す）。名前の一部で探すと通知の箱と取り違えるので、頭の字で選ぶ
+  const region = page.locator('section[aria-label^="お知らせ "]');
   const btn = region.getByRole("button", { name: "元に戻す", exact: true });
   await expect(btn).toBeVisible();
   const box = (await btn.boundingBox())!;
@@ -483,12 +483,12 @@ test("K460-UI-006 知らせの「元に戻す」：f7-delete-undo に、知ら�
   expect(box.height).toBeGreaterThanOrEqual(24);
 });
 
-test("K460-UI-007 値を置き換えても見た目が変わらない：知らせの箱の幅 420・探す箱の幅 580・探す箱の上端は帯の下 96（幅 1440）・カレンダーの日の高さ 112（幅 1440）・56（幅 375）", async ({
+test("K460-UI-007 値を置き換えても見た目が変わらない：お知らせの箱の幅 420・探す箱の幅 580・探す箱の上端は帯の下 96（幅 1440）・カレンダーの日の高さ 112（幅 1440）・56（幅 375）", async ({
   page,
 }) => {
   await guard(page);
   await openState(page, "f7-bell-open", 1440);
-  const notice = page.getByRole("region", { name: "知らせ", exact: true }).first();
+  const notice = page.getByRole("region", { name: "お知らせ", exact: true }).first();
   expect(Math.round((await notice.boundingBox())!.width)).toBe(420);
   await openState(page, "f7-search-results", 1440);
   const search = page.locator(".k-f7-search");

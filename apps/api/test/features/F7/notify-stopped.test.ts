@@ -1,4 +1,4 @@
-// K-464「AI が止まったとき、担当者に知らせ（受け箱の行）を書く」の単体の試験（DB と、本物の「AI に任せる」「PC が返す」の道・本物の Postgres）。
+// K-464「AI が止まったとき、担当者にお知らせ（受け箱の行）を書く」の単体の試験（DB と、本物の「AI に任せる」「PC が返す」の道・本物の Postgres）。
 // テストの名前の頭の行 ID（K464-DB-…）は 11_tickets/K-464.md の表の行に 1 対 1 で結ぶ。土台は K-461 の notify.harness.ts（F5 の承認と完了の土台の上）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
@@ -8,10 +8,10 @@
 //   app.notify_ai_stopped()  trigger 関数（security definer・search_path 固定）。引き金 action_runs_ticket_stopped_notice（after update of status_id・行ごと）が呼ぶ。
 //     引き金の条件：新しい status_id が stopped・前の status_id と違う・ticket_id がある。cancelled（人が PC でやめた）・done は書かない
 //     宛先は今のチケットの担当者（今のメンバーで、止められていない・抜けていない人）。チケットが無い／消えている・担当者がいないときは書かない
-//     書く知らせ：tenant_id はチケットの会社・channel_id inapp・event_kind_id ticket.stopped・payload はちょうど { ticket_id, number, title, reason, job_id }
+//     書くお知らせ：tenant_id はチケットの会社・channel_id inapp・event_kind_id ticket.stopped・payload はちょうど { ticket_id, number, title, reason, job_id }
 //       （reason は止まった理由を 200 字で切った物・全文は実行の記録に残る・job_id は action_runs.bridge_job_id）・dedupe_key は ticket.stopped:<実行の記録の id>・
-//       created_by は空（仕組みが起こした知らせ）・sent_at・failed_at・read_at は空（メールは出さない・D-151.6）
-//     知らせを書くのに失敗しても、止まった扱い（実行の記録・仕事・チケットの段）は止めない（警告だけ）
+//       created_by は空（仕組みが起こしたお知らせ）・sent_at・failed_at・read_at は空（メールは出さない・D-151.6）
+//     お知らせを書くのに失敗しても、止まった扱い（実行の記録・仕事・チケットの段）は止めない（警告だけ）
 import { describe, expect, it } from "vitest";
 import {
   approved,
@@ -86,11 +86,11 @@ async function execEnds(t: Awaited<ReturnType<typeof ticket>>, e: End) {
   return a;
 }
 
-/** この試験の中だけ、その会社の「止まった知らせ」の書き込みを DB が断るようにし、終わったら外す（書く手順の失敗） */
+/** この試験の中だけ、その会社の「止まったお知らせ」の書き込みを DB が断るようにし、終わったら外す（書く手順の失敗） */
 async function breakNotify<R>(tenantId: string, fn: () => Promise<R>): Promise<R> {
   const name = `k464_fail_${tenantId.replace(/-/g, "")}`;
   await f.admin.query(
-    "create or replace function app.k464_test_raise() returns trigger language plpgsql as $$ begin raise exception 'K464 の試験で知らせの書き込みを壊した'; end $$",
+    "create or replace function app.k464_test_raise() returns trigger language plpgsql as $$ begin raise exception 'K464 の試験でお知らせの書き込みを壊した'; end $$",
   );
   await f.admin.query(
     `create trigger ${name} before insert on notifications for each row when (new.event_kind_id = 'ticket.stopped' and new.tenant_id = '${tenantId}') execute function app.k464_test_raise()`,
@@ -102,7 +102,7 @@ async function breakNotify<R>(tenantId: string, fn: () => Promise<R>): Promise<R
   }
 }
 
-describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
+describe("K-464 AI が止まったとき担当者にお知らせを書く", () => {
   it("K464-DB-001 本物の道：PC が「止まった」と返すと、担当者に受け箱の行が 1 つ。種類・会社・channel・payload の鍵・理由・dedupe_key が決めたとおりで、起こした人・メールの印・読んだ印は空", async () => {
     await ready();
     const tm = await team("AI を動かす人");
@@ -144,7 +144,7 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect(await rowsOf(tm.by.id)).toHaveLength(0);
   });
 
-  it("K464-DB-003 結果を返さずに終わった（作る段・結果が空白だけ）：止まった扱いになり、理由は「結果を返さずに終わりました」で知らせが出る", async () => {
+  it("K464-DB-003 結果を返さずに終わった（作る段・結果が空白だけ）：止まった扱いになり、理由は「結果を返さずに終わりました」でお知らせが出る", async () => {
     await ready();
     const tm = await team("AI を動かす人");
     const t = await ticket({ assignee: tm.by, title: "空の結果のチケット" });
@@ -154,7 +154,7 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect((rows[0]!["payload"] as { reason: string }).reason).toBe(NO_RESULT);
   });
 
-  it("K464-DB-004 承認の後の実行が止まった：「止まった」と返す場合も、仕事の状態が done のまま空の結果の場合も、担当者に知らせが 1 つずつ出る", async () => {
+  it("K464-DB-004 承認の後の実行が止まった：「止まった」と返す場合も、仕事の状態が done のまま空の結果の場合も、担当者にお知らせが 1 つずつ出る", async () => {
     await ready();
     const t1 = await ticket({ title: "実行が止まるチケット" });
     await execEnds(t1, { state: "stopped", reason: "ログインが切れていた" });
@@ -168,7 +168,7 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect((r2[0]!["payload"] as { reason: string }).reason).toBe(NO_RESULT);
   });
 
-  it("K464-DB-005 書かない終わり方：PC でやめた（cancelled）・中身のある結果で終わった（done）では止まった知らせを書かない", async () => {
+  it("K464-DB-005 書かない終わり方：PC でやめた（cancelled）・中身のある結果で終わった（done）では止まったお知らせを書かない", async () => {
     await ready();
     const tm = await team("AI を動かす人");
     const t1 = await ticket({ assignee: tm.by, title: "やめたチケット" });
@@ -179,7 +179,7 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect((await runsOf(t1.id, "make"))[0]!.status_id).toBe("cancelled");
   });
 
-  it("K464-DB-006 消されたチケット：チケットが消えているときは知らせを書かず、止まった扱いは成功する（消す口 K-488 は deleted_at を先に立ててから実行を止めるので、同じ順で書かない）", async () => {
+  it("K464-DB-006 消されたチケット：チケットが消えているときはお知らせを書かず、止まった扱いは成功する（消す口 K-488 は deleted_at を先に立ててから実行を止めるので、同じ順で書かない）", async () => {
     await ready();
     const tm = await team("AI を動かす人");
     const t = await ticket({ assignee: tm.by, title: "消されるチケット" });
@@ -193,7 +193,7 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect(await rowsOf(tm.by.id)).toEqual([]);
   });
 
-  it("K464-DB-007 宛先が今のメンバーでない：担当者が止められている・抜けているときは知らせを書かない。止まった扱いは成功する", async () => {
+  it("K464-DB-007 宛先が今のメンバーでない：担当者が止められている・抜けているときはお知らせを書かない。止まった扱いは成功する", async () => {
     await ready();
     const tm = await team("AI を動かす人");
     const stopped = await member("止められた担当者");
@@ -212,10 +212,10 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect(await rowsOf(stopped.id)).toEqual([]);
   });
 
-  it("K464-DB-008 失敗（DB に書く）：知らせの書き込みを DB が断っても、止まった扱い（実行の記録・仕事・チケットの段）は成功し、知らせの行は残らない。PC の返す口は 2xx", async () => {
+  it("K464-DB-008 失敗（DB に書く）：お知らせの書き込みを DB が断っても、止まった扱い（実行の記録・仕事・チケットの段）は成功し、お知らせの行は残らない。PC の返す口は 2xx", async () => {
     await ready();
     const tm = await team("AI を動かす人");
-    const t = await ticket({ assignee: tm.by, title: "知らせが書けないチケット" });
+    const t = await ticket({ assignee: tm.by, title: "お知らせが書けないチケット" });
     let jobId = "";
     await breakNotify(t.tenant, async () => {
       jobId = await makeEnds(t, tm, { state: "stopped", reason: "書けない回の理由" });
@@ -230,7 +230,7 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect(await rowsOf(tm.by.id)).toEqual([]);
   });
 
-  it("K464-DB-009 失敗（知らせ）：知らせが書けなかった回の次の止まりは、知らせが書かれる（失敗が残らない）", async () => {
+  it("K464-DB-009 失敗（お知らせ）：お知らせが書けなかった回の次の止まりは、お知らせが書かれる（失敗が残らない）", async () => {
     await ready();
     const tm = await team("AI を動かす人");
     const broken = await ticket({ assignee: tm.by, title: "書けなかったチケット" });
@@ -244,7 +244,7 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect((rows[0]!["payload"] as { ticket_id: string }).ticket_id).toBe(next.id);
   });
 
-  it("K464-DB-010 失敗（証跡）：止まった知らせの書き込みは証跡（audit_events）を増やさない", async () => {
+  it("K464-DB-010 失敗（証跡）：止まったお知らせの書き込みは証跡（audit_events）を増やさない", async () => {
     await ready();
     const tm = await team("AI を動かす人");
     const t = await ticket({ assignee: tm.by, title: "証跡を見るチケット" });
@@ -262,7 +262,7 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect(await n()).toBe(before);
   });
 
-  it("K464-DB-011 二重に書かない：止まった実行の記録を直しても（理由を書き直す・もう一度 stopped にする）知らせは増えない。ticket_id の無い実行の記録が止まっても書かない", async () => {
+  it("K464-DB-011 二重に書かない：止まった実行の記録を直しても（理由を書き直す・もう一度 stopped にする）お知らせは増えない。ticket_id の無い実行の記録が止まっても書かない", async () => {
     await ready();
     const tm = await team("AI を動かす人");
     const t = await ticket({ assignee: tm.by, title: "二重にならないチケット" });
@@ -292,7 +292,7 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect(await total()).toBe(before);
   });
 
-  it("K464-DB-012 理由は 200 字で切る：知らせの payload の reason は 200 字・実行の記録の理由は全文のまま", async () => {
+  it("K464-DB-012 理由は 200 字で切る：お知らせの payload の reason は 200 字・実行の記録の理由は全文のまま", async () => {
     await ready();
     const tm = await team("AI を動かす人");
     const t = await ticket({ assignee: tm.by, title: "長い理由のチケット" });
@@ -305,7 +305,7 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect(long.startsWith(reason.reason)).toBe(true);
   });
 
-  it("K464-DB-013 鈴に出る：書いた知らせは K-461 の一覧に札「stopped」・行き先 /tickets/<id>・理由つきで出る", async () => {
+  it("K464-DB-013 鈴に出る：書いたお知らせは K-461 の一覧に札「stopped」・行き先 /tickets/<id>・理由つきで出る", async () => {
     await ready();
     const tm = await team("AI を動かす人");
     const t = await ticket({ assignee: tm.by, title: "鈴に出る止まりのチケット" });
@@ -321,7 +321,7 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect(item.params["reason"]).toBe("発注ナビの画面が変わっていた");
   });
 
-  it("K464-DB-014 24 時間の聞き直しで止めた仕事にも出る（切り替わりの瞬間）：承認から 24 時間を過ぎた実行の仕事を PC が取りに来る前の片付けで止めると、「止まった」知らせが 1 つ出る（承認待ちの知らせを数えるのは K-463 の K463-DB-012）", async () => {
+  it("K464-DB-014 24 時間の聞き直しで止めた仕事にも出る（切り替わりの瞬間）：承認から 24 時間を過ぎた実行の仕事を PC が取りに来る前の片付けで止めると、「止まった」お知らせが 1 つ出る（承認待ちのお知らせを数えるのは K-463 の K463-DB-012）", async () => {
     await ready();
     const t = await ticket({ title: "24 時間を過ぎるチケット" });
     const a = await approved(t);
@@ -363,7 +363,7 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect(await rowsOf(self.by.id)).toEqual([]);
   });
 
-  it("K464-DB-017 PC を外したとき：動いている作る段が「PC を外したので止まりました」で止まり、担当者に知らせが 1 つ出る", async () => {
+  it("K464-DB-017 PC を外したとき：動いている作る段が「PC を外したので止まりました」で止まり、担当者にお知らせが 1 つ出る", async () => {
     await ready();
     const tm = await team("AI を動かす人");
     const t = await ticket({ assignee: tm.by, title: "PC を外されるチケット" });
@@ -375,7 +375,7 @@ describe("K-464 AI が止まったとき担当者に知らせを書く", () => {
     expect((rows[0]!["payload"] as { reason: string }).reason).toBe("PC を外したので止まりました");
   });
 
-  it("K464-DB-018 PC がつながり直したときの後始末：途中で止まった作る段が止まった扱いになり、担当者に知らせが 1 つ出る。同じ後始末をもう一度呼んでも増えない", async () => {
+  it("K464-DB-018 PC がつながり直したときの後始末：途中で止まった作る段が止まった扱いになり、担当者にお知らせが 1 つ出る。同じ後始末をもう一度呼んでも増えない", async () => {
     await ready();
     const tm = await team("AI を動かす人");
     const t = await ticket({ assignee: tm.by, title: "つながり直しで片付くチケット" });

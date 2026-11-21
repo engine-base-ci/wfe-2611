@@ -3,7 +3,7 @@
 //   主ナビ（lib/nav.ts の sectionsByRole）と同じになるか・上の帯・下のタブ・横溢れ・固定の箱の被り・突き合わせを数で見る。
 //   口（API）は網の手前（page.route）で差し替える。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404 を返す）。
 //   期待は決める人の答えのおすすめ（K-138.md の決定ログ 1〜6）による：作っていない項目は押せない形で出し目に見える「準備中」を出さない・
-//   グループの件数と知らせの数は出さない・探す欄は出さない・承認待ちの数はどの画面でも出す。
+//   グループの件数とお知らせの数は出さない・探す欄は出さない・承認待ちの数はどの画面でも出す。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -417,7 +417,7 @@ test("K138-SH-011 上の帯のいまの場所：画面ごとの字・詳細は�
   }
 });
 
-test("K138-SH-012 上の帯：探す欄（名前「探す」）と知らせの鈴（名前が「知らせ」で始まる）が帯の中に 1 つずつ在る（押せるかどうかは K-467・K-471 の試験が見る。K-466 が、後の葉で変わる「グレー」の確かめをここから外した）", async ({
+test("K138-SH-012 上の帯：探す欄（名前「探す」）とお知らせの鈴（名前が「お知らせ」で始まる）が帯の中に 1 つずつ在る（押せるかどうかは K-467・K-471 の試験が見る。K-466 が、後の葉で変わる「グレー」の確かめをここから外した）", async ({
   page,
 }) => {
   await mockApi(page);
@@ -428,7 +428,7 @@ test("K138-SH-012 上の帯：探す欄（名前「探す」）と知らせの�
   await expect(search.locator("input")).toHaveCount(1);
   const bell = bar.locator(".k-bell");
   await expect(bell).toHaveCount(1);
-  expect(await bell.getAttribute("aria-label")).toMatch(/^知らせ/);
+  expect(await bell.getAttribute("aria-label")).toMatch(/^お知らせ/);
 });
 
 test("K138-SH-013 自分のメニュー：名前「高本」・「準備中」の字が無い・ログアウトを押すとログアウトの口を呼び /login へ移る", async ({
@@ -782,7 +782,7 @@ test("K138-SH-029 左上の会社の印：口の答えに会社名（workspace_n
   expect((await top.locator(".k-ws-name").innerText()).replace("▾", "").trim()).toBe("");
 });
 
-test("K138-SH-030 幅 767 以下（375）は上の帯を出す（2026-11-18 代表がキャンバス MobileList の決めを変えた・K-350）：帯の左に会社の印と名前、右に 探す・知らせ・自分のメニュー。いまの場所と帯の題は出さず、見える題は本文の h1 だけ。本文の見出しの右に鈴は無い。引き出し「メニュー（全部）」に自分のメニューは無い", async ({
+test("K138-SH-030 幅 767 以下（375）は上の帯を出す（2026-11-18 代表がキャンバス MobileList の決めを変えた・K-350）：帯の左に会社の印と名前、右に 探す・お知らせ・自分のメニュー。いまの場所と帯の題は出さず、見える題は本文の h1 だけ。本文の見出しの右に鈴は無い。引き出し「メニュー（全部）」に自分のメニューは無い", async ({
   page,
 }) => {
   await mockApi(page, { workspaceName: "ENGINE BASE" });
@@ -815,7 +815,7 @@ test("K138-SH-030 幅 767 以下（375）は上の帯を出す（2026-11-18 代�
     await expect(page.locator(".k-bell"), path).toHaveCount(1);
     const bell = bar.locator(".k-bell");
     await expect(bell, path).toBeVisible();
-    expect(await bell.getAttribute("aria-label"), path).toMatch(/^知らせ/);
+    expect(await bell.getAttribute("aria-label"), path).toMatch(/^お知らせ/);
     await expect(page.locator("#k-main .k-bell"), path).toHaveCount(0);
     expect(await overflowX(page), path).toBe(0);
   }

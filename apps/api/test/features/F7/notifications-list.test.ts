@@ -1,10 +1,10 @@
-// K-461「知らせを読む口（listNotifications）と、読んだ印の列 read_at・読みの行の守りを自分宛てだけに絞る・種類 → 札と行き先の表」の単体の試験（口と DB・本物の Postgres）。
+// K-461「お知らせを読む口（listNotifications）と、読んだ印の列 read_at・読みの行の守りを自分宛てだけに絞る・種類 → 札と行き先の表」の単体の試験（口と DB・本物の Postgres）。
 // テストの名前の頭の行 ID（K461-API-…）は 11_tickets/K-461.md の表の行に 1 対 1 で結ぶ。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
 // 試験が決める口の形（契約は 05_flow/screen_api.py と 05_flow/screen_api.d/K-461.py で直す）:
 //   listNotifications  GET /api/v1/notifications（本人・120 回／分／人）
-//     問い合わせ：unread（true／false・無ければ全部）・actor_member_id（uuid・その人が起こした知らせだけ）・limit（1〜50・既定 20）・cursor（この口が出した鍵）
+//     問い合わせ：unread（true／false・無ければ全部）・actor_member_id（uuid・その人が起こしたお知らせだけ）・limit（1〜50・既定 20）・cursor（この口が出した鍵）
 //     200 { data: Item[], meta: { next_cursor: string | null, actors: { id, name }[] } }・Cache-Control: private, no-store
 //     Item = { id, kind, tag, href, ticket_id, number, title, actor: { id, name } | null, params, read, read_at, created_at }（鍵はちょうど 12 個）
 //     見える行：自分宛て（member_id が自分）・channel_id が inapp・消していない・種類が表（kinds.ts）にある・チケットの種類は今そのチケットが見える
@@ -79,7 +79,7 @@ function routesOf(dir: string, prefix = ""): string[] {
   return out;
 }
 
-describe("K-461 知らせを読む口", () => {
+describe("K-461 お知らせを読む口", () => {
   it("K461-API-001 一覧の形：自分宛ての 3 件が新しい順。鍵はちょうど 12 個で、チケットの種類は行き先と番号と題名を持ち、設定の種類は持たない", async () => {
     await ready();
     const p = await member("読む人");
@@ -206,7 +206,7 @@ describe("K-461 知らせを読む口", () => {
     expect(JSON.stringify(await json(bad))).toContain("unread");
   });
 
-  it("K461-API-007 人で絞る：actor_member_id でその人が起こした知らせだけ。meta.actors は絞り込みに関わらず見える行を起こした人（名前つき）", async () => {
+  it("K461-API-007 人で絞る：actor_member_id でその人が起こしたお知らせだけ。meta.actors は絞り込みに関わらず見える行を起こした人（名前つき）", async () => {
     await ready();
     const p = await member("読む人");
     const fromBoss = await notice(p, { kind: "bridge.connected", payload: bridge(), actor: boss.id, ageMin: 5 });
@@ -245,7 +245,7 @@ describe("K-461 知らせを読む口", () => {
     expect(second.meta.next_cursor).toBeNull();
   });
 
-  it("K461-API-009 続きは keyset：読んでいる間に新しい知らせが増えても、2 回目の分は 1 回目と重ならない。同じ時刻の行は id で割れる", async () => {
+  it("K461-API-009 続きは keyset：読んでいる間に新しいお知らせが増えても、2 回目の分は 1 回目と重ならない。同じ時刻の行は id で割れる", async () => {
     await ready();
     const p = await member("読む人");
     const same = new Date(Date.now() - 60_000);
@@ -416,7 +416,7 @@ describe("K-461 知らせを読む口", () => {
     }
     expect([...seen].sort()).toEqual(["/mfa-setup", "/setup/bridge"]);
     expect(hrefOf("invitation_resend_requested", {})).toBeNull();
-    // 管理者が受け取る知らせは本人の 2 段階認証の設定の道では用が足りない。取り消し系は押せない行
+    // 管理者が受け取るお知らせは本人の 2 段階認証の設定の道では用が足りない。取り消し系は押せない行
     expect(hrefOf("security.admin_recovery_requested", { ticket_id: id })).toBeNull();
     expect(hrefOf("handover.withdrawn", { ticket_id: id })).toBeNull();
     expect(hrefOf("security.new_device", {})).toBe("/mfa-setup");
@@ -469,7 +469,7 @@ describe("K-461 知らせを読む口", () => {
     for (const [kind, rule] of Object.entries(KINDS)) expect(tags.has(rule.tag), `${kind} の札 ${rule.tag}`).toBe(true);
     expect([...KNOWN_KINDS].sort()).toEqual(Object.keys(KINDS).sort());
     expect(TICKET_KINDS.every((k) => KINDS[k]!.ticket)).toBe(true);
-    // 段 5（K-440）が優先度・親を変えたとき担当者に書く知らせ：札 write・チケットに結ぶ
+    // 段 5（K-440）が優先度・親を変えたとき担当者に書くお知らせ：札 write・チケットに結ぶ
     expect(KINDS["ticket.sort_changed"]).toMatchObject({ tag: "write", ticket: true });
     expect(KINDS["ticket.mentioned"]!.tag).toBe("mention");
     expect(KINDS["ticket.stopped"]!.tag).toBe("stopped");

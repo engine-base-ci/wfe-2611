@@ -112,7 +112,7 @@ test("K593-M3-02 保存する（自分だけ）：絞った条件に名前を付
   await page.goto(listUrl(w));
   await filterByNotDone(page);
   expect(await saveCurrent(page, name, "self", w), "保存の口が受ける（201）").toBe(201);
-  await expect(page.getByText(MSG.saved(name)), "保存したことの知らせ").toBeVisible();
+  await expect(page.getByText(MSG.saved(name)), "保存したことのお知らせ").toBeVisible();
   await expect(menu(page).getByRole("link", { name }), "左のメニューのグループの下に並ぶ").toHaveCount(1);
   const [row] = await admin<{ share: string; member_id: string; filters: { params?: Record<string, unknown> } }>(
     "select share, member_id, filters from saved_views where tenant_id = (select tenant_id from members where id = $1) and name = $2 and deleted_at is null",

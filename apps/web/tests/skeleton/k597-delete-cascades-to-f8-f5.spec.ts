@@ -61,8 +61,8 @@ interface Ready {
   title: string;
   session: string;
 }
-/** 登録した人・つないだ PC・チケット 1 枚。PC をつなぐと本線の app.bridge_code_claim（0089）が bridge.connected の知らせ（未読・鈴にも数にも出る）を
- *  書くので、準備で消して始めの受け箱を空にする（鈴の数は試験が起こした知らせだけで数える・K-591 と同じ） */
+/** 登録した人・つないだ PC・チケット 1 枚。PC をつなぐと本線の app.bridge_code_claim（0089）が bridge.connected のお知らせ（未読・鈴にも数にも出る）を
+ *  書くので、準備で消して始めの受け箱を空にする（鈴の数は試験が起こしたお知らせだけで数える・K-591 と同じ） */
 async function ready(page: Page, tag: string): Promise<Ready> {
   const me = await newcomer(page, box, tag);
   const pc = await pairedPc(page, me.token, `中間 X1 の MacBook (${tag})`);
@@ -144,7 +144,7 @@ test("K597-X1-01 渡し中に消す：待っている渡しが自動で取り消
   const shell = await asPerson(mate.page, mate.token, "GET", "/shell");
   const shellCount = (shell.data as { notifications_unread?: number } | null)?.notifications_unread;
   expect(unread, "未読の行に取り消しの行が入っている").toBeGreaterThanOrEqual(1);
-  expect(shellCount, "外枠の数は未読の行の数と同じ（取り消しの知らせを数える）").toBe(unread);
+  expect(shellCount, "外枠の数は未読の行の数と同じ（取り消しのお知らせを数える）").toBe(unread);
   // 画面（K-467）：相手の鈴を開く → 番号だけの行・題名はどこにも出ない・チケットへ移るリンクは無い
   await mate.page.goto("/tickets");
   expect(await bellCount(mate.page), "鈴の数は口の数と同じ").toBe(unread);
@@ -158,7 +158,7 @@ test("K597-X1-01 渡し中に消す：待っている渡しが自動で取り消
   await expect(noticeBox(mate.page)).toBeVisible();
 });
 
-test("K597-X1-02 承認待ちがある物を消す：承認が取り下げられ、承認待ちの画面は空になり、左の数が 0 に減る（F5）。承認待ちになった知らせも鈴に出ない", async ({
+test("K597-X1-02 承認待ちがある物を消す：承認が取り下げられ、承認待ちの画面は空になり、左の数が 0 に減る（F5）。承認待ちになったお知らせも鈴に出ない", async ({
   page,
 }) => {
   const r = await ready(page, "承認");
@@ -172,7 +172,7 @@ test("K597-X1-02 承認待ちがある物を消す：承認が取り下げられ
   await page.goto("/approvals");
   await expect(page.getByRole("row").filter({ hasText: r.title }), "消す前は承認待ちに 1 行").toHaveCount(1);
   expect(await approvalsBadge(page), "左の数は 1").toBe(1);
-  expect(await bellCount(page), "承認待ちの知らせで鈴の数は 1").toBe(1);
+  expect(await bellCount(page), "承認待ちのお知らせで鈴の数は 1").toBe(1);
   expect(await deleteOnScreen(page, r.t, r.title)).toBe(200);
   const rows = await approvalsOf(r.t);
   expect(rows, "承認の行は 1 つ").toHaveLength(1);
@@ -180,7 +180,7 @@ test("K597-X1-02 承認待ちがある物を消す：承認が取り下げられ
   await page.goto("/approvals");
   await expect(page.getByText(MSG.empty), "承認待ちの画面は空").toBeVisible();
   expect(await approvalsBadge(page), "左の数は 0").toBe(0);
-  expect(await bellCount(page), "消したチケットの承認待ちの知らせは数えない").toBe(0);
+  expect(await bellCount(page), "消したチケットの承認待ちのお知らせは数えない").toBe(0);
 });
 
 test("K597-X1-03 走っている AI を消す：PC が取った仕事と実行が止まり、PC が後から結果を返しても受けず、段は作業中に戻り「AI に任せている」印が下りる（F5）", async ({
@@ -191,10 +191,10 @@ test("K597-X1-03 走っている AI を消す：PC が取った仕事と実行�
   const job = await takeSoon(r, "任せた仕事が PC に届く（走っている）");
   expect((await runsOf(r.t))[0], "消す前は走っている").toMatchObject({ job_state: "running" });
   expect(await deleteOnScreen(page, r.t, r.title)).toBe(200);
-  // 消す印を先に立ててから止めるので、K-464 の「止まったら担当者に知らせ」の引き金は消えたチケットでは書かない（受け箱の行で数える）
+  // 消す印を先に立ててから止めるので、K-464 の「止まったら担当者にお知らせ」の引き金は消えたチケットでは書かない（受け箱の行で数える）
   expect(
     (await notesOf(r.me.memberId)).filter((n) => n.kind === "ticket.stopped"),
-    "消したのに「止まりました」の知らせが担当者に出ない",
+    "消したのに「止まりました」のお知らせが担当者に出ない",
   ).toHaveLength(0);
   const runs = await runsOf(r.t);
   expect(runs[0], "仕事と実行が止まった").toMatchObject({ job_state: "stopped", status_id: "stopped" });

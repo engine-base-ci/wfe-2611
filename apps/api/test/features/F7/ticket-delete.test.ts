@@ -346,7 +346,7 @@ describe("K-488 消す：承認待ち・走っている AI・消えた後の見�
     expect(by[decided]!).toMatchObject({ withdrawn_at: null, decision: "approve" });
   });
 
-  it("K488-API-018 走っている AI（動いている）は止まる：仕事・実行が stopped（理由はチケットが消されたので止めました）・旗が下りる・段は作業中に戻る・PC に止める合図・後から結果が来ても生き返らない。答えの stopped_runs は 1（担当者への知らせが出ないことは K-597 の K597-X1-03 が見る）", async () => {
+  it("K488-API-018 走っている AI（動いている）は止まる：仕事・実行が stopped（理由はチケットが消されたので止めました）・旗が下りる・段は作業中に戻る・PC に止める合図・後から結果が来ても生き返らない。答えの stopped_runs は 1（担当者へのお知らせが出ないことは K-597 の K597-X1-03 が見る）", async () => {
     const p = await fresh("動いているのを消す人");
     const pc = await w.pcOf(p);
     const t = await w.make(p);
@@ -535,7 +535,7 @@ describe("K-488 消す：失敗の手順と守り", () => {
     expect((await q("select status_id from action_runs where id = $1", [runId]))[0]!["status_id"]).toBe("running");
   });
 
-  it("K488-API-027 手順「知らせ」は出さない：消しても受け箱の行は 1 つも増えない（取り下げた承認の承認する人にも。止めた AI の担当者の分は K-464 の引き金がつながる K-597 の K597-X1-03 が見る）", async () => {
+  it("K488-API-027 手順「お知らせ」は出さない：消しても受け箱の行は 1 つも増えない（取り下げた承認の承認する人にも。止めた AI の担当者の分は K-464 の引き金がつながる K-597 の K597-X1-03 が見る）", async () => {
     const t = await w.make(w.creator);
     await w.approval(t, w.creator);
     const before = await notices();

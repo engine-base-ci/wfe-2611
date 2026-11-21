@@ -312,7 +312,7 @@ describe("K-465 外枠の数と帯を 1 本で返す", () => {
     expect(theirs.every((x) => x.writable === false)).toBe(true);
   });
 
-  it("K465-API-009 PC：つながっている PC があれば connected true・外していない台数を数える。閉じている（最後の知らせが古い）と false・PC が無ければ 0 台", async () => {
+  it("K465-API-009 PC：つながっている PC があれば connected true・外していない台数を数える。閉じている（最後の合図が古い）と false・PC が無ければ 0 台", async () => {
     await ready();
     const w = await world();
     const tm = await team("PC を持つ人", w.co);
@@ -321,7 +321,7 @@ describe("K-465 外枠の数と帯を 1 本で返す", () => {
     expect((await shell(tm.by)).pc).toEqual({ connected: true, count: 1 });
     await lastSeen(tm.pc.sid, 300);
     expect((await shell(tm.by)).pc).toEqual({ connected: false, count: 1 });
-    // まだ一度も知らせていない PC（つないだばかり・waiting）も 1 台に数える。外した PC は数えない
+    // まだ一度も合図を送っていない PC（つないだばかり・waiting）も 1 台に数える。外した PC は数えない
     await f.admin.query("update sessions set alive_at = null where id = $1", [tm.pc.sid]);
     expect((await shell(tm.by)).pc).toEqual({ connected: false, count: 1 });
     await f.admin.query("update sessions set revoked_at = now(), revoke_reason_id = 'device_removed' where id = $1", [
@@ -431,7 +431,7 @@ describe("K-465 外枠の数と帯を 1 本で返す", () => {
     expect((await shell(w.me)).approvals_waiting).toBe(1);
   });
 
-  it("K465-API-016 読むだけ：何度読んでも行は変わらない（知らせの read_at・承認・チケット・PC の最後の知らせ）", async () => {
+  it("K465-API-016 読むだけ：何度読んでも行は変わらない（お知らせの read_at・承認・チケット・PC の最後の合図）", async () => {
     await ready();
     const w = await world();
     const tm = await team("PC を持つ人", w.co);

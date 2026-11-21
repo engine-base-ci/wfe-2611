@@ -48,8 +48,8 @@ const MSG = {
   approvalText: (n: string) => `${n} の確認が終わり、あなたの承認を待っています`,
   tagApproval: "承認待ち",
   waitingMe: "あなたの承認を待っています",
-  boxTitle: "知らせ",
-  emptyBox: "知らせはまだありません",
+  boxTitle: "お知らせ",
+  emptyBox: "お知らせはまだありません",
   generic: "設定のお知らせがあります",
 } as const;
 const SECTIONS = {
@@ -77,14 +77,14 @@ interface Ready extends Signed {
   pc: TestPc;
   w: PcWork;
 }
-/** 登録した人・つないだ PC・チケット 1 枚（K-64 の m3 と同じ形）。PC をつなぐと本線の app.bridge_code_claim（0089）が bridge.connected の知らせ
- *  （未読・設定の札・鈴にも数にも出る）を書くので、準備で消して、始めの受け箱を空にする（鈴の数・行の数は試験が起こした知らせだけで数える） */
+/** 登録した人・つないだ PC・チケット 1 枚（K-64 の m3 と同じ形）。PC をつなぐと本線の app.bridge_code_claim（0089）が bridge.connected のお知らせ
+ *  （未読・設定の札・鈴にも数にも出る）を書くので、準備で消して、始めの受け箱を空にする（鈴の数・行の数は試験が起こしたお知らせだけで数える） */
 async function ready(page: Page, tag: string): Promise<Ready> {
   const me = await newcomer(page, box, tag);
   const pc = await pairedPc(page, me.token, `中間 M1 の MacBook (${tag})`);
   pcs.push(pc);
   await dropPcNotice(me.memberId);
-  expect(await notesOf(me.memberId), "始めの受け箱は空（PC をつないだ知らせは消してある）").toHaveLength(0);
+  expect(await notesOf(me.memberId), "始めの受け箱は空（PC をつないだお知らせは消してある）").toHaveLength(0);
   return { ...(await ticketReady(page, me, tag)), pc, w: workOf(pc) };
 }
 const aiBand = (page: Page) => page.getByRole("region", { name: "AI に任せる" });
@@ -114,16 +114,16 @@ test("K591-M1-01 承認待ちになる → 鈴に出る → 押す → 詳細 �
   const { number } = await ticketFacts(r.t);
   expect(
     (await notesOf(r.me.memberId)).filter((n) => n.kind === "approval.requested"),
-    "承認待ちになる前は知らせが無い（始めの受け箱は空）",
+    "承認待ちになる前はお知らせが無い（始めの受け箱は空）",
   ).toHaveLength(0);
   await delegateToApproval(page, r);
   // 書く側（K-463）：承認する人（担当者の本人）に受け箱の行が 1 つ・未読
   const notes = (await notesOf(r.me.memberId)).filter((n) => n.kind === "approval.requested");
-  expect(notes, "承認待ちになった知らせが 1 行").toHaveLength(1);
+  expect(notes, "承認待ちになったお知らせが 1 行").toHaveLength(1);
   expect(notes[0]).toMatchObject({ ticket_id: r.t, read_at: null });
   // 読む側（K-465・K-461）：開き直した画面の鈴の数と、箱の行
   await page.goto("/tickets");
-  await expect(bell(page)).toHaveAttribute("aria-label", "知らせ（1 件）");
+  await expect(bell(page)).toHaveAttribute("aria-label", "お知らせ（1 件）");
   expect(await bellCount(page), "外枠の数は受け箱の未読と同じ").toBe(1);
   const panel = await openBell(page);
   await expect(panel.getByRole("heading", { name: MSG.boxTitle })).toBeVisible();
@@ -140,7 +140,7 @@ test("K591-M1-01 承認待ちになる → 鈴に出る → 押す → 詳細 �
   await expect(execBand(page), "移った先で承認の帯が出ている").toContainText(MSG.waitingMe);
   // 反映：別の GET（開き直し）で数が減り、DB の行が読んだ印を持つ
   await page.reload();
-  await expect(bell(page), "数の印が無くなる").toHaveAttribute("aria-label", "知らせ");
+  await expect(bell(page), "数の印が無くなる").toHaveAttribute("aria-label", "お知らせ");
   expect(
     (await notesOf(r.me.memberId)).filter((n) => n.kind === "approval.requested")[0]!.read_at,
     "DB に読んだ時刻",
@@ -151,7 +151,7 @@ test("K591-M1-01 承認待ちになる → 鈴に出る → 押す → 詳細 �
   expect(await approvalsBadge(page), "左の承認待ちの数は承認が決まるまで 1").toBe(1);
 });
 
-test("K591-M1-02 差し戻し → 作り直し → もう一度承認待ち：前の知らせは読んだまま残り、新しい承認待ちの知らせだけが未読で増える（行は 2 つ）", async ({
+test("K591-M1-02 差し戻し → 作り直し → もう一度承認待ち：前のお知らせは読んだまま残り、新しい承認待ちのお知らせだけが未読で増える（行は 2 つ）", async ({
   page,
 }) => {
   const r = await ready(page, "差し戻し");
@@ -179,7 +179,7 @@ test("K591-M1-02 差し戻し → 作り直し → もう一度承認待ち：�
   await expect(execBand(page)).toContainText(AI.remade);
   expect(await approvalsOf(r.t), "承認の行は 2 つ").toHaveLength(2);
   const notes = (await notesOf(r.me.memberId)).filter((n) => n.kind === "approval.requested");
-  expect(notes, "承認待ちの知らせは承認の行ごとに 1 つ").toHaveLength(2);
+  expect(notes, "承認待ちのお知らせは承認の行ごとに 1 つ").toHaveLength(2);
   expect(
     notes.filter((n) => n.read_at === null),
     "未読は新しい 1 つだけ",
@@ -191,7 +191,7 @@ test("K591-M1-02 差し戻し → 作り直し → もう一度承認待ち：�
   await expect(noticeRow(page, "未読"), "未読の印があるのは 1 行").toHaveCount(1);
 });
 
-test("K591-M1-03 すべて既読にする：承認待ちの知らせ 1 つとほかの種類 1 つを、1 回で既読にし、数と DB が揃って 0 になる", async ({
+test("K591-M1-03 すべて既読にする：承認待ちのお知らせ 1 つとほかの種類 1 つを、1 回で既読にし、数と DB が揃って 0 になる", async ({
   page,
 }) => {
   const r = await ready(page, "すべて既読");
@@ -203,7 +203,7 @@ test("K591-M1-03 すべて既読にする：承認待ちの知らせ 1 つとほ
   const all = answered(page, "POST", READ_ALL_RE);
   await noticeBox(page).getByRole("button", { name: "すべて既読にする" }).click();
   expect((await all).status(), "全部既読の口が受ける（K462-API-008：200）").toBe(200);
-  await expect(bell(page)).toHaveAttribute("aria-label", "知らせ");
+  await expect(bell(page)).toHaveAttribute("aria-label", "お知らせ");
   await expect(
     noticeBox(page).getByRole("button", { name: "すべて既読にする" }),
     "未読が 0 なら押せない",
@@ -216,7 +216,7 @@ test("K591-M1-03 すべて既読にする：承認待ちの知らせ 1 つとほ
   expect(await bellCount(page), "開き直しても 0").toBe(0);
 });
 
-test("K591-M1-04 ほかの人の知らせは見えない：同じ会社の 2 人目宛ての知らせ（チケットの題名入り）は、1 人目の鈴にも数にも出ない", async ({
+test("K591-M1-04 ほかの人のお知らせは見えない：同じ会社の 2 人目宛てのお知らせ（チケットの題名入り）は、1 人目の鈴にも数にも出ない", async ({
   page,
 }) => {
   const r = await signedUp(page, "他人");
@@ -235,7 +235,7 @@ test("K591-M1-04 ほかの人の知らせは見えない：同じ会社の 2 人
       .filter({ hasText: /書き込み|設定|承認/ }),
     "行は 1 つ",
   ).toHaveCount(1);
-  await expect(page.getByText(secretTitle), "別の人の知らせの題名が画面のどこにも出ない").toHaveCount(0);
+  await expect(page.getByText(secretTitle), "別の人のお知らせの題名が画面のどこにも出ない").toHaveCount(0);
   // 口を直に読んでも、答えに別の人の行が無い（2 層目：口と行の守り・D-151.3）
   const res = await asPerson(page, r.me.token, "GET", "/notifications");
   expect(res.status).toBe(200);
@@ -259,13 +259,13 @@ test("K591-M1-05 運営のお知らせの読む側（E6）：行き先の無い�
   expect((await read).status(), "既読の口が受ける").toBe(200);
   expect(new URL(page.url()).pathname, "押しても画面は動かない").toBe(before);
   await expect(noticeBox(page), "箱は開いたまま").toBeVisible();
-  await expect(bell(page)).toHaveAttribute("aria-label", "知らせ");
+  await expect(bell(page)).toHaveAttribute("aria-label", "お知らせ");
   const rows = await notesOf(r.me.memberId);
   expect(rows.find((n) => n.id === noDest)!.read_at, "行き先の無い行が既読").not.toBeNull();
   expect(rows.find((n) => n.kind === "ops.announcement")!.read_at, "知らない種類の行は触らない").toBeNull();
 });
 
-test("K591-M1-06 鈴の口で見る：承認待ちの知らせは GET /notifications に札 approval・行き先 /tickets/<id>・題名つきの未読で出て、押して既読にすると未読だけの一覧から消える（F5 → F7。もとの K463-DB-011）", async ({
+test("K591-M1-06 鈴の口で見る：承認待ちのお知らせは GET /notifications に札 approval・行き先 /tickets/<id>・題名つきの未読で出て、押して既読にすると未読だけの一覧から消える（F5 → F7。もとの K463-DB-011）", async ({
   page,
 }) => {
   const r = await ready(page, "口で見る");
@@ -290,7 +290,7 @@ test("K591-M1-06 鈴の口で見る：承認待ちの知らせは GET /notificat
   const unreadItems = async (): Promise<Item[]> =>
     ((await asPerson(page, r.me.token, "GET", "/notifications?unread=true")).data as unknown as Item[] | null) ?? [];
   const item = (await unreadItems()).find((x) => x.kind === "approval.requested");
-  expect(item, "承認待ちの知らせが未読の一覧に出る").toBeDefined();
+  expect(item, "承認待ちのお知らせが未読の一覧に出る").toBeDefined();
   expect(item, "札・行き先・題名つきの未読で出る").toMatchObject({
     tag: "approval",
     href: `/tickets/${r.t}`,

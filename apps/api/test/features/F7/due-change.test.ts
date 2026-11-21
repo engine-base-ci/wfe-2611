@@ -2,7 +2,7 @@
 // 口：PATCH /api/v1/tickets/:id（updateTicket）の期限の組。体：{ due_on?, start_on?, due_reason?, expected_due_on?, expected_start_on? }。
 //   due_on を送るときは due_reason が要る（期限をなくす null も・最初に決めるときも）。start_on だけの直しは理由が要らない。
 //   答え：{ data: { ticket, changed, message_id } }。ticket は id・number・updated_at と、送った欄の列（due_on・start_on のうち送った欄）だけ。stage は付けない（K-440 の答えの組み立て：stage は段・実績・保留の組の鍵が送られたときだけ）。
-//   変えたらやり取りに変更の 1 行（kind change）。期限を変えたときだけ、承認する人（決まっていない承認の人・無ければ担当者）と担当者のうち、変えた人でない人の受け箱に知らせ 1 つずつ。
+//   変えたらやり取りに変更の 1 行（kind change）。期限を変えたときだけ、承認する人（決まっていない承認の人・無ければ担当者）と担当者のうち、変えた人でない人の受け箱にお知らせ 1 つずつ。
 // 土台 due.harness.ts（K-483 が運ぶ）。口の振る舞いは段 7 の K-387 の hooks（apps/api/src/hooks/ticket-update.ts）の欄の表に、K-440・K-459 の後ろにこの葉が組を足す（組が複数でも通る・断れば取引ごと戻るのは K-440 の振り分け）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
@@ -51,7 +51,7 @@ import {
 setupDue();
 
 const code = async (r: Response) => String((await json(r))["code"]);
-/** 何も変わっていない：期限・開始日・更新時刻が前のまま・やり取り・知らせ・証跡が 0 */
+/** 何も変わっていない：期限・開始日・更新時刻が前のまま・やり取り・お知らせ・証跡が 0 */
 async function untouched(id: string, before: Awaited<ReturnType<typeof row>>) {
   const now = await row(id);
   expect([now.due_on, now.start_on]).toEqual([before.due_on, before.start_on]);
@@ -62,7 +62,7 @@ async function untouched(id: string, before: Awaited<ReturnType<typeof row>>) {
 }
 
 describe("K-483 期限を変える（updateTicket の期限の組・本物の DB）", () => {
-  it("K483-API-001 期限を変える（担当者本人）：200・答えの鍵（changed・message_id・ticket ちょうど・stage は付かない）・ticket は id・number・due_on・updated_at ちょうど（送った欄の列だけ）・期限が新しい日・変更の 1 行が 1 つ（書いた人は担当者・文「高本 が期限を MM/DD → MM/DD に変えた（理由：…）」・changes はちょうど due_on の from・to・note）・知らせ 0（自分が担当者で変えたので）", async () => {
+  it("K483-API-001 期限を変える（担当者本人）：200・答えの鍵（changed・message_id・ticket ちょうど・stage は付かない）・ticket は id・number・due_on・updated_at ちょうど（送った欄の列だけ）・期限が新しい日・変更の 1 行が 1 つ（書いた人は担当者・文「高本 が期限を MM/DD → MM/DD に変えた（理由：…）」・changes はちょうど due_on の from・to・note）・お知らせ 0（自分が担当者で変えたので）", async () => {
     const t = await ticket({ due: jst(5) });
     const r = await patch(boss, t.id, due(jst(10), "先方の都合"));
     expect(r.status, await r.clone().text()).toBe(200);
@@ -80,8 +80,8 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect(await notices(t.id)).toHaveLength(0);
   });
 
-  it("K483-API-002 担当者でない人が変える：担当者の受け箱に知らせ 1 つ（inapp・種類 ticket.due_changed・dedupe_key は種類と変更の 1 行の id・payload の鍵は message_id・number・ticket_id・title ちょうど・理由と日付の字は無い）。変えた人には 0。担当者がいない・止められているときも 0（K-440 の知らせと同じ形）", async () => {
-    const t = await ticket({ due: jst(5), title: "知らせを見る" });
+  it("K483-API-002 担当者でない人が変える：担当者の受け箱にお知らせ 1 つ（inapp・種類 ticket.due_changed・dedupe_key は種類と変更の 1 行の id・payload の鍵は message_id・number・ticket_id・title ちょうど・理由と日付の字は無い）。変えた人には 0。担当者がいない・止められているときも 0（K-440 のお知らせと同じ形）", async () => {
+    const t = await ticket({ due: jst(5), title: "お知らせを見る" });
     const r = await patch(writer, t.id, due(jst(9), "社内の事情"));
     expect(r.status).toBe(200);
     const id = String(((await json(r)).data as Record<string, unknown>)["message_id"]);
@@ -89,7 +89,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect(ns).toHaveLength(1);
     expect([ns[0]!.member_id, ns[0]!.channel_id, ns[0]!.dedupe_key]).toEqual([boss.id, "inapp", `${DUE_KIND}:${id}`]);
     expect(Object.keys(ns[0]!.payload).sort()).toEqual(["message_id", "number", "ticket_id", "title"]);
-    expect(ns[0]!.payload).toMatchObject({ ticket_id: t.id, number: t.number, title: "知らせを見る", message_id: id });
+    expect(ns[0]!.payload).toMatchObject({ ticket_id: t.id, number: t.number, title: "お知らせを見る", message_id: id });
     const text = JSON.stringify(ns[0]!.payload);
     expect(text).not.toContain("社内の事情");
     expect(text).not.toContain(jst(9));
@@ -122,7 +122,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect((await notices(old.id)).map((n) => n.member_id)).toEqual([boss.id]);
   });
 
-  it("K483-API-004 承認待ちの間も期限は変えられる：段が承認待ちで決まっていない承認がある → 200・承認する人に知らせが届く", async () => {
+  it("K483-API-004 承認待ちの間も期限は変えられる：段が承認待ちで決まっていない承認がある → 200・承認する人にお知らせが届く", async () => {
     const t = await ticket({ stage: "awaiting_approval" });
     await pendingApproval(t, approver);
     const r = await patch(writer, t.id, due(jst(12), "確認が長引いた"));
@@ -193,7 +193,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     await untouched(t.id, before);
   });
 
-  it("K483-API-009 期限をなくす（due_on を null・理由つき）：200・期限が空・変更の 1 行「高本 が期限をなくした（理由：…）」・changes は to が null・知らせは変えた人以外に届く（担当者が自分なら 0）", async () => {
+  it("K483-API-009 期限をなくす（due_on を null・理由つき）：200・期限が空・変更の 1 行「高本 が期限をなくした（理由：…）」・changes は to が null・お知らせは変えた人以外に届く（担当者が自分なら 0）", async () => {
     const t = await ticket({ due: jst(5) });
     const r = await patch(boss, t.id, due(null, "日を決めずに進める"));
     expect(r.status, await r.clone().text()).toBe(200);
@@ -220,7 +220,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect(ls[0]!.changes).toEqual([{ field: "due_on", from: null, to: jst(7), note: "着手の日が決まった" }]);
   });
 
-  it("K483-API-011 開始日だけ直す：理由は要らない・200・変更の 1 行「高本 が開始日を MM/DD → MM/DD に変えた」（理由の字は無い）・changes は start_on だけ・知らせは出ない（期限が変わらないので）", async () => {
+  it("K483-API-011 開始日だけ直す：理由は要らない・200・変更の 1 行「高本 が開始日を MM/DD → MM/DD に変えた」（理由の字は無い）・changes は start_on だけ・お知らせは出ない（期限が変わらないので）", async () => {
     const t = await ticket({ due: jst(10), start: jst(2) });
     const r = await patch(writer, t.id, { start_on: jst(4) });
     expect(r.status, await r.clone().text()).toBe(200);
@@ -234,7 +234,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect(await notices(t.id)).toHaveLength(0);
   });
 
-  it("K483-API-012 期限と開始日を一緒に変える：1 つの変更の 1 行「…が期限を A → B に変えた（理由：…）・開始日を C → D に変えた」・changes は due_on・start_on の順・知らせは 1 つ（担当者へ）・証跡は 1 つ", async () => {
+  it("K483-API-012 期限と開始日を一緒に変える：1 つの変更の 1 行「…が期限を A → B に変えた（理由：…）・開始日を C → D に変えた」・changes は due_on・start_on の順・お知らせは 1 つ（担当者へ）・証跡は 1 つ", async () => {
     const t = await ticket({ due: jst(5), start: jst(1) });
     const r = await patch(writer, t.id, { due_on: jst(8), start_on: jst(3), due_reason: "全体を後ろへ" });
     expect(r.status, await r.clone().text()).toBe(200);
@@ -339,7 +339,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect(bad.status).toBe(409);
   });
 
-  it("K483-API-019 変わらない直し：今と同じ期限を送ると 200・changed false・message_id null・更新時刻もやり取りも知らせも証跡も増えない", async () => {
+  it("K483-API-019 変わらない直し：今と同じ期限を送ると 200・changed false・message_id null・更新時刻もやり取りもお知らせも証跡も増えない", async () => {
     const t = await ticket({ due: jst(5) });
     const before = await row(t.id);
     const r = await patch(writer, t.id, due(jst(5)));
@@ -422,7 +422,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     );
   });
 
-  it("K483-API-025 失敗（手順 S1：DB に書く）：期限の列を書く所で DB が落ちると 500。期限・やり取り・知らせ・証跡は 1 つも残らない（1 つの取引）。ログに理由の字は無い。戻れば同じ操作が通る", async () => {
+  it("K483-API-025 失敗（手順 S1：DB に書く）：期限の列を書く所で DB が落ちると 500。期限・やり取り・お知らせ・証跡は 1 つも残らない（1 つの取引）。ログに理由の字は無い。戻れば同じ操作が通る", async () => {
     const t = await ticket({ due: jst(5), title: "K483 壊れる更新" });
     const before = await row(t.id);
     await f.admin.query(`create or replace function public.k483_boom_row() returns trigger language plpgsql as $$
@@ -448,12 +448,12 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect((await patch(writer, t.id, due(jst(8)))).status).toBe(200);
   });
 
-  it("K483-API-026 失敗（手順 S2：知らせを書く）：受け箱の行を書く所で DB が落ちると 500。期限・やり取り・証跡は前のまま（1 つの取引）。戻れば通る", async () => {
+  it("K483-API-026 失敗（手順 S2：お知らせを書く）：受け箱の行を書く所で DB が落ちると 500。期限・やり取り・証跡は前のまま（1 つの取引）。戻れば通る", async () => {
     const t = await ticket({ due: jst(5), title: "K483 壊れる通知" });
     const before = await row(t.id);
     await f.admin.query(`create or replace function public.k483_boom_note() returns trigger language plpgsql as $$
       begin
-        if new.event_kind_id = 'ticket.due_changed' and new.payload->>'title' like 'K483 壊れる通知%' then raise exception 'K483 の試験で知らせを壊した'; end if;
+        if new.event_kind_id = 'ticket.due_changed' and new.payload->>'title' like 'K483 壊れる通知%' then raise exception 'K483 の試験でお知らせを壊した'; end if;
         return new;
       end $$`);
     await f.admin.query(
@@ -530,7 +530,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect(ls[0]!.changes[0]!.from).toBe(jst(5));
   });
 
-  it("K483-API-030 失敗（手順 S3：証跡を書く）：証跡を書く所で DB が落ちると 500。期限・やり取り・知らせ・証跡は 1 つも残らない（1 つの取引）。ログに理由の字は無い。戻れば同じ操作が通る", async () => {
+  it("K483-API-030 失敗（手順 S3：証跡を書く）：証跡を書く所で DB が落ちると 500。期限・やり取り・お知らせ・証跡は 1 つも残らない（1 つの取引）。ログに理由の字は無い。戻れば同じ操作が通る", async () => {
     const t = await ticket({ due: jst(5), title: "K483 壊れる証跡" });
     const before = await row(t.id);
     await f.admin.query(`create or replace function public.k483_boom_audit() returns trigger language plpgsql as $$

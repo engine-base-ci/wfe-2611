@@ -200,7 +200,7 @@ const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 /** YYYY-MM-DD → 「MM/DD（曜）」（詳細のパネルの書き方） */
 export const mdw = (ymd: string) =>
   `${ymd.slice(5, 7)}/${ymd.slice(8, 10)}（${WEEK[new Date(`${ymd}T00:00:00Z`).getUTCDay()]}）`;
-/** YYYY-MM-DD → 「MM/DD」（ボタンの字・知らせの字） */
+/** YYYY-MM-DD → 「MM/DD」（ボタンの字・お知らせの字） */
 export const md = (ymd: string) => `${ymd.slice(5, 7)}/${ymd.slice(8, 10)}`;
 /** 月の格子の日の名前（「11月5日」） */
 export const dayName = (ymd: string) => `${Number(ymd.slice(5, 7))}月${Number(ymd.slice(8, 10))}日`;

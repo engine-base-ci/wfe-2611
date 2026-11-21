@@ -1,15 +1,15 @@
-// K-463「承認待ちになったとき、承認する人に知らせ（受け箱の行）を書く」の単体の試験（DB と、本物の「AI に任せる」の道・本物の Postgres）。
+// K-463「承認待ちになったとき、承認する人にお知らせ（受け箱の行）を書く」の単体の試験（DB と、本物の「AI に任せる」の道・本物の Postgres）。
 // テストの名前の頭の行 ID（K463-DB-…）は 11_tickets/K-463.md の表の行に 1 対 1 で結ぶ。土台は K-461 の notify.harness.ts（F5 の承認と完了の土台の上）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
 // 試験が決める DB の形（migration 20261123086300_notify_approval_requested.sql）:
 //   app.notify_approval_requested()  trigger 関数（security definer・search_path 固定）。表 approvals への「足す」だけで動く引き金 approvals_notify_requested（after insert・行ごと）が呼ぶ。
 //     引き金の条件：kind が artifact・decision が空・withdrawn_at が空。承認待ちを作る所（app.bridge_finish_job の作る段・承認の後の 24 時間の聞き直し・今後の入口）は 1 つも作り直さない
-//     書く知らせ：宛先は approvals.approver_member_id（今のメンバーで、止められていない・抜けていない人）。tenant_id は承認の会社・channel_id inapp・event_kind_id approval.requested・
+//     書くお知らせ：宛先は approvals.approver_member_id（今のメンバーで、止められていない・抜けていない人）。tenant_id は承認の会社・channel_id inapp・event_kind_id approval.requested・
 //       payload はちょうど { ticket_id, number, title, approval_id }（成果物の本文・理由は入れない）・dedupe_key は approval.requested:<承認の id>・created_by は requested_by・
 //       sent_at・failed_at は空（メールは出さない・D-151.6）・read_at は空
 //     宛先が今のメンバーでない・チケットが無い／消えている・同じ dedupe_key の行が既にある ときは書かず、承認待ちの作成は成功のまま
-//     知らせを書くのに失敗しても（DB が断っても）、承認待ちの作成は止めない（警告だけ・承認待ちを失う方が重い）
+//     お知らせを書くのに失敗しても（DB が断っても）、承認待ちの作成は止めない（警告だけ・承認待ちを失う方が重い）
 import { describe, expect, it } from "vitest";
 import {
   ARTIFACT,
@@ -90,11 +90,11 @@ async function addApproval(
   return r.id;
 }
 
-/** この試験の中だけ、その会社の「承認待ちの知らせ」の書き込みを DB が断るようにし、終わったら外す（書く手順の失敗） */
+/** この試験の中だけ、その会社の「承認待ちのお知らせ」の書き込みを DB が断るようにし、終わったら外す（書く手順の失敗） */
 async function breakNotify<R>(tenantId: string, body: () => Promise<R>): Promise<R> {
   const name = `k463_fail_${tenantId.replace(/-/g, "")}`;
   await f.admin.query(
-    "create or replace function app.k463_test_raise() returns trigger language plpgsql as $$ begin raise exception 'K463 の試験で知らせの書き込みを壊した'; end $$",
+    "create or replace function app.k463_test_raise() returns trigger language plpgsql as $$ begin raise exception 'K463 の試験でお知らせの書き込みを壊した'; end $$",
   );
   await f.admin.query(
     `create trigger ${name} before insert on notifications for each row when (new.event_kind_id = 'approval.requested' and new.tenant_id = '${tenantId}') execute function app.k463_test_raise()`,
@@ -106,7 +106,7 @@ async function breakNotify<R>(tenantId: string, body: () => Promise<R>): Promise
   }
 }
 
-describe("K-463 承認待ちになったとき承認する人に知らせを書く", () => {
+describe("K-463 承認待ちになったとき承認する人にお知らせを書く", () => {
   it("K463-DB-001 本物の道：AI が作る段を終えて承認待ちになると、承認する人（担当者）に受け箱の行が 1 つ。種類・会社・channel・payload の鍵・dedupe_key・起こした人が決めたとおりで、メールの印と読んだ印は空", async () => {
     await ready();
     const tm = await team("AI を動かす人");
@@ -167,7 +167,7 @@ describe("K-463 承認待ちになったとき承認する人に知らせを書�
     );
   });
 
-  it("K463-DB-004 決めても増えない：承認する・差し戻すで承認の行を更新しても、知らせは増えず、前の知らせはそのまま（引き金は足すときだけ）", async () => {
+  it("K463-DB-004 決めても増えない：承認する・差し戻すで承認の行を更新しても、お知らせは増えず、前のお知らせはそのまま（引き金は足すときだけ）", async () => {
     await ready();
     const tm = await team("AI を動かす人");
     const t = await ticket({ assignee: tm.by, title: "承認して使うチケット" });
@@ -183,7 +183,7 @@ describe("K-463 承認待ちになったとき承認する人に知らせを書�
     for (const r of after) expect(r["read_at"]).toBeNull();
   });
 
-  it("K463-DB-005 書かない場合：もう決まっている承認・取り下げた承認を足したときは知らせを書かない", async () => {
+  it("K463-DB-005 書かない場合：もう決まっている承認・取り下げた承認を足したときはお知らせを書かない", async () => {
     await ready();
     const t = await ticket({ assignee: boss, title: "最初から決まっているチケット" });
     await addApproval(t, boss.id, { decision: "approve" });
@@ -192,7 +192,7 @@ describe("K-463 承認待ちになったとき承認する人に知らせを書�
     expect(mine).toEqual([]);
   });
 
-  it("K463-DB-006 宛先が今のメンバーでない：止められた人・会社から抜けた人宛ての承認は、知らせを書かない。承認の行は作られる", async () => {
+  it("K463-DB-006 宛先が今のメンバーでない：止められた人・会社から抜けた人宛ての承認は、お知らせを書かない。承認の行は作られる", async () => {
     await ready();
     const stopped = await member("止められた人");
     const gone = await member("抜けた人");
@@ -211,7 +211,7 @@ describe("K-463 承認待ちになったとき承認する人に知らせを書�
     expect(await rowsOf(gone.id)).toEqual([]);
   });
 
-  it("K463-DB-007 消されたチケットの承認は書かない：チケットが消えているときは知らせを書かず、承認の行は作られる。チケットが無い承認（ticket_id が空）でも落ちない", async () => {
+  it("K463-DB-007 消されたチケットの承認は書かない：チケットが消えているときはお知らせを書かず、承認の行は作られる。チケットが無い承認（ticket_id が空）でも落ちない", async () => {
     await ready();
     const t = await ticket({ assignee: boss, title: "消されたチケット" });
     await f.admin.query("update tickets set deleted_at = now() where id = $1", [t.id]);
@@ -228,10 +228,10 @@ describe("K-463 承認待ちになったとき承認する人に知らせを書�
     expect((await rowsOf(boss.id)).filter((r) => String(r["dedupe_key"]).endsWith(noTicket.id))).toEqual([]);
   });
 
-  it("K463-DB-008 失敗（DB に書く）：知らせの書き込みを DB が断っても、承認待ちの作成は成功する（作る段の終わりは 2xx・承認の行ができ・段は承認待ち）。知らせの行は 1 つも残らない", async () => {
+  it("K463-DB-008 失敗（DB に書く）：お知らせの書き込みを DB が断っても、承認待ちの作成は成功する（作る段の終わりは 2xx・承認の行ができ・段は承認待ち）。お知らせの行は 1 つも残らない", async () => {
     await ready();
     const tm = await team("AI を動かす人");
-    const t = await ticket({ assignee: tm.by, title: "知らせが書けないチケット" });
+    const t = await ticket({ assignee: tm.by, title: "お知らせが書けないチケット" });
     await breakNotify(t.tenant, async () => {
       await aiFinishes(t, tm);
     });
@@ -240,7 +240,7 @@ describe("K-463 承認待ちになったとき承認する人に知らせを書�
     expect(await rowsOf(tm.by.id)).toEqual([]);
   });
 
-  it("K463-DB-009 失敗（知らせ）：知らせが書けなかった承認も、承認待ちの一覧と数には出る。別のチケットの次の承認待ちは知らせも書かれる（失敗が残らない）", async () => {
+  it("K463-DB-009 失敗（お知らせ）：お知らせが書けなかった承認も、承認待ちの一覧と数には出る。別のチケットの次の承認待ちはお知らせも書かれる（失敗が残らない）", async () => {
     await ready();
     const tm = await team("AI を動かす人");
     const broken = await ticket({ assignee: tm.by, title: "書けなかったチケット" });
@@ -257,7 +257,7 @@ describe("K-463 承認待ちになったとき承認する人に知らせを書�
     expect(mine).toHaveLength(1);
   });
 
-  it("K463-DB-010 失敗（証跡）：知らせの書き込みは証跡（audit_events）を増やさない。本文の字（成果物）は知らせにも証跡にも入らない", async () => {
+  it("K463-DB-010 失敗（証跡）：お知らせの書き込みは証跡（audit_events）を増やさない。本文の字（成果物）はお知らせにも証跡にも入らない", async () => {
     await ready();
     const tm = await team("AI を動かす人");
     const t = await ticket({ assignee: tm.by, title: "証跡を見るチケット" });
@@ -292,7 +292,7 @@ describe("K-463 承認待ちになったとき承認する人に知らせを書�
     expect(finishDef.def).not.toContain("approval.requested");
   });
 
-  it("K463-DB-012 24 時間の聞き直しで承認待ちに戻る（切り替わりの瞬間）：承認から 24 時間を過ぎた実行の仕事を PC が取りに来る前の片付けで止めると、新しい承認の行が足されて、承認待ちの知らせが承認の id ごとに 1 つずつ（最初と聞き直しで計 2 つ）になる", async () => {
+  it("K463-DB-012 24 時間の聞き直しで承認待ちに戻る（切り替わりの瞬間）：承認から 24 時間を過ぎた実行の仕事を PC が取りに来る前の片付けで止めると、新しい承認の行が足されて、承認待ちのお知らせが承認の id ごとに 1 つずつ（最初と聞き直しで計 2 つ）になる", async () => {
     await ready();
     const t = await ticket({ title: "24 時間を過ぎるチケット" });
     const a = await approved(t);

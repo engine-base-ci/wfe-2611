@@ -401,7 +401,7 @@ test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）�
   await expect(dlg(page)).toHaveCount(0);
 });
 
-test("K482-UI-012 開始日だけを動かす（棒の左の端をつかんで動かす）：小窓は開かず口に 0 回で、棒は元の位置に戻り、小さな知らせ「開始日だけは、ここでは変えられません。期限といっしょに動かしてください」が出る（開始日だけの変更は理由が要らない口の形があるが、この画面では持たない）", async ({
+test("K482-UI-012 開始日だけを動かす（棒の左の端をつかんで動かす）：小窓は開かず口に 0 回で、棒は元の位置に戻り、小さなお知らせ「開始日だけは、ここでは変えられません。期限といっしょに動かしてください」が出る（開始日だけの変更は理由が要らない口の形があるが、この画面では持たない）", async ({
   page,
 }) => {
   const { c } = await setup(page);
@@ -500,6 +500,19 @@ test("K482-UI-016 空と失敗：棒の行も期限なしも 0 件の最初の�
   await expect(page.getByText("ガントに出すチケットがありません", { exact: true })).toBeVisible();
   await expect(page.getByText("開始日と期限が決まったチケットが、棒になって並びます", { exact: true })).toBeVisible();
   await expect(page.locator(".wx-bar")).toHaveCount(0);
+});
+
+test("K482-UI-022 行の高さは 36px：棒の行の間隔が 36・本体の高さは 18 行ほど（目盛り 28 を引いて 36 で割ると 17 以上 19 以下）（幅 1440）", async ({ page }) => {
+  await setup(page);
+  await openGantt(page);
+  const a = (await bar(page, "EG-100").boundingBox())!;
+  const b = (await bar(page, "EG-118").boundingBox())!;
+  const pitch = Math.abs(b.y - a.y);
+  expect(pitch % 36, "上下の棒の間隔は 36 の倍数").toBe(0);
+  const body = (await page.locator(".k-f7-gantt-body").boundingBox())!;
+  const rows = (body.height - 28) / 36;
+  expect(rows, "本体に入る行の数").toBeGreaterThanOrEqual(17);
+  expect(rows, "本体に入る行の数").toBeLessThanOrEqual(19);
 });
 
 test("K482-UI-021 棒の口が 500：E-PAGE-007 の文と「もう一度」が出て、押すと同じ口を読み直して棒が出る（口は計 2 回）", async ({

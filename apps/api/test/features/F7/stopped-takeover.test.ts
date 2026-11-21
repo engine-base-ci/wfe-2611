@@ -475,8 +475,8 @@ describe("K-485 自分で直す：状態 × 入口 × 利用者の状態", () =>
     expect(await systemLines(s.t).then((l) => l.filter((x) => x.body.includes("自分で進める")))).toHaveLength(0);
   });
 
-  it("K485-API-027 手順「知らせ」は出さない：切り替えても受け箱の行は 1 つも増えない（会社の全体）", async () => {
-    const { p, pc } = await fresh("知らせない人");
+  it("K485-API-027 手順「お知らせ」は出さない：切り替えても受け箱の行は 1 つも増えない（会社の全体）", async () => {
+    const { p, pc } = await fresh("お知らせを出さない人");
     const s = await stopped(p, pc, TEXT.pcClosed);
     const before = await notices();
     expect((await takeover(p, s.runId)).status).toBe(201);

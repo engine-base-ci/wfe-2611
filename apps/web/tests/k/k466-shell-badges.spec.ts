@@ -71,7 +71,7 @@ test('K466-SL-001 外枠は getShell を 1 本読む：ticket-shell.tsx が call
   expect(c).not.toMatch(/useQuery\(\{[^}]*queryKey:\s*APPROVALS_KEY/);
 });
 
-test("K466-SL-002 ベルの数は 99 を超えたら「99+」：components/k/shell.tsx の BellButton が 99+ を出し、読み上げは「知らせ（99 件以上）」。障害の帯 banner は ticket-shell.tsx が読むだけで描かない", () => {
+test("K466-SL-002 ベルの数は 99 を超えたら「99+」：components/k/shell.tsx の BellButton が 99+ を出し、読み上げは「お知らせ（99 件以上）」。障害の帯 banner は ticket-shell.tsx が読むだけで描かない", () => {
   const shell = code(src("components/k/shell.tsx"));
   expect(shell).toContain("99+");
   expect(shell).toContain("99 件以上");
@@ -79,7 +79,7 @@ test("K466-SL-002 ベルの数は 99 を超えたら「99+」：components/k/she
   expect(ts).not.toMatch(/banner\.incidents|maintenance/);
 });
 
-test("K466-SL-003 小さな知らせの置き場（Toaster）は TicketShell に 1 つだけ：ticket-shell.tsx が Toaster を components/k から読んで Shell を包み、security-screen.tsx は Toaster を自分で包まない（同じ id の置き場が 2 つあると同じ知らせが 2 回出る）", () => {
+test("K466-SL-003 小さなお知らせの置き場（Toaster）は TicketShell に 1 つだけ：ticket-shell.tsx が Toaster を components/k から読んで Shell を包み、security-screen.tsx は Toaster を自分で包まない（同じ id の置き場が 2 つあると同じお知らせが 2 回出る）", () => {
   const ts = code(src("features/F4/create-ticket/ticket-shell.tsx"));
   expect(ts).toMatch(/import\s*\{[^}]*\bToaster\b[^}]*\}\s*from\s*"@\/components\/k"/);
   expect(ts).toMatch(/<Toaster>[\s\S]*<Shell\b[\s\S]*<\/Shell>[\s\S]*<\/Toaster>/);
@@ -219,14 +219,14 @@ test("K466-UI-005 グループの件数 0 は数を出さない（D-144.3・K-46
   await expect(leftNav(page).locator(".k-nav-sec")).toHaveCount(0);
 });
 
-test("K466-UI-006 ベルの数：未読 3 は「3」（読み上げ「知らせ（3 件）」）・0 は数の字も件数の読み上げも無い・100 は「99+」（読み上げ「知らせ（99 件以上）」）。この葉ではベルは押せない形のまま", async ({
+test("K466-UI-006 ベルの数：未読 3 は「3」（読み上げ「お知らせ（3 件）」）・0 は数の字も件数の読み上げも無い・100 は「99+」（読み上げ「お知らせ（99 件以上）」）。この葉ではベルは押せない形のまま", async ({
   page,
 }) => {
   for (const [unread, text, label] of [
-    [3, "3", "知らせ（3 件）"],
-    [0, "", "知らせ"],
-    [99, "99", "知らせ（99 件）"],
-    [100, "99+", "知らせ（99 件以上）"],
+    [3, "3", "お知らせ（3 件）"],
+    [0, "", "お知らせ"],
+    [99, "99", "お知らせ（99 件）"],
+    [100, "99+", "お知らせ（99 件以上）"],
   ] as const) {
     await openScreen(page, "list", { ...BADGES, unread });
     await expect(bell(page)).toHaveCount(1);
@@ -317,10 +317,10 @@ test("K466-UI-011 障害の帯：getShell の banner に障害（title）と保�
   expect(await overflowX(page)).toBe(0);
 });
 
-test("K466-UI-015 小さな知らせの置き場：一覧・詳細・承認待ちの 3 画面で、置き場（section の aria-label が「知らせ」で始まる）がちょうど 1 つ（0 個で緑にしない・ログインと安全の包みを外したことは K466-SL-003 が読む）", async ({
+test("K466-UI-015 小さなお知らせの置き場：一覧・詳細・承認待ちの 3 画面で、置き場（section の aria-label が「お知らせ」で始まる）がちょうど 1 つ（0 個で緑にしない・ログインと安全の包みを外したことは K466-SL-003 が読む）", async ({
   page,
 }) => {
-  const toasters = (p: Page) => p.locator('section[aria-label^="知らせ "]');
+  const toasters = (p: Page) => p.locator('section[aria-label^="お知らせ "]');
   for (const s of SCREENS) {
     await openScreen(page, s, BADGES);
     await expect(toasters(page), s).toHaveCount(1);
@@ -364,7 +364,7 @@ for (const [label, over] of [
     await expect(leftNav(page).getByRole("link", { name: /^チケット/ })).toHaveCount(0);
     await expect(leftNav(page).locator(".k-nav-badge")).toHaveCount(0);
     await expect(groupRows(page)).toHaveCount(0);
-    await expect(bell(page)).toHaveAttribute("aria-label", "知らせ");
+    await expect(bell(page)).toHaveAttribute("aria-label", "お知らせ");
     expect(count(m, "/api/v1/shell")).toBe(1);
     expect(errors, errors.join("\n")).toEqual([]);
   });

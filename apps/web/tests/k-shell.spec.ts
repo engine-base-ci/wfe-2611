@@ -72,7 +72,7 @@ test("KN105-005 上の帯：いまの場所・探す・知らせの数・自分�
   await box.fill("請求");
   await box.press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "「請求」を探す" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "知らせ（3 件）" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "お知らせ（3 件）" })).toBeVisible();
   await page.getByRole("button", { name: "自分のメニュー" }).click();
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem", { name: "自分の設定" })).toBeVisible();

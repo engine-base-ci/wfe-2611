@@ -303,7 +303,7 @@ test("K478-UI-013 キーボード：札に焦点を置いて Space で押せ、�
 });
 
 // ---------------------------------------------------------------- 自分に関わるもの：見え方の設定（自分だけ・端末に覚える）
-test("K478-UI-014 自分に関わるものの見え方：「上の数字」の「期限切れ」を外すと札が 3 つになり、「右に出すもの」の「最近の知らせ」を外すと右の列の見出しが消える。開き直しても残り、「はじめに戻す」で元に戻る（口は呼ばない）", async ({
+test("K478-UI-014 自分に関わるものの見え方：「上の数字」の「期限切れ」を外すと札が 3 つになり、「右に出すもの」の「最近のお知らせ」を外すと右の列の見出しが消える。開き直しても残り、「はじめに戻す」で元に戻る（口は呼ばない）", async ({
   page,
 }) => {
   const m = await mockMine(page);
@@ -314,10 +314,10 @@ test("K478-UI-014 自分に関わるものの見え方：「上の数字」の�
   await settingsBtn(page).click();
   const dlg = page.getByRole("dialog", { name: "自分に関わるものの見え方", exact: true });
   await dlg.getByRole("checkbox", { name: "期限切れ", exact: true }).uncheck();
-  await dlg.getByRole("checkbox", { name: "最近の知らせ", exact: true }).uncheck();
+  await dlg.getByRole("checkbox", { name: "最近のお知らせ", exact: true }).uncheck();
   await expect(cards(page).getByRole("button")).toHaveCount(3);
   await expect(card(page, "期限切れ")).toHaveCount(0);
-  await expect(side(page).getByRole("heading", { name: "最近の知らせ", exact: true })).toHaveCount(0);
+  await expect(side(page).getByRole("heading", { name: "最近のお知らせ", exact: true })).toHaveCount(0);
   await expect(side(page).getByRole("heading", { name: "自分の承認を待っているもの", exact: true })).toBeVisible();
   await page.reload();
   await expect(rowsOf(page)).toHaveCount(3);
@@ -325,7 +325,7 @@ test("K478-UI-014 自分に関わるものの見え方：「上の数字」の�
   await settingsBtn(page).click();
   await dlg.getByRole("button", { name: "はじめに戻す", exact: true }).click();
   await expect(cards(page).getByRole("button")).toHaveCount(4);
-  await expect(side(page).getByRole("heading", { name: "最近の知らせ", exact: true })).toBeVisible();
+  await expect(side(page).getByRole("heading", { name: "最近のお知らせ", exact: true })).toBeVisible();
   expect(writes.n).toBe(0);
   expect(m.listCalls.length).toBeGreaterThanOrEqual(calls);
   expect(await page.evaluate((k) => window.localStorage.getItem(k), MINE_KEY)).not.toBeNull();
@@ -668,6 +668,28 @@ test("K478-UI-023 幅 320・375・768・1024・1440：自分に関わるもの�
   await expect(chip(page, "自分が担当")).toHaveAttribute("aria-pressed", "true");
 });
 
+test("K478-UI-029 タブと数の札の間は 16px（札のある画面は全部同じ部品）／幅 375 は一覧の並びだけが縦に送れる（頁の全体・上の帯・下のタブ・頭・絞りの札は動かない）", async ({
+  page,
+}) => {
+  await mockMine(page);
+  await open(page, "/tickets", 1440);
+  await expect(cards(page)).toBeVisible();
+  const tabs = (await page.locator(".k-list-views").boundingBox())!;
+  const top = (await cards(page).boundingBox())!;
+  expect(Math.round(top.y - (tabs.y + tabs.height)), "タブの下から数の札の上まで").toBe(16);
+  await open(page, "/tickets", 375);
+  await expect(page.locator(".k-f7-overview-mrow").first()).toBeVisible();
+  const list = page.locator(".k-f7-overview-phone-list");
+  expect(await list.evaluate((e) => getComputedStyle(e).overflowY), "一覧の並びが縦に送れる").toBe("auto");
+  const page375 = await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
+  expect(page375, "頁の全体は縦に送れない").toBeLessThanOrEqual(0);
+  const chipsY = (await page.locator(".k-f7-overview-phone-chips").boundingBox())!.y;
+  const barY = (await page.locator("header.k-bar").boundingBox())!.y;
+  await list.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  expect((await page.locator(".k-f7-overview-phone-chips").boundingBox())!.y, "絞りの札は動かない").toBe(chipsY);
+  expect((await page.locator("header.k-bar").boundingBox())!.y, "上の帯は動かない").toBe(barY);
+});
+
 test("K478-UI-024 絞るのは読むだけ：札・絞りの札・並び・条件・表示設定をひととおり操作しても、書く口（POST・PATCH・DELETE）は 0 回。口の数は 開いたとき一覧 1 回・絞るたびに 1 回で、人・段・種別の口は多くて 1 回ずつ（同じ口を二重に読まない）", async ({
   page,
 }) => {
@@ -695,6 +717,7 @@ const CTRL = ["width", "height", "x", "y", "font-size", "color", "background-col
 const BOXP = ["width", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const pair = (role: string, sel: string, props: string[]) => ({ name: role, role, canvas: sel, app: sel, props });
 const MINE_PAIRS = [
+  pair("tabs", ".k-list-views", ["y", "height"]),
   pair("cards", '[aria-label="数の札"]', BOXP),
   pair("card", '[aria-label="数の札"] > button', CTRL),
   pair("chips", '[aria-label="絞りの札"]', ["x", "y", "width"]),

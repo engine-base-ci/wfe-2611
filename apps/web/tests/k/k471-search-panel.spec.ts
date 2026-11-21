@@ -1,9 +1,9 @@
 // K-471「画面：探す欄（⌘K・種類の札・上下と Enter・空・探している間・探せなかった・スマホ）」の画面の試験（実 Chrome・実装より先に積む）。
-//   正のモック：/dev/mock/f7 の f7-search-start・f7-search-results・f7-search-empty・f7-search-wait・f7-search-mobile（下絵を見た会話で代表が OK）。
+//   正のモック：/dev/mock/f7 の f7-search-start・f7-search-results・f7-search-empty・f7-search-wait・f7-search-failed・f7-search-mobile（下絵を見た会話で代表が OK）。
 //   本物にするのは features/F7/search/ の差し込み口の先（K-599 の useSearchSlot・SearchSlot）。口は search（K-468〜K-470・GET /api/v1/search・
 //   答えは { data: SearchHit[] }・SearchHit は kind・id・title・snippet・url の 5 つ・問い合わせ q・kinds・limit）。口は網の手前で差し替える
 //   （土台 tests/k/list-mock.ts の上に tests/k/f7-shell-mock.ts の mockShell・mockSearch）。
-//   広い幅：上の帯の探す欄に焦点（または ⌘K）で、探す箱が右の中央に重なって開き、箱の入力に焦点が移る。打つと 200 ミリ秒の間をおいて口を 1 回呼ぶ
+//   広い幅：上の帯の探す欄に焦点（または ⌘K）で、探す箱が画面の中央（上から 144・後ろに薄い幕）に重なって開き、箱の入力に焦点が移る。打つと 200 ミリ秒の間をおいて口を 1 回呼ぶ
 //   （打つたびには呼ばない）。結果は種類ごと（チケット・決定・会話・ナレッジ）に上位 5 件。札は件数を出さず、クライアントで種類を絞る（口は呼び直さない）。
 //   ↑↓ で選び Enter で開く。Esc・外を押すで閉じ、閉じたら打った字を捨てる。スマホ（767 以下）：虫眼鏡で帯の欄が開き、打った字は帯の欄に入る。
 //   固定の待ちは使わない（要素と口の数を待つ）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -89,7 +89,7 @@ async function typeQuery(page: Page, m: SearchMock, q = QUERY, calls = 1) {
   await expect.poll(() => m.calls.length).toBe(calls);
 }
 
-test("K471-UI-001 広い幅：上の帯の探す欄に焦点を置く（⌘K・Ctrl+K でも）と箱が重なって開き、箱の入力に焦点が移る。打つ前は口を呼ばず、案内の 1 行と「別の時：⌘K で開く」。画面（URL・一覧の表）は動かない", async ({
+test("K471-UI-001 広い幅：上の帯の探す欄に焦点を置く（⌘K・Ctrl+K でも）と箱が重なって開き、箱の入力に焦点が移る。打つ前は口を呼ばず、案内の 1 行（「別の時：⌘K で開く」は出さない）。画面（URL・一覧の表）は動かない", async ({
   page,
 }) => {
   const m = await setup(page);
@@ -102,7 +102,7 @@ test("K471-UI-001 広い幅：上の帯の探す欄に焦点を置く（⌘K・C
   await expect(
     panel(page).getByText("探したい言葉を打つと、チケット・ナレッジ・決定・会話をまとめて探します"),
   ).toBeVisible();
-  await expect(panel(page).getByText("別の時：⌘K で開く")).toBeVisible();
+  await expect(panel(page).getByText("別の時：⌘K で開く")).toHaveCount(0);
   expect(m.calls).toEqual([]);
   expect(page.url()).toBe(url);
   await expect(page.getByRole("table", { name: "チケットの一覧" })).toBeVisible();
@@ -381,8 +381,35 @@ test("K471-UI-014 スマホ（幅 375）：虫眼鏡で帯いっぱいに欄が�
   await expect(bar(page).getByRole("button", { name: "探す", exact: true })).toBeFocused();
 });
 
+test("K471-UI-018 広い幅で箱を開く：後ろに薄い幕（箱の 1 つ下の層）・箱は画面の横の中央・探す入力は箱の中に 1 つだけで、焦点が移っても縁の色は変わらない・帯の探す欄には字が入らない", async ({
+  page,
+}) => {
+  await setup(page);
+  const before = await barInput(page).evaluate((e) => getComputedStyle(e).outlineStyle);
+  await page.keyboard.press("Control+k");
+  await expect(panelInput(page)).toBeFocused();
+  const scrim = page.locator(".k-f7-search-scrim");
+  await expect(scrim).toHaveCount(1);
+  const [sz, pz] = await Promise.all([
+    scrim.evaluate((e) => Number(getComputedStyle(e).zIndex)),
+    panel(page).evaluate((e) => Number(getComputedStyle(e).zIndex)),
+  ]);
+  expect(sz, "幕は箱の 1 つ下の層").toBe(pz - 1);
+  const vp = page.viewportSize()!;
+  const sb = (await scrim.boundingBox())!;
+  expect([Math.round(sb.x), Math.round(sb.y), Math.round(sb.width), Math.round(sb.height)]).toEqual([0, 0, vp.width, vp.height]);
+  const box = (await panel(page).boundingBox())!;
+  expect(Math.abs(box.x - (vp.width - box.x - box.width)), "左右の余りが等しい").toBeLessThan(2);
+  await expect(panel(page).locator("input")).toHaveCount(1);
+  expect(await panelInput(page).evaluate((e) => getComputedStyle(e).outlineStyle), "入力の縁は変えない").toBe("none");
+  expect(await barInput(page).evaluate((e) => getComputedStyle(e).outlineStyle), "帯の欄の縁は焦点の前と同じ").toBe(before);
+  await page.keyboard.type("見積");
+  await expect(panelInput(page)).toHaveValue("見積");
+  await expect(barInput(page)).toHaveValue("");
+});
+
 for (const w of [320, 768, 1024, 1440] as const) {
-  test(`K471-UI-015 幅 ${w}：結果が出ている間も箱は画面の中に収まり（左右・下）、横溢れ 0。広い幅は右の中央・狭い幅（767 以下）は帯の下の全幅`, async ({
+  test(`K471-UI-015 幅 ${w}：結果が出ている間も箱は画面の中に収まり（左右・下）、横溢れ 0。広い幅は画面の中央・狭い幅（767 以下）は帯の下の全幅`, async ({
     page,
   }) => {
     const m = await setup(page, ROWS, { width: w });

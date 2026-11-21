@@ -34,7 +34,7 @@ export const TEXT: Readonly<Record<string, string>> = {
   [DUE_STALE]: "ほかの人が先に期限を変えました。開き直してから、もう一度変えてください",
   [DUE_PAST]: "期限は今日か、それより後の日にしてください",
 };
-export const DUE_KIND = "ticket.due_changed"; // 受け箱の知らせの種類（K-461 の kinds.ts が札と行き先を持つ）
+export const DUE_KIND = "ticket.due_changed"; // 受け箱のお知らせの種類（K-461 の kinds.ts が札と行き先を持つ）
 export const REASON_MAX = 200;
 
 export let f: Fixture;

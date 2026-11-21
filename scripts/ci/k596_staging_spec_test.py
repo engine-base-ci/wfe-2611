@@ -130,7 +130,7 @@ class DailyStagingShape(unittest.TestCase):
         spec = code(SPEC)
         for limit in ("firstView", "toApproval"):
             self.assertRegex(spec, rf"timeout:\s*LIMIT\.{limit}\b", f"待ち（LIMIT.{limit}）が試験の timeout に渡る")
-        self.assertRegex(spec, r"firstView:\s*30_000", "PC の輪の最初の知らせは 30 秒まで")
+        self.assertRegex(spec, r"firstView:\s*30_000", "PC の輪の最初の合図は 30 秒まで")
         self.assertRegex(spec, r"toApproval:\s*120_000", "承認待ちの帯は 120 秒まで")
         self.assertRegex(code(STEPS), r"timeout:\s*90_000", "確認のメールが Resend の記録に出るのを待つのは 90 秒まで")
         for name in titles():

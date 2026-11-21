@@ -81,9 +81,9 @@ export const RESTORE_RE = /^\/api\/v1\/tickets\/[^/]+\/restore$/;
 export const SAVED_RE = /^\/api\/v1\/saved_views$/;
 
 // ---------------------------------------------------------------- 鈴・探す・絞って保存・期限・消す（K-467・K-471・K-478・K-479・K-484・K-590）
-/** 外枠の鈴（名前は「知らせ」か「知らせ（N 件）」） */
-export const bell = (page: Page): Locator => page.getByRole("button", { name: /^知らせ/ }).first();
-export const noticeBox = (page: Page): Locator => page.getByRole("region", { name: "知らせ", exact: true });
+/** 外枠の鈴（名前は「お知らせ」か「お知らせ（N 件）」） */
+export const bell = (page: Page): Locator => page.getByRole("button", { name: /^お知らせ/ }).first();
+export const noticeBox = (page: Page): Locator => page.getByRole("region", { name: "お知らせ", exact: true });
 export async function openBell(page: Page): Promise<Locator> {
   await bell(page).click();
   await expect(noticeBox(page)).toBeVisible();

@@ -4,7 +4,7 @@
 //   口は網の手前で差し替える（前からの土台 mockApi の上に tests/k/delete-mock.ts の mockDelete）。口の形と番号は K-487・K-488・K-489 の md に合わせる。
 //   消す人かどうかは画面では決めない（口が決める）：「…」の「消す」は誰にでも押せ、下見の口が 403 を返したら小窓に断りだけを出す。
 //   下見の答えは件数だけ（つながりの番号・承認の宛先の名前は無い）。宛先の名前は getTicket の approval.approver_name から。
-//   押した直後の口の数は expect.poll で待つ。固定の待ちは使わない（要素と答えを待つ。5 秒で消える知らせは「消えるのを待つ」形で見る）。
+//   押した直後の口の数は expect.poll で待つ。固定の待ちは使わない（要素と答えを待つ。5 秒で消えるお知らせは「消えるのを待つ」形で見る）。
 //   文は正本 errors.json の 1 件（番号で引く）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -200,6 +200,31 @@ test("K590-UI-005 子・孫がいる親：3 択の小窓（案内「このチケ
   expect(d.deletes).toEqual([]);
 });
 
+for (const w of [375, 1440] as const) {
+  test(`K590-UI-028 幅 ${w}：子・孫の扱いの 3 択で、ラジオの丸の中心が、その選択肢の文の 1 行目の中心と 1px 以内でそろう`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: w, height: w === 375 ? 812 : 900 });
+    const d = await setup(page, children());
+    await openDetail(page, d);
+    await openConfirm(page);
+    await expect(dlg(page).getByRole("radio")).toHaveCount(3);
+    const gaps = await dlg(page)
+      .locator(".k-f7-del-choice")
+      .evaluateAll((labels) =>
+        labels.map((l) => {
+          const r = l.querySelector("input")!.getBoundingClientRect();
+          const text = l.querySelector(".k-f7-del-choice-text")!;
+          const cs = getComputedStyle(text);
+          const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5;
+          const first = text.getBoundingClientRect().top + line / 2;
+          return Math.abs(r.top + r.height / 2 - first);
+        }),
+      );
+    expect(Math.max(...gaps), `ずれ（px）${gaps.join("・")}`).toBeLessThanOrEqual(1);
+  });
+}
+
 test("K590-UI-006 別の親へ移す：親を探す欄（前からの「親のチケット」）で「保守」と打つと候補が出て、選ぶと「消す」が押せる。口の問い合わせは children=move・parent_id＝選んだ親", async ({
   page,
 }) => {
@@ -284,7 +309,7 @@ test("K590-UI-009 移す先が選べない（409・E-DEL-011 自分か子孫／4
   }
 });
 
-test("K590-UI-010 消す（正常・子なし）：理由を書いて消すと口に 1 回（問い合わせは reason だけ）。小窓が閉じ、一覧（/tickets）へ移り、小さな知らせ「EG-128 を消しました」と「元に戻す」が出て、一覧に EG-128 は無い", async ({
+test("K590-UI-010 消す（正常・子なし）：理由を書いて消すと口に 1 回（問い合わせは reason だけ）。小窓が閉じ、一覧（/tickets）へ移り、小さなお知らせ「EG-128 を消しました」と「元に戻す」が出て、一覧に EG-128 は無い", async ({
   page,
 }) => {
   const d = await setup(page);
@@ -318,7 +343,7 @@ test("K590-UI-011 再取得：消した後にそのチケットを開き直す�
   await expect(listLink(page, TITLE)).toHaveCount(0);
 });
 
-test("K590-UI-012 元に戻す：知らせの「元に戻す」を押すと戻す口を 1 回呼び、そのチケットの詳細へ戻り、知らせ「EG-128 を元に戻しました」が出る。一覧にもまた出る（再取得）", async ({
+test("K590-UI-012 元に戻す：お知らせの「元に戻す」を押すと戻す口を 1 回呼び、そのチケットの詳細へ戻り、お知らせ「EG-128 を元に戻しました」が出る。一覧にもまた出る（再取得）", async ({
   page,
 }) => {
   const d = await setup(page);
@@ -336,7 +361,7 @@ test("K590-UI-012 元に戻す：知らせの「元に戻す」を押すと戻�
   await expect(listLink(page, TITLE)).toBeVisible();
 });
 
-test("K590-UI-013 知らせは 5 秒で消える：消えた後は「元に戻す」が無く、戻す口は 0 回（消えた後に戻すのは記録の画面・F10）", async ({
+test("K590-UI-013 お知らせは 5 秒で消える：消えた後は「元に戻す」が無く、戻す口は 0 回（消えた後に戻すのは記録の画面・F10）", async ({
   page,
 }) => {
   const d = await setup(page);
@@ -356,7 +381,7 @@ for (const [status, code] of [
   [409, E.restoreExpired],
   [409, E.restoreParentGone],
 ] as const) {
-  test(`K590-UI-014 戻せない（${status}・${code}）：失敗の知らせに正本の文が出て、自分で閉じるまで残る。一覧のまま移らず、戻す口は 1 回`, async ({
+  test(`K590-UI-014 戻せない（${status}・${code}）：失敗のお知らせに正本の文が出て、自分で閉じるまで残る。一覧のまま移らず、戻す口は 1 回`, async ({
     page,
   }) => {
     const d = await setup(page);
@@ -640,7 +665,7 @@ const DRIVE: Record<string, { widths: readonly number[]; skip?: string[]; go: (p
       },
     },
     "f7-delete-undo": {
-      // 消えた後の一覧の中身は本番の口の答え（モックの一覧とは顔ぶれが違う）。知らせと「元に戻す」だけを比べる
+      // 消えた後の一覧の中身は本番の口の答え（モックの一覧とは顔ぶれが違う）。お知らせと「元に戻す」だけを比べる
       widths: [375, 1440],
       go: async (p, w) => {
         const d = await setup(p);
@@ -653,7 +678,7 @@ const DRIVE: Record<string, { widths: readonly number[]; skip?: string[]; go: (p
   };
 for (const [id, c] of Object.entries(DRIVE)) {
   for (const w of c.widths) {
-    test(`K590-UI-025 ${id} 幅 ${w}：「…」の箱・確認の小窓・断り・知らせの値がモックと同じ（共通の道具 matchMock・役は DELETE_PAIRS）`, async ({
+    test(`K590-UI-025 ${id} 幅 ${w}：「…」の箱・確認の小窓・断り・お知らせの値がモックと同じ（共通の道具 matchMock・役は DELETE_PAIRS）`, async ({
       browser,
     }) => {
       const { rows, bad } = await matchMock(browser, id, w, (p) => c.go(p, w), {
