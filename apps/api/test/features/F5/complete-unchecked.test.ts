@@ -1,10 +1,10 @@
 // K-566「完了の口の直し」の単体の試験（口・本物の DB・本物の PC の印）。名前の頭の行 ID（K566-API-…）は 11_tickets/K-566.md の表と 1 対 1。
-//   完了にするとき、本文のチェックの箱と確認項目の未チェックは「数えて返すだけ」で止めない（D-150.42）。実施事項の番号の入力 todo_checked・todo_version は
-//   K-578 の後は契約から外した（送ると 422）。本文の行（鍵 body）が在れば文書の木の taskItem を数え、無ければ 0（前の実施事項の区画 todo は読まない）。
+//   完了にするとき、本文のチェックの箱と確認項目の未チェックは「数えて返すだけ」で止めない（D-150.42）。本文の行（鍵 body）が在れば文書の木の taskItem を数える。
+//   実施事項の番号の入力 todo_checked・todo_version を送ったときの振る舞い・本文の行が無いチケットの数え方・関数の引数は、
+//   区画の道が在る間だけの姿なので、行 006・007・009・014 は complete-unchecked-legacy-sections.test.ts（K-578 がファイルごと消す。その後の姿は K578-API-015〜018）。
 //   土台は approve-complete.harness.ts（チケットは DB に直に置く・前の形の区画つき。本文の行はこの試験の中で足す）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 import { describe, expect, it } from "vitest";
-import { withTenant, type TenantContext } from "@kaname/db/context";
 import { type Transport } from "@kaname/notify";
 import { approveHooks } from "../../../src/features/F5/approve-complete/index.js";
 import {
@@ -14,7 +14,6 @@ import {
   CONF_ALREADY,
   f,
   hooks,
-  T,
   boss,
   writer,
   json,
@@ -156,33 +155,6 @@ describe("K-566 完了の口の直し：未チェックは数えて返すだけ�
     expect((await completeAndCount(t)).specs).toBe(2);
   });
 
-  it("K566-API-006 止めない：未チェックが残っていても（本文の箱・確認項目とも）conditions_confirmed だけで 201 で、E-VAL-022・E-CONF-017 は出ない（K-578 の後は todo_checked・todo_version を送らない）", async () => {
-    const t = await ticket();
-    await executed(t);
-    await putBody(t, docOf(taskList(task("未", false))));
-    await addSpec(t, "未の確認項目");
-    const r = await complete(boss, t.id, await completeBody(t));
-    expect(r.status, await r.clone().text()).toBe(201);
-    const text = JSON.stringify(await json(r));
-    expect(text).not.toContain("E-VAL-022");
-    expect(text).not.toContain("E-CONF-017");
-  });
-
-  it("K566-API-007 入力：conditions_confirmed だけで 201。todo_checked・todo_version は契約に無い欄なので、どんな値でも（形の誤りも・範囲の外の番号も）422・E-VAL-022 は出ない・完了にならない（K-578）", async () => {
-    const t = await ticket();
-    await executed(t);
-    const ok = await complete(boss, t.id, { conditions_confirmed: true });
-    expect(ok.status, await ok.clone().text()).toBe(201);
-    const u = await ticket();
-    await executed(u);
-    for (const bad of [{ todo_checked: [] }, { todo_checked: [-5, 99] }, { todo_checked: ["a"] }, { todo_checked: "0,1" }, { todo_version: 1 }, { todo_version: "1" }]) {
-      const r = await complete(boss, u.id, { conditions_confirmed: true, ...bad });
-      expect(r.status, JSON.stringify(bad)).toBe(422);
-      expect(JSON.stringify(await json(r)), JSON.stringify(bad)).not.toContain("E-VAL-022");
-    }
-    expect(await stageKeyOf(u.id)).toBe("doing");
-  });
-
   it("K566-API-008 conditions_confirmed が無い・false：422・E-VAL-023（欄 conditions_confirmed）。何も書かない（前のまま）", async () => {
     const t = await ticket();
     await executed(t);
@@ -194,21 +166,6 @@ describe("K-566 完了の口の直し：未チェックは数えて返すだけ�
       expect(JSON.stringify(j.details)).toContain("conditions_confirmed");
     }
     expect(await stageKeyOf(t.id)).toBe("doing");
-  });
-
-  it("K566-API-009 本文の行が無い（前の形・K-575 の移しで本文にならなかった物）：実施事項の区画は読まず、body は 0（K-578）。区画は書き換えない", async () => {
-    const t = await ticket({ todo: "- 請求書を作る\n- [x] 先方に送る\n- [X] 控える\n説明の行" });
-    await executed(t);
-    const before = await one<{ version: number; text: string }>(
-      "select version, body->>'text' as text from ticket_sections where ticket_id = $1 and section_key = 'todo'",
-      [t.id],
-    );
-    expect(await completeAndCount(t)).toEqual({ body: 0, specs: 0 });
-    expect(
-      await one("select version, body->>'text' as text from ticket_sections where ticket_id = $1 and section_key = 'todo'", [
-        t.id,
-      ]),
-    ).toEqual(before);
   });
 
   it("K566-API-010 本文の行が在るとき、前の実施事項の区画は数えない（区画に未済みの行が残っていても body は本文の行だけで決まる）", async () => {
@@ -261,34 +218,6 @@ describe("K-566 完了の口の直し：未チェックは数えて返すだけ�
     const u = data["unchecked"] as Record<string, unknown>;
     expect(Object.keys(u).sort()).toEqual(["body", "specs"]);
     for (const v of Object.values(u)) expect(Number.isInteger(v) && (v as number) >= 0).toBe(true);
-  });
-
-  it("K566-API-014 DB の関数を直に呼ぶ（2 層目）：app.ticket_complete は 2 引数（uuid・boolean・K-578 が実施事項の番号と版の引数を外した）で答えに unchecked を持つ。app.ticket_body_unchecked は null・空の jsonb・文字を 0 と数え、入れ子を数える", async () => {
-    const t = await ticket();
-    await executed(t);
-    await putBody(t, docOf(taskList(task("未", false))));
-    const ctx: TenantContext = { tenantId: T.tenantId, userId: boss.id, role: "member", stepUpAt: null };
-    const out = await withTenant(f.pool, ctx, (cl) =>
-      cl.query<{ v: { unchecked?: { body: number; specs: number } } }>(
-        "select app.ticket_complete($1, true) as v",
-        [t.id],
-      ),
-    );
-    expect(out.rows[0]!.v.unchecked).toEqual({ body: 1, specs: 0 });
-    const sig = await f.admin.query<{ args: string }>(
-      "select pg_get_function_identity_arguments(p.oid) as args from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and p.proname = 'ticket_complete'",
-    );
-    expect(sig.rows.map((x) => x.args)).toEqual(["p_ticket uuid, p_confirmed boolean"]);
-    const cnt = async (j: unknown) =>
-      Number(
-        (
-          await f.admin.query<{ n: number }>("select app.ticket_body_unchecked($1::jsonb) as n", [JSON.stringify(j)])
-        ).rows[0]!.n,
-      );
-    expect(await cnt(null)).toBe(0);
-    expect(await cnt({})).toBe(0);
-    expect(await cnt("文字")).toBe(0);
-    expect(await cnt(docOf(taskList(task("a", false, [taskList(task("b", false))]))))).toBe(2);
   });
 
   it("K566-API-015 ほかの断りが先：未チェックがあっても、終わっていない子が在れば 422・E-VAL-024（完了にならない）。もう完了していれば 409・E-CONF-018", async () => {

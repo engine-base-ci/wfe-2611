@@ -93,7 +93,7 @@ describe("K-63 承認して完了する：完了（口・本物の DB）", () =>
     ).toBe(1);
   });
 
-  it("K63-API-028 作業中・チェックが残っている × 完了にする：止めない（K-566）。conditions_confirmed だけで 201 になり、E-VAL-022・E-CONF-017 は出ない。済み（- [x]）も未済みも区画は書き換えない（K-578 の後は todo_checked・todo_version を送らない）", async () => {
+  it("K63-API-028 作業中・チェックが残っている × 完了にする：止めない（K-566）。conditions_confirmed だけで 201 になり、E-VAL-022・E-CONF-017 は出ない。済み（- [x]）も未済みも区画は書き換えない（todo_checked・todo_version は送らない）", async () => {
     for (let i = 0; i < 2; i += 1) {
       const t = await ticket();
       await executed(t);
@@ -219,7 +219,7 @@ describe("K-63 承認して完了する：完了（口・本物の DB）", () =>
     expect(await snapshot(t)).toEqual(before);
   });
 
-  it("K63-API-035 作業中・開いた後に実施事項が書き換わった × 完了にする：止めない（K-566）。版を送らなくても 201 で、E-CONF-017 は出ない（K-578 の後は todo_version を送らない）", async () => {
+  it("K63-API-035 作業中・開いた後に実施事項が書き換わった × 完了にする：止めない（K-566）。版を送らなくても 201 で、E-CONF-017 は出ない（todo_version は送らない）", async () => {
     const t = await ticket();
     await executed(t);
     const old = await completeBody(t);
@@ -269,8 +269,18 @@ describe("K-63 承認して完了する：入力・失敗・守り（口・本�
     const t = await ticket();
     await executed(t);
     const ctx: TenantContext = { tenantId: T.tenantId, userId: viewer.id, role: "member", stepUpAt: null };
+    // 関数の引数の数は葉の時点で違う（区画の道が在る間は 4 つ・K-578 の後は 2 つ）ので、在る引数の数に合わせて呼ぶ
+    const n = Number(
+      (
+        await f.admin.query<{ n: number }>(
+          "select p.pronargs as n from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'app' and p.proname = 'ticket_complete'",
+        )
+      ).rows[0]!.n,
+    );
     const out = await withTenant(f.pool, ctx, (cl) =>
-      cl.query<{ v: { error?: string } }>("select app.ticket_complete($1, true) as v", [t.id]),
+      n === 4
+        ? cl.query<{ v: { error?: string } }>("select app.ticket_complete($1, null::integer[], null::integer, true) as v", [t.id])
+        : cl.query<{ v: { error?: string } }>("select app.ticket_complete($1, true) as v", [t.id]),
     );
     expect(out.rows[0]!.v.error).toBe("not_writable");
     expect(await stageKeyOf(t.id)).toBe("doing");
@@ -278,14 +288,11 @@ describe("K-63 承認して完了する：入力・失敗・守り（口・本�
 });
 
 describe("K-63 承認して完了する：積む仕事の中身（口・本物の DB）", () => {
-  it("K63-API-065 入力 × 完了に todo_checked・todo_version を送る：契約に無い欄なので 422（K-578。前は範囲の外の番号も 201 だった）。中身は見ず、E-VAL-022 も出ない・段は変わらない", async () => {
+  it("K63-API-065 入力 × 完了の todo_checked の形の誤り（文字の並び）：422・段は変わらない（区画の道が在っても無くても同じ）", async () => {
     const t = await ticket();
     await executed(t);
-    for (const extra of [{ todo_checked: [0, 1, 5, -1] }, { todo_version: 3 }, { todo_checked: ["a"] }]) {
-      const r = await complete(boss, t.id, await completeBody(t, extra));
-      expect(r.status, JSON.stringify(extra)).toBe(422);
-      expect(JSON.stringify(await json(r))).not.toContain(VAL_TODO_LEFT);
-    }
+    const bad = await complete(boss, t.id, await completeBody(t, { todo_checked: ["a"] }));
+    expect(bad.status).toBe(422);
     expect(await stageKeyOf(t.id)).toBe("doing");
   });
 

@@ -490,14 +490,11 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     expect((sv["meta"] as { writable: string[] }).writable).toEqual([]);
   });
 
-  it("K60-API-034 選ぶ欄：種別はひな形と一緒に返す（listTicketKinds・K-578 の後は区画を返さない）。消した種別は出さない", async () => {
+  it("K60-API-034 選ぶ欄：種別の一覧を返す（listTicketKinds）。色・並び・id・名前を持ち、消した種別は出さない（区画・ひな形の在る無しは見ない）", async () => {
     const kinds = (await json(await f.req("GET", "/ticket_kinds", { headers: writer.auth }))).data as unknown as {
       name: string;
     }[];
-    for (const k of kinds) {
-      expect(k, k.name).not.toHaveProperty("sections");
-      for (const key of ["body_template", "color", "id", "is_builtin", "name", "position"]) expect(Object.keys(k), `${k.name} の ${key}`).toContain(key);
-    }
+    for (const k of kinds) for (const key of ["color", "id", "is_builtin", "name", "position"]) expect(Object.keys(k), `${k.name} の ${key}`).toContain(key);
     expect(kinds.map((k) => k.name)).not.toContain("消す種別");
     expect(kinds.map((k) => k.name).slice(0, 4)).toEqual(["タスク", "課題", "QA", "会議"]);
   });

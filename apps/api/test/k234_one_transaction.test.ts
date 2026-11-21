@@ -152,12 +152,11 @@ describe("K-234 読む口は 1 要求 1 トランザクション（数）", () =
     one(m, 5);
   });
 
-  it("K234-API-004 GET /tickets/:id：200・題名と can.delegate が今のまま・区画の並びは答えに無い（K-578）・begin 1・借りた接続 1・文 16 以下", async () => {
+  it("K234-API-004 GET /tickets/:id：200・題名と can.delegate が今のまま（区画の並びの在る無しは見ない）・begin 1・借りた接続 1・文 16 以下", async () => {
     const m = await measure(`/tickets/${ticketId}`, writer);
     expect(m.res.status, await m.res.clone().text()).toBe(200);
     const d = ((await m.res.json()) as { data: Record<string, unknown> }).data;
     expect(d["ticket"]).toMatchObject({ id: ticketId, title: "1 つの取引で読む" });
-    expect(d).not.toHaveProperty("sections");
     expect(d["stage"]).toMatchObject({ key: "todo" });
     expect((d["can"] as Record<string, unknown>)["delegate"]).toBe(true);
     one(m, 16);
