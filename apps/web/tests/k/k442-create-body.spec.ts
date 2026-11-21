@@ -203,7 +203,7 @@ test("K442-UI-011 確認項目：項目の表の中で足した文が、作る�
   expect(lastCreate(m).specs).toEqual(["請求書が宛先に届いている", "送る前に文面を目で見る"]);
 });
 
-test("K442-UI-012 差し込み口の既定：親を選ぶと parent_ticket_id・期限の欄に入れると due_on・「私が担当」で担当者が自分になる。「＋ つながりを足す」は在るが押せない形（口は呼ばれない）", async ({ page }) => {
+test("K442-UI-012 差し込み口の既定：親を選ぶと parent_ticket_id・期限の欄に入れると due_on・「私が担当」で担当者が自分になる。「＋ つながりを足す」は押せる形（K-580 の後。押した後の動きは K-580 の試験が受ける）", async ({ page }) => {
   const m = await open(page);
   await fillRequired(page);
   await page.getByRole("combobox", { name: "担当者" }).click();
@@ -214,10 +214,8 @@ test("K442-UI-012 差し込み口の既定：親を選ぶと parent_ticket_id・
   await page.getByRole("combobox", { name: /親/ }).first().fill("月次");
   await page.getByRole("option", { name: /EG-102/ }).click();
   const link = page.getByRole("button", { name: /つながりを足す/ });
-  await expect(link).toHaveAttribute("aria-disabled", "true");
-  const before = m.listCalls.length;
-  await link.click({ force: true });
-  expect(m.listCalls.length).toBe(before);
+  await expect(link).toBeEnabled(); // K-580：押せる（押すと小窓。口は小窓を開いても呼ばれない）
+  await expect(link).not.toHaveAttribute("aria-disabled", "true");
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
   expect(lastCreate(m)).toMatchObject({ parent_ticket_id: "p2", assignee_member_id: ME, due_on: jstDay(3) });

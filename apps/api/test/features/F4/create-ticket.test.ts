@@ -17,8 +17,8 @@ let writer: Person;
 let mate: Person; // 同じ会社の人（担当者に選ぶ）
 let viewer: Person;
 let outsider: Person; // 別の会社の人
-let task: { id: string; sections: { key: string; mode: string }[] };
-let issue: { id: string; sections: { key: string; mode: string }[] };
+let task: { id: string };
+let issue: { id: string };
 
 const json = async (r: Response) => (await r.json()) as Record<string, unknown> & { data?: Record<string, unknown> };
 const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
@@ -75,7 +75,6 @@ beforeAll(async () => {
   const kinds = (await json(await f.req("GET", "/ticket_kinds", { headers: writer.auth }))).data as unknown as {
     id: string;
     name: string;
-    sections: { key: string; mode: string }[];
   }[];
   task = kinds.find((k) => k.name === "タスク")!;
   issue = kinds.find((k) => k.name === "課題")!;
@@ -494,11 +493,14 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     expect((sv["meta"] as { writable: string[] }).writable).toEqual([]);
   });
 
-  it("K60-API-034 選ぶ欄：種別は区画（必須か）と一緒に返す（listTicketKinds）。消した種別は出さない", async () => {
-    expect(task.sections.filter((s) => s.mode === "required").map((s) => s.key)).toEqual(["purpose", "done", "todo"]);
+  it("K60-API-034 選ぶ欄：種別はひな形と一緒に返す（listTicketKinds・K-578 の後は区画を返さない）。消した種別は出さない", async () => {
     const kinds = (await json(await f.req("GET", "/ticket_kinds", { headers: writer.auth }))).data as unknown as {
       name: string;
     }[];
+    for (const k of kinds) {
+      expect(k, k.name).not.toHaveProperty("sections");
+      for (const key of ["body_template", "color", "id", "is_builtin", "name", "position"]) expect(Object.keys(k), `${k.name} の ${key}`).toContain(key);
+    }
     expect(kinds.map((k) => k.name)).not.toContain("消す種別");
     expect(kinds.map((k) => k.name).slice(0, 4)).toEqual(["タスク", "課題", "QA", "会議"]);
   });

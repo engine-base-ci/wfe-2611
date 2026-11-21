@@ -1,5 +1,5 @@
 // K-561「DB：本文 1 枚の持ち方」の単体の試験（本物の DB）。名前の頭の行 ID（K561-DB-…）は 11_tickets/K-561.md の表のマスに 1 対 1 で結ぶ。
-//   ひな形（ticket_kinds.body_template）・app.ticket_create の本文 1 枚の道（body）・前の道（sections）・形と上限の守り（app.ticket_body_valid）・別の会社・権限。
+//   ひな形（ticket_kinds.body_template）・app.ticket_create の本文 1 枚の道（body）・前の道（sections）は K-578 の後は読まない・形と上限の守り（app.ticket_body_valid）・別の会社・権限。
 //   テストはチケットを作る人が書き、実装する人は変えない。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
@@ -180,33 +180,36 @@ describe("本文 1 枚の道（app.ticket_create の body）", () => {
   });
 });
 
-describe("前の道（sections）は前のまま", () => {
-  it("K561-DB-008 sections だけを渡すと、タスクの必須 3 つが区画の行になる（鍵 body の行は無い・版 1）", async () => {
+describe("前の道（sections）は読まない（K-578 の後）", () => {
+  const EMPTY = { doc: { type: "doc", content: [] }, text: "" };
+  it("K561-DB-008 sections だけを渡しても区画の行は作られない（K-578）：鍵 body の空の本文が 1 行（版 1）・区画の行は 0・渡した区画の字はどこにも残らない", async () => {
     const r = await create(boss, { sections: { purpose: "月末の請求を出す", done: "先方が受け取った", todo: "作る\n送る" } });
     expect(r.ok, JSON.stringify(r)).toBe(true);
     const rows = await sections(r.id!);
-    expect(rows.map((x) => x.section_key)).toEqual(["purpose", "done", "todo"]);
-    expect(rows.every((x) => x.version === 1)).toBe(true);
-    expect(rows[0]!.body).toEqual({ text: "月末の請求を出す" });
-    expect(await versions(r.id!)).toHaveLength(3);
+    expect(rows.map((x) => x.section_key)).toEqual(["body"]);
+    expect(rows[0]!.version).toBe(1);
+    expect(rows[0]!.body).toEqual(EMPTY);
+    expect(await versions(r.id!)).toHaveLength(1);
+    expect(JSON.stringify(rows)).not.toContain("月末の請求を出す");
   });
 
-  it("K561-DB-009 body も sections も無い作りは、前のとおり SECTION_REQUIRED（422・何も書かない）", async () => {
+  it("K561-DB-009 body も sections も無い作りも作れる（K-578）：SECTION_REQUIRED は返らず、空の本文が 1 行（必須の区画は無い）", async () => {
     const before = await ticketCount();
     const r = await create(boss, {});
-    expect(r).toMatchObject({ ok: false, status: 422, code: "SECTION_REQUIRED", field: "sections" });
-    expect(r.detail).toEqual(["purpose", "done", "todo"]);
-    expect(await ticketCount()).toBe(before);
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(r.code).toBeUndefined();
+    expect(await ticketCount()).toBe(before + 1);
+    expect((await sections(r.id!)).map((x) => [x.section_key, x.body])).toEqual([["body", EMPTY]]);
   });
 
-  it("K561-DB-010 body と sections が両方来たら body だけを書く（区画の行は書かない・必須の区画で止めない）", async () => {
+  it("K561-DB-010 body と sections が両方来たら body だけを書く（区画の行は書かない・必須の区画で止めない・K-578 の後も同じ）", async () => {
     const d = doc(para("本文だけ"));
     const r = await create(boss, { body: { doc: d, text: "本文だけ" }, sections: { purpose: "捨てる" } });
     expect(r.ok, JSON.stringify(r)).toBe(true);
     expect((await sections(r.id!)).map((x) => x.section_key)).toEqual(["body"]);
   });
 
-  it("K561-DB-011 kind_sections は触らない：タスクは 10 行・必須 3 つのまま", async () => {
+  it("K561-DB-011 kind_sections は凍結（読まない・書かない・消さない）：タスクは 10 行・必須 3 つのまま", async () => {
     const rows = (
       await admin.query<{ n: string; req: string }>(
         "select count(*) n, count(*) filter (where mode = 'required') req from kind_sections where kind_id = $1",

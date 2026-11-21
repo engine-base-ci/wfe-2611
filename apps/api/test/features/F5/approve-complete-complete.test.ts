@@ -93,24 +93,20 @@ describe("K-63 承認して完了する：完了（口・本物の DB）", () =>
     ).toBe(1);
   });
 
-  it("K63-API-028 作業中・チェックが残っている × 完了にする：止めない（K-566）。todo_checked が空・足りない・版が古い・範囲の外の番号でも 201 で、E-VAL-022・E-CONF-017 は出ない。済み（- [x]）も未済みも区画は書き換えない", async () => {
-    for (const extra of [
-      { todo_checked: [0] },
-      { todo_checked: [] },
-      { todo_checked: [-1, 99], todo_version: 0 },
-    ]) {
+  it("K63-API-028 作業中・チェックが残っている × 完了にする：止めない（K-566）。conditions_confirmed だけで 201 になり、E-VAL-022・E-CONF-017 は出ない。済み（- [x]）も未済みも区画は書き換えない（K-578 の後は todo_checked・todo_version を送らない）", async () => {
+    for (let i = 0; i < 2; i += 1) {
       const t = await ticket();
       await executed(t);
       const v = await todoVersion(t.id);
-      const r = await complete(boss, t.id, await completeBody(t, extra));
-      expect(r.status, JSON.stringify(extra) + (await r.clone().text())).toBe(201);
+      const r = await complete(boss, t.id, await completeBody(t));
+      expect(r.status, await r.clone().text()).toBe(201);
       expect(JSON.stringify(await json(r))).not.toContain(VAL_TODO_LEFT);
       expect(await stageKeyOf(t.id)).toBe("done");
       expect(await todoVersion(t.id)).toBe(v);
     }
     const mixed = await ticket({ todo: "- 請求書を作る\n- [x] 先方に送る" });
     await executed(mixed);
-    const r = await complete(boss, mixed.id, await completeBody(mixed, { todo_checked: [0] }));
+    const r = await complete(boss, mixed.id, await completeBody(mixed));
     expect(r.status, await r.clone().text()).toBe(201);
     const todo = await one<{ text: string }>(
       "select body->>'text' as text from ticket_sections where ticket_id = $1 and section_key = 'todo'",
@@ -151,7 +147,7 @@ describe("K-63 承認して完了する：完了（口・本物の DB）", () =>
     expect(kids).toEqual([`${child.number} 宛名を確かめる`]);
     expect(JSON.stringify(kids)).not.toContain(doneChild.number);
     expect(await stageKeyOf(parent.id)).toBe("doing");
-    const c = await complete(boss, child.id, { todo_checked: [], todo_version: 0, conditions_confirmed: true });
+    const c = await complete(boss, child.id, { conditions_confirmed: true });
     expect(c.status, await c.clone().text()).toBe(201);
     expect((await complete(boss, parent.id, await completeBody(parent))).status).toBe(201);
   });
@@ -223,7 +219,7 @@ describe("K-63 承認して完了する：完了（口・本物の DB）", () =>
     expect(await snapshot(t)).toEqual(before);
   });
 
-  it("K63-API-035 作業中・開いた後に実施事項が書き換わった × 完了にする：止めない（K-566）。古い todo_version を送っても 201 で、E-CONF-017 は出ない", async () => {
+  it("K63-API-035 作業中・開いた後に実施事項が書き換わった × 完了にする：止めない（K-566）。版を送らなくても 201 で、E-CONF-017 は出ない（K-578 の後は todo_version を送らない）", async () => {
     const t = await ticket();
     await executed(t);
     const old = await completeBody(t);
@@ -272,10 +268,9 @@ describe("K-63 承認して完了する：入力・失敗・守り（口・本�
   it("K63-API-052 守り × 完了の関数を直に呼ぶ × 見るだけの人：書かない（守りの 2 層目）", async () => {
     const t = await ticket();
     await executed(t);
-    const v = await todoVersion(t.id);
     const ctx: TenantContext = { tenantId: T.tenantId, userId: viewer.id, role: "member", stepUpAt: null };
     const out = await withTenant(f.pool, ctx, (cl) =>
-      cl.query<{ v: { error?: string } }>("select app.ticket_complete($1, $2, $3, true) as v", [t.id, [0, 1], v]),
+      cl.query<{ v: { error?: string } }>("select app.ticket_complete($1, true) as v", [t.id]),
     );
     expect(out.rows[0]!.v.error).toBe("not_writable");
     expect(await stageKeyOf(t.id)).toBe("doing");
@@ -283,17 +278,15 @@ describe("K-63 承認して完了する：入力・失敗・守り（口・本�
 });
 
 describe("K-63 承認して完了する：積む仕事の中身（口・本物の DB）", () => {
-  it("K63-API-065 入力 × 完了の todo_checked に範囲の外の番号（負・項目の数を超える）：止めない（K-566）。中身は見ないので 201 で、E-VAL-022 は出ない。並びの形の誤りは今までどおり 422（契約）", async () => {
+  it("K63-API-065 入力 × 完了に todo_checked・todo_version を送る：契約に無い欄なので 422（K-578。前は範囲の外の番号も 201 だった）。中身は見ず、E-VAL-022 も出ない・段は変わらない", async () => {
     const t = await ticket();
     await executed(t);
-    const r = await complete(boss, t.id, await completeBody(t, { todo_checked: [0, 1, 5, -1] }));
-    expect(r.status, await r.clone().text()).toBe(201);
-    expect(JSON.stringify(await json(r))).not.toContain(VAL_TODO_LEFT);
-    const t2 = await ticket();
-    await executed(t2);
-    const bad = await complete(boss, t2.id, await completeBody(t2, { todo_checked: ["a"] }));
-    expect(bad.status).toBe(422);
-    expect(await stageKeyOf(t2.id)).toBe("doing");
+    for (const extra of [{ todo_checked: [0, 1, 5, -1] }, { todo_version: 3 }, { todo_checked: ["a"] }]) {
+      const r = await complete(boss, t.id, await completeBody(t, extra));
+      expect(r.status, JSON.stringify(extra)).toBe(422);
+      expect(JSON.stringify(await json(r))).not.toContain(VAL_TODO_LEFT);
+    }
+    expect(await stageKeyOf(t.id)).toBe("doing");
   });
 
   it("K63-API-080 作業中（実行が終わった）・完了 × チケットの詳細を読む（本物の DB）：作業中は can.complete が直せる人で true・見るだけの人で false。完了の後は can.complete が false で completed に時刻と押した人の名前", async () => {

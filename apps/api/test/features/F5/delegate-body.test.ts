@@ -1,5 +1,5 @@
 // K-565「AI に任せる口の直し」の単体の試験（口・本物の DB）。名前の頭の行 ID（K565-API-…）は 11_tickets/K-565.md の表と 1 対 1。
-//   AI に渡す中身を、本文 1 枚（ticket_sections の鍵 body）＋項目＋確認項目から組む。本文の行が無いチケットは前のとおり区画から組む。
+//   AI に渡す中身を、本文 1 枚（ticket_sections の鍵 body）＋項目＋確認項目から組む。本文の行が無いチケットは空の本文として組む（K-578 の後は前の区画を読まない）。
 //   確認項目が 0 件なら止まり（409・E-CONF-020）、使わない理由 no_spec_reason を送れば通る。
 //   土台は delegate-kit.ts の makeKit（本物の Postgres・本物の口の振る舞い・本物の PC の印）。チケットは DB に直に置く
 //   （作る口の形は K-437 で変わるので、この試験は作る口に頼らない。前の形でも本文の形でも同じ結果になる）。
@@ -295,17 +295,17 @@ describe("K-565 AI に任せる口の直し：AI に渡す中身（本文 1 枚�
     expect(body.endsWith("終わりの行")).toBe(true);
   });
 
-  it("K565-API-008 本文の行が無い（前の形）：prompt は前のとおり区画から組む（見出しは 目的・完了の条件・実施事項）。確認項目が 0 件でも 201 で、理由は残さない", async () => {
+  it("K565-API-008 本文の行が無い（前の形・K-578 の後）：前の区画（目的・完了の条件・実施事項）は読まず、prompt は空の本文として組む（見出しは 項目・確認項目）。確認項目が 1 件なら 201", async () => {
     const { p } = await fresh("前の形の人");
     const t = await raw(p);
     await putLegacy(t, "前の形の目的", "前の形の完了の条件", "- 前の形の実施事項");
+    await addSpec(t, "確かめること");
     const d = await delegateOk(k, p, t);
-    const pp = parts(await promptOfJob(d.job_id));
-    expect(pp.heads).toEqual(["目的", "完了の条件", "実施事項"]);
-    expect(pp.body("目的")).toBe("前の形の目的");
-    expect(pp.body("実施事項")).toBe("- 前の形の実施事項");
-    expect(pp.intro).toContain("チケットの区画は Kaname の道具 ticket_read で読めます");
-    expect((await rowOf(t)).no_spec_reason).toBeNull();
+    const prompt = await promptOfJob(d.job_id);
+    const pp = parts(prompt);
+    expect(pp.heads).toEqual(["項目", "確認項目"]);
+    for (const old of ["前の形の目的", "前の形の完了の条件", "前の形の実施事項", "## 目的", "## 完了の条件", "## 実施事項"])
+      expect(prompt).not.toContain(old);
   });
 
   it("K565-API-009 本文の行と前の区画が両方在る：本文だけで組み、区画の中身は入らない", async () => {
@@ -322,15 +322,17 @@ describe("K-565 AI に任せる口の直し：AI に渡す中身（本文 1 枚�
     expect(parts(prompt).heads).toEqual(["本文", "項目", "確認項目"]);
   });
 
-  it("K565-API-010 消した本文の行（deleted_at）だけが在る：本文の行が無い扱い（前の形）で、確認項目が 0 件でも 201", async () => {
+  it("K565-API-010 消した本文の行（deleted_at）だけが在る：本文の行が無い扱い（K-578 の後は空の本文）で、前の区画も消した本文の字も prompt に入らない", async () => {
     const { p } = await fresh("消した本文の人");
     const t = await raw(p);
     await putBody(t, ["消した本文の字"], true);
     await putSection(t, "purpose", 10, { text: "区画の目的" });
+    await addSpec(t, "確かめること");
     const d = await delegateOk(k, p, t);
     const prompt = await promptOfJob(d.job_id);
-    expect(prompt).toContain("区画の目的");
+    expect(prompt).not.toContain("区画の目的");
     expect(prompt).not.toContain("消した本文の字");
+    expect(parts(prompt).heads).toEqual(["項目", "確認項目"]);
   });
 });
 

@@ -523,7 +523,7 @@ const BODIES: Record<string, unknown> = {
   finishBridgeJob: { state: "stopped" },
   // 承認して完了する（K-63 の孫）：必須の欄を入れて、正しい uuid では 422 にならない体（無い承認・チケットは 404）・このコメントは先に入る K-185 が持つ // K-185
   returnApproval: { note: "直してください" }, // K-163
-  completeTicket: { todo_checked: [], todo_version: 1, conditions_confirmed: true }, // K-165
+  completeTicket: { conditions_confirmed: true }, // K-165（K-578：todo_checked・todo_version は契約から外した）
   renamePasskey: { name: "仕事の Mac" }, // K-309
 };
 // K-378：これから口を作る葉は、上の並びと体に行を足さず、置き場 k144.d に K-<自分の番号>.ts を置く（試験を集める時に 1 回読む・重なりは読む所が止める）

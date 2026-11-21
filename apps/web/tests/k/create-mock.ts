@@ -48,6 +48,21 @@ export const MEMBERS = [
   { id: BOSS, display_name: "佐藤", kind_id: "human", deleted_at: null, suspended_at: null },
 ];
 
+/** 一覧の口（親の候補・つながりの候補）の答えに出る行（K-580 が候補を足せるよう、mockCreate の catalog で差し替えられる） */
+export interface CatalogRow {
+  id: string;
+  number: string;
+  title: string;
+  depth: number;
+  stage?: { id: string; name: string; key: string };
+  scope?: { id: string; name: string };
+}
+export const PARENT_ROWS: CatalogRow[] = [
+  { id: "p1", number: "EG-101", title: "月次の締め", depth: 1 },
+  { id: "p2", number: "EG-102", title: "月次の締め 子", depth: 2 },
+  { id: "p3", number: "EG-103", title: "月次の締め 孫", depth: 3 },
+];
+
 export type Reply = { status: number; body: unknown };
 const ok = (data: unknown, meta: Record<string, unknown> = {}): Reply => ({ status: 200, body: { data, meta } });
 
@@ -71,6 +86,8 @@ export interface CreateMock {
   createReplies: Reply[];
   /** 作る口の答えを止めておく門（holdCreate が閉じ、返した関数で開く。二度押しの確かめ） */
   createGate: Promise<void>;
+  /** 一覧の口（q 付き）が探す行。既定は親の候補 3 つ（K-224）。つながりの候補（K-580）は差し替える */
+  catalog: CatalogRow[];
 }
 
 /** 作った後の詳細の答え（K-560 の形）。最後に作った体から組む：本文は {doc, text, version: 1}・項目は種別のマスタ＋送った値・確認項目は数だけ */
@@ -80,6 +97,7 @@ function detailOf(m: CreateMock) {
     body?: { doc?: { content?: unknown[] } };
     fields?: Record<string, unknown>;
     specs?: string[];
+    links?: { kind: string; other_ticket_id: string }[];
   };
   const master = (m.masters[sent.kind_id ?? ""] ?? []) as { id: string }[];
   const textOf = (n: unknown): string => {
@@ -97,7 +115,7 @@ function detailOf(m: CreateMock) {
     no_spec_reason: null,
     parent: null,
     child_count: 0,
-    link_count: 0,
+    link_count: (sent.links ?? []).length,
     results: {},
     kind: { name: "タスク" },
     stage: { name: "未着手" },
@@ -119,6 +137,7 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
     fieldReads: [],
     createReplies: [],
     createGate: Promise.resolve(),
+    catalog: PARENT_ROWS,
     ...o,
   };
   await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), `tok-${WS}`);
@@ -152,17 +171,14 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
       r = { status: m.listStatus, body: { error: "server_error", code: "INTERNAL" } };
     } else if (p === "/api/v1/tickets" && req.method() === "GET") {
       m.listCalls.push(u.searchParams);
-      const q = u.searchParams.get("q") ?? "";
-      const rows = [
-        { id: "p1", number: "EG-101", title: "月次の締め", depth: 1 },
-        { id: "p2", number: "EG-102", title: "月次の締め 子", depth: 2 },
-        { id: "p3", number: "EG-103", title: "月次の締め 孫", depth: 3 },
-      ].filter((x) => q !== "" && (x.title.includes(q) || x.number === q));
+      const q = (u.searchParams.get("q") ?? "").normalize("NFKC").trim().toLowerCase();
+      const rows = m.catalog.filter((x) => q !== "" && (x.title.toLowerCase().includes(q) || x.number.toLowerCase() === q));
       r = ok(
         rows.map((x) => ({
           ...x,
           kind: { id: TASK, name: "タスク" },
-          stage: { id: "s", name: "未着手", key: "todo" },
+          stage: x.stage ?? { id: "s", name: "未着手", key: "todo" },
+          scope: x.scope ?? { id: SCOPE, name: "営業" },
           assignee: null,
           delegated_to_clone: false,
           due_on: null,
@@ -203,6 +219,25 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
           body: { data: { draft_id: b["draft_id"], body: b["body"] ?? {}, saved_at: "2026-11-16T01:42:00Z" } },
         };
       }
+    } else if (p === `/api/v1/tickets/${NEW_ID}/links`) {
+      // 作った後の詳細のつながりのカード（K-452）が「開く」で読む口。最後に作った体の links から組む（K-580）
+      const sent = ((m.creates[m.creates.length - 1] ?? {}) as { links?: { kind: string; other_ticket_id: string }[] }).links ?? [];
+      r = ok(
+        sent.map((l, i) => {
+          const c = m.catalog.find((x) => x.id === l.other_ticket_id);
+          return {
+            id: `7d000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+            kind: l.kind,
+            side: l.kind === "derived_from" ? "derived" : null,
+            other: c
+              ? { id: c.id, number: c.number, title: c.title, stage: c.stage ?? { id: "s", name: "未着手", key: "todo" }, scope: c.scope ?? { id: SCOPE, name: "営業" }, visible: true }
+              : { id: null, number: "—", title: null, stage: null, scope: null, visible: false },
+            can_remove: true,
+            created_at: "2026-11-20T01:00:00Z",
+          };
+        }),
+        { limit: 200, children: [] },
+      );
     } else if (p === `/api/v1/tickets/${NEW_ID}`) r = ok(detailOf(m));
     else if (p === `/api/v1/tickets/${NEW_ID}/runs`) r = ok([]);
     else if (p === "/api/v1/tickets/p2")

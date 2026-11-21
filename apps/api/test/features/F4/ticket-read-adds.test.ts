@@ -3,8 +3,8 @@
 //   ① 一覧 listTickets の行に scope（チケットを置いたグループ { id, name, code }・code は頭文字＝ticket_prefix か null）
 //   ② 詳細 getTicket の答えに parent・child_count・link_count（前のまま）
 //   ③ 詳細の答えに body { doc, text, version }・fields（その種別で出す会社の項目と値）・spec_count・spec_unchecked・no_spec_reason・results（成果物・決定ログ・申し送りが在るときだけ）
-//      sections の並びは K-575 まで残す（鍵 body の行は並びから除く）。kind の中に sections は足さない（前の版の kind.sections は作らない）
-//   ④ listTicketKinds の各種別に body_template（ひな形）。sections（区画）は K-575 まで残す
+//      sections の並びは K-578 で答えから外した（区画は読まない）。kind の中に sections は足さない（前の版の kind.sections は作らない）
+//   ④ listTicketKinds の各種別に body_template（ひな形）。sections（区画）は K-578 で答えから外した
 // 試験ごとに別の会社を作り、ほかの試験のチケットを混ぜない。チケットは作る口（K-437 の新しい形・body で）で作り、並びの値・親・段・消した印は管理の接続で直す。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
@@ -16,7 +16,7 @@ import { makeFixture, type Fixture, type Person } from "../fixture.js";
 let f: Fixture;
 
 type Row = Record<string, unknown>;
-type KindInfo = { id: string; name: string; sections: { key: string; mode: string }[] };
+type KindInfo = { id: string; name: string };
 interface World {
   tenantId: string;
   root: string;
@@ -405,13 +405,12 @@ describe("K-560 詳細の答えの parent と child_count", () => {
     expect(after.toISOString()).toBe(before.toISOString());
   });
 
-  it("K560-API-019 前からの鍵はそのまま（ticket・sections・kind・stage・assignee・can・approval・completed）に parent・child_count・body・fields・spec_count などが足され、kind の中に sections は無い", async () => {
+  it("K560-API-019 前からの鍵はそのまま（ticket・kind・stage・assignee・can・approval・completed）に parent・child_count・body・fields・spec_count などが足され、sections は無い（K-578 が外した）・kind の中にも sections は無い", async () => {
     const w = await world();
     const t = await make(w);
     const d = await detailOk(w.me, t.id);
     for (const k of [
       "ticket",
-      "sections",
       "body",
       "fields",
       "results",
@@ -431,6 +430,7 @@ describe("K-560 詳細の答えの parent と child_count", () => {
       expect(Object.keys(d), k).toContain(k);
     expect(d["ticket"]).toMatchObject({ id: t.id, number: t.number });
     expect(keysOf(d["kind"])).toEqual(["color", "id", "name"]);
+    expect(d).not.toHaveProperty("sections");
   });
 
   it("K560-API-020 別の会社の人は 404（parent・child_count・本文・項目を返さない）・ログインなしは 401", async () => {
@@ -512,7 +512,7 @@ const putValue = (w: World, ticketId: string, fieldId: string, value: unknown, g
 const FIELD_KEYS = ["description", "field_type", "id", "name", "options", "position", "required", "value"];
 
 describe("K-560 詳細の答えの本文・項目・確認項目の数・結果の場所と、種別のひな形", () => {
-  it("K560-API-021 body は { doc, text, version }：本文の行（鍵 body）がある物はその中身と版・無いチケットは空の本文（doc が空・text が空・version 0）。sections の並びに鍵 body は出ない", async () => {
+  it("K560-API-021 body は { doc, text, version }：本文の行（鍵 body）がある物はその中身と版・無いチケットは空の本文（doc が空・text が空・version 0）。答えに sections は無い（K-578）", async () => {
     const w = await world();
     const t = await make(w);
     const d0 = await detailOk(w.me, t.id);
@@ -522,7 +522,7 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
     await putBody(w, t.id, doc, "月末の請求を出す\n先方に送る", 3);
     const d = await detailOk(w.me, t.id);
     expect(d["body"]).toEqual({ doc, text: "月末の請求を出す\n先方に送る", version: 3 });
-    expect((d["sections"] as { key: string }[]).map((s) => s.key)).not.toContain("body");
+    expect(d).not.toHaveProperty("sections"); // 区画の並びは K-578 が答えから外した（鍵 body の行も出ない）
   });
 
   it("K560-API-022 fields は、その種別で出す項目を並びの順に { id, name, field_type, required, description, options, position, value }（鍵ちょうど 8）で返す。値が無い項目は value が null・選ぶ型の options は { id, name, position }", async () => {
@@ -633,7 +633,7 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
     expect(JSON.stringify(r)).not.toContain("12/01");
   });
 
-  it("K560-API-027 listTicketKinds の各種別に body_template（ひな形の文書の木・無ければ null）が付く。sections（区画）は前のまま残る・別の会社のひな形は混じらない", async () => {
+  it("K560-API-027 listTicketKinds の各種別に body_template（ひな形の文書の木・無ければ null）が付く。sections（区画）は無い（K-578）・別の会社のひな形は混じらない", async () => {
     const w = await world();
     const other = await world("OT");
     const tpl = docOf("目的");
@@ -645,7 +645,8 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
     const issue = kinds.find((k) => k["name"] === "課題")!;
     expect(task["body_template"]).toEqual(tpl);
     expect(issue["body_template"]).toBeNull();
-    expect(Array.isArray(task["sections"])).toBe(true);
+    expect(task).not.toHaveProperty("sections");
+    for (const key of ["body_template", "color", "id", "is_builtin", "name", "position"]) expect(Object.keys(task), key).toContain(key);
     expect(JSON.stringify(kinds)).not.toContain("相手のひな形");
   });
 });
