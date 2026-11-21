@@ -172,6 +172,8 @@ const GROUPS: Group[] = [
 /** スマホ：探すの虫眼鏡を押して帯いっぱいに開き、打った字を入れる（Shell の探す欄は props で開けないので） */
 function OpenMobileSearch({ query }: { query: string }) {
   useEffect(() => {
+    // 広い幅は重ねる枠の入力が打つ所（帯の探す欄は元のまま）。帯の欄に字を入れるのは帯いっぱいに開くスマホだけ
+    if (!window.matchMedia("(max-width: 767px)").matches) return;
     const input = document.querySelector<HTMLInputElement>('.k-bar input[name="q"]');
     if (input) input.value = query;
     let tries = 0;
