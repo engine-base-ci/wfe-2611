@@ -5,12 +5,15 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 import { describe, expect, it } from "vitest";
 import { withTenant, type TenantContext } from "@kaname/db/context";
+import { type Transport } from "@kaname/notify";
+import { approveHooks } from "../../../src/features/F5/approve-complete/index.js";
 import {
   setupApproveComplete,
   VAL_NOT_CONFIRMED,
   VAL_CHILDREN,
   CONF_ALREADY,
   f,
+  hooks,
   T,
   boss,
   writer,
@@ -303,5 +306,56 @@ describe("K-566 完了の口の直し：未チェックは数えて返すだけ�
     const again = await complete(boss, t.id, await completeBody(t));
     expect(again.status).toBe(409);
     expect((await json(again))["code"]).toBe(CONF_ALREADY);
+  });
+
+  it("K566-API-016 失敗 S1 DB に書く：完了の途中（証跡を書く所）で DB が落ちたら 500。段は完了にならず、完了の時刻も知らせも残らない（未チェックが残っていても同じ）", async () => {
+    const t = await ticket({ title: "K566 壊れる 完了", creator: writer });
+    await executed(t);
+    await putBody(t, docOf(taskList(task("未", false))));
+    await f.admin.query(`create or replace function app.k566_boom() returns trigger language plpgsql as $$
+      begin
+        if new.action = 'ticket.complete' and exists (select 1 from tickets x where x.id::text = new.target_id and x.title like 'K566 壊れる%') then
+          raise exception 'K566 の試験で壊した';
+        end if;
+        return new;
+      end $$`);
+    await f.admin.query("create trigger k566_boom before insert on audit_events for each row execute function app.k566_boom()");
+    try {
+      const r = await complete(boss, t.id, await completeBody(t));
+      expect(r.status).toBe(500);
+      expect(await stageKeyOf(t.id)).toBe("doing");
+      expect((await one<{ c: string | null }>("select completed_at as c from tickets where id = $1", [t.id])).c).toBeNull();
+      expect(await num("select count(*) as n from notifications where dedupe_key like $1", [`%ticket.completed:${t.id}`])).toBe(0);
+    } finally {
+      await f.admin.query("drop trigger if exists k566_boom on audit_events");
+      await f.admin.query("drop function if exists app.k566_boom()");
+    }
+  });
+
+  it("K566-API-017 失敗 S2 完了の知らせを受け箱に書く：受け箱に書けなくても完了は残る。送れたとは言わず failed_at・retry_count を残す（未チェックが残っていても同じ）", async () => {
+    const t = await ticket({ creator: writer });
+    await executed(t);
+    await putBody(t, docOf(taskList(task("未", false))));
+    const broken: Transport = {
+      send: async () => {
+        throw new Error("受け箱に書けない");
+      },
+    };
+    const keep = hooks["completeTicket"];
+    Object.assign(hooks, { completeTicket: approveHooks(f.pool, { inbox: broken })["completeTicket"] });
+    try {
+      const r = await complete(boss, t.id, await completeBody(t));
+      expect(r.status, await r.clone().text()).toBe(201);
+    } finally {
+      hooks["completeTicket"] = keep!;
+    }
+    expect(await stageKeyOf(t.id)).toBe("done");
+    const n = await one<{ sent_at: string | null; failed_at: string | null; retry_count: number | null }>(
+      "select sent_at, failed_at, retry_count from notifications where event_kind_id = 'ticket.completed' and dedupe_key like $1",
+      [`%ticket.completed:${t.id}`],
+    );
+    expect(n.sent_at).toBeNull();
+    expect(n.failed_at).not.toBeNull();
+    expect(Number(n.retry_count)).toBeGreaterThanOrEqual(1);
   });
 });
