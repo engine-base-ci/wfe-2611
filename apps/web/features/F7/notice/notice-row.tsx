@@ -1,4 +1,4 @@
-// 知らせの 1 行（丸い印・文・番号と時刻・札）。行き先があれば a、無ければ button（押すと既読になるだけ）。
+// お知らせの 1 行（丸い印・文・番号と時刻・札）。行き先があれば a、無ければ button（押すと既読になるだけ）。
 //   未読は淡い橙の面と少し太い字（色だけで伝えない・読み上げにも「未読」を伝える）。
 import { NoticeTag } from "./notice-tag";
 import type { NoticeItem } from "./notice-types";

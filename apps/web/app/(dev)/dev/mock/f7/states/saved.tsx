@@ -592,7 +592,7 @@ export const SAVED_MOCKS: readonly MockEntry[] = [
             side={[
               check("approvals", "自分の承認を待っているもの", true),
               check("ai-now", "高本のAI のいま", true),
-              check("notices", "最近の知らせ", true),
+              check("notices", "最近のお知らせ", true),
               check("moves", "自分が担当・承認するものの動き", false),
             ]}
             split="due"

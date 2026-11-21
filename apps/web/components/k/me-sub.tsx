@@ -1,5 +1,5 @@
 // 自分の設定の第 2 ナビ（K-220・キャンバス MePC の aside.kn-sub）。自分の設定の画面の本文の中に、本文の箱の左に置く。
-//   並べ方はキャンバスどおり：アカウント（プロフィール・ログインと安全）／分身（PC と使った量・預けたログイン情報）／ワークスペースごと（知らせ）と、一番下に注
+//   並べ方はキャンバスどおり：アカウント（プロフィール・ログインと安全）／分身（PC と使った量・預けたログイン情報）／ワークスペースごと（お知らせ）と、一番下に注
 //   作った画面（BUILT_ROUTES に在る道）だけ押せる。ほかは出すが押せない（href なし・aria-disabled・Tab で止まらない・正本の使えない状態の薄さ・D-145.9）。
 //   目に見える「準備中」の字は出さない（指を置くと title で読める・D-144.1）。件数は本当の数を返す口が無いので出さない（D-144.3）
 //   幅：1024 以上は 232px・768〜1023 は 64px（絵だけ）・767 以下は本文の上の横 1 列（横に送れる）。見た目は me-sub.css
@@ -67,7 +67,7 @@ const SECTIONS: { head: string; items: Item[] }[] = [
   },
   {
     head: "ワークスペースごと",
-    items: [{ key: "notices", label: "知らせ", icon: "bell", href: "/notifications" }],
+    items: [{ key: "notices", label: "お知らせ", icon: "bell", href: "/notifications" }],
   },
 ];
 
@@ -162,7 +162,7 @@ export function MeSub({ current }: { current: MeSubKey }) {
           ))}
         </Fragment>
       ))}
-      <div className="k-me-sub-note">アカウントは 1 人 1 つ。預けたログイン情報と知らせはワークスペースごと</div>
+      <div className="k-me-sub-note">アカウントは 1 人 1 つ。預けたログイン情報とお知らせはワークスペースごと</div>
     </aside>
   );
 }

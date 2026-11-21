@@ -55,21 +55,23 @@ export interface MobileMineBodyProps {
   sections: readonly MobileSection[];
 }
 
-/** スマホの本文：絞りの札の行と、期限で区切った 1 行ずつの並び */
+/** スマホの本文：絞りの札の行と、期限で区切った 1 行ずつの並び。縦に送れるのは並びの所だけ（頭のタブと札は止まったまま） */
 export function MobileMineBody({ chips, current = "all", sections }: MobileMineBodyProps) {
   return (
     <div className="k-f7-overview-phone">
       <div className="k-f7-overview-phone-chips" role="group" aria-label="自分に関わるものの絞り込み">
         <MineChips chips={chips} current={current} />
       </div>
-      {sections.map((s) => (
-        <section key={s.label} className="k-f7-overview-phone-section" aria-label={s.label}>
-          <h2 className="k-f7-overview-phone-label">{s.label}</h2>
-          {s.rows.map((r) => (
-            <MobileTicketRow key={r.number} {...r} />
-          ))}
-        </section>
-      ))}
+      <div className="k-f7-overview-phone-list">
+        {sections.map((s) => (
+          <section key={s.label} className="k-f7-overview-phone-section" aria-label={s.label}>
+            <h2 className="k-f7-overview-phone-label">{s.label}</h2>
+            {s.rows.map((r) => (
+              <MobileTicketRow key={r.number} {...r} />
+            ))}
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

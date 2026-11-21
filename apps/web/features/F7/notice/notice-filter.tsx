@@ -1,5 +1,5 @@
 "use client";
-// 知らせの絞り込み：「未読だけ」のチェックと「人で絞る ▾」（自分に知らせた人の一覧から 1 人）。
+// お知らせの絞り込み：「未読だけ」のチェックと「人で絞る ▾」（自分に知らせた人の一覧から 1 人）。
 //   人の箱は components/k の Menu（キーボードと読み上げは Base UI）。
 import { Check } from "lucide-react";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/k";

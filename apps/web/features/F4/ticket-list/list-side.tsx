@@ -3,7 +3,7 @@
 //     はじめにやること：数は「済みか飛ばした数 ／ 使える項目の数」。使えない項目（パスキー）はグレーで押せず ✓ を出さない（D-145.11）。
 //     まだの項目は口の href へのリンク（PC は「つなぐ」・ログイン情報は「預ける」）、任意の項目は横に「あとで」（飛ばす・D-145.13・D-145.14）。
 //     「いまは閉じる」で箱を閉じる。閉じた・全部済んだ・読めないときは箱を出さない
-//   チケットが在る（キャンバス Main）：自分の承認を待っているもの（承認待ちの口の番号と題名）・〈名前〉のAI のいま・最近の知らせ（見出しだけで中身は空）
+//   チケットが在る（キャンバス Main）：自分の承認を待っているもの（承認待ちの口の番号と題名）・〈名前〉のAI のいま・最近のお知らせ（見出しだけで中身は空）
 import { errorText, PAGE_ERROR } from "@/components/k/error-of";
 import type { Approvals, SetupTask, SetupTasks } from "./use-ticket-list";
 
@@ -176,12 +176,12 @@ export function MainSide({ name, approvals }: { name: string; approvals: Approva
         <BoxHead id="k-list-ap-title" title="自分の承認を待っているもの" more="すべて" />
         <ApprovalRows approvals={approvals} />
       </section>
-      {/* AI のいま・最近の知らせは、読む口ができるまで見出しだけ（中身は空・D-144.3） */}
+      {/* AI のいま・最近のお知らせは、読む口ができるまで見出しだけ（中身は空・D-144.3） */}
       <section className="k-list-box" aria-label={ai}>
         <BoxHead id="k-list-ai-title" title={ai} more="分身の部屋へ" />
       </section>
       <section className="k-list-box" aria-labelledby="k-list-notes-title">
-        <BoxHead id="k-list-notes-title" title="最近の知らせ" />
+        <BoxHead id="k-list-notes-title" title="最近のお知らせ" />
       </section>
     </aside>
   );

@@ -13,13 +13,12 @@
 }
 .k-f7-search[data-placement="overlay"] {
   position: fixed;
-  top: calc(var(--k-c-shell-bar-height) + var(--k-s-2xl));
-  left: 0;
-  right: 0;
+  /* top・right は部品が上の帯の探す欄に合わせて入れる（入るまでの置き場は帯の下の右上） */
+  top: 0;
+  right: var(--k-s-lg);
   z-index: var(--k-c-popup-layer-z);
   width: min(var(--k-c-dialog-connect-width), calc(100vw - var(--k-s-lg)));
-  max-height: calc(100dvh - var(--k-c-shell-bar-height) - var(--k-s-2xl) - var(--k-s-lg));
-  margin-inline: auto;
+  max-height: calc(100dvh - var(--k-s-lg));
 }
 .k-f7-search[data-placement="inline"] {
   width: min(var(--k-c-dialog-connect-width), 100%);
@@ -30,7 +29,9 @@
   flex: none;
   align-items: center;
   gap: var(--k-s-sm);
-  padding: var(--k-s-md);
+  min-height: var(--k-c-shell-bar-height);
+  padding: 0 var(--k-s-md);
+  box-sizing: border-box;
   border-bottom: var(--k-c-page-head-border);
   color: var(--k-on-surface-variant);
 }
@@ -45,10 +46,7 @@
   color: var(--k-on-surface);
   font: inherit;
   font-size: var(--k-text-body-md);
-}
-.k-f7-search-hint {
-  flex: none;
-  font-size: var(--k-text-label-md);
+  outline: 0;
 }
 /* 打った字の 1 行は幅 767 以下だけ（頭の欄が隠れるので） */
 .k-f7-search-q {
@@ -194,6 +192,8 @@
 @media (max-width: 767px) {
   .k-f7-search[data-placement="overlay"] {
     top: var(--k-c-shell-bar-height);
+    right: 0;
+    left: 0;
     bottom: var(--k-c-shell-tabs-height);
     width: auto;
     max-height: none;

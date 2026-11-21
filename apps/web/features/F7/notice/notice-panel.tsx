@@ -1,6 +1,6 @@
-// ベルを押して重なって開く知らせの箱（キャンバス StOverlay の知らせ側・D-128.22）。画面は移らない。
-//   頭：題・未読の数・絞り込み／中：知らせの一覧／足：すべて既読にする・過去の知らせ。幅 767 以下は NoticeSheet に替わる（この箱は隠れる）。
-//   一覧の長さ（P3）：新しい順に 20 件ずつ・未読は全部・読んだものは 30 日分まで。多いぶんは「過去の知らせ」で足す（口の側の決め）。
+// ベルを押して重なって開くお知らせの箱（キャンバス StOverlay のお知らせ側・D-128.22）。画面は移らない。
+//   頭：題・未読の数・絞り込み／中：お知らせの一覧／足：すべて既読にする・過去のお知らせ。幅 767 以下は NoticeSheet に替わる（この箱は隠れる）。
+//   一覧の長さ（P3）：新しい順に 20 件ずつ・未読は全部・読んだものは 30 日分まで。多いぶんは「過去のお知らせ」で足す（口の側の決め）。
 //   置き場：overlay＝右上に重ねる／inline＝その場に置く（モックで 2 つ並べるとき）。
 import { NoticeBody } from "./notice-body";
 import { NoticeFilter, type NoticeFilterProps } from "./notice-filter";
@@ -9,7 +9,7 @@ import "./notice.css";
 
 export interface NoticePanelProps extends Pick<NoticeFilterProps, "people" | "personId" | "onPerson" | "peopleOpen"> {
   items: readonly NoticeItem[];
-  /** 「過去の知らせ」を開いたあとの、さらに古い知らせ */
+  /** 「過去のお知らせ」を開いたあとの、さらに古いお知らせ */
   past?: readonly NoticeItem[] | undefined;
   unread: number;
   onlyUnread: boolean;
@@ -42,9 +42,9 @@ export function NoticePanel({
   loadingDelayMs,
 }: NoticePanelProps) {
   return (
-    <section className="k-f7-notice" data-placement={placement} aria-label="知らせ">
+    <section className="k-f7-notice" data-placement={placement} aria-label="お知らせ">
       <header className="k-f7-notice-head">
-        <h2>知らせ</h2>
+        <h2>お知らせ</h2>
         {unread ? <span className="k-f7-notice-count">未読 {unread}</span> : null}
         <NoticeFilter
           onlyUnread={onlyUnread}
@@ -77,7 +77,7 @@ export function NoticePanel({
           disabled={past !== undefined}
           onClick={onOpenPast}
         >
-          過去の知らせ
+          過去のお知らせ
         </button>
       </footer>
     </section>

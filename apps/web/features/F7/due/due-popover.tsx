@@ -1,7 +1,7 @@
 "use client";
 // 期限を変える小さな箱（キャンバス TdDue・F7 段 8 片付ける・D-151.11）。値を受け取って描くだけ（口は呼ばない）。
 //   上から：すぐ選ぶ 4 つ（今日・明日・今週の金曜・来週の月曜）／月のカレンダー／時刻と先方の締め／理由（必須・絵に欄が無いので足した）／
-//   「期限を延ばすと、承認する人（〇〇）に知らせが出る」／期限をなくす・〇〇 にする。
+//   「期限を延ばすと、承認する人（〇〇）にお知らせが出る」／期限をなくす・〇〇 にする。
 //   失敗：理由が空・過去日は欄の下の赤い字、口が断った（同時に変えられた など）は箱の上の赤い箱（書いた中身は消さない）。
 //   文は正本（K-483 の E-DUE-001・E-VAL-012・E-DUE-008）：理由が空「期限を変える理由を書いてください」／過去日「期限は今日か、それより後の日にしてください」／
 //   同時に「ほかの人が先に期限を変えました。開き直してから、もう一度変えてください」。呼ぶ側が字を渡す。先方の締めは列が無いので、渡さなければ出さない
@@ -27,7 +27,7 @@ export interface DuePopoverProps {
   time: string;
   /** 先方の締め（あれば「□ 先方の締め 11/05」を出す。日は YYYY-MM-DD） */
   clientDeadline?: string | undefined;
-  /** 承認する人の名前（「期限を延ばすと、承認する人（高本）に知らせが出る」） */
+  /** 承認する人の名前（「期限を延ばすと、承認する人（高本）にお知らせが出る」） */
   approver: string;
   reason: string;
   dateError?: string | undefined;
@@ -139,7 +139,7 @@ export function DuePopover({
         description="やり取りに残る"
         error={reasonError}
       />
-      <p className="k-f7-due-note">{`期限を延ばすと、承認する人（${approver}）に知らせが出る`}</p>
+      <p className="k-f7-due-note">{`期限を延ばすと、承認する人（${approver}）にお知らせが出る`}</p>
       <div className="k-f7-due-acts">
         <Button variant="outlined" disabled={busy}>
           期限をなくす

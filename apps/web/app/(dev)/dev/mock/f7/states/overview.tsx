@@ -526,7 +526,7 @@ const DAY_ITEMS: DayItem[] = [
   },
 ];
 
-function CalendarBody() {
+function CalendarBody({ selectedKey }: { selectedKey?: string } = {}) {
   return (
     <div className="k-root k-list-page">
       <GroupHead view="calendar" />
@@ -535,7 +535,7 @@ function CalendarBody() {
         span="月"
         basis="期限"
         assignee="すべて"
-        cells={CAL_CELLS}
+        cells={selectedKey ? CAL_CELLS.map((c) => (c.key === selectedKey ? { ...c, selected: true } : c)) : CAL_CELLS}
         tray={<NoDateTray variant="calendar" items={CAL_NO_DATE} />}
       />
     </div>
@@ -775,7 +775,7 @@ export const OVERVIEW_MOCKS: readonly MockEntry[] = [
           />
         }
       >
-        <CalendarBody />
+        <CalendarBody selectedKey="2026-11-5" />
       </Frame>
     ),
   },

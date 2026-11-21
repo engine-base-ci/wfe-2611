@@ -103,12 +103,11 @@
 .k-f7-calendar-cell[data-out] {
   background: var(--k-table-head);
 }
-.k-f7-calendar-cell[data-today] {
-  box-shadow: inset 0 0 0 calc(var(--k-s-xs) / 2) var(--k-primary);
-}
+/* 今日の印は日付の丸（濃い地に白い字）だけ。セルを四角で囲まない（狭い幅で隣の線と重なって崩れる） */
 .k-f7-calendar-date {
+  min-width: var(--k-c-list-target-height);
   min-height: var(--k-c-list-target-height);
-  padding: 0 var(--k-s-sm);
+  padding: 0 var(--k-s-xs);
   border: 0;
   border-radius: var(--k-r-full);
   background: none;
@@ -116,6 +115,12 @@
   font: inherit;
   font-size: var(--k-text-body-sm);
   cursor: pointer;
+}
+/* 選んだ日（小窓を開いている日）と指している日：日付の丸の外に細い輪。セルの四角は使わない */
+.k-f7-calendar-date:focus-visible,
+.k-f7-calendar-cell[data-selected] .k-f7-calendar-date {
+  outline: calc(var(--k-s-xs) / 2) solid var(--k-primary);
+  outline-offset: calc(var(--k-s-xs) / 2);
 }
 .k-f7-calendar-date:hover {
   background: var(--k-select);

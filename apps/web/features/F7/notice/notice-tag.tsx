@@ -1,9 +1,9 @@
-// 知らせの札（種類ごとに 1 つ・キャンバス StOverlay／MbNotify の右端の札）。札は components/k の Badge（状態の淡い面と濃い文字の対）。
+// お知らせの札（種類ごとに 1 つ・キャンバス StOverlay／MbNotify の右端の札）。札は components/k の Badge（状態の淡い面と濃い文字の対）。
 //   色だけで伝えない：札には必ず字を持つ。
 import { Badge, type BadgeTone } from "@/components/k";
 import type { NoticeKind } from "./notice-types";
 
-/** 種類 → 札の字と色。字はキャンバスのとおり（期限を変えた知らせは「書き込み」の札・設定は案） */
+/** 種類 → 札の字と色。字はキャンバスのとおり（期限を変えたお知らせは「書き込み」の札・設定は案） */
 export const NOTICE_TAG: Record<NoticeKind, { label: string; tone: BadgeTone }> = {
   handover: { label: "受ける？", tone: "warning" },
   approval: { label: "承認待ち", tone: "warning" },

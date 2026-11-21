@@ -3,10 +3,10 @@
 //   中身（どのまとまりを出すか・行き先）は nav-model.ts（flow.json の生成物）。数・名前・グループは呼ぶ側が API から渡す
 //   幅：1024 以上は左のバー 216（畳むと 56）／768〜1023 は 56 のレール／767 以下は左のバーを出さず下のタブ（D-072）
 //   右のパネル（自分の AI）は 1180 以上で既定で開く（本文 720 を保てるときだけ・D-070）。開閉は自分で替えられ、次も同じ
-//   キャンバスに在る物は機能がまだでも出す（D-145.9）：作っていない項目・探す欄・知らせの鈴は、正本の「使えない状態」の薄さで押せない形にする。
+//   キャンバスに在る物は機能がまだでも出す（D-145.9）：作っていない項目・探す欄・お知らせの鈴は、正本の「使えない状態」の薄さで押せない形にする。
 //   目に見える「準備中」の字は出さない（指を置くと title で読める・D-144.1）。帯の題は見出しにしない（1 画面の h1 は本文の 1 つ・K-138）
 //   使えない項目は role と aria-disabled と tabIndex で読み上げとキーボードに伝える（Enter でも動かない）
-//   767 以下にも上の帯を出す（高さ 48・D-147）：左に会社の印と名前、右に 探す（虫眼鏡を押すと帯の幅いっぱいに開く）・知らせの鈴・自分のメニュー。
+//   767 以下にも上の帯を出す（高さ 48・D-147）：左に会社の印と名前、右に 探す（虫眼鏡を押すと帯の幅いっぱいに開く）・お知らせの鈴・自分のメニュー。
 //   いまの場所と帯の題は出さない（題は本文の h1）。鈴は帯の 1 つだけで、本文の見出しの右には置かない。下のタブの「メニュー」の引き出しに自分のメニューは無い
 import { Menu as M } from "@base-ui/react/menu";
 import { Bell, CircleUser, Inbox, LifeBuoy, PanelLeft, PanelRight, Search, X, type LucideIcon } from "lucide-react";
@@ -83,9 +83,9 @@ function BellButton({ notices, onNotices }: BellProps) {
     <button
       type="button"
       className="k-icon-btn k-bell"
-      aria-label={notices ? `知らせ（${notices} 件）` : "知らせ"}
+      aria-label={notices ? `お知らせ（${notices} 件）` : "お知らせ"}
       aria-disabled={onNotices ? undefined : true}
-      title={onNotices ? undefined : "知らせ（準備中）"}
+      title={onNotices ? undefined : "お知らせ（準備中）"}
       onClick={onNotices}
     >
       <Bell size={18} aria-hidden="true" />
@@ -128,7 +128,7 @@ export interface ShellProps {
   onCreate?: () => void;
   /** 探す。無ければ探す欄を使えない形（グレー・打てない）で出す */
   onSearch?: (q: string) => void;
-  /** 知らせを開く。無ければ鈴を使えない形（グレー・押しても何も開かない）で出す */
+  /** お知らせを開く。無ければ鈴を使えない形（グレー・押しても何も開かない）で出す */
   onNotices?: () => void;
   onSignOut?: () => void;
   /** 試験・見本で「作った画面」の一覧を替える */

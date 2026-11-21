@@ -451,7 +451,7 @@ const DELETE_ENTRIES: readonly MockEntry[] = [
       }
     />
   )),
-  deleted("f7-delete-undo", "消した直後：小さな知らせ「元に戻す」と、消えた後の一覧", [375, 1440], (theme) => (
+  deleted("f7-delete-undo", "消した直後：小さなお知らせ「元に戻す」と、消えた後の一覧", [375, 1440], (theme) => (
     <Frame
       theme={theme}
       viewer="takamoto"

@@ -1,4 +1,4 @@
-/* 知らせ（F7・段 8）の部品。値は正本のトークン（--k-*）だけを読む。生の大きさ・色・影を書かない（@media の区切りの幅だけは CSS の決まりで生の値）。
+/* お知らせ（F7・段 8）の部品。値は正本のトークン（--k-*）だけを読む。生の大きさ・色・影を書かない（@media の区切りの幅だけは CSS の決まりで生の値）。
    箱の形・札・空と失敗の箱は components/k の型のまま。ここは並べ方だけ。 */
 
 /* ---- ベルから重なって開く箱（右上・幅 767 以下は NoticeSheet に替わる） ---- */
@@ -198,7 +198,7 @@
   padding: var(--k-s-md);
 }
 
-/* ---- 足（すべて既読にする・過去の知らせ） ---- */
+/* ---- 足（すべて既読にする・過去のお知らせ） ---- */
 .k-f7-notice-foot {
   display: flex;
   flex: none;
@@ -227,7 +227,7 @@
   text-decoration: none;
 }
 
-/* ---- スマホ：知らせの全面（上の帯と下のタブの間）。広い幅では出さない ---- */
+/* ---- スマホ：お知らせの全面（上の帯と下のタブの間）。広い幅では出さない ---- */
 .k-f7-notice-sheet {
   display: none;
 }
@@ -310,4 +310,10 @@
 .k-f7-notice-sheet .k-f7-notice-text {
   font-size: var(--k-text-body);
   line-height: var(--k-lh-body);
+}
+
+/* スマホの絞り（未読だけ・人で絞る）：札の下に左そろえで置く */
+.k-f7-notice-sheet .k-f7-notice-filter {
+  flex: none;
+  margin-left: 0;
 }

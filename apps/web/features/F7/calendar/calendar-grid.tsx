@@ -21,6 +21,7 @@ export function CalendarCell({ cell, onOpenDay }: CalendarCellProps) {
       className="k-f7-calendar-cell"
       data-out={!cell.inMonth || undefined}
       data-today={cell.today || undefined}
+      data-selected={cell.selected || undefined}
       data-dow={cell.dow}
     >
       <button type="button" className="k-f7-calendar-date" aria-label={`${cell.ariaDate}を開く`} onClick={open}>

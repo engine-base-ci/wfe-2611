@@ -52,6 +52,31 @@
   flex-direction: column;
   min-width: 0;
 }
+/* スマホ：画面（上の帯と下のタブの間）を頭・札・並びで分け、縦に送れるのは並びだけ（頁全体は送れない） */
+.k-f7-overview-phone-list {
+  display: flex;
+  flex-direction: column;
+}
+@media (max-width: 767px) {
+  .k-list-page:has(> .k-f7-overview-phone) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--k-c-shell-bar-height) - var(--k-c-shell-tabs-height));
+    overflow: hidden;
+  }
+  .k-list-page > .k-f7-overview-phone {
+    flex: 1;
+    min-height: 0;
+  }
+  .k-f7-overview-phone-chips {
+    flex: none;
+  }
+  .k-f7-overview-phone-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
 .k-f7-overview-phone-chips {
   display: flex;
   gap: var(--k-c-list-chips-gap);

@@ -416,9 +416,13 @@
 .k-search[data-disabled] input {
   opacity: 1;
 }
+/* 探す欄は打っている間も縁の色を変えない（色つきの枠にしない・2026-11-21 代表）。打っている印は欄の地を白にするだけ */
 .k-search label:focus-within {
-  outline: 2px solid var(--k-primary);
-  outline-offset: 1px;
+  background: var(--k-card);
+}
+.k-search input:focus,
+.k-search input:focus-visible {
+  outline: 0;
 }
 .k-bell {
   position: relative;

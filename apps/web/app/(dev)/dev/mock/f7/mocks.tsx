@@ -28,7 +28,7 @@ export const MOCKS: readonly MockEntry[] = [
   {
     id: "f7-bell-open",
     screen: "shell",
-    label: "知らせの一覧（ベルを押して横に重なって開く・未読 3・種類の札・すべて既読にする・過去の知らせ）",
+    label: "お知らせの一覧（ベルを押して横に重なって開く・未読 3・種類の札・すべて既読にする・過去のお知らせ）",
     ticket: "K-467",
     leaf: "K-467",
     widths: [1440],
@@ -37,7 +37,7 @@ export const MOCKS: readonly MockEntry[] = [
   {
     id: "f7-bell-past",
     screen: "shell",
-    label: "過去の知らせを開いた形（読んだもの・30 日分まで）",
+    label: "過去のお知らせを開いた形（読んだもの・30 日分まで）",
     ticket: "K-467",
     leaf: "K-467",
     widths: [1440],
@@ -46,16 +46,16 @@ export const MOCKS: readonly MockEntry[] = [
   {
     id: "f7-bell-filter",
     screen: "shell",
-    label: "未読だけ・人で絞る ▾ を開いた",
+    label: "未読だけ・人で絞る ▾ を開いた（スマホにも出す）",
     ticket: "K-467",
     leaf: "K-467",
-    widths: [1440],
+    widths: [375, 1440],
     render: renderOf("f7-bell-filter"),
   },
   {
     id: "f7-bell-empty",
     screen: "shell",
-    label: "知らせが 1 件も無い",
+    label: "お知らせが 1 件も無い",
     ticket: "K-467",
     leaf: "K-467",
     widths: [375, 1440],
@@ -64,7 +64,7 @@ export const MOCKS: readonly MockEntry[] = [
   {
     id: "f7-bell-failed",
     screen: "shell",
-    label: "知らせを読み込めない（もう一度）",
+    label: "お知らせを読み込めない（もう一度）",
     ticket: "K-467",
     leaf: "K-467",
     widths: [1440],
@@ -73,7 +73,7 @@ export const MOCKS: readonly MockEntry[] = [
   {
     id: "f7-bell-mobile",
     screen: "shell",
-    label: "スマホ｜知らせ（全画面・すべて既読・未読 3・@ 1）",
+    label: "スマホ｜お知らせ（全画面・すべて既読・未読 3・@ 1）",
     ticket: "K-467",
     leaf: "K-467",
     widths: [375],
@@ -118,11 +118,20 @@ export const MOCKS: readonly MockEntry[] = [
   {
     id: "f7-search-wait",
     screen: "shell",
-    label: "探している間／探せなかった（もう一度）",
+    label: "探している間",
     ticket: "K-471",
     leaf: "K-471",
-    widths: [1440],
+    widths: [375, 1440],
     render: renderOf("f7-search-wait"),
+  },
+  {
+    id: "f7-search-failed",
+    screen: "shell",
+    label: "探せなかった（もう一度）",
+    ticket: "K-471",
+    leaf: "K-471",
+    widths: [375, 1440],
+    render: renderOf("f7-search-failed"),
   },
   {
     id: "f7-search-mobile",
@@ -397,7 +406,7 @@ export const MOCKS: readonly MockEntry[] = [
   {
     id: "f7-delete-undo",
     screen: "tickets",
-    label: "消した直後：小さな知らせ「元に戻す」と、消えた後の一覧",
+    label: "消した直後：小さなお知らせ「元に戻す」と、消えた後の一覧",
     ticket: "K-590",
     leaf: "K-590",
     widths: [375, 1440],

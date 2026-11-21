@@ -22,6 +22,8 @@ export interface CalCell {
   /** この月の日か（前後の月の日は淡く出す） */
   inMonth: boolean;
   today: boolean;
+  /** 小窓を開いている日（日付の丸の外に細い輪） */
+  selected?: boolean;
   /** 格子に出す分（先頭から決めた件数まで） */
   items: readonly CalItem[];
   /** 出し切れない件数（「ほか N 件」） */

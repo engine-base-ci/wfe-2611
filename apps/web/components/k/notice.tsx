@@ -1,7 +1,7 @@
 "use client";
-// 知らせ（K-24）。2 つ：
-//   Callout … 画面の中の帯（正本 components.callout-*）。危ない知らせは role="alert"、ほかは role="status"
-//   Toaster / useNotify … 小さな知らせ（コピーした・保存した）。sonner（技術の選定 D-067）。読み上げに伝わる。Alt+T で知らせの束に移れ、閉じるボタンはいつも出す
+// お知らせ（K-24）。2 つ：
+//   Callout … 画面の中の帯（正本 components.callout-*）。危ないお知らせは role="alert"、ほかは role="status"
+//   Toaster / useNotify … 小さなお知らせ（コピーした・保存した）。sonner（技術の選定 D-067）。読み上げに伝わる。Alt+T でお知らせの束に移れ、閉じるボタンはいつも出す
 import { Toaster as Sonner, toast } from "sonner";
 import type { ReactNode } from "react";
 
@@ -27,7 +27,7 @@ export function Callout({
 
 const TOASTER_ID = "k";
 
-/** 小さな知らせの置き場。画面の木の上に 1 つ。前の画面の置き場（components/providers）とは名前で分ける */
+/** 小さなお知らせの置き場。画面の木の上に 1 つ。前の画面の置き場（components/providers）とは名前で分ける */
 export function Toaster({ children }: { children: ReactNode }) {
   return (
     <>
@@ -36,7 +36,7 @@ export function Toaster({ children }: { children: ReactNode }) {
         id={TOASTER_ID}
         position="bottom-center"
         closeButton
-        containerAriaLabel="知らせ"
+        containerAriaLabel="お知らせ"
         toastOptions={{
           unstyled: true,
           closeButtonAriaLabel: "閉じる",
@@ -52,7 +52,7 @@ export function Toaster({ children }: { children: ReactNode }) {
   );
 }
 
-/** 知らせを出す。失敗の知らせ（error）は自分で閉じるまで残す */
+/** お知らせを出す。失敗のお知らせ（error）は自分で閉じるまで残す */
 export function useNotify() {
   return (title: string, o: { description?: string; type?: "info" | "error" } = {}) =>
     (o.type === "error" ? toast.error : toast)(title, {
