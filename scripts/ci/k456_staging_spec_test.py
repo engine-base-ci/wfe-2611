@@ -130,11 +130,11 @@ class F4StagingShape(unittest.TestCase):
     def test_K456_FM_009_screen_names_match_the_screens(self) -> None:
         # 画面の名前は K-442〜K-452 の md と、その画面の試験から。道具の中の名前が書き換わって黙って別の物を押さないよう、決め手の名前を照らす
         text = read(STEPS)
-        for name in ["複製して開く", "親にする", "親チケットを決める", "つながりを足す", "つなぐ", "版と差分", "＋ 項目を足す",
-                     "テスト項目を足す", "書き終える", "子チケット・つながり", "番号か題名で探す", "チケットを探す"]:
+        for name in ["複製して開く", "親にする", "親チケットを決める", "つながりを足す", "つなぐ", "版と差分", "本文を直す", "書き終える",
+                     "＋ 確認項目を足す", "確認項目を足す", "完了にする", "子チケット・つながり", "番号か題名で探す", "チケットを探す"]:
             self.assertIn(name, text, f"f4-steps.ts：画面の名前「{name}」を押す・探す 1 歩がある")
-        for pattern in [r"版 \$\{n\} に戻す", r"\$\{existing \+ 1\} 件目", r"\$\{label\}を書く", r"\$\{label\}を書いている"]:
-            self.assertRegex(text, pattern, f"f4-steps.ts：区画・版の名前の組み立て {pattern}")
+        for pattern in [r"本文を版 \$\{n\} に戻す", r"\.k-f4d-pair", r"\.k-f4d-name"]:
+            self.assertRegex(text, pattern, f"f4-steps.ts：版・項目の表の名前の組み立て {pattern}")
 
 
 if __name__ == "__main__":
