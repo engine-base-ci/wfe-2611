@@ -1,0 +1,229 @@
+"use client";
+// 詳細の組み立て（段 5 の作り直した下絵）。今の詳細（k-detail-*）と同じ外枠・題の行。項目は右のパネル。見た目だけ
+import { Bot, PanelRight } from "lucide-react";
+import type { ReactNode } from "react";
+import { Callout, Dialog, Button, Select } from "@/components/k";
+import { DetailMeta, InertButton } from "@/features/F4/create-ticket/detail-head";
+import { Frame, KIND, ME, STAGE, TICKET } from "@/app/(dev)/dev/mock/f4/frame";
+import "@/features/F4/create-ticket/ticket-detail.css";
+import "@/features/F4/create-ticket/create-ticket.css";
+import type { Theme } from "@/lib/theme";
+import "./doc.css";
+
+function Item({ k, v, off }: { k: string; v: ReactNode; off?: boolean }) {
+  return (
+    <div className="k-detail-field" {...(off ? { "aria-disabled": "true", title: "まだ使えません" } : {})}>
+      <dt>{k}</dt>
+      <dd>{v}</dd>
+    </div>
+  );
+}
+
+/** 項目の並び（右のパネル）。会社の項目は在るときだけ。AI に任せるかは AI が無い時点では押せない形 */
+export function ItemsPanel() {
+  return (
+    <aside aria-label="項目" className="k-detail-panel">
+      <button type="button" className="k-detail-panel-close" aria-label="パネルを閉じる" title="パネルを閉じる">
+        <PanelRight size={16} aria-hidden="true" />
+      </button>
+      <nav aria-label="パネルのタブ" className="k-detail-tabs">
+        <button type="button" aria-current="page">
+          項目
+        </button>
+        <button type="button" aria-disabled="true" tabIndex={-1} title="まだ使えません">
+          やり取り
+        </button>
+        <button type="button" aria-disabled="true" tabIndex={-1} title="まだ使えません">
+          <Bot size={14} aria-hidden="true" />
+          {`${ME.name}のAI`}
+        </button>
+      </nav>
+      <div className="k-detail-panel-body">
+        <section aria-label="担当" className="k-detail-panel-sec">
+          <h2>担当</h2>
+          <dl className="k-detail-fields">
+            <Item k="担当者" v={ME.full} />
+            <Item k="承認する人" v={ME.full} />
+            <Item k="AI に任せるか" v="任せない" off />
+          </dl>
+        </section>
+        <section aria-label="日付と時間" className="k-detail-panel-sec">
+          <h2>日付と時間</h2>
+          <dl className="k-detail-fields">
+            <Item k="開始日" v="11/21（土）" />
+            <Item k="期限" v="12/01（火）" />
+            <Item k="予定時間" v="2 時間" />
+          </dl>
+        </section>
+        <section aria-label="分類" className="k-detail-panel-sec">
+          <h2>つながり</h2>
+          <dl className="k-detail-fields">
+            <Item k="優先度" v="中" />
+            <Item k="取引先" v="セイコー商事" />
+            <Item k="節目" v="11 月の締め" />
+            <Item k="親" v="" />
+          </dl>
+        </section>
+        <section aria-label="会社の項目" className="k-detail-panel-sec">
+          <h2>会社の項目</h2>
+          <dl className="k-detail-fields">
+            <Item k="支払期日" v="12/15（火）" />
+            <Item k="請求額" v="95,000 円" />
+            <Item k="PJコード" v="SK-2026-11" />
+            <Item k="分類" v="請求" />
+          </dl>
+        </section>
+      </div>
+    </aside>
+  );
+}
+
+export function DetailPage({
+  theme,
+  children,
+  dialog,
+  acts,
+}: {
+  theme: Theme;
+  children: ReactNode;
+  dialog?: ReactNode;
+  acts?: ReactNode;
+}) {
+  const title = "セイコー商事の 11 月分の請求書を送る";
+  return (
+    <Frame theme={theme} crumbs={[{ label: "チケット", href: "/tickets" }, { label: TICKET.number }]} dialog={dialog}>
+      <div className="k-detail">
+        <section className="k-root k-page" aria-labelledby="ticket-title">
+          <article className="k-detail-card">
+            <DetailMeta ticket={TICKET} kind={KIND} stage={STAGE} />
+            <header className="k-page-head">
+              <div className="k-detail-title">
+                <h1 id="ticket-title" title={title}>
+                  {title}
+                </h1>
+              </div>
+              <div className="k-page-acts">
+                {acts ?? (
+                  <>
+                    <InertButton>複製</InertButton>
+                    <InertButton>版と差分</InertButton>
+                    <Button>完了にする</Button>
+                  </>
+                )}
+              </div>
+            </header>
+            {children}
+          </article>
+        </section>
+        <ItemsPanel />
+      </div>
+    </Frame>
+  );
+}
+
+export function EditBand() {
+  return (
+    <div className="k-f4d-editband" role="status">
+      <span>本文を直しています ・ 自動で保存しました（10:42）</span>
+      <span className="k-f4d-editband-acts">
+        <Button variant="outlined" size="sm">
+          やめる
+        </Button>
+        <Button size="sm">書き終える</Button>
+      </span>
+    </div>
+  );
+}
+
+export function CompleteDialog() {
+  return (
+    <Dialog
+      open
+      onOpenChange={() => undefined}
+      title="完了にする"
+      target="EG-119 セイコー商事の 11 月分の請求書を送る"
+      actions={
+        <>
+          <Button variant="outlined">戻って付ける</Button>
+          <Button>このまま完了にする</Button>
+        </>
+      }
+    >
+      <Callout tone="warn" title="本文に、チェックのないやることが 2 つ残っています">
+        完了にしても止めません。このままでよいかを決めてください。
+      </Callout>
+      <ul className="k-f4d-unchecked">
+        <li>☐ 請求書を作って佐藤さんに確かめてもらう</li>
+        <li>☐ 送ったあとに入金の予定日を控える</li>
+      </ul>
+    </Dialog>
+  );
+}
+
+const VERS = [
+  { n: 3, by: "高本", at: "11/21 10:42", s: "完了の条件に、支払期日を足した" },
+  { n: 2, by: "鈴木", at: "11/21 10:05", s: "本文に表と画像を足した" },
+  { n: 1, by: "高本", at: "11/21 09:40", s: "作成" },
+];
+const DIFFS: Record<string, readonly { kind: "same" | "add" | "del"; text: string }[]> = {
+  目的: [{ kind: "same", text: "セイコー商事に 11 月分の請求を間違いなく届ける" }],
+  完了の条件: [
+    { kind: "same", text: "請求書が送られ、宛先が登録した連絡先と合っている" },
+    { kind: "add", text: "支払期日が 12/15 になっている" },
+  ],
+  本文: [
+    { kind: "same", text: "実施事項" },
+    { kind: "del", text: "☐ 請求書を作る" },
+    { kind: "add", text: "☐ 請求書を作って佐藤さんに確かめてもらう" },
+    { kind: "add", text: "表：保守費用（11 月分）1 × 80,000 円 ／ 追加対応 2 × 15,000 円" },
+    { kind: "add", text: "画像：先月の請求書の見本.png" },
+  ],
+};
+
+export function VersionsView({ field }: { field: "目的" | "完了の条件" | "本文" }) {
+  return (
+    <div className="k-f4d-ver">
+      <aside className="k-f4d-ver-side" aria-label="版の一覧">
+        <p className="k-f4d-sub">比べる物</p>
+        <ul className="k-f4d-pick">
+          {(["目的", "完了の条件", "本文"] as const).map((f) => (
+            <li key={f}>
+              <button type="button" aria-pressed={f === field}>
+                {f}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="k-f4d-sub">{field}の版</p>
+        <ol className="k-f4d-vlist">
+          {VERS.map((v) => (
+            <li key={v.n} data-from={v.n === 2} data-to={v.n === 3}>
+              版 {v.n}
+              {v.n === 3 ? "（いま）" : ""}
+              <small>{`${v.by} ・ ${v.at} ・ ${v.s}`}</small>
+            </li>
+          ))}
+        </ol>
+      </aside>
+      <div className="k-f4d-ver-main">
+        <div className="k-f4d-items">
+          <Select label="比べる元" name="from" value="2" options={[{ value: "2", label: "版 2" }, { value: "1", label: "版 1" }]} />
+          <Select label="比べる先" name="to" value="3" options={[{ value: "3", label: "版 3（いま）" }]} />
+        </div>
+        <p className="k-f4d-sub">{`${field}：版 2 → 版 3`}</p>
+        <ul className="k-f4d-diff" aria-label="差分">
+          {(DIFFS[field] ?? []).map((l) => (
+            <li key={l.text} data-kind={l.kind}>
+              {l.text}
+            </li>
+          ))}
+        </ul>
+        <div className="k-f4d-ver-acts">
+          <Button variant="outlined">{`${field}を版 2 に戻す`}</Button>
+          <Button variant="outlined">この差分をコピー</Button>
+        </div>
+        <p className="k-f4d-hint">戻すと、いまの版は消えずに新しい版（版 4）ができ、確認の結果が古くなります</p>
+      </div>
+    </div>
+  );
+}
