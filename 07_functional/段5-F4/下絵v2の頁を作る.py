@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""段 5 の下絵 v2（項目＋目的＋完了の条件＋自由な本文）の頁を 1 枚の HTML に作る。
+# -*- coding: utf-8 -*-"""段 5 の下絵 v2（項目＋目的＋完了の条件＋自由な本文）の頁を 1 枚の HTML に作る。
 使い方：python3 下絵v2の頁を作る.py <写しの置き場> <出す先.html>（写しは mock-shots.mjs が f4v2 から撮ったもの。状態の並びは f4v2/mocks.tsx から読む）"""
 import base64, html, io, json, re, sys
 from pathlib import Path
