@@ -1,0 +1,86 @@
+{
+ "ops": {
+  "listTicketVersions": {
+   "file": "apps/api/test/features/F4/ticket-versions.test.ts",
+   "reason": "版の一覧は、見える範囲（チケットの行の守り）・本文の行の有無・比べる版で答えが変わる。生成の試験の種では本文の行も版も作れない（K-433）",
+   "covers": {
+    "test_get_tickets_id_versions_ok": "K433-API-001",
+    "test_get_tickets_id_versions_rejected_401": "K433-API-007",
+    "test_get_tickets_id_versions_not_found": "K433-API-007",
+    "test_get_tickets_id_versions_not_found_2": "K433-API-007",
+    "test_get_tickets_id_versions_rejected_422": "K433-API-008",
+    "test_get_tickets_id_versions_shape": "K433-API-001",
+    "test_get_tickets_id_versions_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_get_tickets_id_versions_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_get_tickets_id_versions_unavailable": "読むだけで何も残らない。落ちたら 503・E-PAGE-003 を返すだけで、返し方は戻す口の K433-API-019 と同じ道",
+    "test_get_tickets_id_versions_rejected_403": "読む口は見える人なら誰でも読める。見えない人は 404（受けは K433-API-007）",
+    "test_get_tickets_id_versions_rate_limited": "回数は入口の共通の数えで、同じ表の口の型の確かめは createCredential の K352-API-024 が持つ"
+   }
+  },
+  "restoreTicketVersion": {
+   "file": "apps/api/test/features/F4/ticket-versions.test.ts",
+   "reason": "戻す口は、今見ている版の合わせ・戻す先と今の中身の比べ・完了したチケット・書ける人で答えが変わる。生成の試験の種では作れない（K-433）",
+   "covers": {
+    "test_post_tickets_id_versions_v_restore_ok": "K433-API-010",
+    "test_post_tickets_id_versions_v_restore_rejected_401": "K433-API-016",
+    "test_post_tickets_id_versions_v_restore_rejected_403": "K433-API-016",
+    "test_post_tickets_id_versions_v_restore_not_found": "K433-API-016",
+    "test_post_tickets_id_versions_v_restore_not_found_2": "K433-API-014",
+    "test_post_tickets_id_versions_v_restore_conflict": "K433-API-012",
+    "test_post_tickets_id_versions_v_restore_conflict_2": "K433-API-013",
+    "test_post_tickets_id_versions_v_restore_conflict_3": "K433-API-015",
+    "test_post_tickets_id_versions_v_restore_unavailable": "K433-API-019",
+    "test_post_tickets_id_versions_v_restore_rejected_422": "K433-API-017",
+    "test_post_tickets_id_versions_v_restore_shape": "K433-API-010",
+    "test_post_tickets_id_versions_v_restore_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_tickets_id_versions_v_restore_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_post_tickets_id_versions_v_restore_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_post_tickets_id_versions_v_restore_rate_limited": "回数は入口の共通の数えで、同じ表の口の型の確かめは createCredential の K352-API-024 が持つ"
+   }
+  },
+  "listTicketItemChanges": {
+   "file": "apps/api/test/features/F4/ticket-versions.test.ts",
+   "reason": "項目の変更の一覧は、見える範囲・項目の更新の行の数え方・比べる 2 つの点で答えが変わる。生成の試験の種では更新の行を作れない（K-433）",
+   "covers": {
+    "test_get_tickets_id_item_changes_ok": "K433-API-021",
+    "test_get_tickets_id_item_changes_rejected_401": "K433-API-027",
+    "test_get_tickets_id_item_changes_not_found": "K433-API-027",
+    "test_get_tickets_id_item_changes_not_found_2": "K433-API-027",
+    "test_get_tickets_id_item_changes_rejected_422": "K433-API-027",
+    "test_get_tickets_id_item_changes_shape": "K433-API-021",
+    "test_get_tickets_id_item_changes_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_get_tickets_id_item_changes_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_get_tickets_id_item_changes_unavailable": "読むだけで何も残らない。落ちたら 503・E-PAGE-003 を返すだけで、返し方は戻す口の K433-API-019 と同じ道",
+    "test_get_tickets_id_item_changes_rejected_403": "読む口は見える人なら誰でも読める。見えない人は 404（受けは K433-API-027）",
+    "test_get_tickets_id_item_changes_rate_limited": "回数は入口の共通の数えで、同じ表の口の型の確かめは createCredential の K352-API-024 が持つ"
+   }
+  }
+ }
+}

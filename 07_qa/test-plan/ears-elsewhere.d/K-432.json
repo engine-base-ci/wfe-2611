@@ -1,0 +1,35 @@
+{
+ "ops": {
+  "updateTicketBody": {
+   "file": "apps/api/test/features/F4/ticket-body-update.test.ts",
+   "reason": "本文を書き終える口は、版の合わせ・完了したチケット・文書の木の形・書ける人（担当者・グループの権限）で答えが変わる。生成の試験の種では本文の行も版も権限も作れない（K-432）",
+   "covers": {
+    "test_patch_tickets_id_body_ok": "K432-API-001",
+    "test_patch_tickets_id_body_rejected_401": "K432-API-017",
+    "test_patch_tickets_id_body_rejected_403": "K432-API-015",
+    "test_patch_tickets_id_body_not_found": "K432-API-016",
+    "test_patch_tickets_id_body_not_found_2": "K432-API-016",
+    "test_patch_tickets_id_body_conflict": "K432-API-004",
+    "test_patch_tickets_id_body_conflict_2": "K432-API-014",
+    "test_patch_tickets_id_body_unavailable": "K432-API-018",
+    "test_patch_tickets_id_body_rejected_422": "K432-API-011",
+    "test_patch_tickets_id_body_shape": "K432-API-001",
+    "test_patch_tickets_id_body_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_patch_tickets_id_body_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_patch_tickets_id_body_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_patch_tickets_id_body_rate_limited": "回数は入口の共通の数えで、同じ表の口の型の確かめは createCredential の K352-API-024 が持つ"
+   }
+  }
+ }
+}
