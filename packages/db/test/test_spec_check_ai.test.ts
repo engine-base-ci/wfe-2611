@@ -44,7 +44,7 @@ const ticketWithSpec = async (title = "宛名を確かめる"): Promise<{ ticket
     [S.tenantA, S.scopeRootA, kindA, stage, S.bossA],
   );
   const spec = await one(
-    "insert into test_specs (tenant_id, ticket_id, title, created_by, updated_by) values ($1, $2, $3, $4, $4) returning id",
+    "insert into test_specs (tenant_id, ticket_id, check_kind, title, created_by, updated_by) values ($1, $2, 'human', $3, $4, $4) returning id",
     [S.tenantA, ticket, title, S.bossA],
   );
   return { ticket, spec };

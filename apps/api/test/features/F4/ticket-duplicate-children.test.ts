@@ -55,7 +55,7 @@ describe("K-438 子を写す（口・本物の DB）", () => {
   it("K438-API-014 子の本文：チェックの箱は子でも外れる（doc も text も）・版 1。子には確認項目・項目の値・つながり（派生元を除く）・孫を付けない", async () => {
     const src = await makeSource();
     const c = await addChild(src["id"], "子 A");
-    await f.admin.query("insert into test_specs (tenant_id, ticket_id, title, created_by) values ($1, $2, '子の確認', $3)", [T.tenantId, c["id"], writer.id]);
+    await f.admin.query("insert into test_specs (tenant_id, ticket_id, check_kind, title, created_by) values ($1, $2, 'human', '子の確認', $3)", [T.tenantId, c["id"], writer.id]);
     await f.admin.query("insert into ticket_field_values (tenant_id, ticket_id, field_id, value) select $1, $2, id, '\"子の値\"'::jsonb from custom_fields where tenant_id = $1 and name = 'メモ'", [T.tenantId, c["id"]]);
     const other = await createOk(writer, newBody({ title: "子の関連の相手" }));
     await f.admin.query("insert into ticket_links (tenant_id, from_ticket_id, to_ticket_id, kind) values ($1, $2, $3, 'related')", [T.tenantId, c["id"], other["id"]]);

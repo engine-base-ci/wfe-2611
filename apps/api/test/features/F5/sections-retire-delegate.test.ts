@@ -48,7 +48,7 @@ const putLegacy = async (t: string) => {
   await putSection(t, "todo", 50, "- 前の実施事項の字");
 };
 const addSpec = (t: string, title: string) =>
-  k.q("insert into test_specs (tenant_id, ticket_id, title) values ($1, $2, $3)", [k.T.tenantId, t, title]);
+  k.q("insert into test_specs (tenant_id, ticket_id, check_kind, title) values ($1, $2, 'human', $3)", [k.T.tenantId, t, title]);
 const promptOfJob = async (jobId: string) =>
   String((await k.q<{ prompt: string }>("select prompt from bridge_jobs where id = $1", [jobId]))[0]!.prompt);
 const heads = (prompt: string) =>

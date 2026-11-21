@@ -150,8 +150,9 @@ describe("K-434 確認項目を読む（listTestSpecs）", () => {
   it("K434-API-021 件数が多いとき：501 行あっても一覧は先頭の 500 行で切り、ログに 1 行（題名は出さない）。meta の count は 500", async () => {
     const t = await h.ticket(w);
     await h.f.admin.query(
-      `insert into test_specs (tenant_id, ticket_id, title, created_by, updated_by, created_at)
-       select $1, $2, '大量の行 ' || g, $3, $3, now() + (g || ' milliseconds')::interval from generate_series(1, 501) g`,
+      // 種類（check_kind）は前からの行と同じ 'human' を入れる（この葉の migration の前の表でも準備が通る・口は種類を見ない）
+      `insert into test_specs (tenant_id, ticket_id, check_kind, title, created_by, updated_by, created_at)
+       select $1, $2, 'human', '大量の行 ' || g, $3, $3, now() + (g || ' milliseconds')::interval from generate_series(1, 501) g`,
       [w.tenantId, t.id, w.writer.id],
     );
     let j: Json = {};
