@@ -236,12 +236,10 @@ describe("形と上限の守り", () => {
     expect(await ticketCount()).toBe(before);
   });
 
-  it("K561-DB-013 節の数：根を入れて 5,000 個までは通り、5,001 個は止まる／doc の長さ 1,048,576 バイトを超えると止まる／text が 1,048,576 バイトを超えると止まる", async () => {
+  it("K561-DB-013 大きさ：節の数に上限は持たない（段落 6,000 個でも通る）／doc の長さ 1,048,576 バイトを超えると止まる／text が 1,048,576 バイトを超えると止まる", async () => {
     const nodes = (n: number) => Array.from({ length: n }, () => ({ type: "paragraph" }));
-    const ok = await create(boss, { body: { doc: doc(...nodes(4999)), text: "" } }); // 根 1 ＋ 4,999 ＝ 5,000
+    const ok = await create(boss, { body: { doc: doc(...nodes(6000)), text: "" } }); // 節の数の上限は無い（大きさは 1MB に収まる）
     expect(ok.ok, JSON.stringify(ok)).toBe(true);
-    const many = await create(boss, { body: { doc: doc(...nodes(5000)), text: "" } }); // 5,001
-    expect(many).toMatchObject({ ok: false, code: "BODY_INVALID" });
     const bigDoc = await create(boss, { body: { doc: doc(para("あ".repeat(400_000))), text: "" } }); // 1.2MB（UTF-8）
     expect(bigDoc).toMatchObject({ ok: false, code: "BODY_INVALID" });
     const bigText = await create(boss, { body: { doc: doc(), text: "a".repeat(1_048_577) } });

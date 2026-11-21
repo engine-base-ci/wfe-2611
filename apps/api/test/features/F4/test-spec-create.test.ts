@@ -4,7 +4,7 @@
 //
 // 試験が決める口の形（土台 test-spec.harness.ts の頭にも書いた）:
 //   listTestSpecs   GET  /api/v1/tickets/:id/test-specs  200 { data: SpecItem[], meta: { count, limit, can_edit } }
-//     SpecItem = { id, title, checked, position, source }（鍵はちょうど 5）。並びは作った順（created_at・id）で position は 1 から。消した行は出さない
+//     SpecItem = { id, title, checked, position, source, version }（鍵はちょうど 6）。並びは作った順（created_at・id）で position は 1 から。消した行は出さない
 //     完了後・読むだけの人は読めて can_edit が false
 //   createTestSpec  POST /api/v1/tickets/:id/test-specs  201 { data: SpecItem }
 //     体は { title } だけ（strict）。種類・判定の型・設定値・出どころ・チェック・id・版などは受けない（知らない欄は 422）
@@ -18,13 +18,14 @@ import { BARE, bareKeys, setupSpecs, type Json, type World } from "./test-spec.h
 
 const h = setupSpecs(["test-specs-create"]);
 
-const KEYS = ["checked", "id", "position", "source", "title"];
+const KEYS = ["checked", "id", "position", "source", "title", "version"];
 interface Item {
   id: string;
   title: string;
   checked: boolean;
   position: number;
   source: string;
+  version: number;
 }
 
 let w: World; // 会社 A
@@ -41,7 +42,7 @@ beforeAll(async () => {
 }, 60_000);
 
 describe("K-434 確認項目を読む（listTestSpecs）", () => {
-  it("K434-API-001 一覧：作った順・position は 1 から・チェックの有無・消した行と別のチケットの行は出ない・鍵はちょうど 5", async () => {
+  it("K434-API-001 一覧：作った順・position は 1 から・チェックの有無・消した行と別のチケットの行は出ない・鍵はちょうど 6（version は行の版）", async () => {
     const t = await h.ticket(w);
     const other = await h.ticket(w);
     const a = await h.seed(t.id, { title: "最初" });
@@ -168,13 +169,13 @@ describe("K-434 確認項目を読む（listTestSpecs）", () => {
 });
 
 describe("K-434 確認項目を足す（createTestSpec）", () => {
-  it("K434-API-008 足す：201・鍵 5・チェック無し・manual・足した人・DB の行 1（版 1・種類なし・チェックの列は空）・やり取りに 1 行・証跡 1・別の GET の一覧に出る", async () => {
+  it("K434-API-008 足す：201・鍵 6・チェック無し・manual・足した人・DB の行 1（版 1・種類なし・チェックの列は空）・やり取りに 1 行・証跡 1・別の GET の一覧に出る", async () => {
     const t = await h.ticket(w);
     const r = await add(w.writer, t.id, spec("目的が空でない"));
     expect(r.status, await r.clone().text()).toBe(201);
     const d = (await h.json(r)).data as Item;
     expect(Object.keys(d).sort()).toEqual(KEYS);
-    expect(d).toMatchObject({ title: "目的が空でない", checked: false, position: 1, source: "manual" });
+    expect(d).toMatchObject({ title: "目的が空でない", checked: false, position: 1, source: "manual", version: 1 });
     const rows = await h.rows(t.id);
     expect(rows.length).toBe(1);
     expect(rows[0]).toMatchObject({
@@ -197,7 +198,7 @@ describe("K-434 確認項目を足す（createTestSpec）", () => {
     expect(msgs.length).toBe(1);
     expect(msgs[0]!.author_member_id).toBe(w.writer.id);
     expect(msgs[0]!.body).toBe(`${await h.name(w.writer)}が確認項目を足しました：目的が空でない`);
-    expect(msgs[0]!.changes).toEqual([{ field: "test_spec", from: null, to: "目的が空でない" }]);
+    expect(msgs[0]!.changes).toEqual([{ field: "test_spec", from: null, to: "目的が空でない", note: "目的が空でない" }]);
     expect(await h.audits(w.tenantId, "test_spec.create", d.id)).toBe(1);
     const got = (await h.json(await h.call(w.writer, "GET", listPath(t.id)))).data as Item[];
     expect(got.map((x) => x.id)).toEqual([d.id]);

@@ -3,7 +3,7 @@
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
 // 試験が決める口の形（契約は 05_flow/screen_api.d/K-435.py で作る）:
-//   updateTestSpec  PATCH /api/v1/test_specs/:id  200 { data: SpecItem }（SpecItem は K-434 と同じ：鍵ちょうど 5・id・title・checked・position・source）
+//   updateTestSpec  PATCH /api/v1/test_specs/:id  200 { data: SpecItem }（SpecItem は K-434 と同じ：鍵ちょうど 6・id・title・checked・position・source・version）
 //     体 { version（必須・1 以上の整数）, checked（真偽）か title（文）のどちらか 1 つ }（strict・両方もどちらも無いも 422）
 //     version が今の版と違えば 409・E-SPEC-020。何かが変わったときだけ版が +1・updated_by・updated_at が変わる。同じ値は 200 で何も動かない
 //     チェックを付ける＝checked_at と checked_by_member_id（付けた人）を入れる／外す＝checked_at・checked_by_member_id・checked_by_ai を空に戻す
@@ -12,10 +12,10 @@
 //     完了したチケットでは付ける・外す・直す・外すのどれも 409・E-SPEC-001（K-434 の番号）。消されたチケット・消した行・無い id は 404
 //   deleteTestSpec  DELETE /api/v1/test_specs/:id  200 { data: SpecItem（外す前の姿・position は外す前の番号） }。論理削除（deleted_at）。体も版も受けない
 //   やり取りの変更の 1 行（ticket_messages の kind change・どの操作も同じ取引で 1 行・app.test_spec_log が書く）:
-//     付ける「〈名前〉が確認項目『〈文〉』にチェックを付けました」changes [{field: test_spec, from: false, to: true}]
-//     外す　「〈名前〉が確認項目『〈文〉』のチェックを外しました」changes [{…from: true, to: false}]
-//     直す　「〈名前〉が確認項目『〈新しい文〉』を直しました」changes [{…from: 前の文, to: 新しい文}]
-//     消す　「〈名前〉が確認項目『〈文〉』を外しました」changes [{…from: 文, to: null}]
+//     付ける「〈名前〉が確認項目『〈文〉』にチェックを付けました」changes [{field: test_spec, from: false, to: true, note: 〈文〉}]（どの行も note に確認項目の文を入れる＝画面 K-574 が文を作れる）
+//     外す　「〈名前〉が確認項目『〈文〉』のチェックを外しました」changes [{…from: true, to: false, note: 〈文〉}]
+//     直す　「〈名前〉が確認項目『〈新しい文〉』を直しました」changes [{…from: 前の文, to: 新しい文, note: 新しい文}]
+//     消す　「〈名前〉が確認項目『〈文〉』を外しました」changes [{…from: 文, to: null, note: 文}]
 //     author_member_id は人が操作したらその人。機械・AI がチェックを付ける道（DB の関数）は author が空で名前は「AI」（packages/db/test/test_spec_check_ai.test.ts）
 //   証跡：test_spec.update（payload { ticket_id, changed: ["checked"] か ["title"] }）・test_spec.delete（payload { ticket_id }）。題名の文は入れない
 //   404・409 の答えの体は { error, code } だけ（field・details・detail を付けない・控え帳 2026-11-21 01:15 K-385）。422 だけが details を持つ
@@ -25,13 +25,14 @@ import { BARE, bareKeys, setupSpecs, type Json, type SpecRow, type World } from 
 
 const h = setupSpecs(["test-specs-create", "test-specs-edit"]);
 
-const KEYS = ["checked", "id", "position", "source", "title"];
+const KEYS = ["checked", "id", "position", "source", "title", "version"];
 interface Item {
   id: string;
   title: string;
   checked: boolean;
   position: number;
   source: string;
+  version: number;
 }
 
 let w: World; // 会社 A
@@ -58,14 +59,14 @@ beforeAll(async () => {
 }, 60_000);
 
 describe("K-435 チェックを付ける・外す・文を直す（updateTestSpec）", () => {
-  it("K435-API-001 チェックを付ける：200・checked true・版 +1・付けた人が入る・やり取りに 1 行・証跡 1（題名の文は入れない）・鍵はちょうど 5", async () => {
+  it("K435-API-001 チェックを付ける：200・checked true・版 +1・付けた人が入る・やり取りに 1 行・証跡 1（題名の文は入れない）・鍵はちょうど 6", async () => {
     const { t, s } = await setup();
     const me = await h.name(w.writer);
     const r = await patch(w.writer, s.id, { version: s.version, checked: true });
     expect(r.status, await r.clone().text()).toBe(200);
     const d = await item(r);
     expect(Object.keys(d).sort()).toEqual(KEYS);
-    expect(d).toMatchObject({ id: s.id, title: "宛名を確かめる", checked: true, position: 1, source: "manual" });
+    expect(d).toMatchObject({ id: s.id, title: "宛名を確かめる", checked: true, position: 1, source: "manual", version: s.version + 1 });
     const row = (await h.row(s.id))!;
     expect(row).toMatchObject({ version: s.version + 1, checked_by_member_id: w.writer.id, checked_by_ai: false, updated_by: w.writer.id });
     expect(row.checked_at).not.toBeNull();
@@ -75,7 +76,7 @@ describe("K-435 チェックを付ける・外す・文を直す（updateTestSpe
       kind: "change",
       author_member_id: w.writer.id,
       body: `${me}が確認項目『宛名を確かめる』にチェックを付けました`,
-      changes: [{ field: "test_spec", from: false, to: true }],
+      changes: [{ field: "test_spec", from: false, to: true, note: "宛名を確かめる" }],
     });
     const a = await h.f.admin.query<{ payload: Record<string, unknown> }>(
       "select payload from audit_events where tenant_id = $1 and action = 'test_spec.update' and target_id = $2",
@@ -108,7 +109,8 @@ describe("K-435 チェックを付ける・外す・文を直す（updateTestSpe
       `${me}が確認項目『人が付けた行』のチェックを外しました`,
       `${me}が確認項目『AI が付けた行』のチェックを外しました`,
     ]);
-    expect(ms[0]!.changes).toEqual([{ field: "test_spec", from: true, to: false }]);
+    expect(ms[0]!.changes).toEqual([{ field: "test_spec", from: true, to: false, note: "人が付けた行" }]);
+    expect(ms[1]!.changes).toEqual([{ field: "test_spec", from: true, to: false, note: "AI が付けた行" }]);
     expect(ms.every((m) => m.author_member_id === w.writer.id)).toBe(true);
   });
 
@@ -146,7 +148,7 @@ describe("K-435 チェックを付ける・外す・文を直す（updateTestSpe
     expect(ms[0]).toMatchObject({
       author_member_id: w.writer.id,
       body: `${me}が確認項目『請求書の宛名を確かめる』を直しました`,
-      changes: [{ field: "test_spec", from: "宛名を確かめる", to: "請求書の宛名を確かめる" }],
+      changes: [{ field: "test_spec", from: "宛名を確かめる", to: "請求書の宛名を確かめる", note: "請求書の宛名を確かめる" }],
     });
     const a = await h.f.admin.query<{ payload: Record<string, unknown> }>(
       "select payload from audit_events where tenant_id = $1 and action = 'test_spec.update' and target_id = $2",
@@ -426,7 +428,7 @@ describe("K-435 行を外す（deleteTestSpec）", () => {
     expect(ms[0]).toMatchObject({
       author_member_id: w.writer.id,
       body: `${me}が確認項目『チェックした真ん中の行』を外しました`,
-      changes: [{ field: "test_spec", from: "チェックした真ん中の行", to: null }],
+      changes: [{ field: "test_spec", from: "チェックした真ん中の行", to: null, note: "チェックした真ん中の行" }],
     });
     const au = await h.f.admin.query<{ payload: Record<string, unknown> }>(
       "select payload from audit_events where tenant_id = $1 and action = 'test_spec.delete' and target_id = $2",

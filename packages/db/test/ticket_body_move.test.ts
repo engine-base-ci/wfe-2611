@@ -211,10 +211,10 @@ describe("区画 → 本文 1 枚の移し（app.ticket_body_move）", () => {
     expect(await bodyRow(tb)).toBeUndefined();
     expect(await move(b.tenant)).toEqual({ moved: 1, skipped: 0 });
   });
-  it("K575-DB-011 本文が上限を超える（箇条書き 6,000 行）チケットは区画のまま・skipped に数える。ふつうのチケットは移る。落ちない", async () => {
+  it("K575-DB-011 本文が上限（大きさ 1,048,576 バイト）を超える（約 1.2MB の 1 区画）チケットは区画のまま・skipped に数える。ふつうのチケットは移る。落ちない", async () => {
     const c = await company();
     const big = await ticket(c, "大きい");
-    await sec(c, big, "constraints", { text: Array.from({ length: 6000 }, (_, i) => `- 行 ${i}`).join("\n") });
+    await sec(c, big, "constraints", { text: "あ".repeat(400_000) }); // UTF-8 で約 1.2MB（節の数の上限は無い・大きさだけが上限）
     const ok = await ticket(c, "ふつう");
     await sec(c, ok, "purpose", { text: "ふつうの目的" });
     expect(await move(c.tenant)).toEqual({ moved: 1, skipped: 1 });
@@ -270,12 +270,13 @@ describe("区画 → 本文 1 枚の移し（app.ticket_body_move）", () => {
     await expect(app.query("select app.ticket_body_move(gen_random_uuid())")).rejects.toThrow(/permission denied/);
     expect(await move((await company()).tenant)).toEqual({ moved: 0, skipped: 0 });
   });
-  it("K575-DB-016 この会社に流した後：鍵が body・artifacts でない生きた区画の行は（skipped を除いて）0 件。migration の本文に全部の会社へ呼ぶ文がある", async () => {
+  it("K575-DB-016 この会社に流した後：鍵が body・artifacts でない生きた区画の行は、空の区画（全部空のチケットの物・K575-DB-004 で生きたまま）と skipped のチケットの分を除いて 0 件。migration の本文に全部の会社へ呼ぶ文がある", async () => {
     const c = await company();
     await sec(c, await ticket(c, "一"), "purpose", { text: "目的" });
     await sec(c, await ticket(c, "二"), "todo", { text: "- 実施" });
     await move(c.tenant); // 他の試験の会社には触らない（全部の会社への呼び出しは migration の本文で確かめる）
-    expect(await n("select count(*) as v from ticket_sections where tenant_id = $1 and deleted_at is null and section_key not in ('body', 'artifacts')", [c.tenant])).toBe(0);
+    // 空の区画（text が空白だけ）は本文に入らず生きたまま残る（K575-DB-004）ので数えない。skipped のチケットの分は試験の会社には無い
+    expect(await n("select count(*) as v from ticket_sections where tenant_id = $1 and deleted_at is null and section_key not in ('body', 'artifacts') and btrim(coalesce(body->>'text', ''), E' \t\r\n　') <> ''", [c.tenant])).toBe(0);
     const sql = readFileSync(join(here, "..", "migrations", "20261122101500_ticket_body_move.sql"), "utf8");
     expect(sql).toMatch(/select\s+app\.ticket_body_move\(\s*id\s*\)\s+from\s+tenants/i);
   });

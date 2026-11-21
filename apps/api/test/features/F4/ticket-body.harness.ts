@@ -107,7 +107,7 @@ export interface BodyHarness {
   /** やり取りの変更の行（kind change）を作った順に */
   messages: (ticketId: string) => Promise<MessageRow[]>;
   /** 項目の変更の行を直に入れる（段 7・8・5 の口が書く形と同じ：kind change・changes は {field, from, to}）。by が null なら AI */
-  seedChange: (ticketId: string, changes: { field: string; from: unknown; to: unknown; note?: string }[], by: Person | null) => Promise<string>;
+  seedChange: (ticketId: string, changes: { field: string; from: unknown; to: unknown; note?: string; raw_from?: unknown; raw_to?: unknown }[], by: Person | null) => Promise<string>;
   finish: (ticketId: string) => Promise<void>;
   removeTicket: (ticketId: string) => Promise<void>;
   name: (p: Person) => Promise<string>;

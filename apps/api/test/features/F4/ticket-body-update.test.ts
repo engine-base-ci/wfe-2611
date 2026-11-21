@@ -228,16 +228,13 @@ describe("K-432 本文を書き終える（updateTicketBody）", () => {
     await untouched(id);
   });
 
-  it("K432-API-013 深さと節の数の上限：入れ子 13 と、根を入れて 5,001 節は 422・欄 doc。5,000 節までは通る", async () => {
+  it("K432-API-013 深さの上限：入れ子 13 は 422・欄 doc。節の数に上限は持たない（段落 6,000 個でも通る・守りは入口の体の大きさ 1MB と契約に書ける深さだけ）", async () => {
     const id = await withBody();
     let deep: DocNode0 = { type: "paragraph", content: [{ type: "text", text: "底" }] };
     for (let i = 0; i < 7; i++) deep = { type: "bulletList", content: [{ type: "listItem", content: [deep] }] };
     expect((await put(w.writer, id, { version: 1, doc: { type: "doc", content: [deep] } })).status).toBe(422);
     const many = (n: number): Doc => ({ type: "doc", content: Array.from({ length: n }, () => ({ type: "paragraph" })) });
-    const over = await put(w.writer, id, { version: 1, doc: many(5000) }); // 根 + 5,000 = 5,001 節
-    expect(over.status).toBe(422);
-    expect(fieldsOf(await h.json(over))).toEqual(["doc"]);
-    expect((await put(w.writer, id, { version: 1, doc: many(4999) })).status).toBe(200);
+    expect((await put(w.writer, id, { version: 1, doc: many(6000) })).status).toBe(200); // 節の数の上限は無い（体は 1MB に収まる）
     expect((await h.bodyRow(id))!.version).toBe(2);
   });
 

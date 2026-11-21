@@ -58,7 +58,7 @@ const specRow = async (id: string) =>
   ).rows[0]!;
 const lines = async (ticket: string) =>
   (
-    await admin.query<{ author_member_id: string | null; body: string; changes: { field: string; from: unknown; to: unknown }[] }>(
+    await admin.query<{ author_member_id: string | null; body: string; changes: { field: string; from: unknown; to: unknown; note?: string }[] }>(
       "select author_member_id, body, changes from ticket_messages where ticket_id = $1 and kind = 'change' order by created_at, id",
       [ticket],
     )
@@ -98,7 +98,7 @@ describe("K-435 機械・AI がチェックを付ける・外す（app.test_spec
     expect((await specRow(spec)).checked_at).not.toBeNull();
     const ls = await lines(ticket);
     expect(ls).toEqual([
-      { author_member_id: null, body: "AI が確認項目『宛名を確かめる』にチェックを付けました", changes: [{ field: "test_spec", from: false, to: true }] },
+      { author_member_id: null, body: "AI が確認項目『宛名を確かめる』にチェックを付けました", changes: [{ field: "test_spec", from: false, to: true, note: "宛名を確かめる" }] },
     ]);
     expect(await audits(spec)).toBe(1);
     const again = await callAi(boss, spec);
@@ -121,7 +121,7 @@ describe("K-435 機械・AI がチェックを付ける・外す（app.test_spec
     expect(ls[1]).toEqual({
       author_member_id: null,
       body: "AI が確認項目『請求書の金額を確かめる』のチェックを外しました",
-      changes: [{ field: "test_spec", from: true, to: false }],
+      changes: [{ field: "test_spec", from: true, to: false, note: "請求書の金額を確かめる" }],
     });
   });
 

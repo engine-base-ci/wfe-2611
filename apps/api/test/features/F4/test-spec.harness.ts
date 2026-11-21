@@ -14,7 +14,7 @@
 //   createTestSpec   POST  /api/v1/tickets/:id/test-specs   201 { data: SpecItem }（体は { title } だけ）
 //   updateTestSpec   PATCH /api/v1/test_specs/:id           200 { data: SpecItem }（K-435）
 //   deleteTestSpec   DELETE /api/v1/test_specs/:id          200 { data: SpecItem }（K-435）
-//   SpecItem = { id, title, checked, position, source }（position は作った順の 1 から。source は manual・knowledge・ai）
+//   SpecItem = { id, title, checked, position, source, version }（position は作った順の 1 から。source は manual・knowledge・ai。version は行の版で、直す口に送る）
 //   チェック＝checked_at が入っている状態（付けた人は checked_by_member_id か checked_by_ai）。check_kind・judge_type・params・off_reason は使わない（列は残す）
 import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";

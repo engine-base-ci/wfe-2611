@@ -4,7 +4,8 @@
 //
 // 試験が決める口の形（土台 ticket-body.harness.ts の頭にも書いた）:
 //   listTicketVersions     GET /api/v1/tickets/:id/versions?from=&to=
-//     200 { data: { versions: Version[], from: { version, text } | null, to: { version, text } | null }, meta: { limit: 200, truncated } }
+//     200 { data: { versions: Version[], from: { version, text } | null, to: { version, text } | null }, meta: { limit: 200, truncated, can_restore } }
+//       can_restore ＝ そのチケットに書けて、完了していない（listTestSpecs の meta.can_edit と同じ形）。画面 K-449 が「戻す」を押せるかの出し分けに使う
 //     Version = { version, edited_by: { id, name } | null, edited_by_ai, edited_at, is_current, restored_from, summary }（鍵はちょうど 7・本文は載せない）
 //       versions は新しい順・200 版まで（超えたら truncated true）。edited_by_ai の版は edited_by が null（画面は「AI」と出す）
 //       summary：版 1 は「作成」・戻した版は「版 K に戻した」・ほかは「本文を直した」
@@ -16,11 +17,12 @@
 //     道の :v は ^[1-9][0-9]{0,8}$ の数字だけ。違う形・無い版・本文の行が無いは 404 E-PAGE-001（形で 422 にしない）
 //   listTicketItemChanges  GET /api/v1/tickets/:id/item-changes?from=&to=
 //     200 { data: { points, from, to, diff }, meta: { limit: 200, truncated } }
+//     diff の各行に生の値 raw_from・raw_to（変更の行に書かれていればそのまま・無ければ null）を通す（戻す葉 K-576 が戻すのに使う）
 //     points = [{ n, at, by: { id, name } | null, by_ai, summary }]（鍵はちょうど 5・新しい順）。n=1 は「作成」、n=k+1 は k 番目の項目の更新の行の後
-//       項目の更新の行 ＝ ticket_messages の kind change のうち、changes に body・test_spec 以外の欄が 1 つでもある行。by が null（機械・AI）は by_ai true
+//       項目の更新の行 ＝ ticket_messages の kind change のうち、changes に body・test_spec・item_restore（項目を戻したまとめの行・K-576）以外の欄が 1 つでもある行。by が null（機械・AI）は by_ai true
 //       summary は項目の名前を「・」でつないで「を変えた」（期限・開始日・優先度・担当者・状態・親・会社の項目の名前）
-//     diff = [{ field, name, from, to, restorable, why }]（from から to までの間の正味の変わり。同じ項目の最初の from と最後の to を比べ、同じなら出さない・最初に現れた順）
-//       restorable は 開始日（start_on）・期限（due_on）・優先度（priority）・予定時間（estimate_minutes）・会社が足した項目（field:<id>）だけ true（D-150.52）。戻せない項目の why は固定の文：
+//     diff = [{ field, name, from, to, raw_from, raw_to, restorable, why }]（from から to までの間の正味の変わり。同じ項目の最初の from と最後の to を比べ、同じなら出さない・最初に現れた順）
+//       restorable は 開始日（start_on）・期限（due_on）・優先度（priority）・会社が足した項目（field:<id>）だけ true（D-150.52 は予定時間も戻せるとしたが、予定時間を書く組がどの葉にも無いので false・why「予定時間は戻せません」）。戻せない項目の why は固定の文：
 //       状態「状態は段の決まりがあるので戻せません」・担当者「担当者は「渡す」の流れで変えます」・親「親は 3 段までの決まりがあるので戻せません」
 //     from・to は versions と同じ（数字だけ・違う形や無い n は 404 E-PAGE-001）。省くと to は今の n・from はその 1 つ前（n が 1 だけなら from は null で diff は []）
 import { randomUUID } from "node:crypto";
@@ -78,7 +80,7 @@ describe("K-433 本文の版を読む（listTicketVersions）", () => {
     expect(d.versions[1]).toMatchObject({ is_current: false, edited_by: { id: w.assignee.id, name: "佐藤" }, summary: "本文を直した" });
     expect(d.versions[2]).toMatchObject({ is_current: false, summary: "作成" });
     expect(JSON.stringify(d.versions)).not.toContain("の直し");
-    expect((await h.json(r)).meta).toMatchObject({ limit: 200, truncated: false });
+    expect((await h.json(r)).meta).toMatchObject({ limit: 200, truncated: false, can_restore: true });
   });
 
   it("K433-API-002 比べる 2 つを省く：to は今の版（3）・from はその 1 つ前（2）で、text は素の文字（鍵は version と text だけ）", async () => {
@@ -115,13 +117,16 @@ describe("K-433 本文の版を読む（listTicketVersions）", () => {
 
   it("K433-API-006 本文の行がまだ無いチケット（前の形で作った物）：200・versions は []・from と to は null", async () => {
     const t = await h.ticket(w);
-    const d = await readData(await get(w.writer, t.id));
-    expect(d).toEqual({ versions: [], from: null, to: null });
+    const r = await get(w.writer, t.id);
+    expect(await readData(r.clone())).toEqual({ versions: [], from: null, to: null });
+    expect((await h.json(r)).meta).toMatchObject({ can_restore: true });
   });
 
   it("K433-API-007 見える範囲：閲覧のみは読める・別の会社の人と無い id は入口が 404・NOT_FOUND・消したチケットは口が 404・E-PAGE-001（error と code だけ）・ログインなしは 401", async () => {
     const id = await history();
-    expect((await readData(await get(w.viewer, id))).versions).toHaveLength(3);
+    const rv = await get(w.viewer, id);
+    expect((await readData(rv.clone())).versions).toHaveLength(3);
+    expect((await h.json(rv)).meta).toMatchObject({ can_restore: false }); // 読めるが戻せない人
     for (const [who, tid] of [
       [w.outsider, id],
       [w.writer, randomUUID()],
@@ -256,6 +261,7 @@ describe("K-433 本文の版に戻す（restoreTicketVersion）", () => {
     expect(j).toMatchObject({ error: "conflict", code: "E-SEC-005" });
     expect(bareKeys(j)).toEqual(["code", "error", "message"]);
     await intact(id);
+    expect((await h.json(await get(w.writer, id))).meta).toMatchObject({ can_restore: false }); // 完了したら読めるが戻せない
   });
 
   it("K433-API-016 戻せる人：閲覧のみは 403・FORBIDDEN・別の会社の人と無い id は入口が 404・NOT_FOUND・消したチケットは口が 404・E-PAGE-001・ログインなしは 401・どれも何も書かない", async () => {
@@ -366,7 +372,7 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
       t.id,
       [
         { field: "assignee", from: "鈴木", to: "高本" },
-        { field: `field:${cf}`, from: null, to: "2026-12-15" },
+        { field: `field:${cf}`, from: null, to: "2026-12-15", raw_from: null, raw_to: "2026-12-15" },
       ],
       w.assignee,
     );
@@ -385,7 +391,7 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
     points: { n: number; summary: string; by: { id: string; name: string } | null; by_ai: boolean }[];
     from: number | null;
     to: number | null;
-    diff: { field: string; name: string; from: unknown; to: unknown; restorable: boolean; why: string | null }[];
+    diff: { field: string; name: string; from: unknown; to: unknown; raw_from: unknown; raw_to: unknown; restorable: boolean; why: string | null }[];
   }
   const readItems = async (r: Response) => {
     expect(r.status, await r.clone().text()).toBe(200);
@@ -420,6 +426,7 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
       ["due_on", "2026-12-01", "2026-11-27"],
     ]);
     expect(d.diff.map((x) => x.name)).toEqual(["優先度", "期限"]);
+    expect(d.diff.map((x) => [x.raw_from, x.raw_to])).toEqual([[null, null], [null, null]]); // 変更の行に生の値が無ければ null
   });
 
   it("K433-API-024 離れた 2 つの正味（1 と 4）：同じ項目が行き来して元に戻った物（期限）は出ない・最初に現れた順で、会社の項目の名前も出る", async () => {
@@ -427,12 +434,12 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
     const d = await readItems(await items(w.writer, id, "?from=1&to=4"));
     expect(d.diff.map((x) => x.field)).toEqual(["assignee", `field:${cf}`, "priority"]);
     expect(d.diff.map((x) => x.name)).toEqual(["担当者", "支払期日", "優先度"]);
-    expect(d.diff[1]).toMatchObject({ from: null, to: "2026-12-15" });
+    expect(d.diff[1]).toMatchObject({ from: null, to: "2026-12-15", raw_from: null, raw_to: "2026-12-15" }); // 会社の項目の行は生の値を通す
     const one = await readItems(await items(w.writer, id, "?from=1&to=2"));
     expect(one.diff.map((x) => [x.field, x.from, x.to])).toEqual([["due_on", "2026-11-27", "2026-12-01"]]);
   });
 
-  it("K433-API-025 戻せる項目の印：期限・開始日・優先度・予定時間・会社の項目は restorable true・状態・担当者・親は false で固定の訳（D-150.52）・知らない項目も false", async () => {
+  it("K433-API-025 戻せる項目の印：期限・開始日・優先度・会社の項目は restorable true・予定時間（書く組がどの葉にも無い）・状態・担当者・親は false で固定の訳（D-150.52 は予定時間も戻せるとしたが、つなぎで false にした）・知らない項目も false", async () => {
     const t = await h.ticket(w);
     await h.seedChange(
       t.id,
@@ -451,19 +458,20 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
     const by = Object.fromEntries(d.diff.map((x) => [x.field, x]));
     expect(by["start_on"]).toMatchObject({ restorable: true, why: null });
     expect(by["priority"]).toMatchObject({ restorable: true, why: null });
-    expect(by["estimate_minutes"]).toMatchObject({ name: "予定時間", restorable: true, why: null });
+    expect(by["estimate_minutes"]).toMatchObject({ name: "予定時間", restorable: false, why: "予定時間は戻せません" });
     expect(by["stage"]).toMatchObject({ restorable: false, why: "状態は段の決まりがあるので戻せません" });
     expect(by["assignee"]).toMatchObject({ restorable: false, why: "担当者は「渡す」の流れで変えます" });
     expect(by["parent"]).toMatchObject({ restorable: false, why: "親は 3 段までの決まりがあるので戻せません" });
     expect(by["actual_minutes"]!.restorable).toBe(false);
     expect(typeof by["actual_minutes"]!.why).toBe("string");
-    expect(Object.keys(d.diff[0]!).sort()).toEqual(["field", "from", "name", "restorable", "to", "why"]);
+    expect(Object.keys(d.diff[0]!).sort()).toEqual(["field", "from", "name", "raw_from", "raw_to", "restorable", "to", "why"]);
   });
 
-  it("K433-API-026 項目の更新が 1 つも無い：点は「作成」だけ・from は null・diff は []。本文と確認項目の行だけがあっても同じ", async () => {
+  it("K433-API-026 項目の更新が 1 つも無い：点は「作成」だけ・from は null・diff は []。本文・確認項目・項目を戻したまとめの行（item_restore）だけがあっても同じ", async () => {
     const t = await h.ticket(w);
     await h.seedChange(t.id, [{ field: "body", from: "版 1", to: "版 2" }], w.writer);
     await h.seedChange(t.id, [{ field: "test_spec", from: null, to: "確かめること" }], w.writer);
+    await h.seedChange(t.id, [{ field: "item_restore", from: null, to: "点 1 の形", note: "点 1 の形に戻した" }], w.writer);
     const d = await readItems(await items(w.writer, t.id));
     expect(d.points.map((p) => p.n)).toEqual([1]);
     expect([d.from, d.to]).toEqual([null, 1]);

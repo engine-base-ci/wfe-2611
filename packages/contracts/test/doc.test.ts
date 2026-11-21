@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   DOC_MAX_BYTES,
   DOC_MAX_DEPTH,
-  DOC_MAX_NODES,
   docToText,
   emptyDoc,
   toTicketBody,
@@ -83,12 +82,10 @@ describe("本文の文書の木（packages/contracts/src/doc.ts）", () => {
     expect(reason(v)).toContain(word);
   });
 
-  it("K561-DOC-005 上限：節は根を入れて 5,000 個まで（4,999 個の段落は通り、5,000 個は止まる）／印も 1 つに数える", () => {
+  it("K561-DOC-005 節の数に上限は持たない：段落 6,000 個も、字 3,000 個に印を付けた段落も通る（守りは大きさと深さだけ・節の数は契約に書けないため）", () => {
     const paras = (n: number) => Array.from({ length: n }, () => ({ type: "paragraph" }));
-    expect(DOC_MAX_NODES).toBe(5000);
-    expect(validateDoc(doc(...paras(DOC_MAX_NODES - 1))).ok).toBe(true);
-    expect(reason(doc(...paras(DOC_MAX_NODES)))).toContain("5000");
-    expect(reason(doc(p(...Array.from({ length: 2500 }, () => t("a", [{ type: "bold" }])))))).toContain("5000");
+    expect(validateDoc(doc(...paras(6000))).ok).toBe(true);
+    expect(validateDoc(doc(p(...Array.from({ length: 3000 }, () => t("a", [{ type: "bold" }]))))).ok).toBe(true);
   });
 
   it("K561-DOC-006 上限：入れ子は 12 まで／大きさは 1,048,576 バイトまで", () => {

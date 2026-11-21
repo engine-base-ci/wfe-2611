@@ -147,6 +147,8 @@ export async function makeKit(): Promise<Kit> {
         title: "見積を作る",
         assignee_member_id: (o.assignee ?? creator).id,
         due_on: jst(3),
+        // 確認項目が 0 件だと「AI に任せる」が 409（E-CONF-020）になるので 1 件付けて作る（K-565）
+        specs: ["金額と内訳がそろっている"],
         body: {
           doc: {
             type: "doc",

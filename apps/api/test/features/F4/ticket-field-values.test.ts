@@ -20,7 +20,7 @@
 //     「〈名前〉が〈項目の名前〉を〈前〉 → 〈後〉に変えました」。2 つ以上は「〈名前〉が〈項目 A〉を a → b に、〈項目 B〉を c → d に変えました」
 //     前が空は「（空）」・値の見せ方：文字はそのまま（本文では 40 字で切って「…」・changes は全文）・数は String・日付は YYYY-MM-DD・
 //     選択肢は名前（複数は「、」でつなぐ）・チェックは「チェックあり」「チェックなし」
-//     changes は [{ field: "field:<項目の id>", from: 見せ方の字か null, to: 見せ方の字か null }]（項目の id の昇順）
+//     changes は [{ field: "field:<項目の id>", from: 見せ方の字か null, to: 見せ方の字か null, raw_from: 保存した生の値か null, raw_to: 保存した生の値か null }]（項目の id の昇順）。生の値は項目の型どおり（文字・数・日付の字・選択肢の id・選択肢の id の並び・真偽）で、版と差分の戻す葉 K-576 が戻すのに使う
 //   証跡 audit_events の action は ticket.field_values（payload は { fields: [項目の id…] }・値の字は入れない）
 //   担当者への知らせ（D-150.32）：担当者でない人が変えたとき、担当者の受け箱に ticket.sort_changed の行を 1 つ（payload は { ticket_id, number, url, message_id, fields }・
 //     fields は ["field:<項目の id>"…]・値と題名の字を入れない・メールなし）
@@ -140,7 +140,7 @@ const rowsOf = async (ticket: string): Promise<number> =>
   Number((await f.admin.query<{ n: string }>("select count(*) as n from ticket_field_values where ticket_id = $1", [ticket])).rows[0]!.n);
 const lines = async (id: string) =>
   (
-    await f.admin.query<{ body: string; changes: { field: string; from: unknown; to: unknown }[]; author_member_id: string | null }>(
+    await f.admin.query<{ body: string; changes: { field: string; from: unknown; to: unknown; raw_from: unknown; raw_to: unknown }[]; author_member_id: string | null }>(
       "select body, changes, author_member_id from ticket_messages where ticket_id = $1 and kind = 'change' order by created_at, id",
       [id],
     )
@@ -212,7 +212,7 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
     expect(ls.length).toBe(1);
     expect(ls[0]!.author_member_id).toBe(w.boss.id);
     expect(ls[0]!.body).toBe("高本が顧客名を（空） → 山田商事に変えました");
-    expect(ls[0]!.changes).toEqual([{ field: `field:${cust.id}`, from: null, to: "山田商事" }]);
+    expect(ls[0]!.changes).toEqual([{ field: `field:${cust.id}`, from: null, to: "山田商事", raw_from: null, raw_to: "山田商事" }]);
     expect(typeof d["message_id"]).toBe("string");
     const a = await audits(w.tenantId);
     expect(a.length).toBe(1);
@@ -269,6 +269,7 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
     expect(ls.length).toBe(2);
     expect(ls[1]!.body).toContain("メモを最初のメモ → （空）に");
     expect(ls[1]!.changes.every((x) => x.to === null && x.from !== null)).toBe(true);
+    expect(ls[1]!.changes.every((x) => x.raw_to === null && x.raw_from !== null)).toBe(true); // 空に戻したときの生の値は null
     // 入れ直せる（消した行を生き返らせず、新しい行になる）
     await patchOk(w.boss, t.id, { fields: { [a.id]: "入れ直した" } });
     expect(await live(t.id)).toEqual({ [a.id]: "入れ直した" });
@@ -535,7 +536,7 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
     ).toBe(0);
   });
 
-  it("K564-API-016 変更の 1 行の値の見せ方：選択肢は名前・複数は「、」・チェックは「チェックあり／なし」・数と日付はそのまま・長い文は本文で 40 字に切る（changes は全文）", async () => {
+  it("K564-API-016 変更の 1 行の値の見せ方：選択肢は名前・複数は「、」・チェックは「チェックあり／なし」・数と日付はそのまま・長い文は本文で 40 字に切る（changes は全文）・生の値 raw_from・raw_to は型どおり", async () => {
     const w = await world();
     const one = await fld(w, { name: "部署", type: "select", options: ["営業", "開発"] });
     const many = await fld(w, { name: "タグ", type: "multi_select", options: ["A", "B", "C"] });
@@ -559,8 +560,11 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
       "高本が納品日を（空） → 2026-11-30に変えました",
       `高本が経緯を（空） → ${"あ".repeat(40)}…に変えました`,
     ]);
-    expect(ls[1]!.changes).toEqual([{ field: `field:${one.id}`, from: "営業", to: "開発" }]);
-    expect(ls[5]!.changes).toEqual([{ field: `field:${long.id}`, from: null, to: longText }]);
+    expect(ls[1]!.changes).toEqual([{ field: `field:${one.id}`, from: "営業", to: "開発", raw_from: one.options[0]!.id, raw_to: one.options[1]!.id }]);
+    expect(ls[2]!.changes).toEqual([{ field: `field:${many.id}`, from: null, to: "A、C", raw_from: null, raw_to: [many.options[0]!.id, many.options[2]!.id] }]);
+    expect(ls[3]!.changes).toEqual([{ field: `field:${chk.id}`, from: null, to: "チェックあり", raw_from: null, raw_to: true }]);
+    expect(ls[4]!.changes).toEqual([{ field: `field:${day.id}`, from: null, to: "2026-11-30", raw_from: null, raw_to: "2026-11-30" }]);
+    expect(ls[5]!.changes).toEqual([{ field: `field:${long.id}`, from: null, to: longText, raw_from: null, raw_to: longText }]);
   });
 
   it("K564-API-017 失敗（手順 S1・書く所）：証跡を書く所で DB が落ちる → 500・E-PAGE-003・値・変更の 1 行・証跡が前のまま・答えにもログにも値の字が出ない", async () => {
