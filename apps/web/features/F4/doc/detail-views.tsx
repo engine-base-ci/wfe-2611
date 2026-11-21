@@ -320,7 +320,7 @@ export function VersionsHead() {
   );
 }
 
-/** 確認項目を足す小窓：確かめること・誰が確かめるか（機械を選ぶと判定の型） */
+/** 確認項目を足す小窓：確かめることの 1 文だけ（誰が確かめるかは足すときに決めない） */
 export function SpecAddDialog() {
   return (
     <Dialog

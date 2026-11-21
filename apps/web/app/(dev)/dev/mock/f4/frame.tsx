@@ -1,6 +1,6 @@
 "use client";
 // 段 5 の下絵の共通の枠と見本の値（作る面・詳細の両方が使う）。今の本線の外枠（Shell）・詳細の頭（detail-head.tsx）・
-//   右のパネル（detail-panel.tsx と同じクラスと並び）をここで組む。本番では K-431（W0）が F4 の区画のファイルを差し込む
+//   右のパネル（detail-panel.tsx と同じクラスと並び）をここで組む
 import { Bot, PanelRight } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { DocTools, Prose, Shell, Toaster, useNotify, type Crumb, type Group } from "@/components/k";
