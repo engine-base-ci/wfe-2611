@@ -6,6 +6,7 @@ import { Button, Select, TextArea, TextField } from "@/components/k";
 import { ParentEntry } from "@/features/F4/parent/views";
 import { NotifyPicker } from "@/features/F4/create-ticket/notify-picker";
 import "./doc.css";
+import "./extra.css";
 
 const noop = (): void => undefined;
 export const WHY = "まだ使えません";
@@ -34,19 +35,27 @@ const TOOLS: readonly (ReactNode | "|")[] = [
 ];
 const TOOL_NAMES = ["太字", "斜体", "文字の色", "見出し", "箇条書き", "チェック", "表", "画像", "引用", "コード", "リンク"];
 
-export function DocBar({ note }: { note?: ReactNode }) {
+export function DocBar({ note, imageOff = false, active }: { note?: ReactNode; imageOff?: boolean; active?: string }) {
   let n = 0;
   return (
     <div role="toolbar" aria-label="本文の道具" className="k-f4d-bar">
-      {TOOLS.map((t, i) =>
-        t === "|" ? (
-          <span key={i} className="k-f4d-bar-sep" aria-hidden="true" />
-        ) : (
-          <button key={i} type="button" aria-label={TOOL_NAMES[n]} title={TOOL_NAMES[n++]}>
+      {TOOLS.map((t, i) => {
+        if (t === "|") return <span key={i} className="k-f4d-bar-sep" aria-hidden="true" />;
+        const name = TOOL_NAMES[n++];
+        const off = imageOff && name === "画像";
+        return (
+          <button
+            key={i}
+            type="button"
+            aria-label={name}
+            title={off ? WHY : name}
+            {...(off ? { "aria-disabled": true, tabIndex: -1 } : {})}
+            {...(active === name ? { "aria-expanded": true } : {})}
+          >
             {t}
           </button>
-        ),
-      )}
+        );
+      })}
       {note ? <span className="k-f4d-bar-note">{note}</span> : null}
     </div>
   );
@@ -87,13 +96,13 @@ export function Img({ caption }: { caption: string }) {
     </figure>
   );
 }
-export function BillTable() {
+export function BillTable({ caret = false }: { caret?: boolean }) {
   return (
     <div className="k-f4d-tablewrap">
       <table>
         <thead>
           <tr>
-            <th>項目</th>
+            <th {...(caret ? { "data-caret": true } : {})}>項目</th>
             <th>数量</th>
             <th>単価</th>
           </tr>
@@ -283,7 +292,21 @@ export function SpecsItem({ lines, compact = false }: { lines: readonly SpecLine
   );
 }
 
-export function ItemsTable({ specs, all = false, errors = {} }: { specs: readonly SpecLine[]; all?: boolean; errors?: CustomErrors }) {
+export function ItemsTable({
+  specs,
+  all = false,
+  errors = {},
+  customSlot,
+  specsSlot,
+}: {
+  specs: readonly SpecLine[];
+  all?: boolean;
+  errors?: CustomErrors;
+  /** 会社の項目の行を、この並びに替える（必須の型ごとの誤りの下絵） */
+  customSlot?: ReactNode;
+  /** 確認項目の中身を替える（作る面でチェックの箱を押せない形にした下絵） */
+  specsSlot?: ReactNode;
+}) {
   return (
     <div className="k-f4d-grid" role="group" aria-label="項目">
       <Pair name="状態">
@@ -307,7 +330,12 @@ export function ItemsTable({ specs, all = false, errors = {} }: { specs: readonl
         <TextField label="開始日" name="start_on" type="date" value="2026-11-21" readOnly />
       </Pair>
       <Pair name="期限" required>
-        <TextField label="期限" name="due_on" type="date" required value="2026-12-01" readOnly />
+        <div className="k-f4d-inline">
+          <TextField label="期限" name="due_on" type="date" required value="2026-12-01" readOnly />
+          <Button variant="outlined" size="sm">
+            期限の早見
+          </Button>
+        </div>
       </Pair>
       <Pair name="予定時間">
         <TextField label="予定時間" name="est" value="2" description="このチケットにかかる見込みの時間です。例：1、0.25、36" readOnly />
@@ -321,9 +349,9 @@ export function ItemsTable({ specs, all = false, errors = {} }: { specs: readonl
       <Pair name="取引先">
         <Select label="取引先" name="client" value="c1" options={[{ value: "c1", label: "セイコー商事" }]} />
       </Pair>
-      <CustomPairs all={all} errors={errors} />
+      {customSlot ?? <CustomPairs all={all} errors={errors} />}
       <Pair name="確認項目" full>
-        <SpecsItem lines={specs} />
+        {specsSlot ?? <SpecsItem lines={specs} />}
       </Pair>
     </div>
   );
@@ -407,21 +435,42 @@ export interface CreateProps {
   specs?: readonly SpecLine[];
   allCustom?: boolean;
   errors?: { title?: string; due?: string; pj?: string };
+  /** 頭を替える（作り方・下書きの保存の状態・「下書きのまま閉じる」を足した形） */
+  head?: ReactNode;
+  /** 種別の左に出すグループの欄 */
+  group?: ReactNode;
+  /** 本文の欄を替える（本文の道具の小さな画面を開いた形） */
+  editor?: ReactNode;
+  /** 「＋ つながりを足す」の行を替える（足した相手の並びつき） */
+  links?: ReactNode;
+  specsSlot?: ReactNode;
+  customSlot?: ReactNode;
 }
 
-export function CreateForm({ titleValue = "", body, specs = [], allCustom = false, errors = {} }: CreateProps) {
+export function CreateForm({ titleValue = "", body, specs = [], allCustom = false, errors = {}, head, group, editor, links, specsSlot, customSlot }: CreateProps) {
   return (
     <form className="k-f4d-page" noValidate>
-      <header className="k-f4d-head">
-        <h1 id="create-ticket-title">チケットを作る</h1>
-        <Button>作る</Button>
-      </header>
+      {head ?? (
+        <header className="k-f4d-head">
+          <h1 id="create-ticket-title">チケットを作る</h1>
+          <Button>作る</Button>
+        </header>
+      )}
       <div className="k-f4d-parent">
         <ParentEntry parent={null} onOpen={noop} />
       </div>
-      <div className="k-f4d-kind">
-        <Select label="種別" name="kind" required value="task" options={[{ value: "task", label: "タスク" }]} />
-      </div>
+      {group ? (
+        <div className="k-f4d-kind-row">
+          {group}
+          <div className="k-f4d-kind">
+            <Select label="種別" name="kind" required value="task" options={[{ value: "task", label: "タスク" }]} />
+          </div>
+        </div>
+      ) : (
+        <div className="k-f4d-kind">
+          <Select label="種別" name="kind" required value="task" options={[{ value: "task", label: "タスク" }]} />
+        </div>
+      )}
       <TextField label="題名" name="title" required value={titleValue} readOnly placeholder="題名" error={errors.title} />
       <section className="k-f4d-box" aria-label="本文">
         {body === "blank" ? null : (
@@ -432,15 +481,25 @@ export function CreateForm({ titleValue = "", body, specs = [], allCustom = fals
             </Button>
           </div>
         )}
-        <DocEditor note="Markdown を貼ると変換します">
-          <div className="k-f4d-big" data-long={body === "long"}>
-            {body === "template" ? <Template /> : body === "blank" ? <BlankDoc /> : <FreeDoc long={body === "long"} />}
-          </div>
-        </DocEditor>
-        <button type="button" className="k-f4d-addlink">
-          ＋ つながりを足す<span className="k-f4d-hint">関連・派生元のチケットを足します</span>
-        </button>
-        <ItemsTable specs={specs} all={allCustom} errors={{ ...(errors.due ? { due: errors.due } : {}), ...(errors.pj ? { pj: errors.pj } : {}) }} />
+        {editor ?? (
+          <DocEditor note="Markdown を貼ると変換します">
+            <div className="k-f4d-big" data-long={body === "long"}>
+              {body === "template" ? <Template /> : body === "blank" ? <BlankDoc /> : <FreeDoc long={body === "long"} />}
+            </div>
+          </DocEditor>
+        )}
+        {links ?? (
+          <button type="button" className="k-f4d-addlink">
+            ＋ つながりを足す<span className="k-f4d-hint">関連・派生元のチケットを足します</span>
+          </button>
+        )}
+        <ItemsTable
+          specs={specs}
+          all={allCustom}
+          errors={{ ...(errors.due ? { due: errors.due } : {}), ...(errors.pj ? { pj: errors.pj } : {}) }}
+          {...(customSlot ? { customSlot } : {})}
+          {...(specsSlot ? { specsSlot } : {})}
+        />
       </section>
       <div className="k-create-drop" role="group" aria-label="ファイルを置く" aria-disabled="true">
         ファイルをここに置くか、貼り付ける
@@ -461,9 +520,10 @@ export function CreateForm({ titleValue = "", body, specs = [], allCustom = fals
 }
 
 // ---------------------------------------------------------------- 詳細
-export function BodyView({ children, writing = false }: { children: ReactNode; writing?: boolean }) {
+export function BodyView({ children, writing = false, enter }: { children: ReactNode; writing?: boolean; enter?: ReactNode }) {
   return (
     <section className="k-f4d-body-wrap" aria-label="本文">
+      {enter ? <div className="k-f4d-enter">{enter}</div> : null}
       {writing ? <DocEditor writing>{children}</DocEditor> : <div className="k-f4d-doc">{children}</div>}
     </section>
   );

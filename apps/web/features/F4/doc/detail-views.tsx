@@ -11,6 +11,7 @@ import "@/features/F4/create-ticket/ticket-detail.css";
 import "@/features/F4/create-ticket/create-ticket.css";
 import type { Theme } from "@/lib/theme";
 import "./doc.css";
+import "./extra.css";
 
 function Item({ k, v, off }: { k: string; v: ReactNode; off?: boolean }) {
   return (
@@ -27,11 +28,21 @@ export function ItemsPanel({
   specs,
   specsOpen,
   tab = "attr",
+  group = false,
+  overrides = {},
+  specsSlot,
 }: {
   specs: readonly SpecLine[];
   specsOpen: boolean;
   tab?: "attr" | "talk";
+  /** 関連の先頭に読むだけの「グループ」の行を出す */
+  group?: boolean;
+  /** 行の名前 → 値の欄の中身（その場で直している入力など） */
+  overrides?: Readonly<Record<string, ReactNode>>;
+  /** 開いた確認項目の中身を替える */
+  specsSlot?: ReactNode;
 }) {
+  const V = (k: string, v: ReactNode): ReactNode => overrides[k] ?? v;
   return (
     <aside aria-label="チケットのパネル" className="k-detail-panel">
       <button type="button" className="k-detail-panel-close" aria-label="パネルを閉じる" title="パネルを閉じる">
@@ -56,35 +67,36 @@ export function ItemsPanel({
           <section aria-label="担当" className="k-detail-panel-sec">
             <h2>担当</h2>
             <dl className="k-detail-fields">
-              <Item k="担当者" v={ME.full} />
-              <Item k="承認する人" v={ME.full} />
-              <Item k="優先度" v="中" />
+              <Item k="担当者" v={V("担当者", ME.full)} />
+              <Item k="承認する人" v={V("承認する人", ME.full)} />
+              <Item k="優先度" v={V("優先度", "中")} />
             </dl>
           </section>
           <section aria-label="日付と時間" className="k-detail-panel-sec">
             <h2>日付と時間</h2>
             <dl className="k-detail-fields">
-              <Item k="開始日" v="11/21（土）" />
-              <Item k="期限" v="12/01（火）" />
-              <Item k="予定時間" v="2 時間" />
-              <Item k="支払期日" v="12/15（火）" />
+              <Item k="開始日" v={V("開始日", "11/21（土）")} />
+              <Item k="期限" v={V("期限", "12/01（火）")} />
+              <Item k="予定時間" v={V("予定時間", "2 時間")} />
+              <Item k="支払期日" v={V("支払期日", "12/15（火）")} />
             </dl>
           </section>
           <section aria-label="関連" className="k-detail-panel-sec">
             <h2>関連</h2>
             <dl className="k-detail-fields">
-              <Item k="取引先" v="セイコー商事" />
-              <Item k="節目" v="11 月の締め" />
-              <Item k="親" v="" />
-              <Item k="PJコード" v="SK-2026-11" />
-              <Item k="請求額" v="95,000 円" />
-              <Item k="分類" v="請求" />
+              {group ? <Item k="グループ" v="営業（EG）" /> : null}
+              <Item k="取引先" v={V("取引先", "セイコー商事")} />
+              <Item k="節目" v={V("節目", "11 月の締め")} />
+              <Item k="親" v={V("親", "")} />
+              <Item k="PJコード" v={V("PJコード", "SK-2026-11")} />
+              <Item k="請求額" v={V("請求額", "95,000 円")} />
+              <Item k="分類" v={V("分類", "請求")} />
             </dl>
           </section>
           <section aria-label="確認項目" className="k-detail-panel-sec">
             <h2>確認項目</h2>
             {specsOpen ? (
-              <SpecsItem lines={specs} compact />
+              specsSlot ?? <SpecsItem lines={specs} compact />
             ) : (
               <p className="k-f4d-hint">
                 {`${specs.length} 件 ・ `}
@@ -108,6 +120,7 @@ export function DetailPage({
   specs = [],
   specsOpen = false,
   tab = "attr",
+  panel = {},
 }: {
   theme: Theme;
   children: ReactNode;
@@ -116,6 +129,8 @@ export function DetailPage({
   specs?: readonly SpecLine[];
   specsOpen?: boolean;
   tab?: "attr" | "talk";
+  /** 右のパネルに足す物（グループの行・その場で直す入力・確認項目の中身） */
+  panel?: { group?: boolean; overrides?: Readonly<Record<string, ReactNode>>; specsSlot?: ReactNode };
 }) {
   const title = "セイコー商事の 11 月分の請求書を送る";
   return (
@@ -147,7 +162,7 @@ export function DetailPage({
             {children}
           </article>
         </section>
-        <ItemsPanel specs={specs} specsOpen={specsOpen} tab={tab} />
+        <ItemsPanel specs={specs} specsOpen={specsOpen} tab={tab} {...panel} />
       </div>
     </Frame>
   );
@@ -221,7 +236,36 @@ const DIFFS: Record<string, readonly DiffLine[]> = {
   ],
 };
 
-export function VersionsView({ field }: { field: "本文" | "項目の変更" }) {
+const VERS_RESTORED = [
+  { n: 4, by: "高本", at: "11/21 11:20", s: "項目の変更を版 2 の形に戻した" },
+  ...VERS,
+];
+const DIFF_RESTORED: readonly DiffLine[] = [
+  { kind: "del", text: "期限：12/01（火）" },
+  { kind: "add", text: "期限：11/27（金）" },
+  { kind: "del", text: "支払期日：12/15（火）" },
+];
+
+/** 項目を戻せなかったときの訳の並び（戻せた項目は並べず、差分の逆向きの行で見える） */
+export function SkippedList({ items }: { items: readonly string[] }) {
+  return (
+    <div className="k-f4d-skipwrap">
+      <p className="k-f4d-sub">戻せなかった項目</p>
+      <ul className="k-f4d-skipped" aria-label="戻せなかった項目">
+        {items.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** restored：項目を戻した直後（版 4 が先頭・差分は版 3 → 版 4・戻せなかった項目の並び） */
+export function VersionsView({ field, restored = false }: { field: "本文" | "項目の変更"; restored?: boolean }) {
+  const vers = restored ? VERS_RESTORED : VERS;
+  const top = restored ? 4 : 3;
+  const from = restored ? 3 : 2;
+  const diff = restored ? DIFF_RESTORED : (DIFFS[field] ?? []);
   return (
     <div className="k-f4d-ver">
       <aside className="k-f4d-ver-side" aria-label="版の一覧">
@@ -237,10 +281,10 @@ export function VersionsView({ field }: { field: "本文" | "項目の変更" })
         </ul>
         <p className="k-f4d-sub k-f4d-vlist-wrap">{field}の版</p>
         <ol className="k-f4d-vlist k-f4d-vlist-wrap">
-          {VERS.map((v) => (
-            <li key={v.n} data-from={v.n === 2} data-to={v.n === 3}>
+          {vers.map((v) => (
+            <li key={v.n} data-from={v.n === from} data-to={v.n === top}>
               版 {v.n}
-              {v.n === 3 ? "（いま）" : ""}
+              {v.n === top ? "（いま）" : ""}
               <small>{`${v.by} ・ ${v.at} ・ ${v.s}`}</small>
             </li>
           ))}
@@ -251,27 +295,40 @@ export function VersionsView({ field }: { field: "本文" | "項目の変更" })
           <Select
             label="比べる元"
             name="from"
-            value="2"
-            options={[
-              { value: "2", label: "版 2 ・ 鈴木 11/21 10:05" },
-              { value: "1", label: "版 1 ・ 高本 11/21 09:40" },
-            ]}
+            value={String(from)}
+            options={
+              restored
+                ? [
+                    { value: "3", label: "版 3 ・ 高本 11/21 10:42" },
+                    { value: "2", label: "版 2 ・ 鈴木 11/21 10:05" },
+                  ]
+                : [
+                    { value: "2", label: "版 2 ・ 鈴木 11/21 10:05" },
+                    { value: "1", label: "版 1 ・ 高本 11/21 09:40" },
+                  ]
+            }
           />
-          <Select label="比べる先" name="to" value="3" options={[{ value: "3", label: "版 3（いま）・ 高本 11/21 10:42" }]} />
+          <Select
+            label="比べる先"
+            name="to"
+            value={String(top)}
+            options={[{ value: String(top), label: `版 ${top}（いま）・ 高本 ${restored ? "11/21 11:20" : "11/21 10:42"}` }]}
+          />
         </div>
-        <p className="k-f4d-sub">{`${field}：版 2 → 版 3`}</p>
+        <p className="k-f4d-sub">{`${field}：版 ${from} → 版 ${top}`}</p>
         <ul className="k-f4d-diff" aria-label="差分">
-          {(DIFFS[field] ?? []).map((l) => (
+          {diff.map((l) => (
             <li key={l.text} data-kind={l.kind}>
               {l.text}
             </li>
           ))}
         </ul>
         <div className="k-f4d-ver-acts">
-          <Button variant="outlined">{`${field}を版 2 に戻す`}</Button>
+          <Button variant="outlined">{`${field}を版 ${from} に戻す`}</Button>
           <Button variant="outlined">この差分をコピー</Button>
         </div>
-        <p className="k-f4d-hint">戻すと、いまの版は消えずに新しい版（版 4）ができ、確認の結果が古くなります</p>
+        <p className="k-f4d-hint">{`戻すと、いまの版は消えずに新しい版（版 ${top + 1}）ができ、確認の結果が古くなります`}</p>
+        {restored ? <SkippedList items={["担当者：担当者は「渡す」の流れで変えます"]} /> : null}
       </div>
     </div>
   );
