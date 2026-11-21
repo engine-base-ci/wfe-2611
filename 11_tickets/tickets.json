@@ -22001,7 +22001,8 @@
    ],
    "flow": "チケットを完了にする",
    "affects": [
-    "@kaname/web"
+    "@kaname/web",
+    "@kaname/e2e"
    ],
    "ci_wide": [],
    "changes": [
