@@ -2,7 +2,7 @@
 // 段 5 の作り直した下絵の部品（項目＋目的＋完了の条件＋自由な本文）。見た目だけ・値は props・口は呼ばない。
 //   本番では段 5 の葉が本物のデータと動きをつなぐ。色・字・余白は doc.css（正本のトークンだけ）
 import type { ReactNode } from "react";
-import { Badge, Button, Select, TextArea, TextField, type BadgeTone } from "@/components/k";
+import { Button, Select, TextArea, TextField } from "@/components/k";
 import { ParentEntry } from "@/features/F4/parent/views";
 import { NotifyPicker } from "@/features/F4/create-ticket/notify-picker";
 import "./doc.css";
@@ -229,36 +229,28 @@ export function Pair({
   );
 }
 
-export type SpecKind = "machine" | "ai" | "human";
-export type SpecResult = "pending" | "ok" | "ng";
 export interface SpecLine {
+  /** 確かめること */
   text: string;
-  kind: SpecKind;
-  /** 確かめた結果（詳細だけ） */
-  result?: SpecResult;
-  /** 誰がいつ確かめたか */
-  by?: string;
+  /** チェックが付いている（済み） */
+  done?: boolean;
 }
-const KIND_LABEL: Record<SpecKind, string> = { machine: "機械", ai: "AI", human: "人" };
-const KIND_TONE: Record<SpecKind, BadgeTone> = { machine: "progress", ai: "ai", human: "neutral" };
 export const SPEC_LINES: readonly SpecLine[] = [
-  { text: "請求書が宛先に届いている", kind: "machine" },
-  { text: "支払期日が 12/15 になっている", kind: "machine" },
-  { text: "請求額が明細の合計と合っている", kind: "ai" },
-  { text: "送る前に文面を目で見る", kind: "human" },
+  { text: "請求書が宛先に届いている" },
+  { text: "支払期日が 12/15 になっている" },
+  { text: "請求額が明細の合計と合っている" },
+  { text: "送る前に文面を目で見る" },
 ];
-/** 詳細の見本：確かめた結果つき */
-export const SPEC_RESULTS: readonly SpecLine[] = [
-  { text: "請求書が宛先に届いている", kind: "machine", result: "ok", by: "機械 11/21 10:40" },
-  { text: "PDF の合計が請求額と合う", kind: "machine", result: "ng", by: "機械 11/21 10:41" },
-  { text: "請求額が明細の合計と合っている", kind: "ai", result: "pending" },
-  { text: "承認する人が中身を見る", kind: "human", result: "ok", by: "佐藤 11/21 10:42" },
-  { text: "送る前に文面を目で見る", kind: "human", result: "pending" },
+/** 詳細の見本：チェックの付いた行と付いていない行 */
+export const SPEC_DETAIL: readonly SpecLine[] = [
+  { text: "請求書が宛先に届いている", done: true },
+  { text: "PDF の合計が請求額と合う", done: true },
+  { text: "請求額が明細の合計と合っている" },
+  { text: "承認する人が中身を見る", done: true },
+  { text: "送る前に文面を目で見る" },
 ];
-const RESULT_LABEL = { pending: "まだ", ok: "OK", ng: "NG" } as const;
-const RESULT_TONE: Record<SpecResult, BadgeTone> = { pending: "neutral", ok: "success", ng: "danger" };
 
-/** 確認項目（項目の表の中の 1 つの項目）。1 件ずつ「確かめること・判定する人の札・外す」と、足す入口。0 件は 1 行の説明 */
+/** 確認項目（項目の表の中の 1 つの項目）。行は「チェックの箱＋確かめること」と右に「外す」だけ。0 件は 1 行の説明 */
 export function SpecsItem({ lines, compact = false }: { lines: readonly SpecLine[]; compact?: boolean }) {
   return (
     <div className="k-f4d-specs" data-compact={compact}>
@@ -267,25 +259,11 @@ export function SpecsItem({ lines, compact = false }: { lines: readonly SpecLine
       ) : (
         <ul className="k-f4d-spec-list" aria-label="確認項目">
           {lines.map((l) => (
-            <li key={l.text}>
-              <span className="k-f4d-spec-text">
-                {l.result && l.kind === "human" ? (
-                  <input
-                    type="checkbox"
-                    className="k-f4d-spec-box"
-                    defaultChecked={l.result === "ok"}
-                    aria-label={`${l.text}：確かめたらチェックを付けて OK にする`}
-                  />
-                ) : null}
-                {l.text}
-              </span>
-              <Badge tone={KIND_TONE[l.kind]}>{KIND_LABEL[l.kind]}</Badge>
-              {l.result ? (
-                <span className="k-f4d-spec-res">
-                  <Badge tone={RESULT_TONE[l.result]}>{RESULT_LABEL[l.result]}</Badge>
-                  {l.by ? <small>{l.by}</small> : null}
-                </span>
-              ) : null}
+            <li key={l.text} data-done={l.done === true}>
+              <label className="k-f4d-spec-text">
+                <input type="checkbox" className="k-f4d-spec-box" defaultChecked={l.done === true} />
+                <span>{l.text}</span>
+              </label>
               <Button variant="ghost" size="sm" aria-label={`${l.text}を外す`}>
                 外す
               </Button>
@@ -305,7 +283,7 @@ export function SpecsItem({ lines, compact = false }: { lines: readonly SpecLine
   );
 }
 
-export function ItemsTable({ specs }: { specs: readonly SpecLine[] }) {
+export function ItemsTable({ specs, all = false, errors = {} }: { specs: readonly SpecLine[]; all?: boolean; errors?: CustomErrors }) {
   return (
     <div className="k-f4d-grid" role="group" aria-label="項目">
       <Pair name="状態">
@@ -343,6 +321,7 @@ export function ItemsTable({ specs }: { specs: readonly SpecLine[] }) {
       <Pair name="取引先">
         <Select label="取引先" name="client" value="c1" options={[{ value: "c1", label: "セイコー商事" }]} />
       </Pair>
+      <CustomPairs all={all} errors={errors} />
       <Pair name="確認項目" full>
         <SpecsItem lines={specs} />
       </Pair>
@@ -350,80 +329,74 @@ export function ItemsTable({ specs }: { specs: readonly SpecLine[] }) {
   );
 }
 
-// ---------------------------------------------------------------- 会社が足した項目（1 列・説明の一文つき）
+// ---------------------------------------------------------------- 会社が足した項目（分けず、用意してある項目と同じ表に続けて並べる）
 export interface CustomErrors {
   due?: string;
   pj?: string;
 }
-export function CustomItems({ all = false, errors = {} }: { all?: boolean; errors?: CustomErrors }) {
+function CustomPairs({ all, errors }: { all: boolean; errors: CustomErrors }) {
   return (
-    <section className="k-f4d-custom" aria-labelledby="k-f4d-custom-h">
-      <h2 id="k-f4d-custom-h" className="k-f4d-custom-h">
-        会社が足した項目
-      </h2>
-      <div className="k-f4d-list">
-        <Pair name="支払期日" required>
-          <TextField label="支払期日" name="c_due" type="date" required description="請求書に書く支払の期日（日付）" error={errors.due} value="" readOnly />
-        </Pair>
-        <Pair name="PJコード" required>
-          <Select
-            label="PJコード"
-            name="c_pj"
-            required
-            placeholder="選ぶ"
-            description="案件ごとのコード（一覧から 1 つ選ぶ）"
-            error={errors.pj}
-            options={[
-              { value: "a", label: "SK-2026-11 セイコー商事 保守" },
-              { value: "b", label: "SK-2026-12 セイコー商事 追加開発" },
-            ]}
-          />
-        </Pair>
-        <Pair name="請求額">
-          <TextField label="請求額" name="c_amt" inputMode="numeric" description="税込の金額（円・数）" value="" readOnly />
-        </Pair>
-        {all ? (
-          <>
-            <Pair name="先方の担当者名">
-              <TextField label="先方の担当者名" name="t1" description="短い文字" value="" readOnly />
-            </Pair>
-            <Pair name="分類">
-              <Select
-                label="分類"
-                name="t4"
-                placeholder="選ぶ"
-                description="一覧から 1 つ選ぶ（今の分類の軸はここにまとめる）"
-                options={[{ value: "a", label: "請求" }]}
-              />
-            </Pair>
-            <Pair name="送る書類">
-              <fieldset className="k-f4d-multi">
-                <legend className="k-f4d-sr">送る書類</legend>
-                <label>
-                  <input type="checkbox" defaultChecked /> 請求書
-                </label>
-                <label>
-                  <input type="checkbox" defaultChecked /> 明細
-                </label>
-                <label>
-                  <input type="checkbox" /> 納品書
-                </label>
-                <p className="k-f4d-hint">一覧から複数選ぶ</p>
-              </fieldset>
-            </Pair>
-            <Pair name="原本の郵送">
-              <label className="k-f4d-check">
-                <input type="checkbox" /> 原本を郵送する
-                <span className="k-f4d-hint">チェック</span>
+    <>
+      <Pair name="支払期日" required>
+        <TextField label="支払期日" name="c_due" type="date" required description="請求書に書く支払の期日" error={errors.due} value="" readOnly />
+      </Pair>
+      <Pair name="PJコード" required>
+        <Select
+          label="PJコード"
+          name="c_pj"
+          required
+          placeholder="選ぶ"
+          description="案件ごとのコードを選びます"
+          error={errors.pj}
+          options={[
+            { value: "a", label: "SK-2026-11 セイコー商事 保守" },
+            { value: "b", label: "SK-2026-12 セイコー商事 追加開発" },
+          ]}
+        />
+      </Pair>
+      <Pair name="請求額">
+        <TextField label="請求額" name="c_amt" inputMode="numeric" description="税込の金額（円）" value="" readOnly />
+      </Pair>
+      {all ? (
+        <>
+          <Pair name="先方の担当者名">
+            <TextField label="先方の担当者名" name="t1" description="請求書の宛名に入れます" value="" readOnly />
+          </Pair>
+          <Pair name="分類">
+            <Select
+              label="分類"
+              name="t4"
+              placeholder="選ぶ"
+              description="請求・問い合わせ・手続きなど"
+              options={[{ value: "a", label: "請求" }]}
+            />
+          </Pair>
+          <Pair name="送る書類">
+            <fieldset className="k-f4d-multi">
+              <legend className="k-f4d-sr">送る書類</legend>
+              <label>
+                <input type="checkbox" defaultChecked /> 請求書
               </label>
-            </Pair>
-            <Pair name="社内メモ">
-              <TextArea label="社内メモ" name="t7" rows={2} description="長い文章" value="" readOnly />
-            </Pair>
-          </>
-        ) : null}
-      </div>
-    </section>
+              <label>
+                <input type="checkbox" defaultChecked /> 明細
+              </label>
+              <label>
+                <input type="checkbox" /> 納品書
+              </label>
+              <p className="k-f4d-hint">送るものをすべて選びます</p>
+            </fieldset>
+          </Pair>
+          <Pair name="原本の郵送">
+            <label className="k-f4d-check">
+              <input type="checkbox" /> 原本を郵送する
+            </label>
+          </Pair>
+          <Pair name="社内メモ" full>
+            <TextArea label="社内メモ" name="t7" rows={2} description="社内だけで共有する補足" value="" readOnly />
+          </Pair>
+        </>
+      ) : null}
+    </>
   );
 }
 
@@ -467,8 +440,7 @@ export function CreateForm({ titleValue = "", body, specs = [], allCustom = fals
         <button type="button" className="k-f4d-addlink">
           ＋ つながりを足す<span className="k-f4d-hint">関連・派生元のチケットを足します</span>
         </button>
-        <ItemsTable specs={specs} />
-        <CustomItems all={allCustom} errors={{ ...(errors.due ? { due: errors.due } : {}), ...(errors.pj ? { pj: errors.pj } : {}) }} />
+        <ItemsTable specs={specs} all={allCustom} errors={{ ...(errors.due ? { due: errors.due } : {}), ...(errors.pj ? { pj: errors.pj } : {}) }} />
       </section>
       <div className="k-create-drop" role="group" aria-label="ファイルを置く" aria-disabled="true">
         ファイルをここに置くか、貼り付ける

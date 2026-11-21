@@ -862,3 +862,22 @@
 .k-f4d-body-wrap .k-f4d-editor .k-f4d-doc {
   padding: var(--k-s-md) var(--k-s-lg);
 }
+
+.k-f4d-spec-list li[data-done="true"] .k-f4d-spec-text span {
+  color: var(--k-on-surface-variant);
+  text-decoration: line-through;
+}
+.k-f4d-spec-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  cursor: pointer;
+}
+.k-f4d-spec-list li {
+  flex-wrap: nowrap;
+}
+.k-f4d-specs[data-compact="true"] .k-f4d-spec-text {
+  flex-basis: auto;
+}
+.k-f4d-specs[data-compact="true"] .k-f4d-spec-list li > .k-btn:last-child {
+  margin-left: 0;
+}

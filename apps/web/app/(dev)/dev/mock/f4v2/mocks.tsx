@@ -4,9 +4,9 @@
 import type { ReactNode } from "react";
 import type { Theme } from "@/lib/theme";
 import { Frame } from "../f4/frame";
-import { CreateForm, BodyView, FreeDoc, Results, SPEC_LINES, SPEC_RESULTS } from "@/features/F4/doc/views";
+import { CreateForm, BodyView, FreeDoc, Results, SPEC_LINES, SPEC_DETAIL } from "@/features/F4/doc/views";
 import type { SpecLine } from "@/features/F4/doc/views";
-import { CompleteDialog, DetailPage, EditBand, LogView, NoSpecsDialog, SpecAddDialog, VersionsHead, VersionsView } from "@/features/F4/doc/detail-views";
+import { CompleteDialog, DetailPage, EditBand, NoSpecsDialog, SpecAddDialog, VersionsHead, VersionsView } from "@/features/F4/doc/detail-views";
 import "@/features/F4/create-ticket/create-ticket.css";
 
 export interface MockEntry {
@@ -29,7 +29,7 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "f4v2-detail-editing", screen: "tickets", label: "詳細：本文を直している", ticket: "段5", leaf: "段5" },
   { id: "f4v2-specs", screen: "tickets", label: "詳細：項目の「確認項目」を開いた形", ticket: "段5", leaf: "段5" },
   { id: "f4v2-spec-add", screen: "tickets", label: "確認項目を足す小窓（誰が確かめるか）", ticket: "段5", leaf: "段5" },
-  { id: "f4v2-detail-log", screen: "tickets", label: "詳細：記録に確認項目の動きが出る", ticket: "段5", leaf: "段5" },
+  { id: "f4v2-detail-thread", screen: "tickets", label: "詳細：やり取りに更新の行が並ぶ", ticket: "段5", leaf: "段5" },
   { id: "f4v2-complete", screen: "tickets", label: "完了にする小窓（未チェックが残っている）", ticket: "段5", leaf: "段5" },
   { id: "f4v2-nospecs", screen: "tickets", label: "「AI に任せる」を押したが確認項目が 0 件", ticket: "段5", leaf: "段5" },
   { id: "f4v2-versions", screen: "tickets", label: "版と差分（本文）", ticket: "段5", leaf: "段5" },
@@ -51,8 +51,8 @@ function Create({ theme, children }: { theme: Theme; children: ReactNode }) {
 const FILLED = "セイコー商事の 11 月分の請求書を送る";
 
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
-  const detail = (extra?: ReactNode, dialog?: ReactNode, writing = false, acts?: ReactNode, specs: readonly SpecLine[] = SPEC_RESULTS, open = false): ReactNode => (
-    <DetailPage theme={theme} specs={specs} specsOpen={open} {...(dialog ? { dialog } : {})} {...(acts ? { acts } : {})}>
+  const detail = (extra?: ReactNode, dialog?: ReactNode, writing = false, acts?: ReactNode, specs: readonly SpecLine[] = SPEC_DETAIL, open = false, tab: "attr" | "talk" = "attr"): ReactNode => (
+    <DetailPage theme={theme} specs={specs} specsOpen={open} tab={tab} {...(dialog ? { dialog } : {})} {...(acts ? { acts } : {})}>
       {writing ? <EditBand /> : null}
       <BodyView writing={writing}>
         <FreeDoc writing={writing} />
@@ -107,11 +107,11 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
     case "f4v2-detail-editing":
       return detail(undefined, undefined, true, <></>);
     case "f4v2-specs":
-      return detail(undefined, undefined, false, undefined, SPEC_RESULTS, true);
+      return detail(undefined, undefined, false, undefined, SPEC_DETAIL, true);
     case "f4v2-spec-add":
-      return detail(undefined, <SpecAddDialog />, false, undefined, SPEC_RESULTS, true);
-    case "f4v2-detail-log":
-      return detail(<LogView />, undefined, false, undefined, SPEC_RESULTS, true);
+      return detail(undefined, <SpecAddDialog />, false, undefined, SPEC_DETAIL, true);
+    case "f4v2-detail-thread":
+      return detail(undefined, undefined, false, undefined, SPEC_DETAIL, true, "talk");
     case "f4v2-complete":
       return detail(undefined, <CompleteDialog />);
     case "f4v2-nospecs":
