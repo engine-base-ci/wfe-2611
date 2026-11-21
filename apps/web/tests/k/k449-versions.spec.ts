@@ -1,617 +1,690 @@
-// K-449「画面：版と差分（本文の道具の帯の「版と差分」から開く小窓：版の一覧・差分・戻す確かめ・差分をコピー・確認が古くなる注意）」の画面の試験（実 Chrome・実装より先に積む）。
-//   正のモック：/dev/mock/f4/f4-versions・f4-versions-restore（本番と同じ部品 features/F4/versions/views.tsx・まとめ役の下絵の直しの後の形＝詳細の上に開いた小窓）。
-//   詳細の画面と getTicket は前からの土台（approve-complete.harness.ts の mockApi）。版を読む口 listTicketVersions と戻す口 restoreTicketVersion は
+// K-449「画面：版と差分の頁（/tickets/:id/versions・比べる物は本文と項目の変更・版の一覧・差分・本文を版 N に戻す・この差分をコピー）」の画面の試験（実 Chrome・実装より先に積む）。
+//   正のモック：/dev/mock/f4v2/f4v2-versions・f4v2-versions-items（代表が OK を出した下絵 v2・部品 features/F4/doc/detail-views.tsx の VersionsHead・VersionsView）。字・並び・ボタンは下絵が正。
+//   外枠と getTicket は前からの土台（approve-complete.harness.ts の mockApi）。版を読む口 listTicketVersions・戻す口 restoreTicketVersion・項目の変更を読む口 listTicketItemChanges は
 //   網の手前で差し替える（口の葉 K-433 と同時に書いているため。答えの形は 11_tickets/K-433.md の「実施事項」）。差し替えの道具は versions-mock.ts（この葉が持つ）。
-//   書き方は 11_tickets/K-449.md の「画面の形」「画面が送る値」。固定の待ちは使わない（要素と口の答えを待つ・二度押しは答えを止めて数える）。
-//   getByLabel・getByRole・getByText の name は exact（頭が決まった名前は正規表現）。
+//   固定の待ちは使わない（要素と口の答えを待つ・二度押しは答えを止めて数える）。getByLabel・getByRole・getByText の name は exact。
+//   項目の変更を版へ戻す口は別の葉（K-576）。この葉の「項目の変更を版 N に戻す」は押せない形（薄く・まだ使えません）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import {
   CONFLICT_TEXT,
-  DONE_V2,
-  MANY_ROWS,
+  L1,
+  L2,
+  L3,
+  L4_NEW,
+  L4_OLD,
+  L5,
+  L6,
+  NUMBER,
+  TICKET,
+  TITLE,
+  V1,
+  V2,
+  V3,
   WIDTHS,
-  confirmOf,
+  alertWith,
   conflict,
+  copyBtn,
+  diffOf,
+  failed,
+  forbidden,
+  fromBox,
   lines,
-  listOf,
   mockVersions,
   msg,
   notFound,
-  openDetail,
   openVersions,
   overflowX,
+  pickBtn,
   restoreBtn,
-  vdialog,
-  verBtn,
-  verItem,
-  type VersionsMock,
+  sideOf,
+  toBox,
+  verItems,
+  type VerRow,
 } from "./versions-mock";
-import { TICKET } from "../features/F5/approve-complete.harness";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const BUTTON_SRC = join(HERE, "../../features/F4/versions/versions-button.tsx");
-const ONLY = "版は 1 つだけです。本文を書き終えるたびに、版が増えます。";
-const NOTICE_OUT = (n: number): string => `比べる元の版 ${n} は、一覧の外にあります。「前の版をもっと見る」で一覧に出せます。`;
-const STALE = "版 3 で本文が変わったので、確認の結果は古くなった。承認の前に確認がやり直される";
+const ROOT = join(HERE, "../../../..");
+const FORBIDDEN_TEXT = "この操作をする権限がありません。権限が変わったかもしれません。画面を読み直してください";
+const HINT = (n: number): string => `戻すと、いまの版は消えずに新しい版（版 ${n}）ができ、確認の結果が古くなります`;
+const ONLY_BODY = "版は 1 つだけです。本文を書き終えるたびに、版が増えます。";
+const ONLY_ITEMS = "版は 1 つだけです。項目を変えるたびに、版が増えます。";
+const NO_DIFF = "変わった項目はありません";
 const TOAST_COPIED = "差分をコピーしました";
 const TOAST_COPY_FAILED = "差分をコピーできませんでした";
-const toastRestored = (label: string, from: number, now: number): string =>
-  `「${label}」を版 ${from} の中身に戻しました（新しい版 ${now}）`;
-const readSection = (page: Page, label: string): Locator => page.locator(`section.k-section[aria-label="${label}"]`);
-const alertWith = (page: Page, text: string): Locator => page.getByRole("alert").filter({ hasText: text });
-const confirmBtn = (page: Page, n: number): Locator => confirmOf(page).getByRole("button", { name: `版 ${n} に戻す`, exact: true });
-/** 完了の条件の版 3 が選ばれた状態（既定）で「版 2 に戻す」の確かめまで */
-async function toConfirm(page: Page): Promise<{ d: Locator; m: VersionsMock }> {
-  const m = await mockVersions(page);
-  await openDetail(page);
-  const d = await openVersions(page);
-  await restoreBtn(d, 2).click();
-  await expect(confirmOf(page)).toBeVisible();
-  return { d, m };
+const toastRestored = (from: number, now: number): string => `本文を版 ${from} の中身に戻しました（新しい版 ${now}）`;
+const OPT_FROM = (n: number): string => ({ 1: "版 1 ・ 高本 11/21 09:40", 2: "版 2 ・ 鈴木 11/21 10:05" })[n] as string;
+const inert = (b: Locator): Promise<void> => expect(b).toHaveAttribute("aria-disabled", "true");
+const live = (b: Locator): Promise<void> => expect(b).not.toHaveAttribute("aria-disabled", "true");
+const row = (version: number, text: string, by: string | null, at: string, o: Partial<VerRow> = {}): VerRow => ({
+  version,
+  text,
+  by,
+  at,
+  ...o,
+});
+/** 本文の差分が読み終わった（比べる元の選びと差分が出ている） */
+async function ready(page: Page): Promise<void> {
+  await expect(fromBox(page)).toBeVisible();
+  await expect(diffOf(page)).toBeVisible();
 }
+/** 版 2 → 版 3（既定の本文）の差分 */
+const D23 = [`same:${L1}`, `del:${L4_OLD}`, `add:${L2}`, `add:${L3}`, `add:${L4_NEW}`, `add:${L5}`, `add:${L6}`];
 
-// ---------------------------------------------------------------- 見た目の突き合わせの組
-const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
-const TXT = ["font-size", "font-weight", "color", "line-height", "x", "texts"];
-const CTL = ["width", "height", "x", "font-size", "color", "background-color", "border-top-color", "texts"];
-const mk = (rows: readonly (readonly [string, string, readonly string[]])[]): FidelityPair[] =>
-  rows.map(([role, sel, props]) => ({ name: role, role, canvas: sel, app: sel, props: [...props] }));
-const V_PAIRS = mk([
-  ["dialog", '.k-dialog:not([data-size="confirm"])', ["x", "width", "background-color", "border-top-left-radius"]],
-  ["list", ".k-f4-ver-list", ["x", "width", "background-color", "border-right-color"]],
-  ["list-title", ".k-f4-ver-list-title", TXT],
-  ["item", ".k-f4-ver-item", ["x", "width", "height", "border-top-color", "background-color"]],
-  ["name", ".k-f4-ver-name", TXT],
-  ["meta", ".k-f4-ver-meta", TXT],
-  ["what", ".k-f4-ver-what", TXT],
-  ["range", ".k-f4-ver-range", ["x", "width", "height"]],
-  ["toggle", ".k-f4-ver-toggle button", CTL],
-  ["acts", ".k-f4-ver-acts .k-btn", CTL],
-  ["sum", ".k-f4-ver-sum .k-badge", ["x", "width", "height", "color", "background-color", "texts"]],
-  ["sum-text", ".k-f4-ver-sum-text", TXT],
-  ["line", ".k-f4-ver-line", ["x", "width", "color", "background-color", "texts"]],
-  ["callout", ".k-f4-ver .k-callout", ["x", "width", "background-color", "texts"]],
-]);
-const C_PAIRS = mk([
-  ["confirm", '[role="alertdialog"]', BOX],
-  ["confirm-title", '[role="alertdialog"] .k-dialog-title', TXT],
-  ["confirm-body", '[role="alertdialog"] .k-dialog-describe', TXT],
-  ["confirm-acts", '[role="alertdialog"] .k-btn', CTL],
-]);
-const M_PAIRS = mk([
-  ["dialog", '.k-dialog:not([data-size="confirm"])', ["x", "width", "background-color", "border-top-left-radius"]],
-  ["list", ".k-f4-ver-list", ["x", "width", "background-color", "border-right-color"]],
-  ["list-title", ".k-f4-ver-list-title", ["font-size", "font-weight", "color", "line-height", "x"]],
-  ["item", ".k-f4-ver-item", ["x", "width", "height", "border-top-color", "background-color"]],
-  ["more", ".k-f4-ver-list > .k-btn", CTL],
-  ["hint", ".k-f4-ver-hint", [...TXT, "background-color"]],
-]);
-/** 下絵 f4-versions-more：一覧は新しい版 230〜219 の 12 件（口が返した上限）・比べる元の版 205 は一覧の外 */
-async function driveMore(page: Page, width: number): Promise<void> {
-  const m = await mockVersions(page, { rows: MANY_ROWS(230) });
-  m.cap = 12;
-  await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
-  expect((await page.goto(`/tickets/${TICKET}`))?.status()).toBe(200);
-  await expect(page.locator(".k-detail-doc")).toBeVisible();
-  const d = await openVersions(page);
-  await expect(listOf(d).locator(".k-f4-ver-item")).toHaveCount(12);
-  await d.getByRole("combobox", { name: "比べる元の版", exact: true }).click();
-  await page.getByRole("option", { name: "版 205", exact: true }).click();
-  await expect(d.getByRole("status").filter({ hasText: NOTICE_OUT(205) })).toBeVisible();
-}
+// ---------------------------------------------------------------- 入口
 
-async function driveVersions(page: Page, width: number, restore: boolean): Promise<void> {
-  await mockVersions(page);
-  await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
-  expect((await page.goto(`/tickets/${TICKET}`))?.status()).toBe(200);
-  await expect(page.locator(".k-detail-doc")).toBeVisible();
-  const d = await openVersions(page);
-  if (restore) {
-    await restoreBtn(d, 2).click();
-    await expect(confirmOf(page)).toBeVisible();
-  }
-}
-
-// ---------------------------------------------------------------- 入口・一覧
-
-test("K449-UI-001 入口：本文の道具の帯の「版と差分」（押せる）。開くまでは口 0 回。押すと小窓「版と差分」が開き、版の一覧の口に 1 回（区画の指定なし・limit=50）。一覧の見出しは「本文の版 ・ 6 つ」", async ({
+test("K449-UI-001 入口：頁を直に開く（再読み込み・ブックマーク）と、パンくず「チケット › EG-133 › 版と差分」・「← 詳細に戻る」・番号と題名・見出し「版と差分」が出て、口は getTicket 1 本と版の一覧 1 本だけ（項目の変更は読まない）。「← 詳細に戻る」で詳細へ戻る", async ({
   page,
 }) => {
   const m = await mockVersions(page);
-  await openDetail(page);
-  await expect(verBtn(page)).toBeVisible();
-  await expect(verBtn(page)).not.toHaveAttribute("aria-disabled", "true");
-  expect(m.lists).toHaveLength(0);
-  const d = await openVersions(page);
-  await expect.poll(() => m.lists.length).toBe(1);
-  expect(m.lists[0]!.get("section_key")).toBeNull();
-  expect(m.lists[0]!.get("limit")).toBe("50");
-  await expect(listOf(d).getByRole("heading", { level: 2, name: "本文の版 ・ 6 つ", exact: true })).toBeVisible();
-  await expect(d.getByRole("heading", { name: "版と差分", exact: true })).toHaveCount(1);
+  await openVersions(page);
+  await ready(page);
+  const crumbs = page.getByRole("navigation", { name: "いまの場所", exact: true });
+  await expect(crumbs.getByRole("link", { name: "チケット", exact: true })).toHaveAttribute("href", "/tickets");
+  await expect(crumbs.getByText(NUMBER, { exact: true })).toBeVisible();
+  await expect(crumbs.getByText("版と差分", { exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 1, name: "版と差分", exact: true })).toHaveCount(1);
+  await expect(page.locator(".k-f4d-vticket")).toHaveText(`${NUMBER} ${TITLE}`);
+  const back = page.getByRole("link", { name: "← 詳細に戻る", exact: true });
+  await expect(back).toHaveAttribute("href", `/tickets/${TICKET}`);
   expect(m.ticketReads).toBe(1);
+  expect(m.lists).toHaveLength(1);
+  expect(m.itemLists).toHaveLength(0);
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET}$`));
 });
 
-test("K449-UI-002 対象の状態：版の一覧は新しい順（同じ時刻は区画の位置の順）：完了の条件 版 3（いま）・完了の条件 版 2・実施事項 版 2（いま）・目的 版 1（いま）・完了の条件 版 1・実施事項 版 1。それぞれ「直した人 ・ 日時（日本時間）」と、前の版との差の要約（版 1 は「作成」・AI の人は「〇〇のAI」）", async ({
-  page,
-}) => {
-  await mockVersions(page);
-  await openDetail(page);
-  const d = await openVersions(page);
-  await expect(listOf(d).getByRole("button")).toHaveCount(6);
-  await expect(listOf(d).locator(".k-f4-ver-name")).toHaveText([
-    "完了の条件 ・ 版 3（いま）",
-    "完了の条件 ・ 版 2",
-    "実施事項 ・ 版 2（いま）",
-    "目的 ・ 版 1（いま）",
-    "完了の条件 ・ 版 1",
-    "実施事項 ・ 版 1",
-  ]);
-  await expect(listOf(d).locator(".k-f4-ver-meta")).toHaveText([
-    "高本 ・ 11/20 10:42",
-    "高本のAI ・ 11/20 10:20",
-    "鈴木 ・ 11/20 10:05",
-    "高本 ・ 11/20 09:40",
-    "高本 ・ 11/20 09:40",
-    "高本 ・ 11/20 09:40",
-  ]);
-  await expect(listOf(d).locator(".k-f4-ver-what")).toHaveText([
-    "＋ 1 行 ・ − 2 行",
-    "＋ 1 行",
-    "＋ 1 行",
-    "作成",
-    "作成",
-    "作成",
-  ]);
+test("K449-UI-002 入口の実在：頁の道 /tickets/:id/versions が道の一覧と頁のファイルに在り、入口の道を作る versionsHref（features/F4/versions/versions-href.ts）がその道を返す", async () => {
+  const routes = readFileSync(join(ROOT, "apps/web/lib/built-routes.ts"), "utf8");
+  expect(routes, "道の一覧に /tickets/:id/versions が無い").toContain('"/tickets/:id/versions"');
+  expect(existsSync(join(ROOT, "apps/web/app/(work)/tickets/[id]/versions/page.tsx")), "頁のファイルが無い").toBe(true);
+  const src = readFileSync(join(ROOT, "apps/web/features/F4/versions/versions-href.ts"), "utf8");
+  expect(src, "versionsHref が /tickets/<id>/versions を作っていない").toMatch(/\/tickets\/\$\{[^}]+\}\/versions/);
+  expect(src).toMatch(/export (function|const) versionsHref/);
 });
 
-// ---------------------------------------------------------------- 差分
+// ---------------------------------------------------------------- 本文の版と差分
 
-test("K449-UI-003 入力：開いた直後は新しい版（完了の条件 版 3）が選ばれ、版 2 → 版 3 の差分が出る：「− 2 行」「＋ 1 行」「1 か所 ・ 高本 11/20 10:42」。「変わったところだけ」は変わった行だけ（削除 2 行・追加 1 行）で、読み上げに「削除：」「追加：」が付く", async ({
-  page,
-}) => {
-  await mockVersions(page);
-  await openDetail(page);
-  const d = await openVersions(page);
-  await expect(verItem(d, "完了の条件", 3)).toHaveAttribute("aria-current", "true");
-  await expect(d.getByRole("combobox", { name: "比べる元の版", exact: true })).toContainText("版 2");
-  await expect(d.getByRole("combobox", { name: "比べる先の版", exact: true })).toContainText("版 3");
-  await expect(d.getByRole("region", { name: "完了の条件", exact: true })).toBeVisible();
-  await expect(d.locator(".k-f4-ver-sum .k-badge")).toHaveText(["− 2 行", "＋ 1 行"]);
-  await expect(d.locator(".k-f4-ver-sum-text")).toHaveText("1 か所 ・ 高本 11/20 10:42");
-  expect(await lines(d)).toEqual(["del:- 電話で確認している", "del:- 経理に控えを渡す", "add:- 期日を伝えている"]);
-  await expect(d.getByRole("button", { name: "変わったところだけ", exact: true })).toHaveAttribute("aria-pressed", "true");
-});
-
-test("K449-UI-004 入力：「全文」を押すと変わらない行（同じ）も出る（同じ 1 行・削除 2 行・追加 1 行）。「変わったところだけ」に戻すと元の 3 行", async ({
-  page,
-}) => {
-  await mockVersions(page);
-  await openDetail(page);
-  const d = await openVersions(page);
-  await d.getByRole("button", { name: "全文", exact: true }).click();
-  await expect(d.getByRole("button", { name: "全文", exact: true })).toHaveAttribute("aria-pressed", "true");
-  expect(await lines(d)).toEqual([
-    "same:- 先方が請求書を受け取った",
-    "del:- 電話で確認している",
-    "del:- 経理に控えを渡す",
-    "add:- 期日を伝えている",
-  ]);
-  await d.getByRole("button", { name: "変わったところだけ", exact: true }).click();
-  expect((await lines(d)).length).toBe(3);
-});
-
-test("K449-UI-005 入力：別の版を選ぶ：実施事項 版 2 を押すと、その区画の版 1 → 版 2 の差分（「＋ 1 行」「− 0 行」・追加 1 行）・「版 1 に戻す」。完了の条件 版 3 の「比べる元の版」を版 1 にすると、版 1 → 版 3 の差分（削除 1・追加 1）・「版 1 に戻す」。選べる版はその区画の版だけ（実施事項は 2 つ）", async ({
-  page,
-}) => {
-  await mockVersions(page);
-  await openDetail(page);
-  const d = await openVersions(page);
-  await verItem(d, "実施事項", 2).click();
-  await expect(verItem(d, "実施事項", 2)).toHaveAttribute("aria-current", "true");
-  await expect(d.getByRole("region", { name: "実施事項", exact: true })).toBeVisible();
-  await expect(d.locator(".k-f4-ver-sum .k-badge")).toHaveText(["− 0 行", "＋ 1 行"]);
-  expect(await lines(d)).toEqual(["add:- 先方に送る"]);
-  await expect(restoreBtn(d, 1)).toBeVisible();
-  await d.getByRole("combobox", { name: "比べる元の版", exact: true }).click();
-  await expect(page.getByRole("option")).toHaveCount(2);
-  await page.keyboard.press("Escape");
-  await verItem(d, "完了の条件", 3).click();
-  await d.getByRole("combobox", { name: "比べる元の版", exact: true }).click();
-  await page.getByRole("option", { name: "版 1", exact: true }).click();
-  expect(await lines(d)).toEqual(["del:- 電話で確認している", "add:- 期日を伝えている"]);
-  await expect(restoreBtn(d, 1)).toBeVisible();
-});
-
-test("K449-UI-006 対象の状態：版が 1 つだけの区画（目的 版 1）：差分の所に「版は 1 つだけです。本文を書き終えるたびに、版が増えます。」（role=status）。「版 N に戻す」と「この差分をコピー」は出ない", async ({
-  page,
-}) => {
-  await mockVersions(page);
-  await openDetail(page);
-  const d = await openVersions(page);
-  await verItem(d, "目的", 1).click();
-  await expect(d.getByRole("status").filter({ hasText: ONLY })).toBeVisible();
-  await expect(d.getByRole("button", { name: /に戻す$/ })).toHaveCount(0);
-  await expect(d.getByRole("button", { name: "この差分をコピー", exact: true })).toHaveCount(0);
-  await expect(d.locator(".k-f4-ver-line")).toHaveCount(0);
-});
-
-test("K449-UI-007 対象の状態：確認が古くなる注意：「確認の結果」に使う区画（完了の条件）の版 2 以降を見ているときだけ、差分の下に「版 3 で本文が変わったので、確認の結果は古くなった。承認の前に確認がやり直される」。実施事項では出ない。種別の区画が答えに無い（前の口）ときも出ない", async ({
+test("K449-UI-003 対象の状態：版の一覧は新しい順（版 3（いま）・版 2・版 1）で「直した人 ・ 日時（日本時間）・短い説明」。比べる 2 つの版（元＝版 2・先＝版 3）に印。AI が直した版は「AI」・戻した版は「版 1 に戻した」", async ({
   page,
 }) => {
   const m = await mockVersions(page);
-  await openDetail(page);
-  const d = await openVersions(page);
-  await expect(d.getByText(STALE, { exact: true })).toBeVisible();
-  await verItem(d, "実施事項", 2).click();
-  await expect(d.getByText(/確認の結果は古くなった/)).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(vdialog(page)).toHaveCount(0);
-  m.withKindSections = false;
+  await openVersions(page);
+  await ready(page);
+  await expect(sideOf(page).getByText("本文の版", { exact: true })).toBeVisible();
+  await expect(verItems(page)).toHaveCount(3);
+  await expect(verItems(page).nth(0)).toHaveText(/^版 3（いま）/);
+  await expect(verItems(page).nth(1)).toHaveText(/^版 2/);
+  await expect(verItems(page).nth(2)).toHaveText(/^版 1/);
+  await expect(verItems(page).locator("small")).toHaveText([
+    "高本 ・ 11/21 10:42 ・ 本文を直した",
+    "鈴木 ・ 11/21 10:05 ・ 本文を直した",
+    "高本 ・ 11/21 09:40 ・ 作成",
+  ]);
+  await expect(verItems(page).nth(0)).toHaveAttribute("data-to", "true");
+  await expect(verItems(page).nth(1)).toHaveAttribute("data-from", "true");
+  m.rows = [
+    row(1, V1, "高本", "2026-11-21T00:40:00Z"),
+    row(2, V2, null, "2026-11-21T01:05:00Z", { ai: true }),
+    row(3, V1, "高本", "2026-11-21T01:42:00Z", { restoredFrom: 1 }),
+  ];
   await page.reload();
-  const d2 = await openVersions(page);
-  await expect(verItem(d2, "完了の条件", 3)).toHaveAttribute("aria-current", "true");
-  await expect(d2.getByText(/確認の結果は古くなった/)).toHaveCount(0);
+  await ready(page);
+  await expect(verItems(page).locator("small")).toHaveText([
+    "高本 ・ 11/21 10:42 ・ 版 1 に戻した",
+    "AI ・ 11/21 10:05 ・ 本文を直した",
+    "高本 ・ 11/21 09:40 ・ 作成",
+  ]);
 });
 
-// ---------------------------------------------------------------- 差分をコピー
-
-test("K449-UI-008 入力：「この差分をコピー」：クリップボードに「完了の条件 ・ 版 2 → 版 3」の行と、見えている行（削除：…・追加：…）が入り、小さな知らせ「差分をコピーしました」が出る。口は呼ばない（書く口 0 回）", async ({
-  page,
-}) => {
-  const m = await mockVersions(page);
-  await openDetail(page);
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(page.url()).origin });
-  const d = await openVersions(page);
-  await d.getByRole("button", { name: "この差分をコピー", exact: true }).click();
-  await expect(page.getByText(TOAST_COPIED, { exact: true })).toBeVisible();
-  const text = await page.evaluate(() => navigator.clipboard.readText());
-  expect(text).toBe(
-    "完了の条件 ・ 版 2 → 版 3\n削除：- 電話で確認している\n削除：- 経理に控えを渡す\n追加：- 期日を伝えている",
-  );
-  await d.getByRole("button", { name: "全文", exact: true }).click();
-  await d.getByRole("button", { name: "この差分をコピー", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(
-    "完了の条件 ・ 版 2 → 版 3\n同じ：- 先方が請求書を受け取った\n削除：- 電話で確認している\n削除：- 経理に控えを渡す\n追加：- 期日を伝えている",
-  );
-  expect(m.restores).toHaveLength(0);
-});
-
-test("K449-UI-009 失敗：クリップボードが断る：小さな知らせ「差分をコピーできませんでした」（自分で閉じるまで残る）。「差分をコピーしました」は出ない。小窓は開いたまま", async ({
+test("K449-UI-004 入力：開いた直後は「本文」が選ばれ、版 2 → 版 3 の差分が出る（同じ 1 行・削除 1 行・追加 5 行。読み上げに「同じ：」「削除：」「追加：」）。比べる元は「版 2 ・ 鈴木 11/21 10:05」・先は「版 3（いま）・ 高本 11/21 10:42」・「本文を版 2 に戻す」と、新しい版（版 4）の注", async ({
   page,
 }) => {
   await mockVersions(page);
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator.clipboard, "writeText", { value: () => Promise.reject(new Error("denied")) });
+  await openVersions(page);
+  await ready(page);
+  await expect(pickBtn(page, "本文")).toHaveAttribute("aria-pressed", "true");
+  await expect(pickBtn(page, "項目の変更")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("本文：版 2 → 版 3", { exact: true })).toBeVisible();
+  await expect(fromBox(page)).toContainText(OPT_FROM(2));
+  await expect(toBox(page)).toContainText("版 3（いま）・ 高本 11/21 10:42");
+  expect(await lines(page)).toEqual(D23);
+  await expect(diffOf(page).locator("li").nth(1)).toContainText("削除：");
+  await expect(diffOf(page).locator("li").nth(2)).toContainText("追加：");
+  await expect(restoreBtn(page, "本文", 2)).toBeVisible();
+  await expect(page.getByText(HINT(4), { exact: true })).toBeVisible();
+});
+
+test("K449-UI-005 入力：比べる元を選び直す。選べるのは先より古い版だけ（版 2・版 1）。版 1 を選ぶと URL に from=1・to=3 が付いて口に 1 回（from=1・to=3）・差分が版 1 → 版 3 に替わり、戻すは「本文を版 1 に戻す」", async ({
+  page,
+}) => {
+  const m = await mockVersions(page);
+  await openVersions(page);
+  await ready(page);
+  await fromBox(page).click();
+  await expect(page.getByRole("option")).toHaveText([OPT_FROM(2), OPT_FROM(1)]);
+  await page.getByRole("option", { name: OPT_FROM(1), exact: true }).click();
+  await expect(page).toHaveURL(/from=1/);
+  await expect(page).toHaveURL(/to=3/);
+  await expect(page.getByText("本文：版 1 → 版 3", { exact: true })).toBeVisible();
+  await expect.poll(() => m.lists.length).toBe(2);
+  expect(m.lists[1]!.get("from")).toBe("1");
+  expect(m.lists[1]!.get("to")).toBe("3");
+  expect(await lines(page)).toEqual([`del:${V1.split("\n")[0]}`, `del:${L4_OLD}`, `add:${L1}`, `add:${L2}`, `add:${L3}`, `add:${L4_NEW}`, `add:${L5}`, `add:${L6}`]);
+  await expect(restoreBtn(page, "本文", 1)).toBeVisible();
+  await expect(verItems(page).nth(2)).toHaveAttribute("data-from", "true");
+});
+
+test("K449-UI-006 入力：比べる先を選び直す。選べるのは元より新しい版だけ。先を版 2 にすると（?from=1&to=2）戻すは「本文を版 1 に戻す」・注は今の版 3 の次の「版 4」のまま。先を版 3 に戻すと口に from=1・to=3", async ({
+  page,
+}) => {
+  const m = await mockVersions(page);
+  await openVersions(page, "?from=1&to=2");
+  await ready(page);
+  await expect(fromBox(page)).toContainText(OPT_FROM(1));
+  await expect(toBox(page)).toContainText("版 2");
+  await expect(restoreBtn(page, "本文", 1)).toBeVisible();
+  await expect(page.getByText(HINT(4), { exact: true })).toBeVisible();
+  await toBox(page).click();
+  await expect(page.getByRole("option")).toHaveText(["版 2 ・ 鈴木 11/21 10:05", "版 3（いま）・ 高本 11/21 10:42"]);
+  await page.getByRole("option", { name: "版 3（いま）・ 高本 11/21 10:42", exact: true }).click();
+  await expect(page).toHaveURL(/to=3/);
+  await expect.poll(() => m.lists.length).toBe(2);
+  expect(m.lists[1]!.get("from")).toBe("1");
+  expect(m.lists[1]!.get("to")).toBe("3");
+  await expect(page.getByText("本文：版 1 → 版 3", { exact: true })).toBeVisible();
+});
+
+test("K449-UI-007 入力：「項目の変更」に切り替えると URL に of=items が付いて、項目の変更の口が 1 回（比べる点を指さない）・点の一覧・差分（期限・担当者・支払期日）・「項目の変更を版 2 に戻す」は押せない形（薄く・まだ使えません・押しても戻す口は 0 回）。「本文」に戻すと本文を読み直す", async ({
+  page,
+}) => {
+  const m = await mockVersions(page);
+  await openVersions(page);
+  await ready(page);
+  await pickBtn(page, "項目の変更").click();
+  await expect(page).toHaveURL(/of=items/);
+  await expect(page.getByText("項目の変更：版 2 → 版 3", { exact: true })).toBeVisible();
+  await expect.poll(() => m.itemLists.length).toBe(1);
+  expect(m.itemLists[0]!.get("from")).toBeNull();
+  expect(m.itemLists[0]!.get("to")).toBeNull();
+  await expect(pickBtn(page, "項目の変更")).toHaveAttribute("aria-pressed", "true");
+  await expect(sideOf(page).getByText("項目の変更の版", { exact: true })).toBeVisible();
+  await expect(verItems(page).locator("small")).toHaveText([
+    "高本 ・ 11/21 10:42 ・ 期限・担当者・支払期日を変えた",
+    "鈴木 ・ 11/21 10:05 ・ 予定時間を変えた",
+    "高本 ・ 11/21 09:40 ・ 作成",
+  ]);
+  expect(await lines(page)).toEqual([
+    "del:期限：11/27（金）",
+    "add:期限：12/01（火）",
+    "del:担当者：鈴木 一郎",
+    "add:担当者：高本 聖斗",
+    "add:支払期日：12/15（火）",
+  ]);
+  const btn = restoreBtn(page, "項目の変更", 2);
+  await inert(btn);
+  await expect(btn).toHaveAttribute("title", "まだ使えません");
+  await btn.click({ force: true });
+  await btn.press("Enter");
+  expect(m.restores).toHaveLength(0);
+  expect(m.itemLists).toHaveLength(1);
+  await pickBtn(page, "本文").click();
+  await ready(page);
+  expect(m.lists).toHaveLength(2);
+  expect(await lines(page)).toEqual(D23);
+});
+
+test("K449-UI-008 対象の状態：項目の変更で変わった項目が無い（差分が空）と、行は 0・「変わった項目はありません」が出て、戻すは押せない形", async ({
+  page,
+}) => {
+  const m = await mockVersions(page);
+  m.diffs = { "2-3": [] };
+  await openVersions(page, "?of=items");
+  await expect(page.getByText(NO_DIFF, { exact: true })).toBeVisible();
+  await expect(diffOf(page).locator("li")).toHaveCount(0);
+  await inert(restoreBtn(page, "項目の変更", 2));
+});
+
+test("K449-UI-009 対象の状態：版が 1 つだけ（本文）・点が 1 つだけ（項目の変更）のとき、注（本文は「版は 1 つだけです。本文を書き終えるたびに、版が増えます。」・項目の変更は「版は 1 つだけです。項目を変えるたびに、版が増えます。」）が出て、差分の行・「戻す」「この差分をコピー」は出ない", async ({
+  page,
+}) => {
+  const m = await mockVersions(page, {
+    rows: [row(1, V1, "高本", "2026-11-21T00:40:00Z")],
+    points: [{ n: 1, at: "2026-11-21T00:40:00Z", by: "高本", summary: "作成" }],
   });
-  await openDetail(page);
-  const d = await openVersions(page);
-  await d.getByRole("button", { name: "この差分をコピー", exact: true }).click();
-  await expect(page.getByText(TOAST_COPY_FAILED, { exact: true })).toBeVisible();
-  await expect(page.getByText(TOAST_COPIED, { exact: true })).toHaveCount(0);
-  await expect(d).toBeVisible();
+  await openVersions(page);
+  await expect(page.getByRole("status").filter({ hasText: ONLY_BODY })).toBeVisible();
+  await expect(verItems(page)).toHaveCount(1);
+  await expect(diffOf(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /に戻す$/ })).toHaveCount(0);
+  await expect(copyBtn(page)).toHaveCount(0);
+  expect(m.lists[0]!.get("from")).toBeNull();
+  await pickBtn(page, "項目の変更").click();
+  await expect(page.getByRole("status").filter({ hasText: ONLY_ITEMS })).toBeVisible();
+  await expect(diffOf(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /に戻す$/ })).toHaveCount(0);
+  await expect(copyBtn(page)).toHaveCount(0);
+});
+
+test("K449-UI-010 入力：差分は行どうしの最長共通部分で作る。入れ替わった行（x y z → y z x は 削除 x・同じ y z・追加 x）・空行（a・空・b → a・b は 同じ a・削除 空・同じ b）・同じ行が重なる（a a b → a b は 削除 1・同じ 2・追加 0）", async ({
+  page,
+}) => {
+  const m = await mockVersions(page);
+  const at = (h: number): string => `2026-11-21T0${h}:00:00Z`;
+  m.rows = [row(1, "x\ny\nz", "高本", at(1)), row(2, "y\nz\nx", "高本", at(2))];
+  await openVersions(page, "?from=1&to=2");
+  await ready(page);
+  expect(await lines(page)).toEqual(["del:x", "same:y", "same:z", "add:x"]);
+  m.rows = [row(1, "a\n\nb", "高本", at(1)), row(2, "a\nb", "高本", at(2))];
+  await page.reload();
+  await ready(page);
+  expect(await lines(page)).toEqual(["same:a", "del:", "same:b"]);
+  m.rows = [row(1, "a\na\nb", "高本", at(1)), row(2, "a\nb", "高本", at(2))];
+  await page.reload();
+  await ready(page);
+  const kinds = (await lines(page)).map((l) => l.split(":")[0]).sort();
+  expect(kinds).toEqual(["del", "same", "same"]);
 });
 
 // ---------------------------------------------------------------- 戻す
 
-test("K449-UI-010 入口：「版 2 に戻す」を押すと確かめ「「完了の条件」を版 2 に戻しますか」・説明「版 2 の本文で、新しい版（版 4）を作ります。いまの版 3 は消えず、版の一覧に残ります。確認の結果は古くなり、承認の前にやり直されます。」・足に「やめる」「版 2 に戻す」。開いただけでは戻す口 0 回", async ({
+test("K449-UI-011 入力：「本文を版 2 に戻す」を押すと、口に 1 回（POST /versions/2/restore・体は { current_version: 3 }・Idempotency-Key つき・確かめの小窓は挟まない）。一覧を読み直して（URL から from・to が外れる）新しい版 4（いま）が出て、知らせ「本文を版 2 の中身に戻しました（新しい版 4）」。再読み込み（別の GET）しても版 4 が在る", async ({
   page,
 }) => {
-  const { m } = await toConfirm(page);
-  const c = confirmOf(page);
-  await expect(c.getByRole("heading", { name: "「完了の条件」を版 2 に戻しますか", exact: true })).toBeVisible();
-  await expect(c).toContainText(
-    "版 2 の本文で、新しい版（版 4）を作ります。いまの版 3 は消えず、版の一覧に残ります。確認の結果は古くなり、承認の前にやり直されます。",
-  );
-  await expect(c.getByRole("button", { name: "やめる", exact: true })).toBeVisible();
-  await expect(confirmBtn(page, 2)).toBeVisible();
-  expect(m.restores).toHaveLength(0);
-});
-
-test("K449-UI-011 操作の揺れ：確かめを「やめる」・Esc：戻す口 0 回・確かめだけが閉じて版と差分の小窓は開いたまま・焦点は「版 2 に戻す」に戻る", async ({
-  page,
-}) => {
-  const { d, m } = await toConfirm(page);
-  await confirmOf(page).getByRole("button", { name: "やめる", exact: true }).click();
-  await expect(confirmOf(page)).toHaveCount(0);
-  await expect(d).toBeVisible();
-  await expect(restoreBtn(d, 2)).toBeFocused();
-  await restoreBtn(d, 2).click();
-  await page.keyboard.press("Escape");
-  await expect(confirmOf(page)).toHaveCount(0);
-  await expect(d).toBeVisible();
-  expect(m.restores).toHaveLength(0);
-});
-
-test("K449-UI-012 入力：確かめで「版 2 に戻す」：口に 1 回（POST /versions/2/restore・体は { section_key: done, current_version: 3 }・Idempotency-Key つき）。確かめが閉じ、版の一覧を読み直して（別の GET）「完了の条件 ・ 版 4（いま）」が出て版 3 の「いま」が消え、見出しは「7 つ」・小さな知らせ「「完了の条件」を版 2 の中身に戻しました（新しい版 4）」。詳細も読み直し、小窓を閉じると読む形の完了の条件が版 2 の中身", async ({
-  page,
-}) => {
-  const { d, m } = await toConfirm(page);
-  await confirmBtn(page, 2).click();
-  await expect(confirmOf(page)).toHaveCount(0);
-  expect(m.restores).toHaveLength(1);
-  expect(m.restores[0]!.v).toBe("2");
-  expect(m.restores[0]!.body).toEqual({ section_key: "done", current_version: 3 });
-  expect(m.restores[0]!.headers["idempotency-key"]).toBeTruthy();
-  await expect(page.getByText(toastRestored("完了の条件", 2, 4), { exact: true })).toBeVisible();
-  await expect(verItem(d, "完了の条件", 4)).toContainText("（いま）");
-  await expect(listOf(d).locator(".k-f4-ver-name").filter({ hasText: "完了の条件 ・ 版 3" })).toHaveText("完了の条件 ・ 版 3");
-  await expect(listOf(d).getByRole("heading", { level: 2, name: "本文の版 ・ 7 つ", exact: true })).toBeVisible();
-  expect(m.lists).toHaveLength(2);
-  await expect.poll(() => m.ticketReads).toBe(2);
-  await page.keyboard.press("Escape");
-  await expect(vdialog(page)).toHaveCount(0);
-  await expect(readSection(page, "完了の条件").locator("p.k-pre")).toHaveText(DONE_V2);
-});
-
-test("K449-UI-013 手順 S1 の失敗：失敗：戻す前に別の人が完了の条件を直していて口が 409（E-SEC-004・版 4）：確かめは開いたまま、中の赤い箱に口の文そのまま（名前なし）。版の一覧を読み直す（2 回目）。もう一度「版 2 に戻す」を押すと現在の版 4 を付けて送れて、新しい版 5 ができる", async ({
-  page,
-}) => {
-  const { d, m } = await toConfirm(page);
-  m.before = (n, mm) => {
-    if (n === 1)
-      mm.rows.push({ key: "done", label: "完了の条件", version: 4, text: "- 別の人が書いた", by: "佐藤", at: "2026-11-20T02:00:00Z" });
-  };
-  await confirmBtn(page, 2).click();
-  await expect(confirmOf(page)).toContainText(CONFLICT_TEXT);
-  await expect(confirmOf(page)).toBeVisible();
-  await expect.poll(() => m.lists.length).toBe(2);
-  await confirmBtn(page, 2).click();
-  await expect(confirmOf(page)).toHaveCount(0);
-  expect(m.restores.map((r) => r.body["current_version"])).toEqual([3, 4]);
-  await expect(verItem(d, "完了の条件", 5)).toContainText("（いま）");
-});
-
-test("K449-UI-014 手順 S1 の失敗：失敗：口が 409（E-SEC-020・もう同じ中身）：確かめの中の赤い箱に正本の文「もう同じ中身です」。確かめは開いたまま・版は増えない。口 1 回", async ({
-  page,
-}) => {
-  const { d, m } = await toConfirm(page);
-  m.next = [conflict("E-SEC-020")];
-  await confirmBtn(page, 2).click();
-  await expect(confirmOf(page)).toContainText(msg("E-SEC-020"));
-  await expect(confirmOf(page)).toBeVisible();
-  expect(m.restores).toHaveLength(1);
-  await expect(listOf(d).getByRole("button")).toHaveCount(6);
-});
-
-test("K449-UI-015 手順 S1 の失敗：失敗：口が 503（E-PAGE-003）：確かめの中の赤い箱に正本の文・確かめは開いたまま。もう一度押すと同じ体で送れて、確かめが閉じる", async ({
-  page,
-}) => {
-  const { m } = await toConfirm(page);
-  m.next = [{ status: 503, body: { error: "unavailable", code: "E-PAGE-003", message: msg("E-PAGE-003") } }];
-  await confirmBtn(page, 2).click();
-  await expect(confirmOf(page)).toContainText(msg("E-PAGE-003"));
-  await confirmBtn(page, 2).click();
-  await expect(confirmOf(page)).toHaveCount(0);
-  expect(m.restores.map((r) => r.body)).toEqual([
-    { section_key: "done", current_version: 3 },
-    { section_key: "done", current_version: 3 },
-  ]);
-});
-
-test("K449-UI-016 手順 S1 の失敗：失敗：口が 401・403・404（code E-PAGE-001＝消えた・NOT_FOUND＝入口の無い id）：確かめの中の赤い箱に 401＝E-PAGE-005・403＝E-PAGE-002・404（どちらの code も）＝E-PAGE-001 の正本の文。401 でも入り直しへ移さない（道が変わらない）。どれも「やめる」で閉じられる", async ({
-  page,
-}) => {
-  const { m } = await toConfirm(page);
-  const url = page.url();
-  const cases: [number, Record<string, unknown>, string][] = [
-    [401, { error: "unauthenticated", code: "UNAUTHENTICATED" }, "E-PAGE-005"],
-    [403, { error: "forbidden", code: "FORBIDDEN" }, "E-PAGE-002"],
-    [404, notFound().body as Record<string, unknown>, "E-PAGE-001"],
-    [404, notFound("NOT_FOUND").body as Record<string, unknown>, "E-PAGE-001"],
-  ];
-  for (const [i, [status, body, code]] of cases.entries()) {
-    m.next = [{ status, body }];
-    await confirmBtn(page, 2).click();
-    await expect(confirmOf(page)).toContainText(msg(code));
-    expect(page.url()).toBe(url);
-    await confirmOf(page).getByRole("button", { name: "やめる", exact: true }).click();
-    await expect(confirmOf(page)).toHaveCount(0);
-    if (i < cases.length - 1) {
-      await restoreBtn(vdialog(page), 2).click();
-      await expect(confirmOf(page)).toBeVisible();
-    }
-  }
-  expect(m.restores).toHaveLength(4);
-});
-
-test("K449-UI-017 手順 S1 の失敗：失敗：網が切れた（口に届かない）：確かめの中の赤い箱に正本 E-PAGE-008 の文。もう一度押すと送れて確かめが閉じる（口は合計 2 回）", async ({
-  page,
-}) => {
-  const { m } = await toConfirm(page);
-  m.abort = 1;
-  await confirmBtn(page, 2).click();
-  await expect(confirmOf(page)).toContainText(msg("E-PAGE-008"));
-  await confirmBtn(page, 2).click();
-  await expect(confirmOf(page)).toHaveCount(0);
-  expect(m.restores).toHaveLength(2);
-});
-
-test("K449-UI-018 操作の揺れ：二度押し：答えを止めた間に確かめの「版 2 に戻す」を押し、口に 1 回届いたのを待ってからボタンが押せない（busy）のを見てもう 1 回押す。口は 1 回だけ。答えを返すと確かめが閉じる", async ({
-  page,
-}) => {
-  const { m } = await toConfirm(page);
-  const release = m.hold();
-  await confirmBtn(page, 2).click();
+  const m = await mockVersions(page);
+  await openVersions(page);
+  await ready(page);
+  await restoreBtn(page, "本文", 2).click();
   await expect.poll(() => m.restores.length).toBe(1);
-  await expect(confirmBtn(page, 2)).toBeDisabled();
-  await confirmBtn(page, 2).click({ force: true });
+  expect(m.restores[0]!.v).toBe("2");
+  expect(m.restores[0]!.body).toEqual({ current_version: 3 });
+  expect(m.restores[0]!.headers["idempotency-key"]).toBeTruthy();
+  await expect(page.getByText(toastRestored(2, 4), { exact: true })).toBeVisible();
+  await expect.poll(() => m.lists.length).toBe(2);
+  expect(m.lists[1]!.get("from")).toBeNull();
+  expect(m.lists[1]!.get("to")).toBeNull();
+  await expect(page).not.toHaveURL(/from=/);
+  await expect(verItems(page)).toHaveCount(4);
+  await expect(verItems(page).nth(0)).toHaveText(/^版 4（いま）/);
+  await expect(verItems(page).nth(0).locator("small")).toHaveText("高本 ・ 11/21 11:30 ・ 版 2 に戻した");
+  expect(await lines(page)).toEqual([`same:${L1}`, `del:${L2}`, `del:${L3}`, `del:${L4_NEW}`, `del:${L5}`, `del:${L6}`, `add:${L4_OLD}`]);
+  await expect(page.getByText(HINT(5), { exact: true })).toBeVisible();
+  await page.reload();
+  await ready(page);
+  await expect(verItems(page)).toHaveCount(4);
+});
+
+test("K449-UI-012 失敗：戻す前に別の人が直していて口が 409（E-SEC-004・版 4）：赤い箱に口の文そのまま。一覧を読み直し（注は版 5）、選びは版 2 → 版 3 のまま。もう一度押すと current_version 4 を付けて通り、新しい版 5 ができる", async ({
+  page,
+}) => {
+  const m = await mockVersions(page);
+  m.before = (n, mm) => {
+    if (n === 1) mm.rows.push(row(4, `${V3}\n追記`, "鈴木", "2026-11-21T02:10:00Z"));
+  };
+  await openVersions(page);
+  await ready(page);
+  await restoreBtn(page, "本文", 2).click();
+  await expect(alertWith(page, CONFLICT_TEXT)).toBeVisible();
+  await expect.poll(() => m.lists.length).toBe(2);
+  await expect(verItems(page)).toHaveCount(4);
+  await expect(page.getByText(HINT(5), { exact: true })).toBeVisible();
+  await expect(fromBox(page)).toContainText(OPT_FROM(2));
   expect(m.restores).toHaveLength(1);
-  release();
-  await expect(confirmOf(page)).toHaveCount(0);
+  await restoreBtn(page, "本文", 2).click();
+  await expect.poll(() => m.restores.length).toBe(2);
+  expect(m.restores[1]!.body).toEqual({ current_version: 4 });
+  await expect(page.getByText(toastRestored(2, 5), { exact: true })).toBeVisible();
+  await expect(alertWith(page, CONFLICT_TEXT)).toHaveCount(0);
+});
+
+test("K449-UI-013 失敗：戻す先が今の本文と同じ中身（口が 409・E-SEC-020）：赤い箱に正本の文。版は増えず、押し直せる", async ({
+  page,
+}) => {
+  const m = await mockVersions(page);
+  m.rows = [row(1, V1, "高本", "2026-11-21T00:40:00Z"), row(2, V3, "鈴木", "2026-11-21T01:05:00Z"), row(3, V3, "高本", "2026-11-21T01:42:00Z")];
+  await openVersions(page);
+  await ready(page);
+  expect((await lines(page)).every((l) => l.startsWith("same:"))).toBe(true);
+  await restoreBtn(page, "本文", 2).click();
+  await expect(alertWith(page, msg("E-SEC-020"))).toBeVisible();
+  expect(m.rows).toHaveLength(3);
   expect(m.restores).toHaveLength(1);
+  await live(restoreBtn(page, "本文", 2));
 });
 
-// ---------------------------------------------------------------- 一覧の失敗・ページ
-
-test("K449-UI-019 手順 S2 の失敗：失敗：版の一覧の口が 503（E-PAGE-003）：小窓の中の赤い箱に正本の文と「もう一度読む」。差分も戻すも出ない。「もう一度読む」を押すと口をもう 1 回読み、一覧が出る", async ({
+test("K449-UI-014 利用者の状態：完了したチケット（getTicket に completed）は、戻すが開いた時から押せない形で口は 0 回、注は正本 E-SEC-005 の文。開いた後に完了された（口が 409・E-SEC-005）ときは赤い箱に同じ文・詳細を読み直して戻すが押せない形に替わる", async ({
   page,
 }) => {
-  const m = await mockVersions(page);
-  m.nextList = [{ status: 503, body: { error: "unavailable", code: "E-PAGE-003", message: msg("E-PAGE-003") } }];
-  await openDetail(page);
-  await verBtn(page).click();
-  const d = vdialog(page);
-  await expect(d.getByRole("alert").filter({ hasText: msg("E-PAGE-003") })).toBeVisible();
-  await expect(d.getByRole("button", { name: /に戻す$/ })).toHaveCount(0);
-  await d.getByRole("button", { name: "もう一度読む", exact: true }).click();
-  await expect(listOf(d).getByRole("button")).toHaveCount(6);
-  expect(m.lists).toHaveLength(2);
-});
-
-test("K449-UI-020 手順 S2 の失敗：失敗：版の一覧の口が 404（code E-PAGE-001／NOT_FOUND の 2 通り）：どちらも小窓の中の赤い箱に E-PAGE-001 の正本の文。一覧は出ない", async ({ page }) => {
-  const m = await mockVersions(page);
-  await openDetail(page);
-  for (const code of ["E-PAGE-001", "NOT_FOUND"] as const) {
-    m.nextList = [notFound(code)];
-    await verBtn(page).click();
-    await expect(vdialog(page).getByRole("alert").filter({ hasText: msg("E-PAGE-001") })).toBeVisible();
-    await expect(vdialog(page).getByRole("complementary", { name: "版の一覧", exact: true })).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await expect(vdialog(page)).toHaveCount(0);
-  }
-  expect(m.lists).toHaveLength(2);
-});
-
-test("K449-UI-021 対象の状態：版が多い（目的が 120 版・続きの先頭が前のページと重なる答え）：1 回目は 50 件・見出し「本文の版 ・ 50 つ」と「前の版をもっと見る」。いちばん古い版 71 を選ぶと、比べる元の版 70 が一覧の外なので「比べる元の版 70 は、一覧の外にあります。「前の版をもっと見る」で一覧に出せます。」（role=status）が出て、差分・戻す・コピーは出ない。「前の版をもっと見る」を押すと続きの鍵（cursor=50）で読み、版 71 が重なっても 1 行だけ（見出し「100 つ」）・注意が消えて版 70 → 71 の差分が出る。もう一度で 120 になりボタンが消える", async ({
-  page,
-}) => {
-  const m = await mockVersions(page, { rows: MANY_ROWS(120) });
-  m.overlap = true;
-  await openDetail(page);
-  const d = await openVersions(page);
-  const items = listOf(d).locator(".k-f4-ver-item");
-  await expect(listOf(d).getByRole("heading", { level: 2, name: "本文の版 ・ 50 つ", exact: true })).toBeVisible();
-  await expect(items).toHaveCount(50);
-  await verItem(d, "目的", 71).click();
-  await expect(d.getByRole("status").filter({ hasText: NOTICE_OUT(70) })).toBeVisible();
-  expect(await lines(d)).toEqual([]);
-  await expect(d.getByRole("button", { name: /に戻す$/ })).toHaveCount(0);
-  await expect(d.getByRole("button", { name: "この差分をコピー", exact: true })).toHaveCount(0);
-  await d.getByRole("button", { name: "前の版をもっと見る", exact: true }).click();
-  await expect(listOf(d).getByRole("heading", { level: 2, name: "本文の版 ・ 100 つ", exact: true })).toBeVisible();
-  await expect(items).toHaveCount(100);
-  await expect(d.getByText(NOTICE_OUT(70))).toHaveCount(0);
-  expect(await lines(d)).toEqual(["del:目的の 70 回目", "add:目的の 71 回目"]);
-  await expect(restoreBtn(d, 70)).toBeVisible();
-  await d.getByRole("button", { name: "前の版をもっと見る", exact: true }).click();
-  await expect(listOf(d).getByRole("heading", { level: 2, name: "本文の版 ・ 120 つ", exact: true })).toBeVisible();
-  await expect(d.getByRole("button", { name: "前の版をもっと見る", exact: true })).toHaveCount(0);
-  expect(m.lists[1]!.get("cursor")).toBe("50");
-  const names = await items.locator(".k-f4-ver-name").allTextContents();
-  expect(new Set(names).size).toBe(120);
-});
-
-// ---------------------------------------------------------------- 外から開く・キーボード・幅
-
-test("K449-UI-022 外から開ける形（ファイルを読む）：versions-button.tsx は VersionsDialog（open・onOpenChange を props で受け、小窓の開閉を外から決める＝K-458 の「…」の項目からも開ける）と、VersionsButton（K-431 の `{ ticket, version }` に、任意の open・onOpenChange を足した形）を書き出す。VersionsButton は押して開く道を自分で持つ", () => {
-  const src = readFileSync(BUTTON_SRC, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  expect(src).toMatch(/export function VersionsButton\b/);
-  expect(src).toMatch(/export (interface|type) VersionsButtonProps\b/);
-  expect(src).toMatch(/export function VersionsDialog\b/);
-  expect(src).toMatch(/export (interface|type) VersionsDialogProps\b/);
-  expect(src).toMatch(/\bopen\??\s*:\s*boolean/);
-  expect(src).toMatch(/\bonOpenChange\??\s*:\s*\(\s*open\s*:\s*boolean\s*\)\s*=>\s*void/);
-  expect(src).not.toMatch(/useRouter|router\.push/);
-});
-
-test("K449-UI-023 入口：キーボードだけ：「版と差分」に焦点 → Enter で小窓が開き、焦点は小窓の中。Esc で閉じて焦点が「版と差分」に戻る。口の書き込みは 0 回", async ({
-  page,
-}) => {
-  const m = await mockVersions(page);
-  await openDetail(page);
-  await verBtn(page).focus();
-  await page.keyboard.press("Enter");
-  await expect(vdialog(page)).toBeVisible();
-  expect(await vdialog(page).evaluate((e) => e.contains(document.activeElement))).toBe(true);
-  await page.keyboard.press("Escape");
-  await expect(vdialog(page)).toHaveCount(0);
-  await expect(verBtn(page)).toBeFocused();
+  const m = await mockVersions(page, { completed: true });
+  await openVersions(page);
+  await ready(page);
+  const btn = restoreBtn(page, "本文", 2);
+  await inert(btn);
+  await btn.click({ force: true });
   expect(m.restores).toHaveLength(0);
+  await expect(page.getByText(msg("E-SEC-005"), { exact: true })).toBeVisible();
+  await expect(page.getByText(HINT(4), { exact: true })).toHaveCount(0);
+  const m2 = await mockVersions(page);
+  m2.before = (_n, mm) => {
+    mm.completed = true;
+  };
+  m2.next = [conflict("E-SEC-005")];
+  await openVersions(page);
+  await ready(page);
+  await restoreBtn(page, "本文", 2).click();
+  await expect(alertWith(page, msg("E-SEC-005"))).toBeVisible();
+  await expect.poll(() => m2.ticketReads).toBe(2);
+  await inert(restoreBtn(page, "本文", 2));
 });
 
-test("K449-UI-024 入力：幅 375・768・1440：小窓と戻す確かめを開いても横溢れ 0。小窓は画面の中（左が 0 以上・右が幅以下）で、「版 2 に戻す」「この差分をコピー」「閉じる」が画面の中。確かめの足のボタンが見える。幅 3 つを 1 本で流すので 180 秒", async ({
+test("K449-UI-015 失敗：戻す口が 403（書けない人）・404（E-PAGE-001／NOT_FOUND）・503（E-PAGE-003）・網が切れた：赤い箱に 403＝「この操作をする権限がありません…」・404＝E-PAGE-001・503＝E-PAGE-003・網切れ＝E-PAGE-008 の文。どれも版は増えず、押し直せる（網切れは押し直すと通る）", async ({
   page,
 }) => {
-  test.setTimeout(180_000);
+  const m = await mockVersions(page);
+  await openVersions(page);
+  await ready(page);
+  const cases: [ReturnType<typeof forbidden>, string][] = [
+    [forbidden(), FORBIDDEN_TEXT],
+    [notFound("E-PAGE-001"), msg("E-PAGE-001")],
+    [notFound("NOT_FOUND"), msg("E-PAGE-001")],
+    [failed(), msg("E-PAGE-003")],
+  ];
+  for (const [reply, text] of cases) {
+    m.next = [reply];
+    await restoreBtn(page, "本文", 2).click();
+    await expect(alertWith(page, text)).toBeVisible();
+    await live(restoreBtn(page, "本文", 2));
+    expect(m.rows).toHaveLength(3);
+  }
+  m.abort = 1;
+  await restoreBtn(page, "本文", 2).click();
+  await expect(alertWith(page, msg("E-PAGE-008"))).toBeVisible();
+  expect(m.rows).toHaveLength(3);
+  await restoreBtn(page, "本文", 2).click();
+  await expect(page.getByText(toastRestored(2, 4), { exact: true })).toBeVisible();
+  expect(m.restores).toHaveLength(6);
+});
+
+test("K449-UI-016 利用者の状態：戻す口が 401（ログインが切れた）なら入り直しへ移る（/login）。戻す口は 1 回・版は増えない", async ({ page }) => {
+  const m = await mockVersions(page);
+  await openVersions(page);
+  await ready(page);
+  m.next = [{ status: 401, body: { error: "unauthorized", code: "E-PAGE-005" } }];
+  await restoreBtn(page, "本文", 2).click();
+  await expect(page).toHaveURL(/\/login/);
+  expect(m.restores).toHaveLength(1);
+  expect(m.rows).toHaveLength(3);
+});
+
+test("K449-UI-017 操作の揺れ：戻す口の答えを止めた間に続けて 2 回押しても、口は 1 回。送っている間は押せない形。答えが来ると 1 つの新しい版になる", async ({
+  page,
+}) => {
+  const m = await mockVersions(page);
+  await openVersions(page);
+  await ready(page);
+  const release = m.hold();
+  const btn = restoreBtn(page, "本文", 2);
+  await btn.click();
+  await expect.poll(() => m.restores.length).toBe(1);
+  await inert(btn);
+  await btn.dispatchEvent("click");
+  release();
+  await expect(page.getByText(toastRestored(2, 4), { exact: true })).toBeVisible();
+  expect(m.restores).toHaveLength(1);
+  expect(m.rows).toHaveLength(4);
+});
+
+test("K449-UI-018 守り：書けない人（口の meta.can_restore が false）は、「本文を版 2 に戻す」が開いた時から押せない形（薄く・「このチケットを直せる人だけが戻せます」）で口は 0 回。差分の表示とコピーは使える", async ({
+  page,
+}) => {
+  const m = await mockVersions(page, { canRestore: false });
+  await openVersions(page);
+  await ready(page);
+  const btn = restoreBtn(page, "本文", 2);
+  await inert(btn);
+  await expect(btn).toHaveAttribute("title", "このチケットを直せる人だけが戻せます");
+  await btn.click({ force: true });
+  await btn.press("Enter");
+  expect(m.restores).toHaveLength(0);
+  expect(await lines(page)).toEqual(D23);
+  await live(copyBtn(page));
+});
+
+// ---------------------------------------------------------------- コピー
+
+test("K449-UI-019 入力：「この差分をコピー」で、クリップボードに 1 行目「本文：版 2 → 版 3」と、続けて見えている行を「同じ：」「削除：」「追加：」の頭を付けて 1 行ずつ入れ、知らせ「差分をコピーしました」。項目の変更も同じ形（1 行目は「項目の変更：版 2 → 版 3」）。書く口は 0 回", async ({
+  page,
+}) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const m = await mockVersions(page);
+  await openVersions(page);
+  await ready(page);
+  await copyBtn(page).click();
+  await expect(page.getByText(TOAST_COPIED, { exact: true })).toBeVisible();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text.split("\n")).toEqual([
+    "本文：版 2 → 版 3",
+    `同じ：${L1}`,
+    `削除：${L4_OLD}`,
+    `追加：${L2}`,
+    `追加：${L3}`,
+    `追加：${L4_NEW}`,
+    `追加：${L5}`,
+    `追加：${L6}`,
+  ]);
+  await pickBtn(page, "項目の変更").click();
+  await expect(page.getByText("項目の変更：版 2 → 版 3", { exact: true })).toBeVisible();
+  await copyBtn(page).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("項目の変更：版 2 → 版 3");
+  const items = (await page.evaluate(() => navigator.clipboard.readText())).split("\n");
+  expect(items.slice(1)).toEqual([
+    "削除：期限：11/27（金）",
+    "追加：期限：12/01（火）",
+    "削除：担当者：鈴木 一郎",
+    "追加：担当者：高本 聖斗",
+    "追加：支払期日：12/15（火）",
+  ]);
+  expect(m.restores).toHaveLength(0);
+  expect(m.otherWrites).toEqual([]);
+});
+
+test("K449-UI-020 失敗：クリップボードが断る（writeText が拒まれる）と、知らせ「差分をコピーできませんでした」が出て「差分をコピーしました」は出ない。頁は開いたまま・差分もそのまま", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: () => Promise.reject(new Error("denied")) },
+      configurable: true,
+    });
+  });
+  await mockVersions(page);
+  await openVersions(page);
+  await ready(page);
+  await copyBtn(page).click();
+  await expect(page.getByText(TOAST_COPY_FAILED, { exact: true })).toBeVisible();
+  await expect(page.getByText(TOAST_COPIED, { exact: true })).toHaveCount(0);
+  expect(await lines(page)).toEqual(D23);
+});
+
+// ---------------------------------------------------------------- 読む口の失敗
+
+test("K449-UI-021 失敗：版の一覧の口が 503（E-PAGE-003）：赤い箱に正本の文と「もう一度読む」。差分も戻すも出ない。「もう一度読む」で口をもう 1 回読み、一覧と差分が出る", async ({
+  page,
+}) => {
+  const m = await mockVersions(page);
+  m.nextList = [failed()];
+  await openVersions(page);
+  await expect(alertWith(page, msg("E-PAGE-003"))).toBeVisible();
+  await expect(diffOf(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /に戻す$/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
+  await ready(page);
+  expect(m.lists).toHaveLength(2);
+  expect(await lines(page)).toEqual(D23);
+});
+
+test("K449-UI-022 失敗：無い（404）：版の一覧の口が 404（E-PAGE-001）・比べる版の指定が無い版（?from=99）・チケットの読み（getTicket）が 404 のどれも、赤い箱に E-PAGE-001 の正本の文だけ（「もう一度読む」は出ない）。差分は出ない", async ({
+  page,
+}) => {
+  const m = await mockVersions(page);
+  m.nextList = [notFound("E-PAGE-001")];
+  await openVersions(page);
+  await expect(alertWith(page, msg("E-PAGE-001"))).toBeVisible();
+  await expect(page.getByRole("button", { name: "もう一度読む", exact: true })).toHaveCount(0);
+  await expect(diffOf(page)).toHaveCount(0);
+  await openVersions(page, "?from=99");
+  await expect(alertWith(page, msg("E-PAGE-001"))).toBeVisible();
+  await expect(diffOf(page)).toHaveCount(0);
+  m.api.on.ticket = () => ({ status: 404, body: { error: "not_found", code: "E-PAGE-001" } });
+  await openVersions(page);
+  await expect(alertWith(page, msg("E-PAGE-001"))).toBeVisible();
+  await expect(diffOf(page)).toHaveCount(0);
+});
+
+test("K449-UI-023 失敗：項目の変更の口が 503：項目の変更の場所に赤い箱（E-PAGE-003）と「もう一度読む」。「もう一度読む」で差分が出る。本文の側は使える", async ({
+  page,
+}) => {
+  const m = await mockVersions(page);
+  await openVersions(page);
+  await ready(page);
+  m.nextItems = [failed()];
+  await pickBtn(page, "項目の変更").click();
+  await expect(alertWith(page, msg("E-PAGE-003"))).toBeVisible();
+  await expect(diffOf(page)).toHaveCount(0);
+  await pickBtn(page, "本文").click();
+  await ready(page);
+  expect(await lines(page)).toEqual(D23);
+  await pickBtn(page, "項目の変更").click();
+  await expect(diffOf(page)).toBeVisible();
+  expect(m.itemLists).toHaveLength(2);
+});
+
+// ---------------------------------------------------------------- 画面
+
+test("K449-UI-024 画面：幅 375・768・1440 のはみ出しが 0（本文・項目の変更とも）。幅 375 は版の一覧を出さず（比べる元・先の選びだけ）、768・1440 は版の一覧が出る。戻す・コピー・比べる物が画面の中", async ({
+  page,
+}) => {
   await mockVersions(page);
   for (const w of WIDTHS) {
-    await openDetail(page, w);
-    const d = await openVersions(page);
-    const r = (await d.boundingBox())!;
-    expect(r.x, `幅 ${w} の小窓の左`).toBeGreaterThanOrEqual(0);
-    expect(r.x + r.width, `幅 ${w} の小窓の右`).toBeLessThanOrEqual(w);
-    expect(await overflowX(page), `幅 ${w} の横溢れ`).toBe(0);
-    for (const b of [restoreBtn(d, 2), d.getByRole("button", { name: "この差分をコピー", exact: true }), d.getByRole("button", { name: "閉じる", exact: true })]) {
-      const x = (await b.boundingBox())!;
-      expect(x.x + x.width, `幅 ${w} のボタンの右`).toBeLessThanOrEqual(w);
+    for (const of of ["", "?of=items"]) {
+      await openVersions(page, of, w);
+      await expect(fromBox(page)).toBeVisible();
+      expect(await overflowX(page), `幅 ${w}${of}`).toBe(0);
+      if (w === 375) await expect(sideOf(page).locator("ol")).toBeHidden();
+      else await expect(sideOf(page).locator("ol")).toBeVisible();
+      for (const b of [pickBtn(page, "本文"), pickBtn(page, "項目の変更"), copyBtn(page)]) {
+        const box = await b.boundingBox();
+        expect(box, `幅 ${w}${of}：画面の外`).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(w);
+      }
     }
-    await restoreBtn(d, 2).click();
-    await expect(confirmOf(page)).toBeVisible();
-    const c = (await confirmBtn(page, 2).boundingBox())!;
-    expect(c.x + c.width, `幅 ${w} の確かめの足の右`).toBeLessThanOrEqual(w);
-    expect(await overflowX(page), `確かめ 幅 ${w}`).toBe(0);
-    await confirmOf(page).getByRole("button", { name: "やめる", exact: true }).click();
-    await page.keyboard.press("Escape");
-    await expect(vdialog(page)).toHaveCount(0);
   }
 });
 
-test("K449-UI-027 入口：本文の区画の「比べる」（K-447・先に直された帯）が投げる合図（window の kaname:f4:open-versions・detail に ticketId と sectionKey「todo」）を受けると、小窓が開き、その区画の最新の版（実施事項 版 2）が選ばれ、版 1 → 版 2 の差分が出る。合図を受けても口は版の一覧の 1 回だけ。ticketId が違う合図は無視する", async ({
+test("K449-UI-025 画面：キーボードだけで、比べる物（本文・項目の変更）→ 比べる元 → 比べる先 → 戻す → コピーの順に回る。項目の変更で Enter を押すと切り替わり、焦点はそのボタンに残る", async ({
   page,
 }) => {
   const m = await mockVersions(page);
-  await openDetail(page);
-  await page.evaluate(() =>
-    window.dispatchEvent(
-      new CustomEvent("kaname:f4:open-versions", { detail: { ticketId: "00000000-0000-4000-8000-000000000000", sectionKey: "todo" } }),
-    ),
-  );
-  await expect(vdialog(page)).toHaveCount(0);
-  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("kaname:f4:open-versions", { detail: { ticketId: id, sectionKey: "todo" } })), TICKET);
-  const d = vdialog(page);
-  await expect(d).toBeVisible();
-  await expect(verItem(d, "実施事項", 2)).toHaveAttribute("aria-current", "true");
-  expect(await lines(d)).toEqual(["add:- 先方に送る"]);
-  expect(m.lists).toHaveLength(1);
-});
-
-// ---------------------------------------------------------------- 見た目（モックとの突き合わせ）
-
-test("K449-UI-028 見た目：モック f4-versions-more（版の一覧が長い・比べる元が一覧の外）と本番の同じ状態を幅 375・768・1440 で比べる：小窓の箱・版の一覧（題・行の大きさ）・「前の版をもっと見る」・一覧の外の注意の値が同じ（px は ±2）。差分と要約の中身は比べない", async ({
-  browser,
-}) => {
-  test.setTimeout(180_000);
-  for (const w of MATCH_WIDTHS) {
-    const { bad } = await matchMock(browser, "f4-versions-more", w, (app) => driveMore(app, w), {
-      pairs: M_PAIRS,
-      base: "/dev/mock/f4",
-    });
-    expect(bad, bad.join("\n")).toEqual([]);
+  await openVersions(page);
+  await ready(page);
+  await pickBtn(page, "本文").focus();
+  for (const next of [pickBtn(page, "項目の変更"), fromBox(page), toBox(page), restoreBtn(page, "本文", 2), copyBtn(page)]) {
+    await page.keyboard.press("Tab");
+    await expect(next).toBeFocused();
   }
+  const items = pickBtn(page, "項目の変更");
+  await items.focus();
+  await page.keyboard.press("Enter");
+  await expect(items).toHaveAttribute("aria-pressed", "true");
+  await expect(items).toBeFocused();
+  await expect.poll(() => m.itemLists.length).toBe(1);
+  expect(m.restores).toHaveLength(0);
 });
 
-for (const [rowId, id, restore] of [
-  ["K449-UI-025", "f4-versions", false],
-  ["K449-UI-026", "f4-versions-restore", true],
+// ---------------------------------------------------------------- 下絵との突き合わせ
+
+const pair = (name: string, sel: string, props: string[]): FidelityPair => ({ name, role: name, canvas: sel, app: sel, props });
+const TXT = ["font-size", "font-weight", "color", "line-height"];
+const CTL = ["width", "height", "x", "font-size", "color", "background-color", "border-top-color"];
+const V_PAIRS: FidelityPair[] = [
+  pair("back", ".k-f4d-back", [...TXT, "x", "texts"]),
+  pair("h1", ".k-f4d-vhead h1", [...TXT, "x", "texts"]),
+  pair("vticket", ".k-f4d-vticket", [...TXT, "x"]),
+  pair("pick", ".k-f4d-pick button", [...CTL, "texts"]),
+  pair("vlist-item", ".k-f4d-vlist li", ["width", "height", "x", "border-top-color", "background-color"]),
+  pair("vlist-small", ".k-f4d-vlist small", ["font-size", "color"]),
+  pair("select", ".k-f4d-items .k-select-trigger", ["width", "height", "x", "font-size", "border-top-color"]),
+  pair("diff", ".k-f4d-diff", ["x", "width", "border-top-color", "border-top-left-radius"]),
+  pair("add", '.k-f4d-diff li[data-kind="add"]', ["x", "width", "height", "font-size", "color", "background-color"]),
+  pair("del", '.k-f4d-diff li[data-kind="del"]', ["x", "width", "height", "font-size", "color", "background-color"]),
+  pair("acts", ".k-f4d-ver-acts .k-btn", [...CTL, "texts"]),
+  pair("hint", ".k-f4d-hint", [...TXT, "texts"]),
+];
+for (const [rid, id, query] of [
+  ["K449-UI-026", "f4v2-versions", ""],
+  ["K449-UI-027", "f4v2-versions-items", "?of=items"],
 ] as const) {
-  test(`${rowId} 見た目：モック ${id} と本番の同じ状態を幅 375・768・1440 で比べる：版と差分の小窓の箱・版の一覧（題・行・名前・日時・要約）・比べる範囲と見せ方・戻す／コピー・要約の札・差分の行・確認が古くなる注意${restore ? "・戻す確かめの箱・題・説明・足のボタン" : ""}の値が同じ（px は ±2）`, async ({
+  test(`${rid} 画面：下絵との突き合わせ（${id}）：幅 375・768・1440 で頭・比べる物・版の一覧・選び・差分（追加・削除の色と幅）・戻す／コピー・注が下絵と同じ（字と位置は番号・題名・説明の違う所を除く）`, async ({
     browser,
   }) => {
-    test.setTimeout(180_000);
     for (const w of MATCH_WIDTHS) {
-      const { bad } = await matchMock(browser, id, w, (app) => driveVersions(app, w, restore), {
-        pairs: restore ? [...V_PAIRS, ...C_PAIRS] : V_PAIRS,
-        base: "/dev/mock/f4",
-      });
+      const { rows, bad } = await matchMock(
+        browser,
+        id,
+        w,
+        async (page) => {
+          await mockVersions(page);
+          await openVersions(page, query, w);
+          await expect(diffOf(page)).toBeVisible();
+        },
+        { base: "/dev/mock/f4v2", pairs: V_PAIRS, blur: true },
+      );
+      expect(rows.length, `${id} 幅 ${w}：比べた値が 0 件`).toBeGreaterThan(0);
       expect(bad, bad.join("\n")).toEqual([]);
     }
   });
 }
+
+// ---------------------------------------------------------------- 口の数・守り
+
+test("K449-UI-028 守り：開くだけでは getTicket 1 本・版の一覧 1 本・項目の変更 0 本。項目の変更を開いてはじめて項目の変更の口が 1 本。戻す以外の書く口（POST・PATCH・PUT・DELETE）は 0 本で、本人の Bridge（38617）に飛ばない", async ({
+  page,
+}) => {
+  const bridge: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("127.0.0.1:38617")) bridge.push(r.url());
+  });
+  const m = await mockVersions(page);
+  await openVersions(page);
+  await ready(page);
+  expect([m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 0]);
+  await pickBtn(page, "項目の変更").click();
+  await expect(diffOf(page)).toBeVisible();
+  expect([m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 1]);
+  expect(m.restores).toHaveLength(0);
+  expect(m.otherWrites).toEqual([]);
+  expect(bridge).toEqual([]);
+});
+
+test("K449-UI-029 入口：URL に比べ方を持つ。?of=items&from=1&to=3 を直に開く（再読み込み・別の端末）と「項目の変更」が選ばれ、口に from=1・to=3 が付き、差分は版 1 → 版 3。再読み込みしても同じ", async ({
+  page,
+}) => {
+  const m = await mockVersions(page);
+  await openVersions(page, "?of=items&from=1&to=3");
+  await expect(page.getByText("項目の変更：版 1 → 版 3", { exact: true })).toBeVisible();
+  await expect(pickBtn(page, "項目の変更")).toHaveAttribute("aria-pressed", "true");
+  expect(m.itemLists[0]!.get("from")).toBe("1");
+  expect(m.itemLists[0]!.get("to")).toBe("3");
+  expect((await lines(page)).slice(0, 2)).toEqual(["add:予定時間：2 時間", "del:期限：11/27（金）"]);
+  await page.reload();
+  await expect(page.getByText("項目の変更：版 1 → 版 3", { exact: true })).toBeVisible();
+  expect(m.lists).toHaveLength(0);
+});

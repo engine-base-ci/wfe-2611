@@ -7,7 +7,6 @@ import { expect, test } from "@playwright/test";
 import {
   MSG,
   bandOf,
-  confirmBox,
   dialog,
   mockApi,
   openTicketSettled,
@@ -22,7 +21,7 @@ const STOPPED: Band = {
   can_complete: true,
 };
 
-test("K264-UI-001 承認の後の実行が止まった：赤い箱（題「実行が止まりました」・理由）の中に「完了にする」が 1 つ出て、完了の確かめの文は出ない。押すと完了の小窓が開き、確かめて完了にすると完了の口が 1 回呼ばれる", async ({
+test("K264-UI-001 承認の後の実行が止まった：赤い箱（題「実行が止まりました」・理由）の中に「完了にする」が 1 つ出て、完了の確かめの文は出ない。押すと完了の小窓が開き、「このまま完了にする」と完了の口が 1 回呼ばれる", async ({
   page,
 }) => {
   const m = await mockApi(page, STOPPED);
@@ -37,10 +36,7 @@ test("K264-UI-001 承認の後の実行が止まった：赤い箱（題「実�
   await expect(page.getByRole("button", { name: "完了にする", exact: true }), "完了にするは画面に 1 つ").toHaveCount(1);
   await done.click();
   await expect(dialog(page)).toBeVisible();
-  await page.getByRole("checkbox", { name: "請求書を作る" }).check();
-  await page.getByRole("checkbox", { name: "先方に送る" }).check();
-  await confirmBox(page).check();
-  await page.getByRole("button", { name: "確かめて完了にする" }).click();
+  await dialog(page).getByRole("button", { name: "このまま完了にする", exact: true }).click();
   await expect.poll(() => m.completes.length, "完了の口は 1 回").toBe(1);
-  expect(m.completes[0]!["todo_checked"]).toEqual([0, 1]);
+  expect(m.completes[0]).toEqual({ conditions_confirmed: true });
 });
