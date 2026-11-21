@@ -289,9 +289,9 @@ export function ItemsTable({ specs, all = false, errors = {} }: { specs: readonl
       <Pair name="状態">
         <Select label="状態" name="stage" value="todo" options={[{ value: "todo", label: "未着手" }, { value: "doing", label: "作業中" }]} />
       </Pair>
-      <Pair name="担当者">
+      <Pair name="担当者" required>
         <div className="k-f4d-inline">
-          <Select label="担当者" name="assignee" value="m1" options={PEOPLE} />
+          <Select label="担当者" name="assignee" required value="m1" options={PEOPLE} />
           <Button variant="outlined" size="sm">
             私が担当
           </Button>
@@ -306,8 +306,8 @@ export function ItemsTable({ specs, all = false, errors = {} }: { specs: readonl
       <Pair name="開始日">
         <TextField label="開始日" name="start_on" type="date" value="2026-11-21" readOnly />
       </Pair>
-      <Pair name="期限">
-        <TextField label="期限" name="due_on" type="date" value="2026-12-01" readOnly />
+      <Pair name="期限" required>
+        <TextField label="期限" name="due_on" type="date" required value="2026-12-01" readOnly />
       </Pair>
       <Pair name="予定時間">
         <TextField label="予定時間" name="est" value="2" description="このチケットにかかる見込みの時間です。例：1、0.25、36" readOnly />
