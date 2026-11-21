@@ -24,9 +24,11 @@ const BODY = {
   notify_member_ids: [],
 };
 
-const dueBtn = (p: Page) => p.getByRole("button", { name: "期限", exact: true });
+/** 期限の欄は日付の入力（textbox「期限」・キーボードで打てる）と、欄の右の早見のボタン「期限の早見」（押すと小窓）。どちらで入れても同じ値（D-150.53） */
+const dueBox = (p: Page) => p.getByRole("textbox", { name: "期限", exact: true });
+const dueBtn = (p: Page) => p.getByRole("button", { name: "期限の早見", exact: true });
 /** 項目の表の「期限」の行（左の名前に必須の印・右が欄） */
-const duePair = (p: Page) => p.locator(".k-f4d-pair").filter({ has: dueBtn(p) });
+const duePair = (p: Page) => p.locator(".k-f4d-pair").filter({ has: dueBox(p) });
 const dlgC = (p: Page) => p.getByRole("dialog", { name: "期限を決める", exact: true });
 const day = (d: Locator, name: string) => d.getByRole("button", { name, exact: true });
 const quick = (d: Locator, label: string) => d.getByRole("button", { name: new RegExp(`^${label}`) });
@@ -50,12 +52,13 @@ async function createWith(page: Page, over: Record<string, unknown> = {}, o: { n
   return m;
 }
 // ================================================================ 作る面
-test("K444-UI-001 入口：作る面の期限の欄は「日付を選ぶ」のボタン（必須の印つき）。押すと小窓「期限を決める」（すぐ決める 4 つ・カレンダー・時刻の行は押せない・「決める」は押せない）が開く。口は呼ばない", async ({
+test("K444-UI-001 入口：作る面の期限の欄は日付の入力（必須の印つき）と右の「期限の早見」ボタン。ボタンを押すと小窓「期限を決める」（すぐ決める 4 つ・カレンダー・時刻の行は押せない・「決める」は押せない）が開く。口は呼ばない", async ({
   page,
 }) => {
   const m = await createWith(page, { due_on: undefined });
   const writes = countWrites(page);
-  await expect(dueBtn(page)).toContainText("日付を選ぶ");
+  await expect(dueBox(page)).toHaveValue("");
+  await expect(dueBtn(page)).toBeVisible();
   await expect(duePair(page).locator(".k-f4d-req-mark")).toHaveCount(1);
   await expect(duePair(page).locator(".k-req")).toHaveCount(0);
   await dueBtn(page).click();
@@ -146,7 +149,7 @@ test("K444-UI-006 入力：12/01 を選んで「12/01 にする」を押すと�
   await day(d, "12月1日（火）").click();
   await ok0(d, "12/01 にする").click();
   await expect(dlgC(page)).toHaveCount(0);
-  await expect(dueBtn(page)).toContainText("12/01（火）");
+  await expect(dueBox(page)).toHaveValue("2026-12-01");
   // 決めた期限は下書きに残る（書きかけで戻っても続きから）
   await expect
     .poll(() => m.draftSaves.some((b) => (b["body"] as Record<string, unknown>)["due_on"] === "2026-12-01"))
@@ -161,7 +164,7 @@ test("K444-UI-007 入力：値がある欄を開くと、その月が出て選�
   page,
 }) => {
   const m = await createWith(page, { due_on: "2026-12-01" });
-  await expect(dueBtn(page)).toContainText("12/01（火）");
+  await expect(dueBox(page)).toHaveValue("2026-12-01");
   await dueBtn(page).click();
   const d = dlgC(page);
   await expect(d.getByText("2026年 12月", { exact: true })).toBeVisible();
@@ -171,7 +174,7 @@ test("K444-UI-007 入力：値がある欄を開くと、その月が出て選�
   await expect(ok0(d, "12/03 にする")).toBeEnabled();
   await cancel(d).click();
   await expect(dlgC(page)).toHaveCount(0);
-  await expect(dueBtn(page)).toContainText("12/01（火）");
+  await expect(dueBox(page)).toHaveValue("2026-12-01");
   await makeBtn(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
   expect(m.creates[0]!["due_on"]).toBe("2026-12-01");
@@ -207,8 +210,8 @@ test("K444-UI-009 失敗：作る口が期限を断ると（409・E-VAL-012・�
   await makeBtn(page).click();
   const row = duePair(page);
   await expect(row.getByText(msgOf("E-VAL-012"), { exact: true })).toBeVisible();
-  await expect(dueBtn(page)).toHaveAttribute("aria-invalid", "true");
-  await expect(dueBtn(page)).toContainText("12/01（火）");
+  await expect(dueBox(page)).toHaveAttribute("aria-invalid", "true");
+  await expect(dueBox(page)).toHaveValue("2026-12-01");
   await expect(page.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("請求書を送る");
   expect(m.creates).toEqual([]);
 });
@@ -217,7 +220,7 @@ test("K444-UI-010 入口：下書きから戻した過去の期限（11/20）は
   page,
 }) => {
   const m = await createWith(page, { due_on: "2026-11-20" });
-  await expect(dueBtn(page)).toContainText("11/20（金）");
+  await expect(dueBox(page)).toHaveValue("2026-11-20");
   await makeBtn(page).click();
   const row = duePair(page);
   await expect(row.getByText(msgOf("E-VAL-012"), { exact: true })).toBeVisible();
@@ -303,3 +306,30 @@ for (const [id, drive] of Object.entries(STATES)) {
     });
   }
 }
+
+test("K444-UI-014 入力：期限の欄に 2026-12-01 と直に打つと口へ届く値になり、小窓は開かない。小窓で 12/01 を選んでも欄は同じ値（どちらで入れても同じ）", async ({ page }) => {
+  const m = await createWith(page, { due_on: undefined });
+  await dueBox(page).fill("2026-12-01");
+  await expect(dueBox(page)).toHaveValue("2026-12-01");
+  await expect(dlgC(page)).toHaveCount(0);
+  await expect.poll(() => JSON.stringify(m.draftSaves.at(-1) ?? {})).toContain("2026-12-01");
+  await dueBox(page).fill("");
+  await dueBtn(page).click();
+  await day(dlgC(page), "11月24日（火）").click();
+  await ok0(dlgC(page), "11/24 にする").click();
+  await expect(dueBox(page)).toHaveValue("2026-11-24");
+  await makeBtn(page).click();
+  await expect.poll(() => m.creates.length).toBe(1);
+  expect(m.creates[0]!["due_on"]).toBe("2026-11-24");
+});
+
+test("K444-UI-015 守り：欄に今日より前（2026-11-20）を打つと欄の下に正本の理由が出て（暦に無い日は入力が空になり「作る」が止まる）、直すと消える。口へは行かない", async ({ page }) => {
+  const m = await createWith(page, { due_on: undefined });
+  await dueBox(page).fill("2026-11-20");
+  await dueBox(page).blur();
+  await expect(duePair(page).getByText(msgOf("E-VAL-012"), { exact: true })).toBeVisible();
+  await makeBtn(page).click();
+  expect(m.creates).toEqual([]);
+  await dueBox(page).fill("2026-11-25");
+  await expect(duePair(page).getByText(msgOf("E-VAL-012"), { exact: true })).toHaveCount(0);
+});
