@@ -18,8 +18,8 @@ import {
 beforeAll(setupDup, 60_000);
 afterAll(closeDup);
 const ticketRow = async (id: unknown) =>
-  (await q<{ priority: string; priority_reason: string | null; estimate_minutes: number | null; assignee_member_id: string; parent_ticket_id: string | null; due_on: string }>(
-    "select priority, priority_reason, estimate_minutes, assignee_member_id, parent_ticket_id, due_on::text as due_on from tickets where id = $1", [id]))[0]!;
+  (await q<{ priority: string; priority_reason: string | null; estimate_minutes: number | null; assignee_member_id: string; parent_ticket_id: string | null; due_on: string; start_on: string | null }>(
+    "select priority, priority_reason, estimate_minutes, assignee_member_id, parent_ticket_id, due_on::text as due_on, start_on::text as start_on from tickets where id = $1", [id]))[0]!;
 
 describe("K-438 複製する（口・本物の DB）：写す物・元へのつながり", () => {
   it("K438-API-001 全部写す（copy が 6 つ）× 作る：201・新しい番号・題名と期限は入力どおり・担当者・優先度・見込み・本文・項目の値・確認項目・つながり・子が写り、元へのつながりが 1 本", async () => {
@@ -114,10 +114,11 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
     expect(await snapshot()).toEqual(before);
     expect((await create(writer, newBody({ duplicate_of: src["id"], copy: ["body"] }))).status).toBe(201);
   });
-  it("K438-API-008 項目を写す：優先度と理由・予定時間・会社の項目の値が元のとおり。期限と開始日は入力のまま。その種別に出ない項目と選択肢から外れた値は黙って写さない。入力の項目は元に値の無い項目だけ使う", async () => {
-    const src = await makeSource();
+  it("K438-API-008 項目を写す：優先度と理由・予定時間・会社の項目の値が元のとおり。期限は入力のまま・開始日は空（元に開始日があっても写さない）。その種別に出ない項目と選択肢から外れた値は黙って写さない。入力の項目は元に値の無い項目だけ使う", async () => {
+    const src = await makeSource({ start_on: jst(25) });
+    expect((await ticketRow(src["id"])).start_on, "元には開始日がある").toBe(jst(25));
     const t = await createOk(writer, newBody({ duplicate_of: src["id"], copy: ["fields"], due_on: jst(6), fields: { [FLD.memo]: "入力のメモ", [FLD.free]: 5 } }));
-    expect(await ticketRow(t["id"])).toMatchObject({ priority: "high", priority_reason: "月末までに必要", estimate_minutes: 90, due_on: jst(6) });
+    expect(await ticketRow(t["id"])).toMatchObject({ priority: "high", priority_reason: "月末までに必要", estimate_minutes: 90, due_on: jst(6), start_on: null });
     expect(await valuesOf(t["id"])).toEqual({ [FLD.memo]: "元のメモ", [FLD.amount]: 12000.5, [FLD.dept]: OPT.o1, [FLD.free]: 5 });
     const u = await createOk(writer, newBody({ duplicate_of: src["id"], copy: ["fields"], kind_id: issue.id }));
     expect(await valuesOf(u["id"])).toMatchObject({ [FLD.issueOnly]: "課題だけの値" }); // 課題には出る項目なので写る

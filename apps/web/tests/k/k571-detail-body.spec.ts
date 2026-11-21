@@ -124,7 +124,7 @@ test("K571-UI-007 差し込み口が残り、入口が足される（複製・�
   for (const [n, f] of [["DuplicateEntry", "duplicate/detail-entry.tsx"], ["VersionsEntry", "versions/versions-entry.tsx"], ["BodySlot", "body-edit/body-slot.tsx"], ["ParentRowSlot", "parent/detail-row-slot.tsx"], ["LinksEntry", "links/detail-entry.tsx"], ["CompleteActSlot", "../F5/approve-complete/complete-act-slot.tsx"], ["DelegateActSlot", "../F5/delegate/delegate-act-slot.tsx"]]) {
     if (!new RegExp(`<${n}Fill\\b`).test(e)) bad.push(`detail-entry-slots.tsx の ${n} が先の ${n}Fill を呼ばない`);
     const fp = join(ROOT, "apps/web/features/F4", f);
-    if (!existsSync(fp) || !new RegExp(`export function ${n}Fill\\b`).test(readFileSync(fp, "utf8"))) bad.push(`先のファイル ${f} が ${n}Fill を書き出さない`);
+    if (!existsSync(fp) || !new RegExp(`export (?:function|const) ${n}Fill\\b`).test(readFileSync(fp, "utf8"))) bad.push(`先のファイル ${f} が ${n}Fill を書き出さない`);
   }
   if (!/<(DuplicateEntry|E\.DuplicateEntry)\b/.test(src("detail-head.tsx") + d)) bad.push("題の行に複製の入口が無い");
   if (!/<(VersionsEntry|E\.VersionsEntry)\b/.test(src("detail-head.tsx") + d)) bad.push("題の行に版と差分の入口が無い");
