@@ -284,4 +284,23 @@ describe("別の会社・権限", () => {
     expect(r).toMatchObject({ ok: false, status: 403, code: "FORBIDDEN", field: "scope_id" });
     expect(await ticketCount()).toBe(before);
   });
+
+  it("K561-DB-017 失敗 S1 DB に書く：チケットを書いた後、版 1 の行を書く所で落ちたら、取引ごと戻ってチケットも本文の行も残らない", async () => {
+    const title = "K561-017-途中で落ちる";
+    // この試験の本文の字だけに反応する引き金（ほかの試験の作りを巻き込まない）。終わったら必ず消す
+    await admin.query("create or replace function public.k561_boom() returns trigger language plpgsql as $$ begin raise exception 'K561-BOOM'; end $$");
+    await admin.query(
+      "create trigger k561_boom_t before insert on ticket_section_versions for each row when (new.body->>'text' = 'K561-BOOM') execute function public.k561_boom()",
+    );
+    try {
+      const before = await ticketCount();
+      await expect(create(boss, { title, body: { doc: doc(para("K561-BOOM")), text: "K561-BOOM" } })).rejects.toThrow(/K561-BOOM/);
+      expect(await ticketCount()).toBe(before);
+      const left = await admin.query("select 1 from tickets where tenant_id = $1 and title = $2", [S.tenantA, title]);
+      expect(left.rowCount).toBe(0);
+    } finally {
+      await admin.query("drop trigger if exists k561_boom_t on ticket_section_versions");
+      await admin.query("drop function if exists public.k561_boom()");
+    }
+  });
 });

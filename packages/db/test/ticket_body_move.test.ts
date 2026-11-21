@@ -140,7 +140,7 @@ describe("区画 → 本文 1 枚の移し（app.ticket_body_move）", () => {
     expect(await bodyRow(t2)).toBeUndefined();
     expect(await live(t2)).toBe(1);
   });
-  it("K575-DB-006 元の区画の行は消さず deleted_at が入り、body・version・position と版の行の数は同じ。途中で落ちたら全部戻る（本文の行も deleted_at も前のまま）", async () => {
+  it("K575-DB-006 元の区画の行は消さず deleted_at が入り、body・version・position と版の行の数は同じ。失敗 S1 DB に書く：途中で落ちたら全部戻る（本文の行も deleted_at も前のまま）", async () => {
     const c = await company();
     const t1 = await ticket(c, "移る 1");
     const s1 = await sec(c, t1, "purpose", { text: "目的 1" });
