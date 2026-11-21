@@ -1,10 +1,10 @@
 // K-446「画面：複製（詳細の複製の小窓・作る面の「過去のチケットから複製」の元を選ぶ小窓）」の画面の試験（実 Chrome・実装より先に積む）。
-//   正のモック：/dev/mock/f4 の f4-dup-pick・f4-dup-dialog・f4-dup-error（下絵・2026-11-20）。
+//   正のモック：/dev/mock/f4 の f4-dup-pick・f4-dup-dialog・f4-dup-error（下絵・2026-11-20。写す物の見本は 2026-11-21 に D-150.6 の新しい並びへ：本文・担当者と承認する人・項目・確認項目・つながり・子チケット）。
 //   口は網の手前で差し替える（作る面は前からの土台 create-mock.ts の mockCreate・詳細は前からの土台 mockApi ＋ tests/k/duplicate-mock.ts）。
-//   口の形は K-438（createTicket の duplicate_of・copy[]・E-DUP-001・002）の md と、K-560 が足す口（一覧の行の scope・getTicket の child_count）に合わせた。
+//   口の形は K-438（createTicket の duplicate_of・copy[]〔body・assignee・fields・specs・links・children〕・E-DUP-001・002）の md と、K-560 が足す口（一覧の行の scope・getTicket の child_count）に合わせた。
 //   形が変わったら duplicate-mock.ts だけを直す。時計は 2026-11-23（月）10:00（日本時間）に止める。
 //   作る面の「過去のチケットから複製」は、元を選んだら詳細と同じ「複製する」小窓（写す物を選ぶ）を開き、「複製して開く」で作った詳細へ移る（作った後の着地は K-60 と同じ）。
-//   複製の小窓は詳細の「複製」ボタンからも・外（K-458 の「…」のメニュー）からも開ける（開く・閉じるを props で受ける）。この試験はボタンと作る面の入口を見る。
+//   複製の小窓は詳細の「複製」ボタン（K-571 の題の行の入れ物 DuplicateEntry）からも・外（K-458 の「…」のメニュー）からも開ける（開く・閉じるを props で受ける）。この試験はボタンと作る面の入口を見る。
 //   画面は役の名前で出し分けず、口の答えで出し分ける（書けない人は押すと口が 403）。
 //   固定の待ちは使わない（要素と答えを待つ・二度押しは答えを止めて見る）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -34,7 +34,11 @@ const NOW = "2026-11-23T10:00:00+09:00";
 const ENTRY = "過去のチケットから複製";
 /** 複製の元が無い・見えない（K-438：404 E-DUP-001・欄なし）と、元の詳細が読めない（入口の 404）のときの 1 つの文 */
 const SRC_GONE = "元のチケットが見つかりません";
-const ALL = ["body", "assignee", "test_specs", "references", "children"];
+/** 口の copy の名前（K-438）。小窓の並び（本文・担当者・承認する人・項目・確認項目・つながり・子チケット）と 1 対 1。添付は無い */
+const ALL = ["body", "assignee", "fields", "specs", "links", "children"];
+/** 小窓の「写すもの」の字（下絵 f4-dup-dialog の COPIES）。子チケットは元の子の数で字が変わる */
+const LABELS = ["本文", "担当者・承認する人", "項目（期限・優先度・会社の項目）", "確認項目", "つながり"] as const;
+const KIDS = (n: number): string => `子チケット（${n} 件）`;
 
 const dupBtn = (p: Page) => p.getByRole("button", { name: "複製", exact: true });
 const dlg = (p: Page) => p.getByRole("dialog", { name: "複製する", exact: true });
@@ -115,7 +119,7 @@ test("K446-UI-001 入口：詳細の「複製」は押せて、押すと小窓�
   expect(a.d.post.posts).toEqual([]);
 });
 
-test("K446-UI-002 入力：小窓の中身は、題名（元のまま・「元の題名のままです。直せます」）・グループ（営業（EG））・期限（元のまま 11/27（金））・写すもの（本文・担当者・承認する人・テスト仕様・参照するもの・子チケット（2 件）が入り、添付は押せない形で外れている）・写さないもの", async ({
+test("K446-UI-002 入力：小窓の中身は、題名（元のまま・「元の題名のままです。直せます」）・グループ（営業（EG））・期限（元のまま 11/27（金））・写すもの（本文・担当者・承認する人・項目・確認項目・つながり・子チケット（2 件）が入り、添付は押せない形で外れている）・写さないもの", async ({
   page,
 }) => {
   await detailWith(page);
@@ -124,9 +128,11 @@ test("K446-UI-002 入力：小窓の中身は、題名（元のまま・「元�
   await expect(dlg(page)).toContainText("元の題名のままです。直せます");
   await expect(dlg(page).getByRole("combobox", { name: "グループ" })).toContainText("営業（EG）");
   await expect(dueBtn(page)).toContainText("11/27（金）");
-  for (const n of ["本文", "担当者・承認する人", "テスト仕様", "参照するもの", "子チケット（2 件）"])
-    await expect(check(page, n)).toBeChecked();
-  await expect(dlg(page)).toContainText("実施事項のチェックは外して写します。日付や金額は、写したあとで直してください");
+  for (const n of [...LABELS, KIDS(2)]) await expect(check(page, n)).toBeChecked();
+  await expect(dlg(page).locator(".k-f4-dup-row").filter({ hasText: "本文" }).first()).toContainText(
+    "本文の中のチェックの箱は外して写します。日付や金額は、写したあとで直してください",
+  );
+  await expect(dlg(page).locator(".k-f4-dup-row").filter({ hasText: "確認項目" })).toContainText("チェックは外して写します");
   const files = check(page, "添付");
   await expect(files).not.toBeChecked();
   await expect(files).toBeDisabled();
@@ -134,7 +140,7 @@ test("K446-UI-002 入力：小窓の中身は、題名（元のまま・「元�
   await expect(dlg(page)).toContainText("やり取りと記録は写さず、元のチケットへのつながりだけ残します");
 });
 
-test("K446-UI-003 入力：既定のまま「複製して開く」を押すと createTicket が 1 回（体はちょうど 元の scope・kind・題名・担当者・期限・duplicate_of と copy の 5 つ・Idempotency-Key あり）。小窓が閉じ、作った詳細へ移る", async ({
+test("K446-UI-003 入力：既定のまま「複製して開く」を押すと createTicket が 1 回（体はちょうど 元の scope・kind・題名・担当者・期限・duplicate_of と copy の 6 つの名前。開始日・優先度・本文は送らない・Idempotency-Key あり）。小窓が閉じ、作った詳細へ移る", async ({
   page,
 }) => {
   const a = await detailWith(page);
@@ -146,25 +152,24 @@ test("K446-UI-003 入力：既定のまま「複製して開く」を押すと c
   expect(a.d.post.posts[0]!.key).toBeTruthy();
 });
 
-test("K446-UI-004 入力：写すもののチェックを外すと copy から外れる（名前の並びは本文・担当者・テスト仕様・参照・子の順で決まっている）。全部外すと空の並び。添付は送らない", async ({
+test("K446-UI-004 入力：写すもののチェックを外すと copy から外れる（名前の並びは本文・担当者・項目・確認項目・つながり・子の順）。全部外すと空の並び。入れ直した確認項目と本文は決まった順で送る。添付は送らない", async ({
   page,
 }) => {
   const a = await detailWith(page);
   let n = 0;
   a.d.post.on.create = () => (++n === 1 ? SERVER_ERROR : a.d.post.ok());
   await openDup(page);
-  for (const name of ["本文", "担当者・承認する人", "テスト仕様", "参照するもの", "子チケット（2 件）"])
-    await check(page, name).uncheck();
+  for (const name of [...LABELS, KIDS(2)]) await check(page, name).uncheck();
   await go(page).click();
   await expect(alertOf(page)).toBeVisible();
   expect(a.d.post.posts[0]!.body["copy"]).toEqual([]);
   expect(a.d.post.posts[0]!.body["assignee_member_id"]).toBe(ME);
-  await check(page, "参照するもの").check();
+  await check(page, "確認項目").check();
   await check(page, "本文").check();
   await go(page).click();
   await settledDetail(page);
   expect(a.d.post.posts).toHaveLength(2);
-  expect(a.d.post.posts[1]!.body["copy"]).toEqual(["body", "references"]);
+  expect(a.d.post.posts[1]!.body["copy"]).toEqual(["body", "specs"]);
   expect(a.d.post.posts[1]!.body["assignee_member_id"]).toBe(ME);
   expect(a.d.post.posts[1]!.body["copy"]).not.toContain("attachments");
 });
@@ -220,13 +225,13 @@ test("K446-UI-027 失敗：小窓を開いたまま日が替わり、口が期�
   a.d.post.on.create = () => (++n === 1 ? errReply(409, "E-VAL-012") : a.d.post.ok());
   await openDup(page);
   await titleBox(page).fill("12 月分の請求書を送る");
-  await check(page, "参照するもの").uncheck();
+  await check(page, "確認項目").uncheck();
   await go(page).click();
   await expect(dlg(page).getByText(msgOf("E-VAL-012"), { exact: true })).toBeVisible();
   await expect(alertOf(page)).toHaveCount(0);
   await expect(dueBtn(page)).toHaveAttribute("aria-invalid", "true");
   await expect(titleBox(page)).toHaveValue("12 月分の請求書を送る");
-  await expect(check(page, "参照するもの")).not.toBeChecked();
+  await expect(check(page, "確認項目")).not.toBeChecked();
   expect(page.url()).toContain(`/tickets/${TICKET}`);
   await dueBtn(page).click();
   await dateDlg(page).getByRole("button", { name: "次の月", exact: true }).click();
@@ -246,11 +251,11 @@ test("K446-UI-007 失敗：元が消えた・見えない（404・E-DUP-001）�
   a.d.post.on.create = () => errReply(404, "E-DUP-001");
   await openDup(page);
   await titleBox(page).fill("12 月分の請求書を送る");
-  await check(page, "参照するもの").uncheck();
+  await check(page, "確認項目").uncheck();
   await go(page).click();
   await expect(alertOf(page)).toHaveText(SRC_GONE);
   await expect(titleBox(page)).toHaveValue("12 月分の請求書を送る");
-  await expect(check(page, "参照するもの")).not.toBeChecked();
+  await expect(check(page, "確認項目")).not.toBeChecked();
   expect(page.url()).toContain(`/tickets/${TICKET}`);
   expect(a.d.post.posts).toHaveLength(1);
 });
@@ -264,30 +269,30 @@ test("K446-UI-008 失敗：写すと親子が 3 段を超える（409・E-DUP-00
   await openDup(page);
   await go(page).click();
   await expect(alertOf(page)).toHaveText(msgOf("E-DUP-002"));
-  await check(page, "子チケット（2 件）").uncheck();
+  await check(page, KIDS(2)).uncheck();
   await go(page).click();
   await settledDetail(page);
   expect(a.d.post.posts).toHaveLength(2);
   expect(a.d.post.posts[0]!.body["copy"]).toEqual(ALL);
-  expect(a.d.post.posts[1]!.body["copy"]).toEqual(["body", "assignee", "test_specs", "references"]);
+  expect(a.d.post.posts[1]!.body["copy"]).toEqual(["body", "assignee", "fields", "specs", "links"]);
 });
 
-test("K446-UI-009 失敗：本文を写さないと必須の区画が空で作れない（409・E-VAL-013・欄なし）と、正本の文が箱に出る。「本文」を入れ直すと作れる", async ({
+test("K446-UI-009 失敗：元に値が無い会社の必須の項目があり、項目を写して作ると口が断る（409・E-FLD-004・欄なし）と、正本の文が小窓の上の赤い箱に出る。小窓に項目の値を入れる欄は無く、直した題名は残り、押し直しても同じ文のまま移らない（作る面から書いて作るしかない）", async ({
   page,
 }) => {
   const a = await detailWith(page);
-  let n = 0;
-  a.d.post.on.create = () => (++n === 1 ? errReply(409, "E-VAL-013") : a.d.post.ok());
+  a.d.post.on.create = () => errReply(409, "E-FLD-004");
   await openDup(page);
-  await check(page, "本文").uncheck();
+  await titleBox(page).fill("12 月分の請求書を送る");
   await go(page).click();
-  await expect(alertOf(page)).toHaveText(msgOf("E-VAL-013"));
-  await expect(check(page, "本文")).not.toBeChecked();
-  await check(page, "本文").check();
+  await expect(alertOf(page)).toHaveText(msgOf("E-FLD-004"));
+  await expect(titleBox(page)).toHaveValue("12 月分の請求書を送る");
+  await expect(dlg(page).getByRole("textbox")).toHaveCount(1);
   await go(page).click();
-  await settledDetail(page);
-  expect(a.d.post.posts[0]!.body["copy"]).not.toContain("body");
-  expect(a.d.post.posts[1]!.body["copy"]).toContain("body");
+  await expect(alertOf(page)).toHaveText(msgOf("E-FLD-004"));
+  expect(a.d.post.posts).toHaveLength(2);
+  expect(a.d.post.posts[1]!.body["copy"]).toEqual(ALL);
+  expect(page.url()).toContain(`/tickets/${TICKET}`);
 });
 
 test("K446-UI-010 利用者の状態：選び先（元の担当者など）が選べなくなった（404・E-PAGE-001・欄なし）は正本の E-PAGE-001 の文が箱に出る。書けない人は 403 でページ共通の権限の文の 1 文目。「担当者・承認する人」を外すと担当者を写さずに作れる", async ({
@@ -307,7 +312,7 @@ test("K446-UI-010 利用者の状態：選び先（元の担当者など）が�
   await settledDetail(page);
   expect(a.d.post.posts).toHaveLength(3);
   expect(a.d.post.posts[0]!.body["assignee_member_id"]).toBe(BOSS);
-  expect(a.d.post.posts[2]!.body["copy"]).toEqual(["body", "test_specs", "references", "children"]);
+  expect(a.d.post.posts[2]!.body["copy"]).toEqual(["body", "fields", "specs", "links", "children"]);
   expect(a.d.post.posts[2]!.body["assignee_member_id"]).toBe(ME);
 });
 
@@ -365,7 +370,7 @@ test("K446-UI-013 入口：「やめる」・Esc・頭の × で閉じ、口は�
   expect(a.d.ticketReads).toBe(1);
 });
 
-test("K446-UI-014 入力：子チケットが 0 件の元では「子チケット（0 件）」が入ったままで、既定のまま送ると copy は 5 つ（子の複製は口が 0 件として扱う）", async ({
+test("K446-UI-014 入力：子チケットが 0 件の元では「子チケット（0 件）」が入ったままで、既定のまま送ると copy は 6 つ（子の複製は口が 0 件として扱う）", async ({
   page,
 }) => {
   const a = await detailWith(page, { children: 0 });
@@ -493,7 +498,7 @@ test("K446-UI-024 入力：元に担当者がいない詳細では、「担当�
   await settledDetail(page);
   expect(a.d.post.posts).toHaveLength(1);
   expect(a.d.post.posts[0]!.body).toEqual(
-    full({ assignee_member_id: ME, copy: ["body", "test_specs", "references", "children"] }),
+    full({ assignee_member_id: ME, copy: ["body", "fields", "specs", "links", "children"] }),
   );
 });
 
@@ -536,7 +541,7 @@ test("K446-UI-026 失敗：元の種別が選べなくなった（404・E-PAGE-0
 });
 
 // ================================================================ 幅・突き合わせ・口の数・キーボード
-test("K446-UI-019 入力：幅 1440・768・375 のどれでも、詳細の複製の小窓（5 つのチェック・題名・期限）を開いても横溢れ 0・小窓は画面の中（左右の端と足のボタンが画面の内側）", async ({
+test("K446-UI-019 入力：幅 1440・768・375 のどれでも、詳細の複製の小窓（6 つのチェック・題名・期限）を開いても横溢れ 0・小窓は画面の中（左右の端と足のボタンが画面の内側）", async ({
   page,
 }) => {
   await detailWith(page);

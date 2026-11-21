@@ -1,11 +1,12 @@
-// K-446「複製（詳細の複製の小窓・作る面の「過去のチケットから複製」の元を選ぶ小窓）」の画面の試験の道具（K-446 の試験だけが読む・2026-11-20）。
+// K-446「複製（詳細の複製の小窓・作る面の「過去のチケットから複製」の元を選ぶ小窓）」の画面の試験の道具（K-446 の試験だけが読む・2026-11-20・2026-11-22 に新しい形へ）。
 //   口は網の手前で差し替える。まだ作っていない口の形は、口の葉の md の答えと、K-560 が足す口にそろえた：
 //     POST /api/v1/tickets（createTicket）← { scope_id, kind_id, title, assignee_member_id, due_on, duplicate_of, copy: 写す物の名前の並び }（K-438。頭 idempotency-key）
-//                                          → 201 { data: { id, number, title } }。写す物の名前は body・assignee・test_specs・references・children の 5 つ（添付は無い・D-150.9）
+//                                          → 201 { data: { id, number, title } }。写す物の名前は body・assignee・fields・specs・links・children の 6 つ（添付は無い・D-150.9）
 //     失敗は KanameError の形 { error, code, message, field? }（K-438：元が無い＝404 E-DUP-001（欄なし）・親子が 3 段を超える＝409 E-DUP-002（欄なし）・
-//       本文を写さず必須の区画が空＝409 E-VAL-013（欄なし・PM の決め 2026-11-21 02:00）・選び先（担当者・種別）が選べない＝404 E-PAGE-001（欄なし・控え帳）・過去の期限＝409 E-VAL-012（欄なし・今日で決まる物）・書けない＝403）
+//       会社が必須にした項目が元にも入力にも空＝409 E-FLD-004（欄なし・K-437・K-564 の番号）・選び先（担当者・種別）が選べない＝404 E-PAGE-001（欄なし・控え帳）・
+//       過去の期限＝409 E-VAL-012（欄なし・今日で決まる物）・書けない＝403。必須の区画が空の E-VAL-013 は無くなった（本文は 1 枚で空でも作れる））
 //     GET /api/v1/tickets?q=…&view=all&limit=20 → 行（K-92。行に scope: { id, name } を足す＝K-560 が足す口）
-//     GET /api/v1/tickets/:id（getTicket）       → 前からの答え ＋ child_count（直接の子の数・K-560 が足す口）。元の ticket に scope_id・kind_id・due_on・title がある
+//     GET /api/v1/tickets/:id（getTicket）       → K-560 の答え（body・fields・spec_count・spec_unchecked・no_spec_reason・parent・child_count・link_count・results）。元の ticket に scope_id・kind_id・due_on・title がある
 //   作る面の口（下書き・グループの一覧）は前からの土台 create-mock.ts の mockCreate、詳細は前からの土台 mockApi をそのまま使う。
 //   名前と日付は下絵 /dev/mock/f4 の見本（f4-dup-pick・f4-dup-dialog・f4-dup-error）と同じにする（matchMock で字を比べるため）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -56,6 +57,18 @@ export const errReply = (status: number, code: string, field?: string): Reply =>
 /** 入口の「無い・見えない」（getTicket の 404・code は NOT_FOUND。口の中で消えた・無い物の E-PAGE-001 とは別） */
 export const NOT_FOUND: Reply = { status: 404, body: { error: "not_found", code: "NOT_FOUND" } };
 export const SERVER_ERROR: Reply = { status: 500, body: { error: "server_error", code: "INTERNAL" } };
+/** K-560 が足す getTicket の列のうち、複製が読まない物の既定（本文は空・会社の項目は 0 件・確認項目は 0 件・親なし・結果なし）。前の形の sections は空 */
+export const NEW_FORM = {
+  body: { doc: { type: "doc", content: [] }, text: "", version: 0 },
+  fields: [],
+  spec_count: 0,
+  spec_unchecked: 0,
+  no_spec_reason: null,
+  parent: null,
+  link_count: 0,
+  results: {},
+  sections: [],
+};
 /** 下絵の失敗の状態（f4-dup-error）の文：口が落ちた・つながらないときの、小窓の上の赤い知らせ */
 export const FAILED_TEXT =
   "複製できませんでした。ネットがつながっていないか、Kaname が混み合っています。もう一度「複製して開く」を押してください";
@@ -139,7 +152,7 @@ const detailOf = (r: Src) => ({
     scope_id: r.scope.id,
     kind_id: TASK,
   },
-  sections: [],
+  ...NEW_FORM,
   kind: { id: TASK, name: "タスク" },
   stage: { name: r.stage, key: "done" },
   assignee: r.assignee,
@@ -222,7 +235,7 @@ export async function routeCreate(page: Page): Promise<DupPost> {
     } else if (req.method() === "GET" && path === `/api/v1/tickets/${NEW_ID}`) {
       reply = ok({
         ticket: { id: NEW_ID, number: "EG-133", title: "作った", due_on: null, start_on: null, priority: "mid" },
-        sections: [],
+        ...NEW_FORM,
         kind: { name: "タスク" },
         stage: { name: "未着手" },
         assignee: { display_name: "高本" },
@@ -278,7 +291,8 @@ export async function setupDetail(page: Page, o: DetailOptions = {}): Promise<{ 
         },
         kind: { id: TASK, name: "タスク" },
         assignee: o.assignee === undefined ? { id: BOSS, display_name: "佐藤" } : o.assignee,
-        // K-560 が足す getTicket の列（直接の子の数）
+        // K-560 が足す getTicket の列（本文・会社の項目・確認項目の数・親・つながりの数・結果の場所は複製が読まないので空。直接の子の数だけ足す）
+        ...NEW_FORM,
         child_count: o.children ?? 2,
       }),
     );

@@ -1,7 +1,7 @@
 // K-458「画面：詳細の頭の「…」のメニュー（複製する・版と差分を見るの 2 つだけが動く。ほかは押せない形）」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f4 の f4-more-menu（下絵・2026-11-20・部品は features/F4/detail-more/views.tsx の MoreMenu）。
-//   「複製する」は K-446 の複製の小窓（DuplicateFlow）を、「版と差分を見る」は K-449 の版と差分の小窓（VersionsDialog）を開くだけ。
-//   小窓の中身の細かい確かめ（題名・期限・チェック・戻す・差分）は K-446・K-449 の試験が持つ。この試験は「…」から開いた小窓が
+//   「複製する」は K-446 の複製の小窓（DuplicateFlow）を開き、「版と差分を見る」は K-449 の版と差分の頁（/tickets/:id/versions・小窓ではなく頁）へ移るだけ（2026-11-22 の作り直し）。
+//   小窓・頁の中身の細かい確かめ（題名・期限・チェック・戻す・差分）は K-446・K-449 の試験が持つ。この試験は「…」から開いた複製の小窓と、移った先の頁が
 //   最後まで動く（死にボタンでない）ことと、押せない 7 項目・メニューの開閉・キー操作・焦点・幅・見た目を見る。
 //   口は網の手前で差し替える（道具 more-mock.ts：K-449 の mockVersions と K-446 の routeCreate を重ねる）。
 //   固定の待ちは使わない（要素と答えを待つ）。getByRole の name は exact（頭が決まった名前は正規表現）。
@@ -12,9 +12,9 @@ import { TICKET } from "../features/F5/approve-complete.harness";
 import { NEW_ID, settledDetail } from "./create-mock";
 import { NUMBER, TITLE, firstOf } from "./duplicate-mock";
 import { countWrites, opacityOf } from "./kit";
-import { dupBody, setupMore } from "./more-mock";
+import { dupBody, openDetail, setupMore } from "./more-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
-import { WIDTHS, listOf, msg, openDetail, overflowX, vdialog, verBtn, verItem } from "./versions-mock";
+import { WIDTHS, alertWith, failed, msg, overflowX, verItems, versionsUrl } from "./versions-mock";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -51,6 +51,7 @@ const go = (p: Page) => dlg(p).getByRole("button", { name: "複製して開く",
 const cancel = (p: Page) => dlg(p).getByRole("button", { name: "やめる", exact: true });
 const titleBox = (p: Page) => dlg(p).getByRole("textbox", { name: "題名", exact: true });
 const alertOf = (p: Page) => dlg(p).getByRole("alert");
+const versionsHeading = (p: Page) => p.getByRole("heading", { level: 1, name: "版と差分", exact: true });
 const openMenu = async (p: Page) => {
   await more(p).click();
   await expect(menu(p)).toBeVisible();
@@ -148,7 +149,7 @@ test("K458-UI-004 入口：「複製する」を押すとメニューが閉じ�
   expect(writes.n).toBe(0);
 });
 
-test("K458-UI-005 結果：「…」から開いた複製の小窓で「複製して開く」を押すと、createTicket が 1 回（体はちょうど 7 つ：元の scope・kind・題名・担当者・期限・duplicate_of＝見ているチケットの id・copy 5 つ。Idempotency-Key あり）届き、小窓が閉じて、作った詳細（題名「作った」）へ移る", async ({
+test("K458-UI-005 結果：「…」から開いた複製の小窓で「複製して開く」を押すと、createTicket が 1 回（体はちょうど 7 つ：元の scope・kind・題名・担当者・期限・duplicate_of＝見ているチケットの id・copy 6 つの名前。Idempotency-Key あり）届き、小窓が閉じて、作った詳細（題名「作った」）へ移る", async ({
   page,
 }) => {
   const { post } = await setupMore(page);
@@ -187,7 +188,7 @@ test("K458-UI-006 利用者の状態：S1 失敗：書けない人（複製の�
 
 // ================================================================ 版と差分を見る
 
-test("K458-UI-007 入口：「版と差分を見る」を押すとメニューが閉じ、小窓「版と差分」が開く。版の一覧の口に 1 回（区画の指定なし・limit=200）。一覧の見出しは「本文の版 ・ 6 つ」で、いちばん新しい版（完了の条件 版 3）が選ばれている。getTicket は 1 回のまま・戻す口は 0 回", async ({
+test("K458-UI-007 入口：「版と差分を見る」を押すとメニューが閉じ、版と差分の頁（/tickets/:id/versions）へ移る（小窓は開かない）。頁の見出しは「版と差分」・版の一覧の口に 1 回（頁が読む）・項目の変更の口は 0 回。戻す口は 0 回・書く口 0", async ({
   page,
 }) => {
   const { v } = await setupMore(page);
@@ -195,44 +196,23 @@ test("K458-UI-007 入口：「版と差分を見る」を押すとメニュー�
   const writes = countWrites(page);
   await openMenu(page);
   await item(page, "版と差分を見る").click();
-  const d = vdialog(page);
-  await expect(d).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${versionsUrl()}$`));
+  await expect(versionsHeading(page)).toBeVisible();
   await expect(menu(page)).toHaveCount(0);
-  await expect(listOf(d)).toBeVisible();
-  await expect.poll(() => v.lists.length).toBe(1);
-  expect(v.lists[0]!.get("section_key")).toBeNull();
-  expect(v.lists[0]!.get("limit")).toBe("200");
-  await expect(listOf(d).getByRole("heading", { level: 2, name: "本文の版 ・ 6 つ", exact: true })).toBeVisible();
-  await expect(verItem(d, "完了の条件", 3)).toHaveAttribute("aria-current", "true");
-  expect(v.ticketReads).toBe(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(verItems(page)).toHaveCount(3);
+  expect(v.lists).toHaveLength(1);
+  expect(v.itemLists).toHaveLength(0);
   expect(v.restores).toHaveLength(0);
   expect(writes.n).toBe(0);
 });
 
-test("K458-UI-008 操作の揺れ：同じ小窓を 2 つの入口から開いても、画面にある小窓は常に 1 つ。「…」で開いた版と差分を閉じて本文の帯の「版と差分」から、また「…」から開き直せる。複製も、詳細の「複製」ボタンと「…」の「複製する」のどちらから開いても小窓は 1 つ", async ({
+test("K458-UI-008 操作の揺れ：複製の小窓は、詳細の「複製」ボタンと「…」の「複製する」のどちらから開いても常に 1 つ。「…」から版と差分の頁へ移って、ブラウザの「戻る」で詳細へ戻ると、「…」はまた開け、小窓は開いていない", async ({
   page,
 }) => {
   await setupMore(page);
   await openDetail(page);
   const dialogs = page.getByRole("dialog");
-  await openMenu(page);
-  await item(page, "版と差分を見る").click();
-  await expect(vdialog(page)).toBeVisible();
-  await expect(dialogs).toHaveCount(1);
-  await page.keyboard.press("Escape");
-  await expect(dialogs).toHaveCount(0);
-  await verBtn(page).click();
-  await expect(vdialog(page)).toBeVisible();
-  await expect(dialogs).toHaveCount(1);
-  await page.keyboard.press("Escape");
-  await expect(dialogs).toHaveCount(0);
-  await openMenu(page);
-  await item(page, "版と差分を見る").click();
-  await expect(vdialog(page)).toBeVisible();
-  await expect(dialogs).toHaveCount(1);
-  await page.keyboard.press("Escape");
-  await expect(dialogs).toHaveCount(0);
-
   await dupBtn(page).click();
   await expect(dlg(page)).toBeVisible();
   await expect(dialogs).toHaveCount(1);
@@ -242,20 +222,32 @@ test("K458-UI-008 操作の揺れ：同じ小窓を 2 つの入口から開い�
   await item(page, "複製する").click();
   await expect(dlg(page)).toBeVisible();
   await expect(dialogs).toHaveCount(1);
+  await cancel(page).click();
+  await expect(dialogs).toHaveCount(0);
+
+  await openMenu(page);
+  await item(page, "版と差分を見る").click();
+  await expect(versionsHeading(page)).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET}$`));
+  await expect(more(page)).toBeVisible();
+  await expect(dialogs).toHaveCount(0);
+  await openMenu(page);
+  await expect(menu(page).getByRole("menuitem")).toHaveCount(9);
 });
 
-test("K458-UI-009 失敗：S2 失敗：「…」から開いた版と差分で、版の一覧を読む口が失敗（503・E-PAGE-003）だと、小窓の中の赤い箱に正本の文と「もう一度読む」が出る（開いた小窓が空のまま固まらない）。「もう一度読む」で一覧が出る。口は 2 回", async ({
+test("K458-UI-009 失敗：S2 失敗：「…」から移った版と差分の頁で、版の一覧を読む口が失敗（503・E-PAGE-003）しても、頁へは移り、見出し「版と差分」と正本の文の赤い箱・「もう一度読む」が出る（空のまま固まらない）。「もう一度読む」で版の一覧が出る。口は 2 回", async ({
   page,
 }) => {
   const { v } = await setupMore(page);
-  v.nextList = [{ status: 503, body: { error: "unavailable", code: "E-PAGE-003", message: msg("E-PAGE-003") } }];
+  v.nextList = [failed()];
   await openDetail(page);
   await openMenu(page);
   await item(page, "版と差分を見る").click();
-  const d = vdialog(page);
-  await expect(d.getByRole("alert").filter({ hasText: msg("E-PAGE-003") })).toBeVisible();
-  await d.getByRole("button", { name: "もう一度読む", exact: true }).click();
-  await expect(listOf(d).getByRole("button")).toHaveCount(6);
+  await expect(versionsHeading(page)).toBeVisible();
+  await expect(alertWith(page, msg("E-PAGE-003"))).toBeVisible();
+  await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
+  await expect(verItems(page)).toHaveCount(3);
   expect(v.lists).toHaveLength(2);
 });
 
@@ -303,7 +295,7 @@ test("K458-UI-012 操作の揺れ：メニューを開いて外（題名）を�
   await openDetail(page);
   await openMenu(page);
   const url = page.url();
-  const b = (await page.locator("#ticket-title").boundingBox())!;
+  const b = (await page.getByRole("heading", { level: 1, name: TITLE, exact: true }).boundingBox())!;
   await page.mouse.click(b.x + 4, b.y + b.height / 2);
   await expect(menu(page)).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -312,29 +304,29 @@ test("K458-UI-012 操作の揺れ：メニューを開いて外（題名）を�
   await expect(menu(page).getByRole("menuitem")).toHaveCount(9);
 });
 
-test("K458-UI-013 入口：「…」から開いた小窓を閉じると、焦点が「…」に戻る（版と差分は Esc でも「閉じる」でも・複製は「やめる」でも）。ページの先頭に落ちない", async ({
+test("K458-UI-013 入口：「…」から開いた複製の小窓を閉じると、焦点が「…」に戻る（「やめる」でも Esc でも頭の「閉じる」でも）。ページの先頭に落ちない", async ({
   page,
 }) => {
   await setupMore(page);
   await openDetail(page);
   await openMenu(page);
-  await item(page, "版と差分を見る").click();
-  await expect(vdialog(page)).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(vdialog(page)).toHaveCount(0);
-  await expect(more(page)).toBeFocused();
-
-  await openMenu(page);
-  await item(page, "版と差分を見る").click();
-  await expect(vdialog(page)).toBeVisible();
-  await vdialog(page).getByRole("button", { name: "閉じる", exact: true }).click();
-  await expect(vdialog(page)).toHaveCount(0);
+  await item(page, "複製する").click();
+  await expect(dlg(page)).toBeVisible();
+  await cancel(page).click();
+  await expect(dlg(page)).toHaveCount(0);
   await expect(more(page)).toBeFocused();
 
   await openMenu(page);
   await item(page, "複製する").click();
   await expect(dlg(page)).toBeVisible();
-  await cancel(page).click();
+  await page.keyboard.press("Escape");
+  await expect(dlg(page)).toHaveCount(0);
+  await expect(more(page)).toBeFocused();
+
+  await openMenu(page);
+  await item(page, "複製する").click();
+  await expect(dlg(page)).toBeVisible();
+  await dlg(page).getByRole("button", { name: "閉じる", exact: true }).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect(more(page)).toBeFocused();
 });
