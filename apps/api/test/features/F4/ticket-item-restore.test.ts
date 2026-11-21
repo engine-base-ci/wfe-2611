@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { KanameError } from "@kaname/errors";
 import { setupBody, type Json, type Person, type World } from "./ticket-body.harness.js";
 
-const h = setupBody(["ticket-item-restore", "ticket-versions"]);
+const h = setupBody(["ticket-item-restore", "ticket-versions", "ticket-update"]);
 const f = () => h.f;
 const day = (n: number) => new Date(Date.now() + 9 * 3600_000 + n * 86400_000).toISOString().slice(0, 10);
 type Change = Record<string, unknown>;
@@ -412,5 +412,17 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
     expect(ep).toBeDefined();
     const pairs = ep.outputs_4xx.map((o) => `${o.status} ${o.code}`);
     for (const p of ["404 E-PAGE-001", "409 E-ITM-001", "409 E-ITM-002", "409 E-ITM-003"]) expect(pairs).toContain(p);
+  });
+  it("K576-API-026 優先度の字：K-440 の口（updateTicket）が本物に書く変更の行の字「中」「高」と、戻す値の決め方が合う。本物の口で 中 → 高（理由つき）に変えた履歴を点 1 に戻すと中に戻り、理由は空になる", async () => {
+    const t = await fresh();
+    const patched = await h.call(w.writer, "PATCH", `/tickets/${t.id}`, { body: { priority: "high", priority_reason: "取引先が急いでいる" } });
+    expect(patched.status, await patched.clone().text()).toBe(200);
+    const last = (
+      await f().admin.query<{ changes: Change[] }>("select changes from ticket_messages where ticket_id = $1 and kind = 'change' order by created_at desc, id desc limit 1", [t.id])
+    ).rows[0]!;
+    expect(last.changes[0]).toMatchObject({ field: "priority", from: "中", to: "高", note: "取引先が急いでいる" });
+    const out = await ok(await go(w.writer, t.id, { from: 1, to: 2 }));
+    expect(out.restored.map((x) => x.field)).toEqual(["priority"]);
+    expect(await row(t.id)).toMatchObject({ priority: "mid", priority_reason: null });
   });
 });

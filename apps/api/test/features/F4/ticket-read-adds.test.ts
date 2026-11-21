@@ -4,7 +4,7 @@
 //   ② 詳細 getTicket の答えに parent・child_count・link_count（前のまま）
 //   ③ 詳細の答えに body { doc, text, version }・fields（その種別で出す会社の項目と値）・spec_count・spec_unchecked・no_spec_reason・results（成果物・決定ログ・申し送りが在るときだけ）
 //      sections の並びは K-578 で答えから外した（区画は読まない）。kind の中に sections は足さない（前の版の kind.sections は作らない）
-//   ④ listTicketKinds の各種別に body_template（ひな形）。sections（区画）は K-578 で答えから外した
+//   ④ listTicketKinds の各種別に body_template（ひな形）と fields（その種別で出す会社の項目のマスタ・値なし。作る面が項目のために口を足さない）。sections（区画）は K-578 で答えから外した
 // 試験ごとに別の会社を作り、ほかの試験のチケットを混ぜない。チケットは作る口（K-437 の新しい形・body で）で作り、並びの値・親・段・消した印は管理の接続で直す。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
@@ -648,6 +648,42 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
     expect(task).not.toHaveProperty("sections");
     for (const key of ["body_template", "color", "id", "is_builtin", "name", "position"]) expect(Object.keys(task), key).toContain(key);
     expect(JSON.stringify(kinds)).not.toContain("相手のひな形");
+  });
+
+  it("K560-API-030 listTicketKinds の各種別に fields（その種別で出す会社の項目のマスタ・値は持たない）が並び位置の順に付く：種別の行が無い項目は全部の種別・タスクだけの項目はタスクだけ・消した項目と別の会社の項目は出ない・鍵はちょうど 7（TicketField と同じ）。詳細の fields（値つき）と同じ項目・同じ並び。口は種別の 1 本のまま（項目のために口を足さない）", async () => {
+    const w = await world();
+    const other = await world("OT");
+    const taskId = w.kinds["タスク"]!.id;
+    const issueId = w.kinds["課題"]!.id;
+    const all = await putField(w, { name: "全部の種別の項目", type: "short_text", position: 2 });
+    const onlyTask = await putField(w, { name: "タスクだけの項目", type: "number", position: 1, kinds: [taskId] });
+    const pick = await putField(w, {
+      name: "課題の選ぶ項目",
+      type: "select",
+      position: 3,
+      required: true,
+      description: "選んでください",
+      options: [{ id: randomUUID(), name: "A 社", position: 1 }],
+      kinds: [issueId],
+    });
+    await putField(w, { name: "消した項目", type: "short_text", position: 4, gone: true });
+    await putField(other, { name: "相手の会社の項目", type: "short_text", position: 1 });
+    const kinds = (await asJson(await f.req("GET", "/ticket_kinds", { headers: w.me.auth }))).data as Row[];
+    const fieldsOfKind = (name: string) => kinds.find((k) => k["name"] === name)!["fields"] as Row[];
+    expect(fieldsOfKind("タスク").map((x) => x["id"])).toEqual([onlyTask, all]);
+    expect(fieldsOfKind("課題").map((x) => x["id"])).toEqual([all, pick]);
+    expect(fieldsOfKind("QA").map((x) => x["id"])).toEqual([all]);
+    for (const k of kinds)
+      for (const fl of k["fields"] as Row[]) expect(keysOf(fl), `${String(k["name"])} の項目の鍵`).toEqual(["description", "field_type", "id", "name", "options", "position", "required"]);
+    const sel = fieldsOfKind("課題").find((x) => x["id"] === pick)!;
+    expect(sel).toMatchObject({ field_type: "select", required: true, description: "選んでください" });
+    expect(sel["options"] as Row[]).toHaveLength(1);
+    expect(JSON.stringify(kinds)).not.toContain("消した項目");
+    expect(JSON.stringify(kinds)).not.toContain("相手の会社の項目");
+    // 詳細の fields（値つき）と同じ項目・同じ並び（マスタの規則を 2 つ持たない）
+    const t = await make(w, { title: "項目を読む" });
+    const d = await detailOk(w.me, t.id);
+    expect((d["fields"] as Row[]).map((x) => x["id"])).toEqual(fieldsOfKind("タスク").map((x) => x["id"]));
   });
 });
 

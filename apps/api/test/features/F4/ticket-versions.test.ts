@@ -441,11 +441,19 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
 
   it("K433-API-025 戻せる項目の印：期限・開始日・優先度・会社の項目は restorable true・予定時間（書く組がどの葉にも無い）・状態・担当者・親は false で固定の訳（D-150.52 は予定時間も戻せるとしたが、つなぎで false にした）・知らない項目も false", async () => {
     const t = await h.ticket(w);
+    const cf = (
+      await h.f.admin.query<{ id: string }>(
+        "insert into custom_fields (tenant_id, name, field_type) values ($1, '取引先の区分', 'short_text') returning id",
+        [w.tenantId],
+      )
+    ).rows[0]!.id;
     await h.seedChange(
       t.id,
       [
         { field: "start_on", from: null, to: "2026-11-25" },
+        { field: "due_on", from: "2026-12-01", to: "2026-11-27" },
         { field: "priority", from: "中", to: "高" },
+        { field: `field:${cf}`, from: null, to: "A 社" },
         { field: "stage", from: "未着手", to: "作業中" },
         { field: "assignee", from: "鈴木", to: "高本" },
         { field: "parent", from: null, to: "EG-1" },
@@ -457,7 +465,9 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
     const d = await readItems(await items(w.writer, t.id));
     const by = Object.fromEntries(d.diff.map((x) => [x.field, x]));
     expect(by["start_on"]).toMatchObject({ restorable: true, why: null });
+    expect(by["due_on"]).toMatchObject({ restorable: true, why: null });
     expect(by["priority"]).toMatchObject({ restorable: true, why: null });
+    expect(by[`field:${cf}`]).toMatchObject({ restorable: true, why: null });
     expect(by["estimate_minutes"]).toMatchObject({ name: "予定時間", restorable: false, why: "予定時間は戻せません" });
     expect(by["stage"]).toMatchObject({ restorable: false, why: "状態は段の決まりがあるので戻せません" });
     expect(by["assignee"]).toMatchObject({ restorable: false, why: "担当者は「渡す」の流れで変えます" });

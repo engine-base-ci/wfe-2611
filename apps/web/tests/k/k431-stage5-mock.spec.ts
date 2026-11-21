@@ -1,7 +1,7 @@
-// K-431「段 5 の下絵 v2（/dev/mock/f4v2 の 40 の状態）と、残す前の下絵（/dev/mock/f4 の 16 の状態）を本線に入れ、
+// K-431「段 5 の下絵 v2（/dev/mock/f4v2 の 41 の状態）と、残す前の下絵（/dev/mock/f4 の 16 の状態）を本線に入れ、
 //   区画の入力・テスト仕様・業務の型・前の版と差分の下絵と部品を外す（K-59 の葉・W0）」の試験
 //   （実 Chrome と、ファイルを読む試験・実装より先に積む）。
-//   的：開発用の置き場 /dev/mock/f4v2（索引と 40 の状態）・/dev/mock/f4（索引と残す 16 の状態）。
+//   的：開発用の置き場 /dev/mock/f4v2（索引と 41 の状態）・/dev/mock/f4（索引と残す 16 の状態）。
 //   モックは本番と同じ部品（features/F4/doc・features/F4/<区画>/views.tsx・components/k）を決めた値で並べたもの（代表が OK を出した下絵 v2）。
 //   見ること：全部の状態が描ける・幅 375／768／1440 で横のはみ出し 0・状態の持ち主は画面の葉（切り方.md の表どおり）・
 //   外した状態と部品が無い・作る面の担当者と期限に必須の印（D-125.51・D-128.25）・部品は口を呼ばない。
@@ -22,7 +22,7 @@ const V2_SRC = join(MOCK_DIR, "f4v2/mocks.tsx");
 const V1_SRC = join(MOCK_DIR, "f4/mocks.tsx");
 const F4 = join(WEB, "features/F4");
 
-/** 新しい下絵の状態と持ち主の葉（40 の状態。葉を書く途中で足した 24 を含む・07_functional/段5-F4/切り方.md の画面の表のとおり） */
+/** 新しい下絵の状態と持ち主の葉（41 の状態。葉を書く途中で足した 25 を含む・07_functional/段5-F4/切り方.md の画面の表のとおり） */
 const V2_OWNER: Record<string, string> = {
   "f4v2-create-template": "K-442",
   "f4v2-create-free": "K-442",
@@ -49,6 +49,7 @@ const V2_OWNER: Record<string, string> = {
   "f4v2-spec-add-error": "K-450",
   "f4v2-create-specs": "K-450",
   "f4v2-detail-more": "K-571",
+  "f4v2-body-read": "K-577",
   "f4v2-detail-empty": "K-571",
   "f4v2-detail-edit-enter": "K-447",
   "f4v2-detail-edit-discard": "K-447",
@@ -241,7 +242,7 @@ test("K431-CG-001 画面の持ち主の検査（canvas_field_gate.py）が、2 �
 
 // ---- 実ブラウザ ----
 
-test("K431-UI-001 索引 /dev/mock/f4v2 は 40 の状態の見出しを並べ、押すとその状態が開く", async ({ page }) => {
+test("K431-UI-001 索引 /dev/mock/f4v2 は 41 の状態の見出しを並べ、押すとその状態が開く", async ({ page }) => {
   await guard(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await page.goto("/dev/mock/f4v2"))?.status()).toBe(200);

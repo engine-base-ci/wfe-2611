@@ -256,7 +256,8 @@ const CANVAS_TODO = [
 async function openBandModal(page: Page, path: string, button: string, title: string, done = false): Promise<void> {
   await (done ? mockApi(page, { ...executedBand, todo: CANVAS_TODO }) : mockApi(page));
   await page.goto(path.replace("{ticket}", TICKET));
-  await page.getByRole("region", { name: "承認と実行" }).getByRole("button", { name: button, exact: true }).click();
+  // 「完了にする」は題の行（K-572）・「承認して送る」などは帯の中。名前はどちらも画面に 1 つだけなので、頁全体で探す
+  await page.getByRole("button", { name: button, exact: true }).click();
   await expect(page.locator(".k-dialog .k-dialog-title")).toHaveText(title);
 }
 

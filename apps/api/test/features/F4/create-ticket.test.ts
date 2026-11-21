@@ -333,12 +333,9 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     expect(checkCreate({ ...base, title: "ABC" }, today).ok ? "ok" : "ng", "3 つ目が無ければ入口の題名").toBe("ok");
   });
 
-  it("K60-API-020 入力：必須の区画は無い（K-437 の作り直し）：本文を送らなくても・空の木でも、どの種別でも 201。区画の入力 sections を送ると 422", async () => {
+  it("K60-API-020 入力：本文の道に必須の区画は無い（K-437 の作り直し）：本文を送らなくても・空の木でも、どの種別でも 201。区画の入力 sections だけの前の道は create-ticket-legacy-sections.test.ts（K-437-API-027〜029・K-578 がファイルごと消す）が見る", async () => {
     await createOk(writer, body({ body: undefined }));
     await createOk(writer, body({ kind_id: issue.id, body: { doc: { type: "doc", content: [] } } }));
-    const r = await create(writer, body({ sections: { purpose: "目的だけ" } }));
-    expect(r.status).toBe(422);
-    expect(fields(await json(r))).toContain("sections");
   });
 
   it("K60-API-021 入力：期限が空・日付でない：422（D-125.51）", async () => {

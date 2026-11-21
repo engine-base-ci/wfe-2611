@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
-import { BOSS, ISSUE, ME, NEW_ID, SCOPE, TASK, bodyBox, fillDue, fillRequired, form, gate, holdCreate, jstDay, loaded, mockCreate, openCreate, overflowX, settledDetail, writeBody } from "./create-mock";
+import { BOSS, ISSUE, ME, NEW_ID, SCOPE, TASK, bodyBox, fillDue, fillRequired, form, gate, holdCreate, jstDay, loaded, mockCreate, openCreate, overflowX, pickParent, settledDetail, writeBody } from "./create-mock";
 import { MASTER_3, MASTER_ALL, byName, conflict, field, notFound, optId } from "./items-mock";
 import { matchMock } from "./stage2-match";
 
@@ -203,16 +203,14 @@ test("K442-UI-011 確認項目：項目の表の中で足した文が、作る�
   expect(lastCreate(m).specs).toEqual(["請求書が宛先に届いている", "送る前に文面を目で見る"]);
 });
 
-test("K442-UI-012 差し込み口の既定：親を選ぶと parent_ticket_id・期限の欄に入れると due_on・「私が担当」で担当者が自分になる。「＋ つながりを足す」が在る（押せるか・押した後の動きは K-580 の試験が受ける。この葉は在ることだけを見る）", async ({ page }) => {
+test("K442-UI-012 差し込み口：親を選ぶ（道具 pickParent＝前の欄でも K-443 の小窓でも通る）と parent_ticket_id・期限の欄に入れると due_on・「私が担当」で担当者が自分になる。「＋ つながりを足す」が在る（押せるか・押した後の動きは K-580 の試験が受ける。この葉は在ることだけを見る）", async ({ page }) => {
   const m = await open(page);
   await fillRequired(page);
   await page.getByRole("combobox", { name: "担当者" }).click();
   await page.getByRole("option", { name: "山田", exact: true }).click();
   await page.getByRole("button", { name: "私が担当", exact: true }).click();
   await expect(page.getByRole("combobox", { name: "担当者" })).toContainText("高本");
-  await page.getByRole("button", { name: /^親/ }).first().click();
-  await page.getByRole("combobox", { name: /親/ }).first().fill("月次");
-  await page.getByRole("option", { name: /EG-102/ }).click();
+  await pickParent(page, "月次", /EG-102/); // 前の欄でも親の小窓（K-443）でも通る
   const link = page.getByRole("button", { name: /つながりを足す/ });
   await expect(link).toBeVisible(); // 押せるか（K-580 の後）・押せない形か（K-580 の前）には依らない
   await make(page).click();
@@ -481,7 +479,7 @@ for (const [row, ids] of [
   });
 }
 
-test("K442-UI-026 口の数：開いたときの口は台帳の 9 本と会社の項目 1 本（種別を指して）以内で、本文・ひな形・下書きのために足した口は 0。種別を変えると新しい種別の分だけ 1 本。本人の Bridge に飛ばない", async ({ page }) => {
+test("K442-UI-026 口の数：開いたときの口は台帳の 9 本のまま（会社の項目のマスタは種別の口の答えの各種別の fields から読み、listTicketFields は呼ばない）。本文・ひな形・下書きのために足した口は 0。種別を変えても口は増えない。本人の Bridge に飛ばない", async ({ page }) => {
   const seen: string[] = [];
   const bridge: string[] = [];
   page.on("request", (r) => {
@@ -490,14 +488,17 @@ test("K442-UI-026 口の数：開いたときの口は台帳の 9 本と会社�
     if (u.host.includes("38617")) bridge.push(r.url());
   });
   const m = await open(page, { masters: MASTERS() });
-  expect(m.fieldReads).toEqual([TASK]);
+  expect(m.fieldReads, "作る面は listTicketFields を呼ばない").toEqual([]);
   expect(seen.filter((s) => s.startsWith("GET /api/v1/ticket_kinds"))).toHaveLength(1);
-  expect(seen.filter((s) => s.includes("/ticket-fields"))).toHaveLength(1);
+  expect(seen.filter((s) => s.includes("/ticket-fields"))).toHaveLength(0);
+  const reads = seen.filter((s) => s.startsWith("GET")).length;
   const writes = seen.filter((s) => !s.startsWith("GET"));
   expect(writes.every((s) => s.includes("/me/ticket-drafts") || s.includes("/tickets"))).toBe(true);
   await page.getByRole("combobox", { name: "種別" }).click();
   await page.getByRole("option", { name: "課題", exact: true }).click();
-  await expect.poll(() => m.fieldReads).toEqual([TASK, ISSUE]);
+  await expect(page.getByRole("textbox", { name: "問い合わせ元", exact: true })).toBeVisible(); // 課題の項目の行が出る（口は呼ばずに）
+  expect(m.fieldReads).toEqual([]);
+  expect(seen.filter((s) => s.startsWith("GET")).length, "種別を変えても読む口は増えない").toBe(reads);
   expect(bridge).toEqual([]);
   expect(form(page)).toBeTruthy();
   void gate;

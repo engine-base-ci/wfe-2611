@@ -192,23 +192,26 @@ test("K569-UI-007 空と 0 とチェックの false：必須の数の 0 は通�
   });
 });
 
-test("K569-UI-008 種別を変える：行が入れ替わり listTicketFields が新しい kind_id で 1 回・A に戻すと入れた値が残り口は読み直さず・B のとき「作る」の送る値に A だけの項目の鍵は無い", async ({
+test("K569-UI-008 種別を変える：行が入れ替わるが口は増えず（会社の項目のマスタは種別の口の答えの各種別の fields から読み、listTicketFields は呼ばない）・A に戻すと入れた値が残り・B のとき「作る」の送る値に A だけの項目の鍵は無い", async ({
   page,
 }) => {
   const m = await mockFields(page, { masters: { [KIND_A]: MASTER_3, [KIND_B]: MASTER_B } });
   await openHost(page, { mode: "create" });
   await expect(pairOf(page, "請求額")).toBeVisible();
-  expect(m.reads).toEqual([KIND_A]);
+  expect(m.reads, "listTicketFields は呼ばない").toEqual([]);
+  expect(m.kindReads).toBe(1);
   await box(page, "支払期日").fill("2026-12-01");
   await box(page, "請求額").fill("100");
   await choose(page.locator("body"), page, "種別", "課題");
   await expect(pairOf(page, "問い合わせ元")).toBeVisible();
   await expect(pairOf(page, "請求額")).toHaveCount(0);
   await expect(box(page, "支払期日")).toHaveValue("2026-12-01");
-  expect(m.reads).toEqual([KIND_A, KIND_B]);
+  expect(m.reads).toEqual([]);
+  expect(m.kindReads, "種別を変えても口は増えない").toBe(1);
   await choose(page.locator("body"), page, "種別", "タスク");
   await expect(box(page, "請求額")).toHaveValue("100");
-  expect(m.reads).toEqual([KIND_A, KIND_B]);
+  expect(m.reads).toEqual([]);
+  expect(m.kindReads).toBe(1);
   await choose(page.locator("body"), page, "種別", "課題");
   await box(page, "問い合わせ元").fill("電話");
   await make(page).click();
@@ -216,7 +219,7 @@ test("K569-UI-008 種別を変える：行が入れ替わり listTicketFields �
   expect(await sentFields(page)).toEqual({ [fid("支払期日")]: "2026-12-01", [fid("問い合わせ元", MASTER_B)]: "電話" });
 });
 
-test("K569-UI-009 会社の項目が 0 件・読めない：0 件は用意してある項目だけで赤い箱なし／503 は「会社の項目を読めませんでした」と「読み直す」が出て担当者などは使え、読み直すと口が 1 回で会社の項目が並ぶ", async ({
+test("K569-UI-009 会社の項目が 0 件・読めない：0 件は用意してある項目だけで赤い箱なし／種別の口が 503 のときは「会社の項目を読めませんでした」と「読み直す」が出て担当者などは使え、読み直すと種別の口が 1 回で会社の項目が並ぶ（会社の項目のための別の口は無い）", async ({
   page,
 }) => {
   const m = await mockFields(page, { masters: { [KIND_A]: [] } });
@@ -225,15 +228,16 @@ test("K569-UI-009 会社の項目が 0 件・読めない：0 件は用意して
   await expect(page.getByText("会社の項目を読めませんでした")).toHaveCount(0);
   expect(await namesOf(page)).toHaveLength(10);
   m.masters[KIND_A] = MASTER_ALL;
-  m.readStatus[KIND_A] = 503;
+  m.kindsStatus = 503;
   await openHost(page, { mode: "create" });
   await expect(page.getByText("会社の項目を読めませんでした")).toBeVisible();
   await expect(grid(page).getByRole("combobox", { name: "担当者", exact: true })).toBeEnabled();
-  delete m.readStatus[KIND_A];
-  const before = m.reads.length;
+  m.kindsStatus = 200;
+  const before = m.kindReads;
   await page.getByRole("button", { name: "読み直す", exact: true }).click();
   await expect(pairOf(page, "社内メモ")).toBeVisible();
-  expect(m.reads.length).toBe(before + 1);
+  expect(m.kindReads).toBe(before + 1);
+  expect(m.reads).toEqual([]);
   await expect(page.getByText("会社の項目を読めませんでした")).toHaveCount(0);
 });
 
@@ -597,7 +601,7 @@ for (const [row, id, master, press] of [
   });
 }
 
-test("K569-UI-029 口の数：作る面は listTicketFields が種別ごとに 1 本・詳細は getTicket の 1 本のまま listTicketFields を呼ばず・直すときの PATCH 以外に書く口が無く・本人の Bridge（38617）に飛ばない", async ({
+test("K569-UI-029 口の数：作る面は会社の項目のための口を足さず（種別の口 1 本の答えから読む・listTicketFields は呼ばない）・詳細は getTicket の 1 本のまま・直すときの PATCH 以外に書く口が無く・本人の Bridge（38617）に飛ばない", async ({
   page,
 }) => {
   const bridge: string[] = [];
@@ -607,10 +611,11 @@ test("K569-UI-029 口の数：作る面は listTicketFields が種別ごとに 1
   const m = await mockFields(page);
   await openHost(page, { mode: "create" });
   await expect(pairOf(page, "請求額")).toBeVisible();
-  expect(m.reads).toEqual([KIND_A]);
+  expect(m.reads).toEqual([]);
+  expect(m.kindReads).toBe(1);
   await openHost(page, { mode: "detail" });
   await expect(editBtn(page, "請求額")).toBeVisible();
-  expect(m.reads).toEqual([KIND_A]);
+  expect(m.reads).toEqual([]);
   expect(m.ticketReads).toBe(1);
   await edit(page, "請求額", "3");
   await expect.poll(() => m.patches.length).toBe(1);

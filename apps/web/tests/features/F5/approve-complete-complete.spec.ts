@@ -231,7 +231,7 @@ row(R["K63-UI-045"], async (page) => {
     await mockApi(p, b);
     await openTicket(p);
     await expect(bandOf(p).getByText(text)).toBeVisible(); // 状態は K-63 の帯が出す
-    await expect(k62Band(p).getByRole("button", { name: "AI に任せる" })).toBeVisible(); // K-62 の帯は任せるボタンだけ
+    await expect(p.getByRole("button", { name: "AI に任せる", exact: true })).toBeVisible(); // 「AI に任せる」は題の行（K-573）。K-62 の帯は状態の知らせだけ
     await expect(k62Band(p).getByText(K62_STATE)).toHaveCount(0);
     await p.close();
   }

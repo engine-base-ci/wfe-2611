@@ -1,4 +1,4 @@
-// K-571「詳細：本文を読む形・結果の場所・右のパネルの項目」の画面の試験（実 Chrome）。行 ID は 11_tickets/K-571.md の行の表（K571-UI-001〜027）。
+// K-571「詳細：本文を読む形・結果の場所・右のパネルの項目」の画面の試験（実 Chrome）。行 ID は 11_tickets/K-571.md の行の表（K571-UI-001〜028）。
 //   正の絵：下絵 v2 /dev/mock/f4v2/f4v2-detail-new・f4v2-detail-worked（部品 features/F4/doc/detail-views.tsx・views.tsx）。
 //   口は網の手前で差し替える：tests/k/detail-body-mock.ts の mockDetail（K-560 の答え）。会社の項目の保存は K-569・確認項目は K-450 の口。
 //   前の形（区画の並び）の答えも読めること（K-575 まで）。固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -112,7 +112,7 @@ test("K571-UI-006 結果の場所が無い：results が空なら場所ごと出
   await expect(p2.getByRole("region", { name: "決定ログ" })).toHaveCount(0);
 });
 
-test("K571-UI-007 差し込み口が残り、入口が足される：ticket-detail.tsx に F6.SectionSlot（結果の場所と前の形の区画の 1 つずつ）・F6.DetailScope・F8.DetailScope・帯の順の入れ物、detail-panel.tsx に F6.PanelTabsSlot・F6.EstimateSlot・F6.ActualTimeSlot・F8.AssigneeSlot、題の行に複製と版と差分の入口、本文に BodySlot", () => {
+test("K571-UI-007 差し込み口が残り、入口が足される（複製・版と差分・本文・パネルの親の行・子チケットとつながりのカード・題の行の完了にする／AI に任せる）：ticket-detail.tsx に F6.SectionSlot（結果の場所と前の形の区画の 1 つずつ）・F6.DetailScope・F8.DetailScope・帯の順の入れ物、detail-panel.tsx に F6.PanelTabsSlot・F6.EstimateSlot・F6.ActualTimeSlot・F8.AssigneeSlot、題の行に複製と版と差分の入口、本文に BodySlot", () => {
   const d = src("ticket-detail.tsx");
   const bad: string[] = [];
   for (const n of ["F6.SectionSlot", "F6.DetailScope", "F8.DetailScope", "F6.StageSlot", "F6.TitleSlot", "F8.HandoverBandSlot", "F6.HoldBandSlot"]) if (!d.includes(`<${n}`)) bad.push(`ticket-detail.tsx に <${n} が無い`);
@@ -120,10 +120,13 @@ test("K571-UI-007 差し込み口が残り、入口が足される：ticket-deta
   const p = src("detail-panel.tsx");
   for (const n of ["F6.PanelTabsSlot", "F6.EstimateSlot", "F6.ActualTimeSlot", "F8.AssigneeSlot"]) if (!p.includes(`<${n}`)) bad.push(`detail-panel.tsx に <${n} が無い`);
   const e = src("detail-entry-slots.tsx");
-  for (const n of ["DuplicateEntry", "VersionsEntry", "BodySlot"]) if (!new RegExp(`export function ${n}\\b`).test(e)) bad.push(`detail-entry-slots.tsx が ${n} を書き出さない`);
+  for (const n of ["DuplicateEntry", "VersionsEntry", "BodySlot", "ParentRowSlot", "LinksEntry", "CompleteActSlot", "DelegateActSlot"]) if (!new RegExp(`export function ${n}\\b`).test(e)) bad.push(`detail-entry-slots.tsx が ${n} を書き出さない`);
   if (!/<(DuplicateEntry|E\.DuplicateEntry)\b/.test(src("detail-head.tsx") + d)) bad.push("題の行に複製の入口が無い");
   if (!/<(VersionsEntry|E\.VersionsEntry)\b/.test(src("detail-head.tsx") + d)) bad.push("題の行に版と差分の入口が無い");
   if (!/<(BodySlot|E\.BodySlot)\b/.test(d)) bad.push("本文に BodySlot が無い");
+  if (!/<(LinksEntry|E\.LinksEntry)\b/.test(d)) bad.push("子チケット・つながりのカードを LinksEntry で呼んでいない");
+  if (!/<(ParentRowSlot|E\.ParentRowSlot)\b/.test(src("detail-panel.tsx"))) bad.push("パネルの「親」の行に ParentRowSlot が無い");
+  for (const n of ["CompleteActSlot", "DelegateActSlot"]) if (!new RegExp(`<(${n}|E\\.${n})\\b`).test(src("detail-head.tsx") + d)) bad.push(`題の行に ${n} が無い`);
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
@@ -377,6 +380,61 @@ for (const [row, id, pairs, body] of [
     }
   });
 }
+
+// X7：「確認項目を足す」の合図（K-573 が出す）は、本物の詳細では右のパネルの「項目」タブの中にしか聞き手が居ないと死にボタンになる。詳細の一番上で聞く
+test("K571-UI-028 「確認項目を足す」の合図を詳細の一番上で聞く：パネルを閉じている・「やり取り」のタブ・幅 768（パネルが本文の下）・一覧の右の詳細（パネル無し）でも、合図で足す小窓が開く（パネルがあるときは開いて「項目」のタブにする）。別のチケットの id では開かない", async ({ page }) => {
+  await mockDetail(page);
+  await page.route(new RegExp(`/api/v1/tickets/${TID}/test-specs$`), (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: [], meta: { count: 0, limit: 50, can_edit: true } }) }),
+  );
+  const dlg = (p: Page) => p.getByRole("dialog", { name: "確認項目を足す", exact: true });
+  const fire = (p: Page, id: string) => p.evaluate((i) => window.dispatchEvent(new CustomEvent("kaname:f4:open-spec-add", { detail: { ticketId: i } })), id);
+  const close = async (p: Page) => {
+    await dlg(p).getByRole("button", { name: "やめる", exact: true }).click();
+    await expect(dlg(p)).toHaveCount(0);
+  };
+  await openDetail(page);
+  await fire(page, "00000000-0000-4000-8000-0000000000ff");
+  await expect(dlg(page), "別のチケットの合図では開かない").toHaveCount(0);
+  // パネルを閉じている
+  await panel(page).getByRole("button", { name: "パネルを閉じる" }).click();
+  await expect(panel(page)).toBeHidden();
+  await fire(page, TID);
+  await expect(dlg(page)).toBeVisible();
+  await expect(panel(page)).toBeVisible();
+  await close(page);
+  // 「やり取り」のタブ
+  const tabs = panel(page).getByRole("navigation", { name: "パネルのタブ" });
+  await tabs.getByRole("button", { name: "やり取り", exact: true }).click();
+  await fire(page, TID);
+  await expect(dlg(page)).toBeVisible();
+  await expect(tabs.getByRole("button", { name: "項目", exact: true })).toHaveAttribute("aria-current", "page");
+  await close(page);
+  // 幅 768（パネルは本文の下）
+  const p2 = await page.context().newPage();
+  await mockDetail(p2);
+  await p2.route(new RegExp(`/api/v1/tickets/${TID}/test-specs$`), (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: [], meta: { count: 0, limit: 50, can_edit: true } }) }),
+  );
+  await openDetail(p2, 768);
+  await fire(p2, TID);
+  await expect(dlg(p2)).toBeVisible();
+  // 一覧の右の詳細（パネル無し）：小窓だけが開く
+  const p3 = await page.context().newPage();
+  await mockDetail(p3);
+  await p3.route(new RegExp(`/api/v1/tickets/${TID}/test-specs$`), (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: [], meta: { count: 0, limit: 50, can_edit: true } }) }),
+  );
+  await p3.route(/\/api\/v1\/tickets(\?.*)?$/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: [{ id: TID, number: "EG-571", title: "セイコー商事の 11 月分の請求書を送る", kind: { id: "k", name: "タスク" }, stage: { id: "s", name: "未着手", key: "todo" }, assignee: null, due_on: null, overdue: false, updated_at: "2026-11-21T00:00:00Z", parent_ticket_id: null, delegated_to_clone: false }], meta: { next_cursor: null } }) }),
+  );
+  await p3.setViewportSize({ width: 1440, height: 900 });
+  await p3.goto("/tickets?open=EG-571");
+  await expect(p3.getByRole("heading", { level: 2, name: "セイコー商事の 11 月分の請求書を送る" })).toBeVisible();
+  await expect(panel(p3)).toHaveCount(0);
+  await fire(p3, TID);
+  await expect(dlg(p3)).toBeVisible();
+});
 
 test("K571-UI-025 口の数：詳細を開いたときの口は台帳の 6 本（me・scopes・approvals/queue・bridge/devices・tickets/:id・tickets/:id/runs）のまま。本文・項目・結果の場所のために足した口は 0。確認項目を開くときだけ 1 本（K-450）", async ({ page }) => {
   const m = await mockDetail(page, { results: RESULTS });

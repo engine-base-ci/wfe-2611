@@ -228,11 +228,32 @@ describe("K-578 契約・正本・関数の形", () => {
     expect(/export type TicketCompleteInput = \{([^}]*)\}/.exec(types)?.[1] ?? "").not.toMatch(/todo_checked|todo_version/);
     const errors = read("07_qa/test-specs/errors.json");
     const catalog = read("packages/errors/src/catalog.ts");
-    for (const code of ["E-CONF-017", "E-VAL-022"]) {
+    expect(block("TicketCreateInput")).not.toContain("sections:");
+    for (const code of ["E-CONF-017", "E-VAL-022", "E-VAL-013"]) {
       expect(errors, code).not.toContain(`"${code}"`);
       expect(catalog, code).not.toContain(`"${code}"`);
     }
     for (const code of ["E-VAL-023", "E-VAL-024"]) expect(errors, code).toContain(`"${code}"`);
+  });
+
+  it("K578-API-014 作る口に sections を送ると 422（契約から外れた知らない欄）・欄 sections・何も作られない。body も一緒に送っても同じ（K-437 が body があれば捨てていた道は無い）。body だけなら 201", async () => {
+    const w = await world();
+    const base = { scope_id: w.root, kind_id: w.taskKind, assignee_member_id: w.me.id, due_on: jst(3) };
+    const tickets = async () =>
+      Number((await f.admin.query<{ n: string }>("select count(*) as n from tickets where tenant_id = $1", [w.tenantId])).rows[0]!.n);
+    const before = await tickets();
+    for (const [name, extra] of [
+      ["sections だけ", { sections: { purpose: "区画の字" } }],
+      ["body と sections", { body: { doc: docOf("本文") }, sections: { purpose: "区画の字" } }],
+    ] as const) {
+      const r = await f.req("POST", "/tickets", { body: { ...base, title: name, ...extra }, headers: w.me.auth });
+      const j = await asJson(r);
+      expect(r.status, `${name} ${JSON.stringify(j)}`).toBe(422);
+      expect(JSON.stringify(j["details"] ?? [])).toContain("sections");
+    }
+    expect(await tickets()).toBe(before);
+    const ok = await f.req("POST", "/tickets", { body: { ...base, title: "body だけ", body: { doc: docOf("本文") } }, headers: w.me.auth });
+    expect(ok.status, await ok.clone().text()).toBe(201);
   });
 
   it("K578-API-009 コード：口のコード（apps/api/src）に todo_checked・todo_version・SECTION_REQUIRED・E-VAL-013 が無い。この葉の migration の関数の本体（コメントを除く）は前の区画の鍵（purpose・constraints・counterpart）・kind_sections・実施事項の引数を持たず、完了の関数は 2 引数", async () => {

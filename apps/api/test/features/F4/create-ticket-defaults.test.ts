@@ -2,12 +2,12 @@
 // 名前の頭の行 ID（K437-API-…）は 11_tickets/K-437.md の表のマスに 1 対 1 で結ぶ。
 // テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 // 段 5 の作り直し（2026-11-21）の形：
-//   入力 body ＝ { doc }（任意。無ければ空の本文）。text は口が doc から作る（画面から受けない）。区画の入力 sections は契約から外れた（知らない欄は 422）
+//   入力 body ＝ { doc }（任意。無ければ空の本文）。text は口が doc から作る（画面から受けない）。区画の入力 sections は K-578 が外すまで今までどおり受ける（body があれば body だけを書き sections は捨てる・body が無く sections だけなら前の区画の道）。その前の道の行（K437-API-027〜029）は create-ticket-legacy-sections.test.ts にまとめた（K-578 がそのファイルごと消す）
 //   入力 fields ＝ { "<項目の id>": 値 }（会社の項目の値）・specs ＝ 確認項目の文の並び（0〜50 件・文だけ）
 //   書く先：本文は ticket_sections の鍵 body（版 1・版の表にも 1 行）・項目の値は ticket_field_values・確認項目は test_specs（check_kind なし・チェック無し・source manual）
-//   作るときに止めるのは 題名・種別・担当者・期限・会社が必須にした項目だけ。必須の区画（E-VAL-013）は無い
+//   作るときに止めるのは 題名・種別・担当者・期限・会社が必須にした項目だけ（body の道では必須の区画で止めない。sections だけで来た作り方の E-VAL-013 は K-578 まで残る）
 //   断る番号：422＝契約に書ける形の誤りだけ（欄つき）／404＝無い・見えない（欄なし・E-PAGE-001）／409＝今の状態ではできない（欄なし。会社の項目の 4 つ E-FLD-001〜004 を含む）
-//   入力 links ＝ [{ kind: related|derived_from, other_ticket_id }]（任意・0〜20 件・同じ組は重ねない）。作る関数の中で K-441 の app.ticket_link_put を 1 件ずつ呼び、チケットと同じ取引でつなぐ
+//   入力 links（作るときにつなぐ）は K-581 の試験（create-ticket-links.test.ts）が持つ
 //   前からの createTicket の試験（create-ticket.test.ts・K-60）は K-437 が carry で替えた版。ここは足す分だけ
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -170,14 +170,16 @@ describe("K-437 本文 body.doc", () => {
     expect(await count("select count(*) as n from ticket_sections where tenant_id = $1 and section_key in ('purpose', 'done', 'todo') and ticket_id = any($2)", [T.tenantId, [a["id"], b["id"]]])).toBe(0);
   });
 
-  it("K437-API-003 text は画面から受けない：body に text や知らない鍵を付けると 422（欄 body）・何も作られない。区画の入力 sections も 422（契約から外れた）", async () => {
+  it("K437-API-003 text は画面から受けない：body に text や知らない鍵を付けると 422（欄 body）・何も作られない。body の外の知らない欄も 422", async () => {
     const before = await ticketsIn(T.tenantId);
     const r1 = await create(writer, body({ body: { doc: para("本文"), text: "すり替えた素の文" } }));
     expect(r1.status).toBe(422);
     expect(fieldsOf(await json(r1)).some((x) => x.startsWith("body"))).toBe(true);
-    const r2 = await create(writer, body({ sections: { purpose: "目的" } }));
+    const r2 = await create(writer, body({ body: { doc: para("本文"), extra: 1 } }));
     expect(r2.status).toBe(422);
-    expect(fieldsOf(await json(r2))).toContain("sections");
+    expect(fieldsOf(await json(r2)).some((x) => x.startsWith("body"))).toBe(true);
+    const r3 = await create(writer, body({ not_a_field: "x" }));
+    expect(r3.status).toBe(422);
     expect(await ticketsIn(T.tenantId)).toBe(before);
   });
 
@@ -409,20 +411,17 @@ describe("K-437 断り・守り・前からの決め", () => {
     expect(await ticketsIn(T.tenantId)).toBe(before);
   });
 
-  it("K437-API-020 正本と契約：createTicket の入力に body・fields・specs・links があり sections が無い・題名の maxLength は口の TITLE_MAX と同じ・4xx に 404 E-PAGE-001・409 E-VAL-015・E-VAL-012・E-VAL-028・E-FLD-001〜004 があり E-VAL-013・E-VAL-014 は無い。正本（errors.json）から E-VAL-013・E-VAL-014 が消えている", async () => {
+  it("K437-API-020 正本と契約：createTicket の入力に body・fields・specs があり・題名の maxLength は口の TITLE_MAX と同じ・4xx に 404 E-PAGE-001・409 E-VAL-015・E-VAL-012・E-VAL-028・E-FLD-001〜004 があり 404 の E-VAL-014 は無い。正本（errors.json）から E-VAL-014 が消えている（links は K-581・sections の残りは K-437-API-029）", async () => {
     const root = fileURLToPath(new URL("../../../../../", import.meta.url));
     const ep = JSON.parse(readFileSync(`${root}08_api/endpoints.json`, "utf8")) as unknown;
     const op = (JSON.stringify(ep).match(/"createTicket"[\s\S]{0,40000}/) ?? [""])[0];
     for (const code of ["E-PAGE-001", "E-VAL-015", "E-VAL-012", "E-VAL-028", "E-FLD-001", "E-FLD-002", "E-FLD-003", "E-FLD-004"]) expect(op, code).toContain(code);
-    expect(op).not.toContain("E-VAL-013");
     expect(op).not.toContain("E-VAL-014");
     const yaml = readFileSync(`${root}08_api/openapi.yaml`, "utf8");
     const m = /TicketCreateInput:[\s\S]*?(?=\n    [A-Z][A-Za-z]*:)/.exec(yaml)?.[0] ?? "";
-    for (const k of ["body:", "fields:", "specs:", "links:"]) expect(m, k).toContain(k);
-    expect(m).not.toContain("sections:");
+    for (const k of ["body:", "fields:", "specs:"]) expect(m, k).toContain(k);
     expect(m).toContain(`maxLength: ${TITLE_MAX}`);
     const errors = readFileSync(`${root}07_qa/test-specs/errors.json`, "utf8");
-    expect(errors).not.toContain('"E-VAL-013"');
     expect(errors).not.toContain('"E-VAL-014"');
   });
 
@@ -514,111 +513,5 @@ describe("K-437 断り・守り・前からの決め", () => {
       "select p.oid::regprocedure::text as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and p.proname in ('ticket_default_specs_copy')",
     )).rows;
     expect(inner).toHaveLength(0);
-  });
-});
-
-describe("K-437 作るときにつなぐ links（K-580 の作る面が送る・K-441 の app.ticket_link_put を同じ取引で呼ぶ）", () => {
-  const linkRows = (ticketId: unknown) =>
-    f.admin.query<{ from_ticket_id: string; to_ticket_id: string; kind: string }>(
-      "select from_ticket_id, to_ticket_id, kind from ticket_links where tenant_id = $1 and deleted_at is null and (from_ticket_id = $2 or to_ticket_id = $2) order by kind",
-      [T.tenantId, ticketId],
-    ).then((x) => x.rows);
-  const allLinks = () => count("select count(*) as n from ticket_links where tenant_id = $1", [T.tenantId]);
-  const linkAudits = () => count("select count(*) as n from audit_events where tenant_id = $1 and action = 'ticket_link.create'", [T.tenantId]);
-
-  it("K437-API-027 links を 2 件付けて作る：201・つながりの行は派生元 1（向きは新しいチケット→相手）と関連 1・証跡 ticket_link.create が 2 行・やり取りの更新の行と知らせは足さない（担当者への 1 通のまま）", async () => {
-    const origin = await createOk(writer, body({ title: "派生元の相手" }));
-    const peer = await createOk(writer, body({ title: "関連の相手" }));
-    const audits = await linkAudits();
-    const made = await createOk(
-      writer,
-      body({ title: "つないで作る", links: [{ kind: "derived_from", other_ticket_id: origin["id"] }, { kind: "related", other_ticket_id: peer["id"] }] }),
-    );
-    const rows = await linkRows(made["id"]);
-    expect(rows).toHaveLength(2);
-    expect(rows.find((x) => x.kind === "derived_from")).toMatchObject({ from_ticket_id: made["id"], to_ticket_id: origin["id"] });
-    const rel = rows.filter((x) => x.kind === "related");
-    expect(rel).toHaveLength(1);
-    expect([rel[0]!.from_ticket_id, rel[0]!.to_ticket_id].sort()).toEqual([String(made["id"]), String(peer["id"])].sort());
-    expect(await linkAudits()).toBe(audits + 2);
-    expect(await changeLines(made["id"])).toBe(0);
-    expect(await count("select count(*) as n from notifications where tenant_id = $1 and payload->>'title' = 'つないで作る'", [T.tenantId])).toBe(1);
-  });
-
-  it("K437-API-028 相手が選べない・書けない：無い・消した・別の会社の相手は 404・E-PAGE-001（欄なし・相手の名前を返さない）、相手が見えるが書けない（読むだけの別グループ）は 403（欄なし）。どれもチケット・本文・確認項目・つながりが増えない", async () => {
-    const ok = await createOk(writer, body({ title: "消す相手" }));
-    await f.admin.query("update tickets set deleted_at = now() where id = $1", [ok["id"]]);
-    const outsiderTicket = (await createOk(outsider, { scope_id: O.rootScope, kind_id: otherTask.id, title: "相手の会社のチケット", assignee_member_id: outsider.id, due_on: jst(3) }))["id"];
-    const before = { t: await ticketsIn(T.tenantId), sp: await count("select count(*) as n from test_specs where tenant_id = $1", [T.tenantId]), l: await allLinks() };
-    for (const other of [randomUUID(), ok["id"], outsiderTicket]) {
-      const r = await create(writer, body({ body: { doc: para("戻る") }, specs: ["戻る確認"], links: [{ kind: "related", other_ticket_id: other }] }));
-      const j = await json(r);
-      gone(r.status, j, String(other));
-      expect(JSON.stringify(j)).not.toContain("相手の会社のチケット");
-    }
-    expect(await ticketsIn(T.tenantId)).toBe(before.t);
-    expect(await count("select count(*) as n from test_specs where tenant_id = $1", [T.tenantId])).toBe(before.sp);
-    expect(await allLinks()).toBe(before.l);
-    // 読むだけの別グループ：つなぐ人 e は g1 に書けて、g2 は読むだけ。g2 のチケットを相手にすると 403
-    const g1 = (await f.admin.query<{ id: string }>("insert into scopes (tenant_id, name, ticket_prefix, parent_id) values ($1, 'K437 つなぐ組', 'LK', $2) returning id", [T.tenantId, T.rootScope])).rows[0]!.id;
-    const g2 = (await f.admin.query<{ id: string }>("insert into scopes (tenant_id, name, ticket_prefix, parent_id) values ($1, 'K437 読むだけの組', 'LR', $2) returning id", [T.tenantId, T.rootScope])).rows[0]!.id;
-    const e = await f.person(T.tenantId, g1, { name: "K437 つなぐ人", ticketAbility: "edit" });
-    await f.admin.query("insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'tickets', $3, 'view')", [T.tenantId, e.id, g2]);
-    const readOnly = await createOk(writer, body({ scope_id: g2, title: "読むだけの相手" }));
-    const sp0 = await count("select count(*) as n from test_specs where tenant_id = $1", [T.tenantId]);
-    const t0 = await ticketsIn(T.tenantId);
-    const l0 = await allLinks();
-    const r403 = await create(e, body({ scope_id: g1, specs: ["戻る確認"], links: [{ kind: "related", other_ticket_id: readOnly["id"] }] }));
-    expect(r403.status, await r403.clone().text()).toBe(403);
-    noFields(await json(r403), "403");
-    expect(await ticketsIn(T.tenantId)).toBe(t0);
-    expect(await count("select count(*) as n from test_specs where tenant_id = $1", [T.tenantId])).toBe(sp0);
-    expect(await allLinks()).toBe(l0);
-  });
-
-  it("K437-API-029 失敗（つなぐ所で DB が落ちる）：links を付けた作成は 500・チケット・本文・確認項目・項目の値・つながりが全部前のまま（1 つの取引）", async () => {
-    const peer = await createOk(writer, body({ title: "落ちる相手" }));
-    await f.admin.query(`create or replace function app.k437_fail3() returns trigger language plpgsql as $$ begin
-      raise exception 'k437 試験の失敗 3'; end $$`);
-    await f.admin.query("create trigger k437_fail3 before insert on ticket_links for each row execute function app.k437_fail3()");
-    const before = { t: await ticketsIn(T.tenantId), sp: await count("select count(*) as n from test_specs where tenant_id = $1", [T.tenantId]), s: await count("select count(*) as n from ticket_sections where tenant_id = $1", [T.tenantId]), l: await allLinks() };
-    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    try {
-      expect((await create(writer, body({ body: { doc: para("戻る") }, specs: ["戻る確認"], links: [{ kind: "related", other_ticket_id: peer["id"] }] }))).status).toBe(500);
-    } finally {
-      spy.mockRestore();
-      await f.admin.query("drop trigger k437_fail3 on ticket_links");
-      await f.admin.query("drop function app.k437_fail3()");
-    }
-    expect(await ticketsIn(T.tenantId)).toBe(before.t);
-    expect(await count("select count(*) as n from test_specs where tenant_id = $1", [T.tenantId])).toBe(before.sp);
-    expect(await count("select count(*) as n from ticket_sections where tenant_id = $1", [T.tenantId])).toBe(before.s);
-    expect(await allLinks()).toBe(before.l);
-  });
-
-  it("K437-API-030 links の形：無い・空の並びは今までどおり 201（つながり 0）。21 件・同じ組を 2 回・知らない鍵・種類が related・derived_from でない・相手が uuid でないは 422（欄 links…）で何も作られない。20 件ちょうどは契約を通る", async () => {
-    const none = await createOk(writer, body({ title: "links 無し" }));
-    const empty = await createOk(writer, body({ title: "links 空", links: [] }));
-    expect(await linkRows(none["id"])).toHaveLength(0);
-    expect(await linkRows(empty["id"])).toHaveLength(0);
-    const before = { t: await ticketsIn(T.tenantId), l: await allLinks() };
-    const other = randomUUID();
-    const many = Array.from({ length: 21 }, () => ({ kind: "related", other_ticket_id: randomUUID() }));
-    for (const links of [
-      many,
-      [{ kind: "related", other_ticket_id: other }, { kind: "related", other_ticket_id: other }],
-      [{ kind: "related", other_ticket_id: other, note: "x" }],
-      [{ kind: "child", other_ticket_id: other }],
-      [{ kind: "related", other_ticket_id: "not-a-uuid" }],
-    ]) {
-      const r = await create(writer, body({ links }));
-      expect(r.status, JSON.stringify(links).slice(0, 80)).toBe(422);
-      expect(fieldsOf(await json(r)).some((x) => x.startsWith("links"))).toBe(true);
-    }
-    expect(await ticketsIn(T.tenantId)).toBe(before.t);
-    expect(await allLinks()).toBe(before.l);
-    const twenty = Array.from({ length: 20 }, () => ({ kind: "related", other_ticket_id: randomUUID() }));
-    const r20 = await create(writer, body({ links: twenty }));
-    expect(r20.status, "20 件は契約を通り、相手が無いので 404").toBe(404);
   });
 });

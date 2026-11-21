@@ -252,7 +252,7 @@ test("K455-M2-04 完了の後は本文・確認項目を変えられない：「
   expect((await specsOf(id))[0]!.checked_at, "チェックは付いたまま").not.toBeNull();
 });
 
-test("K455-M2-05 AI に任せる（確認項目が 0 件）：任せる口を呼ばずに小窓で止まる → 「確認項目を足す」は小窓を閉じるだけ → 理由を書いて任せると口が通り、理由が DB に残る（試験の PC をつなぐ）", async ({ page }) => {
+test("K455-M2-05 AI に任せる（確認項目が 0 件）：任せる口を呼ばずに小窓で止まる → 「確認項目を足す」は確認項目を足す小窓を開く（パネルを閉じた状態でも）→ 理由を書いて任せると口が通り、理由が DB に残る（試験の PC をつなぐ）", async ({ page }) => {
   const me = await newcomer(page, box, "m2-05");
   const pc = await pairedPc(page, me.token, `中間5 の MacBook (m2-05)`);
   pcs.push(pc);
@@ -264,9 +264,23 @@ test("K455-M2-05 AI に任せる（確認項目が 0 件）：任せる口を呼
   await expect(page.getByRole("dialog")).toContainText("確認項目がありません");
   await expect(reasonGo(page)).toBeDisabled();
   expect(posts.n, "小窓が開いただけでは任せる口を呼ばない").toBe(0);
+  const addDialog = page.getByRole("dialog", { name: "確認項目を足す", exact: true });
   await page.getByRole("dialog").getByRole("button", { name: "確認項目を足す", exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(addDialog, "「確認項目を足す」で、確認項目を足す小窓が開く（合図は詳細の一番上が聞く・K-571）").toBeVisible();
   expect(posts.n).toBe(0);
+  await addDialog.getByRole("button", { name: "やめる", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // パネルを閉じていても、足す小窓が開き、パネルも開く
+  const panel = page.getByRole("complementary", { name: "チケットのパネル" });
+  await panel.getByRole("button", { name: "パネルを閉じる" }).click();
+  await expect(panel).toBeHidden();
+  await delegateBtn(page).click();
+  await page.getByRole("dialog").getByRole("button", { name: "確認項目を足す", exact: true }).click();
+  await expect(addDialog).toBeVisible();
+  await expect(panel).toBeVisible();
+  expect(posts.n).toBe(0);
+  await addDialog.getByRole("button", { name: "やめる", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await delegateBtn(page).click();
   await reasonBox(page).fill("　今回は目で見て決めるので使わない　");
   const res = answered(page, "POST", DELEGATE_RE);

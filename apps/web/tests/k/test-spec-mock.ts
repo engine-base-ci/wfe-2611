@@ -202,7 +202,10 @@ export interface OpenOptions {
   count?: number;
   /** 作る面：最初から持たせる行の数（題名「確認項目 1」…） */
   n?: number;
+  /** 詳細：足す小窓を外（親）から開ける形（K-571 が使う）。controlled＝SpecsItem に addOpen を渡す・only＝小窓だけ（SpecAddOnly）。どちらも頁の「外から開く」で開く */
+  ext?: "controlled" | "only";
 }
+export const extBtn = (page: Page): Locator => page.getByRole("button", { name: "外から開く", exact: true });
 /** 開発用の頁を開き、確認項目の欄が出るのを待つ（開くまで読まない詳細は閉じた形のまま） */
 export async function openHost(page: Page, o: OpenOptions): Promise<void> {
   const w = o.width ?? 1440;
@@ -211,10 +214,11 @@ export async function openHost(page: Page, o: OpenOptions): Promise<void> {
   if (o.mode === "detail") {
     q.set("ticket", TICKET);
     q.set("count", String(o.count ?? 0));
+    if (o.ext) q.set("ext", o.ext);
   } else q.set("n", String(o.n ?? 0));
   const res = await page.goto(`${HOST}?${q.toString()}`);
   expect(res?.status(), "開発用の頁 /dev/f4-specs").toBe(200);
-  await expect(specsOf(page)).toBeVisible();
+  await expect(o.ext === "only" ? extBtn(page) : specsOf(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 /** 詳細を口を差し替えて開き、既定では「開く」を押して読ませる（読めなかったときは赤い箱まで） */

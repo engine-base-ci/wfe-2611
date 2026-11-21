@@ -53,7 +53,7 @@ row(R["K63-UI-059"], async (page) => {
   const m = await mockApi(page, { stage: "doing", can_complete: true, can_delegate: true }); // 実行の記録なし
   await openTicketSettled(page);
   await expect(bandOf(page).getByText(MSG.completeHint)).toBeVisible();
-  await expect(k62Band(page).getByRole("button", { name: "AI に任せる" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "AI に任せる", exact: true })).toBeVisible(); // 題の行（K-573）
   await openComplete(page);
   m.on.ticket = () => ({
     status: 200,
@@ -87,7 +87,7 @@ row(R["K63-UI-061"], async (page) => {
     const p = await page.context().newPage();
     await mockApi(p, { stage, can_complete: true, can_delegate: true });
     await openTicket(p);
-    await expect(k62Band(p).getByRole("button", { name: "AI に任せる" }), stage).toBeVisible();
+    await expect(p.getByRole("button", { name: "AI に任せる", exact: true }), stage).toBeVisible(); // 題の行（K-573）
     await expect(completeButton(p), stage).toHaveCount(0);
     await expect(p.getByText(MSG.completeHint), stage).toHaveCount(0);
     await p.close();

@@ -79,7 +79,7 @@ export interface CreateMock {
   listStatus: number;
   /** 下書きを残す口の答えの状態。200 番台以外なら残さない */
   draftSaveStatus: number;
-  /** 会社の項目のマスタ（K-563・種別の id → 並び）と、listTicketFields に飛んだ種別の id（飛んだ順） */
+  /** 会社の項目のマスタ（K-563 の行の形・種別の id → 並び。種別の口 listTicketKinds の各種別の fields に入って来る）と、listTicketFields に飛んだ種別の id（作る面は呼ばないので空のまま） */
   masters: Record<string, unknown[]>;
   fieldReads: string[];
   /** 作る口の次の答え（先頭から使う。空なら 201）。断りを出したいとき（409・404・422・429・5xx）に積む */
@@ -158,7 +158,8 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
       r = ok({ member_id: ME, tenant_id: WS, display_name: "高本", role_id: "owner", scope_id: null });
     else if (p === "/api/v1/scopes")
       r = ok([{ id: SCOPE, name: "営業", tenant_id: WS, ticket_prefix: "EG" }], { limit: 200, writable: [SCOPE] });
-    else if (p === "/api/v1/ticket_kinds") r = ok(KINDS, { limit: 50 });
+    // 会社の項目のマスタは種別の口の答えの各種別の fields に入って来る（X6・K-560。作る面は listTicketFields を呼ばない）
+    else if (p === "/api/v1/ticket_kinds") r = ok(KINDS.map((k) => ({ ...k, fields: m.masters[k.id] ?? [] })), { limit: 50 });
     else if (p === "/api/v1/ticket-fields" && req.method() === "GET") {
       const kind = u.searchParams.get("kind_id") ?? "";
       m.fieldReads.push(kind);
@@ -311,6 +312,27 @@ export async function fillDue(page: Page, ymd: string): Promise<void> {
   await dlg.getByRole("button", { name: `${m}月${d}日（${week}）`, exact: true }).click();
   await dlg.getByRole("button", { name: /にする$/ }).click();
   await expect(dlg).toHaveCount(0);
+}
+
+/** 作る面で親を選ぶ（K-442 が持つ・前の欄でも小窓でも通る）。親の小窓（K-443 の後）は入口「親チケットを決める」の小窓で探して選び「親にする」を押す。
+ *  前の欄（K-443 の前）は「親…」のボタンから打って探し、選ぶ。`fillDue` と同じ考えで、親の欄の形が替わっても、この道具だけを直す。
+ *  q は探す字・row は選ぶ行の名前（正規表現） */
+export async function pickParent(page: Page, q: string, row: RegExp): Promise<void> {
+  const entry = page.getByRole("button", { name: "親チケットを決める", exact: true }).first();
+  const legacy = page.getByRole("button", { name: /^親/ }).first();
+  await expect(entry.or(legacy)).toBeVisible();
+  if ((await entry.count()) > 0) {
+    await entry.click();
+    const d = page.getByRole("dialog", { name: "親チケットを決める", exact: true });
+    await d.getByRole("textbox", { name: "番号か題名で探す", exact: true }).fill(q);
+    await d.getByRole("radio", { name: row }).click();
+    await d.getByRole("button", { name: "親にする", exact: true }).click();
+    await expect(d).toHaveCount(0);
+    return;
+  }
+  await legacy.click();
+  await page.getByRole("combobox", { name: /親/ }).first().fill(q);
+  await page.getByRole("option", { name: row }).click();
 }
 
 /** 本文の欄（K-567 の部品・role=textbox・名前「本文」）。作る面に 1 つ */

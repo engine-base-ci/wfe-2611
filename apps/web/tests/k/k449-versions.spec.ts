@@ -3,7 +3,7 @@
 //   外枠と getTicket は前からの土台（approve-complete.harness.ts の mockApi）。版を読む口 listTicketVersions・戻す口 restoreTicketVersion・項目の変更を読む口 listTicketItemChanges は
 //   網の手前で差し替える（口の葉 K-433 と同時に書いているため。答えの形は 11_tickets/K-433.md の「実施事項」）。差し替えの道具は versions-mock.ts（この葉が持つ）。
 //   固定の待ちは使わない（要素と口の答えを待つ・二度押しは答えを止めて数える）。getByLabel・getByRole・getByText の name は exact。
-//   項目の変更を版へ戻す口は別の葉（K-576）。この葉の「項目の変更を版 N に戻す」は押せない形（薄く・まだ使えません）。
+//   項目の変更を版へ戻す口は別の葉（K-576）。この葉の「項目の変更を版 N に戻す」は在ることだけを見る（押せる形にするのは K-579・K579-UI-001）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -212,7 +212,7 @@ test("K449-UI-006 入力：比べる先を選び直す。選べるのは元よ�
   await expect(page.getByText("本文：版 1 → 版 3", { exact: true })).toBeVisible();
 });
 
-test("K449-UI-007 入力：「項目の変更」に切り替えると URL に of=items が付いて、項目の変更の口が 1 回（比べる点を指さない）・点の一覧・差分（期限・担当者・支払期日）・「項目の変更を版 2 に戻す」は押せない形（薄く・まだ使えません・押しても戻す口は 0 回）。「本文」に戻すと本文を読み直す", async ({
+test("K449-UI-007 入力：「項目の変更」に切り替えると URL に of=items が付いて、項目の変更の口が 1 回（比べる点を指さない）・点の一覧・差分（期限・担当者・支払期日）・「項目の変更を版 2 に戻す」が在る（押せるかは K-579 が決める。この行は在ることだけを見る）。「本文」に戻すと本文を読み直す", async ({
   page,
 }) => {
   const m = await mockVersions(page);
@@ -238,12 +238,8 @@ test("K449-UI-007 入力：「項目の変更」に切り替えると URL に of
     "add:担当者：高本 聖斗",
     "add:支払期日：12/15（火）",
   ]);
-  const btn = restoreBtn(page, "項目の変更", 2);
-  await inert(btn);
-  await expect(btn).toHaveAttribute("title", "まだ使えません");
-  await btn.click({ force: true });
-  await btn.press("Enter");
-  expect(m.restores).toHaveLength(0);
+  // 「項目の変更を版 2 に戻す」は在ることだけを見る（押せる形か押せない形かは K-579 の行 K579-UI-001 が見る＝K-579 が入っても赤くならない）
+  await expect(restoreBtn(page, "項目の変更", 2)).toHaveCount(1);
   expect(m.itemLists).toHaveLength(1);
   await pickBtn(page, "本文").click();
   await ready(page);

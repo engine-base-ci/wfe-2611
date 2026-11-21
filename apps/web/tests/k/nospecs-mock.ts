@@ -59,9 +59,9 @@ export interface NoSpecsMock {
 
 export async function mockNoSpecs(
   page: Page,
-  o: Partial<Pick<NoSpecsMock, "specCount" | "noSpecReason">> = {},
+  o: Partial<Pick<NoSpecsMock, "specCount" | "noSpecReason">> & { band?: Band } = {},
 ): Promise<NoSpecsMock> {
-  const band: Band = { stage: "doing", can_delegate: true };
+  const band: Band = o.band ?? { stage: "doing", can_delegate: true };
   const api = await mockApi(page, band);
   const m: NoSpecsMock = {
     api,

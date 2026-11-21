@@ -24,6 +24,7 @@ import {
   boxOf,
   conflict,
   dialogOf,
+  extBtn,
   failed,
   fiveSpecs,
   forbidden,
@@ -578,6 +579,30 @@ test("K450-UI-027 合図を聞く：詳細で window に kaname:f4:open-spec-add
   await openHost(p2, { mode: "create" });
   await p2.evaluate((id) => window.dispatchEvent(new CustomEvent("kaname:f4:open-spec-add", { detail: { ticketId: id } })), TICKET);
   await expect(dialogOf(p2)).toHaveCount(0);
+});
+
+// 足す小窓を外（親）から開ける口：K-571 が詳細の一番上で合図を聞き、パネルが閉じていても・パネルの無い形でも足す小窓を開けるようにする（X7）
+test("K450-UI-028 外から開ける：SpecsItem に addOpen を渡すと（親が開閉を持つ）畳んだままでも足す小窓が開き、口は 0 回・自分では合図を聞かない。SpecAddOnly（小窓だけ）は開くと足せて、足すと口が 1 回・小窓が閉じて onOpenChange(false)", async ({ page }) => {
+  const m = await mockTestSpecs(page, { specs: fiveSpecs() });
+  await openHost(page, { mode: "detail", count: 5, ext: "controlled" });
+  const reqs = (): number => m.reads + m.adds.length + m.updates.length + m.deletes.length;
+  const before = reqs();
+  await extBtn(page).click();
+  await expect(dialogOf(page)).toBeVisible();
+  expect(reqs(), "外から開いても口は呼ばない（読むのは「開く」を押したときだけ）").toBe(before);
+  await page.getByRole("button", { name: "やめる", exact: true }).click();
+  await expect(dialogOf(page)).toHaveCount(0);
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("kaname:f4:open-spec-add", { detail: { ticketId: id } })), TICKET);
+  await expect(dialogOf(page), "addOpen を渡した親が合図を聞く＝SpecsItem は自分では聞かない").toHaveCount(0);
+  const p2 = await page.context().newPage();
+  const m2 = await mockTestSpecs(p2, { specs: fiveSpecs() });
+  await openHost(p2, { mode: "detail", count: 5, ext: "only" });
+  await extBtn(p2).click();
+  await typeInto(p2, "請求書の宛先が合っている");
+  await press(p2).click();
+  await expect.poll(() => m2.adds.length).toBe(1);
+  await expect(dialogOf(p2)).toHaveCount(0);
+  await expect(specsOf(p2)).toHaveCount(0);
 });
 
 test("K450-MK-001 共有の名前：test-spec-mock.ts が K-452 の links-mock.ts の import している名前と k452-links.spec.ts の toastOf を全部持っている", () => {

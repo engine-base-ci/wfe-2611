@@ -469,7 +469,7 @@ describe("K-565 AI に任せる口の直し：確認項目が 0 件のとき（�
   });
 });
 
-describe("K-565 AI に任せる口の直し：承認の一覧・詳細に理由を出す・仕事の中身は 1 か所・道具・成果物", () => {
+describe("K-565 AI に任せる口の直し：承認の一覧・詳細は答えを変えない・仕事の中身は 1 か所・道具・成果物", () => {
   /** 理由を付けて任せ、PC が終わらせて承認待ちにする。承認の id を返す */
   async function awaiting(name: string, reason: string | null): Promise<{ p: Person; t: string; approval: string }> {
     const { p, pc } = await fresh(name);
@@ -497,24 +497,24 @@ describe("K-565 AI に任せる口の直し：承認の一覧・詳細に理由�
     return data<Record<string, unknown>>(r);
   };
 
-  it("K565-API-020 承認の一覧：理由を付けて任せたチケットの行に no_spec_reason が出る（check_summary は前のまま）。1 件以上で任せた行は null。あとから確認項目が足されたら null", async () => {
+  it("K565-API-020 承認の一覧は答えを変えない：理由を付けて任せたチケットの行にも no_spec_reason の鍵は出ない（鍵の一覧は理由なしで任せた行と同じ・check_summary は前のまま）。理由は tickets.no_spec_reason に残り、承認の帯が出すときは詳細 getTicket の ticket.no_spec_reason（K-560）から読む", async () => {
     const a = await awaiting("一覧の理由の人", "下書きなので確かめる物が無い");
     const item = await queueItem(a.p, a.t);
-    expect(item["no_spec_reason"]).toBe("下書きなので確かめる物が無い");
+    expect(item).not.toHaveProperty("no_spec_reason");
     expect(item["check_summary"]).toBe("検査なし（まだ流していません）");
-    await addSpec(a.t, "あとから足した確認項目");
-    expect((await queueItem(a.p, a.t))["no_spec_reason"]).toBeNull();
+    expect((await rowOf(a.t)).no_spec_reason).toBe("下書きなので確かめる物が無い");
     const b = await awaiting("一覧の理由が無い人", null);
-    expect((await queueItem(b.p, b.t))["no_spec_reason"]).toBeNull();
+    expect(Object.keys(await queueItem(b.p, b.t)).sort()).toEqual(Object.keys(item).sort());
+    expect(JSON.stringify(item)).not.toContain("下書きなので確かめる物が無い");
   });
 
-  it("K565-API-021 承認の詳細：同じ（理由を付けて任せたなら no_spec_reason が出る・1 件以上で任せたなら null・あとから足されたら null）", async () => {
+  it("K565-API-021 承認の詳細も答えを変えない：理由を付けて任せた詳細にも no_spec_reason の鍵は出ず、鍵の一覧は理由なしで任せた詳細と同じ。理由の字は詳細の答えのどこにも出ない", async () => {
     const a = await awaiting("詳細の理由の人", "詳細に出す理由");
-    expect((await detailOf(a.p, a.approval))["no_spec_reason"]).toBe("詳細に出す理由");
-    await addSpec(a.t, "あとから足した確認項目");
-    expect((await detailOf(a.p, a.approval))["no_spec_reason"]).toBeNull();
+    const d = await detailOf(a.p, a.approval);
+    expect(d).not.toHaveProperty("no_spec_reason");
+    expect(JSON.stringify(d)).not.toContain("詳細に出す理由");
     const b = await awaiting("詳細の理由が無い人", null);
-    expect((await detailOf(b.p, b.approval))["no_spec_reason"]).toBeNull();
+    expect(Object.keys(await detailOf(b.p, b.approval)).sort()).toEqual(Object.keys(d).sort());
   });
 
   it("K565-API-022 守り × 任せる関数を直に呼ぶ（2 層目）：理由 501 字・空白だけは {ok:false, code:'REASON_INVALID'} で何も書かない。一つ引数の ticket_delegate は無く、二つ引数の方は security definer で kaname_app だけ", async () => {

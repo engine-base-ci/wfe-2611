@@ -1,5 +1,6 @@
 // 項目の表（開発用の頁 /dev/f4-items・K-569 が持つ）の画面の試験の共通の道具。口は網の手前で差し替える：
-//   GET   /api/v1/ticket-fields?kind_id=…        → { data: TicketField[], meta }（K-563・鍵 7：id・name・field_type・required・description・options・position）
+//   GET   /api/v1/ticket_kinds                    → { data: [{ id, name, fields: TicketField[] }], meta }（K-560・各種別の fields が会社の項目のマスタ。鍵 7：id・name・field_type・required・description・options・position。作る面はここから読み、次の口は呼ばない）
+//   GET   /api/v1/ticket-fields?kind_id=…        → listTicketFields（K-563）。作る面は呼ばない（呼んだら reads に残り試験が赤くなる）
 //   GET   /api/v1/tickets/:id                    → { data: { ticket, fields: (TicketField + value)[], completed? } }（K-560 の fields・鍵 8）
 //   PATCH /api/v1/tickets/:id   ← { fields: { <項目の id>: 値 } } → 200（K-564）／409 E-FLD-001〜004・404・403・503
 //   ほか、頁が種別・メンバー・自分を読む口（ticket_kinds・members・auth-ext/me）を最小の答えで返す。
@@ -121,9 +122,11 @@ export type Value = string | number | boolean | string[] | null;
 export interface FieldsMock {
   /** 種別ごとのマスタ（kind_id → 並び） */
   masters: Record<string, FieldApi[]>;
-  /** 種別ごとの読む口の答えの状態。200 以外なら体はエラー（503 など） */
-  readStatus: Record<string, number>;
-  /** listTicketFields に飛んだ kind_id（飛んだ順） */
+  /** 種別の口（ticket_kinds）の答えの状態。200 以外なら体はエラー（503 など） */
+  kindsStatus: number;
+  /** 種別の口に飛んだ回数（作る面は 1 回・「読み直す」で 1 回増える） */
+  kindReads: number;
+  /** listTicketFields に飛んだ kind_id（作る面は呼ばないので空のまま） */
   reads: string[];
   /** 詳細（getTicket）のマスタと値。値は項目の id → 値（null は無い） */
   detail: FieldApi[];
@@ -147,11 +150,12 @@ export const fieldsOf = (master: FieldApi[], values: Record<string, Value>) =>
 
 export async function mockFields(
   page: Page,
-  o: Partial<Pick<FieldsMock, "masters" | "readStatus" | "detail" | "values" | "completed">> = {},
+  o: Partial<Pick<FieldsMock, "masters" | "kindsStatus" | "detail" | "values" | "completed">> = {},
 ): Promise<FieldsMock> {
   const m: FieldsMock = {
     masters: o.masters ?? { [KIND_A]: MASTER_ALL, [KIND_B]: MASTER_B },
-    readStatus: o.readStatus ?? {},
+    kindsStatus: o.kindsStatus ?? 200,
+    kindReads: 0,
     reads: [],
     detail: o.detail ?? MASTER_ALL,
     values: o.values ?? {},
@@ -184,14 +188,19 @@ export async function mockFields(
       };
     else if (p === "/api/auth-ext/me")
       r = ok({ member_id: ME, tenant_id: WS, display_name: "高本", role_id: "owner", scope_id: null });
-    else if (p === "/api/v1/ticket_kinds")
-      r = ok(
-        [
-          { id: KIND_A, name: "タスク" },
-          { id: KIND_B, name: "課題" },
-        ],
-        { limit: 50 },
-      );
+    else if (p === "/api/v1/ticket_kinds") {
+      m.kindReads++;
+      r =
+        m.kindsStatus !== 200
+          ? err(m.kindsStatus, "E-PAGE-003")
+          : ok(
+              [
+                { id: KIND_A, name: "タスク", fields: m.masters[KIND_A] ?? [] },
+                { id: KIND_B, name: "課題", fields: m.masters[KIND_B] ?? [] },
+              ],
+              { limit: 50 },
+            );
+    }
     else if (p === "/api/v1/members")
       r = ok(
         [
@@ -203,8 +212,7 @@ export async function mockFields(
     else if (p === "/api/v1/ticket-fields" && method === "GET") {
       const kind = u.searchParams.get("kind_id") ?? "";
       m.reads.push(kind);
-      const st = m.readStatus[kind] ?? 200;
-      r = st !== 200 ? err(st, "E-PAGE-003") : ok(m.masters[kind] ?? [], { limit: 200 });
+      r = ok(m.masters[kind] ?? [], { limit: 200 });
     } else if (p === `/api/v1/tickets/${TICKET_ID}` && method === "GET") {
       m.ticketReads++;
       r = ok({

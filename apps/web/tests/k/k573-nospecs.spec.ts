@@ -31,6 +31,7 @@ import {
   wrongStage,
 } from "./nospecs-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { bandOf, pending } from "../features/F5/approve-complete.harness";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -388,4 +389,31 @@ test("K573-UI-018 入口の確かめ（ブラウザを使わない）：「確�
   expect(src).toMatch(/OPEN_SPEC_ADD_EVENT\s*=\s*"kaname:f4:open-spec-add"/);
   const band = readFileSync(join(WEB, "features/F5/delegate/delegate-band.tsx"), "utf8");
   expect(band, "delegate-band.tsx が specCount を読んでいない").toMatch(/specCount/);
+});
+
+// X8：「AI に任せる」は下絵 v2 のとおり題の行に出る（F5 の帯は状態の知らせだけ）
+test("K573-UI-019 入口の置き場：「AI に任せる」は題の行（header.k-page-head の中）に 1 つだけ出て、帯（region「AI に任せる」）の中には無い。押すと同じ小窓が開き、止まった帯の中にも無い", async ({ page }) => {
+  await mockNoSpecs(page);
+  await openDetail(page);
+  await expect(page.locator("header.k-page-head").getByRole("button", { name: "AI に任せる", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "AI に任せる", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "AI に任せる" }).getByRole("button")).toHaveCount(0);
+  await delegateBtn(page).click();
+  await expect(dlg(page)).toBeVisible();
+  await expect(goBtn(page)).toBeDisabled();
+});
+
+// 承認のカードの「検査なし」の横に、確認項目を使わない理由を出す（getTicket の no_spec_reason・D-150.45）
+test("K573-UI-020 承認のカード：承認待ちの詳細で、確認の要約（検査なし）の横に「確認項目を使わない理由：…」が出る（決められる人の帯・決められない人の帯とも）。理由が無いチケットでは出ない", async ({ page }) => {
+  await mockNoSpecs(page, { specCount: 0, noSpecReason: REASON, band: { stage: "awaiting_approval", approval: pending() } });
+  await openDetail(page);
+  await expect(bandOf(page)).toContainText(`確認項目を使わない理由：${REASON}`);
+  const p2 = await page.context().newPage();
+  await mockNoSpecs(p2, { specCount: 0, noSpecReason: REASON, band: { stage: "awaiting_approval", approval: pending({ can_decide: false }) } });
+  await openDetail(p2);
+  await expect(p2.getByRole("region", { name: "AI に任せる" })).toContainText(`確認項目を使わない理由：${REASON}`);
+  const p3 = await page.context().newPage();
+  await mockNoSpecs(p3, { specCount: 0, noSpecReason: null, band: { stage: "awaiting_approval", approval: pending() } });
+  await openDetail(p3);
+  await expect(bandOf(p3)).not.toContainText("確認項目を使わない理由");
 });
