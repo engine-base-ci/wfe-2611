@@ -16,8 +16,8 @@ DECISIONS = ROOT / "01_hearing" / "決定ログ_進行中.md"
 SELF = ROOT / "11_tickets" / "K-430.md"
 COUNT = 58
 IMPROVED = {2, 3, 5, 8, 10, 12, 14, 15}  # 2026-11-21 に「改めた」に書き換えた行（番号は残す）
-REP_ANSWER = {35, 36, 37, 39, 41, 42, 43, 44}  # 代表の決め：高本さん ＋ answer=<印> を持つ行
-REP_WORD_ONLY = {38, 40, 45}  # 代表の言葉（答えの記録は無い）：高本さん・answer= を持たない行
+REP_ANSWER = set(range(35, 46))  # 代表の決め：高本さん ＋ answer=<印> を持つ行（決め 10〜13 の行は answer=bc3c857621bc・2026-11-21 に 7 つまとめて確かめた）
+REP_WORD_ONLY: set[int] = set()  # 印の無い代表の言葉だけの行は無くなった
 ANSWER = re.compile(r"answer=([0-9a-f]{12})")
 
 
