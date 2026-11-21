@@ -2,7 +2,7 @@
 //   （実 Chrome・口は網の手前で差し替え：前からの土台 mockApi の上に tests/k/links-mock.ts・実装より先に積む）。
 //   口の形は口の葉 K-441 の md（listTicketLinks・createTicketLink・deleteTicketLink・断り E-LNK-001〜003）と同じ。
 //   子の一覧は listTicketLinks の答えの meta.children（K-441）。候補は前からの一覧の口 listTickets（view=all・q・グループは行の scope＝K-560）で探す。
-//   区画は閉じた形が既定（見出しの行に件数 子 N ・ つながり M と「開く」）。「開く」を押したときに口を 1 回読む（k237 の口の数 6 を保つ・K452-UI-026）。
+//   カードは閉じた形が既定（見出しの行に件数 子 N ・ つながり M と「開く」）。「開く」を押したときに口を 1 回読む（k237 の口の数 6 を保つ・K452-UI-026）。
 //   つながりは「関連」「派生元」の 2 つだけ（D-150.16・D-150.22）。画面は役の名前で出し分けず、口の答え（can_remove・visible・side）で出し分ける。
 //   見ること：足す・外すの結果は画面だけでなく、開き直して口を読み直した答えにも出る。固定の待ちは使わない（要素と口の数を待つ）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -89,12 +89,13 @@ test("K452-UI-002 空：子もつながりも 0 件の詳細は「子チケッ�
   await expect(card(page).getByRole("button", { name: "つながりを足す", exact: true })).toBeEnabled();
 });
 
-test("K452-UI-003 読めない：つながりの口が 503 のとき、カードの中に role=alert で口の文（E-PAGE-003）と「もう一度読む」。本文の区画は読める。口を直して「もう一度読む」を押すと口の 2 回目で一覧が出る", async ({
+test("K452-UI-003 読めない：つながりの口が 503 のとき、カードの中に role=alert で口の文（E-PAGE-003）と「もう一度読む」。詳細の題の行は読める。口を直して「もう一度読む」を押すと口の 2 回目で一覧が出る", async ({
   page,
 }) => {
   const { l } = await openLinks(page, { readStatus: 503 });
   await expect(card(page).getByRole("alert")).toContainText(msg("E-PAGE-003"));
-  await expect(page.getByRole("heading", { level: 2, name: "目的" })).toBeVisible();
+  // 本文の形（区画 → 自由な 1 枚）に依らず、カードの上の題の行が読めること（詳細の外枠は壊れない）
+  await expect(page.getByRole("heading", { level: 1, name: "問い合わせ（山田様）に一次返信する" })).toBeVisible();
   l.readStatus = 200;
   await card(page).getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(heading3(page, "つながり 2")).toBeVisible();

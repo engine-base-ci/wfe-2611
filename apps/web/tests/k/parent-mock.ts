@@ -6,6 +6,7 @@
 //     PATCH /api/v1/tickets/:id（updateTicket）    ← { parent_ticket_id: uuid | null }（頭 idempotency-key）→ 200 { data: { ticket: { id, number, updated_at, parent_ticket_id }, changed, message_id } }（K-440）
 //     失敗は KanameError の形 { error, code, message }（K-440：親にできない＝409 E-TKT-001〜004・無い・選べない親＝404 E-PAGE-001・書けない＝403。404・409 に field・details は付けない＝控え帳）
 //   作る面の口（createTicket・下書き）は前からの土台 create-mock.ts の mockCreate をそのまま使う（ここは親の候補の一覧だけを足す）。
+//   置き場所（2026-11-21・新しい形）：作る面は見出しの上の入口と項目の表の「親」の行の 2 か所（K-442 の ParentSlot）・詳細は右のパネル「関連」の区の「親」の行（K-571）。道具は置き場所を知らない（呼ぶ側の試験が絞る）。
 //   名前と日付は下絵 /dev/mock/f4 の見本（f4-parent-dialog・f4-parent-none・f4-parent-limit）と同じにする（matchMock で字を比べるため）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
@@ -148,7 +149,16 @@ const item = (r: Row) => ({
 });
 const detailOf = (r: Row) => ({
   ticket: { id: r.id, number: r.number, title: r.title, due_on: r.due_on, start_on: null, priority: "mid" },
-  sections: [],
+  // 新しい形の答え（K-560）：本文は 1 枚・会社の項目と確認項目の数・親と子とつながりの数。区画（sections）は持たない
+  body: { doc: { type: "doc", content: [] }, text: "", version: 0 },
+  fields: [],
+  spec_count: 0,
+  spec_unchecked: 0,
+  no_spec_reason: null,
+  parent: null,
+  child_count: 0,
+  link_count: 0,
+  results: {},
   kind: { id: TASK, name: "タスク" },
   stage: { name: r.stage },
   assignee: r.assignee,

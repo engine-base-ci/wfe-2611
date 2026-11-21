@@ -3,7 +3,9 @@
 //   口は網の手前で差し替える（作る面は前からの土台 create-mock.ts の mockCreate ＋ tests/k/parent-mock.ts の候補の一覧・
 //   詳細は前からの土台 mockApi ＋ parent-mock.ts の setupDetail）。口の形は K-440（updateTicket の親の組・E-TKT-001〜004）・K-92（一覧の口の q）の md と、
 //   K-560 が足す口（一覧の行の scope・getTicket の parent）に合わせた。形が変わったら parent-mock.ts だけを直す。
-//   作る面は下書きから戻した値（期限・担当者・必須の区画）で開く（期限の入れ方は K-444 で変わるので、この試験は期限の欄に触らない）。
+//   作る面は下書きから戻した値（期限・担当者）で開く（期限の入れ方は K-444 で変わるので、この試験は期限の欄に触らない）。
+//   置き場所（2026-11-21・新しい形）：作る面は見出しの上の入口 `.k-f4d-parent` と項目の表の「親」の行の 2 か所に同じ値（K-442 の `ParentSlot`）・
+//   詳細は右のパネル「関連」の区の「親」の行（K-571 の項目の表の `slots.parent`）。下書きの形は K-442 の新しい形（`sections` は無い）。
 //   時計は 2026-11-23（月）10:00（日本時間）に止める。画面は役の名前で出し分けず、口の答えで出し分ける（書けない人は押すと口が 403）。
 //   固定の待ちは使わない（要素と答えを待つ・二度押しは答えを止めて見る）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
@@ -43,7 +45,6 @@ const DRAFT_BODY = {
   due_on: "2026-12-01",
   start_on: "2026-11-30",
   priority: "mid",
-  sections: { purpose: "月末の請求を出す", done: "先方が請求書を受け取った", todo: "- 請求書を作る" },
   notify_member_ids: [],
 };
 
@@ -53,15 +54,19 @@ const pick = (p: Page, name: RegExp | string) => dlg(p).getByRole("radio", { nam
 const decide = (p: Page) => dlg(p).getByRole("button", { name: "親にする", exact: true });
 const cancel = (p: Page) => dlg(p).getByRole("button", { name: "やめる", exact: true });
 const copyBox = (p: Page) => dlg(p).getByRole("checkbox", { name: "親の担当・取引先・節目を写す", exact: true });
-const entryBtn = (p: Page) => p.getByRole("button", { name: ENTRY, exact: true });
-const chip = (p: Page) => p.locator(".k-f4-par-chip");
+/** 作る面の見出しの上の入口と札（`.k-f4d-parent`）。項目の表の「親」の行は rowEntry・rowChip */
+const entryBtn = (p: Page) => p.locator(".k-f4d-parent").getByRole("button", { name: ENTRY, exact: true });
+const chip = (p: Page) => p.locator(".k-f4d-parent .k-f4-par-chip");
+const createRow = (p: Page) => p.getByRole("group", { name: "項目", exact: true }).locator(".k-f4d-pair").filter({ has: p.locator(".k-f4d-name", { hasText: /^親$/ }) });
+const rowEntry = (p: Page) => createRow(p).getByRole("button", { name: ENTRY, exact: true });
+const rowChip = (p: Page) => createRow(p).locator(".k-f4-par-chip");
 const makeBtn = (p: Page) => p.getByRole("button", { name: "作る", exact: true });
 const assignee = (p: Page) => p.getByRole("combobox", { name: "担当者" });
 /** 詳細の右のパネルの「親」の行 */
 const panelRow = (p: Page) =>
   p
-    .locator('aside[aria-label="チケットのパネル"] .k-detail-field')
-    .filter({ has: p.locator("dt", { hasText: /^親$/ }) });
+    .locator('aside[aria-label="チケットのパネル"] .k-f4d-pair')
+    .filter({ has: p.locator(".k-f4d-name", { hasText: /^親$/ }) });
 
 async function createWith(page: Page, body: Record<string, unknown> = {}, width = 1440, prep?: (l: ListState) => void) {
   await page.clock.setFixedTime(NOW);
@@ -104,11 +109,12 @@ async function detailPick(page: Page, q: string, row: RegExp) {
 }
 
 // ================================================================ 作る面
-test("K443-UI-001 入口：作る面の「親チケットを決める」は、開く前も開いた直後も一覧の口を呼ばず、押すと小窓（説明・探す欄・やめる・親にする＝押せない）が開く", async ({
+test("K443-UI-001 入口：作る面の「親チケットを決める」は見出しの上と項目の表の「親」の行の 2 か所にあり、開く前も開いた直後も一覧の口を呼ばず、押すと小窓（説明・探す欄・やめる・親にする＝押せない）が開く", async ({
   page,
 }) => {
   const { l } = await createWith(page);
   await expect(entryBtn(page)).toBeVisible();
+  await expect(rowEntry(page)).toBeVisible();
   expect(l.calls).toEqual([]);
   await entryBtn(page).click();
   await expect(dlg(page)).toBeVisible();
@@ -117,6 +123,13 @@ test("K443-UI-001 入口：作る面の「親チケットを決める」は、�
   await expect(cancel(page)).toBeEnabled();
   await expect(decide(page)).toBeDisabled();
   await expect(dlg(page).getByRole("radio")).toHaveCount(0);
+  expect(l.calls).toEqual([]);
+  // 項目の表の「親」の行の入口も、同じ小窓（空の探す欄）を開く
+  await cancel(page).click();
+  await expect(dlg(page)).toHaveCount(0);
+  await rowEntry(page).click();
+  await expect(dlg(page)).toBeVisible();
+  await expect(search(page)).toHaveValue("");
   expect(l.calls).toEqual([]);
 });
 
@@ -206,7 +219,7 @@ test("K443-UI-006 入力：選ぶと親の期限の注意と「写す」チェ�
   await expect(decide(page)).toBeEnabled();
 });
 
-test("K443-UI-007 入力：「写す」が入ったまま「親にする」を押すと、札に番号と題名が出て担当者が親の担当者（山田）になり、作る口へ親と担当者が届く", async ({
+test("K443-UI-007 入力：「写す」が入ったまま「親にする」を押すと、札に番号と題名が 2 か所（見出しの上・項目の表の行）に出て担当者が親の担当者（山田）になり、作る口へ親と担当者が届く", async ({
   page,
 }) => {
   const { m } = await createWith(page);
@@ -216,6 +229,7 @@ test("K443-UI-007 入力：「写す」が入ったまま「親にする」を�
   await decide(page).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect(chip(page)).toContainText(CHIP);
+  await expect(rowChip(page)).toContainText(CHIP);
   await expect(assignee(page)).toContainText("山田");
   await makeBtn(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
@@ -249,7 +263,7 @@ test("K443-UI-008 入力：「写す」を外して「親にする」を押す�
   await settledDetail(page);
 });
 
-test("K443-UI-009 入力：決めた親を「親を外す」で外すと札が消えて「親チケットを決める」が戻り、作る口へ親は届かない", async ({
+test("K443-UI-009 入力：決めた親を項目の表の行の「親を外す」で外すと、札が 2 か所とも消えて「親チケットを決める」が戻り、作る口へ親は届かない", async ({
   page,
 }) => {
   const { m } = await createWith(page);
@@ -257,9 +271,12 @@ test("K443-UI-009 入力：決めた親を「親を外す」で外すと札が�
   await pick(page, /EG-124/).click();
   await decide(page).click();
   await expect(chip(page)).toContainText(CHIP);
-  await chip(page).getByRole("button", { name: "親を外す", exact: true }).click();
+  await expect(rowChip(page)).toContainText(CHIP);
+  await rowChip(page).getByRole("button", { name: "親を外す", exact: true }).click();
   await expect(chip(page)).toHaveCount(0);
+  await expect(rowChip(page)).toHaveCount(0);
   await expect(entryBtn(page)).toBeVisible();
+  await expect(rowEntry(page)).toBeVisible();
   await makeBtn(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
   expect(m.creates[0]!["parent_ticket_id"] ?? null).toBeNull();
@@ -327,11 +344,12 @@ test("K443-UI-012 入口：キーボードで開き（Enter）、探す欄に焦
   expect(l.calls).toEqual([]);
 });
 
-test("K443-UI-013 入口：下書きから戻した親は番号と題名の札で出る（候補の詳細を 1 回読む）。決めた親は下書きに残り、再読み込みで札に戻る", async ({
+test("K443-UI-013 入口：下書きから戻した親は番号と題名の札で 2 か所に出る（候補の詳細を 1 回だけ読む）。決めた親は下書きに残り、再読み込みで札に戻る", async ({
   page,
 }) => {
   const { m, l } = await createWith(page, { parent_ticket_id: J150.id });
   await expect(chip(page)).toContainText("親：JD-150 京蟻 保守運用（年間）");
+  await expect(rowChip(page)).toContainText("親：JD-150 京蟻 保守運用（年間）");
   expect(l.reads).toBe(1);
   await chip(page).getByRole("button", { name: "親を外す", exact: true }).click();
   await openDlg(page, "保守");

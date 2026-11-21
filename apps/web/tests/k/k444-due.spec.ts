@@ -2,7 +2,8 @@
 //   正のモック：/dev/mock/f4 の f4-due-dialog・f4-due-past（下絵・2026-11-20）。
 //   詳細で期限を変える小窓（理由が必須・期限をなくす・失敗の出し方）は段 8 の K-483（口）・K-484（画面）の持ち物で、この葉は作る面だけ。
 //   口は網の手前で差し替える（前からの土台 create-mock.ts の mockCreate。作る口の createTicket の `due_on` は今ある口）。
-//   作る面は下書きから戻した値（期限以外の必須）で開く。時計は 2026-11-23（月）10:00（日本時間）に止める。
+//   作る面は下書きから戻した値（期限以外の必須）で開く。置き場所（2026-11-21・新しい形）：期限の欄は項目の表の「期限」の行（K-442 の DueSlot）。
+//   下書きの形は K-442 の新しい形（sections は無い）。時計は 2026-11-23（月）10:00（日本時間）に止める。
 //   今日は日本時間の日付で、小窓を開くたびに数える。期限は日付だけ（時刻の行は押せない形）・過去は選べない。
 //   固定の待ちは使わない（要素と答えを待つ）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -20,11 +21,12 @@ const BODY = {
   kind_id: TASK,
   assignee_member_id: ME,
   priority: "mid",
-  sections: { purpose: "月末の請求を出す", done: "先方が請求書を受け取った", todo: "- 請求書を作る" },
   notify_member_ids: [],
 };
 
 const dueBtn = (p: Page) => p.getByRole("button", { name: "期限", exact: true });
+/** 項目の表の「期限」の行（左の名前に必須の印・右が欄） */
+const duePair = (p: Page) => p.locator(".k-f4d-pair").filter({ has: dueBtn(p) });
 const dlgC = (p: Page) => p.getByRole("dialog", { name: "期限を決める", exact: true });
 const day = (d: Locator, name: string) => d.getByRole("button", { name, exact: true });
 const quick = (d: Locator, label: string) => d.getByRole("button", { name: new RegExp(`^${label}`) });
@@ -54,12 +56,8 @@ test("K444-UI-001 入口：作る面の期限の欄は「日付を選ぶ」の�
   const m = await createWith(page, { due_on: undefined });
   const writes = countWrites(page);
   await expect(dueBtn(page)).toContainText("日付を選ぶ");
-  await expect(
-    page
-      .locator(".k-create-assign-row")
-      .filter({ has: dueBtn(page) })
-      .locator(".k-req"),
-  ).toHaveCount(1);
+  await expect(duePair(page).locator(".k-f4d-req-mark")).toHaveCount(1);
+  await expect(duePair(page).locator(".k-req")).toHaveCount(0);
   await dueBtn(page).click();
   const d = dlgC(page);
   await expect(d).toBeVisible();
@@ -207,7 +205,7 @@ test("K444-UI-009 失敗：作る口が期限を断ると（409・E-VAL-012・�
       : route.fallback(),
   );
   await makeBtn(page).click();
-  const row = page.locator(".k-create-assign-row").filter({ has: dueBtn(page) });
+  const row = duePair(page);
   await expect(row.getByText(msgOf("E-VAL-012"), { exact: true })).toBeVisible();
   await expect(dueBtn(page)).toHaveAttribute("aria-invalid", "true");
   await expect(dueBtn(page)).toContainText("12/01（火）");
@@ -221,7 +219,7 @@ test("K444-UI-010 入口：下書きから戻した過去の期限（11/20）は
   const m = await createWith(page, { due_on: "2026-11-20" });
   await expect(dueBtn(page)).toContainText("11/20（金）");
   await makeBtn(page).click();
-  const row = page.locator(".k-create-assign-row").filter({ has: dueBtn(page) });
+  const row = duePair(page);
   await expect(row.getByText(msgOf("E-VAL-012"), { exact: true })).toBeVisible();
   expect(m.creates).toEqual([]);
   await dueBtn(page).click();
