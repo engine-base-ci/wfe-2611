@@ -122,18 +122,17 @@ export async function fillDue(page: Page, ymd: string): Promise<void> {
   await dlg.getByRole("button", { name: /にする$/ }).click();
   await expect(dlg).toHaveCount(0);
 }
-/** チェックリストの区画（行の欄・K-442）に項目を入れる。text は「- 」で始まる行（先頭の「- 」と「- [x] 」は外して 1 行 1 件）。
- *  1 件目は最初から在る欄に、2 件目からは「＋ 項目を足す」で足して書く */
-async function fillRows(page: Page, name: string, text: string): Promise<void> {
-  const items = text
-    .split("\n")
-    .map((l) => l.replace(/^\s*-\s*(\[[ xX]\]\s*)?/, "").trim())
-    .filter((l) => l !== "");
-  const list = page.getByRole("list", { name, exact: true });
-  const field = page.locator(".k-field").filter({ has: list });
-  for (const [i, t] of items.entries()) {
-    if (i > 0) await field.getByRole("button", { name: "＋ 項目を足す", exact: true }).click();
-    await list.getByRole("textbox", { name: `${i + 1} 件目`, exact: true }).fill(t);
+/** 本文（見たまま編集・K-442）に字を書く。text の行ごとに改行して打つ（先頭の「- 」はそのまま字として入る。変換は通さない）。
+ *  薄い説明の節（ひな形）があれば最初のそこへ、無ければ本文の先頭へ打つ */
+async function writeBody(page: Page, text: string): Promise<void> {
+  const box = page.getByRole("textbox", { name: "本文", exact: true });
+  await expect(box).toBeVisible();
+  const ghost = box.locator('p[data-ghost="true"]').first();
+  if ((await ghost.count()) > 0) await ghost.click();
+  else await box.click();
+  for (const [i, line] of text.split("\n").entries()) {
+    if (i > 0) await page.keyboard.press("Enter");
+    await page.keyboard.type(line);
   }
 }
 /** 左のメニューの「チケットを作る」から作る → 詳細へ。できたチケットの id を返す */
@@ -150,9 +149,7 @@ export async function createTicket(page: Page, me: Person, title: string, body: 
   await page.getByRole("option", { name: me.name, exact: true }).click();
   // 期限：日付の欄でも小窓のボタンでも入れる（fillDue・apps/web/tests/k/create-mock.ts の fillDue の写し）
   await fillDue(page, jst(3));
-  await page.getByRole("textbox", { name: "目的", exact: true }).fill(body.purpose);
-  await fillRows(page, "完了の条件", body.done);
-  await fillRows(page, "実施事項", body.todo);
+  await writeBody(page, [body.purpose, body.done, body.todo].join("\n"));
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect.poll(() => pathOf(page), "作ったら詳細へ移る").toMatch(/^\/tickets\/[0-9a-f-]{36}$/);
   await expect(h1(page, title)).toBeVisible();

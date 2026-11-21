@@ -1,4 +1,4 @@
-// 作る画面（/tickets?new=1）の試験の網の手前の差し替え（K-224・K-225 の試験が使う）。口の形は前からある口（K-60）と一覧の口（K-92）。
+// 作る画面（/tickets?new=1）の試験の網の手前の差し替え（K-224・K-442 の試験が使う。K-225 の試験は K-442 が消した）。口の形は前からある口（K-60）と一覧の口（K-92）。
 //   本人の Bridge（127.0.0.1:38617）に届かせない（網の手前で 404）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, type Page, type Request, type Route } from "@playwright/test";
@@ -13,34 +13,34 @@ export const ISSUE = "44444444-0000-4000-8000-000000000002";
 export const NEW_ID = "0193c5a0-0000-7000-8000-00000000c224";
 const API_RE = /\/api\/(v1|auth-ext|auth)\//;
 
-const sec = (key: string, label: string, mode = "show", hint: string | null = null) => ({
-  key,
-  label,
-  mode,
-  position: 0,
-  content_type: "text",
-  hint,
+/** 種別のひな形（K-561 の形：見出しと説明の節が全部 attrs.ghost＝薄い字）。K-442 が作る面の本文に入れる */
+const ghost = (type: "heading" | "paragraph", text: string) => ({
+  type,
+  attrs: type === "heading" ? { level: 2, ghost: true } : { ghost: true },
+  content: [{ type: "text", text }],
 });
+export const TEMPLATE_TASK = {
+  type: "doc",
+  content: [
+    ghost("heading", "目的"),
+    ghost("paragraph", "このチケットで何を実現したいかを書きます"),
+    ghost("heading", "完了の条件"),
+    ghost("paragraph", "どうなれば終わりかを書きます"),
+  ],
+};
+export const TEMPLATE_ISSUE = {
+  type: "doc",
+  content: [
+    ghost("heading", "起きていること"),
+    ghost("paragraph", "いま何が起きているかを書きます"),
+    ghost("heading", "影響"),
+    ghost("paragraph", "誰に何の影響があるかを書きます"),
+  ],
+};
+/** 種別の口の答え（K-560：body_template を足した。sections は K-575 まで残るので空の並びで返す） */
 export const KINDS = [
-  {
-    id: TASK,
-    name: "タスク",
-    sections: [
-      sec("purpose", "目的", "required"),
-      sec("done", "完了の条件", "required", "ここからテスト仕様の案ができる"),
-      sec("todo", "実施事項", "required"),
-      sec("risks", "リスクと懸念"),
-    ],
-  },
-  {
-    id: ISSUE,
-    name: "課題",
-    sections: [
-      sec("happening", "起きていること", "required"),
-      sec("impact", "影響", "required"),
-      sec("done", "完了の条件", "required"),
-    ],
-  },
+  { id: TASK, name: "タスク", sections: [], body_template: TEMPLATE_TASK },
+  { id: ISSUE, name: "課題", sections: [], body_template: TEMPLATE_ISSUE },
 ];
 export const MEMBERS = [
   { id: ME, display_name: "高本", kind_id: "human", deleted_at: null, suspended_at: null },
@@ -48,7 +48,7 @@ export const MEMBERS = [
   { id: BOSS, display_name: "佐藤", kind_id: "human", deleted_at: null, suspended_at: null },
 ];
 
-type Reply = { status: number; body: unknown };
+export type Reply = { status: number; body: unknown };
 const ok = (data: unknown, meta: Record<string, unknown> = {}): Reply => ({ status: 200, body: { data, meta } });
 
 export interface CreateMock {
@@ -64,6 +64,45 @@ export interface CreateMock {
   listStatus: number;
   /** 下書きを残す口の答えの状態。200 番台以外なら残さない */
   draftSaveStatus: number;
+  /** 会社の項目のマスタ（K-563・種別の id → 並び）と、listTicketFields に飛んだ種別の id（飛んだ順） */
+  masters: Record<string, unknown[]>;
+  fieldReads: string[];
+  /** 作る口の次の答え（先頭から使う。空なら 201）。断りを出したいとき（409・404・422・429・5xx）に積む */
+  createReplies: Reply[];
+  /** 作る口の答えを止めておく門（holdCreate が閉じ、返した関数で開く。二度押しの確かめ） */
+  createGate: Promise<void>;
+}
+
+/** 作った後の詳細の答え（K-560 の形）。最後に作った体から組む：本文は {doc, text, version: 1}・項目は種別のマスタ＋送った値・確認項目は数だけ */
+function detailOf(m: CreateMock) {
+  const sent = (m.creates[m.creates.length - 1] ?? {}) as {
+    kind_id?: string;
+    body?: { doc?: { content?: unknown[] } };
+    fields?: Record<string, unknown>;
+    specs?: string[];
+  };
+  const master = (m.masters[sent.kind_id ?? ""] ?? []) as { id: string }[];
+  const textOf = (n: unknown): string => {
+    const x = n as { text?: string; content?: unknown[] };
+    return typeof x.text === "string" ? x.text : (x.content ?? []).map(textOf).join("");
+  };
+  const doc = sent.body?.doc ?? { type: "doc", content: [] };
+  return {
+    ticket: { id: NEW_ID, number: "EG-133", title: "作った", due_on: null, start_on: null, priority: "mid" },
+    sections: [],
+    body: { doc, text: (doc.content ?? []).map(textOf).join("\n"), version: sent.body?.doc ? 1 : 0 },
+    fields: master.map((f) => ({ ...f, value: sent.fields?.[f.id] ?? null })),
+    spec_count: (sent.specs ?? []).length,
+    spec_unchecked: (sent.specs ?? []).length,
+    no_spec_reason: null,
+    parent: null,
+    child_count: 0,
+    link_count: 0,
+    results: {},
+    kind: { name: "タスク" },
+    stage: { name: "未着手" },
+    assignee: { display_name: "高本" },
+  };
 }
 
 export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promise<CreateMock> {
@@ -76,6 +115,10 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
     drafts: [],
     listStatus: 200,
     draftSaveStatus: 201,
+    masters: {},
+    fieldReads: [],
+    createReplies: [],
+    createGate: Promise.resolve(),
     ...o,
   };
   await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), `tok-${WS}`);
@@ -97,7 +140,11 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
     else if (p === "/api/v1/scopes")
       r = ok([{ id: SCOPE, name: "営業", tenant_id: WS, ticket_prefix: "EG" }], { limit: 200, writable: [SCOPE] });
     else if (p === "/api/v1/ticket_kinds") r = ok(KINDS, { limit: 50 });
-    else if (p === "/api/v1/members") r = ok(MEMBERS, { limit: 200 });
+    else if (p === "/api/v1/ticket-fields" && req.method() === "GET") {
+      const kind = u.searchParams.get("kind_id") ?? "";
+      m.fieldReads.push(kind);
+      r = ok(m.masters[kind] ?? [], { limit: 200 });
+    } else if (p === "/api/v1/members") r = ok(MEMBERS, { limit: 200 });
     else if (p === "/api/v1/approvals/queue") r = ok([], { limit: 1, counts: { total: 0 }, cursor: null });
     else if (p === "/api/v1/bridge/devices") r = ok([]);
     else if (p === "/api/v1/tickets" && req.method() === "GET" && m.listStatus !== 200) {
@@ -127,7 +174,8 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
       );
     } else if (p === "/api/v1/tickets" && req.method() === "POST") {
       m.creates.push(req.postDataJSON() as Record<string, unknown>);
-      r = { status: 201, body: { data: { id: NEW_ID, number: "EG-133", title: "作った" } } };
+      await m.createGate;
+      r = m.createReplies.shift() ?? { status: 201, body: { data: { id: NEW_ID, number: "EG-133", title: "作った" } } };
     } else if (p === "/api/v1/me/ticket-drafts") {
       if (req.method() === "GET") {
         if (m.holdDrafts) await m.holdDrafts;
@@ -155,14 +203,7 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
           body: { data: { draft_id: b["draft_id"], body: b["body"] ?? {}, saved_at: "2026-11-16T01:42:00Z" } },
         };
       }
-    } else if (p === `/api/v1/tickets/${NEW_ID}`)
-      r = ok({
-        ticket: { id: NEW_ID, number: "EG-133", title: "作った", due_on: null, start_on: null, priority: "mid" },
-        sections: [],
-        kind: { name: "タスク" },
-        stage: { name: "未着手" },
-        assignee: { display_name: "高本" },
-      });
+    } else if (p === `/api/v1/tickets/${NEW_ID}`) r = ok(detailOf(m));
     else if (p === `/api/v1/tickets/${NEW_ID}/runs`) r = ok([]);
     else if (p === "/api/v1/tickets/p2")
       // 下書きから戻した親を番号と題名で出すための詳細の口
@@ -176,6 +217,13 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
     await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
   });
   return m;
+}
+
+/** 作る口の答えを止める。返した関数を呼ぶと、止めていた答えが返る（固定の待ちを使わず、口が何回呼ばれたかを数えるため） */
+export function holdCreate(m: CreateMock): () => void {
+  let open = (): void => undefined;
+  m.createGate = new Promise<void>((r) => (open = r));
+  return () => open();
 }
 
 export async function openCreate(page: Page, width = 1440) {
@@ -230,22 +278,27 @@ export async function fillDue(page: Page, ymd: string): Promise<void> {
   await expect(dlg).toHaveCount(0);
 }
 
-/** 区画に字を書く（K-431 が持つ）：文章の欄（textbox「<区画の名前>」）でも、チェックリスト・箇条書きの 1 件目の欄（list「<区画の名前>」の中の「1 件目」）でも通る */
-export async function fillSection(page: Page, name: string, text: string): Promise<void> {
-  const box = page.getByRole("textbox", { name, exact: true });
-  const first = page.getByRole("list", { name, exact: true }).getByRole("textbox", { name: "1 件目", exact: true });
-  await expect(box.or(first)).toBeVisible();
-  if (await box.count()) await box.fill(text);
-  else await first.fill(text);
+/** 本文の欄（K-567 の部品・role=textbox・名前「本文」）。作る面に 1 つ */
+export const bodyBox = (page: Page) => page.getByRole("textbox", { name: "本文", exact: true });
+
+/** 本文に字を書く（K-442）：薄い説明の節（ひな形）があれば最初のそこへ、無ければ本文の先頭へ打つ。薄い節に打つと、その節は普通の字になる（K-567）。
+ *  日本語の変換は通さず、打った字をそのまま入れる */
+export async function writeBody(page: Page, text: string): Promise<void> {
+  const box = bodyBox(page);
+  await expect(box).toBeVisible();
+  const ghostP = box.locator('p[data-ghost="true"]').first();
+  if ((await ghostP.count()) > 0) await ghostP.click();
+  else await box.click();
+  await page.keyboard.type(text);
 }
 
-/** 作る口に送れるところまで欄を埋める（担当者は高本・期限は 3 日後・必須の区画） */
-export async function fillRequired(page: Page, title = "請求書を送る") {
+/** 作る口に送れるところまで欄を埋める（担当者は高本・期限は 3 日後）。本文は空でも作れる（D-150.49）ので、body を渡したときだけ書く */
+export async function fillRequired(page: Page, title = "請求書を送る", body?: string) {
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者" }).click();
   await page.getByRole("option", { name: "高本", exact: true }).click();
   await fillDue(page, jstDay(3));
-  for (const n of ["目的", "完了の条件", "実施事項"]) await fillSection(page, n, "書いた");
+  if (body) await writeBody(page, body);
 }
 export const gate = () => {
   let release!: () => void;
