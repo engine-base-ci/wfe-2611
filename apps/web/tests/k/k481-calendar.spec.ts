@@ -196,8 +196,8 @@ test("K481-UI-020 今日は日付の丸だけ（セルの四角に枠・影を�
   await expect(other).toHaveAttribute("data-selected", "true");
   const date = dateBtn(page, "11月5日（木）");
   expect(await css(date, "outline-style"), "選んだ日の丸の外に輪").toBe("solid");
-  expect(await css(date, "outline-width")).toBe("1px");
-  expect(await css(date, "outline-offset")).toBe("1px");
+  expect(await css(date, "outline-width")).toBe("2px");
+  expect(await css(date, "outline-offset")).toBe("2px");
   expect(await css(other, "outline-style"), "選んだ日のセルを四角で囲まない").toBe("none");
   expect(await css(other, "box-shadow")).toBe("none");
 });
