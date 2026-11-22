@@ -26,10 +26,19 @@ import {
 import type { Theme } from "@/lib/theme";
 import { ME, TicketPage } from "./core-page";
 
-
 const ROWS: readonly CheckRow[] = [
-  { text: "金額が見積の月額と一致している", who: "ai", at: "11/01 09:12", basis: "PDF の合計 1,716,000 円 ＝ 見積 EG-097 の月額と追加対応の合計" },
-  { text: "インボイスの必須記載事項を満たしている", who: "ai", at: "11/01 09:12", basis: "登録番号・税率ごとの金額と税額が PDF にある" },
+  {
+    text: "金額が見積の月額と一致している",
+    who: "ai",
+    at: "11/01 09:12",
+    basis: "PDF の合計 1,716,000 円 ＝ 見積 EG-097 の月額と追加対応の合計",
+  },
+  {
+    text: "インボイスの必須記載事項を満たしている",
+    who: "ai",
+    at: "11/01 09:12",
+    basis: "登録番号・税率ごとの金額と税額が PDF にある",
+  },
   { text: "宛名と CC が取引先のルールどおり", who: "ai", at: "11/01 09:12", basis: "宛先は経理部 山田様・CC は鈴木様" },
   { text: "送る前に PDF を目で見る", who: { human: ME }, at: "11/01 10:18" },
   { text: "山田様へのメールの文面を確かめる", who: null },
@@ -41,7 +50,12 @@ const ROWS_PENDING: readonly CheckRow[] = [
 ];
 const ROWS_FAILED: readonly CheckRow[] = [
   { text: "金額が見積の月額と一致している", who: null },
-  { text: "インボイスの必須記載事項を満たしている", who: "ai", at: "11/01 09:10", basis: "登録番号・税率ごとの金額と税額が PDF にある" },
+  {
+    text: "インボイスの必須記載事項を満たしている",
+    who: "ai",
+    at: "11/01 09:10",
+    basis: "登録番号・税率ごとの金額と税額が PDF にある",
+  },
   { text: "送る前に PDF を目で見る", who: null },
 ];
 
@@ -71,14 +85,19 @@ function approval({ extra, card, rows = ROWS, edited, log = false }: ApprovalOpt
 }
 
 export function ticketView(id: string, theme: Theme): ReactNode | null {
-  const page = (stage: "doing" | "awaiting_approval" | "done", band: ReactNode, below?: ReactNode, dialog?: ReactNode) => (
-    <TicketPage theme={theme} ps="PS2" stage={stage} band={band} below={below} dialog={dialog} />
-  );
+  const page = (
+    stage: "doing" | "awaiting_approval" | "done",
+    band: ReactNode,
+    below?: ReactNode,
+    dialog?: ReactNode,
+  ) => <TicketPage theme={theme} ps="PS2" stage={stage} band={band} below={below} dialog={dialog} />;
   const aw = (o: ApprovalOpts = {}, dialog?: ReactNode) => {
     const p = approval(o);
     return page("awaiting_approval", p.band, p.below, dialog);
   };
-  const stopped = (title: string, sub: string, line?: string) => <StoppedBand title={title} sub={sub} {...(line ? { line } : {})} />;
+  const stopped = (title: string, sub: string, line?: string) => (
+    <StoppedBand title={title} sub={sub} {...(line ? { line } : {})} />
+  );
   switch (id) {
     case "stop-running-band":
       return page("doing", <RunningBand />);
@@ -91,7 +110,10 @@ export function ticketView(id: string, theme: Theme): ReactNode | null {
     case "stop-approval-confirm":
       return aw({}, <StopApprovalConfirm />);
     case "stop-stopped-band":
-      return page("doing", stopped("高本のAI を止めました", "高本が 11/01 10:40 に止めました。止める前にできていた物は残っています"));
+      return page(
+        "doing",
+        stopped("高本のAI を止めました", "高本が 11/01 10:40 に止めました。止める前にできていた物は残っています"),
+      );
     case "stop-approval-stopped":
       return page(
         "doing",
@@ -127,7 +149,9 @@ export function ticketView(id: string, theme: Theme): ReactNode | null {
     case "withdraw-confirm":
       return page("doing", <QueuedBand />, undefined, <WithdrawConfirm />);
     case "withdraw-done":
-      return aw({ extra: <TrailLine time="11/01 10:24">高本が承認を取り下げました（承認待ちに戻りました）</TrailLine> });
+      return aw({
+        extra: <TrailLine time="11/01 10:24">高本が承認を取り下げました（承認待ちに戻りました）</TrailLine>,
+      });
     case "withdraw-late":
       return page(
         "doing",
@@ -158,7 +182,10 @@ export function ticketView(id: string, theme: Theme): ReactNode | null {
     case "checks-approve-modal":
       return aw(
         { rows: ROWS_PENDING },
-        <ApproveConfirmMore pending={["送る前に PDF を目で見る", "山田様へのメールの文面を確かめる"]} picked={[true, false]} />,
+        <ApproveConfirmMore
+          pending={["送る前に PDF を目で見る", "山田様へのメールの文面を確かめる"]}
+          picked={[true, false]}
+        />,
       );
     case "checks-none":
       return page(
@@ -197,18 +224,6 @@ export function ticketView(id: string, theme: Theme): ReactNode | null {
         "doing",
         stopped("差し戻しました。次は 高本 が直します", `理由：${REASON}`),
         <TrailLine time="11/01 10:50">高本が差し戻しました（直すのは自分）</TrailLine>,
-      );
-    case "return-knowledge":
-      return page(
-        "doing",
-        <RunningBand />,
-        <p className="k-more-trail">
-          <time>11/01 10:50</time>
-          <span>{`高本が差し戻しました（直すのは AI）。理由：${REASON}`}</span>
-          <Button size="sm" variant="outlined">
-            ナレッジに残す
-          </Button>
-        </p>,
       );
     case "dry-card":
       return aw();

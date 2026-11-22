@@ -39,7 +39,6 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "return-modal-self", screen: "tickets", ps: "PS2", label: "差し戻す小窓：次は自分で直すを選んだ", ticket: "K-745" },
   { id: "return-error", screen: "tickets", ps: "PS2", label: "差し戻す小窓：理由が空で押した", ticket: "K-745" },
   { id: "return-self-band", screen: "tickets", ps: "PS2", label: "自分で直すを選んで差し戻した後の帯", ticket: "K-745" },
-  { id: "return-knowledge", screen: "tickets", ps: "PS2", label: "差し戻した後のやり取りの［ナレッジに残す］（聞くこと 7）", ticket: "K-745" },
   { id: "dry-card", screen: "tickets", ps: "PS2", label: "成果物のカード：［試し打ち（自分宛）］が押せる", ticket: "K-747" },
   { id: "dry-confirm", screen: "tickets", ps: "PS2", label: "試し打ちの確かめ（あなた宛て・本来の宛先には送らない）", ticket: "K-747" },
   { id: "dry-running", screen: "tickets", ps: "PS2", label: "試し打ち中", ticket: "K-747" },
