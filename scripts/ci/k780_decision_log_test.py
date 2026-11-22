@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""K-731 の試験（決定ログ §153・D-153.1〜33）。行 ID は K731-DC-NNN（11_tickets/K-731.md の表と 1 対 1）。
+"""K-780 の試験（決定ログ §153・D-153.1〜33）。行 ID は K780-DC-NNN（11_tickets/K-780.md の表と 1 対 1）。
 段 10 の K-673・段 7 の K-382 と同じ形：決定ログの新しい節を、切る段の枝で書いた控え（07_functional/段6-F5/決定ログに足す行.md）から運ぶ。
 見ること：§153 の表が D-153.1〜33 を順に 1 行ずつ持つ・どの行も「PM の決め」で高本さん・answer= を持たない・勧めで切った物は「代表に確認中」・
-決定の検査（trace_gate の T3・T6・T8）・この葉の decisions の被覆。テストはチケットを作る人が書き、実装する人は変えない"""
+決定の検査（trace_gate の T3・T6・T8）・決める人の決定の行と答えの記録の結びつき（decision_source_gate）・この葉の decisions の被覆。K-731 の DC の 3 行を移した（PM の決め 2026-11-23：段 6 には決定ログだけを運ぶ葉が無く、始める時点の本線に §153 が無いと build_index の K4 が止まるため、段 5 の K-430・段 8 の K-601・段 10 の K-673 と同じ形で分けた）。テストはチケットを作る人が書き、実装する人は変えない"""
 from __future__ import annotations
 
 import pathlib
@@ -13,7 +13,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DECISIONS = ROOT / "01_hearing" / "決定ログ_進行中.md"
-SELF = ROOT / "11_tickets" / "K-731.md"
+SELF = ROOT / "11_tickets" / "K-780.md"
 COUNT = 33
 # 代表の答えが返って「高本さん・answer=」に直した行：番号 → (日付, 印)（2026-11-22 夜に答えがそろった。15 は答えの記録の無い代表の言葉＝REP_WORDS）
 REP_ANSWERED: dict[int, tuple[str, str]] = {
@@ -51,7 +51,7 @@ def section_rows() -> tuple[dict[str, str], list[str]]:
 
 
 class DecisionLogTest(unittest.TestCase):
-    def test_K731_DC_001_section_rows(self) -> None:
+    def test_K780_DC_001_section_rows(self) -> None:
         """§153 の表に D-153.1〜33 が順にちょうど 1 回ずつ（n 行目が D-153.n）在り、代表の決めの行（1〜14・16・17・24・26・30・33）は 2026-11-22 高本さん・answer=<印> を持ち、15 は「2026-11-22 19:50 代表の言葉」、ほかはどの行も「PM の決め」を持ち高本さん・answer= を持たない。「代表に確認中」の行は無い。決定ログに足す控えと字が同じ"""
         rows, order = section_rows()
         self.assertEqual(order, [f"D-153.{n}" for n in range(1, COUNT + 1)], "表の並び（trace_gate は表の何行目かで番号を数える）")
@@ -79,19 +79,27 @@ class DecisionLogTest(unittest.TestCase):
         for ln in rows.values():
             self.assertIn(ln, src, "控えと字が違う行")
 
-    def test_K731_DC_002_trace_gate(self) -> None:
+    def test_K780_DC_002_trace_gate(self) -> None:
         """決定の検査（trace_gate：T3 文が在る・T6 reflect_in・T8 文の被覆）が 0 で終わり、D-153 の赤が無い（作る段で tickets.json と要件一覧を作り直してから）"""
         p = subprocess.run([sys.executable, "scripts/ci/trace_gate.py"], cwd=ROOT, capture_output=True, text=True, timeout=300)
         out = p.stdout + p.stderr
         self.assertIsNone(re.search(r"\bT3\b[^\n]*D-153\.\d+|\bT8\b[^\n]*D-153\.\d+", out), out)
         self.assertEqual(p.returncode, 0, out)
 
-    def test_K731_DC_003_self_decisions(self) -> None:
+    def test_K780_DC_003_self_decisions(self) -> None:
         """この葉の頭の decisions: に D-153.1〜33 が全部在る（T8 の導出物）"""
         head = SELF.read_text(encoding="utf-8").split("---")[1]
         m = re.search(r"^decisions:\s*\[(.*)\]$", head, re.M)
         dec = [x.strip() for x in (m.group(1) if m else "").split(",")]
         self.assertEqual([f"D-153.{n}" for n in range(1, COUNT + 1) if f"D-153.{n}" not in dec], [])
+
+    def test_K780_DC_004_decision_source_gate(self) -> None:
+        """K780-DC-004 決める人の決定の行（代表の決め 1〜14・16・17・24・26・30・33）の answer=<印> が、答えの記録 01_hearing/decider-answers.jsonl に在る（decision_source_gate が 0 で終わる）"""
+        g = subprocess.run(
+            [sys.executable, "scripts/ci/decision_source_gate.py", "--log", "01_hearing/決定ログ_進行中.md", "--answers", "01_hearing/decider-answers.jsonl", "--label", "高本さん", "--since", "D-130"],
+            cwd=ROOT, capture_output=True, text=True, timeout=300,
+        )
+        self.assertEqual(g.returncode, 0, g.stdout + g.stderr)
 
 
 if __name__ == "__main__":
