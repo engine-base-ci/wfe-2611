@@ -530,7 +530,7 @@ test("K251-UI-026 自分に関わるもの（キャンバス Main）の部品：
   expect(m.otherCalls.filter((c) => !c.startsWith("GET "))).toEqual([]);
 });
 
-test("K251-UI-027 自分に関わるもの（キャンバス Main）の右の列：「自分の承認を待っているもの」は承認待ちの口の行（題名・番号）・「高本のAI のいま」と「最近のお知らせ」は箱と見出しだけで中身は空・「すべて」「分身の部屋へ」はグレー", async ({
+test("K251-UI-027 自分に関わるもの（キャンバス Main）の右の列：「自分の承認を待っているもの」は承認待ちの口の行（題名・番号）・「高本のAI のいま」と「最近の知らせ」は箱と見出しだけで中身は空・「すべて」「分身の部屋へ」はグレー", async ({
   page,
 }) => {
   await mockList(page, {
@@ -549,7 +549,7 @@ test("K251-UI-027 自分に関わるもの（キャンバス Main）の右の列
   const ap = side.getByRole("region", { name: "自分の承認を待っているもの" });
   await expect(ap).toContainText("EG-128");
   await expect(ap).toContainText("セイコー様へ請求書を送る");
-  for (const name of ["高本のAI のいま", "最近のお知らせ"]) {
+  for (const name of ["高本のAI のいま", "最近の知らせ"]) {
     const box = side.getByRole("region", { name });
     await expect(box.getByRole("heading", { name: new RegExp(name) })).toBeVisible();
     const rest = (await box.innerText()).replace(name, "").replace("分身の部屋へ", "").trim();
@@ -854,7 +854,7 @@ test("K251-UI-040 一覧（?view=all）の表示設定の箱：名前は「一�
     await expect(box.getByRole("group", { name: title }), title).toHaveCount(0);
 });
 
-test("K251-UI-036 一覧（?view=all）は右の列を描かず、承認待ちの口を呼ばない（0 回）。自分に関わるものは右の列が 1 回だけ呼ぶ（外枠の数は getShell から読み、承認待ちの口を読まない・K-466）", async ({
+test("K251-UI-036 一覧（?view=all）は右の列を描かず、承認待ちの口を呼ぶのは 1 回だけ（自分に関わるものも 1 回：外枠の数と右の列が同じ問い合わせを分け合う・K-235）", async ({
   page,
 }) => {
   const count = async (path: string) => {
@@ -876,11 +876,11 @@ test("K251-UI-036 一覧（?view=all）は右の列を描かず、承認待ち�
   };
   const mine = await count("/tickets");
   const all = await count("/tickets?view=all");
-  expect(all).toBe(0);
-  expect(mine).toBe(1);
+  expect(all).toBe(1);
+  expect(mine).toBe(all);
 });
 
-test("K251-UI-037 自分に関わるものの表示設定の箱：キャンバス MnView の項目（上の数字・右に出すもの・表の分け方・入れるもの）を見出しと並べる。使える項目（期限切れ・今日まで・自分が承認・AI が動いている・自分の承認を待っているもの・のAI のいま・最近のお知らせ・表の分け方の期限）は押せ、まだ使えない項目（今週まで・自分が担当・承認するものの動き・表の分け方の グループ・状態・入れるもの 3 つ）はグレーで押せない・口を呼ばない・箱に影がある（K-478 で使える項目を押せるようにした・D-145.9）", async ({
+test("K251-UI-037 自分に関わるものの表示設定の箱：キャンバス MnView の項目（上の数字・右に出すもの・表の分け方・入れるもの）を見出しと並べる。使える項目（期限切れ・今日まで・自分が承認・AI が動いている・自分の承認を待っているもの・のAI のいま・最近の知らせ・表の分け方の期限）は押せ、まだ使えない項目（今週まで・自分が担当・承認するものの動き・表の分け方の グループ・状態・入れるもの 3 つ）はグレーで押せない・口を呼ばない・箱に影がある（K-478 で使える項目を押せるようにした・D-145.9）", async ({
   page,
 }) => {
   const m = await mockList(page);
@@ -896,7 +896,7 @@ test("K251-UI-037 自分に関わるものの表示設定の箱：キャンバ�
     ["上の数字（つかんで並べ替え）", ["期限切れ", "今日まで", "自分が承認", "AI が動いている", "今週まで"]],
     [
       "右に出すもの（つかんで並べ替え）",
-      ["自分の承認を待っているもの", "高本のAI のいま", "最近のお知らせ", "自分が担当・承認するものの動き"],
+      ["自分の承認を待っているもの", "高本のAI のいま", "最近の知らせ", "自分が担当・承認するものの動き"],
     ],
     ["表の分け方", ["期限", "グループ", "状態"]],
     ["入れるもの", ["担当しているもの", "承認するもの・渡されたもの", "自分が担当・承認するもの"]],
