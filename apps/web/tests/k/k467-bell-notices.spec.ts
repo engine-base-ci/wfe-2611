@@ -593,9 +593,11 @@ const TAIL: NoticeSeed[] = [
   },
   { id: NOTICE_IDS[8]!, kind: "security.admin_recovery_requested", href: null, at: jst("2026-11-02T16:35:00") },
   { id: NOTICE_IDS[9]!, kind: "ticket.completed", actor: SUZUKI, ticket: EG127, at: jst("2026-11-02T16:20:00") },
+  // 項目（優先度・親・予定時間・会社の項目）が変わったお知らせ（段 5 の K-440・K-564・K-583・文は K-602 の決め）：どの項目かは文に出さない
+  { id: NOTICE_IDS[10]!, kind: "ticket.sort_changed", actor: SATO, ticket: EG128, at: jst("2026-11-02T16:10:00") },
 ];
 
-test("K467-UI-019 種類の表（K-461 の PARAM_KEYS に合わせた文）：取り消し系の handover.withdrawn（番号だけ・題名なし）と管理者の復旧のお知らせ security.admin_recovery_requested は押せない行（押すと既読になるだけで画面は動かない）。題名が来ない ticket.completed も番号と人だけの文。reply_due は日付（MM/DD）にする", async ({
+test("K467-UI-019 種類の表（K-461 の PARAM_KEYS に合わせた文）：取り消し系の handover.withdrawn（番号だけ・題名なし）と管理者の復旧のお知らせ security.admin_recovery_requested は押せない行（押すと既読になるだけで画面は動かない）。題名が来ない ticket.completed も番号と人だけの文。項目が変わった ticket.sort_changed は「{人}さんが {番号} の項目を変えました」。reply_due は日付（MM/DD）にする", async ({
   page,
 }) => {
   const { n } = await setup(page, [...TAIL, ...SEEDS]);
@@ -616,6 +618,9 @@ test("K467-UI-019 種類の表（K-461 の PARAM_KEYS に合わせた文）：�
   await expect.poll(() => n.patches.length).toBe(2);
   expect(page.url()).toBe(url);
   await expect(panel(page)).toBeVisible();
+  // 項目が変わったお知らせ（ticket.sort_changed）は「項目を変えました」（どの項目かは出さない・既定の「書き込みました」ではない）
+  await expect(rows.nth(4).locator(".k-f7-notice-text")).toHaveText("佐藤さんが EG-128 の項目を変えました");
+  await expect(rows.nth(4).locator(".k-f7-notice-text")).not.toContainText("書き込みました");
   // 渡しの返事の期限は日付（MM/DD）にして文に入れる
   await expect(rows.nth(2).locator(".k-f7-notice-text")).toContainText("返事の期限 11/03");
 });
