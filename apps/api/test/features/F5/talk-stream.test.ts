@@ -228,7 +228,7 @@ describe("K-759 書きながらの返事の流れ：状態 × 入口 × 利用�
     expect(await s.until(() => s.ended(), 1000)).toBe(true);
   });
 
-  it("K759-API-008 知らせの接続が無い・つなげない・ログインの確かめ手段が無い：どれも 503・E-TALK-020。流れを開かず、受け取りも作らない", async () => {
+  it("K759-API-008 S1 の失敗：知らせの接続が無い・つなげない・ログインの確かめ手段が無い：どれも 503・E-TALK-020。流れを開かず、受け取りも作らない", async () => {
     const c = await conv(me);
     for (const how of ["no-hub", "subscribe-fails", "no-fresh"] as const) {
       const calls = hub.calls;

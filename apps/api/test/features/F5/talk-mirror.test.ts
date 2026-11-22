@@ -200,7 +200,7 @@ describe("K-760 会話の写しを送る（mirrorConversationEntries）", () => 
     k.f.limits["mirrorConversationEntries"] = 100_000;
   });
 
-  it("K760-API-012 失敗：DB の関数が使えない（会話の写しを書けない）：503・E-PAGE-003。吹き出しは 1 つも残らず、ログに字を出さない。直ったら写せる", async () => {
+  it("K760-API-012 S1 の失敗：失敗：DB の関数が使えない（会話の写しを書けない）：503・E-PAGE-003。吹き出しは 1 つも残らず、ログに字を出さない。直ったら写せる", async () => {
     const s = await setup("落ちる");
     await ready();
     await k.f.admin.query("alter function app.talk_mirror_entries(uuid, uuid, jsonb) rename to talk_mirror_entries_x");

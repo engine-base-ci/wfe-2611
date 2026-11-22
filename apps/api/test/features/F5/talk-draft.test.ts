@@ -387,7 +387,7 @@ describe("K-774 作る画面の会話に言う", () => {
     expect(await msgsOf(conv)).toHaveLength(2);
   });
 
-  it("K774-API-017 手順 S1「DB に書く」が失敗（関数が使えない）：503・E-PAGE-003。行・仕事・証跡のどれも増えない（言った字・欄の中身をログに出さない）", async () => {
+  it("K774-API-017 S3 の失敗：手順 S1「DB に書く」が失敗（関数が使えない）：503・E-PAGE-003。行・仕事・証跡のどれも増えない（言った字・欄の中身をログに出さない）", async () => {
     const w = await ready("k774-017");
     const conv = await started(w.me);
     const before = await shot(w);

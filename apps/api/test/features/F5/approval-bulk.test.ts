@@ -395,7 +395,7 @@ describe("K-768 まとめて承認（bulkApprove：1 件ずつ・1 件ごとの�
     for (const m of rows) expect(await execRuns(m.t)).toHaveLength(1);
   });
 
-  it("K768-API-016 途中で守りの判定が落ちた（失敗）：その 1 件で止まり 503・E-PAGE-003。落ちる前に承認した物は承認のまま残り、落ちた物と後ろの物は決まっていない（何も書かれない）。ログに題名・番号・id を出さない", async () => {
+  it("K768-API-016 S1 の失敗・途中で守りの判定が落ちた（失敗）：その 1 件で止まり 503・E-PAGE-003。落ちる前に承認した物は承認のまま残り、落ちた物と後ろの物は決まっていない（何も書かれない）。ログに題名・番号・id を出さない", async () => {
     const a = await approver("まとめる人 16");
     const [p, q, r] = await mine(a, 3);
     let res!: Response;
@@ -439,7 +439,7 @@ describe("K-768 まとめて承認（bulkApprove：1 件ずつ・1 件ごとの�
     expect((await execRuns(q!.t))[0]).toMatchObject({ status_id: "queued" });
   });
 
-  it("K768-API-018 まとめての証跡：1 回につき approvals.bulk が 1 行（payload は requested・updated・skipped の件数だけ・題名・番号・id を入れない）。この証跡が書けなくても、承認は残り 201 を返す（1 件ごとの証跡 approval.approve は先に書けている）", async () => {
+  it("K768-API-018 S2 の失敗・まとめての証跡：1 回につき approvals.bulk が 1 行（payload は requested・updated・skipped の件数だけ・題名・番号・id を入れない）。この証跡が書けなくても、承認は残り 201 を返す（1 件ごとの証跡 approval.approve は先に書けている）", async () => {
     const a = await approver("まとめる人 18");
     const [p, q] = await mine(a, 2);
     const before = await bulkAudits();

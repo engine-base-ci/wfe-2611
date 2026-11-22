@@ -275,7 +275,7 @@ describe("K-738 守れていなかったと知らせる（DB の関数 app.ticke
     expect(JSON.stringify(all)).not.toContain("請求書の送り方");
   });
 
-  it("K738-API-011 数える所で落ちたら全部戻る（失敗）：数えた行・やり取り・証跡のどれも残らず、DB の例外になる。口は 503・E-PAGE-003（ログに理由・題名・id を出さない）", async () => {
+  it("K738-API-011 S1 の失敗・数える所で落ちたら全部戻る（失敗）：数えた行・やり取り・証跡のどれも残らず、DB の例外になる。口は 503・E-PAGE-003（ログに理由・題名・id を出さない）", async () => {
     await h.ready();
     const s = await scene(h, "k738-011");
     const r = await mkRun(s);

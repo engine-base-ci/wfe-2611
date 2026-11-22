@@ -303,7 +303,7 @@ describe("K-758 止める（stopConversation）", () => {
 });
 
 describe("K-758 失敗・守り", () => {
-  it("K758-API-015 DB の関数が使えない（言う・止める）：503・E-PAGE-003。行・仕事・出来事・証跡は何も変わらない", async () => {
+  it("K758-API-015 S1・S3 の失敗：DB の関数が使えない（言う・止める）：503・E-PAGE-003。行・仕事・出来事・証跡は何も変わらない", async () => {
     const w = await ready("k758-015");
     const c = await h.conversation(w, w.me);
     await h.job(w, w.me, c, { state: "running" });
@@ -324,13 +324,13 @@ describe("K-758 失敗・守り", () => {
     expect(await shot(w)).toEqual(before);
   });
 
-  it("K758-API-016 証跡の書き込みが失敗：503・E-PAGE-003。同じ取引なので人の言葉の行も仕事も残らない。言った字はログに出ない", async () => {
+  it("K758-API-016 S2・S4 の失敗：証跡の書き込みが失敗：503・E-PAGE-003。同じ取引なので人の言葉の行も仕事も残らない。言った字はログに出ない", async () => {
     const w = await ready("k758-016");
     const c = await h.conversation(w, w.me);
     const before = await shot(w);
     await h.f.admin.query(
       `create or replace function public.k758_fail_audit() returns trigger language plpgsql as $$
-       begin if new.action like 'clone_talk.%' then raise exception 'K-758 試験：証跡が書けない'; end if; return new; end $$`,
+       begin if new.action like 'clone_talk.%' or new.action = 'talk.stop' then raise exception 'K-758 試験：証跡が書けない'; end if; return new; end $$`,
     );
     await h.f.admin.query(
       "create trigger k758_fail_audit before insert on audit_events for each row execute function public.k758_fail_audit()",
@@ -342,11 +342,20 @@ describe("K-758 失敗・守り", () => {
         expect(await code(r)).toBe("E-PAGE-003");
       });
       expect(logs).not.toContain("SECRET-758");
+      const run = await h.job(w, w.me, c, { state: "running" });
+      const st = await stop(w.me, c);
+      expect(st.status).toBe(503);
+      expect(await code(st)).toBe("E-PAGE-003");
+      const flag = await q<{ stop_requested_at: string | null }>(
+        "select stop_requested_at from bridge_jobs where id = $1",
+        [run],
+      );
+      expect(flag[0]!.stop_requested_at).toBeNull();
     } finally {
       await h.f.admin.query("drop trigger if exists k758_fail_audit on audit_events");
       await h.f.admin.query("drop function if exists public.k758_fail_audit()");
     }
-    expect(await shot(w)).toEqual(before);
+    expect(await shot(w)).toEqual({ ...before, jobs: before.jobs + 1 });
   });
 
   it("K758-API-017 DB の関数の守り（2 層目）：app.talk_enqueue は他人の会話に呼ぶと { error: not_found }・種類違いは kind_mismatch・PC が無いと no_pc。security definer で public から外し kaname_app だけ。成功すると { conversation_id, job_id, message_id }", async () => {

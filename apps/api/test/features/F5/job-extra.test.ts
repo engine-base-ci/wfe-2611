@@ -148,7 +148,7 @@ describe("K-761 ブラウザの様子を送る（reportBrowserState）", () => {
     ).toBe(0);
   });
 
-  it("K761-API-005 守り：PC の印なし・外した PC は 401。1 分に 61 回目は 429。DB の関数が使えなければ 503・E-PAGE-003（出来事は残らない）。関数は security definer・public から外し kaname_app だけ", async () => {
+  it("K761-API-005 S1 の失敗：守り：PC の印なし・外した PC は 401。1 分に 61 回目は 429。DB の関数が使えなければ 503・E-PAGE-003（出来事は残らない）。関数は security definer・public から外し kaname_app だけ", async () => {
     const s = await setup("守り");
     expect((await report(null, s.job, { browser: "chrome", state: "using" })).status).toBe(401);
     const gone = await k.pc(s.w.me, { revoked: true });
@@ -282,7 +282,7 @@ describe("K-761 仕事に付いたファイルを受け取る（getFileForBridge
       expect(((await k.json(await getFile(pc, a.id, j2))).data as { name: string }).name).toBe(long);
   });
 
-  it("K761-API-010 失敗：置き場が署名 URL を出せない（denied・failed）：502・E-TALK-040（署名の鍵・置き場の鍵は答えにもログにも出さない）。DB の関数が使えなければ 503・E-PAGE-003。1 分に 121 回目は 429", async () => {
+  it("K761-API-010 S2 の失敗：失敗：置き場が署名 URL を出せない（denied・failed）：502・E-TALK-040（署名の鍵・置き場の鍵は答えにもログにも出さない）。DB の関数が使えなければ 503・E-PAGE-003。1 分に 121 回目は 429", async () => {
     const w0 = await k.world("失敗");
     const a = await attachment(w0, "台帳.csv", "a");
     const pc = await k.pc(w0.me);

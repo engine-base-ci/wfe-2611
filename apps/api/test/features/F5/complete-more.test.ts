@@ -147,7 +147,7 @@ describe("K-766 開き直して 2 回目に完了にしたときの完了のお�
     expect(await notes(t, writer.id)).toHaveLength(2);
   });
 
-  it("K766-API-006 1 回目の知らせが書けなかった（送れなかった印 failed_at・retry_count）ままでも、2 回目の完了で新しいお知らせが書かれる（失敗の行は残り、新しい行は送れた印）。同じ完了の送り直しは増やさない", async () => {
+  it("K766-API-006 S1 の失敗・1 回目の知らせが書けなかった（送れなかった印 failed_at・retry_count）ままでも、2 回目の完了で新しいお知らせが書かれる（失敗の行は残り、新しい行は送れた印）。同じ完了の送り直しは増やさない", async () => {
     const t = await ticket();
     await executed(t);
     await done(t, boss);

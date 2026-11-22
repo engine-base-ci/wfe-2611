@@ -450,7 +450,7 @@ describe("K746-API-011〜 試し打ちの結末（app.dry_run_job_end と引き�
     expect(await lines(t.id, "あなた宛てに送りました")).toHaveLength(1);
   });
 
-  it("K746-API-017 試し打ちの間にチケットが消された（処理の途中で対象が消えた）：結果は受け取れて落ちない。実行と仕事は閉じる", async () => {
+  it("K746-API-017 S3 の失敗・試し打ちの間にチケットが消された（処理の途中で対象が消えた）：結果は受け取れて落ちない。実行と仕事は閉じる", async () => {
     const { t, d } = await pending();
     const s = await running(t, d);
     await f.admin.query("update tickets set deleted_at = now() where id = $1", [t.id]);
@@ -463,7 +463,7 @@ describe("K746-API-011〜 試し打ちの結末（app.dry_run_job_end と引き�
     expect(await jobRow(s.job_id)).toMatchObject({ state_id: "done" });
   });
 
-  it("K746-API-018 PC が途中で止まった（G-15）：つながり直したときの片付け（idle）で、動いたまま残った試し打ちは実行も stopped になり、やり取りに 1 行。段・旗・承認待ちは変わらない", async () => {
+  it("K746-API-018 S2 の失敗・PC が途中で止まった（G-15）：つながり直したときの片付け（idle）で、動いたまま残った試し打ちは実行も stopped になり、やり取りに 1 行。段・旗・承認待ちは変わらない", async () => {
     const { t, d } = await pending();
     const s = await running(t, d);
     await lastSeen(d.pc.sid, 1);
@@ -528,7 +528,7 @@ describe("K746 失敗・契約・DB の形", () => {
     }
   };
 
-  it("K746-API-021 始めるときの失敗：仕事・やり取り・証跡のどこの書き込みで落ちても 503・E-PAGE-003 で、実行の記録も仕事もやり取りも何も残らない（[残る] の手順は無いので後片付けの行は要らない）", async () => {
+  it("K746-API-021 S1 の失敗・始めるときの失敗：仕事・やり取り・証跡のどこの書き込みで落ちても 503・E-PAGE-003 で、実行の記録も仕事もやり取りも何も残らない（[残る] の手順は無いので後片付けの行は要らない）", async () => {
     for (const table of ["bridge_jobs", "ticket_messages", "audit_events"]) {
       const { t } = await pending();
       const before = await snapshot(t);
