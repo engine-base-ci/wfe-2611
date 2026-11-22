@@ -47,7 +47,7 @@ class Case(unittest.TestCase):
 class MergeNotImplTest(Case):
     def test_K643_CI_001_merge_commit_is_not_the_impl_of_its_subject_ticket(self):
         """K643-CI-001 入力：K-2（K-1 に依存）の件名の取り込みのコミットが、K-1 の実装を祖先に持たない形（K-392 merge: … の形）
-        → 緑。取り込みのコミットは実装に数えないので、見た実装のコミットは 0 本（前は 1 本で、赤だった）"""
+        → 緑。取り込みのコミットは実装に数えないので、見た実装のコミットは取り込みを除いた 2 本（前は 3 本で、K-2 が赤だった）"""
         self.side("side", "K-5 feat: 別の枝の物", {"apps/other.ts": "o"})
         self.r.commit("K-9 feat: 本線の物", {"apps/main.ts": "m"})
         m = self.merge("side", "K-2 merge: 取り込みの列の前の木 t/K-5 を取り込む")
@@ -97,6 +97,29 @@ class MergeNotImplTest(Case):
         bad, _, n = self.check()
         self.assertEqual(bad, [], bad)
         self.assertEqual(n, 3)   # K-1・K-9・K-2（取り込みは数えない）
+
+    def test_K643_CI_005_dependency_whose_only_commit_is_a_merge_is_red(self):
+        """K643-CI-005 守り：依存 K-1 の番号を持つコミットが取り込みのコミット（K-1 merge: …）だけで、K-1 の実装の（親 1 つの）コミットが
+        祖先に無い → K-2 の実装は赤（取り込みは依存を満たす側にも数えない）。件名に番号が残るので「決まりの前に入った」の逃げ道も使わない"""
+        self.side("side", "K-5 feat: 別の枝の物", {"apps/other.ts": "o"})
+        self.r.commit("K-9 feat: 本線の物", {"apps/main.ts": "m"})
+        self.merge("side", "K-1 merge: 取り込みの列の前の木 t/K-5 を取り込む")
+        c = self.r.commit("K-2 feat: 作る", {"apps/a.ts": "a"})
+        bad, _, _ = self.check()
+        self.assertEqual(len(bad), 1, bad)
+        self.assertTrue(bad[0].startswith(c[:10]), bad)
+        self.assertIn("K-2 は K-1", bad[0])
+
+    def test_K643_CI_006_octopus_merge_with_three_parents_is_not_impl(self):
+        """K643-CI-006 入力：親が 3 つの取り込み（2 つ以上）も実装に数えない。K-2 の件名で K-1 の実装を持たない → 緑・見た本数は取り込みを除いた 3 本"""
+        self.side("s1", "K-5 feat: 枝 1", {"apps/o1.ts": "1"})
+        self.side("s2", "K-6 feat: 枝 2", {"apps/o2.ts": "2"})
+        self.r.commit("K-9 feat: 本線の物", {"apps/main.ts": "m"})
+        self.r.git("merge", "-q", "--no-ff", "-m", "K-2 merge: 2 つの枝を取り込む", "s1", "s2")
+        self.assertEqual(len(self.r.git("rev-list", "--parents", "-n1", "HEAD").split()), 4, "親が 3 つ")
+        bad, _, n = self.check()
+        self.assertEqual(bad, [], bad)
+        self.assertEqual(n, 3)
 
 
 if __name__ == "__main__":
