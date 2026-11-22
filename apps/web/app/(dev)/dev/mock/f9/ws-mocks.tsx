@@ -1,7 +1,8 @@
 "use client";
-// 段 10 の下絵：ワークスペースの管理の中（チケットの設定：種別・状態・項目／メンバー：部署ごと）
+// 段 10 の下絵：ワークスペースの管理の中（チケットの設定：種別・状態・項目／メンバー：グループごと）
 import type { ReactNode } from "react";
-import { DeptMembersBody, type Dept } from "@/features/F9/members/views";
+import { FieldAddDialog, FieldDeleteDialog } from "@/features/F9/settings/field-dialogs";
+import { GroupMembersBody, type Group } from "@/features/F9/members/views";
 import {
   FieldsPanel,
   KindsPanel,
@@ -68,7 +69,7 @@ const person = (
   stateTone,
   ...(note ? { note } : {}),
 });
-const DEPTS: readonly Dept[] = [
+const GROUPS: readonly Group[] = [
   {
     code: "EG",
     name: "営業",
@@ -139,10 +140,49 @@ export function renderWorkspace(id: string, theme: Theme): ReactNode | null {
           </TicketSettings>
         </WsFrame>
       );
-    case "mem-depts":
+    case "set-field-add":
+      return (
+        <WsFrame
+          theme={theme}
+          active="rules"
+          dialog={
+            <FieldAddDialog
+              name="取引先の区分"
+              type="1 つ選ぶ"
+              options={["既存", "新規"]}
+              required={false}
+              desc=""
+              kinds={KINDS}
+              kindIds={["k-bill", "k-ask"]}
+            />
+          }
+        >
+          <TicketSettings tab="fields">
+            <FieldsPanel fields={FIELDS} current="f-pj" kinds={KINDS} />
+          </TicketSettings>
+        </WsFrame>
+      );
+    case "set-field-delete":
+      return (
+        <WsFrame
+          theme={theme}
+          active="rules"
+          dialog={
+            <FieldDeleteDialog
+              name="PJコード"
+              caution={["3 件のチケットに入っている値が見えなくなります。", "消すと元に戻せません。"]}
+            />
+          }
+        >
+          <TicketSettings tab="fields">
+            <FieldsPanel fields={FIELDS} current="f-pj" kinds={KINDS} />
+          </TicketSettings>
+        </WsFrame>
+      );
+    case "mem-groups":
       return (
         <WsFrame theme={theme} active="members">
-          <DeptMembersBody depts={DEPTS} open={["EG"]} />
+          <GroupMembersBody groups={GROUPS} open={["EG"]} />
         </WsFrame>
       );
     default:

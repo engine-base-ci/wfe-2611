@@ -180,7 +180,7 @@
   min-width: 0;
 }
 .k-f9-node,
-.k-f9-dept {
+.k-f9-group {
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -202,7 +202,7 @@
   padding-left: calc(var(--k-s-sm) + var(--k-s-md) * var(--k-f9-depth, 0) + var(--k-s-md) + var(--k-s-xs));
 }
 .k-f9-node svg,
-.k-f9-dept svg {
+.k-f9-group svg {
   flex: none;
   color: var(--k-neutral-strong);
 }
@@ -225,7 +225,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.k-f9-dept {
+.k-f9-group {
   cursor: default;
   font-weight: var(--k-fw-h3);
 }
@@ -435,7 +435,7 @@
   background: var(--k-primary-container);
   color: var(--k-on-primary-container);
 }
-.k-f9-shelfchip[data-shelf="dept"] {
+.k-f9-shelfchip[data-shelf="group"] {
   background: var(--k-secondary-container);
   color: var(--k-on-secondary-container);
 }
@@ -635,4 +635,13 @@
 .k-f9-facts dd {
   margin: 0;
   min-width: 0;
+}
+
+/* 前の版を見る小窓の本文（K-684・読むだけ） */
+.k-f9-versionbody {
+  max-height: calc(var(--k-s-xl) * 8);
+  padding: var(--k-s-sm) var(--k-s-md);
+  overflow-y: auto;
+  border: var(--k-c-detail-rule-border);
+  border-radius: var(--k-r-md);
 }

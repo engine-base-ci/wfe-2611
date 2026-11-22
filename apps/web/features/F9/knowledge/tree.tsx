@@ -1,5 +1,5 @@
 "use client";
-// ナレッジの左の木（IDE の左と同じ形）。棚は 3 つ：会社／部署／自分。棚の下はフォルダとページ。
+// ナレッジの左の木（IDE の左と同じ形）。棚は 3 つ：会社／グループ／自分。棚の下はフォルダとページ。
 //   見た目だけ（値は props・口は呼ばない）。幅 1023 以下では引き出しになる（knowledge.css）
 import {
   Building2,
@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { Button } from "@/components/k";
-import type { AdminCounts, TreeData, TreeDept, TreeNode, TreePage } from "./types";
+import type { AdminCounts, TreeData, TreeGroup, TreeNode, TreePage } from "./types";
 import "./knowledge.css";
 
 const depthStyle = (depth: number): CSSProperties => ({ "--k-f9-depth": depth }) as CSSProperties;
@@ -107,10 +107,10 @@ function ShelfHead({ icon, name, sub, canAdd }: { icon: ReactNode; name: string;
   );
 }
 
-function Dept({ d, current, canAdd }: { d: TreeDept; current?: string | undefined; canAdd: boolean }) {
+function GroupBlock({ d, current, canAdd }: { d: TreeGroup; current?: string | undefined; canAdd: boolean }) {
   return (
     <li role="treeitem" aria-expanded="true">
-      <div className="k-f9-dept" style={depthStyle(0)}>
+      <div className="k-f9-group" style={depthStyle(0)}>
         <ChevronDown size={14} aria-hidden="true" />
         <span className="k-f9-code" data-tone={d.tone} aria-hidden="true">
           {d.code}
@@ -245,11 +245,11 @@ export function KnowledgeTree({
                 <p className="k-f9-none">まだありません</p>
               )}
             </section>
-            <section className="k-f9-shelf" aria-label="部署の棚">
-              <ShelfHead icon={<Users size={14} />} name="部署" canAdd={false} />
-              <ul className="k-f9-nodes" role="tree" aria-label="部署のページ">
-                {data.depts.map((d) => (
-                  <Dept key={d.code} d={d} current={current} canAdd={data.canWrite.dept.includes(d.code)} />
+            <section className="k-f9-shelf" aria-label="グループの棚">
+              <ShelfHead icon={<Users size={14} />} name="グループ" canAdd={false} />
+              <ul className="k-f9-nodes" role="tree" aria-label="グループのページ">
+                {data.groups.map((d) => (
+                  <GroupBlock key={d.code} d={d} current={current} canAdd={data.canWrite.group.includes(d.code)} />
                 ))}
               </ul>
             </section>

@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { Caret } from "./doc-temp";
 import type { ApprovalItem, BrokenRow, ConflictRow, UnusedRow } from "./admin-views";
-import type { PageBrief, PageMark, PagePlace, TreeData, TreeDept, TreeNode } from "./types";
+import type { PageBrief, PageMark, PagePlace, TreeData, TreeGroup, TreeNode } from "./types";
 
 export type Viewer = "taka" | "sato" | "suzu" | "tana";
 
@@ -49,8 +49,8 @@ const SALES_SHARED: readonly TreeNode[] = [
     children: [{ kind: "page", id: "p-quote", title: "見積書の出し方" }],
   },
 ];
-const D_SALES: TreeDept = { code: "EG", name: "営業", tone: "teal", nodes: SALES };
-const D_DEV_SHARED: TreeDept = { code: "JD", name: "受託開発", tone: "plum", shared: true, nodes: DEV_SHARED };
+const D_SALES: TreeGroup = { code: "EG", name: "営業", tone: "teal", nodes: SALES };
+const D_DEV_SHARED: TreeGroup = { code: "JD", name: "受託開発", tone: "plum", shared: true, nodes: DEV_SHARED };
 
 const MY: Record<Viewer, readonly TreeNode[]> = {
   taka: [{ kind: "page", id: "p-memo", title: "商談の前に見るメモ" }],
@@ -85,18 +85,18 @@ function apply(nodes: readonly TreeNode[], o: TreeOptions): TreeNode[] {
   );
 }
 
-/** 見ている人ごとの木（会社は全員同じ・部署は入っている部署と共有された物・自分は本人だけ） */
+/** 見ている人ごとの木（会社は全員同じ・グループは入っているグループと共有された物・自分は本人だけ） */
 export function treeFor(viewer: Viewer, o: TreeOptions = {}): TreeData {
   if (o.empty) {
     return {
       company: "ENGINE BASE",
       companyNodes: [],
-      depts: [{ code: "EG", name: "営業", tone: "teal", nodes: [] }],
+      groups: [{ code: "EG", name: "営業", tone: "teal", nodes: [] }],
       myNodes: [],
-      canWrite: { company: viewer === "taka", dept: [], me: true },
+      canWrite: { company: viewer === "taka", group: [], me: true },
     };
   }
-  const depts: readonly TreeDept[] =
+  const groups: readonly TreeGroup[] =
     viewer === "tana"
       ? [
           { code: "JD", name: "受託開発", tone: "plum", nodes: DEV },
@@ -107,9 +107,9 @@ export function treeFor(viewer: Viewer, o: TreeOptions = {}): TreeData {
   return {
     company: "ENGINE BASE",
     companyNodes: apply(COMPANY, o),
-    depts: depts.map((d) => ({ ...d, nodes: apply(d.nodes, o) })),
+    groups: groups.map((d) => ({ ...d, nodes: apply(d.nodes, o) })),
     myNodes: apply(mine, o),
-    canWrite: { company: viewer === "taka", dept: viewer === "sato" ? ["EG"] : [], me: true },
+    canWrite: { company: viewer === "taka", group: viewer === "sato" ? ["EG"] : [], me: true },
   };
 }
 
@@ -117,7 +117,7 @@ export function treeFor(viewer: Viewer, o: TreeOptions = {}): TreeData {
 export const PLACE = {
   invoice: { shelf: "company", shelfName: "会社", folders: ["経理"] },
   expense: { shelf: "company", shelfName: "会社", folders: ["経理"] },
-  quote: { shelf: "dept", shelfName: "営業", folders: ["見積もり"] },
+  quote: { shelf: "group", shelfName: "営業", folders: ["見積もり"] },
   mine: { shelf: "me", shelfName: "自分", folders: [] },
 } as const satisfies Record<string, PagePlace>;
 
@@ -255,7 +255,7 @@ export function QuoteDoc(): ReactNode {
 }
 
 // ---------------------------------------------------------------- 小窓・一覧の値
-/** 会社の棚で「必ず守る」が付いているページ（上限に届いた形・数は仮の 15） */
+/** 会社の棚で「必ず守る」が付いているページ（上限（30）に届いた形・並べるのは読める量だけで、数は MustFullDialog の count で渡す） */
 export const MUST_COMPANY: readonly { id: string; title: string; folder: string }[] = [
   ["請求書の送り方", "経理"],
   ["メールの書き方", "会社"],
@@ -335,10 +335,10 @@ export const UNUSED: readonly UnusedRow[] = [
   {
     id: "u2",
     title: "旧：見積書のひな形（2024）",
-    place: "部署：営業 › 見積もり",
+    place: "グループ：営業 › 見積もり",
     lastOpened: "AI が最後に開いた：1 度も無い",
   },
-  { id: "u3", title: "展示会の持ち物", place: "部署：営業", lastOpened: "AI が最後に開いた：2026/06/02" },
+  { id: "u3", title: "展示会の持ち物", place: "グループ：営業", lastOpened: "AI が最後に開いた：2026/06/02" },
   { id: "u4", title: "名刺の発注のしかた", place: "会社", lastOpened: "AI が最後に開いた：2026/07/15" },
 ];
 export const CONFLICTS: readonly ConflictRow[] = [
@@ -347,7 +347,7 @@ export const CONFLICTS: readonly ConflictRow[] = [
     upper: "請求書の送り方",
     upperPlace: "会社 › 経理",
     lower: "見積書の出し方",
-    lowerPlace: "部署：営業 › 見積もり",
+    lowerPlace: "グループ：営業 › 見積もり",
     point: "支払期日：会社は「月末締め・翌月末払い」、営業は「月末締め・翌々月 10 日払い」と書いてあります",
   },
 ];
@@ -369,7 +369,7 @@ export const BROKEN: readonly BrokenRow[] = [
   {
     id: "b3",
     title: "値引きの決まり",
-    place: "部署：営業 › 見積もり",
+    place: "グループ：営業 › 見積もり",
     count: 2,
     how: "いちばん多い：5% を超える値引きを、承認の前に書いた（2 回）",
   },

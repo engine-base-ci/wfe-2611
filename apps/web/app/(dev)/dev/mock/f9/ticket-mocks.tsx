@@ -32,7 +32,7 @@ const MUST: readonly GuardPage[] = [
   { id: "p-outbound", title: "外に出す前の確かめ", place: "会社" },
 ];
 const OPENED: readonly GuardPage[] = [
-  { id: "p-seiko", title: "セイコー商事との決めごと", place: "部署：営業" },
+  { id: "p-seiko", title: "セイコー商事との決めごと", place: "グループ：営業" },
   { id: "p-price", title: "単価の表", place: "会社 › 経理" },
 ];
 
@@ -193,7 +193,7 @@ function TalkBody({ later }: { later: boolean }) {
           <>
             <Line
               who={AI}
-              text={<OpenedText ai="高本のAI" title="セイコー商事との決めごと" place="部署：営業" />}
+              text={<OpenedText ai="高本のAI" title="セイコー商事との決めごと" place="グループ：営業" />}
               time="09:01"
             />
             <Line who={AI} text={<OpenedText ai="高本のAI" title="単価の表" place="会社 › 経理" />} time="09:02" />

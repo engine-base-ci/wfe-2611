@@ -1,5 +1,5 @@
 "use client";
-// ナレッジの小窓（中央に開く）：必ず守るの上限・上の棚に上げる・部署を選んで共有・似たページ。
+// ナレッジの小窓（中央に開く）：必ず守るの上限・上の棚に上げる・グループを選んで共有・似たページ。
 //   見た目だけ（値は props・口は呼ばない）
 import { ShieldCheck } from "lucide-react";
 import { Button, Callout, Dialog, Select, TextArea } from "@/components/k";
@@ -12,15 +12,17 @@ const noop = (): void => undefined;
 export interface MustFullProps {
   /** 棚の名前（会社・営業・自分） */
   shelf: string;
-  /** 上限の数（仮） */
+  /** 上限の数（会社 30・グループ 20・個人 10。運営が後から変えられる） */
   limit: number;
   /** 付けようとしたページ */
   target: string;
-  /** いま付いているページ */
+  /** いま付いているページ（読める量だけ並べる） */
   pages: readonly { id: string; title: string; folder: string }[];
+  /** いま付いている数（上限に届いたとき limit と同じ。並べた数より多いとき「ほか N 個」を出す） */
+  count?: number;
 }
 
-export function MustFullDialog({ shelf, limit, target, pages }: MustFullProps) {
+export function MustFullDialog({ shelf, limit, target, pages, count = pages.length }: MustFullProps) {
   return (
     <Dialog
       open
@@ -35,7 +37,7 @@ export function MustFullDialog({ shelf, limit, target, pages }: MustFullProps) {
           どれかを外すと、このページに付けられます。
         </Callout>
         <section aria-label="いま付いているページ" className="k-f9-pick">
-          <h3 className="k-f9-pick-h">{`いま付いているページ（${pages.length}）`}</h3>
+          <h3 className="k-f9-pick-h">{`いま付いているページ（${count}）`}</h3>
           <ul className="k-f9-pick-list">
             {pages.map((p) => (
               <li key={p.id} className="k-f9-pick-row">
@@ -50,6 +52,7 @@ export function MustFullDialog({ shelf, limit, target, pages }: MustFullProps) {
               </li>
             ))}
           </ul>
+          {count > pages.length ? <p className="k-f9-note">{`ほか ${count - pages.length} 個`}</p> : null}
         </section>
       </div>
     </Dialog>
@@ -110,33 +113,33 @@ export function RaiseDialog({ target, to, approver, folders, folder, message }: 
   );
 }
 
-// ---------------------------------------------------------------- 部署を選んで共有
+// ---------------------------------------------------------------- グループを選んで共有
 export interface ShareProps {
   target: string;
   from: string;
-  depts: readonly { code: string; name: string; manager: string; checked: boolean; state?: string }[];
+  groups: readonly { code: string; name: string; manager: string; checked: boolean; state?: string }[];
 }
 
-export function ShareDialog({ target, from, depts }: ShareProps) {
-  const n = depts.filter((d) => d.checked && !d.state).length;
+export function ShareDialog({ target, from, groups }: ShareProps) {
+  const n = groups.filter((d) => d.checked && !d.state).length;
   return (
     <Dialog
       open
       onOpenChange={noop}
-      title="部署を選んで共有"
+      title="グループを選んで共有"
       target={target}
       actions={
         <>
           <Button variant="outlined">やめる</Button>
-          <Button>{n ? `${n} つの部署に共有を頼む` : "共有を頼む"}</Button>
+          <Button>{n ? `${n} つのグループに共有を頼む` : "共有を頼む"}</Button>
         </>
       }
     >
       <div className="k-dialog-stack">
         <fieldset className="k-f9-pick">
-          <legend className="k-f9-pick-h">見せる部署</legend>
+          <legend className="k-f9-pick-h">見せるグループ</legend>
           <ul className="k-f9-pick-list">
-            {depts.map((d) => (
+            {groups.map((d) => (
               <li key={d.code} className="k-f9-pick-row">
                 <input
                   type="checkbox"
@@ -160,7 +163,7 @@ export function ShareDialog({ target, from, depts }: ShareProps) {
         </fieldset>
         <p className="k-f9-note">
           元は 1 つのままです。{from}で直すと、共有先にも同じ内容が出ます。共有先では読むだけで、直せません。
-          相手の部署のマネージャーが承認すると、その部署の人に見えるようになります。
+          相手のグループのマネージャーが承認すると、そのグループの人に見えるようになります。
         </p>
       </div>
     </Dialog>

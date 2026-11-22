@@ -13,7 +13,7 @@ function Place({ place }: { place: PagePlace }) {
   return (
     <p className="k-f9-place">
       <span className="k-f9-shelfchip" data-shelf={place.shelf}>
-        {place.shelf === "company" ? "会社" : place.shelf === "dept" ? `部署：${place.shelfName}` : "自分"}
+        {place.shelf === "company" ? "会社" : place.shelf === "group" ? `グループ：${place.shelfName}` : "自分"}
       </span>
       {place.folders.map((f) => (
         <span key={f} className="k-f9-place-f">
@@ -55,7 +55,7 @@ export function PageActs({ acts, moreOpen = false }: { acts: readonly PageAct[];
       ) : null}
       {has("share") ? (
         <Button variant="outlined" size="sm" icon={<Share2 size={14} />}>
-          部署を選んで共有
+          グループを選んで共有
         </Button>
       ) : null}
       {has("copy") ? (
@@ -96,15 +96,27 @@ export interface PageViewProps {
   bands?: ReactNode;
   /** 足元の 1 行（最後に直した人・AI が開いた数） */
   foot: string;
+  /** 「…」メニューを開いた形（下絵 kn-more） */
+  moreOpen?: boolean;
   children: ReactNode;
 }
 
-export function PageView({ place, title, desc, acts, must = false, bands, foot, children }: PageViewProps) {
+export function PageView({
+  place,
+  title,
+  desc,
+  acts,
+  must = false,
+  bands,
+  foot,
+  moreOpen = false,
+  children,
+}: PageViewProps) {
   return (
     <article className="k-f9-card" aria-labelledby="kn-title">
       <header className="k-f9-phead">
         <Place place={place} />
-        <PageActs acts={acts} />
+        <PageActs acts={acts} moreOpen={moreOpen} />
       </header>
       <h1 id="kn-title" className="k-f9-title">
         {title}
@@ -232,7 +244,7 @@ export function CopyBand({ from, must }: { from: string; must: boolean }) {
   );
 }
 
-/** ほかの部署から共有されたページ（読むだけ） */
+/** ほかのグループから共有されたページ（読むだけ） */
 export function SharedBand({ from, writer }: { from: string; writer: string }) {
   return (
     <Band

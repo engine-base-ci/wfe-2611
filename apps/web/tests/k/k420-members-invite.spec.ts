@@ -362,7 +362,7 @@ test("K420-UI-004 PC をまだつないでいない人の状態の字は「PC �
   );
 });
 
-test("K420-UI-005 グレーの物（役割の ▾・⋯・＋ グループ・＋ このグループに招く・送り直す・第 2 ナビの決まり／記録／設定）は押せない形で、押しても口を呼ばず画面も変わらない", async ({
+test("K420-UI-005 グレーの物（役割の ▾・⋯・＋ グループ・＋ このグループに招く・送り直す・第 2 ナビの記録／設定の 7 つ）は押せない形で、押しても口を呼ばず画面も変わらない。第 2 ナビの「チケットの設定」は K-707 で押せるリンクになった（道 /workspace/ticket-settings）", async ({
   page,
 }) => {
   const mk = await mockMembers(page);
@@ -378,14 +378,18 @@ test("K420-UI-005 グレーの物（役割の ▾・⋯・＋ グループ・＋
     page.locator(SEC).getByRole("button", { name: "＋ グループ" }),
     page.locator(".k-inv-group-invite").first(),
     page.locator(".k-inv-more").getByRole("button", { name: "送り直す" }),
-    page.locator(".k-me-sub-i").filter({ hasText: "決まり" }),
     page.locator(".k-me-sub-i").filter({ hasText: "記録" }),
-    page.locator(".k-me-sub-i").filter({ hasText: "設定" }),
+    page.locator(".k-me-sub-i").filter({ hasText: /^\s*設定\s*$/ }),
   ];
+  expect(inert).toHaveLength(7);
   for (const el of inert) {
     await expect(el).toHaveAttribute("aria-disabled", "true");
     await el.click({ force: true });
   }
+  const ts = page.locator(".k-me-sub-i").filter({ hasText: "チケットの設定" });
+  await expect(ts).toHaveAttribute("href", "/workspace/ticket-settings");
+  await expect(ts).not.toHaveAttribute("aria-disabled", "true");
+  await expect(page.locator(".k-me-sub-i").filter({ hasText: "決まり" })).toHaveCount(0);
   expect(calls).toEqual([]);
   await expect(page).toHaveURL(new RegExp(`${PATH}$`));
   await expect(page.locator(DLG)).toHaveCount(0);

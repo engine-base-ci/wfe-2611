@@ -2,7 +2,7 @@
 // チケットの側に出るナレッジの分（段 5・段 6 の詳細に足す物だけ）：
 //   ① 始める前に AI が出す「このチケットで守る物」の一覧（やり取りに残る）
 //   ② AI が開いたページの 1 行（やり取りに残る）
-//   ③ 確認項目の行の「ナレッジから」の印と、全部にチェックが付くまで完了に進めない小窓
+//   ③ 確認項目の行の「ナレッジから」の印と、必ず守る物にチェックが付くまで完了に進めない小窓
 //   見た目だけ（値は props・口は呼ばない）
 import { BookOpen, ShieldCheck } from "lucide-react";
 import { Button, Callout, Dialog } from "@/components/k";
@@ -109,8 +109,13 @@ export function SpecList({ rows }: { rows: readonly SpecRow[] }) {
   );
 }
 
-/** 全部にチェックが付くまで完了に進めない（「完了にする」を押したとき） */
+/**
+ * 完了を止める小窓（「完了にする」を押したとき）。止めるのは「必ず守る」から入った確認項目だけ。
+ * 人が足した確認項目は止めない（段 5 のとおり注意だけ出す）。left には、チェックの付いていない行を全部渡す
+ */
 export function CompleteBlockedDialog({ target, left }: { target: string; left: readonly SpecRow[] }) {
+  const blocking = left.filter((r) => r.from);
+  const caution = left.length - blocking.length;
   return (
     <Dialog
       open
@@ -125,19 +130,25 @@ export function CompleteBlockedDialog({ target, left }: { target: string; left: 
       }
     >
       <div className="k-dialog-stack">
-        <Callout tone="warn" title={`確認項目に、チェックの付いていない物が ${left.length} つあります`}>
-          全部にチェックが付くと、完了にできます。
+        <Callout
+          tone="warn"
+          title={`「必ず守る」から入った確認項目に、チェックの付いていない物が ${blocking.length} つあります`}
+        >
+          これにチェックが付くと、完了にできます。
         </Callout>
-        <ul className="k-f9-pick-list" aria-label="チェックの付いていない確認項目">
-          {left.map((r) => (
+        <ul className="k-f9-pick-list" aria-label="チェックの付いていない、必ず守る確認項目">
+          {blocking.map((r) => (
             <li key={r.id} className="k-f9-pick-row">
               <span className="k-f9-pick-main">
                 <b>{r.text}</b>
-                {r.from ? <small>{`ナレッジ：${r.from}`}</small> : <small>人が足した確認項目</small>}
+                <small>{`ナレッジ：${r.from}`}</small>
               </span>
             </li>
           ))}
         </ul>
+        {caution ? (
+          <p className="k-f9-note">{`人が足した確認項目にも、チェックの付いていない物が ${caution} つあります。完了は止めませんが、見直してください。`}</p>
+        ) : null}
         <p className="k-f9-note">メールを送るなど、外に出る操作は、チェックとは別に人の承認が要ります。</p>
       </div>
     </Dialog>

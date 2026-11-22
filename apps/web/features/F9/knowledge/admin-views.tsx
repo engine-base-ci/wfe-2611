@@ -11,7 +11,7 @@ import "./admin.css";
 export interface ApprovalItem {
   id: string;
   kind: "raise" | "share";
-  /** 頼んだ人（共有は頼んだ部署） */
+  /** 頼んだ人（共有は頼んだグループ） */
   from: string;
   /** 元の棚 → 先の棚 */
   fromShelf: string;
@@ -100,7 +100,7 @@ export function ApprovalsView({ items }: { items: readonly ApprovalItem[] }) {
       <header className="k-f9-admin-head">
         <h1 id="kn-admin-title">承認待ち</h1>
         <p className="k-f9-sub">
-          上の棚に上げる頼みと、ほかの部署からの共有の頼みが並びます。承認するまで、上の棚には出ません。
+          上の棚に上げる頼みと、ほかのグループからの共有の頼みが並びます。承認するまで、上の棚には出ません。
         </p>
       </header>
       {items.length ? (
@@ -210,7 +210,7 @@ export function ReviewView({ unused, conflicts, broken }: ReviewProps) {
         id="rv-conflict"
         title="食い違っているページ"
         n={conflicts.length}
-        lead="上の棚と下の棚で、違うことが書いてあります。AI には上の棚（会社 › 部署 › 自分 の順）が効きます。"
+        lead="上の棚と下の棚で、違うことが書いてあります。AI には上の棚（会社 › グループ › 自分 の順）が効きます。"
       >
         <ul className="k-f9-rows">
           {conflicts.map((r) => (
