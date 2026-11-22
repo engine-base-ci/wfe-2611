@@ -1,0 +1,381 @@
+/* 段 10b（チケットの整理）の下絵の部品。会話の中の「見つけたチケット」「似たチケットの案」・繰り返しの気づき・探す欄の小さな板。
+   値は正本のトークン（--k-*）だけを読む（生の色・大きさを書かない）。幅の区切り 767 だけは CSS の決まりで生の値。
+   パソコン：カードは横に並べる（格子）／スマホ：縦に積み、ボタンは横幅いっぱいで縦に並べる。 */
+
+/* ---- 会話 ---- */
+.k-f9b-chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-md);
+  padding: var(--k-s-md) var(--k-s-lg) var(--k-s-lg);
+  min-width: 0;
+}
+.k-f9b-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+.k-f9b-msg[data-me] {
+  flex-direction: row-reverse;
+}
+.k-f9b-avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--k-s-lg);
+  height: var(--k-s-lg);
+  border-radius: var(--k-r-full);
+  background: var(--k-ai-container);
+  color: var(--k-on-tertiary-container);
+  font-size: var(--k-text-label-md);
+  font-weight: var(--k-fw-label-md);
+}
+.k-f9b-msg[data-me] .k-f9b-avatar {
+  background: var(--k-primary-soft);
+  color: var(--k-primary);
+}
+.k-f9b-msg-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-sm);
+}
+.k-f9b-msg[data-me] .k-f9b-msg-main {
+  align-items: flex-end;
+}
+.k-f9b-who {
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-f9b-bubble {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: var(--k-s-sm) var(--k-s-md);
+  border: var(--k-c-detail-card-border);
+  border-radius: var(--k-r-lg);
+  background: var(--k-card);
+  font-size: var(--k-text-body-md);
+  line-height: var(--k-lh-body-md);
+  overflow-wrap: anywhere;
+}
+.k-f9b-bubble p {
+  margin: 0;
+}
+.k-f9b-msg[data-me] .k-f9b-bubble {
+  align-self: flex-end;
+  border-color: var(--k-primary-line);
+  background: var(--k-primary-soft);
+}
+.k-f9b-note {
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
+
+/* ---- 見つけたチケットのカード・似たチケットの案 ---- */
+.k-f9b-found {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--k-s-2xl) * 2.5), 1fr));
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+.k-f9b-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-xs);
+  min-width: 0;
+  padding: var(--k-s-md);
+  border: var(--k-c-detail-card-border);
+  border-radius: var(--k-r-card);
+  background: var(--k-card);
+}
+.k-f9b-card[data-gone] {
+  background: var(--k-surface-variant);
+  color: var(--k-neutral-strong);
+}
+.k-f9b-card[data-kind="draft"] {
+  border-color: var(--k-primary-line);
+}
+.k-f9b-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-sm);
+}
+.k-f9b-card-no {
+  font-size: var(--k-text-label-md);
+  font-weight: var(--k-fw-label-md);
+  color: var(--k-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+.k-f9b-card-title {
+  margin: 0;
+  font-size: var(--k-text-body-md);
+  font-weight: var(--k-fw-h3);
+  line-height: var(--k-lh-body-md);
+  overflow-wrap: anywhere;
+}
+.k-f9b-card-meta {
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-f9b-card-quote {
+  margin: 0;
+  padding: var(--k-s-xs) var(--k-s-sm);
+  border-left: var(--k-c-detail-rule-border);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.k-f9b-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-sm);
+  margin-top: auto;
+  padding-top: var(--k-s-xs);
+}
+.k-f9b-points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-f9b-points li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--k-s-xs) var(--k-s-sm);
+  min-width: 0;
+  font-size: var(--k-text-body);
+  line-height: var(--k-lh-body);
+  overflow-wrap: anywhere;
+}
+.k-f9b-points b {
+  flex: none;
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
+
+/* ---- 入力欄・PC がつながっていない案内 ---- */
+.k-f9b-input {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-sm) var(--k-s-lg) var(--k-s-md);
+  min-width: 0;
+}
+.k-f9b-input > .k-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.k-f9b-pc {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  padding: 0 var(--k-s-lg);
+  min-width: 0;
+}
+.k-f9b-pc > .k-callout {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ---- 繰り返しの気づき（チケット一覧のいちばん上） ---- */
+.k-f9b-repeats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+.k-f9b-repeat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-xs);
+  min-width: 0;
+  padding: var(--k-s-md);
+  border: var(--k-c-detail-card-border);
+  border-radius: var(--k-r-card);
+  background: var(--k-ai-container);
+}
+.k-f9b-repeat h2 {
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+  font-weight: var(--k-fw-label-md);
+  color: var(--k-on-surface-variant);
+}
+.k-f9b-repeat-ask {
+  margin: 0;
+  font-size: var(--k-text-h3);
+  font-weight: var(--k-fw-h3);
+  line-height: var(--k-lh-h3);
+  overflow-wrap: anywhere;
+}
+.k-f9b-repeat-why {
+  margin: 0;
+  font-size: var(--k-text-body);
+  line-height: var(--k-lh-body);
+  color: var(--k-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+/* ---- 作る面の「元にした」帯の外側・小さな知らせ ---- */
+.k-f9b-from {
+  padding: var(--k-s-md) var(--k-s-lg) 0;
+  min-width: 0;
+}
+.k-f9b-toast-wrap {
+  position: fixed;
+  z-index: 70;
+  left: 0;
+  right: 0;
+  bottom: var(--k-s-lg);
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--k-s-md);
+  pointer-events: none;
+}
+.k-f9b-toast-wrap > .k-toast {
+  align-items: center;
+  flex-wrap: wrap;
+  pointer-events: auto;
+}
+.k-f9b-toast-undo {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--k-s-lg);
+  padding: 0 var(--k-s-xs);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--k-fw-h3);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.k-f9b-del-note {
+  margin: var(--k-s-sm) 0 0;
+  font-size: var(--k-text-body);
+  line-height: var(--k-lh-body);
+  color: var(--k-on-surface-variant);
+}
+
+/* ---- 探す欄の小さな板 ---- */
+.k-f9b-search-wrap {
+  position: relative;
+  min-width: 0;
+  min-height: calc(var(--k-s-2xl) * 4);
+}
+.k-f9b-search {
+  position: absolute;
+  z-index: 5;
+  top: var(--k-s-xs);
+  left: var(--k-s-lg);
+  right: var(--k-s-lg);
+  max-width: calc(var(--k-s-2xl) * 7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-xs);
+  padding: var(--k-s-md);
+  border: var(--k-c-detail-card-border);
+  border-radius: var(--k-r-card);
+  background: var(--k-card);
+  box-shadow: 0 var(--k-s-sm) var(--k-s-lg) var(--k-overlay-shadow);
+}
+.k-f9b-search-q {
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.k-f9b-search-kind {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+}
+.k-f9b-search ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-f9b-hit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-xs);
+  min-width: 0;
+  padding: var(--k-s-sm) 0;
+  border-top: var(--k-c-auth-alt-border-top);
+}
+.k-f9b-hit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-xs) var(--k-s-sm);
+  min-width: 0;
+  font-size: var(--k-text-body);
+}
+.k-f9b-hit-head strong {
+  min-width: 0;
+  font-weight: var(--k-fw-h3);
+  overflow-wrap: anywhere;
+}
+.k-f9b-hit-text {
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.k-f9b-hit-text b {
+  padding: 0 var(--k-s-xs);
+  background: var(--k-mark);
+  color: var(--k-on-surface);
+  font-weight: var(--k-fw-h3);
+}
+
+/* ---- スマホ：縦に積む・ボタンは横幅いっぱいで縦に並べる ---- */
+@media (max-width: 767px) {
+  .k-f9b-chat {
+    padding: var(--k-s-md) var(--k-s-md) var(--k-s-md);
+  }
+  .k-f9b-found {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .k-f9b-acts {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .k-f9b-acts > .k-btn {
+    width: 100%;
+  }
+  .k-f9b-input,
+  .k-f9b-pc {
+    padding-left: var(--k-s-md);
+    padding-right: var(--k-s-md);
+  }
+  .k-f9b-pc {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .k-f9b-pc > .k-btn {
+    width: 100%;
+  }
+  .k-f9b-from {
+    padding: var(--k-s-md) var(--k-s-md) 0;
+  }
+  .k-f9b-search {
+    left: var(--k-s-md);
+    right: var(--k-s-md);
+  }
+}
