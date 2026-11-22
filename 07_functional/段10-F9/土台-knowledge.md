@@ -43,6 +43,7 @@
 | K-697 | `20261125013700_knowledge_context.sql` | AI に渡す物を作る関数（`app.knowledge_context`・`app.kn_ai_visible_pages`・`app.kn_company_scope_of`・`app.bridge_job_knowledge`・`app.knowledge_ticket_line`） |
 | K-698 | `20261125013800_knowledge_open.sql` | AI がページを開く関数 `app.knowledge_open`・`reference_logs` の直し |
 | K-699 | `20261125013900_knowledge_guard_specs.sql` | 必ず守るを確認項目に入れる関数・`app.ticket_delegate` の作り直し |
+| K-726 | `20261125020600_test_spec_source_page.sql` | 確認項目の行の答え `app.test_spec_item` の作り直し（`source_page`） |
 | K-700 | `20261125014000_knowledge_breaches.sql` | 破られた数の表 `knowledge_breaches`・数える関数・引き金 |
 | K-701 | `20261125014100_knowledge_complete_guard.sql` | 完了を止める関数・`app.ticket_complete` の作り直し・引き金 |
 | K-704 | `20261125014400_ticket_kind_settings.sql` | 種別の設定（土台-settings.md） |
@@ -227,7 +228,7 @@
 
 ### 3.3 チケットの側（段 5 の画面に足す分）
 
-- 確認項目の出どころ（K-703）：段 5 の `listTestSpecs` の答えは `source` を持つが `source_ref_id` を出さない。ナレッジから入った行の「ナレッジ：ページの名前」を出すため、**K-701 が `listTestSpecs` の 1 行に `source_page: { id, title } または null` を足す**（出どころが `knowledge` で、そのページが今も必ず守るで生きている行だけ非 null＝`app.knowledge_guard_specs` と同じ判定。段 5 の K-434 の 6 鍵の答えが 7 鍵になる＝段 5 への申し送り。行を作るのは K-699・印を出す画面は K-703）
+- 確認項目の出どころ（K-703）：段 5 の `listTestSpecs` の答えは `source` を持つが `source_ref_id` を出さない。ナレッジから入った行の「ナレッジ：ページの名前」を出すため、**K-726 が `listTestSpecs` の 1 行に `source_page: { id, title } または null` を足す**（出どころが `knowledge` で、そのページが今も必ず守るで生きている行だけ非 null＝`app.knowledge_guard_specs` と同じ判定。段 5 の K-434 の 6 鍵の答えが 7 鍵になる＝段 5 への申し送り。行を作るのは K-699・印を出す画面は K-703）
 - やり取りの行（K-702）：段 7 の変更の 1 行（K-574）の形で、`ticket_messages.kind = 'change'`・`changes = [{ field: "knowledge", from, to, note }]`。`field` は `guard_list`（このチケットで守る物）・`knowledge_open`（AI が開いたページ）・`knowledge_breach`（守れていなかった決まり）の 3 つ。`note` に「ページの名前」。`GuardPage`＝`{ id, title, place }`
 
 ## 4. エラー番号の枠（`E-KNW-NNN`）
@@ -309,6 +310,6 @@
 
 1. 決定ログの新しい節の番号を **D-152.N（N＝代表の決め N）** にしてよいか（K-673 が運ぶ）。確定したら、葉の `decisions:` に D-152.N を足す
 2. migration の名前の式を上の 1.1 に訂正（指示の式は分が 59 を超える）
-3. 段 5 への申し送り：K-701 が `listTestSpecs` の答えに `source_page` を足す（K-434 の 6 鍵が 7 鍵）。K-566（完了は止めない）の文に、段 10 の K-701 の例外を書いてもらう
+3. 段 5 への申し送り：K-726（K-701 から分けた）が `listTestSpecs` の答えに `source_page` を足す（K-434 の 6 鍵が 7 鍵）。K-566（完了は止めない）の文に、段 10 の K-701 の例外を書いてもらう
 4. K-670 への頼み：`TreeNode` の `mark` に `draft` を足す（`PageMark`）・`TreeGroup.code` を uuid の `id` に・`PageView` が `acts`・`request`・`copied_from`・`shared_from`・`raise_to`・`foot` を読める形
 5. K-687・K-688・K-689・K-695 の葉を切る人へ：自分の `.d` に契約を宣言する。頼みの `:id` の口（`/knowledge/requests/:id`）は、K-675 のフォルダと同じく `ROW_EXEMPT` にするか、表を `TABLES` に足して `RULES`・`ID_TABLE` を書くかを K-687 が決める（`TABLES` に足すと 43 本の前からの試験が動くので、勧めは `ROW_EXEMPT`）。migration の名前は 1.1。エラー番号は 4 章の枠
