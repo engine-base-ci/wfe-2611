@@ -1,5 +1,6 @@
 // K-590「画面：詳細の「…」から消す（子・孫の扱い・理由）・消した直後の「元に戻す」」の画面の試験（実 Chrome・実装より先に積む）。
-//   正のモック：/dev/mock/f7 の f7-delete-menu・f7-delete-confirm・f7-delete-children・f7-delete-denied・f7-delete-undo（本番と同じ部品 features/F7/delete/views.tsx）。
+//   正のモック：/dev/mock/f7 の f7-delete-confirm・f7-delete-children・f7-delete-denied・f7-delete-undo（本番と同じ部品 features/F7/delete/views.tsx）。
+//   「…」の箱は段 5 の K-458 の DetailMore（箱の絵は f4-more-menu・突き合わせは K458-UI-015）。この葉は onDelete を渡して「消す」を押せるようにするだけで、箱の項目と押せない形は見ない。
 //   アーカイブは作らない（D-151.20）。モック f7-delete-archive は持たず、「…」の箱にも「アーカイブ」の項目は出ない。
 //   口は網の手前で差し替える（前からの土台 mockApi の上に tests/k/delete-mock.ts の mockDelete）。口の形と番号は K-487・K-488・K-489 の md に合わせる。
 //   消す人かどうかは画面では決めない（口が決める）：「…」の「消す」は誰にでも押せ、下見の口が 403 を返したら小窓に断りだけを出す。
@@ -69,16 +70,6 @@ const E = {
 
 const REASON = "重複して作ってしまった";
 const TITLE = "セイコー様へ 11月分の請求書を送る";
-const MORE_ITEMS = [
-  "複製する",
-  "ほかのグループへ移す",
-  "種別を変える",
-  "ひな形にする",
-  "リンクをコピー",
-  "PDF にする・印刷",
-  "版と差分を見る",
-  "実行の記録を見る",
-];
 const PARENT_LABEL = "EG-097 保守契約の見積";
 const children = (o: DeleteOptions = {}): DeleteOptions => ({
   number: "EG-124",
@@ -99,7 +90,7 @@ async function pickParent(page: Page): Promise<void> {
 }
 const listLink = (page: Page, title: string) => table(page).getByRole("link", { name: title, exact: true });
 
-test("K590-UI-001 「…」を開く：箱の中は 段 5 の項目 8 つ（準備中・押せない形）・区切り・「消す」（押せる）。アーカイブは出ない。押せない項目を押しても何も起きず、開いただけでは下見を読まない", async ({
+test("K590-UI-001 「…」を開く：箱（K-458 の DetailMore）の中の「消す」が押せる（aria-disabled でない）。アーカイブは出ない。開いただけでは下見を読まず、小窓も出ない。箱の項目 9 つの並びと押せない形は K-458 が見る", async ({
   page,
 }) => {
   const d = await setup(page);
@@ -107,15 +98,10 @@ test("K590-UI-001 「…」を開く：箱の中は 段 5 の項目 8 つ（準�
   const writes = countWrites(page);
   await moreBtn(page).click();
   await expect(menuOf(page)).toBeVisible();
-  await expect(menuOf(page).getByRole("menuitem")).toHaveCount(MORE_ITEMS.length + 1);
-  for (const n of MORE_ITEMS) {
-    const it = menuOf(page).getByRole("menuitem", { name: n, exact: true });
-    await expect(it, n).toHaveAttribute("aria-disabled", "true");
-    await it.click({ force: true });
-  }
-  await expect(menuOf(page)).toBeVisible();
-  await expect(menuOf(page).getByRole("menuitem", { name: "アーカイブ", exact: true })).toHaveCount(0);
+  await expect(menuOf(page).getByRole("menuitem")).toHaveCount(9);
+  await expect(deleteItem(page)).toBeVisible();
   await expect(deleteItem(page)).not.toHaveAttribute("aria-disabled", "true");
+  await expect(menuOf(page).getByRole("menuitem", { name: "アーカイブ", exact: true })).toHaveCount(0);
   expect(d.previews).toBe(0);
   expect(writes.n).toBe(0);
   await expect(dlg(page)).toHaveCount(0);
@@ -623,15 +609,6 @@ test("K590-UI-024 口の数（速さ）：詳細を開いて「…」を開い�
 /** 本番をモックの状態にする手順 */
 const DRIVE: Record<string, { widths: readonly number[]; skip?: string[]; go: (p: Page, w: number) => Promise<void> }> =
   {
-    "f7-delete-menu": {
-      widths: [375, 1440],
-      go: async (p, w) => {
-        const d = await setup(p);
-        await openDetail(p, d, w);
-        await moreBtn(p).click();
-        await expect(menuOf(p)).toBeVisible();
-      },
-    },
     "f7-delete-confirm": {
       widths: [375, 1440],
       go: async (p, w) => {
@@ -678,7 +655,7 @@ const DRIVE: Record<string, { widths: readonly number[]; skip?: string[]; go: (p
   };
 for (const [id, c] of Object.entries(DRIVE)) {
   for (const w of c.widths) {
-    test(`K590-UI-025 ${id} 幅 ${w}：「…」の箱・確認の小窓・断り・お知らせの値がモックと同じ（共通の道具 matchMock・役は DELETE_PAIRS）`, async ({
+    test(`K590-UI-025 ${id} 幅 ${w}：確認の小窓・断り・お知らせの値がモックと同じ（共通の道具 matchMock・役は DELETE_PAIRS）`, async ({
       browser,
     }) => {
       const { rows, bad } = await matchMock(browser, id, w, (p) => c.go(p, w), {

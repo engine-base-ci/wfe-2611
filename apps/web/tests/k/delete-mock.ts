@@ -257,10 +257,8 @@ const BOX = ["width", "background-color", "border-top-color", "border-top-left-r
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
 const CTRL = ["height", "font-size", "color", "background-color", "border-top-color", "opacity", "texts"];
 /** 消す・元に戻すの役（モック /dev/mock/f7 と本番で同じセレクタ・同じ部品）。小窓は画面に重なるので位置も比べる。
- *  「…」の箱の位置は詳細の頭の行で変わるので幅と字だけ比べる */
+ *  「…」の箱は段 5 の K-458 の物（箱の突き合わせは K458-UI-015）なので、この葉の役には入れない */
 export const DELETE_PAIRS: FidelityPair[] = [
-  ["menu", ".k-f7-del-menu", [...BOX, "texts"]],
-  ["menu-item", ".k-f7-del-item", ["height", "font-size", "color", "opacity", "texts"]],
   ["dialog", ".k-dialog", ["width", "x", "y", "background-color", "border-top-left-radius"]],
   ["dialog-title", ".k-dialog-title", ["x", "y", ...TEXT]],
   ["dialog-caution", ".k-dialog-caution", [...BOX, "texts"]],

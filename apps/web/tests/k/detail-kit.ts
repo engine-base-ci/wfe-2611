@@ -27,9 +27,16 @@ export const DOC_TOOLS = [
   "リンク",
 ] as const;
 
-/** まだ使えない操作（押せない形で出す・D-145.9）の名前。題名の行・本文の道具の帯・パネルのタブ・子チケットのカード。
- *  「ほかの操作」（…）は K-590（段 8）で開く箱になったので、ここには入れない（押せる操作として detailRows の buttons に別に在る） */
-export const DETAIL_INERT = ["複製", ...DOC_TOOLS, "版と差分", "やり取り", "子を足す", "つながりを足す"] as const;
+/** まだ使えない操作（押せない形で出す・D-145.9）の名前。題名の行・本文の道具の帯・パネルのタブ・子チケットのカード */
+export const DETAIL_INERT = [
+  "複製",
+  "ほかの操作",
+  ...DOC_TOOLS,
+  "版と差分",
+  "やり取り",
+  "子を足す",
+  "つながりを足す",
+] as const;
 
 const asRow = (role: string, name: string): SpecRow => ({
   id: "K226-UI-025",
@@ -43,7 +50,6 @@ const asRow = (role: string, name: string): SpecRow => ({
 export function detailRows(sectionLabels: string[], me = "高本"): SpecRow[] {
   const buttons = [
     "番号をコピー",
-    "ほかの操作",
     ...DETAIL_INERT,
     `${me}のAI と話す`,
     "属性",
