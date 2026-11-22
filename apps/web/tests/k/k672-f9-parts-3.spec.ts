@@ -140,7 +140,7 @@ test("K672-UI-006 tk-opened：AI が開いたページがやり取りの 1 行�
   await openState(page, "tk-opened", 1440);
   const feed = page.getByRole("feed", { name: "やり取り", exact: true });
   await expect(feed.getByRole("link", { name: "セイコー商事との決めごと", exact: true })).toBeVisible();
-  await expect(feed.getByText("グループ：営業", { exact: false })).toBeVisible();
+  await expect(feed.getByText(/グループ：営業/)).toBeVisible();
   await expect(feed.getByText("守れていなかった決まりが 1 つ", { exact: false })).toBeVisible();
   expect(await page.locator("body").innerText()).not.toContain("部署");
 });

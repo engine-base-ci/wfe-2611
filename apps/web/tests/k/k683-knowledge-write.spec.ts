@@ -150,20 +150,24 @@ test("K683-UI-002 「直す」を押すと書いている画面：口 0 回・�
   expect(mk.calls.filter((c) => c.op !== "tree" && c.op !== "page")).toEqual([]);
 });
 
-test("K683-UI-003 打つと打ち終えてから約 0.8 秒後に 1 回だけ下書きを送る：題名だけ打てば体は title だけ・本文を打てば doc だけ（text は送らない）・印「自動で保存しました（HH:MM）」", async ({
+test("K683-UI-003 打つと打ち終えてから 800 ms ちょうどで 1 回だけ下書きを送る（手前では送らない）：題名だけ打てば体は title だけ・本文を打てば doc だけ（text は送らない）・印「自動で保存しました（HH:MM）」", async ({
   page,
 }) => {
   const mk = await mockKnowledge(page);
+  await page.clock.install();
   await startEdit(page);
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
   await titleF(page).fill("経費の精算（改）");
-  const t0 = Date.now();
+  await page.clock.runFor(AUTOSAVE_MS - 1);
+  expect(saves(mk), "打ち終えてすぐは送らない").toHaveLength(0);
+  await page.clock.runFor(1);
   await expect.poll(() => saves(mk).length).toBe(1);
   const first = saves(mk)[0]!;
   expect(Object.keys(first.body)).toEqual(["title"]);
   expect(first.body["title"]).toBe("経費の精算（改）");
-  expect(first.at - t0, "打ち終えてすぐは送らない").toBeGreaterThanOrEqual(AUTOSAVE_MS - 150);
   await expect(page.locator(SAVED)).toHaveText(SAVED_RE);
   await typeBody(page, "追加の一文。");
+  await page.clock.runFor(AUTOSAVE_MS);
   await expect.poll(() => saves(mk).length).toBe(2);
   const second = saves(mk)[1]!;
   expect(Object.keys(second.body)).toEqual(["doc"]);
@@ -171,15 +175,20 @@ test("K683-UI-003 打つと打ち終えてから約 0.8 秒後に 1 回だけ下
   expect(Object.keys(second.body)).not.toContain("text");
 });
 
-test("K683-UI-004 続けて打つ間は 1 回にまとまる：3 つの欄を約 0.5 秒の間に打つと下書きの口は 1 回で、体に 3 つの欄が全部入る", async ({
+test("K683-UI-004 続けて打つ間は 1 回にまとまる：3 つの欄を同じ時刻に打つと、800 ms の手前では送らず、ちょうどで下書きの口は 1 回・体に 3 つの欄が全部入る", async ({
   page,
 }) => {
   const mk = await mockKnowledge(page);
+  await page.clock.install();
   await startEdit(page);
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
   await titleF(page).fill("新しい題名");
   await descF(page).fill("新しい説明");
   await typeBody(page, "新しい本文");
-  await expect.poll(() => saves(mk).length).toBeGreaterThanOrEqual(1);
+  await page.clock.runFor(AUTOSAVE_MS - 1);
+  expect(saves(mk)).toHaveLength(0);
+  await page.clock.runFor(1);
+  await expect.poll(() => saves(mk).length).toBe(1);
   await expect(page.locator(SAVED)).toHaveText(SAVED_RE);
   expect(saves(mk)).toHaveLength(1);
   expect(Object.keys(saves(mk)[0]!.body).sort()).toEqual(["desc", "doc", "title"]);
@@ -242,7 +251,9 @@ test("K683-UI-008 書き終える：未保存の分を先に保存し、公開�
   await typeBody(page, "領収書は 2 か月以内。");
   const before = mk.calls.length;
   await done(page).click();
-  await expect(page.locator(READ).getByRole("heading", { name: "経費の精算（11 月版）", level: 1 })).toBeVisible();
+  await expect(
+    page.locator(READ).getByRole("heading", { name: "経費の精算（11 月版）", level: 1, exact: true }),
+  ).toBeVisible();
   const ops = mk.calls.slice(before).map((c) => c.op);
   expect(ops.slice(0, 2)).toEqual(["save", "publish"]);
   expect(ops).toContain("page");
@@ -252,7 +263,9 @@ test("K683-UI-008 書き終える：未保存の分を先に保存し、公開�
   expect(pub.key).toBeTruthy();
   await expect(page.locator(READ)).toContainText("領収書は 2 か月以内。");
   await expect(page.locator(`${READ} .k-f9-pfoot`)).toContainText("版 3");
-  await expect(page.locator('aside[aria-label="ナレッジの木"]').getByText("経費の精算（11 月版）")).toBeVisible();
+  await expect(
+    page.locator('aside[aria-label="ナレッジの木"]').getByText("経費の精算（11 月版）", { exact: true }),
+  ).toBeVisible();
   await expect(edit(page)).toBeVisible();
   await expect(page.locator(EDIT)).toHaveCount(0);
 });
@@ -287,17 +300,15 @@ test("K683-UI-010 題名が空白だけで「書き終える」：口を呼ば�
   await expect(page.locator(`${EDIT} .k-err`)).toHaveCount(0);
 });
 
-test("K683-UI-011 書き終えるの前の差し込み口：書き終える手順が公開の口の前に usePublishGate().check を呼び、既定は通す（K-691 が似たページの小窓に差し替える）", () => {
+test("K683-UI-011 書き終えるの前の差し込み口：書き終える手順が公開の口を呼ぶ前に usePublishGate().check を呼ぶ（中身は K-691 が書き替えるので、名前と順だけを見る）", () => {
   const src = readFileSync(join(WEB, "features/F9/knowledge/use-page-writing.ts"), "utf8");
   const gate = readFileSync(join(WEB, "features/F9/knowledge/publish-gate.tsx"), "utf8");
   const i = src.indexOf("gate.check(");
-  const j = src.indexOf("publishKnowledgePage");
+  const j = src.search(/call\(\s*["']publishKnowledgePage["']/);
   expect(i, "check を呼ぶ所が無い").toBeGreaterThan(-1);
   expect(j, "公開の口を呼ぶ所が無い").toBeGreaterThan(-1);
-  expect(i, "check は公開の口より前").toBeLessThan(j);
+  expect(i, "check は公開の口を呼ぶより前").toBeLessThan(j);
   expect(gate).toMatch(/export function usePublishGate/);
-  expect(gate, "既定は通す").toMatch(/return true|=> true/);
-  expect(gate, "この葉は似たページの口を呼ばない").not.toMatch(/findSimilarKnowledge/);
 });
 
 test("K683-UI-012 必ず守るのページが 2,000 字を超える（口が 409・E-KNW-041）：赤い箱に正本の文・書いた字は残り編集の形のまま・本文を縮めて押し直すと通る", async ({
@@ -365,7 +376,7 @@ test("K683-UI-015 ログインが切れた（口が 401）：入り直しへ勝�
   const band = page.locator(`${EDIT} [role="alert"]`).filter({ hasText: "ログインが切れました" });
   await expect(band).toBeVisible();
   await expect(body(page)).toContainText("途中の字。");
-  await band.getByRole("button", { name: "ログインし直す" }).click();
+  await band.getByRole("button", { name: "ログインし直す", exact: true }).click();
   await expect(page).toHaveURL(/\/login/);
 });
 
@@ -379,9 +390,7 @@ test("K683-UI-016 二度押し：公開の答えを止めた間に「書き終�
   const release = mk.hold("publish");
   await done(page).click();
   await expect(done(page)).toBeDisabled();
-  await done(page)
-    .click({ force: true })
-    .catch(() => undefined);
+  await done(page).dispatchEvent("click"); // 押せない形のボタンへの 2 度目のクリック（何も起きない）
   expect(mk.count("publish")).toBe(1);
   release();
   await expect(page.locator(READ)).toBeVisible();
@@ -408,13 +417,13 @@ test("K683-UI-018 直した公開済みのページで「やめる」：小窓�
   await typeBody(page, "捨てる字。");
   await expect(page.locator(SAVED)).toHaveText(SAVED_RE);
   await quit(page).click();
-  const dlg = page.getByRole("dialog", { name: "書いた内容を捨てますか" });
+  const dlg = page.getByRole("dialog", { name: "書いた内容を捨てますか", exact: true });
   await expect(dlg).toBeVisible();
   await dlg.getByRole("button", { name: "書き続ける", exact: true }).click();
   await expect(body(page)).toContainText("捨てる字。");
   await quit(page).click();
   await page
-    .getByRole("dialog", { name: "書いた内容を捨てますか" })
+    .getByRole("dialog", { name: "書いた内容を捨てますか", exact: true })
     .getByRole("button", { name: "捨てる", exact: true })
     .click();
   await expect(page.locator(READ)).toBeVisible();
@@ -433,12 +442,14 @@ test("K683-UI-019 まだ書き終えていない新しいページで「やめ�
   await openPage(page, P_NEW);
   await expect(page.locator(EDIT)).toBeVisible();
   await quit(page).click();
-  const dlg = page.getByRole("dialog", { name: "このページを消しますか" });
+  const dlg = page.getByRole("dialog", { name: "このページを消しますか", exact: true });
   await expect(dlg).toContainText("ページごと消えます");
   await dlg.getByRole("button", { name: "消す", exact: true }).click();
   await expect(page).toHaveURL(/\/knowledge$/);
   expect(mk.count("discard")).toBe(1);
-  await expect(page.locator('aside[aria-label="ナレッジの木"]').getByText("書きかけのメモ")).toHaveCount(0);
+  await expect(
+    page.locator('aside[aria-label="ナレッジの木"]').getByText("書きかけのメモ", { exact: true }),
+  ).toHaveCount(0);
   await page.goto(`/knowledge/${P_NEW}`);
   await expect(page.locator('[data-code="E-PAGE-002"]')).toBeVisible();
 });
@@ -452,7 +463,7 @@ test("K683-UI-020 やめるの失敗：捨てる下書きが無い（409・E-KNW
   await expect(page.locator(SAVED)).toHaveText(SAVED_RE);
   mk.script("discard", err(503, "E-PAGE-003"), err(409, "E-KNW-030"));
   await quit(page).click();
-  const dlg = page.getByRole("dialog", { name: "書いた内容を捨てますか" });
+  const dlg = page.getByRole("dialog", { name: "書いた内容を捨てますか", exact: true });
   await dlg.getByRole("button", { name: "捨てる", exact: true }).click();
   await expect(dlg.getByRole("alert")).toContainText(msg("E-PAGE-003"));
   await dlg.getByRole("button", { name: "捨てる", exact: true }).click();
@@ -585,4 +596,43 @@ test("K683-UI-027 題名に HTML を打って書き終えても、読む形・�
   expect(saves(mk).at(-1)!.body["title"]).toBe(evil);
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
   await expect(page.locator(`${READ} img[src="x"]`)).toHaveCount(0);
+});
+
+test("K683-UI-028 送っていない直しがあるまま木で別のページを押す：移る前に打った字を元のページへ 1 回送り、移った先は読む形で開く（書いている印を持ち越さない）", async ({
+  page,
+}) => {
+  const mk = await mockKnowledge(page);
+  await page.clock.install();
+  await startEdit(page);
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
+  await typeBody(page, "移る前に打った一文。");
+  expect(saves(mk), "まだ 800 ms 経っていない").toHaveLength(0);
+  await page.locator('aside[aria-label="ナレッジの木"] a.k-f9-node').filter({ hasText: "請求書の送り方" }).click();
+  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_INVOICE}$`));
+  await expect.poll(() => saves(mk).length).toBe(1);
+  expect(saves(mk)[0]!.id).toBe(P_EXPENSE);
+  expect(JSON.stringify(saves(mk)[0]!.body["doc"])).toContain("移る前に打った一文。");
+  await expect(page.locator(READ)).toBeVisible();
+  await expect(page.locator(EDIT)).toHaveCount(0);
+});
+
+test("K683-UI-029 送っていない直しがあるときだけ、再読み込み・タブを閉じる前にブラウザの確かめが出る（保存し終えた後は出ない）", async ({
+  page,
+}) => {
+  await mockKnowledge(page);
+  await page.clock.install();
+  await startEdit(page);
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
+  const askBeforeLeave = () =>
+    page.evaluate(() => {
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+  expect(await askBeforeLeave(), "何も打っていない").toBe(false);
+  await typeBody(page, "まだ送っていない字。");
+  expect(await askBeforeLeave(), "送っていない直しがある").toBe(true);
+  await page.clock.runFor(AUTOSAVE_MS);
+  await expect(page.locator(SAVED)).toHaveText(SAVED_RE);
+  expect(await askBeforeLeave(), "保存し終えた").toBe(false);
 });

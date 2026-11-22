@@ -411,6 +411,56 @@ test("K708-UI-019 並べ替えの失敗：409 E-STG-006（並びが古い）は�
   await expect.poll(() => mk.count("reorderStages")).toBe(3);
 });
 
+test("K708-UI-025 足す・消す・並べ替えの口が失敗：並べ替えが網の切れ・403 なら並びを元に戻して赤い箱・404 なら読み直して一覧から消える／足すが 403・503・網の切れなら小窓の上の赤い箱で閉じず中身は残り／消すが 403・503・網の切れなら帯の赤い箱で状態は一覧に残り、404 なら帯に正本の文で読み直して一覧から消える", async ({
+  page,
+}) => {
+  const mk = await open(page);
+  const original = ["未着手", "作業中", "先方の返事待ち", "保留", "完了"];
+  const moveHold = async () => {
+    await grip(page, "保留").focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+  };
+  mk.script("reorderStages", "network", err(403, "E-PAGE-002"), err(404, "E-PAGE-001"));
+  for (const code of ["E-PAGE-007", "E-PAGE-002"]) {
+    await moveHold();
+    await expect(page.getByRole("alert").filter({ hasText: msg(code).split("。")[0]! })).toBeVisible();
+    await expect.poll(async () => names(page)).toEqual(original);
+  }
+  mk.stages = mk.stages.filter((x) => x.id !== S_HOLD);
+  await moveHold();
+  await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-001").split("。")[0]! })).toBeVisible();
+  await expect.poll(async () => names(page)).toEqual(["未着手", "作業中", "先方の返事待ち", "完了"]);
+  expect(mk.count("reorderStages")).toBe(3);
+  await page.getByRole("button", { name: "状態を足す", exact: true }).click();
+  const dlg = page.locator(DLG);
+  await dlg.getByLabel("名前", { exact: true }).fill("確認待ち");
+  mk.script("createStage", err(503, "E-PAGE-003"), "network", err(403, "E-PAGE-002"));
+  for (const code of ["E-PAGE-003", "E-PAGE-007", "E-PAGE-002"]) {
+    await dlg.getByRole("button", { name: "足す", exact: true }).click();
+    await expect(dlg.getByRole("alert").filter({ hasText: msg(code).split("。")[0]! })).toBeVisible();
+    await expect(dlg.getByLabel("名前", { exact: true })).toHaveValue("確認待ち");
+  }
+  await dlg.getByRole("button", { name: "足す", exact: true }).click();
+  await expect(dlg).toHaveCount(0);
+  expect(mk.count("createStage")).toBe(4);
+  mk.script("deleteStage", err(503, "E-PAGE-003"), "network", err(403, "E-PAGE-002"), err(404, "E-PAGE-001"));
+  for (const code of ["E-PAGE-003", "E-PAGE-007", "E-PAGE-002"]) {
+    await delBtn(page, "先方の返事待ち").click();
+    await page.locator(DLG).getByRole("button", { name: "消す", exact: true }).click();
+    await expect(page.locator(DLG)).toHaveCount(0);
+    await expect(page.getByRole("alert").filter({ hasText: msg(code).split("。")[0]! })).toBeVisible();
+    expect(await names(page)).toContain("先方の返事待ち");
+  }
+  mk.stages = mk.stages.filter((x) => x.id !== S_WAIT);
+  await delBtn(page, "先方の返事待ち").click();
+  await page.locator(DLG).getByRole("button", { name: "消す", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-001").split("。")[0]! })).toBeVisible();
+  await expect.poll(async () => names(page)).not.toContain("先方の返事待ち");
+  expect(mk.count("deleteStage")).toBe(4);
+});
+
 // ---------------------------------------------------------------- 権限・読み込み・幅
 test("K708-UI-020 管理者でない人（閲覧のみ）が ?tab=stages を直に開くと「この画面を見る権限がありません」・状態の口は 0 回", async ({
   page,

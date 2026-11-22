@@ -60,11 +60,10 @@ class FlowTest(unittest.TestCase):
 
     def test_K722_FL_002_acts_sent(self) -> None:
         """行為 A131・A119・A30 は第 1 フェーズの行為でなくなり（release が v1 でない）、deferred に根拠つきで載る。A114・A118・A93・A136・A137 は第 1 フェーズのまま。
-        どの行為も画面が無いまま v1 に残らない（act_to_screen に A131・A119・A30 が無い）"""
+        （v2 の行為は act_to_screen に残るので、act_to_screen は見ない）"""
         for a in SENT_ACTS:
             self.assertNotEqual(ACTS.get(a, {}).get("release"), "v1", a)
             self.assertIn(a, FLOW["deferred"], a)
-            self.assertNotIn(a, FLOW["act_to_screen"], a)
         for a in ("A114", "A118", "A93", "A136", "A137"):
             self.assertEqual(ACTS[a]["release"], "v1", a)
 

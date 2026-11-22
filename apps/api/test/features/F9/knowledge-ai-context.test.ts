@@ -4,14 +4,18 @@
 //   （AI の実行者は人の要求の文脈を持たないので、人の接続では呼ばない）。文を組む TS（ai/context.ts）は純粋な関数として確かめる。
 //   取るの口を通した確かめ（PC の印・道具の鍵つき）は K-714（中間）が持つ。ここは「取るときに足す関数 knowledgeExtras」までを見る。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
+import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { bodyOf, setupKnowledge, type Person } from "./knowledge.harness.js";
 import {
   KNOWLEDGE_INDEX_MAX,
   knowledgeExtras,
+  loadKnowledge,
   renderKnowledgeSection,
   type KnowledgeContext,
 } from "../../../src/features/F9/knowledge/ai/context.js";
+import { bridgeJobHooks } from "../../../src/features/F5/delegate/bridge.js";
+import { BRIDGE_PROTOCOL_MIN } from "../../../src/features/F3/connect-pc/hooks.js";
 
 const h = setupKnowledge();
 
@@ -425,6 +429,37 @@ describe("K-697 取るときの読み込み口と、やり取りの 1 行の書�
       ["change", null, "knowledge_breach"],
     ]);
     await expect(call("whatever")).rejects.toThrow();
+    // 無いチケット・消されたチケットには何も書かず null を返す（別の会社のチケットは、その会社の人の入口でしか呼ばれず、id が無い扱いと同じ）
+    await h.admin.query("update tickets set deleted_at = now() where id = $1", [t]);
+    const gone = await h.admin.query<{ v: string | null }>(
+      "select app.knowledge_ticket_line($1, 'guard_list', $2::jsonb, 'x') as v",
+      [t, "[]"],
+    );
+    expect(gone.rows[0]!.v).toBeNull();
+    const none = await h.admin.query<{ v: string | null }>(
+      "select app.knowledge_ticket_line($1, 'guard_list', $2::jsonb, 'x') as v",
+      ["00000000-0000-4000-8000-0000000000ff", "[]"],
+    );
+    expect(none.rows[0]!.v).toBeNull();
+    // 同じ取引で 2 回足すと、作った時刻が足した順に増える（既定の now() だと取引の開始時刻で同じになる）
+    const t2 = await mkTicket(w, w.g1, w.mem1);
+    const cl = await h.admin.connect();
+    try {
+      await cl.query("begin");
+      for (const f of ["guard_list", "knowledge_breach"])
+        await cl.query("select app.knowledge_ticket_line($1, $2, $3::jsonb, 'x')", [t2, f, "[]"]);
+      await cl.query("commit");
+    } finally {
+      cl.release();
+    }
+    const at = (
+      await h.admin.query<{ f: string; at: Date }>(
+        "select changes->0->>'field' as f, created_at as at from ticket_messages where ticket_id = $1 order by created_at, id",
+        [t2],
+      )
+    ).rows;
+    expect(at.map((r) => r.f)).toEqual(["guard_list", "knowledge_breach"]);
+    expect(at[1]!.at.getTime()).toBeGreaterThan(at[0]!.at.getTime());
     expect(
       Number(
         (await h.admin.query<{ n: string }>("select count(*) as n from ticket_messages where ticket_id = $1", [t]))
@@ -442,5 +477,81 @@ describe("K-697 取るときの読み込み口と、やり取りの 1 行の書�
       knowledgeExtras({ kind: "chat", conversation_id: "c", prompt: "p" }, null, null);
     });
     expect(logs).not.toContain("秘密めいた");
+  });
+
+  it("K697-API-023 読み込みの DB が壊れていると loadKnowledge は null を返し、ログは種類（TypeError など）だけで題名・本文・id を含まない", async () => {
+    const broken = {
+      query: async () => {
+        throw new TypeError("秘密めいた題名 と 秘密めいた本文");
+      },
+    } as unknown as pg.Pool;
+    const sid = "00000000-0000-4000-8000-0000000000aa";
+    let got: unknown = "未実行";
+    const logs = await h.captureLogs(async () => {
+      got = await loadKnowledge(broken, sid, "00000000-0000-4000-8000-0000000000bb");
+    });
+    expect(got).toBeNull();
+    expect(logs).toContain("[knowledge] 渡す物を作れなかった（TypeError）");
+    expect(logs).not.toContain("秘密めいた");
+    expect(logs).not.toContain(sid);
+  });
+
+  it("K697-API-024 取る口（withExtras）を通した渡し：ナレッジの有る会社のチケットの仕事は prompt の後ろに足され、ナレッジの無い会社は前と同じ", async () => {
+    await h.ready();
+    const taking = async (label: string, withKnowledge: boolean) => {
+      const w = await world(label);
+      if (withKnowledge) await pub(w, w.co.rootScope, w.boss, "会社の決まり", "請求は月末に締める", { must: true });
+      const sid = (
+        await h.admin.query<{ id: string }>(
+          "insert into sessions (tenant_id, member_id, kind_id, device_label) values ($1, $2, 'bridge', 'PC') returning id",
+          [w.co.tenantId, w.mem1.id],
+        )
+      ).rows[0]!.id;
+      await h.admin.query(
+        "insert into bridge_jobs (tenant_id, scope_id, member_id, state_id, prompt, kind, permission_mode) values ($1, $2, $3, 'queued', 'チケットの中身', 'ticket', 'auto')",
+        [w.co.tenantId, w.g1, w.mem1.id],
+      );
+      const hooks = bridgeJobHooks(h.admin);
+      const reply = await hooks["takeBridgeJob"]!.before!({
+        ctx: { tenantId: w.co.tenantId, userId: w.mem1.id, sessionId: sid, role: "device" },
+        input: { protocol: BRIDGE_PROTOCOL_MIN, wait_sec: 0 },
+        id: null,
+        c: {},
+      } as never);
+      expect(reply!.status).toBe(201);
+      return ((reply!.body as { data: { job: { prompt: string } } }).data.job.prompt as string) ?? "";
+    };
+    const withK = await taking("k697-024a", true);
+    expect(withK.startsWith("チケットの中身\n\n## 会社のナレッジ")).toBe(true);
+    expect(withK).toContain("請求は月末に締める");
+    expect(await taking("k697-024b", false)).toBe("チケットの中身");
+  });
+
+  it("K697-API-025 4 つの関数は kaname_app にも public にも渡さない（bridge_job_knowledge だけ kaname_app が呼べる）。アプリの接続で直に打つと権限が無い", async () => {
+    await h.ready();
+    const hidden = [
+      "app.knowledge_context(uuid, uuid)",
+      "app.kn_ai_visible_pages(uuid, uuid)",
+      "app.kn_company_scope_of(uuid)",
+      "app.knowledge_ticket_line(uuid, text, jsonb, text)",
+    ];
+    for (const f of hidden)
+      for (const role of ["kaname_app", "public"])
+        expect(
+          (await h.admin.query<{ v: boolean }>(`select has_function_privilege('${role}', '${f}', 'execute') as v`))
+            .rows[0]!.v,
+          `${role} が ${f} を呼べない`,
+        ).toBe(false);
+    expect(
+      (
+        await h.admin.query<{ v: boolean }>(
+          "select has_function_privilege('kaname_app', 'app.bridge_job_knowledge(uuid, uuid)', 'execute') as v",
+        )
+      ).rows[0]!.v,
+    ).toBe(true);
+    const w = await world("k697-025");
+    await expect(h.pool.query("select app.knowledge_context($1, null)", [w.mem1.id])).rejects.toThrow(
+      /permission denied/,
+    );
   });
 });

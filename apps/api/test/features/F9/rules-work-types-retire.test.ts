@@ -220,6 +220,9 @@ describe("K-711 決まり・業務の型の口を契約から外す", () => {
       ":!apps/api/test/features/F9/rules-work-types-retire.test.ts",
       // 説明の文が listRules を挙げているだけ（コードの検査ではない）。同じファイルの記憶の口の分を替える K-712 が説明も直す
       ":!scripts/ci/contract_shape_test.py",
+      // 消したことを確かめる側の字（外した操作 ID を並べて「無い」を見る）。外す口を使う試験ではない
+      ":!scripts/ci/k722_flow_test.py",
+      ":!apps/api/test/features/F4/work-type-retire.test.ts",
     ]);
     expect(out, "外した操作 ID を使う前からの試験").toEqual([]);
   });

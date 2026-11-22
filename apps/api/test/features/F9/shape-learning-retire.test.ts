@@ -197,6 +197,9 @@ describe("K-721 覚えたいこと・数・チケットの形の口を契約か�
       "scripts/ci/*_test.py",
       ":!apps/api/test/generated/*",
       ":!apps/api/test/features/F9/shape-learning-retire.test.ts",
+      // 消した名前・残る名前を並べて確かめる側の字（K-712 の「残る口」・K-722 の GONE_OPS）。外した口を使う試験ではない
+      ":!apps/api/test/features/F9/memory-retire.test.ts",
+      ":!scripts/ci/k722_flow_test.py",
     ]);
     expect(tests, "外した操作 ID を使う前からの試験").toEqual([]);
   });

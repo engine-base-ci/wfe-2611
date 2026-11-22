@@ -325,6 +325,24 @@ describe("K-699 必ず守るのページを確認項目に入れる", () => {
     const other = await mkTicket(w, w.g2, w.mem2);
     expect((await delegate(w.mem1, other)).ok).toBe(false);
     await untouched(other, w.co.tenantId);
+    // 確認項目が 1 件も無くて使わない理由も無い（NO_SPEC）ときも書かない：必ず守るから外れた無チェックの古い行だけが残るチケット
+    const stale = await mkTicket(w, w.g1, w.mem1);
+    const off = await pub(w.co.rootScope, w.boss, "外れた決まり", "x");
+    await q(
+      "insert into test_specs (tenant_id, ticket_id, title, source, source_ref_id) values ($1, $2, 'x', 'knowledge', $3)",
+      [w.co.tenantId, stale, off],
+    );
+    await q("update knowledge_pages set is_must = false where is_must and tenant_id = $1", [w.co.tenantId]);
+    const noSpec = await delegate(w.mem1, stale);
+    expect(noSpec).toMatchObject({ ok: false, code: "NO_SPEC" });
+    expect((await live(stale)).map((s) => s.source_ref_id)).toEqual([off]);
+    expect(await guardLines(stale)).toEqual([]);
+    expect(await n("select count(*) as n from action_runs where ticket_id = $1", [stale])).toBe(0);
+    expect(
+      await n("select count(*) as n from audit_events where tenant_id = $1 and action = 'knowledge.guard.seed'", [
+        w.co.tenantId,
+      ]),
+    ).toBe(0);
   });
 });
 
@@ -349,6 +367,26 @@ describe("K-699 「このチケットで守る物」をやり取りに置く", (
     await reset(w, t);
     await delegate(w.mem1, t);
     expect(await guardLines(t)).toHaveLength(2);
+  });
+
+  it("K699-API-022 やり取りの並び：任せた直後に (作った時刻, id) 順で読むと「に任せました」の行のあとに「守る物」の行が来て、守る物がいちばん後ろ（4 回とも）", async () => {
+    await h.ready();
+    const w = await world("k699-022");
+    await withPc(w, w.mem1);
+    const t = await mkTicket(w, w.g1, w.mem1);
+    await pub(w.co.rootScope, w.boss, "会社の決まり", "x", { must: true });
+    for (let i = 0; i < 4; i++) {
+      expect((await delegate(w.mem1, t)).ok).toBe(true);
+      const rows = await q<{ body: string; field: string | null }>(
+        "select body, changes->0->>'field' as field from ticket_messages where ticket_id = $1 order by created_at, id",
+        [t],
+      );
+      expect(rows[rows.length - 1]!.field).toBe("guard_list");
+      const task = rows.map((r) => r.body.includes("に任せました")).lastIndexOf(true);
+      expect(task).toBeGreaterThanOrEqual(0);
+      expect(task).toBeLessThan(rows.length - 1);
+      await reset(w, t);
+    }
   });
 
   it("K699-API-012 「このチケットのために開いたページ」は、前の仕事でこのチケットのために AI が開いた見えるページ（新しい順・20 件まで・消えたページは出ない）", async () => {

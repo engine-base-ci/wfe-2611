@@ -243,20 +243,22 @@ test("K707-UI-013 二度押し：答えを待つ間「保存する」は押せ�
   expect(mk.count("updateKind")).toBe(1);
 });
 
-test("K707-UI-014 口が 503・網の切れ：赤い箱（role=alert）に正本の文・書いた中身は残る・押し直すと保存できる（口 3 回）", async ({
+test("K707-UI-014 口が 503・網の切れ・403：赤い箱（role=alert）に正本の文・書いた中身は残る・押し直すと保存できる（口 4 回）", async ({
   page,
 }) => {
   const mk = await open(page);
-  mk.script("updateKind", err(503, "E-PAGE-003"), "network");
+  mk.script("updateKind", err(503, "E-PAGE-003"), "network", err(403, "E-PAGE-002"));
   await nameBox(page, "請求").fill("請求書");
   await save(page).click();
   await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-003").split("。")[0]! })).toBeVisible();
   await save(page).click();
   await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-007").split("。")[0]! })).toBeVisible();
+  await save(page).click();
+  await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-002").split("。")[0]! })).toBeVisible();
   await expect(nameBox(page, "請求")).toHaveValue("請求書");
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("種別「請求書」を保存しました");
-  expect(mk.count("updateKind")).toBe(3);
+  expect(mk.count("updateKind")).toBe(4);
 });
 
 test("K707-UI-015 口が 404（開いている間に別の人が消した）：赤い箱に「見つかりません」の正本の文・種別を読み直して（口 2 回）一覧からその種別が消え先頭が選ばれる", async ({
@@ -386,6 +388,41 @@ test("K707-UI-021 種別が 1 つだけのとき「この種別を消す…」�
   await del.click({ force: true });
   await expect(page.locator(DLG)).toHaveCount(0);
   expect(mk.count("deleteKind")).toBe(0);
+});
+
+test("K707-UI-025 足す・消すの口が失敗：足すが 403・503・網の切れなら小窓の上の赤い箱（E-PAGE-002・003・007）で閉じず中身は残り押し直すと通る・消すが 403・503・網の切れなら帯の赤い箱で種別は一覧に残り、404 なら帯に正本の文で読み直して一覧から消え先頭が選ばれる", async ({
+  page,
+}) => {
+  const mk = await open(page);
+  const add = page.getByRole("button", { name: "種別を足す", exact: true });
+  await add.click();
+  const dlg = page.locator(DLG);
+  await dlg.getByLabel("名前", { exact: true }).fill("見積");
+  mk.script("createKind", err(503, "E-PAGE-003"), "network", err(403, "E-PAGE-002"));
+  for (const code of ["E-PAGE-003", "E-PAGE-007", "E-PAGE-002"]) {
+    await dlg.getByRole("button", { name: "足す", exact: true }).click();
+    await expect(dlg.getByRole("alert").filter({ hasText: msg(code).split("。")[0]! })).toBeVisible();
+    await expect(dlg.getByLabel("名前", { exact: true })).toHaveValue("見積");
+  }
+  await dlg.getByRole("button", { name: "足す", exact: true }).click();
+  await expect(dlg).toHaveCount(0);
+  expect(mk.count("createKind")).toBe(4);
+  mk.script("deleteKind", err(503, "E-PAGE-003"), "network", err(403, "E-PAGE-002"), err(404, "E-PAGE-001"));
+  await item(page, "請求").click();
+  for (const code of ["E-PAGE-003", "E-PAGE-007", "E-PAGE-002"]) {
+    await page.getByRole("button", { name: "この種別を消す…", exact: true }).click();
+    await page.locator(DLG).getByRole("button", { name: "消す", exact: true }).click();
+    await expect(page.locator(DLG)).toHaveCount(0);
+    await expect(page.getByRole("alert").filter({ hasText: msg(code).split("。")[0]! })).toBeVisible();
+    await expect(item(page, "請求")).toBeVisible();
+  }
+  mk.kinds = mk.kinds.filter((k) => k.id !== K_BILL);
+  await page.getByRole("button", { name: "この種別を消す…", exact: true }).click();
+  await page.locator(DLG).getByRole("button", { name: "消す", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-001").split("。")[0]! })).toBeVisible();
+  await expect(item(page, "請求")).toHaveCount(0);
+  await expect(page.locator(LIST).getByRole("link").first()).toHaveAttribute("aria-current", "true");
+  expect(mk.count("deleteKind")).toBe(4);
 });
 
 // ---------------------------------------------------------------- 権限・読み込み・幅

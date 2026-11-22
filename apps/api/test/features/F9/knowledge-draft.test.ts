@@ -523,6 +523,8 @@ describe("K-679 ページを作る・下書きを保存する・やめる", () =
         const c = await create(w.mgr1, { shelf: "group", group_id: w.g1, title: "秘密の題名" });
         expect(c.status).toBe(503);
         expect(((await c.json()) as Json)["code"]).toBe("E-PAGE-003");
+        const t = await save(w.mgr1, pid, { title: "秘密の題名だけ" });
+        expect(t.status).toBe(503);
       });
     } finally {
       await fixPages();
@@ -531,7 +533,7 @@ describe("K-679 ページを作る・下書きを保存する・やめる", () =
     const fixVersions = await breakWrites("knowledge_page_versions", w.co.tenantId);
     try {
       logs += await h.captureLogs(async () => {
-        const s = await save(w.mgr1, pid, { title: "秘密の新しい題名", doc: docOf("秘密の新しい本文") });
+        const s = await save(w.mgr1, pid, { doc: docOf("秘密の新しい本文") });
         expect(s.status).toBe(503);
         const d = await discard(w.mgr1, pid);
         expect(d.status).toBe(503);

@@ -2632,13 +2632,14 @@ K-670,段 10 の部品 1：ナレッジの木とページの部品と、下絵�
 3. **直した所（切る段で済み）**：下絵の字と識別子の「部署」を「グループ」に（`ShelfKind` の `""group""`・`TreeGroup`・`GroupBlock`・CSS の `k-f9-group`・状態 id `mem-groups`）／状態の持ち主を画面の葉に付け替え／「必ず守る」の上限の字を「会社の『必ず守る』は 30 個まで」に
 4. **本文を段 5 の部品に替える（実装の仕事・境界 B10）**：`page-views.tsx` の `DocEditor`・`DocRead` と `samples.tsx` の本文（今は JSX の見本）を、`@/features/F4/doc/editor` の `DocEditor`（`doc` を受けて `onChange(doc)`）・`DocView`（`doc` を描く）に替える。見本の本文は `Doc` の値（`@kaname/contracts`）にする。**`doc-temp.tsx`・`doc-temp.css` は残す**（設定と詳細の下絵の部品が読むので、K-672 が替えて消す）","- [ ] 下の表の 29 行（K670-MK-001〜005・RT-001・CG-001・DS-001・002・UI-001〜020）が緑：`apps/web/tests/k/k670-f9-parts-1.spec.ts`
 - [ ] `npx tsc --noEmit -p apps/web` が通る（名前の付け替え漏れ・本文の差し替えの型）
-- [ ] 手元の CI（このチケットの範囲）が緑。デザインの検査 G37・G72 が緑（D8：knowledge.css の 10 件と tree.tsx の 2 件の生の値をトークンにした）"
+- [ ] 手元の CI（このチケットの範囲）が緑。デザインの検査 G37・G72 が緑（D8：knowledge.css の 10 件・tree.tsx の 3 件・doc-temp.css の 12 件の生の値をトークンにした）"
 K-671,段 10 の部品 2：必ず守るの上限・上の棚に上げる・グループを選んで共有・写して直す・似たページ・管理（承認待ち・見直すページ）の部品と下絵の 10 状態を本線に入れる（K-69 の葉・W0）,タスク,K-69,未着手,実装,2026-11-27,F9・画面,"K-670 の置き場に、下絵 v2 の帯・小窓・管理の 10 状態を足して本線に入れる。後ろの画面の葉（K-691 必ず守る・似たページ／K-692 上の棚に上げる／K-693 共有・写して直す／K-694 承認待ち／K-696 見直すページ）が「正の絵」として読める状態にする。
 
 - 小窓：必ず守るの上限（3-2）・上の棚に上げる（4-1）・グループを選んで共有（6-1）・似たページ（8）
 - 帯：承認待ち（4-2）・断られた（4-3）・共有された側（6-2）・写し（7）（帯の部品は K-670 の `page-views.tsx`）
 - 管理：承認待ち（5）・見直すページ（9）","- [ ] 下の表の 20 行（K671-MK-001・002・DS-001・UI-001〜017）が緑：`apps/web/tests/k/k671-f9-parts-2.spec.ts`
 - [ ] `npx tsc --noEmit -p apps/web` が通る
+- [ ] render-admin.tsx が samples の JSX の本文（`InvoiceDoc`）を読まず、`INVOICE_DOC`（`doc=`）で本文を渡している
 - [ ] 手元の CI（このチケットの範囲）が緑。デザインの検査 G37・G72 が緑"
 K-672,段 10 の部品 3：チケットの側（守る物・開いたページ・完了を止める小窓）・チケットの設定（種別・状態・項目）・メンバー（グループごと）の部品と下絵の 7 状態を本線に入れ、完了を止めるのを「必ず守る」から入った物だけにし、仮の本文の部品を消す（K-69 の葉・W0）,タスク,K-69,未着手,実装,2026-11-27,F9・画面,"K-670 の置き場に、下絵 v2 のチケットの側・チケットの設定・メンバーの 7 状態を足して本線に入れる。後ろの画面の葉（K-702・K-703・K-707〜K-710）が「正の絵」として読める状態にする。
 
@@ -2739,7 +2740,7 @@ K-681,ページを別のフォルダへ動かす・消す（updateKnowledgePage�
 - [ ] 契約の口 2 本が 501 でない。生成の試験の it.todo が、na（理由つき）を除いて 0（`07_qa/test-plan/ears-elsewhere.d/K-681.json` の covers）
 - [ ] 共有の試験 k144-contract.test.ts の回で、入口の uuid の行 K144-API-108・109（`updateKnowledgePage`・`deleteKnowledgePage` の道の id・K-675 の葉のファイル `k144.d/K-675.ts` が持つ・この葉は変えない）が通る
 - [ ] 手元の CI（このチケットの範囲）が緑"
-K-682,ナレッジの画面の入れ物（/knowledge と /knowledge/<ページの id>）：木とページを口から読む・空・読み込み中・読めなかった・見られない・狭い幅の引き出し・左のバーの「ナレッジ」を押せる形に。後ろの葉が操作を差し込む口（page-slots・writing-slot）と、道の形を決める（K-69 の葉）,タスク,K-69,未着手,実装,2026-11-30,F9・画面,ナレッジの主の画面（行為 A114）の入れ物を作る。左に木（会社・グループ・自分の棚）・右にページを出し、**口 K-676（木）と K-677（ページ）から読んで**、K-670 が運んだ見た目の部品に値を渡す。空・読み込み中・読めなかった・見られない・狭い幅の引き出しを出し分け、左のバーの「ナレッジ」を押せる形にする。書く（K-683）・木の操作と「…」（K-684）・必ず守る／上げる／共有（K-691〜K-694）は後ろの葉が、**この葉が置く差し込み口（`page-slots.ts`・`writing-slot.tsx`）に自分の 1 行を足す形**で入る。,"- [ ] 下の表の 29 行（K682-UI-001〜010・013〜026・028、K682-UN-001〜004。UI-011・012・027 は欠番）が緑：`apps/web/tests/k/k682-knowledge-shell.spec.ts`・`apps/web/test/k682-knowledge-shape.test.ts`（画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+K-682,ナレッジの画面の入れ物（/knowledge と /knowledge/<ページの id>）：木とページを口から読む・空・読み込み中・読めなかった・見られない・狭い幅の引き出し・左のバーの「ナレッジ」を押せる形に。後ろの葉が操作を差し込む口（page-slots・writing-slot）と、道の形を決める（K-69 の葉）,タスク,K-69,未着手,実装,2026-11-30,F9・画面,ナレッジの主の画面（行為 A114）の入れ物を作る。左に木（会社・グループ・自分の棚）・右にページを出し、**口 K-676（木）と K-677（ページ）から読んで**、K-670 が運んだ見た目の部品に値を渡す。空・読み込み中・読めなかった・見られない・狭い幅の引き出しを出し分け、左のバーの「ナレッジ」を押せる形にする。書く（K-683）・木の操作と「…」（K-684）・必ず守る／上げる／共有（K-691〜K-694）は後ろの葉が、**この葉が置く差し込み口（`page-slots.ts`・`writing-slot.tsx`）に自分の 1 行を足す形**で入る。,"- [ ] 下の表の 30 行（K682-UI-001〜010・013〜026・028、K682-UN-001〜005。UI-011・012・027 は欠番）が緑：`apps/web/tests/k/k682-knowledge-shell.spec.ts`・`apps/web/test/k682-knowledge-shape.test.ts`（画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
 - [ ] モック /dev/mock/f9/ の 6 状態（kn-tree・kn-empty・kn-loading・kn-failed・kn-noaccess・kn-drawer）と本番が幅 375・768・1440 で同じ（K682-UI-001・f9-match.ts の matchF9）
 - [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
@@ -2747,7 +2748,7 @@ K-683,ページを書く画面：「直す」→ 書いている画面（題名�
 
 - 正の絵は下絵 v2 の `kn-write`（部品 `features/F9/knowledge/page-views.tsx` の `PageEdit`）。字は下絵が正。**下絵に無い字は仮**（下の「前提と制約」）
 - 書き終える前の「似たページ」の小窓は K-691 の物。この葉は**差し込み口**（`publish-gate.tsx`）だけ置く
-- 木の「＋」でページを足す・「…」の前の版・動かす・消すは K-684","- [ ] 下の表の 27 行（K683-UI-001〜027）が緑：`apps/web/tests/k/k683-knowledge-write.spec.ts`（画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+- 木の「＋」でページを足す・「…」の前の版・動かす・消すは K-684","- [ ] 下の表の 29 行（K683-UI-001〜029）が緑：`apps/web/tests/k/k683-knowledge-write.spec.ts`（画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
 - [ ] モック /dev/mock/f9/kn-write と本番が幅 375・768・1440 で同じ（K683-UI-001・f9-match.ts の matchF9）
 - [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
@@ -2795,7 +2796,7 @@ K-688,承認待ちを読む・承認する（上げる＝棚が移る）・断�
 - **断る**：理由が要る（空白だけ・1,000 字超は 422）。ページは動かない。頼んだ人に断りのお知らせ（理由つき）。頼んだ人のページに「断られた」の帯が出る（K-687 の帯が読む）
 - **決まったら、ほかの承認する人に出した「頼まれた」お知らせは消す**（もう要らない）
 - **左の「承認待ち」（`approvals`・`app.approval_queue`）には出さない**（切り方 4 章の 4 の勧め）。承認する人の数は木の `admin_counts.approvals`（K-676 の `tree-parts/approvals-count.ts` をこの葉が差し替える）
-- 似たページの注意（`similar`）を行に出す：K-686 の関数 `app.kn_similar` を、**承認する人の接続で**呼ぶ（承認する人に見える棚の中の上位 1 件）","- [ ] 下の表の 27 行（K688-API-001〜025・K688-DB-001〜002）が緑：`apps/api/test/features/F9/knowledge-approvals.test.ts`
+- 似たページの注意（`similar`）を行に出す：K-686 の関数 `app.kn_similar` を、**承認する人の接続で**呼ぶ（承認する人に見える棚の中の上位 1 件）","- [ ] 下の表の 28 行（K688-API-001〜026・K688-DB-001〜002）が緑：`apps/api/test/features/F9/knowledge-approvals.test.ts`
 - [ ] 契約の口 3 本が契約に在り 501 でない（`generic: false`）。生成物が最新で、生成の試験の it.todo が、na（理由つき）を除いて 0（`07_qa/test-plan/ears-elsewhere.d/K-688.json` の covers）
 - [ ] 共有の試験 k144-contract.test.ts の回で、入口の uuid の行 K144-API-130・131（道の id・葉のファイル `k144.d/K-688.ts`・carry）が通る
 - [ ] 前の葉の試験（K-687 の `knowledge-raise.test.ts`・K-676 の `knowledge-tree.test.ts`）が緑のまま
@@ -2868,7 +2869,6 @@ K-696,「管理 › 見直すページ」を口につなぐ：使われていな
 | 食い違っているページ | 上のページ（棚の上の方）と下のページの題名と場所・食い違う所の 1 行（「支払期日：会社は…、営業は…と書いてあります」） | 「並べて見る」→ その行の下に 2 つの本文をその場で並べる（**下絵に無い・仮・代表に確認中**） |
 | よく破られる決まり | 題名・場所・「7 回」・「いちばん多い：…（5 回）」 | 「書き方を直す」→ そのページを書いている画面で開く |","- [ ] 下の表の 23 行（K696-UI-001〜020・K696-UN-001〜003）が緑：`apps/web/tests/k/k696-knowledge-review.spec.ts`・`apps/web/test/k696-review-shape.test.ts`（画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
 - [ ] モック /dev/mock/f9/ の 1 状態（kn-review）と本番が幅 375・768・1440 で同じ（K696-UI-001・f9-match.ts の matchF9）
-- [ ] 前からの試験 K694-UI-015（見直すページの入口が押せない形）を「押せる形」に替えて緑（carry）
 - [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
 K-697,AI に渡す物を作る（必ず守るは毎回全部・ほかは目次・会社 > グループ > 自分・上に同じ物があれば下は渡さない）。チケットの仕事にも会話の仕事にも、取るときに足す（K-69 の葉）,タスク,K-69,未着手,実装,2026-12-02,F9・ナレッジ,"AI（会話の仕事・チケットの仕事）が、会社・グループ・自分のナレッジを**読んで守れる**ように、渡す物を作る。口は作らない（`apis: []`）。DB の関数と、渡す文を組む TS と、仕事を PC に渡す所（`bridge.ts` の `withExtras`）への差し込みだけ。
@@ -2878,7 +2878,7 @@ K-697,AI に渡す物を作る（必ず守るは毎回全部・ほかは目次�
 - **上に同じ物があれば下は渡さない**：①直していない写し（`copied_from_page_id` の元が渡す範囲にあり、本文が同じ）②題名と本文が同じページ（上の棚にある）
 - **どの範囲を渡すか**（切り方 4 章の 1・代表に確認中・勧めのまま）：チケットの仕事＝会社の棚＋そのチケットのグループの棚（そのグループに共有された物を含む）＋任せた人の自分の棚／会話の仕事（チケットなし）＝会社＋その人が入っている全部のグループ（共有を含む）＋自分。ほかのグループの物は目次にも出さない
 - 公開済みのページだけ（下書き・消したページ・公開済みページの下書きの版は渡さない）
-- 道具でページを開く（K-698）・確認項目に入れる（K-699）は別の葉。この葉は**やり取りの 1 行の書き手**（K-698・K-699・K-700 が共通で使う）も置く","- [ ] 下の表の 22 行（K697-API-001〜022）が緑：`apps/api/test/features/F9/knowledge-ai-context.test.ts`
+- 道具でページを開く（K-698）・確認項目に入れる（K-699）は別の葉。この葉は**やり取りの 1 行の書き手**（K-698・K-699・K-700 が共通で使う）も置く","- [ ] 下の表の 25 行（K697-API-001〜025）が緑：`apps/api/test/features/F9/knowledge-ai-context.test.ts`
 - [ ] migration が空の DB に全部当たり、一覧 `packages/db/src/migrations.generated.ts`（作り手 `scripts/ci/gen_migrations.py`）が最新。同じ migration をもう 1 度当てても失敗しない
 - [ ] 前からの試験（取る口・記憶の渡し）は「前からの試験を替えた所」のとおり、替えずに緑
 - [ ] migration の lint（Squawk・G58）を作る段で出す前に流して緑
@@ -2891,7 +2891,7 @@ K-698,AI がページを開く道具 knowledge_open（契約の口 callKanameToo
 - **開いた記録**を残す：`reference_logs`（`ref_type = 'page'`・`ref_id`＝ページ）。チケットの仕事は `ticket_id`・実行の記録つき／会話の仕事は `ticket_id` なし（`bridge_job_id` で結ぶ）。同じ仕事で同じページを 2 回開いても記録は 1 行
 - **チケットの仕事だけ**、やり取りに 1 行（「AI が『請求書の送り方』（会社 › 経理）を開きました」）。同じ仕事で同じページを 2 回開いても行は 1 つ
 - AI が開いた数は、K-677 の足元（`app.kn_page_ai_opened_30d`）と K-695（使われていないページ）が `reference_logs` から数える。この葉は数える関数を変えない（列と条件が同じ）","- [ ] 下の表の 18 行（K698-API-001〜018）が緑：`apps/api/test/features/F9/knowledge-open-tool.test.ts`
-- [ ] 契約の口 `callKanameTool` は前のまま（宣言を変えない）。道具の名前に `knowledge_open` が通り、生成の試験の it.todo は増えない（`apps/api/test/generated/post_bridge_jobs_id_tools_name.test.ts` は変えない）
+- [ ] 契約の口 `callKanameTool` の宣言（apis・入力・答え・断り）は前のまま。**道具の名前の一覧に `knowledge_open` を 1 語足す**（`05_flow/screen_api.py` の `PATH_PATTERNS[""callKanameTool""][""name""]` の正規表現・`scripts/ci/contract_shape_test.py` の期待・作り手 `python3 05_flow/build_api.py` で作り直す `08_api/openapi.yaml` ほか）。道具の名前に `knowledge_open` が通り、生成の試験の it.todo は増えない（`apps/api/test/generated/post_bridge_jobs_id_tools_name.test.ts` は作り直しで同じ形のまま）
 - [ ] migration が空の DB に全部当たり、一覧 `migrations.generated.ts` が最新。もう 1 度当てても失敗しない
 - [ ] migration の lint（Squawk・G58）を作る段で出す前に流して緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
@@ -2901,7 +2901,7 @@ K-699,任せたとき：必ず守るのページを確認項目に入れる（1 
 - 同じチケットをもう 1 度任せても**同じページの行は増えない**（表の一意で守る）
 - 入れる範囲は K-697 の `app.knowledge_context(任せた人, チケット)->'must'`（会社＋チケットのグループ〔共有を含む〕＋任せた人の自分・同じ物は外し・上限で切った後の「AI が本文ごと受け取る」必ず守る）。**AI が受け取る物と確認項目が必ず同じ**になる
 - **ページが後から変わったとき**：必ず守るが外れた・ページが消えた・範囲から外れた（別の人が任せ直した）行は、**次に任せるとき、チェックが無ければ消す（論理削除）**。チェック済みは残す。題名が変わったら、チェックの無い行の文だけ新しい題名に直す（版 +1）。チェック済みの行は元の文のまま。任せている間（AI が走っている間）は行を動かさない（完了を止めるかは K-701 が「今も必ず守るで生きているページの行だけ数える」で決める）
-- 「守る物」の行は**任せるたびに 1 行**（必ず守るが 1 件以上あるときだけ）。内容は必ず守るの id・題名・場所と、このチケットのために AI が前に開いたページ（`reference_logs`・新しい順・20 件まで・今も見えるページだけ）。本文は入れない","- [ ] 下の表の 21 行（K699-API-001〜021）が緑：`apps/api/test/features/F9/knowledge-guard-specs.test.ts`
+- 「守る物」の行は**任せるたびに 1 行**（必ず守るが 1 件以上あるときだけ）。内容は必ず守るの id・題名・場所と、このチケットのために AI が前に開いたページ（`reference_logs`・新しい順・20 件まで・今も見えるページだけ）。本文は入れない","- [ ] 下の表の 22 行（K699-API-001〜022）が緑：`apps/api/test/features/F9/knowledge-guard-specs.test.ts`
 - [ ] 前からの試験は「前からの試験を替えた所」のとおり（替える物は無い）で緑
 - [ ] migration が空の DB に全部当たり、一覧 `migrations.generated.ts` が最新。もう 1 度当てても失敗しない
 - [ ] migration の lint（Squawk・G58）を作る段で出す前に流して緑
@@ -2980,18 +2980,18 @@ K-706,項目のマスタを読む口 listTicketFieldMaster と、項目を足す
 
 設計の全体は **`07_functional/段10-F9/土台-settings.md`**。この葉は読む 1 本と足す 1 本を持つ。","- [ ] 下の表の 14 行（K706-API-001〜013・K706-DB-001）が緑：`apps/api/test/features/F9/ticket-fields-write.test.ts`
 - [ ] 契約の口 2 本が 501 でない。生成の試験の it.todo が、na（理由つき）を除いて 0（`07_qa/test-plan/ears-elsewhere.d/K-706.json` の covers）
-- [ ] 段 5 の読む口 `listTicketFields`（鍵 7）と `listTicketKinds` の各種別の `fields` が、足した項目を同じに返す（K706-API-002・003）
+- [ ] 段 5 の読む口 `listTicketFields`（鍵 7・種別を指す）が、足した項目を同じ id・順で返す（K706-API-002・003 の突き合わせ）。`listTicketKinds.fields` は K-560 の物でこの葉は見ない
 - [ ] migration の lint（Squawk・G58）を作る段で出す前に流して緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
 K-707,チケットの設定の画面の入れ物（/workspace/ticket-settings）と「種別」：タブ 3 つの骨組み・管理者だけ・種別を口から読み、名前・色・本文のひな形を直して保存・足す・消す（確かめの小窓）・左の第 2 ナビ「決まり」→「チケットの設定」を押せる形に（K-69 の葉）,タスク,K-69,未着手,実装,2026-11-30,F9・画面,"管理者が「ワークスペースの管理 › チケットの設定」で、チケットの**種別**（名前・見分けの色・本文のひな形）を足す・直す・消せる画面（行為 A118・切り方 0.13・下絵 v2 の set-kinds）。種別の口は K-704（`listTicketKinds` に `color_key`・書く口 3 本）。この葉は次の 3 つを作る。
 
 - 画面の入れ物：道 `/workspace/ticket-settings`・外枠・頭（`WsHead`）・第 2 ナビ（`WsSub`）・タブ 3 つ（種別・状態・項目）・管理者だけが開ける。**状態（K-708）と項目（K-709）は、この葉が置く登録口（`tab-panels.tsx`）に 1 行ずつ足して入る**（入るまでそのタブは押せない形）
 - 「種別」タブ：一覧・右の欄（名前・色・ひな形）・保存・足す小窓・消す確かめの小窓
-- 左の第 2 ナビの「決まり」を「チケットの設定」にして、押せるリンクにする（段 9 の K-420 の後に同じ `WsSub` を直す）","- [ ] 下の表の 29 行（K707-UI-001〜024・K707-UN-001〜005）が緑：`apps/web/tests/k/k707-settings-kinds.spec.ts`・`apps/web/test/k707-settings-kinds-shape.test.ts`（画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+- 左の第 2 ナビの「決まり」を「チケットの設定」にして、押せるリンクにする（段 9 の K-420 の後に同じ `WsSub` を直す）","- [ ] 下の表の 30 行（K707-UI-001〜025・K707-UN-001〜005）が緑：`apps/web/tests/k/k707-settings-kinds.spec.ts`・`apps/web/test/k707-settings-kinds-shape.test.ts`（画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
 - [ ] モック /dev/mock/f9/set-kinds と本番が幅 375・768・1440 で同じ（K707-UI-001・f9-ws-match.ts の matchWs）
 - [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑（K-420 の K420-UI-005 は数を 8 → 7 に替えた）
 - [ ] 手元の CI（このチケットの範囲）が緑"
-K-708,チケットの設定の「状態」：状態を口から読み、名前・色を直して保存・足す・消す（確かめの小窓・使っているチケットがあれば消せない）・つまみで並べ替える（落とした後に 1 回・キーボードでも）・始めと終わりと仕組みの状態は消せない形（K-69 の葉）,タスク,K-69,未着手,実装,2026-12-01,F9・画面,管理者が「チケットの設定 › 状態」で、チケットの状態（作業の段）の名前・見分けの色・並びを直し、足し、消せる画面（行為 A118・下絵 v2 の set-stages）。口は K-705。入れ物（道・外枠・タブ・管理者だけ）と小窓の部品は K-707 が作ってあり、この葉は **「状態」のタブの中身**を登録口 `tab-panels.tsx` に 1 行足して入れる。,"- [ ] 下の表の 28 行（K708-UI-001〜024・K708-UN-001〜004）が緑：`apps/web/tests/k/k708-settings-stages.spec.ts`・`apps/web/test/k708-settings-stages-shape.test.ts`（画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+K-708,チケットの設定の「状態」：状態を口から読み、名前・色を直して保存・足す・消す（確かめの小窓・使っているチケットがあれば消せない）・つまみで並べ替える（落とした後に 1 回・キーボードでも）・始めと終わりと仕組みの状態は消せない形（K-69 の葉）,タスク,K-69,未着手,実装,2026-12-01,F9・画面,管理者が「チケットの設定 › 状態」で、チケットの状態（作業の段）の名前・見分けの色・並びを直し、足し、消せる画面（行為 A118・下絵 v2 の set-stages）。口は K-705。入れ物（道・外枠・タブ・管理者だけ）と小窓の部品は K-707 が作ってあり、この葉は **「状態」のタブの中身**を登録口 `tab-panels.tsx` に 1 行足して入れる。,"- [ ] 下の表の 29 行（K708-UI-001〜025・K708-UN-001〜004）が緑：`apps/web/tests/k/k708-settings-stages.spec.ts`・`apps/web/test/k708-settings-stages-shape.test.ts`（画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
 - [ ] モック /dev/mock/f9/set-stages と本番が幅 375・768・1440 で同じ（K708-UI-001・f9-ws-match.ts の matchWs）
 - [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑（替える物は無い）
 - [ ] 手元の CI（このチケットの範囲）が緑"
@@ -3088,7 +3088,7 @@ K-716,統合テスト（段 10・staging）：ナレッジ（書く → 必ず�
 - [ ] 段 5 の K-456 の K456-STG-03（会社の項目・BLOCKED）の理由を、この葉の STG-03 が staging で項目を足せる形になったので解く（K-456 の md の judge-skip の訳を「K716-STG-03 が持つ」に替える申し送り・まとめ役）"
 K-717,項目を直す・並べる・消す（updateTicketField・deleteTicketField・reorderTicketFields・DB の関数 3 本・型を変える制限）（K-706 の分け・K-69 の葉）,タスク,K-69,未着手,実装,2026-11-30,F9・チケットの設定,"会社の管理者が「チケットの設定 › 項目」で、会社が足した項目を直す・並べる・消すための口と DB の関数を作る（K-706 の分け。マスタを読む・足すは K-706）。直す＝名前・必須・説明・選ぶ物・どの種別で出すか（・型。ただし値が入っている間は変えられない）。消す＝値が入っていても消せる（見えなくなるだけ・確かめの小窓は画面 K-709）。
 
-設計の全体は **`07_functional/段10-F9/土台-settings.md`**。TicketFieldSetting の形・断る番号・権限・置き場はそこと K-706 のとおり。この葉は K-706 が作る関数（選ぶ物の組み立て・種別の行の入れ替え）と断りの言葉の表を使う。","- [ ] 下の表の 14 行（K717-API-001〜013・K717-DB-001）が緑：`apps/api/test/features/F9/ticket-fields-edit.test.ts`
+設計の全体は **`07_functional/段10-F9/土台-settings.md`**。TicketFieldSetting の形・断る番号・権限・置き場はそこと K-706 のとおり。この葉は K-706 が作る関数（選ぶ物の組み立て・種別の行の入れ替え）と断りの言葉の表を使う。","- [ ] 下の表の 17 行（K717-API-001〜016・K717-DB-001）が緑：`apps/api/test/features/F9/ticket-fields-edit.test.ts`
 - [ ] 契約の口 3 本が 501 でない。生成の試験の it.todo が、na（理由つき）を除いて 0（`07_qa/test-plan/ears-elsewhere.d/K-717.json` の covers）
 - [ ] 共有の試験 k144-contract.test.ts の回で、入口の uuid の行 K144-API-974・975（`updateTicketField`・`deleteTicketField` の道の id）が通る
 - [ ] 段 5 の読む口 `listTicketFields`（鍵 7）と `listTicketKinds` の各種別の `fields` が、直した・消した項目を同じに返す（K717-API-001・006）
@@ -3109,7 +3109,7 @@ K-719,共有の見え方と守り：木の「共有」・共有された側の�
 - **木**：共有先のグループの人の木に「共有された物だけのグループ」を出す（K-676 の `tree-parts/shared-rows.ts`）
 - **ページの帯**：共有された側のページに `shared_from`（K-677 の `page-parts/shared-from.ts`）。「共有」の操作（K-677 の `page-parts/act-share.ts`）
 - **消せない**：共有しているフォルダ（K-678 の `folder-guard-share.ts`）・ページ（K-681 の `page-guards/shared.ts`）は消せない（409 E-KNW-051）
-- **上げられない**：共有しているページは上の棚に上げられない（K-687 の口が `isSharedOut` を呼んで 409 E-KNW-106 で断る。中身はこの葉）","- [ ] 下の表の 11 行（K719-API-001〜011）が緑：`apps/api/test/features/F9/knowledge-share-views.test.ts`
+- **上げられない**：共有しているページは上の棚に上げられない（K-687 の口が `isSharedOut` を呼んで 409 E-KNW-106 で断る。中身はこの葉）","- [ ] 下の表の 12 行（K719-API-001〜012）が緑：`apps/api/test/features/F9/knowledge-share-views.test.ts`
 - [ ] 前の葉の試験（K-676 の `knowledge-tree.test.ts`・K-677 の `knowledge-page-read.test.ts`・K-678 の `knowledge-folders.test.ts`・K-681 の `knowledge-page-edit.test.ts`・K-687 の `knowledge-raise.test.ts`）が緑のまま（共有の行が無ければ答えは前と同じ）
 - [ ] 手元の CI（このチケットの範囲）が緑"
 K-720,チケットの設定の「項目」に、項目を足す・消す（小窓つき）をつなぐ：「項目を足す」で名前・型・選ぶ物・必須・説明・どの種別で出すかを入れて足す・「この項目を消す…」で値が見えなくなる確かめの後に消す。下絵 v2 に無かった 2 つの状態（set-field-add・set-field-delete）をこの葉が足す（K-709 から分けた・K-69 の葉）,タスク,K-69,未着手,実装,2026-12-03,F9・画面,"管理者が「チケットの設定 › 項目」で、会社の項目を **足す**（名前・型・選ぶ物・必須・説明・どの種別で出すか）・**消す**（値が見えなくなることを確かめてから）ができる画面（行為 A118・切り方 0.13・土台-settings.md の 5 章）。K-709 が「押せない形」で置いた「項目を足す」「この項目を消す…」を押せる形にして、小窓を口につなぐ。口は K-706（`createTicketField`）と K-717（`deleteTicketField`）。
@@ -3145,7 +3145,7 @@ K-722,ナレッジの前の形の口 23 本を契約から外し、使わなく�
 | つながり・やり取り | `getKnowledgeLinks`・`linkKnowledgeMention`（…/links）・`searchKnowledgeLinkTargets`（GET /knowledge/link-targets）・`listKnowledgeMessages`・`postKnowledgeMessage`（…/messages） |
 | 確かめる・しまう | `listKnowledgeVerifications`（GET /knowledge/verifications）・`verifyKnowledgePage`・`archiveKnowledgePage`・`unarchiveKnowledgePage` |
 | 直す案・取り込み | `listKnowledgeProposals`・`acceptKnowledgeProposal`・`declineKnowledgeProposal`（/knowledge/proposals）・`createKnowledgeImport`・`getKnowledgeImport`・`commitKnowledgeImport`（/knowledge_imports） |","- [ ] 下の表の 18 行が緑：口の外し 11 行（K722-API-001〜011）＝`apps/api/test/features/F9/knowledge-old-retire.test.ts`・流れと凍結 7 行（K722-FL-001〜007）＝`scripts/ci/k722_flow_test.py`
-- [ ] 外した 23 の操作 ID と答えの形が契約・目録・生成物に無く、`routes/knowledge_imports.ts` と生成の試験 23 本が消え、`08_api/retired-endpoints.json` に 23 行（根拠 D-152.9）。残す口 24 と `search` は在る
+- [ ] 外した 23 の操作 ID と答えの形が契約・目録・生成物に無く、`routes/knowledge_imports.ts` と生成の試験 23 本が消え、`08_api/retired-endpoints.json` に 23 行（根拠 D-152.9）。残す口 25 と `search` は在る
 - [ ] 画面 `rules`・`work-types` と行為 A131・A119・A30 が第 1 フェーズでなくなり、`flow_gate.py`（G1〜G10）と `flow_db_gate.py`（FD1〜）が緑
 - [ ] 8 つの表が目録で `frozen`・理由つき。コードは読まない・書かない
 - [ ] K-673 の試験 2 行（K673-FL-005・007）を「送った後の形」に替えた（下の「前からの試験を替えた所」）

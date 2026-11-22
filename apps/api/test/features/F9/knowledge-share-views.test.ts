@@ -3,6 +3,7 @@
 //   土台は knowledge.harness.ts（K-675）と knowledge.requests-kit.ts（K-687）。口の振る舞いは試験の本体（it の中）の h.ready() で読む（answer=8f745003d023）。
 //   共有の行は行の守りの外で入れる（頼む・やめる口は K-689 の試験が受ける）。この葉の口は無く、小さいファイルの差し替えが効くことを、前の葉の口（木・ページ・フォルダ・上げる）を通して見る。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
+import { withTenant } from "@kaname/db/context";
 import { describe, expect, it } from "vitest";
 import { setupKnowledge, type Person } from "./knowledge.harness.js";
 import { findNode, makeWorld, seedRequest, type Json, type World } from "./knowledge.requests-kit.js";
@@ -90,6 +91,13 @@ describe("K-719 共有の見え方と守り", () => {
     await liveShare(w, { folder: f1, group: w.g2, by: w.mgr1, decider: w.mgr2 });
     await liveShare(w, { page: lone, group: w.g2, by: w.mgr1, decider: w.mgr2 });
     const later = await grp(w.g1, w.mgr1, { title: "後から足す", folder: f2 });
+    // 共有したフォルダの中の下書きのページ・消したページ・消したフォルダ（とその中のページ）は共有先の木に出ない
+    const draft = await grp(w.g1, w.mgr1, { title: "書きかけ", folder: f2, state: "draft" });
+    const gonePage = await grp(w.g1, w.mgr1, { title: "消したページ", folder: f2 });
+    const goneFolder = await h.folder({ scope: w.g1, owner: w.mgr1, name: "消したフォルダ", parent: f1 });
+    await grp(w.g1, w.mgr1, { title: "消したフォルダの中", folder: goneFolder });
+    await h.admin.query("update knowledge_pages set deleted_at = now() where id = $1", [gonePage]);
+    await h.admin.query("update knowledge_folders set deleted_at = now() where id = $1", [goneFolder]);
     const g = sharedGroup(await readTree(w.mem2), w.g1)!;
     expect(names(g["nodes"])).toEqual(["共有する", "単独で共有"]);
     const top = (g["nodes"] as Json[])[0]!;
@@ -99,6 +107,15 @@ describe("K-719 共有の見え方と守り", () => {
     expect(names(mid["children"])).toEqual(["A", "後から足す"]);
     expect(findNode({ groups: [g] }, a)).toBeTruthy();
     expect(findNode({ groups: [g] }, later)).toBeTruthy();
+    for (const hidden of [draft, gonePage]) expect(findNode({ groups: [g] }, hidden), hidden).toBeFalsy();
+    expect(names(top["children"])).not.toContain("消したフォルダ");
+    // 下書きを公開した瞬間に共有先の木に出る
+    await h.admin.query("update knowledge_pages set state = 'published', current_version = 1 where id = $1", [draft]);
+    await h.admin.query(
+      "insert into knowledge_page_versions (tenant_id, page_id, version, kind, body, author_member_id, published_at, published_by) select tenant_id, id, 1, 'published', $2::jsonb, owner_member_id, now(), owner_member_id from knowledge_pages where id = $1",
+      [draft, JSON.stringify({ doc: { type: "doc", content: [] }, text: "" })],
+    );
+    expect(findNode({ groups: [sharedGroup(await readTree(w.mem2), w.g1)!] }, draft)).toBeTruthy();
   });
 
   it("K719-API-003 共有をやめる・承認待ち・断り・消した物は木に出ない：生きている共有だけが出る。やめるとすぐ木から消える（承認待ちの共有の頼み・断られた頼みは共有された物にならない）。共有されたページを消した後も出ない", async () => {
@@ -188,6 +205,10 @@ describe("K-719 共有の見え方と守り", () => {
     const pending = await grp(w.g1, w.mgr1, { title: "上げる頼み" });
     await seedRequest(h, w, { page: pending, fromScope: w.g1, toScope: w.co.rootScope, by: w.mgr1 });
     expect((await pageData(w.mgr1, pending))["acts"]).not.toContain("share");
+    // 共有の頼み（kind share）が承認待ちのページには、ほかのグループを足せるので share が入る
+    const sharing = await grp(w.g1, w.mgr1, { title: "共有の頼み" });
+    await seedRequest(h, w, { kind: "share", page: sharing, fromScope: w.g1, toScope: w.g2, by: w.mgr1 });
+    expect((await pageData(w.mgr1, sharing))["acts"]).toContain("share");
   });
 
   it("K719-API-007 共有しているフォルダは消せない：生きている共有があるフォルダを消すと 409 E-KNW-051・共有の頼みが承認待ちのフォルダも 409 E-KNW-051。共有をやめた・頼みを取り下げた後は消せる。共有している上のフォルダの中の空のフォルダは消せる（上の共有は見ない）", async () => {
@@ -274,6 +295,27 @@ describe("K-719 共有の見え方と守り", () => {
     expect((await call(w.mgr1, "PATCH", `/knowledge_pages/${inside}`, { folder_id: null })).status).toBe(200);
     expect((await readPage(w.mem2, inside)).status).toBe(404);
   });
+
+  it("K719-API-012 5,001 行で止める：共有したフォルダの下に 5,001 行を超える物があると、関数は 5,001 行で止まり、木の口は 5,000 ノードで切って truncated を立てる", async () => {
+    const w = await world("K719 上限");
+    const big = await h.folder({ scope: w.g1, owner: w.mgr1, name: "多い" });
+    await h.admin.query(
+      "insert into knowledge_pages (tenant_id, scope_id, is_personal, owner_member_id, state, title, summary, folder_id, position, current_version) select $1, $2, false, $3, 'published', 'P' || g, '', $4, g, 1 from generate_series(1, 5002) g",
+      [w.co.tenantId, w.g1, w.mgr1.id, big],
+    );
+    await h.admin.query(
+      "insert into knowledge_page_versions (tenant_id, page_id, version, kind, body, author_member_id, published_at, published_by) select tenant_id, id, 1, 'published', $2::jsonb, owner_member_id, now(), owner_member_id from knowledge_pages where folder_id = $1",
+      [big, JSON.stringify({ doc: { type: "doc", content: [] }, text: "" })],
+    );
+    await liveShare(w, { folder: big, group: w.g2, by: w.mgr1, decider: w.mgr2 });
+    await h.ready();
+    const rows = await withTenant(h.pool, w.mem2.ctx, async (cl) =>
+      Number((await cl.query<{ n: number }>("select count(*) as n from app.kn_shared_tree()")).rows[0]!.n),
+    );
+    expect(rows).toBe(5001);
+    const tree = await readTree(w.mem2);
+    expect(tree["truncated"]).toBe(true);
+  }, 60_000);
 
   it("K719-API-011 共有先のグループから抜けた直後：共有された物だけのグループは木から消え、ページは読めなくなる。別のグループへ移った人にも同じ。入り直しは要らない", async () => {
     const w = await world("K719 波及");

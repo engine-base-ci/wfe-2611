@@ -130,7 +130,7 @@ test("K671-UI-008 kn-raise-declined：断られた帯に理由が出て、「直
   await guard(page);
   await openState(page, "kn-raise-declined", 1440);
   await expect(page.getByText("営業の棚に上げるのを断られました", { exact: true })).toBeVisible();
-  await expect(page.getByText("値引きの決まり", { exact: false })).toBeVisible();
+  await expect(page.getByText(/5% まで/)).toBeVisible();
   await expect(page.getByRole("button", { name: "直してもう一度頼む", exact: true })).toBeEnabled();
   await expect(page.getByRole("button", { name: "このお知らせを消す", exact: true })).toBeEnabled();
 });

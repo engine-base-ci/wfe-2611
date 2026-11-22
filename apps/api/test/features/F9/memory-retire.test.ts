@@ -271,6 +271,9 @@ describe("K-712 契約・道・コード・文書：記憶の口と旧い記憶�
       ":!apps/api/test/generated/*",
       ":!apps/api/test/features/F9/memory-retire.test.ts",
       ":!apps/api/test/features/F9/rules-work-types-retire.test.ts",
+      // 消したことを確かめる側の字（消した名前を並べて「無い」を見る）。消した口を使う試験ではない
+      ":!apps/web/test/k725-memory-ui-retire.test.ts",
+      ":!scripts/ci/k722_flow_test.py",
     ]);
     expect(hit).toEqual([]);
   });

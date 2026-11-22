@@ -9,6 +9,7 @@ import {
   approvalItems,
   approveDoneText,
   declineProblem,
+  isListReady,
   removeApproval,
   similarText,
 } from "../features/F9/knowledge/approvals-shape";
@@ -63,6 +64,9 @@ describe("K694-UN", () => {
     expect(adminState({ view: "admin", list: null })).toEqual({ view: "admin", list: "approvals" });
     expect(adminState({ view: "zzz", list: "review" })).toEqual({ view: "pages", list: "review" });
     expect(adminState({ view: null, list: null })).toEqual({ view: "pages", list: "approvals" });
+    expect(isListReady("approvals", ["approvals"])).toBe(true);
+    expect(isListReady("review", ["approvals"])).toBe(false);
+    expect(isListReady("review", ["approvals", "review"])).toBe(true);
   });
 
   it("K694-UN-003 declineProblem・approveDoneText・removeApproval：断る理由の確かめ（空白だけ＝全角の空白も「理由を入れてください」・1,000 字を超えたら「理由は 1,000 字までです」・コードポイントで数える・ちょうど 1,000 字は通る）・承認のお知らせの字・行を消す（新しい並びを返し元は変えない）", () => {

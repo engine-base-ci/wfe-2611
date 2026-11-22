@@ -370,7 +370,7 @@ test("K693-UI-013 共有された側（口の shared_from）：帯「営業か�
   const { s } = await setup(page, sharedViewPage());
   await openAt(page, P_QUOTE);
   const band = page.locator(BAND);
-  await expect(band.getByRole("heading", { name: "営業から共有されたページです" })).toBeVisible();
+  await expect(band.getByRole("heading", { name: "営業から共有されたページです", exact: true })).toBeVisible();
   await expect(band).toContainText("直せるのは営業のマネージャー（佐藤 花子さん）です");
   await expect(copyBtn(page)).toHaveAttribute("data-variant", "primary");
   for (const n of ["直す", "上の棚に上げる", "グループを選んで共有"])
@@ -387,7 +387,7 @@ test("K693-UI-014 写す：「写して直す」を押すと写す口が 1 回�
   await copyBtn(page).click();
   await expect(page).toHaveURL(new RegExp(`/knowledge/${P_COPY}$`));
   await expect(
-    page.locator(BAND).getByRole("heading", { name: "営業 › 見積もり の「見積書の出し方」の写しです" }),
+    page.locator(BAND).getByRole("heading", { name: "営業 › 見積もり の「見積書の出し方」の写しです", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".k-toast")).toContainText("自分の棚に写しました。「直す」で自分用に直せます。");
   expect(s.count("copy")).toBe(1);
@@ -461,7 +461,7 @@ test("K693-UI-017 写しの帯：元が「必ず守る」なら「上が効き�
   await expect(page).toHaveURL(new RegExp(`/knowledge/${P_QUOTE}$`));
   mk.pages.set(P_COPY, mine({ page_id: null, title: "", shelf_name: "", folders: [], must: false, gone: true }));
   await page.goto(`/knowledge/${P_COPY}`);
-  await expect(page.locator(BAND).getByRole("heading", { name: "元のページは消えました" })).toBeVisible();
+  await expect(page.locator(BAND).getByRole("heading", { name: "元のページは消えました", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "元のページを開く", exact: true })).toHaveCount(0);
 });
 

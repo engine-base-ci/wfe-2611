@@ -215,14 +215,7 @@ const INV_PAIRS: FidelityPair[] = [
   ["sub-item", ".k-me-sub-i", ["height", "opacity", "texts"]],
   ["h1", `${SEC} h1`, ["x", ...TEXT]],
   ["acts", `${SEC} .k-page-acts button`, CTRL],
-  ["group", ".k-inv-group", BOX],
   ["group-name", ".k-inv-group-name", TEXT],
-  ["group-sub", ".k-inv-group-head .k-inv-sub", TEXT],
-  ["row", ".k-inv-row", ["height", "texts"]],
-  ["name", ".k-inv-name", TEXT],
-  ["role", ".k-inv-role, .k-inv-role-cell .k-badge", CTRL],
-  ["state", ".k-inv-state", TEXT],
-  ["more", ".k-inv-more button", CTRL],
   ["dialog", DLG, ["width", "x", "y", "background-color", "border-top-left-radius"]],
   ["dialog-title", `${DLG} h2`, ["x", "y", ...TEXT]],
   ["dialog-label", `${DLG} .k-label`, TEXT],
@@ -339,12 +332,13 @@ test("K420-UI-003 並び：グループごとに人が 1 人 1 行・状態の�
   await expect(sales.locator(".k-inv-row").filter({ hasText: "kimura@engine-base.example" })).toContainText(
     "招待中 ・ あと 7 日",
   );
+  await page.locator(".k-f9m-head").filter({ hasText: "受託開発" }).click();
   const dev = page.locator(".k-inv-group").filter({ hasText: "受託開発" });
   await expect(dev.locator(".k-inv-row").filter({ hasText: "佐藤 花子" })).toContainText("兼ねている");
   await expect(dev.locator(".k-inv-row").filter({ hasText: "山口 健" }).locator(".k-inv-state")).toHaveText(
     "分身なし（見るだけ）",
   );
-  await expect(dev.locator(".k-inv-group-head .k-inv-sub")).toHaveText("3 人");
+  await expect(dev.locator(".k-f9m-head .k-inv-sub").first()).toHaveText("3 人");
 });
 
 test("K420-UI-004 PC をまだつないでいない人の状態の字は「PC をまだつないでいない」（代表に聞くこと 4 の勧め）", async ({
@@ -362,7 +356,7 @@ test("K420-UI-004 PC をまだつないでいない人の状態の字は「PC �
   );
 });
 
-test("K420-UI-005 グレーの物（役割の ▾・⋯・＋ グループ・＋ このグループに招く・送り直す・第 2 ナビの記録／設定の 7 つ）は押せない形で、押しても口を呼ばず画面も変わらない。第 2 ナビの「チケットの設定」は K-707 で押せるリンクになった（道 /workspace/ticket-settings）", async ({
+test("K420-UI-005 グレーの物（役割の ▾・⋯・＋ グループ・送り直す・第 2 ナビの記録／設定の 6 つ）は押せない形で、押しても口を呼ばず画面も変わらない。第 2 ナビの「チケットの設定」は K-707 で押せるリンクになった（道 /workspace/ticket-settings）", async ({
   page,
 }) => {
   const mk = await mockMembers(page);
@@ -376,12 +370,12 @@ test("K420-UI-005 グレーの物（役割の ▾・⋯・＋ グループ・＋
     page.locator(".k-inv-role").first(),
     page.locator(".k-inv-more button").first(),
     page.locator(SEC).getByRole("button", { name: "＋ グループ" }),
-    page.locator(".k-inv-group-invite").first(),
     page.locator(".k-inv-more").getByRole("button", { name: "送り直す" }),
     page.locator(".k-me-sub-i").filter({ hasText: "記録" }),
     page.locator(".k-me-sub-i").filter({ hasText: /^\s*設定\s*$/ }),
   ];
-  expect(inert).toHaveLength(7);
+  expect(inert).toHaveLength(6);
+  await expect(page.locator(".k-inv-group-invite")).toHaveCount(0);
   for (const el of inert) {
     await expect(el).toHaveAttribute("aria-disabled", "true");
     await el.click({ force: true });

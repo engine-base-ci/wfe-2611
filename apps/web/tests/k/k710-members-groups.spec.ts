@@ -171,7 +171,7 @@ for (const w of WS_WIDTHS) {
 }
 
 // ---------------------------------------------------------------- 開く・並び
-test("K710-UI-002 /members を開くと並びの口を 1 回だけ読み、見出し「メンバー」の下に「3 つのグループ ・ 9 人。グループを押すと、そのグループのメンバーが出ます」（9＝重ねない人数）・左のバーの「ワークスペースの管理」が今の場所", async ({
+test("K710-UI-002 /members を開くと並びの口を 1 回だけ読み、見出し「メンバー」の下に「3 つのグループ ・ 9 人。グループを押すと、そのグループのメンバーが出ます」（9＝重ねない人数）・左の第 2 ナビ「メンバー」の札は口の count のまま（人＋招待中＝10）・左のバーの「ワークスペースの管理」が今の場所", async ({
   page,
 }) => {
   const mk = await mockMembers(page);
@@ -180,6 +180,7 @@ test("K710-UI-002 /members を開くと並びの口を 1 回だけ読み、見�
   await expect(page.locator(`${SEC} .k-page-sub`)).toHaveText(
     "3 つのグループ ・ 9 人。グループを押すと、そのグループのメンバーが出ます",
   );
+  await expect(page.locator(".k-inv-sub-count")).toHaveText("10");
   await expect(page.getByRole("link", { name: "ワークスペースの管理" })).toHaveAttribute("aria-current", "page");
 });
 

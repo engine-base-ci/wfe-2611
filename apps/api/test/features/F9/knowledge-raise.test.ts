@@ -490,6 +490,9 @@ describe("K-687 上の棚に上げる", () => {
     });
     expect((waiting["request"] as Json)["at"]).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/);
     expect(waiting["acts"]).not.toContain("raise");
+    // 承認待ちの間は、書ける人（頼んだ本人）が読んでも帯に must-on・must-off が出ない（K-685 の頼み）
+    expect(waiting["acts"]).not.toContain("must-on");
+    expect(waiting["acts"]).not.toContain("must-off");
     expect(waiting["raise_to"]).toBeNull();
     const gid = ((await h.json(await raise(w.mgr2, gp, {}))).data as Json)["id"] as string;
     expect((await readPage(w.mgr2, gp))["request"]).toMatchObject({ id: gid, state: "waiting", can_withdraw: true });

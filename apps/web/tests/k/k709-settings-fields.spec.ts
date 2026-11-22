@@ -181,7 +181,7 @@ test("K709-UI-007 名前を直して保存：書く口 1 回・体は名前だ�
   expect(mk.fields.find((x) => x.id === F_AMOUNT)?.name).toBe("請求の額");
 });
 
-test("K709-UI-008 型を替えて保存（値の無い項目）：体は field_type だけ・1 つ選ぶにすると「選ぶ物」の欄が出て、足して保存すると field_type と options を送る・選ぶ型でなくすと選ぶ物の欄が消えて options は送らない", async ({
+test("K709-UI-008 型を替えて保存（値の無い項目）：体は field_type だけ・1 つ選ぶにすると「選ぶ物」の欄が出て、足して保存すると field_type と options を送る・1 つ選ぶ → 複数選ぶ（選ぶ型どうし）も options を一緒に送る・選ぶ型でなくすと選ぶ物の欄が消えて options は送らない", async ({
   page,
 }) => {
   const mk = await open(page);
@@ -196,10 +196,16 @@ test("K709-UI-008 型を替えて保存（値の無い項目）：体は field_t
   await save(page).click();
   await expect.poll(() => mk.count("updateField")).toBe(2);
   expect(mk.last("updateField")?.body).toEqual({ field_type: "select", options: [{ name: "税込" }] });
+  await typeSel(page, "請求額").selectOption({ label: "複数選ぶ" });
+  await save(page).click();
+  await expect.poll(() => mk.count("updateField")).toBe(3);
+  const toMulti = mk.last("updateField")!.body;
+  expect(toMulti["field_type"], "選ぶ型どうしの変更").toBe("multi_select");
+  expect(JSON.stringify(toMulti["options"]), "選ぶ型どうしでも選ぶ物を一緒に送る").toContain("税込");
   await typeSel(page, "請求額").selectOption({ label: "チェック" });
   await expect(opts(page, "請求額")).toHaveCount(0);
   await save(page).click();
-  await expect.poll(() => mk.count("updateField")).toBe(3);
+  await expect.poll(() => mk.count("updateField")).toBe(4);
   expect(mk.last("updateField")?.body).toEqual({ field_type: "check" });
 });
 
@@ -366,20 +372,22 @@ test("K709-UI-016 二度押し：答えを待つ間「保存する」は押せ�
   expect(mk.count("updateField")).toBe(1);
 });
 
-test("K709-UI-017 口が 503・網の切れ：赤い箱に正本の文（E-PAGE-003・E-PAGE-007）・中身は残り押し直すと保存できる（口 3 回）。404（開いている間に消された）は赤い箱に正本の文で項目を読み直して一覧から消える", async ({
+test("K709-UI-017 口が 503・網の切れ・403：赤い箱に正本の文（E-PAGE-003・E-PAGE-007・E-PAGE-002）・中身は残り押し直すと保存できる（口 4 回）。404（開いている間に消された）は赤い箱に正本の文で項目を読み直して一覧から消える", async ({
   page,
 }) => {
   const mk = await open(page);
-  mk.script("updateField", err(503, "E-PAGE-003"), "network");
+  mk.script("updateField", err(503, "E-PAGE-003"), "network", err(403, "E-PAGE-002"));
   await nameBox(page, "請求額").fill("請求の額");
   await save(page).click();
   await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-003").split("。")[0]! })).toBeVisible();
   await save(page).click();
   await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-007").split("。")[0]! })).toBeVisible();
+  await save(page).click();
+  await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-002").split("。")[0]! })).toBeVisible();
   await expect(nameBox(page, "請求額")).toHaveValue("請求の額");
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("項目「請求の額」を保存しました");
-  expect(mk.count("updateField")).toBe(3);
+  expect(mk.count("updateField")).toBe(4);
   mk.fields = mk.fields.filter((x) => x.id !== F_AMOUNT);
   await nameBox(page, "請求の額").fill("もう一度");
   await save(page).click();

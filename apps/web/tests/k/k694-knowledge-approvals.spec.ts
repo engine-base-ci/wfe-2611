@@ -8,7 +8,6 @@ import { loginAs, signupViaApi } from "../_lib/api";
 import { A1, A2, A3, mockApprovals, type AMock } from "./knowledge-approvals-mock";
 import { F9_WIDTHS, matchF9 } from "./f9-match";
 import { err, mockKnowledge, msg, pageInvoice, type KMock } from "./knowledge-mock";
-import { mockReview } from "./knowledge-review-mock";
 
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
 const ADMIN = "/knowledge?view=admin&list=approvals";
@@ -185,7 +184,7 @@ test("K694-UI-006 「中身を見る」：押すとその場で本文が開き�
   await expect(open).toHaveAttribute("aria-expanded", "false");
   await open.click();
   const region = c.getByRole("region", { name: "中身", exact: true });
-  await expect(region.getByText("5% までは、その場で「できます」と返してよい。")).toBeVisible();
+  await expect(region.getByText("5% までは、その場で「できます」と返してよい。", { exact: true })).toBeVisible();
   await expect(c.getByRole("button", { name: "中身を閉じる", exact: true })).toHaveAttribute("aria-expanded", "true");
   expect(ap.calls.length).toBe(before);
   await c.getByRole("button", { name: "中身を閉じる", exact: true }).click();
@@ -385,20 +384,13 @@ test("K694-UI-014 承認待ちが 0 件：「承認待ちはありません」�
   await expect(page.locator("li.k-f9-ap")).toHaveCount(0);
 });
 
-test("K694-UI-015 「見直すページ」の入口は数を出したまま押せる（K-696 が一覧の登録に 1 行足した後の形）：aria-disabled が無く、押すと /knowledge?view=admin&list=review に移る。承認待ちの口は増えない（見直すページの中身は K-696 の試験が受ける）", async ({
+test("K694-UI-015 「見直すページ」の入口は登録の有無に依らず数 8 を出し続け、承認待ちの口は 1 回のまま増えない（押せるか・移るかは見ない。押せて移ることは K696-UI-002 が見る）", async ({
   page,
 }) => {
-  const { mk, ap } = await setup(page);
-  const rv = await mockReview(page, mk);
+  const { ap } = await setup(page);
   await openAdmin(page);
-  const item = navItem(page, "見直すページ");
-  await expect(item).not.toHaveAttribute("aria-disabled", "true");
-  await expect(item).toContainText("8");
-  await item.click();
-  await expect(page).toHaveURL(/list=review$/);
-  await expect(page.getByRole("heading", { level: 1, name: "見直すページ", exact: true })).toBeVisible();
+  await expect(navItem(page, "見直すページ")).toContainText("8");
   expect(ap.count("list")).toBe(1);
-  expect(rv.count("review")).toBe(1);
 });
 
 // ---------------------------------------------------------------- 守り・幅・キーボード

@@ -665,6 +665,16 @@ describe("K-688 承認待ちを読む・承認する・断る", () => {
     }
   });
 
+  it("K688-API-026 一覧の問い合わせの値の形：limit が 0・51・数でない字は 422（欄 limit・契約の limit_max 50）。50 までは通る", async () => {
+    const w = await world("K688 一覧の問い合わせ");
+    for (const bad of ["0", "51", "abc"]) {
+      const r = await call(w.mgr1, "GET", `/knowledge/approvals?limit=${bad}`);
+      expect(r.status, bad).toBe(422);
+      expect(await fieldsOf(r), bad).toContain("limit");
+    }
+    expect((await call(w.mgr1, "GET", "/knowledge/approvals?limit=50")).status).toBe(200);
+  });
+
   it("K688-DB-001 関数 kn_approval_rows・kn_can_approve：承認できる人（管理者・どれかのグループのマネージャー）だけ true。行は承認待ちだけで、自分が承認できる先の物。鍵は土台どおり（頼んだ人・棚の名前・題名・説明・ひとこと・本文・ページとフォルダの id）。ページが見えない人にも本文が渡る", async () => {
     const w = await world("K688 一覧の関数");
     const a = await personalReq(w, w.mem1, { title: "営業あて", summary: "説明", text: "本文", message: "ひとこと" });

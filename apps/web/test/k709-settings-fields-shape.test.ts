@@ -107,7 +107,7 @@ describe("K709-UN", () => {
     expect(fieldPatch(all, { ...fieldDraftOf(all, ALL), kindIds: ["k1"] }, ALL)).toEqual({ kind_ids: ["k1"] });
   });
 
-  it("K709-UN-003 fieldPatch の型：型を変えたら field_type を返す・選ぶ型でなくす時は options を送らない・選ぶ型にする時は options を送る", () => {
+  it("K709-UN-003 fieldPatch の型：型を変えたら field_type を返す・選ぶ型でなくす時は options を送らない・新しい型が選ぶ型なら options を必ず一緒に送る（選ぶ型どうしの変更も今の選ぶ物を id つきで）", () => {
     const num = field({ id: "n", field_type: "number", options: [], value_count: 0 });
     const dn = fieldDraftOf(num, ALL);
     expect(fieldPatch(num, { ...dn, type: "date" }, ALL)).toEqual({ field_type: "date" });
@@ -121,6 +121,10 @@ describe("K709-UN", () => {
     });
     expect(fieldPatch(sel, { ...fieldDraftOf(sel, ALL), type: "multi_select" }, ALL)).toEqual({
       field_type: "multi_select",
+      options: [
+        { id: "o1", name: "セイコー" },
+        { id: "o2", name: "社内" },
+      ],
     });
   });
 

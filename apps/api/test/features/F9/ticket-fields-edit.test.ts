@@ -60,8 +60,11 @@ const update = (w: World, id: string, body: unknown, who = w.admin) =>
 const del = (w: World, id: string, who = w.admin) => s.call(who, "DELETE", `/ticket-fields/${id}`);
 const order = (w: World, ids: string[], who = w.admin) =>
   s.call(who, "POST", "/ticket-fields/order", { field_ids: ids });
-const master = async (w: World): Promise<Field[]> =>
-  ((await s.json(await s.call(w.admin, "GET", "/ticket-field-master"))).data ?? []) as Field[];
+const master = async (w: World): Promise<Field[]> => {
+  const r = await s.call(w.admin, "GET", "/ticket-field-master");
+  if (r.status !== 200) throw new Error(`GET /ticket-field-master が ${r.status}`);
+  return ((await s.json(r)).data ?? []) as Field[];
+};
 const made = async (r: Response): Promise<Field> => ((await s.json(r)).data ?? {}) as Field;
 const code = async (r: Response): Promise<unknown> => (await s.json(r))["code"];
 const fresh = async (): Promise<World & { kinds: string[] }> => {
@@ -188,6 +191,48 @@ describe("項目を直す", () => {
     const empty = await update(w, sel.id, { options: [] });
     expect(empty.status).toBe(422);
     expect(JSON.stringify((await s.json(empty)).details)).toContain("options");
+  });
+  it("K717-API-014 直す：ほかの項目と同じ名前（前後に全角空白・タブがあっても）は 409 E-FMS-001（欄なし・何も変わらない）・自分自身の名前への直しは通る", async () => {
+    const w = await fresh();
+    const a = await made(await create(w, { name: "先の項目", field_type: "date", kind_ids: w.kinds }));
+    const b = await made(await create(w, { name: "後の項目", field_type: "date", kind_ids: w.kinds }));
+    for (const name of ["先の項目", "　先の項目\t", " 先の項目 "]) {
+      const r = await update(w, b.id, { name });
+      expect(r.status, name).toBe(409);
+      const body = await s.json(r);
+      expect(body["code"]).toBe("E-FMS-001");
+      expect(isFlat(body)).toBe(true);
+    }
+    expect((await master(w)).find((x) => x.id === b.id)!.name).toBe("後の項目");
+    const self = await update(w, a.id, { name: "　先の項目　", required: true });
+    expect(self.status).toBe(200);
+    expect(await made(self)).toMatchObject({ name: "先の項目", required: true });
+  });
+  it("K717-API-015 直す：選ぶ物の名前が 1 つの項目の中で重なると 409 E-FMS-004（欄なし・何も変わらない）", async () => {
+    const w = await fresh();
+    const d = await made(
+      await create(w, { name: "重なり", field_type: "select", kind_ids: w.kinds, options: [{ name: "経理" }] }),
+    );
+    const r = await update(w, d.id, { options: [{ name: "営業" }, { name: "　営業　" }] });
+    expect(r.status).toBe(409);
+    const body = await s.json(r);
+    expect(body["code"]).toBe("E-FMS-004");
+    expect(isFlat(body)).toBe(true);
+    expect((await master(w)).find((x) => x.id === d.id)!.options.map((o) => o.name)).toEqual(["経理"]);
+  });
+  it("K717-API-016 直す：kind_ids に無い・消した・別の会社の種別を入れると 404 E-PAGE-001（欄・details なし）・何も変わらない", async () => {
+    const w = await fresh();
+    const d = await made(await create(w, { name: "種別違い", field_type: "date", kind_ids: [w.kinds[0]] }));
+    const gone = await s.newKind(w, "消す予定");
+    await s.f.admin.query("update ticket_kinds set deleted_at = now() where id = $1", [gone]);
+    for (const k of [gone, await s.kindId(B, "タスク"), randomUUID()]) {
+      const r = await update(w, d.id, { kind_ids: [w.kinds[1], k] });
+      expect(r.status, k).toBe(404);
+      const body = await s.json(r);
+      expect(body["code"]).toBe("E-PAGE-001");
+      expect(isFlat(body)).toBe(true);
+    }
+    expect((await master(w)).find((x) => x.id === d.id)).toMatchObject({ kind_ids: [w.kinds[0]], all_kinds: false });
   });
 });
 

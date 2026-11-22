@@ -3,6 +3,7 @@
 //   AI の道具は人の要求の文脈を持たない（鍵と PC の印で動く）ので、DB の関数は管理の接続で直に呼ぶ。口を通した全体（取る → 道具 → やり取り）は K-714。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { createHash, randomUUID } from "node:crypto";
+import { withTenant } from "@kaname/db/context";
 import { describe, expect, it } from "vitest";
 import { setupKnowledge, type Person } from "./knowledge.harness.js";
 import {
@@ -180,7 +181,12 @@ describe("K-698 ページを開く（DB の関数 app.knowledge_open）", () => 
     const w = await world("k698-002");
     const page = await pub(w.g1, w.mem1, "営業の型", "営業用");
     const r = await mkRun(w, w.mem1, w.g1, "chat");
-    const before = (await q<{ v: number }>("select app.kn_page_ai_opened_30d($1) as v", [page]))[0]!.v;
+    // K-677 の関数は「見える人」の文脈で数える（管理の接続では見えない＝0 なので、人の接続で前と後を比べる）
+    const opened30d = () =>
+      withTenant(h.pool, w.mem1.ctx, async (cl) =>
+        Number((await cl.query<{ v: number }>("select app.kn_page_ai_opened_30d($1) as v", [page])).rows[0]!.v),
+      );
+    const before = await opened30d();
     expect((await open(r, page))!["ok"]).toBe(true);
     const logs = await logsOf(r.job);
     expect(logs).toHaveLength(1);
@@ -191,7 +197,8 @@ describe("K-698 ページを開く（DB の関数 app.knowledge_open）", () => 
         [w.co.tenantId],
       ),
     ).toBe(0);
-    expect(Number(before)).toBe(0);
+    expect(before).toBe(0);
+    expect(await opened30d()).toBe(1);
     // K-677 の app.kn_page_ai_opened_30d が数える条件（ref_type・ref_id・消していない・30 日以内）にそのまま当たる行が 1 つできる
     expect(
       await n(

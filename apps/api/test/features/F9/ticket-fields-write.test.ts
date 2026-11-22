@@ -54,8 +54,11 @@ afterAll(async () => {
   await s.close();
 });
 const create = (w: World, body: unknown, who = w.admin) => s.call(who, "POST", "/ticket-fields", body);
-const master = async (w: World): Promise<Field[]> =>
-  ((await s.json(await s.call(w.admin, "GET", "/ticket-field-master"))).data ?? []) as Field[];
+const master = async (w: World): Promise<Field[]> => {
+  const r = await s.call(w.admin, "GET", "/ticket-field-master");
+  if (r.status !== 200) throw new Error(`GET /ticket-field-master が ${r.status}`);
+  return ((await s.json(r)).data ?? []) as Field[];
+};
 const made = async (r: Response): Promise<Field> => ((await s.json(r)).data ?? {}) as Field;
 const code = async (r: Response): Promise<unknown> => (await s.json(r))["code"];
 const fresh = async (): Promise<World & { kinds: string[] }> => {
@@ -99,7 +102,7 @@ const liveKinds = async (w: World): Promise<string[]> =>
   ).rows.map((r) => r.id);
 
 describe("項目のマスタを読む", () => {
-  it("K706-API-001 読む：鍵ちょうど 10・並びの順・値の数は消していない値だけ・行が無い項目は all_kinds が true で全部の種別・消した項目と別の会社の項目は出ない", async () => {
+  it("K706-API-001 読む：鍵ちょうど 10・並びの順・値の数は消していない値だけ・行が無い項目は all_kinds が true で全部の種別・消した項目と別の会社の項目は出ない・項目が 0 件の会社は状態 200・data []", async () => {
     const w = await fresh();
     const a = await seedField(w, "前からの項目");
     const b = await seedField(w, "種別つき", [w.kinds[0]!]);
@@ -116,6 +119,10 @@ describe("項目のマスタを読む", () => {
     expect(ra).toMatchObject({ all_kinds: true, value_count: 0 });
     expect([...ra.kind_ids].sort()).toEqual((await liveKinds(w)).sort());
     expect(rb).toMatchObject({ all_kinds: false, kind_ids: [w.kinds[0]], value_count: 1 });
+    const none = await fresh();
+    const r0 = await s.call(none.admin, "GET", "/ticket-field-master");
+    expect(r0.status).toBe(200);
+    expect((await s.json(r0)).data).toEqual([]);
   });
 });
 
@@ -168,7 +175,7 @@ describe("項目を足す", () => {
       expect((await ofKind(w, w.kinds[0]!)).find((x) => x.id === d.id)!.options).toEqual(d.options);
     }
   });
-  it("K706-API-004 形：名前（前後の空白は落とす・空白だけ・41 字・NUL・無い）・型（7 つの外）・必須（真偽でない）は 422（欄つき）・説明が空白だけなら null・40 字は通る", async () => {
+  it("K706-API-004 形：名前（前後の空白は落とす・空白だけ・41 字・NUL・無い）・型（7 つの外）・必須（真偽でない）は 422（欄つき）・説明が空白だけなら null・40 字は通る・前後に全角空白を付けた 40 字も通る（落とした後の長さで数える）", async () => {
     const w = await fresh();
     const ok = await made(
       await create(w, { name: "　四十　", field_type: "short_text", kind_ids: w.kinds, description: " 　" }),
@@ -189,6 +196,9 @@ describe("項目を足す", () => {
       expect(JSON.stringify((await s.json(r)).details)).toContain(field);
     }
     expect((await create(w, { name: "字".repeat(40), field_type: "date", kind_ids: w.kinds })).status).toBe(201);
+    const padded = await create(w, { name: `　${"あ".repeat(40)}　`, field_type: "date", kind_ids: w.kinds });
+    expect(padded.status).toBe(201);
+    expect((await made(padded)).name).toBe("あ".repeat(40));
   });
   it("K706-API-005 選ぶ物と種別の形：選ぶ型で選ぶ物が無い・選ばない型に選ぶ物が在る・選ぶ物の名前が空・種別が空・uuid でない は 422", async () => {
     const w = await fresh();

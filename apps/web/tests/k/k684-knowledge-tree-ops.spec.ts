@@ -60,30 +60,29 @@ async function openAt(page: Page, id: string, width = 1440): Promise<void> {
   await loginAs(page, owner.token);
   await page.goto(`/knowledge/${id}`);
   await expect(page.locator(CARD).getByRole("heading", { level: 1 })).toBeVisible();
-  if (width <= 1023)
-    await page
-      .getByRole("button", { name: "木を開く", exact: true })
-      .click()
-      .catch(() => undefined);
+  if (width <= 1023) await page.getByRole("button", { name: "木を開く", exact: true }).click();
 }
-const more = (p: Page) => p.getByRole("button", { name: "このページのほかの操作" });
+const more = (p: Page) => p.getByRole("button", { name: "このページのほかの操作", exact: true });
 async function pickMore(page: Page, name: string): Promise<void> {
   await more(page).click();
-  await page.getByRole("menuitem", { name }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
 }
 const plus = (p: Page, shelf: string) =>
-  p.locator(TREE).getByRole("button", { name: `${shelf}の棚にページかフォルダを足す` });
+  p.locator(TREE).getByRole("button", { name: `${shelf}の棚にページかフォルダを足す`, exact: true });
 async function choose(page: Page, dlg: Locator, label: string, option: string): Promise<void> {
   await dlg.getByRole("combobox", { name: label, exact: true }).click();
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 async function openAdd(page: Page, shelf = "会社"): Promise<Locator> {
   await plus(page, shelf).click();
-  const dlg = page.locator(DLG).filter({ has: page.getByRole("heading", { name: "ページかフォルダを足す" }) });
+  const dlg = page
+    .locator(DLG)
+    .filter({ has: page.getByRole("heading", { name: "ページかフォルダを足す", exact: true }) });
   await expect(dlg).toBeVisible();
   return dlg;
 }
-const dlgOf = (p: Page, title: string) => p.locator(DLG).filter({ has: p.getByRole("heading", { name: title }) });
+const dlgOf = (p: Page, title: string) =>
+  p.locator(DLG).filter({ has: p.getByRole("heading", { name: title, exact: true }) });
 
 // ---------------------------------------------------------------- モックと本番の突き合わせ
 const STATES: Record<string, (page: Page, w: number) => Promise<void>> = {
@@ -91,7 +90,7 @@ const STATES: Record<string, (page: Page, w: number) => Promise<void>> = {
     await mock(page);
     await openAt(page, P_INVOICE, w);
     await more(page).click();
-    await expect(page.getByRole("menuitem", { name: "前の版を見る" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "前の版を見る", exact: true })).toBeVisible();
   },
   "kn-add": async (page, w) => {
     await mock(page);
@@ -109,7 +108,7 @@ const STATES: Record<string, (page: Page, w: number) => Promise<void>> = {
     await mock(page);
     await openAt(page, P_EXPENSE, w);
     await pickMore(page, "消す…");
-    await expect(page.getByRole("alertdialog", { name: "このページを消しますか" })).toBeVisible();
+    await expect(page.getByRole("alertdialog", { name: "このページを消しますか", exact: true })).toBeVisible();
   },
   "kn-versions": async (page, w) => {
     await mock(page);
@@ -117,7 +116,7 @@ const STATES: Record<string, (page: Page, w: number) => Promise<void>> = {
     await pickMore(page, "前の版を見る");
     const dlg = dlgOf(page, "前の版を見る");
     await choose(page, dlg, "版", "版 3 ・ 11/02 ・ 佐藤 花子");
-    await expect(dlg.getByLabel("この版の本文")).toContainText("版 3 の本文。");
+    await expect(dlg.getByLabel("この版の本文", { exact: true })).toContainText("版 3 の本文。");
   },
 };
 for (const [id, drive] of Object.entries(STATES)) {
@@ -168,7 +167,7 @@ test("K684-UI-003 ページを足す：題名を入れて「書き始める」�
   expect(c.body).toMatchObject({ shelf: "company", folder_id: F_KEIRI, title: "お詫びのメールの決まり" });
   expect(c.key).toBeTruthy();
   expect(mk.count("createPage")).toBe(1);
-  await expect(page.locator(TREE).getByText("お詫びのメールの決まり")).toBeVisible();
+  await expect(page.locator(TREE).getByText("お詫びのメールの決まり", { exact: true })).toBeVisible();
   await expect(page.locator(DLG)).toHaveCount(0);
 });
 
@@ -288,7 +287,7 @@ test("K684-UI-009 二度押し：足す口の答えを止めた間に「書き�
   const go = dlg.getByRole("button", { name: "書き始める", exact: true });
   await go.click();
   await expect(go).toBeDisabled();
-  await go.click({ force: true }).catch(() => undefined);
+  await go.dispatchEvent("click"); // 押せない形のボタンへの 2 度目のクリック（何も起きない）
   expect(mk.count("createPage")).toBe(1);
   release();
   await expect(page).toHaveURL(new RegExp(`/knowledge/${P_NEW}$`));
@@ -332,10 +331,10 @@ test("K684-UI-011 前の版を見る：開いたとき版の一覧の口 1 回�
   await pickMore(page, "前の版を見る");
   const dlg = dlgOf(page, "前の版を見る");
   await expect(dlg.getByRole("combobox", { name: "版", exact: true })).toContainText("版 4 ・ 11/18 ・ 高本 聖斗");
-  await expect(dlg.getByLabel("この版の本文")).toContainText("版 4 の本文。");
+  await expect(dlg.getByLabel("この版の本文", { exact: true })).toContainText("版 4 の本文。");
   expect(mk.count("versions", P_INVOICE)).toBe(1);
   await choose(page, dlg, "版", "版 2 ・ 10/20 ・ 高本 聖斗");
-  await expect(dlg.getByLabel("この版の本文")).toContainText("版 2 の本文。");
+  await expect(dlg.getByLabel("この版の本文", { exact: true })).toContainText("版 2 の本文。");
   expect(mk.count("version", P_INVOICE)).toBe(2);
   await expect(dlg.getByRole("button", { name: /戻す|復元/ })).toHaveCount(0);
   await expect(dlg.getByRole("textbox", { name: "本文" })).toHaveCount(0);
@@ -440,7 +439,7 @@ test("K684-UI-017 消す…：確かめの小窓「このページを消しま�
   const mk = await mock(page);
   await openAt(page, P_EXPENSE);
   await pickMore(page, "消す…");
-  const dlg = page.getByRole("alertdialog", { name: "このページを消しますか" });
+  const dlg = page.getByRole("alertdialog", { name: "このページを消しますか", exact: true });
   await expect(dlg.getByRole("button", { name: "やめる", exact: true })).toBeFocused();
   await expect(dlg).toContainText("元に戻す画面はありません");
   await dlg.getByRole("button", { name: "やめる", exact: true }).click();
@@ -449,7 +448,7 @@ test("K684-UI-017 消す…：確かめの小窓「このページを消しま�
   await page.getByRole("alertdialog").getByRole("button", { name: "消す", exact: true }).click();
   await expect(page).toHaveURL(/\/knowledge$/);
   expect(mk.count("delete", P_EXPENSE)).toBe(1);
-  await expect(page.locator(TREE).getByText("経費の精算")).toHaveCount(0);
+  await expect(page.locator(TREE).getByText("経費の精算", { exact: true })).toHaveCount(0);
   await expect(page.locator(TOAST)).toContainText("ページを消しました");
   await page.goto(`/knowledge/${P_EXPENSE}`);
   await expect(page.locator('[data-code="E-PAGE-002"]')).toBeVisible();
@@ -467,8 +466,8 @@ for (const code of ["E-KNW-050", "E-KNW-051", "E-KNW-011"])
     await dlg.getByRole("button", { name: "消す", exact: true }).click();
     await expect(dlg.getByRole("alert")).toContainText(msg(code));
     await dlg.getByRole("button", { name: "やめる", exact: true }).click();
-    await expect(page.locator(TREE).getByText("経費の精算")).toBeVisible();
-    await expect(page.locator(CARD).getByRole("heading", { name: "経費の精算", level: 1 })).toBeVisible();
+    await expect(page.locator(TREE).getByText("経費の精算", { exact: true })).toBeVisible();
+    await expect(page.locator(CARD).getByRole("heading", { name: "経費の精算", level: 1, exact: true })).toBeVisible();
     expect(mk.count("delete")).toBe(1);
   });
 
@@ -485,7 +484,7 @@ test("K684-UI-019 消すが失敗（503）は小窓の赤い箱で押し直せ�
   const release = mk.hold("delete");
   const go = dlg.getByRole("button", { name: "消す", exact: true });
   await go.click();
-  await go.click({ force: true }).catch(() => undefined);
+  await go.dispatchEvent("click"); // 押せない形のボタンへの 2 度目のクリック（何も起きない）
   expect(mk.count("delete")).toBe(2);
   release();
   await expect(page).toHaveURL(/\/knowledge$/);
@@ -510,7 +509,7 @@ test("K684-UI-020 権限が外れた直後（開いていた画面で押す）�
   await d2.getByRole("button", { name: "消す", exact: true }).click();
   await expect(d2.getByRole("alert")).toContainText(msg("E-PAGE-002"));
   await d2.getByRole("button", { name: "やめる", exact: true }).click();
-  await expect(page.locator(TREE).getByText("経費の精算")).toBeVisible();
+  await expect(page.locator(TREE).getByText("経費の精算", { exact: true })).toBeVisible();
 });
 
 // ---------------------------------------------------------------- 空の木・やめる・キーボード・幅・XSS
@@ -522,7 +521,9 @@ test("K684-UI-021 まだ 1 枚も無い木の「最初のページを書く」�
   await loginAs(page, owner.token);
   await page.goto("/knowledge");
   await page.getByRole("button", { name: "最初のページを書く", exact: true }).click();
-  const dlg = page.locator(DLG).filter({ has: page.getByRole("heading", { name: "ページかフォルダを足す" }) });
+  const dlg = page
+    .locator(DLG)
+    .filter({ has: page.getByRole("heading", { name: "ページかフォルダを足す", exact: true }) });
   await expect(dlg).toContainText("自分の棚");
   await dlg.getByLabel("題名", { exact: true }).fill("最初のページ");
   await dlg.getByRole("button", { name: "書き始める", exact: true }).click();
@@ -581,7 +582,7 @@ test("K684-UI-024 幅 320・375・768・1024・1440：「…」を開いた形�
     await expect(page.locator(CARD).getByRole("heading", { level: 1 })).toBeVisible();
     await more(page).click();
     expect(await overflowX(page), `幅 ${w}・メニュー`).toBeLessThanOrEqual(0);
-    await page.getByRole("menuitem", { name: "別のフォルダへ動かす" }).click();
+    await page.getByRole("menuitem", { name: "別のフォルダへ動かす", exact: true }).click();
     expect(await overflowX(page), `幅 ${w}・動かす`).toBeLessThanOrEqual(0);
     await page.keyboard.press("Escape");
     await pickMore(page, "前の版を見る");
@@ -611,7 +612,7 @@ test("K684-UI-025 題名・フォルダ名・版の作者名に HTML が入っ�
   await choose(page, dlg, "足す物", "フォルダ");
   await dlg.getByLabel("フォルダの名前", { exact: true }).fill(evil);
   await dlg.getByRole("button", { name: "足す", exact: true }).click();
-  await expect(page.locator(TREE).getByText(evil)).toBeVisible();
+  await expect(page.locator(TREE).getByText(evil, { exact: true })).toBeVisible();
   expect(mk.calls.find((x) => x.op === "createFolder")!.body["name"]).toBe(evil);
   await pickMore(page, "前の版を見る");
   await expect(dlgOf(page, "前の版を見る").getByRole("combobox", { name: "版", exact: true })).toContainText(evil);

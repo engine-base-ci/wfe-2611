@@ -78,6 +78,7 @@ const KEPT_OPS = [
   "copyKnowledgePage",
   "requestKnowledgeRaise",
   "withdrawKnowledgeRequest",
+  "dismissKnowledgeRequest",
   "listKnowledgeApprovals",
   "approveKnowledgeRequest",
   "declineKnowledgeRequest",
@@ -175,7 +176,7 @@ describe("K-722 ナレッジの前の形の口 23 を契約から外す", () => 
     expect(read("01_hearing", "決定ログ_進行中.md")).toContain("| D-152.9 |");
   });
 
-  it("K722-API-006 残す口：新しい形のナレッジの口 24 と search が endpoints.json に在る（外す作業が新しい口を巻き込んでいない）。運営ひな形の 3 口も在る", () => {
+  it("K722-API-006 残す口：新しい形のナレッジの口 25 と search が endpoints.json に在る（外す作業が新しい口を巻き込んでいない）。運営ひな形の 3 口も在る", () => {
     const e = read("08_api", "endpoints.json");
     for (const op of [...KEPT_OPS, "makeKindTemplateFromTicket", "listKindTemplateUpdates", "applyKindTemplateUpdate"])
       expect(e, `${op} は残る`).toContain(`"${op}"`);
@@ -229,6 +230,8 @@ describe("K-722 ナレッジの前の形の口 23 を契約から外す", () => 
       "scripts/ci/*_test.py",
       ":!apps/api/test/generated/*",
       ":!apps/api/test/features/F9/knowledge-old-retire.test.ts",
+      // 消した名前を並べて「無い」を確かめる側の字（K-722 の流れの試験の GONE_OPS）。外した口を使う試験ではない
+      ":!scripts/ci/k722_flow_test.py",
     ]);
     expect(tests, "外した操作 ID を使う前からの試験").toEqual([]);
   });

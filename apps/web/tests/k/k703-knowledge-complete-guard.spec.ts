@@ -43,7 +43,7 @@ const cautionNote = (n: number): string =>
 const KEEP_LINE = "メールを送るなど、外に出る操作は、チェックとは別に人の承認が要ります。";
 
 const completeBtn = (page: Page) => page.getByRole("button", { name: "完了にする", exact: true });
-const panelOf = (page: Page) => page.getByRole("complementary", { name: "チケットのパネル" });
+const panelOf = (page: Page) => page.getByRole("complementary", { name: "チケットのパネル", exact: true });
 const overflowX = (p: Page) =>
   p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 /** 右のパネルの「項目」を開き、確認項目の「開く」を押して行を出す（口は 1 回） */
@@ -122,7 +122,7 @@ test("K703-UI-004 「完了にする」で、必ず守るから入った確認�
   await expect(d.locator(".k-dialog-target")).toHaveText(TARGET);
   await expect(d.getByText(blockTitle(2), { exact: true })).toBeVisible();
   await expect(d.getByText("これにチェックが付くと、完了にできます。", { exact: true })).toBeVisible();
-  const list = d.getByRole("list", { name: "チェックの付いていない、必ず守る確認項目" });
+  const list = d.getByRole("list", { name: "チェックの付いていない、必ず守る確認項目", exact: true });
   await expect(list.locator("li")).toHaveText([
     /『請求書の送り方』を守った\s*ナレッジ：請求書の送り方/,
     /『外に出す前の確かめ』を守った\s*ナレッジ：外に出す前の確かめ/,
@@ -157,8 +157,10 @@ test("K703-UI-006 止める行と人が足した未チェックの行が混ざ�
   await openTicketSettled(page);
   await openComplete(page);
   const d = dialog(page);
-  await expect(d.getByRole("list", { name: "チェックの付いていない、必ず守る確認項目" }).locator("li")).toHaveCount(1);
-  await expect(d.getByText("先月と同じ書式になっている")).toHaveCount(0);
+  await expect(
+    d.getByRole("list", { name: "チェックの付いていない、必ず守る確認項目", exact: true }).locator("li"),
+  ).toHaveCount(1);
+  await expect(d.getByText("先月と同じ書式になっている", { exact: true })).toHaveCount(0);
   await expect(d.getByText(cautionNote(2), { exact: true })).toBeVisible();
   await d.getByRole("button", { name: CLOSE, exact: true }).click();
 
@@ -196,9 +198,9 @@ test("K703-UI-008 一覧を読んだ後に口が止めた（出どころが生�
   const d = dialog(page);
   await expect(d.getByRole("heading", { name: TITLE, exact: true })).toBeVisible();
   await expect(d.getByRole("heading", { name: "完了にする", exact: true })).toHaveCount(0);
-  await expect(d.getByRole("list", { name: "チェックの付いていない、必ず守る確認項目" }).locator("li")).toHaveText([
-    /『請求書の送り方』を守った\s*ナレッジ：請求書の送り方/,
-  ]);
+  await expect(
+    d.getByRole("list", { name: "チェックの付いていない、必ず守る確認項目", exact: true }).locator("li"),
+  ).toHaveText([/『請求書の送り方』を守った\s*ナレッジ：請求書の送り方/]);
   expect(g.complete.api.completes).toHaveLength(1);
   await expect(bandOf(page).getByRole("alert")).toHaveCount(0);
 });
@@ -211,6 +213,7 @@ test("K703-UI-009 409 E-KNW-240 の体が読めない（detail が無い・残�
   await openTicketSettled(page);
   await openComplete(page);
   await dialog(page).getByRole("button", { name: GO, exact: true }).click();
+  // 部分一致は意図：正本の文（msg）は赤い知らせの中の 1 文として出る（前後に別の字が付いてよい）
   await expect(page.getByText(msg("E-KNW-240"), { exact: false }).first()).toBeVisible();
   await expect(dialog(page).getByRole("heading", { name: TITLE, exact: true })).toHaveCount(0);
   expect(g.complete.api.completes).toHaveLength(1);
@@ -314,6 +317,7 @@ test("K703-UI-015 ページの題名に HTML が入っていても、印と小�
   await openSpecs(page);
   await expect(panelOf(page).locator(".k-f9-spec-from").first()).toContainText(bad);
   await openComplete(page);
+  // 部分一致は意図：壊れた字（bad）は題名の文の一部として出る（前後に別の字が付いてよい）
   await expect(dialog(page).getByText(bad, { exact: false }).first()).toBeVisible();
   await expect(page.locator("img[src='x']")).toHaveCount(0);
   await expect(page.locator("script:not([src])", { hasText: "alert(1)" })).toHaveCount(0);
@@ -327,9 +331,8 @@ test("K703-UI-016 「完了にする」の二度押し（確認項目の答え�
   await openTicketSettled(page);
   const release = g.hold();
   await completeBtn(page).click();
-  await completeBtn(page)
-    .click({ force: true, trial: false })
-    .catch(() => undefined);
+  // 答えを待つ間は「完了にする」を押せない形（K-572 のまま）：二度目を押す代わりに、押せない形であることを確かめる
+  await expect(completeBtn(page)).toBeDisabled();
   release();
   await expect(dialog(page).getByRole("heading", { name: TITLE, exact: true })).toBeVisible();
   await expect(dialog(page)).toHaveCount(1);

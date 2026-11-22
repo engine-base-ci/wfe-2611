@@ -41,7 +41,9 @@ async function openAt(page: Page, path: string, width = 1440): Promise<void> {
 }
 async function openInvoice(page: Page, width = 1440): Promise<void> {
   await openAt(page, `/knowledge/${P_INVOICE}`, width);
-  await expect(page.locator(CARD).getByRole("heading", { name: "請求書の送り方", level: 1 })).toBeVisible();
+  await expect(
+    page.locator(CARD).getByRole("heading", { name: "請求書の送り方", level: 1, exact: true }),
+  ).toBeVisible();
 }
 
 // ---------------------------------------------------------------- モックと本番の突き合わせ
@@ -56,18 +58,22 @@ const STATES: Record<string, (page: Page, width: number) => Promise<KMock>> = {
     const mk = await mockKnowledge(page, { tree: treeEmpty(), pages: [] });
     await openAt(page, "/knowledge", w);
     await expect(page.getByText("まだページがありません", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "最初のページを書く", exact: true })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    ); // 動きを差し込む葉（K-684）が入るまでは押せない形
     return mk;
   },
   "kn-loading": async (page, w) => {
     const mk = await mockKnowledge(page);
     mk.hold("tree");
     await openAt(page, "/knowledge", w);
-    await expect(page.getByRole("status", { name: "木を読み込んでいます" })).toBeVisible();
+    await expect(page.getByRole("status", { name: "木を読み込んでいます", exact: true })).toBeVisible();
     return mk;
   },
   "kn-failed": async (page, w) => {
     const mk = await mockKnowledge(page);
-    mk.script("page", err(503, "E-PAGE-003"), err(503, "E-PAGE-003"));
+    mk.script("page", "network", "network"); // 下絵 kn-failed は網の切れ（E-PAGE-007）
     await openAt(page, `/knowledge/${P_INVOICE}`, w);
     await expect(page.locator(`${CARD} [data-state="error"]`)).toBeVisible();
     return mk;
@@ -138,9 +144,9 @@ test("K682-UI-004 木：棚は 3 つ（会社・グループ・自分）・フ�
   await expect(tree.locator('[data-mark="must"]').first()).toBeVisible();
   await expect(tree.getByText("共有", { exact: true })).toBeVisible();
   await expect(tree.getByText("EG", { exact: true })).toBeVisible();
-  await expect(tree.getByRole("button", { name: "会社の棚にページかフォルダを足す" })).toBeVisible();
-  await expect(tree.getByRole("button", { name: "営業の棚にページかフォルダを足す" })).toHaveCount(0);
-  await expect(tree.getByRole("button", { name: "自分の棚にページかフォルダを足す" })).toBeVisible();
+  await expect(tree.getByRole("button", { name: "会社の棚にページかフォルダを足す", exact: true })).toBeVisible();
+  await expect(tree.getByRole("button", { name: "営業の棚にページかフォルダを足す", exact: true })).toHaveCount(0);
+  await expect(tree.getByRole("button", { name: "自分の棚にページかフォルダを足す", exact: true })).toBeVisible();
   await expect(tree.getByRole("button", { name: "ページ", exact: true })).toBeVisible(); // 面の切り替え（管理の数は管理者・マネージャーにだけ）
 });
 
@@ -169,7 +175,7 @@ test("K682-UI-006 木のページを押すと /knowledge/<id> に移り、その
   await openInvoice(page);
   await page.locator(NODE).filter({ hasText: "経費の精算" }).click();
   await expect(page).toHaveURL(new RegExp(`/knowledge/${P_EXPENSE}$`));
-  await expect(page.locator(CARD).getByRole("heading", { name: "経費の精算", level: 1 })).toBeVisible();
+  await expect(page.locator(CARD).getByRole("heading", { name: "経費の精算", level: 1, exact: true })).toBeVisible();
   await expect(page.locator(NODE).filter({ hasText: "経費の精算" })).toHaveAttribute("aria-current", "page");
   expect(mk.count("tree")).toBe(1);
   expect(mk.count("page", P_EXPENSE)).toBe(1);
@@ -183,10 +189,14 @@ test("K682-UI-007 直に /knowledge/<id> を開く：木とページの口を同
   await openAt(page, `/knowledge/${P_INVOICE}`);
   await expect.poll(() => mk.count("page", P_INVOICE), "木の答えを待たずにページを読み始める").toBe(1);
   release();
-  await expect(page.locator(CARD).getByRole("heading", { name: "請求書の送り方", level: 1 })).toBeVisible();
+  await expect(
+    page.locator(CARD).getByRole("heading", { name: "請求書の送り方", level: 1, exact: true }),
+  ).toBeVisible();
   expect(mk.count("tree")).toBe(1);
   await page.reload();
-  await expect(page.locator(CARD).getByRole("heading", { name: "請求書の送り方", level: 1 })).toBeVisible();
+  await expect(
+    page.locator(CARD).getByRole("heading", { name: "請求書の送り方", level: 1, exact: true }),
+  ).toBeVisible();
   expect(mk.count("tree")).toBe(2);
   expect(mk.count("page", P_INVOICE)).toBe(2);
 });
@@ -197,7 +207,7 @@ test("K682-UI-008 ページの字：題名・1 行の説明・場所（会社 �
   await mockKnowledge(page);
   await openInvoice(page);
   const card = page.locator(CARD);
-  await expect(card.getByText("請求書を取引先に送る前に確かめることと、送り方の順番。")).toBeVisible();
+  await expect(card.getByText("請求書を取引先に送る前に確かめることと、送り方の順番。", { exact: true })).toBeVisible();
   await expect(card.locator(".k-f9-place")).toContainText("会社");
   await expect(card.locator(".k-f9-place")).toContainText("経理");
   await expect(card.getByLabel("本文", { exact: true })).toContainText(
@@ -260,7 +270,9 @@ for (const [name, over, title] of BANDS)
   }) => {
     await mockKnowledge(page, { pages: [pageInvoice(over)] });
     await openInvoice(page);
-    await expect(page.locator(CARD).locator(".k-band").getByRole("heading", { name: title })).toBeVisible();
+    await expect(
+      page.locator(CARD).locator(".k-band").getByRole("heading", { name: title, exact: true }),
+    ).toBeVisible();
   });
 
 test("K682-UI-010 帯の操作は口の答えの acts のとおり（役の名前では決めない）：書ける人は「直す」・共有された側は主ボタン「写して直す」だけで「直す」は無い・承認待ちの間は「上の棚に上げる」が無い", async ({
@@ -286,11 +298,11 @@ test("K682-UI-013 読み込み中：木の答えを止めている間は木が�
   const mk = await mockKnowledge(page);
   const release = mk.hold("tree");
   await openAt(page, "/knowledge");
-  await expect(page.getByRole("status", { name: "木を読み込んでいます" })).toBeVisible();
+  await expect(page.getByRole("status", { name: "木を読み込んでいます", exact: true })).toBeVisible();
   await expect(page.getByText("読み込んでいます…", { exact: true })).toBeVisible();
   release();
   await expect(page.locator(TREE).getByRole("heading", { name: "会社", exact: true })).toBeVisible();
-  await expect(page.getByRole("status", { name: "木を読み込んでいます" })).toHaveCount(0);
+  await expect(page.getByRole("status", { name: "木を読み込んでいます", exact: true })).toHaveCount(0);
 });
 
 test("K682-UI-014 木が読めない（503・網の切れ）：木と本文の場所に読めなかった旨（E-PAGE-003・E-PAGE-007 の文）と「もう一度読む」・押すと読み直して木が出る（口 2 回）", async ({
@@ -302,7 +314,7 @@ test("K682-UI-014 木が読めない（503・網の切れ）：木と本文の�
   const box = page.locator('[data-state="error"]');
   await expect(box).toHaveAttribute("data-code", "E-PAGE-003");
   await expect(box).toContainText(msg("E-PAGE-003").slice(0, 8));
-  await box.getByRole("button", { name: "もう一度読む" }).click();
+  await box.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(page.locator(TREE).getByRole("heading", { name: "会社", exact: true })).toBeVisible();
   expect(mk.count("tree")).toBe(2);
   const mk2 = await mockKnowledge(page);
@@ -320,10 +332,12 @@ test("K682-UI-015 ページが読めない（503・網の切れ）：本文の�
   const box = page.locator(`${CARD} [data-state="error"]`);
   await expect(box).toHaveAttribute("data-code", "E-PAGE-003");
   await expect(page.locator(TREE).getByRole("heading", { name: "会社", exact: true })).toBeVisible();
-  await box.getByRole("button", { name: "もう一度読む" }).click();
+  await box.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(page.locator(`${CARD} [data-state="error"]`)).toHaveAttribute("data-code", "E-PAGE-007");
-  await page.locator(CARD).getByRole("button", { name: "もう一度読む" }).click();
-  await expect(page.locator(CARD).getByRole("heading", { name: "請求書の送り方", level: 1 })).toBeVisible();
+  await page.locator(CARD).getByRole("button", { name: "もう一度読む", exact: true }).click();
+  await expect(
+    page.locator(CARD).getByRole("heading", { name: "請求書の送り方", level: 1, exact: true }),
+  ).toBeVisible();
   expect(mk.count("page", P_INVOICE)).toBe(3);
   expect(mk.count("tree")).toBe(1);
 });
@@ -357,7 +371,7 @@ test("K682-UI-018 別の会社のページ・消えたページを古いリン�
   mk.script("page", err(404, "E-PAGE-001"));
   await openAt(page, `/knowledge/${P_EXPENSE}`);
   await expect(page.locator(`${CARD} [data-code="E-PAGE-002"]`)).toBeVisible();
-  await expect(page.getByText("経費の精算")).toHaveCount(1); // 木の行だけ（本文の題名は出ない）
+  await expect(page.getByText("経費の精算", { exact: true })).toHaveCount(1); // 木の行だけ（本文の題名は出ない）
   await expect(page.locator(CARD).getByRole("heading", { level: 1 })).toHaveCount(0);
 });
 
@@ -367,7 +381,7 @@ test("K682-UI-019 閲覧のみの人が直に開く：「いまの権限では�
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginAs(page, viewer.token);
   await page.goto("/knowledge");
-  await expect(page.getByText("いまの権限では開けません")).toBeVisible();
+  await expect(page.getByText("いまの権限では開けません", { exact: true })).toBeVisible();
   expect(mk.calls.length).toBe(0);
 });
 
@@ -404,7 +418,7 @@ test("K682-UI-022 幅 1023 以下：木は引き出し（本文の上に「木�
   await page.getByRole("button", { name: "木を開く", exact: true }).click();
   await expect(tree).toBeInViewport();
   await expect(page.locator(".k-f9-scrim")).toBeVisible();
-  await tree.getByRole("button", { name: "木を閉じる" }).click();
+  await tree.getByRole("button", { name: "木を閉じる", exact: true }).click();
   await expect(tree).not.toBeInViewport();
   await page.getByRole("button", { name: "木を開く", exact: true }).click();
   await page.keyboard.press("Escape");
@@ -463,7 +477,7 @@ test("K682-UI-024 題名・説明・棚・フォルダの名前に HTML やス�
 });
 async function openInvoice0(page: Page, title: string): Promise<void> {
   await openAt(page, `/knowledge/${P_INVOICE}`);
-  await expect(page.locator(CARD).getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  await expect(page.locator(CARD).getByRole("heading", { name: title, level: 1, exact: true })).toBeVisible();
 }
 
 test("K682-UI-025 木が大きすぎて口が 5,000 で切ったとき（truncated）：木の下に「木が大きいので、一部だけ出しています」（仮）・切っていないときは出ない", async ({
@@ -476,7 +490,7 @@ test("K682-UI-025 木が大きすぎて口が 5,000 で切ったとき（truncat
   await expect(page.locator(TREE).getByText("木が大きいので、一部だけ出しています", { exact: true })).toBeVisible();
   await mockKnowledge(page);
   await page.goto(`/knowledge/${P_INVOICE}`);
-  await expect(page.locator(TREE).getByText("木が大きいので、一部だけ出しています")).toHaveCount(0);
+  await expect(page.locator(TREE).getByText("木が大きいので、一部だけ出しています", { exact: true })).toHaveCount(0);
 });
 
 test("K682-UI-026 キーボードだけ：Tab で木のフォルダ → Enter で開閉・ページに Tab → Enter で開く・20 回 Tab しても焦点が画面の外へ出ない", async ({
@@ -503,11 +517,13 @@ test("K682-UI-028 ブラウザの戻る・進む：前のページに戻り、�
   const mk = await mockKnowledge(page);
   await openInvoice(page);
   await page.locator(NODE).filter({ hasText: "経費の精算" }).click();
-  await expect(page.locator(CARD).getByRole("heading", { name: "経費の精算", level: 1 })).toBeVisible();
+  await expect(page.locator(CARD).getByRole("heading", { name: "経費の精算", level: 1, exact: true })).toBeVisible();
   await page.goBack();
-  await expect(page.locator(CARD).getByRole("heading", { name: "請求書の送り方", level: 1 })).toBeVisible();
+  await expect(
+    page.locator(CARD).getByRole("heading", { name: "請求書の送り方", level: 1, exact: true }),
+  ).toBeVisible();
   await page.goForward();
-  await expect(page.locator(CARD).getByRole("heading", { name: "経費の精算", level: 1 })).toBeVisible();
+  await expect(page.locator(CARD).getByRole("heading", { name: "経費の精算", level: 1, exact: true })).toBeVisible();
   expect(mk.count("page", P_INVOICE)).toBe(1);
   expect(mk.count("page", P_EXPENSE)).toBe(1);
   expect(mk.count("tree")).toBe(1);

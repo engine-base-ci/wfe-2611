@@ -2,7 +2,7 @@
 //   口の答え → 部品の値（shape.ts）と、後ろの葉が差し込む動きの合わせ方（page-slots.ts）。ブラウザ・口は使わない。
 //   行 ID は 11_tickets/K-682.md の表。テストはチケットを作る人が書き、実装する人は変えない
 import { describe, expect, it } from "vitest";
-import { footLine, openPathOf, shapeTree } from "../features/F9/knowledge/shape";
+import { editingAfterNavigation, footLine, openPathOf, shapeTree } from "../features/F9/knowledge/shape";
 import { isInert, mergeSlots } from "../features/F9/knowledge/page-slots";
 
 type TreeIn = Parameters<typeof shapeTree>[0];
@@ -89,7 +89,8 @@ describe("K-682 後ろの葉が差し込む動き（page-slots.ts）", () => {
         acts: { edit: () => calls.push("b-edit"), raise: () => calls.push("b-raise") },
         more: { versions: () => calls.push("v") },
       },
-      { add: () => calls.push("add") },
+      { add: () => calls.push("add"), overlay: "小窓A" },
+      { overlay: "小窓B" },
     ]);
     expect(isInert(m, "act", "edit")).toBe(false);
     expect(isInert(m, "act", "share")).toBe(true);
@@ -99,5 +100,12 @@ describe("K-682 後ろの葉が差し込む動き（page-slots.ts）", () => {
     m.more["versions"]?.();
     m.add?.({ shelf: "company" });
     expect(calls).toEqual(["a-edit", "b-raise", "v", "add"]);
+    expect(m.overlays, "小窓は先の物だけでなく全部を順に残す").toEqual(["小窓A", "小窓B"]);
+  });
+  it("K682-UN-005 ページを替えたら書いている印を戻す：同じページのままなら持ち越し・別のページ・ページを開いていない道へ移ったら false", () => {
+    expect(editingAfterNavigation("a", "a", true)).toBe(true);
+    expect(editingAfterNavigation("a", "b", true)).toBe(false);
+    expect(editingAfterNavigation("a", undefined, true)).toBe(false);
+    expect(editingAfterNavigation("a", "b", false)).toBe(false);
   });
 });
