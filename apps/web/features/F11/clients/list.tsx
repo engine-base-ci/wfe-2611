@@ -76,18 +76,23 @@ function Cards({ rows }: { rows: readonly ClientRow[] }) {
             <span className="k-f11c-name-sub">
               動いている {c.tickets} ・ {c.last}
             </span>
+            {/* 札は名前の行の横に置かない（狭い幅で「今日 10:20」が折れる）。名前の下の行に並べる */}
+            {c.requests > 0 || c.reviews > 0 ? (
+              <span className="k-f11c-card-pills">
+                {c.requests > 0 ? (
+                  <span className="k-f11c-pill" data-tone="request">
+                    依頼 {c.requests}
+                  </span>
+                ) : null}
+                {c.reviews > 0 ? (
+                  <span className="k-f11c-pill" data-tone="review">
+                    検収待ち {c.reviews}
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
           </div>
           <span className="k-f11c-card-tail">
-            {c.requests > 0 ? (
-              <span className="k-f11c-pill" data-tone="request">
-                依頼 {c.requests}
-              </span>
-            ) : null}
-            {c.reviews > 0 ? (
-              <span className="k-f11c-pill" data-tone="review">
-                検収待ち {c.reviews}
-              </span>
-            ) : null}
             <ChevronRight size={14} aria-hidden="true" />
           </span>
         </li>

@@ -5,6 +5,7 @@ import { Bot } from "lucide-react";
 import { Badge, Band, BandLine, Button, Callout, Confirm, Dialog, Select, TextArea } from "@/components/k";
 import { NeedPc } from "@/features/F11/clients/page-parts";
 import "./review.css";
+import "../choice.css";
 
 const noop = () => undefined;
 type Ps = "PS0" | "PS2";

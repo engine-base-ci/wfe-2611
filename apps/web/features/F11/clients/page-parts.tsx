@@ -9,6 +9,7 @@ import { InertButton } from "@/features/F4/create-ticket/detail-head";
 import { CLIENT_RULES, CONTACTS, G_EG, G_KR, TICKETS_OF_SEIKO, type GroupChip } from "./data";
 import { Avatar, GroupTag } from "./parts";
 import "./clients-page.css";
+import "../choice.css";
 
 export type ClientTab = "now" | "tickets" | "requests" | "rules" | "share";
 
@@ -44,12 +45,16 @@ export function ClientHead({
         <Avatar initial={initial} />
         <div className="k-f11c-head-id">
           <h1 id="f11c-page-title">{name}</h1>
+          {/* 塊ごとに並べて折り返す（「・」が行の頭に残らない） */}
           <p className="k-f11c-head-meta">
-            担当 {owner} ・ 担当グループ{" "}
-            {groups.map((g) => (
-              <GroupTag key={g.code} g={g} />
-            ))}{" "}
-            ・ {meta}
+            <span>担当 {owner}</span>
+            <span className="k-f11c-head-groups">
+              担当グループ
+              {groups.map((g) => (
+                <GroupTag key={g.code} g={g} />
+              ))}
+            </span>
+            <span>{meta}</span>
           </p>
         </div>
         <div className="k-f11c-head-acts">
@@ -158,7 +163,7 @@ export function RulesBox({ canAdd = true }: { canAdd?: boolean }) {
   return (
     <section className="k-f11c-box" aria-labelledby="f11c-rules">
       <h2 id="f11c-rules" className="k-f11c-box-title">
-        取引先の決まり <span className="k-f11c-sub-text">・ このチケットを扱うとき分身が守る</span>
+        取引先の決まり <span className="k-f11c-sub-text">このチケットを扱うとき分身が守る</span>
       </h2>
       <ul className="k-f11c-rules">
         {CLIENT_RULES.map((r) => (
@@ -202,9 +207,7 @@ function Aside() {
               <Avatar initial={c.initial} tone="plum" />
               <span>
                 <b>{c.name}</b>
-                <span className="k-f11c-sub-text">
-                  {c.dept} ・ {c.use ?? ""}
-                </span>
+                <span className="k-f11c-sub-text">{[c.dept, c.use].filter(Boolean).join(" ・ ")}</span>
               </span>
               <Badge tone={c.invited ? "warning" : "success"}>{c.invited ? "招いていない" : "入っている"}</Badge>
             </li>

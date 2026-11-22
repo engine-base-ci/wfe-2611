@@ -38,7 +38,8 @@ export function LockMark() {
 export type SubKey = "all" | "requests" | "reviews";
 
 /** 取引先の第 2 ナビ（左）：すべて・届いた依頼・検収待ち、と担当している取引先 */
-export function ClientsSub({ active, extra }: { active: SubKey; extra?: ReactNode }) {
+/** empty：取引先がまだ 1 社も無い時点（数は 0・担当している取引先の一覧を出さない） */
+export function ClientsSub({ active, extra, empty = false }: { active: SubKey; extra?: ReactNode; empty?: boolean }) {
   const item = (key: SubKey, mark: string, label: string, n: number) => (
     <li key={key}>
       <a
@@ -57,10 +58,20 @@ export function ClientsSub({ active, extra }: { active: SubKey; extra?: ReactNod
   return (
     <aside className="k-f11c-sub" aria-label="取引先のメニュー">
       <ul>
-        {item("all", "全", "すべての取引先", 6)}
-        {item("requests", "依", "届いた依頼", 3)}
-        {item("reviews", "検", "検収待ち", 2)}
+        {item("all", "全", "すべての取引先", empty ? 0 : 6)}
+        {item("requests", "依", "届いた依頼", empty ? 0 : 3)}
+        {item("reviews", "検", "検収待ち", empty ? 0 : 2)}
       </ul>
+      {empty ? null : <MineList />}
+      {extra}
+    </aside>
+  );
+}
+
+/** 第 2 ナビの「担当している取引先」 */
+function MineList() {
+  return (
+    <>
       <h2 className="k-f11c-sub-head">担当している取引先</h2>
       <ul>
         {(
@@ -80,7 +91,6 @@ export function ClientsSub({ active, extra }: { active: SubKey; extra?: ReactNod
           </li>
         ))}
       </ul>
-      {extra}
-    </aside>
+    </>
   );
 }

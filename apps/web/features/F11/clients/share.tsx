@@ -6,6 +6,7 @@ import { Badge, Button, Callout, Empty, Menu, MenuItem, MenuPopup, MenuTrigger }
 import { CONTACTS, ROLE_TEXT, SHOW_ITEMS, type Contact, type ContactRole } from "./data";
 import { Avatar } from "./parts";
 import "./clients-page.css";
+import "../choice.css";
 
 function RoleMenu({ role, canChange, open }: { role: ContactRole; canChange: boolean; open?: boolean }) {
   if (!canChange) return <span className="k-f11c-role-text">{ROLE_TEXT[role]}</span>;

@@ -3,6 +3,7 @@
 //   キャンバスに絵が無い（どこを書いていない誤り・送っている間・送れなかった・返事したあと・もう返事済み・取り下げ・期限切れ・見るだけの人）の字は仮
 import { Band, BandLine, Button, Callout, TextArea } from "@/components/k";
 import "./portal.css";
+import "../choice.css";
 
 export type ReviewPhase = "ok" | "fix" | "fix-bad" | "saving" | "failed";
 export type ReviewDone = "ok" | "fix" | "answered" | "withdrawn" | "expired";

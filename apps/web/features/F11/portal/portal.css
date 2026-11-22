@@ -3,6 +3,8 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  /* 中身が短くても地の色を画面の下まで（下の一文の下に別の色が出ない）。1 画面の高さのトークン（状態の頁と同じ） */
+  min-height: var(--k-c-auth-status-page-height);
 }
 .k-f11p-head {
   display: flex;
@@ -241,7 +243,7 @@
 }
 .k-f11p-attach {
   display: grid;
-  gap: var(--k-s-xs);
+  gap: var(--k-s-sm);
 }
 .k-f11p-file {
   display: flex;

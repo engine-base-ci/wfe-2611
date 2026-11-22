@@ -15,7 +15,7 @@ const TITLE = "セイコー様へ 11月分の請求書を送る";
 
 function Meta({ stage }: { stage: string }) {
   return (
-    <div className="k-detail-meta">
+    <div className="k-detail-meta k-f11v-meta">
       <span data-part="kind" className="k-detail-kind" data-tone="primary">
         タスク
       </span>

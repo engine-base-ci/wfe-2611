@@ -5,6 +5,7 @@ import { Bot } from "lucide-react";
 import { Button, Callout, Confirm, Dialog, Select, TextField } from "@/components/k";
 import { NeedPc } from "./page-parts";
 import "./clients-page.css";
+import "../choice.css";
 
 type Phase = "input" | "error" | "dup" | "saving";
 type Ps = "PS0" | "PS2";

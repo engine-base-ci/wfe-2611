@@ -23,7 +23,7 @@ function ListScreen({
   return (
     <CuFrame theme={theme} ps={ps} screen="clients" crumbs={[{ label: "取引先" }]} {...(dialog ? { dialog } : {})}>
       <div className="k-f11c-wrap">
-        <ClientsSub active="all" />
+        <ClientsSub active="all" empty={list.view === "empty"} />
         <ClientsList {...list} />
       </div>
     </CuFrame>

@@ -3,7 +3,7 @@
 
   python3 07_functional/段12-F11/下絵の頁の作り手.py <写しの置き場（mock-shots.mjs の出す場所）> <出す先>
 状態の並び・番号・名前・製品の時点は apps/web/app/(dev)/dev/mock/f11/mocks-cu.tsx・mocks-cp.tsx から読む（手で書き写さない）。
-代表に聞くことは同じ置き場の 代表に聞くこと.md の表から読む。段 10 の 下絵の頁の作り手.py と同じ形（状態を番号つきで並べ、幅 375 と 1440 の写し）。
+代表に聞くことは載せない（PM が別に渡す）。頁の頭に崩れの検査（.ticket-flow/tools/mock_audit.mjs）の数を載せる（写しの置き場の audit.json）。段 10 の 下絵の頁の作り手.py と同じ形（状態を番号つきで並べ、幅 375 と 1440 の写し）。
 """
 import base64
 import html
@@ -18,7 +18,6 @@ MOCK_FILES = ("mocks-cu.tsx", "mocks-cp.tsx")
 ENTRY = re.compile(
     r'\{\s*id: "([^"]+)",\s*no: "([^"]+)",\s*screen: "[^"]+",\s*ps: "([^"]+)",\s*label: "([^"]+)",'
 )
-ASK_MD = Path(__file__).resolve().parent / "代表に聞くこと.md"
 
 # まとまり（番号の頭）ごとの題
 GROUPS = {
@@ -104,17 +103,6 @@ JS = (
 SHOW = {375: 260, 1440: 720}
 
 
-def ask_rows() -> list[list[str]]:
-    rows = []
-    for line in ASK_MD.read_text(encoding="utf-8").splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) == 5 and cells[0].isdigit():
-            rows.append(cells)
-    if not rows:
-        raise SystemExit(f"{ASK_MD} の表が読めない")
-    return rows
-
-
 def rich(text: str) -> str:
     t = html.escape(text)
     t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
@@ -150,6 +138,8 @@ def build(shots: Path) -> str:
     rows_all = entries()
     measure = json.loads((shots / "measure.json").read_text(encoding="utf-8"))
     over = [f'{r["id"]}@{r["w"]}:{r["over"]}' for r in measure["states"] if r["over"] > 0]
+    # 崩れの検査（.ticket-flow/tools/mock_audit.mjs）の数。写しと同じ置き場の audit.json
+    audit = json.loads((shots / "audit.json").read_text(encoding="utf-8"))
     e = html.escape
     groups: dict[str, list[tuple[str, str, str, str]]] = {}
     for sid, no, ps, label in rows_all:
@@ -161,22 +151,32 @@ def build(shots: Path) -> str:
         f"<h1>段 12（取引先と回す）の下絵：{len(groups)} のまとまり・{len(rows_all)} の状態（2026-11-22）</h1>"
         f'<section><p class="lead">{e(LEAD)}</p>'
         "<p>本番と同じ部品で並べた形です。字の多くはキャンバスのとおり。キャンバスに絵が無い状態は字も仮です。"
-        "この段は作る順でまだ先なので、詳細のチケットはまだ書いていません（下絵と聞くことを先に見てもらうため）。</p></section>"
+        "この段は作る順でまだ先なので、詳細のチケットはまだ書いていません（下絵を先に見てもらうため）。</p></section>"
     ]
+    kinds = [
+        ("over", "横のはみ出し"),
+        ("cut", "右端で切れた字・箱"),
+        ("vfold", "字が 1 字ずつ縦に折れた"),
+        ("touch", f"くっつき（箱どうし {audit['thresholds']['gap']}px 未満・字と箱や枠の内側 {audit['thresholds']['inner']}px 未満）"),
+        ("edge", f"画面の左右の端との余白が {audit['thresholds']['edge']}px 未満"),
+        ("bfold", "ボタン・札の短い字の折れ"),
+        ("align", "丸・四角の選択の印と字の 1 行目のずれ（1px 超）"),
+        ("fixed", "上・下の固定の帯と中身の重なり"),
+    ]
+    p.append(
+        f'<section class="ask"><h2>崩れの検査の数（{audit["states"]} の状態 × 幅 {"・".join(map(str, audit["widths"]))}・全部 0 で合格）</h2>'
+        '<div class="tw"><table><tr><th>見たこと</th><th>数</th></tr>'
+        + "".join(f"<tr><td>{e(t)}</td><td>{audit['totals'][k]}</td></tr>" for k, t in kinds)
+        + "</table></div><p>余白の決まりは正本（DESIGN-kaname.md の spacing）から読んでいます。"
+        "数のほかに、状態ごとの実寸の写しを 1 枚ずつ目で見ました。</p></section>"
+    )
     new = [(sid, no, label) for sid, no, _ps, label in rows_all if sid in NEW]
     p.append(
         f'<section class="ask"><h2>先に見てほしい絵（キャンバスに絵が無かった {len(new)} 状態・字は仮）</h2><ul class="toc">'
         + "".join(f'<li><a href="#{sid}"><b>{no}</b>{e(label)}</a></li>' for sid, no, label in new)
         + "</ul><p>違う所があれば言ってください。無ければこの形で作ります。</p></section>"
     )
-    asks = ask_rows()
-    p.append(
-        f'<section class="ask"><h2>代表に聞くこと（{len(asks)} 個・全部「勧め」で進めています。違う所だけ言ってください）</h2>'
-        '<div class="tw"><table><tr><th>#</th><th>聞くこと</th><th>実例</th><th>勧め（この形で作る）</th></tr>'
-    )
-    for n, q, ex, rec, _leaf in asks:
-        p.append(f"<tr><td>{n}</td><td>{rich(q)}</td><td>{rich(ex)}</td><td>{rich(rec)}</td></tr>")
-    p.append("</table></div></section>")
+    # 代表に聞くことはこの頁に載せない（2026-11-22 PM：聞くことは PM が別に渡す）
     p.append(f"<section><h2>下絵で仮に置いた物（違えば直します）</h2><ul>{items([e(t) for t in TEMP])}</ul></section>")
     p.append(f"<section><h2>決まっていること（この下絵の元）</h2><ol>{items([e(t) for t in DECIDED])}</ol></section>")
     p.append('<section><h2>状態の一覧（番号を押すと、その図へ）</h2>')

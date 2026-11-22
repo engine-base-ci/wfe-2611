@@ -5,6 +5,7 @@
   display: flex;
   flex-wrap: wrap;
   min-width: 0;
+  min-height: 100%;
 }
 .k-f11q-list {
   flex: 0 0 auto;
@@ -47,6 +48,7 @@
 }
 .k-f11q-item-main {
   display: grid;
+  gap: var(--k-s-xs);
   flex: 1 1 0;
   min-width: 0;
 }
@@ -113,11 +115,24 @@
 .k-f11q-dl dd {
   margin: 0;
 }
+/* 届け先：グループの名前と「変える」を 1 行に、分身の案はその下 */
+.k-f11q-route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-sm);
+  margin-bottom: var(--k-s-xs);
+}
+.k-f11q-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-xs) var(--k-s-sm);
+}
 .k-f11q-change {
   display: inline-flex;
   align-items: center;
   gap: var(--k-s-xs);
-  margin-left: var(--k-s-sm);
   padding: var(--k-s-xs) var(--k-s-sm);
   border: var(--k-c-button-outlined-border);
   border-radius: var(--k-r-md);
@@ -143,6 +158,10 @@
 }
 
 @media (max-width: 1023px) {
+  /* 列が上下に積まれる幅では、空いた高さを行の間に配らない（一覧と中身の間が空かない） */
+  .k-f11q-wrap {
+    align-content: flex-start;
+  }
   .k-f11q-list {
     width: 100%;
     border-right: 0;

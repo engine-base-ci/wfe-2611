@@ -10,7 +10,7 @@
 .k-f11c-head-top {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--k-s-md);
 }
 .k-f11c-head-id {
@@ -22,12 +22,22 @@
   font-size: var(--k-text-page-title);
   line-height: var(--k-lh-page-title);
 }
+/* 頭の印は題の 1 行目の真ん中に（題が折れても上に付く） */
+.k-f11c-head-top > .k-f11c-av {
+  margin-top: calc((var(--k-text-page-title) * var(--k-lh-page-title) - var(--k-s-lg)) / 2);
+}
+.k-f11c-head-groups {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-xs);
+}
 .k-f11c-head-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--k-s-xs);
-  margin: 0;
+  gap: var(--k-s-xs) var(--k-s-md);
+  margin: var(--k-s-xs) 0 0;
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-body-sm);
 }
@@ -115,39 +125,48 @@
   padding: 0;
   list-style: none;
 }
+/* いまやること・チケット・最近のやり取りは 3 列（頭の札か日付・中身・後ろの札かボタン）。
+   列を行どうしでそろえる（頭の札の幅で中身の書き出しがずれない） */
+.k-f11c-todo,
+.k-f11c-recent {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--k-s-sm);
+}
+.k-f11c-todo li > :first-child,
+.k-f11c-recent li > :first-child {
+  justify-self: start;
+}
+.k-f11c-todo li > :last-child,
+.k-f11c-recent li > :last-child {
+  justify-self: end;
+}
 .k-f11c-todo li {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--k-s-sm);
   padding: var(--k-s-sm) 0;
   border-bottom: var(--k-c-doc-toolbar-border-bottom);
 }
 .k-f11c-todo-main {
   display: grid;
   flex: 1 1 0;
-  min-width: calc(var(--k-s-2xl) * 2);
+  min-width: 0;
 }
 .k-f11c-no {
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-body-sm);
 }
 .k-f11c-recent li {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: baseline;
-  gap: var(--k-s-sm);
   font-size: var(--k-text-body);
 }
 .k-f11c-recent time {
-  flex: 0 0 auto;
-  min-width: calc(var(--k-s-xl) + var(--k-s-sm));
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-body-sm);
-}
-.k-f11c-recent li > span:nth-child(2) {
-  flex: 1 1 0;
-  min-width: 0;
 }
 .k-f11c-rules li {
   display: flex;

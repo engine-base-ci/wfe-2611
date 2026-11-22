@@ -75,3 +75,11 @@
   align-items: center;
   gap: var(--k-s-sm);
 }
+/* 見せ方の一覧の下の断り書きは一覧から spacing.sm 離す */
+.k-f11v-vis + .k-f11c-sub-text {
+  margin-top: var(--k-s-sm);
+}
+/* 詳細の頭：段の札（行いっぱいの高さ）と下の行の押し物の間を spacing.sm 以上に（F4 の頭は 6px・段 5 に申し送り） */
+.k-detail-meta.k-f11v-meta {
+  padding-bottom: var(--k-s-xs);
+}

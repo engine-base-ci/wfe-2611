@@ -82,11 +82,14 @@ export function RequestList({
         <Avatar initial={r.initial} />
         <span className="k-f11q-item-main">
           <b>{r.title}</b>
-          <span className="k-f11c-sub-text">
-            {r.client} ・ {r.who} ・ {r.when}
+          {/* 札は題の横に置かない（狭い列で題が 1 字ずつ折れる）。誰から・いつの行の後ろに並べる */}
+          <span className="k-f11q-item-meta">
+            <span className="k-f11c-sub-text">
+              {r.client} ・ {r.who} ・ {r.when}
+            </span>
+            <Badge tone={TONE[r.status]}>{r.tag ?? TAG[r.status]}</Badge>
           </span>
         </span>
-        <Badge tone={TONE[r.status]}>{r.tag ?? TAG[r.status]}</Badge>
       </a>
     </li>
   );

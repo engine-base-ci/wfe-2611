@@ -4,6 +4,8 @@
 .k-f11c-wrap {
   display: flex;
   min-width: 0;
+  /* 左の列の地を画面の下まで（中身が短くても列が途中で切れない） */
+  min-height: 100%;
 }
 .k-f11c-wrap > .k-page {
   flex: 1 1 0;
@@ -154,6 +156,22 @@
   display: inline-flex;
   align-items: center;
   gap: var(--k-s-xs);
+  white-space: nowrap;
+}
+/* 表の枡は上下にも余白（2 行の枡・札が行の線に付かない） */
+.k-f11c-table .k-table td {
+  padding-block: var(--k-s-sm);
+}
+.k-f11c-table .k-f11c-groups {
+  flex-wrap: nowrap;
+}
+.k-f11c-group,
+.k-f11c-name-link {
+  white-space: nowrap;
+}
+/* 本文の箱の中の並び：帯・札の並び・表・組の間を spacing.md あける（左右は本文の箱の決まりのまま） */
+.k-page > :is(.k-f11c-notice, .k-f11c-chips, .k-f11c-mobile-req, .k-f11c-table, .k-f11c-cards) + * {
+  margin-top: var(--k-s-md);
 }
 .k-f11c-chips {
   display: flex;
@@ -182,7 +200,7 @@
   color: var(--k-on-surface-variant);
 }
 .k-f11c-foot {
-  margin: var(--k-s-md) 0 0;
+  margin-block: var(--k-s-md) 0;
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-body-sm);
 }
@@ -192,7 +210,7 @@
   display: none;
 }
 .k-f11c-notice {
-  margin: 0;
+  margin-block: 0;
   padding: var(--k-s-sm) var(--k-s-md);
   border: var(--k-c-band-ok-border);
   border-radius: var(--k-r-md);
@@ -213,26 +231,30 @@
   color: var(--k-st-on-progress-container);
 }
 
-/* ---- スマホ（MbClients）：表をやめて 1 社 1 枚。767 以下 ---- */
+/* ---- 1023 以下：表をやめて 1 社 1 枚（狭い幅で表の枡が縦に折れないように）。左の列と依頼の帯の入れ替えは 767 以下 ---- */
 @media (max-width: 767px) {
   .k-f11c-wrap {
     display: block;
   }
-  .k-f11c-sub,
-  .k-f11c-table {
+  .k-f11c-sub {
     display: none;
   }
-  .k-f11c-cards,
   .k-f11c-mobile-req {
     display: flex;
   }
   .k-f11c-foot-mobile {
     display: block;
   }
+}
+@media (max-width: 1023px) {
+  .k-f11c-table {
+    display: none;
+  }
   .k-f11c-cards {
+    display: flex;
     flex-direction: column;
     gap: var(--k-s-sm);
-    margin: 0;
+    margin-block: 0;
     padding: 0;
     list-style: none;
   }
@@ -250,6 +272,12 @@
     flex: 1 1 0;
     min-width: 0;
   }
+  .k-f11c-card-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--k-s-xs);
+    margin-top: var(--k-s-xs);
+  }
   .k-f11c-card-tail {
     display: inline-flex;
     align-items: center;
@@ -257,6 +285,7 @@
   }
   .k-f11c-mobile-req {
     justify-content: space-between;
+    gap: var(--k-s-sm);
     padding: var(--k-s-sm) var(--k-s-md);
     border: var(--k-c-band-approval-border);
     border-radius: var(--k-r-md);
@@ -265,4 +294,9 @@
     font-size: var(--k-text-body);
     text-decoration: none;
   }
+}
+.k-f11c-mobile-req > span {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
 }

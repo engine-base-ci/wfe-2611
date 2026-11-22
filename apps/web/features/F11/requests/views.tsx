@@ -89,9 +89,11 @@ export function TicketProposal({ ps, menuOpen }: { ps: Ps; menuOpen?: boolean })
         <dd>保守契約の範囲内（追加費用なし）</dd>
         <dt>届け先</dt>
         <dd>
-          EG 営業{" "}
+          <span className="k-f11q-route">
+            EG 営業
+            <RouteMenu {...(menuOpen ? { open: true } : {})} />
+          </span>
           <span className="k-f11c-sub-text">分身の案：作業報告書は保守契約の仕事なので 営業（経理ではない）</span>
-          <RouteMenu {...(menuOpen ? { open: true } : {})} />
         </dd>
       </dl>
       <p className="k-f11q-ask">
