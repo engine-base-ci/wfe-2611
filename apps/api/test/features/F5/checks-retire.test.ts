@@ -72,6 +72,9 @@ describe("K-741 使わない確認の口と表を片付ける", () => {
       expect(s.length, `${p.join("/")} を読めた`).toBeGreaterThan(1000);
       expect(s, p.join("/")).not.toMatch(GONE);
     }
+    expect(read("08_api", "phase1", "01_チケット.md"), "文書の 2 つの道の行").not.toMatch(
+      /\/checks\/[{:]id\}?\/human|\/tickets\/[{:]id\}?\/checks/,
+    );
     expect(read("08_api", "endpoints.json"), "確認項目の口は残る").toContain('"listTestSpecs"');
     expect(read("05_flow", "screen_api.py"), "承認の口は残る").toContain('"getApproval"');
   });

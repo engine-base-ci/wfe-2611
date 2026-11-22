@@ -376,8 +376,12 @@
 }
 
 /* 作る面の足に［作って AI に任せる］を足すと 3 つになる。狭い幅では折り返す（K-767） */
-.k-more-create-acts {
+.k-create-foot.k-more-create-foot {
+  flex-wrap: wrap;
+}
+.k-create-foot-acts.k-more-create-acts {
   flex: 1 1 auto;
+  min-width: 0;
   flex-wrap: wrap;
   justify-content: flex-end;
 }

@@ -283,6 +283,14 @@ describe("K-732 承認待ちを止める：状態 × 入口 × 利用者の状�
     const own = await noticesOf(mine.by.id);
     expect((await stopApproval(mine.by, d2.approvalId)).status).toBe(201);
     expect(await noticesOf(mine.by.id)).toBe(own);
+    // 任せた人がもう今のメンバーでない（止められている）ときは、受け箱を書かず、止めるは通る（503 にしない）
+    const gone = await team("止められた任せた人");
+    const t3 = await ticket();
+    const d3 = await delegated(t3, { by: gone });
+    await f.admin.query("update members set suspended_at = now() where id = $1", [gone.by.id]);
+    const before3 = await noticesOf(gone.by.id);
+    expect((await stopApproval(boss, d3.approvalId)).status).toBe(201);
+    expect(await noticesOf(gone.by.id)).toBe(before3);
   });
 
   it("K732-API-015 手順 S3「お知らせ」が失敗（受け箱の書き込みが例外）：503・E-PAGE-003。同じ取引なので承認の行も段も切り替わらない", async () => {

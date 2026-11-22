@@ -122,7 +122,7 @@ describe("K-754 やったことと育ち具合を読む", () => {
     expect(v.data[1]!.id).toBe(a.run.id);
     expect(Number.isNaN(Date.parse(v.data[0]!.at))).toBe(false);
     expect(Object.keys(v.meta).sort()).toEqual(["limit", "summary"]);
-    expect(v.meta.limit).toBe(20);
+    expect(v.meta.limit).toBe(50);
     expect(Object.keys(v.meta.summary).sort()).toEqual(SUMMARY_KEYS);
   });
 

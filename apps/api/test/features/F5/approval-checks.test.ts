@@ -362,4 +362,34 @@ describe("K-739 承認の「確認」を確認項目から出す", () => {
     expect(q).toContain("app.approval_checks_overlay");
     expect(q).toContain("app.approval_detail_checks");
   });
+
+  it("K739-API-019 札（kind=artifact）と並べ替え（sort=title）を付けた一覧（K-748 の頁の道）でも check_summary は数の字。DB の関数 app.approval_page_checks は rows の artifact の行だけ差し替え、渡しの行・more・counts・rows の無い答えはそのまま", async () => {
+    const m = await mixed("札を付ける");
+    const plain = await itemOf(m.d.approvalId);
+    const r = await queue(boss, "?kind=artifact&sort=title");
+    expect(r.status, await r.clone().text()).toBe(200);
+    const rows = (await json(r)).data as unknown as Record<string, unknown>[];
+    const hit = rows.find((x) => x["id"] === m.d.approvalId)!;
+    expect(hit["check_summary"]).toBe("AI が確かめた 3 ・ 人が確かめた 1 ・ まだ 1");
+    expect(hit["check_summary"]).toBe(plain["check_summary"]);
+    const page = {
+      rows: [
+        { kind: "artifact", id: "a", ticket_id: m.t.id, check_summary: "元の字" },
+        { kind: "handover", id: "h", ticket_id: m.t.id, check_summary: "" },
+      ],
+      more: true,
+      counts: { total: 2 },
+    };
+    const out = await viaDb<{ rows: Record<string, unknown>[]; more: boolean; counts: unknown }>(
+      boss,
+      "select app.approval_page_checks($1::jsonb) as v",
+      [JSON.stringify(page)],
+    );
+    expect(out.rows.map((x) => x["check_summary"])).toEqual(["AI が確かめた 3 ・ 人が確かめた 1 ・ まだ 1", ""]);
+    expect(out.more).toBe(true);
+    expect(out.counts).toEqual({ total: 2 });
+    expect(await viaDb(boss, 'select app.approval_page_checks(\'{"error":"bad_query"}\'::jsonb) as v', [])).toEqual({
+      error: "bad_query",
+    });
+  });
 });

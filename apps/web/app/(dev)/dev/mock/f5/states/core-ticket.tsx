@@ -244,7 +244,7 @@ function CreateFace({ theme }: { theme: Theme }) {
             <h2>セイコー様へ 12 月分の請求書を送る</h2>
             <Prose>目的：セイコー様に 12 月分の保守費を請求し、12/31 までに入金してもらう。</Prose>
           </div>
-          <div className="k-create-foot">
+          <div className="k-create-foot k-more-create-foot">
             <p>作るとチケットになり、担当者に知らせが届きます</p>
             <div className="k-create-foot-acts k-more-create-acts">
               <Button variant="outlined">下書きのまま閉じる</Button>

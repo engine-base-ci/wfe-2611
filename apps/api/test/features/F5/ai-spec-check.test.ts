@@ -517,4 +517,30 @@ describe("K-736 AI が確認項目にチェックを付ける", () => {
     expect(toolsFor({ kind: "ticket", conversation_id: null })).toContain("spec_check");
     expect(toolsFor({ kind: "chat", conversation_id: randomUUID() })).not.toContain("spec_check");
   });
+  it("K736-API-022 指示の 1 文は作る段の prompt だけ：承認が決まって（approve）実行がまだ無い間は出ず、その承認から出た実行が済んだ後の任せ直し・差し戻し（return）・承認が無いときは出る", async () => {
+    const { p } = await fresh("段の人");
+    const t = await raw(p);
+    await addSpec(t, "一つ目");
+    const promptNow = async () =>
+      String((await k.q<{ v: { prompt: string } }>("select app.ticket_job_context($1) as v", [t]))[0]!.v.prompt);
+    expect(await promptNow()).toContain(SENTENCE);
+    const approval = async (decision: "approve" | "return") =>
+      (
+        await k.q<{ id: string }>(
+          `insert into approvals (tenant_id, scope_id, kind, ticket_id, approver_member_id, requested_by, status_id, irreversible, human_checks, decision, decided_at, return_reason, created_by)
+           values ($1, $2, 'artifact', $3, $4, $4, 'approved', false, '[]'::jsonb, $5, now(), $6, $4) returning id`,
+          [k.T.tenantId, k.T.rootScope, t, p.id, decision, decision === "return" ? "直してください" : null],
+        )
+      )[0]!.id;
+    const ret = await approval("return");
+    expect(await promptNow()).toContain(SENTENCE);
+    await k.q("update approvals set decided_at = now() - interval '2 minutes' where id = $1", [ret]);
+    const ok = await approval("approve");
+    expect(await promptNow()).not.toContain("spec_check");
+    await k.q(
+      "insert into action_runs (tenant_id, scope_id, ticket_id, phase, status_id, approval_id, created_by) values ($1, $2, $3, 'execute', 'done', $4, $5)",
+      [k.T.tenantId, k.T.rootScope, t, ok, p.id],
+    );
+    expect(await promptNow()).toContain(SENTENCE);
+  });
 });

@@ -41,6 +41,7 @@ import { loadHook, stopApproval, withdrawApproval } from "./approval-more.kit.js
 setupApproveComplete();
 
 const LATE = "E-APR-010";
+const ENDED = "E-APR-012";
 const NOT_OK = "E-APR-011";
 const LINE = "が承認を取り下げました（承認待ちに戻りました）";
 const lines = async (t: string) => (await messagesOf(t)).filter((m) => m.body.includes("が承認を取り下げました"));
@@ -130,7 +131,7 @@ describe("K-733 承認を取り下げる：状態 × 入口 × 利用者の状�
     expect(await jobOf(a.execJobId)).toMatchObject({ state_id: "running" });
   });
 
-  it("K733-API-004 実行がもう終わった（done）・止まった（PC が返した stopped）：409・E-APR-010。何も変わらない", async () => {
+  it("K733-API-004 実行がもう終わった（done）・PC が受け取った後に止まった（PC が返した stopped）：409・E-APR-012。何も変わらない", async () => {
     for (const state of ["done", "stopped"] as const) {
       const t = await ticket();
       const a = await approved(t);
@@ -145,7 +146,7 @@ describe("K-733 承認を取り下げる：状態 × 入口 × 利用者の状�
       const before = await snapshot(t);
       const r = await withdrawApproval(boss, a.approvalId);
       expect(r.status, state).toBe(409);
-      expect(await code(r), state).toBe(LATE);
+      expect(await code(r), state).toBe(ENDED);
       expect(await snapshot(t), state).toEqual(before);
     }
   });
