@@ -18,7 +18,7 @@ export const PEOPLE = [
 ];
 
 // ---------------------------------------------------------------- 本文の道具の帯（道具の並びと名前は ./bar-tools.tsx）
-export function DocBar({ note, active }: { note?: ReactNode; active?: string }) {
+export function DocBar({ active }: { active?: string }) {
   return (
     <div role="toolbar" aria-label="本文の道具" className="k-f4d-bar">
       {BAR_GROUPS.map((group, gi) => (
@@ -43,7 +43,6 @@ export function DocBar({ note, active }: { note?: ReactNode; active?: string }) 
           ))}
         </span>
       ))}
-      {note ? <span className="k-f4d-bar-note">{note}</span> : null}
     </div>
   );
 }
@@ -60,10 +59,11 @@ export function DocEditor({
 }) {
   return (
     <div className="k-f4d-editor" data-writing={writing}>
-      <DocBar note={note} />
+      <DocBar />
       <div className="k-f4d-doc" aria-label="本文">
         {children}
       </div>
+      {note ? <p className="k-f4d-md-note">{note}</p> : null}
     </div>
   );
 }

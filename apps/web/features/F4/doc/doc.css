@@ -85,14 +85,28 @@
 }
 .k-f4d-bar {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--k-s-xs);
   padding: var(--k-s-xs) var(--k-s-sm);
   background: var(--k-table-head);
   border-bottom: 1px solid var(--k-line);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
+}
+/* 狭い幅（スマホ）は帯の中で横に送る。送れる側にだけ影（local の覆いが端で影を隠す） */
+@media (max-width: 767px) {
+  .k-f4d-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    background:
+      linear-gradient(to right, var(--k-table-head), transparent) left / var(--k-s-lg) 100% no-repeat local,
+      linear-gradient(to left, var(--k-table-head), transparent) right / var(--k-s-lg) 100% no-repeat local,
+      linear-gradient(to right, color-mix(in srgb, var(--k-on-surface) 22%, transparent), transparent) left /
+        var(--k-s-md) 100% no-repeat scroll,
+      linear-gradient(to left, color-mix(in srgb, var(--k-on-surface) 22%, transparent), transparent) right /
+        var(--k-s-md) 100% no-repeat scroll;
+    background-color: var(--k-table-head);
+  }
 }
 .k-f4d-bar-group {
   display: flex;
@@ -159,11 +173,11 @@
   border-radius: var(--k-r-sm);
   padding: 0 var(--k-s-xs);
 }
-.k-f4d-bar-note {
-  flex: none;
-  margin-left: auto;
-  padding-left: var(--k-s-sm);
-  white-space: nowrap;
+.k-f4d-md-note {
+  margin: 0;
+  padding: var(--k-s-xs) var(--k-s-md);
+  text-align: right;
+  border-top: 1px solid var(--k-line-soft);
   font-size: var(--k-text-body-sm);
   color: var(--k-on-surface-variant);
 }

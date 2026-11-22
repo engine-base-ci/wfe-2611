@@ -544,6 +544,12 @@ test("K568-UI-018 幅 375・768・1440：広い表（列 8）を貼っても頁�
       await page.keyboard.press("Escape");
     }
     expect(await overflowX(page), `幅 ${w}：開いた後`).toBe(0);
+    const note = page.locator(".k-f4d-md-note");
+    await expect(note).toHaveText("Markdown を貼ると変換します");
+    expect(
+      await note.evaluate((e) => e.scrollWidth - e.clientWidth),
+      `幅 ${w}：案内の字が切れない`,
+    ).toBeLessThanOrEqual(0);
   }
 });
 
@@ -617,20 +623,20 @@ const NOTE_PAIRS: FidelityPair[] = [
     props: ["font-size", "color", "texts"],
   },
 ];
-const BARNOTE_PAIRS: FidelityPair[] = [
+const MDNOTE_PAIRS: FidelityPair[] = [
   {
-    name: "barnote",
-    role: "barnote",
-    canvas: ".k-f4d-bar-note",
-    app: ".k-f4d-bar-note",
+    name: "mdnote",
+    role: "mdnote",
+    canvas: ".k-f4d-md-note",
+    app: ".k-f4d-md-note",
     props: ["font-size", "color", "texts"],
   },
 ];
 const STATES: { id: string; what: string; pairs: FidelityPair[]; setup: (page: Page, w: number) => Promise<void> }[] = [
   {
     id: "f4v2-editor-color",
-    what: "文字の色の小さな画面（幅・題・色の四角・ほかの色・色を外す）と帯の右端の字",
-    pairs: [...COLOR_PAIRS, ...BARNOTE_PAIRS],
+    what: "文字の色の小さな画面（幅・題・色の四角・ほかの色・色を外す）と本文の箱の下の右の案内の字",
+    pairs: [...COLOR_PAIRS, ...MDNOTE_PAIRS],
     setup: async (page, w) => {
       await open(page, "plain", w);
       await selectAll(page);

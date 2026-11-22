@@ -380,7 +380,7 @@ test("K567-UI-014 薄い字（ひな形）：薄い見出しと説明は薄く�
   expect(find(d1, (n) => n.attrs?.["ghost"] === true).length).toBeGreaterThanOrEqual(1);
 });
 
-test("K567-UI-015 幅 375・768・1440：帯は帯の中で横に送られ（狭い幅では中身が帯より広く、帯の外へは出ない）、広い表と長いコードを入れても横のはみ出しは本文の中だけで、頁は 0", async ({
+test("K567-UI-015 幅 375・768・1440：幅 768 以上は帯が折り返して道具が全部見え（帯の scrollWidth - clientWidth が 0・折り返しなので 1440 で 1 段に収まらなければ 2 段）、幅 375 は帯の中で横に送られて（中身が帯より広い・帯の外へは出ない）送れる側にだけ影が出る。どの幅も頁の横のはみ出しは 0 で、広い表と長いコードを入れても本文の中だけ", async ({
   page,
 }) => {
   for (const w of WIDTHS) {
@@ -390,11 +390,36 @@ test("K567-UI-015 幅 375・768・1440：帯は帯の中で横に送られ（狭
     const barEl = page.getByRole("toolbar", { name: "本文の道具", exact: true });
     const bar = await barEl.boundingBox();
     expect(bar!.x + bar!.width, `幅 ${w} の帯`).toBeLessThanOrEqual(w);
-    const [inner, outer, overflowStyle] = await barEl.evaluate(
-      (e) => [e.scrollWidth, e.clientWidth, getComputedStyle(e).overflowX] as const,
+    const [inner, outer, wrap, bg, bgAttach] = await barEl.evaluate(
+      (e) =>
+        [
+          e.scrollWidth,
+          e.clientWidth,
+          getComputedStyle(e).flexWrap,
+          getComputedStyle(e).backgroundImage,
+          getComputedStyle(e).backgroundAttachment,
+        ] as const,
     );
-    expect(overflowStyle, `幅 ${w} の帯の溢れの扱い`).toBe("auto");
-    if (w === 375) expect(inner, "狭い幅では帯の中身が帯より広い（横に送る）").toBeGreaterThan(outer);
+    if (w >= 768) {
+      expect(wrap, `幅 ${w} の帯は折り返す`).toBe("wrap");
+      expect(inner - outer, `幅 ${w}：道具が全部見えている`).toBe(0);
+      const last = await tool(page, "画像").boundingBox();
+      expect(last!.x + last!.width, `幅 ${w}：最後の道具が帯の中`).toBeLessThanOrEqual(bar!.x + bar!.width);
+    } else {
+      expect(inner, "狭い幅では帯の中身が帯より広い（横に送る）").toBeGreaterThan(outer);
+      expect(wrap).toBe("nowrap");
+      expect(bg, "送れる側にだけ出す影（local の覆いと scroll の影）").toContain("linear-gradient");
+      expect(bgAttach).toContain("local");
+      expect(bgAttach).toContain("scroll");
+      const shadowEnds = await barEl.evaluate((e) => {
+        const left0 = e.scrollLeft;
+        e.scrollLeft = 0;
+        const atStart = e.scrollLeft === 0;
+        e.scrollLeft = e.scrollWidth;
+        return { atStart, moved: e.scrollLeft > left0 };
+      });
+      expect(shadowEnds.moved, "右へ送れる").toBe(true);
+    }
     await typeFresh(page, "あ".repeat(400));
     expect(await overflowX(page), `幅 ${w}・長い字`).toBe(0);
   }

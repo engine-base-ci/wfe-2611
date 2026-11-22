@@ -290,13 +290,17 @@ test("K587-UI-007 メニューのキーボード：『見出し』を Enter で�
   await expect(tool(page, "並び")).toHaveAttribute("aria-expanded", "false");
 });
 
-test("K587-UI-008 幅 375・768・1440：帯は帯の中で横に送られ、帯を送って『画像』まで届き、見出し・並びのメニューは画面の外にはみ出さない。頁の横のはみ出しは 0", async ({
+test("K587-UI-008 幅 375・768・1440：幅 768 以上は帯が折り返して全部の道具が見え（帯の scrollWidth - clientWidth が 0）、幅 375 は帯の中で横に送って『画像』まで届く。見出し・並びのメニューは画面の外にはみ出さない。頁の横のはみ出しは 0", async ({
   page,
 }) => {
   for (const w of WIDTHS) {
     await open(page, "full", w);
     expect(await overflowX(page), `幅 ${w}`).toBe(0);
     const last = tool(page, "画像");
+    if (w >= 768) {
+      const gap = await bar(page).evaluate((e) => e.scrollWidth - e.clientWidth);
+      expect(gap, `幅 ${w}：折り返して全部見える`).toBe(0);
+    }
     await last.scrollIntoViewIfNeeded();
     const lb = await last.boundingBox();
     const bb = await bar(page).boundingBox();

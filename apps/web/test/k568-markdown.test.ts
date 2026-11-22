@@ -1,9 +1,24 @@
 // K-568「本文の道具の残り」のうち、Markdown を貼ったときの変換（features/F4/doc/editor/markdown.ts）の単体試験。
-//   行 ID は 11_tickets/K-568.md の行の表（K568-UN-001〜007）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
+//   行 ID は 11_tickets/K-568.md の行の表（K568-UN-001〜008）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 //   変換の決め（本文の道具に在る物にそのまま写す・D-150.61）：# は見出し 1（level 2）・## は見出し 2（level 3）・### 以降は見出し 3（level 4）／番号つきは番号つきの並び（始まりが 1 以外なら start）／
 //     ~~ は取り消し線・インラインのコードは行の中のコード／--- は区切りの線／画像は代わりの字（alt）の段落／リンクは http・https・mailto だけ（それ以外は字だけ）／生の HTML は字のまま（HTML として読まない）。
 //   結果は必ず K-561 の validateDoc を通る。実装はまだ無いので、読み込みは試験の中（動的 import）で行う
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+
+/** 写した hook の頭（20 行）に出どころと MIT の表示が在る（自前で書き直した物は「自前」と書く） */
+const BAR_DIR = new URL("../features/F4/doc/editor/bar/", import.meta.url);
+const headOf = (file: string): string =>
+  readFileSync(new URL(file, BAR_DIR), "utf8").split("\n").slice(0, 20).join("\n");
+function expectOrigin(file: string): void {
+  const h = headOf(file);
+  if (/自前/.test(h)) return;
+  expect(h, `${file}：写し元のリポジトリ`).toMatch(/ueberdosis\/tiptap-ui-components/);
+  expect(h, `${file}：写し元の版（コミット）`).toMatch(/\b[0-9a-f]{7,40}\b/);
+  expect(h, `${file}：元のファイルの道`).toMatch(/apps\/web\/src\/components\/tiptap-ui\/[\w-]+\//);
+  expect(h, `${file}：MIT の表示`).toMatch(/MIT/);
+  expect(h, `${file}：著作権の表示`).toMatch(/Copyright/i);
+}
 
 const MD = "../features/F4/doc/editor/markdown";
 const CONTRACTS = "@kaname/contracts";
@@ -148,5 +163,9 @@ describe("Markdown を貼ったときの変換（K-568）", () => {
     expect(markdownToDoc(deep)).toEqual({ ok: false, reason: "too_deep" });
     const big = Array.from({ length: 40_000 }, (_, i) => `- 項目 ${i} ${"あ".repeat(30)}`).join("\n");
     expect(markdownToDoc(big)).toEqual({ ok: false, reason: "too_big" });
+  });
+
+  it("K568-UN-008 写した hook（use-color-highlight）の頭に、出どころ（リポジトリ・版＝コミット・元のファイルの道）と MIT の許諾の表示が在る。自前で書き直した物は頭に「自前」と書く", () => {
+    expectOrigin("use-color-highlight.ts");
   });
 });

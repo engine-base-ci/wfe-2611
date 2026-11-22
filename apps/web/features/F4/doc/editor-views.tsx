@@ -123,7 +123,7 @@ export function EditorDemo({ piece }: { piece: EditorPiece }) {
     <div className="k-f4d-ed2">
       <div className="k-f4d-editor">
         <div className="k-f4d-barwrap">
-          <DocBar note="Markdown を貼ると変換します" {...(active ? { active } : {})} />
+          <DocBar {...(active ? { active } : {})} />
           {piece === "link" || piece === "link-error" ? <LinkPop bad={piece === "link-error"} /> : null}
           {piece === "color" ? (
             <ColorPop name="文字の色" swatches={TEXT_SWATCHES} current={TEXT_SWATCHES[2]!.value} />
@@ -135,6 +135,7 @@ export function EditorDemo({ piece }: { piece: EditorPiece }) {
             <Doc piece={piece} />
           </div>
         </div>
+        <p className="k-f4d-md-note">Markdown を貼ると変換します</p>
         {piece === "paste-fail" ? (
           <p role="status" className="k-f4d-editnote">
             貼る文が大きすぎるか入れ子が深すぎるため、貼れませんでした
