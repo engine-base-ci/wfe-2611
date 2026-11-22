@@ -397,9 +397,9 @@ export const breakWritable = async <T>(title: string, body: () => Promise<T>): P
 /** 試験の土台を立てる（各ファイルの頭で 1 回呼ぶ）。中身は分ける前の approve-complete.test.ts の beforeAll・afterAll のまま */
 export function setupApproveComplete(): void {
   beforeAll(async () => {
-    // pairMemberForTest が kaname_auth."user" を引く。表は migrateAuth が作る（呼ばないと組み分けで赤になる・K-644・K-433）
+    f = await makeFixture(); // 本体の migration を当てる
+    // pairMemberForTest が kaname_auth."user" を引く。表は migrateAuth が作る（本体の migration の後・呼ばないと組み分けで赤になる・K-644・K-433）
     await migrateAuth(process.env["DATABASE_URL"]!);
-    f = await makeFixture();
     // 偽の画面のログインに本人確認の時刻（:su=）を足す。PC の印は本物の解決
     const web = async (h: Headers) => {
       const m = /^Bearer fake:(member|ops|client):([0-9a-f-]{36}):([0-9a-f-]{36})(?::su=(\d+))?$/.exec(

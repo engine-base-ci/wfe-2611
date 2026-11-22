@@ -93,7 +93,7 @@ class MigrateAuthTest(unittest.TestCase):
 
     def test_K644_CI_002_detects_the_old_shape_and_ignores_comments(self):
         """K644-CI-002 失敗：偽の木で、(a) migrateAuth を呼ばずに kaname_auth へ入れる試験・(b) 呼ばない土台を読み込む試験は赤、
-        (c) 土台が呼ぶ・(d) 試験自身が呼ぶ・(e) コメントにだけ kaname_auth が出る試験は緑。検査が何も見ていない緑にしない"""
+        (c) 土台が呼ぶ・(d) 試験自身が呼ぶ・(e) コメントにだけ kaname_auth が出る試験は緑、(g) 字の中の // の後ろに本物の kaname_auth がある試験は赤。検査が何も見ていない緑にしない"""
         with tempfile.TemporaryDirectory() as d:
             r = pathlib.Path(d)
             ins = "await pool.query('insert into kaname_auth.\"user\" (id) values ($1)', [1]);\n"
@@ -105,7 +105,8 @@ class MigrateAuthTest(unittest.TestCase):
             (r / "d_self.test.ts").write_text('import { migrateAuth } from "@kaname/auth/migrate";\nawait migrateAuth("x");\n' + ins)
             (r / "e_comment.test.ts").write_text("// kaname_auth の表は別の試験が作る\n/* kaname_auth.user */\nconst a = 1;\n")
             (r / "f_url.test.ts").write_text('const u = "http://localhost/x"; // kaname_auth\n')
-            self.assertEqual(unmigrated(r), ["a_old.test.ts", "b_base_bad.test.ts"])
+            (r / "g_url_then_sql.test.ts").write_text('const u = "http://x"; pool.query("select 1 from kaname_auth.session");\n')
+            self.assertEqual(unmigrated(r), ["a_old.test.ts", "b_base_bad.test.ts", "g_url_then_sql.test.ts"])
 
 
 if __name__ == "__main__":

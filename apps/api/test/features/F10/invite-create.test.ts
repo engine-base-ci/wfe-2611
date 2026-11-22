@@ -115,9 +115,9 @@ async function failOn(table: string, cond: string, fn: () => Promise<void>): Pro
 }
 
 beforeAll(async () => {
-  // kaname_auth の表は migrateAuth が作る。呼ばないと、組み分けで先に流れる別の試験が作った後でしか緑にならない（K-644・K-433）
+  f = await makeFixture(); // 本体の migration を当てる
+  // kaname_auth の表は migrateAuth が作る（本体の migration の後）。呼ばないと、組み分けで先に流れる別の試験が作った後でしか緑にならない（K-644・K-433）
   await migrateAuth(process.env["DATABASE_URL"]!);
-  f = await makeFixture();
   const web = async (hd: Headers) => {
     const m = /^Bearer fake:(member):([0-9a-f-]{36}):([0-9a-f-]{36})(?::su=(\d+))?$/.exec(
       hd.get("authorization") ?? "",
