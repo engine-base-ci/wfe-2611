@@ -222,7 +222,7 @@ describe("K-437 本文 body.doc", () => {
     expect(await ticketsIn(T.tenantId)).toBe(before);
   });
 
-  it("K437-API-004 形の違う木（知らない節・見出しの level が 4・javascript: のリンク・入れ子が深すぎる・doc でない）は 422・欄 body。何も作られない・段落 6,000 個の正しい木は通る（節の数に上限は無い）", async () => {
+  it("K437-API-004 形の違う木（知らない節・見出しの level が 5・javascript: のリンク・入れ子が深すぎる・doc でない）は 422・欄 body。何も作られない・段落 6,000 個の正しい木は通る（節の数に上限は無い）", async () => {
     const before = await ticketsIn(T.tenantId);
     const para1 = (marks: unknown[]) => ({
       type: "doc",
@@ -232,7 +232,7 @@ describe("K-437 本文 body.doc", () => {
       n === 0 ? { type: "paragraph" } : { type: "bulletList", content: [{ type: "listItem", content: [deep(n - 1)] }] };
     const bad: unknown[] = [
       { type: "doc", content: [{ type: "scriptBlock" }] },
-      { type: "doc", content: [{ type: "heading", attrs: { level: 4 }, content: [{ type: "text", text: "x" }] }] },
+      { type: "doc", content: [{ type: "heading", attrs: { level: 5 }, content: [{ type: "text", text: "x" }] }] },
       para1([{ type: "link", attrs: { href: "javascript:alert(1)" } }]),
       { type: "doc", content: [deep(8)] },
       { type: "paragraph" },

@@ -118,5 +118,60 @@ test("K577-UI-006 幅 375・768・1440：読む形は広い表と長い字を含
     await page.getByRole("button", { name: "広い表と長い字の文書にする", exact: true }).click();
     await expect(page.getByTestId("doc-read").getByRole("table")).toBeVisible();
     expect(await overflowX(page), `幅 ${w}・広い表`).toBe(0);
+    await open(page, "rich", w, "read");
+    await expect(page.getByTestId("doc-read").getByRole("table")).toBeVisible();
+    expect(await overflowX(page), `幅 ${w}・結合したセルの表`).toBe(0);
   }
+});
+
+test("K577-UI-007 足した節の描き：見出し 4 は h4 で中央寄せ・番号つきは ol（start 3 と start なし）・区切りの線は hr・段落の寄せは計算された text-align・結合した表は th／td の colspan・rowspan・列頭の th・薄い字は薄い見た目", async ({
+  page,
+}) => {
+  await open(page, "rich", 1440, "read");
+  const view = page.getByTestId("doc-read");
+  const h4 = view.getByRole("heading", { level: 4, name: "小さい見出し", exact: true });
+  await expect(h4).toBeVisible();
+  await expect(h4).toHaveCSS("text-align", "center");
+  const ols = view.locator("ol");
+  await expect(ols).toHaveCount(2);
+  await expect(ols.nth(0)).toHaveAttribute("start", "3");
+  await expect(ols.nth(0).locator("li")).toHaveText(["三つ目", "四つ目"]);
+  expect(await ols.nth(1).getAttribute("start")).toBeNull();
+  await expect(view.locator("hr")).toHaveCount(1);
+  await expect(view.getByText("右寄せの段落", { exact: true })).toHaveCSS("text-align", "right");
+  await expect(view.getByText("両端そろえの段落", { exact: true })).toHaveCSS("text-align", "justify");
+  await expect(view.locator("th[colspan='2']")).toHaveText("項目");
+  await expect(view.locator("td[rowspan='2']")).toHaveText("保守");
+  await expect(view.locator("tbody th, tr > th:first-child").filter({ hasText: "運用" })).toHaveCount(1);
+  await expect(view.locator(".k-f4d-ghost, .k-f4d-ghost-h")).not.toHaveCount(0);
+});
+
+test("K577-UI-008 足した印の描き：下線 u・取り消し線 s・行の中のコード code・上付き sup・下付き sub・前の 3 色の名前は data-c・#dc2626 の文字の色と #fde68a の背景は計算された色・属性の無い背景は mark", async ({
+  page,
+}) => {
+  await open(page, "rich", 1440, "read");
+  const view = page.getByTestId("doc-read");
+  await expect(view.locator("u")).toContainText("下線");
+  await expect(view.locator("s")).toContainText("取り消し");
+  await expect(view.locator("code").filter({ hasText: "x = 1" })).toHaveCount(1);
+  await expect(view.locator("sup")).toHaveText("2");
+  await expect(view.locator("sub")).toHaveText("i");
+  await expect(view.locator('[data-c="teal"]')).toContainText("青緑");
+  await expect(view.getByText("赤い字", { exact: true })).toHaveCSS("color", "rgb(220, 38, 38)");
+  await expect(view.getByText("黄の背景", { exact: true })).toHaveCSS("background-color", "rgb(253, 230, 138)");
+  await expect(view.locator("mark").filter({ hasText: "前の黄" })).toHaveCount(1);
+});
+
+test("K577-UI-009 色の値の守り：形に合わない色の値（rgb()・大文字・3 桁・名前・url()）を持つ文書でも字は出て、style も data-c も付かず、javascript・url( を含む style が頁に 1 つも無い", async ({
+  page,
+}) => {
+  await open(page, "badcolor", 1440, "read");
+  const view = page.getByTestId("doc-read");
+  for (const word of ["rgb の色", "大文字の色", "三桁の色", "名前の色", "url の背景"]) {
+    const el = view.getByText(word, { exact: true });
+    await expect(el, word).toBeVisible();
+    expect(await el.evaluate((e) => e.getAttribute("style") ?? ""), word).toBe("");
+    expect(await el.evaluate((e) => e.getAttribute("data-c")), word).toBeNull();
+  }
+  expect(await page.locator('[style*="javascript" i], [style*="url(" i]').count()).toBe(0);
 });

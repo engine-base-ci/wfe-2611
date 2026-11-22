@@ -220,13 +220,13 @@ describe("K-432 本文を書き終える（updateTicketBody）", () => {
     await untouched(id);
   });
 
-  it("K432-API-012 doc の中身の誤り（K-561 の決め）：知らない節・見出しの level 4・javascript: のリンク・知らない印は 422・欄 doc（details に理由の言葉）・何も書かない", async () => {
+  it("K432-API-012 doc の中身の誤り（K-561 の決め・K-584 が足した節と印は通る）：知らない節・見出しの level 5・javascript: のリンク・知らない印は 422・欄 doc（details に理由の言葉）・何も書かない", async () => {
     const id = await withBody();
     const bad: Record<string, Doc> = {
       知らない節: { type: "doc", content: [{ type: "script", content: [] }] },
       見出し: {
         type: "doc",
-        content: [{ type: "heading", attrs: { level: 4 }, content: [{ type: "text", text: "見出し" }] }],
+        content: [{ type: "heading", attrs: { level: 5 }, content: [{ type: "text", text: "見出し" }] }],
       },
       リンク: {
         type: "doc",
@@ -381,6 +381,83 @@ describe("K-432 本文を書き終える（updateTicketBody）", () => {
     await expect(
       h.f.pool.query("update ticket_section_versions set body = '{}'::jsonb where ticket_id = $1", [id]),
     ).rejects.toThrow(/permission denied/);
+  });
+
+  it("K432-API-022 K-584 が足した節と印を含む本文を書き終えられ、読み直しても同じ：番号つき・区切りの線・見出し 4・寄せ・結合セル・下線・取り消し線・コード・上付き・下付き・#rrggbb の色と背景。契約が先に断る形（#FF0000・rgb()・start 0・colspan 51・知らない寄せ）は 422・欄 doc", async () => {
+    const id = await withBody();
+    const t = (text: string, marks?: unknown[]) => ({ type: "text", text, ...(marks ? { marks } : {}) });
+    const p = (...c: unknown[]) => ({ type: "paragraph", content: c });
+    const rich = {
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 4, textAlign: "center" }, content: [t("小さな見出し")] },
+        { type: "orderedList", attrs: { start: 3 }, content: [{ type: "listItem", content: [p(t("三つ目"))] }] },
+        { type: "horizontalRule" },
+        {
+          type: "paragraph",
+          attrs: { textAlign: "justify" },
+          content: [
+            t("下線", [{ type: "underline" }]),
+            t("消す", [{ type: "strike" }]),
+            t("x = 1", [{ type: "code" }]),
+            t("2", [{ type: "superscript" }]),
+            t("i", [{ type: "subscript" }]),
+            t("赤", [{ type: "color", attrs: { color: "#e11d48" } }]),
+            t("黄", [{ type: "highlight", attrs: { color: "#fde68a" } }]),
+          ],
+        },
+        {
+          type: "table",
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                { type: "tableHeader", attrs: { colspan: 2, colwidth: [120, 80] }, content: [p(t("項目"))] },
+                { type: "tableHeader", content: [p(t("金額"))] },
+              ],
+            },
+            {
+              type: "tableRow",
+              content: [
+                { type: "tableHeader", content: [p(t("保守"))] },
+                { type: "tableCell", attrs: { rowspan: 2 }, content: [p(t("月額"))] },
+                { type: "tableCell", content: [p(t("10,000"))] },
+              ],
+            },
+          ],
+        },
+      ],
+    } as unknown as Doc;
+    const r = await put(w.writer, id, { version: 1, doc: rich });
+    expect(r.status, await r.clone().text()).toBe(200);
+    const row = (await h.bodyRow(id))!;
+    expect(row.version).toBe(2);
+    expect(row.body.doc).toEqual(rich);
+    expect(row.body.text).toBe(docToText(rich));
+    expect(row.body.text).toContain("- 三つ目");
+    expect(row.body.text).not.toContain("3.");
+    const mk = (node: unknown) => ({ type: "doc", content: [node] });
+    const bad: Record<string, unknown> = {
+      大文字の色: mk(p(t("x", [{ type: "color", attrs: { color: "#FF0000" } }]))),
+      "rgb() の背景": mk(p(t("x", [{ type: "highlight", attrs: { color: "rgb(255,0,0)" } }]))),
+      "start 0": mk({
+        type: "orderedList",
+        attrs: { start: 0 },
+        content: [{ type: "listItem", content: [p(t("x"))] }],
+      }),
+      "colspan 51": mk({
+        type: "table",
+        content: [{ type: "tableRow", content: [{ type: "tableCell", attrs: { colspan: 51 }, content: [p(t("x"))] }] }],
+      }),
+      知らない寄せ: mk({ type: "paragraph", attrs: { textAlign: "start" }, content: [t("x")] }),
+    };
+    for (const [why, doc] of Object.entries(bad)) {
+      const rr = await put(w.writer, id, { version: 2, doc });
+      expect(rr.status, why).toBe(422);
+      expect(fieldsOf(await h.json(rr)), why).toEqual(["doc"]);
+    }
+    expect((await h.bodyRow(id))!.version).toBe(2);
+    expect(await h.versionRows(id)).toHaveLength(2);
   });
 });
 
