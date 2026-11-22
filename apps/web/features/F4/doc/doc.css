@@ -85,14 +85,31 @@
 }
 .k-f4d-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--k-s-xs);
   padding: var(--k-s-xs) var(--k-s-sm);
   background: var(--k-table-head);
   border-bottom: 1px solid var(--k-line);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.k-f4d-bar-group {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--k-s-xs);
+}
+.k-f4d-bar-group + .k-f4d-bar-group {
+  padding-left: var(--k-s-xs);
+  border-left: 1px solid var(--k-line);
 }
 .k-f4d-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  white-space: nowrap;
   min-width: var(--k-c-dialog-button-height);
   height: var(--k-c-dialog-button-height);
   padding: 0 var(--k-s-sm);
@@ -126,14 +143,27 @@
   background: var(--k-st-danger);
   border-radius: var(--k-r-sm);
 }
-.k-f4d-bar-sep {
-  width: 1px;
-  align-self: stretch;
-  margin: var(--k-s-xs) 2px;
-  background: var(--k-line);
+.k-f4d-bar .k-f4d-chev {
+  flex: none;
+  width: var(--k-s-sm);
+  height: var(--k-s-sm);
+  margin-left: var(--k-s-xs);
+}
+.k-f4d-bar .k-f4d-chev path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.k-f4d-bgmark {
+  background: var(--k-st-warning-container);
+  border-radius: var(--k-r-sm);
+  padding: 0 var(--k-s-xs);
 }
 .k-f4d-bar-note {
+  flex: none;
   margin-left: auto;
+  padding-left: var(--k-s-sm);
+  white-space: nowrap;
   font-size: var(--k-text-body-sm);
   color: var(--k-on-surface-variant);
 }

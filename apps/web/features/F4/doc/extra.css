@@ -79,6 +79,15 @@
   text-align: left;
   cursor: pointer;
 }
+.k-f4d-menu-group + .k-f4d-menu-group {
+  margin-top: var(--k-s-xs);
+  padding-top: var(--k-s-xs);
+  border-top: 1px solid var(--k-line);
+}
+.k-f4d-menu button[aria-disabled="true"] {
+  opacity: var(--k-c-button-disabled-opacity);
+  cursor: not-allowed;
+}
 .k-f4d-menu button[data-active="true"] {
   background: var(--k-select);
 }
@@ -86,33 +95,40 @@
   outline: 2px solid var(--k-primary);
   outline-offset: -2px;
 }
-.k-f4d-dot {
+.k-f4d-colors {
+  width: calc(var(--k-c-create-aside-width) * 0.9);
+}
+.k-f4d-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs);
+}
+.k-f4d-swatchbtn {
   flex: none;
-  width: var(--k-s-md);
-  height: var(--k-s-md);
-  border-radius: var(--k-r-full);
+  width: var(--k-c-dialog-button-height);
+  height: var(--k-c-dialog-button-height);
+  padding: 0;
   border: 1px solid var(--k-line-strong);
+  border-radius: var(--k-r-sm);
+  cursor: pointer;
 }
-.k-f4d-dot[data-c="red"] {
-  background: var(--k-st-danger);
+.k-f4d-swatchbtn[aria-pressed="true"] {
+  outline: 2px solid var(--k-primary);
+  outline-offset: 1px;
 }
-.k-f4d-dot[data-c="teal"] {
-  background: var(--k-secondary);
+.k-f4d-swatchbtn:focus-visible {
+  outline: 2px solid var(--k-primary);
+  outline-offset: 1px;
 }
-.k-f4d-dot[data-c="amber"] {
-  background: var(--k-st-warning);
+.k-f4d-othercolor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-s-sm);
+  font-size: var(--k-text-body-sm);
 }
 .k-f4d-sel {
   background: var(--k-select);
-}
-.k-f4d-tbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-s-xs);
-  padding: var(--k-s-xs) var(--k-s-sm);
-  border-bottom: 1px solid var(--k-line);
-  background: var(--k-card);
 }
 .k-f4d-doc th[data-caret="true"] {
   outline: 2px solid var(--k-primary);
@@ -290,12 +306,6 @@
   border-radius: var(--k-r-md);
   font-size: var(--k-text-body);
   overflow-wrap: anywhere;
-}
-.k-f4d-menu[data-at="start"] {
-  left: calc(var(--k-s-sm) + var(--k-c-dialog-button-height) * 2);
-}
-.k-f4d-dot[data-c="none"] {
-  background: transparent;
 }
 .k-f4d-editcell .k-field > .k-label,
 .k-f4d-editcell .k-field > .k-label-row,

@@ -96,7 +96,7 @@ export function ItemsPanel({
           <section aria-label="確認項目" className="k-detail-panel-sec">
             <h2>確認項目</h2>
             {specsOpen ? (
-              specsSlot ?? <SpecsItem lines={specs} compact />
+              (specsSlot ?? <SpecsItem lines={specs} compact />)
             ) : (
               <p className="k-f4d-hint">
                 {`${specs.length} 件 ・ `}
@@ -236,10 +236,7 @@ const DIFFS: Record<string, readonly DiffLine[]> = {
   ],
 };
 
-const VERS_RESTORED = [
-  { n: 4, by: "高本", at: "11/21 11:20", s: "項目の変更を版 2 の形に戻した" },
-  ...VERS,
-];
+const VERS_RESTORED = [{ n: 4, by: "高本", at: "11/21 11:20", s: "項目の変更を版 2 の形に戻した" }, ...VERS];
 const DIFF_RESTORED: readonly DiffLine[] = [
   { kind: "del", text: "期限：12/01（火）" },
   { kind: "add", text: "期限：11/27（金）" },
@@ -312,7 +309,9 @@ export function VersionsView({ field, restored = false }: { field: "本文" | "�
             label="比べる先"
             name="to"
             value={String(top)}
-            options={[{ value: String(top), label: `版 ${top}（いま）・ 高本 ${restored ? "11/21 11:20" : "11/21 10:42"}` }]}
+            options={[
+              { value: String(top), label: `版 ${top}（いま）・ 高本 ${restored ? "11/21 11:20" : "11/21 10:42"}` },
+            ]}
           />
         </div>
         <p className="k-f4d-sub">{`${field}：版 ${from} → 版 ${top}`}</p>
@@ -357,7 +356,15 @@ export function NoSpecsDialog() {
       <Callout tone="danger" title="確認項目がありません">
         足すか、使わない理由を書いてください。確認項目が無いと、終わったときに機械と人が確かめられません。
       </Callout>
-      <TextArea label="確認項目を使わない理由" name="no_spec_reason" rows={3} required value="" readOnly placeholder="例：定型の作業で、送ったメールを見れば確かめられる" />
+      <TextArea
+        label="確認項目を使わない理由"
+        name="no_spec_reason"
+        rows={3}
+        required
+        value=""
+        readOnly
+        placeholder="例：定型の作業で、送ったメールを見れば確かめられる"
+      />
     </Dialog>
   );
 }

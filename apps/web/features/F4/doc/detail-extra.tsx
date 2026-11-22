@@ -38,7 +38,13 @@ export function SpecsItemV3({
                 className="k-f4d-spec-box"
                 defaultChecked={done}
                 aria-label={l.text}
-                {...(create ? { "aria-disabled": true, title: AFTER, onClick: (e: { preventDefault: () => void }) => e.preventDefault() } : {})}
+                {...(create
+                  ? {
+                      "aria-disabled": true,
+                      title: AFTER,
+                      onClick: (e: { preventDefault: () => void }) => e.preventDefault(),
+                    }
+                  : {})}
               />
               {editing === l.text ? (
                 <div className="k-f4d-spec-edit">
@@ -90,7 +96,15 @@ export function SpecAddErrorDialog() {
         </>
       }
     >
-      <TextArea label="確かめること" name="spec_text" required rows={2} value="" readOnly error="確かめることを書いてください" />
+      <TextArea
+        label="確かめること"
+        name="spec_text"
+        required
+        rows={2}
+        value=""
+        readOnly
+        error="確かめることを書いてください"
+      />
     </Dialog>
   );
 }
@@ -128,7 +142,15 @@ export function itemOverrides(kind: "edit" | "error"): Readonly<Record<string, R
     ...BASE_VALUES,
     支払期日: (
       <div className="k-f4d-editcell">
-        <TextField label="支払期日" name="c_due" type="date" required value="" readOnly error="支払期日を選んでください" />
+        <TextField
+          label="支払期日"
+          name="c_due"
+          type="date"
+          required
+          value=""
+          readOnly
+          error="支払期日を選んでください"
+        />
       </div>
     ),
     PJコード: (
@@ -164,7 +186,9 @@ export function EditBandMark({ failed = false }: { failed?: boolean }) {
         className={failed ? "k-f4d-savefail" : undefined}
         title="この PC のブラウザの中に残しています。ほかの端末では続きを書けません"
       >
-        {failed ? "自動で保存できませんでした。書き終えるまで、この画面を閉じないでください" : "自動で保存しました（10:42）"}
+        {failed
+          ? "自動で保存できませんでした。書き終えるまで、この画面を閉じないでください"
+          : "自動で保存しました（10:42）"}
       </span>
       <span className="k-f4d-editband-acts">
         <Button variant="outlined" size="sm">

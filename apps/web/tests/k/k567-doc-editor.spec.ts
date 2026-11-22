@@ -3,6 +3,7 @@
 //     ?doc=empty|plain|full|ghost（最初の文書）。頁は部品の出す文書の木を data-testid="doc-json"・
 //     素の文字を "doc-text"・validateDoc の結果を "doc-verdict"（ok か ng:理由）に出す。
 //     読む形の描き（DocView）と、編集の部品の遅い読み込みの確かめは K-577（k577-doc-view.spec.ts）が持つ。
+//   この葉が動かす帯の道具：戻す・やり直す・太字・斜体・下線・取り消し線・行の中のコード・リンク（見出し・並び・引用・コードの囲み・寄せ・上付き下付き・区切りの線・画像は K-587、色と表は K-568）。
 //   見ること：帯の道具が効く（押す・キーボード）・押した結果が部品の出す文書の木に出る・危ない貼り付けが落ちる・日本語の変換中に崩れない・
 //     読み上げの名前・幅 375／768／1440 のはみ出し 0。
 //   画面に出す字と並びは下絵（features/F4/doc の DocBar・FreeDoc）が正。下絵に無い小さな入力（リンク）の字は K-567 の「画面の文」の勧めのとおり。
@@ -11,11 +12,42 @@ import { expect, test, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { matchMock } from "./stage2-match";
 
-type Node = { type: string; attrs?: Record<string, unknown>; content?: Node[]; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[] };
+type Node = {
+  type: string;
+  attrs?: Record<string, unknown>;
+  content?: Node[];
+  text?: string;
+  marks?: { type: string; attrs?: Record<string, unknown> }[];
+};
 const BASE = "/dev/mock/f4v2-editor/f4v2-editor-tools";
 const WIDTHS = [375, 768, 1440] as const;
-const TOOL_NAMES = ["太字", "斜体", "文字の色", "見出し", "箇条書き", "チェック", "表", "画像", "引用", "コード", "リンク"] as const;
-
+/** 帯の道具の名前と並び（下絵の DocBar と同じ・23 個）。出来合いの編集の部品の UI を土台にした並び（D-150.61） */
+const TOOL_NAMES = [
+  "戻す",
+  "やり直す",
+  "見出し",
+  "並び",
+  "引用",
+  "コードの囲み",
+  "太字",
+  "斜体",
+  "下線",
+  "取り消し線",
+  "行の中のコード",
+  "文字の色",
+  "背景の色",
+  "リンク",
+  "上付き",
+  "下付き",
+  "左寄せ",
+  "中央",
+  "右寄せ",
+  "両端",
+  "表",
+  "区切りの線",
+  "画像",
+] as const;
+type ToolName = (typeof TOOL_NAMES)[number];
 async function guard(page: Page) {
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await page.route(/\/api\//, (route) => route.fulfill({ status: 599, body: "部品は口を呼ばない" }));
@@ -31,7 +63,10 @@ async function open(page: Page, doc: string, width = 1440) {
 }
 
 const body = (page: Page) => page.getByRole("textbox", { name: "本文", exact: true });
-const tool = (page: Page, name: (typeof TOOL_NAMES)[number]) => page.getByRole("button", { name, exact: true });
+const tool = (page: Page, name: ToolName) =>
+  page.getByRole("toolbar", { name: "本文の道具", exact: true }).getByRole("button", { name, exact: true });
+const isOff = async (l: ReturnType<typeof tool>) =>
+  (await l.isDisabled()) || (await l.getAttribute("aria-disabled")) === "true";
 const outDoc = async (page: Page): Promise<Node> => JSON.parse(await page.getByTestId("doc-json").innerText()) as Node;
 const outText = (page: Page) => page.getByTestId("doc-text").innerText();
 
@@ -44,7 +79,11 @@ const find = (n: Node, pred: (n: Node) => boolean): Node[] => {
   walk(n, (x) => pred(x) && r.push(x));
   return r;
 };
-const hasMark = (n: Node, mark: string, text?: string) => find(n, (x) => x.type === "text" && (text === undefined || x.text === text) && !!x.marks?.some((m) => m.type === mark)).length > 0;
+const hasMark = (n: Node, mark: string, text?: string) =>
+  find(
+    n,
+    (x) => x.type === "text" && (text === undefined || x.text === text) && !!x.marks?.some((m) => m.type === mark),
+  ).length > 0;
 
 /** 本文に打つ。全部の字を選んで置き換える（まず空にする） */
 async function typeFresh(page: Page, text: string) {
@@ -68,29 +107,50 @@ async function paste(page: Page, data: Record<string, string>) {
   }, data);
 }
 
-const overflowX = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const overflowX = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("K567-UI-001 帯：道具の名前が下絵の並び（太字・斜体・文字の色・見出し・箇条書き・チェック・表・画像・引用・コード・リンク）で 11 個あり、本文の入力欄は『本文』の名前を持つ", async ({ page }) => {
+test("K567-UI-001 帯：道具の名前が決めた並び（戻す・やり直す｜見出し・並び・引用・コードの囲み｜太字・斜体・下線・取り消し線・行の中のコード｜文字の色・背景の色・リンク｜上付き・下付き｜左寄せ・中央・右寄せ・両端｜表・区切りの線・画像）で 23 個あり、この葉が動かす 6 つ（太字・斜体・下線・取り消し線・行の中のコード・リンク）は押せる形。本文の入力欄は『本文』の名前を持つ", async ({
+  page,
+}) => {
   await open(page, "empty");
   await expect(page.getByRole("toolbar", { name: "本文の道具", exact: true })).toBeVisible();
-  const names = await page.getByRole("toolbar", { name: "本文の道具", exact: true }).getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  const names = await page
+    .getByRole("toolbar", { name: "本文の道具", exact: true })
+    .getByRole("button")
+    .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   expect(names).toEqual([...TOOL_NAMES]);
+  for (const n of ["太字", "斜体", "下線", "取り消し線", "行の中のコード", "リンク"] as const)
+    expect(await isOff(tool(page, n)), n).toBe(false);
   await expect(body(page)).toBeVisible();
   await expect(body(page)).toHaveAttribute("contenteditable", "true");
 });
 
-test("K567-UI-002 太字：字を選んで帯の『太字』を押すと、その字だけに bold が付いて部品の出す文書の木に出る。もう一度押すと外れる", async ({ page }) => {
+test("K567-UI-002 字の印：字を選んで『太字』『斜体』『下線』『取り消し線』『行の中のコード』を押すと、その字だけに bold・italic・underline・strike・code が付いて部品の出す文書の木に出る。もう一度押すと外れる。素の文字は変わらない", async ({
+  page,
+}) => {
   await open(page, "empty");
   await typeFresh(page, "支払期日");
-  await selectAll(page);
-  await tool(page, "太字").click();
-  await expect.poll(async () => hasMark(await outDoc(page), "bold", "支払期日")).toBe(true);
-  await tool(page, "太字").click();
-  await expect.poll(async () => hasMark(await outDoc(page), "bold")).toBe(false);
+  for (const [name, mark] of [
+    ["太字", "bold"],
+    ["斜体", "italic"],
+    ["下線", "underline"],
+    ["取り消し線", "strike"],
+    ["行の中のコード", "code"],
+  ] as const) {
+    await selectAll(page);
+    await tool(page, name).click();
+    await expect.poll(async () => hasMark(await outDoc(page), mark, "支払期日"), name).toBe(true);
+    await tool(page, name).click();
+    await expect.poll(async () => hasMark(await outDoc(page), mark), name).toBe(false);
+  }
   expect(await outText(page)).toBe("支払期日");
+  await expect(page.getByTestId("doc-verdict")).toHaveText("ok");
 });
 
-test("K567-UI-003 キーボード：Ctrl／⌘+B で太字・+I で斜体・+Z で戻す・+Shift+Z でやり直す", async ({ page }) => {
+test("K567-UI-003 キーボード：Ctrl／⌘+B で太字・+I で斜体・+U で下線・+Z で戻す・+Shift+Z でやり直す", async ({
+  page,
+}) => {
   await open(page, "empty");
   await typeFresh(page, "確認");
   await selectAll(page);
@@ -98,6 +158,10 @@ test("K567-UI-003 キーボード：Ctrl／⌘+B で太字・+I で斜体・+Z �
   await expect.poll(async () => hasMark(await outDoc(page), "bold", "確認")).toBe(true);
   await page.keyboard.press("ControlOrMeta+i");
   await expect.poll(async () => hasMark(await outDoc(page), "italic", "確認")).toBe(true);
+  await page.keyboard.press("ControlOrMeta+u");
+  await expect.poll(async () => hasMark(await outDoc(page), "underline", "確認")).toBe(true);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(async () => hasMark(await outDoc(page), "underline", "確認")).toBe(false);
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(async () => hasMark(await outDoc(page), "italic", "確認")).toBe(false);
   await expect.poll(async () => hasMark(await outDoc(page), "bold", "確認")).toBe(true);
@@ -105,60 +169,29 @@ test("K567-UI-003 キーボード：Ctrl／⌘+B で太字・+I で斜体・+Z �
   await expect.poll(async () => hasMark(await outDoc(page), "italic", "確認")).toBe(true);
 });
 
-test("K567-UI-004 見出し：段落で『見出し』を押すと見出し（level 2）になり、もう一度押すと段落に戻る。文は消えない", async ({ page }) => {
+test("K567-UI-004 戻す・やり直す：打つ前は『戻す』『やり直す』とも押せない。太字を付けて『戻す』を押すと付ける前に戻り、『やり直す』で付いた形に戻る。付いた形に戻ったあとは『やり直す』が押せない", async ({
+  page,
+}) => {
   await open(page, "empty");
-  await typeFresh(page, "目的");
-  await tool(page, "見出し").click();
-  await expect.poll(async () => find(await outDoc(page), (n) => n.type === "heading" && n.attrs?.["level"] === 2).length).toBe(1);
-  await tool(page, "見出し").click();
-  await expect.poll(async () => find(await outDoc(page), (n) => n.type === "heading").length).toBe(0);
-  expect(await outText(page)).toBe("目的");
+  expect(await isOff(tool(page, "戻す"))).toBe(true);
+  expect(await isOff(tool(page, "やり直す"))).toBe(true);
+  await typeFresh(page, "確認");
+  await selectAll(page);
+  await tool(page, "太字").click();
+  await expect.poll(async () => hasMark(await outDoc(page), "bold", "確認")).toBe(true);
+  expect(await isOff(tool(page, "戻す"))).toBe(false);
+  await tool(page, "戻す").click();
+  await expect.poll(async () => hasMark(await outDoc(page), "bold")).toBe(false);
+  expect(await isOff(tool(page, "やり直す"))).toBe(false);
+  await tool(page, "やり直す").click();
+  await expect.poll(async () => hasMark(await outDoc(page), "bold", "確認")).toBe(true);
+  expect(await isOff(tool(page, "やり直す"))).toBe(true);
+  expect(await outText(page)).toBe("確認");
 });
 
-test("K567-UI-005 箇条書き：押すと箇条書きになり、Enter で次の項目・空の項目で Enter を押すと箇条書きを抜ける。素の文字は「- 」の行", async ({ page }) => {
-  await open(page, "empty");
-  await tool(page, "箇条書き").click();
-  await page.keyboard.type("明細を集める");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("請求書を作る");
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("終わり");
-  await expect.poll(async () => find(await outDoc(page), (n) => n.type === "listItem").length).toBe(2);
-  expect(await outText(page)).toBe("- 明細を集める\n- 請求書を作る\n終わり");
-});
-
-test("K567-UI-006 チェック：押すとチェックの箱になり、箱を実際に押すと checked が true・もう一度押すと false で、素の文字は「[x] 」「[ ] 」", async ({ page }) => {
-  await open(page, "empty");
-  await tool(page, "チェック").click();
-  await page.keyboard.type("送ったあとに控える");
-  await expect.poll(async () => find(await outDoc(page), (n) => n.type === "taskItem" && n.attrs?.["checked"] === false).length).toBe(1);
-  expect(await outText(page)).toBe("[ ] 送ったあとに控える");
-  const box = body(page).getByRole("checkbox");
-  await box.click();
-  await expect.poll(async () => find(await outDoc(page), (n) => n.type === "taskItem" && n.attrs?.["checked"] === true).length).toBe(1);
-  expect(await outText(page)).toBe("[x] 送ったあとに控える");
-  await box.click();
-  await expect.poll(async () => find(await outDoc(page), (n) => n.type === "taskItem" && n.attrs?.["checked"] === true).length).toBe(0);
-});
-
-test("K567-UI-007 引用とコード：『引用』で引用（素の文字は「> 」）・『コード』でコードの段（中は印の無い字だけ・改行を持てる）", async ({ page }) => {
-  await open(page, "empty");
-  await tool(page, "引用").click();
-  await page.keyboard.type("先月と同じ書式で");
-  await expect.poll(async () => find(await outDoc(page), (n) => n.type === "blockquote").length).toBe(1);
-  expect(await outText(page)).toBe("> 先月と同じ書式で");
-  await typeFresh(page, "a = 1");
-  await tool(page, "コード").click();
-  await page.keyboard.press("End");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("b = 2");
-  await expect.poll(async () => find(await outDoc(page), (n) => n.type === "codeBlock").length).toBe(1);
-  expect(await outText(page)).toBe("a = 1\nb = 2");
-  await expect(page.getByTestId("doc-verdict")).toHaveText("ok");
-});
-
-test("K567-UI-008 リンク：字を選んで『リンク』→ 小さな入力『リンク先』に https のリンクを入れて『付ける』と href の印が付く。『リンクを外す』で外れる", async ({ page }) => {
+test("K567-UI-005 リンク：字を選んで『リンク』→ 小さな入力『リンク先』に https のリンクを入れて『付ける』と href の印が付く。『リンクを外す』で外れる", async ({
+  page,
+}) => {
   await open(page, "empty");
   await typeFresh(page, "資料");
   await selectAll(page);
@@ -166,16 +199,29 @@ test("K567-UI-008 リンク：字を選んで『リンク』→ 小さな入力�
   const dlg = page.getByRole("dialog", { name: "リンク", exact: true });
   await dlg.getByRole("textbox", { name: "リンク先", exact: true }).fill("https://example.com/a");
   await dlg.getByRole("button", { name: "付ける", exact: true }).click();
-  await expect.poll(async () => find(await outDoc(page), (n) => !!n.marks?.some((m) => m.type === "link" && m.attrs?.["href"] === "https://example.com/a")).length).toBe(1);
+  await expect
+    .poll(
+      async () =>
+        find(
+          await outDoc(page),
+          (n) => !!n.marks?.some((m) => m.type === "link" && m.attrs?.["href"] === "https://example.com/a"),
+        ).length,
+    )
+    .toBe(1);
   expect(JSON.stringify(await outDoc(page))).not.toMatch(/target|"rel"|class/);
   await selectAll(page);
   await tool(page, "リンク").click();
-  await page.getByRole("dialog", { name: "リンク", exact: true }).getByRole("button", { name: "リンクを外す", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "リンク", exact: true })
+    .getByRole("button", { name: "リンクを外す", exact: true })
+    .click();
   await expect.poll(async () => hasMark(await outDoc(page), "link")).toBe(false);
   expect(await outText(page)).toBe("資料");
 });
 
-test("K567-UI-009 リンクの守り：javascript:・data:・http でも mailto でもない文字を入れても『付ける』は効かず、『http・https・mailto のリンクだけ使えます』と出て、文書にリンクは入らない。mailto: は付く", async ({ page }) => {
+test("K567-UI-006 リンクの守り：javascript:・data:・http でも mailto でもない文字を入れても『付ける』は効かず、『http・https・mailto のリンクだけ使えます』と出て、文書にリンクは入らない。mailto: は付く", async ({
+  page,
+}) => {
   await open(page, "empty");
   await typeFresh(page, "危ない");
   await selectAll(page);
@@ -193,7 +239,9 @@ test("K567-UI-009 リンクの守り：javascript:・data:・http でも mailto 
   await expect.poll(async () => hasMark(await outDoc(page), "link", "危ない")).toBe(true);
 });
 
-test("K567-UI-010 貼り付け HTML の守り：script・onerror の画像・javascript: のリンク・iframe を含む HTML を貼っても、実行されず、文書にも入らない（字は残る）", async ({ page }) => {
+test("K567-UI-007 貼り付け HTML の守り：script・onerror の画像・javascript: のリンク・iframe を含む HTML を貼っても、実行されず、文書にも入らない（字は残る）", async ({
+  page,
+}) => {
   await open(page, "empty");
   await body(page).click();
   await paste(page, {
@@ -210,21 +258,31 @@ test("K567-UI-010 貼り付け HTML の守り：script・onerror の画像・jav
   await expect(page.getByTestId("doc-verdict")).toHaveText("ok");
 });
 
-test("K567-UI-011 貼り付け HTML で、見出し・箇条書き・太字・表は文書の木の形（heading・bulletList・bold・table）に変わって残る", async ({ page }) => {
+test("K567-UI-008 貼り付け HTML で、見出し・箇条書き・番号つき・区切りの線・太字・取り消し線・表は文書の木の形（heading・bulletList・orderedList・horizontalRule・bold・strike・table）に変わって残り、見出し 1 は level 2・見出し 5 は level 4 になる。style の色は入らない", async ({
+  page,
+}) => {
   await open(page, "empty");
   await body(page).click();
   await paste(page, {
-    "text/html": "<h2>目的</h2><ul><li>明細を集める</li></ul><p><strong>期日</strong>は 12/15</p><table><tr><th>項目</th></tr><tr><td>保守</td></tr></table>",
+    "text/html":
+      '<h1>一</h1><h5>五</h5><ul><li>明細を集める</li></ul><ol start="3"><li>三つ目</li></ol><hr><p><strong>期日</strong>は <s>12/14</s> 12/15 <span style="color:#ff0000">赤</span></p>' +
+      "<table><tr><th>項目</th></tr><tr><td>保守</td></tr></table>",
   });
   await expect.poll(async () => find(await outDoc(page), (n) => n.type === "table").length).toBe(1);
   const d = await outDoc(page);
-  expect(find(d, (n) => n.type === "heading" && n.attrs?.["level"] === 2).length).toBe(1);
+  expect(find(d, (n) => n.type === "heading").map((n) => n.attrs?.["level"])).toEqual([2, 4]);
   expect(find(d, (n) => n.type === "bulletList").length).toBe(1);
+  expect(find(d, (n) => n.type === "orderedList" && n.attrs?.["start"] === 3).length).toBe(1);
+  expect(find(d, (n) => n.type === "horizontalRule").length).toBe(1);
   expect(hasMark(d, "bold", "期日")).toBe(true);
+  expect(hasMark(d, "strike", "12/14")).toBe(true);
+  expect(hasMark(d, "color")).toBe(false);
   await expect(page.getByTestId("doc-verdict")).toHaveText("ok");
 });
 
-test("K567-UI-012 日本語の変換中：変換の途中の字は文書に二重に入らず、確定すると確定した字だけが入る。変換の途中でも画面が崩れない", async ({ page }) => {
+test("K567-UI-009 日本語の変換中：変換の途中の字は文書に二重に入らず、確定すると確定した字だけが入る。変換の途中でも画面が崩れない", async ({
+  page,
+}) => {
   await open(page, "empty");
   await body(page).click();
   const cdp = await page.context().newCDPSession(page);
@@ -238,7 +296,9 @@ test("K567-UI-012 日本語の変換中：変換の途中の字は文書に二�
   await expect.poll(() => outText(page)).toBe("日本語");
 });
 
-test("K567-UI-013 読み上げ：本文は入力欄（複数行）で名前『本文』・帯は『本文の道具』・押された道具は aria-pressed が true になり、外すと false", async ({ page }) => {
+test("K567-UI-010 読み上げ：本文は入力欄（複数行）で名前『本文』・帯は『本文の道具』・押された道具は aria-pressed が true になり、外すと false", async ({
+  page,
+}) => {
   await open(page, "empty");
   await expect(body(page)).toHaveAttribute("aria-multiline", "true");
   await typeFresh(page, "太字にする");
@@ -250,7 +310,9 @@ test("K567-UI-013 読み上げ：本文は入力欄（複数行）で名前『�
   await expect(tool(page, "太字")).toHaveAttribute("aria-pressed", "false");
 });
 
-test("K567-UI-014 キーボードだけ：帯は Tab の停止点が 1 つ（Shift+Tab で太字に届く）・フォーカスの輪郭が見え・Enter で押せて・← → で道具を移れて・Tab で本文に戻れる", async ({ page }) => {
+test("K567-UI-011 キーボードだけ：帯は Tab の停止点が 1 つ（最初は『太字』・Shift+Tab で届く）・フォーカスの輪郭が見え・Enter で押せて・← → で道具を移れて・Tab で本文に戻れる", async ({
+  page,
+}) => {
   await open(page, "empty");
   await typeFresh(page, "確認");
   await selectAll(page);
@@ -268,7 +330,9 @@ test("K567-UI-014 キーボードだけ：帯は Tab の停止点が 1 つ（Shi
   await expect(body(page)).toBeFocused();
 });
 
-test("K567-UI-015 読み込み：表・色・画像・チェック・引用・コード・リンク・薄い字を持つ文書を渡して何も触らないと、部品の出す文書の木は渡した物と同じで、validateDoc を通る", async ({ page }) => {
+test("K567-UI-012 読み込み：番号つき・区切りの線・結合した表・寄せ・色・画像・チェック・引用・コード・リンク・薄い字を持つ文書を渡して何も触らないと、部品の出す文書の木は渡した物と同じで、validateDoc を通る", async ({
+  page,
+}) => {
   await open(page, "full");
   await expect(body(page)).toBeVisible();
   await expect(page.getByTestId("doc-verdict")).toHaveText("ok");
@@ -278,11 +342,14 @@ test("K567-UI-015 読み込み：表・色・画像・チェック・引用・�
   await page.keyboard.type("x");
   await page.keyboard.press("Backspace");
   await expect.poll(async () => JSON.stringify(await outDoc(page))).toBe(JSON.stringify(before));
-  for (const type of ["table", "taskList", "blockquote", "codeBlock", "image"]) expect(find(before, (n) => n.type === type).length, type).toBe(1);
+  for (const type of ["table", "taskList", "blockquote", "codeBlock", "image", "orderedList", "horizontalRule"])
+    expect(find(before, (n) => n.type === type).length, type).toBe(1);
   expect(hasMark(before, "link", "資料")).toBe(true);
 });
 
-test("K567-UI-016 空の本文：何も書かないとき、出る文書の木は content が空で、素の文字は空。書いて全部消すと空に戻る", async ({ page }) => {
+test("K567-UI-013 空の本文：何も書かないとき、出る文書の木は content が空で、素の文字は空。書いて全部消すと空に戻る", async ({
+  page,
+}) => {
   await open(page, "empty");
   expect(await outDoc(page)).toEqual({ type: "doc", content: [] });
   expect(await outText(page)).toBe("");
@@ -292,7 +359,9 @@ test("K567-UI-016 空の本文：何も書かないとき、出る文書の木�
   await expect.poll(async () => (await outDoc(page)).content?.length ?? 0).toBe(0);
 });
 
-test("K567-UI-017 薄い字（ひな形）：薄い見出しと説明は薄く出て、薄い段落に打ち始めると薄い字は消えて打った字だけが普通の字として残る。打たない薄い字は文書に ghost で残り素の文字に入らない", async ({ page }) => {
+test("K567-UI-014 薄い字（ひな形）：薄い見出しと説明は薄く出て、薄い段落に打ち始めると薄い字は消えて打った字だけが普通の字として残る。打たない薄い字は文書に ghost で残り素の文字に入らない", async ({
+  page,
+}) => {
   await open(page, "ghost");
   const d0 = await outDoc(page);
   expect(find(d0, (n) => n.attrs?.["ghost"] === true).length).toBeGreaterThanOrEqual(2);
@@ -303,18 +372,29 @@ test("K567-UI-017 薄い字（ひな形）：薄い見出しと説明は薄く�
   await page.keyboard.type("請求を届ける");
   await expect.poll(() => outText(page)).toBe("請求を届ける");
   const d1 = await outDoc(page);
-  expect(find(d1, (n) => n.type === "paragraph" && n.attrs?.["ghost"] === true && JSON.stringify(n).includes("請求を届ける")).length).toBe(0);
+  expect(
+    find(d1, (n) => n.type === "paragraph" && n.attrs?.["ghost"] === true && JSON.stringify(n).includes("請求を届ける"))
+      .length,
+  ).toBe(0);
   expect(JSON.stringify(d1)).not.toContain("このチケットで何を実現したいかを書きます");
   expect(find(d1, (n) => n.attrs?.["ghost"] === true).length).toBeGreaterThanOrEqual(1);
 });
 
-test("K567-UI-018 幅 375・768・1440：帯は折り返してはみ出さず、広い表と長いコードを入れても横のはみ出しは本文の中だけで、頁は 0", async ({ page }) => {
+test("K567-UI-015 幅 375・768・1440：帯は帯の中で横に送られ（狭い幅では中身が帯より広く、帯の外へは出ない）、広い表と長いコードを入れても横のはみ出しは本文の中だけで、頁は 0", async ({
+  page,
+}) => {
   for (const w of WIDTHS) {
     await open(page, "full", w);
     await expect(body(page)).toBeVisible();
     expect(await overflowX(page), `幅 ${w}`).toBe(0);
-    const bar = await page.getByRole("toolbar", { name: "本文の道具", exact: true }).boundingBox();
+    const barEl = page.getByRole("toolbar", { name: "本文の道具", exact: true });
+    const bar = await barEl.boundingBox();
     expect(bar!.x + bar!.width, `幅 ${w} の帯`).toBeLessThanOrEqual(w);
+    const [inner, outer, overflowStyle] = await barEl.evaluate(
+      (e) => [e.scrollWidth, e.clientWidth, getComputedStyle(e).overflowX] as const,
+    );
+    expect(overflowStyle, `幅 ${w} の帯の溢れの扱い`).toBe("auto");
+    if (w === 375) expect(inner, "狭い幅では帯の中身が帯より広い（横に送る）").toBeGreaterThan(outer);
     await typeFresh(page, "あ".repeat(400));
     expect(await overflowX(page), `幅 ${w}・長い字`).toBe(0);
   }
@@ -322,14 +402,49 @@ test("K567-UI-018 幅 375・768・1440：帯は折り返してはみ出さず、
 
 // ---- 下絵 v2 に足された 2 つの状態（リンクの小さな入力・使えない値の赤い字）との突き合わせ
 const LINK_PAIRS: FidelityPair[] = [
-  { name: "pop", role: "pop", canvas: ".k-f4d-pop-link", app: ".k-f4d-pop-link", props: ["width", "background-color", "border-top-left-radius"] },
-  { name: "title", role: "title", canvas: ".k-f4d-pop-title", app: ".k-f4d-pop-title", props: ["font-size", "font-weight", "color", "texts"] },
-  { name: "input", role: "input", canvas: ".k-f4d-pop-link .k-input", app: ".k-f4d-pop-link .k-input", props: ["height", "font-size", "border-top-color"] },
-  { name: "acts", role: "acts", canvas: ".k-f4d-pop-acts button", app: ".k-f4d-pop-acts button", props: ["height", "font-size", "color", "texts"] },
-  { name: "err", role: "err", canvas: ".k-f4d-pop-link .k-err", app: ".k-f4d-pop-link .k-err", props: ["font-size", "color", "texts"] },
+  {
+    name: "pop",
+    role: "pop",
+    canvas: ".k-f4d-pop-link",
+    app: ".k-f4d-pop-link",
+    props: ["width", "background-color", "border-top-left-radius"],
+  },
+  {
+    name: "title",
+    role: "title",
+    canvas: ".k-f4d-pop-title",
+    app: ".k-f4d-pop-title",
+    props: ["font-size", "font-weight", "color", "texts"],
+  },
+  {
+    name: "input",
+    role: "input",
+    canvas: ".k-f4d-pop-link .k-input",
+    app: ".k-f4d-pop-link .k-input",
+    props: ["height", "font-size", "border-top-color"],
+  },
+  {
+    name: "acts",
+    role: "acts",
+    canvas: ".k-f4d-pop-acts button",
+    app: ".k-f4d-pop-acts button",
+    props: ["height", "font-size", "color", "texts"],
+  },
+  {
+    name: "err",
+    role: "err",
+    canvas: ".k-f4d-pop-link .k-err",
+    app: ".k-f4d-pop-link .k-err",
+    props: ["font-size", "color", "texts"],
+  },
 ];
-for (const [id, bad] of [["f4v2-editor-link", false], ["f4v2-editor-link-error", true]] as const) {
-  test(`K567-UI-019 下絵との突き合わせ（${id}）：幅 375・768・1440 でリンクの小さな入力の大きさ・題・入力の高さ・『リンクを外す』『付ける』・${bad ? "使えない値の赤い字" : "字"}が下絵と同じ値`, async ({ browser }) => {
+for (const [id, bad] of [
+  ["f4v2-editor-link", false],
+  ["f4v2-editor-link-error", true],
+] as const) {
+  test(`K567-UI-016 下絵との突き合わせ（${id}）：幅 375・768・1440 でリンクの小さな入力の大きさ・題・入力の高さ・『リンクを外す』『付ける』・${bad ? "使えない値の赤い字" : "字"}が下絵と同じ値`, async ({
+    browser,
+  }) => {
     for (const w of WIDTHS) {
       const { rows, bad: diff } = await matchMock(
         browser,
@@ -340,7 +455,9 @@ for (const [id, bad] of [["f4v2-editor-link", false], ["f4v2-editor-link-error",
           await selectAll(page);
           await tool(page, "リンク").click();
           const dlg = page.getByRole("dialog", { name: "リンク", exact: true });
-          await dlg.getByRole("textbox", { name: "リンク先", exact: true }).fill(bad ? "javascript:alert(1)" : "https://www.seiko-shoji.example/invoice");
+          await dlg
+            .getByRole("textbox", { name: "リンク先", exact: true })
+            .fill(bad ? "javascript:alert(1)" : "https://www.seiko-shoji.example/invoice");
           if (bad) {
             await dlg.getByRole("button", { name: "付ける", exact: true }).click();
             await expect(dlg.getByRole("alert")).toBeVisible();

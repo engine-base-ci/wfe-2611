@@ -52,7 +52,9 @@ const errs = async (): Promise<Errs> => (await import(/* @vite-ignore */ ERRS)) 
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const CATALOG = (
-  JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as { errors: { id: string; message: string }[] }
+  JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
+    errors: { id: string; message: string }[];
+  }
 ).errors;
 const msg = (id: string): string => CATALOG.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
 
@@ -71,7 +73,12 @@ const PLAIN: Kind = { id: "k-plain", name: "ひな形なし", body_template: nul
 describe("本文の持ち方（K-442）", () => {
   it("K442-UN-001 薄い節の取り除き：attrs.ghost が true の節だけ取り除く。書いた節は残り、全部薄ければ空の木。渡した木は変えない", async () => {
     const { stripGhost, toCreateBody, initialBody } = await body();
-    const mixed = doc(ghostH("目的"), real("月末の請求を出す"), ghostP("どうなれば終わりかを書きます"), real("先方が受け取った"));
+    const mixed = doc(
+      ghostH("目的"),
+      real("月末の請求を出す"),
+      ghostP("どうなれば終わりかを書きます"),
+      real("先方が受け取った"),
+    );
     const frozen = JSON.stringify(mixed);
     expect(stripGhost(mixed)).toEqual(doc(real("月末の請求を出す"), real("先方が受け取った")));
     expect(JSON.stringify(mixed), "渡した木を変えない").toBe(frozen);
@@ -138,7 +145,8 @@ describe("下書きの読み方（K-442）", () => {
       due_on: 20261201,
     });
     expect(bad).toMatchObject({ title: "残る" });
-    for (const k of ["body", "fields", "specs", "notify_member_ids", "priority", "due_on"]) expect(bad, k).not.toHaveProperty(k);
+    for (const k of ["body", "fields", "specs", "notify_member_ids", "priority", "due_on"])
+      expect(bad, k).not.toHaveProperty(k);
     expect(readDraftBody(null)).toEqual({});
     expect(readDraftBody([1, 2])).toEqual({});
   });
@@ -146,7 +154,8 @@ describe("下書きの読み方（K-442）", () => {
 
 describe("作る口の断りを置く欄（K-442）", () => {
   const F = (n: number): string => `6f000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-  const O = (f: number, names: string[]) => names.map((name, i) => ({ id: `7f000000-0000-4000-0000-${String(f * 100 + i).padStart(12, "0")}`, name }));
+  const O = (f: number, names: string[]) =>
+    names.map((name, i) => ({ id: `7f000000-0000-4000-0000-${String(f * 100 + i).padStart(12, "0")}`, name }));
   const MASTER: MasterField[] = [
     { id: F(1), name: "支払期日", field_type: "date", required: true, options: [] },
     { id: F(2), name: "PJコード", field_type: "select", required: true, options: O(2, ["SK-11", "SK-12"]) },
@@ -164,8 +173,14 @@ describe("作る口の断りを置く欄（K-442）", () => {
     const { placeCreateError } = await errs();
     const ctx = (values: Record<string, unknown>) => ({ master: MASTER, values });
     // 期限と開始日：409・欄なしの番号を、画面が期限の欄の下に置く（正本の文）
-    expect(placeCreateError(err(409, "E-VAL-012"), ctx({}))).toEqual({ fields: { due_on: msg("E-VAL-012") }, box: null });
-    expect(placeCreateError(err(409, "E-VAL-028"), ctx({}))).toEqual({ fields: { due_on: msg("E-VAL-028") }, box: null });
+    expect(placeCreateError(err(409, "E-VAL-012"), ctx({}))).toEqual({
+      fields: { due_on: msg("E-VAL-012") },
+      box: null,
+    });
+    expect(placeCreateError(err(409, "E-VAL-028"), ctx({}))).toEqual({
+      fields: { due_on: msg("E-VAL-028") },
+      box: null,
+    });
     // 親が 3 段を超える（409）・選べない選び先（404）：欄は特定できないので赤い箱（番号）
     expect(placeCreateError(err(409, "E-VAL-015"), ctx({}))).toEqual({ fields: {}, box: "E-VAL-015" });
     expect(placeCreateError(err(404, "E-PAGE-001"), ctx({}))).toEqual({ fields: {}, box: "E-PAGE-001" });
@@ -176,7 +191,12 @@ describe("作る口の断りを置く欄（K-442）", () => {
     });
     // 002（選択肢に無い）＝選択肢に無い id を持つ選ぶ項目。複数選ぶも見る
     const stale = "7f000000-0000-4000-0000-999999999999";
-    expect(placeCreateError(err(409, "E-FLD-002"), ctx({ [F(1)]: "2026-12-15", [F(2)]: stale, [F(6)]: [O(6, ["請求書"])[0]!.id, stale] }))).toEqual({
+    expect(
+      placeCreateError(
+        err(409, "E-FLD-002"),
+        ctx({ [F(1)]: "2026-12-15", [F(2)]: stale, [F(6)]: [O(6, ["請求書"])[0]!.id, stale] }),
+      ),
+    ).toEqual({
       fields: { [F(2)]: msg("E-FLD-002"), [F(6)]: msg("E-FLD-002") },
       box: null,
     });
@@ -186,21 +206,33 @@ describe("作る口の断りを置く欄（K-442）", () => {
       box: null,
     });
     // 001（その種別に出ない）や、当たる項目が無いとき：赤い箱（番号）。書いた物は残る
-    expect(placeCreateError(err(409, "E-FLD-001"), ctx({ [F(1)]: "2026-12-15", [F(2)]: O(2, ["SK-11"])[0]!.id }))).toEqual({
+    expect(
+      placeCreateError(err(409, "E-FLD-001"), ctx({ [F(1)]: "2026-12-15", [F(2)]: O(2, ["SK-11"])[0]!.id })),
+    ).toEqual({
       fields: {},
       box: "E-FLD-001",
     });
-    expect(placeCreateError(err(409, "E-FLD-002"), ctx({ [F(1)]: "2026-12-15", [F(2)]: O(2, ["SK-11"])[0]!.id }))).toEqual({
+    expect(
+      placeCreateError(err(409, "E-FLD-002"), ctx({ [F(1)]: "2026-12-15", [F(2)]: O(2, ["SK-11"])[0]!.id })),
+    ).toEqual({
       fields: {},
       box: "E-FLD-002",
     });
     // 422：欄つき（題名・開始日・理由・担当者・親）はその欄。本文の木・確認項目・項目の値の誤りは赤い箱
     const p = placeCreateError(
-      err(422, "E-VAL-001", { title: "題名を入れてください", priority_reason: "理由を書いてください", "body.doc.content.0": "木の形が違います", "specs.1": "確かめることを書いてください" }),
+      err(422, "E-VAL-001", {
+        title: "題名を入れてください",
+        priority_reason: "理由を書いてください",
+        "body.doc.content.0": "木の形が違います",
+        "specs.1": "確かめることを書いてください",
+      }),
       ctx({}),
     );
     expect(p.fields).toEqual({ title: "題名を入れてください", priority_reason: "理由を書いてください" });
     expect(p.box, "欄の無い鍵があれば、赤い箱にも出す").toBe("E-VAL-001");
-    expect(placeCreateError(err(422, "E-VAL-001", { title: "題名を入れてください" }), ctx({})).box, "全部が欄に置けたら赤い箱は出さない").toBeNull();
+    expect(
+      placeCreateError(err(422, "E-VAL-001", { title: "題名を入れてください" }), ctx({})).box,
+      "全部が欄に置けたら赤い箱は出さない",
+    ).toBeNull();
   });
 });

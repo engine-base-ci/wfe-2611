@@ -65,19 +65,62 @@ export function RequiredTypes() {
   return (
     <>
       <Pair name="先方の担当者名" required>
-        <TextField label="先方の担当者名" name="t1" required description="請求書の宛名に入れます" error={`先方の担当者名${NEED.text}`} value="" readOnly />
+        <TextField
+          label="先方の担当者名"
+          name="t1"
+          required
+          description="請求書の宛名に入れます"
+          error={`先方の担当者名${NEED.text}`}
+          value=""
+          readOnly
+        />
       </Pair>
       <Pair name="社内メモ" required full>
-        <TextArea label="社内メモ" name="t7" required rows={2} description="社内だけで共有する補足" error={`社内メモ${NEED.text}`} value="" readOnly />
+        <TextArea
+          label="社内メモ"
+          name="t7"
+          required
+          rows={2}
+          description="社内だけで共有する補足"
+          error={`社内メモ${NEED.text}`}
+          value=""
+          readOnly
+        />
       </Pair>
       <Pair name="請求額" required>
-        <TextField label="請求額" name="c_amt" required inputMode="numeric" description="税込の金額（円）" error={`請求額${NEED.num}`} value="" readOnly />
+        <TextField
+          label="請求額"
+          name="c_amt"
+          required
+          inputMode="numeric"
+          description="税込の金額（円）"
+          error={`請求額${NEED.num}`}
+          value=""
+          readOnly
+        />
       </Pair>
       <Pair name="支払期日" required>
-        <TextField label="支払期日" name="c_due" type="date" required description="請求書に書く支払の期日" error={`支払期日${NEED.pick}`} value="" readOnly />
+        <TextField
+          label="支払期日"
+          name="c_due"
+          type="date"
+          required
+          description="請求書に書く支払の期日"
+          error={`支払期日${NEED.pick}`}
+          value=""
+          readOnly
+        />
       </Pair>
       <Pair name="分類" required>
-        <Select label="分類" name="t4" required placeholder="選ぶ" description="請求・問い合わせ・手続きなど" error={`分類${NEED.pick}`} options={[{ value: "a", label: "請求" }]} />
+        <Select
+          label="分類"
+          name="t4"
+          required
+          placeholder="選ぶ"
+          description="請求・問い合わせ・手続きなど"
+          error={`分類${NEED.pick}`}
+          options={[{ value: "a", label: "請求" }]}
+        />
       </Pair>
       <Pair name="送る書類" required>
         <fieldset className="k-f4d-multi">
@@ -143,8 +186,23 @@ const KINDS: readonly { k: "related" | "derived"; label: string; help: string }[
   { k: "related", label: "関連", help: "つながりがあるだけ。順番は決めない" },
   { k: "derived", label: "派生元", help: "このチケットは、選んだチケットから生まれた" },
 ];
-const CANDS: readonly { no: string; title: string; group: string; stage: string; tone: ChosenLink["tone"]; linked?: boolean; on?: boolean }[] = [
-  { no: "EG-110", title: "山田様からの問い合わせを受ける", group: "営業", stage: "完了", tone: "success", linked: true },
+const CANDS: readonly {
+  no: string;
+  title: string;
+  group: string;
+  stage: string;
+  tone: ChosenLink["tone"];
+  linked?: boolean;
+  on?: boolean;
+}[] = [
+  {
+    no: "EG-110",
+    title: "山田様からの問い合わせを受ける",
+    group: "営業",
+    stage: "完了",
+    tone: "success",
+    linked: true,
+  },
   { no: "EG-097", title: "セイコー様 保守契約の見積", group: "営業", stage: "完了", tone: "success", on: true },
   { no: "JD-150", title: "京蟻 保守運用（年間）", group: "受託開発", stage: "作業中", tone: "progress" },
 ];

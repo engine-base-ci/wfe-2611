@@ -8,13 +8,28 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Locator, type Page, type Request, type Route } from "@playwright/test";
-import { TID, answer, doc, mockDetail, openDetail, overflowX, P, H2, type DetailAnswer, type DetailMock } from "./detail-body-mock";
+import {
+  TID,
+  answer,
+  doc,
+  mockDetail,
+  openDetail,
+  overflowX,
+  P,
+  H2,
+  type DetailAnswer,
+  type DetailMock,
+} from "./detail-body-mock";
 
 export { TID, answer, doc, openDetail, overflowX, P, H2 };
 export type { DetailMock };
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
-const ERRORS = (JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as { errors: { id: string; message: string }[] }).errors;
+const ERRORS = (
+  JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
+    errors: { id: string; message: string }[];
+  }
+).errors;
 /** 正本 errors.json の文（無ければ見つからない印の文字列を返し、試験が落ちる） */
 export const msg = (id: string): string => ERRORS.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
 
@@ -43,7 +58,10 @@ export const conflict409 = (code: "E-SEC-004" | "E-SEC-005" = "E-SEC-004"): Repl
   status: 409,
   body: { error: "conflict", code, message: code === "E-SEC-004" ? CONFLICT_TEXT : msg("E-SEC-005") },
 });
-export const fail = (status: number, code: string, error = code.toLowerCase()): Reply => ({ status, body: { error, code } });
+export const fail = (status: number, code: string, error = code.toLowerCase()): Reply => ({
+  status,
+  body: { error, code },
+});
 
 export interface PatchCall {
   version: unknown;
@@ -90,7 +108,11 @@ export function bodyServer(version = 3, d: unknown = BASE_DOC): BodyServer {
 }
 
 /** 詳細（K-571 の差し替え）に、本文を書き終える口を足す。server を 2 つの画面に付ければ同じ本文を共有する */
-export async function mockBodyEdit(page: Page, server: BodyServer, o: Partial<DetailAnswer> & { status?: number } = {}): Promise<DetailMock> {
+export async function mockBodyEdit(
+  page: Page,
+  server: BodyServer,
+  o: Partial<DetailAnswer> & { status?: number } = {},
+): Promise<DetailMock> {
   const m = await mockDetail(page, { ...o });
   const sync = () => {
     (m.a as unknown as { body: unknown }).body =
@@ -105,18 +127,25 @@ export async function mockBodyEdit(page: Page, server: BodyServer, o: Partial<De
     }
     if (req.method() !== "PATCH" || p !== `/api/v1/tickets/${TID}/body`) return route.fallback();
     const raw = JSON.parse(req.postData() ?? "{}") as Record<string, unknown>;
-    server.calls.push({ version: raw.version, doc: raw.doc, keys: Object.keys(raw).sort(), idempotencyKey: req.headers()["idempotency-key"] });
+    server.calls.push({
+      version: raw.version,
+      doc: raw.doc,
+      keys: Object.keys(raw).sort(),
+      idempotencyKey: req.headers()["idempotency-key"],
+    });
     const g = (server as unknown as { _gate: () => Promise<void> | null })._gate();
     if (g) await g;
     const scripted = server.replies.shift();
     if (scripted === "network") return route.abort("failed");
-    const reply = (status: number, body: unknown) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    const reply = (status: number, body: unknown) =>
+      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     if (scripted) return reply(scripted.status, scripted.body);
     if (raw.version !== server.version) {
       const c = conflict409();
       return reply(c === "network" ? 409 : c.status, c === "network" ? {} : c.body);
     }
-    if (JSON.stringify(raw.doc) === JSON.stringify(server.doc)) return reply(200, { data: { version: server.version, changed: false, edited_at: SAVED_AT }, meta: {} });
+    if (JSON.stringify(raw.doc) === JSON.stringify(server.doc))
+      return reply(200, { data: { version: server.version, changed: false, edited_at: SAVED_AT }, meta: {} });
     server.version += 1;
     server.doc = raw.doc;
     return reply(200, { data: { version: server.version, changed: true, edited_at: SAVED_AT }, meta: {} });
@@ -130,7 +159,8 @@ export const editor = (page: Page): Locator => page.getByRole("textbox", { name:
 export const finishBtn = (page: Page): Locator => page.getByRole("button", { name: "書き終える", exact: true });
 export const cancelBtn = (page: Page): Locator => page.getByRole("button", { name: "やめる", exact: true });
 /** 上の帯（自動保存の印の入れ物・role=status） */
-export const statusOf = (page: Page): Locator => page.locator(".k-f4d-editband").getByRole("status").or(page.locator(".k-f4d-editband[role=\"status\"]"));
+export const statusOf = (page: Page): Locator =>
+  page.locator(".k-f4d-editband").getByRole("status").or(page.locator('.k-f4d-editband[role="status"]'));
 export const frame = (page: Page): Locator => page.locator(".k-f4d-editor");
 export const readBody = (page: Page): Locator => page.locator(".k-detail-doc");
 export const conflictBand = (page: Page): Locator => page.getByRole("alert").filter({ hasText: BAND_TITLE });
@@ -169,7 +199,10 @@ export async function breakCopyStorage(page: Page): Promise<void> {
 }
 /** 開く前に、この PC の書きかけの写しを置いておく（鍵が無いときだけ置くので、消した後の開き直しで戻らない） */
 export async function seedCopy(page: Page, value: unknown): Promise<void> {
-  await page.addInitScript(([k, v]) => {
-    if (window.localStorage.getItem(k as string) === null) window.localStorage.setItem(k as string, v as string);
-  }, [COPY_KEY, typeof value === "string" ? value : JSON.stringify(value)]);
+  await page.addInitScript(
+    ([k, v]) => {
+      if (window.localStorage.getItem(k as string) === null) window.localStorage.setItem(k as string, v as string);
+    },
+    [COPY_KEY, typeof value === "string" ? value : JSON.stringify(value)],
+  );
 }

@@ -23,8 +23,20 @@ export const TASKS = (items: [string, boolean][]): Json => ({
 export const TABLE: Json = {
   type: "table",
   content: [
-    { type: "tableRow", content: [{ type: "tableHeader", content: [P("項目")] }, { type: "tableHeader", content: [P("金額")] }] },
-    { type: "tableRow", content: [{ type: "tableCell", content: [P("保守費")] }, { type: "tableCell", content: [P("80,000 円")] }] },
+    {
+      type: "tableRow",
+      content: [
+        { type: "tableHeader", content: [P("項目")] },
+        { type: "tableHeader", content: [P("金額")] },
+      ],
+    },
+    {
+      type: "tableRow",
+      content: [
+        { type: "tableCell", content: [P("保守費")] },
+        { type: "tableCell", content: [P("80,000 円")] },
+      ],
+    },
   ],
 };
 export const doc = (...content: Json[]) => ({ type: "doc", content });
@@ -34,7 +46,10 @@ export const FREE = doc(
   H2("目的"),
   P("セイコー商事に 11 月分の請求を間違いなく届ける。"),
   H2("実施事項"),
-  TASKS([["明細を集める", true], ["請求書を作って佐藤さんに確かめてもらう", false]]),
+  TASKS([
+    ["明細を集める", true],
+    ["請求書を作って佐藤さんに確かめてもらう", false],
+  ]),
   TABLE,
 );
 
@@ -50,13 +65,23 @@ export interface DetailField {
   value: unknown;
 }
 const fid = (n: number): string => `6f000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-export const fieldOf = (n: number, name: string, field_type: FieldType, value: unknown, options: string[] = []): DetailField => ({
+export const fieldOf = (
+  n: number,
+  name: string,
+  field_type: FieldType,
+  value: unknown,
+  options: string[] = [],
+): DetailField => ({
   id: fid(n),
   name,
   field_type,
   required: false,
   description: null,
-  options: options.map((o, i) => ({ id: `7f000000-0000-4000-${String(n).padStart(4, "0")}-${String(i + 1).padStart(12, "0")}`, name: o, position: i + 1 })),
+  options: options.map((o, i) => ({
+    id: `7f000000-0000-4000-${String(n).padStart(4, "0")}-${String(i + 1).padStart(12, "0")}`,
+    name: o,
+    position: i + 1,
+  })),
   position: n,
   value,
 });
@@ -103,10 +128,26 @@ export const answer = (o: Partial<DetailAnswer> = {}): DetailAnswer => ({
 export const RESULTS = {
   artifacts: { text: "請求書.pdf（184 KB）", version: 1, updated_at: "2026-11-21T00:12:00Z" },
   decisions: [
-    { id: "d1", text: "追加対応は 2 件を明細に分けて載せる", reason: null, decided_at: "2026-11-21T00:05:00Z", decided_by_name: "高本" },
-    { id: "d2", text: "支払期日は先方の締めに合わせて 12/15 にする", reason: null, decided_at: "2026-11-21T00:08:00Z", decided_by_name: null },
+    {
+      id: "d1",
+      text: "追加対応は 2 件を明細に分けて載せる",
+      reason: null,
+      decided_at: "2026-11-21T00:05:00Z",
+      decided_by_name: "高本",
+    },
+    {
+      id: "d2",
+      text: "支払期日は先方の締めに合わせて 12/15 にする",
+      reason: null,
+      decided_at: "2026-11-21T00:08:00Z",
+      decided_by_name: null,
+    },
   ],
-  handoff: { text: "宛先の経理担当が変わっていないか、送る前に佐藤さんが目で確かめてください", by_name: "高本", at: "2026-11-21T00:20:00Z" },
+  handoff: {
+    text: "宛先の経理担当が変わっていないか、送る前に佐藤さんが目で確かめてください",
+    by_name: "高本",
+    at: "2026-11-21T00:20:00Z",
+  },
 };
 
 export interface DetailMock {
@@ -134,16 +175,33 @@ export async function mockDetail(page: Page, o: Partial<DetailAnswer> & { status
           user: { id: ME, email: "me@example.com", name: "高本", emailVerified: true },
         },
       };
-    else if (p === "/api/auth-ext/me") r = ok({ member_id: ME, tenant_id: WS, display_name: "高本", role_id: "owner", scope_id: null });
-    else if (p === "/api/v1/scopes") r = ok([{ id: SCOPE, name: "営業", tenant_id: WS, ticket_prefix: "EG" }], { limit: 200, writable: [SCOPE] });
+    else if (p === "/api/auth-ext/me")
+      r = ok({ member_id: ME, tenant_id: WS, display_name: "高本", role_id: "owner", scope_id: null });
+    else if (p === "/api/v1/scopes")
+      r = ok([{ id: SCOPE, name: "営業", tenant_id: WS, ticket_prefix: "EG" }], { limit: 200, writable: [SCOPE] });
     else if (p === "/api/v1/approvals/queue") r = ok([], { limit: 1, counts: { total: 0 }, cursor: null });
     else if (p === "/api/v1/bridge/devices") r = ok([]);
     else if (p === `/api/v1/tickets/${TID}`)
       r =
         m.status !== 200
-          ? { status: m.status, body: { error: m.status === 404 ? "not_found" : "forbidden", code: m.status === 404 ? "E-PAGE-001" : "FORBIDDEN" } }
+          ? {
+              status: m.status,
+              body: {
+                error: m.status === 404 ? "not_found" : "forbidden",
+                code: m.status === 404 ? "E-PAGE-001" : "FORBIDDEN",
+              },
+            }
           : ok({
-              ticket: { id: TID, number: "EG-571", title: "セイコー商事の 11 月分の請求書を送る", due_on: "2026-12-01", start_on: "2026-11-21", priority: "mid", scope_id: SCOPE, created_at: "2026-11-21T00:00:00Z" },
+              ticket: {
+                id: TID,
+                number: "EG-571",
+                title: "セイコー商事の 11 月分の請求書を送る",
+                due_on: "2026-12-01",
+                start_on: "2026-11-21",
+                priority: "mid",
+                scope_id: SCOPE,
+                created_at: "2026-11-21T00:00:00Z",
+              },
               kind: { name: "タスク" },
               stage: { name: "未着手", key: "todo" },
               assignee: { display_name: "高本" },
@@ -164,4 +222,5 @@ export async function openDetail(page: Page, width = 1440): Promise<void> {
 }
 export const panel = (page: Page) => page.getByRole("complementary", { name: "チケットのパネル" });
 export const bodyRegion = (page: Page) => page.getByRole("region", { name: "本文", exact: true });
-export const overflowX = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+export const overflowX = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

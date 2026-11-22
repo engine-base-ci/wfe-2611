@@ -49,10 +49,42 @@ export function TalkBody() {
       <div className="k-f4d-talk-thread" role="feed" aria-label="やり取り">
         <div className="k-f4d-talk-day">11/21（土）</div>
         <Post who={TAKAMOTO} time="10:25" body="先月と同じ書式でお願いします" />
-        <Line who={TAKAMOTO} text={<><b>高本</b>が担当者を 佐藤 → 高本 に変えました</>} time="10:30" />
-        <Line who={TAKAMOTO} text={<><b>高本</b>が確認項目を足しました：承認する人が中身を見る</>} time="10:36" />
-        <Line who={AI} text={<><b>AI</b>が確認項目『PDF の合計が請求額と合う』にチェックを付けました</>} time="10:41" />
-        <Line who={SATO} text={<><b>佐藤</b>が確認項目『承認する人が中身を見る』にチェックを付けました</>} time="10:42" />
+        <Line
+          who={TAKAMOTO}
+          text={
+            <>
+              <b>高本</b>が担当者を 佐藤 → 高本 に変えました
+            </>
+          }
+          time="10:30"
+        />
+        <Line
+          who={TAKAMOTO}
+          text={
+            <>
+              <b>高本</b>が確認項目を足しました：承認する人が中身を見る
+            </>
+          }
+          time="10:36"
+        />
+        <Line
+          who={AI}
+          text={
+            <>
+              <b>AI</b>が確認項目『PDF の合計が請求額と合う』にチェックを付けました
+            </>
+          }
+          time="10:41"
+        />
+        <Line
+          who={SATO}
+          text={
+            <>
+              <b>佐藤</b>が確認項目『承認する人が中身を見る』にチェックを付けました
+            </>
+          }
+          time="10:42"
+        />
         <Post who={SATO} time="10:45" body="金額を確認しました、送って大丈夫です" />
       </div>
       <div className="k-f4d-talk-composer">

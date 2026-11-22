@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Button, Select, TextArea, TextField } from "@/components/k";
 import { ParentEntry } from "@/features/F4/parent/views";
 import { NotifyPicker } from "@/features/F4/create-ticket/notify-picker";
+import { BAR_GROUPS } from "./bar-tools";
 import "./doc.css";
 import "./extra.css";
 
@@ -16,53 +17,47 @@ export const PEOPLE = [
   { value: "m3", label: "佐藤 花子" },
 ];
 
-// ---------------------------------------------------------------- 本文の道具の帯
-const TOOLS: readonly (ReactNode | "|")[] = [
-  <b key="b">B</b>,
-  <i key="i">I</i>,
-  <span key="c">
-    文字の色<span className="k-f4d-swatch" aria-hidden="true" />
-  </span>,
-  "|",
-  "見出し",
-  "・ 箇条書き",
-  "☐ チェック",
-  "表",
-  "画像",
-  "引用",
-  "</>",
-  "リンク",
-];
-const TOOL_NAMES = ["太字", "斜体", "文字の色", "見出し", "箇条書き", "チェック", "表", "画像", "引用", "コード", "リンク"];
-
-export function DocBar({ note, imageOff = false, active }: { note?: ReactNode; imageOff?: boolean; active?: string }) {
-  let n = 0;
+// ---------------------------------------------------------------- 本文の道具の帯（道具の並びと名前は ./bar-tools.tsx）
+export function DocBar({ note, active }: { note?: ReactNode; active?: string }) {
   return (
     <div role="toolbar" aria-label="本文の道具" className="k-f4d-bar">
-      {TOOLS.map((t, i) => {
-        if (t === "|") return <span key={i} className="k-f4d-bar-sep" aria-hidden="true" />;
-        const name = TOOL_NAMES[n++];
-        const off = imageOff && name === "画像";
-        return (
-          <button
-            key={i}
-            type="button"
-            aria-label={name}
-            title={off ? WHY : name}
-            {...(off ? { "aria-disabled": true, tabIndex: -1 } : {})}
-            {...(active === name ? { "aria-expanded": true } : {})}
-          >
-            {t}
-          </button>
-        );
-      })}
+      {BAR_GROUPS.map((group, gi) => (
+        <span key={gi} className="k-f4d-bar-group" role="group">
+          {group.map((t) => (
+            <button
+              key={t.name}
+              type="button"
+              aria-label={t.name}
+              title={t.off ? WHY : t.name}
+              {...(t.pop ? { "aria-haspopup": t.pop } : {})}
+              {...(t.off ? { "aria-disabled": true, tabIndex: -1 } : {})}
+              {...(active === t.name ? { "aria-expanded": true } : {})}
+            >
+              {t.label}
+              {t.pop ? (
+                <svg className="k-f4d-chev" viewBox="0 0 10 6" aria-hidden="true" focusable="false">
+                  <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+              ) : null}
+            </button>
+          ))}
+        </span>
+      ))}
       {note ? <span className="k-f4d-bar-note">{note}</span> : null}
     </div>
   );
 }
 
 /** 帯＋文書（作る面・書いている詳細） */
-export function DocEditor({ children, writing = false, note }: { children: ReactNode; writing?: boolean; note?: ReactNode }) {
+export function DocEditor({
+  children,
+  writing = false,
+  note,
+}: {
+  children: ReactNode;
+  writing?: boolean;
+  note?: ReactNode;
+}) {
   return (
     <div className="k-f4d-editor" data-writing={writing}>
       <DocBar note={note} />
@@ -310,7 +305,15 @@ export function ItemsTable({
   return (
     <div className="k-f4d-grid" role="group" aria-label="項目">
       <Pair name="状態">
-        <Select label="状態" name="stage" value="todo" options={[{ value: "todo", label: "未着手" }, { value: "doing", label: "作業中" }]} />
+        <Select
+          label="状態"
+          name="stage"
+          value="todo"
+          options={[
+            { value: "todo", label: "未着手" },
+            { value: "doing", label: "作業中" },
+          ]}
+        />
       </Pair>
       <Pair name="担当者" required>
         <div className="k-f4d-inline">
@@ -321,7 +324,15 @@ export function ItemsTable({
         </div>
       </Pair>
       <Pair name="優先度">
-        <Select label="優先度" name="priority" value="mid" options={[{ value: "mid", label: "中" }, { value: "high", label: "高" }]} />
+        <Select
+          label="優先度"
+          name="priority"
+          value="mid"
+          options={[
+            { value: "mid", label: "中" },
+            { value: "high", label: "高" },
+          ]}
+        />
       </Pair>
       <Pair name="節目">
         <Select label="節目" name="milestone" placeholder="選ぶ" options={[{ value: "m", label: "11 月の締め" }]} />
@@ -338,7 +349,13 @@ export function ItemsTable({
         </div>
       </Pair>
       <Pair name="予定時間">
-        <TextField label="予定時間" name="est" value="2" description="このチケットにかかる見込みの時間です。例：1、0.25、36" readOnly />
+        <TextField
+          label="予定時間"
+          name="est"
+          value="2"
+          description="このチケットにかかる見込みの時間です。例：1、0.25、36"
+          readOnly
+        />
       </Pair>
       <Pair name="実績時間">
         <TextField label="実績時間" name="act" value="" description="かかった作業時間です" readOnly />
@@ -366,7 +383,16 @@ function CustomPairs({ all, errors }: { all: boolean; errors: CustomErrors }) {
   return (
     <>
       <Pair name="支払期日" required>
-        <TextField label="支払期日" name="c_due" type="date" required description="請求書に書く支払の期日" error={errors.due} value="" readOnly />
+        <TextField
+          label="支払期日"
+          name="c_due"
+          type="date"
+          required
+          description="請求書に書く支払の期日"
+          error={errors.due}
+          value=""
+          readOnly
+        />
       </Pair>
       <Pair name="PJコード" required>
         <Select
@@ -447,7 +473,19 @@ export interface CreateProps {
   customSlot?: ReactNode;
 }
 
-export function CreateForm({ titleValue = "", body, specs = [], allCustom = false, errors = {}, head, group, editor, links, specsSlot, customSlot }: CreateProps) {
+export function CreateForm({
+  titleValue = "",
+  body,
+  specs = [],
+  allCustom = false,
+  errors = {},
+  head,
+  group,
+  editor,
+  links,
+  specsSlot,
+  customSlot,
+}: CreateProps) {
   return (
     <form className="k-f4d-page" noValidate>
       {head ?? (
@@ -471,7 +509,15 @@ export function CreateForm({ titleValue = "", body, specs = [], allCustom = fals
           <Select label="種別" name="kind" required value="task" options={[{ value: "task", label: "タスク" }]} />
         </div>
       )}
-      <TextField label="題名" name="title" required value={titleValue} readOnly placeholder="題名" error={errors.title} />
+      <TextField
+        label="題名"
+        name="title"
+        required
+        value={titleValue}
+        readOnly
+        placeholder="題名"
+        error={errors.title}
+      />
       <section className="k-f4d-box" aria-label="本文">
         {body === "blank" ? null : (
           <div className="k-f4d-tplnote">
@@ -484,7 +530,13 @@ export function CreateForm({ titleValue = "", body, specs = [], allCustom = fals
         {editor ?? (
           <DocEditor note="Markdown を貼ると変換します">
             <div className="k-f4d-big" data-long={body === "long"}>
-              {body === "template" ? <Template /> : body === "blank" ? <BlankDoc /> : <FreeDoc long={body === "long"} />}
+              {body === "template" ? (
+                <Template />
+              ) : body === "blank" ? (
+                <BlankDoc />
+              ) : (
+                <FreeDoc long={body === "long"} />
+              )}
             </div>
           </DocEditor>
         )}
@@ -520,7 +572,15 @@ export function CreateForm({ titleValue = "", body, specs = [], allCustom = fals
 }
 
 // ---------------------------------------------------------------- 詳細
-export function BodyView({ children, writing = false, enter }: { children: ReactNode; writing?: boolean; enter?: ReactNode }) {
+export function BodyView({
+  children,
+  writing = false,
+  enter,
+}: {
+  children: ReactNode;
+  writing?: boolean;
+  enter?: ReactNode;
+}) {
   return (
     <section className="k-f4d-body-wrap" aria-label="本文">
       {enter ? <div className="k-f4d-enter">{enter}</div> : null}
@@ -555,7 +615,9 @@ export function Results() {
       </section>
       <section className="k-f4d-result" aria-label="申し送り">
         <h2>申し送り</h2>
-        <p className="k-f4d-handoff">宛先の経理担当が変わっていないか、送る前に佐藤さんが目で確かめてください（11/21 高本）</p>
+        <p className="k-f4d-handoff">
+          宛先の経理担当が変わっていないか、送る前に佐藤さんが目で確かめてください（11/21 高本）
+        </p>
       </section>
     </>
   );

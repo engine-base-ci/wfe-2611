@@ -159,7 +159,11 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
     else if (p === "/api/v1/scopes")
       r = ok([{ id: SCOPE, name: "営業", tenant_id: WS, ticket_prefix: "EG" }], { limit: 200, writable: [SCOPE] });
     // 会社の項目のマスタは種別の口の答えの各種別の fields に入って来る（X6・K-560。作る面は listTicketFields を呼ばない）
-    else if (p === "/api/v1/ticket_kinds") r = ok(KINDS.map((k) => ({ ...k, fields: m.masters[k.id] ?? [] })), { limit: 50 });
+    else if (p === "/api/v1/ticket_kinds")
+      r = ok(
+        KINDS.map((k) => ({ ...k, fields: m.masters[k.id] ?? [] })),
+        { limit: 50 },
+      );
     else if (p === "/api/v1/ticket-fields" && req.method() === "GET") {
       const kind = u.searchParams.get("kind_id") ?? "";
       m.fieldReads.push(kind);
@@ -173,7 +177,9 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
     } else if (p === "/api/v1/tickets" && req.method() === "GET") {
       m.listCalls.push(u.searchParams);
       const q = (u.searchParams.get("q") ?? "").normalize("NFKC").trim().toLowerCase();
-      const rows = m.catalog.filter((x) => q !== "" && (x.title.toLowerCase().includes(q) || x.number.toLowerCase() === q));
+      const rows = m.catalog.filter(
+        (x) => q !== "" && (x.title.toLowerCase().includes(q) || x.number.toLowerCase() === q),
+      );
       r = ok(
         rows.map((x) => ({
           ...x,
@@ -222,7 +228,9 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
       }
     } else if (p === `/api/v1/tickets/${NEW_ID}/links`) {
       // 作った後の詳細のつながりのカード（K-452）が「開く」で読む口。最後に作った体の links から組む（K-580）
-      const sent = ((m.creates[m.creates.length - 1] ?? {}) as { links?: { kind: string; other_ticket_id: string }[] }).links ?? [];
+      const sent =
+        ((m.creates[m.creates.length - 1] ?? {}) as { links?: { kind: string; other_ticket_id: string }[] }).links ??
+        [];
       r = ok(
         sent.map((l, i) => {
           const c = m.catalog.find((x) => x.id === l.other_ticket_id);
@@ -231,7 +239,14 @@ export async function mockCreate(page: Page, o: Partial<CreateMock> = {}): Promi
             kind: l.kind,
             side: l.kind === "derived_from" ? "derived" : null,
             other: c
-              ? { id: c.id, number: c.number, title: c.title, stage: c.stage ?? { id: "s", name: "未着手", key: "todo" }, scope: c.scope ?? { id: SCOPE, name: "営業" }, visible: true }
+              ? {
+                  id: c.id,
+                  number: c.number,
+                  title: c.title,
+                  stage: c.stage ?? { id: "s", name: "未着手", key: "todo" },
+                  scope: c.scope ?? { id: SCOPE, name: "営業" },
+                  visible: true,
+                }
               : { id: null, number: "—", title: null, stage: null, scope: null, visible: false },
             can_remove: true,
             created_at: "2026-11-20T01:00:00Z",

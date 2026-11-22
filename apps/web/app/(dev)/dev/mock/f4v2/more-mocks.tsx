@@ -47,7 +47,13 @@ function create(theme: Theme, props: Partial<Parameters<typeof CreateForm>[0]> =
   return (
     <Frame theme={theme} crumbs={CRUMBS} dialog={dialog}>
       <div className="k-root">
-        <CreateForm titleValue={FILLED} body="free" specs={SPEC_LINES} head={<CreateHeadFull saved={SAVED} />} {...props} />
+        <CreateForm
+          titleValue={FILLED}
+          body="free"
+          specs={SPEC_LINES}
+          head={<CreateHeadFull saved={SAVED} />}
+          {...props}
+        />
       </div>
     </Frame>
   );
@@ -99,7 +105,15 @@ function detail(o: DetailOpts): ReactNode {
 }
 
 const SPEC_EDIT_PANEL = {
-  specsSlot: <SpecsItemV3 mode="detail" lines={SPEC_DETAIL} editing="送る前に文面を目で見る" editText="送る前に文面を目で見て、宛先を確かめる" compact />,
+  specsSlot: (
+    <SpecsItemV3
+      mode="detail"
+      lines={SPEC_DETAIL}
+      editing="送る前に文面を目で見る"
+      editText="送る前に文面を目で見て、宛先を確かめる"
+      compact
+    />
+  ),
 };
 
 export function renderMore(id: string, theme: Theme): ReactNode | null {
@@ -113,11 +127,21 @@ export function renderMore(id: string, theme: Theme): ReactNode | null {
     case "f4v2-create-specs":
       return create(theme, { specsSlot: <SpecsItemV3 mode="create" lines={SPEC_LINES} /> });
     case "f4v2-create-missing-types":
-      return create(theme, { titleValue: "", body: "template", specs: [], customSlot: <RequiredTypes />, errors: { title: "題名を書いてください" } });
+      return create(theme, {
+        titleValue: "",
+        body: "template",
+        specs: [],
+        customSlot: <RequiredTypes />,
+        errors: { title: "題名を書いてください" },
+      });
     case "f4v2-create-links":
       return create(theme, { links: <ChosenLinks rows={CHOSEN} /> });
     case "f4v2-create-link-add":
-      return create(theme, { links: <ChosenLinks rows={CHOSEN.slice(0, 1)} /> }, <CreateLinkAddDialog title={FILLED} />);
+      return create(
+        theme,
+        { links: <ChosenLinks rows={CHOSEN.slice(0, 1)} /> },
+        <CreateLinkAddDialog title={FILLED} />,
+      );
     case "f4v2-detail-item-edit":
       return detail({ theme, panel: { overrides: itemOverrides("edit") } });
     case "f4v2-detail-item-error":
@@ -146,11 +170,41 @@ export function renderMore(id: string, theme: Theme): ReactNode | null {
     case "f4v2-detail-edit-discard":
       return detail({ theme, writing: true, acts: <></>, above: <EditBandMark />, dialog: <DiscardDialog /> });
     case "f4v2-detail-edit-conflict":
-      return detail({ theme, writing: true, acts: <></>, above: (<><EditBandMark /><ConflictBand /></>) });
+      return detail({
+        theme,
+        writing: true,
+        acts: <></>,
+        above: (
+          <>
+            <EditBandMark />
+            <ConflictBand />
+          </>
+        ),
+      });
     case "f4v2-detail-edit-session":
-      return detail({ theme, writing: true, acts: <></>, above: (<><EditBandMark /><SessionLostBand /></>) });
+      return detail({
+        theme,
+        writing: true,
+        acts: <></>,
+        above: (
+          <>
+            <EditBandMark />
+            <SessionLostBand />
+          </>
+        ),
+      });
     case "f4v2-detail-edit-failed":
-      return detail({ theme, writing: true, acts: <></>, above: (<><EditBandMark failed /><FailBox /></>) });
+      return detail({
+        theme,
+        writing: true,
+        acts: <></>,
+        above: (
+          <>
+            <EditBandMark failed />
+            <FailBox />
+          </>
+        ),
+      });
     case "f4v2-versions-items-restored":
       return (
         <Frame
@@ -168,4 +222,3 @@ export function renderMore(id: string, theme: Theme): ReactNode | null {
       return null;
   }
 }
-

@@ -59,7 +59,7 @@ const V2_OWNER: Record<string, string> = {
   "f4v2-versions-items-restored": "K-579",
   "f4v2-create-links": "K-580",
   "f4v2-create-link-add": "K-580",
-  "f4v2-editor-image-off": "K-568",
+  "f4v2-editor-image-off": "K-587",
   "f4v2-editor-link": "K-567",
   "f4v2-editor-link-error": "K-567",
   "f4v2-editor-color": "K-568",
@@ -115,11 +115,13 @@ const read = (f: string) => readFileSync(f, "utf8");
 /** MOCKS の並びを、機械（canvas_field_gate.py）と同じ読み方で読む */
 function entries(src: string): { id: string; ticket: string; leaf: string }[] {
   const arr = /export const MOCKS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(read(src))?.[1] ?? "";
-  return [...arr.matchAll(/\{\s*id:\s*"([^"]+)",[^{}]*?\bticket:\s*"([^"]*)",\s*leaf:\s*"([^"]*)"[^{}]*?\}/g)].map((m) => ({
-    id: m[1]!,
-    ticket: m[2]!,
-    leaf: m[3]!,
-  }));
+  return [...arr.matchAll(/\{\s*id:\s*"([^"]+)",[^{}]*?\bticket:\s*"([^"]*)",\s*leaf:\s*"([^"]*)"[^{}]*?\}/g)].map(
+    (m) => ({
+      id: m[1]!,
+      ticket: m[2]!,
+      leaf: m[3]!,
+    }),
+  );
 }
 const V2 = entries(V2_SRC);
 const V1 = entries(V1_SRC);
@@ -175,7 +177,9 @@ test("K431-MK-003 外した部品（sections・test-spec・work-type・前の版
   for (const d of REMOVED_DIRS) expect(existsSync(join(F4, d)), `features/F4/${d} が残っている`).toBe(false);
   for (const f of REMOVED_FILES) expect(existsSync(join(F4, f)), `features/F4/${f} が残っている`).toBe(false);
   expect(existsSync(join(MOCK_DIR, "f4/create-surface.tsx"))).toBe(false);
-  const re = new RegExp(`F4/(${REMOVED_DIRS.join("|")})/|F4/(${REMOVED_FILES.join("|").replace(/\./g, "\\.")})|create-surface`);
+  const re = new RegExp(
+    `F4/(${REMOVED_DIRS.join("|")})/|F4/(${REMOVED_FILES.join("|").replace(/\./g, "\\.")})|create-surface`,
+  );
   for (const dir of [join(WEB, "app"), join(WEB, "features"), join(WEB, "components")]) {
     for (const f of sources(dir)) expect(read(f), `${f} が外した部品を読んでいる`).not.toMatch(re);
   }
@@ -207,9 +211,12 @@ test("K431-MK-004 残す部品（親・期限・複製・つながり・おす�
     // K-458 が後で置く入れ物 more-menu.tsx（複製の小窓を開く・版と差分の頁へ移る）は、この葉の部品の確かめに数えない
     .filter((f) => !f.endsWith("detail-more/more-menu.tsx"));
   for (const f of views) {
-    expect(read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, ""), `${f} が口を呼ぶ`).not.toMatch(
-      /\bfetch\(|apiFetch|\/api\/v1/,
-    );
+    expect(
+      read(f)
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/^\s*\/\/.*$/gm, ""),
+      `${f} が口を呼ぶ`,
+    ).not.toMatch(/\bfetch\(|apiFetch|\/api\/v1/);
   }
 });
 
@@ -291,18 +298,25 @@ test("K431-UI-005 外した状態の id を開くと「この状態はまだあ�
   }
 });
 
-test("K431-UI-006 作る面（ひな形）：担当者と期限に必須の印（＊）が付き、優先度・開始日・親には付かない", async ({ page }) => {
+test("K431-UI-006 作る面（ひな形）：担当者と期限に必須の印（＊）が付き、優先度・開始日・親には付かない", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "f4v2", "f4v2-create-template", 1440);
   const mark = (name: string) =>
-    page.locator(".k-f4d-pair").filter({ has: page.locator(".k-f4d-name", { hasText: name }) }).locator(".k-f4d-req-mark");
+    page
+      .locator(".k-f4d-pair")
+      .filter({ has: page.locator(".k-f4d-name", { hasText: name }) })
+      .locator(".k-f4d-req-mark");
   await expect(mark("担当者")).toHaveCount(1);
   await expect(mark("期限")).toHaveCount(1);
   for (const name of ["優先度", "開始日", "親", "予定時間"]) await expect(mark(name), name).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "担当者", exact: true })).toBeVisible();
 });
 
-test("K431-UI-007 作る面（必須が足りない）：題名・支払期日・PJコードの欄の下に誤りの文が出て、作るボタンは在る", async ({ page }) => {
+test("K431-UI-007 作る面（必須が足りない）：題名・支払期日・PJコードの欄の下に誤りの文が出て、作るボタンは在る", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "f4v2", "f4v2-create-missing", 1440);
   for (const t of ["題名を書いてください", "支払期日を選んでください", "PJコードを選んでください"]) {
@@ -311,7 +325,9 @@ test("K431-UI-007 作る面（必須が足りない）：題名・支払期日�
   await expect(page.getByRole("button", { name: "作る", exact: true })).toBeVisible();
 });
 
-test("K431-UI-008 詳細：右のパネルは項目とやり取りのタブを持ち、パネルを閉じる・AI のタブは押せない形", async ({ page }) => {
+test("K431-UI-008 詳細：右のパネルは項目とやり取りのタブを持ち、パネルを閉じる・AI のタブは押せない形", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "f4v2", "f4v2-detail-new", 1440);
   const panel = page.getByRole("complementary", { name: "チケットのパネル", exact: true });
@@ -334,7 +350,9 @@ test("K431-UI-009 確認項目を足す小窓：確かめること 1 つだけ�
   await expect(d.getByText("誰が確かめる")).toHaveCount(0);
 });
 
-test("K431-UI-010 前の下絵の小窓（親）は新しい作る面の上に開き、前の区画の入力（必須の区画の誤り）は背景に出ない", async ({ page }) => {
+test("K431-UI-010 前の下絵の小窓（親）は新しい作る面の上に開き、前の区画の入力（必須の区画の誤り）は背景に出ない", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "f4", "f4-parent-dialog", 1440);
   await expect(page.getByRole("dialog", { name: /親/ })).toBeVisible();
@@ -342,11 +360,20 @@ test("K431-UI-010 前の下絵の小窓（親）は新しい作る面の上に�
   await expect(page.getByText("この区画は書かないと作れません")).toHaveCount(0);
 });
 
-test("K431-UI-011 複製の小窓（見本）：写す物は 本文・担当者と承認する人・項目・確認項目・つながり・子チケットで、添付は押せない", async ({ page }) => {
+test("K431-UI-011 複製の小窓（見本）：写す物は 本文・担当者と承認する人・項目・確認項目・つながり・子チケットで、添付は押せない", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "f4", "f4-dup-dialog", 1440);
   const d = page.getByRole("dialog");
-  for (const name of ["本文", "担当者・承認する人", "項目（期限・優先度・会社の項目）", "確認項目", "つながり", "子チケット（0 件）"]) {
+  for (const name of [
+    "本文",
+    "担当者・承認する人",
+    "項目（期限・優先度・会社の項目）",
+    "確認項目",
+    "つながり",
+    "子チケット（0 件）",
+  ]) {
     await expect(d.getByRole("checkbox", { name, exact: true }), name).toBeChecked();
   }
   await expect(d.getByRole("checkbox", { name: "添付", exact: true })).toBeDisabled();
@@ -364,7 +391,9 @@ test("K431-UI-012 詳細の「…」：複製と版と差分の 2 つだけが�
   await expect(menu.getByRole("menuitem", { name: "ひな形にする この本文の形を次から使う" })).toBeDisabled();
 });
 
-test("K431-UI-013 つながり（見本）：子 2 件・つながり 2 件を並べ、閉じた形は件数と「開く」だけを出す", async ({ page }) => {
+test("K431-UI-013 つながり（見本）：子 2 件・つながり 2 件を並べ、閉じた形は件数と「開く」だけを出す", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "f4", "f4-links", 1440);
   const card = page.getByRole("region", { name: "子チケット・つながり", exact: true });
