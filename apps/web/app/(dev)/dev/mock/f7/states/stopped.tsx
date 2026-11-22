@@ -5,7 +5,7 @@
 //   画面に出す文はキャンバス（StFailed・TdMore・TdDelete）の字のまま。絵に無い所の文は部品のコメントに「案」と書いてある
 import { Bot, PanelRight } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
-import { DocTools, MenuItem, Prose, Shell, Toaster, useNotify, type Crumb, type Group } from "@/components/k";
+import { DocTools, Prose, Shell, Toaster, useNotify, type Crumb, type Group } from "@/components/k";
 import { DetailMeta, InertButton } from "@/features/F4/create-ticket/detail-head";
 import { ListTable } from "@/features/F4/ticket-list/list-table";
 import { ListViews } from "@/features/F4/ticket-list/list-views";
@@ -13,7 +13,6 @@ import type { ListItem } from "@/features/F4/ticket-list/use-ticket-list";
 import { CheckTable } from "@/features/F5/approve-complete/check-table";
 import {
   DeleteChildrenDialog,
-  DeleteMenu,
   DeletePreview,
   UndoToast,
   type DeletePreviewData,
@@ -327,25 +326,6 @@ const STOP_ENTRIES: readonly MockEntry[] = [
 ];
 
 // ---------------------------------------------------------------- 消す・元に戻す（K-590）
-/** 「…」の箱の中の、段 5 の項目（キャンバス TdMore の並び・今は押せない形・D-145.9）。本番は段 5 の箱がここを埋める */
-const STAGE5_ITEMS = (
-  <>
-    {[
-      "複製する",
-      "ほかのグループへ移す",
-      "種別を変える",
-      "ひな形にする",
-      "リンクをコピー",
-      "PDF にする・印刷",
-      "版と差分を見る",
-      "実行の記録を見る",
-    ].map((l) => (
-      <MenuItem key={l} disabled className="k-f7-del-item">
-        <span title={`${l}（準備中）`}>{l}</span>
-      </MenuItem>
-    ))}
-  </>
-);
 const awaiting = withStage(INVOICE, "awaiting_approval", "承認待ち");
 const DEL_DATA: DeletePreviewData = {
   number: "EG-128",
@@ -372,7 +352,6 @@ const DEL_PARENT: DeletePreviewData = {
   restorableDays: 30,
 };
 const noop = () => undefined;
-const menu = (canDelete = true) => <DeleteMenu defaultOpen canDelete={canDelete} others={STAGE5_ITEMS} />;
 
 const deleted = (id: string, label: string, widths: MockEntry["widths"], render: MockEntry["render"]) =>
   entry(id, label, "K-590", widths, render);
@@ -405,9 +384,6 @@ const ROWS: readonly ListItem[] = [
 ];
 
 const DELETE_ENTRIES: readonly MockEntry[] = [
-  deleted("f7-delete-menu", "「…」を開いた：消す（ほかの項目は段 5 の物・押せない形）", [375, 1440], (theme) => (
-    <Detail theme={theme} t={awaiting} more={menu()} />
-  )),
   deleted("f7-delete-confirm", "消す前の確認（一緒に起きること・30 日・理由・やめる／消す）", [375, 1440], (theme) => (
     <Detail
       theme={theme}
