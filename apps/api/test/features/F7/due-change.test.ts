@@ -3,7 +3,7 @@
 //   due_on を送るときは due_reason が要る（期限をなくす null も・最初に決めるときも）。start_on だけの直しは理由が要らない。
 //   答え：{ data: { ticket, changed, message_id } }。ticket は id・number・updated_at と、送った欄の列（due_on・start_on のうち送った欄）だけ。stage は付けない（K-440 の答えの組み立て：stage は段・実績・保留の組の鍵が送られたときだけ）。
 //   変えたらやり取りに変更の 1 行（kind change）。期限を変えたときだけ、承認する人（決まっていない承認の人・無ければ担当者）と担当者のうち、変えた人でない人の受け箱にお知らせ 1 つずつ。
-// 土台 due.harness.ts（K-483 が運ぶ）。口の振る舞いは段 7 の K-387 の hooks（apps/api/src/hooks/ticket-update.ts）の欄の表に、K-440・K-459 の後ろにこの葉が組を足す（組が複数でも通る・断れば取引ごと戻るのは K-440 の振り分け）。
+// 土台 due.harness.ts（K-483 が運ぶ）。口の振る舞いは段 7 の K-387 の hooks（apps/api/src/hooks/ticket-update.ts）の欄の表に、K-440・K-564・K-583 の後ろにこの葉が組を足す（組が複数でも通る・断れば取引ごと戻るのは K-440 の振り分け）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -76,7 +76,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect(ls[0]!.id).toBe(d["message_id"]);
     expect([ls[0]!.author_member_id, ls[0]!.created_by]).toEqual([boss.id, boss.id]);
     expect(ls[0]!.body).toBe(`高本 が期限を ${mmdd(jst(5))} → ${mmdd(jst(10))} に変えた（理由：先方の都合）`);
-    expect(ls[0]!.changes).toEqual([{ field: "due_on", from: jst(5), to: jst(10), note: "先方の都合" }]);
+    expect(ls[0]!.changes).toEqual([{ field: "due_on", from: jst(5), to: jst(10), raw_from: jst(5), raw_to: jst(10), note: "先方の都合" }]);
     expect(await notices(t.id)).toHaveLength(0);
   });
 
@@ -200,7 +200,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     expect((await row(t.id)).due_on).toBeNull();
     const ls = await lines(t.id);
     expect(ls[0]!.body).toBe("高本 が期限をなくした（理由：日を決めずに進める）");
-    expect(ls[0]!.changes).toEqual([{ field: "due_on", from: jst(5), to: null, note: "日を決めずに進める" }]);
+    expect(ls[0]!.changes).toEqual([{ field: "due_on", from: jst(5), to: null, raw_from: jst(5), raw_to: null, note: "日を決めずに進める" }]);
     const t2 = await ticket({ due: jst(5) });
     expect((await patch(writer, t2.id, due(null, "なくす"))).status).toBe(200);
     expect((await notices(t2.id)).map((n) => n.member_id)).toEqual([boss.id]);
@@ -217,7 +217,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     const ls = await lines(t.id);
     expect(ls).toHaveLength(1);
     expect(ls[0]!.body).toBe(`高本 が期限を ${mmdd(jst(7))} に決めた（理由：着手の日が決まった）`);
-    expect(ls[0]!.changes).toEqual([{ field: "due_on", from: null, to: jst(7), note: "着手の日が決まった" }]);
+    expect(ls[0]!.changes).toEqual([{ field: "due_on", from: null, to: jst(7), raw_from: null, raw_to: jst(7), note: "着手の日が決まった" }]);
   });
 
   it("K483-API-011 開始日だけ直す：理由は要らない・200・変更の 1 行「高本 が開始日を MM/DD → MM/DD に変えた」（理由の字は無い）・changes は start_on だけ・お知らせは出ない（期限が変わらないので）", async () => {
@@ -228,7 +228,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
     const ls = await lines(t.id);
     expect(ls).toHaveLength(1);
     expect(ls[0]!.body).toBe(`佐藤 が開始日を ${mmdd(jst(2))} → ${mmdd(jst(4))} に変えた`);
-    expect(ls[0]!.changes).toEqual([{ field: "start_on", from: jst(2), to: jst(4) }]);
+    expect(ls[0]!.changes).toEqual([{ field: "start_on", from: jst(2), to: jst(4), raw_from: jst(2), raw_to: jst(4) }]);
     const d = (await json(r)).data as Record<string, unknown>;
     expect(Object.keys(d["ticket"] as object).sort()).toEqual(["id", "number", "start_on", "updated_at"]);
     expect(await notices(t.id)).toHaveLength(0);
@@ -246,6 +246,7 @@ describe("K-483 期限を変える（updateTicket の期限の組・本物の DB
       `佐藤 が期限を ${mmdd(jst(5))} → ${mmdd(jst(8))} に変えた（理由：全体を後ろへ）・開始日を ${mmdd(jst(1))} → ${mmdd(jst(3))} に変えた`,
     );
     expect(ls[0]!.changes.map((c) => c.field)).toEqual(["due_on", "start_on"]);
+    expect(ls[0]!.changes.map((c) => [c.raw_from, c.raw_to])).toEqual([[jst(5), jst(8)], [jst(1), jst(3)]]);
     const d = (await json(r)).data as Record<string, unknown>;
     expect(Object.keys(d["ticket"] as object).sort()).toEqual(["due_on", "id", "number", "start_on", "updated_at"]);
     expect((await notices(t.id)).map((n) => n.member_id)).toEqual([boss.id]);
