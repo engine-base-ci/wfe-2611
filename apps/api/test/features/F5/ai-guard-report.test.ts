@@ -83,6 +83,15 @@ const nothing = async (s: Scene): Promise<void> => {
   expect(await toolAudits(s)).toBe(0);
 };
 
+/** 試し打ちの phase にする（K-746 の migration が要る。無ければ check の違反の文を出さずに分かる文で落とす） */
+const toDryRun = async (job: string): Promise<void> => {
+  try {
+    await h.admin.query("update action_runs set phase = 'dry_run' where bridge_job_id = $1", [job]);
+  } catch {
+    throw new Error("試し打ちの phase がまだ入っていない（K-746 の migration の前）");
+  }
+};
+
 describe("K-738 守れていなかったと知らせる（DB の関数 app.ticket_tool_guard_report）", () => {
   it("K738-API-001 必ず守るから入った確認項目を指して知らせると、ai_self_reported が 1 つ数えられ、やり取りに「AI が直しました」の行・証跡 2 つ（道具の呼び出し・数えた）。答えは ok・id・counted", async () => {
     await h.ready();
@@ -220,7 +229,7 @@ describe("K-738 守れていなかったと知らせる（DB の関数 app.ticke
     await nothing(s);
     // 試し打ち（最新の実行が phase dry_run）の仕事は確認項目を変えない仕事：null で何も書かない
     const dry = await mkRun(s);
-    await h.admin.query("update action_runs set phase = 'dry_run' where bridge_job_id = $1", [dry.job]);
+    await toDryRun(dry.job);
     expect(await report(dry, s.specs.co)).toBeNull();
     await nothing(s);
     const live = await mkRun(s);
@@ -231,7 +240,7 @@ describe("K-738 守れていなかったと知らせる（DB の関数 app.ticke
     await h.ready();
     const a = await scene(h, "k738-008a");
     const ra = await mkRun(a);
-    await h.admin.query("update members set suspended_at = now() where id = $1", [a.w.mem1.id]);
+    await h.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [a.w.mem1.id]);
     expect(await report(ra, a.specs.co)).toBeNull();
     await nothing(a);
     const b = await scene(h, "k738-008b");

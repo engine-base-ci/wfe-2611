@@ -87,7 +87,7 @@ async function mine(p: Person, n: number, o: { prefix?: string; irreversible?: b
 }
 const spec = (t: Ticket, checked: boolean) =>
   f.admin.query(
-    "insert into test_specs (tenant_id, ticket_id, title, checked_at, checked_by_ai, created_by, updated_by) values ($1, $2, '確認 1 件', $3, $4, $5, $5)",
+    "insert into test_specs (tenant_id, ticket_id, title, check_kind, checked_at, checked_by_ai, created_by, updated_by) values ($1, $2, '確認 1 件', 'human', $3, $4, $5, $5)",
     [t.tenant, t.id, checked ? new Date().toISOString() : null, checked, boss.id],
   );
 const bulkAudits = () =>
@@ -425,7 +425,7 @@ describe("K-768 まとめて承認（bulkApprove：1 件ずつ・1 件ごとの�
   it("K768-API-017 動かす AI が使えない（任せた人が外された）：承認は記録され updated に入る（承認の後の実行はその場で止まりになる・1 件承認する口と同じ）。ほかの物には影響しない", async () => {
     const a = await approver("まとめる人 17");
     const [p, q] = await mine(a, 2);
-    await f.admin.query("update members set suspended_at = now() where id = $1", [p!.d.by.id]);
+    await f.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [p!.d.by.id]);
     const done = await dataOf<Done>(
       await bulk(
         a,

@@ -173,7 +173,7 @@ describe("K-746 試し打ちを始める：状態 × 入口 × 利用者の状�
     const { t, d } = await pending({ assignee: boss });
     await giveEmail(d.by, "delegator-k746@example.com"); // 任せた人（動かす人）にもメールアドレスがある
     await f.admin.query(
-      "insert into test_specs (tenant_id, ticket_id, title, created_by, updated_by) values ($1, $2, '確認 1 件', $3, $3)",
+      "insert into test_specs (tenant_id, ticket_id, title, check_kind, created_by, updated_by) values ($1, $2, '確認 1 件', 'human', $3, $3)",
       [t.tenant, t.id, boss.id],
     ); // 確認項目が 1 件ある（作る段の prompt なら「チェックを付けてから終わる」の指示が付く物）
     const s = await started(boss, t);
@@ -277,7 +277,7 @@ describe("K-746 試し打ちを始める：状態 × 入口 × 利用者の状�
     const reasons: string[] = [];
     // 止められた
     const a = await pending();
-    await f.admin.query("update members set suspended_at = now() where id = $1", [a.d.by.id]);
+    await f.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [a.d.by.id]);
     // PC を外した
     const b = await pending();
     await f.admin.query("update sessions set revoked_at = now() where member_id = $1 and kind_id = 'bridge'", [
@@ -495,7 +495,7 @@ describe("K746-API-011〜 試し打ちの結末（app.dry_run_job_end と引き�
     // 任せた人が止められた
     const b = await pending();
     const sb = await running(b.t, b.d);
-    await f.admin.query("update members set suspended_at = now() where id = $1", [b.d.by.id]);
+    await f.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [b.d.by.id]);
     expect((await dryRuns(b.t.id))[0]).toMatchObject({ status_id: "stopped" });
     expect(await jobRow(sb.job_id)).toMatchObject({ state_id: "stopped" });
     expect(await stageKeyOf(b.t.id)).toBe("awaiting_approval");
@@ -607,13 +607,16 @@ describe("K746 失敗・契約・DB の形", () => {
   it("K746-DB-002 実行の phase に dry_run を足した：dry_run は入り、知らない名前は入らない。前の make・execute・空は前のまま通る。作る段の仕事を渡した app.dry_run_job_end は null を返し何も書かない（K-731 の呼び口は前のまま通る）", async () => {
     const t = await ticket();
     const d = await delegated(t);
-    const ok = (phase: string | null) =>
-      f.admin.query(
-        "insert into action_runs (tenant_id, scope_id, ticket_id, phase, status_id) values ($1, $2, $3, $4, 'done')",
-        [t.tenant, t.scope, t.id, phase],
-      );
-    for (const ph of ["dry_run", "make", "execute", null]) await expect(ok(ph)).resolves.toBeDefined();
-    await expect(ok("bogus")).rejects.toThrow(/action_runs_phase_check/);
+    // check を壊す書き込みはしない（実装の前の準備の赤と見分けるため）：定義の字で見る
+    const def = (
+      await f.admin.query<{ d: string }>(
+        "select pg_get_constraintdef(c.oid) as d from pg_constraint c where c.conname = 'action_runs_phase_check' and c.conrelid = 'action_runs'::regclass",
+      )
+    ).rows[0]!.d;
+    for (const ph of ["dry_run", "make", "execute"]) expect(def).toContain(`'${ph}'`);
+    expect(def).toMatch(/phase IS NULL/i);
+    expect(def).not.toContain("bogus");
+    expect(Number((def.match(/'[a-z_]+'/g) ?? []).length)).toBe(3);
     const before = await num("select count(*) as n from ticket_messages where ticket_id = $1", [t.id]);
     const v = (
       await f.admin.query<{ v: unknown }>("select app.dry_run_job_end($1, 'done', '結果', null, null) as v", [

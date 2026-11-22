@@ -9,11 +9,20 @@ import { breachLines, breachRows, finishJob, scene } from "../F9/knowledge.guard
 
 const h = setupKnowledge();
 
+/** 試し打ちの phase にする（K-746 の migration が要る。無ければ check の違反の文を出さずに分かる文で落とす） */
+const toDryRun = async (job: string): Promise<void> => {
+  try {
+    await h.admin.query("update action_runs set phase = 'dry_run' where bridge_job_id = $1", [job]);
+  } catch {
+    throw new Error("試し打ちの phase がまだ入っていない（K-746 の migration の前）");
+  }
+};
+
 describe("K-779 試し打ちの仕事は破られた数に数えない", () => {
   it("K779-API-006 最新の実行が試し打ち（phase dry_run）の仕事が結果つきで終わっても、必ず守るの未チェックは数えず（行 0）、やり取りにも証跡にも「守れていなかった決まり」が出ない", async () => {
     await h.ready();
     const s = await scene(h, "k779-006");
-    await h.admin.query("update action_runs set phase = 'dry_run' where bridge_job_id = $1", [s.job]);
+    await toDryRun(s.job);
     await finishJob(h, s.job);
     expect(await breachRows(h, s.ticket)).toEqual([]);
     expect(await breachLines(h, s.ticket)).toEqual([]);

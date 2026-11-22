@@ -182,13 +182,13 @@ describe("K-766 開き直して 2 回目に完了にしたときの完了のお�
     await executed(t);
     await done(t, boss);
     await reopen(t);
-    await f.admin.query("update members set suspended_at = now() where id = $1", [writer.id]);
+    await f.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [writer.id]);
     try {
       await done(t, boss);
       expect(await notes(t, writer.id)).toHaveLength(1);
       expect(await stageKeyOf(t.id)).toBe("done");
     } finally {
-      await f.admin.query("update members set suspended_at = null where id = $1", [writer.id]);
+      await f.admin.query("update members set suspended_at = null, suspended_by = null where id = $1", [writer.id]);
     }
   });
 
