@@ -39,15 +39,20 @@ export async function startSettings(hookFiles: readonly string[]): Promise<Setti
   const json = async (r: Response): Promise<Json> => (await r.json()) as Json;
   const one: Settings["one"] = async (sql, p = []) => (await f.admin.query<{ id: string }>(sql, p)).rows[0]!.id;
   const n: Settings["n"] = async (sql, p = []) => Number((await f.admin.query<{ n: string }>(sql, p)).rows[0]!.n);
-  const grant = (w: { tenantId: string }, member: string, kinds: readonly string[]) =>
-    Promise.all(
-      kinds.map((k) =>
+  // 権限の種類は、その木に在る物だけを渡す（custom_fields は段 5 の K-563 の表。K-705 は段 5 に依存しないので、K-705 だけの木には無い）
+  const grant = async (w: { tenantId: string }, member: string, kinds: readonly string[]) => {
+    const have = (
+      await f.admin.query<{ key: string }>("select key from target_kinds where key = any($1::text[])", [[...kinds]])
+    ).rows.map((r) => r.key);
+    await Promise.all(
+      have.map((k) =>
         f.admin.query(
           "insert into permissions (tenant_id, grantee_member_id, target_kind_id, ability_id, scope_id) values ($1, $2, $3, 'edit', null)",
           [w.tenantId, member, k],
         ),
       ),
     );
+  };
   const world: Settings["world"] = async (label) => {
     const c = await f.company(`${label} ${Math.random().toString(36).slice(2, 7)}`, "EG");
     const admin = await f.person(c.tenantId, c.rootScope, { name: "管理者", ticketAbility: "edit" });

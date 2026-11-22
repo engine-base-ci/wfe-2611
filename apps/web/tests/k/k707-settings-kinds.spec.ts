@@ -72,26 +72,6 @@ test("K707-UI-002 道を開くと見出し「チケットの設定」と 3 つ�
   expect(mk.count("stages") + mk.count("fields")).toBe(0);
 });
 
-test("K707-UI-003 左のバーの「ワークスペースの管理」の第 2 ナビに「チケットの設定」があり（「決まり」の字は無い）押すと道に移って今の場所の印・「記録」「設定」は押せない形のまま", async ({
-  page,
-}) => {
-  await mockSettings(page);
-  await openAt(page, "", 1440);
-  const sub = page.locator('aside[aria-label="ワークスペースの管理の中"]');
-  await expect(sub.getByText("決まり", { exact: true })).toHaveCount(0);
-  await expect(sub.getByRole("link", { name: /^チケットの設定/ })).toHaveAttribute("aria-current", "page");
-  await expect(sub.getByRole("link", { name: /^メンバー/ })).not.toHaveAttribute("aria-disabled", "true");
-  for (const n of ["記録", "設定"])
-    await expect(sub.locator(".k-me-sub-i").filter({ hasText: n })).toHaveAttribute("aria-disabled", "true");
-  await sub.getByRole("link", { name: /^メンバー/ }).click();
-  await expect(page).toHaveURL(/\/members$/);
-  await page
-    .locator('aside[aria-label="ワークスペースの管理の中"]')
-    .getByRole("link", { name: /^チケットの設定/ })
-    .click();
-  await expect(page).toHaveURL(new RegExp(`${PATH}$`));
-});
-
 test("K707-UI-004 種別の一覧：名前・「ひな形あり／なし」・色の点・先頭が選ばれる・?id= が無い物を指すと先頭・HTML の入った名前は文字として出て動かない", async ({
   page,
 }) => {

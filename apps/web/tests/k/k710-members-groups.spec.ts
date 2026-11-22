@@ -7,6 +7,7 @@
 import { expect, test, type Browser, type Page, type Request, type Route } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { WS_PAIRS, WS_WIDTHS, matchWs } from "./f9-ws-match";
+import { mockSettings } from "./settings-mock";
 
 const PATH = "/members";
 const SEC = 'section[aria-labelledby="members-title"]';
@@ -396,4 +397,28 @@ test("K710-UI-014 口が 503 のときは K-420 のまま「メンバーを読�
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(page.locator(".k-f9m-head")).toHaveCount(3);
   expect(n).toBe(2);
+});
+
+test("K710-UI-015 左のバーの「ワークスペースの管理」の第 2 ナビ：「チケットの設定」が押せるリンク（道 /workspace/ticket-settings・「決まり」の字は無い）・メンバーが今の場所の印・「記録」「設定」は押せない形のまま・押すとチケットの設定の画面に移り、そこでは「チケットの設定」が今の場所の印", async ({
+  page,
+}) => {
+  await mockMembers(page);
+  await mockSettings(page);
+  await openMembers(page);
+  const sub = page.locator('aside[aria-label="ワークスペースの管理の中"]');
+  await expect(sub.getByText("決まり", { exact: true })).toHaveCount(0);
+  await expect(sub.getByRole("link", { name: /^メンバー/ })).toHaveAttribute("aria-current", "page");
+  const ts = sub.getByRole("link", { name: /^チケットの設定/ });
+  await expect(ts).toHaveAttribute("href", "/workspace/ticket-settings");
+  await expect(ts).not.toHaveAttribute("aria-disabled", "true");
+  for (const n of ["記録", "設定"])
+    await expect(sub.locator(".k-me-sub-i").filter({ hasText: new RegExp(`^\\s*${n}\\s*$`) })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  await ts.click();
+  await expect(page).toHaveURL(/\/workspace\/ticket-settings$/);
+  await expect(
+    page.locator('aside[aria-label="ワークスペースの管理の中"]').getByRole("link", { name: /^チケットの設定/ }),
+  ).toHaveAttribute("aria-current", "page");
 });
