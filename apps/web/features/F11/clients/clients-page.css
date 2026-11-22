@@ -145,7 +145,7 @@
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-body-sm);
 }
-.k-f11c-recent span {
+.k-f11c-recent li > span:nth-child(2) {
   flex: 1 1 0;
   min-width: 0;
 }
