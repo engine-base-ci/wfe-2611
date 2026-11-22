@@ -20782,7 +20782,9 @@
    "canvas": [],
    "canvas_none": "見た目を変えないチケット（試験の準備の直し）。正の絵の組は持たない",
    "apis": [],
-   "affects": [],
+   "affects": [
+    "\"@kaname/api\""
+   ],
    "ci_wide": [
     "ci"
    ],
