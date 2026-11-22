@@ -123,5 +123,36 @@ class OnlyTheVariable(unittest.TestCase):
             self.assertEqual(ln.strip(), "runs-on: {RUNS_ON}", "作り手の runs-on の行はどれも定義の名前を差す（台の名前を直に書かない）")
 
 
+class OnlyHandStartedTriggers(unittest.TestCase):
+    """公開のリポジトリで流す前提：外（fork・コメント・PR）から勝手に起こせる引き金が無い。台の変数が無い公開側で、既定の self-hosted に載る抜け道を作らない"""
+
+    BANNED = ("pull_request", "pull_request_target", "issue_comment", "workflow_run", "pull_request_review", "pull_request_review_comment", "schedule", "repository_dispatch", "issues", "fork")
+
+    @staticmethod
+    def on_of(name: str) -> dict:
+        doc = load(name)
+        on = doc.get("on", doc.get(True))   # YAML 1.1 は on を True に読む
+        return on if isinstance(on, dict) else {k: None for k in (on if isinstance(on, list) else [on])}
+
+    def test_K640_CI_007_triggers_are_hand_tag_release_only_and_secrets_are_narrow(self):
+        want = {"v3-gate.yml": {"workflow_dispatch"}, "staging-e2e.yml": {"workflow_dispatch"}, "release-gate.yml": {"workflow_dispatch", "push", "release"}}
+        for wf, keys in want.items():
+            with self.subTest(wf):
+                on = self.on_of(wf)
+                self.assertEqual(set(on), keys, f"{wf} の on: は今の集合と 1 字も違わない")
+                self.assertFalse(set(on) & set(self.BANNED), f"{wf}：外から起こせる引き金がある")
+        rel = self.on_of("release-gate.yml")
+        self.assertEqual(rel["push"], {"tags": ["v*"]}, "push はタグ v* だけ（枝の引き金 branches を持たない）")
+        self.assertEqual(rel["release"], {"types": ["published"]})
+        self.assertNotIn("permissions", load("v3-gate.yml"), "（前提）v3-gate は定義の頭に permissions を持たない")
+        self.assertEqual(sorted(set(re.findall(r"secrets\.([A-Za-z0-9_]+)", text("v3-gate.yml")))), ["GITHUB_TOKEN"], "v3-gate の秘密は GITHUB_TOKEN だけ")
+        self.assertEqual(sorted(set(re.findall(r"secrets\.([A-Za-z0-9_]+)", text("staging-e2e.yml")))), ["STAGING_API_BASE", "STAGING_BASE_URL", "STAGING_DATABASE_READ_URL", "STAGING_RESEND_READ_KEY"], "staging の秘密は STAGING_ の 4 つだけ")
+        self.assertNotIn("secrets.", text("release-gate.yml"), "release-gate は秘密を使わない")
+        for wf in WORKFLOWS:
+            self.assertNotRegex(text(wf), r"secrets\s*:\s*inherit|toJSON\(\s*secrets", f"{wf}：秘密をまとめて渡さない")
+        gated = [j for j, v in load("v3-gate.yml")["jobs"].items() if "pull_request" in str(v.get("if", ""))]
+        self.assertEqual(sorted(gated), ["auto-merge", "task-gate"], "pull_request の条件を読む組は今の 2 つだけ（引き金が無いので動かない）")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
