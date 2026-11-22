@@ -289,13 +289,13 @@
 }
 .k-inv-tab {
   padding: var(--k-s-sm) var(--k-s-xs);
-  border-bottom: 2px solid transparent;
+  border-bottom: var(--k-c-detail-tab-border-bottom);
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-body);
   text-decoration: none;
 }
 .k-inv-tab[aria-current="page"] {
-  border-bottom-color: var(--k-primary);
+  border-bottom: var(--k-c-list-view-border-bottom);
   color: var(--k-on-surface);
   font-weight: var(--k-fw-label-md);
 }
