@@ -76,6 +76,21 @@ def choice_summary(measure: dict) -> str:
             f"<b>一番大きいずれは {mx}px</b>（1px 以下が合格）。状態ごとの数は各状態の上に「選択と字のずれ」として載せた。</p>")
 
 
+AUDIT_KINDS = [("over", "はみ出し"), ("cut", "切れ"), ("vfold", "縦折れ"), ("touch", "くっつき"),
+               ("edge", "端の余白"), ("bfold", "ボタンの字の折れ"), ("align", "選択の丸と字のずれ"), ("fixed", "固定の帯の重なり")]
+
+
+def audit_summary(shots: Path) -> str:
+    """mock_audit.mjs の audit.json（写しの置き場に写して置く）の 8 つの数を載せる"""
+    ap = shots / "audit.json"
+    if not ap.exists():
+        return ""
+    t = json.loads(ap.read_text(encoding="utf-8"))["totals"]
+    cells = "・".join(f"{name} {t.get(k, 0)}" for k, name in AUDIT_KINDS)
+    return (f"<h2>崩れの検査（mock_audit・幅 375・768・1440）</h2><p>全部の状態を 3 つの幅で開き、8 つを数えた：<b>{html.escape(cells)}</b>"
+            "（全部 0 が合格）。上の帯の下にくっついている箱も別に数えた：作る画面の頭は 0。上の帯に付いて残るのは、スマホの会話の頭の帯（端から端）と、チケットの右のパネル（縦いっぱいの柱）だけで、どちらも帯としての作り。</p>")
+
+
 def main() -> None:
     shots, dest = Path(sys.argv[1]), Path(sys.argv[2])
     states = ENTRY.findall(MOCKS.read_text(encoding="utf-8"))
@@ -126,6 +141,7 @@ def main() -> None:
         "<h1>段 6 の下絵（F5 AI に任せて、確かめて、終える）</h1>"
         f"<p>本番と同じ部品で作ったモック（/dev/mock/f5）の写し。{len(states)} 状態・幅 375 と 1440。状態ごとに左がパソコン（幅 1440）、右がスマホ（幅 375・実寸に近い大きさ）。各状態の上の数は 375・768・1440 で測った「横のはみ出し」「右端で切れている要素」「固定の帯のずれ」（全部 0 が合格）と「選択と字のずれ」（1px 以下が合格）。字は仮の所があります（キャンバスに絵が無い状態）。</p>"
         + RESEARCH
+        + audit_summary(shots)
         + choice_summary(measure)
         + f"<h2>目次</h2><ul class=\"toc\">{''.join(toc)}</ul>"
         + "".join(body)

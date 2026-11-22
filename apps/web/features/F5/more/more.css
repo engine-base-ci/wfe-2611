@@ -185,6 +185,18 @@
   margin-left: var(--k-s-xs);
   font-variant-numeric: tabular-nums;
 }
+/* 絞り込みの札：字と枠の上下の間を spacing.xs 以上に（正本の高さ 26px の札は字の行 20px で 3px しか空かない） */
+.k-ap-chips .k-ap-chip {
+  padding-block: var(--k-s-xs);
+}
+/* 題名の枡（題名＋下の小さい説明の 2 行）：枡の上下の間を spacing.xs に */
+.k-ap-table td.k-ap-title {
+  padding-block: var(--k-s-xs);
+}
+/* 詳細の頭：段の札と下の行の押し物の間を spacing.sm 以上に（F4 の頭は 6px・段 5 に申し送り・段 12 と同じ直し） */
+.k-detail-meta.k-f5-meta {
+  padding-bottom: var(--k-s-xs);
+}
 .k-ap-chip[aria-disabled="true"] .k-more-count {
   opacity: 1;
 }
@@ -508,6 +520,7 @@
   .k-more-focus-card .k-artifact-card .k-artifact-acts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--k-s-sm);
   }
   .k-more-stack .k-artifact-card .k-artifact-acts .k-btn,
   .k-more-focus-card .k-artifact-card .k-artifact-acts .k-btn {
@@ -683,10 +696,11 @@
   .k-dialog[data-size]:has(.k-more-sheetmark) {
     top: auto;
     bottom: 0;
-    margin: 0;
-    width: 100%;
-    max-width: 100%;
-    border-radius: var(--k-r-lg) var(--k-r-lg) 0 0;
+    /* 画面の左右の端から spacing.md 離して浮かせる（端に付けない） */
+    margin: 0 auto var(--k-s-md);
+    width: calc(100% - var(--k-s-md) * 2);
+    max-width: calc(100% - var(--k-s-md) * 2);
+    border-radius: var(--k-r-lg);
   }
   .k-dialog:has(.k-more-sheetmark) .k-dialog-actions > .k-btn {
     flex: 1 1 0;
@@ -765,4 +779,27 @@
   .k-more-mcard-pick {
     flex: none;
   }
+}
+
+/* 成果物のカードの押し物：折り返したときの上下の間を spacing.sm に（正本の 6px は折り返すと押し物どうしがくっつく） */
+.k-artifact-acts {
+  gap: var(--k-s-sm);
+}
+
+/* 小窓の組（次は誰が直すか）：組の名前を枠の線の上に載せず、枠の中の 1 行目に置く（枠と字がくっつかない） */
+.k-dialog-group > legend {
+  float: left;
+  width: 100%;
+  margin-bottom: var(--k-s-xs);
+  padding: 0;
+}
+.k-dialog-group > legend + * {
+  clear: both;
+}
+
+/* 空のときの見出しと説明：狭い幅で最後の 1〜2 字だけが次の行に落ちないよう、行の長さをそろえて折る */
+.k-state[data-state="empty"] :is(h1, h2, h3, p) {
+  text-wrap: balance;
+  /* 日本語は文節の切れ目で折る（語の途中で折らない） */
+  word-break: auto-phrase;
 }

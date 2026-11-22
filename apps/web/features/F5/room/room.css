@@ -496,7 +496,7 @@
 .k-room-convs {
   display: flex;
   flex-direction: column;
-  gap: var(--k-s-xs);
+  gap: var(--k-s-sm);
   min-width: 0;
 }
 .k-room-convs-tools {
@@ -692,6 +692,8 @@
 .k-room-panel-thread {
   flex: 1 1 auto;
   min-height: 0;
+  /* 会話が長いときは会話の中で送る（下の「見ている」と書く欄に重ねない） */
+  overflow-y: auto;
 }
 .k-room-looking {
   margin: 0;
@@ -1091,7 +1093,7 @@
   }
 }
 .k-room-passed {
-  margin: 0;
+  margin: 0 0 var(--k-s-xs);
   max-width: 100%;
   padding: var(--k-c-chat-chip-pad);
   border-radius: var(--k-c-chat-chip-radius);
@@ -1203,7 +1205,7 @@
 .k-room-starters {
   display: flex;
   flex-direction: column;
-  gap: var(--k-s-xs);
+  gap: var(--k-s-sm);
   margin: var(--k-s-sm) 0 0;
   padding: 0;
   list-style: none;
@@ -1232,6 +1234,8 @@
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: var(--k-s-md);
   align-items: start;
+  /* 上の帯（パンくず）から spacing.md 離す（ページの型の帯が無い画面なので、本文の箱の上の余白は 0） */
+  margin-top: var(--k-s-md);
 }
 .k-room-ct-form {
   min-width: 0;
@@ -1241,6 +1245,10 @@
   flex-direction: column;
   gap: var(--k-s-md);
   min-width: 0;
+}
+/* 項目名の行に「AI の案」「直しました」の札が載るので、項目名と欄の間を spacing.sm に（札が欄にくっつかない） */
+.k-room-cf .k-field {
+  gap: var(--k-s-sm);
 }
 .k-room-cf-head {
   display: flex;
@@ -1424,7 +1432,7 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: var(--k-s-xs);
+  gap: var(--k-s-sm);
 }
 .k-room-cf-checks > ul > li {
   padding: var(--k-s-sm) var(--k-s-md);
@@ -1496,6 +1504,10 @@
   .k-room-cf-how {
     display: none;
   }
+  /* 会話の画面は頭の帯が上の帯の下に付く（帯どうし） */
+  .k-room-ct[data-mview="chat"] {
+    margin-top: 0;
+  }
   .k-room-ct[data-mview="form"] > .k-room-cc,
   .k-room-ct[data-mview="chat"] > .k-room-ct-form {
     display: none;
@@ -1512,7 +1524,7 @@
     background: var(--k-card);
     border-bottom: var(--k-c-detail-rule-border);
     min-height: calc(var(--k-s-xl) + var(--k-s-sm));
-    margin-inline: calc(var(--k-s-md) * -1);
+    margin-inline: calc(var(--k-s-lg) * -1);
   }
   .k-room-cc-bar .k-room-back {
     display: grid;
@@ -1525,9 +1537,68 @@
     bottom: var(--k-c-shell-tabs-height);
     z-index: 1;
     margin-top: auto;
-    margin-inline: calc(var(--k-s-md) * -1);
+    margin-inline: calc(var(--k-s-lg) * -1);
     border: 0;
     border-top: var(--k-c-chat-composer-border);
     border-radius: 0;
   }
+}
+
+/* やったことの記録が空のとき：点線の箱をカードの枠から spacing.md 内側に（枠と点線が重ならない） */
+.k-room-flush > .k-state[data-state="empty"] {
+  margin: var(--k-s-md);
+}
+@media (max-width: 767px) {
+  .k-room-flush > .k-state[data-state="empty"] {
+    margin: 0;
+  }
+}
+
+/* 確認項目の行：項目の字が「外す」と並んで入らないときは「外す」を次の行へ（短い字を 2 行に折らない） */
+.k-room-cf-checks > ul > li {
+  flex-wrap: wrap;
+}
+.k-room-cf-checks > ul > li > .k-room-choice {
+  flex: 1 1 max-content;
+  min-width: 0;
+}
+.k-room-cf-checks > ul > li > .k-btn {
+  margin-left: auto;
+}
+
+/* 空の会話の見出しと説明：狭い幅で最後の 1 字だけが次の行に落ちないよう、行の長さをそろえて折る */
+.k-room-empty > h2,
+.k-room-empty > p {
+  text-wrap: balance;
+  /* 日本語は文節の切れ目で折る（語の途中で折らない） */
+  word-break: auto-phrase;
+}
+
+/* 作る画面の会話（スマホ）：会話は画面の残りの高さ全部を使い、書く欄を下のタブの上に寄せる（話す画面と同じ） */
+@media (max-width: 767px) {
+  .k-main:has(> .k-page > .k-room-ct[data-mview="chat"]) {
+    display: flex;
+    flex-direction: column;
+  }
+  .k-main > .k-page:has(> .k-room-ct[data-mview="chat"]) {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+  }
+  .k-page > .k-room-ct[data-mview="chat"] {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .k-room-ct[data-mview="chat"] > .k-room-cc {
+    flex: 1 1 auto;
+  }
+}
+
+/* 空のときの見出しと説明：狭い幅で最後の 1〜2 字だけが次の行に落ちないよう、行の長さをそろえて折る */
+.k-state[data-state="empty"] :is(h1, h2, h3, p) {
+  text-wrap: balance;
+  /* 日本語は文節の切れ目で折る（語の途中で折らない） */
+  word-break: auto-phrase;
 }

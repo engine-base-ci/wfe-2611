@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { DocTools, PageBody, Prose, Shell, Toaster } from "@/components/k";
 import { DetailTitle, InertButton, StagePill } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/ticket-detail.css";
+import "@/features/F5/more/more.css";
 import { RoomHead, type RoomTab } from "@/features/F5/room/head";
 import { AiPanelTabs, TicketMobileBar } from "@/features/F5/room/ticket-talk";
 import type { Theme } from "@/lib/theme";
@@ -110,7 +111,7 @@ export function TicketFrame({
           <TicketMobileBar ticket={no} title={title} />
           <section className="k-root k-page" aria-labelledby="ticket-title">
             <article className="k-detail-card">
-              <div className="k-detail-meta">
+              <div className="k-detail-meta k-f5-meta">
                 <span data-part="kind" className="k-detail-kind" data-tone="primary">
                   タスク
                 </span>

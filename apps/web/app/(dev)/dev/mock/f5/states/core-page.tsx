@@ -19,7 +19,7 @@ const STAGES: Record<StageKey, string> = { doing: "作業中", awaiting_approval
 
 function Meta({ stage }: { stage: StageKey }) {
   return (
-    <div className="k-detail-meta">
+    <div className="k-detail-meta k-f5-meta">
       <span data-part="kind" className="k-detail-kind" data-tone="primary">
         タスク
       </span>
