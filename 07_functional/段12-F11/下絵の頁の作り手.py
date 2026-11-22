@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MOCK_DIR = ROOT / "apps/web/app/(dev)/dev/mock/f11"
-MOCK_FILES = ("mocks-cu.tsx", "mocks-cp.tsx")
+MOCK_FILES = ("mocks.tsx",)
 ENTRY = re.compile(
     r'\{\s*id: "([^"]+)",\s*no: "([^"]+)",\s*screen: "[^"]+",\s*ps: "([^"]+)",\s*label: "([^"]+)",'
 )

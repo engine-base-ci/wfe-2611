@@ -10,7 +10,7 @@ const { chromium } = createRequire(`${process.cwd()}/package.json`)("@playwright
 const out = process.argv[2];
 const head = process.argv[3] ?? "";
 const PORT = process.argv[4] ?? "3477";
-const src = ["mocks-cu.tsx", "mocks-cp.tsx"].map((f) => readFileSync(`app/(dev)/dev/mock/f11/${f}`, "utf8")).join("\n");
+const src = ["mocks.tsx"].map((f) => readFileSync(`app/(dev)/dev/mock/f11/${f}`, "utf8")).join("\n");
 const ids = [...src.matchAll(/\{\s*id: "([^"]+)",\s*no:/g)].map((m) => m[1]).filter((id) => id.startsWith(head));
 mkdirSync(out, { recursive: true });
 const b = await chromium.launch();
