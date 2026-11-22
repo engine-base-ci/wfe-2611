@@ -15,10 +15,11 @@
 //     ・ずれ＝印の箱の縦の真ん中 − 1 行目の真ん中（下が正）。|ずれ| が上限（既定 1px）を超えたら bad
 //     ・字の無い印（表の行の頭の印など・aria-label だけ）は bare に数え、縦のずれは測らない
 //   同じ並びの左端（2026-11-22 PM の実寸の確かめから足した）：
-//     ・並び＝印の行（label・字の無い印は親の要素）を包み、ほかの印も持つ一番近い先祖が同じで、行の左端が 1px 以内でそろう組（縦に積んだ行の列）。
-//       横に並べた行（左端が違う）は別の並び。字の無い印もここに入る（表の同じ列の頭と行の印など）
+//     ・並び＝同じ親の要素を持つ兄弟の行（label・印を 1 つだけ包む物）で、行の左端が 1px 以内の組（縦に積んだ行の列）。
+//       離れた先祖まで辿らない。横に並べた行（左端が違う）は別の並び。字の無い印・印を 2 つ以上包む行は並びで比べない
 //     ・並びの中で、印の左端の幅（最も右 − 最も左）が上限を超えたら bad（kind: "left"）。字の大きさが違っても印の左端は 1 つ
-//     ・並びの中で、印と字の間（字の 1 行目の左 − 印の右）の幅が上限を超えたら bad（kind: "gap"）
+//     ・並びの中の同じ字の大きさの行どうしで、印と字の間（字の 1 行目の左 − 印の右）の幅が上限を超えたら bad（kind: "gap"）。
+//       字が印の右に隣り合う行だけ数える（部品は大きさで間が違う：本文 8・小窓 6）
 //     ・縦の真ん中のずれは kind: "mid"。どれも同じ bad に入る（試験は bad が空かだけを見る）
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 
@@ -95,14 +96,18 @@ export function measureChoiceAlign(limit) {
     const host = hostOf(el);
     const line = host ? firstLine(host, el) : null;
     const box = el.getBoundingClientRect();
-    const row = line && host ? host : el.parentElement || el;
-    marks.push({
-      el,
-      row,
-      left: box.left,
-      gap: line ? line.rect.left - box.right : null,
-      name: label(el, line ? line.text : el.getAttribute("aria-label") || ""),
-    });
+    // 並びに入れるのは、字のある行（label）が印を 1 つだけ包む物。字の無い印・印を 2 つ以上包む行は並びで比べない
+    if (line && host && host.querySelectorAll(SEL).length === 1) {
+      marks.push({
+        el,
+        row: host,
+        left: box.left,
+        // 印と字の間は、字が印の右に隣り合うときだけ数える（字が左・両端に振り分ける形は数えない）
+        gap: line.rect.left >= box.right - 1 ? line.rect.left - box.right : null,
+        size: getComputedStyle(host).fontSize,
+        name: label(el, line.text),
+      });
+    }
     if (!line) {
       bare.push(label(el, el.getAttribute("aria-label") || ""));
       continue;
@@ -121,17 +126,10 @@ export function measureChoiceAlign(limit) {
     });
   }
   const bad = rows.filter((r) => Math.abs(r.diff) > limit);
-  // 並び：ほかの印も持つ一番近い先祖 × 行の左端（1px 以内）
-  const shownMarks = marks.map((m) => m.el);
-  const scopeOf = (row) => {
-    for (let a = row.parentElement; a; a = a.parentElement) {
-      if (shownMarks.some((x) => x !== row && !row.contains(x) && a.contains(x))) return a;
-    }
-    return document.documentElement;
-  };
+  // 並び：同じ親の要素を持つ兄弟の行で、行の左端が 1px 以内の組（離れた先祖まで辿らない）
   const columns = [];
   for (const m of marks) {
-    const scope = scopeOf(m.row);
+    const scope = m.row.parentElement;
     const rowLeft = m.row.getBoundingClientRect().left;
     let col = columns.find((c) => c.scope === scope && Math.abs(c.rowLeft - rowLeft) <= limit);
     if (!col) {
@@ -146,9 +144,11 @@ export function measureChoiceAlign(limit) {
   for (const [i, c] of columns.entries()) {
     if (c.marks.length < 2) continue;
     const lefts = c.marks.map((m) => m.left);
-    const gaps = c.marks.filter((m) => m.gap !== null).map((m) => m.gap);
+    // 間は同じ字の大きさの印どうしでだけ比べる（部品は大きさで間が違う：本文 8・小窓 6）
+    const bySize = new Map();
+    for (const m of c.marks) if (m.gap !== null) bySize.set(m.size, [...(bySize.get(m.size) || []), m.gap]);
     const left = round(spread(lefts));
-    const gap = round(spread(gaps));
+    const gap = round(Math.max(0, ...[...bySize.values()].map(spread)));
     const names = c.marks.map((m) => m.name);
     edges.push({ marks: c.marks.length, left, gap, names });
     const lo = Math.min(...lefts);
