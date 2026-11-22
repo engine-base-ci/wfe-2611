@@ -127,7 +127,7 @@ describe("K-63 承認して完了する：入力・失敗・守り（口・本�
 });
 
 describe("K-63 承認して完了する：積む仕事の中身（口・本物の DB）", () => {
-  it("K63-API-064 守り × 一覧を PC の印・取引先の人で呼ぶ：403（社内の人だけ）。何も書かない", async () => {
+  it("K63-API-064 守り × 一覧を PC の印・先方の人（権限）で呼ぶ：403（社内の人だけ）。何も書かない", async () => {
     const tm = await team("一覧を PC で呼ぶ人");
     const t = await ticket({ assignee: tm.by });
     const d = await delegated(t);

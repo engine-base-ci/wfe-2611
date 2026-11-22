@@ -287,7 +287,7 @@ describe("K-750 決めた履歴を読む：状態 × 入口 × 利用者の状�
       expect((await history(who, q)).status, q).toBe(200);
   });
 
-  it("K750-API-011 ログインしていない・PC の印・取引先の画面：401（PC・取引先は 403 か 401）。上限（1 分に 61 回）：429 と待つ秒数", async () => {
+  it("K750-API-011 ログインしていない・PC の印・先方の人（権限）の画面：401（PC・先方の人は 403 か 401）。上限（1 分に 61 回）：429 と待つ秒数", async () => {
     await loadHook("approval-history", "listApprovalHistory");
     const who = await me("上限の人");
     expect((await req("GET", "/approvals/history")).status).toBe(401);
