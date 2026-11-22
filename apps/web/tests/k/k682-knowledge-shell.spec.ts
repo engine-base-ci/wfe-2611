@@ -11,6 +11,7 @@ import {
   P_EXPENSE,
   P_GONE,
   P_INVOICE,
+  P_MAIL,
   err,
   mockKnowledge,
   msg,

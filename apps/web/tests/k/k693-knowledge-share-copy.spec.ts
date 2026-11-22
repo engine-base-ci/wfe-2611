@@ -6,9 +6,8 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { F9_WIDTHS, matchF9 } from "./f9-match";
-import { P_QUOTE, err, mockKnowledge, msg, pageExpense, pageInvoice, type KMock } from "./knowledge-mock";
+import { G_DEV, P_QUOTE, err, mockKnowledge, msg, pageExpense, pageInvoice, type KMock } from "./knowledge-mock";
 import {
-  G_DEV,
   G_KEIRI,
   G_LAW,
   P_COPY,
