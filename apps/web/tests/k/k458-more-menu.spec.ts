@@ -19,25 +19,23 @@ import { WIDTHS, alertWith, failed, msg, overflowX, verItems, versionsUrl } from
 test.use({ timezoneId: "Asia/Tokyo" });
 
 const INERT_TITLE = "まだ使えません";
-/** 開いた一覧の項目の字（下絵の順）。区切りは 4 つ目の後と 8 つ目の後 */
+/** 開いた一覧の項目の字（下絵の順）。区切りは 4 つ目の後と 7 つ目の後 */
 const LABELS = [
   "複製する",
   "ほかのグループへ移す",
   "種別を変える",
   "ひな形にする",
   "リンクをコピー",
-  "PDF にする・印刷",
   "版と差分を見る",
   "実行の記録を見る",
   "消す",
 ];
-/** 押せない 7 つ（名前は字の頭で引く。「種別を変える」「ひな形にする」は下に補足の字がつく） */
+/** 押せない 6 つ（名前は字の頭で引く。「種別を変える」「ひな形にする」は下に補足の字がつく） */
 const INERT = [
   /^ほかのグループへ移す/,
   /^種別を変える/,
   /^ひな形にする/,
   /^リンクをコピー/,
-  /^PDF にする・印刷/,
   /^実行の記録を見る/,
   /^消す/,
 ];
@@ -59,7 +57,7 @@ const openMenu = async (p: Page) => {
 
 // ================================================================ 入口・項目
 
-test("K458-UI-001 入口：詳細の頭の「…」（名前「ほかの操作」）は押せる（aria-disabled なし）。開く前はメニューが無く、口は増えない。押すとメニューが開き、項目は「複製する」「ほかのグループへ移す」「種別を変える」「ひな形にする」｜「リンクをコピー」「PDF にする・印刷」「版と差分を見る」「実行の記録を見る」｜「消す」の順（区切り 2 本）。開いても getTicket は 1 回のまま・書く口 0", async ({
+test("K458-UI-001 入口：詳細の頭の「…」（名前「ほかの操作」）は押せる（aria-disabled なし）。開く前はメニューが無く、口は増えない。押すとメニューが開き、項目は「複製する」「ほかのグループへ移す」「種別を変える」「ひな形にする」｜「リンクをコピー」「版と差分を見る」「実行の記録を見る」｜「消す」の順（区切り 2 本）。開いても getTicket は 1 回のまま・書く口 0", async ({
   page,
 }) => {
   const { v, post } = await setupMore(page);
@@ -69,7 +67,7 @@ test("K458-UI-001 入口：詳細の頭の「…」（名前「ほかの操作�
   await expect(more(page)).not.toHaveAttribute("aria-disabled", "true");
   await expect(menu(page)).toHaveCount(0);
   await openMenu(page);
-  await expect(menu(page).getByRole("menuitem")).toHaveCount(9);
+  await expect(menu(page).getByRole("menuitem")).toHaveCount(8);
   await expect(menu(page).locator(".k-f4-more-main > span:first-child")).toHaveText(LABELS);
   const order = await menu(page)
     .locator('[role="menuitem"], [role="separator"]')
@@ -87,7 +85,7 @@ test("K458-UI-001 入口：詳細の頭の「…」（名前「ほかの操作�
   expect(post.posts).toEqual([]);
 });
 
-test("K458-UI-002 対象の状態：使えるのは「複製する」と「版と差分を見る」の 2 つだけ。ほかの 7 つは aria-disabled・薄さ 0.55・title「まだ使えません」で、隠さずに出る。⌘D・⌘L の字と「準備中」の字は出ない（動かないキーの字を出さない・D-150.25）", async ({
+test("K458-UI-002 対象の状態：使えるのは「複製する」と「版と差分を見る」の 2 つだけ。ほかの 6 つは aria-disabled・薄さ 0.55・title「まだ使えません」で、隠さずに出る。⌘D・⌘L の字と「準備中」の字は出ない（動かないキーの字を出さない・D-150.25）", async ({
   page,
 }) => {
   await setupMore(page);
@@ -102,12 +100,12 @@ test("K458-UI-002 対象の状態：使えるのは「複製する」と「版�
     await expect(it, String(re)).toHaveAttribute("aria-disabled", "true");
     expect(await opacityOf(it), `${re} の薄さ`).toBeCloseTo(0.55, 3);
   }
-  await expect(menu(page).locator(`[title="${INERT_TITLE}"]`)).toHaveCount(7);
+  await expect(menu(page).locator(`[title="${INERT_TITLE}"]`)).toHaveCount(6);
   await expect(menu(page)).not.toContainText("⌘");
   await expect(menu(page)).not.toContainText("準備中");
 });
 
-test("K458-UI-003 操作の揺れ：押せない 7 つを 1 つずつ押しても、Enter を押しても、何も起きない（小窓は開かず・メニューは開いたまま・道は変わらず・口は 1 回も呼ばれない）", async ({
+test("K458-UI-003 操作の揺れ：押せない 6 つを 1 つずつ押しても、Enter を押しても、何も起きない（小窓は開かず・メニューは開いたまま・道は変わらず・口は 1 回も呼ばれない）", async ({
   page,
 }) => {
   const { v, post } = await setupMore(page);
@@ -183,7 +181,7 @@ test("K458-UI-006 利用者の状態：S1 失敗：書けない人（複製の�
   await cancel(page).click();
   await expect(dlg(page)).toHaveCount(0);
   await openMenu(page);
-  await expect(menu(page).getByRole("menuitem")).toHaveCount(9);
+  await expect(menu(page).getByRole("menuitem")).toHaveCount(8);
 });
 
 // ================================================================ 版と差分を見る
@@ -233,7 +231,7 @@ test("K458-UI-008 操作の揺れ：複製の小窓は、詳細の「複製」�
   await expect(more(page)).toBeVisible();
   await expect(dialogs).toHaveCount(0);
   await openMenu(page);
-  await expect(menu(page).getByRole("menuitem")).toHaveCount(9);
+  await expect(menu(page).getByRole("menuitem")).toHaveCount(8);
 });
 
 test("K458-UI-009 失敗：S2 失敗：「…」から移った版と差分の頁で、版の一覧を読む口が失敗（503・E-PAGE-003）しても、頁へは移り、見出し「版と差分」と正本の文の赤い箱・「もう一度読む」が出る（空のまま固まらない）。「もう一度読む」で版の一覧が出る。口は 2 回", async ({
@@ -301,7 +299,7 @@ test("K458-UI-012 操作の揺れ：メニューを開いて外（題名）を�
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(page.url()).toBe(url);
   await openMenu(page);
-  await expect(menu(page).getByRole("menuitem")).toHaveCount(9);
+  await expect(menu(page).getByRole("menuitem")).toHaveCount(8);
 });
 
 test("K458-UI-013 入口：「…」から開いた複製の小窓を閉じると、焦点が「…」に戻る（「やめる」でも Esc でも頭の「閉じる」でも）。ページの先頭に落ちない", async ({
