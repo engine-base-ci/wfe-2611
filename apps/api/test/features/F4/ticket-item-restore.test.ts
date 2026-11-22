@@ -28,7 +28,6 @@ const WHY = {
   option: "選択肢が無くなったので戻せません",
   required: "必須の項目は空に戻せません",
   gone: "この項目は消されたので戻せません",
-  estimate: "予定時間は戻せません",
   stage: "状態は段の決まりがあるので戻せません",
   assignee: "担当者は「渡す」の流れで変えます",
   parentRule: "親は 3 段までの決まりがあるので戻せません",
@@ -49,7 +48,7 @@ async function line(ticketId: string, changes: Change[], by: Person | null = w.w
 }
 const set = (id: string, cols: Record<string, unknown>) =>
   f().admin.query(`update tickets set ${Object.keys(cols).map((k, i) => `${k} = $${i + 2}`).join(", ")} where id = $1`, [id, ...Object.values(cols)]);
-const row = async (id: string) => (await f().admin.query<{ due_on: string | null; start_on: string | null; priority: string; priority_reason: string | null }>("select due_on::text as due_on, start_on::text as start_on, priority, priority_reason from tickets where id = $1", [id])).rows[0]!;
+const row = async (id: string) => (await f().admin.query<{ due_on: string | null; start_on: string | null; priority: string; priority_reason: string | null; estimate_minutes: number | null }>("select due_on::text as due_on, start_on::text as start_on, priority, priority_reason, estimate_minutes from tickets where id = $1", [id])).rows[0]!;
 const field = async (name: string, type: string, o: { options?: { id: string; name: string; position: number }[]; required?: boolean } = {}) =>
   (await f().admin.query<{ id: string }>("insert into custom_fields (tenant_id, name, field_type, options, required, position) values ($1, $2, $3, $4::jsonb, $5, 1) returning id", [w.tenantId, `${name} ${randomUUID().slice(0, 4)}`, type, JSON.stringify(o.options ?? []), o.required ?? false])).rows[0]!.id;
 const val = (ticketId: string, fieldId: string, v: unknown) =>
@@ -74,19 +73,20 @@ const counts = async (id: string) => ({
 });
 
 describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本物の DB）", () => {
-  it("K576-API-001 期限・優先度・会社の項目が変わった履歴を、点 1 の形に戻す", async () => {
+  it("K576-API-001 期限・優先度・予定時間・会社の項目が変わった履歴を、点 1 の形に戻す（予定時間は変更の行の raw_from の分に戻る）", async () => {
     const t = await fresh();
     const memo = await field("メモ", "short_text");
-    await set(t.id, { due_on: day(40), priority: "high", priority_reason: "急ぎ" });
+    await set(t.id, { due_on: day(40), priority: "high", priority_reason: "急ぎ", estimate_minutes: 180 });
     await val(t.id, memo, "新");
     await line(t.id, [{ field: "due_on", from: day(30), to: day(40), note: "延ばす" }]);
     await line(t.id, [{ field: "priority", from: "中", to: "高", note: "急ぎ" }]);
     await line(t.id, [{ field: `field:${memo}`, from: "旧", to: "新", raw_from: "旧", raw_to: "新" }]);
-    const out = await ok(await go(w.writer, t.id, { from: 1, to: 4 }));
+    await line(t.id, [{ field: "estimate_minutes", from: "1 時間", to: "3 時間", raw_from: 60, raw_to: 180 }]);
+    const out = await ok(await go(w.writer, t.id, { from: 1, to: 5 }));
     expect(out.changed).toBe(true);
-    expect(out.restored.map((x) => x.field).sort()).toEqual(["due_on", "priority", `field:${memo}`].sort());
+    expect(out.restored.map((x) => x.field).sort()).toEqual(["due_on", "estimate_minutes", "priority", `field:${memo}`].sort());
     expect(out.skipped).toEqual([]);
-    expect(await row(t.id)).toMatchObject({ due_on: day(30), priority: "mid", priority_reason: null });
+    expect(await row(t.id)).toMatchObject({ due_on: day(30), priority: "mid", priority_reason: null, estimate_minutes: 60 });
     expect(await valueOf(t.id, memo)).toBe("旧");
   });
   it("K576-API-002 期限と開始日は 1 つの組で一緒に戻る。期限の行の理由に「版 N に戻した」が付く", async () => {
@@ -186,17 +186,17 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
     expect((await ok(await go(w.writer, upper.id, { from: 1, to: 2 }))).skipped).toEqual([{ field: "due_on", name: "期限", why: WHY.child }]);
     expect((await row(upper.id)).due_on).toBe(day(60));
   });
-  it("K576-API-008 戻せない項目（状態・担当者・親・予定時間）は戻さず訳を返す。書かない（値・やり取り・証跡）", async () => {
+  it("K576-API-008 戻せない項目（状態・担当者・親）は戻さず訳を返す。書かない（値・やり取り・証跡）", async () => {
     const t = await fresh();
     await line(t.id, [
       { field: "stage", from: "未着手", to: "作業中" }, { field: "assignee", from: "佐藤", to: "鈴木" },
-      { field: "parent", from: null, to: "EG-1" }, { field: "estimate_minutes", from: "30", to: "60" },
+      { field: "parent", from: null, to: "EG-1" },
     ]);
     const before = await counts(t.id);
     const out = await ok(await go(w.writer, t.id, { from: 1, to: 2 }));
     expect(out.changed).toBe(false);
     expect(out.restored).toEqual([]);
-    expect(out.skipped.map((x) => [x.field, x.why])).toEqual([["stage", WHY.stage], ["assignee", WHY.assignee], ["parent", WHY.parentRule], ["estimate_minutes", WHY.estimate]]);
+    expect(out.skipped.map((x) => [x.field, x.why])).toEqual([["stage", WHY.stage], ["assignee", WHY.assignee], ["parent", WHY.parentRule]]);
     expect(await counts(t.id)).toEqual(before);
   });
   it("K576-API-009 すでに点 1 の値になっている項目は戻した扱いにしない（行も書かない）。残りだけ戻る", async () => {

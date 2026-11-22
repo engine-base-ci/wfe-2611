@@ -14,8 +14,10 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DECISIONS = ROOT / "01_hearing" / "決定ログ_進行中.md"
 SELF = ROOT / "11_tickets" / "K-430.md"
-COUNT = 59
+COUNT = 60
 IMPROVED = {2, 3, 5, 8, 10, 12, 14, 15}  # 2026-11-21 に「改めた」に書き換えた行（番号は残す）
+IMPROVED_1122 = {11, 54}  # 2026-11-22 に D-150.60（業務の型を物として無くす）で改めた行
+REP_1122 = {60}  # 2026-11-22 の代表の決め（answer=08a63df0368c）
 REP_ANSWER = set(range(35, 46))  # 代表の決め：高本さん ＋ answer=<印> を持つ行（決め 10〜13 の行は answer=bc3c857621bc・2026-11-21 に 7 つまとめて確かめた）
 REP_WORD_ONLY: set[int] = set()  # 印の無い代表の言葉だけの行は無くなった
 ANSWER = re.compile(r"answer=([0-9a-f]{12})")
@@ -54,7 +56,13 @@ class DecisionLogTest(unittest.TestCase):
         for n in range(1, COUNT + 1):
             ln = rows[f"D-150.{n}"][0]
             has_rep = "高本さん" in ln or ANSWER.search(ln) is not None
-            if n in IMPROVED:
+            if n in IMPROVED_1122:
+                if "改めた（2026-11-22 → D-150.60）" not in ln:
+                    bad.append(f"D-150.{n}：「改めた（2026-11-22 → D-150.60）」が無い")
+            elif n in REP_1122:
+                if not ("高本さん" in ln and "2026-11-22" in ln and "answer=08a63df0368c" in ln):
+                    bad.append(f"D-150.{n}：代表の決め（2026-11-22 高本さん・answer=08a63df0368c）が無い")
+            elif n in IMPROVED:
                 if "改めた（2026-11-21 → D-150." not in ln:
                     bad.append(f"D-150.{n}：「改めた（2026-11-21 → D-150.」が無い")
             elif n in REP_ANSWER:
@@ -65,9 +73,9 @@ class DecisionLogTest(unittest.TestCase):
                     bad.append(f"D-150.{n}：「代表の言葉 2026-11-21」を持ち高本さん・answer= を持たない形でない")
             elif "PM の決め" not in ln:
                 bad.append(f"D-150.{n}：PM の決めが無い")
-            if (n not in REP_ANSWER) and (n not in REP_WORD_ONLY) and has_rep and n not in IMPROVED:
+            if (n not in REP_ANSWER) and (n not in REP_WORD_ONLY) and has_rep and n not in IMPROVED and n not in IMPROVED_1122 and n not in REP_1122:
                 bad.append(f"D-150.{n}：PM の決めの行に高本さん・answer= を書かない")
-            if n >= 46 and "2026-11-21" not in ln:
+            if 46 <= n <= 59 and n not in IMPROVED_1122 and "2026-11-21" not in ln:
                 bad.append(f"D-150.{n}：日付 2026-11-21 が無い")
             if "PM の判断" in ln and "高本さん" in ln:
                 bad.append(f"D-150.{n}：PM の判断と高本さんを 1 つの行に混ぜない")

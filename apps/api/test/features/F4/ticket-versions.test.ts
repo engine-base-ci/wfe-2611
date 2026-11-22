@@ -22,7 +22,7 @@
 //       項目の更新の行 ＝ ticket_messages の kind change のうち、changes に body・test_spec・item_restore（項目を戻したまとめの行・K-576）以外の欄が 1 つでもある行。by が null（機械・AI）は by_ai true
 //       summary は項目の名前を「・」でつないで「を変えた」（期限・開始日・優先度・担当者・状態・親・会社の項目の名前）
 //     diff = [{ field, name, from, to, raw_from, raw_to, restorable, why }]（from から to までの間の正味の変わり。同じ項目の最初の from と最後の to を比べ、同じなら出さない・最初に現れた順）
-//       restorable は 開始日（start_on）・期限（due_on）・優先度（priority）・会社が足した項目（field:<id>）だけ true（D-150.52 は予定時間も戻せるとしたが、予定時間を書く組がどの葉にも無いので false・why「予定時間は戻せません」）。戻せない項目の why は固定の文：
+//       restorable は 開始日（start_on）・期限（due_on）・優先度（priority）・予定時間（estimate_minutes・書く組は K-583）・会社が足した項目（field:<id>）だけ true（D-150.52）。戻せない項目の why は固定の文：
 //       状態「状態は段の決まりがあるので戻せません」・担当者「担当者は「渡す」の流れで変えます」・親「親は 3 段までの決まりがあるので戻せません」
 //     from・to は versions と同じ（数字だけ・違う形や無い n は 404 E-PAGE-001）。省くと to は今の n・from はその 1 つ前（n が 1 だけなら from は null で diff は []）
 import { randomUUID } from "node:crypto";
@@ -439,7 +439,7 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
     expect(one.diff.map((x) => [x.field, x.from, x.to])).toEqual([["due_on", "2026-11-27", "2026-12-01"]]);
   });
 
-  it("K433-API-025 戻せる項目の印：期限・開始日・優先度・会社の項目は restorable true・予定時間（書く組がどの葉にも無い）・状態・担当者・親は false で固定の訳（D-150.52 は予定時間も戻せるとしたが、つなぎで false にした）・知らない項目も false", async () => {
+  it("K433-API-025 戻せる項目の印：期限・開始日・優先度・予定時間・会社の項目は restorable true・状態・担当者・親は false で固定の訳・知らない項目も false", async () => {
     const t = await h.ticket(w);
     const cf = (
       await h.f.admin.query<{ id: string }>(
@@ -468,7 +468,7 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
     expect(by["due_on"]).toMatchObject({ restorable: true, why: null });
     expect(by["priority"]).toMatchObject({ restorable: true, why: null });
     expect(by[`field:${cf}`]).toMatchObject({ restorable: true, why: null });
-    expect(by["estimate_minutes"]).toMatchObject({ name: "予定時間", restorable: false, why: "予定時間は戻せません" });
+    expect(by["estimate_minutes"]).toMatchObject({ name: "予定時間", restorable: true, why: null });
     expect(by["stage"]).toMatchObject({ restorable: false, why: "状態は段の決まりがあるので戻せません" });
     expect(by["assignee"]).toMatchObject({ restorable: false, why: "担当者は「渡す」の流れで変えます" });
     expect(by["parent"]).toMatchObject({ restorable: false, why: "親は 3 段までの決まりがあるので戻せません" });

@@ -7,8 +7,10 @@
 //     体 { version（必須・1 以上の整数）, checked（真偽）か title（文）のどちらか 1 つ }（strict・両方もどちらも無いも 422）
 //     version が今の版と違えば 409・E-SPEC-020。何かが変わったときだけ版が +1・updated_by・updated_at が変わる。同じ値は 200 で何も動かない
 //     チェックを付ける＝checked_at と checked_by_member_id（付けた人）を入れる／外す＝checked_at・checked_by_member_id・checked_by_ai を空に戻す
+//     判定の順：完了（409・E-SPEC-001）→ 版（409・E-SPEC-020）→ 文で出どころが knowledge（409・E-SPEC-022）→ 同じ文なら何も変えない → チェックが付いていれば 409・E-SPEC-021
 //     文を直せるのはチェックが付いていない間だけ（付いている行の文は 409・E-SPEC-021）。文は前後の空白を落とし 1〜200 字（K-434 の app.test_spec_title_check）
-//     出どころ source が knowledge・ai の行も、人が足した行と同じに直せる・外せる
+//     出どころ source が knowledge（ナレッジの「必ず守る」から入った行）は、人は文を直せない・行を外せない（409・E-SPEC-022・体は error と code だけ・版も行も変えない）。チェックの付け外しはできる
+//       source が manual・ai の行は同じ扱い（直せる・外せる）。機械・AI が外す道（DB の関数）はこの口の話ではない（作らない）
 //     完了したチケットでは付ける・外す・直す・外すのどれも 409・E-SPEC-001（K-434 の番号）。消されたチケット・消した行・無い id は 404
 //   deleteTestSpec  DELETE /api/v1/test_specs/:id  200 { data: SpecItem（外す前の姿・position は外す前の番号） }。論理削除（deleted_at）。体も版も受けない
 //   やり取りの変更の 1 行（ticket_messages の kind change・どの操作も同じ取引で 1 行・app.test_spec_log が書く）:
@@ -269,9 +271,9 @@ describe("K-435 チェックを付ける・外す・文を直す（updateTestSpe
     expect((await h.messages(t.id)).length).toBe(1);
   });
 
-  it("K435-API-010 出どころが knowledge・ai の行も、人が足した行と同じに付けられる・文を直せる・外せる（出どころの印はそのまま）", async () => {
+  it("K435-API-010 出どころ：ai・manual の行は付ける・外す・文を直す・行を外すが 200。knowledge の行はチェックの付け外しだけ 200 で、文を直す・行を外すは 409・E-SPEC-022（体は error と code だけ・行もやり取りも変わらない）", async () => {
     const t = await h.ticket(w);
-    for (const source of ["knowledge", "ai"]) {
+    for (const source of ["manual", "ai"]) {
       const s = await h.seed(t.id, { title: `出どころ ${source}`, source, source_ref_id: randomUUID() });
       const c = await patch(w.writer, s.id, { version: s.version, checked: true });
       expect(c.status, source).toBe(200);
@@ -283,6 +285,25 @@ describe("K-435 チェックを付ける・外す・文を直す（updateTestSpe
       expect((await del(w.writer, s.id)).status, source).toBe(200);
       expect(await h.row(s.id)).toMatchObject({ source, deleted_at: expect.anything() });
     }
+    const k = await h.seed(t.id, { title: "必ず守る宛名の確認", source: "knowledge", source_ref_id: randomUUID() });
+    const on = await patch(w.writer, k.id, { version: k.version, checked: true });
+    expect(on.status, await on.clone().text()).toBe(200);
+    expect((await item(on)).source).toBe("knowledge");
+    const off = await patch(w.writer, k.id, { version: k.version + 1, checked: false });
+    expect(off.status).toBe(200);
+    const before = { row: await h.row(k.id), messages: (await h.messages(t.id)).length };
+    for (const [label, res] of [
+      ["文を直す", await patch(w.writer, k.id, { version: k.version + 2, title: "書き換えた文" })],
+      ["同じ文を送る", await patch(w.writer, k.id, { version: k.version + 2, title: "必ず守る宛名の確認" })],
+      ["行を外す", await del(w.writer, k.id)],
+    ] as const) {
+      expect(res.status, label).toBe(409);
+      const j = await h.json(res);
+      expect(j["code"], label).toBe("E-SPEC-022");
+      expect(bareKeys(j), `${label}：field・details・detail を付けない`).toEqual(BARE);
+    }
+    expect(await h.row(k.id), "行は変わらない").toEqual(before.row);
+    expect((await h.messages(t.id)).length, "やり取りも増えない").toBe(before.messages);
   });
 
   it("K435-API-011 完了した後・消されたチケット：付ける・外す・直す・外すは完了後 409・E-SPEC-001・消されたチケットは 404（体は error と code だけ）・行もやり取りも証跡も変わらない", async () => {

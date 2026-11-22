@@ -1617,6 +1617,7 @@
     "test_patch_test_specs_id_conflict": "K435-API-008",
     "test_patch_test_specs_id_conflict_2": "K435-API-005",
     "test_patch_test_specs_id_conflict_3": "K435-API-011",
+    "test_patch_test_specs_id_conflict_4": "K435-API-010",
     "test_patch_test_specs_id_rejected_422": "K435-API-007",
     "test_patch_test_specs_id_rate_limited": "K435-API-015",
     "test_patch_test_specs_id_terms_pending": {
@@ -1647,6 +1648,7 @@
     "test_delete_test_specs_id_rejected_403": "K435-API-012",
     "test_delete_test_specs_id_not_found": "K435-API-013",
     "test_delete_test_specs_id_conflict": "K435-API-011",
+    "test_delete_test_specs_id_conflict_2": "K435-API-010",
     "test_delete_test_specs_id_rate_limited": "K435-API-020",
     "test_delete_test_specs_id_terms_pending": {
      "file": "apps/api/test/features/F1/terms.test.ts",
