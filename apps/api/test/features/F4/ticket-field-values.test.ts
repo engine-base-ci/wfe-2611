@@ -89,7 +89,14 @@ async function world(): Promise<World> {
   const boss = await f.person(c.tenantId, c.rootScope, { name: "高本", ticketAbility: "edit" });
   const mate = await f.person(c.tenantId, c.rootScope, { name: "営業の人", ticketAbility: "edit" });
   const viewer = await f.person(c.tenantId, c.rootScope, { name: "読むだけの人", ticketAbility: "view" });
-  const stranger = await f.person(c.tenantId, c.rootScope, { name: "見えない人", ticketAbility: null });
+  // 見えない人は、根の下の別のグループの席に置く（根の席の人は権限が無くても根のチケットが見える＝visible_scopes は席のグループとその下を見せる。2026-11-22 K-434・K-563 の作る段で出た誤り）
+  const otherScope = (
+    await f.admin.query<{ id: string }>(
+      "insert into scopes (tenant_id, name, ticket_prefix, parent_id) values ($1, '別のグループ', 'OT', $2) returning id",
+      [c.tenantId, c.rootScope],
+    )
+  ).rows[0]!.id;
+  const stranger = await f.person(c.tenantId, otherScope, { name: "見えない人", ticketAbility: null });
   return { tenantId: c.tenantId, root: c.rootScope, kindId, boss, mate, viewer, stranger };
 }
 
@@ -388,7 +395,7 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
     expect((await lines(t.id)).length).toBe(0);
   });
 
-  it("K564-API-007 その種別に出ない項目 → 409・E-FLD-001（欄なし）。全部の種別に出る項目・その種別に出る項目は通る", async () => {
+  it("K564-API-007 その種別に出ない項目 → 409・E-FLD-001（欄なし）。全部の種別に出る項目・その種別に出る項目は通る。唯一の種別の行を消した項目（消した行しか無い）は、どの種別にも出ないので 409・E-FLD-001（全部の種別に出直さない）", async () => {
     const w = await world();
     const otherKind = (
       await f.admin.query<{ id: string }>(
@@ -409,6 +416,11 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
     );
     expect(await live(t.id)).toEqual({});
     await patchOk(w.boss, t.id, { fields: { [everywhere.id]: "ある", [onlyTask.id]: "ある" } });
+    expect(await live(t.id)).toEqual({ [everywhere.id]: "ある", [onlyTask.id]: "ある" });
+    // 消した種別の行しか無い項目：行が 1 つも無い項目（全部の種別）とは別。どの種別のチケットにも入れられない
+    const dropped = await fld(w, { name: "種別から外した", kinds: [w.kindId] });
+    await f.admin.query("update custom_field_kinds set deleted_at = now() where field_id = $1", [dropped.id]);
+    await refuse(await set(w.boss, t.id, { [dropped.id]: "x" }), 409, "E-FLD-001", "消した種別の行しか無い項目");
     expect(await live(t.id)).toEqual({ [everywhere.id]: "ある", [onlyTask.id]: "ある" });
   });
 

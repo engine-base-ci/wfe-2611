@@ -88,7 +88,14 @@ async function world(): Promise<World> {
   const boss = await f.person(c.tenantId, c.rootScope, { name: "高本", ticketAbility: "edit" });
   const mate = await f.person(c.tenantId, c.rootScope, { name: "営業の人", ticketAbility: "edit" });
   const viewer = await f.person(c.tenantId, c.rootScope, { name: "読むだけの人", ticketAbility: "view" });
-  const stranger = await f.person(c.tenantId, c.rootScope, { name: "見えない人", ticketAbility: null });
+  // 見えない人は、根の下の別のグループの席に置く（根の席の人は権限が無くても根のチケットが見える＝visible_scopes は席のグループとその下を見せる。2026-11-22 K-434・K-563 の作る段で出た誤り）
+  const otherScope = (
+    await f.admin.query<{ id: string }>(
+      "insert into scopes (tenant_id, name, ticket_prefix, parent_id) values ($1, '別のグループ', 'OT', $2) returning id",
+      [c.tenantId, c.rootScope],
+    )
+  ).rows[0]!.id;
+  const stranger = await f.person(c.tenantId, otherScope, { name: "見えない人", ticketAbility: null });
   return { tenantId: c.tenantId, root: c.rootScope, kindId, boss, mate, viewer, stranger };
 }
 async function mk(

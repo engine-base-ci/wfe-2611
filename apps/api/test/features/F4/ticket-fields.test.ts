@@ -77,12 +77,17 @@ const world = async (label: string): Promise<World> => {
     "select id from ticket_kinds where tenant_id = $1 and name = 'タスク' and deleted_at is null",
     [c.tenantId],
   );
+  // チケットの権限が無い人は、根の下の別のグループの席に置く（根の席の人は権限が無くても根のチケットが見える＝visible_scopes は席のグループとその下を見せる）
+  const otherScope = await one(
+    "insert into scopes (tenant_id, name, ticket_prefix, parent_id) values ($1, '別のグループ', 'OT', $2) returning id",
+    [c.tenantId, c.rootScope],
+  );
   return {
     ...c,
     kindId,
     writer: await f.person(c.tenantId, c.rootScope, { name: "高本", ticketAbility: "edit" }),
     viewer: await f.person(c.tenantId, c.rootScope, { name: "山田", ticketAbility: "view" }),
-    stranger: await f.person(c.tenantId, c.rootScope, { name: "見えない人", ticketAbility: null }),
+    stranger: await f.person(c.tenantId, otherScope, { name: "見えない人", ticketAbility: null }),
   };
 };
 /** 項目を DB に直に入れる（マスタの口は段 10）。options は [{name}] を渡すと id と並びを付ける */

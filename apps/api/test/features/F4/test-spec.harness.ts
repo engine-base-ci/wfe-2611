@@ -174,7 +174,12 @@ export function setupSpecs(files: readonly string[]): SpecHarness {
       const c = await f.company(`${label} ${Math.random().toString(36).slice(2, 7)}`, "EG");
       const writer = await f.person(c.tenantId, c.rootScope, { name: "高本", ticketAbility: "edit" });
       const viewer = await f.person(c.tenantId, c.rootScope, { name: "山田", ticketAbility: "view" });
-      const stranger = await f.person(c.tenantId, c.rootScope, { name: "見えない人", ticketAbility: null });
+      // 見えない人は、根の下の別のグループの席に置く（根の席の人は権限が無くても根のチケットが見える＝visible_scopes は席のグループとその下を見せる。2026-11-22 K-434・K-563 の作る段で出た誤り）
+      const otherScope = await one(
+        "insert into scopes (tenant_id, name, ticket_prefix, parent_id) values ($1, '別のグループ', 'OT', $2) returning id",
+        [c.tenantId, c.rootScope],
+      );
+      const stranger = await f.person(c.tenantId, otherScope, { name: "見えない人", ticketAbility: null });
       const kindId = await one(
         "select id from ticket_kinds where tenant_id = $1 and name = 'タスク' and deleted_at is null",
         [c.tenantId],

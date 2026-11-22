@@ -593,7 +593,7 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
     expect(fields[2]).toMatchObject({ field_type: "number", value: null, options: [] });
   });
 
-  it("K560-API-023 fields の絞り込み：その種別の行がある項目はその種別だけ・種別の行が無い項目は全部の種別・消した項目と消した値と別の会社の項目は出ない。項目が無い会社は空の並び", async () => {
+  it("K560-API-023 fields の絞り込み：その種別の行がある項目はその種別だけ・種別の行が 1 つも無い項目は全部の種別・唯一の種別の行を消した項目（消した行しか無い）はどの種別にも出ない・消した項目と消した値と別の会社の項目は出ない。項目が無い会社は空の並び", async () => {
     const w = await world();
     const other = await world("OT");
     const task = w.kinds["タスク"]!.id;
@@ -603,13 +603,20 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
     const all = await putField(w, { name: "全部", type: "check", position: 3 });
     await putField(w, { name: "消した項目", type: "short_text", position: 4, gone: true });
     await putField(other, { name: "別の会社の項目", type: "short_text", position: 1 });
+    // 消した種別の行しか無い項目：行が 1 つも無い項目（全部の種別）とは別で、どの種別にも出ない
+    const dropped = await putField(w, { name: "種別から外した", type: "short_text", position: 5, kinds: [task] });
+    await f.admin.query("update custom_field_kinds set deleted_at = now() where field_id = $1", [dropped]);
     const t = await make(w);
     await putValue(w, t.id, all, true, true);
     const fields = (await detailOk(w.me, t.id))["fields"] as Row[];
     expect(fields.map((x) => x["id"])).toEqual([only, all]);
     expect(fields.find((x) => x["id"] === all)!["value"]).toBeNull();
     expect(JSON.stringify(fields)).not.toContain(never);
+    expect(JSON.stringify(fields)).not.toContain(dropped);
     expect(JSON.stringify(fields)).not.toContain("別の会社の項目");
+    const kinds = (await asJson(await f.req("GET", "/ticket_kinds", { headers: w.me.auth }))).data as Row[];
+    for (const k of kinds)
+      expect(JSON.stringify(k["fields"]), `種別 ${String(k["name"])} のマスタ`).not.toContain(dropped);
     const empty = await world();
     expect((await detailOk(empty.me, (await make(empty)).id))["fields"]).toEqual([]);
   });
