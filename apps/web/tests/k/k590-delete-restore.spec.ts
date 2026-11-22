@@ -90,7 +90,7 @@ async function pickParent(page: Page): Promise<void> {
 }
 const listLink = (page: Page, title: string) => table(page).getByRole("link", { name: title, exact: true });
 
-test("K590-UI-001 「…」を開く：箱（K-458 の DetailMore）の中の「消す」が押せる（aria-disabled でない）。アーカイブは出ない。開いただけでは下見を読まず、小窓も出ない。箱の項目 9 つの並びと押せない形は K-458 が見る", async ({
+test("K590-UI-001 「…」を開く：箱（K-458 の DetailMore）の中の「消す」が押せる（aria-disabled でない）。アーカイブは出ない。開いただけでは下見を読まず、小窓も出ない。箱の項目 8 つの並びと押せない形は K-458 が見る", async ({
   page,
 }) => {
   const d = await setup(page);
@@ -98,7 +98,7 @@ test("K590-UI-001 「…」を開く：箱（K-458 の DetailMore）の中の「
   const writes = countWrites(page);
   await moreBtn(page).click();
   await expect(menuOf(page)).toBeVisible();
-  await expect(menuOf(page).getByRole("menuitem")).toHaveCount(9);
+  await expect(menuOf(page).getByRole("menuitem")).toHaveCount(8);
   await expect(deleteItem(page)).toBeVisible();
   await expect(deleteItem(page)).not.toHaveAttribute("aria-disabled", "true");
   await expect(menuOf(page).getByRole("menuitem", { name: "アーカイブ", exact: true })).toHaveCount(0);
