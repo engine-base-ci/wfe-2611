@@ -1,0 +1,2 @@
+python3 scripts/ci/k731_decision_log_test.py
+python3 scripts/ci/k731_flow_test.py

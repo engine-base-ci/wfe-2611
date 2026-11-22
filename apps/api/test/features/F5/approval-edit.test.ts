@@ -31,7 +31,7 @@ import {
   jobOf,
   runsOf,
 } from "./approve-complete.harness.js";
-import { loadMore, editApproval, stopApproval } from "./approval-more.kit.js";
+import { loadHook, editApproval, stopApproval } from "./approval-more.kit.js";
 
 setupApproveComplete();
 
@@ -228,7 +228,7 @@ describe("K-742 自分で直す：状態 × 入口 × 利用者の状態", () =>
   });
 
   it("K742-API-010 ログインしていない：401。上限（1 分に 61 回）：429 と待つ秒数", async () => {
-    await loadMore();
+    await loadHook("approval-edit", "editApproval");
     const t = await ticket();
     const d = await delegated(t);
     const v = (await section(t.id)).version;

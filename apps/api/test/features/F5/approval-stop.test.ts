@@ -34,7 +34,7 @@ import {
   team,
   breakWritable,
 } from "./approve-complete.harness.js";
-import { loadMore, stopApproval, withdrawApproval, editApproval, history } from "./approval-more.kit.js";
+import { loadHook, stopApproval } from "./approval-more.kit.js";
 
 setupApproveComplete();
 
@@ -204,7 +204,7 @@ describe("K-732 承認待ちを止める：状態 × 入口 × 利用者の状�
   });
 
   it("K732-API-011 ログインしていない：401。上限（1 分に 61 回）：429 と待つ秒数", async () => {
-    await loadMore();
+    await loadHook("approval-stop", "stopApproval");
     const t = await ticket();
     const d = await delegated(t);
     const anon = await req("POST", `/approvals/${d.approvalId}/stop`, { body: {} });
@@ -353,18 +353,12 @@ describe("K-732 承認待ちを止める：状態 × 入口 × 利用者の状�
     expect((await stopLines(t.id))[0]!.body).toContain("佐藤");
   });
 
-  it("K732-API-018 口の登録：stopApproval は 501 でなく契約に在る。登録の置き場 approval-more.ts は、取り下げる・自分で直す・決めた履歴の 3 つを「まだ使えません」（501）で先に置いてある（K-733・K-742・K-750 が中身を作る）", async () => {
+  it("K732-API-018 口の登録：stopApproval は契約に在り 501 でない（葉の hooks のファイル approval-stop.ts の register が口を持つ）。止める口は成果物を決めた承認の行だけを書き、取り下げる・自分で直す・決めた履歴の口には触れない", async () => {
     expect(ENDPOINTS.some((e) => e.operationId === "stopApproval")).toBe(true);
     const t = await ticket();
     const d = await delegated(t);
-    const w = await withdrawApproval(boss, d.approvalId);
-    expect(w.status).toBe(501);
-    const e = await editApproval(boss, d.approvalId, { text: "x", version: 1 });
-    expect(e.status).toBe(501);
-    const h = await history(boss);
-    expect(h.status).toBe(501);
-    expect((await json(h)).code).toBe("NOT_IMPLEMENTED");
-    expect((await stopApproval(boss, d.approvalId)).status).toBe(201);
+    const r = await stopApproval(boss, d.approvalId);
+    expect(r.status, await r.clone().text()).toBe(201);
     expect(O.tenantId).not.toBe(T.tenantId);
   });
 });

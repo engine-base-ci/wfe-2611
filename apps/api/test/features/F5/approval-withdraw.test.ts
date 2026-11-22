@@ -36,7 +36,7 @@ import {
   breakWritable,
   type Ticket,
 } from "./approve-complete.harness.js";
-import { loadMore, stopApproval, withdrawApproval } from "./approval-more.kit.js";
+import { loadHook, stopApproval, withdrawApproval } from "./approval-more.kit.js";
 
 setupApproveComplete();
 
@@ -267,7 +267,7 @@ describe("K-733 承認を取り下げる：状態 × 入口 × 利用者の状�
   });
 
   it("K733-API-013 ログインしていない：401。上限（1 分に 61 回）：429 と待つ秒数", async () => {
-    await loadMore();
+    await loadHook("approval-withdraw", "withdrawApproval");
     const t = await ticket();
     const a = await approved(t);
     expect((await req("POST", `/approvals/${a.approvalId}/withdraw`, { body: {} })).status).toBe(401);

@@ -6,7 +6,7 @@ export const leaf: K144Leaf = {
   setup: async (f) => {
     // 承認の残りの口は、葉ごとの hooks のファイルを最初の要求のときに 1 回だけ読む（準備で読まない・まだ無いファイルで準備ごと落とさないため）// K-733
     const { leafHooks } = await import("../../F3/leaf-hooks.js");
-    leafHooks(f, ["approval-more"]); // K-733（承認を取り下げる口（withdrawApproval）：K144-API-982）
+    leafHooks(f, ["approval-withdraw"]); // K-733（承認を取り下げる口（withdrawApproval）：K144-API-982）
   },
   UUID_PARAM_CASES: [
     ["K144-API-982", "withdrawApproval", "path", "id"], // K-733

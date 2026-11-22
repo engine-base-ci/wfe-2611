@@ -490,7 +490,7 @@ describe("K-736 AI が確認項目にチェックを付ける", () => {
     expect(prompt.split("spec_check").length - 1).toBe(1);
   });
 
-  it("K736-API-020 チェック・根拠・やり取り・証跡は 1 つの取引：証跡を書けないときは 503（E-PAGE-003）で、チェックもやり取りも根拠も何も残らない", async () => {
+  it("K736-API-020 S1 の失敗：チェック・根拠・やり取り・証跡は 1 つの取引：証跡を書けないときは 503（E-PAGE-003）で、チェックもやり取りも根拠も何も残らない", async () => {
     const { p, pc } = await fresh("失敗の人");
     const { t, ids, d, job } = await started(p, pc);
     await k.f.admin.query(

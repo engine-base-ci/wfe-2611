@@ -29,7 +29,7 @@ import {
   b64url,
   type Ticket,
 } from "./approve-complete.harness.js";
-import { history, stopApproval, loadMore } from "./approval-more.kit.js";
+import { history, stopApproval, loadHook } from "./approval-more.kit.js";
 import type { Person } from "../fixture.js";
 
 setupApproveComplete();
@@ -288,7 +288,7 @@ describe("K-750 決めた履歴を読む：状態 × 入口 × 利用者の状�
   });
 
   it("K750-API-011 ログインしていない・PC の印・取引先の画面：401（PC・取引先は 403 か 401）。上限（1 分に 61 回）：429 と待つ秒数", async () => {
-    await loadMore();
+    await loadHook("approval-history", "listApprovalHistory");
     const who = await me("上限の人");
     expect((await req("GET", "/approvals/history")).status).toBe(401);
     const viaPc = await req("GET", "/approvals/history", { headers: { "x-bridge-session": "x".repeat(40) } });
