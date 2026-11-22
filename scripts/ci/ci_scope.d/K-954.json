@@ -1,0 +1,36 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/hooks/notices-read.ts",
+    "apps/api/src/features/F12/notices/**"
+   ],
+   "tests": [
+    "apps/api/test/features/F12/notices-read.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F12/notices-read.test.ts",
+    "apps/api/test/features/F1/terms.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/get_notices.test.ts",
+    "apps/api/test/generated/post_notices_id_read.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F12/notice.harness.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F12/notices-read.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/features/F12/notice.harness.ts": "葉の hooks のファイル（apps/api/src/hooks/<名>.ts）を leaf-hooks.ts が動的 import で読む土台。読む物と使う試験は data_links で結ぶ・K-954"
+ }
+}
