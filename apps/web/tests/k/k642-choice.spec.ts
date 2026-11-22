@@ -177,7 +177,7 @@ test("K642-AL-001 測る関数：ずれた印（字の行より上に寄る四�
   expect(r.measured).toBe(3);
   expect(r.hidden).toBe(1);
   expect(r.bare).toHaveLength(1);
-  const bad = r.bad.map((b) => b.where);
+  const bad = r.bad.filter((b) => b.kind === "mid").map((b) => b.where);
   expect(
     bad.some((w) => w.includes("上に寄る四角")),
     fail(r, "data:"),
@@ -191,6 +191,36 @@ test("K642-AL-001 測る関数：ずれた印（字の行より上に寄る四�
     fail(r, "data:"),
   ).toBe(false);
   expect(choiceAlignLines(r, "data:")[0]).toContain("3 個を測った");
+});
+
+test("K642-AL-002 測る関数（同じ並び）：縦に積んだ行で、印の左端が 1 つだけ 4px 右に寄る列は left、印と字の間が 1 つだけ 2px 違う列は gap で bad に出る。左端も間もそろった列と、横に並べた行（左端が違う＝別の並び）は出ない。字の無い印も同じ列の並びに入る", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 600, height: 800 });
+  const row = (id: string, ml: number, gap: number, text: string) =>
+    `<label id="${id}" style="display:flex;align-items:center;gap:${gap}px"><input type="checkbox" style="margin:0 0 0 ${ml}px;width:13px;height:13px">${text}</label>`;
+  await page.setContent(`<style>*{margin:0}body{font:13px/1.6 sans-serif}section{margin-bottom:12px}</style>
+<section id="L">${row("l1", 0, 8, "左端の一つめ")}${row("l2", 4, 8, "左端が寄る二つめ")}${row("l3", 0, 8, "左端の三つめ")}</section>
+<section id="G">${row("g1", 0, 8, "間の一つめ")}${row("g2", 0, 6, "間が狭い二つめ")}</section>
+<section id="OK">${row("o1", 4, 8, "そろう一つめ")}${row("o2", 4, 8, "そろう二つめ")}<div><input type="checkbox" aria-label="字の無い四角" style="margin:0 0 0 4px;width:13px;height:13px"></div></section>
+<section id="H" style="display:flex;gap:24px">${row("h1", 0, 8, "横の一つめ")}${row("h2", 4, 8, "横の二つめ")}</section>`);
+  const r = await page.evaluate(measureChoiceAlign, CHOICE_ALIGN_LIMIT_PX);
+  const left = r.bad.filter((b) => b.kind === "left");
+  const gap = r.bad.filter((b) => b.kind === "gap");
+  expect(left.map((b) => b.where), fail(r, "data:")).toEqual([expect.stringContaining("左端が寄る二つめ")]);
+  expect(left[0]!.diff).toBe(4);
+  expect(gap, fail(r, "data:")).toHaveLength(1);
+  expect(gap[0]!.names.join("・")).toContain("間が狭い二つめ");
+  expect(gap[0]!.diff).toBe(2);
+  const all = r.bad.flatMap((b) => ("names" in b ? b.names : [b.where])).join("・");
+  for (const ok of ["そろう一つめ", "横の一つめ", "横の二つめ"]) expect(all, fail(r, "data:")).not.toContain(ok);
+  // そろう列は字の無い印を含めて 3 個の並び（左端も間も 0）
+  const okCol = r.columns.find((c) => c.names.some((n) => n.includes("そろう一つめ")));
+  expect(okCol?.marks).toBe(3);
+  expect(okCol?.left).toBe(0);
+  expect(r.leftMax).toBe(4);
+  expect(r.gapMax).toBe(2);
+  expect(choiceAlignLines(r, "data:").join("\n")).toContain("同じ並びの印の左端から 右へ 4px");
 });
 
 // ---- 実ブラウザ：部品の見本 /dev/k/choice ----

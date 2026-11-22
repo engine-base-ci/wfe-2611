@@ -13,7 +13,13 @@
 //     ・字：印を包む label（無ければ input.labels・aria-labelledby の先）の中の、印の外の最初の見えている字。
 //       その字の範囲（Range）の最初の行の箱の縦の真ん中を「1 行目の真ん中」とする（字が 2 行以上でも 1 行目だけ）
 //     ・ずれ＝印の箱の縦の真ん中 − 1 行目の真ん中（下が正）。|ずれ| が上限（既定 1px）を超えたら bad
-//     ・字の無い印（表の行の頭の印など・aria-label だけ）は bare に数え、ずれは測らない
+//     ・字の無い印（表の行の頭の印など・aria-label だけ）は bare に数え、縦のずれは測らない
+//   同じ並びの左端（2026-11-22 PM の実寸の確かめから足した）：
+//     ・並び＝印の行（label・字の無い印は親の要素）を包み、ほかの印も持つ一番近い先祖が同じで、行の左端が 1px 以内でそろう組（縦に積んだ行の列）。
+//       横に並べた行（左端が違う）は別の並び。字の無い印もここに入る（表の同じ列の頭と行の印など）
+//     ・並びの中で、印の左端の幅（最も右 − 最も左）が上限を超えたら bad（kind: "left"）。字の大きさが違っても印の左端は 1 つ
+//     ・並びの中で、印と字の間（字の 1 行目の左 − 印の右）の幅が上限を超えたら bad（kind: "gap"）
+//     ・縦の真ん中のずれは kind: "mid"。どれも同じ bad に入る（試験は bad が空かだけを見る）
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 
 /** 印と字の 1 行目の縦の真ん中のずれの上限（px）。超えたら赤 */
@@ -75,6 +81,7 @@ export function measureChoiceAlign(limit) {
     return `${kind}${name ? `[name=${name}]` : ""}${value ? `[value=${value}]` : ""}「${text}」`;
   };
   const rows = [];
+  const marks = [];
   let hidden = 0;
   const bare = [];
   const seen = new Set();
@@ -87,18 +94,59 @@ export function measureChoiceAlign(limit) {
     }
     const host = hostOf(el);
     const line = host ? firstLine(host, el) : null;
+    const box = el.getBoundingClientRect();
+    const row = line && host ? host : el.parentElement || el;
+    marks.push({ el, row, left: box.left, gap: line ? line.rect.left - box.right : null, name: label(el, line ? line.text : el.getAttribute("aria-label") || "") });
     if (!line) {
       bare.push(label(el, el.getAttribute("aria-label") || ""));
       continue;
     }
-    const box = el.getBoundingClientRect();
     const boxMid = box.top + box.height / 2;
     const textMid = line.rect.top + line.rect.height / 2;
     const diff = Math.round((boxMid - textMid) * 100) / 100;
-    rows.push({ where: label(el, line.text), diff, boxMid, textMid, lines: line.lines, blockMid: line.blockMid });
+    rows.push({ kind: "mid", where: label(el, line.text), diff, boxMid, textMid, lines: line.lines, blockMid: line.blockMid });
   }
   const bad = rows.filter((r) => Math.abs(r.diff) > limit);
-  return { limit, measured: rows.length, hidden, bare, rows, bad };
+  // 並び：ほかの印も持つ一番近い先祖 × 行の左端（1px 以内）
+  const shownMarks = marks.map((m) => m.el);
+  const scopeOf = (row) => {
+    for (let a = row.parentElement; a; a = a.parentElement) {
+      if (shownMarks.some((x) => x !== row && !row.contains(x) && a.contains(x))) return a;
+    }
+    return document.documentElement;
+  };
+  const columns = [];
+  for (const m of marks) {
+    const scope = scopeOf(m.row);
+    const rowLeft = m.row.getBoundingClientRect().left;
+    let col = columns.find((c) => c.scope === scope && Math.abs(c.rowLeft - rowLeft) <= limit);
+    if (!col) {
+      col = { scope, rowLeft, marks: [] };
+      columns.push(col);
+    }
+    col.marks.push(m);
+  }
+  const round = (n) => Math.round(n * 100) / 100;
+  const spread = (xs) => (xs.length ? Math.max(...xs) - Math.min(...xs) : 0);
+  const edges = [];
+  for (const [i, c] of columns.entries()) {
+    if (c.marks.length < 2) continue;
+    const lefts = c.marks.map((m) => m.left);
+    const gaps = c.marks.filter((m) => m.gap !== null).map((m) => m.gap);
+    const left = round(spread(lefts));
+    const gap = round(spread(gaps));
+    const names = c.marks.map((m) => m.name);
+    edges.push({ marks: c.marks.length, left, gap, names });
+    const lo = Math.min(...lefts);
+    if (left > limit) {
+      const far = c.marks.reduce((a, b) => (Math.abs(b.left - lo) > Math.abs(a.left - lo) ? b : a));
+      bad.push({ kind: "left", where: far.name, diff: round(far.left - lo), names });
+    }
+    if (gap > limit) bad.push({ kind: "gap", where: `並び ${i + 1}（${c.marks.length} 個）`, diff: gap, names });
+  }
+  const leftMax = edges.reduce((a, e) => Math.max(a, e.left), 0);
+  const gapMax = edges.reduce((a, e) => Math.max(a, e.gap), 0);
+  return { limit, measured: rows.length, hidden, bare, rows, bad, columns: edges, leftMax, gapMax };
 }
 
 /**
@@ -117,11 +165,12 @@ export async function choiceAlignOf(page, limit = CHOICE_ALIGN_LIMIT_PX) {
  * @param {string} [where] 測った所（道や状態の名前）
  */
 export function choiceAlignLines(r, where = "") {
-  const head = `${where ? `${where}：` : ""}選択の印 ${r.measured} 個を測った（字の無い印 ${r.bare.length}・見えない印 ${r.hidden}）・ずれ ${r.limit}px 超え ${r.bad.length} 個`;
-  return [
-    head,
-    ...r.bad.map(
-      (b) => `  ${b.where}：印が字の 1 行目の真ん中から ${b.diff > 0 ? "下へ" : "上へ"} ${Math.abs(b.diff)}px`,
-    ),
-  ];
+  const cols = (r.columns || []).length;
+  const head = `${where ? `${where}：` : ""}選択の印 ${r.measured} 個を測った（字の無い印 ${r.bare.length}・見えない印 ${r.hidden}・並び ${cols}）・ずれ ${r.limit}px 超え ${r.bad.length} 個`;
+  const line = (b) => {
+    if (b.kind === "left") return `  ${b.where}：同じ並びの印の左端から ${b.diff > 0 ? "右へ" : "左へ"} ${Math.abs(b.diff)}px（並び：${b.names.join("・")}）`;
+    if (b.kind === "gap") return `  ${b.where}：印と字の間が行ごとに ${b.diff}px 違う（並び：${b.names.join("・")}）`;
+    return `  ${b.where}：印が字の 1 行目の真ん中から ${b.diff > 0 ? "下へ" : "上へ"} ${Math.abs(b.diff)}px`;
+  };
+  return [head, ...r.bad.map(line)];
 }
