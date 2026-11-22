@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""K-731 の試験（決定ログ §153・D-153.1〜32）。行 ID は K731-DC-NNN（11_tickets/K-731.md の表と 1 対 1）。
+"""K-731 の試験（決定ログ §153・D-153.1〜33）。行 ID は K731-DC-NNN（11_tickets/K-731.md の表と 1 対 1）。
 段 10 の K-673・段 7 の K-382 と同じ形：決定ログの新しい節を、切る段の枝で書いた控え（07_functional/段6-F5/決定ログに足す行.md）から運ぶ。
-見ること：§153 の表が D-153.1〜32 を順に 1 行ずつ持つ・どの行も「PM の決め」で高本さん・answer= を持たない・勧めで切った物は「代表に確認中」・
+見ること：§153 の表が D-153.1〜33 を順に 1 行ずつ持つ・どの行も「PM の決め」で高本さん・answer= を持たない・勧めで切った物は「代表に確認中」・
 決定の検査（trace_gate の T3・T6・T8）・この葉の decisions の被覆。テストはチケットを作る人が書き、実装する人は変えない"""
 from __future__ import annotations
 
@@ -14,9 +14,11 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DECISIONS = ROOT / "01_hearing" / "決定ログ_進行中.md"
 SELF = ROOT / "11_tickets" / "K-731.md"
-COUNT = 32
+COUNT = 33
 # 代表の答えが返って「高本さん・answer=」に直した行：番号 → (日付, 印)。いまは 0 行（答えの記録に番号が付いた物が無い）
 REP_ANSWERED: dict[int, tuple[str, str]] = {}
+# 代表の言葉（控え帳の行・日付と時刻つき・answer= がまだ無い）：番号 → 行に書く字。高本さん・answer= は持たない。answer= が付いたら REP_ANSWERED へ移す
+REP_WORDS = {33: "代表の言葉 2026-11-22 20:05（控え帳）"}
 # 勧めで切った PM の決め（「代表に確認中」を持つ行）。それ以外の行は正本から導いた決めか作り方の決め
 CONFIRMING = set(range(1, 18)) | {24, 26, 30}
 ANSWER = re.compile(r"answer=([0-9a-f]{12})")
@@ -42,7 +44,7 @@ def section_rows() -> tuple[dict[str, str], list[str]]:
 
 class DecisionLogTest(unittest.TestCase):
     def test_K731_DC_001_section_rows(self) -> None:
-        """§153 の表に D-153.1〜32 が順にちょうど 1 回ずつ（n 行目が D-153.n）在り、どの行も「PM の決め」を持ち、答えが返っていない行は高本さん・answer= を持たない。勧めで切った行（1〜17・24・26・30）は「代表に確認中」も持つ。決定ログに足す控えと字が同じ"""
+        """§153 の表に D-153.1〜33 が順にちょうど 1 回ずつ（n 行目が D-153.n）在り、D-153.33 は「代表の言葉 2026-11-22 20:05（控え帳）」（高本さん・answer=・「PM の決め」を持たない）、ほかはどの行も「PM の決め」を持ち、答えが返っていない行は高本さん・answer= を持たない。勧めで切った行（1〜17・24・26・30）は「代表に確認中」も持つ。決定ログに足す控えと字が同じ"""
         rows, order = section_rows()
         self.assertEqual(order, [f"D-153.{n}" for n in range(1, COUNT + 1)], "表の並び（trace_gate は表の何行目かで番号を数える）")
         bad: list[str] = []
@@ -53,6 +55,10 @@ class DecisionLogTest(unittest.TestCase):
                 date, ans = REP_ANSWERED[n]
                 if not ("高本さん" in ln and date in ln and f"answer={ans}" in ln):
                     bad.append(f"D-153.{n}：代表の決め（{date} 高本さん・answer={ans}）が無い")
+                continue
+            if n in REP_WORDS:
+                if REP_WORDS[n] not in ln or has_rep or "PM の決め" in ln:
+                    bad.append(f"D-153.{n}：「{REP_WORDS[n]}」を持ち、高本さん・answer=・「PM の決め」を持たない形でない")
                 continue
             if "PM の決め" not in ln or has_rep:
                 bad.append(f"D-153.{n}：PM の決めを持ち高本さん・answer= を持たない形でない")
@@ -73,7 +79,7 @@ class DecisionLogTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0, out)
 
     def test_K731_DC_003_self_decisions(self) -> None:
-        """この葉の頭の decisions: に D-153.1〜32 が全部在る（T8 の導出物）"""
+        """この葉の頭の decisions: に D-153.1〜33 が全部在る（T8 の導出物）"""
         head = SELF.read_text(encoding="utf-8").split("---")[1]
         m = re.search(r"^decisions:\s*\[(.*)\]$", head, re.M)
         dec = [x.strip() for x in (m.group(1) if m else "").split(",")]
