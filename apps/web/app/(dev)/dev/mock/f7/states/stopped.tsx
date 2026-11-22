@@ -11,12 +11,7 @@ import { ListTable } from "@/features/F4/ticket-list/list-table";
 import { ListViews } from "@/features/F4/ticket-list/list-views";
 import type { ListItem } from "@/features/F4/ticket-list/use-ticket-list";
 import { CheckTable } from "@/features/F5/approve-complete/check-table";
-import {
-  DeleteChildrenDialog,
-  DeletePreview,
-  UndoToast,
-  type DeletePreviewData,
-} from "@/features/F7/delete/views";
+import { DeleteChildrenDialog, DeletePreview, UndoToast, type DeletePreviewData } from "@/features/F7/delete/views";
 import { RetryConfirm, StopHand, StopReason, TakeoverConfirm, type BrokenCause } from "@/features/F7/stopped/views";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import "@/features/F4/ticket-list/ticket-list.css";
@@ -119,7 +114,7 @@ function Panel({ me, assignee, due }: { me: string; assignee: string; due: strin
       "担当",
       [
         ["担当者", assignee],
-        ["業務の型", ""],
+        ["種別", "タスク"],
         ["承認する人", "高本"],
       ],
     ],

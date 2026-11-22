@@ -150,7 +150,6 @@ export const VIEW_COLUMNS: CheckItem[] = [
   check("due", "期限", true),
   check("estimate", "予定・実績", true),
   check("updated", "更新", true),
-  check("client", "取引先", false),
   check("priority", "優先度", false),
 ];
 
