@@ -31,7 +31,7 @@ export const REQS: readonly ReqRow[] = [
   {
     id: "r2",
     initial: "京",
-    title: "管理画面に CSV の書き出し",
+    title: "管理画面に検索の絞り込みを足したい",
     client: "京蟻",
     who: "大橋 様",
     when: "昨日",

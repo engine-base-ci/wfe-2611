@@ -177,7 +177,7 @@ export function RequestDetail({
     status === "done"
       ? "10 月分の請求書の再発行"
       : status === "asking"
-        ? "管理画面に CSV の書き出し"
+        ? "管理画面に検索の絞り込みを足したい"
         : "12 月分の作業報告書もほしい";
   const who =
     status === "new"
@@ -221,7 +221,7 @@ export function RequestDetail({
           title="先方に詳しく聞いています"
           sub="昨日 15:02 に返事を送った ・ 先方の返事をまだ受け取っていません"
         >
-          <BandLine>聞いたこと：書き出したい項目と、出す人の範囲</BandLine>
+          <BandLine>聞いたこと：絞り込みたい項目と、使う人の範囲</BandLine>
         </Band>
       ) : null}
       {status === "done" ? (
