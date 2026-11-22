@@ -7,7 +7,7 @@
 //   招待の入力にグループの欄を足す（代表の決め 2026-11-20）。画面に出る文は全部「仮」
 //   並べ方（代表の直し 2026-11-20）：PC は本文の幅いっぱいのグループのカードに 1 人 1 行（丸いアイコン・名前とメール・役割・状態・操作）。
 //     スマホは 1 人 1 行（丸いアイコン・名前とメール・役割の札）。小窓はメールを入れる欄・入れたメールの並び・グループと役割を段に分ける
-import { ClipboardList, Settings, ShieldCheck, Users, X, type LucideIcon } from "lucide-react";
+import { ClipboardList, Settings, SlidersHorizontal, Users, X, type LucideIcon } from "lucide-react";
 import { Badge, Button, Dialog, Menu, MenuItem, MenuPopup, MenuTrigger, NoticeBox } from "@/components/k";
 import "@/components/k/me-sub.css";
 import "./invite.css";
@@ -31,30 +31,48 @@ export function WsHead({ name, initial }: { name: string; initial: string }) {
 }
 
 interface SubItem {
-  key: string;
+  key: "members" | "rules" | "log" | "settings";
   label: string;
   icon: LucideIcon;
-  count?: number;
+  /** 押したときの道（作った画面だけ押せる。作っていない画面は準備中で押せない） */
+  href: string;
 }
 const WS_ITEMS: SubItem[] = [
-  { key: "members", label: "メンバー", icon: Users },
-  { key: "rules", label: "決まり", icon: ShieldCheck },
-  { key: "log", label: "記録", icon: ClipboardList },
-  { key: "settings", label: "設定", icon: Settings },
+  { key: "members", label: "メンバー", icon: Users, href: "/members" },
+  // 段 10 の作り直し（2026-11-21）：決まり・守ること…はナレッジのフォルダになったので、ここは「チケットの設定」（種別・状態・項目）
+  { key: "rules", label: "チケットの設定", icon: SlidersHorizontal, href: "/workspace/rules" },
+  { key: "log", label: "記録", icon: ClipboardList, href: "/workspace/log" },
+  { key: "settings", label: "設定", icon: Settings, href: "/workspace/settings" },
 ];
 
-/** ワークスペースの管理の第 2 ナビ（自分の設定の第 2 ナビ MeSub と同じ形・クラス。メンバーのほかは F9・F10 の残りなので押せない） */
-export function WsSub({ members }: { members: number }) {
+/**
+ * ワークスペースの管理の第 2 ナビ（自分の設定の第 2 ナビ MeSub と同じ形・クラス）。
+ * active：いま開いている項目。enabled：押せる項目（作った画面だけ。本番は BUILT_ROUTES から出す・K-490）。
+ * 押せない項目はキャンバスに在るのでグレーで出す（D-145.9）
+ */
+export function WsSub({
+  members,
+  active = "members",
+  enabled = ["members"],
+}: {
+  members: number;
+  active?: SubItem["key"];
+  enabled?: readonly SubItem["key"][];
+}) {
+  const current = WS_ITEMS.find((it) => it.key === active) ?? WS_ITEMS[0]!;
   return (
     <aside aria-label="ワークスペースの管理の中" className="k-me-sub">
       <div className="k-me-sub-m">
         <Menu>
-          <MenuTrigger className="k-btn k-inv-sub-trigger" label="ワークスペースの管理 › メンバー（管理の中を選ぶ）">
-            ワークスペースの管理 › メンバー ▾
+          <MenuTrigger
+            className="k-btn k-inv-sub-trigger"
+            label={`ワークスペースの管理 › ${current.label}（管理の中を選ぶ）`}
+          >
+            ワークスペースの管理 › {current.label} ▾
           </MenuTrigger>
           <MenuPopup align="start" className="k-inv-sub-menu">
             {WS_ITEMS.map((it) => (
-              <MenuItem key={it.key} className="k-select-item" disabled={it.key !== "members"}>
+              <MenuItem key={it.key} className="k-select-item" disabled={!enabled.includes(it.key)}>
                 {it.label}
               </MenuItem>
             ))}
@@ -72,8 +90,14 @@ export function WsSub({ members }: { members: number }) {
             {it.key === "members" ? <span className="k-inv-sub-count">{members}</span> : null}
           </>
         );
-        return it.key === "members" ? (
-          <a key={it.key} className="k-me-sub-i" href="#members" aria-current="page" title={it.label}>
+        return enabled.includes(it.key) ? (
+          <a
+            key={it.key}
+            className="k-me-sub-i"
+            href={it.href}
+            aria-current={it.key === active ? "page" : undefined}
+            title={it.label}
+          >
             {body}
           </a>
         ) : (
@@ -115,7 +139,8 @@ export interface MemberGroup {
   rows: readonly MemberRow[];
 }
 
-function Person({ r }: { r: MemberRow }) {
+/** 1 人 1 行（段 10 のメンバーの画面＝部署ごとの並びも同じ行を使う） */
+export function Person({ r }: { r: MemberRow }) {
   const invited = Boolean(r.invitedLeft);
   return (
     <li className="k-inv-row">
