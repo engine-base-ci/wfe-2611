@@ -162,7 +162,7 @@ test("K577-UI-008 足した印の描き：下線 u・取り消し線 s・行の�
   await expect(view.locator("mark").filter({ hasText: "前の黄" })).toHaveCount(1);
 });
 
-test("K577-UI-009 色の値の守り：形に合わない色の値（rgb()・大文字・3 桁・名前・url()）を持つ文書でも字は出て、style も data-c も付かず、javascript・url( を含む style が頁に 1 つも無い", async ({
+test("K577-UI-009 色の値の守り：形に合わない値（色の rgb()・大文字・3 桁・名前・url()、4 つの値以外の寄せ、整数でない colspan・rowspan・start）を持つ文書でも字は出て、style も data-c も colspan・rowspan・start の属性も付かず、javascript・url( を含む style が頁に 1 つも無い", async ({
   page,
 }) => {
   await open(page, "badcolor", 1440, "read");
@@ -172,6 +172,24 @@ test("K577-UI-009 色の値の守り：形に合わない色の値（rgb()・大
     await expect(el, word).toBeVisible();
     expect(await el.evaluate((e) => e.getAttribute("style") ?? ""), word).toBe("");
     expect(await el.evaluate((e) => e.getAttribute("data-c")), word).toBeNull();
+  }
+  // 寄せは 4 つの値だけ・colspan／rowspan／start は整数だけ（外れた値は style・属性を付けない）
+  const align = view.getByText("不正な寄せ", { exact: true });
+  await expect(align).toBeVisible();
+  expect(await align.evaluate((e) => e.getAttribute("style") ?? "")).toBe("");
+  const start = view.getByText("不正な始まり", { exact: true });
+  await expect(start).toBeVisible();
+  expect(await start.evaluate((e) => e.closest("ol")?.getAttribute("start") ?? null)).toBeNull();
+  for (const [word, attr] of [
+    ["不正な横結合", "colspan"],
+    ["不正な縦結合", "rowspan"],
+  ] as const) {
+    const cell = view.getByText(word, { exact: true });
+    await expect(cell, word).toBeVisible();
+    expect(
+      await cell.evaluate((e, a) => e.closest("td,th")?.getAttribute(a) ?? null, attr),
+      `${word} ${attr}`,
+    ).toBeNull();
   }
   expect(await page.locator('[style*="javascript" i], [style*="url(" i]').count()).toBe(0);
 });

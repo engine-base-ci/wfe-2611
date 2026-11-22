@@ -6,13 +6,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-/** 写した hook の頭（20 行）に出どころと MIT の表示が在る（自前で書き直した物は「自前」と書く） */
+/** 写した hook の頭（20 行）に出どころと MIT の表示が在る（自前で書き直した物は頭の注の行を「自前」で始める） */
 const BAR_DIR = new URL("../features/F4/doc/editor/bar/", import.meta.url);
 const headOf = (file: string): string =>
   readFileSync(new URL(file, BAR_DIR), "utf8").split("\n").slice(0, 20).join("\n");
 function expectOrigin(file: string): void {
   const h = headOf(file);
-  if (/自前/.test(h)) return;
+  if (/^\s*(\/\/|\*)\s*自前/m.test(h)) return;
   expect(h, `${file}：写し元のリポジトリ`).toMatch(/ueberdosis\/tiptap-ui-components/);
   expect(h, `${file}：写し元の版（コミット）`).toMatch(/\b[0-9a-f]{7,40}\b/);
   expect(h, `${file}：元のファイルの道`).toMatch(/apps\/web\/src\/components\/tiptap-ui\/[\w-]+\//);
@@ -165,7 +165,7 @@ describe("Markdown を貼ったときの変換（K-568）", () => {
     expect(markdownToDoc(big)).toEqual({ ok: false, reason: "too_big" });
   });
 
-  it("K568-UN-008 写した hook（use-color-highlight）の頭に、出どころ（リポジトリ・版＝コミット・元のファイルの道）と MIT の許諾の表示が在る。自前で書き直した物は頭に「自前」と書く", () => {
+  it("K568-UN-008 写した hook（use-color-highlight）の頭に、出どころ（リポジトリ・版＝コミット・元のファイルの道）と MIT の許諾の表示が在る。自前で書き直した物は頭の注の行を「自前」で始める", () => {
     expectOrigin("use-color-highlight.ts");
   });
 });

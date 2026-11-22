@@ -367,3 +367,67 @@ test("K587-UI-009 下絵との突き合わせ（f4v2-editor-image-off）：幅 3
     expect(bad, bad.join("\n")).toEqual([]);
   }
 });
+
+const isOff = async (loc: ReturnType<Page["locator"]>) => (await loc.getAttribute("aria-disabled")) === "true";
+/** メニューを開き、項目 1 つの押せない形を読んで Esc で閉じる */
+async function itemOff(page: Page, toolName: string, role: "menuitemradio" | "menuitemcheckbox", item: string) {
+  await tool(page, toolName).click();
+  const off = await isOff(
+    page.getByRole("menu", { name: toolName, exact: true }).getByRole(role, { name: item, exact: true }),
+  );
+  await page.keyboard.press("Escape");
+  return off;
+}
+const CELL_AND_QUOTE_AND_ITEM = [
+  ["表のセル", (page: Page) => body(page).locator("td").first()],
+  ["引用", (page: Page) => body(page).locator("blockquote p").first()],
+  ["箇条書きの項目", (page: Page) => body(page).getByText("明細を集める", { exact: true })],
+] as const;
+
+test("K587-UI-010 置けない場所では押せない形：表のセル・引用の中にカーソルを置くと『区切りの線』が aria-disabled・『見出し』のメニューの見出し 1・2・3 と『並び』のメニューの番号つきの項目が aria-disabled（本文は押せる）で、押しても文書は変わらない。箇条書きの項目の中では『区切りの線』と見出し 1・2・3 が押せない形で番号つきは押せる（置ける場所は K-584 と同じ）", async ({
+  page,
+}) => {
+  await open(page, "full");
+  for (const [name, where] of CELL_AND_QUOTE_AND_ITEM) {
+    await where(page).click();
+    await expect(tool(page, "区切りの線"), name).toHaveAttribute("aria-disabled", "true");
+    const before = JSON.stringify(await outDoc(page));
+    await tool(page, "区切りの線").click({ force: true });
+    expect(JSON.stringify(await outDoc(page)), `${name}：押しても変わらない`).toBe(before);
+    for (const h of ["見出し 1", "見出し 2", "見出し 3"])
+      expect(await itemOff(page, "見出し", "menuitemradio", h), `${name}：${h}`).toBe(true);
+    expect(await itemOff(page, "見出し", "menuitemradio", "本文"), `${name}：本文`).toBe(false);
+    expect(await itemOff(page, "並び", "menuitemcheckbox", "番号つき"), `${name}：番号つき`).toBe(
+      name !== "箇条書きの項目",
+    );
+    await expect(page.getByTestId("doc-verdict")).toHaveText("ok");
+  }
+  await body(page).locator("td").first().click();
+  const cellBefore = JSON.stringify(await outDoc(page));
+  await tool(page, "並び").click();
+  await page.getByRole("menuitemcheckbox", { name: "番号つき", exact: true }).click({ force: true });
+  expect(JSON.stringify(await outDoc(page))).toBe(cellBefore);
+});
+
+test("K587-UI-011 置ける場所に戻すと押せる：引用を段落に戻す（引用の道具をもう一度押す）と『区切りの線』と見出し 1・2・3・番号つきが押せる形に戻り、押すと文書は validateDoc を通る形のまま。コードの囲みの中では『左寄せ』『中央』『右寄せ』『両端』が押せない形で、段落に戻すと押せる", async ({
+  page,
+}) => {
+  await open(page, "empty");
+  await typeFresh(page, "先月と同じ");
+  await tool(page, "引用").click();
+  await expect(tool(page, "区切りの線")).toHaveAttribute("aria-disabled", "true");
+  await tool(page, "引用").click();
+  await expect(tool(page, "区切りの線")).not.toHaveAttribute("aria-disabled", "true");
+  expect(await itemOff(page, "見出し", "menuitemradio", "見出し 1")).toBe(false);
+  expect(await itemOff(page, "並び", "menuitemcheckbox", "番号つき")).toBe(false);
+  await tool(page, "区切りの線").click();
+  await expect.poll(async () => find(await outDoc(page), (n) => n.type === "horizontalRule").length).toBe(1);
+  await expect(page.getByTestId("doc-verdict")).toHaveText("ok");
+  await typeFresh(page, "a = 1");
+  await tool(page, "コードの囲み").click();
+  for (const name of ["左寄せ", "中央", "右寄せ", "両端"])
+    await expect(tool(page, name), `コードの中：${name}`).toHaveAttribute("aria-disabled", "true");
+  await tool(page, "コードの囲み").click();
+  for (const name of ["左寄せ", "中央", "右寄せ", "両端"])
+    await expect(tool(page, name), `段落：${name}`).not.toHaveAttribute("aria-disabled", "true");
+});

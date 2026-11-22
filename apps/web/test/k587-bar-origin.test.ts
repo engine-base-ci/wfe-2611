@@ -9,7 +9,7 @@ const headOf = (file: string): string =>
   readFileSync(new URL(file, BAR_DIR), "utf8").split("\n").slice(0, 20).join("\n");
 function expectOrigin(file: string): void {
   const h = headOf(file);
-  if (/自前/.test(h)) return;
+  if (/^\s*(\/\/|\*)\s*自前/m.test(h)) return;
   expect(h, `${file}：写し元のリポジトリ`).toMatch(/ueberdosis\/tiptap-ui-components/);
   expect(h, `${file}：写し元の版（コミット）`).toMatch(/\b[0-9a-f]{7,40}\b/);
   expect(h, `${file}：元のファイルの道`).toMatch(/apps\/web\/src\/components\/tiptap-ui\/[\w-]+\//);

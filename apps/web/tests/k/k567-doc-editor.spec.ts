@@ -110,7 +110,7 @@ async function paste(page: Page, data: Record<string, string>) {
 const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("K567-UI-001 帯：道具の名前が決めた並び（戻す・やり直す｜見出し・並び・引用・コードの囲み｜太字・斜体・下線・取り消し線・行の中のコード｜文字の色・背景の色・リンク｜上付き・下付き｜左寄せ・中央・右寄せ・両端｜表・区切りの線・画像）で 23 個あり、この葉が動かす 6 つ（太字・斜体・下線・取り消し線・行の中のコード・リンク）は押せる形。本文の入力欄は『本文』の名前を持つ", async ({
+test("K567-UI-001 帯：道具の名前が決めた並び（戻す・やり直す｜見出し・並び・引用・コードの囲み｜太字・斜体・下線・取り消し線・行の中のコード｜文字の色・背景の色・リンク｜上付き・下付き｜左寄せ・中央・右寄せ・両端｜表・区切りの線・画像）で 23 個あり、この葉が動かす 8 つのうち、太字・斜体・下線・取り消し線・行の中のコード・リンクの 6 つは押せる形で、戻す・やり直すは何も戻せない・やり直せない間は押せない形。本文の入力欄は『本文』の名前を持つ", async ({
   page,
 }) => {
   await open(page, "empty");
@@ -122,6 +122,8 @@ test("K567-UI-001 帯：道具の名前が決めた並び（戻す・やり直�
   expect(names).toEqual([...TOOL_NAMES]);
   for (const n of ["太字", "斜体", "下線", "取り消し線", "行の中のコード", "リンク"] as const)
     expect(await isOff(tool(page, n)), n).toBe(false);
+  for (const n of ["戻す", "やり直す"] as const)
+    expect(await isOff(tool(page, n)), `${n}（何も無い間は押せない）`).toBe(true);
   await expect(body(page)).toBeVisible();
   await expect(body(page)).toHaveAttribute("contenteditable", "true");
 });
@@ -258,19 +260,19 @@ test("K567-UI-007 貼り付け HTML の守り：script・onerror の画像・jav
   await expect(page.getByTestId("doc-verdict")).toHaveText("ok");
 });
 
-test("K567-UI-008 貼り付け HTML で、見出し・箇条書き・番号つき・区切りの線・太字・取り消し線・表は文書の木の形（heading・bulletList・orderedList・horizontalRule・bold・strike・table）に変わって残り、見出し 1 は level 2・見出し 5 は level 4 になる。style の色は入らない", async ({
+test("K567-UI-008 貼り付け HTML で、見出し・箇条書き・番号つき・区切りの線・太字・取り消し線・表は文書の木の形（heading・bulletList・orderedList・horizontalRule・bold・strike・table）に変わって残り、見出し 1 は level 2・見出し 2 は level 3・見出し 3 以降（3・5）は level 4 になる（Markdown と同じ）。style の色は入らない", async ({
   page,
 }) => {
   await open(page, "empty");
   await body(page).click();
   await paste(page, {
     "text/html":
-      '<h1>一</h1><h5>五</h5><ul><li>明細を集める</li></ul><ol start="3"><li>三つ目</li></ol><hr><p><strong>期日</strong>は <s>12/14</s> 12/15 <span style="color:#ff0000">赤</span></p>' +
+      '<h1>一</h1><h2>二</h2><h3>三</h3><h5>五</h5><ul><li>明細を集める</li></ul><ol start="3"><li>三つ目</li></ol><hr><p><strong>期日</strong>は <s>12/14</s> 12/15 <span style="color:#ff0000">赤</span></p>' +
       "<table><tr><th>項目</th></tr><tr><td>保守</td></tr></table>",
   });
   await expect.poll(async () => find(await outDoc(page), (n) => n.type === "table").length).toBe(1);
   const d = await outDoc(page);
-  expect(find(d, (n) => n.type === "heading").map((n) => n.attrs?.["level"])).toEqual([2, 4]);
+  expect(find(d, (n) => n.type === "heading").map((n) => n.attrs?.["level"])).toEqual([2, 3, 4, 4]);
   expect(find(d, (n) => n.type === "bulletList").length).toBe(1);
   expect(find(d, (n) => n.type === "orderedList" && n.attrs?.["start"] === 3).length).toBe(1);
   expect(find(d, (n) => n.type === "horizontalRule").length).toBe(1);
@@ -278,6 +280,40 @@ test("K567-UI-008 貼り付け HTML で、見出し・箇条書き・番号つ�
   expect(hasMark(d, "strike", "12/14")).toBe(true);
   expect(hasMark(d, "color")).toBe(false);
   await expect(page.getByTestId("doc-verdict")).toHaveText("ok");
+});
+
+test("K567-UI-017 置けない場所に貼る：引用・表のセルの中に見出し・並び・区切りの線を含む HTML を貼っても、その中は段落だけのまま（置ける場所は K-584 と同じ）。貼った字は残り、文書は validateDoc を通る", async ({
+  page,
+}) => {
+  const INNER = new Set(["blockquote", "tableCell", "tableHeader", "taskItem"]);
+  const strays = (d: Node) =>
+    find(d, (n) => INNER.has(n.type)).flatMap((n) => (n.content ?? []).filter((c) => c.type !== "paragraph"));
+  const cases: { html: string; holder: string; words: string[] }[] = [
+    {
+      html: "<blockquote><h2>見出しの字</h2><ul><li>明細</li></ul><hr><p>終わり</p></blockquote>",
+      holder: "blockquote",
+      words: ["見出しの字", "明細", "終わり"],
+    },
+    {
+      html: '<table><tr><th>項目</th></tr><tr><td><ol start="3"><li>三つ目</li></ol><h3>見出しの字</h3></td></tr></table>',
+      holder: "table",
+      words: ["項目", "三つ目", "見出しの字"],
+    },
+  ];
+  for (const c of cases) {
+    await open(page, "empty");
+    await body(page).click();
+    await paste(page, { "text/html": c.html });
+    for (const w of c.words) await expect.poll(() => outText(page), c.holder).toContain(w);
+    const d = await outDoc(page);
+    expect(strays(d), c.holder).toEqual([]);
+    const top = (d.content ?? []).map((n) => n.type);
+    expect(
+      find(d, (n) => n.type === "heading" || n.type === "horizontalRule").every((n) => (d.content ?? []).includes(n)),
+      `${c.holder}：見出し・区切りの線は doc の直下だけ（${top.join("・")}）`,
+    ).toBe(true);
+    await expect(page.getByTestId("doc-verdict")).toHaveText("ok");
+  }
 });
 
 test("K567-UI-009 日本語の変換中：変換の途中の字は文書に二重に入らず、確定すると確定した字だけが入る。変換の途中でも画面が崩れない", async ({

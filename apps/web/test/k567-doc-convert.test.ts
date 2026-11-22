@@ -5,13 +5,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-/** 写した hook の頭（20 行）に出どころと MIT の表示が在る（自前で書き直した物は「自前」と書く） */
+/** 写した hook の頭（20 行）に出どころと MIT の表示が在る（自前で書き直した物は頭の注の行を「自前」で始める） */
 const BAR_DIR = new URL("../features/F4/doc/editor/bar/", import.meta.url);
 const headOf = (file: string): string =>
   readFileSync(new URL(file, BAR_DIR), "utf8").split("\n").slice(0, 20).join("\n");
 function expectOrigin(file: string): void {
   const h = headOf(file);
-  if (/自前/.test(h)) return;
+  if (/^\s*(\/\/|\*)\s*自前/m.test(h)) return;
   expect(h, `${file}：写し元のリポジトリ`).toMatch(/ueberdosis\/tiptap-ui-components/);
   expect(h, `${file}：写し元の版（コミット）`).toMatch(/\b[0-9a-f]{7,40}\b/);
   expect(h, `${file}：元のファイルの道`).toMatch(/apps\/web\/src\/components\/tiptap-ui\/[\w-]+\//);
@@ -241,16 +241,20 @@ describe("編集の部品の木 ⇔ 文書の木（K-567）", () => {
       expect(out).toContain(keep);
   });
 
-  it("K567-UN-005 貼り付け HTML の掃除の続き：見出し 1 は見出し 2・見出し 5 と 6 は見出し 4 に寄せ、番号つき・区切りの線・下線・取り消し線・上付き・下付き・行の中のコードは残り、style の属性（貼った物の色）は落ちる", async () => {
+  it("K567-UN-005 貼り付け HTML の掃除の続き：見出し 1 は見出し 2・見出し 2 は見出し 3・見出し 3 以降（3・5・6）は見出し 4 に寄せ（Markdown の `#`・`##`・`###` 以降と同じ）、番号つき・区切りの線・下線・取り消し線・上付き・下付き・行の中のコードは残り、style の属性（貼った物の色）は落ちる", async () => {
     const { sanitizePastedHtml } = (await import(/* @vite-ignore */ SANITIZE)) as {
       sanitizePastedHtml: (h: string) => string;
     };
     const out = sanitizePastedHtml(
-      '<h1>一</h1><h5>五</h5><h6>六</h6><ol start="3"><li>三</li></ol><hr><p><u>下線</u><s>消す</s><del>削除</del><sup>2</sup><sub>i</sub><code>code</code><span style="color:#ff0000;background:#00ff00">色</span></p>',
+      '<h1>一</h1><h2>二</h2><h3>三</h3><h5>五</h5><h6>六</h6><ol start="3"><li>三</li></ol><hr><p><u>下線</u><s>消す</s><del>削除</del><sup>2</sup><sub>i</sub><code>code</code><span style="color:#ff0000;background:#00ff00">色</span></p>',
     );
     expect(out).not.toMatch(/<h1|<h5|<h6|style=/i);
+    expect(out).toContain("<h2>一</h2>");
+    expect(out).toContain("<h3>二</h3>");
+    expect(out).toContain("<h4>三</h4>");
     expect((out.match(/<h2>/g) ?? []).length).toBe(1);
-    expect((out.match(/<h4>/g) ?? []).length).toBe(2);
+    expect((out.match(/<h3>/g) ?? []).length).toBe(1);
+    expect((out.match(/<h4>/g) ?? []).length).toBe(3);
     for (const keep of ["<ol", "<hr", "<u>下線</u>", "<sup>2</sup>", "<sub>i</sub>", "<code>code</code>", "色"])
       expect(out).toContain(keep);
     expect(out).toMatch(/<(s|del)>/);
@@ -285,7 +289,7 @@ describe("編集の部品の木 ⇔ 文書の木（K-567）", () => {
     ];
     for (const b of bad) expect(isAllowedHref(b), JSON.stringify(b)).toBe(false);
   });
-  it("K567-UN-007 色の値の守り：文字の色と背景の色は #rrggbb（小文字 6 桁）と旧い名前（red・teal・amber の文字の色）だけが残り、大文字・3 桁・rgb()・名前・url()・var()・長い値を持つ印は、印ごと落ちる。文字は残る", async () => {
+  it("K567-UN-007 色の値の守り：文字の色は #rrggbb（小文字 6 桁）と旧い名前（red・teal・amber）、背景の色は #rrggbb だけが残り、大文字・3 桁・rgb()・名前・url()・var()・長い値を持つ印と、背景の色の旧い名前は、印ごと落ちる。文字は残る", async () => {
     const { fromEditorJson } = await convert();
     const { validateDoc } = await contracts();
     const mk = (mark: Json): Json => ({
@@ -325,12 +329,21 @@ describe("編集の部品の木 ⇔ 文書の木（K-567）", () => {
         expect(validateDoc(doc).ok).toBe(true);
       }
     }
+    // 旧い名前（red・teal・amber）は文字の色だけ。背景の色（highlight）に来たら印ごと落とす（K-584 DOC-011）
+    for (const c of ["red", "teal", "amber"]) {
+      const doc = fromEditorJson(mk({ type: "highlight", attrs: { color: c } })) as {
+        content: { content: { text: string; marks?: unknown[] }[] }[];
+      };
+      expect(doc.content[0]!.content[0]!.text).toBe("字");
+      expect(doc.content[0]!.content[0]!.marks ?? [], `highlight ${c}`).toEqual([]);
+      expect(validateDoc(doc).ok).toBe(true);
+    }
     expect(JSON.stringify(fromEditorJson(mk({ type: "textStyle", attrs: { color: "red" } })))).not.toContain(
       "textStyle",
     );
   });
 
-  it("K567-UN-008 写した hook（use-mark-button・use-undo-redo・use-link-popover）の頭に、出どころ（リポジトリ・版＝コミット・元のファイルの道）と MIT の許諾の表示が在る。自前で書き直した物は頭に「自前」と書く", () => {
+  it("K567-UN-008 写した hook（use-mark-button・use-undo-redo・use-link-popover）の頭に、出どころ（リポジトリ・版＝コミット・元のファイルの道）と MIT の許諾の表示が在る。自前で書き直した物は頭の注の行を「自前」で始める", () => {
     for (const f of ["use-mark-button.ts", "use-undo-redo.ts", "use-link-popover.ts"]) expectOrigin(f);
   });
 });

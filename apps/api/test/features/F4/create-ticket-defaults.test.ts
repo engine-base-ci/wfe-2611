@@ -248,6 +248,89 @@ describe("K-437 本文 body.doc", () => {
       body({ body: { doc: { type: "doc", content: Array.from({ length: 6000 }, () => ({ type: "paragraph" })) } } }),
     );
   });
+
+  it("K437-API-030 K-584 が足した節と印を含む本文を付けて作れ、読み直しても同じ：番号つき・区切りの線・見出し 4・寄せ・結合セル・下線・取り消し線・コード・上付き・下付き・#rrggbb の色と背景。契約が先に断る形（#FF0000・rgb()・start 0・colspan 51・知らない寄せ）は 422・欄 body。何も作られない", async () => {
+    const t = (text: string, marks?: unknown[]) => ({ type: "text", text, ...(marks ? { marks } : {}) });
+    const p = (...c: unknown[]) => ({ type: "paragraph", content: c });
+    // K432-API-022（本文を書き終える口）と同じ文書：2 つの口の契約の木が食い違わないことを同じ値で見る
+    const rich = {
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 4, textAlign: "center" }, content: [t("小さな見出し")] },
+        { type: "orderedList", attrs: { start: 3 }, content: [{ type: "listItem", content: [p(t("三つ目"))] }] },
+        { type: "horizontalRule" },
+        {
+          type: "paragraph",
+          attrs: { textAlign: "justify" },
+          content: [
+            t("下線", [{ type: "underline" }]),
+            t("消す", [{ type: "strike" }]),
+            t("x = 1", [{ type: "code" }]),
+            t("2", [{ type: "superscript" }]),
+            t("i", [{ type: "subscript" }]),
+            t("赤", [{ type: "color", attrs: { color: "#e11d48" } }]),
+            t("黄", [{ type: "highlight", attrs: { color: "#fde68a" } }]),
+          ],
+        },
+        {
+          type: "table",
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                { type: "tableHeader", attrs: { colspan: 2, colwidth: [120, 80] }, content: [p(t("項目"))] },
+                { type: "tableHeader", content: [p(t("金額"))] },
+              ],
+            },
+            {
+              type: "tableRow",
+              content: [
+                { type: "tableHeader", content: [p(t("保守"))] },
+                { type: "tableCell", attrs: { rowspan: 2 }, content: [p(t("月額"))] },
+                { type: "tableCell", content: [p(t("10,000"))] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const made = await createOk(writer, body({ body: { doc: rich } }));
+    const rows = await bodyRow(made["id"]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ version: 1, position: 0 });
+    expect(rows[0]!.body.doc).toEqual(rich);
+    expect(rows[0]!.body.text).toContain("小さな見出し");
+    expect(rows[0]!.body.text).toContain("- 三つ目");
+    expect(rows[0]!.body.text).not.toContain("3.");
+    // 別の取得で読み直しても同じ（作った答えだけで合格にしない）
+    expect((await bodyRow(made["id"]))[0]!.body).toEqual(rows[0]!.body);
+
+    const before = await ticketsIn(T.tenantId);
+    const mk = (node: unknown) => ({ type: "doc", content: [node] });
+    const bad: Record<string, unknown> = {
+      大文字の色: mk(p(t("x", [{ type: "color", attrs: { color: "#FF0000" } }]))),
+      "rgb() の背景": mk(p(t("x", [{ type: "highlight", attrs: { color: "rgb(255,0,0)" } }]))),
+      "start 0": mk({
+        type: "orderedList",
+        attrs: { start: 0 },
+        content: [{ type: "listItem", content: [p(t("x"))] }],
+      }),
+      "colspan 51": mk({
+        type: "table",
+        content: [{ type: "tableRow", content: [{ type: "tableCell", attrs: { colspan: 51 }, content: [p(t("x"))] }] }],
+      }),
+      知らない寄せ: mk({ type: "paragraph", attrs: { textAlign: "start" }, content: [t("x")] }),
+    };
+    for (const [why, doc] of Object.entries(bad)) {
+      const r = await create(writer, body({ body: { doc } }));
+      expect(r.status, why).toBe(422);
+      expect(
+        fieldsOf(await json(r)).some((x) => x.startsWith("body")),
+        why,
+      ).toBe(true);
+    }
+    expect(await ticketsIn(T.tenantId)).toBe(before);
+  });
 });
 
 describe("K-437 会社の項目 fields", () => {
