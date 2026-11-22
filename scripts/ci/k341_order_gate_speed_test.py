@@ -24,8 +24,8 @@ ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 import ticket_order_gate as g  # noqa: E402
 
-# 直す前の scripts/ci/ticket_order_gate.py（本線 c93019c7 の版・最後に変えたのは 8ae2be25）。比べる相手として git の中から読む
 NUM = re.compile(r"実装のコミット (\d+) 本")
+# 直す前の scripts/ci/ticket_order_gate.py（本線 c93019c7 の版・最後に変えたのは 8ae2be25）。比べる相手として git の中から読む
 OLD_BLOB = "c27ded84719384af0950160bcb17ddc4b607a409"
 GATE = HERE / "ticket_order_gate.py"
 ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
