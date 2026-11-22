@@ -163,14 +163,3 @@ export function DryBand({ kind }: { kind: DryKind }) {
     </Band>
   );
 }
-
-/** 完了した後の帯：ナレッジに残す（押すとナレッジのページを書く面が開く） */
-export function CompletedBand() {
-  return (
-    <Band
-      tone="ok"
-      title="完了しました（高本・11/08 15:20）"
-      acts={<Button variant="outlined">このチケットで分かったことをナレッジに残す</Button>}
-    />
-  );
-}

@@ -27,10 +27,11 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(BP["A104"]["choke_points"], ["C3", "C5", "C2"])
 
     def test_K731_FL_002_a106(self) -> None:
-        """行為 A106（完了にする）の文が新しい形：行為の名前に「ナレッジ更新の候補を確定」「作らない理由」が無く、裏側の文に「ナレッジ更新の候補」が無い。完了した後の帯からナレッジに残すことを言い、根拠に D-153.15 を持つ"""
-        self.assertNotRegex(ACTS["A106"]["act"], "候補を確定|作らない理由")
+        """行為 A106（完了にする）の文が新しい形：行為の名前に「ナレッジ更新の候補を確定」「作らない理由」「ナレッジに残す」が無く、裏側の文に「ナレッジ更新の候補」「ナレッジに残す」が無い（代表の言葉 2026-11-22 19:50・D-153.15）。裏側の文は実行後の確認の結果を言い、根拠に D-153.15 を持つ"""
+        self.assertNotRegex(ACTS["A106"]["act"], "候補を確定|作らない理由|ナレッジに残す")
         self.assertNotIn("ナレッジ更新の候補", BP["A106"]["auto"])
-        self.assertIn("ナレッジに残す", BP["A106"]["auto"])
+        self.assertNotIn("ナレッジに残す", BP["A106"]["auto"])
+        self.assertIn("確認の結果", BP["A106"]["auto"])
         self.assertIn("D-153.15", ACTS["A106"]["source"])
         self.assertTrue({"D-125.55", "D-125.110"} <= set(ACTS["A106"]["source"]))
 

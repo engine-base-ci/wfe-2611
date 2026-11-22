@@ -45,7 +45,6 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "dry-running", screen: "tickets", ps: "PS2", label: "試し打ち中", ticket: "K-747" },
   { id: "dry-done", screen: "tickets", ps: "PS2", label: "試し打ちが届いた", ticket: "K-747" },
   { id: "dry-stopped", screen: "tickets", ps: "PS2", label: "試し打ちが止まった（宛先を差し替えられない操作）", ticket: "K-747" },
-  { id: "complete-done-band", screen: "tickets", ps: "PS2", label: "（保留）完了した後の帯：［ナレッジに残す］（聞くこと 13・代表が後で答える）", ticket: "K-778" },
   { id: "queue-filter-all", screen: "approvals", ps: "PS2", label: "札：すべて・AI の成果物・渡された（上位の承認・判断を仰がれたは押せない形）", ticket: "K-749" },
   { id: "queue-filter-sort", screen: "approvals", ps: "PS2", label: "並べ替えの箱を開いた（新しく承認待ちになった順が先）", ticket: "K-749" },
   { id: "queue-filter-picked", screen: "approvals", ps: "PS2", label: "「渡された」の札を押した（道に残る）", ticket: "K-749" },

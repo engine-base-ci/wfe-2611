@@ -405,6 +405,40 @@ describe("K-731 入力・守り・手順の失敗", () => {
     expect(await runRow(s.runId)).toMatchObject({ status_id: "running" });
   });
 
+  it("K731-API-022 試し打ちの実行（phase dry_run）を止める：実行と仕事だけ止まり、チケットの段（承認待ち）と「AI に任せている」の旗には触らない。やり取りの「AI を止めました」の行は 1 つ", async () => {
+    const { p, pc } = await fresh("試し打ちを止める人");
+    const s = await running(p, pc);
+    // 試し打ちの形にする（phase の check は K-746 の migration が付け直す物なので、この試験の中でだけ広げて戻す）
+    await k.f.admin.query("alter table action_runs drop constraint if exists action_runs_phase_check");
+    await k.f.admin.query(
+      "alter table action_runs add constraint action_runs_phase_check check (phase is null or phase in ('make', 'execute', 'dry_run'))",
+    );
+    try {
+      await k.f.admin.query("update action_runs set phase = 'dry_run' where id = $1", [s.runId]);
+      await k.f.admin.query(
+        "update tickets t set stage_id = g.id, delegated_to_clone = false from ticket_stages g where t.id = $1 and g.tenant_id = t.tenant_id and g.key = 'awaiting_approval' and g.deleted_at is null",
+        [s.t],
+      );
+      const r = await stop(p, s.runId);
+      expect(r.status, await r.clone().text()).toBe(201);
+      expect(((await json(r)).data as Record<string, unknown>)["phase"]).toBe("dry_run");
+      expect(await runRow(s.runId)).toMatchObject({
+        status_id: "stopped",
+        error_summary: stopBy("試し打ちを止める人"),
+      });
+      expect((await jobRow(s.jobId))["stop_requested_at"]).not.toBeNull();
+      expect(await k.stageOf(s.t)).toBe("awaiting_approval");
+      expect(await flagOf(s.t)).toBe(false);
+      expect(await lineCount(s.t, "AI を止めました")).toBe(1);
+    } finally {
+      await k.f.admin.query("update action_runs set phase = 'make' where id = $1", [s.runId]);
+      await k.f.admin.query("alter table action_runs drop constraint if exists action_runs_phase_check");
+      await k.f.admin.query(
+        "alter table action_runs add constraint action_runs_phase_check check (phase is null or phase in ('make', 'execute'))",
+      );
+    }
+  });
+
   it("K731-API-023 後片付け（PC が戻ってこない）も失敗した後：仕事は動いたまま残るが、実行は止まったまま・承認待ちにならず、止める合図は何度読んでも stop true。もう一度「AI に任せる」も押せる", async () => {
     const { p, pc } = await fresh("戻ってこない PC の人");
     const s = await running(p, pc);

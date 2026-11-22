@@ -6,7 +6,6 @@ import { Band, BandLine, Button } from "@/components/k";
 import { ArtifactCardMore, SelfEditSurface } from "@/features/F5/more/artifact";
 import {
   ApprovalBand,
-  CompletedBand,
   DryBand,
   ExecutingBand,
   QueuedBand,
@@ -221,8 +220,6 @@ export function ticketView(id: string, theme: Theme): ReactNode | null {
       return aw({ extra: <DryBand kind="done" /> });
     case "dry-stopped":
       return aw({ extra: <DryBand kind="stopped" /> });
-    case "complete-done-band":
-      return page("done", <CompletedBand />);
     default:
       return null;
   }

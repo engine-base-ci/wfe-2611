@@ -102,6 +102,12 @@ type Res = {
 const result = async (r: Response): Promise<Res> => ((await data<{ result: Res }>(r)).result ?? {}) as Res;
 const check = (pc: Device, jobId: string, token: string | null, input: unknown) =>
   k.tool(pc, jobId, "spec_check", token, input);
+/** 根拠の行（代表の答え 3・D-153.4）：ticket_system_line が書く system の行（作者なし） */
+const basisLinesOf = (t: string) =>
+  k.q<{ author_member_id: string | null; body: string }>(
+    "select author_member_id, body from ticket_messages where ticket_id = $1 and kind = 'system' and body like '根拠：%' order by created_at, id",
+    [t],
+  );
 const messagesOf = (t: string) =>
   k.q<{ author_member_id: string | null; body: string; kind: string }>(
     "select author_member_id, body, kind from ticket_messages where ticket_id = $1 and kind = 'change' order by created_at, id",
@@ -132,7 +138,7 @@ describe("K-736 AI が確認項目にチェックを付ける", () => {
     expect(t).toBeTruthy();
   });
 
-  it("K736-API-002 spec_check：確認項目に AI のチェックが付く（付けた人は空・AI の印・版が 1 つ上がる・根拠は前後の空白を落として残る）。やり取りに AI の 1 行・証跡に 1 行（根拠の字は証跡に入れない）", async () => {
+  it("K736-API-002 spec_check：確認項目に AI のチェックが付く（付けた人は空・AI の印・版が 1 つ上がる・根拠は前後の空白を落として残る）。やり取りに AI の 1 行と、根拠の 1 行（system の行）・証跡に 1 行（根拠の字は証跡に入れない）", async () => {
     const { p, pc } = await fresh("付ける人");
     const { t, ids, d, job } = await started(p, pc);
     const before = await specRow(ids[0]!);
@@ -155,6 +161,11 @@ describe("K-736 AI が確認項目にチェックを付ける", () => {
     expect(lines[0]!.author_member_id).toBeNull();
     expect(lines[0]!.body).toContain("AI が");
     expect(lines[0]!.body).toContain("金額が合っている");
+    // 根拠は代表の答え 3（D-153.4）：やり取りの記録に 1 行（前後の空白を落とした字・作者なし）
+    const basis = await basisLinesOf(t);
+    expect(basis).toHaveLength(1);
+    expect(basis[0]!.author_member_id).toBeNull();
+    expect(basis[0]!.body).toBe("根拠：PDF の合計 1,716,000 円＝見積の月額と同じ");
     const audit = await auditOf(ids[0]!);
     expect(audit).toEqual([
       { action: "tool.spec_check", actor_member_id: p.id, choke_point_id: "C2", payload: { job_id: d.job_id } },
@@ -177,7 +188,7 @@ describe("K-736 AI が確認項目にチェックを付ける", () => {
     expect(await specRow(know)).toMatchObject({ checked_by_ai: true, checked_basis: "送付履歴で確かめた" });
   });
 
-  it("K736-API-004 もう AI がチェックを付けた行にもう一度付ける：unchanged が真・版・根拠・やり取りは前のまま（最初の根拠が残る）", async () => {
+  it("K736-API-004 もう AI がチェックを付けた行にもう一度付ける：unchanged が真・版・根拠・やり取りの行は増えない（最初の根拠の行 1 つが残る）", async () => {
     const { p, pc } = await fresh("二度付ける人");
     const { t, ids, d, job } = await started(p, pc);
     await check(pc, d.job_id, job.tool_token, { spec_id: ids[0], basis: "最初の根拠" });
@@ -187,6 +198,8 @@ describe("K-736 AI が確認項目にチェックを付ける", () => {
     expect(await result(r)).toEqual({ ok: true, id: ids[0], checked: true, unchanged: true });
     expect(await specRow(ids[0]!)).toEqual(mid);
     expect(await messagesOf(t)).toHaveLength(1);
+    const basis = await basisLinesOf(t);
+    expect(basis.map((x) => x.body)).toEqual(["根拠：最初の根拠"]);
   });
 
   it("K736-API-005 人がチェックを付けた行には付けない：unchanged が真・人のチェックのまま・根拠は残さない", async () => {
@@ -509,6 +522,7 @@ describe("K-736 AI が確認項目にチェックを付ける", () => {
     }
     expect(await specRow(ids[0]!)).toMatchObject({ checked_at: null, checked_basis: null, checked_by_ai: false });
     expect(await messagesOf(t)).toHaveLength(0);
+    expect(await basisLinesOf(t)).toHaveLength(0);
   });
 
   it("K736-API-021 チケットの仕事で呼べる道具に spec_check が在り、会話の仕事には在らない（口の前段の決め）", async () => {
