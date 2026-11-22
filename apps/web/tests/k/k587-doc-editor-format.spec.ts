@@ -382,9 +382,11 @@ const CELL_AND_QUOTE_AND_ITEM = [
   ["表のセル", (page: Page) => body(page).locator("td").first()],
   ["引用", (page: Page) => body(page).locator("blockquote p").first()],
   ["箇条書きの項目", (page: Page) => body(page).getByText("明細を集める", { exact: true })],
+  ["チェックの項目", (page: Page) => body(page).getByText("送った", { exact: true })],
 ] as const;
+const IN_LIST = new Set(["箇条書きの項目", "チェックの項目"]);
 
-test("K587-UI-010 置けない場所では押せない形：表のセル・引用の中にカーソルを置くと『区切りの線』が aria-disabled・『見出し』のメニューの見出し 1・2・3 と『並び』のメニューの番号つきの項目が aria-disabled（本文は押せる）で、押しても文書は変わらない。箇条書きの項目の中では『区切りの線』と見出し 1・2・3 が押せない形で番号つきは押せる（置ける場所は K-584 と同じ）", async ({
+test("K587-UI-010 置けない場所では押せない形：表のセル・引用の中にカーソルを置くと『区切りの線』が aria-disabled・『見出し』のメニューの見出し 1・2・3 と『並び』のメニューの番号つきの項目が aria-disabled（本文は押せる）で、押しても文書は変わらない。箇条書きの項目・チェックの項目の中では『区切りの線』と見出し 1・2・3 が押せない形で番号つきは押せ、チェックの項目の中で番号つきを押すと並びの種類が番号つきに替わって文書は通る（置ける場所は K-584 と同じ）", async ({
   page,
 }) => {
   await open(page, "full");
@@ -397,9 +399,7 @@ test("K587-UI-010 置けない場所では押せない形：表のセル・引�
     for (const h of ["見出し 1", "見出し 2", "見出し 3"])
       expect(await itemOff(page, "見出し", "menuitemradio", h), `${name}：${h}`).toBe(true);
     expect(await itemOff(page, "見出し", "menuitemradio", "本文"), `${name}：本文`).toBe(false);
-    expect(await itemOff(page, "並び", "menuitemcheckbox", "番号つき"), `${name}：番号つき`).toBe(
-      name !== "箇条書きの項目",
-    );
+    expect(await itemOff(page, "並び", "menuitemcheckbox", "番号つき"), `${name}：番号つき`).toBe(!IN_LIST.has(name));
     await expect(page.getByTestId("doc-verdict")).toHaveText("ok");
   }
   await body(page).locator("td").first().click();
@@ -407,6 +407,17 @@ test("K587-UI-010 置けない場所では押せない形：表のセル・引�
   await tool(page, "並び").click();
   await page.getByRole("menuitemcheckbox", { name: "番号つき", exact: true }).click({ force: true });
   expect(JSON.stringify(await outDoc(page))).toBe(cellBefore);
+  // チェックの項目の中で『番号つき』：入れ子にせず、並びの種類を付け替える（taskItem の中に並びは置けない）
+  await body(page).getByText("送った", { exact: true }).click();
+  await tool(page, "並び").click();
+  await page.getByRole("menuitemcheckbox", { name: "番号つき", exact: true }).click();
+  await expect.poll(async () => find(await outDoc(page), (n) => n.type === "taskItem").length).toBe(0);
+  const after = await outDoc(page);
+  expect(
+    find(after, (n) => n.type === "orderedList").some((l) => JSON.stringify(l).includes("送った")),
+    "チェックの項目だった字が番号つきの並びの中に在る",
+  ).toBe(true);
+  await expect(page.getByTestId("doc-verdict")).toHaveText("ok");
 });
 
 test("K587-UI-011 置ける場所に戻すと押せる：引用を段落に戻す（引用の道具をもう一度押す）と『区切りの線』と見出し 1・2・3・番号つきが押せる形に戻り、押すと文書は validateDoc を通る形のまま。コードの囲みの中では『左寄せ』『中央』『右寄せ』『両端』が押せない形で、段落に戻すと押せる", async ({

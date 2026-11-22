@@ -109,7 +109,7 @@ describe("Markdown を貼ったときの変換（K-568）", () => {
     expect(docToText(doc)).toBe("太字と斜体と資料とcodeと消す");
   });
 
-  it("K568-UN-005 引用・コード・区切りの線・画像：> は blockquote・``` で囲んだ所は codeBlock（中は印の無い字・改行を保つ）・--- は horizontalRule（字を出さない）・![代わりの字](…) は代わりの字の段落（image の節にしない）", async () => {
+  it("K568-UN-005 引用・コード・区切りの線・画像：> は blockquote・``` で囲んだ所は codeBlock（中は印の無い字・改行を保つ）・--- は horizontalRule（字を出さない）・![代わりの字](…) は代わりの字の段落（image の節にしない）。置けない場所に書いた Markdown（引用・項目の中の見出し・並び・コード）は置ける所に寄せ、字は残る", async () => {
     const doc = await convert(
       "> 先月と同じ書式で\n\n```ts\na = 1\nb = 2\n```\n\n---\n\n![先月の請求書](https://example.com/x.png)",
     );
@@ -118,6 +118,26 @@ describe("Markdown を貼ったときの変換（K-568）", () => {
     expect(JSON.stringify(doc)).not.toMatch(/"language"|example\.com\/x\.png/);
     const { docToText } = await contracts();
     expect(docToText(doc)).toBe("> 先月と同じ書式で\na = 1\nb = 2\n先月の請求書");
+
+    // 置けない場所に書いた Markdown は、断らずに置ける所へ寄せる（K-584 の置ける親：引用・チェックの項目の中は段落だけ／項目の中は段落と並びだけ）
+    const LISTS = ["bulletList", "orderedList", "taskList"];
+    const inner = (d: Node, holder: string) => all(d, (n) => n.type === holder).flatMap((n) => types(n));
+    const quote = await convert("> ## 引用の題\n>\n> - 引用の項目\n>\n> ---\n>\n> > 入れ子の引用\n>\n> 終わり");
+    expect(types(quote)).toEqual(["blockquote"]);
+    expect(inner(quote, "blockquote").every((t) => t === "paragraph")).toBe(true);
+    for (const w of ["引用の題", "引用の項目", "入れ子の引用", "終わり"]) expect(docToText(quote)).toContain(w);
+    const task = await convert("- [ ] 箱\n  - 箱の下の項目\n- [x] 済んだ箱");
+    expect(all(task, (n) => n.type === "taskItem").length).toBe(2);
+    expect(inner(task, "taskItem").every((t) => t === "paragraph")).toBe(true);
+    for (const w of ["箱", "箱の下の項目", "済んだ箱"]) expect(docToText(task)).toContain(w);
+    const item = await convert("- 項目\n\n  ## 項目の題\n\n  ```\n  a = 1\n  ```\n\n  - 子の項目");
+    expect(inner(item, "listItem").every((t) => t === "paragraph" || LISTS.includes(t))).toBe(true);
+    for (const w of ["項目", "項目の題", "a = 1", "子の項目"]) expect(docToText(item)).toContain(w);
+    const steps = await convert("1. 手順\n\n   手順の説明\n2. 次の手順");
+    expect(types(steps)).toEqual(["orderedList"]);
+    const first = all(steps, (n) => n.type === "listItem")[0]!;
+    expect(types(first)).toEqual(["paragraph", "paragraph"]);
+    expect(docToText(steps)).toContain("手順の説明");
   });
 
   it("K568-UN-006 危ない物：[字](javascript:…)・[字](data:…) は字だけ（リンクにしない）・生の <script>・<img onerror> は HTML として読まず字のまま。結果にリンクと script の節は 1 つも無い", async () => {
