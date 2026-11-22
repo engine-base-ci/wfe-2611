@@ -58,7 +58,7 @@ export function ReviewDialog({ phase = "input", ps = "PS2" }: { phase?: AskPhase
         </p>
       ) : none ? (
         <Callout tone="warn" title="確かめてもらえる先方の人がいません">
-          このチケットを見せている先方の人がいません。右の「このチケットで先方に見せるもの」で相手を選んでから、もう一度頼んでください。
+          このチケットを見せているゲストのグループがありません。右の「このチケットで先方に見せるもの」でゲストのグループを選んでから、もう一度頼んでください。
         </Callout>
       ) : (
         <Select
@@ -214,11 +214,10 @@ export function CancelAskConfirm() {
   );
 }
 
-/** 先方の人（メンバーの招待で役割「依頼する側」にした人） */
+/** ゲストのグループ（見せる相手はグループ単位・1 人ずつは選ばない・代表 2026-11-23） */
 const GUESTS: [string, string, boolean][] = [
-  ["山田 花子 様", "依頼する側 ・ yamada@seiko.example", true],
-  ["鈴木 健太 様", "依頼する側 ・ suzuki@seiko.example", true],
-  ["田村 様", "依頼する側 ・ 招待中", false],
+  ["セイコー株式会社（ゲスト）", "山田 花子 様・鈴木 健太 様 ほか（3 人・招待中 1）", true],
+  ["京蟻システム株式会社（ゲスト）", "大橋 誠 様（1 人）", false],
 ];
 
 /** このチケットで先方に見せるもの（右のパネル）：見せる相手（先方の人）をこのチケットで選ぶ（answer=4961f0280e9a）。
@@ -227,18 +226,20 @@ export function VisiblePanel({ canChange = true, failed = false }: { canChange?:
   return (
     <section aria-label="先方に見せるもの" className="k-detail-panel-sec">
       <h2>このチケットで先方に見せるもの</h2>
-      <p className="k-f11c-sub-text">見せる相手を、このチケットで選ぶ。選んだ相手にだけ見える</p>
+      <p className="k-f11c-sub-text">
+        見せる相手のゲストのグループを、このチケットで選ぶ。選んだグループのゲスト全員に見える
+      </p>
       {failed ? (
         <Callout tone="danger" title="見せ方を保存できませんでした">
           もう一度押してください。
         </Callout>
       ) : null}
-      <h3 className="k-f11v-vis-head">見せる相手</h3>
+      <h3 className="k-f11v-vis-head">見せる相手（ゲストのグループ）</h3>
       <ul className="k-f11v-vis" aria-label="見せる相手">
         {GUESTS.map(([name, note, on]) => (
           <li key={name}>
             <label>
-              <input type="checkbox" defaultChecked={on} disabled={!canChange || note.includes("招待中")} />
+              <input type="checkbox" defaultChecked={on} disabled={!canChange} />
               <span>
                 {name}
                 <span className="k-f11c-sub-text">{note}</span>
@@ -250,7 +251,7 @@ export function VisiblePanel({ canChange = true, failed = false }: { canChange?:
       <h3 className="k-f11v-vis-head">相手に見えるもの</h3>
       <ul className="k-f11v-notes">
         <li>本文と期限</li>
-        <li>このチケットのやり取り（先方とこちらで書ける）</li>
+        <li>このチケットのやり取り（グループのゲストとこちらで書ける）</li>
         <li>検収を頼んだ成果物（確かめる人だけ）</li>
       </ul>
       <p className="k-f11v-vis-never">

@@ -88,7 +88,7 @@ export function NewRequestForm({ ps, phase = "input" }: { ps: "PS0" | "PS2"; pha
           </div>
         </div>
       </div>
-      <p className="k-f11p-note">この依頼は、あなたと ENGINE BASE の担当だけに見えます。</p>
+      <p className="k-f11p-note">この依頼は、セイコー株式会社（ゲスト）の皆さんと ENGINE BASE に見えます。</p>
       <div className="k-f11p-acts">
         <Button variant="primary" loading={phase === "saving"}>
           依頼を出す
@@ -136,7 +136,7 @@ export function RequestThread({ kind = "reply" }: { kind?: ThreadKind }) {
           {kind === "accepted" ? "受けました" : kind === "declined" ? "受けられませんでした" : "返事あり"}
         </Badge>
       </div>
-      <p className="k-f11p-sub">今日 10:20 に出した ・ あなたと ENGINE BASE の担当だけに見えます</p>
+      <p className="k-f11p-sub">鈴木 健太 様が今日 10:20 に出した ・ セイコー株式会社（ゲスト）の皆さんにも見えます</p>
       {kind === "accepted" ? (
         <Band
           tone="ok"

@@ -1,6 +1,6 @@
 // 【写し】段 9 の招く・メンバーの画面の部品（origin/c/段9 739182db7 の apps/web/features/F10/invite/views.tsx）。段 12 の下絵のためだけに置く。
-//   段 9 の物と違うのは 2 か所だけ：招くの小窓の役割の選び肢に「依頼する側」（tenant_memberships.role の requester・D-128.46）を足した所と、
-//   依頼する側を選んだときの小窓の下の 1 行（PC をつなぐ案内の代わり）。
+//   段 9 の物と違うのは、段 12 の足し（2026-11-23 代表）だけ：招くの小窓の役割の選び肢に「ゲスト」（DB の値は requester）・ゲストを選んだときのゲストのグループの欄と
+//   下の 1 行・メンバーの画面の見出しの下のタブ（メンバー／ゲスト）とゲストのタブの形（ゲストのグループ › ゲスト）。「【段 12 の足し】」の印の所
 //   本番では段 9 の葉が入ったあと、段 12 の葉が段 9 の本物に選び肢を 1 つ足す（2026-11-23 代表の言葉：先方の人は今あるメンバーの招待と同じ流れで、権限を 1 つ足すだけ）
 "use client";
 // 招く（F10 の葉を段 9 の前に出す・代表の答え answer=56812da22008）の画面の部品（切る段の下絵・部品先行・枝 c/段9）。
@@ -13,6 +13,7 @@
 //     スマホは 1 人 1 行（丸いアイコン・名前とメール・役割の札）。小窓はメールを入れる欄・入れたメールの並び・グループと役割を段に分ける
 import { ClipboardList, Settings, ShieldCheck, Users, X, type LucideIcon } from "lucide-react";
 import { Badge, Button, Dialog, Menu, MenuItem, MenuPopup, MenuTrigger, NoticeBox } from "@/components/k";
+import type { ReactNode } from "react";
 import "@/components/k/me-sub.css";
 import "./invite.css";
 
@@ -161,19 +162,35 @@ function Person({ r }: { r: MemberRow }) {
 }
 
 /** メンバーの画面の本文（見出しの帯・グループごとのカード・下の注） */
-export function MembersBody({ groups }: { groups: readonly MemberGroup[] }) {
+export function MembersBody({
+  groups,
+  title = "メンバー",
+  sub = "グループごとに並ぶ。役割はその場で変えられる",
+  tabs,
+  guest = false,
+}: {
+  groups: readonly MemberGroup[];
+  /** 【段 12 の足し】見出し・補足・見出しの下のタブ（メンバー／ゲスト）・ゲストのタブの形（会社名ごと） */
+  title?: string;
+  sub?: string;
+  tabs?: ReactNode;
+  guest?: boolean;
+}) {
   return (
     <section className="k-root k-page k-me-page k-inv-page" aria-labelledby="members-title">
       <header className="k-page-head">
-        <h1 id="members-title">メンバー</h1>
-        <p className="k-page-sub">グループごとに並ぶ。役割はその場で変えられる</p>
+        <h1 id="members-title">{title}</h1>
+        <p className="k-page-sub">{sub}</p>
         <div className="k-page-acts">
-          <Button variant="outlined" {...inert}>
-            ＋ グループ
-          </Button>
+          {guest ? null : (
+            <Button variant="outlined" {...inert}>
+              ＋ グループ
+            </Button>
+          )}
           <Button>＋ 招く</Button>
         </div>
       </header>
+      {tabs}
       <div className="k-inv-body">
         {groups.map((g) => {
           const invited = g.rows.filter((r) => r.invitedLeft).length;
@@ -189,7 +206,7 @@ export function MembersBody({ groups }: { groups: readonly MemberGroup[] }) {
                 </h2>
                 <span className="k-inv-sub">{`${people} 人${invited ? ` ＋ 招待中 ${invited}` : ""}`}</span>
                 <Button variant="ghost" size="sm" className="k-inv-group-invite" {...inert}>
-                  ＋ このグループに招く
+                  {guest ? "＋ このゲストのグループに招く" : "＋ このグループに招く"}
                 </Button>
               </div>
               <ul className="k-inv-rows">
@@ -201,7 +218,9 @@ export function MembersBody({ groups }: { groups: readonly MemberGroup[] }) {
           );
         })}
         <p className="k-inv-sub">
-          「⋯」から：グループを移す・兼ねる・一時的に止める・ワークスペースから外す（外すときは担当しているチケットの引き継ぎ先を選ぶ）
+          {guest
+            ? "ゲストのグループは見せ方のまとまりだけ（決まりやページは持たない）。グループの依頼とそのチケット、見せる相手にグループが選ばれたチケットを、グループのゲスト全員が見る。別のゲストのグループどうしは互いに見えない"
+            : "「⋯」から：グループを移す・兼ねる・一時的に止める・ワークスペースから外す（外すときは担当しているチケットの引き継ぎ先を選ぶ）"}
         </p>
       </div>
     </section>
@@ -212,6 +231,8 @@ export function MembersBody({ groups }: { groups: readonly MemberGroup[] }) {
 export interface InviteValues {
   /** メールの欄にいま打っている字 */
   typing: string;
+  /** 【段 12 の足し】ゲストのグループ（既にあるグループから選ぶか新しく作る） */
+  company?: string;
   /** 足したメール（招く人） */
   emails: readonly string[];
   group: string;
@@ -289,9 +310,22 @@ export function InviteDialog({
           </div>
         ) : null}
         {errors.emails ? <span className="k-err">{errors.emails}</span> : null}
+        {values.role === "ゲスト" ? (
+          <label className="k-field">
+            <span className="k-label">ゲストのグループ</span>
+            <input className="k-input" list="inv-companies" value={values.company ?? ""} readOnly />
+            <datalist id="inv-companies">
+              <option value="セイコー株式会社（ゲスト）" />
+              <option value="京蟻システム株式会社（ゲスト）" />
+            </datalist>
+            <span className="k-inv-sub">
+              既にあるゲストのグループから選ぶか、新しく作る（例：株式会社〇〇（ゲスト））
+            </span>
+          </label>
+        ) : null}
         <div className="k-inv-pair">
           <label className="k-field">
-            <span className="k-label">グループ</span>
+            <span className="k-label">{values.role === "ゲスト" ? "依頼が届くグループ（社内）" : "グループ"}</span>
             <select className="k-input" value={values.group} onChange={() => undefined}>
               {["営業", "受託開発"].map((g) => (
                 <option key={g}>{g}</option>
@@ -301,7 +335,7 @@ export function InviteDialog({
           <label className="k-field">
             <span className="k-label">役割</span>
             <select className="k-input" value={values.role} onChange={() => undefined}>
-              {["メンバー", "マネージャー", "閲覧のみ", "管理者", "依頼する側"].map((r) => (
+              {["メンバー", "マネージャー", "閲覧のみ", "管理者", "ゲスト"].map((r) => (
                 <option key={r}>{r}</option>
               ))}
             </select>
@@ -331,8 +365,8 @@ export function InviteDialog({
           </div>
         </details>
         <p className="k-inv-sub">
-          {values.role === "依頼する側"
-            ? "依頼する側は、入ると依頼と見せたチケットの場所が開く（PC はつながない・チケットは直せない）"
+          {values.role === "ゲスト"
+            ? "ゲストは、入ると依頼と見せたチケットの場所が開く（PC はつながない・チケットは直せない）"
             : "入ると、その人の PC をつなぐ案内が出る"}
         </p>
       </div>

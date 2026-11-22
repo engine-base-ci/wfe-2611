@@ -72,13 +72,13 @@ export function WorkDetail() {
 export function NotVisible({ what = "このページ" }: { what?: string }) {
   return (
     <Empty title={`${what}は見られません`} action={<Button variant="primary">やり取りに戻る</Button>}>
-      この場所で見られるのは、あなたが出した依頼と、ENGINE BASE
+      この場所で見られるのは、セイコー株式会社（ゲスト）の依頼と、ENGINE BASE
       が見せると決めたものだけです。リンクが正しいか、もう一度確かめてください。
     </Empty>
   );
 }
 
-/** 招待を受けた直後（依頼する側の文）。名前とパスワードを決めたあとの最初の画面 */
+/** 招待を受けた直後（ゲストの文）。名前とパスワードを決めたあとの最初の画面 */
 export function Welcome() {
   return (
     <div className="k-f11p-center">

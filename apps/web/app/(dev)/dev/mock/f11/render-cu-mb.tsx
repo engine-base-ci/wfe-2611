@@ -1,6 +1,6 @@
 "use client";
 // 先方の人を招く下絵の描き手（2026-11-23 代表の言葉：先方の人は新しい流れとして作らず、今あるメンバーの招待と同じ流れで招き、
-//   権限（役割）を 1 つ足すだけ。役割は既にある「依頼する側」（tenant_memberships.role の requester・D-128.46））。
+//   権限（役割）を 1 つ足すだけ。役割は既にある「ゲスト」（tenant_memberships.role の requester・D-128.46））。
 //   招く・メンバーの画面は段 9 の部品の写し（./stage9/・選び肢を 1 つ足しただけ）、参加の画面は段 3 の本物（features/F2/invite）をそのまま使う
 import type { ReactNode } from "react";
 import { InviteAccept, type InvitePreview } from "@/features/F2/invite/views";
@@ -9,6 +9,7 @@ import { CuFrame } from "./render-cu-frame";
 import { InviteDialog, MembersBody, WsHead, WsSub, type MemberGroup } from "./stage9/invite-views";
 import "@/components/k/me-sub.css";
 
+// 社内のメンバー（グループごと）。ゲストは別のタブ（2026-11-23 代表）
 const GROUPS: MemberGroup[] = [
   {
     code: "EG",
@@ -24,8 +25,14 @@ const GROUPS: MemberGroup[] = [
         stateTone: "ok",
         note: "自分",
       },
-      { id: "m2", name: "山田 花子", email: "yamada@seiko.example", role: "依頼する側", state: "", stateTone: "none" },
-      { id: "m3", name: "鈴木 健太", email: "suzuki@seiko.example", role: "依頼する側", state: "", stateTone: "none" },
+      {
+        id: "m6",
+        name: "木村 翔",
+        email: "kimura@engine-base.example",
+        role: "メンバー",
+        state: "分身 動いている",
+        stateTone: "ok",
+      },
     ],
   },
   {
@@ -41,16 +48,59 @@ const GROUPS: MemberGroup[] = [
         state: "分身 動いている",
         stateTone: "ok",
       },
-      { id: "m5", name: "大橋 誠", email: "ohashi@kyogi.example", role: "依頼する側", state: "", stateTone: "none" },
     ],
   },
 ];
+
+// ゲストのグループ（「〇〇（ゲスト）」）› ゲスト。グループの中のゲストは誰でも依頼を出せ、グループの依頼とチケットはグループ全員に見える（代表 2026-11-23）
+const GUESTS: MemberGroup[] = [
+  {
+    code: "セ",
+    name: "セイコー株式会社（ゲスト）",
+    tone: "amber",
+    rows: [
+      { id: "g1", name: "山田 花子", email: "yamada@seiko.example", role: "ゲスト", state: "", stateTone: "none" },
+      { id: "g2", name: "鈴木 健太", email: "suzuki@seiko.example", role: "ゲスト", state: "", stateTone: "none" },
+      {
+        id: "g3",
+        name: "",
+        email: "tamura@seiko.example",
+        role: "ゲスト",
+        state: "",
+        stateTone: "none",
+        invitedLeft: "6 日",
+      },
+    ],
+  },
+  {
+    code: "京",
+    name: "京蟻システム株式会社（ゲスト）",
+    tone: "indigo",
+    rows: [{ id: "g4", name: "大橋 誠", email: "ohashi@kyogi.example", role: "ゲスト", state: "", stateTone: "none" }],
+  },
+];
+
+const count = (gs: readonly MemberGroup[]) => gs.reduce((n, g) => n + g.rows.length, 0);
+
+function TabBar({ guest }: { guest: boolean }) {
+  return (
+    <nav className="k-inv-tabs" aria-label="メンバーとゲスト">
+      <a className="k-inv-tab" href="#members" aria-current={guest ? undefined : "page"}>
+        {`メンバー ${count(GROUPS)}`}
+      </a>
+      <a className="k-inv-tab" href="#guests" aria-current={guest ? "page" : undefined}>
+        {`ゲスト ${count(GUESTS)}`}
+      </a>
+    </nav>
+  );
+}
 
 const VALUES = {
   typing: "",
   emails: ["sano@seiko.example"],
   group: "営業",
-  role: "依頼する側",
+  role: "ゲスト",
+  company: "セイコー株式会社（ゲスト）",
   message: "請求書のご確認と、ご依頼の受け付けをこちらでお願いします",
 };
 
@@ -64,7 +114,7 @@ const PREVIEW: InvitePreview = {
   expiresOn: "11/30",
 };
 
-function Members({ theme, dialog }: { theme: Theme; dialog?: ReactNode }) {
+function Members({ theme, dialog, guest = false }: { theme: Theme; dialog?: ReactNode; guest?: boolean }) {
   return (
     <CuFrame
       theme={theme}
@@ -75,8 +125,18 @@ function Members({ theme, dialog }: { theme: Theme; dialog?: ReactNode }) {
     >
       <WsHead name="株式会社ENGINE BASE" initial="E" />
       <div className="k-me-wrap">
-        <WsSub members={GROUPS.reduce((n, g) => n + g.rows.length, 0)} />
-        <MembersBody groups={GROUPS} />
+        <WsSub members={count(GROUPS) + count(GUESTS)} />
+        {guest ? (
+          <MembersBody
+            groups={GUESTS}
+            guest
+            title="ゲスト"
+            sub="ゲストのグループごとに並ぶ。グループのゲストは誰でも依頼を出せ、グループの依頼と見せたチケットをグループ全員が見る（チケットは直せない）"
+            tabs={<TabBar guest />}
+          />
+        ) : (
+          <MembersBody groups={GROUPS} tabs={<TabBar guest={false} />} />
+        )}
       </div>
     </CuFrame>
   );
@@ -86,8 +146,10 @@ export function renderMb(id: string, theme: Theme): ReactNode | null {
   switch (id) {
     case "mb-list":
       return <Members theme={theme} />;
+    case "mb-guests":
+      return <Members theme={theme} guest />;
     case "mb-add":
-      return <Members theme={theme} dialog={<InviteDialog open values={VALUES} />} />;
+      return <Members theme={theme} guest dialog={<InviteDialog open values={VALUES} />} />;
     case "mb-join":
       return <InviteAccept state="new" preview={PREVIEW} loginHref="/login?next=/invite/x" />;
     default:

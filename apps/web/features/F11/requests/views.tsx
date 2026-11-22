@@ -41,7 +41,7 @@ interface ReqContent {
 const CONTENT: Record<Status, ReqContent> = {
   new: {
     title: "12 月分の作業報告書もほしい",
-    who: "鈴木 健太 様（依頼する側） ・ 営業に届いた ・ 今日 10:20",
+    who: "鈴木 健太 様（セイコー株式会社（ゲスト）） ・ 営業に届いた ・ 今日 10:20",
     initial: "鈴",
     from: "鈴木 健太 様 ・ 今日 10:20",
     basis: "依頼と保守契約の範囲から",
@@ -60,7 +60,7 @@ const CONTENT: Record<Status, ReqContent> = {
   },
   asking: {
     title: "管理画面に検索の絞り込みを足したい",
-    who: "大橋 誠 様（依頼する側） ・ 受託開発に届いた ・ 昨日",
+    who: "大橋 誠 様（京蟻システム株式会社（ゲスト）） ・ 受託開発に届いた ・ 昨日",
     initial: "大",
     from: "大橋 様 ・ 昨日 11:40",
     basis: "依頼とこれまでの開発のやり取りから",
@@ -80,7 +80,7 @@ const CONTENT: Record<Status, ReqContent> = {
   },
   done: {
     title: "10 月分の請求書の再発行",
-    who: "小林 様（依頼する側） ・ 経理に届いた ・ 10/30",
+    who: "小林 様（合同会社ミナト（ゲスト）） ・ 経理に届いた ・ 10/30",
     initial: "小",
     from: "小林 様 ・ 10/30 09:15",
     basis: "依頼とこれまでの請求のやり取りから",
@@ -278,7 +278,7 @@ export function RequestDetail({
       <BackToRequests />
       <header className="k-f11q-head">
         <h1 id="f11q-title">{title}</h1>
-        <p className="k-f11c-sub-text">{who} ・ 出した人と社内だけに見えている</p>
+        <p className="k-f11c-sub-text">{who} ・ 同じゲストのグループの全員と社内に見えている</p>
       </header>
       {phase === "accepted" ? (
         <Band

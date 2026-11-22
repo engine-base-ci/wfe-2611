@@ -12,12 +12,12 @@ import type { Theme } from "@/lib/theme";
 
 const noop = () => undefined;
 const Page = ({ children }: { children: ReactNode }) => <PortalFrame user={YAMADA}>{children}</PortalFrame>;
-// 依頼のやり取りは、依頼を出した本人（鈴木様）の画面（依頼は出した本人と社内だけに見える・聞くこと 8 の勧め）
+// 依頼のやり取りは、依頼を出した鈴木様の画面（同じゲストのグループの山田様にも同じ物が見える・代表 2026-11-23）
 const SuzukiPage = ({ children }: { children: ReactNode }) => <PortalFrame user={SUZUKI}>{children}</PortalFrame>;
 const NEW_HEAD = (
   <>
     <h1 className="k-f11p-h1">依頼を出す</h1>
-    <p className="k-f11p-sub">ENGINE BASE の営業グループに届きます。あなたと ENGINE BASE の担当だけに見えます</p>
+    <p className="k-f11p-sub">ENGINE BASE の営業グループに届きます。セイコー株式会社（ゲスト）の皆さんにも見えます</p>
   </>
 );
 const NewPage = ({ ps, phase }: { ps: "PS0" | "PS2"; phase?: Parameters<typeof NewRequestForm>[0]["phase"] }) => (

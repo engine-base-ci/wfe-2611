@@ -26,16 +26,21 @@ export interface WorkItem {
 export const ASKS: AskItem[] = [{ title: "11月分の請求書", meta: "高本さんから ・ 11/02 ・ 返事の期限 11/04" }];
 export const REQUESTS: RequestItem[] = [
   {
-    title: "来年 1 月から請求書の宛先を変えたい",
-    meta: "今日 11:30 ・ ENGINE BASE から返事：「佐野様のメールアドレスを教えていただけますか」",
+    title: "12 月分の作業報告書もほしい",
+    meta: "鈴木 健太 様 ・ 今日 10:20 ・ ENGINE BASE から返事：「12/26 までにお送りします」",
     badge: "返事あり",
   },
-  { title: "10 月分の請求書の宛名を変えたい", meta: "10/12", badge: "済み" },
+  {
+    title: "来年 1 月から請求書の宛先を変えたい",
+    meta: "山田 花子 様 ・ 今日 11:30 ・ ENGINE BASE から返事：「佐野様のメールアドレスを教えていただけますか」",
+    badge: "返事あり",
+  },
+  { title: "10 月分の請求書の宛名を変えたい", meta: "山田 花子 様 ・ 10/12", badge: "済み" },
 ];
 export const WORKS: WorkItem[] = [
   { title: "11月分の請求書を送る", meta: "期限 11/01 ・ 確認してほしいものあり", href: "/portal/tickets/eg-128" },
   { title: "保守更新の見積", meta: "期限 11/05", href: "/portal/tickets/eg-126" },
-  { title: "12 月分の作業報告書", meta: "期限 12/26", href: "/portal/tickets/eg-131" },
+  { title: "10 月分の請求書の宛名を変える", meta: "期限 10/20 ・ 山田様の依頼から", href: "/portal/tickets/kr-044" },
 ];
 
 export type HomePhase = "normal" | "empty" | "loading" | "failed";
@@ -96,7 +101,7 @@ export function HomeBody({
           <section className="k-f11p-card" aria-label="依頼">
             <div className="k-f11p-card-head">
               <b>依頼</b>
-              <span className="k-f11p-row-meta">・ あなたが出した依頼</span>
+              <span className="k-f11p-row-meta">・ セイコー株式会社（ゲスト）の依頼</span>
             </div>
             {empty ? (
               <p className="k-f11p-row-empty">

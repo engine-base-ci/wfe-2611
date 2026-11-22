@@ -1,6 +1,6 @@
 "use client";
 // クライアントの場所（先方の人の側）の外枠。社内の Shell は使わない（キャンバス CpHome の上の帯・中身・下の一文）。
-//   役割（依頼する側）と自分の名前を出す。値は見本。ログインしていない形（user を渡さない）も作れる
+//   役割（ゲスト）と自分の名前を出す。値は見本。ログインしていない形（user を渡さない）も作れる
 import type { ReactNode } from "react";
 import "./portal.css";
 
@@ -27,7 +27,7 @@ export function PortalFrame({ children, user, noFoot }: PortalFrameProps) {
         </span>
         <div className="k-f11p-who">
           <b>ENGINE BASE</b>
-          <span>依頼する側として入っています</span>
+          <span>セイコー株式会社（ゲスト）</span>
         </div>
         {user ? (
           <span className="k-f11p-me">

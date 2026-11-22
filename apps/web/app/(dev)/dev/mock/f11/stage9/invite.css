@@ -280,3 +280,22 @@
 .k-inv-link-btn {
   justify-self: start;
 }
+
+/* ---- 【段 12 の足し】メンバー／ゲストのタブ（見出しの帯の下） ---- */
+.k-inv-tabs {
+  display: flex;
+  gap: var(--k-s-md);
+  border-bottom: var(--k-c-doc-toolbar-border-bottom);
+}
+.k-inv-tab {
+  padding: var(--k-s-sm) var(--k-s-xs);
+  border-bottom: 2px solid transparent;
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body);
+  text-decoration: none;
+}
+.k-inv-tab[aria-current="page"] {
+  border-bottom-color: var(--k-primary);
+  color: var(--k-on-surface);
+  font-weight: var(--k-fw-label-md);
+}
