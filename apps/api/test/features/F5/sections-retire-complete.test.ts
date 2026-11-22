@@ -48,8 +48,8 @@ let tick = 0;
 async function addSpec(t: Ticket, title: string, o: { checked?: boolean; deleted?: boolean } = {}): Promise<void> {
   tick += 1;
   await f.admin.query(
-    `insert into test_specs (tenant_id, ticket_id, title, checked_at, deleted_at, created_at)
-     values ($1, $2, $3, case when $4 then now() end, case when $5 then now() end, now() + make_interval(secs => $6))`,
+    `insert into test_specs (tenant_id, ticket_id, check_kind, title, checked_at, deleted_at, created_at)
+     values ($1, $2, 'human', $3, case when $4 then now() end, case when $5 then now() end, now() + make_interval(secs => $6))`,
     [t.tenant, t.id, title, o.checked === true, o.deleted === true, tick],
   );
 }

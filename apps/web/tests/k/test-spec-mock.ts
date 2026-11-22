@@ -5,7 +5,7 @@
 //   DELETE /api/v1/test_specs/:id           → 200 { data: SpecItem }（K-435）
 //   SpecItem は 6 つの鍵：id・title・checked・position・source・version（K-434 の 5 つに版を足した形）。
 //   口の振る舞いそのもの（版・完了後・論理削除）は口の葉 K-434・K-435 の試験が持つ。ここの差し替えは「画面が口の答えをどう出し、
-//   何を送るか」を見るための最小の作り：版が違えば 409・E-SPEC-020、チェックの付いた行の文の直しは 409・E-SPEC-021、足す・直す・外すは
+//   何を送るか」を見るための最小の作り：版が違えば 409・E-SPEC-020、チェックの付いた行の文の直しは 409・E-SPEC-021、出どころ knowledge の行の文の直し・外すは 409・E-SPEC-022、足す・直す・外すは
 //   持っている行を替えて答える。断りは決めた番号と正本の文のまま返す。本人の Bridge（127.0.0.1:38617）は届かせない。
 //   共有の名前（FORBIDDEN_TEXT・conflict・failed・forbidden・msg・matchTicket・toastOf）は K-452 の links-mock.ts・k452-links.spec.ts が読むので残す（K450-MK-001）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -69,6 +69,8 @@ export const invalid = (field: string, message: string): Reply => ({
 });
 export const conflict = (code: string): Reply => err(409, code, msg(code));
 export const failed = (): Reply => err(503, "E-PAGE-003");
+/** 409・E-SPEC-022（ナレッジの「必ず守る」から入った行の文を直す・外す）。体は { error, code } だけ（field・details・message なし）。文は画面が code から正本で出す */
+export const lockedSource = (): Reply => err(409, "E-SPEC-022");
 /** 入口が返す 403（message が無い・code FORBIDDEN）。画面は既定の文を出す（FORBIDDEN_TEXT） */
 export const forbidden = (): Reply => err(403, "FORBIDDEN");
 /** 口の 403 のときに画面が出す既定の文（K-444 以来の言い方・K-452 も読む） */
@@ -147,6 +149,7 @@ export async function mockTestSpecs(page: Page, o: Partial<Pick<SpecMock, "specs
       if (forced) r = forced;
       else if (!cur) r = notFound();
       else if (b["version"] !== cur.version) r = conflict("E-SPEC-020");
+      else if ("title" in b && cur.source === "knowledge") r = lockedSource();
       else if ("title" in b && cur.checked) r = conflict("E-SPEC-021");
       else {
         const next: SpecApi = {
@@ -166,6 +169,7 @@ export async function mockTestSpecs(page: Page, o: Partial<Pick<SpecMock, "specs
       const forced = m.force.remove.shift();
       if (forced) r = forced;
       else if (!cur) r = notFound();
+      else if (cur.source === "knowledge") r = lockedSource();
       else {
         m.specs = renumber(m.specs.filter((s) => s.id !== id));
         r = { status: 200, body: { data: cur } };

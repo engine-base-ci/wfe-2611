@@ -567,7 +567,7 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
     const other = await make(w, { title: "別のチケット" });
     const spec = (ticket: string, title: string, o: { checked?: boolean; gone?: boolean } = {}) =>
       f.admin.query(
-        "insert into test_specs (tenant_id, ticket_id, title, checked_at, checked_by_member_id, deleted_at) values ($1, $2, $3, $4, $5, $6)",
+        "insert into test_specs (tenant_id, ticket_id, check_kind, title, checked_at, checked_by_member_id, deleted_at) values ($1, $2, 'human', $3, $4, $5, $6)",
         [w.tenantId, ticket, title, o.checked ? new Date().toISOString() : null, o.checked ? w.me.id : null, o.gone ? new Date().toISOString() : null],
       );
     expect(await detailOk(w.me, t.id)).toMatchObject({ spec_count: 0, spec_unchecked: 0 });

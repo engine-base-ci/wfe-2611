@@ -30,6 +30,7 @@ import {
   forbidden,
   invalid,
   lineOf,
+  lockedSource,
   mockTestSpecs,
   msg,
   notFound,
@@ -279,7 +280,7 @@ test("K450-UI-013 先に変えられた（409 E-SPEC-020・チェック／文を
   await expect(lines(page).last()).toContainText("自分の文");
 });
 
-test("K450-UI-014 他の人が先にチェックを付けた行の文を直す（409 E-SPEC-021）：小さな知らせに正本の文が出て、一覧が 1 回読み直され、その行は箱が付いて文のボタンが押せない形になる", async ({
+test("K450-UI-014 行の文の直しが口の決まりで断られる（409 E-SPEC-021・E-SPEC-022）：他の人が先にチェックを付けた行は、小さな知らせに正本の文が出て一覧が 1 回読み直され、箱が付いて文のボタンが押せない形になる／出どころ knowledge の行（ナレッジの「必ず守る」から入った行）は、文のボタンと「外す」が aria-disabled・薄さ 0.55・title「必ず守る決まりから入った項目は、直せません・外せません」で口を呼ばず、箱は押せて付け外しの体は { version, checked } で通り、読んだ後に出どころが変わった行は 409 E-SPEC-022 の正本の文が出て一覧が読み直され、その行も押せない形になる", async ({
   page,
 }) => {
   const m = await openSpecs(page);
@@ -292,6 +293,34 @@ test("K450-UI-014 他の人が先にチェックを付けた行の文を直す�
   await expect.poll(() => m.reads).toBe(2);
   await expect(boxOf(page, T[4]!)).toBeChecked();
   await expect(textBtn(page, T[4]!)).toHaveAttribute("aria-disabled", "true");
+  // 出どころ knowledge の行：直す入口と外すが押せない形・箱は押せる
+  const k = spec("必ず守る：個人情報を本文に書かない", { source: "knowledge" });
+  const m2 = await openSpecs(page, { specs: [...fiveSpecs(), k] });
+  const w = countWrites(page);
+  const LOCK = "必ず守る決まりから入った項目は、直せません・外せません";
+  await expect(textBtn(page, k.title)).toHaveAttribute("title", LOCK);
+  await expectInert(page, textBtn(page, k.title), "knowledge の行の文", w);
+  await expectInert(page, rmBtn(page, k.title), "knowledge の行の外す", w);
+  await expect(editor(page)).toHaveCount(0);
+  expect(m2.deletes).toHaveLength(0);
+  await boxOf(page, k.title).check();
+  await expect.poll(() => m2.updates.length).toBe(1);
+  expect(m2.updates[0]!.body).toEqual({ version: 1, checked: true });
+  await boxOf(page, k.title).uncheck();
+  await expect.poll(() => m2.updates.length).toBe(2);
+  expect(m2.updates[1]!.body).toEqual({ version: 2, checked: false });
+  // 読んだ後に出どころが変わった（画面は manual のまま文を直そうとする）：409 E-SPEC-022
+  const readsBefore = m2.reads;
+  m2.specs = m2.specs.map((s) => (s.title === T[2] ? { ...s, version: 2, source: "knowledge" as const } : s));
+  m2.force.update = [lockedSource()];
+  await textBtn(page, T[2]!).click();
+  await editor(page).fill("直したい");
+  await editor(page).press("Enter");
+  await note(page, msg("E-SPEC-022"));
+  await expect.poll(() => m2.reads).toBe(readsBefore + 1);
+  await expect(textBtn(page, T[2]!)).toHaveAttribute("aria-disabled", "true");
+  await expect(textBtn(page, T[2]!)).toHaveAttribute("title", LOCK);
+  await expect(rmBtn(page, T[2]!)).toHaveAttribute("aria-disabled", "true");
 });
 
 test("K450-UI-015 完了したチケット（一覧の答えの can_edit が false）：足す・箱・文・外す・「AI の案を出す」が全部 aria-disabled・薄さ 0.55・押しても口も小窓も出ず（書く口は 0 回）、行と箱の状態は読める", async ({
