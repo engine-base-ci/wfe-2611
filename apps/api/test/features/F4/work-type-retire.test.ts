@@ -6,7 +6,9 @@
 //   契約の口 listWorkTypeCandidates（GET /api/v1/tickets/:id/work-type-candidates）と、その生成の試験・道・目録の行
 //   作る口 createTicket・直す口 updateTicket・読む口 getTicket は work_type_id・work_type_version を受けない・出さない
 //   列 tickets.work_type_id・work_type_version は消さず凍結（行の値は残る・コードは読まない・書かない・列の注に「凍結」）
-// 外さないもの（段 10 の持ち物）: 業務の型を作る側の口（listWorkTypes ほか 9 つ）と運営の口（listOpsWorkTypes ほか 6 つ）・skills の kind work_type
+// 触らないもの（段 10 の持ち物）: 業務の型を作る側の口（listWorkTypes ほか 9 つ）と運営の口（listOpsWorkTypes ほか 6 つ）は段 10 の K-711 が外す。
+//   この試験はそれらが在るか無いかを見ない（K-711 の前でも後でも同じに緑）。skills の表と kind の check（work_type）は残る
+// 外した口の記録（D-128.77）: 08_api/retired-endpoints.json に、この葉の口と、K-563 が外した listClassAxes（GET /class_axes）を 1 本ずつ
 import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -21,24 +23,6 @@ const ROOT = join(HERE, "..", "..", "..", "..", "..");
 const read = (...p: string[]): string => readFileSync(join(ROOT, ...p), "utf-8");
 const CAND = /listWorkTypeCandidates|work-type-candidates|work_type_candidates/;
 const COLS = /work_type_id|work_type_version/;
-/** 段 10 が持つ業務の型の口（作る側 9・運営 6）。契約に残る */
-const KEPT_OPS = [
-  "listWorkTypes",
-  "getWorkType",
-  "createWorkType",
-  "copyWorkType",
-  "updateWorkTypeDraft",
-  "listWorkTypeVersions",
-  "tryWorkType",
-  "releaseWorkType",
-  "requestWorkTypeSpread",
-  "listOpsWorkTypes",
-  "getOpsWorkType",
-  "uploadWorkTypePackage",
-  "getWorkTypeUpload",
-  "releaseOpsWorkType",
-  "rollbackOpsWorkType",
-];
 
 let f: Fixture;
 let loaded = false;
@@ -234,7 +218,7 @@ describe("K-582 業務の型を口と契約から外す", () => {
     }
   });
 
-  it("K582-API-008 契約：listWorkTypeCandidates と /work-type-candidates が openapi・endpoints・registry・口の道・生成の試験・目録に無く、段 10 の業務の型の口 15 は残る", () => {
+  it("K582-API-008 契約：listWorkTypeCandidates と /work-type-candidates が openapi・endpoints・registry・口の道・生成の試験・目録に無く、外した口の記録（retired-endpoints.json）にこの口と listClassAxes が根拠の決定つきで在る", () => {
     for (const p of [
       ["08_api", "openapi.yaml"],
       ["08_api", "endpoints.json"],
@@ -251,12 +235,20 @@ describe("K-582 業務の型を口と契約から外す", () => {
       existsSync(join(ROOT, "apps", "api", "test", "generated", "get_tickets_id_work_type_candidates.test.ts")),
       "生成の試験は消える",
     ).toBe(false);
-    const endpoints = read("08_api", "endpoints.json");
-    for (const op of KEPT_OPS) expect(endpoints, `${op} は段 10 の口で残る`).toContain(`"${op}"`);
-    expect(
-      readdirSync(join(ROOT, "apps", "api", "test", "generated")).filter((x) => /work_type/.test(x)).length,
-      "作る側と運営の生成の試験",
-    ).toBe(15);
+    const retired = (
+      JSON.parse(read("08_api", "retired-endpoints.json")) as {
+        retired: { method: string; path: string; decision: string; reason: string }[];
+      }
+    ).retired;
+    for (const [path, decision] of [
+      ["/api/v1/tickets/{id}/work-type-candidates", "D-150.60"],
+      ["/api/v1/class_axes", "D-150.46"],
+    ]) {
+      const hit = retired.filter((r) => r.method === "GET" && r.path === path);
+      expect(hit.length, `${path} は外した口の記録に 1 本だけ`).toBe(1);
+      expect(hit[0]!.decision, `${path} の根拠の決定`).toBe(decision);
+      expect(hit[0]!.reason.trim().length, `${path} の理由`).toBeGreaterThan(0);
+    }
   });
 
   it("K582-API-009 文書：01_チケット.md に work-type-candidates が無く、K-59.md の apis と tests に外した口と生成の試験が無い。ER 図は凍結の列を言う", () => {
@@ -267,10 +259,7 @@ describe("K-582 業務の型を口と契約から外す", () => {
     expect(er).toMatch(/work_type_id[^\n]*凍結|凍結[^\n]*work_type_id/);
   });
 
-  it("K582-API-010 段 10 の持ち物は触らない：GET /work_types は道が在る（404 でない）・skills の kind work_type が使える（前のまま）", async () => {
-    const w = await world();
-    const r = await f.req("GET", "/work_types", { headers: w.writer.auth });
-    expect(r.status, "道は在る（今は作っていない口なので 501 のまま）").not.toBe(404);
+  it("K582-API-010 段 10 の表は触らない：skills の kind の check に work_type が残る（/work_types の道は段 10 の K-711 の持ち物なので見ない）", async () => {
     const kinds = (
       await f.admin.query<{ def: string }>(
         "select pg_get_constraintdef(c.oid) as def from pg_constraint c where c.conrelid = 'public.skills'::regclass and c.contype = 'c'",

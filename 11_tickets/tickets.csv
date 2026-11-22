@@ -2937,7 +2937,8 @@ K-439・K-459 の実装は枝 `t/K-439`・`t/K-459`（本線に取り込まれ�
 
 行為 A130（業務の型を選ぶ・行為は残す。契約の口だけ外す）。","- [ ] 下の表の 10 行（K582-API-001〜010）が緑：`apps/api/test/features/F4/work-type-retire.test.ts`
 - [ ] 契約：`listWorkTypeCandidates` が `05_flow/screen_api.py` の SCREEN_API と PERMS に無く、`08_api/*`・`packages/contracts/src/*`・`03_architecture/catalog.*` を作り手で作り直した後も無い。生成の試験 `get_tickets_id_work_type_candidates.test.ts` が消えている（作り手 `gen_ears_tests.mjs` が消す）
-- [ ] 段 10 の業務の型の口 15 つ（作る側 9・運営 6）と生成の試験 15 本が残っている
+- [ ] 外した口の記録 `08_api/retired-endpoints.json` に、この葉の `GET /api/v1/tickets/{id}/work-type-candidates`（D-150.60）と K-563 が外した `GET /api/v1/class_axes`（D-150.46）が 1 本ずつ在る（D-128.77・K582-API-008）
+- [ ] 段 10 の業務の型の口 15 つ（作る側 9・運営 6）とその生成の試験は、この葉では触らない（外すのは段 10 の K-711。この葉の試験は在るか無いかを見ないので、K-711 の前でも後でも同じに緑）
 - [ ] migration が空の DB に全部当たり、`MIGRATIONS` の一覧が最新・migration の lint（Squawk・G58）を作る段で出す前に流して緑
 - [ ] 前からの試験は「前からの試験を替えた所」のとおり（替える物は 0）で緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
