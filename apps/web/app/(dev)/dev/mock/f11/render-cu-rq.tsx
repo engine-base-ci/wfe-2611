@@ -1,0 +1,122 @@
+"use client";
+// 届いた依頼の下絵の描き手。描き手 B が書く。値は features/F11/requests/ の部品へ渡すだけ
+import type { ReactNode } from "react";
+import { Empty, ErrorState, Loading, NoAccess, PAGE_ERROR, type Crumb } from "@/components/k";
+import { AskDialog, DeclineDialog } from "@/features/F11/requests/dialogs";
+import { RequestList } from "@/features/F11/requests/list";
+import { RequestDetail, type RequestDetailProps } from "@/features/F11/requests/views";
+import type { Theme } from "@/lib/theme";
+import { CuFrame } from "./render-cu-frame";
+import type { ProductState } from "./types";
+
+const CRUMBS: Crumb[] = [{ label: "取引先", href: "/clients" }, { label: "届いた依頼" }];
+
+function Screen({
+  theme,
+  ps,
+  current,
+  main,
+  dialog,
+  rows,
+}: {
+  theme: Theme;
+  ps: ProductState;
+  current?: string;
+  main: ReactNode;
+  dialog?: ReactNode;
+  rows?: Parameters<typeof RequestList>[0]["rows"];
+}) {
+  return (
+    <CuFrame theme={theme} ps={ps} screen="requests" crumbs={CRUMBS} {...(dialog ? { dialog } : {})}>
+      <div className="k-root k-f11q-wrap">
+        <RequestList {...(rows ? { rows } : {})} {...(current ? { current } : {})} />
+        {main}
+      </div>
+    </CuFrame>
+  );
+}
+
+const Detail = (p: RequestDetailProps) => <RequestDetail {...p} />;
+
+export function renderRq(id: string, theme: Theme): ReactNode | null {
+  const S = (ps: ProductState, p: RequestDetailProps = {}, dialog?: ReactNode, current = "r1") => (
+    <Screen theme={theme} ps={ps} current={current} main={<Detail ps={ps} {...p} />} {...(dialog ? { dialog } : {})} />
+  );
+  switch (id) {
+    case "rq-new":
+      return S("PS2");
+    case "rq-new-ps0":
+      return S("PS0");
+    case "rq-asking":
+      return S("PS2", { status: "asking" }, undefined, "r2");
+    case "rq-done":
+      return S("PS2", { status: "done" }, undefined, "r4");
+    case "rq-empty":
+      return (
+        <Screen
+          theme={theme}
+          ps="PS0"
+          rows={[]}
+          main={
+            <section className="k-f11q-detail" aria-label="依頼">
+              <Empty title="届いた依頼はまだありません">
+                先方の人が「クライアントの場所」から依頼を出すと、ここに届きます。
+              </Empty>
+            </section>
+          }
+        />
+      );
+    case "rq-loading":
+      return (
+        <Screen
+          theme={theme}
+          ps="PS2"
+          main={
+            <section className="k-f11q-detail" aria-label="依頼">
+              <Loading label="届いた依頼を読み込んでいます…" delayMs={0} />
+            </section>
+          }
+        />
+      );
+    case "rq-failed":
+      return (
+        <CuFrame theme={theme} ps="PS2" screen="requests" crumbs={CRUMBS}>
+          <section className="k-root k-f11c-page k-f11c-msg-page">
+            <ErrorState code={PAGE_ERROR.loadFailed} acts={[() => undefined]} />
+          </section>
+        </CuFrame>
+      );
+    case "rq-noaccess":
+      return (
+        <CuFrame theme={theme} ps="PS2" screen="requests" crumbs={CRUMBS}>
+          <section className="k-root k-f11c-page k-f11c-msg-page">
+            <NoAccess acts={["/today"]} />
+          </section>
+        </CuFrame>
+      );
+    case "rq-readonly":
+      return S("PS2", { canAct: false });
+    case "rq-edited":
+      return S("PS2", { edited: true });
+    case "rq-route":
+      return S("PS2", { menuOpen: true });
+    case "rq-saving":
+      return S("PS2", { phase: "saving" });
+    case "rq-accepted":
+      return S("PS2", { phase: "accepted" });
+    case "rq-accept-failed":
+      return S("PS2", { phase: "accept-failed", edited: true });
+    case "rq-ask":
+      return S("PS2", {}, <AskDialog />);
+    case "rq-ask-error":
+      return S("PS2", {}, <AskDialog phase="error" />);
+    case "rq-decline":
+      return S("PS2", {}, <DeclineDialog />);
+    case "rq-decline-error":
+      return S("PS2", {}, <DeclineDialog phase="error" />);
+    case "rq-declined":
+      return S("PS2", { phase: "declined" });
+    default:
+      return null;
+  }
+}

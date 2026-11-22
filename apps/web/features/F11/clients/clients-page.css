@@ -1,0 +1,339 @@
+/* 取引先のページ・人と見せ方・小窓（段 12・F11）の部品。キャンバス CuPage・CuShare・EdClient・EdContact。値は正本のトークン（--k-*）だけ。クラスの頭は k-f11c- */
+
+/* ---- 取引先のページ：頭と札の並び ---- */
+.k-f11c-head {
+  display: grid;
+  gap: var(--k-s-md);
+  padding: var(--k-s-md) var(--k-s-lg) 0;
+  border-bottom: var(--k-c-doc-toolbar-border-bottom);
+}
+.k-f11c-head-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-md);
+}
+.k-f11c-head-id {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.k-f11c-head-id h1 {
+  margin: 0;
+  font-size: var(--k-text-page-title);
+  line-height: var(--k-lh-page-title);
+}
+.k-f11c-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-xs);
+  margin: 0;
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+}
+.k-f11c-head-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-sm);
+}
+.k-f11c-tabs {
+  display: flex;
+  gap: var(--k-s-md);
+  overflow-x: auto;
+}
+.k-f11c-tab {
+  padding: var(--k-s-sm) var(--k-s-xs);
+  border-bottom: var(--k-c-detail-card-border);
+  border-color: transparent;
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.k-f11c-tab[aria-current="page"] {
+  border-color: var(--k-primary);
+  color: var(--k-on-surface);
+  font-weight: var(--k-fw-label-md);
+}
+.k-f11c-tab-n {
+  margin-left: var(--k-s-xs);
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-label-md);
+}
+
+/* ---- ページの本体：中央の列 ＋ 右の列 ---- */
+.k-f11c-cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-md);
+  padding: var(--k-s-md) var(--k-s-lg);
+}
+.k-f11c-main {
+  display: grid;
+  flex: 1 1 0;
+  gap: var(--k-s-md);
+  min-width: calc(var(--k-s-2xl) * 3);
+  align-content: start;
+}
+.k-f11c-aside {
+  display: grid;
+  flex: 0 0 auto;
+  gap: var(--k-s-md);
+  width: var(--k-c-detail-panel-width);
+  max-width: 100%;
+  align-content: start;
+}
+.k-f11c-box {
+  display: grid;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-md);
+  border: var(--k-c-detail-card-border);
+  border-radius: var(--k-c-detail-card-radius);
+  background: var(--k-card);
+  min-width: 0;
+}
+.k-f11c-box-title {
+  margin: 0;
+  font-size: var(--k-text-body-md);
+  font-weight: var(--k-fw-h3);
+}
+.k-f11c-sub-text {
+  display: block;
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  font-weight: var(--k-fw-body-sm);
+}
+.k-f11c-todo,
+.k-f11c-recent,
+.k-f11c-rules,
+.k-f11c-people-mini,
+.k-f11c-people,
+.k-f11c-show {
+  display: grid;
+  gap: var(--k-s-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-f11c-todo li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-sm) 0;
+  border-bottom: var(--k-c-doc-toolbar-border-bottom);
+}
+.k-f11c-todo-main {
+  display: grid;
+  flex: 1 1 0;
+  min-width: calc(var(--k-s-2xl) * 2);
+}
+.k-f11c-no {
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+}
+.k-f11c-recent li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--k-s-sm);
+  font-size: var(--k-text-body);
+}
+.k-f11c-recent time {
+  flex: 0 0 auto;
+  min-width: calc(var(--k-s-xl) + var(--k-s-sm));
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+}
+.k-f11c-recent span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.k-f11c-rules li {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  font-size: var(--k-text-body);
+}
+.k-f11c-people-mini li {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+}
+.k-f11c-people-mini li > span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.k-f11c-links {
+  display: grid;
+  gap: var(--k-s-xs);
+  margin: 0;
+}
+.k-f11c-links a {
+  color: var(--k-primary);
+  font-size: var(--k-text-body);
+}
+.k-f11c-select {
+  justify-self: start;
+}
+.k-f11c-needpc {
+  color: var(--k-on-surface-variant);
+  cursor: not-allowed;
+  opacity: var(--k-c-button-disabled-opacity);
+}
+.k-f11c-blank ol {
+  margin: 0;
+  padding-left: var(--k-s-lg);
+  font-size: var(--k-text-body);
+}
+
+/* ---- 人と見せ方 ---- */
+.k-f11c-share {
+  display: grid;
+  gap: var(--k-s-md);
+  padding: var(--k-s-md) var(--k-s-lg);
+}
+.k-f11c-show-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-s-sm);
+}
+.k-f11c-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  font-size: var(--k-text-body-sm);
+}
+.k-f11c-people li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-sm) 0;
+  border-bottom: var(--k-c-doc-toolbar-border-bottom);
+}
+.k-f11c-person {
+  display: grid;
+  flex: 1 1 0;
+  min-width: calc(var(--k-s-2xl) * 2);
+}
+.k-f11c-role,
+.k-f11c-role-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+  padding: var(--k-s-xs) var(--k-s-sm);
+  border: var(--k-c-button-outlined-border);
+  border-radius: var(--k-r-md);
+  background: var(--k-card);
+  color: var(--k-on-surface);
+  font: inherit;
+  font-size: var(--k-text-body-sm);
+  cursor: pointer;
+}
+.k-f11c-role-text {
+  border-color: transparent;
+  background: transparent;
+  cursor: default;
+}
+.k-f11c-tail {
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  white-space: nowrap;
+}
+.k-f11c-tail-warn {
+  color: var(--k-st-on-warning-container);
+}
+.k-f11c-menu {
+  min-width: calc(var(--k-s-2xl) * 2);
+}
+.k-f11c-mi {
+  display: grid;
+  padding: var(--k-s-xs) 0;
+}
+.k-select-item.k-f11c-danger {
+  color: var(--k-error);
+}
+.k-f11c-show li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-xs) 0;
+  border-bottom: var(--k-c-doc-toolbar-border-bottom);
+}
+.k-f11c-show-label {
+  display: grid;
+  flex: 1 1 0;
+  min-width: calc(var(--k-s-2xl) * 2);
+  font-size: var(--k-text-body);
+}
+.k-f11c-preview {
+  display: grid;
+  gap: var(--k-s-sm);
+}
+.k-f11c-preview-card {
+  display: grid;
+  gap: var(--k-s-xs);
+  padding: var(--k-s-md);
+  border: var(--k-c-detail-card-border);
+  border-radius: var(--k-c-detail-card-radius);
+  background: var(--k-surface);
+}
+.k-f11c-file {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  font-size: var(--k-text-body-sm);
+}
+
+/* ---- 小窓の中 ---- */
+.k-f11c-field,
+.k-f11c-fieldset {
+  display: grid;
+  gap: var(--k-s-xs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.k-f11c-radio,
+.k-f11c-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-s-sm);
+  font-size: var(--k-text-body);
+}
+.k-f11c-ai {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-sm) var(--k-s-md);
+  border-radius: var(--k-r-md);
+  background: var(--k-ai-container);
+  font-size: var(--k-text-body-sm);
+}
+
+/* ---- 取引先のページ（.k-root の箱・段 12）と、読めない・権限が無いの箱 ---- */
+.k-f11c-page {
+  min-width: 0;
+  flex: 1 1 0;
+}
+.k-f11c-msg-page {
+  padding: var(--k-s-lg);
+}
+
+@media (max-width: 767px) {
+  .k-f11c-aside {
+    width: 100%;
+  }
+  .k-f11c-head,
+  .k-f11c-cols,
+  .k-f11c-share {
+    padding-left: var(--k-s-md);
+    padding-right: var(--k-s-md);
+  }
+}
