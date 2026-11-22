@@ -10,7 +10,7 @@
 //   TicketKindSetting = { id, name, color_key, position, is_builtin, body_template }（鍵ちょうど 6）。body_template は文書の木か null
 //   color_key は indigo・teal・amber・coral・sage・plum・lavender・teal-light の 8 つ。権限は ticket_kinds の edit
 //   断る：形の誤り 422（欄つき）／無い・見えない 404 E-PAGE-001／同じ名前 409 E-KND-001／11 個目 409 E-KND-002／使っている 409 E-KND-003（detail.ticket_count）／
-//         並びが今と合わない 409 E-KND-004／最後の 1 つ 409 E-KND-005／権限なし 403／ログインなし 401／上限 429／DB の失敗 500 E-PAGE-003
+//         並びが今と合わない 409 E-KND-004／最後の 1 つ 409 E-KND-005／権限なし 403／ログインなし 401／上限 429／DB の失敗 503 E-PAGE-003
 // DB（migration 20261125014400_ticket_kind_settings.sql）:
 //   ticket_kinds.color_key（8 つの check）・app.tone_hex(text)・引き金で color（16 進）を color_key に合わせる・app.ticket_kind_color_key_from_hex(text)・
 //   一意の索引 (tenant_id, name) where deleted_at is null・app.ticket_kind_create / update / delete / reorder（security definer・答えは jsonb。断りは { error: <言葉> }）
@@ -316,14 +316,14 @@ describe("守り・記録・失敗", () => {
     expect(rows.every((r) => r.actor_member_id === w.admin.id && r.choke_point_id === "C2")).toBe(true);
     expect(rows[0]!.target_id).toBe(id);
   });
-  it("K704-API-021 失敗（手順 1）：種別の行を書く所で DB が落ちる → 500 E-PAGE-003・種別も証跡も増えない", async () => {
+  it("K704-API-021 失敗（手順 1）：種別の行を書く所で DB が落ちる → 503 E-PAGE-003・種別も証跡も増えない", async () => {
     const w = await fresh(A);
     const n0 = (await live(w)).length;
     const a0 = await s.n("select count(*) n from audit_events where tenant_id = $1", [w.tenantId]);
     const fix = await s.breakWrites("ticket_kinds");
     try {
       const r = await create(w, { name: "落ちる", color_key: "teal" });
-      expect(r.status).toBe(500);
+      expect(r.status).toBe(503);
       expect((await s.json(r))["code"]).toBe("E-PAGE-003");
     } finally {
       await fix();
@@ -331,13 +331,13 @@ describe("守り・記録・失敗", () => {
     expect((await live(w)).length).toBe(n0);
     expect(await s.n("select count(*) n from audit_events where tenant_id = $1", [w.tenantId])).toBe(a0);
   });
-  it("K704-API-022 失敗（手順 2）：証跡を書く所で DB が落ちる → 500 E-PAGE-003・同じ取引なので種別の行も前のまま（名前・色が戻る）", async () => {
+  it("K704-API-022 失敗（手順 2）：証跡を書く所で DB が落ちる → 503 E-PAGE-003・同じ取引なので種別の行も前のまま（名前・色が戻る）", async () => {
     const w = await fresh(A);
     const id = await s.kindId(w, "タスク");
     const fix = await s.breakWrites("audit_events");
     try {
       const r = await update(w, id, { name: "証跡で落ちる", color_key: "plum" });
-      expect(r.status).toBe(500);
+      expect(r.status).toBe(503);
       expect((await s.json(r))["code"]).toBe("E-PAGE-003");
     } finally {
       await fix();

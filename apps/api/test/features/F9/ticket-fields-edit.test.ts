@@ -8,7 +8,7 @@
 //   reorderTicketFields POST   /api/v1/ticket-fields/order { field_ids: uuid[] }               200 { data: TicketFieldSetting[] }
 //   options は [{ id?, name }]（id を付けた物は今の選択肢のまま名前を変え、付けない物は新しい選択肢）。値が入っている間は型を変えられない
 //   断る：形の誤り 422／無い・見えない（項目・種別・選択肢）404 E-PAGE-001／同じ名前 409 E-FMS-001／型 409 E-FMS-002／並び 409 E-FMS-003／同じ名前の選ぶ物 409 E-FMS-004／
-//         選ぶ型でない項目に選ぶ物 409 E-FMS-005／権限なし 403／ログインなし 401／DB の失敗 500 E-PAGE-003
+//         選ぶ型でない項目に選ぶ物 409 E-FMS-005／権限なし 403／ログインなし 401／DB の失敗 503 E-PAGE-003
 // DB（migration 20261125015700_ticket_field_edit.sql）: app.ticket_field_update / delete / reorder（security definer・答えは jsonb。断りは { error: <言葉> }）
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -286,20 +286,20 @@ describe("守り・記録・失敗", () => {
     expect(rows.every((r) => r.actor_member_id === w.admin.id && r.choke_point_id === "C2")).toBe(true);
     expect(rows[0]!.target_id).toBe(id);
   });
-  it("K717-API-012 失敗（手順 2）：証跡を書く所で DB が落ちる → 500 E-PAGE-003・項目の行も前のまま（名前・種別の行が戻る）", async () => {
+  it("K717-API-012 失敗（手順 2）：証跡を書く所で DB が落ちる → 503 E-PAGE-003・項目の行も前のまま（名前・種別の行が戻る）", async () => {
     const w = await fresh();
     const d = await made(await create(w, { name: "前のまま", field_type: "date", kind_ids: [w.kinds[0]] }));
     const fix = await s.breakWrites("audit_events");
     try {
       const r = await update(w, d.id, { name: "落ちる", kind_ids: [w.kinds[1]] });
-      expect(r.status).toBe(500);
+      expect(r.status).toBe(503);
       expect(await code(r)).toBe("E-PAGE-003");
     } finally {
       await fix();
     }
     expect((await master(w)).find((x) => x.id === d.id)).toMatchObject({ name: "前のまま", kind_ids: [w.kinds[0]] });
   });
-  it("K717-API-013 失敗（手順 1）：項目の行を書く所で DB が落ちる → 500 E-PAGE-003・名前も種別の行も前のまま・証跡も増えない", async () => {
+  it("K717-API-013 失敗（手順 1）：項目の行を書く所で DB が落ちる → 503 E-PAGE-003・名前も種別の行も前のまま・証跡も増えない", async () => {
     const w = await fresh();
     const d = await made(await create(w, { name: "前のまま", field_type: "date", kind_ids: [w.kinds[0]] }));
     const a0 = await s.n(
@@ -309,7 +309,7 @@ describe("守り・記録・失敗", () => {
     const fix = await s.breakWrites("custom_fields");
     try {
       const r = await update(w, d.id, { name: "落ちる", kind_ids: [w.kinds[1]] });
-      expect(r.status).toBe(500);
+      expect(r.status).toBe(503);
       expect(await code(r)).toBe("E-PAGE-003");
     } finally {
       await fix();

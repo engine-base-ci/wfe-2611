@@ -615,7 +615,7 @@ describe("K-675 ナレッジの口の置き場", () => {
     expect(rows.map((r) => r[1]).sort()).toEqual([...withId].sort());
   });
 
-  it("K675-API-022 行に結ぶ確かめ（perm.row）：ページの口は knowledge_pages（読むは true・書くは app.kpage_writable(id)）、フォルダの口は入口で行を読まない（口が決める）", () => {
+  it("K675-API-022 行に結ぶ確かめ（perm.row）：ページの口は knowledge_pages（読むは true・書くは消した行を通す (deleted_at is not null or app.kpage_writable(id))）、フォルダの口は入口で行を読まない（口が決める）", () => {
     for (const op of ["getKnowledgePage", "listKnowledgeVersions", "getKnowledgePageVersion", "copyKnowledgePage"])
       expect(def(op).perm.row, op).toEqual({ table: "knowledge_pages", sql: "true" });
     for (const op of [
@@ -626,7 +626,10 @@ describe("K-675 ナレッジの口の置き場", () => {
       "deleteKnowledgePage",
       "setKnowledgeMust",
     ])
-      expect(def(op).perm.row, op).toEqual({ table: "knowledge_pages", sql: "app.kpage_writable(id)" });
+      expect(def(op).perm.row, op).toEqual({
+        table: "knowledge_pages",
+        sql: "(deleted_at is not null or app.kpage_writable(id))",
+      });
     for (const op of ["updateKnowledgeFolder", "deleteKnowledgeFolder"])
       expect(
         def(op).perm.row,

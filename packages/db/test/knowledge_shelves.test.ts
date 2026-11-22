@@ -258,6 +258,14 @@ describe("K-674 ナレッジの置き場（DB）", () => {
     ).rows[0]!;
     expect(empty.b.doc.content).toEqual([]);
     expect(empty.b.text).toBe("");
+    const nul = (
+      await admin.query<{ b: { doc: { content: unknown[] }; text: string }; ok: boolean }>(
+        "select app.kn_body_from_text(null) as b, app.ticket_body_valid(app.kn_body_from_text(null)) as ok",
+      )
+    ).rows[0]!;
+    expect(nul.ok, "前の形の {} の行（text が null）も移せる").toBe(true);
+    expect(nul.b.doc.content).toEqual([]);
+    expect(nul.b.text).toBe("");
   });
 
   it("K674-DB-005 下書きの版は 1 ページに 1 つ。捨てた後は同じ番号で作り直せる。公開の版の番号は重ならない", async () => {

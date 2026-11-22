@@ -200,7 +200,7 @@ describe("K-722 ナレッジの前の形の口 23 を契約から外す", () => 
   it("K722-API-008 検査の表：row_rules.mjs の ID_TABLE から /api/v1/knowledge/proposals・/api/v1/knowledge_imports の 2 行が消え、本人確認と契約の外の道の検査（zt_gate.py）が通る", () => {
     const rr = read("scripts", "ci", "row_rules.mjs");
     expect(rr).not.toMatch(/"\/api\/v1\/knowledge\/proposals"|"\/api\/v1\/knowledge_imports"/);
-    expect(rr, "残す行は残る").toContain("knowledge_pages: `app.kpage_writable(id)`");
+    expect(rr, "残す行は残る").toContain("knowledge_pages: `(deleted_at is not null or app.kpage_writable(id))`");
     const r = spawnSync("python3", ["scripts/ci/zt_gate.py"], { cwd: ROOT, encoding: "utf-8" });
     expect(r.status, `${r.stdout.slice(-400)}${r.stderr.slice(-200)}`).toBe(0);
   });

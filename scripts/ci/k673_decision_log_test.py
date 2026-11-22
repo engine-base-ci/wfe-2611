@@ -27,7 +27,7 @@ REP_ANSWER = {
     8: ("2026-11-22", "08a63df0368c"),
 }
 REP_WORD_ONLY = set(range(9, 14))  # 決め 9〜13：代表の言葉 2026-11-22（答えの記録の番号は後で付く。高本さん・answer= を書かない）
-PM_FIRM = set(range(14, 23))  # 14〜22：正本から導いた PM の決め（代表に確認中ではない）
+PM_FIRM = set(range(14, 23))  # 14〜22：正本から導いた PM の決め（23〜37 は勧めで切り、代表の言葉 2026-11-22 18:55 で確定）
 ANSWER = re.compile(r"answer=([0-9a-f]{12})")
 
 
@@ -51,7 +51,7 @@ def section_rows() -> tuple[dict[str, str], list[str]]:
 
 class DecisionLogTest(unittest.TestCase):
     def test_K673_DC_001_section_rows(self) -> None:
-        """§152 の表に D-152.1〜37 が順にちょうど 1 回ずつ（n 行目が D-152.n）在り、代表の決め（1〜8 は日付と answer=<12 桁> つきの高本さん・9〜13 は「代表の言葉 2026-11-22」で高本さん・answer= なし）と PM の決め（14〜 は「PM の決め」・高本さん・answer= なし。23〜37 は「代表に確認中」も持つ）を分けて見る"""
+        """§152 の表に D-152.1〜37 が順にちょうど 1 回ずつ（n 行目が D-152.n）在り、代表の決め（1〜8 は日付と answer=<12 桁> つきの高本さん・9〜13 は「代表の言葉 2026-11-22」で高本さん・answer= なし）と PM の決め（14〜 は「PM の決め」・高本さん・answer= なし。23〜37 は「代表の言葉 2026-11-22 18:55」（勧めのまま確定）も持つ）を分けて見る"""
         rows, order = section_rows()
         self.assertEqual(order, [f"D-152.{n}" for n in range(1, COUNT + 1)], "表の並び（trace_gate は表の何行目かで番号を数える）")
         bad: list[str] = []
@@ -68,8 +68,8 @@ class DecisionLogTest(unittest.TestCase):
             else:
                 if "PM の決め" not in ln or has_rep:
                     bad.append(f"D-152.{n}：PM の決めを持ち高本さん・answer= を持たない形でない")
-                if n not in PM_FIRM and "代表に確認中" not in ln:
-                    bad.append(f"D-152.{n}：勧めで切った物は「代表に確認中」と書く")
+                if n not in PM_FIRM and "代表の言葉 2026-11-22 18:55" not in ln:
+                    bad.append(f"D-152.{n}：勧めで切った物は「代表の言葉 2026-11-22 18:55」（勧めのまま確定）と書く")
         self.assertEqual(bad, [])
 
     def test_K673_DC_002_trace_gate(self) -> None:

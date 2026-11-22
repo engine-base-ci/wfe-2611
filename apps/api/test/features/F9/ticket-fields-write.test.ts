@@ -7,7 +7,7 @@
 //   createTicketField     POST /api/v1/ticket-fields        { name, field_type, kind_ids, required?, description?, options? }  201 { data: TicketFieldSetting }
 //   TicketFieldSetting = 段 5 の TicketField の鍵 7（id・name・field_type・required・description・options・position）＋ kind_ids・all_kinds・value_count（鍵ちょうど 10）
 //   options（入力）は [{ id?, name }]（選ぶ型だけ・1 つ以上）。答えは [{ id, name, position }]。kind_ids は 1 つ以上の種別。保存すると明示の行になり all_kinds は false
-//   断る：形の誤り 422／無い・見えない 404 E-PAGE-001／同じ名前 409 E-FMS-001／同じ名前の選ぶ物 409 E-FMS-004／権限なし 403／ログインなし 401／上限 429／DB の失敗 500 E-PAGE-003
+//   断る：形の誤り 422／無い・見えない 404 E-PAGE-001／同じ名前 409 E-FMS-001／同じ名前の選ぶ物 409 E-FMS-004／権限なし 403／ログインなし 401／上限 429／DB の失敗 503 E-PAGE-003
 // DB（migration 20261125014600_ticket_field_master.sql）: app.ticket_field_settings（読む）・app.ticket_field_create（security definer・答えは jsonb。断りは { error: <言葉> }）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withTenant, type TenantContext } from "@kaname/db/context";
@@ -291,12 +291,12 @@ describe("守り・記録・失敗", () => {
     expect(rows.map((r) => r.action)).toEqual(["custom_field.create"]);
     expect(rows[0]).toMatchObject({ actor_member_id: w.admin.id, choke_point_id: "C2", target_id: id });
   });
-  it("K706-API-012 失敗（手順 1）：項目の行を書く所で DB が落ちる → 500 E-PAGE-003・項目も証跡も増えない", async () => {
+  it("K706-API-012 失敗（手順 1）：項目の行を書く所で DB が落ちる → 503 E-PAGE-003・項目も証跡も増えない", async () => {
     const w = await fresh();
     const fix = await s.breakWrites("custom_fields");
     try {
       const r = await create(w, { name: "落ちる", field_type: "date", kind_ids: w.kinds });
-      expect(r.status).toBe(500);
+      expect(r.status).toBe(503);
       expect(await code(r)).toBe("E-PAGE-003");
     } finally {
       await fix();
@@ -309,12 +309,12 @@ describe("守り・記録・失敗", () => {
       ]),
     ).toBe(0);
   });
-  it("K706-API-013 失敗（手順 2）：証跡を書く所で DB が落ちる → 500 E-PAGE-003・項目の行も種別の行も増えない", async () => {
+  it("K706-API-013 失敗（手順 2）：証跡を書く所で DB が落ちる → 503 E-PAGE-003・項目の行も種別の行も増えない", async () => {
     const w = await fresh();
     const fix = await s.breakWrites("audit_events");
     try {
       const r = await create(w, { name: "証跡で落ちる", field_type: "date", kind_ids: w.kinds });
-      expect(r.status).toBe(500);
+      expect(r.status).toBe(503);
       expect(await code(r)).toBe("E-PAGE-003");
     } finally {
       await fix();
