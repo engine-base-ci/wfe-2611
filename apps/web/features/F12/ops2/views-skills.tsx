@@ -1,6 +1,7 @@
 "use client";
 // 配るもの › ひな形・操作／会社の側のひな形の新しい版（段 13・領域 ops2・キャンバス OpTemplates・OpTypes）。値を受け取って描くだけ。
-//   ひな形の中身は 種別（名前・色・本文のひな形）・状態・項目（勧め・代表にまだ聞いている）。業務の型は描かない（段 10 の決め）
+//   ひな形は新しく入る会社が最初に使う既定の形（種別（名前・色・本文のひな形）・状態・項目）。会社は後から自由に変えられ、新しい版は
+//   会社が手を付けていない所だけ「こう変わります」と知らせる（代表の答え 2026-11-23・D-156.20）。業務の型は描かない（段 10 の決め）
 import { Fingerprint, Plus } from "lucide-react";
 import { Band, Button, Confirm, PageBody, PageHeader } from "@/components/k";
 import { Bullets, Card, Note, RadioChoice, StatusBadge } from "@/features/F12/ops/ops-parts";
@@ -60,7 +61,7 @@ const COLS: RespColumn<TemplateRow>[] = [
   },
   { key: "ver", header: "版", cell: (r) => r.ver },
   { key: "using", header: "使い始めたワークスペース", num: true, cell: (r) => r.using },
-  { key: "took", header: "新しい版を取り込んだ", num: true, cell: (r) => r.took },
+  { key: "took", header: "新しい版に変えた", num: true, cell: (r) => r.took },
   { key: "last", header: "最後に出した日", cell: (r) => r.last },
   {
     key: "act",
@@ -74,14 +75,14 @@ const COLS: RespColumn<TemplateRow>[] = [
   },
 ];
 
-/** ひな形：中身は 種別・状態・項目。版・使っている会社の数・新しい版を取り込んだ数 */
+/** ひな形：中身は 種別・状態・項目。版・使っている会社の数・新しい版に変えた数 */
 export function TemplatesPage() {
   return (
     <PageBody labelledBy="oq-templates-title">
       <PageHeader
         id="oq-templates-title"
         title="ひな形"
-        sub="新しいワークスペースが最初に使う形。取り込んだら各ワークスペースで独立して直せる"
+        sub="新しく入るワークスペースが最初に使う既定の形。各ワークスペースは後から自由に変えられる"
         actions={
           <Button icon={<Plus size={14} />} aria-disabled="true" tabIndex={-1} title="まだ使えません">
             ひな形を足す
@@ -93,11 +94,11 @@ export function TemplatesPage() {
         <RespTable caption="ひな形の一覧" columns={COLS} rows={[...TEMPLATES]} rowKey={(r) => r.id} />
         <Card title="新しい版を出すと">
           <ol className="k-oq-numbered">
-            <li>新しく始めるワークスペースはすぐ新しい版で始まる</li>
+            <li>新しく入るワークスペースは、最新の既定で始まる</li>
             <li>
-              もう使っているワークスペースには「新しい版があります」とお知らせが届き、管理者が差分を見て取り込むか選ぶ
+              もう使っているワークスペースには、手を付けていない所にだけ「こう変わります」とお知らせが届き、管理者が「そのままにする」か「変える」を選ぶ
             </li>
-            <li>取り込まなければ今のまま。各ワークスペースが直したところは消さない</li>
+            <li>ワークスペースが自分で変えた所には、お知らせを出さない（そのまま残る）</li>
           </ol>
           <Note>運営が業界ごとに作り込むことはしない。版を出す前に本人確認を取り直す</Note>
         </Card>
@@ -116,15 +117,15 @@ export function TemplateReleaseConfirm({ onClose, onConfirm }: { onClose?: () =>
       tone="primary"
       confirmLabel="本人確認をして出す"
       title="ひな形「種別」の新しい版（v4）を出す"
-      description="使っているワークスペース 48 か所のうち、まだ v3 の 46 か所にお知らせが届きます"
+      description="使っているワークスペース 48 か所のうち、種別に手を付けていない所がある 46 か所にお知らせが届きます"
     >
       <div className="k-op-form">
         <Bullets
           label="出すと起きること"
           items={[
-            "新しく始めるワークスペースは、すぐ v4 で始まる",
-            "使っているワークスペースの管理者に「新しい版があります」とお知らせが出る。差分を見て、取り込むかを選ぶ",
-            "取り込まなければ今のまま。各ワークスペースが直したところは消さない",
+            "新しく入るワークスペースは、すぐ v4 で始まる",
+            "手を付けていない所があるワークスペースの管理者に「こう変わります」とお知らせが出る。「そのままにする」か「変える」を選ぶ",
+            "ワークスペースが自分で変えた所には、お知らせを出さない（そのまま残る）",
           ]}
         />
         <Note>
@@ -184,45 +185,45 @@ const DIFF_COLS: RespColumn<DiffRow>[] = [
   { key: "detail", header: "中身", cell: (r) => r.detail },
 ];
 
-/** 会社の側（ワークスペースの管理 › 設定）：ひな形の新しい版が届いた。差分を見て取り込む（足すだけ・勧め） */
+/** 会社の側（ワークスペースの管理 › 設定）：ひな形がこう変わる。手を付けていない所だけを出し、「そのままにする」か「変える」を選ぶ（D-156.20） */
 export function TemplateUpdatePage() {
   return (
     <PageBody labelledBy="oq-template-update-title">
       <PageHeader
         id="oq-template-update-title"
-        title="ひな形の新しい版が届きました"
-        sub="種別 v3 → v4 ・ 出した日 10/20 ・ Kaname 運営より"
+        title="ひな形がこう変わります"
+        sub="種別 v3 → v4 ・ 手を付けていない所だけ ・ 出した日 10/20 ・ Kaname 運営より"
         actions={
           <>
-            <Button variant="outlined">今のままにする</Button>
-            <Button>足すだけ取り込む</Button>
+            <Button variant="outlined">そのままにする</Button>
+            <Button>変える</Button>
           </>
         }
       />
       <div className="k-op-body">
         <Band
           tone="info"
-          title="取り込んでも、いまの設定は消えません"
-          sub="新しい版にあって自分の設定に無いものを足します。直したところはそのまま残ります"
+          title="自分で変えた所は、ここに出ません"
+          sub="このワークスペースで手を付けていない所だけを出しています。変えても、自分で変えた所はそのまま残ります"
         />
-        <RespTable caption="新しい版の差分" columns={DIFF_COLS} rows={[...DIFFS]} rowKey={(r) => r.id} />
+        <RespTable caption="こう変わります" columns={DIFF_COLS} rows={[...DIFFS]} rowKey={(r) => r.id} />
         <fieldset className="k-op-fieldset">
           <legend>どうしますか</legend>
           <RadioChoice
             name="take"
-            value="add"
+            value="change"
             checked
-            title="足すだけ取り込む"
-            desc="上の 3 つを足します。自分で直した種別・色・本文はそのまま"
+            title="変える"
+            desc="上の 3 つを新しい既定に変えます。自分で変えた種別・色・本文には触りません"
           />
           <RadioChoice
             name="take"
             value="skip"
-            title="今のままにする"
-            desc="あとからまた取り込めます。お知らせは設定に残ります"
+            title="そのままにする"
+            desc="今のまま使います。お知らせは設定に残り、あとから変えることもできます"
           />
         </fieldset>
-        <Note>取り込めるのはワークスペースの管理者だけです。取り込んだ人と日時は記録に残ります</Note>
+        <Note>選べるのはワークスペースの管理者だけです。選んだ人と日時は記録に残ります</Note>
       </div>
     </PageBody>
   );

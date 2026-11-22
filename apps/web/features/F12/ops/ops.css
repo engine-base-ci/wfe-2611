@@ -462,8 +462,7 @@
   max-width: 100%;
 }
 .k-op-shell .k-table-wrap {
-  /* 表の中の読み上げ用の字（sr-only・位置は absolute）が箱の外へ逃げてページを広げないよう、箱を位置の基準にする */
-  position: relative;
+  /* 位置の基準（position: relative）は共通の部品の .k-table-wrap が持つ（K-964）。ここは狭い置き場で縮むためだけ */
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;

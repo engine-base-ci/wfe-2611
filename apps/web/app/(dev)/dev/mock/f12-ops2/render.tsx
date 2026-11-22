@@ -8,12 +8,23 @@ import { InboxPage } from "@/features/F12/ops2/views-inbox";
 import { NoticeNewPage, NoticePage, NoticePublishConfirm, NoticesPage } from "@/features/F12/ops2/views-notices";
 import { BillsIssueConfirm, BillsPage, PayDialog } from "@/features/F12/ops2/views-bills";
 import { PlanEditPage, PlanLogPage, PlanReviewPage, PlansPage } from "@/features/F12/ops2/views-plans";
-import { OperationsPage, TemplateReleaseConfirm, TemplatesPage, TemplateUpdatePage } from "@/features/F12/ops2/views-skills";
+import {
+  OperationsPage,
+  TemplateReleaseConfirm,
+  TemplatesPage,
+  TemplateUpdatePage,
+} from "@/features/F12/ops2/views-skills";
 import type { Theme } from "@/lib/theme";
 
 function Ops({ screen, crumbs, children }: { screen: OpsScreen; crumbs: Crumb[]; children: ReactNode }) {
   return (
-    <OpsShell screen={screen} crumbs={crumbs} badges={{ support: 3, billing: 2 }} operator={{ name: "高本 聖斗", initial: "高" }} notices={3}>
+    <OpsShell
+      screen={screen}
+      crumbs={crumbs}
+      badges={{ support: 3, billing: 2 }}
+      operator={{ name: "高本 聖斗", initial: "高" }}
+      notices={3}
+    >
       {children}
     </OpsShell>
   );
@@ -22,7 +33,10 @@ function Ops({ screen, crumbs, children }: { screen: OpsScreen; crumbs: Crumb[];
 const SUPPORT: Crumb[] = [{ label: "問い合わせ" }];
 const NOTICES: Crumb[] = [{ label: "お知らせ", href: "/dev/mock/f12-ops2/oq-notices" }];
 const BILLS: Crumb[] = [{ label: "請求" }];
-const PLANS: Crumb[] = [{ label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" }, { label: "プラン", href: "/dev/mock/f12-ops2/oq-plans" }];
+const PLANS: Crumb[] = [
+  { label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" },
+  { label: "プラン", href: "/dev/mock/f12-ops2/oq-plans" },
+];
 
 export function MockView({ id, theme }: { id: string; theme: Theme }): ReactNode {
   switch (id) {
@@ -34,7 +48,10 @@ export function MockView({ id, theme }: { id: string; theme: Theme }): ReactNode
       );
     case "oq-inbox-thread":
       return (
-        <Ops screen="ops-support" crumbs={[{ label: "問い合わせ", href: "/dev/mock/f12-ops2/oq-inbox" }, { label: "承認したのに動かない" }]}>
+        <Ops
+          screen="ops-support"
+          crumbs={[{ label: "問い合わせ", href: "/dev/mock/f12-ops2/oq-inbox" }, { label: "承認したのに動かない" }]}
+        >
           <InboxPage open />
         </Ops>
       );
@@ -46,7 +63,10 @@ export function MockView({ id, theme }: { id: string; theme: Theme }): ReactNode
       );
     case "oq-inbox-taken":
       return (
-        <Ops screen="ops-support" crumbs={[{ label: "問い合わせ", href: "/dev/mock/f12-ops2/oq-inbox" }, { label: "承認したのに動かない" }]}>
+        <Ops
+          screen="ops-support"
+          crumbs={[{ label: "問い合わせ", href: "/dev/mock/f12-ops2/oq-inbox" }, { label: "承認したのに動かない" }]}
+        >
           <InboxPage open taken />
         </Ops>
       );
@@ -134,20 +154,29 @@ export function MockView({ id, theme }: { id: string; theme: Theme }): ReactNode
       );
     case "oq-templates":
       return (
-        <Ops screen="ops-skills" crumbs={[{ label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" }, { label: "ひな形" }]}>
+        <Ops
+          screen="ops-skills"
+          crumbs={[{ label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" }, { label: "ひな形" }]}
+        >
           <TemplatesPage />
         </Ops>
       );
     case "oq-template-release":
       return (
-        <Ops screen="ops-skills" crumbs={[{ label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" }, { label: "ひな形" }]}>
+        <Ops
+          screen="ops-skills"
+          crumbs={[{ label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" }, { label: "ひな形" }]}
+        >
           <TemplatesPage />
           <TemplateReleaseConfirm />
         </Ops>
       );
     case "oq-operations":
       return (
-        <Ops screen="ops-skills" crumbs={[{ label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" }, { label: "操作" }]}>
+        <Ops
+          screen="ops-skills"
+          crumbs={[{ label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" }, { label: "操作" }]}
+        >
           <OperationsPage />
         </Ops>
       );
@@ -157,7 +186,11 @@ export function MockView({ id, theme }: { id: string; theme: Theme }): ReactNode
           <Shell
             role="R1"
             screen="settings"
-            crumbs={[{ label: "ワークスペースの管理", href: "/company" }, { label: "設定", href: "/settings" }, { label: "ひな形" }]}
+            crumbs={[
+              { label: "ワークスペースの管理", href: "/company" },
+              { label: "設定", href: "/settings" },
+              { label: "ひな形" },
+            ]}
             workspace={{ name: "ENGINE BASE", initial: "E" }}
             member={{ name: "高本 聖斗", initial: "高" }}
             bridgeConnected

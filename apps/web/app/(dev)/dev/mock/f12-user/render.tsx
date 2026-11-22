@@ -66,7 +66,7 @@ const NOTICES: readonly NoticeView[] = [
   {
     id: "n4",
     kind: "リリース",
-    title: "取引先の場所を足しました",
+    title: "先方の人を招けるようにしました",
     body: "先方の人を招いて、依頼と検収をやり取りできます",
     when: "10/14",
   },
@@ -119,7 +119,7 @@ const PLANS: readonly PlanView[] = [
     id: "biz",
     name: "ビジネス",
     price: "¥40,000 ／月",
-    limit: "30 人まで ・ 取引先の場所・承認の決まりを増やす",
+    limit: "30 人まで ・ 先方の権限の人を招ける",
     recommended: true,
   },
 ];

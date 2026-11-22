@@ -53,7 +53,7 @@ const ROWS: readonly NoticeRow[] = [
   },
   {
     kind: "リリース",
-    title: "取引先の場所を足しました",
+    title: "先方の人を招けるようにしました",
     to: "チーム・ビジネス（仮）",
     state: "出した 10/14",
     tone: "success",
