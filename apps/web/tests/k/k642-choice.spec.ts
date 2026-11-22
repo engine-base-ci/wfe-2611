@@ -19,6 +19,7 @@ import {
   choiceAlignOf,
   measureChoiceAlign,
   type ChoiceAlignResult,
+  type ChoiceEdgeBad,
 } from "../_lib/choice-align.mjs";
 import { FIDELITY_STATES } from "../_lib/fidelity-states";
 
@@ -205,8 +206,9 @@ test("K642-AL-002 測る関数（同じ並び）：縦に積んだ行で、印�
 <section id="OK">${row("o1", 4, 8, "そろう一つめ")}${row("o2", 4, 8, "そろう二つめ")}<div><input type="checkbox" aria-label="字の無い四角" style="margin:0 0 0 4px;width:13px;height:13px"></div></section>
 <section id="H" style="display:flex;gap:24px">${row("h1", 0, 8, "横の一つめ")}${row("h2", 4, 8, "横の二つめ")}</section>`);
   const r = await page.evaluate(measureChoiceAlign, CHOICE_ALIGN_LIMIT_PX);
-  const left = r.bad.filter((b) => b.kind === "left");
-  const gap = r.bad.filter((b) => b.kind === "gap");
+  const edge = (k: ChoiceEdgeBad["kind"]) => r.bad.filter((b): b is ChoiceEdgeBad => b.kind === k);
+  const left = edge("left");
+  const gap = edge("gap");
   expect(
     left.map((b) => b.where),
     fail(r, "data:"),
