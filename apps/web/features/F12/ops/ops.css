@@ -196,7 +196,9 @@
   margin: 0;
 }
 .k-op-facts > div {
-  padding: var(--k-s-xs) 0;
+  display: grid;
+  gap: var(--k-s-xs);
+  padding: var(--k-s-sm) 0;
   border-bottom: var(--k-c-detail-rule-border-bottom);
 }
 .k-op-facts dt {
@@ -422,9 +424,6 @@
   opacity: var(--k-c-button-disabled-opacity);
   cursor: not-allowed;
 }
-.k-op-choice input {
-  margin-top: var(--k-s-xs);
-}
 .k-op-choice-text {
   display: flex;
   flex-direction: column;
@@ -438,6 +437,10 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(calc(var(--k-s-xl) * 3), 1fr));
   gap: var(--k-s-sm);
+}
+/* 長い字の選択（出す場所など）は 1 列に並べる（細い列で字が折れないように） */
+.k-op-checks[data-wide] {
+  grid-template-columns: minmax(0, 1fr);
 }
 .k-op-alert {
   margin: 0;

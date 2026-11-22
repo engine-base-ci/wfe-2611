@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Badge, type BadgeTone } from "@/components/k";
 import "./ops.css";
+import "../shared/choice.css";
 
 /** 数のカード（上の数・1 社の状態）。tone="warn" は気にかける数 */
 export function Stat({

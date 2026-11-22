@@ -81,13 +81,13 @@ WHAT = {
     "ub-bills": "管理者の高本さんが、ワークスペースの管理 › 設定 › 請求書を開いた。支払い条件・振込先・請求先（会社名・宛名・メール）と、請求書の表 3 行（10 月分は「お支払い待ち」、9・8 月分は「払われた」）。各行から PDF を開ける。",
     "ub-bills-overdue": "10 月分の期限（10/31）を過ぎた。表の上に注意の 1 行、該当の行の状態が「期限を過ぎた」になる。それ以外は同じ。",
     "ub-bills-empty": "無料のプランで、まだ請求書が 1 枚も無い。表の所に「まだ請求書はありません」。請求先の欄は変えられる。",
-    "ub-contact": "「請求先を変える」を押した小窓。会社名・宛名・メールの 3 つ。変えると管理者全員に画面の知らせが出て、記録に残る。新しいメールへの確かめは送らない。",
+    "ub-contact": "「請求先を変える」を押した小窓。会社名・宛名・メールの 3 つ。変えると管理者全員に画面のお知らせが出て、記録に残る。新しいメールへの確かめは送らない。",
     "ub-bills-noaccess": "「プランと支払い」の権限が無い山口さんが、リンクを直に開いた。メニューには出ず、「この画面を見る権限がありません」と「管理者に頼む」。無言の空の画面にしない。",
     # ---- 6 プラン
     "ub-plan": "「プランを変える」を押した小窓。無料・チーム（いま）・ビジネス（おすすめ）の 3 つが並び、人数の上限と増える物が書いてある。上げるときと下げるときの注記が下に出る。",
     "ub-plan-confirm": "ビジネスに上げる確かめ。今月の残り日数分の日割りが次の請求書に足されること、本人確認（パスキーの取り直し）が要ること。「上げる」を押すまで変わらない。",
     "ub-plan-blocked": "無料に下げようとしたが、いま 5 人いて上限（3 人）を超える。小窓に「下げられません。人数を減らしてから」と理由が出て、「下げる」は押せない。",
-    "ub-price-change": "設定の「プランと支払い」に、運営が決めた値段の変更の知らせが出た。いつから・いくらから いくらになるか・いまの契約の扱いが書いてある。人数の行（いま 5 人 / 10 人まで）はそのまま。",
+    "ub-price-change": "設定の「プランと支払い」に、運営が決めた値段の変更のお知らせが出た。いつから・いくらから いくらになるか・いまの契約の扱いが書いてある。人数の行（いま 5 人 / 10 人まで）はそのまま。",
     # ---- 7 運営：一覧
     "op-list": "運営の高本さんが、運営の場所（顧客の画面とは別）を開いた。上に数（会社の数・今月の実行など）、気にかける会社を上に並べた一覧、探す欄。気にかけるのは 期限を過ぎた請求・止まった実行・上限・PC がつながらない会社。",
     "op-list-empty": "名前を入れて探したが 0 件。「見つかりませんでした」と、条件をクリアする手。上の数はそのまま。",
@@ -244,7 +244,21 @@ def measure(shots: Path) -> str:
     for key, name in (("over", "横のはみ出し（scrollWidth − clientWidth）"), ("edge", "右端が幅を越える要素"), ("narrow", "字が 1 字ずつ縦に折れている箱（幅 2em 未満）")):
         bad = [f'{r["id"]}@{r["w"]}:{r[key]}' for r in states if r.get(key, 0) > 0]
         out.append(f"{name}：{'0' if not bad else 'あり ' + ' '.join(bad)}")
-    return f"幅 375・768・1440 × {len(states) // 3} の状態で測った数。" + "／".join(out)
+    text = f"幅 375・768・1440 × {len(states) // 3} の状態で測った数。" + "／".join(out)
+    # 崩れの検査（.ticket-flow/tools/mock_audit.mjs）の 8 つの数（写しの置き場の audit/<置き場>/audit.json）
+    names = {"over": "はみ出し", "cut": "切れ", "vfold": "縦折れ", "touch": "くっつき", "edge": "端の余白", "bfold": "ボタンの字の折れ", "align": "選択の印と字のずれ", "fixed": "固定の帯の重なり"}
+    sums = {k: 0 for k in names}
+    seen = 0
+    for d in ("f12-user", "f12-ops", "f12-ops2"):
+        a = shots / "audit" / d / "audit.json"
+        if not a.exists():
+            continue
+        seen += 1
+        for k, v in json.loads(a.read_text(encoding="utf-8"))["totals"].items():
+            sums[k] = sums.get(k, 0) + v
+    if seen:
+        text += "。崩れの検査（3 つの幅 × 全部の状態）：" + "・".join(f"{names[k]} {sums[k]}" for k in names)
+    return text
 
 
 def build(shots: Path) -> str:
@@ -271,7 +285,7 @@ def build(shots: Path) -> str:
     p.append(
         f'<section class="ask"><h2>先に見てほしい絵（キャンバスに無い {len(new)} 状態・字は仮）</h2><ul>'
         + "".join(f'<li><a href="#{sid}"><b>{no}</b>　{e(label)}</a></li>' for sid, no, label in new)
-        + "</ul><p>違う所があれば言ってください。無ければこの形で作ります。</p></section>"
+        + "</ul></section>"
     )
     p.append(f"<section><h2>PM が決めたこと（正本から決まる物・作り方）</h2>{table(['#', '決め'], decided)}</section>")
 

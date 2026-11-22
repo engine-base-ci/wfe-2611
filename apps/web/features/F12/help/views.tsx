@@ -21,6 +21,7 @@ import {
   type BadgeTone,
 } from "@/components/k";
 import "./help.css";
+import "../shared/choice.css";
 
 export type NoticeKind = "障害" | "メンテ" | "リリース";
 export interface NoticeView {
@@ -150,7 +151,7 @@ export function HelpHome({ notices, statuses, inquiries, sent, failed, onAsk, on
       <div className="k-uh-top">
         {sent ? (
           <Callout tone="info" title={sent}>
-            返事はここと画面の知らせに届きます。
+            返事はここと画面のお知らせに届きます。
           </Callout>
         ) : null}
         {none ? (
@@ -269,7 +270,7 @@ export function AskDialog({ open = true, kind, title, body, files = [], withScre
     <Dialog
       open={open}
       title="問い合わせる"
-      subtitle="Kaname の運営に届く。返事はここと画面の知らせに届く"
+      subtitle="Kaname の運営に届く。返事はここと画面のお知らせに届く"
       actions={
         <>
           <Button variant="outlined">やめる</Button>

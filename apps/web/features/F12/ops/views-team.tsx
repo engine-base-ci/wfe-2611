@@ -8,6 +8,7 @@ import "@/features/F1/sign-up/sign-up.css";
 import { CapMark, Note, Person } from "./ops-parts";
 import { CAP_LABELS, TEAM, type TeamPerson } from "./ops-sample";
 import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
+import "../shared/choice.css";
 
 const noop = () => undefined;
 

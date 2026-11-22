@@ -186,7 +186,7 @@ function ThreadPane({ taken }: { taken?: boolean }) {
           </Button>
           <Button {...(taken ? { "aria-disabled": true, tabIndex: -1 } : {})}>返す</Button>
         </div>
-        <Note>返事は顧客の「困ったとき・お知らせ」と画面の知らせに届く</Note>
+        <Note>返事は顧客の「困ったとき・お知らせ」と画面のお知らせに届く</Note>
       </div>
     </section>
   );

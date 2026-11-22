@@ -8,9 +8,15 @@
   padding: 0;
   min-width: 0;
 }
-.k-uh-item {
+.k-uh-list:has(> .k-uh-item) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
+}
+/* PC：札の列の幅を一覧の中でそろえ、題の頭を縦に並べる（行ごとに札の幅が違ってもずれない） */
+.k-uh-item {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
   gap: var(--k-s-xs) var(--k-s-md);
   align-items: start;
   padding: var(--k-s-md) 0;
@@ -38,6 +44,9 @@
   overflow-wrap: anywhere;
 }
 .k-uh-item-when {
+  grid-row: 1;
+  grid-column: 3;
+  justify-self: end;
   font-size: var(--k-text-body-sm);
   line-height: var(--k-lh-body-sm);
   color: var(--k-on-surface-variant);
@@ -281,14 +290,10 @@
 }
 
 /* ---- 運営が中を見ている間の最上部の帯と枠（見るだけ） ---- */
-.k-uh-peek-host {
-  padding-top: calc(var(--k-s-lg) + var(--k-s-md) - var(--k-s-xs));
-}
+/* 帯は流れの中に置いて上に貼り付ける（狭い幅で 2 行になっても中身の上に重ならない） */
 .k-uh-peek-bar {
-  position: fixed;
+  position: sticky;
   top: 0;
-  left: 0;
-  right: 0;
   z-index: 40;
   display: flex;
   flex-wrap: wrap;
@@ -360,5 +365,22 @@
 .k-uh-bands {
   display: grid;
   gap: var(--k-s-sm);
-  padding-top: var(--k-s-md);
+  padding: var(--k-s-md) var(--k-s-lg);
+}
+
+/* スマホ：札と日付を 1 行目に、題と本文を 2 行目に幅いっぱいで（PC の 3 列を縮めない） */
+@media (max-width: 767px) {
+  .k-uh-list:has(> .k-uh-item) {
+    display: block;
+  }
+  .k-uh-item {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .k-uh-item-when {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .k-uh-item-main {
+    grid-column: 1 / -1;
+  }
 }

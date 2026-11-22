@@ -16,6 +16,7 @@ import { Bullets, Card, Chip, Facts, Feed, Note, RadioChoice, StatusBadge } from
 import "@/features/F12/ops/ops.css";
 import "./ops2.css";
 import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
+import "../shared/choice.css";
 
 interface NoticeRow {
   kind: string;
@@ -166,7 +167,7 @@ export function NoticeNewPage() {
             </fieldset>
             <fieldset className="k-op-fieldset">
               <legend>出す場所</legend>
-              <div className="k-op-checks">
+              <div className="k-op-checks" data-wide>
                 {[
                   "お知らせの一覧",
                   "上の帯（3 日前から・閉じられる）",

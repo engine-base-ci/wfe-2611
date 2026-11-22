@@ -19,6 +19,9 @@
 }
 .k-op-note {
   margin: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
   padding: var(--k-s-sm);
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-label-md);
@@ -65,4 +68,10 @@
   .k-op-drawer .k-nav-item {
     min-height: var(--k-c-shell-bar-tool-height);
   }
+}
+
+/* 上に出す帯（中を見ている間など）：画面の端にくっつけず、本文と同じ左右の余白の中に置く */
+.k-op-banner {
+  padding: var(--k-s-sm) var(--k-s-lg);
+  min-width: 0;
 }

@@ -9,6 +9,13 @@
   min-width: 0;
   max-width: 100%;
 }
+.k-f12-rt-nw {
+  white-space: nowrap;
+}
+/* 2 行の中身（名前と下の小さい字）・ボタンが行の上下の線にくっつかないよう、上下に xs の余白 */
+.k-f12-rt-table .k-table td {
+  padding-block: var(--k-s-xs);
+}
 .k-f12-rt-cards {
   display: none;
 }
@@ -16,9 +23,11 @@
   .k-f12-rt-table {
     display: none;
   }
+  /* 置き場が 2 枚ぶん（xl × 6 が 2 つ）あれば横に 2 枚並べる（タブレットで 1 列の長い縦積みにしない） */
   .k-f12-rt-cards {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--k-s-xl) * 6)), 1fr));
+    align-items: start;
     gap: var(--k-s-sm);
     min-width: 0;
     margin: 0;
@@ -44,7 +53,7 @@
   .k-f12-rt-list {
     display: flex;
     flex-direction: column;
-    gap: var(--k-s-xs);
+    gap: var(--k-s-sm);
     margin: 0;
   }
   .k-f12-rt-row {

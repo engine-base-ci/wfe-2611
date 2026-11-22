@@ -187,7 +187,7 @@ export const MOCKS: readonly MockEntry[] = [
     id: "ub-price-change",
     no: "6-4",
     screen: "billing",
-    label: "設定の「プランと支払い」：値段が変わる知らせ",
+    label: "設定の「プランと支払い」：値段が変わるお知らせ",
     ticket: "K-0",
     leaf: "K-0",
   },

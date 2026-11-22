@@ -136,13 +136,13 @@ export function StopDialog({ onClose = noop }: { onClose?: () => void }) {
             value="later"
             checked
             title="先に知らせて、日を決めて止める"
-            desc="管理者に知らせが出る ・ 止める日 11/09（7 日後）"
+            desc="管理者にお知らせが出る ・ 止める日 11/09（7 日後）"
           />
           <RadioChoice name="when" value="now" title="すぐ止める" desc="規約に反する・危ないときだけ" />
         </fieldset>
         <TextField label="止める日" name="date" type="date" defaultValue="2026-11-09" readOnly />
         <TextArea
-          label="管理者への知らせ"
+          label="管理者へのお知らせ"
           name="notice"
           rows={4}
           readOnly

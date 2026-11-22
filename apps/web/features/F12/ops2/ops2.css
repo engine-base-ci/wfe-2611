@@ -48,6 +48,7 @@
   color: var(--k-on-surface-variant);
 }
 .k-oq-sub {
+  margin-bottom: var(--k-s-sm);
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-s-sm);

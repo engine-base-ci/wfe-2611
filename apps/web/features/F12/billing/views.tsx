@@ -114,7 +114,7 @@ export function Bills({ terms, bank, contact, bills, overdue, free }: BillsProps
           )}
         </Section>
         <p className="k-ub-note">
-          請求書は請求先のメールにも届く。入金は運営が確かめてから「払われた」になる（数日かかることがある）。期限を過ぎると管理者に知らせが出る。値段は仮。カード払いは後のフェーズ
+          請求書は請求先のメールにも届く。入金は運営が確かめてから「払われた」になる（数日かかることがある）。期限を過ぎると管理者にお知らせが出る。値段は仮。カード払いは後のフェーズ
         </p>
       </div>
     </PageBody>
@@ -218,7 +218,7 @@ export function PlanConfirm({ plan, days, amount, due }: { plan: string; days: n
     >
       <ol className="k-ub-steps">
         <li>このあと、本人確認をもう一度します（パスキーなど、ふだんのログインと同じ方法）</li>
-        <li>確かめられると、プランが変わり、管理者全員に知らせが届きます</li>
+        <li>確かめられると、プランが変わり、管理者全員にお知らせが届きます</li>
       </ol>
     </Confirm>
   );

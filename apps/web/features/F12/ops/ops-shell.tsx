@@ -153,7 +153,7 @@ export function OpsShell(p: OpsShellProps) {
         </>
       ) : null}
       <div className="k-body">
-        {p.banner}
+        {p.banner ? <div className="k-op-banner">{p.banner}</div> : null}
         <header className="k-bar">
           <button
             type="button"
@@ -201,7 +201,7 @@ export function OpsShell(p: OpsShellProps) {
             <button
               type="button"
               className="k-icon-btn k-bell"
-              aria-label={p.notices ? `知らせ（${p.notices} 件）` : "知らせ"}
+              aria-label={p.notices ? `お知らせ（${p.notices} 件）` : "お知らせ"}
               aria-disabled="true"
               tabIndex={-1}
               title="まだ使えません"

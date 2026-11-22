@@ -10,6 +10,8 @@ export type RespColumn<R> = Column<R> & {
   card?: "title" | "action" | "hide";
   /** 組での見出し（表の見出しが読み上げ用の字だけのときなど）。無ければ表の見出し */
   cardLabel?: ReactNode;
+  /** 表（PC）で折り返さない短い値（役割・日時・状態など）。長い字の列に幅を譲らせ、短い語を 1 語の途中で折らない */
+  nowrap?: boolean;
 };
 
 export interface RespTableProps<R> {
@@ -26,7 +28,14 @@ export function RespTable<R>({ caption, columns, rows, rowKey }: RespTableProps<
   return (
     <div className="k-f12-rt">
       <div className="k-f12-rt-table">
-        <Table caption={caption} columns={columns} rows={rows} rowKey={rowKey} />
+        <Table
+          caption={caption}
+          columns={columns.map((c) =>
+            c.nowrap ? { ...c, cell: (r: R) => <span className="k-f12-rt-nw">{c.cell(r)}</span> } : c,
+          )}
+          rows={rows}
+          rowKey={rowKey}
+        />
       </div>
       <ul className="k-f12-rt-cards" aria-label={caption}>
         {rows.map((r) => (

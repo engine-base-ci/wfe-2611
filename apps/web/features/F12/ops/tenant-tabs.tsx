@@ -16,7 +16,7 @@ export function StatusTab() {
     { at: "11/01 09:00", text: "10 月分の請求書を出した ¥16,500", detail: "期限 11/30" },
     { at: "10/28", text: "9 月分の入金を記録した", detail: "佐野" },
     { at: "10/15", text: "メンバーが 1 人増えた（8 人）" },
-    { at: "10/03", text: "預けたログイン情報 GMAIL_WORK の期限が近い、の知らせを本人に出した", detail: "自動" },
+    { at: "10/03", text: "預けたログイン情報 GMAIL_WORK の期限が近い、のお知らせを本人に出した", detail: "自動" },
   ];
   return (
     <>
@@ -32,7 +32,7 @@ export function StatusTab() {
             <StatusBadge tone="warning">2 件</StatusBadge>
             <span className="k-op-reason-text">
               <b>預けたログイン情報の期限が切れた</b>
-              <span>湊さんの GMAIL_WORK ・ 本人に「預け直す」の知らせが出ている（10/31〜）</span>
+              <span>湊さんの GMAIL_WORK ・ 本人に「預け直す」のお知らせが出ている（10/31〜）</span>
             </span>
           </li>
           <li>
@@ -65,17 +65,17 @@ export function MembersTab() {
         </Person>
       ),
     },
-    { key: "role", header: "役割", cell: (m) => m.role },
-    { key: "last", header: "最後に入った", cell: (m) => m.last },
-    { key: "pc", header: "PC", cell: (m) => m.pc },
-    { key: "login", header: "ログイン", cell: (m) => m.login },
+    { key: "role", header: "役割", nowrap: true, cell: (m) => m.role },
+    { key: "last", header: "最後に入った", nowrap: true, cell: (m) => m.last },
+    { key: "pc", header: "PC", nowrap: true, cell: (m) => m.pc },
+    { key: "login", header: "ログイン", nowrap: true, cell: (m) => m.login },
     {
       key: "act",
-      header: <span className="sr-only">操作</span>,
+      header: "本人確認",
       card: "action",
       cell: (m) => (
         <Button size="sm" variant="outlined" aria-label={`${m.name} さんに本人確認のメールを送り直す`}>
-          本人確認のメールを送り直す
+          メールを送り直す
         </Button>
       ),
     },
@@ -179,7 +179,7 @@ export function BillingTab() {
       <Card title="請求書">
         <RespTable caption="請求書" columns={cols} rows={[...BILLS]} rowKey={(b) => b.month} />
         <Note>
-          期限を過ぎると、管理者に知らせが出る（過ぎた日・7 日後）。7
+          期限を過ぎると、管理者にお知らせが出る（過ぎた日・7 日後）。7
           日たっても払われないとき、運営に「止める」の案が出る。止めるかは人が決める
         </Note>
       </Card>

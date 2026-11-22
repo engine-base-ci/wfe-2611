@@ -38,6 +38,9 @@
   line-height: var(--k-lh-body-sm);
   color: var(--k-on-surface-variant);
 }
+.k-ub-note .k-link {
+  white-space: nowrap;
+}
 .k-ub-form {
   display: grid;
   gap: var(--k-s-md);
