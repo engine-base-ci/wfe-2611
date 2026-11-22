@@ -215,13 +215,7 @@ function Aside() {
         </ul>
       </section>
       <RulesBox />
-      <section className="k-f11c-box">
-        <h2 className="k-f11c-box-title">関わるナレッジ</h2>
-        <p className="k-f11c-links">
-          <a href="/knowledge">請求のルール</a>
-          <a href="/knowledge">セイコー様 保守契約の範囲</a>
-        </p>
-      </section>
+      <KnowledgeBox />
     </aside>
   );
 }
@@ -259,12 +253,26 @@ export function TicketsTab() {
   );
 }
 
+/** 関わるナレッジのリンク（いまの右の列と、決まりのタブ。スマホは右の列を出さないので決まりのタブから辿る） */
+function KnowledgeBox() {
+  return (
+    <section className="k-f11c-box">
+      <h2 className="k-f11c-box-title">関わるナレッジ</h2>
+      <p className="k-f11c-links">
+        <a href="/knowledge">請求のルール</a>
+        <a href="/knowledge">セイコー様 保守契約の範囲</a>
+      </p>
+    </section>
+  );
+}
+
 export function RulesTab() {
   return (
     <div className="k-f11c-cols">
       <div className="k-f11c-main">
         <RulesBox />
         <Callout tone="info">決まりの作り直しは、ナレッジのページで進めています。ここでは読むだけです。</Callout>
+        <KnowledgeBox />
       </div>
     </div>
   );
