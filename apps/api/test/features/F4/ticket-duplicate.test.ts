@@ -456,14 +456,16 @@ describe("K-438 複製する（口・本物の DB）：写す物・元へのつ�
       expect(logs.join("\n")).not.toContain(w);
     }
   });
-  it("K438-API-027 失敗（手順 S3）：証跡の行を書く所で DB が落ちる × 作る：500・複製も本文も確認項目も子も線も残らない", async () => {
+  it("K438-API-027 失敗（手順 S3）：証跡の行を書く所で DB が落ちる × 作る：503・E-PAGE-003・複製も本文も確認項目も子も線も残らない", async () => {
     const src = await makeSource();
     await addChild(src["id"], "子 1");
     const restore = await failOn("k438_fail_s3", "audit_events", "new.action = 'ticket.duplicate'");
     const before = await snapshot();
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      expect((await create(writer, newBody({ duplicate_of: src["id"], copy: ALL }))).status).toBe(500);
+      const r = await create(writer, newBody({ duplicate_of: src["id"], copy: ALL }));
+      expect(r.status).toBe(503);
+      expect((await json(r))["code"]).toBe("E-PAGE-003");
     } finally {
       spy.mockRestore();
       await restore();

@@ -204,7 +204,7 @@ describe("K-581 作るときにつなぐ links（K-580 の作る面が送る・K
     expect(await allLinks()).toBe(l0);
   });
 
-  it("K581-API-003 失敗（つなぐ所で DB が落ちる）：links を付けた作成は 500・チケット・本文・確認項目・項目の値・つながりが全部前のまま（1 つの取引）", async () => {
+  it("K581-API-003 失敗（つなぐ所で DB が落ちる）：links を付けた作成は 503・E-PAGE-003・チケット・本文・確認項目・項目の値・つながりが全部前のまま（1 つの取引）", async () => {
     const peer = await createOk(writer, body({ title: "落ちる相手" }));
     await f.admin.query(`create or replace function app.k581_fail3() returns trigger language plpgsql as $$ begin
       raise exception 'k581 試験の失敗 3'; end $$`);
@@ -219,18 +219,16 @@ describe("K-581 作るときにつなぐ links（K-580 の作る面が送る・K
     };
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      expect(
-        (
-          await create(
-            writer,
-            body({
-              body: { doc: para("戻る") },
-              specs: ["戻る確認"],
-              links: [{ kind: "related", other_ticket_id: peer["id"] }],
-            }),
-          )
-        ).status,
-      ).toBe(500);
+      const r = await create(
+        writer,
+        body({
+          body: { doc: para("戻る") },
+          specs: ["戻る確認"],
+          links: [{ kind: "related", other_ticket_id: peer["id"] }],
+        }),
+      );
+      expect(r.status).toBe(503);
+      expect(((await r.json()) as { code?: string }).code).toBe("E-PAGE-003");
     } finally {
       spy.mockRestore();
       await f.admin.query("drop trigger k581_fail3 on ticket_links");

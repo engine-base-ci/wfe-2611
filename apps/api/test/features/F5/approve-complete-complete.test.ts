@@ -235,7 +235,7 @@ describe("K-63 承認して完了する：完了（口・本物の DB）", () =>
 });
 
 describe("K-63 承認して完了する：入力・失敗・守り（口・本物の DB）", () => {
-  it("K63-API-043 失敗 × 完了の途中で DB が落ちた（証跡を書く所）：500。段は変わらず、知らせも出ない", async () => {
+  it("K63-API-043 失敗 × 完了の途中で DB が落ちた（証跡を書く所）：503・E-PAGE-003。段は変わらず、知らせも出ない", async () => {
     const t = await ticket({ title: "K63 壊れる 完了", creator: writer });
     await executed(t);
     await f.admin.query(`create or replace function app.k63_boom2() returns trigger language plpgsql as $$
@@ -250,7 +250,8 @@ describe("K-63 承認して完了する：入力・失敗・守り（口・本�
     );
     try {
       const r = await complete(boss, t.id, await completeBody(t));
-      expect(r.status).toBe(500);
+      expect(r.status).toBe(503);
+      expect(((await r.json()) as { code?: string }).code).toBe("E-PAGE-003");
       expect(await stageKeyOf(t.id)).toBe("doing");
       expect(
         (await one<{ c: string | null }>("select completed_at as c from tickets where id = $1", [t.id])).c,

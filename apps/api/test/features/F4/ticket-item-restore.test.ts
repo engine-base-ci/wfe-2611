@@ -465,7 +465,7 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
     expect(a[0]!.payload).toEqual({ from: 1, to: 2, restored: ["due_on"], skipped: ["stage"] });
     expect(JSON.stringify(a[0]!.payload)).not.toContain(day(30));
   });
-  it("K576-API-020 失敗（手順 S1）：まとめの行を書く所で DB が落ちる：500・期限も優先度も戻らず、各組の行・証跡も残らない（全部戻る）", async () => {
+  it("K576-API-020 失敗（手順 S1）：まとめの行を書く所で DB が落ちる：503・E-PAGE-003・期限も優先度も戻らず、各組の行・証跡も残らない（全部戻る）", async () => {
     const t = await fresh();
     await set(t.id, { due_on: day(40) });
     await line(t.id, [{ field: "due_on", from: day(30), to: day(40), note: "延ばす" }]);
@@ -473,7 +473,9 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
     const before = await counts(t.id);
     const logs = await h.captureLogs(async () => {
       try {
-        expect((await go(w.writer, t.id, { from: 1, to: 2 })).status).toBe(500);
+        const r = await go(w.writer, t.id, { from: 1, to: 2 });
+        expect(r.status).toBe(503);
+        expect((await h.json(r))["code"]).toBe("E-PAGE-003");
       } finally {
         await restore();
       }
@@ -481,14 +483,16 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
     expect(await counts(t.id)).toEqual(before);
     expect(logs).not.toContain(day(30));
   });
-  it("K576-API-021 失敗（手順 S2）：担当者へのお知らせの行を書く所で DB が落ちる：500・全部戻る（値・各組の行・まとめの行・証跡が前のまま）", async () => {
+  it("K576-API-021 失敗（手順 S2）：担当者へのお知らせの行を書く所で DB が落ちる：503・E-PAGE-003・全部戻る（値・各組の行・まとめの行・証跡が前のまま）", async () => {
     const t = await fresh();
     await set(t.id, { due_on: day(40) });
     await line(t.id, [{ field: "due_on", from: day(30), to: day(40), note: "延ばす" }]);
     const restore = await h.breakInsert("notifications", `new.member_id = '${w.assignee.id}'`);
     const before = await counts(t.id);
     try {
-      expect((await go(w.writer, t.id, { from: 1, to: 2 })).status).toBe(500);
+      const r = await go(w.writer, t.id, { from: 1, to: 2 });
+      expect(r.status).toBe(503);
+      expect((await h.json(r))["code"]).toBe("E-PAGE-003");
     } finally {
       await restore();
     }

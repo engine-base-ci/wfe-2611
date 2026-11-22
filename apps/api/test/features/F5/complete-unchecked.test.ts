@@ -245,7 +245,7 @@ describe("K-566 完了の口の直し：未チェックは数えて返すだけ�
     expect((await json(again))["code"]).toBe(CONF_ALREADY);
   });
 
-  it("K566-API-016 失敗 S1 DB に書く：完了の途中（証跡を書く所）で DB が落ちたら 500。段は完了にならず、完了の時刻も知らせも残らない（未チェックが残っていても同じ）", async () => {
+  it("K566-API-016 失敗 S1 DB に書く：完了の途中（証跡を書く所）で DB が落ちたら 503・E-PAGE-003。段は完了にならず、完了の時刻も知らせも残らない（未チェックが残っていても同じ）", async () => {
     const t = await ticket({ title: "K566 壊れる 完了", creator: writer });
     await executed(t);
     await putBody(t, docOf(taskList(task("未", false))));
@@ -261,7 +261,8 @@ describe("K-566 完了の口の直し：未チェックは数えて返すだけ�
     );
     try {
       const r = await complete(boss, t.id, await completeBody(t));
-      expect(r.status).toBe(500);
+      expect(r.status).toBe(503);
+      expect(((await r.json()) as { code?: string }).code).toBe("E-PAGE-003");
       expect(await stageKeyOf(t.id)).toBe("doing");
       expect(
         (await one<{ c: string | null }>("select completed_at as c from tickets where id = $1", [t.id])).c,

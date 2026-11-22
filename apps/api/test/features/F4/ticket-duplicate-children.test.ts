@@ -148,7 +148,7 @@ describe("K-438 子を写す（口・本物の DB）", () => {
     );
     expect(n.map((x) => x.member_id)).toEqual([third.id, third.id]);
   });
-  it("K438-API-025 失敗（手順 S1）：子を書く途中で DB が落ちる × 作る：500・複製・本文・確認項目・項目の値・線・子・お知らせ・証跡が前のまま（全部戻る）", async () => {
+  it("K438-API-025 失敗（手順 S1）：子を書く途中で DB が落ちる × 作る：503・E-PAGE-003・複製・本文・確認項目・項目の値・線・子・お知らせ・証跡が前のまま（全部戻る）", async () => {
     const src = await makeSource();
     await addChild(src["id"], "子 1");
     await addChild(src["id"], "途中で落ちる子");
@@ -156,14 +156,16 @@ describe("K-438 子を写す（口・本物の DB）", () => {
     const before = await snapshot();
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      expect((await create(writer, newBody({ duplicate_of: src["id"], copy: ALL }))).status).toBe(500);
+      const r = await create(writer, newBody({ duplicate_of: src["id"], copy: ALL }));
+      expect(r.status).toBe(503);
+      expect((await json(r))["code"]).toBe("E-PAGE-003");
     } finally {
       spy.mockRestore();
       await restore();
     }
     expect(await snapshot()).toEqual(before);
   });
-  it("K438-API-026 失敗（手順 S2）：子の担当者へのお知らせ（受け箱の行）を書く所で DB が落ちる × 作る：500・何も残らない", async () => {
+  it("K438-API-026 失敗（手順 S2）：子の担当者へのお知らせ（受け箱の行）を書く所で DB が落ちる × 作る：503・E-PAGE-003・何も残らない", async () => {
     const src = await makeSource();
     await addChild(src["id"], "お知らせで落ちる子");
     const restore = await failOn(
@@ -174,7 +176,9 @@ describe("K-438 子を写す（口・本物の DB）", () => {
     const before = await snapshot();
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      expect((await create(writer, newBody({ duplicate_of: src["id"], copy: ["children"] }))).status).toBe(500);
+      const r = await create(writer, newBody({ duplicate_of: src["id"], copy: ["children"] }));
+      expect(r.status).toBe(503);
+      expect((await json(r))["code"]).toBe("E-PAGE-003");
     } finally {
       spy.mockRestore();
       await restore();

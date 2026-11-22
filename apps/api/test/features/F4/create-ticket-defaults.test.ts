@@ -627,7 +627,7 @@ describe("K-437 断り・守り・前からの決め", () => {
     expect(errors).not.toContain('"E-VAL-014"');
   });
 
-  it("K437-API-021 失敗（手順 S1）：確認項目を書く所で DB が落ちる：500・チケット・本文・項目の値・確認項目・受け箱の行が前のまま（全部戻る）", async () => {
+  it("K437-API-021 失敗（手順 S1）：確認項目を書く所で DB が落ちる：503・E-PAGE-003・チケット・本文・項目の値・確認項目・受け箱の行が前のまま（全部戻る）", async () => {
     await f.admin.query(`create or replace function app.k437_fail1() returns trigger language plpgsql as $$ begin
       if new.title = '途中で落ちる確認' then raise exception 'k437 試験の失敗 1'; end if; return new; end $$`);
     await f.admin.query(
@@ -642,14 +642,12 @@ describe("K-437 断り・守り・前からの決め", () => {
     };
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      expect(
-        (
-          await create(
-            writer,
-            body({ body: { doc: para("戻る") }, fields: { [fld]: "戻る" }, specs: ["途中で落ちる確認"] }),
-          )
-        ).status,
-      ).toBe(500);
+      const r = await create(
+        writer,
+        body({ body: { doc: para("戻る") }, fields: { [fld]: "戻る" }, specs: ["途中で落ちる確認"] }),
+      );
+      expect(r.status).toBe(503);
+      expect((await json(r))["code"]).toBe("E-PAGE-003");
     } finally {
       spy.mockRestore();
       await f.admin.query("drop trigger k437_fail1 on test_specs");
@@ -663,7 +661,7 @@ describe("K-437 断り・守り・前からの決め", () => {
     expect(await count("select count(*) as n from notifications where tenant_id = $1", [T.tenantId])).toBe(before.n);
   });
 
-  it("K437-API-022 失敗（手順 S2）：担当者への受け箱の行を書く所で DB が落ちる：500・書いたはずの本文・項目の値・確認項目も残らない", async () => {
+  it("K437-API-022 失敗（手順 S2）：担当者への受け箱の行を書く所で DB が落ちる：503・E-PAGE-003・書いたはずの本文・項目の値・確認項目も残らない", async () => {
     await f.admin.query(`create or replace function app.k437_fail2() returns trigger language plpgsql as $$ begin
       if new.event_kind_id = 'ticket.assigned' and new.payload->>'title' = '知らせで落ちる' then raise exception 'k437 試験の失敗 2'; end if; return new; end $$`);
     await f.admin.query(
@@ -676,10 +674,12 @@ describe("K-437 断り・守り・前からの決め", () => {
     };
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      expect(
-        (await create(writer, body({ title: "知らせで落ちる", body: { doc: para("戻る") }, specs: ["戻る確認"] })))
-          .status,
-      ).toBe(500);
+      const r = await create(
+        writer,
+        body({ title: "知らせで落ちる", body: { doc: para("戻る") }, specs: ["戻る確認"] }),
+      );
+      expect(r.status).toBe(503);
+      expect((await json(r))["code"]).toBe("E-PAGE-003");
     } finally {
       spy.mockRestore();
       await f.admin.query("drop trigger k437_fail2 on notifications");
