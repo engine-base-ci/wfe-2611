@@ -178,4 +178,38 @@ describe("K-741 使わない確認の口と表を片付ける", () => {
     expect(apisOf("K-61")).not.toContain("markHumanCheck");
     expect(testsOf("K-61").some((x) => x.endsWith("post_checks_id_human.test.ts"))).toBe(false);
   });
+  it("K741-API-011 書き出しは作らない（D-153.33）：POST /clones/me/activity/export は 404・契約と目録と生成物と phase1 の 03 に exportCloneActivity が無く、生成の試験も無く、外す口の記録に 1 行（ほかの書き出しの口 createExport は残る）", async () => {
+    const r = await f.req("POST", "/clones/me/activity/export", { headers: writer.auth, body: {} });
+    expect(r.status, await r.clone().text()).toBe(404);
+    for (const p of [
+      ["05_flow", "screen_api.py"],
+      ["08_api", "endpoints.json"],
+      ["08_api", "openapi.yaml"],
+      ["packages", "contracts", "src", "registry.ts"],
+      ["03_architecture", "catalog.json"],
+      ["08_api", "phase1", "03_分身の部屋.md"],
+    ])
+      expect(read(...p), p.join("/")).not.toContain("exportCloneActivity");
+    expect(read("08_api", "phase1", "03_分身の部屋.md")).not.toContain("/clones/me/activity/export");
+    expect(existsSync(join(ROOT, "apps", "api", "test", "generated", "post_clones_me_activity_export.test.ts"))).toBe(
+      false,
+    );
+    const rows = (
+      JSON.parse(read("08_api", "retired-endpoints.json")) as {
+        retired: { method: string; path: string; decision: string; reason?: string }[];
+      }
+    ).retired;
+    const hit = rows.filter((x) => x.method === "POST" && x.path === "/api/v1/clones/me/activity/export");
+    expect(hit).toHaveLength(1);
+    expect(hit[0]!.decision).toBe("D-153.33");
+    expect((hit[0]!.reason ?? "").length).toBeGreaterThan(15);
+    expect(read("08_api", "endpoints.json"), "ほかの書き出しの口は残る").toContain('"createExport"');
+  });
+
+  it("K741-API-012 export_jobs の表は凍結しない（ほかの口が使う・skeleton のまま）。親 K-61.md の apis から exportCloneActivity・tests から post_clones_me_activity_export.test.ts が外れる", () => {
+    const cat = JSON.parse(read("03_architecture", "db-catalog.json")) as { tables: Record<string, { class: string }> };
+    expect(cat.tables["export_jobs"]!.class).toBe("skeleton");
+    expect(apisOf("K-61")).not.toContain("exportCloneActivity");
+    expect(testsOf("K-61").some((x) => x.endsWith("post_clones_me_activity_export.test.ts"))).toBe(false);
+  });
 });

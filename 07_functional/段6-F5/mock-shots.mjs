@@ -35,11 +35,39 @@ for (const w of [375, 768, 1440]) {
       const act = dlg?.querySelector(".k-dialog-actions");
       const r = act?.getBoundingClientRect();
       const missing = document.body.innerText.includes("この状態はまだありません");
+      // 切れている要素：右端が画面の幅を越える物（横に流せる箱 overflow-x auto/scroll の中は数えない。hidden・clip で切られた物は数える）
+      const W = document.documentElement.clientWidth;
+      const inScroller = (el) => {
+        for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+          const o = getComputedStyle(a).overflowX;
+          if (o === "auto" || o === "scroll") return true;
+        }
+        return false;
+      };
+      const clipped = [];
+      for (const el of document.body.querySelectorAll("*")) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        if (r.right > W + 0.5 && !inScroller(el)) clipped.push(`${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]}`);
+      }
+      // 重なり：固定・貼り付く帯（position fixed）が画面の端に付いていない物
+      const misplaced = [];
+      for (const el of document.body.querySelectorAll("*")) {
+        const cs = getComputedStyle(el);
+        if (cs.position !== "fixed" || el.closest('[role="dialog"], [role="alertdialog"]')) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        const atEdge = r.top <= 0.5 || Math.abs(r.bottom - innerHeight) <= 0.5 || r.left <= 0.5 || Math.abs(r.right - W) <= 0.5;
+        if (!atEdge) misplaced.push(`${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]}`);
+      }
       return {
         over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         dialog: !!dlg,
         buttonsSeen: r ? r.top >= 0 && r.bottom <= innerHeight : null,
         missing,
+        clipped: clipped.length,
+        clippedAt: [...new Set(clipped)].slice(0, 5),
+        misplaced: misplaced.length,
       };
     });
     res.push({ id, w, ...m });
@@ -59,6 +87,8 @@ await b.close();
 writeFileSync(`${out}/measure.json`, JSON.stringify({ states: res, errors }, null, 1));
 const bad = (f) => res.filter(f).map((r) => `${r.id}@${r.w}${r.over ? `:${r.over}` : ""}`).join(" ") || "none";
 console.log(ids.length, "states; overflow>0:", bad((r) => r.over > 0));
+console.log("clipped>0:", bad((r) => r.clipped > 0));
+console.log("fixed misplaced>0:", bad((r) => r.misplaced > 0));
 console.log("buttons hidden:", bad((r) => r.buttonsSeen === false));
 console.log("missing:", bad((r) => r.missing));
 console.log("errors:", errors.length ? `\n${[...new Set(errors)].join("\n")}` : "none");

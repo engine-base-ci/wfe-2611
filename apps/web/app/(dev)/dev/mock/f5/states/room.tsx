@@ -1,6 +1,7 @@
 "use client";
 // 段 6 の下絵（room の束）：分身の部屋（ようす・やったこと・話す）とチケットの右のパネル「高本のAI」。本番と同じ部品（features/F5/room/*）を決めた値で並べる。
 //   1 つの id ＝ 1 つの状態。どの状態も 代表に聞くこと の勧め（★）の形（11＝数 3 つ・12＝タブ 3 つ＋ナレッジへ・14＝話すの芯だけ）。
+//   スマホ（375）：話す は 会話の一覧（talk-convs）と会話（それ以外の talk-）が別の画面。会話の画面は頭を畳み「‹」で一覧へ戻る（mchat）。
 //   ticket は その状態を本物にする画面の葉：room-＝K-755／done-＝K-756／talk-＝K-762／tk-talk-＝K-764
 import type { ReactNode } from "react";
 import { Band, Button } from "@/components/k";
@@ -11,8 +12,8 @@ import {
   RoomFailed,
   RoomFirst,
   RoomLoading,
-  RoomMobile,
   RoomOverview,
+  TalkEntry,
 } from "@/features/F5/room/overview";
 import { TalkBody, TalkNotice } from "@/features/F5/room/talk";
 import { AiPanel, RunningBandTalk, StoppedBandTalk } from "@/features/F5/room/ticket-talk";
@@ -36,7 +37,7 @@ import {
   TALK_STOPPED,
   TALK_WORKING,
 } from "./room-data";
-import { ME, RoomMobilePage, RoomPage, TicketFrame } from "./room-pages";
+import { ME, RoomPage, TicketFrame } from "./room-pages";
 
 // prettier-ignore
 
@@ -96,9 +97,10 @@ function view(id: string, theme: Theme): ReactNode {
       );
     case "room-mobile":
       return (
-        <RoomMobilePage theme={theme}>
-          <RoomMobile now={NOW} waiting={{ approvals: 3, stopped: 0 }} growth={GROWTH} />
-        </RoomMobilePage>
+        <RoomPage theme={theme} ps="PS2" tab="now">
+          <RoomOverview now={NOW} next={[]} waiting={{ approvals: 3, stopped: 0 }} growth={GROWTH} />
+          <TalkEntry name={`${ME}のAI`} />
+        </RoomPage>
       );
     case "done-list":
       return (
@@ -139,30 +141,36 @@ function view(id: string, theme: Theme): ReactNode {
     case "talk-convs":
       return (
         <RoomPage theme={theme} ps="PS2" tab="talk">
+          {talk(TALK_LIST, { quota: "5 時間の枠 32%" }, { mview: "list" })}
+        </RoomPage>
+      );
+    case "talk-chat-mobile":
+      return (
+        <RoomPage theme={theme} ps="PS2" tab="talk" mchat>
           {talk(TALK_LIST, { quota: "5 時間の枠 32%" })}
         </RoomPage>
       );
     case "talk-new":
       return (
-        <RoomPage theme={theme} ps="PS2" tab="talk">
+        <RoomPage theme={theme} ps="PS2" tab="talk" mchat>
           {talk([], {}, { current: null })}
         </RoomPage>
       );
     case "talk-sending":
       return (
-        <RoomPage theme={theme} ps="PS2" tab="talk">
+        <RoomPage theme={theme} ps="PS2" tab="talk" mchat>
           {talk(TALK_LIST, { text: "セイコー様の更新案の下書きを作って", mode: "sending" })}
         </RoomPage>
       );
     case "talk-working":
       return (
-        <RoomPage theme={theme} ps="PS2" tab="talk">
+        <RoomPage theme={theme} ps="PS2" tab="talk" mchat>
           {talk(TALK_WORKING, { mode: "working" })}
         </RoomPage>
       );
     case "talk-stopped":
       return (
-        <RoomPage theme={theme} ps="PS2" tab="talk">
+        <RoomPage theme={theme} ps="PS2" tab="talk" mchat>
           {talk(TALK_STOPPED, {}, {
             notice: (
               <TalkNotice tone="info" title="止まりました">
@@ -174,7 +182,7 @@ function view(id: string, theme: Theme): ReactNode {
       );
     case "talk-stopped-pc":
       return (
-        <RoomPage theme={theme} ps="PS3" tab="talk">
+        <RoomPage theme={theme} ps="PS3" tab="talk" mchat>
           {talk(TALK_WORKING.slice(0, -1), { mode: "no-pc", offPlaceholder: "PC を開くと話せます" }, {
             notice: (
               <TalkNotice tone="danger" title="AI が止まりました">
@@ -186,15 +194,14 @@ function view(id: string, theme: Theme): ReactNode {
       );
     case "talk-permission":
       return (
-        <RoomPage theme={theme} ps="PS2" tab="talk">
+        <RoomPage theme={theme} ps="PS2" tab="talk" mchat>
           {talk(TALK_PERMISSION, {})}
         </RoomPage>
       );
     case "talk-pc-none":
       return (
-        <RoomPage theme={theme} ps="PS0" tab="talk">
-          <PcNone />
-          <TalkBody name={`${ME}のAI`} convs={NO_CONV} current={null} entries={[]} composer={{ mode: "no-pc" }} />
+        <RoomPage theme={theme} ps="PS0" tab="talk" mchat>
+          <TalkBody name={`${ME}のAI`} convs={NO_CONV} current={null} entries={[]} composer={{ mode: "no-pc" }} notice={<PcNone />} />
         </RoomPage>
       );
     case "tk-talk-panel":

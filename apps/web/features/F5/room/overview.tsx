@@ -3,6 +3,8 @@
 //   値を受け取って描くだけ（口は呼ばない）。育ち具合は数だけ（聞くこと 11：任せた件数・直さずに通った割合・AI が動いた時間。
 //   「よく直すところ → ルールにする」と「覚えたいこと」は段 10 で物が無くなったので出さない）。
 //   PC がまだ（PS0）は案内の箱だけ・PC が閉じている（PS3）は「いま」を休み中に。文は全部文字として出す
+//   スマホ（767 以下・キャンバス MbAI）：同じ部品を 1 列に積む（カードは全幅・「あなたを待っている」は指で押しやすい 1 行・案内の箱のボタンは全幅）。
+//   下の入口（TalkEntry）は話すへ 1 タップで行ける貼り付く行
 import { Badge, Button, ErrorState, Loading, PAGE_ERROR } from "@/components/k";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
 import "./room.css";
@@ -186,22 +188,14 @@ export function RoomFailed() {
   return <ErrorState code={PAGE_ERROR.loadFailed} />;
 }
 
-/** スマホ（キャンバス MbAI）：いまやっている・あなたを待っている・育ち具合を縦に積む。話すは下の入口 1 つ */
-export function RoomMobile({ now, waiting, growth }: Pick<RoomNow, "now" | "waiting" | "growth">) {
+/** スマホの下の入口（キャンバス MbAI の「〈名〉のAI と話す」）：下のタブの上に貼り付く 1 行。PC の幅では出さない（話すはタブから） */
+export function TalkEntry({ name }: { name: string }) {
   return (
-    <div className="k-room-body">
-      <section aria-labelledby="room-m-now" className="k-room-card">
-        <h2 id="room-m-now">いまやっている</h2>
-        <NowCard now={now} asleep={false} />
-        <a className="k-room-wait" href="/approvals">
-          <b>あなたを待っている</b>
-          {waiting.approvals > 0 ? <Badge tone="warning">{`承認 ${waiting.approvals}`}</Badge> : null}
-          {waiting.stopped > 0 ? <Badge tone="danger">{`止まった ${waiting.stopped}`}</Badge> : null}
-        </a>
-      </section>
-      <GrowthCard g={growth} />
-      <p className="k-room-note">やったことは、メニューの「高本のAI」から見られます（PC の大きな画面がおすすめ）</p>
-      <Button variant="primary">高本のAI と話す</Button>
+    <div className="k-room-entry" role="group" aria-label="話す">
+      <span className="k-room-entry-text">{`${name} と話す`}</span>
+      <Button variant="primary" size="sm">
+        話す
+      </Button>
     </div>
   );
 }

@@ -3,7 +3,7 @@
 
   python3 07_functional/段6-F5/下絵の頁の作り手.py <写しの置き場（mock-shots.mjs の出す場所）> <出す先>
 状態の並び・名前・持ち主の葉は apps/web/app/(dev)/dev/mock/f5/mocks.tsx の MOCKS から読む（手で書き写さない）。
-決め（代表に聞くこと・まとめ役が決めた事）は 07_functional/段6-F5/代表に聞くこと.md をそのまま頁の頭に載せる。
+頁は絵だけ（聞くことは載せない。代表には PM が 1 つずつ聞く）。状態ごとに「パソコン（1440）」「スマホ（375）」を見出しつきで横に並べ、768 を含む 3 つの幅の測った数（はみ出し・切れ・固定の帯のずれ）を載せる。
 段 10 の 07_functional/段10-F9/下絵の頁の作り手.py と同じ形（状態を番号つきで並べ、幅 375 と 1440 の写し）。
 """
 import base64
@@ -15,7 +15,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MOCKS = ROOT / "apps/web/app/(dev)/dev/mock/f5/mocks.tsx"
-ASK = ROOT / "07_functional/段6-F5/代表に聞くこと.md"
 ENTRY = re.compile(r'\{ id: "([^"]+)", screen: "([^"]+)", ps: "([^"]+)", label: "([^"]+)", ticket: "([^"]+)" \}')
 
 # 状態の頭 → まとまりの題（並びの順）
@@ -47,38 +46,7 @@ def group_of(sid: str) -> str:
     return best
 
 
-def img(shots: Path, sid: str, w: int) -> str:
-    p = shots / f"{sid}-{w}.jpg"
-    if not p.exists():
-        return f'<p class="miss">写しが無い（{html.escape(p.name)}）</p>'
-    b = base64.b64encode(p.read_bytes()).decode()
-    return f'<figure class="w{w}"><figcaption>幅 {w}</figcaption><img loading="lazy" src="data:image/jpeg;base64,{b}" alt="{html.escape(sid)} 幅 {w}"></figure>'
-
-
-def md_to_html(md: str) -> str:
-    out, in_list = [], False
-    for line in md.splitlines():
-        t = html.escape(line)
-        t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
-        t = re.sub(r"`(.+?)`", r"<code>\1</code>", t)
-        if line.startswith("- "):
-            if not in_list:
-                out.append("<ul>")
-                in_list = True
-            out.append(f"<li>{t[2:]}</li>")
-            continue
-        if in_list:
-            out.append("</ul>")
-            in_list = False
-        if line.startswith("## "):
-            out.append(f"<h3>{t[3:]}</h3>")
-        elif line.startswith("# "):
-            out.append(f"<h2>{t[2:]}</h2>")
-        elif line.strip():
-            out.append(f"<p>{t}</p>")
-    if in_list:
-        out.append("</ul>")
-    return "\n".join(out)
+XX
 
 
 def main() -> None:
@@ -103,33 +71,32 @@ def main() -> None:
         toc.append(f'<li><a href="#g-{html.escape(head)}">{html.escape(title)}</a>（{len(rows)}）</li>')
         for sid, screen, ps, label, ticket in rows:
             n += 1
-            over = [f'{r["w"]}:{r["over"]}' for r in measure.get(sid, []) if r.get("over")]
-            warn = f'<span class="warn">はみ出し {", ".join(over)}</span>' if over else ""
+            ms = sorted(measure.get(sid, []), key=lambda r: r["w"])
+            nums = "　".join(f'幅 {r["w"]}：はみ出し {r.get("over", 0)}・切れ {r.get("clipped", 0)}・帯のずれ {r.get("misplaced", 0)}' for r in ms)
+            bad = any(r.get("over") or r.get("clipped") or r.get("misplaced") for r in ms)
+            warn = f'<div class="{"warn" if bad else "ok"}">{html.escape(nums) or "測っていない"}</div>'
             body.append(
                 f'<section class="state" id="{html.escape(sid)}"><div class="head"><b>{n}.</b> {html.escape(label)}'
                 f' <code>{html.escape(sid)}</code> <span class="ps">{html.escape(PS.get(ps, ps))}</span>'
-                f' <span class="tk">画面 {html.escape(screen)}・葉 {html.escape(ticket)}</span>{warn}</div>'
-                f'<div class="shots">{img(shots, sid, 375)}{img(shots, sid, 1440)}</div></section>'
+                f' <span class="tk">画面 {html.escape(screen)}・葉 {html.escape(ticket)}</span></div>'
+                f'{warn}<div class="shots">{img(shots, sid, 1440)}{img(shots, sid, 375)}</div></section>'
             )
-    ask = md_to_html(ASK.read_text(encoding="utf-8")) if ASK.exists() else "<p>代表に聞くこと.md が無い</p>"
     css = (
         "body{font-family:system-ui,'Hiragino Sans',sans-serif;margin:0;padding:24px;color:#1d1d1f;background:#f6f6f4;line-height:1.6}"
         "h1{font-size:22px}h2{font-size:18px;margin-top:40px;border-top:2px solid #ccc;padding-top:16px}h3{font-size:15px;margin-top:20px}"
-        ".ask{background:#fff;border:1px solid #ddd;border-radius:10px;padding:16px 24px;max-width:1100px}"
         ".state{background:#fff;border:1px solid #e3e3e0;border-radius:10px;padding:12px 16px;margin:16px 0}"
         ".head{font-size:14px;margin-bottom:8px}.head code{background:#eee;padding:0 6px;border-radius:4px}"
         ".ps,.tk{color:#666;font-size:12px;margin-left:8px}.warn{color:#b00;margin-left:8px}"
         ".shots{display:flex;gap:16px;align-items:flex-start;overflow-x:auto}figure{margin:0}figcaption{font-size:11px;color:#888}"
-        ".w375 img{width:375px;border:1px solid #ccc}.w1440 img{width:900px;border:1px solid #ccc}.miss{color:#b00}"
+        ".w375 img{width:375px;border:1px solid #ccc;border-radius:12px}.w1440 img{width:960px;border:1px solid #ccc}figcaption{font-size:13px;font-weight:600;color:#333;margin-bottom:4px}.ok{color:#2a6;font-size:12px}.warn{color:#b00;font-size:12px}.miss{color:#b00}"
         "ul.toc{columns:2}"
     )
     page = (
         "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><title>段 6 の下絵（AI に任せて、確かめて、終える）</title>"
         f"<style>{css}</style></head><body>"
         "<h1>段 6 の下絵（F5 AI に任せて、確かめて、終える）</h1>"
-        f"<p>本番と同じ部品で作ったモック（/dev/mock/f5）の写し。{len(states)} 状態・幅 375 と 1440。どの状態も「代表に聞くこと」の★の勧めの形で描いています。字は仮の所があります（キャンバスに絵が無い状態）。</p>"
-        f"<h2>目次</h2><ul class=\"toc\"><li><a href=\"#ask\">代表に聞くこと・まとめ役が決めた事</a></li>{''.join(toc)}</ul>"
-        f"<h2 id=\"ask\">代表に聞くこと・まとめ役が決めた事</h2><div class=\"ask\">{ask}</div>"
+        f"<p>本番と同じ部品で作ったモック（/dev/mock/f5）の写し。{len(states)} 状態・幅 375 と 1440。状態ごとに左がパソコン（幅 1440）、右がスマホ（幅 375・実寸に近い大きさ）。各状態の上の数は 375・768・1440 で測った「横のはみ出し」「右端で切れている要素」「固定の帯のずれ」（全部 0 が合格）。字は仮の所があります（キャンバスに絵が無い状態）。</p>"
+        f"<h2>目次</h2><ul class=\"toc\">{''.join(toc)}</ul>"
         + "".join(body)
         + "</body></html>"
     )

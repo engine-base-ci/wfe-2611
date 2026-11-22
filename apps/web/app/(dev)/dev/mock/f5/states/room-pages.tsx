@@ -1,13 +1,14 @@
 "use client";
 // 分身の部屋と、チケットの詳細（右のパネルに「〈名〉のAI」を開いた形）を組む枠（段 6 の下絵・room の束）。
 //   部屋：外枠（Shell）→ 頭（顔・名前・タブ）→ 本文。チケット：段 7 の下絵（mock/f6）と同じクラスで詳細を組む（本番の差し込み口は K-380・K-382）
+//   スマホ：部屋の「話す」は会話の画面を開いている間（mchat）だけ頭を畳む。チケットは「〈名〉のAI」タブを開いた全画面（本文のカードは出さず、帯はタブの下へ）
 import { PanelRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { DocTools, PageBody, Prose, Shell, Toaster } from "@/components/k";
 import { DetailTitle, InertButton, StagePill } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import { RoomHead, type RoomTab } from "@/features/F5/room/head";
-import { AiPanelTabs } from "@/features/F5/room/ticket-talk";
+import { AiPanelTabs, TicketMobileBar } from "@/features/F5/room/ticket-talk";
 import type { Theme } from "@/lib/theme";
 import type { ProductState } from "../types";
 
@@ -25,7 +26,27 @@ export function roomSub({ ps }: { ps: ProductState }): string {
   return "高本 聖斗 の分身 ・ 高本の MacBook で働く ・ 2026/09/12 から一緒に働いている";
 }
 
-export function RoomPage({ theme, ps, tab, children }: { theme: Theme; ps: ProductState; tab: RoomTab; children: ReactNode }) {
+/** スマホのひとこと（キャンバス MbAI：「● MacBook で動いている」）。短い 1 行 */
+export function roomSubShort({ ps }: { ps: ProductState }): string {
+  if (ps === "PS0") return "PC がまだつながっていません";
+  if (ps === "PS3") return "高本の MacBook は閉じています";
+  return "高本の MacBook で動いている";
+}
+
+export function RoomPage({
+  theme,
+  ps,
+  tab,
+  mchat = false,
+  children,
+}: {
+  theme: Theme;
+  ps: ProductState;
+  tab: RoomTab;
+  /** スマホで会話の画面を開いている（頭を畳む） */
+  mchat?: boolean;
+  children: ReactNode;
+}) {
   return (
     <Toaster>
       <Shell
@@ -38,33 +59,15 @@ export function RoomPage({ theme, ps, tab, children }: { theme: Theme; ps: Produ
         theme={theme}
       >
         <PageBody labelledBy="room-title">
-          <RoomHead name={`${ME}のAI`} initial="高" sub={roomSub({ ps })} active={tab} />
+          <RoomHead
+            name={`${ME}のAI`}
+            initial="高"
+            sub={roomSub({ ps })}
+            subShort={roomSubShort({ ps })}
+            active={tab}
+            mobileChat={mchat}
+          />
           <div className="k-room-body">{children}</div>
-        </PageBody>
-      </Shell>
-    </Toaster>
-  );
-}
-
-/** スマホの部屋（キャンバス MbAI）は見出しの帯だけ（タブは出さず、中身が縦に積む） */
-export function RoomMobilePage({ theme, children }: { theme: Theme; children: ReactNode }) {
-  return (
-    <Toaster>
-      <Shell
-        role="R1"
-        screen="ai-activity"
-        crumbs={[{ label: `${ME}のAI` }]}
-        workspace={WORKSPACE}
-        member={MEMBER}
-        bridgeConnected
-        theme={theme}
-      >
-        <PageBody labelledBy="room-title">
-          <header className="k-page-head">
-            <h1 id="room-title">{`${ME}のAI`}</h1>
-            <p className="k-page-sub">高本の MacBook で動いている</p>
-          </header>
-          {children}
         </PageBody>
       </Shell>
     </Toaster>
@@ -95,7 +98,8 @@ export function TicketFrame({
         bridgeConnected={connected(ps)}
         theme={theme}
       >
-        <div className="k-detail">
+        <div className="k-detail" data-mtab="ai">
+          <TicketMobileBar ticket="EG-128" title="セイコー様へ 11 月分の請求書を送る" />
           <section className="k-root k-page" aria-labelledby="ticket-title">
             <article className="k-detail-card">
               <div className="k-detail-meta">
@@ -133,6 +137,7 @@ export function TicketFrame({
               <PanelRight size={16} aria-hidden="true" />
             </button>
             <AiPanelTabs me={ME} {...(count ? { count } : {})} />
+            {band ? <div className="k-room-mband">{band}</div> : null}
             {panel}
           </aside>
         </div>

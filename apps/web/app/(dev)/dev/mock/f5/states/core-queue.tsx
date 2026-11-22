@@ -13,6 +13,7 @@ import {
   QROWS,
   QUEUE_NOTE,
   BulkInert,
+  QueueCards,
   QueueTable,
   QueueTools,
   type ChipView,
@@ -27,10 +28,11 @@ const handed: readonly QRow[] = QROWS.filter((r) => r.kind === "渡された");
 
 function Card({ rows = QROWS, chips = CHIPS_ALL, sortOpen = false }: { rows?: readonly QRow[]; chips?: readonly ChipView[]; sortOpen?: boolean }) {
   return (
-    <section className="k-ap-card" aria-label="承認待ちの一覧">
+    <section className="k-ap-card k-more-qcard" aria-label="承認待ちの一覧">
       <QueueTools chips={chips} sortOpen={sortOpen} />
       <QueueTable rows={rows} />
-      <p className="k-ap-note">{QUEUE_NOTE}</p>
+      <QueueCards rows={rows} />
+      <p className="k-ap-note k-more-qnote">{QUEUE_NOTE}</p>
     </section>
   );
 }

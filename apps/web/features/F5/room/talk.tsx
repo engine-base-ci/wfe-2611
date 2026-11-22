@@ -2,7 +2,10 @@
 // 分身の部屋「話す」の部品（K-762・キャンバス AiChat・MbTalk）と、チケットの右のパネルの会話（K-764）が同じに使う会話の部品。
 //   会話の形（D-104・D-111〜D-115）：言った言葉は右・AI の返事は左の吹き出し・作業中の 1 行と［止める］・止まった理由・下に書く欄。
 //   添付・許可に答える・会話の星と探す は後のフェーズ（聞くこと 14）なので、キャンバスどおり出して押せない形にする（D-145.9）。
+//   スマホ（767 以下）：会話の一覧と会話は別の画面（mview）。一覧は「＋ 新しく話す」と全幅の会話カード、会話は頭に「‹」（一覧へ戻る）と題・書く欄は下のタブの上に貼り付く。
+//   PC の幅では mview は効かず、左に一覧・右に会話が並ぶ
 //   前の会話の「記憶に使わない」「覚えたいこと」「業務の型」は段 10 で物が無くなったので出さない。値を受け取って描くだけ
+import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, Callout } from "@/components/k";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
@@ -176,7 +179,22 @@ export function TalkStart({ name }: { name: string }) {
   );
 }
 
-/** 話すタブの本体。entries が空なら新しい会話 */
+/** スマホの会話の頭：「‹」（一覧へ戻る）と会話の題。PC の幅では出さない */
+function ChatBar({ title, name }: { title: string; name: string }) {
+  return (
+    <div className="k-room-chat-bar">
+      <button type="button" className="k-room-back" aria-label="会話の一覧へ戻る">
+        <ChevronLeft size={20} aria-hidden="true" />
+      </button>
+      <div className="k-room-chat-title">
+        <b>{title}</b>
+        <span>{`${name}との会話`}</span>
+      </div>
+    </div>
+  );
+}
+
+/** 話すタブの本体。entries が空なら新しい会話。mview はスマホでどちらの画面を出すか（list＝会話の一覧・chat＝会話） */
 export function TalkBody({
   name,
   convs,
@@ -184,6 +202,7 @@ export function TalkBody({
   entries,
   composer,
   notice,
+  mview = "chat",
 }: {
   name: string;
   convs: readonly ConvItem[];
@@ -192,11 +211,14 @@ export function TalkBody({
   composer: Parameters<typeof ChatComposer>[0];
   /** 止まった理由・PC がまだ などの帯（書く欄の上） */
   notice?: ReactNode;
+  mview?: "list" | "chat";
 }) {
+  const title = current === null ? "新しい会話" : (convs.find((c) => c.id === current)?.title ?? "会話");
   return (
-    <div className="k-room-talk">
+    <div className="k-room-talk" data-mview={mview}>
       <ConvList items={convs} current={current} />
       <section className="k-room-chat" aria-label="会話">
+        <ChatBar title={title} name={name} />
         <p className="k-room-aside">{ROOM_ONLY}</p>
         {entries.length === 0 ? <TalkStart name={name} /> : <Thread entries={entries} />}
         {notice}

@@ -185,7 +185,12 @@
 /* ---- 決めた履歴の板（K-751）：右から出る板。板の枠は k62-run-sheet を使い回す ---- */
 .k-more-hist {
   display: grid;
+  align-content: start;
   gap: var(--k-s-md);
+}
+.k62-run-sheet .k-more-hist-head .k62-run-chips {
+  padding: 0;
+  border-bottom: 0;
 }
 .k-more-hist-head {
   display: flex;
@@ -384,4 +389,379 @@
   min-width: 0;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+/* =====================================================================================================
+   スマホ（幅 767 以下・キャンバス MbApprovals・MbApproveOne・MobileDetail）：PC の並びを縮めず、形を替える。
+   承認待ち＝表をやめてカード／詳細＝一覧から入る別の画面（頭に「‹」）・帯のボタンは主を 1 段目・ほかを次の段に等分／
+   確認の表＝1 件を縦の組／小窓＝下から／続けて裁く＝1 件ずつ全画面・押す所は下に貼り付く
+   ===================================================================================================== */
+
+/* 768 以上では出さない物（スマホだけの部品） */
+.k-more-mq,
+.k-more-mnext,
+.k-more-back {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  /* ---- 詳細：頭の「‹」で一覧へ戻る ---- */
+  .k-more-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--k-s-xs);
+    padding: var(--k-s-sm) var(--k-s-md) 0;
+    color: var(--k-primary);
+    font-size: var(--k-text-body);
+    text-decoration: none;
+  }
+
+  /* 本文の道具の帯：スマホには道具を出さず、版の説明の 1 行だけ（キャンバス MobileDetail に道具の帯は無い） */
+  .k-more-detail > .k-doc-tools {
+    position: static;
+    padding-top: var(--k-s-xs);
+    padding-bottom: var(--k-s-xs);
+  }
+  .k-more-detail > .k-doc-tools > button {
+    display: none;
+  }
+  .k-more-detail > .k-doc-tools .k-doc-tools-note {
+    margin-left: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--k-s-xs) var(--k-s-sm);
+  }
+
+  /* ---- 帯：主ボタンを 1 段目に全幅・ほかは次の段に等分 ---- */
+  .k-more-stack .k-band-acts {
+    flex: 1 1 100%;
+    margin-left: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--k-s-sm);
+  }
+  .k-more-stack .k-band-acts > .k-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    padding-left: var(--k-s-xs);
+    padding-right: var(--k-s-xs);
+  }
+  .k-more-stack .k-band-acts > .k-btn[data-variant="primary"],
+  .k-more-stack .k-band-acts > .k-btn[data-variant="danger"] {
+    flex: 1 1 100%;
+    order: -1;
+  }
+
+  /* ---- 成果物のカード：字の箱を全幅・ボタンは 2 列 ---- */
+  .k-more-stack .k-artifact-card .k-artifact-head,
+  .k-more-focus-card .k-artifact-card .k-artifact-head {
+    width: 100%;
+    height: auto;
+    max-height: none;
+  }
+  .k-more-stack .k-artifact-card .k-artifact-info,
+  .k-more-focus-card .k-artifact-card .k-artifact-info {
+    flex: 1 1 100%;
+  }
+  .k-more-stack .k-artifact-card .k-artifact-acts,
+  .k-more-focus-card .k-artifact-card .k-artifact-acts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .k-more-stack .k-artifact-card .k-artifact-acts .k-btn,
+  .k-more-focus-card .k-artifact-card .k-artifact-acts .k-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* ---- 自分で直す面：保存・やめるは等分、説明は次の行 ---- */
+  .k-more-edit-acts > .k-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+  }
+  .k-more-edit-acts .k-more-edit-note {
+    flex: 1 1 100%;
+    order: 1;
+  }
+
+  /* ---- 確認の表：1 件を縦の組（文・だれが・いつ）。見出しの行は出さない ---- */
+  .k-more-checks .k-check-table {
+    overflow-x: visible;
+  }
+  .k-more-checks table,
+  .k-more-checks tbody {
+    display: block;
+  }
+  .k-more-checks thead {
+    display: none;
+  }
+  .k-more-checks tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--k-s-xs) var(--k-s-sm);
+    padding: var(--k-s-sm) var(--k-s-md);
+    border-bottom: var(--k-c-approvals-td-border-bottom);
+  }
+  .k-more-checks td,
+  .k-more-checks td:first-child {
+    padding: 0;
+    border: 0;
+  }
+  .k-more-checks td:first-child {
+    flex: 1 1 100%;
+  }
+  .k-more-checks td:not(:first-child) {
+    flex: none;
+    color: var(--k-on-surface-variant);
+  }
+  .k-more-checks td:has(> .k-more-dash) {
+    display: none;
+  }
+
+  /* ---- 承認待ち：札は 1 段で横に流し、その下に並べ替えと決めた履歴。表はカードに替える ---- */
+  .k-more-qcard.k-ap-card {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+  .k-more-qcard .k-ap-tools {
+    display: grid;
+    gap: var(--k-s-sm);
+    padding: 0 0 var(--k-s-sm);
+    border-bottom: 0;
+  }
+  .k-more-qcard .k-ap-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    min-width: 0;
+  }
+  .k-more-qcard .k-ap-chips .k-ap-chip {
+    flex: none;
+  }
+  .k-more-qcard .k-ap-tools-end {
+    margin-left: 0;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+  .k-more-qcard .k-more-bulk {
+    display: none;
+  }
+  .k-more-qcard .k-more-pop {
+    left: 0;
+    right: auto;
+  }
+  .k-more-qtable,
+  .k-more-qnote {
+    display: none;
+  }
+  .k-page-head.k-ap-head > .k-btn.k-ap-next {
+    display: none;
+  }
+  .k-more-mq {
+    display: grid;
+    gap: var(--k-s-sm);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .k-more-mcard {
+    display: grid;
+    gap: var(--k-s-xs);
+    min-width: 0;
+    padding: var(--k-s-md);
+    border: var(--k-c-card-border);
+    border-radius: var(--k-r-card);
+    background: var(--k-card);
+  }
+  .k-more-mcard[data-alert] {
+    border-color: var(--k-error);
+  }
+  .k-more-mcard-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--k-s-xs) var(--k-s-sm);
+    color: var(--k-on-surface-variant);
+    font-size: var(--k-text-body-sm);
+    line-height: var(--k-lh-body-sm);
+  }
+  .k-more-mcard-num {
+    padding: 0 var(--k-s-sm);
+    border-radius: var(--k-r-sm);
+    background: var(--k-surface-variant);
+    color: var(--k-on-surface);
+  }
+  .k-more-mcard-who {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .k-more-mcard-title {
+    color: var(--k-on-surface);
+    font-size: var(--k-text-body-md);
+    font-weight: var(--k-fw-h3);
+    line-height: var(--k-lh-body);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .k-more-mcard-sub,
+  .k-more-mcard-open,
+  .k-more-mcard-due {
+    margin: 0;
+    font-size: var(--k-text-body-sm);
+    line-height: var(--k-lh-body-sm);
+    overflow-wrap: anywhere;
+  }
+  .k-more-mcard-sub,
+  .k-more-mcard-due,
+  .k-more-mcard-open {
+    color: var(--k-on-surface-variant);
+  }
+  .k-more-mcard-due[data-late] {
+    color: var(--k-error);
+  }
+  .k-more-mcard-open[data-open] {
+    color: var(--k-st-on-warning-container);
+  }
+  .k-more-mcard-acts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--k-s-sm);
+    margin-top: var(--k-s-sm);
+  }
+  .k-more-mcard-acts > .k-btn {
+    justify-content: center;
+    min-width: 0;
+  }
+  .k-more-mnext {
+    display: inline-flex;
+    justify-content: center;
+    width: 100%;
+  }
+
+  /* ---- 決めた履歴：全画面の板の中を 1 件 1 枚のカードに ---- */
+  .k-more-hist-head {
+    flex-wrap: nowrap;
+    gap: var(--k-s-sm);
+  }
+  .k62-run-sheet .k-more-hist-head .k62-run-chips {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    min-width: 0;
+  }
+  .k-more-hist-head .k-ap-sort {
+    flex: none;
+    white-space: nowrap;
+  }
+  .k-more-hist-list {
+    gap: var(--k-s-sm);
+  }
+  .k-more-hist-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: var(--k-s-sm) var(--k-s-md);
+    border: var(--k-c-card-border);
+    border-radius: var(--k-r-card);
+    background: var(--k-card);
+  }
+  .k-more-hist-row > time {
+    grid-column: 1 / -1;
+  }
+
+  /* ---- 小窓は下から出す（印のある小窓だけ）。足のボタンは等分 ---- */
+  .k-dialog[data-size]:has(.k-more-sheetmark) {
+    top: auto;
+    bottom: 0;
+    margin: 0;
+    width: 100%;
+    max-width: 100%;
+    border-radius: var(--k-r-lg) var(--k-r-lg) 0 0;
+  }
+  .k-dialog:has(.k-more-sheetmark) .k-dialog-actions > .k-btn {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+
+  /* ---- 続けて裁く：1 件ずつ全画面。キーの案内は出さず、押す所は下に貼り付ける ---- */
+  .k-more-focus-head {
+    flex-wrap: nowrap;
+    gap: var(--k-s-sm);
+    padding: var(--k-s-sm) var(--k-s-md);
+  }
+  .k-more-focus-head h1 {
+    font-size: var(--k-text-body-md);
+    line-height: var(--k-lh-body);
+  }
+  .k-more-focus-head .k-more-focus-exit {
+    order: -1;
+    margin-left: 0;
+  }
+  .k-more-focus-pos {
+    margin-left: auto;
+    font-size: var(--k-text-body-sm);
+  }
+  .k-more-focus-main {
+    padding: var(--k-s-md);
+  }
+  .k-more-focus-keys,
+  .k-more-focus-foot .k-more-key,
+  .k-more-focus-foot .k-more-focus-next {
+    display: none;
+  }
+  .k-more-focus-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--k-s-sm);
+    padding: var(--k-s-sm) var(--k-s-md);
+  }
+  .k-more-focus-foot > .k-btn {
+    min-width: 0;
+    justify-content: center;
+  }
+  .k-more-focus-foot .k-more-f-skip {
+    order: 1;
+  }
+  .k-more-focus-foot .k-more-f-edit {
+    order: 2;
+  }
+  .k-more-focus-foot .k-more-f-stop {
+    order: 3;
+  }
+  .k-more-focus-foot .k-more-f-return {
+    order: 4;
+  }
+  .k-more-focus-foot .k-more-focus-main-act {
+    order: 5;
+    grid-column: span 2;
+    margin-left: 0;
+  }
+  .k-more-focus-done {
+    padding: var(--k-s-lg) var(--k-s-md);
+  }
+
+  /* ---- 作る面の足：3 つのボタンを 2 段に（主は全幅） ---- */
+  .k-create-foot.k-more-create-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .k-create-foot-acts.k-more-create-acts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-content: stretch;
+  }
+  .k-create-foot-acts.k-more-create-acts > .k-btn {
+    min-width: 0;
+    justify-content: center;
+  }
+  .k-create-foot-acts.k-more-create-acts > .k-btn[data-variant="primary"] {
+    grid-column: 1 / -1;
+    order: -1;
+  }
 }

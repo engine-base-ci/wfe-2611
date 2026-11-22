@@ -240,6 +240,9 @@ function CreateFace({ theme }: { theme: Theme }) {
         theme={theme}
       >
         <section className="k-root k-page" aria-label="チケットを作る">
+          <a className="k-more-back" href="/tickets">
+            <span aria-hidden="true">‹</span> チケットを作る
+          </a>
           <div className="k-create-card">
             <h2>セイコー様へ 12 月分の請求書を送る</h2>
             <Prose>目的：セイコー様に 12 月分の保守費を請求し、12/31 までに入金してもらう。</Prose>

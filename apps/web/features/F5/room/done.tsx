@@ -1,9 +1,9 @@
 "use client";
 // 分身の部屋「やったこと」（K-756・キャンバス RoomDone）：札（すべて・実行した・作った・止まった）・期間・日ごとの行・行からチケットへ。
 //   「やり方・守ること・覚えていること」の行は段 10 で物が無くなったので出さない（行は 何をしたか・どのチケットか・どうなったか の 3 つ）。
-//   ［書き出す］は押せない形（後のフェーズ・聞くこと 12）。空・読めない・読み込み中も在る。値を受け取って描くだけ
+//   書き出し（持ち出し）は作らない（代表の決め 2026-11-22）。空・読めない・読み込み中も在る。値を受け取って描くだけ
+//   スマホ（767 以下）：表にせず、1 行を 1 枚のカードに（上に時刻・左に印・右に結果の札・本文は 2 行目から）。札は横に流せる 1 段・期間は次の段
 import { Badge, Button, Empty, ErrorState, Loading, PAGE_ERROR, TextLink, type BadgeTone } from "@/components/k";
-import { InertButton } from "@/features/F4/create-ticket/detail-head";
 import "./room.css";
 
 export type DoneKind = "ran" | "made" | "stopped";
@@ -52,7 +52,6 @@ function Tools({ filter, period }: { filter: DoneFilter; period: string }) {
         <Button variant="outlined" size="sm" aria-haspopup="listbox">
           {`期間：${period} ▾`}
         </Button>
-        <InertButton size="sm">書き出す</InertButton>
       </div>
     </div>
   );
@@ -108,7 +107,7 @@ export function RoomDone({
           </li>
         ))}
       </ol>
-      <div className="k-room-act" role="group" aria-label="続きを読む">
+      <div className="k-room-act k-room-more" role="group" aria-label="続きを読む">
         <Button variant="outlined" size="sm">
           もっと見る
         </Button>

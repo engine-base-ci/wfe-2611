@@ -9,6 +9,7 @@ import { Button, Empty } from "@/components/k";
 import { ArtifactCardMore } from "./artifact";
 import { ChecksTable, type CheckRow } from "./checks";
 import "@/features/F5/approve-complete/approve.css";
+import "@/features/F5/delegate/delegate.css";
 import "./more.css";
 
 const INERT = { "aria-disabled": true, tabIndex: -1, title: "まだ使えません" } as const;
@@ -62,7 +63,7 @@ export function QueueTools({ chips, sort = SORTS[0], sortOpen = false }: { chips
             </ul>
           ) : null}
         </span>
-        <Button variant="outlined" size="sm" {...INERT}>
+        <Button variant="outlined" size="sm" className="k-more-bulk" {...INERT}>
           選んだものをまとめて承認
         </Button>
         <Button variant="outlined" size="sm">
@@ -113,7 +114,7 @@ function RowActs({ r }: { r: QRow }) {
 export function QueueTable({ rows }: { rows: readonly QRow[] }) {
   const groups = [...new Set(rows.map((r) => r.group))];
   return (
-    <div className="k-ap-scroll">
+    <div className="k-ap-scroll k-more-qtable">
       <table className="k-ap-table">
         <thead>
           <tr>
@@ -159,6 +160,57 @@ export function QueueTable({ rows }: { rows: readonly QRow[] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** まだチェックの無い確認項目の数（確認の列の字「…・ まだ 1」から） */
+const stillOpen = (check: string): number => Number(/まだ (\d+)/.exec(check)?.[1] ?? 0);
+
+/** スマホ（キャンバス MbApprovals）：表をやめ、1 件を 1 枚のカードにして縦に並べる。768 以上では出さない */
+export function QueueCards({ rows }: { rows: readonly QRow[] }) {
+  return (
+    <ul className="k-more-mq" aria-label="承認待ちの一覧（スマホ）">
+      {rows.map((r) => {
+        const open = stillOpen(r.check);
+        const who = r.acts === "handover" ? `${r.kind} ・ ${r.from}さんから` : `${r.from} が作成`;
+        return (
+          <li key={r.number} className="k-more-mcard" data-alert={r.alert || undefined}>
+            <div className="k-more-mcard-meta">
+              <span className="k-more-mcard-num">{r.number}</span>
+              <span className="k-more-mcard-who">{who}</span>
+            </div>
+            <a className="k-more-mcard-title" href="#">
+              {r.title}
+            </a>
+            {r.note ? <p className="k-more-mcard-sub">{r.note}</p> : null}
+            {r.check ? <p className="k-more-mcard-open" data-open={open > 0 || undefined}>{`確認 ${r.check}`}</p> : null}
+            <p className="k-more-mcard-due" data-late={r.late || undefined}>{`期限 ${r.due}`}</p>
+            <div className="k-more-mcard-acts">
+              {r.acts === "handover" ? (
+                <>
+                  <Button variant="outlined">断る</Button>
+                  <Button>受ける</Button>
+                </>
+              ) : (
+                <>
+                  <a className="k-btn" data-variant="outlined" data-size="md" href="#">
+                    中身を見る
+                  </a>
+                  {r.acts === "approve" ? <Button>承認する</Button> : <Button {...INERT}>見てから承認</Button>}
+                </>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** スマホの下の入口：続けて裁く（頭の同じボタンはスマホでは出さない） */
+export function NextBottom({ total }: { total: number }) {
+  return (
+    <Button variant="outlined" size="lg" className="k-more-mnext">{`続けて裁く（${total} 件・1 件ずつ）`}</Button>
   );
 }
 
@@ -258,7 +310,7 @@ export function FocusView({ confirmNote }: { confirmNote?: string }) {
       <header className="k-more-focus-head">
         <h1>続けて裁く</h1>
         <p className="k-more-focus-pos">2 / 9 件</p>
-        <Button className="k-more-focus-exit" variant="outlined" size="sm">一覧に戻る</Button>
+        <Button className="k-more-focus-exit" variant="outlined" size="sm">‹ 一覧に戻る</Button>
       </header>
       <main className="k-more-focus-main">
         <section className="k-more-focus-card" aria-label="いま決めるもの">
@@ -271,10 +323,10 @@ export function FocusView({ confirmNote }: { confirmNote?: string }) {
         <p className="k-more-focus-keys">{`キー：${KEYS}`}</p>
       </main>
       <footer className="k-more-focus-foot">
-        <Button variant="outlined">飛ばす<Key k="S" /></Button>
-        <Button variant="outlined">止める</Button>
-        <Button variant="outlined">差し戻す<Key k="R" /></Button>
-        <Button variant="outlined">自分で直す<Key k="E" /></Button>
+        <Button variant="outlined" className="k-more-f-skip">飛ばす<Key k="S" /></Button>
+        <Button variant="outlined" className="k-more-f-stop">止める</Button>
+        <Button variant="outlined" className="k-more-f-return">差し戻す<Key k="R" /></Button>
+        <Button variant="outlined" className="k-more-f-edit">自分で直す<Key k="E" /></Button>
         <Button className="k-more-focus-main-act">承認して送る → 次へ<Key k="A" /></Button>
         <p className="k-more-focus-next">次：KR-031 入金の照合（10 月分）を記録する ・ EG-127 発注ナビ 応募文を出す</p>
       </footer>

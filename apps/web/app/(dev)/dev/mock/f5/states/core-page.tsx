@@ -3,6 +3,7 @@
 //   詳細の並びは段 7 のモック（mock/f6/mocks.tsx）と同じクラス。帯の中身・小窓は features/F5/more/ の部品。
 import type { ReactNode } from "react";
 import { Button, DocTools, Prose, Shell, Toaster } from "@/components/k";
+import { NextBottom } from "@/features/F5/more/queue";
 import { DetailTitle, InertButton, StagePill } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import "@/features/F5/approve-complete/approve.css";
@@ -66,7 +67,11 @@ export function TicketPage({ theme, ps, stage, band, below, dialog }: TicketPage
       >
         <div className="k-detail">
           <section className="k-root k-page" aria-labelledby="ticket-title">
-            <article className="k-detail-card">
+            <article className="k-detail-card k-more-detail">
+              {/* スマホでは詳細は一覧から入る別の画面：頭の「‹」で一覧へ戻る（キャンバス MobileDetail） */}
+              <a className="k-more-back" href="/tickets">
+                <span aria-hidden="true">‹</span> チケット
+              </a>
               <Meta stage={stage} />
               <DetailTitle title={TITLE} me={ME} />
               <div className="k-detail-bands">
@@ -129,7 +134,10 @@ export function QueuePage({ theme, total, next = true, children, dialog }: Queue
             </p>
             {next ? <Button className="k-ap-next">{`続けて裁く（${total} 件）`}</Button> : null}
           </header>
-          <div className="k-ap-body">{children}</div>
+          <div className="k-ap-body">
+            {children}
+            {next ? <NextBottom total={total} /> : null}
+          </div>
         </section>
       </Shell>
       {dialog}
