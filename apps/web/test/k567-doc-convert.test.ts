@@ -347,7 +347,7 @@ describe("編集の部品の木 ⇔ 文書の木（K-567）", () => {
     );
   });
 
-  it("K567-UN-008 写した hook（use-mark-button・use-undo-redo・use-link-popover）の頭に、出どころ（リポジトリ・版＝コミット・元のファイルの道）と MIT の許諾の表示が在る。自前で書き直した物は頭の注の行を「自前」で始める", () => {
+  it("K567-UN-008 写した部品の関数（use-mark-button・use-undo-redo・use-link-popover）の頭に、出どころ（リポジトリ・版＝コミット・元のファイルの道）と MIT の許諾の表示が在る。自前で書き直した物は頭の注の行を「自前」で始める", () => {
     for (const f of ["use-mark-button.ts", "use-undo-redo.ts", "use-link-popover.ts"]) expectOrigin(f);
   });
 });

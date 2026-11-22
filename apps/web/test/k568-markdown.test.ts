@@ -189,7 +189,7 @@ describe("Markdown を貼ったときの変換（K-568）", () => {
     expect(markdownToDoc(big)).toEqual({ ok: false, reason: "too_big" });
   });
 
-  it("K568-UN-008 写した hook（use-color-highlight）の頭に、出どころ（リポジトリ・版＝コミット・元のファイルの道）と MIT の許諾の表示が在る。自前で書き直した物は頭の注の行を「自前」で始める", () => {
+  it("K568-UN-008 写した部品の関数（use-color-highlight）の頭に、出どころ（リポジトリ・版＝コミット・元のファイルの道）と MIT の許諾の表示が在る。自前で書き直した物は頭の注の行を「自前」で始める", () => {
     expectOrigin("use-color-highlight.ts");
   });
 });

@@ -21,8 +21,8 @@ function expectOrigin(file: string): void {
   expect(h, `${file}：著作権の表示`).toMatch(/Copyright/i);
 }
 
-describe("写した hook の出どころの表示（K-587）", () => {
-  it("K587-UN-001 写した hook（use-heading・use-list・use-text-align・use-block-button）の頭に、出どころ（リポジトリ・版＝コミット・元のファイルの道）と MIT の許諾の表示が在る。自前で書き直した物は頭に「自前」と書く", () => {
+describe("写した部品の関数 の出どころの表示（K-587）", () => {
+  it("K587-UN-001 写した部品の関数（use-heading・use-list・use-text-align・use-block-button）の頭に、出どころ（リポジトリ・版＝コミット・元のファイルの道）と MIT の許諾の表示が在る。自前で書き直した物は頭に「自前」と書く", () => {
     for (const f of ["use-heading.ts", "use-list.ts", "use-text-align.ts", "use-block-button.ts"]) expectOrigin(f);
   });
 });
