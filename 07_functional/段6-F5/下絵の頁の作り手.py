@@ -46,7 +46,13 @@ def group_of(sid: str) -> str:
     return best
 
 
-XX
+def img(shots: Path, sid: str, w: int) -> str:
+    p = shots / f"{sid}-{w}.jpg"
+    name = "スマホ（幅 375）" if w == 375 else "パソコン（幅 1440）"
+    if not p.exists():
+        return f'<figure class="w{w}"><figcaption>{name}</figcaption><p class="miss">写しが無い（{html.escape(p.name)}）</p></figure>'
+    b = base64.b64encode(p.read_bytes()).decode()
+    return f'<figure class="w{w}"><figcaption>{name}</figcaption><img loading="lazy" src="data:image/jpeg;base64,{b}" alt="{html.escape(sid)} {name}"></figure>'
 
 
 def main() -> None:
