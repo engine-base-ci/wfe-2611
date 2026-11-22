@@ -476,8 +476,9 @@ describe("K-736 AI が確認項目にチェックを付ける", () => {
   it("K736-API-019 確認項目が多いとき（500 件）：ticket_read の specs は全部返り、頭の文は 1 つの指示だけで長さが増えない", async () => {
     const { p, pc } = await fresh("たくさんの人");
     const t = await raw(p);
+    // check_kind は段 5 の K-434 で任意になるが、切る段の木（段 5 の前）でも準備が通るよう値を入れておく（使わない列）
     await k.q(
-      "insert into test_specs (tenant_id, ticket_id, title, created_by, updated_by, created_at) select $1, $2, '項目 ' || g, $3, $3, now() + make_interval(secs => g) from generate_series(1, 500) g",
+      "insert into test_specs (tenant_id, ticket_id, title, check_kind, created_by, updated_by, created_at) select $1, $2, '項目 ' || g, 'human', $3, $3, now() + make_interval(secs => g) from generate_series(1, 500) g",
       [k.T.tenantId, t, p.id],
     );
     const d = await delegateOk(k, p, t);
