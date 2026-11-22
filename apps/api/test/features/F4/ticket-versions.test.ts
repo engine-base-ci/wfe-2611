@@ -41,16 +41,24 @@ const listPath = (id: string, q = "") => `/tickets/${id}/versions${q}`;
 const get = (who: World["writer"] | null, id: string, q = "") => h.call(who, "GET", listPath(id, q));
 const restore = (who: World["writer"] | null, id: string, v: string | number, b: unknown) =>
   h.call(who, "POST", `/tickets/${id}/versions/${v}/restore`, { body: b });
-const items = (who: World["writer"] | null, id: string, q = "") => h.call(who, "GET", `/tickets/${id}/item-changes${q}`);
+const items = (who: World["writer"] | null, id: string, q = "") =>
+  h.call(who, "GET", `/tickets/${id}/item-changes${q}`);
 const fieldsOf = (j: Json): string[] => ((j["details"] as { field: string }[] | undefined) ?? []).map((d) => d.field);
 interface Data {
-  versions: { version: number; summary: string; is_current: boolean; edited_by: { id: string; name: string } | null; edited_by_ai: boolean; restored_from: number | null }[];
+  versions: {
+    version: number;
+    summary: string;
+    is_current: boolean;
+    edited_by: { id: string; name: string } | null;
+    edited_by_ai: boolean;
+    restored_from: number | null;
+  }[];
   from: { version: number; text: string } | null;
   to: { version: number; text: string } | null;
 }
 const readData = async (r: Response) => {
   expect(r.status, await r.clone().text()).toBe(200);
-  return ((await h.json(r)).data as unknown) as Data;
+  return (await h.json(r)).data as unknown as Data;
 };
 /** 版 3 つ（作成の高本相当＝鈴木・佐藤・鈴木）の本文があるチケット */
 const history = async (): Promise<string> => {
@@ -76,8 +84,18 @@ describe("K-433 本文の版を読む（listTicketVersions）", () => {
     const d = await readData(r);
     expect(d.versions.map((v) => v.version)).toEqual([3, 2, 1]);
     expect(Object.keys(d.versions[0]!).sort()).toEqual(VERSION_KEYS);
-    expect(d.versions[0]).toMatchObject({ is_current: true, edited_by: { id: w.writer.id, name: "鈴木" }, edited_by_ai: false, restored_from: null, summary: "本文を直した" });
-    expect(d.versions[1]).toMatchObject({ is_current: false, edited_by: { id: w.assignee.id, name: "佐藤" }, summary: "本文を直した" });
+    expect(d.versions[0]).toMatchObject({
+      is_current: true,
+      edited_by: { id: w.writer.id, name: "鈴木" },
+      edited_by_ai: false,
+      restored_from: null,
+      summary: "本文を直した",
+    });
+    expect(d.versions[1]).toMatchObject({
+      is_current: false,
+      edited_by: { id: w.assignee.id, name: "佐藤" },
+      summary: "本文を直した",
+    });
     expect(d.versions[2]).toMatchObject({ is_current: false, summary: "作成" });
     expect(JSON.stringify(d.versions)).not.toContain("の直し");
     expect((await h.json(r)).meta).toMatchObject({ limit: 200, truncated: false, can_restore: true });
@@ -93,7 +111,10 @@ describe("K-433 本文の版を読む（listTicketVersions）", () => {
   it("K433-API-003 from と to を指す：離れた版（1 と 3）も、逆の向き（3 と 1）も、そのまま返す", async () => {
     const id = await history();
     const a = await readData(await get(w.writer, id, "?from=1&to=3"));
-    expect([a.from, a.to]).toEqual([{ version: 1, text: "月末の請求を出す" }, { version: 3, text: "鈴木の直し" }]);
+    expect([a.from, a.to]).toEqual([
+      { version: 1, text: "月末の請求を出す" },
+      { version: 3, text: "鈴木の直し" },
+    ]);
     const b = await readData(await get(w.writer, id, "?from=3&to=1"));
     expect([b.from!.version, b.to!.version]).toEqual([3, 1]);
   });
@@ -191,7 +212,12 @@ describe("K-433 本文の版に戻す（restoreTicketVersion）", () => {
     expect(vs[3]).toMatchObject({ edited_by: w.writer.id, edited_by_clone: false, restored_from: 1 });
     expect(vs[3]!.body).toEqual(row.body);
     const list = await readData(await get(w.writer, id));
-    expect(list.versions[0]).toMatchObject({ version: 4, is_current: true, restored_from: 1, summary: "版 1 に戻した" });
+    expect(list.versions[0]).toMatchObject({
+      version: 4,
+      is_current: true,
+      restored_from: 1,
+      summary: "版 1 に戻した",
+    });
   });
 
   it("K433-API-011 やり取りの 1 行と証跡：「〈名前〉が本文を版 1 に戻しました」（changes に版 3 → 4）が 1 つ・証跡 ticket.body.restore が 1 つ・本文の字は入らない・お知らせなし", async () => {
@@ -349,7 +375,9 @@ describe("K-433 本文の版に戻す（restoreTicketVersion）", () => {
     expect(vs.map((v) => v.version)).toEqual([1, 2, 3, 4, 5]);
     expect(vs[4]!.body).toEqual(row.body);
     expect(vs.map((v) => v.restored_from)).toEqual([null, null, null, 2, 1]);
-    await expect(h.f.pool.query("delete from ticket_section_versions where ticket_id = $1", [id])).rejects.toThrow(/permission denied/);
+    await expect(h.f.pool.query("delete from ticket_section_versions where ticket_id = $1", [id])).rejects.toThrow(
+      /permission denied/,
+    );
   });
 });
 
@@ -391,11 +419,20 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
     points: { n: number; summary: string; by: { id: string; name: string } | null; by_ai: boolean }[];
     from: number | null;
     to: number | null;
-    diff: { field: string; name: string; from: unknown; to: unknown; raw_from: unknown; raw_to: unknown; restorable: boolean; why: string | null }[];
+    diff: {
+      field: string;
+      name: string;
+      from: unknown;
+      to: unknown;
+      raw_from: unknown;
+      raw_to: unknown;
+      restorable: boolean;
+      why: string | null;
+    }[];
   }
   const readItems = async (r: Response) => {
     expect(r.status, await r.clone().text()).toBe(200);
-    return ((await h.json(r)).data as unknown) as Item;
+    return (await h.json(r)).data as unknown as Item;
   };
 
   it("K433-API-021 点の一覧：作成と項目の更新の行だけ（本文・確認項目の行は数えない）・新しい順・番号は作成が 1・説明は項目の名前をつないで「を変えた」・鍵はちょうど 5・貯めない", async () => {
@@ -405,7 +442,12 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
     const d = await readItems(r);
     expect(d.points.map((p) => p.n)).toEqual([4, 3, 2, 1]);
     expect(Object.keys(d.points[0]!).sort()).toEqual(["at", "by", "by_ai", "n", "summary"]);
-    expect(d.points.map((p) => p.summary)).toEqual(["優先度・期限を変えた", "担当者・支払期日を変えた", "期限を変えた", "作成"]);
+    expect(d.points.map((p) => p.summary)).toEqual([
+      "優先度・期限を変えた",
+      "担当者・支払期日を変えた",
+      "期限を変えた",
+      "作成",
+    ]);
     expect(d.points[2]).toMatchObject({ by: { id: w.writer.id, name: "鈴木" }, by_ai: false });
     expect(d.points[1]).toMatchObject({ by: { id: w.assignee.id, name: "佐藤" } });
     expect((await h.json(r)).meta).toMatchObject({ limit: 200, truncated: false });
@@ -426,7 +468,10 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
       ["due_on", "2026-12-01", "2026-11-27"],
     ]);
     expect(d.diff.map((x) => x.name)).toEqual(["優先度", "期限"]);
-    expect(d.diff.map((x) => [x.raw_from, x.raw_to])).toEqual([[null, null], [null, null]]); // 変更の行に生の値が無ければ null
+    expect(d.diff.map((x) => [x.raw_from, x.raw_to])).toEqual([
+      [null, null],
+      [null, null],
+    ]); // 変更の行に生の値が無ければ null
   });
 
   it("K433-API-024 離れた 2 つの正味（1 と 4）：同じ項目が行き来して元に戻った物（期限）は出ない・最初に現れた順で、会社の項目の名前も出る", async () => {
@@ -474,14 +519,27 @@ describe("K-433 項目の変更を比べる（listTicketItemChanges）", () => {
     expect(by["parent"]).toMatchObject({ restorable: false, why: "親は 3 段までの決まりがあるので戻せません" });
     expect(by["actual_minutes"]!.restorable).toBe(false);
     expect(typeof by["actual_minutes"]!.why).toBe("string");
-    expect(Object.keys(d.diff[0]!).sort()).toEqual(["field", "from", "name", "raw_from", "raw_to", "restorable", "to", "why"]);
+    expect(Object.keys(d.diff[0]!).sort()).toEqual([
+      "field",
+      "from",
+      "name",
+      "raw_from",
+      "raw_to",
+      "restorable",
+      "to",
+      "why",
+    ]);
   });
 
   it("K433-API-026 項目の更新が 1 つも無い：点は「作成」だけ・from は null・diff は []。本文・確認項目・項目を戻したまとめの行（item_restore）だけがあっても同じ", async () => {
     const t = await h.ticket(w);
     await h.seedChange(t.id, [{ field: "body", from: "版 1", to: "版 2" }], w.writer);
     await h.seedChange(t.id, [{ field: "test_spec", from: null, to: "確かめること" }], w.writer);
-    await h.seedChange(t.id, [{ field: "item_restore", from: null, to: "点 1 の形", note: "点 1 の形に戻した" }], w.writer);
+    await h.seedChange(
+      t.id,
+      [{ field: "item_restore", from: null, to: "点 1 の形", note: "点 1 の形に戻した" }],
+      w.writer,
+    );
     const d = await readItems(await items(w.writer, t.id));
     expect(d.points.map((p) => p.n)).toEqual([1]);
     expect([d.from, d.to]).toEqual([null, 1]);

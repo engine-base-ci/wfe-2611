@@ -209,7 +209,10 @@ for (const w of MATCH_WIDTHS) {
       },
       { pairs: PAIRS, base: "/dev/mock/f4", blur: true },
     );
-    expect(rows.some((r) => r.part === "suggest"), "押せる字を比べた").toBe(true);
+    expect(
+      rows.some((r) => r.part === "suggest"),
+      "押せる字を比べた",
+    ).toBe(true);
     expect(bad, bad.join("\n")).toEqual([]);
   });
 }

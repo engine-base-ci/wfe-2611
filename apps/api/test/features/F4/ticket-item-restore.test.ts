@@ -38,7 +38,8 @@ const noFields = (j: Json) => {
 };
 /** 項目の更新の行を DB に直に入れる（raw_* 付きも）。by が null なら AI */
 async function line(ticketId: string, changes: Change[], by: Person | null = w.writer): Promise<string> {
-  const t = (await f().admin.query<{ tenant_id: string }>("select tenant_id from tickets where id = $1", [ticketId])).rows[0]!;
+  const t = (await f().admin.query<{ tenant_id: string }>("select tenant_id from tickets where id = $1", [ticketId]))
+    .rows[0]!;
   return (
     await f().admin.query<{ id: string }>(
       "insert into ticket_messages (tenant_id, ticket_id, kind, author_member_id, body, changes, created_by, updated_by) values ($1, $2, 'change', $3, '項目を変えました', $4::jsonb, $3, $3) returning id",
@@ -47,15 +48,55 @@ async function line(ticketId: string, changes: Change[], by: Person | null = w.w
   ).rows[0]!.id;
 }
 const set = (id: string, cols: Record<string, unknown>) =>
-  f().admin.query(`update tickets set ${Object.keys(cols).map((k, i) => `${k} = $${i + 2}`).join(", ")} where id = $1`, [id, ...Object.values(cols)]);
-const row = async (id: string) => (await f().admin.query<{ due_on: string | null; start_on: string | null; priority: string; priority_reason: string | null; estimate_minutes: number | null }>("select due_on::text as due_on, start_on::text as start_on, priority, priority_reason, estimate_minutes from tickets where id = $1", [id])).rows[0]!;
-const field = async (name: string, type: string, o: { options?: { id: string; name: string; position: number }[]; required?: boolean } = {}) =>
-  (await f().admin.query<{ id: string }>("insert into custom_fields (tenant_id, name, field_type, options, required, position) values ($1, $2, $3, $4::jsonb, $5, 1) returning id", [w.tenantId, `${name} ${randomUUID().slice(0, 4)}`, type, JSON.stringify(o.options ?? []), o.required ?? false])).rows[0]!.id;
+  f().admin.query(
+    `update tickets set ${Object.keys(cols)
+      .map((k, i) => `${k} = $${i + 2}`)
+      .join(", ")} where id = $1`,
+    [id, ...Object.values(cols)],
+  );
+const row = async (id: string) =>
+  (
+    await f().admin.query<{
+      due_on: string | null;
+      start_on: string | null;
+      priority: string;
+      priority_reason: string | null;
+      estimate_minutes: number | null;
+    }>(
+      "select due_on::text as due_on, start_on::text as start_on, priority, priority_reason, estimate_minutes from tickets where id = $1",
+      [id],
+    )
+  ).rows[0]!;
+const field = async (
+  name: string,
+  type: string,
+  o: { options?: { id: string; name: string; position: number }[]; required?: boolean } = {},
+) =>
+  (
+    await f().admin.query<{ id: string }>(
+      "insert into custom_fields (tenant_id, name, field_type, options, required, position) values ($1, $2, $3, $4::jsonb, $5, 1) returning id",
+      [w.tenantId, `${name} ${randomUUID().slice(0, 4)}`, type, JSON.stringify(o.options ?? []), o.required ?? false],
+    )
+  ).rows[0]!.id;
 const val = (ticketId: string, fieldId: string, v: unknown) =>
-  f().admin.query("insert into ticket_field_values (tenant_id, ticket_id, field_id, value) values ($1, $2, $3, $4::jsonb)", [w.tenantId, ticketId, fieldId, JSON.stringify(v)]);
-const valueOf = async (ticketId: string, fieldId: string) => (await f().admin.query<{ value: unknown }>("select value from ticket_field_values where ticket_id = $1 and field_id = $2 and deleted_at is null", [ticketId, fieldId])).rows[0]?.value;
-const go = (who: Person | null, id: string, b: unknown, headers: Record<string, string> = {}) => h.call(who, "POST", `/tickets/${id}/item-changes/restore`, { body: b, headers });
-interface Out { changed: boolean; restored: { field: string; name: string }[]; skipped: { field: string; name: string; why: string }[] }
+  f().admin.query(
+    "insert into ticket_field_values (tenant_id, ticket_id, field_id, value) values ($1, $2, $3, $4::jsonb)",
+    [w.tenantId, ticketId, fieldId, JSON.stringify(v)],
+  );
+const valueOf = async (ticketId: string, fieldId: string) =>
+  (
+    await f().admin.query<{ value: unknown }>(
+      "select value from ticket_field_values where ticket_id = $1 and field_id = $2 and deleted_at is null",
+      [ticketId, fieldId],
+    )
+  ).rows[0]?.value;
+const go = (who: Person | null, id: string, b: unknown, headers: Record<string, string> = {}) =>
+  h.call(who, "POST", `/tickets/${id}/item-changes/restore`, { body: b, headers });
+interface Out {
+  changed: boolean;
+  restored: { field: string; name: string }[];
+  skipped: { field: string; name: string; why: string }[];
+}
 const ok = async (r: Response): Promise<Out> => {
   expect(r.status, await r.clone().text()).toBe(200);
   return (await h.json(r)).data as unknown as Out;
@@ -84,19 +125,31 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
     await line(t.id, [{ field: "estimate_minutes", from: "1 時間", to: "3 時間", raw_from: 60, raw_to: 180 }]);
     const out = await ok(await go(w.writer, t.id, { from: 1, to: 5 }));
     expect(out.changed).toBe(true);
-    expect(out.restored.map((x) => x.field).sort()).toEqual(["due_on", "estimate_minutes", "priority", `field:${memo}`].sort());
+    expect(out.restored.map((x) => x.field).sort()).toEqual(
+      ["due_on", "estimate_minutes", "priority", `field:${memo}`].sort(),
+    );
     expect(out.skipped).toEqual([]);
-    expect(await row(t.id)).toMatchObject({ due_on: day(30), priority: "mid", priority_reason: null, estimate_minutes: 60 });
+    expect(await row(t.id)).toMatchObject({
+      due_on: day(30),
+      priority: "mid",
+      priority_reason: null,
+      estimate_minutes: 60,
+    });
     expect(await valueOf(t.id, memo)).toBe("旧");
   });
   it("K576-API-002 期限と開始日は 1 つの組で一緒に戻る。期限の行の理由に「版 N に戻した」が付く", async () => {
     const t = await fresh();
     await set(t.id, { due_on: day(50), start_on: day(45) });
-    await line(t.id, [{ field: "due_on", from: day(30), to: day(50), note: "延ばす" }, { field: "start_on", from: day(25), to: day(45) }]);
+    await line(t.id, [
+      { field: "due_on", from: day(30), to: day(50), note: "延ばす" },
+      { field: "start_on", from: day(25), to: day(45) },
+    ]);
     const out = await ok(await go(w.writer, t.id, { from: 1, to: 2 }));
     expect(out.restored.map((x) => x.field)).toEqual(["due_on", "start_on"]);
     expect(await row(t.id)).toMatchObject({ due_on: day(30), start_on: day(25) });
-    const due = (await h.messages(t.id)).find((m) => (m.changes ?? []).some((c) => c.field === "due_on" && c.to === day(30)))!;
+    const due = (await h.messages(t.id)).find((m) =>
+      (m.changes ?? []).some((c) => c.field === "due_on" && c.to === day(30)),
+    )!;
     expect(JSON.stringify(due.changes)).toContain("版 1 に戻した");
   });
   it("K576-API-003 優先度を高に戻す：前に高へ変えた行の理由が残っていれば、その理由で戻る", async () => {
@@ -110,7 +163,10 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
   it("K576-API-004 優先度を高に戻す理由が残っていない（作ったときから高）：その項目だけ戻せず訳が付く。ほかの項目は戻る", async () => {
     const t = await fresh();
     await set(t.id, { due_on: day(40) });
-    await line(t.id, [{ field: "priority", from: "高", to: "中" }, { field: "due_on", from: day(30), to: day(40), note: "延ばす" }]);
+    await line(t.id, [
+      { field: "priority", from: "高", to: "中" },
+      { field: "due_on", from: day(30), to: day(40), note: "延ばす" },
+    ]);
     const out = await ok(await go(w.writer, t.id, { from: 1, to: 2 }));
     expect(out.skipped).toEqual([{ field: "priority", name: "優先度", why: WHY.reason }]);
     expect(out.restored.map((x) => x.field)).toEqual(["due_on"]);
@@ -118,11 +174,20 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
   });
   it("K576-API-005 会社の項目：型ごとに生の値（raw_from）で戻り、空に戻す項目は値が消える", async () => {
     const t = await fresh();
-    const o1 = randomUUID(), o2 = randomUUID();
-    const opts = [{ id: o1, name: "営業", position: 1 }, { id: o2, name: "開発", position: 2 }];
+    const o1 = randomUUID(),
+      o2 = randomUUID();
+    const opts = [
+      { id: o1, name: "営業", position: 1 },
+      { id: o2, name: "開発", position: 2 },
+    ];
     const spec: [string, string, unknown, unknown, object?][] = [
-      ["文", "short_text", "旧文", "新文"], ["数", "number", 5, 9], ["日", "date", "2027-01-05", "2027-02-06"],
-      ["選", "select", o1, o2, { options: opts }], ["複", "multi_select", [o1, o2], [o2], { options: opts }], ["箱", "check", true, false], ["空へ", "short_text", null, "入れた"],
+      ["文", "short_text", "旧文", "新文"],
+      ["数", "number", 5, 9],
+      ["日", "date", "2027-01-05", "2027-02-06"],
+      ["選", "select", o1, o2, { options: opts }],
+      ["複", "multi_select", [o1, o2], [o2], { options: opts }],
+      ["箱", "check", true, false],
+      ["空へ", "short_text", null, "入れた"],
     ];
     const ids: string[] = [];
     for (const [name, type, , nu, o] of spec) {
@@ -130,7 +195,16 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
       ids.push(id);
       await val(t.id, id, nu);
     }
-    await line(t.id, spec.map(([, , old, nu], i) => ({ field: `field:${ids[i]}`, from: "表示の字", to: "表示の字", raw_from: old, raw_to: nu })));
+    await line(
+      t.id,
+      spec.map(([, , old, nu], i) => ({
+        field: `field:${ids[i]}`,
+        from: "表示の字",
+        to: "表示の字",
+        raw_from: old,
+        raw_to: nu,
+      })),
+    );
     const out = await ok(await go(w.writer, t.id, { from: 1, to: 2 }));
     expect(out.restored).toHaveLength(7);
     expect(await valueOf(t.id, ids[0]!)).toBe("旧文");
@@ -143,12 +217,19 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
   });
   it("K576-API-006 会社の項目をまとめて戻して断られたら項目ごとに試す：選択肢が外れた項目・必須の項目を空に戻す物・消した項目だけ戻せず、ほかは戻る", async () => {
     const t = await fresh();
-    const o1 = randomUUID(), gone = randomUUID();
+    const o1 = randomUUID(),
+      gone = randomUUID();
     const sel = await field("選ぶ", "select", { options: [{ id: o1, name: "営業", position: 1 }] });
     const req = await field("必須", "short_text", { required: true });
     const dead = await field("消す", "short_text");
     const memo = await field("メモ", "short_text");
-    for (const [id, v] of [[sel, o1], [req, "いま"], [dead, "いま"], [memo, "新"]] as const) await val(t.id, id, v);
+    for (const [id, v] of [
+      [sel, o1],
+      [req, "いま"],
+      [dead, "いま"],
+      [memo, "新"],
+    ] as const)
+      await val(t.id, id, v);
     await f().admin.query("update custom_fields set deleted_at = now() where id = $1", [dead]);
     await line(t.id, [
       { field: `field:${sel}`, from: "古い選択", to: "営業", raw_from: gone, raw_to: o1 },
@@ -158,7 +239,13 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
     ]);
     const out = await ok(await go(w.writer, t.id, { from: 1, to: 2 }));
     expect(out.restored.map((x) => x.field)).toEqual([`field:${memo}`]);
-    expect(out.skipped.map((x) => [x.field, x.why]).sort()).toEqual([[`field:${sel}`, WHY.option], [`field:${req}`, WHY.required], [`field:${dead}`, WHY.gone]].sort());
+    expect(out.skipped.map((x) => [x.field, x.why]).sort()).toEqual(
+      [
+        [`field:${sel}`, WHY.option],
+        [`field:${req}`, WHY.required],
+        [`field:${dead}`, WHY.gone],
+      ].sort(),
+    );
     expect(await valueOf(t.id, memo)).toBe("旧");
     expect(await valueOf(t.id, sel)).toBe(o1);
     expect(await valueOf(t.id, req)).toBe("いま");
@@ -167,42 +254,58 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
     const past = await fresh();
     await set(past.id, { due_on: day(30) });
     await line(past.id, [{ field: "due_on", from: "2020-01-01", to: day(30), note: "延ばす" }]);
-    expect((await ok(await go(w.writer, past.id, { from: 1, to: 2 }))).skipped).toEqual([{ field: "due_on", name: "期限", why: WHY.past }]);
+    expect((await ok(await go(w.writer, past.id, { from: 1, to: 2 }))).skipped).toEqual([
+      { field: "due_on", name: "期限", why: WHY.past },
+    ]);
     const order = await fresh();
     await set(order.id, { due_on: day(40), start_on: day(35) });
     await line(order.id, [{ field: "due_on", from: day(20), to: day(40), note: "延ばす" }]);
-    expect((await ok(await go(w.writer, order.id, { from: 1, to: 2 }))).skipped).toEqual([{ field: "due_on", name: "期限", why: WHY.order }]);
+    expect((await ok(await go(w.writer, order.id, { from: 1, to: 2 }))).skipped).toEqual([
+      { field: "due_on", name: "期限", why: WHY.order },
+    ]);
     const child = await fresh();
     const parent = await h.ticket(w, { assignee: w.assignee });
     await set(parent.id, { due_on: day(35) });
     await set(child.id, { parent_ticket_id: parent.id, due_on: day(30) });
     await line(child.id, [{ field: "due_on", from: day(50), to: day(30), note: "縮める" }]);
-    expect((await ok(await go(w.writer, child.id, { from: 1, to: 2 }))).skipped).toEqual([{ field: "due_on", name: "期限", why: WHY.parent }]);
+    expect((await ok(await go(w.writer, child.id, { from: 1, to: 2 }))).skipped).toEqual([
+      { field: "due_on", name: "期限", why: WHY.parent },
+    ]);
     const upper = await fresh();
     const kid = await h.ticket(w, { assignee: w.assignee });
     await set(kid.id, { parent_ticket_id: upper.id, due_on: day(45) });
     await set(upper.id, { due_on: day(60) });
     await line(upper.id, [{ field: "due_on", from: day(30), to: day(60), note: "延ばす" }]);
-    expect((await ok(await go(w.writer, upper.id, { from: 1, to: 2 }))).skipped).toEqual([{ field: "due_on", name: "期限", why: WHY.child }]);
+    expect((await ok(await go(w.writer, upper.id, { from: 1, to: 2 }))).skipped).toEqual([
+      { field: "due_on", name: "期限", why: WHY.child },
+    ]);
     expect((await row(upper.id)).due_on).toBe(day(60));
   });
   it("K576-API-008 戻せない項目（状態・担当者・親）は戻さず訳を返す。書かない（値・やり取り・証跡）", async () => {
     const t = await fresh();
     await line(t.id, [
-      { field: "stage", from: "未着手", to: "作業中" }, { field: "assignee", from: "佐藤", to: "鈴木" },
+      { field: "stage", from: "未着手", to: "作業中" },
+      { field: "assignee", from: "佐藤", to: "鈴木" },
       { field: "parent", from: null, to: "EG-1" },
     ]);
     const before = await counts(t.id);
     const out = await ok(await go(w.writer, t.id, { from: 1, to: 2 }));
     expect(out.changed).toBe(false);
     expect(out.restored).toEqual([]);
-    expect(out.skipped.map((x) => [x.field, x.why])).toEqual([["stage", WHY.stage], ["assignee", WHY.assignee], ["parent", WHY.parentRule]]);
+    expect(out.skipped.map((x) => [x.field, x.why])).toEqual([
+      ["stage", WHY.stage],
+      ["assignee", WHY.assignee],
+      ["parent", WHY.parentRule],
+    ]);
     expect(await counts(t.id)).toEqual(before);
   });
   it("K576-API-009 すでに点 1 の値になっている項目は戻した扱いにしない（行も書かない）。残りだけ戻る", async () => {
     const t = await fresh();
     await set(t.id, { due_on: day(30), priority: "high", priority_reason: "急ぎ" });
-    await line(t.id, [{ field: "due_on", from: day(30), to: day(40), note: "延ばす" }, { field: "priority", from: "中", to: "高", note: "急ぎ" }]);
+    await line(t.id, [
+      { field: "due_on", from: day(30), to: day(40), note: "延ばす" },
+      { field: "priority", from: "中", to: "高", note: "急ぎ" },
+    ]);
     const out = await ok(await go(w.writer, t.id, { from: 1, to: 2 }));
     expect(out.restored.map((x) => x.field)).toEqual(["priority"]);
     expect(out.skipped).toEqual([]);
@@ -212,7 +315,11 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
     await line(t.id, [{ field: "due_on", from: day(30), to: day(40), note: "延ばす" }]);
     await line(t.id, [{ field: "due_on", from: day(40), to: day(30), note: "戻す" }]);
     const before = await counts(t.id);
-    for (const b of [{ from: 2, to: 2 }, { from: 3, to: 2 }, { from: 1, to: 3 }]) {
+    for (const b of [
+      { from: 2, to: 2 },
+      { from: 3, to: 2 },
+      { from: 1, to: 3 },
+    ]) {
       const r = await go(w.writer, t.id, b);
       expect(r.status, JSON.stringify(b)).toBe(409);
       const j = await h.json(r);
@@ -252,8 +359,11 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
     await h.removeTicket(gone.id);
     const before = await counts(t.id);
     for (const [who, id, b, code] of [
-      [w.writer, t.id, { from: 1, to: 99 }, "E-PAGE-001"], [w.writer, t.id, { from: 99, to: 2 }, "E-PAGE-001"], [w.outsider, t.id, { from: 1, to: 2 }, "NOT_FOUND"],
-      [w.writer, randomUUID(), { from: 1, to: 2 }, "NOT_FOUND"], [w.writer, gone.id, { from: 1, to: 2 }, "E-PAGE-001"],
+      [w.writer, t.id, { from: 1, to: 99 }, "E-PAGE-001"],
+      [w.writer, t.id, { from: 99, to: 2 }, "E-PAGE-001"],
+      [w.outsider, t.id, { from: 1, to: 2 }, "NOT_FOUND"],
+      [w.writer, randomUUID(), { from: 1, to: 2 }, "NOT_FOUND"],
+      [w.writer, gone.id, { from: 1, to: 2 }, "E-PAGE-001"],
     ] as const) {
       const r = await go(who, id, b);
       expect(r.status, code).toBe(404);
@@ -267,7 +377,16 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
     const t = await fresh();
     await line(t.id, [{ field: "due_on", from: day(30), to: day(40), note: "延ばす" }]);
     const before = await counts(t.id);
-    for (const b of [{}, { from: 1 }, { to: 2 }, { from: 0, to: 2 }, { from: -1, to: 2 }, { from: 1.5, to: 2 }, { from: "1", to: 2 }, { from: 1, to: 2, fields: ["due_on"] }]) {
+    for (const b of [
+      {},
+      { from: 1 },
+      { to: 2 },
+      { from: 0, to: 2 },
+      { from: -1, to: 2 },
+      { from: 1.5, to: 2 },
+      { from: "1", to: 2 },
+      { from: 1, to: 2, fields: ["due_on"] },
+    ]) {
       const r = await go(w.writer, t.id, b);
       expect(r.status, JSON.stringify(b)).toBe(422);
       expect(((await h.json(r))["details"] as unknown[]).length).toBeGreaterThan(0);
@@ -290,7 +409,10 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
     await set(t.id, { due_on: day(40) });
     await line(t.id, [{ field: "due_on", from: day(30), to: day(40), note: "延ばす" }]);
     await ok(await go(w.writer, t.id, { from: 1, to: 2 }));
-    const n = await f().admin.query<{ member_id: string; channel: string; payload: Record<string, unknown> }>("select member_id, channel, payload from notifications where tenant_id = $1", [w.tenantId]);
+    const n = await f().admin.query<{ member_id: string; channel: string; payload: Record<string, unknown> }>(
+      "select member_id, channel, payload from notifications where tenant_id = $1",
+      [w.tenantId],
+    );
     expect(n.rows.length).toBeGreaterThanOrEqual(1);
     for (const x of n.rows) {
       expect(x.member_id).toBe(w.assignee.id);
@@ -307,7 +429,10 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
   it("K576-API-017 まとめの行：changes の field が item_restore の行が 1 つ（書いた人は戻した人・本文「〈名前〉が項目を点 1 の形に戻しました」）。組ごとの変更の行は各組の関数が書く", async () => {
     const t = await fresh();
     await set(t.id, { due_on: day(40), priority: "high", priority_reason: "急ぎ" });
-    await line(t.id, [{ field: "due_on", from: day(30), to: day(40), note: "延ばす" }, { field: "priority", from: "中", to: "高", note: "急ぎ" }]);
+    await line(t.id, [
+      { field: "due_on", from: day(30), to: day(40), note: "延ばす" },
+      { field: "priority", from: "中", to: "高", note: "急ぎ" },
+    ]);
     const before = (await h.messages(t.id)).length;
     await ok(await go(w.writer, t.id, { from: 1, to: 2 }));
     const added = (await h.messages(t.id)).slice(before);
@@ -323,13 +448,16 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
     await line(t.id, [{ field: "due_on", from: day(30), to: day(40), note: "延ばす" }]);
     await ok(await go(w.writer, t.id, { from: 1, to: 2 }));
     const r = await h.call(w.writer, "GET", `/tickets/${t.id}/item-changes`);
-    const pts = (((await h.json(r)).data as { points: { n: number }[] }).points).map((p) => p.n);
+    const pts = ((await h.json(r)).data as { points: { n: number }[] }).points.map((p) => p.n);
     expect(pts).toEqual([3, 2, 1]); // 期限の組の行が 1 つ増えただけ（まとめの行は点にならない）
   });
   it("K576-API-019 証跡：audit_events に ticket.item_restore が 1 行（C2・payload は from・to・戻した項目と戻せなかった項目の欄の名前だけ）。値の字は入れない", async () => {
     const t = await fresh();
     await set(t.id, { due_on: day(40) });
-    await line(t.id, [{ field: "due_on", from: day(30), to: day(40), note: "延ばす" }, { field: "stage", from: "未着手", to: "作業中" }]);
+    await line(t.id, [
+      { field: "due_on", from: day(30), to: day(40), note: "延ばす" },
+      { field: "stage", from: "未着手", to: "作業中" },
+    ]);
     await ok(await go(w.writer, t.id, { from: 1, to: 2 }));
     const a = await h.audits(w.tenantId, "ticket.item_restore", t.id);
     expect(a).toHaveLength(1);
@@ -341,7 +469,7 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
     const t = await fresh();
     await set(t.id, { due_on: day(40) });
     await line(t.id, [{ field: "due_on", from: day(30), to: day(40), note: "延ばす" }]);
-    const restore = await h.breakInsert("ticket_messages", "new.changes @> '[{\"field\":\"item_restore\"}]'::jsonb");
+    const restore = await h.breakInsert("ticket_messages", 'new.changes @> \'[{"field":"item_restore"}]\'::jsonb');
     const before = await counts(t.id);
     const logs = await h.captureLogs(async () => {
       try {
@@ -395,7 +523,15 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
     const t = await fresh();
     const memo = await field("メモ", "short_text");
     await val(t.id, memo, "ログに出してはいけない新しい値");
-    await line(t.id, [{ field: `field:${memo}`, from: "旧", to: "新", raw_from: "ログに出してはいけない古い値", raw_to: "ログに出してはいけない新しい値" }]);
+    await line(t.id, [
+      {
+        field: `field:${memo}`,
+        from: "旧",
+        to: "新",
+        raw_from: "ログに出してはいけない古い値",
+        raw_to: "ログに出してはいけない新しい値",
+      },
+    ]);
     const logs = await h.captureLogs(async () => {
       await go(w.writer, t.id, { from: 1, to: 2 });
       await go(w.writer, t.id, { from: 1, to: 99 });
@@ -405,8 +541,15 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
   });
   it("K576-API-025 正本と契約：E-ITM-001・002・003 は 409（正本から引いた状態）。契約の restoreTicketItems の 4xx に 404 E-PAGE-001・409 の 3 つがあり、入力は from と to の 2 欄", async () => {
     for (const c of ["E-ITM-001", "E-ITM-002", "E-ITM-003"]) expect(new KanameError(c).status).toBe(409);
-    const eps = JSON.parse(readFileSync(fileURLToPath(new URL("../../../../../08_api/endpoints.json", import.meta.url)), "utf8")) as {
-      endpoints: { operation_id?: string; method?: string; path?: string; outputs_4xx: { status: number; code: string }[] }[];
+    const eps = JSON.parse(
+      readFileSync(fileURLToPath(new URL("../../../../../08_api/endpoints.json", import.meta.url)), "utf8"),
+    ) as {
+      endpoints: {
+        operation_id?: string;
+        method?: string;
+        path?: string;
+        outputs_4xx: { status: number; code: string }[];
+      }[];
     };
     const ep = eps.endpoints.find((x) => x.operation_id === "restoreTicketItems")!;
     expect(ep).toBeDefined();
@@ -415,10 +558,15 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
   });
   it("K576-API-026 優先度の字：K-440 の口（updateTicket）が本物に書く変更の行の字「中」「高」と、戻す値の決め方が合う。本物の口で 中 → 高（理由つき）に変えた履歴を点 1 に戻すと中に戻り、理由は空になる", async () => {
     const t = await fresh();
-    const patched = await h.call(w.writer, "PATCH", `/tickets/${t.id}`, { body: { priority: "high", priority_reason: "取引先が急いでいる" } });
+    const patched = await h.call(w.writer, "PATCH", `/tickets/${t.id}`, {
+      body: { priority: "high", priority_reason: "取引先が急いでいる" },
+    });
     expect(patched.status, await patched.clone().text()).toBe(200);
     const last = (
-      await f().admin.query<{ changes: Change[] }>("select changes from ticket_messages where ticket_id = $1 and kind = 'change' order by created_at desc, id desc limit 1", [t.id])
+      await f().admin.query<{ changes: Change[] }>(
+        "select changes from ticket_messages where ticket_id = $1 and kind = 'change' order by created_at desc, id desc limit 1",
+        [t.id],
+      )
     ).rows[0]!;
     expect(last.changes[0]).toMatchObject({ field: "priority", from: "中", to: "高", note: "取引先が急いでいる" });
     const out = await ok(await go(w.writer, t.id, { from: 1, to: 2 }));

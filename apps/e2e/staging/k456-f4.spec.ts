@@ -83,10 +83,15 @@ test("K456-STG-01 F4 の通し：作る面で作る → 本文を直す → 確�
   const spec = "送る前に文面を目で見る 統合テスト k456-01";
   await showSpecs(page);
   expect(await addSpec(page, spec), "確認項目を足す口が受ける").toBe(201);
-  expect((await specsRead(page, id)).map((s) => s.title), "口の読み直しに足した項目が出る").toContain(spec);
+  expect(
+    (await specsRead(page, id)).map((s) => s.title),
+    "口の読み直しに足した項目が出る",
+  ).toContain(spec);
   expect(await toggleSpec(page, spec), "チェックを付ける口が受ける").toBe(200);
   await expect(specBox(page, spec)).toBeChecked();
-  expect((await specsRead(page, id)).find((s) => s.title === spec)?.checked, "口の読み直しでチェックが付いている").toBe(true);
+  expect((await specsRead(page, id)).find((s) => s.title === spec)?.checked, "口の読み直しでチェックが付いている").toBe(
+    true,
+  );
   // ③ 複製する：元へのつながり・本文・確認項目が写る（チェックは外れる）。元は変わらない
   const dupTitle = "複製した見積 統合テスト k456-01";
   const dup = await duplicateOnDetail(page, dupTitle);
@@ -94,7 +99,10 @@ test("K456-STG-01 F4 の通し：作る面で作る → 本文を直す → 確�
   expect(dup.id).not.toBe(id);
   expect(await linkKinds(page, dup.id), "元へのつながり（派生元）が残る").toContain("derived_from");
   expect(await bodyOf(page, dup.id), "本文（直した版）が写る・複製は版 1").toEqual({ version: 1, text: v2.text });
-  expect((await specsRead(page, dup.id)).find((s) => s.title === spec), "確認項目が写り、チェックは外れる").toEqual({ title: spec, checked: false });
+  expect(
+    (await specsRead(page, dup.id)).find((s) => s.title === spec),
+    "確認項目が写り、チェックは外れる",
+  ).toEqual({ title: spec, checked: false });
   expect(await bodyOf(page, id), "元は変わらない").toEqual(v2);
   // ④ 親：複製の詳細で、親を元にする（複製の期限は元と同じ日で、親の期限より後ではないので通る）
   expect(await setParentOnDetail(page, "k456-01", title), "親を決める口（updateTicket）が受ける").toBe(200);
@@ -114,7 +122,10 @@ test("K456-STG-01 F4 の通し：作る面で作る → 本文を直す → 確�
   await goVersions(page, id);
   expect(await restoreBody(page, 1), "戻す口が受ける").toBeLessThan(300);
   expect(await bodyOf(page, id), "版 3・中身は版 1").toEqual({ version: 3, text: v1.text });
-  expect((await specsRead(page, id)).map((s) => s.title), "本文を戻しても確認項目は変わらない").toContain(spec);
+  expect(
+    (await specsRead(page, id)).map((s) => s.title),
+    "本文を戻しても確認項目は変わらない",
+  ).toContain(spec);
   expect(await bodyOf(page, dup.id), "複製は変わらない").toEqual({ version: 1, text: v2.text });
   // ⑥ 完了にする：段を作業中にして「完了にする」。本文にチェックの箱が無く確認項目も付いているので小窓なしで完了する
   await openTicket(page, id, title);
@@ -148,14 +159,19 @@ test("K456-STG-02 会社の分け：別の会社の人は、01 のチケット�
   await openTicket(pb, mine, childTitle);
   const parents = await parentCandidates(pb, "統合テスト", parentTitle);
   await expect(parents.hits).toBeVisible();
-  await expect(parents.dialog.getByRole("radio", { name: /k456-01/ }), "ほかの会社のチケットは親の候補に出ない").toHaveCount(0);
+  await expect(
+    parents.dialog.getByRole("radio", { name: /k456-01/ }),
+    "ほかの会社のチケットは親の候補に出ない",
+  ).toHaveCount(0);
   await parents.dialog.getByRole("button", { name: "やめる", exact: true }).click();
   await expect(parents.dialog).toHaveCount(0);
   // つながりの候補：同じ
   await showLinks(pb);
   const links = await linkCandidates(pb, "統合テスト");
   await expect(links.items.filter({ hasText: parentTitle })).toBeVisible();
-  await expect(links.items.filter({ hasText: "k456-01" }), "ほかの会社のチケットはつながりの候補に出ない").toHaveCount(0);
+  await expect(links.items.filter({ hasText: "k456-01" }), "ほかの会社のチケットはつながりの候補に出ない").toHaveCount(
+    0,
+  );
   await links.dialog.getByRole("button", { name: "やめる", exact: true }).click();
   // 複製の元の候補（作る面の「過去のチケットから複製」）：同じ
   await pb.goto("/tickets?new=1");
@@ -163,6 +179,9 @@ test("K456-STG-02 会社の分け：別の会社の人は、01 のチケット�
   const pick = pb.getByRole("dialog", { name: "過去のチケットから複製", exact: true });
   await pick.getByRole("textbox", { name: "番号か題名で探す", exact: true }).fill("統合テスト");
   await expect(pick.getByRole("radio", { name: new RegExp(parentTitle) })).toBeVisible();
-  await expect(pick.getByRole("radio", { name: /k456-01/ }), "ほかの会社のチケットは複製の元の候補に出ない").toHaveCount(0);
+  await expect(
+    pick.getByRole("radio", { name: /k456-01/ }),
+    "ほかの会社のチケットは複製の元の候補に出ない",
+  ).toHaveCount(0);
   await pb.context().close();
 });

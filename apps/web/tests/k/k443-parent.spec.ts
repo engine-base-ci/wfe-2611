@@ -57,7 +57,11 @@ const copyBox = (p: Page) => dlg(p).getByRole("checkbox", { name: "親の担当�
 /** 作る面の見出しの上の入口と札（`.k-f4d-parent`）。項目の表の「親」の行は rowEntry・rowChip */
 const entryBtn = (p: Page) => p.locator(".k-f4d-parent").getByRole("button", { name: ENTRY, exact: true });
 const chip = (p: Page) => p.locator(".k-f4d-parent .k-f4-par-chip");
-const createRow = (p: Page) => p.getByRole("group", { name: "項目", exact: true }).locator(".k-f4d-pair").filter({ has: p.locator(".k-f4d-name", { hasText: /^親$/ }) });
+const createRow = (p: Page) =>
+  p
+    .getByRole("group", { name: "項目", exact: true })
+    .locator(".k-f4d-pair")
+    .filter({ has: p.locator(".k-f4d-name", { hasText: /^親$/ }) });
 const rowEntry = (p: Page) => createRow(p).getByRole("button", { name: ENTRY, exact: true });
 const rowChip = (p: Page) => createRow(p).locator(".k-f4-par-chip");
 const makeBtn = (p: Page) => p.getByRole("button", { name: "作る", exact: true });

@@ -395,7 +395,17 @@ describe("K-560 詳細の答えの parent と child_count", () => {
     const before = (await f.admin.query<{ u: Date }>("select updated_at as u from tickets where id = $1", [child.id]))
       .rows[0]!.u;
     const mine = await familyOf(w.tenantId, w.me, child.id);
-    expect(keysOf(mine)).toEqual(["body", "child_count", "fields", "link_count", "no_spec_reason", "parent", "results", "spec_count", "spec_unchecked"]);
+    expect(keysOf(mine)).toEqual([
+      "body",
+      "child_count",
+      "fields",
+      "link_count",
+      "no_spec_reason",
+      "parent",
+      "results",
+      "spec_count",
+      "spec_unchecked",
+    ]);
     expect((mine!["parent"] as Row)["id"]).toBe(parent.id);
     expect(mine!["child_count"]).toBe(0);
     expect(await familyOf(other.tenantId, other.me, child.id)).toBeNull();
@@ -491,16 +501,38 @@ const putBody = (w: World, ticketId: string, doc: unknown, text: string, version
 /** 会社の項目を入れる（kinds＝出す種別。空なら全部の種別）。返すのは項目の id */
 async function putField(
   w: World,
-  o: { name: string; type: string; position: number; required?: boolean; description?: string; options?: unknown[]; kinds?: string[]; gone?: boolean },
+  o: {
+    name: string;
+    type: string;
+    position: number;
+    required?: boolean;
+    description?: string;
+    options?: unknown[];
+    kinds?: string[];
+    gone?: boolean;
+  },
 ): Promise<string> {
   const id = (
     await f.admin.query<{ id: string }>(
       "insert into custom_fields (tenant_id, name, field_type, required, description, options, position, deleted_at) values ($1, $2, $3, $4, $5, $6::jsonb, $7, $8) returning id",
-      [w.tenantId, o.name, o.type, o.required ?? false, o.description ?? null, JSON.stringify(o.options ?? []), o.position, o.gone ? new Date().toISOString() : null],
+      [
+        w.tenantId,
+        o.name,
+        o.type,
+        o.required ?? false,
+        o.description ?? null,
+        JSON.stringify(o.options ?? []),
+        o.position,
+        o.gone ? new Date().toISOString() : null,
+      ],
     )
   ).rows[0]!.id;
   for (const k of o.kinds ?? [])
-    await f.admin.query("insert into custom_field_kinds (tenant_id, field_id, kind_id) values ($1, $2, $3)", [w.tenantId, id, k]);
+    await f.admin.query("insert into custom_field_kinds (tenant_id, field_id, kind_id) values ($1, $2, $3)", [
+      w.tenantId,
+      id,
+      k,
+    ]);
   return id;
 }
 const putValue = (w: World, ticketId: string, fieldId: string, value: unknown, gone = false) =>
@@ -526,8 +558,17 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
   it("K560-API-022 fields は、その種別で出す項目を並びの順に { id, name, field_type, required, description, options, position, value }（鍵ちょうど 8）で返す。値が無い項目は value が null・選ぶ型の options は { id, name, position }", async () => {
     const w = await world();
     const t = await make(w);
-    const opt = [{ id: randomUUID(), name: "A 社", position: 1 }, { id: randomUUID(), name: "B 社", position: 2 }];
-    const a = await putField(w, { name: "支払期日", type: "date", position: 2, required: true, description: "先方の締めに合わせる" });
+    const opt = [
+      { id: randomUUID(), name: "A 社", position: 1 },
+      { id: randomUUID(), name: "B 社", position: 2 },
+    ];
+    const a = await putField(w, {
+      name: "支払期日",
+      type: "date",
+      position: 2,
+      required: true,
+      description: "先方の締めに合わせる",
+    });
     const b = await putField(w, { name: "取引先区分", type: "select", position: 1, options: opt });
     const c = await putField(w, { name: "金額", type: "number", position: 3 });
     await putValue(w, t.id, a, "2026-12-15");
@@ -535,8 +576,20 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
     const fields = (await detailOk(w.me, t.id))["fields"] as Row[];
     expect(fields.map((x) => x["id"])).toEqual([b, a, c]);
     for (const x of fields) expect(keysOf(x)).toEqual(FIELD_KEYS);
-    expect(fields[0]).toMatchObject({ field_type: "select", required: false, description: null, value: opt[1]!.id, options: opt });
-    expect(fields[1]).toMatchObject({ field_type: "date", required: true, description: "先方の締めに合わせる", value: "2026-12-15", options: [] });
+    expect(fields[0]).toMatchObject({
+      field_type: "select",
+      required: false,
+      description: null,
+      value: opt[1]!.id,
+      options: opt,
+    });
+    expect(fields[1]).toMatchObject({
+      field_type: "date",
+      required: true,
+      description: "先方の締めに合わせる",
+      value: "2026-12-15",
+      options: [],
+    });
     expect(fields[2]).toMatchObject({ field_type: "number", value: null, options: [] });
   });
 
@@ -568,7 +621,14 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
     const spec = (ticket: string, title: string, o: { checked?: boolean; gone?: boolean } = {}) =>
       f.admin.query(
         "insert into test_specs (tenant_id, ticket_id, check_kind, title, checked_at, checked_by_member_id, deleted_at) values ($1, $2, 'human', $3, $4, $5, $6)",
-        [w.tenantId, ticket, title, o.checked ? new Date().toISOString() : null, o.checked ? w.me.id : null, o.gone ? new Date().toISOString() : null],
+        [
+          w.tenantId,
+          ticket,
+          title,
+          o.checked ? new Date().toISOString() : null,
+          o.checked ? w.me.id : null,
+          o.gone ? new Date().toISOString() : null,
+        ],
       );
     expect(await detailOk(w.me, t.id)).toMatchObject({ spec_count: 0, spec_unchecked: 0 });
     await spec(t.id, "金額が一致する", { checked: true });
@@ -588,7 +648,9 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
     const w = await world();
     const t = await make(w);
     expect((await detailOk(w.me, t.id))["no_spec_reason"]).toBeNull();
-    await f.admin.query("update tickets set no_spec_reason = '今回は人が目で確かめるので要らない' where id = $1", [t.id]);
+    await f.admin.query("update tickets set no_spec_reason = '今回は人が目で確かめるので要らない' where id = $1", [
+      t.id,
+    ]);
     expect((await detailOk(w.me, t.id))["no_spec_reason"]).toBe("今回は人が目で確かめるので要らない");
   });
 
@@ -600,7 +662,7 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
       "insert into ticket_sections (tenant_id, ticket_id, section_key, position, body, version, created_by, updated_by) values ($1, $2, 'artifacts', 70, $3::jsonb, 1, $4, $4)",
       [w.tenantId, t.id, JSON.stringify({ text: "請求書.pdf を作りました" }), w.me.id],
     );
-    const d1 = ((await detailOk(w.me, t.id))["results"] as Row);
+    const d1 = (await detailOk(w.me, t.id))["results"] as Row;
     expect(Object.keys(d1)).toEqual(["artifacts"]);
     expect(d1["artifacts"]).toMatchObject({ text: "請求書.pdf を作りました", version: 1 });
     const old = (
@@ -616,7 +678,10 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
       )
     ).rows[0]!.id;
     await f.admin.query("update ticket_decisions set superseded_by_id = $2 where id = $1", [old, now]);
-    await f.admin.query("insert into ticket_decisions (tenant_id, ticket_id, text, deleted_at) values ($1, $2, '消した決定', now())", [w.tenantId, t.id]);
+    await f.admin.query(
+      "insert into ticket_decisions (tenant_id, ticket_id, text, deleted_at) values ($1, $2, '消した決定', now())",
+      [w.tenantId, t.id],
+    );
     await f.admin.query(
       "insert into ticket_handovers (tenant_id, ticket_id, kind, from_member_id, to_member_id, reason, ask) values ($1, $2, 'pass', $3, $4, '宛先が変わっていないか見てください', null)",
       [w.tenantId, t.id, w.me.id, w.mate.id],
@@ -635,15 +700,22 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
     const w = await world();
     const other = await world("OT");
     const tpl = docOf("目的");
-    await f.admin.query("update ticket_kinds set body_template = $2::jsonb where id = $1", [w.kinds["タスク"]!.id, JSON.stringify(tpl)]);
+    await f.admin.query("update ticket_kinds set body_template = $2::jsonb where id = $1", [
+      w.kinds["タスク"]!.id,
+      JSON.stringify(tpl),
+    ]);
     await f.admin.query("update ticket_kinds set body_template = null where id = $1", [w.kinds["課題"]!.id]);
-    await f.admin.query("update ticket_kinds set body_template = $2::jsonb where id = $1", [other.kinds["タスク"]!.id, JSON.stringify(docOf("相手のひな形"))]);
+    await f.admin.query("update ticket_kinds set body_template = $2::jsonb where id = $1", [
+      other.kinds["タスク"]!.id,
+      JSON.stringify(docOf("相手のひな形")),
+    ]);
     const kinds = (await asJson(await f.req("GET", "/ticket_kinds", { headers: w.me.auth }))).data as Row[];
     const task = kinds.find((k) => k["name"] === "タスク")!;
     const issue = kinds.find((k) => k["name"] === "課題")!;
     expect(task["body_template"]).toEqual(tpl);
     expect(issue["body_template"]).toBeNull();
-    for (const key of ["body_template", "color", "id", "is_builtin", "name", "position"]) expect(Object.keys(task), key).toContain(key);
+    for (const key of ["body_template", "color", "id", "is_builtin", "name", "position"])
+      expect(Object.keys(task), key).toContain(key);
     expect(JSON.stringify(kinds)).not.toContain("相手のひな形");
   });
 
@@ -671,7 +743,16 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
     expect(fieldsOfKind("課題").map((x) => x["id"])).toEqual([all, pick]);
     expect(fieldsOfKind("QA").map((x) => x["id"])).toEqual([all]);
     for (const k of kinds)
-      for (const fl of k["fields"] as Row[]) expect(keysOf(fl), `${String(k["name"])} の項目の鍵`).toEqual(["description", "field_type", "id", "name", "options", "position", "required"]);
+      for (const fl of k["fields"] as Row[])
+        expect(keysOf(fl), `${String(k["name"])} の項目の鍵`).toEqual([
+          "description",
+          "field_type",
+          "id",
+          "name",
+          "options",
+          "position",
+          "required",
+        ]);
     const sel = fieldsOfKind("課題").find((x) => x["id"] === pick)!;
     expect(sel).toMatchObject({ field_type: "select", required: true, description: "選んでください" });
     expect(sel["options"] as Row[]).toHaveLength(1);

@@ -43,19 +43,35 @@ export const SRC_DOC = {
     heading("実施事項"),
     { type: "taskList", content: [taskItem("作る", true), taskItem("送る", true), taskItem("残す", false)] },
     ghost,
-    { type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", content: [para("支払期日")] }, { type: "tableCell", content: [para("翌月末")] }] }] },
+    {
+      type: "table",
+      content: [
+        {
+          type: "tableRow",
+          content: [
+            { type: "tableCell", content: [para("支払期日")] },
+            { type: "tableCell", content: [para("翌月末")] },
+          ],
+        },
+      ],
+    },
   ],
 };
 /** 写した後の本文：チェックの箱だけ全部外れ、ほかは元のとおり */
 export const COPY_DOC = {
   ...SRC_DOC,
   content: SRC_DOC.content.map((n) =>
-    n.type === "taskList" ? { type: "taskList", content: [taskItem("作る", false), taskItem("送る", false), taskItem("残す", false)] } : n,
+    n.type === "taskList"
+      ? { type: "taskList", content: [taskItem("作る", false), taskItem("送る", false), taskItem("残す", false)] }
+      : n,
   ),
 };
 export const childDoc = (t: string, checked = false) => ({
   type: "doc",
-  content: [heading(`${t}の目的`), { type: "taskList", content: [taskItem("子の作業", checked), taskItem("子の次", false)] }],
+  content: [
+    heading(`${t}の目的`),
+    { type: "taskList", content: [taskItem("子の作業", checked), taskItem("子の次", false)] },
+  ],
 });
 export const childCopyDoc = (t: string) => childDoc(t, false);
 
@@ -116,9 +132,12 @@ export const specsOf = (id: unknown) =>
   );
 export const valuesOf = async (id: unknown) =>
   Object.fromEntries(
-    (await q<{ field_id: string; value: unknown }>("select field_id, value from ticket_field_values where ticket_id = $1 and deleted_at is null", [id])).map(
-      (r) => [r.field_id, r.value],
-    ),
+    (
+      await q<{ field_id: string; value: unknown }>(
+        "select field_id, value from ticket_field_values where ticket_id = $1 and deleted_at is null",
+        [id],
+      )
+    ).map((r) => [r.field_id, r.value]),
   );
 export const linksOf = (id: unknown) =>
   q<{ from_ticket_id: string; to_ticket_id: string; kind: string }>(
@@ -126,9 +145,12 @@ export const linksOf = (id: unknown) =>
     [id],
   );
 export const derivedFrom = async (id: unknown) =>
-  (await q<{ to_ticket_id: string }>("select to_ticket_id from ticket_links where from_ticket_id = $1 and kind = 'derived_from' and deleted_at is null", [id])).map(
-    (r) => r.to_ticket_id,
-  );
+  (
+    await q<{ to_ticket_id: string }>(
+      "select to_ticket_id from ticket_links where from_ticket_id = $1 and kind = 'derived_from' and deleted_at is null",
+      [id],
+    )
+  ).map((r) => r.to_ticket_id);
 export const childrenOf = (id: unknown) =>
   q<{
     id: string;
@@ -146,7 +168,10 @@ export const childrenOf = (id: unknown) =>
     [id],
   );
 const seedValue = (ticketId: unknown, fieldId: string, value: unknown) =>
-  f.admin.query("insert into ticket_field_values (tenant_id, ticket_id, field_id, value) values ($1, $2, $3, $4::jsonb)", [T.tenantId, ticketId, fieldId, JSON.stringify(value)]);
+  f.admin.query(
+    "insert into ticket_field_values (tenant_id, ticket_id, field_id, value) values ($1, $2, $3, $4::jsonb)",
+    [T.tenantId, ticketId, fieldId, JSON.stringify(value)],
+  );
 
 /** 複製の元を作る：本文（チェックの箱つき）・確認項目 3（1 つは出どころ knowledge・1 つはチェック済み・1 つは消した）・会社の項目の値・つながり（関連 2・派生元 1・元から派生した 1） */
 export async function makeSource(extra: Row = {}) {
@@ -155,7 +180,17 @@ export async function makeSource(extra: Row = {}) {
   const spec = (title: string, source: string, ref: string | null, checked: boolean, del: boolean) =>
     f.admin.query(
       "insert into test_specs (tenant_id, ticket_id, check_kind, title, source, source_ref_id, checked_at, checked_by_member_id, deleted_at, created_by, updated_by) values ($1, $2, 'human', $3, $4, $5, $6, $7, $8, $9, $9)",
-      [T.tenantId, id, title, source, ref, checked ? new Date() : null, checked ? writer.id : null, del ? new Date() : null, writer.id],
+      [
+        T.tenantId,
+        id,
+        title,
+        source,
+        ref,
+        checked ? new Date() : null,
+        checked ? writer.id : null,
+        del ? new Date() : null,
+        writer.id,
+      ],
     );
   await spec("請求額が見積と一致する", "manual", null, true, false);
   await spec("文面がていねいか", "knowledge", REF.page, false, false);
@@ -171,7 +206,10 @@ export const REF = { page: randomUUID() };
 /** 元に付ける関連のつながりの相手を作る（相手は見える物） */
 export async function relate(src: unknown, other: Row, reversed = false) {
   const [a, b] = reversed ? [other["id"], src] : [src, other["id"]];
-  await f.admin.query("insert into ticket_links (tenant_id, from_ticket_id, to_ticket_id, kind) values ($1, $2, $3, 'related')", [T.tenantId, a, b]);
+  await f.admin.query(
+    "insert into ticket_links (tenant_id, from_ticket_id, to_ticket_id, kind) values ($1, $2, $3, 'related')",
+    [T.tenantId, a, b],
+  );
 }
 export const addChild = (parent: unknown, title: string, extra: Row = {}) =>
   createOk(
@@ -198,7 +236,9 @@ export const snapshot = async () => ({
   values: await count("select count(*) as n from ticket_field_values where tenant_id = $1", [T.tenantId]),
   links: await count("select count(*) as n from ticket_links where tenant_id = $1", [T.tenantId]),
   notes: await count("select count(*) as n from notifications where tenant_id = $1", [T.tenantId]),
-  audits: await count("select count(*) as n from audit_events where tenant_id = $1 and action = 'ticket.duplicate'", [T.tenantId]),
+  audits: await count("select count(*) as n from audit_events where tenant_id = $1 and action = 'ticket.duplicate'", [
+    T.tenantId,
+  ]),
 });
 export const failOn = async (name: string, table: string, cond: string) => {
   await f.admin.query(`create or replace function app.${name}() returns trigger language plpgsql as $$ begin
@@ -216,24 +256,40 @@ export async function setupDup(): Promise<void> {
   T = await f.company("K438 の会社", "EG");
   O = await f.company("K438 の別の会社", "OT");
   group = (
-    await f.admin.query<{ id: string }>("insert into scopes (tenant_id, parent_id, name, ticket_prefix) values ($1, $2, '営業', 'SL') returning id", [T.tenantId, T.rootScope])
+    await f.admin.query<{ id: string }>(
+      "insert into scopes (tenant_id, parent_id, name, ticket_prefix) values ($1, $2, '営業', 'SL') returning id",
+      [T.tenantId, T.rootScope],
+    )
   ).rows[0]!.id;
   writer = await f.person(T.tenantId, T.rootScope, { name: "書く人", ticketAbility: "edit" });
   mate = await f.person(T.tenantId, T.rootScope, { name: "担当の人", ticketAbility: "edit" });
   third = await f.person(T.tenantId, T.rootScope, { name: "子の担当の人", ticketAbility: "edit" });
   viewer = await f.person(T.tenantId, T.rootScope, { name: "見るだけの人", ticketAbility: "view" });
   outsider = await f.person(O.tenantId, O.rootScope, { name: "別の会社の人", ticketAbility: "edit" });
-  const kinds = (await json(await f.req("GET", "/ticket_kinds", { headers: writer.auth }))).data as unknown as { id: string; name: string }[];
+  const kinds = (await json(await f.req("GET", "/ticket_kinds", { headers: writer.auth }))).data as unknown as {
+    id: string;
+    name: string;
+  }[];
   task = kinds.find((k) => k.name === "タスク")!;
   issue = kinds.find((k) => k.name === "課題")!;
-  const put = async (name: string, type: string, options: { id: string; name: string; position: number }[] = [], kinds: string[] = []) => {
+  const put = async (
+    name: string,
+    type: string,
+    options: { id: string; name: string; position: number }[] = [],
+    kinds: string[] = [],
+  ) => {
     const id = (
       await f.admin.query<{ id: string }>(
         "insert into custom_fields (tenant_id, name, field_type, options, position) values ($1, $2, $3, $4::jsonb, 1) returning id",
         [T.tenantId, name, type, JSON.stringify(options)],
       )
     ).rows[0]!.id;
-    for (const k of kinds) await f.admin.query("insert into custom_field_kinds (tenant_id, field_id, kind_id) values ($1, $2, $3)", [T.tenantId, id, k]);
+    for (const k of kinds)
+      await f.admin.query("insert into custom_field_kinds (tenant_id, field_id, kind_id) values ($1, $2, $3)", [
+        T.tenantId,
+        id,
+        k,
+      ]);
     return id;
   };
   const opts = [

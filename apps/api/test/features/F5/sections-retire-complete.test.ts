@@ -91,9 +91,10 @@ describe("K-578 完了の口：区画の道が無い姿（本物の DB）", () =
     );
     expect(await completeAndCount(t)).toEqual({ body: 0, specs: 0 });
     expect(
-      await one("select version, body->>'text' as text from ticket_sections where ticket_id = $1 and section_key = 'todo'", [
-        t.id,
-      ]),
+      await one(
+        "select version, body->>'text' as text from ticket_sections where ticket_id = $1 and section_key = 'todo'",
+        [t.id],
+      ),
     ).toEqual(before);
     const withBody = await ticket({ todo: "- 区画の未 1\n- 区画の未 2" });
     await executed(withBody);
@@ -108,7 +109,9 @@ describe("K-578 完了の口：区画の道が無い姿（本物の DB）", () =
     await putBody(t, docOf(taskList(task("未", false))));
     const ctx: TenantContext = { tenantId: T.tenantId, userId: boss.id, role: "member", stepUpAt: null };
     const out = await withTenant(f.pool, ctx, (cl) =>
-      cl.query<{ v: { unchecked?: { body: number; specs: number } } }>("select app.ticket_complete($1, true) as v", [t.id]),
+      cl.query<{ v: { unchecked?: { body: number; specs: number } } }>("select app.ticket_complete($1, true) as v", [
+        t.id,
+      ]),
     );
     expect(out.rows[0]!.v.unchecked).toEqual({ body: 1, specs: 0 });
     const sig = await f.admin.query<{ args: string }>(
@@ -117,9 +120,8 @@ describe("K-578 完了の口：区画の道が無い姿（本物の DB）", () =
     expect(sig.rows.map((x) => x.args)).toEqual(["p_ticket uuid, p_confirmed boolean"]);
     const cnt = async (j: unknown) =>
       Number(
-        (
-          await f.admin.query<{ n: number }>("select app.ticket_body_unchecked($1::jsonb) as n", [JSON.stringify(j)])
-        ).rows[0]!.n,
+        (await f.admin.query<{ n: number }>("select app.ticket_body_unchecked($1::jsonb) as n", [JSON.stringify(j)]))
+          .rows[0]!.n,
       );
     expect(await cnt(null)).toBe(0);
     expect(await cnt({})).toBe(0);

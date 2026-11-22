@@ -62,7 +62,11 @@ test("K573-UI-001 入口：確認項目が 0 件で「AI に任せる」を押�
   await expect(reasonBox(page)).toHaveJSProperty("required", true);
   await expect(reasonBox(page)).toHaveValue("");
   await expect(reasonBox(page)).toHaveAttribute("placeholder", `例：${REASON}`);
-  await expect(d.locator(".k-dialog-actions").getByRole("button")).toHaveText(["やめる", "確認項目を足す", "理由を書いて任せる"]);
+  await expect(d.locator(".k-dialog-actions").getByRole("button")).toHaveText([
+    "やめる",
+    "確認項目を足す",
+    "理由を書いて任せる",
+  ]);
   await expect(goBtn(page)).toBeDisabled();
   expect(m.delegates).toHaveLength(0);
 });
@@ -143,7 +147,9 @@ test("K573-UI-006 入力：前に残した理由（getTicket の no_spec_reason�
   expect(m.delegates[0]).toEqual({ no_spec_reason: REASON });
 });
 
-test("K573-UI-013 入力：理由は 500 字まで。501 字入れても欄は 500 字で止まり、任せると体の理由は 500 字", async ({ page }) => {
+test("K573-UI-013 入力：理由は 500 字まで。501 字入れても欄は 500 字で止まり、任せると体の理由は 500 字", async ({
+  page,
+}) => {
   const m = await mockNoSpecs(page);
   await openDetail(page);
   await pressDelegate(page);
@@ -248,16 +254,25 @@ test("K573-UI-011 失敗：口が 503（E-PAGE-003）・409・E-CONN-001（PC �
   await reasonBox(page).fill(REASON);
   m.next = [failed()];
   await goBtn(page).click();
-  await expect(dlg(page).getByRole("alert").filter({ hasText: msg("E-PAGE-003") })).toBeVisible();
+  await expect(
+    dlg(page)
+      .getByRole("alert")
+      .filter({ hasText: msg("E-PAGE-003") }),
+  ).toBeVisible();
   await expect(reasonBox(page)).toHaveValue(REASON);
   await expect(goBtn(page)).toBeEnabled();
   m.next = [noPc()];
   await goBtn(page).click();
   await expect(dlg(page).getByText(msg("E-CONN-001"), { exact: false })).toBeVisible();
-  await expect(dlg(page).getByRole("link", { name: "PC をつなぐ", exact: true })).toHaveAttribute("href", "/setup/bridge");
+  await expect(dlg(page).getByRole("link", { name: "PC をつなぐ", exact: true })).toHaveAttribute(
+    "href",
+    "/setup/bridge",
+  );
   m.next = [tooMany(60)];
   await goBtn(page).click();
-  await expect(dlg(page).getByText("押しすぎです。60 秒たってから、もう一度押してください", { exact: true })).toBeVisible();
+  await expect(
+    dlg(page).getByText("押しすぎです。60 秒たってから、もう一度押してください", { exact: true }),
+  ).toBeVisible();
   await expect(goBtn(page)).toBeDisabled();
   await expect(reasonBox(page)).toHaveValue(REASON);
   expect(m.delegates).toHaveLength(3);
@@ -330,7 +345,13 @@ test("K573-UI-015 画面：キーボードだけで、「AI に任せる」を E
   await expect.poll(() => m.delegates.length).toBe(1);
 });
 
-const pair = (name: string, sel: string, props: string[]): FidelityPair => ({ name, role: name, canvas: sel, app: sel, props });
+const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
+  name,
+  role: name,
+  canvas: sel,
+  app: sel,
+  props,
+});
 const TXT = ["font-size", "font-weight", "color", "line-height"];
 const D_PAIRS: FidelityPair[] = [
   pair("dialog", ".k-dialog", ["x", "width", "background-color", "border-top-left-radius"]),
@@ -339,7 +360,16 @@ const D_PAIRS: FidelityPair[] = [
   pair("callout", ".k-callout", ["x", "width", "height", "background-color", "border-top-color"]),
   pair("callout-title", ".k-callout-title", [...TXT, "texts"]),
   pair("reason", ".k-dialog textarea", ["x", "width", "height", "font-size", "border-top-color", "background-color"]),
-  pair("acts", ".k-dialog-actions .k-btn", ["width", "height", "font-size", "color", "background-color", "border-top-color", "opacity", "texts"]),
+  pair("acts", ".k-dialog-actions .k-btn", [
+    "width",
+    "height",
+    "font-size",
+    "color",
+    "background-color",
+    "border-top-color",
+    "opacity",
+    "texts",
+  ]),
 ];
 test("K573-UI-016 画面：下絵との突き合わせ（f4v2-nospecs）：幅 375・768・1440 で小窓の箱・題・赤い注意（色・幅）・理由の欄・足の 3 つのボタン（押せない「理由を書いて任せる」の薄さを含む）が下絵と同じ（対象の行の字は番号・題名の違いを除く）", async ({
   browser,
@@ -392,10 +422,14 @@ test("K573-UI-018 入口の確かめ（ブラウザを使わない）：「確�
 });
 
 // X8：「AI に任せる」は下絵 v2 のとおり題の行に出る（F5 の帯は状態の知らせだけ）
-test("K573-UI-019 入口の置き場：「AI に任せる」は題の行（header.k-page-head の中）に 1 つだけ出て、帯（region「AI に任せる」）の中には無い。押すと同じ小窓が開き、止まった帯の中にも無い", async ({ page }) => {
+test("K573-UI-019 入口の置き場：「AI に任せる」は題の行（header.k-page-head の中）に 1 つだけ出て、帯（region「AI に任せる」）の中には無い。押すと同じ小窓が開き、止まった帯の中にも無い", async ({
+  page,
+}) => {
   await mockNoSpecs(page);
   await openDetail(page);
-  await expect(page.locator("header.k-page-head").getByRole("button", { name: "AI に任せる", exact: true })).toHaveCount(1);
+  await expect(
+    page.locator("header.k-page-head").getByRole("button", { name: "AI に任せる", exact: true }),
+  ).toHaveCount(1);
   await expect(page.getByRole("button", { name: "AI に任せる", exact: true })).toHaveCount(1);
   await expect(page.getByRole("region", { name: "AI に任せる" }).getByRole("button")).toHaveCount(0);
   await delegateBtn(page).click();
@@ -404,16 +438,30 @@ test("K573-UI-019 入口の置き場：「AI に任せる」は題の行（heade
 });
 
 // 承認のカードの「検査なし」の横に、確認項目を使わない理由を出す（getTicket の no_spec_reason・D-150.45）
-test("K573-UI-020 承認のカード：承認待ちの詳細で、確認の要約（検査なし）の横に「確認項目を使わない理由：…」が出る（決められる人の帯・決められない人の帯とも）。理由が無いチケットでは出ない", async ({ page }) => {
-  await mockNoSpecs(page, { specCount: 0, noSpecReason: REASON, band: { stage: "awaiting_approval", approval: pending() } });
+test("K573-UI-020 承認のカード：承認待ちの詳細で、確認の要約（検査なし）の横に「確認項目を使わない理由：…」が出る（決められる人の帯・決められない人の帯とも）。理由が無いチケットでは出ない", async ({
+  page,
+}) => {
+  await mockNoSpecs(page, {
+    specCount: 0,
+    noSpecReason: REASON,
+    band: { stage: "awaiting_approval", approval: pending() },
+  });
   await openDetail(page);
   await expect(bandOf(page)).toContainText(`確認項目を使わない理由：${REASON}`);
   const p2 = await page.context().newPage();
-  await mockNoSpecs(p2, { specCount: 0, noSpecReason: REASON, band: { stage: "awaiting_approval", approval: pending({ can_decide: false }) } });
+  await mockNoSpecs(p2, {
+    specCount: 0,
+    noSpecReason: REASON,
+    band: { stage: "awaiting_approval", approval: pending({ can_decide: false }) },
+  });
   await openDetail(p2);
   await expect(p2.getByRole("region", { name: "AI に任せる" })).toContainText(`確認項目を使わない理由：${REASON}`);
   const p3 = await page.context().newPage();
-  await mockNoSpecs(p3, { specCount: 0, noSpecReason: null, band: { stage: "awaiting_approval", approval: pending() } });
+  await mockNoSpecs(p3, {
+    specCount: 0,
+    noSpecReason: null,
+    band: { stage: "awaiting_approval", approval: pending() },
+  });
   await openDetail(p3);
   await expect(bandOf(p3)).not.toContainText("確認項目を使わない理由");
 });

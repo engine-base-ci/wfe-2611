@@ -51,10 +51,17 @@ export async function linkKinds(page: Page, ticketId: string): Promise<string[]>
   return ((r.data as { kind: string }[] | null) ?? []).map((x) => x.kind);
 }
 /** 口の読み直し：親の id（無ければ null）と段の鍵 */
-export async function stateOf(page: Page, ticketId: string): Promise<{ parent: string | null; stage: string | null; completed: boolean }> {
+export async function stateOf(
+  page: Page,
+  ticketId: string,
+): Promise<{ parent: string | null; stage: string | null; completed: boolean }> {
   const r = await readAs(page, `/tickets/${ticketId}`);
   expect(r.status, "詳細の読み直し").toBe(200);
-  const d = (r.data ?? {}) as { parent?: { id?: string } | null; stage?: { key?: string } | null; completed_at?: string | null };
+  const d = (r.data ?? {}) as {
+    parent?: { id?: string } | null;
+    stage?: { key?: string } | null;
+    completed_at?: string | null;
+  };
   return { parent: d.parent?.id ?? null, stage: d.stage?.key ?? null, completed: Boolean(d.completed_at) };
 }
 /** 段を作業中にする（口 updateTicket の段の組・段 7）。人が作業中にする画面は段 7 の物なので、この通しは同じ口を同じブラウザから呼ぶ。口の答えの番号を返す */
@@ -64,7 +71,11 @@ export async function startDoing(page: Page, ticketId: string): Promise<number> 
       const token = window.localStorage.getItem("kaname.token") ?? "";
       const res = await fetch(url, {
         method: "PATCH",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}`, "idempotency-key": `k456-${Math.random().toString(36).slice(2)}` },
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${token}`,
+          "idempotency-key": `k456-${Math.random().toString(36).slice(2)}`,
+        },
         body: JSON.stringify({ stage_key: "doing" }),
       });
       return res.status;
@@ -92,7 +103,8 @@ export async function appendAndFinish(page: Page, text: string): Promise<number>
 
 // ---------------------------------------------------------------- 確認項目（K-450・K-435）
 const specsBlock = (page: Page): Locator => page.getByRole("group", { name: "確認項目の欄", exact: true });
-export const specBox = (page: Page, title: string): Locator => specsBlock(page).getByRole("checkbox", { name: title, exact: true });
+export const specBox = (page: Page, title: string): Locator =>
+  specsBlock(page).getByRole("checkbox", { name: title, exact: true });
 /** 詳細の確認項目を開く（「開く」が在るときだけ押す）。確認項目を足す入口が出るまで待つ */
 export async function showSpecs(page: Page): Promise<void> {
   await expect(specsBlock(page)).toBeVisible();
@@ -123,7 +135,10 @@ export async function toggleSpec(page: Page, title: string): Promise<number> {
 /** 詳細の題の行の「版と差分」から頁へ移る（頁の見出しが出るまで待つ）。頁の道は /tickets/<id>/versions */
 export async function goVersions(page: Page, ticketId: string): Promise<void> {
   const head = page.locator("header.k-page-head");
-  await head.getByRole("button", { name: "版と差分", exact: true }).or(head.getByRole("link", { name: "版と差分", exact: true })).click();
+  await head
+    .getByRole("button", { name: "版と差分", exact: true })
+    .or(head.getByRole("link", { name: "版と差分", exact: true }))
+    .click();
   await expect.poll(() => new URL(page.url()).pathname, "版と差分の頁へ移る").toBe(`/tickets/${ticketId}/versions`);
   await expect(h1(page, "版と差分")).toBeVisible();
 }
@@ -175,7 +190,11 @@ export async function setParentOnDetail(page: Page, search: string, title: strin
   return (await res).status();
 }
 /** 親の小窓を開いて探し、候補に title が出るかを数える（「親にする」は押さない）。小窓（閉じる前）と候補を返す */
-export async function parentCandidates(page: Page, search: string, title: string): Promise<{ dialog: Locator; hits: Locator }> {
+export async function parentCandidates(
+  page: Page,
+  search: string,
+  title: string,
+): Promise<{ dialog: Locator; hits: Locator }> {
   await parentRow(page).getByRole("button", { name: PARENT_ENTRY, exact: true }).click();
   const d = page.getByRole("dialog", { name: PARENT_ENTRY, exact: true });
   await expect(d).toBeVisible();
@@ -190,9 +209,15 @@ export async function showLinks(page: Page): Promise<void> {
   await linkCard(page).scrollIntoViewIfNeeded();
   await expect(linkCard(page).getByRole("heading", { level: 3, name: /^つながり \d+$/ })).toBeVisible();
 }
-export const linkRow = (page: Page, text: string): Locator => linkCard(page).getByRole("listitem").filter({ hasText: text });
+export const linkRow = (page: Page, text: string): Locator =>
+  linkCard(page).getByRole("listitem").filter({ hasText: text });
 /** 「つながりを足す」→ 種類 → 探して題名で選ぶ（「つなぐ」は押さない）。小窓を返す */
-export async function openLinkDialog(page: Page, kind: "関連" | "派生元", search: string, title: string): Promise<Locator> {
+export async function openLinkDialog(
+  page: Page,
+  kind: "関連" | "派生元",
+  search: string,
+  title: string,
+): Promise<Locator> {
   await linkCard(page).getByRole("button", { name: "つながりを足す", exact: true }).click();
   const d = page.getByRole("dialog", { name: "つながりを足す", exact: true });
   await expect(d).toBeVisible();

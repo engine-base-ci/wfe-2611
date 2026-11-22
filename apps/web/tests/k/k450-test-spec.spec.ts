@@ -47,7 +47,13 @@ import {
   toastOf,
 } from "./test-spec-mock";
 
-const T = ["請求書が宛先に届いている", "PDF の合計が請求額と合う", "請求額が明細の合計と合っている", "承認する人が中身を見る", "送る前に文面を目で見る"];
+const T = [
+  "請求書が宛先に届いている",
+  "PDF の合計が請求額と合う",
+  "請求額が明細の合計と合っている",
+  "承認する人が中身を見る",
+  "送る前に文面を目で見る",
+];
 const lines = (page: Page) => specsOf(page).getByRole("listitem");
 const editor = (page: Page) => specsOf(page).getByRole("textbox", { name: "確認項目の文", exact: true });
 const reopen = async (page: Page): Promise<void> => {
@@ -63,7 +69,9 @@ const typeInto = async (page: Page, text: string): Promise<void> => {
 };
 const press = (page: Page) => dialogOf(page).getByRole("button", { name: "足す", exact: true });
 
-test("K450-UI-001 詳細・閉じた形（件数 4）：「4 件 ・」の字と「開く」のボタンだけが出て、行も「＋ 確認項目を足す」も出ず、listTestSpecs は 0 回", async ({ page }) => {
+test("K450-UI-001 詳細・閉じた形（件数 4）：「4 件 ・」の字と「開く」のボタンだけが出て、行も「＋ 確認項目を足す」も出ず、listTestSpecs は 0 回", async ({
+  page,
+}) => {
   const m = await openSpecs(page, { specs: fiveSpecs().slice(0, 4), closed: true });
   await expect(specsOf(page)).toContainText("4 件");
   await expect(openBtn(page)).toBeVisible();
@@ -142,13 +150,17 @@ test("K450-UI-005 文の形（画面で先に止める）：空・空白だけ�
   expect(m.adds[1]).toEqual({ title: "前後に空白" });
 });
 
-test("K450-UI-006 口が 422（欄 title・口の文）：小窓の欄の下に口の文が出て、小窓は開いたまま書いた中身が残り、行は増えない", async ({ page }) => {
+test("K450-UI-006 口が 422（欄 title・口の文）：小窓の欄の下に口の文が出て、小窓は開いたまま書いた中身が残り、行は増えない", async ({
+  page,
+}) => {
   const m = await openSpecs(page);
   m.force.add = [invalid("title", "確かめることの形が正しくありません")];
   await typeInto(page, "形の合わない文");
   await press(page).click();
   await expect(dialogOf(page)).toContainText("確かめることの形が正しくありません");
-  await expect(dialogOf(page).getByRole("textbox", { name: "確かめること", exact: true })).toHaveValue("形の合わない文");
+  await expect(dialogOf(page).getByRole("textbox", { name: "確かめること", exact: true })).toHaveValue(
+    "形の合わない文",
+  );
   await expect(lines(page)).toHaveCount(5);
 });
 
@@ -166,7 +178,9 @@ test("K450-UI-007 足すが口に断られる（409 E-SPEC-001・403・404・503
     m.force.add = [reply];
     await press(page).click();
     await expect(dialogOf(page).getByRole("alert")).toContainText(text);
-    await expect(dialogOf(page).getByRole("textbox", { name: "確かめること", exact: true })).toHaveValue("断られても残る文");
+    await expect(dialogOf(page).getByRole("textbox", { name: "確かめること", exact: true })).toHaveValue(
+      "断られても残る文",
+    );
     await expect(lines(page)).toHaveCount(5);
   }
   await press(page).click();
@@ -191,7 +205,9 @@ test("K450-UI-008 チェックを付ける：箱を押すと updateTestSpec が 
   await expect(boxOf(page, T[2]!)).toBeChecked();
 });
 
-test("K450-UI-009 チェックを外す（付いた行の箱を押す）：{ version, checked: false } が 1 回・箱が外れ・読み直しても外れたまま・文のボタンが押せる形に戻る", async ({ page }) => {
+test("K450-UI-009 チェックを外す（付いた行の箱を押す）：{ version, checked: false } が 1 回・箱が外れ・読み直しても外れたまま・文のボタンが押せる形に戻る", async ({
+  page,
+}) => {
   const m = await openSpecs(page);
   await expect(textBtn(page, T[0]!)).toHaveAttribute("aria-disabled", "true");
   await boxOf(page, T[0]!).uncheck();
@@ -244,7 +260,9 @@ test("K450-UI-011 チェックが付いた行の文：文のボタンは aria-di
   await expect(editor(page)).toBeVisible();
 });
 
-test("K450-UI-012 「外す」を押す（真ん中の行）：deleteTestSpec が 1 回・行が消えて残りは並びのまま・読み直して開き直しても無く・チェックが付いた行も外せる", async ({ page }) => {
+test("K450-UI-012 「外す」を押す（真ん中の行）：deleteTestSpec が 1 回・行が消えて残りは並びのまま・読み直して開き直しても無く・チェックが付いた行も外せる", async ({
+  page,
+}) => {
   const m = await openSpecs(page);
   await rmBtn(page, T[2]!).click();
   await expect.poll(() => m.deletes.length).toBe(1);
@@ -372,7 +390,9 @@ test("K450-UI-017 行の操作が 403（書けない人・can_edit は true）�
   await expect(toastOf(page, FORBIDDEN_TEXT).first()).toBeHidden({ timeout: 9000 });
 });
 
-test("K450-UI-018 行が先に外された（404）：小さな知らせに正本の文（E-PAGE-001）が出て、一覧が 1 回読み直され、その行が消える", async ({ page }) => {
+test("K450-UI-018 行が先に外された（404）：小さな知らせに正本の文（E-PAGE-001）が出て、一覧が 1 回読み直され、その行が消える", async ({
+  page,
+}) => {
   const m = await openSpecs(page);
   m.force.remove = [notFound()];
   m.specs = m.specs.filter((s) => s.title !== T[2]);
@@ -383,7 +403,9 @@ test("K450-UI-018 行が先に外された（404）：小さな知らせに正�
   await expect(lines(page)).toHaveCount(4);
 });
 
-test("K450-UI-019 行の操作が 503（E-PAGE-003）：小さな知らせに正本の文が出て行は変わらず（口の行も変わっていない）、もう一度操作すると通る", async ({ page }) => {
+test("K450-UI-019 行の操作が 503（E-PAGE-003）：小さな知らせに正本の文が出て行は変わらず（口の行も変わっていない）、もう一度操作すると通る", async ({
+  page,
+}) => {
   const m = await openSpecs(page);
   m.force.update = [failed()];
   await boxOf(page, T[2]!).check();
@@ -515,7 +537,13 @@ test("K450-UI-025 幅ごとのはみ出し：幅 375・768・1440 の詳細（20
 });
 
 // ---------------------------------------------------------------- 下絵との突き合わせ（確認項目の欄の中。位置と行の高さは比べない）
-const pair = (name: string, sel: string, props: string[]): FidelityPair => ({ name, role: name, canvas: sel, app: sel, props });
+const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
+  name,
+  role: name,
+  canvas: sel,
+  app: sel,
+  props,
+});
 const TXT = ["font-size", "color", "texts"];
 const CTRL = ["width", "height", "font-size", "color", "background-color", "border-top-color", "opacity", "texts"];
 const SPEC_PAIRS: FidelityPair[] = [
@@ -553,7 +581,10 @@ const STATES: MockState[] = [
   {
     id: "f4v2-spec-edit",
     what: "その場で直している行の入力（チェックの付いた行は押せない）",
-    pairs: [...SPEC_PAIRS, pair("edit", ".k-f4d-specs .k-f4d-spec-edit .k-input", ["width", "height", "font-size", "border-top-color"])],
+    pairs: [
+      ...SPEC_PAIRS,
+      pair("edit", ".k-f4d-specs .k-f4d-spec-edit .k-input", ["width", "height", "font-size", "border-top-color"]),
+    ],
     setup: async (page, w) => {
       await detailOpen(page, w);
       await lines(page).first().getByRole("button", { name: T[0], exact: true }).click();
@@ -585,7 +616,11 @@ const STATES: MockState[] = [
 for (const s of STATES) {
   test(`K450-UI-026 下絵との突き合わせ（${s.id}）：幅 375・768・1440 で ${s.what}が下絵と同じ`, async ({ browser }) => {
     for (const w of WIDTHS) {
-      const { rows, bad } = await matchMock(browser, s.id, w, (page) => s.setup(page, w), { base: "/dev/mock/f4v2", pairs: s.pairs, blur: true });
+      const { rows, bad } = await matchMock(browser, s.id, w, (page) => s.setup(page, w), {
+        base: "/dev/mock/f4v2",
+        pairs: s.pairs,
+        blur: true,
+      });
       expect(rows.length, `${s.id} 幅 ${w}：比べた値が 0 件`).toBeGreaterThan(0);
       expect(bad, bad.join("\n")).toEqual([]);
     }
@@ -593,25 +628,39 @@ for (const s of STATES) {
 }
 
 // 合図 kaname:f4:open-spec-add（K-573 の「確認項目を足す」が出す）を聞いて、足す小窓を開く（作る面は聞かない）
-test("K450-UI-027 合図を聞く：詳細で window に kaname:f4:open-spec-add（detail は { ticketId }）を出すと足す小窓が開く・口は 0 回。別のチケットの id・作る面では開かない", async ({ page }) => {
+test("K450-UI-027 合図を聞く：詳細で window に kaname:f4:open-spec-add（detail は { ticketId }）を出すと足す小窓が開く・口は 0 回。別のチケットの id・作る面では開かない", async ({
+  page,
+}) => {
   const m = await mockTestSpecs(page, { specs: fiveSpecs() });
   await openHost(page, { mode: "detail", count: 5 });
   const reqs = (): number => m.reads + m.adds.length + m.updates.length + m.deletes.length;
   const before = reqs();
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent("kaname:f4:open-spec-add", { detail: { ticketId: "00000000-0000-4000-8000-0000000000ff" } })));
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new CustomEvent("kaname:f4:open-spec-add", { detail: { ticketId: "00000000-0000-4000-8000-0000000000ff" } }),
+    ),
+  );
   await expect(dialogOf(page)).toHaveCount(0);
-  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("kaname:f4:open-spec-add", { detail: { ticketId: id } })), TICKET);
+  await page.evaluate(
+    (id) => window.dispatchEvent(new CustomEvent("kaname:f4:open-spec-add", { detail: { ticketId: id } })),
+    TICKET,
+  );
   await expect(dialogOf(page)).toBeVisible();
   expect(reqs(), "小窓を開くだけで口は呼ばない").toBe(before);
   const p2 = await page.context().newPage();
   await mockTestSpecs(p2);
   await openHost(p2, { mode: "create" });
-  await p2.evaluate((id) => window.dispatchEvent(new CustomEvent("kaname:f4:open-spec-add", { detail: { ticketId: id } })), TICKET);
+  await p2.evaluate(
+    (id) => window.dispatchEvent(new CustomEvent("kaname:f4:open-spec-add", { detail: { ticketId: id } })),
+    TICKET,
+  );
   await expect(dialogOf(p2)).toHaveCount(0);
 });
 
 // 足す小窓を外（親）から開ける口：K-571 が詳細の一番上で合図を聞き、パネルが閉じていても・パネルの無い形でも足す小窓を開けるようにする（X7）
-test("K450-UI-028 外から開ける：SpecsItem に addOpen を渡すと（親が開閉を持つ）畳んだままでも足す小窓が開き、口は 0 回・自分では合図を聞かない。SpecAddOnly（小窓だけ）は開くと足せて、足すと口が 1 回・小窓が閉じて onOpenChange(false)", async ({ page }) => {
+test("K450-UI-028 外から開ける：SpecsItem に addOpen を渡すと（親が開閉を持つ）畳んだままでも足す小窓が開き、口は 0 回・自分では合図を聞かない。SpecAddOnly（小窓だけ）は開くと足せて、足すと口が 1 回・小窓が閉じて onOpenChange(false)", async ({
+  page,
+}) => {
   const m = await mockTestSpecs(page, { specs: fiveSpecs() });
   await openHost(page, { mode: "detail", count: 5, ext: "controlled" });
   const reqs = (): number => m.reads + m.adds.length + m.updates.length + m.deletes.length;
@@ -621,7 +670,10 @@ test("K450-UI-028 外から開ける：SpecsItem に addOpen を渡すと（親�
   expect(reqs(), "外から開いても口は呼ばない（読むのは「開く」を押したときだけ）").toBe(before);
   await page.getByRole("button", { name: "やめる", exact: true }).click();
   await expect(dialogOf(page)).toHaveCount(0);
-  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("kaname:f4:open-spec-add", { detail: { ticketId: id } })), TICKET);
+  await page.evaluate(
+    (id) => window.dispatchEvent(new CustomEvent("kaname:f4:open-spec-add", { detail: { ticketId: id } })),
+    TICKET,
+  );
   await expect(dialogOf(page), "addOpen を渡した親が合図を聞く＝SpecsItem は自分では聞かない").toHaveCount(0);
   const p2 = await page.context().newPage();
   const m2 = await mockTestSpecs(p2, { specs: fiveSpecs() });
@@ -638,11 +690,15 @@ test("K450-MK-001 共有の名前：test-spec-mock.ts が K-452 の links-mock.t
   const names = (file: string): string[] => {
     const m = readFileSync(join(HERE, file), "utf8").match(/import\s*\{([^}]+)\}\s*from\s*"\.\/test-spec-mock"/);
     expect(m, `${file} に test-spec-mock の import が無い`).not.toBeNull();
-    return m![1]!.split(",").map((s) => s.trim().replace(/^type\s+/, "")).filter(Boolean);
+    return m![1]!
+      .split(",")
+      .map((s) => s.trim().replace(/^type\s+/, ""))
+      .filter(Boolean);
   };
   const want = [...names("links-mock.ts"), ...names("k452-links.spec.ts")];
   expect(want.length).toBeGreaterThanOrEqual(7);
-  for (const n of want) expect((shared as Record<string, unknown>)[n], `test-spec-mock.ts に ${n} が無い`).toBeDefined();
+  for (const n of want)
+    expect((shared as Record<string, unknown>)[n], `test-spec-mock.ts に ${n} が無い`).toBeDefined();
 });
 
 test("K450-MK-002 前の版の物が無い：features/F4/specs/・app/(dev)/dev/f4-specs/・test-spec-mock.ts に、check_kind・judge_type・off_reason・judge_types・lintTestSpecs・「抜けを点検」・「判定のしかた」が 1 つも無い", () => {

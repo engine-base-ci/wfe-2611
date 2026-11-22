@@ -25,7 +25,12 @@ let boss: TenantContext;
 let other: TenantContext;
 let kindA: string;
 
-type Reply = { ok?: boolean; unchanged?: boolean; error?: string; row?: { id: string; title: string; checked: boolean; position: number; source: string } };
+type Reply = {
+  ok?: boolean;
+  unchanged?: boolean;
+  error?: string;
+  row?: { id: string; title: string; checked: boolean; position: number; source: string };
+};
 const callAi = async (ctx: TenantContext, spec: string, checked?: boolean): Promise<Reply> =>
   withTenant(app, ctx, async (c) => {
     const r =
@@ -37,7 +42,9 @@ const callAi = async (ctx: TenantContext, spec: string, checked?: boolean): Prom
 const one = async (sql: string, p: unknown[] = []) => (await admin.query<{ id: string }>(sql, p)).rows[0]!.id;
 /** チケットを管理の接続で直に入れる（行の守りの外）。確認項目の行も直に入れる */
 const ticketWithSpec = async (title = "宛名を確かめる"): Promise<{ ticket: string; spec: string }> => {
-  const stage = await one("select id from ticket_stages where tenant_id = $1 and key = 'todo' and deleted_at is null", [S.tenantA]);
+  const stage = await one("select id from ticket_stages where tenant_id = $1 and key = 'todo' and deleted_at is null", [
+    S.tenantA,
+  ]);
   const ticket = await one(
     `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, assignee_member_id, created_by, updated_by)
      values ($1, $2, '', $3, $4, '請求書を送る', $5, $5, $5) returning id`,
@@ -51,21 +58,32 @@ const ticketWithSpec = async (title = "宛名を確かめる"): Promise<{ ticket
 };
 const specRow = async (id: string) =>
   (
-    await admin.query<{ version: number; checked_at: Date | null; checked_by_member_id: string | null; checked_by_ai: boolean }>(
-      "select version, checked_at, checked_by_member_id, checked_by_ai from test_specs where id = $1",
-      [id],
-    )
+    await admin.query<{
+      version: number;
+      checked_at: Date | null;
+      checked_by_member_id: string | null;
+      checked_by_ai: boolean;
+    }>("select version, checked_at, checked_by_member_id, checked_by_ai from test_specs where id = $1", [id])
   ).rows[0]!;
 const lines = async (ticket: string) =>
   (
-    await admin.query<{ author_member_id: string | null; body: string; changes: { field: string; from: unknown; to: unknown; note?: string }[] }>(
+    await admin.query<{
+      author_member_id: string | null;
+      body: string;
+      changes: { field: string; from: unknown; to: unknown; note?: string }[];
+    }>(
       "select author_member_id, body, changes from ticket_messages where ticket_id = $1 and kind = 'change' order by created_at, id",
       [ticket],
     )
   ).rows;
 const audits = async (spec: string) =>
   Number(
-    (await admin.query<{ n: string }>("select count(*) as n from audit_events where action = 'test_spec.check_ai' and target_id = $1", [spec])).rows[0]!.n,
+    (
+      await admin.query<{ n: string }>(
+        "select count(*) as n from audit_events where action = 'test_spec.check_ai' and target_id = $1",
+        [spec],
+      )
+    ).rows[0]!.n,
   );
 
 beforeAll(async () => {
@@ -94,11 +112,19 @@ describe("K-435 機械・AI がチェックを付ける・外す（app.test_spec
     const r = await callAi(boss, spec, true);
     expect(r.ok).toBe(true);
     expect(r.row).toMatchObject({ id: spec, title: "宛名を確かめる", checked: true, position: 1, source: "manual" });
-    expect(await specRow(spec)).toMatchObject({ checked_by_member_id: null, checked_by_ai: true, version: before.version + 1 });
+    expect(await specRow(spec)).toMatchObject({
+      checked_by_member_id: null,
+      checked_by_ai: true,
+      version: before.version + 1,
+    });
     expect((await specRow(spec)).checked_at).not.toBeNull();
     const ls = await lines(ticket);
     expect(ls).toEqual([
-      { author_member_id: null, body: "AI が確認項目『宛名を確かめる』にチェックを付けました", changes: [{ field: "test_spec", from: false, to: true, note: "宛名を確かめる" }] },
+      {
+        author_member_id: null,
+        body: "AI が確認項目『宛名を確かめる』にチェックを付けました",
+        changes: [{ field: "test_spec", from: false, to: true, note: "宛名を確かめる" }],
+      },
     ]);
     expect(await audits(spec)).toBe(1);
     const again = await callAi(boss, spec);
@@ -115,7 +141,12 @@ describe("K-435 機械・AI がチェックを付ける・外す（app.test_spec
     const r = await callAi(boss, spec, false);
     expect(r.ok).toBe(true);
     expect(r.row!.checked).toBe(false);
-    expect(await specRow(spec)).toMatchObject({ checked_at: null, checked_by_member_id: null, checked_by_ai: false, version: mid.version + 1 });
+    expect(await specRow(spec)).toMatchObject({
+      checked_at: null,
+      checked_by_member_id: null,
+      checked_by_ai: false,
+      version: mid.version + 1,
+    });
     const ls = await lines(ticket);
     expect(ls.length).toBe(2);
     expect(ls[1]).toEqual({

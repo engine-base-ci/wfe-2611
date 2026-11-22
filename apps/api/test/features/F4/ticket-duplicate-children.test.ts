@@ -4,8 +4,34 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { docToText } from "@kaname/contracts";
 import {
-  ALL, T, addChild, childCopyDoc, bodyOf, childrenOf, closeDup, count, create, createOk, derivedFrom, f, failOn, jst, json, linksOf, mate, newBody, noFields, q,
-  setupDup, snapshot, specsOf, task, third, valuesOf, writer, makeSource,
+  ALL,
+  T,
+  addChild,
+  childCopyDoc,
+  bodyOf,
+  childrenOf,
+  closeDup,
+  count,
+  create,
+  createOk,
+  derivedFrom,
+  f,
+  failOn,
+  jst,
+  json,
+  linksOf,
+  mate,
+  newBody,
+  noFields,
+  q,
+  setupDup,
+  snapshot,
+  specsOf,
+  task,
+  third,
+  valuesOf,
+  writer,
+  makeSource,
 } from "./ticket-duplicate.harness.js";
 
 beforeAll(setupDup, 60_000);
@@ -19,11 +45,24 @@ describe("K-438 子を写す（口・本物の DB）", () => {
     const c3 = await addChild(src["id"], "種別が消えた子");
     await addChild(c1["id"], "孫 A");
     const gone = await addChild(src["id"], "消した子");
-    await f.admin.query("update tickets set deleted_at = now(), deleted_by = $2 where id = $1", [gone["id"], writer.id]);
-    const imp = (await q<{ id: string }>("insert into ticket_imports (tenant_id, uploaded_by, scope_id, source, created_by) values ($1, $2, $3, 'generic', $2) returning id", [T.tenantId, mate.id, T.rootScope]))[0]!;
+    await f.admin.query("update tickets set deleted_at = now(), deleted_by = $2 where id = $1", [
+      gone["id"],
+      writer.id,
+    ]);
+    const imp = (
+      await q<{ id: string }>(
+        "insert into ticket_imports (tenant_id, uploaded_by, scope_id, source, created_by) values ($1, $2, $3, 'generic', $2) returning id",
+        [T.tenantId, mate.id, T.rootScope],
+      )
+    )[0]!;
     const hidden = await addChild(src["id"], "他の人の取り込み中の子");
     await f.admin.query("update tickets set draft_import_id = $2 where id = $1", [hidden["id"], imp.id]);
-    const dead = (await q<{ id: string }>("insert into ticket_kinds (tenant_id, name, deleted_at) values ($1, '消した種別', now()) returning id", [T.tenantId]))[0]!.id;
+    const dead = (
+      await q<{ id: string }>(
+        "insert into ticket_kinds (tenant_id, name, deleted_at) values ($1, '消した種別', now()) returning id",
+        [T.tenantId],
+      )
+    )[0]!.id;
     await f.admin.query("update tickets set kind_id = $2 where id = $1", [c3["id"], dead]);
     const t = await createOk(writer, newBody({ duplicate_of: src["id"], copy: ["children"] }));
     const kids = await childrenOf(t["id"]);
@@ -55,10 +94,19 @@ describe("K-438 子を写す（口・本物の DB）", () => {
   it("K438-API-014 子の本文：チェックの箱は子でも外れる（doc も text も）・版 1。子には確認項目・項目の値・つながり（派生元を除く）・孫を付けない", async () => {
     const src = await makeSource();
     const c = await addChild(src["id"], "子 A");
-    await f.admin.query("insert into test_specs (tenant_id, ticket_id, check_kind, title, created_by) values ($1, $2, 'human', '子の確認', $3)", [T.tenantId, c["id"], writer.id]);
-    await f.admin.query("insert into ticket_field_values (tenant_id, ticket_id, field_id, value) select $1, $2, id, '\"子の値\"'::jsonb from custom_fields where tenant_id = $1 and name = 'メモ'", [T.tenantId, c["id"]]);
+    await f.admin.query(
+      "insert into test_specs (tenant_id, ticket_id, check_kind, title, created_by) values ($1, $2, 'human', '子の確認', $3)",
+      [T.tenantId, c["id"], writer.id],
+    );
+    await f.admin.query(
+      "insert into ticket_field_values (tenant_id, ticket_id, field_id, value) select $1, $2, id, '\"子の値\"'::jsonb from custom_fields where tenant_id = $1 and name = 'メモ'",
+      [T.tenantId, c["id"]],
+    );
     const other = await createOk(writer, newBody({ title: "子の関連の相手" }));
-    await f.admin.query("insert into ticket_links (tenant_id, from_ticket_id, to_ticket_id, kind) values ($1, $2, $3, 'related')", [T.tenantId, c["id"], other["id"]]);
+    await f.admin.query(
+      "insert into ticket_links (tenant_id, from_ticket_id, to_ticket_id, kind) values ($1, $2, $3, 'related')",
+      [T.tenantId, c["id"], other["id"]],
+    );
     expect((await bodyOf(c["id"]))!.body.text).toContain("[x] 子の作業");
     const t = await createOk(writer, newBody({ duplicate_of: src["id"], copy: ALL }));
     const k = (await childrenOf(t["id"]))[0]!;
@@ -83,7 +131,9 @@ describe("K-438 子を写す（口・本物の DB）", () => {
     expect(j["code"]).toBe("E-DUP-002");
     noFields(j);
     expect(await snapshot()).toEqual(before);
-    expect((await create(writer, newBody({ duplicate_of: src["id"], copy: ["body"], parent_ticket_id: b["id"] }))).status).toBe(201);
+    expect(
+      (await create(writer, newBody({ duplicate_of: src["id"], copy: ["body"], parent_ticket_id: b["id"] }))).status,
+    ).toBe(201);
   });
   it("K438-API-016 子の担当者（作った人でない人）に受け箱の「担当になりました」が 1 つずつ。作った人の子には出ない", async () => {
     const src = await makeSource();
@@ -92,7 +142,10 @@ describe("K-438 子を写す（口・本物の DB）", () => {
     await addChild(src["id"], "自分の子", { assignee_member_id: writer.id });
     const t = await createOk(writer, newBody({ duplicate_of: src["id"], copy: ["children"] }));
     const ids = (await childrenOf(t["id"])).map((k) => k.id);
-    const n = await q<{ member_id: string }>("select member_id from notifications where event_kind_id = 'ticket.assigned' and payload->>'ticket_id' = any($1::text[])", [ids]);
+    const n = await q<{ member_id: string }>(
+      "select member_id from notifications where event_kind_id = 'ticket.assigned' and payload->>'ticket_id' = any($1::text[])",
+      [ids],
+    );
     expect(n.map((x) => x.member_id)).toEqual([third.id, third.id]);
   });
   it("K438-API-025 失敗（手順 S1）：子を書く途中で DB が落ちる × 作る：500・複製・本文・確認項目・項目の値・線・子・お知らせ・証跡が前のまま（全部戻る）", async () => {
@@ -113,7 +166,11 @@ describe("K-438 子を写す（口・本物の DB）", () => {
   it("K438-API-026 失敗（手順 S2）：子の担当者へのお知らせ（受け箱の行）を書く所で DB が落ちる × 作る：500・何も残らない", async () => {
     const src = await makeSource();
     await addChild(src["id"], "お知らせで落ちる子");
-    const restore = await failOn("k438_fail_s2", "notifications", `new.event_kind_id = 'ticket.assigned' and new.member_id = '${third.id}'`);
+    const restore = await failOn(
+      "k438_fail_s2",
+      "notifications",
+      `new.event_kind_id = 'ticket.assigned' and new.member_id = '${third.id}'`,
+    );
     const before = await snapshot();
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {

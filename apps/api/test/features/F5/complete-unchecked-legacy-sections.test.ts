@@ -97,9 +97,10 @@ describe("K-566 完了の口の直し：実施事項の番号の入力と前の�
     );
     expect(await completeAndCount(t)).toEqual({ body: 1, specs: 0 });
     expect(
-      await one("select version, body->>'text' as text from ticket_sections where ticket_id = $1 and section_key = 'todo'", [
-        t.id,
-      ]),
+      await one(
+        "select version, body->>'text' as text from ticket_sections where ticket_id = $1 and section_key = 'todo'",
+        [t.id],
+      ),
     ).toEqual(before);
   });
 
@@ -123,14 +124,12 @@ describe("K-566 完了の口の直し：実施事項の番号の入力と前の�
     ]);
     const cnt = async (j: unknown) =>
       Number(
-        (
-          await f.admin.query<{ n: number }>("select app.ticket_body_unchecked($1::jsonb) as n", [JSON.stringify(j)])
-        ).rows[0]!.n,
+        (await f.admin.query<{ n: number }>("select app.ticket_body_unchecked($1::jsonb) as n", [JSON.stringify(j)]))
+          .rows[0]!.n,
       );
     expect(await cnt(null)).toBe(0);
     expect(await cnt({})).toBe(0);
     expect(await cnt("文字")).toBe(0);
     expect(await cnt(docOf(taskList(task("a", false, [taskList(task("b", false))]))))).toBe(2);
   });
-
 });

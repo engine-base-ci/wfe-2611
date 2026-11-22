@@ -132,7 +132,9 @@ test("K446-UI-002 入力：小窓の中身は、題名（元のまま・「元�
   await expect(dlg(page).locator(".k-f4-dup-row").filter({ hasText: "本文" }).first()).toContainText(
     "本文の中のチェックの箱は外して写します。日付や金額は、写したあとで直してください",
   );
-  await expect(dlg(page).locator(".k-f4-dup-row").filter({ hasText: "確認項目" })).toContainText("チェックは外して写します");
+  await expect(dlg(page).locator(".k-f4-dup-row").filter({ hasText: "確認項目" })).toContainText(
+    "チェックは外して写します",
+  );
   const files = check(page, "添付");
   await expect(files).not.toBeChecked();
   await expect(files).toBeDisabled();

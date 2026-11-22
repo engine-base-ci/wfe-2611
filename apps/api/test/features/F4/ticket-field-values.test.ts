@@ -81,7 +81,10 @@ async function world(): Promise<World> {
   await ready();
   const c = await f.company(`K564 の会社 ${Math.random().toString(36).slice(2, 7)}`, "FV");
   const kindId = (
-    await f.admin.query<{ id: string }>("select id from ticket_kinds where tenant_id = $1 and name = 'タスク' and deleted_at is null", [c.tenantId])
+    await f.admin.query<{ id: string }>(
+      "select id from ticket_kinds where tenant_id = $1 and name = 'タスク' and deleted_at is null",
+      [c.tenantId],
+    )
   ).rows[0]!.id;
   const boss = await f.person(c.tenantId, c.rootScope, { name: "高本", ticketAbility: "edit" });
   const mate = await f.person(c.tenantId, c.rootScope, { name: "営業の人", ticketAbility: "edit" });
@@ -115,10 +118,17 @@ async function fld(
     )
   ).rows[0]!.id;
   for (const k of o.kinds ?? [])
-    await f.admin.query("insert into custom_field_kinds (tenant_id, field_id, kind_id) values ($1, $2, $3)", [w.tenantId, id, k]);
+    await f.admin.query("insert into custom_field_kinds (tenant_id, field_id, kind_id) values ($1, $2, $3)", [
+      w.tenantId,
+      id,
+      k,
+    ]);
   return { id, options };
 }
-async function mk(w: World, o: { assignee?: string | null; kind?: string } = {}): Promise<{ id: string; number: string }> {
+async function mk(
+  w: World,
+  o: { assignee?: string | null; kind?: string } = {},
+): Promise<{ id: string; number: string }> {
   const r = await f.admin.query<{ id: string; number: string }>(
     `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, due_on, assignee_member_id)
      select $1, $2, 'pending', $3, (select id from ticket_stages where tenant_id = $1 and key = 'todo'), '項目を入れるチケット', $4::date, $5
@@ -137,17 +147,28 @@ const live = async (ticket: string): Promise<Record<string, unknown>> =>
     ).rows.map((r) => [r.field_id, r.value]),
   );
 const rowsOf = async (ticket: string): Promise<number> =>
-  Number((await f.admin.query<{ n: string }>("select count(*) as n from ticket_field_values where ticket_id = $1", [ticket])).rows[0]!.n);
+  Number(
+    (await f.admin.query<{ n: string }>("select count(*) as n from ticket_field_values where ticket_id = $1", [ticket]))
+      .rows[0]!.n,
+  );
 const lines = async (id: string) =>
   (
-    await f.admin.query<{ body: string; changes: { field: string; from: unknown; to: unknown; raw_from: unknown; raw_to: unknown }[]; author_member_id: string | null }>(
+    await f.admin.query<{
+      body: string;
+      changes: { field: string; from: unknown; to: unknown; raw_from: unknown; raw_to: unknown }[];
+      author_member_id: string | null;
+    }>(
       "select body, changes, author_member_id from ticket_messages where ticket_id = $1 and kind = 'change' order by created_at, id",
       [id],
     )
   ).rows;
 const audits = async (tenantId: string): Promise<Json[]> =>
-  (await f.admin.query("select * from audit_events where tenant_id = $1 and action = 'ticket.field_values' order by occurred_at", [tenantId]))
-    .rows as Json[];
+  (
+    await f.admin.query(
+      "select * from audit_events where tenant_id = $1 and action = 'ticket.field_values' order by occurred_at",
+      [tenantId],
+    )
+  ).rows as Json[];
 const notesOf = async (ticketId: string): Promise<Json[]> =>
   (
     await f.admin.query(
@@ -172,10 +193,17 @@ async function refuse(r: Response, status: 404 | 409, code: string, label: strin
   bare(j);
 }
 const fieldsSet = (who: { id: string; tenantId: string }, ticket: string, p: object, create = false): Promise<Json> =>
-  withTenant(f.pool, { tenantId: who.tenantId, userId: who.id, role: "member", stepUpAt: null }, async (cl) =>
-    (
-      await cl.query<{ v: Json }>("select app.ticket_fields_set($1::uuid, $2::jsonb, $3::boolean) as v", [ticket, JSON.stringify(p), create])
-    ).rows[0]!.v,
+  withTenant(
+    f.pool,
+    { tenantId: who.tenantId, userId: who.id, role: "member", stepUpAt: null },
+    async (cl) =>
+      (
+        await cl.query<{ v: Json }>("select app.ticket_fields_set($1::uuid, $2::jsonb, $3::boolean) as v", [
+          ticket,
+          JSON.stringify(p),
+          create,
+        ])
+      ).rows[0]!.v,
   );
 
 /** 指定した表への insert だけを、その条件のときに落とす引き金（ほかの会社・ほかの試験に当たらない） */
@@ -184,7 +212,9 @@ async function failingInsert(table: string, cond: string, body: () => Promise<vo
   await f.admin.query(
     `create function public.${name}() returns trigger language plpgsql as $$ begin raise exception 'K-564 の試験でわざと落とした'; end $$`,
   );
-  await f.admin.query(`create trigger ${name} before insert on ${table} for each row when (${cond}) execute function public.${name}()`);
+  await f.admin.query(
+    `create trigger ${name} before insert on ${table} for each row when (${cond}) execute function public.${name}()`,
+  );
   try {
     await body();
   } finally {
@@ -212,7 +242,9 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
     expect(ls.length).toBe(1);
     expect(ls[0]!.author_member_id).toBe(w.boss.id);
     expect(ls[0]!.body).toBe("高本が顧客名を（空） → 山田商事に変えました");
-    expect(ls[0]!.changes).toEqual([{ field: `field:${cust.id}`, from: null, to: "山田商事", raw_from: null, raw_to: "山田商事" }]);
+    expect(ls[0]!.changes).toEqual([
+      { field: `field:${cust.id}`, from: null, to: "山田商事", raw_from: null, raw_to: "山田商事" },
+    ]);
     expect(typeof d["message_id"]).toBe("string");
     const a = await audits(w.tenantId);
     expect(a.length).toBe(1);
@@ -282,11 +314,17 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
     const empty = await fld(w);
     const t = await mk(w, { assignee: w.mate.id });
     await patchOk(w.boss, t.id, { fields: { [cust.id]: "山田商事" } });
-    const at = (await f.admin.query<{ u: Date }>("select updated_at as u from tickets where id = $1", [t.id])).rows[0]!.u.toISOString();
+    const at = (
+      await f.admin.query<{ u: Date }>("select updated_at as u from tickets where id = $1", [t.id])
+    ).rows[0]!.u.toISOString();
     const d = await patchOk(w.boss, t.id, { fields: { [cust.id]: " 山田商事 ", [empty.id]: null } });
     expect(d["changed"]).toBe(false);
     expect(d["message_id"]).toBeNull();
-    expect((await f.admin.query<{ u: Date }>("select updated_at as u from tickets where id = $1", [t.id])).rows[0]!.u.toISOString()).toBe(at);
+    expect(
+      (
+        await f.admin.query<{ u: Date }>("select updated_at as u from tickets where id = $1", [t.id])
+      ).rows[0]!.u.toISOString(),
+    ).toBe(at);
     expect((await lines(t.id)).length).toBe(1);
     expect((await audits(w.tenantId)).length).toBe(1);
     expect((await notesOf(t.id)).length).toBe(1);
@@ -296,11 +334,18 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
   it("K564-API-005 必須の項目を空にする（null・空の文字・空白・空の並び）→ 409・E-FLD-004（欄なし）・同じ要求の別の項目も書かない。必須にした後でもともと空のチケットは、別の項目を直せる", async () => {
     const w = await world();
     const must = await fld(w, { name: "契約番号", required: true });
-    const mustMulti = await fld(w, { name: "担当部署", type: "multi_select", required: true, options: ["営業", "開発"] });
+    const mustMulti = await fld(w, {
+      name: "担当部署",
+      type: "multi_select",
+      required: true,
+      options: ["営業", "開発"],
+    });
     const other = await fld(w, { name: "メモ" });
     const mustChk = await fld(w, { name: "同意済み", type: "check", required: true });
     const t = await mk(w);
-    await patchOk(w.boss, t.id, { fields: { [must.id]: "K-100", [mustMulti.id]: [mustMulti.options[0]!.id], [mustChk.id]: true } });
+    await patchOk(w.boss, t.id, {
+      fields: { [must.id]: "K-100", [mustMulti.id]: [mustMulti.options[0]!.id], [mustChk.id]: true },
+    });
     for (const empty of [null, "", "　 ", [] as unknown[]]) {
       const body = { [must.id]: empty, [other.id]: "一緒に書くメモ" };
       await refuse(await set(w.boss, t.id, body), 409, "E-FLD-004", `契約番号を ${JSON.stringify(empty)}`);
@@ -309,7 +354,11 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
     // 必須のチェックは、チェックが付いていない（false・null）と必須を満たさない
     await refuse(await set(w.boss, t.id, { [mustChk.id]: false }), 409, "E-FLD-004", "必須のチェックを false に");
     await refuse(await set(w.boss, t.id, { [mustChk.id]: null }), 409, "E-FLD-004", "必須のチェックを null に");
-    expect(await live(t.id)).toEqual({ [must.id]: "K-100", [mustMulti.id]: [mustMulti.options[0]!.id], [mustChk.id]: true });
+    expect(await live(t.id)).toEqual({
+      [must.id]: "K-100",
+      [mustMulti.id]: [mustMulti.options[0]!.id],
+      [mustChk.id]: true,
+    });
     expect((await lines(t.id)).length).toBe(1);
     // 値を入れた後でも、必須でない項目だけを送れば空にできる／必須の項目に別の値を入れ直すのは通る
     await patchOk(w.boss, t.id, { fields: { [must.id]: "K-200" } });
@@ -342,14 +391,22 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
   it("K564-API-007 その種別に出ない項目 → 409・E-FLD-001（欄なし）。全部の種別に出る項目・その種別に出る項目は通る", async () => {
     const w = await world();
     const otherKind = (
-      await f.admin.query<{ id: string }>("insert into ticket_kinds (tenant_id, name, position) values ($1, 'QA 風', 50) returning id", [w.tenantId])
+      await f.admin.query<{ id: string }>(
+        "insert into ticket_kinds (tenant_id, name, position) values ($1, 'QA 風', 50) returning id",
+        [w.tenantId],
+      )
     ).rows[0]!.id;
     const everywhere = await fld(w, { name: "どの種別にも" });
     const onlyTask = await fld(w, { name: "タスクだけ", kinds: [w.kindId] });
     const onlyOther = await fld(w, { name: "別の種別だけ", kinds: [otherKind] });
     const t = await mk(w);
     await refuse(await set(w.boss, t.id, { [onlyOther.id]: "x" }), 409, "E-FLD-001", "別の種別だけの項目");
-    await refuse(await set(w.boss, t.id, { [everywhere.id]: "一緒", [onlyOther.id]: "x" }), 409, "E-FLD-001", "一緒に送っても全部戻る");
+    await refuse(
+      await set(w.boss, t.id, { [everywhere.id]: "一緒", [onlyOther.id]: "x" }),
+      409,
+      "E-FLD-001",
+      "一緒に送っても全部戻る",
+    );
     expect(await live(t.id)).toEqual({});
     await patchOk(w.boss, t.id, { fields: { [everywhere.id]: "ある", [onlyTask.id]: "ある" } });
     expect(await live(t.id)).toEqual({ [everywhere.id]: "ある", [onlyTask.id]: "ある" });
@@ -362,11 +419,24 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
     const t = await mk(w);
     await refuse(await set(w.boss, t.id, { [one.id]: randomUUID() }), 409, "E-FLD-002", "知らない id");
     await refuse(await set(w.boss, t.id, { [one.id]: many.options[0]!.id }), 409, "E-FLD-002", "別の項目の選択肢");
-    await refuse(await set(w.boss, t.id, { [many.id]: [many.options[0]!.id, randomUUID()] }), 409, "E-FLD-002", "複数の 1 つが外れ");
-    await refuse(await set(w.boss, t.id, { [many.id]: [one.options[0]!.id] }), 409, "E-FLD-002", "別の項目の選択肢（複数）");
+    await refuse(
+      await set(w.boss, t.id, { [many.id]: [many.options[0]!.id, randomUUID()] }),
+      409,
+      "E-FLD-002",
+      "複数の 1 つが外れ",
+    );
+    await refuse(
+      await set(w.boss, t.id, { [many.id]: [one.options[0]!.id] }),
+      409,
+      "E-FLD-002",
+      "別の項目の選択肢（複数）",
+    );
     // マスタで選択肢を外した後は、その id を新しく入れられない（もう入っている値は残る）
     await patchOk(w.boss, t.id, { fields: { [one.id]: one.options[0]!.id } });
-    await f.admin.query("update custom_fields set options = $2::jsonb where id = $1", [one.id, JSON.stringify([one.options[1]])]);
+    await f.admin.query("update custom_fields set options = $2::jsonb where id = $1", [
+      one.id,
+      JSON.stringify([one.options[1]]),
+    ]);
     await refuse(await set(w.boss, t.id, { [one.id]: one.options[0]!.id }), 409, "E-FLD-002", "消した選択肢");
     expect(await live(t.id)).toEqual({ [one.id]: one.options[0]!.id });
   });
@@ -394,7 +464,8 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
       ["短い文字に真偽", txt, false],
       ["複数選ぶに文字", many, many.options[0]!.id],
     ];
-    for (const [label, field, value] of cases) await refuse(await set(w.boss, t.id, { [field.id]: value }), 409, "E-FLD-003", label);
+    for (const [label, field, value] of cases)
+      await refuse(await set(w.boss, t.id, { [field.id]: value }), 409, "E-FLD-003", label);
     expect(await live(t.id)).toEqual({});
     expect((await lines(t.id)).length).toBe(0);
   });
@@ -439,7 +510,12 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
     expect(ls[0]!.changes.map((c) => c.field)).toEqual(both.map((x) => `field:${x.id}`));
     // 1 つが断られたら全部戻る
     const t2 = await mk(w);
-    await refuse(await set(w.boss, t2.id, { [cust.id]: "書かれない", [num.id]: "数でない" }), 409, "E-FLD-003", "数に文字");
+    await refuse(
+      await set(w.boss, t2.id, { [cust.id]: "書かれない", [num.id]: "数でない" }),
+      409,
+      "E-FLD-003",
+      "数に文字",
+    );
     expect(await live(t2.id)).toEqual({});
     expect((await lines(t2.id)).length).toBe(0);
     expect((await audits(w.tenantId)).length).toBe(1);
@@ -449,14 +525,27 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
     const w = await world();
     const cust = await fld(w);
     const t = await mk(w);
-    const d = await patchOk(w.boss, t.id, { priority: "high", priority_reason: "急ぎ", fields: { [cust.id]: "山田商事" } });
+    const d = await patchOk(w.boss, t.id, {
+      priority: "high",
+      priority_reason: "急ぎ",
+      fields: { [cust.id]: "山田商事" },
+    });
     expect(d["changed"]).toBe(true);
     expect(await live(t.id)).toEqual({ [cust.id]: "山田商事" });
-    expect(((await f.admin.query("select priority from tickets where id = $1", [t.id])).rows[0] as Json)["priority"]).toBe("high");
+    expect(
+      ((await f.admin.query("select priority from tickets where id = $1", [t.id])).rows[0] as Json)["priority"],
+    ).toBe("high");
     expect((await lines(t.id)).length).toBe(2);
     const t2 = await mk(w);
-    await refuse(await patch(w.boss, t2.id, { priority: "high", priority_reason: "急ぎ", fields: { [cust.id]: 5 } }), 409, "E-FLD-003", "fields が断られる");
-    expect(((await f.admin.query("select priority from tickets where id = $1", [t2.id])).rows[0] as Json)["priority"]).toBe("mid");
+    await refuse(
+      await patch(w.boss, t2.id, { priority: "high", priority_reason: "急ぎ", fields: { [cust.id]: 5 } }),
+      409,
+      "E-FLD-003",
+      "fields が断られる",
+    );
+    expect(
+      ((await f.admin.query("select priority from tickets where id = $1", [t2.id])).rows[0] as Json)["priority"],
+    ).toBe("mid");
     expect((await lines(t2.id)).length).toBe(0);
     const t3 = await mk(w);
     const r = await patch(w.boss, t3.id, { number: "ZZ-1", fields: { [cust.id]: "書かれない" } });
@@ -532,7 +621,12 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
     await patchOk(w.boss, t.id, { fields: { [a.id]: "秘密の値その一" } });
     expect((await notesOf(t.id)).length).toBe(1);
     expect(
-      (await f.admin.query("select count(*)::int as n from notifications where tenant_id = $1 and channel_id <> 'inapp'", [w.tenantId])).rows[0].n,
+      (
+        await f.admin.query(
+          "select count(*)::int as n from notifications where tenant_id = $1 and channel_id <> 'inapp'",
+          [w.tenantId],
+        )
+      ).rows[0].n,
     ).toBe(0);
   });
 
@@ -560,11 +654,27 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
       "高本が納品日を（空） → 2026-11-30に変えました",
       `高本が経緯を（空） → ${"あ".repeat(40)}…に変えました`,
     ]);
-    expect(ls[1]!.changes).toEqual([{ field: `field:${one.id}`, from: "営業", to: "開発", raw_from: one.options[0]!.id, raw_to: one.options[1]!.id }]);
-    expect(ls[2]!.changes).toEqual([{ field: `field:${many.id}`, from: null, to: "A、C", raw_from: null, raw_to: [many.options[0]!.id, many.options[2]!.id] }]);
-    expect(ls[3]!.changes).toEqual([{ field: `field:${chk.id}`, from: null, to: "チェックあり", raw_from: null, raw_to: true }]);
-    expect(ls[4]!.changes).toEqual([{ field: `field:${day.id}`, from: null, to: "2026-11-30", raw_from: null, raw_to: "2026-11-30" }]);
-    expect(ls[5]!.changes).toEqual([{ field: `field:${long.id}`, from: null, to: longText, raw_from: null, raw_to: longText }]);
+    expect(ls[1]!.changes).toEqual([
+      { field: `field:${one.id}`, from: "営業", to: "開発", raw_from: one.options[0]!.id, raw_to: one.options[1]!.id },
+    ]);
+    expect(ls[2]!.changes).toEqual([
+      {
+        field: `field:${many.id}`,
+        from: null,
+        to: "A、C",
+        raw_from: null,
+        raw_to: [many.options[0]!.id, many.options[2]!.id],
+      },
+    ]);
+    expect(ls[3]!.changes).toEqual([
+      { field: `field:${chk.id}`, from: null, to: "チェックあり", raw_from: null, raw_to: true },
+    ]);
+    expect(ls[4]!.changes).toEqual([
+      { field: `field:${day.id}`, from: null, to: "2026-11-30", raw_from: null, raw_to: "2026-11-30" },
+    ]);
+    expect(ls[5]!.changes).toEqual([
+      { field: `field:${long.id}`, from: null, to: longText, raw_from: null, raw_to: longText },
+    ]);
   });
 
   it("K564-API-017 失敗（手順 S1・書く所）：証跡を書く所で DB が落ちる → 500・E-PAGE-003・値・変更の 1 行・証跡が前のまま・答えにもログにも値の字が出ない", async () => {
@@ -606,7 +716,10 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
     const w = await world();
     const other = await world();
     const otherKind = (
-      await f.admin.query<{ id: string }>("insert into ticket_kinds (tenant_id, name, position) values ($1, '別の種別', 50) returning id", [w.tenantId])
+      await f.admin.query<{ id: string }>(
+        "insert into ticket_kinds (tenant_id, name, position) values ($1, '別の種別', 50) returning id",
+        [w.tenantId],
+      )
     ).rows[0]!.id;
     const txt = await fld(w);
     const num = await fld(w, { type: "number" });
@@ -632,14 +745,22 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
     const w = await world();
     const cust = await fld(w);
     const t = await mk(w);
-    const rs = await Promise.all([set(w.boss, t.id, { [cust.id]: "一人目" }), set(w.mate, t.id, { [cust.id]: "二人目" })]);
+    const rs = await Promise.all([
+      set(w.boss, t.id, { [cust.id]: "一人目" }),
+      set(w.mate, t.id, { [cust.id]: "二人目" }),
+    ]);
     expect(rs.map((r) => r.status)).toEqual([200, 200]);
     const v = await live(t.id);
     expect(Object.keys(v)).toEqual([cust.id]);
     expect(["一人目", "二人目"]).toContain(v[cust.id]);
     expect(
       Number(
-        (await f.admin.query<{ n: string }>("select count(*) as n from ticket_field_values where ticket_id = $1 and deleted_at is null", [t.id])).rows[0]!.n,
+        (
+          await f.admin.query<{ n: string }>(
+            "select count(*) as n from ticket_field_values where ticket_id = $1 and deleted_at is null",
+            [t.id],
+          )
+        ).rows[0]!.n,
       ),
     ).toBe(1);
   });
@@ -665,17 +786,26 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
   it("K564-API-022 作るときの使い方（p_create = true・K-437 が同じ取引で呼ぶ）：その種別の必須の項目が全部入っていなければ required_empty（送らなかった必須も・必須のチェックの false も）。揃えば値の行だけが入り、やり取り・知らせ・証跡・更新時刻は動かない", async () => {
     const w = await world();
     const otherKind = (
-      await f.admin.query<{ id: string }>("insert into ticket_kinds (tenant_id, name, position) values ($1, '別の種別', 50) returning id", [w.tenantId])
+      await f.admin.query<{ id: string }>(
+        "insert into ticket_kinds (tenant_id, name, position) values ($1, '別の種別', 50) returning id",
+        [w.tenantId],
+      )
     ).rows[0]!.id;
     const must = await fld(w, { name: "契約番号", required: true });
     const mustChk = await fld(w, { name: "同意済み", type: "check", required: true });
     const optional = await fld(w, { name: "メモ" });
     const otherMust = await fld(w, { name: "別の種別の必須", required: true, kinds: [otherKind] });
     const t = await mk(w, { assignee: w.mate.id });
-    const at = (await f.admin.query<{ u: Date }>("select updated_at as u from tickets where id = $1", [t.id])).rows[0]!.u.toISOString();
+    const at = (
+      await f.admin.query<{ u: Date }>("select updated_at as u from tickets where id = $1", [t.id])
+    ).rows[0]!.u.toISOString();
     expect(await fieldsSet(w.boss, t.id, { [optional.id]: "メモ" }, true)).toMatchObject({ error: "required_empty" });
-    expect(await fieldsSet(w.boss, t.id, { [must.id]: "K-1", [mustChk.id]: false }, true)).toMatchObject({ error: "required_empty" });
-    expect(await fieldsSet(w.boss, t.id, { [must.id]: "K-1", [mustChk.id]: true, [otherMust.id]: "x" }, true)).toMatchObject({ error: "not_in_kind" });
+    expect(await fieldsSet(w.boss, t.id, { [must.id]: "K-1", [mustChk.id]: false }, true)).toMatchObject({
+      error: "required_empty",
+    });
+    expect(
+      await fieldsSet(w.boss, t.id, { [must.id]: "K-1", [mustChk.id]: true, [otherMust.id]: "x" }, true),
+    ).toMatchObject({ error: "not_in_kind" });
     expect(await live(t.id)).toEqual({});
     const ok = await fieldsSet(w.boss, t.id, { [must.id]: "K-1", [mustChk.id]: true, [optional.id]: "メモ" }, true);
     expect(ok).toMatchObject({ changed: true });
@@ -684,7 +814,11 @@ describe("K-564 会社の項目の値（updateTicket の fields）", () => {
     expect((await lines(t.id)).length).toBe(0);
     expect((await audits(w.tenantId)).length).toBe(0);
     expect((await notesOf(t.id)).length).toBe(0);
-    expect((await f.admin.query<{ u: Date }>("select updated_at as u from tickets where id = $1", [t.id])).rows[0]!.u.toISOString()).toBe(at);
+    expect(
+      (
+        await f.admin.query<{ u: Date }>("select updated_at as u from tickets where id = $1", [t.id])
+      ).rows[0]!.u.toISOString(),
+    ).toBe(at);
     // 直すとき（既定）は、送らなかった必須の項目は断らない
     const t2 = await mk(w);
     expect(await fieldsSet(w.boss, t2.id, { [optional.id]: "メモ" })).toMatchObject({ changed: true });

@@ -83,7 +83,8 @@ export async function mockItemRestore(
   };
   await page.route(API_RE, async (route: Route, req: Request) => {
     const u = new URL(req.url());
-    if (req.method() !== "POST" || u.pathname !== `/api/v1/tickets/${TICKET}/item-changes/restore`) return route.fallback();
+    if (req.method() !== "POST" || u.pathname !== `/api/v1/tickets/${TICKET}/item-changes/restore`)
+      return route.fallback();
     const body = req.postDataJSON() as Record<string, unknown>;
     r.calls.push({ body, headers: req.headers() });
     const n = r.calls.length;

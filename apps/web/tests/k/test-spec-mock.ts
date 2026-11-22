@@ -19,7 +19,9 @@ export const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, "../../../..");
 export const WIDTHS = [375, 768, 1440] as const;
 const ERRORS = (
-  JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as { errors: { id: string; message: string }[] }
+  JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
+    errors: { id: string; message: string }[];
+  }
 ).errors;
 export const msg = (id: string): string => ERRORS.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
 const API_RE = /\/api\/(v1|auth-ext|auth)\//;
@@ -39,7 +41,15 @@ let seq = 0;
 /** 行 1 つ（口の答えの形・版 1・手で足した行・チェックなし） */
 export function spec(title: string, o: Partial<SpecApi> = {}): SpecApi {
   seq += 1;
-  return { id: `5f000000-0000-4000-8000-${String(seq).padStart(12, "0")}`, title, checked: false, position: seq, source: "manual", version: 1, ...o };
+  return {
+    id: `5f000000-0000-4000-8000-${String(seq).padStart(12, "0")}`,
+    title,
+    checked: false,
+    position: seq,
+    source: "manual",
+    version: 1,
+    ...o,
+  };
 }
 /** 下絵 f4v2-specs と同じ 5 件（チェック付き 3・付かない 2・字が同じ） */
 export function fiveSpecs(): SpecApi[] {
@@ -99,7 +109,10 @@ export interface SpecMock {
 
 const renumber = (rows: SpecApi[]): SpecApi[] => rows.map((s, i) => ({ ...s, position: i + 1 }));
 
-export async function mockTestSpecs(page: Page, o: Partial<Pick<SpecMock, "specs" | "canEdit" | "readStatus">> = {}): Promise<SpecMock> {
+export async function mockTestSpecs(
+  page: Page,
+  o: Partial<Pick<SpecMock, "specs" | "canEdit" | "readStatus">> = {},
+): Promise<SpecMock> {
   const m: SpecMock = {
     specs: o.specs ?? fiveSpecs(),
     canEdit: o.canEdit ?? true,
@@ -127,7 +140,8 @@ export async function mockTestSpecs(page: Page, o: Partial<Pick<SpecMock, "specs
       const forced = m.force.list.shift();
       if (forced) r = forced;
       else if (m.readStatus !== 200) r = failed();
-      else r = { status: 200, body: { data: m.specs, meta: { count: m.specs.length, limit: 500, can_edit: m.canEdit } } };
+      else
+        r = { status: 200, body: { data: m.specs, meta: { count: m.specs.length, limit: 500, can_edit: m.canEdit } } };
     } else if (p === `/api/v1/tickets/${TICKET}/test-specs` && method === "POST") {
       const b = req.postDataJSON() as Record<string, unknown>;
       m.adds.push(b);
@@ -184,17 +198,21 @@ export async function mockTestSpecs(page: Page, o: Partial<Pick<SpecMock, "specs
 export const HOST = "/dev/f4-specs";
 /** 確認項目の欄（部品の外側のグループ） */
 export const specsOf = (page: Page): Locator => page.getByRole("group", { name: "確認項目の欄", exact: true });
-export const lineOf = (page: Page, title: string): Locator => specsOf(page).getByRole("listitem").filter({ hasText: title });
-export const boxOf = (page: Page, title: string): Locator => specsOf(page).getByRole("checkbox", { name: title, exact: true });
+export const lineOf = (page: Page, title: string): Locator =>
+  specsOf(page).getByRole("listitem").filter({ hasText: title });
+export const boxOf = (page: Page, title: string): Locator =>
+  specsOf(page).getByRole("checkbox", { name: title, exact: true });
 export const textBtn = (page: Page, title: string): Locator =>
   specsOf(page).getByRole("button", { name: `${title}を直す`, exact: true });
 export const rmBtn = (page: Page, title: string): Locator =>
   specsOf(page).getByRole("button", { name: `${title}を外す`, exact: true });
-export const addBtn = (page: Page): Locator => specsOf(page).getByRole("button", { name: "＋ 確認項目を足す", exact: true });
+export const addBtn = (page: Page): Locator =>
+  specsOf(page).getByRole("button", { name: "＋ 確認項目を足す", exact: true });
 export const aiBtn = (page: Page): Locator => specsOf(page).getByRole("button", { name: "AI の案を出す", exact: true });
 export const openBtn = (page: Page): Locator => specsOf(page).getByRole("button", { name: "開く", exact: true });
 export const dialogOf = (page: Page): Locator => page.getByRole("dialog", { name: "確認項目を足す", exact: true });
-export const toastOf = (page: Page, text: string): Locator => page.getByRole("region", { name: "知らせ" }).getByText(text);
+export const toastOf = (page: Page, text: string): Locator =>
+  page.getByRole("region", { name: "知らせ" }).getByText(text);
 export const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 export const HINT = "確認項目はまだありません。足すと、終わったときに機械と人が確かめます";

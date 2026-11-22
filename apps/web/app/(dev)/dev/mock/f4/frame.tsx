@@ -151,7 +151,6 @@ export function Panel({ values = {} }: { values?: PanelValues }) {
   );
 }
 
-
 /** 詳細の題名の行（今の detail-head.tsx の DetailTitle と同じクラスと並び。「…」だけ差し込める） */
 function MockTitle({ title, me, more }: { title: string; me: string; more?: ReactNode }) {
   return (

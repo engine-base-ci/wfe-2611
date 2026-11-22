@@ -72,7 +72,9 @@ const SPECS = ["請求書が宛先に届いている", "送る前に文面を目
 const ADDED = "（控えを残す）";
 const idsOf = (rows: { field: string }[]): string[] => rows.map((r) => r.field);
 
-test("K454-M1-01 作る：ひな形のある種別で本文を自由に書き・会社の必須の項目を入れ・確認項目を 2 つ足して作る → 詳細に本文・項目・確認項目がそのまま出る（作ったときは更新の行を足さない）", async ({ page }) => {
+test("K454-M1-01 作る：ひな形のある種別で本文を自由に書き・会社の必須の項目を入れ・確認項目を 2 つ足して作る → 詳細に本文・項目・確認項目がそのまま出る（作ったときは更新の行を足さない）", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m1-01");
   const owner = await addField(me, "先方の担当者名", "short_text", { required: true, position: 1 });
   await addField(me, "請求額", "number", { position: 2 });
@@ -86,20 +88,32 @@ test("K454-M1-01 作る：ひな形のある種別で本文を自由に書き・
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者", exact: true }).click();
   await page.getByRole("option", { name: me.name, exact: true }).click();
-  await page.getByRole("textbox", { name: "期限", exact: true }).fill(new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10));
+  await page
+    .getByRole("textbox", { name: "期限", exact: true })
+    .fill(new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10));
   await makeBtn(page).click();
   await expect(pairOf(page, "先方の担当者名")).toContainText(MSG.needOwner);
   await expect(page).toHaveURL(/\/tickets\?new=1$/);
   // 本文・項目・確認項目を入れて作る
-  const id = await fillAndCreate(page, me, title, { body: WRITTEN, texts: { 先方の担当者名: "経理の山田さん" }, specs: [...SPECS] });
+  const id = await fillAndCreate(page, me, title, {
+    body: WRITTEN,
+    texts: { 先方の担当者名: "経理の山田さん" },
+    specs: [...SPECS],
+  });
   const body = await bodyNow(id);
   expect(body.version, "作った直後は版 1").toBe(1);
   expect(body.text).toContain(WRITTEN);
   expect(JSON.stringify(body.doc), "薄いひな形の節は本文に入らない").not.toContain("ghost");
   expect(await fieldValuesOf(id)).toEqual([{ field_id: owner.id, value: "経理の山田さん" }]);
   const specs = await specsOf(id);
-  expect(specs.map((s) => s.title), "足した順").toEqual([...SPECS]);
-  expect(specs.every((s) => s.checked_at === null && s.source === "manual"), "チェック無し・人が足した行").toBe(true);
+  expect(
+    specs.map((s) => s.title),
+    "足した順",
+  ).toEqual([...SPECS]);
+  expect(
+    specs.every((s) => s.checked_at === null && s.source === "manual"),
+    "チェック無し・人が足した行",
+  ).toBe(true);
   expect(await changeRowsOf(id), "作ったときは更新の行を足さない").toHaveLength(0);
   // 作った詳細：本文・項目・確認項目
   await expect(readBody(page)).toContainText(WRITTEN);
@@ -109,7 +123,9 @@ test("K454-M1-01 作る：ひな形のある種別で本文を自由に書き・
   await expect(specBox(page, SPECS[1])).not.toBeChecked();
 });
 
-test("K454-M1-02 本文を直して書き終える：「本文を直す」→ 字を足す → 「書き終える」で版 2。読む形に出て、やり取りの更新の行が 1 つ（本文の字は行に入らない）", async ({ page }) => {
+test("K454-M1-02 本文を直して書き終える：「本文を直す」→ 字を足す → 「書き終える」で版 2。読む形に出て、やり取りの更新の行が 1 つ（本文の字は行に入らない）", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m1-02");
   const title = `本文を直す 中間5 ${tagOf("m1-02")}`;
   const id = await makeTicket(page, me, title, { doc: docOf(para(WRITTEN)) });
@@ -126,7 +142,9 @@ test("K454-M1-02 本文を直して書き終える：「本文を直す」→ �
   expect(JSON.stringify(rows[0]), "本文の字は更新の行に入らない").not.toContain(ADDED);
 });
 
-test("K454-M1-03 項目を直す：詳細の項目の表で会社の項目の値を押して直す → 1 項目 1 回の口・読み直しても同じ・更新の行が増える（本文は変わらない）", async ({ page }) => {
+test("K454-M1-03 項目を直す：詳細の項目の表で会社の項目の値を押して直す → 1 項目 1 回の口・読み直しても同じ・更新の行が増える（本文は変わらない）", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m1-03");
   const owner = await addField(me, "先方の担当者名", "short_text", { position: 1 });
   const title = `項目を直す 中間5 ${tagOf("m1-03")}`;
@@ -144,7 +162,9 @@ test("K454-M1-03 項目を直す：詳細の項目の表で会社の項目の値
   expect(idsOf(rows[0]!.changes)).toEqual([`field:${owner.id}`]);
 });
 
-test("K454-M1-04 版と差分：詳細の「版と差分」から頁へ移り、版 2（いま）と版 1 が並び、差分に足した字が出る（頁を開くだけでは何も書かれない）", async ({ page }) => {
+test("K454-M1-04 版と差分：詳細の「版と差分」から頁へ移り、版 2（いま）と版 1 が並び、差分に足した字が出る（頁を開くだけでは何も書かれない）", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m1-04");
   const title = `版と差分 中間5 ${tagOf("m1-04")}`;
   const id = await makeTicket(page, me, title, { doc: docOf(para(WRITTEN)) });
@@ -159,11 +179,17 @@ test("K454-M1-04 版と差分：詳細の「版と差分」から頁へ移り、
   expect(await bodyNow(id), "頁を開いただけでは版は増えない").toMatchObject({ version: 2, versions: 2 });
 });
 
-test("K454-M1-05 本文を版 1 に戻す：戻す口が 2xx・新しい版 3（中身は版 1・版 2 は残る）・頁の一覧に版 3（いま）。戻しても会社の項目と確認項目は変わらない・更新の行に「戻しました」が並ぶ", async ({ page }) => {
+test("K454-M1-05 本文を版 1 に戻す：戻す口が 2xx・新しい版 3（中身は版 1・版 2 は残る）・頁の一覧に版 3（いま）。戻しても会社の項目と確認項目は変わらない・更新の行に「戻しました」が並ぶ", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m1-05");
   const owner = await addField(me, "先方の担当者名", "short_text", { position: 1 });
   const title = `版を戻す 中間5 ${tagOf("m1-05")}`;
-  const id = await makeTicket(page, me, title, { doc: docOf(para(WRITTEN)), fields: { [owner.id]: "山田さん" }, specs: [...SPECS] });
+  const id = await makeTicket(page, me, title, {
+    doc: docOf(para(WRITTEN)),
+    fields: { [owner.id]: "山田さん" },
+    specs: [...SPECS],
+  });
   await openTicket(page, id, title);
   expect(await appendAndFinish(page, ADDED)).toBe(200);
   const v1 = await bodyAt(id, 1);
@@ -191,7 +217,10 @@ test("K454-M1-05 本文を版 1 に戻す：戻す口が 2xx・新しい版 3（
   await itemsTab(page).click();
 });
 
-test("K454-M1-06 別の人（別のタブ）が先に直した：タブ A（読み直さない）の「書き終える」は 409・帯「ほかの人が先に直しました」・書いた字は残り DB は先の版のまま → 帯の「比べる」で版と差分の頁が開く", async ({ page, context }) => {
+test("K454-M1-06 別の人（別のタブ）が先に直した：タブ A（読み直さない）の「書き終える」は 409・帯「ほかの人が先に直しました」・書いた字は残り DB は先の版のまま → 帯の「比べる」で版と差分の頁が開く", async ({
+  page,
+  context,
+}) => {
   const me = await newcomer(page, box, "m1-06");
   const title = `同時に直す 中間5 ${tagOf("m1-06")}`;
   const id = await makeTicket(page, me, title, { doc: docOf(para(WRITTEN)) });
@@ -214,7 +243,10 @@ test("K454-M1-06 別の人（別のタブ）が先に直した：タブ A（読�
   // 帯の「比べる」：新しいタブで版と差分の頁（書いている画面は残る）
   const [popup] = await Promise.all([
     context.waitForEvent("page"),
-    conflictBand(page).getByRole("button", { name: "比べる", exact: true }).or(conflictBand(page).getByRole("link", { name: "比べる", exact: true })).click(),
+    conflictBand(page)
+      .getByRole("button", { name: "比べる", exact: true })
+      .or(conflictBand(page).getByRole("link", { name: "比べる", exact: true }))
+      .click(),
   ]);
   await expect(popup).toHaveURL(new RegExp(`/tickets/${id}/versions$`));
   await expect(popup.getByRole("heading", { level: 1, name: "版と差分", exact: true })).toBeVisible();

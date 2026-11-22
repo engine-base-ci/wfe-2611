@@ -307,7 +307,9 @@ for (const [id, drive] of Object.entries(STATES)) {
   }
 }
 
-test("K444-UI-014 入力：期限の欄に 2026-12-01 と直に打つと口へ届く値になり、小窓は開かない。小窓で 12/01 を選んでも欄は同じ値（どちらで入れても同じ）", async ({ page }) => {
+test("K444-UI-014 入力：期限の欄に 2026-12-01 と直に打つと口へ届く値になり、小窓は開かない。小窓で 12/01 を選んでも欄は同じ値（どちらで入れても同じ）", async ({
+  page,
+}) => {
   const m = await createWith(page, { due_on: undefined });
   await dueBox(page).fill("2026-12-01");
   await expect(dueBox(page)).toHaveValue("2026-12-01");
@@ -323,7 +325,9 @@ test("K444-UI-014 入力：期限の欄に 2026-12-01 と直に打つと口へ�
   expect(m.creates[0]!["due_on"]).toBe("2026-11-24");
 });
 
-test("K444-UI-015 守り：欄に今日より前（2026-11-20）を打つと欄の下に正本の理由が出て（暦に無い日は入力が空になり「作る」が止まる）、直すと消える。口へは行かない", async ({ page }) => {
+test("K444-UI-015 守り：欄に今日より前（2026-11-20）を打つと欄の下に正本の理由が出て（暦に無い日は入力が空になり「作る」が止まる）、直すと消える。口へは行かない", async ({
+  page,
+}) => {
   const m = await createWith(page, { due_on: undefined });
   await dueBox(page).fill("2026-11-20");
   await dueBox(page).blur();

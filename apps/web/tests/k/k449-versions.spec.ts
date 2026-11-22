@@ -187,7 +187,16 @@ test("K449-UI-005 入力：比べる元を選び直す。選べるのは先よ�
   await expect.poll(() => m.lists.length).toBe(2);
   expect(m.lists[1]!.get("from")).toBe("1");
   expect(m.lists[1]!.get("to")).toBe("3");
-  expect(await lines(page)).toEqual([`del:${V1.split("\n")[0]}`, `del:${L4_OLD}`, `add:${L1}`, `add:${L2}`, `add:${L3}`, `add:${L4_NEW}`, `add:${L5}`, `add:${L6}`]);
+  expect(await lines(page)).toEqual([
+    `del:${V1.split("\n")[0]}`,
+    `del:${L4_OLD}`,
+    `add:${L1}`,
+    `add:${L2}`,
+    `add:${L3}`,
+    `add:${L4_NEW}`,
+    `add:${L5}`,
+    `add:${L6}`,
+  ]);
   await expect(restoreBtn(page, "本文", 1)).toBeVisible();
   await expect(verItems(page).nth(2)).toHaveAttribute("data-from", "true");
 });
@@ -320,7 +329,15 @@ test("K449-UI-011 入力：「本文を版 2 に戻す」を押すと、口に 1
   await expect(verItems(page)).toHaveCount(4);
   await expect(verItems(page).nth(0)).toHaveText(/^版 4（いま）/);
   await expect(verItems(page).nth(0).locator("small")).toHaveText("高本 ・ 11/21 11:30 ・ 版 2 に戻した");
-  expect(await lines(page)).toEqual([`same:${L1}`, `del:${L2}`, `del:${L3}`, `del:${L4_NEW}`, `del:${L5}`, `del:${L6}`, `add:${L4_OLD}`]);
+  expect(await lines(page)).toEqual([
+    `same:${L1}`,
+    `del:${L2}`,
+    `del:${L3}`,
+    `del:${L4_NEW}`,
+    `del:${L5}`,
+    `del:${L6}`,
+    `add:${L4_OLD}`,
+  ]);
   await expect(page.getByText(HINT(5), { exact: true })).toBeVisible();
   await page.reload();
   await ready(page);
@@ -354,7 +371,11 @@ test("K449-UI-013 失敗：戻す先が今の本文と同じ中身（口が 409�
   page,
 }) => {
   const m = await mockVersions(page);
-  m.rows = [row(1, V1, "高本", "2026-11-21T00:40:00Z"), row(2, V3, "鈴木", "2026-11-21T01:05:00Z"), row(3, V3, "高本", "2026-11-21T01:42:00Z")];
+  m.rows = [
+    row(1, V1, "高本", "2026-11-21T00:40:00Z"),
+    row(2, V3, "鈴木", "2026-11-21T01:05:00Z"),
+    row(3, V3, "高本", "2026-11-21T01:42:00Z"),
+  ];
   await openVersions(page);
   await ready(page);
   expect((await lines(page)).every((l) => l.startsWith("same:"))).toBe(true);
@@ -418,7 +439,9 @@ test("K449-UI-015 失敗：戻す口が 403（書けない人）・404（E-PAGE-
   expect(m.restores).toHaveLength(6);
 });
 
-test("K449-UI-016 利用者の状態：戻す口が 401（ログインが切れた）なら入り直しへ移る（/login）。戻す口は 1 回・版は増えない", async ({ page }) => {
+test("K449-UI-016 利用者の状態：戻す口が 401（ログインが切れた）なら入り直しへ移る（/login）。戻す口は 1 回・版は増えない", async ({
+  page,
+}) => {
   const m = await mockVersions(page);
   await openVersions(page);
   await ready(page);
@@ -602,7 +625,13 @@ test("K449-UI-025 画面：キーボードだけで、比べる物（本文・�
   await openVersions(page);
   await ready(page);
   await pickBtn(page, "本文").focus();
-  for (const next of [pickBtn(page, "項目の変更"), fromBox(page), toBox(page), restoreBtn(page, "本文", 2), copyBtn(page)]) {
+  for (const next of [
+    pickBtn(page, "項目の変更"),
+    fromBox(page),
+    toBox(page),
+    restoreBtn(page, "本文", 2),
+    copyBtn(page),
+  ]) {
     await page.keyboard.press("Tab");
     await expect(next).toBeFocused();
   }
@@ -617,7 +646,13 @@ test("K449-UI-025 画面：キーボードだけで、比べる物（本文・�
 
 // ---------------------------------------------------------------- 下絵との突き合わせ
 
-const pair = (name: string, sel: string, props: string[]): FidelityPair => ({ name, role: name, canvas: sel, app: sel, props });
+const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
+  name,
+  role: name,
+  canvas: sel,
+  app: sel,
+  props,
+});
 const TXT = ["font-size", "font-weight", "color", "line-height"];
 const CTL = ["width", "height", "x", "font-size", "color", "background-color", "border-top-color"];
 const V_PAIRS: FidelityPair[] = [

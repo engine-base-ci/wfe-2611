@@ -96,10 +96,38 @@ export const DEFAULT_POINTS = (): PointRow[] => [
   { n: 3, at: "2026-11-21T01:42:00Z", by: "高本", summary: "期限・担当者・支払期日を変えた" },
 ];
 const WHY_ASSIGNEE = "担当者は「渡す」の流れで変えます";
-const DUE: DiffRow = { field: "due_on", name: "期限", from: "11/27（金）", to: "12/01（火）", restorable: true, why: null };
-const ASSIGNEE: DiffRow = { field: "assignee", name: "担当者", from: "鈴木 一郎", to: "高本 聖斗", restorable: false, why: WHY_ASSIGNEE };
-const PAY: DiffRow = { field: "field:6f000000-0000-4000-8000-000000000001", name: "支払期日", from: null, to: "12/15（火）", restorable: true, why: null };
-const EST: DiffRow = { field: "estimate_minutes", name: "予定時間", from: null, to: "2 時間", restorable: true, why: null };
+const DUE: DiffRow = {
+  field: "due_on",
+  name: "期限",
+  from: "11/27（金）",
+  to: "12/01（火）",
+  restorable: true,
+  why: null,
+};
+const ASSIGNEE: DiffRow = {
+  field: "assignee",
+  name: "担当者",
+  from: "鈴木 一郎",
+  to: "高本 聖斗",
+  restorable: false,
+  why: WHY_ASSIGNEE,
+};
+const PAY: DiffRow = {
+  field: "field:6f000000-0000-4000-8000-000000000001",
+  name: "支払期日",
+  from: null,
+  to: "12/15（火）",
+  restorable: true,
+  why: null,
+};
+const EST: DiffRow = {
+  field: "estimate_minutes",
+  name: "予定時間",
+  from: null,
+  to: "2 時間",
+  restorable: true,
+  why: null,
+};
 /** 比べる 2 つの点の正味の変わり（鍵は「元-先」）。口は変わった項目だけを返す（変わらない項目の「同じ行」は無い） */
 export const DEFAULT_DIFFS = (): Record<string, DiffRow[]> => ({
   "2-3": [DUE, ASSIGNEE, PAY],
@@ -341,7 +369,9 @@ export const lines = (page: Page): Promise<string[]> =>
   diffOf(page)
     .locator("li")
     .evaluateAll((ls) =>
-      ls.map((l) => `${l.getAttribute("data-kind")}:${(l.textContent ?? "").replace(/^(追加：|削除：|同じ：)/, "").trim()}`),
+      ls.map(
+        (l) => `${l.getAttribute("data-kind")}:${(l.textContent ?? "").replace(/^(追加：|削除：|同じ：)/, "").trim()}`,
+      ),
     );
 /** 版の一覧の行（「版 3（いま）」から始まる字） */
 export const verItems = (page: Page): Locator => sideOf(page).locator("ol li");

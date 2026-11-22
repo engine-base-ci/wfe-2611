@@ -20,9 +20,12 @@ async function open(page: Page, doc: string, width = 1440, mode: "edit" | "read"
   await page.evaluate(() => document.fonts.ready);
 }
 const body = (page: Page) => page.getByRole("textbox", { name: "本文", exact: true });
-const overflowX = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const overflowX = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("K577-UI-001 読む形は編集の部品を読み込まない：読む形の頁を開いて待っても、どの script にも編集の部品（prosemirror・@tiptap/core）が入っていない", async ({ page }) => {
+test("K577-UI-001 読む形は編集の部品を読み込まない：読む形の頁を開いて待っても、どの script にも編集の部品（prosemirror・@tiptap/core）が入っていない", async ({
+  page,
+}) => {
   const bodies: Promise<string>[] = [];
   page.on("response", (r) => {
     if (r.request().resourceType() === "script") bodies.push(r.text().catch(() => ""));
@@ -36,7 +39,9 @@ test("K577-UI-001 読む形は編集の部品を読み込まない：読む形�
   await expect(body(page)).toHaveCount(0);
 });
 
-test("K577-UI-002 編集に入ると編集の部品を読み込む：『編集に切り替える』を押すと本文の入力欄が出て、そのときだけ編集の部品の script が読まれる。『読む形に切り替える』で読む形に戻る", async ({ page }) => {
+test("K577-UI-002 編集に入ると編集の部品を読み込む：『編集に切り替える』を押すと本文の入力欄が出て、そのときだけ編集の部品の script が読まれる。『読む形に切り替える』で読む形に戻る", async ({
+  page,
+}) => {
   const bodies: Promise<string>[] = [];
   page.on("response", (r) => {
     if (r.request().resourceType() === "script") bodies.push(r.text().catch(() => ""));
@@ -52,7 +57,9 @@ test("K577-UI-002 編集に入ると編集の部品を読み込む：『編集�
   await expect(body(page)).toHaveCount(0);
 });
 
-test("K577-UI-003 読む形の描き：見出し・段落・箇条書き・チェックの箱・表・引用・コード・画像の置き場が文書の木どおりに出て、色は data-c・印は b／i／mark で出る。薄い字は薄い見た目", async ({ page }) => {
+test("K577-UI-003 読む形の描き：見出し・段落・箇条書き・チェックの箱・表・引用・コード・画像の置き場が文書の木どおりに出て、色は data-c・印は b／i／mark で出る。薄い字は薄い見た目", async ({
+  page,
+}) => {
   await open(page, "full", 1440, "read");
   const view = page.getByTestId("doc-read");
   await expect(view.getByRole("heading", { level: 2, name: "目的", exact: true })).toBeVisible();
@@ -71,7 +78,9 @@ test("K577-UI-003 読む形の描き：見出し・段落・箇条書き・チ�
   expect(await overflowX(page)).toBe(0);
 });
 
-test("K577-UI-004 読む形のチェックの箱：押したときの取り扱いを渡さない読む形では押せず（disabled）、渡した読む形では押すと [位置, 付いたか] が渡る。押しても文書は部品の中で書き換わらない", async ({ page }) => {
+test("K577-UI-004 読む形のチェックの箱：押したときの取り扱いを渡さない読む形では押せず（disabled）、渡した読む形では押すと [位置, 付いたか] が渡る。押しても文書は部品の中で書き換わらない", async ({
+  page,
+}) => {
   await open(page, "full", 1440, "read");
   const view = page.getByTestId("doc-read");
   await expect(view.getByRole("checkbox").first()).toBeDisabled();
@@ -83,7 +92,9 @@ test("K577-UI-004 読む形のチェックの箱：押したときの取り扱�
   await expect(box).not.toBeChecked();
 });
 
-test("K577-UI-005 読む形のリンクの守り：http・https・mailto のリンクは rel に noopener noreferrer・target _blank の a になり、危ない href（javascript: など）を持つ文書でも a にならず字だけが出る", async ({ page }) => {
+test("K577-UI-005 読む形のリンクの守り：http・https・mailto のリンクは rel に noopener noreferrer・target _blank の a になり、危ない href（javascript: など）を持つ文書でも a にならず字だけが出る", async ({
+  page,
+}) => {
   await open(page, "full", 1440, "read");
   const view = page.getByTestId("doc-read");
   const a = view.getByRole("link", { name: "資料", exact: true });
@@ -97,7 +108,9 @@ test("K577-UI-005 読む形のリンクの守り：http・https・mailto のリ�
   expect(await view.locator('a[href^="javascript:" i]').count()).toBe(0);
 });
 
-test("K577-UI-006 幅 375・768・1440：読む形は広い表と長い字を含む文書でも頁の横のはみ出しが 0 で、表は読む形の中でだけ横に流れる。薄い字・引用・コードも収まる", async ({ page }) => {
+test("K577-UI-006 幅 375・768・1440：読む形は広い表と長い字を含む文書でも頁の横のはみ出しが 0 で、表は読む形の中でだけ横に流れる。薄い字・引用・コードも収まる", async ({
+  page,
+}) => {
   for (const w of WIDTHS) {
     await open(page, "full", w, "read");
     await expect(page.getByTestId("doc-read")).toBeVisible();

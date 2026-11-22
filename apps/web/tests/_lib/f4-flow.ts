@@ -14,7 +14,8 @@ import { admin, uniq } from "./api";
 import type { Newcomer } from "./newcomer";
 import { asPerson } from "./prep";
 
-export const jstDay = (days = 0): string => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+export const jstDay = (days = 0): string =>
+  new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 export const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** チケットの番号（EG-12）に当たり、その後ろに数字が続く別の番号（EG-123）には当たらない */
 export const numRe = (number: string): RegExp => new RegExp(`${esc(number)}(?!\\d)`);
@@ -77,7 +78,9 @@ export interface MakeOpts {
 export async function makeTicket(page: Page, me: Newcomer, title: string, o: MakeOpts = {}): Promise<string> {
   const [s] = await admin<{ s: string }>("select scope_id as s from members where id = $1", [me.memberId]);
   const kinds = await asPerson(page, me.token, "GET", "/ticket_kinds");
-  const kind = ((kinds.data as unknown as { id: string; name: string }[] | null) ?? []).find((k) => k.name === "タスク");
+  const kind = ((kinds.data as unknown as { id: string; name: string }[] | null) ?? []).find(
+    (k) => k.name === "タスク",
+  );
   if (!kind) throw new Error(`チケットの種類「タスク」が無い（口は ${kinds.status}）`);
   const r = await asPerson(page, me.token, "POST", "/tickets", {
     scope_id: s!.s,
@@ -220,7 +223,8 @@ export const sortNotesOf = async (memberId: string, ticketId: string): Promise<n
   )[0]!.n;
 
 // ---------------------------------------------------------------- 作る面（K-442・K-569・K-450・K-444・K-443）
-export const makeBtn = (page: Page): Locator => page.locator("header.k-page-head").getByRole("button", { name: "作る", exact: true });
+export const makeBtn = (page: Page): Locator =>
+  page.locator("header.k-page-head").getByRole("button", { name: "作る", exact: true });
 export const bodyBox = (page: Page): Locator => page.getByRole("textbox", { name: "本文", exact: true });
 export const itemsGrid = (page: Page): Locator => page.getByRole("group", { name: "項目", exact: true });
 /** 項目の表の行（名前の字で始まる組）。名前の列は読み上げから外れているので字で探す */
@@ -245,7 +249,8 @@ export async function writeBody(page: Page, text: string): Promise<void> {
   await page.keyboard.type(text);
 }
 /** 期限：日付の欄に直に打つ（D-150.53） */
-export const typeDue = (page: Page, day: string): Promise<void> => page.getByRole("textbox", { name: "期限", exact: true }).fill(day);
+export const typeDue = (page: Page, day: string): Promise<void> =>
+  page.getByRole("textbox", { name: "期限", exact: true }).fill(day);
 /** 期限：欄の右の「期限の早見」→ 小窓の「すぐ決める」の名前（来週の月曜など）→「〜にする」 */
 export async function quickDue(page: Page, quick: string): Promise<void> {
   await page.getByRole("button", { name: "期限の早見", exact: true }).click();
@@ -263,7 +268,8 @@ export async function fillRequired(page: Page, me: Newcomer, title: string, dueD
   await typeDue(page, dueDay);
 }
 /** 作る面の項目の表で、文字の項目に値を入れる */
-export const fillText = (page: Page, name: string, value: string): Promise<void> => page.getByRole("textbox", { name, exact: true }).fill(value);
+export const fillText = (page: Page, name: string, value: string): Promise<void> =>
+  page.getByRole("textbox", { name, exact: true }).fill(value);
 /** 確認項目：「＋ 確認項目を足す」→ 小窓に文 →「足す」（作る面でも詳細でも同じ入口・口は呼ばれるか呼ばれないか＝呼ぶ側が見る） */
 export async function addSpec(page: Page, text: string): Promise<void> {
   await page.getByRole("button", { name: "＋ 確認項目を足す", exact: true }).click();
@@ -345,7 +351,8 @@ export async function appendAndFinish(page: Page, text: string): Promise<number>
 }
 
 // ---------------------------------------------------------------- 会社の項目を詳細で直す（K-569・K-564）
-export const editBtn = (page: Page, name: string): Locator => itemsGrid(page).getByRole("button", { name: `${name}を直す`, exact: true });
+export const editBtn = (page: Page, name: string): Locator =>
+  itemsGrid(page).getByRole("button", { name: `${name}を直す`, exact: true });
 /** 値の字を押して入力に替え、字を入れて Enter で決める（文字・数・日付）。口 updateTicket の答えの番号を返す */
 export async function editItem(page: Page, name: string, text: string): Promise<number> {
   await editBtn(page, name).click();
@@ -358,8 +365,10 @@ export async function editItem(page: Page, name: string, text: string): Promise<
 
 // ---------------------------------------------------------------- 確認項目（詳細・K-450・K-435）
 export const specsBlock = (page: Page): Locator => page.getByRole("group", { name: "確認項目の欄", exact: true });
-export const specBox = (page: Page, title: string): Locator => specsBlock(page).getByRole("checkbox", { name: title, exact: true });
-export const specTextBtn = (page: Page, title: string): Locator => specsBlock(page).getByRole("button", { name: `${title}を直す`, exact: true });
+export const specBox = (page: Page, title: string): Locator =>
+  specsBlock(page).getByRole("checkbox", { name: title, exact: true });
+export const specTextBtn = (page: Page, title: string): Locator =>
+  specsBlock(page).getByRole("button", { name: `${title}を直す`, exact: true });
 /** 詳細の確認項目の「開く」を押す（開いたときだけ読む）。行が出るまで待つ */
 export async function openSpecs(page: Page, first: string): Promise<void> {
   await specsBlock(page).getByRole("button", { name: "開く", exact: true }).click();
@@ -380,14 +389,18 @@ export async function toggleSpec(page: Page, title: string): Promise<number> {
 
 // ---------------------------------------------------------------- 版と差分の頁（K-449）
 export const versionsUrl = (ticketId: string): string => `/tickets/${ticketId}/versions`;
-export const verList = (page: Page): Locator => page.getByRole("complementary", { name: "版の一覧", exact: true }).locator("ol li");
+export const verList = (page: Page): Locator =>
+  page.getByRole("complementary", { name: "版の一覧", exact: true }).locator("ol li");
 export const diffList = (page: Page): Locator => page.getByRole("list", { name: "差分", exact: true });
-export const restoreBtn = (page: Page, n: number): Locator => page.getByRole("button", { name: `本文を版 ${n} に戻す`, exact: true });
+export const restoreBtn = (page: Page, n: number): Locator =>
+  page.getByRole("button", { name: `本文を版 ${n} に戻す`, exact: true });
 /** 詳細の題の行の「版と差分」から頁へ移る（頁の見出しが出るまで待つ） */
 export async function goVersionsFromDetail(page: Page, ticketId: string): Promise<void> {
-  await page.locator("header.k-page-head").getByRole("button", { name: "版と差分", exact: true }).or(
-    page.locator("header.k-page-head").getByRole("link", { name: "版と差分", exact: true }),
-  ).click();
+  await page
+    .locator("header.k-page-head")
+    .getByRole("button", { name: "版と差分", exact: true })
+    .or(page.locator("header.k-page-head").getByRole("link", { name: "版と差分", exact: true }))
+    .click();
   await expect(page).toHaveURL(new RegExp(`/tickets/${ticketId}/versions$`));
   await expect(page.getByRole("heading", { level: 1, name: "版と差分", exact: true })).toBeVisible();
 }
@@ -400,8 +413,12 @@ export async function restoreBody(page: Page, n: number): Promise<number> {
 
 // ---------------------------------------------------------------- やり取りのタブ（段 7 の部品・K-574）
 export const panel = (page: Page): Locator => page.getByRole("complementary", { name: "チケットのパネル" });
-export const talkTab = (page: Page): Locator => panel(page).getByRole("navigation", { name: "パネルのタブ" }).getByRole("button", { name: /^やり取り/ });
-export const itemsTab = (page: Page): Locator => panel(page).getByRole("navigation", { name: "パネルのタブ" }).getByRole("button", { name: /^項目/ });
+export const talkTab = (page: Page): Locator =>
+  panel(page)
+    .getByRole("navigation", { name: "パネルのタブ" })
+    .getByRole("button", { name: /^やり取り/ });
+export const itemsTab = (page: Page): Locator =>
+  panel(page).getByRole("navigation", { name: "パネルのタブ" }).getByRole("button", { name: /^項目/ });
 /** 「やり取り」のタブを開く（更新の行は `.k-talk-line`） */
 export async function openTalk(page: Page): Promise<Locator> {
   await talkTab(page).click();
@@ -417,14 +434,23 @@ export const completeDialog = (page: Page): Locator => page.getByRole("dialog", 
 export const execBand = (page: Page): Locator => page.getByRole("region", { name: "承認と実行" });
 export const aiBand = (page: Page): Locator => page.getByRole("region", { name: "AI に任せる" });
 export const delegateBtn = (page: Page): Locator => page.getByRole("button", { name: "AI に任せる", exact: true });
-export const reasonBox = (page: Page): Locator => page.getByRole("dialog").getByRole("textbox", { name: "確認項目を使わない理由", exact: true });
-export const reasonGo = (page: Page): Locator => page.getByRole("dialog").getByRole("button", { name: "理由を書いて任せる", exact: true });
+export const reasonBox = (page: Page): Locator =>
+  page.getByRole("dialog").getByRole("textbox", { name: "確認項目を使わない理由", exact: true });
+export const reasonGo = (page: Page): Locator =>
+  page.getByRole("dialog").getByRole("button", { name: "理由を書いて任せる", exact: true });
 
 // ---------------------------------------------------------------- 複製（K-446）
 export const dupDialog = (page: Page): Locator => page.getByRole("dialog", { name: "複製する", exact: true });
-export const dupCheck = (page: Page, name: string): Locator => dupDialog(page).getByRole("checkbox", { name, exact: true });
+export const dupCheck = (page: Page, name: string): Locator =>
+  dupDialog(page).getByRole("checkbox", { name, exact: true });
 /** 写すものの名前（小窓の字・K-446） */
-export const COPY_LABELS = ["本文", "担当者・承認する人", "項目（期限・優先度・会社の項目）", "確認項目", "つながり"] as const;
+export const COPY_LABELS = [
+  "本文",
+  "担当者・承認する人",
+  "項目（期限・優先度・会社の項目）",
+  "確認項目",
+  "つながり",
+] as const;
 export interface DupResult {
   status: number;
   id: string;
@@ -479,7 +505,8 @@ export async function setParentOnDetail(page: Page, entry: Locator, search: stri
   await parentDialog(page).getByRole("button", { name: "親にする", exact: true }).click();
   return (await res).status();
 }
-export const linkCard = (page: Page): Locator => page.getByRole("region", { name: "子チケット・つながり", exact: true });
+export const linkCard = (page: Page): Locator =>
+  page.getByRole("region", { name: "子チケット・つながり", exact: true });
 export const linkDialog = (page: Page): Locator => page.getByRole("dialog", { name: "つながりを足す", exact: true });
 /** 詳細のカードを画面に入れる（見えたとき 1 回読む・K-452）。見出しが出るまで待つ */
 export async function showLinks(page: Page): Promise<void> {
@@ -487,17 +514,27 @@ export async function showLinks(page: Page): Promise<void> {
   await linkCard(page).scrollIntoViewIfNeeded();
   await expect(linkCard(page).getByRole("heading", { level: 3, name: /^つながり \d+$/ })).toBeVisible();
 }
-export const linkRow = (page: Page, text: string | RegExp): Locator => linkCard(page).getByRole("listitem").filter({ hasText: text });
+export const linkRow = (page: Page, text: string | RegExp): Locator =>
+  linkCard(page).getByRole("listitem").filter({ hasText: text });
 export const unlinkButton = (page: Page, number: string): Locator =>
   linkCard(page).getByRole("button", { name: `${number} とのつながりを外す`, exact: true });
 /** 「つながりを足す」→ 種類 → 探して選ぶ（「つなぐ」は押さない）。小窓を返す */
-export async function openLinkDialog(page: Page, kind: "関連" | "派生元", search: string, number: string): Promise<Locator> {
+export async function openLinkDialog(
+  page: Page,
+  kind: "関連" | "派生元",
+  search: string,
+  number: string,
+): Promise<Locator> {
   await linkCard(page).getByRole("button", { name: "つながりを足す", exact: true }).click();
   const d = linkDialog(page);
   await expect(d).toBeVisible();
   await d.getByRole("radio", { name: new RegExp(`^${kind}`) }).check();
   await d.getByLabel("チケットを探す", { exact: true }).fill(search);
-  await d.getByRole("list", { name: "候補", exact: true }).getByRole("button").filter({ hasText: numRe(number) }).click();
+  await d
+    .getByRole("list", { name: "候補", exact: true })
+    .getByRole("button")
+    .filter({ hasText: numRe(number) })
+    .click();
   return d;
 }
 /** 小窓の「つなぐ」。口の答えを返す */

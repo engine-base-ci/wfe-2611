@@ -33,7 +33,15 @@ import {
   taskList,
 } from "./complete-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
-import { MSG, TICKET, bandOf, dialog, openComplete, openTicket, openTicketSettled } from "../features/F5/approve-complete.harness";
+import {
+  MSG,
+  TICKET,
+  bandOf,
+  dialog,
+  openComplete,
+  openTicket,
+  openTicketSettled,
+} from "../features/F5/approve-complete.harness";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../.."); // apps/web
@@ -88,7 +96,7 @@ test("K572-UI-002 入力：本文だけ・確認項目だけに未チェック�
   await expect(dialog(page).getByText(KEEP, { exact: true })).toHaveCount(0);
 });
 
-test("K572-UI-003 入力：本文の数え方は口と同じ（K-566）。真偽の true だけが済み。attrs が無い箱・checked が文字の \"true\"・null・入れ子の中の未チェックも数え、段落の字の「[ ]」は数えない。小窓の数と行は、完了の口が返す unchecked.body と同じ", async ({
+test('K572-UI-003 入力：本文の数え方は口と同じ（K-566）。真偽の true だけが済み。attrs が無い箱・checked が文字の "true"・null・入れ子の中の未チェックも数え、段落の字の「[ ]」は数えない。小窓の数と行は、完了の口が返す unchecked.body と同じ', async ({
   page,
 }) => {
   const doc = docOf(
@@ -110,7 +118,9 @@ test("K572-UI-003 入力：本文の数え方は口と同じ（K-566）。真偽
   await expect(listItems(page)).toHaveText(["☐ A", "☐ C", "☐ D", "☐ E", "☐ F1"]);
   const shown = await listItems(page).count();
   expect(shown).toBe(5);
-  const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith(`/tickets/${TICKET}/complete`));
+  const answered = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().endsWith(`/tickets/${TICKET}/complete`),
+  );
   await go(page).click();
   const res = (await (await answered).json()) as { data: { unchecked: { body: number; specs: number } } };
   expect(res.data.unchecked.body).toBe(shown);
@@ -228,7 +238,10 @@ test("K572-UI-010 失敗：小窓から完了して口が 422（E-VAL-024・終�
   await openComplete(page);
   await go(page).click();
   await expect(dialog(page).getByText(/終わっていない子のチケットがあります/)).toBeVisible();
-  await expect(dialog(page).getByRole("link", { name: /EG-134 宛名を確かめる/ })).toHaveAttribute("href", new RegExp(`/tickets/${CHILD}$`));
+  await expect(dialog(page).getByRole("link", { name: /EG-134 宛名を確かめる/ })).toHaveAttribute(
+    "href",
+    new RegExp(`/tickets/${CHILD}$`),
+  );
   await expect(dialog(page).getByText(bodyTitle(2), { exact: true })).toBeVisible();
   await expect(dialog(page)).toBeVisible();
 });
@@ -242,7 +255,10 @@ test("K572-UI-011 失敗：未チェックが無くて小窓なしで完了し�
   await completeBtn(page).click();
   await expect(dialog(page)).toBeVisible();
   await expect(dialog(page).getByText(/終わっていない子のチケットがあります/)).toBeVisible();
-  await expect(dialog(page).getByRole("link", { name: /EG-134 宛名を確かめる/ })).toHaveAttribute("href", new RegExp(`/tickets/${CHILD}$`));
+  await expect(dialog(page).getByRole("link", { name: /EG-134 宛名を確かめる/ })).toHaveAttribute(
+    "href",
+    new RegExp(`/tickets/${CHILD}$`),
+  );
   await expect(dialog(page).getByText(/チェックのない|チェックの付いていない/)).toHaveCount(0);
   expect(m.api.completes).toHaveLength(1);
 });
@@ -307,7 +323,17 @@ test("K572-UI-015 失敗：小窓なしの完了で口が 503（E-PAGE-003）：
   await completeBtn(page).click();
   await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-003") })).toBeVisible();
   await expect(completeBtn(page)).toBeVisible();
-  m.api.on.complete = () => ({ status: 201, body: { data: { ticket: { id: TICKET, stage_key: "done" }, knowledge_candidates: [], skipped_reason: "", unchecked: { body: 0, specs: 0 } } } });
+  m.api.on.complete = () => ({
+    status: 201,
+    body: {
+      data: {
+        ticket: { id: TICKET, stage_key: "done" },
+        knowledge_candidates: [],
+        skipped_reason: "",
+        unchecked: { body: 0, specs: 0 },
+      },
+    },
+  });
   await completeBtn(page).click();
   await expect.poll(() => m.api.completes.length).toBe(2);
   await expect(bandOf(page).getByText(/完了しました/)).toBeVisible();
@@ -357,7 +383,13 @@ test("K572-UI-017 画面：キーボードだけで、「完了にする」を E
   expect(m.api.completes).toHaveLength(0);
 });
 
-const pair = (name: string, sel: string, props: string[]): FidelityPair => ({ name, role: name, canvas: sel, app: sel, props });
+const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
+  name,
+  role: name,
+  canvas: sel,
+  app: sel,
+  props,
+});
 const TXT = ["font-size", "font-weight", "color", "line-height"];
 const D_PAIRS: FidelityPair[] = [
   pair("dialog", ".k-dialog", ["x", "width", "background-color", "border-top-left-radius"]),
@@ -366,7 +398,15 @@ const D_PAIRS: FidelityPair[] = [
   pair("callout", ".k-callout", ["x", "width", "background-color", "border-top-color"]),
   pair("callout-title", ".k-callout-title", [...TXT, "texts"]),
   pair("unchecked", ".k-f4d-unchecked li", [...TXT, "x", "texts"]),
-  pair("acts", ".k-dialog-actions .k-btn", ["width", "height", "font-size", "color", "background-color", "border-top-color", "texts"]),
+  pair("acts", ".k-dialog-actions .k-btn", [
+    "width",
+    "height",
+    "font-size",
+    "color",
+    "background-color",
+    "border-top-color",
+    "texts",
+  ]),
 ];
 test("K572-UI-018 画面：下絵との突き合わせ（f4v2-complete）：幅 375・768・1440 で小窓の箱・題・注意の 2 つの箱（色・幅）・題・未チェックの行・足のボタンの字と色が下絵と同じ（対象の行の字は番号・題名の違いを除く）", async ({
   browser,
@@ -417,7 +457,17 @@ test("K572-UI-020 入口の確かめ（ブラウザを使わない）：F5 の�
   for (const f of ["band.tsx", "complete-dialog.tsx", "complete-model.ts"]) {
     expect(existsSync(join(dir, f)), `${f} が無い`).toBe(true);
     const src = readFileSync(join(dir, f), "utf8");
-    for (const word of ["sectionOf", "todoItems", "checkedNumbers", "todo_checked", "todo_version", "sections", "E-VAL-022", "完了の条件を満たしたことを確かめました", "確かめて完了にする"]) {
+    for (const word of [
+      "sectionOf",
+      "todoItems",
+      "checkedNumbers",
+      "todo_checked",
+      "todo_version",
+      "sections",
+      "E-VAL-022",
+      "完了の条件を満たしたことを確かめました",
+      "確かめて完了にする",
+    ]) {
       expect(src.includes(word), `${f} に「${word}」が残っている`).toBe(false);
     }
   }
@@ -425,10 +475,14 @@ test("K572-UI-020 入口の確かめ（ブラウザを使わない）：F5 の�
 });
 
 // X8：「完了にする」は下絵 v2 のとおり題の行に出る（F5 の帯は状態の知らせだけ）
-test("K572-UI-021 入口の置き場：「完了にする」は題の行（header.k-page-head の中）に 1 つだけ出て、帯（region「承認と実行」）の中には無い。帯の案内文は帯に残る。題の行で押すと同じ流れ（小窓）が開く", async ({ page }) => {
+test("K572-UI-021 入口の置き場：「完了にする」は題の行（header.k-page-head の中）に 1 つだけ出て、帯（region「承認と実行」）の中には無い。帯の案内文は帯に残る。題の行で押すと同じ流れ（小窓）が開く", async ({
+  page,
+}) => {
   await mockComplete(page, { specs: [spec(1, S1)] });
   await openTicketSettled(page);
-  await expect(page.locator("header.k-page-head").getByRole("button", { name: "完了にする", exact: true })).toHaveCount(1);
+  await expect(page.locator("header.k-page-head").getByRole("button", { name: "完了にする", exact: true })).toHaveCount(
+    1,
+  );
   await expect(completeBtn(page)).toHaveCount(1);
   await expect(bandOf(page).getByRole("button", { name: "完了にする", exact: true })).toHaveCount(0);
   await expect(bandOf(page).getByText(MSG.completeHint)).toBeVisible();

@@ -387,7 +387,13 @@ test("K579-UI-017 画面：キーボードだけで、比べる物 → 比べる
 
 // ---------------------------------------------------------------- 下絵との突き合わせ
 
-const pair = (name: string, sel: string, props: string[]): FidelityPair => ({ name, role: name, canvas: sel, app: sel, props });
+const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
+  name,
+  role: name,
+  canvas: sel,
+  app: sel,
+  props,
+});
 const TXT = ["font-size", "font-weight", "color", "line-height"];
 const CTL = ["width", "height", "x", "font-size", "color", "background-color", "border-top-color"];
 const R_PAIRS: FidelityPair[] = [

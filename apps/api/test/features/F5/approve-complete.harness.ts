@@ -223,7 +223,11 @@ export async function ticket(
     );
   }
   if (o.body === true) {
-    const lines = ["月末の請求を出す", "先方が請求書を受け取った", ...(o.todo === undefined ? TODO : (o.todo ?? "")).split("\n").filter((x) => x !== "")];
+    const lines = [
+      "月末の請求を出す",
+      "先方が請求書を受け取った",
+      ...(o.todo === undefined ? TODO : (o.todo ?? "")).split("\n").filter((x) => x !== ""),
+    ];
     const body = {
       doc: { type: "doc", content: lines.map((x) => ({ type: "paragraph", content: [{ type: "text", text: x }] })) },
       text: lines.join("\n"),

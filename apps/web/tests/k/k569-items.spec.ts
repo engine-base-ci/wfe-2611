@@ -70,10 +70,13 @@ test("K569-UI-001 作る面の表の並び：名前「項目」のグループ�
   }
 });
 
-test("K569-UI-002 必須の印と説明：必須の会社の項目（支払期日・PJコード）と担当者・期限に「＊」・優先度・開始日・予定時間・親・請求額には無い。説明は入力の下に 1 文", async ({ page }) => {
+test("K569-UI-002 必須の印と説明：必須の会社の項目（支払期日・PJコード）と担当者・期限に「＊」・優先度・開始日・予定時間・親・請求額には無い。説明は入力の下に 1 文", async ({
+  page,
+}) => {
   await mockFields(page);
   await openHost(page, { mode: "create" });
-  for (const n of ["担当者", "期限", "支払期日", "PJコード"]) await expect(pairOf(page, n).locator(".k-f4d-req-mark")).toHaveCount(1);
+  for (const n of ["担当者", "期限", "支払期日", "PJコード"])
+    await expect(pairOf(page, n).locator(".k-f4d-req-mark")).toHaveCount(1);
   for (const n of ["優先度", "開始日", "予定時間", "親", "請求額", "先方の担当者名"])
     await expect(pairOf(page, n).locator(".k-f4d-req-mark")).toHaveCount(0);
   await expect(pairOf(page, "支払期日")).toContainText("請求書に書く支払の期日");
@@ -89,14 +92,21 @@ test("K569-UI-003 型 7 つの入力：名前で探せる入力が 7 つ（textb
   await expect(grid(page).getByRole("textbox", { name: "先方の担当者名", exact: true })).toBeVisible();
   const memo = grid(page).getByRole("textbox", { name: "社内メモ", exact: true });
   expect(await memo.evaluate((e) => e.tagName)).toBe("TEXTAREA");
-  await expect(grid(page).getByRole("textbox", { name: "請求額", exact: true })).toHaveAttribute("inputmode", "numeric");
+  await expect(grid(page).getByRole("textbox", { name: "請求額", exact: true })).toHaveAttribute(
+    "inputmode",
+    "numeric",
+  );
   await expect(box(page, "支払期日")).toHaveAttribute("type", "date");
   await grid(page).getByRole("combobox", { name: "PJコード", exact: true }).click();
-  await expect(page.getByRole("option")).toHaveText(["SK-2026-11 セイコー商事 保守", "SK-2026-12 セイコー商事 追加開発"]);
+  await expect(page.getByRole("option")).toHaveText([
+    "SK-2026-11 セイコー商事 保守",
+    "SK-2026-12 セイコー商事 追加開発",
+  ]);
   await page.keyboard.press("Escape");
   const docs = grid(page).getByRole("group", { name: "送る書類", exact: true });
   await expect(docs.getByRole("checkbox")).toHaveCount(3);
-  for (const n of ["請求書", "明細", "納品書"]) await expect(docs.getByRole("checkbox", { name: n, exact: true })).toBeVisible();
+  for (const n of ["請求書", "明細", "納品書"])
+    await expect(docs.getByRole("checkbox", { name: n, exact: true })).toBeVisible();
   await expect(grid(page).getByRole("checkbox", { name: "原本の郵送", exact: true })).toBeVisible();
 });
 
@@ -166,7 +176,12 @@ test("K569-UI-006 必須の型ごとの言い方：7 つの型が全部必須の
 test("K569-UI-007 空と 0 とチェックの false：必須の数の 0 は通る・必須のチェックは付けて外すと止まる・必須の文字は空白だけ（全角の空白・タブ）で止まる・必須でない数の欄の「abc」は「請求額は数で入れてください」で止まる", async ({
   page,
 }) => {
-  const master = [byName(MASTER_REQ7, "件数"), byName(MASTER_REQ7, "確認済み"), byName(MASTER_REQ7, "メモ"), byName(MASTER_ALL, "請求額")];
+  const master = [
+    byName(MASTER_REQ7, "件数"),
+    byName(MASTER_REQ7, "確認済み"),
+    byName(MASTER_REQ7, "メモ"),
+    byName(MASTER_ALL, "請求額"),
+  ];
   await mockFields(page, { masters: { [KIND_A]: master } });
   await openHost(page, { mode: "create" });
   await box(page, "件数").fill("0");
@@ -263,7 +278,9 @@ test("K569-UI-010 差し込み口と押せない形：slot=due の頁は期限�
   await expect(page.getByText("期限を渡した", { exact: true })).toHaveCount(0);
 });
 
-test("K569-UI-011 担当者の「私が担当」：最初から自分（高本）が入り・山田を選んだ後「私が担当」で自分に戻り・送る値に担当者は含まれない", async ({ page }) => {
+test("K569-UI-011 担当者の「私が担当」：最初から自分（高本）が入り・山田を選んだ後「私が担当」で自分に戻り・送る値に担当者は含まれない", async ({
+  page,
+}) => {
   await mockFields(page, { masters: { [KIND_A]: [] } });
   await openHost(page, { mode: "create" });
   const who = grid(page).getByRole("combobox", { name: "担当者", exact: true });
@@ -317,7 +334,9 @@ test("K569-UI-013 詳細の値の見せ方：日付「12/15（火）」・選ぶ
   expect((await namesOf(page)).slice(-8)).toEqual(CUSTOM);
 });
 
-test("K569-UI-014 会社の項目が 0 件の詳細（getTicket の fields が空）：会社の項目の行が出ず、用意してある項目の行は出て、赤い箱は出ない", async ({ page }) => {
+test("K569-UI-014 会社の項目が 0 件の詳細（getTicket の fields が空）：会社の項目の行が出ず、用意してある項目の行は出て、赤い箱は出ない", async ({
+  page,
+}) => {
   const m = await mockFields(page, { detail: [] });
   await detail(page, m);
   expect(await namesOf(page)).toEqual(CORE);
@@ -364,7 +383,9 @@ test("K569-UI-015 値を直す（文字・数・日付・選ぶ・複数選ぶ�
   await expect(box(page, "原本の郵送")).toBeChecked();
 });
 
-test("K569-UI-016 空にする（必須でない日付・数・文字）：入力を空（文字は空白だけ）にして決めると体の値が null・画面の値は空白・読み直しても空", async ({ page }) => {
+test("K569-UI-016 空にする（必須でない日付・数・文字）：入力を空（文字は空白だけ）にして決めると体の値が null・画面の値は空白・読み直しても空", async ({
+  page,
+}) => {
   const day = field(9, "納品日", "date");
   const m = await mockFields(page, {
     detail: [...MASTER_ALL, day],
@@ -388,7 +409,9 @@ test("K569-UI-016 空にする（必須でない日付・数・文字）：入�
   await expect(editBtn(page, "先方の担当者名")).toHaveText("");
 });
 
-test("K569-UI-017 必須の項目を空にして決める：口を呼ばず欄の下に「支払期日を選んでください」・入力は開いたまま元の値は変わらず・入れ直すと決められる", async ({ page }) => {
+test("K569-UI-017 必須の項目を空にして決める：口を呼ばず欄の下に「支払期日を選んでください」・入力は開いたまま元の値は変わらず・入れ直すと決められる", async ({
+  page,
+}) => {
   const m = await mockFields(page, { values: { [ids.due]: "2026-12-15" } });
   await detail(page, m);
   await edit(page, "支払期日", "");
@@ -455,7 +478,9 @@ test("K569-UI-020 口が 403（書けない人）：5 秒で消える小さな�
   await expect(editBtn(page, "先方の担当者名")).toHaveText("元");
 });
 
-test("K569-UI-021 口が 503（E-PAGE-003）：小さな知らせに正本の文が出て入力は開いたまま入れた値が残り、もう一度決めると通って値が替わる（1 回目は反映されていない）", async ({ page }) => {
+test("K569-UI-021 口が 503（E-PAGE-003）：小さな知らせに正本の文が出て入力は開いたまま入れた値が残り、もう一度決めると通って値が替わる（1 回目は反映されていない）", async ({
+  page,
+}) => {
   const m = await mockFields(page);
   await detail(page, m);
   m.next = [failed()];
@@ -470,7 +495,9 @@ test("K569-UI-021 口が 503（E-PAGE-003）：小さな知らせに正本の文
   await expect(editBtn(page, "先方の担当者名")).toHaveText("あとで");
 });
 
-test("K569-UI-022 決めるを二度押し（Enter を続けて 2 回・答えを止めておく）：口は 1 回・送っている間は入力が押せず・答えが来ると 1 つの値になる", async ({ page }) => {
+test("K569-UI-022 決めるを二度押し（Enter を続けて 2 回・答えを止めておく）：口は 1 回・送っている間は入力が押せず・答えが来ると 1 つの値になる", async ({
+  page,
+}) => {
   const m = await mockFields(page);
   await detail(page, m);
   const release = m.hold();
@@ -485,7 +512,9 @@ test("K569-UI-022 決めるを二度押し（Enter を続けて 2 回・答え�
   expect(m.patches).toHaveLength(1);
 });
 
-test("K569-UI-023 別の項目を続けて直す・途中でやめる：2 つ続けて直すと口は 2 回で体の鍵はそれぞれ 1 項目だけ・Esc でやめると口は 0 回で元の値が出て打った字は捨てられる", async ({ page }) => {
+test("K569-UI-023 別の項目を続けて直す・途中でやめる：2 つ続けて直すと口は 2 回で体の鍵はそれぞれ 1 項目だけ・Esc でやめると口は 0 回で元の値が出て打った字は捨てられる", async ({
+  page,
+}) => {
   const m = await mockFields(page);
   await detail(page, m);
   await edit(page, "先方の担当者名", "a");
@@ -502,7 +531,9 @@ test("K569-UI-023 別の項目を続けて直す・途中でやめる：2 つ続
   await expect(box(page, "社内メモ")).toHaveValue("");
 });
 
-test("K569-UI-024 完了したチケットの値（getTicket の completed が入っている）：会社の項目は直せて（口が 200 を返し画面が替わる）、「完了したので直せません」の押せない形は出ない", async ({ page }) => {
+test("K569-UI-024 完了したチケットの値（getTicket の completed が入っている）：会社の項目は直せて（口が 200 を返し画面が替わる）、「完了したので直せません」の押せない形は出ない", async ({
+  page,
+}) => {
   const m = await mockFields(page, { completed: true });
   await detail(page, m);
   await expect(editBtn(page, "請求額")).toBeEnabled();
@@ -562,7 +593,13 @@ test("K569-UI-026 キーボード：先方の担当者名から Tab で 分類�
 
 // ---------------------------------------------------------------- 下絵との突き合わせ（会社の項目の行＝表の 11 番目から。位置は比べない）
 const R = ".k-f4d-grid > .k-f4d-pair:nth-child(n+11):nth-child(-n+18)";
-const pair = (name: string, sel: string, props: string[]): FidelityPair => ({ name, role: name, canvas: sel, app: sel, props });
+const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
+  name,
+  role: name,
+  canvas: sel,
+  app: sel,
+  props,
+});
 const TXT = ["font-size", "font-weight", "color", "line-height", "texts"];
 const CTRL = ["width", "height", "font-size", "border-top-color"];
 const CUSTOM_PAIRS: FidelityPair[] = [
@@ -578,7 +615,9 @@ for (const [row, id, master, press] of [
   ["K569-UI-027", "f4v2-create-custom", MASTER_ALL, false],
   ["K569-UI-028", "f4v2-create-missing", MASTER_3, true],
 ] as const) {
-  test(`${row} 下絵との突き合わせ（${id}）：幅 375・768・1440 で会社の項目の名前の字・必須の印・入力の幅と高さと枠の色・${press ? "欄の下の赤い字" : "説明の字"}が下絵と同じ`, async ({ browser }) => {
+  test(`${row} 下絵との突き合わせ（${id}）：幅 375・768・1440 で会社の項目の名前の字・必須の印・入力の幅と高さと枠の色・${press ? "欄の下の赤い字" : "説明の字"}が下絵と同じ`, async ({
+    browser,
+  }) => {
     for (const w of WIDTHS) {
       const { rows, bad } = await matchMock(
         browser,

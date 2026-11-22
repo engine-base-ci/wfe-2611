@@ -147,7 +147,8 @@ export async function openDetail(page: Page, width = 1440): Promise<void> {
 export const delegateBtn = (page: Page) => page.getByRole("button", { name: "AI に任せる", exact: true });
 /** 小窓（題「AI に任せる」。帯の region 名と同じ字なので、dialog の役で探す） */
 export const dlg = (page: Page) => page.getByRole("dialog");
-export const reasonBox = (page: Page) => dlg(page).getByRole("textbox", { name: "確認項目を使わない理由", exact: true });
+export const reasonBox = (page: Page) =>
+  dlg(page).getByRole("textbox", { name: "確認項目を使わない理由", exact: true });
 export const goBtn = (page: Page) => dlg(page).getByRole("button", { name: "理由を書いて任せる", exact: true });
 export const addBtn = (page: Page) => dlg(page).getByRole("button", { name: "確認項目を足す", exact: true });
 export const quitBtn = (page: Page) => dlg(page).getByRole("button", { name: "やめる", exact: true });

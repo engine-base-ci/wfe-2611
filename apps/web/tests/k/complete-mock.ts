@@ -134,7 +134,13 @@ export async function mockComplete(
     status: 201,
     body: {
       data: {
-        ticket: { id: TICKET, number: "EG-133", stage_key: "done", completed_at: "2026-11-21T03:00:00Z", completed_by: ME },
+        ticket: {
+          id: TICKET,
+          number: "EG-133",
+          stage_key: "done",
+          completed_at: "2026-11-21T03:00:00Z",
+          completed_by: ME,
+        },
         knowledge_candidates: [],
         skipped_reason: "候補はまだ出していません",
         unchecked: unchecked(),
@@ -156,7 +162,13 @@ export async function mockComplete(
         m.nextSpecs.shift() ?? {
           status: 200,
           body: {
-            data: m.specs.map((s, i) => ({ id: s.id, title: s.title, checked: s.checked, position: i + 1, source: "manual" })),
+            data: m.specs.map((s, i) => ({
+              id: s.id,
+              title: s.title,
+              checked: s.checked,
+              position: i + 1,
+              source: "manual",
+            })),
             meta: { count: m.specs.length, limit: 200, can_edit: true },
           },
         },

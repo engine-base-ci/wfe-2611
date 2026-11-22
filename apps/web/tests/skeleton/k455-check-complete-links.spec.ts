@@ -129,12 +129,21 @@ const priorityOf = async (id: string) => {
   return { priority: r.priority, priority_reason: r.priority_reason };
 };
 /** 口を詳細と同じブラウザから直に叩く（PATCH）。完了後の本文を直に直そうとする行の準備 */
-async function patchAs(page: Page, token: string, path: string, body: unknown): Promise<{ status: number; code: string | null }> {
+async function patchAs(
+  page: Page,
+  token: string,
+  path: string,
+  body: unknown,
+): Promise<{ status: number; code: string | null }> {
   return page.evaluate(
     async ([url, tok, b]) => {
       const res = await fetch(url, {
         method: "PATCH",
-        headers: { "content-type": "application/json", authorization: `Bearer ${tok}`, "idempotency-key": `m2-${Math.random().toString(36).slice(2)}` },
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${tok}`,
+          "idempotency-key": `m2-${Math.random().toString(36).slice(2)}`,
+        },
         body: b,
       });
       const j = (await res.json().catch(() => ({}))) as { code?: string };
@@ -144,7 +153,9 @@ async function patchAs(page: Page, token: string, path: string, body: unknown): 
   );
 }
 
-test("K455-M2-01 チェックを付ける・外す：詳細の確認項目の箱を押すと DB に「付けた人と時刻」が入り、外すと空に戻る。やり取りに名前つきの行が並ぶ（口は 1 回ずつ）", async ({ page }) => {
+test("K455-M2-01 チェックを付ける・外す：詳細の確認項目の箱を押すと DB に「付けた人と時刻」が入り、外すと空に戻る。やり取りに名前つきの行が並ぶ（口は 1 回ずつ）", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m2-01");
   const title = `チェックする 中間5 ${tagOf("m2-01")}`;
   const id = await makeTicket(page, me, title, { specs: [SPEC_A, SPEC_B] });
@@ -164,10 +175,15 @@ test("K455-M2-01 チェックを付ける・外す：詳細の確認項目の箱
   expect(rows.every((r) => r.author_member_id === me.memberId)).toBe(true);
   await openTicket(page, id, title);
   const lines = await openTalk(page);
-  await expect(lines).toHaveText([new RegExp(esc(MSG.checkedLine(SPEC_A))), new RegExp(esc(MSG.uncheckedLine(SPEC_A)))]);
+  await expect(lines).toHaveText([
+    new RegExp(esc(MSG.checkedLine(SPEC_A))),
+    new RegExp(esc(MSG.uncheckedLine(SPEC_A))),
+  ]);
 });
 
-test("K455-M2-02 文を直せるのはチェックの前だけ：付いた行の文は押せず（口へ届かない）、外すと直せて DB の文とやり取りの行が替わる", async ({ page }) => {
+test("K455-M2-02 文を直せるのはチェックの前だけ：付いた行の文は押せず（口へ届かない）、外すと直せて DB の文とやり取りの行が替わる", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m2-02");
   const title = `文を直す 中間5 ${tagOf("m2-02")}`;
   const id = await makeTicket(page, me, title, { specs: [SPEC_A] });
@@ -190,7 +206,9 @@ test("K455-M2-02 文を直せるのはチェックの前だけ：付いた行の
   expect((await changeRowsOf(id)).map((r) => r.changes[0]?.field)).toEqual(["test_spec", "test_spec", "test_spec"]);
 });
 
-test("K455-M2-03 完了にする：未チェックが残っていると小窓で数と行を見せ（戻って付ける／このまま完了にする）、止めはしない。完了すると段が完了・帯が「完了しました」", async ({ page }) => {
+test("K455-M2-03 完了にする：未チェックが残っていると小窓で数と行を見せ（戻って付ける／このまま完了にする）、止めはしない。完了すると段が完了・帯が「完了しました」", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m2-03");
   const title = `完了にする 中間5 ${tagOf("m2-03")}`;
   const id = await makeTicket(page, me, title, {
@@ -198,7 +216,10 @@ test("K455-M2-03 完了にする：未チェックが残っていると小窓で
     specs: [SPEC_A, SPEC_B],
   });
   await setDoing(id);
-  await admin("update test_specs set checked_at = now(), checked_by_member_id = $2 where ticket_id = $1 and title = $3", [id, me.memberId, SPEC_A]);
+  await admin(
+    "update test_specs set checked_at = now(), checked_by_member_id = $2 where ticket_id = $1 and title = $3",
+    [id, me.memberId, SPEC_A],
+  );
   await openTicket(page, id, title);
   const completes = countRequests(page, "POST", COMPLETE_RE);
   await completeBtn(page).click();
@@ -226,12 +247,17 @@ test("K455-M2-03 完了にする：未チェックが残っていると小窓で
   expect(row.completed_at).not.toBeNull();
 });
 
-test("K455-M2-04 完了の後は本文・確認項目を変えられない：「本文を直す」が出ず・確認項目は押せず・口に直に送っても 409（本文 E-SEC-005・確認項目 E-SPEC-001）で DB は変わらない", async ({ page }) => {
+test("K455-M2-04 完了の後は本文・確認項目を変えられない：「本文を直す」が出ず・確認項目は押せず・口に直に送っても 409（本文 E-SEC-005・確認項目 E-SPEC-001）で DB は変わらない", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m2-04");
   const title = `完了の後 中間5 ${tagOf("m2-04")}`;
   const id = await makeTicket(page, me, title, { specs: [SPEC_A] });
   await setDoing(id);
-  await admin("update test_specs set checked_at = now(), checked_by_member_id = $2 where ticket_id = $1", [id, me.memberId]);
+  await admin("update test_specs set checked_at = now(), checked_by_member_id = $2 where ticket_id = $1", [
+    id,
+    me.memberId,
+  ]);
   await openTicket(page, id, title);
   const done = answered(page, "POST", COMPLETE_RE);
   await completeBtn(page).click();
@@ -243,7 +269,10 @@ test("K455-M2-04 完了の後は本文・確認項目を変えられない：「
   await openSpecs(page, SPEC_A);
   await expect(specBox(page, SPEC_A)).toHaveAttribute("aria-disabled", "true");
   const before = await bodyNow(id);
-  const direct = await patchAs(page, me.token, `/tickets/${id}/body`, { version: before.version, doc: docOf(para("完了後の直し")) });
+  const direct = await patchAs(page, me.token, `/tickets/${id}/body`, {
+    version: before.version,
+    doc: docOf(para("完了後の直し")),
+  });
   expect(direct).toEqual({ status: 409, code: MSG.doneBody });
   const spec = (await specsOf(id))[0]!;
   const direct2 = await patchAs(page, me.token, `/test_specs/${spec.id}`, { version: 1, checked: false });
@@ -252,7 +281,9 @@ test("K455-M2-04 完了の後は本文・確認項目を変えられない：「
   expect((await specsOf(id))[0]!.checked_at, "チェックは付いたまま").not.toBeNull();
 });
 
-test("K455-M2-05 AI に任せる（確認項目が 0 件）：任せる口を呼ばずに小窓で止まる → 「確認項目を足す」は確認項目を足す小窓を開く（パネルを閉じた状態でも）→ 理由を書いて任せると口が通り、理由が DB に残る（試験の PC をつなぐ）", async ({ page }) => {
+test("K455-M2-05 AI に任せる（確認項目が 0 件）：任せる口を呼ばずに小窓で止まる → 「確認項目を足す」は確認項目を足す小窓を開く（パネルを閉じた状態でも）→ 理由を書いて任せると口が通り、理由が DB に残る（試験の PC をつなぐ）", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m2-05");
   const pc = await pairedPc(page, me.token, `中間5 の MacBook (m2-05)`);
   pcs.push(pc);
@@ -266,7 +297,10 @@ test("K455-M2-05 AI に任せる（確認項目が 0 件）：任せる口を呼
   expect(posts.n, "小窓が開いただけでは任せる口を呼ばない").toBe(0);
   const addDialog = page.getByRole("dialog", { name: "確認項目を足す", exact: true });
   await page.getByRole("dialog").getByRole("button", { name: "確認項目を足す", exact: true }).click();
-  await expect(addDialog, "「確認項目を足す」で、確認項目を足す小窓が開く（合図は詳細の一番上が聞く・K-571）").toBeVisible();
+  await expect(
+    addDialog,
+    "「確認項目を足す」で、確認項目を足す小窓が開く（合図は詳細の一番上が聞く・K-571）",
+  ).toBeVisible();
   expect(posts.n).toBe(0);
   await addDialog.getByRole("button", { name: "やめる", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -287,10 +321,14 @@ test("K455-M2-05 AI に任せる（確認項目が 0 件）：任せる口を呼
   await reasonGo(page).click();
   expect((await res).status(), "任せる口が受ける").toBeLessThan(300);
   await expect(aiBand(page)).toContainText(`${me.name}のAI ${MSG.delegated}`);
-  expect((await ticketRow(id)).no_spec_reason, "前後の空白を落とした理由が残る").toBe("今回は目で見て決めるので使わない");
+  expect((await ticketRow(id)).no_spec_reason, "前後の空白を落とした理由が残る").toBe(
+    "今回は目で見て決めるので使わない",
+  );
 });
 
-test("K455-M2-06 AI に任せる（確認項目が 1 件以上）：小窓なしで任せる口が通り、使わない理由は残らない", async ({ page }) => {
+test("K455-M2-06 AI に任せる（確認項目が 1 件以上）：小窓なしで任せる口が通り、使わない理由は残らない", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m2-06");
   const pc = await pairedPc(page, me.token, `中間5 の MacBook (m2-06)`);
   pcs.push(pc);
@@ -305,7 +343,9 @@ test("K455-M2-06 AI に任せる（確認項目が 1 件以上）：小窓なし
   expect((await ticketRow(id)).no_spec_reason).toBeNull();
 });
 
-test("K455-M2-07 作る面：期限の早見で「来週の月曜」・親の小窓で親を決め・優先度「高」は理由なしだと止まる → 作ると詳細に親の札と期限・親の詳細の「子チケット」に出る・親の期限は変わらない", async ({ page }) => {
+test("K455-M2-07 作る面：期限の早見で「来週の月曜」・親の小窓で親を決め・優先度「高」は理由なしだと止まる → 作ると詳細に親の札と期限・親の詳細の「子チケット」に出る・親の期限は変わらない", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m2-07");
   const tag = tagOf("m2-07");
   const parentTitle = `親になる 中間5 ${tag}`;
@@ -340,7 +380,9 @@ test("K455-M2-07 作る面：期限の早見で「来週の月曜」・親の小
   expect((await ticketRow(p)).due_on).toBe(jstDay(30));
 });
 
-test("K455-M2-08 詳細の親：決める → 変える → 外す が、読み直した画面・DB・やり取りの更新の行にそろう（自分で変えたので知らせは出ない）", async ({ page }) => {
+test("K455-M2-08 詳細の親：決める → 変える → 外す が、読み直した画面・DB・やり取りの更新の行にそろう（自分で変えたので知らせは出ない）", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m2-08");
   const tag = tagOf("m2-08");
   const p1Title = `親 A 中間5 ${tag}`;
@@ -365,11 +407,16 @@ test("K455-M2-08 詳細の親：決める → 変える → 外す が、読み�
   await openTicket(page, c, cTitle);
   await expect(parentChip(page)).toHaveCount(0);
   const rows = await changeRowsOf(c);
-  expect(rows.map((r) => r.changes[0]?.field), "決める・変える・外すで 3 行").toEqual(["parent", "parent", "parent"]);
+  expect(
+    rows.map((r) => r.changes[0]?.field),
+    "決める・変える・外すで 3 行",
+  ).toEqual(["parent", "parent", "parent"]);
   expect(await sortNotesOf(me.memberId, c), "担当者が自分で変えたら知らせは出ない").toBe(0);
 });
 
-test("K455-M2-09 親 × 期限：親の期限より後の期限の子は、親の小窓で注意が出て「親にする」が押せず口へ届かない → 親の期限が延びると親にできる（やり取りに 1 行）", async ({ page }) => {
+test("K455-M2-09 親 × 期限：親の期限より後の期限の子は、親の小窓で注意が出て「親にする」が押せず口へ届かない → 親の期限が延びると親にできる（やり取りに 1 行）", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m2-09");
   const tag = tagOf("m2-09");
   const pTitle = `期限の親 中間5 ${tag}`;
@@ -401,7 +448,9 @@ test("K455-M2-09 親 × 期限：親の期限より後の期限の子は、親�
   expect(await sortNotesOf(me.memberId, c)).toBe(0);
 });
 
-test("K455-M2-10 つながり：関連は両方の詳細に出て、片方で外すと両方から消える → 派生元を足すと、逆向きの派生元（輪）は 409 で足せない", async ({ page }) => {
+test("K455-M2-10 つながり：関連は両方の詳細に出て、片方で外すと両方から消える → 派生元を足すと、逆向きの派生元（輪）は 409 で足せない", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m2-10");
   const tag = tagOf("m2-10");
   const aTitle = `つなぐ元 中間5 ${tag}`;
@@ -414,7 +463,9 @@ test("K455-M2-10 つながり：関連は両方の詳細に出て、片方で外
   await showLinks(page);
   let d = await openLinkDialog(page, "関連", tag, nb);
   expect((await submitLink(page, d)).status(), "つながりを足す口が受ける").toBe(201);
-  await expect(page.getByRole("region", { name: "知らせ", exact: true }).getByText(MSG.linked(nb), { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "知らせ", exact: true }).getByText(MSG.linked(nb), { exact: true }),
+  ).toBeVisible();
   await expect(linkRow(page, numRe(nb))).toContainText("関連");
   expect(await linksOf(a)).toHaveLength(1);
   await openTicket(page, b, bTitle);
@@ -446,7 +497,9 @@ test("K455-M2-10 つながり：関連は両方の詳細に出て、片方で外
   expect(await linksOf(b)).toHaveLength(1);
 });
 
-test("K455-M2-11 子を足す：親の詳細の「子を足す」→ 親つきの作る面 → 作ると、子は親の下に入り、親の詳細の「子チケット」に出る", async ({ page }) => {
+test("K455-M2-11 子を足す：親の詳細の「子を足す」→ 親つきの作る面 → 作ると、子は親の下に入り、親の詳細の「子チケット」に出る", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m2-11");
   const tag = tagOf("m2-11");
   const pTitle = `子を足す親 中間5 ${tag}`;
@@ -456,7 +509,9 @@ test("K455-M2-11 子を足す：親の詳細の「子を足す」→ 親つき�
   await showLinks(page);
   await expect(linkCard(page).getByRole("heading", { level: 3, name: "子チケット 0", exact: true })).toBeVisible();
   await linkCard(page).getByRole("button", { name: "子を足す", exact: true }).click();
-  await page.waitForURL((u) => u.pathname === "/tickets" && u.searchParams.get("new") === "1" && u.searchParams.get("parent") === p);
+  await page.waitForURL(
+    (u) => u.pathname === "/tickets" && u.searchParams.get("new") === "1" && u.searchParams.get("parent") === p,
+  );
   await expect(bodyBox(page)).toBeVisible();
   await expect(parentChip(page).first(), "作る面は親の札つきで開く").toContainText(pTitle);
   const id = await fillAndCreate(page, me, title, { quick: "来週の月曜" });
@@ -470,7 +525,9 @@ test("K455-M2-11 子を足す：親の詳細の「子を足す」→ 親つき�
   expect((await childrenOf(p)).map((k) => k.id)).toEqual([id]);
 });
 
-test("K455-M2-12 守り：3 段目のチケットは親に選べない・別の会社のチケットは親にもつながりにも出ず、口で直に足そうとしても 404（つながりは増えない）", async ({ page }) => {
+test("K455-M2-12 守り：3 段目のチケットは親に選べない・別の会社のチケットは親にもつながりにも出ず、口で直に足そうとしても 404（つながりは増えない）", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m2-12");
   const tag = tagOf("m2-12");
   const pTitle = `1 段目 中間5 ${tag}`;
@@ -483,7 +540,11 @@ test("K455-M2-12 守り：3 段目のチケットは親に選べない・別の�
   const g = await makeTicket(page, me, gTitle, { parent: c });
   const t = await makeTicket(page, me, tTitle);
   const x = await signupViaApi(`他社 ${tag}`);
-  const xt = await makeTicket(page, { memberId: x.memberId, token: x.token } as Parameters<typeof makeTicket>[1], xTitle);
+  const xt = await makeTicket(
+    page,
+    { memberId: x.memberId, token: x.token } as Parameters<typeof makeTicket>[1],
+    xTitle,
+  );
   expect(xt).not.toBe(t);
   await openTicket(page, t, tTitle);
   await parentRow(page).getByRole("button", { name: PARENT_ENTRY, exact: true }).click();
@@ -496,7 +557,10 @@ test("K455-M2-12 守り：3 段目のチケットは親に選べない・別の�
   await deep.click({ force: true });
   await expect(deep).toHaveAttribute("aria-checked", "false");
   await expect(dlg.getByRole("button", { name: "親にする", exact: true })).toBeDisabled();
-  await expect(dlg.getByRole("radio", { name: new RegExp(esc(xTitle)) }), "別の会社のチケットは候補に出ない").toHaveCount(0);
+  await expect(
+    dlg.getByRole("radio", { name: new RegExp(esc(xTitle)) }),
+    "別の会社のチケットは候補に出ない",
+  ).toHaveCount(0);
   await searchAndPickParent(page, tag, cTitle);
   await expect(dlg.getByRole("button", { name: "親にする", exact: true })).toBeEnabled();
   await dlg.getByRole("button", { name: "やめる", exact: true }).click();
@@ -512,13 +576,18 @@ test("K455-M2-12 守り：3 段目のチケットは親に選べない・別の�
   await ld.getByLabel("チケットを探す", { exact: true }).fill(xTitle);
   await expect(ld.getByText(MSG.noMatch, { exact: true })).toBeVisible();
   await ld.getByRole("button", { name: "やめる", exact: true }).click();
-  const direct = await asPerson(page, me.token, "POST", `/tickets/${t}/links`, { other_ticket_id: xt, kind: "related" });
+  const direct = await asPerson(page, me.token, "POST", `/tickets/${t}/links`, {
+    other_ticket_id: xt,
+    kind: "related",
+  });
   expect(direct.status).toBe(404);
   expect(direct.code).toBe(MSG.notFound);
   expect(await linksOf(t)).toHaveLength(0);
 });
 
-test("K455-M2-13 複製：元（本文のチェックの箱・会社の項目・確認項目 2 件〔1 件はチェック済み〕・子 1 件）を詳細の「複製」で写すと、本文と項目と確認項目が写り（チェックは外れる）、元へのつながり（派生元）が 1 行。元は変わらない", async ({ page }) => {
+test("K455-M2-13 複製：元（本文のチェックの箱・会社の項目・確認項目 2 件〔1 件はチェック済み〕・子 1 件）を詳細の「複製」で写すと、本文と項目と確認項目が写り（チェックは外れる）、元へのつながり（派生元）が 1 行。元は変わらない", async ({
+  page,
+}) => {
   const me = await newcomer(page, box, "m2-13");
   const owner = await addField(me, "先方の担当者名", "short_text", { position: 1 });
   const tag = tagOf("m2-13");
@@ -527,7 +596,10 @@ test("K455-M2-13 複製：元（本文のチェックの箱・会社の項目・
   const doc = docOf(para("先方に出す見積"), tasks(["見積を作る", true], ["先方に送る", false]));
   const src = await makeTicket(page, me, title, { doc, fields: { [owner.id]: "山田さん" }, specs: [SPEC_A, SPEC_B] });
   await makeTicket(page, me, `内訳の下ごしらえ ${tagOf("child")}`, { parent: src });
-  await admin("update test_specs set checked_at = now(), checked_by_member_id = $2 where ticket_id = $1 and title = $3", [src, me.memberId, SPEC_A]);
+  await admin(
+    "update test_specs set checked_at = now(), checked_by_member_id = $2 where ticket_id = $1 and title = $3",
+    [src, me.memberId, SPEC_A],
+  );
   const before = await bodyNow(src);
   await openTicket(page, src, title);
   const dup = await duplicateOnDetail(page, copyTitle);
@@ -540,7 +612,10 @@ test("K455-M2-13 複製：元（本文のチェックの箱・会社の項目・
   expect(await fieldValuesOf(dup.id)).toEqual([{ field_id: owner.id, value: "山田さん" }]);
   const specs = await specsOf(dup.id);
   expect(specs.map((s) => s.title)).toEqual([SPEC_A, SPEC_B]);
-  expect(specs.every((s) => s.checked_at === null), "確認項目のチェックは外れて写る").toBe(true);
+  expect(
+    specs.every((s) => s.checked_at === null),
+    "確認項目のチェックは外れて写る",
+  ).toBe(true);
   expect(await linksOf(dup.id)).toEqual([{ from_ticket_id: dup.id, to_ticket_id: src, kind: "derived_from" }]);
   expect((await childrenOf(dup.id)).length, "子チケットも写る").toBe(1);
   expect(await bodyNow(src), "元の本文は変わらない").toEqual(before);

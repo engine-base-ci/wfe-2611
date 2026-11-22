@@ -184,12 +184,11 @@ describe("K-565 AI に任せる口の直し：AI に渡す中身（本文 1 枚�
     await addSpec(t, "消した文", { deleted: true });
     await addSpec(t, "チェック済みの文", { checked: true });
     const d = await delegateOk(k, p, t);
-    expect(parts(await promptOfJob(d.job_id)).body("確認項目")!.split("\n")).toEqual([
-      "- 二番目に足したが先に作った文",
-      "- 同じ文",
-      "- 同じ文",
-      "- チェック済みの文",
-    ]);
+    expect(
+      parts(await promptOfJob(d.job_id))
+        .body("確認項目")!
+        .split("\n"),
+    ).toEqual(["- 二番目に足したが先に作った文", "- 同じ文", "- 同じ文", "- チェック済みの文"]);
   });
 
   it("K565-API-003 優先度が高・期限なし：「- 優先度: 高（理由：…）」「- 期限: なし」", async () => {
@@ -198,7 +197,9 @@ describe("K-565 AI に任せる口の直し：AI に渡す中身（本文 1 枚�
     await putBody(t, ["本文"]);
     await addSpec(t, "確かめること");
     const d = await delegateOk(k, p, t);
-    const items = parts(await promptOfJob(d.job_id)).body("項目")!.split("\n");
+    const items = parts(await promptOfJob(d.job_id))
+      .body("項目")!
+      .split("\n");
     expect(items).toContain("- 優先度: 高（理由：先方の締めが明日）");
     expect(items).toContain("- 期限: なし");
   });
@@ -233,7 +234,9 @@ describe("K-565 AI に任せる口の直し：AI に渡す中身（本文 1 枚�
     await setValue(t, fields.yes.id, true);
     await setValue(t, fields.no.id, false);
     const d = await delegateOk(k, p, t);
-    const items = parts(await promptOfJob(d.job_id)).body("項目")!.split("\n");
+    const items = parts(await promptOfJob(d.job_id))
+      .body("項目")!
+      .split("\n");
     expect(items.slice(4)).toEqual([
       `- ${fields.short.name}: セイコー商事`,
       `- ${fields.long.name}: 一行目\n二行目`,
@@ -260,12 +263,14 @@ describe("K-565 AI に任せる口の直し：AI に渡す中身（本文 1 枚�
       options: [{ id: randomUUID(), name: "赤", position: 1 }],
       position: 8,
     });
-    for (const f of [second, first, onlyOther, gone])
-      await setValue(t, f.id, `値-${f.name}`);
+    for (const f of [second, first, onlyOther, gone]) await setValue(t, f.id, `値-${f.name}`);
     await setValue(t, strayOpt.id, randomUUID());
     expect(noValue.id).toBeTruthy();
     const d = await delegateOk(k, p, t);
-    const items = parts(await promptOfJob(d.job_id)).body("項目")!.split("\n").slice(4);
+    const items = parts(await promptOfJob(d.job_id))
+      .body("項目")!
+      .split("\n")
+      .slice(4);
     expect(items).toEqual([`- ${first.name}: 値-${first.name}`, `- ${second.name}: 値-${second.name}`]);
   });
 
@@ -516,10 +521,9 @@ describe("K-565 AI に任せる口の直し：承認の一覧・詳細は答え�
     await putBody(t, ["組み方を 1 か所にする本文"]);
     await addSpec(t, "確かめること");
     const ctx = (
-      await k.q<{ v: { prompt: string; agent_session_id: string | null } }>(
-        "select app.ticket_job_context($1) as v",
-        [t],
-      )
+      await k.q<{ v: { prompt: string; agent_session_id: string | null } }>("select app.ticket_job_context($1) as v", [
+        t,
+      ])
     )[0]!.v;
     const d = await delegateOk(k, p, t);
     expect(await promptOfJob(d.job_id)).toBe(ctx.prompt);

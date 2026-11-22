@@ -16,7 +16,9 @@ export const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, "../../../..");
 export const WIDTHS = [375, 768, 1440] as const;
 const ERRORS = (
-  JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as { errors: { id: string; message: string }[] }
+  JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
+    errors: { id: string; message: string }[];
+  }
 ).errors;
 export const msg = (id: string): string => ERRORS.find((e) => e.id === id)?.message ?? `(${id} が errors.json に無い)`;
 export const FORBIDDEN_TEXT = "この操作をする権限がありません。権限が変わったかもしれません。画面を読み直してください";
@@ -48,7 +50,8 @@ export interface FieldApi {
 const pad = (n: number): string => String(n).padStart(12, "0");
 const fid = (n: number): string => `6f000000-0000-4000-8000-${pad(n)}`;
 const oid = (f: number, n: number): string => `7f000000-0000-4000-${String(f).padStart(4, "0")}-${pad(n)}`;
-const opts = (f: number, names: string[]): Opt[] => names.map((name, i) => ({ id: oid(f, i + 1), name, position: i + 1 }));
+const opts = (f: number, names: string[]): Opt[] =>
+  names.map((name, i) => ({ id: oid(f, i + 1), name, position: i + 1 }));
 export const field = (n: number, name: string, field_type: FieldType, o: Partial<FieldApi> = {}): FieldApi => ({
   id: fid(n),
   name,
@@ -70,8 +73,14 @@ export const MASTER_ALL: FieldApi[] = [
   }),
   field(3, "請求額", "number", { description: "税込の金額（円）" }),
   field(4, "先方の担当者名", "short_text", { description: "請求書の宛名に入れます" }),
-  field(5, "分類", "select", { description: "請求・問い合わせ・手続きなど", options: opts(5, ["請求", "問い合わせ", "手続き"]) }),
-  field(6, "送る書類", "multi_select", { description: "送るものをすべて選びます", options: opts(6, ["請求書", "明細", "納品書"]) }),
+  field(5, "分類", "select", {
+    description: "請求・問い合わせ・手続きなど",
+    options: opts(5, ["請求", "問い合わせ", "手続き"]),
+  }),
+  field(6, "送る書類", "multi_select", {
+    description: "送るものをすべて選びます",
+    options: opts(6, ["請求書", "明細", "納品書"]),
+  }),
   field(7, "原本の郵送", "check", { description: "原本を郵送する" }),
   field(8, "社内メモ", "long_text", { description: "社内だけで共有する補足" }),
 ];
@@ -200,8 +209,7 @@ export async function mockFields(
               ],
               { limit: 50 },
             );
-    }
-    else if (p === "/api/v1/members")
+    } else if (p === "/api/v1/members")
       r = ok(
         [
           { id: ME, display_name: "高本", kind_id: "human", deleted_at: null, suspended_at: null },
@@ -216,7 +224,14 @@ export async function mockFields(
     } else if (p === `/api/v1/tickets/${TICKET_ID}` && method === "GET") {
       m.ticketReads++;
       r = ok({
-        ticket: { id: TICKET_ID, number: "EG-569", title: "項目の表の試験", due_on: null, start_on: null, priority: "mid" },
+        ticket: {
+          id: TICKET_ID,
+          number: "EG-569",
+          title: "項目の表の試験",
+          due_on: null,
+          start_on: null,
+          priority: "mid",
+        },
         fields: fieldsOf(m.detail, m.values),
         completed: m.completed ? { at: "2026-11-21T00:00:00Z", by: "高本" } : null,
       });
@@ -244,9 +259,12 @@ export const HOST = "/dev/f4-items";
 export const grid = (page: Page): Locator => page.getByRole("group", { name: "項目", exact: true });
 /** 項目の行（名前の字を持つ組）。名前の列は読み上げから外れているので字で探す */
 export const pairOf = (page: Page, name: string): Locator =>
-  grid(page).locator(".k-f4d-pair").filter({ has: page.locator(".k-f4d-name", { hasText: new RegExp(`^${name}`) }) });
+  grid(page)
+    .locator(".k-f4d-pair")
+    .filter({ has: page.locator(".k-f4d-name", { hasText: new RegExp(`^${name}`) }) });
 export const sent = (page: Page): Locator => page.getByRole("status", { name: "送る値" });
-export const toastOf = (page: Page, text: string): Locator => page.getByRole("region", { name: "知らせ" }).getByText(text);
+export const toastOf = (page: Page, text: string): Locator =>
+  page.getByRole("region", { name: "知らせ" }).getByText(text);
 export const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 

@@ -45,7 +45,9 @@ const patch = (who: World["writer"] | null, id: string, body: unknown, headers?:
 const del = (who: World["writer"] | null, id: string) => h.call(who, "DELETE", `/test_specs/${id}`);
 const item = async (r: Response) => (await h.json(r)).data as Item;
 const updatedAt = async (id: string) =>
-  (await h.f.admin.query<{ u: Date }>("select updated_at as u from test_specs where id = $1", [id])).rows[0]!.u.toISOString();
+  (
+    await h.f.admin.query<{ u: Date }>("select updated_at as u from test_specs where id = $1", [id])
+  ).rows[0]!.u.toISOString();
 const ver = async (id: string) => (await h.row(id))!.version;
 const audits = (id: string, op: "update" | "delete") => h.audits(w.tenantId, `test_spec.${op}`, id);
 
@@ -68,9 +70,21 @@ describe("K-435 チェックを付ける・外す・文を直す（updateTestSpe
     expect(r.status, await r.clone().text()).toBe(200);
     const d = await item(r);
     expect(Object.keys(d).sort()).toEqual(KEYS);
-    expect(d).toMatchObject({ id: s.id, title: "宛名を確かめる", checked: true, position: 1, source: "manual", version: s.version + 1 });
+    expect(d).toMatchObject({
+      id: s.id,
+      title: "宛名を確かめる",
+      checked: true,
+      position: 1,
+      source: "manual",
+      version: s.version + 1,
+    });
     const row = (await h.row(s.id))!;
-    expect(row).toMatchObject({ version: s.version + 1, checked_by_member_id: w.writer.id, checked_by_ai: false, updated_by: w.writer.id });
+    expect(row).toMatchObject({
+      version: s.version + 1,
+      checked_by_member_id: w.writer.id,
+      checked_by_ai: false,
+      updated_by: w.writer.id,
+    });
     expect(row.checked_at).not.toBeNull();
     const ms = await h.messages(t.id);
     expect(ms.length).toBe(1);
@@ -143,14 +157,27 @@ describe("K-435 チェックを付ける・外す・文を直す（updateTestSpe
     const me = await h.name(w.writer);
     const r = await patch(w.writer, s.id, { version: s.version, title: "　請求書の宛名を確かめる " });
     expect(r.status, await r.clone().text()).toBe(200);
-    expect(await item(r)).toMatchObject({ id: s.id, title: "請求書の宛名を確かめる", checked: false, position: 2, source: "manual" });
-    expect(await h.row(s.id)).toMatchObject({ title: "請求書の宛名を確かめる", version: s.version + 1, updated_by: w.writer.id, created_by: s.created_by });
+    expect(await item(r)).toMatchObject({
+      id: s.id,
+      title: "請求書の宛名を確かめる",
+      checked: false,
+      position: 2,
+      source: "manual",
+    });
+    expect(await h.row(s.id)).toMatchObject({
+      title: "請求書の宛名を確かめる",
+      version: s.version + 1,
+      updated_by: w.writer.id,
+      created_by: s.created_by,
+    });
     const ms = await h.messages(t.id);
     expect(ms.length).toBe(1);
     expect(ms[0]).toMatchObject({
       author_member_id: w.writer.id,
       body: `${me}が確認項目『請求書の宛名を確かめる』を直しました`,
-      changes: [{ field: "test_spec", from: "宛名を確かめる", to: "請求書の宛名を確かめる", note: "請求書の宛名を確かめる" }],
+      changes: [
+        { field: "test_spec", from: "宛名を確かめる", to: "請求書の宛名を確かめる", note: "請求書の宛名を確かめる" },
+      ],
     });
     const a = await h.f.admin.query<{ payload: Record<string, unknown> }>(
       "select payload from audit_events where tenant_id = $1 and action = 'test_spec.update' and target_id = $2",
@@ -324,7 +351,12 @@ describe("K-435 チェックを付ける・外す・文を直す（updateTestSpe
       expect(j["code"], label).toBe("E-SPEC-001");
       expect(bareKeys(j), label).toEqual(BARE);
     }
-    expect(await h.row(done.s.id)).toMatchObject({ title: "完了前の行", checked_at: null, deleted_at: null, version: done.s.version });
+    expect(await h.row(done.s.id)).toMatchObject({
+      title: "完了前の行",
+      checked_at: null,
+      deleted_at: null,
+      version: done.s.version,
+    });
     expect((await h.row(checked.id))!.checked_at).not.toBeNull();
     expect((await h.messages(done.t.id)).length).toBe(beforeMsgs);
     const gone = await setup();
@@ -549,7 +581,12 @@ describe("K-435 完了の確定と同時", () => {
         if (!committed) await c.query("rollback");
         c.release();
       }
-      expect(await h.row(s.id), op).toMatchObject({ title: "宛名を確かめる", checked_at: null, version: s.version, deleted_at: null });
+      expect(await h.row(s.id), op).toMatchObject({
+        title: "宛名を確かめる",
+        checked_at: null,
+        version: s.version,
+        deleted_at: null,
+      });
       expect(await audits(s.id, act), op).toBe(before);
       expect((await h.messages(t.id)).length, op).toBe(0);
     }

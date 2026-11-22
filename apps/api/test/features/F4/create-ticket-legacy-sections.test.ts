@@ -18,7 +18,10 @@ let task: { id: string };
 type J = Record<string, unknown> & { data?: Record<string, unknown> };
 const json = async (r: Response) => (await r.json()) as J;
 const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
-const para = (...t: string[]) => ({ type: "doc", content: t.map((x) => ({ type: "paragraph", content: [{ type: "text", text: x }] })) });
+const para = (...t: string[]) => ({
+  type: "doc",
+  content: t.map((x) => ({ type: "paragraph", content: [{ type: "text", text: x }] })),
+});
 const body = (extra: Record<string, unknown> = {}) => ({
   scope_id: T.rootScope,
   kind_id: task.id,
@@ -36,7 +39,8 @@ const createOk = async (who: Person, b: unknown = body()) => {
 };
 const count = async (sql: string, p: unknown[] = []) => Number((await f.admin.query<{ n: string }>(sql, p)).rows[0]!.n);
 const ticketsIn = (tenant: string) => count("select count(*) as n from tickets where tenant_id = $1", [tenant]);
-const fieldsOf = (j: Record<string, unknown>) => ((j["details"] as { field: string }[] | undefined) ?? []).map((d) => d.field);
+const fieldsOf = (j: Record<string, unknown>) =>
+  ((j["details"] as { field: string }[] | undefined) ?? []).map((d) => d.field);
 
 beforeAll(async () => {
   f = await makeFixture([ticketHooks]);
@@ -44,7 +48,10 @@ beforeAll(async () => {
   T = await f.company("K437 前の道の会社", "SL");
   writer = await f.person(T.tenantId, T.rootScope, { name: "書く人", ticketAbility: "edit" });
   mate = await f.person(T.tenantId, T.rootScope, { name: "担当の人", ticketAbility: "edit" });
-  const mine = (await json(await f.req("GET", "/ticket_kinds", { headers: writer.auth }))).data as unknown as { id: string; name: string }[];
+  const mine = (await json(await f.req("GET", "/ticket_kinds", { headers: writer.auth }))).data as unknown as {
+    id: string;
+    name: string;
+  }[];
   task = mine.find((k) => k.name === "タスク")!;
 }, 60_000);
 afterAll(async () => {
@@ -68,18 +75,41 @@ describe("K-437 作る口の前の道（sections）：K-578 が外すまで", ()
     expect(j["code"]).toBe("E-VAL-013");
     expect(fieldsOf(j)).toContain("sections");
     expect(await ticketsIn(T.tenantId)).toBe(before);
-    const ok = await createOk(writer, body({ title: "区画で作る", sections: { purpose: "区画の目的", done: "区画の完了の条件", todo: "区画の実施事項" } }));
-    expect(await count("select count(*) as n from ticket_sections where ticket_id = $1 and section_key in ('purpose', 'done', 'todo')", [ok["id"]])).toBe(3);
+    const ok = await createOk(
+      writer,
+      body({
+        title: "区画で作る",
+        sections: { purpose: "区画の目的", done: "区画の完了の条件", todo: "区画の実施事項" },
+      }),
+    );
+    expect(
+      await count(
+        "select count(*) as n from ticket_sections where ticket_id = $1 and section_key in ('purpose', 'done', 'todo')",
+        [ok["id"]],
+      ),
+    ).toBe(3);
     expect(await bodyRow(ok["id"])).toHaveLength(0);
   });
 
   it("K437-API-028 body と sections が両方：201・鍵 body の行だけが書かれ（text は body の doc から口が作る）、区画の行は 0・sections の字はどこにも残らない・必須の区画が空でも止めない（body の道が先）", async () => {
-    const t = await createOk(writer, body({ title: "両方送る", body: { doc: para("本文の字") }, sections: { purpose: "捨てられる目的" } }));
+    const t = await createOk(
+      writer,
+      body({ title: "両方送る", body: { doc: para("本文の字") }, sections: { purpose: "捨てられる目的" } }),
+    );
     const rows = await bodyRow(t["id"]);
     expect(rows).toHaveLength(1);
     expect(rows[0]!.body.text).toBe("本文の字");
-    expect(await count("select count(*) as n from ticket_sections where ticket_id = $1 and section_key <> 'body'", [t["id"]])).toBe(0);
-    expect(await count("select count(*) as n from ticket_sections where tenant_id = $1 and body::text like '%捨てられる目的%'", [T.tenantId])).toBe(0);
+    expect(
+      await count("select count(*) as n from ticket_sections where ticket_id = $1 and section_key <> 'body'", [
+        t["id"],
+      ]),
+    ).toBe(0);
+    expect(
+      await count(
+        "select count(*) as n from ticket_sections where tenant_id = $1 and body::text like '%捨てられる目的%'",
+        [T.tenantId],
+      ),
+    ).toBe(0);
   });
 
   it("K437-API-029 契約と正本：createTicket の入力に sections が残り（K-578 が外す）、4xx に E-VAL-013 が残る。正本（errors.json）にも E-VAL-013 が残る", async () => {

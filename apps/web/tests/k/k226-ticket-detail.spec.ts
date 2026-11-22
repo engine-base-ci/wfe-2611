@@ -477,10 +477,7 @@ test("K226-UI-025 操作要素の漏れ：詳細の本文と右のパネルの�
   page,
 }) => {
   await open(page, { stage: "awaiting_approval", approval: pending() }, {}, 1440, [run({})]);
-  const have = new Set([
-    ...SPEC_ROWS,
-    ...detailRows([]).map((r) => `${r.role}|${r.name}`),
-  ]);
+  const have = new Set([...SPEC_ROWS, ...detailRows([]).map((r) => `${r.role}|${r.name}`)]);
   const inBands = new Set(
     (
       await Promise.all(

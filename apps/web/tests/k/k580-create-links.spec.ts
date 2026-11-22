@@ -53,20 +53,28 @@ const make = (page: Page) => page.locator("header.k-page-head").getByRole("butto
 const addBtn = (page: Page) => page.getByRole("button", { name: /つながりを足す/ });
 const dlg = (page: Page) => page.getByRole("dialog", { name: "つながりを足す", exact: true });
 const chosen = (page: Page) => page.getByRole("list", { name: "足したつながり", exact: true });
-const unlink = (page: Page, number: string) => page.getByRole("button", { name: `${number} とのつながりを外す`, exact: true });
+const unlink = (page: Page, number: string) =>
+  page.getByRole("button", { name: `${number} とのつながりを外す`, exact: true });
 const confirm = (page: Page) => dlg(page).getByRole("button", { name: "足す", exact: true });
 const queryBox = (page: Page) => dlg(page).getByRole("textbox", { name: "チケットを探す", exact: true });
 const cand = (page: Page, number: string) => dlg(page).getByRole("button", { name: new RegExp(number) });
 type Sent = { links?: { kind: string; other_ticket_id: string }[] } & Record<string, unknown>;
 const lastCreate = (m: CreateMock): Sent => m.creates[m.creates.length - 1] as Sent;
 const draftLinks = (m: CreateMock): { kind: string; id: string; number: string }[] =>
-  ((m.draftSaves.at(-1) as { body?: { links?: { kind: string; id: string; number: string }[] } } | undefined)?.body?.links ?? []);
+  (m.draftSaves.at(-1) as { body?: { links?: { kind: string; id: string; number: string }[] } } | undefined)?.body
+    ?.links ?? [];
 const draftOf = (links: unknown): CreateMock["drafts"][number] => ({
   draft_id: "0193c5a0-0000-7000-8000-00000000d580",
   saved_at: "2026-11-16T01:42:00Z",
   body: { title: "下書きの題名", links, notify_member_ids: [] },
 });
-const asDraft = (c: CatalogRow, kind: "related" | "derived_from") => ({ kind, id: c.id, number: c.number, title: c.title, stage: { key: c.stage?.key, name: c.stage?.name } });
+const asDraft = (c: CatalogRow, kind: "related" | "derived_from") => ({
+  kind,
+  id: c.id,
+  number: c.number,
+  title: c.title,
+  stage: { key: c.stage?.key, name: c.stage?.name },
+});
 
 async function open(page: Page, o: Partial<CreateMock> = {}, width = 1440): Promise<CreateMock> {
   const m = await mockCreate(page, { catalog: CATALOG, ...o });
@@ -88,7 +96,9 @@ async function pick(page: Page, q: string, c: CatalogRow, kind: "related" | "der
 }
 const items = (page: Page) => chosen(page).getByRole("listitem");
 
-test("K580-UI-001 入口：本文の下・項目の表の上に「＋ つながりを足す」（ヒント「関連・派生元のチケットを足します」）が押せる形で出る。まだ足していないときは足した一覧は出ない", async ({ page }) => {
+test("K580-UI-001 入口：本文の下・項目の表の上に「＋ つながりを足す」（ヒント「関連・派生元のチケットを足します」）が押せる形で出る。まだ足していないときは足した一覧は出ない", async ({
+  page,
+}) => {
   await open(page);
   const btn = addBtn(page);
   await expect(btn).toBeVisible();
@@ -101,7 +111,9 @@ test("K580-UI-001 入口：本文の下・項目の表の上に「＋ つなが�
   await expect(chosen(page)).toHaveCount(0);
 });
 
-test("K580-UI-002 小窓を開く：「つながりを足す」の小窓に「今あるチケットとつなぐ」だけが出て「子チケットを作る」は出ない。対象の字は題名が無ければ「作成中のチケット」・あれば「作成中：<題名>」。開いても口は呼ばれない", async ({ page }) => {
+test("K580-UI-002 小窓を開く：「つながりを足す」の小窓に「今あるチケットとつなぐ」だけが出て「子チケットを作る」は出ない。対象の字は題名が無ければ「作成中のチケット」・あれば「作成中：<題名>」。開いても口は呼ばれない", async ({
+  page,
+}) => {
   const m = await open(page);
   const before = m.listCalls.length;
   await addBtn(page).click();
@@ -118,7 +130,9 @@ test("K580-UI-002 小窓を開く：「つながりを足す」の小窓に「�
   expect(m.creates).toHaveLength(0);
 });
 
-test("K580-UI-003 探す：打ち終わってから 1 回だけ一覧の口（view=all・q・limit=20）を呼び、候補が番号・題名・グループ名・段の札で出る。字を消すと呼ばない", async ({ page }) => {
+test("K580-UI-003 探す：打ち終わってから 1 回だけ一覧の口（view=all・q・limit=20）を呼び、候補が番号・題名・グループ名・段の札で出る。字を消すと呼ばない", async ({
+  page,
+}) => {
   const m = await open(page);
   await addBtn(page).click();
   const before = m.listCalls.length;
@@ -141,7 +155,9 @@ test("K580-UI-003 探す：打ち終わってから 1 回だけ一覧の口（vi
   expect(m.listCalls.length).toBe(after);
 });
 
-test("K580-UI-004 足す（関連）：候補を選んで「足す」を押すと小窓が閉じ、作る面に「関連・EG-097・題名」の行と「外す」が出る。作る口もつながりの口も呼ばれず、下書きに links（種類・id・番号）が残る", async ({ page }) => {
+test("K580-UI-004 足す（関連）：候補を選んで「足す」を押すと小窓が閉じ、作る面に「関連・EG-097・題名」の行と「外す」が出る。作る口もつながりの口も呼ばれず、下書きに links（種類・id・番号）が残る", async ({
+  page,
+}) => {
   const m = await open(page);
   await pick(page, "保守", A);
   await expect(items(page)).toHaveCount(1);
@@ -153,7 +169,9 @@ test("K580-UI-004 足す（関連）：候補を選んで「足す」を押す�
   await expect.poll(() => draftLinks(m).map((x) => [x.kind, x.id, x.number])).toEqual([["related", A.id, "EG-097"]]);
 });
 
-test("K580-UI-005 足す（派生元・複数）：派生元の行は関連の行より上に並ぶ（それぞれ足した順）。足した順が違っても並びは同じ", async ({ page }) => {
+test("K580-UI-005 足す（派生元・複数）：派生元の行は関連の行より上に並ぶ（それぞれ足した順）。足した順が違っても並びは同じ", async ({
+  page,
+}) => {
   await open(page);
   await pick(page, "保守運用", D, "related");
   await pick(page, "保守契約", A, "derived_from");
@@ -165,7 +183,9 @@ test("K580-UI-005 足す（派生元・複数）：派生元の行は関連の�
   expect(texts[1]).toContain("関連");
 });
 
-test("K580-UI-006 選べない候補：足した相手は同じ種類では「もうつながっている」で押せない（aria-disabled）。種類を替えると同じ相手を足せる。選んだ後に種類を替えて選べなくなったら選びが外れて「足す」が押せない", async ({ page }) => {
+test("K580-UI-006 選べない候補：足した相手は同じ種類では「もうつながっている」で押せない（aria-disabled）。種類を替えると同じ相手を足せる。選んだ後に種類を替えて選べなくなったら選びが外れて「足す」が押せない", async ({
+  page,
+}) => {
   await open(page);
   await pick(page, "保守契約", A, "related");
   await addBtn(page).click();
@@ -186,7 +206,9 @@ test("K580-UI-006 選べない候補：足した相手は同じ種類では「�
   await expect(items(page)).toHaveCount(2);
 });
 
-test("K580-UI-007 外す：「外す」で行が消え、下書きからも消え、その相手はまた選べる。口は呼ばれない", async ({ page }) => {
+test("K580-UI-007 外す：「外す」で行が消え、下書きからも消え、その相手はまた選べる。口は呼ばれない", async ({
+  page,
+}) => {
   const m = await open(page);
   await pick(page, "保守契約", A);
   await pick(page, "問い合わせ", B);
@@ -202,7 +224,10 @@ test("K580-UI-007 外す：「外す」で行が消え、下書きからも消�
   expect(m.listCalls.length).toBe(before + 1);
 });
 
-test("K580-UI-008 作る：足した相手が作る口の links に [{ kind, other_ticket_id }] だけで届く（派生元 → 関連の順）。足していなければ links の鍵が無い（体の鍵は前のまま）", async ({ page, context }) => {
+test("K580-UI-008 作る：足した相手が作る口の links に [{ kind, other_ticket_id }] だけで届く（派生元 → 関連の順）。足していなければ links の鍵が無い（体の鍵は前のまま）", async ({
+  page,
+  context,
+}) => {
   const m = await open(page);
   await pick(page, "保守契約", A, "related");
   await pick(page, "問い合わせ", B, "derived_from");
@@ -225,7 +250,9 @@ test("K580-UI-008 作る：足した相手が作る口の links に [{ kind, oth
   expect(Object.keys(lastCreate(m2))).not.toContain("links");
 });
 
-test("K580-UI-009 作った → 詳細：別の GET で読み直した詳細のつながりのカードに「つながり 2」が出て、「開く」で EG-110・EG-097 の行が出る（作った答えだけで合格にしない）", async ({ page }) => {
+test("K580-UI-009 作った → 詳細：別の GET で読み直した詳細のつながりのカードに「つながり 2」が出て、「開く」で EG-110・EG-097 の行が出る（作った答えだけで合格にしない）", async ({
+  page,
+}) => {
   const m = await open(page);
   await pick(page, "保守契約", A, "related");
   await pick(page, "問い合わせ", B, "derived_from");
@@ -243,7 +270,9 @@ test("K580-UI-009 作った → 詳細：別の GET で読み直した詳細の�
   expect(m.creates).toHaveLength(1);
 });
 
-test("K580-UI-010 下書き：足すと下書きに残り、開き直すと行が戻る（作ると links が届く）。links の無い古い下書き・形の違う行は捨てて、題名などは戻る", async ({ page }) => {
+test("K580-UI-010 下書き：足すと下書きに残り、開き直すと行が戻る（作ると links が届く）。links の無い古い下書き・形の違う行は捨てて、題名などは戻る", async ({
+  page,
+}) => {
   const m = await open(page);
   await pick(page, "保守契約", A, "derived_from");
   await expect.poll(() => draftLinks(m).length).toBe(1);
@@ -259,7 +288,13 @@ test("K580-UI-010 下書き：足すと下書きに残り、開き直すと行�
   const p2 = await page.context().newPage();
   const m2 = await mockCreate(p2, {
     catalog: CATALOG,
-    drafts: [draftOf([{ ...asDraft(A, "related"), kind: "blocks" }, { ...asDraft(B, "related"), id: 5 }, asDraft(C, "related")])],
+    drafts: [
+      draftOf([
+        { ...asDraft(A, "related"), kind: "blocks" },
+        { ...asDraft(B, "related"), id: 5 },
+        asDraft(C, "related"),
+      ]),
+    ],
   });
   await openCreate(p2);
   await loaded(p2);
@@ -275,7 +310,9 @@ test("K580-UI-010 下書き：足すと下書きに残り、開き直すと行�
   expect(m2.creates).toHaveLength(0);
 });
 
-test("K580-UI-011 404（選んだ相手が消えた・見えなくなった）：赤い箱に番号つき（E-PAGE-001）で出る。足した行と書いた物は残り、その行を外して押し直すと links 無しで作れる", async ({ page }) => {
+test("K580-UI-011 404（選んだ相手が消えた・見えなくなった）：赤い箱に番号つき（E-PAGE-001）で出る。足した行と書いた物は残り、その行を外して押し直すと links 無しで作れる", async ({
+  page,
+}) => {
   const m = await open(page);
   await pick(page, "保守契約", A);
   await fillRequired(page, "請求書を送る", "残る本文");
@@ -292,7 +329,9 @@ test("K580-UI-011 404（選んだ相手が消えた・見えなくなった）�
   expect(Object.keys(lastCreate(m))).not.toContain("links");
 });
 
-test("K580-UI-012 403（相手に書けない）：赤い箱に既定の文（K-452 と同じ 1 つの文）が出る。足した行・書いた物は残り、作った物は無い", async ({ page }) => {
+test("K580-UI-012 403（相手に書けない）：赤い箱に既定の文（K-452 と同じ 1 つの文）が出る。足した行・書いた物は残り、作った物は無い", async ({
+  page,
+}) => {
   const m = await open(page);
   await pick(page, "保守契約", A);
   await fillRequired(page);
@@ -310,7 +349,11 @@ test("K580-UI-013 422（links.0 の欄つき）：赤い箱に出る。足した
   await fillRequired(page);
   const bad: Reply = {
     status: 422,
-    body: { error: "validation_failed", code: "VALIDATION_ERROR", details: [{ field: "links.0", message: "つながりの形が違います" }] },
+    body: {
+      error: "validation_failed",
+      code: "VALIDATION_ERROR",
+      details: [{ field: "links.0", message: "つながりの形が違います" }],
+    },
   };
   m.createReplies.push(bad);
   await make(page).click();
@@ -321,7 +364,9 @@ test("K580-UI-013 422（links.0 の欄つき）：赤い箱に出る。足した
   expect(m.creates).toHaveLength(2);
 });
 
-test("K580-UI-014 失敗（探す口が落ちる）：探す欄の下に「候補を読み込めませんでした」が出て「足す」は押せない。口が戻れば探し直せる", async ({ page }) => {
+test("K580-UI-014 失敗（探す口が落ちる）：探す欄の下に「候補を読み込めませんでした」が出て「足す」は押せない。口が戻れば探し直せる", async ({
+  page,
+}) => {
   const m = await open(page);
   m.listStatus = 500;
   await addBtn(page).click();
@@ -335,7 +380,9 @@ test("K580-UI-014 失敗（探す口が落ちる）：探す欄の下に「候�
   await expect(confirm(page)).toBeEnabled();
 });
 
-test("K580-UI-015 二度押し：答えを待つ間は「作る」も「外す」も押せない形で、作る口は 1 回・links も 1 回分。答えが来ると詳細へ移る", async ({ page }) => {
+test("K580-UI-015 二度押し：答えを待つ間は「作る」も「外す」も押せない形で、作る口は 1 回・links も 1 回分。答えが来ると詳細へ移る", async ({
+  page,
+}) => {
   const m = await open(page);
   await pick(page, "保守契約", A);
   await fillRequired(page);
@@ -351,8 +398,12 @@ test("K580-UI-015 二度押し：答えを待つ間は「作る」も「外す�
   expect(lastCreate(m).links).toHaveLength(1);
 });
 
-test("K580-UI-016 上限：20 件足してある（下書きから戻した）と「＋ つながりを足す」が押せない形になり「つながりは 20 件までです」が出る。1 件外すと押せる", async ({ page }) => {
-  const many = Array.from({ length: 20 }, (_v, i) => asDraft(row(100 + i, `EG-${300 + i}`, `相手 ${i}`), i % 2 === 0 ? "related" : "derived_from"));
+test("K580-UI-016 上限：20 件足してある（下書きから戻した）と「＋ つながりを足す」が押せない形になり「つながりは 20 件までです」が出る。1 件外すと押せる", async ({
+  page,
+}) => {
+  const many = Array.from({ length: 20 }, (_v, i) =>
+    asDraft(row(100 + i, `EG-${300 + i}`, `相手 ${i}`), i % 2 === 0 ? "related" : "derived_from"),
+  );
   await open(page, { drafts: [draftOf(many)] });
   await expect(items(page)).toHaveCount(20);
   await expect(addBtn(page)).toHaveAttribute("aria-disabled", "true");
@@ -377,7 +428,9 @@ test("K580-UI-017 種別を変えても足した相手は残る（種別に依�
   void TASK;
 });
 
-test("K580-UI-018 やめる・Esc：何も足さずに閉じ、焦点は「＋ つながりを足す」に戻る。開き直すと探す字も選びも空", async ({ page }) => {
+test("K580-UI-018 やめる・Esc：何も足さずに閉じ、焦点は「＋ つながりを足す」に戻る。開き直すと探す字も選びも空", async ({
+  page,
+}) => {
   await open(page);
   await addBtn(page).click();
   await queryBox(page).fill("保守契約");
@@ -395,7 +448,9 @@ test("K580-UI-018 やめる・Esc：何も足さずに閉じ、焦点は「＋ �
   await expect(addBtn(page)).toBeFocused();
 });
 
-test("K580-UI-019 幅 375・768・1440 のはみ出し 0：長い題名の相手を足した形と、小窓を開いた形。小窓は画面の中に収まる", async ({ page }) => {
+test("K580-UI-019 幅 375・768・1440 のはみ出し 0：長い題名の相手を足した形と、小窓を開いた形。小窓は画面の中に収まる", async ({
+  page,
+}) => {
   const bad: string[] = [];
   const drafts = [draftOf([asDraft(LONG, "related"), asDraft(A, "derived_from")])];
   await mockCreate(page, { catalog: CATALOG, drafts });
@@ -419,7 +474,9 @@ test("K580-UI-019 幅 375・768・1440 のはみ出し 0：長い題名の相手
   expect(bad).toEqual([]);
 });
 
-test("K580-UI-020 キーボードと読み上げ：「＋ つながりを足す」は button・足した行の「外す」は「<番号> とのつながりを外す」で、Tab で足した順（上から）に回る。小窓は名前「つながりを足す」の dialog", async ({ page }) => {
+test("K580-UI-020 キーボードと読み上げ：「＋ つながりを足す」は button・足した行の「外す」は「<番号> とのつながりを外す」で、Tab で足した順（上から）に回る。小窓は名前「つながりを足す」の dialog", async ({
+  page,
+}) => {
   await open(page);
   await pick(page, "保守契約", A, "derived_from");
   await pick(page, "保守運用", D, "related");
@@ -435,15 +492,56 @@ test("K580-UI-020 キーボードと読み上げ：「＋ つながりを足す�
 });
 
 const PAIRS: FidelityPair[] = [
-  { name: "addlink", role: "addlink", canvas: ".k-f4d-addlink", app: ".k-f4d-addlink", props: ["width", "height", "font-size", "color", "texts"] },
-  { name: "chosen-row", role: "chosen-row", canvas: ".k-f4d-chosen-row", app: ".k-f4d-chosen-row", props: ["width", "height", "font-size", "color", "texts"] },
-  { name: "chosen-kind", role: "chosen-kind", canvas: ".k-f4d-chosen-kind", app: ".k-f4d-chosen-kind", props: ["font-size", "color", "background-color", "texts"] },
-  { name: "chosen-unlink", role: "chosen-unlink", canvas: ".k-f4d-chosen-row button", app: ".k-f4d-chosen-row button", props: ["height", "font-size", "color"] },
-  { name: "types", role: "types", canvas: ".k-f4-links-types", app: ".k-f4-links-types", props: ["width", "height", "texts"] },
-  { name: "cand", role: "cand", canvas: ".k-f4-links-cand", app: ".k-f4-links-cand", props: ["height", "font-size", "color", "background-color", "texts"] },
+  {
+    name: "addlink",
+    role: "addlink",
+    canvas: ".k-f4d-addlink",
+    app: ".k-f4d-addlink",
+    props: ["width", "height", "font-size", "color", "texts"],
+  },
+  {
+    name: "chosen-row",
+    role: "chosen-row",
+    canvas: ".k-f4d-chosen-row",
+    app: ".k-f4d-chosen-row",
+    props: ["width", "height", "font-size", "color", "texts"],
+  },
+  {
+    name: "chosen-kind",
+    role: "chosen-kind",
+    canvas: ".k-f4d-chosen-kind",
+    app: ".k-f4d-chosen-kind",
+    props: ["font-size", "color", "background-color", "texts"],
+  },
+  {
+    name: "chosen-unlink",
+    role: "chosen-unlink",
+    canvas: ".k-f4d-chosen-row button",
+    app: ".k-f4d-chosen-row button",
+    props: ["height", "font-size", "color"],
+  },
+  {
+    name: "types",
+    role: "types",
+    canvas: ".k-f4-links-types",
+    app: ".k-f4-links-types",
+    props: ["width", "height", "texts"],
+  },
+  {
+    name: "cand",
+    role: "cand",
+    canvas: ".k-f4-links-cand",
+    app: ".k-f4-links-cand",
+    props: ["height", "font-size", "color", "background-color", "texts"],
+  },
 ];
-for (const [row_, id] of [["K580-UI-021", "f4v2-create-links"], ["K580-UI-022", "f4v2-create-link-add"]] as const) {
-  test(`${row_} 下絵との突き合わせ（${id}）：幅 375・768・1440 で${id === "f4v2-create-links" ? "足した行の字・種類の札・外すの高さと色" : "小窓の種類・候補の行の字と高さと色"}が下絵と同じ`, async ({ browser }) => {
+for (const [row_, id] of [
+  ["K580-UI-021", "f4v2-create-links"],
+  ["K580-UI-022", "f4v2-create-link-add"],
+] as const) {
+  test(`${row_} 下絵との突き合わせ（${id}）：幅 375・768・1440 で${id === "f4v2-create-links" ? "足した行の字・種類の札・外すの高さと色" : "小窓の種類・候補の行の字と高さと色"}が下絵と同じ`, async ({
+    browser,
+  }) => {
     for (const w of WIDTHS) {
       const { rows, bad } = await matchMock(
         browser,
@@ -472,7 +570,9 @@ for (const [row_, id] of [["K580-UI-021", "f4v2-create-links"], ["K580-UI-022", 
   });
 }
 
-test("K580-UI-023 口の数：作る面を開いても小窓を開いても一覧の口は 0 回・探すと打ち終わりごとに 1 回・足す／外すでは 0 回。作ると作る口は 1 回で、つながりの口（/links）への書き込みは 0。本人の Bridge に飛ばない", async ({ page }) => {
+test("K580-UI-023 口の数：作る面を開いても小窓を開いても一覧の口は 0 回・探すと打ち終わりごとに 1 回・足す／外すでは 0 回。作ると作る口は 1 回で、つながりの口（/links）への書き込みは 0。本人の Bridge に飛ばない", async ({
+  page,
+}) => {
   const seen: string[] = [];
   const bridge: string[] = [];
   page.on("request", (r) => {

@@ -42,7 +42,10 @@ describe("K-560 前の答えの区画の並び（K-578 が外すまで）", () =
     });
     expect(r.status, await r.clone().text()).toBe(201);
     const id = ((await asJson(r)).data as { id: string }).id;
-    const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "月末の請求を出す" }] }] };
+    const doc = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "月末の請求を出す" }] }],
+    };
     await f.admin.query(
       "insert into ticket_sections (tenant_id, ticket_id, section_key, position, body, version, created_by, updated_by) values ($1, $2, 'body', 0, $3::jsonb, 3, $4, $4)",
       [c.tenantId, id, JSON.stringify({ doc, text: "月末の請求を出す" }), me.id],

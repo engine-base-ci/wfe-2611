@@ -4,14 +4,7 @@
 //   この行は、中間テスト 3 の K64-M3-04 が本物の口で見る形（止まった帯の中の「完了にする」から完了にできる）を、網の手前で差し替えた口で先に見る。
 //   口は前からの土台 approve-complete.harness.ts で差し替える。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test } from "@playwright/test";
-import {
-  MSG,
-  bandOf,
-  dialog,
-  mockApi,
-  openTicketSettled,
-  type Band,
-} from "../features/F5/approve-complete.harness";
+import { MSG, bandOf, dialog, mockApi, openTicketSettled, type Band } from "../features/F5/approve-complete.harness";
 
 /** 承認の後の実行が空の結果で止まった（E-SIG-004 の文・K64-M3-04 と同じ止まり方）。作業中に戻り、完了にできる */
 const EMPTY_RESULT = "自分のAI が結果を返さずに終わりました。完了とは見なしていません";

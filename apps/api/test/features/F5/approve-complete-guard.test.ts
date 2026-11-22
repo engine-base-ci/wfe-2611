@@ -413,10 +413,8 @@ describe("K-63 承認して完了する：積む仕事の中身（口・本物�
     const t2 = await ticket({ creator: writer });
     await executed(t2);
     const body = await completeBody(t2);
-    await swap(
-      "app.ticket_complete(uuid,boolean)",
-      "app.ticket_complete(p_ticket uuid, p_confirmed boolean)",
-      () => complete(boss, t2.id, body),
+    await swap("app.ticket_complete(uuid,boolean)", "app.ticket_complete(p_ticket uuid, p_confirmed boolean)", () =>
+      complete(boss, t2.id, body),
     );
     expect(await stageKeyOf(t2.id)).toBe("doing");
   });

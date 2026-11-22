@@ -494,7 +494,9 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
     const kinds = (await json(await f.req("GET", "/ticket_kinds", { headers: writer.auth }))).data as unknown as {
       name: string;
     }[];
-    for (const k of kinds) for (const key of ["color", "id", "is_builtin", "name", "position"]) expect(Object.keys(k), `${k.name} の ${key}`).toContain(key);
+    for (const k of kinds)
+      for (const key of ["color", "id", "is_builtin", "name", "position"])
+        expect(Object.keys(k), `${k.name} の ${key}`).toContain(key);
     expect(kinds.map((k) => k.name)).not.toContain("消す種別");
     expect(kinds.map((k) => k.name).slice(0, 4)).toEqual(["タスク", "課題", "QA", "会議"]);
   });
@@ -516,10 +518,7 @@ describe("K-60 入力・失敗・操作の揺れ・守り", () => {
       vi.spyOn(console, k).mockImplementation((...a: unknown[]) => void out.push(a.map(String).join(" "))),
     );
     try {
-      await createOk(
-        writer,
-        body({ title: "ログに出ない題名", body: { doc: para("ログに出ない本文") } }),
-      );
+      await createOk(writer, body({ title: "ログに出ない題名", body: { doc: para("ログに出ない本文") } }));
       await create(writer, body({ title: "ログに出ない題名", due_on: jst(-3) }));
     } finally {
       for (const s of spies) s.mockRestore();

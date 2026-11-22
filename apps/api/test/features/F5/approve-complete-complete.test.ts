@@ -232,7 +232,6 @@ describe("K-63 承認して完了する：完了（口・本物の DB）", () =>
     expect(JSON.stringify(await json(r))).not.toContain(CONF_TODO_CHANGED);
     expect(await stageKeyOf(t.id)).toBe("done");
   });
-
 });
 
 describe("K-63 承認して完了する：入力・失敗・守り（口・本物の DB）", () => {
@@ -279,7 +278,10 @@ describe("K-63 承認して完了する：入力・失敗・守り（口・本�
     );
     const out = await withTenant(f.pool, ctx, (cl) =>
       n === 4
-        ? cl.query<{ v: { error?: string } }>("select app.ticket_complete($1, null::integer[], null::integer, true) as v", [t.id])
+        ? cl.query<{ v: { error?: string } }>(
+            "select app.ticket_complete($1, null::integer[], null::integer, true) as v",
+            [t.id],
+          )
         : cl.query<{ v: { error?: string } }>("select app.ticket_complete($1, true) as v", [t.id]),
     );
     expect(out.rows[0]!.v.error).toBe("not_writable");

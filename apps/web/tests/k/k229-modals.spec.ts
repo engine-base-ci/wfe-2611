@@ -341,7 +341,9 @@ test("K229-UI-016 完了の小窓の中身の区切り（K-572 で替えた）�
   expect(await cssOf(target, "font-size")).toBe("12px");
   const callout = d.getByText("本文に、チェックのないやることが 2 つ残っています", { exact: true });
   await expect(callout).toBeVisible();
-  await expect(d.getByText("完了にしても止めません。このままでよいかを決めてください。", { exact: true })).toBeVisible();
+  await expect(
+    d.getByText("完了にしても止めません。このままでよいかを決めてください。", { exact: true }),
+  ).toBeVisible();
   const items = d.locator(".k-f4d-unchecked li");
   await expect(items).toHaveText(["☐ 請求書を作る", "☐ 先方に送る"]);
   expect((await box(items.first())).y).toBeGreaterThan((await box(callout)).y);

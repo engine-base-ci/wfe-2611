@@ -107,12 +107,20 @@ export interface BodyHarness {
   /** やり取りの変更の行（kind change）を作った順に */
   messages: (ticketId: string) => Promise<MessageRow[]>;
   /** 項目の変更の行を直に入れる（段 7・8・5 の口が書く形と同じ：kind change・changes は {field, from, to}）。by が null なら AI */
-  seedChange: (ticketId: string, changes: { field: string; from: unknown; to: unknown; note?: string; raw_from?: unknown; raw_to?: unknown }[], by: Person | null) => Promise<string>;
+  seedChange: (
+    ticketId: string,
+    changes: { field: string; from: unknown; to: unknown; note?: string; raw_from?: unknown; raw_to?: unknown }[],
+    by: Person | null,
+  ) => Promise<string>;
   finish: (ticketId: string) => Promise<void>;
   removeTicket: (ticketId: string) => Promise<void>;
   name: (p: Person) => Promise<string>;
   count: (sql: string, p?: unknown[]) => Promise<number>;
-  audits: (tenantId: string, action: string, targetId?: string) => Promise<{ payload: Record<string, unknown>; choke_point_id: string }[]>;
+  audits: (
+    tenantId: string,
+    action: string,
+    targetId?: string,
+  ) => Promise<{ payload: Record<string, unknown>; choke_point_id: string }[]>;
   notifications: (tenantId: string) => Promise<number>;
   /** 指定の表に、その条件の行を書くとき失敗する引き金を入れる。返す関数で外す（finally で必ず呼ぶ） */
   breakInsert: (table: string, cond: string) => Promise<() => Promise<void>>;
@@ -146,7 +154,8 @@ export function setupBody(files: readonly string[]): BodyHarness {
   });
 
   const one = async (sql: string, p: unknown[]) => (await f.admin.query<{ id: string }>(sql, p)).rows[0]!.id;
-  const textOf = (d: Doc): string => d.content.map((n) => (n.content ?? []).map((c) => c.text ?? "").join("")).join("\n");
+  const textOf = (d: Doc): string =>
+    d.content.map((n) => (n.content ?? []).map((c) => c.text ?? "").join("")).join("\n");
 
   const h: BodyHarness = {
     get f() {
@@ -178,16 +187,33 @@ export function setupBody(files: readonly string[]): BodyHarness {
     },
     ticket: async (w, o = {}) => {
       const jst = new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10);
-      const stage = await one("select id from ticket_stages where tenant_id = $1 and key = 'todo' and deleted_at is null", [w.tenantId]);
+      const stage = await one(
+        "select id from ticket_stages where tenant_id = $1 and key = 'todo' and deleted_at is null",
+        [w.tenantId],
+      );
       const r = await f.admin.query<{ id: string; number: string }>(
         `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, assignee_member_id, due_on, created_by, updated_by)
          values ($1, $2, '', $3, $4, $5, $6, $7, $8, $8) returning id, number`,
-        [w.tenantId, w.rootScope, w.kindId, stage, o.title ?? "請求書を送る", (o.assignee ?? w.writer).id, jst, w.writer.id],
+        [
+          w.tenantId,
+          w.rootScope,
+          w.kindId,
+          stage,
+          o.title ?? "請求書を送る",
+          (o.assignee ?? w.writer).id,
+          jst,
+          w.writer.id,
+        ],
       );
       return { id: r.rows[0]!.id, number: r.rows[0]!.number };
     },
     seedBody: async (ticketId, docs, o = {}) => {
-      const t = (await f.admin.query<{ tenant_id: string; created_by: string }>("select tenant_id, created_by from tickets where id = $1", [ticketId])).rows[0]!;
+      const t = (
+        await f.admin.query<{ tenant_id: string; created_by: string }>(
+          "select tenant_id, created_by from tickets where id = $1",
+          [ticketId],
+        )
+      ).rows[0]!;
       const last = docs[docs.length - 1]!;
       const sid = await one(
         `insert into ticket_sections (tenant_id, ticket_id, section_key, position, body, version, created_by, updated_by)
@@ -216,7 +242,12 @@ export function setupBody(files: readonly string[]): BodyHarness {
       }
     },
     seedLegacySection: async (ticketId, key, text) => {
-      const t = (await f.admin.query<{ tenant_id: string; created_by: string }>("select tenant_id, created_by from tickets where id = $1", [ticketId])).rows[0]!;
+      const t = (
+        await f.admin.query<{ tenant_id: string; created_by: string }>(
+          "select tenant_id, created_by from tickets where id = $1",
+          [ticketId],
+        )
+      ).rows[0]!;
       const sid = await one(
         `insert into ticket_sections (tenant_id, ticket_id, section_key, position, body, version, created_by, updated_by)
          values ($1, $2, $3, 10, $4::jsonb, 1, $5, $5) returning id`,
@@ -251,7 +282,12 @@ export function setupBody(files: readonly string[]): BodyHarness {
         )
       ).rows,
     seedChange: async (ticketId, changes, by) => {
-      const t = (await f.admin.query<{ tenant_id: string; created_by: string }>("select tenant_id, created_by from tickets where id = $1", [ticketId])).rows[0]!;
+      const t = (
+        await f.admin.query<{ tenant_id: string; created_by: string }>(
+          "select tenant_id, created_by from tickets where id = $1",
+          [ticketId],
+        )
+      ).rows[0]!;
       return one(
         `insert into ticket_messages (tenant_id, ticket_id, kind, author_member_id, body, changes, created_by, updated_by)
          values ($1, $2, 'change', $3, $4, $5::jsonb, $6, $6) returning id`,
@@ -278,13 +314,18 @@ export function setupBody(files: readonly string[]): BodyHarness {
         )
       ).rows,
     notifications: async (tenantId) =>
-      Number((await f.admin.query<{ n: string }>("select count(*) as n from notifications where tenant_id = $1", [tenantId])).rows[0]!.n),
+      Number(
+        (await f.admin.query<{ n: string }>("select count(*) as n from notifications where tenant_id = $1", [tenantId]))
+          .rows[0]!.n,
+      ),
     breakInsert: async (table, cond) => {
       const n = `k43x_${Math.random().toString(36).slice(2, 10)}`;
       await f.admin.query(
         `create or replace function public.${n}() returns trigger language plpgsql as $$ begin raise exception 'k43x 試験が起こした失敗' using errcode = 'XX000'; end $$`,
       );
-      await f.admin.query(`create trigger ${n} before insert on ${table} for each row when (${cond}) execute function public.${n}()`);
+      await f.admin.query(
+        `create trigger ${n} before insert on ${table} for each row when (${cond}) execute function public.${n}()`,
+      );
       return async () => {
         await f.admin.query(`drop trigger if exists ${n} on ${table}`);
         await f.admin.query(`drop function if exists public.${n}()`);

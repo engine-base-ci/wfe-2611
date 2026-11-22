@@ -137,7 +137,12 @@ describe("K-432 本文を書き終える（updateTicketBody）", () => {
     expect(row.body.text).toBe(docToText(NEXT));
     expect(await h.versionRows(t.id)).toHaveLength(1);
     expect((await h.messages(t.id))[0]!.changes).toEqual([{ field: "body", from: null, to: "版 1" }]);
-    expect(await h.count("select count(*) as n from ticket_sections where ticket_id = $1 and section_key = 'purpose' and version = 1", [t.id])).toBe(1);
+    expect(
+      await h.count(
+        "select count(*) as n from ticket_sections where ticket_id = $1 and section_key = 'purpose' and version = 1",
+        [t.id],
+      ),
+    ).toBe(1);
   });
 
   it("K432-API-008 本文の行が無いのに version 1 を送る：409・E-SEC-004・行は作られない", async () => {
@@ -167,8 +172,16 @@ describe("K-432 本文を書き終える（updateTicketBody）", () => {
         {
           type: "taskList",
           content: [
-            { type: "taskItem", attrs: { checked: true }, content: [{ type: "paragraph", content: [{ type: "text", text: "請求書を作る" }] }] },
-            { type: "taskItem", attrs: { checked: false }, content: [{ type: "paragraph", content: [{ type: "text", text: "送る" }] }] },
+            {
+              type: "taskItem",
+              attrs: { checked: true },
+              content: [{ type: "paragraph", content: [{ type: "text", text: "請求書を作る" }] }],
+            },
+            {
+              type: "taskItem",
+              attrs: { checked: false },
+              content: [{ type: "paragraph", content: [{ type: "text", text: "送る" }] }],
+            },
           ],
         },
       ],
@@ -211,12 +224,23 @@ describe("K-432 本文を書き終える（updateTicketBody）", () => {
     const id = await withBody();
     const bad: Record<string, Doc> = {
       知らない節: { type: "doc", content: [{ type: "script", content: [] }] },
-      見出し: { type: "doc", content: [{ type: "heading", attrs: { level: 4 }, content: [{ type: "text", text: "見出し" }] }] },
+      見出し: {
+        type: "doc",
+        content: [{ type: "heading", attrs: { level: 4 }, content: [{ type: "text", text: "見出し" }] }],
+      },
       リンク: {
         type: "doc",
-        content: [{ type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] }] }],
+        content: [
+          {
+            type: "paragraph",
+            content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] }],
+          },
+        ],
       },
-      印: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "sparkle" }] }] }] },
+      印: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "sparkle" }] }] }],
+      },
     };
     for (const [why, doc] of Object.entries(bad)) {
       const r = await put(w.writer, id, { version: 1, doc });
@@ -233,7 +257,10 @@ describe("K-432 本文を書き終える（updateTicketBody）", () => {
     let deep: DocNode0 = { type: "paragraph", content: [{ type: "text", text: "底" }] };
     for (let i = 0; i < 7; i++) deep = { type: "bulletList", content: [{ type: "listItem", content: [deep] }] };
     expect((await put(w.writer, id, { version: 1, doc: { type: "doc", content: [deep] } })).status).toBe(422);
-    const many = (n: number): Doc => ({ type: "doc", content: Array.from({ length: n }, () => ({ type: "paragraph" })) });
+    const many = (n: number): Doc => ({
+      type: "doc",
+      content: Array.from({ length: n }, () => ({ type: "paragraph" })),
+    });
     expect((await put(w.writer, id, { version: 1, doc: many(6000) })).status).toBe(200); // 節の数の上限は無い（体は 1MB に収まる）
     expect((await h.bodyRow(id))!.version).toBe(2);
   });
@@ -323,7 +350,10 @@ describe("K-432 本文を書き終える（updateTicketBody）", () => {
 
   it("K432-API-020 手順 S3 失敗（証跡を書けない）：503・本文は版 1 のまま・版の行は 1 つ・やり取りの行は 0（証跡だけが落ちても書いた物を生かしたまま返さない）", async () => {
     const id = await withBody();
-    const undo = await h.breakInsert("audit_events", `new.tenant_id = '${w.tenantId}'::uuid and new.action = 'ticket.body.update'`);
+    const undo = await h.breakInsert(
+      "audit_events",
+      `new.tenant_id = '${w.tenantId}'::uuid and new.action = 'ticket.body.update'`,
+    );
     try {
       expect((await put(w.writer, id, { version: 1, doc: NEXT })).status).toBe(503);
     } finally {
@@ -334,7 +364,8 @@ describe("K-432 本文を書き終える（updateTicketBody）", () => {
 
   it("K432-API-021 書き終えるを重ねた後の二重書きの食い違い 0：本文の版＝版の行の最大・本文の中身＝その版の中身。アプリの役では版の行を update も delete もできない", async () => {
     const id = await withBody();
-    for (let v = 1; v <= 3; v++) expect((await put(w.writer, id, { version: v, doc: docOf(`直し ${v}`) })).status).toBe(200);
+    for (let v = 1; v <= 3; v++)
+      expect((await put(w.writer, id, { version: v, doc: docOf(`直し ${v}`) })).status).toBe(200);
     expect((await put(w.writer, id, { version: 4, doc: docOf("直し 3") })).status).toBe(200); // 同じ中身（版は増えない）
     const row = (await h.bodyRow(id))!;
     const vs = await h.versionRows(id);

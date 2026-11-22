@@ -193,7 +193,9 @@ test("K224-UI-024 ファイルを置く枠：在るが使えない。ファイ�
   expect(m.creates).toHaveLength(0);
 });
 
-test("K224-UI-026 担当者の横の「私が担当」を押すと担当者が自分（高本）になる（下絵 v2 の字。前の「自分」から替えた）", async ({ page }) => {
+test("K224-UI-026 担当者の横の「私が担当」を押すと担当者が自分（高本）になる（下絵 v2 の字。前の「自分」から替えた）", async ({
+  page,
+}) => {
   await mockCreate(page);
   await openCreate(page);
   await loaded(page);

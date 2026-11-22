@@ -48,7 +48,11 @@ const putLegacy = async (t: string) => {
   await putSection(t, "todo", 50, "- 前の実施事項の字");
 };
 const addSpec = (t: string, title: string) =>
-  k.q("insert into test_specs (tenant_id, ticket_id, check_kind, title) values ($1, $2, 'human', $3)", [k.T.tenantId, t, title]);
+  k.q("insert into test_specs (tenant_id, ticket_id, check_kind, title) values ($1, $2, 'human', $3)", [
+    k.T.tenantId,
+    t,
+    title,
+  ]);
 const promptOfJob = async (jobId: string) =>
   String((await k.q<{ prompt: string }>("select prompt from bridge_jobs where id = $1", [jobId]))[0]!.prompt);
 const heads = (prompt: string) =>
@@ -101,7 +105,9 @@ describe("K-578 AI に任せる：前の区画を読まない", () => {
     const ctx = { tenantId: k.T.tenantId, userId: p.id, role: "member" as const, stepUpAt: null };
     const prompt = async () =>
       withTenant(k.f.pool, ctx, async (c) =>
-        String((await c.query<{ v: { prompt: string } }>("select app.ticket_job_context($1) as v", [t])).rows[0]!.v.prompt),
+        String(
+          (await c.query<{ v: { prompt: string } }>("select app.ticket_job_context($1) as v", [t])).rows[0]!.v.prompt,
+        ),
       );
     const before = await prompt();
     for (const legacy of LEGACY) expect(before, legacy).not.toContain(legacy);
@@ -111,7 +117,10 @@ describe("K-578 AI に任せる：前の区画を読まない", () => {
       [
         k.T.tenantId,
         t,
-        JSON.stringify({ doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "本文の字" }] }] }, text: "本文の字" }),
+        JSON.stringify({
+          doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "本文の字" }] }] },
+          text: "本文の字",
+        }),
       ],
     );
     const after = await prompt();

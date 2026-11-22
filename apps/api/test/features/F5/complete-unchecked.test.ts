@@ -81,7 +81,10 @@ describe("K-566 完了の口の直し：未チェックは数えて返すだけ�
   it("K566-API-001 本文の行が在る（チェックの箱 未 2・済 1）・確認項目（未 1・済 1）× 完了にする：201・unchecked は body 2・specs 1・段は完了", async () => {
     const t = await ticket();
     await executed(t);
-    await putBody(t, docOf(para("やること"), taskList(task("一つ目", false), task("二つ目", true), task("三つ目", false))));
+    await putBody(
+      t,
+      docOf(para("やること"), taskList(task("一つ目", false), task("二つ目", true), task("三つ目", false))),
+    );
     await addSpec(t, "未チェックの確認項目");
     await addSpec(t, "チェック済みの確認項目", { checked: true });
     expect(await completeAndCount(t)).toEqual({ body: 2, specs: 1 });
@@ -96,7 +99,9 @@ describe("K-566 完了の口の直し：未チェックは数えて返すだけ�
     const before = {
       body: await bodyRow(t),
       specs: await specRows(t),
-      todo: await one("select version, body from ticket_sections where ticket_id = $1 and section_key = 'todo'", [t.id]),
+      todo: await one("select version, body from ticket_sections where ticket_id = $1 and section_key = 'todo'", [
+        t.id,
+      ]),
       versions: await num("select count(*) as n from ticket_section_versions where ticket_id = $1", [t.id]),
     };
     await completeAndCount(t);
@@ -122,7 +127,7 @@ describe("K-566 完了の口の直し：未チェックは数えて返すだけ�
     expect(await completeAndCount(done)).toEqual({ body: 0, specs: 0 });
   });
 
-  it("K566-API-004 本文の数え方：入れ子の箱も数える・attrs が無い箱と checked が真偽の true でない箱（文字の \"true\"・null）は未チェック・段落の中の「[ ]」の字は数えない", async () => {
+  it('K566-API-004 本文の数え方：入れ子の箱も数える・attrs が無い箱と checked が真偽の true でない箱（文字の "true"・null）は未チェック・段落の中の「[ ]」の字は数えない', async () => {
     const t = await ticket();
     await executed(t);
     await putBody(
@@ -136,7 +141,10 @@ describe("K-566 完了の口の直し：未チェックは数えて返すだけ�
           task("null", null),
           task("済", true),
         ),
-        { type: "bulletList", content: [{ type: "listItem", content: [para("箇条書きの中"), taskList(task("深い未", false))] }] },
+        {
+          type: "bulletList",
+          content: [{ type: "listItem", content: [para("箇条書きの中"), taskList(task("深い未", false))] }],
+        },
       ),
     );
     // 未＝外側・内側の未・attrs 無し・文字の true・null・深い未 の 6
@@ -248,13 +256,19 @@ describe("K-566 完了の口の直し：未チェックは数えて返すだけ�
         end if;
         return new;
       end $$`);
-    await f.admin.query("create trigger k566_boom before insert on audit_events for each row execute function app.k566_boom()");
+    await f.admin.query(
+      "create trigger k566_boom before insert on audit_events for each row execute function app.k566_boom()",
+    );
     try {
       const r = await complete(boss, t.id, await completeBody(t));
       expect(r.status).toBe(500);
       expect(await stageKeyOf(t.id)).toBe("doing");
-      expect((await one<{ c: string | null }>("select completed_at as c from tickets where id = $1", [t.id])).c).toBeNull();
-      expect(await num("select count(*) as n from notifications where dedupe_key like $1", [`%ticket.completed:${t.id}`])).toBe(0);
+      expect(
+        (await one<{ c: string | null }>("select completed_at as c from tickets where id = $1", [t.id])).c,
+      ).toBeNull();
+      expect(
+        await num("select count(*) as n from notifications where dedupe_key like $1", [`%ticket.completed:${t.id}`]),
+      ).toBe(0);
     } finally {
       await f.admin.query("drop trigger if exists k566_boom on audit_events");
       await f.admin.query("drop function if exists app.k566_boom()");
