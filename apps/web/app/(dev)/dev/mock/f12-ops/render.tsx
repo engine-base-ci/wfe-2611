@@ -8,13 +8,29 @@ import { PeekBand, PeekPanel, NoticeDialog, PeekDialog, StopDialog } from "@/fea
 import { TenantFrame, type TenantTab } from "@/features/F12/ops/tenant-frame";
 import { BillingTab, InquiriesTab, LogTab, MembersTab, StatusTab } from "@/features/F12/ops/tenant-tabs";
 import { OpsLogin, TeamAddDialog, TeamEditDialog, TeamPage, TeamRemoveConfirm } from "@/features/F12/ops/views-team";
-import { ExportConfirm, PwnedDialog, WsListPage } from "@/features/F12/ops/views-list";
+import { PwnedDialog, WsListPage } from "@/features/F12/ops/views-list";
 import type { Theme } from "@/lib/theme";
 
 const LIST_HREF = "/dev/mock/f12-ops/op-list";
-const TAB_LABEL: Record<TenantTab, string | null> = { status: null, members: "メンバー", billing: "プランと請求", inquiries: "問い合わせ", log: "記録" };
+const TAB_LABEL: Record<TenantTab, string | null> = {
+  status: null,
+  members: "メンバー",
+  billing: "プランと請求",
+  inquiries: "問い合わせ",
+  log: "記録",
+};
 
-function Ops({ screen, crumbs, banner, children }: { screen: OpsScreen; crumbs: Crumb[]; banner?: ReactNode | undefined; children: ReactNode }) {
+function Ops({
+  screen,
+  crumbs,
+  banner,
+  children,
+}: {
+  screen: OpsScreen;
+  crumbs: Crumb[];
+  banner?: ReactNode | undefined;
+  children: ReactNode;
+}) {
   return (
     <OpsShell
       screen={screen}
@@ -43,7 +59,10 @@ function Tenant({
   children: ReactNode;
   below?: ReactNode;
 }) {
-  const crumbs: Crumb[] = [{ label: "ワークスペース", href: LIST_HREF }, { label: "合同会社ミナト企画", ...(TAB_LABEL[tab] ? { href: "/dev/mock/f12-ops/op-ws" } : {}) }];
+  const crumbs: Crumb[] = [
+    { label: "ワークスペース", href: LIST_HREF },
+    { label: "合同会社ミナト企画", ...(TAB_LABEL[tab] ? { href: "/dev/mock/f12-ops/op-ws" } : {}) },
+  ];
   const t = TAB_LABEL[tab];
   if (t) crumbs.push({ label: t });
   return (
@@ -84,13 +103,6 @@ export function MockView({ id }: { id: string; theme: Theme }): ReactNode {
         <Ops screen="ops-home" crumbs={LIST_CRUMBS}>
           <WsListPage pwned={3} />
           <PwnedDialog />
-        </Ops>
-      );
-    case "op-export":
-      return (
-        <Ops screen="ops-home" crumbs={LIST_CRUMBS}>
-          <WsListPage />
-          <ExportConfirm />
         </Ops>
       );
     case "op-ws":

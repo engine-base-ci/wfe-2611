@@ -70,15 +70,24 @@ function WsSide() {
       <Facts
         rows={[
           ["送った人", "湊 さくら ・ 管理者"],
-          ["この人の PC", <StatusBadge key="pc" tone="success">つながっている</StatusBadge>],
+          [
+            "この人の PC",
+            <StatusBadge key="pc" tone="success">
+              つながっている
+            </StatusBadge>,
+          ],
           ["止まった実行（7 日）", "3 件 ・ ログイン情報の期限 2"],
           ["請求", "払われた"],
           ["これまでの問い合わせ", "2 件（どちらも済み）"],
         ]}
       />
       <div className="k-oq-acts">
-        <Button size="sm" variant="outlined">1 社を開く</Button>
-        <Button size="sm" variant="outlined">中を見る</Button>
+        <Button size="sm" variant="outlined">
+          1 社を開く
+        </Button>
+        <Button size="sm" variant="outlined">
+          中を見る
+        </Button>
       </div>
     </Card>
   );

@@ -14,17 +14,62 @@ import {
   type NoticeView,
   type StatusView,
 } from "@/features/F12/help/views";
-import { DownView, IncidentBand, MaintBand, MaintenanceView, PeekBar, StoppedView, StopSoonBand } from "@/features/F12/help/status-parts";
-import { Bills, ContactDialog, PlanBlocked, PlanConfirm, PlanDialog, PriceChange, type BillView, type ContactView, type PlanView } from "@/features/F12/billing/views";
+import {
+  DownView,
+  IncidentBand,
+  MaintBand,
+  MaintenanceView,
+  PeekBar,
+  StoppedView,
+  StopSoonBand,
+} from "@/features/F12/help/status-parts";
+import {
+  Bills,
+  ContactDialog,
+  PlanBlocked,
+  PlanConfirm,
+  PlanDialog,
+  PriceChange,
+  type BillView,
+  type ContactView,
+  type PlanView,
+} from "@/features/F12/billing/views";
 import type { Theme } from "@/lib/theme";
 
 const ME = "高本 聖斗";
 
 const NOTICES: readonly NoticeView[] = [
-  { id: "n1", kind: "障害", title: "分身の実行が遅れています", state: "原因が分かった", body: "送る順番の仕組みを入れ替えています。データは消えていません", when: "11/02 10:20", unread: true },
-  { id: "n2", kind: "メンテ", title: "11/10（月）2:00〜3:00 メンテナンス", body: "この間は使えません。承認したものは終わってから動きます", when: "11/03", unread: true },
-  { id: "n3", kind: "リリース", title: "チケットにスレッドができました", body: "チケットごとに人と話して調整できます", when: "10/28" },
-  { id: "n4", kind: "リリース", title: "取引先の場所を足しました", body: "先方の人を招いて、依頼と検収をやり取りできます", when: "10/14" },
+  {
+    id: "n1",
+    kind: "障害",
+    title: "分身の実行が遅れています",
+    state: "原因が分かった",
+    body: "送る順番の仕組みを入れ替えています。データは消えていません",
+    when: "11/02 10:20",
+    unread: true,
+  },
+  {
+    id: "n2",
+    kind: "メンテ",
+    title: "11/10（月）2:00〜3:00 メンテナンス",
+    body: "この間は使えません。承認したものは終わってから動きます",
+    when: "11/03",
+    unread: true,
+  },
+  {
+    id: "n3",
+    kind: "リリース",
+    title: "チケットにスレッドができました",
+    body: "チケットごとに人と話して調整できます",
+    when: "10/28",
+  },
+  {
+    id: "n4",
+    kind: "リリース",
+    title: "取引先の場所を足しました",
+    body: "先方の人を招いて、依頼と検収をやり取りできます",
+    when: "10/14",
+  },
 ];
 const STATUSES: readonly StatusView[] = [
   { label: "画面", state: "ふつう" },
@@ -54,7 +99,11 @@ const MESSAGES: readonly MessageView[] = [
     text: "お問い合わせありがとうございます。実行の記録を確かめたところ、預けている Gmail のログイン情報（GMAIL_WORK）の期限が切れて止まっていました。右上の顔 › 自分の設定 › 預けたログイン情報 から「預け直す」をお願いします。預け直すと、実行待ちのものがすぐ動きます。",
   },
 ];
-const CONTACT: ContactView = { company: "株式会社ENGINE BASE", attn: "経理 ご担当", email: "keiri@engine-base.example" };
+const CONTACT: ContactView = {
+  company: "株式会社ENGINE BASE",
+  attn: "経理 ご担当",
+  email: "keiri@engine-base.example",
+};
 const BANK = ["〇〇銀行 本店 普通 1234567", "カ）エンジンベース", "振込手数料はご負担ください（仮）"];
 const TERMS = "請求書払い ・ 月末締め 翌月 1 日に出す ・ 月末払い";
 const BILLS: readonly BillView[] = [
@@ -66,7 +115,13 @@ const OVERDUE_BILLS: readonly BillView[] = [{ ...BILLS[0]!, state: "期限を過
 const PLANS: readonly PlanView[] = [
   { id: "free", name: "無料", price: "¥0", limit: "3 人まで ・ 分身の実行は月 50 回" },
   { id: "team", name: "チーム", price: "¥15,000 ／月", limit: "10 人まで ・ 分身の実行は人ごとの枠", current: true },
-  { id: "biz", name: "ビジネス", price: "¥40,000 ／月", limit: "30 人まで ・ 取引先の場所・承認の決まり・記録の書き出しを増やす", recommended: true },
+  {
+    id: "biz",
+    name: "ビジネス",
+    price: "¥40,000 ／月",
+    limit: "30 人まで ・ 取引先の場所・承認の決まりを増やす",
+    recommended: true,
+  },
 ];
 
 interface FrameProps {
@@ -96,7 +151,11 @@ function Frame({ theme, screen, crumbs, children, dialog }: FrameProps) {
 }
 
 const HELP_CRUMBS: { label: string; href?: string }[] = [{ label: "困ったとき・お知らせ", href: "/help" }];
-const ADMIN_CRUMBS: { label: string; href?: string }[] = [{ label: "ワークスペースの管理", href: "/company" }, { label: "設定", href: "/settings" }, { label: "請求書" }];
+const ADMIN_CRUMBS: { label: string; href?: string }[] = [
+  { label: "ワークスペースの管理", href: "/company" },
+  { label: "設定", href: "/settings" },
+  { label: "請求書" },
+];
 
 /** 障害・メンテの帯などの下に出す、ふつうの画面の代わり（チケットの一覧の見本） */
 function TicketsStandIn({ bands }: { bands?: ReactNode }) {
@@ -136,7 +195,12 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
     </Frame>
   );
   const bills = <Bills terms={TERMS} bank={BANK} contact={CONTACT} bills={BILLS} />;
-  const thread = { title: "PC をつけているのに実行待ちのまま", kind: "うまく動かない", sentAt: "11/02 09:40", messages: MESSAGES };
+  const thread = {
+    title: "PC をつけているのに実行待ちのまま",
+    kind: "うまく動かない",
+    sentAt: "11/02 09:40",
+    messages: MESSAGES,
+  };
   const threadCrumbs = [...HELP_CRUMBS, { label: "PC をつけているのに実行待ちのまま" }];
   switch (id) {
     case "uh-help":
@@ -152,7 +216,8 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
             ...NOTICES[1]!,
             unread: false,
             window: "11/10（月）2:00〜3:00",
-            impact: "この間は使えません。実行中のものは区切りまで進めて止め、承認したものは終わってから動きます。書きかけはこの PC に残ります",
+            impact:
+              "この間は使えません。実行中のものは区切りまで進めて止め、承認したものは終わってから動きます。書きかけはこの PC に残ります",
             full: "データベースの入れ替えのため、予定の間はメンテナンスにします。終わると自動で画面が切り替わります。",
           }}
         />,
@@ -171,7 +236,12 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
     case "uh-ask-invalid":
       return help(
         helpHome(),
-        <AskDialog kind="うまく動かない" title="" body="" errors={{ title: "題を書いてください", body: "内容を書いてください" }} />,
+        <AskDialog
+          kind="うまく動かない"
+          title=""
+          body=""
+          errors={{ title: "題を書いてください", body: "内容を書いてください" }}
+        />,
       );
     case "uh-ask-file":
       return help(
@@ -190,7 +260,16 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
       return help(
         helpHome({
           sent: "運営に届きました",
-          inquiries: [{ id: "q3", title: "PC をつけているのに実行待ちのまま", kind: "うまく動かない", when: "いま", waiting: true }, ...INQUIRIES],
+          inquiries: [
+            {
+              id: "q3",
+              title: "PC をつけているのに実行待ちのまま",
+              kind: "うまく動かない",
+              when: "いま",
+              waiting: true,
+            },
+            ...INQUIRIES,
+          ],
         }),
       );
     case "uh-thread":
@@ -202,7 +281,14 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
           done
           messages={[
             ...MESSAGES,
-            { id: "m3", from: "me", initial: "高", name: ME, when: "11/02 10:40", text: "預け直したら、すぐ動きました。ありがとうございました。" },
+            {
+              id: "m3",
+              from: "me",
+              initial: "高",
+              name: ME,
+              when: "11/02 10:40",
+              text: "預け直したら、すぐ動きました。ありがとうございました。",
+            },
           ]}
         />,
         undefined,
@@ -212,35 +298,81 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
       return help(<ThreadNotFound />, undefined, [...HELP_CRUMBS, { label: "問い合わせ" }]);
     case "uh-band-incident":
       return (
-        <Frame theme={theme} screen="tickets" crumbs={[{ label: "チケット", href: "/tickets" }, { label: "自分に関わるもの" }]}>
+        <Frame
+          theme={theme}
+          screen="tickets"
+          crumbs={[{ label: "チケット", href: "/tickets" }, { label: "自分に関わるもの" }]}
+        >
           <TicketsStandIn
-            bands={<IncidentBand title="分身の実行が遅れています（11/02 09:40〜）" state="原因が分かった" note="データは消えていません。承認したものは順に動きます" />}
+            bands={
+              <IncidentBand
+                title="分身の実行が遅れています（11/02 09:40〜）"
+                state="原因が分かった"
+                note="データは消えていません。承認したものは順に動きます"
+              />
+            }
           />
         </Frame>
       );
     case "uh-band-maint":
       return (
-        <Frame theme={theme} screen="tickets" crumbs={[{ label: "チケット", href: "/tickets" }, { label: "自分に関わるもの" }]}>
-          <TicketsStandIn bands={<MaintBand window="11/10（月）2:00〜3:00" impact="この間は使えません。承認したものは終わってから動きます" />} />
+        <Frame
+          theme={theme}
+          screen="tickets"
+          crumbs={[{ label: "チケット", href: "/tickets" }, { label: "自分に関わるもの" }]}
+        >
+          <TicketsStandIn
+            bands={
+              <MaintBand
+                window="11/10（月）2:00〜3:00"
+                impact="この間は使えません。承認したものは終わってから動きます"
+              />
+            }
+          />
         </Frame>
       );
     case "uh-maint":
       return <MaintenanceView window="11/10（月）2:00〜3:00" noticed="11/03" />;
     case "uh-down":
-      return <DownView updated="10:42" note="チケットの保存が遅くなっている。読むことはできる。分身の実行は止めている（承認したものは直ったら順に動く）" since="10:38" no="INC-2611-03" />;
+      return (
+        <DownView
+          updated="10:42"
+          note="チケットの保存が遅くなっている。読むことはできる。分身の実行は止めている（承認したものは直ったら順に動く）"
+          since="10:38"
+          no="INC-2611-03"
+        />
+      );
     case "uh-stopped":
-      return <StoppedView since="11/20" reason="利用規約に反する使い方の疑いがあり、確かめるあいだ止めています" contact="info@kaname.example" />;
+      return (
+        <StoppedView
+          since="11/20"
+          reason="利用規約に反する使い方の疑いがあり、確かめるあいだ止めています"
+          contact="info@kaname.example"
+        />
+      );
     case "uh-stop-soon":
       return (
-        <Frame theme={theme} screen="tickets" crumbs={[{ label: "チケット", href: "/tickets" }, { label: "自分に関わるもの" }]}>
+        <Frame
+          theme={theme}
+          screen="tickets"
+          crumbs={[{ label: "チケット", href: "/tickets" }, { label: "自分に関わるもの" }]}
+        >
           <TicketsStandIn bands={<StopSoonBand day="11/29" reason="お支払いの確認が取れないため" />} />
         </Frame>
       );
     case "uh-peek":
       return (
         <div className="k-uh-peek-host">
-          <PeekBar who="合同会社ミナト企画 ・ 湊 さくら さん" reason="問い合わせ「承認したのに動かない」" rest="52 分" />
-          <Frame theme={theme} screen="tickets" crumbs={[{ label: "チケット", href: "/tickets" }, { label: "自分に関わるもの" }]}>
+          <PeekBar
+            who="合同会社ミナト企画 ・ 湊 さくら さん"
+            reason="問い合わせ「承認したのに動かない」"
+            rest="52 分"
+          />
+          <Frame
+            theme={theme}
+            screen="tickets"
+            crumbs={[{ label: "チケット", href: "/tickets" }, { label: "自分に関わるもの" }]}
+          >
             <TicketsStandIn />
           </Frame>
         </div>
@@ -249,7 +381,13 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
       return bill(bills);
     case "ub-bills-overdue":
       return bill(
-        <Bills terms={TERMS} bank={BANK} contact={CONTACT} bills={OVERDUE_BILLS} overdue="10 月分（¥16,500）の期限（10/31）を過ぎています。振込のご確認をお願いします。" />,
+        <Bills
+          terms={TERMS}
+          bank={BANK}
+          contact={CONTACT}
+          bills={OVERDUE_BILLS}
+          overdue="10 月分（¥16,500）の期限（10/31）を過ぎています。振込のご確認をお願いします。"
+        />,
       );
     case "ub-bills-empty":
       return bill(<Bills terms="無料のプラン ・ 請求書は出ません" bank={BANK} contact={CONTACT} bills={[]} free />);
@@ -262,10 +400,12 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         </PageBody>,
       );
     case "ub-plan":
-      return bill(<PriceChange line="チーム ・ 10 人まで ・ いま 5 人 ・ 次の請求 12/01 ¥15,000" />, <PlanDialog workspace="株式会社ENGINE BASE" members={5} plans={PLANS} nextBill="12/01" />, "company-settings", [
-        { label: "ワークスペースの管理", href: "/company" },
-        { label: "設定" },
-      ]);
+      return bill(
+        <PriceChange line="チーム ・ 10 人まで ・ いま 5 人 ・ 次の請求 12/01 ¥15,000" />,
+        <PlanDialog workspace="株式会社ENGINE BASE" members={5} plans={PLANS} nextBill="12/01" />,
+        "company-settings",
+        [{ label: "ワークスペースの管理", href: "/company" }, { label: "設定" }],
+      );
     case "ub-plan-confirm":
       return bill(bills, <PlanConfirm plan="ビジネス" days={9} amount="¥7,200" due="12/01" />);
     case "ub-plan-blocked":

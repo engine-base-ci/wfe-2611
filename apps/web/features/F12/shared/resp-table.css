@@ -1,0 +1,75 @@
+/* 幅で出し分ける表（resp-table.tsx）。値は正本のトークンだけ。
+   画面の幅ではなく表の置き場の幅で決める（左のメニューがある 768 では置き場が狭く、列の多い表は字が縦に折れるため） */
+.k-f12-rt {
+  container-type: inline-size;
+  min-width: 0;
+  max-width: 100%;
+}
+.k-f12-rt-table {
+  min-width: 0;
+  max-width: 100%;
+}
+.k-f12-rt-cards {
+  display: none;
+}
+@container (max-width: 719px) {
+  .k-f12-rt-table {
+    display: none;
+  }
+  .k-f12-rt-cards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--k-s-sm);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .k-f12-rt-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--k-s-sm);
+    min-width: 0;
+    padding: var(--k-s-md);
+    border: var(--k-c-detail-card-border);
+    border-radius: var(--k-c-detail-card-radius);
+    background: var(--k-c-detail-card-bg);
+  }
+  .k-f12-rt-head {
+    min-width: 0;
+    font-size: var(--k-text-body-md);
+    font-weight: var(--k-fw-h3);
+    overflow-wrap: anywhere;
+  }
+  .k-f12-rt-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--k-s-xs);
+    margin: 0;
+  }
+  .k-f12-rt-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--k-s-md);
+    min-width: 0;
+    font-size: var(--k-text-body);
+  }
+  .k-f12-rt-row dt {
+    flex: none;
+    color: var(--k-on-surface-variant);
+    font-size: var(--k-text-body-sm);
+  }
+  .k-f12-rt-row dd {
+    min-width: 0;
+    margin: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .k-f12-rt-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--k-s-sm);
+  }
+}

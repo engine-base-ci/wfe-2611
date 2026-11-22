@@ -1,14 +1,18 @@
 "use client";
 // 1 社の 5 つのタブの中身（段 13・領域 ops・キャンバス OpWs・OpWsMembers・OpWsBilling・OpWsLog）。値を受け取って描くだけ
-import { Download } from "lucide-react";
-import { Button, Table, type Column } from "@/components/k";
+import { Button } from "@/components/k";
 import { Card, Feed, Note, Person, Stat, StatGrid, StatusBadge, type FeedItem } from "./ops-parts";
 import { MEMBERS } from "./ops-sample";
+import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
 
 /** いまの状態：4 つの数・止まった理由（種類と数だけ）・最近のこと */
 export function StatusTab() {
   const recent: FeedItem[] = [
-    { at: "11/02 09:40", text: "問い合わせ「承認したのに動かない」が届いた", detail: "湊 さくら ・ 担当 高本 ・ 進行中" },
+    {
+      at: "11/02 09:40",
+      text: "問い合わせ「承認したのに動かない」が届いた",
+      detail: "湊 さくら ・ 担当 高本 ・ 進行中",
+    },
     { at: "11/01 09:00", text: "10 月分の請求書を出した ¥16,500", detail: "期限 11/30" },
     { at: "10/28", text: "9 月分の入金を記録した", detail: "佐野" },
     { at: "10/15", text: "メンバーが 1 人増えた（8 人）" },
@@ -51,8 +55,16 @@ type Member = (typeof MEMBERS)[number];
 
 /** メンバー：人・役割・最後に入った・PC・ログイン。運営は本人確認のメールを送り直すだけ */
 export function MembersTab() {
-  const cols: Column<Member>[] = [
-    { key: "who", header: "人", cell: (m) => <Person initial={m.initial} sub={m.mail}>{m.name}</Person> },
+  const cols: RespColumn<Member>[] = [
+    {
+      key: "who",
+      header: "人",
+      cell: (m) => (
+        <Person initial={m.initial} sub={m.mail}>
+          {m.name}
+        </Person>
+      ),
+    },
     { key: "role", header: "役割", cell: (m) => m.role },
     { key: "last", header: "最後に入った", cell: (m) => m.last },
     { key: "pc", header: "PC", cell: (m) => m.pc },
@@ -60,6 +72,7 @@ export function MembersTab() {
     {
       key: "act",
       header: <span className="sr-only">操作</span>,
+      card: "action",
       cell: (m) => (
         <Button size="sm" variant="outlined" aria-label={`${m.name} さんに本人確認のメールを送り直す`}>
           本人確認のメールを送り直す
@@ -69,9 +82,10 @@ export function MembersTab() {
   ];
   return (
     <Card title="メンバー" aside="8 人 ・ 運営は役割も中身も変えない（変えるのはワークスペースの管理者）">
-      <Table caption="メンバー" columns={cols} rows={[...MEMBERS]} rowKey={(m) => m.name} />
+      <RespTable caption="メンバー" columns={cols} rows={[...MEMBERS]} rowKey={(m) => m.name} />
       <Note>
-        ほか 3 人は「すべて見る」。ログインに困っている人は、ワークスペースの管理者が 2 段階認証を戻せる（運営からは本人確認のメールを送り直すだけ）
+        ほか 3 人は「すべて見る」。ログインに困っている人は、ワークスペースの管理者が 2
+        段階認証を戻せる（運営からは本人確認のメールを送り直すだけ）
       </Note>
     </Card>
   );
@@ -104,12 +118,16 @@ function Meter({ label, value, pct }: { label: string; value: string; pct: numbe
 
 /** プランと請求：プラン・使った量・払い方・請求書（入金を記録）。代わりにプランを変えるは「お金」の人だけ */
 export function BillingTab() {
-  const cols: Column<Bill>[] = [
+  const cols: RespColumn<Bill>[] = [
     { key: "m", header: "月", cell: (b) => b.month },
     { key: "a", header: "金額（税込）", num: true, cell: (b) => b.amount },
     { key: "i", header: "出した日", cell: (b) => b.issued },
     { key: "d", header: "期限", cell: (b) => b.due },
-    { key: "s", header: "状態", cell: (b) => <StatusBadge tone={b.paid ? "success" : "warning"}>{b.state}</StatusBadge> },
+    {
+      key: "s",
+      header: "状態",
+      cell: (b) => <StatusBadge tone={b.paid ? "success" : "warning"}>{b.state}</StatusBadge>,
+    },
     {
       key: "p",
       header: "入金",
@@ -149,7 +167,8 @@ export function BillingTab() {
       </Card>
       <Card title="払い方" aside={<StatusBadge tone="neutral">請求書払い</StatusBadge>}>
         <p className="k-op-note-text">
-          月末締め・翌月 1 日に請求書を出す・月末払い。請求書はワークスペースの管理 › 設定 › 請求書 に出て、請求先のメールにも届く
+          月末締め・翌月 1 日に請求書を出す・月末払い。請求書はワークスペースの管理 › 設定 › 請求書
+          に出て、請求先のメールにも届く
         </p>
         <p className="k-op-inline">
           <span className="k-op-pill-off" aria-disabled="true" title="まだ使えません">
@@ -157,17 +176,11 @@ export function BillingTab() {
           </span>
         </p>
       </Card>
-      <Card
-        title="請求書"
-        aside={
-          <Button size="sm" variant="outlined" icon={<Download size={14} />}>
-            書き出す（CSV）
-          </Button>
-        }
-      >
-        <Table caption="請求書" columns={cols} rows={[...BILLS]} rowKey={(b) => b.month} />
+      <Card title="請求書">
+        <RespTable caption="請求書" columns={cols} rows={[...BILLS]} rowKey={(b) => b.month} />
         <Note>
-          期限を過ぎると、管理者に知らせが出る（過ぎた日・7 日後）。7 日たっても払われないとき、運営に「止める」の案が出る。止めるかは人が決める
+          期限を過ぎると、管理者に知らせが出る（過ぎた日・7 日後）。7
+          日たっても払われないとき、運営に「止める」の案が出る。止めるかは人が決める
         </Note>
       </Card>
     </>
@@ -183,14 +196,21 @@ interface Inq {
   at: string;
 }
 const INQUIRIES: readonly Inq[] = [
-  { title: "承認したのに動かない", kind: "不具合", who: "湊 さくら", owner: "高本", state: "進行中", at: "11/02 09:40" },
+  {
+    title: "承認したのに動かない",
+    kind: "不具合",
+    who: "湊 さくら",
+    owner: "高本",
+    state: "進行中",
+    at: "11/02 09:40",
+  },
   { title: "請求書の宛名を経理に変えたい", kind: "請求", who: "湊 さくら", owner: "佐野", state: "済み", at: "10/20" },
   { title: "メンバーを 2 人増やしたい", kind: "プラン", who: "吉田 健", owner: "佐野", state: "済み", at: "10/14" },
 ];
 
 /** 問い合わせ：この 1 社の問い合わせの一覧（受信箱の行の形） */
 export function InquiriesTab() {
-  const cols: Column<Inq>[] = [
+  const cols: RespColumn<Inq>[] = [
     {
       key: "t",
       header: "題",
@@ -203,17 +223,26 @@ export function InquiriesTab() {
     { key: "k", header: "種類", cell: (q) => <StatusBadge tone="neutral">{q.kind}</StatusBadge> },
     { key: "w", header: "聞いた人", cell: (q) => q.who },
     { key: "o", header: "担当", cell: (q) => q.owner },
-    { key: "s", header: "状態", cell: (q) => <StatusBadge tone={q.state === "済み" ? "success" : "progress"}>{q.state}</StatusBadge> },
+    {
+      key: "s",
+      header: "状態",
+      cell: (q) => <StatusBadge tone={q.state === "済み" ? "success" : "progress"}>{q.state}</StatusBadge>,
+    },
     { key: "a", header: "届いた", cell: (q) => q.at },
   ];
   return (
     <Card title="問い合わせ" aside="新しい順 ・ 受信箱と同じもの">
-      <Table caption="このワークスペースの問い合わせ" columns={cols} rows={[...INQUIRIES]} rowKey={(q) => q.title} />
+      <RespTable
+        caption="このワークスペースの問い合わせ"
+        columns={cols}
+        rows={[...INQUIRIES]}
+        rowKey={(q) => q.title}
+      />
     </Card>
   );
 }
 
-/** 記録：運営の誰が何をしたか。消せない・直せない・書き出す */
+/** 記録：運営の誰が何をしたか。消せない・直せない */
 export function LogTab() {
   const items: FeedItem[] = [
     {
@@ -223,19 +252,22 @@ export function LogTab() {
       detail: "理由：問い合わせ「承認したのに動かない」・見た画面：チケット 4 件・承認待ち・湊さんの分身の実行の記録",
     },
     { at: "11/02 09:58", who: "高本", text: "が 問い合わせを持った" },
-    { at: "11/01 09:00", who: "請求", text: "が 10 月分の請求書を出した ¥16,500", detail: "まとめて出した 46 件のうちの 1 件" },
+    {
+      at: "11/01 09:00",
+      who: "請求",
+      text: "が 10 月分の請求書を出した ¥16,500",
+      detail: "まとめて出した 46 件のうちの 1 件",
+    },
     { at: "10/28 15:20", who: "佐野", text: "が 9 月分の入金を記録した ¥16,500", detail: "振込名義 ミナトキカク" },
-    { at: "04/03 11:05", who: "高本", text: "が プランを 無料 → チーム にした", detail: "管理者 湊 さくら さんの頼み（問い合わせから）" },
+    {
+      at: "04/03 11:05",
+      who: "高本",
+      text: "が プランを 無料 → チーム にした",
+      detail: "管理者 湊 さくら さんの頼み（問い合わせから）",
+    },
   ];
   return (
-    <Card
-      title="記録"
-      aside={
-        <Button size="sm" variant="outlined" icon={<Download size={14} />}>
-          書き出す
-        </Button>
-      }
-    >
+    <Card title="記録">
       <p className="k-op-note-text">このワークスペースに運営の誰が何をしたか。消せない・直せない</p>
       <Feed label="運営の記録" items={items} />
       <Note>全社をまたぐ運営の記録の画面は後のフェーズ。いまは 1 社ずつここで見る</Note>

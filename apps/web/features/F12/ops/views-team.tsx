@@ -2,15 +2,16 @@
 // 運営の人（段 13・領域 ops・キャンバス OpTeam）と運営のログイン。値を受け取って描くだけ（口は呼ばない）
 import { Fingerprint, Plus } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button, Callout, Confirm, Dialog, PageBody, PageHeader, Table, TextField, type Column } from "@/components/k";
+import { Button, Callout, Confirm, Dialog, PageBody, PageHeader, TextField } from "@/components/k";
 import { NoteBox } from "@/components/k/auth-parts";
 import "@/features/F1/sign-up/sign-up.css";
 import { CapMark, Note, Person } from "./ops-parts";
 import { CAP_LABELS, TEAM, type TeamPerson } from "./ops-sample";
+import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
 
 const noop = () => undefined;
 
-const COLUMNS: Column<TeamPerson>[] = [
+const COLUMNS: RespColumn<TeamPerson>[] = [
   {
     key: "who",
     header: "人",
@@ -28,6 +29,7 @@ const COLUMNS: Column<TeamPerson>[] = [
   {
     key: "act",
     header: <span className="sr-only">操作</span>,
+    card: "action",
     cell: (t) => (
       <span className="k-op-rowacts">
         <Button size="sm" variant="outlined" aria-label={`${t.name} さんのできることを変える`}>
@@ -56,9 +58,10 @@ export function TeamPage({ onAdd }: { onAdd?: () => void }) {
         }
       />
       <div className="k-op-body">
-        <Table caption="運営の人とできること" columns={COLUMNS} rows={[...TEAM]} rowKey={(t) => t.name} />
+        <RespTable caption="運営の人とできること" columns={COLUMNS} rows={[...TEAM]} rowKey={(t) => t.name} />
         <Note>
-          運営の人はパスキーでしか入れない。値段は案を作る人と決める人を分ける（自分の案は自分で決められない。「値段を決める」ができる人が 1
+          運営の人はパスキーでしか入れない。値段は案を作る人と決める人を分ける（自分の案は自分で決められない。「値段を決める」ができる人が
+          1
           人しかいない間だけ、本人確認を取り直して自分で決められる）。「中を見る」「止める」「入金を記録」「値段を決める」の前には本人確認を取り直す。
           運営の人の操作はすべて、その相手のワークスペースの「記録」に残る
         </Note>
@@ -142,8 +145,8 @@ export function TeamEditDialog({ onClose = noop }: { onClose?: () => void }) {
       <div className="k-op-form">
         <CapChoices caps={TEAM[0]?.caps ?? []} disabled />
         <Callout tone="warn" title="この人のできることは変えられません">
-          自分のできることは自分では変えられません。また「運営の人」ができるのは高本さん 1 人だけなので、最後の 1 人として外すこともできません。
-          別の運営の人に「運営の人」を渡してから、その人に変えてもらってください
+          自分のできることは自分では変えられません。また「運営の人」ができるのは高本さん 1 人だけなので、最後の 1
+          人として外すこともできません。 別の運営の人に「運営の人」を渡してから、その人に変えてもらってください
         </Callout>
       </div>
     </Dialog>
@@ -151,7 +154,13 @@ export function TeamEditDialog({ onClose = noop }: { onClose?: () => void }) {
 }
 
 /** 外す確かめ */
-export function TeamRemoveConfirm({ onClose = noop, onConfirm = noop }: { onClose?: () => void; onConfirm?: () => void }) {
+export function TeamRemoveConfirm({
+  onClose = noop,
+  onConfirm = noop,
+}: {
+  onClose?: () => void;
+  onConfirm?: () => void;
+}) {
   return (
     <Confirm
       open
@@ -178,11 +187,15 @@ export function OpsLogin({ failed = false }: { failed?: boolean }): ReactNode {
       </div>
       <main className="k-auth-card" data-part="auth-box">
         <h1>運営のログイン</h1>
-        <NoteBox>顧客の方は、こちらではなく Kaname のログインから入ってください。運営の場所は運営の人だけが入れます</NoteBox>
+        <NoteBox>
+          顧客の方は、こちらではなく Kaname のログインから入ってください。運営の場所は運営の人だけが入れます
+        </NoteBox>
         <Button size="lg" icon={<Fingerprint size={18} />}>
           パスキーで入る
         </Button>
-        <p className="k-auth-note">指・顔・PC のロックで入ります。運営の場所は、パスキーしか使えません（メールとパスワードでは入れません）</p>
+        <p className="k-auth-note">
+          指・顔・PC のロックで入ります。運営の場所は、パスキーしか使えません（メールとパスワードでは入れません）
+        </p>
         {failed ? (
           <p role="alert" className="k-op-alert">
             パスキーで入れませんでした。もう一度試してください。入れないときは運営の管理者に、パスキーの登録し直しを頼んでください

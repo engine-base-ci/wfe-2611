@@ -28,7 +28,8 @@ export function WsInfoCard() {
     <Card title="ワークスペースの情報">
       <Facts rows={WS_INFO} />
       <p className="k-op-note-text">
-        このワークスペースへの運営の操作はすべて「記録」に残り、顧客の「ワークスペースの管理 › 記録」にも出る（許可は規約で先にもらっている）
+        このワークスペースへの運営の操作はすべて「記録」に残り、顧客の「ワークスペースの管理 ›
+        記録」にも出る（許可は規約で先にもらっている）
       </p>
     </Card>
   );
@@ -43,7 +44,11 @@ export function TenantFrame({ tab, stopped = false, children }: TenantFrameProps
           ミ
         </span>
         <h1 id="op-ws-title">合同会社ミナト企画</h1>
-        {stopped ? <StatusBadge tone="danger">止めている（11/09〜）</StatusBadge> : <StatusBadge tone="success">使っている</StatusBadge>}
+        {stopped ? (
+          <StatusBadge tone="danger">止めている（11/09〜）</StatusBadge>
+        ) : (
+          <StatusBadge tone="success">使っている</StatusBadge>
+        )}
         <p className="k-page-sub">チーム（仮）・ 8 人 ・ 2026-04-01 から</p>
         <div className="k-page-acts">
           <Button variant="outlined">お知らせを送る</Button>
@@ -65,7 +70,11 @@ export function TenantFrame({ tab, stopped = false, children }: TenantFrameProps
             role="alert"
             title="このワークスペースは止めています"
             sub="理由：請求が払われない ・ 止めた日 11/09 ・ 止めた人 高本 聖斗。メンバーはログインできず、分身の実行も止まっています。チケット・記録・分身の記憶はそのまま残っています"
-            acts={<Button size="sm" variant="primary">再開する</Button>}
+            acts={
+              <Button size="sm" variant="primary">
+                再開する
+              </Button>
+            }
           />
         ) : null}
         <div className="k-op-cols">

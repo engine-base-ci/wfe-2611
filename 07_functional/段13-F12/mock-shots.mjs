@@ -45,7 +45,34 @@ for (const w of [375, 768, 1440]) {
       const act = dlg?.querySelector(".k-dialog-actions");
       const r = act?.getBoundingClientRect();
       const missing = document.body.innerText.includes("この状態はまだありません");
+      // 右端が幅を越える要素（横に送る箱の中で隠れている物・読み上げ用の字は数えない）
+      const W = document.documentElement.clientWidth;
+      const clipped = (el) => {
+        for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+          const ox = getComputedStyle(a).overflowX;
+          if (ox !== "visible") return true;
+        }
+        return false;
+      };
+      const edge = [];
+      const narrow = [];
+      for (const el of document.body.querySelectorAll("*")) {
+        const cs = getComputedStyle(el);
+        if (cs.display === "none" || cs.visibility === "hidden" || el.closest("nextjs-portal")) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        if (cs.position === "absolute" && cs.clip !== "auto") continue;
+        if (r.right > W + 1 && !clipped(el)) edge.push(el.tagName.toLowerCase() + "." + [...el.classList].join("."));
+        // 字が 1 字ずつ縦に折れている箱：自分の字が 2 字以上・幅が 2em 未満・高さが 2 行を越える
+        const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join("");
+        const fs = parseFloat(cs.fontSize);
+        if (own.length >= 2 && r.width < fs * 2 && r.height > fs * 2.6) narrow.push(own.slice(0, 12));
+      }
       return {
+        edge: edge.length,
+        edgeOf: edge.slice(0, 5),
+        narrow: narrow.length,
+        narrowOf: narrow.slice(0, 5),
         over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         dialog: !!dlg,
         buttonsSeen: r ? r.top >= 0 && r.bottom <= innerHeight : null,
@@ -69,6 +96,8 @@ await b.close();
 writeFileSync(`${out}/measure.json`, JSON.stringify({ states: res, errors }, null, 1));
 const bad = (f) => res.filter(f).map((r) => `${r.id}@${r.w}${r.over ? `:${r.over}` : ""}`).join(" ") || "none";
 console.log(ids.length, "states; overflow>0:", bad((r) => r.over > 0));
+console.log("edge>0:", res.filter((r) => r.edge > 0).map((r) => `${r.id}@${r.w}:${r.edge}(${r.edgeOf.join(",")})`).join(" ") || "none");
+console.log("narrow>0:", res.filter((r) => r.narrow > 0).map((r) => `${r.id}@${r.w}:${r.narrow}(${r.narrowOf.join(",")})`).join(" ") || "none");
 console.log("buttons hidden:", bad((r) => r.buttonsSeen === false));
 console.log("missing:", bad((r) => r.missing));
 console.log("errors:", errors.length ? `\n${[...new Set(errors)].join("\n")}` : "none");

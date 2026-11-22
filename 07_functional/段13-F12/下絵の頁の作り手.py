@@ -3,7 +3,8 @@
 
   python3 07_functional/段13-F12/下絵の頁の作り手.py <写しの置き場（<id>-375.jpg・<id>-1440.jpg・measure.json）> <出す先>
 状態の並び・番号・名前は apps/web/app/(dev)/dev/mock/{f12-user,f12-ops,f12-ops2}/mocks.tsx から読む（手で書き写さない）。
-代表に聞くこと・PM の決めは、同じ置き場の「代表に聞くこと.md」「切り方.md」の表を実行のたびに読んで出す。
+PM の決めは、同じ置き場の「切り方.md」の表を実行のたびに読んで出す（代表に聞くことは頁に載せない。PM が問い合わせで 1 つずつ聞く）。
+状態ごとに「パソコン」「スマホ」の見出しで写しを縦に並べる。
 写しが無い状態は「写しがまだありません」と出して止まらない。
 """
 import base64
@@ -18,7 +19,6 @@ ROOT = HERE.parents[1]
 MOCK_DIR = ROOT / "apps/web/app/(dev)/dev/mock"
 MOCK_FILES = [MOCK_DIR / d / "mocks.tsx" for d in ("f12-user", "f12-ops", "f12-ops2")]
 ENTRY = re.compile(r'\{\s*id: "([^"]+)",\s*no: "([^"]+)",\s*screen: "[^"]+",\s*label: "([^"]+)",')
-ASK_MD = HERE / "代表に聞くこと.md"
 CUT_MD = HERE / "切り方.md"
 
 GROUPS = {
@@ -46,7 +46,7 @@ PROVISIONAL = {
     "uh-help-empty", "uh-help-error", "uh-notice", "uh-ask-invalid", "uh-ask-file", "uh-ask-sent", "uh-thread-done",
     "uh-thread-notfound", "uh-band-maint", "uh-stopped", "uh-stop-soon", "ub-bills-overdue", "ub-bills-empty",
     "ub-contact", "ub-bills-noaccess", "ub-plan-confirm", "ub-plan-blocked",
-    "op-list-empty", "op-list-pwned", "op-pwned", "op-export", "op-ws-inquiries", "op-peek-open", "op-stopped",
+    "op-list-empty", "op-list-pwned", "op-pwned", "op-ws-inquiries", "op-peek-open", "op-stopped",
     "op-ws-notice", "op-ws-nocap", "op-team-add", "op-team-edit", "op-team-remove", "op-login",
     "oq-inbox-empty", "oq-inbox-taken", "oq-notice-publish", "oq-bills-issue", "oq-pay-diff", "oq-plan-self",
     "oq-template-release", "oq-template-update",
@@ -89,17 +89,16 @@ WHAT = {
     "ub-plan-blocked": "無料に下げようとしたが、いま 5 人いて上限（3 人）を超える。小窓に「下げられません。人数を減らしてから」と理由が出て、「下げる」は押せない。",
     "ub-price-change": "設定の「プランと支払い」に、運営が決めた値段の変更の知らせが出た。いつから・いくらから いくらになるか・いまの契約の扱いが書いてある。人数の行（いま 5 人 / 10 人まで）はそのまま。",
     # ---- 7 運営：一覧
-    "op-list": "運営の高本さんが、運営の場所（顧客の画面とは別）を開いた。上に数（会社の数・今月の実行など）、気にかける会社を上に並べた一覧、探す欄、「書き出す」。気にかけるのは 期限を過ぎた請求・止まった実行・上限・PC がつながらない会社。",
+    "op-list": "運営の高本さんが、運営の場所（顧客の画面とは別）を開いた。上に数（会社の数・今月の実行など）、気にかける会社を上に並べた一覧、探す欄。気にかけるのは 期限を過ぎた請求・止まった実行・上限・PC がつながらない会社。",
     "op-list-empty": "名前を入れて探したが 0 件。「見つかりませんでした」と、条件をクリアする手。上の数はそのまま。",
     "op-list-pwned": "漏れたパスワードの照合サービスが落ちていた間に登録した人がいる。一覧の上に帯「パスワードの照合が使えなかった登録が 3 件あります」と「見る」（勧め：置き場）。",
     "op-pwned": "帯の「見る」を押した小窓。日時・ワークスペース・人の一覧と、1 件ずつの「確かめた」。確かめた後にまた落ちたら、また 1 通メールが来る。",
-    "op-export": "「書き出す」の確かめ。入る項目は 名前・プラン・人数・PC の数・今月の実行・状態だけ（管理者のメールは入れない）。書き出したことは運営の記録に残る。",
     # ---- 8 運営：1 社
     "op-ws": "運営が、合同会社ミナト企画の「いまの状態」のタブを開いた。PC のつながり・実行の数・止まった実行は種類と数だけ（中身は見えない）・最近のこと・会社の情報。上にタブ（メンバー・プランと請求・問い合わせ・記録）。",
     "op-ws-members": "メンバーのタブ。人の名前・役・最後に入った日。本人確認のメールが届かない人に「送り直す」。中身は読まず、名前と状態だけ見える。",
     "op-ws-billing": "プランと請求のタブ。いまのプラン・請求書の一覧・入金の状況。「代わりにプランを変える」は「お金」を持つ運営の人にだけ押せる。",
     "op-ws-inquiries": "その会社の問い合わせだけを並べるタブ。受信箱の行と同じ形で、押すと受信箱の 1 件に飛ぶ。",
-    "op-ws-log": "記録のタブ。運営の誰が・いつ・何をしたかが並ぶ。消せない。「書き出す」ができる。",
+    "op-ws-log": "記録のタブ。運営の誰が・いつ・何をしたかが並ぶ。消せない・直せない。",
     "op-peek": "「中を見る」の小窓。理由（問い合わせの番号など）・見る時間（1 時間）・見るだけで何も押せないこと・本人確認。理由が空だと「見る」は押せない。",
     "op-peek-open": "中を見ている間。上に帯「中を見ています・残り 52 分」と「閉じる」。見ているあいだ、顧客の画面にも同じ印が出る。時間が来ると自動で閉じる。",
     "op-stop": "「止める」の小窓。理由と、先に知らせて日を決める（既定は 7 日後）か、すぐ止めるか。先に知らせると、その会社の管理者にお知らせと帯が出る（勧め）。",
@@ -123,7 +122,7 @@ WHAT = {
     "oq-notice": "障害のお知らせ 1 件。状態（調べている・原因が分かった・直している・直った）の 4 つと、続報を足す欄。続報は顧客の画面の帯に出る。",
     "oq-notice-publish": "「出す」を押した確かめ。届く会社と人の数・メンテのときはメールも送ること。「出す」を押すまで顧客には見えない。",
     # ---- 12 請求
-    "oq-bills": "請求の画面。月ごとに、お支払い待ち・払われた・期限を過ぎたを分けて並べる（前の月の期限超過も上に）。「今月の請求書をまとめて出す」「入金を記録」「書き出す」（勧め：状態の 3 つ）。",
+    "oq-bills": "請求の画面。月ごとに、お支払い待ち・払われた・期限を過ぎたを分けて並べる（前の月の期限超過も上に）。「今月の請求書をまとめて出す」「入金を記録」（勧め：状態の 3 つ）。",
     "oq-bills-issue": "「今月の請求書をまとめて出す」の確かめ。件数・合計（プランの値段＋消費税 10%・無料は出さない）・本人確認。押すまで機械が勝手に出すことは無い。",
     "oq-pay": "入金を記録する小窓。入金日・金額・振込名義・請求との差。金額が合えば「払われた」になる。打ち間違いは後から「取り消す」で打ち消しの行を足せる。",
     "oq-pay-diff": "¥6,500 足りない入金。差が小窓に出て、記録しても請求は「お支払い待ち」のまま（2 回目の入金で足せる）。多い場合も同じ。",
@@ -142,24 +141,6 @@ WHAT = {
 
 def parse_cells(line: str) -> list[str]:
     return [c.strip() for c in line.strip().strip("|").split("|")]
-
-
-def ask_rows() -> tuple[list[list[str]], list[list[str]]]:
-    """代表に聞くこと.md の 2 つの表を読む。重い 4 つ＝(#・聞くこと・実例・選ぶ物・勧め)・ほか＝(#・聞くこと・実例・勧め)"""
-    heavy, light = [], []
-    for line in ASK_MD.read_text(encoding="utf-8").splitlines():
-        if not line.startswith("|"):
-            continue
-        c = parse_cells(line)
-        if not c[0].isdigit():
-            continue
-        if len(c) == 6:
-            heavy.append(c[:5])
-        elif len(c) == 5:
-            light.append(c[:4])
-    if not heavy and not light:
-        raise SystemExit(f"{ASK_MD} の表が読めない")
-    return heavy, light
 
 
 def cut_md() -> tuple[str, list[list[str]]]:
@@ -192,7 +173,7 @@ CSS = (
     ".r{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}figure{margin:0}"
     "img{border:1px solid #dde;border-radius:6px;height:auto;max-width:100%;cursor:zoom-in}"
     "img.big{width:auto!important;max-width:none;cursor:zoom-out}figure:has(img.big){overflow:auto;max-width:100%}"
-    "figcaption{font-size:12px;color:#667}.what{background:#eef3fb;border-radius:6px;padding:8px 12px}"
+    "h5{font-size:13px;margin:12px 0 4px;color:#334}figure{margin:0 0 8px}figcaption{font-size:12px;color:#667}.what{background:#eef3fb;border-radius:6px;padding:8px 12px}"
     ".lead{font-size:15px;font-weight:600}.meta{font-size:12px;color:#556}.noshot{color:#9a3412;font-size:13px}"
     "table{border-collapse:collapse;width:100%}td,th{border-top:1px solid #e3e6ee;padding:6px 8px;text-align:left;vertical-align:top}"
     "th{background:#f7f8fb;white-space:nowrap}.ask{border-left:4px solid #b45309}"
@@ -213,18 +194,18 @@ JS = (
     "x.setAttribute('aria-pressed',x===b?'true':'false')})})});"
     "document.querySelectorAll('figure img').forEach(function(i){i.addEventListener('click',function(){i.classList.toggle('big')})});"
 )
-SHOW = {375: 260, 1440: 720}
+SHOW = {375: 375, 1440: 1100}
 
 
 def figure(shots: Path, sid: str, w: int) -> str:
     name = "スマホ（幅 375）" if w == 375 else "パソコン（幅 1440）"
+    head = f'<h5>{name}</h5>'
     f = shots / f"{sid}-{w}.jpg"
     if not f.exists():
-        return f'<figure data-w="{w}"><p class="noshot">写しがまだありません（{sid}・幅 {w}）</p><figcaption>{name}</figcaption></figure>'
+        return f'{head}<figure data-w="{w}"><p class="noshot">写しがまだありません（{sid}・幅 {w}）</p></figure>'
     data = base64.b64encode(f.read_bytes()).decode()
     return (
-        f'<figure data-w="{w}"><img alt="{sid} 幅 {w}" width="{SHOW[w]}" src="data:image/jpeg;base64,{data}">'
-        f"<figcaption>{name}</figcaption></figure>"
+        f'{head}<figure data-w="{w}"><img alt="{sid} 幅 {w}" width="{SHOW[w]}" src="data:image/jpeg;base64,{data}"></figure>'
     )
 
 
@@ -253,12 +234,17 @@ def read_entries() -> list[tuple[str, str, str]]:
     return entries
 
 
-def measure_over(shots: Path) -> tuple[list[str], str]:
+def measure(shots: Path) -> str:
+    """幅 375・768・1440 × 全部の状態で測った 3 つの数（はみ出し・右端が幅を越える要素・1 字ずつ縦に折れた字の箱）"""
     m = shots / "measure.json"
     if not m.exists():
-        return [], "（測った記録 measure.json がまだありません）"
-    data = json.loads(m.read_text(encoding="utf-8"))
-    return [f'{r["id"]}@{r["w"]}:{r["over"]}' for r in data.get("states", []) if r.get("over", 0) > 0], ""
+        return "（測った記録 measure.json がまだありません）"
+    states = json.loads(m.read_text(encoding="utf-8")).get("states", [])
+    out = []
+    for key, name in (("over", "横のはみ出し（scrollWidth − clientWidth）"), ("edge", "右端が幅を越える要素"), ("narrow", "字が 1 字ずつ縦に折れている箱（幅 2em 未満）")):
+        bad = [f'{r["id"]}@{r["w"]}:{r[key]}' for r in states if r.get(key, 0) > 0]
+        out.append(f"{name}：{'0' if not bad else 'あり ' + ' '.join(bad)}")
+    return f"幅 375・768・1440 × {len(states) // 3} の状態で測った数。" + "／".join(out)
 
 
 def build(shots: Path) -> str:
@@ -266,13 +252,12 @@ def build(shots: Path) -> str:
     missing = [i for i, _, _ in entries if i not in WHAT]
     if missing:
         raise SystemExit(f"説明（WHAT）の無い状態: {missing}")
-    over, no_measure = measure_over(shots)
+    measured = measure(shots)
     e = html.escape
     groups: dict[str, list[tuple[str, str, str]]] = {}
     for sid, no, label in entries:
         groups.setdefault(no.split("-")[0], []).append((sid, no, label))
     lead, decided = cut_md()
-    heavy, light = ask_rows()
 
     p = [
         '<!DOCTYPE html><html lang="ja"><meta charset="utf-8">'
@@ -288,11 +273,6 @@ def build(shots: Path) -> str:
         + "".join(f'<li><a href="#{sid}"><b>{no}</b>　{e(label)}</a></li>' for sid, no, label in new)
         + "</ul><p>違う所があれば言ってください。無ければこの形で作ります。</p></section>"
     )
-    p.append(
-        f'<section class="ask"><h2>代表に聞くこと（{len(heavy) + len(light)} 個・全部「勧め」で進めています。違う所だけ言ってください）</h2>'
-        f"<h4>重い 4 つ（切り方に効く）</h4>{table(['#', '聞くこと', '実例', '選ぶ物', '勧め'], heavy)}"
-        f"<h4>画面の字と細かい振る舞い</h4>{table(['#', '聞くこと', '実例', '勧め'], light)}</section>"
-    )
     p.append(f"<section><h2>PM が決めたこと（正本から決まる物・作り方）</h2>{table(['#', '決め'], decided)}</section>")
 
     p.append("<section><h2>状態の一覧（番号を押すと、その図へ）</h2>")
@@ -302,17 +282,7 @@ def build(shots: Path) -> str:
             for sid, no, label in groups.get(str(g), []):
                 p.append(f'<li><a href="#{sid}"><b>{no}</b>{e(label)}</a></li>')
         p.append("</ul>")
-    over_txt = "0（全部）" if not over else "あり " + " ".join(over)
-    p.append(
-        f'<p class="meta" style="margin-top:12px">横のはみ出し（幅 375・768・1440 × {len(entries)} の状態）：'
-        f"{over_txt}{no_measure}。写しは幅 375 と 1440。図は押すと原寸になります。</p></section>"
-    )
-    p.append(
-        '<div class="bar"><span>幅の切り替え</span>'
-        '<button type="button" data-w="both" aria-pressed="true">両方</button>'
-        '<button type="button" data-w="1440" aria-pressed="false">パソコン</button>'
-        '<button type="button" data-w="375" aria-pressed="false">スマホ</button></div>'
-    )
+    p.append(f'<p class="meta" style="margin-top:12px">{e(measured)}。写しは状態ごとに「パソコン（幅 1440）」「スマホ（幅 375）」の順。図は押すと原寸になります。</p></section>')
     for title, rng in PARTS:
         p.append(f"<h3>{e(title)}</h3>")
         for g in rng:
@@ -324,7 +294,7 @@ def build(shots: Path) -> str:
                 head = f"{no}　{e(label)}" if len(rows) > 1 else e(label)
                 p.append(
                     f'<div id="{sid}"><h4>{head} <small>{sid}</small></h4><p class="what">{e(what_of(sid))}</p>'
-                    f'<div class="r">{"".join(figure(shots, sid, w) for w in (375, 1440))}</div></div>'
+                    f'{"".join(figure(shots, sid, w) for w in (1440, 375))}</div>'
                 )
             p.append("</section>")
     p.append(f"<script>{JS}</script></body></html>")

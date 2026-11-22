@@ -3,19 +3,25 @@
 //   広い幅：左のバー（Kaname 運営・5 つの入口・下に 運営の人 と「別の場所」の注記）／768〜1023 は 56 のレール／767 以下は左のバーを出さず、
 //   帯の左のボタンから引き出しを開く。見た目の寸法は外枠の k-shell・k-nav・k-bar（components/k/shell.css）をそのまま使い、運営だけの所は ops-shell.css（k-op-）
 //   動きは持たない：行き先は OPS_NAV（本番では呼ぶ側が差し替える）。探す・知らせ・自分のメニューは出すが押せない形（D-145.9）
-import { Bell, Building2, Inbox, Megaphone, Menu as MenuIcon, Package, ReceiptText, Search, Users, X, type LucideIcon } from "lucide-react";
+import {
+  Bell,
+  Building2,
+  Inbox,
+  Megaphone,
+  Menu as MenuIcon,
+  Package,
+  ReceiptText,
+  Search,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { Crumb } from "@/components/k";
 import "./ops-shell.css";
 
 export type OpsScreen =
-  | "ops-home"
-  | "ops-tenant"
-  | "ops-team"
-  | "ops-support"
-  | "ops-notices"
-  | "ops-billing"
-  | "ops-skills";
+  "ops-home" | "ops-tenant" | "ops-team" | "ops-support" | "ops-notices" | "ops-billing" | "ops-skills";
 
 export interface OpsNavItem {
   key: "home" | "support" | "notices" | "billing" | "skills" | "team";
@@ -28,9 +34,21 @@ export interface OpsNavItem {
 
 /** 左のバーの入口（上から ワークスペース・問い合わせ・お知らせ・請求・配るもの。運営の人は下） */
 export const OPS_NAV: readonly OpsNavItem[] = [
-  { key: "home", label: "ワークスペース", href: "/dev/mock/f12-ops/op-list", icon: Building2, screens: ["ops-home", "ops-tenant"] },
+  {
+    key: "home",
+    label: "ワークスペース",
+    href: "/dev/mock/f12-ops/op-list",
+    icon: Building2,
+    screens: ["ops-home", "ops-tenant"],
+  },
   { key: "support", label: "問い合わせ", href: "/dev/mock/f12-ops2/oq-inbox", icon: Inbox, screens: ["ops-support"] },
-  { key: "notices", label: "お知らせ", href: "/dev/mock/f12-ops2/oq-notices", icon: Megaphone, screens: ["ops-notices"] },
+  {
+    key: "notices",
+    label: "お知らせ",
+    href: "/dev/mock/f12-ops2/oq-notices",
+    icon: Megaphone,
+    screens: ["ops-notices"],
+  },
   { key: "billing", label: "請求", href: "/dev/mock/f12-ops2/oq-bills", icon: ReceiptText, screens: ["ops-billing"] },
   { key: "skills", label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans", icon: Package, screens: ["ops-skills"] },
 ];
@@ -77,7 +95,8 @@ function NavItem({ it, current, badge }: { it: OpsNavItem; current: boolean; bad
 }
 
 function NavList({ p }: { p: OpsShellProps }) {
-  const badgeOf = (k: OpsNavItem["key"]) => (k === "support" ? p.badges?.support : k === "billing" ? p.badges?.billing : undefined);
+  const badgeOf = (k: OpsNavItem["key"]) =>
+    k === "support" ? p.badges?.support : k === "billing" ? p.badges?.billing : undefined;
   return (
     <>
       <div className="k-op-gap" />
@@ -120,7 +139,12 @@ export function OpsShell(p: OpsShellProps) {
           <nav id="k-op-drawer" aria-label="運営のメニュー（引き出し）" className="k-op-drawer">
             <div className="k-op-drawer-head">
               <Brand />
-              <button type="button" className="k-icon-btn" aria-label="メニューを閉じる" onClick={() => setDrawer(false)}>
+              <button
+                type="button"
+                className="k-icon-btn"
+                aria-label="メニューを閉じる"
+                onClick={() => setDrawer(false)}
+              >
                 <X size={18} aria-hidden="true" />
               </button>
             </div>
@@ -185,7 +209,14 @@ export function OpsShell(p: OpsShellProps) {
               <Bell size={18} aria-hidden="true" />
               {p.notices ? <b aria-hidden="true">{p.notices}</b> : null}
             </button>
-            <button type="button" className="k-me" aria-label={`${p.operator.name}のメニュー`} aria-disabled="true" tabIndex={-1} title="まだ使えません">
+            <button
+              type="button"
+              className="k-me"
+              aria-label={`${p.operator.name}のメニュー`}
+              aria-disabled="true"
+              tabIndex={-1}
+              title="まだ使えません"
+            >
               <span className="k-avatar" aria-hidden="true">
                 {p.operator.initial}
               </span>

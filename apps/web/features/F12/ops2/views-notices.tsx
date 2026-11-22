@@ -1,10 +1,21 @@
 "use client";
 // 運営のお知らせ：一覧・作る・1 件（障害の続報）・出す確かめ（段 13・領域 ops2・キャンバス OpNotices・OpNoticeNew・OpNotice）。値を受け取って描くだけ
 import { Plus } from "lucide-react";
-import { Band, Button, Confirm, PageBody, PageHeader, Select, Table, TextArea, TextField, type BadgeTone, type Column } from "@/components/k";
+import {
+  Band,
+  Button,
+  Confirm,
+  PageBody,
+  PageHeader,
+  Select,
+  TextArea,
+  TextField,
+  type BadgeTone,
+} from "@/components/k";
 import { Bullets, Card, Chip, Facts, Feed, Note, RadioChoice, StatusBadge } from "@/features/F12/ops/ops-parts";
 import "@/features/F12/ops/ops.css";
 import "./ops2.css";
+import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
 
 interface NoticeRow {
   kind: string;
@@ -15,13 +26,48 @@ interface NoticeRow {
   by: string;
 }
 const ROWS: readonly NoticeRow[] = [
-  { kind: "障害", title: "分身の実行が遅れています", to: "全部", state: "原因が分かった ・ 11/02 09:40〜", tone: "warning", by: "高本" },
-  { kind: "メンテ", title: "11/10（月）2:00〜3:00 メンテナンス", to: "全部", state: "予定 ・ 11/03 10:00 に出す", tone: "progress", by: "高本" },
-  { kind: "リリース", title: "チケットにスレッドができました", to: "全部", state: "出した 10/28", tone: "success", by: "高本" },
-  { kind: "リリース", title: "取引先の場所を足しました", to: "チーム・ビジネス（仮）", state: "出した 10/14", tone: "success", by: "佐野" },
-  { kind: "リリース", title: "ナレッジの取り込み（Obsidian・Notion）", to: "全部", state: "下書き", tone: "neutral", by: "佐野" },
+  {
+    kind: "障害",
+    title: "分身の実行が遅れています",
+    to: "全部",
+    state: "原因が分かった ・ 11/02 09:40〜",
+    tone: "warning",
+    by: "高本",
+  },
+  {
+    kind: "メンテ",
+    title: "11/10（月）2:00〜3:00 メンテナンス",
+    to: "全部",
+    state: "予定 ・ 11/03 10:00 に出す",
+    tone: "progress",
+    by: "高本",
+  },
+  {
+    kind: "リリース",
+    title: "チケットにスレッドができました",
+    to: "全部",
+    state: "出した 10/28",
+    tone: "success",
+    by: "高本",
+  },
+  {
+    kind: "リリース",
+    title: "取引先の場所を足しました",
+    to: "チーム・ビジネス（仮）",
+    state: "出した 10/14",
+    tone: "success",
+    by: "佐野",
+  },
+  {
+    kind: "リリース",
+    title: "ナレッジの取り込み（Obsidian・Notion）",
+    to: "全部",
+    state: "下書き",
+    tone: "neutral",
+    by: "佐野",
+  },
 ];
-const COLS: Column<NoticeRow>[] = [
+const COLS: RespColumn<NoticeRow>[] = [
   { key: "kind", header: "種類", cell: (r) => <StatusBadge tone="neutral">{r.kind}</StatusBadge> },
   {
     key: "title",
@@ -59,7 +105,7 @@ export function NoticesPage() {
             </Chip>
           ))}
         </div>
-        <div className="k-oq-scroll"><Table caption="お知らせの一覧" columns={COLS} rows={[...ROWS]} rowKey={(r) => r.title} /></div>
+        <RespTable caption="お知らせの一覧" columns={COLS} rows={[...ROWS]} rowKey={(r) => r.title} />
         <Note>
           顧客には「困ったとき・お知らせ」の一覧に出る。障害とメンテは上の帯にも出て、メンテ中はメンテナンス中の画面になる。メールは、使えなくなるメンテのときだけ各ワークスペースの管理者に届く
         </Note>
@@ -150,7 +196,11 @@ export function NoticeNewPage() {
                 tone="wait"
                 title="11/10（月）2:00〜3:00 メンテナンス"
                 sub="データベースの入れ替えのため、11/10（月）2:00〜3:00 の間 Kaname を使えません。…"
-                acts={<Button size="sm" variant="outlined">詳しく</Button>}
+                acts={
+                  <Button size="sm" variant="outlined">
+                    詳しく
+                  </Button>
+                }
               />
             </div>
             <div className="k-oq-preview">
@@ -218,17 +268,42 @@ export function NoticePage() {
           <Feed
             label="続報の記録"
             items={[
-              { at: "11/02 10:20", who: "高本", text: "原因が分かった", detail: "送る順番の仕組みが詰まっていました。入れ替えています。データは消えていません。" },
-              { at: "11/02 09:40", who: "高本", text: "調べている", detail: "分身の実行が始まるまでに時間がかかっています。調べています。" },
+              {
+                at: "11/02 10:20",
+                who: "高本",
+                text: "原因が分かった",
+                detail: "送る順番の仕組みが詰まっていました。入れ替えています。データは消えていません。",
+              },
+              {
+                at: "11/02 09:40",
+                who: "高本",
+                text: "調べている",
+                detail: "分身の実行が始まるまでに時間がかかっています。調べています。",
+              },
             ]}
           />
         </Card>
         <Card title="影響する部分">
           <Facts
             rows={[
-              ["画面", <StatusBadge key="a" tone="success">ふつう</StatusBadge>],
-              ["分身の実行", <StatusBadge key="b" tone="warning">遅れている</StatusBadge>],
-              ["PC とのつながり", <StatusBadge key="c" tone="success">ふつう</StatusBadge>],
+              [
+                "画面",
+                <StatusBadge key="a" tone="success">
+                  ふつう
+                </StatusBadge>,
+              ],
+              [
+                "分身の実行",
+                <StatusBadge key="b" tone="warning">
+                  遅れている
+                </StatusBadge>,
+              ],
+              [
+                "PC とのつながり",
+                <StatusBadge key="c" tone="success">
+                  ふつう
+                </StatusBadge>,
+              ],
               ["出している場所", "お知らせの一覧 ・ 上の帯（直ったら 1 日で消える）・ 困ったとき・お知らせ の稼働状況"],
             ]}
           />

@@ -2,11 +2,12 @@
 // 配るもの › ひな形・操作／会社の側のひな形の新しい版（段 13・領域 ops2・キャンバス OpTemplates・OpTypes）。値を受け取って描くだけ。
 //   ひな形の中身は 種別（名前・色・本文のひな形）・状態・項目（勧め・代表にまだ聞いている）。業務の型は描かない（段 10 の決め）
 import { Fingerprint, Plus } from "lucide-react";
-import { Band, Button, Confirm, PageBody, PageHeader, Table, type Column } from "@/components/k";
+import { Band, Button, Confirm, PageBody, PageHeader } from "@/components/k";
 import { Bullets, Card, Note, RadioChoice, StatusBadge } from "@/features/F12/ops/ops-parts";
 import { SkillsNav } from "./views-plans";
 import "@/features/F12/ops/ops.css";
 import "./ops2.css";
+import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
 
 interface TemplateRow {
   id: string;
@@ -18,11 +19,35 @@ interface TemplateRow {
   last: string;
 }
 const TEMPLATES: readonly TemplateRow[] = [
-  { id: "kind", name: "種別", body: "タスク・QA・課題・会議 の名前・色・本文のひな形", ver: "v3", using: "48", took: "31 ／ 46", last: "10/20" },
-  { id: "state", name: "状態", body: "未着手・作業中・確認中・承認待ち・実行中・完了", ver: "v2", using: "48", took: "48 ／ 48", last: "09/15" },
-  { id: "field", name: "項目", body: "チケットの欄の並び・必須。種別ごとに持つ", ver: "v1", using: "48", took: "—", last: "09/01" },
+  {
+    id: "kind",
+    name: "種別",
+    body: "タスク・QA・課題・会議 の名前・色・本文のひな形",
+    ver: "v3",
+    using: "48",
+    took: "31 ／ 46",
+    last: "10/20",
+  },
+  {
+    id: "state",
+    name: "状態",
+    body: "未着手・作業中・確認中・承認待ち・実行中・完了",
+    ver: "v2",
+    using: "48",
+    took: "48 ／ 48",
+    last: "09/15",
+  },
+  {
+    id: "field",
+    name: "項目",
+    body: "チケットの欄の並び・必須。種別ごとに持つ",
+    ver: "v1",
+    using: "48",
+    took: "—",
+    last: "09/01",
+  },
 ];
-const COLS: Column<TemplateRow>[] = [
+const COLS: RespColumn<TemplateRow>[] = [
   {
     key: "name",
     header: "ひな形",
@@ -40,6 +65,7 @@ const COLS: Column<TemplateRow>[] = [
   {
     key: "act",
     header: <span className="sr-only">操作</span>,
+    card: "action",
     cell: (r) => (
       <Button size="sm" variant="outlined" aria-label={`${r.name} の新しい版を出す`}>
         新しい版
@@ -64,11 +90,13 @@ export function TemplatesPage() {
       />
       <div className="k-op-body">
         <SkillsNav on="templates" />
-        <div className="k-oq-scroll"><Table caption="ひな形の一覧" columns={COLS} rows={[...TEMPLATES]} rowKey={(r) => r.id} /></div>
+        <RespTable caption="ひな形の一覧" columns={COLS} rows={[...TEMPLATES]} rowKey={(r) => r.id} />
         <Card title="新しい版を出すと">
           <ol className="k-oq-numbered">
             <li>新しく始めるワークスペースはすぐ新しい版で始まる</li>
-            <li>もう使っているワークスペースには「新しい版があります」と知らせが届き、管理者が差分を見て取り込むか選ぶ</li>
+            <li>
+              もう使っているワークスペースには「新しい版があります」と知らせが届き、管理者が差分を見て取り込むか選ぶ
+            </li>
             <li>取り込まなければ今のまま。各ワークスペースが直したところは消さない</li>
           </ol>
           <Note>運営が業界ごとに作り込むことはしない。版を出す前に本人確認を取り直す</Note>
@@ -100,7 +128,8 @@ export function TemplateReleaseConfirm({ onClose, onConfirm }: { onClose?: () =>
           ]}
         />
         <Note>
-          <Fingerprint size={14} aria-hidden="true" /> 出す前に本人確認を取り直します（パスキー）。出した人・時刻・版は運営の記録に残ります
+          <Fingerprint size={14} aria-hidden="true" />{" "}
+          出す前に本人確認を取り直します（パスキー）。出した人・時刻・版は運営の記録に残ります
         </Note>
       </div>
     </Confirm>
@@ -149,7 +178,7 @@ const DIFFS: readonly DiffRow[] = [
   { id: "d2", kind: "足す", target: "種別「課題」", detail: "色「橙」を足す" },
   { id: "d3", kind: "足す", target: "本文のひな形「QA」", detail: "「再現の手順」の見出しを足す" },
 ];
-const DIFF_COLS: Column<DiffRow>[] = [
+const DIFF_COLS: RespColumn<DiffRow>[] = [
   { key: "kind", header: "", cell: (r) => <StatusBadge tone="success">{r.kind}</StatusBadge> },
   { key: "target", header: "どこ", cell: (r) => r.target },
   { key: "detail", header: "中身", cell: (r) => r.detail },
@@ -171,12 +200,27 @@ export function TemplateUpdatePage() {
         }
       />
       <div className="k-op-body">
-        <Band tone="info" title="取り込んでも、いまの設定は消えません" sub="新しい版にあって自分の設定に無いものを足します。直したところはそのまま残ります" />
-        <div className="k-oq-scroll"><Table caption="新しい版の差分" columns={DIFF_COLS} rows={[...DIFFS]} rowKey={(r) => r.id} /></div>
+        <Band
+          tone="info"
+          title="取り込んでも、いまの設定は消えません"
+          sub="新しい版にあって自分の設定に無いものを足します。直したところはそのまま残ります"
+        />
+        <RespTable caption="新しい版の差分" columns={DIFF_COLS} rows={[...DIFFS]} rowKey={(r) => r.id} />
         <fieldset className="k-op-fieldset">
           <legend>どうしますか</legend>
-          <RadioChoice name="take" value="add" checked title="足すだけ取り込む" desc="上の 3 つを足します。自分で直した種別・色・本文はそのまま" />
-          <RadioChoice name="take" value="skip" title="今のままにする" desc="あとからまた取り込めます。知らせは設定に残ります" />
+          <RadioChoice
+            name="take"
+            value="add"
+            checked
+            title="足すだけ取り込む"
+            desc="上の 3 つを足します。自分で直した種別・色・本文はそのまま"
+          />
+          <RadioChoice
+            name="take"
+            value="skip"
+            title="今のままにする"
+            desc="あとからまた取り込めます。知らせは設定に残ります"
+          />
         </fieldset>
         <Note>取り込めるのはワークスペースの管理者だけです。取り込んだ人と日時は記録に残ります</Note>
       </div>

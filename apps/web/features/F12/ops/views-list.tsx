@@ -1,9 +1,9 @@
 "use client";
 // ワークスペースの一覧（段 13・領域 ops・キャンバス OpList）。値を受け取って描くだけ（口は呼ばない）。押す関数は props で受けるが下絵では渡さない
-import { Download } from "lucide-react";
-import { Band, Button, Confirm, Dialog, Empty, PageBody, PageHeader, Select, Table, TextField, type Column } from "@/components/k";
+import { Band, Button, Dialog, Empty, PageBody, PageHeader, Select, TextField } from "@/components/k";
 import { Chip, Note, Stat, StatGrid, StatusBadge } from "./ops-parts";
 import { PWNED_ROWS, WS_ROWS, type PwnedRow, type WsRow } from "./ops-sample";
+import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
 
 const PLAN_CHIPS = [
   ["無料", 21],
@@ -17,7 +17,7 @@ function billTone(b: string) {
   return "danger" as const;
 }
 
-const COLUMNS: Column<WsRow>[] = [
+const COLUMNS: RespColumn<WsRow>[] = [
   {
     key: "name",
     header: "ワークスペース",
@@ -34,8 +34,16 @@ const COLUMNS: Column<WsRow>[] = [
   { key: "people", header: "人数", num: true, cell: (r) => r.people },
   { key: "pc", header: "PC がつながる人", num: true, cell: (r) => r.pc },
   { key: "runs", header: "今月の実行", num: true, cell: (r) => r.runs },
-  { key: "care", header: "気にかけること", cell: (r) => (r.care === "—" ? "—" : <StatusBadge tone="warning">{r.care}</StatusBadge>) },
-  { key: "bill", header: "請求", cell: (r) => (r.bill === "—" ? "—" : <StatusBadge tone={billTone(r.bill)}>{r.bill}</StatusBadge>) },
+  {
+    key: "care",
+    header: "気にかけること",
+    cell: (r) => (r.care === "—" ? "—" : <StatusBadge tone="warning">{r.care}</StatusBadge>),
+  },
+  {
+    key: "bill",
+    header: "請求",
+    cell: (r) => (r.bill === "—" ? "—" : <StatusBadge tone={billTone(r.bill)}>{r.bill}</StatusBadge>),
+  },
   { key: "status", header: "状態", cell: (r) => <StatusBadge tone={r.tone}>{r.status}</StatusBadge> },
 ];
 
@@ -46,23 +54,13 @@ export interface WsListPageProps {
   /** パスワードの照合が使えなかった登録の件数（0 か無しなら帯を出さない） */
   pwned?: number;
   onPwned?: () => void;
-  onExport?: () => void;
 }
 
-/** 一覧の本体。上の数・気にかけるを上に・探す・書き出す。rows が空なら「探して 0 件」 */
-export function WsListPage({ rows = WS_ROWS, query = "", pwned = 0, onPwned, onExport }: WsListPageProps) {
+/** 一覧の本体。上の数・気にかけるを上に・探す。rows が空なら「探して 0 件」 */
+export function WsListPage({ rows = WS_ROWS, query = "", pwned = 0, onPwned }: WsListPageProps) {
   return (
     <PageBody labelledBy="op-list-title">
-      <PageHeader
-        id="op-list-title"
-        title="ワークスペース"
-        sub="Kaname を使っているワークスペース ・ 48"
-        actions={
-          <Button variant="outlined" icon={<Download size={14} />} onClick={onExport}>
-            書き出す（CSV）
-          </Button>
-        }
-      />
+      <PageHeader id="op-list-title" title="ワークスペース" sub="Kaname を使っているワークスペース ・ 48" />
       <div className="k-op-body">
         {pwned > 0 ? (
           <Band
@@ -114,15 +112,18 @@ export function WsListPage({ rows = WS_ROWS, query = "", pwned = 0, onPwned, onE
           />
         </div>
         {rows.length === 0 ? (
-          <Empty title={`「${query}」に合うワークスペースはありません`} action={<Button variant="outlined">探す欄を空にする</Button>}>
+          <Empty
+            title={`「${query}」に合うワークスペースはありません`}
+            action={<Button variant="outlined">探す欄を空にする</Button>}
+          >
             名前か管理者のメールの一部で探せます。別の言い方で探すか、絞り込みを「すべて」に戻してください
           </Empty>
         ) : (
-          <Table caption="ワークスペースの一覧" columns={COLUMNS} rows={[...rows]} rowKey={(r) => r.id} />
+          <RespTable caption="ワークスペースの一覧" columns={COLUMNS} rows={[...rows]} rowKey={(r) => r.id} />
         )}
         <Note>
-          気にかけること：止まった実行が続く・請求の期限を過ぎた・登録から 7 日たっても PC がつながらない・上限の 90% を超えた。
-          数と種類だけで、中身（チケット・会話）はここには出ない。見るときは 1 社から「中を見る」
+          気にかけること：止まった実行が続く・請求の期限を過ぎた・登録から 7 日たっても PC がつながらない・上限の 90%
+          を超えた。 数と種類だけで、中身（チケット・会話）はここには出ない。見るときは 1 社から「中を見る」
         </Note>
       </div>
     </PageBody>
@@ -131,13 +132,14 @@ export function WsListPage({ rows = WS_ROWS, query = "", pwned = 0, onPwned, onE
 
 /** 照合が使えなかった登録の小窓（日時・ワークスペース・人・確かめた） */
 export function PwnedDialog({ rows = PWNED_ROWS, onClose }: { rows?: readonly PwnedRow[]; onClose?: () => void }) {
-  const cols: Column<PwnedRow>[] = [
+  const cols: RespColumn<PwnedRow>[] = [
     { key: "at", header: "日時", cell: (r) => r.at },
     { key: "ws", header: "ワークスペース", cell: (r) => r.ws },
     { key: "person", header: "人", cell: (r) => r.person },
     {
       key: "act",
       header: <span className="sr-only">操作</span>,
+      card: "action",
       cell: (r) => (
         <Button size="sm" variant="outlined" aria-label={`${r.ws} の ${r.person} さんを確かめた`}>
           確かめた
@@ -153,22 +155,7 @@ export function PwnedDialog({ rows = PWNED_ROWS, onClose }: { rows?: readonly Pw
       title="パスワードの照合が使えなかった登録"
       description="登録のとき、漏れたパスワードの一覧との照合ができなかった分です。本人に連絡して確かめたら「確かめた」を押します。押した人と日時は運営の記録に残ります"
     >
-      <Table caption="照合が使えなかった登録" columns={cols} rows={[...rows]} rowKey={(r) => r.at} />
+      <RespTable caption="照合が使えなかった登録" columns={cols} rows={[...rows]} rowKey={(r) => r.at} />
     </Dialog>
-  );
-}
-
-/** 書き出す確かめ（名前・プラン・数だけ・記録に残る） */
-export function ExportConfirm({ onConfirm, onClose }: { onConfirm?: () => void; onClose?: () => void }) {
-  return (
-    <Confirm
-      open
-      onOpenChange={(o) => !o && onClose?.()}
-      onConfirm={() => onConfirm?.()}
-      tone="primary"
-      confirmLabel="書き出す"
-      title="ワークスペースの一覧を書き出す（CSV）"
-      description="名前・プラン・人数・今月の実行の数だけを書き出します。チケットや会話の中身は含まれません。書き出したことは運営の記録に残ります"
-    />
   );
 }

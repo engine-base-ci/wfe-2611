@@ -5,7 +5,17 @@ import { Badge, type BadgeTone } from "@/components/k";
 import "./ops.css";
 
 /** 数のカード（上の数・1 社の状態）。tone="warn" は気にかける数 */
-export function Stat({ label, value, sub, tone }: { label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: "warn" | "danger" }) {
+export function Stat({
+  label,
+  value,
+  sub,
+  tone,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  sub?: ReactNode;
+  tone?: "warn" | "danger";
+}) {
   return (
     <div className="k-op-stat" data-tone={tone}>
       <span className="k-op-stat-label">{label}</span>
@@ -19,7 +29,17 @@ export function StatGrid({ children }: { children: ReactNode }) {
 }
 
 /** 絞り込みの札（押した形 on）。下絵では押す関数を渡さない */
-export function Chip({ on, count, children, onClick }: { on?: boolean; count?: number; children: ReactNode; onClick?: () => void }) {
+export function Chip({
+  on,
+  count,
+  children,
+  onClick,
+}: {
+  on?: boolean;
+  count?: number;
+  children: ReactNode;
+  onClick?: () => void;
+}) {
   return (
     <button type="button" className="k-op-chip" aria-pressed={on ?? false} onClick={onClick}>
       {children}
@@ -29,7 +49,17 @@ export function Chip({ on, count, children, onClick }: { on?: boolean; count?: n
 }
 
 /** 白い箱（題・右の操作・中身） */
-export function Card({ title, aside, children, tone }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; tone?: "danger" }) {
+export function Card({
+  title,
+  aside,
+  children,
+  tone,
+}: {
+  title?: ReactNode;
+  aside?: ReactNode;
+  children: ReactNode;
+  tone?: "danger";
+}) {
   return (
     <section className="k-op-card" data-tone={tone} aria-label={typeof title === "string" ? title : undefined}>
       {title || aside ? (
@@ -75,7 +105,12 @@ export function Person({ initial, children, sub }: { initial: string; children: 
 /** できる印（✓ か —）。色だけにせず字を持つ */
 export function CapMark({ on, label }: { on: boolean; label: string }) {
   return (
-    <span className="k-op-cap" data-on={on || undefined} role="img" aria-label={`${label}：${on ? "できる" : "できない"}`}>
+    <span
+      className="k-op-cap"
+      data-on={on || undefined}
+      role="img"
+      aria-label={`${label}：${on ? "できる" : "できない"}`}
+    >
       {on ? "✓" : "—"}
     </span>
   );

@@ -3,7 +3,23 @@
 //   画面：困ったとき・お知らせ（help）／お知らせ 1 件／問い合わせる小窓／問い合わせ 1 件のやり取り。
 //   帯・止められた画面・運営が見ている間の帯は status-parts.tsx。キャンバス MeHelp・EdInquiry・MeInquiry を写す。
 import type { ReactNode } from "react";
-import { Badge, Button, Callout, Dialog, Empty, ErrorState, PAGE_ERROR, PageBody, PageHeader, Section, Select, TextArea, TextField, TextLink, type BadgeTone } from "@/components/k";
+import {
+  Badge,
+  Button,
+  Callout,
+  Dialog,
+  Empty,
+  ErrorState,
+  PAGE_ERROR,
+  PageBody,
+  PageHeader,
+  Section,
+  Select,
+  TextArea,
+  TextField,
+  TextLink,
+  type BadgeTone,
+} from "@/components/k";
 import "./help.css";
 
 export type NoticeKind = "障害" | "メンテ" | "リリース";
@@ -37,7 +53,11 @@ export interface InquiryView {
 }
 
 const KIND_TONE: Record<NoticeKind, BadgeTone> = { 障害: "danger", メンテ: "warning", リリース: "neutral" };
-const STATE_TONE: Record<StatusView["state"], BadgeTone> = { ふつう: "success", 遅れている: "warning", 止まっている: "danger" };
+const STATE_TONE: Record<StatusView["state"], BadgeTone> = {
+  ふつう: "success",
+  遅れている: "warning",
+  止まっている: "danger",
+};
 
 /** まだ使えない物（別の段・後のフェーズ）は、押せない形で出す（指を置くと title で読める） */
 export function Inert({ children, label = "まだ使えません" }: { children: ReactNode; label?: string }) {
@@ -70,7 +90,13 @@ function NoticeRow({ n }: { n: NoticeView }) {
 function InquiryRow({ q }: { q: InquiryView }) {
   return (
     <li className="k-uh-item">
-      {q.done ? <Badge tone="neutral">済み</Badge> : q.replied ? <Badge tone="progress">返事あり</Badge> : <Badge tone="warning">返事を待っている</Badge>}
+      {q.done ? (
+        <Badge tone="neutral">済み</Badge>
+      ) : q.replied ? (
+        <Badge tone="progress">返事あり</Badge>
+      ) : (
+        <Badge tone="warning">返事を待っている</Badge>
+      )}
       <div className="k-uh-item-main">
         <h3 className="k-uh-item-title">
           <TextLink href={`/help/inquiries/${q.id}`}>{q.title}</TextLink>
@@ -115,9 +141,18 @@ export function HelpHome({ notices, statuses, inquiries, sent, failed, onAsk, on
   const none = notices.length === 0 && inquiries.length === 0;
   return (
     <PageBody labelledBy="help-title">
-      <PageHeader id="help-title" title="困ったとき・お知らせ" sub="運営からのお知らせと、運営への問い合わせ" actions={ask} />
+      <PageHeader
+        id="help-title"
+        title="困ったとき・お知らせ"
+        sub="運営からのお知らせと、運営への問い合わせ"
+        actions={ask}
+      />
       <div className="k-uh-top">
-        {sent ? <Callout tone="info" title={sent}>返事はここと画面の知らせに届きます。</Callout> : null}
+        {sent ? (
+          <Callout tone="info" title={sent}>
+            返事はここと画面の知らせに届きます。
+          </Callout>
+        ) : null}
         {none ? (
           <Empty title="まだお知らせも問い合わせもありません" action={ask}>
             運営からのお知らせが出ると、ここに並びます。分からないことは、いつでも問い合わせてください。
@@ -174,7 +209,12 @@ export interface NoticeDetailView extends NoticeView {
 export function NoticeDetail({ n }: { n: NoticeDetailView }) {
   return (
     <PageBody labelledBy="notice-title">
-      <PageHeader id="notice-title" title={n.title} sub={n.when} actions={<Badge tone={KIND_TONE[n.kind]}>{n.kind}</Badge>} />
+      <PageHeader
+        id="notice-title"
+        title={n.title}
+        sub={n.when}
+        actions={<Badge tone={KIND_TONE[n.kind]}>{n.kind}</Badge>}
+      />
       <div className="k-uh-top">
         <dl className="k-uh-notice-meta">
           {n.window ? (
@@ -251,8 +291,14 @@ export function AskDialog({ open = true, kind, title, body, files = [], withScre
             <ul className="k-uh-list" aria-label="付けたファイル">
               {files.map((f) => (
                 <li key={f.name} className="k-uh-file" data-bad={f.tooBig ? "true" : undefined}>
-                  <span className="k-uh-file-name">{f.name}（{f.size}）</span>
-                  {f.tooBig ? <span role="alert">大きすぎて付けられません（1 つ 10MB まで・5 つまで）</span> : <Badge tone="success">付いた</Badge>}
+                  <span className="k-uh-file-name">
+                    {f.name}（{f.size}）
+                  </span>
+                  {f.tooBig ? (
+                    <span role="alert">大きすぎて付けられません（1 つ 10MB まで・5 つまで）</span>
+                  ) : (
+                    <Badge tone="success">付いた</Badge>
+                  )}
                 </li>
               ))}
             </ul>

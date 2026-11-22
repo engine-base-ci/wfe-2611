@@ -12,13 +12,12 @@ import {
   PageHeader,
   Row,
   Section,
-  Table,
   TextField,
   TextLink,
   type BadgeTone,
-  type Column,
 } from "@/components/k";
 import "./billing.css";
+import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
 
 export type BillState = "お支払い待ち" | "払われた" | "期限を過ぎた";
 export interface BillView {
@@ -30,7 +29,11 @@ export interface BillView {
   /** 入金を確かめた日（まだなら無し） */
   paid?: string;
 }
-const BILL_TONE: Record<BillState, BadgeTone> = { お支払い待ち: "warning", 払われた: "success", 期限を過ぎた: "danger" };
+const BILL_TONE: Record<BillState, BadgeTone> = {
+  お支払い待ち: "warning",
+  払われた: "success",
+  期限を過ぎた: "danger",
+};
 
 export interface ContactView {
   company: string;
@@ -48,7 +51,7 @@ export interface BillsProps {
   free?: boolean;
 }
 
-const COLUMNS: Column<BillView>[] = [
+const COLUMNS: RespColumn<BillView>[] = [
   { key: "month", header: "月", cell: (b) => b.month },
   { key: "amount", header: "金額（税込）", cell: (b) => b.amount, num: true },
   { key: "issued", header: "出した日", cell: (b) => b.issued },
@@ -107,7 +110,7 @@ export function Bills({ terms, bank, contact, bills, overdue, free }: BillsProps
               無料のプランでは請求書は出ません。プランを上げると、月末締めで翌月 1 日に出ます。
             </Empty>
           ) : (
-            <Table caption="請求書の一覧" columns={COLUMNS} rows={[...bills]} rowKey={(b) => b.month} />
+            <RespTable caption="請求書の一覧" columns={COLUMNS} rows={[...bills]} rowKey={(b) => b.month} />
           )}
         </Section>
         <p className="k-ub-note">
@@ -186,10 +189,12 @@ export function PlanDialog({ workspace, members, plans, nextBill, open = true }:
           ))}
         </ul>
         <p className="k-ub-note">
-          上げるとすぐ使える（今月の残り日数分だけ払う）。下げると次の請求日（{nextBill}）から。人数が上限を超えるときは下げられない
+          上げるとすぐ使える（今月の残り日数分だけ払う）。下げると次の請求日（{nextBill}
+          ）から。人数が上限を超えるときは下げられない
         </p>
         <p className="k-ub-note">
-          払い方：請求書払い（月末締め・翌月 1 日に出す・月末払い） ・ <TextLink href="/settings/billing">請求書</TextLink> ・ 値段は仮 ・{" "}
+          払い方：請求書払い（月末締め・翌月 1 日に出す・月末払い） ・{" "}
+          <TextLink href="/settings/billing">請求書</TextLink> ・ 値段は仮 ・{" "}
           <span className="k-ub-inert" aria-disabled="true" tabIndex={-1} title="まだ使えません">
             カード払いは後のフェーズ
           </span>

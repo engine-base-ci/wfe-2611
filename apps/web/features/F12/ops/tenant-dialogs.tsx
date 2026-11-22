@@ -74,7 +74,11 @@ export function PeekBand() {
       tone="info"
       title="合同会社ミナト企画 の中を見ています（見るだけ）"
       sub="残り 38 分 ・ 理由：問い合わせ「承認したのに動かない」。何も変えられません。見たことは運営の記録と顧客の記録に残ります"
-      acts={<Button size="sm" variant="outlined">閉じる</Button>}
+      acts={
+        <Button size="sm" variant="outlined">
+          閉じる
+        </Button>
+      }
     />
   );
 }
@@ -197,7 +201,9 @@ export function NoticeDialog({ onClose = noop }: { onClose?: () => void }) {
             { value: "both", label: "どちらも" },
           ]}
         />
-        <Note>この会社の人だけに届きます。すべての顧客に出すお知らせは「お知らせ」から作ります。送ったことは運営の記録に残ります</Note>
+        <Note>
+          この会社の人だけに届きます。すべての顧客に出すお知らせは「お知らせ」から作ります。送ったことは運営の記録に残ります
+        </Note>
       </div>
     </Dialog>
   );

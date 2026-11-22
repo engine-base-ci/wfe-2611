@@ -4,7 +4,6 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Band, BandLine, Button } from "@/components/k";
-import { Inert } from "./views";
 import "./help.css";
 
 const CloseX = () => (
@@ -69,7 +68,19 @@ export function StopSoonBand({ day, reason }: { day: string; reason: string }) {
   );
 }
 
-function FullCard({ icon, title, lead, children, foot }: { icon: string; title: string; lead: string; children?: ReactNode; foot?: ReactNode }) {
+function FullCard({
+  icon,
+  title,
+  lead,
+  children,
+  foot,
+}: {
+  icon: string;
+  title: string;
+  lead: string;
+  children?: ReactNode;
+  foot?: ReactNode;
+}) {
   return (
     <main className="k-root k-error-page">
       <div className="k-error-card">
@@ -100,7 +111,12 @@ const FOOT = (
 /** メンテ中の画面（終わると自動で切り替わる） */
 export function MaintenanceView({ window, noticed }: { window: string; noticed: string }) {
   return (
-    <FullCard icon="工" title="いまメンテナンス中です" lead={`${window} の予定です。終わると自動でこの画面が切り替わります`} foot={FOOT}>
+    <FullCard
+      icon="工"
+      title="いまメンテナンス中です"
+      lead={`${window} の予定です。終わると自動でこの画面が切り替わります`}
+      foot={FOOT}
+    >
       <section aria-label="分身の作業は">
         <h2 className="k-uh-item-title">分身の作業は</h2>
         <ul className="k-uh-full-list">
@@ -131,7 +147,9 @@ export function DownView({ updated, note, since, no }: { updated: string; note: 
         <Button variant="primary">もう一度</Button>
         <Button variant="outlined">いまの様子を見る</Button>
       </div>
-      <p className="k-state-code">{since} から ・ 障害の番号 {no}</p>
+      <p className="k-state-code">
+        {since} から ・ 障害の番号 {no}
+      </p>
     </FullCard>
   );
 }
@@ -155,11 +173,6 @@ export function StoppedView({ reason, since, contact }: { reason: string; since:
       </section>
       <div className="k-state-actions">
         <Button variant="primary">問い合わせる</Button>
-        <Inert>
-          <Button variant="outlined" tabIndex={-1} aria-disabled="true">
-            書き出す
-          </Button>
-        </Inert>
       </div>
     </FullCard>
   );

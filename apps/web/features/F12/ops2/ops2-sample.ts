@@ -10,9 +10,36 @@ export interface InboxRow {
   mine?: boolean;
 }
 export const INBOX_ROWS: readonly InboxRow[] = [
-  { id: "i1", who: "湊 さくら", ws: "ミナト企画", at: "09:40", title: "承認したのに動かない", kind: "うまく動かない", state: "進行中", mine: true },
-  { id: "i2", who: "北村 透", ws: "北村デザイン", at: "昨日", title: "請求書の宛名を変えたい", kind: "お金・プラン", state: "返事待ち", mine: true },
-  { id: "i3", who: "太田 誠", ws: "オオタ物流", at: "10/30", title: "人数の上限を一時的に増やせるか", kind: "お金・プラン", state: "進行中", mine: true },
+  {
+    id: "i1",
+    who: "湊 さくら",
+    ws: "ミナト企画",
+    at: "09:40",
+    title: "承認したのに動かない",
+    kind: "うまく動かない",
+    state: "進行中",
+    mine: true,
+  },
+  {
+    id: "i2",
+    who: "北村 透",
+    ws: "北村デザイン",
+    at: "昨日",
+    title: "請求書の宛名を変えたい",
+    kind: "お金・プラン",
+    state: "返事待ち",
+    mine: true,
+  },
+  {
+    id: "i3",
+    who: "太田 誠",
+    ws: "オオタ物流",
+    at: "10/30",
+    title: "人数の上限を一時的に増やせるか",
+    kind: "お金・プラン",
+    state: "進行中",
+    mine: true,
+  },
 ];
 
 export interface BillRow {
@@ -26,11 +53,56 @@ export interface BillRow {
   canPay: boolean;
 }
 export const BILL_ROWS: readonly BillRow[] = [
-  { id: "b1", ws: "北村デザイン事務所", plan: "チーム", amount: "¥16,500", state: "9 月分 期限を過ぎた 9 日", tone: "danger", paid: "—", canPay: true },
-  { id: "b2", ws: "株式会社ハル製作所", plan: "チーム", amount: "¥33,000", state: "8・9 月分 未入金 ・ 止めている", tone: "danger", paid: "—", canPay: true },
-  { id: "b3", ws: "合同会社ミナト企画", plan: "チーム", amount: "¥16,500", state: "出した ・ 期限 11/30", tone: "warning", paid: "—", canPay: true },
-  { id: "b4", ws: "株式会社サクラ会計", plan: "ビジネス", amount: "¥44,000", state: "払われた", tone: "success", paid: "11/01 ・ 佐野", canPay: false },
-  { id: "b5", ws: "株式会社オオタ物流", plan: "ビジネス", amount: "¥44,000", state: "払われた", tone: "success", paid: "11/02 ・ 佐野", canPay: false },
+  {
+    id: "b1",
+    ws: "北村デザイン事務所",
+    plan: "チーム",
+    amount: "¥16,500",
+    state: "9 月分 期限を過ぎた 9 日",
+    tone: "danger",
+    paid: "—",
+    canPay: true,
+  },
+  {
+    id: "b2",
+    ws: "株式会社ハル製作所",
+    plan: "チーム",
+    amount: "¥33,000",
+    state: "8・9 月分 未入金 ・ 止めている",
+    tone: "danger",
+    paid: "—",
+    canPay: true,
+  },
+  {
+    id: "b3",
+    ws: "合同会社ミナト企画",
+    plan: "チーム",
+    amount: "¥16,500",
+    state: "出した ・ 期限 11/30",
+    tone: "warning",
+    paid: "—",
+    canPay: true,
+  },
+  {
+    id: "b4",
+    ws: "株式会社サクラ会計",
+    plan: "ビジネス",
+    amount: "¥44,000",
+    state: "払われた",
+    tone: "success",
+    paid: "11/01 ・ 佐野",
+    canPay: false,
+  },
+  {
+    id: "b5",
+    ws: "株式会社オオタ物流",
+    plan: "ビジネス",
+    amount: "¥44,000",
+    state: "払われた",
+    tone: "success",
+    paid: "11/02 ・ 佐野",
+    canPay: false,
+  },
 ];
 
 export interface ImpactRow {

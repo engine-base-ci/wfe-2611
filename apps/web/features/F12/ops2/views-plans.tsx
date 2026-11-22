@@ -2,11 +2,12 @@
 // 配るもの › プラン：いまのプラン・値段を変える案・決める人の画面・値段の記録（段 13・領域 ops2・キャンバス OpPlans・OpPlanEdit・OpPlanReview・OpPlanLog）。
 //   値を受け取って描くだけ。値段は仮。業務の型は描かない（段 10 の決め）
 import { Plus } from "lucide-react";
-import { Band, Button, Callout, PageBody, PageHeader, Table, TextArea, TextField, type Column } from "@/components/k";
+import { Band, Button, Callout, PageBody, PageHeader, TextArea, TextField } from "@/components/k";
 import { Card, Chip, Facts, Feed, Note, RadioChoice, Stat, StatGrid, StatusBadge } from "@/features/F12/ops/ops-parts";
 import { IMPACT_ROWS, type ImpactRow } from "./ops2-sample";
 import "@/features/F12/ops/ops.css";
 import "./ops2.css";
+import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
 
 export type SkillsTab = "ops" | "templates" | "plans";
 const TABS: readonly (readonly [SkillsTab, string, number, string])[] = [
@@ -63,14 +64,24 @@ const PLAN_BOXES: readonly PlanBox[] = [
     ver: "v1",
     places: 21,
     price: "¥0",
-    rows: [["人数", "3 人まで"], ["分身の実行", "月 50 回"], ["ファイル", "1 GB"], ["使えるもの", "チケット・承認・ナレッジ"]],
+    rows: [
+      ["人数", "3 人まで"],
+      ["分身の実行", "月 50 回"],
+      ["ファイル", "1 GB"],
+      ["使えるもの", "チケット・承認・ナレッジ"],
+    ],
   },
   {
     name: "チーム",
     ver: "v1",
     places: 19,
     price: "¥15,000",
-    rows: [["人数", "10 人まで"], ["分身の実行", "人ごとの枠"], ["ファイル", "10 GB"], ["使えるもの", "＋ 取引先・承認の決まり"]],
+    rows: [
+      ["人数", "10 人まで"],
+      ["分身の実行", "人ごとの枠"],
+      ["ファイル", "10 GB"],
+      ["使えるもの", "＋ 取引先・承認の決まり"],
+    ],
     proposal: "v2 ¥18,000 ・ 高本さんが決めるのを待っている",
   },
   {
@@ -78,7 +89,12 @@ const PLAN_BOXES: readonly PlanBox[] = [
     ver: "v1",
     places: 8,
     price: "¥40,000",
-    rows: [["人数", "30 人まで"], ["分身の実行", "人ごとの枠（多め）"], ["ファイル", "50 GB"], ["使えるもの", "＋ クライアントの場所・記録の書き出し"]],
+    rows: [
+      ["人数", "30 人まで"],
+      ["分身の実行", "人ごとの枠（多め）"],
+      ["ファイル", "50 GB"],
+      ["使えるもの", "＋ クライアントの場所"],
+    ],
   },
 ];
 
@@ -110,11 +126,7 @@ export function PlansPage() {
                 {p.price === "¥0" ? "" : " ／月・税別"}
               </p>
               <Facts rows={p.rows} />
-              {p.proposal ? (
-                <Note>
-                  案 ・ {p.proposal}
-                </Note>
-              ) : null}
+              {p.proposal ? <Note>案 ・ {p.proposal}</Note> : null}
               <div className="k-oq-acts">
                 <Button size="sm" variant="outlined">
                   変える案を作る
@@ -124,14 +136,15 @@ export function PlansPage() {
           ))}
         </div>
         <Note>
-          変える流れ：「値段の案」ができる人が案を作る → 「値段を決める」ができる別の人が影響を見て決める → いまの顧客へのお知らせが自動で出る → 決めた日に効く。すべて「記録」に残る
+          変える流れ：「値段の案」ができる人が案を作る → 「値段を決める」ができる別の人が影響を見て決める →
+          いまの顧客へのお知らせが自動で出る → 決めた日に効く。すべて「記録」に残る
         </Note>
       </div>
     </PageBody>
   );
 }
 
-const IMPACT_COLS: Column<ImpactRow>[] = [
+const IMPACT_COLS: RespColumn<ImpactRow>[] = [
   { key: "ws", header: "ワークスペース", cell: (r) => r.ws },
   { key: "people", header: "人数", num: true, cell: (r) => r.people },
   { key: "now", header: "いま", cell: (r) => <span className="k-oq-from">{r.now}</span> },
@@ -147,8 +160,13 @@ function Impact() {
         <Stat label="月の売上（税別）" value="+ ¥57,000" sub="2027 年 2 月分から" />
         <Stat label="新しく入る人" value="12/01 から" sub="¥18,000 で始まる" />
       </StatGrid>
-      <div className="k-oq-scroll"><Table caption="影響を受けるワークスペース" columns={IMPACT_COLS} rows={[...IMPACT_ROWS]} rowKey={(r) => r.ws} /></div>
-      <Note>ほか 15 か所も同じ（すべて見る・CSV）</Note>
+      <RespTable
+        caption="影響を受けるワークスペース"
+        columns={IMPACT_COLS}
+        rows={[...IMPACT_ROWS]}
+        rowKey={(r) => r.ws}
+      />
+      <Note>ほか 15 か所も同じ（すべて見る）</Note>
     </Card>
   );
 }
@@ -172,7 +190,13 @@ export function PlanEditPage() {
         <SkillsNav on="plans" />
         <Card title="変えるところ">
           <div className="k-oq-grid2">
-            <TextField label="値段（月・税別）" name="price" readOnly defaultValue="¥18,000" description="いま ¥15,000" />
+            <TextField
+              label="値段（月・税別）"
+              name="price"
+              readOnly
+              defaultValue="¥18,000"
+              description="いま ¥15,000"
+            />
             <TextField label="人数" name="people" readOnly defaultValue="12 人まで" description="いま 10 人まで" />
             <TextField label="分身の実行" name="runs" readOnly defaultValue="人ごとの枠（変えない）" />
             <TextField label="ファイル" name="file" readOnly defaultValue="10 GB（変えない）" />
@@ -227,30 +251,57 @@ export function PlanReviewPage({ self = false }: { self?: boolean }) {
   const blocked = self ? { "aria-disabled": true, tabIndex: -1, title: "自分の案は自分で決められません" } : {};
   return (
     <PageBody labelledBy="oq-plan-review-title">
-      <PageHeader id="oq-plan-review-title" title="チーム v1 → v2 の案" sub={self ? "自分が作った案 ・ 佐野 ・ 11/04 16:40 に回した" : "決める人を待っている ・ 佐野 ・ 11/04 16:40 に回した"} />
+      <PageHeader
+        id="oq-plan-review-title"
+        title="チーム v1 → v2 の案"
+        sub={
+          self
+            ? "自分が作った案 ・ 佐野 ・ 11/04 16:40 に回した"
+            : "決める人を待っている ・ 佐野 ・ 11/04 16:40 に回した"
+        }
+      />
       <div className="k-op-body">
         <SkillsNav on="plans" />
         <PlansChips on="proposal" />
         {self ? (
-          <Band tone="info" title="自分の案は自分で決められません" sub="「値段を決める」ができる別の運営の人（高本）が決めます。決めてもらうまで、この案は見るだけです" />
+          <Band
+            tone="info"
+            title="自分の案は自分で決められません"
+            sub="「値段を決める」ができる別の運営の人（高本）が決めます。決めてもらうまで、この案は見るだけです"
+          />
         ) : null}
         <Card title="変わること">
           <Facts
             rows={[
-              ["値段（月・税別）", <span key="p"><span className="k-oq-from">¥15,000</span> → <span className="k-oq-to">¥18,000</span></span>],
-              ["人数", <span key="n"><span className="k-oq-from">10 人まで</span> → <span className="k-oq-to">12 人まで</span></span>],
+              [
+                "値段（月・税別）",
+                <span key="p">
+                  <span className="k-oq-from">¥15,000</span> → <span className="k-oq-to">¥18,000</span>
+                </span>,
+              ],
+              [
+                "人数",
+                <span key="n">
+                  <span className="k-oq-from">10 人まで</span> → <span className="k-oq-to">12 人まで</span>
+                </span>,
+              ],
               ["分身の実行", "人ごとの枠"],
               ["ファイル", "10 GB"],
               ["いまの顧客", "お知らせから 90 日たった最初の月（2027 年 2 月分）から"],
               ["新しく入る人", "12/01 から"],
             ]}
           />
-          <Note>理由：チームの使われ方が増え、人数の上限に当たる会社が多いため。人数を 12 人まで広げ、値段を見直す</Note>
+          <Note>
+            理由：チームの使われ方が増え、人数の上限に当たる会社が多いため。人数を 12 人まで広げ、値段を見直す
+          </Note>
         </Card>
         <Card title="決めると起きること">
           <ol className="k-oq-numbered">
             <li>チーム v2 ができる（v1 は残り、いまの顧客は 2027 年 1 月分まで v1）</li>
-            <li>いまの顧客 19 か所の管理者にお知らせが出る（文は下で直せる）。設定の「プランと支払い」にも変わる日と値段が出る</li>
+            <li>
+              いまの顧客 19
+              か所の管理者にお知らせが出る（文は下で直せる）。設定の「プランと支払い」にも変わる日と値段が出る
+            </li>
             <li>12/01 から、新しく入る人と「プランを変える」でチームを選ぶ人は ¥18,000</li>
             <li>2027 年 2 月分の請求書から ¥18,000（下書きの段で運営が確かめる）</li>
           </ol>
@@ -264,9 +315,13 @@ export function PlanReviewPage({ self = false }: { self?: boolean }) {
         />
         <Impact />
         <div className="k-oq-bar">
-          <Note>決める前に本人確認を取り直す（パスキー）。決めた人・時刻・理由・前後の値段は「記録」に残り、消せない</Note>
+          <Note>
+            決める前に本人確認を取り直す（パスキー）。決めた人・時刻・理由・前後の値段は「記録」に残り、消せない
+          </Note>
           <div className="k-oq-acts">
-            <Button variant="outlined" {...blocked}>差し戻す（理由を書く）</Button>
+            <Button variant="outlined" {...blocked}>
+              差し戻す（理由を書く）
+            </Button>
             <Button {...blocked}>決める</Button>
           </div>
         </div>
@@ -279,12 +334,7 @@ export function PlanReviewPage({ self = false }: { self?: boolean }) {
 export function PlanLogPage() {
   return (
     <PageBody labelledBy="oq-plan-log-title">
-      <PageHeader
-        id="oq-plan-log-title"
-        title="プランの記録"
-        sub="値段と中身を変えた記録。消せない・直せない"
-        actions={<Button variant="outlined">書き出す</Button>}
-      />
+      <PageHeader id="oq-plan-log-title" title="プランの記録" sub="値段と中身を変えた記録。消せない・直せない" />
       <div className="k-op-body">
         <SkillsNav on="plans" />
         <PlansChips on="log" />
@@ -299,11 +349,36 @@ export function PlanLogPage() {
           <Feed
             label="値段の記録"
             items={[
-              { at: "11/04 16:40", who: "佐野", text: "が チーム v2 の案を直して、高本に回した", detail: "値段 ¥20,000 → ¥18,000 ・ 人数 10 → 12 人を足した" },
-              { at: "11/04 15:10", who: "高本", text: "が チーム v2 の案を差し戻した", detail: "理由：上げ幅が大きい。人数の上限を広げるなら考える" },
-              { at: "11/04 11:20", who: "佐野", text: "が チーム v2 の案を作った", detail: "¥15,000 → ¥20,000 ・ いまの顧客は 90 日後から" },
-              { at: "10/14 09:30", who: "高本", text: "が ビジネス v1 の使えるもの に「クライアントの場所」を足した（中身を増やすだけ・すぐ効いた）", detail: "決めた人 佐野 ・ 本人確認 あり" },
-              { at: "04/01 10:00", who: "高本", text: "が 無料・チーム・ビジネス の v1 を出した", detail: "はじめの値段（運営の人が 1 人だけの間・本人確認を取り直して自分で決めた）" },
+              {
+                at: "11/04 16:40",
+                who: "佐野",
+                text: "が チーム v2 の案を直して、高本に回した",
+                detail: "値段 ¥20,000 → ¥18,000 ・ 人数 10 → 12 人を足した",
+              },
+              {
+                at: "11/04 15:10",
+                who: "高本",
+                text: "が チーム v2 の案を差し戻した",
+                detail: "理由：上げ幅が大きい。人数の上限を広げるなら考える",
+              },
+              {
+                at: "11/04 11:20",
+                who: "佐野",
+                text: "が チーム v2 の案を作った",
+                detail: "¥15,000 → ¥20,000 ・ いまの顧客は 90 日後から",
+              },
+              {
+                at: "10/14 09:30",
+                who: "高本",
+                text: "が ビジネス v1 の使えるもの に「クライアントの場所」を足した（中身を増やすだけ・すぐ効いた）",
+                detail: "決めた人 佐野 ・ 本人確認 あり",
+              },
+              {
+                at: "04/01 10:00",
+                who: "高本",
+                text: "が 無料・チーム・ビジネス の v1 を出した",
+                detail: "はじめの値段（運営の人が 1 人だけの間・本人確認を取り直して自分で決めた）",
+              },
             ]}
           />
         </Card>
