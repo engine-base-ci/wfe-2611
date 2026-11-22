@@ -177,3 +177,26 @@
     justify-content: stretch;
   }
 }
+
+/* ---- スマホ（767 以下）：一覧の画面と開いた依頼の画面を分ける。開いた依頼の頭に一覧への戻り ---- */
+.k-f11q-back {
+  display: none;
+}
+@media (max-width: 767px) {
+  .k-f11q-wrap[data-mobile="detail"] > .k-f11q-list,
+  .k-f11q-wrap[data-mobile="list"] > .k-f11q-detail {
+    display: none;
+  }
+  .k-f11q-wrap[data-mobile="list"] > .k-f11q-list {
+    border-bottom: 0;
+  }
+  .k-f11q-wrap[data-mobile="detail"] .k-f11q-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--k-s-xs);
+    justify-self: start;
+    color: var(--k-on-surface-variant);
+    font-size: var(--k-text-body-sm);
+    text-decoration: none;
+  }
+}

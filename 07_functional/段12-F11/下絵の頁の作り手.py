@@ -41,7 +41,7 @@ PS_NAME = {"PS0": "PC をつないでいない", "PS2": "PC がつながって�
 # キャンバスに絵が無く、描き手が仮に描いた状態（字も仮）。代表に先に見てもらう
 NEW = {
     "cl-added", "cl-page-tickets", "cl-share-to-view", "cl-share-remove",
-    "rq-accepted", "rq-declined", "rq-ask", "rq-ask-error", "rq-decline", "rq-decline-error",
+    "rq-list", "rq-accepted", "rq-declined", "rq-ask", "rq-ask-error", "rq-decline", "rq-decline-error",
     "ac-remind", "ac-reminded", "ac-cancel", "ac-visible",
     "pt-home-viewer", "pt-home-empty", "pt-home-loading", "pt-home-failed", "pt-home-notice",
     "pt-welcome", "pt-welcome-viewer", "pt-session-expired",

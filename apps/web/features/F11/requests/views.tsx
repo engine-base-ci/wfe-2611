@@ -2,7 +2,7 @@
 // 届いた依頼の本文（キャンバス CuRequests）：開いた依頼・分身のチケットの案・返事の下書き・受ける／詳しく聞く／断る。
 //   値を受け取って描くだけ（口は呼ばない）。PC をつないでいない（ps="PS0"）あいだは、分身の案の所を押せない形にし、題名を手で書く欄を出す。
 //   画面に出る字：キャンバスにある所はキャンバスのとおり。無い状態（保存中・断られた・読むだけ・聞いている・さばいた）は仮
-import { Bot, ChevronDown } from "lucide-react";
+import { Bot, ChevronDown, ChevronLeft } from "lucide-react";
 import {
   Badge,
   Band,
@@ -99,6 +99,16 @@ const CONTENT: Record<Status, ReqContent> = {
     draft: "小林様 承知しました。新しい部署名で出し直します。",
   },
 };
+
+/** スマホで開いた依頼の画面の頭に置く戻り（一覧へ）。768 以上は一覧が左に並ぶので出さない */
+export function BackToRequests() {
+  return (
+    <a className="k-f11q-back" href="/requests">
+      <ChevronLeft size={14} aria-hidden="true" />
+      届いた依頼
+    </a>
+  );
+}
 
 export function Message({ status = "new" }: { status?: Status }) {
   const c = CONTENT[status];
@@ -262,6 +272,7 @@ export function RequestDetail({
   const { title, who } = CONTENT[status];
   return (
     <article className="k-f11q-detail" aria-labelledby="f11q-title">
+      <BackToRequests />
       <header className="k-f11q-head">
         <h1 id="f11q-title">{title}</h1>
         <p className="k-f11c-sub-text">{who} ・ 同じ取引先の人にも見えている</p>

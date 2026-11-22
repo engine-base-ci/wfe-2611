@@ -463,6 +463,15 @@ export const MOCKS_CU: readonly MockEntry[] = [
     leaf: "K-0",
   },
   {
+    id: "rq-list",
+    no: "4-20",
+    screen: "requests",
+    ps: "PS2",
+    label: "届いた依頼の一覧（スマホで最初に開く画面。押すと依頼の画面へ。PC は先頭の依頼を開いた形）",
+    ticket: "K-0",
+    leaf: "K-0",
+  },
+  {
     id: "ac-ticket",
     no: "5-1",
     screen: "tickets",

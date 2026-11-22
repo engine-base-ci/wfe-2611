@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Empty, ErrorState, Loading, NoAccess, PAGE_ERROR, type Crumb } from "@/components/k";
 import { AskDialog, DeclineDialog } from "@/features/F11/requests/dialogs";
 import { RequestList } from "@/features/F11/requests/list";
-import { RequestDetail, type RequestDetailProps } from "@/features/F11/requests/views";
+import { BackToRequests, RequestDetail, type RequestDetailProps } from "@/features/F11/requests/views";
 import type { Theme } from "@/lib/theme";
 import { CuFrame } from "./render-cu-frame";
 import type { ProductState } from "./types";
@@ -18,6 +18,7 @@ function Screen({
   main,
   dialog,
   rows,
+  mobile,
 }: {
   theme: Theme;
   ps: ProductState;
@@ -25,10 +26,12 @@ function Screen({
   main: ReactNode;
   dialog?: ReactNode;
   rows?: Parameters<typeof RequestList>[0]["rows"];
+  /** スマホ（767 以下）で出す画面：一覧だけ／開いた依頼だけ。無ければ両方（依頼が 0 件の空の形） */
+  mobile?: "list" | "detail";
 }) {
   return (
     <CuFrame theme={theme} ps={ps} screen="requests" crumbs={CRUMBS} {...(dialog ? { dialog } : {})}>
-      <div className="k-root k-f11q-wrap">
+      <div className="k-root k-f11q-wrap" {...(mobile ? { "data-mobile": mobile } : {})}>
         <RequestList {...(rows ? { rows } : {})} {...(current ? { current } : {})} />
         {main}
       </div>
@@ -39,10 +42,26 @@ function Screen({
 const Detail = (p: RequestDetailProps) => <RequestDetail {...p} />;
 
 export function renderRq(id: string, theme: Theme): ReactNode | null {
-  const S = (ps: ProductState, p: RequestDetailProps = {}, dialog?: ReactNode, current = "r1") => (
-    <Screen theme={theme} ps={ps} current={current} main={<Detail ps={ps} {...p} />} {...(dialog ? { dialog } : {})} />
+  const S = (
+    ps: ProductState,
+    p: RequestDetailProps = {},
+    dialog?: ReactNode,
+    current = "r1",
+    mobile: "list" | "detail" = "detail",
+  ) => (
+    <Screen
+      theme={theme}
+      ps={ps}
+      current={current}
+      mobile={mobile}
+      main={<Detail ps={ps} {...p} />}
+      {...(dialog ? { dialog } : {})}
+    />
   );
   switch (id) {
+    case "rq-list":
+      // 一覧の画面ではどの依頼も開いていない（PC の右は先頭の依頼の形のまま）
+      return S("PS2", {}, undefined, "", "list");
     case "rq-new":
       return S("PS2");
     case "rq-new-ps0":
@@ -71,8 +90,10 @@ export function renderRq(id: string, theme: Theme): ReactNode | null {
         <Screen
           theme={theme}
           ps="PS2"
+          mobile="detail"
           main={
             <section className="k-f11q-detail" aria-label="依頼">
+              <BackToRequests />
               <Loading label="届いた依頼を読み込んでいます…" delayMs={0} />
             </section>
           }
