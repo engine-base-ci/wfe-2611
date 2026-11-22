@@ -25,6 +25,7 @@
 // 一覧は 1 回 20 件・続きは鍵の文字列（due_on・created_at・id を | でつないで base64url・D-131.9）。片付けで止めた仕事は stopped（D-131.14）。差し戻す理由・止まった理由に上限は無く、切らない（D-131.1・2）
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect } from "vitest";
+import { migrateAuth } from "@kaname/auth/migrate";
 import { createRepository } from "@kaname/db/repository";
 import { type TenantContext } from "@kaname/db/context";
 import { createDeviceResolver } from "@kaname/auth/resolver";
@@ -396,6 +397,8 @@ export const breakWritable = async <T>(title: string, body: () => Promise<T>): P
 /** 試験の土台を立てる（各ファイルの頭で 1 回呼ぶ）。中身は分ける前の approve-complete.test.ts の beforeAll・afterAll のまま */
 export function setupApproveComplete(): void {
   beforeAll(async () => {
+    // pairMemberForTest が kaname_auth."user" を引く。表は migrateAuth が作る（呼ばないと組み分けで赤になる・K-644・K-433）
+    await migrateAuth(process.env["DATABASE_URL"]!);
     f = await makeFixture();
     // 偽の画面のログインに本人確認の時刻（:su=）を足す。PC の印は本物の解決
     const web = async (h: Headers) => {
