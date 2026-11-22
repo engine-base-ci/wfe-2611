@@ -3,13 +3,17 @@
 //   変換の決め（本文の道具に在る物にそのまま写す・D-150.61）：# は見出し 1（level 2）・## は見出し 2（level 3）・### 以降は見出し 3（level 4）／番号つきは番号つきの並び（始まりが 1 以外なら start）／
 //     ~~ は取り消し線・インラインのコードは行の中のコード／--- は区切りの線／画像は代わりの字（alt）の段落／リンクは http・https・mailto だけ（それ以外は字だけ）／生の HTML は字のまま（HTML として読まない）。
 //   結果は必ず K-561 の validateDoc を通る。実装はまだ無いので、読み込みは試験の中（動的 import）で行う
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /** 写した hook の頭（20 行）に出どころと MIT の表示が在る（自前で書き直した物は頭の注の行を「自前」で始める） */
 const BAR_DIR = new URL("../features/F4/doc/editor/bar/", import.meta.url);
-const headOf = (file: string): string =>
-  readFileSync(new URL(file, BAR_DIR), "utf8").split("\n").slice(0, 20).join("\n");
+const headOf = (file: string): string => {
+  const url = new URL(file, BAR_DIR);
+  // まだ無いときは、読み込みの失敗（ENOENT）でなく確かめの赤にする（準備の赤と見分ける）
+  expect(existsSync(url), `${file} が在る`).toBe(true);
+  return readFileSync(url, "utf8").split("\n").slice(0, 20).join("\n");
+};
 function expectOrigin(file: string): void {
   const h = headOf(file);
   if (/^\s*(\/\/|\*)\s*自前/m.test(h)) return;

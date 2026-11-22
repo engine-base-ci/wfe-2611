@@ -2,13 +2,17 @@
 //   行 ID は 11_tickets/K-567.md の行の表（K567-UN-001〜008）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 //   実装はまだ無いので、読み込みは試験の中（動的 import）で行う（まだ無い道具を import の時点で読んで準備を落とさない）。
 //   掃除（sanitize-html）は DOMParser を使う。ここは字の並びの変換だけを見る（実ブラウザでの貼り付けは k567-doc-editor.spec.ts の K567-UI-010・011）
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /** 写した hook の頭（20 行）に出どころと MIT の表示が在る（自前で書き直した物は頭の注の行を「自前」で始める） */
 const BAR_DIR = new URL("../features/F4/doc/editor/bar/", import.meta.url);
-const headOf = (file: string): string =>
-  readFileSync(new URL(file, BAR_DIR), "utf8").split("\n").slice(0, 20).join("\n");
+const headOf = (file: string): string => {
+  const url = new URL(file, BAR_DIR);
+  // まだ無いときは、読み込みの失敗（ENOENT）でなく確かめの赤にする（準備の赤と見分ける）
+  expect(existsSync(url), `${file} が在る`).toBe(true);
+  return readFileSync(url, "utf8").split("\n").slice(0, 20).join("\n");
+};
 function expectOrigin(file: string): void {
   const h = headOf(file);
   if (/^\s*(\/\/|\*)\s*自前/m.test(h)) return;
