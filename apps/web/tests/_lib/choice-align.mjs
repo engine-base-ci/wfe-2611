@@ -96,7 +96,13 @@ export function measureChoiceAlign(limit) {
     const line = host ? firstLine(host, el) : null;
     const box = el.getBoundingClientRect();
     const row = line && host ? host : el.parentElement || el;
-    marks.push({ el, row, left: box.left, gap: line ? line.rect.left - box.right : null, name: label(el, line ? line.text : el.getAttribute("aria-label") || "") });
+    marks.push({
+      el,
+      row,
+      left: box.left,
+      gap: line ? line.rect.left - box.right : null,
+      name: label(el, line ? line.text : el.getAttribute("aria-label") || ""),
+    });
     if (!line) {
       bare.push(label(el, el.getAttribute("aria-label") || ""));
       continue;
@@ -104,7 +110,15 @@ export function measureChoiceAlign(limit) {
     const boxMid = box.top + box.height / 2;
     const textMid = line.rect.top + line.rect.height / 2;
     const diff = Math.round((boxMid - textMid) * 100) / 100;
-    rows.push({ kind: "mid", where: label(el, line.text), diff, boxMid, textMid, lines: line.lines, blockMid: line.blockMid });
+    rows.push({
+      kind: "mid",
+      where: label(el, line.text),
+      diff,
+      boxMid,
+      textMid,
+      lines: line.lines,
+      blockMid: line.blockMid,
+    });
   }
   const bad = rows.filter((r) => Math.abs(r.diff) > limit);
   // 並び：ほかの印も持つ一番近い先祖 × 行の左端（1px 以内）
@@ -168,7 +182,8 @@ export function choiceAlignLines(r, where = "") {
   const cols = (r.columns || []).length;
   const head = `${where ? `${where}：` : ""}選択の印 ${r.measured} 個を測った（字の無い印 ${r.bare.length}・見えない印 ${r.hidden}・並び ${cols}）・ずれ ${r.limit}px 超え ${r.bad.length} 個`;
   const line = (b) => {
-    if (b.kind === "left") return `  ${b.where}：同じ並びの印の左端から ${b.diff > 0 ? "右へ" : "左へ"} ${Math.abs(b.diff)}px（並び：${b.names.join("・")}）`;
+    if (b.kind === "left")
+      return `  ${b.where}：同じ並びの印の左端から ${b.diff > 0 ? "右へ" : "左へ"} ${Math.abs(b.diff)}px（並び：${b.names.join("・")}）`;
     if (b.kind === "gap") return `  ${b.where}：印と字の間が行ごとに ${b.diff}px 違う（並び：${b.names.join("・")}）`;
     return `  ${b.where}：印が字の 1 行目の真ん中から ${b.diff > 0 ? "下へ" : "上へ"} ${Math.abs(b.diff)}px`;
   };

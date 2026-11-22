@@ -207,7 +207,10 @@ test("K642-AL-002 測る関数（同じ並び）：縦に積んだ行で、印�
   const r = await page.evaluate(measureChoiceAlign, CHOICE_ALIGN_LIMIT_PX);
   const left = r.bad.filter((b) => b.kind === "left");
   const gap = r.bad.filter((b) => b.kind === "gap");
-  expect(left.map((b) => b.where), fail(r, "data:")).toEqual([expect.stringContaining("左端が寄る二つめ")]);
+  expect(
+    left.map((b) => b.where),
+    fail(r, "data:"),
+  ).toEqual([expect.stringContaining("左端が寄る二つめ")]);
   expect(left[0]!.diff).toBe(4);
   expect(gap, fail(r, "data:")).toHaveLength(1);
   expect(gap[0]!.names.join("・")).toContain("間が狭い二つめ");
