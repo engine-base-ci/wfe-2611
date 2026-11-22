@@ -248,7 +248,7 @@ export function VisiblePanel({ canChange = true, failed = false }: { canChange?:
         ))}
         <li className="k-f11v-vis-never">
           <Badge tone="danger">見せられない</Badge>
-          <span className="k-f11c-sub-text">テスト仕様と確認の結果・決定ログ・分身の実行の記録</span>
+          <span className="k-f11c-sub-text">確認項目と確かめの結果・決定ログ・分身の実行の記録</span>
         </li>
       </ul>
       {!canChange ? <p className="k-f11c-sub-text">見せ方を変えられるのは、書ける人だけです。</p> : null}

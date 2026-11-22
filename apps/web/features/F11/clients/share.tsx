@@ -128,7 +128,7 @@ export function Preview() {
           請求書 No.2026-1101.pdf
         </span>
       </div>
-      <p className="k-f11c-sub-text">社内のメモ・テスト仕様・決定ログ・分身の記録は出ない</p>
+      <p className="k-f11c-sub-text">社内のメモ・確認項目・決定ログ・分身の記録は出ない</p>
     </section>
   );
 }

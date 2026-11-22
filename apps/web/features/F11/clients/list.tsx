@@ -104,14 +104,17 @@ function Cards({ rows }: { rows: readonly ClientRow[] }) {
 export interface ClientsListProps {
   view?: ListView;
   filter?: FilterKey;
+  /** 重ねて押している札（自分が担当 × 受託開発 など）。無ければ filter の 1 つだけ */
+  filters?: readonly FilterKey[];
   /** 「＋ 取引先」を出すか（書けない人は出さない） */
   canAdd?: boolean;
   /** 足せた直後の知らせ */
   notice?: string;
 }
 
-export function ClientsList({ view = "list", filter = "all", canAdd = true, notice }: ClientsListProps) {
+export function ClientsList({ view = "list", filter = "all", filters, canAdd = true, notice }: ClientsListProps) {
   const rows = rowsFor(filter);
+  const pressed = filters ?? [filter];
   const body = (() => {
     switch (view) {
       case "loading":
@@ -175,9 +178,9 @@ export function ClientsList({ view = "list", filter = "all", canAdd = true, noti
       {showChips ? (
         <div className="k-f11c-chips" role="group" aria-label="絞り込み">
           {FILTERS.map((f) => (
-            <button key={f.key} type="button" className="k-f11c-chip" aria-pressed={f.key === filter}>
+            <button key={f.key} type="button" className="k-f11c-chip" aria-pressed={pressed.includes(f.key)}>
               {f.label}
-              <span className="k-f11c-chip-n">{view === "filter-empty" && f.key === filter ? 0 : f.count}</span>
+              <span className="k-f11c-chip-n">{f.count}</span>
             </button>
           ))}
         </div>

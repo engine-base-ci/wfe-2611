@@ -77,7 +77,8 @@ export function renderCl(id: string, theme: Theme): ReactNode | null {
     case "cl-list-empty":
       return L("PS0", { view: "empty" });
     case "cl-list-filter-empty":
-      return L("PS2", { view: "filter-empty", filter: "jd" });
+      // 札の数は 1-1 と同じ 6 社のまま。重ねた絞り込み（自分が担当 × 受託開発）に合う取引先が 0 社
+      return L("PS2", { view: "filter-empty", filters: ["mine", "jd"] });
     case "cl-list-loading":
       return L("PS2", { view: "loading" });
     case "cl-list-failed":

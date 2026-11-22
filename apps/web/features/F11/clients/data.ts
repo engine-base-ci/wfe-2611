@@ -201,8 +201,8 @@ export const SHOW_ITEMS: readonly ShowItem[] = [
   { label: "成果物", note: "検収を頼むと、その成果物だけ先に見える", value: "見せる" },
   { label: "先方あての書き込み", note: "やり取りで「先方にも見せる」を付けたものだけ", value: "見せる" },
   { label: "担当者の名前", value: "社内だけ" },
-  { label: "本文", note: "見せるなら区画ごとに選ぶ", value: "社内だけ" },
-  { label: "テスト仕様と確認の結果・決定ログ・分身の実行の記録", value: "見せられない" },
+  { label: "本文", note: "1 枚の文書として 見せる／社内だけ", value: "社内だけ" },
+  { label: "確認項目と確かめの結果・決定ログ・分身の実行の記録", value: "見せられない" },
 ];
 
 export const TICKETS_OF_SEIKO: readonly { no: string; title: string; stage: string; due: string }[] = [
