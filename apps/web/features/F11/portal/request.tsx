@@ -138,7 +138,10 @@ export function RequestThread({ kind = "reply", viewer = false }: { kind?: Threa
       ) : null}
       {kind === "declined" ? (
         <Band tone="danger" title="この依頼は受けられませんでした" sub="ENGINE BASE から理由が届いています">
-          <BandLine>理由：この内容は保守契約の範囲を超えるため、別のお見積りでご相談させてください。</BandLine>
+          <BandLine>
+            理由：作業報告書は四半期ごとにまとめてお送りしているため、12 月分だけではお出しできません。1 月に 10〜12
+            月分をまとめてお送りします。
+          </BandLine>
         </Band>
       ) : null}
       <section className="k-f11p-thread" aria-label="やり取り">

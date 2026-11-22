@@ -99,7 +99,7 @@ function DoNow({ ps }: { ps: "PS0" | "PS2" }) {
         <li>
           <Badge tone="warning">依頼</Badge>
           <div className="k-f11c-todo-main">
-            <b>追加で 12 月分の作業報告書もほしい</b>
+            <b>12 月分の作業報告書もほしい</b>
             <span className="k-f11c-sub-text">
               鈴木 健太 様 ・ 今日 10:20 ・{" "}
               {ps === "PS2" ? "分身がチケットの案を作った" : <NeedPc>PC がつながると分身が案を出します</NeedPc>}

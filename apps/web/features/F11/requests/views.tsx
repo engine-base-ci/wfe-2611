@@ -24,18 +24,90 @@ import "./requests.css";
 export type Phase = "idle" | "saving" | "accepted" | "accept-failed" | "asked" | "declined";
 type Ps = "PS0" | "PS2";
 
-const DRAFT = "鈴木様 承知しました。11 月分と同じ形で、12/26 までにお送りします。宛先は山田様でよろしいでしょうか。";
-const EDITED = `${DRAFT}\n年内に回すご予定とのことなので、12/24 までに先にお送りすることもできます。`;
+type Status = "new" | "asking" | "done";
 
-export function Message() {
+/** 依頼ごとの中身（題・先方の本文・分身の案・返事の下書き）。開いた依頼の題と本文と案を同じ依頼でそろえる */
+interface ReqContent {
+  title: string;
+  who: string;
+  initial: string;
+  from: string;
+  body: string;
+  /** 分身の案の元（何から案を作ったか） */
+  basis: string;
+  proposal: { title: string; kind: string; owner: string; due: string; cost: string; route: string; why: string };
+  ask: string;
+  draft: string;
+}
+const CONTENT: Record<Status, ReqContent> = {
+  new: {
+    title: "12 月分の作業報告書もほしい",
+    who: "セイコー株式会社 ・ 鈴木 健太 様 ・ 今日 10:20",
+    initial: "鈴",
+    from: "鈴木 健太 様 ・ 今日 10:20",
+    basis: "依頼と保守契約の範囲から",
+    body: "いつもありがとうございます。11 月分と同じ形で、12 月分の作業報告書もいただけますか。年内に社内に回したいです。",
+    proposal: {
+      title: "セイコー様 12 月分の作業報告書を作って送る",
+      kind: "タスク ・ 業務の型「作業報告書」v2",
+      owner: "高本（分身が実行）",
+      due: "12/26（12 月分の締めのあと）",
+      cost: "保守契約の範囲内（追加費用なし）",
+      route: "EG 営業",
+      why: "分身の案：作業報告書は保守契約の仕事なので 営業（経理ではない）",
+    },
+    ask: "報告書の形は 11 月分と同じでよいか ・ 宛先は山田様か鈴木様か",
+    draft: "鈴木様 承知しました。11 月分と同じ形で、12/26 までにお送りします。宛先は山田様でよろしいでしょうか。",
+  },
+  asking: {
+    title: "管理画面に検索の絞り込みを足したい",
+    who: "京蟻システム株式会社 ・ 大橋 様 ・ 昨日",
+    initial: "大",
+    from: "大橋 様 ・ 昨日 11:40",
+    basis: "依頼とこれまでの開発のやり取りから",
+    body: "お世話になっております。管理画面の注文の一覧に、検索の絞り込みを足していただけますか。件数が増えて探すのに時間がかかっています。",
+    proposal: {
+      title: "京蟻システム様 管理画面の注文の一覧に検索の絞り込みを足す",
+      kind: "タスク ・ 受託開発の改修",
+      owner: "佐藤",
+      due: "先方の返事のあとに決める",
+      cost: "追加の開発（見積を出してから）",
+      route: "JD 受託開発",
+      why: "分身の案：管理画面の改修なので 受託開発",
+    },
+    ask: "絞り込みたい項目 ・ 使う人の範囲",
+    draft:
+      "大橋様 ありがとうございます。絞り込みたい項目と、使う方の範囲を教えていただけますか。いただいた内容でお見積りをお送りします。",
+  },
+  done: {
+    title: "10 月分の請求書の再発行",
+    who: "合同会社ミナト ・ 小林 様 ・ 10/30",
+    initial: "小",
+    from: "小林 様 ・ 10/30 09:15",
+    basis: "依頼と取引先の請求の決まりから",
+    body: "10 月分の請求書の宛名を、新しい部署名で出し直していただけますか。",
+    proposal: {
+      title: "ミナト様 10 月分の請求書を出し直す",
+      kind: "タスク ・ 業務の型「請求書」v3",
+      owner: "高本（分身が実行）",
+      due: "10/31",
+      cost: "追加費用なし",
+      route: "KR 経理",
+      why: "分身の案：請求書の出し直しなので 経理",
+    },
+    ask: "新しい部署名",
+    draft: "小林様 承知しました。新しい部署名で出し直します。",
+  },
+};
+
+export function Message({ status = "new" }: { status?: Status }) {
+  const c = CONTENT[status];
   return (
     <section className="k-f11q-msg" aria-label="届いた依頼">
-      <Avatar initial="鈴" tone="plum" />
+      <Avatar initial={c.initial} tone="plum" />
       <div>
-        <b>鈴木 健太 様 ・ 今日 10:20</b>
-        <p>
-          いつもありがとうございます。11 月分と同じ形で、12 月分の作業報告書もいただけますか。年内に社内に回したいです。
-        </p>
+        <b>{c.from}</b>
+        <p>{c.body}</p>
       </div>
     </section>
   );
@@ -57,7 +129,9 @@ function RouteMenu({ open }: { open?: boolean }) {
 }
 
 /** 分身のチケットの案（PS2）／PC なしの押せない形と手で書く欄（PS0） */
-export function TicketProposal({ ps, menuOpen }: { ps: Ps; menuOpen?: boolean }) {
+export function TicketProposal({ ps, menuOpen, status = "new" }: { ps: Ps; menuOpen?: boolean; status?: Status }) {
+  const c = CONTENT[status];
+  const pr = c.proposal;
   if (ps === "PS0")
     return (
       <section className="k-f11q-card" aria-label="チケットの案">
@@ -66,44 +140,56 @@ export function TicketProposal({ ps, menuOpen }: { ps: Ps; menuOpen?: boolean })
         </h3>
         <NeedPc>PC がつながると分身が案を出します</NeedPc>
         <p className="k-f11c-sub-text">いまは、題名と期限を自分で書いて受けます。</p>
-        <TextField name="req-title" label="題名" defaultValue="12 月分の作業報告書もほしい" />
+        <TextField name="req-title" label="題名" defaultValue={c.title} />
         <TextField name="req-due" label="期限" placeholder="例：12/26" />
       </section>
     );
   return (
     <section className="k-f11q-card" aria-label="チケットの案">
       <h3 className="k-f11q-card-title">
-        <Bot size={14} aria-hidden="true" /> 高本のAI のチケットの案{" "}
-        <span className="k-f11c-sub-text">依頼と保守契約の範囲から</span>
+        <Bot size={14} aria-hidden="true" /> 高本のAI のチケットの案 <span className="k-f11c-sub-text">{c.basis}</span>
       </h3>
       <dl className="k-f11q-dl">
         <dt>題名</dt>
-        <dd>セイコー様 12 月分の作業報告書を作って送る</dd>
+        <dd>{pr.title}</dd>
         <dt>種別</dt>
-        <dd>タスク ・ 業務の型「作業報告書」v2</dd>
+        <dd>{pr.kind}</dd>
         <dt>担当</dt>
-        <dd>高本（分身が実行）</dd>
+        <dd>{pr.owner}</dd>
         <dt>期限</dt>
-        <dd>12/26（12 月分の締めのあと）</dd>
+        <dd>{pr.due}</dd>
         <dt>費用</dt>
-        <dd>保守契約の範囲内（追加費用なし）</dd>
+        <dd>{pr.cost}</dd>
         <dt>届け先</dt>
         <dd>
           <span className="k-f11q-route">
-            EG 営業
+            {pr.route}
             <RouteMenu {...(menuOpen ? { open: true } : {})} />
           </span>
-          <span className="k-f11c-sub-text">分身の案：作業報告書は保守契約の仕事なので 営業（経理ではない）</span>
+          <span className="k-f11c-sub-text">{pr.why}</span>
         </dd>
       </dl>
       <p className="k-f11q-ask">
-        <b>分身が先方に聞きたいこと：</b>報告書の形は 11 月分と同じでよいか ・ 宛先は山田様か鈴木様か
+        <b>分身が先方に聞きたいこと：</b>
+        {c.ask}
       </p>
     </section>
   );
 }
 
-export function ReplyBox({ ps, edited, readOnly }: { ps: Ps; edited?: boolean; readOnly?: boolean }) {
+export function ReplyBox({
+  ps,
+  edited,
+  readOnly,
+  status = "new",
+}: {
+  ps: Ps;
+  edited?: boolean;
+  readOnly?: boolean;
+  status?: Status;
+}) {
+  const draft = CONTENT[status].draft;
+  const editedText = `${draft}\n年内に回すご予定とのことなので、12/24 までに先にお送りすることもできます。`;
   return (
     <section className="k-f11q-reply" aria-label="先方に返す">
       <h3 className="k-f11q-card-title">
@@ -114,7 +200,7 @@ export function ReplyBox({ ps, edited, readOnly }: { ps: Ps; edited?: boolean; r
         label="返事"
         rows={4}
         readOnly={readOnly}
-        {...(ps === "PS2" ? { defaultValue: edited ? EDITED : DRAFT } : { placeholder: "先方への返事を書く" })}
+        {...(ps === "PS2" ? { defaultValue: edited ? editedText : draft } : { placeholder: "先方への返事を書く" })}
         description={
           ps === "PS2"
             ? edited
@@ -158,7 +244,7 @@ export interface RequestDetailProps {
   ps?: Ps;
   phase?: Phase;
   /** 開いた依頼の状態（新しい・聞いている・さばいた） */
-  status?: "new" | "asking" | "done";
+  status?: Status;
   edited?: boolean;
   menuOpen?: boolean;
   /** 依頼をさばける人か（読むだけは false） */
@@ -173,18 +259,7 @@ export function RequestDetail({
   menuOpen,
   canAct = true,
 }: RequestDetailProps) {
-  const title =
-    status === "done"
-      ? "10 月分の請求書の再発行"
-      : status === "asking"
-        ? "管理画面に検索の絞り込みを足したい"
-        : "12 月分の作業報告書もほしい";
-  const who =
-    status === "new"
-      ? "セイコー株式会社 ・ 鈴木 健太 様 ・ 今日 10:20"
-      : status === "asking"
-        ? "京蟻システム株式会社 ・ 大橋 様 ・ 昨日"
-        : "合同会社ミナト ・ 小林 様 ・ 10/30";
+  const { title, who } = CONTENT[status];
   return (
     <article className="k-f11q-detail" aria-labelledby="f11q-title">
       <header className="k-f11q-head">
@@ -214,7 +289,7 @@ export function RequestDetail({
           チケットを作れませんでした。もう一度「受けてチケットにする」を押してください。書いた返事と直した内容は、この画面に残っています。
         </NoticeBox>
       ) : null}
-      <Message />
+      <Message status={status} />
       {status === "asking" ? (
         <Band
           tone="wait"
@@ -238,8 +313,8 @@ export function RequestDetail({
       ) : null}
       {status !== "done" && phase !== "accepted" && phase !== "declined" ? (
         <>
-          <TicketProposal ps={ps} {...(menuOpen ? { menuOpen: true } : {})} />
-          <ReplyBox ps={ps} {...(edited ? { edited: true } : {})} readOnly={!canAct} />
+          <TicketProposal ps={ps} status={status} {...(menuOpen ? { menuOpen: true } : {})} />
+          <ReplyBox ps={ps} status={status} {...(edited ? { edited: true } : {})} readOnly={!canAct} />
           {!canAct ? (
             <Callout tone="info">依頼をさばけるのは、この取引先の担当グループの人です。ここでは読むだけです。</Callout>
           ) : null}

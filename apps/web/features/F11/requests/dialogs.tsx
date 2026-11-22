@@ -34,7 +34,9 @@ export function DeclineDialog({ phase = "input" }: { phase?: "input" | "error" |
         required
         rows={4}
         defaultValue={
-          phase === "error" ? "" : "この内容は保守契約の範囲を超えるため、別のお見積りでご相談させてください。"
+          phase === "error"
+            ? ""
+            : "作業報告書は四半期ごとにまとめてお送りしているため、12 月分だけではお出しできません。1 月に 10〜12 月分をまとめてお送りします。"
         }
         error={phase === "error" ? "理由を書いてください（先方に届きます）" : undefined}
         description="この理由は先方に見えます。"
