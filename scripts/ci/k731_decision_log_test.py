@@ -16,9 +16,9 @@ DECISIONS = ROOT / "01_hearing" / "決定ログ_進行中.md"
 SELF = ROOT / "11_tickets" / "K-731.md"
 COUNT = 33
 # 代表の答えが返って「高本さん・answer=」に直した行：番号 → (日付, 印)。いまは 0 行（答えの記録に番号が付いた物が無い）
-REP_ANSWERED: dict[int, tuple[str, str]] = {}
-# 代表の言葉（控え帳の行・日付と時刻つき・answer= がまだ無い）：番号 → 行に書く字。高本さん・answer= は持たない。answer= が付いたら REP_ANSWERED へ移す
-REP_WORDS = {33: "代表の言葉 2026-11-22 20:05（控え帳）"}
+REP_ANSWERED: dict[int, tuple[str, str]] = {33: ("2026-11-22", "3781e90d23e0")}
+# 代表の言葉（answer= がまだ無い行）：番号 → 行に書く字。高本さん・answer= は持たない。answer= が付いたら REP_ANSWERED へ移す（今は無い）
+REP_WORDS: dict[int, str] = {}
 # 勧めで切った PM の決め（「代表に確認中」を持つ行）。それ以外の行は正本から導いた決めか作り方の決め
 CONFIRMING = set(range(1, 18)) | {24, 26, 30}
 ANSWER = re.compile(r"answer=([0-9a-f]{12})")
@@ -44,7 +44,7 @@ def section_rows() -> tuple[dict[str, str], list[str]]:
 
 class DecisionLogTest(unittest.TestCase):
     def test_K731_DC_001_section_rows(self) -> None:
-        """§153 の表に D-153.1〜33 が順にちょうど 1 回ずつ（n 行目が D-153.n）在り、D-153.33 は「代表の言葉 2026-11-22 20:05（控え帳）」（高本さん・answer=・「PM の決め」を持たない）、ほかはどの行も「PM の決め」を持ち、答えが返っていない行は高本さん・answer= を持たない。勧めで切った行（1〜17・24・26・30）は「代表に確認中」も持つ。決定ログに足す控えと字が同じ"""
+        """§153 の表に D-153.1〜33 が順にちょうど 1 回ずつ（n 行目が D-153.n）在り、D-153.33 は代表の決め（2026-11-22 高本さん・answer=3781e90d23e0）、ほかはどの行も「PM の決め」を持ち、答えが返っていない行は高本さん・answer= を持たない。勧めで切った行（1〜17・24・26・30）は「代表に確認中」も持つ。決定ログに足す控えと字が同じ"""
         rows, order = section_rows()
         self.assertEqual(order, [f"D-153.{n}" for n in range(1, COUNT + 1)], "表の並び（trace_gate は表の何行目かで番号を数える）")
         bad: list[str] = []
