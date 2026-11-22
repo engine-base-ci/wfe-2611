@@ -569,7 +569,7 @@ describe("K-560 詳細の答えの本文・項目・確認項目の数・結果�
       required: true,
       description: "先方の締めに合わせる",
     });
-    const b = await putField(w, { name: "取引先区分", type: "select", position: 1, options: opt });
+    const b = await putField(w, { name: "契約区分", type: "select", position: 1, options: opt });
     const c = await putField(w, { name: "金額", type: "number", position: 3 });
     await putValue(w, t.id, a, "2026-12-15");
     await putValue(w, t.id, b, opt[1]!.id);

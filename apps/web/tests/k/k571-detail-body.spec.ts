@@ -236,7 +236,7 @@ test("K571-UI-009 右のパネルのタブ：項目（今いる・aria-current�
   await expect(tabs.getByRole("button", { name: "高本のAI" })).toHaveAttribute("aria-disabled", "true");
 });
 
-test("K571-UI-010 項目の並び：担当（担当者・承認する人・優先度）・日付と時間（開始日・期限・予定時間・実績時間と、日付の会社の項目）・関連（グループ・取引先・節目・親と、ほかの会社の項目）・確認項目の 4 つの区。会社の項目は用意してある項目と同じ並びに入る（見出しで分けない）", async ({
+test("K571-UI-010 項目の並び：担当（担当者・承認する人・優先度）・日付と時間（開始日・期限・予定時間・実績時間と、日付の会社の項目）・関連（グループ・節目・親と、ほかの会社の項目）・確認項目の 4 つの区。会社の項目は用意してある項目と同じ並びに入る（見出しで分けない）", async ({
   page,
 }) => {
   await mockDetail(page);
@@ -246,9 +246,7 @@ test("K571-UI-010 項目の並び：担当（担当者・承認する人・優�
   const names = async (sec: string) =>
     (await panel(page).locator(`section[aria-label="${sec}"] dt`).allInnerTexts()).map((x) => x.trim());
   expect(await names("日付と時間")).toEqual(["開始日", "期限", "予定時間", "実績時間", "支払期日"]);
-  expect(await names("関連")).toEqual(
-    expect.arrayContaining(["グループ", "取引先", "節目", "親", "PJコード", "請求額", "分類"]),
-  );
+  expect(await names("関連")).toEqual(expect.arrayContaining(["グループ", "節目", "親", "PJコード", "請求額", "分類"]));
   await expect(field(page, "担当者").locator("dd .k-detail-who")).toContainText("高本");
   await expect(field(page, "グループ")).toContainText("営業（EG）");
 });

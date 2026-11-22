@@ -153,7 +153,7 @@ describe("K-60 チケットを作る：状態 × 入口 × 利用者の状態（
     expect(await ticketsIn(T.tenantId)).toBe(before);
   });
 
-  it("K60-API-006 無し × 口を直に × 取引先の人・運営の人：403。何もできない", async () => {
+  it("K60-API-006 無し × 口を直に × 先方の人（ゲスト）・運営の人：403。何もできない", async () => {
     const before = await ticketsIn(T.tenantId);
     for (const role of ["client", "ops"] as const)
       expect((await create({ ...writer, auth: f.as(writer, role) })).status).toBe(403);
@@ -596,7 +596,7 @@ describe("K-60 書きかけの下書き（サーバーに残す・D-128.138）",
     expect(list.map((d) => d.draft_id)).not.toContain(a);
   });
 
-  it("K60-API-041 閲覧のみの人の下書き口・取引先の人：自分の下書きは読み書きできる（作るのは 403）／取引先の人は 403", async () => {
+  it("K60-API-041 閲覧のみの人の下書き口・先方の人（ゲスト）：自分の下書きは読み書きできる（作るのは 403）／先方の人（ゲスト）は 403", async () => {
     const r = await f.req("POST", "/me/ticket-drafts", {
       body: { draft_id: randomUUID(), body: {} },
       headers: f.as(viewer, "client"),
@@ -682,7 +682,7 @@ describe("K-60 書きかけの下書き（サーバーに残す・D-128.138）",
 });
 
 describe("K-60 選ぶ欄と詳細の口の守り", () => {
-  it("K60-API-042 ログインしていない人は 401、取引先の人は 403（作る・種別・グループ・詳細）", async () => {
+  it("K60-API-042 ログインしていない人は 401、先方の人（ゲスト）は 403（作る・種別・グループ・詳細）", async () => {
     const t = await createOk(writer);
     for (const [m, path] of [
       ["POST", "/tickets"],

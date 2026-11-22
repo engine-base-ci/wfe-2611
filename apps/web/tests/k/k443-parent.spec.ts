@@ -53,7 +53,7 @@ const search = (p: Page) => dlg(p).getByRole("textbox", { name: "番号か題名
 const pick = (p: Page, name: RegExp | string) => dlg(p).getByRole("radio", { name });
 const decide = (p: Page) => dlg(p).getByRole("button", { name: "親にする", exact: true });
 const cancel = (p: Page) => dlg(p).getByRole("button", { name: "やめる", exact: true });
-const copyBox = (p: Page) => dlg(p).getByRole("checkbox", { name: "親の担当・取引先・節目を写す", exact: true });
+const copyBox = (p: Page) => dlg(p).getByRole("checkbox", { name: "親の担当・節目を写す", exact: true });
 /** 作る面の見出しの上の入口と札（`.k-f4d-parent`）。項目の表の「親」の行は rowEntry・rowChip */
 const entryBtn = (p: Page) => p.locator(".k-f4d-parent").getByRole("button", { name: ENTRY, exact: true });
 const chip = (p: Page) => p.locator(".k-f4d-parent .k-f4-par-chip");

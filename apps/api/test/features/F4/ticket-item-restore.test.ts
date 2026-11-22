@@ -154,11 +154,11 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
   });
   it("K576-API-003 優先度を高に戻す：前に高へ変えた行の理由が残っていれば、その理由で戻る", async () => {
     const t = await fresh();
-    await line(t.id, [{ field: "priority", from: "中", to: "高", note: "取引先が急いでいる" }]);
+    await line(t.id, [{ field: "priority", from: "中", to: "高", note: "先方が急いでいる" }]);
     await line(t.id, [{ field: "priority", from: "高", to: "中" }]);
     const out = await ok(await go(w.writer, t.id, { from: 2, to: 3 }));
     expect(out.restored.map((x) => x.field)).toEqual(["priority"]);
-    expect(await row(t.id)).toMatchObject({ priority: "high", priority_reason: "取引先が急いでいる" });
+    expect(await row(t.id)).toMatchObject({ priority: "high", priority_reason: "先方が急いでいる" });
   });
   it("K576-API-004 優先度を高に戻す理由が残っていない（作ったときから高）：その項目だけ戻せず訳が付く。ほかの項目は戻る", async () => {
     const t = await fresh();
@@ -563,7 +563,7 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
   it("K576-API-026 優先度の字：K-440 の口（updateTicket）が本物に書く変更の行の字「中」「高」と、戻す値の決め方が合う。本物の口で 中 → 高（理由つき）に変えた履歴を点 1 に戻すと中に戻り、理由は空になる", async () => {
     const t = await fresh();
     const patched = await h.call(w.writer, "PATCH", `/tickets/${t.id}`, {
-      body: { priority: "high", priority_reason: "取引先が急いでいる" },
+      body: { priority: "high", priority_reason: "先方が急いでいる" },
     });
     expect(patched.status, await patched.clone().text()).toBe(200);
     const last = (
@@ -572,7 +572,7 @@ describe("K-576 項目の変更を点の形に戻す（restoreTicketItems・本�
         [t.id],
       )
     ).rows[0]!;
-    expect(last.changes[0]).toMatchObject({ field: "priority", from: "中", to: "高", note: "取引先が急いでいる" });
+    expect(last.changes[0]).toMatchObject({ field: "priority", from: "中", to: "高", note: "先方が急いでいる" });
     const out = await ok(await go(w.writer, t.id, { from: 1, to: 2 }));
     expect(out.restored.map((x) => x.field)).toEqual(["priority"]);
     expect(await row(t.id)).toMatchObject({ priority: "mid", priority_reason: null });

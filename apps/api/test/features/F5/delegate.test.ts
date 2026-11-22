@@ -198,7 +198,7 @@ describe("K-62 AI に任せる：状態 × 入口 × 利用者の状態（人が
     expect((await systemLines(t))[0]!.body).toContain("佐藤のAI");
   });
 
-  it("K62-API-024 どれでも × 見るだけの人・取引先の人・運営の人：403。何も積まない", async () => {
+  it("K62-API-024 どれでも × 見るだけの人・先方の人（ゲスト）・運営の人：403。何も積まない", async () => {
     const t = await k.ticket(owner);
     expect((await k.delegate(viewer, t)).status).toBe(403);
     for (const role of ["client", "ops"] as const) {

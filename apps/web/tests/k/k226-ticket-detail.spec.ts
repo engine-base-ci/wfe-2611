@@ -339,11 +339,11 @@ test("K226-UI-015 日付と時間：開始日と期限は「MM/DD（曜）」・
   await expect(due.getByRole("button", { name: "期限を変える" })).toHaveCount(1);
 });
 
-test("K226-UI-016 関連と優先度：グループは名前と接頭辞「営業（EG）」・取引先・節目・親は空（会社の項目が無い答え）。優先度は担当の区に中（high は高）。グループの口が 500 ならグループだけ空（K-571 で分類の区を関連・担当に分けた）", async ({
+test("K226-UI-016 関連と優先度：グループは名前と接頭辞「営業（EG）」・節目・親は空（会社の項目が無い答え）。優先度は担当の区に中（high は高）。グループの口が 500 ならグループだけ空（K-571 で分類の区を関連・担当に分けた）", async ({
   page,
 }) => {
   const m = await open(page);
-  expect(omit(await fieldsOf(page, "関連"), "親")).toEqual({ グループ: "営業（EG）", 取引先: "", 節目: "" });
+  expect(omit(await fieldsOf(page, "関連"), "親")).toEqual({ グループ: "営業（EG）", 節目: "" });
   expect((await fieldsOf(page, "担当"))["優先度"]).toBe("中");
   m.on.ticket = () => ({ status: 200, body: { data: detail({ stage: "doing" }, { priority: "high" }) } });
   await page.reload();

@@ -145,12 +145,12 @@ describe("K-62 AI に任せる：PC が取る・様子を返す・終わる（PC
 
   it("K62-API-029 待っている × PC が取る：受け取った PC（bridge_jobs.taken_session_id）をその PC のセッションにする（D-128.163）。渡す中身はチケットから組み、許可は「聞く」", async () => {
     const { p, pc } = await fresh("受け取る人");
-    const { d, job } = await started(p, pc, "取引先 A への見積を作る");
+    const { d, job } = await started(p, pc, "先方 A への見積を作る");
     expect(
       (await k.q("select taken_session_id from bridge_jobs where id = $1", [d.job_id]))[0]!["taken_session_id"],
     ).toBe(pc.sessionId);
     expect(job).toMatchObject({ kind: "ticket", permission_mode: "manual", conversation_id: null });
-    expect(String(job["prompt"])).toContain("取引先 A への見積を作る"); // 目的
+    expect(String(job["prompt"])).toContain("先方 A への見積を作る"); // 目的
     expect(String(job["prompt"])).toContain("金額と内訳がそろっている"); // 完了の条件
     expect(String(job["prompt"])).toContain("前回の見積を読む"); // 実施事項
     expect(job["ticket_id"]).toBeTruthy();
@@ -1107,7 +1107,7 @@ describe("K-62 AI に任せる：回 2 の確かめで出た守りと形（契�
 
   it("K62-API-071 チケットの仕事の結果は本人の書いたまま成果物に残す（空白・空行・「[[覚える: …]]」も消さない）。個人の記憶には書かない（会話の仕事だけの後処理・D-105.1 はチケットの仕事に効かない）", async () => {
     const { p, pc } = await fresh("書いたまま残す人");
-    const raw = "  見積\n\n\n\n  1 行目 [[覚える: 取引先Aは値引き不可]] \n";
+    const raw = "  見積\n\n\n\n  1 行目 [[覚える: 先方Aは値引き不可]] \n";
     const { t, d } = await started(p, pc);
     expect(await data(await k.finish(pc, d.job_id, { state: "done", result: raw }))).toMatchObject({
       outcome: "awaiting_approval",

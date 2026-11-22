@@ -409,7 +409,7 @@ describe("K-92 一覧の口：見える範囲（口と行の守りの 2 重）",
       expect(ids(await listOk(w.me, q)), q).toEqual([]);
   });
 
-  it("K92-API-020 取引先の人・運営の人（預かりの許可なし）は 403。ログインなしは 401・同意し直しが要るセッションは 403・E-AUTH-010", async () => {
+  it("K92-API-020 先方の人（ゲスト）・運営の人（預かりの許可なし）は 403。ログインなしは 401・同意し直しが要るセッションは 403・E-AUTH-010", async () => {
     const w = await world();
     await make(w);
     for (const role of ["client", "ops"] as const) {

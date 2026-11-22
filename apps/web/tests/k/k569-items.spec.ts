@@ -37,7 +37,7 @@ import {
 } from "./items-mock";
 import { matchMock } from "./stage2-match";
 
-const CORE = ["状態", "担当者", "優先度", "節目", "開始日", "期限", "予定時間", "実績時間", "親", "取引先"];
+const CORE = ["状態", "担当者", "優先度", "節目", "開始日", "期限", "予定時間", "実績時間", "親"];
 const CUSTOM = MASTER_ALL.map((f) => f.name);
 const clean = (t: string): string => t.replace(/[＊\s]/g, "");
 const namesOf = async (page: Page): Promise<string[]> =>
@@ -56,13 +56,13 @@ async function edit(page: Page, name: string, text: string): Promise<void> {
 }
 const detail = (page: Page, _m: FieldsMock): Promise<void> => openHost(page, { mode: "detail" });
 
-test("K569-UI-001 作る面の表の並び：名前「項目」のグループの中に、用意してある項目（状態・担当者・優先度・節目・開始日・期限・予定時間・実績時間・親・取引先）の後ろへ会社の 8 つがマスタの並びで続き、見出しで分かれず、どの行も同じ組の形", async ({
+test("K569-UI-001 作る面の表の並び：名前「項目」のグループの中に、用意してある項目（状態・担当者・優先度・節目・開始日・期限・予定時間・実績時間・親）の後ろへ会社の 8 つがマスタの並びで続き、見出しで分かれず、どの行も同じ組の形", async ({
   page,
 }) => {
   await mockFields(page);
   await openHost(page, { mode: "create" });
   await expect(grid(page).getByLabel("社内メモ", { exact: true })).toBeVisible();
-  expect((await namesOf(page)).slice(0, 18)).toEqual([...CORE, ...CUSTOM]);
+  expect((await namesOf(page)).slice(0, 17)).toEqual([...CORE, ...CUSTOM]);
   await expect(grid(page).locator("h2, h3")).toHaveCount(0);
   for (const n of [...CORE, ...CUSTOM]) {
     await expect(pairOf(page, n)).toHaveCount(1);
@@ -239,9 +239,9 @@ test("K569-UI-009 会社の項目が 0 件・読めない：0 件は用意して
 }) => {
   const m = await mockFields(page, { masters: { [KIND_A]: [] } });
   await openHost(page, { mode: "create" });
-  expect((await namesOf(page)).slice(0, 10)).toEqual(CORE);
+  expect((await namesOf(page)).slice(0, 9)).toEqual(CORE);
   await expect(page.getByText("会社の項目を読めませんでした")).toHaveCount(0);
-  expect(await namesOf(page)).toHaveLength(10);
+  expect(await namesOf(page)).toHaveLength(9);
   m.masters[KIND_A] = MASTER_ALL;
   m.kindsStatus = 503;
   await openHost(page, { mode: "create" });
@@ -256,7 +256,7 @@ test("K569-UI-009 会社の項目が 0 件・読めない：0 件は用意して
   await expect(page.getByText("会社の項目を読めませんでした")).toHaveCount(0);
 });
 
-test("K569-UI-010 差し込み口と押せない形：slot=due の頁は期限の行に渡したボタンが出て押すと印が出る・渡さない頁は日付の欄・節目と取引先は aria-disabled・押しても Enter でも選択肢も口も出ない", async ({
+test("K569-UI-010 差し込み口と押せない形：slot=due の頁は期限の行に渡したボタンが出て押すと印が出る・渡さない頁は日付の欄・節目は aria-disabled・押しても Enter でも選択肢も口も出ない", async ({
   page,
 }) => {
   const m = await mockFields(page);
@@ -264,7 +264,7 @@ test("K569-UI-010 差し込み口と押せない形：slot=due の頁は期限�
   await expect(pairOf(page, "期限").getByRole("button", { name: "期限", exact: true })).toBeVisible();
   await pairOf(page, "期限").getByRole("button", { name: "期限", exact: true }).click();
   await expect(page.getByText("期限を渡した", { exact: true })).toBeVisible();
-  for (const n of ["節目", "取引先"]) {
+  for (const n of ["節目"]) {
     const c = pairOf(page, n).getByRole("combobox", { name: n, exact: true });
     await expect(c).toHaveAttribute("aria-disabled", "true");
     await c.click({ force: true });
@@ -591,8 +591,8 @@ test("K569-UI-026 キーボード：先方の担当者名から Tab で 分類�
   await expect(grid(page).getByRole("textbox", { name: "社内メモ", exact: true })).toBeFocused();
 });
 
-// ---------------------------------------------------------------- 下絵との突き合わせ（会社の項目の行＝表の 11 番目から。位置は比べない）
-const R = ".k-f4d-grid > .k-f4d-pair:nth-child(n+11):nth-child(-n+18)";
+// ---------------------------------------------------------------- 下絵との突き合わせ（会社の項目の行＝表の 10 番目から。位置は比べない）
+const R = ".k-f4d-grid > .k-f4d-pair:nth-child(n+10):nth-child(-n+17)";
 const pair = (name: string, sel: string, props: string[]): FidelityPair => ({
   name,
   role: name,
