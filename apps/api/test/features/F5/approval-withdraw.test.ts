@@ -327,27 +327,34 @@ describe("K-733 承認を取り下げる：状態 × 入口 × 利用者の状�
     expect(await lines(t.id)).toHaveLength(0);
   });
 
-  it("K733-API-016 手順 S3「お知らせ」：取り下げた人が任せた人と違うときだけ、任せた人の受け箱に 1 件（成果物の中身は入れない）。自分が任せた物を取り下げたときは出さない。受け箱に書けなければ 503・E-PAGE-003 で全部戻る", async () => {
+  it("K733-API-016 手順 S3「お知らせ」：お知らせは今の担当者だけに 1 件。取り下げた人が担当者と違う（担当者が替わった後）ときだけ担当者の受け箱に 1 件（成果物の中身は入れない）。任せた人には出さない・取り下げた人が担当者なら自分あては出さない。受け箱に書けなければ 503・E-PAGE-003 で全部戻る", async () => {
+    // 担当者が替わった後：boss が承認した物を、今の担当者 writer に知らせる
     const t = await ticket();
     const a = await approved(t); // 任せたのは a.by（boss でない）
-    const before = await noticesOf(a.by.id);
+    await f.admin.query("update tickets set assignee_member_id = $2 where id = $1", [t.id, writer.id]);
+    const beforeAssignee = await noticesOf(writer.id);
+    const beforeBy = await noticesOf(a.by.id);
     expect((await withdrawApproval(boss, a.approvalId)).status).toBe(201);
-    expect(await noticesOf(a.by.id)).toBe(before + 1);
+    expect(await noticesOf(writer.id)).toBe(beforeAssignee + 1);
+    expect(await noticesOf(a.by.id)).toBe(beforeBy);
     const p = await one<{ payload: Record<string, unknown> }>(
       "select payload from notifications where member_id = $1 and event_kind_id = 'approval.withdrawn' order by created_at desc limit 1",
-      [a.by.id],
+      [writer.id],
     );
     expect(p.payload).toMatchObject({ ticket_id: t.id });
     expect(JSON.stringify(p.payload)).not.toContain("株式会社サンプル");
-    const mine = await team("自分で任せる人");
-    const t2 = await ticket({ assignee: mine.by });
-    const a2 = await approved(t2, { by: mine });
-    const own = await noticesOf(mine.by.id);
-    expect((await withdrawApproval(mine.by, a2.approvalId)).status).toBe(201);
-    expect(await noticesOf(mine.by.id)).toBe(own);
-    // 受け箱が書けない
+    // 取り下げた人が今の担当者 → 自分あては出さない・任せた人にも出さない
+    const t2 = await ticket();
+    const a2 = await approved(t2);
+    const own = await noticesOf(boss.id);
+    const ownBy = await noticesOf(a2.by.id);
+    expect((await withdrawApproval(boss, a2.approvalId)).status).toBe(201);
+    expect(await noticesOf(boss.id)).toBe(own);
+    expect(await noticesOf(a2.by.id)).toBe(ownBy);
+    // 受け箱が書けない（担当者が替わった物）
     const t3 = await ticket();
     const a3 = await approved(t3);
+    await f.admin.query("update tickets set assignee_member_id = $2 where id = $1", [t3.id, writer.id]);
     await f.admin.query(
       `create or replace function public.k733_fail_notice() returns trigger language plpgsql as $$
        begin if new.event_kind_id = 'approval.withdrawn' then raise exception 'K-733 試験：受け箱に書けない'; end if; return new; end $$`,

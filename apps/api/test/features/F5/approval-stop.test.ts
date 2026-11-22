@@ -263,19 +263,15 @@ describe("K-732 承認待ちを止める：状態 × 入口 × 利用者の状�
     expect(await stopLines(t.id)).toHaveLength(0);
   });
 
-  it("K732-API-014 手順 S3「お知らせ」：止めた人が任せた人と違うときだけ、任せた人の受け箱に 1 件（二度押しでも 1 件・成果物の中身は入れない）。自分が任せた物を止めたときは出さない", async () => {
+  it("K732-API-014 お知らせ：止められるのは承認する人（今の担当者）だけなので、止める口は受け箱（approval.stopped）に何も書かない。任せた人にも担当者本人にも増えない（二度押しでも増えない・担当者だけに出す決めで、止めた本人が担当者なら自分あては出さない・D-153.7）", async () => {
     const t = await ticket();
-    const d = await delegated(t); // 任せたのは d.by（boss でない）
-    const before = await noticesOf(d.by.id);
+    const d = await delegated(t); // 任せたのは d.by（boss でない）・担当者は boss
+    const beforeBy = await noticesOf(d.by.id);
+    const beforeBoss = await noticesOf(boss.id);
     expect((await stopApproval(boss, d.approvalId)).status).toBe(201);
     expect((await stopApproval(boss, d.approvalId)).status).toBe(409);
-    expect(await noticesOf(d.by.id)).toBe(before + 1);
-    const p = await one<{ payload: Record<string, unknown> }>(
-      "select payload from notifications where member_id = $1 and event_kind_id = 'approval.stopped' order by created_at desc limit 1",
-      [d.by.id],
-    );
-    expect(p.payload).toMatchObject({ ticket_id: t.id });
-    expect(JSON.stringify(p.payload)).not.toContain("株式会社サンプル");
+    expect(await noticesOf(d.by.id)).toBe(beforeBy);
+    expect(await noticesOf(boss.id)).toBe(beforeBoss);
     // 自分で任せた物を自分で止める
     const mine = await team("自分で任せる人");
     const t2 = await ticket({ assignee: mine.by });
@@ -283,36 +279,6 @@ describe("K-732 承認待ちを止める：状態 × 入口 × 利用者の状�
     const own = await noticesOf(mine.by.id);
     expect((await stopApproval(mine.by, d2.approvalId)).status).toBe(201);
     expect(await noticesOf(mine.by.id)).toBe(own);
-    // 任せた人がもう今のメンバーでない（止められている）ときは、受け箱を書かず、止めるは通る（503 にしない）
-    const gone = await team("止められた任せた人");
-    const t3 = await ticket();
-    const d3 = await delegated(t3, { by: gone });
-    await f.admin.query("update members set suspended_at = now() where id = $1", [gone.by.id]);
-    const before3 = await noticesOf(gone.by.id);
-    expect((await stopApproval(boss, d3.approvalId)).status).toBe(201);
-    expect(await noticesOf(gone.by.id)).toBe(before3);
-  });
-
-  it("K732-API-015 手順 S3「お知らせ」が失敗（受け箱の書き込みが例外）：503・E-PAGE-003。同じ取引なので承認の行も段も切り替わらない", async () => {
-    const t = await ticket();
-    const d = await delegated(t);
-    await f.admin.query(
-      `create or replace function public.k732_fail_notice() returns trigger language plpgsql as $$
-       begin if new.event_kind_id = 'approval.stopped' then raise exception 'K-732 試験：受け箱に書けない'; end if; return new; end $$`,
-    );
-    await f.admin.query(
-      "create trigger k732_fail_notice before insert on notifications for each row execute function public.k732_fail_notice()",
-    );
-    try {
-      const r = await stopApproval(boss, d.approvalId);
-      expect(r.status).toBe(503);
-      expect((await json(r)).code).toBe("E-PAGE-003");
-    } finally {
-      await f.admin.query("drop trigger if exists k732_fail_notice on notifications");
-      await f.admin.query("drop function if exists public.k732_fail_notice()");
-    }
-    expect(await approvalRow(d.approvalId)).toMatchObject({ decision: null });
-    expect(await audits(d.approvalId)).toBe(0);
   });
 
   it("K732-API-016 守りの判定で例外（書けるかの判定が壊れた）：503・E-PAGE-003。何も書かない。DB の関数の守り（2 層目）：security definer・search_path に pg_temp・public から外し kaname_app だけ。承認する人でない文脈で直に呼ぶと { error: not_approver }", async () => {

@@ -1,12 +1,11 @@
 "use client";
-// 段 6 core の下絵（チケットの詳細の側）：止める・取り下げる・確認の表・自分で直す・差し戻す・試し打ち・完了の後・作って AI に任せる。
+// 段 6 core の下絵（チケットの詳細の側）：止める・取り下げる・確認の表・自分で直す・差し戻す・試し打ち・完了の後。
 //   どの状態も代表に聞くことの ★（勧め）の形で描く。ticket はその状態を本物にする画面の葉（切り方.md 1 章）。
 import type { ReactNode } from "react";
-import { Band, BandLine, Button, Prose, Shell, Toaster } from "@/components/k";
+import { Band, BandLine, Button } from "@/components/k";
 import { ArtifactCardMore, SelfEditSurface } from "@/features/F5/more/artifact";
 import {
   ApprovalBand,
-  CannotDelegateBand,
   CompletedBand,
   DryBand,
   ExecutingBand,
@@ -16,7 +15,7 @@ import {
   StoppedBand,
   TrailLine,
 } from "@/features/F5/more/bands";
-import { ChecksTable, checksSummary, type CheckRow } from "@/features/F5/more/checks";
+import { ActivityLog, ChecksTable, checksSummary, type CheckRow } from "@/features/F5/more/checks";
 import {
   ApproveConfirmMore,
   DryConfirm,
@@ -25,7 +24,6 @@ import {
   StopRunConfirm,
   WithdrawConfirm,
 } from "@/features/F5/more/dialogs";
-import "@/features/F4/create-ticket/create-ticket.css";
 import type { Theme } from "@/lib/theme";
 import { ME, TicketPage } from "./core-page";
 
@@ -51,11 +49,11 @@ const ROWS_FAILED: readonly CheckRow[] = [
 const summary = (rows: readonly CheckRow[]) => `成果物は 11/01 09:12 に作成 ・ 確認 ${checksSummary(rows)}`;
 const REASON = "10/19 の追加対応は無償なので外してください";
 
-type ApprovalOpts = { extra?: ReactNode; card?: ReactNode; rows?: readonly CheckRow[]; edited?: string };
+type ApprovalOpts = { extra?: ReactNode; card?: ReactNode; rows?: readonly CheckRow[]; edited?: string; log?: boolean };
 type Parts = { band: ReactNode; below: ReactNode };
 
 /** 承認待ちの帯の並び：帯・成果物のカード・確認の表 */
-function approval({ extra, card, rows = ROWS, edited }: ApprovalOpts = {}): Parts {
+function approval({ extra, card, rows = ROWS, edited, log = false }: ApprovalOpts = {}): Parts {
   return {
     band: (
       <>
@@ -67,6 +65,7 @@ function approval({ extra, card, rows = ROWS, edited }: ApprovalOpts = {}): Part
       <>
         {card ?? <ArtifactCardMore version={1} />}
         <ChecksTable rows={rows} {...(edited ? { edited } : {})} />
+        {log ? <ActivityLog rows={rows} /> : null}
       </>
     ),
   };
@@ -118,10 +117,12 @@ export function ticketView(id: string, theme: Theme): ReactNode | null {
       return page(
         "doing",
         <>
-          <Refused>この AI を止められるのは、任せた人と担当者です</Refused>
+          <Refused>この AI を止められるのは担当者です</Refused>
           <RunningBand />
         </>,
       );
+    case "stop-approval-denied":
+      return aw({ extra: <Refused>承認待ちを止められるのは、承認する人だけです</Refused> });
     case "withdraw-band":
       return page("doing", <QueuedBand />);
     case "withdraw-confirm":
@@ -137,14 +138,23 @@ export function ticketView(id: string, theme: Theme): ReactNode | null {
         </>,
       );
     case "checks-table":
-      return aw();
+      return aw({ log: true });
     case "checks-failed":
       return page(
         "doing",
-        <Band tone="danger" role="alert" title="高本のAI が止まりました" acts={<Button>AI に任せる</Button>}>
+        <Band
+          tone="danger"
+          role="alert"
+          title="高本のAI が止まりました"
+          sub={`確認 ${checksSummary(ROWS_FAILED)}`}
+          acts={<Button>AI に任せる</Button>}
+        >
           <BandLine>金額が見積 EG-097 の月額と合いませんでした</BandLine>
         </Band>,
-        <ChecksTable rows={ROWS_FAILED} />,
+        <>
+          <ChecksTable rows={ROWS_FAILED} />
+          <ActivityLog rows={ROWS_FAILED} />
+        </>,
       );
     case "checks-approve-modal":
       return aw(
@@ -213,50 +223,7 @@ export function ticketView(id: string, theme: Theme): ReactNode | null {
       return aw({ extra: <DryBand kind="stopped" /> });
     case "complete-done-band":
       return page("done", <CompletedBand />);
-    case "create-delegate-form":
-      return <CreateFace theme={theme} />;
-    case "create-delegate-failed":
-      return page(
-        "doing",
-        <CannotDelegateBand />,
-        <TrailLine time="11/01 17:44">高本がチケットを作り、AI に任せようとしました</TrailLine>,
-      );
     default:
       return null;
   }
-}
-
-/** 作る面の足：［作って AI に任せる］が押せる（面の中身は F4 の作る面。ここは下の足と、見出しの 1 枚だけ） */
-function CreateFace({ theme }: { theme: Theme }) {
-  return (
-    <Toaster>
-      <Shell
-        role="R1"
-        screen="tickets"
-        crumbs={[{ label: "チケット", href: "/tickets" }, { label: "作る" }]}
-        workspace={{ name: "ENGINE BASE", initial: "E" }}
-        member={{ name: ME, initial: "高" }}
-        bridgeConnected
-        theme={theme}
-      >
-        <section className="k-root k-page" aria-label="チケットを作る">
-          <a className="k-more-back" href="/tickets">
-            <span aria-hidden="true">‹</span> チケットを作る
-          </a>
-          <div className="k-create-card">
-            <h2>セイコー様へ 12 月分の請求書を送る</h2>
-            <Prose>目的：セイコー様に 12 月分の保守費を請求し、12/31 までに入金してもらう。</Prose>
-          </div>
-          <div className="k-create-foot k-more-create-foot">
-            <p>作るとチケットになり、担当者に知らせが届きます</p>
-            <div className="k-create-foot-acts k-more-create-acts">
-              <Button variant="outlined">下書きのまま閉じる</Button>
-              <Button variant="outlined">作る</Button>
-              <Button>作って AI に任せる</Button>
-            </div>
-          </div>
-        </section>
-      </Shell>
-    </Toaster>
-  );
 }

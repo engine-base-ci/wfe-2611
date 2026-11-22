@@ -2,12 +2,14 @@
 // 承認待ちの残りの下絵（段 6 core・束 E）：札と並べ替え（K-749）・決めた履歴の板（K-751）・続けて裁く（K-752）・まとめて承認（押せない形）。
 //   表の枠は今の承認待ち（approve.css の .k-ap-*）を使い回し、新しい形は「確認」の列（AI が確かめた 3 ・ 人が確かめた 1 ・ まだ 1）と札・並べ替え。
 //   札のうち「上位の承認」「判断を仰がれた」は物がまだ無いので押せない形。「決まりの例外」「やり方を広げる」は札から外した（聞くこと 8）。
+//   まとめて承認（K-769）：行に選ぶ四角・［まとめて承認（全部）］・選んだ N 件の帯（聞くこと 9）。
 import { Dialog as D } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import { Fragment } from "react";
 import { Button, Empty } from "@/components/k";
 import { ArtifactCardMore } from "./artifact";
 import { ChecksTable, type CheckRow } from "./checks";
+import { Choice, PickBox } from "./choice";
 import "@/features/F5/approve-complete/approve.css";
 import "@/features/F5/delegate/delegate.css";
 import "./more.css";
@@ -29,7 +31,7 @@ export const CHIPS_ALL: readonly ChipView[] = [
   { label: "上位の承認", inert: true },
   { label: "判断を仰がれた", inert: true },
 ];
-export const SORTS = ["期限の近い順", "承認待ちになった順", "題名の順"] as const;
+export const SORTS = ["期限の近い順", "新しく承認待ちになった順", "題名の順"] as const;
 
 export function QueueTools({ chips, sort = SORTS[0], sortOpen = false }: { chips: readonly ChipView[]; sort?: string; sortOpen?: boolean }) {
   return (
@@ -63,8 +65,8 @@ export function QueueTools({ chips, sort = SORTS[0], sortOpen = false }: { chips
             </ul>
           ) : null}
         </span>
-        <Button variant="outlined" size="sm" className="k-more-bulk" {...INERT}>
-          選んだものをまとめて承認
+        <Button variant="outlined" size="sm" className="k-more-bulk">
+          まとめて承認（全部）
         </Button>
         <Button variant="outlined" size="sm">
           決めた履歴
@@ -82,17 +84,17 @@ export interface QRow {
   title: string;
   note?: string;
   from: string;
-  /** 確認の列：「AI が確かめた 3 ・ 人が確かめた 1 ・ まだ 1」／「検査なし」／空は — */
+  /** 確認の列：「4 ／ 5 済み」（数だけ）／「検査なし」／空は — */
   check: string;
   due: string;
   late?: boolean;
   acts: "approve" | "look" | "handover";
 }
 export const QROWS: readonly QRow[] = [
-  { group: "期限切れ", alert: true, kind: "AI の成果物", number: "EG-128", title: "セイコー様へ 11 月分の請求書を送る", note: "承認するとメールを送る（取り消せない）", from: "高本のAI", check: "AI が確かめた 3 ・ 人が確かめた 1 ・ まだ 1", due: "11/01", late: true, acts: "look" },
-  { group: "今日", kind: "AI の成果物", number: "KR-031", title: "入金の照合（10 月分）を記録する", note: "承認すると会計に記録する（戻せる）", from: "高本のAI", check: "AI が確かめた 3 ・ 人が確かめた 0 ・ まだ 0", due: "11/02（今日）", acts: "approve" },
+  { group: "期限切れ", alert: true, kind: "AI の成果物", number: "EG-128", title: "セイコー様へ 11 月分の請求書を送る", note: "承認するとメールを送る（取り消せない）", from: "高本のAI", check: "4 ／ 5 済み", due: "11/01", late: true, acts: "look" },
+  { group: "今日", kind: "AI の成果物", number: "KR-031", title: "入金の照合（10 月分）を記録する", note: "承認すると会計に記録する（戻せる）", from: "高本のAI", check: "3 ／ 3 済み", due: "11/02（今日）", acts: "approve" },
   { group: "7 日以内", kind: "渡された", number: "EG-119", title: "問い合わせ（山田様）に一次返信する", note: "理由：先方と面識がある ・ 返事の期限 11/03", from: "佐藤 花子", check: "", due: "11/03", acts: "handover" },
-  { group: "7 日以内", kind: "AI の成果物", number: "EG-127", title: "発注ナビ 応募文を出す", note: "承認すると 3 社に応募する（外に出る）", from: "高本のAI", check: "AI が確かめた 2 ・ 人が確かめた 0 ・ まだ 1", due: "11/04", acts: "look" },
+  { group: "7 日以内", kind: "AI の成果物", number: "EG-127", title: "発注ナビ 応募文を出す", note: "承認すると 3 社に応募する（外に出る）", from: "高本のAI", check: "2 ／ 3 済み", due: "11/04", acts: "look" },
 ];
 
 function RowActs({ r }: { r: QRow }) {
@@ -111,7 +113,10 @@ function RowActs({ r }: { r: QRow }) {
   );
 }
 
-export function QueueTable({ rows }: { rows: readonly QRow[] }) {
+/** まとめて承認で選べる行（AI の成果物。渡された物は［受ける］［断る］で 1 件ずつ） */
+const pickable = (r: QRow): boolean => r.kind === "AI の成果物";
+
+export function QueueTable({ rows, picked = [] }: { rows: readonly QRow[]; picked?: readonly string[] }) {
   const groups = [...new Set(rows.map((r) => r.group))];
   return (
     <div className="k-ap-scroll k-more-qtable">
@@ -119,9 +124,9 @@ export function QueueTable({ rows }: { rows: readonly QRow[] }) {
         <thead>
           <tr>
             <th scope="col">
-              <input type="checkbox" disabled aria-label="まとめて選べるものをすべて選ぶ" />
+              <PickBox checked={false} label="まとめて選べるものをすべて選ぶ" />
             </th>
-            {["決めること", "種別", "番号", "題名", "誰から", "確認", "期限"].map((h) => (
+            {["種別", "番号", "題名", "誰から", "確認", "期限"].map((h) => (
               <th key={h} scope="col">{h}</th>
             ))}
             <th scope="col" className="k-ap-end">その場で決める</th>
@@ -141,7 +146,13 @@ export function QueueTable({ rows }: { rows: readonly QRow[] }) {
                 </tr>
                 {rs.map((r) => (
                   <tr key={r.number}>
-                    <td><span className="k-ap-dash" title="1 件ずつ決める">—</span></td>
+                    <td>
+                      {pickable(r) ? (
+                        <PickBox checked={picked.includes(r.number)} label={`${r.number} を選ぶ`} />
+                      ) : (
+                        <span className="k-ap-dash" title="1 件ずつ決める">—</span>
+                      )}
+                    </td>
                     <td><span className="k-ap-kind">{r.kind}</span></td>
                     <td><a className="k-link k-ap-num" href="#">{r.number}</a></td>
                     <td className="k-ap-title">
@@ -163,11 +174,14 @@ export function QueueTable({ rows }: { rows: readonly QRow[] }) {
   );
 }
 
-/** まだチェックの無い確認項目の数（確認の列の字「…・ まだ 1」から） */
-const stillOpen = (check: string): number => Number(/まだ (\d+)/.exec(check)?.[1] ?? 0);
+/** まだチェックの無い確認項目の数（確認の列の字「4 ／ 5 済み」から） */
+const stillOpen = (check: string): number => {
+  const m = /(\d+) ／ (\d+) 済み/.exec(check);
+  return m ? Number(m[2]) - Number(m[1]) : 0;
+};
 
 /** スマホ（キャンバス MbApprovals）：表をやめ、1 件を 1 枚のカードにして縦に並べる。768 以上では出さない */
-export function QueueCards({ rows }: { rows: readonly QRow[] }) {
+export function QueueCards({ rows, picked = [] }: { rows: readonly QRow[]; picked?: readonly string[] }) {
   return (
     <ul className="k-more-mq" aria-label="承認待ちの一覧（スマホ）">
       {rows.map((r) => {
@@ -176,7 +190,13 @@ export function QueueCards({ rows }: { rows: readonly QRow[] }) {
         return (
           <li key={r.number} className="k-more-mcard" data-alert={r.alert || undefined}>
             <div className="k-more-mcard-meta">
-              <span className="k-more-mcard-num">{r.number}</span>
+              {pickable(r) ? (
+                <Choice kind="checkbox" checked={picked.includes(r.number)} className="k-more-mcard-pick">
+                  <span className="k-more-mcard-num">{r.number}</span>
+                </Choice>
+              ) : (
+                <span className="k-more-mcard-num">{r.number}</span>
+              )}
               <span className="k-more-mcard-who">{who}</span>
             </div>
             <a className="k-more-mcard-title" href="#">
@@ -358,11 +378,14 @@ export function FocusDone() {
   );
 }
 
-/** まとめて承認：押せない形のまま（聞くこと 9）。当てはまる承認が出るまで、ここは使えない */
-export function BulkInert() {
+/** まとめて承認（K-769）：選んだ N 件の帯。選ぶと表・カードの上に出る（スマホでは下に貼り付く） */
+export function BulkBar({ count }: { count: number }) {
   return (
-    <p className="k-more-inert-note">
-      まとめて承認は、まだ使えません。取り消せる操作だけの承認が出てきたら、ここで選べるようになります
-    </p>
+    <div className="k-more-bulkbar" role="region" aria-label="選んだもの">
+      <p>{`${count} 件を選んでいます`}</p>
+      <Button size="sm" className="k-more-bulkbar-act">
+        選んだものを承認
+      </Button>
+    </div>
   );
 }

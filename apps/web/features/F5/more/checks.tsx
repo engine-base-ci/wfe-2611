@@ -1,8 +1,8 @@
 "use client";
-// 確認の表（段 6・束 B・K-740 の下絵）。確認項目は「文とチェックだけ」（D-150.39・.40）：機械・AI・人の種類と判定の型は持たない。
-//   要約「AI が確かめた 3 ・ 人が確かめた 1 ・ まだ 1」と、1 行ずつ 文｜だれが（AI／人の名前／—）｜いつ。AI が付けた行は根拠を 1 行（聞くこと 3）。
+// 確認の表（段 6・束 B・K-740 の下絵）。見せ方は「数だけ」（聞くこと 2）：「4 ／ 5 済み」と、行は チェック＋文 だけ。
+//   だれが・いつ・AI の根拠の 1 行は、表ではなく やり取り（ログ）の行に出す（ActivityLog）。
 //   確認項目を使わないチケットは「検査なし」と理由（D-150.45）。値は props で受け取り、描くだけ。
-import { Badge } from "@/components/k";
+import { TrailLine } from "./bands";
 import "./more.css";
 
 /** だれがチェックを付けたか：AI／人（名前）／まだ（null） */
@@ -10,31 +10,21 @@ export type CheckWho = "ai" | { human: string } | null;
 export interface CheckRow {
   text: string;
   who: CheckWho;
-  /** 付けた時刻（「11/01 09:12」）。まだなら無し */
+  /** 付けた時刻（「11/01 09:12」）。まだなら無し（やり取りの行にだけ出る） */
   at?: string;
-  /** AI の根拠の 1 行（AI が付けた行だけ） */
+  /** AI の根拠の 1 行（AI が付けた行だけ・やり取りの行にだけ出る） */
   basis?: string;
 }
 
-export function checkCounts(rows: readonly CheckRow[]): { ai: number; human: number; none: number } {
-  const ai = rows.filter((r) => r.who === "ai").length;
-  const none = rows.filter((r) => r.who === null).length;
-  return { ai, human: rows.length - ai - none, none };
+export function checkCounts(rows: readonly CheckRow[]): { done: number; total: number } {
+  return { done: rows.filter((r) => r.who !== null).length, total: rows.length };
 }
 
-/** 「AI が確かめた 3 ・ 人が確かめた 1 ・ まだ 1」 */
+/** 「4 ／ 5 済み」 */
 export function checksSummary(rows: readonly CheckRow[]): string {
   const c = checkCounts(rows);
-  return `AI が確かめた ${c.ai} ・ 人が確かめた ${c.human} ・ まだ ${c.none}`;
+  return `${c.done} ／ ${c.total} 済み`;
 }
-
-function WhoCell({ who }: { who: CheckWho }) {
-  if (who === "ai") return <Badge tone="ai">AI</Badge>;
-  if (who) return <>{who.human}</>;
-  return <span className="k-more-dash">—</span>;
-}
-
-const COLUMNS = ["確認項目", "だれが", "いつ"] as const;
 
 interface Props {
   rows: readonly CheckRow[];
@@ -53,11 +43,7 @@ export function ChecksTable({ rows, edited, noneReason }: Props) {
         <table aria-label="確認の結果">
           <thead>
             <tr>
-              {COLUMNS.map((c) => (
-                <th key={c} scope="col">
-                  {c}
-                </th>
-              ))}
+              <th scope="col">確認項目</th>
             </tr>
           </thead>
           <tbody>
@@ -68,18 +54,30 @@ export function ChecksTable({ rows, edited, noneReason }: Props) {
                     {r.who ? "✓" : "□"}
                   </span>
                   {r.text}
-                  {r.basis ? <span className="k-more-why">{`根拠：${r.basis}`}</span> : null}
                 </td>
-                <td>
-                  <WhoCell who={r.who} />
-                </td>
-                <td>{r.at ?? <span className="k-more-dash">—</span>}</td>
               </tr>
             ))}
           </tbody>
         </table>
         {rows.length === 0 ? <p className="k-more-reason">{`検査なし${noneReason ? `（${noneReason}）` : ""}`}</p> : null}
       </div>
+    </section>
+  );
+}
+
+const whoName = (w: CheckWho): string => (w === "ai" ? "高本のAI" : w ? w.human : "");
+
+/** やり取り（ログ）の行：だれが・いつ・AI の根拠 1 行。チェックの付いた行だけ出る */
+export function ActivityLog({ rows }: { rows: readonly CheckRow[] }) {
+  const done = rows.filter((r) => r.who && r.at);
+  return (
+    <section className="k-more-log" aria-label="やり取り">
+      <h3>やり取り</h3>
+      {done.map((r) => (
+        <TrailLine key={r.text} time={r.at ?? ""}>
+          {`${whoName(r.who)} が『${r.text}』にチェック${r.basis ? ` — 根拠：${r.basis}` : ""}`}
+        </TrailLine>
+      ))}
     </section>
   );
 }

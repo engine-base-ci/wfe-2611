@@ -6,8 +6,9 @@
 //   PC の幅では mview は効かず、左に一覧・右に会話が並ぶ
 //   前の会話の「記憶に使わない」「覚えたいこと」「業務の型」は段 10 で物が無くなったので出さない。値を受け取って描くだけ
 import { ChevronLeft } from "lucide-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Button, Callout } from "@/components/k";
+import { ProposalCard, type Proposal } from "./proposal";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
 import "./room.css";
 
@@ -20,12 +21,18 @@ export interface Msg {
   list?: readonly string[];
   /** 「見たもの：…」の 1 行（AI の返事の下に小さく） */
   took?: string;
+  /** 人の言葉の上に小さく出す「題名・本文（直した）を AI に渡しました」（人が欄を直したことを AI に伝えた印） */
+  passed?: string;
 }
 export type Entry =
   | { kind: "day"; label: string }
   | { kind: "msg"; msg: Msg }
   | { kind: "work"; text: string }
-  | { kind: "sys"; text: string };
+  | { kind: "sys"; text: string }
+  /** 書きながら返している途中の AI の返事（末尾に点滅する印） */
+  | { kind: "stream"; text: string }
+  /** 欄に入れられる AI の案（全部使う／選んで使う） */
+  | { kind: "proposal"; proposal: Proposal };
 
 export function Thread({ entries }: { entries: readonly Entry[] }) {
   return (
@@ -49,15 +56,33 @@ export function Thread({ entries }: { entries: readonly Entry[] }) {
               <p className="k-room-work" role="status">
                 <span className="k-spin" aria-hidden="true" />
                 {e.text}
-                <Button variant="outlined" size="sm">
-                  止める
-                </Button>
               </p>
+            </li>
+          );
+        if (e.kind === "stream")
+          return (
+            <li key={`t${i}`} className="k-room-msg" data-who="ai">
+              <div className="k-room-bubble" aria-live="polite">
+                <p>
+                  {e.text}
+                  <span className="k-room-caret" aria-hidden="true" />
+                </p>
+              </div>
+              <p className="k-room-took" role="status">
+                書いています…
+              </p>
+            </li>
+          );
+        if (e.kind === "proposal")
+          return (
+            <li key={`p${i}`} className="k-room-msg" data-who="ai">
+              <ProposalCard proposal={e.proposal} />
             </li>
           );
         const m = e.msg;
         return (
           <li key={m.id} className="k-room-msg" data-who={m.who}>
+            {m.passed ? <p className="k-room-passed">{m.passed}</p> : null}
             <div className="k-room-bubble">
               <p>{m.body}</p>
               {m.list ? (
@@ -115,18 +140,20 @@ export function ChatComposer({
         ) : null}
         <span className="k-room-composer-end">
           {mode === "working" ? (
-            <Button variant="outlined" size="sm">
+            <Button variant="outlined" size="sm" className="k-room-send">
               止める
             </Button>
-          ) : null}
-          <Button
-            variant="primary"
-            size="sm"
-            loading={mode === "sending"}
-            disabled={mode === "working" || off || (mode === "idle" && text === "")}
-          >
-            送る
-          </Button>
+          ) : (
+            <Button
+              variant="primary"
+              size="sm"
+              className="k-room-send"
+              loading={mode === "sending"}
+              disabled={off || (mode === "idle" && text === "")}
+            >
+              送る
+            </Button>
+          )}
         </span>
       </div>
     </div>
@@ -137,6 +164,8 @@ export interface ConvItem {
   id: string;
   title: string;
   sub: string;
+  /** 日付のまとまり（「今日」「それ以前」）。前の行と違うところに見出しを出す */
+  group?: string;
 }
 
 /** 左の会話の一覧。「＋ 新しく話す」は押せる・星と探すは押せない形。current が null なら新しい会話を始めた状態 */
@@ -156,11 +185,14 @@ export function ConvList({ items, current }: { items: readonly ConvItem[]; curre
           <span>まだ何も話していません</span>
         </button>
       ) : null}
-      {items.map((c) => (
-        <button type="button" key={c.id} className="k-room-conv" {...(c.id === current ? { "aria-current": "true" } : {})}>
-          <b>{c.title}</b>
-          <span>{c.sub}</span>
-        </button>
+      {items.map((c, i) => (
+        <Fragment key={c.id}>
+          {c.group && c.group !== items[i - 1]?.group ? <p className="k-room-conv-group">{c.group}</p> : null}
+          <button type="button" className="k-room-conv" {...(c.id === current ? { "aria-current": "true" } : {})}>
+            <b>{c.title}</b>
+            <span>{c.sub}</span>
+          </button>
+        </Fragment>
       ))}
     </nav>
   );

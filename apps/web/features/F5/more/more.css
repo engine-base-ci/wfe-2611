@@ -1,7 +1,7 @@
 /* 段 6 の core（止める・取り下げる・確認の表・自分で直す・差し戻し・試し打ち・承認待ちの残り・続けて裁く）の下絵の部品。
    値は正本 DESIGN-kaname.md のトークン（--k-*）だけ。帯・小窓・札・表は components/k と approve.css の物を使い回し、ここは足りない所だけ */
 
-/* ---- 確認の表（K-740）：「AI が確かめた 3 ・ 人が確かめた 1 ・ まだ 1」と、1 行ずつ 文｜だれが｜いつ。表の枠は k-check-table を使い回す ---- */
+/* ---- 確認の表（K-740）：数だけ「4 ／ 5 済み」と、行は チェック＋文 だけ。だれが・いつ・根拠はやり取りの行（.k-more-log）。表の枠は k-check-table を使い回す ---- */
 .k-more-checks {
   display: grid;
   gap: var(--k-s-xs);
@@ -38,10 +38,17 @@
   color: var(--k-st-success);
   font-weight: var(--k-fw-label-md);
 }
-.k-more-why {
-  display: block;
-  margin-top: var(--k-s-xs);
+.k-more-log {
+  display: grid;
+  gap: var(--k-s-xs);
+  min-width: 0;
+}
+.k-more-log h3 {
+  margin: 0;
   color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  font-weight: var(--k-fw-label-md);
 }
 .k-more-dash {
   color: var(--k-neutral);
@@ -380,15 +387,47 @@
   line-height: var(--k-lh-body-sm);
 }
 
-/* 作る面の足に［作って AI に任せる］を足すと 3 つになる。狭い幅では折り返す（K-767） */
-.k-create-foot.k-more-create-foot {
-  flex-wrap: wrap;
+/* ---- 丸い選択・四角い選択（Choice）：印の中心を字の 1 行目の中心にそろえる（ずれ 1px 以下）。印は字と同じ大きさ（1em）で、上の余白を行の高さから出す ---- */
+.k-dialog-check.k-more-choice {
+  align-items: flex-start;
 }
-.k-create-foot-acts.k-more-create-acts {
-  flex: 1 1 auto;
+.k-dialog-check.k-more-choice > input {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--k-c-dialog-check-text);
+  height: var(--k-c-dialog-check-text);
+  margin: calc((var(--k-c-dialog-check-lh) * var(--k-c-dialog-check-text) - var(--k-c-dialog-check-text)) / 2) 0 0;
+}
+.k-dialog-check.k-more-choice > span {
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+.k-more-pick {
+  width: var(--k-text-body-sm);
+  height: var(--k-text-body-sm);
+  margin: 0;
+  vertical-align: middle;
+  accent-color: var(--k-primary);
+  font-size: var(--k-text-body-sm);
+}
+
+/* ---- まとめて承認（K-769）：選んだ N 件の帯 ---- */
+.k-more-bulkbar {
+  display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-sm) var(--k-s-md);
+  border: var(--k-c-approvals-card-border);
+  border-radius: var(--k-c-approvals-card-radius);
+  background: var(--k-select);
+}
+.k-more-bulkbar p {
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  font-weight: var(--k-fw-label-md);
 }
 
 /* =====================================================================================================
@@ -487,39 +526,9 @@
     order: 1;
   }
 
-  /* ---- 確認の表：1 件を縦の組（文・だれが・いつ）。見出しの行は出さない ---- */
+  /* ---- 確認の表：1 列（チェック＋文）なので、そのまま折り返す ---- */
   .k-more-checks .k-check-table {
     overflow-x: visible;
-  }
-  .k-more-checks table,
-  .k-more-checks tbody {
-    display: block;
-  }
-  .k-more-checks thead {
-    display: none;
-  }
-  .k-more-checks tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--k-s-xs) var(--k-s-sm);
-    padding: var(--k-s-sm) var(--k-s-md);
-    border-bottom: var(--k-c-approvals-td-border-bottom);
-  }
-  .k-more-checks td,
-  .k-more-checks td:first-child {
-    padding: 0;
-    border: 0;
-  }
-  .k-more-checks td:first-child {
-    flex: 1 1 100%;
-  }
-  .k-more-checks td:not(:first-child) {
-    flex: none;
-    color: var(--k-on-surface-variant);
-  }
-  .k-more-checks td:has(> .k-more-dash) {
-    display: none;
   }
 
   /* ---- 承認待ち：札は 1 段で横に流し、その下に並べ替えと決めた履歴。表はカードに替える ---- */
@@ -545,11 +554,9 @@
   }
   .k-more-qcard .k-ap-tools-end {
     margin-left: 0;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     justify-content: space-between;
-  }
-  .k-more-qcard .k-more-bulk {
-    display: none;
+    gap: var(--k-s-sm);
   }
   .k-more-qcard .k-more-pop {
     left: 0;
@@ -746,22 +753,16 @@
     padding: var(--k-s-lg) var(--k-s-md);
   }
 
-  /* ---- 作る面の足：3 つのボタンを 2 段に（主は全幅） ---- */
-  .k-create-foot.k-more-create-foot {
-    flex-direction: column;
-    align-items: stretch;
+  /* ---- まとめて承認：選んだ N 件の帯は下に貼り付く。表の上の［まとめて承認（全部）］は札の下の行に残す ---- */
+  .k-more-bulkbar {
+    position: sticky;
+    bottom: var(--k-s-sm);
+    z-index: 2;
+    flex-wrap: nowrap;
+    background: var(--k-card);
+    box-shadow: var(--k-c-dialog-shadow);
   }
-  .k-create-foot-acts.k-more-create-acts {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    justify-content: stretch;
-  }
-  .k-create-foot-acts.k-more-create-acts > .k-btn {
-    min-width: 0;
-    justify-content: center;
-  }
-  .k-create-foot-acts.k-more-create-acts > .k-btn[data-variant="primary"] {
-    grid-column: 1 / -1;
-    order: -1;
+  .k-more-mcard-pick {
+    flex: none;
   }
 }

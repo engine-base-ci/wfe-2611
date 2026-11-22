@@ -174,17 +174,3 @@ export function CompletedBand() {
     />
   );
 }
-
-/** 任せられなかった（作って AI に任せるの後）：チケットは作られている。理由は帯に */
-export function CannotDelegateBand() {
-  return (
-    <Band
-      tone="plain"
-      title="チケットは作りました。AI にはまだ任せられません"
-      sub="確認項目が 1 件も無いので、AI に任せる前に決めてください"
-      acts={<Button>確認項目を決める</Button>}
-    >
-      <BandLine>確認項目を足すか、「使わない」と理由を書くと、AI に任せられます</BandLine>
-    </Band>
-  );
-}

@@ -28,8 +28,9 @@ GROUPS = [
     ("queue-filter-", "E. 承認待ち：絞り込みと並べ替え"),
     ("history-", "E. 承認待ち：決めた履歴"),
     ("focus-", "E. 承認待ち：続けて裁く"),
-    ("complete-", "完了の後（ナレッジに残す）"),
-    ("create-delegate-", "作って AI に任せる"),
+    ("bulk-", "E. 承認待ち：まとめて承認（全部・選んだもの）"),
+    ("complete-", "完了の後（ナレッジに残す・保留）"),
+    ("create-talk-", "G. チケットを作る画面の右の AI との会話"),
     ("room-", "F. 分身の部屋：ようす"),
     ("done-", "F. 分身の部屋：やったこと"),
     ("talk-", "G. 自分の AI と話す（部屋の「話す」）"),
@@ -55,6 +56,27 @@ def img(shots: Path, sid: str, w: int) -> str:
     return f'<figure class="w{w}"><figcaption>{name}</figcaption><img loading="lazy" src="data:image/jpeg;base64,{b}" alt="{html.escape(sid)} {name}"></figure>'
 
 
+RESEARCH = (
+    "<h2>AI と話す所：似た道具から取り入れた点</h2><ol>"
+    "<li>ChatGPT・Gemini・Claude：答えている間、入力欄の「送る」が同じ場所・同じ大きさの「止める」に替わる → 同じにした</li>"
+    "<li>会話の画面の作り方の解説（Stream ほか）：「考えています」の字の状態と、書きながら返す返事 → 作業中の 1 行と、末尾が点滅する書きかけの返事</li>"
+    "<li>Microsoft Power Apps・Business Central・SAP Fiori：AI の案を欄ごとに受け入れるか、まとめて受け入れる → 案のカードの［全部使う］［選んで使う］・使った欄に印</li>"
+    "<li>文書の AI（CKEditor・Word 向け）：人が直した中身を毎回 AI に渡す（見える印は無い）→ 送った言葉の上に「題名・完了の条件（直した）を AI に渡しました」と小さく出す</li>"
+    "<li>ChatGPT・Claude の会話の一覧：日付でまとめる → 会話の一覧に「今日」「それ以前」の見出し</li>"
+    "</ol>"
+)
+
+
+def choice_summary(measure: dict) -> str:
+    rows = [r for rs in measure.values() for r in rs if r.get("choiceMax") is not None]
+    if not rows:
+        return ""
+    mx = max(r["choiceMax"] for r in rows)
+    n = len({r["id"] for r in rows})
+    return (f"<h2>丸い選択・四角い選択と字のずれ（測った数）</h2><p>選択がある {n} 状態 × 幅 375・768・1440 で、選択の中心と字の 1 行目の中心のずれを測った。"
+            f"<b>一番大きいずれは {mx}px</b>（1px 以下が合格）。状態ごとの数は各状態の上に「選択と字のずれ」として載せた。</p>")
+
+
 def main() -> None:
     shots, dest = Path(sys.argv[1]), Path(sys.argv[2])
     states = ENTRY.findall(MOCKS.read_text(encoding="utf-8"))
@@ -78,8 +100,10 @@ def main() -> None:
         for sid, screen, ps, label, ticket in rows:
             n += 1
             ms = sorted(measure.get(sid, []), key=lambda r: r["w"])
-            nums = "　".join(f'幅 {r["w"]}：はみ出し {r.get("over", 0)}・切れ {r.get("clipped", 0)}・帯のずれ {r.get("misplaced", 0)}' for r in ms)
-            bad = any(r.get("over") or r.get("clipped") or r.get("misplaced") for r in ms)
+            def ch(r):
+                return "" if r.get("choiceMax") is None else f'・選択と字のずれ {r["choiceMax"]}px'
+            nums = "　".join(f'幅 {r["w"]}：はみ出し {r.get("over", 0)}・切れ {r.get("clipped", 0)}・帯のずれ {r.get("misplaced", 0)}{ch(r)}' for r in ms)
+            bad = any(r.get("over") or r.get("clipped") or r.get("misplaced") or (r.get("choiceMax") or 0) > 1 for r in ms)
             warn = f'<div class="{"warn" if bad else "ok"}">{html.escape(nums) or "測っていない"}</div>'
             body.append(
                 f'<section class="state" id="{html.escape(sid)}"><div class="head"><b>{n}.</b> {html.escape(label)}'
@@ -101,8 +125,10 @@ def main() -> None:
         "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><title>段 6 の下絵（AI に任せて、確かめて、終える）</title>"
         f"<style>{css}</style></head><body>"
         "<h1>段 6 の下絵（F5 AI に任せて、確かめて、終える）</h1>"
-        f"<p>本番と同じ部品で作ったモック（/dev/mock/f5）の写し。{len(states)} 状態・幅 375 と 1440。状態ごとに左がパソコン（幅 1440）、右がスマホ（幅 375・実寸に近い大きさ）。各状態の上の数は 375・768・1440 で測った「横のはみ出し」「右端で切れている要素」「固定の帯のずれ」（全部 0 が合格）。字は仮の所があります（キャンバスに絵が無い状態）。</p>"
-        f"<h2>目次</h2><ul class=\"toc\">{''.join(toc)}</ul>"
+        f"<p>本番と同じ部品で作ったモック（/dev/mock/f5）の写し。{len(states)} 状態・幅 375 と 1440。状態ごとに左がパソコン（幅 1440）、右がスマホ（幅 375・実寸に近い大きさ）。各状態の上の数は 375・768・1440 で測った「横のはみ出し」「右端で切れている要素」「固定の帯のずれ」（全部 0 が合格）と「選択と字のずれ」（1px 以下が合格）。字は仮の所があります（キャンバスに絵が無い状態）。</p>"
+        + RESEARCH
+        + choice_summary(measure)
+        + f"<h2>目次</h2><ul class=\"toc\">{''.join(toc)}</ul>"
         + "".join(body)
         + "</body></html>"
     )

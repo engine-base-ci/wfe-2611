@@ -1,8 +1,8 @@
 "use client";
-// 段 6 core の下絵（承認待ちの側）：確認の列・札と並べ替え・決めた履歴・続けて裁く・まとめて承認（押せない形）。
+// 段 6 core の下絵（承認待ちの側）：確認の列・札と並べ替え・決めた履歴・続けて裁く・まとめて承認（全部／選んだもの）。
 import type { ReactNode } from "react";
 import { Callout, Toaster } from "@/components/k";
-import { ApproveConfirmMore, UndoConfirm } from "@/features/F5/more/dialogs";
+import { ApproveConfirmMore, BulkConfirm, UndoConfirm } from "@/features/F5/more/dialogs";
 import {
   CHIPS_ALL,
   FilteredEmpty,
@@ -12,7 +12,7 @@ import {
   HistorySheet,
   QROWS,
   QUEUE_NOTE,
-  BulkInert,
+  BulkBar,
   QueueCards,
   QueueTable,
   QueueTools,
@@ -26,12 +26,20 @@ import { QueuePage } from "./core-page";
 const on = (label: string): readonly ChipView[] => CHIPS_ALL.map((c) => ({ ...c, on: c.label === label }));
 const handed: readonly QRow[] = QROWS.filter((r) => r.kind === "渡された");
 
-function Card({ rows = QROWS, chips = CHIPS_ALL, sortOpen = false }: { rows?: readonly QRow[]; chips?: readonly ChipView[]; sortOpen?: boolean }) {
+const PICKED = ["EG-128", "EG-127"] as const;
+
+interface CardProps {
+  rows?: readonly QRow[];
+  chips?: readonly ChipView[];
+  sortOpen?: boolean;
+  picked?: readonly string[];
+}
+function Card({ rows = QROWS, chips = CHIPS_ALL, sortOpen = false, picked = [] }: CardProps) {
   return (
     <section className="k-ap-card k-more-qcard" aria-label="承認待ちの一覧">
       <QueueTools chips={chips} sortOpen={sortOpen} />
-      <QueueTable rows={rows} />
-      <QueueCards rows={rows} />
+      <QueueTable rows={rows} picked={picked} />
+      <QueueCards rows={rows} picked={picked} />
       <p className="k-ap-note k-more-qnote">{QUEUE_NOTE}</p>
     </section>
   );
@@ -92,12 +100,51 @@ export function queueView(id: string, theme: Theme): ReactNode | null {
           <FocusDone />
         </Toaster>
       );
-    case "focus-bulk-inert":
+    case "bulk-select":
       return page(
         <>
-          <Card />
-          <BulkInert />
+          <BulkBar count={PICKED.length} />
+          <Card picked={PICKED} />
         </>,
+      );
+    case "bulk-confirm-all":
+      return page(<Card />, <BulkConfirm scope="all" />);
+    case "bulk-confirm-selected":
+    case "bulk-mobile":
+      return page(
+        <>
+          <BulkBar count={PICKED.length} />
+          <Card picked={PICKED} />
+        </>,
+        <BulkConfirm scope="selected" />,
+      );
+    case "bulk-running":
+      return page(
+        <>
+          <BulkBar count={PICKED.length} />
+          <Card picked={PICKED} />
+        </>,
+        <BulkConfirm scope="selected" busy />,
+      );
+    case "bulk-done":
+      return page(
+        <>
+          <Callout tone="info">2 件を承認しました。実行は 1 件ずつ順に始まります（EG-128・EG-127）。決めた履歴から確かめられます</Callout>
+          <Card rows={QROWS.filter((r) => !PICKED.includes(r.number as (typeof PICKED)[number]))} />
+        </>,
+        undefined,
+        7,
+      );
+    case "bulk-partial":
+      return page(
+        <>
+          <Callout tone="warn">
+            1 件は承認できませんでした：EG-127 発注ナビ 応募文を出す は、先にほかの人が決めていました。EG-128 は承認しました
+          </Callout>
+          <Card rows={QROWS.filter((r) => r.number !== "EG-128" && r.number !== "EG-127")} />
+        </>,
+        undefined,
+        8,
       );
     default:
       return null;

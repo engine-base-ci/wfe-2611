@@ -117,15 +117,15 @@ describe("K-748 承認待ちを絞る・並べ替える：状態 × 入口 × �
     expect(ids((await body(await queue(who))).data)).toEqual(ids(byDue.data));
   });
 
-  it("K748-API-005 sort=waiting（承認待ちになった順＝待ちの長い物が先）：承認待ちになった時刻の古い順・同じなら id の順。期限は並びに効かない", async () => {
+  it("K748-API-005 sort=waiting（承認待ちになった順＝新しく承認待ちになった物が先）：承認待ちになった時刻の新しい順・同じなら id の順。期限は並びに効かない", async () => {
     const who = await me("待ち順の人");
     const a = await ai(who, "A 3 分前", 1, 3);
     const b = await ai(who, "B 60 分前", 9, 60);
     const c = await hand(who, "C 渡された 30 分前", 5, 30);
     const j = await body(await queueMore(who, "?sort=waiting"));
-    expect(ids(j.data)).toEqual([b.id, c, a.id]);
+    expect(ids(j.data)).toEqual([a.id, c, b.id]);
     const created = j.data.map((x) => Date.parse(x.created_at));
-    expect([...created].sort((x, y) => x - y)).toEqual(created);
+    expect([...created].sort((x, y) => y - x)).toEqual(created);
   });
 
   it("K748-API-006 sort=title（題名の順）：題名の文字の順・同じ題名なら id の順（試験の題名は英数字の頭で決まる並びにしてある）", async () => {
@@ -148,7 +148,7 @@ describe("K-748 承認待ちを絞る・並べ替える：状態 × 入口 × �
     expect(x.data.map((r) => r.title)).toEqual(["A 成果物 1", "B 成果物 2"]);
     const y1 = await body(await queueMore(who, "?kind=handover&sort=waiting"));
     const y2 = await body(await queueMore(who, "?sort=waiting&kind=handover"));
-    expect(ids(y1.data)).toEqual([h1, h2]);
+    expect(ids(y1.data)).toEqual([h2, h1]);
     expect(ids(y2.data)).toEqual(ids(y1.data));
   });
 

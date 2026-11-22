@@ -1,5 +1,6 @@
 "use client";
 // 成果物のカード（［試し打ち（自分宛）］が押せる形）と、自分で直す面（段 6 core・K-743・K-747 の下絵）。
+//   試し打ちは任意（聞くこと 5）：承認の前に必ず通す手順に見えないよう、承認の帯の主ボタンより控えめな［ghost］にしてカードの横に置く。
 //   カードの枠は今の artifact-card.tsx と同じクラス（.k-artifact-*）。データを見る・先方に確かめてもらうは押せない形のまま。
 import { Button } from "@/components/k";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
@@ -20,7 +21,7 @@ export function ArtifactCardMore({ version, text = SAMPLE_ARTIFACT }: { version:
             大きく見る
           </Button>
           <InertButton className="k-artifact-btn">データを見る</InertButton>
-          <Button variant="outlined" className="k-artifact-btn">
+          <Button variant="ghost" className="k-artifact-btn">
             試し打ち（自分宛）
           </Button>
           <InertButton className="k-artifact-btn">先方に確かめてもらう</InertButton>

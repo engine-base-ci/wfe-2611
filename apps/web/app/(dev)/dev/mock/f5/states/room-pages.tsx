@@ -80,26 +80,34 @@ export function TicketFrame({
   band,
   panel,
   count,
+  no = "EG-128",
+  title = "セイコー様へ 11 月分の請求書を送る",
+  purpose = "セイコー様に 11 月分の請求書を、期日までに PDF で送る。",
+  done = "請求書の PDF を作り、先方の担当（山田様）にメールで送ったこと。",
 }: {
   theme: Theme;
   ps: ProductState;
   band?: ReactNode;
   panel: ReactNode;
   count?: number;
+  no?: string;
+  title?: string;
+  purpose?: string;
+  done?: string;
 }) {
   return (
     <Toaster>
       <Shell
         role="R1"
         screen="tickets"
-        crumbs={[{ label: "チケット", href: "/tickets" }, { label: "EG-128" }]}
+        crumbs={[{ label: "チケット", href: "/tickets" }, { label: no }]}
         workspace={WORKSPACE}
         member={MEMBER}
         bridgeConnected={connected(ps)}
         theme={theme}
       >
         <div className="k-detail" data-mtab="ai">
-          <TicketMobileBar ticket="EG-128" title="セイコー様へ 11 月分の請求書を送る" />
+          <TicketMobileBar ticket={no} title={title} />
           <section className="k-root k-page" aria-labelledby="ticket-title">
             <article className="k-detail-card">
               <div className="k-detail-meta">
@@ -107,13 +115,13 @@ export function TicketFrame({
                   タスク
                 </span>
                 <span data-part="number" className="k-detail-number">
-                  EG-128
+                  {no}
                 </span>
                 <span className="k-detail-meta-side">
                   <StagePill stage={{ key: "doing", name: "作業中" }} />
                 </span>
               </div>
-              <DetailTitle title="セイコー様へ 11 月分の請求書を送る" me={ME} />
+              <DetailTitle title={title} me={ME} />
               <div className="k-detail-bands">{band}</div>
               <DocTools label="本文の道具" note="「/」で部品を入れる ・ 本文の版 3">
                 <InertButton size="sm" className="k-detail-versions">
@@ -123,11 +131,11 @@ export function TicketFrame({
               <div className="k-detail-doc">
                 <section className="k-section" aria-label="目的">
                   <h2>目的</h2>
-                  <Prose>セイコー様に 11 月分の請求書を、期日までに PDF で送る。</Prose>
+                  <Prose>{purpose}</Prose>
                 </section>
                 <section className="k-section" aria-label="完了の条件">
                   <h2>完了の条件</h2>
-                  <Prose>請求書の PDF を作り、先方の担当（山田様）にメールで送ったこと。</Prose>
+                  <Prose>{done}</Prose>
                 </section>
               </div>
             </article>
@@ -141,6 +149,25 @@ export function TicketFrame({
             {panel}
           </aside>
         </div>
+      </Shell>
+    </Toaster>
+  );
+}
+
+/** チケットを作る画面（左に欄・右に AI との会話）を組む枠。スマホの会話の画面は頭を畳む */
+export function CreatePage({ theme, ps, children }: { theme: Theme; ps: ProductState; children: ReactNode }) {
+  return (
+    <Toaster>
+      <Shell
+        role="R1"
+        screen="tickets"
+        crumbs={[{ label: "チケット", href: "/tickets" }, { label: "作る" }]}
+        workspace={WORKSPACE}
+        member={MEMBER}
+        bridgeConnected={connected(ps)}
+        theme={theme}
+      >
+        <PageBody labelledBy="create-ticket-title">{children}</PageBody>
       </Shell>
     </Toaster>
   );

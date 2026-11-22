@@ -60,7 +60,36 @@ for (const w of [375, 768, 1440]) {
         const atEdge = r.top <= 0.5 || Math.abs(r.bottom - innerHeight) <= 0.5 || r.left <= 0.5 || Math.abs(r.right - W) <= 0.5;
         if (!atEdge) misplaced.push(`${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]}`);
       }
+      // 丸い選択・四角い選択の中心と、字の 1 行目の中心のずれ（px・代表の指摘 2026-11-22。1 以下にする）
+      const choices = [];
+      const sel = 'input[type="radio"], input[type="checkbox"], [role="radio"], [role="checkbox"]';
+      for (const c of document.querySelectorAll(sel)) {
+        let box = c.getBoundingClientRect();
+        if (box.width < 2 || box.height < 2) {
+          const vis = c.nextElementSibling;
+          if (!vis) continue;
+          box = vis.getBoundingClientRect();
+          if (box.width < 2 || box.height < 2) continue;
+        }
+        const lab = c.closest("label") || (c.id && document.querySelector(`label[for="${c.id}"]`)) || c.parentElement;
+        if (!lab) continue;
+        const tw = document.createTreeWalker(lab, NodeFilter.SHOW_TEXT, {
+          acceptNode: (n) => (n.textContent.trim() && !c.contains(n) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+        });
+        const t = tw.nextNode();
+        if (!t) continue;
+        const i = t.textContent.search(/\S/);
+        const rg = document.createRange();
+        rg.setStart(t, i);
+        rg.setEnd(t, i + 1);
+        const line = rg.getClientRects()[0];
+        if (!line) continue;
+        const d = Math.abs((box.top + box.bottom) / 2 - (line.top + line.bottom) / 2);
+        choices.push({ text: t.textContent.trim().slice(0, 16), d: Math.round(d * 10) / 10 });
+      }
       return {
+        choices,
+        choiceMax: choices.length ? Math.max(...choices.map((x) => x.d)) : null,
         over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         dialog: !!dlg,
         buttonsSeen: r ? r.top >= 0 && r.bottom <= innerHeight : null,
@@ -90,5 +119,6 @@ console.log(ids.length, "states; overflow>0:", bad((r) => r.over > 0));
 console.log("clipped>0:", bad((r) => r.clipped > 0));
 console.log("fixed misplaced>0:", bad((r) => r.misplaced > 0));
 console.log("buttons hidden:", bad((r) => r.buttonsSeen === false));
+console.log("choice off>1px:", bad((r) => r.choiceMax !== null && r.choiceMax > 1));
 console.log("missing:", bad((r) => r.missing));
 console.log("errors:", errors.length ? `\n${[...new Set(errors)].join("\n")}` : "none");

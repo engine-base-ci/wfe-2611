@@ -116,29 +116,28 @@ describe("K-731 止める：作る段の実行（状態 × 入口 × 利用者�
     expect(await flagOf(t)).toBe(false);
   });
 
-  it("K731-API-003 止められる人：任せた人（担当者でなくても）と担当者（任せていなくても）は 201。どちらでもない書ける人は 403・E-RUN-001（何も変わらない）", async () => {
+  it("K731-API-003 止められる人：担当者だけ（任せていなくても）201。任せた人（担当者でない）・マネージャーなどのどちらでもない書ける人・担当者のいないチケットの任せた人は 403・E-RUN-001（何も変わらない）", async () => {
     const { p: mate, pc: matePc } = await fresh("任せた人");
     // 担当は owner・任せたのは mate
     const a = await running(mate, matePc, { assignee: owner });
-    const third = await k.f.person(k.T.tenantId, k.T.rootScope, { name: "どちらでもない人", ticketAbility: "edit" });
-    const denied = await stop(third, a.runId);
-    expect(denied.status).toBe(403);
-    expect((await json(denied)).code).toBe("E-RUN-001");
+    const third = await k.f.person(k.T.tenantId, k.T.rootScope, { name: "マネージャー", ticketAbility: "edit" });
+    for (const who of [third, mate]) {
+      const denied = await stop(who, a.runId);
+      expect(denied.status).toBe(403);
+      expect((await json(denied)).code).toBe("E-RUN-001");
+    }
     expect(await runRow(a.runId)).toMatchObject({ status_id: "running" });
     expect(await auditCount(a.runId)).toBe(0);
     expect(await lineCount(a.t, "止めました")).toBe(0);
     // 担当者（任せていない）は止められる
     expect((await stop(owner, a.runId)).status).toBe(201);
-    // 任せた人（担当者でない）は止められる
-    const { p: boss2, pc: pc2 } = await fresh("任せた人 2");
-    const b = await running(boss2, pc2, { assignee: owner });
-    expect((await stop(boss2, b.runId)).status).toBe(201);
-    // 担当者のいないチケットは、任せた人だけが止められる
+    // 担当者のいないチケットは、任せた人も止められない
     const { p: c1, pc: cpc } = await fresh("担当の無い人");
     const c = await running(c1, cpc);
     await k.f.admin.query("update tickets set assignee_member_id = null where id = $1", [c.t]);
     expect((await stop(third, c.runId)).status).toBe(403);
-    expect((await stop(c1, c.runId)).status).toBe(201);
+    expect((await stop(c1, c.runId)).status).toBe(403);
+    expect(await runRow(c.runId)).toMatchObject({ status_id: "running" });
   });
 
   it("K731-API-004 見えない人（別の会社・見えないグループ）・無い id・消したチケットの実行：404。何も変わらない", async () => {
@@ -328,20 +327,16 @@ describe("K-731 入力・守り・手順の失敗", () => {
     expect(await lineCount(s.t, "AI を止めました")).toBe(0);
   });
 
-  it("K731-API-018 手順 S3「お知らせ」：止めた人と任せた人が違うときだけ、任せた人に 1 件（二度押しでも 1 件）。自分で止めたときは出さない", async () => {
-    const { p: delegator, pc } = await fresh("任せた人（知らせる）");
+  it("K731-API-018 お知らせ：止められるのは担当者だけなので、止める口は受け箱（ticket.run_stopped）に何も書かない。任せた人にも担当者本人にも 1 件も増えない（二度押しでも増えない）", async () => {
+    const { p: delegator, pc } = await fresh("任せた人（知らせない）");
     const a = await running(delegator, pc, { assignee: owner });
-    const before = await noticesTo(delegator.id);
+    const beforeDelegator = await noticesTo(delegator.id);
+    const beforeOwner = await noticesTo(owner.id);
     expect((await stop(owner, a.runId)).status).toBe(201);
     expect((await stop(owner, a.runId)).status).toBe(409);
-    expect(await noticesTo(delegator.id)).toBe(before + 1);
-    const notified = await k.q<{ payload: Record<string, unknown> }>(
-      "select payload from notifications where member_id = $1 and event_kind_id = 'ticket.run_stopped' order by created_at desc limit 1",
-      [delegator.id],
-    );
-    expect(notified[0]!.payload).toMatchObject({ ticket_id: a.t });
-    expect(JSON.stringify(notified[0]!.payload)).not.toContain("成果物");
-    // 任せた人が自分で止める → 出さない
+    expect(await noticesTo(delegator.id)).toBe(beforeDelegator);
+    expect(await noticesTo(owner.id)).toBe(beforeOwner);
+    // 任せた人でもある担当者本人が止める → 自分あてにも書かない
     const { p: self, pc: spc } = await fresh("自分で止める人");
     const b = await running(self, spc);
     const mine = await noticesTo(self.id);
@@ -349,7 +344,7 @@ describe("K-731 入力・守り・手順の失敗", () => {
     expect(await noticesTo(self.id)).toBe(mine);
   });
 
-  it("K731-API-019 手順 S4［残る］の後片付け：止める合図を PC が読まないまま PC が閉じて仕事が動いたまま残る → PC がつながり直して「何も動かしていない」と知らせると仕事は止まり、実行・段・旗・やり取りは変わらない", async () => {
+  it("K731-API-019 手順 S3［残る］の後片付け：止める合図を PC が読まないまま PC が閉じて仕事が動いたまま残る → PC がつながり直して「何も動かしていない」と知らせると仕事は止まり、実行・段・旗・やり取りは変わらない", async () => {
     const { p, pc } = await fresh("閉じる PC の人");
     const s = await running(p, pc);
     expect((await stop(p, s.runId)).status).toBe(201);
@@ -379,7 +374,7 @@ describe("K-731 入力・守り・手順の失敗", () => {
     expect(await k.stageOf(b.t)).toBe("doing");
   });
 
-  it("K731-API-021 DB の関数の守り（2 層目）：app.run_stop は security definer・search_path に pg_temp・public から外し kaname_app だけに渡す。担当者でも任せた人でもない文脈で直に呼ぶと { ok: false, code: FORBIDDEN }", async () => {
+  it("K731-API-021 DB の関数の守り（2 層目）：app.run_stop は security definer・search_path に pg_temp・public から外し kaname_app だけに渡す。担当者でない人の文脈で直に呼ぶと { ok: false, code: FORBIDDEN }", async () => {
     const fn = (
       await k.q<{ definer: boolean; cfg: string[] | null; pub: boolean; app: boolean }>(
         `select p.prosecdef as definer, p.proconfig as cfg, has_function_privilege('public', p.oid, 'execute') as pub,
@@ -408,30 +403,6 @@ describe("K-731 入力・守り・手順の失敗", () => {
       c.release();
     }
     expect(await runRow(s.runId)).toMatchObject({ status_id: "running" });
-  });
-
-  it("K731-API-022 手順 S3「お知らせ」が失敗（受け箱の書き込みが例外）：503・E-PAGE-003。同じ取引なので実行も仕事も切り替わらず、やり取りと証跡も残らない", async () => {
-    const { p: delegator, pc } = await fresh("知らせが落ちる任せた人");
-    const s = await running(delegator, pc, { assignee: owner });
-    await k.f.admin.query(
-      `create or replace function public.k731_fail_notice() returns trigger language plpgsql as $$
-       begin if new.event_kind_id = 'ticket.run_stopped' then raise exception 'K-731 試験：受け箱に書けない'; end if; return new; end $$`,
-    );
-    await k.f.admin.query(
-      "create trigger k731_fail_notice before insert on notifications for each row execute function public.k731_fail_notice()",
-    );
-    try {
-      const r = await stop(owner, s.runId);
-      expect(r.status).toBe(503);
-      expect((await json(r)).code).toBe("E-PAGE-003");
-    } finally {
-      await k.f.admin.query("drop trigger if exists k731_fail_notice on notifications");
-      await k.f.admin.query("drop function if exists public.k731_fail_notice()");
-    }
-    expect(await runRow(s.runId)).toMatchObject({ status_id: "running" });
-    expect((await jobRow(s.jobId))["stop_requested_at"]).toBeNull();
-    expect(await auditCount(s.runId)).toBe(0);
-    expect(await lineCount(s.t, "AI を止めました")).toBe(0);
   });
 
   it("K731-API-023 後片付け（PC が戻ってこない）も失敗した後：仕事は動いたまま残るが、実行は止まったまま・承認待ちにならず、止める合図は何度読んでも stop true。もう一度「AI に任せる」も押せる", async () => {
