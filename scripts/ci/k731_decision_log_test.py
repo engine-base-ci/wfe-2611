@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""K-731 の試験（決定ログ §153・D-153.1〜32）。行 ID は K731-DC-NNN（11_tickets/K-731.md の表と 1 対 1）。
+段 10 の K-673・段 7 の K-382 と同じ形：決定ログの新しい節を、切る段の枝で書いた控え（07_functional/段6-F5/決定ログに足す行.md）から運ぶ。
+見ること：§153 の表が D-153.1〜32 を順に 1 行ずつ持つ・どの行も「PM の決め」で高本さん・answer= を持たない・勧めで切った物は「代表に確認中」・
+決定の検査（trace_gate の T3・T6・T8）・この葉の decisions の被覆。テストはチケットを作る人が書き、実装する人は変えない"""
+from __future__ import annotations
+
+import pathlib
+import re
+import subprocess
+import sys
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+DECISIONS = ROOT / "01_hearing" / "決定ログ_進行中.md"
+SELF = ROOT / "11_tickets" / "K-731.md"
+COUNT = 32
+# 代表の答えが返って「高本さん・answer=」に直した行：番号 → (日付, 印)。いまは 0 行（答えの記録に番号が付いた物が無い）
+REP_ANSWERED: dict[int, tuple[str, str]] = {}
+# 勧めで切った PM の決め（「代表に確認中」を持つ行）。それ以外の行は正本から導いた決めか作り方の決め
+CONFIRMING = set(range(1, 18)) | {24, 26, 30}
+ANSWER = re.compile(r"answer=([0-9a-f]{12})")
+
+
+def section_rows() -> tuple[dict[str, str], list[str]]:
+    text = DECISIONS.read_text(encoding="utf-8")
+    m = re.search(r"^## 153\.", text, re.M)
+    if not m:
+        raise AssertionError("決定ログに §153 が無い")
+    rest = text[m.start() + 1 :]
+    nxt = re.search(r"^## \d+\.", rest, re.M)
+    body = text[m.start() :] if not nxt else text[m.start() : m.start() + 1 + nxt.start()]
+    rows: dict[str, str] = {}
+    order: list[str] = []
+    for ln in body.splitlines():
+        r = re.match(r"^\|\s*(D-153\.\d+)\s*\|", ln)
+        if r:
+            rows.setdefault(r.group(1), ln)
+            order.append(r.group(1))
+    return rows, order
+
+
+class DecisionLogTest(unittest.TestCase):
+    def test_K731_DC_001_section_rows(self) -> None:
+        """§153 の表に D-153.1〜32 が順にちょうど 1 回ずつ（n 行目が D-153.n）在り、どの行も「PM の決め」を持ち、答えが返っていない行は高本さん・answer= を持たない。勧めで切った行（1〜17・24・26・30）は「代表に確認中」も持つ。決定ログに足す控えと字が同じ"""
+        rows, order = section_rows()
+        self.assertEqual(order, [f"D-153.{n}" for n in range(1, COUNT + 1)], "表の並び（trace_gate は表の何行目かで番号を数える）")
+        bad: list[str] = []
+        for n in range(1, COUNT + 1):
+            ln = rows[f"D-153.{n}"]
+            has_rep = "高本さん" in ln or ANSWER.search(ln) is not None
+            if n in REP_ANSWERED:
+                date, ans = REP_ANSWERED[n]
+                if not ("高本さん" in ln and date in ln and f"answer={ans}" in ln):
+                    bad.append(f"D-153.{n}：代表の決め（{date} 高本さん・answer={ans}）が無い")
+                continue
+            if "PM の決め" not in ln or has_rep:
+                bad.append(f"D-153.{n}：PM の決めを持ち高本さん・answer= を持たない形でない")
+            if n in CONFIRMING and "代表に確認中" not in ln:
+                bad.append(f"D-153.{n}：勧めで切った物は「代表に確認中」と書く")
+            if n not in CONFIRMING and "代表に確認中" in ln:
+                bad.append(f"D-153.{n}：正本から導いた決め・作り方の決めに「代表に確認中」を付けない")
+        self.assertEqual(bad, [])
+        src = (ROOT / "07_functional" / "段6-F5" / "決定ログに足す行.md").read_text(encoding="utf-8")
+        for ln in rows.values():
+            self.assertIn(ln, src, "控えと字が違う行")
+
+    def test_K731_DC_002_trace_gate(self) -> None:
+        """決定の検査（trace_gate：T3 文が在る・T6 reflect_in・T8 文の被覆）が 0 で終わり、D-153 の赤が無い（作る段で tickets.json と要件一覧を作り直してから）"""
+        p = subprocess.run([sys.executable, "scripts/ci/trace_gate.py"], cwd=ROOT, capture_output=True, text=True, timeout=300)
+        out = p.stdout + p.stderr
+        self.assertIsNone(re.search(r"\bT3\b[^\n]*D-153\.\d+|\bT8\b[^\n]*D-153\.\d+", out), out)
+        self.assertEqual(p.returncode, 0, out)
+
+    def test_K731_DC_003_self_decisions(self) -> None:
+        """この葉の頭の decisions: に D-153.1〜32 が全部在る（T8 の導出物）"""
+        head = SELF.read_text(encoding="utf-8").split("---")[1]
+        m = re.search(r"^decisions:\s*\[(.*)\]$", head, re.M)
+        dec = [x.strip() for x in (m.group(1) if m else "").split(",")]
+        self.assertEqual([f"D-153.{n}" for n in range(1, COUNT + 1) if f"D-153.{n}" not in dec], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

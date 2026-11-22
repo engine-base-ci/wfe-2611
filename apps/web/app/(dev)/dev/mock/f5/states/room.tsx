@@ -17,7 +17,7 @@ import {
 import { TalkBody, TalkNotice } from "@/features/F5/room/talk";
 import { AiPanel, RunningBandTalk, StoppedBandTalk } from "@/features/F5/room/ticket-talk";
 import type { Theme } from "@/lib/theme";
-import type { MockEntry, MockGroup } from "../types";
+import type { MockGroup } from "../types";
 import {
   CONVS,
   DONE_DAYS,
@@ -39,36 +39,6 @@ import {
 import { ME, RoomMobilePage, RoomPage, TicketFrame } from "./room-pages";
 
 // prettier-ignore
-const ENTRIES: readonly MockEntry[] = [
-  { id: "room-overview", screen: "ai-room", ps: "PS2", label: "部屋のようす：いま・このあと・あなたを待っている・育ち具合の数 3 つ（タブは ようす・話す・やったこと＋ナレッジへ）", ticket: "K-755" },
-  { id: "room-idle", screen: "ai-room", ps: "PS2", label: "部屋のようす：いまは何もしていない（待っている物も無い）", ticket: "K-755" },
-  { id: "room-stopped", screen: "ai-room", ps: "PS2", label: "部屋のようす：止まった 1 件があなたを待っている", ticket: "K-755" },
-  { id: "room-pc-none", screen: "ai-room", ps: "PS0", label: "PC がまだ：PC をつなぐ案内・何もしていない（話すだけはできる）", ticket: "K-755" },
-  { id: "room-pc-closed", screen: "ai-room", ps: "PS3", label: "PC が閉じている：お休み中・開けば続きを始める", ticket: "K-755" },
-  { id: "room-loading", screen: "ai-room", ps: "PS2", label: "部屋を読み込んでいる", ticket: "K-755" },
-  { id: "room-failed", screen: "ai-room", ps: "PS2", label: "部屋が読めなかった", ticket: "K-755" },
-  { id: "room-mobile", screen: "ai-room", ps: "PS2", label: "スマホ：いまやっている・あなたを待っている・育ち具合を縦に積む", ticket: "K-755" },
-  { id: "done-list", screen: "ai-room", ps: "PS2", label: "やったこと：札・期間・日ごとの行・行からチケットへ・書き出すは押せない形", ticket: "K-756" },
-  { id: "done-filter-stopped", screen: "ai-room", ps: "PS2", label: "やったこと：「止まった」の札で絞った", ticket: "K-756" },
-  { id: "done-empty", screen: "ai-room", ps: "PS2", label: "やったこと：まだ何もしていない（空）", ticket: "K-756" },
-  { id: "done-empty-filter", screen: "ai-room", ps: "PS2", label: "やったこと：札で絞ったら 0 件", ticket: "K-756" },
-  { id: "done-loading", screen: "ai-room", ps: "PS2", label: "やったこと：読み込んでいる", ticket: "K-756" },
-  { id: "done-failed", screen: "ai-room", ps: "PS2", label: "やったこと：読めなかった", ticket: "K-756" },
-  { id: "talk-list", screen: "ai-room", ps: "PS2", label: "話す：会話を選ぶ・吹き出し・書く欄（添付と許可は押せない形）", ticket: "K-762" },
-  { id: "talk-new", screen: "ai-room", ps: "PS2", label: "話す：＋新しく話す を押した（まだ何も話していない）", ticket: "K-762" },
-  { id: "talk-sending", screen: "ai-room", ps: "PS2", label: "話す：言葉を送っている（送るが処理中）", ticket: "K-762" },
-  { id: "talk-working", screen: "ai-room", ps: "PS2", label: "話す：AI が作業中（作業中の 1 行と止める）", ticket: "K-762" },
-  { id: "talk-stopped", screen: "ai-room", ps: "PS2", label: "話す：止めた後（止まった理由＝あなたが止めた）", ticket: "K-762" },
-  { id: "talk-stopped-pc", screen: "ai-room", ps: "PS3", label: "話す：PC が閉じて止まった（理由と、開けば続けられること）", ticket: "K-762" },
-  { id: "talk-permission", screen: "ai-room", ps: "PS2", label: "話す：AI が許可を求め、自動で断った 1 行", ticket: "K-762" },
-  { id: "talk-pc-none", screen: "ai-room", ps: "PS0", label: "話す：PC がまだ（PC をつなぐ案内・書く欄は書けない）", ticket: "K-762" },
-  { id: "tk-talk-panel", screen: "tickets", ps: "PS2", label: "チケットの右のパネル：「高本のAI」タブの会話", ticket: "K-764" },
-  { id: "tk-talk-empty", screen: "tickets", ps: "PS2", label: "チケットの右のパネル：まだ話していない", ticket: "K-764" },
-  { id: "tk-talk-working", screen: "tickets", ps: "PS2", label: "チケットの右のパネル：AI が作業中（止める）", ticket: "K-764" },
-  { id: "tk-talk-band-running", screen: "tickets", ps: "PS2", label: "帯の［AI と話す］を押した：作っている途中の相談", ticket: "K-764" },
-  { id: "tk-talk-band-stopped", screen: "tickets", ps: "PS2", label: "帯の［直し方を AI に伝える］を押した：止まった後の直し方", ticket: "K-764" },
-  { id: "tk-talk-pc-none", screen: "tickets", ps: "PS0", label: "チケットの右のパネル：PC がまだ（話せない案内）", ticket: "K-764" },
-];
 
 const NO_WAIT = { approvals: 0, stopped: 0 } as const;
 const NO_CONV = [] as const;
@@ -166,7 +136,7 @@ function view(id: string, theme: Theme): ReactNode {
           <DoneFailed />
         </RoomPage>
       );
-    case "talk-list":
+    case "talk-convs":
       return (
         <RoomPage theme={theme} ps="PS2" tab="talk">
           {talk(TALK_LIST, { quota: "5 時間の枠 32%" })}
@@ -275,7 +245,8 @@ function view(id: string, theme: Theme): ReactNode {
   }
 }
 
+const ROOM_HEADS = ["room-", "done-", "talk-", "tk-talk-"] as const;
+
 export const ROOM: MockGroup = {
-  entries: ENTRIES,
-  view: (id, theme) => (ENTRIES.some((e) => e.id === id) ? view(id, theme) : null),
+  view: (id, theme) => (ROOM_HEADS.some((h) => id.startsWith(h)) ? view(id, theme) : null),
 };

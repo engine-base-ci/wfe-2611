@@ -374,3 +374,10 @@
   font-size: var(--k-text-body-sm);
   line-height: var(--k-lh-body-sm);
 }
+
+/* 作る面の足に［作って AI に任せる］を足すと 3 つになる。狭い幅では折り返す（K-767） */
+.k-more-create-acts {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}

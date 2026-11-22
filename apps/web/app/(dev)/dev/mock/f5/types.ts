@@ -14,7 +14,6 @@ export interface MockEntry {
   ticket: string;
 }
 export interface MockGroup {
-  entries: readonly MockEntry[];
   /** その id の状態を描く。自分の物でなければ null */
   view: (id: string, theme: Theme) => ReactNode | null;
 }

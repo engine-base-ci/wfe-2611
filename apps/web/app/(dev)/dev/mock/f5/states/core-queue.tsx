@@ -19,23 +19,8 @@ import {
   type QRow,
 } from "@/features/F5/more/queue";
 import type { Theme } from "@/lib/theme";
-import type { MockEntry } from "../types";
 import { QueuePage } from "./core-page";
 
-export const QUEUE_ENTRIES: readonly MockEntry[] = [
-  { id: "queue-filter-all", screen: "approvals", ps: "PS2", label: "札：すべて・AI の成果物・渡された（上位の承認・判断を仰がれたは押せない形）", ticket: "K-749" },
-  { id: "queue-filter-sort", screen: "approvals", ps: "PS2", label: "並べ替えの箱を開いた", ticket: "K-749" },
-  { id: "queue-filter-picked", screen: "approvals", ps: "PS2", label: "「渡された」の札を押した（道に残る）", ticket: "K-749" },
-  { id: "queue-filter-empty", screen: "approvals", ps: "PS2", label: "絞った札で 0 件", ticket: "K-749" },
-  { id: "history-list", screen: "approvals", ps: "PS2", label: "決めた履歴の板（札・期間・行・［取り消す］）", ticket: "K-751" },
-  { id: "history-empty", screen: "approvals", ps: "PS2", label: "決めた履歴：この期間に決めたものが無い", ticket: "K-751" },
-  { id: "history-undo-confirm", screen: "approvals", ps: "PS2", label: "［取り消す］の確かめ（承認の取り下げ）", ticket: "K-751" },
-  { id: "history-undo-late", screen: "approvals", ps: "PS2", label: "取り消せなかった：実行が始まっていた（409）", ticket: "K-751" },
-  { id: "focus-card", screen: "approvals", ps: "PS2", label: "続けて裁く：1 件ずつ全画面（キー J/K/A/R/E/S）", ticket: "K-752" },
-  { id: "focus-confirm", screen: "approvals", ps: "PS2", label: "続けて裁く：承認の確かめの小窓を通る", ticket: "K-752" },
-  { id: "focus-done", screen: "approvals", ps: "PS2", label: "続けて裁く：終わりの面（承認・差し戻し・飛ばした数）", ticket: "K-752" },
-  { id: "focus-bulk-inert", screen: "approvals", ps: "PS2", label: "まとめて承認は押せない形のまま（聞くこと 9）", ticket: "K-752" },
-];
 
 const on = (label: string): readonly ChipView[] => CHIPS_ALL.map((c) => ({ ...c, on: c.label === label }));
 const handed: readonly QRow[] = QROWS.filter((r) => r.kind === "渡された");

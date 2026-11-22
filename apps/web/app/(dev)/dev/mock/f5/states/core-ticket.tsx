@@ -27,48 +27,8 @@ import {
 } from "@/features/F5/more/dialogs";
 import "@/features/F4/create-ticket/create-ticket.css";
 import type { Theme } from "@/lib/theme";
-import type { MockEntry } from "../types";
 import { ME, TicketPage } from "./core-page";
 
-export const TICKET_ENTRIES: readonly MockEntry[] = [
-  { id: "stop-running-band", screen: "tickets", ps: "PS2", label: "任せる帯：作っているとき［止める］が押せる", ticket: "K-734" },
-  { id: "stop-running-confirm", screen: "tickets", ps: "PS2", label: "AI を止める確かめの小窓", ticket: "K-734" },
-  { id: "stop-running-busy", screen: "tickets", ps: "PS2", label: "止めています（小窓の主ボタンが処理中）", ticket: "K-734" },
-  { id: "stop-approval-band", screen: "tickets", ps: "PS2", label: "承認の帯：［止める］が押せる", ticket: "K-734" },
-  { id: "stop-approval-confirm", screen: "tickets", ps: "PS2", label: "承認待ちの成果物を使わずに止める確かめの小窓", ticket: "K-734" },
-  { id: "stop-stopped-band", screen: "tickets", ps: "PS2", label: "止めた後の帯（AI に任せ直せる）", ticket: "K-734" },
-  { id: "stop-approval-stopped", screen: "tickets", ps: "PS2", label: "承認待ちを止めた後（成果物は残り作業中に戻る）", ticket: "K-734" },
-  { id: "stop-ignored-result", screen: "tickets", ps: "PS2", label: "止めた後に届いた結果を使わなかった 1 行", ticket: "K-734" },
-  { id: "stop-conflict", screen: "tickets", ps: "PS2", label: "止める口が断った：もう止まっていた（409）", ticket: "K-734" },
-  { id: "stop-denied", screen: "tickets", ps: "PS2", label: "止める権限が無い人に断られた", ticket: "K-734" },
-  { id: "withdraw-band", screen: "tickets", ps: "PS2", label: "実行待ちの帯：［承認を取り下げる］が押せる", ticket: "K-735" },
-  { id: "withdraw-confirm", screen: "tickets", ps: "PS2", label: "承認を取り下げる確かめの小窓", ticket: "K-735" },
-  { id: "withdraw-done", screen: "tickets", ps: "PS2", label: "取り下げた後（承認待ちに戻る・やり取りに 1 行）", ticket: "K-735" },
-  { id: "withdraw-late", screen: "tickets", ps: "PS2", label: "間に合わなかった：実行が始まっていた（409）", ticket: "K-735" },
-  { id: "checks-table", screen: "tickets", ps: "PS2", label: "承認の帯の下の確認の表（AI が確かめた 3 ・ 人 1 ・ まだ 1）", ticket: "K-740" },
-  { id: "checks-failed", screen: "tickets", ps: "PS2", label: "止まった帯の確認の表（AI が確かめた物だけチェック）", ticket: "K-740" },
-  { id: "checks-queue-column", screen: "approvals", ps: "PS2", label: "承認待ちの列「確認」の新しい形", ticket: "K-740" },
-  { id: "checks-approve-modal", screen: "tickets", ps: "PS2", label: "承認の確かめ：チェックの無い確認項目が 2 件（聞くこと 4）", ticket: "K-740" },
-  { id: "checks-none", screen: "tickets", ps: "PS2", label: "確認項目を使わない（検査なしと理由）", ticket: "K-740" },
-  { id: "selfedit-band", screen: "tickets", ps: "PS2", label: "承認の帯：［自分で直す］が押せる", ticket: "K-743" },
-  { id: "selfedit-editing", screen: "tickets", ps: "PS2", label: "成果物を直す面", ticket: "K-743" },
-  { id: "selfedit-saving", screen: "tickets", ps: "PS2", label: "保存しています", ticket: "K-743" },
-  { id: "selfedit-saved", screen: "tickets", ps: "PS2", label: "保存できた（版 3・成果物は高本が直しました）", ticket: "K-743" },
-  { id: "selfedit-conflict", screen: "tickets", ps: "PS2", label: "先にほかの人が直していた（409）", ticket: "K-743" },
-  { id: "return-modal", screen: "tickets", ps: "PS2", label: "差し戻す小窓：次は AI が直す（聞くこと 7）", ticket: "K-745" },
-  { id: "return-modal-self", screen: "tickets", ps: "PS2", label: "差し戻す小窓：次は自分で直すを選んだ", ticket: "K-745" },
-  { id: "return-error", screen: "tickets", ps: "PS2", label: "差し戻す小窓：理由が空で押した", ticket: "K-745" },
-  { id: "return-self-band", screen: "tickets", ps: "PS2", label: "自分で直すを選んで差し戻した後の帯", ticket: "K-745" },
-  { id: "return-knowledge", screen: "tickets", ps: "PS2", label: "差し戻した後のやり取りの［ナレッジに残す］（聞くこと 7）", ticket: "K-768" },
-  { id: "dry-card", screen: "tickets", ps: "PS2", label: "成果物のカード：［試し打ち（自分宛）］が押せる", ticket: "K-747" },
-  { id: "dry-confirm", screen: "tickets", ps: "PS2", label: "試し打ちの確かめ（あなた宛て・本来の宛先には送らない）", ticket: "K-747" },
-  { id: "dry-running", screen: "tickets", ps: "PS2", label: "試し打ち中", ticket: "K-747" },
-  { id: "dry-done", screen: "tickets", ps: "PS2", label: "試し打ちが届いた", ticket: "K-747" },
-  { id: "dry-stopped", screen: "tickets", ps: "PS2", label: "試し打ちが止まった（宛先を差し替えられない操作）", ticket: "K-747" },
-  { id: "complete-done-band", screen: "tickets", ps: "PS2", label: "完了した後の帯：［ナレッジに残す］（聞くこと 13）", ticket: "K-768" },
-  { id: "create-delegate-form", screen: "tickets", ps: "PS2", label: "作る面の［作って AI に任せる］（聞くこと 15）", ticket: "K-767" },
-  { id: "create-delegate-failed", screen: "tickets", ps: "PS2", label: "作ったが任せられなかった：詳細の帯に理由", ticket: "K-767" },
-];
 
 const ROWS: readonly CheckRow[] = [
   { text: "金額が見積の月額と一致している", who: "ai", at: "11/01 09:12", basis: "PDF の合計 1,716,000 円 ＝ 見積 EG-097 の月額と追加対応の合計" },
@@ -286,7 +246,7 @@ function CreateFace({ theme }: { theme: Theme }) {
           </div>
           <div className="k-create-foot">
             <p>作るとチケットになり、担当者に知らせが届きます</p>
-            <div className="k-create-foot-acts">
+            <div className="k-create-foot-acts k-more-create-acts">
               <Button variant="outlined">下書きのまま閉じる</Button>
               <Button variant="outlined">作る</Button>
               <Button>作って AI に任せる</Button>
