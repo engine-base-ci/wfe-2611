@@ -13,7 +13,7 @@ import {
   type StageRow,
 } from "@/features/F9/settings/views";
 import type { Theme } from "@/lib/theme";
-import { WsFrame } from "./frame";
+import { WsFrame } from "./ws-frame";
 
 const KINDS: readonly KindRow[] = [
   { id: "k-task", name: "タスク", tone: "indigo", hasTemplate: true },

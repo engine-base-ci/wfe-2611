@@ -65,3 +65,45 @@ export interface PageBrief {
   desc: string;
   place: string;
 }
+
+// 管理の一覧の行の型（admin-views.tsx と samples.tsx が分け合う。samples が admin-views を読まずに済むよう、ここに置く）
+export interface ApprovalItem {
+  id: string;
+  kind: "raise" | "share";
+  /** 頼んだ人（共有は頼んだグループ） */
+  from: string;
+  /** 元の棚 → 先の棚 */
+  fromShelf: string;
+  toShelf: string;
+  title: string;
+  desc: string;
+  message?: string;
+  at: string;
+  /** 似たページ（上げるとき） */
+  similar?: string;
+  /** 断る理由を書いている */
+  declining?: { reason: string; error?: string };
+}
+export interface UnusedRow {
+  id: string;
+  title: string;
+  place: string;
+  lastOpened: string;
+}
+export interface ConflictRow {
+  id: string;
+  upper: string;
+  upperPlace: string;
+  lower: string;
+  lowerPlace: string;
+  /** どこが食い違っているか（1 行） */
+  point: string;
+}
+export interface BrokenRow {
+  id: string;
+  title: string;
+  place: string;
+  count: number;
+  /** いちばん多い破られ方（1 行） */
+  how: string;
+}

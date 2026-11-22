@@ -1,10 +1,9 @@
 "use client";
-// 段 10 の下絵の外枠（見ている人ごとの外枠・ナレッジの骨組み・ワークスペースの管理の骨組み）
+// 段 10 の下絵の外枠（見ている人ごとの外枠・ナレッジの骨組み。ワークスペースの管理の骨組みは ws-frame.tsx＝K-672）
 import type { ReactNode } from "react";
 import { Shell, Toaster, type Crumb, type Group } from "@/components/k";
 import { KnowledgeTree, TreeBar, type KnowledgeTreeProps } from "@/features/F9/knowledge/tree";
 import type { Viewer } from "@/features/F9/knowledge/samples";
-import { WsHead, WsSub } from "@/features/F10/invite/views";
 import { BUILT_ROUTES } from "@/lib/built-routes";
 import type { RoleId } from "@/lib/nav";
 import type { Theme } from "@/lib/theme";
@@ -71,32 +70,6 @@ export function KnowledgeFrame({ tree, path, children, ...frame }: KnowledgeFram
           <TreeBar place={path.join(" › ") || "ナレッジ"} />
           {children}
         </div>
-      </div>
-    </Frame>
-  );
-}
-
-/** ワークスペースの管理の画面：頭・第 2 ナビ・本文（メンバー／チケットの設定） */
-export function WsFrame({
-  active,
-  children,
-  ...frame
-}: Omit<FrameProps, "screen" | "crumbs" | "children" | "viewer"> & {
-  active: "members" | "rules";
-  children: ReactNode;
-}) {
-  const label = active === "members" ? "メンバー" : "チケットの設定";
-  return (
-    <Frame
-      {...frame}
-      viewer="taka"
-      screen={active === "members" ? "members" : "masters"}
-      crumbs={[{ label: "ワークスペースの管理" }, { label }]}
-    >
-      <WsHead name="ENGINE BASE" initial="E" />
-      <div className="k-me-wrap">
-        <WsSub members={9} active={active} enabled={["members", "rules"]} />
-        {children}
       </div>
     </Frame>
   );

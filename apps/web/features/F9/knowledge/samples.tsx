@@ -1,8 +1,18 @@
 // ナレッジの下絵の見本の値（木・ページの本文・一覧）。画面に出る字は全部「仮」
 import type { ReactNode } from "react";
 import { Caret } from "./doc-temp";
-import type { ApprovalItem, BrokenRow, ConflictRow, UnusedRow } from "./admin-views";
-import type { PageBrief, PageMark, PagePlace, TreeData, TreeGroup, TreeNode } from "./types";
+import type {
+  ApprovalItem,
+  BrokenRow,
+  ConflictRow,
+  PageBrief,
+  PageMark,
+  PagePlace,
+  TreeData,
+  TreeGroup,
+  TreeNode,
+  UnusedRow,
+} from "./types";
 
 export type Viewer = "taka" | "sato" | "suzu" | "tana";
 

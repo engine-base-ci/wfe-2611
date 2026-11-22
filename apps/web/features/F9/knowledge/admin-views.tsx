@@ -4,27 +4,13 @@
 import { ArrowRight, ArrowUpToLine, Share2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge, Button, Callout, TextArea } from "@/components/k";
+import type { ApprovalItem, BrokenRow, ConflictRow, UnusedRow } from "./types";
 import "./knowledge.css";
 import "./admin.css";
 
+export type { ApprovalItem, BrokenRow, ConflictRow, UnusedRow };
+
 // ---------------------------------------------------------------- 承認待ち
-export interface ApprovalItem {
-  id: string;
-  kind: "raise" | "share";
-  /** 頼んだ人（共有は頼んだグループ） */
-  from: string;
-  /** 元の棚 → 先の棚 */
-  fromShelf: string;
-  toShelf: string;
-  title: string;
-  desc: string;
-  message?: string;
-  at: string;
-  /** 似たページ（上げるとき） */
-  similar?: string;
-  /** 断る理由を書いている */
-  declining?: { reason: string; error?: string };
-}
 
 function ApprovalCard({ a }: { a: ApprovalItem }) {
   return (
@@ -117,29 +103,6 @@ export function ApprovalsView({ items }: { items: readonly ApprovalItem[] }) {
 }
 
 // ---------------------------------------------------------------- 見直すページ
-export interface UnusedRow {
-  id: string;
-  title: string;
-  place: string;
-  lastOpened: string;
-}
-export interface ConflictRow {
-  id: string;
-  upper: string;
-  upperPlace: string;
-  lower: string;
-  lowerPlace: string;
-  /** どこが食い違っているか（1 行） */
-  point: string;
-}
-export interface BrokenRow {
-  id: string;
-  title: string;
-  place: string;
-  count: number;
-  /** いちばん多い破られ方（1 行） */
-  how: string;
-}
 
 export interface ReviewProps {
   unused: readonly UnusedRow[];
