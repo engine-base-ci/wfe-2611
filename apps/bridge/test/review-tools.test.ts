@@ -140,7 +140,7 @@ describe("K-737 道具の定義と出し分け", () => {
     }
   });
 
-  it("K737-BRG-003 仕事ごとの出し分け（toolDefsForJob）：作る画面の会話（kind chat・talk_kind draft）は draft_propose だけ。自分の AI の会話（clone）・チケットの会話（ticket）・種類なし・古い API の仕事は前の会話の道具。チケットの仕事・ログインの試しは前のまま", () => {
+  it("K737-BRG-003 仕事ごとの出し分け（toolDefsForJob）：作る画面の会話（kind chat・talk_kind draft）は draft_propose だけ。自分の AI の会話（clone）・チケットの会話（ticket）・種類なし・古い API の仕事は前の会話の道具。チケットの仕事は 3 つ（作る段・承認の後の実行）・試し打ちは確認項目を変えない仕事なので ticket_read だけ（spec_check・guard_report は渡さない）・ログインの試しは空", () => {
     expect(names(toolDefsForJob({ kind: "chat", talk_kind: "draft" }))).toEqual(["draft_propose"]);
     for (const tk of ["clone", "ticket", null, undefined] as const) {
       const n = names(toolDefsForJob({ kind: "chat", talk_kind: tk }));
@@ -149,16 +149,23 @@ describe("K-737 道具の定義と出し分け", () => {
     }
     expect(names(toolDefsForJob({ kind: "ticket", talk_kind: "draft" }))).toEqual(names(toolDefsFor("ticket")));
     expect(toolDefsForJob({ kind: "login_check", talk_kind: "draft" })).toEqual([]);
+    // 試し打ち（確認項目を変えない仕事）は ticket_read だけ。作る段・承認の後の実行は 3 つ
+    expect(names(toolDefsForJob({ kind: "ticket", phase: "dry_run" }))).toEqual(["ticket_read"]);
+    for (const phase of ["make", "execute", null, undefined] as const)
+      expect(names(toolDefsForJob({ kind: "ticket", phase }))).toEqual(
+        expect.arrayContaining(["ticket_read", "spec_check", "guard_report"]),
+      );
     expect(names(toolDefsForJob({ talk_kind: "draft" }))).toEqual(["draft_propose"]); // 種類なしは会話と同じ
   });
 
-  it("K737-BRG-004 道具のサーバーに渡す環境 KANAME_TOOLS は、その仕事の道具の名前だけ（チケット＝3 つ・作る画面の会話＝draft_propose だけ・前の会話＝前のまま）。鍵が無ければサーバーは無い", () => {
+  it("K737-BRG-004 道具のサーバーに渡す環境 KANAME_TOOLS は、その仕事の道具の名前だけ（チケット＝3 つ・試し打ち＝ticket_read だけ・作る画面の会話＝draft_propose だけ・前の会話＝前のまま）。鍵が無ければサーバーは無い", () => {
     const k = { serverPath: "/tmp/k.js", nodeBin: "node", apiBase: "http://127.0.0.1:1" };
-    const env = (kind: "ticket" | "chat", tk?: string | null) =>
-      (kanameServer(k, "t".repeat(43), kind, tk as never) as { env: Record<string, string> }).env[
+    const env = (kind: "ticket" | "chat", tk?: string | null, phase?: string | null) =>
+      (kanameServer(k, "t".repeat(43), kind, tk as never, phase as never) as { env: Record<string, string> }).env[
         "KANAME_TOOLS"
       ]!.split(",");
     expect(env("ticket")).toEqual(expect.arrayContaining(["ticket_read", "spec_check", "guard_report"]));
+    expect(env("ticket", null, "dry_run")).toEqual(["ticket_read"]);
     expect(env("chat", "draft")).toEqual(["draft_propose"]);
     expect(env("chat", "clone")).toEqual(names(toolDefsFor("chat")));
     expect(env("chat")).toEqual(names(toolDefsFor("chat")));
@@ -172,7 +179,9 @@ describe("K-737 道具のサーバーの台本（子として動かす）", () =
     const d = start(names(toolDefsForJob({ kind: "chat", talk_kind: "draft" })));
     try {
       const lt = names((await t.ask("tools/list"))["result"]["tools"]);
-      expect(lt.sort()).toEqual(["guard_report", "spec_check", "ticket_read"].sort());
+      expect(lt).toEqual(expect.arrayContaining(["guard_report", "spec_check", "ticket_read"])); // 要る名前が在る（段 10 の knowledge_open が加わっても通る）
+      expect(lt).not.toContain("draft_propose");
+      expect(lt).not.toContain("draft_read");
       const ld = names((await d.ask("tools/list"))["result"]["tools"]);
       expect(ld).toEqual(["draft_propose"]);
       const r = await call(d, "spec_check", { spec_id: "x", basis: "y" });

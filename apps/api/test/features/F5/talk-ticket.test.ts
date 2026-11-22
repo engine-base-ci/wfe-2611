@@ -22,6 +22,7 @@ interface Tk {
 const VIEW_KEYS = ["conversation", "has_more", "messages", "running_job_id", "stopped", "work"];
 const MSG_KEYS = ["at", "id", "job_id", "passed", "proposal", "text", "took", "who"];
 const PC_NONE = "E-TALK-050";
+const TOO_MANY = "E-TALK-012";
 
 const q = async <T extends Row>(sql: string, p: unknown[] = []): Promise<T[]> =>
   (await h.f.admin.query<T>(sql, p)).rows;
@@ -218,6 +219,7 @@ describe("K-763 チケットの中で話す：読む", () => {
       const r = await get(who, t);
       expect(r.status).toBe(404);
       const b = await h.json(r);
+      expect(b).toMatchObject({ error: "not_found", code: "NOT_FOUND" });
       expect(b["details"]).toBeUndefined();
       expect(b["field"]).toBeUndefined();
     }
@@ -323,14 +325,30 @@ describe("K-763 チケットの中で話す：言う", () => {
     expect(p).not.toContain("外した確認項目");
     expect(p).not.toContain("SYSTEM-LINE");
     expect(p).not.toContain("SECRET-OTHER");
-    expect(p).not.toContain("書き込み 1\n");
-    expect(p).not.toContain("書き込み 2\n");
-    expect(p.indexOf("書き込み 3")).toBeGreaterThan(-1);
-    expect(p.indexOf("書き込み 3")).toBeLessThan(p.indexOf("書き込み 12"));
+    expect(p).not.toMatch(/書き込み (1|2|3)(?!\d)/);
+    expect(p.indexOf("書き込み 4")).toBeGreaterThan(-1);
+    expect(p.indexOf("書き込み 4")).toBeLessThan(p.indexOf("書き込み 12"));
     expect(p).toContain("い".repeat(400));
     expect(p).not.toContain("い".repeat(401));
     expect(p).toContain("佐藤");
     expect(p.endsWith(text)).toBe(true);
+    // 数字の出どころ（新しい 10 件・1 件 400 字）は K-565 の app.ticket_job_context と同じ：同じ書き込みが入り、同じ書き込みが落ちる
+    const job = (await q<{ v: { prompt: string } }>("select app.ticket_job_context($1) as v", [t.id]))[0]!.v.prompt;
+    for (let i = 4; i <= 12; i++) {
+      expect(job, `書き込み ${i}`).toContain(`書き込み ${i}`);
+      expect(p, `書き込み ${i}`).toContain(`書き込み ${i}`);
+    }
+    expect(job).not.toMatch(/書き込み (1|2|3)(?!\d)/);
+    expect(job).toContain("い".repeat(400));
+    expect(job).not.toContain("い".repeat(401));
+    // 本文の行が無い前の形のチケット：本文の見出しは出ず、題・確認項目は出る（K-578 が区画を消すまで）
+    const old = await h.ticket(w, { title: "前の形のチケット" });
+    await h.spec(old.id, { title: "前の形の確認" });
+    const ov = await sent(w.me, old, "前の形で聞く");
+    const op = (await jobsOf(ov.conversation_id))[0]!.prompt;
+    expect(op).toContain(`${old.number} ${old.title}`);
+    expect(op).toContain("- [ ] 前の形の確認");
+    expect(op).not.toContain("## 本文");
     const c = await h.f.admin.connect();
     try {
       await c.query("begin");
@@ -417,6 +435,7 @@ describe("K-763 チケットの中で話す：言う", () => {
     await h.f.admin.query("update tickets set deleted_at = now() where id = $1", [t.id]);
     const gone = await say(w.me, t, "消したチケットの話");
     expect(gone.status).toBe(404);
+    expect(await h.json(gone)).toMatchObject({ error: "not_found", code: "NOT_FOUND" });
     expect((await h.json(gone))["details"]).toBeUndefined();
     expect(await shot(w)).toEqual(before);
   });
@@ -666,5 +685,22 @@ describe("K-763 チケットの中で話す：失敗・守り・組み合わせ"
         first.conversation_id,
       ]),
     ).toBe(1);
+  });
+
+  it("K763-API-027 待っている仕事が 1 つの会話に 20 を超えた：21 個目の言うは 409・E-TALK-012（K-758 と同じ番号・欄なし）。20 個目までは通り、何も増えない。終わった仕事は数えない", async () => {
+    const { w, t } = await ready("k763-027");
+    const first = await sent(w.me, t, "1 つ目");
+    for (let i = 0; i < 19; i++) await addJob(w, first.conversation_id, w.me, "queued", { minAgo: 0 });
+    const before = await shot(w);
+    const r = await say(w.me, t, "21 個目");
+    expect(r.status).toBe(409);
+    expect(await code(r)).toBe(TOO_MANY);
+    expect((await h.json(r))["details"]).toBeUndefined();
+    expect(await shot(w)).toEqual(before);
+    await h.f.admin.query(
+      "update bridge_jobs set state_id = 'done' where id = (select id from bridge_jobs where conversation_id = $1 and state_id = 'queued' limit 1)",
+      [first.conversation_id],
+    );
+    expect((await say(w.me, t, "1 つ空いた後")).status).toBe(201);
   });
 });

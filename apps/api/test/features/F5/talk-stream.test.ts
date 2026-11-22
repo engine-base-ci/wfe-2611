@@ -165,25 +165,25 @@ describe("K-759 書きながらの返事の流れ：状態 × 入口 × 利用�
   });
 
   it("K759-API-003 ほかの人の会話が変わっても届かない（受け取るのは本人の分だけ）", async () => {
-    await use();
+    await use({ timing: { settleMs: 50 } });
     const c = await conv(me);
     const s = reader(await open(me, c));
     await s.until((e) => e.includes("ready"));
     hub.emit(other.id);
-    await sleep(300);
+    await sleep(50 * 8);
     expect(s.events.filter((e) => e === "change")).toEqual([]);
     await s.stop();
   });
 
   it("K759-API-004 同じ瞬間に続けて変わっても change は 1 回にまとまる（同じ合図が重なって届く）", async () => {
-    await use({ timing: { settleMs: 80 } });
+    await use({ timing: { settleMs: 300 } });
     const c = await conv(me);
     const s = reader(await open(me, c));
     await s.until((e) => e.includes("ready"));
     hub.emit(me.id);
     hub.emit(me.id);
     hub.emit(me.id);
-    await sleep(400);
+    await sleep(300 * 4);
     expect(s.events.filter((e) => e === "change")).toHaveLength(1);
     await s.stop();
   });
@@ -251,7 +251,7 @@ describe("K-759 書きながらの返事の流れ：状態 × 入口 × 利用�
     await use();
   });
 
-  it("K759-API-009 他人の会話・別の会社の会話・無い id・消した会話：どれも 404・E-PAGE-001（欄・details を付けない＝在るかを漏らさない）。受け取りも作らない", async () => {
+  it("K759-API-009 他人の会話・別の会社の会話・無い id・消した会話：どれも 404・NOT_FOUND（欄・details を付けない＝在るかを漏らさない）。受け取りも作らない", async () => {
     await use();
     const mine = await conv(me);
     const theirs = await conv(other);
@@ -267,9 +267,8 @@ describe("K-759 書きながらの返事の流れ：状態 × 入口 × 利用�
       const r = await open(me, id);
       expect(r.status, label).toBe(404);
       const b = await json(r);
-      expect(b["code"], label).toBe("E-PAGE-001");
-      expect(b["field"], label).toBeUndefined();
-      expect(b["details"], label).toBeUndefined();
+      expect(b["code"], label).toBe("NOT_FOUND");
+      expect(Object.keys(b).sort(), label).toEqual(["code", "error"]);
     }
     expect(hub.calls).toBe(calls);
     // 自分の会話は開ける（対照）

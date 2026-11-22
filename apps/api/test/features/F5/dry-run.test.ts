@@ -172,6 +172,10 @@ describe("K-746 試し打ちを始める：状態 × 入口 × 利用者の状�
   it("K746-API-002 仕事の prompt：本人のメールアドレスだけを宛先にする指示・本来の宛先に送らない約束・差し替えられない操作は決めた見出しで止まる約束・チケットの中身が続く。ほかの人のメールアドレスは入らない", async () => {
     const { t, d } = await pending({ assignee: boss });
     await giveEmail(d.by, "delegator-k746@example.com"); // 任せた人（動かす人）にもメールアドレスがある
+    await f.admin.query(
+      "insert into test_specs (tenant_id, ticket_id, title, created_by, updated_by) values ($1, $2, '確認 1 件', $3, $3)",
+      [t.tenant, t.id, boss.id],
+    ); // 確認項目が 1 件ある（作る段の prompt なら「チェックを付けてから終わる」の指示が付く物）
     const s = await started(boss, t);
     const p = String((await jobRow(s.job_id))["prompt"]);
     expect(p).toContain("試し打ち");
@@ -183,6 +187,9 @@ describe("K-746 試し打ちを始める：状態 × 入口 × 利用者の状�
     expect(p).toContain(t.title); // チケットの中身（app.ticket_job_context）は後ろに続く
     expect(p).toContain("成果物");
     expect(p).not.toContain("承認されました"); // 承認の後の実行の足し書きは付けない
+    // 試し打ちは確認項目を変えない仕事：チェックを付ける指示も道具の名前も入らない（付けたチェックは外せない・D-153.19）
+    expect(p).not.toContain("spec_check");
+    expect(p).not.toContain("チェックを付けてから");
   });
 
   it("K746-API-003 状態の確かめ：承認待ちの成果物が無いチケット（作業中・承認済みで実行待ち・差し戻し済み・完了）は 409・E-RUN-003（何も書かれない）", async () => {
@@ -508,6 +515,35 @@ describe("K746-API-011〜 試し打ちの結末（app.dry_run_job_end と引き�
     expect(r.status).toBeLessThan(500);
     expect(await snapshot(t)).toEqual(before);
     expect(await lines(t.id, "あなた宛てに送りました")).toHaveLength(1);
+  });
+
+  it("K746-API-023 止める口（K-731 の stopActionRun）で試し打ちを止める：待っている試し打ちも動いている試し打ちも、実行と仕事だけが止まり、段（承認待ち）・旗（立ったまま）・承認の行・成果物の版は変わらない。やり取りの「AI を止めました」は 1 つ・答えの phase は dry_run", async () => {
+    await loadHook("run-stop", "stopActionRun");
+    const { t, d } = await pending();
+    const v0 = await artifactVersion(t.id);
+    // 待っている（PC がまだ取っていない）
+    const waiting = await started(boss, t);
+    const w = await req("POST", `/action_runs/${waiting.run_id}/stop`, { body: {}, headers: auth(boss) });
+    expect(w.status, await w.clone().text()).toBe(201);
+    expect(((await json(w)).data as Record<string, unknown>)["phase"]).toBe("dry_run");
+    expect((await dryRuns(t.id))[0]).toMatchObject({ status_id: "stopped" });
+    expect(await jobRow(waiting.job_id)).toMatchObject({ state_id: "stopped" });
+    // 動いている（PC が取った）
+    const s = await running(t, d);
+    const r = await req("POST", `/action_runs/${s.run_id}/stop`, { body: {}, headers: auth(boss) });
+    expect(r.status, await r.clone().text()).toBe(201);
+    expect((await dryRuns(t.id)).at(-1)).toMatchObject({ status_id: "stopped" });
+    expect((await jobRow(s.job_id))["state_id"]).toBe("running"); // PC が合図を読んで返すまで動いたまま
+    expect(await stageKeyOf(t.id)).toBe("awaiting_approval");
+    expect(await flag(t.id)).toBe(true);
+    expect(await approvalRow(d.approvalId)).toMatchObject({ decision: null, status_id: "pending" });
+    expect(await pendingOf(t.id)).toBe(1);
+    expect(await artifactVersion(t.id)).toBe(v0);
+    expect(await lines(t.id, "AI を止めました")).toHaveLength(2); // 止めた回数だけ 1 つずつ
+    // 止めた後に届く「終わった」でも、段・旗・承認は動かない
+    await finishDry(d, s.job_id, { state: "done", result: "届いた", agent_session_id: null });
+    expect(await stageKeyOf(t.id)).toBe("awaiting_approval");
+    expect(await flag(t.id)).toBe(true);
   });
 });
 

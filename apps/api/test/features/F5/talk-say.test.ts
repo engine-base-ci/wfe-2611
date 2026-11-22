@@ -136,7 +136,7 @@ describe("K-758 言う（sendConversationMessage）", () => {
     expect(await shot(w)).toEqual(before);
   });
 
-  it("K758-API-005 チケットの会話・作る画面の会話にここから言うと 409・E-TALK-011（言うのは種類ごとの口：右のパネルと作る画面）。何も変わらない", async () => {
+  it("K758-API-005 チケットの会話・作る画面の会話にここから言う（言うのは種類ごとの口で右のパネルと作る画面）：409・E-TALK-011。何も変わらない", async () => {
     const w = await ready("k758-005");
     const t = await h.ticket(w);
     const tc = await h.conversation(w, w.me, { kind: "ticket", ticket: t.id });
@@ -163,6 +163,7 @@ describe("K-758 言う（sendConversationMessage）", () => {
         expect(r.status, id).toBe(404);
         const b = await h.json(r);
         expect(Object.keys(b).sort(), id).toEqual(["code", "error"]);
+        expect(b["code"], id).toBe("NOT_FOUND");
         bodies.push(JSON.stringify(b));
       }
     }
@@ -187,7 +188,7 @@ describe("K-758 言う（sendConversationMessage）", () => {
     expect(await jobsOf(c2)).toHaveLength(2);
   });
 
-  it("K758-API-008 待っている仕事が 1 つの会話に 20 を超えて並ぶと 409・E-TALK-012（資源の上限）。20 までは通る・消した・終わった仕事は数えない", async () => {
+  it("K758-API-008 待っている仕事が 1 つの会話に 20 を超えて並ぶ（終わった・取りやめた仕事は数えない）：21 個目は 409・E-TALK-012 で何も変わらない。空きができれば 201", async () => {
     const w = await ready("k758-008");
     const c = await h.conversation(w, w.me);
     for (let i = 0; i < 5; i++) await h.job(w, w.me, c, { state: "done" });
@@ -204,7 +205,7 @@ describe("K-758 言う（sendConversationMessage）", () => {
     expect((await say(w.me, c, { text: "空きができた" })).status).toBe(201);
   });
 
-  it("K758-API-009 止まった後に言うと続く（会話を読むと stopped が消え、新しい仕事が待ちに出る）。止める前に言った言葉は残る", async () => {
+  it("K758-API-009 止まった後に続きを言う：201・会話を読むと stopped が消え新しい仕事が待ちに出る。止める前に言った言葉は残る", async () => {
     const w = await ready("k758-009");
     const c = await h.conversation(w, w.me);
     const j = await h.job(w, w.me, c, { state: "stopped", stoppedReason: "あなたが止めました" });
@@ -270,7 +271,7 @@ describe("K-758 止める（stopConversation）", () => {
     expect(await audits(w, "talk.stop")).toBe(1);
   });
 
-  it("K758-API-013 会話の種類を問わず止められる（チケットの会話・作る画面の会話）。ほかの人の会話の仕事は止まらない", async () => {
+  it("K758-API-013 チケットの会話・作る画面の会話を止める：どちらも止まる（stopping／cancelled）。ほかの人の会話の仕事は止まらない", async () => {
     const w = await ready("k758-013");
     const t = await h.ticket(w);
     const tc = await h.conversation(w, w.me, { kind: "ticket", ticket: t.id });
@@ -291,7 +292,7 @@ describe("K-758 止める（stopConversation）", () => {
     expect(by[oj]).toMatchObject({ state_id: "running", stop_requested_at: null });
   });
 
-  it("K758-API-014 PC の印が外れた後でも止められる（止める合図は DB に立つだけ）。PC がつながっていなくても 201", async () => {
+  it("K758-API-014 PC がつながっていない・印を外した後に止める：201・stopping（止める合図は DB に立つだけ）", async () => {
     const w = await ready("k758-014", { pc: false });
     const c = await h.conversation(w, w.me);
     const run = await h.job(w, w.me, c, { state: "running" });

@@ -188,7 +188,7 @@ describe("K-768 まとめて承認の確かめ（previewBulkApproval：何も書
     expect(done.skipped).toEqual([]);
     expect((await approvalRow(ids[50]!))["decision"]).toBeNull();
     expect(await dataOf<Prev>(await preview(a))).toMatchObject({ count: 1 });
-  });
+  }, 180_000); // 準備に 51 件・承認に 50 件の取引を続けて叩くので、時間を長くする（vitest.config の注）
 
   it("K768-API-005 形の誤り（422）：approval_ids が uuid でない・空の並び・51 個以上・文字の並びでない・null を含む・知らない項目を付けた。bulkApprove は approval_ids が無いのも 422。preview は体なし・空の体なら通る。どれも何も書かない", async () => {
     const a = await approver("まとめる人 5");

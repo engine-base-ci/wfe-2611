@@ -39,7 +39,7 @@ const shot = async (w: World) => ({
 });
 
 describe("K-757 会話の一覧（自分の AI との会話だけ）", () => {
-  it("K757-API-001 一覧：自分の clone の会話が新しい順に並び、1 行の鍵はちょうど 5 つ（id・title・updated_at・unread・last_text）。題の無い会話は「新しい会話」。Cache-Control は private と no-store", async () => {
+  it("K757-API-001 一覧：自分の clone の会話が新しい順に並び、1 行の鍵はちょうど 4 つ（id・title・updated_at・last_text）。題の無い会話は「新しい会話」。Cache-Control は private と no-store", async () => {
     const w = await world("k757-001");
     const older = await h.conversation(w, w.me, { title: "請求書の相談", updatedMinAgo: 30 });
     const newer = await h.conversation(w, w.me, { title: null, updatedMinAgo: 1 });
@@ -50,9 +50,9 @@ describe("K-757 会話の一覧（自分の AI との会話だけ）", () => {
     expect(r.headers.get("cache-control") ?? "").toMatch(/no-store/);
     const rows = await data<Row[]>(r);
     expect(rows.map((x) => x["id"])).toEqual([newer, older]);
-    for (const x of rows) expect(Object.keys(x).sort()).toEqual(["id", "last_text", "title", "unread", "updated_at"]);
-    expect(rows[0]).toMatchObject({ title: "新しい会話", last_text: null, unread: 0 });
-    expect(rows[1]).toMatchObject({ title: "請求書の相談", last_text: "合計は 1,716,000 円です", unread: 1 });
+    for (const x of rows) expect(Object.keys(x).sort()).toEqual(["id", "last_text", "title", "updated_at"]);
+    expect(rows[0]).toMatchObject({ title: "新しい会話", last_text: null });
+    expect(rows[1]).toMatchObject({ title: "請求書の相談", last_text: "合計は 1,716,000 円です" });
   });
 
   it("K757-API-002 一覧に出ない物：チケットの会話・作る画面の会話・消した会話・同じグループの別の人の会話・別の会社の会話。1 つも無ければ空の並び", async () => {
@@ -113,24 +113,25 @@ describe("K-757 会話の一覧（自分の AI との会話だけ）", () => {
     }
   });
 
-  it("K757-API-005 未読の数と最後の言葉：未読は「読んだ時刻より後の AI の返事」だけ（人の言葉・止まった印・AI の案の行は数えない）。最後の言葉は人か AI の最新の行の先頭 60 字", async () => {
+  it("K757-API-005 最後の言葉：人か AI の最新の行の先頭 60 字（止まった印・知らせ・AI の案の行・記憶の行・消した行は選ばない）。行が無ければ null。未読の数は答えに出ない", async () => {
     const w = await world("k757-005");
-    const c = await h.conversation(w, w.me, { title: "未読", readMinAgo: 10 });
-    await h.message(c, { who: "ai", text: "読んだ後の返事 1", minAgo: 20 });
-    await h.message(c, { who: "ai", text: "読んだ後の返事 2", minAgo: 5 });
-    await h.message(c, { who: "me", text: "人の言葉", minAgo: 4 });
-    await h.message(c, { who: "stopped", text: "止めました", minAgo: 3 });
-    await h.message(c, { who: "proposal", options: { proposal: { title: "題" } }, minAgo: 2 });
+    const c = await h.conversation(w, w.me, { title: "最後の言葉" });
+    await h.message(c, { who: "ai", text: "古い返事", minAgo: 20 });
     const long = "あ".repeat(90);
-    await h.message(c, { who: "ai", text: long, minAgo: 1 });
+    await h.message(c, { who: "me", text: long, minAgo: 6 });
+    await h.message(c, { who: "stopped", text: "止めました", minAgo: 5 });
+    await h.message(c, { who: "note", text: "知らせの 1 行", minAgo: 4 });
+    await h.message(c, { who: "proposal", options: { proposal: { title: "題" } }, minAgo: 3 });
+    await h.message(c, { who: "memo", text: "覚えた事実", minAgo: 2 });
+    await h.message(c, { who: "ai", text: "消した返事", minAgo: 1, deleted: true });
     const row = (await data<Row[]>(await list(w.me))).find((x) => x["id"] === c)!;
-    expect(row["unread"]).toBe(2);
     expect(row["last_text"]).toBe("あ".repeat(60));
+    expect(row).not.toHaveProperty("unread");
   });
 });
 
 describe("K-757 1 つの会話（getConversation）", () => {
-  it("K757-API-006 自分の clone の会話：200。答えの鍵はちょうど 6 つ（conversation・messages・has_more・running_job_id・work・stopped）。行の鍵はちょうど 8 つ（id・who・text・at・job_id・passed・proposal・took）。何も動いていなければ work・stopped・running_job_id は null", async () => {
+  it("K757-API-006 自分の clone の会話：200。答えの鍵はちょうど 6 つ（conversation・messages・has_more・running_job_id・work・stopped）。行の鍵はちょうど 8 つ（id・who・text・at・job_id・passed・proposal・took）。何も動いていなければ work・stopped・running_job_id は null。行が 0 件の会話（作った直後）は messages が空で has_more が false", async () => {
     const w = await world("k757-006");
     const c = await h.conversation(w, w.me, { title: "相談" });
     await h.message(c, { who: "me", text: "こんにちは", minAgo: 2 });
@@ -156,9 +157,12 @@ describe("K-757 1 つの会話（getConversation）", () => {
       expect(Object.keys(m).sort()).toEqual(["at", "id", "job_id", "passed", "proposal", "took", "text", "who"]);
     expect(v.messages[0]).toMatchObject({ passed: [], proposal: null, took: null, job_id: null });
     expect([v.has_more, v.running_job_id, v.work, v.stopped]).toEqual([false, null, null, null]);
+    const empty = await h.conversation(w, w.me);
+    const e = await data<View>(await view(w.me, empty));
+    expect([e.messages, e.has_more]).toEqual([[], false]);
   });
 
-  it("K757-API-007 チケットの会話・作る画面の会話も自分の物なら読める（conversation の talk_kind と ticket_id が出る）。読む側の画面は種類ごとに口を分けない", async () => {
+  it("K757-API-007 チケットの会話・作る画面の会話も自分の物なら読める：200 で conversation の talk_kind と ticket_id が出る（読む側の画面は種類ごとに口を分けない）", async () => {
     const w = await world("k757-007");
     const t = await h.ticket(w);
     const tc = await h.conversation(w, w.me, { kind: "ticket", ticket: t.id });
@@ -185,6 +189,7 @@ describe("K-757 1 つの会話（getConversation）", () => {
       expect(r.status, id).toBe(404);
       const b = await h.json(r);
       expect(Object.keys(b).sort(), id).toEqual(NOT_FOUND_KEYS);
+      expect(b["code"], id).toBe("NOT_FOUND");
       bodies.push(b);
     }
     expect(new Set(bodies.map((b) => JSON.stringify(b))).size).toBe(1);
@@ -248,7 +253,9 @@ describe("K-757 1 つの会話（getConversation）", () => {
     });
     await h.message(c, { who: "note", text: "高本が AI を止めました", minAgo: 3 });
     await h.message(c, { who: "stopped", text: "止まりました", minAgo: 2 });
+    await h.message(c, { who: "memo", text: "覚えた事実 MEMO-757", minAgo: 1 });
     const v = await data<View>(await view(w.me, c));
+    expect(JSON.stringify(v)).not.toContain("MEMO-757");
     expect(v.messages.map((m) => m["who"])).toEqual(["me", "ai", "ai", "note", "stopped"]);
     expect(v.messages[0]).toMatchObject({ passed: ["title", "body"], proposal: null });
     expect(v.messages[2]).toMatchObject({

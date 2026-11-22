@@ -99,7 +99,7 @@ const stillDraft = async (c: string) => {
 };
 const plain404 = async (r: Response) => {
   expect(r.status, await r.clone().text()).toBe(404);
-  expect(Object.keys(await json(r)).sort()).toEqual(["code", "error"].sort());
+  expect(await json(r)).toEqual({ error: "not_found", code: "NOT_FOUND" });
 };
 
 describe("K-776 作った後に会話をチケットへ移す", () => {

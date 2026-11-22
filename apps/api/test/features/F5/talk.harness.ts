@@ -44,7 +44,7 @@ export interface ConversationOpts {
   readMinAgo?: number | null;
 }
 export interface MessageOpts {
-  who?: "me" | "ai" | "stopped" | "note" | "proposal";
+  who?: "me" | "ai" | "stopped" | "note" | "proposal" | "memo";
   text?: string;
   /** 何分前か（並びを決める）。既定は今 */
   minAgo?: number;
@@ -220,7 +220,9 @@ export function setupTalk(files: string[], ops: string[] = []): TalkHarness {
           [conv],
         )
       ).rows[0]!;
-      const kind = { me: "human", ai: "ai", stopped: "stopped", note: "note", proposal: "proposal" }[o.who ?? "me"];
+      const kind = { me: "human", ai: "ai", stopped: "stopped", note: "note", proposal: "proposal", memo: "memo" }[
+        o.who ?? "me"
+      ];
       return one(
         `insert into messages (tenant_id, conversation_id, sender_member_id, body, kind, options, job_id, created_at, deleted_at)
          values ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, case when $9 then now() end) returning id`,

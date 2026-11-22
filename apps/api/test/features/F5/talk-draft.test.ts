@@ -15,7 +15,7 @@ const h = setupTalk(
 type Row = Record<string, unknown>;
 const PC_NONE = "E-TALK-060";
 const NOT_DRAFT = "E-TALK-061";
-const TOO_MANY = "E-TALK-062";
+const TOO_MANY = "E-TALK-012";
 const FILLED = {
   title: "請求書を送る",
   body: "11 月分を送る。\n金額は見積どおり。",
@@ -84,40 +84,80 @@ describe("K-774 作る画面の会話を始める", () => {
     expect(await shot(w)).toEqual({ ...before, convs: before.convs + 1, audits: before.audits + 1 });
   });
 
-  it("K774-API-002 人ごとに 50 まで：50 個目までは 201・51 個目は 409・E-TALK-062（欄なし・何も作らない）。消した会話・チケットに移った会話・ほかの人の会話は数えず、1 つ消せばまた始められる", async () => {
+  it("K774-API-002 人ごとに 50 まで・断らない：51 個目を始めると、チケットに移していない一番古い作る画面の会話が消した印になってから始まる（201・生きている会話は 50 のまま）。消した会話・チケットに移った会話・ほかの人の会話は数えず、手も付けない", async () => {
     const w = await ready("k774-002");
-    await fill(w, w.me, 47);
+    const ids: string[] = [];
+    for (let i = 0; i < 50; i++) ids.push(await h.conversation(w, w.me, { kind: "draft" }));
+    for (let i = 0; i < ids.length; i++)
+      await h.f.admin.query("update conversations set updated_at = now() - make_interval(mins => $2) where id = $1", [
+        ids[i],
+        100 - i,
+      ]);
     await fill(w, w.other, 60);
-    const gone = await h.conversation(w, w.me, { kind: "draft" });
-    await h.f.admin.query("update conversations set deleted_at = now() where id = $1", [gone]);
     const t = await h.ticket(w, { title: "移った後の会話" });
-    await h.conversation(w, w.me, { kind: "ticket", ticket: t.id });
-    for (let i = 0; i < 3; i++) await started(w.me);
-    const before = await shot(w);
+    const moved = await h.conversation(w, w.me, { kind: "ticket", ticket: t.id });
+    await h.f.admin.query("update conversations set updated_at = now() - make_interval(mins => 500) where id = $1", [
+      moved,
+    ]);
+    const live = () =>
+      h.count(
+        "select count(*) as n from conversations where owner_member_id = $1 and talk_kind = 'draft' and deleted_at is null",
+        [w.me.id],
+      );
+    expect(await live()).toBe(50);
+    const otherBefore = await h.count(
+      "select count(*) as n from conversations where owner_member_id = $1 and deleted_at is null",
+      [w.other.id],
+    );
     const r = await start(w.me);
-    expect(r.status).toBe(409);
-    expect(await code(r)).toBe(TOO_MANY);
-    expect((await h.json(r))["details"]).toBeUndefined();
-    expect(await shot(w)).toEqual(before);
-    const ids = await q<{ id: string }>(
-      "select id from conversations where owner_member_id = $1 and talk_kind = 'draft' and deleted_at is null limit 1",
+    expect(r.status, await r.clone().text()).toBe(201);
+    expect(await live()).toBe(50);
+    const gone = await q<{ id: string }>(
+      "select id from conversations where owner_member_id = $1 and talk_kind = 'draft' and deleted_at is not null",
       [w.me.id],
     );
-    await h.f.admin.query("update conversations set deleted_at = now() where id = $1", [ids[0]!.id]);
-    expect((await start(w.me)).status).toBe(201);
+    expect(gone.map((x) => x.id)).toEqual([ids[0]]);
+    expect(await h.count("select count(*) as n from conversations where id = $1 and deleted_at is null", [moved])).toBe(
+      1,
+    );
+    expect(
+      await h.count("select count(*) as n from conversations where owner_member_id = $1 and deleted_at is null", [
+        w.other.id,
+      ]),
+    ).toBe(otherBefore);
+    expect(
+      await h.count("select count(*) as n from audit_events where tenant_id = $1 and action = 'draft_talk.start'", [
+        w.tenantId,
+      ]),
+    ).toBe(1);
   });
 
-  it("K774-API-003 49 個ある人が同時に 2 つ始める：[201, 409]・50 を超えない", async () => {
+  it("K774-API-003 50 個ある人が同時に 2 つ始める：[201, 201]・生きている会話は 50 のまま（古い 2 つが消した印になる）。消した印の会話に言うと 404", async () => {
     const w = await ready("k774-003");
-    await fill(w, w.me, 49);
+    const ids: string[] = [];
+    for (let i = 0; i < 50; i++) ids.push(await h.conversation(w, w.me, { kind: "draft" }));
+    for (let i = 0; i < ids.length; i++)
+      await h.f.admin.query("update conversations set updated_at = now() - make_interval(mins => $2) where id = $1", [
+        ids[i],
+        100 - i,
+      ]);
+    await h.pc(w.me);
     const rs = await Promise.all([start(w.me), start(w.me)]);
-    expect(rs.map((x) => x.status).sort()).toEqual([201, 409]);
+    expect(rs.map((x) => x.status)).toEqual([201, 201]);
     expect(
       await h.count(
         "select count(*) as n from conversations where owner_member_id = $1 and talk_kind = 'draft' and deleted_at is null",
         [w.me.id],
       ),
     ).toBe(50);
+    const gone = await q<{ id: string }>(
+      "select id from conversations where owner_member_id = $1 and deleted_at is not null order by updated_at",
+      [w.me.id],
+    );
+    expect(gone.map((x) => x.id).sort()).toEqual([ids[0]!, ids[1]!].sort());
+    const r = await say(w.me, ids[0]!, { text: "片付けられた会話", draft: FILLED });
+    expect(r.status).toBe(404);
+    expect(await h.json(r)).toMatchObject({ error: "not_found", code: "NOT_FOUND" });
   });
 
   it("K774-API-004 体の形：体なし・空の体は 201。知らない項目を付けると 422（何も作らない）", async () => {
@@ -341,6 +381,7 @@ describe("K-774 作る画面の会話に言う", () => {
       const r = await say(who, id, { text: "他人の会話", draft: FILLED });
       expect(r.status).toBe(404);
       const b = await h.json(r);
+      expect(b).toMatchObject({ error: "not_found", code: "NOT_FOUND" });
       expect(b["details"]).toBeUndefined();
       expect(b["field"]).toBeUndefined();
     }
@@ -502,15 +543,15 @@ describe("K-774 作る画面の会話に言う", () => {
     }
   });
 
-  it("K774-API-021 停止・グループから外された人（利用者の状態）：停止された人は始めるも言うも通らず（401 か 403）、何も増えない。会話の行は残る", async () => {
+  it("K774-API-021 停止・グループから外された人（利用者の状態）：停止された人は始めるも言うも 403、何も増えない。会話の行は残る", async () => {
     const w = await ready("k774-021");
     const conv = await started(w.me);
     await h.f.admin.query("update members set suspended_at = now() where id = $1", [w.me.id]);
     const before = await shot(w);
     const a = await say(w.me, conv, { text: "停止した後の話", draft: FILLED });
     const b = await start(w.me);
-    expect([401, 403]).toContain(a.status);
-    expect([401, 403]).toContain(b.status);
+    expect(a.status).toBe(403);
+    expect(b.status).toBe(403);
     expect(await shot(w)).toEqual(before);
   });
 
@@ -532,5 +573,27 @@ describe("K-774 作る画面の会話に言う", () => {
       await q<{ v: { items: { id: string }[] } }>("select app.conversation_list($1, 30, null, null) as v", [w.me.id])
     )[0]!.v;
     expect(list.items.map((x) => x.id)).toEqual([opened.conv_id]);
+  });
+
+  it("K774-API-023 待っている仕事が 1 つの会話に 20 を超えた：21 個目の言うは 409・E-TALK-012（K-758 と同じ番号・欄なし・始める側の 50 個の片付けとは別）。何も増えず、1 つ終われば通る", async () => {
+    const w = await ready("k774-023");
+    const conv = await started(w.me);
+    await sent(w.me, conv, "1 つ目");
+    for (let i = 0; i < 19; i++)
+      await h.f.admin.query(
+        "insert into bridge_jobs (tenant_id, scope_id, member_id, conversation_id, state_id, prompt, created_by) values ($1, $2, $3, $4, 'queued', '（試験）', $3)",
+        [w.tenantId, w.scopeA, w.me.id, conv],
+      );
+    const before = await shot(w);
+    const r = await say(w.me, conv, { text: "21 個目", draft: FILLED });
+    expect(r.status).toBe(409);
+    expect(await code(r)).toBe(TOO_MANY);
+    expect((await h.json(r))["details"]).toBeUndefined();
+    expect(await shot(w)).toEqual(before);
+    await h.f.admin.query(
+      "update bridge_jobs set state_id = 'done' where id = (select id from bridge_jobs where conversation_id = $1 and state_id = 'queued' limit 1)",
+      [conv],
+    );
+    expect((await say(w.me, conv, { text: "1 つ空いた後", draft: FILLED })).status).toBe(201);
   });
 });

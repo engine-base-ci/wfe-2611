@@ -122,7 +122,7 @@ describe("K-761 ブラウザの様子を送る（reportBrowserState）", () => {
     expect(await events(s.job)).toEqual([]);
   });
 
-  it("K761-API-004 守り：ほかの PC（同じ人の別の PC）・ほかの人の PC・無い仕事の id・終わった仕事・待っている仕事：どれも 404（E-PAGE-001）で何も残らない", async () => {
+  it("K761-API-004 守り：ほかの PC（同じ人の別の PC）・ほかの人の PC・無い仕事の id・終わった仕事・待っている仕事：どれも 404（NOT_FOUND）で何も残らない", async () => {
     const s = await setup("他の PC");
     const second = await k.pc(s.w.me);
     const others = await k.pc(s.w.other);
@@ -138,7 +138,8 @@ describe("K-761 ブラウザの様子を送る（reportBrowserState）", () => {
       const r = await report(pc, job, { browser: "chrome", state: "using" });
       expect(r.status, label).toBe(404);
       const b = await k.json(r);
-      expect(b.code, label).toBe("E-PAGE-001");
+      expect(b.code, label).toBe("NOT_FOUND");
+      expect(Object.keys(b).sort(), label).toEqual(["code", "error"]);
       expect(b["field"], label).toBeUndefined();
     }
     expect(
@@ -209,7 +210,7 @@ describe("K-761 仕事に付いたファイルを受け取る（getFileForBridge
     ).toBe(1);
   });
 
-  it("K761-API-007 付いていない資料・ほかの仕事に付いた資料・消した資料・動いていない仕事・無い id：どれも 404（E-PAGE-001）で署名 URL を出さない", async () => {
+  it("K761-API-007 付いていない資料・ほかの仕事に付いた資料・消した資料・動いていない仕事・無い id：どれも 404（NOT_FOUND）で署名 URL を出さない", async () => {
     const w0 = await k.world("付いてない");
     const a = await attachment(w0, "付けた.csv", "a");
     const b = await attachment(w0, "付けない.csv", "b");
@@ -231,7 +232,7 @@ describe("K-761 仕事に付いたファイルを受け取る（getFileForBridge
       const r = await getFile(pc, ref, j);
       expect(r.status, label).toBe(404);
       const body = await k.json(r);
-      expect(body.code, label).toBe("E-PAGE-001");
+      expect(body.code, label).toBe("NOT_FOUND");
       expect(body["field"], label).toBeUndefined();
     }
     expect(await k.count("select count(*) as n from audit_events where action = 'object.sign'")).toBe(before);

@@ -138,7 +138,7 @@ describe("K-760 会話の写しを送る（mirrorConversationEntries）", () => 
     expect((await k.json(ok)).data).toEqual({ inserted: 500 });
   });
 
-  it("K760-API-008 守り：ほかの PC（同じ人の別の PC が受け取った仕事）・ほかの人の PC・無い仕事の id：どれも 404（E-PAGE-001）で何も入らない", async () => {
+  it("K760-API-008 守り：ほかの PC（同じ人の別の PC が受け取った仕事）・ほかの人の PC・無い仕事の id：どれも 404（NOT_FOUND）で何も入らない", async () => {
     const s = await setup("他の PC");
     const second = await k.pc(s.w.me);
     const others = await k.pc(s.w.other);
@@ -150,7 +150,8 @@ describe("K-760 会話の写しを送る（mirrorConversationEntries）", () => 
       const r = await mirror(pc, job, { entries: [entry(1, "入ってはいけない")] });
       expect(r.status, label).toBe(404);
       const b = await k.json(r);
-      expect(b.code, label).toBe("E-PAGE-001");
+      expect(b.code, label).toBe("NOT_FOUND");
+      expect(Object.keys(b).sort(), label).toEqual(["code", "error"]);
       expect(b["field"], label).toBeUndefined();
     }
     expect(await bodies(s.conversation)).toHaveLength(0);
@@ -176,16 +177,25 @@ describe("K-760 会話の写しを送る（mirrorConversationEntries）", () => 
     expect((await bodies(conversation)).map((x) => x.body)).toEqual(["終わった後で写す"]);
   });
 
-  it("K760-API-011 会話が消されていたら 404（E-PAGE-001）で何も入らない。外した PC・PC の印なしは 401、1 分に 61 回目は 429", async () => {
+  it("K760-API-011 会話が消されていたら 404（NOT_FOUND）で何も入らない", async () => {
     const s = await setup("消えた");
     await k.f.admin.query("update conversations set deleted_at = now() where id = $1", [s.conversation]);
     const r = await mirror(s.pc, s.job, { entries: [entry(1, "x")] });
     expect(r.status).toBe(404);
-    expect((await k.json(r)).code).toBe("E-PAGE-001");
+    expect((await k.json(r)).code).toBe("NOT_FOUND");
     expect(await k.count("select count(*) as n from messages where conversation_id = $1", [s.conversation])).toBe(0);
+  });
+
+  it("K760-API-018 外した PC・PC の印なしは 401（吹き出しは増えない）", async () => {
+    const s = await setup("外した");
     const gone = await k.pc(s.w.me, { revoked: true });
     expect((await mirror(gone, s.job, { entries: [entry(1, "x")] })).status).toBe(401);
     expect((await mirror(null, s.job, { entries: [entry(1, "x")] })).status).toBe(401);
+    expect(await bodies(s.conversation)).toHaveLength(0);
+  });
+
+  it("K760-API-019 1 分に 61 回目は 429（retry_after_sec は 1 以上の整数）", async () => {
+    await ready();
     k.f.limits["mirrorConversationEntries"] = 60;
     const t = await setup("上限");
     let last = 0;
@@ -321,5 +331,20 @@ describe("K-760 取り戻す先を読む（listMirrorTargets）", () => {
     } finally {
       await k.f.admin.query("alter function app.talk_mirror_targets_x(uuid, integer) rename to talk_mirror_targets");
     }
+  });
+
+  it("K760-API-020 つなぎ直した PC（新しい session）・同じ人の別の PC には、前の PC が受け取った仕事は返らない。受け取った PC には返る・受け取り前（古い行）の仕事は同じ人のどの PC にも返る（写す口と同じ条件）", async () => {
+    const w = await k.world("つなぎ直し");
+    const first = await k.pc(w.me);
+    const conversation = await k.conversation(w.me);
+    const taken = await k.job(w, w.me, { conversation, agentSession: "sess-taken", takenBy: first });
+    const free = await k.job(w, w.me, { conversation: await k.conversation(w.me), agentSession: "sess-free" });
+    const again = await k.pc(w.me);
+    const ids = async (pc: { token: string }) =>
+      ((await k.json(await targets(pc))).data as { job_id: string }[]).map((x) => x.job_id).sort();
+    expect(await ids(first)).toEqual([taken, free].sort());
+    expect(await ids(again)).toEqual([free]);
+    // 返らない仕事は、写す口でもその PC には書けない（同じ条件）
+    expect((await mirror(again, taken, { entries: [entry(1, "x")] })).status).toBe(404);
   });
 });

@@ -201,7 +201,7 @@ describe("K-738 守れていなかったと知らせる（DB の関数 app.ticke
     expect(def.args).toBe("p_job uuid, p_token_hash text, p_session uuid, p_spec uuid, p_note text");
   });
 
-  it("K738-API-007 鍵と PC の印を DB でも見る：鍵のハッシュ違い・ほかの PC・終わった仕事・動いていない仕事・会話の仕事は null で何も書かない。正しい呼び方は通る", async () => {
+  it("K738-API-007 鍵と PC の印を DB でも見る：鍵のハッシュ違い・ほかの PC・終わった仕事・動いていない仕事・会話の仕事・試し打ち（phase dry_run）の仕事は null で何も書かない。正しい呼び方は通る", async () => {
     await h.ready();
     const s = await scene(h, "k738-007");
     const r = await mkRun(s);
@@ -217,6 +217,11 @@ describe("K-738 守れていなかったと知らせる（DB の関数 app.ticke
     expect(await report(chat, s.specs.co)).toBeNull();
     await h.admin.query("update bridge_jobs set state_id = 'done', finished_at = now() where id = $1", [r.job]);
     expect(await report(r, s.specs.co)).toBeNull();
+    await nothing(s);
+    // 試し打ち（最新の実行が phase dry_run）の仕事は確認項目を変えない仕事：null で何も書かない
+    const dry = await mkRun(s);
+    await h.admin.query("update action_runs set phase = 'dry_run' where bridge_job_id = $1", [dry.job]);
+    expect(await report(dry, s.specs.co)).toBeNull();
     await nothing(s);
     const live = await mkRun(s);
     expect(await report(live, s.specs.co)).toMatchObject({ ok: true, counted: true });
@@ -341,7 +346,10 @@ describe("K-738 道具の口の部品（TS）", () => {
       status: 404,
       body: { error: "not_found", code: "NOT_FOUND" },
     });
-    expect(guardReportAnswer({ error: "note" })).toMatchObject({ status: 422, body: { details: [{ field: "note" }] } });
+    expect(guardReportAnswer({ error: "note" })).toMatchObject({
+      status: 422,
+      body: { details: [{ field: "note", message: "200 字までです" }] },
+    }); // AI が短く書き直して呼び直せる字（K-737 が欄名つきで AI に返す）
   });
 
   it("K738-API-015 DB が落ちたら 503（E-PAGE-003）。理由・題名・id をログに出さず、何も残さない", async () => {

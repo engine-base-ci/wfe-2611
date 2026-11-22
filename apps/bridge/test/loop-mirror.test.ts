@@ -111,4 +111,30 @@ describe("K-760 会話の写しを送る・取り戻す先を読む（Bridge）"
     }
     targets = [];
   });
+
+  it("K760-BR-005 取り戻しの写しが 409（会話の無い仕事）で断られたら、その会話は送り直さない（仕事の終わりの取り戻しでも 1 回だけ）", async () => {
+    targets = [{ conversation_id: "c1", agent_session_id: SESSION, job_id: PAST_JOB }];
+    const past = `/api/v1/bridge/jobs/${PAST_JOB}/conversation-entries`;
+    const down = await startFakeKaname({
+      job: () => (job ? { ...job } : null),
+      mine: () => mine,
+      handler: (s) =>
+        s.path.startsWith("/api/v1/bridge/mirror-targets")
+          ? { data: targets }
+          : s.path === past
+            ? { status: 409, data: { code: "E-TALK-030" } }
+            : undefined,
+    });
+    try {
+      job = { job_id: JOB, prompt: "請求書", agent_session_id: null, conversation_id: "c" };
+      mine = crypto.randomUUID();
+      const p = await runOneJob(down, mine, (x) => x.some((y) => y.path.endsWith("/finish")));
+      await new Promise((r) => setTimeout(r, 300));
+      expect(p.filter((x) => x.path === past)).toHaveLength(1);
+    } finally {
+      job = null;
+      targets = [];
+      await down.close();
+    }
+  });
 });

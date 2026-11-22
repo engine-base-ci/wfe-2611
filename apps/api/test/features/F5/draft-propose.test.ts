@@ -248,7 +248,7 @@ describe("K-775 AI の案の道具 draft_propose", () => {
     expect(await proposalsOf(c)).toHaveLength(3);
   });
 
-  it("K775-API-010 作る画面の会話の仕事で呼べる道具は draft_propose だけ：同じ鍵で draft_read・goal_set・remember・ticket_read・spec_check は 403・何も書かない", async () => {
+  it("K775-API-010 作る画面の会話の仕事で呼べる道具は draft_propose だけ：同じ鍵で draft_read（仕事の初期設定の別の道具）・goal_set・remember・ticket_read・spec_check は 403・何も書かない", async () => {
     const { c, pc, job } = await started("仕分けの人");
     const goals = await k.n("select count(*) as n from goals");
     for (const name of ["draft_read", "goal_set", "remember", "ticket_read", "spec_check"]) {
