@@ -1,6 +1,7 @@
 "use client";
 // クライアントの場所の最初の画面（キャンバス CpHome）：確認してほしいもの・依頼・進んでいる仕事。値は見本を受け取って描くだけ。
-//   見るだけの人は「依頼を出す」が出ない。読み込み中・読めない・空は同じ箱の中で出す。字：キャンバスのまま、無い所は仮
+//   読み込み中・読めない・空は同じ箱の中で出す。字：キャンバスのまま、無い所は仮
+import { ChevronRight } from "lucide-react";
 import { Badge, Button, Callout, ErrorState, Loading, PAGE_ERROR } from "@/components/k";
 import "./portal.css";
 
@@ -18,38 +19,31 @@ export interface RequestItem {
 export interface WorkItem {
   title: string;
   meta: string;
-  pct: number;
-  badge: string;
+  /** 開くチケットの道（見せてもらったチケットの画面） */
+  href: string;
 }
 
 export const ASKS: AskItem[] = [{ title: "11月分の請求書", meta: "高本さんから ・ 11/02 ・ 返事の期限 11/04" }];
 export const REQUESTS: RequestItem[] = [
   {
-    title: "12 月分の作業報告書もほしい",
-    meta: "鈴木 健太 様 ・ 今日 10:20 ・ ENGINE BASE から返事：「12/26 までにお送りします。宛先は山田様で…」",
+    title: "来年 1 月から請求書の宛先を変えたい",
+    meta: "今日 11:30 ・ ENGINE BASE から返事：「佐野様のメールアドレスを教えていただけますか」",
     badge: "返事あり",
   },
-  { title: "10 月分の請求書の宛名を変えたい", meta: "山田 花子 様 ・ 10/12", badge: "済み" },
+  { title: "10 月分の請求書の宛名を変えたい", meta: "10/12", badge: "済み" },
 ];
 export const WORKS: WorkItem[] = [
-  { title: "11月分の請求書を送る", meta: "期限 11/01 ・ 確認してほしいものあり", pct: 80, badge: "確認中" },
-  { title: "保守更新の見積", meta: "期限 11/05", pct: 50, badge: "作っている" },
-  { title: "12 月分の作業報告書", meta: "期限 12/26 ・ 今日受けた", pct: 5, badge: "これから" },
+  { title: "11月分の請求書を送る", meta: "期限 11/01 ・ 確認してほしいものあり", href: "/portal/tickets/eg-128" },
+  { title: "保守更新の見積", meta: "期限 11/05", href: "/portal/tickets/eg-126" },
+  { title: "12 月分の作業報告書", meta: "期限 12/26", href: "/portal/tickets/eg-131" },
 ];
 
 export type HomePhase = "normal" | "empty" | "loading" | "failed";
 
-function Bar({ pct }: { pct: number }) {
-  return <progress className="k-f11p-bar" value={pct} max={100} aria-label={`進み具合 ${pct}%`} />;
-}
-
 export function HomeBody({
-  viewer = false,
   phase = "normal",
   notice,
 }: {
-  /** 見るだけの役割（「依頼を出す」と返事のボタンが出ない） */
-  viewer?: boolean;
   phase?: HomePhase;
   notice?: { title: string; body: string };
 }) {
@@ -58,11 +52,9 @@ export function HomeBody({
     <>
       <div className="k-f11p-titlebar">
         <h1>ENGINE BASE とのやり取り</h1>
-        {viewer ? null : (
-          <span className="k-f11p-titlebar-act">
-            <Button variant="primary">＋ 依頼を出す</Button>
-          </span>
-        )}
+        <span className="k-f11p-titlebar-act">
+          <Button variant="primary">＋ 依頼を出す</Button>
+        </span>
       </div>
       {notice ? (
         <Callout tone="warn" title={notice.title}>
@@ -94,8 +86,8 @@ export function HomeBody({
                     <b>{a.title}</b>
                     <span className="k-f11p-row-meta">{a.meta}</span>
                   </span>
-                  <Button size="sm" variant={viewer ? "outlined" : "primary"}>
-                    {viewer ? "中身を見る" : "中身を見て返事する"}
+                  <Button size="sm" variant="primary">
+                    中身を見て返事する
                   </Button>
                 </div>
               ))
@@ -104,13 +96,11 @@ export function HomeBody({
           <section className="k-f11p-card" aria-label="依頼">
             <div className="k-f11p-card-head">
               <b>依頼</b>
-              <span className="k-f11p-row-meta">・ セイコー株式会社の皆さんの依頼</span>
+              <span className="k-f11p-row-meta">・ あなたが出した依頼</span>
             </div>
             {empty ? (
               <p className="k-f11p-row-empty">
-                {viewer
-                  ? "まだ依頼はありません"
-                  : "まだ依頼はありません。お願いしたいことがあれば「依頼を出す」から送れます"}
+                まだ依頼はありません。お願いしたいことがあれば「依頼を出す」から送れます
               </p>
             ) : (
               REQUESTS.map((r) => (
@@ -134,14 +124,13 @@ export function HomeBody({
               </p>
             ) : (
               WORKS.map((w) => (
-                <div key={w.title} className="k-f11p-row">
+                <a key={w.title} className="k-f11p-row k-f11p-row-link" href={w.href}>
                   <span className="k-f11p-row-main">
                     <span>{w.title}</span>
                     <span className="k-f11p-row-meta">{w.meta}</span>
-                    <Bar pct={w.pct} />
                   </span>
-                  <Badge>{w.badge}</Badge>
-                </div>
+                  <ChevronRight size={14} aria-hidden="true" />
+                </a>
               ))
             )}
           </section>

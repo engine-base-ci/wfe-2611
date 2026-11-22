@@ -1,6 +1,6 @@
 "use client";
 // 検収を頼む側のチケットの詳細の下絵の枠（キャンバス CuReview・TicketDetail）。本番の詳細と同じクラスで組む（段 7 の下絵と同じ作り方）。
-//   値は見本。外枠は Shell。小窓は Shell の外に置く。右のパネルの取引先の所と「先方に見せるもの」は段 12 の部品
+//   値は見本。外枠は Shell。小窓は Shell の外に置く。右のパネルの「先方に見せるもの」は段 12 の部品（取引先の欄は持たない・answer=4961f0280e9a）
 import type { ReactNode } from "react";
 import { Band, Button, Prose, Shell, Toaster } from "@/components/k";
 import { DetailTitle, InertButton } from "@/features/F4/create-ticket/detail-head";
@@ -106,8 +106,6 @@ export interface FrameProps {
   ask?: "can" | "done" | "locked";
   /** 右のパネルに足す区画（先方に見せるもの など） */
   panelExtra?: ReactNode;
-  /** 右のパネルの取引先の行 */
-  client?: string;
   dialog?: ReactNode;
   stage?: string;
 }
@@ -119,7 +117,6 @@ export function TicketFrame({
   doneLine,
   ask = "can",
   panelExtra,
-  client = "セイコー株式会社",
   dialog,
   stage = "承認待ち",
 }: FrameProps) {
@@ -203,7 +200,6 @@ export function TicketFrame({
                   rows={[
                     ["グループ", "営業（EG）"],
                     ["分類", "請求"],
-                    ["取引先", client],
                   ]}
                 />
               </section>

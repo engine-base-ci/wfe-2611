@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""段 12（F11 取引先と回す）の下絵の頁（1 枚の HTML・写しは data: で埋め込む・外の物を読み込まない）を作る。
+"""段 12（F11 先方の人と回す）の下絵の頁（1 枚の HTML・写しは data: で埋め込む・外の物を読み込まない）を作る。
 
   python3 07_functional/段12-F11/下絵の頁の作り手.py <写しの置き場（mock-shots.mjs の出す場所）> <出す先>
 状態の並び・番号・名前・製品の時点は apps/web/app/(dev)/dev/mock/f11/mocks-cu.tsx・mocks-cp.tsx から読む（手で書き写さない）。
@@ -21,54 +21,56 @@ ENTRY = re.compile(
 
 # まとまり（番号の頭）ごとの題
 GROUPS = {
-    "1": "取引先の一覧と、取引先を足す",
-    "2": "取引先のページ",
-    "3": "人と見せ方・先方の人を招く",
-    "4": "届いた依頼",
-    "5": "チケットの詳細から検収を頼む",
-    "20": "クライアントの場所：はじめの画面",
-    "21": "クライアントの場所：依頼を出す",
-    "22": "クライアントの場所：依頼のやり取り",
-    "23": "クライアントの場所：進んでいる仕事",
-    "24": "クライアントの場所：検収する",
+    "1": "先方の人を招く（段 9 の招く・段 3 の参加に、役割「依頼する側」を足すだけ）",
+    "4": "届いた依頼（社内の受け箱）",
+    "5": "チケットの詳細から検収を頼む・先方に見せる相手を選ぶ",
+    "20": "先方の人の場所：はじめの画面",
+    "21": "先方の人の場所：依頼を出す",
+    "22": "先方の人の場所：依頼のやり取り",
+    "23": "先方の人の場所：進んでいる仕事",
+    "24": "先方の人の場所：検収する",
 }
 PARTS = [
-    ("会社の側（取引先・届いた依頼・検収を頼む）", ("1", "2", "3", "4", "5")),
-    ("取引先の人の側（クライアントの場所）", ("20", "21", "22", "23", "24")),
+    ("会社の側（先方の人を足す・届いた依頼・検収を頼む）", ("1", "4", "5")),
+    ("先方の人の側（依頼・進み・やり取り・検収）", ("20", "21", "22", "23", "24")),
 ]
 PS_NAME = {"PS0": "PC をつないでいない", "PS2": "PC がつながって分身が動く"}
 
 # キャンバスに絵が無く、描き手が仮に描いた状態（字も仮）。代表に先に見てもらう
 NEW = {
-    "cl-added", "cl-page-tickets", "cl-share-to-view", "cl-share-remove",
+    "mb-list", "mb-add",
     "rq-list", "rq-accepted", "rq-declined", "rq-ask", "rq-ask-error", "rq-decline", "rq-decline-error",
     "ac-remind", "ac-reminded", "ac-cancel", "ac-visible",
-    "pt-home-viewer", "pt-home-empty", "pt-home-loading", "pt-home-failed", "pt-home-notice",
-    "pt-welcome", "pt-welcome-viewer", "pt-session-expired",
-    "pt-new-ps0", "pt-new-empty", "pt-new-attach-bad", "pt-new-saving", "pt-new-failed", "pt-new-sent", "pt-new-viewer",
-    "pt-req", "pt-req-accepted", "pt-req-declined", "pt-req-viewer", "pt-req-other",
+    "pt-home-empty", "pt-home-loading", "pt-home-failed", "pt-home-notice",
+    "pt-welcome", "pt-session-expired",
+    "pt-new-ps0", "pt-new-empty", "pt-new-attach-bad", "pt-new-saving", "pt-new-failed", "pt-new-sent",
+    "pt-req", "pt-req-accepted", "pt-req-declined", "pt-req-other",
     "pt-work", "pt-work-hidden",
     "pt-review-fix-bad", "pt-review-saving", "pt-review-failed", "pt-review-done-ok", "pt-review-done-fix",
-    "pt-review-answered", "pt-review-withdrawn", "pt-review-expired", "pt-review-viewer", "pt-review-failed-load",
+    "pt-review-answered", "pt-review-withdrawn", "pt-review-expired", "pt-review-failed-load",
 }
 
 LEAD = (
-    "取引先の依頼を受けて、やり取りと検収まで 1 か所で回す（会社の側）。取引先の人は、依頼を出し、進みと成果物を見て OK を返す（クライアントの場所）。"
+    "先方の人の依頼を受けて、やり取りと検収まで 1 か所で回す（会社の側）。先方の人は、メンバーに「先方の人」の権限で足され、"
+    "依頼を出し、見せてもらったチケットの進みを見て、やり取りし、検収する（チケットは直せない）。"
+    "取引先という別の登録は持たない（2026-11-23 代表の決め answer=4961f0280e9a）。"
 )
 DECIDED = [
-    "取引先はワークスペースに 1 社 1 つ。担当グループをいくつでも付けられ、先方の人と決まりは共通（D-128.54）",
-    "先方に見せるのは「見せる」にした物だけ。既定は社内だけ。確認項目・決定ログ・分身の記録は見せられない。本文は 1 枚の文書として見せるか社内だけか（D-128.53・D-128.100）",
-    "依頼は「依頼」として届き、受けたらチケットになる。断ることもできる（D-125.123）",
+    "取引先を別の登録として持たない。取引先の一覧・ページ・作る画面・取引先の決まりは作らない。画面に「取引先」と出さない（answer=4961f0280e9a）",
+    "先方の人は新しい流れとして作らず、今あるメンバーの招待（段 9 の招く・段 3 の参加）で招き、役割「依頼する側」（既にある requester・D-128.46）を選ぶだけ。役割で見える物と使える状態が切り替わる。できること：依頼を出す・見せたチケットを見る・やり取り・検収。チケットは直せない（answer=4961f0280e9a・代表の言葉 2026-11-23）",
+    "どの先方の人にどのチケットを見せるかは、チケットの「先方に見せるもの」で相手を選んで決める。既定はだれにも見せない（answer=4961f0280e9a）",
+    "見せたチケットで先方に見えるのは本文と期限。そのチケットの中で先方とこちらがやり取り（チャット）できる。担当・承認する人などの項目は見せない。確認項目・決定ログ・分身の記録も見せない。先方の場所の「進んでいる仕事」からこのチケットに入る（代表の言葉 2026-11-23）",
+    "依頼は社内の受け箱（届いた依頼）に届き、受けたらチケットになる。断ることもできる（D-125.123）",
     "会社が「確認してもらう」を押すと、先方が OK／直してほしい を返せる。OK がそのチケットの完了の条件（D-125.124）",
     "先方が依頼を書いている間、担当の PC がつながっていれば分身が足りないことを聞く。答えなくても出せる（D-128.101）",
-    "先方の人の役割は「依頼できる」「見るだけ」。先方へのメールはリンクだけ（D-128.53・D-128.103）",
 ]
 TEMP = [
-    "キャンバスに絵が無い状態の字（取引先を足した後・依頼を受ける／断る小窓・検収の帯・催促・見るだけの人・招待を受けた直後・やり取り・進んでいる仕事の 1 件）",
+    "左のメニューの「取引先」は共通のメニューの名前（flow の作り直しの葉で「届いた依頼」に替える）。いまの下絵ではそのまま出ている",
+    "招くの小窓とメンバーの画面は、段 9 の部品の写し（段 9 の葉が入った後に、本物に選び肢を 1 つ足す）",
+    "依頼は出した本人と社内だけに見える形・会社名を持たない形・依頼は招くときのグループに届く形（代表に聞いていること 8〜10 の勧めで描いた）",
+    "キャンバスに絵が無い状態の字（依頼を受ける／断る小窓・検収の帯・催促・招待を受けた直後・やり取り・見せてもらったチケット）",
     "PC が無いときの分身の案の所の字「PC がつながると分身が案を出します」",
     "先方の添付の数（1 つ 20MB・1 依頼 5 つまで）",
-    "取引先の決まりの札は字のまま並べ、「決まりを足す」は押せない形（聞くこと 1 の答えで決める）",
-    "一覧の「すべて 6」に合わせて、キャンバスに無い 2 社（有限会社アオイ・株式会社ミライ）を足した",
 ]
 ONLY_375: set[str] = set()
 CSS = (
@@ -148,7 +150,7 @@ def build(shots: Path) -> str:
         '<!DOCTYPE html><html lang="ja"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         f"<title>段 12 下絵</title><style>{CSS}</style><body data-w=\"both\">"
-        f"<h1>段 12（取引先と回す）の下絵：{len(groups)} のまとまり・{len(rows_all)} の状態（2026-11-22）</h1>"
+        f"<h1>段 12（先方の人と回す）の下絵：{len(groups)} のまとまり・{len(rows_all)} の状態（2026-11-22）</h1>"
         f'<section><p class="lead">{e(LEAD)}</p>'
         "<p>本番と同じ部品で並べた形です。字の多くはキャンバスのとおり。キャンバスに絵が無い状態は字も仮です。"
         "この段は作る順でまだ先なので、詳細のチケットはまだ書いていません（下絵を先に見てもらうため）。</p></section>"
@@ -163,11 +165,16 @@ def build(shots: Path) -> str:
         ("align", "丸・四角の選択の印と字の 1 行目のずれ（1px 超）"),
         ("fixed", "上・下の固定の帯と中身の重なり"),
     ]
+    # 先方の人を招く状態（mb-）は段 9 の招く・メンバーの部品の写しと段 3 の参加の画面の本物。そこで出た崩れは段 12 では直さず、別に数える
+    def count(k: str, outside: bool) -> int:
+        return sum(len(r[k]) for r in audit["bad"] if r["id"].startswith("mb-") == outside)
+
     p.append(
-        f'<section class="ask"><h2>崩れの検査の数（{audit["states"]} の状態 × 幅 {"・".join(map(str, audit["widths"]))}・全部 0 で合格）</h2>'
-        '<div class="tw"><table><tr><th>見たこと</th><th>数</th></tr>'
-        + "".join(f"<tr><td>{e(t)}</td><td>{audit['totals'][k]}</td></tr>" for k, t in kinds)
+        f'<section class="ask"><h2>崩れの検査の数（{audit["states"]} の状態 × 幅 {"・".join(map(str, audit["widths"]))}・段 12 の部品は全部 0 で合格）</h2>'
+        '<div class="tw"><table><tr><th>見たこと</th><th>段 12 の部品</th><th>段 9・段 3 の部品（招く・参加の画面・直していない）</th></tr>'
+        + "".join(f"<tr><td>{e(t)}</td><td>{count(k, False)}</td><td>{count(k, True)}</td></tr>" for k, t in kinds)
         + "</table></div><p>余白の決まりは正本（DESIGN-kaname.md の spacing）から読んでいます。"
+        "右の列は段 9・段 3 の部品のままの崩れで、それぞれの段に申し送ります。"
         "数のほかに、状態ごとの実寸の写しを 1 枚ずつ目で見ました。</p></section>"
     )
     new = [(sid, no, label) for sid, no, _ps, label in rows_all if sid in NEW]

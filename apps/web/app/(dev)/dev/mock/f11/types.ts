@@ -5,7 +5,7 @@ export interface MockEntry {
   id: string;
   /** 下絵の頁の番号（まとまり-枝） */
   no: string;
-  screen: "clients" | "requests" | "tickets" | "portal";
+  screen: "members" | "requests" | "tickets" | "portal";
   /** 製品の時点 */
   ps: ProductState;
   label: string;

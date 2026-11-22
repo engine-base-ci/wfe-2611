@@ -9,7 +9,7 @@ import type { Theme } from "@/lib/theme";
 import { CuFrame } from "./render-cu-frame";
 import type { ProductState } from "./types";
 
-const CRUMBS: Crumb[] = [{ label: "取引先", href: "/clients" }, { label: "届いた依頼" }];
+const CRUMBS: Crumb[] = [{ label: "届いた依頼" }];
 
 function Screen({
   theme,

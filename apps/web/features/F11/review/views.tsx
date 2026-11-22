@@ -3,7 +3,7 @@
 //   値を受け取って描くだけ（口は呼ばない）。字：キャンバスにある所はそのまま。頼んだあとの帯・催促・先方の返事・見せるもの（チケットごと）は絵が無いので仮
 import { Bot } from "lucide-react";
 import { Badge, Band, BandLine, Button, Callout, Confirm, Dialog, Select, TextArea } from "@/components/k";
-import { NeedPc } from "@/features/F11/clients/page-parts";
+import { NeedPc } from "@/features/F11/clients/parts";
 import "./review.css";
 import "../choice.css";
 
@@ -35,8 +35,7 @@ export function ReviewDialog({ phase = "input", ps = "PS2" }: { phase?: AskPhase
     >
       {phase === "failed" ? (
         <Callout tone="danger" title="頼めませんでした">
-          山田 花子
-          様は、いま「見るだけ」の役割です。役割を「依頼できる」に変えるか、別の人を選んでください。書いたひとことは残っています。
+          山田 花子 様は、メンバーから外れていました。別の人を選んでください。書いたひとことは残っています。
         </Callout>
       ) : null}
       <div className="k-f11v-field">
@@ -59,7 +58,7 @@ export function ReviewDialog({ phase = "input", ps = "PS2" }: { phase?: AskPhase
         </p>
       ) : none ? (
         <Callout tone="warn" title="確かめてもらえる先方の人がいません">
-          セイコー株式会社に「依頼できる」役割の人がいません。取引先の「人と見せ方」で先方の人を招いてから、もう一度頼んでください。
+          このチケットを見せている先方の人がいません。右の「このチケットで先方に見せるもの」で相手を選んでから、もう一度頼んでください。
         </Callout>
       ) : (
         <Select
@@ -70,7 +69,7 @@ export function ReviewDialog({ phase = "input", ps = "PS2" }: { phase?: AskPhase
           options={[
             { value: "yamada", label: "山田 花子 様" },
             { value: "suzuki", label: "鈴木 健太 様" },
-            { value: "tamura", label: "田村 様（見るだけ）", disabled: true },
+            { value: "tamura", label: "田村 様（招待中・まだ入っていない）", disabled: true },
           ]}
           error={bad ? "確かめる人を選んでください" : undefined}
         />
@@ -215,43 +214,52 @@ export function CancelAskConfirm() {
   );
 }
 
-/** このチケットで先方に見せるもの（右のパネル・取引先の既定が最初から付く） */
+/** 先方の人（メンバーの招待で役割「依頼する側」にした人） */
+const GUESTS: [string, string, boolean][] = [
+  ["山田 花子 様", "依頼する側 ・ yamada@seiko.example", true],
+  ["鈴木 健太 様", "依頼する側 ・ suzuki@seiko.example", true],
+  ["田村 様", "依頼する側 ・ 招待中", false],
+];
+
+/** このチケットで先方に見せるもの（右のパネル）：見せる相手（先方の人）をこのチケットで選ぶ（answer=4961f0280e9a）。
+ *  見える物は決まっている（本文・期限・このチケットのやり取り・検収を頼んだ成果物）。項目ごとには選ばない（2026-11-23 代表の言葉） */
 export function VisiblePanel({ canChange = true, failed = false }: { canChange?: boolean; failed?: boolean }) {
-  const rows: [string, string, boolean][] = [
-    ["題名と進み（状態）", "見せる", true],
-    ["期限", "見せる", true],
-    ["成果物", "検収を頼んだ分だけ", true],
-    ["先方あての書き込み", "「先方にも見せる」を付けたものだけ", true],
-    ["担当者の名前", "社内だけ", false],
-    ["本文", "社内だけ", false],
-  ];
   return (
     <section aria-label="先方に見せるもの" className="k-detail-panel-sec">
       <h2>このチケットで先方に見せるもの</h2>
-      <p className="k-f11c-sub-text">セイコー株式会社の「タスク」の既定どおり。このチケットだけ変えられる</p>
+      <p className="k-f11c-sub-text">見せる相手を、このチケットで選ぶ。選んだ相手にだけ見える</p>
       {failed ? (
         <Callout tone="danger" title="見せ方を保存できませんでした">
           もう一度押してください。
         </Callout>
       ) : null}
-      <ul className="k-f11v-vis">
-        {rows.map(([label, note, on]) => (
-          <li key={label}>
+      <h3 className="k-f11v-vis-head">見せる相手</h3>
+      <ul className="k-f11v-vis" aria-label="見せる相手">
+        {GUESTS.map(([name, note, on]) => (
+          <li key={name}>
             <label>
-              <input type="checkbox" defaultChecked={on} disabled={!canChange} />
+              <input type="checkbox" defaultChecked={on} disabled={!canChange || note.includes("招待中")} />
               <span>
-                {label}
+                {name}
                 <span className="k-f11c-sub-text">{note}</span>
               </span>
             </label>
           </li>
         ))}
-        <li className="k-f11v-vis-never">
-          <Badge tone="danger">見せられない</Badge>
-          <span className="k-f11c-sub-text">確認項目と確かめの結果・決定ログ・分身の実行の記録</span>
-        </li>
       </ul>
-      {!canChange ? <p className="k-f11c-sub-text">見せ方を変えられるのは、書ける人だけです。</p> : null}
+      <h3 className="k-f11v-vis-head">相手に見えるもの</h3>
+      <ul className="k-f11v-notes">
+        <li>本文と期限</li>
+        <li>このチケットのやり取り（先方とこちらで書ける）</li>
+        <li>検収を頼んだ成果物（確かめる人だけ）</li>
+      </ul>
+      <p className="k-f11v-vis-never">
+        <Badge tone="danger">見せない</Badge>
+        <span className="k-f11c-sub-text">
+          担当・承認する人などの項目・確認項目と確かめの結果・決定ログ・分身の実行の記録
+        </span>
+      </p>
+      {!canChange ? <p className="k-f11c-sub-text">見せる相手を変えられるのは、書ける人だけです。</p> : null}
     </section>
   );
 }

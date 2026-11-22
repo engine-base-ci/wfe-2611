@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { MOCKS } from "./mocks";
 
-// 段 12（F11 取引先と回す）の下絵の索引。1 行 ＝ 1 つの状態（製品の時点つき）
+// 段 12（F11 先方の人と回す）の下絵の索引。1 行 ＝ 1 つの状態（製品の時点つき）
 export default function MockF11Index() {
   return (
     <main className="k-root k-page" aria-labelledby="mock-f11-title">
       <header className="k-page-head">
-        <h1 id="mock-f11-title">段 12 のモック（取引先と回す）</h1>
+        <h1 id="mock-f11-title">段 12 のモック（先方の人と回す）</h1>
         <p className="k-desc">
-          本番と同じ部品で並べた取引先・届いた依頼・検収・クライアントの場所。幅を変えて見る（375・768・1440）
+          本番と同じ部品で並べた先方の人をメンバーに足す小窓・届いた依頼・検収・先方の人の場所。幅を変えて見る（375・768・1440）
         </p>
       </header>
       <ul>

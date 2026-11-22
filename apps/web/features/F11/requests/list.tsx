@@ -21,36 +21,36 @@ export interface ReqRow {
 export const REQS: readonly ReqRow[] = [
   {
     id: "r1",
-    initial: "セ",
+    initial: "鈴",
     title: "12 月分の作業報告書もほしい",
-    client: "セイコー",
+    client: "営業",
     who: "鈴木 様",
     when: "今日",
     status: "new",
   },
   {
     id: "r2",
-    initial: "京",
+    initial: "大",
     title: "管理画面に検索の絞り込みを足したい",
-    client: "京蟻",
+    client: "受託開発",
     who: "大橋 様",
     when: "昨日",
     status: "asking",
   },
   {
     id: "r3",
-    initial: "京",
+    initial: "大",
     title: "ログイン画面の文言を直してほしい",
-    client: "京蟻",
+    client: "受託開発",
     who: "大橋 様",
     when: "10/31",
     status: "new",
   },
   {
     id: "r4",
-    initial: "ミ",
+    initial: "小",
     title: "10 月分の請求書の再発行",
-    client: "ミナト",
+    client: "経理",
     who: "小林 様",
     when: "10/30",
     status: "done",
@@ -85,7 +85,7 @@ export function RequestList({
           {/* 札は題の横に置かない（狭い列で題が 1 字ずつ折れる）。誰から・いつの行の後ろに並べる */}
           <span className="k-f11q-item-meta">
             <span className="k-f11c-sub-text">
-              {r.client} ・ {r.who} ・ {r.when}
+              {r.who} ・ {r.client}に届いた ・ {r.when}
             </span>
             <Badge tone={TONE[r.status]}>{r.tag ?? TAG[r.status]}</Badge>
           </span>

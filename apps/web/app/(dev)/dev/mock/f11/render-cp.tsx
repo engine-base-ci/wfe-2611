@@ -1,9 +1,9 @@
 "use client";
-// 段 12 の下絵（取引先の人の側・クライアントの場所）の描き手。描き手 C が書く。関数の名前と引数は変えない
+// 段 12 の下絵（先方の人の側・クライアントの場所）の描き手。描き手 C が書く。関数の名前と引数は変えない
 //   値は features/F11/portal/ の部品へ渡すだけ。社内の Shell は使わない（クライアントの場所の外枠 PortalFrame）
 import type { ReactNode } from "react";
 import { ErrorState, PAGE_ERROR } from "@/components/k";
-import { PortalFrame, YAMADA } from "@/features/F11/portal/frame";
+import { PortalFrame, SUZUKI, YAMADA } from "@/features/F11/portal/frame";
 import { HomeBody } from "@/features/F11/portal/home";
 import { NewRequestForm, RequestThread } from "@/features/F11/portal/request";
 import { ReviewRead, ReviewReply } from "@/features/F11/portal/review";
@@ -12,10 +12,12 @@ import type { Theme } from "@/lib/theme";
 
 const noop = () => undefined;
 const Page = ({ children }: { children: ReactNode }) => <PortalFrame user={YAMADA}>{children}</PortalFrame>;
+// 依頼のやり取りは、依頼を出した本人（鈴木様）の画面（依頼は出した本人と社内だけに見える・聞くこと 8 の勧め）
+const SuzukiPage = ({ children }: { children: ReactNode }) => <PortalFrame user={SUZUKI}>{children}</PortalFrame>;
 const NEW_HEAD = (
   <>
     <h1 className="k-f11p-h1">依頼を出す</h1>
-    <p className="k-f11p-sub">ENGINE BASE の担当（高本さん）に届きます。セイコー株式会社の皆さんにも見えます</p>
+    <p className="k-f11p-sub">ENGINE BASE の営業グループに届きます。あなたと ENGINE BASE の担当だけに見えます</p>
   </>
 );
 const NewPage = ({ ps, phase }: { ps: "PS0" | "PS2"; phase?: Parameters<typeof NewRequestForm>[0]["phase"] }) => (
@@ -34,12 +36,6 @@ export function renderCp(id: string, _theme: Theme): ReactNode | null {
         <Page>
           <HomeBody />
         </Page>
-      );
-    case "pt-home-viewer":
-      return (
-        <PortalFrame user={{ label: "田村 様（経理部・見るだけ）", initial: "田" }}>
-          <HomeBody viewer />
-        </PortalFrame>
       );
     case "pt-home-empty":
       return (
@@ -76,12 +72,6 @@ export function renderCp(id: string, _theme: Theme): ReactNode | null {
           <Welcome />
         </PortalFrame>
       );
-    case "pt-welcome-viewer":
-      return (
-        <PortalFrame user={YAMADA}>
-          <Welcome viewer />
-        </PortalFrame>
-      );
     case "pt-session-expired":
       return (
         <PortalFrame noFoot>
@@ -102,35 +92,23 @@ export function renderCp(id: string, _theme: Theme): ReactNode | null {
       return <NewPage ps="PS2" phase="failed" />;
     case "pt-new-sent":
       return <NewPage ps="PS2" phase="sent" />;
-    case "pt-new-viewer":
-      return (
-        <PortalFrame user={{ label: "田村 様（経理部・見るだけ）", initial: "田" }}>
-          <ErrorState code={PAGE_ERROR.forbidden} acts={[noop]} />
-        </PortalFrame>
-      );
     case "pt-req":
       return (
-        <Page>
+        <SuzukiPage>
           <RequestThread />
-        </Page>
+        </SuzukiPage>
       );
     case "pt-req-accepted":
       return (
-        <Page>
+        <SuzukiPage>
           <RequestThread kind="accepted" />
-        </Page>
+        </SuzukiPage>
       );
     case "pt-req-declined":
       return (
-        <Page>
+        <SuzukiPage>
           <RequestThread kind="declined" />
-        </Page>
-      );
-    case "pt-req-viewer":
-      return (
-        <PortalFrame user={{ label: "田村 様（経理部・見るだけ）", initial: "田" }}>
-          <RequestThread viewer />
-        </PortalFrame>
+        </SuzukiPage>
       );
     case "pt-req-other":
       return (
@@ -209,12 +187,6 @@ export function renderCp(id: string, _theme: Theme): ReactNode | null {
         <Page>
           <ReviewReply phase="fix" locked />
         </Page>
-      );
-    case "pt-review-viewer":
-      return (
-        <PortalFrame user={{ label: "田村 様（経理部・見るだけ）", initial: "田" }}>
-          <ReviewRead viewer />
-        </PortalFrame>
       );
     case "pt-review-failed-load":
       return (

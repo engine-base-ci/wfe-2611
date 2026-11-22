@@ -88,7 +88,7 @@ export function NewRequestForm({ ps, phase = "input" }: { ps: "PS0" | "PS2"; pha
           </div>
         </div>
       </div>
-      <p className="k-f11p-note">この依頼は、セイコー株式会社の皆さんにも見えます。</p>
+      <p className="k-f11p-note">この依頼は、あなたと ENGINE BASE の担当だけに見えます。</p>
       <div className="k-f11p-acts">
         <Button variant="primary" loading={phase === "saving"}>
           依頼を出す
@@ -100,7 +100,17 @@ export function NewRequestForm({ ps, phase = "input" }: { ps: "PS0" | "PS2"; pha
 
 export type ThreadKind = "reply" | "accepted" | "declined";
 
-function Msg({ from, name, when, children }: { from: "they" | "we"; name: string; when: string; children: string }) {
+export function Msg({
+  from,
+  name,
+  when,
+  children,
+}: {
+  from: "they" | "we";
+  name: string;
+  when: string;
+  children: string;
+}) {
   return (
     <div className="k-f11p-msg" data-from={from}>
       <span className="k-f11p-av" aria-hidden="true">
@@ -117,7 +127,7 @@ function Msg({ from, name, when, children }: { from: "they" | "we"; name: string
 }
 
 /** 依頼のやり取り（先方が読み書きする）。受けた・断られた帯は仮 */
-export function RequestThread({ kind = "reply", viewer = false }: { kind?: ThreadKind; viewer?: boolean }) {
+export function RequestThread({ kind = "reply" }: { kind?: ThreadKind }) {
   return (
     <>
       <div className="k-f11p-titlebar">
@@ -126,7 +136,7 @@ export function RequestThread({ kind = "reply", viewer = false }: { kind?: Threa
           {kind === "accepted" ? "受けました" : kind === "declined" ? "受けられませんでした" : "返事あり"}
         </Badge>
       </div>
-      <p className="k-f11p-sub">鈴木 健太 様 ・ 今日 10:20 に出した ・ セイコー株式会社の皆さんにも見えます</p>
+      <p className="k-f11p-sub">今日 10:20 に出した ・ あなたと ENGINE BASE の担当だけに見えます</p>
       {kind === "accepted" ? (
         <Band
           tone="ok"
@@ -152,12 +162,12 @@ export function RequestThread({ kind = "reply", viewer = false }: { kind?: Threa
           12/26 までにお送りします。宛先は山田様でよろしいですか？
         </Msg>
         {kind === "reply" ? (
-          <Msg from="they" name="山田 花子 様" when="今日 11:05">
+          <Msg from="they" name="鈴木 健太 様" when="今日 11:05">
             はい、山田宛でお願いします。
           </Msg>
         ) : null}
       </section>
-      {viewer || kind === "declined" ? null : (
+      {kind === "declined" ? null : (
         <div className="k-f11p-form">
           <TextArea name="reply" label="返事を書く" rows={3} />
           <div className="k-f11p-acts">

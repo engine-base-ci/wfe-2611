@@ -115,16 +115,11 @@ export function ReviewReply({ phase = "ok", locked = false }: { phase?: ReviewPh
   );
 }
 
-/** 返事したあと・もう返事済み・取り下げ・見るだけの人。成果物は読めるが、返事の欄は出ない */
-export function ReviewRead({ done, viewer = false }: { done?: ReviewDone; viewer?: boolean }) {
+/** 返事したあと・もう返事済み・取り下げ。成果物は読めるが、返事の欄は出ない */
+export function ReviewRead({ done }: { done?: ReviewDone }) {
   return (
     <>
       <Head />
-      {viewer ? (
-        <Callout tone="info" title="見るだけの役割です">
-          この確認には、「依頼できる」役割の人が返事をします。成果物の中身は、ここで見られます。
-        </Callout>
-      ) : null}
       {done === "ok" ? (
         <Band
           tone="ok"
