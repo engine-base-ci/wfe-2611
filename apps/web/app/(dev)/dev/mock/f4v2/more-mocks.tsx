@@ -92,7 +92,7 @@ function detail(o: DetailOpts): ReactNode {
     >
       {above}
       <BodyView writing={writing} {...(enter ? { enter } : {})}>
-        {empty ? null : (body ?? <FreeDoc writing={writing} />)}
+        {empty ? <p className="k-f4d-hint">本文はまだ書かれていません</p> : (body ?? <FreeDoc writing={writing} />)}
       </BodyView>
     </DetailPage>
   );

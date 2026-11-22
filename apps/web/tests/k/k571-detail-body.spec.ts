@@ -59,18 +59,27 @@ test("K571-UI-002 本文を読む形で出す：見出し・段落・チェッ�
   await expect(bodyRegion(p2).getByRole("columnheader")).toHaveText(["項目", "金額"]);
 });
 
-test("K571-UI-003 本文が空（空の木・区画の並びも無い）：場所（region「本文」・.k-detail-doc）は在り、本文の字もエラーも出ない（入口「本文を直す」は K-447 が足す）。薄い節だけの本文も字は出さない", async ({ page }) => {
+test("K571-UI-003 本文が空（空の木・区画の並びも無い）：場所（region「本文」・.k-detail-doc）は在り、本文の字は無く、薄い字「本文はまだ書かれていません」が 1 つ出る。エラーは出ない（入口「本文を直す」は K-447 が足す）。薄い節だけの本文も説明の字は出さず、同じ薄い字を出す。書いた本文には薄い字を出さない", async ({ page }) => {
   await mockDetail(page, { body: { doc: EMPTY, text: "", version: 0 } });
   await openDetail(page);
   await expect(bodyRegion(page)).toBeVisible();
   // 「本文を直す」の入口（K-447・BodySlot が足す）は .k-detail-doc の外。本文の字だけを見る
   await expect(bodyRegion(page).locator(".k-detail-doc")).toHaveCount(1);
   expect((await bodyRegion(page).locator(".k-detail-doc").innerText()).trim()).toBe("");
+  // 空のときは薄い字を 1 つ（下絵 f4v2-detail-empty・.k-detail-doc の外）
+  await expect(bodyRegion(page).locator("p.k-f4d-hint")).toHaveText(["本文はまだ書かれていません"]);
   await expect(page.locator('[data-state="error"]')).toHaveCount(0);
   const p2 = await page.context().newPage();
   await mockDetail(p2, { body: { doc: doc(GHOST("書いていない説明")), text: "", version: 1 } });
   await openDetail(p2);
   await expect(bodyRegion(p2)).not.toContainText("書いていない説明");
+  await expect(bodyRegion(p2).locator("p.k-f4d-hint")).toHaveText(["本文はまだ書かれていません"]);
+  // 書いた本文には出さない
+  const p3 = await page.context().newPage();
+  await mockDetail(p3);
+  await openDetail(p3);
+  await expect(bodyRegion(p3).locator(".k-detail-doc")).not.toHaveText("");
+  await expect(bodyRegion(p3).getByText("本文はまだ書かれていません")).toHaveCount(0);
 });
 
 test("K571-UI-004 前の形（本文の行が無く、区画の並び sections で来る・K-575 まで）：区画の見出し（h2）と字（改行を残す）で読める。編集の入口は出ない", async ({ page }) => {
@@ -82,6 +91,8 @@ test("K571-UI-004 前の形（本文の行が無く、区画の並び sections �
     ],
   });
   await openDetail(page);
+  // 区画を描くときは、空の本文の薄い字を出さない
+  await expect(bodyRegion(page).getByText("本文はまだ書かれていません")).toHaveCount(0);
   const secs = page.locator("article.k-detail-card .k-detail-doc > section.k-section");
   await expect(secs).toHaveCount(2);
   await expect(secs.nth(0).getByRole("heading", { level: 2, name: "目的" })).toBeVisible();
@@ -121,7 +132,7 @@ test("K571-UI-007 差し込み口が残り、入口が足される（複製・�
   for (const n of ["F6.PanelTabsSlot", "F6.EstimateSlot", "F6.ActualTimeSlot", "F8.AssigneeSlot"]) if (!p.includes(`<${n}`)) bad.push(`detail-panel.tsx に <${n} が無い`);
   const e = src("detail-entry-slots.tsx");
   for (const n of ["DuplicateEntry", "VersionsEntry", "BodySlot", "ParentRowSlot", "LinksEntry", "CompleteActSlot", "DelegateActSlot"]) if (!new RegExp(`export function ${n}\\b`).test(e)) bad.push(`detail-entry-slots.tsx が ${n} を書き出さない`);
-  for (const [n, f] of [["DuplicateEntry", "duplicate/detail-entry.tsx"], ["VersionsEntry", "versions/versions-entry.tsx"], ["BodySlot", "body-edit/body-slot.tsx"], ["ParentRowSlot", "parent/detail-row-slot.tsx"], ["LinksEntry", "links/detail-entry.tsx"], ["CompleteActSlot", "../F5/approve-complete/complete-act-slot.tsx"], ["DelegateActSlot", "../F5/delegate/delegate-act-slot.tsx"]]) {
+  for (const [n, f] of [["DuplicateEntry", "duplicate/detail-entry.tsx"], ["VersionsEntry", "versions/versions-entry.tsx"], ["BodySlot", "body-edit/body-slot.tsx"], ["ParentRowSlot", "parent/detail-row-slot.tsx"], ["LinksEntry", "links/detail-entry.tsx"], ["CompleteActSlot", "../F5/approve-complete/complete-act-slot.tsx"], ["DelegateActSlot", "../F5/delegate/delegate-act-slot.tsx"]] as const) {
     if (!new RegExp(`<${n}Fill\\b`).test(e)) bad.push(`detail-entry-slots.tsx の ${n} が先の ${n}Fill を呼ばない`);
     const fp = join(ROOT, "apps/web/features/F4", f);
     if (!existsSync(fp) || !new RegExp(`export (?:function|const) ${n}Fill\\b`).test(readFileSync(fp, "utf8"))) bad.push(`先のファイル ${f} が ${n}Fill を書き出さない`);
@@ -361,12 +372,15 @@ const MORE_PAIRS: FidelityPair[] = [
   { name: "field-dt", role: "field-dt", canvas: ".k-detail-field dt", app: ".k-detail-field dt", props: ["font-size", "color", "texts"] },
   { name: "field-dd", role: "field-dd", canvas: ".k-detail-field dd", app: ".k-detail-field dd", props: ["font-size", "color", "texts"] },
 ];
-const EMPTY_PAIRS: FidelityPair[] = PAIRS.filter((p) => ["h1", "tabs", "sec-h2", "field-dt"].includes(p.name));
+const EMPTY_PAIRS: FidelityPair[] = [
+  ...PAIRS.filter((p) => ["h1", "tabs", "sec-h2", "field-dt"].includes(p.name)),
+  { name: "body-empty", role: "body-empty", canvas: ".k-f4d-body-wrap p.k-f4d-hint", app: '[aria-label="本文"] p.k-f4d-hint', props: ["font-size", "color", "texts"] },
+];
 for (const [row, id, pairs, body] of [
   ["K571-UI-026", "f4v2-detail-more", MORE_PAIRS, undefined],
   ["K571-UI-027", "f4v2-detail-empty", EMPTY_PAIRS, { doc: EMPTY, text: "", version: 0 }],
 ] as const) {
-  test(`${row} 下絵との突き合わせ（${id}）：幅 375・768・1440 で${id === "f4v2-detail-more" ? "題の行の「ほかの操作」の箱とグループの行" : "本文が空のときの題・パネルのタブと区の見出し・項目の名前"}が下絵と同じ値`, async ({ browser }) => {
+  test(`${row} 下絵との突き合わせ（${id}）：幅 375・768・1440 で${id === "f4v2-detail-more" ? "題の行の「ほかの操作」の箱とグループの行" : "本文が空のときの題・薄い字「本文はまだ書かれていません」・パネルのタブと区の見出し・項目の名前"}が下絵と同じ値`, async ({ browser }) => {
     for (const w of WIDTHS) {
       const { rows, bad } = await matchMock(
         browser,
