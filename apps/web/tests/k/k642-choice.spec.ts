@@ -2,7 +2,7 @@
 //   （実 Chrome と、ファイルを読む試験・実装より先に積む）。
 //   形（実装の役が作る）：components/k/choice.tsx の Checkbox・Radio・RadioGroup。label が印（ネイティブの input）を包み、
 //     印は字の 1 行目の高さの箱の縦の真ん中に置く（字が 2 行以上でも 1 行目）。大きさと間は正本のトークン（DESIGN-kaname.md の choice・choice-box）。
-//     画面の .tsx（apps/web の app・components・features）は、ネイティブの丸・四角を直に書かず、この部品だけを使う（例外は下の RAW_OK の 2 つ・理由つき）。
+//     画面の .tsx（apps/web の app・components・features）は、ネイティブの丸・四角を直に書かず、この部品だけを使う（例外は下の RAW_OK の 3 つ・理由つき）。
 //   ずれの測り方は tests/_lib/choice-align.mjs の 1 か所（下絵の頁の作り手も同じ物を読む）。上限は 1px。
 //   見本：/dev/k/choice（部品の見本・この葉が作る）と、開発用の置き場 /dev/mock/<流れ>/ の全部の状態（流れのフォルダはファイルから拾うので、
 //     後から段のモックが入っても自動で測る）。
@@ -20,17 +20,20 @@ import {
   measureChoiceAlign,
   type ChoiceAlignResult,
 } from "../_lib/choice-align.mjs";
+import { FIDELITY_STATES } from "../_lib/fidelity-states";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
 const WEB = join(HERE, "../..");
 const GALLERY = "/dev/k/choice";
 const MOCK_DIR = join(WEB, "app/(dev)/dev/mock");
-/** ネイティブの丸・四角を直に書いてよいファイル（部品そのものと、理由つきの 2 つ） */
+/** ネイティブの丸・四角を直に書いてよいファイル（部品そのものと、理由つきの 3 つ） */
 const CHOICE_FILE = "apps/web/components/k/choice.tsx";
 const RAW_OK: Record<string, string> = {
   "apps/web/components/k/theme.tsx":
     "見た目の切り替えは札の形：丸は視覚から隠し（不透明度 0）、札そのものに印を描く。印と字を横に並べない",
+  "apps/web/components/ui/field.tsx":
+    '前の画面の文字の入力欄：受け取った type を input に渡す（字でない type）。丸・四角を渡す呼び手は、呼び手の type="checkbox" の字で赤になる',
   "apps/web/app/(dev)/dev/fake-login/page.tsx":
     "外のサイトのログイン画面の偽物（Bridge の試験の的）。Kaname の部品を使わない",
 };
@@ -48,8 +51,18 @@ const rel = (p: string) => p.slice(ROOT.length + 1);
 const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const runPy = (args: string[]) =>
   execFileSync("python3", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 300_000 });
-/** ネイティブの丸・四角・その役目を直に書いた所（type="checkbox" / type={"radio"} / role="checkbox" など） */
-const RAW = /\b(?:type|role)=\{?\s*["'`](?:checkbox|radio)["'`]\s*\}?/g;
+/** ネイティブの丸・四角・その役目を直に書いた所。4 つの形を数える：
+ *   ・type="checkbox" / type={"radio"} / role="checkbox"（属性の字）
+ *   ・type: "checkbox"（{...{ type: "radio" }} や createElement の props の形）
+ *   ・<input … type={変数}>（字でない type。何の形の input か読めないので赤に倒す）
+ *   ・外の部品の丸・四角（@base-ui/react の checkbox・checkbox-group・radio・radio-group・switch）の import */
+const RAW = [
+  /\b(?:type|role)=\{?\s*["'`](?:checkbox|radio)["'`]\s*\}?/g,
+  /\btype\s*:\s*["'`](?:checkbox|radio)["'`]/g,
+  /<input\b(?:[^>]|=>)*?\btype=\{(?!\s*["'`])/g,
+  /from\s+["']@base-ui\/react\/(?:checkbox|checkbox-group|radio|radio-group|switch)["']/g,
+];
+const rawCount = (src: string) => RAW.reduce((n, rx) => n + [...src.matchAll(rx)].length, 0);
 
 /** 正本の components の部品の 1 つの値（例 choice-box の width） */
 function designValue(part: string, key: string): string {
@@ -77,11 +90,11 @@ const gallery = (page: Page) => page.getByRole("main");
 
 // ---- ファイル：部品だけを使う・正本とトークン・見た目の検査 ----
 
-test("K642-SRC-001 画面の .tsx（apps/web の app・components・features・注を除く）で、ネイティブの丸・四角（type か role が checkbox・radio）を直に書いたファイルは、部品 components/k/choice.tsx と理由つきの例外（theme.tsx・dev の fake-login）だけ。部品は丸と四角の両方を書き、例外はどれも今も直に書いている（使われなくなった例外を残さない）", () => {
+test("K642-SRC-001 画面の .tsx（apps/web の app・components・features・注を除く）で、ネイティブの丸・四角を直に書いたファイル（type か role が checkbox・radio の字・type: の形・字でない type の input・外の部品の丸・四角の import）は、部品 components/k/choice.tsx と理由つきの例外（theme.tsx・components/ui/field.tsx・dev の fake-login）だけ。部品は丸と四角の両方を書き、例外はどれも今も直に書いている（使われなくなった例外を残さない）", () => {
   const files = ["app", "components", "features"].flatMap((d) => walk(join(WEB, d), /\.tsx?$/));
   const hits = new Map<string, number>();
   for (const f of files) {
-    const n = [...noComments(readFileSync(f, "utf8")).matchAll(RAW)].length;
+    const n = rawCount(noComments(readFileSync(f, "utf8")));
     if (n) hits.set(rel(f), n);
   }
   expect(files.length, "読む .tsx が 1 つも無い").toBeGreaterThan(100);
@@ -340,3 +353,48 @@ test(`K642-UI-007 部品を使った本物の選択が置き場で測れる：/d
     expect(r.bad, fail(r, path)).toEqual([]);
   }
 });
+
+// ---- 実ブラウザ：本番の画面（見た目の突き合わせに入れた組の状態） ----
+//   04_design/fidelity.json の入れた組（enrolled）の画面を、突き合わせと同じ道具（FIDELITY_STATES）で整えて測る。
+//   組はファイルから拾うので、後から組が入っても自動で測る。所ごとの CSS が残る本番の文脈（同意・小窓・表）で、印と字がそろうかを見る
+
+interface FidelityGroup {
+  id: string;
+  app: string;
+  state: string;
+  widths: number[];
+  enrolled: boolean;
+}
+const FIDELITY = (
+  JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: FidelityGroup[] }
+).groups.filter((g) => g.enrolled);
+/** 本物の選択が必ず在る組と、測れる印の下の数（同意のチェック 1・完了の小窓の実施事項と確かめ・差し戻しの小窓の丸 2 と四角 1） */
+const MUST: Record<string, number> = { "consent-terms": 1, "complete-modal": 2, "return-modal": 3 };
+
+test("K642-UI-008 本番の画面の組を拾える：fidelity.json の入れた組が 1 つ以上で、consent-terms・complete-modal・return-modal を含み、どれも画面を整える道具を持つ", () => {
+  expect(FIDELITY.length).toBeGreaterThan(0);
+  expect(FIDELITY.map((g) => g.id)).toEqual(expect.arrayContaining(Object.keys(MUST)));
+  for (const g of FIDELITY) expect(FIDELITY_STATES[g.state], `${g.id} の state ${g.state}`).toBeTruthy();
+});
+
+for (const g of FIDELITY) {
+  const wide = Math.max(...g.widths);
+  const narrow = Math.min(...g.widths);
+  test(`K642-UI-009 本番の画面 ${g.id}（${g.app}）：組の幅の広い方（${wide}）と狭い方（${narrow}）で、どの選択の印も字の 1 行目の真ん中から ${CHOICE_ALIGN_LIMIT_PX}px 以内${g.id in MUST ? `。字のある印を ${MUST[g.id]} 個以上測る` : ""}`, async ({
+    browser,
+  }) => {
+    const page = await browser.newPage({ viewport: { width: wide, height: 1000 }, colorScheme: "light" });
+    await FIDELITY_STATES[g.state]!(page, g.app);
+    const bad: string[] = [];
+    let least = Number.POSITIVE_INFINITY;
+    for (const w of wide === narrow ? [wide] : [wide, narrow]) {
+      await page.setViewportSize({ width: w, height: 1000 });
+      const r = await choiceAlignOf(page);
+      least = Math.min(least, r.measured);
+      if (r.bad.length) bad.push(...choiceAlignLines(r, `${g.id}@${w}`));
+    }
+    await page.close();
+    expect(bad, bad.join("\n")).toEqual([]);
+    if (g.id in MUST) expect(least, `${g.id} で測った印が少ない`).toBeGreaterThanOrEqual(MUST[g.id]!);
+  });
+}
