@@ -803,3 +803,18 @@
   /* 日本語は文節の切れ目で折る（語の途中で折らない） */
   word-break: auto-phrase;
 }
+
+/* チケットの題：「…」で切らずに折り返して全文を出す（どの幅でも） */
+.k-root .k-detail-card > .k-page-head .k-detail-title > h1,
+.k-detail-card > .k-page-head h1 {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+/* 本文（自由な 1 枚の文書）の段落：道具の帯から spacing.md 離し、段落の間も spacing.md */
+.k-detail-doc > .k-pre {
+  margin: var(--k-s-md) 0 0;
+  line-height: var(--k-c-section-body-lh);
+}

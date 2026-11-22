@@ -3,6 +3,7 @@
 //   「やり方・守ること・覚えていること」の行は段 10 で物が無くなったので出さない（行は 何をしたか・どのチケットか・どうなったか の 3 つ）。
 //   書き出し（持ち出し）は作らない（代表の決め 2026-11-22）。空・読めない・読み込み中も在る。値を受け取って描くだけ
 //   スマホ（767 以下）：表にせず、1 行を 1 枚のカードに（上に時刻・左に印・右に結果の札・本文は 2 行目から）。札は横に流せる 1 段・期間は次の段
+import { ph } from "./phrase";
 import { Badge, Button, Empty, ErrorState, Loading, PAGE_ERROR, TextLink, type BadgeTone } from "@/components/k";
 import "./room.css";
 
@@ -138,8 +139,10 @@ export function DoneEmpty({ filter = "all", period = "この 1 週間" }: { filt
   return (
     <section className="k-room-card k-room-flush" aria-label="分身がやったことの記録">
       <Tools filter={filter} period={period} />
-      <Empty title="この期間にやったことはありません">
-        {filter === "all" ? "チケットを任せると、やったことがここに時間の順で並びます" : "札を「すべて」に戻すか、期間を広げてみてください"}
+      <Empty title={ph("この期間に", "やったことは", "ありません")}>
+        {filter === "all"
+          ? "チケットを任せると、やったことがここに時間の順で並びます"
+          : "札を「すべて」に戻すか、期間を広げてみてください"}
       </Empty>
     </section>
   );

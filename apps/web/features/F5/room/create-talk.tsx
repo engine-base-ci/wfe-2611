@@ -3,6 +3,7 @@
 //   左の欄の並びと字は段 5 の作る面と同じ（種別・題名・本文・つながり・項目・確認項目・ファイル・知らせる人）。値を受け取って描くだけ。
 //   AI は人が書いた・直した欄の中身を毎回受け取ってから答える（会話の人の言葉の上に「…を AI に渡しました」の印）。
 //   スマホ（767 以下）：欄と会話は別の画面。頭の［AI と話して作る］で会話が全画面で出る（mview＝form は欄・chat は会話）
+import { ph } from "./phrase";
 import { ChevronLeft, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge, Button, Select, TextArea, TextField } from "@/components/k";
@@ -14,14 +15,14 @@ import "./room.css";
 export type FieldMark = "ai" | "edited";
 export interface CreateValues {
   title: string;
-  purpose: string;
-  done: string;
+  /** 本文（自由な 1 枚の文書・区画の欄は持たない D-153・drift 2026-11-21） */
+  body: string;
   checks: readonly string[];
   /** 欄ごとの印：ai＝AI の案が入った／edited＝人が直した */
-  marks?: Partial<Record<"title" | "purpose" | "done" | "checks", FieldMark>>;
+  marks?: Partial<Record<"title" | "body" | "checks", FieldMark>>;
 }
 
-export const EMPTY_VALUES: CreateValues = { title: "", purpose: "", done: "", checks: [] };
+export const EMPTY_VALUES: CreateValues = { title: "", body: "", checks: [] };
 
 function Mark({ mark }: { mark: FieldMark | undefined }) {
   if (!mark) return null;
@@ -43,18 +44,19 @@ const PEOPLE = [
   { value: "m3", label: "佐藤 花子" },
 ];
 
-/** 本文のひな形の欄（実施事項・前提と制約・参考）。人が自分で書く欄で、AI の案は入らない */
-const FREE_AREAS = [
-  { name: "steps", label: "実施事項", hint: "やることを 1 行ずつ書きます" },
-  { name: "limits", label: "前提と制約", hint: "守ってほしい条件や、決まっている範囲があれば書きます" },
-  { name: "refs", label: "参考", hint: "元のメールや資料のリンクを貼ります" },
-] as const;
-
 /** 左の欄。段 5 の作る面と同じ並び。値は props・どの欄も readOnly（下絵では書き込まない） */
-export function CreateFormView({ values, saved = "下書きを保存しました 10:42", entry }: { values: CreateValues; saved?: string; entry?: boolean }) {
+export function CreateFormView({
+  values,
+  saved = "下書きを保存しました 10:42",
+  entry,
+}: {
+  values: CreateValues;
+  saved?: string;
+  entry?: boolean;
+}) {
   const { marks = {} } = values;
-  const required = (values.title ? 1 : 0) + (values.purpose ? 1 : 0) + (values.done ? 1 : 0);
-  const blank = !values.purpose && !values.done;
+  const required = (values.title ? 1 : 0) + (values.body ? 1 : 0);
+  const blank = !values.body;
   return (
     <form className="k-room-cf" noValidate aria-label="チケットを作る">
       <header className="k-room-cf-head">
@@ -65,7 +67,7 @@ export function CreateFormView({ values, saved = "下書きを保存しました
         </div>
         <p className="k-room-cf-saved" role="status">
           {saved}
-          <span>{`必須 ${required} / 3`}</span>
+          <span>{`必須 ${required} / 2`}</span>
         </p>
       </header>
       <div className="k-room-cf-how" role="group" aria-label="作り方">
@@ -119,24 +121,13 @@ export function CreateFormView({ values, saved = "下書きを保存しました
           </div>
         ) : null}
         <TextArea
-          label={<Label text="目的" mark={marks.purpose} />}
-          name="purpose"
-          rows={3}
+          label={<Label text="本文" mark={marks.body} />}
+          name="body"
+          rows={6}
           readOnly
-          value={values.purpose}
-          placeholder="このチケットで何を実現したいかを書きます"
+          value={values.body}
+          placeholder="頼まれた経緯や、やること・送る物・送り先を、自由に書きます"
         />
-        <TextArea
-          label={<Label text="完了の条件" mark={marks.done} />}
-          name="done"
-          rows={3}
-          readOnly
-          value={values.done}
-          placeholder="どうなれば終わりかを書きます"
-        />
-        {FREE_AREAS.map((f) => (
-          <TextArea key={f.name} label={f.label} name={f.name} rows={2} readOnly value="" placeholder={f.hint} />
-        ))}
         <button type="button" className="k-room-cf-add">
           ＋ つながりを足す<small>関連・派生元のチケットを足します</small>
         </button>
@@ -251,7 +242,14 @@ export interface ChatSideProps {
 }
 
 /** 右の会話。頭に「高本のAI と話して作る」・案は左の欄に入る旨の 1 行・会話・書く欄 */
-export function CreateChat({ name, entries, composer, notice, starters, noPc = false }: ChatSideProps & { name: string }) {
+export function CreateChat({
+  name,
+  entries,
+  composer,
+  notice,
+  starters,
+  noPc = false,
+}: ChatSideProps & { name: string }) {
   return (
     <section className="k-room-cc" aria-label="AI との会話">
       <div className="k-room-chat-bar k-room-cc-bar">
@@ -263,12 +261,23 @@ export function CreateChat({ name, entries, composer, notice, starters, noPc = f
           <span>案は左の欄に入ります。欄は自分で直せます</span>
         </div>
       </div>
-      <p className="k-room-aside k-room-cc-aside">話した内容と、あなたが書いた欄の中身を、AI が毎回読んでから答えます</p>
+      <p className="k-room-aside k-room-cc-aside">
+        話した内容と、あなたが書いた欄の中身を、AI が毎回読んでから答えます
+      </p>
       <div className="k-room-cc-thread">
         {entries.length === 0 ? (
           <div className="k-room-empty">
-            <h2>何を作りたいか、話しかけてください</h2>
-            <p>ざっくりで構いません。AI が題名・本文・確認項目の案を出します</p>
+            {noPc ? (
+              <>
+                <h2>{ph("PC を", "つなぐと、", "AI と", "話して", "作れます")}</h2>
+                <p>それまでは、左の欄に自分で書いて作れます</p>
+              </>
+            ) : (
+              <>
+                <h2>{ph("何を", "作りたいか、", "話しかけて", "ください")}</h2>
+                <p>ざっくりで構いません。AI が題名・本文・確認項目の案を出します</p>
+              </>
+            )}
             {starters ? (
               <ul className="k-room-starters" aria-label="話しかける例">
                 {starters.map((s) => (

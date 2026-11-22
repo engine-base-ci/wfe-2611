@@ -5,6 +5,7 @@
 //   PC がまだ（PS0）は案内の箱だけ・PC が閉じている（PS3）は「いま」を休み中に。文は全部文字として出す
 //   スマホ（767 以下・キャンバス MbAI）：同じ部品を 1 列に積む（カードは全幅・「あなたを待っている」は指で押しやすい 1 行・案内の箱のボタンは全幅）。
 //   下の入口（TalkEntry）は話すへ 1 タップで行ける貼り付く行
+import { ph } from "./phrase";
 import { Badge, Button, ErrorState, Loading, PAGE_ERROR } from "@/components/k";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
 import "./room.css";
@@ -68,9 +69,25 @@ function NowCard({ now, asleep }: { now: NowView | null; asleep: boolean }) {
   );
 }
 
-function Stat({ label, value, unit, sub, up }: { label: string; value: string; unit?: string; sub?: string; up?: boolean }) {
+function Stat({
+  label,
+  value,
+  unit,
+  sub,
+  up,
+}: {
+  label: string;
+  value: string;
+  unit?: string;
+  sub?: string;
+  up?: boolean;
+}) {
   return (
-    <div className="k-room-stat" {...(up ? { "data-tone": "up" } : {})} {...(value === "—" ? { "data-empty": "" } : {})}>
+    <div
+      className="k-room-stat"
+      {...(up ? { "data-tone": "up" } : {})}
+      {...(value === "—" ? { "data-empty": "" } : {})}
+    >
       <dt>{label}</dt>
       <dd>
         <b>{value}</b>
@@ -96,7 +113,9 @@ export function GrowthCard({ g }: { g: GrowthView }) {
         />
         <Stat label="AI が動いた時間" value={g.workTime} />
       </dl>
-      <p className="k-room-note">数は今週（月曜から）の分です。直さずに通った割合は、承認までに人が直さなかった物の割合です</p>
+      <p className="k-room-note">
+        数は今週（月曜から）の分です。直さずに通った割合は、承認までに人が直さなかった物の割合です
+      </p>
     </section>
   );
 }
@@ -160,7 +179,10 @@ export function PcClosed() {
     <div className="k-room-pc" data-tone="wait" role="status">
       <div className="k-room-pc-text">
         <b>PC が閉じています</b>
-        <p>高本の MacBook を開くと、待っている仕事をすぐ始めます。承認から 24 時間を過ぎた物は、実行の前にもう一度聞きます</p>
+        <p>
+          高本の MacBook を開くと、待っている仕事をすぐ始めます。承認から 24
+          時間を過ぎた物は、実行の前にもう一度聞きます
+        </p>
       </div>
       <Button variant="outlined">PC の様子を見る</Button>
     </div>
@@ -171,10 +193,11 @@ export function PcClosed() {
 export function RoomFirst() {
   return (
     <section className="k-room-empty" aria-labelledby="room-first">
-      <h2 id="room-first">高本のAI はまだ何もしていません</h2>
-      <p>チケットを任せると、いまやっていることや、あなたを待っている物がここに出ます。先に話しかけることもできます</p>
+      <h2 id="room-first">{ph("高本のAI は", "まだ", "何も", "していません")}</h2>
+      <p>
+        PC をつなぐと、チケットを任せたり話しかけたりできます。いまやっていることや、あなたを待っている物がここに出ます
+      </p>
       <div className="k-room-empty-acts">
-        <Button variant="outlined">話してみる</Button>
         <InertButton>チケットを作る</InertButton>
       </div>
     </section>

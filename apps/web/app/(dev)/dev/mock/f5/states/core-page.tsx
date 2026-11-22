@@ -2,7 +2,8 @@
 // 段 6 core の下絵の外枠：チケットの詳細（題名の下の帯の並び）と承認待ちの頁。本番と同じ部品（Shell・DetailTitle・DocTools・approve.css の表）で並べる。
 //   詳細の並びは段 7 のモック（mock/f6/mocks.tsx）と同じクラス。帯の中身・小窓は features/F5/more/ の部品。
 import type { ReactNode } from "react";
-import { Button, DocTools, Prose, Shell, Toaster } from "@/components/k";
+import { Button, DocTools, Shell, Toaster } from "@/components/k";
+import { BodyText, TICKET_BODY } from "./room-pages";
 import { NextBottom } from "@/features/F5/more/queue";
 import { DetailTitle, InertButton, StagePill } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/ticket-detail.css";
@@ -75,7 +76,11 @@ export function TicketPage({ theme, ps, stage, band, below, dialog }: TicketPage
               <Meta stage={stage} />
               <DetailTitle title={TITLE} me={ME} />
               <div className="k-detail-bands">
-                <section aria-label="承認と実行" className="k62-band k-section" data-busy={stage === "done" ? undefined : ""}>
+                <section
+                  aria-label="承認と実行"
+                  className="k62-band k-section"
+                  data-busy={stage === "done" ? undefined : ""}
+                >
                   <div className="k-more-stack">{band}</div>
                 </section>
                 {below ? <div className="k-more-stack">{below}</div> : null}
@@ -86,14 +91,7 @@ export function TicketPage({ theme, ps, stage, band, below, dialog }: TicketPage
                 </InertButton>
               </DocTools>
               <div className="k-detail-doc">
-                <section className="k-section" aria-label="目的">
-                  <h2>目的</h2>
-                  <Prose>セイコー様に 11 月分の請求書を、期日までに PDF で送る。</Prose>
-                </section>
-                <section className="k-section" aria-label="完了の条件">
-                  <h2>完了の条件</h2>
-                  <Prose>請求書の PDF を作り、先方の担当（山田様）にメールで送ったこと。</Prose>
-                </section>
+                <BodyText text={TICKET_BODY} />
               </div>
             </article>
           </section>

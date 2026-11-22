@@ -68,7 +68,11 @@ export function AiPanel({ ticket, entries, composer, noPc = false, notice }: Pan
       <p className="k-room-aside">{`${ticket} のことを話します ・ やり取りの書き込みも読んでいます`}</p>
       <div className="k-room-panel-thread">
         {entries.length === 0 ? (
-          <p className="k-room-note">まだ話していません。このチケットで困っていることや、直したいことを書いてください</p>
+          <p className="k-room-note">
+            {noPc
+              ? "まだ話していません"
+              : "まだ話していません。このチケットで困っていることや、直したいことを書いてください"}
+          </p>
         ) : (
           <Thread entries={entries} />
         )}

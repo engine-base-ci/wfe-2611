@@ -7,7 +7,12 @@ import type { ConvItem, Entry } from "@/features/F5/room/talk";
 export const GROWTH: GrowthView = { assigned: 18, passRate: 72, lastWeek: 61, workTime: "6.2h" };
 export const GROWTH_NEW: GrowthView = { assigned: 0, passRate: null, workTime: "0h" };
 
-export const NOW: NowView = { ticket: "EG-127", title: "発注ナビの応募文を作っています", since: "3 分前から", percent: 60 };
+export const NOW: NowView = {
+  ticket: "EG-127",
+  title: "発注ナビの応募文を作っています",
+  since: "3 分前から",
+  percent: 60,
+};
 export const NEXT: readonly NextRow[] = [
   { ticket: "EG-121", title: "見積の根拠を確かめる", state: "確認中" },
   { ticket: "KR-031", title: "入金の照合を記録する", state: "承認済み", warn: true },
@@ -103,7 +108,12 @@ export const CONVS: readonly ConvItem[] = [
 
 const ME_Q: Entry = {
   kind: "msg",
-  msg: { id: "m1", who: "me", time: "09:40", body: "12 月は既存のお客さんの保守更新と、新規を 3 件取りたい。何から手を付ける？" },
+  msg: {
+    id: "m1",
+    who: "me",
+    time: "09:40",
+    body: "12 月は既存のお客さんの保守更新と、新規を 3 件取りたい。何から手を付ける？",
+  },
 };
 const AI_A: Entry = {
   kind: "msg",
@@ -135,7 +145,10 @@ export const TALK_WORKING: readonly Entry[] = [
 export const TALK_WRITING: readonly Entry[] = [
   ...TALK_LIST,
   ME_Q2,
-  { kind: "stream", text: "セイコー様は 12/15 が期限なので先に出すのがよさそうです。更新案には、今期の稼働時間と、来期に増やしたい保守の範囲を" },
+  {
+    kind: "stream",
+    text: "セイコー様は 12/15 が期限なので先に出すのがよさそうです。更新案には、今期の稼働時間と、来期に増やしたい保守の範囲を",
+  },
 ];
 export const TALK_STOPPED: readonly Entry[] = [
   ...TALK_LIST,
@@ -148,7 +161,12 @@ export const TALK_PERMISSION: readonly Entry[] = [
   { kind: "sys", text: "高本のAI が許可を求めましたが、自動で断りました（許可に答える画面はまだ使えません）" },
   {
     kind: "msg",
-    msg: { id: "m4", who: "ai", time: "09:45", body: "先方の請求書システムは開けなかったので、手元の見積の情報だけで更新案を作ります。" },
+    msg: {
+      id: "m4",
+      who: "ai",
+      time: "09:45",
+      body: "先方の請求書システムは開けなかったので、手元の見積の情報だけで更新案を作ります。",
+    },
   },
 ];
 
@@ -201,27 +219,24 @@ export const STARTERS = [
 
 export const FILLED: CreateValues = {
   title: "セイコー様へ 12 月分の作業報告書を送る",
-  purpose: "セイコー様に 12 月分の作業報告書を年内に送る。形は 11 月分と同じ。",
-  done: "11 月分と同じ形で作り、山田様にメールで送ったこと。",
+  body: "11 月分と同じ形で、12 月分の作業報告書を作ります。\nできたら PDF にして、セイコー商事の山田様にメールで送ってください。年内（12/26 まで）に送ります。",
   checks: ["作業時間の合計が稼働記録と同じ", "宛名が山田様になっている", "12/26 までに送っている"],
-  marks: { title: "ai", purpose: "ai", done: "ai", checks: "ai" },
+  marks: { title: "ai", body: "ai", checks: "ai" },
 };
 export const FILLED_SOME: CreateValues = {
   ...FILLED,
-  purpose: "",
-  done: "",
+  body: "",
   marks: { title: "ai", checks: "ai" },
 };
 export const EDITED: CreateValues = {
   ...FILLED,
   title: "セイコー様へ 12 月分の作業報告書を 12/26 までに送る",
-  done: "11 月分と同じ形で作り、山田様と鈴木さんにメールで送ったこと。",
-  marks: { title: "edited", purpose: "ai", done: "edited", checks: "ai" },
+  body: "11 月分と同じ形で、12 月分の作業報告書を作ります。\nできたら PDF にして、セイコー商事の山田様と鈴木さんにメールで送ってください。12/26 までに送ります。",
+  marks: { title: "edited", body: "edited", checks: "ai" },
 };
 export const SELF_TYPED: CreateValues = {
   title: "来週の定例の議事録をまとめる",
-  purpose: "",
-  done: "",
+  body: "",
   checks: [],
 };
 
@@ -236,7 +251,7 @@ const CT_ME: Entry = {
 };
 const ITEMS_NEW = [
   { key: "title", label: "題名", preview: "セイコー様へ 12 月分の作業報告書を送る" },
-  { key: "body", label: "本文（目的・完了の条件）", preview: "年内に送る。11 月分と同じ形で作り、山田様にメールで送ったこと" },
+  { key: "body", label: "本文", preview: "11 月分と同じ形で 12 月分の作業報告書を作り、PDF で山田様にメールで送る" },
   { key: "checks", label: "確認項目（3 件）", preview: "作業時間の合計が稼働記録と同じ ほか 2 件" },
 ] as const;
 const PROPOSAL = { mode: "open", items: ITEMS_NEW } as const;
@@ -274,7 +289,12 @@ export const CT_APPLIED_ALL: readonly Entry[] = [
   { kind: "proposal", proposal: { mode: "all", items: ITEMS_NEW.map((i) => ({ ...i, result: "in" as const })) } },
   {
     kind: "msg",
-    msg: { id: "cm3", who: "ai", time: "10:41", body: "左の欄に入れました。足りない物はありますか？ 例えば、山田様のほかに送る人がいれば足します。" },
+    msg: {
+      id: "cm3",
+      who: "ai",
+      time: "10:41",
+      body: "左の欄に入れました。足りない物はありますか？ 例えば、山田様のほかに送る人がいれば足します。",
+    },
   },
 ];
 export const CT_APPLIED_SOME: readonly Entry[] = [
@@ -292,7 +312,12 @@ export const CT_APPLIED_SOME: readonly Entry[] = [
   },
   {
     kind: "msg",
-    msg: { id: "cm3", who: "ai", time: "10:41", body: "題名と確認項目だけ入れました。本文はあなたが書いた形で進めますか？ 必要なら、本文の案をもう一度出します。" },
+    msg: {
+      id: "cm3",
+      who: "ai",
+      time: "10:41",
+      body: "題名と確認項目だけ入れました。本文はあなたが書いた形で進めますか？ 必要なら、本文の案をもう一度出します。",
+    },
   },
 ];
 export const CT_EDITED: readonly Entry[] = [
@@ -303,7 +328,7 @@ export const CT_EDITED: readonly Entry[] = [
       id: "cm4",
       who: "me",
       time: "10:43",
-      passed: "題名・完了の条件（直した）を AI に渡しました",
+      passed: "題名・本文（直した）を AI に渡しました",
       body: "鈴木さんにも送るので、確認項目にも入れて",
     },
   },
@@ -313,15 +338,21 @@ export const CT_EDITED: readonly Entry[] = [
       id: "cm5",
       who: "ai",
       time: "10:43",
-      body: "直した題名の「12/26 までに」と、完了の条件の「鈴木さん」を踏まえました。確認項目に「鈴木さんにも送っている」を足す案です。",
+      body: "直した題名の「12/26 までに」と、本文の「鈴木さん」を踏まえました。確認項目に「鈴木さんにも送っている」を足す案です。",
       list: ["鈴木さんにも送っている"],
     },
   },
 ];
-export const CT_THINKING: readonly Entry[] = [CT_ME, { kind: "work", text: "考えています…（EG-098 11 月分を見ています）" }];
+export const CT_THINKING: readonly Entry[] = [
+  CT_ME,
+  { kind: "work", text: "考えています…（EG-098 11 月分を見ています）" },
+];
 export const CT_WRITING: readonly Entry[] = [
   CT_ME,
-  { kind: "stream", text: "11 月分のチケットを見ました。同じ形なら、題名は「セイコー様へ 12 月分の作業報告書を送る」、完了の条件は" },
+  {
+    kind: "stream",
+    text: "11 月分のチケットを見ました。同じ形なら、題名は「セイコー様へ 12 月分の作業報告書を送る」、本文には",
+  },
 ];
 export const CT_ERROR: readonly Entry[] = [CT_ME];
 

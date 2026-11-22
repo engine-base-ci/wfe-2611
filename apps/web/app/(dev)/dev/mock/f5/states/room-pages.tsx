@@ -14,6 +14,20 @@ import type { Theme } from "@/lib/theme";
 import type { ProductState } from "../types";
 
 export const ME = "高本";
+/** チケットの本文の例（自由な 1 枚の文書・区画の見出しを持たない。drift 2026-11-21 11:30） */
+export const TICKET_BODY =
+  "セイコー商事の山田様から、11 月分の請求書を月末までに欲しいと連絡がありました（11/28 のメール）。\n保守の 11 月分（1,500,000 円）と、10/19 の追加対応 2 回分（60,000 円）を入れて請求書を作り、PDF にして山田様へメールで送ってください。CC は経理の鈴木さんです。";
+
+/** 本文を段落ごとに並べる（区画の見出しは付けない） */
+export function BodyText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split("\n").map((p) => (
+        <Prose key={p}>{p}</Prose>
+      ))}
+    </>
+  );
+}
 const WORKSPACE = { name: "ENGINE BASE", initial: "E" } as const;
 const MEMBER = { name: ME, initial: "高" } as const;
 const TAB_LABEL: Record<RoomTab, string> = { now: "ようす", talk: "話す", done: "やったこと" };
@@ -83,8 +97,7 @@ export function TicketFrame({
   count,
   no = "EG-128",
   title = "セイコー様へ 11 月分の請求書を送る",
-  purpose = "セイコー様に 11 月分の請求書を、期日までに PDF で送る。",
-  done = "請求書の PDF を作り、先方の担当（山田様）にメールで送ったこと。",
+  body = TICKET_BODY,
 }: {
   theme: Theme;
   ps: ProductState;
@@ -93,8 +106,8 @@ export function TicketFrame({
   count?: number;
   no?: string;
   title?: string;
-  purpose?: string;
-  done?: string;
+  /** 本文（自由な 1 枚の文書）。改行で段落を分ける */
+  body?: string;
 }) {
   return (
     <Toaster>
@@ -130,14 +143,7 @@ export function TicketFrame({
                 </InertButton>
               </DocTools>
               <div className="k-detail-doc">
-                <section className="k-section" aria-label="目的">
-                  <h2>目的</h2>
-                  <Prose>{purpose}</Prose>
-                </section>
-                <section className="k-section" aria-label="完了の条件">
-                  <h2>完了の条件</h2>
-                  <Prose>{done}</Prose>
-                </section>
+                <BodyText text={body} />
               </div>
             </article>
           </section>

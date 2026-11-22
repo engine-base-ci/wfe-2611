@@ -40,7 +40,6 @@ import {
   DONE_STOPPED,
   DONE_SUMMARY,
   GROWTH,
-  GROWTH_NEW,
   NEXT,
   NEXT_STOPPED,
   NOW,
@@ -61,7 +60,11 @@ const NO_WAIT = { approvals: 0, stopped: 0 } as const;
 const NO_CONV = [] as const;
 const noop = (): ReactNode => null;
 
-function talk(entries: Parameters<typeof TalkBody>[0]["entries"], composer: Parameters<typeof TalkBody>[0]["composer"], rest?: Partial<Parameters<typeof TalkBody>[0]>): ReactNode {
+function talk(
+  entries: Parameters<typeof TalkBody>[0]["entries"],
+  composer: Parameters<typeof TalkBody>[0]["composer"],
+  rest?: Partial<Parameters<typeof TalkBody>[0]>,
+): ReactNode {
   return <TalkBody name={`${ME}のAI`} convs={CONVS} current="c1" entries={entries} composer={composer} {...rest} />;
 }
 
@@ -100,13 +103,19 @@ function view(id: string, theme: Theme): ReactNode {
     case "create-talk-edited":
       return ct(theme, EDITED, CT_EDITED, { text: "" });
     case "create-talk-error":
-      return ct(theme, SELF_TYPED, CT_ERROR, { text: "セイコー様に 12 月分の作業報告書を年内に送りたい。形は 11 月と同じ" }, {
-        notice: (
-          <TalkNotice tone="danger" title="答えを返せませんでした">
-            もう一度送れます。左の欄に書いた物は消えていません
-          </TalkNotice>
-        ),
-      });
+      return ct(
+        theme,
+        SELF_TYPED,
+        CT_ERROR,
+        { text: "セイコー様に 12 月分の作業報告書を年内に送りたい。形は 11 月と同じ" },
+        {
+          notice: (
+            <TalkNotice tone="danger" title="答えを返せませんでした">
+              もう一度送れます。左の欄に書いた物は消えていません
+            </TalkNotice>
+          ),
+        },
+      );
     case "create-talk-nopc":
       return ct(theme, SELF_TYPED, [], {}, { noPc: true, starters: STARTERS, notice: <PcNone /> }, "PS0");
     case "create-talk-mobile":
@@ -120,8 +129,7 @@ function view(id: string, theme: Theme): ReactNode {
           ps="PS2"
           no="EG-129"
           title={FILLED.title}
-          purpose={FILLED.purpose}
-          done={FILLED.done}
+          body={FILLED.body}
           band={
             <Band
               tone="info"
@@ -259,25 +267,33 @@ function view(id: string, theme: Theme): ReactNode {
     case "talk-stopped":
       return (
         <RoomPage theme={theme} ps="PS2" tab="talk" mchat>
-          {talk(TALK_STOPPED, {}, {
-            notice: (
-              <TalkNotice tone="info" title="止まりました">
-                止まった理由：あなたが止めました。続けるには、言葉を書いて送ってください
-              </TalkNotice>
-            ),
-          })}
+          {talk(
+            TALK_STOPPED,
+            {},
+            {
+              notice: (
+                <TalkNotice tone="info" title="止まりました">
+                  止まった理由：あなたが止めました。続けるには、言葉を書いて送ってください
+                </TalkNotice>
+              ),
+            },
+          )}
         </RoomPage>
       );
     case "talk-stopped-pc":
       return (
         <RoomPage theme={theme} ps="PS3" tab="talk" mchat>
-          {talk(TALK_WORKING.slice(0, -1), { mode: "no-pc", offPlaceholder: "PC を開くと話せます" }, {
-            notice: (
-              <TalkNotice tone="danger" title="AI が止まりました">
-                止まった理由：PC が閉じました。高本の MacBook を開くと、続きから話せます。送った言葉は残っています
-              </TalkNotice>
-            ),
-          })}
+          {talk(
+            TALK_WORKING.slice(0, -1),
+            { mode: "no-pc", offPlaceholder: "PC を開くと話せます" },
+            {
+              notice: (
+                <TalkNotice tone="danger" title="AI が止まりました">
+                  止まった理由：PC が閉じました。高本の MacBook を開くと、続きから話せます。送った言葉は残っています
+                </TalkNotice>
+              ),
+            },
+          )}
         </RoomPage>
       );
     case "talk-permission":
@@ -289,18 +305,34 @@ function view(id: string, theme: Theme): ReactNode {
     case "talk-pc-none":
       return (
         <RoomPage theme={theme} ps="PS0" tab="talk" mchat>
-          <TalkBody name={`${ME}のAI`} convs={NO_CONV} current={null} entries={[]} composer={{ mode: "no-pc" }} notice={<PcNone />} />
+          <TalkBody
+            name={`${ME}のAI`}
+            convs={NO_CONV}
+            current={null}
+            entries={[]}
+            composer={{ mode: "no-pc" }}
+            notice={<PcNone />}
+          />
         </RoomPage>
       );
     case "tk-talk-panel":
       return (
-        <TicketFrame theme={theme} ps="PS2" count={1} panel={<AiPanel ticket="EG-128" entries={PANEL_TALK} composer={{ quota: "5 時間の枠 32%" }} />} />
+        <TicketFrame
+          theme={theme}
+          ps="PS2"
+          count={1}
+          panel={<AiPanel ticket="EG-128" entries={PANEL_TALK} composer={{ quota: "5 時間の枠 32%" }} />}
+        />
       );
     case "tk-talk-empty":
       return <TicketFrame theme={theme} ps="PS2" panel={<AiPanel ticket="EG-128" entries={[]} composer={{}} />} />;
     case "tk-talk-working":
       return (
-        <TicketFrame theme={theme} ps="PS2" panel={<AiPanel ticket="EG-128" entries={PANEL_WORKING} composer={{ mode: "working" }} />} />
+        <TicketFrame
+          theme={theme}
+          ps="PS2"
+          panel={<AiPanel ticket="EG-128" entries={PANEL_WORKING} composer={{ mode: "working" }} />}
+        />
       );
     case "tk-talk-band-running":
       return (
@@ -331,7 +363,14 @@ function view(id: string, theme: Theme): ReactNode {
         <TicketFrame
           theme={theme}
           ps="PS0"
-          band={<Band tone="wait" title="PC がまだつながっていません" sub="PC をつなぐと、AI に任せたり話したりできます" acts={<Button variant="outlined">PC をつなぐ</Button>} />}
+          band={
+            <Band
+              tone="wait"
+              title="PC がまだつながっていません"
+              sub="PC をつなぐと、AI に任せたり話したりできます"
+              acts={<Button variant="outlined">PC をつなぐ</Button>}
+            />
+          }
           panel={<AiPanel ticket="EG-128" entries={[]} composer={{}} noPc />}
         />
       );

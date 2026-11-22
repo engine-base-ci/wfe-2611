@@ -5,6 +5,7 @@
 //   スマホ（767 以下）：会話の一覧と会話は別の画面（mview）。一覧は「＋ 新しく話す」と全幅の会話カード、会話は頭に「‹」（一覧へ戻る）と題・書く欄は下のタブの上に貼り付く。
 //   PC の幅では mview は効かず、左に一覧・右に会話が並ぶ
 //   前の会話の「記憶に使わない」「覚えたいこと」「業務の型」は段 10 で物が無くなったので出さない。値を受け取って描くだけ
+import { ph } from "./phrase";
 import { ChevronLeft } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { Button, Callout } from "@/components/k";
@@ -176,8 +177,8 @@ export function ConvList({ items, current }: { items: readonly ConvItem[]; curre
         ＋ 新しく話す
       </Button>
       <div className="k-room-convs-tools">
-        <InertButton size="sm">星</InertButton>
-        <InertButton size="sm">探す</InertButton>
+        <InertButton size="sm">星をつけた会話</InertButton>
+        <InertButton size="sm">会話を探す</InertButton>
       </div>
       {current === null ? (
         <button type="button" className="k-room-conv" aria-current="true">
@@ -198,14 +199,22 @@ export function ConvList({ items, current }: { items: readonly ConvItem[]; curre
   );
 }
 
-const ROOM_ONLY =
-  "チケットの中での相談は、そのチケットの右のパネルで続きます（ここには出ません）。";
+const ROOM_ONLY = "チケットの中での相談は、そのチケットの右のパネルで続きます（ここには出ません）。";
 
 /** 新しい会話（まだ何も話していない） */
-export function TalkStart({ name }: { name: string }) {
+export function TalkStart({ name, noPc = false }: { name: string; noPc?: boolean }) {
+  // PC がまだの時点では AI は話せない（時点の決まり）。話せるように見せない
+  if (noPc) {
+    return (
+      <div className="k-room-empty">
+        <h2>{ph("PC を", "つなぐと、", `${name}と`, "話せます")}</h2>
+        <p>つなぐまでは話せません。つないだ後は、考えの整理・段取り・文章の下書きなどを一緒に考えます</p>
+      </div>
+    );
+  }
   return (
     <div className="k-room-empty">
-      <h2>{`${name}に、何でも話せます`}</h2>
+      <h2>{ph(`${name}に、`, "何でも", "話せます")}</h2>
       <p>考えを整理したいこと・段取り・文章の下書きなど。言葉にすると、AI が一緒に考えます</p>
     </div>
   );
@@ -252,7 +261,11 @@ export function TalkBody({
       <section className="k-room-chat" aria-label="会話">
         <ChatBar title={title} name={name} />
         <p className="k-room-aside">{ROOM_ONLY}</p>
-        {entries.length === 0 ? <TalkStart name={name} /> : <Thread entries={entries} />}
+        {entries.length === 0 ? (
+          <TalkStart name={name} noPc={composer.mode === "no-pc"} />
+        ) : (
+          <Thread entries={entries} />
+        )}
         {notice}
         <ChatComposer {...composer} />
       </section>
@@ -261,7 +274,15 @@ export function TalkBody({
 }
 
 /** 止まった理由・つながっていない などの帯 */
-export function TalkNotice({ tone, title, children }: { tone: "warn" | "danger" | "info"; title: string; children: ReactNode }) {
+export function TalkNotice({
+  tone,
+  title,
+  children,
+}: {
+  tone: "warn" | "danger" | "info";
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <Callout tone={tone} title={title}>
       {children}

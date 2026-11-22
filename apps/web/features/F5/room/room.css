@@ -692,8 +692,13 @@
 .k-room-panel-thread {
   flex: 1 1 auto;
   min-height: 0;
-  /* 会話が長いときは会話の中で送る（下の「見ている」と書く欄に重ねない） */
+  /* 会話が長いときは会話の中で送る（下の「見ている」と書く欄に重ねない）。開いたときは新しい言葉（下の端）が見える */
   overflow-y: auto;
+  display: flex;
+  flex-direction: column-reverse;
+}
+.k-room-panel-thread > * {
+  margin-bottom: auto;
 }
 .k-room-looking {
   margin: 0;
@@ -844,10 +849,14 @@
     flex-wrap: nowrap;
     margin-left: 0;
   }
+  /* 期間は札の下に、枠の無い選び物として置く（白い箱として浮かせない） */
   .k-room-tools-end > .k-btn {
-    flex: 1 1 0;
-    min-width: 0;
+    flex: none;
     min-height: var(--k-c-shell-bar-tool-height);
+    padding-inline: 0;
+    border-color: transparent;
+    background: transparent;
+    color: var(--k-on-surface-variant);
   }
   .k-room-flush > .k-room-log {
     display: flex;
@@ -966,7 +975,7 @@
     align-items: center;
     gap: var(--k-s-sm);
     min-height: calc(var(--k-s-xl) + var(--k-s-sm));
-    padding: 0 var(--k-s-md) 0 var(--k-s-sm);
+    padding: var(--k-s-xs) var(--k-s-md) var(--k-s-xs) var(--k-s-sm);
     background: var(--k-card);
     border-bottom: var(--k-c-detail-rule-border);
   }
@@ -991,10 +1000,9 @@
     flex-direction: column;
     min-width: 0;
   }
+  /* 題は「…」で切らずに折り返して全文を出す */
   .k-room-chat-title > b {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
     font-size: var(--k-text-body-md);
     line-height: var(--k-lh-body-md);
     font-weight: var(--k-fw-label-md);
@@ -1520,7 +1528,7 @@
     background: transparent;
   }
   .k-room-cc-bar {
-    padding: 0 var(--k-s-md) 0 var(--k-s-sm);
+    padding: var(--k-s-xs) var(--k-s-md) var(--k-s-xs) var(--k-s-sm);
     background: var(--k-card);
     border-bottom: var(--k-c-detail-rule-border);
     min-height: calc(var(--k-s-xl) + var(--k-s-sm));
