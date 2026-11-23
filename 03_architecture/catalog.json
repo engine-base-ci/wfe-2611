@@ -5,14 +5,14 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 370,
-  "api_built": 80,
+  "api": 369,
+  "api_built": 97,
   "api_only_later_phase": 20,
   "legacy_routes": 26,
   "db": 148,
-  "ui": 18,
+  "ui": 19,
   "packages": 13,
-  "errors": 228,
+  "errors": 262,
   "stack": 56,
   "env": 41
  },
@@ -50,23 +50,6 @@
    ]
   },
   {
-   "op": "retryActionRun",
-   "method": "POST",
-   "path": "/api/v1/action_runs/:id/retry",
-   "what": "作成・実行（action_runs）— 止まった理由を見て一手を打つ（PC が閉じている・壊れた",
-   "flows": [
-    "F7"
-   ],
-   "only_later_phase": false,
-   "tables": [
-    "action_runs"
-   ],
-   "status": "契約だけ（501）",
-   "owner_tickets": [
-    "K-67"
-   ]
-  },
-  {
    "op": "stopActionRun",
    "method": "POST",
    "path": "/api/v1/action_runs/:id/stop",
@@ -95,9 +78,10 @@
    "tables": [
     "action_runs"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-67"
+    "K-67",
+    "K-485"
    ]
   },
   {
@@ -1787,7 +1771,9 @@
     "inquiries"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-951"
+   ]
   },
   {
    "op": "createInquiry",
@@ -1802,7 +1788,9 @@
     "inquiries"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-949"
+   ]
   },
   {
    "op": "getMyInquiry",
@@ -1817,7 +1805,9 @@
     "inquiries"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-951"
+   ]
   },
   {
    "op": "postInquiryMessage",
@@ -1832,7 +1822,9 @@
     "messages"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-952"
+   ]
   },
   {
    "op": "resolveMyInquiry",
@@ -1847,7 +1839,9 @@
     "inquiries"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-952"
+   ]
   },
   {
    "op": "uploadInquiryAttachment",
@@ -1862,7 +1856,9 @@
     "attachments"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-950"
+   ]
   },
   {
    "op": "createInvitations",
@@ -1878,6 +1874,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
+    "K-70",
     "K-419"
    ]
   },
@@ -1894,7 +1891,9 @@
     "invitations"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-70"
+   ]
   },
   {
    "op": "resendInvitation",
@@ -1909,7 +1908,9 @@
     "invitations"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-70"
+   ]
   },
   {
    "op": "createInvitationLink",
@@ -1923,8 +1924,11 @@
    "tables": [
     "invitations"
    ],
-   "status": "契約だけ（501）",
-   "owner_tickets": []
+   "status": "作った",
+   "owner_tickets": [
+    "K-70",
+    "K-421"
+   ]
   },
   {
    "op": "downloadInvoicePdf",
@@ -1939,7 +1943,9 @@
     "invoices"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-958"
+   ]
   },
   {
    "op": "askKnowledge",
@@ -3028,7 +3034,9 @@
     "notifications"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-70"
+   ]
   },
   {
    "op": "updateMemberPermissions",
@@ -3088,7 +3096,9 @@
     "members"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-70"
+   ]
   },
   {
    "op": "suspendMember",
@@ -3149,7 +3159,7 @@
    "tables": [
     "memories"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-69"
    ]
@@ -3233,7 +3243,9 @@
     "notices"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-954"
+   ]
   },
   {
    "op": "markNoticeRead",
@@ -3248,13 +3260,15 @@
     "notice_deliveries"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-954"
+   ]
   },
   {
    "op": "listNotifications",
    "method": "GET",
    "path": "/api/v1/notifications",
-   "what": "取得（notifications）— 知らせを見てチケットへ行く",
+   "what": "取得（notifications）— 自分宛ての知らせを新しい順に見る（未読だけ・人で絞る・20 件ずつ・読んだものは 30 日分）",
    "flows": [
     "F7"
    ],
@@ -3262,9 +3276,9 @@
    "tables": [
     "notifications"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-67"
+    "K-461"
    ]
   },
   {
@@ -3314,7 +3328,9 @@
     "inquiries"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-973"
+   ]
   },
   {
    "op": "getOpsInquiry",
@@ -3329,7 +3345,9 @@
     "inquiries"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-973"
+   ]
   },
   {
    "op": "updateOpsInquiry",
@@ -3344,7 +3362,9 @@
     "inquiries"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-974"
+   ]
   },
   {
    "op": "addOpsInquiryNote",
@@ -3359,7 +3379,9 @@
     "messages"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-975"
+   ]
   },
   {
    "op": "replyOpsInquiry",
@@ -3374,7 +3396,9 @@
     "messages"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-975"
+   ]
   },
   {
    "op": "listOpsInvoices",
@@ -3389,7 +3413,9 @@
     "invoices"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-983"
+   ]
   },
   {
    "op": "recordPayment",
@@ -3404,7 +3430,9 @@
     "payments"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-982"
+   ]
   },
   {
    "op": "exportOpsInvoices",
@@ -3434,7 +3462,9 @@
     "invoices"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-981"
+   ]
   },
   {
    "op": "listOpsMembers",
@@ -3449,7 +3479,9 @@
     "ops_members"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-985"
+   ]
   },
   {
    "op": "addOpsMember",
@@ -3464,7 +3496,9 @@
     "ops_members"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-985"
+   ]
   },
   {
    "op": "updateOpsMemberCaps",
@@ -3479,7 +3513,9 @@
     "ops_members"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1009"
+   ]
   },
   {
    "op": "removeOpsMember",
@@ -3494,7 +3530,9 @@
     "ops_members"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1009"
+   ]
   },
   {
    "op": "listOpsNotices",
@@ -3509,7 +3547,9 @@
     "notices"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-977"
+   ]
   },
   {
    "op": "createOpsNotice",
@@ -3524,7 +3564,9 @@
     "notices"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1014"
+   ]
   },
   {
    "op": "getOpsNotice",
@@ -3539,7 +3581,9 @@
     "notices"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-977"
+   ]
   },
   {
    "op": "updateOpsNotice",
@@ -3554,7 +3598,9 @@
     "notices"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1014"
+   ]
   },
   {
    "op": "publishOpsNotice",
@@ -3569,7 +3615,9 @@
     "notices"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-978"
+   ]
   },
   {
    "op": "addIncidentUpdate",
@@ -3584,7 +3632,9 @@
     "status_incidents"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-979"
+   ]
   },
   {
    "op": "listOperations",
@@ -3600,7 +3650,8 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": [
-    "K-72"
+    "K-72",
+    "K-1010"
    ]
   },
   {
@@ -3616,7 +3667,9 @@
     "support_access_grants"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-969"
+   ]
   },
   {
    "op": "listPlanHistory",
@@ -3632,7 +3685,8 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": [
-    "K-72"
+    "K-72",
+    "K-987"
    ]
   },
   {
@@ -3649,7 +3703,8 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": [
-    "K-72"
+    "K-72",
+    "K-987"
    ]
   },
   {
@@ -3666,7 +3721,8 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": [
-    "K-72"
+    "K-72",
+    "K-988"
    ]
   },
   {
@@ -3683,7 +3739,8 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": [
-    "K-72"
+    "K-72",
+    "K-988"
    ]
   },
   {
@@ -3700,7 +3757,8 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": [
-    "K-72"
+    "K-72",
+    "K-990"
    ]
   },
   {
@@ -3717,7 +3775,8 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": [
-    "K-72"
+    "K-72",
+    "K-989"
    ]
   },
   {
@@ -3734,7 +3793,8 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": [
-    "K-72"
+    "K-72",
+    "K-990"
    ]
   },
   {
@@ -3751,7 +3811,8 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": [
-    "K-72"
+    "K-72",
+    "K-988"
    ]
   },
   {
@@ -3768,7 +3829,8 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": [
-    "K-72"
+    "K-72",
+    "K-987"
    ]
   },
   {
@@ -3784,7 +3846,9 @@
     "inquiries"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-963"
+   ]
   },
   {
    "op": "listOpsTemplates",
@@ -3800,7 +3864,8 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": [
-    "K-72"
+    "K-72",
+    "K-992"
    ]
   },
   {
@@ -3817,7 +3882,8 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": [
-    "K-72"
+    "K-72",
+    "K-992"
    ]
   },
   {
@@ -3834,7 +3900,8 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": [
-    "K-72"
+    "K-72",
+    "K-1010"
    ]
   },
   {
@@ -3952,7 +4019,9 @@
     "tenants"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-963"
+   ]
   },
   {
    "op": "getOpsWorkspace",
@@ -3967,7 +4036,9 @@
     "tenants"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-966"
+   ]
   },
   {
    "op": "listOpsWorkspaceAudit",
@@ -3982,7 +4053,9 @@
     "ops_audit_events"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1011"
+   ]
   },
   {
    "op": "getOpsWorkspaceBilling",
@@ -3997,7 +4070,9 @@
     "invoices"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-968"
+   ]
   },
   {
    "op": "listOpsWorkspaceInquiries",
@@ -4012,7 +4087,9 @@
     "inquiries"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1011"
+   ]
   },
   {
    "op": "listOpsWorkspaceMembers",
@@ -4027,7 +4104,9 @@
     "members"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-966"
+   ]
   },
   {
    "op": "resendOpsVerification",
@@ -4042,7 +4121,9 @@
     "security_events"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-967"
+   ]
   },
   {
    "op": "sendWorkspaceNotice",
@@ -4057,7 +4138,9 @@
     "notices"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-978"
+   ]
   },
   {
    "op": "openPeek",
@@ -4072,7 +4155,9 @@
     "support_access_grants"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-969"
+   ]
   },
   {
    "op": "changeOpsWorkspacePlan",
@@ -4087,7 +4172,9 @@
     "subscriptions"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-968"
+   ]
   },
   {
    "op": "resumeWorkspace",
@@ -4102,7 +4189,9 @@
     "account_events"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-970"
+   ]
   },
   {
    "op": "stopWorkspace",
@@ -4117,7 +4206,9 @@
     "account_events"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-970"
+   ]
   },
   {
    "op": "exportOpsWorkspaces",
@@ -4386,7 +4477,7 @@
    "op": "listSavedViews",
    "method": "GET",
    "path": "/api/v1/saved_views",
-   "what": "取得（saved_views）— 見え方を切り替える（一覧と詳細・カレンダー・ガント）",
+   "what": "取得（saved_views）— 保存した検索条件を名前の順に開く（自分の物と、見えるグループの全員向けの物）",
    "flows": [
     "F7"
    ],
@@ -4394,9 +4485,10 @@
    "tables": [
     "saved_views"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-67"
+    "K-67",
+    "K-475"
    ]
   },
   {
@@ -4411,9 +4503,10 @@
    "tables": [
     "saved_views"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-67"
+    "K-67",
+    "K-475"
    ]
   },
   {
@@ -4509,9 +4602,10 @@
    "tables": [
     "tickets"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-67"
+    "K-67",
+    "K-477"
    ]
   },
   {
@@ -4528,6 +4622,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
+    "K-67",
     "K-468"
    ]
   },
@@ -4544,7 +4639,9 @@
     "status_incidents"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-955"
+   ]
   },
   {
    "op": "getShell",
@@ -4575,9 +4672,9 @@
    "tables": [
     "test_specs"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-59"
+    "K-435"
    ]
   },
   {
@@ -4592,9 +4689,9 @@
    "tables": [
     "test_specs"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-59"
+    "K-435"
    ]
   },
   {
@@ -4626,9 +4723,9 @@
    "tables": [
     "ticket_decisions"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-66"
+    "K-391"
    ]
   },
   {
@@ -4746,7 +4843,9 @@
     "tenant_distributions"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-993"
+   ]
   },
   {
    "op": "applyKindTemplateUpdate",
@@ -4761,7 +4860,9 @@
     "kind_sections"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-993"
+   ]
   },
   {
    "op": "deleteTicketLink",
@@ -4793,9 +4894,9 @@
    "tables": [
     "ticket_messages"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-66"
+    "K-386"
    ]
   },
   {
@@ -4810,9 +4911,9 @@
    "tables": [
     "ticket_messages"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-66"
+    "K-386"
    ]
   },
   {
@@ -4827,9 +4928,9 @@
    "tables": [
     "ticket_messages"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-66"
+    "K-386"
    ]
   },
   {
@@ -4853,7 +4954,7 @@
    "op": "listTickets",
    "method": "GET",
    "path": "/api/v1/tickets",
-   "what": "取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号で絞る・期限切れの印）",
+   "what": "取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・期限",
    "flows": [
     "F4",
     "F7"
@@ -4933,9 +5034,10 @@
    "tables": [
     "tickets"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-67"
+    "K-67",
+    "K-488"
    ]
   },
   {
@@ -5038,6 +5140,24 @@
    "status": "契約だけ（501）",
    "owner_tickets": [
     "K-59"
+   ]
+  },
+  {
+   "op": "updateTicketBody",
+   "method": "PATCH",
+   "path": "/api/v1/tickets/:id/body",
+   "what": "更新（tickets）— チケットの中身（区画）を書く・直す",
+   "flows": [
+    "F4"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ticket_sections"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-59",
+    "K-432"
    ]
   },
   {
@@ -5154,9 +5274,10 @@
    "tables": [
     "tickets"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-67"
+    "K-67",
+    "K-487"
    ]
   },
   {
@@ -5258,9 +5379,9 @@
    "tables": [
     "ticket_messages"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
-    "K-66"
+    "K-385"
    ]
   },
   {
@@ -5312,23 +5433,6 @@
    "status": "作った",
    "owner_tickets": [
     "K-62"
-   ]
-  },
-  {
-   "op": "updateTicketSection",
-   "method": "PATCH",
-   "path": "/api/v1/tickets/:id/sections/:key",
-   "what": "更新（tickets）— チケットの中身（区画）を書く・直す",
-   "flows": [
-    "F4"
-   ],
-   "only_later_phase": false,
-   "tables": [
-    "ticket_sections"
-   ],
-   "status": "契約だけ（501）",
-   "owner_tickets": [
-    "K-59"
    ]
   },
   {
@@ -5682,7 +5786,9 @@
     "invoices"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-958"
+   ]
   },
   {
    "op": "updateBillingContact",
@@ -5697,7 +5803,9 @@
     "subscriptions"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-959"
+   ]
   },
   {
    "op": "requestWorkspaceDeletion",
@@ -5818,6 +5926,7 @@
    ],
    "status": "作った",
    "owner_tickets": [
+    "K-70",
     "K-419"
    ]
   },
@@ -5849,7 +5958,9 @@
     "subscriptions"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-961"
+   ]
   },
   {
    "op": "listWorkspacePlans",
@@ -5864,7 +5975,9 @@
     "plans"
    ],
    "status": "契約だけ（501）",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-961"
+   ]
   },
   {
    "op": "getWorkspaceRules",
@@ -7543,6 +7656,13 @@
     "DOC_TOOL_ITEMS"
    ],
    "what": "本文の道具の帯（K-226・正本 components.doc-toolbar・doc-tool・キャンバス TicketDetail・Create）。"
+  },
+  {
+   "file": "apps/web/components/k/search-field",
+   "exports": [
+    "SearchField"
+   ],
+   "what": "探す欄の型（段 9・代表の直し 2026-11-20）。虫眼鏡と入力を 1 つの枠に入れ、焦点が中に入ったら枠全体に輪を出す（:focus-within）。"
   }
  ],
  "common": {
