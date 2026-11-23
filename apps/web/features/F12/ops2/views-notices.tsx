@@ -121,8 +121,10 @@ const WS_PICKS = ["合同会社ミナト企画", "北村デザイン事務所", 
 
 /** 誰に を選んだときの中の選び肢（プラン 3 つ・ワークスペースの候補）。選んでいない方は押せない */
 function PickChecks({ label, items, on }: { label: string; items: readonly string[]; on: boolean }) {
+  // ワークスペースの名前は長いので 1 列（細い列で名前が折れないように）
+  const wide = items.some((t) => t.length > 6);
   return (
-    <div className="k-op-checks" role="group" aria-label={label}>
+    <div className="k-op-checks" role="group" aria-label={label} {...(wide ? { "data-wide": true } : {})}>
       {items.map((t) => (
         <label key={t} className="k-op-choice">
           <input type="checkbox" defaultChecked={on && t !== "無料"} disabled={!on} />
