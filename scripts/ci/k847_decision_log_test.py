@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""K-847 の試験（決定ログ §154・D-154.1〜49）。行 ID は K847-DC-NNN（11_tickets/K-847.md の表と 1 対 1）。
+"""K-847 の試験（決定ログ §154・D-154.1〜82）。行 ID は K847-DC-NNN（11_tickets/K-847.md の表と 1 対 1）。
 段 6 の K-780・段 10 の K-673 と同じ形：決定ログの新しい節を、切る段の枝で書いた控え（07_functional/段11-F10/決定ログに足す行.md）から運ぶ。
-見ること：§154 の表が D-154.1〜49 を順に 1 行ずつ持つ・代表の決めの行（1〜14）は 2026-11-22 高本さん・answer=<印>・15 は答えの記録の無い代表の言葉・
+見ること：§154 の表が D-154.1〜82 を順に 1 行ずつ持つ・代表の決めの行（1〜14 は 2026-11-22・50〜54 は 2026-11-23）は 高本さん・answer=<印>・15 は答えの記録の無い代表の言葉・
 ほかはどの行も「PM の決め」で高本さん・answer= を持たない・決定の検査（trace_gate の T3・T6・T8）・決める人の決定の行と答えの記録の結びつき
 （decision_source_gate）・この葉の decisions の被覆。テストはチケットを作る人が書き、実装する人は変えない"""
 from __future__ import annotations
@@ -17,7 +17,7 @@ DECISIONS = ROOT / "01_hearing" / "決定ログ_進行中.md"
 ANSWERS = ROOT / "01_hearing" / "decider-answers.jsonl"
 SOURCE = ROOT / "07_functional" / "段11-F10" / "決定ログに足す行.md"
 SELF = ROOT / "11_tickets" / "K-847.md"
-COUNT = 49
+COUNT = 82
 # 代表の答えが返って「高本さん・answer=」を持つ行：番号 → その行に書く答えの印（2026-11-22 に PM が問い合わせで 1 つずつ聞いた）
 REP_ANSWERED: dict[int, list[str]] = {
     1: ["2fe7b9f429d4", "48a7438c1bb5"],
@@ -34,6 +34,11 @@ REP_ANSWERED: dict[int, list[str]] = {
     12: ["065d1e947e8a"],
     13: ["6a0bb783426f"],
     14: ["1c791f230f1d"],
+    50: ["b74c19059dd7"],
+    51: ["b74c19059dd7"],
+    52: ["b74c19059dd7"],
+    53: ["b74c19059dd7"],
+    54: ["b74c19059dd7"],
 }
 # 代表の言葉（答えの記録が無い行）：番号 → 行に書く字。高本さん・answer= は持たない
 REP_WORDS: dict[int, str] = {15: "代表の言葉 2026-11-22 18:58"}
@@ -62,7 +67,7 @@ def section_rows() -> tuple[dict[str, str], list[str]]:
 
 class DecisionLogTest(unittest.TestCase):
     def test_K847_DC_001_section_rows(self) -> None:
-        """§154 の表に D-154.1〜49 が順にちょうど 1 回ずつ（n 行目が D-154.n）在り、代表の決めの行（1〜14）は 2026-11-22 高本さん・answer=<印> を持ち、15 は「代表の言葉 2026-11-22 18:58」、ほかの 34 行は「PM の決め」を持ち高本さん・answer= を持たない（22 だけは、段 12 の代表の答え 4961f0280e9a を理由として引く）。「代表に確認中」の行は無い。決定ログに足す控えと字が同じ"""
+        """§154 の表に D-154.1〜82 が順にちょうど 1 回ずつ（n 行目が D-154.n）在り、代表の決めの行（1〜14 は 2026-11-22・50〜54 は 2026-11-23）は 高本さん・answer=<印> を持ち、15 は「代表の言葉 2026-11-22 18:58」、ほかの 62 行は「PM の決め」を持ち高本さん・answer= を持たない（22 だけは、段 12 の代表の答え 4961f0280e9a を理由として引く）。「代表に確認中」の行は無い。決定ログに足す控えと字が同じ"""
         rows, order = section_rows()
         self.assertEqual(order, [f"D-154.{n}" for n in range(1, COUNT + 1)], "表の並び（trace_gate は表の何行目かで番号を数える）")
         bad: list[str] = []
@@ -73,8 +78,9 @@ class DecisionLogTest(unittest.TestCase):
                 bad.append(f"D-154.{n}：「代表に確認中」の行は無い（答えがそろった）")
             if n in REP_ANSWERED:
                 miss = [a for a in REP_ANSWERED[n] if f"{a}" not in ln]
-                if "高本さん" not in ln or "2026-11-22" not in ln or miss:
-                    bad.append(f"D-154.{n}：代表の決め（2026-11-22 高本さん・answer={'・'.join(REP_ANSWERED[n])}）が無い {miss}")
+                date = "2026-11-23" if n >= 50 else "2026-11-22"
+                if "高本さん" not in ln or date not in ln or miss:
+                    bad.append(f"D-154.{n}：代表の決め（{date} 高本さん・answer={'・'.join(REP_ANSWERED[n])}）が無い {miss}")
                 continue
             if n in REP_WORDS:
                 if REP_WORDS[n] not in ln or has_rep or "PM の決め" in ln:
@@ -99,7 +105,7 @@ class DecisionLogTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0, out)
 
     def test_K847_DC_003_self_decisions(self) -> None:
-        """この葉の頭の decisions: に D-154.1〜49 が全部在る（T8 の導出物）"""
+        """この葉の頭の decisions: に D-154.1〜82 が全部在る（T8 の導出物）"""
         head = SELF.read_text(encoding="utf-8").split("---")[1]
         m = re.search(r"^decisions:\s*\[(.*)\]$", head, re.M)
         dec = [x.strip() for x in (m.group(1) if m else "").split(",")]
