@@ -369,6 +369,8 @@ test("K912-UI-014 セッション切れ（401）：ログインへ移る", async
   await open(page, w, NEW);
   await fillBody(page);
   await submit(page).click();
+  await expect(page.getByText("ログインが切れました。", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "入り直す", exact: true }).click();
   await expect(page).toHaveURL(/\/login/);
 });
 

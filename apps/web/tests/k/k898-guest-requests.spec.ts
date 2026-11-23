@@ -357,7 +357,10 @@ test("K898-UI-017 送れなかった（503）：小窓は閉じず書いた返�
   const box = d.getByRole("textbox", { name: "先方に送る返事", exact: true });
   await box.fill("宛先を教えてください。");
   await d.getByRole("button", { name: "送る", exact: true }).click();
-  await expect(d.getByText(/^もう一度押してください。書いた.+は、この小窓に残っています。$/)).toBeVisible();
+  await expect(d.getByText("送れませんでした", { exact: true })).toBeVisible();
+  await expect(
+    d.getByText("もう一度押してください。書いた返事は、この小窓に残っています。", { exact: true }),
+  ).toBeVisible();
   await expect(box).toHaveValue("宛先を教えてください。");
   await expect(page.getByText("返事を送りました", { exact: true })).toHaveCount(0);
   await d.getByRole("button", { name: "送る", exact: true }).click();

@@ -144,12 +144,20 @@ export async function openRequest(page: Page, id: string, title: RegExp | string
   expect((await page.goto(`/requests/${id}`))?.status(), "届いた依頼が開ける").toBe(200);
   await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
 }
-/** 「チケットを作る」→ 小窓：担当（先頭の人）・期限を入れて「作る」。口の答えの番号を返す（見せる相手は最初から入っている） */
+/** 期限の欄に入れる形（「12/26」＝月/日・頭の 0 は付けない）。due は YYYY-MM-DD（DB の due_on と比べる形） */
+export const dueField = (due: string): string => {
+  const [, m, d] = due.split("-").map(Number);
+  return `${m}/${d}`;
+};
+/** 「チケットを作る」→ 小窓：担当（先頭の人）・期限を入れて「作る」。口の答えの番号を返す（見せる相手は最初から入っている）。
+ *  担当は Base UI の Select（combobox を押して option を選ぶ・<select> ではない）。期限の欄は「M/D」の形だけを受ける（K-930）ので、
+ *  due（YYYY-MM-DD・今日より後の日）を「M/D」に直して入れる。画面は次のその日付の YYYY-MM-DD にして送るので、DB の due_on は due と同じ日 */
 export async function acceptOnScreen(page: Page, due: string): Promise<number> {
   await page.getByRole("button", { name: "チケットを作る", exact: true }).click();
   const d = page.getByRole("dialog", { name: "チケットを作る", exact: true });
-  await d.getByLabel("担当", { exact: true }).selectOption({ index: 1 });
-  await d.getByLabel("期限*", { exact: true }).fill(due);
+  await d.getByRole("combobox", { name: "担当", exact: true }).click();
+  await page.getByRole("option").first().click();
+  await d.getByRole("textbox", { name: "期限", exact: true }).fill(dueField(due));
   const res = answered(page, "POST", /^\/api\/v1\/client_requests\/[^/]+\/accept$/);
   await d.getByRole("button", { name: "作る", exact: true }).click();
   return (await res).status();

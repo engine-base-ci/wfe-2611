@@ -14,6 +14,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createTicketFor, enterWithTwoFactor, nthMailTo, openTicket } from "./_lib/handover-steps";
 import {
   acceptOnScreen,
+  dueField,
   createGroupOnScreen,
   deleteGroupOnScreen,
   guestInviteLink,
@@ -93,6 +94,9 @@ test("K922-STG-01 招く → 参加 → 依頼 → 受ける → 見える：本
   const seen = await textOf(gp);
   for (const s of [due, "取引先", "検収", "確認してほしいもの"])
     expect(seen, `ゲストの画面に ${s} が出ない`).not.toContain(s);
+  expect(seen, "期限の日付（欄に入れた M/D の形）もゲストの画面に出ない").not.toMatch(
+    new RegExp(`(?<![0-9])${dueField(due)}(?![0-9])`),
+  );
   expect(await countTo(guest.email), "見せてもメールは出ない（招待の 1 通のまま）").toBe(1);
   await gp.context().close();
 });

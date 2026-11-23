@@ -184,9 +184,9 @@ test("K899-UI-002 案つき：題名・種別・担当・期限・費用・届�
   for (const v of [DRAFT.title, DRAFT.kind, DRAFT.owner, "12/26", DRAFT.cost]) {
     await expect(c.getByText(v, { exact: true }).first()).toBeVisible();
   }
-  // 届け先は名前の後ろに「変える」の▾が同じ行に並ぶ（▾の印の前の空白が字に残るので後ろは \s*）・理由の 1 行は下絵では「分身の案：」が頭に付く
+  // 届け先は名前の後ろに「変える」の▾が同じ行に並ぶ（▾の印の前の空白が字に残るので後ろは \s*）・理由の 1 行は下絵と同じく「分身の案：」＋口の reason（1 つの要素）
   await expect(c.getByText(new RegExp(`^${SUGGEST.name}\\s*変える\\s*$`)).first()).toBeVisible();
-  await expect(c.getByText(new RegExp(`^(?:分身の案：)?${SUGGEST.reason}$`)).first()).toBeVisible();
+  await expect(c.getByText(`分身の案：${SUGGEST.reason}`, { exact: true }).first()).toBeVisible();
   await expect(page.getByText("分身が先方に聞きたいこと：", { exact: true })).toBeVisible();
   // 聞きたいことは下絵のとおり見出しの後ろに「 ・ 」でつないで 1 行に並ぶ
   await expect(page.getByText(new RegExp(`^分身が先方に聞きたいこと：${QUESTIONS.join(" ・ ")}$`))).toBeVisible();

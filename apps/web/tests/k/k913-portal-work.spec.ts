@@ -349,6 +349,9 @@ test("K913-UI-012 セッション切れ（401）はログインへ・403 は見�
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await mockWorld(page, world({ once: { get: err(401, "UNAUTHORIZED") } }));
   await page.goto(PATH);
+  await expect(page.getByText("ログインが切れました。", { exact: true })).toBeVisible();
+  await expect(page.locator("section.k-f11p-card")).toHaveCount(0);
+  await page.getByRole("button", { name: "入り直す", exact: true }).click();
   await expect(page).toHaveURL(/\/login/);
 });
 
@@ -386,7 +389,7 @@ test("K913-UI-015 同じグループの別の人の書き込みも並ぶ", async
   };
   await open(page, world({ messages: [...CHAT, other] }));
   const chat = sec(page, "このチケットのやり取り");
-  await expect(chat.getByText("鈴木 健太 様", { exact: true })).toBeVisible();
+  await expect(chat.getByText("鈴木 健太 様 ・ 11/01 10:00", { exact: true })).toBeVisible();
   await expect(chat.getByText("こちらでも確認しました。", { exact: true })).toBeVisible();
   await expect(reply(page)).toBeEnabled();
 });

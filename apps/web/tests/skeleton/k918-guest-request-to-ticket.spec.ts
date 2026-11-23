@@ -15,6 +15,7 @@ import {
   TICKET_MSG_RE,
   TICKET_READ_RE,
   acceptOnScreen,
+  dueField,
   answered,
   callAs,
   createGroupOnScreen,
@@ -132,6 +133,8 @@ test("K918-M1-01 招く → 参加：社内の人がゲストのグループを�
   expect((await callAs(guest.page, guest.token, "GET", "/tickets")).status, "ゲストは社内の口を使えない").toBe(403);
   // 社内の人の一覧にゲストは出ない（メンバーのタブの人数にも数えない・D-155.4）
   await page.goto("/members");
+  // 一覧が描かれてから読む（描かれる前の空の画面を見て緑にしない）
+  await expect(page.getByRole("heading", { name: "メンバー", level: 1, exact: true })).toBeVisible();
   expect(await textOf(page), "ゲストの名前が社内のメンバーの画面のどこにも出ない").not.toContain("佐野 太郎");
 });
 
@@ -232,6 +235,9 @@ test("K918-M1-04 ゲストに見える形：ゲストの場所の「見せても
   await expect(guest.page.getByText(DETAIL, { exact: true })).toBeVisible(); // 詳細の区画の字
   const seen = await textOf(guest.page);
   expect(seen, "期限の日付が画面に出ない").not.toContain(due);
+  expect(seen, "期限の日付（欄に入れた M/D の形）も画面に出ない").not.toMatch(
+    new RegExp(`(?<![0-9])${dueField(due)}(?![0-9])`),
+  );
   expect(seen, "担当者の名前が画面に出ない").not.toContain(asg!.display_name);
   for (const s of ["取引先", "検収", "確認してほしいもの", "担当", "期限"]) expect(seen, s).not.toContain(s);
 });

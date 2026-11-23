@@ -278,16 +278,13 @@ test("K911-UI-013 セッション切れ（401）：期限切れの形・ログ�
   await open(page, world({ once: { home: err(401, "UNAUTHORIZED") } }));
   await expect(page.getByText("ログインが切れました。", { exact: true })).toBeVisible();
   await expect(page.locator("section.k-f11p-card")).toHaveCount(0);
-  await page
-    .getByRole("button", { name: /ログイン/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "入り直す", exact: true }).click();
   await expect(page).toHaveURL(/\/login/);
 });
 
 test("K911-UI-014 社内の人（403）：見られない形で、依頼や題は出ない", async ({ page }) => {
   await open(page, world({ once: { home: err(403, "FORBIDDEN") } }));
-  await expect(page.getByText(/^.+は見られません$/).first()).toBeVisible();
+  await expect(page.getByText("このページは見られません", { exact: true })).toBeVisible();
   const text = await page.locator("main").innerText();
   for (const s of [GROUP, REQS[0]!.title, TICKETS[0]!.title]) expect(text).not.toContain(s);
 });
