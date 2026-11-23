@@ -251,7 +251,7 @@ describe("K-774 作る画面の会話に言う", () => {
     expect(b!.prompt).not.toContain("（まだ空です）");
   });
 
-  it("K774-API-008 人が直した欄：edited に title と body を付けると、人の言葉の行の passed に残り（会話を読む口の passed にも出る）、仕事の頭に「人が直した欄：題名・本文」と上書きしない・案は draft_propose の道具で出す指示が入る。edited が無ければ passed は空で「人が直した欄：なし」", async () => {
+  it("K774-API-008 人が直した欄：edited に title と body を付けると、人の言葉の行の passed に残り（会話を読む口の passed にも出る）、仕事の頭に「人が直した欄：題名・本文」と「黙って上書きしない・会話でどちらにするか聞く」・案は draft_propose の道具で出す指示が入る。edited が無ければ passed は空で「人が直した欄：なし」", async () => {
     const w = await ready("k774-008");
     const conv = await started(w.me);
     const a = await sent(w.me, conv, "直した後で聞く", FILLED, ["title", "body"]);
@@ -261,7 +261,8 @@ describe("K-774 作る画面の会話に言う", () => {
     expect((ms.find((m) => m.id === b.id)!.options?.["passed"] ?? []) as string[]).toEqual([]);
     const [pa, pb] = (await jobsOf(conv)).map((j) => j.prompt);
     expect(pa).toContain("## 人が直した欄\n題名・本文");
-    expect(pa).toContain("上書きしない");
+    expect(pa).toContain("黙って上書きしないでください");
+    expect(pa).toContain("会話でどちらにするかを聞いてください");
     expect(pa).toContain("draft_propose");
     expect(pb).toContain("## 人が直した欄\nなし");
     const r = await h.call(w.me, "GET", `/conversations/${conv}`);
