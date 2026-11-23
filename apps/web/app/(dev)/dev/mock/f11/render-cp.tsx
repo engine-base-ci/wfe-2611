@@ -2,15 +2,12 @@
 // 段 12 の下絵（先方の人の側・クライアントの場所）の描き手。描き手 C が書く。関数の名前と引数は変えない
 //   値は features/F11/portal/ の部品へ渡すだけ。社内の Shell は使わない（クライアントの場所の外枠 PortalFrame）
 import type { ReactNode } from "react";
-import { ErrorState, PAGE_ERROR } from "@/components/k";
 import { PortalFrame, SUZUKI, YAMADA } from "@/features/F11/portal/frame";
 import { HomeBody } from "@/features/F11/portal/home";
 import { NewRequestForm, RequestThread } from "@/features/F11/portal/request";
-import { ReviewRead, ReviewReply } from "@/features/F11/portal/review";
 import { NotVisible, SessionExpired, WorkDetail, Welcome } from "@/features/F11/portal/work";
 import type { Theme } from "@/lib/theme";
 
-const noop = () => undefined;
 const Page = ({ children }: { children: ReactNode }) => <PortalFrame user={YAMADA}>{children}</PortalFrame>;
 // 依頼のやり取りは、依頼を出した鈴木様の画面（同じゲストのグループの山田様にも同じ物が見える・代表 2026-11-23）
 const SuzukiPage = ({ children }: { children: ReactNode }) => <PortalFrame user={SUZUKI}>{children}</PortalFrame>;
@@ -128,70 +125,10 @@ export function renderCp(id: string, _theme: Theme): ReactNode | null {
           <NotVisible what="この仕事" />
         </Page>
       );
-    case "pt-review":
+    case "pt-work-request":
       return (
         <Page>
-          <ReviewReply phase="ok" />
-        </Page>
-      );
-    case "pt-review-fix":
-      return (
-        <Page>
-          <ReviewReply phase="fix" />
-        </Page>
-      );
-    case "pt-review-fix-bad":
-      return (
-        <Page>
-          <ReviewReply phase="fix-bad" />
-        </Page>
-      );
-    case "pt-review-saving":
-      return (
-        <Page>
-          <ReviewReply phase="saving" />
-        </Page>
-      );
-    case "pt-review-failed":
-      return (
-        <Page>
-          <ReviewReply phase="failed" />
-        </Page>
-      );
-    case "pt-review-done-ok":
-      return (
-        <Page>
-          <ReviewRead done="ok" />
-        </Page>
-      );
-    case "pt-review-done-fix":
-      return (
-        <Page>
-          <ReviewRead done="fix" />
-        </Page>
-      );
-    case "pt-review-answered":
-      return (
-        <Page>
-          <ReviewRead done="answered" />
-        </Page>
-      );
-    case "pt-review-withdrawn":
-      return (
-        <Page>
-          <ReviewRead done="withdrawn" />
-        </Page>
-      );
-    case "pt-review-expired":
-      return (
-        <Page>
-          <ReviewReply phase="fix" locked />
-        </Page>
-      );
-    case "pt-review-failed-load":
-      return (
-        <Page>
-          <ErrorState code={PAGE_ERROR.loadFailed} acts={[noop]} />
+          <WorkDetail fromRequest />
         </Page>
       );
     default:

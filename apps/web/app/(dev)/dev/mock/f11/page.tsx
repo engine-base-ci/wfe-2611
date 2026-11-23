@@ -10,7 +10,7 @@ export default function MockF11Index() {
       <header className="k-page-head">
         <h1 id="mock-f11-title">段 12 のモック（先方の人と回す）</h1>
         <p className="k-desc">
-          本番と同じ部品で並べた先方の人をメンバーに足す小窓・届いた依頼・検収・先方の人の場所。幅を変えて見る（375・768・1440）
+          本番と同じ部品で並べたゲストを招く小窓・届いた依頼・チケットをゲストに見せる・ゲストの場所。幅を変えて見る（375・768・1440）
         </p>
       </header>
       <ul>

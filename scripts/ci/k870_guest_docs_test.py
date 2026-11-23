@@ -61,15 +61,22 @@ def section_rows() -> tuple[dict[int, str], list[int]]:
     return rows, order
 
 
-def walk(o: object, path: tuple[str, ...] = ()):
+def walk(o: object, path: tuple[str, ...] = (), own: tuple[str, ...] = ()):
+    """文字列ごとに (道, 文字, 外側の要素の id・name・key の並び) を出す。外側の要素は dict ごとに歩いて集める"""
     if isinstance(o, dict):
+        names = own + tuple(str(o[k]) for k in ("id", "name", "key") if isinstance(o.get(k), str))
         for k, v in o.items():
-            yield from walk(v, path + (str(k),))
+            yield from walk(v, path + (str(k),), names)
     elif isinstance(o, list):
         for v in o:
-            yield from walk(v, path)
+            yield from walk(v, path, own)
     elif isinstance(o, str):
-        yield path, o
+        yield path, o, own
+
+
+def rule_owned(path: tuple[str, ...], own: tuple[str, ...]) -> bool:
+    """段 10 が外すルールの物か：道に rules・A131 が在る・外側の要素の id・name が A131・rules・ルール"""
+    return any(x in ("A131", "rules", "ルール") for x in (*path, *own))
 
 
 def run_py(*args: str) -> subprocess.CompletedProcess[str]:
@@ -110,14 +117,19 @@ class DecisionLog(unittest.TestCase):
         """この葉の頭の decisions: に D-155.1〜39 が全部在る（trace_gate の T8 の導出物）"""
         head = SELF.read_text(encoding="utf-8").split("---", 2)[1]
         line = next(l for l in head.splitlines() if l.startswith("decisions:"))
-        for n in range(1, COUNT + 1):
-            self.assertIn(f"D-155.{n},", line + ",", f"D-155.{n}")
+        self.assertEqual({int(n) for n in re.findall(r"D-155\.(\d+)", line)}, set(range(1, COUNT + 1)))
 
     def test_K870_DC_006_trace_gate(self) -> None:
         """決定の検査 trace_gate.py と decision_source_gate.py が 0 で終わる（G60・--since D-130）"""
         r = run_py("scripts/ci/trace_gate.py")
         self.assertEqual(r.returncode, 0, r.stdout[-1500:] + r.stderr[-500:])
-        r = run_py("scripts/ci/decision_source_gate.py", "--label", "高本さん", "--since", "D-130")
+        r = run_py(
+            "scripts/ci/decision_source_gate.py",
+            "--log", "01_hearing/決定ログ_進行中.md",
+            "--answers", "01_hearing/decider-answers.jsonl",
+            "--label", "高本さん",
+            "--since", "D-130",
+        )
         self.assertEqual(r.returncode, 0, r.stdout[-1500:] + r.stderr[-500:])
 
 
@@ -161,9 +173,9 @@ class FlowAndNav(unittest.TestCase):
         self.assertFalse([k for k, v in nav["by_role"].items() if "clients" in v])
 
     def test_K870_FL_004_words(self) -> None:
-        """流れの中の「取引先」の字は、段 10 が外すルールの物だけ（A131・rules・「ルール」）。役割 R4・用事 J18・対象・画面 requests・portal はゲストの言葉"""
+        """流れの中の「取引先」の字は、段 10 が外すルールの物だけ（要素の id・name が A131・rules・ルール、か道にそれが在る）。役割 R4・用事 J18・対象・画面 requests・portal はゲストの言葉"""
         flow = json.loads(FLOW.read_text(encoding="utf-8"))
-        bad = [(p, s) for p, s in walk(flow) if "取引先" in s and not (RULE_WORDS.search(s) or "A131" in p or "rules" in p or "ルール" in p)]
+        bad = [(p, s) for p, s, own in walk(flow) if "取引先" in s and not (RULE_WORDS.search(s) or rule_owned(p, own))]
         self.assertEqual(bad, [], "\n".join(f"{'/'.join(p)}: {s}" for p, s in bad[:10]))
         r4 = next(r for r in flow["roles"] if r["id"] == "R4")
         self.assertIn("ゲスト", r4["name"])
@@ -193,7 +205,8 @@ class FlowAndNav(unittest.TestCase):
         nav = NAV.read_text(encoding="utf-8")
         self.assertEqual(len(re.findall(r'"label": "届いた依頼"', nav)), 1)
         self.assertIn('"route": "/requests"', nav)
-        self.assertNotIn("取引先", "".join(re.findall(r'"label": "[^"]*"', nav)))
+        flow_nav = json.loads(FLOW.read_text(encoding="utf-8"))["navigation"]
+        self.assertFalse([x["label"] for x in flow_nav["sections"] if "取引先" in x["label"]])
         r = subprocess.run(["node", "scripts/ci/gen_routes.mjs", "check"], cwd=ROOT, capture_output=True, text=True, timeout=120)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
@@ -239,6 +252,21 @@ class ParentsAndDesign(unittest.TestCase):
         self.assertEqual(bad, [], bad[:10])
         n = sum(p.read_text(encoding="utf-8").count('kn-lbl">届いた依頼') for p in CANVAS.glob("*.dc.html"))
         self.assertGreaterEqual(n, 100, "左のメニューを持つ絵（前は 122 枚）が全部「届いた依頼」になっている")
+
+    def test_K870_PR_003_old_tickets_words(self) -> None:
+        """本線の古い葉 K-60・K-62・K-64・K-92 の md に「取引先」が無く、役が合わない人の列は「ゲスト」"""
+        for k in ("K-60", "K-62", "K-64", "K-92"):
+            src = (ROOT / "11_tickets" / f"{k}.md").read_text(encoding="utf-8")
+            self.assertNotIn("取引先", src, k)
+        for k in ("K-60", "K-62"):
+            self.assertIn("ゲスト", (ROOT / "11_tickets" / f"{k}.md").read_text(encoding="utf-8"), k)
+
+    def test_K870_DS_004_edparent(self) -> None:
+        """正の絵 EdParent：生成元 ed2.py と絵に「親の担当・取引先」が無く「親の担当・節目を写す」が在る"""
+        for p in (ROOT / "04_design" / "canvas_gen" / "ed2.py", CANVAS / "EdParent.dc.html"):
+            src = p.read_text(encoding="utf-8")
+            self.assertNotIn("親の担当・取引先", src, p.name)
+            self.assertIn("親の担当・節目を写す", src, p.name)
 
     def test_K870_DS_003_canvas_design_gate(self) -> None:
         """絵と正本の検査 canvas_design_gate.py が 0 で終わる"""

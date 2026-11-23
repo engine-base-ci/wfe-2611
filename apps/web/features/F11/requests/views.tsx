@@ -1,5 +1,5 @@
 "use client";
-// 届いた依頼の本文（キャンバス CuRequests）：開いた依頼・分身のチケットの案・返事の下書き・受ける／詳しく聞く／断る。
+// 届いた依頼の本文（キャンバス CuRequests）：開いた依頼・分身のチケットの案・返事の下書き・チケットを作る／詳しく聞く／断る。
 //   値を受け取って描くだけ（口は呼ばない）。PC をつないでいない（ps="PS0"）あいだは、分身の案の所を押せない形にし、題名を手で書く欄を出す。
 //   画面に出る字：キャンバスにある所はキャンバスのとおり。無い状態（保存中・断られた・読むだけ・聞いている・さばいた）は仮
 import { Bot, ChevronDown, ChevronLeft } from "lucide-react";
@@ -13,14 +13,13 @@ import {
   MenuItem,
   MenuPopup,
   MenuTrigger,
-  NoticeBox,
   TextArea,
   TextField,
 } from "@/components/k";
 import { Avatar, NeedPc } from "@/features/F11/clients/parts";
 import "./requests.css";
 
-export type Phase = "idle" | "saving" | "accepted" | "accept-failed" | "asked" | "declined";
+export type Phase = "idle" | "accepted" | "asked" | "declined";
 type Ps = "PS0" | "PS2";
 
 type Status = "new" | "asking" | "done";
@@ -148,7 +147,7 @@ export function TicketProposal({ ps, menuOpen, status = "new" }: { ps: Ps; menuO
           <Bot size={14} aria-hidden="true" /> 高本のAI のチケットの案
         </h3>
         <NeedPc>PC がつながると分身が案を出します</NeedPc>
-        <p className="k-f11c-sub-text">いまは、題名と期限を自分で書いて受けます。</p>
+        <p className="k-f11c-sub-text">いまは、題名と期限を自分で書いてチケットを作ります。</p>
         <TextField name="req-title" label="題名" defaultValue={c.title} />
         <TextField name="req-due" label="期限" placeholder="例：12/26" />
       </section>
@@ -223,8 +222,7 @@ export function ReplyBox({
   );
 }
 
-function Acts({ phase, canAct }: { phase: Phase; canAct: boolean }) {
-  const saving = phase === "saving";
+function Acts({ canAct }: { canAct: boolean }) {
   const off = !canAct;
   const lock = off
     ? {
@@ -236,18 +234,16 @@ function Acts({ phase, canAct }: { phase: Phase; canAct: boolean }) {
   return (
     <div className="k-f11q-acts">
       <p className="k-f11c-sub-text">
-        受けるとチケットになり、依頼とつながったまま残る。先方には「受けました」と期限が見える
+        「チケットを作る」で、期限・担当などを社内で決める。依頼のやり取りは、チケットのチャットの頭に残る
       </p>
       <div className="k-f11q-btns">
-        <Button variant="outlined" disabled={saving} {...lock}>
+        <Button variant="outlined" {...lock}>
           断る（理由を返す）
         </Button>
-        <Button variant="outlined" disabled={saving} {...lock}>
+        <Button variant="outlined" {...lock}>
           返事を送って詳しく聞く
         </Button>
-        <Button loading={saving} {...lock}>
-          {saving ? "チケットを作っています" : "受けてチケットにする"}
-        </Button>
+        <Button {...lock}>チケットを作る</Button>
       </div>
     </div>
   );
@@ -283,8 +279,8 @@ export function RequestDetail({
       {phase === "accepted" ? (
         <Band
           tone="ok"
-          title="チケットにしました（EG-131）"
-          sub="依頼とつながったまま残ります。先方には「受けました」と期限 12/26 が見えています。"
+          title="チケットを作りました（EG-131）"
+          sub="依頼のやり取りは、チケットのチャットの頭に残っています。セイコー株式会社（ゲスト）に見えています。"
           acts={
             <Button size="sm" variant="outlined">
               チケットを開く
@@ -297,11 +293,6 @@ export function RequestDetail({
       ) : null}
       {phase === "declined" ? (
         <Band tone="plain" title="断りました" sub="理由を先方に返しました。この依頼は「さばいたもの」に移ります。" />
-      ) : null}
-      {phase === "accept-failed" ? (
-        <NoticeBox>
-          チケットを作れませんでした。もう一度「受けてチケットにする」を押してください。書いた返事と直した内容は、この画面に残っています。
-        </NoticeBox>
       ) : null}
       <Message status={status} />
       {status === "asking" ? (
@@ -316,8 +307,8 @@ export function RequestDetail({
       {status === "done" ? (
         <Band
           tone="ok"
-          title="チケットにしました（EG-124）"
-          sub="依頼とつながったまま残っています ・ 10/30 に受けた"
+          title="チケットを作りました（EG-124）"
+          sub="依頼のやり取りはチケットのチャットの頭に残っている ・ 10/30 に作った"
           acts={
             <Button size="sm" variant="outlined">
               チケットを開く
@@ -332,7 +323,7 @@ export function RequestDetail({
           {!canAct ? (
             <Callout tone="info">依頼をさばけるのは、この依頼が届いたグループの人です。ここでは読むだけです。</Callout>
           ) : null}
-          <Acts phase={phase} canAct={canAct} />
+          <Acts canAct={canAct} />
         </>
       ) : null}
     </article>

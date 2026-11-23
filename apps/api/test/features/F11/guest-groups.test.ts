@@ -587,10 +587,11 @@ describe("K-876 ゲストのグループの一覧の口（listGuestGroups）", (
     expect((await groupsOf(await list(boss))).find((x) => x.id === g)).toMatchObject({ guests: [], invitations: [] });
   });
 
-  it("K876-API-024 権限：members の view を持たない普通のメンバー・ゲストの文脈は 403・ログインしていない人は 401・答えは no-store", async () => {
+  it("K876-API-024 権限：members の view か invite を持たない普通のメンバー・ゲストの文脈は 403・招く権限だけの人は 200・ログインしていない人は 401・答えは no-store", async () => {
     await ready();
     const guest = await make("g24", "ゲスト 24", { role: "requester" });
     expect((await list(member)).status).toBe(403);
+    expect((await list(inviter)).status).toBe(200); // 招く権限だけの人も読める（招く小窓で既にあるグループを選ぶため）
     expect((await list(guest, "client")).status).toBe(403);
     expect((await req("GET", "/guest-groups")).status).toBe(401);
     expect((await list(admin)).headers.get("cache-control") ?? "").toContain("no-store");
@@ -614,7 +615,7 @@ describe("K-876 ゲストのグループの一覧の口（listGuestGroups）", (
     expect(after.guests.map((x) => x["id"])).toEqual([guest.id]);
   });
 
-  it("K876-API-026 止めたゲストは suspended true で出る。抜けた（left）・消した人は出ない", async () => {
+  it("K876-API-026 止めたゲストは suspended true で出る。抜けた（left）・消した人（members.deleted_at）は出ない", async () => {
     await ready();
     const g = await group(`止める${randomUUID().slice(0, 6)}`);
     const [stopped, left, ok] = [
@@ -622,7 +623,9 @@ describe("K-876 ゲストのグループの一覧の口（listGuestGroups）", (
       await make("g26b", "抜けた", { role: "requester", status: "left" }),
       await make("g26c", "いる", { role: "requester" }),
     ];
-    for (const p of [stopped, left, ok]) await putIn(g, p);
+    const gone = await make("g26d", "消した人", { role: "requester" });
+    await f.admin.query("update members set deleted_at = now() where id = $1", [gone.id]);
+    for (const p of [stopped, left, ok, gone]) await putIn(g, p);
     const got = (await groupsOf(await list(admin))).find((x) => x.id === g)!;
     expect(got.guests.map((x) => [x["id"], x["suspended"]]).sort()).toEqual(
       [

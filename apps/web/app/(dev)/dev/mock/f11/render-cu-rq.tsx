@@ -2,7 +2,7 @@
 // 届いた依頼の下絵の描き手。描き手 B が書く。値は features/F11/requests/ の部品へ渡すだけ
 import type { ReactNode } from "react";
 import { Empty, ErrorState, Loading, NoAccess, PAGE_ERROR, type Crumb } from "@/components/k";
-import { AskDialog, DeclineDialog } from "@/features/F11/requests/dialogs";
+import { AskDialog, CreateTicketDialog, DeclineDialog } from "@/features/F11/requests/dialogs";
 import { RequestList } from "@/features/F11/requests/list";
 import { BackToRequests, RequestDetail, type RequestDetailProps } from "@/features/F11/requests/views";
 import type { Theme } from "@/lib/theme";
@@ -121,12 +121,16 @@ export function renderRq(id: string, theme: Theme): ReactNode | null {
       return S("PS2", { edited: true });
     case "rq-route":
       return S("PS2", { menuOpen: true });
+    case "rq-create":
+      return S("PS2", {}, <CreateTicketDialog />);
+    case "rq-create-bad":
+      return S("PS2", {}, <CreateTicketDialog phase="bad" />);
     case "rq-saving":
-      return S("PS2", { phase: "saving" });
+      return S("PS2", {}, <CreateTicketDialog phase="saving" />);
     case "rq-accepted":
       return S("PS2", { phase: "accepted" });
     case "rq-accept-failed":
-      return S("PS2", { phase: "accept-failed", edited: true });
+      return S("PS2", {}, <CreateTicketDialog phase="failed" />);
     case "rq-ask":
       return S("PS2", {}, <AskDialog />);
     case "rq-ask-error":

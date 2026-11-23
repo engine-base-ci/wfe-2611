@@ -43,12 +43,11 @@ describe("K-916 取引先のこれからを外す（口）", () => {
     expect(rows.map((d) => (d as Record<string, unknown>)["promoted_to"])).toEqual(["ticket", "ticket"]);
   });
 
-  it("K916-API-004 見るだけの人が client_rule を付けて呼ぶ：403 のまま（権限の判定が先・値の誤りを漏らさない）・何も書かない", async () => {
+  it("K916-API-004 見るだけの人が client_rule を付けて呼ぶ：403（権限の判定が先・値の誤りを漏らさない）・何も書かない", async () => {
     const t = await ticket();
     const before = await snapshot(t.id);
     const r = await add(viewer, t.id, { text: "請求書は PDF", promoted_to: "client_rule" });
-    expect([403, 422]).toContain(r.status);
-    expect(r.status).not.toBe(409);
+    expect(r.status).toBe(403);
     expect(await snapshot(t.id)).toEqual(before);
   });
 
@@ -76,12 +75,12 @@ describe("K-916 取引先のこれからを外す（契約・エラー・文書�
     expect(api).not.toContain("取引先のルール");
   });
 
-  it("K916-API-007 エラーの正本：errors.d/K-390.json・errors.json・errors.md・errors カタログに E-CONF-037 が無い。E-VAL-042・E-PAGE-001・E-PAGE-003 は残る", async () => {
+  it("K916-API-007 エラーの正本：errors.d/K-390.json・errors.json・errors.md・errors カタログに E-CONF-037 が無い。errors.d/K-390.json の id は E-VAL-042 だけが残る", async () => {
     for (const p of ["07_qa/test-specs/errors.d/K-390.json", "07_qa/test-specs/errors.json", "07_qa/test-specs/errors.md", "packages/errors/src/catalog.ts"])
       expect(read(p), p).not.toContain("E-CONF-037");
-    const d = JSON.parse(read("07_qa/test-specs/errors.d/K-390.json")) as Record<string, unknown>;
-    expect(JSON.stringify(d)).toContain("E-VAL-042");
-    expect(JSON.stringify(d)).toContain("E-PAGE-001");
+    const d = JSON.parse(read("07_qa/test-specs/errors.d/K-390.json")) as unknown;
+    const ids = [...JSON.stringify(d).matchAll(/"id":\s*"(E-[A-Z]+-\d+)"/g)].map((m) => m[1]);
+    expect(ids).toEqual(["E-VAL-042"]);
   });
 
   it("K916-API-008 ears：ears-elsewhere.d/K-390.json に conflict の行が無く、生成の試験 post_tickets_id_decisions.test.ts・08_api/ears-ac-seed.json・endpoints.json に取引先のルールの行が無い", async () => {
@@ -107,11 +106,13 @@ describe("K-916 取引先のこれからを外す（契約・エラー・文書�
     expect(read("apps/web/features/F6/decisions/decisions.css")).not.toContain("k-dec-scope");
   });
 
-  it("K916-API-011 キャンバスの決定の小窓（TdDecision）：作り手 td2.py の「どこまで効かせる」の行ごと外れ、絵 TdDecision.dc.html に「取引先」「のこれから」が無い", async () => {
-    expect(read("04_design/canvas_gen/td2.py")).not.toContain("どこまで効かせる");
+  it("K916-API-011 キャンバスの決定の小窓（TdDecision）：作り手 td2.py の「どこまで効かせる」の行ごと外れ、絵（小窓と後ろの詳細の本文）に「どこまで効かせる」「のこれから」「取引先のルール」が無い（そのほかの「取引先」の字は K-870 の申し送りで絵の葉が直す）", async () => {
+    const gen = read("04_design/canvas_gen/td2.py");
     const dc = read("04_design/canvas/TdDecision.dc.html");
-    expect(dc).not.toContain("のこれから");
-    expect(dc).not.toContain("取引先");
+    for (const w of ["どこまで効かせる", "のこれから", "取引先のルール"]) {
+      expect(gen, `td2.py:${w}`).not.toContain(w);
+      expect(dc, `TdDecision:${w}`).not.toContain(w);
+    }
   });
 
   it("K916-API-012 凍結の扱い：DB の check の値（0072 の promoted_to の client_rule）と migration は変わらない・取引先のこれからの字は決めた所以外に無い", async () => {
@@ -124,13 +125,13 @@ describe("K-916 取引先のこれからを外す（契約・エラー・文書�
   });
 });
 
-/** apps などの下で「取引先のこれから」「client_rule」「E-CONF-037」を探す。許す所（K-916 の試験・K-390 の試験の client_rule を断る行・harness の古い定数・段 7 の枝の試験）は除く */
+/** apps などの下で「取引先のこれから」「client_rule」「E-CONF-037」を探す。許す所（K-916 の試験 2 本・K-390 の試験の client_rule を断る行・harness の古い定数・段 7 の枝の試験）は除く */
 function grep(dir: string): string[] {
   try {
     const out = execFileSync("git", ["grep", "-n", "-E", "client_rule|E-CONF-037|取引先のこれから", "--", dir], { cwd: ROOT, encoding: "utf8" });
     return out
       .split("\n")
-      .filter((l) => l && !l.startsWith("apps/api/test/features/F6/decisions-no-client-rule.test.ts") && !l.startsWith("apps/api/test/features/F6/decisions.harness.ts") && !l.startsWith("apps/api/test/features/F6/decisions.test.ts") && !l.startsWith("apps/api/test/features/F6/decision-update.test.ts"));
+      .filter((l) => l && !l.startsWith("apps/api/test/features/F6/decisions-no-client-rule.test.ts") && !l.startsWith("apps/web/tests/k/k916-decision-scope.spec.ts") && !l.startsWith("apps/api/test/features/F6/decisions.harness.ts") && !l.startsWith("apps/api/test/features/F6/decisions.test.ts") && !l.startsWith("apps/api/test/features/F6/decision-update.test.ts"));
   } catch {
     return [];
   }

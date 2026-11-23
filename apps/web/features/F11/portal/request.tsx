@@ -141,7 +141,7 @@ export function RequestThread({ kind = "reply" }: { kind?: ThreadKind }) {
         <Band
           tone="ok"
           title="ENGINE BASE が依頼を受けました"
-          sub="仕事になりました。進み具合は、ホームの「進んでいる仕事」で見られます"
+          sub="チケットになりました。ホームの「見せてもらったチケット」から開けます。このやり取りは、チケットのやり取りの頭に残ります"
         >
           <BandLine>期限 12/26</BandLine>
         </Band>

@@ -158,8 +158,9 @@ describe("K-878 守りの関数（DB）", () => {
 
 describe("K-878 ゲストに見える物（依頼・依頼から作ったチケット）", () => {
   it("K878-API-004 依頼：自分のグループの依頼だけ（グループの別のゲストが出した物も）。別のグループの依頼・社内の古い形の依頼（client_id だけ）・別の会社のグループの依頼は 0 行", async () => {
-    const [a1, a2, b1] = [await guest("a1", gA), await guest("a2", gA), await guest("b1", gB)];
-    const [rA1, rA2, rB] = [await request(gA, a1), await request(gA, a2), await request(gB, b1)];
+    const [g4a, g4b] = [await group("四甲"), await group("四乙")];
+    const [a1, a2, b1] = [await guest("a1", g4a), await guest("a2", g4a), await guest("b1", g4b)];
+    const [rA1, rA2, rB] = [await request(g4a, a1), await request(g4a, a2), await request(g4b, b1)];
     const client = (await f.admin.query<{ id: string }>("insert into clients (tenant_id, name) values ($1, $2) returning id", [T.tenantId, `古い取引先${randomUUID().slice(0, 4)}`])).rows[0]!.id;
     const legacy = (await f.admin.query<{ id: string }>("insert into client_requests (tenant_id, client_id, title) values ($1, $2, '古い依頼') returning id", [T.tenantId, client])).rows[0]!.id;
     const og = await group("別社", { tenant: O.tenantId });

@@ -4,8 +4,7 @@
 import type { ReactNode } from "react";
 import "./portal.css";
 
-export const PORTAL_NOTE =
-  "この場所で見えるのは、ENGINE BASE が見せると決めたものだけです。確認のお願いや返事はメールでも届きます";
+export const PORTAL_NOTE = "この場所で見えるのは、ENGINE BASE が見せると決めたものだけです";
 
 export interface PortalFrameProps {
   children: ReactNode;

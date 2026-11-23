@@ -6,7 +6,8 @@ import type { ReactNode } from "react";
 import { InviteAccept, type InvitePreview } from "@/features/F2/invite/views";
 import type { Theme } from "@/lib/theme";
 import { CuFrame } from "./render-cu-frame";
-import { InviteDialog, MembersBody, WsHead, WsSub, type MemberGroup } from "./stage9/invite-views";
+import { GuestGroupDeleteConfirm, GuestGroupDialog, GuestGroupRenameDialog } from "./stage9/guest-group-views";
+import { InviteDialog, MembersBody, WsHead, WsSub, type MemberGroup, type InviteValues } from "./stage9/invite-views";
 import "@/components/k/me-sub.css";
 
 // 社内のメンバー（グループごと）。ゲストは別のタブ（2026-11-23 代表）
@@ -58,6 +59,7 @@ const GUESTS: MemberGroup[] = [
     code: "セ",
     name: "セイコー株式会社（ゲスト）",
     tone: "amber",
+    inbox: "営業",
     rows: [
       { id: "g1", name: "山田 花子", email: "yamada@seiko.example", role: "ゲスト", state: "", stateTone: "none" },
       { id: "g2", name: "鈴木 健太", email: "suzuki@seiko.example", role: "ゲスト", state: "", stateTone: "none" },
@@ -76,6 +78,7 @@ const GUESTS: MemberGroup[] = [
     code: "京",
     name: "京蟻システム株式会社（ゲスト）",
     tone: "indigo",
+    inbox: "受託開発",
     rows: [{ id: "g4", name: "大橋 誠", email: "ohashi@kyogi.example", role: "ゲスト", state: "", stateTone: "none" }],
   },
 ];
@@ -95,13 +98,30 @@ function TabBar({ guest }: { guest: boolean }) {
   );
 }
 
-const VALUES = {
+// 依頼が届く社内のグループはゲストのグループが持つ（招くの小窓では選ばない・代表の答え answer=6fe309f41cc1）
+const VALUES: InviteValues = {
   typing: "",
   emails: ["sano@seiko.example"],
   group: "営業",
   role: "ゲスト",
   company: "セイコー株式会社（ゲスト）",
+  inbox: "営業",
   message: "請求書のご確認と、ご依頼の受け付けをこちらでお願いします",
+};
+// 「＋ 新しいゲストのグループを作る」で作った後、招くの小窓に戻った形（作ったグループが選ばれている）
+const CREATED: InviteValues = {
+  ...VALUES,
+  emails: ["nakano@sora.example"],
+  company: "株式会社ソラ（ゲスト）",
+  inbox: "営業",
+};
+// グループの行の「＋ このゲストのグループに招く」から開いた形（そのグループが選ばれている）
+const FROM_GROUP: InviteValues = {
+  ...VALUES,
+  emails: [],
+  typing: "kato@kyogi.example",
+  company: "京蟻システム株式会社（ゲスト）",
+  inbox: "受託開発",
 };
 
 const PREVIEW: InvitePreview = {
@@ -114,7 +134,17 @@ const PREVIEW: InvitePreview = {
   expiresOn: "11/30",
 };
 
-function Members({ theme, dialog, guest = false }: { theme: Theme; dialog?: ReactNode; guest?: boolean }) {
+function Members({
+  theme,
+  dialog,
+  guest = false,
+  menuOpenGroup,
+}: {
+  theme: Theme;
+  dialog?: ReactNode;
+  guest?: boolean;
+  menuOpenGroup?: string;
+}) {
   return (
     <CuFrame
       theme={theme}
@@ -130,6 +160,7 @@ function Members({ theme, dialog, guest = false }: { theme: Theme; dialog?: Reac
           <MembersBody
             groups={GUESTS}
             guest
+            {...(menuOpenGroup ? { menuOpenGroup } : {})}
             title="ゲスト"
             sub="ゲストのグループごとに並ぶ。グループのゲストは誰でも依頼を出せ、グループの依頼と見せたチケットをグループ全員が見る（チケットは直せない）"
             tabs={<TabBar guest />}
@@ -150,6 +181,61 @@ export function renderMb(id: string, theme: Theme): ReactNode | null {
       return <Members theme={theme} guest />;
     case "mb-add":
       return <Members theme={theme} guest dialog={<InviteDialog open values={VALUES} />} />;
+    case "mb-add-pick":
+      return <Members theme={theme} guest dialog={<InviteDialog open values={{ ...VALUES, companyOpen: true }} />} />;
+    case "mb-add-group-new":
+      return (
+        <Members
+          theme={theme}
+          guest
+          dialog={<GuestGroupDialog name="株式会社ソラ（ゲスト）" inbox="営業" fromInvite />}
+        />
+      );
+    case "mb-add-created":
+      return (
+        <Members
+          theme={theme}
+          guest
+          dialog={<InviteDialog open values={CREATED} done="ゲストのグループ「株式会社ソラ（ゲスト）」を作りました" />}
+        />
+      );
+    case "mb-add-from-group":
+      return <Members theme={theme} guest dialog={<InviteDialog open values={FROM_GROUP} />} />;
+    case "mb-group-new":
+      return <Members theme={theme} guest dialog={<GuestGroupDialog />} />;
+    case "mb-group-new-dup":
+      return (
+        <Members
+          theme={theme}
+          guest
+          dialog={
+            <GuestGroupDialog
+              name="セイコー株式会社（ゲスト）"
+              inbox="経理"
+              error="同じ名前のゲストのグループがあります。別の名前にするか、招くの小窓でそのグループを選んでください"
+            />
+          }
+        />
+      );
+    case "mb-group-menu":
+      return <Members theme={theme} guest menuOpenGroup="セイコー株式会社（ゲスト）" />;
+    case "mb-group-rename":
+      return <Members theme={theme} guest dialog={<GuestGroupRenameDialog name="セイコー（ゲスト）" />} />;
+    case "mb-group-rename-dup":
+      return (
+        <Members
+          theme={theme}
+          guest
+          dialog={
+            <GuestGroupRenameDialog
+              name="京蟻システム株式会社（ゲスト）"
+              error="同じ名前のゲストのグループがあります。別の名前にしてください"
+            />
+          }
+        />
+      );
+    case "mb-group-delete":
+      return <Members theme={theme} guest dialog={<GuestGroupDeleteConfirm />} />;
     case "mb-join":
       return <InviteAccept state="new" preview={PREVIEW} loginHref="/login?next=/invite/x" />;
     default:

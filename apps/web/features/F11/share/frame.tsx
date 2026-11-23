@@ -1,13 +1,14 @@
 "use client";
-// 検収を頼む側のチケットの詳細の下絵の枠（キャンバス CuReview・TicketDetail）。本番の詳細と同じクラスで組む（段 7 の下絵と同じ作り方）。
-//   値は見本。外枠は Shell。小窓は Shell の外に置く。右のパネルの「先方に見せるもの」は段 12 の部品（取引先の欄は持たない・answer=4961f0280e9a）
+// 会社の側のチケットの詳細の下絵の枠（キャンバス TicketDetail・段 7 の下絵と同じ作り方）。普通のチケットの詳細で、
+//   違いは右のパネルに「ゲストに見せる」の区画とやり取り（チャット）が出ることだけ（2026-11-23 代表の決め answer=6ba09f587792）。
+//   外枠は Shell。小窓は Shell の外に置く。値は見本
 import type { ReactNode } from "react";
 import { Band, Button, Prose, Shell, Toaster } from "@/components/k";
-import { DetailTitle, InertButton } from "@/features/F4/create-ticket/detail-head";
+import { DetailTitle } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import type { Theme } from "@/lib/theme";
 import "@/features/F11/clients/clients.css";
-import "./review.css";
+import "./share.css";
 
 type Ps = "PS0" | "PS2";
 const ME = "高本 聖斗";
@@ -53,73 +54,18 @@ function Fields({ rows }: { rows: [string, ReactNode][] }) {
   );
 }
 
-/** 成果物の札。「先方に確かめてもらう」を押すと検収を頼む小窓（頼んだあとは押せない字に替わる） */
-export function ArtifactBox({ ask }: { ask: "can" | "done" | "locked" }) {
-  return (
-    <section className="k-section" aria-label="成果物">
-      <h2 id="sec-artifact">成果物</h2>
-      <div className="k-f11v-artifact">
-        <span className="k-f11c-sub-mark" aria-hidden="true">
-          P
-        </span>
-        <span className="k-f11v-artifact-main">
-          <b>請求書 No.2026-1101.pdf</b>
-          <span className="k-f11c-sub-text">1,716,000 円（税込）・成果物の版 1 ・ データ（項目）から作成</span>
-        </span>
-      </div>
-      <div className="k-f11v-artifact-acts">
-        <InertButton size="sm">大きく見る</InertButton>
-        <InertButton size="sm">データを見る</InertButton>
-        <InertButton size="sm">試し打ち（自分宛）</InertButton>
-        {ask === "can" ? (
-          <Button size="sm" variant="outlined">
-            先方に確かめてもらう
-          </Button>
-        ) : ask === "done" ? (
-          <Button size="sm" variant="outlined" disabled>
-            先方に確かめてもらっている
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            variant="outlined"
-            aria-disabled="true"
-            tabIndex={-1}
-            title="検収を頼めるのは、書ける人だけです"
-          >
-            先方に確かめてもらう
-          </Button>
-        )}
-      </div>
-    </section>
-  );
-}
-
 export interface FrameProps {
   theme: Theme;
   ps: Ps;
-  /** 題名の下の帯（先方の返事・催促など） */
-  band?: ReactNode;
-  /** 完了の条件の最後の行（先方の OK） */
-  doneLine?: string;
-  /** 成果物の札のボタンの形 */
-  ask?: "can" | "done" | "locked";
-  /** 右のパネルに足す区画（先方に見せるもの など） */
+  /** 右のパネルに足す区画（ゲストに見せる・やり取り） */
   panelExtra?: ReactNode;
   dialog?: ReactNode;
   stage?: string;
+  /** 題（依頼から作ったチケットは依頼の題） */
+  title?: string;
 }
 
-export function TicketFrame({
-  theme,
-  ps,
-  band,
-  doneLine,
-  ask = "can",
-  panelExtra,
-  dialog,
-  stage = "承認待ち",
-}: FrameProps) {
+export function TicketFrame({ theme, ps, panelExtra, dialog, stage = "承認待ち", title = TITLE }: FrameProps) {
   return (
     <Toaster>
       <Shell
@@ -135,42 +81,38 @@ export function TicketFrame({
           <section className="k-root k-page" aria-labelledby="ticket-title">
             <article className="k-detail-card">
               <Meta stage={stage} />
-              <DetailTitle title={TITLE} me={ME} />
+              <DetailTitle title={title} me={ME} />
               <div className="k-detail-bands">
-                {band ?? (
-                  <Band
-                    tone="approval"
-                    title="あなたの承認を待っています"
-                    sub="成果物は高本のAI が 11/01 09:12 に作成 ・ 確認 ① 2 件確実 ・ ② 1 件 AI 判定 ・ ③ 1 件はあなたが見る"
-                    acts={
-                      <>
-                        <Button size="sm">承認して送る</Button>
-                        <Button size="sm" variant="outlined">
-                          自分で直す
-                        </Button>
-                        <Button size="sm" variant="outlined">
-                          差し戻す
-                        </Button>
-                      </>
-                    }
-                  />
-                )}
+                <Band
+                  tone="approval"
+                  title="あなたの承認を待っています"
+                  sub="成果物は高本のAI が 11/01 09:12 に作成 ・ 確認 ① 2 件確実 ・ ② 1 件 AI 判定 ・ ③ 1 件はあなたが見る"
+                  acts={
+                    <>
+                      <Button size="sm">承認して送る</Button>
+                      <Button size="sm" variant="outlined">
+                        自分で直す
+                      </Button>
+                      <Button size="sm" variant="outlined">
+                        差し戻す
+                      </Button>
+                    </>
+                  }
+                />
               </div>
               <div className="k-detail-doc">
-                <section className="k-section" aria-label="目的">
-                  <h2 id="sec-goal">目的</h2>
+                <section className="k-section" aria-label="本文">
+                  <h2 id="sec-goal">本文</h2>
                   <Prose>セイコー様に 11 月分の保守費を請求し、11/30 までに入金してもらう。</Prose>
                 </section>
-                <section className="k-section" aria-label="完了の条件">
-                  <h2 id="sec-done">完了の条件</h2>
+                <section className="k-section" aria-label="詳細">
+                  <h2 id="sec-done">詳細</h2>
                   <ul className="k-f11v-conds">
                     <li>金額が見積 EG-097 保守契約の見積 の月額と一致している</li>
                     <li>インボイスの必須記載事項（登録番号・税率ごとの金額と税額）を満たしている</li>
                     <li>PDF がセイコー株式会社 経理部 @山田様 に送られ、実行後の確認で送信済みを確かめている</li>
-                    {doneLine ? <li className="k-f11v-cond-new">{doneLine}</li> : null}
                   </ul>
                 </section>
-                <ArtifactBox ask={ask} />
               </div>
             </article>
           </section>

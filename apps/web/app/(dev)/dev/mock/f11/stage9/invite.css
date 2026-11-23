@@ -243,7 +243,7 @@
   align-items: center;
   gap: var(--k-s-xs);
   max-width: 100%;
-  padding: 0 var(--k-s-xs) 0 var(--k-s-sm);
+  padding: var(--k-s-xs) var(--k-s-xs) var(--k-s-xs) var(--k-s-sm);
   border-radius: var(--k-r-full);
   background: var(--k-surface-variant);
   font-size: var(--k-text-body-sm);
@@ -298,4 +298,11 @@
   border-bottom: var(--k-c-list-view-border-bottom);
   color: var(--k-on-surface);
   font-weight: var(--k-fw-label-md);
+}
+
+/* 【段 12 の足し】767 以下で第 2 ナビのボタンが画面の端から sm しか離れていなかった（崩れの検査の端の余白・md）。段 9 の本物にも申し送り */
+@media (max-width: 767px) {
+  .k-me-sub:has(.k-inv-sub-trigger) {
+    padding-inline: var(--k-s-md);
+  }
 }

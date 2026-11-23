@@ -1,31 +1,56 @@
 "use client";
-// 見せてもらったチケットの 1 件（本文・期限・やり取り）・見られない画面・招待を受けた直後の画面・ログインの有効期限切れ。
+// 見せてもらったチケットの 1 件（題・本文・詳細・やり取りと段の札）・見られない画面・招待を受けた直後の画面・ログインの有効期限切れ。
 //   どれもキャンバスに絵が無いので、画面に出る字は仮
-import { Button, Empty, ErrorState, PAGE_ERROR, TextArea } from "@/components/k";
+import { Badge, Button, Empty, ErrorState, PAGE_ERROR, TextArea } from "@/components/k";
 import { Msg } from "./request";
 import "./portal.css";
 
 const noop = () => undefined;
 
-/** 見せてもらったチケットの 1 件（2026-11-23 代表の言葉）：見えるのは本文と期限と、このチケットのやり取り（チャット）だけ。
- *  担当・承認する人などの項目は出さない。確認項目・決定ログ・分身の記録は見せられない。成果物は検収を頼まれた物だけ */
-export function WorkDetail() {
+/** 段の札（3 つだけ）：いまの段を目立たせる */
+const STAGES = ["作っている", "確認中", "完了"] as const;
+
+/** 見せてもらったチケットの 1 件（2026-11-23 代表の決め answer=6ba09f587792・answer=be6242a6c71a）：見えるのは題・本文・詳細・チャットと、段の札 3 つだけ。
+ *  担当・期限・確認項目・決定ログ・分身の記録は出さない。fromRequest のときは、チャットの頭に依頼のやり取りが残っている（違いはそれだけ） */
+export function WorkDetail({ fromRequest = false }: { fromRequest?: boolean }) {
   return (
     <>
       <Button variant="ghost" size="sm" className="k-f11p-back">
         ← 戻る
       </Button>
       <div className="k-f11p-titlebar">
-        <h1>11月分の請求書を送る</h1>
+        <h1>{fromRequest ? "12 月分の作業報告書を作って送る" : "11月分の請求書を送る"}</h1>
+        <span className="k-f11p-stages" role="group" aria-label="いまの段">
+          {STAGES.map((st) => (
+            <Badge key={st} tone={st === "確認中" ? "progress" : "neutral"}>
+              {st}
+            </Badge>
+          ))}
+        </span>
       </div>
-      <p className="k-f11p-sub">期限 11/01 ・ ここに出るのは、このチケットの本文と期限と、やり取りだけです</p>
+      <p className="k-f11p-sub">ここに出るのは、このチケットの題・本文・詳細・やり取りと、段の札だけです</p>
       <section className="k-f11p-card" aria-label="本文">
         <div className="k-f11p-card-head">
           <b>本文</b>
         </div>
         <div className="k-f11p-body">
-          <p>セイコー様に 11 月分の保守費を請求し、11/30 までに入金していただく。</p>
-          <p>請求書は 11 月分の保守費（1,500,000 円）と追加対応 2 回分（60,000 円）。宛名は経理部 山田様。</p>
+          <p>
+            {fromRequest
+              ? "12 月分の作業報告書を作り、セイコー様の経理部 山田様にお送りする。"
+              : "セイコー様に 11 月分の保守費を請求し、11/30 までに入金していただく。"}
+          </p>
+        </div>
+      </section>
+      <section className="k-f11p-card" aria-label="詳細">
+        <div className="k-f11p-card-head">
+          <b>詳細</b>
+        </div>
+        <div className="k-f11p-body">
+          <p>
+            {fromRequest
+              ? "報告書は 12 月の作業の一覧と時間の合計。12/26 までに PDF でお送りする。"
+              : "請求書は 11 月分の保守費（1,500,000 円）と追加対応 2 回分（60,000 円）。宛名は経理部 山田様。"}
+          </p>
         </div>
       </section>
       <section className="k-f11p-card" aria-label="このチケットのやり取り">
@@ -33,11 +58,28 @@ export function WorkDetail() {
           <b>やり取り</b>
         </div>
         <div className="k-f11p-thread">
+          {fromRequest ? (
+            <>
+              <p className="k-f11p-row-meta">
+                <Badge tone="ai">依頼のやり取り</Badge> 鈴木 健太 様が出した依頼から
+              </p>
+              <Msg from="they" name="鈴木 健太 様" when="10/29 10:20">
+                12 月分の作業報告書もほしいです。
+              </Msg>
+              <Msg from="we" name="高本さん（ENGINE BASE）" when="10/29 10:42">
+                12/26 までにお送りします。宛先は山田様でよろしいですか？
+              </Msg>
+              <Msg from="they" name="鈴木 健太 様" when="10/29 11:05">
+                はい、山田宛でお願いします。
+              </Msg>
+              <p className="k-f11p-row-meta">ここからチケットのやり取り</p>
+            </>
+          ) : null}
           <Msg from="we" name="高本さん（ENGINE BASE）" when="10/30 17:50">
-            11 月分の請求書を作ります。宛名は経理部の山田様でよろしいでしょうか。
+            作業を始めました。できたらここでお知らせします。
           </Msg>
           <Msg from="they" name="山田 花子 様" when="10/31 09:12">
-            はい、山田宛でお願いします。
+            はい、お願いします。
           </Msg>
         </div>
         <div className="k-f11p-form">
@@ -45,23 +87,6 @@ export function WorkDetail() {
           <div className="k-f11p-acts">
             <Button variant="primary">送る</Button>
           </div>
-        </div>
-      </section>
-      <section className="k-f11p-card" data-tone="ask" aria-label="確認してほしい成果物">
-        <div className="k-f11p-card-head">
-          <b>確認してほしい成果物</b>
-        </div>
-        <div className="k-f11p-row">
-          <span className="k-f11p-kind" aria-hidden="true">
-            P
-          </span>
-          <span className="k-f11p-row-main">
-            <b>請求書 No.2026-1101.pdf</b>
-            <span className="k-f11p-row-meta">高本さんから ・ 11/02 ・ 返事の期限 11/04</span>
-          </span>
-          <Button size="sm" variant="primary">
-            中身を見て返事する
-          </Button>
         </div>
       </section>
     </>
@@ -89,8 +114,7 @@ export function Welcome() {
         <p className="k-f11p-sub">高本 聖斗 さんが、ENGINE BASE とのやり取りに招きました。あなたの権限：先方の人</p>
         <ul className="k-f11p-list">
           <li>ENGINE BASE にお願いしたいことを、依頼として出せます</li>
-          <li>見せてもらった仕事の進みを見て、やり取りできます</li>
-          <li>確認をお願いされたものに、見て返事ができます</li>
+          <li>見せてもらったチケットの進みを見て、やり取りできます</li>
         </ul>
         <div className="k-f11p-acts">
           <Button variant="primary" size="lg">

@@ -12,12 +12,14 @@
 //   並べ方（代表の直し 2026-11-20）：PC は本文の幅いっぱいのグループのカードに 1 人 1 行（丸いアイコン・名前とメール・役割・状態・操作）。
 //     スマホは 1 人 1 行（丸いアイコン・名前とメール・役割の札）。小窓はメールを入れる欄・入れたメールの並び・グループと役割を段に分ける
 import { ClipboardList, Settings, ShieldCheck, Users, X, type LucideIcon } from "lucide-react";
-import { Badge, Button, Dialog, Menu, MenuItem, MenuPopup, MenuTrigger, NoticeBox } from "@/components/k";
+import { Badge, Button, Callout, Dialog, Menu, MenuItem, MenuPopup, MenuTrigger, NoticeBox } from "@/components/k";
 import type { ReactNode } from "react";
 import "@/components/k/me-sub.css";
 import "./invite.css";
+import { GuestGroupField } from "./guest-group-views";
 
 const inert = { "aria-disabled": true, tabIndex: -1, title: "まだ使えません" } as const;
+const ROLES = ["メンバー", "マネージャー", "閲覧のみ", "管理者", "ゲスト"] as const;
 
 // ---------------------------------------------------------------- ワークスペースの管理の頭と第 2 ナビ
 /** ワークスペースの管理の頭（キャンバス WsPeople の上の帯：会社の印・名前・あなたの役割） */
@@ -118,6 +120,8 @@ export interface MemberGroup {
   name: string;
   tone: "teal" | "plum" | "amber" | "indigo";
   rows: readonly MemberRow[];
+  /** 【段 12 の足し】ゲストのグループの依頼が届く社内のグループ（ゲストのグループを作るときに決める・代表の答え answer=6fe309f41cc1） */
+  inbox?: string;
 }
 
 function Person({ r }: { r: MemberRow }) {
@@ -168,6 +172,7 @@ export function MembersBody({
   sub = "グループごとに並ぶ。役割はその場で変えられる",
   tabs,
   guest = false,
+  menuOpenGroup,
 }: {
   groups: readonly MemberGroup[];
   /** 【段 12 の足し】見出し・補足・見出しの下のタブ（メンバー／ゲスト）・ゲストのタブの形（会社名ごと） */
@@ -175,6 +180,8 @@ export function MembersBody({
   sub?: string;
   tabs?: ReactNode;
   guest?: boolean;
+  /** 【段 12 の足し】ゲストのグループの行の「⋯」を開いた形にするグループの名前 */
+  menuOpenGroup?: string;
 }) {
   return (
     <section className="k-root k-page k-me-page k-inv-page" aria-labelledby="members-title">
@@ -182,7 +189,9 @@ export function MembersBody({
         <h1 id="members-title">{title}</h1>
         <p className="k-page-sub">{sub}</p>
         <div className="k-page-acts">
-          {guest ? null : (
+          {guest ? (
+            <Button variant="outlined">＋ ゲストのグループを作る</Button>
+          ) : (
             <Button variant="outlined" {...inert}>
               ＋ グループ
             </Button>
@@ -205,9 +214,21 @@ export function MembersBody({
                   {g.name}
                 </h2>
                 <span className="k-inv-sub">{`${people} 人${invited ? ` ＋ 招待中 ${invited}` : ""}`}</span>
-                <Button variant="ghost" size="sm" className="k-inv-group-invite" {...inert}>
+                {g.inbox ? <span className="k-inv-sub">{`依頼は ${g.inbox} に届く`}</span> : null}
+                <Button variant="ghost" size="sm" className="k-inv-group-invite" {...(guest ? {} : inert)}>
                   {guest ? "＋ このゲストのグループに招く" : "＋ このグループに招く"}
                 </Button>
+                {guest ? (
+                  <Menu defaultOpen={menuOpenGroup === g.name}>
+                    <MenuTrigger className="k-btn" label={`${g.name}のほかの操作`}>
+                      ⋯
+                    </MenuTrigger>
+                    <MenuPopup align="end">
+                      <MenuItem>名前を直す</MenuItem>
+                      <MenuItem>消す</MenuItem>
+                    </MenuPopup>
+                  </Menu>
+                ) : null}
               </div>
               <ul className="k-inv-rows">
                 {g.rows.map((r) => (
@@ -231,8 +252,12 @@ export function MembersBody({
 export interface InviteValues {
   /** メールの欄にいま打っている字 */
   typing: string;
-  /** 【段 12 の足し】ゲストのグループ（既にあるグループから選ぶか新しく作る） */
+  /** 【段 12 の足し】ゲストのグループ（既にあるゲストのグループから選ぶ。最後の「＋ 新しいゲストのグループを作る」で作る小窓が開く） */
   company?: string;
+  /** 【段 12 の足し】選んだゲストのグループの依頼が届く社内のグループ（グループを作るときに決めた物・小窓では直さない） */
+  inbox?: string;
+  /** 【段 12 の足し】ゲストのグループの選び肢を開いた形 */
+  companyOpen?: boolean;
   /** 足したメール（招く人） */
   emails: readonly string[];
   group: string;
@@ -249,6 +274,7 @@ export function InviteDialog({
   values,
   errors = {},
   notice,
+  done,
   link,
   more = false,
 }: {
@@ -257,6 +283,8 @@ export function InviteDialog({
   errors?: InviteErrors;
   /** 口が断ったとき（送りすぎ・調子が悪い）。書いた中身は消さない */
   notice?: string;
+  /** 【段 12 の足し】うまくいった知らせ（ゲストのグループを作って戻った など） */
+  done?: string;
   /** 作った招待のリンク（7 日・1 回だけ） */
   link?: string;
   /** 「ひとこと・リンクで招く」を開いておく */
@@ -276,6 +304,7 @@ export function InviteDialog({
     >
       <div className="k-dialog-stack">
         {notice ? <NoticeBox>{notice}</NoticeBox> : null}
+        {done ? <Callout tone="info">{done}</Callout> : null}
         <div className="k-field">
           <label className="k-label" htmlFor="inv-mail">
             メール<span className="k-field-required"> 必須</span>
@@ -311,36 +340,41 @@ export function InviteDialog({
         ) : null}
         {errors.emails ? <span className="k-err">{errors.emails}</span> : null}
         {values.role === "ゲスト" ? (
-          <label className="k-field">
-            <span className="k-label">ゲストのグループ</span>
-            <input className="k-input" list="inv-companies" value={values.company ?? ""} readOnly />
-            <datalist id="inv-companies">
-              <option value="セイコー株式会社（ゲスト）" />
-              <option value="京蟻システム株式会社（ゲスト）" />
-            </datalist>
-            <span className="k-inv-sub">
-              既にあるゲストのグループから選ぶか、新しく作る（例：株式会社〇〇（ゲスト））
-            </span>
-          </label>
-        ) : null}
-        <div className="k-inv-pair">
-          <label className="k-field">
-            <span className="k-label">{values.role === "ゲスト" ? "依頼が届くグループ（社内）" : "グループ"}</span>
-            <select className="k-input" value={values.group} onChange={() => undefined}>
-              {["営業", "受託開発"].map((g) => (
-                <option key={g}>{g}</option>
-              ))}
-            </select>
-          </label>
-          <label className="k-field">
-            <span className="k-label">役割</span>
-            <select className="k-input" value={values.role} onChange={() => undefined}>
-              {["メンバー", "マネージャー", "閲覧のみ", "管理者", "ゲスト"].map((r) => (
-                <option key={r}>{r}</option>
-              ))}
-            </select>
-          </label>
-        </div>
+          <>
+            <label className="k-field">
+              <span className="k-label">役割</span>
+              <select className="k-input" value={values.role} onChange={() => undefined}>
+                {ROLES.map((r) => (
+                  <option key={r}>{r}</option>
+                ))}
+              </select>
+            </label>
+            <GuestGroupField
+              value={values.company ?? ""}
+              {...(values.inbox ? { inbox: values.inbox } : {})}
+              open={Boolean(values.companyOpen)}
+            />
+          </>
+        ) : (
+          <div className="k-inv-pair">
+            <label className="k-field">
+              <span className="k-label">グループ</span>
+              <select className="k-input" value={values.group} onChange={() => undefined}>
+                {["営業", "受託開発"].map((g) => (
+                  <option key={g}>{g}</option>
+                ))}
+              </select>
+            </label>
+            <label className="k-field">
+              <span className="k-label">役割</span>
+              <select className="k-input" value={values.role} onChange={() => undefined}>
+                {ROLES.map((r) => (
+                  <option key={r}>{r}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
         <details className="k-inv-more-box" open={more}>
           <summary className="k-inv-more-sum">ひとこと・リンクで招く</summary>
           <div className="k-dialog-stack">
