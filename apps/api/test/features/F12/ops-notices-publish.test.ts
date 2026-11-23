@@ -145,6 +145,27 @@ describe("K-978 出す", () => {
     expect((await dbRow(id))!.mailed).not.toBeNull();
   });
 
+  it("K978-API-023 止めている会社には届けない（D-156.82）：止めた会社も選んだメンテを出すと、メールは止めていない会社の管理者にだけ・止めた会社の管理者には 0 通・止めた会社の人の一覧に出ない", async () => {
+    const stopped = await t.ws("止めた会社");
+    await t.f.admin.query(
+      "update tenants set stopped_at = now(), stop_on = (now() at time zone 'Asia/Tokyo')::date, stop_reason_key = 'unpaid' where id = $1",
+      [stopped.tenantId],
+    );
+    const id = await t.notice({
+      title: "止めた会社にはメンテのメールなし",
+      kind: "maintenance",
+      tenantIds: [a.tenantId, stopped.tenantId],
+      maintenance: { fromIn: 86_400, toIn: 90_000 },
+    });
+    t.mails.calls.length = 0;
+    expect((await publish(id)).r.status).toBe(201);
+    expect(t.mails.calls.map((m) => m.to).sort()).toEqual(await adminEmails(a));
+    const stoppedAdmins = await adminEmails(stopped);
+    expect(stoppedAdmins).toHaveLength(1);
+    expect(t.mails.calls.map((m) => m.to)).not.toContain(stoppedAdmins[0]);
+    expect([await seenBy(a.admin, id), await seenBy(stopped.admin, id)]).toEqual([true, false]);
+  });
+
   it("K978-API-008 メールはメンテだけ：リリースと障害を出してもメールは 0 通・emailed_admins_at は null", async () => {
     t.mails.calls.length = 0;
     for (const kind of ["release", "incident"] as const) {

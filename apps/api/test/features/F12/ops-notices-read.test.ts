@@ -272,4 +272,35 @@ describe("K-977 DB", () => {
       ))!,
     ).toEqual({ ok: false, aud: true });
   });
+
+  it("K977-DB-004 止めている会社は届け先から外す（D-156.82）：止めた会社と止める日が今日の会社は notice_audience_ok も notice_for_tenant も false・止める日が明日の会社は両方 true・3 社を選んだ下書きの届く数は { workspaces 1, members 2 }", async () => {
+    const stopped = await t.ws("止めた会社", { members: 2 });
+    const today = await t.ws("今日止まる会社", { members: 2 });
+    const soon = await t.ws("明日止まる会社", { members: 2 });
+    const jst = "(now() at time zone 'Asia/Tokyo')::date";
+    await t.f.admin.query(
+      `update tenants set stopped_at = now(), stop_on = ${jst}, stop_reason_key = 'unpaid' where id = $1`,
+      [stopped.tenantId],
+    );
+    await t.f.admin.query(`update tenants set stop_on = ${jst}, stop_reason_key = 'unpaid' where id = $1`, [
+      today.tenantId,
+    ]);
+    await t.f.admin.query(`update tenants set stop_on = ${jst} + 1, stop_reason_key = 'unpaid' where id = $1`, [
+      soon.tenantId,
+    ]);
+    const tenants = [stopped.tenantId, today.tenantId, soon.tenantId];
+    const pub = await t.notice({ title: "止めている会社に", state: "published", publishIn: -60, tenantIds: tenants });
+    const q = async (tenant: string) =>
+      (await t.row<{ ok: boolean; aud: boolean }>(
+        "select app.notice_for_tenant($1, $2) as ok, app.notice_audience_ok($1, $2) as aud",
+        [pub, tenant],
+      ))!;
+    expect([await q(stopped.tenantId), await q(today.tenantId), await q(soon.tenantId)]).toEqual([
+      { ok: false, aud: false },
+      { ok: false, aud: false },
+      { ok: true, aud: true },
+    ]);
+    const draft = await t.notice({ title: "止めている会社の届く数", tenantIds: tenants });
+    expect(((await one(draft)).b.data as Json)["reach"]).toEqual({ workspaces: 1, members: 2 });
+  });
 });
