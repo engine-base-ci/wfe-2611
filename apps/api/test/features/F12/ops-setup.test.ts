@@ -252,3 +252,106 @@ describe("K-945 リンクでパスキーを付ける（startOpsSetup）", () => 
     expect(o.tokenOf(r)).toBeNull();
   });
 });
+
+describe("K-945 失敗の道（外に影響する手順 S1・S3）", () => {
+  /** 試験の間だけ、指した表に落ちる引き金を置く。fn の後で必ず外す */
+  const withTrigger = async (name: string, table: string, when: string, cond: string, fn: () => Promise<void>) => {
+    await h.admin.query(`create or replace function app.${name}() returns trigger language plpgsql as $$
+      begin if ${cond} then raise exception 'K-945 の試験：${name}'; end if;
+      return case when tg_op = 'DELETE' then old else new end; end $$`);
+    await h.admin.query(`create trigger ${name} ${when} on ${table} for each row execute function app.${name}()`);
+    try {
+      await fn();
+    } finally {
+      await h.admin.query(`drop trigger if exists ${name} on ${table}`);
+      await h.admin.query(`drop function if exists app.${name}()`);
+    }
+  };
+  /** 使えるリンクの印と、その人（members.id・認証の利用者の id） */
+  const freshWithPerson = async (tag: string) => {
+    let token = "";
+    let email = "";
+    await aside(async () => {
+      email = h.email(tag);
+      await run(email);
+      token = tokenIn(lastTo(email))!;
+    });
+    const p = (await memberOf(email))[0]!;
+    return { token, memberId: p.member_id, userId: p.auth_user_id };
+  };
+  const kindDown = (memberId: string) =>
+    `new.member_id = '${memberId}'::uuid and new.login_kind is distinct from old.login_kind`;
+
+  it("K945-API-017 手順 S1 の失敗：命令の取引の途中で落ちる（ops_members に書けない）：命令は投げて終わり、その宛先の認証の利用者・members・運営の人・リンクの行は 0、メールも送らない", async () => {
+    await aside(async () => {
+      const email = h.email("txfail");
+      await withTrigger(
+        "k945_ops_down",
+        "ops_members",
+        "before insert",
+        `exists (select 1 from members m join kaname_auth."user" u on u.id = m.auth_user_id where m.id = new.member_id and u.email = '${email}')`,
+        async () => {
+          await expect(run(email)).rejects.toThrow();
+        },
+      );
+      expect(await memberOf(email)).toHaveLength(0);
+      const users = await h.admin.query<{ n: string }>(
+        'select count(*) as n from kaname_auth."user" where email = $1',
+        [email],
+      );
+      expect(Number(users.rows[0]!.n), "取引ごと戻る（認証の利用者も残らない）").toBe(0);
+      const links = await h.admin.query<{ n: string }>(
+        `select count(*) as n from ops_setup_links l join ops_members om on om.id = l.ops_member_id
+           join members m on m.id = om.member_id join kaname_auth."user" u on u.id = m.auth_user_id where u.email = $1`,
+        [email],
+      );
+      expect(Number(links.rows[0]!.n)).toBe(0);
+      expect(lastTo(email)).toBeUndefined();
+    });
+  });
+
+  it("K945-API-018 手順 S3 の失敗：入り方を書けない：503 E-PAGE-003・印なし。認証側のセッションは消してから上げる（数は前と同じ）。同じリンクをもう一度送ると 409（使った印のまま）", async () => {
+    const f = await freshWithPerson("kinddown");
+    const before = await h.authSessions(f.userId);
+    let r: Response | undefined;
+    await withTrigger("k945_kind_down", "sessions", "before update", kindDown(f.memberId), async () => {
+      r = await setup(f.token);
+    });
+    expect(r!.status, await r!.clone().text()).toBe(503);
+    const j = await h.json(r!);
+    expect(j["code"]).toBe("E-PAGE-003");
+    expect(j["data"] ?? null).toBeNull();
+    expect(await h.authSessions(f.userId), "半分だけ入った状態を残さない").toBe(before);
+    expect((await setup(f.token)).status).toBe(409);
+  });
+
+  it("K945-API-019 手順 S3 の後片付けが失敗：入り方を書けず、認証側のセッションを消すのも落ちる：503 E-PAGE-003・印なし・ログに「後片付け」。残った認証側のセッションの印は、解決が null・運営の口は 401（入り方が無い）", async () => {
+    const f = await freshWithPerson("cleanupdown");
+    let r: Response | undefined;
+    let logs = "";
+    await withTrigger(
+      "k945_auth_keep",
+      "kaname_auth.session",
+      "before delete",
+      `old."userId" = '${f.userId}'`,
+      async () => {
+        await withTrigger("k945_kind_down2", "sessions", "before update", kindDown(f.memberId), async () => {
+          logs = await h.captureLogs(async () => {
+            r = await setup(f.token);
+          });
+        });
+      },
+    );
+    expect(r!.status, await r!.clone().text()).toBe(503);
+    expect((await h.json(r!))["code"]).toBe("E-PAGE-003");
+    expect(logs).toMatch(/後片付け/);
+    const left = await h.admin.query<{ token: string }>(
+      'select token from kaname_auth.session where "userId" = $1 order by "createdAt" desc limit 1',
+      [f.userId],
+    );
+    const token = left.rows[0]?.token;
+    expect(token, "後片付けが落ちたので認証側のセッションが残っている").toBeTruthy();
+    expect(await o.resolve(token!)).toBeNull();
+    expect((await o.api("GET", OPS_SHELL, token!)).status).toBe(401);
+  });
+});

@@ -10,7 +10,7 @@
 //   ・ops_members を外す（revoked_at・deleted_at）と、その時点から同じ印が解けない（401）
 import { describe, expect, it } from "vitest";
 import { CATALOG } from "@kaname/errors";
-import { setupOps, OPS_PASSKEY_ONLY, PW } from "./ops.harness.js";
+import { setupOps, OPS_PASSKEY_ONLY, PW, UA_MAC } from "./ops.harness.js";
 
 const o = setupOps("k944");
 const { h } = o;
@@ -149,5 +149,78 @@ describe("K-944 運営のログイン：運営の人でなくなったとき", (
     await h.admin.query("update ops_members set deleted_at = now() where member_id = $1", [p.memberId]);
     expect(await o.resolve(token)).toBeNull();
     expect((await o.api("GET", OPS_SHELL, token)).status).toBe(401);
+  });
+});
+
+describe("K-944 運営のログイン：入り方を書けないとき（外に影響する手順 S1）", () => {
+  const FAIL_UA = `${UA_MAC} K944-FAIL`;
+  /** 入り方（login_kind）を書く所を落とす（この試験の印 K944-FAIL の端末の行だけ）。fn の後で必ず外す */
+  const withKindDown = async (fn: () => Promise<void>) => {
+    await h.admin.query(`create or replace function app.k944_kind_down() returns trigger language plpgsql as $$
+      begin if new.device_label like '%K944-FAIL%' and new.login_kind is distinct from old.login_kind then
+        raise exception 'K-944 の試験：入り方を書けない'; end if; return new; end $$`);
+    await h.admin.query(
+      "create trigger k944_kind_down before update on sessions for each row execute function app.k944_kind_down()",
+    );
+    try {
+      await fn();
+    } finally {
+      await h.admin.query("drop trigger if exists k944_kind_down on sessions");
+      await h.admin.query("drop function if exists app.k944_kind_down()");
+    }
+  };
+  /** 認証側のセッションを消す所（後片付け）も落とす。fn の後で必ず外す */
+  const withAuthDeleteDown = async (fn: () => Promise<void>) => {
+    await h.admin.query(`create or replace function app.k944_auth_keep() returns trigger language plpgsql as $$
+      begin if old."userAgent" like '%K944-FAIL%' then raise exception 'K-944 の試験：認証側のセッションを消せない'; end if;
+      return old; end $$`);
+    await h.admin.query(
+      "create trigger k944_auth_keep before delete on kaname_auth.session for each row execute function app.k944_auth_keep()",
+    );
+    try {
+      await fn();
+    } finally {
+      await h.admin.query("drop trigger if exists k944_auth_keep on kaname_auth.session");
+      await h.admin.query("drop function if exists app.k944_auth_keep()");
+    }
+  };
+
+  it("K944-API-013 手順 S1 の失敗：入り方を書けない × パスキーで入る：5xx で印なし。認証側のセッションは消してから上げる（数は入る前と同じ）", async () => {
+    const p = await o.makeOps("kinddown");
+    const a = await o.addPasskey(p.userId);
+    const before = await h.authSessions(p.userId);
+    let r: Response | undefined;
+    await withKindDown(async () => {
+      r = await o.passkeySignIn(p.userId, a, FAIL_UA);
+    });
+    expect(r!.status, await r!.clone().text()).toBeGreaterThanOrEqual(500);
+    expect(o.tokenOf(r!)).toBeNull();
+    expect(await h.authSessions(p.userId), "半分だけ入った状態を残さない").toBe(before);
+  });
+
+  it("K944-API-014 手順 S1 の後片付けが失敗：入り方を書けず、認証側のセッションを消すのも落ちる：5xx・印なし・ログに「後片付け」。残った認証側のセッションの印は、解決が null・運営の口は 401（入り方が無い）", async () => {
+    const p = await o.makeOps("cleanupdown");
+    const a = await o.addPasskey(p.userId);
+    let r: Response | undefined;
+    let logs = "";
+    await withAuthDeleteDown(async () => {
+      await withKindDown(async () => {
+        logs = await h.captureLogs(async () => {
+          r = await o.passkeySignIn(p.userId, a, FAIL_UA);
+        });
+      });
+    });
+    expect(r!.status, await r!.clone().text()).toBeGreaterThanOrEqual(500);
+    expect(o.tokenOf(r!)).toBeNull();
+    expect(logs).toMatch(/後片付け/);
+    const left = await h.admin.query<{ token: string }>(
+      `select token from kaname_auth.session where "userId" = $1 and "userAgent" like '%K944-FAIL%' order by "createdAt" desc limit 1`,
+      [p.userId],
+    );
+    const token = left.rows[0]?.token;
+    expect(token, "後片付けが落ちたので認証側のセッションが残っている").toBeTruthy();
+    expect((await sessionRow(p.memberId))?.login_kind ?? null).toBeNull();
+    expect(await o.resolve(token!, FAIL_UA)).toBeNull();
+    expect((await o.api("GET", OPS_SHELL, token!, undefined, { "user-agent": FAIL_UA })).status).toBe(401);
   });
 });

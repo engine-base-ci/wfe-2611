@@ -286,4 +286,31 @@ describe("K-1104 請求書に効かせる（始めた日から N 日は請求し
     const line = await lastMonthLine(w.tenantId);
     expect(line?.["prorated"]).toBe(2200);
   });
+
+  it("K1104-API-010 同じプランは 1 社 1 回（D-156.74）：4 か月前の月の 20 日にチーム（無料期間 30 日）を始めて 3 か月前の月の 25 日に下げ、先月の 3 日にチームへ上げ直した会社は、先月分が 1 か月分の値段（無料にならない）。同じ先月の 3 日に初めてチームにした会社は先月分の行が無い", async () => {
+    await resetVersions("team");
+    await addTrialVersion("team", 30, {
+      newFrom: await day(`${THIS_MONTH} - interval '6 months'`),
+      existingFrom: null,
+    });
+    const again = await day(`${LAST_MONTH} + interval '2 days'`);
+    const back = await t.ws("上げ直したチーム");
+    await startedOn(back.tenantId, again);
+    const first = await day(`${THIS_MONTH} - interval '4 months' + interval '19 days'`);
+    const down = await day(`${THIS_MONTH} - interval '3 months' + interval '24 days'`);
+    await t.f.admin.query(
+      `insert into subscriptions (tenant_id, plan_id, status_id, started_at, ended_at)
+       select tenant_id, plan_id, status_id, ($2::date)::timestamp at time zone 'Asia/Tokyo', ($3::date)::timestamp at time zone 'Asia/Tokyo'
+         from subscriptions where tenant_id = $1 and deleted_at is null limit 1`,
+      [back.tenantId, first, down],
+    );
+    await t.f.admin.query(
+      "update tenants set created_at = ($2::date)::timestamp at time zone 'Asia/Tokyo' where id = $1",
+      [back.tenantId, first],
+    );
+    expect((await lastMonthLine(back.tenantId))?.["amount"]).toBe((await t.plan("team")).price);
+    const fresh = await t.ws("先月初めてのチーム");
+    await startedOn(fresh.tenantId, again);
+    expect(await lastMonthLine(fresh.tenantId), "初めてなら無料期間の中").toBeUndefined();
+  });
 });
