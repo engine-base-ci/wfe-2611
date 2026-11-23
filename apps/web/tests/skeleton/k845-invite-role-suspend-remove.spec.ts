@@ -1,9 +1,9 @@
-// K-845 中間テスト（段 11・M1）：招く → 参加する → 役割を変える → 兼ねる → 止める → 戻す → 外す → 外した人の担当が引き継ぎ先に出て、外した人は入れない → 30 日の内に招き直す
+// K-845 中間テスト（段 11・M1）：招く → 参加する → 役割を変える → 兼ねる → 止める → 戻す → 外す → 外した人の担当が引き継ぎ先に出て、外した人は入れない → 30 日の内に招き直しても入れない
 //   を、本物のブラウザ 3 つ（管理者・外す人・引き継ぎ先）・本物の DB・本物の口と、試験の PC でつなぐ（流れをまたぐ影響 E1・E2。段 9 の渡し・段 5 の承認と一緒に）。
 //   中の 1 本 1 本の分岐は単体（口：K-807〜K-817・K-848・K-849 の apps/api/test/features/F10・画面：K-818〜K-822 の apps/web/tests/k）が持つ。
 //   ここは「つないだときにだけ出るもの」を見る：招待のメールで入った人がメンバーの画面に出るか・役割と兼務がグループごとに効くか（D-154.15）・
 //   止める／外すと開いていた画面とログインがすぐ効かなくなるか（D-154.20）・外すと選んだ引き継ぎ先にすぐ担当が移り（D-154.6・D-154.54）、
-//   渡し中が取り消され（D-154.78）、承認する人が引き継ぎ先に替わるか（D-150.21・D-128.25）・招き直すとグループと役割だけ戻るか（D-154.26・D-154.41）。
+//   渡し中が取り消され（D-154.78）、承認する人が引き継ぎ先に替わるか（D-150.21・D-128.25）・その会社しか持たない外した人は招き直されてもログインできないか（D-154.85）。招き直しでグループと役割が戻るのは、ほかの会社を持つ人が今のアカウントで参加し直す道で、単体（K-852）が持つ。
 //   口は網の手前で差し替えない（届く頭 x-forwarded-for だけを足す）。招待は画面の「＋ 招く」と試験の受け箱（_lib/mailbox.ts）の本物のメールで通す。
 //   PC は K-58 の試験の PC（_lib/test-pc.ts）・AI は決まった答え（_lib/f5-flow.ts の AI）。この PC の中だけの口（38617）は開かない（本人の Bridge に触らない）。
 //   本人確認の取り直しは、取り直しの時刻（sessions.step_up_at）を DB で置いて決める（15 分の内なら省く・D-154.18）。固定の待ちは置かない。
@@ -426,7 +426,7 @@ test("K845-M1-07 外した人は入れない：外した直後、佐藤さんの
   expect(live[0]!.n, "画面と PC のセッションは全部切れている").toBe(0);
 });
 
-test("K845-M1-08 30 日の内に招き直す：同じメールで営業部に招き直し、佐藤さんが今のアカウントで参加すると、営業部（主）と経理部（兼務）がメンバーで戻り、引き継いだチケットは田中さんのまま", async ({
+test("K845-M1-08 30 日の内に招き直しても、その会社しか持たない外した人は入れない：同じメールで営業部に招き直すと 2 通目の招待のメールは届くが、佐藤さんが「ログインして参加する」からログインしても断られ（印を持たない）、招待は使われず、会社の人の行も所属も戻らない。引き継いだチケットは田中さんのまま（D-154.85）", async ({
   page,
 }) => {
   const s = W();
@@ -442,7 +442,7 @@ test("K845-M1-08 30 日の内に招き直す：同じメールで営業部に招
   const sent = answered(page, "POST", /^\/api\/v1\/invitations$/);
   await dlg.getByRole("button", { name: "招く", exact: true }).click();
   expect((await sent).status()).toBe(201);
-  // 佐藤さん：招待のメール（2 通目）→ ログインして参加する → 今のアカウントで参加する（K-336）
+  // 佐藤さん：招待のメール（2 通目）→ ログインして参加する → ログイン → 断られる（止められている・外された人は招待があっても使えない・D-154.85）
   const link = inviteLink(await box.waitFor(s.b.email, 2, MSG.inviteMail));
   const path = new URL(link).pathname;
   await s.b.page.goto(link);
@@ -451,22 +451,23 @@ test("K845-M1-08 30 日の内に招き直す：同じメールで営業部に招
   await s.b.page.getByLabel("メールアドレス", { exact: true }).fill(s.b.email);
   await s.b.page.getByLabel("パスワード", { exact: true }).fill(PW);
   await s.b.page.getByRole("button", { name: "次へ", exact: true }).click();
-  await s.b.page.waitForURL((u) => u.pathname === path);
-  const join = answered(s.b.page, "POST", /^\/api\/v1\/auth\/invitations\/[^/]+\/accept$/);
-  await s.b.page.getByRole("button", { name: "今のアカウントで参加する", exact: true }).click();
-  expect((await join).status(), "参加の口が受ける").toBe(201);
-  const [nb] = await admin<{ id: string }>(
-    "select id from members where auth_user_id = $1 and deleted_at is null and tenant_id = (select tenant_id from members where id = $2)",
-    [s.b.userId, s.a.memberId],
+  await expect(s.b.page.getByText(MSG.loginGone)).toBeVisible();
+  expect(new URL(s.b.page.url()).pathname, "招待の画面へは移らない").toBe("/login");
+  expect(await tokenOf(s.b.page), "外した人に印を持たせない").toBeFalsy();
+  const left = await admin<{ n: number }>(
+    "select count(*)::int as n from invitations where lower(email) = lower($1) and accepted_member_id is null and revoked_at is null and expires_at > now()",
+    [s.b.email],
   );
-  expect(nb, "会社の人の行が戻る（外した人の同じ行が生き返る・K-852）").toBeTruthy();
-  expect(await membershipsOf(nb!.id)).toEqual([
-    { scope_id: s.groups.sales, role: "member", is_primary: true },
-    { scope_id: s.groups.acct, role: "member", is_primary: false },
-  ]);
+  expect(left[0]!.n, "2 通目の招待は使われないまま").toBe(1);
+  const alive = await admin<{ n: number }>(
+    "select count(*)::int as n from members where id = $1 and deleted_at is null",
+    [s.b.memberId],
+  );
+  expect(alive[0]!.n, "会社の人の行は戻らない").toBe(0);
+  expect(await membershipsOf(s.b.memberId), "所属は戻らない").toEqual([]);
   expect(await assigneeOf(s.t1), "引き継いだチケットは戻らない").toBe(s.c.memberId);
   expect(await assigneeOf(s.t2)).toBe(s.c.memberId);
   await openMembers(page, [G.sales, G.acct]);
-  await expect(rowOf(page, G.sales, s.b.name)).toHaveCount(1);
-  await expect(rowOf(page, G.acct, s.b.name)).toContainText("兼ねている");
+  await expect(rowOf(page, G.sales, s.b.name)).toHaveCount(0);
+  await expect(rowOf(page, G.acct, s.b.name)).toHaveCount(0);
 });

@@ -1,7 +1,7 @@
 // K-300「段 2 の部品とモックの画面を本線に入れる」の試験（実 Chrome と、ファイルと検査の道具を読む試験・実装より先に積む）。
 //   的：開発用の置き場 /dev/mock/f1（索引）と /dev/mock/f1/<状態>（1 つの状態）。本番と同じ部品（components/k/auth-parts・setting-parts・
 //   features/F1/*/views）を、決めた値で並べたモック（代表 OK 2026-11-17・07_functional/段2-F1/機能分解.md）。
-//   見ること：52 の状態（段 2 の 51 と、段 11 の K-854 が足した 1）が全部描ける・幅 375／768／1440 で横のはみ出し 0・見出しが切れない・状態の持ち主が切り方の画面の葉・
+//   見ること：51 の状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・見出しが切れない・状態の持ち主が切り方の画面の葉・
 //   本番の画面（/login ほか）はまだ段 2 の部品を読まない（動きの無い部品を本番に出さない）・正本の値の検査（design_gate D1〜D8・k218）が緑。
 //   口は呼ばない（モックは値を決めて並べるだけ）。本人の Bridge（127.0.0.1:38617）にも届かせない（網の手前で 404）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -19,7 +19,7 @@ const CUT_DOC = join(ROOT, "07_functional/段2-F1/切り方.md");
 const SHOTS_SRC = join(ROOT, "07_functional/段2-F1/mock-shots.mjs");
 const WIDTHS = [375, 768, 1440] as const;
 
-/** 画面の葉と、その葉が本物にするモックの状態（mocks.tsx の受け持ちと 07_functional/段2-F1/切り方.md の表のとおり・51 個。後の段が足した 1 個は下の LATER。
+/** 画面の葉と、その葉が本物にするモックの状態（mocks.tsx の受け持ちと 07_functional/段2-F1/切り方.md の表のとおり・51 個。
  *  代表の答え 2026-11-17（聞くこと-2.md）で login-recover-no-admin・reset-done-other・sec-forced-back・sec-password-set を足した） */
 const LEAVES: Record<string, readonly string[]> = {
   "K-316": [
@@ -82,12 +82,8 @@ const LEAVES: Record<string, readonly string[]> = {
   ],
   "K-315": ["help-n", "help-incident", "help-unknown"],
 };
-/** 後の段の葉が足した状態（段 2 の切り方.md の表には無い。段 11 の K-854＝招待だけのログイン・D-154.82） */
-const LATER: Record<string, readonly string[]> = {
-  "K-854": ["login-invite-only"],
-};
-const ALL = [...Object.values(LEAVES).flat(), ...Object.values(LATER).flat()];
-const OWNER = new Map(Object.entries({ ...LEAVES, ...LATER }).flatMap(([k, ids]) => ids.map((id) => [id, k] as const)));
+const ALL = Object.values(LEAVES).flat();
+const OWNER = new Map(Object.entries(LEAVES).flatMap(([k, ids]) => ids.map((id) => [id, k] as const)));
 /** 小窓を開いた状態（role=dialog に名前があること） */
 const DIALOG_STATES = [
   "sec-add",
@@ -151,9 +147,9 @@ const runPy = (args: string[]) =>
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K300-MK-001 モックの状態は 52 個で、切り方の画面の葉 6 本（K-315〜K-320）が持つ 51 個と、後の段の葉（K-854）が足した 1 個の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
+test("K300-MK-001 モックの状態は 51 個で、切り方の画面の葉 6 本（K-315〜K-320）が持つ状態の和とちょうど同じ（余りも欠けも重なりも 0）", () => {
   const ids = mockEntries().map((e) => e.id);
-  expect(ids.length).toBe(52);
+  expect(ids.length).toBe(51);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
   expect([...ids].sort()).toEqual([...ALL].sort());
 });
@@ -183,11 +179,11 @@ test("K300-MK-004 本番の画面の入れ物（/login・/password-reset の pag
   }
 });
 
-test("K300-MK-005 写しを撮る台本（mock-shots.mjs）は mocks.tsx の状態を全部（52 個・複数の行に折った状態も）、幅 375・768・1440 で撮る", () => {
+test("K300-MK-005 写しを撮る台本（mock-shots.mjs）は mocks.tsx の状態を全部（51 個・複数の行に折った状態も）、幅 375・768・1440 で撮る", () => {
   const src = readFileSync(SHOTS_SRC, "utf8");
   expect(src).toContain("app/(dev)/dev/mock/f1/mocks.tsx");
   expect(src).toMatch(/for \(const w of \[375, 768, 1440\]\)/);
-  // 台本の中の id の取り出し方（matchAll の正規表現）をそのまま mocks.tsx に当てると、mocks.tsx の状態と同じ 52 個になる
+  // 台本の中の id の取り出し方（matchAll の正規表現）をそのまま mocks.tsx に当てると、mocks.tsx の状態と同じ 51 個になる
   const lit = src.match(/matchAll\((\/.+\/[a-z]*)\)/)?.[1];
   expect(lit, "台本に matchAll の正規表現が無い").toBeTruthy();
   const body = lit!.slice(1, lit!.lastIndexOf("/"));
@@ -260,7 +256,7 @@ test("K300-DS-004 design-gate.json の component_selectors に段 2 の 17 部�
 
 // ---- 実ブラウザ：全部の状態が描ける ----
 
-test("K300-UI-001 索引 /dev/mock/f1：4 つの画面（login・password-reset・mfa-setup・help）の見出しと 52 のリンクが出て、各リンクの先は /dev/mock/f1/<状態>", async ({
+test("K300-UI-001 索引 /dev/mock/f1：4 つの画面（login・password-reset・mfa-setup・help）の見出しと 51 のリンクが出て、各リンクの先は /dev/mock/f1/<状態>", async ({
   page,
 }) => {
   await guard(page);
@@ -276,7 +272,7 @@ for (const [row, w] of [
   ["K300-UI-003", 768],
   ["K300-UI-004", 1440],
 ] as const) {
-  test(`${row} 幅 ${w}：52 の状態が全部開け（200）、「この状態はありません」が出ず、h1 が 1 つ以上・横のはみ出し 0`, async ({
+  test(`${row} 幅 ${w}：51 の状態が全部開け（200）、「この状態はありません」が出ず、h1 が 1 つ以上・横のはみ出し 0`, async ({
     page,
   }) => {
     test.setTimeout(600_000);
@@ -328,7 +324,7 @@ test("K300-UI-005 幅 375：どの状態も、見える h1 の 1 文字目と、
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
-test("K300-UI-006 幅 1440：52 の状態を開いても、ページのエラー（pageerror）と描き直しの食い違い（hydration）の知らせが 0", async ({
+test("K300-UI-006 幅 1440：51 の状態を開いても、ページのエラー（pageerror）と描き直しの食い違い（hydration）の知らせが 0", async ({
   page,
 }) => {
   test.setTimeout(300_000);

@@ -411,11 +411,10 @@ describe("K-301 パスワードで入る：守り", () => {
     expect(src).not.toMatch(/\bfetch\(/);
   });
 
-  it("K301-API-025 答えの形：201 の data の欄は token・two_factor・pending・invite_only の 4 つだけ（invite_only は K-852 が足した・会社の人なら偽）。401 の答えにメールアドレスを入れない", async () => {
+  it("K301-API-025 答えの形：201 の data の欄は token・two_factor・pending の 3 つだけ。401 の答えにメールアドレスを入れない", async () => {
     const u = await h.makeUser("shape");
     const ok = await h.json(await h.signIn(u.email));
-    expect(Object.keys(ok.data!).sort()).toEqual(["invite_only", "pending", "token", "two_factor"]);
-    expect(ok.data!["invite_only"]).toBe(false);
+    expect(Object.keys(ok.data!).sort()).toEqual(["pending", "token", "two_factor"]);
     const bad = await h.signIn(u.email, "wrong-password-0000");
     expect(await bad.text()).not.toContain(u.email);
   });

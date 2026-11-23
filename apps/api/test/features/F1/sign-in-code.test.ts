@@ -367,11 +367,10 @@ describe("K-302 確認のコードで入る：会社の人・失敗・守り", (
     for (const s of ["000000", "111111", u.secret!]) expect(text).not.toContain(s);
   });
 
-  it("K302-API-021 答えの形：201 の data の欄は token・backup_codes_left・invite_only の 3 つだけ（invite_only は K-852 が足した・会社の人なら偽）。失敗の答えに TOTP の鍵・残りのバックアップコードを入れない", async () => {
+  it("K302-API-021 答えの形：201 の data の欄は token・backup_codes_left の 2 つだけ。失敗の答えに TOTP の鍵・残りのバックアップコードを入れない", async () => {
     const u = await h.makeUser("shape", { twoFactor: true });
     const ok = await h.json(await codeOk(u, await pendingOf(h, u)));
-    expect(Object.keys(ok.data!).sort()).toEqual(["backup_codes_left", "invite_only", "token"]);
-    expect(ok.data!["invite_only"]).toBe(false);
+    expect(Object.keys(ok.data!).sort()).toEqual(["backup_codes_left", "token"]);
     const bad = await (
       await h.req("POST", VERIFY_CODE, {
         pending: await pendingOf(h, u),
