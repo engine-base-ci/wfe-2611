@@ -62,19 +62,25 @@ class SetupStagingShape(unittest.TestCase):
         self.assertIsNotNone(skip, "チケットに、チケットの CI で判定しない行の訳（judge-skip）が在る")
         skipped = re.findall(rf"^- ({ROW}): \S", skip.group(1), flags=re.M)
         self.assertEqual(sorted(skipped), sorted(WITH_TEST + NO_TEST), "staging の回で決める行は、どれも訳つきで judge-skip に在る")
+        for row in NO_TEST:
+            why = re.search(rf"^- {row}: (.*)$", skip.group(1), flags=re.M).group(1)
+            self.assertRegex(why, r"K\d+-[A-Z0-9]+-\d+", f"{row}：試験を持たない行は、受け持ちの行 ID を名指しする")
 
     def test_K1151_FM_003_no_way_around(self) -> None:
         banned = {
             r"\btest\.(skip|fixme|fail|only)\b|\bdescribe\.(skip|only|fixme)\b": "飛ばす・赤を見込む・1 本だけ流す",
             r"waitForTimeout\(": "固定の待ち",
             r"\.route\(|routeFromHAR|\.fulfill\(": "口の答えを網の手前で作る",
-            r"\.catch\(\s*\(\s*\)\s*=>": "失敗の握りつぶし",
+            r"\.catch\(|\bcatch\s*(\(\s*\w*\s*\))?\s*\{": "失敗の握りつぶし（.catch・catch {}）",
             r"x-forwarded-for": "送り元の付け替え",
         }
         for p in (SPEC, STEPS):
             for pattern, why in banned.items():
                 self.assertNotRegex(code(p), pattern, f"{p.name}：{why}")
-        self.assertNotRegex(code(SPEC), r"(?<!test\.)\bsetTimeout\(", "試験の中で時間で待たない（test.setTimeout は別）")
+        for p in (SPEC, STEPS):
+            self.assertNotRegex(code(p), r"(?<!test\.)\bsetTimeout\(", f"{p.name}：時間で待たない（test.setTimeout は別）")
+        self.assertNotRegex(code(SPEC), r"page\.evaluate\(|\bfetch\(",
+                            "試験の本体で口を直に呼ばない（直に呼ぶのは道具の sendAs・patchAs と steps.ts の readAs だけ）")
         for name in titles():
             self.assertGreaterEqual(len(re.findall(r"\bexpect(?:\.poll)?\(", body_of(name))), 8,
                                     f"{name.split(' ')[0]}：確かめを持つ（空の試験で緑にしない）")
@@ -99,17 +105,24 @@ class SetupStagingShape(unittest.TestCase):
         self.assertNotRegex(spec, r"password\s*:", "試験の中でパスワードを作らない")
         # 預ける値は回ごとに作る（決まった字を置かない・gitleaks が見る決まった秘密の形にしない）
         fills = re.findall(r'getByLabel\("(?:パスワード|新しいパスワード)"[^)]*\)\.fill\(([^)]*\))', spec)
-        self.assertGreaterEqual(len(fills), 2, "預ける・上書きのパスワードの欄を書く所が在る")
+        self.assertEqual(len(fills), 2, "預ける・上書きのパスワードの欄を書く所が 1 つずつ在る")
         for arg in fills:
-            self.assertIn("randomBytes(", arg, "預ける値は回ごとに randomBytes で作る")
+            self.assertEqual(arg, "secretValue()", "預ける値は secretValue で回ごとに作る")
+        self.assertRegex(spec, r"secretValue = \(\): string => `\$\{randomBytes\(18\)\.toString\(\"base64url\"\)\}-k65pw-aA1`",
+                         "secretValue は randomBytes で作り、伏せる台本（scrub.mjs）が形で伏せる尻の印を付ける")
+        self.assertRegex(read(LIB / "scrub.mjs"), r"\{24\}-k65pw-aA1", "伏せる台本にその形が在る")
+        # 上書きで値を替えるときは、新しいログイン ID と新しいパスワードの両方を書く（片方だけは口が 422・answer=e34268dbfbac）
+        first = body_of(titles()[0])
+        self.assertRegex(first, r'getByLabel\("新しいログイン ID", \{ exact: true \}\)\.fill\(', "上書きで新しいログイン ID を書く")
+        self.assertLess(first.index('"新しいログイン ID"'), first.index('name: "本人確認して上書き"'), "ID は上書きを押す前に書く")
 
     def test_K1151_FM_006_pc_loop_never_runs(self) -> None:
-        # 預けた物があると、PC の最初の知らせで確かめの仕事が積まれ、輪が staging で本物の Chrome を開こうとする。輪は回さず、知らせを 1 回ずつ送る
+        # 預けた時点で確かめの仕事が積まれる（PC がある＝外していない Bridge の行が在る・K-355）。輪を回すとその仕事を取って staging で本物の Chrome を開くので、輪は回さず知らせを 1 回ずつ送る
         spec = code(SPEC)
-        self.assertNotIn("startLoop(", spec, "PC の輪を回さない")
+        self.assertNotIn("startLoop(", spec, "PC の輪を回さない（積まれた確かめの仕事を取らせない）")
         self.assertRegex(spec, r"expect\(await pc\.beat\(\)[^\n]*\)\.toBe\(201\)", "最初の知らせを 1 回送り、受かったことを確かめる")
         first = body_of(titles()[0])
-        self.assertLess(first.index("pc.beat()"), first.index("本人確認して保存"), "知らせは預ける前に送る（預けた物を後から確かめに行かせない）")
+        self.assertLess(first.index("pc.beat()"), first.index('name: "本人確認して保存"'), "知らせは預ける前に送る（PC の行が画面に出るのを先に見る順）")
 
     def test_K1151_FM_007_time_limits(self) -> None:
         for name in titles():
@@ -146,9 +159,10 @@ class SetupStagingShape(unittest.TestCase):
         self.assertRegex(code(STEPS), r"timeout:\s*90_000", "確認のメールが Resend の記録に出るのを待つのは 90 秒まで")
         self.assertRegex(body_of(titles()[0]), r"expect\(entered\.status[^\n]*\.toBe\(201\)", "1 本目：登録の口が 201")
         self.assertRegex(body_of(titles()[1]), r"signUpAndEnter\(page, other\)\)\.status[^\n]*\.toBe\(201\)", "2 本目：登録の口が 201")
+        self.assertRegex(spec, r'test\.describe\.configure\(\{ mode: "serial" \}\)', "1 本目が赤なら後ろは流れない（skip＝通ったと数えない）")
         for name in titles()[1:]:
             self.assertRegex(body_of(name), r"expect\(\s*held\.[^;]*?!== null[^;]*?\)\s*\.toBe\(true\)",
-                             f"{name.split(' ')[0]}：1 本目が渡す物が無ければ先頭で赤")
+                             f"{name.split(' ')[0]}：1 本目が渡す物が無ければ先頭で赤（serial を外したときの備え）")
 
     def test_K1151_FM_011_no_cleanup_of_staging_things(self) -> None:
         # 手順 S1 の後片付けの失敗の形が無い：afterAll は PC の窓とブラウザの窓を閉じるだけ。staging の物を消すのは画面の「消す」「外す」だけ（試験の行の操作）

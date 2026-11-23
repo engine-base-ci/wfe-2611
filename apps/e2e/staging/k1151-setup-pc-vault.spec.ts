@@ -3,10 +3,10 @@
 //   ① 操作が 1 人の上で、本物の口・本物の金庫（staging の Infisical・D-101）・組み立てた Bridge の上でつながること
 //   ② staging でしか出ないもの（口と画面が別の住所で PC の行・預けた物が通る・接続の束ね役ごしの会社の分け）。
 //   流れるのは main から手で起こす staging-e2e.yml の回だけ（K-204・K-65・K-596 と同じ）。「できた」はその回の JUnit で決める。チケットの CI（枝）では流れない。
-//   ★PC の輪は回さない：預けた物があると、PC の最初の知らせで確かめの仕事が積まれ、輪が staging で本物の Chrome を開こうとする（的のサイトが staging に無い）。
-//     画面のコードを組み立てた Bridge が引き取り、知らせを 1 回ずつ送るだけ（ログインの確かめを本物の Chrome で通すのは K-370 が CI の G73 で持つ）。
+//   ★PC の輪は回さない：預けた時点で確かめの仕事が積まれ（PC がある＝外していない Bridge の行が在る・K-355）、輪を回すとその仕事を取って staging で本物の Chrome を開こうとする（的のサイトが staging に無い）。
+//     画面のコードを組み立てた Bridge が引き取り、知らせを 1 回ずつ送るだけで、積まれた仕事は取らせない（ログインの確かめを本物の Chrome で通すのは K-370 が CI の G73 で持つ）。
 //   ★試験のための抜け道を作らない：page.route を使わない・製品に試験用の分かれ道を足さない・DB は読みも書きもしない（確かめは画面・同じブラウザからの口の読み直しだけ）・固定の待ちを置かない。
-//   ★記録に出さない：住所・宛先・確認のリンク・鍵・パスワード・認証アプリの鍵・預けた値（_lib/scrub-reporter.ts が伏せ直す）。
+//   ★記録に出さない：住所・宛先・確認のリンク・鍵・パスワード・認証アプリの鍵・預けた値（預ける値にも伏せる形の尻の印を付け、_lib/scrub-reporter.ts が形で伏せる）。
 //   人は steps.ts の person。2 段階は画面で付ける（_lib/enter-steps.ts）。PC は組み立てた Bridge（K-97・_lib/bridge.ts）。
 //   試験が作った人・会社・PC は staging に残す（名前に「統合テスト」）。預けた物は 03 で消す。1 回の通しで登録 2 人・メール 4 通前後。
 //   行 ID（K1151-STG-NN）を試験の名前の頭に持つ。04（本物の Chrome でログインの確かめ）・05（古い Bridge の入れ直し）は staging では作れないので試験を持たない（チケットの judge-skip）。
@@ -14,7 +14,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { stagingPc, type StagingPc } from "./_lib/bridge";
-import { patchAs, pressAndAnswer, signUpAndEnter, stepUpIfAsked } from "./_lib/enter-steps";
+import { patchAs, pressAndAnswer, pressThroughStepUp, signUpAndEnter, stepUpIfAsked } from "./_lib/enter-steps";
 import { WEB } from "./_lib/site";
 import { codeOnScreen, liveOn, openConnect, person, readAs, type Person } from "./_lib/steps";
 
@@ -26,6 +26,8 @@ const MSG = {
   empty: "まだありません", // K-363 の PC が無い形
 } as const;
 const LIMIT = { firstView: 30_000 } as const;
+/** 預ける値（回ごとの作り物）。尻の印は steps.ts の person のパスワードと同じ形：落ちた文（fill の Call log）に乗っても、伏せる台本（scrub.mjs）が形で伏せる */
+const secretValue = (): string => `${randomBytes(18).toString("base64url")}-k65pw-aA1`;
 const CRED_SEC = 'section[aria-labelledby="credentials-title"]';
 const PC_SEC = 'section[aria-labelledby="pc-list-title"]';
 const CRED_RE = /^\/api\/v1\/credentials$/;
@@ -105,17 +107,14 @@ test("K1151-STG-01 使い始めの準備（本物のメール・組み立てた 
   expect((await page.goto("/settings/credentials"))?.status(), "預けたログイン情報の画面が開く").toBe(200);
   await expect(page.locator(`${CRED_SEC} h1`)).toHaveText("預けたログイン情報");
   await page.locator(`${CRED_SEC} .k-page-head`).getByRole("button", { name: "預ける", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "ログイン情報を預ける" });
+  const d = page.getByRole("dialog", { name: "ログイン情報を預ける", exact: true });
   await d.getByLabel("名前", { exact: true }).fill(name);
-  await d.getByLabel("ログイン ID").fill(`k1151-${key}`);
-  await d.getByLabel("パスワード", { exact: true }).fill(randomBytes(18).toString("base64url"));
-  await d.getByLabel("使える場所").fill("k1151-portal.example");
-  const created = page.waitForResponse(
-    (r) => r.request().method() === "POST" && CRED_RE.test(new URL(r.url()).pathname),
-  );
-  await d.getByRole("button", { name: "本人確認して保存", exact: true }).click();
-  await stepUpIfAsked(page, me, held.secret, credRow(page, name));
-  const c = await created;
+  await d.getByLabel("ログイン ID", { exact: true }).fill(`k1151-${key}`);
+  await d.getByLabel("パスワード", { exact: true }).fill(secretValue());
+  await d.getByLabel("使える場所", { exact: true }).fill("k1151-portal.example");
+  // 取り直しを求められた回（1 回目の答えが 403）は小窓を通し、やり直しの答えを取る
+  const save = d.getByRole("button", { name: "本人確認して保存", exact: true });
+  const c = await pressThroughStepUp(page, save, "POST", CRED_RE, me, entered.totpSecret);
   expect(c.status(), "預ける口が受ける（201）").toBe(201);
   held.credId = ((await c.json()) as { data: { id: string } }).data.id;
   await expect(credRow(page, name).locator(".k-set-pill"), "PC があるので確かめを待つ札").toHaveText(MSG.checking);
@@ -125,16 +124,14 @@ test("K1151-STG-01 使い始めの準備（本物のメール・組み立てた 
     "口の読み直しに 1 件",
   ).toContain(name);
   expect(JSON.stringify(listed.data), "答えに金庫の置き場の印を出さない").not.toContain("vault_ref");
-  // 上書き（新しいパスワード・本人確認して上書き）
+  // 上書き（値を替えるときは新しいログイン ID と新しいパスワードの両方・answer=e34268dbfbac・本人確認して上書き）
   await credRow(page, name).getByRole("button", { name: "上書き", exact: true }).click();
-  const e = page.getByRole("dialog", { name: `${name} を上書きする` });
-  await e.getByLabel("新しいパスワード").fill(randomBytes(18).toString("base64url"));
-  const updated = page.waitForResponse(
-    (r) => r.request().method() === "PATCH" && CRED_ONE_RE.test(new URL(r.url()).pathname),
-  );
-  await e.getByRole("button", { name: "本人確認して上書き", exact: true }).click();
-  await stepUpIfAsked(page, me, held.secret, credRow(page, name));
-  expect((await updated).status(), "上書きの口が受ける（200）").toBe(200);
+  const e = page.getByRole("dialog", { name: `${name} を上書きする`, exact: true });
+  await e.getByLabel("新しいログイン ID", { exact: true }).fill(`k1151-${key}-2`);
+  await e.getByLabel("新しいパスワード", { exact: true }).fill(secretValue());
+  const overwrite = e.getByRole("button", { name: "本人確認して上書き", exact: true });
+  const updated = await pressThroughStepUp(page, overwrite, "PATCH", CRED_ONE_RE, me, entered.totpSecret);
+  expect(updated.status(), "上書きの口が受ける（200）").toBe(200);
   await expect(e).toHaveCount(0);
   expect(
     listOf(await readAs(page, "/credentials")).map((x) => x.name),
@@ -175,7 +172,7 @@ test("K1151-STG-02 会社の分け：別の会社の人には、1 本目の預�
   ).toBe(404);
   expect((await page.goto("/settings/credentials"))?.status()).toBe(200);
   await expect(page.locator(`${CRED_SEC} h1`)).toHaveText("預けたログイン情報");
-  await expect(page.getByText(held.name!), "画面のどこにも 1 本目の預けた物の名前が出ない").toHaveCount(0);
+  await expect(page.locator("body"), "画面のどこにも 1 本目の預けた物の名前が出ない").not.toContainText(held.name!);
   // 1 本目の値は変わっていない（1 本目の人の口の読み直し）
   const mine = listOf(await readAs(held.page!, "/bridge/devices")).filter((d) => d.id === held.deviceId);
   expect(
@@ -195,7 +192,7 @@ test("K1151-STG-03 片付け：1 本目の人が預けた物を消す（読み�
   const name = held.name!;
   expect((await page.goto("/settings/credentials"))?.status()).toBe(200);
   await credRow(page, name).getByRole("button", { name: "消す", exact: true }).click();
-  const rm = page.getByRole("alertdialog", { name: `${name} を消しますか？` });
+  const rm = page.getByRole("alertdialog", { name: `${name} を消しますか？`, exact: true });
   expect(
     await pressAndAnswer(page, rm.getByRole("button", { name: "消す", exact: true }), "DELETE", CRED_ONE_RE),
     "消す口が受ける（200）",
@@ -209,11 +206,11 @@ test("K1151-STG-03 片付け：1 本目の人が預けた物を消す（読み�
   expect((await page.goto("/setup/bridge"))?.status()).toBe(200);
   await pcRow(page, pc.label).getByRole("button", { name: /^…/ }).click();
   await page.getByRole("menuitem", { name: "この PC を外す", exact: true }).click();
-  const confirm = page.getByRole("alertdialog", { name: `「${pc.label}」を外しますか？` });
+  const confirm = page.getByRole("alertdialog", { name: `「${pc.label}」を外しますか？`, exact: true });
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button", { name: "外す", exact: true }).click();
   const done = page.getByRole("status").filter({ hasText: MSG.removed });
-  await stepUpIfAsked(page, held.me!, held.secret, done);
+  await stepUpIfAsked(page, held.me!, held.secret!, done);
   await expect(done).toBeVisible();
   await expect(pcRow(page, pc.label)).toHaveCount(0);
   await expect(page.locator(`${PC_SEC} .k-pc-empty`), "PC が無い形").toHaveText(MSG.empty);
