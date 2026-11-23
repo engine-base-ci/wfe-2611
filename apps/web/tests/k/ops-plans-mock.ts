@@ -10,10 +10,9 @@ export const ME = { member_id: uid(0x9910), name: "高本 聖斗" };
 export const SANO = { member_id: uid(0x9911), name: "佐野 美穂" };
 export const PROPOSAL_ID = uid(0x9920);
 
-const facts = (members: number, runs: string, file: string, uses: string) => [
+// 中身の行は人数と使えるものだけ（分身の実行の回数とファイルの量はプランで分けない・D-156.63）
+const facts = (members: number, uses: string) => [
   { label: "人数", value: `${members} 人まで` },
-  { label: "分身の実行", value: runs },
-  { label: "ファイル", value: file },
   { label: "使えるもの", value: uses },
 ];
 /** 下絵 oq-plans の 3 つの箱 */
@@ -26,7 +25,7 @@ export const PLANS_A = [
     member_limit: 3,
     places: 21,
     proposal: null,
-    facts: facts(3, "月 50 回", "1 GB", "チケット・承認・ナレッジ"),
+    facts: facts(3, "チケット・承認・ナレッジ"),
   },
   {
     plan_key: "team",
@@ -36,7 +35,7 @@ export const PLANS_A = [
     member_limit: 10,
     places: 19,
     proposal: { id: PROPOSAL_ID, state: "waiting", to_version: 2, price_monthly: 18000, proposer_name: SANO.name },
-    facts: facts(10, "人ごとの枠", "10 GB", "＋ 先方の人の権限"),
+    facts: facts(10, "＋ 先方の人の権限"),
   },
   {
     plan_key: "business",
@@ -46,7 +45,7 @@ export const PLANS_A = [
     member_limit: 30,
     places: 8,
     proposal: null,
-    facts: facts(30, "人ごとの枠（多め）", "50 GB", "＋ クライアントの場所"),
+    facts: facts(30, "＋ クライアントの場所"),
   },
 ];
 /** 下絵 oq-plan-edit・oq-plan-review の案（佐野が作り、11/04 16:40 に回した） */

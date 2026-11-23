@@ -1,6 +1,6 @@
 // K-1014 運営がお知らせを作る・直す（createOpsNotice・POST /api/v1/ops/notices／updateOpsNotice・PATCH /api/v1/ops/notices/:id）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
-//   答えは K-1004 の OpsNoticeDetail の 15 欄（K-977 の app.ops_notice_detail が作る）。作るは下書き（出すのは K-978）。
+//   答えは K-1004 の OpsNoticeDetail の 16 欄（K-977 の app.ops_notice_detail が作る）。作るは下書き（出すのは K-978）。
 //   誰に（D-156.33）：全部／プラン（鍵 → 運営の会社の plans.id）／ワークスペース（uuid → target_tenant_ids）。出す場所の band は DB の 'banner'。
 //   出した後に直せるのは 題・本文・影響・メンテの時間だけ（種類・誰に・出す場所・予定の時刻は 409 E-OPS-009）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -64,7 +64,7 @@ const mineCount = () =>
   t.n("select count(*) as n from notices where tenant_id = $1 and title like $2", [OPS_TENANT, `${t.run}%`]);
 
 describe("K-1014 作る", () => {
-  it("K1014-API-001 作る：201・答えは 15 欄・state draft・誰には全部・出す場所 list・出した人は自分・届く数あり。DB は下書きで作った人が自分", async () => {
+  it("K1014-API-001 作る：201・答えは 16 欄・state draft・誰には全部・出す場所 list・出した人は自分・届く数あり。DB は下書きで作った人が自分", async () => {
     const { r, b: body } = await create(base());
     expect(r.status, JSON.stringify(body)).toBe(201);
     const d = body.data as Json;
@@ -185,7 +185,7 @@ describe("K-1014 作る", () => {
 });
 
 describe("K-1014 直す", () => {
-  it("K1014-API-009 一部だけ直す：題だけ送ると題だけ変わり、ほかはそのまま。200・15 欄", async () => {
+  it("K1014-API-009 一部だけ直す：題だけ送ると題だけ変わり、ほかはそのまま。200・16 欄", async () => {
     const id = await t.notice({ title: "直す前", body: "前の本文", placements: ["banner", "list"] });
     const { r, b: body } = await patch(id, { title: `${t.run} 直した後` });
     expect(r.status, JSON.stringify(body)).toBe(200);

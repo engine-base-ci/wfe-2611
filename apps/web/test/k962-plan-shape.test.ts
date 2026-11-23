@@ -14,7 +14,7 @@ const plan = (over: Partial<PlanIn> = {}): PlanIn =>
     current: true,
     can_choose: false,
     effective_from: "2025-11-01",
-    summary: "分身の実行は人ごとの枠",
+    summary: "＋ 先方の人の権限",
     recommended: false,
     upgrade: null,
     upcoming: null,
@@ -26,7 +26,7 @@ const FREE = plan({
   price_monthly: 0,
   member_limit: 3,
   current: false,
-  summary: "分身の実行は月 50 回",
+  summary: "チケット・承認・ナレッジ",
 });
 const BIZ = plan({
   plan_key: "business",
@@ -69,12 +69,12 @@ describe("K-962 答え → 部品の値", () => {
 
   it("K962-UN-002 プランの並び：値段は「¥15,000 ／月」で無料は「¥0」・上限と説明は「10 人まで ・ 説明」・いま・おすすめの印・id は plan_key", () => {
     expect(planViews([FREE, plan(), BIZ])).toEqual([
-      { id: "free", name: "無料", price: "¥0", limit: "3 人まで ・ 分身の実行は月 50 回" },
+      { id: "free", name: "無料", price: "¥0", limit: "3 人まで ・ チケット・承認・ナレッジ" },
       {
         id: "team",
         name: "チーム",
         price: "¥15,000 ／月",
-        limit: "10 人まで ・ 分身の実行は人ごとの枠",
+        limit: "10 人まで ・ ＋ 先方の人の権限",
         current: true,
       },
       {

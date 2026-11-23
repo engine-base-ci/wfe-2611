@@ -337,15 +337,29 @@ describe("K-961 DB の道", () => {
 });
 
 describe("K-961 下絵の字の 4 欄", () => {
-  it("K961-API-019 summary はプランの 1 行の説明・recommended は今より高いプランのうち一番安い選べる 1 つだけ・upgrade は上げる先の行だけ（今月の残りの日・日割り・来月 1 日）・upcoming はこの葉では null（D-156.43）", async () => {
+  it("K961-API-019 summary はプランの 1 行の説明・recommended は運営が付けた印のある選べるプランだけ（D-156.68）・upgrade は上げる先の行だけ（今月の残りの日・日割り・来月 1 日）・upcoming はこの葉では null（D-156.43）", async () => {
     const b = (await list()).b;
     const rows = b.data as Row[];
     expect(rows.map((x) => [x["plan_key"], x["summary"]])).toEqual([
-      ["free", "分身の実行は月 50 回"],
-      ["team", "分身の実行は人ごとの枠"],
+      ["free", "チケット・承認・ナレッジ"],
+      ["team", "＋ 先方の人の権限"],
       ["business", "先方の権限の人を招ける"],
     ]);
     expect(rows.map((x) => x["recommended"])).toEqual([false, false, true]);
+    // おすすめは運営が付けた印（D-156.68）：印を無料に付け替えると、今より安い無料だけが true
+    const mark = (key: string, on: boolean) =>
+      t.f.admin.query(
+        "update plans set limits = case when $2 then coalesce(limits, '{}'::jsonb) || '{\"recommended\": true}'::jsonb else coalesce(limits, '{}'::jsonb) - 'recommended' end where tenant_id = app.ops_tenant_id() and key = $1 and deleted_at is null",
+        [key, on],
+      );
+    await mark("business", false);
+    await mark("free", true);
+    try {
+      expect(((await list()).b.data as Row[]).map((x) => x["recommended"])).toEqual([true, false, false]);
+    } finally {
+      await mark("free", false);
+      await mark("business", true);
+    }
     const [y, m, d] = jstDay().split("-").map(Number) as [number, number, number];
     const rest = new Date(Date.UTC(y, m, 0)).getUTCDate() - d + 1;
     expect(byKey(b, "business")["upgrade"]).toEqual({ days: rest, amount: prorate(25_000), invoice_on: nextFirst() });

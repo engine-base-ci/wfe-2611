@@ -164,6 +164,36 @@ describe("K-985 運営の人を足す", () => {
     expect(res?.mfaPending).toBe(true);
   });
 
+  it('K985-API-016 名前は入るときに本人が付ける：startOpsSetup に { token, name: " 佐野 美穂 " } で 201・運営の会社の members.display_name は「佐野 美穂」。名前を送らない回はメールの @ の前のまま（D-156.66）', async () => {
+    const me = await admin("name-me");
+    const email = h.email("name-new");
+    expect((await add(me.token, { email, caps: ["inquiry"] })).status).toBe(201);
+    const nameOf = async () =>
+      (
+        await h.admin.query<{ n: string }>(
+          `select m.display_name as n from members m join kaname_auth."user" u on u.id = m.auth_user_id
+            where m.tenant_id = $1 and u.email = $2`,
+          [OPS_TENANT, email],
+        )
+      ).rows[0]?.n;
+    expect(await nameOf()).toBe(email.split("@")[0]);
+    const r = await h.req("POST", SETUP, { token: t.tokenIn(t.mailsTo(email)[0]), name: " 佐野 美穂 " });
+    expect(r.status, await r.clone().text()).toBe(201);
+    expect(await nameOf()).toBe("佐野 美穂");
+  });
+
+  it("K985-API-017 名前の形：空・空白だけ・41 字は 422 で、リンクは使われず名前も変わらない（同じ印で名前を直すと 201）", async () => {
+    const me = await admin("name-bad");
+    const email = h.email("name-bad-new");
+    expect((await add(me.token, { email, caps: ["inquiry"] })).status).toBe(201);
+    const tok = t.tokenIn(t.mailsTo(email)[0]);
+    for (const name of ["", "\u3000 \t", "あ".repeat(41)]) {
+      const r = await h.req("POST", SETUP, { token: tok, name });
+      expect(r.status, JSON.stringify(name)).toBe(422);
+    }
+    expect((await h.req("POST", SETUP, { token: tok, name: "木村 健" })).status).toBe(201);
+  });
+
   it("K985-API-007 もう運営の人：409・E-OPS-015・欄なし。人・リンク・メールが増えない", async () => {
     const me = await admin("dup-me");
     const other = await t.o.makeOps("dup-other", { caps: ["inquiry"] });

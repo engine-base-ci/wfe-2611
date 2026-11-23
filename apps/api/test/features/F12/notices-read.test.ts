@@ -299,10 +299,15 @@ describe("K-954 DB の関数と表", () => {
               exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
                        where a.grantee = 0 and a.privilege_type = 'EXECUTE') as pub
          from pg_proc p join pg_namespace s on s.oid = p.pronamespace
-        where s.nspname = 'app' and p.proname in ('member_notices', 'member_notice_read', 'notice_for_tenant')
+        where s.nspname = 'app' and p.proname in ('member_notices', 'member_notice_read', 'notice_for_member', 'notice_for_tenant')
         order by p.proname`,
     );
-    expect(r.rows.map((x) => x.name)).toEqual(["member_notice_read", "member_notices", "notice_for_tenant"]);
+    expect(r.rows.map((x) => x.name)).toEqual([
+      "member_notice_read",
+      "member_notices",
+      "notice_for_member",
+      "notice_for_tenant",
+    ]);
     for (const x of r.rows) expect([x.definer, x.app, x.pub]).toEqual([true, true, false]);
   });
 
@@ -338,5 +343,40 @@ describe("K-954 DB の関数と表", () => {
         [w.tenantId, id, w.member.id],
       ),
     ).rejects.toMatchObject({ code: "23505" });
+  });
+});
+
+describe("K-954 管理者だけのお知らせ（D-156.57）", () => {
+  it("K954-API-022 管理者だけ：admins_only のお知らせは管理者の一覧に出て読んだ印が付き、管理者でない人の一覧に出ず読んだ印は 404 E-PAGE-001・行を作らない", async () => {
+    const roles = await t.f.admin.query<{ member_id: string; role: string }>(
+      "select member_id, role from tenant_memberships where tenant_id = $1 and member_id = any($2::uuid[])",
+      [w.tenantId, [w.member.id, w.other.id]],
+    );
+    const setRole = (memberId: string, role: string) =>
+      t.f.admin.query("update tenant_memberships set role = $3 where tenant_id = $1 and member_id = $2", [
+        w.tenantId,
+        memberId,
+        role,
+      ]);
+    try {
+      await setRole(w.member.id, "admin");
+      await setRole(w.other.id, "member");
+      const id = await t.notice({ title: "値段が変わります", tenantIds: [w.tenantId], adminsOnly: true });
+      expect(titles(t.mine((await list()).b.data))).toContain("値段が変わります");
+      expect((await t.call(w.member, "POST", `/notices/${id}/read`, {})).status).toBe(200);
+      const otherList = titles(t.mine((await t.json(await t.call(w.other, "GET", "/notices"))).data));
+      expect(otherList).not.toContain("値段が変わります");
+      const r = await t.call(w.other, "POST", `/notices/${id}/read`, {});
+      expect(r.status).toBe(404);
+      expect((await t.json(r))["code"]).toBe("E-PAGE-001");
+      expect(
+        await t.n("select count(*)::int as n from notice_deliveries where notice_id = $1 and member_id = $2", [
+          id,
+          w.other.id,
+        ]),
+      ).toBe(0);
+    } finally {
+      for (const x of roles.rows) await setRole(x.member_id, x.role);
+    }
   });
 });

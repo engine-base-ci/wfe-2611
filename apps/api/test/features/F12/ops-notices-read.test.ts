@@ -1,6 +1,6 @@
 // K-977 運営がお知らせを読む（listOpsNotices・GET /api/v1/ops/notices／getOpsNotice・GET /api/v1/ops/notices/:id）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
-//   答えは K-1004 の形（一覧の 1 行 10 欄＝9 欄と incident_state・1 件 15 欄）。状態は 4 つ（draft・scheduled・published・resolved）で、DB の行から読み替える：
+//   答えは K-1004 の形（一覧の 1 行 11 欄＝9 欄と incident_state・admins_only・1 件 16 欄）。状態は 4 つ（draft・scheduled・published・resolved）で、DB の行から読み替える：
 //     予定の時刻を過ぎた scheduled は published／障害で今の状態（status_incidents）が resolved は resolved。出す場所は DB の 'banner' を band に。
 //   出すと届く数（reach）は K-954 の届け先の決めの「誰に」の所（app.notice_audience_ok）で数える（下書きでも、出したら届く数）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -39,7 +39,7 @@ const rowOf = async (id: string, q = ""): Promise<Json | undefined> =>
   t.mine((await list(q)).b.data).find((x) => x["id"] === id) as Json | undefined;
 
 describe("K-977 一覧", () => {
-  it("K977-API-001 一覧の形と並び：200・1 行の鍵はちょうど 10（K-1004 の 9 欄と incident_state）・作った時刻の新しい順", async () => {
+  it("K977-API-001 一覧の形と並び：200・1 行の鍵はちょうど 11（K-1004 の 9 欄と incident_state・admins_only）・作った時刻の新しい順", async () => {
     const old = await t.notice({ title: "前の" });
     await t.f.admin.query("update notices set created_at = now() - interval '1 hour' where id = $1", [old]);
     const now = await t.notice({ title: "後の" });

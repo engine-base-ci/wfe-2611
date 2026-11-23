@@ -72,7 +72,7 @@ const maint = (title: string) =>
   });
 
 describe("K-978 出す", () => {
-  it("K978-API-001 すぐ出す：201・15 欄・state published・publish_at は今（前後 1 分）。DB は published で出した人が自分", async () => {
+  it("K978-API-001 すぐ出す：201・16 欄・state published・publish_at は今（前後 1 分）。DB は published で出した人が自分", async () => {
     const id = await t.notice({ title: "すぐ", tenantIds: [a.tenantId] });
     const { r, b: body } = await publish(id);
     expect(r.status, JSON.stringify(body)).toBe(201);
@@ -242,7 +242,7 @@ describe("K-978 1 社に送る", () => {
       wsId,
     ]);
 
-  it("K978-API-016 送る：201・15 欄・誰にはその 1 社だけ・state published・出す場所 band と list。その会社の人の一覧に出て、ほかの会社には出ない", async () => {
+  it("K978-API-016 送る：201・16 欄・誰にはその 1 社だけ・state published・出す場所 band と list。その会社の人の一覧に出て、ほかの会社には出ない", async () => {
     const { r, b: res } = await send(a.tenantId, body());
     expect(r.status, JSON.stringify(res)).toBe(201);
     const d = res.data as Json;
@@ -253,6 +253,28 @@ describe("K-978 1 社に送る", () => {
       ["band", "list"],
     ]);
     expect([await seenBy(staffA, String(d["id"])), await seenBy(b.admin, String(d["id"]))]).toEqual([true, false]);
+  });
+
+  it("K978-API-022 管理者だけ：admins_only を付けて list だけで送ると 201・答えと DB の admins_only は true・その会社の管理者の一覧に出て、管理者でない人には出ない。上の帯と一緒は 422・行は増えない（D-156.57）", async () => {
+    const { r, b: res } = await send(
+      a.tenantId,
+      body({ title: `${t.run} 管理者だけ`, placements: ["list"], admins_only: true }),
+    );
+    expect(r.status, JSON.stringify(res)).toBe(201);
+    const d = res.data as Json;
+    expect(d["admins_only"]).toBe(true);
+    const id = String(d["id"]);
+    expect((await t.row<{ x: boolean }>("select admins_only as x from notices where id = $1", [id]))?.x).toBe(true);
+    expect([await seenBy(a.admin, id), await seenBy(staffA, id)]).toEqual([true, false]);
+    const before = await t.n("select count(*)::int as n from notices where title = $1", [`${t.run} 管理者だけの帯`]);
+    const bad = await send(
+      a.tenantId,
+      body({ title: `${t.run} 管理者だけの帯`, placements: ["band", "list"], admins_only: true }),
+    );
+    expect(bad.r.status).toBe(422);
+    expect(await t.n("select count(*)::int as n from notices where title = $1", [`${t.run} 管理者だけの帯`])).toBe(
+      before,
+    );
   });
 
   it("K978-API-017 記録：その会社の運営の記録と会社の記録に notice.send が 1 行ずつ・target_label は会社名・payload に題と本文の字が無い", async () => {

@@ -48,7 +48,7 @@ const ups = (id: string) =>
   );
 
 describe("K-979 続報", () => {
-  it("K979-API-001 足す：201・15 欄・incident_state は足した状態・updates の最後が足した続報", async () => {
+  it("K979-API-001 足す：201・16 欄・incident_state は足した状態・updates の最後が足した続報", async () => {
     const id = await live("遅れています");
     const { r, b: body } = await add(id, { state: "identified", body: "送る順番の仕組みが詰まっていました" });
     expect(r.status, JSON.stringify(body)).toBe(201);

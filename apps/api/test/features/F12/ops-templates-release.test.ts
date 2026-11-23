@@ -109,7 +109,7 @@ describe("K-1010 新しい版を出す", () => {
     expect(a?.payload["offered"]).toBe(j.meta?.["offered"]);
   });
 
-  it("K1010-API-005 手を付けた会社：会議の名前を変えた会社には、会議だけを変えた版は届かない・鈴なし", async () => {
+  it("K1010-API-005 既定から変えた会社：会議の名前を変えた会社には、会議だけを変えた版は届かない・鈴なし", async () => {
     const w = await t.ws("変えた会社");
     await t.f.admin.query(
       "update ticket_kinds set name = '打ち合わせ' where tenant_id = $1 and template_key = 'meeting'",
@@ -121,27 +121,32 @@ describe("K-1010 新しい版を出す", () => {
     expect(await bells(w.tenantId)).toBe(0);
   });
 
-  it("K1010-API-006 新しい種別：「振り返り」を足した版は手を付けた会社にも届く。会議を消した会社に会議の変更だけの版は届かない", async () => {
-    const touched = await t.ws("足すが届く");
+  it("K1010-API-006 既定から変えた会社に足す版：「振り返り」を足した版は、会議の名前を変えた・会議を消した・自分で種別を足した会社のどれにも届かない（鈴なし）。既定のまま使っている会社には届く（D-156.56）", async () => {
+    const renamed = await t.ws("名前を変えた");
     await t.f.admin.query(
       "update ticket_kinds set name = '打ち合わせ' where tenant_id = $1 and template_key = 'meeting'",
-      [touched.tenantId],
+      [renamed.tenantId],
     );
+    const gone = await t.ws("会議を消した");
+    await t.f.admin.query(
+      "update ticket_kinds set deleted_at = now() where tenant_id = $1 and template_key = 'meeting'",
+      [gone.tenantId],
+    );
+    const own = await t.ws("自分で足した");
+    await t.f.admin.query("insert into ticket_kinds (tenant_id, name) values ($1, '自分の種別')", [own.tenantId]);
+    const plain = await t.ws("既定のまま");
     const d = await t.dist("kind");
     const items = [
       ...d.items,
       { key: `retro_${Date.now().toString(36)}`, name: "振り返り", color_key: "sage", body_template: null },
     ];
     expect((await release(ops, d.id, { items, change_reason: "振り返りを足す" })).status).toBe(201);
-    expect(await offered(touched.tenantId)).toBe(d.version + 1);
-    const gone = await t.ws("会議を消した");
-    await t.f.admin.query(
-      "update ticket_kinds set deleted_at = now() where tenant_id = $1 and template_key = 'meeting'",
-      [gone.tenantId],
-    );
-    const re = await meetingRecolored();
-    expect((await release(ops, re.id, { items: re.items, change_reason: "会議の色" })).status).toBe(201);
-    expect(await offered(gone.tenantId)).toBeNull();
+    for (const w of [renamed, gone, own]) {
+      expect(await offered(w.tenantId), w.tenantId).toBeNull();
+      expect(await bells(w.tenantId), w.tenantId).toBe(0);
+    }
+    expect(await offered(plain.tenantId)).toBe(d.version + 1);
+    expect(await bells(plain.tenantId)).toBe(1);
   });
 
   it("K1010-API-007 同じ・合わない：同じ中身は 409 E-OPS-023。field_type・同じ key・壊れた本文は 409 E-OPS-024 と detail.key。版が増えない", async () => {

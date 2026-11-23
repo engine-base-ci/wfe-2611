@@ -38,6 +38,8 @@ export interface NoticeRow {
   impact?: string | null;
   affects?: Record<string, string>;
   deleted?: boolean;
+  /** 管理者だけ（notices.admins_only・D-156.57） */
+  adminsOnly?: boolean;
   /** 運営の会社でない行にする（入ってはいけない行の確かめ） */
   ownerTenant?: string;
 }
@@ -103,8 +105,8 @@ export async function startNotices(prefix: string, hookFiles: readonly string[])
     const id = randomUUID();
     await f.admin.query(
       `insert into notices (id, tenant_id, kind_id, title, body, state, publish_at, placements, target_plan_ids,
-                            target_tenant_id, target_tenant_ids, maintenance_from, maintenance_to, impact, affects, deleted_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+                            target_tenant_id, target_tenant_ids, maintenance_from, maintenance_to, impact, affects, deleted_at, admins_only)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
       [
         id,
         o.ownerTenant ?? OPS_TENANT,
@@ -122,6 +124,7 @@ export async function startNotices(prefix: string, hookFiles: readonly string[])
         o.impact ?? null,
         JSON.stringify(o.affects ?? {}),
         o.deleted ? new Date().toISOString() : null,
+        o.adminsOnly ?? false,
       ],
     );
     made.push(id);

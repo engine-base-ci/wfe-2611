@@ -22,7 +22,11 @@ const TXT = {
   invalidAction: "運営の管理者に、新しいリンクを送ってもらってください",
   failed: "パスキーを付けられませんでした。もう一度押してください",
   network: "つながりませんでした。通信を確かめて、もう一度押してください",
+  // 名前は入るときに本人が付ける（D-156.66）。字は下絵が無いので勧めの字（下絵に回す）
+  name: "名前",
+  nameEmpty: "名前を書いてください",
 } as const;
+const MY_NAME = "佐野 美穂";
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "*",
@@ -107,7 +111,10 @@ async function openSetup(page: Page, base: string, width = 1440, hash = `#token=
   await expect(page.locator(`${BOX} h1`)).toHaveText(TXT.h1);
   await page.evaluate(() => document.fonts.ready);
 }
-const press = (page: Page) => page.getByRole("button", { name: TXT.button, exact: true }).click();
+const press = async (page: Page, name: string = MY_NAME) => {
+  await page.getByLabel(TXT.name, { exact: true }).fill(name);
+  await page.getByRole("button", { name: TXT.button, exact: true }).click();
+};
 
 test.describe("K-1003 パスキーを付ける画面", () => {
   for (const w of MATCH_WIDTHS)
@@ -135,7 +142,7 @@ test.describe("K-1003 パスキーを付ける画面", () => {
     await expect.poll(() => page.url()).not.toContain(TOKEN);
   });
 
-  test("K1003-UI-003 押す：リンクの口に { token } だけを 1 回送り、返った印で付ける口（始め・確かめ）を Bearer で呼ぶ。付けたら下絵 op-setup-done の文と「運営のログインへ」。付けるだけのセッションは閉じる（ログアウトの口を 1 回）", async ({
+  test("K1003-UI-003 押す：リンクの口に { token, name } を 1 回送り、返った印で付ける口（始め・確かめ）を Bearer で呼ぶ。付けたら下絵 op-setup-done の文と「運営のログインへ」。付けるだけのセッションは閉じる（ログアウトの口を 1 回）", async ({
     page,
     baseURL,
   }) => {
@@ -144,7 +151,7 @@ test.describe("K-1003 パスキーを付ける画面", () => {
     await openSetup(page, local(baseURL));
     await press(page);
     await expect(page.getByText(TXT.done, { exact: true })).toBeVisible();
-    expect(m.setupBodies).toEqual([{ token: TOKEN }]);
+    expect(m.setupBodies).toEqual([{ token: TOKEN, name: MY_NAME }]);
     expect(m.regAuth).toEqual(["Bearer tok-setup", "Bearer tok-setup"]);
     expect(m.calls.filter((c) => c === "POST /api/v1/auth/sign-out").length).toBe(1);
     await page.getByRole("link", { name: TXT.toLogin, exact: true }).click();
@@ -233,6 +240,23 @@ test.describe("K-1003 パスキーを付ける画面", () => {
     await press(page);
     await expect(page.getByRole("alert")).toHaveText(TXT.network);
     await expect(page.getByRole("button", { name: TXT.button, exact: true })).toBeEnabled();
+  });
+
+  test("K1003-UI-012 名前が空・空白だけ：押すと「名前を書いてください」（role alert）・リンクの口も付ける口も呼ばない。書くと送れる（D-156.66）", async ({
+    page,
+    baseURL,
+  }) => {
+    const m = await mockApi(page);
+    await authenticator(page);
+    await openSetup(page, local(baseURL));
+    for (const blank of ["", "\u3000 "]) {
+      await press(page, blank);
+      await expect(page.getByRole("alert")).toHaveText(TXT.nameEmpty);
+    }
+    expect(m.calls).toEqual([]);
+    await press(page);
+    await expect(page.getByText(TXT.done, { exact: true })).toBeVisible();
+    expect(m.setupBodies).toEqual([{ token: TOKEN, name: MY_NAME }]);
   });
 
   test("K1003-UI-009 二度押し：リンクの口は 1 回だけ（押している間はボタンを押せない）", async ({ page, baseURL }) => {

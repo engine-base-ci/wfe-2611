@@ -164,8 +164,9 @@ export async function startOpsNotices(prefix: string, hookFiles: readonly string
   return { ...t, mails, notice, incident, update, planId, mine, breakFn };
 }
 
-/** listOpsNotices の 1 行の 10 欄（K-1004・incident_state は K-980 の一覧が障害の今の状態を出すため） */
+/** listOpsNotices の 1 行の 11 欄（K-1004・incident_state は K-980 の一覧が障害の今の状態を出すため・admins_only は管理者だけの印＝D-156.57） */
 export const OPS_NOTICE_ROW_KEYS = [
+  "admins_only",
   "audience",
   "author_name",
   "id",
@@ -177,5 +178,5 @@ export const OPS_NOTICE_ROW_KEYS = [
   "state",
   "title",
 ];
-/** OpsNoticeDetail の 15 欄（K-1004） */
+/** OpsNoticeDetail の 16 欄（K-1004） */
 export const OPS_NOTICE_KEYS = [...OPS_NOTICE_ROW_KEYS, "body", "impact", "maintenance", "reach", "updates"].sort();

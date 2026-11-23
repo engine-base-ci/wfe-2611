@@ -84,14 +84,15 @@ describe("K-990 決める", () => {
     const after = await t.plan("team");
     expect([after.version, after.price]).toEqual([team.version + 1, team.price]);
     const n = await t.row<Record<string, unknown>>(
-      "select kind_id, state, placements, body from notices where tenant_id = $1 and $2 = any(target_tenant_ids) order by created_at desc limit 1",
+      "select kind_id, state, placements, body, admins_only from notices where tenant_id = $1 and $2 = any(target_tenant_ids) order by created_at desc limit 1",
       [OPS_TENANT, w.tenantId],
     );
-    expect([n?.["kind_id"], n?.["state"], n?.["placements"], n?.["body"]]).toEqual([
+    expect([n?.["kind_id"], n?.["state"], n?.["placements"], n?.["body"], n?.["admins_only"]]).toEqual([
       "release",
       "published",
       ["list"],
       NOTICE,
+      true,
     ]);
     expect(await t.n("select count(*)::int as n from notifications where tenant_id = $1", [w.tenantId])).toBe(bells);
     const a = await t.row<{ payload: Record<string, unknown> }>(

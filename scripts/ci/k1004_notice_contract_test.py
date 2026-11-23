@@ -16,7 +16,7 @@ import f12_contract_kit as k  # noqa: E402
 KINDS = ["incident", "maintenance", "release"]
 INCIDENT_STATES = ["investigating", "identified", "monitoring", "resolved"]
 NOTICE = {"id", "kind", "title", "body", "state", "published_at", "unread", "maintenance", "updates"}
-OPS_ROW = {"id", "kind", "title", "audience", "state", "placements", "publish_at", "published_at", "author_name", "incident_state"}
+OPS_ROW = {"id", "kind", "title", "audience", "state", "placements", "publish_at", "published_at", "author_name", "incident_state", "admins_only"}
 OPS_DETAIL = OPS_ROW | {"body", "maintenance", "impact", "updates", "reach"}
 OPS_INPUT = {"kind", "title", "body", "audience_mode", "audience_plans", "audience_workspace_ids", "placements",
              "publish_at", "maintenance_from", "maintenance_to", "impact"}
@@ -48,7 +48,7 @@ class UserNotices(unittest.TestCase):
 
 class OpsNotices(unittest.TestCase):
     def test_K1004_DC_005_list_ops_notices(self) -> None:
-        """K1004-DC-005 listOpsNotices：1 行は 10 欄（障害の今の状態 incident_state を含む）・問い合わせは kind・state・cursor・limit。state は下書き・予定・出した・直った"""
+        """K1004-DC-005 listOpsNotices：1 行は 11 欄（障害の今の状態 incident_state と管理者だけの印 admins_only を含む）・問い合わせは kind・state・cursor・limit。state は下書き・予定・出した・直った"""
         self.assertEqual(k.output_fields("listOpsNotices"), OPS_ROW)
         self.assertEqual(k.query_names("listOpsNotices"), {"kind", "state", "cursor", "limit"})
         self.assertEqual(k.query_param("listOpsNotices", "state").get("enum"), ["draft", "scheduled", "published", "resolved"])
@@ -77,7 +77,7 @@ class OpsNotices(unittest.TestCase):
             self.assertEqual(k.input_prop(op, field).get("pattern"), "\\S", f"{op}.{field} は空白だけを断る（D-156.38）")
 
     def test_K1004_DC_008_detail_update_publish(self) -> None:
-        """K1004-DC-008 getOpsNotice・updateOpsNotice・publishOpsNotice の答えは 1 件の 15 欄。updateOpsNotice の入力は作ると同じ 11 欄で必須なし。publishOpsNotice の入力は空の体"""
+        """K1004-DC-008 getOpsNotice・updateOpsNotice・publishOpsNotice の答えは 1 件の 16 欄。updateOpsNotice の入力は作ると同じ 11 欄で必須なし。publishOpsNotice の入力は空の体"""
         for op in ("getOpsNotice", "updateOpsNotice", "publishOpsNotice", "createOpsNotice"):
             self.assertEqual(k.output_fields(op), OPS_DETAIL, op)
         self.assertEqual(k.input_fields("updateOpsNotice"), OPS_INPUT)
@@ -85,15 +85,16 @@ class OpsNotices(unittest.TestCase):
         self.assertEqual(k.input_fields("publishOpsNotice"), set())
 
     def test_K1004_DC_009_incident_update(self) -> None:
-        """K1004-DC-009 addIncidentUpdate：入力は state（4 つ）と body（どちらも必須）・答えは 1 件の 15 欄"""
+        """K1004-DC-009 addIncidentUpdate：入力は state（4 つ）と body（どちらも必須）・答えは 1 件の 16 欄"""
         self.assertEqual(k.input_fields("addIncidentUpdate"), {"state", "body"})
         self.assertEqual(k.required_fields("addIncidentUpdate"), {"state", "body"})
         self.assertEqual(k.input_prop("addIncidentUpdate", "state").get("enum"), INCIDENT_STATES)
         self.assertEqual(k.output_fields("addIncidentUpdate"), OPS_DETAIL)
 
     def test_K1004_DC_010_send_workspace_notice(self) -> None:
-        """K1004-DC-010 sendWorkspaceNotice（1 社に送る）：入力は title・body・placements（全部必須・会社は道の :id）・答えは 1 件の 15 欄"""
-        self.assertEqual(k.input_fields("sendWorkspaceNotice"), {"title", "body", "placements"})
+        """K1004-DC-010 sendWorkspaceNotice（1 社に送る）：入力は title・body・placements（必須・会社は道の :id）と admins_only（boolean・任意・D-156.57）・答えは 1 件の 16 欄"""
+        self.assertEqual(k.input_fields("sendWorkspaceNotice"), {"title", "body", "placements", "admins_only"})
+        self.assertEqual(k.input_prop("sendWorkspaceNotice", "admins_only").get("type"), "boolean")
         self.assertEqual(k.required_fields("sendWorkspaceNotice"), {"title", "body", "placements"})
         self.assertEqual(k.output_fields("sendWorkspaceNotice"), OPS_DETAIL)
 
@@ -108,6 +109,14 @@ class OpsNotices(unittest.TestCase):
         self.assertEqual(k.perm_word("markNoticeRead"), "self")
         for op in ops[3:]:
             self.assertEqual(k.perm_word(op), "ops:notice", op)
+
+    def test_K1004_DC_012_admins_only_not_band(self) -> None:
+        """K1004-DC-012 管理者だけ × 上の帯：sendWorkspaceNotice の入力の形に、admins_only が true で placements に band がある体を断る not の決まり（422・D-156.57）"""
+        self.assertEqual(
+            k.input_schema("sendWorkspaceNotice").get("not"),
+            {"properties": {"admins_only": {"const": True}, "placements": {"contains": {"const": "band"}}},
+             "required": ["admins_only", "placements"]},
+        )
 
 
 if __name__ == "__main__":
