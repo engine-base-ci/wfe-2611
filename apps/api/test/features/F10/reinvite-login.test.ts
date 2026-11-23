@@ -105,16 +105,23 @@ describe("K-852 ログインの門：外した人 × 本人のメール宛ての
     expect(r.body["code"]).toBe("E-AUTH-007");
   });
 
-  it("K852-API-004 招待がほかのメール宛て：403・E-AUTH-007（宛てを大文字小文字だけ変えた招待は本人宛てとみなし 201）", async () => {
+  it("K852-API-004 招待がほかのメール宛て：403・E-AUTH-007（宛てを大文字小文字だけ変えた招待・宛ての前後に空白がある招待は本人宛てとみなし 201）", async () => {
     const host = await h.owner("h004");
     const b = await joinNew(host, "b004");
     await removed(b.memberId);
     await h.invite(host, { email: h.email("someone-else-004") });
     expect((await signInBody(b.email)).status).toBe(403);
-    await h.invite(host, { email: b.email.toUpperCase() });
+    const upper = await h.invite(host, { email: b.email.toUpperCase() });
     const r = await signInBody(b.email);
     expect(r.status).toBe(201);
     expect(r.body.data!["invite_only"]).toBe(true);
+    await h.admin.query("update invitations set revoked_at = now() where id = $1", [upper.id]);
+    expect((await signInBody(b.email)).status).toBe(403);
+    const padded = await h.invite(host, { email: h.email("pad-004") });
+    await h.admin.query("update invitations set email = $2 where id = $1", [padded.id, `  ${b.email} `]);
+    const r2 = await signInBody(b.email);
+    expect(r2.status).toBe(201);
+    expect(r2.body.data!["invite_only"]).toBe(true);
   });
 
   it("K852-API-005 ほかに使える会社がある人：今までどおり 201・invite_only は偽（招待があっても変えない）・その印で会社の口が使える", async () => {
