@@ -306,4 +306,29 @@ describe("K-812 グループを移す・兼ねる口（updateMemberGroups）", (
     )[0]!.v;
     expect(ok.ok).toBe(true);
   });
+
+  it("K812-API-015 止めている人のグループを移す・足す：200・主の所属が受託開発・経理に兼務の行・止めている間は役割の束の権限の行が無い（0080 は status active の人にだけ束を作る）・戻す（status active）と束の行ができる", async () => {
+    await h.ready();
+    const w = await h.world();
+    const bundles = () =>
+      h.num("select count(*) as n from permissions where grantee_member_id = $1 and bundle_role is not null", [
+        w.stopped.id,
+      ]);
+    const r = await move(w.admin, w.stopped, { primary_scope_id: w.jd, add_scope_ids: [w.ac] });
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(await primaryOf(w.stopped.id)).toBe(w.jd);
+    expect(await seats(w.stopped.id)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ scope_id: w.jd, is_primary: true }),
+        expect.objectContaining({ scope_id: w.ac, is_primary: false }),
+      ]),
+    );
+    expect(await bundles()).toBe(0);
+    await h.f.admin.query("update members set suspended_at = null, suspended_by = null where id = $1", [w.stopped.id]);
+    await h.f.admin.query("update tenant_memberships set status = 'active' where member_id = $1 and tenant_id = $2", [
+      w.stopped.id,
+      w.tenantId,
+    ]);
+    expect(await bundles()).toBeGreaterThan(0);
+  });
 });

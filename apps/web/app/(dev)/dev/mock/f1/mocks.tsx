@@ -99,6 +99,7 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "login-tf-expired", screen: "login", label: "確認のコード：時間が過ぎた", ticket: "K-316" },
   { id: "login-suspended-member", screen: "login", label: "止められた人", ticket: "K-316" },
   { id: "login-suspended-ws", screen: "login", label: "止められたワークスペース", ticket: "K-316" },
+  { id: "login-invite-only", screen: "login", label: "招待だけのログイン", ticket: "K-854" },
   { id: "login-pk-failed", screen: "login", label: "パスキーで入れなかった", ticket: "K-317" },
   { id: "login-pk-unsupported", screen: "login", label: "パスキーに対応していないブラウザ", ticket: "K-317" },
   { id: "login-added", screen: "login", label: "スマホで入った後：この PC にも付ける？", ticket: "K-317" },
@@ -212,6 +213,8 @@ export function MockView({ id, theme, qrSvg }: { id: string; theme: Theme; qrSvg
       return (
         <LoginBlocked msg="このワークスペースは、いま止められています。データは残っています。管理者か運営に連絡してください" />
       );
+    case "login-invite-only":
+      return <LoginBlocked msg="招待のメールのリンクから開いて、参加してください" />;
     case "login-pk-failed":
       return <LoginMain passkeyFailed />;
     case "login-pk-unsupported":

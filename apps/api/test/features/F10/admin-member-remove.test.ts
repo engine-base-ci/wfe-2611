@@ -357,16 +357,22 @@ describe("K-848 外す口（removeMember）", () => {
     expect(await h.notes(w2.admin2.id, "member.tickets_received")).toHaveLength(1);
   });
 
-  it("K848-API-013 記録に残る（D-154.25）：外すと証跡 member.remove が 1 行（対象は鈴木・payload は tickets_moved・handovers_cancelled・heirs の id の並びだけ）・メール・名前・理由の字は入らない・消せない直せない", async () => {
+  it("K848-API-013 記録に残る（D-154.25）：外すと証跡 member.remove が 1 行（対象は members の鈴木・payload は tickets_moved・handovers_cancelled・heirs の id の並びだけ）・メール・名前・理由の字は入らない・消せない直せない", async () => {
     await h.ready();
     const w = await h.world();
     await ticket(w, w.member);
     expect((await remove(w.admin, w.member.id, { transfer_to_member_id: w.mgr.id })).status).toBe(200);
     expect(await h.audits(w.tenantId, "member.remove")).toBe(1);
-    const a = await h.one<{ target_id: string; actor_member_id: string; payload: Record<string, unknown> }>(
-      "select target_id, actor_member_id, payload from audit_events where tenant_id = $1 and action = 'member.remove'",
+    const a = await h.one<{
+      target_type: string;
+      target_id: string;
+      actor_member_id: string;
+      payload: Record<string, unknown>;
+    }>(
+      "select target_type, target_id, actor_member_id, payload from audit_events where tenant_id = $1 and action = 'member.remove'",
       [w.tenantId],
     );
+    expect(a.target_type).toBe("members");
     expect(a.target_id).toBe(w.member.id);
     expect(a.actor_member_id).toBe(w.admin.id);
     expect(a.payload).toEqual({ tickets_moved: 1, handovers_cancelled: 0, heirs: [w.mgr.id] });
@@ -516,7 +522,7 @@ describe("K-848 外す口（removeMember）", () => {
     expect((await owner(t.id)).a).toBe(w.member.id);
   });
 
-  it("K848-API-024 手順の失敗（渡しの取り消し・段 9 の関数）：ticket_handovers の更新で例外 → 503・E-PAGE-003・担当の付け替えも消す物も戻る（全部か無しか）", async () => {
+  it("K848-API-024 手順の失敗（渡しの取り消し・この葉の関数の中の取り消し）：ticket_handovers の更新で例外 → 503・E-PAGE-003・担当の付け替えも消す物も戻る（全部か無しか）", async () => {
     await h.ready();
     const w = await h.world();
     const t = await ticket(w, w.member);

@@ -48,7 +48,7 @@ describe("K-802 グループを足す口（createScope）", () => {
       w.admin,
       body({
         parent_id: w.eg,
-        color: "#6D4AA6",
+        color: "plum",
         manager_member_ids: [w.mgr.id],
         member_ids: [w.member.id, w.viewer.id],
       }),
@@ -60,7 +60,7 @@ describe("K-802 グループを足す口（createScope）", () => {
     expect(d).toMatchObject({
       name: "カスタマーサポート",
       ticket_prefix: "CS",
-      color: "#6D4AA6",
+      color: "plum",
       parent_id: w.eg,
       position: 1,
       member_count: 3,
@@ -87,7 +87,7 @@ describe("K-802 グループを足す口（createScope）", () => {
     expect(a.payload).toEqual({ parent_id: w.eg, ticket_prefix: "CS", manager_count: 1, member_count: 3 });
   });
 
-  it("K802-API-002 名前と短い名前だけ：201・上のグループは会社のいちばん上（営業）・色は藍 #2F4B7C・managers []・member_count 0・位置は兄弟の最後・層は上のグループから決まる", async () => {
+  it("K802-API-002 名前と短い名前だけ：201・上のグループは会社のいちばん上（営業）・色は既定の青緑 teal・managers []・member_count 0・位置は兄弟の最後・層は上のグループから決まる", async () => {
     await h.ready();
     const w = await h.world();
     const r = await create(w, w.admin, body());
@@ -95,7 +95,7 @@ describe("K-802 グループを足す口（createScope）", () => {
     const d = (await h.json(r)).data as Record<string, unknown>;
     expect(d).toMatchObject({
       parent_id: w.eg,
-      color: "#2F4B7C",
+      color: "teal",
       managers: [],
       member_count: 0,
       position: 1,
@@ -448,7 +448,7 @@ describe("K-802 グループを足す口（createScope）", () => {
           name: "直に",
           ticket_prefix: "DR",
           parent_id: w.eg,
-          color: "#2F4B7C",
+          color: "indigo",
           manager_member_ids: [],
           member_ids: [],
         }),
@@ -462,7 +462,7 @@ describe("K-802 グループを足す口（createScope）", () => {
           name: "直に 2",
           ticket_prefix: "DS",
           parent_id: w.eg,
-          color: "#2F4B7C",
+          color: "indigo",
           manager_member_ids: [],
           member_ids: [],
         }),
@@ -471,13 +471,13 @@ describe("K-802 グループを足す口（createScope）", () => {
     expect(ok.ok).toBe(true);
   });
 
-  it("K802-DB-018 新しい列：直に置いたグループは色 null・位置 0／色を白に直す・6 つ以外は check が断る（#B91C1C には直せる）", async () => {
+  it("K802-DB-018 新しい列：直に置いたグループは色 null・位置 0／色を白に直す・6 つ以外は check が断る（coral には直せる）", async () => {
     await h.ready();
     const w = await h.world();
     const id = await h.addScope(w.tenantId, "直に置いた", "RW", w.eg);
     expect(await h.one("select color, position from scopes where id = $1", [id])).toEqual({ color: null, position: 0 });
     await expect(h.f.admin.query("update scopes set color = '#FFFFFF' where id = $1", [id])).rejects.toThrow();
-    await h.f.admin.query("update scopes set color = '#B91C1C' where id = $1", [id]);
-    expect((await h.one<{ color: string }>("select color from scopes where id = $1", [id])).color).toBe("#B91C1C");
+    await h.f.admin.query("update scopes set color = 'coral' where id = $1", [id]);
+    expect((await h.one<{ color: string }>("select color from scopes where id = $1", [id])).color).toBe("coral");
   });
 });

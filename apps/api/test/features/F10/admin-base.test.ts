@@ -58,7 +58,7 @@ const call13 = (id: string) =>
 const STEP_UP_OPS = ["updateMemberRole", "updateMemberGroups", "suspendMember", "resumeMember", "removeMember"];
 
 describe("K-800 口の登録と契約", () => {
-  it("K800-API-001 口の登録：hooks/f10-admin.ts の register が返す鍵はちょうど 13（契約から外す 4 口と getWorkspaceMembers を含まない）", async () => {
+  it("K800-API-001 口の登録：hooks/f10-admin.ts の register が返す鍵はちょうど 13（契約から外す 4 口と getWorkspaceMembers を含まない・後ろの葉も登録の行を足さない）", async () => {
     const file = join(SRC, "hooks", "f10-admin.ts");
     expect(existsSync(file), "apps/api/src/hooks/f10-admin.ts がある").toBe(true);
     await h.ready();
@@ -142,7 +142,7 @@ describe("K800-DB 共通の確かめ（DB の関数）", () => {
       await expect(h.f.pool.query(call), call).rejects.toThrow(/permission denied/);
   });
 
-  it("K800-DB-008 相手を読む app.admin_target：管理者・止めた人は状態つき・外した人（status left）・消した人・別の会社の人・AI は null", async () => {
+  it("K800-DB-008 相手を読む app.admin_target：管理者・止めた人は状態つき・招待中の人（行ごと）・外した人（status left）・消した人・別の会社の人・AI は null", async () => {
     await h.ready();
     const w = await h.world();
     const t = async (id: string) =>
@@ -156,6 +156,7 @@ describe("K800-DB 共通の確かめ（DB の関数）", () => {
     });
     expect(await t(w.member.id)).toMatchObject({ state: "active", is_admin: false, is_self: false });
     expect(await t(w.stopped.id)).toMatchObject({ state: "suspended" });
+    const invited = await h.make(w, "invited", "招待中の人", { status: "invited" });
     const left = await h.make(w, "left", "外した人", { status: "left" });
     const gone = await h.make(w, "gone", "消した人");
     await h.f.admin.query("update members set deleted_at = now() where id = $1", [gone.id]);
@@ -165,7 +166,8 @@ describe("K800-DB 共通の確かめ（DB の関数）", () => {
         [w.tenantId, w.eg],
       )
     ).id;
-    for (const id of [left.id, gone.id, w.outsider.id, ai, randomUUID()]) expect(await t(id), id).toBeNull();
+    for (const id of [invited.id, left.id, gone.id, w.outsider.id, ai, randomUUID()])
+      expect(await t(id), id).toBeNull();
   });
 
   it("K800-DB-009 最後の管理者：管理者 2 人なら数は 2・どちらも最後ではない。止めた管理者は数えず、残る 1 人が最後になる。owner の印だけの人も管理者に数える", async () => {

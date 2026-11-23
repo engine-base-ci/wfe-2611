@@ -125,7 +125,7 @@ describe("K-807 招待を送り直す（resendInvitation）", () => {
     expect((await inv(b.id)).resend_requested_at).not.toBeNull();
   });
 
-  it("K807-API-004 同じ招待は 1 日 1 回まで（時間の境）：直後 → 409・E-INV-019（detail に次に送れる時刻）・メールは増えない／23 時間前 → 409／25 時間前 → 200／二度押し（同じ冪等キー）は同じ 200・メール 1", async () => {
+  it("K807-API-004 同じ招待は 1 日 1 回まで（時間の境）：直後 → 409・E-INV-019（detail に次に送れる時刻）・メールは増えない／23 時間前・24 時間の 10 秒前 → 409／24 時間と 10 秒前・25 時間前 → 200／二度押し（同じ冪等キー）は同じ 200・メール 1", async () => {
     await h.ready();
     const w = await h.world();
     const email = fresh("day");
@@ -145,6 +145,8 @@ describe("K-807 招待を送り直す（resendInvitation）", () => {
     expect(h.mails.filter((m) => m.to === email).length).toBe(1);
     for (const [ago, status] of [
       ["23 hours", 409],
+      ["23 hours 59 minutes 50 seconds", 409],
+      ["24 hours 10 seconds", 200],
       ["25 hours", 200],
     ] as const) {
       const k = await invite(w, fresh("edge"), { resentAgo: ago });

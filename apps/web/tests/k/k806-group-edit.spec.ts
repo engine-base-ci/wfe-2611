@@ -1,6 +1,7 @@
 // K-806「グループを直す・並びを替える・層の名前と並びを直す小窓を口につなぐ」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f10 の gr-edit・gr-order・gr-layers（本番と同じ部品 features/F10/members/group-dialogs.tsx・代表 OK 2026-11-22）。
-//   入口（各グループの「直す」・頭の「並びを替える」・グループを足す小窓の層 ▾ の「層の名前と並びを直す」）は下絵に無いので字は仮（代表に聞くこと 1）。
+//   入口（各グループの見出しの右の「直す」・頭の「＋ グループ」の隣の「並びを替える」・グループを足す小窓の層 ▾ の中の「層の名前と並びを直す」）は D-154.53 の置き場で、下絵にも在る。
+//   色は画面のトークンの tone の鍵（teal・plum・indigo・amber・coral・sage）で送り・読む（K-802）。
 //   ログイン・外枠・役は本物。並び（getWorkspaceMembers）・グループと層の一覧（listScopes・listLayers）・グループを直す（updateScope・K-804）・層を直す（updateLayer・K-803）だけを
 //   網の手前で差し替える（f10-kit.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
@@ -14,9 +15,9 @@ const LY = {
   dev: "0193c5a0-0000-7000-8000-00000000c002",
   acc: "0193c5a0-0000-7000-8000-00000000c003",
 };
-const TEAL = "#186F69";
-const PLUM = "#6D4AA6";
-const AMBER = "#B45309";
+const TEAL = "teal";
+const PLUM = "plum";
+const AMBER = "amber";
 interface Sc {
   id: string;
   name: string;
@@ -195,7 +196,7 @@ test("K806-UI-003 直して保存：名前だけ直すと体は { name }（変�
   await d.getByLabel("マネージャー", { exact: true }).selectOption({ label: "高本 聖斗" });
   await save(d).click();
   await expect(d).toHaveCount(0);
-  expect(mk.last("updateScope")!.body).toEqual({ color: "#B91C1C", manager_member_ids: [ID.takamoto] });
+  expect(mk.last("updateScope")!.body).toEqual({ color: "coral", manager_member_ids: [ID.takamoto] });
 });
 
 test("K806-UI-004 マネージャーが 2 人いるグループ：選ぶのは 1 人目だけ・2 人目は残して送る（manager_member_ids は 1 人目を新しい人に替え、2 人目はそのまま）・「ほか 1 人」の字が出る", async ({
@@ -475,4 +476,43 @@ test("K806-UI-017 幅 320・375・768・1024・1440：3 つの小窓どれを開
     expect(await overflowX(page), `並び 幅 ${w}`).toBeLessThanOrEqual(0);
     await page.keyboard.press("Escape");
   }
+});
+
+// ---------------------------------------------------------------- 層の一覧が読めない・並びの対象
+test("K806-UI-018 層の一覧が読めない（listLayers 503）：足す小窓の層 ▾ は「＋ 層を足す」だけ（「層の名前と並びを直す」は出ない）。読めれば 2 つとも出る", async ({
+  page,
+}) => {
+  const { mk } = await openList(page);
+  mk.queue("layers", err(503, "E-PAGE-003"));
+  await page.getByRole("button", { name: "＋ グループ", exact: true }).click();
+  const sel = dlgAdd(page).getByLabel("層", { exact: true });
+  await expect(sel.locator("option")).toHaveText(["＋ 層を足す"]);
+  await page.keyboard.press("Escape");
+  await expect(dlgAdd(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "＋ グループ", exact: true }).click();
+  await expect(sel.locator("option")).toContainText([
+    "営業",
+    "受託開発",
+    "経理",
+    "＋ 層を足す",
+    "層の名前と並びを直す",
+  ]);
+  expect(mk.count("layers")).toBe(2);
+});
+
+test("K806-UI-019 並びの対象：listScopes に営業の下の深いグループ（上のグループが営業）が在っても、並びの小窓は営業・受託開発・経理の 3 つだけ・深いグループは出ない・保存しても深いグループに updateScope を送らない", async ({
+  page,
+}) => {
+  const { mk, live } = await openList(page);
+  const DEEP = "0193c5a0-0000-7000-8000-00000000d001";
+  live.scopes.push({ ...sc(DEEP, "法人営業", "HE", "sage", LY.sales, "営業", 1, [SATO], 1), parent_id: ID.EG });
+  await orderBtn(page).click();
+  const d = dlgOrder(page);
+  await expect(d.locator(".k-f10m-order-row")).toHaveCount(3);
+  await expect(d.locator(".k-f10m-order-name")).toHaveText(["営業", "受託開発", "経理"]);
+  await d.getByRole("button", { name: "営業を下へ", exact: true }).click();
+  await save(d).click();
+  await expect(d).toHaveCount(0);
+  expect(mk.calls.filter((c) => c.op === "updateScope").map((c) => c.id)).not.toContain(DEEP);
+  expect(mk.count("updateScope")).toBeGreaterThanOrEqual(1);
 });

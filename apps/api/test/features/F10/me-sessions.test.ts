@@ -1,9 +1,10 @@
 // K-836「入っている端末」の口の試験（本物の DB・偽の画面のログイン・認証の部品は getSession と期限を今にする所だけの偽。土台 me.harness.ts）。
 //   行 ID（K836-API-…）は 11_tickets/K-836.md の表と 1 対 1。
 //   listMySessions         GET    /me/sessions            → 200 { data: { sessions: [{ id, kind, name, place, issued_at, last_seen_at, current }], events: [{ id, kind, occurred_at, device, place }] } }
-//   revokeMySession        DELETE /me/sessions/:id        →（本人確認が要る） 200 { data: { revoked: true } }（同じ端末の全部のワークスペースの行を切る。PC は PC の接続ごと）
+//   revokeMySession        DELETE /me/sessions/:id        →（本人確認が要る） 200 { data: { revoked: true } }（その端末の行を切る。PC は PC の接続ごと）
 //   revokeOtherSessions    POST   /me/sessions/revoke-others → 201 { data: { revoked: <切った端末の数> } }
-//   端末の 1 行 ＝ 画面・API は部品のセッション（auth_session_id）ごと・PC は行ごと。ログイン（同じ auth_user_id の全部のワークスペース）の端末を見る。
+//   端末の 1 行 ＝ sessions の 1 行。1 つの部品のセッションは 1 つの会社にだけ結ぶ（auth_session_id は一意・0004。切り替えは K-851 が行の会社を替える）。
+//   ログイン（同じ auth_user_id の全部のワークスペース）の端末を並べる。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -34,12 +35,13 @@ const jobState = async (id: string) =>
     "select state_id as s, stopped_reason as why from bridge_jobs where id = $1",
     [id],
   );
-/** 同じログインを別の会社にも入れ、同じ部品のセッションの行をそちらにも持たせる */
+/** 同じログインを別の会社にも入れ、今の会社の端末（部品のセッション auth）と、別の会社に結んだ端末を 1 つずつ持たせる
+ *  （1 つの部品のセッションは 1 つの会社にだけ結ぶ。auth_session_id は一意で、同じ auth の行を 2 つの会社に入れない・K-851 と同じ前提） */
 async function twoCompanies(w: MeWorld, auth: string) {
   const co = await h.f.company(`別の会社-${randomUUID().slice(0, 4)}`, "ZZ");
   const there = await h.f.alsoIn(w.member, co.tenantId, co.rootScope);
   const here = await h.session(w.member, { auth, label: "MacBook・Chrome" });
-  const that = await h.session(there, { auth, label: "MacBook・Chrome" });
+  const that = await h.session(there, { label: "iPad・Safari" });
   return { co, there, here, that };
 }
 
@@ -64,39 +66,42 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
     void pc;
   });
 
-  it("K836-API-002 端末は同じログインの全部のワークスペースをまとめて 1 行（同じ部品のセッションの行は 1 つに）・今いない会社の端末も出る・sid が無ければ current はどれも false", async () => {
-    await h.ready();
-    const w = await h.world();
-    const auth = `me-${randomUUID()}`;
-    await twoCompanies(w, auth);
-    await h.session(w.member, { label: "別のブラウザ" });
-    const s = (await h.json(await list(w.member, auth))).data!["sessions"] as any[];
-    expect(s.length).toBe(2);
-    expect(s.filter((x) => x.name === "MacBook・Chrome").length).toBe(1);
-    expect(s.find((x) => x.name === "MacBook・Chrome").current).toBe(true);
-    const none = (await h.json(await list(w.member))).data!["sessions"] as any[];
-    expect(none.every((x) => x.current === false)).toBe(true);
-  });
-
-  it("K836-API-003 切る（画面の端末）：200・revoked true・同じ部品のセッションの全部のワークスペースの行が失効（理由 self_revoked）・セッションは使えなくなる・認証の側の期限も今にする・安全の記録が残る・ほかの端末は生きている・一覧から消える", async () => {
+  it("K836-API-002 端末は同じログインの全部のワークスペースから並べる（1 つの部品のセッション＝1 行・1 つの会社に結ぶ）・今いない会社に結んだ端末も出る・今の端末だけ current true・sid が無ければ current はどれも false", async () => {
     await h.ready();
     const w = await h.world();
     const auth = `me-${randomUUID()}`;
     const { here, that } = await twoCompanies(w, auth);
-    const cur = await h.session(w.member, { label: "今の端末" });
-    const before = await h.num("select count(*) as n from security_events where member_id = $1", [w.member.id]);
-    const r = await drop(w.member, here.id, cur.auth);
+    await h.session(w.member, { label: "別のブラウザ" });
+    const s = (await h.json(await list(w.member, auth))).data!["sessions"] as any[];
+    expect(s.length).toBe(3);
+    expect(s.map((x) => x.name).sort()).toEqual(["MacBook・Chrome", "iPad・Safari", "別のブラウザ"].sort());
+    expect(s.map((x) => x.id)).toEqual(expect.arrayContaining([here.id, that.id]));
+    expect(s.filter((x) => x.current).map((x) => x.id)).toEqual([here.id]);
+    const none = (await h.json(await list(w.member))).data!["sessions"] as any[];
+    expect(none.every((x) => x.current === false)).toBe(true);
+  });
+
+  it("K836-API-003 切る（画面の端末・今いない会社に結んだ端末も）：200・revoked true・その端末の行が失効（理由 self_revoked）・セッションは使えなくなる・認証の側の期限も今にする・安全の記録が残る・ほかの端末は生きている・一覧から消える", async () => {
+    await h.ready();
+    const w = await h.world();
+    const auth = `me-${randomUUID()}`;
+    const { here, that, there } = await twoCompanies(w, auth);
+    const cur = await h.session(w.member, { label: "今の端末", seenMinutesAgo: 0 });
+    const evs = "select count(*) as n from security_events where member_id = any($1::uuid[])";
+    const before = await h.num(evs, [[w.member.id, there.id]]);
+    const r = await drop(w.member, that.id, cur.auth);
     expect(r.status, await r.clone().text()).toBe(200);
     expect((await h.json(r)).data).toEqual({ revoked: true });
-    for (const id of [here.id, that.id]) expect((await reason(id)).r).toBe("self_revoked");
-    expect(await alive(auth)).toBe(0);
+    expect((await reason(that.id)).r).toBe("self_revoked");
+    expect((await reason(here.id)).at).toBeNull();
+    expect(await alive(that.auth)).toBe(0);
+    expect(await alive(auth)).toBe(1);
     expect(await alive(cur.auth)).toBe(1);
-    expect(h.authExpired).toContain(auth);
-    expect(
-      await h.num("select count(*) as n from security_events where member_id = $1", [w.member.id]),
-    ).toBeGreaterThan(before);
+    expect(h.authExpired).toContain(that.auth);
+    expect(h.authExpired).not.toContain(auth);
+    expect(await h.num(evs, [[w.member.id, there.id]])).toBeGreaterThan(before);
     const s = (await h.json(await list(w.member, cur.auth))).data!["sessions"] as any[];
-    expect(s.map((x) => x.name)).toEqual(["今の端末"]);
+    expect(s.map((x) => x.name)).toEqual(["今の端末", "MacBook・Chrome"]);
   });
 
   it("K836-API-004 切る（PC）：PC の行が失効（理由 device_removed）・その PC が受け取って動いている仕事（running・asking）は stopped で理由つき・待っている仕事とほかの PC の仕事は変わらない", async () => {
@@ -149,24 +154,24 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
     expect((await drop(w.member, "not-a-uuid", cur.auth)).status).toBe(422);
   });
 
-  it("K836-API-007 この端末以外をすべて切る：201・revoked は切った端末の数（同じ部品のセッションは 1 つ・PC も 1 台ずつ）・今の端末は生きたまま・ほかの人の端末は変わらない・PC の動いている仕事を止める・認証の側は今の端末のほかを今にする", async () => {
+  it("K836-API-007 この端末以外をすべて切る：201・revoked は切った端末の数（画面・API は 1 つの部品のセッションで 1・別の会社に結んだ端末も 1・PC も 1 台ずつ）・今の端末は生きたまま・ほかの人の端末は変わらない・PC の動いている仕事を止める・認証の側は今の端末のほかを今にする", async () => {
     await h.ready();
     const w = await h.world();
     const auth = `me-${randomUUID()}`;
-    const { here } = await twoCompanies(w, auth);
+    const { here, that } = await twoCompanies(w, auth);
     const cur = await h.session(w.member, { label: "今の端末" });
     const pc = await h.session(w.member, { kind: "bridge", label: "会社の PC" });
     const running = await job(w, w.member, "running", pc.id);
     const mate = await h.session(w.admin);
     const r = await others(w.member, cur.auth);
     expect(r.status, await r.clone().text()).toBe(201);
-    expect((await h.json(r)).data).toEqual({ revoked: 2 });
+    expect((await h.json(r)).data).toEqual({ revoked: 3 });
     expect(await alive(cur.auth)).toBe(1);
-    for (const a of [auth, pc.auth]) expect(await alive(a), a).toBe(0);
-    expect((await reason(here.id)).at).not.toBeNull();
+    for (const a of [auth, that.auth, pc.auth]) expect(await alive(a), a).toBe(0);
+    for (const id of [here.id, that.id]) expect((await reason(id)).r).toBe("self_revoked");
     expect((await jobState(running)).s).toBe("stopped");
     expect(await alive(mate.auth)).toBe(1);
-    expect(h.authExpired).toContain(auth);
+    expect(h.authExpired).toEqual(expect.arrayContaining([auth, that.auth]));
     expect(h.authExpired).not.toContain(cur.auth);
   });
 

@@ -157,7 +157,7 @@ describe("K-849 外す口の後ろ半分（app.member_erase）", () => {
     expect(await alive(w.mgr)).toBe(1);
   });
 
-  it("K849-DB-006 所属・権限・会社の役割：鈴木（営業のメンバー・個別に付けた権限 1）→ 所属の行は deleted_at・権限の行は revoked_at・tenant_memberships は status left・members は deleted_at が入り、4 つの時刻が同じ（1 つの取引）・別の人の所属は変えない", async () => {
+  it("K849-DB-006 所属・権限・会社の役割：鈴木（営業のメンバー・個別に付けた権限 1）→ 所属の行は deleted_at・個別の権限の行は revoked_at・束の権限の行は引き金で消える・tenant_memberships は status left・members は deleted_at が入り、4 つの時刻が同じ（1 つの取引）・別の人の所属は変えない", async () => {
     await h.ready();
     const w = await h.world();
     await h.rows(
@@ -178,10 +178,16 @@ describe("K-849 外す口の後ろ半分（app.member_erase）", () => {
     expect(sm).toHaveLength(1);
     expect(sm[0]!.deleted_at.getTime()).toBe(m.deleted_at.getTime());
     const pm = await h.one<{ revoked_at: Date | null }>(
-      "select revoked_at from permissions where grantee_member_id = $1",
+      "select revoked_at from permissions where grantee_member_id = $1 and bundle_role is null",
       [w.member.id],
     );
     expect(pm.revoked_at).not.toBeNull();
+    expect(
+      await live(
+        "select count(*) as n from permissions where grantee_member_id = $1 and bundle_role is not null",
+        w.member.id,
+      ),
+    ).toBe(0);
     expect(
       await live("select count(*) as n from scope_memberships where member_id = $1 and deleted_at is null", w.mgr.id),
     ).toBe(1);

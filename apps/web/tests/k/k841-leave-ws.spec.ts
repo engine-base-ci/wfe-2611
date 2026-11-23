@@ -1,11 +1,13 @@
 // K-841「ワークスペースから抜ける小窓を口 leaveWorkspace につなぐ：担当が残っている・抜けられる・最後の管理者」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f10 の me-leave・me-leave-ready・me-leave-last-admin（本番と同じ部品 features/F10/account/dialogs.tsx の LeaveDialog・代表 OK 2026-11-22）。
-//   ログイン・外枠・役は本物。自分の読み（getMe・K-833）と抜ける口（K-838）・本人確認の取り直しだけを網の手前で差し替える（f10-ops-kit.ts）。分身の記憶は抜けるといつも消える（選べない・D-128.96）。
+//   ログイン・外枠・役は本物。自分の読み（getMe・K-833）と抜ける口（K-838）・本人確認の取り直しは網の手前で差し替える（f10-ops-kit.ts）。
+//   別の会社の［担当を渡しにいく］［管理者を決めにいく］が呼ぶ切り替えの口（switchWorkspace・K-851）は、この試験の中で差し替える。
+//   分身の記憶は抜けるといつも消える（選べない・D-154.51）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import { signupViaApi } from "../_lib/api";
 import { MOCK_BASE, WS_NAME, openAt, overflowX, passStepUp, stepDlg } from "./f10-kit";
-import { KYOTO_ID, ME_PAIRS, err, me, mockOps, type Me, type MeWorkspace } from "./f10-ops-kit";
+import { KYOTO_ID, ME_PAIRS, err, me, mockOps, ok, type Me, type MeWorkspace, type Reply } from "./f10-ops-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 const PATH = "/account";
@@ -36,6 +38,37 @@ const withKyoto = (o: Partial<MeWorkspace>, current = false): Me => {
 };
 const ASSIGNED = withKyoto({ assigned_total: 2, assigned: TICKETS });
 const LAST = withKyoto({ role: "admin", last_admin: true });
+
+interface SwApi {
+  switches: string[];
+  bodies: unknown[];
+  queue: (...r: Reply[]) => void;
+  hold: () => () => void;
+}
+/** 切り替えの口 switchWorkspace（K-851）の差し替え（f10-ops-kit の後に足す・こちらが先に当たる）。既定は 200 { tenant_id, switched: true } */
+async function mockSwitch(page: Page): Promise<SwApi> {
+  const replies: Reply[] = [];
+  let held: Promise<void> | null = null;
+  const api: SwApi = {
+    switches: [],
+    bodies: [],
+    queue: (...r) => void replies.push(...r),
+    hold: () => {
+      let release = () => {};
+      held = new Promise<void>((res) => (release = res));
+      return () => release();
+    },
+  };
+  await page.route(/\/api\/v1\/me\/workspaces\/[^/]+\/switch$/, async (route: Route, req: Request) => {
+    const id = new URL(req.url()).pathname.split("/").at(-2)!;
+    api.switches.push(id);
+    api.bodies.push(req.postDataJSON() ?? {});
+    if (held) await held;
+    const r = replies.shift() ?? ok({ tenant_id: id, switched: true });
+    await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+  });
+  return api;
+}
 
 let owner: Awaited<ReturnType<typeof signupViaApi>>;
 test.beforeAll(async () => {
@@ -327,17 +360,19 @@ test("K841-UI-017 兼務の人でも会社単位で抜ける（D-154.15）：画
   expect(Object.keys(mk.last("leave")!.body ?? {})).toEqual([]);
 });
 
-test("K841-UI-018 ［担当を渡しにいく］：今いる会社なら /tickets へ移る。別の会社なら押せない形（aria-disabled・title「その会社に切り替えてから渡します」・仮）で、押しても小窓は閉じない", async ({
+test("K841-UI-018 ［担当を渡しにいく］：別の会社なら押せる形で、押すと switchWorkspace をその会社の id で 1 回（体は空）・200 で /tickets を開く。今いる会社なら切り替えずに /tickets へ移る", async ({
   page,
 }) => {
   const mk = await mockOps(page, { me: ASSIGNED });
+  const sw = await mockSwitch(page);
   await openAt(page, owner.token, PATH);
   await open(page);
   const go = dlg(page).getByRole("button", { name: "担当を渡しにいく", exact: true });
-  await expect(go).toHaveAttribute("aria-disabled", "true");
-  await expect(go).toHaveAttribute("title", "その会社に切り替えてから渡します");
-  await go.click({ force: true });
-  await expect(dlg(page)).toBeVisible();
+  await expect(go).not.toHaveAttribute("aria-disabled", "true");
+  await go.click();
+  await expect(page).toHaveURL(/\/tickets/);
+  expect(sw.switches).toEqual([KYOTO_ID]);
+  expect(sw.bodies).toEqual([{}]);
   const base = me();
   mk.state.me = {
     ...base,
@@ -345,31 +380,35 @@ test("K841-UI-018 ［担当を渡しにいく］：今いる会社なら /ticket
       i === 0 ? { ...w, role: "member" as const, last_admin: false, assigned_total: 1, assigned: [TICKETS[0]!] } : w,
     ),
   };
-  await page.reload();
+  await openAt(page, owner.token, PATH);
   await rows(page).first().getByRole("button", { name: "抜ける", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "担当を渡しにいく", exact: true }).click();
   await expect(page).toHaveURL(/\/tickets/);
+  expect(sw.switches).toEqual([KYOTO_ID]);
 });
 
-test("K841-UI-019 ［管理者を決めにいく］：今いる会社なら /members へ移る。別の会社なら押せない形（仮）", async ({
+test("K841-UI-019 ［管理者を決めにいく］：別の会社なら押せる形で、押すと switchWorkspace をその会社の id で 1 回・200 で /members を開く。今いる会社なら切り替えずに /members へ移る", async ({
   page,
 }) => {
   const mk = await mockOps(page, { me: LAST });
+  const sw = await mockSwitch(page);
   await openAt(page, owner.token, PATH);
   await open(page);
-  await expect(dlg(page).getByRole("button", { name: "管理者を決めにいく", exact: true })).toHaveAttribute(
-    "aria-disabled",
-    "true",
-  );
+  const go = dlg(page).getByRole("button", { name: "管理者を決めにいく", exact: true });
+  await expect(go).not.toHaveAttribute("aria-disabled", "true");
+  await go.click();
+  await expect(page).toHaveURL(/\/members/);
+  expect(sw.switches).toEqual([KYOTO_ID]);
   const base = me();
   mk.state.me = {
     ...base,
     workspaces: base.workspaces.map((w, i) => (i === 0 ? { ...w, role: "admin" as const, last_admin: true } : w)),
   };
-  await page.reload();
+  await openAt(page, owner.token, PATH);
   await rows(page).first().getByRole("button", { name: "抜ける", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "管理者を決めにいく", exact: true }).click();
   await expect(page).toHaveURL(/\/members/);
+  expect(sw.switches).toEqual([KYOTO_ID]);
 });
 
 test("K841-UI-020 幅 320・375・768・1024・1440：横のはみ出し 0（数値）。3 つの形の小窓・100 字の会社名・担当 10 件の一覧でも 0", async ({
@@ -408,4 +447,36 @@ test("K841-UI-021 二重の口なし：小窓を開くだけでは自分を読�
   await leave(page).click();
   await expect(kyoto(page)).toHaveCount(0);
   expect(mk.count("me")).toBe(2);
+});
+
+test("K841-UI-022 別の会社への切り替えが断られる：404 は小窓を閉じ・自分を 1 回読み直して行が消え・「そのワークスペースには入れません」（仮）・道は変わらない／503 は小窓の中に E-PAGE-003 の文・開いたまま・もう一度押すと切り替わる／二度押しでも切り替えの口は 1 回", async ({
+  page,
+}) => {
+  const mk = await mockOps(page, { me: ASSIGNED });
+  const sw = await mockSwitch(page);
+  const go = () => dlg(page).getByRole("button", { name: "担当を渡しにいく", exact: true });
+  await openAt(page, owner.token, PATH);
+  await open(page);
+  sw.queue(err(503, "E-PAGE-003"));
+  await go().click();
+  await expect(dlg(page)).toContainText("Kaname の調子が悪くなっています");
+  await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+  const release = sw.hold();
+  await go().dblclick();
+  await expect.poll(() => sw.switches.length).toBe(2);
+  release();
+  await expect(page).toHaveURL(/\/tickets/);
+  expect(sw.switches).toEqual([KYOTO_ID, KYOTO_ID]);
+  await openAt(page, owner.token, PATH);
+  await open(page);
+  const before = mk.count("me");
+  mk.state.me = { ...mk.state.me, workspaces: mk.state.me.workspaces.filter((w) => w.tenant_id !== KYOTO_ID) };
+  sw.queue(err(404, "E-PAGE-001"));
+  await go().click();
+  await expect(dlg(page)).toHaveCount(0);
+  await expect(kyoto(page)).toHaveCount(0);
+  await expect(page.getByText("そのワークスペースには入れません", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+  expect(mk.count("me")).toBe(before + 1);
+  expect(sw.switches.length).toBe(3);
 });

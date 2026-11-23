@@ -63,11 +63,11 @@ describe("K-804 グループを直す・並びを替える口（updateScope）",
   it("K804-API-002 色を直す：6 つのどれかなら 200・6 つ以外・空は 422・色だけ直しても名前と並びは変わらない", async () => {
     await h.ready();
     const w = await h.world();
-    const r = await edit(w.admin, w.jd, { color: "#B91C1C" });
+    const r = await edit(w.admin, w.jd, { color: "coral" });
     expect(r.status).toBe(200);
-    expect((await h.json(r)).data).toMatchObject({ color: "#B91C1C", name: "受託開発" });
+    expect((await h.json(r)).data).toMatchObject({ color: "coral", name: "受託開発" });
     for (const c of ["#FFFFFF", "blue", ""]) expect((await edit(w.admin, w.jd, { color: c })).status, c).toBe(422);
-    expect((await row(w.jd)).color).toBe("#B91C1C");
+    expect((await row(w.jd)).color).toBe("coral");
   });
 
   it("K804-API-003 並びを替える：同じ上のグループの兄弟の中で位置を指す・範囲を超えた値は最後・前からの 0 の行も 1 から振り直す・上のグループが別の兄弟は動かない", async () => {
@@ -299,7 +299,7 @@ describe("K-804 グループを直す・並びを替える口（updateScope）",
   it("K804-API-014 グループの一覧（listScopes・K-60 の口）：1 件に ScopeUpdated と同じ 10 の鍵がある（元の列 layer_id なども残る）・上のグループが先・兄弟は position の順・消したグループと別の会社のグループは出ない・meta.writable は今までどおり", async () => {
     await h.ready();
     const w = await h.world();
-    await edit(w.admin, w.ac, { position: 1, color: "#B91C1C" });
+    await edit(w.admin, w.ac, { position: 1, color: "coral" });
     const gone = await h.addScope(w.tenantId, "消した", "DD", w.eg);
     await h.f.admin.query("update scopes set deleted_at = now() where id = $1", [gone]);
     const r = await h.call(w.admin, "GET", "/scopes");
@@ -311,7 +311,7 @@ describe("K-804 グループを直す・並びを替える口（updateScope）",
       expect(Object.keys(x)).toContain("layer_id");
     }
     expect(j.data.find((x) => x["id"] === w.ac)).toMatchObject({
-      color: "#B91C1C",
+      color: "coral",
       position: 1,
       ticket_prefix: "AC",
       member_count: 0,

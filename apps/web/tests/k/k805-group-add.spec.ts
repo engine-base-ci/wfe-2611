@@ -36,7 +36,7 @@ const scopeBody = (name: string, prefix: string, color: string, layerId: string 
   member_count: 3,
   created_at: "2026-11-23T09:00:00Z",
 });
-const TEAL = "#186F69";
+const TEAL = "teal";
 
 const dlg = (page: Page) => page.getByRole("dialog", { name: "グループを足す", exact: true });
 const addBtn = (page: Page) => page.getByRole("button", { name: "＋ グループ", exact: true });
@@ -86,11 +86,16 @@ const STATES: Record<string, (page: Page, mk: Api) => Promise<void>> = {
     }
   },
   "gr-add-error": async (page, mk) => {
+    // 先に 409（短い名前がもう使われている）を受け、名前を消して押す：口の誤りの字はその欄を直すまで残るので、誤りの字が 2 つ
     mk.queue("createScope", err(409, "E-GRP-010"));
     await open(page);
-    await fill(page, "", "EG");
+    await fill(page, "営業企画", "EG");
+    await submit(page).click();
+    await expect(dlg(page).locator(".k-err")).toHaveCount(1);
+    await nameF(page).fill("");
     await submit(page).click();
     await expect(dlg(page).locator(".k-err")).toHaveCount(2);
+    expect(mk.count("createScope")).toBe(1);
   },
   "gr-layer-add": async (page) => {
     await open(page);
@@ -171,7 +176,7 @@ test("K805-UI-004 表記ゆらぎ：短い名前に全角「ｃｓ」・前後�
   expect(mk.last("createScope")!.body).toMatchObject({ name: "カスタマーサポート", ticket_prefix: "CS" });
 });
 
-test("K805-UI-005 足す（ふつうの形）：体は { name, ticket_prefix: CS, layer_id: 営業の層, manager_member_ids: [佐藤], member_ids: [鈴木, 田中], color: #186F69 }（上のグループ parent_id は送らない）・小窓が閉じ・知らせ「「カスタマーサポート」を足しました」・並びを読み直す（口 2 回）", async ({
+test("K805-UI-005 足す（ふつうの形）：体は { name, ticket_prefix: CS, layer_id: 営業の層, manager_member_ids: [佐藤], member_ids: [鈴木, 田中], color: teal }（上のグループ parent_id は送らない）・小窓が閉じ・知らせ「「カスタマーサポート」を足しました」・並びを読み直す（口 2 回）", async ({
   page,
 }) => {
   const mk = await openList(page);
@@ -232,26 +237,26 @@ test("K805-UI-007 兼務（D-154.15）：2 つのグループに入っている�
   expect(mk.last("createScope")!.body).toMatchObject({ manager_member_ids: [ID.sato], member_ids: [ID.tanaka] });
 });
 
-test("K805-UI-008 色：6 つの色（青緑・赤紫・藍・黄土・朱・若草）を選ぶと体の color が正本の 6 つの値（#186F69・#6D4AA6・#2F4B7C・#B45309・#B91C1C・#4A5563）のどれかになる", async ({
+test("K805-UI-008 色：6 つの色（青緑・赤紫・藍・黄土・朱・若草）を選ぶと体の color が tone の鍵（teal・plum・indigo・amber・coral・sage）のどれかになる", async ({
   page,
 }) => {
   const mk = await openList(page);
   const want: [string, string][] = [
-    ["青緑", "#186F69"],
-    ["赤紫", "#6D4AA6"],
-    ["藍", "#2F4B7C"],
-    ["黄土", "#B45309"],
-    ["朱", "#B91C1C"],
-    ["若草", "#4A5563"],
+    ["青緑", "teal"],
+    ["赤紫", "plum"],
+    ["藍", "indigo"],
+    ["黄土", "amber"],
+    ["朱", "coral"],
+    ["若草", "sage"],
   ];
-  for (const [label, hex] of want) {
+  for (const [label, tone] of want) {
     await open(page);
     await fill(page, "色の確かめ", "cc");
     await dlg(page).getByRole("radio", { name: label, exact: true }).click();
     await expect(dlg(page).getByRole("radio", { name: label, exact: true })).toBeChecked();
     await submit(page).click();
     await expect(dlg(page)).toHaveCount(0);
-    expect(mk.last("createScope")!.body).toMatchObject({ color: hex });
+    expect(mk.last("createScope")!.body).toMatchObject({ color: tone });
   }
   expect(mk.count("createScope")).toBe(6);
 });
@@ -314,7 +319,7 @@ test("K805-UI-011 層は足せたがグループが足せなかった（createSc
 });
 
 // ---------------------------------------------------------------- 口の断り
-test("K805-UI-012 短い名前がもう使われている（409 E-GRP-010）：短い名前の欄の下に「この短い名前は、もう使われています」・名前・層・色・メンバーは残る・直して押し直すと足せる（口 2 回）", async ({
+test("K805-UI-012 短い名前がもう使われている（409 E-GRP-010）：短い名前の欄の下に「この短い名前は、もう使われています」・名前・層・色・メンバーは残る。名前を消して押すと「名前を入れてください」が出て、短い名前の字も残る（誤りの字が 2 つ・口は呼ばない）。名前を戻し短い名前を直すと短い名前の字が消え、押し直すと足せる（口 2 回）", async ({
   page,
 }) => {
   const mk = await openList(page);
@@ -328,7 +333,17 @@ test("K805-UI-012 短い名前がもう使われている（409 E-GRP-010）：�
   await expect(codeF(page)).toHaveAttribute("aria-invalid", "true");
   await expect(nameF(page)).toHaveValue("営業企画");
   await expect(dlg(page).locator(".k-inv-chip")).toHaveCount(1);
+  await nameF(page).fill("");
+  await submit(page).click();
+  await expect(dlg(page).locator(".k-err")).toHaveCount(2);
+  await expect(dlg(page).locator(".k-err")).toContainText([
+    "名前を入れてください",
+    "この短い名前は、もう使われています",
+  ]);
+  expect(mk.count("createScope")).toBe(1);
+  await nameF(page).fill("営業企画");
   await codeF(page).fill("EGP");
+  await expect(dlg(page).locator(".k-err")).toHaveCount(0);
   await submit(page).click();
   await expect(toast(page)).toBeVisible();
   expect(mk.count("createScope")).toBe(2);

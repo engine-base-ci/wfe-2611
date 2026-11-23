@@ -298,4 +298,24 @@ describe("K-811 役割を変える口（updateMemberRole）", () => {
     )[0]!.v;
     expect(ok.ok).toBe(true);
   });
+
+  it("K811-API-016 止めている人の役割を変える：200・company_role は member のまま・主のグループの役割が manager・止めている間は役割の束の権限の行が無い（0080 は status active の人にだけ束を作る）・戻す（status active）と束の行ができる", async () => {
+    await h.ready();
+    const w = await h.world();
+    const bundles = () =>
+      h.num("select count(*) as n from permissions where grantee_member_id = $1 and bundle_role is not null", [
+        w.stopped.id,
+      ]);
+    const r = await role(w, w.admin, w.stopped, { role_key: "manager" });
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect((await h.json(r)).data).toMatchObject({ member_id: w.stopped.id, company_role: "member" });
+    expect(await seat(w.eg, w.stopped.id)).toEqual([{ role: "manager", is_primary: true }]);
+    expect(await bundles()).toBe(0);
+    await h.f.admin.query("update members set suspended_at = null, suspended_by = null where id = $1", [w.stopped.id]);
+    await h.f.admin.query("update tenant_memberships set status = 'active' where member_id = $1 and tenant_id = $2", [
+      w.stopped.id,
+      w.tenantId,
+    ]);
+    expect(await bundles()).toBeGreaterThan(0);
+  });
 });

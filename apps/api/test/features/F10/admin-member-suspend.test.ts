@@ -248,11 +248,17 @@ describe("K-814 一時的に止める（suspendMember）", () => {
 });
 
 describe("K-814 戻す（resumeMember）", () => {
-  it("K814-API-008 戻す：200・鍵がちょうど 3・suspended false・suspended_at null・members と所属の止めが解ける・証跡 member.resume 1 行・切ったセッションは戻らない（入り直し）・担当・所属はそのまま", async () => {
+  it("K814-API-008 戻す：200・鍵がちょうど 3・suspended false・suspended_at null・members と所属の止めが解ける・証跡 member.resume 1 行・切ったセッションは戻らない（入り直し）・担当・所属はそのまま・役割の束の権限の行は止めている間は無く、戻すと作り直される（また操作できる）", async () => {
     await h.ready();
     const w = await h.world();
     const auth = await session(w, w.member.id, "web");
+    const bundles = () =>
+      h.num("select count(*) as n from permissions where grantee_member_id = $1 and bundle_role is not null", [
+        w.member.id,
+      ]);
+    expect(await bundles()).toBeGreaterThan(0);
     await stop(w.admin, w.member);
+    expect(await bundles()).toBe(0);
     const r = await back(w.admin, w.member);
     expect(r.status, await r.clone().text()).toBe(200);
     const d = (await h.json(r)).data as Record<string, unknown>;
@@ -261,6 +267,7 @@ describe("K-814 戻す（resumeMember）", () => {
     expect(await state(w.member.id)).toEqual({ suspended_at: null, suspended_by: null, status: "active" });
     expect(await alive(auth)).toBe(0);
     expect(await h.audits(w.tenantId, "member.resume")).toBe(1);
+    expect(await bundles()).toBeGreaterThan(0);
     expect(
       await h.num("select count(*) as n from scope_memberships where member_id = $1 and deleted_at is null", [
         w.member.id,

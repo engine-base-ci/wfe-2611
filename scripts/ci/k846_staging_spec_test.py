@@ -56,9 +56,9 @@ def body_of(name: str) -> str:
 
 
 def stage11_ops() -> list[str]:
-    """段 11 の葉（親 K-70・K-800〜K-849）の頭の欄 apis: から、口の名前を機械で引く（手で並べない）"""
+    """段 11 の葉（親 K-70・K-800〜K-899。孫の K-848 以降も）の頭の欄 apis: から、口の名前を機械で引く（手で並べない）"""
     ops: set[str] = set()
-    for p in sorted(TICKETS.glob("K-8[0-4][0-9].md")):
+    for p in sorted(TICKETS.glob("K-8[0-9][0-9].md")):
         head = read(p).split("\n---", 1)[0]
         if not re.search(r"^parent: K-70$", head, flags=re.M):
             continue

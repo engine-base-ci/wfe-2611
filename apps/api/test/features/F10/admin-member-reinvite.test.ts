@@ -106,7 +106,7 @@ describe("K-817 外して 30 日のあいだの招き直し（グループと役
     expect(await roleOf(m)).toBe("manager");
   });
 
-  it("K817-API-002 会社の役割は招いた人が選んだ物：外す前はマネージャー（会社の役割 manager）→ メンバーで招き直す → 会社の役割は member・外す前の役割には戻らない（管理者だった人を管理者で戻すには、招く人が管理者を選び本人確認を取り直す）", async () => {
+  it("K817-API-002 会社の役割は招いた人が選んだ物：外す前は管理者（会社の役割 admin・主のグループではマネージャー）→ メンバーで招き直す → 会社の役割は member・外す前の役割には戻らない（管理者だった人を管理者で戻すには、招く人が管理者を選び本人確認を取り直す）", async () => {
     await h.ready();
     const w = await h.world();
     const p = await leaver(w, { role: "admin", main: "manager" });
