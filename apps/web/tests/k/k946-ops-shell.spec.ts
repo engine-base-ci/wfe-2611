@@ -15,6 +15,8 @@ const b64u = (b: Buffer) => b.toString("base64url");
 const MSG = {
   failed:
     "パスキーで入れませんでした。もう一度試してください。入れないときは運営の管理者に、パスキーの登録し直しを頼んでください",
+  // 顧客の側の同意し直しの画面の文（K-53・terms.spec.ts の MSG.required と同じ字）。運営の画面には出ない
+  termsRequired: "利用規約とプライバシーポリシーが新しくなりました。同意してから続けてください",
 } as const;
 const MENU = 'nav[aria-label="運営のメニュー"]';
 const NAV = ["ワークスペース", "問い合わせ", "お知らせ", "請求", "配るもの"] as const;
@@ -258,6 +260,34 @@ test.describe("K-946 /ops の入れ物（入っていない・役が違う）", 
     m.on.shell = () => ({ status: 403, body: { code: "MFA_REQUIRED" } });
     await page.goto(`${local(baseURL)}/ops`);
     await page.waitForURL(/\/ops\/setup$/);
+  });
+
+  // 前は apps/web/tests/features/F1/terms.spec.ts の K53-UI-023（メールとパスワードで入る）が見ていた。運営のログインはパスキーだけ（K-944）なので、画面の分をここで受ける。
+  //   顧客の側は、口が 403・E-AUTH-010 を返すとどの画面からでも /login?step=terms へ移す（lib/terms-gate.ts）。運営の入れ物はその道に乗らない（D-128.172）。
+  //   運営のセッションに規約の待ちの印が立たないこと（本物の DB）は口の側の行が持つ（K-946.md の「前からの試験を替えた所」）
+  test("K946-UI-017 パスキーで入った運営の人は、規約の同意し直しの画面（/login?step=terms）へ移されない。外枠の口が 403・E-AUTH-010 を返しても /ops のままで、数の印だけ出さない。規約の口は呼ばない（D-128.172）", async ({
+    page,
+    baseURL,
+  }) => {
+    const m = await mockApi(page);
+    const nav = page.locator(MENU);
+    const stays = async () => {
+      await expect(nav.locator(".k-nav-item .k-nav-label")).toHaveCount(6);
+      expect(new URL(page.url()).pathname).toBe("/ops");
+      expect(new URL(page.url()).searchParams.get("step")).toBeNull();
+      await expect(page.getByRole("heading", { level: 1, name: /規約/ })).toHaveCount(0);
+      await expect(page.getByText(MSG.termsRequired)).toHaveCount(0);
+    };
+    await signedIn(page, local(baseURL));
+    await stays();
+    m.on.shell = () => ({ status: 403, body: { code: "E-AUTH-010", message: MSG.termsRequired } });
+    const before = m.shellAuth.length;
+    await page.reload();
+    await expect.poll(() => m.shellAuth.length, "読み直しで外枠の口を呼んだ").toBeGreaterThan(before);
+    await page.waitForLoadState("networkidle");
+    await stays();
+    await expect(nav.locator(".k-nav-badge")).toHaveCount(0);
+    expect(m.calls.filter((c) => /\/api\/v1\/auth\/terms\//.test(c))).toEqual([]);
   });
 });
 
