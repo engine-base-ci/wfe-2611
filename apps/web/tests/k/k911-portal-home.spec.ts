@@ -173,7 +173,7 @@ test("K911-UI-002 開く：口が 1 回ずつ・2 つの箱だけ", async ({ pag
   await expect(box(page, "依頼")).toBeVisible();
   await expect(box(page, "見せてもらったチケット")).toBeVisible();
   await expect(page.locator("section.k-f11p-card")).toHaveCount(2);
-  await expect(box(page, "依頼").getByText("（ゲスト）の依頼", { exact: false })).toBeVisible();
+  await expect(box(page, "依頼").getByText(`・ ${GROUP}の依頼`, { exact: true })).toBeVisible();
   expect(count(w, "/api/v1/portal")).toBe(1);
   expect(count(w, "/api/v1/portal/notices")).toBe(1);
 });
@@ -203,7 +203,11 @@ test("K911-UI-005 2 つの箱が空：空の文 2 つ・「依頼を出す」は
   await expect(
     page.getByText("まだ依頼はありません。お願いしたいことがあれば「依頼を出す」から送れます", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("まだ見せてもらったチケットはありません", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText(`まだ見せてもらったチケットはありません。${TENANT} が見せると決めたチケットが、ここに出ます`, {
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "＋ 依頼を出す", exact: true })).toBeEnabled();
 });
 
@@ -230,13 +234,13 @@ test("K911-UI-007 読めない（503）：もう一度で口をもう 1 回呼�
 test("K911-UI-008 お知らせあり：見出しの下に囲みと本文が出る", async ({ page }) => {
   await open(page, world({ notices: [NOTICE] }));
   await expect(page.getByText("メンテナンスのお知らせ", { exact: true })).toBeVisible();
-  await expect(page.getByText(NOTICE.body, { exact: false })).toBeVisible();
+  await expect(page.getByText(NOTICE.body, { exact: true })).toBeVisible();
 });
 
 test("K911-UI-009 お知らせなし・お知らせの口が 503 でもホームは出る", async ({ page }) => {
   await open(page, world());
   await expect(home(page)).toBeVisible();
-  await expect(page.getByText("のお知らせ", { exact: false })).toHaveCount(0);
+  expect(await page.locator("body").innerText()).not.toContain("のお知らせ");
   const w = world({ once: { notices: err(503, "SERVICE_UNAVAILABLE") } });
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await mockWorld(page, w);
@@ -272,7 +276,7 @@ test("K911-UI-012 はじめて入った：ようこそ → 始める → ホー�
 
 test("K911-UI-013 セッション切れ（401）：期限切れの形・ログインへ", async ({ page }) => {
   await open(page, world({ once: { home: err(401, "UNAUTHORIZED") } }));
-  await expect(page.getByText("有効期限", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText("ログインが切れました。", { exact: true })).toBeVisible();
   await expect(page.locator("section.k-f11p-card")).toHaveCount(0);
   await page
     .getByRole("button", { name: /ログイン/ })
@@ -283,7 +287,7 @@ test("K911-UI-013 セッション切れ（401）：期限切れの形・ログ�
 
 test("K911-UI-014 社内の人（403）：見られない形で、依頼や題は出ない", async ({ page }) => {
   await open(page, world({ once: { home: err(403, "FORBIDDEN") } }));
-  await expect(page.getByText("見られません", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText(/^.+は見られません$/).first()).toBeVisible();
   const text = await page.locator("main").innerText();
   for (const s of [GROUP, REQS[0]!.title, TICKETS[0]!.title]) expect(text).not.toContain(s);
 });

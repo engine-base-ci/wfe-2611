@@ -25,20 +25,25 @@ export interface Guest {
 }
 
 // ---------------------------------------------------------------- 社内：ゲストのグループを作る・招く（段 9 の本物の画面・K-874）
-export const guestTabs = (page: Page): Locator => page.getByRole("navigation", { name: "メンバーとゲスト", exact: true });
+export const guestTabs = (page: Page): Locator =>
+  page.getByRole("navigation", { name: "メンバーとゲスト", exact: true });
 /** メンバーの画面 → 「ゲスト」のタブ */
 export async function openGuests(page: Page): Promise<void> {
   expect((await page.goto("/members"))?.status(), "メンバーの画面が開ける").toBe(200);
-  await guestTabs(page).getByRole("link", { name: /^ゲスト \d+$/ }).click();
+  await guestTabs(page)
+    .getByRole("link", { name: /^ゲスト \d+$/ })
+    .click();
   await expect(page.locator(SEC).getByRole("heading", { name: "ゲスト", level: 1, exact: true })).toBeVisible();
 }
 /** ゲストのタブの「＋ ゲストのグループを作る」→ 名前と届け先（先頭の社内のグループ）→「作る」。グループの id を返す */
 export async function createGroupOnScreen(page: Page, name: string): Promise<string> {
   await page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true }).first().click();
   const d = page.locator(DLG);
-  await d.getByLabel("名前", { exact: false }).first().fill(name);
-  await d.getByLabel(/^依頼が届く社内のグループ/).selectOption({ index: 0 });
-  const res = page.waitForResponse((r) => r.request().method() === "POST" && /\/api\/v1\/guest-groups$/.test(new URL(r.url()).pathname));
+  await d.getByLabel("名前 必須", { exact: true }).fill(name);
+  await d.getByLabel("依頼が届く社内のグループ 必須", { exact: true }).selectOption({ index: 0 });
+  const res = page.waitForResponse(
+    (r) => r.request().method() === "POST" && /\/api\/v1\/guest-groups$/.test(new URL(r.url()).pathname),
+  );
   await d.getByRole("button", { name: "作る", exact: true }).click();
   expect((await res).status(), "ゲストのグループを作る口が受ける").toBe(201);
   return groupIdOf(name);
@@ -46,11 +51,13 @@ export async function createGroupOnScreen(page: Page, name: string): Promise<str
 /** グループの行の「このゲストのグループに招く」→ メールを足す →「招く」。招待の口の答えの番号を返す */
 export async function inviteGuestOnScreen(page: Page, groupName: string, email: string): Promise<number> {
   const row = page.locator(".k-inv-group").filter({ hasText: groupName });
-  await row.getByRole("button", { name: /このゲストのグループに招く/ }).click();
+  await row.getByRole("button", { name: "＋ このゲストのグループに招く", exact: true }).click();
   const d = page.locator(DLG);
-  await d.getByLabel("メール").fill(email);
+  await d.getByLabel("メール 必須", { exact: true }).fill(email);
   await d.getByRole("button", { name: "足す", exact: true }).click();
-  const res = page.waitForResponse((r) => r.request().method() === "POST" && /\/api\/v1\/invitations$/.test(new URL(r.url()).pathname));
+  const res = page.waitForResponse(
+    (r) => r.request().method() === "POST" && /\/api\/v1\/invitations$/.test(new URL(r.url()).pathname),
+  );
   await d.getByRole("button", { name: /^(\d+ 人を)?招く$/ }).click();
   return (await res).status();
 }
@@ -69,14 +76,17 @@ export async function guestByLink(browser: Browser, link: string, email: string,
   expect((await page.goto(link))?.status(), "招待のリンクの先が開ける").toBe(200);
   await page.getByLabel("名前", { exact: true }).fill(name);
   await page.getByLabel("パスワード", { exact: true }).fill(PW);
-  await page.getByRole("button", { name: "参加する" }).click();
+  await page.getByRole("button", { name: "参加する", exact: true }).click();
   await expect.poll(() => new URL(page.url()).pathname, { message: "招待の画面を離れる" }).not.toMatch(/^\/invite\//);
   const [u] = await admin<{ id: string }>('select id from kaname_auth."user" where email = $1', [email]);
   await addTestEntry(u!.id); // 入り方を 1 つ持つ人にする（付けるまで進めない・K-321）
   await page.goto("/portal");
   const token = await page.evaluate(() => window.localStorage.getItem("kaname.token"));
   expect(token, "ログインの印を持つ").toBeTruthy();
-  const [m] = await admin<{ id: string }>("select m.id from members m where m.auth_user_id = $1 and m.deleted_at is null", [u!.id]);
+  const [m] = await admin<{ id: string }>(
+    "select m.id from members m where m.auth_user_id = $1 and m.deleted_at is null",
+    [u!.id],
+  );
   return { memberId: m!.id, authUserId: u!.id, email, name, token: token!, ctx, page };
 }
 /** 招待の行を置いて受ける口を通し（画面の招く・メールは通らない）、ゲストのブラウザを返す（prep.ts の teammate のゲスト版） */
@@ -92,7 +102,9 @@ export async function guestBySql(browser: Browser, me: Newcomer, groupId: string
   if (r.status !== 201) throw new Error(`招待を受ける口が ${r.status}`);
   const [u] = await admin<{ id: string }>('select id from kaname_auth."user" where email = $1', [email]);
   await addTestEntry(u!.id);
-  const [m] = await admin<{ id: string }>("select id from members where auth_user_id = $1 and deleted_at is null", [u!.id]);
+  const [m] = await admin<{ id: string }>("select id from members where auth_user_id = $1 and deleted_at is null", [
+    u!.id,
+  ]);
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await loginAs(page, r.json.data.token);
@@ -110,13 +122,17 @@ export const TICKET_MSG_RE = /^\/api\/v1\/portal\/tickets\/[^/]+\/messages$/;
 /** ゲストの画面の「＋ 依頼を出す」→ 何をしてほしいかを書く →「依頼を出す」。依頼を出す口の答えの番号と、できた依頼の id を返す */
 export async function requestOnScreen(page: Page, text: string): Promise<{ status: number; id: string | null }> {
   await page.goto("/portal");
-  await page.getByRole("link", { name: /^＋ 依頼を出す$/ }).or(page.getByRole("button", { name: /^＋ 依頼を出す$/ })).first().click();
-  await expect(page.getByRole("heading", { level: 1, name: "依頼を出す" })).toBeVisible();
-  await page.getByLabel("何をしてほしいか").fill(text);
+  await page
+    .getByRole("link", { name: /^＋ 依頼を出す$/ })
+    .or(page.getByRole("button", { name: /^＋ 依頼を出す$/ }))
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "依頼を出す", exact: true })).toBeVisible();
+  await page.getByLabel("何をしてほしいか*", { exact: true }).fill(text);
   const res = answered(page, "POST", REQ_CREATE_RE);
   await page.getByRole("button", { name: "依頼を出す", exact: true }).click();
   const r = await res;
-  const id = r.status() === 201 ? (((await r.json()) as { data: { id: string } }).data.id) : null;
+  const id = r.status() === 201 ? ((await r.json()) as { data: { id: string } }).data.id : null;
   return { status: r.status(), id };
 }
 /** ゲストの画面に出ている字全部（期限・担当などが出ていないことを見る） */
@@ -126,14 +142,14 @@ export const textOf = (page: Page): Promise<string> => page.locator("body").inne
 /** 届いた依頼の 1 件を開く（/requests/:id）。題が見えるまで待つ */
 export async function openRequest(page: Page, id: string, title: RegExp | string): Promise<void> {
   expect((await page.goto(`/requests/${id}`))?.status(), "届いた依頼が開ける").toBe(200);
-  await expect(page.getByText(title).first()).toBeVisible();
+  await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
 }
 /** 「チケットを作る」→ 小窓：担当（先頭の人）・期限を入れて「作る」。口の答えの番号を返す（見せる相手は最初から入っている） */
 export async function acceptOnScreen(page: Page, due: string): Promise<number> {
   await page.getByRole("button", { name: "チケットを作る", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "チケットを作る" });
-  await d.getByLabel("担当").selectOption({ index: 1 });
-  await d.getByLabel("期限").fill(due);
+  const d = page.getByRole("dialog", { name: "チケットを作る", exact: true });
+  await d.getByLabel("担当", { exact: true }).selectOption({ index: 1 });
+  await d.getByLabel("期限*", { exact: true }).fill(due);
   const res = answered(page, "POST", /^\/api\/v1\/client_requests\/[^/]+\/accept$/);
   await d.getByRole("button", { name: "作る", exact: true }).click();
   return (await res).status();
@@ -151,12 +167,17 @@ export const requestsOf = (groupId: string) =>
     [groupId],
   );
 export const ticketRow = async (id: string) =>
-  (await admin<{ id: string; title: string; due_on: string | null; assignee_member_id: string | null }>(
-    "select id, title, due_on::text, assignee_member_id from tickets where id = $1",
-    [id],
-  ))[0]!;
+  (
+    await admin<{ id: string; title: string; due_on: string | null; assignee_member_id: string | null }>(
+      "select id, title, due_on::text, assignee_member_id from tickets where id = $1",
+      [id],
+    )
+  )[0]!;
 export const sharesOf = (ticketId: string) =>
-  admin<{ guest_group_id: string }>("select guest_group_id from ticket_guest_shares where ticket_id = $1 and deleted_at is null order by guest_group_id", [ticketId]);
+  admin<{ guest_group_id: string }>(
+    "select guest_group_id from ticket_guest_shares where ticket_id = $1 and deleted_at is null order by guest_group_id",
+    [ticketId],
+  );
 /** その人の受け箱（inapp）の行の種類（古い順） */
 export const inboxKinds = async (memberId: string): Promise<string[]> =>
   (
@@ -165,7 +186,8 @@ export const inboxKinds = async (memberId: string): Promise<string[]> =>
       [memberId],
     )
   ).map((r) => r.k);
-export const inboxCount = async (memberId: string, kind: string): Promise<number> => (await inboxKinds(memberId)).filter((k) => k === kind).length;
+export const inboxCount = async (memberId: string, kind: string): Promise<number> =>
+  (await inboxKinds(memberId)).filter((k) => k === kind).length;
 /** チケットの段を、仕組みの段の鍵で動かす（段の変え方の画面は段 5・7 の単体が持つ。ここは変わった後に先方が読み直すつなぎ目） */
 export async function stageTo(ticketId: string, key: "doing" | "checking" | "done"): Promise<void> {
   await admin(
@@ -185,7 +207,9 @@ export async function detailTo(ticketId: string, text: string): Promise<void> {
 // ---------------------------------------------------------------- 早く作る道（画面の道は M1 が通る・ここは M3 の頭の用意）
 /** ゲストのグループを DB に 1 つ作る（画面で作る道は K-874・M1 が通る）。届け先は社内の 1 人目のグループ */
 export async function groupBySql(me: Newcomer, name: string): Promise<string> {
-  const [m] = await admin<{ t: string; s: string }>("select tenant_id as t, scope_id as s from members where id = $1", [me.memberId]);
+  const [m] = await admin<{ t: string; s: string }>("select tenant_id as t, scope_id as s from members where id = $1", [
+    me.memberId,
+  ]);
   const [g] = await admin<{ id: string }>(
     "insert into guest_groups (tenant_id, name, request_scope_id) values ($1, $2, $3) returning id",
     [m!.t, name, m!.s],
@@ -205,7 +229,11 @@ export async function callAs(
     async ([url, m, tok, k, b]) => {
       const res = await fetch(url, {
         method: m,
-        headers: { "content-type": "application/json", authorization: `Bearer ${tok}`, ...(k ? { "idempotency-key": k } : {}) },
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${tok}`,
+          ...(k ? { "idempotency-key": k } : {}),
+        },
         ...(b ? { body: b } : {}),
       });
       return { status: res.status, json: (await res.json().catch(() => ({}))) as { data?: Record<string, unknown> } };

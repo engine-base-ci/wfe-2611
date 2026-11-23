@@ -275,7 +275,7 @@ test("K913-UI-006 依頼から作ったチケット：やり取りの頭に依�
   await open(page, world({ fromRequest: true, title: "12 月分の作業報告書を作って送る" }));
   const chat = sec(page, "このチケットのやり取り");
   await expect(chat.getByText("依頼のやり取り", { exact: true })).toBeVisible();
-  await expect(chat.getByText("12 月分の作業報告書もほしいです。", { exact: false })).toBeVisible();
+  await expect(chat.getByText("12 月分の作業報告書もほしいです。", { exact: true })).toBeVisible();
   await expect(chat.getByText("ここからチケットのやり取り", { exact: true })).toBeVisible();
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await mockWorld(page, world());
@@ -293,7 +293,9 @@ test("K913-UI-007 やり取りに書く：POST 1 回・欄が空・最後に足�
   await expect.poll(() => posts(w).length).toBe(1);
   expect(JSON.parse(posts(w)[0]!.body ?? "{}")).toEqual({ body: "宛先は山田でお願いします。" });
   await expect(reply(page)).toHaveValue("");
-  await expect(sec(page, "このチケットのやり取り").getByText("宛先は山田でお願いします。")).toBeVisible();
+  await expect(
+    sec(page, "このチケットのやり取り").getByText("宛先は山田でお願いします。", { exact: true }),
+  ).toBeVisible();
 });
 
 test("K913-UI-008 空は送れず・二度押しは 1 回", async ({ page }) => {
@@ -314,7 +316,7 @@ test("K913-UI-009 送れなかった（503）：文が出て書いた内容が�
   await open(page, w);
   await reply(page).fill("よろしくお願いします。");
   await sendBtn(page).click();
-  await expect(page.getByText("送れませんでした", { exact: false })).toBeVisible();
+  await expect(page.getByText("送れませんでした", { exact: true })).toBeVisible();
   await expect(reply(page)).toHaveValue("よろしくお願いします。");
   await sendBtn(page).click();
   await expect(reply(page)).toHaveValue("");
@@ -323,7 +325,7 @@ test("K913-UI-009 送れなかった（503）：文が出て書いた内容が�
 
 test("K913-UI-010 見せていないチケットを直に開く（404）：見られない形で題や本文は出ない", async ({ page }) => {
   await open(page, world({ once: { get: err(404, "NOT_FOUND") } }));
-  await expect(page.getByText("この仕事は見られません", { exact: false })).toBeVisible();
+  await expect(page.getByText("この仕事は見られません", { exact: true })).toBeVisible();
   const text = await page.locator("main").innerText();
   for (const s of ["11月分の請求書", "保守費", "作業を始めました"]) expect(text).not.toContain(s);
   await page.getByRole("button", { name: "やり取りに戻る", exact: true }).click();
@@ -337,14 +339,14 @@ test("K913-UI-011 開いている間に見せるのをやめられた（書く�
   await open(page, w);
   await reply(page).fill("もう一件お願いします。");
   await sendBtn(page).click();
-  await expect(page.getByText("この仕事は見られません", { exact: false })).toBeVisible();
+  await expect(page.getByText("この仕事は見られません", { exact: true })).toBeVisible();
   await expect(page.locator("main")).not.toContainText("作業を始めました");
   await expect(reply(page)).toHaveCount(0);
 });
 
 test("K913-UI-012 セッション切れ（401）はログインへ・403 は見られない形", async ({ page }) => {
   await open(page, world({ once: { get: err(403, "FORBIDDEN") } }));
-  await expect(page.getByText("この仕事は見られません", { exact: false })).toBeVisible();
+  await expect(page.getByText("この仕事は見られません", { exact: true })).toBeVisible();
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await mockWorld(page, world({ once: { get: err(401, "UNAUTHORIZED") } }));
   await page.goto(PATH);
@@ -386,7 +388,7 @@ test("K913-UI-015 同じグループの別の人の書き込みも並ぶ", async
   await open(page, world({ messages: [...CHAT, other] }));
   const chat = sec(page, "このチケットのやり取り");
   await expect(chat.getByText("鈴木 健太 様", { exact: true })).toBeVisible();
-  await expect(chat.getByText("こちらでも確認しました。")).toBeVisible();
+  await expect(chat.getByText("こちらでも確認しました。", { exact: true })).toBeVisible();
   await expect(reply(page)).toBeEnabled();
 });
 
@@ -433,7 +435,7 @@ test("K913-UI-019 書き込みの HTML は文字として出る（スクリプ�
     text: `<img src=x onerror="window.__zt8=1">確認しました`,
   };
   await open(page, world({ messages: [evil] }));
-  await expect(page.getByText("確認しました", { exact: false })).toBeVisible();
+  await expect(page.getByText(evil.text, { exact: true })).toBeVisible();
   await expect(page.locator("main img")).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __zt8?: number }).__zt8)).toBeUndefined();
 });

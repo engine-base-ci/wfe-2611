@@ -216,9 +216,11 @@ test("K871-UI-007 ゲストに見せる小窓（tk-share・tk-share-empty）：�
   await guard(page);
   await openState(page, "tk-share", 1440);
   const dlg = page.getByRole("dialog");
-  await expect(dlg.getByText(SEIKO)).toBeVisible();
-  await expect(dlg.getByText("京蟻システム株式会社（ゲスト）")).toBeVisible();
-  await expect(dlg.getByText("合同会社ミナト（ゲスト）")).toBeVisible();
+  await expect(
+    dlg.getByText(`${SEIKO}山田 花子 様・鈴木 健太 様 ほか（3 人・招待中 1）`, { exact: true }),
+  ).toBeVisible();
+  await expect(dlg.getByText("京蟻システム株式会社（ゲスト）大橋 誠 様（1 人）", { exact: true })).toBeVisible();
+  await expect(dlg.getByText("合同会社ミナト（ゲスト）小林 様（1 人）", { exact: true })).toBeVisible();
   await openState(page, "tk-share-empty", 1440);
   await expect(page.getByText("ゲストのグループがまだありません", { exact: true })).toBeVisible();
   await expect(
@@ -233,7 +235,7 @@ test("K871-UI-008 見せた後（tk-shown・tk-shown-readonly・tk-from-request�
 }) => {
   await guard(page);
   await openState(page, "tk-shown", 1440);
-  await expect(page.getByText(SEIKO).first()).toBeVisible();
+  await expect(page.getByText(SEIKO, { exact: true }).first()).toBeVisible();
   await expect(page.getByText("ゲストに見えるやり取り", { exact: true })).toBeVisible();
   await openState(page, "tk-from-request", 1440);
   await expect(page.getByText("ゲストに見えるやり取り", { exact: true })).toBeVisible();
@@ -262,9 +264,9 @@ test("K871-UI-010 メンバーの画面（mb-list・mb-guests）：ゲストの�
 }) => {
   await guard(page);
   await openState(page, "mb-guests", 1440);
-  await expect(page.getByText(SEIKO).first()).toBeVisible();
+  await expect(page.getByText(SEIKO, { exact: true }).first()).toBeVisible();
   await openState(page, "mb-list", 1440);
-  await expect(page.getByText(SEIKO)).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText(SEIKO);
 });
 
 test("K871-UI-011 招くの小窓（mb-add・mb-add-pick・mb-add-group-new・mb-add-created・mb-add-from-group）：題「招く」・役割「ゲスト」とゲストのグループの選び肢・最後に「＋ 新しいゲストのグループを作る」", async ({
@@ -278,9 +280,9 @@ test("K871-UI-011 招くの小窓（mb-add・mb-add-pick・mb-add-group-new・mb
   await openState(page, "mb-add-group-new", 1440);
   await expect(page.getByText("ゲストのグループを作る", { exact: true }).first()).toBeVisible();
   await openState(page, "mb-add-created", 1440);
-  await expect(page.getByText(SEIKO).first()).toBeVisible();
+  await expect(page.getByText(SEIKO, { exact: true }).first()).toBeVisible();
   await openState(page, "mb-add-from-group", 1440);
-  await expect(page.getByText(SEIKO).first()).toBeVisible();
+  await expect(page.getByText(SEIKO, { exact: true }).first()).toBeVisible();
 });
 
 test("K871-UI-012 ゲストのグループの作る・名前を直す・消す（mb-group-new・mb-group-new-dup・mb-group-menu・mb-group-rename・mb-group-delete）：題と、同じ名前の入力の誤りの字、消す確かめの「チケットは残る」の字", async ({
@@ -290,7 +292,9 @@ test("K871-UI-012 ゲストのグループの作る・名前を直す・消す�
   await openState(page, "mb-group-new", 1440);
   await expect(page.getByText("ゲストのグループを作る", { exact: true }).first()).toBeVisible();
   await openState(page, "mb-group-new-dup", 1440);
-  await expect(page.getByText("同じ名前のゲストのグループがあります", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText("同じ名前のゲストのグループがあります。別の名前にしてください", { exact: true }),
+  ).toBeVisible();
   await openState(page, "mb-group-menu", 1440);
   await expect(page.getByRole("menuitem", { name: "名前を直す", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "消す", exact: true })).toBeVisible();

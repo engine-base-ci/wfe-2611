@@ -229,8 +229,8 @@ test("K905-UI-002 詳細を開くと見せる相手の口を 1 回だけ読む�
   await expect(sec(page).locator(".k-badge")).toHaveText("社内だけ");
   await expect(sec(page)).toContainText("ゲストには見えません");
   await expect(sec(page).getByRole("button")).toHaveCount(1);
-  await expect(page.getByRole("complementary", { name: "チケットのパネル" })).not.toContainText("取引先");
-  const cls = page.getByRole("region", { name: "分類" }).locator("dt");
+  await expect(page.getByRole("complementary", { name: "チケットのパネル", exact: true })).not.toContainText("取引先");
+  const cls = page.getByRole("region", { name: "分類", exact: true }).locator("dt");
   await expect(cls).toHaveText(["グループ", "分類", "節目", "優先度", "親"]);
 });
 
@@ -266,7 +266,7 @@ test("K905-UI-004 見せる：2 つ選んで「決める」を押すと PATCH �
   expect(s.patches).toHaveLength(1);
   expect([...(s.patches[0]!.body.add ?? [])].sort()).toEqual([GG.seiko.id, GG.kyogi.id].sort());
   expect(s.patches[0]!.body.remove ?? []).toEqual([]);
-  const list = sec(page).getByRole("list", { name: "見せている相手" });
+  const list = sec(page).getByRole("list", { name: "見せている相手", exact: true });
   await expect(list.locator("li")).toHaveText([GG.seiko.name, GG.kyogi.name]);
   for (const n of NOTES) await expect(sec(page)).toContainText(n);
   await expect(sec(page).getByRole("button", { name: "相手を選ぶ", exact: true })).toBeVisible();
@@ -286,7 +286,7 @@ test("K905-UI-005 相手を変える：見せている小窓は見せている�
   await pick(page, GG.minato);
   await decide(page).click();
   expect(s.patches[0]!.body).toEqual({ add: [GG.minato.id], remove: [GG.kyogi.id] });
-  await expect(sec(page).getByRole("list", { name: "見せている相手" }).locator("li")).toHaveText([
+  await expect(sec(page).getByRole("list", { name: "見せている相手", exact: true }).locator("li")).toHaveText([
     GG.seiko.name,
     GG.minato.name,
   ]);
@@ -377,7 +377,7 @@ test("K905-UI-010 二度押し：答えを止めたまま「決める」を 2 �
   await decide(page).click({ force: true });
   expect(s.patches).toHaveLength(1);
   release();
-  await expect(sec(page).getByRole("list", { name: "見せている相手" })).toBeVisible();
+  await expect(sec(page).getByRole("list", { name: "見せている相手", exact: true })).toBeVisible();
   expect(s.patches).toHaveLength(1);
 });
 
@@ -386,7 +386,9 @@ test("K905-UI-011 読むだけの人（口の答えが can_change=false）：ボ
 }) => {
   const s = await mockShares(page, { shared: [GG.seiko], canChange: false });
   await open(page, owner.token);
-  await expect(sec(page).getByRole("list", { name: "見せている相手" }).locator("li")).toHaveText([GG.seiko.name]);
+  await expect(sec(page).getByRole("list", { name: "見せている相手", exact: true }).locator("li")).toHaveText([
+    GG.seiko.name,
+  ]);
   for (const name of ["相手を選ぶ", "見せるのをやめる"]) {
     const b = sec(page).getByRole("button", { name, exact: true });
     await expect(b).toHaveAttribute("aria-disabled", "true");
@@ -443,7 +445,10 @@ test("K905-UI-014 幅 1024・1440：区画と小窓で横のはみ出し 0・小
       await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
       `幅 ${w}`,
     ).toBeLessThanOrEqual(0);
-    const heads = await page.getByRole("complementary", { name: "チケットのパネル" }).locator("h2").allInnerTexts();
+    const heads = await page
+      .getByRole("complementary", { name: "チケットのパネル", exact: true })
+      .locator("h2")
+      .allInnerTexts();
     expect(heads.indexOf("ゲストに見せる"), "分類の後").toBeGreaterThan(heads.indexOf("分類"));
     expect(heads.indexOf("ゲストに見せる"), "本文の目次の前").toBeLessThan(heads.indexOf("本文の目次"));
     await sec(page).getByRole("button", { name: "ゲストに見せる", exact: true }).click();

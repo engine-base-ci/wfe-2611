@@ -44,8 +44,8 @@ const MSG = {
   sharePanel: "ゲストに見せる", // 右のパネルの区画・見せる小窓の題・「見せる」ボタン
   unshare: "見せるのをやめる",
   decide: "決める",
-  notVisible: "は見られません", // 「この仕事は見られません」・「この依頼は見られません」
-  noPermission: "見られません", // ゲストでなくなった人の画面（403）
+  notVisible: "この仕事は見られません", // 見せていないチケットを直に開いたとき（NotVisible what="この仕事"・モック /dev/mock/f11 の CP の状態）
+  noPermission: "このページは見られません", // ゲストでなくなった人の先方の場所（403 は「見られません」の形・K911-UI-014・NotVisible の既定 what="このページ"）
   sharedKind: "ticket.guest_shared",
 } as const;
 const SECTIONS = {
@@ -79,7 +79,7 @@ async function ready(page: Page, browser: Parameters<typeof guestBySql>[0], tag:
 }
 const openTicket = async (page: Page, id: string, title: string): Promise<void> => {
   expect((await page.goto(`/tickets/${id}`))?.status()).toBe(200);
-  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
 };
 const panel = (page: Page) => page.getByRole("region", { name: MSG.sharePanel, exact: true });
 /** 詳細の右のパネルの「ゲストに見せる」→ 小窓でグループの箱を付けて「決める」。見せる口の答えの番号を返す */
@@ -89,7 +89,7 @@ async function shareOnScreen(page: Page, names: string[]): Promise<number> {
     .or(panel(page).getByRole("button", { name: "相手を選ぶ", exact: true }))
     .first()
     .click();
-  const d = page.getByRole("dialog", { name: MSG.sharePanel });
+  const d = page.getByRole("dialog", { name: MSG.sharePanel, exact: true });
   for (const n of names) await d.getByRole("checkbox", { name: new RegExp(n) }).check();
   const res = answered(page, "PATCH", /^\/api\/v1\/tickets\/[^/]+\/guest-shares$/);
   await d.getByRole("button", { name: MSG.decide, exact: true }).click();
@@ -111,7 +111,7 @@ async function guestOpens(g: Guest, id: string): Promise<number> {
 const homeHas = async (g: Guest, title: string): Promise<boolean> => {
   await g.page.goto("/portal");
   await expect(g.page.getByRole("heading", { level: 1 })).toBeVisible();
-  return (await g.page.getByText(title).count()) > 0;
+  return (await textOf(g.page)).includes(title); // 出ない（false）を見る所が 3 つあるので、部分の字で探す形をやめて画面の字全部で見る
 };
 
 test("K920-M3-01 既定は見えない → 見せる → 見える → 外すとすぐ見えない：社内のチケットは既定でゲストに見えない（一覧にも直に開いても）。画面で見せるとグループの人の受け箱に 1 件（メールなし）・外すと送らず・見せ直すとまた 1 件", async ({
@@ -122,7 +122,7 @@ test("K920-M3-01 既定は見えない → 見せる → 見える → 外すと
   // 既定：見えない
   expect(await homeHas(r.a1, r.title), "一覧に出ない").toBe(false);
   expect(await guestOpens(r.a1, r.t), "直に開いても 404").toBe(404);
-  await expect(r.a1.page.getByText(MSG.notVisible).first()).toBeVisible();
+  await expect(r.a1.page.getByText(MSG.notVisible, { exact: true }).first()).toBeVisible();
   await openTicket(page, r.t, r.title);
   await expect(panel(page)).toContainText("社内だけ");
   // 見せる（画面）
@@ -132,7 +132,7 @@ test("K920-M3-01 既定は見えない → 見せる → 見える → 外すと
   // 入り直さずにゲストの画面に効く
   expect(await homeHas(r.a1, r.title), "一覧に出る").toBe(true);
   expect(await guestOpens(r.a1, r.t)).toBe(200);
-  await expect(r.a1.page.getByRole("heading", { level: 1, name: r.title })).toBeVisible();
+  await expect(r.a1.page.getByRole("heading", { level: 1, name: r.title, exact: true })).toBeVisible();
   await expect.poll(() => inboxCount(r.a1.memberId, MSG.sharedKind), "ゲストの受け箱に 1 件").toBe(1);
   expect(box.mails(r.a1.email, /チケット|見せ/), "メールは出ない").toHaveLength(0);
   // 外す（画面）→ すぐ見えない・知らせは増えない
@@ -167,9 +167,9 @@ test("K920-M3-02 グループどうしは見えない：A だけに見せると 
   expect(await guestOpens(r.b1, r.t)).toBe(200);
   // A のゲストの書き込みは B に見えない
   await guestOpens(r.a1, r.t);
-  await r.a1.page.getByLabel("やり取りに書く").fill("Ａ社だけの書き込み");
+  await r.a1.page.getByLabel("やり取りに書く", { exact: true }).fill("Ａ社だけの書き込み");
   await r.a1.page.getByRole("button", { name: "送る", exact: true }).click();
-  await expect(r.a1.page.getByText("Ａ社だけの書き込み")).toBeVisible();
+  await expect(r.a1.page.getByText("Ａ社だけの書き込み", { exact: true })).toBeVisible();
   await guestOpens(r.b1, r.t);
   expect(await textOf(r.b1.page), "別のグループの書き込みは見えない").not.toContain("Ａ社だけの書き込み");
   // B の依頼は A に見えない（依頼もグループ単位）
@@ -195,7 +195,7 @@ test("K920-M3-03 見せる前の社内の話・社内の変更は先方に効か
   expect(await shareOnScreen(page, [`Ａ社 m3-03`])).toBe(200);
   expect((await postTicketMessage(page, r.me.token, r.t, AFTER)).status).toBe(201);
   expect(await guestOpens(r.a1, r.t)).toBe(200);
-  await expect(r.a1.page.getByText(AFTER)).toBeVisible();
+  await expect(r.a1.page.getByText(AFTER, { exact: true })).toBeVisible();
   expect(await textOf(r.a1.page), "見せる前の社内の話は見えない").not.toContain(BEFORE);
   // 社内が期限・担当を変える（ゲストの答えは変わらず、期限・担当の字は出ない）
   const newDue = new Date(Date.now() + 9 * 3600_000 + 30 * 86400_000).toISOString().slice(0, 10);
@@ -227,7 +227,7 @@ test("K920-M3-04 ゲストのグループを消す（K-927・K-928）：画面�
     .getByRole("link", { name: /^ゲスト \d+$/ })
     .click();
   const row = page.locator(".k-inv-group").filter({ hasText: `Ａ社 m3-05` });
-  await row.getByRole("button", { name: /のほかの操作$/ }).click();
+  await row.getByRole("button", { name: `Ａ社 m3-05のほかの操作`, exact: true }).click();
   await page.getByRole("menuitem", { name: "消す", exact: true }).click();
   const del = answered(page, "DELETE", /^\/api\/v1\/guest-groups\/[^/]+$/);
   await page.getByRole("dialog").getByRole("button", { name: "消す", exact: true }).click();
@@ -241,7 +241,7 @@ test("K920-M3-04 ゲストのグループを消す（K-927・K-928）：画面�
   await r.a1.page.goto("/portal");
   await expect(
     r.a1.page
-      .getByText(MSG.noPermission)
+      .getByText(MSG.noPermission, { exact: true })
       .or(r.a1.page.getByRole("heading", { name: /ログイン/ }))
       .first(),
   ).toBeVisible();

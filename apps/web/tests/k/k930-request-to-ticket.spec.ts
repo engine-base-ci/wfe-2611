@@ -212,7 +212,7 @@ for (const [mock, path, step] of [
             const d = dlg(page, "チケットを作る");
             await d.getByRole("combobox", { name: "担当", exact: true }).click();
             await page.getByRole("option", { name: "高本 聖斗", exact: true }).click();
-            await d.getByRole("textbox", { name: "期限", exact: false }).fill("12/26");
+            await d.getByRole("textbox", { name: "期限", exact: true }).fill("12/26");
             await d.getByRole("button", { name: "作る", exact: true }).click();
           }
           if (step === "accepted") await expect(page.getByText(/チケットを作りました/)).toBeVisible();
@@ -237,12 +237,14 @@ test("K930-UI-002 チケットを作る小窓：依頼の値が入り、見せ�
   await openFirst(page, world());
   await btn(page, "チケットを作る").click();
   const d = dlg(page, "チケットを作る");
-  await expect(d.getByRole("textbox", { name: "題", exact: false })).toHaveValue(/作業報告書/);
+  await expect(d.getByRole("textbox", { name: "題", exact: true })).toHaveValue(/作業報告書/);
   await expect(d.getByRole("textbox", { name: "本文", exact: true })).not.toHaveValue("");
-  await expect(d.getByRole("textbox", { name: "期限", exact: false })).toHaveValue("");
+  await expect(d.getByRole("textbox", { name: "期限", exact: true })).toHaveValue("");
   const vis = d.getByRole("list", { name: "見せる相手", exact: true });
   await expect(vis.getByRole("checkbox")).toBeChecked();
-  await expect(vis.getByText(GROUP, { exact: false })).toBeVisible();
+  await expect(
+    vis.getByText(new RegExp(`^\\s*${GROUP}(?:\\s*依頼を出したゲストのグループ。最初から入っている)?\\s*$`)),
+  ).toBeVisible();
 });
 
 test("K930-UI-003 担当と期限が空：誤りが出て口は呼ばれず小窓は閉じない", async ({ page }) => {
@@ -265,7 +267,7 @@ test("K930-UI-004 チケットを作る：POST 1 回（二度押しも 1 回）�
   const d = dlg(page, "チケットを作る");
   await d.getByRole("combobox", { name: "担当", exact: true }).click();
   await page.getByRole("option", { name: "高本 聖斗", exact: true }).click();
-  await d.getByRole("textbox", { name: "期限", exact: false }).fill("12/26");
+  await d.getByRole("textbox", { name: "期限", exact: true }).fill("12/26");
   await d.getByRole("button", { name: "作る", exact: true }).click();
   await expect.poll(() => countOf(w, "POST", /\/accept$/)).toBe(1);
   await expect(d.getByRole("button", { name: "作る", exact: true })).toBeDisabled();
@@ -289,10 +291,10 @@ test("K930-UI-005 チケットを作れなかった：小窓は閉じず入力�
   const d = dlg(page, "チケットを作る");
   await d.getByRole("combobox", { name: "担当", exact: true }).click();
   await page.getByRole("option", { name: "高本 聖斗", exact: true }).click();
-  await d.getByRole("textbox", { name: "期限", exact: false }).fill("12/26");
+  await d.getByRole("textbox", { name: "期限", exact: true }).fill("12/26");
   await d.getByRole("button", { name: "作る", exact: true }).click();
   await expect(d.getByText("チケットを作れませんでした", { exact: true })).toBeVisible();
-  await expect(d.getByRole("textbox", { name: "期限", exact: false })).toHaveValue("12/26");
+  await expect(d.getByRole("textbox", { name: "期限", exact: true })).toHaveValue("12/26");
   await d.getByRole("button", { name: "作る", exact: true }).click();
   await expect(page.getByText(/チケットを作りました/)).toBeVisible();
   expect(countOf(w, "POST", /\/accept$/)).toBe(2);
@@ -305,7 +307,7 @@ test("K930-UI-006 作ったチケットを開く：詳細のチャットの頭�
   const d = dlg(page, "チケットを作る");
   await d.getByRole("combobox", { name: "担当", exact: true }).click();
   await page.getByRole("option", { name: "高本 聖斗", exact: true }).click();
-  await d.getByRole("textbox", { name: "期限", exact: false }).fill("12/26");
+  await d.getByRole("textbox", { name: "期限", exact: true }).fill("12/26");
   await d.getByRole("button", { name: "作る", exact: true }).click();
   await btn(page, "チケットを開く").click();
   await expect(page).toHaveURL(new RegExp(`/tickets/${T_ID}$`));
@@ -313,9 +315,9 @@ test("K930-UI-006 作ったチケットを開く：詳細のチャットの頭�
   const chat = panel(page);
   // チャットの頭の区切りは K-905 の部品が from_request で引く：札「依頼のやり取り」・依頼の本文・区切り「ここからチケットのやり取り」・その下に社内の書き込み
   await expect(chat.getByText("依頼のやり取り", { exact: true })).toBeVisible();
-  await expect(chat.getByText(BODY, { exact: false })).toBeVisible();
+  await expect(chat.getByText(BODY, { exact: true })).toBeVisible();
   await expect(chat.getByText("ここからチケットのやり取り", { exact: true })).toBeVisible();
-  await expect(chat.getByText("作業を始めました。", { exact: false })).toBeVisible();
+  await expect(chat.getByText("作業を始めました。", { exact: true })).toBeVisible();
 });
 
 test("K930-UI-007 担当とグループの選び肢は前からの口（listMembers・listScopes）から出る：担当は会社の人・グループは書けるグループだけ・口は 1 回ずつ", async ({
@@ -359,7 +361,7 @@ async function fillAndCreate(page: Page, w: World): Promise<void> {
   const d = dlg(page, "チケットを作る");
   await d.getByRole("combobox", { name: "担当", exact: true }).click();
   await page.getByRole("option", { name: "高本 聖斗", exact: true }).click();
-  await d.getByRole("textbox", { name: "期限", exact: false }).fill("12/26");
+  await d.getByRole("textbox", { name: "期限", exact: true }).fill("12/26");
   await d.getByRole("button", { name: "作る", exact: true }).click();
 }
 
@@ -370,7 +372,7 @@ test("K930-UI-009 もう決まっていた依頼（409・E-GST-120）：小窓�
   await fillAndCreate(page, w);
   const d = dlg(page, "チケットを作る");
   await expect(d.getByText("この依頼はもう決まっています", { exact: true })).toBeVisible();
-  await expect(d.getByRole("textbox", { name: "期限", exact: false })).toHaveValue("12/26");
+  await expect(d.getByRole("textbox", { name: "期限", exact: true })).toHaveValue("12/26");
   await expect.poll(() => countOf(w, "GET", /\/client_requests\/[^/]+$/)).toBeGreaterThanOrEqual(2);
 });
 
@@ -381,7 +383,7 @@ test("K930-UI-010 見せる相手が選べない（404・E-GST-040／409・E-GST
   await fillAndCreate(page, w);
   const d = dlg(page, "チケットを作る");
   await expect(d.getByText("このゲストのグループは見つかりません", { exact: true })).toBeVisible();
-  await expect(d.getByRole("textbox", { name: "期限", exact: false })).toHaveValue("12/26");
+  await expect(d.getByRole("textbox", { name: "期限", exact: true })).toHaveValue("12/26");
   w.once.accept = err(409, "E-GST-041");
   await d.getByRole("button", { name: "作る", exact: true }).click();
   await expect(d.getByText("見せる相手は 20 までです", { exact: true })).toBeVisible();
@@ -434,5 +436,10 @@ test("K930-UI-013 設計者の言葉・取引先・呼び名：チケットを�
   const d = dlg(page, "チケットを作る");
   await expect(d).toBeVisible();
   expect(await d.innerText()).not.toMatch(/取引先|クライアント|先方の人|client|acceptance|検収/);
-  await expect(d.getByText("担当・期限などはゲストに見えません", { exact: false })).toBeVisible();
+  await expect(
+    d.getByText(
+      "ゲストに見える 題・本文・詳細・チャットと、段の札だけ。担当・期限などはゲストに見えません。 依頼のやり取りは、チケットのチャットの頭に残ります。",
+      { exact: true },
+    ),
+  ).toBeVisible();
 });

@@ -135,10 +135,10 @@ test("K873-UI-005 外枠とホーム（pt-home）：外枠に「セイコー株�
 }) => {
   await guard(page);
   await openState(page, "pt-home", 1440);
-  await expect(page.getByText("セイコー株式会社（ゲスト）").first()).toBeVisible();
+  await expect(page.getByText("セイコー株式会社（ゲスト）", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "ENGINE BASE とのやり取り", exact: true })).toBeVisible();
   await expect(page.getByText("11月分の請求書を送る", { exact: true })).toBeVisible();
-  await expect(page.getByText("確認してほしい", { exact: false })).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("確認してほしい");
 });
 
 test("K873-UI-006 ホームの形（pt-home-empty・pt-home-loading・pt-home-failed・pt-home-notice）：空・読み込み中・読めなかった・お知らせ「メンテナンスのお知らせ」がそれぞれ出る", async ({
@@ -160,9 +160,9 @@ test("K873-UI-007 招待直後・ログイン切れ（pt-welcome・pt-session-ex
 }) => {
   await guard(page);
   await openState(page, "pt-welcome", 1440);
-  await expect(page.getByText("ようこそ、山田さん", { exact: false })).toBeVisible();
+  await expect(page.getByText("ようこそ、山田さん", { exact: true })).toBeVisible();
   await openState(page, "pt-session-expired", 1440);
-  await expect(page.getByText("山田 花子", { exact: false })).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("山田 花子");
 });
 
 test("K873-UI-008 依頼を出す（pt-new・pt-new-ps0）：h1「依頼を出す」と「ENGINE BASE の営業グループに届きます。セイコー株式会社（ゲスト）の皆さんにも見えます」。PC がつながっているときは「ENGINE BASE の担当の AI が聞いています」、閉じているときは「いまは担当の席が閉じているので、ここでは聞き返しません。」", async ({
@@ -176,12 +176,17 @@ test("K873-UI-008 依頼を出す（pt-new・pt-new-ps0）：h1「依頼を出�
       exact: true,
     }),
   ).toBeVisible();
-  await expect(page.getByText("が聞いています", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText(
+      "ENGINE BASE の AI が聞いています。答えなくても出せます（担当が席にいないときは、あとで依頼のやり取りで聞きます）",
+      { exact: true },
+    ),
+  ).toBeVisible();
   await openState(page, "pt-new-ps0", 1440);
   await expect(
     page.getByText("いまは担当の席が閉じているので、ここでは聞き返しません。", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("が聞いています", { exact: false })).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("が聞いています");
 });
 
 test("K873-UI-009 依頼を出す・誤りと途中（pt-new-attach-bad・pt-new-failed・pt-new-sent）：「このファイルは足せませんでした」・「依頼を出せませんでした」・出した後は「依頼を出しました」と「やり取りに戻る」", async ({
@@ -194,8 +199,10 @@ test("K873-UI-009 依頼を出す・誤りと途中（pt-new-attach-bad・pt-new
   await expect(page.getByText("依頼を出せませんでした", { exact: true })).toBeVisible();
   await openState(page, "pt-new-sent", 1440);
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
-  await expect(page.getByText("ENGINE BASE に届きました。", { exact: false })).toBeVisible();
-  await expect(page.getByText("担当", { exact: false })).toHaveCount(0);
+  await expect(
+    page.getByText("ENGINE BASE に届きました。返事が来たら、この場所とメールでお知らせします。", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("担当");
   await expect(page.getByRole("button", { name: "やり取りに戻る", exact: true })).toBeVisible();
 });
 
@@ -208,8 +215,8 @@ test("K873-UI-010 依頼のやり取り（pt-req・pt-req-accepted・pt-req-decl
   await openState(page, "pt-req-accepted", 1440);
   await expect(page.getByText("ENGINE BASE が依頼を受けました", { exact: true })).toBeVisible();
   // ゲストに期限・担当は見せない（D-155.41）：受けた帯に「期限」「担当」の字が無い
-  await expect(page.getByText("期限", { exact: false })).toHaveCount(0);
-  await expect(page.getByText("担当", { exact: false })).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("期限");
+  await expect(page.locator("body")).not.toContainText("担当");
   await openState(page, "pt-req-declined", 1440);
   await expect(page.getByText("この依頼は受けられませんでした", { exact: true })).toBeVisible();
   await openState(page, "pt-req-other", 1440);
@@ -229,8 +236,8 @@ test("K873-UI-011 見せてもらったチケット（pt-work）：h1「11月分
   await expect(
     page.getByText("ここに出るのは、このチケットの題・本文・詳細・やり取りと、段の札だけです", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("担当", { exact: false })).toHaveCount(0);
-  await expect(page.getByText("期限", { exact: false })).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("担当");
+  await expect(page.locator("body")).not.toContainText("期限");
 });
 
 test("K873-UI-012 依頼から作ったチケット・見られない（pt-work-request・pt-work-hidden）：題「12 月分の作業報告書を作って送る」・見せていないチケットは「この仕事は見られません」", async ({

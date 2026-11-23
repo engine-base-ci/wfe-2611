@@ -126,7 +126,7 @@ test("K872-UI-005 返事を送って詳しく聞く（rq-ask・rq-ask-error）�
   await guard(page);
   await openState(page, "rq-ask", 1440);
   await expect(page.getByText("返事を送って詳しく聞く", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("先方に送る返事", { exact: false })).toBeVisible();
+  await expect(page.getByLabel("先方に送る返事*", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "送る", exact: true })).toBeEnabled();
   await openState(page, "rq-ask-error", 1440);
   await expect(page.getByText("送る返事を書いてください", { exact: true })).toBeVisible();
@@ -151,10 +151,15 @@ test("K872-UI-007 チケットを作る（rq-create）：題・本文は依頼�
   await guard(page);
   await openState(page, "rq-create", 1440);
   await expect(page.getByText("チケットを作る", { exact: true }).first()).toBeVisible();
-  await expect(page.getByLabel("題", { exact: false })).toHaveValue("セイコー様 12 月分の作業報告書を作って送る");
-  await expect(page.getByLabel("期限", { exact: false })).toHaveValue("12/26");
+  await expect(page.getByLabel("題*", { exact: true })).toHaveValue("セイコー様 12 月分の作業報告書を作って送る");
+  await expect(page.getByLabel("期限*", { exact: true })).toHaveValue("12/26");
   await expect(page.getByRole("checkbox", { name: /セイコー株式会社（ゲスト）/ })).toBeChecked();
-  await expect(page.getByText("担当・期限などはゲストに見えません", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText(
+      "ゲストに見える 題・本文・詳細・チャットと、段の札だけ。担当・期限などはゲストに見えません。 依頼のやり取りは、チケットのチャットの頭に残ります。",
+      { exact: true },
+    ),
+  ).toBeVisible();
 });
 
 test("K872-UI-008 チケットを作る・誤りと途中（rq-create-bad・rq-saving・rq-accept-failed）：担当と期限が空の誤り「担当の人を選んでください」「期限を入れてください」・作っている間は やめる が押せない・断られたら「チケットを作れませんでした」", async ({

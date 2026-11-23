@@ -33,9 +33,10 @@ import { person, submitSignup, type Person } from "./_lib/steps";
 const MSG = {
   portalTitle: /とのやり取り$/,
   sent: "依頼を出しました",
-  made: "チケットを作りました",
+  made: /^チケットを作りました（.+）$/, // 社内の依頼の帯の題（モック CU の「チケットを作りました（EG-131）」・番号は作ったチケットの番号）
   head: "依頼のやり取り",
-  notVisible: "は見られません", // 「この仕事は見られません」
+  notVisible: "この仕事は見られません", // 見せていないチケットを直に開いたとき（NotVisible what="この仕事"）
+  noPermission: "このページは見られません", // ゲストでなくなった人の先方の場所（403 は「見られません」の形・K911-UI-014・NotVisible の既定）
   inviteMail: /招待/,
   createdMail: /新しい依頼が届きました/,
 } as const;
@@ -72,16 +73,16 @@ test("K922-STG-01 招く → 参加 → 依頼 → 受ける → 見える：本
   // 依頼を出す
   const ask = "12 月分の作業報告書を作って送ってください 統合テスト k922-01";
   expect(await requestOnScreen(gp, ask), "依頼を出す口が受ける").toBe(201);
-  await expect(gp.getByText(MSG.sent)).toBeVisible();
+  await expect(gp.getByText(MSG.sent, { exact: true })).toBeVisible();
   const notice = await nthMailTo(owner.email, 2);
   expect(notice.subject, "依頼が届いたのメールが本当に届く").toMatch(MSG.createdMail);
   expect(notice.text, "メールにゲストの書いた字を載せない").not.toContain(ask);
   expect(notice.lastEvent ?? "", "送れなかったにならない").not.toMatch(/bounced|failed/);
   // 社内が受ける
-  await openRequestByTitle(page, "12 月分の作業報告書を作って送ってください");
+  await openRequestByTitle(page, ask); // 題は本文の最初の行（ここでは 1 行なので本文の全部）
   const due = new Date(Date.now() + 9 * 3600_000 + 14 * 86400_000).toISOString().slice(0, 10);
   expect(await acceptOnScreen(page, due), "チケットにする口が受ける").toBe(201);
-  await expect(page.getByText(MSG.made)).toBeVisible();
+  await expect(page.getByText(MSG.made, { exact: true })).toBeVisible();
   // ゲストに見える
   await gp.goto("/portal");
   const row = gp.getByRole("link", { name: /12 月分の作業報告書を作って送ってください/ }).first();
@@ -90,7 +91,8 @@ test("K922-STG-01 招く → 参加 → 依頼 → 受ける → 見える：本
   await row.click();
   await expect(gp.getByText(MSG.head, { exact: true })).toBeVisible();
   const seen = await textOf(gp);
-  for (const s of [due, "取引先", "検収", "確認してほしいもの"]) expect(seen, `ゲストの画面に ${s} が出ない`).not.toContain(s);
+  for (const s of [due, "取引先", "検収", "確認してほしいもの"])
+    expect(seen, `ゲストの画面に ${s} が出ない`).not.toContain(s);
   expect(await countTo(guest.email), "見せてもメールは出ない（招待の 1 通のまま）").toBe(1);
   await gp.context().close();
 });
@@ -109,25 +111,31 @@ test("K922-STG-02 見せる → 外す → 消す：社内のチケットを画�
   const id = await createTicketFor(page, title, owner.name, "11 月分の請求書を作って送る");
   // 見せる前は見えない
   await gp.goto(`/portal/tickets/${id}`);
-  await expect(gp.getByText(MSG.notVisible).first()).toBeVisible();
+  await expect(gp.getByText(MSG.notVisible, { exact: true }).first()).toBeVisible();
   // 見せる → 見える
   await openTicket(page, id, title);
   expect(await shareOnScreen(page, group), "見せる口が受ける").toBe(200);
   await gp.goto("/portal");
   await expect(gp.getByRole("link", { name: new RegExp(title) }).first()).toBeVisible();
   await gp.goto(`/portal/tickets/${id}`);
-  await expect(gp.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  await expect(gp.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
   // 外す → すぐ見えない
   await openTicket(page, id, title);
   expect(await unshareOnScreen(page), "外す口が受ける").toBe(200);
   await gp.reload();
-  await expect(gp.getByText(MSG.notVisible).first()).toBeVisible();
+  await expect(gp.getByText(MSG.notVisible, { exact: true }).first()).toBeVisible();
   // 見せ直してから、グループを消す → ゲストはすぐ入れない・チケットは残る
   await openTicket(page, id, title);
   expect(await shareOnScreen(page, group)).toBe(200);
   expect(await deleteGroupOnScreen(page, group), "消す口が受ける").toBe(200);
   await gp.goto("/portal");
-  await expect(gp.getByText(MSG.notVisible).or(gp.getByRole("heading", { name: /ログイン/ })).or(gp.getByText("見られません")).first()).toBeVisible();
+  await expect(
+    gp
+      .getByText(MSG.notVisible, { exact: true })
+      .or(gp.getByRole("heading", { name: /ログイン/ }))
+      .or(gp.getByText(MSG.noPermission, { exact: true }))
+      .first(),
+  ).toBeVisible();
   await openTicket(page, id, title);
   expect(await countTo(guest.email), "見せても外しても消してもメールは出ない（招待の 1 通のまま）").toBe(1);
   await gp.context().close();

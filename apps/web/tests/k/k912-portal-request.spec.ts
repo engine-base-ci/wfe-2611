@@ -213,7 +213,9 @@ test("K912-UI-003 書く間に聞く：欄を離れると質問の口が 1 回�
   await open(page, w, NEW);
   await fillBody(page);
   await bodyBox(page).blur();
-  await expect(page.getByText("佐野様のメールアドレス", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText("佐野様のメールアドレスと、CC は今と同じ鈴木様のままでよいか", { exact: true }),
+  ).toBeVisible();
   const q = calls(w, "POST", /requests\/questions$/);
   expect(q).toHaveLength(1);
   expect(JSON.parse(q[0]!.body ?? "{}")).toEqual({ body: NEW_BODY });
@@ -281,11 +283,11 @@ test("K912-UI-008 出せなかった（503）：内容が残り押し直せば�
   await open(page, w, NEW);
   await fillBody(page);
   await fileInput(page).setInputFiles(file("見積.pdf"));
-  await expect(page.getByText("見積.pdf", { exact: false })).toBeVisible();
+  await expect(page.getByText("見積.pdf", { exact: true })).toBeVisible();
   await submit(page).click();
   await expect(page.getByText("依頼を出せませんでした", { exact: true })).toBeVisible();
   await expect(bodyBox(page)).toHaveValue(NEW_BODY);
-  await expect(page.getByText("見積.pdf", { exact: false })).toBeVisible();
+  await expect(page.getByText("見積.pdf", { exact: true })).toBeVisible();
   await submit(page).click();
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
   expect(calls(w, "POST", /portal\/requests$/)).toHaveLength(2);
@@ -296,7 +298,9 @@ test("K912-UI-009 質問に答えなくても出せる", async ({ page }) => {
   await open(page, w, NEW);
   await fillBody(page);
   await bodyBox(page).blur();
-  await expect(page.getByText("佐野様のメールアドレス", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText("佐野様のメールアドレスと、CC は今と同じ鈴木様のままでよいか", { exact: true }),
+  ).toBeVisible();
   await submit(page).click();
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
 });
@@ -317,8 +321,8 @@ test("K912-UI-011 添付を足す：口 1 回・名前が並び・外せて・�
   await open(page, w, NEW);
   await fillBody(page);
   await fileInput(page).setInputFiles([file("議事メモ.pdf"), file("見積.xlsx")]);
-  await expect(page.getByText("議事メモ.pdf", { exact: false })).toBeVisible();
-  await expect(page.getByText("見積.xlsx", { exact: false })).toBeVisible();
+  await expect(page.getByText("議事メモ.pdf", { exact: true })).toBeVisible();
+  await expect(page.getByText("見積.xlsx", { exact: true })).toBeVisible();
   expect(calls(w, "POST", /attachments$/)).toHaveLength(2);
   // 体は JSON { name, content_type, data（base64）}（K-909・multipart ではない）
   const up = JSON.parse(calls(w, "POST", /attachments$/)[0]!.body ?? "{}") as Record<string, unknown>;
@@ -329,7 +333,8 @@ test("K912-UI-011 添付を足す：口 1 回・名前が並び・外せて・�
     .getByRole("button", { name: /見積\.xlsx を外す|外す/ })
     .last()
     .click();
-  await expect(page.getByText("見積.xlsx", { exact: false })).toHaveCount(0);
+  // 外したファイルの名前が画面のどこにも残らない（部分の字で探す否定は、画面の字全部に含まれないことで見る）
+  await expect.poll(() => page.locator("main").innerText()).not.toContain("見積.xlsx");
   await submit(page).click();
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
   const b = JSON.parse(calls(w, "POST", /portal\/requests$/)[0]!.body ?? "{}") as { attachment_ids: string[] };
@@ -354,7 +359,7 @@ test("K912-UI-013 5 つまで：6 つ目は口を呼ばず、足すが無効", a
   await fileInput(page).setInputFiles([1, 2, 3, 4, 5].map((n) => file(`資料${n}.pdf`)));
   await expect.poll(() => calls(w, "POST", /attachments$/).length).toBe(5);
   await expect(page.getByRole("button", { name: "＋ ファイルを足す", exact: true })).toBeDisabled();
-  await expect(page.getByText("添付は 5 つまでです", { exact: false })).toBeVisible();
+  await expect(page.getByText("添付は 5 つまでです", { exact: true })).toBeVisible();
   await expect(fileInput(page)).toBeDisabled();
   expect(calls(w, "POST", /attachments$/)).toHaveLength(5);
 });
@@ -388,9 +393,12 @@ test("K912-UI-016 依頼のやり取りを開く：口 1 回・題・見える�
   const w = world();
   await open(page, w, REQ);
   await expect(page.getByRole("heading", { name: "12 月分の作業報告書もほしい", level: 1, exact: true })).toBeVisible();
-  await expect(page.getByText(`${GROUP}の皆さんにも見えます`, { exact: false })).toBeVisible();
+  // 見出しの下の行の全部（「今日 10:20」は時計に依る日付の字なので .+ にする）
+  await expect(page.getByText(new RegExp(`^鈴木 健太 様が.+ に出した ・ ${GROUP}の皆さんにも見えます$`))).toBeVisible();
   const thread = page.getByRole("region", { name: "やり取り", exact: true });
-  await expect(thread.getByText("12/26 までにお送りします", { exact: false })).toBeVisible();
+  await expect(
+    thread.getByText("12/26 までにお送りします。宛先は山田様でよろしいですか？", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("textbox", { name: "返事を書く", exact: true })).toBeVisible();
   expect(calls(w, "GET", new RegExp(`requests/${RID}$`))).toHaveLength(1);
 });
@@ -404,7 +412,9 @@ test("K912-UI-017 返事を送る：POST 1 回・欄が空・やり取りに足�
   expect(JSON.parse(calls(w, "POST", /messages$/)[0]!.body ?? "{}")).toEqual({ body: "はい、山田宛でお願いします。" });
   await expect(page.getByRole("textbox", { name: "返事を書く", exact: true })).toHaveValue("");
   await expect(
-    page.getByRole("region", { name: "やり取り", exact: true }).getByText("はい、山田宛でお願いします。"),
+    page
+      .getByRole("region", { name: "やり取り", exact: true })
+      .getByText("はい、山田宛でお願いします。", { exact: true }),
   ).toBeVisible();
 });
 
@@ -426,14 +436,21 @@ test("K912-UI-018 返事：空は送れず・二度押しは 1 回・503 は書�
   await page.goto(REQ);
   await box.fill("よろしくお願いします。");
   await page.getByRole("button", { name: "返事を送る", exact: true }).click();
-  await expect(page.getByText("送れませんでした", { exact: false })).toBeVisible();
+  await expect(page.getByText("送れませんでした", { exact: true })).toBeVisible();
   await expect(box).toHaveValue("よろしくお願いします。");
 });
 
 test("K912-UI-019 受けた：帯が出て、期限・担当の字は無い", async ({ page }) => {
   await open(page, world({ state: "accepted" }), REQ);
   await expect(page.getByText("ENGINE BASE が依頼を受けました", { exact: true })).toBeVisible();
-  await expect(page.getByText("チケットになりました", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText(
+      "チケットになりました。ホームの「見せてもらったチケット」から開けます。このやり取りは、チケットのやり取りの頭に残ります",
+      {
+        exact: true,
+      },
+    ),
+  ).toBeVisible();
   const text = await page.locator("main").innerText();
   expect(text).not.toMatch(/期限|担当/);
 });
@@ -441,13 +458,13 @@ test("K912-UI-019 受けた：帯が出て、期限・担当の字は無い", as
 test("K912-UI-020 断られた：理由が口の字で出て、返事の欄は無い", async ({ page }) => {
   await open(page, world({ state: "declined", reason: "四半期ごとにまとめてお送りしています。" }), REQ);
   await expect(page.getByText("この依頼は受けられませんでした", { exact: true })).toBeVisible();
-  await expect(page.getByText("四半期ごとにまとめてお送りしています。", { exact: false })).toBeVisible();
+  await expect(page.getByText("理由：四半期ごとにまとめてお送りしています。", { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "返事を書く", exact: true })).toHaveCount(0);
 });
 
 test("K912-UI-021 見えない依頼（404）：見られない形で、題や名前は出ない", async ({ page }) => {
   await open(page, world({ once: { get: err(404, "NOT_FOUND") } }), REQ);
-  await expect(page.getByText("この依頼は見られません", { exact: false })).toBeVisible();
+  await expect(page.getByText("この依頼は見られません", { exact: true })).toBeVisible();
   const text = await page.locator("main").innerText();
   for (const s of ["12 月分の作業報告書", "鈴木", GROUP]) expect(text).not.toContain(s);
   await page.getByRole("button", { name: "やり取りに戻る", exact: true }).click();
@@ -456,7 +473,8 @@ test("K912-UI-021 見えない依頼（404）：見られない形で、題や�
 
 test("K912-UI-022 同じグループの別の人の依頼も読めて返事を書ける", async ({ page }) => {
   await open(page, world(), REQ);
-  await expect(page.getByText("鈴木 健太 様が", { exact: false })).toBeVisible();
+  // 出した人の行の全部（「今日 10:20」は時計に依る日付の字なので .+ にする）
+  await expect(page.getByText(new RegExp(`^鈴木 健太 様が.+ に出した ・ ${GROUP}の皆さんにも見えます$`))).toBeVisible();
   await expect(page.getByRole("button", { name: "返事を送る", exact: true })).toBeEnabled();
 });
 
@@ -493,7 +511,7 @@ test("K912-UI-025 先方の書いた物は文字として出る：HTML は動か
   const evil = `<img src=x onerror="window.__zt8=1">宛先を変えます`;
   const w = world({ messages: [{ id: "m1", side: "they", name: "鈴木 健太 様", at: "今日", text: evil }] });
   await open(page, w, REQ);
-  await expect(page.getByText("宛先を変えます", { exact: false })).toBeVisible();
+  await expect(page.getByText(evil, { exact: true })).toBeVisible();
   await expect(page.locator("main img")).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __zt8?: number }).__zt8)).toBeUndefined();
   // 質問の字も文字として出る
@@ -503,7 +521,7 @@ test("K912-UI-025 先方の書いた物は文字として出る：HTML は動か
   await page.goto(NEW);
   await fillBody(page);
   await bodyBox(page).blur();
-  await expect(page.getByText("宛先を変えます", { exact: false })).toBeVisible();
+  await expect(page.getByText(evil, { exact: true })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __zt8?: number }).__zt8)).toBeUndefined();
 });
 
@@ -525,7 +543,7 @@ test("K912-UI-027 出すときの口の断り：404・E-GST-160（添付が付�
   await expect(page.getByText("期限は今日か、それより後の日にしてください", { exact: true })).toBeVisible();
   w.once.create = err(403, "FORBIDDEN");
   await submit(page).click();
-  await expect(page.getByText("この画面を見る権限がありません", { exact: false })).toBeVisible();
+  await expect(page.getByText("この画面を見る権限がありません。", { exact: true })).toBeVisible();
   await expect(bodyBox(page)).toHaveValue(NEW_BODY);
   expect(calls(w, "POST", /portal\/requests$/)).toHaveLength(3);
 });

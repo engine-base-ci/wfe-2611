@@ -18,24 +18,31 @@ export const answered = (page: Page, method: string, re: RegExp): Promise<Respon
 /** メンバーの画面 → 「ゲスト」のタブ */
 export async function openGuests(page: Page): Promise<void> {
   expect((await page.goto("/members"))?.status(), "メンバーの画面が開ける").toBe(200);
-  await page.getByRole("navigation", { name: "メンバーとゲスト", exact: true }).getByRole("link", { name: /^ゲスト \d+$/ }).click();
+  await page
+    .getByRole("navigation", { name: "メンバーとゲスト", exact: true })
+    .getByRole("link", { name: /^ゲスト \d+$/ })
+    .click();
   await expect(page.locator(SEC).getByRole("heading", { name: "ゲスト", level: 1, exact: true })).toBeVisible();
 }
 /** 「＋ ゲストのグループを作る」→ 名前と届け先（先頭の社内のグループ）→「作る」。作る口の答えの番号を返す */
 export async function createGroupOnScreen(page: Page, name: string): Promise<number> {
   await page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true }).first().click();
   const d = page.locator(".k-dialog");
-  await d.getByLabel("名前", { exact: false }).first().fill(name);
-  await d.getByLabel(/^依頼が届く社内のグループ/).selectOption({ index: 0 });
+  await d.getByLabel("名前 必須", { exact: true }).fill(name);
+  await d.getByLabel("依頼が届く社内のグループ 必須", { exact: true }).selectOption({ index: 0 });
   const res = answered(page, "POST", /\/api\/v1\/guest-groups$/);
   await d.getByRole("button", { name: "作る", exact: true }).click();
   return (await res).status();
 }
 /** グループの行の「このゲストのグループに招く」→ メールを足す →「招く」。招待の口の答えの番号を返す */
 export async function inviteGuestOnScreen(page: Page, groupName: string, email: string): Promise<number> {
-  await page.locator(".k-inv-group").filter({ hasText: groupName }).getByRole("button", { name: /このゲストのグループに招く/ }).click();
+  await page
+    .locator(".k-inv-group")
+    .filter({ hasText: groupName })
+    .getByRole("button", { name: "＋ このゲストのグループに招く", exact: true })
+    .click();
   const d = page.locator(".k-dialog");
-  await d.getByLabel("メール").fill(email);
+  await d.getByLabel("メール 必須", { exact: true }).fill(email);
   await d.getByRole("button", { name: "足す", exact: true }).click();
   const res = answered(page, "POST", /\/api\/v1\/invitations$/);
   await d.getByRole("button", { name: /^(\d+ 人を)?招く$/ }).click();
@@ -53,7 +60,7 @@ export async function joinAsGuest(browser: Browser, link: string, p: Person): Pr
   expect((await page.goto(link))?.status(), "招待のリンクの先が開ける").toBe(200);
   await page.getByLabel("名前", { exact: true }).fill(p.name);
   await page.getByLabel("パスワード", { exact: true }).fill(p.password);
-  await page.getByRole("button", { name: "参加する" }).click();
+  await page.getByRole("button", { name: "参加する", exact: true }).click();
   await expect.poll(() => pathOf(page), { message: "招待の画面を離れる", timeout: 30_000 }).not.toMatch(/^\/invite\//);
   await throughTwoFactor(page, p);
   await expect.poll(() => pathOf(page), { message: "先方の場所へ入る", timeout: 30_000 }).toBe("/portal");
@@ -61,9 +68,13 @@ export async function joinAsGuest(browser: Browser, link: string, p: Person): Pr
 }
 /** ゲストの画面の「＋ 依頼を出す」→ 何をしてほしいかを書く →「依頼を出す」。依頼を出す口の答えの番号を返す */
 export async function requestOnScreen(page: Page, text: string): Promise<number> {
-  await page.getByRole("link", { name: /^＋ 依頼を出す$/ }).or(page.getByRole("button", { name: /^＋ 依頼を出す$/ })).first().click();
-  await expect(page.getByRole("heading", { level: 1, name: "依頼を出す" })).toBeVisible();
-  await page.getByLabel("何をしてほしいか").fill(text);
+  await page
+    .getByRole("link", { name: /^＋ 依頼を出す$/ })
+    .or(page.getByRole("button", { name: /^＋ 依頼を出す$/ }))
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "依頼を出す", exact: true })).toBeVisible();
+  await page.getByLabel("何をしてほしいか*", { exact: true }).fill(text);
   const res = answered(page, "POST", /\/api\/v1\/portal\/requests$/);
   await page.getByRole("button", { name: "依頼を出す", exact: true }).click();
   return (await res).status();
@@ -71,15 +82,15 @@ export async function requestOnScreen(page: Page, text: string): Promise<number>
 /** 社内の届いた依頼（/requests）の 1 件を、題の字で開く */
 export async function openRequestByTitle(page: Page, title: string): Promise<void> {
   expect((await page.goto("/requests"))?.status(), "届いた依頼の画面が開ける").toBe(200);
-  await page.getByText(title).first().click();
+  await page.getByText(title, { exact: true }).first().click();
   await expect(page.getByRole("button", { name: "チケットを作る", exact: true })).toBeVisible();
 }
 /** 「チケットを作る」→ 小窓：担当（先頭の人）・期限を入れて「作る」。口の答えの番号を返す（見せる相手は最初から入っている） */
 export async function acceptOnScreen(page: Page, due: string): Promise<number> {
   await page.getByRole("button", { name: "チケットを作る", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "チケットを作る" });
-  await d.getByLabel("担当").selectOption({ index: 1 });
-  await d.getByLabel("期限").fill(due);
+  const d = page.getByRole("dialog", { name: "チケットを作る", exact: true });
+  await d.getByLabel("担当", { exact: true }).selectOption({ index: 1 });
+  await d.getByLabel("期限*", { exact: true }).fill(due);
   const res = answered(page, "POST", /\/api\/v1\/client_requests\/[^/]+\/accept$/);
   await d.getByRole("button", { name: "作る", exact: true }).click();
   return (await res).status();
@@ -88,7 +99,7 @@ const panel = (page: Page) => page.getByRole("region", { name: "ゲストに見�
 /** 詳細の右のパネルの「ゲストに見せる」→ 小窓でグループの箱を付けて「決める」。見せる口の答えの番号を返す */
 export async function shareOnScreen(page: Page, groupName: string): Promise<number> {
   await panel(page).getByRole("button", { name: "ゲストに見せる", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "ゲストに見せる" });
+  const d = page.getByRole("dialog", { name: "ゲストに見せる", exact: true });
   await d.getByRole("checkbox", { name: new RegExp(groupName) }).check();
   const res = answered(page, "PATCH", /\/api\/v1\/tickets\/[^/]+\/guest-shares$/);
   await d.getByRole("button", { name: "決める", exact: true }).click();
@@ -104,7 +115,11 @@ export async function unshareOnScreen(page: Page): Promise<number> {
 /** ゲストのタブのグループの行の「⋯」→「消す」→ 確かめの「消す」。消す口の答えの番号を返す */
 export async function deleteGroupOnScreen(page: Page, groupName: string): Promise<number> {
   await openGuests(page);
-  await page.locator(".k-inv-group").filter({ hasText: groupName }).getByRole("button", { name: /のほかの操作$/ }).click();
+  await page
+    .locator(".k-inv-group")
+    .filter({ hasText: groupName })
+    .getByRole("button", { name: `${groupName}のほかの操作`, exact: true })
+    .click();
   await page.getByRole("menuitem", { name: "消す", exact: true }).click();
   const res = answered(page, "DELETE", /\/api\/v1\/guest-groups\/[^/]+$/);
   await page.getByRole("dialog").getByRole("button", { name: "消す", exact: true }).click();
