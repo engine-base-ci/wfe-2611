@@ -76,7 +76,7 @@ export function WsListPage({ rows = WS_ROWS, query = "", pwned = 0, onPwned }: W
         ) : null}
         <StatGrid>
           <Stat label="使っている" value="46" sub="止めている 1 ・ やめる手続き中 1" />
-          <Stat label="気にかける" value="4" sub="詰まり・未入金・PC がまだ・上限が近い" tone="warn" />
+          <Stat label="気にかける" value="3" sub="詰まり・未入金・PC がまだ" tone="warn" />
           <Stat label="今月の実行" value="48,210" sub="先月より 12% 多い" />
           <Stat label="期限を過ぎた請求" value="2 件" sub="¥ 49,500（税込）" tone="danger" />
         </StatGrid>
@@ -85,7 +85,7 @@ export function WsListPage({ rows = WS_ROWS, query = "", pwned = 0, onPwned }: W
             <Chip on count={48}>
               すべて
             </Chip>
-            <Chip count={4}>気にかける</Chip>
+            <Chip count={3}>気にかける</Chip>
             <Chip count={1}>止めている</Chip>
             <Chip count={1}>やめる手続き中</Chip>
           </div>
@@ -122,8 +122,8 @@ export function WsListPage({ rows = WS_ROWS, query = "", pwned = 0, onPwned }: W
           <RespTable caption="ワークスペースの一覧" columns={COLUMNS} rows={[...rows]} rowKey={(r) => r.id} />
         )}
         <Note>
-          気にかけること：止まった実行が続く・請求の期限を過ぎた・登録から 7 日たっても PC がつながらない・上限の 90%
-          を超えた。 数と種類だけで、中身（チケット・会話）はここには出ない。見るときは 1 社から「中を見る」
+          気にかけること：止まった実行が続く・請求の期限を過ぎた・登録から 7 日たっても PC がつながらない。
+          数と種類だけで、中身（チケット・会話）はここには出ない。見るときは 1 社から「中を見る」
         </Note>
       </div>
     </PageBody>

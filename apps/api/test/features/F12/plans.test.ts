@@ -342,8 +342,8 @@ describe("K-961 下絵の字の 4 欄", () => {
     const rows = b.data as Row[];
     expect(rows.map((x) => [x["plan_key"], x["summary"]])).toEqual([
       ["free", "チケット・承認・ナレッジ"],
-      ["team", "＋ 先方の人の権限"],
-      ["business", "先方の権限の人を招ける"],
+      ["team", "＋ ゲストを招く"],
+      ["business", "＋ ゲストのグループ"],
     ]);
     expect(rows.map((x) => x["recommended"])).toEqual([false, false, true]);
     // おすすめは運営が付けた印（D-156.68）：印を無料に付け替えると、今より安い無料だけが true

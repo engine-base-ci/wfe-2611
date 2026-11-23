@@ -80,6 +80,13 @@ const DRIVES: Record<string, (page: Page) => Promise<HMock | void>> = {
     await openAt(page, "/tickets", page.viewportSize()!.width);
     await expect(page.locator(".k-uh-peek-bar")).toBeVisible();
   },
+  "uh-peek-customer": async (page) => {
+    // 顧客の側（会社の人の画面）：閉じる id を持たない帯（K1008-UI-012 と同じ答え・D-156.50）
+    const { notice_id: _ops, ...rest } = peekBand();
+    await mockHelp(page, { status: withBands({ ...rest, title: "運営が中を見ています" }) });
+    await openAt(page, "/tickets", page.viewportSize()!.width);
+    await expect(page.locator(BAND)).toContainText("運営が中を見ています");
+  },
 };
 for (const id of Object.keys(DRIVES)) {
   for (const w of USER_WIDTHS) {

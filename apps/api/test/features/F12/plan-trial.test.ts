@@ -95,7 +95,7 @@ const body = async (key: PlanKey, o: Record<string, unknown> = {}) => {
 const data = async (r: Response) => (await t.json(r)).data as Record<string, unknown>;
 const trialOf = async (planId: string, tenantId: string, d: string) =>
   (await t.row<{ n: number }>("select app.plan_trial_days($1, $2, $3::date) as n", [planId, tenantId, d]))!.n;
-/** 会社の作った日を日本の日付で置き直し、契約の始めた日もそろえる */
+/** 会社の作った日を日本の日付で置き直し、契約の始めた日（そのプランにした日＝D-156.71 の始めた日）もそろえる */
 const startedOn = async (tenantId: string, d: string) => {
   await t.f.admin.query(
     "update tenants set created_at = ($2::date)::timestamp at time zone 'Asia/Tokyo' where id = $1",
@@ -229,11 +229,12 @@ describe("K-1104 値段の案と同じ流れ", () => {
 });
 
 describe("K-1104 請求書に効かせる（始めた日から N 日は請求しない）", () => {
-  it("K1104-API-006 無料の月：先月の 20 日に始め、チームの無料期間が 60 日の会社は、先月分の下書きに出ない", async () => {
+  it("K1104-API-006 無料の月：先月の 20 日にチームにした会社（会社を作ったのは 200 日前）は、チームの無料期間が 60 日なら先月分の下書きに出ない（始めた日はそのプランにした日＝D-156.71）", async () => {
     await resetVersions("team");
     await addTrialVersion("team", 60, { newFrom: await day(`${LAST_MONTH} - interval '1 month'`), existingFrom: null });
     const w = await t.ws("無料期間のチーム");
     await startedOn(w.tenantId, await day(`${LAST_MONTH} + interval '19 days'`));
+    await t.f.admin.query("update tenants set created_at = now() - interval '200 days' where id = $1", [w.tenantId]);
     expect(await lastMonthLine(w.tenantId)).toBeUndefined();
   });
 

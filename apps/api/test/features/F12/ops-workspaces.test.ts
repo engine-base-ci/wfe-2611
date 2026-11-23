@@ -1,8 +1,8 @@
 // K-963 運営の外枠の数（getOpsShell・GET /api/v1/ops/shell）と全社の一覧（listOpsWorkspaces・GET /api/v1/ops/workspaces）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //   答えの形は K-1006 の「画面が使う答えの形」。全社の一覧は数と種類だけで中身を返さない（D-156.3）。
-//   気にかけるの目安と並びは代表の答え 2026-11-23（D-156.24）：止まった実行 3 件以上（直近 7 日）・請求の期限を過ぎた（1 日でも）・
-//   登録から 7 日たっても PC がつながらない・上限の 90% 超え。並びは 期限を過ぎた請求 → 止まった実行 → 上限 → PC
+//   気にかけるの目安と並びは代表の答え 2026-11-23（D-156.24 を D-156.72 で改めた）：止まった実行 3 件以上（直近 7 日）・請求の期限を過ぎた（1 日でも）・
+//   登録から 7 日たっても PC がつながらない の 3 つ。上限に近い会社は出さない（D-156.72）。並びは 期限を過ぎた請求 → 止まった実行 → PC
 //   全社の数は DB の全部の会社を数えるので「足す前と足した後の差」で見る（ops-ws.harness.ts の注）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
@@ -159,7 +159,7 @@ describe("K-963 全社の一覧（listOpsWorkspaces）", () => {
     expect(JSON.stringify(r)).not.toMatch(/実行待ちのまま|tickets|conversation/);
   });
 
-  it("K963-API-008 気にかけるの目安（D-156.24）：止まった実行 3 件（直近 7 日）・期限を過ぎた 1 日・登録から 8 日で PC なし・上限 90% 超えで入り、2 件・期限の当日・6 日・89% では入らない", async () => {
+  it("K963-API-008 気にかけるの目安（D-156.24・D-156.72）：止まった実行 3 件（直近 7 日）・期限を過ぎた 1 日・登録から 8 日で PC なしで入り、2 件・期限の当日・6 日では入らない。上限の 95% を使っていても入らない", async () => {
     const stuck = await t.ws("詰まり");
     for (let i = 0; i < 3; i++) await t.run_(stuck, { status: "stopped", daysAgo: 1 });
     const stuck2 = await t.ws("詰まり2件");
@@ -171,11 +171,9 @@ describe("K-963 全社の一覧（listOpsWorkspaces）", () => {
     await t.invoice(today, { amount: 16500, dueDaysAgo: 0 });
     const noPc = await t.ws("PCなし8日", { createdDaysAgo: 8 });
     const noPc6 = await t.ws("PCなし6日", { createdDaysAgo: 6 });
-    const lim = await t.ws("上限91");
-    await t.usage(lim, 91, 100);
-    const lim89 = await t.ws("上限89");
-    await t.usage(lim89, 89, 100);
-    for (const w of [stuck2, today, noPc6, lim89]) {
+    const lim = await t.ws("上限95");
+    await t.usage(lim, 95, 100);
+    for (const w of [stuck2, today, noPc6]) {
       await t.pc(w, w.admin, { alive: true });
     }
     await t.pc(stuck, stuck.admin);
@@ -185,11 +183,10 @@ describe("K-963 全社の一覧（listOpsWorkspaces）", () => {
     expect(rowOf(rows, stuck)!["attention"]).toEqual([{ kind: "stuck", label_value: 3 }]);
     expect(rowOf(rows, over)!["attention"]).toEqual([{ kind: "overdue", label_value: 1 }]);
     expect(rowOf(rows, noPc)!["attention"]).toEqual([{ kind: "pc", label_value: 8 }]);
-    expect(rowOf(rows, lim)!["attention"]).toEqual([{ kind: "limit", label_value: 91 }]);
-    for (const w of [stuck2, today, noPc6, lim89]) expect(kinds(rowOf(rows, w))).toEqual([]);
+    for (const w of [stuck2, today, noPc6, lim]) expect(kinds(rowOf(rows, w))).toEqual([]);
   });
 
-  it("K963-API-009 並びの既定（sort なし・attention）：気にかけるのある会社が上で、期限を過ぎた請求 → 止まった実行 → 上限 → PC の順。1 社に 2 つあれば attention もその順。ほかは名前の順", async () => {
+  it("K963-API-009 並びの既定（sort なし・attention）：気にかけるのある会社が上で、期限を過ぎた請求 → 止まった実行 → PC の順。1 社に 2 つあれば attention もその順。ほかは名前の順（上限の 95% の会社も、気にかけるの無い会社として名前の順）", async () => {
     const sub = `${t.run}-並び`;
     const make = (l: string, o: { createdDaysAgo?: number } = {}) => t.ws(`並び ${l}`, o);
     const z = await make("ん 何もない");
@@ -208,7 +205,7 @@ describe("K-963 全社の一覧（listOpsWorkspaces）", () => {
     const { r, b } = await list(`q=${encodeURIComponent(sub)}`);
     expect(r.status).toBe(200);
     const ids = (b.data as Row[]).map((x) => x["id"]);
-    expect(ids).toEqual([both.tenantId, st.tenantId, lim.tenantId, pc.tenantId, z.tenantId]);
+    expect(ids).toEqual([both.tenantId, st.tenantId, pc.tenantId, lim.tenantId, z.tenantId]);
     expect(kinds((b.data as Row[])[0])).toEqual(["overdue", "stuck"]);
   });
 

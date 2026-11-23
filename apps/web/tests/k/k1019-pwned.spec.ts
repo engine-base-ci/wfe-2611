@@ -53,52 +53,59 @@ const PWNED_A = [
     last_at: "2026-10-31T09:47:00.000Z",
     count: 1,
   },
+  /** 登録を確定しないまま去った申し込み（まとめて 1 行・workspace と member は null・K-1110・D-156.69） */
+  { workspace: null, member: null, last_at: "2026-10-30T13:14:00.000Z", count: 3 },
 ];
+/** 確定前の 1 行の［確かめた］が呼ぶ口の道の区切り（/api/v1/ops/pwned/pending/ack の 5 番目） */
+const PENDING = "pending";
 type Reply = { status: number; body: unknown } | "abort";
 interface PwnedMock extends OpsMock {
   pwned: { list: () => Reply; ack: (tenant: string) => Reply; acks: string[]; lists: number };
 }
 
 /** K-965 の差し替えに、回収の 2 本を重ねる */
-async function mockPwned(page: Page, unchecked = 3): Promise<PwnedMock> {
+async function mockPwned(page: Page, unchecked = 4): Promise<PwnedMock> {
   const base = await mockOps(page);
   base.on.shell = () => ({ status: 200, body: { data: shellOf({ pwned: { unchecked } }) } });
-  const rows = [...PWNED_A];
+  const rows: (typeof PWNED_A)[number][] = [...PWNED_A];
   const m = base as PwnedMock;
   m.pwned = {
     acks: [],
     lists: 0,
     list: () => ({ status: 200, body: { data: rows } }),
     ack: (tenant) => {
-      const i = rows.findIndex((r) => r.workspace.id === tenant);
+      const i = rows.findIndex((r) => (r.workspace?.id ?? PENDING) === tenant);
       if (i >= 0) rows.splice(i, 1);
       return { status: 200, body: { data: { acknowledged_at: new Date().toISOString(), remaining: rows.length } } };
     },
   };
-  await page.route(/\/api\/v1\/ops\/(pwned|workspaces\/[^/]+\/pwned\/ack)(\?.*)?$/, async (route: Route) => {
-    const req = route.request();
-    if (req.method() === "OPTIONS") return route.fallback();
-    const p = new URL(req.url()).pathname;
-    let r: Reply;
-    if (p === "/api/v1/ops/pwned" && req.method() === "GET") {
-      m.pwned.lists += 1;
-      r = m.pwned.list();
-    } else {
-      const tenant = p.split("/")[5]!;
-      m.pwned.acks.push(tenant);
-      r = m.pwned.ack(tenant);
-    }
-    if (r === "abort") return route.abort("failed");
-    await route.fulfill({
-      status: r.status,
-      headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
-      contentType: "application/json",
-      body: JSON.stringify(r.body),
-    });
-  });
+  await page.route(
+    /\/api\/v1\/ops\/(pwned|pwned\/pending\/ack|workspaces\/[^/]+\/pwned\/ack)(\?.*)?$/,
+    async (route: Route) => {
+      const req = route.request();
+      if (req.method() === "OPTIONS") return route.fallback();
+      const p = new URL(req.url()).pathname;
+      let r: Reply;
+      if (p === "/api/v1/ops/pwned" && req.method() === "GET") {
+        m.pwned.lists += 1;
+        r = m.pwned.list();
+      } else {
+        const tenant = p.split("/")[5]!;
+        m.pwned.acks.push(tenant);
+        r = m.pwned.ack(tenant);
+      }
+      if (r === "abort") return route.abort("failed");
+      await route.fulfill({
+        status: r.status,
+        headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+        contentType: "application/json",
+        body: JSON.stringify(r.body),
+      });
+    },
+  );
   return m;
 }
-async function open(page: Page, baseURL: string | undefined, unchecked = 3, width = 1440): Promise<PwnedMock> {
+async function open(page: Page, baseURL: string | undefined, unchecked = 4, width = 1440): Promise<PwnedMock> {
   const m = await mockPwned(page, unchecked);
   await signInOps(page, local(baseURL), "/ops", width);
   await expect(page.locator(".k-page-head h1")).toHaveText("ワークスペース");
@@ -114,7 +121,7 @@ const ackBtn = (page: Page, ws: string, person: string) =>
 
 test.describe("K-1019 帯と小窓の見た目", () => {
   for (const w of MATCH_WIDTHS)
-    test(`K1019-UI-001 帯がモック op-list-pwned と同じ（幅 ${w}・「パスワードの照合が使えなかった登録が 3 件あります」と「見る」）`, async ({
+    test(`K1019-UI-001 帯がモック op-list-pwned と同じ（幅 ${w}・「パスワードの照合が使えなかった登録が 4 件あります」と「見る」）`, async ({
       browser,
       baseURL,
     }) => {
@@ -122,7 +129,7 @@ test.describe("K-1019 帯と小窓の見た目", () => {
         browser,
         "op-list-pwned",
         w,
-        async (page) => void (await open(page, baseURL, 3, w)),
+        async (page) => void (await open(page, baseURL, 4, w)),
         {
           base: "/dev/mock/f12-ops",
           pairs: BAND_PAIRS,
@@ -141,7 +148,7 @@ test.describe("K-1019 帯と小窓の見た目", () => {
         "op-pwned",
         w,
         async (page) => {
-          await open(page, baseURL, 3, w);
+          await open(page, baseURL, 4, w);
           await openDialog(page);
           await expect(dialog(page).getByText("山田 健二", { exact: true }).first()).toBeVisible();
         },
@@ -166,9 +173,19 @@ test.describe("K-1019 帯と小窓の動き", () => {
     baseURL,
   }) => {
     const m = await open(page, baseURL);
-    await expect(page.locator(".k-band")).toContainText(BAND_TEXT(3));
+    await expect(page.locator(".k-band")).toContainText(BAND_TEXT(4));
     await openDialog(page);
-    for (const t of ["11/01 14:22", "山田工務店", "山田 健二", "11/01 09:05", "佐々木 恵", "10/31 18:47", "北村 透"])
+    for (const t of [
+      "11/01 14:22",
+      "山田工務店",
+      "山田 健二",
+      "11/01 09:05",
+      "佐々木 恵",
+      "10/31 18:47",
+      "北村 透",
+      "10/30 22:14",
+      "（登録はまだ確定していません）",
+    ])
       await expect(dialog(page).getByText(t, { exact: true }).first()).toBeVisible();
     expect(m.pwned.lists).toBe(1);
   });
@@ -182,12 +199,27 @@ test.describe("K-1019 帯と小窓の動き", () => {
     await ackBtn(page, "山田工務店", "山田 健二").click();
     await expect(dialog(page).getByText("山田 健二", { exact: true })).toHaveCount(0);
     expect(m.pwned.acks).toEqual([uid(901)]);
-    await expect(page.locator(".k-band")).toContainText(BAND_TEXT(2));
+    await expect(page.locator(".k-band")).toContainText(BAND_TEXT(3));
     await ackBtn(page, "佐々木 恵", "佐々木 恵").click();
     await ackBtn(page, "北村デザイン事務所", "北村 透").click();
+    await dialog(page).getByRole("button", { name: "（登録はまだ確定していません） を確かめた", exact: true }).click();
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.locator(".k-band").filter({ hasText: "パスワードの照合" })).toHaveCount(0);
-    expect(m.pwned.acks).toEqual([uid(901), uid(902), uid(903)]);
+    expect(m.pwned.acks).toEqual([uid(901), uid(902), uid(903), PENDING]);
+  });
+
+  test("K1019-UI-012 確定前の 1 行（workspace・member が null・K-1110）：「（登録はまだ確定していません）」と人「—」・［確かめた］はまとめて確かめる口（POST /api/v1/ops/pwned/pending/ack）を 1 回・その行が消える・帯は答えの remaining", async ({
+    page,
+    baseURL,
+  }) => {
+    const m = await open(page, baseURL);
+    await openDialog(page);
+    const row = dialog(page).getByText("（登録はまだ確定していません）", { exact: true }).first();
+    await expect(row).toBeVisible();
+    await dialog(page).getByRole("button", { name: "（登録はまだ確定していません） を確かめた", exact: true }).click();
+    await expect(dialog(page).getByText("（登録はまだ確定していません）", { exact: true })).toHaveCount(0);
+    expect(m.pwned.acks).toEqual([PENDING]);
+    await expect(page.locator(".k-band")).toContainText(BAND_TEXT(3));
   });
 
   test("K1019-UI-006 もう確かめてあった（409 E-OPS-026）：小窓に「この登録はもう確かめてあります」を出し、一覧を読み直す（2 回目の一覧の口）", async ({
@@ -249,7 +281,7 @@ test.describe("K-1019 帯と小窓の動き", () => {
     page,
     baseURL,
   }) => {
-    await open(page, baseURL, 3, 375);
+    await open(page, baseURL, 4, 375);
     await openDialog(page);
     expect(await overflowX(page)).toBe(0);
     const text = await page.locator("body").innerText();

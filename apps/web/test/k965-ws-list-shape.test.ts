@@ -29,15 +29,17 @@ describe("K-965 一覧の 1 行の字", () => {
     expect(wsRowView(closing, NOW).status).toBe("やめる手続き中（あと 0 日）");
   });
 
-  it("K965-UN-003 気にかけることの字：2 つあれば請求を除いた最初の 1 つ（並びは口のまま）。知らない種類は出さない（— に戻す）", () => {
+  it("K965-UN-003 気にかけることの字：2 つあれば請求を除いた最初の 1 つ（並びは口のまま）。知らない種類と前の limit（上限に近い・D-156.72 で外した）は出さない（— に戻す）", () => {
     const r = {
       ...WS_A[0]!,
       attention: [
         { kind: "overdue", label_value: 2 },
-        { kind: "limit", label_value: 95 },
+        { kind: "stuck", label_value: 3 },
       ],
     } as const;
-    expect(wsRowView({ ...r, attention: [...r.attention] }, NOW).care).toBe("上限の 95%");
+    expect(wsRowView({ ...r, attention: [...r.attention] }, NOW).care).toBe("止まった実行 3");
+    const lim = { ...WS_A[0]!, attention: [{ kind: "limit" as never, label_value: 95 }] };
+    expect(wsRowView(lim, NOW).care).toBe("—");
     const odd = { ...WS_A[0]!, attention: [{ kind: "gone" as never, label_value: 1 }] };
     expect(wsRowView(odd, NOW).care).toBe("—");
   });
@@ -49,10 +51,10 @@ describe("K-965 上の数と URL", () => {
     expect(s).toEqual({
       total: 48,
       active: { value: "46", sub: "止めている 1 ・ やめる手続き中 1" },
-      attention: "4",
+      attention: "3",
       runs: { value: "48,210", sub: "先月より 12% 多い" },
       overdue: { value: "2 件", sub: "¥ 49,500（税込）" },
-      chips: { all: 48, attention: 4, stopped: 1, closing: 1, free: 21, team: 19, business: 8 },
+      chips: { all: 48, attention: 3, stopped: 1, closing: 1, free: 21, team: 19, business: 8 },
     });
     expect(statsView(shellOf({ runs_month: { count: 900, prev_ratio: 0.9 } })).runs.sub).toBe("先月より 10% 少ない");
     expect(statsView(shellOf({ runs_month: { count: 0, prev_ratio: null } })).runs).toEqual({ value: "0", sub: null });

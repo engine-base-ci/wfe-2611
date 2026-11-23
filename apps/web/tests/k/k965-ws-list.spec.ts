@@ -110,11 +110,14 @@ test.describe("K-965 一覧の動き", () => {
     baseURL,
   }) => {
     const m = await open(page, baseURL);
-    m.on.list = (q) => ({ status: 200, body: { data: q.get("view") === "attention" ? WS_A.slice(0, 4) : WS_A } });
+    m.on.list = (q) => ({
+      status: 200,
+      body: { data: q.get("view") === "attention" ? WS_A.filter((r) => r.attention.length > 0) : WS_A },
+    });
     await chip(page, "気にかける").click();
     await page.waitForURL(/\/ops\?view=attention$/);
     await expect(chip(page, "気にかける")).toHaveAttribute("aria-pressed", "true");
-    await expect(rowsShown(page)).toHaveCount(4);
+    await expect(rowsShown(page)).toHaveCount(3);
     expect(lists(m).at(-1)).toBe(`GET ${LIST}?view=attention`);
     await chip(page, "すべて").click();
     await page.waitForURL(/\/ops$/);

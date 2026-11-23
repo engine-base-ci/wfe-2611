@@ -5,7 +5,8 @@ export const uid = (n: number): string => `0193c5a0-0000-7000-8000-${String(n).p
 
 // ---------------------------------------------------------------- 口の答えの形（K-1006）
 export interface Attention {
-  kind: "overdue" | "stuck" | "limit" | "pc";
+  /** 気にかけるの種類は 3 つ（上限に近い会社は出さない＝D-156.72） */
+  kind: "overdue" | "stuck" | "pc";
   label_value: number;
 }
 export interface WsRowA {
@@ -47,7 +48,7 @@ export const shellOf = (o: Partial<ShellA> = {}): ShellA => ({
     active: 46,
     stopped: 1,
     closing: 1,
-    attention: 4,
+    attention: 3,
     by_plan: { free: 21, team: 19, business: 8 },
   },
   runs_month: { count: 48210, prev_ratio: 1.12 },
@@ -94,7 +95,7 @@ export const WS_A: WsRowA[] = [
     members: { count: 27, limit: 30 },
     pc: { connected: 19, total: 27 },
     runs_month: 6930,
-    attention: [{ kind: "limit", label_value: 92 }],
+    attention: [],
   }),
   row(4, {
     name: "山田工務店",

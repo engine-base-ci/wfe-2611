@@ -1,5 +1,5 @@
 // 段 13「運営の請求」の口（K-981 issueOpsInvoices／K-1013 請求書の PDF／K-982 recordPayment／K-983 listOpsInvoices と期限を過ぎた知らせ）の
-//   単体の試験の土台（K-981 が持ち込む・K-982・K-983・K-1013 も使う）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
+//   単体の試験の土台（K-981 が持ち込む・K-982・K-983・K-1013・K-1107・K-1109 も使う。送ったメールを覗く mails・failMailTo は K-1109 が足した）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 //   間違っていると思ったら作る人に戻す。実装の前に流して赤を確かめない（D-128.143）。
 //   会社・人・契約・請求書・入金の行の作り方は billing.harness.ts（K-958）をそのまま使う（world・subscribe・invoice・pay・n・row）。
 //   口の入口だけは、この土台が自分で組む：置き場（関門 C4）の実体を試験から覗けて、わざと落とせる物に差し替えるため（K-1013 の PDF）。
@@ -62,7 +62,7 @@ export interface Store {
   /** 消すを例外にする */
   failDelete: boolean;
 }
-export interface BillingOps extends Omit<Billing, "call"> {
+export interface BillingOps extends Omit<Billing, "call" | "mails"> {
   store: Store;
   /** 運営の人（運営の会社の members ＋ ops_members の caps） */
   opsWho: (name: string, caps: readonly string[]) => Promise<Who>;
@@ -93,6 +93,17 @@ export interface BillingOps extends Omit<Billing, "call"> {
   bells: (w: World, kind: string) => Promise<{ admin: number; payer: number; staff: number }>;
   /** この回の会社の行だけに絞る（一覧の行の workspace.name か、下書きの行の workspace.name） */
   mine: (rows: unknown) => Record<string, unknown>[];
+  /** 送出の 1 か所（deps.mailer）が送ったメール（K-1109 が足した・添付つき） */
+  mails: SentMail[];
+  /** この宛先へのメールだけ送出を落とす（K-1109）。空の集まりなら落とさない */
+  failMailTo: Set<string>;
+}
+/** 送ったメール（K-1109） */
+export interface SentMail {
+  to: string;
+  subject: string;
+  text: string;
+  attachments: { filename: string; content: Uint8Array; contentType: string }[];
 }
 
 const memoryDriver = (s: Store): StorageDriver => {
@@ -121,12 +132,18 @@ export async function startBillingOps(prefix: string, hookFiles: readonly string
   const b = await startBilling(prefix, []);
   const f = b.f;
   const store: Store = { objects: new Map(), puts: [], deletes: [], failPutAt: 0, failDelete: false };
+  const mails: SentMail[] = [];
+  const failMailTo = new Set<string>();
   const repo = await createRepository(f.pool);
   const objects = new ObjectStore(repo, memoryDriver(store), { signingSecret: "k981-test-files" });
   const deps = {
     appPool: f.pool,
     repo,
     objects,
+    mailer: async (m: Omit<SentMail, "attachments"> & { attachments?: SentMail["attachments"] }) => {
+      if (failMailTo.has(m.to)) throw new Error("試験で落とした送出");
+      mails.push({ to: m.to, subject: m.subject, text: m.text, attachments: m.attachments ?? [] });
+    },
     config: {
       baseUrl: "http://api.k981.test",
       billing: { terms: TERMS, payeeLines: PAYEE, invoiceNo: INVOICE_NO, issuer: ISSUER },
@@ -231,5 +248,5 @@ export async function startBillingOps(prefix: string, hookFiles: readonly string
     (Array.isArray(rows) ? (rows as Record<string, unknown>[]) : []).filter((r) =>
       String((r["workspace"] as { name?: string } | undefined)?.name ?? "").startsWith(b.run),
     );
-  return { ...b, world, store, opsWho, call, contract, planRequest, invoiceOf, bells, mine };
+  return { ...b, world, store, opsWho, call, contract, planRequest, invoiceOf, bells, mine, mails, failMailTo };
 }

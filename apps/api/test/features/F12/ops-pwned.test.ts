@@ -4,6 +4,7 @@
 //   一覧の小窓（日時・ワークスペース・人）と「確かめた」。確かめた後にまた落ちたら、また 1 通メール（D-128.146）。
 //   1 行は会社ごと（security_events の pwned_check_unavailable が、その会社の最後の pwned_check_acknowledged より後にある会社）。
 //   数え方は K-963 の getOpsShell の pwned.unchecked と同じ（0086 と同じ見方）。会社の出来事は登録の確定のときに K-1018 が書く。
+//   確定前に去った申し込みの 1 行（workspace・member が null・K-1110 が足す）があっても読めるよう、workspace は null を許して読む（K-1110 が切る段で直した）。
 //   全社の数は共用の DB の全部を数えるので「足す前と足した後の差」で見る。一覧は名前の頭（run）で自分の会社だけを見る（ops-ws.harness.ts の注）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
@@ -36,9 +37,9 @@ const list = async (who: Person | null = opsAll) => {
 const mine = async (who: Person = opsAll): Promise<Row[]> => {
   const { r, b } = await list(who);
   expect(r.status, JSON.stringify(b)).toBe(200);
-  return (b.data as Row[]).filter((x) => String((x["workspace"] as Row)["name"]).startsWith(t.run));
+  return (b.data as Row[]).filter((x) => String((x["workspace"] as Row | null)?.["name"] ?? "").startsWith(t.run));
 };
-const rowOf = (rows: Row[], w: Ws) => rows.find((x) => (x["workspace"] as Row)["id"] === w.tenantId);
+const rowOf = (rows: Row[], w: Ws) => rows.find((x) => (x["workspace"] as Row | null)?.["id"] === w.tenantId);
 const ack = async (tenant: string, who: Person | null = opsAll, body: unknown = {}) => {
   const r = await t.call(who, "POST", `/ops/workspaces/${tenant}/pwned/ack`, body);
   return { r, b: (await t.json(r)) as Json };
@@ -97,7 +98,7 @@ describe("K-995 照合が使えなかった登録の一覧（listOpsPwned）", (
     expect(rowOf(rows, open)).toBeDefined();
     for (const w of [done, half, gone]) expect(rowOf(rows, w), w.name).toBeUndefined();
     const all = (await list()).b.data as Row[];
-    expect(all.some((x) => (x["workspace"] as Row)["id"] === OPS_TENANT)).toBe(false);
+    expect(all.some((x) => (x["workspace"] as Row | null)?.["id"] === OPS_TENANT)).toBe(false);
     expect((await unchecked()) - before).toBe(1);
   });
 

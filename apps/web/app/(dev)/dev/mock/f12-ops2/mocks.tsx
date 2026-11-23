@@ -162,8 +162,8 @@ export const MOCKS: readonly MockEntry[] = [
     no: "13-7",
     screen: "ops-skills",
     label: "ひな形の新しい版を出す確かめ（直す頁から出す・既定のまま使っている会社の管理者に鈴）",
-    ticket: "K-0",
-    leaf: "K-0",
+    ticket: "K-1111",
+    leaf: "K-1111",
   },
   {
     id: "oq-operations",

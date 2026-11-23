@@ -50,7 +50,7 @@ export const WS_ROWS: readonly WsRow[] = [
     people: "27 / 30",
     pc: "19 / 27",
     runs: "6,930",
-    care: "上限の 92%",
+    care: "—",
     bill: "払われた",
     status: "使っている",
     tone: "success",

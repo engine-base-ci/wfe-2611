@@ -14,7 +14,7 @@ const plan = (over: Partial<PlanIn> = {}): PlanIn =>
     current: true,
     can_choose: false,
     effective_from: "2025-11-01",
-    summary: "＋ 先方の人の権限",
+    summary: "＋ ゲストを招く",
     recommended: false,
     upgrade: null,
     upcoming: null,
@@ -36,7 +36,7 @@ const BIZ = plan({
   current: false,
   can_choose: true,
   recommended: true,
-  summary: "先方の権限の人を招ける",
+  summary: "＋ ゲストのグループ",
   upgrade: { days: 9, amount: 7200, invoice_on: "2025-12-01" },
 });
 // 2025-11-22 12:00 日本時間
@@ -74,14 +74,14 @@ describe("K-962 答え → 部品の値", () => {
         id: "team",
         name: "チーム",
         price: "¥15,000 ／月",
-        limit: "10 人まで ・ ＋ 先方の人の権限",
+        limit: "10 人まで ・ ＋ ゲストを招く",
         current: true,
       },
       {
         id: "business",
         name: "ビジネス",
         price: "¥40,000 ／月",
-        limit: "30 人まで ・ 先方の権限の人を招ける",
+        limit: "30 人まで ・ ＋ ゲストのグループ",
         recommended: true,
       },
     ]);

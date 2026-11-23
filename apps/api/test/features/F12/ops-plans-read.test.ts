@@ -60,7 +60,7 @@ describe("K-987 プランの一覧", () => {
     expect(team["member_limit"]).toBe(10);
     expect(team["facts"]).toEqual([
       { label: "人数", value: "10 人まで" },
-      { label: "使えるもの", value: "＋ 先方の人の権限" },
+      { label: "使えるもの", value: "＋ ゲストを招く" },
     ]);
     expect(Number.isInteger(team["version"]) && Number(team["version"]) >= 1).toBe(true);
   });
@@ -196,12 +196,12 @@ describe("K-987 入口と失敗", () => {
     const team = await t.plan("team");
     await t.f.admin.query(
       "update plans set limits = jsonb_set(coalesce(limits, '{}'::jsonb), '{facts}', $2::jsonb) where id = $1",
-      [team.id, JSON.stringify([{ label: "使えるもの", value: "＋ 先方の人の権限・試し" }])],
+      [team.id, JSON.stringify([{ label: "使えるもの", value: "＋ ゲストを招く・試し" }])],
     );
     const versions = await t.n("select count(*)::int as n from plan_versions where plan_id = $1", [team.id]);
     await t.f.admin.query("select app.plan_seed()");
     const facts = (await t.row<{ f: unknown }>("select limits->'facts' as f from plans where id = $1", [team.id]))?.f;
-    expect(facts).toEqual([{ label: "使えるもの", value: "＋ 先方の人の権限・試し" }]);
+    expect(facts).toEqual([{ label: "使えるもの", value: "＋ ゲストを招く・試し" }]);
     expect(await t.n("select count(*)::int as n from plan_versions where plan_id = $1", [team.id])).toBe(versions);
   });
 

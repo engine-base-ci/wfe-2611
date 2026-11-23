@@ -35,7 +35,7 @@ export const PLANS_A = [
     member_limit: 10,
     places: 19,
     proposal: { id: PROPOSAL_ID, state: "waiting", to_version: 2, price_monthly: 18000, proposer_name: SANO.name },
-    facts: facts(10, "＋ 先方の人の権限"),
+    facts: facts(10, "＋ ゲストを招く"),
   },
   {
     plan_key: "business",
@@ -45,7 +45,7 @@ export const PLANS_A = [
     member_limit: 30,
     places: 8,
     proposal: null,
-    facts: facts(30, "＋ クライアントの場所"),
+    facts: facts(30, "＋ ゲストのグループ"),
   },
 ];
 /** 下絵 oq-plan-edit・oq-plan-review の案（佐野が作り、11/04 16:40 に回した） */

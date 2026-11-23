@@ -92,6 +92,28 @@ test.describe("K-1015 書く画面の見た目", () => {
         expect(bad, bad.join("\n")).toEqual([]);
       });
   });
+  for (const w of MATCH_WIDTHS)
+    test(`K1015-UI-015 oq-notice-edit とモックが同じ（幅 ${w}・出したお知らせの書き直し・押せない欄）`, async ({
+      browser,
+      baseURL,
+    }) => {
+      const { bad } = await matchMock(
+        browser,
+        "oq-notice-edit",
+        w,
+        async (page) => {
+          const m = await open(page, baseURL, `/ops/notices/${maintOf().id}/edit`, w);
+          m.on.one = () => ({
+            status: 200,
+            body: { data: maintOf({ state: "published", published_at: "2026-11-03T01:00:00Z" }) },
+          });
+          await page.reload();
+          await expect(page.locator(".k-page-head h1")).toHaveText("お知らせを書き直す");
+        },
+        { base: "/dev/mock/f12-ops2", pairs: PAIRS },
+      );
+      expect(bad, bad.join("\n")).toEqual([]);
+    });
 });
 
 test.describe("K-1015 書く", () => {
