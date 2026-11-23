@@ -228,20 +228,20 @@ for (const [status, code] of [
     await expect(box(page)).toHaveValue("了解です");
   });
 }
-test("K393-UI-006 手順 S1 の失敗（422）：口の項目の理由（本文）を出し、書いた字は残る", async ({ page }) => {
+test("K393-UI-006 手順 S1 の失敗（422 E-VAL-027）：口の項目の理由（本文）を出し、書いた字は残る（選べない人・引用元は 404 E-PAGE-001＝上の 404 の行・K-385）", async ({ page }) => {
   const t = await mockThread(page);
   t.on.post = () => ({
     status: 422,
     body: {
       error: "invalid",
-      code: "E-VAL-014",
-      details: [{ field: "mention_member_ids", message: "このチケットを見られない人は呼べません" }],
+      code: "E-VAL-027",
+      details: [{ field: "body", message: "書き込む文を書いてください" }],
     },
   });
   await openThread(page);
   await box(page).fill("了解です");
   await send(page).click();
-  await expect(composerAlert(page)).toContainText("このチケットを見られない人は呼べません");
+  await expect(composerAlert(page)).toContainText("書き込む文を書いてください");
   await expect(box(page)).toHaveValue("了解です");
 });
 
