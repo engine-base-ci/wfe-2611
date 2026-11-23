@@ -6,7 +6,14 @@ import type { ReactNode } from "react";
 import { InviteAccept, type InvitePreview } from "@/features/F2/invite/views";
 import type { Theme } from "@/lib/theme";
 import { CuFrame } from "./render-cu-frame";
-import { GuestGroupDeleteConfirm, GuestGroupDialog, GuestGroupRenameDialog } from "./stage9/guest-group-views";
+import {
+  GuestGroupDeleteConfirm,
+  GuestGroupDialog,
+  GuestGroupRenameDialog,
+  GuestRemoveConfirm,
+  GuestResumeConfirm,
+  GuestSuspendConfirm,
+} from "./stage9/guest-group-views";
 import { InviteDialog, MembersBody, WsHead, WsSub, type MemberGroup, type InviteValues } from "./stage9/invite-views";
 import "@/components/k/me-sub.css";
 
@@ -83,6 +90,12 @@ const GUESTS: MemberGroup[] = [
   },
 ];
 
+// 【段 12 の足し】鈴木 健太 さんを一時的に止めた後の並び（状態「一時的に止まっている」・「⋯」は 戻す・外す）
+const GUESTS_SUSPENDED: MemberGroup[] = GUESTS.map((g) => ({
+  ...g,
+  rows: g.rows.map((r) => (r.id === "g2" ? { ...r, suspended: true } : r)),
+}));
+
 const count = (gs: readonly MemberGroup[]) => gs.reduce((n, g) => n + g.rows.length, 0);
 
 function TabBar({ guest }: { guest: boolean }) {
@@ -139,11 +152,17 @@ function Members({
   dialog,
   guest = false,
   menuOpenGroup,
+  menuOpenRow,
+  suspended = false,
 }: {
   theme: Theme;
   dialog?: ReactNode;
   guest?: boolean;
   menuOpenGroup?: string;
+  /** 【段 12 の足し】ゲストの人の行の「⋯」を開いた形にする人の id */
+  menuOpenRow?: string;
+  /** 【段 12 の足し】鈴木 健太 さんを止めた後の並び */
+  suspended?: boolean;
 }) {
   return (
     <CuFrame
@@ -158,9 +177,10 @@ function Members({
         <WsSub members={count(GROUPS) + count(GUESTS)} />
         {guest ? (
           <MembersBody
-            groups={GUESTS}
+            groups={suspended ? GUESTS_SUSPENDED : GUESTS}
             guest
             {...(menuOpenGroup ? { menuOpenGroup } : {})}
+            {...(menuOpenRow ? { menuOpenRow } : {})}
             title="ゲスト"
             sub="ゲストのグループごとに並ぶ。グループのゲストは誰でも依頼を出せ、グループの依頼と見せたチケットをグループ全員が見る（チケットは直せない）"
             tabs={<TabBar guest />}
@@ -236,6 +256,16 @@ export function renderMb(id: string, theme: Theme): ReactNode | null {
       );
     case "mb-group-delete":
       return <Members theme={theme} guest dialog={<GuestGroupDeleteConfirm />} />;
+    case "mb-guest-menu":
+      return <Members theme={theme} guest menuOpenRow="g1" />;
+    case "mb-guest-suspend":
+      return <Members theme={theme} guest dialog={<GuestSuspendConfirm name="山田 花子" />} />;
+    case "mb-guest-suspended":
+      return <Members theme={theme} guest suspended menuOpenRow="g2" />;
+    case "mb-guest-resume":
+      return <Members theme={theme} guest suspended dialog={<GuestResumeConfirm name="鈴木 健太" />} />;
+    case "mb-guest-remove":
+      return <Members theme={theme} guest dialog={<GuestRemoveConfirm name="山田 花子" />} />;
     case "mb-join":
       return <InviteAccept state="new" preview={PREVIEW} loginHref="/login?next=/invite/x" />;
     default:

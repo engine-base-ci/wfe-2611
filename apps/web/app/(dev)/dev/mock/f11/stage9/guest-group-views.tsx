@@ -178,3 +178,48 @@ export function GuestGroupDeleteConfirm({ name = "セイコー株式会社（ゲ
     />
   );
 }
+
+/** 【段 12 の足し】ゲストを 1 人だけ一時的に止める確かめ（代表の答え answer=03b52b9684c4・段 11 の suspendMember につなぐ） */
+export function GuestSuspendConfirm({ name = "山田 花子" }: { name?: string }) {
+  return (
+    <Confirm
+      open
+      onOpenChange={() => undefined}
+      onConfirm={() => undefined}
+      tone="primary"
+      title={`${name} さんを一時的に止めますか`}
+      description="止めると、すぐ入れなくなります。出した依頼とやり取りは残ります。いつでも戻せます。"
+      confirmLabel="本人確認して止める"
+    />
+  );
+}
+
+/** 【段 12 の足し】止めているゲストを戻す確かめ（段 11 の resumeMember につなぐ） */
+export function GuestResumeConfirm({ name = "鈴木 健太" }: { name?: string }) {
+  return (
+    <Confirm
+      open
+      onOpenChange={() => undefined}
+      onConfirm={() => undefined}
+      tone="primary"
+      title={`${name} さんを戻しますか`}
+      description="また入れるようになります。本人は入り直します。"
+      confirmLabel="本人確認して戻す"
+    />
+  );
+}
+
+/** 【段 12 の足し】ゲストを 1 人だけ外す確かめ（D-155.14・段 11 の removeMember につなぐ。ゲストは担当を持たないので引き継ぎ先は選ばない） */
+export function GuestRemoveConfirm({ name = "山田 花子" }: { name?: string }) {
+  return (
+    <Confirm
+      open
+      onOpenChange={() => undefined}
+      onConfirm={() => undefined}
+      title={`${name} さんを外しますか`}
+      caution={["外すと、すぐ入れなくなります。", "出した依頼とやり取りは残ります。"]}
+      description="外したあとは元に戻せません。もう一度入ってもらうときは、招き直します。"
+      confirmLabel="本人確認して外す"
+    />
+  );
+}

@@ -1,6 +1,6 @@
 // K-871「段 12 の会社の側の部品（ゲストに見せる・届いた依頼の一覧と開いた依頼）と下絵の置き場 /dev/mock/f11 を本線に入れる」の試験
 //   （実 Chrome と、ファイルを読む試験・実装より先に積む）。
-//   的：開発用の置き場 /dev/mock/f11（索引）と /dev/mock/f11/<状態>。この葉が描ける状態＝メンバーの画面の mb-*（13・参加の mb-join は K-877）とチケットの詳細の tk-*（9）。
+//   的：開発用の置き場 /dev/mock/f11（索引）と /dev/mock/f11/<状態>。この葉が描ける状態＝メンバーの画面の mb-*（18・参加の mb-join は K-877）とチケットの詳細の tk-*（9）。
 //   届いた依頼の状態（rq-*）は K-872、ゲストの場所（pt-*）は K-873 が本物の描き手を入れる（この葉は空の形＝null を返す）。
 //   口は呼ばない（網の手前で 599）。本人の Bridge（127.0.0.1:38617）は 404。固定の待ちは使わない。
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -16,7 +16,7 @@ const PLACE = join(WEB, "app/(dev)/dev/mock/f11");
 const F11 = join(WEB, "features/F11");
 const MOCKS_SRC = join(PLACE, "mocks.tsx");
 
-/** 状態の持ち主の画面の葉と状態の数（mocks.tsx の ticket・leaf と同じ・66） */
+/** 状態の持ち主の画面の葉と状態の数（mocks.tsx の ticket・leaf と同じ・71） */
 const OWNERS: Record<string, number> = {
   "K-874": 9,
   "K-877": 1,
@@ -28,6 +28,7 @@ const OWNERS: Record<string, number> = {
   "K-913": 3,
   "K-928": 4,
   "K-930": 6,
+  "K-931": 5,
 };
 const TOTAL = Object.values(OWNERS).reduce((a, b) => a + b, 0);
 /** この葉が描く状態 */
@@ -45,6 +46,11 @@ const MB = [
   "mb-group-rename",
   "mb-group-rename-dup",
   "mb-group-delete",
+  "mb-guest-menu",
+  "mb-guest-suspend",
+  "mb-guest-suspended",
+  "mb-guest-resume",
+  "mb-guest-remove",
 ];
 const TK = [
   "tk-private",
@@ -94,7 +100,7 @@ const overflowX = (page: Page) =>
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K871-MK-001 モックの状態は 66 個で、画面の葉 10 本が持つ数（K-874=9・K-877=1・K-898=15・K-899=2・K-905=8・K-911=7・K-912=11・K-913=3・K-928=4・K-930=6）とちょうど同じ・同じ id が 2 つ無い", () => {
+test("K871-MK-001 モックの状態は 71 個で、画面の葉 11 本が持つ数（K-874=9・K-877=1・K-898=15・K-899=2・K-905=8・K-911=7・K-912=11・K-913=3・K-928=4・K-930=6・K-931=5）とちょうど同じ・同じ id が 2 つ無い", () => {
   const entries = mockEntries();
   expect(entries.length).toBe(TOTAL);
   expect(new Set(entries.map((e) => e.id)).size, "同じ id が 2 つある").toBe(TOTAL);
@@ -159,13 +165,13 @@ test("K871-MK-006 後ろの葉の物は空の形：render-cu-rq.tsx の renderRq
   expect(rq).toMatch(/export function renderRq[^{]*\{\s*return null;?\s*\}/);
   expect(cp).toMatch(/export function renderCp[^{]*\{\s*return null;?\s*\}/);
   const ids = new Set(mockEntries().map((e) => e.id));
-  expect(MINE.length).toBe(22);
+  expect(MINE.length).toBe(27);
   expect(MINE.filter((i) => !ids.has(i))).toEqual([]);
 });
 
 // ---- 実ブラウザ ----
 
-test("K871-UI-001 索引 /dev/mock/f11：h1「段 12 のモック（ゲストと回す）」と、状態のリンクが 66 本（/dev/mock/f11/<状態>）", async ({
+test("K871-UI-001 索引 /dev/mock/f11：h1「段 12 のモック（ゲストと回す）」と、状態のリンクが 71 本（/dev/mock/f11/<状態>）", async ({
   page,
 }) => {
   await guard(page);
@@ -178,7 +184,7 @@ test("K871-UI-001 索引 /dev/mock/f11：h1「段 12 のモック（ゲストと
 });
 
 for (const w of WIDTHS) {
-  test(`K871-UI-00${w === 375 ? 2 : w === 768 ? 3 : 4} 幅 ${w}：mb-13・tk-9 の 22 状態がどれも 200 で開き、「この状態はまだありません」が無く、横のはみ出し 0`, async ({
+  test(`K871-UI-00${w === 375 ? 2 : w === 768 ? 3 : 4} 幅 ${w}：mb-18・tk-9 の 27 状態がどれも 200 で開き、「この状態はまだありません」が無く、横のはみ出し 0`, async ({
     page,
   }) => {
     await guard(page);
@@ -189,7 +195,7 @@ for (const w of WIDTHS) {
   });
 }
 
-test("K871-UI-005 失敗：22 状態を描いて pageerror と hydration の知らせが 0", async ({ page }) => {
+test("K871-UI-005 失敗：27 状態を描いて pageerror と hydration の知らせが 0", async ({ page }) => {
   await guard(page);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

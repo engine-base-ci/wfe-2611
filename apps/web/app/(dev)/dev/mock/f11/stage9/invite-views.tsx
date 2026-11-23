@@ -114,6 +114,8 @@ export interface MemberRow {
   note?: string;
   /** 招待中（まだ入っていない）なら「あと N 日」 */
   invitedLeft?: string;
+  /** 【段 12 の足し】ゲストを一時的に止めている（状態「一時的に止まっている」・「⋯」は 戻す・外す） */
+  suspended?: boolean;
 }
 export interface MemberGroup {
   code: string;
@@ -124,10 +126,10 @@ export interface MemberGroup {
   inbox?: string;
 }
 
-function Person({ r }: { r: MemberRow }) {
+function Person({ r, guest = false, menuOpen = false }: { r: MemberRow; guest?: boolean; menuOpen?: boolean }) {
   const invited = Boolean(r.invitedLeft);
   return (
-    <li className="k-inv-row">
+    <li className="k-inv-row" data-guest={(guest && !invited) || undefined}>
       <span className="k-inv-avatar" data-invited={invited || undefined} aria-hidden="true">
         {invited ? "？" : r.name.slice(0, 1)}
       </span>
@@ -147,14 +149,25 @@ function Person({ r }: { r: MemberRow }) {
           </button>
         )}
       </span>
-      <span className="k-inv-state" data-tone={r.stateTone}>
-        {invited ? "" : r.state}
+      <span className="k-inv-state" data-tone={r.suspended ? "warn" : r.stateTone}>
+        {invited ? "" : r.suspended ? "一時的に止まっている" : r.state}
       </span>
       <span className="k-inv-more">
         {invited ? (
           <Button variant="outlined" size="sm" {...inert}>
             送り直す
           </Button>
+        ) : guest ? (
+          /* 【段 12 の足し】ゲストを 1 人だけ一時的に止める／戻す・外す（代表の答え answer=03b52b9684c4・D-155.14） */
+          <Menu defaultOpen={menuOpen}>
+            <MenuTrigger className="k-btn" label={`${r.name}のほかの操作`}>
+              ⋯
+            </MenuTrigger>
+            <MenuPopup align="end">
+              <MenuItem>{r.suspended ? "戻す" : "一時的に止める"}</MenuItem>
+              <MenuItem>外す</MenuItem>
+            </MenuPopup>
+          </Menu>
         ) : (
           <Button variant="ghost" size="sm" aria-label={`${r.name}のほかの操作`} {...inert}>
             ⋯
@@ -173,6 +186,7 @@ export function MembersBody({
   tabs,
   guest = false,
   menuOpenGroup,
+  menuOpenRow,
 }: {
   groups: readonly MemberGroup[];
   /** 【段 12 の足し】見出し・補足・見出しの下のタブ（メンバー／ゲスト）・ゲストのタブの形（会社名ごと） */
@@ -182,6 +196,8 @@ export function MembersBody({
   guest?: boolean;
   /** 【段 12 の足し】ゲストのグループの行の「⋯」を開いた形にするグループの名前 */
   menuOpenGroup?: string;
+  /** 【段 12 の足し】ゲストの人の行の「⋯」を開いた形にする人の id */
+  menuOpenRow?: string;
 }) {
   return (
     <section className="k-root k-page k-me-page k-inv-page" aria-labelledby="members-title">
@@ -232,7 +248,7 @@ export function MembersBody({
               </div>
               <ul className="k-inv-rows">
                 {g.rows.map((r) => (
-                  <Person key={r.id} r={r} />
+                  <Person key={r.id} r={r} guest={guest} menuOpen={menuOpenRow === r.id} />
                 ))}
               </ul>
             </section>
