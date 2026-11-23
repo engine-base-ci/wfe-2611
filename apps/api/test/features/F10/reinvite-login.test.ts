@@ -137,7 +137,7 @@ describe("K-852 ログインの門：外した人 × 本人のメール宛ての
   it("K852-API-006 使える会社で止められている人に招待がある：今までどおり 403・E-AUTH-011（止めが先）", async () => {
     const host = await h.owner("h006");
     const me = await h.makeUser("me006");
-    await h.admin.query("update members set suspended_at = now() where id = $1", [me.memberId]);
+    await h.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [me.memberId]);
     await h.invite(host, { email: me.email });
     const r = await signInBody(me.email);
     expect(r.status).toBe(403);
