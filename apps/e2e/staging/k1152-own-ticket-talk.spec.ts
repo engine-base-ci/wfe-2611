@@ -206,7 +206,7 @@ test("K1152-STG-03 会社の分け：別の会社の人は、1 本目のチケ�
   browser,
 }) => {
   test.setTimeout(300_000);
-  expect(held.ticket !== null && held.key !== null, "1 本目が先に通っていること").toBe(true);
+  expect(held.ticket !== null && held.key !== null && held.page !== null, "1 本目が先に通っていること").toBe(true);
   const page = await device(browser);
   const other = person("別会社");
   expect((await signUpAndEnter(page, other)).status, "別の会社の登録の口が受ける（201）").toBe(201);
