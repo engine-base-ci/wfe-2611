@@ -462,7 +462,7 @@ test("K874-UI-008 送る：口へ role=requester・guest_group_id・メールの
   await groupField(page).selectOption(SEIKO);
   await page.locator(DLG).getByLabel("ひとこと（任意）", { exact: true }).fill("ご依頼をこちらから");
   await page.locator(DLG).getByRole("button", { name: "2 人を招く", exact: true }).click();
-  await expect(page.locator(".k-toast")).toContainText("招待を送りました");
+  await expect(page.locator(".k-toast").filter({ hasText: "招待を送りました" })).toBeVisible();
   await expect(page.locator(DLG)).toHaveCount(0);
   expect(mk.invites).toHaveLength(1);
   const b = mk.invites[0]!.body;
@@ -490,7 +490,7 @@ test("K874-UI-009 二度押し：答えを止めたまま「招く」を 2 回�
   await sendBtn(page).click({ force: true });
   expect(mk.invites).toHaveLength(1);
   release();
-  await expect(page.locator(".k-toast")).toContainText("招待を送りました");
+  await expect(page.locator(".k-toast").filter({ hasText: "招待を送りました" })).toBeVisible();
   expect(mk.invites).toHaveLength(1);
 });
 
@@ -537,7 +537,7 @@ test("K874-UI-011 招けなかった（503）：赤の知らせ・書いたメ�
     },
   });
   await sendBtn(page).click();
-  await expect(page.locator(".k-toast")).toContainText("招待を送りました");
+  await expect(page.locator(".k-toast").filter({ hasText: "招待を送りました" })).toBeVisible();
   expect(mk.invites).toHaveLength(2);
   expect(mk.invites[1]!.key).toBe(mk.invites[0]!.key);
 });
@@ -561,7 +561,7 @@ test("K874-UI-012 「＋ 新しいゲストのグループを作る」：作る�
   await expect(page.locator(DLG)).toContainText("nakano@sora.example");
   await expect(page.locator(DLG)).toContainText("このグループの依頼は 営業 に届く（作るときに決めた物）");
   await sendBtn(page).click();
-  await expect(page.locator(".k-toast")).toContainText("招待を送りました");
+  await expect(page.locator(".k-toast").filter({ hasText: "招待を送りました" })).toBeVisible();
   expect(mk.invites[0]!.body["guest_group_id"]).toBe(GG_NEW);
 });
 
@@ -590,7 +590,7 @@ test("K874-UI-014 ゲストのタブの「＋ ゲストのグループを作る�
   await page.getByLabel("名前 必須", { exact: true }).fill(SORA);
   await page.getByLabel(/^依頼が届く社内のグループ/).selectOption("受託開発");
   await page.getByRole("button", { name: "作る", exact: true }).click();
-  await expect(page.locator(".k-toast")).toContainText(`ゲストのグループ「${SORA}」を作りました`);
+  await expect(page.locator(".k-toast").filter({ hasText: `ゲストのグループ「${SORA}」を作りました` })).toBeVisible();
   expect(mk.creates).toEqual([{ name: SORA, request_scope_id: G_DEV }]);
   await expect(page.locator(".k-inv-group")).toHaveCount(3);
   await expect(page.locator(".k-inv-group").filter({ hasText: SORA })).toContainText("0 人");
@@ -629,7 +629,7 @@ test("K874-UI-016 グループの行の「＋ このゲストのグループに�
   await expect(page.locator(DLG)).toContainText("このグループの依頼は 受託開発 に届く（作るときに決めた物）");
   await addMail(page, "kato@kyogi.example");
   await sendBtn(page).click();
-  await expect(page.locator(".k-toast")).toContainText("kato@kyogi.example に招待を送りました");
+  await expect(page.locator(".k-toast").filter({ hasText: "kato@kyogi.example に招待を送りました" })).toBeVisible();
   expect(mk.invites[0]!.body["guest_group_id"]).toBe(GG_KYOGI);
 });
 
@@ -646,7 +646,9 @@ test("K874-UI-017 メンバーとして招く道は今までどおり：役割�
   await role.selectOption("メンバー");
   await expect(groupField(page)).toHaveCount(0);
   await sendBtn(page).click();
-  await expect(page.locator(".k-toast")).toContainText("kimura@engine-base.example に招待を送りました");
+  await expect(
+    page.locator(".k-toast").filter({ hasText: "kimura@engine-base.example に招待を送りました" }),
+  ).toBeVisible();
   const b = mk.invites[0]!.body;
   expect(b["role"]).toBe("member");
   expect(b["scope_id"]).toBe(G_SALES);
@@ -760,7 +762,7 @@ test("K874-UI-024 届け先が消えたゲストのグループ（request_scope 
   await groupField(page).selectOption(SEIKO);
   await expect(page.locator(DLG)).not.toContainText("に届く");
   await sendBtn(page).click();
-  await expect(page.locator(".k-toast")).toContainText("招待を送りました");
+  await expect(page.locator(".k-toast").filter({ hasText: "招待を送りました" })).toBeVisible();
   expect(mk.invites[0]!.body["guest_group_id"]).toBe(GG_SEIKO);
 });
 

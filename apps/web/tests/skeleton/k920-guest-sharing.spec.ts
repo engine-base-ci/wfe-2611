@@ -39,15 +39,17 @@ test.afterEach(async () => {
   await Promise.all(guests.splice(0).map((g) => g.ctx.close()));
 });
 
-/** 文言（K-905・K-913・K-928 の仕様の表・モック /dev/mock/f11・決定 D-155.41・D-155.45・D-155.46 から。実装から書かない） */
+/** 文言（K-905・K-913・K-928・K-931 の仕様の表・モック /dev/mock/f11（mb-guest-* は stage9/guest-group-views.tsx）・決定 D-155.41・D-155.45・D-155.46・D-155.55 から。実装から書かない） */
 const MSG = {
   sharePanel: "ゲストに見せる", // 右のパネルの区画・見せる小窓の題・「見せる」ボタン
   unshare: "見せるのをやめる",
   decide: "決める",
   notVisible: "この仕事は見られません", // 見せていないチケットを直に開いたとき（NotVisible what="この仕事"・モック /dev/mock/f11 の CP の状態）
   noPermission: "このページは見られません", // ゲストでなくなった人の先方の場所（403 は「見られません」の形・K911-UI-014・NotVisible の既定 what="このページ"）
+  expired: "ログインが切れました。", // ゲストの口が 401 のときの期限切れの形（K911-UI-013・E-PAGE-005 の文の頭）
   sharedKind: "ticket.guest_shared",
 } as const;
+const HOME_RE = /^\/api\/v1\/portal$/; // getPortalHome（K-906）
 const SECTIONS = {
   purpose: "11 月分の請求書を作って送る",
   done: "請求書が届いた",
@@ -90,7 +92,7 @@ async function shareOnScreen(page: Page, names: string[]): Promise<number> {
     .first()
     .click();
   const d = page.getByRole("dialog", { name: MSG.sharePanel, exact: true });
-  for (const n of names) await d.getByRole("checkbox", { name: new RegExp(n) }).check();
+  for (const n of names) await d.getByRole("checkbox", { name: new RegExp(`^${n}`) }).check();
   const res = answered(page, "PATCH", /^\/api\/v1\/tickets\/[^/]+\/guest-shares$/);
   await d.getByRole("button", { name: MSG.decide, exact: true }).click();
   return (await res).status();
@@ -99,7 +101,7 @@ async function shareOnScreen(page: Page, names: string[]): Promise<number> {
 async function unshareOnScreen(page: Page): Promise<number> {
   await panel(page).getByRole("button", { name: MSG.unshare, exact: true }).click();
   const res = answered(page, "PATCH", /^\/api\/v1\/tickets\/[^/]+\/guest-shares$/);
-  await page.getByRole("dialog").getByRole("button", { name: MSG.unshare, exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: MSG.unshare, exact: true }).click();
   return (await res).status();
 }
 /** ゲストの画面でそのチケットを開く。読む口の答えの番号を返す */
@@ -109,7 +111,9 @@ async function guestOpens(g: Guest, id: string): Promise<number> {
   return (await read).status();
 }
 const homeHas = async (g: Guest, title: string): Promise<boolean> => {
+  const read = answered(g.page, "GET", HOME_RE); // 一覧の口の答えを待ってから読む（描かれる前に読むと「出ない」が何も見ずに通る）
   await g.page.goto("/portal");
+  expect((await read).status(), "ホームの口が受ける").toBe(200);
   await expect(g.page.getByRole("heading", { level: 1 })).toBeVisible();
   return (await textOf(g.page)).includes(title); // 出ない（false）を見る所が 3 つあるので、部分の字で探す形をやめて画面の字全部で見る
 };
@@ -212,11 +216,11 @@ test("K920-M3-04 ゲストのグループを消す（K-927・K-928）：画面�
   page,
   browser,
 }) => {
-  const r = await ready(page, browser, "m3-05");
-  const a2 = await guestBySql(browser, r.me, r.gA, "乙の人 m3-05");
+  const r = await ready(page, browser, "m3-04");
+  const a2 = await guestBySql(browser, r.me, r.gA, "乙の人 m3-04");
   guests.push(a2);
   await openTicket(page, r.t, r.title);
-  expect(await shareOnScreen(page, [`Ａ社 m3-05`, `Ｂ社 m3-05`])).toBe(200);
+  expect(await shareOnScreen(page, [`Ａ社 m3-04`, `Ｂ社 m3-04`])).toBe(200);
   const sent = await requestOnScreen(r.a1.page, "消す前に出した依頼");
   expect(sent.status).toBe(201);
   expect(await guestOpens(a2, r.t)).toBe(200);
@@ -226,11 +230,11 @@ test("K920-M3-04 ゲストのグループを消す（K-927・K-928）：画面�
     .getByRole("navigation", { name: "メンバーとゲスト", exact: true })
     .getByRole("link", { name: /^ゲスト \d+$/ })
     .click();
-  const row = page.locator(".k-inv-group").filter({ hasText: `Ａ社 m3-05` });
-  await row.getByRole("button", { name: `Ａ社 m3-05のほかの操作`, exact: true }).click();
+  const row = page.locator(".k-inv-group").filter({ hasText: `Ａ社 m3-04` });
+  await row.getByRole("button", { name: `Ａ社 m3-04のほかの操作`, exact: true }).click();
   await page.getByRole("menuitem", { name: "消す", exact: true }).click();
   const del = answered(page, "DELETE", /^\/api\/v1\/guest-groups\/[^/]+$/);
-  await page.getByRole("dialog").getByRole("button", { name: "消す", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "消す", exact: true }).click();
   expect((await del).status(), "消す口が受ける").toBe(200);
   // 中のゲストは全員すぐ入れない
   for (const g of [r.a1, a2]) {
@@ -242,7 +246,7 @@ test("K920-M3-04 ゲストのグループを消す（K-927・K-928）：画面�
   await expect(
     r.a1.page
       .getByText(MSG.noPermission, { exact: true })
-      .or(r.a1.page.getByRole("heading", { name: /ログイン/ }))
+      .or(r.a1.page.getByText(MSG.expired, { exact: true }))
       .first(),
   ).toBeVisible();
   // 見せていたチケットから外れる・チケットと依頼は残る・別のグループは今までどおり
@@ -289,16 +293,16 @@ test("K920-M3-05 ゲストを 1 人だけ止める → 戻す → 外す（K-931
   page,
   browser,
 }) => {
-  const r = await ready(page, browser, "m3-06");
-  const a2 = await guestBySql(browser, r.me, r.gA, `乙の人 m3-06`);
+  const r = await ready(page, browser, "m3-05");
+  const a2 = await guestBySql(browser, r.me, r.gA, `乙の人 m3-05`);
   guests.push(a2);
   await openTicket(page, r.t, r.title);
-  expect(await shareOnScreen(page, [`Ａ社 m3-06`])).toBe(200);
+  expect(await shareOnScreen(page, [`Ａ社 m3-05`])).toBe(200);
   const sent = await requestOnScreen(r.a1.page, "止める前に出した依頼");
   expect(sent.status).toBe(201);
   // 止める（画面）→ その人だけすぐ入れない
-  expect(await guestActOnScreen(page, `佐野 m3-06`, "一時的に止める"), "止める口が受ける").toBe(200);
-  await expect(page.locator(".k-inv-row").filter({ hasText: `佐野 m3-06` }).locator(".k-inv-state")).toHaveText(
+  expect(await guestActOnScreen(page, `佐野 m3-05`, "一時的に止める"), "止める口が受ける").toBe(200);
+  await expect(page.locator(".k-inv-row").filter({ hasText: `佐野 m3-05` }).locator(".k-inv-state")).toHaveText(
     "一時的に止まっている",
   );
   const s1 = await callAs(r.a1.page, r.a1.token, "GET", `/portal/tickets/${r.t}`);
@@ -309,8 +313,8 @@ test("K920-M3-05 ゲストを 1 人だけ止める → 戻す → 外す（K-931
     "止めても依頼は残る",
   ).toContain(sent.id);
   // 戻す（画面）→ 所属は戻るが、切ったセッションは戻らない（本人は入り直す・K-814）
-  expect(await guestActOnScreen(page, `佐野 m3-06`, "戻す"), "戻す口が受ける").toBe(200);
-  await expect(page.locator(".k-inv-row").filter({ hasText: `佐野 m3-06` }).locator(".k-inv-state")).toHaveText("");
+  expect(await guestActOnScreen(page, `佐野 m3-05`, "戻す"), "戻す口が受ける").toBe(200);
+  await expect(page.locator(".k-inv-row").filter({ hasText: `佐野 m3-05` }).locator(".k-inv-state")).toHaveText("");
   const [st] = await admin<{ status: string }>(
     "select status from tenant_memberships where member_id = $1 and deleted_at is null",
     [r.a1.memberId],
@@ -319,8 +323,8 @@ test("K920-M3-05 ゲストを 1 人だけ止める → 戻す → 外す（K-931
   const s3 = await callAs(r.a1.page, r.a1.token, "GET", `/portal/tickets/${r.t}`);
   expect([401, 403], "切ったセッションは戻らない").toContain(s3.status);
   // 外す（画面）→ 行が消え・所属は抜けた形・依頼とやり取りは残る
-  expect(await guestActOnScreen(page, `佐野 m3-06`, "外す"), "外す口が受ける").toBe(200);
-  await expect(page.locator(".k-inv-row").filter({ hasText: `佐野 m3-06` })).toHaveCount(0);
+  expect(await guestActOnScreen(page, `佐野 m3-05`, "外す"), "外す口が受ける").toBe(200);
+  await expect(page.locator(".k-inv-row").filter({ hasText: `佐野 m3-05` })).toHaveCount(0);
   const [left] = await admin<{ n: string }>(
     "select count(*) as n from tenant_memberships where member_id = $1 and deleted_at is null and status = 'active'",
     [r.a1.memberId],

@@ -117,7 +117,7 @@ export async function shareOnScreen(page: Page, groupName: string): Promise<numb
 export async function unshareOnScreen(page: Page): Promise<number> {
   await panel(page).getByRole("button", { name: "見せるのをやめる", exact: true }).click();
   const res = answered(page, "PATCH", /\/api\/v1\/tickets\/[^/]+\/guest-shares$/);
-  await page.getByRole("dialog").getByRole("button", { name: "見せるのをやめる", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "見せるのをやめる", exact: true }).click();
   return (await res).status();
 }
 /** ゲストのタブのグループの行の「⋯」→「消す」→ 確かめの「消す」。消す口の答えの番号を返す */
@@ -130,7 +130,7 @@ export async function deleteGroupOnScreen(page: Page, groupName: string): Promis
     .click();
   await page.getByRole("menuitem", { name: "消す", exact: true }).click();
   const res = answered(page, "DELETE", /\/api\/v1\/guest-groups\/[^/]+$/);
-  await page.getByRole("dialog").getByRole("button", { name: "消す", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "消す", exact: true }).click();
   return (await res).status();
 }
 /** ゲストの先方の場所で、開いた画面に出ている字全部（期限・担当などが出ていないことを見る） */

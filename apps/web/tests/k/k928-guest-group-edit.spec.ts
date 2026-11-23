@@ -234,7 +234,7 @@ test("K928-UI-003 名前を直す小窓：今の名前が入って開き、直�
   await expect(page.locator(DLG)).toContainText("直しても、中のゲストと見せているチケットはそのまま");
   await page.getByLabel("名前 必須", { exact: true }).fill("\u3000セイコー（ゲスト） ");
   await page.getByRole("button", { name: "直す", exact: true }).click();
-  await expect(page.locator(".k-toast")).toContainText("ゲストのグループの名前を直しました");
+  await expect(page.locator(".k-toast").filter({ hasText: "ゲストのグループの名前を直しました" })).toBeVisible();
   await expect(page.locator(DLG)).toHaveCount(0);
   expect(mk.patches).toEqual([{ id: GG_SEIKO, body: { name: "セイコー（ゲスト）" } }]);
   const g = row(page, "セイコー（ゲスト）");
@@ -286,7 +286,7 @@ test("K928-UI-006 二度押し：答えを止めたまま「直す」を 2 回�
   await page.getByRole("button", { name: "直す", exact: true }).click({ force: true });
   expect(mk.patches).toHaveLength(1);
   release();
-  await expect(page.locator(".k-toast")).toContainText("名前を直しました");
+  await expect(page.locator(".k-toast").filter({ hasText: "名前を直しました" })).toBeVisible();
 });
 
 test("K928-UI-007 直せなかった：もう消えていた（404・E-GST-001）は「このゲストのグループは見つかりません」・小窓は閉じて一覧を読み直し、そのグループが無くなる／503 は小窓の赤の知らせで入れた値が残り、押し直せる", async ({
@@ -303,7 +303,7 @@ test("K928-UI-007 直せなかった：もう消えていた（404・E-GST-001�
   mk.groups = mk.groups.filter((g) => g.id !== GG_SEIKO);
   mk.on.patch = () => err(404, "E-GST-001");
   await page.getByRole("button", { name: "直す", exact: true }).click();
-  await expect(page.locator(".k-toast")).toContainText("このゲストのグループは見つかりません");
+  await expect(page.locator(".k-toast").filter({ hasText: "このゲストのグループは見つかりません" })).toBeVisible();
   await expect(page.locator(DLG)).toHaveCount(0);
   await expect(page.locator(".k-inv-group")).toHaveCount(1);
 });
@@ -334,7 +334,7 @@ test("K928-UI-009 消す：「消す」を押すと口へ DELETE（そのグル�
   await openGuests(page, owner.token);
   await menu(page, SEIKO, "消す");
   await page.getByRole("alertdialog").getByRole("button", { name: "消す", exact: true }).click();
-  await expect(page.locator(".k-toast")).toContainText(`ゲストのグループ「${SEIKO}」を消しました`);
+  await expect(page.locator(".k-toast").filter({ hasText: `ゲストのグループ「${SEIKO}」を消しました` })).toBeVisible();
   expect(mk.deletes).toEqual([GG_SEIKO]);
   await expect(page.locator(".k-inv-group")).toHaveCount(1);
   await expect(row(page, KYOGI)).toContainText("1 人");
@@ -358,7 +358,7 @@ test("K928-UI-010 消せなかった：503 は確かめを閉じずに赤の知�
   mk.groups = mk.groups.filter((g) => g.id !== GG_SEIKO);
   mk.on.del = () => err(404, "E-GST-001");
   await page.getByRole("alertdialog").getByRole("button", { name: "消す", exact: true }).click();
-  await expect(page.locator(".k-toast")).toContainText("このゲストのグループは見つかりません");
+  await expect(page.locator(".k-toast").filter({ hasText: "このゲストのグループは見つかりません" })).toBeVisible();
   await expect(page.locator(".k-inv-group")).toHaveCount(1);
   mk.groups[0]!.guests = [];
   mk.groups[0]!.invitations = [];
@@ -377,7 +377,7 @@ test("K928-UI-011 二度押し：答えを止めたまま「消す」を 2 回�
   await go.click({ force: true });
   expect(mk.deletes).toHaveLength(1);
   release();
-  await expect(page.locator(".k-toast")).toContainText("を消しました");
+  await expect(page.locator(".k-toast").filter({ hasText: "を消しました" })).toBeVisible();
 });
 
 test("K928-UI-012 幅 320・375・768・1024・1440：「⋯」のメニュー・名前を直す小窓・消す確かめで横のはみ出し 0・小窓の足は画面の中", async ({

@@ -188,7 +188,8 @@ async function passStepUp(page: Page): Promise<void> {
   await stepDlg(page).getByLabel("パスワード", { exact: true }).fill(PW);
   await stepDlg(page).getByRole("button", { name: "確かめる", exact: true }).click();
 }
-const toast = (page: Page) => page.locator(".k-toast");
+/** 知らせは 5 秒残って重なる（components/k/notice.tsx）ので、字で 1 つに絞って探す */
+const toast = (page: Page, text: string) => page.locator(".k-toast").filter({ hasText: text });
 /** 番号の文の頭（errors.json と errors.d/ から読む。画面は errorText で同じ文を引く） */
 function errorHead(code: string): string {
   const dir = join(ROOT, "07_qa/test-specs");
@@ -288,6 +289,7 @@ test("K931-UI-002 人の行の「⋯」は押せる形で、メニューは「�
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menuitem")).toHaveCount(0);
   await expect(b).toBeFocused();
+  await expect(personRow(page, "tamura@seiko.example")).toHaveCount(1);
   await expect(personRow(page, "tamura@seiko.example").getByRole("button", { name: /のほかの操作$/ })).toHaveCount(0);
 });
 
@@ -305,7 +307,7 @@ test("K931-UI-003 止める：確かめ「山田 花子 さんを一時的に止
   await go(page, "本人確認して止める").click();
   await expect(d).toHaveCount(0);
   expect(mk.calls.filter((c) => c.op === "suspend")).toEqual([{ op: "suspend", id: YAMADA, body: {} }]);
-  await expect(toast(page)).toContainText("山田 花子 を一時的に止めました");
+  await expect(toast(page, "山田 花子 を一時的に止めました")).toBeVisible();
   await expect(personRow(page, "山田 花子").locator(".k-inv-state")).toHaveText("一時的に止まっている");
   expect(mk.guestReads, "止めた後に 1 回だけ読み直す").toBe(2);
   await more(page, "山田 花子").click();
@@ -328,12 +330,12 @@ test("K931-UI-004 戻す：止めているゲストの「⋯」→「戻す」�
   await expect(d.getByRole("heading", { name: "鈴木 健太 さんを戻しますか", exact: true })).toBeVisible();
   await expect(d).toContainText("また入れるようになります。本人は入り直します。");
   await go(page, "本人確認して戻す").click();
-  await expect(toast(page)).toContainText("鈴木 健太 を戻しました");
+  await expect(toast(page, "鈴木 健太 を戻しました")).toBeVisible();
   expect(mk.calls.filter((c) => c.op === "resume")).toEqual([{ op: "resume", id: SUZUKI, body: {} }]);
   await expect(personRow(page, "鈴木 健太").locator(".k-inv-state")).toHaveText("");
 });
 
-test("K931-UI-005 本人確認の取り直し：止める口が 403 STEP_UP_REQUIRED → 小窓「本人か確かめます」→ パスワードで確かめると stepUp 1 回 → 同じ体でもう 1 回だけ suspendMember。小窓をやめると何も送らず確かめも閉じる", async ({
+test("K931-UI-005 本人確認の取り直し：止める口が 403 STEP_UP_REQUIRED → 小窓「本人か確かめます」→ パスワードで確かめると stepUp 1 回 → 同じ体でもう 1 回だけ suspendMember。小窓をやめると何も送らず、確かめの小窓に戻る（押し直せる）", async ({
   page,
 }) => {
   const mk = await mockApi(page);
@@ -342,7 +344,7 @@ test("K931-UI-005 本人確認の取り直し：止める口が 403 STEP_UP_REQU
   await menu(page, "山田 花子", "一時的に止める");
   await go(page, "本人確認して止める").click();
   await passStepUp(page);
-  await expect(toast(page)).toContainText("山田 花子 を一時的に止めました");
+  await expect(toast(page, "山田 花子 を一時的に止めました")).toBeVisible();
   expect(mk.count("stepUp")).toBe(1);
   expect(mk.calls.filter((c) => c.op === "suspend").map((c) => c.body)).toEqual([{}, {}]);
   mk.queue.remove = [err(403, "STEP_UP_REQUIRED", "step_up")];
@@ -351,6 +353,8 @@ test("K931-UI-005 本人確認の取り直し：止める口が 403 STEP_UP_REQU
   await expect(stepDlg(page)).toBeVisible();
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(stepDlg(page)).toHaveCount(0);
+  await expect(confirmDlg(page)).toBeVisible();
+  await expect(go(page, "本人確認して外す")).toBeEnabled();
   expect(mk.count("remove")).toBe(1);
   expect(mk.count("stepUp")).toBe(1);
 });
@@ -383,7 +387,7 @@ test("K931-UI-007 外す：「本人確認して外す」で POST /members/<id>/
   await go(page, "本人確認して外す").click();
   await expect(confirmDlg(page)).toHaveCount(0);
   expect(mk.calls.filter((c) => c.op === "remove")).toEqual([{ op: "remove", id: YAMADA, body: {} }]);
-  await expect(toast(page)).toContainText("山田 花子 さんを外しました");
+  await expect(toast(page, "山田 花子 さんを外しました")).toBeVisible();
   await expect(personRow(page, "山田 花子")).toHaveCount(0);
   const g = page.locator(".k-inv-group").filter({ hasText: SEIKO });
   await expect(g.locator(".k-inv-group-head")).toContainText("1 人 ＋ 招待中 1");
@@ -398,7 +402,7 @@ test("K931-UI-007 外す：「本人確認して外す」で POST /members/<id>/
 });
 
 // ---------------------------------------------------------------- 失敗・揺れ・守り
-test("K931-UI-008 失敗：503 は確かめを閉じずに中の赤の知らせ・行はそのまま・押し直せる／403（権限が無い）は中の赤の知らせに「この画面を見る権限がありません。」・閉じない／もう居ない（404 E-MEM-002）は確かめを閉じて番号の文の知らせ・一覧を読み直して行が消える", async ({
+test("K931-UI-008 失敗：503 は確かめを閉じずに中の赤の知らせ・行はそのまま・押し直せる／403（権限が無い）は中の赤の知らせに「この画面を見る権限がありません。」・閉じない／もう居ない（404 E-MEM-002）は確かめを閉じて番号の文の知らせ・一覧を読み直して行が消える／別の人が先に止めた・戻した（409 E-MEM-009・E-MEM-010）は確かめを閉じて番号の文の知らせ・一覧を読み直して行が今の形になる", async ({
   page,
 }) => {
   const mk = await mockApi(page);
@@ -417,11 +421,31 @@ test("K931-UI-008 失敗：503 は確かめを閉じずに中の赤の知らせ�
   await menu(page, "山田 花子", "外す");
   await go(page, "本人確認して外す").click();
   await expect(confirmDlg(page)).toHaveCount(0);
-  await expect(toast(page)).toContainText(errorHead("E-MEM-002"));
+  await expect(toast(page, errorHead("E-MEM-002"))).toBeVisible();
   await expect(personRow(page, "山田 花子")).toHaveCount(0);
+  // 別の人が先に止めた（409 E-MEM-009）：開いていた画面では入っている形のまま「一時的に止める」を押す
+  let reads = mk.guestReads;
+  find(mk, SUZUKI)!.suspended = true;
+  mk.queue.suspend = [err(409, "E-MEM-009")];
+  await menu(page, "鈴木 健太", "一時的に止める");
+  await go(page, "本人確認して止める").click();
+  await expect(confirmDlg(page)).toHaveCount(0);
+  await expect(toast(page, errorHead("E-MEM-009"))).toBeVisible();
+  await expect(personRow(page, "鈴木 健太").locator(".k-inv-state")).toHaveText("一時的に止まっている");
+  expect(mk.guestReads, "409 の後に 1 回だけ読み直す").toBe(reads + 1);
+  // 別の人が先に戻した（409 E-MEM-010）：止めている形のまま「戻す」を押す
+  reads = mk.guestReads;
+  find(mk, SUZUKI)!.suspended = false;
+  mk.queue.resume = [err(409, "E-MEM-010")];
+  await menu(page, "鈴木 健太", "戻す");
+  await go(page, "本人確認して戻す").click();
+  await expect(confirmDlg(page)).toHaveCount(0);
+  await expect(toast(page, errorHead("E-MEM-010"))).toBeVisible();
+  await expect(personRow(page, "鈴木 健太").locator(".k-inv-state")).toHaveText("");
+  expect(mk.guestReads, "409 の後に 1 回だけ読み直す").toBe(reads + 1);
 });
 
-test("K931-UI-009 二度押し：答えを止めたまま「本人確認して止める」「本人確認して外す」を 2 回押しても口は 1 回ずつ・待つ間は押せない", async ({
+test("K931-UI-009 二度押し：答えを止めたまま「本人確認して止める」「本人確認して外す」を 2 回押しても口は 1 回ずつ・待つ間は押せない（外すのは、前の半分で止めたゲスト＝「⋯」は「戻す」「外す」）", async ({
   page,
 }) => {
   const mk = await mockApi(page);
@@ -433,17 +457,21 @@ test("K931-UI-009 二度押し：答えを止めたまま「本人確認して�
   await expect(s).toBeDisabled();
   await s.click({ force: true });
   release();
-  await expect(toast(page)).toContainText("を一時的に止めました");
+  await expect(toast(page, "山田 花子 を一時的に止めました")).toBeVisible();
   expect(mk.count("suspend")).toBe(1);
   release = mk.hold();
-  await menu(page, "鈴木 健太", "外す");
+  await expect(personRow(page, "山田 花子").locator(".k-inv-state")).toHaveText("一時的に止まっている");
+  await more(page, "山田 花子").click();
+  await expect(page.getByRole("menuitem", { name: "戻す", exact: true })).toBeVisible();
+  await page.getByRole("menuitem", { name: "外す", exact: true }).click();
   const r = go(page, "本人確認して外す");
   await r.click();
   await expect(r).toBeDisabled();
   await r.click({ force: true });
   release();
-  await expect(toast(page)).toContainText("さんを外しました");
-  expect(mk.count("remove")).toBe(1);
+  await expect(toast(page, "山田 花子 さんを外しました")).toBeVisible();
+  expect(mk.calls.filter((c) => c.op === "remove")).toEqual([{ op: "remove", id: YAMADA, body: {} }]);
+  await expect(personRow(page, "山田 花子")).toHaveCount(0);
 });
 
 test("K931-UI-010 幅 320・375・768・1024・1440：人の行の「⋯」が見えて押せ（スマホでも）、止めている行の「一時的に止まっている」が見え、確かめが画面の中・横のはみ出し 0", async ({
