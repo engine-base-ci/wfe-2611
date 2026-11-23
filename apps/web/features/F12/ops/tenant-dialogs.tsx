@@ -45,7 +45,6 @@ export function PeekDialog({ onClose = noop }: { onClose?: () => void }) {
           options={[
             { value: "30", label: "30 分" },
             { value: "60", label: "1 時間" },
-            { value: "120", label: "2 時間" },
           ]}
         />
         <div className="k-op-form-group">
@@ -153,7 +152,7 @@ export function StopDialog({ onClose = noop }: { onClose?: () => void }) {
           <Bullets
             label="止めると どうなるか"
             items={[
-              "メンバー全員がログインできなくなる（ログインの画面で理由と問い合わせ先が出る）",
+              "止めた後にメンバーが入ると、止められた画面になる（理由・問い合わせ先・「問い合わせる」だけ使える）",
               "分身の実行も止まる。実行待ちのものは消さずに残す",
               "チケット・記録・分身の記憶はそのまま残る。再開すれば元に戻る",
             ]}
@@ -183,7 +182,14 @@ export function NoticeDialog({ onClose = noop }: { onClose?: () => void }) {
       }
     >
       <div className="k-op-form">
-        <TextField label="題" name="title" defaultValue="請求書の宛名のご確認" readOnly />
+        <TextField
+          label="題"
+          name="title"
+          defaultValue="請求書の宛名のご確認"
+          readOnly
+          maxLength={100}
+          description="100 字まで"
+        />
         <TextArea
           label="本文"
           name="body"
@@ -196,11 +202,21 @@ export function NoticeDialog({ onClose = noop }: { onClose?: () => void }) {
           name="where"
           defaultValue="band"
           options={[
-            { value: "band", label: "画面の帯（この会社の人だけ）" },
-            { value: "mail", label: "管理者へのメール" },
+            { value: "band", label: "画面の上の帯" },
+            { value: "list", label: "お知らせの一覧" },
             { value: "both", label: "どちらも" },
           ]}
         />
+        <fieldset className="k-op-fieldset">
+          <legend>誰に</legend>
+          <RadioChoice name="to" value="all" checked title="この会社の人みんな" />
+          <RadioChoice
+            name="to"
+            value="admins"
+            title="管理者だけ"
+            desc="管理者だけのお知らせは、お知らせの一覧にだけ出ます（上の帯には出しません）"
+          />
+        </fieldset>
         <Note>
           この会社の人だけに届きます。すべての顧客に出すお知らせは「お知らせ」から作ります。送ったことは運営の記録に残ります
         </Note>

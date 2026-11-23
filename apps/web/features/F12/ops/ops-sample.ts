@@ -131,6 +131,8 @@ export const PWNED_ROWS: readonly PwnedRow[] = [
   { at: "11/01 14:22", ws: "山田工務店", person: "山田 健二" },
   { at: "11/01 09:05", ws: "佐々木 恵", person: "佐々木 恵" },
   { at: "10/31 18:47", ws: "北村デザイン事務所", person: "北村 透" },
+  /** 登録を確定しないまま去った申し込み（まとめて 1 行・D-156.69） */
+  { at: "10/30 22:14", ws: "（登録はまだ確定していません）", person: "—" },
 ];
 
 export const MEMBERS = [
@@ -181,21 +183,20 @@ export const MEMBERS = [
   },
 ] as const;
 
+/** 1 社の情報（getOpsWorkspace が返す物だけ：名前・管理者・プラン・状態） */
 export const WS_INFO: readonly (readonly [string, string])[] = [
   ["名前", "合同会社ミナト企画"],
-  ["管理者", "湊 さくら（minato@minato-kikaku.example）"],
-  ["始めた日", "2026-04-01（登録）・04-03 から チーム"],
-  ["払い方", "請求書払い ・ 月末締め 翌月末払い"],
-  ["請求先", "合同会社ミナト企画 経理 ご担当（keiri@minato-kikaku.example）"],
-  ["次の請求", "12/01 ・ ¥16,500（税込・仮）"],
-  ["運営の担当", "佐野（サポート）"],
+  ["管理者", "湊 さくら"],
+  ["プラン", "チーム"],
+  ["状態", "使っている"],
 ];
 
+/** 止める理由（値は契約の reason_key・字は顧客の画面に出す字と同じ） */
 export const STOP_REASONS = [
   { value: "unpaid", label: "請求が払われない" },
-  { value: "terms", label: "規約に反する" },
-  { value: "asked", label: "先方から頼まれた" },
-  { value: "other", label: "ほか" },
+  { value: "violation", label: "規約に反する" },
+  { value: "danger", label: "危ない使い方をしている" },
+  { value: "request", label: "管理者から頼まれた" },
 ] as const;
 
 export interface TeamPerson {

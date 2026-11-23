@@ -4,7 +4,7 @@
 //   会社が手を付けていない所だけ「こう変わります」と知らせる（代表の答え 2026-11-23・D-156.20）。業務の型は描かない（段 10 の決め）
 import { Fingerprint, Plus } from "lucide-react";
 import { Band, Button, Confirm, PageBody, PageHeader } from "@/components/k";
-import { Bullets, Card, Note, RadioChoice, StatusBadge } from "@/features/F12/ops/ops-parts";
+import { Bullets, Card, Note, StatusBadge } from "@/features/F12/ops/ops-parts";
 import { SkillsNav } from "./views-plans";
 import "@/features/F12/ops/ops.css";
 import "./ops2.css";
@@ -68,7 +68,14 @@ const COLS: RespColumn<TemplateRow>[] = [
     header: <span className="sr-only">操作</span>,
     card: "action",
     cell: (r) => (
-      <Button size="sm" variant="outlined" aria-label={`${r.name} の新しい版を出す`}>
+      <Button
+        size="sm"
+        variant="outlined"
+        aria-label={`${r.name} の新しい版を作る`}
+        aria-disabled="true"
+        tabIndex={-1}
+        title="まだ使えません"
+      >
         新しい版
       </Button>
     ),
@@ -96,11 +103,13 @@ export function TemplatesPage() {
           <ol className="k-oq-numbered">
             <li>新しく入るワークスペースは、最新の既定で始まる</li>
             <li>
-              もう使っているワークスペースには、手を付けていない所にだけ「こう変わります」とお知らせが届き、管理者が「そのままにする」か「変える」を選ぶ
+              既定のまま使っているワークスペースの管理者には、鈴で「ひな形がこう変わります」と知らせる。管理者が「そのままにする」か「変える」を選ぶ
             </li>
-            <li>ワークスペースが自分で変えた所には、お知らせを出さない（そのまま残る）</li>
+            <li>既定から変えたワークスペース（直した・消した・自分で足した物がある）には知らせない（そのまま残る）</li>
           </ol>
-          <Note>運営が業界ごとに作り込むことはしない。版を出す前に本人確認を取り直す</Note>
+          <Note>
+            新しい版は、今の版の中身を写して直す（足す・直す・消す）。運営が業界ごとに作り込むことはしない。版を出す前に本人確認を取り直す
+          </Note>
         </Card>
       </div>
     </PageBody>
@@ -117,15 +126,15 @@ export function TemplateReleaseConfirm({ onClose, onConfirm }: { onClose?: () =>
       tone="primary"
       confirmLabel="本人確認をして出す"
       title="ひな形「種別」の新しい版（v4）を出す"
-      description="使っているワークスペース 48 か所のうち、種別に手を付けていない所がある 46 か所にお知らせが届きます"
+      description="使っているワークスペース 48 か所のうち、既定のまま使っている 31 か所の管理者に鈴で知らせます"
     >
       <div className="k-op-form">
         <Bullets
           label="出すと起きること"
           items={[
             "新しく入るワークスペースは、すぐ v4 で始まる",
-            "手を付けていない所があるワークスペースの管理者に「こう変わります」とお知らせが出る。「そのままにする」か「変える」を選ぶ",
-            "ワークスペースが自分で変えた所には、お知らせを出さない（そのまま残る）",
+            "既定のまま使っているワークスペースの管理者に、鈴で「ひな形がこう変わります」と知らせる。「そのままにする」か「変える」を選ぶ",
+            "既定から変えたワークスペース 17 か所には知らせない（そのまま残る）",
           ]}
         />
         <Note>
@@ -157,7 +166,7 @@ export function OperationsPage() {
           <p>汎用の操作 1 つ。初めてのサイトも動かし、うまくいったら動かし方を記録して次から使う</p>
           <div className="k-op-inline">
             <StatusBadge tone="success">検査 通った</StatusBadge>
-            <Button size="sm" variant="outlined">
+            <Button size="sm" variant="outlined" aria-disabled="true" tabIndex={-1} title="まだ使えません">
               版を見る
             </Button>
           </div>
@@ -207,23 +216,117 @@ export function TemplateUpdatePage() {
           sub="このワークスペースで手を付けていない所だけを出しています。変えても、自分で変えた所はそのまま残ります"
         />
         <RespTable caption="こう変わります" columns={DIFF_COLS} rows={[...DIFFS]} rowKey={(r) => r.id} />
-        <fieldset className="k-op-fieldset">
-          <legend>どうしますか</legend>
-          <RadioChoice
-            name="take"
-            value="change"
-            checked
-            title="変える"
-            desc="上の 3 つを新しい既定に変えます。自分で変えた種別・色・本文には触りません"
-          />
-          <RadioChoice
-            name="take"
-            value="skip"
-            title="そのままにする"
-            desc="今のまま使います。お知らせは設定に残り、あとから変えることもできます"
-          />
-        </fieldset>
+        <Note>
+          「変える」は上の 3
+          つを新しい既定に変えます（自分で変えた種別・色・本文には触りません）。「そのままにする」は今のまま使います
+        </Note>
         <Note>選べるのはワークスペースの管理者だけです。選んだ人と日時は記録に残ります</Note>
+      </div>
+    </PageBody>
+  );
+}
+
+interface EditRow {
+  id: string;
+  name: string;
+  color: string;
+  body: string;
+  /** 今の版から変えた所（無ければ今の版のまま） */
+  change?: "足した" | "直した" | "消す";
+}
+const EDIT_ROWS: readonly EditRow[] = [
+  { id: "task", name: "タスク", color: "青", body: "やること・期限・確かめること" },
+  { id: "qa", name: "QA", color: "緑", body: "確かめる所・再現の手順・期待", change: "直した" },
+  { id: "issue", name: "課題", color: "橙", body: "困っていること・影響・次の手", change: "直した" },
+  { id: "meeting", name: "会議", color: "灰", body: "議題・決めたこと・議事録のリンク", change: "直した" },
+  { id: "memo", name: "メモ", color: "灰", body: "書いておくこと", change: "消す" },
+  { id: "estimate", name: "見積", color: "紫", body: "範囲・金額・期限", change: "足した" },
+];
+const CHANGE_TONE = { 足した: "success", 直した: "progress", 消す: "danger" } as const;
+
+/** 直す頁の 1 行：名前・色・本文のひな形・変えた所・直す／消す（消す行は取り消す） */
+const EDIT_COLS: RespColumn<EditRow>[] = [
+  {
+    key: "name",
+    header: "種別",
+    cell: (r) => (
+      <span className="k-op-name">
+        <b>{r.name}</b>
+        <span>{r.body}</span>
+      </span>
+    ),
+  },
+  { key: "color", header: "色", nowrap: true, cell: (r) => r.color },
+  {
+    key: "change",
+    header: "今の版から",
+    nowrap: true,
+    cell: (r) =>
+      r.change ? (
+        <StatusBadge tone={CHANGE_TONE[r.change]}>{r.change}</StatusBadge>
+      ) : (
+        <StatusBadge tone="neutral">そのまま</StatusBadge>
+      ),
+  },
+  {
+    key: "act",
+    header: <span className="sr-only">操作</span>,
+    card: "action",
+    cell: (r) => (
+      <span className="k-oq-acts">
+        <Button size="sm" variant="outlined" aria-label={`${r.name} を直す`}>
+          直す
+        </Button>
+        {r.change === "消す" ? (
+          <Button size="sm" variant="ghost" aria-label={`${r.name} を消すのを取り消す`}>
+            取り消す
+          </Button>
+        ) : (
+          <Button size="sm" variant="ghost" aria-label={`${r.name} を消す`}>
+            消す
+          </Button>
+        )}
+      </span>
+    ),
+  },
+];
+
+/** ひな形の新しい版の中身を直す頁：今の版（v3）を写して直す（種別・状態・項目を足す・直す・消す）。出すときに出す確かめ（D-156.55） */
+export function TemplateEditPage() {
+  return (
+    <PageBody labelledBy="oq-template-edit-title">
+      <PageHeader
+        id="oq-template-edit-title"
+        title="ひな形「種別」の新しい版（v4）"
+        sub="今の版 v3 を写して直しています ・ 下書き ・ 佐野 ・ 11/05 14:20 に保存"
+        actions={
+          <>
+            <Button variant="outlined">下書きにする</Button>
+            <Button icon={<Fingerprint size={14} />}>v4 を出す</Button>
+          </>
+        }
+      />
+      <div className="k-op-body">
+        <SkillsNav on="templates" />
+        <Card title="種別" aside="名前・色・本文のひな形">
+          <RespTable caption="新しい版の種別" columns={EDIT_COLS} rows={[...EDIT_ROWS]} rowKey={(r) => r.id} />
+          <div className="k-oq-acts">
+            <Button size="sm" variant="outlined" icon={<Plus size={14} />}>
+              種別を足す
+            </Button>
+          </div>
+        </Card>
+        <Card title="今の版 v3 との差">
+          <Bullets
+            label="今の版 v3 との差"
+            items={[
+              "足す：種別「見積」",
+              "直す：種別「QA」「課題」「会議」の本文のひな形",
+              "消す：種別「メモ」（使っているワークスペースの「メモ」はそのまま残る）",
+            ]}
+          />
+          <Note>出すまでは顧客に何も届きません。今の版 v3 はそのまま残り、前の版に戻せます</Note>
+        </Card>
       </div>
     </PageBody>
   );

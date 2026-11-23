@@ -66,8 +66,6 @@ const PLAN_BOXES: readonly PlanBox[] = [
     price: "¥0",
     rows: [
       ["人数", "3 人まで"],
-      ["分身の実行", "月 50 回"],
-      ["ファイル", "1 GB"],
       ["使えるもの", "チケット・承認・ナレッジ"],
     ],
   },
@@ -78,11 +76,10 @@ const PLAN_BOXES: readonly PlanBox[] = [
     price: "¥15,000",
     rows: [
       ["人数", "10 人まで"],
-      ["分身の実行", "人ごとの枠"],
-      ["ファイル", "10 GB"],
-      ["使えるもの", "＋ 先方の人の権限"],
+      ["使えるもの", "＋ ゲストを招く"],
+      ["無料期間", "なし"],
     ],
-    proposal: "v2 ¥18,000 ・ 高本さんが決めるのを待っている",
+    proposal: "v2 ¥18,000 ・ 決める人を待っている",
   },
   {
     name: "ビジネス",
@@ -91,9 +88,8 @@ const PLAN_BOXES: readonly PlanBox[] = [
     price: "¥40,000",
     rows: [
       ["人数", "30 人まで"],
-      ["分身の実行", "人ごとの枠（多め）"],
-      ["ファイル", "50 GB"],
-      ["使えるもの", "＋ クライアントの場所"],
+      ["使えるもの", "＋ ゲストのグループ"],
+      ["無料期間", "なし"],
     ],
   },
 ];
@@ -198,8 +194,14 @@ export function PlanEditPage() {
               description="いま ¥15,000"
             />
             <TextField label="人数" name="people" readOnly defaultValue="12 人まで" description="いま 10 人まで" />
-            <TextField label="分身の実行" name="runs" readOnly defaultValue="人ごとの枠（変えない）" />
-            <TextField label="ファイル" name="file" readOnly defaultValue="10 GB（変えない）" />
+            <TextField
+              label="無料期間（日）"
+              name="trial_days"
+              type="number"
+              readOnly
+              defaultValue="0"
+              description="0〜365 ・ 0 なら無し ・ いま 0 日（なし）"
+            />
           </div>
         </Card>
         <Card title="いまの顧客（19 か所）は">
@@ -285,8 +287,7 @@ export function PlanReviewPage({ self = false }: { self?: boolean }) {
                   <span className="k-oq-from">10 人まで</span> → <span className="k-oq-to">12 人まで</span>
                 </span>,
               ],
-              ["分身の実行", "人ごとの枠"],
-              ["ファイル", "10 GB"],
+              ["無料期間", "なし（変えない）"],
               ["いまの顧客", "お知らせから 90 日たった最初の月（2027 年 2 月分）から"],
               ["新しく入る人", "12/01 から"],
             ]}
@@ -352,8 +353,8 @@ export function PlanLogPage() {
               {
                 at: "11/04 16:40",
                 who: "佐野",
-                text: "が チーム v2 の案を直して、高本に回した",
-                detail: "値段 ¥20,000 → ¥18,000 ・ 人数 10 → 12 人を足した",
+                text: "が チーム v2 の案を直して、決める人に回した",
+                detail: "¥20,000 → ¥18,000 ・ 10 → 12 人",
               },
               {
                 at: "11/04 15:10",
@@ -365,19 +366,13 @@ export function PlanLogPage() {
                 at: "11/04 11:20",
                 who: "佐野",
                 text: "が チーム v2 の案を作った",
-                detail: "¥15,000 → ¥20,000 ・ いまの顧客は 90 日後から",
-              },
-              {
-                at: "10/14 09:30",
-                who: "高本",
-                text: "が ビジネス v1 の使えるもの に「クライアントの場所」を足した（中身を増やすだけ・すぐ効いた）",
-                detail: "決めた人 佐野 ・ 本人確認 あり",
+                detail: "¥15,000 → ¥20,000",
               },
               {
                 at: "04/01 10:00",
                 who: "高本",
-                text: "が 無料・チーム・ビジネス の v1 を出した",
-                detail: "はじめの値段（運営の人が 1 人だけの間・本人確認を取り直して自分で決めた）",
+                text: "が チーム v1 の案を決めた",
+                detail: "¥0 → ¥15,000 ・ 理由：はじめの値段",
               },
             ]}
           />

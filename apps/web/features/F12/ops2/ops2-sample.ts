@@ -5,7 +5,7 @@ export interface InboxRow {
   ws: string;
   at: string;
   title: string;
-  kind: "使い方" | "うまく動かない" | "お金・プラン";
+  kind: "使い方" | "うまく動かない" | "お金・プラン" | "ほか";
   state: "進行中" | "返事待ち" | "後で" | "済み";
   mine?: boolean;
 }
@@ -49,8 +49,11 @@ export interface BillRow {
   amount: string;
   state: string;
   tone: "success" | "warning" | "danger" | "neutral";
+  /** 入金の合計（差があれば差も） */
   paid: string;
   canPay: boolean;
+  /** 期限から 7 日を過ぎた行に出す「止める案」（1 社の画面へ） */
+  stopProposal?: boolean;
 }
 export const BILL_ROWS: readonly BillRow[] = [
   {
@@ -62,13 +65,14 @@ export const BILL_ROWS: readonly BillRow[] = [
     tone: "danger",
     paid: "—",
     canPay: true,
+    stopProposal: true,
   },
   {
     id: "b2",
     ws: "株式会社ハル製作所",
     plan: "チーム",
-    amount: "¥33,000",
-    state: "8・9 月分 未入金 ・ 止めている",
+    amount: "¥16,500",
+    state: "8 月分 期限を過ぎた 40 日",
     tone: "danger",
     paid: "—",
     canPay: true,
@@ -78,9 +82,9 @@ export const BILL_ROWS: readonly BillRow[] = [
     ws: "合同会社ミナト企画",
     plan: "チーム",
     amount: "¥16,500",
-    state: "出した ・ 期限 11/30",
+    state: "10 月分 お支払い待ち ・ 期限 11/30",
     tone: "warning",
-    paid: "—",
+    paid: "¥10,000（差 ¥6,500）",
     canPay: true,
   },
   {
@@ -88,9 +92,9 @@ export const BILL_ROWS: readonly BillRow[] = [
     ws: "株式会社サクラ会計",
     plan: "ビジネス",
     amount: "¥44,000",
-    state: "払われた",
+    state: "10 月分 払われた",
     tone: "success",
-    paid: "11/01 ・ 佐野",
+    paid: "¥44,000",
     canPay: false,
   },
   {
@@ -98,11 +102,23 @@ export const BILL_ROWS: readonly BillRow[] = [
     ws: "株式会社オオタ物流",
     plan: "ビジネス",
     amount: "¥44,000",
-    state: "払われた",
+    state: "10 月分 払われた",
     tone: "success",
-    paid: "11/02 ・ 佐野",
+    paid: "¥44,000",
     canPay: false,
   },
+];
+
+/** 1 枚の請求書の入金の並び（打ち消しの行は並べない・取り消した行は「取り消し済み」） */
+export interface PaymentRow {
+  id: string;
+  paidOn: string;
+  amount: string;
+  payer: string;
+  reversed: boolean;
+}
+export const PAYMENT_ROWS: readonly PaymentRow[] = [
+  { id: "p1", paidOn: "11/01", amount: "¥16,500", payer: "キタムラデザイン", reversed: true },
 ];
 
 export interface ImpactRow {

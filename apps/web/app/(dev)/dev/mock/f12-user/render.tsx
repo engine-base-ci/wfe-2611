@@ -19,6 +19,7 @@ import {
   IncidentBand,
   MaintBand,
   MaintenanceView,
+  CustomerPeekBand,
   PeekBar,
   StoppedView,
   StopSoonBand,
@@ -113,13 +114,13 @@ const BILLS: readonly BillView[] = [
 ];
 const OVERDUE_BILLS: readonly BillView[] = [{ ...BILLS[0]!, state: "期限を過ぎた", due: "10/31" }, ...BILLS.slice(1)];
 const PLANS: readonly PlanView[] = [
-  { id: "free", name: "無料", price: "¥0", limit: "3 人まで ・ 分身の実行は月 50 回" },
-  { id: "team", name: "チーム", price: "¥15,000 ／月", limit: "10 人まで ・ 分身の実行は人ごとの枠", current: true },
+  { id: "free", name: "無料", price: "¥0", limit: "3 人まで ・ チケット・承認・ナレッジ" },
+  { id: "team", name: "チーム", price: "¥15,000 ／月", limit: "10 人まで ・ ＋ ゲストを招く", current: true },
   {
     id: "biz",
     name: "ビジネス",
     price: "¥40,000 ／月",
-    limit: "30 人まで ・ 先方の権限の人を招ける",
+    limit: "30 人まで ・ ＋ ゲストのグループ",
     recommended: true,
   },
 ];
@@ -343,13 +344,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         />
       );
     case "uh-stopped":
-      return (
-        <StoppedView
-          since="11/20"
-          reason="利用規約に反する使い方の疑いがあり、確かめるあいだ止めています"
-          contact="info@kaname.example"
-        />
-      );
+      return <StoppedView since="11/20" reason="規約に反する" contact="info@kaname.example" />;
     case "uh-stop-soon":
       return (
         <Frame
@@ -376,6 +371,16 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
             <TicketsStandIn />
           </Frame>
         </div>
+      );
+    case "uh-peek-customer":
+      return (
+        <Frame
+          theme={theme}
+          screen="tickets"
+          crumbs={[{ label: "チケット", href: "/tickets" }, { label: "自分に関わるもの" }]}
+        >
+          <TicketsStandIn bands={<CustomerPeekBand reason="問い合わせ「承認したのに動かない」" rest="52 分" />} />
+        </Frame>
       );
     case "ub-bills":
       return bill(bills);

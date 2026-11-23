@@ -5,45 +5,26 @@ import { Card, Feed, Note, Person, Stat, StatGrid, StatusBadge, type FeedItem } 
 import { MEMBERS } from "./ops-sample";
 import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
 
-/** いまの状態：4 つの数・止まった理由（種類と数だけ）・最近のこと */
+/** いまの状態：4 つの数・最近のこと（止まった理由は運営に出さない＝中身なので） */
 export function StatusTab() {
   const recent: FeedItem[] = [
     {
       at: "11/02 09:40",
       text: "問い合わせ「承認したのに動かない」が届いた",
-      detail: "湊 さくら ・ 担当 高本 ・ 進行中",
+      detail: "湊 さくら ・ 担当 高本",
     },
     { at: "11/01 09:00", text: "10 月分の請求書を出した ¥16,500", detail: "期限 11/30" },
-    { at: "10/28", text: "9 月分の入金を記録した", detail: "佐野" },
+    { at: "10/28", text: "9 月分の入金を記録した", detail: "振込名義 ミナトキカク" },
     { at: "10/15", text: "メンバーが 1 人増えた（8 人）" },
-    { at: "10/03", text: "預けたログイン情報 GMAIL_WORK の期限が近い、のお知らせを本人に出した", detail: "自動" },
   ];
   return (
     <>
       <StatGrid>
-        <Stat label="PC がつながる人" value="6 / 8" sub="山本さん・木下さん はまだ" />
-        <Stat label="今月の実行" value="1,284" sub="人ごとの枠の 64%（いちばん多い人 88%）" />
+        <Stat label="PC がつながる人" value="6 / 8" />
+        <Stat label="今月の実行" value="1,284" sub="枠の 64%" />
         <Stat label="止まった実行" value="3" sub="この 7 日 ・ 先週は 0" tone="warn" />
-        <Stat label="ファイル" value="2.1 GB" sub="10 GB まで（仮）" />
+        <Stat label="ファイル" value="2.1 GB" />
       </StatGrid>
-      <Card title="止まった理由" aside="種類と数だけ。中身を見るときは「中を見る」">
-        <ul className="k-op-reasons">
-          <li>
-            <StatusBadge tone="warning">2 件</StatusBadge>
-            <span className="k-op-reason-text">
-              <b>預けたログイン情報の期限が切れた</b>
-              <span>湊さんの GMAIL_WORK ・ 本人に「預け直す」のお知らせが出ている（10/31〜）</span>
-            </span>
-          </li>
-          <li>
-            <StatusBadge tone="neutral">1 件</StatusBadge>
-            <span className="k-op-reason-text">
-              <b>相手のサイトの画面が変わった</b>
-              <span>記録した動かし方が合わず、汎用のブラウザ操作に戻して記録し直した ・ 自動で直った</span>
-            </span>
-          </li>
-        </ul>
-      </Card>
       <Card title="最近のこと">
         <Feed label="最近のこと" items={recent} />
       </Card>
@@ -100,10 +81,10 @@ interface Bill {
   paid: string | null;
 }
 const BILLS: readonly Bill[] = [
-  { month: "10 月分", amount: "¥16,500", issued: "11/01", due: "11/30", state: "出した", paid: null },
-  { month: "9 月分", amount: "¥16,500", issued: "10/01", due: "10/31", state: "払われた", paid: "10/28 ・ 佐野" },
-  { month: "8 月分", amount: "¥16,500", issued: "09/01", due: "09/30", state: "払われた", paid: "09/29 ・ 佐野" },
-  { month: "7 月分", amount: "¥16,500", issued: "08/01", due: "08/31", state: "払われた", paid: "08/27 ・ 佐野" },
+  { month: "10 月分", amount: "¥16,500", issued: "11/01", due: "11/30", state: "お支払い待ち", paid: null },
+  { month: "9 月分", amount: "¥16,500", issued: "10/01", due: "10/31", state: "払われた", paid: "10/28" },
+  { month: "8 月分", amount: "¥16,500", issued: "09/01", due: "09/30", state: "払われた", paid: "09/29" },
+  { month: "7 月分", amount: "¥16,500", issued: "08/01", due: "08/31", state: "払われた", paid: "08/27" },
 ];
 
 function Meter({ label, value, pct }: { label: string; value: string; pct: number }) {
@@ -147,18 +128,18 @@ export function BillingTab() {
             チーム <StatusBadge tone="neutral">値段は仮</StatusBadge>
           </>
         }
-        aside="プランの版 v1 ・ 04-03 から"
+        aside="04-03 から"
       >
         <p className="k-op-price">
           <b>¥15,000</b> ／月（税別）
         </p>
         <div className="k-op-meters">
           <Meter label="人数" value="8 / 10" pct={80} />
-          <Meter label="分身の実行（人ごとの枠・いちばん多い人）" value="88%" pct={88} />
-          <Meter label="ファイル" value="2.1 / 10 GB" pct={21} />
         </div>
         <div className="k-op-inline">
-          <Button variant="outlined">代わりにプランを変える</Button>
+          <Button variant="outlined" aria-disabled="true" tabIndex={-1} title="まだ使えません">
+            代わりにプランを変える
+          </Button>
           <span className="k-op-hint">「お金」ができる運営の人だけ</span>
         </div>
         <Note>
@@ -198,14 +179,28 @@ interface Inq {
 const INQUIRIES: readonly Inq[] = [
   {
     title: "承認したのに動かない",
-    kind: "不具合",
+    kind: "うまく動かない",
     who: "湊 さくら",
     owner: "高本",
     state: "進行中",
     at: "11/02 09:40",
   },
-  { title: "請求書の宛名を経理に変えたい", kind: "請求", who: "湊 さくら", owner: "佐野", state: "済み", at: "10/20" },
-  { title: "メンバーを 2 人増やしたい", kind: "プラン", who: "吉田 健", owner: "佐野", state: "済み", at: "10/14" },
+  {
+    title: "請求書の宛名を経理に変えたい",
+    kind: "お金・プラン",
+    who: "湊 さくら",
+    owner: "佐野",
+    state: "済み",
+    at: "10/20",
+  },
+  {
+    title: "メンバーを 2 人増やしたい",
+    kind: "お金・プラン",
+    who: "吉田 健",
+    owner: "佐野",
+    state: "済み",
+    at: "10/14",
+  },
 ];
 
 /** 問い合わせ：この 1 社の問い合わせの一覧（受信箱の行の形） */

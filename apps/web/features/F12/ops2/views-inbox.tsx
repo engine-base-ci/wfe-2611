@@ -13,7 +13,7 @@ const BOXES = [
   ["後で", 1],
   ["済み", 0],
 ] as const;
-const KINDS = ["すべて", "使い方", "うまく動かない", "お金・プラン"] as const;
+const KINDS = ["すべて", "使い方", "うまく動かない", "お金・プラン", "ほか"] as const;
 const STATE_TONE = { 進行中: "progress", 返事待ち: "warning", 後で: "neutral", 済み: "success" } as const;
 
 function Boxes({ on }: { on: string }) {
@@ -63,29 +63,28 @@ function InboxList({ rows, current }: { rows: readonly InboxRow[]; current?: str
   );
 }
 
-/** 右：問い合わせてきたワークスペースの様子（数と種類だけ） */
+/** 右：問い合わせてきたワークスペースの様子（数と種類だけ。プラン・PC・止まった実行・請求の 4 つ） */
 function WsSide() {
   return (
-    <Card title="合同会社ミナト企画" aside="チーム（仮）・ 8 人">
+    <Card title="合同会社ミナト企画" aside="チーム ・ 8 人">
       <Facts
         rows={[
-          ["送った人", "湊 さくら ・ 管理者"],
+          ["プラン", "チーム ・ 8 人"],
           [
-            "この人の PC",
+            "PC",
             <StatusBadge key="pc" tone="success">
               つながっている
             </StatusBadge>,
           ],
-          ["止まった実行（7 日）", "3 件 ・ ログイン情報の期限 2"],
+          ["止まった実行（7 日）", "3 件"],
           ["請求", "払われた"],
-          ["これまでの問い合わせ", "2 件（どちらも済み）"],
         ]}
       />
       <div className="k-oq-acts">
         <Button size="sm" variant="outlined">
           1 社を開く
         </Button>
-        <Button size="sm" variant="outlined">
+        <Button size="sm" variant="outlined" aria-disabled="true" tabIndex={-1} title="まだ使えません">
           中を見る
         </Button>
       </div>
@@ -118,27 +117,14 @@ function ThreadPane({ taken }: { taken?: boolean }) {
           <div className="k-oq-sub">湊 さくら ・ 合同会社ミナト企画 ・ 11/02 09:40</div>
         </div>
         <div className="k-oq-acts">
-          <Select
-            label="担当"
-            name="owner"
-            defaultValue={taken ? "sano" : "takamoto"}
-            disabled={taken ?? false}
-            options={[
-              { value: "takamoto", label: "高本" },
-              { value: "sano", label: "佐野" },
-              { value: "none", label: "だれも持たない" },
-            ]}
-          />
-          <Select
-            label="状態"
-            name="state"
-            defaultValue="doing"
-            disabled={taken ?? false}
-            options={[
-              { value: "doing", label: "進行中" },
-              { value: "wait", label: "返事待ち" },
-            ]}
-          />
+          <span className="k-oq-sub">担当 {taken ? "佐野" : "高本（自分）"}</span>
+          {taken ? (
+            <Button variant="outlined" aria-disabled="true" tabIndex={-1} title="ほかの人が担当しています">
+              自分が持つ
+            </Button>
+          ) : (
+            <Button variant="outlined">外す</Button>
+          )}
           <Select
             label="後で"
             name="later"
@@ -175,18 +161,14 @@ function ThreadPane({ taken }: { taken?: boolean }) {
           readOnly
           disabled={taken ?? false}
           defaultValue={taken ? "" : REPLY}
-          description="／ で定型文 ・ ナレッジのページを貼れる"
         />
         <div className="k-oq-end">
           <Button variant="outlined" {...(taken ? { "aria-disabled": true, tabIndex: -1 } : {})}>
             社内メモにする
           </Button>
-          <Button variant="secondary" {...(taken ? { "aria-disabled": true, tabIndex: -1 } : {})}>
-            返して返事待ちにする
-          </Button>
           <Button {...(taken ? { "aria-disabled": true, tabIndex: -1 } : {})}>返す</Button>
         </div>
-        <Note>返事は顧客の「困ったとき・お知らせ」と画面のお知らせに届く</Note>
+        <Note>返すと「返事待ち」になります。返事は顧客の「困ったとき・お知らせ」と画面のお知らせに届く</Note>
       </div>
     </section>
   );

@@ -178,6 +178,11 @@ export function StoppedView({ reason, since, contact }: { reason: string; since:
   );
 }
 
+/** 顧客の側：運営が中を見ている間の上の帯（閉じられない・見るのをやめるは無い・枠は出さない。D-156.50） */
+export function CustomerPeekBand({ reason, rest }: { reason: string; rest: string }) {
+  return <Band tone="info" role="status" title="運営が中を見ています" sub={`理由：${reason} ・ 残り ${rest}`} />;
+}
+
 /** 運営が中を見ている間の最上部の帯と枠（見るだけ）。画面の上に重ねる */
 export function PeekBar({ who, reason, rest }: { who: string; reason: string; rest: string }) {
   return (

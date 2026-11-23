@@ -49,7 +49,7 @@ export function TenantFrame({ tab, stopped = false, children }: TenantFrameProps
         ) : (
           <StatusBadge tone="success">使っている</StatusBadge>
         )}
-        <p className="k-page-sub">チーム（仮）・ 8 人 ・ 2026-04-01 から</p>
+        <p className="k-page-sub">チーム ・ 8 人</p>
         <div className="k-page-acts">
           <Button variant="outlined">お知らせを送る</Button>
           <Button variant="outlined">中を見る</Button>
@@ -69,7 +69,7 @@ export function TenantFrame({ tab, stopped = false, children }: TenantFrameProps
             tone="danger"
             role="alert"
             title="このワークスペースは止めています"
-            sub="理由：請求が払われない ・ 止めた日 11/09 ・ 止めた人 高本 聖斗。メンバーはログインできず、分身の実行も止まっています。チケット・記録・分身の記憶はそのまま残っています"
+            sub="理由：請求が払われない ・ 止めた日 11/09。メンバーは入ると止められた画面になり、分身の実行も止まっています。チケット・記録・分身の記憶はそのまま残っています"
             acts={
               <Button size="sm" variant="primary">
                 再開する

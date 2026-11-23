@@ -10,6 +10,7 @@ import { BillsIssueConfirm, BillsPage, PayDialog } from "@/features/F12/ops2/vie
 import { PlanEditPage, PlanLogPage, PlanReviewPage, PlansPage } from "@/features/F12/ops2/views-plans";
 import {
   OperationsPage,
+  TemplateEditPage,
   TemplateReleaseConfirm,
   TemplatesPage,
   TemplateUpdatePage,
@@ -86,6 +87,19 @@ export function MockView({ id, theme }: { id: string; theme: Theme }): ReactNode
       return (
         <Ops screen="ops-notices" crumbs={[...NOTICES, { label: "分身の実行が遅れています" }]}>
           <NoticePage />
+        </Ops>
+      );
+    case "oq-notice-edit":
+      return (
+        <Ops
+          screen="ops-notices"
+          crumbs={[
+            ...NOTICES,
+            { label: "11/10（月）2:00〜3:00 メンテナンス", href: "/dev/mock/f12-ops2/oq-notice" },
+            { label: "書き直す" },
+          ]}
+        >
+          <NoticeNewPage edit />
         </Ops>
       );
     case "oq-notice-publish":
@@ -165,9 +179,13 @@ export function MockView({ id, theme }: { id: string; theme: Theme }): ReactNode
       return (
         <Ops
           screen="ops-skills"
-          crumbs={[{ label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" }, { label: "ひな形" }]}
+          crumbs={[
+            { label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" },
+            { label: "ひな形", href: "/dev/mock/f12-ops2/oq-templates" },
+            { label: "種別の新しい版" },
+          ]}
         >
-          <TemplatesPage />
+          <TemplateEditPage />
           <TemplateReleaseConfirm />
         </Ops>
       );

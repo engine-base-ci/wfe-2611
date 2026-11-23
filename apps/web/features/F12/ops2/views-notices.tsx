@@ -54,7 +54,7 @@ const ROWS: readonly NoticeRow[] = [
   {
     kind: "リリース",
     title: "先方の人を招けるようにしました",
-    to: "チーム・ビジネス（仮）",
+    to: "チーム・ビジネス",
     state: "出した 10/14",
     tone: "success",
     by: "佐野",
@@ -93,9 +93,10 @@ export function NoticesPage() {
         title="お知らせ"
         sub="全部のワークスペースか、選んだワークスペースに出す"
         actions={
-          <Button icon={<Plus size={14} />} aria-disabled="true" tabIndex={-1} title="まだ使えません">
+          <a className="k-btn" data-variant="primary" data-size="md" href="/dev/mock/f12-ops2/oq-notice-new">
+            <Plus size={14} aria-hidden="true" />
             お知らせを書く
-          </Button>
+          </a>
         }
       />
       <div className="k-op-body">
@@ -115,18 +116,51 @@ export function NoticesPage() {
   );
 }
 
-/** お知らせを作る：種類・題・本文・メンテの時間・影響・誰に・出す場所・いつ出すか・顧客にはこう見える */
-export function NoticeNewPage() {
+const PLAN_PICKS = ["無料", "チーム", "ビジネス"] as const;
+const WS_PICKS = ["合同会社ミナト企画", "北村デザイン事務所", "株式会社オオタ物流"] as const;
+
+/** 誰に を選んだときの中の選び肢（プラン 3 つ・ワークスペースの候補）。選んでいない方は押せない */
+function PickChecks({ label, items, on }: { label: string; items: readonly string[]; on: boolean }) {
+  return (
+    <div className="k-op-checks" role="group" aria-label={label}>
+      {items.map((t) => (
+        <label key={t} className="k-op-choice">
+          <input type="checkbox" defaultChecked={on && t !== "無料"} disabled={!on} />
+          <span className="k-op-choice-text">
+            <b>{t}</b>
+          </span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+export interface NoticeNewPageProps {
+  /** 出したお知らせを書き直す（題・本文・影響・メンテの時間だけ直せる。誰に・種類・出す場所は変えない） */
+  edit?: boolean;
+}
+
+/** お知らせを書く・書き直す：種類・題・本文・メンテの始まりと終わり・影響・誰に・出す場所・いつ出すか・顧客にはこう見える */
+export function NoticeNewPage({ edit = false }: NoticeNewPageProps) {
+  const fixed = edit ? { disabled: true } : {};
   return (
     <PageBody labelledBy="oq-notice-new-title">
       <PageHeader
         id="oq-notice-new-title"
-        title="お知らせを書く"
+        title={edit ? "お知らせを書き直す" : "お知らせを書く"}
+        {...(edit ? { sub: "出したお知らせ ・ 題・本文・影響・メンテの時間だけ直せます" } : {})}
         actions={
-          <>
-            <Button variant="outlined">下書きにする</Button>
-            <Button>11/03 10:00 に出す</Button>
-          </>
+          edit ? (
+            <>
+              <Button variant="outlined">やめる</Button>
+              <Button>書き直す</Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outlined">下書きにする</Button>
+              <Button>11/03 10:00 に出す</Button>
+            </>
+          )
         }
       />
       <div className="k-op-body">
@@ -136,6 +170,7 @@ export function NoticeNewPage() {
               label="種類"
               name="kind"
               defaultValue="maint"
+              {...fixed}
               options={[
                 { value: "release", label: "リリース" },
                 { value: "incident", label: "障害" },
@@ -152,28 +187,42 @@ export function NoticeNewPage() {
                 "データベースの入れ替えのため、11/10（月）2:00〜3:00 の間 Kaname を使えません。\n・実行中の分身の仕事は、始まる前に区切りまで進めて止めます\n・この間に承認したものは「実行待ち」になり、終わってから動きます"
               }
             />
-            <TextField label="メンテの時間" name="when" readOnly defaultValue="11/10 2:00 〜 3:00" />
-            <Select
+            <div className="k-oq-grid2">
+              <TextField
+                label="メンテの始まり"
+                name="starts_at"
+                type="datetime-local"
+                readOnly
+                defaultValue="2026-11-10T02:00"
+                description="日本時間 ・ 種類がメンテのときだけ"
+              />
+              <TextField
+                label="メンテの終わり"
+                name="ends_at"
+                type="datetime-local"
+                readOnly
+                defaultValue="2026-11-10T03:00"
+              />
+            </div>
+            <TextField
               label="影響する部分"
               name="impact"
-              defaultValue="all"
-              options={[{ value: "all", label: "画面・分身の実行・PC とのつながり" }]}
+              readOnly
+              defaultValue="画面・分身の実行・PC とのつながり（すべて使えません）"
+              description="200 字まで"
             />
-            <fieldset className="k-op-fieldset">
+            <fieldset className="k-op-fieldset" {...fixed}>
               <legend>誰に</legend>
               <RadioChoice name="to" value="all" checked title="全部のワークスペース" />
               <RadioChoice name="to" value="plan" title="プランで選ぶ" />
+              <PickChecks label="プラン" items={PLAN_PICKS} on={false} />
               <RadioChoice name="to" value="pick" title="ワークスペースを選ぶ" />
+              <PickChecks label="ワークスペース" items={WS_PICKS} on={false} />
             </fieldset>
-            <fieldset className="k-op-fieldset">
+            <fieldset className="k-op-fieldset" {...fixed}>
               <legend>出す場所</legend>
               <div className="k-op-checks" data-wide>
-                {[
-                  "お知らせの一覧",
-                  "上の帯（3 日前から・閉じられる）",
-                  "メンテ中はメンテナンス中の画面・ログインの画面にも",
-                  "各ワークスペースの管理者にメールでも届ける（メンテのとき）",
-                ].map((t) => (
+                {["お知らせの一覧", "上の帯（閉じられる）"].map((t) => (
                   <label key={t} className="k-op-choice">
                     <input type="checkbox" defaultChecked />
                     <span className="k-op-choice-text">
@@ -182,12 +231,17 @@ export function NoticeNewPage() {
                   </label>
                 ))}
               </div>
+              <Note>
+                メンテのときは、メンテの間はメンテナンス中の画面・ログインの画面にも出ます。使えなくなるメンテなので、各ワークスペースの管理者にメールでも届きます
+              </Note>
             </fieldset>
-            <fieldset className="k-op-fieldset">
-              <legend>いつ出すか</legend>
-              <RadioChoice name="at" value="now" title="すぐ" />
-              <RadioChoice name="at" value="date" checked title="日を決める" desc="11/03 10:00" />
-            </fieldset>
+            {edit ? null : (
+              <fieldset className="k-op-fieldset">
+                <legend>いつ出すか</legend>
+                <RadioChoice name="at" value="now" title="すぐ" />
+                <RadioChoice name="at" value="date" checked title="日を決める" desc="11/03 10:00" />
+              </fieldset>
+            )}
           </div>
           <div className="k-op-form">
             <b>顧客にはこう見える</b>
@@ -271,13 +325,11 @@ export function NoticePage() {
             items={[
               {
                 at: "11/02 10:20",
-                who: "高本",
                 text: "原因が分かった",
                 detail: "送る順番の仕組みが詰まっていました。入れ替えています。データは消えていません。",
               },
               {
                 at: "11/02 09:40",
-                who: "高本",
                 text: "調べている",
                 detail: "分身の実行が始まるまでに時間がかかっています。調べています。",
               },
@@ -287,25 +339,8 @@ export function NoticePage() {
         <Card title="影響する部分">
           <Facts
             rows={[
-              [
-                "画面",
-                <StatusBadge key="a" tone="success">
-                  ふつう
-                </StatusBadge>,
-              ],
-              [
-                "分身の実行",
-                <StatusBadge key="b" tone="warning">
-                  遅れている
-                </StatusBadge>,
-              ],
-              [
-                "PC とのつながり",
-                <StatusBadge key="c" tone="success">
-                  ふつう
-                </StatusBadge>,
-              ],
-              ["出している場所", "お知らせの一覧 ・ 上の帯（直ったら 1 日で消える）・ 困ったとき・お知らせ の稼働状況"],
+              ["影響", "分身の実行が始まるまでに時間がかかっています。画面と PC とのつながりはふつうに使えます"],
+              ["出している場所", "お知らせの一覧 ・ 上の帯"],
             ]}
           />
         </Card>
@@ -330,12 +365,14 @@ export function NoticePublishConfirm({ onClose, onConfirm }: { onClose?: () => v
         label="出すと起きること"
         items={[
           "48 か所・延べ 312 人の「困ったとき・お知らせ」に出る",
-          "11/07 から、画面の上の帯にも出る（閉じられる）",
+          "画面の上の帯にも出る（閉じられる）",
           "メンテの間は、メンテナンス中の画面になる",
           "メンテなので、48 か所の管理者にメールも届く（使えなくなるため）",
         ]}
       />
-      <Note>出したあとも、続報や書き直しはできます。出したことは運営の記録に残ります</Note>
+      <Note>
+        出したあとも、続報と 題・本文・影響・メンテの時間 の書き直しはできます。出したことは運営の記録に残ります
+      </Note>
     </Confirm>
   );
 }

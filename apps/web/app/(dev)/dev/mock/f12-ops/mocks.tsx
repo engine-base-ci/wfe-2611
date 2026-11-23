@@ -5,7 +5,7 @@ export interface MockEntry {
   id: string;
   /** 下絵の番号（段 13 の下絵の表の no） */
   no: string;
-  screen: "ops-home" | "ops-tenant" | "ops-team";
+  screen: "ops-home" | "ops-tenant" | "ops-team" | "ops-billing" | "ops-skills";
   label: string;
   ticket: string;
   leaf: string;
@@ -25,17 +25,17 @@ export const MOCKS: readonly MockEntry[] = [
     id: "op-list-pwned",
     no: "7-3",
     screen: "ops-home",
-    label: "一覧の上に「パスワードの照合が使えなかった登録 3 件」の帯",
-    ticket: "K-995",
-    leaf: "K-995",
+    label: "一覧の上に「パスワードの照合が使えなかった登録 4 件」の帯",
+    ticket: "K-1019",
+    leaf: "K-1019",
   },
   {
     id: "op-pwned",
     no: "7-4",
     screen: "ops-home",
-    label: "その一覧の小窓（日時・ワークスペース・人・確かめた）",
-    ticket: "K-995",
-    leaf: "K-995",
+    label: "その一覧の小窓（日時・ワークスペース・人・確かめた・確定しなかった申し込みは 1 行）",
+    ticket: "K-1019",
+    leaf: "K-1019",
   },
   { id: "op-ws", no: "8-1", screen: "ops-tenant", label: "1 社：いまの状態のタブ", ticket: "K-971", leaf: "K-971" },
   {
@@ -150,5 +150,69 @@ export const MOCKS: readonly MockEntry[] = [
     label: "運営のログイン（パスキーで入る）",
     ticket: "K-946",
     leaf: "K-946",
+  },
+  {
+    id: "op-setup",
+    no: "9-6",
+    screen: "ops-team",
+    label: "パスキーを付ける（メールのリンクで開く・名前の欄・パスキーしか使えない）",
+    ticket: "K-1003",
+    leaf: "K-1003",
+  },
+  {
+    id: "op-setup-done",
+    no: "9-7",
+    screen: "ops-team",
+    label: "パスキーを付けた（運営のログインへ）",
+    ticket: "K-1003",
+    leaf: "K-1003",
+  },
+  {
+    id: "op-setup-invalid",
+    no: "9-8",
+    screen: "ops-team",
+    label: "パスキーを付ける：使えないリンク（期限切れ・使った）",
+    ticket: "K-1003",
+    leaf: "K-1003",
+  },
+  {
+    id: "op-setup-failed",
+    no: "9-9",
+    screen: "ops-team",
+    label: "パスキーを付ける：付けられなかった（もう一度）",
+    ticket: "K-1003",
+    leaf: "K-1003",
+  },
+  {
+    id: "op-invoice-template",
+    no: "12-5",
+    screen: "ops-billing",
+    label: "請求書の型の設定：見る（出す側の会社の情報・振込先・備考）",
+    ticket: "K-0",
+    leaf: "K-0",
+  },
+  {
+    id: "op-invoice-template-edit",
+    no: "12-6",
+    screen: "ops-billing",
+    label: "請求書の型の設定：直す",
+    ticket: "K-0",
+    leaf: "K-0",
+  },
+  {
+    id: "op-invoice-template-failed",
+    no: "12-7",
+    screen: "ops-billing",
+    label: "請求書の型の設定：保存できなかった（書いた値は残る）",
+    ticket: "K-0",
+    leaf: "K-0",
+  },
+  {
+    id: "op-template-edit",
+    no: "13-10",
+    screen: "ops-skills",
+    label: "ひな形の新しい版の中身を直している（今の版を写して 足す・直す・消す）",
+    ticket: "K-0",
+    leaf: "K-0",
   },
 ];

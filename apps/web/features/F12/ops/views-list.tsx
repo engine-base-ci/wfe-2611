@@ -141,7 +141,11 @@ export function PwnedDialog({ rows = PWNED_ROWS, onClose }: { rows?: readonly Pw
       header: <span className="sr-only">操作</span>,
       card: "action",
       cell: (r) => (
-        <Button size="sm" variant="outlined" aria-label={`${r.ws} の ${r.person} さんを確かめた`}>
+        <Button
+          size="sm"
+          variant="outlined"
+          aria-label={r.person === "—" ? `${r.ws} を確かめた` : `${r.ws} の ${r.person} さんを確かめた`}
+        >
           確かめた
         </Button>
       ),
@@ -153,7 +157,7 @@ export function PwnedDialog({ rows = PWNED_ROWS, onClose }: { rows?: readonly Pw
       onOpenChange={(o) => !o && onClose?.()}
       size="connect"
       title="パスワードの照合が使えなかった登録"
-      description="登録のとき、漏れたパスワードの一覧との照合ができなかった分です。本人に連絡して確かめたら「確かめた」を押します。押した人と日時は運営の記録に残ります"
+      description="登録のとき、漏れたパスワードの一覧との照合ができなかった分です。登録を確定しないまま去った申し込みも、まとめて 1 行に出します。本人に連絡して確かめたら「確かめた」を押します。押した人と日時は運営の記録に残ります"
     >
       <RespTable caption="照合が使えなかった登録" columns={cols} rows={[...rows]} rowKey={(r) => r.at} />
     </Dialog>
