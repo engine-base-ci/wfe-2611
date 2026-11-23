@@ -113,9 +113,9 @@ export function OrgPanel() {
         );
       })}
       <div className="k-f10a-sep" />
-      <a className="k-f10a-pop-line k-f10a-pop-btn" href="/invite/preview">
+      <div className="k-f10a-pop-line" {...inert}>
         <span className="k-f10a-grow">届いた招待 1 ›</span>
-      </a>
+      </div>
       <div className="k-f10a-pop-line" {...inert}>
         <span className="k-f10a-grow">＋ 新しいワークスペースを作る</span>
       </div>

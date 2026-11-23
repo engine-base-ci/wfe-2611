@@ -154,18 +154,21 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
     expect((await drop(w.member, "not-a-uuid", cur.auth)).status).toBe(422);
   });
 
-  it("K836-API-007 この端末以外をすべて切る：201・revoked は切った端末の数（画面・API は 1 つの部品のセッションで 1・別の会社に結んだ端末も 1・PC も 1 台ずつ）・今の端末は生きたまま・ほかの人の端末は変わらない・PC の動いている仕事を止める・認証の側は今の端末のほかを今にする", async () => {
+  it("K836-API-007 この端末以外をすべて切る：201・revoked は切った端末の数（画面・API は 1 つの部品のセッションで 1・別の会社に結んだ端末も 1・PC も 1 台ずつ）・今の端末は生きたまま・ほかの人の端末は変わらない・PC の動いている仕事を止める・認証の側は今の端末のほかを今にする・安全の記録（sessions_revoked）が増える", async () => {
     await h.ready();
     const w = await h.world();
     const auth = `me-${randomUUID()}`;
-    const { here, that } = await twoCompanies(w, auth);
+    const { here, that, there } = await twoCompanies(w, auth);
     const cur = await h.session(w.member, { label: "今の端末" });
     const pc = await h.session(w.member, { kind: "bridge", label: "会社の PC" });
     const running = await job(w, w.member, "running", pc.id);
     const mate = await h.session(w.admin);
+    const evs = "select count(*) as n from security_events where member_id = any($1::uuid[])";
+    const evBefore = await h.num(evs, [[w.member.id, there.id]]);
     const r = await others(w.member, cur.auth);
     expect(r.status, await r.clone().text()).toBe(201);
     expect((await h.json(r)).data).toEqual({ revoked: 3 });
+    expect(await h.num(evs, [[w.member.id, there.id]])).toBeGreaterThan(evBefore);
     expect(await alive(cur.auth)).toBe(1);
     for (const a of [auth, that.auth, pc.auth]) expect(await alive(a), a).toBe(0);
     for (const id of [here.id, that.id]) expect((await reason(id)).r).toBe("self_revoked");
@@ -187,7 +190,7 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
     expect(await h.num("select count(*) as n from security_events where member_id = $1", [w.member.id])).toBe(n);
   });
 
-  it("K836-API-009 手順 3（認証の側の期限を今にする後片付け）の失敗 [残る]：200 のまま・Kaname のセッションは切れている・ログに [me-sessions] の行が 1 つ（部品の印を出さない）", async () => {
+  it("K836-API-009 手順 2（認証の側の期限を今にする後片付け）の失敗 [残る]：200 のまま・Kaname のセッションは切れている・ログに [me-sessions] の行が 1 つ（部品の印を出さない）", async () => {
     await h.ready();
     const w = await h.world();
     const cur = await h.session(w.member);
@@ -206,7 +209,7 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
     expect(logs).not.toContain(x.auth);
   });
 
-  it("K836-API-010 手順 2（DB に書く）の失敗：切る口・全部切る口・一覧の口とも 503・E-PAGE-003・どの端末も切れない・認証の側の期限も触らない", async () => {
+  it("K836-API-010 手順 1（DB に書く）の失敗：切る口・全部切る口・一覧の口とも 503・E-PAGE-003・どの端末も切れない・認証の側の期限も触らない", async () => {
     await h.ready();
     const w = await h.world();
     const cur = await h.session(w.member);
@@ -248,17 +251,24 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
     expect(s.every((x) => x.name !== "外の人の端末")).toBe(true);
   });
 
-  it("K836-API-012 二度押し：切るを同じ Idempotency-Key で 2 回は 200・同じ答え・別の key で切った端末をもう一度は 404／全部切るを同じ key で 2 回は 201・同じ答え", async () => {
+  it("K836-API-012 二度押し：切るを同じ Idempotency-Key で 2 回は 1 回目 200・2 回目 404（欄・details なし。切る口は DELETE で、同じ key の答えの使い回しは効かない）・安全の記録と認証の側の期限は 1 回だけ／全部切るを同じ key で 2 回は 201・同じ答え", async () => {
     await h.ready();
     const w = await h.world();
     const cur = await h.session(w.member);
     const x = await h.session(w.member);
+    const evs = "select count(*) as n from security_events where member_id = $1";
+    const before = await h.num(evs, [w.member.id]);
     const key = randomUUID();
     const r1 = await drop(w.member, x.id, cur.auth, key);
+    const after1 = await h.num(evs, [w.member.id]);
     const r2 = await drop(w.member, x.id, cur.auth, key);
-    expect([r1.status, r2.status]).toEqual([200, 200]);
-    expect((await h.json(r2)).data).toEqual((await h.json(r1)).data);
-    expect((await drop(w.member, x.id, cur.auth)).status).toBe(404);
+    expect([r1.status, r2.status]).toEqual([200, 404]);
+    const j2 = await h.json(r2);
+    expect(j2.field).toBeUndefined();
+    expect(j2.details).toBeUndefined();
+    expect(after1).toBeGreaterThan(before);
+    expect(await h.num(evs, [w.member.id])).toBe(after1);
+    expect(h.authExpired.filter((a) => a === x.auth).length).toBe(1);
     await h.session(w.member);
     const k2 = randomUUID();
     const a = await others(w.member, cur.auth, k2);

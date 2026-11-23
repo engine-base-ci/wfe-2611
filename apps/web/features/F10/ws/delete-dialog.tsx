@@ -24,10 +24,7 @@ export function DeleteWsDialog({ name, typed }: { name: string; typed: string })
       <div className="k-dialog-stack">
         <div className="k-dialog-caution">
           <p>消えるもの</p>
-          <p>
-            チケット 69 件・ナレッジ 24 ページ・記録・預けたログイン情報・メンバー 5
-            人の分身の記憶（このワークスペースの分）
-          </p>
+          <p>チケット 69 件・記録・預けたログイン情報・メンバー 5 人の分身の記憶（このワークスペースの分）</p>
         </div>
         <ul className="k-f10w-bullets">
           <li>メンバーのアカウントは消えない（ほかのワークスペースはそのまま）</li>

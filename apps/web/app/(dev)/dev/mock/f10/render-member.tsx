@@ -11,28 +11,29 @@ import { MemberPage } from "@/features/F10/member/views";
 import type { Theme } from "@/lib/theme";
 import { WsFrame } from "./frame";
 
-const BASE: MemberDetailData = {
+// 役割の但し書き（roleNote）を持たない土台。口に鍵が無い但し書きは、止めた人・最後の管理者の絵では出さない（K-819）
+const BASE_PLAIN: MemberDetailData = {
   name: "鈴木 一郎",
   email: "suzuki@engine-base.example",
   since: "2026-04-10",
   group: "営業",
   role: "メンバー",
-  roleNote: "11/02 にマネージャーから（高本）",
   also: [],
-  ticketLine: "担当 6 件 ・ 承認する人 2 件 ・ 期限切れ 0",
+  ticketLine: "担当 6 件 ・ 期限切れ 0 ・ 渡し中 0",
   pcLine: "PC つながっている（MacBook Air）",
   pcTone: "ok",
-  runsLine: "今月の実行 212 回 ・ 人ごとの枠の 41%",
+  runsLine: "今月の実行 — ・ 人ごとの枠 —",
   stuckLine: "止まった（7 日） 0",
   loginHow: "パスキー 2 つ",
   twofa: "付けていない（パスキーで入るので要らない）",
   twofaApp: false,
-  lastLogin: "11/02 09:12 ・ iPhone",
+  lastLogin: "11/02 09:12",
   records: [
     { when: "11/02 09:58", text: "役割が マネージャー → メンバー（高本）" },
-    { when: "10/12 14:20", text: "見積の承認を足した（高本）" },
+    { when: "10/12 14:20", text: "グループが変わった（高本）" },
   ],
 };
+const BASE: MemberDetailData = { ...BASE_PLAIN, roleNote: "11/02 にマネージャーから（高本）" };
 const SELF: MemberDetailData = {
   ...BASE,
   name: "高本 聖斗",
@@ -40,19 +41,17 @@ const SELF: MemberDetailData = {
   role: "管理者",
   self: true,
   roleNote: "ワークスペースを作った人",
-  records: [{ when: "11/02 09:12", text: "入った（iPhone）" }],
+  records: [{ when: "11/02 09:12", text: "入った" }],
 };
 const SUSPENDED: MemberDetailData = {
-  ...BASE,
+  ...BASE_PLAIN,
   name: "山口 健",
   email: "yamaguchi@engine-base.example",
   group: "受託開発",
   role: "閲覧のみ",
-  roleNote: "10/01 に足した（佐藤）",
-  ticketLine: "担当 0 件 ・ 承認する人 0 件 ・ 期限切れ 0",
+  ticketLine: "担当 0 件 ・ 期限切れ 0 ・ 渡し中 0",
   pcLine: "分身なし（見るだけ）",
   pcTone: "none",
-  runsLine: "今月の実行 0 回 ・ 人ごとの枠の 0%",
   suspended: true,
   records: [{ when: "11/01 17:40", text: "一時的に止めた（高本）" }],
 };
@@ -68,11 +67,10 @@ const APP_USER: MemberDetailData = {
   twofaApp: true,
 };
 const LAST_ADMIN: MemberDetailData = {
-  ...BASE,
+  ...BASE_PLAIN,
   name: "佐藤 花子",
   email: "sato@engine-base.example",
   role: "管理者",
-  roleNote: "いまの管理者は 1 人だけ",
 };
 
 const TICKETS: readonly TicketHand[] = [

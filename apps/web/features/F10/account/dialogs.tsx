@@ -116,7 +116,9 @@ export function LeaveDialog({ kind }: { kind: LeaveKind }) {
         </>
       }
     >
-      <p>抜けると、京蟻システムのチケット・ナレッジは見られなくなり、あなたの分身もそこでは動かなくなります。</p>
+      <p>
+        抜けると、京蟻システム株式会社のチケット・ナレッジは見られなくなり、あなたの分身もそこでは動かなくなります。
+      </p>
       {kind === "assigned" ? (
         <Callout tone="warn" title="担当しているチケット 2 件">
           {TICKETS.map((t) => (
@@ -131,11 +133,10 @@ export function LeaveDialog({ kind }: { kind: LeaveKind }) {
           あなたはこのワークスペースの最後の管理者です。ほかの人を管理者にしてから、抜けてください
         </Callout>
       ) : null}
-      <label className="k-f10a-choices">
-        <input type="checkbox" defaultChecked /> あなたの分身が京蟻で覚えたことを消す
-      </label>
+      <p>あなたの分身が 京蟻システム株式会社 で覚えたことは、抜けるとすべて消えます（消えたものは戻りません）</p>
       <SettingNote>
-        京蟻のワークスペースに残るのは、あなたが書いたやり取り・決定ログだけ。抜けたあとでも、招待されればまた入れる
+        京蟻システム株式会社
+        のワークスペースに残るのは、あなたが書いたやり取り・決定ログだけ。抜けたあとでも、招待されればまた入れる
       </SettingNote>
     </Dialog>
   );

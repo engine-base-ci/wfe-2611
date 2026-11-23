@@ -40,14 +40,14 @@ const DELETED: readonly LogEntry[] = [
     id: "x",
     when: "11/01 17:30",
     who: "鈴木 一郎",
-    text: "チケット「EG-120 見積の送付」を消した（あと 21 日は戻せる）",
+    text: "チケット EG-120 を消した",
     deleted: true,
   },
   {
     id: "y",
     when: "10/20 11:05",
     who: "佐藤 花子",
-    text: "ナレッジ「古い決まり」を消した（あと 8 日は戻せる）",
+    text: "チケット EG-87 を消した",
     deleted: true,
   },
 ];

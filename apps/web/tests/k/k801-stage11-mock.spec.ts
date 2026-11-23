@@ -380,7 +380,7 @@ test("K801-UI-009 記録：管理者の画面（lg-list）に「書き出す」�
   await expect(page.getByRole("button", { name: /書き出/ })).toHaveCount(0);
 });
 
-test("K801-UI-010 ワークスペースの切り替え（me-org）：入っている場所は押せる並びで、届いた招待は招待の画面へのリンク、「新しいワークスペースを作る」は押せない形", async ({
+test("K801-UI-010 ワークスペースの切り替え（me-org）：入っている場所は押せる並びで、届いた招待と「新しいワークスペースを作る」は押せない形（aria-disabled・title「まだ使えません」・字に「準備中」が無い）", async ({
   page,
 }) => {
   await guard(page);
@@ -388,8 +388,13 @@ test("K801-UI-010 ワークスペースの切り替え（me-org）：入って�
   const menu = page.getByRole("menu", { name: "ワークスペースを切り替える", exact: true });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("button", { name: /京蟻システム株式会社/ })).toBeEnabled();
-  await expect(menu.getByRole("link", { name: /届いた招待/ })).toHaveAttribute("href", /^\/invite\//);
+  // 届いた招待を押した先は代表の答え待ち（D-154.81）。答えが出たらリンクに戻す
+  await expect(menu.getByRole("link", { name: /届いた招待/ })).toHaveCount(0);
+  const invited = menu.locator('[aria-disabled="true"]').filter({ hasText: "届いた招待" });
+  await expect(invited).toHaveCount(1);
+  await expect(invited).toHaveAttribute("title", "まだ使えません");
   await expect(menu.locator('[aria-disabled="true"]').filter({ hasText: "新しいワークスペースを作る" })).toHaveCount(1);
+  await expect(menu).not.toContainText("準備中");
 });
 
 test("K801-UI-011 ログインと安全（me-sessions）：「入っている端末」の区画は在り、記録の画面（/workspace/log）へのリンクは本文に無い（管理者でない人が自分の記録を開く入口は作らない）", async ({

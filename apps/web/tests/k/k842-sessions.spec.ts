@@ -41,6 +41,10 @@ interface Ev {
 const iso = (ms: number) => new Date(ms).toISOString();
 const OCT30 = "2026-10-30T09:00:00.000Z"; // 日本時間 10/30 18:00
 const now = Date.now();
+// 「今日 HH:mm」を見る行の時刻：今の日本時間の 0:00 と今のまん中（0:00 のすぐ後に流しても前の日にならない）
+const JST = 9 * 60 * 60 * 1000;
+const jstMidnight = Math.floor((now + JST) / (24 * 60 * 60 * 1000)) * (24 * 60 * 60 * 1000) - JST;
+const TODAY_EARLIER = jstMidnight + Math.floor((now - jstMidnight) / 2);
 const MAC: Sess = {
   id: "0193c5a0-0000-7000-8000-0000000d0001",
   kind: "web",
@@ -78,7 +82,7 @@ const PC: Sess = {
   current: false,
 };
 const EVENTS: Ev[] = [
-  { id: "e1", kind: "step_up", occurred_at: iso(now - 30 * 60 * 1000), device: null, place: null },
+  { id: "e1", kind: "step_up", occurred_at: iso(TODAY_EARLIER), device: null, place: null },
   { id: "e2", kind: "suspicious_connection", occurred_at: OCT30, device: "Windows ・ Edge", place: "大阪" },
   { id: "e3", kind: "something_new_kind", occurred_at: OCT30, device: null, place: null },
 ];
