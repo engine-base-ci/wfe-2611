@@ -286,11 +286,11 @@ describe("K-823 記録を探す（listAuditEvents）", () => {
     expect(by.get(E["a1"]!)!.deleted).toBe(false);
   });
 
-  it("K823-API-004 札で絞る：deleted は消した行だけ。持ち出し（書き出しは作らない）と運営の札は 0 件で、運営の記録（ops_audit_events）は出ない", async () => {
+  it("K823-API-004 札で絞る：deleted は消した行だけ。運営の札は 0 件・持ち出しの札（書き出しは作らない）は無い札で 422 で、運営の記録（ops_audit_events）は出ない", async () => {
     await ready();
     const del = await ids(await get(admin, "kind=deleted&limit=100&from=" + at(0) + "&to=" + at(200)));
     expect(sortSet(del)).toEqual(sortSet([E["a3"]!, E["a4"]!, E["a8"]!, E["a12"]!]));
-    expect(await ids(await get(admin, "kind=carry"))).toEqual([]);
+    expect((await get(admin, "kind=carry")).status).toBe(422);
     expect(await ids(await get(admin, "kind=ops"))).toEqual([]);
     const all = (await json(await get(admin, "limit=100"))).data!.entries;
     expect(all.some((x) => x.action === "ops.support_opened")).toBe(false);
@@ -555,12 +555,12 @@ describe("K-823 記録を探す（listAuditEvents）", () => {
     expect((await get(mgrJD)).status).toBe(200);
   });
 
-  it("K823-API-030 口と契約の同じ値：札の 7 つ・上限 100 が 08_api/openapi.yaml の listAuditEvents と 1 字も違わない", async () => {
+  it("K823-API-030 口と契約の同じ値：札の 6 つ・上限 100 が 08_api/openapi.yaml の listAuditEvents と 1 字も違わない", async () => {
     const y = readFileSync(join(ROOT, "08_api/openapi.yaml"), "utf8");
     const i = y.indexOf("operationId: listAuditEvents");
     expect(i).toBeGreaterThan(0);
     const block = y.slice(i, i + 4000);
-    expect(AUDIT_KINDS).toEqual(["perm", "carry", "out", "device", "ai", "deleted", "ops"]);
+    expect(AUDIT_KINDS).toEqual(["perm", "out", "device", "ai", "deleted", "ops"]);
     for (const k of AUDIT_KINDS) expect(block).toContain(k);
     expect(AUDIT_LIMIT_MAX).toBe(100);
     expect(block).toMatch(/maximum:\s*100/);

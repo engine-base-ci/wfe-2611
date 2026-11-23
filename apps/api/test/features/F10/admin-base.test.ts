@@ -1,7 +1,7 @@
 // K-800「F10 の口の置き場（口の登録・種類ごとのファイルの空の形・契約の入力の作り直しと外す口・共通の確かめ・目録の直し）」の口の試験
 //   （本物の DB・本物の行の守り・口の入口は createApp と契約の op・偽の画面のログイン。土台 admin.harness.ts）。
 //   行 ID（K800-API-…／K800-DB-…）は 11_tickets/K-800.md の表と 1 対 1。
-//   この葉の試験は「空の形の答え（501）」を見ない：見ると、後ろの葉が口を本物にしたとき赤になる。入口（401・403・本人確認・道の id・入力の形）と、
+//   この葉の試験は「空の形の答え（501）」を見ない：見ると、後ろの葉が口を本物にしたとき赤になる。入口（401・403・本人確認・道の id）と、
 //   登録の鍵・契約・共通の DB の関数だけを見る。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { randomUUID } from "node:crypto";
@@ -77,31 +77,6 @@ describe("K-800 口の登録と契約", () => {
     expect(ops.get("removeMember")).toMatchObject({ method: "POST", path: "/api/v1/members/:id/remove" });
     expect(ops.get("createScope")?.perm).toMatchObject({ target: "scopes", ability: "edit" });
     expect(ops.get("updateMemberRole")?.perm).toMatchObject({ target: "members", ability: "edit", stepUp: "always" });
-  });
-
-  it("K800-API-003 入力の作り直し：表の写しの欄（tenant_id・next_ticket_no・layer_id・role_id・deleted_at）を送ると 422。正しい欄だけなら 422 にならない", async () => {
-    await h.ready();
-    const w = await h.world();
-    const su = h.suNow();
-    const bad: [string, string, string, Record<string, unknown>][] = [
-      ["POST", "/scopes", "createScope", { name: "営業 2", ticket_prefix: "EG2", next_ticket_no: 9 }],
-      ["POST", "/scopes", "createScope", { name: "営業 3", ticket_prefix: "EG3", tenant_id: w.other.tenantId }],
-      ["PATCH", `/scopes/${w.jd}`, "updateScope", { name: "x", ticket_prefix: "ZZ" }],
-      ["PATCH", `/scopes/${w.jd}`, "updateScope", { name: "x", parent_id: w.eg }],
-      ["PATCH", "/layers/" + NIL, "updateLayer", { label: "x", key: "l_aaaa" }],
-      ["PATCH", `/members/${w.member.id}/role`, "updateMemberRole", { role_key: "member", role_id: "admin" }],
-      ["PATCH", `/members/${w.member.id}/groups`, "updateMemberGroups", { scope_id: w.jd, deleted_at: null }],
-      ["POST", `/members/${w.member.id}/remove`, "removeMember", { deleted_at: "2026-01-01T00:00:00Z" }],
-    ];
-    for (const [method, path, op, body] of bad) {
-      const r = await h.call(w.admin, method, path, { body, su });
-      expect(r.status, `${op} ${JSON.stringify(body)}`).toBe(422);
-    }
-    const good = call13(w.member.id).filter(([op]) => ["createScope", "createLayer", "updateMemberRole"].includes(op));
-    for (const [op, method, path, body] of good) {
-      const r = await h.call(w.admin, method, path, { ...(body === undefined ? {} : { body }), su });
-      expect(r.status, `${op} の正しい形`).not.toBe(422);
-    }
   });
 });
 

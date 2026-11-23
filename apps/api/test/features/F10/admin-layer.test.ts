@@ -2,6 +2,7 @@
 //   行 ID（K803-API-…／K803-DB-…）は 11_tickets/K-803.md の表と 1 対 1。入力と答えの形は K-800 の契約：
 //     createLayer POST  /layers     ← { label, order_no? } → 201 { data: { id, key, label, order_no, group_count, created_at } }（鍵はちょうど 6）
 //     updateLayer PATCH /layers/:id ← { label?, order_no? } → 200 { data: 同じ 6 つの鍵 }
+//     listLayers  GET   /layers     → 200 { data: [{ id, key, label, order_no, group_count, created_at }]（order_no の順・消した層を含まない）, meta: { limit } }（会社の人なら誰でも読める）
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -342,5 +343,39 @@ describe("K-803 層を直す口（updateLayer）", () => {
       ])
     )[0]!.v;
     expect(ok.ok).toBe(true);
+  });
+
+  it("K803-API-017 層の一覧（listLayers）：200・no-store・order_no の順・1 件は 6 つの鍵ちょうど・group_count はその層のグループの数・消した層と別の会社の層は出ない・層が無ければ空の並び", async () => {
+    await h.ready();
+    const w = await h.world();
+    const r0 = await h.call(w.admin, "GET", "/layers");
+    expect(r0.status, await r0.clone().text()).toBe(200);
+    expect(((await h.json(r0)) as { data: unknown[] }).data).toEqual([]);
+    const a = ((await h.json(await add(w.admin, { label: "部門" }))).data as { id: string }).id;
+    await add(w.admin, { label: "チーム" });
+    await insert(w, "消した", 9, true);
+    await add(w.outsider, { label: "別の会社の層" });
+    await h.f.admin.query("update scopes set layer_id = $2 where id = any($1::uuid[])", [[w.jd, w.ac], a]);
+    const r = await h.call(w.admin, "GET", "/layers");
+    expect(r.headers.get("cache-control") ?? "").toContain("no-store");
+    const d = ((await h.json(r)) as unknown as { data: Record<string, unknown>[] }).data;
+    expect(d.map((x) => x["label"])).toEqual(["部門", "チーム"]);
+    expect(d.map((x) => x["order_no"])).toEqual([1, 2]);
+    for (const x of d) expect(Object.keys(x).sort()).toEqual(KEYS);
+    expect(d.map((x) => x["group_count"])).toEqual([2, 0]);
+  });
+
+  it("K803-API-018 層の一覧の権限：会社の人（メンバー・閲覧のみ・マネージャー・止めた人でない人）は誰でも 200・ログインしていない 401・別の会社の管理者はこの会社の層を読めない（自分の会社の分だけ）", async () => {
+    await h.ready();
+    const w = await h.world();
+    await add(w.admin, { label: "部門" });
+    for (const p of [w.mgr, w.member, w.viewer]) {
+      const r = await h.call(p, "GET", "/layers");
+      expect(r.status, p.name).toBe(200);
+      expect(((await h.json(r)) as unknown as { data: unknown[] }).data.length).toBe(1);
+    }
+    expect((await h.f.req("GET", "/layers")).status).toBe(401);
+    const theirs = await h.call(w.outsider, "GET", "/layers");
+    expect(((await h.json(theirs)) as unknown as { data: unknown[] }).data).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 // K-836「入っている端末」の口の試験（本物の DB・偽の画面のログイン・認証の部品は getSession と期限を今にする所だけの偽。土台 me.harness.ts）。
 //   行 ID（K836-API-…）は 11_tickets/K-836.md の表と 1 対 1。
 //   listMySessions         GET    /me/sessions            → 200 { data: { sessions: [{ id, kind, name, place, issued_at, last_seen_at, current }] } }
-//   revokeMySession        DELETE /me/sessions/:id        → 200 { data: { revoked: true } }（同じ端末の全部のワークスペースの行を切る。PC は PC の接続ごと）
+//   revokeMySession        DELETE /me/sessions/:id        →（本人確認が要る） 200 { data: { revoked: true } }（同じ端末の全部のワークスペースの行を切る。PC は PC の接続ごと）
 //   revokeOtherSessions    POST   /me/sessions/revoke-others → 201 { data: { revoked: <切った端末の数> } }
 //   端末の 1 行 ＝ 画面・API は部品のセッション（auth_session_id）ごと・PC は行ごと。ログイン（同じ auth_user_id の全部のワークスペース）の端末を見る。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
@@ -12,9 +12,9 @@ import { setupMe, type MeWorld, type P } from "./me.harness.js";
 const h = setupMe("me-sessions.ts");
 const list = (p: P, sid?: string) => h.call(p, "GET", "/me/sessions", sid ? { sid } : {});
 const drop = (p: P, id: string, sid?: string, key?: string) =>
-  h.call(p, "DELETE", `/me/sessions/${id}`, { ...(sid ? { sid } : {}), ...(key ? { key } : {}) });
+  h.call(p, "DELETE", `/me/sessions/${id}`, { su: h.suNow(), ...(sid ? { sid } : {}), ...(key ? { key } : {}) });
 const others = (p: P, sid: string, key?: string) =>
-  h.call(p, "POST", "/me/sessions/revoke-others", { body: {}, sid, ...(key ? { key } : {}) });
+  h.call(p, "POST", "/me/sessions/revoke-others", { body: {}, sid, su: h.suNow(), ...(key ? { key } : {}) });
 const alive = async (auth: string) =>
   (await h.f.admin.query("select * from app.session_alive($1)", [auth])).rows.length;
 const reason = async (id: string) =>
@@ -230,8 +230,13 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
     await h.session(w.outsider, { label: "外の人の端末" });
     expect((await h.call(w.member, "GET", "/me/sessions", { headers: { authorization: "" } })).status).toBe(401);
     expect(
-      (await h.call(w.member, "POST", "/me/sessions/revoke-others", { body: {}, headers: { authorization: "" } }))
-        .status,
+      (
+        await h.call(w.member, "POST", "/me/sessions/revoke-others", {
+          body: {},
+          su: h.suNow(),
+          headers: { authorization: "" },
+        })
+      ).status,
     ).toBe(401);
     expect([401, 403]).toContain((await list(w.stopped)).status);
     const s = (await h.json(await list(w.member, mine.auth))).data!["sessions"] as any[];
@@ -270,5 +275,32 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
     expect(d.status).toBe(201);
     expect(await alive(y.auth)).toBe(0);
     expect(await alive(cur.auth)).toBe(1);
+  });
+
+  it("K836-API-014 本人確認：切る・全部切るとも、取り直しが無い・15 分より前は 403・STEP_UP_REQUIRED で何も切れず、取り直した後（14 分前）は 200／201・一覧は取り直し無しで読める", async () => {
+    await h.ready();
+    const w = await h.world();
+    const cur = await h.session(w.member);
+    const x = await h.session(w.member);
+    for (const su of [undefined, h.suAgo(16)]) {
+      const extra = su ? { su } : {};
+      const a = await h.call(w.member, "DELETE", `/me/sessions/${x.id}`, { sid: cur.auth, ...extra });
+      const b = await h.call(w.member, "POST", "/me/sessions/revoke-others", { body: {}, sid: cur.auth, ...extra });
+      for (const r of [a, b]) {
+        expect(r.status).toBe(403);
+        expect((await h.json(r)).code).toBe("STEP_UP_REQUIRED");
+      }
+    }
+    expect(await alive(x.auth)).toBe(1);
+    expect((await list(w.member, cur.auth)).status).toBe(200);
+    const ok = await h.call(w.member, "DELETE", `/me/sessions/${x.id}`, { sid: cur.auth, su: h.suAgo(14) });
+    expect(ok.status).toBe(200);
+    expect(await alive(x.auth)).toBe(0);
+    const y = await h.session(w.member);
+    expect(
+      (await h.call(w.member, "POST", "/me/sessions/revoke-others", { body: {}, sid: cur.auth, su: h.suAgo(14) }))
+        .status,
+    ).toBe(201);
+    expect(await alive(y.auth)).toBe(0);
   });
 });

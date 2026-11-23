@@ -1,7 +1,7 @@
 // K-810「メンバーの 1 人を読む口（getMember）」の口の試験（本物の DB・本物の行の守り・口の入口は createApp と契約の op・偽の画面のログイン。土台 admin.harness.ts）。
 //   行 ID（K810-API-…／K810-DB-…）は 11_tickets/K-810.md の表と 1 対 1。答えの形は K-800 の契約（MemberDetail・鍵はちょうど 6）：
 //     getMember GET /members/:id → 200 { data: { member, groups, assigned, clone, login, recent_events } }
-//       member { id, name, email, role, suspended, suspended_at, since, self, role_changed }
+//       member { id, name, email, role, suspended, suspended_at, since, self, is_owner, role_changed }
 //       groups [{ id, name, code, primary, role }]（主の所属が先）  assigned { tickets, overdue, stuck, handing }
 //       clone { pc, pc_days_away, device }  login { passkeys, has_password, two_factor, last_login_at }
 //       recent_events [{ id, action, at, by }]（新しい順・5 件まで・payload は返さない）
@@ -29,7 +29,7 @@ const read = async (w: World, id: string, p: Person = w.admin) => {
 const TODAY = "(now() at time zone 'Asia/Tokyo')::date";
 
 describe("K-810 メンバーの 1 人を読む口（getMember）", () => {
-  it("K810-API-001 全部入りの人を読む：200・no-store・鍵がちょうど 6・member の鍵 9・「できること」の鍵（role_bundle・granted・revoked）は無い", async () => {
+  it("K810-API-001 全部入りの人を読む：200・no-store・鍵がちょうど 6・member の鍵 10（is_owner を含む）・「できること」の鍵（role_bundle・granted・revoked）は無い", async () => {
     await h.ready();
     const w = await h.world();
     const r = await get(w.admin, w.member.id);
@@ -38,7 +38,7 @@ describe("K-810 メンバーの 1 人を読む口（getMember）", () => {
     const d = (await h.json(r)).data as unknown as D;
     expect(Object.keys(d).sort()).toEqual(["assigned", "clone", "groups", "login", "member", "recent_events"]);
     expect(Object.keys(d.member).sort()).toEqual(
-      ["email", "id", "name", "role", "role_changed", "self", "since", "suspended", "suspended_at"].sort(),
+      ["email", "id", "is_owner", "name", "role", "role_changed", "self", "since", "suspended", "suspended_at"].sort(),
     );
     expect(d.member).toMatchObject({
       id: w.member.id,
@@ -47,11 +47,14 @@ describe("K-810 メンバーの 1 人を読む口（getMember）", () => {
       role: "member",
       suspended: false,
       suspended_at: null,
+      is_owner: false,
       self: false,
       role_changed: null,
     });
     expect(String(d.member["since"])).toMatch(/^\d{4}-\d{2}-\d{2}/);
     expect(JSON.stringify(d)).not.toMatch(/role_bundle|granted|revoked/);
+    expect((await read(w, w.admin.id)).member["is_owner"]).toBe(true);
+    expect((await read(w, w.admin2.id)).member["is_owner"]).toBe(false);
   });
 
   it("K810-API-002 グループと役割（兼務・D-154.15）：主の所属が先・兼ねるグループは作った順にそれぞれの役割（違う層のマネージャーを兼ねる・別の部署に作業員として入る）・会社の役割は member.role", async () => {

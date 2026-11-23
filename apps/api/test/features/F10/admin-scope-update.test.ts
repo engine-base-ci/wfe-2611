@@ -2,6 +2,7 @@
 //   行 ID（K804-API-…／K804-DB-…）は 11_tickets/K-804.md の表と 1 対 1。入力と答えの形は K-800 の契約：
 //     updateScope PATCH /scopes/:id ← { name?, color?, position?, manager_member_ids? }（短い名前・上のグループ・層は変えられない＝欄が無い）
 //       → 200 { data: { id, name, ticket_prefix, color, parent_id, layer, position, managers, member_count, created_at } }（鍵はちょうど 10）
+//     listScopes GET /scopes（K-60 の口・足す）→ 1 件に上の 10 の鍵を足し（元の列は残す）、上のグループが先・兄弟は position の順で返す
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -293,5 +294,53 @@ describe("K-804 グループを直す・並びを替える口（updateScope）",
       ])
     )[0]!.v;
     expect(ok.ok).toBe(true);
+  });
+
+  it("K804-API-014 グループの一覧（listScopes・K-60 の口）：1 件に ScopeUpdated と同じ 10 の鍵がある（元の列 layer_id なども残る）・上のグループが先・兄弟は position の順・消したグループと別の会社のグループは出ない・meta.writable は今までどおり", async () => {
+    await h.ready();
+    const w = await h.world();
+    await edit(w.admin, w.ac, { position: 1, color: "#B91C1C" });
+    const gone = await h.addScope(w.tenantId, "消した", "DD", w.eg);
+    await h.f.admin.query("update scopes set deleted_at = now() where id = $1", [gone]);
+    const r = await h.call(w.admin, "GET", "/scopes");
+    expect(r.status, await r.clone().text()).toBe(200);
+    const j = (await h.json(r)) as unknown as { data: Record<string, unknown>[]; meta: { writable?: unknown } };
+    expect(j.data.map((x) => x["name"])).toEqual(["営業", "経理", "受託開発"]);
+    for (const x of j.data) {
+      for (const k of KEYS) expect(Object.keys(x), `${x["name"]} の ${k}`).toContain(k);
+      expect(Object.keys(x)).toContain("layer_id");
+    }
+    expect(j.data.find((x) => x["id"] === w.ac)).toMatchObject({
+      color: "#B91C1C",
+      position: 1,
+      ticket_prefix: "AC",
+      member_count: 0,
+    });
+    expect(Array.isArray(j.meta.writable)).toBe(true);
+    expect(j.data.map((x) => x["id"])).not.toContain(w.other.rootScope);
+  });
+
+  it("K804-API-015 グループの一覧の権限と絞り込み：メンバー・閲覧のみも読める（今までどおり）・マネージャーの名前（managers）は会社の人に見える・layer_id の絞り込みは今までどおり・ログインしていない 401", async () => {
+    await h.ready();
+    const w = await h.world();
+    await edit(w.admin, w.jd, { manager_member_ids: [w.mgr.id] });
+    for (const p of [w.member, w.viewer]) {
+      const r = await h.call(p, "GET", "/scopes");
+      expect(r.status, p.name).toBe(200);
+      const d = ((await h.json(r)) as unknown as { data: Record<string, unknown>[] }).data;
+      expect(d.find((x) => x["id"] === w.jd)?.["managers"]).toEqual([{ id: w.mgr.id, name: "佐藤 花子" }]);
+    }
+    const layer = (
+      await h.one<{ id: string }>(
+        "insert into layers (tenant_id, key, label, order_no) values ($1, 'l_k804', '部門', 1) returning id",
+        [w.tenantId],
+      )
+    ).id;
+    await h.f.admin.query("update scopes set layer_id = $2 where id = $1", [w.jd, layer]);
+    const byLayer = await h.call(w.admin, "GET", `/scopes?layer_id=${layer}`);
+    expect(
+      ((await h.json(byLayer)) as unknown as { data: Record<string, unknown>[] }).data.map((x) => x["id"]),
+    ).toEqual([w.jd]);
+    expect((await h.f.req("GET", "/scopes")).status).toBe(401);
   });
 });

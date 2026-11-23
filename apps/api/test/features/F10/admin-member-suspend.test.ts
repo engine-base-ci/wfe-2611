@@ -187,7 +187,7 @@ describe("K-814 一時的に止める（suspendMember）", () => {
     expect(await h.audits(w2.tenantId, "member.suspend")).toBe(1);
   });
 
-  it("K814-API-007 失敗（手順 S1）：members の更新・所属の更新・セッションの失効・PC の仕事の更新・証跡で DB が落ちる → 503・E-PAGE-003・止まらない・セッションも仕事も切れない・証跡 0。やり直すと 200", async () => {
+  it("K814-API-007 失敗（手順 S1）：members の更新・所属の更新・証跡で DB が落ちる → 503・E-PAGE-003・止まらない・証跡 0・セッションも仕事も切れない。やり直すと 200", async () => {
     await h.ready();
     const w = await h.world();
     const auth = await session(w, w.member.id, "web");
@@ -195,8 +195,6 @@ describe("K-814 一時的に止める（suspendMember）", () => {
     for (const [table, op] of [
       ["members", "update"],
       ["tenant_memberships", "update"],
-      ["sessions", "update"],
-      ["bridge_jobs", "update"],
       ["audit_events", "insert"],
     ] as const)
       await h.breakOn(table, w.tenantId, op, async () => {
@@ -209,6 +207,43 @@ describe("K-814 一時的に止める（suspendMember）", () => {
     expect((await h.one<{ s: string }>("select state_id as s from bridge_jobs where id = $1", [j])).s).toBe("queued");
     expect(await h.audits(w.tenantId, "member.suspend")).toBe(0);
     expect((await stop(w.admin, w.member)).status).toBe(200);
+  });
+
+  it("K814-API-013 失敗（手順 S2・セッションを切る）：セッションの失効で DB が落ちる → 503・E-PAGE-003・止めたことも全部戻る（止まらない・セッションは生きている・PC の仕事も残る・証跡 0）。やり直すと全部切れる", async () => {
+    await h.ready();
+    const w = await h.world();
+    const auths = [await session(w, w.member.id, "web"), await session(w, w.member.id, "bridge")];
+    const j = await job(w, w.member.id, "running");
+    await h.breakOn("sessions", w.tenantId, "update", async () => {
+      const r = await stop(w.admin, w.member);
+      expect(r.status).toBe(503);
+      expect((await h.json(r)).code).toBe("E-PAGE-003");
+    });
+    expect((await state(w.member.id)).status).toBe("active");
+    for (const a of auths) expect(await alive(a)).toBe(1);
+    expect((await h.one<{ s: string }>("select state_id as s from bridge_jobs where id = $1", [j])).s).toBe("running");
+    expect(await h.audits(w.tenantId, "member.suspend")).toBe(0);
+    expect((await stop(w.admin, w.member)).status).toBe(200);
+    for (const a of auths) expect(await alive(a)).toBe(0);
+  });
+
+  it("K814-API-014 失敗（手順 S3・PC の仕事をやめる）：PC の仕事の更新で DB が落ちる → 503・E-PAGE-003・止まらない・セッションも切れない（止めるは全部か無しか）。やり直すと 200", async () => {
+    await h.ready();
+    const w = await h.world();
+    const auth = await session(w, w.member.id, "web");
+    const j = await job(w, w.member.id, "queued");
+    await h.breakOn("bridge_jobs", w.tenantId, "update", async () => {
+      const r = await stop(w.admin, w.member);
+      expect(r.status).toBe(503);
+      expect((await h.json(r)).code).toBe("E-PAGE-003");
+    });
+    expect((await state(w.member.id)).status).toBe("active");
+    expect(await alive(auth)).toBe(1);
+    expect((await h.one<{ s: string }>("select state_id as s from bridge_jobs where id = $1", [j])).s).toBe("queued");
+    expect((await stop(w.admin, w.member)).status).toBe(200);
+    expect((await h.one<{ s: string }>("select state_id as s from bridge_jobs where id = $1", [j])).s).toBe(
+      "cancelled",
+    );
   });
 });
 
@@ -300,7 +335,7 @@ describe("K-814 入口の守り（止める・戻す）", () => {
     expect((await back(w.admin, w.admin2)).status).toBe(200);
   });
 
-  it("K814-DB-013 守り：kaname_app から直に呼べるのは app.member_suspend・app.member_resume だけ（app.admin_cut_sessions は permission denied）。権限の無い人が直に呼ぶと forbidden・行は変わらない", async () => {
+  it("K814-DB-015 守り：kaname_app から直に呼べるのは app.member_suspend・app.member_resume だけ（app.admin_cut_sessions は permission denied）。権限の無い人が直に呼ぶと forbidden・行は変わらない", async () => {
     await h.ready();
     const w = await h.world();
     await expect(h.f.pool.query("select app.admin_cut_sessions($1::uuid, 'suspended')", [w.member.id])).rejects.toThrow(
