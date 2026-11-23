@@ -183,11 +183,12 @@ describe("K-955 稼働状況：上の帯", () => {
       title: "いま中",
       kind: "maintenance",
       tenantIds: [w.tenantId],
-      maintenance: { fromIn: -60, toIn: 30 },
+      // 終わりは 5 分後（台が混んで読むまでに時間がかかっても、まだ「いま中」のまま）
+      maintenance: { fromIn: -60, toIn: 300 },
     });
     const now = (await status(w)).d["maintenance_now"] as Record<string, unknown>;
     expect(Object.keys(now).sort()).toEqual(["from", "to"]);
-    expect(Math.abs(Date.parse(String(now["to"])) - (Date.now() + 30_000))).toBeLessThan(10_000);
+    expect(Math.abs(Date.parse(String(now["to"])) - (Date.now() + 300_000))).toBeLessThan(60_000);
   });
 
   it("K955-API-008 届け先：ほかのプラン・ほかのワークスペース向け・下書き・消した物は、帯にも様子にも効かない", async () => {

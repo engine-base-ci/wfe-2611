@@ -21,7 +21,7 @@ const LAST_MONTH = `date_trunc('month', ${TODAY}) - interval '1 month'`;
 /** そのプランに版を 1 つ足す（今の版＋1）。決めた案を 1 つ作って結ぶ */
 const addVersion = async (
   key: PlanKey,
-  o: { price: number; members: number; existingFrom: string | null; newFrom?: string | null },
+  o: { price: number; members: number; existingFrom: string | null; newFrom?: string | null; releasedAgoDays?: number },
 ) => {
   const p = await t.plan(key);
   const proposal = await t.proposal({
@@ -35,7 +35,7 @@ const addVersion = async (
   const version = p.version + 1;
   await t.f.admin.query(
     `insert into plan_versions (plan_id, version, snapshot, released_at, price_monthly, member_limit, new_from, existing_from, proposal_id, decided_by)
-     values ($1, $2, $3, now(), $4, $5, $6::date, $7::date, $8, $9)`,
+     values ($1, $2, $3, now() - make_interval(days => $10::int), $4, $5, $6::date, $7::date, $8, $9)`,
     [
       p.id,
       version,
@@ -46,6 +46,7 @@ const addVersion = async (
       o.existingFrom,
       proposal,
       ops.id,
+      o.releasedAgoDays ?? 0,
     ],
   );
   await t.f.admin.query("update plans set current_version = $2 where id = $1", [p.id, version]);
@@ -97,7 +98,7 @@ describe("K-1017 効いている版の決め", () => {
     });
   });
 
-  it("K1017-DB-003 ずっと今の値段：前からの会社はいつまでも版 1・new_from より後に始めた会社は版 2", async () => {
+  it("K1017-DB-003 ずっと今の値段：20 日前に決めた版 2（new_from は 10 日前）は、前からの会社にはいつまでも版 1・new_from より後に始めた会社には版 2", async () => {
     await dropVersions("business");
     const old = await t.ws("前からのビジネス", { plan: "business" });
     const fresh = await t.ws("後からのビジネス", { plan: "business" });
@@ -106,6 +107,7 @@ describe("K-1017 効いている版の決め", () => {
       members: 30,
       existingFrom: null,
       newFrom: await day(`${TODAY} - interval '10 days'`),
+      releasedAgoDays: 20,
     });
     await t.f.admin.query("update subscriptions set started_at = now() - interval '1 day' where tenant_id = $1", [
       fresh.tenantId,
@@ -132,6 +134,25 @@ describe("K-1017 効いている版の決め", () => {
     const d = await day(`${TODAY} + interval '20 days'`);
     expect((await terms(v.planId, today.tenantId, d)).price_monthly).toBe(v.base.price);
     expect((await terms(v.planId, later.tenantId, d)).price_monthly).toBe(18000);
+  });
+
+  it("K1017-DB-008 new_from が決めた日より前：今日決めた版 2（new_from は 30 日前）は、10 日前に始めた会社には版 1・今日始めた会社には版 2", async () => {
+    await dropVersions("team");
+    const before = await t.ws("10 日前に始めたチーム");
+    const fresh = await t.ws("今日始めたチーム");
+    await t.f.admin.query("update subscriptions set started_at = now() - interval '10 days' where tenant_id = $1", [
+      before.tenantId,
+    ]);
+    await t.f.admin.query("update subscriptions set started_at = now() where tenant_id = $1", [fresh.tenantId]);
+    const v = await addVersion("team", {
+      price: 18000,
+      members: 12,
+      existingFrom: null,
+      newFrom: await day(`${TODAY} - interval '30 days'`),
+    });
+    const today = await day(TODAY);
+    expect((await terms(v.planId, before.tenantId, today)).price_monthly).toBe(v.base.price);
+    expect((await terms(v.planId, fresh.tenantId, today)).price_monthly).toBe(18000);
   });
 
   it("K1017-DB-005 2 つの版：版 2・版 3 がどちらも効く日は版 3", async () => {

@@ -105,7 +105,7 @@ describe("K-959 請求先を変える", () => {
     }
   });
 
-  it("K959-API-005 記録：billing.contact_update が 1 行・関門 C2・payload は変えた欄の名前だけで値の字が無い", async () => {
+  it("K959-API-005 記録：billing.contact_update が変えた回数だけ（2 回で 2 行）・関門 C2・payload は変えた欄の名前だけで値の字が無い", async () => {
     const me = await t.world("記録", { plan: "team" });
     await patch(OK, me.admin);
     await patch({ ...OK, email: "new@example.com" }, me.admin);

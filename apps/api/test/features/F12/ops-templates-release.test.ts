@@ -74,13 +74,13 @@ describe("K-1010 操作", () => {
 });
 
 describe("K-1010 新しい版を出す", () => {
-  it("K1010-API-003 下書き：200・meta.offered はこの回の 2 社を含む・版・使い始め・鈴が増えない", async () => {
+  it("K1010-API-003 下書き：201・meta.offered はこの回の 2 社を含む・版・使い始め・鈴が増えない", async () => {
     const a = await t.ws("下書き A");
     const b = await t.ws("下書き B");
     const { id, items } = await meetingRecolored();
     const before = (await t.dist("kind")).version;
     const r = await release(ops, id, { items, change_reason: "会議の色を見直した", dry_run: true });
-    expect(r.status, await r.clone().text()).toBe(200);
+    expect(r.status, await r.clone().text()).toBe(201);
     const j = await t.json(r);
     expect(Number(j.meta?.["offered"])).toBeGreaterThanOrEqual(2);
     expect((await t.dist("kind")).version).toBe(before);
@@ -170,6 +170,35 @@ describe("K-1010 新しい版を出す", () => {
       expect((x["detail"] as Record<string, unknown>)["key"]).toBe(keys[i]);
     }
     expect((await t.dist("kind")).version).toBe(d.version);
+  });
+
+  it("K1010-API-014 数の上限：種別 10 個の下書きは 201・種別 11 個は 409 E-OPS-024 と 11 個目の key・状態は仕組みの段のほか 9 個で 409 E-OPS-024 と 9 個目の key・版が増えない", async () => {
+    const kind = await t.dist("kind");
+    const more = (n: number, base: Item) =>
+      Array.from({ length: n }, (_, i) => ({ ...base, key: `plus_${i}`, name: `足す ${i + 1}` }));
+    const k10 = [...kind.items, ...more(10 - kind.items.length, kind.items[0]!)];
+    expect(k10).toHaveLength(10);
+    const ok = await release(ops, kind.id, { items: k10, change_reason: "10 個", dry_run: true });
+    expect(ok.status, await ok.clone().text()).toBe(201);
+    const k11 = [...kind.items, ...more(11 - kind.items.length, kind.items[0]!)];
+    const over = await release(ops, kind.id, { items: k11, change_reason: "11 個" });
+    expect(over.status).toBe(409);
+    const j = await t.json(over);
+    expect(j["code"]).toBe("E-OPS-024");
+    expect((j["detail"] as Record<string, unknown>)["key"]).toBe(k11[10]!.key);
+    expect((await t.dist("kind")).version).toBe(kind.version);
+
+    const state = await t.dist("state");
+    const FIXED = ["checking", "awaiting_approval", "running"];
+    const open = state.items.filter((x) => !FIXED.includes(x.key));
+    const s9 = [...state.items, ...more(9 - open.length, state.items[0]!)];
+    const last = s9[s9.length - 1]!.key;
+    const r = await release(ops, state.id, { items: s9, change_reason: "9 個" });
+    expect(r.status).toBe(409);
+    const x = await t.json(r);
+    expect(x["code"]).toBe("E-OPS-024");
+    expect((x["detail"] as Record<string, unknown>)["key"]).toBe(last);
+    expect((await t.dist("state")).version).toBe(state.version);
   });
 
   it("K1010-API-008 取り直していない：出すも下書きも 403・STEP_UP_REQUIRED・版が増えない", async () => {

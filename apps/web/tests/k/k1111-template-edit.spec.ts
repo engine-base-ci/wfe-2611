@@ -1,5 +1,5 @@
 // K-1111「ひな形の新しい版の中身を直す頁（/ops/skills/templates/[id]/new）」の画面の試験（実 Chrome・実装より先に積む）。
-//   正の絵：モック /dev/mock/f12-ops の op-template-edit と /dev/mock/f12-ops2 の oq-template-release（この葉が持ち主）。
+//   正の絵：モック /dev/mock/f12-ops2 の op-template-edit と oq-template-release（この葉が持ち主）。
 //   部品は features/F12/ops2/views-skills.tsx（K-942 が運ぶ）。小窓は段 10 の NameColorDialog と DocEditor（K-707）を使う。
 //   口は網の手前で差し替える：一覧は ops-templates-mock.ts（K-994）、1 つ（getOpsTemplate）と出す（releaseOpsTemplate）はこの試験の中、
 //   本人確認の取り直しは ops-bills-mock.ts（K-984）。下絵と同じ直しは「下書き」（この PC の localStorage）として先に置いて開く。
@@ -91,7 +91,7 @@ async function mockEdit(page: Page): Promise<EditMock> {
       release: (req) => {
         const b = req.postDataJSON() as { dry_run?: boolean };
         return b.dry_run
-          ? { status: 200, body: { data: KIND, meta: { offered: 31, using: 48 } } }
+          ? { status: 201, body: { data: KIND, meta: { offered: 31, using: 48 } } }
           : { status: 201, body: { data: { ...KIND, version: 4 }, meta: { offered: 31, using: 48 } } };
       },
     },
@@ -160,7 +160,7 @@ test.describe("K-1111 直す頁の見た目", () => {
           await open(page, baseURL, { width: w, draft: MOCK_DRAFT });
           await expect(page.locator(".k-page-head h1")).toHaveText("ひな形「種別」の新しい版（v4）");
         },
-        { base: "/dev/mock/f12-ops", pairs: PAIRS },
+        { base: "/dev/mock/f12-ops2", pairs: PAIRS },
       );
       expect(bad, bad.join("\n")).toEqual([]);
     });
@@ -311,7 +311,7 @@ test.describe("K-1111 出す", () => {
     let n = 0;
     m.on.release = (req) =>
       (req.postDataJSON() as { dry_run?: boolean }).dry_run
-        ? { status: 200, body: { data: KIND, meta: { offered: 31, using: 48 } } }
+        ? { status: 201, body: { data: KIND, meta: { offered: 31, using: 48 } } }
         : ++n === 1
           ? { status: 403, body: { error: "forbidden", code: "STEP_UP_REQUIRED" } }
           : { status: 201, body: { data: { ...KIND, version: 4 }, meta: { offered: 31, using: 48 } } };
@@ -332,7 +332,7 @@ test.describe("K-1111 出す", () => {
     const codes = ["E-OPS-023", "E-OPS-024"];
     m.on.release = (req) => {
       if ((req.postDataJSON() as { dry_run?: boolean }).dry_run)
-        return { status: 200, body: { data: KIND, meta: { offered: 31, using: 48 } } };
+        return { status: 201, body: { data: KIND, meta: { offered: 31, using: 48 } } };
       const code = codes.shift()!;
       return {
         status: 409,
@@ -438,5 +438,32 @@ test.describe("K-1111 部・守り", () => {
     const text = await page.locator("main").innerText();
     expect(text).not.toMatch(FORBIDDEN);
     expect(text).not.toMatch(/dry_run|\bkey\b/);
+  });
+
+  test("K1111-UI-018 種別は 10 まで：種別が 10 の版で［種別を足す］の小窓に名前を書いて保存すると小窓の中の赤字に「種別は 10 まで」・小窓は閉じず名前は残る・表に「見積」が足されない・書く口は 0", async ({
+    page,
+    baseURL,
+  }) => {
+    const { m } = await open(page, baseURL);
+    const ten = [
+      ...KIND_ITEMS,
+      ...Array.from({ length: 5 }, (_, i) => ({
+        key: `k${i}`,
+        name: `種別${i + 1}`,
+        color_key: "gray",
+        body_template: null,
+      })),
+    ];
+    m.on.one = () => ({ status: 200, body: { data: { ...KIND, items: ten, versions: [] } } });
+    await page.reload();
+    await expect(row(page, "種別5")).toContainText("そのまま");
+    await btn(page, "種別を足す").click();
+    const d = page.getByRole("dialog");
+    await d.getByLabel("名前", { exact: true }).fill("見積");
+    await d.getByRole("button", { name: "保存する", exact: true }).click();
+    await expect(d).toContainText("種別は 10 まで");
+    await expect(d.getByLabel("名前", { exact: true })).toHaveValue("見積");
+    await expect(page.locator(".k-f12-rt tr, .k-f12-rt-card").filter({ hasText: "見積" })).toHaveCount(0);
+    expect(writes(m)).toEqual([]);
   });
 });

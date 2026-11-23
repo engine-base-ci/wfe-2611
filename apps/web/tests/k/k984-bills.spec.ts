@@ -337,6 +337,18 @@ test.describe("K-984 入金を記録", () => {
 });
 
 test.describe("K-984 守り", () => {
+  test("K984-UI-020 開発の道を出さない：頭の［請求書の型］は見えていて押せない形（aria-disabled・href なし）。/dev/ を指すリンクが頁に 0", async ({
+    page,
+    baseURL,
+  }) => {
+    await open(page, baseURL);
+    const tpl = page.locator(".k-page-head").getByText("請求書の型", { exact: true });
+    await expect(tpl).toBeVisible();
+    await expect(tpl).toHaveAttribute("aria-disabled", "true");
+    expect(await tpl.getAttribute("href")).toBeNull();
+    await expect(page.locator('a[href^="/dev/"]')).toHaveCount(0);
+  });
+
   test("K984-UI-014 お金を持たない運営の人：「見る権限がありません」で、請求の口を 1 回も呼ばない", async ({
     page,
     baseURL,

@@ -92,8 +92,9 @@ describe("K-991 影響と決める人の字", () => {
     ).toEqual(["止めている 1 を含む", "変わらない", "¥18,000 で始まる"]);
   });
 
-  it("K991-UN-004 決める人の字：90 日たった最初の月（2027 年 2 月分）から・ずっと今の値段のまま・決めたらすぐ・無料期間の前後・見出しの 2 行目", () => {
-    const f = reviewFacts(proposalOf(), IMPACT_A);
+  it("K991-UN-004 決める人の字：90 日たった最初の月（2027 年 2 月分）から・ずっと今の値段のまま・決めたらすぐ・無料期間の前後・変えない無料期間は今の版の値・見出しの 2 行目", () => {
+    const team = PLANS_A.find((x) => x.plan_key === "team")!;
+    const f = reviewFacts(proposalOf(), IMPACT_A, team);
     expect(f.existing).toBe("お知らせから 90 日たった最初の月（2027 年 2 月分）から");
     expect(f.newcomer).toBe("12/01 から");
     expect(f.trial).toBe("なし（変えない）");
@@ -104,14 +105,17 @@ describe("K-991 影響と決める人の字", () => {
           changes: { price_monthly: 18000, member_limit: 12, trial_days: 14 },
         }),
         IMPACT_A,
+        team,
       ).trial,
     ).toBe("なし → 14 日");
+    expect(reviewFacts(proposalOf(), IMPACT_A, { ...team, trial_days: 30 }).trial).toBe("30 日（変えない）");
     expect(reviewHead(proposalOf(), ME.member_id)).toBe("決める人を待っている ・ 佐野 ・ 11/04 16:40 に回した");
     expect(reviewHead(proposalOf(), SANO.member_id)).toBe("自分が作った案 ・ 佐野 ・ 11/04 16:40 に回した");
-    const keep = reviewFacts(proposalOf({ existing_policy: "keep", notice_days: null, new_from: null }), {
-      ...IMPACT_A,
-      existing_from: null,
-    });
+    const keep = reviewFacts(
+      proposalOf({ existing_policy: "keep", notice_days: null, new_from: null }),
+      { ...IMPACT_A, existing_from: null },
+      team,
+    );
     expect([keep.existing, keep.newcomer]).toEqual(["ずっと今の値段のまま", "決めたらすぐ"]);
   });
 });

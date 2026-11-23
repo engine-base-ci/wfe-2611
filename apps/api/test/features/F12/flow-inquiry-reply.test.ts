@@ -38,7 +38,8 @@ const data = async (r: Response) => {
   return (await t.json(r)).data as Row;
 };
 const box = async (name: string, who: Person = takamoto): Promise<string[]> => {
-  const r = await t.call(who, "GET", `/ops/inquiries?box=${name}`);
+  // 上限の 100 件で読む（共用の DB で前の回の問い合わせが増えても、この回の 1 件が既定の 50 件から押し出されない）
+  const r = await t.call(who, "GET", `/ops/inquiries?box=${name}&limit=100`);
   expect(r.status).toBe(200);
   return ((await t.json(r)).data as Row[]).map((x) => String(x["id"]));
 };

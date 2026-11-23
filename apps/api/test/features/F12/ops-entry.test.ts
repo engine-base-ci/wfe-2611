@@ -20,6 +20,7 @@ let opsAll: Person; // 9 つ全部
 let opsNoMoney: Person; // お金を持たない
 let opsNoRow: Person; // 運営の会社の人だが ops_members が無い
 let staff: Person; // 顧客の会社の人
+let opsScope: string; // この回が運営の会社に足した scopes の行（afterAll で消す）
 
 const probe: Hook = {
   before: async (a) => ({
@@ -55,7 +56,7 @@ beforeAll(async () => {
     "insert into scopes (tenant_id, name, ticket_prefix) values ($1, 'k1001 運営', '') returning id",
     [OPS_TENANT],
   );
-  const opsScope = sc.rows[0]!.id;
+  opsScope = sc.rows[0]!.id;
   opsAll = await f.person(OPS_TENANT, opsScope, { name: "運営 全部", role: "ops" });
   opsNoMoney = await f.person(OPS_TENANT, opsScope, { name: "運営 お金なし", role: "ops" });
   opsNoRow = await f.person(OPS_TENANT, opsScope, { name: "運営 行なし", role: "ops" });
@@ -70,6 +71,12 @@ beforeAll(async () => {
 afterAll(async () => {
   await f.admin.query("delete from support_access_grants where tenant_id = $1", [customer.tenantId]);
   await f.admin.query("delete from ops_members where member_id = any($1::uuid[])", [[opsAll.id, opsNoMoney.id]]);
+  // 運営の会社に足した人 3 人と scopes の行も消す（共用の DB で回を重ねても運営の会社の人が増えない）。
+  // members・scopes は消した印（deleted_at）で消す（ほかの表が指していても落ちない・一覧は deleted_at is null だけを読む）
+  await f.admin.query("update members set deleted_at = now() where id = any($1::uuid[])", [
+    [opsAll.id, opsNoMoney.id, opsNoRow.id],
+  ]);
+  await f.admin.query("update scopes set deleted_at = now() where id = $1", [opsScope]);
   await f.close();
 });
 

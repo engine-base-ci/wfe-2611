@@ -43,12 +43,15 @@ const ok = async (r: Response) => {
   return (await t.json(r)).data as Row;
 };
 /** 誰にの既定は、この回の 2 社（ミナト企画・北村デザイン）だけ。全部の会社に出すと、共用の DB のほかの会社の管理者にメールを出し、
- *  予定の時間・直っていない間はほかのファイルの帯にも出てしまう */
+ *  予定の時間・直っていない間はほかのファイルの帯にも出てしまう。体に audience_mode があるとき（J-008 のプラン）は既定の宛先を入れない
+ *  （plans に audience_workspace_ids を付けると K-1014 の形の決まりで 422 になる） */
 const make = async (body: Row) => {
+  const who = body["audience_mode"]
+    ? {}
+    : { audience_mode: "workspaces", audience_workspace_ids: [a.tenantId, b.tenantId] };
   const d = await ok(
     await t.call(takamoto, "POST", "/ops/notices", {
-      audience_mode: "workspaces",
-      audience_workspace_ids: [a.tenantId, b.tenantId],
+      ...who,
       placements: ["band", "list"],
       ...body,
     }),

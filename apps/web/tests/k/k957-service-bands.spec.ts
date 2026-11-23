@@ -182,9 +182,15 @@ test("K957-UI-007 「詳しく」でそのお知らせ 1 件（/notices/<id>）�
 test("K957-UI-014 帯だけのお知らせ（一覧の答えに無い notice_id）：帯に題と 2 行目は出るが「詳しく」は出さない（押すと見つからないになる行き先を作らない）", async ({
   page,
 }) => {
-  await mockWith(page, withBands(incidentBand({ notice_id: GONE, title: "帯だけの障害のお知らせ" })));
+  // 帯だけのお知らせは一覧の答えに無いので、2 行目は帯の答えの note（K-955・D-156.45）から出る
+  const band = {
+    ...incidentBand({ notice_id: GONE, title: "帯だけの障害のお知らせ" }),
+    note: "復旧の見込みを調べています",
+  };
+  await mockWith(page, withBands(band));
   await openAt(page);
   await expect(page.locator(BAND)).toContainText("帯だけの障害のお知らせ");
+  await expect(page.locator(BAND)).toContainText("復旧の見込みを調べています");
   await expect(page.locator(BAND).getByRole("button", { name: "詳しく", exact: true })).toHaveCount(0);
 });
 

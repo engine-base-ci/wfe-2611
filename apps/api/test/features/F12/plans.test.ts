@@ -63,6 +63,8 @@ describe("K-961 選べるプラン", () => {
       ["チーム", 15_000, 10],
       ["ビジネス", 40_000, 30],
     ]);
+    // 人数 4 の内訳（土台 billing.harness.ts の world）：高本（管理者）・経理の佐々木・田中・先方の人。
+    // 先方の人は所属の行（tenant_memberships の requester）を持たないので社内の人として数える（ゲストにするのは K961-API-020）
     expect(b.meta).toEqual({ members: 4, member_limit: 10 });
   });
 

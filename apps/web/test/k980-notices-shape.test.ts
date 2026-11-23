@@ -9,10 +9,11 @@ import {
   noticeRowView,
   noticesQuery,
   noticesSearch,
+  placeView,
   stepsOf,
   updateBody,
 } from "../features/F12/ops2/notices-shape";
-import { incidentOf, NOTICES_A } from "../tests/k/ops-notices-mock";
+import { incidentOf, maintOf, NOTICES_A } from "../tests/k/ops-notices-mock";
 
 describe("K-980 一覧の字", () => {
   it("K980-UN-001 一覧の 1 行：下絵の 5 行と同じ字（種類・題・誰に・状態と札の色・出した人）。プランは名前を「・」でつなぐ・ワークスペースは 2 つまで名前・3 つからは「<1 つ目> ほか N か所」・直った障害は「直った ・ MM/DD HH:mm〜」", () => {
@@ -110,5 +111,16 @@ describe("K-980 1 件の字", () => {
     expect(updateBody({ step: "原因が分かった", body: "x" })!.state).toBe("identified");
     expect(updateBody({ step: "直った", body: "直りました" })!.state).toBe("resolved");
     expect(updateBody({ step: "様子を見ている", body: "  \n " })).toBeNull();
+  });
+
+  it("K980-UN-005 障害でない 1 件の場所の字：メンテの下書きは「メンテの時間 11/10 02:00〜03:00」と「まだ出していません」・障害は時間なしで「お知らせの一覧 ・ 上の帯」・一覧だけのリリースは「お知らせの一覧」", () => {
+    expect(placeView(maintOf())).toEqual({ maint: "メンテの時間 11/10 02:00〜03:00", where: "まだ出していません" });
+    expect(placeView(incidentOf({ placements: ["list", "band"] }))).toEqual({
+      maint: null,
+      where: "お知らせの一覧 ・ 上の帯",
+    });
+    expect(placeView(incidentOf({ kind: "release", incident_state: null, placements: ["list"] })).where).toBe(
+      "お知らせの一覧",
+    );
   });
 });
