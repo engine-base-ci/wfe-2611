@@ -230,6 +230,8 @@ describe("作る口の断りを置く欄（K-442）", () => {
     );
     expect(p.fields).toEqual({ title: "題名を入れてください", priority_reason: "理由を書いてください" });
     expect(p.box, "欄の無い鍵があれば、赤い箱にも出す").toBe("E-VAL-001");
+    // 作る口はもう E-VAL-014 を出さない（404 E-PAGE-001・K-437）。正本から消えている（K-437 から移した・PM 2026-11-24）
+    expect(CATALOG.some((e) => e.id === "E-VAL-014")).toBe(false);
     expect(
       placeCreateError(err(422, "E-VAL-001", { title: "題名を入れてください" }), ctx({})).box,
       "全部が欄に置けたら赤い箱は出さない",
