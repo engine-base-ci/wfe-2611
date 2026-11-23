@@ -152,7 +152,7 @@ describe("K-973 1 件", () => {
   it("K973-API-006 右のワークスペースの様子：workspace_status はちょうど plan_name・members・pc・stuck_runs・overdue の 5 欄（数と種類だけ・チケットや会話の中身は無い）", async () => {
     const id = await t.asked(w, "様子");
     await t.f.admin.query(
-      "insert into action_runs (tenant_id, scope_id, status_id, phase, started_at, finished_at, created_at) values ($1, $2, 'stopped', 'run', now() - interval '1 day', now() - interval '1 day', now() - interval '1 day')",
+      "insert into action_runs (tenant_id, scope_id, status_id, phase, started_at, finished_at, created_at) values ($1, $2, 'stopped', 'execute', now() - interval '1 day', now() - interval '1 day', now() - interval '1 day')",
       [w.tenantId, w.rootScope],
     );
     const s = ((await one(id)).b.data as Json)["workspace_status"] as Json;

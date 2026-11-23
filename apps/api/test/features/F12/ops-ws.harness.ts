@@ -220,7 +220,7 @@ export async function startOpsWs(prefix: string, hookFiles: readonly string[]): 
   const run_: OpsWs["run_"] = async (w, o) => {
     await f.admin.query(
       `insert into action_runs (tenant_id, scope_id, status_id, phase, started_at, finished_at, created_at)
-       values ($1, $2, $3, 'run', now() - make_interval(days => $4), now() - make_interval(days => $4), now() - make_interval(days => $4))`,
+       values ($1, $2, $3, 'execute', now() - make_interval(days => $4), now() - make_interval(days => $4), now() - make_interval(days => $4))`,
       [w.tenantId, w.rootScope, o.status, o.daysAgo ?? 0],
     );
   };
