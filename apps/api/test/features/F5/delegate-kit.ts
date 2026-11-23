@@ -120,6 +120,19 @@ export async function makeKit(): Promise<Kit> {
     f.limits[op] = 100_000;
   const T = await f.company("K62 の会社", "AI");
   const O = await f.company("K62 の別の会社", "OT");
+  // K-1104：無料のプランは「分身の実行は月 50 回」で任せるが止まる。この 2 つの会社は 1 つのファイルで 50 回より多く任せるので、
+  //   実行の上限を持たない試験だけのプラン（limits に runs_month が無い＝上限なし）の契約にしておく。
+  //   プランの行は会社の中に置く（運営の会社の free・team・business の並び＝選べるプランに混ぜない）
+  for (const c of [T, O]) {
+    const plan = await f.admin.query<{ id: string }>(
+      "insert into plans (tenant_id, key, name, price_monthly, limits) values ($1, 'k62-unlimited', 'K62 の試験（上限なし）', 0, '{}'::jsonb) returning id",
+      [c.tenantId],
+    );
+    await f.admin.query(
+      "insert into subscriptions (tenant_id, plan_id, status_id, started_at) values ($1, $2, 'active', now() - interval '40 days')",
+      [c.tenantId, plan.rows[0]!.id],
+    );
+  }
   const reader = await f.person(T.tenantId, T.rootScope, { name: "種別を読む人", ticketAbility: "view" });
   const kinds = (await data<{ id: string; name: string }[]>(
     await f.req("GET", "/ticket_kinds", { headers: reader.auth }),

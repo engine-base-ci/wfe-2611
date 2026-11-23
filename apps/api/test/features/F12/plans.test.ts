@@ -110,6 +110,28 @@ describe("K-961 選べるプラン", () => {
     );
     expect((await list(me.admin)).b.meta).toEqual({ members: 4, member_limit: 10 });
   });
+  it("K961-API-020 ゲスト（役割 requester の人）は人数に数えない（D-156.51）：4 人の 1 人をゲストにし、ゲストを 2 人足すと members は 3・無料を選べて下げられる", async () => {
+    const me = await t.world("ゲストは数えない", { plan: "team" });
+    const guestRole = (memberId: string) =>
+      t.f.admin.query(
+        "insert into tenant_memberships (tenant_id, member_id, role, status) values ($1, $2, 'requester', 'active')",
+        [me.tenantId, memberId],
+      );
+    await guestRole(me.guest.id);
+    for (const name of ["先方の山口", "先方の佐藤"]) {
+      const g = (await t.row<{ id: string }>(
+        "insert into members (tenant_id, scope_id, kind_id, display_name) values ($1, $2, 'human', $3) returning id",
+        [me.tenantId, me.rootScope, name],
+      ))!;
+      await guestRole(g.id);
+    }
+    const b = (await list(me.admin)).b;
+    expect(b.meta).toEqual({ members: 3, member_limit: 10 });
+    expect(byKey(b, "free")).toMatchObject({ can_choose: true, reason: null, effective_from: nextFirst() });
+    const { r, b: c } = await change(me.admin, { plan_key: "free" });
+    expect(r.status).toBe(200);
+    expect(c.data).toMatchObject({ plan_key: "free", effective_from: nextFirst() });
+  });
 });
 
 describe("K-961 プランを変える", () => {
