@@ -1,6 +1,6 @@
 // K-836「入っている端末」の口の試験（本物の DB・偽の画面のログイン・認証の部品は getSession と期限を今にする所だけの偽。土台 me.harness.ts）。
 //   行 ID（K836-API-…）は 11_tickets/K-836.md の表と 1 対 1。
-//   listMySessions         GET    /me/sessions            → 200 { data: { sessions: [{ id, kind, name, place, issued_at, last_seen_at, current }] } }
+//   listMySessions         GET    /me/sessions            → 200 { data: { sessions: [{ id, kind, name, place, issued_at, last_seen_at, current }], events: [{ id, kind, occurred_at, device, place }] } }
 //   revokeMySession        DELETE /me/sessions/:id        →（本人確認が要る） 200 { data: { revoked: true } }（同じ端末の全部のワークスペースの行を切る。PC は PC の接続ごと）
 //   revokeOtherSessions    POST   /me/sessions/revoke-others → 201 { data: { revoked: <切った端末の数> } }
 //   端末の 1 行 ＝ 画面・API は部品のセッション（auth_session_id）ごと・PC は行ごと。ログイン（同じ auth_user_id の全部のワークスペース）の端末を見る。
@@ -302,5 +302,48 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
         .status,
     ).toBe(201);
     expect(await alive(y.auth)).toBe(0);
+  });
+
+  it("K836-API-015 最近の安全の記録：答えの events は同じログインの全部のワークスペースの security_events の新しい順 10 件・鍵は id・kind・occurred_at・device・place だけ・消した行と別の人の行は出ない（D-154.79）", async () => {
+    await h.ready();
+    const w = await h.world();
+    const auth = `me-${randomUUID()}`;
+    const { co, there } = await twoCompanies(w, auth);
+    const ev = async (
+      tenant: string,
+      who: string,
+      kind: string,
+      minutesAgo: number,
+      o: { deleted?: boolean; device?: string } = {},
+    ) =>
+      h.f.admin.query(
+        "insert into security_events (tenant_id, kind_id, member_id, ip_region, detail, occurred_at, deleted_at) values ($1, $2, $3, 'JP', $4, now() - make_interval(mins => $5), $6)",
+        [
+          tenant,
+          kind,
+          who,
+          JSON.stringify(o.device ? { device: o.device } : {}),
+          minutesAgo,
+          o.deleted ? new Date() : null,
+        ],
+      );
+    for (let i = 0; i < 11; i += 1) await ev(w.tenantId, w.member.id, "step_up", 10 + i);
+    await ev(co.tenantId, there.id, "suspicious_connection", 1, { device: "Windows・Edge" });
+    await ev(w.tenantId, w.member.id, "password_changed", 2, { deleted: true });
+    await ev(w.tenantId, w.admin.id, "passkey_added", 3);
+    const r = await list(w.member, auth);
+    expect(r.status, await r.clone().text()).toBe(200);
+    const d = (await h.json(r)).data!;
+    expect(Object.keys(d).sort()).toEqual(["events", "sessions"]);
+    const e = d["events"] as any[];
+    expect(e.length).toBe(10);
+    expect(Object.keys(e[0]).sort()).toEqual(["device", "id", "kind", "occurred_at", "place"]);
+    expect(e[0].kind).toBe("suspicious_connection");
+    expect(e[0].device).toBe("Windows・Edge");
+    expect(e[0].place).toBe("JP");
+    expect(e.slice(1).every((x) => x.kind === "step_up" && x.device === null)).toBe(true);
+    const times = e.map((x) => Date.parse(x.occurred_at));
+    expect([...times].sort((a, b) => b - a)).toEqual(times);
+    expect(e.some((x) => x.kind === "password_changed" || x.kind === "passkey_added")).toBe(false);
   });
 });

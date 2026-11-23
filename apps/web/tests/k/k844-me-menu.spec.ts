@@ -1,12 +1,13 @@
 // K-844「右上の自分のメニューと左上のワークスペースの切り替えを外枠に載せ、口 getMe につなぐ」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f10 の me-menu・me-org（本番と同じ部品 features/F10/account/menu.tsx・代表 OK 2026-11-22）。
-//   ログイン・外枠・役は本物。getMe だけ f10-ops-kit で網の手前で差し替える。切り替えと届いた招待は口が無いので押せない形（D-145.9・申し送り）。
+//   ログイン・外枠・役は本物。getMe は f10-ops-kit、切り替え（switchWorkspace）と届いた招待（listMyInvitations）はこの試験の中で網の手前で差し替える（口は K-851）。
+//   届いた招待を押した先は代表の答え待ちなので押せない形（D-154.81）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { signupViaApi } from "../_lib/api";
 import { MOCK_BASE, WS_NAME, openAt, overflowX } from "./f10-kit";
-import { DOT, err, me, mockOps, type Me } from "./f10-ops-kit";
+import { DOT, KYOTO_ID, err, me, mockOps, ok, type Me, type Reply } from "./f10-ops-kit";
 import { WIDTHS } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
@@ -21,12 +22,53 @@ let owner: Awaited<ReturnType<typeof signupViaApi>>;
 test.beforeAll(async () => {
   owner = await signupViaApi(WS_NAME);
 });
-async function start(page: Page, o: { me?: Me; path?: string; width?: number; token?: string } = {}) {
+interface SwApi {
+  switches: string[];
+  invReads: number;
+  queue: (op: "switch" | "invites", ...r: Reply[]) => void;
+  hold: () => () => void;
+}
+/** 切り替えと届いた招待の 2 口の差し替え（f10-ops-kit の後に足す・こちらが先に当たる）。既定は届いた招待 1 件 */
+async function mockSwitch(page: Page, total = 1): Promise<SwApi> {
+  const api: SwApi = { switches: [], invReads: 0, queue: () => {}, hold: () => () => {} };
+  const queues = { switch: [] as Reply[], invites: [] as Reply[] };
+  let held: Promise<void> | null = null;
+  api.queue = (op, ...r) => void queues[op].push(...r);
+  api.hold = () => {
+    let open = () => {};
+    held = new Promise<void>((res) => (open = res));
+    return () => open();
+  };
+  await page.route(/\/api\/v1\/me\/(invitations$|workspaces\/[^/]+\/switch$)/, async (route: Route, req: Request) => {
+    const path = new URL(req.url()).pathname;
+    let r: Reply;
+    if (path.endsWith("/invitations")) {
+      api.invReads += 1;
+      const list = Array.from({ length: total }, (_, i) => ({
+        id: `0193c5a0-0000-7000-8000-00000000e00${i}`,
+        workspace_name: `招いた会社 ${i + 1}`,
+        inviter_name: "佐藤",
+        expires_at: new Date(Date.now() + 3 * 864e5).toISOString(),
+      }));
+      r = queues.invites.shift() ?? ok({ invitations: list, total });
+    } else {
+      const id = path.split("/").at(-2)!;
+      api.switches.push(id);
+      if (held) await held;
+      r = queues.switch.shift() ?? ok({ tenant_id: id, switched: true });
+    }
+    await route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+  });
+  return api;
+}
+async function start(page: Page, o: { me?: Me; path?: string; width?: number; token?: string; invites?: number } = {}) {
   const mk = await mockOps(page, o.me ? { me: o.me } : {});
+  const sw = await mockSwitch(page, o.invites ?? 1);
   await openAt(page, o.token ?? owner.token, o.path ?? TICKETS, o.width ?? 1440);
   await expect(meBtn(page)).toBeVisible();
-  return mk;
+  return Object.assign(mk, { sw });
 }
+const orgRow = (page: Page, t: string) => orgMenu(page).locator(".k-f10a-pop-line").filter({ hasText: t });
 
 // ---------------------------------------------------------------- モックとの突き合わせ
 const BOX = ["width", "height", "background-color", "border-top-color", "border-top-left-radius"];
@@ -67,6 +109,7 @@ for (const [id, drive] of Object.entries(STATES)) {
         w,
         async (page) => {
           await mockOps(page);
+          await mockSwitch(page, 1);
           await openAt(page, owner.token, TICKETS, w);
           await expect(meBtn(page)).toBeVisible();
           await drive(page);
@@ -220,22 +263,14 @@ test("K844-UI-012 左上の ▾ は押せる引き金・開くと会社が答え
   await expect(now.getByRole("button")).toHaveCount(0);
 });
 
-test("K844-UI-013 ほかの会社の行・届いた招待・新しいワークスペースを作るは aria-disabled と title「まだ使えません」・押しても道が変わらず口も呼ばない", async ({
+test("K844-UI-013 ほかの会社の行を押すと switchWorkspace をその会社の id で 1 回・200 で /tickets を開き直す", async ({
   page,
 }) => {
-  const mk = await start(page);
+  const mk = await start(page, { path: "/approvals" });
   await orgBtn(page).click();
-  const before = page.url();
-  const calls = mk.calls.length;
-  for (const t of ["京蟻システム株式会社", "高本 聖斗（個人）", "届いた招待", "新しいワークスペースを作る"]) {
-    const row = orgMenu(page).locator(".k-f10a-pop-line").filter({ hasText: t });
-    await expect(row, t).toHaveAttribute("aria-disabled", "true");
-    await expect(row, t).toHaveAttribute("title", "まだ使えません");
-    await row.click({ force: true });
-    expect(page.url(), t).toBe(before);
-  }
-  expect(mk.calls.length).toBe(calls);
-  expect(await orgMenu(page).innerText()).not.toContain("準備中");
+  await orgRow(page, "京蟻システム株式会社").click();
+  await expect(page).toHaveURL(/\/tickets$/);
+  expect(mk.sw.switches).toEqual([KYOTO_ID]);
 });
 
 test("K844-UI-014 切り替えで getMe が 503：今の会社の 1 行と「ワークスペースの一覧を読めませんでした」・［もう一度読む］で一覧が出る（getMe 2 回）", async ({
@@ -298,4 +333,72 @@ test("K844-UI-018 兼務の人（主 営業・兼務 経理）：2 行目は主�
   await meBtn(page).click();
   await expect(menu(page)).toContainText("株式会社ENGINE BASE ・ 営業");
   await expect(menu(page)).not.toContainText("経理");
+});
+
+// ---------------------------------------------------------------- 切り替えの断り・届いた招待
+test("K844-UI-019 切り替えが 404：箱の中に「そのワークスペースには入れません」・getMe を 1 回読み直してその会社の行が消える・道は変わらない", async ({
+  page,
+}) => {
+  const mk = await start(page);
+  await orgBtn(page).click();
+  await expect(orgRow(page, "京蟻システム株式会社")).toBeVisible();
+  mk.state.me = { ...mk.state.me, workspaces: mk.state.me.workspaces.filter((w) => w.tenant_id !== KYOTO_ID) };
+  mk.sw.queue("switch", err(404, "E-PAGE-001"));
+  const before = page.url();
+  await orgRow(page, "京蟻システム株式会社").click();
+  await expect(orgMenu(page)).toContainText("そのワークスペースには入れません");
+  await expect(orgRow(page, "京蟻システム株式会社")).toHaveCount(0);
+  expect(page.url()).toBe(before);
+  expect(mk.count("me")).toBe(2);
+});
+
+test("K844-UI-020 切り替えが 503：箱の中に E-PAGE-003 の文・道は変わらない・もう一度押すと切り替わる（口 2 回）", async ({
+  page,
+}) => {
+  const mk = await start(page, { path: "/approvals" });
+  mk.sw.queue("switch", err(503, "E-PAGE-003"));
+  await orgBtn(page).click();
+  await orgRow(page, "京蟻システム株式会社").click();
+  await expect(orgMenu(page)).toContainText("Kaname の調子が悪くなっています");
+  await expect(page).toHaveURL(/\/approvals$/);
+  await orgRow(page, "京蟻システム株式会社").click();
+  await expect(page).toHaveURL(/\/tickets$/);
+  expect(mk.sw.switches.length).toBe(2);
+});
+
+test("K844-UI-021 二度押し：答えを待つ間、ほかの行も押せず、続けて押しても切り替えの口は 1 回", async ({ page }) => {
+  const mk = await start(page, { path: "/approvals" });
+  const release = mk.sw.hold();
+  await orgBtn(page).click();
+  await orgRow(page, "京蟻システム株式会社").click();
+  await orgRow(page, "京蟻システム株式会社").click({ force: true });
+  await orgRow(page, "高本 聖斗（個人）").click({ force: true });
+  release();
+  await expect(page).toHaveURL(/\/tickets$/);
+  expect(mk.sw.switches).toEqual([KYOTO_ID]);
+});
+
+test("K844-UI-022 届いた招待：開くと listMyInvitations を 1 回・2 件は「届いた招待 2 ›」・0 件は「届いた招待はありません」・どちらも押せない形・新しいワークスペースを作るも押せない形・「準備中」の字が無い", async ({
+  page,
+}) => {
+  for (const [n, text] of [
+    [2, "届いた招待 2 ›"],
+    [0, "届いた招待はありません"],
+  ] as const) {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    const mk = await start(page, { invites: n });
+    await orgBtn(page).click();
+    const inv = orgRow(page, text);
+    await expect(inv, text).toBeVisible();
+    expect(mk.sw.invReads, text).toBe(1);
+    const before = page.url();
+    for (const row of [inv, orgRow(page, "新しいワークスペースを作る")]) {
+      await expect(row).toHaveAttribute("aria-disabled", "true");
+      await expect(row).toHaveAttribute("title", "まだ使えません");
+      await row.click({ force: true });
+      expect(page.url()).toBe(before);
+    }
+    expect(mk.sw.switches).toEqual([]);
+    expect(await orgMenu(page).innerText()).not.toContain("準備中");
+  }
 });

@@ -16,7 +16,6 @@ const EVENTS = [
   "clone_stopped",
   "clone_finished",
   "ticket_changed",
-  "learning_suggested",
   "new_device",
 ];
 const get = (p: P, ws?: string) => h.call(p, "GET", `/me/notification-settings${ws ? `?workspace_id=${ws}` : ""}`);
@@ -45,7 +44,7 @@ const hhmm = (iso: string, tz: string) =>
   new Date(iso).toLocaleString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false });
 
 describe("K-837 知らせの設定（getNotificationSettings・updateNotificationSettings・copyNotificationSettings）", () => {
-  it("K837-API-001 読む（まだ保存が無い）：200・no-store・鍵は workspace_id・email_digest・quiet_hours・paused_until・urgent_override・events だけ・既定は digest 真・静かにする時間 weekdays_night_weekend・止めていない・急ぎ 2 つ・出来事は 8 つ（ベルとメールの既定は下絵のとおり・new_device だけ fixed）", async () => {
+  it("K837-API-001 読む（まだ保存が無い）：200・no-store・鍵は workspace_id・email_digest・quiet_hours・paused_until・urgent_override・events だけ・既定は digest 真・静かにする時間 weekdays_night_weekend・止めていない・急ぎ 2 つ・出来事は 7 つ（覚えたいことの知らせ learning_suggested は無い・D-154.60。ベルとメールの既定は下絵のとおり・new_device だけ fixed）", async () => {
     await h.ready();
     const w = await h.world();
     const r = await get(w.member);
@@ -157,12 +156,13 @@ describe("K-837 知らせの設定（getNotificationSettings・updateNotificatio
     expect((await patch(w.member, { events: [{ key: "new_device", bell: true, mail: true }] })).status).toBe(200);
   });
 
-  it("K837-API-006 出来事・急ぎ・静かにする時間の誤り：知らない出来事・9 つ以上・ベルもメールも無い行・真偽でない値・知らない急ぎ・静かにする時間が 4 つ以外は 422（欄の名前つき）で何も保存されない・急ぎを空にするのは通る", async () => {
+  it("K837-API-006 出来事・急ぎ・静かにする時間の誤り：知らない出来事（作らない learning_suggested を含む）・8 つ以上・ベルもメールも無い行・真偽でない値・知らない急ぎ・静かにする時間が 4 つ以外は 422（欄の名前つき）で何も保存されない・急ぎを空にするのは通る", async () => {
     await h.ready();
     const w = await h.world();
     for (const [field, body] of [
       ["events", { events: [{ key: "nope", bell: true }] }],
-      ["events", { events: Array.from({ length: 9 }, (_, i) => ({ key: EVENTS[i % 8], bell: true })) }],
+      ["events", { events: Array.from({ length: 8 }, (_, i) => ({ key: EVENTS[i % 7], bell: true })) }],
+      ["events", { events: [{ key: "learning_suggested", bell: true }] }],
       ["events", { events: [{ key: "mentioned" }] }],
       ["events", { events: [{ key: "mentioned", bell: "yes" }] }],
       ["urgent_override", { urgent_override: ["nope"] }],

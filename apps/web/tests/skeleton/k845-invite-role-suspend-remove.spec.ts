@@ -459,7 +459,7 @@ test("K845-M1-08 30 日の内に招き直す：同じメールで営業部に招
     "select id from members where auth_user_id = $1 and deleted_at is null and tenant_id = (select tenant_id from members where id = $2)",
     [s.b.userId, s.a.memberId],
   );
-  expect(nb, "新しい人の行ができる").toBeTruthy();
+  expect(nb, "会社の人の行が戻る（外した人の同じ行が生き返る・K-852）").toBeTruthy();
   expect(await membershipsOf(nb!.id)).toEqual([
     { scope_id: s.groups.sales, role: "member", is_primary: true },
     { scope_id: s.groups.acct, role: "member", is_primary: false },

@@ -29,7 +29,6 @@ const KEYS = [
   ["clone_stopped", true, true],
   ["clone_finished", true, false],
   ["ticket_changed", true, false],
-  ["learning_suggested", true, false],
   ["new_device", true, true],
 ] as const;
 const NAMES = [
@@ -39,7 +38,6 @@ const NAMES = [
   "分身が止まった・落ちて直せない",
   "分身が実行を終えた",
   "自分が担当・承認するチケットが動いた",
-  "覚えたいこと・直す案が出た",
   "新しい端末で入った",
 ];
 interface Settings {
@@ -238,7 +236,7 @@ test("K843-UI-002 /notifications を直に開くと今の会社の workspace_id 
   expect(nt.calls[0]!.query["workspace_id"]).toBe(WS_ID);
 });
 
-test("K843-UI-003 出来事は 8 行が決まった順で字と補足は下絵のとおり・チェックは答えの値・「新しい端末で入った」の 2 つは押せない", async ({
+test("K843-UI-003 出来事は 7 行（覚えたいことの知らせは無い）が決まった順で字と補足は下絵のとおり・チェックは答えの値・「新しい端末で入った」の 2 つは押せない", async ({
   page,
 }) => {
   await start(page);
@@ -253,6 +251,7 @@ test("K843-UI-003 出来事は 8 行が決まった順で字と補足は下絵�
   await expect(box(page, "新しい端末で入った", "ベル")).toBeDisabled();
   await expect(box(page, "新しい端末で入った", "メール")).toBeDisabled();
   await expect(evRow(page, "新しい端末で入った")).toContainText("安全のため止められない");
+  await expect(panel(page).locator(".k-set-row").filter({ hasText: "覚えたいこと" })).toHaveCount(0);
 });
 
 test("K843-UI-004 別のタブを開くとその workspace_id で 1 回読む・前のタブに戻っても読み直さない", async ({ page }) => {
