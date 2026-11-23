@@ -56,11 +56,17 @@ const terms = async (planId: string, tenantId: string, d: string) =>
     "select app.plan_terms($1, $2, $3::date) as x",
     [planId, tenantId, d],
   ))!.x;
-/** 版 1 より新しい版の行を外す（そのプランを版の無い形に戻す） */
+/** この回の案に結んだ版の行だけを外す（ほかの試験が残した版の行は消さない・共用の DB）。今の版は残った行の最新に戻す */
 const dropVersions = async (key: PlanKey) => {
   const p = await t.plan(key);
-  await t.f.admin.query("delete from plan_versions where plan_id = $1 and proposal_id is not null", [p.id]);
-  await t.f.admin.query("update plans set current_version = 1 where id = $1", [p.id]);
+  await t.f.admin.query(
+    "delete from plan_versions where plan_id = $1 and proposal_id in (select id from ops_plan_proposals where reason like $2)",
+    [p.id, `${t.run}%`],
+  );
+  await t.f.admin.query(
+    "update plans set current_version = coalesce((select max(version) from plan_versions where plan_id = $1), 1) where id = $1",
+    [p.id],
+  );
 };
 
 describe("K-1017 効いている版の決め", () => {
@@ -208,5 +214,24 @@ describe("K-1017 口に効く", () => {
     expect((await t.plan("team")).members).toBe(10);
     const r = await t.act(w.admin, "POST", "/workspace/plan", { plan_key: "team" }, { stepUpAgoSec: STEP });
     expect(r.status, await r.clone().text()).toBe(200);
+  });
+
+  it("K1017-DB-007 招くときの席：前からのチーム（社内 10 人）に昨日から効く版 2（12 人）を置くと、その会社の文脈で app.seat_check(1) が通る", async () => {
+    await dropVersions("team");
+    const w = await t.ws("10 人のチーム", { plan: "team", members: 10 });
+    const yesterday = await day(`${TODAY} - interval '1 day'`);
+    await addVersion("team", { price: 18000, members: 12, existingFrom: yesterday, newFrom: yesterday });
+    const c = await t.f.pool.connect();
+    try {
+      await c.query("begin");
+      await c.query(
+        "select set_config('app.role', 'admin', true), set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)",
+        [w.tenantId, w.admin.id],
+      );
+      await expect(c.query("select app.seat_check(1)")).resolves.toBeDefined();
+    } finally {
+      await c.query("rollback");
+      c.release();
+    }
   });
 });

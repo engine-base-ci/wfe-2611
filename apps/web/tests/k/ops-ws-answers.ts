@@ -14,9 +14,9 @@ export interface WsDetailA {
   stop: { reason_key: string; stop_on: string | null; stopped_at: string | null; noticed_at: string | null } | null;
   admin: { name: string };
   pc: { connected: number; total: number } | null;
-  runs_month: { count: number; quota_ratio: number | null };
+  runs_month: { count: number };
   stuck_runs: { count_7d: number; prev_week: number };
-  files: { bytes: number; limit_bytes: number | null };
+  files: { bytes: number };
   recent: { at: string; label: string; detail: string | null }[];
   peek: { id: string; expires_at: string } | null;
 }
@@ -29,9 +29,9 @@ export const wsOf = (o: Partial<WsDetailA> = {}): WsDetailA => ({
   stop: null,
   admin: { name: "湊 さくら" },
   pc: { connected: 6, total: 8 },
-  runs_month: { count: 1284, quota_ratio: 0.64 },
+  runs_month: { count: 1284 },
   stuck_runs: { count_7d: 3, prev_week: 0 },
-  files: { bytes: 2_254_857_830, limit_bytes: 10_737_418_240 },
+  files: { bytes: 2_254_857_830 },
   recent: [
     {
       at: "2026-11-02T00:40:00Z",

@@ -119,11 +119,11 @@ describe("K-1109 出すと送る", () => {
     expect(Buffer.from(wPdf).equals(Buffer.from(vPdf))).toBe(false);
   });
 
-  it("K1109-API-004 下書き：dry_run の 200 ではメールが 0 通・meta が無い", async () => {
+  it("K1109-API-004 下書き：dry_run の 201（契約の outputs_2xx・K-981 と同じ）ではメールが 0 通・meta が無い", async () => {
     const w = await paying("下書きの会社");
     await emailOf(w.admin);
     const { r, j } = await issue({ month: "2014-08", dry_run: true });
-    expect(r.status).toBe(200);
+    expect(r.status).toBe(201);
     expect(j["meta"]).toBeUndefined();
     expect(t.mails).toHaveLength(0);
   });
@@ -173,7 +173,7 @@ describe("K-1109 送れない・数える", () => {
     await emailOf(w.admin);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const restore = await t.breakWrites("ops_audit_events");
+    const restore = await t.breakWrites("ops_audit_events", { target_tenant_id: w.tenantId });
     try {
       const { r, j } = await issue({ month: "2014-11" });
       expect([r.status, j["code"]]).toEqual([503, "E-PAGE-003"]);

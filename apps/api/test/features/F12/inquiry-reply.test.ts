@@ -38,7 +38,7 @@ const msgs = (id: string) =>
 describe("K-952 返事を書く", () => {
   it("K952-API-001 201 で 6 欄（from me・本人の名前）。書き込みは見え方 all・問い合わせは open に戻り、やり取りの時刻が進む。運営への知らせは作らない", async () => {
     const id = await fresh();
-    await t.opsReply(id, "確かめます", { afterSec: 5 });
+    await t.opsReply(id, "確かめます", { afterSec: -5 });
     const before = (await state(id))!.m;
     const notes = await t.n("select count(*) as n from notifications where tenant_id = $1", [w.tenantId]);
     const r = await post(id);
@@ -121,7 +121,7 @@ describe("K-952 返事を書く", () => {
   it("K952-API-007 DB が落ちると 503 E-PAGE-003 で、書き込みも状態も変わらない", async () => {
     const id = await fresh();
     await t.setState(id, "done");
-    const restore = await t.breakWrites("messages");
+    const restore = await t.breakWrites("messages", { tenant_id: w.tenantId });
     try {
       const r = await post(id);
       expect(r.status).toBe(503);

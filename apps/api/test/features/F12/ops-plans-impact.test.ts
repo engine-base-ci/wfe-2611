@@ -121,7 +121,7 @@ describe("K-989 影響", () => {
     expect(await fromOf("keep", null, false, "2026-12-15")).toBeNull();
   });
 
-  it("K989-API-006 止めている会社：stopped true・after_price と from_month が null・stopped の数に入り、差には入らない", async () => {
+  it("K989-API-006 止めている会社：stopped true・after_price と from_month が null・stopped の数に入り、差には入らない。止める日が今日の会社も止めている", async () => {
     const team = await t.plan("team");
     const id = await t.proposal({ by: proposer, state: "waiting", price: team.price + 3000 });
     const before = await dataOf(id);
@@ -132,6 +132,14 @@ describe("K-989 影響", () => {
     expect([row["stopped"], row["after_price"], row["from_month"]]).toEqual([true, null, null]);
     expect(after["stopped"]).toBe(Number(before["stopped"]) + 1);
     expect(after["monthly_revenue_diff"]).toBe(before["monthly_revenue_diff"]);
+    const today = await t.ws("F 今日止まる");
+    await t.f.admin.query("update tenants set stop_on = (now() at time zone 'Asia/Tokyo')::date where id = $1", [
+      today.tenantId,
+    ]);
+    const due = rowsOf(await dataOf(id)).find(
+      (x) => (x["workspace"] as Record<string, unknown>)["id"] === today.tenantId,
+    )!;
+    expect([due["stopped"], due["after_price"], due["from_month"]]).toEqual([true, null, null]);
   });
 
   it("K989-API-007 無い・形：無い uuid と消した案は 404・欄なし・:id が uuid でないは 422", async () => {

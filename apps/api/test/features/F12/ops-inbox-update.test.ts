@@ -191,7 +191,7 @@ describe("K-974 断る・失敗", () => {
 
   it("K974-API-012 書けない（DB が落ちる）：記録が書けないと 503・E-PAGE-003 で担当も状態も戻る", async () => {
     const id = await t.asked(w, "落ちる");
-    const restore = await t.breakWrites("ops_audit_events");
+    const restore = await t.breakWrites("ops_audit_events", { target_tenant_id: w.tenantId });
     try {
       const x = await patch(id, { take: true, state: "done" });
       expect([x.r.status, x.b["code"]]).toEqual([503, "E-PAGE-003"]);

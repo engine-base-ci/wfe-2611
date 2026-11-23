@@ -177,12 +177,8 @@ export async function startBillingOps(prefix: string, hookFiles: readonly string
     contract: { hooks, limits: b.limits },
   });
   const opsIds: string[] = [];
-  const worlds: string[] = [];
+  // 運営の記録・会社の記録・安全の記録（ops_audit_events・audit_events・security_events）は追記専用（0003_audit.sql の引き金）なので消さない。試験は前の数との差かその回の印で絞って数える
   afterAll(async () => {
-    if (worlds.length) {
-      await f.admin.query("delete from ops_audit_events where target_tenant_id = any($1::uuid[])", [worlds]);
-      await f.admin.query("delete from audit_events where tenant_id = any($1::uuid[])", [worlds]);
-    }
     if (opsIds.length) await f.admin.query("delete from ops_members where member_id = any($1::uuid[])", [opsIds]);
   });
   const opsWho: BillingOps["opsWho"] = async (name, caps) => {
@@ -199,11 +195,7 @@ export async function startBillingOps(prefix: string, hookFiles: readonly string
     opsIds.push(p.id);
     return { id: p.id, tenantId: OPS_TENANT, role: "ops" };
   };
-  const world: Billing["world"] = async (label, o) => {
-    const w = await b.world(label, o);
-    worlds.push(w.tenantId);
-    return w;
-  };
+  const world: Billing["world"] = (label, o) => b.world(label, o);
   const call: BillingOps["call"] = async (who, method, path, body, o = {}) => {
     await (loading ??= load());
     const step = o.stepUpAgoSec === undefined ? "-" : String(o.stepUpAgoSec);
@@ -216,7 +208,13 @@ export async function startBillingOps(prefix: string, hookFiles: readonly string
       }),
     );
   };
-  const contract: BillingOps["contract"] = async (w, key, startIso, endIso = null) =>
+  /** 終わりの日を渡さなければ、始まりの 3 年後の 1 月 1 日で終わる（ファイルごとに年を分けているので、ほかのファイル・後の回の「出す」に拾われない） */
+  const contract: BillingOps["contract"] = async (
+    w,
+    key,
+    startIso,
+    endIso = `${Number(startIso.slice(0, 4)) + 3}-01-01`,
+  ) =>
     (await b.row<{ id: string }>(
       `insert into subscriptions (tenant_id, plan_id, status_id, started_at, ended_at)
        values ($1, $2, 'active', ($3::date)::timestamp at time zone 'Asia/Tokyo',

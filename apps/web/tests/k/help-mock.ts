@@ -1,7 +1,7 @@
 // 困ったとき・お知らせ・問い合わせ・帯（段 13・領域 user：K-956・K-953・K-1007・K-957・K-1008）の画面の試験の道具（K-956 が持ち込む）：
 //   利用者の口を網の手前で差し替える。答えの形は 11_tickets/K-948.md・K-1004.md の「画面が使う答えの形」（違えばこの 1 枚だけを合わせる）。
 //   名前・字・数は下絵（app/(dev)/dev/mock/f12-user/render.tsx の見本）と同じにする（モックとの突き合わせのため）。
-//   上げる先（uploadInquiryAttachment の upload_url）への PUT も受ける。本人の Bridge（127.0.0.1:38617）は届かせない（網の手前で 404）。
+//   上げる先（uploadInquiryAttachment の upload_url＝本番は置き場の署名つき URL）への PUT と、上げ終わり（done_url）への POST も受ける。本人の Bridge（127.0.0.1:38617）は届かせない（網の手前で 404）。
 //   固定の待ちは使わない（答えは hold() で止め、返した関数を呼ぶと答える）。テストはチケットを作る人が書き、実装する人は変えない
 import type { Page, Request, Route } from "@playwright/test";
 
@@ -14,8 +14,10 @@ export const Q_STUCK = uid(0x6001);
 export const Q_KNOW = uid(0x6002);
 export const Q_NEW = uid(0x6003);
 export const GONE = uid(0xffff);
-/** 上げる先（偽の置き場・本番は K-950 の口が返す道） */
+/** 上げる先（偽の置き場・本番は K-950 の口が返す置き場の署名つき URL） */
 export const UPLOAD = (n: number): string => `http://127.0.0.1:3011/__k956_upload/${n}`;
+/** 上げ終わり（偽・本番は K-950 の口の外の受け口 /api/uploads/inquiry/<印>/done） */
+export const DONE = (n: number): string => `http://127.0.0.1:3011/__k956_done/${n}`;
 
 // ---------------------------------------------------------------- 口の答えの形（K-1004）
 export interface NoticeA {
@@ -196,7 +198,7 @@ export const threadTaka = (): InquiryDetailA => ({
 
 // ---------------------------------------------------------------- 差し替え
 export type HOp =
-  "notices" | "read" | "status" | "inquiries" | "inquiry" | "create" | "upload" | "put" | "post" | "resolve";
+  "notices" | "read" | "status" | "inquiries" | "inquiry" | "create" | "upload" | "put" | "done" | "post" | "resolve";
 export interface Reply {
   status: number;
   body: unknown;
@@ -267,6 +269,9 @@ export async function mockHelp(
   const ok = (data: unknown, status = 200): Reply => ({ status, body: { data } });
   await page.route(/127\.0\.0\.1:38617/, (r) => r.fulfill({ status: 404, body: "" }));
   await page.route(/\/__k956_upload\//, (route, req) => answer("put", route, req, undefined, () => ok({}, 200)));
+  await page.route(/\/__k956_done\//, (route, req) =>
+    answer("done", route, req, undefined, () => ok({ id: uid(0x8000 + Number(req.url().split("/").pop())), size: 0 })),
+  );
   await page.route(API, async (route: Route, req: Request) => {
     const seg = new URL(req.url()).pathname.replace("/api/v1", "").split("/").filter(Boolean);
     const m = req.method();
@@ -287,7 +292,12 @@ export async function mockHelp(
         return answer("upload", route, req, undefined, () => {
           uploads += 1;
           return ok(
-            { id: uid(0x8000 + uploads), upload_url: UPLOAD(uploads), expires_at: "2025-11-12T00:10:00Z" },
+            {
+              id: uid(0x8000 + uploads),
+              upload_url: UPLOAD(uploads),
+              done_url: DONE(uploads),
+              expires_at: "2025-11-12T00:10:00Z",
+            },
             201,
           );
         });

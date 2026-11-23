@@ -192,7 +192,7 @@ test.describe("K-980 1 件と障害の続報", () => {
     await expect(page.getByLabel("続報", { exact: true })).toHaveValue("残る続報");
   });
 
-  test("K980-UI-010 リリースの 1 件：状態の段と［状態を足す］は出ない・本文が出る・［書き直す］は /ops/notices/<id>/edit へ", async ({
+  test("K980-UI-010 リリースの 1 件：状態の段と［状態を足す］と［直ったにする］は出ない・本文が出る・［書き直す］は /ops/notices/<id>/edit へ", async ({
     page,
     baseURL,
   }) => {
@@ -214,6 +214,7 @@ test.describe("K-980 1 件と障害の続報", () => {
     await page.reload();
     await expect(page.locator(".k-oq-steps")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "足して出す", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "直ったにする", exact: true })).toHaveCount(0);
     await expect(page.getByText("チケットの中で話せるようになりました", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "書き直す", exact: true }).click();
     await page.waitForURL((u) => u.pathname === `/ops/notices/${rel.id}/edit`);

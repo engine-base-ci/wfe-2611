@@ -144,7 +144,7 @@ describe("K-951 問い合わせ 1 件", () => {
   it("K951-API-009 開くと読んだ印が入り、一覧の has_unread_reply が false になる。後から返事が来るとまた true", async () => {
     const d = await t.ask(w.asker);
     const id = String(d["id"]);
-    await t.opsReply(id, "1 回目", { afterSec: 5 });
+    await t.opsReply(id, "1 回目", { afterSec: -5 });
     expect(byId((await list()).b.data, id)!["has_unread_reply"]).toBe(true);
     expect((await one(id)).r.status).toBe(200);
     expect(
@@ -198,7 +198,7 @@ describe("K-951 問い合わせ 1 件", () => {
 
   it("K951-API-013 読んだ印を書けない（DB が落ちる）と 503 E-PAGE-003 で、答えに中身を出さない", async () => {
     const d = await t.ask(w.asker, { title: "落ちたとき M4" });
-    const restore = await t.breakWrites("inquiries");
+    const restore = await t.breakWrites("inquiries", { tenant_id: w.tenantId });
     try {
       const { r, b } = await one(String(d["id"]));
       expect(r.status).toBe(503);

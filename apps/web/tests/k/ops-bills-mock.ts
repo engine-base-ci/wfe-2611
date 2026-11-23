@@ -1,8 +1,8 @@
 // 運営の請求の画面（/ops/billing・K-984）の試験の道具と答えの見本（K-984 が持ち込む・ブラウザの試験と画面の外の試験の両方が読む）。
 //   ops-mock.ts（K-965：運営のログインと外枠）の後ろに、請求の口の差し替えを足す（後に足した route が先に効く）。
-//   答えの形は 11_tickets/K-1005.md（listOpsInvoices の 1 行 10 欄・issueOpsInvoices の 4 欄と 1 行 6 欄・recordPayment は 1 行）。
+//   答えの形は 11_tickets/K-1005.md（listOpsInvoices の 1 行 11 欄（入金の並び payments を含む・D-156.44）・issueOpsInvoices の 4 欄と 1 行 6 欄・recordPayment は 1 行）。
 //   今は 2026-11-09 10:00（日本時間）に止める（NOW・page.clock）。字・数は下絵（features/F12/ops2/ops2-sample.ts の BILL_ROWS・views-bills.tsx）
-//   と同じになる値（下絵と契約が食い違う所は 11_tickets/K-984.md の「下絵をそろえる」）。固定の待ちは使わない
+//   と同じになる値。固定の待ちは使わない
 import type { Page, Request, Route } from "@playwright/test";
 import { uid } from "./ops-answers";
 
@@ -19,6 +19,7 @@ export interface BillRowA {
   difference: number;
   due_on: string;
   can_record_payment: boolean;
+  payments: { id: string; paid_on: string; amount: number; payer_name?: string; reversed: boolean }[];
 }
 function bill(
   n: number,
@@ -29,6 +30,7 @@ function bill(
   state: BillRowA["state"],
   due: string,
   paid = 0,
+  payments: BillRowA["payments"] = [],
 ): BillRowA {
   return {
     id: uid(0x9840 + n),
@@ -41,11 +43,20 @@ function bill(
     difference: amount - paid,
     due_on: due,
     can_record_payment: state !== "paid",
+    payments,
   };
 }
+/** 北村デザイン事務所の 9 月分に入れて取り消した入金（下絵 oq-pay の「これまでの入金」の 1 行） */
+export const KITA_PAY = {
+  id: uid(0x9861),
+  paid_on: "2026-11-01",
+  amount: 16_500,
+  payer_name: "キタムラデザイン",
+  reversed: true,
+};
 /** 下絵 oq-bills の 5 行（期限を過ぎた物が上） */
 export const BILLS_A: BillRowA[] = [
-  bill(1, "北村デザイン事務所", "チーム", "2026-09", 16_500, "overdue", "2026-10-31"),
+  bill(1, "北村デザイン事務所", "チーム", "2026-09", 16_500, "overdue", "2026-10-31", 0, [KITA_PAY]),
   bill(2, "株式会社ハル製作所", "チーム", "2026-08", 33_000, "overdue", "2026-09-30"),
   bill(3, "合同会社ミナト企画", "チーム", "2026-10", 16_500, "unpaid", "2026-11-30"),
   bill(4, "株式会社サクラ会計", "ビジネス", "2026-10", 44_000, "paid", "2026-11-30", 44_000),

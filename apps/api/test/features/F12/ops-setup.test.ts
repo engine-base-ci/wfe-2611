@@ -4,6 +4,7 @@
 //
 // 試験が決める形（K-945 が決める本体・D-156.22）:
 //   createFirstOps(admin, auth, { email, name, webBaseURL, mailer })  … packages/auth/src/ops-first.ts（命令 ops:first の中身）
+//   cliMailer(config, inner?)  … 同じファイル。台本の本物の送り出し（signedMail で署名と返信先・from は mailFrom・{ error } で投げる）
 //     → { status: "sent" | "already" | "mail_failed" }
 //     ・"already"：運営の人（ops_people）を持ち、パスキーを持つ別の運営の人が居る（その人が足し直す）。何も作らず、メールも送らない
 //     ・それ以外：同じメールの運営の人が居ればその人に、居なければ作って（パスワードなし・運営の会社・できること 9 つ）、
@@ -15,7 +16,7 @@ import { describe, expect, it } from "vitest";
 import pg from "pg";
 import { createHash } from "node:crypto";
 import type { Mail } from "@kaname/auth";
-import { createFirstOps } from "@kaname/auth/ops-first";
+import { cliMailer, createFirstOps } from "@kaname/auth/ops-first";
 import { setupOps, ALL_CAPS, OPS_TENANT } from "./ops.harness.js";
 
 const o = setupOps("k945");
@@ -353,5 +354,50 @@ describe("K-945 失敗の道（外に影響する手順 S1・S3）", () => {
     expect(token, "後片付けが落ちたので認証側のセッションが残っている").toBeTruthy();
     expect(await o.resolve(token!)).toBeNull();
     expect((await o.api("GET", OPS_SHELL, token!)).status).toBe(401);
+  });
+
+  it("K945-API-020 台本の送り出し（関門 C6 の 1 か所）：from は mailFrom・replyTo は mailReplyTo・本文の末尾に運営者の署名。送り口が error を返すと投げる", async () => {
+    const got: { from: string; to: string; subject: string; text: string; replyTo?: string }[] = [];
+    const config = {
+      resendApiKey: null,
+      mailFrom: "Kaname <no-reply@example.test>",
+      mailReplyTo: "info@example.test",
+      operator: {
+        service: "Kaname",
+        company: "試験の運営会社",
+        representative: "試験 太郎",
+        email: "info@example.test",
+        phone: "000",
+        address: null,
+      },
+    };
+    const okMail = cliMailer(config as never, {
+      send: async (m) => {
+        got.push(m);
+        return { error: null };
+      },
+    });
+    await okMail({
+      to: "first@example.test",
+      subject: "件名",
+      text: "本文",
+      url: `${WEB}/ops/setup#token=x`,
+      kind: "ops_setup",
+    });
+    expect(got).toHaveLength(1);
+    expect(got[0]!.from).toBe(config.mailFrom);
+    expect(got[0]!.replyTo).toBe(config.mailReplyTo);
+    expect(got[0]!.text.startsWith("本文")).toBe(true);
+    expect(got[0]!.text).toContain("試験の運営会社");
+    const badMail = cliMailer(config as never, { send: async () => ({ error: { message: "rejected" } }) });
+    await expect(
+      badMail({
+        to: "first@example.test",
+        subject: "件名",
+        text: "本文",
+        url: `${WEB}/ops/setup#token=x`,
+        kind: "ops_setup",
+      }),
+    ).rejects.toThrow();
   });
 });

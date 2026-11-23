@@ -104,7 +104,8 @@ export async function openPeek(page: Page, wsId: string): Promise<number> {
   return clickFor(page, page.getByRole("button", { name: "パスキーで確かめる", exact: true }), PEEK_RE, "POST");
 }
 
-/** ［そのほかの操作 › 止める］→ 既定（先に知らせて日を決める）のまま［止める］。止める口の答えの番号を返す */
+/** ［そのほかの操作 › 止める］→ 止める小窓を既定のまま［止める］（理由 請求が払われない・日を決める・止める日は小窓の既定＝日本の暦で 7 日後〔K-972 の stopDefault が日本時間で作る。
+ *  UTC で作ると日付をまたぐ時刻に 6 日後になり得るので、道具の側で日を作らない〕）。止める口の答えの番号を返す */
 export async function scheduleStop(page: Page, wsId: string): Promise<number> {
   await page.goto(OPS_TENANT(wsId));
   await page.getByRole("button", { name: "そのほかの操作", exact: true }).click();

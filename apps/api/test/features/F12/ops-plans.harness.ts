@@ -109,14 +109,7 @@ export async function startOpsPlans(prefix: string, hookFiles: readonly string[]
     );
     const ids = mine.rows.map((r) => r.id);
     if (ids.length) {
-      await t.f.admin.query(
-        "delete from ops_audit_events where target_type = 'ops_plan_proposals' and target_id = any($1::text[])",
-        [ids],
-      );
-      await t.f.admin.query(
-        "delete from audit_events where target_type = 'ops_plan_proposals' and target_id = any($1::text[])",
-        [ids],
-      );
+      // 運営の記録・会社の記録・安全の記録（ops_audit_events・audit_events・security_events）は追記専用（0003_audit.sql の引き金）なので消さない。試験は前の数との差かその回の印で絞って数える
       await t.f.admin.query("delete from ops_plan_proposals where id = any($1::uuid[])", [ids]);
     }
     await t.f.admin.query("delete from notices where tenant_id = $1 and title like $2", [OPS_TENANT, `${t.run}%`]);

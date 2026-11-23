@@ -40,10 +40,7 @@ export async function startOpsInbox(prefix: string, hookFiles: readonly string[]
   const opsMembers: string[] = [];
   let scope: string | null = null;
   afterAll(async () => {
-    await t.f.admin.query(
-      "delete from ops_audit_events where target_tenant_id in (select id from tenants where name like $1)",
-      [`${t.run}%`],
-    );
+    // 運営の記録・会社の記録・安全の記録（ops_audit_events・audit_events・security_events）は追記専用（0003_audit.sql の引き金）なので消さない。試験は前の数との差かその回の印で絞って数える
     if (opsMembers.length)
       await t.f.admin.query("delete from ops_members where member_id = any($1::uuid[])", [opsMembers]);
   });

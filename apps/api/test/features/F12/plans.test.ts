@@ -277,7 +277,7 @@ describe("K-961 プランを変える", () => {
 
   it("K961-API-017 DB が落ちると 503 E-PAGE-003 で、契約も頼みの行も記録も変わらない", async () => {
     const me = await t.world("落ちる", { plan: "team" });
-    const restore = await t.breakWrites("subscriptions");
+    const restore = await t.breakWrites("subscriptions", { tenant_id: me.tenantId });
     try {
       const { r, b } = await change(me.admin, { plan_key: "business" });
       expect(r.status).toBe(503);

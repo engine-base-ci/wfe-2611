@@ -325,7 +325,10 @@ describe("K-985 運営の人を足す", () => {
   it("K985-API-014 書けない：ops_members への書き込みを落とすと 503・E-PAGE-003・利用者も members も残らず・メールが無い", async () => {
     const me = await admin("break-me");
     const email = h.email("break-new");
-    const fix = await t.breakWrites("ops_members");
+    const fix = await t.breakWrites(
+      "ops_members",
+      `new.member_id in (select m.id from members m join kaname_auth."user" u on u.id = m.auth_user_id where u.email = '${email}')`,
+    );
     try {
       const r = await add(me.token, { email, caps: ["inquiry"] });
       expect(r.status).toBe(503);

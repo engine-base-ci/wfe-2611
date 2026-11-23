@@ -185,6 +185,40 @@ describe("K-993 選ぶ", () => {
     expect([after["name"], after["color_key"]]).toEqual(["打ち合わせ", before["color_key"]]);
   });
 
+  it("K993-API-014 届いた後に同じ名前を自分で作った：会社の「タスク」を「振り返り」に名前を変えると、振り返りの add は差から外れ（一覧は会議だけ）、変えるで種別「振り返り」は 1 つのまま（一意の違反で落ちない）", async () => {
+    const { w, id } = await offeredWs("同じ名前");
+    await t.f.admin.query("update ticket_kinds set name = '振り返り' where tenant_id = $1 and template_key = 'task'", [
+      w.tenantId,
+    ]);
+    const diffs = (await list(w.admin))[0]!["diffs"] as Record<string, unknown>[];
+    expect(diffs.map((x) => x["key"])).toEqual(["meeting"]);
+    expect((await apply(w.admin, id)).status).toBe(200);
+    expect(
+      await t.n(
+        "select count(*) as n from ticket_kinds where tenant_id = $1 and name = '振り返り' and deleted_at is null",
+        [w.tenantId],
+      ),
+    ).toBe(1);
+    expect(
+      await t.n("select count(*) as n from ticket_kinds where tenant_id = $1 and template_key = $2", [
+        w.tenantId,
+        retro,
+      ]),
+    ).toBe(0);
+  });
+
+  it("K993-API-015 届いた後に既定の会議を消した：消したのは手を付けた扱いで、差は振り返りだけ。変えるで会議は消えたまま（足し直さない）", async () => {
+    const { w, id } = await offeredWs("会議を消した");
+    await t.f.admin.query(
+      "update ticket_kinds set deleted_at = now() where tenant_id = $1 and template_key = 'meeting'",
+      [w.tenantId],
+    );
+    const diffs = (await list(w.admin))[0]!["diffs"] as Record<string, unknown>[];
+    expect(diffs.map((x) => x["key"])).toEqual([retro]);
+    expect((await apply(w.admin, id)).status).toBe(200);
+    expect(await meetingOf(w.tenantId)).toBeUndefined();
+  });
+
   it("K993-API-007 選んだ後：もう一度変える・そのままにするは 409・E-OPS-025・欄なし", async () => {
     const { w, id } = await offeredWs("二度");
     expect((await apply(w.admin, id)).status).toBe(200);
@@ -232,7 +266,7 @@ describe("K-993 選ぶ", () => {
   it("K993-API-011 書けない：ticket_kinds への書き込みを落とすと 503・E-PAGE-003・会議の色は前のまま・chosen は null", async () => {
     const { w, id } = await offeredWs("書けない");
     const before = (await meetingOf(w.tenantId))!["color_key"];
-    const fix = await t.breakWrites("ticket_kinds");
+    const fix = await t.breakWrites("ticket_kinds", { tenant_id: w.tenantId });
     try {
       const r = await apply(w.admin, id);
       expect(r.status).toBe(503);

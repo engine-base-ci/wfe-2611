@@ -92,7 +92,9 @@ export interface Billing {
   /** 入金の行を DB に直に置く（K-982 の口を通さない。打ち消しは負の額） */
   pay: (invoiceId: string, amount: number, paidOn: string) => Promise<string>;
   /** 書く口が落ちる準備：表への挿入か更新で例外にする引き金を付け、返す関数で外す */
-  breakWrites: (table: string) => Promise<() => Promise<void>>;
+  /** 表への書き込みのうち、only に当たる行（この試験の行）だけを例外にする引き金を付け、返す関数で外す。
+   *  only は { 列: 値 }（どれも等しい）か、NEW を使う SQL の式。表全体を落とさない（同じ DB のほかの試験を巻き込まない） */
+  breakWrites: (table: string, only: string | Record<string, string>) => Promise<() => Promise<void>>;
   /** 読む口が落ちる準備：アプリの接続から関数を呼べなくし、返す関数で戻す（例 "app.billing_get()"） */
   breakFn: (signature: string) => Promise<() => Promise<void>>;
   close: () => Promise<void>;
@@ -261,10 +263,19 @@ export async function startBilling(prefix: string, hookFiles: readonly string[])
       "insert into payments (tenant_id, invoice_id, paid_on, amount, method_id) select tenant_id, id, $2::date, $3, 'transfer' from invoices where id = $1 returning id",
       [invoiceId, paidOn, amount],
     ))!.id;
-  const breakWrites: Billing["breakWrites"] = async (table) => {
+  const breakWrites: Billing["breakWrites"] = async (table, only) => {
     const fn = `test_break_${randomUUID().slice(0, 8)}`;
+    const when =
+      typeof only === "string"
+        ? only
+        : Object.entries(only)
+            .map(([k, v]) => {
+              if (!/^[a-z_]+$/.test(k)) throw new Error(`列の名前が違う: ${k}`);
+              return `new.${k}::text = '${v.replaceAll("'", "''")}'`;
+            })
+            .join(" and ");
     await f.admin.query(
-      `create function ${fn}() returns trigger language plpgsql as $$ begin raise exception '試験で壊した' using errcode = 'XX000'; end $$`,
+      `create function ${fn}() returns trigger language plpgsql as $$ begin if ${when} then raise exception '試験で壊した' using errcode = 'XX000'; end if; return new; end $$`,
     );
     await f.admin.query(
       `create trigger ${fn} before insert or update on ${table} for each row execute function ${fn}()`,

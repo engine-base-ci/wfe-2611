@@ -282,7 +282,7 @@ describe("K-981 入口と守り", () => {
     const w = await paying("落ちる", "team");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const restore = await t.breakWrites("ops_audit_events");
+    const restore = await t.breakWrites("ops_audit_events", { target_tenant_id: w.tenantId });
     try {
       const { r, j } = await issue({ month: "2018-04" });
       expect([r.status, j["code"]]).toEqual([503, "E-PAGE-003"]);

@@ -170,7 +170,7 @@ describe("K-979 続報", () => {
 
   it("K979-API-012 DB が落ちた：今の状態の行に書けないと 503 E-PAGE-003・続報の行も増えず、今の状態も前のまま", async () => {
     const id = await live("落ちる");
-    const back = await t.breakWrites("status_incidents");
+    const back = await t.breakWrites("status_incidents", { notice_id: id });
     try {
       const { r, b: body } = await add(id, { state: "identified", body: "x" });
       expect([r.status, body["code"]]).toEqual([503, "E-PAGE-003"]);

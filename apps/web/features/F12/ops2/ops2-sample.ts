@@ -71,7 +71,7 @@ export const BILL_ROWS: readonly BillRow[] = [
     id: "b2",
     ws: "株式会社ハル製作所",
     plan: "チーム",
-    amount: "¥16,500",
+    amount: "¥33,000",
     state: "8 月分 期限を過ぎた 40 日",
     tone: "danger",
     paid: "—",
@@ -84,7 +84,7 @@ export const BILL_ROWS: readonly BillRow[] = [
     amount: "¥16,500",
     state: "10 月分 お支払い待ち ・ 期限 11/30",
     tone: "warning",
-    paid: "¥10,000（差 ¥6,500）",
+    paid: "—",
     canPay: true,
   },
   {

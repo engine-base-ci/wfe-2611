@@ -166,6 +166,14 @@ export const MOCKS: readonly MockEntry[] = [
     leaf: "K-1111",
   },
   {
+    id: "op-template-edit",
+    no: "13-10",
+    screen: "ops-skills",
+    label: "ひな形の新しい版の中身を直している（今の版を写して 足す・直す・消す）",
+    ticket: "K-1111",
+    leaf: "K-1111",
+  },
+  {
     id: "oq-operations",
     no: "13-8",
     screen: "ops-skills",

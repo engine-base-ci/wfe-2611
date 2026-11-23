@@ -138,7 +138,7 @@ function PickChecks({ label, items, on }: { label: string; items: readonly strin
 }
 
 export interface NoticeNewPageProps {
-  /** 出したお知らせを書き直す（題・本文・影響・メンテの時間だけ直せる。誰に・種類・出す場所は変えない） */
+  /** 出したお知らせを書き直す（題・本文・影響・メンテの時間だけ直せる。種類・誰に・出す場所・いつ出すかは押せない形で出す＝隠さない） */
   edit?: boolean;
 }
 
@@ -237,13 +237,11 @@ export function NoticeNewPage({ edit = false }: NoticeNewPageProps) {
                 メンテのときは、メンテの間はメンテナンス中の画面・ログインの画面にも出ます。使えなくなるメンテなので、各ワークスペースの管理者にメールでも届きます
               </Note>
             </fieldset>
-            {edit ? null : (
-              <fieldset className="k-op-fieldset">
-                <legend>いつ出すか</legend>
-                <RadioChoice name="at" value="now" title="すぐ" />
-                <RadioChoice name="at" value="date" checked title="日を決める" desc="11/03 10:00" />
-              </fieldset>
-            )}
+            <fieldset className="k-op-fieldset" {...fixed}>
+              <legend>いつ出すか</legend>
+              <RadioChoice name="at" value="now" title="すぐ" />
+              <RadioChoice name="at" value="date" checked title="日を決める" desc="11/03 10:00" />
+            </fieldset>
           </div>
           <div className="k-op-form">
             <b>顧客にはこう見える</b>
@@ -264,7 +262,6 @@ export function NoticeNewPage({ edit = false }: NoticeNewPageProps) {
               <span>困ったとき・お知らせ の一覧</span>
               <b>メンテ ・ 11/10（月）2:00〜3:00 メンテナンス</b>
             </div>
-            <Note>メンテ中の画面は「はじめて・空・失敗」のメンテナンス中 を見る</Note>
           </div>
         </div>
       </div>

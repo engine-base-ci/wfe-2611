@@ -1,7 +1,7 @@
 // K-943「段 13 の部品 3：利用者の側（困ったとき・お知らせ・問い合わせ・帯と全画面・請求書・プランを変える）の部品（features/F12/help・billing）と、
-//   下絵の置き場 /dev/mock/f12-user（27 状態）を本線に入れる（K-72 の葉・W0）」の試験（実 Chrome と、ファイル・検査を読む試験・実装より先に積む）。
-//   的：開発用の置き場 /dev/mock/f12-user（索引と 27 状態）。幅で出し分ける表・選ぶ欄の並び・試験の道具は K-941 が運んだ物を読む。
-//   見ること：27 状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・顧客の外枠に入る（運営の外枠を使わない）・書き出し・取引先の字が無い・
+//   下絵の置き場 /dev/mock/f12-user（28 状態）を本線に入れる（K-72 の葉・W0）」の試験（実 Chrome と、ファイル・検査を読む試験・実装より先に積む）。
+//   的：開発用の置き場 /dev/mock/f12-user（索引と 28 状態）。幅で出し分ける表・選ぶ欄の並び・試験の道具は K-941 が運んだ物を読む。
+//   見ること：28 状態が全部描ける・幅 375／768／1440 で横のはみ出し 0・顧客の外枠に入る（運営の外枠を使わない）・書き出し・取引先の字が無い・
 //   部品は口を呼ばない・デザインの検査（G37・G72）が緑。画面に出す字と並びは下絵が正。テストはチケットを作る人が書き、実装する人は変えない
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
@@ -35,16 +35,17 @@ const OWNER: Readonly<Record<string, string>> = {
   "uh-ask-invalid": "K-953",
   "uh-ask-file": "K-953",
   "uh-ask-sent": "K-953",
-  "uh-thread": "K-953",
-  "uh-thread-done": "K-953",
-  "uh-thread-notfound": "K-953",
+  "uh-thread": "K-1007",
+  "uh-thread-done": "K-1007",
+  "uh-thread-notfound": "K-1007",
   "uh-band-incident": "K-957",
   "uh-band-maint": "K-957",
   "uh-maint": "K-957",
   "uh-down": "K-957",
-  "uh-stopped": "K-957",
-  "uh-stop-soon": "K-957",
-  "uh-peek": "K-957",
+  "uh-stopped": "K-1008",
+  "uh-stop-soon": "K-1008",
+  "uh-peek": "K-1008",
+  "uh-peek-customer": "K-1008",
   "ub-bills": "K-960",
   "ub-bills-overdue": "K-960",
   "ub-bills-empty": "K-960",
@@ -61,7 +62,7 @@ const FULL = ["uh-maint", "uh-down", "uh-stopped"];
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K943-MK-001 状態の一覧が 27 件で、持ち主は切り方 1 章の画面の葉（ticket と leaf は同じ K-番号・重なり 0）", () => {
+test("K943-MK-001 状態の一覧が 28 件で、持ち主は切り方 1 章の画面の葉（ticket と leaf は同じ K-番号・重なり 0）", () => {
   const rows = entries(DIR);
   const ids = rows.map((r) => r.id);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
@@ -84,7 +85,7 @@ test("K943-MK-003 部品は口を呼ばない（features/F12/help・billing の 
       expect(strip(read(f)), `${f} が口を呼ぶ`).not.toMatch(/\bfetch\(|apiFetch|\/api\/v1/);
 });
 
-test("K943-MK-004 一覧と描き手が分かれている：mocks.tsx は部品を読まず、render.tsx が 27 状態を 1 つずつ描き、知らない id は「まだありません」", () => {
+test("K943-MK-004 一覧と描き手が分かれている：mocks.tsx は部品を読まず、render.tsx が 28 状態を 1 つずつ描き、知らない id は「まだありません」", () => {
   expect(strip(read(join(MOCK, "mocks.tsx"))), "一覧が部品を読んでいる").not.toMatch(
     /from "@\/features|from "\.\/render/,
   );
@@ -173,12 +174,12 @@ test("K943-DS-002 デザインの検査 G72（D8 生の長さ）で、F12 の he
 
 // ---- 実ブラウザ ----
 
-test("K943-UI-001 索引 /dev/mock/f12-user に 27 件が並び、どの状態も頁が開く（200・状態の入れ物が出る）", async ({
+test("K943-UI-001 索引 /dev/mock/f12-user に 28 件が並び、どの状態も頁が開く（200・状態の入れ物が出る）", async ({
   page,
 }) => {
   await guard(page);
   await page.goto("/dev/mock/f12-user");
-  await expect(page.locator("main li a")).toHaveCount(27);
+  await expect(page.locator("main li a")).toHaveCount(28);
   for (const id of IDS) await openState(page, DIR, id, 1440);
 });
 
@@ -187,7 +188,7 @@ for (const [n, w] of [
   ["003", 768],
   ["004", 1440],
 ] as const) {
-  test(`K943-UI-${n} 27 状態が幅 ${w} で開き、横のはみ出しが 0`, async ({ page }) => {
+  test(`K943-UI-${n} 28 状態が幅 ${w} で開き、横のはみ出しが 0`, async ({ page }) => {
     await guard(page);
     for (const id of IDS) {
       await openState(page, DIR, id, w);
@@ -196,7 +197,7 @@ for (const [n, w] of [
   });
 }
 
-test("K943-UI-005 暗いテーマでも 27 状態が幅 375 で開き、横にはみ出さない", async ({ page, context }) => {
+test("K943-UI-005 暗いテーマでも 28 状態が幅 375 で開き、横にはみ出さない", async ({ page, context }) => {
   await guard(page);
   await context.addCookies([{ name: "k-theme", value: "dark", domain: "127.0.0.1", path: "/" }]);
   for (const id of IDS) {
@@ -205,7 +206,7 @@ test("K943-UI-005 暗いテーマでも 27 状態が幅 375 で開き、横に�
   }
 });
 
-test("K943-UI-006 27 状態のどれを開いても、口（/api/）を 1 回も呼ばず、本人の Bridge にも届かない", async ({
+test("K943-UI-006 28 状態のどれを開いても、口（/api/）を 1 回も呼ばず、本人の Bridge にも届かない", async ({
   page,
 }) => {
   const calls = await guard(page);
@@ -369,7 +370,7 @@ test("K943-UI-018 値段が変わるお知らせ（ub-price-change）：設定�
   await expect(page.getByText(/2027 年 2 月分から ¥18,000/).first()).toBeVisible();
 });
 
-test("K943-UI-019 27 状態のどこにも「書き出す」のボタン・リンクが無い（押せない形でも出さない・D-156.13）", async ({
+test("K943-UI-019 28 状態のどこにも「書き出す」のボタン・リンクが無い（押せない形でも出さない・D-156.13）", async ({
   page,
 }) => {
   await guard(page);

@@ -30,10 +30,7 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await t.f.admin.query("delete from kaname_auth.pending_signup where email like $1", [`${t.run}-%`]);
-  await t.f.admin.query(
-    "delete from ops_audit_events where action = 'pwned.acknowledge_pending' and ops_member_id = any($1::uuid[])",
-    [[opsAll.id, opsMoneyOnly.id]],
-  );
+  // 運営の記録は追記専用（0003_audit.sql）で消さない。記録の数は各試験の前の数との差で見る
   await t.close();
 });
 
@@ -198,7 +195,7 @@ describe("K-1110 まとめて確かめた", () => {
 describe("K-1110 失敗と揺れ", () => {
   it("K1110-API-011 書けない：記録の表への書き込みを落とすと 503・E-PAGE-003・印の時刻は空のまま・一覧に残る", async () => {
     const e = await pending();
-    const restore = await t.breakWrites("ops_audit_events");
+    const restore = await t.breakWrites("ops_audit_events", { ops_member_id: opsAll.id });
     try {
       const { r, b } = await ack();
       expect([r.status, b["code"]]).toEqual([503, "E-PAGE-003"]);

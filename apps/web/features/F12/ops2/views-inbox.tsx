@@ -21,7 +21,7 @@ function Boxes({ on }: { on: string }) {
     <div className="k-op-tools">
       <div className="k-op-chips" role="group" aria-label="箱">
         {BOXES.map(([b, n]) => (
-          <Chip key={b} on={b === on} {...(n > 0 || b === "済み" ? { count: n } : {})}>
+          <Chip key={b} on={b === on} {...(n > 0 ? { count: n } : {})}>
             {b}
           </Chip>
         ))}
@@ -71,19 +71,19 @@ function WsSide() {
         rows={[
           ["プラン", "チーム ・ 8 人"],
           [
-            "PC",
+            "この人の PC",
             <StatusBadge key="pc" tone="success">
               つながっている
             </StatusBadge>,
           ],
           ["止まった実行（7 日）", "3 件"],
-          ["請求", "払われた"],
+          ["請求", "期限を過ぎた請求なし"],
         ]}
       />
       <div className="k-oq-acts">
-        <Button size="sm" variant="outlined">
+        <a className="k-btn" data-variant="outlined" data-size="sm" href="/dev/mock/f12-ops/op-ws">
           1 社を開く
-        </Button>
+        </a>
         <Button size="sm" variant="outlined" aria-disabled="true" tabIndex={-1} title="まだ使えません">
           中を見る
         </Button>
@@ -149,23 +149,20 @@ function ThreadPane({ taken }: { taken?: boolean }) {
       <Msg head="湊 さくら ・ 09:40">
         請求書を送るチケット（KN-212）を承認したのですが、30 分たっても「実行待ち」のままです。PC はつけています。
       </Msg>
-      <Note>付いてきた情報：画面 チケット KN-212 ・ Chrome 130 ・ PC つながっている（09:38 に確認）</Note>
+      <Note>付いてきた情報：画面 チケット KN-212 ・ Chrome 130 ・ PC つながっている</Note>
       <Msg memo head="高本（運営） ・ 09:58">
         中を見る（見るだけ）で実行の記録を確認。GMAIL_WORK の期限切れで止まっている。本人に預け直してもらえば動く
       </Msg>
       <div className="k-op-form">
         <TextArea
-          label={taken ? "返事（担当の人だけ書けます）" : "返事"}
+          label={taken ? "返事（返すのは担当の人だけ・社内メモは書けます）" : "返事"}
           name="reply"
           rows={5}
           readOnly
-          disabled={taken ?? false}
           defaultValue={taken ? "" : REPLY}
         />
         <div className="k-oq-end">
-          <Button variant="outlined" {...(taken ? { "aria-disabled": true, tabIndex: -1 } : {})}>
-            社内メモにする
-          </Button>
+          <Button variant="outlined">社内メモにする</Button>
           <Button {...(taken ? { "aria-disabled": true, tabIndex: -1 } : {})}>返す</Button>
         </div>
         <Note>返すと「返事待ち」になります。返事は顧客の「困ったとき・お知らせ」と画面のお知らせに届く</Note>

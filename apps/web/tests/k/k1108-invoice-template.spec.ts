@@ -1,5 +1,5 @@
 // K-1108「請求書の型の設定の画面（/ops/billing/template）」の画面の試験（実 Chrome・実装より先に積む）。
-//   正の絵：モック /dev/mock/f12-ops の op-invoice-template・op-invoice-template-edit・op-invoice-template-failed（この葉が持ち主）。
+//   正の絵：モック /dev/mock/f12-ops-invoice の op-invoice-template・op-invoice-template-edit・op-invoice-template-failed（この葉が持ち主）。
 //   部品は features/F12/ops2/views-invoice-template.tsx（K-942 が運ぶ）。口は網の手前で差し替える（ops-mock.ts の後ろに、この試験の中の差し替え）。
 //   本人確認の取り直しの口（getMySecurity・stepUp）は ops-bills-mock.ts（K-984）の差し替えを使う。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1108.md の表と 1 対 1
@@ -127,7 +127,7 @@ test.describe("K-1108 請求書の型の見た目", () => {
             const { m } = await open(page, baseURL, { width: w });
             await act(page, m);
           },
-          { base: "/dev/mock/f12-ops", pairs: PAIRS },
+          { base: "/dev/mock/f12-ops-invoice", pairs: PAIRS },
         );
         expect(bad, bad.join("\n")).toEqual([]);
       });

@@ -223,7 +223,7 @@ describe("K-1010 新しい版を出す", () => {
     const w = await t.ws("書けない");
     const { id, items } = await meetingRecolored();
     const before = (await t.dist("kind")).version;
-    const fix = await t.breakWrites("distribution_versions");
+    const fix = await t.breakWrites("distribution_versions", { distribution_id: id });
     try {
       const r = await release(ops, id, { items, change_reason: "色" });
       expect(r.status).toBe(503);

@@ -70,7 +70,8 @@ export interface Inquiries {
   attachment: (who: Person, o?: AttachmentRow) => Promise<string>;
   /** 口で問い合わせを 1 つ作る（createInquiry）。答えの data を返す */
   ask: (who: Person, o?: { title?: string; body?: string; topic?: string; attachment_ids?: string[] }) => Promise<Json>;
-  /** 運営の返事（kind reply）か社内メモ（note）を DB に直に置く。後の時刻にずらせる（秒） */
+  /** 運営の返事（kind reply）か社内メモ（note）を DB に直に置く。時刻は今から afterSec 秒（既定 1）。負なら今より前に置く。
+   * 置いた後に口が now() を書いて比べる試験（読んだ印・やり取りの時刻）は、負にして返事を過去に置く（未来に置くと口の now() が返事より前になる） */
   opsReply: (
     inquiryId: string,
     body: string,
@@ -81,7 +82,9 @@ export interface Inquiries {
   /** 上げる先の受け口（K-950 の upload-route.ts）を最初に使う時に 1 回だけ作る */
   upload: () => Promise<Hono>;
   /** 書く口が落ちる準備：表（table）への挿入か更新で例外にする引き金を付け、返す関数で外す */
-  breakWrites: (table: string) => Promise<() => Promise<void>>;
+  /** 表への書き込みのうち、only に当たる行（この試験の行）だけを例外にする引き金を付け、返す関数で外す。
+   *  only は { 列: 値 }（どれも等しい）か、NEW を使う SQL の式。表全体を落とさない（同じ DB のほかの試験を巻き込まない） */
+  breakWrites: (table: string, only: string | Record<string, string>) => Promise<() => Promise<void>>;
   close: () => Promise<void>;
 }
 
@@ -207,10 +210,19 @@ export async function startInquiries(prefix: string, hookFiles: readonly string[
     uploadApp = m.inquiryUploadRoute(deps);
     return uploadApp;
   };
-  const breakWrites: Inquiries["breakWrites"] = async (table) => {
+  const breakWrites: Inquiries["breakWrites"] = async (table, only) => {
     const fn = `test_break_${randomUUID().slice(0, 8)}`;
+    const when =
+      typeof only === "string"
+        ? only
+        : Object.entries(only)
+            .map(([k, v]) => {
+              if (!/^[a-z_]+$/.test(k)) throw new Error(`列の名前が違う: ${k}`);
+              return `new.${k}::text = '${v.replaceAll("'", "''")}'`;
+            })
+            .join(" and ");
     await f.admin.query(
-      `create function ${fn}() returns trigger language plpgsql as $$ begin raise exception '試験で壊した' using errcode = 'XX000'; end $$`,
+      `create function ${fn}() returns trigger language plpgsql as $$ begin if ${when} then raise exception '試験で壊した' using errcode = 'XX000'; end if; return new; end $$`,
     );
     await f.admin.query(
       `create trigger ${fn} before insert or update on ${table} for each row execute function ${fn}()`,

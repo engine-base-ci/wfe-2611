@@ -44,7 +44,7 @@ const wsRows = (tenant: string) =>
 const sentBefore = () => t.mail.calls.length;
 
 describe("K-967 本人確認のメールを送り直す", () => {
-  it("K967-API-001 まだ確かめていない人：200・{ sent_at } の 1 欄。その人のメールに部品の本人確認のメールが 1 通・C6 の送った記録（notifications）が 1 行", async () => {
+  it("K967-API-001 まだ確かめていない人：201・{ sent_at } の 1 欄。その人のメールに部品の本人確認のメールが 1 通・C6 の送った記録（notifications）が 1 行", async () => {
     const p = await t.member(w, "山本 由美", { verified: false });
     const n0 = sentBefore();
     const nf = await t.n("select count(*) as n from notifications where tenant_id = $1 and member_id = $2", [
@@ -52,7 +52,7 @@ describe("K-967 本人確認のメールを送り直す", () => {
       p.id,
     ]);
     const { r, b } = await resend(w.tenantId, p.id);
-    expect(r.status, JSON.stringify(b)).toBe(200);
+    expect(r.status, JSON.stringify(b)).toBe(201);
     const d = b.data as Json;
     expect(Object.keys(d)).toEqual(["sent_at"]);
     expect(Number.isNaN(new Date(String(d["sent_at"])).getTime())).toBe(false);
@@ -68,7 +68,7 @@ describe("K-967 本人確認のメールを送り直す", () => {
   it("K967-API-002 運営の記録と会社の記録に 1 行ずつ（操作 verification.resend・対象 members・payload の target_label はその人の名前）。メールの値は記録に入らない", async () => {
     const p = await t.member(w, "木下 翔", { verified: false });
     const [o0, w0] = [await opsRows(w.tenantId), await wsRows(w.tenantId)];
-    expect((await resend(w.tenantId, p.id)).r.status).toBe(200);
+    expect((await resend(w.tenantId, p.id)).r.status).toBe(201);
     expect([await opsRows(w.tenantId), await wsRows(w.tenantId)]).toEqual([o0 + 1, w0 + 1]);
     const e = (await t.row<{ ty: string; id: string; p: Record<string, unknown>; by: string }>(
       "select target_type as ty, target_id as id, payload as p, ops_member_id as by from ops_audit_events where target_tenant_id = $1 and action = 'verification.resend' order by occurred_at desc limit 1",
@@ -145,9 +145,13 @@ describe("K-967 本人確認のメールを送り直す", () => {
     expect(sentBefore()).toBe(n0);
   });
 
-  it("K967-API-008 送り出しが落ちる（G-15）：503・E-PAGE-003 で「送った」と言わない。運営の記録も会社の記録も残らない（同じ取引で戻る）", async () => {
+  it("K967-API-008 送り出しが落ちる（G-15）：503・E-PAGE-003 で「送った」と言わない。運営の記録も会社の記録も送った記録（notifications）も残らない（同じ取引で戻る）", async () => {
     const p = await t.member(w, "落ちる", { verified: false });
     const [o0, w0] = [await opsRows(w.tenantId), await wsRows(w.tenantId)];
+    const nf0 = await t.n("select count(*) as n from notifications where tenant_id = $1 and member_id = $2", [
+      w.tenantId,
+      p.id,
+    ]);
     t.mail.fail = true;
     try {
       const { r, b } = await resend(w.tenantId, p.id);
@@ -158,12 +162,15 @@ describe("K-967 本人確認のメールを送り直す", () => {
       t.mail.fail = false;
     }
     expect([await opsRows(w.tenantId), await wsRows(w.tenantId)]).toEqual([o0, w0]);
+    expect(
+      await t.n("select count(*) as n from notifications where tenant_id = $1 and member_id = $2", [w.tenantId, p.id]),
+    ).toBe(nf0);
   });
 
   it("K967-API-009 記録を書けない（DB が落ちる）：503・E-PAGE-003。メールを送らない（記録を書いてから送る）", async () => {
     const p = await t.member(w, "記録が落ちる", { verified: false });
     const n0 = sentBefore();
-    const restore = await t.breakWrites("ops_audit_events");
+    const restore = await t.breakWrites("ops_audit_events", { target_tenant_id: w.tenantId });
     try {
       const { r, b } = await resend(w.tenantId, p.id);
       expect(r.status).toBe(503);
@@ -174,11 +181,11 @@ describe("K-967 本人確認のメールを送り直す", () => {
     expect(sentBefore()).toBe(n0);
   });
 
-  it("K967-API-010 操作の揺れ：同じ人に 2 回押すと 2 回とも 200 で、メール 2 通・記録 2 行（1 回目を押した後に届かなかった人のため）", async () => {
+  it("K967-API-010 操作の揺れ：同じ人に 2 回押すと 2 回とも 201 で、メール 2 通・記録 2 行（1 回目を押した後に届かなかった人のため）", async () => {
     const p = await t.member(w, "二度押し", { verified: false });
     const [n0, o0] = [sentBefore(), await opsRows(w.tenantId)];
-    expect((await resend(w.tenantId, p.id)).r.status).toBe(200);
-    expect((await resend(w.tenantId, p.id)).r.status).toBe(200);
+    expect((await resend(w.tenantId, p.id)).r.status).toBe(201);
+    expect((await resend(w.tenantId, p.id)).r.status).toBe(201);
     expect([sentBefore() - n0, (await opsRows(w.tenantId)) - o0]).toEqual([2, 2]);
   });
 
@@ -214,7 +221,7 @@ describe("K-967 本人確認のメールを送り直す", () => {
           body: {},
           ip,
         });
-      expect((await send()).status).toBe(200);
+      expect((await send()).status).toBe(201);
       const n0 = sentBefore();
       const r = await send();
       expect(r.status).toBe(429);

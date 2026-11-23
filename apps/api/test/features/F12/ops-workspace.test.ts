@@ -46,7 +46,7 @@ describe("K-966 1 社（getOpsWorkspace）", () => {
     expect([d["stop"], d["peek"]]).toEqual([null, null]);
   });
 
-  it("K966-API-002 数：PC がつながる人（いま / 人数）・今月の実行と上限の割合（使っていなければ null）・ファイルの量（消した物は数えない）", async () => {
+  it("K966-API-002 数：PC がつながる人（いま / 人数）・今月の実行の数（上限は持たない＝割合の欄が無い・D-156.63）・ファイルの量（消した物は数えない・上限の欄が無い）", async () => {
     const x = await t.ws("数", { members: 2 });
     await t.pc(x, x.admin, { alive: true });
     await t.run_(x, { status: "done" });
@@ -58,10 +58,8 @@ describe("K-966 1 社（getOpsWorkspace）", () => {
     );
     const d1 = (await ws(x.tenantId)).b.data as Row;
     expect(d1["pc"]).toEqual({ connected: 1, total: 2 });
-    expect(d1["runs_month"]).toEqual({ count: 2, quota_ratio: null });
-    expect((d1["files"] as Row)["bytes"]).toBe(1000);
-    await t.usage(x, 64, 100);
-    expect(((await ws(x.tenantId)).b.data as Row)["runs_month"]).toEqual({ count: 2, quota_ratio: 0.64 });
+    expect(d1["runs_month"]).toEqual({ count: 2 });
+    expect(d1["files"]).toEqual({ bytes: 1000 });
   });
 
   it("K966-API-003 止まった実行：直近 7 日の数と、その前の 7 日の数（14 日より前は数えない）", async () => {
@@ -172,20 +170,30 @@ describe("K-966 1 社（getOpsWorkspace）", () => {
 });
 
 describe("K-966 1 社のメンバー（listOpsWorkspaceMembers）", () => {
-  it("K966-API-010 1 行は 8 欄。役割の順（管理者 → マネージャー → メンバー → 閲覧のみ → 依頼する側）・同じ役は名前の順。抜けた人は出ない", async () => {
+  it("K966-API-010 1 行は 8 欄。役割の順（管理者 → マネージャー → メンバー → 閲覧のみ → ゲスト）・同じ役は名前の順。抜けた人は出ない。ゲスト（role requester）の役割の字は「ゲスト」・PC は none", async () => {
     const x = await t.ws("メンバー順");
     const v = await t.member(x, "い 閲覧", { role: "viewer" });
     const m2 = await t.member(x, "う メンバー");
     const m1 = await t.member(x, "あ メンバー");
     const mg = await t.member(x, "え マネージャー", { role: "manager" });
     const gone = await t.member(x, "お 抜けた");
+    const guest = await t.member(x, "あ ゲスト", { role: "requester" });
     await t.f.admin.query("update tenant_memberships set status = 'left' where member_id = $1", [gone.id]);
     const { r, b } = await members(x.tenantId);
     expect(r.status).toBe(200);
     const rows = b.data as Row[];
     for (const e of rows) expect(Object.keys(e).sort()).toEqual(MEMBER_KEYS);
-    expect(rows.map((e) => e["member_id"])).toEqual([x.admin.id, mg.id, m1.id, m2.id, v.id]);
-    expect(rows.map((e) => e["role_label"])).toEqual(["管理者", "マネージャー", "メンバー", "メンバー", "閲覧のみ"]);
+    expect(rows.map((e) => e["member_id"])).toEqual([x.admin.id, mg.id, m1.id, m2.id, v.id, guest.id]);
+    expect(rows.map((e) => e["role_label"])).toEqual([
+      "管理者",
+      "マネージャー",
+      "メンバー",
+      "メンバー",
+      "閲覧のみ",
+      "ゲスト",
+    ]);
+    expect(rows.at(-1)!["pc"]).toBe("none");
+    expect(JSON.stringify(rows)).not.toContain("依頼する側");
   });
 
   it("K966-API-011 メール・本人確認（kaname_auth の emailVerified）・入り方（パスキー・パスワード・2 段階）・最後に入った（画面のセッション）", async () => {
@@ -198,17 +206,17 @@ describe("K-966 1 社のメンバー（listOpsWorkspaceMembers）", () => {
        values ($1, 'k966', 'x', $2, $3, 0, 'singleDevice', false, 'internal', now())`,
       [randomUUID(), au, randomUUID()],
     );
-    await t.f.admin.query(
-      "insert into sessions (tenant_id, member_id, kind_id, last_seen_at) values ($1, $2, 'web', '2026-11-02T00:31:00Z')",
+    const seen = (await t.row<{ at: Date }>(
+      "insert into sessions (tenant_id, member_id, kind_id, last_seen_at) values ($1, $2, 'web', now() - interval '3 days') returning last_seen_at as at",
       [x.tenantId, p.id],
-    );
+    ))!.at;
     const e = ((await members(x.tenantId)).b.data as Row[]).find((y) => y["member_id"] === p.id)!;
     expect([e["name"], e["email"], e["verified"]]).toEqual(["山本 由美", mail, false]);
     expect(e["login_methods"]).toEqual(["passkey"]);
-    expect(new Date(String(e["last_seen_at"])).toISOString()).toBe("2026-11-02T00:31:00.000Z");
+    expect(new Date(String(e["last_seen_at"])).getTime()).toBe(seen.getTime());
   });
 
-  it("K966-API-012 PC：生きている知らせが 90 秒の内＝connected・つないだが切れている＝paired・つないでいない＝never・閲覧のみ／依頼する側＝none", async () => {
+  it("K966-API-012 PC：生きている知らせが 90 秒の内＝connected・つないだが切れている＝paired・つないでいない＝never・閲覧のみ／ゲスト＝none", async () => {
     const x = await t.ws("PC");
     const on = await t.member(x, "あ つながる");
     const off = await t.member(x, "い 切れた");

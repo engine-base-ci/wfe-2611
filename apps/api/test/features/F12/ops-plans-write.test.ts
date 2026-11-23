@@ -83,6 +83,14 @@ describe("K-988 作る", () => {
     expect([d["existing_policy"], d["notice_days"], d["new_from"]]).toEqual(["keep", null, null]);
   });
 
+  it("K988-API-014 時間の流れ：new_from に昨日（日本）の日を送っても 201 で、送った日のまま残す（読むときに「決めた時から新しく入る人」と読む・K-989・K-1017）", async () => {
+    await closeOpen("free");
+    const y = new Date(Date.now() + 9 * 3_600_000 - 86_400_000).toISOString().slice(0, 10);
+    const r = await create(me, await body("free", { new_from: y }));
+    expect(r.status, await r.clone().text()).toBe(201);
+    expect((await data(r))["new_from"]).toBe(y);
+  });
+
   it("K988-API-003 開いた案が在る：409・E-OPS-019・欄なし・案が増えない。差し戻された案だけなら作れる", async () => {
     await closeOpen("business");
     await t.proposal({ plan: "business", by: other, state: "draft" });
@@ -219,7 +227,10 @@ describe("K-988 入口と失敗", () => {
   it("K988-API-011 書けない：案の表への書き込みを落とすと 503・E-PAGE-003・案と記録が増えない", async () => {
     await closeOpen("business");
     const audits = await t.n("select count(*)::int as n from ops_audit_events where action like 'plan.%'");
-    const fix = await t.breakWrites("ops_plan_proposals");
+    const fix = await t.breakWrites(
+      "ops_plan_proposals",
+      `new.proposed_by in (select id from ops_members where member_id = '${me.id}')`,
+    );
     try {
       const r = await create(me, await body("business"));
       expect(r.status).toBe(503);

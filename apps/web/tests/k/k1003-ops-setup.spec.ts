@@ -1,6 +1,6 @@
 // K-1003「運営のパスキーを付ける画面（メールのリンク /ops/setup#token=…）」の画面の試験（実 Chrome・実装より先に積む）。
-//   正の絵：モック /dev/mock/f12-ops/op-setup・op-setup-done・op-setup-invalid・op-setup-failed（**まだ無い**。まとめ役が下絵を足して代表に見せる・
-//   K-1003.md の「代表に聞くこと 追加 2」。下の字は勧めの字で、下絵ができたら下絵の字に合わせて切る段で直す）。
+//   正の絵：モック /dev/mock/f12-ops-setup の op-setup・op-setup-done・op-setup-invalid・op-setup-failed（この葉が部品 ops-setup.tsx と一緒に運ぶ）。
+//   下の字は下絵の字（下絵が正・D-156.18）。つながらなかった字だけは下絵の状態が無いので入れ物の字（部品の alert で出す）。
 //   呼ぶ口：startOpsSetup（POST /api/v1/auth/ops-setup・K-945）→ 部品のパスキーを付ける口（/api/auth/passkey/generate-register-options・verify-registration・K-309）
 //   → ログアウト（POST /api/v1/auth/sign-out・K-306・付けるだけのセッションを閉じる）。口は網の手前で差し替える。
 //   パスキーは Chrome の仮の認証器（CDP WebAuthn）。WebAuthn は IP の宛先で動かないので localhost で開く。
@@ -20,9 +20,10 @@ const TXT = {
   toLogin: "運営のログインへ",
   invalid: "このリンクは使えなくなりました。期限が切れたか、もう使われています",
   invalidAction: "運営の管理者に、新しいリンクを送ってもらってください",
-  failed: "パスキーを付けられませんでした。もう一度押してください",
+  failed:
+    "パスキーを付けられませんでした。端末でやめたか、時間が切れました。もう一度「パスキーを付ける」を押してください",
   network: "つながりませんでした。通信を確かめて、もう一度押してください",
-  // 名前は入るときに本人が付ける（D-156.66）。字は下絵が無いので勧めの字（下絵に回す）
+  // 名前は入るときに本人が付ける（D-156.66）。欄の名前は下絵 op-setup の字
   name: "名前",
   nameEmpty: "名前を書いてください",
 } as const;
@@ -127,7 +128,7 @@ test.describe("K-1003 パスキーを付ける画面", () => {
           await mockApi(page);
           await openSetup(page, local(baseURL), w);
         },
-        { base: "/dev/mock/f12-ops", pairs: AUTH_PAIRS },
+        { base: "/dev/mock/f12-ops-setup", pairs: AUTH_PAIRS },
       );
       expect(bad, bad.join("\n")).toEqual([]);
     });
@@ -171,7 +172,7 @@ test.describe("K-1003 パスキーを付ける画面", () => {
           await press(page);
           await expect(page.getByText(TXT.done, { exact: true })).toBeVisible();
         },
-        { base: "/dev/mock/f12-ops", pairs: AUTH_PAIRS },
+        { base: "/dev/mock/f12-ops-setup", pairs: AUTH_PAIRS },
       );
       expect(bad, bad.join("\n")).toEqual([]);
     });
@@ -185,8 +186,9 @@ test.describe("K-1003 パスキーを付ける画面", () => {
     await authenticator(page);
     await openSetup(page, local(baseURL));
     await press(page);
-    await expect(page.getByRole("alert")).toContainText(TXT.invalid);
-    await expect(page.getByText(TXT.invalidAction, { exact: true })).toBeVisible();
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText(TXT.invalid);
+    await expect(alert).toContainText(TXT.invalidAction);
     await expect(page.getByRole("button", { name: TXT.button, exact: true })).toHaveCount(0);
     expect(m.regAuth).toEqual([]);
   });
@@ -230,7 +232,7 @@ test.describe("K-1003 パスキーを付ける画面", () => {
     expect(m.setupBodies.length).toBe(1);
   });
 
-  test("K1003-UI-008 リンクの口に届かない（網が切れた）：つながらなかった文（勧めの字・下絵で決める）。ボタンは押せる", async ({
+  test("K1003-UI-008 リンクの口に届かない（網が切れた）：つながらなかった文（入れ物の字）。ボタンは押せる", async ({
     page,
     baseURL,
   }) => {
@@ -263,10 +265,32 @@ test.describe("K-1003 パスキーを付ける画面", () => {
     const m = await mockApi(page);
     await authenticator(page);
     await openSetup(page, local(baseURL));
+    await page.getByLabel(TXT.name, { exact: true }).fill(MY_NAME);
     const b = page.getByRole("button", { name: TXT.button, exact: true });
     await Promise.all([b.click(), b.click({ force: true }).catch(() => undefined)]);
     await expect(page.getByText(TXT.done, { exact: true })).toBeVisible();
     expect(m.setupBodies.length).toBe(1);
+  });
+
+  test("K1003-UI-013 リンクの口が 429（上限）・503 E-PAGE-003（セッションを作れない）・422（画面の確かめをすり抜けた形）：どれもつながらなかった文（role alert）・付ける口は呼ばない・ボタンは押せる", async ({
+    page,
+    baseURL,
+  }) => {
+    const m = await mockApi(page);
+    await authenticator(page);
+    await openSetup(page, local(baseURL));
+    for (const r of [
+      { status: 429, body: { code: "E-PAGE-004" } },
+      { status: 503, body: { code: "E-PAGE-003" } },
+      { status: 422, body: { code: "E-PAGE-002", field: "name" } },
+    ]) {
+      m.on.setup = () => r;
+      await press(page);
+      await expect(page.getByRole("alert")).toHaveText(TXT.network);
+      await expect(page.getByRole("button", { name: TXT.button, exact: true })).toBeEnabled();
+    }
+    expect(m.setupBodies.length).toBe(3);
+    expect(m.regAuth).toEqual([]);
   });
 
   for (const w of [320, 375, 768, 1024, 1440])

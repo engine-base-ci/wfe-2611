@@ -26,6 +26,6 @@ describe("K-1008 鈴の文", () => {
   it("K1008-UN-005 workspace.stop_scheduled の行の文は「ワークスペースを止める日が決まりました。日付は画面の上の帯で確かめられます」・押せない行（行き先なし）", () => {
     const item = noticeItemOf(row("workspace.stop_scheduled", null), NOW);
     expect(item.text).toBe("ワークスペースを止める日が決まりました。日付は画面の上の帯で確かめられます");
-    expect(item.href).toBeUndefined();
+    expect(item.href ?? null).toBeNull(); // K-467 の NoticeItem が押せない行を href undefined でも null でも返せる形で受ける
   });
 });

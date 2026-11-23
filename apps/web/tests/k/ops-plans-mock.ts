@@ -15,7 +15,7 @@ const facts = (members: number, uses: string) => [
   { label: "人数", value: `${members} 人まで` },
   { label: "使えるもの", value: uses },
 ];
-/** 下絵 oq-plans の 3 つの箱 */
+/** 下絵 oq-plans の 3 つの箱。trial_days は今の版の無料期間（日・K-1104 が listOpsPlans に足す） */
 export const PLANS_A = [
   {
     plan_key: "free",
@@ -24,6 +24,7 @@ export const PLANS_A = [
     price_monthly: 0,
     member_limit: 3,
     places: 21,
+    trial_days: 0,
     proposal: null,
     facts: facts(3, "チケット・承認・ナレッジ"),
   },
@@ -34,6 +35,7 @@ export const PLANS_A = [
     price_monthly: 15000,
     member_limit: 10,
     places: 19,
+    trial_days: 0,
     proposal: { id: PROPOSAL_ID, state: "waiting", to_version: 2, price_monthly: 18000, proposer_name: SANO.name },
     facts: facts(10, "＋ ゲストを招く"),
   },
@@ -44,6 +46,7 @@ export const PLANS_A = [
     price_monthly: 40000,
     member_limit: 30,
     places: 8,
+    trial_days: 0,
     proposal: null,
     facts: facts(30, "＋ ゲストのグループ"),
   },

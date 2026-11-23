@@ -126,7 +126,7 @@ describe("K-970 先に知らせて止める", () => {
     ]);
   });
 
-  it("K970-API-004 止める日の帯（管理者だけ）：管理者の稼働状況に stop の帯が 1 つ（notice_id null・題は理由の字・state は本文・from は止める日の 0 時（日本）・closable false・more 0）。管理者でない人には出ない", async () => {
+  it("K970-API-004 止める日の帯（管理者だけ）：管理者の稼働状況に stop の帯が 1 つ（notice_id null・題は理由の字・state は本文・note と ref は null・from は止める日の 0 時（日本）・closable false・more 0）。管理者でない人には出ない", async () => {
     const w = await fresh("帯");
     const staff = await memberOf(w);
     expect((await stop(w.tenantId, later())).r.status).toBe(201);
@@ -139,6 +139,7 @@ describe("K-970 先に知らせて止める", () => {
       false,
       0,
     ]);
+    expect([a[0]!["note"], a[0]!["ref"]]).toEqual([null, null]);
     expect(new Date(String(a[0]!["from"])).getTime()).toBe(new Date(`${jstDay(7)}T00:00:00+09:00`).getTime());
     expect(await stopBand(staff)).toEqual([]);
   });
@@ -165,11 +166,15 @@ describe("K-970 すぐ止める・止める日が来た", () => {
     expect(await notices(w, "workspace.stop_scheduled")).toBe(0);
   });
 
-  it("K970-API-006 止める日が来た（G-12）：止める日が今日になった直後から、管理者でない人にも止めた帯が出る（時間で動く仕組みは使わず、読むときの日で決める）", async () => {
+  it("K970-API-006 止める日が来た（G-12）：明日止める会社は管理者にだけ予定の帯。止める日が今日になった直後から、管理者でない人にも止めた帯が出る（時間で動く仕組みは使わず、読むときの日で決める）", async () => {
     const w = await fresh("日が来た");
     const staff = await memberOf(w);
     expect((await stop(w.tenantId, later({ stop_on: jstDay(1) }))).r.status).toBe(201);
     expect(await stopBand(staff)).toEqual([]);
+    // 明日止める会社の管理者には、止める予定の帯が出る（止める日が今日より後＝予定。D-156.23）
+    const soon = await stopBand(w.admin);
+    expect(soon.length).toBe(1);
+    expect(new Date(String(soon[0]!["from"])).getTime()).toBe(new Date(`${jstDay(1)}T00:00:00+09:00`).getTime());
     await t.f.admin.query("update tenants set stop_on = $2::date where id = $1", [w.tenantId, jstDay(0)]);
     const s = await stopBand(staff);
     expect(s.length).toBe(1);
@@ -267,7 +272,7 @@ describe("K-970 断る", () => {
 
   it("K970-API-013 書けない（DB が落ちる）：503・E-PAGE-003。印・管理者へのお知らせ・記録のどれも残らない（同じ取引で戻る）", async () => {
     const w = await fresh("落ちる");
-    const restore = await t.breakWrites("ops_audit_events");
+    const restore = await t.breakWrites("ops_audit_events", { target_tenant_id: w.tenantId });
     try {
       const x = await stop(w.tenantId, later());
       expect(x.r.status).toBe(503);

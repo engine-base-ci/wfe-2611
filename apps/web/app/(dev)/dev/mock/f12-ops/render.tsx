@@ -9,9 +9,6 @@ import { TenantFrame, type TenantTab } from "@/features/F12/ops/tenant-frame";
 import { BillingTab, InquiriesTab, LogTab, MembersTab, StatusTab } from "@/features/F12/ops/tenant-tabs";
 import { OpsLogin, TeamAddDialog, TeamEditDialog, TeamPage, TeamRemoveConfirm } from "@/features/F12/ops/views-team";
 import { PwnedDialog, WsListPage } from "@/features/F12/ops/views-list";
-import { OpsSetup } from "@/features/F12/ops/ops-setup";
-import { InvoiceTemplatePage } from "@/features/F12/ops2/views-invoice-template";
-import { TemplateEditPage } from "@/features/F12/ops2/views-skills";
 import type { Theme } from "@/lib/theme";
 
 const LIST_HREF = "/dev/mock/f12-ops/op-list";
@@ -80,12 +77,6 @@ function Tenant({
 
 const LIST_CRUMBS: Crumb[] = [{ label: "ワークスペース" }];
 const TEAM_CRUMBS: Crumb[] = [{ label: "運営の人" }];
-const INVOICE_CRUMBS: Crumb[] = [{ label: "請求", href: "/dev/mock/f12-ops2/oq-bills" }, { label: "請求書の型" }];
-const TEMPLATE_CRUMBS: Crumb[] = [
-  { label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" },
-  { label: "ひな形", href: "/dev/mock/f12-ops2/oq-templates" },
-  { label: "種別の新しい版" },
-];
 
 export function MockView({ id }: { id: string; theme: Theme }): ReactNode {
   switch (id) {
@@ -210,38 +201,6 @@ export function MockView({ id }: { id: string; theme: Theme }): ReactNode {
       );
     case "op-login":
       return <OpsLogin />;
-    case "op-setup":
-      return <OpsSetup />;
-    case "op-setup-done":
-      return <OpsSetup mode="done" />;
-    case "op-setup-invalid":
-      return <OpsSetup mode="invalid" />;
-    case "op-setup-failed":
-      return <OpsSetup mode="failed" />;
-    case "op-invoice-template":
-      return (
-        <Ops screen="ops-billing" crumbs={INVOICE_CRUMBS}>
-          <InvoiceTemplatePage />
-        </Ops>
-      );
-    case "op-invoice-template-edit":
-      return (
-        <Ops screen="ops-billing" crumbs={INVOICE_CRUMBS}>
-          <InvoiceTemplatePage mode="edit" />
-        </Ops>
-      );
-    case "op-invoice-template-failed":
-      return (
-        <Ops screen="ops-billing" crumbs={INVOICE_CRUMBS}>
-          <InvoiceTemplatePage mode="failed" />
-        </Ops>
-      );
-    case "op-template-edit":
-      return (
-        <Ops screen="ops-skills" crumbs={TEMPLATE_CRUMBS}>
-          <TemplateEditPage />
-        </Ops>
-      );
     default:
       return <p>この状態はまだありません：{id}</p>;
   }

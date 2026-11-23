@@ -85,12 +85,12 @@ test.describe("K-994 中身", () => {
     expect(count(m, "GET /api/v1/ops/operations")).toBe(1);
   });
 
-  test("K994-UI-005 押せない形：足す・上げる・版を見るは aria-disabled・押しても頁も小窓も変わらず書く口が無い（［新しい版］は K-1111 の直す頁ができて押せる形になった＝K-1111 が切る段で外した）", async ({
+  test("K994-UI-005 押せない形：足す・新しい版（3 つ）・上げる・版を見るは aria-disabled・押しても頁も小窓も変わらず書く口が無い（［新しい版］を押せる形にするのは K-1111）", async ({
     page,
     baseURL,
   }) => {
     const m = await open(page, baseURL);
-    const names = ["ひな形を足す"];
+    const names = ["ひな形を足す", ...TEMPLATES_A.map((r) => `${r.name} の新しい版を作る`)];
     for (const n of names) {
       const b = btn(page, n);
       await expect(b).toHaveAttribute("aria-disabled", "true");

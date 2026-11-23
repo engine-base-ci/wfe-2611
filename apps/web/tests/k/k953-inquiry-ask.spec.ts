@@ -158,7 +158,7 @@ test("K953-UI-006 来た画面：/inquiry?from=/tickets/abc は context.path が
 });
 
 // ---------------------------------------------------------------- 付ける
-test("K953-UI-007 ファイルを付ける：上げる先の口 1 回（名前・種類・大きさ）→ 上げる先に中身を PUT（同じ大きさと種類）→「付いた」・送ると attachment_ids に id", async ({
+test("K953-UI-007 ファイルを付ける：上げる先の口 1 回（名前・種類・大きさ）→ 上げる先に中身を PUT（同じ大きさと種類）→ 上げ終わりに POST 1 回 →「付いた」・送ると attachment_ids に id", async ({
   page,
 }) => {
   const mk = await mockHelp(page);
@@ -173,6 +173,8 @@ test("K953-UI-007 ファイルを付ける：上げる先の口 1 回（名前�
   });
   expect(mk.count("put")).toBe(1);
   expect(mk.last("put")).toMatchObject({ size: Math.round(1.2 * MB), contentType: "image/png" });
+  expect(mk.count("done")).toBe(1);
+  expect(mk.last("done")!.url.endsWith("/__k956_done/1")).toBe(true);
   await send(page).click();
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();
   const ids = mk.last("create")!.body["attachment_ids"] as string[];
@@ -211,7 +213,7 @@ test("K953-UI-009 種類が違うファイル（.exe）：行に「この種類�
   expect(mk.count("upload")).toBe(0);
 });
 
-test("K953-UI-010 上げられない（上げる先の口が 503・PUT が網の切れ）：行に「付けられませんでした。もう一度付けてください」・送る体に入らない・送れる", async ({
+test("K953-UI-010 上げられない（上げる先の口が 503・PUT が網の切れ）：行に「付けられませんでした。もう一度付けてください」・上げ終わりが 415 E-INQ-003 なら「この種類は付けられません（画像・PDF・zip）」・どれも送る体に入らない・送れる", async ({
   page,
 }) => {
   const mk = await mockHelp(page);
@@ -223,6 +225,10 @@ test("K953-UI-010 上げられない（上げる先の口が 503・PUT が網の
   await expect(dlg(page).getByRole("alert")).toHaveText("付けられませんでした。もう一度付けてください");
   await pick(page).setInputFiles([png("b.png", 10)]);
   await expect(dlg(page).getByRole("alert")).toHaveCount(2);
+  mk.script("done", err(415, "E-INQ-003"));
+  await pick(page).setInputFiles([png("c.png", 10)]);
+  await expect(dlg(page).getByRole("alert")).toHaveCount(3);
+  await expect(dlg(page).getByRole("alert").nth(2)).toHaveText("この種類は付けられません（画像・PDF・zip）");
   await send(page).click();
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();
   expect(Object.keys(mk.last("create")!.body)).not.toContain("attachment_ids");

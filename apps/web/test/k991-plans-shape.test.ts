@@ -3,12 +3,12 @@
 //   字は下絵（features/F12/ops2/views-plans.tsx・ops2-sample.ts の IMPACT_ROWS）が正。ブラウザ・口は使わない。
 //   行 ID は 11_tickets/K-991.md の表。テストはチケットを作る人が書き、実装する人は変えない
 import { describe, expect, it } from "vitest";
-import { historyItem, impactView, planBox, reviewFacts } from "../features/F12/ops2/plans-shape";
+import { historyItem, impactView, planBox, reviewFacts, reviewHead } from "../features/F12/ops2/plans-shape";
 import { IMPACT_ROWS } from "../features/F12/ops2/ops2-sample";
-import { HISTORY_A, IMPACT_A, PLANS_A, proposalOf } from "../tests/k/ops-plans-mock";
+import { HISTORY_A, IMPACT_A, ME, PLANS_A, proposalOf, SANO } from "../tests/k/ops-plans-mock";
 
 describe("K-991 箱と記録の字", () => {
-  it("K991-UN-001 箱の字：3 つの箱の name・ver・places・price・rows・proposal", () => {
+  it("K991-UN-001 箱の字：3 つの箱の name・ver・places・price・rows・proposal（値段のあるプランは無料期間の行：0 は「なし」・N は「N 日」）", () => {
     expect(PLANS_A.map((p) => planBox(p))).toEqual([
       {
         name: "無料",
@@ -28,6 +28,7 @@ describe("K-991 箱と記録の字", () => {
         rows: [
           ["人数", "10 人まで"],
           ["使えるもの", "＋ ゲストを招く"],
+          ["無料期間", "なし"],
         ],
         proposal: "v2 ¥18,000 ・ 決める人を待っている",
       },
@@ -39,12 +40,14 @@ describe("K-991 箱と記録の字", () => {
         rows: [
           ["人数", "30 人まで"],
           ["使えるもの", "＋ ゲストのグループ"],
+          ["無料期間", "なし"],
         ],
       },
     ]);
     expect(planBox({ ...PLANS_A[1]!, proposal: { ...PLANS_A[1]!.proposal!, state: "draft" } }).proposal).toBe(
       "v2 ¥18,000 ・ 下書き",
     );
+    expect(planBox({ ...PLANS_A[2]!, trial_days: 14 }).rows.at(-1)).toEqual(["無料期間", "14 日"]);
   });
 
   it("K991-UN-002 記録の字：回した・差し戻した・作った・決めたの字と detail・時刻は日本時間", () => {
@@ -89,10 +92,22 @@ describe("K-991 影響と決める人の字", () => {
     ).toEqual(["止めている 1 を含む", "変わらない", "¥18,000 で始まる"]);
   });
 
-  it("K991-UN-004 決める人の字：90 日たった最初の月（2027 年 2 月分）から・ずっと今の値段のまま・決めたらすぐ", () => {
+  it("K991-UN-004 決める人の字：90 日たった最初の月（2027 年 2 月分）から・ずっと今の値段のまま・決めたらすぐ・無料期間の前後・見出しの 2 行目", () => {
     const f = reviewFacts(proposalOf(), IMPACT_A);
     expect(f.existing).toBe("お知らせから 90 日たった最初の月（2027 年 2 月分）から");
     expect(f.newcomer).toBe("12/01 から");
+    expect(f.trial).toBe("なし（変えない）");
+    expect(
+      reviewFacts(
+        proposalOf({
+          before: { price_monthly: 15000, member_limit: 10, trial_days: 0 },
+          changes: { price_monthly: 18000, member_limit: 12, trial_days: 14 },
+        }),
+        IMPACT_A,
+      ).trial,
+    ).toBe("なし → 14 日");
+    expect(reviewHead(proposalOf(), ME.member_id)).toBe("決める人を待っている ・ 佐野 ・ 11/04 16:40 に回した");
+    expect(reviewHead(proposalOf(), SANO.member_id)).toBe("自分が作った案 ・ 佐野 ・ 11/04 16:40 に回した");
     const keep = reviewFacts(proposalOf({ existing_policy: "keep", notice_days: null, new_from: null }), {
       ...IMPACT_A,
       existing_from: null,

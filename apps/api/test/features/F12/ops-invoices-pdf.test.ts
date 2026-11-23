@@ -83,7 +83,7 @@ describe("K-1013 出すと PDF が置かれる", () => {
   it("K1013-API-004 PDF を置いた後に DB が落ちる（記録が書けない）：503 E-PAGE-003・請求書は 0・置いた PDF は全部消える", async () => {
     const w = await paying("DB が落ちる");
     const keep = keysBefore();
-    const restore = await t.breakWrites("ops_audit_events");
+    const restore = await t.breakWrites("ops_audit_events", { target_tenant_id: w.tenantId });
     try {
       const { r, j } = await issue({ month: "2017-04" });
       expect([r.status, j["code"]]).toEqual([503, "E-PAGE-003"]);
@@ -98,7 +98,7 @@ describe("K-1013 出すと PDF が置かれる", () => {
     const w = await paying("片付けも落ちる");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const restore = await t.breakWrites("ops_audit_events");
+    const restore = await t.breakWrites("ops_audit_events", { target_tenant_id: w.tenantId });
     t.store.failDelete = true;
     try {
       const { r } = await issue({ month: "2017-05" });

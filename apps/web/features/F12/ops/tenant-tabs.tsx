@@ -21,7 +21,7 @@ export function StatusTab() {
     <>
       <StatGrid>
         <Stat label="PC がつながる人" value="6 / 8" />
-        <Stat label="今月の実行" value="1,284" sub="枠の 64%" />
+        <Stat label="今月の実行" value="1,284" />
         <Stat label="止まった実行" value="3" sub="この 7 日 ・ 先週は 0" tone="warn" />
         <Stat label="ファイル" value="2.1 GB" />
       </StatGrid>

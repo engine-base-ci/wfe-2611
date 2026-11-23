@@ -21,7 +21,7 @@ const MONTHS = [
   "2 月分",
   "1 月分",
   "12 月分",
-  "11 月分",
+  "11 月分（2025 年）",
 ] as const;
 
 const COLS: RespColumn<BillRow>[] = [
@@ -63,9 +63,14 @@ export function BillsPage() {
       <PageHeader
         id="oq-bills-title"
         title="請求"
-        sub="10 月分 ・ 46 件"
+        sub="10 月分 ・ 5 件"
         actions={
-          <a className="k-btn" data-variant="outlined" data-size="md" href="/dev/mock/f12-ops/op-invoice-template">
+          <a
+            className="k-btn"
+            data-variant="outlined"
+            data-size="md"
+            href="/dev/mock/f12-ops-invoice/op-invoice-template"
+          >
             請求書の型
           </a>
         }
@@ -73,16 +78,16 @@ export function BillsPage() {
       <div className="k-op-body">
         <Select label="月" name="month" defaultValue="10 月分" options={MONTHS.map((m) => ({ value: m, label: m }))} />
         <div className="k-op-chips" role="group" aria-label="絞り込み">
-          <Chip on count={46}>
+          <Chip on count={5}>
             すべて
           </Chip>
-          <Chip count={34}>お支払い待ち</Chip>
-          <Chip count={12}>払われた</Chip>
+          <Chip count={1}>お支払い待ち</Chip>
+          <Chip count={2}>払われた</Chip>
           <Chip count={2}>期限を過ぎた（前の月の分）</Chip>
         </div>
         <StatGrid>
-          <Stat label="10 月分" value="¥ 1,207,800" sub="税込 ・ 46 件 ・ 無料は請求なし" />
-          <Stat label="お支払い待ち" value="34 件" sub="期限 11/30 ・ 払われた 12 件" />
+          <Stat label="10 月分" value="¥ 104,500" sub="税込 ・ 3 件 ・ 無料は請求なし" />
+          <Stat label="お支払い待ち" value="1 件" sub="期限 11/30 ・ 払われた 2 件" />
           <Stat label="期限を過ぎた" value="¥ 49,500" sub="2 件 ・ 前の月の分" tone="danger" />
         </StatGrid>
         <RespTable
@@ -97,7 +102,7 @@ export function BillsPage() {
           件ずつ記録する（銀行とつないだ自動の消し込み・カード払いは後のフェーズ）。値段は仮
         </Note>
         <div className="k-oq-end">
-          <Button variant="secondary">11 月分をまとめて出す</Button>
+          <Button variant="secondary">10 月分をまとめて出す</Button>
         </div>
       </div>
     </PageBody>
@@ -113,7 +118,7 @@ export function BillsIssueConfirm({ onClose, onConfirm }: { onClose?: () => void
       onConfirm={() => onConfirm?.()}
       tone="primary"
       confirmLabel="本人確認をして出す"
-      title="11 月分の請求書をまとめて出す"
+      title="10 月分の請求書をまとめて出す"
       description="下書きの請求書を、各ワークスペースの請求書の画面に出します。出したあとは取り消せません"
     >
       <div className="k-op-form">

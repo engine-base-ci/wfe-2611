@@ -270,6 +270,70 @@ test.describe("K-984 入金を記録", () => {
     await expect(d.getByLabel("振込名義", { exact: true })).toHaveValue("キタムラデザイン");
     expect(n).toBe(2);
   });
+  test("K984-UI-017 入金の取り消し：これまでの入金の［取り消す］で口を 1 回（同じ額・今日の入金日・reverses_payment_id）・答えの 1 行で一覧の行と小窓の入金の並びが変わり、その入金は「取り消し済み」（押せない形）", async ({
+    page,
+    baseURL,
+  }) => {
+    const pay = { id: "00000000-0000-4000-8000-000000009862", paid_on: "2026-11-05", amount: 10_000, reversed: false };
+    const mina = { ...BILLS_A[2]!, paid_total: 10_000, difference: 6_500, payments: [pay] };
+    const m = await open(page, baseURL);
+    m.on.list = () => ({ status: 200, body: { data: [...BILLS_A.slice(0, 2), mina, ...BILLS_A.slice(3)] } });
+    m.on.pay = () => ({
+      status: 201,
+      body: { data: { ...mina, paid_total: 0, difference: 16_500, payments: [{ ...pay, reversed: true }] } },
+    });
+    await page.reload();
+    await page.getByRole("button", { name: `${mina.workspace.name} の入金を記録`, exact: true }).click();
+    const d = dialog(page, "入金を記録");
+    await d.getByRole("button", { name: "11/05 の ¥10,000 の入金を取り消す", exact: true }).click();
+    await expect(d.getByRole("button", { name: "取り消し済み", exact: true })).toHaveAttribute("aria-disabled", "true");
+    expect(m.bodies.pay).toEqual([{ amount: 10_000, paid_on: "2026-11-09", reverses_payment_id: pay.id }]);
+    await expect(page.getByRole("row").filter({ hasText: mina.workspace.name })).not.toContainText("¥10,000");
+  });
+
+  test("K984-UI-018 取り消せない：409 E-BILL-004 は小窓の中に「この入金はもう取り消しています」・409 E-BILL-005 は「取り消す額が入金の額と違います」。小窓は閉じない", async ({
+    page,
+    baseURL,
+  }) => {
+    const pay = { id: "00000000-0000-4000-8000-000000009863", paid_on: "2026-11-05", amount: 10_000, reversed: false };
+    const mina = { ...BILLS_A[2]!, paid_total: 10_000, difference: 6_500, payments: [pay] };
+    const m = await open(page, baseURL);
+    m.on.list = () => ({ status: 200, body: { data: [mina] } });
+    await page.reload();
+    await page.getByRole("button", { name: `${mina.workspace.name} の入金を記録`, exact: true }).click();
+    const d = dialog(page, "入金を記録");
+    for (const [code, text] of [
+      ["E-BILL-004", "この入金はもう取り消しています"],
+      ["E-BILL-005", "取り消す額が入金の額と違います"],
+    ] as const) {
+      m.on.pay = () => ({ status: 409, body: { error: "conflict", code } });
+      await d.getByRole("button", { name: "11/05 の ¥10,000 の入金を取り消す", exact: true }).click();
+      await expect(d.getByRole("alert")).toContainText(text);
+    }
+    await expect(d).toHaveCount(1);
+  });
+
+  test("K984-UI-019 メールを送れなかった：出す口の答えの meta.mail.failed が 2 なら「46 件の請求書を出しました」と「2 通のメールを送れませんでした。請求書は出ています（鈴と請求書の画面で見られます）」。送り直しのボタンは無い", async ({
+    page,
+    baseURL,
+  }) => {
+    const m = await open(page, baseURL);
+    m.on.issue = (req) =>
+      (req.postDataJSON() as { dry_run?: boolean }).dry_run
+        ? { status: 201, body: { data: DRAFT_A } }
+        : { status: 201, body: { data: DRAFT_A, meta: { mail: { sent: 44, failed: 2 } } } };
+    await btn(page, "10 月分をまとめて出す").click();
+    await dialog(page, "10 月分の請求書をまとめて出す")
+      .getByRole("button", { name: "本人確認をして出す", exact: true })
+      .click();
+    await expect(page.getByText("46 件の請求書を出しました", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("2 通のメールを送れませんでした。請求書は出ています（鈴と請求書の画面で見られます）", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: /送り直/ })).toHaveCount(0);
+  });
 });
 
 test.describe("K-984 守り", () => {

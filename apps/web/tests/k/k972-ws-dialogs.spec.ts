@@ -282,7 +282,7 @@ test.describe("K-972 止める・再開", () => {
     const d = await openStop(page);
     for (const [code, text] of [
       ["E-OPS-003", "このワークスペースはもう止める日が決まっているか、止めています"],
-      ["E-OPS-006", "止める日は明日より後にしてください"],
+      ["E-OPS-006", "止める日は明日以降にしてください"],
     ] as const) {
       ws.on.stop = () => ({ status: 409, body: { error: "conflict", code } });
       await d.getByRole("button", { name: `${md(jstDay(7))} に止める`, exact: true }).click();
@@ -325,6 +325,28 @@ test.describe("K-972 お知らせを送る", () => {
     await expect(page.getByRole("status").filter({ hasText: "送りました" })).toBeVisible();
     expect(ws.bodies.notice).toEqual([
       { title: "請求書の宛名のご確認", body: "宛名を変えました", placements: ["band"] },
+    ]);
+  });
+
+  test("K972-UI-020 誰に「管理者だけ」：出す場所は「お知らせの一覧」になり「画面の上の帯」「どちらも」は選べない（D-156.57）・送ると体に admins_only true と placements ['list']", async ({
+    page,
+    baseURL,
+  }) => {
+    const ws = await open(page, baseURL);
+    ws.on.notice = () => ({ status: 201, body: { data: { id: "n2" } } });
+    await btn(page, "お知らせを送る").click();
+    const d = dialog(page, "お知らせを送る");
+    await d.getByRole("radio", { name: /^管理者だけ/ }).check();
+    const where = d.getByRole("combobox", { name: "出す場所", exact: true });
+    await expect(where).toHaveValue("list");
+    await expect(where.locator('option[value="band"]')).toBeDisabled();
+    await expect(where.locator('option[value="both"]')).toBeDisabled();
+    await d.getByLabel("題", { exact: true }).fill("値段が変わります");
+    await d.getByLabel("本文", { exact: true }).fill("来年 4 月から値段が変わります");
+    await d.getByRole("button", { name: "送る", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "送りました" })).toBeVisible();
+    expect(ws.bodies.notice).toEqual([
+      { title: "値段が変わります", body: "来年 4 月から値段が変わります", placements: ["list"], admins_only: true },
     ]);
   });
 

@@ -150,7 +150,7 @@ describe("K-959 請求先を変える", () => {
 
   it("K959-API-009 DB が落ちると 503 E-PAGE-003 で、請求先もお知らせも記録も変わらない", async () => {
     const me = await t.world("落ちる", { plan: "team" });
-    const restore = await t.breakWrites("tenants");
+    const restore = await t.breakWrites("tenants", { id: me.tenantId });
     try {
       const { r, b } = await patch(OK, me.admin);
       expect(r.status).toBe(503);

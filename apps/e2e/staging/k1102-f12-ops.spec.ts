@@ -94,14 +94,14 @@ test("K1102-STG-01 運営が回す：顧客が問い合わせる → 運営が�
     const kinds = ((band["bands"] ?? []) as Row[]).map((x) => x["kind"]);
     expect(kinds, "顧客の帯に運営が見ている（kind peek）").toContain("peek");
 
-    expect(await scheduleStop(ops, wsId!), "止める日を決める口が 200").toBe(200);
+    expect(await scheduleStop(ops, wsId!), "止める日を決める口が 201（K-970 の契約の outputs_2xx）").toBe(201);
     const ws1 = (await readAs(ops, `/ops/workspaces/${wsId!}`)).data as Row;
     const stop1 = ws1["stop"] as Row | null;
     expect([typeof stop1?.["stop_on"], stop1?.["stopped_at"] ?? null], "止める日が在り、まだ止めていない").toEqual([
       "string",
       null,
     ]);
-    expect(await resume(ops, wsId!), "再開の口が 200").toBe(200);
+    expect(await resume(ops, wsId!), "再開の口が 201（K-970 の契約の outputs_2xx）").toBe(201);
     const ws2 = (await readAs(ops, `/ops/workspaces/${wsId!}`)).data as Row;
     expect(ws2["stop"] ?? null, "止める印が無い（再開した）").toBeNull();
   } finally {

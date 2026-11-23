@@ -11,9 +11,10 @@ import {
   monthOptions,
   payBody,
   payView,
+  reverseBody,
   statsView,
 } from "../features/F12/ops2/bills-shape";
-import { BILLS_A, DRAFT_A, NOW } from "../tests/k/ops-bills-mock";
+import { BILLS_A, DRAFT_A, KITA_PAY, NOW } from "../tests/k/ops-bills-mock";
 
 describe("K-984 一覧の字", () => {
   it("K984-UN-001 1 行：月・状態の字と色（期限を過ぎた N 日は danger・7 日以上は止める案の行き先・お支払い待ち ・ 期限 MM/DD は warning・払われた は success）・額は ¥ と 3 けた区切り・入金は合計か —", () => {
@@ -116,9 +117,18 @@ describe("K-984 小窓の字と体", () => {
     expect(issueView({ ...DRAFT_A, month: "2026-12", count: 0, total: 0 }).due).toBe("期限 01/31");
   });
 
-  it("K984-UN-005 入金の小窓：対象の字・差（同じなら「差 ¥0 ・ 請求額と同じ → 払われた にする」・足りないなら赤の字・多いなら「請求額より多いです」の赤の字）。体は額（¥ と区切りを外した整数）・入金日・名義（空なら入れない）。額が読めなければ null", () => {
+  it("K984-UN-005 入金の小窓：対象の字・これまでの入金の並び（入金日 MM/DD・額・名義・取り消し済み）・差（同じなら「差 ¥0 ・ 請求額と同じ → 払われた にする」・足りないなら赤の字・多いなら「請求額より多いです」の赤の字）。体は額（¥ と区切りを外した整数）・入金日・名義（空なら入れない）。額が読めなければ null。取り消しの体は同じ額・今日・reverses_payment_id", () => {
     const kita = BILLS_A[0]!;
     expect(payView(kita, "16500").target).toBe("北村デザイン事務所 ・ 9 月分 ¥16,500（期限 10/31）");
+    expect(payView(kita, "16500").payments).toEqual([
+      { id: KITA_PAY.id, paidOn: "11/01", amount: "¥16,500", payer: "キタムラデザイン", reversed: true },
+    ]);
+    expect(payView(BILLS_A[2]!, "16500").payments).toEqual([]);
+    expect(reverseBody({ ...KITA_PAY, reversed: false }, NOW)).toEqual({
+      amount: 16_500,
+      paid_on: "2026-11-09",
+      reverses_payment_id: KITA_PAY.id,
+    });
     expect(payView(kita, "¥16,500")).toMatchObject({ diff: "差 ¥0 ・ 請求額と同じ → 払われた にする", alert: false });
     expect(payView(kita, "10000")).toMatchObject({
       diff: "差 ¥6,500 ・ 請求額より足りません。差を残して「お支払い待ち」のままにします",

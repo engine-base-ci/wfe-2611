@@ -42,9 +42,16 @@ const ok = async (r: Response) => {
   expect(r.status, await r.clone().text()).toBeLessThan(300);
   return (await t.json(r)).data as Row;
 };
+/** 誰にの既定は、この回の 2 社（ミナト企画・北村デザイン）だけ。全部の会社に出すと、共用の DB のほかの会社の管理者にメールを出し、
+ *  予定の時間・直っていない間はほかのファイルの帯にも出てしまう */
 const make = async (body: Row) => {
   const d = await ok(
-    await t.call(takamoto, "POST", "/ops/notices", { audience_mode: "all", placements: ["band", "list"], ...body }),
+    await t.call(takamoto, "POST", "/ops/notices", {
+      audience_mode: "workspaces",
+      audience_workspace_ids: [a.tenantId, b.tenantId],
+      placements: ["band", "list"],
+      ...body,
+    }),
   );
   return String(d["id"]);
 };
@@ -125,7 +132,7 @@ describe("K-997 障害を出す → 帯と一覧 → 読む → 続報 → 直�
 });
 
 describe("K-997 筋ごとのお知らせ", () => {
-  it("K997-J-006 メンテを予定で出すと、出す口を押した時に届く会社の管理者へメールが 1 通ずつ。予定の日時の前は顧客の一覧にも帯にも出ない・運営の一覧は scheduled", async () => {
+  it("K997-J-006 メンテを予定で出すと、出す口を押した時に届く会社（この回の 2 社）の管理者へメールが 1 通ずつ。予定の日時の前は顧客の一覧にも帯にも出ない・運営の一覧は scheduled", async () => {
     const mail0 = t.mails.calls.length;
     const id = await make({
       kind: "maintenance",
@@ -139,8 +146,8 @@ describe("K-997 筋ごとのお知らせ", () => {
     const d = await publish(id);
     expect(d["state"]).toBe("scheduled");
     const sent = t.mails.calls.slice(mail0).filter((m) => m.subject.includes("夜のメンテナンス"));
-    expect(sent.length).toBeGreaterThanOrEqual(2);
-    expect(new Set(sent.map((m) => m.to)).size).toBe(sent.length);
+    expect(sent.length).toBe(2);
+    expect(new Set(sent.map((m) => m.to)).size).toBe(2);
     expect(await one(a.admin, id)).toBeUndefined();
     expect(await band(a.admin, id)).toBeUndefined();
   });
@@ -197,6 +204,9 @@ describe("K-997 筋ごとのお知らせ", () => {
     expect(await band(a.admin, listOnly)).toBeUndefined();
     expect(await band(a.admin, bandOnly)).toBeDefined();
     expect(await one(a.admin, bandOnly)).toBeUndefined();
+    await ok(
+      await t.call(takamoto, "POST", `/ops/notices/${bandOnly}/updates`, { state: "resolved", body: "直りました" }),
+    );
   });
 
   it("K997-J-010 出した後に題と本文を直すと顧客の一覧の字が変わる。誰にを変えようとすると 409・E-OPS-009 で、届く会社は変わらない", async () => {

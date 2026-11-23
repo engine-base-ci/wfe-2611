@@ -246,7 +246,7 @@ describe("K-1009 外す", () => {
   it("K1009-API-012 書けない：ops_members への書き込みを落とすと外すは 503・E-PAGE-003・revoked_at が空・パスキーが残る", async () => {
     const me = await admin("break-me");
     const p = await t.signedIn("break-p", ["inquiry"]);
-    const fix = await t.breakWrites("ops_members");
+    const fix = await t.breakWrites("ops_members", { member_id: p.p.memberId });
     try {
       const r = await del(me.token, p.p.memberId);
       expect(r.status).toBe(503);

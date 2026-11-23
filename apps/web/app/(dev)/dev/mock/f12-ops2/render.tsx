@@ -189,6 +189,19 @@ export function MockView({ id, theme }: { id: string; theme: Theme }): ReactNode
           <TemplateReleaseConfirm />
         </Ops>
       );
+    case "op-template-edit":
+      return (
+        <Ops
+          screen="ops-skills"
+          crumbs={[
+            { label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" },
+            { label: "ひな形", href: "/dev/mock/f12-ops2/oq-templates" },
+            { label: "種別の新しい版" },
+          ]}
+        >
+          <TemplateEditPage />
+        </Ops>
+      );
     case "oq-operations":
       return (
         <Ops

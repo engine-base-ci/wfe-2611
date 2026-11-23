@@ -183,10 +183,15 @@ describe("K-992 置き場と印", () => {
       [...items, { key: "retro", name: "振り返り", color_key: "sage", body_template: null }],
       ops,
     );
-    const w = await t.ws("版 2 の後");
-    expect((await t.kindRow(w.tenantId, "会議"))?.["color_key"]).toBe("amber");
-    expect(await t.kindRow(w.tenantId, "振り返り")).toBeDefined();
-    expect((await t.tenantDist(w.tenantId, "kind"))?.["version_in_use"]).toBe(v);
+    try {
+      const w = await t.ws("版 2 の後");
+      expect((await t.kindRow(w.tenantId, "会議"))?.["color_key"]).toBe("amber");
+      expect(await t.kindRow(w.tenantId, "振り返り")).toBeDefined();
+      expect((await t.tenantDist(w.tenantId, "kind"))?.["version_in_use"]).toBe(v);
+    } finally {
+      // 共用の DB：落ちても後のファイルの会社が版 2 で始まらないよう、今の版を戻す（置いた版の行は土台の afterAll が消す）
+      await t.f.admin.query("update distributions set current_version = $2 where id = $1", [kind.id, kind.version]);
+    }
   });
 
   it("K992-DB-006 中身の印：同じ中身は同じ印・名前を 1 字変えると違う・key だけ違う中身は同じ印", async () => {

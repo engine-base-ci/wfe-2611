@@ -25,12 +25,13 @@ import {
 
 const DIR = "f12-ops" as const;
 const MOCK = mockDir(DIR);
-/** 状態と持ち主の葉（切り方 1 章の画面の葉）。運ぶ（描く）のはこの葉 */
+/** 状態と持ち主の葉（切り方 1 章の画面の葉）。運ぶ（描く）のはこの葉。
+ *  後の葉の部品を使う状態（パスキーを付ける 4 つ・請求書の型 3 つ・ひな形の新しい版を直す 1 つ）は、部品を運ぶ葉の置き場に分けた（K-1003・K-1108・K-942） */
 const OWNER: Readonly<Record<string, string>> = {
   "op-list": "K-965",
   "op-list-empty": "K-965",
-  "op-list-pwned": "K-995",
-  "op-pwned": "K-995",
+  "op-list-pwned": "K-1019",
+  "op-pwned": "K-1019",
   "op-ws": "K-971",
   "op-ws-members": "K-971",
   "op-ws-billing": "K-971",

@@ -225,7 +225,7 @@ describe("K-949 問い合わせる", () => {
   });
 
   it("K949-API-013 DB が落ちると 503 E-PAGE-003・問い合わせも会話も書き込みも残らず、ログに内容の字が出ない", async () => {
-    const restore = await t.breakWrites("messages");
+    const restore = await t.breakWrites("messages", { tenant_id: w.tenantId });
     const before = await count();
     const conv = await t.n("select count(*) as n from conversations where tenant_id = $1", [w.tenantId]);
     const errs: string[] = [];

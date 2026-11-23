@@ -5,7 +5,7 @@
 // 版の行・会社の作った日・日割りの行は DB に直に置く（決める口を通さない準備）。プランの今の版・版の行は土台が afterAll で元に戻す（G-10）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Person } from "../fixture.js";
-import { PROPOSALS, STEP, startOpsPlans, type OpsPlans, type PlanKey } from "./ops-plans.harness.js";
+import { PLANS_PATH, PROPOSALS, STEP, startOpsPlans, type OpsPlans, type PlanKey } from "./ops-plans.harness.js";
 
 let t: OpsPlans;
 let ops: Person;
@@ -225,6 +225,21 @@ describe("K-1104 値段の案と同じ流れ", () => {
     };
     expect(await decideOf({ price_monthly: base.price + 1000, member_limit: base.members, trial_days: 45 })).toBe(45);
     expect(await decideOf({ price_monthly: base.price + 2000, member_limit: base.members })).toBe(45);
+  });
+
+  it("K1104-API-011 一覧：listOpsPlans の行は今の版の trial_days（整数）を持つ。版 1 だけなら 0・無料期間 30 日の版を足すと 30", async () => {
+    await closeOpen("team");
+    await resetVersions("team");
+    const teamTrial = async () => {
+      const r = await t.act(ops, "GET", PLANS_PATH);
+      expect(r.status, await r.clone().text()).toBe(200);
+      const rows = (await t.json(r)).data as Record<string, unknown>[];
+      for (const x of rows) expect(Number.isInteger(x["trial_days"])).toBe(true);
+      return rows.find((x) => x["plan_key"] === "team")!["trial_days"];
+    };
+    expect(await teamTrial()).toBe(0);
+    await addTrialVersion("team", 30);
+    expect(await teamTrial()).toBe(30);
   });
 });
 

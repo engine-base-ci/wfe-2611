@@ -185,7 +185,8 @@ describe("K-958 請求書の画面の中身（getBilling）", () => {
 
 describe("K-958 請求書の PDF（downloadInvoicePdf）", () => {
   it("K958-API-013 出した請求書の PDF は 200 { url, expires_at }。url は口の住所の頭で始まる期限つきの署名 URL・期限は 10 分の内", async () => {
-    const id = await t.invoice(w.tenantId, { month: jstMonth(-1), dueOn: jstDay(10) });
+    // 共有の会社 w の出した請求書は、試験ごとに月を分ける（K-981 の一意の索引 invoices_tenant_period_uq：同じ会社・同じ月に出した請求書は 1 枚）
+    const id = await t.invoice(w.tenantId, { month: jstMonth(-8), dueOn: jstDay(10) });
     const { r, b } = await pdf(id);
     expect(r.status).toBe(200);
     const d = b.data as Row;
@@ -197,7 +198,7 @@ describe("K-958 請求書の PDF（downloadInvoicePdf）", () => {
   });
 
   it("K958-API-014 別の会社の・無い・消した・出していない請求書は 404 E-PAGE-001 で、欄も details も付けない", async () => {
-    const theirs = await t.invoice(far.tenantId, { month: jstMonth(-1), dueOn: jstDay(10) });
+    const theirs = await t.invoice(far.tenantId, { month: jstMonth(-9), dueOn: jstDay(10) });
     const gone = await t.invoice(w.tenantId, { month: jstMonth(-5), dueOn: jstDay(-90), deleted: true });
     const draft = await t.invoice(w.tenantId, { month: jstMonth(0), dueOn: jstDay(40), issued: false });
     for (const id of [theirs, gone, draft, randomUUID()]) {

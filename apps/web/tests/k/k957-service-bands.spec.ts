@@ -7,6 +7,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { USER_PAIRS, USER_WIDTHS, matchUser, overflowX } from "./f12-user-match";
 import {
+  GONE,
   N_INCIDENT,
   N_MAINT,
   err,
@@ -167,11 +168,24 @@ test("K957-UI-006 帯が重なる：頭の 1 つだけを出し「ほか N 件�
   await expect(more).toHaveAttribute("href", "/notices");
 });
 
-test("K957-UI-007 「詳しく」でそのお知らせ 1 件（/notices/<id>）へ", async ({ page }) => {
+test("K957-UI-007 「詳しく」でそのお知らせ 1 件（/notices/<id>）へ。着いた画面にそのお知らせの題の見出しが出る（見つからないにならない）", async ({
+  page,
+}) => {
   await mockWith(page, withBands(maintBand()));
   await openAt(page);
   await page.locator(BAND).getByRole("button", { name: "詳しく", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/notices/${N_MAINT}$`));
+  const title = noticesWithUpdate().find((n) => n.id === N_MAINT)!.title;
+  await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+});
+
+test("K957-UI-014 帯だけのお知らせ（一覧の答えに無い notice_id）：帯に題と 2 行目は出るが「詳しく」は出さない（押すと見つからないになる行き先を作らない）", async ({
+  page,
+}) => {
+  await mockWith(page, withBands(incidentBand({ notice_id: GONE, title: "帯だけの障害のお知らせ" })));
+  await openAt(page);
+  await expect(page.locator(BAND)).toContainText("帯だけの障害のお知らせ");
+  await expect(page.locator(BAND).getByRole("button", { name: "詳しく", exact: true })).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------- 画面いっぱい

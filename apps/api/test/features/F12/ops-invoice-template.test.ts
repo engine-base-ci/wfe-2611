@@ -43,10 +43,13 @@ const put = async (body: unknown, o: { who?: Who; step?: number | null } = {}) =
   const r = await t.call(o.who ?? money, "PUT", PATH, body, o.step === null ? {} : { stepUpAgoSec: o.step ?? STEP });
   return { r, j: await t.json(r) };
 };
-const audits = () =>
+/** 運営の記録は追記専用（0003_audit.sql）で消せないので、各試験の頭の数（base）との差で数える */
+let base = 0;
+const rawAudits = () =>
   t.n("select count(*) as n from ops_audit_events where action = 'invoice_template.update' and target_tenant_id = $1", [
     OPS_TENANT,
   ]);
+const audits = async () => (await rawAudits()) - base;
 const saved = () => t.row<Row>("select * from ops_invoice_templates where tenant_id = $1", [OPS_TENANT]);
 
 beforeAll(async () => {
@@ -57,18 +60,10 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await clear();
-  await t.f.admin.query(
-    "delete from ops_audit_events where action = 'invoice_template.update' and target_tenant_id = $1",
-    [OPS_TENANT],
-  );
+  base = await rawAudits();
 });
 afterAll(async () => {
   await clear();
-  // この試験だけが書く記録（運営の会社の型を直した記録）を消す
-  await t.f.admin.query(
-    "delete from ops_audit_events where action = 'invoice_template.update' and target_tenant_id = $1",
-    [OPS_TENANT],
-  );
   await t.close();
 });
 
@@ -218,7 +213,7 @@ describe("K-1107 失敗と揺れ", () => {
   it("K1107-API-012 書けない：型の表への書き込みを落とすと 503・E-PAGE-003・値も版も前のまま・記録が増えない・ログに振込先の字が無い", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const restore = await t.breakWrites("ops_invoice_templates");
+    const restore = await t.breakWrites("ops_invoice_templates", { tenant_id: OPS_TENANT });
     try {
       const { r, j } = await put({ ...BODY, version: 0 });
       expect([r.status, j["code"]]).toEqual([503, "E-PAGE-003"]);

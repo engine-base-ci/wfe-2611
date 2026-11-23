@@ -190,7 +190,7 @@ describe("K-990 決める", () => {
     const team = await t.plan("team");
     const w = await t.ws("書けないチーム");
     const id = await t.proposal({ by: proposer, state: "waiting", price: team.price + 1000 });
-    const fix = await t.breakWrites("plan_versions");
+    const fix = await t.breakWrites("plan_versions", { plan_id: team.id });
     try {
       const r = await decide(decider, id);
       expect(r.status).toBe(503);

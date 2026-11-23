@@ -305,7 +305,7 @@ describe("K-969 守りと失敗", () => {
 
   it("K969-API-016 記録を書けない（DB が落ちる）：503・E-PAGE-003 で許可も残らない（同じ取引で戻る）。ログに理由の字が出ない", async () => {
     const g0 = await grants(w.tenantId);
-    const restore = await t.breakWrites("ops_audit_events");
+    const restore = await t.breakWrites("ops_audit_events", { target_tenant_id: w.tenantId });
     const logs: string[] = [];
     const orig = console.error;
     console.error = (...a: unknown[]) => void logs.push(a.map(String).join(" "));

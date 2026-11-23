@@ -211,7 +211,7 @@ describe("K-975 断る・失敗", () => {
   it("K975-API-013 鈴に書けない（G-15）：503・E-PAGE-003 で「返した」と言わない。返事の書き込み・状態・記録のどれも残らない（同じ取引で戻る）", async () => {
     const id = await t.asked(w, "落ちる");
     const [n0, s0] = [await msgs(id), (await inq(id))!.s];
-    const restore = await t.breakWrites("notifications");
+    const restore = await t.breakWrites("notifications", { tenant_id: w.tenantId });
     try {
       const x = await reply(id, { body: "届かない返事" });
       expect([x.r.status, x.b["code"]]).toEqual([503, "E-PAGE-003"]);

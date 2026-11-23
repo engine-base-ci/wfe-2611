@@ -24,7 +24,19 @@ beforeAll(async () => {
   opsAll = await t.ops("佐野");
   opsMoneyOnly = await t.ops("お金だけ", ["money"]);
 });
+/** 照合落ちのまま残る会社（except のほか・運営の会社を除く）に、確かめた印を管理者の接続で 1 行ずつ書く（出来事の表は追記専用なので足すだけ） */
+const ackOthers = (where: string, p: unknown[]) =>
+  t.f.admin.query(
+    `insert into security_events (tenant_id, kind_id, detail, occurred_at)
+     select e.tenant_id, 'pwned_check_acknowledged', '{}'::jsonb, greatest(now(), max(e.occurred_at) + interval '1 second')
+       from security_events e
+      where e.kind_id = 'pwned_check_unavailable' and e.tenant_id <> $1 and ${where}
+      group by e.tenant_id`,
+    [OPS_TENANT, ...p],
+  );
 afterAll(async () => {
+  // この回の会社を確かめた印にして、後の回・後のファイルの「確かめていない数」を汚さない
+  await ackOthers("e.tenant_id in (select id from tenants where name like $2)", [`${t.run} %`]);
   await t.close();
 });
 
@@ -177,16 +189,20 @@ describe("K-995 確かめた（ackOpsPwned）", () => {
     const b = await t.ws("後に確かめる");
     await t.pwned(a);
     await t.pwned(b);
+    // 共用の DB の、この 2 社のほかの確かめていない会社（前の試験・前の回の会社）を先に確かめた印にして、0 の筋を必ず通す
+    await ackOthers("e.tenant_id <> all($2::uuid[])", [[a.tenantId, b.tenantId]]);
+    // 確定前の申し込みの 1 行も remaining に入る（K-1110 が carry で足した）。まとめて確かめた印にしておく（無ければ 409 で何もしない）
+    await t.call(opsAll, "POST", "/ops/pwned/pending/ack", {});
     const ops0 = await acks(OPS_TENANT);
     const ra = await ack(a.tenantId);
     expect(ra.r.status).toBe(200);
-    expect((ra.b.data as Row)["remaining"]).toBeGreaterThanOrEqual(1);
+    expect((ra.b.data as Row)["remaining"]).toBe(1);
     expect(await acks(OPS_TENANT)).toBe(ops0);
     const rb = await ack(b.tenantId);
     expect(rb.r.status).toBe(200);
-    const left = (rb.b.data as Row)["remaining"] as number;
-    expect(left).toBe(await unchecked());
-    expect(await acks(OPS_TENANT)).toBe(left === 0 ? ops0 + 1 : ops0);
+    expect((rb.b.data as Row)["remaining"]).toBe(0);
+    expect(await unchecked()).toBe(0);
+    expect(await acks(OPS_TENANT)).toBe(ops0 + 1);
   });
 
   it("K995-API-008 時間の流れ：確かめた後にまた落ちると、その会社がまた一覧に出る（count 1・last_at は新しい出来事の時刻）", async () => {
@@ -242,7 +258,7 @@ describe("K-995 確かめた（ackOpsPwned）", () => {
   it("K995-API-012 失敗：印を書けない（DB が落ちる）と 503・E-PAGE-003。運営の記録も増えず、一覧に残る", async () => {
     const w = await t.ws("落ちる");
     await t.pwned(w);
-    const restore = await t.breakWrites("security_events");
+    const restore = await t.breakWrites("security_events", { tenant_id: w.tenantId });
     try {
       const { r, b } = await ack(w.tenantId);
       expect(r.status).toBe(503);

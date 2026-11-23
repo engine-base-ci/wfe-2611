@@ -5,7 +5,7 @@ export interface MockEntry {
   id: string;
   /** 下絵の番号（段 13 の下絵の表の no） */
   no: string;
-  screen: "ops-home" | "ops-tenant" | "ops-team" | "ops-billing" | "ops-skills";
+  screen: "ops-home" | "ops-tenant" | "ops-team";
   label: string;
   ticket: string;
   leaf: string;
@@ -150,69 +150,5 @@ export const MOCKS: readonly MockEntry[] = [
     label: "運営のログイン（パスキーで入る）",
     ticket: "K-946",
     leaf: "K-946",
-  },
-  {
-    id: "op-setup",
-    no: "9-6",
-    screen: "ops-team",
-    label: "パスキーを付ける（メールのリンクで開く・名前の欄・パスキーしか使えない）",
-    ticket: "K-1003",
-    leaf: "K-1003",
-  },
-  {
-    id: "op-setup-done",
-    no: "9-7",
-    screen: "ops-team",
-    label: "パスキーを付けた（運営のログインへ）",
-    ticket: "K-1003",
-    leaf: "K-1003",
-  },
-  {
-    id: "op-setup-invalid",
-    no: "9-8",
-    screen: "ops-team",
-    label: "パスキーを付ける：使えないリンク（期限切れ・使った）",
-    ticket: "K-1003",
-    leaf: "K-1003",
-  },
-  {
-    id: "op-setup-failed",
-    no: "9-9",
-    screen: "ops-team",
-    label: "パスキーを付ける：付けられなかった（もう一度）",
-    ticket: "K-1003",
-    leaf: "K-1003",
-  },
-  {
-    id: "op-invoice-template",
-    no: "12-5",
-    screen: "ops-billing",
-    label: "請求書の型の設定：見る（出す側の会社の情報・振込先・備考）",
-    ticket: "K-1108",
-    leaf: "K-1108",
-  },
-  {
-    id: "op-invoice-template-edit",
-    no: "12-6",
-    screen: "ops-billing",
-    label: "請求書の型の設定：直す",
-    ticket: "K-1108",
-    leaf: "K-1108",
-  },
-  {
-    id: "op-invoice-template-failed",
-    no: "12-7",
-    screen: "ops-billing",
-    label: "請求書の型の設定：保存できなかった（書いた値は残る）",
-    ticket: "K-1108",
-    leaf: "K-1108",
-  },
-  {
-    id: "op-template-edit",
-    no: "13-10",
-    screen: "ops-skills",
-    label: "ひな形の新しい版の中身を直している（今の版を写して 足す・直す・消す）",
-    ticket: "K-1111",
-    leaf: "K-1111",
   },
 ];

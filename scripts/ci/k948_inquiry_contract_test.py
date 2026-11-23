@@ -60,7 +60,7 @@ class UserInquiry(unittest.TestCase):
         self.assertEqual(k.output_fields("resolveMyInquiry"), MY_ROW)
 
     def test_K948_DC_006_attachment_upload(self) -> None:
-        """K948-DC-006 uploadInquiryAttachment：入力は name・content_type・size（全部必須）・size は 1〜10485760・種類は画像 4 つと PDF と zip。答えは id・upload_url・expires_at。関門に C4"""
+        """K948-DC-006 uploadInquiryAttachment：入力は name・content_type・size（全部必須）・size は 1〜10485760・種類は画像 4 つと PDF と zip。答えは id・upload_url・done_url・expires_at（体は置き場へ直に送り、上げ終わりを done_url に知らせる・K-950）。関門に C4"""
         self.assertEqual(k.input_fields("uploadInquiryAttachment"), {"name", "content_type", "size"})
         self.assertEqual(k.required_fields("uploadInquiryAttachment"), {"name", "content_type", "size"})
         size = k.input_prop("uploadInquiryAttachment", "size")
@@ -69,7 +69,7 @@ class UserInquiry(unittest.TestCase):
             set(k.input_prop("uploadInquiryAttachment", "content_type").get("enum", [])),
             {"image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf", "application/zip"},
         )
-        self.assertEqual(k.output_fields("uploadInquiryAttachment"), {"id", "upload_url", "expires_at"})
+        self.assertEqual(k.output_fields("uploadInquiryAttachment"), {"id", "upload_url", "done_url", "expires_at"})
         self.assertIn("C4", k.choke_points("uploadInquiryAttachment"))
 
     def test_K948_DC_007_write_ops_choke_points(self) -> None:
@@ -127,13 +127,16 @@ class Retire(unittest.TestCase):
             self.assertTrue(str(r.get("reason", "")).strip())
 
     def test_K948_DC_014_exports_gone_everywhere(self) -> None:
-        """K948-DC-014 書き出しの口の名前と道が、契約の表・目録・作った道・文書・生成の試験のどこにも無い（チケットの md は記録なので見ない）。親 K-72 の md の apis・tests にも無い"""
+        """K948-DC-014 書き出しの口の名前と道が、契約の表・目録・作った道・文書・生成の試験のどこにも無い（チケットの md は記録なので見ない・09_features は古い生成物なので見ない）。親 K-72 の md の apis・tests にも無い"""
         import subprocess
 
         out = subprocess.run(
             ["git", "grep", "-l", "-E", "exportOpsWorkspaces|exportOpsInvoices|ops/workspaces/export|ops/invoices/export|ops_workspaces_export|ops_invoices_export",
              "--", ".", ":!08_api/retired-endpoints.json", ":!01_hearing/*", ":!07_functional/段13-F12/*", ":!11_tickets/*",
-             ":!scripts/ci/k948_*"],
+             ":!scripts/ci/k948_*",
+             # 09_features/features.json は 05_flow/build_features.py の古い出力（11-13 から作り直されていない・作り手の目録 generated.json にも無い）。
+             # 今の契約の正本ではないので見ない（作り手の目録に入れるのはまとめ役への申し送り）
+             ":!09_features/*"],
             cwd=k.ROOT, capture_output=True, text=True,
         )
         self.assertEqual(out.stdout.strip(), "", out.stdout)

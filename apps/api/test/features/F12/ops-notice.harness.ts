@@ -52,6 +52,8 @@ export interface OpsNotices extends OpsWs {
   /** この回の行だけに絞る（題の頭） */
   mine: (rows: unknown) => Record<string, unknown>[];
   /** アプリの接続から関数を呼べなくし、返す関数で戻す（例 "app.ops_notices(text, text, integer)"） */
+  /** 関数の実行の許可を kaname_app から外して壊し、返す関数で戻す。共用の DB の関数を壊すので、壊している間に同じ関数を読む試験がほかにあると巻き込む。
+   *  いま app.ops_notices を壊すのは K977-API-009 だけ・同じ関数を読む試験を後の葉が足すときは、ここに書き足してから使う（ファイルは直列） */
   breakFn: (signature: string) => Promise<() => Promise<void>>;
 }
 
@@ -65,13 +67,7 @@ export async function startOpsNotices(prefix: string, hookFiles: readonly string
     await t.f.admin.query("delete from notice_updates where notice_id = any($1::uuid[])", ids);
     await t.f.admin.query("delete from status_incidents where notice_id = any($1::uuid[])", ids);
     await t.f.admin.query("delete from notice_deliveries where notice_id = any($1::uuid[])", ids);
-    await t.f.admin.query(
-      "delete from ops_audit_events where target_type = 'notices' and target_id = any($1::text[])",
-      [made],
-    );
-    await t.f.admin.query("delete from audit_events where target_type = 'notices' and target_id = any($1::text[])", [
-      made,
-    ]);
+    // 運営の記録・会社の記録・安全の記録（ops_audit_events・audit_events・security_events）は追記専用（0003_audit.sql の引き金）なので消さない。試験は前の数との差かその回の印で絞って数える
     await t.f.admin.query("delete from notices where id = any($1::uuid[])", ids);
   });
   // 口が作ったお知らせ（題の頭に run）も消す

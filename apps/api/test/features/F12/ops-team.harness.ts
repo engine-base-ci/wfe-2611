@@ -5,8 +5,8 @@
 //     ・signedIn：運営の人を作り、パスキーを付けて入った印を返す（K-944 の ops-login.test.ts と同じ形）
 //     ・stepUp：本人確認の取り直しの時刻を sessions に直に書く（K-944 の K944-API-004 と同じ形）
 //     ・mailsTo：関門 C6 の送り出し（login.harness.ts の偽の送り出し mails）のうち、その宛先の物
-//     ・breakWrites：表への書き込みで例外にする引き金を付け、返す関数で外す（ops-ws.harness.ts と同じ形）
-//   口が足した運営の人（メールの頭が run）は afterAll で運営の行・リンク・記録を消す（G-10）
+//     ・breakWrites：表への書き込みのうち、この試験の行だけで例外にする引き金を付け、返す関数で外す（ops-ws.harness.ts と同じ形）
+//   口が足した運営の人（メールの頭が run）は afterAll で運営の行・リンクを消す（記録は追記専用なので消さない・G-10）
 import { afterAll } from "vitest";
 import { randomUUID } from "node:crypto";
 import { failMailTo, mails, type SentMail } from "../F1/login.harness.js";
@@ -54,7 +54,9 @@ export interface Team {
   ) => Promise<{ member_id: string; ops_member_id: string; caps: string[]; revoked_at: Date | null } | undefined>;
   /** 運営の人を外したことにする（DB に直に） */
   revoke: (memberId: string) => Promise<void>;
-  breakWrites: (table: string) => Promise<() => Promise<void>>;
+  /** 表への書き込みのうち、only に当たる行（この試験の行）だけを例外にする引き金を付け、返す関数で外す。
+   *  only は { 列: 値 }（どれも等しい）か、NEW を使う SQL の式。表全体を落とさない（同じ DB のほかの試験を巻き込まない） */
+  breakWrites: (table: string, only: string | Record<string, string>) => Promise<() => Promise<void>>;
   /** 一覧の行のうち、この回の人（メールの頭が run）だけ */
   mine: (rows: unknown) => Record<string, unknown>[];
 }
@@ -77,8 +79,7 @@ export function setupTeam(prefix: string): Team {
       "delete from ops_setup_links where ops_member_id in (select id from ops_members where member_id = any($1::uuid[]))",
       [ids],
     );
-    await h.admin.query("delete from ops_audit_events where ops_member_id = any($1::uuid[])", [ids]);
-    await h.admin.query("delete from audit_events where actor_member_id = any($1::uuid[])", [ids]);
+    // 運営の記録・会社の記録・安全の記録（ops_audit_events・audit_events・security_events）は追記専用（0003_audit.sql の引き金）なので消さない。試験は前の数との差かその回の印で絞って数える
     await h.admin.query("delete from ops_members where member_id = any($1::uuid[])", [ids]);
   });
 
@@ -114,10 +115,19 @@ export function setupTeam(prefix: string): Team {
   const revoke: Team["revoke"] = async (memberId) => {
     await h.admin.query("update ops_members set revoked_at = now() where member_id = $1", [memberId]);
   };
-  const breakWrites: Team["breakWrites"] = async (table) => {
+  const breakWrites: Team["breakWrites"] = async (table, only) => {
     const fn = `test_break_${randomUUID().slice(0, 8)}`;
+    const when =
+      typeof only === "string"
+        ? only
+        : Object.entries(only)
+            .map(([k, v]) => {
+              if (!/^[a-z_]+$/.test(k)) throw new Error(`列の名前が違う: ${k}`);
+              return `new.${k}::text = '${v.replaceAll("'", "''")}'`;
+            })
+            .join(" and ");
     await h.admin.query(
-      `create function ${fn}() returns trigger language plpgsql as $$ begin raise exception '試験で壊した' using errcode = 'XX000'; end $$`,
+      `create function ${fn}() returns trigger language plpgsql as $$ begin if ${when} then raise exception '試験で壊した' using errcode = 'XX000'; end if; return new; end $$`,
     );
     await h.admin.query(
       `create trigger ${fn} before insert or update on ${table} for each row execute function ${fn}()`,

@@ -243,14 +243,12 @@ test.describe("K-976 担当・返す・メモ", () => {
     page,
     baseURL,
   }) => {
+    await page.clock.setFixedTime(new Date("2026-11-02T14:50:00Z")); // 日本の 11/02 23:50（0 時の手前でも明日は 11/03）
     const m = await open(page, baseURL, `?box=mine&id=${ID}`);
     m.on.update = () => ({ status: 200, body: { data: INBOX_A[0]! } });
     await page.getByRole("button", { name: "済みにする", exact: true }).click();
     await page.getByRole("combobox", { name: "後で", exact: true }).selectOption("tomorrow");
-    const tomorrow = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(
-      new Date(Date.now() + 86_400_000),
-    );
-    expect(m.bodies.update).toEqual([{ state: "done" }, { later_until: `${tomorrow}T09:00:00+09:00` }]);
+    expect(m.bodies.update).toEqual([{ state: "done" }, { later_until: "2026-11-03T09:00:00+09:00" }]);
   });
 
   test("K976-UI-013 ほかの人が担当：「佐野 さんが担当になりました」・［返す］［済みにする］は押せない形で押しても口を呼ばない・［社内メモにする］は押せる", async ({
@@ -282,6 +280,16 @@ test.describe("K-976 担当・返す・メモ", () => {
     await page.getByLabel(/返事/).fill("x");
     await page.getByRole("button", { name: "社内メモにする", exact: true }).click();
     expect(m.bodies.note).toEqual([{ body: "x" }]);
+  });
+  test("K976-UI-017 ［1 社を開く］：開いた 1 件の右の様子の［1 社を開く］は、その問い合わせのワークスペースの 1 社の画面（/ops/tenants/<workspace.id>）へのリンク", async ({
+    page,
+    baseURL,
+  }) => {
+    await open(page, baseURL, `?box=mine&id=${ID}`);
+    await expect(page.getByRole("link", { name: "1 社を開く", exact: true })).toHaveAttribute(
+      "href",
+      `/ops/tenants/${INBOX_A[0]!.workspace.id}`,
+    );
   });
 });
 

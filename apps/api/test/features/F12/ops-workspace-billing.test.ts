@@ -49,11 +49,8 @@ beforeAll(async () => {
   noMoney = await opsWho("問い合わせだけ", ["inquiry"]);
 });
 afterAll(async () => {
-  if (tenants.length) {
-    await b.f.admin.query("delete from ops_audit_events where target_tenant_id = any($1::uuid[])", [tenants]);
-    await b.f.admin.query("delete from audit_events where tenant_id = any($1::uuid[])", [tenants]);
-    await b.f.admin.query("delete from inquiries where tenant_id = any($1::uuid[])", [tenants]);
-  }
+  // 運営の記録・会社の記録・安全の記録（ops_audit_events・audit_events・security_events）は追記専用（0003_audit.sql の引き金）なので消さない。試験は前の数との差かその回の印で絞って数える
+  if (tenants.length) await b.f.admin.query("delete from inquiries where tenant_id = any($1::uuid[])", [tenants]);
   if (opsIds.length) await b.f.admin.query("delete from ops_members where member_id = any($1::uuid[])", [opsIds]);
   await b.close();
 });
@@ -104,7 +101,7 @@ describe("K-968 代わりにプランを変える", () => {
     expect(await currentKey(w)).toBe("business");
   });
 
-  it("K968-API-002 下げる：201・効くのは来月 1 日・日割り 0。今のプランは来月までチームのまま。頼みの行は 1 つ（頼んだ人は運営の人・予定）", async () => {
+  it("K968-API-002 下げる：201・効くのは来月 1 日・日割り 0。今のプランは来月までビジネスのまま。頼みの行は 1 つ（頼んだ人は運営の人・予定）", async () => {
     const w = await world("下げる", "business");
     const { r, j } = await change(w.tenantId, { plan_key: "team", inquiry_id: await inquiry(w) });
     expect(r.status, JSON.stringify(j)).toBe(201);
@@ -274,7 +271,7 @@ describe("K-968 守りと失敗", () => {
   it("K968-API-013 書けない（DB が落ちる）：503・E-PAGE-003。契約・頼み・記録のどれも残らない（同じ取引で戻る）", async () => {
     const w = await world("落ちる");
     const q = await inquiry(w);
-    const restore = await b.breakWrites("plan_change_requests");
+    const restore = await b.breakWrites("plan_change_requests", { tenant_id: w.tenantId });
     try {
       const x = await change(w.tenantId, { plan_key: "business", inquiry_id: q });
       expect([x.r.status, x.j["code"]]).toEqual([503, "E-PAGE-003"]);

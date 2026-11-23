@@ -159,7 +159,7 @@ describe("K-977 一覧", () => {
 });
 
 describe("K-977 1 件", () => {
-  it("K977-API-011 1 件の形：200・鍵はちょうど 15・本文・メンテの時間 { from, to }・影響・障害の今の状態・続報は古い順 { state, body, at }", async () => {
+  it("K977-API-011 1 件の形：200・鍵はちょうど 16・本文・メンテの時間 { from, to }・影響・障害の今の状態・続報は古い順 { state, body, at }", async () => {
     const id = await t.notice({
       title: "メンテと障害",
       kind: "incident",
@@ -191,23 +191,21 @@ describe("K-977 1 件", () => {
     expect([d["incident_state"], d["maintenance"], d["updates"]]).toEqual([null, null, []]);
   });
 
-  it("K977-API-013 出すと届く数：ワークスペースを選ぶ下書きは { workspaces 2, members 4 }（2 社・各 2 人）。止めた人（status が active でない）は数えない", async () => {
+  it("K977-API-013 出すと届く数：ワークスペースを選ぶ下書きは { workspaces 2, members 4 }（2 社・各 2 人）。抜けた人（status left・active でない）は数えない", async () => {
     const id = await t.notice({ title: "届く数", tenantIds: [a.tenantId, b.tenantId] });
     expect(((await one(id)).b.data as Json)["reach"]).toEqual({ workspaces: 2, members: 4 });
     const extra = await t.member(a, "抜けた人");
-    await t.f.admin.query("update tenant_memberships set status = 'removed' where member_id = $1", [extra.id]);
+    await t.f.admin.query("update tenant_memberships set status = 'left' where member_id = $1", [extra.id]);
     expect(((await one(id)).b.data as Json)["reach"]).toEqual({ workspaces: 2, members: 4 });
   });
 
-  it("K977-API-014 全部向けの届く数：この回の 2 社を含む数（2 以上）・運営の会社は数えない", async () => {
+  it("K977-API-014 全部向けの届く数：この回の 2 社を含む数（2 以上）・運営の会社は数えない（運営の会社と 1 社を選ぶと 1 社）", async () => {
+    // 共用の DB でほかの試験が同じ間に会社を作る・消すので、全社の数とは比べない
     const id = await t.notice({ title: "全部の届く数" });
     const reach = ((await one(id)).b.data as Json)["reach"] as { workspaces: number; members: number };
-    const customers = await t.n(
-      "select count(*) as n from tenants where deleted_at is null and half_made_at is null and id <> $1",
-      [OPS_TENANT],
-    );
-    expect(reach.workspaces).toBe(customers);
     expect(reach.workspaces).toBeGreaterThanOrEqual(2);
+    const withOps = await t.notice({ title: "運営の会社を含む", tenantIds: [OPS_TENANT, a.tenantId] });
+    expect(((await one(withOps)).b.data as Json)["reach"]).toEqual({ workspaces: 1, members: 2 });
   });
 
   it("K977-API-015 見えない 1 件：消した・無い id・顧客の会社の行は 404 で field・details・detail が無い", async () => {

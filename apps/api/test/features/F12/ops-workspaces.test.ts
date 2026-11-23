@@ -378,3 +378,22 @@ describe("K-963 守りと失敗", () => {
     }
   });
 });
+
+describe("K-963 顧客の側と同じ決め（K-961・K-954）", () => {
+  it("K963-API-021 人数とプランは顧客の側と同じ関数で決める：ゲスト（役割 requester）を足しても人数と PC の total は増えない。来月 1 日から下げる予定の契約を足しても、プランは今のチームのまま", async () => {
+    const w = await t.ws("ゲストと予定", { plan: "team", members: 3 });
+    const before = rowOf(await mine(), w)!;
+    expect(before["members"]).toEqual({ count: 3, limit: 10 });
+    await t.member(w, "先方の人", { role: "requester" });
+    await t.f.admin.query(
+      `insert into subscriptions (tenant_id, plan_id, status_id, started_at)
+       values ($1, (select id from plans where tenant_id = $2 and key = 'free' and deleted_at is null), 'active',
+               (date_trunc('month', (now() at time zone 'Asia/Tokyo')) + interval '1 month') at time zone 'Asia/Tokyo')`,
+      [w.tenantId, OPS_TENANT],
+    );
+    const after = rowOf(await mine(), w)!;
+    expect(after["members"]).toEqual({ count: 3, limit: 10 });
+    expect((after["pc"] as Row)["total"]).toBe((before["pc"] as Row)["total"]);
+    expect(after["plan_name"]).toBe("チーム");
+  });
+});

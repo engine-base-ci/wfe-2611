@@ -94,7 +94,7 @@ test.describe("K-991 一覧と作る", () => {
     expect(count(m, "GET /api/v1/ops/plans")).toBe(1);
   });
 
-  test("K991-UI-007 新しい案を下書きに：作る頁 → 下書きにする → POST の体 → 案の頁・影響の口 1 回", async ({
+  test("K991-UI-007 新しい案を下書きに：作る頁 → 下書きにする → POST の体（無料期間を変えたら trial_days）→ 案の頁・影響の口 1 回", async ({
     page,
     baseURL,
   }) => {
@@ -111,6 +111,8 @@ test.describe("K-991 一覧と作る", () => {
     await expect(page).toHaveURL(/\/ops\/skills\/plans\/new\?plan=team$/);
     await page.getByLabel("値段（月・税別）", { exact: true }).fill("18000");
     await page.getByLabel("人数", { exact: true }).fill("12");
+    await expect(page.getByLabel("無料期間（日）", { exact: true })).toHaveValue("0");
+    await page.getByLabel("無料期間（日）", { exact: true }).fill("14");
     await page.getByLabel("理由", { exact: true }).fill("人数の上限に当たる会社が多いため");
     await btn(page, "下書きにする").click();
     await expect(page).toHaveURL(new RegExp(`/ops/skills/plans/proposals/${PROPOSAL_ID}$`));
@@ -122,6 +124,7 @@ test.describe("K-991 一覧と作る", () => {
         existing_policy: "after_days",
         notice_days: 90,
         new_from: null,
+        trial_days: 14,
         reason: "人数の上限に当たる会社が多いため",
       },
     ]);
@@ -304,5 +307,15 @@ test.describe("K-991 記録・読めない・幅", () => {
     await expect(page.getByText(evil, { exact: false }).first()).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { __k991?: number }).__k991)).toBeUndefined();
     expect(await page.locator("main").innerText()).not.toMatch(FORBIDDEN);
+  });
+  test("K991-UI-020 一覧に無い案：案の一覧（100 件まで）に id が無いと「見つかりませんでした」（E-PAGE-001）・変わることの区画は出さない", async ({
+    page,
+    baseURL,
+  }) => {
+    const m = await open(page, baseURL, ONE);
+    m.on.proposals = () => ({ status: 200, body: { data: [] } });
+    await page.reload();
+    await expect(page.getByText("見つかりませんでした", { exact: false }).first()).toBeVisible();
+    await expect(page.locator(".k-op-card")).toHaveCount(0);
   });
 });

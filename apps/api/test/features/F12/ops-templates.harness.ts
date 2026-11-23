@@ -62,9 +62,7 @@ export async function startOpsTemplates(prefix: string, hookFiles: readonly stri
       .map((r) => r.id)
       .filter((id) => !versionsBefore.has(id));
     if (added.length) await t.f.admin.query("delete from distribution_versions where id = any($1::uuid[])", [added]);
-    await t.f.admin.query("delete from ops_audit_events where target_type = 'distributions' and payload->>'run' = $1", [
-      t.run,
-    ]);
+    // 運営の記録・会社の記録・安全の記録（ops_audit_events・audit_events・security_events）は追記専用（0003_audit.sql の引き金）なので消さない。試験は前の数との差かその回の印で絞って数える
   });
 
   const dist: OpsTemplates["dist"] = async (part) => {

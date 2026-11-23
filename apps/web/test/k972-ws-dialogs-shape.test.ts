@@ -112,4 +112,19 @@ describe("K-972 止める", () => {
     ).toEqual([["band"], ["list"], ["band", "list"]]);
     expect(noticeBody({ title: "  ", body: "本文", where: "band" })).toBeNull();
   });
+  it("K972-UN-006 お知らせを送るの体（誰に）：みんな（既定）は admins_only を付けない・管理者だけ × 一覧は admins_only true と ['list']・管理者だけ × 帯・どちらもは null（送らない・D-156.57）", () => {
+    expect(noticeBody({ title: "題", body: "本文", where: "list" })).toEqual({
+      title: "題",
+      body: "本文",
+      placements: ["list"],
+    });
+    expect(noticeBody({ title: "題", body: "本文", where: "list", to: "admins" })).toEqual({
+      title: "題",
+      body: "本文",
+      placements: ["list"],
+      admins_only: true,
+    });
+    expect(noticeBody({ title: "題", body: "本文", where: "band", to: "admins" })).toBeNull();
+    expect(noticeBody({ title: "題", body: "本文", where: "both", to: "admins" })).toBeNull();
+  });
 });
