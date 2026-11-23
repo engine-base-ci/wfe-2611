@@ -17,6 +17,7 @@
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withTenant, type TenantContext } from "@kaname/db/context";
 import { makeFixture, type Fixture } from "../fixture.js";
 import { asG, asJson, asM, count, failOn, guest, hasNoDetail, inbox, mails, make, n, request, requestMsg, useHooks, world, type Json, type P, type World } from "./portal-world.js";
 
@@ -344,5 +345,30 @@ describe("K-907 グループの依頼を読む（getPortalRequest）", () => {
     const id = await idOf(await post(a, { ...ok, body: text }));
     const d = (await asJson(await get(a, id))).data as { messages: { text: string }[] };
     expect(d.messages[0]!.text).toBe(text);
+  });
+});
+
+describe("K-907 行の守り（ゲストが依頼の表に書ける形）", () => {
+  it("K907-API-021 守り：ゲストの文脈で client_requests に足せるのは「自分のグループ・client_id 空・state new・出した人は本人」の行だけ。別のグループ・他人を出した人にした行・state が new でない行・出した人の印が無い行は断られ、直す・消すは 0 行（自分の依頼も）", async () => {
+    const w = await world(f, "021");
+    const a = await guest(f, w, "山田", w.gA);
+    const mine = await request(f, w, w.gA, a, {});
+    const c: TenantContext = { tenantId: w.tenantId, userId: a.id, role: "client", stepUpAt: null };
+    const attempt = async (sql: string, p: unknown[]): Promise<number | "denied"> => {
+      try {
+        return await withTenant(f.pool, c, async (cl) => (await cl.query(sql, p)).rowCount ?? 0);
+      } catch (e) {
+        if (/row-level security|permission denied/.test(String(e))) return "denied";
+        throw e;
+      }
+    };
+    const ins = "insert into client_requests (tenant_id, guest_group_id, client_id, title, state, created_by) values ($1, $2, null, 'x', $3, $4)";
+    expect(await attempt(ins, [w.tenantId, w.gA, "new", a.id]), "自分のグループ・new・本人").toBe(1);
+    expect(await attempt(ins, [w.tenantId, w.gB, "new", a.id]), "別のグループ").toBe("denied");
+    expect(await attempt(ins, [w.tenantId, w.gA, "new", w.boss.id]), "他人を出した人にする").toBe("denied");
+    expect(await attempt(ins, [w.tenantId, w.gA, "ticketed", a.id]), "new でない").toBe("denied");
+    expect(await attempt(ins, [w.tenantId, w.gA, "new", null]), "出した人の印なし").toBe("denied");
+    expect(await attempt("update client_requests set title = 'y' where id = $1", [mine]), "直す").toBe(0);
+    expect(await attempt("delete from client_requests where id = $1", [mine]), "消す").toBe(0);
   });
 });

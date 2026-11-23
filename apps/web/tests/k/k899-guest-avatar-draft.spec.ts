@@ -70,7 +70,8 @@ function seen(w: World): { draft: typeof DRAFT | null; reply: string | null } {
   return { draft: w.draft, reply: w.reply };
 }
 const posts = (w: World) => w.calls.filter((c) => c.method === "POST" && /\/draft$/.test(c.path));
-const send = (route: Route, r: Reply) => route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+const send = (route: Route, r: Reply) =>
+  route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
 
 async function mockWorld(page: Page, w: World) {
   await page.route(/127\.0\.0\.1:38617/, (r) => r.fulfill({ status: 404, body: "" }));
@@ -82,10 +83,48 @@ async function mockWorld(page: Page, w: World) {
     if (!/^\/api\/v1\/client_requests/.test(p)) return send(route, ok([]));
     w.calls.push({ method, path: p, body: req.postData() });
     if (method === "GET" && p === "/api/v1/client_requests")
-      return send(route, ok({ items: [{ id: RID, title: "12 月分の作業報告書もほしい", from_name: "鈴木 健太 様", group_name: "セイコー株式会社（ゲスト）", route_name: "EG 営業", created_at: "2026-11-23T01:20:00Z", state: "new" }], counts: { live: 1 } }));
+      return send(
+        route,
+        ok({
+          items: [
+            {
+              id: RID,
+              title: "12 月分の作業報告書もほしい",
+              from_name: "鈴木 健太 様",
+              group_name: "セイコー株式会社（ゲスト）",
+              route_name: "EG 営業",
+              created_at: "2026-11-23T01:20:00Z",
+              state: "new",
+            },
+          ],
+          counts: { live: 1 },
+        }),
+      );
     if (method === "GET") {
       const up = seen(w);
-      return send(route, ok({ request: { id: RID, title: "12 月分の作業報告書もほしい", from_name: "鈴木 健太 様", group_name: "セイコー株式会社（ゲスト）", route_name: "EG 営業", body: w.body, state: "new", created_at: "2026-11-23T01:20:00Z" }, messages: [], routes: [{ id: "g-eg", name: "EG 営業" }], can_act: true, pc_connected: w.pc, ticket_draft: up.draft, reply_draft: up.reply, questions: up.draft ? QUESTIONS : [], route_suggestion: up.draft ? SUGGEST : null }));
+      return send(
+        route,
+        ok({
+          request: {
+            id: RID,
+            title: "12 月分の作業報告書もほしい",
+            from_name: "鈴木 健太 様",
+            group_name: "セイコー株式会社（ゲスト）",
+            route_name: "EG 営業",
+            body: w.body,
+            state: "new",
+            created_at: "2026-11-23T01:20:00Z",
+          },
+          messages: [],
+          routes: [{ id: "g-eg", name: "EG 営業" }],
+          can_act: true,
+          pc_connected: w.pc,
+          ticket_draft: up.draft,
+          reply_draft: up.reply,
+          questions: up.draft ? QUESTIONS : [],
+          route_suggestion: up.draft ? SUGGEST : null,
+        }),
+      );
     }
     if (method === "POST" && /\/draft$/.test(p)) {
       if (w.hold) return never();
@@ -109,9 +148,13 @@ async function open(page: Page, w: World, width = 1440) {
 }
 const card = (page: Page) => page.getByRole("region", { name: "チケットの案", exact: true });
 const reply = (page: Page) => page.getByRole("textbox", { name: "返事", exact: true });
-const overflowX = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const overflowX = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-for (const [mock, pc] of [["rq-new", true], ["rq-new-ps0", false]] as const) {
+for (const [mock, pc] of [
+  ["rq-new", true],
+  ["rq-new-ps0", false],
+] as const) {
   for (const width of MATCH_WIDTHS) {
     test(`K899-UI-001 ${mock} 幅 ${width}：本物の画面の案の区画が下絵と一致する`, async ({ browser }) => {
       const u = await person();
@@ -268,7 +311,9 @@ for (const width of [375, 768, 1440]) {
   });
 }
 
-test("K899-UI-015 案が届く：「案を作る」の後 5 秒おきに読み直し、案が入れば出す（作っている間の文は消え・案が届いたら読み直しを止める）", async ({ page }) => {
+test("K899-UI-015 案が届く：「案を作る」の後 5 秒おきに読み直し、案が入れば出す（作っている間の文は消え・案が届いたら読み直しを止める）", async ({
+  page,
+}) => {
   await page.clock.install({ time: new Date("2026-11-23T09:00:00+09:00") });
   const w = world({ draft: null, reply: null, later: { draft: DRAFT, reply: REPLY }, arriveAtRead: 2 });
   await open(page, w);
@@ -288,14 +333,18 @@ test("K899-UI-015 案が届く：「案を作る」の後 5 秒おきに読み�
   expect(reads(), "届いたら読み直しを止める").toBe(after);
 });
 
-test("K899-UI-016 案が 2 分たっても来ない：文「案がまだ届いていません。もう一度「案を作る」を押してください。」が出て読み直しを止め、ボタンが押し直せる形に戻る", async ({ page }) => {
+test("K899-UI-016 案が 2 分たっても来ない：文「案がまだ届いていません。もう一度「案を作る」を押してください。」が出て読み直しを止め、ボタンが押し直せる形に戻る", async ({
+  page,
+}) => {
   await page.clock.install({ time: new Date("2026-11-23T09:00:00+09:00") });
   const w = world({ draft: null, reply: null });
   await open(page, w);
   await page.getByRole("button", { name: "案を作る", exact: true }).click();
   await expect(page.getByText("案を作っています…", { exact: true })).toBeVisible();
   await page.clock.runFor(125_000);
-  await expect(page.getByText("案がまだ届いていません。もう一度「案を作る」を押してください。", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("案がまだ届いていません。もう一度「案を作る」を押してください。", { exact: true }),
+  ).toBeVisible();
   const reads = w.calls.filter((c) => c.method === "GET" && /\/client_requests\/[^/]+$/.test(c.path)).length;
   expect(reads, "5 秒おき・最大 24 回の読み直し（2 分）").toBeLessThanOrEqual(26);
   await page.clock.runFor(60_000);
@@ -303,7 +352,9 @@ test("K899-UI-016 案が 2 分たっても来ない：文「案がまだ届い�
   await expect(page.getByRole("button", { name: "案を作る", exact: true })).toBeEnabled();
 });
 
-test("K899-UI-017 「案を作る」の口の断り：409・E-GST-142（案をもう作っている）は「案を作っています…」に変わり読み直す／409・E-GST-141（PC がつながっていない）は「PC がつながると分身が案を出します」／409・E-GST-140（もう決まっている）は「この依頼はもう決まっています」", async ({ page }) => {
+test("K899-UI-017 「案を作る」の口の断り：409・E-GST-142（案をもう作っている）は「案を作っています…」に変わり読み直す／409・E-GST-141（PC がつながっていない）は「PC がつながると分身が案を出します」／409・E-GST-140（もう決まっている）は「この依頼はもう決まっています」", async ({
+  page,
+}) => {
   const e142: Reply = { status: 409, body: { error: "conflict", code: "E-GST-142", details: [] } };
   const w = world({ draft: null, reply: null, once: { draft: e142 } });
   await open(page, w);

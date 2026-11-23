@@ -28,7 +28,7 @@ const GG_NEW = "0193c5a0-0000-7000-8000-00000000f003";
 const SEIKO = "セイコー株式会社（ゲスト）";
 const KYOGI = "京蟻システム株式会社（ゲスト）";
 const SORA = "株式会社ソラ（ゲスト）";
-const DUP_TEXT = "同じ名前のゲストのグループがあります。別の名前にするか、招くの小窓でそのグループを選んでください";
+const DUP_TEXT = "同じ名前のゲストのグループがあります。別の名前にしてください";
 
 // ---------------------------------------------------------------- 口の答え
 const person = (id: string, name: string, email: string, role = "member") => ({
@@ -47,8 +47,21 @@ const person = (id: string, name: string, email: string, role = "member") => ({
 const membersReply = () => ({
   data: {
     groups: [
-      { id: G_SALES, code: "EG", name: "営業", members: [person("p1", "高本 聖斗", "takamoto@engine-base.example", "admin"), person("p3", "鈴木 一郎", "suzuki@engine-base.example")] },
-      { id: G_DEV, code: "JD", name: "受託開発", members: [person("p2", "佐藤 花子", "sato@engine-base.example", "manager")] },
+      {
+        id: G_SALES,
+        code: "EG",
+        name: "営業",
+        members: [
+          person("p1", "高本 聖斗", "takamoto@engine-base.example", "admin"),
+          person("p3", "鈴木 一郎", "suzuki@engine-base.example"),
+        ],
+      },
+      {
+        id: G_DEV,
+        code: "JD",
+        name: "受託開発",
+        members: [person("p2", "佐藤 花子", "sato@engine-base.example", "manager")],
+      },
     ],
     invitations: [],
     alerts: [],
@@ -85,7 +98,10 @@ interface Reply {
   status: number;
   body: unknown;
 }
-const err = (status: number, code: string): Reply => ({ status, body: { error: code.toLowerCase(), code, details: [] } });
+const err = (status: number, code: string): Reply => ({
+  status,
+  body: { error: code.toLowerCase(), code, details: [] },
+});
 interface GMock {
   groups: GGroup[];
   reads: { members: number; guests: number };
@@ -117,15 +133,29 @@ async function mockGuests(page: Page): Promise<GMock> {
       invite: (b) => {
         const emails = (b["emails"] as string[]) ?? [];
         const g = mk.groups.find((x) => x.id === b["guest_group_id"]);
-        if (g)
-          g.invitations.push(...emails.map((e, i) => ({ id: `n${i}`, email: e, left_days: 7 })));
-        return { status: 201, body: { data: { invitations: emails.map((e, i) => ({ id: `n${i}`, email: e, expires_at: "2026-11-30T09:00:00Z", mail: "sent" })) } } };
+        if (g) g.invitations.push(...emails.map((e, i) => ({ id: `n${i}`, email: e, left_days: 7 })));
+        return {
+          status: 201,
+          body: {
+            data: {
+              invitations: emails.map((e, i) => ({
+                id: `n${i}`,
+                email: e,
+                expires_at: "2026-11-30T09:00:00Z",
+                mail: "sent",
+              })),
+            },
+          },
+        };
       },
       create: (b) => {
         const g: GGroup = {
           id: GG_NEW,
           name: String(b["name"]),
-          request_scope: { id: String(b["request_scope_id"]), name: b["request_scope_id"] === G_DEV ? "受託開発" : "営業" },
+          request_scope: {
+            id: String(b["request_scope_id"]),
+            name: b["request_scope_id"] === G_DEV ? "受託開発" : "営業",
+          },
           guests: [],
           invitations: [],
         };
@@ -136,27 +166,30 @@ async function mockGuests(page: Page): Promise<GMock> {
     },
   };
   await page.route(/127\.0\.0\.1:38617/, (r) => r.fulfill({ status: 404, body: "" }));
-  await page.route(/\/api\/v1\/(workspace\/members|guest-groups|invitations)(\?|$)/, async (route: Route, req: Request) => {
-    const p = new URL(req.url()).pathname;
-    let reply: Reply;
-    if (req.method() === "GET" && p.endsWith("/workspace/members")) {
-      mk.reads.members++;
-      reply = { status: 200, body: membersReply() };
-    } else if (req.method() === "GET" && p.endsWith("/guest-groups")) {
-      mk.reads.guests++;
-      reply = mk.on.guests();
-    } else if (req.method() === "POST" && p.endsWith("/guest-groups")) {
-      const b = req.postDataJSON() as Record<string, unknown>;
-      mk.creates.push(b);
-      reply = mk.on.create(b);
-    } else if (req.method() === "POST" && p.endsWith("/invitations")) {
-      const b = req.postDataJSON() as Record<string, unknown>;
-      mk.invites.push({ body: b, key: req.headers()["idempotency-key"] });
-      await mk.gate;
-      reply = mk.on.invite(b);
-    } else return route.fallback();
-    await route.fulfill({ status: reply.status, contentType: "application/json", body: JSON.stringify(reply.body) });
-  });
+  await page.route(
+    /\/api\/v1\/(workspace\/members|guest-groups|invitations)(\?|$)/,
+    async (route: Route, req: Request) => {
+      const p = new URL(req.url()).pathname;
+      let reply: Reply;
+      if (req.method() === "GET" && p.endsWith("/workspace/members")) {
+        mk.reads.members++;
+        reply = { status: 200, body: membersReply() };
+      } else if (req.method() === "GET" && p.endsWith("/guest-groups")) {
+        mk.reads.guests++;
+        reply = mk.on.guests();
+      } else if (req.method() === "POST" && p.endsWith("/guest-groups")) {
+        const b = req.postDataJSON() as Record<string, unknown>;
+        mk.creates.push(b);
+        reply = mk.on.create(b);
+      } else if (req.method() === "POST" && p.endsWith("/invitations")) {
+        const b = req.postDataJSON() as Record<string, unknown>;
+        mk.invites.push({ body: b, key: req.headers()["idempotency-key"] });
+        await mk.gate;
+        reply = mk.on.invite(b);
+      } else return route.fallback();
+      await route.fulfill({ status: reply.status, contentType: "application/json", body: JSON.stringify(reply.body) });
+    },
+  );
   return mk;
 }
 
@@ -169,7 +202,9 @@ async function openMembers(page: Page, token: string, width = 1440, path = "/mem
 const tabs = (page: Page) => page.getByRole("navigation", { name: "メンバーとゲスト", exact: true });
 async function openGuests(page: Page, token: string, width = 1440): Promise<void> {
   await openMembers(page, token, width);
-  await tabs(page).getByRole("link", { name: /^ゲスト \d+$/ }).click();
+  await tabs(page)
+    .getByRole("link", { name: /^ゲスト \d+$/ })
+    .click();
   await expect(page.locator(SEC).getByRole("heading", { name: "ゲスト", level: 1, exact: true })).toBeVisible();
   await expect(page.locator(".k-inv-group")).toHaveCount(2);
 }
@@ -215,24 +250,35 @@ const PAIRS = (
 const STATES: Record<string, (page: Page, mk: GMock) => Promise<void>> = {
   "mb-list": async () => {},
   "mb-guests": async (page) => {
-    await tabs(page).getByRole("link", { name: /^ゲスト \d+$/ }).click();
+    await tabs(page)
+      .getByRole("link", { name: /^ゲスト \d+$/ })
+      .click();
     await expect(page.locator(".k-inv-group")).toHaveCount(2);
   },
   "mb-add": async (page) => {
-    await tabs(page).getByRole("link", { name: /^ゲスト \d+$/ }).click();
+    await tabs(page)
+      .getByRole("link", { name: /^ゲスト \d+$/ })
+      .click();
     await openInvite(page);
     await addMail(page, "sano@seiko.example");
     await groupField(page).selectOption(SEIKO);
-    await page.locator(DLG).getByLabel("ひとこと（任意）").fill("請求書のご確認と、ご依頼の受け付けをこちらでお願いします");
+    await page
+      .locator(DLG)
+      .getByLabel("ひとこと（任意）")
+      .fill("請求書のご確認と、ご依頼の受け付けをこちらでお願いします");
   },
   "mb-add-group-new": async (page) => {
-    await tabs(page).getByRole("link", { name: /^ゲスト \d+$/ }).click();
+    await tabs(page)
+      .getByRole("link", { name: /^ゲスト \d+$/ })
+      .click();
     await openInvite(page);
     await groupField(page).selectOption("＋ 新しいゲストのグループを作る");
     await page.getByLabel("名前").fill(SORA);
   },
   "mb-add-created": async (page) => {
-    await tabs(page).getByRole("link", { name: /^ゲスト \d+$/ }).click();
+    await tabs(page)
+      .getByRole("link", { name: /^ゲスト \d+$/ })
+      .click();
     await openInvite(page);
     await addMail(page, "nakano@sora.example");
     await groupField(page).selectOption("＋ 新しいゲストのグループを作る");
@@ -241,17 +287,27 @@ const STATES: Record<string, (page: Page, mk: GMock) => Promise<void>> = {
     await expect(page.locator(DLG)).toContainText(`ゲストのグループ「${SORA}」を作りました`);
   },
   "mb-add-from-group": async (page) => {
-    await tabs(page).getByRole("link", { name: /^ゲスト \d+$/ }).click();
-    await page.locator(".k-inv-group").filter({ hasText: KYOGI }).getByRole("button", { name: "＋ このゲストのグループに招く", exact: true }).click();
+    await tabs(page)
+      .getByRole("link", { name: /^ゲスト \d+$/ })
+      .click();
+    await page
+      .locator(".k-inv-group")
+      .filter({ hasText: KYOGI })
+      .getByRole("button", { name: "＋ このゲストのグループに招く", exact: true })
+      .click();
     await page.locator(DLG).getByLabel("メール").fill("kato@kyogi.example");
   },
   "mb-group-new": async (page) => {
-    await tabs(page).getByRole("link", { name: /^ゲスト \d+$/ }).click();
+    await tabs(page)
+      .getByRole("link", { name: /^ゲスト \d+$/ })
+      .click();
     await page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true }).click();
   },
   "mb-group-new-dup": async (page, mk) => {
     mk.on.create = () => err(409, "E-GST-002");
-    await tabs(page).getByRole("link", { name: /^ゲスト \d+$/ }).click();
+    await tabs(page)
+      .getByRole("link", { name: /^ゲスト \d+$/ })
+      .click();
     await page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true }).click();
     await page.getByLabel("名前").fill(SEIKO);
     await page.getByLabel(/^依頼が届く社内のグループ/).selectOption("経理");
@@ -261,7 +317,9 @@ const STATES: Record<string, (page: Page, mk: GMock) => Promise<void>> = {
 };
 for (const [id, drive] of Object.entries(STATES)) {
   for (const w of MATCH_WIDTHS) {
-    test(`K874-UI-001 ${id} 幅 ${w}：外枠の中の本文（タブ・見出し・グループのカード・小窓・誤り）の位置と大きさと字がモックと合う`, async ({ browser }) => {
+    test(`K874-UI-001 ${id} 幅 ${w}：外枠の中の本文（タブ・見出し・グループのカード・小窓・誤り）の位置と大きさと字がモックと合う`, async ({
+      browser,
+    }) => {
       const { bad, rows } = await matchMock(
         browser,
         id,
@@ -280,11 +338,16 @@ for (const [id, drive] of Object.entries(STATES)) {
 }
 
 // ---------------------------------------------------------------- タブ・読む
-test("K874-UI-002 開くと口を 1 回ずつ並べて読む（直列にしない）・タブは「メンバー 3」「ゲスト 5」・URL の ?tab=guests でゲストのタブが直に開く", async ({ page }) => {
+test("K874-UI-002 開くと口を 1 回ずつ並べて読む（直列にしない）・タブは「メンバー 3」「ゲスト 5」・URL の ?tab=guests でゲストのタブが直に開く", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   await openMembers(page, owner.token);
   expect(mk.reads).toEqual({ members: 1, guests: 1 });
-  await expect(tabs(page).getByRole("link", { name: "メンバー 3", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(tabs(page).getByRole("link", { name: "メンバー 3", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await expect(tabs(page).getByRole("link", { name: "ゲスト 5", exact: true })).toBeVisible();
   await page.goto("/members?tab=guests");
   await expect(page.locator(SEC).getByRole("heading", { name: "ゲスト", level: 1, exact: true })).toBeVisible();
@@ -292,7 +355,9 @@ test("K874-UI-002 開くと口を 1 回ずつ並べて読む（直列にしな�
   expect(mk.reads.guests, "タブを押しても読み直さない・開き直したときだけ").toBe(2);
 });
 
-test("K874-UI-003 ゲストのタブ：ゲストのグループごとに人が並び（名前・メール・役割「ゲスト」）・「依頼は 営業 に届く」・招待中は残りの日・「このゲストのグループに招く」が押せる・グループの「⋯」に 2 項目が在る", async ({ page }) => {
+test("K874-UI-003 ゲストのタブ：ゲストのグループごとに人が並び（名前・メール・役割「ゲスト」）・「依頼は 営業 に届く」・招待中は残りの日・「このゲストのグループに招く」が押せる・グループの「⋯」に 2 項目が在る", async ({
+  page,
+}) => {
   await mockGuests(page);
   await openGuests(page, owner.token);
   const g = page.locator(".k-inv-group").filter({ hasText: SEIKO });
@@ -303,25 +368,34 @@ test("K874-UI-003 ゲストのタブ：ゲストのグループごとに人が�
   await expect(g.locator(".k-inv-row").nth(2)).toContainText("6 日");
   await expect(g.getByRole("button", { name: "＋ このゲストのグループに招く", exact: true })).toBeEnabled();
   await g.getByRole("button", { name: `${SEIKO}のほかの操作`, exact: true }).click();
-  for (const name of ["名前を直す", "消す"]) await expect(page.getByRole("menuitem", { name, exact: true })).toBeVisible(); // 押せるかは K-928 が受け持つ（この葉は在ることだけ）
+  for (const name of ["名前を直す", "消す"])
+    await expect(page.getByRole("menuitem", { name, exact: true })).toBeVisible(); // 押せるかは K-928 が受け持つ（この葉は在ることだけ）
   await expect(page.locator(SEC)).not.toContainText("取引先");
 });
 
-test("K874-UI-004 ゲストのグループが 1 つも無い：空の知らせと「＋ ゲストのグループを作る」（見出しの行と同じ 1 つ）・タブの数は「ゲスト 0」", async ({ page }) => {
+test("K874-UI-004 ゲストのグループが 1 つも無い：空の知らせと「＋ ゲストのグループを作る」（見出しの行と同じ 1 つ）・タブの数は「ゲスト 0」", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   mk.groups = [];
   await openMembers(page, owner.token, 1440, "/members?tab=guests");
   await expect(page.getByText("ゲストのグループがまだありません")).toBeVisible();
-  await expect(page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true })).toHaveCount(1);
+  await expect(page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true })).toHaveCount(
+    1,
+  );
   await expect(tabs(page).getByRole("link", { name: "ゲスト 0", exact: true })).toBeVisible();
 });
 
-test("K874-UI-005 ゲストの口が読めない：503 は「読めませんでした」と再読み込み・メンバーのタブはそのまま出る／403 はゲストのタブだけ権限の知らせ", async ({ page }) => {
+test("K874-UI-005 ゲストの口が読めない：503 は「読めませんでした」と再読み込み・メンバーのタブはそのまま出る／403 はゲストのタブだけ権限の知らせ", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   mk.on.guests = () => err(503, "E-PAGE-003");
   await openMembers(page, owner.token);
   await expect(page.locator(".k-inv-group")).toHaveCount(2); // メンバーのタブは出ている
-  await tabs(page).getByRole("link", { name: /^ゲスト/ }).click();
+  await tabs(page)
+    .getByRole("link", { name: /^ゲスト/ })
+    .click();
   await expect(page.getByText("読めませんでした")).toBeVisible();
   mk.on.guests = () => ({ status: 200, body: { data: { groups: mk.groups } } });
   await page.getByRole("button", { name: "再読み込み", exact: true }).click();
@@ -332,7 +406,9 @@ test("K874-UI-005 ゲストの口が読めない：503 は「読めませんで�
 });
 
 // ---------------------------------------------------------------- 招く
-test("K874-UI-006 招くの小窓：役割の選び肢に「ゲスト」が増える・選ぶとグループの欄が「ゲストのグループ」に替わり、選び肢は既にあるグループ＋最後に「＋ 新しいゲストのグループを作る」・リンクで招く形は出ない・依頼が届くグループの欄は出ない", async ({ page }) => {
+test("K874-UI-006 招くの小窓：役割の選び肢に「ゲスト」が増える・選ぶとグループの欄が「ゲストのグループ」に替わり、選び肢は既にあるグループ＋最後に「＋ 新しいゲストのグループを作る」・リンクで招く形は出ない・依頼が届くグループの欄は出ない", async ({
+  page,
+}) => {
   await mockGuests(page);
   await openMembers(page, owner.token);
   await openInvite(page);
@@ -346,10 +422,14 @@ test("K874-UI-006 招くの小窓：役割の選び肢に「ゲスト」が増�
   await page.locator(".k-inv-more-sum").click();
   await expect(page.locator(DLG).getByRole("button", { name: /招待のリンクを作る/ })).toHaveCount(0);
   await expect(page.locator(DLG).getByText("依頼が届く社内のグループ")).toHaveCount(0);
-  await expect(page.locator(DLG)).toContainText("ゲストは、入ると依頼と見せたチケットの場所が開く（PC はつながない・チケットは直せない）");
+  await expect(page.locator(DLG)).toContainText(
+    "ゲストは、入ると依頼と見せたチケットの場所が開く（PC はつながない・チケットは直せない）",
+  );
 });
 
-test("K874-UI-007 ゲストのタブの「＋ 招く」は役割「ゲスト」が選ばれて開く・グループを選ぶと「このグループの依頼は 営業 に届く（作るときに決めた物）」が出る・選ぶまで送れない", async ({ page }) => {
+test("K874-UI-007 ゲストのタブの「＋ 招く」は役割「ゲスト」が選ばれて開く・グループを選ぶと「このグループの依頼は 営業 に届く（作るときに決めた物）」が出る・選ぶまで送れない", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   await openGuests(page, owner.token);
   await openInvite(page);
@@ -362,7 +442,9 @@ test("K874-UI-007 ゲストのタブの「＋ 招く」は役割「ゲスト」�
   await expect(page.locator(DLG)).toContainText("このグループの依頼は 営業 に届く（作るときに決めた物）");
 });
 
-test("K874-UI-008 送る：口へ role=requester・guest_group_id・メールの並び・ひとこと（scope_id は送らない・Idempotency-Key は 1 つ）・知らせ「… に招待を送りました」・小窓が閉じ、一覧が読み直されて招待中の行が増える", async ({ page }) => {
+test("K874-UI-008 送る：口へ role=requester・guest_group_id・メールの並び・ひとこと（scope_id は送らない・Idempotency-Key は 1 つ）・知らせ「… に招待を送りました」・小窓が閉じ、一覧が読み直されて招待中の行が増える", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   await openGuests(page, owner.token);
   await openInvite(page);
@@ -385,7 +467,9 @@ test("K874-UI-008 送る：口へ role=requester・guest_group_id・メールの
   expect(mk.reads.guests, "送った後に 1 回だけ読み直す").toBe(2);
 });
 
-test("K874-UI-009 二度押し：答えを止めたまま「招く」を 2 回押しても口は 1 回・送っている間はボタンが押せない", async ({ page }) => {
+test("K874-UI-009 二度押し：答えを止めたまま「招く」を 2 回押しても口は 1 回・送っている間はボタンが押せない", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   await openGuests(page, owner.token);
   await openInvite(page);
@@ -401,7 +485,9 @@ test("K874-UI-009 二度押し：答えを止めたまま「招く」を 2 回�
   expect(mk.invites).toHaveLength(1);
 });
 
-test("K874-UI-010 選んだゲストのグループがもう無い（404・E-GST-001）：小窓は閉じず「このゲストのグループは見つかりません」・選びは空に戻り・一覧を読み直して選び肢から消える・メールは残る", async ({ page }) => {
+test("K874-UI-010 選んだゲストのグループがもう無い（404・E-GST-001）：小窓は閉じず「このゲストのグループは見つかりません」・選びは空に戻り・一覧を読み直して選び肢から消える・メールは残る", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   await openGuests(page, owner.token);
   await openInvite(page);
@@ -416,7 +502,9 @@ test("K874-UI-010 選んだゲストのグループがもう無い（404・E-GST
   await expect(page.locator(DLG)).toContainText("sano@seiko.example");
 });
 
-test("K874-UI-011 招けなかった（503）：赤の知らせ・書いたメールとグループは残り、押し直せる。送り直すと 1 回目と別の Idempotency-Key ではなく同じ鍵で送る", async ({ page }) => {
+test("K874-UI-011 招けなかった（503）：赤の知らせ・書いたメールとグループは残り、押し直せる。送り直すと 1 回目と別の Idempotency-Key ではなく同じ鍵で送る", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   await openGuests(page, owner.token);
   await openInvite(page);
@@ -426,14 +514,28 @@ test("K874-UI-011 招けなかった（503）：赤の知らせ・書いたメ�
   await sendBtn(page).click();
   await expect(page.locator(`${DLG} [role='alert']`)).toBeVisible();
   await expect(groupField(page)).toHaveValue(SEIKO);
-  mk.on.invite = (b) => ({ status: 201, body: { data: { invitations: (b["emails"] as string[]).map((e) => ({ id: "x", email: e, expires_at: "2026-11-30T09:00:00Z", mail: "sent" })) } } });
+  mk.on.invite = (b) => ({
+    status: 201,
+    body: {
+      data: {
+        invitations: (b["emails"] as string[]).map((e) => ({
+          id: "x",
+          email: e,
+          expires_at: "2026-11-30T09:00:00Z",
+          mail: "sent",
+        })),
+      },
+    },
+  });
   await sendBtn(page).click();
   await expect(page.locator(".k-toast")).toContainText("招待を送りました");
   expect(mk.invites).toHaveLength(2);
   expect(mk.invites[1]!.key).toBe(mk.invites[0]!.key);
 });
 
-test("K874-UI-012 「＋ 新しいゲストのグループを作る」：作る小窓が開き（名前・依頼が届く社内のグループ）、作ると口へ name と request_scope_id・招くの小窓に戻って作ったグループが選ばれ「ゲストのグループ「…」を作りました」・書いたメールは残る・一覧に出る", async ({ page }) => {
+test("K874-UI-012 「＋ 新しいゲストのグループを作る」：作る小窓が開き（名前・依頼が届く社内のグループ）、作ると口へ name と request_scope_id・招くの小窓に戻って作ったグループが選ばれ「ゲストのグループ「…」を作りました」・書いたメールは残る・一覧に出る", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   await openGuests(page, owner.token);
   await openInvite(page);
@@ -454,7 +556,9 @@ test("K874-UI-012 「＋ 新しいゲストのグループを作る」：作る�
   expect(mk.invites[0]!.body["guest_group_id"]).toBe(GG_NEW);
 });
 
-test("K874-UI-013 作る小窓の「招くに戻る」：作らずに招くの小窓へ戻り、選びは空・書いたメールは残る・口は呼ばない", async ({ page }) => {
+test("K874-UI-013 作る小窓の「招くに戻る」：作らずに招くの小窓へ戻り、選びは空・書いたメールは残る・口は呼ばない", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   await openGuests(page, owner.token);
   await openInvite(page);
@@ -467,7 +571,9 @@ test("K874-UI-013 作る小窓の「招くに戻る」：作らずに招くの�
   expect(mk.creates).toHaveLength(0);
 });
 
-test("K874-UI-014 ゲストのタブの「＋ ゲストのグループを作る」：作る小窓（「招くに戻る」でなく「やめる」）・作ると知らせが出て、中の人が 0 のグループが一覧に増え、招くの小窓は開かない", async ({ page }) => {
+test("K874-UI-014 ゲストのタブの「＋ ゲストのグループを作る」：作る小窓（「招くに戻る」でなく「やめる」）・作ると知らせが出て、中の人が 0 のグループが一覧に増え、招くの小窓は開かない", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   await openGuests(page, owner.token);
   await page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true }).click();
@@ -482,7 +588,9 @@ test("K874-UI-014 ゲストのタブの「＋ ゲストのグループを作る�
   await expect(page.locator(DLG)).toHaveCount(0);
 });
 
-test("K874-UI-015 作る小窓の誤り：名前が空・空白だけは口を呼ばず欄の下に出る／同じ名前（409・E-GST-002）は欄の下に「同じ名前のゲストのグループがあります…」で小窓は閉じず入れた値が残る", async ({ page }) => {
+test("K874-UI-015 作る小窓の誤り：名前が空・空白だけは口を呼ばず欄の下に出る／同じ名前（409・E-GST-002）は欄の下に「同じ名前のゲストのグループがあります…」で小窓は閉じず入れた値が残る", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   await openGuests(page, owner.token);
   await page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true }).click();
@@ -497,10 +605,16 @@ test("K874-UI-015 作る小窓の誤り：名前が空・空白だけは口を�
   await expect(page.getByLabel("名前")).toHaveValue(SEIKO);
 });
 
-test("K874-UI-016 グループの行の「＋ このゲストのグループに招く」：役割「ゲスト」とそのグループが選ばれて開き、「このグループの依頼は 受託開発 に届く」が出る・送ると guest_group_id はそのグループ", async ({ page }) => {
+test("K874-UI-016 グループの行の「＋ このゲストのグループに招く」：役割「ゲスト」とそのグループが選ばれて開き、「このグループの依頼は 受託開発 に届く」が出る・送ると guest_group_id はそのグループ", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   await openGuests(page, owner.token);
-  await page.locator(".k-inv-group").filter({ hasText: KYOGI }).getByRole("button", { name: "＋ このゲストのグループに招く", exact: true }).click();
+  await page
+    .locator(".k-inv-group")
+    .filter({ hasText: KYOGI })
+    .getByRole("button", { name: "＋ このゲストのグループに招く", exact: true })
+    .click();
   await expect(page.locator(DLG).getByLabel("役割", { exact: true })).toHaveValue("ゲスト");
   await expect(groupField(page)).toHaveValue(KYOGI);
   await expect(page.locator(DLG)).toContainText("このグループの依頼は 受託開発 に届く（作るときに決めた物）");
@@ -510,7 +624,9 @@ test("K874-UI-016 グループの行の「＋ このゲストのグループに�
   expect(mk.invites[0]!.body["guest_group_id"]).toBe(GG_KYOGI);
 });
 
-test("K874-UI-017 メンバーとして招く道は今までどおり：役割「メンバー」を選ぶと送るのは role=member と scope_id（グループ）で guest_group_id は付かない／ゲストを選んでから「メンバー」に戻すと、ゲストのグループの選びは消える", async ({ page }) => {
+test("K874-UI-017 メンバーとして招く道は今までどおり：役割「メンバー」を選ぶと送るのは role=member と scope_id（グループ）で guest_group_id は付かない／ゲストを選んでから「メンバー」に戻すと、ゲストのグループの選びは消える", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   await openMembers(page, owner.token);
   await openInvite(page);
@@ -528,7 +644,9 @@ test("K874-UI-017 メンバーとして招く道は今までどおり：役割�
   expect(Object.keys(b)).not.toContain("guest_group_id");
 });
 
-test("K874-UI-018 キーボード：小窓で Esc を押すと閉じて、焦点は開いた「＋ 招く」に戻る／ゲストのグループの欄は矢印で選べる", async ({ page }) => {
+test("K874-UI-018 キーボード：小窓で Esc を押すと閉じて、焦点は開いた「＋ 招く」に戻る／ゲストのグループの欄は矢印で選べる", async ({
+  page,
+}) => {
   await mockGuests(page);
   await openGuests(page, owner.token);
   const open = page.locator(SEC).getByRole("button", { name: "＋ 招く", exact: true });
@@ -542,11 +660,16 @@ test("K874-UI-018 キーボード：小窓で Esc を押すと閉じて、焦点
   await expect(open).toBeFocused();
 });
 
-test("K874-UI-019 幅 320・375・768・1024・1440：ゲストのタブ・招くの小窓・作る小窓で横のはみ出しが 0（共通の外枠を含む画面）・小窓の頭と足が画面の中", async ({ page }) => {
+test("K874-UI-019 幅 320・375・768・1024・1440：ゲストのタブ・招くの小窓・作る小窓で横のはみ出しが 0（共通の外枠を含む画面）・小窓の頭と足が画面の中", async ({
+  page,
+}) => {
   await mockGuests(page);
   for (const w of WIDTHS) {
     await openGuests(page, owner.token, w);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `ゲストのタブ 幅 ${w}`).toBeLessThanOrEqual(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      `ゲストのタブ 幅 ${w}`,
+    ).toBeLessThanOrEqual(0);
     await openInvite(page);
     await groupField(page).selectOption("＋ 新しいゲストのグループを作る");
     const box = await page.locator(DLG).boundingBox();
@@ -554,7 +677,9 @@ test("K874-UI-019 幅 320・375・768・1024・1440：ゲストのタブ・招�
     expect(box!.x, `作る小窓 幅 ${w}`).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width, `作る小窓 幅 ${w}`).toBeLessThanOrEqual(vp.width);
     expect(box!.y + box!.height, `作る小窓の足 幅 ${w}`).toBeLessThanOrEqual(vp.height);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    ).toBeLessThanOrEqual(0);
     await page.reload();
   }
 });
@@ -564,7 +689,9 @@ test("K874-UI-020 画面に「取引先」の字が無い（メンバーのタ�
   await mockGuests(page);
   await openMembers(page, owner.token);
   await expect(page.locator("body")).not.toContainText("取引先");
-  await tabs(page).getByRole("link", { name: /^ゲスト/ }).click();
+  await tabs(page)
+    .getByRole("link", { name: /^ゲスト/ })
+    .click();
   await expect(page.locator("body")).not.toContainText("取引先");
   await openInvite(page);
   await groupField(page).selectOption("＋ 新しいゲストのグループを作る");
@@ -574,7 +701,9 @@ test("K874-UI-020 画面に「取引先」の字が無い（メンバーのタ�
 test("K874-UI-021 部品は見た目だけ・写しを消した：features/F10/invite の guest-group-views.tsx と views.tsx は口を呼ばず（fetch・lib/api・useRouter なし）、下絵の stage9/ は無く、モックの render-cu-mb.tsx は本番の部品を import する", async () => {
   const dir = join(ROOT, "apps/web/features/F10/invite");
   for (const f of ["views.tsx", "guest-group-views.tsx"]) {
-    const src = readFileSync(join(dir, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    const src = readFileSync(join(dir, f), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/^\s*\/\/.*$/gm, "");
     expect(src, f).not.toMatch(/\bfetch\(|from "@\/lib\/api|useRouter|from "next\/navigation"/);
   }
   expect(existsSync(join(ROOT, "apps/web/app/(dev)/dev/mock/f11/stage9"))).toBe(false);
@@ -585,15 +714,32 @@ test("K874-UI-021 部品は見た目だけ・写しを消した：features/F10/i
 
 test("K874-UI-022 モックの持ち主：mocks.tsx で K-874 の状態はちょうど 9（mb-list・mb-guests・mb-add・mb-add-pick・mb-add-group-new・mb-add-created・mb-add-from-group・mb-group-new・mb-group-new-dup）で、頭の mock: と同じ", async () => {
   const src = readFileSync(join(ROOT, "apps/web/app/(dev)/dev/mock/f11/mocks.tsx"), "utf8");
-  const mine = [...src.matchAll(/id:\s*"([^"]+)"[\s\S]*?ticket:\s*"(K-\d+)"/g)].filter((m) => m[2] === "K-874").map((m) => m[1]);
+  const mine = [...src.matchAll(/id:\s*"([^"]+)"[\s\S]*?ticket:\s*"(K-\d+)"/g)]
+    .filter((m) => m[2] === "K-874")
+    .map((m) => m[1]);
   expect(mine.sort()).toEqual(
-    ["mb-add", "mb-add-created", "mb-add-from-group", "mb-add-group-new", "mb-add-pick", "mb-group-new", "mb-group-new-dup", "mb-guests", "mb-list"].sort(),
+    [
+      "mb-add",
+      "mb-add-created",
+      "mb-add-from-group",
+      "mb-add-group-new",
+      "mb-add-pick",
+      "mb-group-new",
+      "mb-group-new-dup",
+      "mb-guests",
+      "mb-list",
+    ].sort(),
   );
-  const head = readFileSync(join(ROOT, "11_tickets/K-874.md"), "utf8").match(/^mock:\s*\[(.*)\]$/m)![1]!.split(",").map((s) => s.trim());
+  const head = readFileSync(join(ROOT, "11_tickets/K-874.md"), "utf8")
+    .match(/^mock:\s*\[(.*)\]$/m)![1]!
+    .split(",")
+    .map((s) => s.trim());
   expect(head.sort()).toEqual(mine.sort());
 });
 
-test("K874-UI-024 届け先が消えたゲストのグループ（request_scope が null）：グループは一覧に残り「依頼は … に届く」の字は出ない・招くの小窓で選んでも「このグループの依頼は … に届く」は出ず送れる", async ({ page }) => {
+test("K874-UI-024 届け先が消えたゲストのグループ（request_scope が null）：グループは一覧に残り「依頼は … に届く」の字は出ない・招くの小窓で選んでも「このグループの依頼は … に届く」は出ず送れる", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   mk.groups = [{ ...seiko(), request_scope: null }, kyogi()];
   await openGuests(page, owner.token);
@@ -609,7 +755,9 @@ test("K874-UI-024 届け先が消えたゲストのグループ（request_scope 
   expect(mk.invites[0]!.body["guest_group_id"]).toBe(GG_SEIKO);
 });
 
-test("K874-UI-025 作る口の断り：届け先の社内のグループが消えていた（404・E-GST-003）は小窓が閉じず「このグループは見つかりません」・届け先の選び肢を読み直す／権限が無い（403）は小窓の中に権限の字が出て閉じない", async ({ page }) => {
+test("K874-UI-025 作る口の断り：届け先の社内のグループが消えていた（404・E-GST-003）は小窓が閉じず「このグループは見つかりません」・届け先の選び肢を読み直す／権限が無い（403）は小窓の中に権限の字が出て閉じない", async ({
+  page,
+}) => {
   const mk = await mockGuests(page);
   await openGuests(page, owner.token);
   await page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true }).click();

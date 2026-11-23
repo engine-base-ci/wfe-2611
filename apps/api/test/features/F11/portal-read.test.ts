@@ -2,7 +2,7 @@
 //   （口と DB・本物の Postgres・本物の行の守り・口の入口は createApp と契約の op・偽の画面のログイン）。行 ID（K906-API-…）は 11_tickets/K-906.md の表の行と 1 対 1。
 //   口の振る舞いは葉の hooks のファイル apps/api/src/hooks/portal-read.ts の register（K-326）。
 // 試験が決める口の形（契約は 05_flow/screen_api.py の前からある 3 行を直す）:
-//   getPortalHome        GET /api/v1/portal            200 { data: { group_name, me: { label, initial }, first_visit, requests: [{ id, title, from_name, created_at, badge }], tickets: [{ id, title, stage, from_request? }] } }
+//   getPortalHome        GET /api/v1/portal            200 { data: { group_name, tenant_name, request_scope_name?, me: { name, initial }, first_visit, requests: [{ id, title, from_name, created_at, badge }], tickets: [{ id, title, stage, from_request? }] } }
 //     badge＝"返事あり"（チケットになる前で、いちばん新しいやり取りが会社の側）／"受付済み"（チケットになる前で、いちばん新しいやり取りがゲストの側）／"済み"（チケットになった・断った）
 //     stage＝"作っている"／"確認中"／"完了"（社内の段を 3 つにまとめる：done→完了・checking と awaiting_approval→確認中・ほかは作っている）
 //     first_visit＝この人が先方の場所を初めて開いたか。初めて読んだとき true を返し、同じ取引で「開いた」記録（audit_events・portal.first_visit）を 1 行書く。次の読みからは false
@@ -31,7 +31,9 @@ afterAll(async () => {
 
 interface Home {
   group_name: string;
-  me: { label: string; initial: string };
+  tenant_name: string;
+  request_scope_name?: string;
+  me: { name: string; initial: string };
   first_visit: boolean;
   requests: { id: string; title: string; from_name: string; created_at: string; badge: string }[];
   tickets: { id: string; title: string; stage: string; from_request?: boolean }[];
@@ -45,15 +47,17 @@ const notices = (p: Awaited<ReturnType<typeof guest>> | null) => f.req("GET", "/
 const ctxOf = (w: World, p: { id: string }, role: TenantContext["role"] = "client"): TenantContext => ({ tenantId: w.tenantId, userId: p.id, role, stepUpAt: null });
 
 describe("K-906 ホーム（getPortalHome）", () => {
-  it("K906-API-001 形：200・no-store・鍵はちょうど group_name・me・first_visit・requests・tickets（to_review・期限・担当の欄は無い）。me は表示名とその頭の 1 字", async () => {
+  it("K906-API-001 形：200・no-store・鍵は group_name・tenant_name・request_scope_name・me・first_visit・requests・tickets（to_review・期限・担当の欄は無い）。me は表示名とその頭の 1 字", async () => {
     const w = await world(f, "001");
     const a = await guest(f, w, "山田 花子", w.gA);
     const r = await home(a);
     expect(r.status, await r.clone().text()).toBe(200);
     expect(r.headers.get("cache-control") ?? "").toContain("no-store");
     const d = (await asJson(r)).data as Json;
-    expect(Object.keys(d).sort()).toEqual(["first_visit", "group_name", "me", "requests", "tickets"]);
-    expect(d["me"]).toEqual({ label: "山田 花子", initial: "山" });
+    expect(Object.keys(d).sort()).toEqual(["first_visit", "group_name", "me", "request_scope_name", "requests", "tenant_name", "tickets"]);
+    expect(d["me"]).toEqual({ name: "山田 花子", initial: "山" });
+    expect(String(d["tenant_name"])).toMatch(/^ポータル試験 001 /);
+    expect(d["request_scope_name"]).toBe("営業");
     expect(String(d["group_name"])).toMatch(/^Ａ社/);
     const raw = await r.clone().text();
     for (const k of ["to_review", "due_on", "assignee"]) expect(raw, k).not.toContain(k);

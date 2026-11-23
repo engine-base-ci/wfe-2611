@@ -48,7 +48,11 @@ const MSG = {
   noPermission: "見られません", // ゲストでなくなった人の画面（403）
   sharedKind: "ticket.guest_shared",
 } as const;
-const SECTIONS = { purpose: "11 月分の請求書を作って送る", done: "請求書が届いた", todo: "- 請求書を作る\n- 送る" } as const;
+const SECTIONS = {
+  purpose: "11 月分の請求書を作って送る",
+  done: "請求書が届いた",
+  todo: "- 請求書を作る\n- 送る",
+} as const;
 const BEFORE = "見せる前の社内の話：値引きは相談中";
 const AFTER = "見せたあとの書き込み：請求書を送りました";
 
@@ -80,7 +84,11 @@ const openTicket = async (page: Page, id: string, title: string): Promise<void> 
 const panel = (page: Page) => page.getByRole("region", { name: MSG.sharePanel, exact: true });
 /** 詳細の右のパネルの「ゲストに見せる」→ 小窓でグループの箱を付けて「決める」。見せる口の答えの番号を返す */
 async function shareOnScreen(page: Page, names: string[]): Promise<number> {
-  await panel(page).getByRole("button", { name: MSG.sharePanel, exact: true }).or(panel(page).getByRole("button", { name: "相手を選ぶ", exact: true })).first().click();
+  await panel(page)
+    .getByRole("button", { name: MSG.sharePanel, exact: true })
+    .or(panel(page).getByRole("button", { name: "相手を選ぶ", exact: true }))
+    .first()
+    .click();
   const d = page.getByRole("dialog", { name: MSG.sharePanel });
   for (const n of names) await d.getByRole("checkbox", { name: new RegExp(n) }).check();
   const res = answered(page, "PATCH", /^\/api\/v1\/tickets\/[^/]+\/guest-shares$/);
@@ -106,7 +114,10 @@ const homeHas = async (g: Guest, title: string): Promise<boolean> => {
   return (await g.page.getByText(title).count()) > 0;
 };
 
-test("K920-M3-01 既定は見えない → 見せる → 見える → 外すとすぐ見えない：社内のチケットは既定でゲストに見えない（一覧にも直に開いても）。画面で見せるとグループの人の受け箱に 1 件（メールなし）・外すと送らず・見せ直すとまた 1 件", async ({ page, browser }) => {
+test("K920-M3-01 既定は見えない → 見せる → 見える → 外すとすぐ見えない：社内のチケットは既定でゲストに見えない（一覧にも直に開いても）。画面で見せるとグループの人の受け箱に 1 件（メールなし）・外すと送らず・見せ直すとまた 1 件", async ({
+  page,
+  browser,
+}) => {
   const r = await ready(page, browser, "m3-01");
   // 既定：見えない
   expect(await homeHas(r.a1, r.title), "一覧に出ない").toBe(false);
@@ -138,7 +149,10 @@ test("K920-M3-01 既定は見えない → 見せる → 見える → 外すと
   await expect.poll(() => inboxCount(r.a1.memberId, MSG.sharedKind), "見せ直すとまた 1 件").toBe(2);
 });
 
-test("K920-M3-02 グループどうしは見えない：A だけに見せると B のゲストには見えない（一覧にも直にも）。A と B の両方に見せると両方に見え、A のゲストの書き込みは B に見えない。B の依頼も A に見えない", async ({ page, browser }) => {
+test("K920-M3-02 グループどうしは見えない：A だけに見せると B のゲストには見えない（一覧にも直にも）。A と B の両方に見せると両方に見え、A のゲストの書き込みは B に見えない。B の依頼も A に見えない", async ({
+  page,
+  browser,
+}) => {
   const r = await ready(page, browser, "m3-02");
   await openTicket(page, r.t, r.title);
   expect(await shareOnScreen(page, [`Ａ社 m3-02`])).toBe(200);
@@ -162,13 +176,19 @@ test("K920-M3-02 グループどうしは見えない：A だけに見せると 
   const sent = await requestOnScreen(r.b1.page, "Ｂ社の依頼です");
   expect(sent.status).toBe(201);
   const bReq = sent.id!;
-  expect((await callAs(r.a1.page, r.a1.token, "GET", `/portal/requests/${bReq}`)).status, "A のゲストは B の依頼を読めない").toBe(404);
+  expect(
+    (await callAs(r.a1.page, r.a1.token, "GET", `/portal/requests/${bReq}`)).status,
+    "A のゲストは B の依頼を読めない",
+  ).toBe(404);
   await r.a1.page.goto("/portal");
   expect(await textOf(r.a1.page)).not.toContain("Ｂ社の依頼です");
   expect((await requestsOf(r.gB)).length).toBe(1);
 });
 
-test("K920-M3-03 見せる前の社内の話・社内の変更は先方に効かない：見せる前に社内で書いた書き込みは、見せても見えない。見せたあとの書き込みと、ゲストの書き込みは見える。社内が期限・担当を変えても、ゲストの答えにも画面にも出ない", async ({ page, browser }) => {
+test("K920-M3-03 見せる前の社内の話・社内の変更は先方に効かない：見せる前に社内で書いた書き込みは、見せても見えない。見せたあとの書き込みと、ゲストの書き込みは見える。社内が期限・担当を変えても、ゲストの答えにも画面にも出ない", async ({
+  page,
+  browser,
+}) => {
   const r = await ready(page, browser, "m3-03");
   expect((await postTicketMessage(page, r.me.token, r.t, BEFORE)).status, "社内の書き込みの口が受ける").toBe(201);
   await openTicket(page, r.t, r.title);
@@ -188,7 +208,10 @@ test("K920-M3-03 見せる前の社内の話・社内の変更は先方に効か
   expect(await textOf(r.a1.page)).not.toContain(newDue);
 });
 
-test("K920-M3-04 ゲストのグループを消す（K-927・K-928）：画面の「⋯」→「消す」で消すと、中のゲストは全員すぐ入れない・見せていたチケットから外れる（見せる相手の行が外れる）。チケットと依頼は残る。別のグループは今までどおり", async ({ page, browser }) => {
+test("K920-M3-04 ゲストのグループを消す（K-927・K-928）：画面の「⋯」→「消す」で消すと、中のゲストは全員すぐ入れない・見せていたチケットから外れる（見せる相手の行が外れる）。チケットと依頼は残る。別のグループは今までどおり", async ({
+  page,
+  browser,
+}) => {
   const r = await ready(page, browser, "m3-05");
   const a2 = await guestBySql(browser, r.me, r.gA, "乙の人 m3-05");
   guests.push(a2);
@@ -199,7 +222,10 @@ test("K920-M3-04 ゲストのグループを消す（K-927・K-928）：画面�
   expect(await guestOpens(a2, r.t)).toBe(200);
   // 消す（画面：ゲストのタブのグループの行の「⋯」→「消す」→ 確かめ）
   await page.goto("/members");
-  await page.getByRole("navigation", { name: "メンバーとゲスト", exact: true }).getByRole("link", { name: /^ゲスト \d+$/ }).click();
+  await page
+    .getByRole("navigation", { name: "メンバーとゲスト", exact: true })
+    .getByRole("link", { name: /^ゲスト \d+$/ })
+    .click();
   const row = page.locator(".k-inv-group").filter({ hasText: `Ａ社 m3-05` });
   await row.getByRole("button", { name: /のほかの操作$/ }).click();
   await page.getByRole("menuitem", { name: "消す", exact: true }).click();
@@ -213,11 +239,24 @@ test("K920-M3-04 ゲストのグループを消す（K-927・K-928）：画面�
   }
   // 画面でも入れない（入り直さない・ログインし直しもしない）
   await r.a1.page.goto("/portal");
-  await expect(r.a1.page.getByText(MSG.noPermission).or(r.a1.page.getByRole("heading", { name: /ログイン/ })).first()).toBeVisible();
+  await expect(
+    r.a1.page
+      .getByText(MSG.noPermission)
+      .or(r.a1.page.getByRole("heading", { name: /ログイン/ }))
+      .first(),
+  ).toBeVisible();
   // 見せていたチケットから外れる・チケットと依頼は残る・別のグループは今までどおり
-  expect((await sharesOf(r.t)).map((x) => x.guest_group_id), "A の見せる相手だけ外れる").toEqual([r.gB]);
-  expect((await requestsOf(r.gA)).map((x) => x.id), "依頼は残る").toContain(sent.id);
-  const [t] = await admin<{ n: string }>("select count(*) as n from tickets where id = $1 and deleted_at is null", [r.t]);
+  expect(
+    (await sharesOf(r.t)).map((x) => x.guest_group_id),
+    "A の見せる相手だけ外れる",
+  ).toEqual([r.gB]);
+  expect(
+    (await requestsOf(r.gA)).map((x) => x.id),
+    "依頼は残る",
+  ).toContain(sent.id);
+  const [t] = await admin<{ n: string }>("select count(*) as n from tickets where id = $1 and deleted_at is null", [
+    r.t,
+  ]);
   expect(Number(t!.n)).toBe(1);
   expect(await guestOpens(r.b1, r.t), "B は今までどおり見える").toBe(200);
 });

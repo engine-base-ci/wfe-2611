@@ -212,7 +212,7 @@ export function renderMb(id: string, theme: Theme): ReactNode | null {
             <GuestGroupDialog
               name="セイコー株式会社（ゲスト）"
               inbox="経理"
-              error="同じ名前のゲストのグループがあります。別の名前にするか、招くの小窓でそのグループを選んでください"
+              error="同じ名前のゲストのグループがあります。別の名前にしてください"
             />
           }
         />

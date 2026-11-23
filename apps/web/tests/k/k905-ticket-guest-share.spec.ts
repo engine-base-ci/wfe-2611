@@ -12,25 +12,50 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
 import { TICKET, mockApi, openTicket } from "../features/F5/approve-complete.harness";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { ROOT } from "./kit";
-import { SUZU_W, TAKA_W, THREAD_FULL, mockThread, openThread, panel, post, type MessageView, type Who } from "./thread-mock";
+import {
+  SUZU_W,
+  TAKA_W,
+  THREAD_FULL,
+  mockThread,
+  openThread,
+  panel,
+  post,
+  type MessageView,
+  type Who,
+} from "./thread-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 const SEC = 'section[aria-label="ゲストに見せる"]';
 const DLG = ".k-dialog";
 const GG = {
-  seiko: { id: "0193c5a0-0000-7000-8000-00000000f001", name: "セイコー株式会社（ゲスト）", summary: "山田 花子 様・鈴木 健太 様 ほか（3 人・招待中 1）" },
-  kyogi: { id: "0193c5a0-0000-7000-8000-00000000f002", name: "京蟻システム株式会社（ゲスト）", summary: "大橋 誠 様（1 人）" },
+  seiko: {
+    id: "0193c5a0-0000-7000-8000-00000000f001",
+    name: "セイコー株式会社（ゲスト）",
+    summary: "山田 花子 様・鈴木 健太 様 ほか（3 人・招待中 1）",
+  },
+  kyogi: {
+    id: "0193c5a0-0000-7000-8000-00000000f002",
+    name: "京蟻システム株式会社（ゲスト）",
+    summary: "大橋 誠 様（1 人）",
+  },
   minato: { id: "0193c5a0-0000-7000-8000-00000000f003", name: "合同会社ミナト（ゲスト）", summary: "小林 様（1 人）" },
 } as const;
 type G = (typeof GG)[keyof typeof GG];
 const ALL: G[] = [GG.seiko, GG.kyogi, GG.minato];
-const NOTES = ["題・本文・詳細・チャット", "段の札（作っている・確認中・完了）", "担当・期限などの社内の欄・確認項目・決定ログ・分身の記録"];
+const NOTES = [
+  "題・本文・詳細・チャット",
+  "段の札（作っている・確認中・完了）",
+  "担当・期限などの社内の欄・確認項目・決定ログ・分身の記録",
+];
 
 interface Reply {
   status: number;
   body: unknown;
 }
-const err = (status: number, code: string): Reply => ({ status, body: { error: code.toLowerCase(), code, details: [] } });
+const err = (status: number, code: string): Reply => ({
+  status,
+  body: { error: code.toLowerCase(), code, details: [] },
+});
 interface S {
   shared: G[];
   all: G[];
@@ -44,11 +69,17 @@ interface S {
 const view = (s: S) => ({
   data: {
     shared: s.shared.map((g) => ({ guest_group_id: g.id, name: g.name, summary: g.summary })),
-    choices: s.canChange ? s.all.filter((g) => !s.shared.includes(g)).map((g) => ({ id: g.id, name: g.name, summary: g.summary })) : [],
+    choices: s.canChange
+      ? s.all.filter((g) => !s.shared.includes(g)).map((g) => ({ id: g.id, name: g.name, summary: g.summary }))
+      : [],
     can_change: s.canChange,
   },
 });
-async function mockShares(page: Page, init: Partial<Pick<S, "shared" | "all" | "canChange">> = {}, base = true): Promise<S> {
+async function mockShares(
+  page: Page,
+  init: Partial<Pick<S, "shared" | "all" | "canChange">> = {},
+  base = true,
+): Promise<S> {
   const s: S = {
     shared: [],
     all: ALL,
@@ -64,7 +95,10 @@ async function mockShares(page: Page, init: Partial<Pick<S, "shared" | "all" | "
     on: {
       read: () => ({ status: 200, body: view(s) }),
       patch: (b) => {
-        s.shared = [...s.shared.filter((g) => !(b.remove ?? []).includes(g.id)), ...s.all.filter((g) => (b.add ?? []).includes(g.id) && !s.shared.includes(g))];
+        s.shared = [
+          ...s.shared.filter((g) => !(b.remove ?? []).includes(g.id)),
+          ...s.all.filter((g) => (b.add ?? []).includes(g.id) && !s.shared.includes(g)),
+        ];
         return { status: 200, body: view(s) };
       },
     },
@@ -93,7 +127,11 @@ async function open(page: Page, token: string, width = 1440): Promise<void> {
   await expect(page.locator(SEC)).toBeVisible();
 }
 const sec = (page: Page) => page.locator(SEC);
-const pick = async (page: Page, g: G, on = true) => page.locator(DLG).getByRole("checkbox", { name: new RegExp(`^${g.name}`) }).setChecked(on);
+const pick = async (page: Page, g: G, on = true) =>
+  page
+    .locator(DLG)
+    .getByRole("checkbox", { name: new RegExp(`^${g.name}`) })
+    .setChecked(on);
 const decide = (page: Page) => page.locator(DLG).getByRole("button", { name: "決める", exact: true });
 
 let owner: Awaited<ReturnType<typeof signupViaApi>>;
@@ -161,7 +199,9 @@ const INIT: Record<string, Partial<Pick<S, "shared" | "all" | "canChange">>> = {
 };
 for (const [id, drive] of Object.entries(STATES)) {
   for (const w of MATCH_WIDTHS) {
-    test(`K905-UI-001 ${id} 幅 ${w}：右のパネルの「ゲストに見せる」の区画・小窓・確かめの位置と大きさと字がモックと合う`, async ({ browser }) => {
+    test(`K905-UI-001 ${id} 幅 ${w}：右のパネルの「ゲストに見せる」の区画・小窓・確かめの位置と大きさと字がモックと合う`, async ({
+      browser,
+    }) => {
       const { bad, rows } = await matchMock(
         browser,
         id,
@@ -180,7 +220,9 @@ for (const [id, drive] of Object.entries(STATES)) {
 }
 
 // ---------------------------------------------------------------- 読む・既定
-test("K905-UI-002 詳細を開くと見せる相手の口を 1 回だけ読む（詳細と並べて）・既定は「社内だけ（ゲストには見えません）」と「ゲストに見せる」だけ・「取引先」の字と行が無い（分類は グループ・分類・節目・優先度・親）", async ({ page }) => {
+test("K905-UI-002 詳細を開くと見せる相手の口を 1 回だけ読む（詳細と並べて）・既定は「社内だけ（ゲストには見えません）」と「ゲストに見せる」だけ・「取引先」の字と行が無い（分類は グループ・分類・節目・優先度・親）", async ({
+  page,
+}) => {
   const s = await mockShares(page);
   await open(page, owner.token);
   expect(s.reads).toBe(1);
@@ -192,7 +234,9 @@ test("K905-UI-002 詳細を開くと見せる相手の口を 1 回だけ読む�
   await expect(cls).toHaveText(["グループ", "分類", "節目", "優先度", "親"]);
 });
 
-test("K905-UI-003 見せる相手を選ぶ小窓：題に番号とチケットの題・グループは全部の候補（3 つ）が箱で並び 1 つずつの概要・何も選んでいない・「見えるもの」「見せない」の説明が小窓の中にある・「決める」は選ぶまで押せない", async ({ page }) => {
+test("K905-UI-003 見せる相手を選ぶ小窓：題に番号とチケットの題・グループは全部の候補（3 つ）が箱で並び 1 つずつの概要・何も選んでいない・「見えるもの」「見せない」の説明が小窓の中にある・「決める」は選ぶまで押せない", async ({
+  page,
+}) => {
   await mockShares(page);
   await open(page, owner.token);
   await sec(page).getByRole("button", { name: "ゲストに見せる", exact: true }).click();
@@ -209,7 +253,9 @@ test("K905-UI-003 見せる相手を選ぶ小窓：題に番号とチケット�
   await expect(decide(page)).toBeDisabled();
 });
 
-test("K905-UI-004 見せる：2 つ選んで「決める」を押すと PATCH に add が 2 つの id（remove は空）・小窓が閉じ・区画は「見せている相手」に 2 つの名前・見える物の説明・「相手を選ぶ」「見せるのをやめる」が出る・見せる相手の口を読み直す（再取得）", async ({ page }) => {
+test("K905-UI-004 見せる：2 つ選んで「決める」を押すと PATCH に add が 2 つの id（remove は空）・小窓が閉じ・区画は「見せている相手」に 2 つの名前・見える物の説明・「相手を選ぶ」「見せるのをやめる」が出る・見せる相手の口を読み直す（再取得）", async ({
+  page,
+}) => {
   const s = await mockShares(page);
   await open(page, owner.token);
   await sec(page).getByRole("button", { name: "ゲストに見せる", exact: true }).click();
@@ -228,7 +274,9 @@ test("K905-UI-004 見せる：2 つ選んで「決める」を押すと PATCH �
   expect(s.reads, "付けた後に 1 回だけ読み直す").toBe(2);
 });
 
-test("K905-UI-005 相手を変える：見せている小窓は見せている相手に印が付いて開く・1 つ外して 1 つ足すと PATCH は add と remove が 1 つずつ・区画の名前の並びが替わる", async ({ page }) => {
+test("K905-UI-005 相手を変える：見せている小窓は見せている相手に印が付いて開く・1 つ外して 1 つ足すと PATCH は add と remove が 1 つずつ・区画の名前の並びが替わる", async ({
+  page,
+}) => {
   const s = await mockShares(page, { shared: [GG.seiko, GG.kyogi] });
   await open(page, owner.token);
   await sec(page).getByRole("button", { name: "相手を選ぶ", exact: true }).click();
@@ -238,10 +286,15 @@ test("K905-UI-005 相手を変える：見せている小窓は見せている�
   await pick(page, GG.minato);
   await decide(page).click();
   expect(s.patches[0]!.body).toEqual({ add: [GG.minato.id], remove: [GG.kyogi.id] });
-  await expect(sec(page).getByRole("list", { name: "見せている相手" }).locator("li")).toHaveText([GG.seiko.name, GG.minato.name]);
+  await expect(sec(page).getByRole("list", { name: "見せている相手" }).locator("li")).toHaveText([
+    GG.seiko.name,
+    GG.minato.name,
+  ]);
 });
 
-test("K905-UI-006 見せるのをやめる：確かめ「セイコー株式会社（ゲスト）に見せるのをやめますか」・「ゲストの画面から、このチケットは消えます。」「チケットは残ります」・「やめる」は口を呼ばない・「見せるのをやめる」で PATCH に remove・区画は「社内だけ」に戻り、チケットの詳細はそのまま出ている", async ({ page }) => {
+test("K905-UI-006 見せるのをやめる：確かめ「セイコー株式会社（ゲスト）に見せるのをやめますか」・「ゲストの画面から、このチケットは消えます。」「チケットは残ります」・「やめる」は口を呼ばない・「見せるのをやめる」で PATCH に remove・区画は「社内だけ」に戻り、チケットの詳細はそのまま出ている", async ({
+  page,
+}) => {
   const s = await mockShares(page, { shared: [GG.seiko] });
   await open(page, owner.token);
   await sec(page).getByRole("button", { name: "見せるのをやめる", exact: true }).click();
@@ -259,7 +312,9 @@ test("K905-UI-006 見せるのをやめる：確かめ「セイコー株式会�
   await expect(page.getByRole("heading", { level: 1, name: /11 月分の請求書を送る/ })).toBeVisible();
 });
 
-test("K905-UI-007 複数に見せているとき「見せるのをやめる」は全部を外す確かめ（題は「2 つのゲストのグループに見せるのをやめますか」）で、PATCH の remove は 2 つの id", async ({ page }) => {
+test("K905-UI-007 複数に見せているとき「見せるのをやめる」は全部を外す確かめ（題は「2 つのゲストのグループに見せるのをやめますか」）で、PATCH の remove は 2 つの id", async ({
+  page,
+}) => {
   const s = await mockShares(page, { shared: [GG.seiko, GG.kyogi] });
   await open(page, owner.token);
   await sec(page).getByRole("button", { name: "見せるのをやめる", exact: true }).click();
@@ -269,19 +324,25 @@ test("K905-UI-007 複数に見せているとき「見せるのをやめる」�
   expect([...(s.patches[0]!.body.remove ?? [])].sort()).toEqual([GG.seiko.id, GG.kyogi.id].sort());
 });
 
-test("K905-UI-008 ゲストのグループがまだ無い：小窓は「ゲストのグループがまだありません」「メンバーの画面の「ゲスト」のタブで、ゲストのグループを作ってから、もう一度開いてください。」・箱は出ず「決める」は押せない・口は呼ばない", async ({ page }) => {
+test("K905-UI-008 ゲストのグループがまだ無い：小窓は「ゲストのグループがまだありません」「メンバーの画面の「ゲスト」のタブで、ゲストのグループを作ってから、もう一度開いてください。」・箱は出ず「決める」は押せない・口は呼ばない", async ({
+  page,
+}) => {
   const s = await mockShares(page, { all: [] });
   await open(page, owner.token);
   await sec(page).getByRole("button", { name: "ゲストに見せる", exact: true }).click();
   await expect(page.locator(DLG)).toContainText("ゲストのグループがまだありません");
-  await expect(page.locator(DLG)).toContainText("メンバーの画面の「ゲスト」のタブで、ゲストのグループを作ってから、もう一度開いてください。");
+  await expect(page.locator(DLG)).toContainText(
+    "メンバーの画面の「ゲスト」のタブで、ゲストのグループを作ってから、もう一度開いてください。",
+  );
   await expect(page.locator(DLG).getByRole("checkbox")).toHaveCount(0);
   await expect(decide(page)).toBeDisabled();
   expect(s.patches).toHaveLength(0);
 });
 
 // ---------------------------------------------------------------- 失敗・揺れ
-test("K905-UI-009 決められなかった：503 は小窓の中に「見せる相手を決められませんでした」「もう一度押してください。選んだ相手は、この小窓に残っています。」・選びは残り押し直せる／404・E-GST-040（そのグループが消えていた）は「このゲストのグループは見つかりません」で候補を読み直して消えた物が無くなる／409・E-GST-041 は「見せる相手は 20 までです」", async ({ page }) => {
+test("K905-UI-009 決められなかった：503 は小窓の中に「見せる相手を決められませんでした」「もう一度押してください。選んだ相手は、この小窓に残っています。」・選びは残り押し直せる／404・E-GST-040（そのグループが消えていた）は「このゲストのグループは見つかりません」で候補を読み直して消えた物が無くなる／409・E-GST-041 は「見せる相手は 20 までです」", async ({
+  page,
+}) => {
   const s = await mockShares(page);
   await open(page, owner.token);
   await sec(page).getByRole("button", { name: "ゲストに見せる", exact: true }).click();
@@ -303,7 +364,9 @@ test("K905-UI-009 決められなかった：503 は小窓の中に「見せる�
   expect(await sec(page).locator(".k-badge").innerText(), "失敗の間は区画は変わらない").toBe("社内だけ");
 });
 
-test("K905-UI-010 二度押し：答えを止めたまま「決める」を 2 回押しても口は 1 回・送っている間は「やめる」も押せない", async ({ page }) => {
+test("K905-UI-010 二度押し：答えを止めたまま「決める」を 2 回押しても口は 1 回・送っている間は「やめる」も押せない", async ({
+  page,
+}) => {
   const s = await mockShares(page);
   await open(page, owner.token);
   await sec(page).getByRole("button", { name: "ゲストに見せる", exact: true }).click();
@@ -318,7 +381,9 @@ test("K905-UI-010 二度押し：答えを止めたまま「決める」を 2 �
   expect(s.patches).toHaveLength(1);
 });
 
-test("K905-UI-011 読むだけの人（口の答えが can_change=false）：ボタンは aria-disabled・title「見せる相手を変えられるのは、書ける人だけです」・押しても小窓は開かず口を呼ばない・「見せる相手を変えられるのは、書ける人だけです。」の 1 行。見せている相手の名前は読める（画面は役の名前で決めず口の答えで決める）", async ({ page }) => {
+test("K905-UI-011 読むだけの人（口の答えが can_change=false）：ボタンは aria-disabled・title「見せる相手を変えられるのは、書ける人だけです」・押しても小窓は開かず口を呼ばない・「見せる相手を変えられるのは、書ける人だけです。」の 1 行。見せている相手の名前は読める（画面は役の名前で決めず口の答えで決める）", async ({
+  page,
+}) => {
   const s = await mockShares(page, { shared: [GG.seiko], canChange: false });
   await open(page, owner.token);
   await expect(sec(page).getByRole("list", { name: "見せている相手" }).locator("li")).toHaveText([GG.seiko.name]);
@@ -334,7 +399,9 @@ test("K905-UI-011 読むだけの人（口の答えが can_change=false）：ボ
   expect(s.patches).toHaveLength(0);
 });
 
-test("K905-UI-012 見せる相手の口が読めない（503）：詳細は出たまま・区画に「ゲストに見せる設定を読めませんでした」と「もう一度読む」・押すと読み直して区画が出る・読めないあいだ「ゲストに見せる」は出さない（社内だけと嘘を言わない）", async ({ page }) => {
+test("K905-UI-012 見せる相手の口が読めない（503）：詳細は出たまま・区画に「ゲストに見せる設定を読めませんでした」と「もう一度読む」・押すと読み直して区画が出る・読めないあいだ「ゲストに見せる」は出さない（社内だけと嘘を言わない）", async ({
+  page,
+}) => {
   const s = await mockShares(page);
   s.on.read = () => err(503, "E-PAGE-003");
   await loginAs(page, owner.token);
@@ -347,13 +414,18 @@ test("K905-UI-012 見せる相手の口が読めない（503）：詳細は出�
   await expect(sec(page).locator(".k-badge")).toHaveText("社内だけ");
 });
 
-test("K905-UI-013 キーボード：「ゲストに見せる」を Enter で開き、Esc で閉じて焦点は開いたボタンに戻る・箱はスペースで選べる・確かめでも Esc で閉じて焦点は「見せるのをやめる」に戻る", async ({ page }) => {
+test("K905-UI-013 キーボード：「ゲストに見せる」を Enter で開き、Esc で閉じて焦点は開いたボタンに戻る・箱はスペースで選べる・確かめでも Esc で閉じて焦点は「見せるのをやめる」に戻る", async ({
+  page,
+}) => {
   await mockShares(page, { shared: [] });
   await open(page, owner.token);
   const b = sec(page).getByRole("button", { name: "ゲストに見せる", exact: true });
   await b.focus();
   await page.keyboard.press("Enter");
-  await page.locator(DLG).getByRole("checkbox", { name: new RegExp(`^${GG.seiko.name}`) }).focus();
+  await page
+    .locator(DLG)
+    .getByRole("checkbox", { name: new RegExp(`^${GG.seiko.name}`) })
+    .focus();
   await page.keyboard.press("Space");
   await expect(page.locator(DLG).getByRole("checkbox", { name: new RegExp(`^${GG.seiko.name}`) })).toBeChecked();
   await page.keyboard.press("Escape");
@@ -361,11 +433,16 @@ test("K905-UI-013 キーボード：「ゲストに見せる」を Enter で開�
   await expect(b).toBeFocused();
 });
 
-test("K905-UI-014 幅 1024・1440：区画と小窓で横のはみ出し 0・小窓の足は画面の中・右のパネルの中で区画は「分類」の後・本文の目次の前に出る", async ({ page }) => {
+test("K905-UI-014 幅 1024・1440：区画と小窓で横のはみ出し 0・小窓の足は画面の中・右のパネルの中で区画は「分類」の後・本文の目次の前に出る", async ({
+  page,
+}) => {
   await mockShares(page);
   for (const w of [1024, 1440]) {
     await open(page, owner.token, w);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `幅 ${w}`).toBeLessThanOrEqual(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      `幅 ${w}`,
+    ).toBeLessThanOrEqual(0);
     const heads = await page.getByRole("complementary", { name: "チケットのパネル" }).locator("h2").allInnerTexts();
     expect(heads.indexOf("ゲストに見せる"), "分類の後").toBeGreaterThan(heads.indexOf("分類"));
     expect(heads.indexOf("ゲストに見せる"), "本文の目次の前").toBeLessThan(heads.indexOf("本文の目次"));
@@ -380,19 +457,40 @@ test("K905-UI-014 幅 1024・1440：区画と小窓で横のはみ出し 0・小
 
 test("K905-UI-015 モックの持ち主：mocks.tsx で K-905 の状態はちょうど 8 で頭の mock: と同じ・ゲストに見せる部品（features/F11/share/views.tsx）は口を呼ばない（fetch・lib/api なし）", async () => {
   const src = readFileSync(join(ROOT, "apps/web/app/(dev)/dev/mock/f11/mocks.tsx"), "utf8");
-  const mine = [...src.matchAll(/id:\s*"([^"]+)"[\s\S]*?ticket:\s*"(K-\d+)"/g)].filter((m) => m[2] === "K-905").map((m) => m[1]);
-  expect(mine.sort()).toEqual(["tk-private", "tk-share", "tk-share-empty", "tk-share-failed", "tk-share-saving", "tk-shown", "tk-shown-readonly", "tk-unshare"]);
-  const head = readFileSync(join(ROOT, "11_tickets/K-905.md"), "utf8").match(/^mock:\s*\[(.*)\]$/m)![1]!.split(",").map((s) => s.trim());
+  const mine = [...src.matchAll(/id:\s*"([^"]+)"[\s\S]*?ticket:\s*"(K-\d+)"/g)]
+    .filter((m) => m[2] === "K-905")
+    .map((m) => m[1]);
+  expect(mine.sort()).toEqual([
+    "tk-private",
+    "tk-share",
+    "tk-share-empty",
+    "tk-share-failed",
+    "tk-share-saving",
+    "tk-shown",
+    "tk-shown-readonly",
+    "tk-unshare",
+  ]);
+  const head = readFileSync(join(ROOT, "11_tickets/K-905.md"), "utf8")
+    .match(/^mock:\s*\[(.*)\]$/m)![1]!
+    .split(",")
+    .map((s) => s.trim());
   expect(head.sort()).toEqual(mine.sort());
   const views = readFileSync(join(ROOT, "apps/web/features/F11/share/views.tsx"), "utf8").replace(/\/\/.*$/gm, "");
   expect(views).not.toMatch(/\bfetch\(|from "@\/lib\/api|useRouter/);
 });
 
 // ---------------------------------------------------------------- チャットの頭の印（まとめ役の決め 1：K-905 が `from_request` で引く）
-const GUEST_W: Who = { member_id: "11111111-0000-4000-8000-0000000000b1", display_name: "鈴木 健太 様", call_name: null };
-const fromReq = (who: Who, at: string, body: string) => post(who, at, body, { can_edit: false, can_delete: false, from_request: true } as Partial<MessageView>);
+const GUEST_W: Who = {
+  member_id: "11111111-0000-4000-8000-0000000000b1",
+  display_name: "鈴木 健太 様",
+  call_name: null,
+};
+const fromReq = (who: Who, at: string, body: string) =>
+  post(who, at, body, { can_edit: false, can_delete: false, from_request: true } as Partial<MessageView>);
 
-test("K905-UI-017 見せているチケットのやり取りの頭に印「ゲストに見えるやり取り」：見せているときだけ出る（見せていなければ無い）", async ({ page }) => {
+test("K905-UI-017 見せているチケットのやり取りの頭に印「ゲストに見えるやり取り」：見せているときだけ出る（見せていなければ無い）", async ({
+  page,
+}) => {
   await mockThread(page, { items: THREAD_FULL() });
   await mockShares(page, { shared: [GG.seiko] }, false);
   await loginAs(page, owner.token);
@@ -405,7 +503,9 @@ test("K905-UI-017 見せているチケットのやり取りの頭に印「ゲ�
   await expect(panel(page).getByText("ゲストに見えるやり取り", { exact: true })).toHaveCount(0);
 });
 
-test("K905-UI-018 依頼から作ったチケットのやり取り：口の書き込みの `from_request: true` の頭の連続に札「依頼のやり取り」・その最後の下に区切り「ここからチケットのやり取り」。鍵の無い書き込みだけなら札も区切りも無い", async ({ page }) => {
+test("K905-UI-018 依頼から作ったチケットのやり取り：口の書き込みの `from_request: true` の頭の連続に札「依頼のやり取り」・その最後の下に区切り「ここからチケットのやり取り」。鍵の無い書き込みだけなら札も区切りも無い", async ({
+  page,
+}) => {
   const items = [
     fromReq(GUEST_W, "2026-11-23 10:20", "12 月分の作業報告書もほしいです。"),
     fromReq(TAKA_W, "2026-11-23 10:42", "12/26 までにお送りします。"),

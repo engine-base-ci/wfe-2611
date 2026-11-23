@@ -24,12 +24,32 @@ interface Msg {
   from_request?: true;
 }
 const CHAT: Msg[] = [
-  { id: "c1", side: "we", name: "高本さん（ENGINE BASE）", at: "10/30 17:50", text: "作業を始めました。できたらここでお知らせします。" },
+  {
+    id: "c1",
+    side: "we",
+    name: "高本さん（ENGINE BASE）",
+    at: "10/30 17:50",
+    text: "作業を始めました。できたらここでお知らせします。",
+  },
   { id: "c2", side: "they", name: "山田 花子 様", at: "10/31 09:12", text: "はい、お願いします。" },
 ];
 const FROM_REQ: Msg[] = [
-  { id: "r1", side: "they", name: "鈴木 健太 様", at: "10/29 10:20", text: "12 月分の作業報告書もほしいです。", from_request: true },
-  { id: "r2", side: "we", name: "高本さん（ENGINE BASE）", at: "10/29 10:42", text: "12/26 までにお送りします。宛先は山田様でよろしいですか？", from_request: true },
+  {
+    id: "r1",
+    side: "they",
+    name: "鈴木 健太 様",
+    at: "10/29 10:20",
+    text: "12 月分の作業報告書もほしいです。",
+    from_request: true,
+  },
+  {
+    id: "r2",
+    side: "we",
+    name: "高本さん（ENGINE BASE）",
+    at: "10/29 10:42",
+    text: "12/26 までにお送りします。宛先は山田様でよろしいですか？",
+    from_request: true,
+  },
 ];
 interface Call {
   method: string;
@@ -62,7 +82,8 @@ const world = (o: Partial<World> = {}): World => ({
 });
 const posts = (w: World) => w.calls.filter((c) => c.method === "POST" && /messages$/.test(c.path));
 const gets = (w: World) => w.calls.filter((c) => c.method === "GET" && c.path === `/api/v1/portal/tickets/${TID}`);
-const send = (route: Route, r: Reply) => route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+const send = (route: Route, r: Reply) =>
+  route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
 
 async function mockWorld(page: Page, w: World) {
   await page.route(/127\.0\.0\.1:38617/, (r) => r.fulfill({ status: 404, body: "" }));
@@ -70,11 +91,31 @@ async function mockWorld(page: Page, w: World) {
     const p = new URL(req.url()).pathname;
     const method = req.method();
     if (p === "/api/auth-ext/me")
-      return send(route, ok({ member_id: "11111111-0000-4000-8000-0000000000a1", tenant_id: "11111111-0000-4000-8000-0000000000a2", display_name: "山田 花子", role_id: null, role: "requester", scope_id: null }));
+      return send(
+        route,
+        ok({
+          member_id: "11111111-0000-4000-8000-0000000000a1",
+          tenant_id: "11111111-0000-4000-8000-0000000000a2",
+          display_name: "山田 花子",
+          role_id: null,
+          role: "requester",
+          scope_id: null,
+        }),
+      );
     if (!p.startsWith("/api/v1/portal")) return send(route, ok([]));
     w.calls.push({ method, path: p, body: req.postData() });
     if (p === "/api/v1/portal")
-      return send(route, ok({ group_name: GROUP, tenant_name: "ENGINE BASE", me: { name: "山田 花子", initial: "山" }, first_visit: false, requests: [], tickets: [] }));
+      return send(
+        route,
+        ok({
+          group_name: GROUP,
+          tenant_name: "ENGINE BASE",
+          me: { name: "山田 花子", initial: "山" },
+          first_visit: false,
+          requests: [],
+          tickets: [],
+        }),
+      );
     if (p === "/api/v1/portal/notices") return send(route, ok([]));
     if (method === "GET" && p === `/api/v1/portal/tickets/${TID}`) {
       await w.gate;
@@ -82,7 +123,15 @@ async function mockWorld(page: Page, w: World) {
         route,
         w.once.get ??
           ok({
-            ticket: { id: TID, title: w.title, stage: w.stage, body: "セイコー様に 11 月分の保守費を請求し、11/30 までに入金していただく。", detail: w.detail ?? "請求書は 11 月分の保守費と追加対応 2 回分。宛名は経理部 山田様。", from_request: w.fromRequest, ...w.extra },
+            ticket: {
+              id: TID,
+              title: w.title,
+              stage: w.stage,
+              body: "セイコー様に 11 月分の保守費を請求し、11/30 までに入金していただく。",
+              detail: w.detail ?? "請求書は 11 月分の保守費と追加対応 2 回分。宛名は経理部 山田様。",
+              from_request: w.fromRequest,
+              ...w.extra,
+            },
             messages: w.fromRequest ? [...FROM_REQ, ...w.messages] : w.messages,
           }),
       );
@@ -90,7 +139,11 @@ async function mockWorld(page: Page, w: World) {
     if (method === "POST" && p === `/api/v1/portal/tickets/${TID}/messages`) {
       if (w.hold) return never();
       const r = w.once.post ?? ok({ id: "c9" }, 201);
-      if (r.status === 201) w.messages = [...w.messages, { id: "c9", side: "they", name: "山田 花子 様", at: "今", text: JSON.parse(req.postData() ?? "{}").body }];
+      if (r.status === 201)
+        w.messages = [
+          ...w.messages,
+          { id: "c9", side: "they", name: "山田 花子 様", at: "今", text: JSON.parse(req.postData() ?? "{}").body },
+        ];
       return send(route, r);
     }
     return send(route, err(404, "NOT_FOUND"));
@@ -108,7 +161,8 @@ const sec = (page: Page, name: string) => page.getByRole("region", { name, exact
 const reply = (page: Page) => page.getByRole("textbox", { name: "やり取りに書く", exact: true });
 const sendBtn = (page: Page) => page.getByRole("button", { name: "送る", exact: true });
 const stages = (page: Page) => page.getByRole("group", { name: "いまの段", exact: true }).locator(".k-badge");
-const overflowX = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const overflowX = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 for (const [mock, o] of [
   ["pt-work", {}],
@@ -126,9 +180,17 @@ for (const [mock, o] of [
           await loginAs(page, u.token);
           await mockWorld(page, world(o as Partial<World>));
           await page.goto(PATH);
-          await expect(page.locator("[data-portal-frame] main h1, [data-portal-frame] main [role='heading']").first()).toBeVisible();
+          await expect(
+            page.locator("[data-portal-frame] main h1, [data-portal-frame] main [role='heading']").first(),
+          ).toBeVisible();
         },
-        { base: "/dev/mock/f11", pairs: [["h1", "h1", ["x", "y", "font-size", "texts"]], ["cards", ".k-f11p-card", ["x", "width"]]] },
+        {
+          base: "/dev/mock/f11",
+          pairs: [
+            ["h1", "h1", ["x", "y", "font-size", "texts"]],
+            ["cards", ".k-f11p-card", ["x", "width"]],
+          ],
+        },
       );
       expect(rows.length).toBeGreaterThan(0);
       expect(bad, bad.join("\n")).toEqual([]);
@@ -141,7 +203,9 @@ test("K913-UI-002 開く：口 1 回・題・説明・4 つの区画", async ({ 
   await open(page, w);
   await expect(title(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "← 戻る", exact: true })).toBeVisible();
-  await expect(page.getByText("ここに出るのは、このチケットの題・本文・詳細・やり取りと、段の札だけです", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("ここに出るのは、このチケットの題・本文・詳細・やり取りと、段の札だけです", { exact: true }),
+  ).toBeVisible();
   await expect(sec(page, "本文")).toContainText("11 月分の保守費を請求し");
   await expect(sec(page, "詳細")).toContainText("追加対応 2 回分");
   await expect(sec(page, "このチケットのやり取り")).toContainText("作業を始めました");
@@ -155,7 +219,10 @@ test("K913-UI-003 段の札：3 つの順・いまの段だけ目立つ・3 つ�
   await expect(stages(page)).toHaveText(["作っている", "確認中", "完了"]);
   await expect(stages(page).nth(1)).toHaveAttribute("data-tone", "progress");
   await expect(page.locator(".k-f11p-stages .k-badge[data-tone='progress']")).toHaveCount(1);
-  for (const [stage, idx] of [["完了", 2], ["承認待ち", 0]] as const) {
+  for (const [stage, idx] of [
+    ["完了", 2],
+    ["承認待ち", 0],
+  ] as const) {
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await mockWorld(page, world({ stage }));
     await page.goto(PATH);
@@ -164,7 +231,9 @@ test("K913-UI-003 段の札：3 つの順・いまの段だけ目立つ・3 つ�
   }
 });
 
-test("K913-UI-004 社内の欄を出さない：口が返しても担当・期限・確認項目・決定ログ・成果物・分身は出ない", async ({ page }) => {
+test("K913-UI-004 社内の欄を出さない：口が返しても担当・期限・確認項目・決定ログ・成果物・分身は出ない", async ({
+  page,
+}) => {
   const extra = {
     assignee: "高本 聖斗",
     due_on: "2026-12-26",
@@ -176,12 +245,26 @@ test("K913-UI-004 社内の欄を出さない：口が返しても担当・期�
   await open(page, world({ extra }));
   await expect(title(page)).toBeVisible();
   const text = await page.locator("main").innerText();
-  for (const s of ["高本 聖斗", "12/26", "2026-12-26", "宛名が正しい", "経理部宛でよい", "請求書.pdf", "分身の記録", "確認項目", "決定ログ", "担当", "期限"]) {
+  for (const s of [
+    "高本 聖斗",
+    "12/26",
+    "2026-12-26",
+    "宛名が正しい",
+    "経理部宛でよい",
+    "請求書.pdf",
+    "分身の記録",
+    "確認項目",
+    "決定ログ",
+    "担当",
+    "期限",
+  ]) {
     expect(text, `${s} が画面に出ている`).not.toContain(s);
   }
 });
 
-test("K913-UI-005 詳細が空のとき：口が空の字を返す（詳細の区画が無い）と、詳細の区画は出て「詳細はまだありません」と書く（下絵に無い字・区画を隠さない）", async ({ page }) => {
+test("K913-UI-005 詳細が空のとき：口が空の字を返す（詳細の区画が無い）と、詳細の区画は出て「詳細はまだありません」と書く（下絵に無い字・区画を隠さない）", async ({
+  page,
+}) => {
   await open(page, world({ detail: "" }));
   await expect(title(page)).toBeVisible();
   await expect(sec(page, "詳細")).toContainText("詳細はまだありません");
@@ -247,7 +330,9 @@ test("K913-UI-010 見せていないチケットを直に開く（404）：見�
   await expect(page).toHaveURL(/\/portal$/);
 });
 
-test("K913-UI-011 開いている間に見せるのをやめられた（書く口が 404・E-GST-060）：書こうとすると下絵の「この仕事は見られません」の形に切り替わる（口の文「このチケットは見られません」は出さない）", async ({ page }) => {
+test("K913-UI-011 開いている間に見せるのをやめられた（書く口が 404・E-GST-060）：書こうとすると下絵の「この仕事は見られません」の形に切り替わる（口の文 E-GST-060 も同じ字）", async ({
+  page,
+}) => {
   const w = world({ once: { post: err(404, "E-GST-060") } });
   await open(page, w);
   await reply(page).fill("もう一件お願いします。");
@@ -291,7 +376,13 @@ test("K913-UI-014 「← 戻る」で /portal へ移る", async ({ page }) => {
 });
 
 test("K913-UI-015 同じグループの別の人の書き込みも並ぶ", async ({ page }) => {
-  const other: Msg = { id: "o1", side: "they", name: "鈴木 健太 様", at: "11/01 10:00", text: "こちらでも確認しました。" };
+  const other: Msg = {
+    id: "o1",
+    side: "they",
+    name: "鈴木 健太 様",
+    at: "11/01 10:00",
+    text: "こちらでも確認しました。",
+  };
   await open(page, world({ messages: [...CHAT, other] }));
   const chat = sec(page, "このチケットのやり取り");
   await expect(chat.getByText("鈴木 健太 様", { exact: true })).toBeVisible();
@@ -304,14 +395,17 @@ test("K913-UI-016 外枠：社内の Shell は無く、帯と下の一文があ�
   await expect(page.locator(".k-shell")).toHaveCount(0);
   await expect(page.locator(".k-f11p-head")).toContainText(GROUP);
   await expect(page.locator(".k-f11p-head")).toContainText("山田 花子 様");
-  await expect(page.getByText("この場所で見えるのは、ENGINE BASE が見せると決めたものだけです", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("この場所で見えるのは、ENGINE BASE が見せると決めたものだけです", { exact: true }),
+  ).toBeVisible();
 });
 
 test("K913-UI-017 作らない物・設計者の言葉の字が無い", async ({ page }) => {
   await open(page, world({ fromRequest: true }));
   await expect(sec(page, "本文")).toBeVisible();
   const text = await page.locator("body").innerText();
-  for (const s of ["検収", "確認してほしいもの", "直してほしい", "取引先", "client", "acceptance"]) expect(text).not.toContain(s);
+  for (const s of ["検収", "確認してほしいもの", "直してほしい", "取引先", "client", "acceptance"])
+    expect(text).not.toContain(s);
   expect(text).not.toMatch(/(^|\s)OK(\s|$)/);
 });
 
@@ -331,7 +425,13 @@ for (const width of [375, 768, 1440]) {
 }
 
 test("K913-UI-019 書き込みの HTML は文字として出る（スクリプトは動かない）", async ({ page }) => {
-  const evil: Msg = { id: "e1", side: "we", name: "高本さん（ENGINE BASE）", at: "今", text: `<img src=x onerror="window.__zt8=1">確認しました` };
+  const evil: Msg = {
+    id: "e1",
+    side: "we",
+    name: "高本さん（ENGINE BASE）",
+    at: "今",
+    text: `<img src=x onerror="window.__zt8=1">確認しました`,
+  };
   await open(page, world({ messages: [evil] }));
   await expect(page.getByText("確認しました", { exact: false })).toBeVisible();
   await expect(page.locator("main img")).toHaveCount(0);

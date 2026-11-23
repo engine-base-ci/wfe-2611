@@ -54,8 +54,10 @@ const world = (o: Partial<World> = {}): World => ({
   hold: new Set(),
   ...o,
 });
-const countOf = (w: World, method: string, re: RegExp) => w.calls.filter((c) => c.method === method && re.test(c.path)).length;
-const send = (route: Route, r: Reply) => route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+const countOf = (w: World, method: string, re: RegExp) =>
+  w.calls.filter((c) => c.method === method && re.test(c.path)).length;
+const send = (route: Route, r: Reply) =>
+  route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
 
 async function mockWorld(page: Page, w: World) {
   await page.route(/127\.0\.0\.1:38617/, (r) => r.fulfill({ status: 404, body: "" }));
@@ -77,7 +79,10 @@ async function mockWorld(page: Page, w: World) {
     };
     if (!id && method === "GET") {
       await w.listGate;
-      return send(route, take("list") ?? ok({ items: w.items, counts: { live: w.items.filter((i) => i.state !== "done").length } }));
+      return send(
+        route,
+        take("list") ?? ok({ items: w.items, counts: { live: w.items.filter((i) => i.state !== "done").length } }),
+      );
     }
     const item = w.items.find((i) => i.id === id);
     if (id && !act && method === "GET") {
@@ -92,7 +97,14 @@ async function mockWorld(page: Page, w: World) {
           routes: ROUTES,
           can_act: w.canAct,
           pc_connected: true,
-          ticket_draft: { title: "セイコー様 12 月分の作業報告書を作って送る", kind: "作業報告", owner: "高本", due: "12/26", cost: "保守契約の範囲内", route_name: item.route_name },
+          ticket_draft: {
+            title: "セイコー様 12 月分の作業報告書を作って送る",
+            kind: "作業報告",
+            owner: "高本",
+            due: "12/26",
+            cost: "保守契約の範囲内",
+            route_name: item.route_name,
+          },
           reply_draft: "鈴木様 承知しました。11 月分と同じ形で、12/26 までにお送りします。",
         }),
       );
@@ -126,7 +138,8 @@ const detail = (page: Page) => page.locator("article.k-f11q-detail");
 const listBox = (page: Page) => page.getByRole("complementary", { name: "届いた依頼", exact: true });
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const dlg = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
-const overflowX = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const overflowX = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const openFirst = async (page: Page, w: World, width = 1440) => {
   await open(page, w, width, `/requests/${R1.id}`);
   await expect(detail(page).getByRole("heading", { name: R1.title, level: 1, exact: true })).toBeVisible();
@@ -174,7 +187,9 @@ test("K898-UI-003 スマホ：一覧だけ → 開いた依頼だけ → 「届�
   await open(page, world(), 375);
   await expect(listBox(page)).toBeVisible();
   await expect(detail(page)).toBeHidden();
-  await listBox(page).getByRole("link", { name: new RegExp(R1.title) }).click();
+  await listBox(page)
+    .getByRole("link", { name: new RegExp(R1.title) })
+    .click();
   await expect(page).toHaveURL(new RegExp(`/requests/${R1.id}$`));
   await expect(detail(page)).toBeVisible();
   await expect(listBox(page)).toBeHidden();
@@ -197,7 +212,9 @@ test("K898-UI-004 読み込み中は文だけでボタンが無い", async ({ pa
 test("K898-UI-005 0 件：空の文とゲストの場所の案内", async ({ page }) => {
   await open(page, world({ items: [] }));
   await expect(page.getByText("届いた依頼はまだありません", { exact: true })).toBeVisible();
-  await expect(page.getByText("ゲストが「ゲストの場所」から依頼を出すと、ここに届きます。", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("ゲストが「ゲストの場所」から依頼を出すと、ここに届きます。", { exact: true }),
+  ).toBeVisible();
   await expect(btn(page, "チケットを作る")).toHaveCount(0);
 });
 
@@ -384,7 +401,9 @@ test("K898-UI-025 セッション切れ（401）：ログインの画面へ移�
 test("K898-UI-026 小窓を Esc で閉じても口は呼ばれず、戻るで一覧に戻る", async ({ page }) => {
   const w = world();
   await open(page, w);
-  await listBox(page).getByRole("link", { name: new RegExp(R2.title) }).click();
+  await listBox(page)
+    .getByRole("link", { name: new RegExp(R2.title) })
+    .click();
   await expect(page).toHaveURL(new RegExp(`/requests/${R2.id}$`));
   await page.goBack();
   await expect(page).toHaveURL(/\/requests$/);
@@ -406,7 +425,9 @@ test("K898-UI-027 見えない依頼を直に開く（404）：題も先方の�
 });
 
 for (const width of [375, 768, 1440]) {
-  test(`K898-UI-028 幅 ${width}：一覧・開いた依頼・返事を送る小窓で横のはみ出し 0・小窓が画面の中`, async ({ page }) => {
+  test(`K898-UI-028 幅 ${width}：一覧・開いた依頼・返事を送る小窓で横のはみ出し 0・小窓が画面の中`, async ({
+    page,
+  }) => {
     await open(page, world(), width, `/requests/${R1.id}`);
     await expect(detail(page)).toBeVisible();
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
@@ -438,7 +459,9 @@ test("K898-UI-029 設計者の言葉・取引先・呼び名の字が 2 つの�
   expect(await detail(page).innerText()).not.toMatch(bad);
 });
 
-test("K898-UI-031 さばける人でも「チケットを作る」は K-930 が入るまで押せない形：隠さず aria-disabled・小窓は開かず口は呼ばれない／断る・返事は押せる", async ({ page }) => {
+test("K898-UI-031 さばける人でも「チケットを作る」は K-930 が入るまで押せない形：隠さず aria-disabled・小窓は開かず口は呼ばれない／断る・返事は押せる", async ({
+  page,
+}) => {
   const w = world();
   await openFirst(page, w);
   await expect(btn(page, "チケットを作る")).toHaveAttribute("aria-disabled", "true");
@@ -449,7 +472,9 @@ test("K898-UI-031 さばける人でも「チケットを作る」は K-930 が�
   expect(w.calls.filter((c) => c.method !== "GET")).toEqual([]);
 });
 
-test("K898-UI-032 もう決まっていた依頼（409・E-GST-110）：返事を送るは小窓に「この依頼はもう決まっています」・書いた返事は残り依頼を読み直す／届け先を変えるも同じ文", async ({ page }) => {
+test("K898-UI-032 もう決まっていた依頼（409・E-GST-110）：返事を送るは小窓に「この依頼はもう決まっています」・書いた返事は残り依頼を読み直す／届け先を変えるも同じ文", async ({
+  page,
+}) => {
   const w = world({ once: { reply: err(409, "E-GST-110") } });
   await openFirst(page, w);
   await btn(page, "返事を送って詳しく聞く").click();
@@ -468,7 +493,9 @@ test("K898-UI-032 もう決まっていた依頼（409・E-GST-110）：返事�
   await expect(page.getByText("この依頼はもう決まっています", { exact: true })).toBeVisible();
 });
 
-test("K898-UI-033 選んだ届け先が選べない（404・E-GST-111）：文「この届け先のグループは選べません」・一覧の行は元の届け先のまま・選び肢を読み直す", async ({ page }) => {
+test("K898-UI-033 選んだ届け先が選べない（404・E-GST-111）：文「この届け先のグループは選べません」・一覧の行は元の届け先のまま・選び肢を読み直す", async ({
+  page,
+}) => {
   const w = world({ once: { patch: err(404, "E-GST-111") } });
   await openFirst(page, w);
   const before = countOf(w, "GET", /\/client_requests\/[^/]+$/);

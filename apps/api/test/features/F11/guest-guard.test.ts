@@ -234,7 +234,9 @@ describe("K-878 ゲストは社内の物を読めず、何も書けない", () =
       ["チケットを直す", "update tickets set title = 'x' where id = $1", [t]],
       ["チケットを消す", "delete from tickets where id = $1", [t]],
       ["依頼を直す", "update client_requests set title = 'x' where id = $1", [r]],
-      ["依頼を足す", "insert into client_requests (tenant_id, guest_group_id, title) values ($1, $2, 'x')", [T.tenantId, gA]],
+      // 自分のグループへ正しい形（出した人は本人・state new・client_id 空）で足せるのは K-907 の方針（K907-API-021 が見る）。ここは形に合わない足し方が断られることだけを見る
+      ["依頼を別のグループへ足す", "insert into client_requests (tenant_id, guest_group_id, title) values ($1, $2, 'x')", [T.tenantId, gB]],
+      ["依頼を自分のグループへ出した人の印なしで足す", "insert into client_requests (tenant_id, guest_group_id, title) values ($1, $2, 'x')", [T.tenantId, gA]],
       ["グループを直す", "update guest_groups set name = 'x' where id = $1", [gA]],
       ["グループに入れる", "insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)", [T.tenantId, gB, a.id]],
       ["自分を管理者にする", "update tenant_memberships set role = 'admin' where member_id = $1", [a.id]],

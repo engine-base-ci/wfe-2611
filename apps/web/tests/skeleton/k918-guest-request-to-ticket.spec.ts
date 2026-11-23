@@ -96,21 +96,32 @@ async function invitedGuest(page: Page, browser: Browser, r: Ready, name: string
   return g;
 }
 
-test("K918-M1-01 招く → 参加：社内の人がゲストのグループを画面で作り、メールで招く → ゲストが招待のリンクから参加 → 先方の場所（外枠の中の見出しと 2 つの箱）へ入る。社内の画面には入れない", async ({ page, browser }) => {
+test("K918-M1-01 招く → 参加：社内の人がゲストのグループを画面で作り、メールで招く → ゲストが招待のリンクから参加 → 先方の場所（外枠の中の見出しと 2 つの箱）へ入る。社内の画面には入れない", async ({
+  page,
+  browser,
+}) => {
   const r = await ready(page, "m1-01");
-  const [g] = await admin<{ request_scope_id: string }>("select request_scope_id from guest_groups where id = $1", [r.groupId]);
+  const [g] = await admin<{ request_scope_id: string }>("select request_scope_id from guest_groups where id = $1", [
+    r.groupId,
+  ]);
   expect(g!.request_scope_id, "グループを作るとき依頼が届く社内のグループを決めた").toBeTruthy();
   const guest = await invitedGuest(page, browser, r, "佐野 太郎");
   // 招待の行：役割 requester・ゲストのグループつき・届け先を持たない
-  const [inv] = await admin<{ role_id: string; guest_group_id: string | null; scope_id: string | null; accepted_at: Date | null }>(
-    "select role_id, guest_group_id, scope_id, accepted_at from invitations where email = $1",
-    [guest.email],
-  );
+  const [inv] = await admin<{
+    role_id: string;
+    guest_group_id: string | null;
+    scope_id: string | null;
+    accepted_at: Date | null;
+  }>("select role_id, guest_group_id, scope_id, accepted_at from invitations where email = $1", [guest.email]);
   expect(inv).toMatchObject({ role_id: "requester", guest_group_id: r.groupId, scope_id: null });
   expect(inv!.accepted_at).not.toBeNull();
   // 先方の場所
   await expect(guest.page.getByRole("heading", { level: 1 })).toContainText(MSG.portalTitle);
-  await expect(guest.page.getByRole("region", { name: MSG.boxRequests, exact: true }).or(guest.page.getByRole("heading", { name: MSG.boxRequests, exact: true }))).toBeVisible();
+  await expect(
+    guest.page
+      .getByRole("region", { name: MSG.boxRequests, exact: true })
+      .or(guest.page.getByRole("heading", { name: MSG.boxRequests, exact: true })),
+  ).toBeVisible();
   await expect(guest.page.getByRole("heading", { name: MSG.boxTickets, exact: true })).toBeVisible();
   expect(await guest.page.locator(".k-shell").count(), "社内の外枠（左のメニュー）は無い").toBe(0);
   const seen = await textOf(guest.page);
@@ -124,7 +135,10 @@ test("K918-M1-01 招く → 参加：社内の人がゲストのグループを�
   await expect(page.getByText("佐野 太郎")).toHaveCount(0);
 });
 
-test("K918-M1-02 依頼を出す → 社内に届く：ゲストが画面で依頼を書いて出す → 届け先の社内の人の受け箱に 1 件・メールはリンクだけ（ゲストの字を載せない）→ 社内の届いた依頼に出る", async ({ page, browser }) => {
+test("K918-M1-02 依頼を出す → 社内に届く：ゲストが画面で依頼を書いて出す → 届け先の社内の人の受け箱に 1 件・メールはリンクだけ（ゲストの字を載せない）→ 社内の届いた依頼に出る", async ({
+  page,
+  browser,
+}) => {
   const r = await ready(page, "m1-02");
   const guest = await invitedGuest(page, browser, r, "佐野 太郎");
   const sent = await requestOnScreen(guest.page, ASK);
@@ -150,7 +164,10 @@ test("K918-M1-02 依頼を出す → 社内に届く：ゲストが画面で依�
   await expect(guest.page.getByText("12 月分の作業報告書を作って送ってください")).toBeVisible();
 });
 
-test("K918-M1-03 受けて普通のチケット：社内が「チケットを作る」で期限と担当を入れて作る → 依頼は「済み」・チケットは社内の一覧に他と同じように並ぶ（期限・担当あり）・見せる相手に依頼を出したグループが最初から入る → ゲストの受け箱に 1 件（メールなし）", async ({ page, browser }) => {
+test("K918-M1-03 受けて普通のチケット：社内が「チケットを作る」で期限と担当を入れて作る → 依頼は「済み」・チケットは社内の一覧に他と同じように並ぶ（期限・担当あり）・見せる相手に依頼を出したグループが最初から入る → ゲストの受け箱に 1 件（メールなし）", async ({
+  page,
+  browser,
+}) => {
   const r = await ready(page, "m1-03");
   const guest = await invitedGuest(page, browser, r, "佐野 太郎");
   const sent = await requestOnScreen(guest.page, ASK);
@@ -164,7 +181,10 @@ test("K918-M1-03 受けて普通のチケット：社内が「チケットを作
   const t = await ticketRow(done!.ticket_id!);
   expect(t.due_on, "期限は社内が入れた物").toBe(due);
   expect(t.assignee_member_id, "担当は社内が入れた物").not.toBeNull();
-  expect((await sharesOf(t.id)).map((x) => x.guest_group_id), "見せる相手は依頼を出したグループが最初から入る").toEqual([r.groupId]);
+  expect(
+    (await sharesOf(t.id)).map((x) => x.guest_group_id),
+    "見せる相手は依頼を出したグループが最初から入る",
+  ).toEqual([r.groupId]);
   // 社内の一覧：ふつうのチケットとして並ぶ
   await page.goto("/tickets");
   await expect(page.getByText(t.title).first()).toBeVisible();
@@ -174,7 +194,10 @@ test("K918-M1-03 受けて普通のチケット：社内が「チケットを作
   expect(await inboxKinds(guest.memberId)).toEqual(["ticket.guest_shared"]);
 });
 
-test("K918-M1-04 ゲストに見える形：ゲストの場所の「見せてもらったチケット」に題と段の札だけの行が出て、開くと題・本文・詳細・やり取りが見える（チャットの頭に依頼のやり取りが残る・依頼から来た書き込みの札つき）。口の答えにも画面にも期限・担当が出ない", async ({ page, browser }) => {
+test("K918-M1-04 ゲストに見える形：ゲストの場所の「見せてもらったチケット」に題と段の札だけの行が出て、開くと題・本文・詳細・やり取りが見える（チャットの頭に依頼のやり取りが残る・依頼から来た書き込みの札つき）。口の答えにも画面にも期限・担当が出ない", async ({
+  page,
+  browser,
+}) => {
   const r = await ready(page, "m1-04");
   const guest = await invitedGuest(page, browser, r, "佐野 太郎");
   const sent = await requestOnScreen(guest.page, ASK);
@@ -183,7 +206,9 @@ test("K918-M1-04 ゲストに見える形：ゲストの場所の「見せても
   expect(await acceptOnScreen(page, due)).toBe(201);
   const [done] = await requestsOf(r.groupId);
   const t = await ticketRow(done!.ticket_id!);
-  const [asg] = await admin<{ display_name: string }>("select display_name from members where id = $1", [t.assignee_member_id]);
+  const [asg] = await admin<{ display_name: string }>("select display_name from members where id = $1", [
+    t.assignee_member_id,
+  ]);
   await detailTo(t.id, DETAIL); // 詳細は書く画面が無いので DB で置き、ゲストの画面に出ることを見る
   // ホームの行
   await guest.page.goto("/portal");
@@ -196,7 +221,8 @@ test("K918-M1-04 ゲストに見える形：ゲストの場所の「見せても
   const res = await read;
   expect(res.status()).toBe(200);
   const raw = await res.text();
-  for (const k of ["due_on", "assignee", "priority", "checks", "decisions", "artifacts"]) expect(raw, `口の答えに ${k} が無い`).not.toContain(k);
+  for (const k of ["due_on", "assignee", "priority", "checks", "decisions", "artifacts"])
+    expect(raw, `口の答えに ${k} が無い`).not.toContain(k);
   expect(raw).not.toContain(due);
   await expect(guest.page.getByRole("heading", { level: 1, name: t.title })).toBeVisible();
   await expect(guest.page.getByText(MSG.head, { exact: true })).toBeVisible(); // チャットの頭の札
@@ -210,7 +236,10 @@ test("K918-M1-04 ゲストに見える形：ゲストの場所の「見せても
   for (const s of ["取引先", "検収", "確認してほしいもの", "担当", "期限"]) expect(seen, s).not.toContain(s);
 });
 
-test("K918-M1-05 同じグループの別のゲスト：同じグループの 2 人目（招待の行から入った人）にも、依頼もチケットも同じ物が見える。2 人目がチャットに書くと担当者の受け箱に 1 件・社内の返事（ゲストに見せる）が 1 人目にも見える", async ({ page, browser }) => {
+test("K918-M1-05 同じグループの別のゲスト：同じグループの 2 人目（招待の行から入った人）にも、依頼もチケットも同じ物が見える。2 人目がチャットに書くと担当者の受け箱に 1 件・社内の返事（ゲストに見せる）が 1 人目にも見える", async ({
+  page,
+  browser,
+}) => {
   const r = await ready(page, "m1-05");
   const g1 = await invitedGuest(page, browser, r, "佐野 太郎");
   const g2 = await guestBySql(browser, r.me, r.groupId, "鈴木 健太");
@@ -232,13 +261,18 @@ test("K918-M1-05 同じグループの別のゲスト：同じグループの 2 
   await g2.page.getByLabel("やり取りに書く").fill("宛先は山田様で間違いありません");
   await g2.page.getByRole("button", { name: "送る", exact: true }).click();
   expect((await post).status()).toBe(201);
-  await expect.poll(() => inboxCount(t.assignee_member_id!, "ticket.message"), "担当者の受け箱に 1 件").toBe(before + 1);
+  await expect
+    .poll(() => inboxCount(t.assignee_member_id!, "ticket.message"), "担当者の受け箱に 1 件")
+    .toBe(before + 1);
   // 1 人目は開き直すと、2 人目の書き込みが見える
   await g1.page.goto(`/portal/tickets/${t.id}`);
   await expect(g1.page.getByText("宛先は山田様で間違いありません")).toBeVisible();
 });
 
-test("K918-M1-06 F11 → F4（流れをまたぐ）：社内が段を変えると、ゲストの札が入り直さずに替わる（作っている → 確認中 → 完了）。見せていないチケットを直に開くと 404・「見られません」で、題も出ない", async ({ page, browser }) => {
+test("K918-M1-06 F11 → F4（流れをまたぐ）：社内が段を変えると、ゲストの札が入り直さずに替わる（作っている → 確認中 → 完了）。見せていないチケットを直に開くと 404・「見られません」で、題も出ない", async ({
+  page,
+  browser,
+}) => {
   const r = await ready(page, "m1-06");
   const guest = await invitedGuest(page, browser, r, "佐野 太郎");
   const sent = await requestOnScreen(guest.page, ASK);
@@ -247,7 +281,8 @@ test("K918-M1-06 F11 → F4（流れをまたぐ）：社内が段を変える�
   expect(await acceptOnScreen(page, due)).toBe(201);
   const [done] = await requestsOf(r.groupId);
   const t = await ticketRow(done!.ticket_id!);
-  const tone = (label: string) => guest.page.getByRole("group", { name: "いまの段" }).locator(`[data-tone="progress"]`).filter({ hasText: label });
+  const tone = (label: string) =>
+    guest.page.getByRole("group", { name: "いまの段" }).locator(`[data-tone="progress"]`).filter({ hasText: label });
   await guest.page.goto(`/portal/tickets/${t.id}`);
   await expect(tone("作っている")).toBeVisible();
   await stageTo(t.id, "checking");

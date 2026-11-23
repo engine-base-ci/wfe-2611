@@ -38,12 +38,18 @@ const preview = (group: string | null, over: Record<string, unknown> = {}) => ({
   },
 });
 /** 招待の下見・参加・自分のこと・はじめの設定を差し替える。社内の口（メンバー・チケット・承認）を呼んだら internal に残す */
-async function mockGuest(page: Page, role = "requester", group: string | null = "営業", over: Record<string, unknown> = {}): Promise<M> {
+async function mockGuest(
+  page: Page,
+  role = "requester",
+  group: string | null = "営業",
+  over: Record<string, unknown> = {},
+): Promise<M> {
   const m: M = { setupReads: 0, meReads: 0, accepts: [], internal: [], role };
   await page.route(/127\.0\.0\.1:38617/, (r) => r.fulfill({ status: 404, body: "" }));
   await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route: Route, req: Request) => {
     const p = new URL(req.url()).pathname;
-    const send = (status: number, body: unknown) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    const send = (status: number, body: unknown) =>
+      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     if (req.method() === "GET" && p === `/api/v1/auth/invitations/${TOKEN}`) return send(200, preview(group, over));
     if (req.method() === "POST" && p === `/api/v1/auth/invitations/${TOKEN}/accept`) {
       m.accepts.push((req.postDataJSON() ?? {}) as Record<string, unknown>);
@@ -51,7 +57,10 @@ async function mockGuest(page: Page, role = "requester", group: string | null = 
     }
     if (p === "/api/auth-ext/me") {
       m.meReads++;
-      return send(200, { data: { member_id: "m877", tenant_id: "t877", display_name: "佐野", role_id: m.role, scope_id: null }, meta: {} });
+      return send(200, {
+        data: { member_id: "m877", tenant_id: "t877", display_name: "佐野", role_id: m.role, scope_id: null },
+        meta: {},
+      });
     }
     if (p === "/api/auth-ext/setup-state") {
       m.setupReads++;
@@ -79,7 +88,18 @@ test.beforeAll(async () => {
 // ---------------------------------------------------------------- モックと本番の突き合わせ
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
-const CTRL = ["width", "height", "x", "y", "font-size", "color", "background-color", "border-top-color", "opacity", "texts"];
+const CTRL = [
+  "width",
+  "height",
+  "x",
+  "y",
+  "font-size",
+  "color",
+  "background-color",
+  "border-top-color",
+  "opacity",
+  "texts",
+];
 const PAIRS = (
   [
     ["box", '[data-part="auth-box"]', BOX],
@@ -92,7 +112,9 @@ const PAIRS = (
   ] as const
 ).map(([role, sel, props]) => ({ name: role, role, canvas: sel, app: sel, props: [...props] }));
 for (const w of MATCH_WIDTHS) {
-  test(`K877-UI-001 mb-join 幅 ${w}：役割「ゲスト」の参加の画面の位置と大きさと字がモックと合う（導入の行の「セイコー株式会社（ゲスト）の ゲスト として」も字を比べる）`, async ({ browser }) => {
+  test(`K877-UI-001 mb-join 幅 ${w}：役割「ゲスト」の参加の画面の位置と大きさと字がモックと合う（導入の行の「セイコー株式会社（ゲスト）の ゲスト として」も字を比べる）`, async ({
+    browser,
+  }) => {
     const { bad, rows } = await matchMock(
       browser,
       "mb-join",
@@ -108,16 +130,22 @@ for (const w of MATCH_WIDTHS) {
   });
 }
 
-test("K877-UI-002 ゲストの招待の画面：「高本 聖斗 さんから ・ セイコー株式会社（ゲスト）の ゲスト として」（社内のグループの名前でなくゲストのグループの名前）・「依頼する側」「取引先」の字が無い", async ({ page }) => {
+test("K877-UI-002 ゲストの招待の画面：「高本 聖斗 さんから ・ セイコー株式会社（ゲスト）の ゲスト として」（社内のグループの名前でなくゲストのグループの名前）・「依頼する側」「取引先」の字が無い", async ({
+  page,
+}) => {
   await mockGuest(page, "requester", SEIKO);
   await openInvite(page);
-  await expect(page.locator(".k-auth-lead[data-kind='sub']")).toHaveText(`高本 聖斗 さんから ・ ${SEIKO}の ゲスト として`);
+  await expect(page.locator(".k-auth-lead[data-kind='sub']")).toHaveText(
+    `高本 聖斗 さんから ・ ${SEIKO}の ゲスト として`,
+  );
   await expect(page.locator('[data-part="invite-message"]')).toContainText("請求書のご確認と");
   await expect(page.locator("body")).not.toContainText("依頼する側");
   await expect(page.locator("body")).not.toContainText("取引先");
 });
 
-test("K877-UI-003 新しく作って参加：名前とパスワードを入れて参加を押すと acceptInvitation を 1 回呼び、口が返した行き先 /mfa-setup へ移る（社内の人と同じログインの強さ・付けるまで進めない）", async ({ page }) => {
+test("K877-UI-003 新しく作って参加：名前とパスワードを入れて参加を押すと acceptInvitation を 1 回呼び、口が返した行き先 /mfa-setup へ移る（社内の人と同じログインの強さ・付けるまで進めない）", async ({
+  page,
+}) => {
   const m = await mockGuest(page, "requester", SEIKO);
   await openInvite(page);
   await page.getByLabel("名前", { exact: true }).fill("佐野 太郎");
@@ -130,7 +158,9 @@ test("K877-UI-003 新しく作って参加：名前とパスワードを入れ�
 });
 
 // ---------------------------------------------------------------- 参加の後の振り分け（入口 /）
-test("K877-UI-004 入口 / ：役割がゲストの人はゲストの場所 /portal へ送る・はじめの設定の進み具合の口と、社内の口（メンバー・チケット・承認）は呼ばない", async ({ page }) => {
+test("K877-UI-004 入口 / ：役割がゲストの人はゲストの場所 /portal へ送る・はじめの設定の進み具合の口と、社内の口（メンバー・チケット・承認）は呼ばない", async ({
+  page,
+}) => {
   const m = await mockGuest(page, "requester");
   await loginAs(page, owner.token);
   await page.goto("/");
@@ -140,7 +170,9 @@ test("K877-UI-004 入口 / ：役割がゲストの人はゲストの場所 /por
   expect(m.meReads, "自分のことは 1 回だけ読む").toBe(1);
 });
 
-test("K877-UI-005 入口 / ：社内の人（役割 owner）は今までどおり・ゲストの場所へは送らず、はじめの設定の続き（途中の段）へ。進み具合の口を 1 回読む", async ({ page }) => {
+test("K877-UI-005 入口 / ：社内の人（役割 owner）は今までどおり・ゲストの場所へは送らず、はじめの設定の続き（途中の段）へ。進み具合の口を 1 回読む", async ({
+  page,
+}) => {
   const m = await mockGuest(page, "owner");
   await loginAs(page, owner.token);
   await page.goto("/");
@@ -148,14 +180,18 @@ test("K877-UI-005 入口 / ：社内の人（役割 owner）は今までどお�
   await expect(page).not.toHaveURL(/\/portal/);
 });
 
-test("K877-UI-006 入口 / ：ログインしていない人はログインの画面へ（ゲストの振り分けより前に決まる・自分のことの口を呼ばない）", async ({ page }) => {
+test("K877-UI-006 入口 / ：ログインしていない人はログインの画面へ（ゲストの振り分けより前に決まる・自分のことの口を呼ばない）", async ({
+  page,
+}) => {
   const m = await mockGuest(page, "requester");
   await page.goto("/");
   await expect(page).toHaveURL(/\/login/);
   expect(m.meReads).toBe(0);
 });
 
-test("K877-UI-007 ゲストが社内の画面（/members）を直に開く：「いまの権限では開けません」・戻る先はゲストの場所 /portal・メンバーの口は呼ばない（役割が社内の物にならない）", async ({ page }) => {
+test("K877-UI-007 ゲストが社内の画面（/members）を直に開く：「いまの権限では開けません」・戻る先はゲストの場所 /portal・メンバーの口は呼ばない（役割が社内の物にならない）", async ({
+  page,
+}) => {
   const m = await mockGuest(page, "requester");
   await loginAs(page, owner.token);
   await page.goto("/members");
@@ -165,7 +201,9 @@ test("K877-UI-007 ゲストが社内の画面（/members）を直に開く：「
   expect(m.internal).toEqual([]);
 });
 
-test("K877-UI-008 ゲストが /portal を開いても入口に弾き返されない（/portal のまま。振り分けは入口 / だけ）", async ({ page }) => {
+test("K877-UI-008 ゲストが /portal を開いても入口に弾き返されない（/portal のまま。振り分けは入口 / だけ）", async ({
+  page,
+}) => {
   await mockGuest(page, "requester");
   await loginAs(page, owner.token);
   await page.goto("/portal");
@@ -173,12 +211,20 @@ test("K877-UI-008 ゲストが /portal を開いても入口に弾き返され�
 });
 
 // ---------------------------------------------------------------- 幅・折れ・部品
-test("K877-UI-009 幅 320・375・768・1024・1440：参加の画面で横のはみ出し 0・文の中のリンク「ログインして入る」が 1 行に収まる（折れない）", async ({ page }) => {
+test("K877-UI-009 幅 320・375・768・1024・1440：参加の画面で横のはみ出し 0・文の中のリンク「ログインして入る」が 1 行に収まる（折れない）", async ({
+  page,
+}) => {
   await mockGuest(page, "requester", SEIKO, { account_exists: true });
   for (const w of [320, 375, 768, 1024, 1440]) {
     await openInvite(page, w);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `幅 ${w}`).toBeLessThanOrEqual(0);
-    const rects = await page.locator(".k-auth-alt a").first().evaluate((a) => a.getClientRects().length);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      `幅 ${w}`,
+    ).toBeLessThanOrEqual(0);
+    const rects = await page
+      .locator(".k-auth-alt a")
+      .first()
+      .evaluate((a) => a.getClientRects().length);
     expect(rects, `「ログインして入る」の行の数 幅 ${w}`).toBe(1);
   }
 });
@@ -195,8 +241,13 @@ test("K877-UI-010 呼び名と書き出し：features/F2/invite/views.tsx の RO
 
 test("K877-UI-011 モックの持ち主：mocks.tsx で K-877 の状態は mb-join の 1 つだけで、頭の mock: と同じ", async () => {
   const src = readFileSync(join(WEB, "app/(dev)/dev/mock/f11/mocks.tsx"), "utf8");
-  const mine = [...src.matchAll(/id:\s*"([^"]+)"[\s\S]*?ticket:\s*"(K-\d+)"/g)].filter((x) => x[2] === "K-877").map((x) => x[1]);
+  const mine = [...src.matchAll(/id:\s*"([^"]+)"[\s\S]*?ticket:\s*"(K-\d+)"/g)]
+    .filter((x) => x[2] === "K-877")
+    .map((x) => x[1]);
   expect(mine).toEqual(["mb-join"]);
-  const head = readFileSync(join(ROOT, "11_tickets/K-877.md"), "utf8").match(/^mock:\s*\[(.*)\]$/m)![1]!.split(",").map((s) => s.trim());
+  const head = readFileSync(join(ROOT, "11_tickets/K-877.md"), "utf8")
+    .match(/^mock:\s*\[(.*)\]$/m)![1]!
+    .split(",")
+    .map((s) => s.trim());
   expect(head).toEqual(mine);
 });

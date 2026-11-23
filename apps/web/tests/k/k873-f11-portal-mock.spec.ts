@@ -44,7 +44,10 @@ const PARTS = ["frame.tsx", "home.tsx", "request.tsx", "work.tsx"].map((f) => jo
 
 function mockEntries(): { id: string; ticket: string }[] {
   const src = readFileSync(MOCKS_SRC, "utf8");
-  return [...src.matchAll(/\{\s*id:\s*"([^"]+)",[^{}]*?\bticket:\s*"([^"]*)"/g)].map((m) => ({ id: m[1]!, ticket: m[2]! }));
+  return [...src.matchAll(/\{\s*id:\s*"([^"]+)",[^{}]*?\bticket:\s*"([^"]*)"/g)].map((m) => ({
+    id: m[1]!,
+    ticket: m[2]!,
+  }));
 }
 
 const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
@@ -63,8 +66,6 @@ async function openState(page: Page, id: string, width: number, height = width =
 }
 const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-
-
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
@@ -91,17 +92,24 @@ test("K873-MK-002 部品は見た目だけ：portal の 4 つの部品は口を�
 });
 
 test("K873-MK-003 検収・取引先・呼び名の字が 0：portal の部品と render-cp.tsx（注を除く）に「検収」「取引先」「確認してほしい」「クライアント」「先方の人」が無い", () => {
-  expect(readdirSync(PORTAL).filter((f) => /\.tsx$/.test(f)).sort()).toEqual(["frame.tsx", "home.tsx", "request.tsx", "work.tsx"]);
+  expect(
+    readdirSync(PORTAL)
+      .filter((f) => /\.tsx$/.test(f))
+      .sort(),
+  ).toEqual(["frame.tsx", "home.tsx", "request.tsx", "work.tsx"]);
   for (const f of [...PARTS, RENDER_SRC]) {
     const s = noComments(readFileSync(f, "utf8"));
-    for (const w of ["検収", "取引先", "確認してほしい", "クライアント", "先方の人"]) expect(s.includes(w), `${f} に ${w}`).toBe(false);
+    for (const w of ["検収", "取引先", "確認してほしい", "クライアント", "先方の人"])
+      expect(s.includes(w), `${f} に ${w}`).toBe(false);
   }
 });
 
 // ---- 実ブラウザ ----
 
 for (const w of WIDTHS) {
-  test(`K873-UI-00${w === 375 ? 1 : w === 768 ? 2 : 3} 幅 ${w}：pt- の 21 状態がどれも 200 で開き、「この状態はまだありません」が無く、横のはみ出し 0・社内の外枠（.k-shell）が出ない`, async ({ page }) => {
+  test(`K873-UI-00${w === 375 ? 1 : w === 768 ? 2 : 3} 幅 ${w}：pt- の 21 状態がどれも 200 で開き、「この状態はまだありません」が無く、横のはみ出し 0・社内の外枠（.k-shell）が出ない`, async ({
+    page,
+  }) => {
     await guard(page);
     for (const id of PT) {
       await openState(page, id, w);
@@ -122,7 +130,9 @@ test("K873-UI-004 失敗：21 状態を描いて pageerror と hydration の知�
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
-test("K873-UI-005 外枠とホーム（pt-home）：外枠に「セイコー株式会社（ゲスト）」、h1「ENGINE BASE とのやり取り」。依頼とチケットの 2 つの箱が並び、検収の箱が無い", async ({ page }) => {
+test("K873-UI-005 外枠とホーム（pt-home）：外枠に「セイコー株式会社（ゲスト）」、h1「ENGINE BASE とのやり取り」。依頼とチケットの 2 つの箱が並び、検収の箱が無い", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "pt-home", 1440);
   await expect(page.getByText("セイコー株式会社（ゲスト）").first()).toBeVisible();
@@ -131,7 +141,9 @@ test("K873-UI-005 外枠とホーム（pt-home）：外枠に「セイコー株�
   await expect(page.getByText("確認してほしい", { exact: false })).toHaveCount(0);
 });
 
-test("K873-UI-006 ホームの形（pt-home-empty・pt-home-loading・pt-home-failed・pt-home-notice）：空・読み込み中・読めなかった・お知らせ「メンテナンスのお知らせ」がそれぞれ出る", async ({ page }) => {
+test("K873-UI-006 ホームの形（pt-home-empty・pt-home-loading・pt-home-failed・pt-home-notice）：空・読み込み中・読めなかった・お知らせ「メンテナンスのお知らせ」がそれぞれ出る", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "pt-home-notice", 1440);
   await expect(page.getByText("メンテナンスのお知らせ", { exact: true })).toBeVisible();
@@ -143,7 +155,9 @@ test("K873-UI-006 ホームの形（pt-home-empty・pt-home-loading・pt-home-fa
   await expect(page.getByText("11月分の請求書を送る", { exact: true })).toHaveCount(0);
 });
 
-test("K873-UI-007 招待直後・ログイン切れ（pt-welcome・pt-session-expired）：「ようこそ、山田さん」が出る。ログイン切れは外枠に名前が出ない形（ログインしていない）", async ({ page }) => {
+test("K873-UI-007 招待直後・ログイン切れ（pt-welcome・pt-session-expired）：「ようこそ、山田さん」が出る。ログイン切れは外枠に名前が出ない形（ログインしていない）", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "pt-welcome", 1440);
   await expect(page.getByText("ようこそ、山田さん", { exact: false })).toBeVisible();
@@ -151,18 +165,28 @@ test("K873-UI-007 招待直後・ログイン切れ（pt-welcome・pt-session-ex
   await expect(page.getByText("山田 花子", { exact: false })).toHaveCount(0);
 });
 
-test("K873-UI-008 依頼を出す（pt-new・pt-new-ps0）：h1「依頼を出す」と「ENGINE BASE の営業グループに届きます。セイコー株式会社（ゲスト）の皆さんにも見えます」。PC がつながっているときは「ENGINE BASE の担当の AI が聞いています」、閉じているときは「いまは担当の席が閉じているので、ここでは聞き返しません。」", async ({ page }) => {
+test("K873-UI-008 依頼を出す（pt-new・pt-new-ps0）：h1「依頼を出す」と「ENGINE BASE の営業グループに届きます。セイコー株式会社（ゲスト）の皆さんにも見えます」。PC がつながっているときは「ENGINE BASE の担当の AI が聞いています」、閉じているときは「いまは担当の席が閉じているので、ここでは聞き返しません。」", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "pt-new", 1440);
   await expect(page.getByRole("heading", { level: 1, name: "依頼を出す", exact: true })).toBeVisible();
-  await expect(page.getByText("ENGINE BASE の営業グループに届きます。セイコー株式会社（ゲスト）の皆さんにも見えます", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("ENGINE BASE の営業グループに届きます。セイコー株式会社（ゲスト）の皆さんにも見えます", {
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(page.getByText("が聞いています", { exact: false })).toBeVisible();
   await openState(page, "pt-new-ps0", 1440);
-  await expect(page.getByText("いまは担当の席が閉じているので、ここでは聞き返しません。", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("いまは担当の席が閉じているので、ここでは聞き返しません。", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("が聞いています", { exact: false })).toHaveCount(0);
 });
 
-test("K873-UI-009 依頼を出す・誤りと途中（pt-new-attach-bad・pt-new-failed・pt-new-sent）：「このファイルは足せませんでした」・「依頼を出せませんでした」・出した後は「依頼を出しました」と「やり取りに戻る」", async ({ page }) => {
+test("K873-UI-009 依頼を出す・誤りと途中（pt-new-attach-bad・pt-new-failed・pt-new-sent）：「このファイルは足せませんでした」・「依頼を出せませんでした」・出した後は「依頼を出しました」と「やり取りに戻る」", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "pt-new-attach-bad", 1440);
   await expect(page.getByText("このファイルは足せませんでした", { exact: true })).toBeVisible();
@@ -175,7 +199,9 @@ test("K873-UI-009 依頼を出す・誤りと途中（pt-new-attach-bad・pt-new
   await expect(page.getByRole("button", { name: "やり取りに戻る", exact: true })).toBeVisible();
 });
 
-test("K873-UI-010 依頼のやり取り（pt-req・pt-req-accepted・pt-req-declined・pt-req-other）：h1「12 月分の作業報告書もほしい」・受けた帯「ENGINE BASE が依頼を受けました」・断られた帯「この依頼は受けられませんでした」と理由・見せられていない依頼は「この依頼は見られません」", async ({ page }) => {
+test("K873-UI-010 依頼のやり取り（pt-req・pt-req-accepted・pt-req-declined・pt-req-other）：h1「12 月分の作業報告書もほしい」・受けた帯「ENGINE BASE が依頼を受けました」・断られた帯「この依頼は受けられませんでした」と理由・見せられていない依頼は「この依頼は見られません」", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "pt-req", 1440);
   await expect(page.getByRole("heading", { level: 1, name: "12 月分の作業報告書もほしい", exact: true })).toBeVisible();
@@ -190,7 +216,9 @@ test("K873-UI-010 依頼のやり取り（pt-req・pt-req-accepted・pt-req-decl
   await expect(page.getByText("この依頼は見られません", { exact: true })).toBeVisible();
 });
 
-test("K873-UI-011 見せてもらったチケット（pt-work）：h1「11月分の請求書を送る」・段の札はちょうど 3 つ（作っている・確認中・完了）・字「ここに出るのは、このチケットの題・本文・詳細・やり取りと、段の札だけです」。担当・期限の欄が無い", async ({ page }) => {
+test("K873-UI-011 見せてもらったチケット（pt-work）：h1「11月分の請求書を送る」・段の札はちょうど 3 つ（作っている・確認中・完了）・字「ここに出るのは、このチケットの題・本文・詳細・やり取りと、段の札だけです」。担当・期限の欄が無い", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "pt-work", 1440);
   await expect(page.getByRole("heading", { level: 1, name: "11月分の請求書を送る", exact: true })).toBeVisible();
@@ -198,27 +226,36 @@ test("K873-UI-011 見せてもらったチケット（pt-work）：h1「11月分
   await expect(stages.getByText("作っている", { exact: true })).toBeVisible();
   await expect(stages.getByText("確認中", { exact: true })).toBeVisible();
   await expect(stages.getByText("完了", { exact: true })).toBeVisible();
-  await expect(page.getByText("ここに出るのは、このチケットの題・本文・詳細・やり取りと、段の札だけです", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("ここに出るのは、このチケットの題・本文・詳細・やり取りと、段の札だけです", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("担当", { exact: false })).toHaveCount(0);
   await expect(page.getByText("期限", { exact: false })).toHaveCount(0);
 });
 
-test("K873-UI-012 依頼から作ったチケット・見られない（pt-work-request・pt-work-hidden）：題「12 月分の作業報告書を作って送る」・見せていないチケットは「この仕事は見られません」", async ({ page }) => {
+test("K873-UI-012 依頼から作ったチケット・見られない（pt-work-request・pt-work-hidden）：題「12 月分の作業報告書を作って送る」・見せていないチケットは「この仕事は見られません」", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "pt-work-request", 1440);
-  await expect(page.getByRole("heading", { level: 1, name: "12 月分の作業報告書を作って送る", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "12 月分の作業報告書を作って送る", exact: true }),
+  ).toBeVisible();
   await openState(page, "pt-work-hidden", 1440);
   await expect(page.getByText("この仕事は見られません", { exact: true })).toBeVisible();
 });
 
-test("K873-UI-013 押せる物の大きさ（幅 375・pt-home・pt-new・pt-work）：ボタンは幅も高さも 24px 以上", async ({ page }) => {
+test("K873-UI-013 押せる物の大きさ（幅 375・pt-home・pt-new・pt-work）：ボタンは幅も高さも 24px 以上", async ({
+  page,
+}) => {
   await guard(page);
   for (const id of ["pt-home", "pt-new", "pt-work"]) {
     await openState(page, id, 375);
-    const small = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>("button:not([disabled])")]
-        .map((b) => b.getBoundingClientRect())
-        .filter((r) => r.width > 0 && (r.width < 24 || r.height < 24)).length,
+    const small = await page.evaluate(
+      () =>
+        [...document.querySelectorAll<HTMLElement>("button:not([disabled])")]
+          .map((b) => b.getBoundingClientRect())
+          .filter((r) => r.width > 0 && (r.width < 24 || r.height < 24)).length,
     );
     expect(small, `${id}：24px に足りないボタン`).toBe(0);
   }

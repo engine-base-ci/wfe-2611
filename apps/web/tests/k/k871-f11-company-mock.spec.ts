@@ -114,17 +114,27 @@ test("K871-MK-003 画面に出る文に「取引先」「クライアント」�
   const files = [...walk(F11), ...walk(PLACE)].filter((f) => /\.(tsx?|css)$/.test(f));
   expect(files.length).toBeGreaterThan(10);
   const WORDS = ["取引先", "クライアント", "先方の人"];
-  const bad = files.filter((f) => WORDS.some((w) => noComments(readFileSync(f, "utf8")).includes(w))).map((f) => f.replace(ROOT, ""));
+  const bad = files
+    .filter((f) => WORDS.some((w) => noComments(readFileSync(f, "utf8")).includes(w)))
+    .map((f) => f.replace(ROOT, ""));
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
 test("K871-MK-004 部品は見た目だけ：share/views.tsx・share/frame.tsx・requests/views.tsx・requests/list.tsx・clients/parts.tsx は口を呼ばない（fetch・lib/api・useEffect・useRouter・lib/auth の import が無い）。CSS は生の色（# と rgb・hsl）を書かず、px は @media の行にしか無い", () => {
-  const tsx = ["share/views.tsx", "share/frame.tsx", "requests/views.tsx", "requests/list.tsx", "clients/parts.tsx"].map((f) =>
-    join(F11, f),
-  );
-  const css = ["share/share.css", "requests/requests.css", "clients/clients.css", "clients/clients-page.css", "choice.css"].map((f) =>
-    join(F11, f),
-  );
+  const tsx = [
+    "share/views.tsx",
+    "share/frame.tsx",
+    "requests/views.tsx",
+    "requests/list.tsx",
+    "clients/parts.tsx",
+  ].map((f) => join(F11, f));
+  const css = [
+    "share/share.css",
+    "requests/requests.css",
+    "clients/clients.css",
+    "clients/clients-page.css",
+    "choice.css",
+  ].map((f) => join(F11, f));
   for (const f of [...tsx, ...css]) expect(existsSync(f), `${f} が無い`).toBe(true);
   for (const f of tsx) {
     const s = noComments(readFileSync(f, "utf8"));
@@ -155,11 +165,15 @@ test("K871-MK-006 後ろの葉の物は空の形：render-cu-rq.tsx の renderRq
 
 // ---- 実ブラウザ ----
 
-test("K871-UI-001 索引 /dev/mock/f11：h1「段 12 のモック（ゲストと回す）」と、状態のリンクが 66 本（/dev/mock/f11/<状態>）", async ({ page }) => {
+test("K871-UI-001 索引 /dev/mock/f11：h1「段 12 のモック（ゲストと回す）」と、状態のリンクが 66 本（/dev/mock/f11/<状態>）", async ({
+  page,
+}) => {
   await guard(page);
   const res = await page.goto("/dev/mock/f11");
   expect(res?.status()).toBe(200);
-  await expect(page.getByRole("heading", { level: 1, name: "段 12 のモック（ゲストと回す）", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "段 12 のモック（ゲストと回す）", exact: true }),
+  ).toBeVisible();
   await expect(page.locator('main ul a[href^="/dev/mock/f11/"]')).toHaveCount(TOTAL);
 });
 
@@ -207,7 +221,11 @@ test("K871-UI-007 ゲストに見せる小窓（tk-share・tk-share-empty）：�
   await expect(dlg.getByText("合同会社ミナト（ゲスト）")).toBeVisible();
   await openState(page, "tk-share-empty", 1440);
   await expect(page.getByText("ゲストのグループがまだありません", { exact: true })).toBeVisible();
-  await expect(page.getByText("メンバーの画面の「ゲスト」のタブで、ゲストのグループを作ってから、もう一度開いてください。", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("メンバーの画面の「ゲスト」のタブで、ゲストのグループを作ってから、もう一度開いてください。", {
+      exact: true,
+    }),
+  ).toBeVisible();
 });
 
 test("K871-UI-008 見せた後（tk-shown・tk-shown-readonly・tk-from-request）：右のパネルに「セイコー株式会社（ゲスト）」とチャットの頭の印「ゲストに見えるやり取り」。読むだけの人は見せる相手を変えるボタンが押せない", async ({
@@ -221,7 +239,10 @@ test("K871-UI-008 見せた後（tk-shown・tk-shown-readonly・tk-from-request�
   await expect(page.getByText("ゲストに見えるやり取り", { exact: true })).toBeVisible();
   await openState(page, "tk-shown-readonly", 1440);
   await expect(page.getByRole("button", { name: "相手を選ぶ", exact: true })).toHaveAttribute("aria-disabled", "true");
-  await expect(page.getByRole("button", { name: "見せるのをやめる", exact: true })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("button", { name: "見せるのをやめる", exact: true })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
 });
 
 test("K871-UI-009 小窓の確かめ（tk-share-saving・tk-share-failed・tk-unshare）：決めている間は押せない・失敗の知らせが出る・やめる確かめは「ゲストの画面から、このチケットは消えます。」", async ({
@@ -279,20 +300,25 @@ test("K871-UI-012 ゲストのグループの作る・名前を直す・消す�
   await expect(page.getByText("見せていたチケットから外れます。チケットは残ります。", { exact: true })).toBeVisible();
 });
 
-test("K871-UI-013 押せる物の大きさ（幅 375・tk-private・mb-guests・mb-group-menu）：ボタンは幅も高さも 24px 以上", async ({ page }) => {
+test("K871-UI-013 押せる物の大きさ（幅 375・tk-private・mb-guests・mb-group-menu）：ボタンは幅も高さも 24px 以上", async ({
+  page,
+}) => {
   await guard(page);
   for (const id of ["tk-private", "mb-guests", "mb-group-menu"]) {
     await openState(page, id, 375);
-    const small = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>("button:not([disabled]), [role=menuitem]")]
-        .map((b) => b.getBoundingClientRect())
-        .filter((r) => r.width > 0 && (r.width < 24 || r.height < 24)).length,
+    const small = await page.evaluate(
+      () =>
+        [...document.querySelectorAll<HTMLElement>("button:not([disabled]), [role=menuitem]")]
+          .map((b) => b.getBoundingClientRect())
+          .filter((r) => r.width > 0 && (r.width < 24 || r.height < 24)).length,
     );
     expect(small, `${id}：24px に足りないボタン`).toBe(0);
   }
 });
 
-test("K871-UI-014 小窓 × 高さ 812・560（幅 375・tk-share・mb-add・mb-group-delete）：頭の上端が 0 以上・足の下端が画面の高さ以下", async ({ page }) => {
+test("K871-UI-014 小窓 × 高さ 812・560（幅 375・tk-share・mb-add・mb-group-delete）：頭の上端が 0 以上・足の下端が画面の高さ以下", async ({
+  page,
+}) => {
   await guard(page);
   for (const id of ["tk-share", "mb-add", "mb-group-delete"]) {
     for (const h of [812, 560]) {

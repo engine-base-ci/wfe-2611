@@ -45,7 +45,10 @@ const WIDTHS = [375, 768, 1440] as const;
 
 function mockEntries(): { id: string; ticket: string }[] {
   const src = readFileSync(MOCKS_SRC, "utf8");
-  return [...src.matchAll(/\{\s*id:\s*"([^"]+)",[^{}]*?\bticket:\s*"([^"]*)"/g)].map((m) => ({ id: m[1]!, ticket: m[2]! }));
+  return [...src.matchAll(/\{\s*id:\s*"([^"]+)",[^{}]*?\bticket:\s*"([^"]*)"/g)].map((m) => ({
+    id: m[1]!,
+    ticket: m[2]!,
+  }));
 }
 
 const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
@@ -65,7 +68,6 @@ async function openState(page: Page, id: string, width: number, height = width =
 const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
 test("K872-MK-001 mocks.tsx の rq- の状態はちょうど 22 個（K-898=15・K-899=2・K-930=5）で、持ち主がこの表のとおり・render-cu-rq.tsx が全部を描く（case の字が 22 個）", () => {
@@ -79,7 +81,8 @@ test("K872-MK-001 mocks.tsx の rq- の状態はちょうど 22 個（K-898=15�
 test("K872-MK-002 小窓の部品は見た目だけ：dialogs.tsx は AskDialog・DeclineDialog・CreateTicketDialog を書き出し、口を呼ばない（fetch・lib/api・useEffect・useRouter・lib/auth が無い）。生の色と px が無い", () => {
   expect(existsSync(DIALOGS_SRC)).toBe(true);
   const s = noComments(readFileSync(DIALOGS_SRC, "utf8"));
-  for (const n of ["AskDialog", "DeclineDialog", "CreateTicketDialog"]) expect(s).toMatch(new RegExp(`export function ${n}\\b`));
+  for (const n of ["AskDialog", "DeclineDialog", "CreateTicketDialog"])
+    expect(s).toMatch(new RegExp(`export function ${n}\\b`));
   expect(s).not.toMatch(/fetch\(|lib\/api|useEffect|useRouter|lib\/auth/);
   expect(s).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|\d\s*px/);
 });
@@ -87,14 +90,17 @@ test("K872-MK-002 小窓の部品は見た目だけ：dialogs.tsx は AskDialog�
 test("K872-MK-003 検収・取引先・呼び名の字が 0：dialogs.tsx と render-cu-rq.tsx（注を除く）に「検収」「取引先」「催促」「クライアント」「先方の人」が無い", () => {
   for (const f of [DIALOGS_SRC, RENDER_SRC]) {
     const s = noComments(readFileSync(f, "utf8"));
-    for (const w of ["検収", "取引先", "催促", "クライアント", "先方の人"]) expect(s.includes(w), `${f} に ${w}`).toBe(false);
+    for (const w of ["検収", "取引先", "催促", "クライアント", "先方の人"])
+      expect(s.includes(w), `${f} に ${w}`).toBe(false);
   }
 });
 
 // ---- 実ブラウザ ----
 
 for (const w of WIDTHS) {
-  test(`K872-UI-00${w === 375 ? 1 : w === 768 ? 2 : 3} 幅 ${w}：rq- の 22 状態がどれも 200 で開き、「この状態はまだありません」が無く、横のはみ出し 0`, async ({ page }) => {
+  test(`K872-UI-00${w === 375 ? 1 : w === 768 ? 2 : 3} 幅 ${w}：rq- の 22 状態がどれも 200 で開き、「この状態はまだありません」が無く、横のはみ出し 0`, async ({
+    page,
+  }) => {
     await guard(page);
     for (const id of RQ) {
       await openState(page, id, w);
@@ -114,7 +120,9 @@ test("K872-UI-004 失敗：22 状態を描いて pageerror と hydration の知�
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
-test("K872-UI-005 返事を送って詳しく聞く（rq-ask・rq-ask-error）：題と、必須の欄「先方に送る返事」・ボタン やめる・送る。空のときは「送る返事を書いてください」", async ({ page }) => {
+test("K872-UI-005 返事を送って詳しく聞く（rq-ask・rq-ask-error）：題と、必須の欄「先方に送る返事」・ボタン やめる・送る。空のときは「送る返事を書いてください」", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "rq-ask", 1440);
   await expect(page.getByText("返事を送って詳しく聞く", { exact: true })).toBeVisible();
@@ -124,7 +132,9 @@ test("K872-UI-005 返事を送って詳しく聞く（rq-ask・rq-ask-error）�
   await expect(page.getByText("送る返事を書いてください", { exact: true })).toBeVisible();
 });
 
-test("K872-UI-006 この依頼を断る（rq-decline・rq-decline-error）：題・「先方に返す理由」・字「この理由は先方に見えます。」・「先方に見える」の札。空のときは「理由を書いてください（先方に届きます）」", async ({ page }) => {
+test("K872-UI-006 この依頼を断る（rq-decline・rq-decline-error）：題・「先方に返す理由」・字「この理由は先方に見えます。」・「先方に見える」の札。空のときは「理由を書いてください（先方に届きます）」", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "rq-decline", 1440);
   await expect(page.getByText("この依頼を断る", { exact: true })).toBeVisible();
@@ -135,7 +145,9 @@ test("K872-UI-006 この依頼を断る（rq-decline・rq-decline-error）：題
   await expect(page.getByText("理由を書いてください（先方に届きます）", { exact: true })).toBeVisible();
 });
 
-test("K872-UI-007 チケットを作る（rq-create）：題・本文は依頼から入っていて、担当・期限が必須の欄で入っている（高本 聖斗・12/26）。見せる相手「セイコー株式会社（ゲスト）」は最初から選ばれている。字「題・本文・詳細・チャットと、段の札だけ」と「担当・期限などはゲストに見えません」", async ({ page }) => {
+test("K872-UI-007 チケットを作る（rq-create）：題・本文は依頼から入っていて、担当・期限が必須の欄で入っている（高本 聖斗・12/26）。見せる相手「セイコー株式会社（ゲスト）」は最初から選ばれている。字「題・本文・詳細・チャットと、段の札だけ」と「担当・期限などはゲストに見えません」", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "rq-create", 1440);
   await expect(page.getByText("チケットを作る", { exact: true }).first()).toBeVisible();
@@ -145,7 +157,9 @@ test("K872-UI-007 チケットを作る（rq-create）：題・本文は依頼�
   await expect(page.getByText("担当・期限などはゲストに見えません", { exact: false })).toBeVisible();
 });
 
-test("K872-UI-008 チケットを作る・誤りと途中（rq-create-bad・rq-saving・rq-accept-failed）：担当と期限が空の誤り「担当の人を選んでください」「期限を入れてください」・作っている間は やめる が押せない・断られたら「チケットを作れませんでした」", async ({ page }) => {
+test("K872-UI-008 チケットを作る・誤りと途中（rq-create-bad・rq-saving・rq-accept-failed）：担当と期限が空の誤り「担当の人を選んでください」「期限を入れてください」・作っている間は やめる が押せない・断られたら「チケットを作れませんでした」", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "rq-create-bad", 1440);
   await expect(page.getByText("担当の人を選んでください", { exact: true })).toBeVisible();
@@ -156,7 +170,9 @@ test("K872-UI-008 チケットを作る・誤りと途中（rq-create-bad・rq-s
   await expect(page.getByText("チケットを作れませんでした", { exact: true })).toBeVisible();
 });
 
-test("K872-UI-009 開いた依頼の帯（rq-accepted・rq-declined）：作った後は「チケットを作りました（EG-131）」、断った後は「断りました」と「理由を先方に返しました。この依頼は「さばいたもの」に移ります。」", async ({ page }) => {
+test("K872-UI-009 開いた依頼の帯（rq-accepted・rq-declined）：作った後は「チケットを作りました（EG-131）」、断った後は「断りました」と「理由を先方に返しました。この依頼は「さばいたもの」に移ります。」", async ({
+  page,
+}) => {
   await guard(page);
   await openState(page, "rq-accepted", 1440);
   await expect(page.getByText("チケットを作りました（EG-131）", { exact: true })).toBeVisible();
@@ -164,20 +180,25 @@ test("K872-UI-009 開いた依頼の帯（rq-accepted・rq-declined）：作っ�
   await expect(page.getByText("断りました", { exact: true })).toBeVisible();
 });
 
-test("K872-UI-010 押せる物の大きさ（幅 375・rq-create・rq-decline・rq-ask）：ボタンは幅も高さも 24px 以上", async ({ page }) => {
+test("K872-UI-010 押せる物の大きさ（幅 375・rq-create・rq-decline・rq-ask）：ボタンは幅も高さも 24px 以上", async ({
+  page,
+}) => {
   await guard(page);
   for (const id of ["rq-create", "rq-decline", "rq-ask"]) {
     await openState(page, id, 375);
-    const small = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>("button:not([disabled])")]
-        .map((b) => b.getBoundingClientRect())
-        .filter((r) => r.width > 0 && (r.width < 24 || r.height < 24)).length,
+    const small = await page.evaluate(
+      () =>
+        [...document.querySelectorAll<HTMLElement>("button:not([disabled])")]
+          .map((b) => b.getBoundingClientRect())
+          .filter((r) => r.width > 0 && (r.width < 24 || r.height < 24)).length,
     );
     expect(small, `${id}：24px に足りないボタン`).toBe(0);
   }
 });
 
-test("K872-UI-011 小窓 × 高さ 812・560（幅 375・rq-create・rq-decline・rq-ask）：小窓の上端が 0 以上・下端が画面の高さ以下", async ({ page }) => {
+test("K872-UI-011 小窓 × 高さ 812・560（幅 375・rq-create・rq-decline・rq-ask）：小窓の上端が 0 以上・下端が画面の高さ以下", async ({
+  page,
+}) => {
   await guard(page);
   for (const id of ["rq-create", "rq-decline", "rq-ask"]) {
     for (const h of [812, 560]) {

@@ -17,16 +17,43 @@ const ME_LABEL = "山田 花子 様";
 /** 会社の名前は口の tenant_name（会社ごとに違う・K-906 の確定）。画面に直書きしない */
 const TENANT = "ENGINE BASE";
 const REQS = [
-  { id: "0193c5a0-0000-7000-8000-0000000a0001", title: "12 月分の作業報告書もほしい", from_name: "鈴木 健太 様", created_at: "2026-11-23T01:20:00Z", badge: "返事あり" },
-  { id: "0193c5a0-0000-7000-8000-0000000a0002", title: "来年 1 月から請求書の宛先を変えたい", from_name: "山田 花子 様", created_at: "2026-11-23T02:30:00Z", badge: "返事あり" },
-  { id: "0193c5a0-0000-7000-8000-0000000a0003", title: "10 月分の請求書の宛名を変えたい", from_name: "山田 花子 様", created_at: "2026-10-12T01:00:00Z", badge: "済み" },
+  {
+    id: "0193c5a0-0000-7000-8000-0000000a0001",
+    title: "12 月分の作業報告書もほしい",
+    from_name: "鈴木 健太 様",
+    created_at: "2026-11-23T01:20:00Z",
+    badge: "返事あり",
+  },
+  {
+    id: "0193c5a0-0000-7000-8000-0000000a0002",
+    title: "来年 1 月から請求書の宛先を変えたい",
+    from_name: "山田 花子 様",
+    created_at: "2026-11-23T02:30:00Z",
+    badge: "返事あり",
+  },
+  {
+    id: "0193c5a0-0000-7000-8000-0000000a0003",
+    title: "10 月分の請求書の宛名を変えたい",
+    from_name: "山田 花子 様",
+    created_at: "2026-10-12T01:00:00Z",
+    badge: "済み",
+  },
 ];
 const TICKETS = [
   { id: "0193c5a0-0000-7000-8000-0000000b0001", title: "11月分の請求書を送る", stage: "確認中" },
   { id: "0193c5a0-0000-7000-8000-0000000b0002", title: "保守更新の見積", stage: "作っている" },
-  { id: "0193c5a0-0000-7000-8000-0000000b0003", title: "10 月分の請求書の宛名を変える", stage: "完了", from_request: true },
+  {
+    id: "0193c5a0-0000-7000-8000-0000000b0003",
+    title: "10 月分の請求書の宛名を変える",
+    stage: "完了",
+    from_request: true,
+  },
 ];
-const NOTICE = { id: "n1", title: "メンテナンスのお知らせ", body: "11/10 の夜（22:00〜23:00）、この場所を一時的に使えません。" };
+const NOTICE = {
+  id: "n1",
+  title: "メンテナンスのお知らせ",
+  body: "11/10 の夜（22:00〜23:00）、この場所を一時的に使えません。",
+};
 
 interface World {
   tenant: string;
@@ -38,20 +65,51 @@ interface World {
   gate?: Promise<void>;
   calls: string[];
 }
-const world = (o: Partial<World> = {}): World => ({ tenant: TENANT, requests: REQS, tickets: TICKETS, first: false, notices: [], once: {}, calls: [], ...o });
+const world = (o: Partial<World> = {}): World => ({
+  tenant: TENANT,
+  requests: REQS,
+  tickets: TICKETS,
+  first: false,
+  notices: [],
+  once: {},
+  calls: [],
+  ...o,
+});
 const count = (w: World, p: string) => w.calls.filter((c) => c === p).length;
-const send = (route: Route, r: Reply) => route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+const send = (route: Route, r: Reply) =>
+  route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
 
 async function mockWorld(page: Page, w: World) {
   await page.route(/127\.0\.0\.1:38617/, (r) => r.fulfill({ status: 404, body: "" }));
   await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route, req) => {
     const p = new URL(req.url()).pathname;
     if (p === "/api/auth-ext/me")
-      return send(route, ok({ member_id: "11111111-0000-4000-8000-0000000000a1", tenant_id: "11111111-0000-4000-8000-0000000000a2", display_name: "山田 花子", role_id: null, role: "requester", scope_id: null }));
+      return send(
+        route,
+        ok({
+          member_id: "11111111-0000-4000-8000-0000000000a1",
+          tenant_id: "11111111-0000-4000-8000-0000000000a2",
+          display_name: "山田 花子",
+          role_id: null,
+          role: "requester",
+          scope_id: null,
+        }),
+      );
     if (p === "/api/v1/portal") {
       w.calls.push(p);
       await w.gate;
-      return send(route, w.once.home ?? ok({ group_name: GROUP, tenant_name: w.tenant, me: ME, first_visit: w.first, requests: w.requests, tickets: w.tickets }));
+      return send(
+        route,
+        w.once.home ??
+          ok({
+            group_name: GROUP,
+            tenant_name: w.tenant,
+            me: ME,
+            first_visit: w.first,
+            requests: w.requests,
+            tickets: w.tickets,
+          }),
+      );
     }
     if (p === "/api/v1/portal/notices") {
       w.calls.push(p);
@@ -67,9 +125,11 @@ async function open(page: Page, w: World, width = 1440) {
   await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
   expect((await page.goto("/portal"))?.status()).toBe(200);
 }
-const home = (page: Page, tenant = TENANT) => page.getByRole("heading", { name: `${tenant} とのやり取り`, level: 1, exact: true });
+const home = (page: Page, tenant = TENANT) =>
+  page.getByRole("heading", { name: `${tenant} とのやり取り`, level: 1, exact: true });
 const box = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
-const overflowX = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const overflowX = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 for (const [mock, o] of [
   ["pt-home", {}],
@@ -88,10 +148,17 @@ for (const [mock, o] of [
           await mockWorld(page, world(o as Partial<World>));
           await page.goto("/portal");
           await expect(page.locator("[data-portal-frame]")).toBeVisible();
-          if (mock === "pt-welcome") await expect(page.getByRole("button", { name: "やり取りを始める", exact: true })).toBeVisible();
+          if (mock === "pt-welcome")
+            await expect(page.getByRole("button", { name: "やり取りを始める", exact: true })).toBeVisible();
           else await expect(home(page)).toBeVisible();
         },
-        { base: "/dev/mock/f11", pairs: [["head", ".k-f11p-head", ["x", "y", "height", "texts"]], ["h1", "h1", ["x", "y", "font-size", "texts"]]] },
+        {
+          base: "/dev/mock/f11",
+          pairs: [
+            ["head", ".k-f11p-head", ["x", "y", "height", "texts"]],
+            ["h1", "h1", ["x", "y", "font-size", "texts"]],
+          ],
+        },
       );
       expect(rows.length).toBeGreaterThan(0);
       expect(bad, bad.join("\n")).toEqual([]);
@@ -133,7 +200,9 @@ test("K911-UI-004 チケットの行：題と段の札だけ・押すと見せ�
 
 test("K911-UI-005 2 つの箱が空：空の文 2 つ・「依頼を出す」は押せる", async ({ page }) => {
   await open(page, world({ requests: [], tickets: [] }));
-  await expect(page.getByText("まだ依頼はありません。お願いしたいことがあれば「依頼を出す」から送れます", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("まだ依頼はありません。お願いしたいことがあれば「依頼を出す」から送れます", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("まだ見せてもらったチケットはありません", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "＋ 依頼を出す", exact: true })).toBeEnabled();
 });
@@ -183,7 +252,9 @@ test("K911-UI-010 ＋ 依頼を出す → /portal/requests/new", async ({ page }
 
 test("K911-UI-011 依頼の行 → /portal/requests/<id>", async ({ page }) => {
   await open(page, world());
-  await box(page, "依頼").getByRole("link", { name: new RegExp(REQS[0]!.title) }).click();
+  await box(page, "依頼")
+    .getByRole("link", { name: new RegExp(REQS[0]!.title) })
+    .click();
   await expect(page).toHaveURL(new RegExp(`/portal/requests/${REQS[0]!.id}$`));
 });
 
@@ -203,7 +274,10 @@ test("K911-UI-013 セッション切れ（401）：期限切れの形・ログ�
   await open(page, world({ once: { home: err(401, "UNAUTHORIZED") } }));
   await expect(page.getByText("有効期限", { exact: false }).first()).toBeVisible();
   await expect(page.locator("section.k-f11p-card")).toHaveCount(0);
-  await page.getByRole("button", { name: /ログイン/ }).first().click();
+  await page
+    .getByRole("button", { name: /ログイン/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/login/);
 });
 
@@ -221,7 +295,9 @@ test("K911-UI-015 外枠：社内の Shell は無く、帯に名前・下に一�
   await expect(head).toContainText("ENGINE BASE");
   await expect(head).toContainText(GROUP);
   await expect(head).toContainText(ME_LABEL);
-  await expect(page.getByText("この場所で見えるのは、ENGINE BASE が見せると決めたものだけです", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("この場所で見えるのは、ENGINE BASE が見せると決めたものだけです", { exact: true }),
+  ).toBeVisible();
 });
 
 test("K911-UI-016 作らない物の字が無い", async ({ page }) => {
@@ -248,7 +324,10 @@ for (const width of [375, 768, 1440]) {
 
 test("K911-UI-018 幅 375：押せる物は 24px 以上", async ({ page }) => {
   await open(page, world(), 375);
-  for (const loc of [page.getByRole("button", { name: "＋ 依頼を出す", exact: true }), box(page, "見せてもらったチケット").getByRole("link").first()]) {
+  for (const loc of [
+    page.getByRole("button", { name: "＋ 依頼を出す", exact: true }),
+    box(page, "見せてもらったチケット").getByRole("link").first(),
+  ]) {
     const b = (await loc.boundingBox())!;
     expect(b.width).toBeGreaterThanOrEqual(24);
     expect(b.height).toBeGreaterThanOrEqual(24);
@@ -265,7 +344,9 @@ test("K911-UI-019 開き直すたびに口は 1 回ずつ", async ({ page }) => 
   expect(count(w, "/api/v1/portal/notices")).toBe(2);
 });
 
-test("K911-UI-020 暗い設定でもゲストの場所は明るい配色のまま（色の明暗を使わない・K-873）：帯と箱の背景が明るく、文字との比が 4.5:1 以上", async ({ page }) => {
+test("K911-UI-020 暗い設定でもゲストの場所は明るい配色のまま（色の明暗を使わない・K-873）：帯と箱の背景が明るく、文字との比が 4.5:1 以上", async ({
+  page,
+}) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.addInitScript(() => window.localStorage.setItem("kaname.theme", "dark"));
   await open(page, world());
@@ -282,7 +363,11 @@ test("K911-UI-020 暗い設定でもゲストの場所は明るい配色のま�
       const el = document.querySelector(sel) as HTMLElement;
       const s = getComputedStyle(el);
       const a = lum(s.color);
-      const b = lum(s.backgroundColor.startsWith("rgba(0, 0, 0, 0)") ? getComputedStyle(document.body).backgroundColor : s.backgroundColor);
+      const b = lum(
+        s.backgroundColor.startsWith("rgba(0, 0, 0, 0)")
+          ? getComputedStyle(document.body).backgroundColor
+          : s.backgroundColor,
+      );
       out.push((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
       bgs.push(b);
     }
@@ -292,10 +377,14 @@ test("K911-UI-020 暗い設定でもゲストの場所は明るい配色のま�
   expect(ratio.bg, "暗い設定でも背景は明るいまま").toBeGreaterThanOrEqual(0.5);
 });
 
-test("K911-UI-022 会社の名前は口の tenant_name から出る：別の会社のゲストには別の名前（見出し・帯・下の一文に「ENGINE BASE」が出ない）", async ({ page }) => {
+test("K911-UI-022 会社の名前は口の tenant_name から出る：別の会社のゲストには別の名前（見出し・帯・下の一文に「ENGINE BASE」が出ない）", async ({
+  page,
+}) => {
   await open(page, world({ tenant: "株式会社ミナト" }));
   await expect(home(page, "株式会社ミナト")).toBeVisible();
   await expect(page.locator(".k-f11p-head")).toContainText("株式会社ミナト");
-  await expect(page.getByText("この場所で見えるのは、株式会社ミナト が見せると決めたものだけです", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("この場所で見えるのは、株式会社ミナト が見せると決めたものだけです", { exact: true }),
+  ).toBeVisible();
   await expect(page.locator("body")).not.toContainText("ENGINE BASE");
 });

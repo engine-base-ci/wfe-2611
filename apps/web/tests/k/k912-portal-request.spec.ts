@@ -38,7 +38,13 @@ const world = (o: Partial<World> = {}): World => ({
   text: "12 月分の作業報告書もほしいです。",
   messages: [
     { id: "m1", side: "they", name: "鈴木 健太 様", at: "今日 10:20", text: "12 月分の作業報告書もほしいです。" },
-    { id: "m2", side: "we", name: "高本さん（ENGINE BASE）", at: "今日 10:42", text: "12/26 までにお送りします。宛先は山田様でよろしいですか？" },
+    {
+      id: "m2",
+      side: "we",
+      name: "高本さん（ENGINE BASE）",
+      at: "今日 10:42",
+      text: "12/26 までにお送りします。宛先は山田様でよろしいですか？",
+    },
   ],
   calls: [],
   once: {},
@@ -46,7 +52,8 @@ const world = (o: Partial<World> = {}): World => ({
   ...o,
 });
 const calls = (w: World, method: string, re: RegExp) => w.calls.filter((c) => c.method === method && re.test(c.path));
-const send = (route: Route, r: Reply) => route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+const send = (route: Route, r: Reply) =>
+  route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
 
 async function mockWorld(page: Page, w: World) {
   await page.route(/127\.0\.0\.1:38617/, (r) => r.fulfill({ status: 404, body: "" }));
@@ -54,14 +61,40 @@ async function mockWorld(page: Page, w: World) {
     const p = new URL(req.url()).pathname;
     const method = req.method();
     if (p === "/api/auth-ext/me")
-      return send(route, ok({ member_id: "11111111-0000-4000-8000-0000000000a1", tenant_id: "11111111-0000-4000-8000-0000000000a2", display_name: "山田 花子", role_id: null, role: "requester", scope_id: null }));
+      return send(
+        route,
+        ok({
+          member_id: "11111111-0000-4000-8000-0000000000a1",
+          tenant_id: "11111111-0000-4000-8000-0000000000a2",
+          display_name: "山田 花子",
+          role_id: null,
+          role: "requester",
+          scope_id: null,
+        }),
+      );
     if (!p.startsWith("/api/v1/portal")) return send(route, ok([]));
     w.calls.push({ method, path: p, body: req.postData() });
     if (p === "/api/v1/portal")
-      return send(route, ok({ group_name: GROUP, tenant_name: "ENGINE BASE", request_scope_name: "営業", me: { name: "山田 花子", initial: "山" }, first_visit: false, requests: [], tickets: [] }));
+      return send(
+        route,
+        ok({
+          group_name: GROUP,
+          tenant_name: "ENGINE BASE",
+          request_scope_name: "営業",
+          me: { name: "山田 花子", initial: "山" },
+          first_visit: false,
+          requests: [],
+          tickets: [],
+        }),
+      );
     if (p === "/api/v1/portal/notices") return send(route, ok([]));
-    if (p === "/api/v1/portal/requests/questions") return send(route, w.once.questions ?? ok({ available: w.available, questions: w.available ? w.questions : [] }));
-    if (p === "/api/v1/portal/attachments") return send(route, w.once.upload?.shift() ?? ok({ id: `att-${calls(w, "POST", /attachments$/).length}`, name: "file" }, 201));
+    if (p === "/api/v1/portal/requests/questions")
+      return send(route, w.once.questions ?? ok({ available: w.available, questions: w.available ? w.questions : [] }));
+    if (p === "/api/v1/portal/attachments")
+      return send(
+        route,
+        w.once.upload?.shift() ?? ok({ id: `att-${calls(w, "POST", /attachments$/).length}`, name: "file" }, 201),
+      );
     if (method === "POST" && p === "/api/v1/portal/requests") {
       if (w.hold.has("create")) return never();
       return send(route, w.once.create ?? ok({ id: RID }, 201));
@@ -69,11 +102,30 @@ async function mockWorld(page: Page, w: World) {
     if (method === "POST" && p.endsWith("/messages")) {
       if (w.hold.has("message")) return never();
       const r = w.once.message ?? ok({ id: "m9" }, 201);
-      if (r.status === 201) w.messages = [...w.messages, { id: "m9", side: "they", name: "山田 花子 様", at: "今", text: JSON.parse(req.postData() ?? "{}").body }];
+      if (r.status === 201)
+        w.messages = [
+          ...w.messages,
+          { id: "m9", side: "they", name: "山田 花子 様", at: "今", text: JSON.parse(req.postData() ?? "{}").body },
+        ];
       return send(route, r);
     }
     if (method === "GET" && p === `/api/v1/portal/requests/${RID}`)
-      return send(route, w.once.get ?? ok({ request: { id: RID, title: "12 月分の作業報告書もほしい", from_name: "鈴木 健太 様", created_at: "2026-11-23T01:20:00Z", state: w.state, ...(w.reason ? { declined_reason: w.reason } : {}) }, messages: w.messages, can_write: w.state === "open" }));
+      return send(
+        route,
+        w.once.get ??
+          ok({
+            request: {
+              id: RID,
+              title: "12 月分の作業報告書もほしい",
+              from_name: "鈴木 健太 様",
+              created_at: "2026-11-23T01:20:00Z",
+              state: w.state,
+              ...(w.reason ? { declined_reason: w.reason } : {}),
+            },
+            messages: w.messages,
+            can_write: w.state === "open",
+          }),
+      );
     return send(route, err(404, "NOT_FOUND"));
   });
 }
@@ -88,11 +140,16 @@ const NEW = "/portal/requests/new";
 const REQ = `/portal/requests/${RID}`;
 const bodyBox = (page: Page) => page.getByRole("textbox", { name: "何をしてほしいか", exact: true });
 const submit = (page: Page) => page.getByRole("button", { name: "依頼を出す", exact: true });
-const overflowX = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const overflowX = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const fillBody = async (page: Page, v = NEW_BODY) => {
   await bodyBox(page).fill(v);
 };
-const file = (name: string, size = 10) => ({ name, mimeType: "application/octet-stream", buffer: Buffer.alloc(size, 1) });
+const file = (name: string, size = 10) => ({
+  name,
+  mimeType: "application/octet-stream",
+  buffer: Buffer.alloc(size, 1),
+});
 const pick = async (page: Page, label: string) => {
   await page.getByRole("combobox", { name: "いつまでに（任意）", exact: true }).click();
   await page.getByRole("option", { name: label, exact: true }).click();
@@ -121,7 +178,13 @@ for (const [mock, path, o] of [
           }
           await expect(page.locator("h1").first()).toBeVisible();
         },
-        { base: "/dev/mock/f11", pairs: [["h1", "h1", ["x", "y", "font-size", "texts"]], ["main", "main", ["x", "width"]]] },
+        {
+          base: "/dev/mock/f11",
+          pairs: [
+            ["h1", "h1", ["x", "y", "font-size", "texts"]],
+            ["main", "main", ["x", "width"]],
+          ],
+        },
       );
       expect(rows.length).toBeGreaterThan(0);
       expect(bad, bad.join("\n")).toEqual([]);
@@ -134,9 +197,13 @@ test("K912-UI-002 依頼を出す画面を開く：空の欄・一文・口は 0
   await open(page, w, NEW);
   await expect(page.getByRole("heading", { name: "依頼を出す", level: 1, exact: true })).toBeVisible();
   await expect(bodyBox(page)).toHaveValue("");
-  await expect(page.getByText(`この依頼は、${GROUP}の皆さんと ENGINE BASE に見えます。`, { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(`この依頼は、${GROUP}の皆さんと ENGINE BASE に見えます。`, { exact: true }),
+  ).toBeVisible();
   // 届け先の名前は口の request_scope_name（ホームの答え）・会社の名前は tenant_name から（直書きしない）
-  await expect(page.getByText(`ENGINE BASE の営業グループに届きます。${GROUP}の皆さんにも見えます`, { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(`ENGINE BASE の営業グループに届きます。${GROUP}の皆さんにも見えます`, { exact: true }),
+  ).toBeVisible();
   await expect(submit(page)).toBeEnabled();
   expect(calls(w, "POST", /requests(\/questions)?$|attachments$/)).toHaveLength(0);
 });
@@ -178,7 +245,9 @@ test("K912-UI-005 空で出す：誤りが出て口は呼ばれない", async ({
   expect(calls(w, "POST", /portal\/requests$/)).toHaveLength(0);
 });
 
-test("K912-UI-006 出す：POST 1 回・出しました・やり取りに戻る → /portal（いつまでには今日から数えた日付・時計は日本時間 2026-11-23 に固定）", async ({ page }) => {
+test("K912-UI-006 出す：POST 1 回・出しました・やり取りに戻る → /portal（いつまでには今日から数えた日付・時計は日本時間 2026-11-23 に固定）", async ({
+  page,
+}) => {
   await page.clock.setFixedTime(new Date("2026-11-23T09:00:00+09:00"));
   const w = world();
   await open(page, w, NEW);
@@ -256,7 +325,10 @@ test("K912-UI-011 添付を足す：口 1 回・名前が並び・外せて・�
   expect(Object.keys(up).sort()).toEqual(["content_type", "data", "name"]);
   expect(up["name"]).toBe("議事メモ.pdf");
   expect(up["data"]).toBe(Buffer.alloc(10, 1).toString("base64"));
-  await page.getByRole("button", { name: /見積\.xlsx を外す|外す/ }).last().click();
+  await page
+    .getByRole("button", { name: /見積\.xlsx を外す|外す/ })
+    .last()
+    .click();
   await expect(page.getByText("見積.xlsx", { exact: false })).toHaveCount(0);
   await submit(page).click();
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
@@ -331,7 +403,9 @@ test("K912-UI-017 返事を送る：POST 1 回・欄が空・やり取りに足�
   await expect.poll(() => calls(w, "POST", /messages$/).length).toBe(1);
   expect(JSON.parse(calls(w, "POST", /messages$/)[0]!.body ?? "{}")).toEqual({ body: "はい、山田宛でお願いします。" });
   await expect(page.getByRole("textbox", { name: "返事を書く", exact: true })).toHaveValue("");
-  await expect(page.getByRole("region", { name: "やり取り", exact: true }).getByText("はい、山田宛でお願いします。")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "やり取り", exact: true }).getByText("はい、山田宛でお願いします。"),
+  ).toBeVisible();
 });
 
 test("K912-UI-018 返事：空は送れず・二度押しは 1 回・503 は書いた返事が残る", async ({ page }) => {
@@ -387,7 +461,9 @@ test("K912-UI-022 同じグループの別の人の依頼も読めて返事を�
 });
 
 for (const width of [375, 768, 1440]) {
-  test(`K912-UI-023 幅 ${width}：出す画面（入力・添付の断り・出した後）とやり取りで横のはみ出し 0`, async ({ page }) => {
+  test(`K912-UI-023 幅 ${width}：出す画面（入力・添付の断り・出した後）とやり取りで横のはみ出し 0`, async ({
+    page,
+  }) => {
     const w = world({ once: { upload: [err(422, "E-GST-182")] } });
     await open(page, w, NEW, width);
     await fillBody(page);
@@ -431,7 +507,9 @@ test("K912-UI-025 先方の書いた物は文字として出る：HTML は動か
   expect(await page.evaluate(() => (window as unknown as { __zt8?: number }).__zt8)).toBeUndefined();
 });
 
-test("K912-UI-027 出すときの口の断り：404・E-GST-160（添付が付けられない）は「この添付は付けられませんでした」・添付を足し直す／422（本文が空白だけ・10000 字を超える・今日より前の日）は欄の下に文／403 は権限の文。書いた内容は残る", async ({ page }) => {
+test("K912-UI-027 出すときの口の断り：404・E-GST-160（添付が付けられない）は「この添付は付けられませんでした」・添付を足し直す／422（本文が空白だけ・10000 字を超える・今日より前の日）は欄の下に文／403 は権限の文。書いた内容は残る", async ({
+  page,
+}) => {
   const w = world({ once: { create: err(404, "E-GST-160") } });
   await open(page, w, NEW);
   await fillBody(page);
@@ -439,7 +517,10 @@ test("K912-UI-027 出すときの口の断り：404・E-GST-160（添付が付�
   await submit(page).click();
   await expect(page.getByText("この添付は付けられませんでした", { exact: true })).toBeVisible();
   await expect(bodyBox(page)).toHaveValue(NEW_BODY);
-  w.once.create = { status: 422, body: { error: "validation_error", code: "VALIDATION_ERROR", details: [{ field: "due_on" }] } };
+  w.once.create = {
+    status: 422,
+    body: { error: "validation_error", code: "VALIDATION_ERROR", details: [{ field: "due_on" }] },
+  };
   await submit(page).click();
   await expect(page.getByText("期限は今日か、それより後の日にしてください", { exact: true })).toBeVisible();
   w.once.create = err(403, "FORBIDDEN");
@@ -449,7 +530,9 @@ test("K912-UI-027 出すときの口の断り：404・E-GST-160（添付が付�
   expect(calls(w, "POST", /portal\/requests$/)).toHaveLength(3);
 });
 
-test("K912-UI-028 もう書けない依頼（409・E-GST-170）：返事の欄に「この依頼にはもう書けません」・書いた返事は残り・依頼を読み直すと返事の欄が無くなる（can_write が false）", async ({ page }) => {
+test("K912-UI-028 もう書けない依頼（409・E-GST-170）：返事の欄に「この依頼にはもう書けません」・書いた返事は残り・依頼を読み直すと返事の欄が無くなる（can_write が false）", async ({
+  page,
+}) => {
   const w = world({ once: { message: err(409, "E-GST-170") } });
   await open(page, w, REQ);
   const box = page.getByRole("textbox", { name: "返事を書く", exact: true });
@@ -460,7 +543,9 @@ test("K912-UI-028 もう書けない依頼（409・E-GST-170）：返事の欄�
   await expect.poll(() => calls(w, "GET", new RegExp(`requests/${RID}$`)).length).toBeGreaterThan(before);
 });
 
-test("K912-UI-029 添付の大きさと空：700KB を超えるファイルは口を呼ばず「このファイルは大きすぎます（700KB まで）」・空のファイル（422・E-GST-184）は「空のファイルは足せません」・どちらも本文と出すのは続けられる", async ({ page }) => {
+test("K912-UI-029 添付の大きさと空：700KB を超えるファイルは口を呼ばず「このファイルは大きすぎます（700KB まで）」・空のファイル（422・E-GST-184）は「空のファイルは足せません」・どちらも本文と出すのは続けられる", async ({
+  page,
+}) => {
   const w = world({ once: { upload: [err(422, "E-GST-184")] } });
   await open(page, w, NEW);
   await fillBody(page);

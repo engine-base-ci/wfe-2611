@@ -67,8 +67,10 @@ const world = (o: Partial<World> = {}): World => ({
   hold: new Set(),
   ...o,
 });
-const countOf = (w: World, method: string, re: RegExp) => w.calls.filter((c) => c.method === method && re.test(c.path)).length;
-const send = (route: Route, r: Reply) => route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+const countOf = (w: World, method: string, re: RegExp) =>
+  w.calls.filter((c) => c.method === method && re.test(c.path)).length;
+const send = (route: Route, r: Reply) =>
+  route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
 
 async function mockWorld(page: Page, w: World) {
   await page.route(/127\.0\.0\.1:38617/, (r) => r.fulfill({ status: 404, body: "" }));
@@ -87,11 +89,20 @@ async function mockWorld(page: Page, w: World) {
     }
     const m = /^\/api\/v1\/client_requests(?:\/([^/]+))?(?:\/(reply|accept|decline))?$/.exec(p);
     if (!m) {
-      if (p === `/api/v1/tickets/${T_ID}`) return send(route, ok(detailOf(T_ID, { title: "セイコー様 12 月分の作業報告書を作って送る" })));
+      if (p === `/api/v1/tickets/${T_ID}`)
+        return send(route, ok(detailOf(T_ID, { title: "セイコー様 12 月分の作業報告書を作って送る" })));
       if (p === `/api/v1/tickets/${T_ID}/timeline`) {
         // 社内の読み（段 7）：依頼から来た書き込みは message.from_request が true（K-882）。false の行には鍵が無い
-        const head = post(GUEST_W, "2026-11-23 10:20", BODY, { can_edit: false, can_delete: false, from_request: true } as Partial<MessageView>);
-        const mine = post({ member_id: ID(702), display_name: "高本 聖斗", call_name: "高本" }, "2026-11-23 12:00", "作業を始めました。");
+        const head = post(GUEST_W, "2026-11-23 10:20", BODY, {
+          can_edit: false,
+          can_delete: false,
+          from_request: true,
+        } as Partial<MessageView>);
+        const mine = post(
+          { member_id: ID(702), display_name: "高本 聖斗", call_name: "高本" },
+          "2026-11-23 12:00",
+          "作業を始めました。",
+        );
         return send(route, okT([head, mine], meta({ post_count: 2 }) as unknown as Record<string, unknown>));
       }
       return send(route, ok([]));
@@ -105,7 +116,10 @@ async function mockWorld(page: Page, w: World) {
     };
     if (!id && method === "GET") {
       await w.listGate;
-      return send(route, take("list") ?? ok({ items: w.items, counts: { live: w.items.filter((i) => i.state !== "done").length } }));
+      return send(
+        route,
+        take("list") ?? ok({ items: w.items, counts: { live: w.items.filter((i) => i.state !== "done").length } }),
+      );
     }
     const item = w.items.find((i) => i.id === id);
     if (id && !act && method === "GET") {
@@ -120,7 +134,14 @@ async function mockWorld(page: Page, w: World) {
           routes: ROUTES,
           can_act: w.canAct,
           pc_connected: true,
-          ticket_draft: { title: "セイコー様 12 月分の作業報告書を作って送る", kind: "作業報告", owner: "高本", due: "12/26", cost: "保守契約の範囲内", route_name: item.route_name },
+          ticket_draft: {
+            title: "セイコー様 12 月分の作業報告書を作って送る",
+            kind: "作業報告",
+            owner: "高本",
+            due: "12/26",
+            cost: "保守契約の範囲内",
+            route_name: item.route_name,
+          },
           reply_draft: "鈴木様 承知しました。11 月分と同じ形で、12/26 までにお送りします。",
         }),
       );
@@ -154,7 +175,8 @@ const detail = (page: Page) => page.locator("article.k-f11q-detail");
 const listBox = (page: Page) => page.getByRole("complementary", { name: "届いた依頼", exact: true });
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const dlg = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
-const overflowX = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const overflowX = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const openFirst = async (page: Page, w: World, width = 1440) => {
   await open(page, w, width, `/requests/${R1.id}`);
   await expect(detail(page).getByRole("heading", { name: R1.title, level: 1, exact: true })).toBeVisible();
@@ -184,7 +206,8 @@ for (const [mock, path, step] of [
           await mockWorld(page, world0);
           await page.goto(path);
           await btn(page, "チケットを作る").click();
-          if (step === "bad") await dlg(page, "チケットを作る").getByRole("button", { name: "作る", exact: true }).click();
+          if (step === "bad")
+            await dlg(page, "チケットを作る").getByRole("button", { name: "作る", exact: true }).click();
           if (step === "saving" || step === "failed" || step === "accepted") {
             const d = dlg(page, "チケットを作る");
             await d.getByRole("combobox", { name: "担当", exact: true }).click();
@@ -250,7 +273,12 @@ test("K930-UI-004 チケットを作る：POST 1 回（二度押しも 1 回）�
   expect(countOf(w, "POST", /\/accept$/)).toBe(1);
   const b = w.calls.find((c) => /\/accept$/.test(c.path))!.body!;
   // 契約の体（K-894）：担当は選び肢の id・期限は日付（今日 2026-11-23 から見て次の 12/26）・グループは選んだ id・見せる相手の追加は無い（依頼のグループは口が必ず入れる）
-  expect(b).toMatchObject({ title: expect.stringContaining("作業報告書"), assignee_member_id: "m-takamoto", due_on: "2026-12-26", scope_id: "g-eg" });
+  expect(b).toMatchObject({
+    title: expect.stringContaining("作業報告書"),
+    assignee_member_id: "m-takamoto",
+    due_on: "2026-12-26",
+    scope_id: "g-eg",
+  });
   expect(b).not.toHaveProperty("guest_group_ids");
 });
 
@@ -290,8 +318,9 @@ test("K930-UI-006 作ったチケットを開く：詳細のチャットの頭�
   await expect(chat.getByText("作業を始めました。", { exact: false })).toBeVisible();
 });
 
-
-test("K930-UI-007 担当とグループの選び肢は前からの口（listMembers・listScopes）から出る：担当は会社の人・グループは書けるグループだけ・口は 1 回ずつ", async ({ page }) => {
+test("K930-UI-007 担当とグループの選び肢は前からの口（listMembers・listScopes）から出る：担当は会社の人・グループは書けるグループだけ・口は 1 回ずつ", async ({
+  page,
+}) => {
   const w = world();
   await openFirst(page, w);
   await btn(page, "チケットを作る").click();
@@ -309,7 +338,9 @@ test("K930-UI-007 担当とグループの選び肢は前からの口（listMemb
   expect(countOf(w, "GET", /\/api\/v1\/scopes$/)).toBe(1);
 });
 
-test("K930-UI-008 担当の選び肢が読めない（503）：小窓は開き、担当の欄に「読めませんでした」と「もう一度」・作るは口を呼ばない", async ({ page }) => {
+test("K930-UI-008 担当の選び肢が読めない（503）：小窓は開き、担当の欄に「読めませんでした」と「もう一度」・作るは口を呼ばない", async ({
+  page,
+}) => {
   const w = world({ once: { members: err(503, "SERVICE_UNAVAILABLE") } });
   await openFirst(page, w);
   await btn(page, "チケットを作る").click();
@@ -332,7 +363,9 @@ async function fillAndCreate(page: Page, w: World): Promise<void> {
   await d.getByRole("button", { name: "作る", exact: true }).click();
 }
 
-test("K930-UI-009 もう決まっていた依頼（409・E-GST-120）：小窓に「この依頼はもう決まっています」・入力は残り・依頼を読み直す", async ({ page }) => {
+test("K930-UI-009 もう決まっていた依頼（409・E-GST-120）：小窓に「この依頼はもう決まっています」・入力は残り・依頼を読み直す", async ({
+  page,
+}) => {
   const w = world({ once: { accept: err(409, "E-GST-120") } });
   await fillAndCreate(page, w);
   const d = dlg(page, "チケットを作る");
@@ -341,7 +374,9 @@ test("K930-UI-009 もう決まっていた依頼（409・E-GST-120）：小窓�
   await expect.poll(() => countOf(w, "GET", /\/client_requests\/[^/]+$/)).toBeGreaterThanOrEqual(2);
 });
 
-test("K930-UI-010 見せる相手が選べない（404・E-GST-040／409・E-GST-041）：文は errors.json の「このゲストのグループは見つかりません」「見せる相手は 20 までです」：小窓は閉じず文を出し入力は残る", async ({ page }) => {
+test("K930-UI-010 見せる相手が選べない（404・E-GST-040／409・E-GST-041）：文は errors.json の「このゲストのグループは見つかりません」「見せる相手は 20 までです」：小窓は閉じず文を出し入力は残る", async ({
+  page,
+}) => {
   const w = world({ once: { accept: err(404, "E-GST-040") } });
   await fillAndCreate(page, w);
   const d = dlg(page, "チケットを作る");
@@ -353,8 +388,17 @@ test("K930-UI-010 見せる相手が選べない（404・E-GST-040／409・E-GST
   await expect(d).toBeVisible();
 });
 
-test("K930-UI-011 担当が会社の人でない・種別が無い・本文が不正（422）／グループに書けない（403）：小窓は閉じず欄の下に「担当の人を選んでください」「グループを選んでください」・何も作られない", async ({ page }) => {
-  const w = world({ once: { accept: { status: 422, body: { error: "validation_error", code: "VALIDATION_ERROR", details: [{ field: "assignee_member_id" }] } } } });
+test("K930-UI-011 担当が会社の人でない・種別が無い・本文が不正（422）／グループに書けない（403）：小窓は閉じず欄の下に「担当の人を選んでください」「グループを選んでください」・何も作られない", async ({
+  page,
+}) => {
+  const w = world({
+    once: {
+      accept: {
+        status: 422,
+        body: { error: "validation_error", code: "VALIDATION_ERROR", details: [{ field: "assignee_member_id" }] },
+      },
+    },
+  });
   await fillAndCreate(page, w);
   const d = dlg(page, "チケットを作る");
   await expect(d.getByText("担当の人を選んでください", { exact: true })).toBeVisible();
@@ -366,7 +410,9 @@ test("K930-UI-011 担当が会社の人でない・種別が無い・本文が�
 });
 
 for (const width of [375, 768, 1440]) {
-  test(`K930-UI-012 幅 ${width}：チケットを作る小窓を開いた形で横のはみ出し 0・小窓の頭と足が画面の中`, async ({ page }) => {
+  test(`K930-UI-012 幅 ${width}：チケットを作る小窓を開いた形で横のはみ出し 0・小窓の頭と足が画面の中`, async ({
+    page,
+  }) => {
     await open(page, world(), width, `/requests/${R1.id}`);
     await expect(detail(page)).toBeVisible();
     await btn(page, "チケットを作る").click();
@@ -380,7 +426,9 @@ for (const width of [375, 768, 1440]) {
   });
 }
 
-test("K930-UI-013 設計者の言葉・取引先・呼び名：チケットを作る小窓に「取引先」「クライアント」「先方の人」「client」「acceptance」「検収」が無い", async ({ page }) => {
+test("K930-UI-013 設計者の言葉・取引先・呼び名：チケットを作る小窓に「取引先」「クライアント」「先方の人」「client」「acceptance」「検収」が無い", async ({
+  page,
+}) => {
   await openFirst(page, world());
   await btn(page, "チケットを作る").click();
   const d = dlg(page, "チケットを作る");

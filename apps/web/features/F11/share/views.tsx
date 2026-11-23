@@ -133,7 +133,9 @@ export function SharePanel({ shown = [], canChange = true }: { shown?: readonly 
           <VisibleNotes />
         </>
       )}
-      {!canChange ? <p className="k-f11c-sub-text k-f11v-lock-note">見せる相手を変えられるのは、書ける人だけです。</p> : null}
+      {!canChange ? (
+        <p className="k-f11c-sub-text k-f11v-lock-note">見せる相手を変えられるのは、書ける人だけです。</p>
+      ) : null}
     </section>
   );
 }
