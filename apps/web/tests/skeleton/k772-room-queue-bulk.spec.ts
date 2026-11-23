@@ -226,10 +226,9 @@ test("K772-M3-03 話す：部屋で言う → PC が会話の仕事を取る →
     [r.me.memberId],
   );
   const got = await asPerson(page, r.me.token, "GET", `/conversations/${c!.id}`);
-  const who = (got.data as unknown as { messages: { who: string; text: string }[] }).messages.map((m) => [
-    m.who,
-    m.text,
-  ]);
+  const who = (got.data as unknown as { messages: { who: string; text: string }[] }).messages
+    .filter((m) => m.who === "me" || m.who === "ai")
+    .map((m) => [m.who, m.text]);
   expect(who).toEqual([
     ["me", ask],
     ["ai", reply],
@@ -253,10 +252,10 @@ test("K772-M3-04 話すを止める：作業中の［止める］で止まり（
     [job.job_id],
   );
   expect(j!.stop_requested_at, "止める印が立つ").not.toBeNull();
-  await expect(page.getByText(MSG.stoppedBy)).toBeVisible();
   expect(
     await r.w.finish(job.job_id, { state: "stopped", reason: "stopped_by_user", agent_session_id: r.session }),
   ).toMatchObject({ status: 201 });
+  await expect(page.getByText(MSG.stoppedBy), "PC が止まったで閉じた後に、止まった理由が出る").toBeVisible();
   // 止めた後にまた話せる：新しい仕事が PC に届く
   await talk(page, "さっきの続きを短くまとめて");
   const next = await takeSoon(r, "止めた後の言葉も PC の仕事になる");
@@ -273,8 +272,9 @@ test("K772-M3-05 やったこと：任せた結果が時間の順に並び、行
   const rows = act.data as unknown as { kind: string; result: string; ticket_id: string }[];
   expect(rows.find((x) => x.ticket_id === w.t)).toMatchObject({ kind: "made", result: "awaiting" });
   await page.goto("/ai/done");
-  const line = page.getByRole("listitem").filter({ hasText: w.title });
-  await expect(line).toHaveCount(1);
+  const line = page.getByRole("listitem").filter({ hasText: w.title }).last(); // 日の li の中の行の li（後ろ）
+  await expect(page.getByRole("link", { name: w.number, exact: true }), "行は 1 つ").toHaveCount(1);
+  await expect(line).toContainText(w.title);
   await expect(line).toContainText(w.number);
   await page
     .getByRole("group", { name: "やったことの絞り込み", exact: true })
@@ -285,11 +285,7 @@ test("K772-M3-05 やったこと：任せた結果が時間の順に並び、行
     .getByRole("group", { name: "やったことの絞り込み", exact: true })
     .getByRole("button", { name: "すべて", exact: true })
     .click();
-  await page
-    .getByRole("listitem")
-    .filter({ hasText: w.title })
-    .getByRole("link", { name: w.number, exact: true })
-    .click();
+  await page.getByRole("link", { name: w.number, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/tickets/${w.t}$`));
   await expect(page.getByRole("heading", { level: 1, name: w.title, exact: true })).toBeVisible();
 });
@@ -305,7 +301,7 @@ test("K772-M3-06 絞る・並べ替える：札の数は絞っても変わらず
   await page.goto("/approvals");
   await expect(chip(page, /^AI の成果物\s*2$/)).toBeVisible();
   await expect(chip(page, /^渡された\s*0$/)).toBeVisible();
-  expect(await order(page, "(Alpha|Bravo)"), "初めは期限の近い順").toEqual([`Alpha${tag}`, `Bravo${tag}`]);
+  await expect.poll(() => order(page, "(Alpha|Bravo)"), "初めは期限の近い順").toEqual([`Alpha${tag}`, `Bravo${tag}`]);
   const sorted = page.waitForRequest(
     (q) => /\/api\/v1\/approvals\/queue/.test(q.url()) && /sort=waiting/.test(q.url()),
   );

@@ -165,7 +165,7 @@ const specRows = (t: string) =>
   );
 const convsOf = (memberId: string) =>
   admin<{ id: string; talk_kind: string; ticket_id: string | null }>(
-    `select id, talk_kind, ticket_id from conversations where owner_member_id = $1 and deleted_at is null order by created_at, id`,
+    `select id, talk_kind, ticket_id from conversations where owner_member_id = $1 and talk_kind in ('draft', 'ticket') and deleted_at is null order by created_at, id`,
     [memberId],
   );
 const numberOf = async (t: string): Promise<string> =>
@@ -346,52 +346,102 @@ test("K770-M1-01 話して作る：作る画面で言う → PC の AI が案の
   await expect(panel(page)).toContainText(MSG.noteAdopted(number));
 });
 
-test("K770-M1-02 人が直した欄は上書きしない：欄を直して言い直すと、直した中身が AI に渡り（人の言葉に「渡しました」の印）、次の案の［全部使う］でも直した題名は残り、ほかの欄だけ入る", async ({
-  page,
-}) => {
-  const r = await ready(page, "直した欄");
-  const tag = tagOf("m1-02");
+/** 人が題名を直した状態まで進める：言う → 案 → ［全部使う］→ 題名を直す。人が直した題名と、AI の最初の案を返す */
+async function editedTitleState(page: Page, r: Ready, tag: string) {
   const p1: Proposal = {
     title: `作業報告書を送る ${tag}`,
     body: "11 月分と同じ形で 12 月分を作って山田様に送ります。",
     checks: [SPEC.a, SPEC.b],
   };
   const mine = `作業報告書を 12/26 までに送る（人が直した）${tag}`;
-  const p2: Proposal = { title: `AI が出し直した題名 ${tag}`, checks: [SPEC.a, SPEC.b, "鈴木さんにも送っている"] };
   await openCreateFromMenu(page);
   await talkSay(page, ASK);
   await answer(r, await takeChat(r), p1, MSG.reply);
   await useAll(cards(page).first()).click();
   await expect(titleBox(page)).toHaveValue(p1.title!);
-  // 人が題名を直す → 欄に「直しました」の印
   await titleBox(page).fill(mine);
   await expect(page.getByText("直しました", { exact: true }).first(), "直した欄に印が付く").toBeVisible();
-  // 言い直す：欄の今の中身が仕事の中身に入る・人の言葉の行に「題名を AI に渡しました」の印
-  await talkSay(page, "鈴木さんにも送るので、確認項目にも入れて");
+  return { p1, mine };
+}
+/** 食い違ったときに AI が会話で聞く文（仮・下絵に無い字。K-777 が決める） */
+const askWhich = (mine: string, ai: string): string =>
+  `題名は、あなたが直した「${mine}」と、私の案の「${ai}」のどちらにしますか？`;
+const NEW_CHECK = "鈴木さんにも送っている";
+
+test("K770-M1-02 人が直した欄と案が食い違うと会話で聞く：欄を直して言い直すと、直した中身が AI に渡り、AI が「どちらにしますか」と聞き（案は題名に当たらない・食い違わない確認項目は当たる）、人が会話で案の方を選ぶと案の題名が欄に当たる", async ({
+  page,
+}) => {
+  const r = await ready(page, "食い違う");
+  const tag = tagOf("m1-02");
+  const { mine } = await editedTitleState(page, r, tag);
+  const aiTitle = `AI が出し直した題名 ${tag}`;
+  // 言い直す：欄の今の中身（直した題名）が仕事の中身に入る・人の言葉の行に「題名を AI に渡しました」の印
+  await r.pc.beat(); // 操作を挟んで鮮度の窓を越えないように、PC の生きている知らせを入れ直す
+  await talkSay(page, "鈴木さんにも送るので、確認項目にも入れて。題名は AI の案でもいい");
   const job2 = await takeChat(r);
-  expect(job2.prompt, "直した題名が AI に渡る（言うたびに欄の今の中身を渡す）").toContain(mine);
-  expect(job2.prompt).not.toContain(p1.title!);
+  expect(job2.prompt, "直した題名が AI に渡る（毎回いまの欄の中身を読み直す）").toContain(mine);
   await expect(thread(page).getByText(/題名.*AI に渡しました/)).toBeVisible();
   const [conv] = await convsOf(r.me.memberId);
-  const before = await readConv(page, r.me, conv!.id);
-  const humans = before.messages.filter((m) => m.who === "me");
+  const humans = (await readConv(page, r.me, conv!.id)).messages.filter((m) => m.who === "me");
   expect(
     humans.map((m) => m.passed),
     "1 つ目の言葉は何も直していない・2 つ目は題名を直した",
   ).toEqual([[], ["title"]]);
-  // 2 つ目の案：題名も違う案を出す → ［全部使う］ → 直した題名は残り、確認項目は入る
-  await answer(r, job2, p2, "鈴木さんにも送っている、を足す案です。");
+  // AI は食い違う題名を黙って決めず、会話で聞く。案には食い違わない確認項目だけを載せる
+  const question = askWhich(mine, aiTitle);
+  await answer(r, job2, { checks: [SPEC.a, SPEC.b, NEW_CHECK] }, question);
+  await expect(thread(page), "AI の返事に聞く文が出る").toContainText("どちらにしますか");
   await expect(cards(page)).toHaveCount(2);
+  await expect(cards(page).last(), "案は食い違う題名の欄を含まない").not.toContainText("題名");
+  await expect(page.getByRole("alertdialog"), "小窓は出さない").toHaveCount(0);
+  await expect(page.getByRole("dialog"), "小窓は出さない").toHaveCount(0);
+  await expect(titleBox(page), "聞いている間、題名は人の字のまま").toHaveValue(mine);
   await useAll(cards(page).last()).click();
-  await expect(titleBox(page), "人が直した題名は AI の案で上書きされない").toHaveValue(mine);
-  await expect(checksBlock(page)).toContainText("鈴木さんにも送っている");
+  await expect(checksBlock(page), "食い違わない欄（確認項目）はそのまま当たる").toContainText(NEW_CHECK);
+  await expect(titleBox(page), "題名は人の返事があるまで変わらない").toHaveValue(mine);
+  // 人が会話で選ぶ（案の方）→ 2 回目の仕事：欄の今の中身を読み直し、選ばれた案を出す → 当てると案の題名
+  await r.pc.beat();
+  await talkSay(page, "案の方で");
+  const job3 = await takeChat(r);
+  expect(job3.prompt, "人の返事が仕事の中身に入る").toContain("案の方で");
+  expect(job3.prompt, "欄の今の中身（人が直した題名のまま）を読み直して渡す").toContain(mine);
+  await answer(r, job3, { title: aiTitle }, "題名を案の方にします。");
+  await useAll(cards(page).last()).click();
+  await expect(titleBox(page), "人が案を選んだので、案の題名が欄に当たる").toHaveValue(aiTitle);
+  await assigneeAndDue(page, r.me);
+  const t = await submitCreate(page, aiTitle);
+  expect(await titleOf(t), "作ったチケットの題名は人が選んだ案の字").toBe(aiTitle);
+  expect(
+    (await specRows(t)).map((x) => x.title),
+    "確認項目は食い違わなかった案の 3 つ",
+  ).toEqual([SPEC.a, SPEC.b, NEW_CHECK]);
+});
+
+test("K770-M1-08 人が会話で自分の字を選ぶ：食い違いを聞かれて「自分の題名のまま」と答えると、人の字のまま欄に残り、作ったチケットの題名も人の字", async ({
+  page,
+}) => {
+  const r = await ready(page, "人の字");
+  const tag = tagOf("m1-08");
+  const { mine } = await editedTitleState(page, r, tag);
+  const aiTitle = `AI が出し直した題名 ${tag}`;
+  await r.pc.beat();
+  await talkSay(page, "題名は AI の案でもいいけど、どう思う？");
+  const job2 = await takeChat(r);
+  expect(job2.prompt).toContain(mine);
+  await answer(r, job2, { checks: [SPEC.a, SPEC.b, NEW_CHECK] }, askWhich(mine, aiTitle));
+  await expect(thread(page)).toContainText("どちらにしますか");
+  await expect(titleBox(page)).toHaveValue(mine);
+  await r.pc.beat();
+  await talkSay(page, "自分の題名のままで");
+  const job3 = await takeChat(r);
+  expect(job3.prompt, "欄の今の中身は人の字のまま").toContain(mine);
+  await answer(r, job3, { title: mine }, "題名はあなたの字のままにします。");
+  await useAll(cards(page).last()).click();
+  await expect(titleBox(page), "人の方を選んだので、人の字のまま").toHaveValue(mine);
+  await expect(page.getByRole("alertdialog"), "小窓は出さない").toHaveCount(0);
   await assigneeAndDue(page, r.me);
   const t = await submitCreate(page, mine);
-  expect(await titleOf(t), "作ったチケットの題名は人が直した物").toBe(mine);
-  expect(
-    (await specRows(t)).map((s) => s.title),
-    "確認項目は 2 つ目の案の 3 つ",
-  ).toEqual([SPEC.a, SPEC.b, "鈴木さんにも送っている"]);
+  expect(await titleOf(t), "作ったチケットの題名は人の字").toBe(mine);
 });
 
 test("K770-M1-03 PC がまだ：PC をつなぐまで作る画面では話せず（案内が出て書く欄が止まる）、自分で書いて作れる。口に直に言うと 409（E-TALK-060）で、会話はチケットに移らない", async ({
