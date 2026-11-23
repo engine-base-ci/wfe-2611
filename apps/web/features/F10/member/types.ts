@@ -10,12 +10,7 @@ export interface MemberDetailData {
   roleNote?: string;
   /** 兼ねているグループ */
   also: readonly string[];
-  /** 役割の束の言い方 */
-  bundle: string;
-  added: readonly { label: string; note: string }[];
-  removed: readonly string[];
   ticketLine: string;
-  clientLine: string;
   /** 分身の状態 */
   pcLine: string;
   pcTone: "ok" | "warn" | "none";

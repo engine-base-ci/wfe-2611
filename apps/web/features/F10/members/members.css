@@ -43,6 +43,25 @@
   color: var(--k-st-on-danger-container);
 }
 
+/* ---- 最後に使った日の列（D-154.1）：人の行は 6 列。招待中の行は空の 1 列 ---- */
+.k-inv-row.k-f10m-row {
+  grid-template-columns:
+    auto minmax(0, 1fr) auto minmax(0, calc(var(--k-s-2xl) * 2)) minmax(0, calc(var(--k-s-2xl) * 2))
+    auto;
+}
+.k-f10m-last {
+  display: grid;
+  min-width: 0;
+  font-size: var(--k-text-body-sm);
+}
+.k-f10m-last small {
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+}
+.k-f10m-last[data-away] {
+  color: var(--k-st-on-warning-container);
+}
+
 /* ---- 行の「⋯」 ---- */
 .k-f10m-more {
   display: inline-grid;
@@ -114,19 +133,32 @@
   color: var(--k-st-on-success-container);
 }
 
-/* スマホ：1 人 1 行（丸いアイコン・名前とメール・役割・「⋯」）。状態は出さない。招待中の行は操作を下の行に */
+/* スマホ：1 人 1 行（丸いアイコン・名前とメール・役割・「⋯」）。状態は出さない。最後に使った日は 2 行目に。招待中の行は操作を下の行に */
 @media (max-width: 767px) {
   .k-inv-row.k-f10m-row {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
   }
   .k-inv-row.k-f10m-row .k-inv-more {
     display: inline-flex;
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .k-inv-row.k-f10m-row .k-f10m-last {
+    grid-column: 2 / 4;
+    grid-row: 2;
+    grid-auto-flow: column;
+    justify-content: start;
+    gap: var(--k-s-xs);
   }
   .k-inv-row.k-f10m-row[data-invited] {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
   .k-inv-row.k-f10m-row[data-invited] .k-inv-more {
     grid-column: 2 / -1;
+    grid-row: auto;
+  }
+  .k-inv-row.k-f10m-row[data-invited] .k-f10m-last {
+    display: none;
   }
   .k-f10m-manager {
     flex-basis: 100%;

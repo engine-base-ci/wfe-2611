@@ -1,10 +1,9 @@
 "use client";
 // 段 11 の下絵：ワークスペースの管理の「記録」（lg-*）と「設定」（st-*）。部品は features/F10/ws（値を受け取って描くだけ）。
-//   キャンバス WsLog・WsSettings・EdDeleteWs。キャンバスに無い状態（書き出す小窓・作っている・受け取れる・誤り・権限が無い）の字は仮
+//   キャンバス WsLog・WsSettings・EdDeleteWs。書き出し（持ち出し）は作らない（D-154.4）。キャンバスに無い状態（誤り・権限が無い）の字は仮
 import type { ReactNode } from "react";
 import { NoAccess } from "@/components/k";
 import { DeleteWsDialog } from "@/features/F10/ws/delete-dialog";
-import { ExportBand, ExportDialog } from "@/features/F10/ws/export";
 import { LogPage, type LogEntry, type LogPageProps } from "@/features/F10/ws/log";
 import { SettingsPage, type SettingsState } from "@/features/F10/ws/settings";
 import type { Theme } from "@/lib/theme";
@@ -32,14 +31,6 @@ const ENTRIES: readonly LogEntry[] = [
   },
 ];
 const MORE: readonly LogEntry[] = [
-  {
-    id: "c",
-    when: "11/05 16:40",
-    who: "佐藤 花子",
-    text: "チケット・記録を書き出した（営業の分）",
-    device: "MacBook から",
-    stepUp: true,
-  },
   { id: "d", when: "11/04 13:02", who: "田中 美咲", text: "新しい端末（Windows の PC）で入った", device: "大阪から" },
   { id: "e", when: "11/03 10:15", who: "高本 聖斗", text: "高本のAI に「請求書を送る」を許可した" },
   ...ENTRIES,
@@ -71,11 +62,11 @@ function Log({ theme, dialog, entries = MORE, ...rest }: LogProps) {
 }
 
 const BASE: SettingsState = { name: WS_NAME };
-type SetProps = { theme: Theme; s?: Partial<SettingsState>; dialog?: ReactNode };
-function Settings({ theme, s, dialog }: SetProps) {
+type SetProps = { theme: Theme; s?: Partial<SettingsState>; dialog?: ReactNode; planRow?: ReactNode };
+function Settings({ theme, s, dialog, planRow }: SetProps) {
   return (
     <WsFrame theme={theme} active="settings" dialog={dialog}>
-      <SettingsPage s={{ ...BASE, ...s }} />
+      <SettingsPage s={{ ...BASE, ...s }} planRow={planRow} />
     </WsFrame>
   );
 }
@@ -94,27 +85,11 @@ export function renderWs(id: string, theme: Theme): ReactNode | null {
       return <Log theme={theme} query="請求書の再発行" status="empty" entries={[]} />;
     case "lg-failed":
       return <Log theme={theme} status="failed" entries={[]} />;
-    case "lg-mine":
+    case "lg-manager":
       return (
-        <Frame theme={theme} viewer="suzu" screen="audit" crumbs={[{ label: "記録" }]}>
-          <LogPage mine entries={[ENTRIES[0]!, ENTRIES[1]!]} />
+        <Frame theme={theme} viewer="sato" screen="audit" crumbs={[{ label: "記録" }]}>
+          <LogPage manager entries={[ENTRIES[0]!, ENTRIES[1]!]} />
         </Frame>
-      );
-    case "lg-export":
-      return <Log theme={theme} dialog={<ExportDialog kind="log" />} />;
-    case "lg-export-running":
-      return <Log theme={theme} band={<ExportBand state="running" />} />;
-    case "lg-export-ready":
-      return (
-        <Log
-          theme={theme}
-          band={
-            <>
-              <ExportBand state="ready" />
-              <ExportBand state="expired" kindName="チケット" />
-            </>
-          }
-        />
       );
     case "st-view":
       return <Settings theme={theme} />;

@@ -43,7 +43,7 @@ function Face({ p }: { p: ProfileState }) {
           写
         </span>
       ) : (
-        <span className="k-avatar" aria-hidden="true">
+        <span className="k-f10a-avatar" aria-hidden="true">
           {first}
         </span>
       )}
@@ -68,7 +68,7 @@ function Preview({ p }: { p: ProfileState }) {
       <li className="k-f10a-preview">
         <div>
           <span>右上の顔・アバター</span>
-          <span className="k-avatar" aria-hidden="true">
+          <span className="k-f10a-avatar" aria-hidden="true">
             {first}
           </span>
           <span className="k-f10a-note">呼ばれ方の 1 文字目</span>

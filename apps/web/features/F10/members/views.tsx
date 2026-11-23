@@ -1,6 +1,6 @@
 "use client";
 // メンバーの画面の本文（段 11・F10）。段 10 の GroupMembersBody（グループごとの行・押すと開く）を土台に、
-//   段 9・10 でグレーだった物（役割の ▾・行の「⋯」・＋ グループ・このグループに招く・送り直す・上の 1 行の「知らせる」）を押せる形にした版。
+//   段 9・10 でグレーだった物（役割の ▾・行の「⋯」・＋ グループ・このグループに招く・送り直す）を押せる形にした版。
 //   キャンバス WsPeople・EdMemberMenu。値は props で受け取って描くだけ（口は呼ばない）。画面に出る文は、キャンバスに無い所だけ「仮」
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
@@ -18,31 +18,13 @@ export interface GroupData {
   rows: readonly MemberRowData[];
 }
 
-/** 上の 1 行：ask＝「知らせる」を押せる／sent＝知らせた後 */
-export type NudgeState = "ask" | "sent";
-
-function Nudge({ state }: { state: NudgeState }) {
-  return state === "ask" ? (
+/** 上の 1 行：気づいてほしいことを知らせるだけ（催促のボタンは持たない・D-154.1） */
+function Notice() {
+  return (
     <Band
       tone="wait"
       title="田中さんの PC が 3 日つながっていません"
       sub="田中さんの分身は止まっています ・ 招待中 1 人（kimura@…）"
-      acts={
-        <Button variant="outlined" size="sm">
-          田中さんに知らせる
-        </Button>
-      }
-    />
-  ) : (
-    <Band
-      tone="ok"
-      title="田中さんに知らせました"
-      sub="PC をつなぎ直すと、田中さんの分身がまた動きます ・ 招待中 1 人（kimura@…）"
-      acts={
-        <Button variant="outlined" size="sm" disabled>
-          知らせました
-        </Button>
-      }
     />
   );
 }
@@ -94,13 +76,12 @@ export interface MembersPageProps {
   open: readonly string[];
   /** 開いているメニュー（行の key は「グループの短い名前:人の id」） */
   menu?: { row: string; kind: MenuKind };
-  nudge?: NudgeState;
   /** 上に出す知らせ（Callout など） */
   notice?: ReactNode;
 }
 
 /** メンバーの画面の本文（上の 1 行・グループの並び） */
-export function MembersPage({ groups, open, menu, nudge = "ask", notice }: MembersPageProps) {
+export function MembersPage({ groups, open, menu, notice }: MembersPageProps) {
   return (
     <section className="k-root k-page k-me-page k-inv-page" aria-labelledby="members-title">
       <header className="k-page-head">
@@ -113,7 +94,7 @@ export function MembersPage({ groups, open, menu, nudge = "ask", notice }: Membe
       </header>
       <div className="k-inv-body k-f10m-body">
         {notice}
-        <Nudge state={nudge} />
+        <Notice />
         {groups.map((d) => (
           <GroupCard key={d.code} d={d} open={open.includes(d.code)} menu={menu} />
         ))}

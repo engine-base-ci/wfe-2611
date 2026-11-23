@@ -1,6 +1,6 @@
 "use client";
 // 段 11 の下絵：メンバー（mb-*）とグループの小窓（gr-*）。部品は features/F10/members（値を受け取って描くだけ）。
-//   キャンバス WsPeople・EdMemberMenu・EdGroup・WsInvite。キャンバスに無い状態の画面の字は「仮」
+//   キャンバス WsPeople・EdMemberMenu・EdGroup・WsInvite。最後に使った日の列の字は仮。キャンバスに無い状態の画面の字は「仮」
 import type { ReactNode } from "react";
 import { Callout, Confirm, NoAccess } from "@/components/k";
 import { StepUpDialog } from "@/features/F1/security/views";
@@ -24,6 +24,7 @@ const GROUPS: readonly GroupData[] = [
     rows: [
       {
         id: "sato",
+        lastUsed: "今日",
         name: "佐藤 花子",
         email: mail("sato"),
         role: "マネージャー",
@@ -32,6 +33,7 @@ const GROUPS: readonly GroupData[] = [
       },
       {
         id: "taka",
+        lastUsed: "今日",
         name: "高本 聖斗",
         email: mail("takamoto"),
         role: "管理者",
@@ -42,6 +44,7 @@ const GROUPS: readonly GroupData[] = [
       },
       {
         id: "suzuki",
+        lastUsed: "3 日前",
         name: "鈴木 一郎",
         email: mail("suzuki"),
         role: "メンバー",
@@ -50,6 +53,8 @@ const GROUPS: readonly GroupData[] = [
       },
       {
         id: "tanaka",
+        lastUsed: "12 日前から使っていない",
+        lastUsedAway: true,
         name: "田中 美咲",
         email: mail("tanaka"),
         role: "メンバー",
@@ -67,6 +72,7 @@ const GROUPS: readonly GroupData[] = [
     rows: [
       {
         id: "sato",
+        lastUsed: "今日",
         name: "佐藤 花子",
         email: mail("sato"),
         role: "マネージャー",
@@ -76,6 +82,7 @@ const GROUPS: readonly GroupData[] = [
       },
       {
         id: "yamaguchi",
+        lastUsed: "5 日前",
         name: "山口 健",
         email: mail("yamaguchi"),
         role: "閲覧のみ",
@@ -92,6 +99,8 @@ const GROUPS: readonly GroupData[] = [
     rows: [
       {
         id: "tanaka",
+        lastUsed: "12 日前から使っていない",
+        lastUsedAway: true,
         name: "田中 美咲",
         email: mail("tanaka"),
         role: "メンバー",
@@ -200,8 +209,6 @@ export function renderMembers(id: string, theme: Theme): ReactNode | null {
           }
         />
       );
-    case "mb-nudge-sent":
-      return <List theme={theme} nudge="sent" />;
     case "mb-invite-group":
       return (
         <List

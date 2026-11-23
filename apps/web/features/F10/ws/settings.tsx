@@ -1,8 +1,8 @@
 "use client";
 // ワークスペースの管理 › 設定（キャンバス WsSettings）。名前はその場で直してすぐ保存（保存のボタンは無い・自分の設定のプロフィールと同じ形）。
-//   プランと支払い・依頼の届け先は後のフェーズの物なので、出すが押せない形（D-145.9）。値を受け取って描くだけ（口は呼ばない）。
+//   プランと支払いは段 13 の口につなぐ差し込み口 planRow を持ち、無いときは押せない形の 1 行（D-154.22・D-145.9）。取引先の区画は作らない。値を受け取って描くだけ（口は呼ばない）。
 //   キャンバスに無い状態の字（名前の誤り・ロゴの誤り・消す手続き中）は仮
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Band, BandLine, Button, Callout, Menu, MenuItem, MenuPopup, MenuTrigger, TextField } from "@/components/k";
 import { Pill, RowButton, SettingCard, SettingNote, SettingRow } from "@/components/k/setting-parts";
 import "./ws.css";
@@ -31,12 +31,6 @@ const WHO: readonly { name: string; detail: string; value: string; options: read
     name: "プランと支払い",
     detail: "プランを変える・請求書を見る",
     value: "管理者",
-    options: ["管理者", "管理者とマネージャー"],
-  },
-  {
-    name: "チケット・記録を書き出す",
-    detail: "マネージャーは自分のグループの分だけ",
-    value: "管理者とマネージャー",
     options: ["管理者", "管理者とマネージャー"],
   },
   {
@@ -123,7 +117,7 @@ function LogoRow({ s }: { s: SettingsState }) {
 }
 
 /** 設定の本文（ワークスペースの管理の外枠の中） */
-export function SettingsPage({ s }: { s: SettingsState }) {
+export function SettingsPage({ s, planRow }: { s: SettingsState; planRow?: ReactNode }) {
   const deleting = s.deletingDaysLeft !== undefined;
   return (
     <section className="k-root k-page k-me-page k-inv-page" aria-labelledby="wset-title">
@@ -146,32 +140,19 @@ export function SettingsPage({ s }: { s: SettingsState }) {
         <LogoRow s={s} />
       </SettingCard>
       <SettingCard title="プランと支払い" labelledBy="ws-plan">
-        <SettingRow
-          name="チーム"
-          detail="10 人まで ・ いま 5 人 ・ 次の請求 12/01 ¥15,000"
-          actions={
-            <>
-              <RowButton {...inert}>プランを変える</RowButton>
-              <RowButton {...inert}>請求書</RowButton>
-            </>
-          }
-          disabled
-        />
-      </SettingCard>
-      <SettingCard title="取引先" labelledBy="ws-client">
-        <SettingRow
-          name="社内で見える人"
-          detail="取引先（先方の人・決まり・いま）を見られる人の既定。取引先ごとに絞れる"
-          actions={
-            <Pick value="ワークスペースの全員" options={["ワークスペースの全員", "担当のグループだけ"]} open={false} />
-          }
-        />
-        <SettingRow
-          name="依頼の届け先"
-          detail="担当グループが 2 つ以上の取引先は、分身が中身を見て振り分け、取引先の担当者が確かめる"
-          pill={<Pill>分身が振り分ける</Pill>}
-          disabled
-        />
+        {planRow ?? (
+          <SettingRow
+            name="チーム"
+            detail="10 人まで ・ いま 5 人 ・ 次の請求 12/01 ¥15,000"
+            actions={
+              <>
+                <RowButton {...inert}>プランを変える</RowButton>
+                <RowButton {...inert}>請求書</RowButton>
+              </>
+            }
+            disabled
+          />
+        )}
       </SettingCard>
       <SettingCard title="誰ができるか" aside="変えられるのは管理者だけ" labelledBy="ws-who">
         {WHO.map((w, i) => (
@@ -192,7 +173,7 @@ export function SettingsPage({ s }: { s: SettingsState }) {
       <SettingCard title="ワークスペースを消す" labelledBy="ws-del">
         <SettingRow
           name="ワークスペースを消す"
-          detail="チケット・記録・分身の記憶をすべて消す。消す前に書き出せる"
+          detail="チケット・記録・分身の記憶をすべて消す。消すと戻せません"
           actions={
             deleting ? (
               <Pill tone="warning">手続き中</Pill>

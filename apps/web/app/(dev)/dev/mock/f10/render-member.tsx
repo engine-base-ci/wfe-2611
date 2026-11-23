@@ -1,10 +1,10 @@
 "use client";
 // 段 11 の下絵：メンバーの 1 人（md-*）。部品は features/F10/member（値を受け取って描くだけ）。
-//   キャンバス WsMember・EdMemberRemove・EdMemberMenu。キャンバスに無い状態の画面の字は「仮」
+//   キャンバス WsMember・EdMemberRemove・EdMemberMenu。「できること」の欄と小窓は作らない（D-154.10）。キャンバスに無い状態の画面の字は「仮」
 import type { ReactNode } from "react";
 import { Callout, ErrorState } from "@/components/k";
-import { AlsoDialog, MoveDialog, PermDialog } from "@/features/F10/member/dialogs-group";
-import { ResetTwoFaConfirm, ResumeConfirm, SuspendConfirm } from "@/features/F10/member/dialogs-confirm";
+import { AlsoDialog, MoveDialog } from "@/features/F10/member/dialogs-group";
+import { ResumeConfirm, SuspendConfirm } from "@/features/F10/member/dialogs-confirm";
 import { RemoveDialog, type RemoveMode } from "@/features/F10/member/dialog-remove";
 import type { MemberDetailData, TicketHand } from "@/features/F10/member/types";
 import { MemberPage } from "@/features/F10/member/views";
@@ -19,11 +19,7 @@ const BASE: MemberDetailData = {
   role: "メンバー",
   roleNote: "11/02 にマネージャーから（高本）",
   also: [],
-  bundle: "メンバー（チケットを作る・自分の担当を進める・承認待ちに答える）",
-  added: [{ label: "見積を承認（100 万円まで）", note: "高本が 10/12 に足した" }],
-  removed: [],
   ticketLine: "担当 6 件 ・ 承認する人 2 件 ・ 期限切れ 0",
-  clientLine: "株式会社ソラ （取引先の担当）",
   pcLine: "PC つながっている（MacBook Air）",
   pcTone: "ok",
   runsLine: "今月の実行 212 回 ・ 人ごとの枠の 41%",
@@ -42,9 +38,8 @@ const SELF: MemberDetailData = {
   name: "高本 聖斗",
   email: "takamoto@engine-base.example",
   role: "管理者",
+  self: true,
   roleNote: "ワークスペースを作った人",
-  bundle: "管理者（ワークスペースの管理・すべてのチケット）",
-  added: [],
   records: [{ when: "11/02 09:12", text: "入った（iPhone）" }],
 };
 const SUSPENDED: MemberDetailData = {
@@ -54,10 +49,7 @@ const SUSPENDED: MemberDetailData = {
   group: "受託開発",
   role: "閲覧のみ",
   roleNote: "10/01 に足した（佐藤）",
-  bundle: "閲覧のみ（見るだけ）",
-  added: [],
   ticketLine: "担当 0 件 ・ 承認する人 0 件 ・ 期限切れ 0",
-  clientLine: "なし",
   pcLine: "分身なし（見るだけ）",
   pcTone: "none",
   runsLine: "今月の実行 0 回 ・ 人ごとの枠の 0%",
@@ -81,8 +73,6 @@ const LAST_ADMIN: MemberDetailData = {
   email: "sato@engine-base.example",
   role: "管理者",
   roleNote: "いまの管理者は 1 人だけ",
-  bundle: "管理者（ワークスペースの管理・すべてのチケット）",
-  added: [],
 };
 
 const TICKETS: readonly TicketHand[] = [
@@ -141,10 +131,6 @@ export function renderMember(id: string, theme: Theme): ReactNode | null {
           dialog={<AlsoDialog open name="鈴木 一郎" also={["受託開発"]} add="経理" />}
         />
       );
-    case "md-perm":
-      return (
-        <Page theme={theme} dialog={<PermDialog open name="鈴木 一郎" bundle={BASE.bundle} added={BASE.added} />} />
-      );
     case "md-suspend":
       return <Page theme={theme} dialog={<SuspendConfirm name="鈴木 一郎" />} />;
     case "md-resume":
@@ -168,7 +154,7 @@ export function renderMember(id: string, theme: Theme): ReactNode | null {
         />
       );
     case "md-2fa-reset":
-      return <Page theme={theme} d={APP_USER} dialog={<ResetTwoFaConfirm name="田中 美咲" />} />;
+      return <Page theme={theme} d={APP_USER} />;
     default:
       return null;
   }

@@ -21,6 +21,10 @@ export interface MemberRowData {
   note?: string;
   /** 自分の行（役割は変えられない） */
   self?: boolean;
+  /** 最後に使った日（今日・3 日前・12 日前から使っていない）。招待中の行は持たない。字は仮（D-154.1） */
+  lastUsed?: string;
+  /** 長く使っていない（目立たせる） */
+  lastUsedAway?: boolean;
   /** 招待中（まだ入っていない）なら「あと N 日」 */
   invitedLeft?: string;
   /** 招待を送り直した直後 */
@@ -34,7 +38,7 @@ function RoleCell({ r, open }: { r: MemberRowData; open: boolean }) {
     return (
       <button
         type="button"
-        className={`k-inv-role k-f10m-role${admin ? " k-f10m-admin" : ""}`}
+        className={admin ? "k-inv-role k-f10m-role k-f10m-admin" : "k-inv-role k-f10m-role"}
         aria-disabled="true"
         title="自分の役割は、自分では変えられません"
       >
@@ -45,7 +49,7 @@ function RoleCell({ r, open }: { r: MemberRowData; open: boolean }) {
   return (
     <Menu defaultOpen={open}>
       <MenuTrigger
-        className={`k-inv-role k-f10m-role${admin ? " k-f10m-admin" : ""}`}
+        className={admin ? "k-inv-role k-f10m-role k-f10m-admin" : "k-inv-role k-f10m-role"}
         label={`${r.name}の役割を変える（いま ${r.role}）`}
       >
         {`${r.role} ▾`}
@@ -121,6 +125,14 @@ export function PersonRow({ r, menu }: { r: MemberRowData; menu?: MenuKind | und
       </span>
       <span className="k-inv-state" data-tone={r.stateTone}>
         {invited ? "" : r.state}
+      </span>
+      <span className="k-f10m-last" data-away={r.lastUsedAway || undefined}>
+        {invited ? null : (
+          <>
+            <small>最後に使った日</small>
+            <span>{r.lastUsed}</span>
+          </>
+        )}
       </span>
       <span className="k-inv-more k-f10m-acts">
         {invited ? (

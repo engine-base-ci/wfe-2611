@@ -1,17 +1,16 @@
 "use client";
 // ワークスペースの管理 › 記録（キャンバス WsLog）。記録は追記だけ（消せない・直せない）。値を受け取って描くだけ（口は呼ばない）。
+//   書き出し（持ち出し）は作らない（D-154.4）。記録を開けるのは管理者と、自分のグループの分を見るマネージャーだけ（D-154.2・.11）。
 //   「運営がしたこと」「消した」の行の「戻す」は後のフェーズなので、出すが押せない形（D-145.9）。キャンバスに無い状態の字は仮
-import type { ReactNode } from "react";
 import { Button, Empty, ErrorState, PAGE_ERROR, SearchField } from "@/components/k";
 import "@/features/F10/invite/invite.css";
 import "./ws.css";
 
 const inert = { "aria-disabled": true, tabIndex: -1, title: "まだ使えません" } as const;
 
-export type LogTab = "perm" | "carry" | "out" | "device" | "ai" | "deleted" | "ops";
+export type LogTab = "perm" | "out" | "device" | "ai" | "deleted" | "ops";
 export const LOG_TABS: readonly { key: LogTab; label: string; inert?: boolean }[] = [
   { key: "perm", label: "権限が変わった" },
-  { key: "carry", label: "持ち出し" },
   { key: "out", label: "外に出した" },
   { key: "device", label: "新しい端末で入った" },
   { key: "ai", label: "分身に許可した" },
@@ -38,10 +37,8 @@ export interface LogPageProps {
   tab?: LogTab | null;
   /** ok＝並びを出す・empty＝見つからない・failed＝読めない */
   status?: "ok" | "empty" | "failed";
-  /** 管理者でない人：自分の操作と自分が関わるチケットの記録だけ */
-  mine?: boolean;
-  /** 見出しの下に出す帯（書き出しの作っている・受け取れる） */
-  band?: ReactNode;
+  /** マネージャー：自分のグループの分（自分のグループのチケットと、その人たちの操作の記録）だけ（D-154.11） */
+  manager?: boolean;
 }
 
 function Entry({ e }: { e: LogEntry }) {
@@ -66,22 +63,18 @@ function Entry({ e }: { e: LogEntry }) {
   );
 }
 
-export function LogPage({ entries, query = "", tab = null, status = "ok", mine = false, band }: LogPageProps) {
+export function LogPage({ entries, query = "", tab = null, status = "ok", manager = false }: LogPageProps) {
   const searching = query !== "" || tab !== null;
   return (
     <section className="k-root k-page k-me-page k-inv-page" aria-labelledby="log-title">
       <header className="k-page-head">
         <h1 id="log-title">記録</h1>
         <p className="k-page-sub">
-          {mine ? "自分の操作と、自分が関わるチケットの記録" : "ワークスペースで起きた大事なこと。消せない・直せない"}
+          {manager
+            ? "自分のグループのチケットと、その人たちの操作の記録（仮）"
+            : "ワークスペースで起きた大事なこと。消せない・直せない"}
         </p>
-        {mine ? null : (
-          <div className="k-page-acts">
-            <Button variant="outlined">書き出す</Button>
-          </div>
-        )}
       </header>
-      {band}
       <div className="k-f10w-tools">
         <SearchField
           label="記録をことばで探す"
@@ -89,7 +82,7 @@ export function LogPage({ entries, query = "", tab = null, status = "ok", mine =
           value={query}
           readOnly
         />
-        {mine ? null : (
+        {manager ? null : (
           <div className="k-f10w-chips" role="group" aria-label="札で絞る">
             {LOG_TABS.map((t) => (
               <button
@@ -118,9 +111,9 @@ export function LogPage({ entries, query = "", tab = null, status = "ok", mine =
             ))}
           </ul>
           <p className="k-inv-sub">
-            {mine
-              ? "ワークスペース全体の記録は、管理者と権限を付けた人だけが見られる"
-              : "自分の操作と、自分が関わるチケットの記録は誰でも見られる。ワークスペース全体は管理者と権限を付けた人だけ。契約中はずっと残る"}
+            {manager
+              ? "ワークスペース全体の記録は、管理者だけが見られる（仮）"
+              : "ワークスペース全体は管理者、自分のグループの分はマネージャーが見られる。契約中はずっと残る（仮）"}
           </p>
         </div>
       )}

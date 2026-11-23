@@ -71,27 +71,6 @@
   }
 }
 
-/* ---- 書き出す小窓 ---- */
-.k-f10w-kinds {
-  display: grid;
-  gap: var(--k-s-sm);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.k-f10w-kind {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--k-s-sm);
-  padding: var(--k-s-sm);
-  border: var(--k-c-card-border);
-  border-radius: var(--k-r-md);
-}
-.k-f10w-kind-main {
-  display: grid;
-  min-width: 0;
-}
-
 /* ---- 設定：名前の行・ロゴ・選ぶ ▾ ---- */
 .k-f10w-fieldrow {
   display: grid;

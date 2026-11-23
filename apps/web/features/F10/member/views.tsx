@@ -1,7 +1,7 @@
 "use client";
 // メンバーの 1 人の画面の本文（段 11・F10。キャンバス WsMember）。値は props で受け取って描くだけ（口は呼ばない）。
-//   区画：グループと役割／できること／担当しているもの／分身／ログイン／最近の記録。
-//   「今月の実行・人ごとの枠」は使った量＝後のフェーズなので、出すが押せない形（D-145.9）。キャンバスに無い字は「仮」
+//   区画：グループと役割／担当しているもの／分身／ログイン／最近の記録。人ごとの「できること」は作らない（権限は役割と所属で決まる・D-154.10）。
+//   「今月の実行・人ごとの枠」と「2 段階認証を戻す」は後のフェーズなので、出すが押せない形（D-145.9・D-154.3）。キャンバスに無い字は「仮」
 import type { ReactNode } from "react";
 import { Band, Button } from "@/components/k";
 import { RowButton, SettingCard, SettingNote, SettingRow } from "@/components/k/setting-parts";
@@ -48,17 +48,8 @@ function PeopleCards({ d }: { d: MemberDetailData }) {
           actions={<RowButton>＋ 兼ねるグループを足す</RowButton>}
         />
       </SettingCard>
-      <SettingCard title="できること" labelledBy="md-perm" aside={<RowButton>足す・外す</RowButton>}>
-        <SettingRow name="役割の束" detail={d.bundle} />
-        <SettingRow
-          name="個別に足したもの"
-          detail={d.added.length ? d.added.map((a) => `${a.label} ${a.note}`).join(" ／ ") : "なし"}
-        />
-        <SettingRow name="個別に外したもの" detail={d.removed.length ? d.removed.join("・") : "なし"} />
-      </SettingCard>
       <SettingCard title="担当しているもの" labelledBy="md-own">
         <SettingRow name="チケット" detail={d.ticketLine} />
-        <SettingRow name="取引先" detail={d.clientLine} />
       </SettingCard>
     </>
   );
@@ -90,11 +81,17 @@ function LoginCard({ d }: { d: MemberDetailData }) {
       <SettingRow
         name="2 段階認証"
         detail={d.twofa}
-        actions={d.twofaApp ? <RowButton>2 段階認証を戻す</RowButton> : undefined}
+        actions={
+          d.twofaApp ? (
+            <RowButton variant="ghost" {...SOON}>
+              2 段階認証を戻す
+            </RowButton>
+          ) : undefined
+        }
       />
       <SettingRow name="最後に入った" detail={d.lastLogin} />
       <SettingNote>
-        パスワードで入る人が認証アプリをなくしたときは、ここから 2 段階認証を戻せる（記録に残る）
+        パスワードで入る人が認証アプリをなくしたときに 2 段階認証を戻す操作は、あとで使えるようになります
       </SettingNote>
     </SettingCard>
   );
@@ -120,7 +117,7 @@ export interface MemberPageProps {
   notice?: ReactNode;
 }
 
-/** メンバーの 1 人の本文（頭・止まっている帯・6 つの区画） */
+/** メンバーの 1 人の本文（頭・止まっている帯・5 つの区画） */
 export function MemberPage({ d, notice }: MemberPageProps) {
   return (
     <section className="k-root k-page k-me-page k-inv-page" aria-labelledby="member-title">

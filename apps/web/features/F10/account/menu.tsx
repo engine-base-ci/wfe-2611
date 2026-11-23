@@ -1,7 +1,7 @@
 "use client";
 // 自分のメニュー（右上の顔・キャンバス TopMe）とワークスペースの切り替え（左上・キャンバス TopOrg）の開いた形。
 //   外枠（Shell）は書き換えない。開いた箱の見た目だけをこの束の部品で外枠の上に重ねて描く（箱は選ぶ欄と同じ見た目）。
-//   作った画面（自分の設定）だけ押せる。ほかは出すが押せない（D-145.9）。使った量・招待・新しいワークスペースは後の物
+//   作った画面（自分の設定・切り替え・届いた招待）は押せる。ほかは出すが押せない（D-145.9）。使った量・新しいワークスペースは後の物
 import type { ReactNode } from "react";
 import "./account.css";
 
@@ -23,7 +23,7 @@ function Item({ name, hint, href }: { name: string; hint: string; href?: string 
 
 function Pop({ side, label, children }: { side: "left" | "right"; label: string; children: ReactNode }) {
   return (
-    <div className="k-select-popup k-menu k-f10a-pop" data-side={side} role="menu" aria-label={label}>
+    <div className="k-select-popup k-f10a-pop" data-side={side} role="menu" aria-label={label}>
       {children}
     </div>
   );
@@ -34,7 +34,7 @@ export function MeMenuPanel() {
   return (
     <Pop side="right" label="自分のメニュー">
       <div className="k-f10a-who">
-        <span className="k-avatar" aria-hidden="true">
+        <span className="k-f10a-avatar" aria-hidden="true">
           高
         </span>
         <span className="k-f10a-grow">
@@ -83,29 +83,39 @@ const ORGS: readonly OrgRow[] = [
   { mark: "E", name: "株式会社ENGINE BASE", role: "管理者", now: true },
   { mark: "高", name: "高本 聖斗", role: "自分だけ" },
   { mark: "京", name: "京蟻システム株式会社", role: "メンバー" },
-  { mark: "ミ", name: "合同会社ミナト", role: "クライアントの場所 ・ 依頼する側" },
 ];
 
-/** ワークスペースを切り替える：入っている場所・届いた招待・新しいワークスペース（切り替え・招待・作成は後の物なので押せない） */
+/** ワークスペースを切り替える：入っている場所の一覧と切り替え・届いた招待（押すと招待の画面へ）。新しいワークスペースを作るは押せない形（D-154.14・段 14） */
 export function OrgPanel() {
   return (
     <Pop side="left" label="ワークスペースを切り替える">
-      {ORGS.map((o) => (
-        <div key={o.name} className="k-f10a-pop-line" data-now={o.now ? "" : undefined} {...(o.now ? {} : inert)}>
-          <span className="k-f10a-mark" aria-hidden="true">
-            {o.mark}
-          </span>
-          <span className="k-f10a-grow">
-            <b>{o.name}</b>
-            <small>{o.role}</small>
-          </span>
-          {o.now ? <span aria-label="いま開いている">✓</span> : null}
-        </div>
-      ))}
+      {ORGS.map((o) => {
+        const inner = (
+          <>
+            <span className="k-f10a-mark" aria-hidden="true">
+              {o.mark}
+            </span>
+            <span className="k-f10a-grow">
+              <b>{o.name}</b>
+              <small>{o.role}</small>
+            </span>
+            {o.now ? <span aria-label="いま開いている">✓</span> : null}
+          </>
+        );
+        return o.now ? (
+          <div key={o.name} className="k-f10a-pop-line" data-now="">
+            {inner}
+          </div>
+        ) : (
+          <button key={o.name} type="button" className="k-f10a-pop-line k-f10a-pop-btn">
+            {inner}
+          </button>
+        );
+      })}
       <div className="k-f10a-sep" />
-      <div className="k-f10a-pop-line" {...inert}>
+      <a className="k-f10a-pop-line k-f10a-pop-btn" href="/invite/preview">
         <span className="k-f10a-grow">届いた招待 1 ›</span>
-      </div>
+      </a>
       <div className="k-f10a-pop-line" {...inert}>
         <span className="k-f10a-grow">＋ 新しいワークスペースを作る</span>
       </div>

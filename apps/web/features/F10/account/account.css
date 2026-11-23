@@ -26,8 +26,19 @@
   align-items: center;
   gap: var(--k-s-md);
 }
-.k-f10a-face .k-avatar,
-.k-f10a-who .k-avatar {
+.k-f10a-avatar {
+  display: grid;
+  place-items: center;
+  width: calc(var(--k-s-lg) + var(--k-s-xs));
+  height: calc(var(--k-s-lg) + var(--k-s-xs));
+  flex: none;
+  border-radius: var(--k-r-full);
+  background: var(--k-d-lavender);
+  color: var(--k-card);
+  font-size: var(--k-text-body-sm);
+}
+.k-f10a-face .k-f10a-avatar,
+.k-f10a-who .k-f10a-avatar {
   width: var(--k-s-xl);
   height: var(--k-s-xl);
   flex: none;
@@ -118,6 +129,7 @@
 
 /* ---- 開いたメニュー（外枠の上に重ねる見本） ---- */
 .k-f10a-pop {
+  min-width: calc(var(--k-s-2xl) * 2 + var(--k-s-lg));
   position: fixed;
   z-index: var(--k-c-popup-layer-z);
   inset-block-start: var(--k-s-xl);
@@ -156,6 +168,21 @@ a.k-f10a-pop-item:hover {
   padding: var(--k-s-sm);
   border-radius: var(--k-r-sm);
   font-size: var(--k-text-body);
+}
+button.k-f10a-pop-btn,
+a.k-f10a-pop-btn {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--k-on-surface);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+button.k-f10a-pop-btn:hover,
+a.k-f10a-pop-btn:hover {
+  background: var(--k-select);
 }
 .k-f10a-pop-line[data-now] {
   background: var(--k-primary-soft);
