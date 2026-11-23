@@ -262,7 +262,8 @@ describe("K-712 契約・道・コード・文書：記憶の口と旧い記憶�
   it("K712-API-011 前からの試験が消した口・道・関数を使わない：手で書いた試験（生成の試験とこの試験を除く）に /agent/memory・記憶の口 5・digestPrompt・editMemory・newMemory・newProposal が出てこない", () => {
     const hit = gitFiles([
       "-E",
-      "agent/memory|\\b(listMemories|createMemory|updateMemory|deleteMemory|promoteMemoryToRule|digestPrompt|editMemory|newMemory|newProposal)\\b",
+      // \b は Mac の git grep -E で効かないので、前後が名前の字でないことを字の組で書く（Mac と Linux で同じ）
+      "agent/memory|(^|[^A-Za-z0-9_])(listMemories|createMemory|updateMemory|deleteMemory|promoteMemoryToRule|digestPrompt|editMemory|newMemory|newProposal)([^A-Za-z0-9_]|$)",
       "--",
       "apps/*/test/*.ts",
       "apps/*/test/**/*.ts",
