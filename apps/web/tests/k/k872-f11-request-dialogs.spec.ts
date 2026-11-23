@@ -28,11 +28,11 @@ const RQ_OWNER: Record<string, string> = {
   "rq-readonly": "K-898",
   "rq-edited": "K-898",
   "rq-route": "K-898",
-  "rq-create": "K-898",
-  "rq-create-bad": "K-898",
-  "rq-saving": "K-898",
-  "rq-accepted": "K-898",
-  "rq-accept-failed": "K-898",
+  "rq-create": "K-930",
+  "rq-create-bad": "K-930",
+  "rq-saving": "K-930",
+  "rq-accepted": "K-930",
+  "rq-accept-failed": "K-930",
   "rq-ask": "K-898",
   "rq-ask-error": "K-898",
   "rq-decline": "K-898",
@@ -68,7 +68,7 @@ const overflowX = (page: Page) =>
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K872-MK-001 mocks.tsx の rq- の状態はちょうど 22 個（K-898=20・K-899=2）で、持ち主がこの表のとおり・render-cu-rq.tsx が全部を描く（case の字が 22 個）", () => {
+test("K872-MK-001 mocks.tsx の rq- の状態はちょうど 22 個（K-898=15・K-899=2・K-930=5）で、持ち主がこの表のとおり・render-cu-rq.tsx が全部を描く（case の字が 22 個）", () => {
   const rq = mockEntries().filter((e) => e.id.startsWith("rq-"));
   expect(rq.length).toBe(22);
   expect(Object.fromEntries(rq.map((e) => [e.id, e.ticket]))).toEqual(RQ_OWNER);
@@ -84,10 +84,10 @@ test("K872-MK-002 小窓の部品は見た目だけ：dialogs.tsx は AskDialog�
   expect(s).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|\d\s*px/);
 });
 
-test("K872-MK-003 検収と取引先の字が 0：dialogs.tsx と render-cu-rq.tsx（注を除く）に「検収」「取引先」「催促」が無い", () => {
+test("K872-MK-003 検収・取引先・呼び名の字が 0：dialogs.tsx と render-cu-rq.tsx（注を除く）に「検収」「取引先」「催促」「クライアント」「先方の人」が無い", () => {
   for (const f of [DIALOGS_SRC, RENDER_SRC]) {
     const s = noComments(readFileSync(f, "utf8"));
-    for (const w of ["検収", "取引先", "催促"]) expect(s.includes(w), `${f} に ${w}`).toBe(false);
+    for (const w of ["検収", "取引先", "催促", "クライアント", "先方の人"]) expect(s.includes(w), `${f} に ${w}`).toBe(false);
   }
 });
 

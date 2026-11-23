@@ -45,8 +45,8 @@ const stateOf = async (rid: string) => (await f.admin.query<{ s: string; t: stri
 const tickets = (w: RW) => n(f, "select count(*) as n from tickets where tenant_id = $1", [w.tenantId]);
 const chatOf = async (t: string) =>
   (
-    await f.admin.query<{ kind: string; author_member_id: string; body: string; guest_visible: boolean; created_at: Date }>(
-      "select kind, author_member_id, body, guest_visible, created_at from ticket_messages where ticket_id = $1 order by created_at, id",
+    await f.admin.query<{ kind: string; author_member_id: string; body: string; guest_visible: boolean; from_request: boolean; created_at: Date }>(
+      "select kind, author_member_id, body, guest_visible, from_request, created_at from ticket_messages where ticket_id = $1 order by created_at, id",
       [t],
     )
   ).rows;
@@ -116,10 +116,10 @@ describe("K-894 依頼を受けて普通のチケットにする（acceptClientR
     const r = await accept(rid, okBody(w), w.boss);
     const t = ((await asJson(r)).data as { ticket_id: string }).ticket_id;
     const chat = await chatOf(t);
-    expect(chat.map((m) => [m.kind, m.author_member_id, m.body, m.guest_visible])).toEqual([
-      ["post", a.id, "見積もりをください", true],
-      ["post", w.staff.id, "いつまでですか", true],
-      ["post", a.id, "来週までに", true],
+    expect(chat.map((m) => [m.kind, m.author_member_id, m.body, m.guest_visible, m.from_request])).toEqual([
+      ["post", a.id, "見積もりをください", true, true],
+      ["post", w.staff.id, "いつまでですか", true, true],
+      ["post", a.id, "来週までに", true, true],
     ]);
     const made = (await f.admin.query<{ c: Date }>("select created_at as c from tickets where id = $1", [t])).rows[0]!.c;
     for (const m of chat) expect(m.created_at.getTime()).toBeLessThan(made.getTime());
@@ -179,7 +179,9 @@ describe("K-894 依頼を受けて普通のチケットにする（acceptClientR
   it("K894-API-007 守り（ゲストの読み・K-882）：作った後、依頼を出したグループのゲストの app.portal_ticket_messages に、チャットの頭の書き込みが古い順・社内は we・ゲストは they で出る", async () => {
     const { w, a, rid } = await setup("007");
     const t = ((await asJson(await accept(rid, okBody(w), w.boss))).data as { ticket_id: string }).ticket_id;
-    expect((await guestChat(w, a, t))!.map((m) => [m.side, m.text])).toEqual([["they", "見積もりをください"], ["we", "いつまでですか"], ["they", "来週までに"]]);
+    const read = (await guestChat(w, a, t))!;
+    expect(read.map((m) => [m.side, m.text])).toEqual([["they", "見積もりをください"], ["we", "いつまでですか"], ["they", "来週までに"]]);
+    expect(read.map((m) => (m as { from_request?: boolean }).from_request), "依頼から来た書き込みの印").toEqual([true, true, true]);
   });
 
   it("K894-API-008 入力：担当・期限・グループが無い・題が空・日付でない・uuid でない・guest_group_ids が空か 20 個・知らない欄（state・ticket_id・client_id・priority）はどれも 422・何も作らない。uuid でない道の :id も 422", async () => {

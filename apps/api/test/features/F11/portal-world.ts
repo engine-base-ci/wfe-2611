@@ -163,13 +163,13 @@ export async function chat(
   t: string,
   by: Person,
   text: string,
-  o: { visible?: boolean; kind?: string; ago?: string } = {},
+  o: { visible?: boolean; kind?: string; ago?: string; fromRequest?: boolean } = {},
 ): Promise<string> {
   return (
     await f.admin.query<{ id: string }>(
-      `insert into ticket_messages (tenant_id, ticket_id, author_member_id, kind, body, guest_visible, created_at)
-       values ($1, $2, $3, $4, $5, $6, now() - $7::interval) returning id`,
-      [w.tenantId, t, by.id, o.kind ?? "post", text, o.visible ?? true, o.ago ?? "0 seconds"],
+      `insert into ticket_messages (tenant_id, ticket_id, author_member_id, kind, body, guest_visible, created_at, from_request)
+       values ($1, $2, $3, $4, $5, $6, now() - $7::interval, $8) returning id`,
+      [w.tenantId, t, by.id, o.kind ?? "post", text, o.visible ?? true, o.ago ?? "0 seconds", o.fromRequest ?? false],
     )
   ).rows[0]!.id;
 }

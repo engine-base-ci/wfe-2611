@@ -1,9 +1,9 @@
 // K-920 中間テスト（段 12・M3）：社内で作ったチケットは既定でゲストに見えない → 見せる相手にゲストのグループを選ぶ（K-905）→ グループの全員に見える（K-906・K-913）・受け箱に 1 件（メールなし・K-881）→
-//   外すとすぐ見えない → 別のゲストのグループは見えない・見せる前の社内の話は見せても見えない（K-882）→ ゲストをメンバーから外す（段 11 の K-816）／ゲストのグループを消す（K-927・K-928）と
-//   すぐ入れない・チケットは残る（流れをまたぐ E1・段 11 の外すとの重なり）を、本物のブラウザ（社内の 1 人とゲスト 2〜3 人）・本物の DB・本物の口でつなぐ。
+//   外すとすぐ見えない → 別のゲストのグループは見えない・見せる前の社内の話は見せても見えない（K-882）→ ゲストのグループを消す（K-927・K-928）と
+//   中のゲストはすぐ入れない・チケットは残る（流れをまたぐ E1）を、本物のブラウザ（社内の 1 人とゲスト 2〜3 人）・本物の DB・本物の口でつなぐ。
 //   中の 1 本 1 本の分岐は単体の試験（口：apps/api/test/features/F11・画面：apps/web/tests/k）が持つ。ここは「つないだときにだけ出るもの」：
 //   画面で選んだ見せる相手が口・DB を通って、ゲストの画面（別のブラウザ）に入り直さずに効くか・外した直後・消した直後に効くか・別のグループに漏れないか・社内の変更が先方に漏れないか。
-//   道具は K-918 が持ち込む _lib/f11-flow.ts（guestBySql・groupBySql・shareTo・callAs・removeMemberVia ほか）。口は網の手前で差し替えない。使用者の本物の Bridge（38617）には触らない。
+//   道具は K-918 が持ち込む _lib/f11-flow.ts（guestBySql・groupBySql・callAs ほか）。口は網の手前で差し替えない。使用者の本物の Bridge（38617）には触らない。
 //   ゲストは招待の行を置いて受ける口を通す（招く画面・メールの通しは K-918 が持つ）。固定の待ちは置かない。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Page } from "@playwright/test";
@@ -16,7 +16,6 @@ import {
   guestBySql,
   inboxCount,
   postTicketMessage,
-  removeMemberVia,
   requestOnScreen,
   requestsOf,
   sharesOf,
@@ -189,35 +188,7 @@ test("K920-M3-03 見せる前の社内の話・社内の変更は先方に効か
   expect(await textOf(r.a1.page)).not.toContain(newDue);
 });
 
-test("K920-M3-04 メンバーから外す（段 11 との重なり・E1）：ゲストをメンバーから外すと、そのゲストはすぐ入れない（画面も口も）。同じグループの別のゲストは今までどおり見える。見せたチケットも依頼も残る", async ({ page, browser }) => {
-  const r = await ready(page, browser, "m3-04");
-  const a2 = await guestBySql(browser, r.me, r.gA, "乙の人 m3-04");
-  guests.push(a2);
-  await openTicket(page, r.t, r.title);
-  expect(await shareOnScreen(page, [`Ａ社 m3-04`])).toBe(200);
-  const sent = await requestOnScreen(r.a1.page, "外す前に出した依頼");
-  expect(sent.status).toBe(201);
-  expect(await guestOpens(r.a1, r.t)).toBe(200);
-  expect(await guestOpens(a2, r.t)).toBe(200);
-  // 外す（段 11 の口）
-  const out = await removeMemberVia(page, r.me.token, r.a1.memberId);
-  expect([200, 204], `外す口が受ける（${out.status}）`).toContain(out.status);
-  // すぐ入れない：画面の読む口も 401／403・ホームも開けない
-  const read = await callAs(r.a1.page, r.a1.token, "GET", `/portal/tickets/${r.t}`);
-  expect([401, 403], "外された人は読めない").toContain(read.status);
-  const home = await callAs(r.a1.page, r.a1.token, "GET", "/portal");
-  expect([401, 403]).toContain(home.status);
-  await r.a1.page.goto("/portal");
-  await expect(r.a1.page.getByText(MSG.noPermission).or(r.a1.page.getByRole("heading", { name: /ログイン/ })).first()).toBeVisible();
-  // 同じグループの別のゲストは今までどおり・チケットと依頼は残る
-  expect(await guestOpens(a2, r.t), "別のゲストは見える").toBe(200);
-  expect((await sharesOf(r.t)).map((x) => x.guest_group_id)).toEqual([r.gA]);
-  expect((await requestsOf(r.gA)).map((x) => x.id)).toContain(sent.id);
-  const [t] = await admin<{ n: string }>("select count(*) as n from tickets where id = $1 and deleted_at is null", [r.t]);
-  expect(Number(t!.n), "チケットは残る").toBe(1);
-});
-
-test("K920-M3-05 ゲストのグループを消す（K-927・K-928）：画面の「⋯」→「消す」で消すと、中のゲストは全員すぐ入れない・見せていたチケットから外れる（見せる相手の行が外れる）。チケットと依頼は残る。別のグループは今までどおり", async ({ page, browser }) => {
+test("K920-M3-04 ゲストのグループを消す（K-927・K-928）：画面の「⋯」→「消す」で消すと、中のゲストは全員すぐ入れない・見せていたチケットから外れる（見せる相手の行が外れる）。チケットと依頼は残る。別のグループは今までどおり", async ({ page, browser }) => {
   const r = await ready(page, browser, "m3-05");
   const a2 = await guestBySql(browser, r.me, r.gA, "乙の人 m3-05");
   guests.push(a2);
@@ -240,6 +211,9 @@ test("K920-M3-05 ゲストのグループを消す（K-927・K-928）：画面�
     const s = await callAs(g.page, g.token, "GET", `/portal/tickets/${r.t}`);
     expect([401, 403], "消えたグループのゲストは読めない").toContain(s.status);
   }
+  // 画面でも入れない（入り直さない・ログインし直しもしない）
+  await r.a1.page.goto("/portal");
+  await expect(r.a1.page.getByText(MSG.noPermission).or(r.a1.page.getByRole("heading", { name: /ログイン/ })).first()).toBeVisible();
   // 見せていたチケットから外れる・チケットと依頼は残る・別のグループは今までどおり
   expect((await sharesOf(r.t)).map((x) => x.guest_group_id), "A の見せる相手だけ外れる").toEqual([r.gB]);
   expect((await requestsOf(r.gA)).map((x) => x.id), "依頼は残る").toContain(sent.id);

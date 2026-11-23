@@ -100,11 +100,13 @@ describe("K-896 分身の案の仕事を出す（requestClientRequestDraft）", 
     for (const s of ["@", a.id, w.staff.id, "内緒のグループ名", "同じグループの別の依頼の題", "別の会社の依頼の題"]) expect(prompt, s).not.toContain(s);
   });
 
-  it("K896-API-004 失敗：押した人に生きている Bridge が無い（1 台も無い・失効した Bridge だけ・別の人の Bridge だけ）は 409・E-GST-141・正本の文・欄・details なし・仕事も依頼の変更も無い", async () => {
+  it("K896-API-004 失敗：押した人に生きている PC が無い（1 台も無い・失効した PC だけ・失効していないが静かな PC だけ・別の人の PC だけ）は 409・E-GST-141・正本の文・欄・details なし・仕事も依頼の変更も無い", async () => {
     const { w, rid } = await setup("004", { pc: false });
     await refused(await ask(rid, w.staff), 409, "E-GST-141");
     await bridge(f, w, w.staff, { revoked: true });
     await refused(await ask(rid, w.staff), 409, "E-GST-141");
+    await bridge(f, w, w.staff, { quiet: true });
+    await refused(await ask(rid, w.staff), 409, "E-GST-141"); // 失効していなくても 75 秒より前から静かな PC は無いのと同じ
     await bridge(f, w, w.boss);
     await refused(await ask(rid, w.staff), 409, "E-GST-141");
     expect(await jobs(rid)).toBe(0);
@@ -113,7 +115,7 @@ describe("K-896 分身の案の仕事を出す（requestClientRequestDraft）", 
     expect((await ask(rid, w.staff)).status).toBe(201);
   });
 
-  it("K896-API-005 失敗（1 回だけ）：pending・ready の依頼は 409・E-GST-142・欄・details なし・仕事は増えない。failed の依頼は 201 で新しい仕事が積まれ、draft_job_id が替わる", async () => {
+  it("K896-API-005 失敗（1 回だけ）：pending・ready の依頼は 409・E-GST-142・欄・details なし・仕事は増えない。failed の依頼と pending のまま 10 分より古い依頼は 201 で新しい仕事が積まれ、draft_job_id が替わる（古い仕事は cancelled）", async () => {
     const { w, rid } = await setup("005");
     const first = ((await asJson(await ask(rid, w.staff))).data as { job_id: string }).job_id;
     await refused(await ask(rid, w.staff), 409, "E-GST-142");
@@ -126,6 +128,15 @@ describe("K-896 分身の案の仕事を出す（requestClientRequestDraft）", 
     expect((await req(rid)).draft_job_id).toBe(second);
     expect((await req(rid)).draft_state).toBe("pending");
     expect(await jobs(rid)).toBe(2);
+    // pending のまま 10 分たった依頼は押し直せる（PC が落ちて仕事を誰も取らないときの逃げ道・G-15）。9 分前の pending はまだ待つ
+    await f.admin.query("update client_requests set draft_at = now() - interval '9 minutes' where id = $1", [rid]);
+    await refused(await ask(rid, w.staff), 409, "E-GST-142");
+    await f.admin.query("update client_requests set draft_at = now() - interval '11 minutes' where id = $1", [rid]);
+    const third = ((await asJson(await ask(rid, w.staff))).data as { job_id: string }).job_id;
+    expect(third).not.toBe(second);
+    expect(await req(rid)).toMatchObject({ draft_state: "pending", draft_job_id: third });
+    expect((await f.admin.query<{ state_id: string }>("select state_id from bridge_jobs where id = $1", [second])).rows[0]!.state_id).toBe("cancelled");
+    expect(await jobs(rid)).toBe(3);
   });
 
   it("K896-API-006 失敗：チケットにした・断った依頼は 409・E-GST-140・何も積まない", async () => {

@@ -157,15 +157,6 @@ export const ticketRow = async (id: string) =>
   ))[0]!;
 export const sharesOf = (ticketId: string) =>
   admin<{ guest_group_id: string }>("select guest_group_id from ticket_guest_shares where ticket_id = $1 and deleted_at is null order by guest_group_id", [ticketId]);
-/** そのチケットを、そのゲストのグループに見せる（画面の見せる相手の小窓は K-905 が持つ・ここは見せる相手の行を口の道と同じ関数で置く） */
-export async function shareTo(me: Newcomer, ticketId: string, groupId: string): Promise<void> {
-  await admin(
-    "insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id, shared_by) select tenant_id, id, $2, $3 from tickets where id = $1 on conflict do nothing",
-    [ticketId, groupId, me.memberId],
-  );
-}
-export const unshare = (ticketId: string, groupId: string) =>
-  admin("update ticket_guest_shares set deleted_at = now() where ticket_id = $1 and guest_group_id = $2 and deleted_at is null", [ticketId, groupId]);
 /** その人の受け箱（inapp）の行の種類（古い順） */
 export const inboxKinds = async (memberId: string): Promise<string[]> =>
   (
@@ -180,6 +171,14 @@ export async function stageTo(ticketId: string, key: "doing" | "checking" | "don
   await admin(
     "update tickets t set stage_id = (select id from ticket_stages s where s.tenant_id = t.tenant_id and s.key = $2) where t.id = $1",
     [ticketId, key],
+  );
+}
+
+/** チケットの「詳細」の区画（鍵 detail）に字を入れる（K-906・まとめ役の決め 3：詳細は鍵 detail の区画の字。書く画面は無いので DB で置き、ゲストの画面に出ることを見る） */
+export async function detailTo(ticketId: string, text: string): Promise<void> {
+  await admin(
+    "insert into ticket_sections (tenant_id, ticket_id, section_key, body) select tenant_id, id, 'detail', $2::jsonb from tickets where id = $1 on conflict (ticket_id, section_key) do update set body = excluded.body",
+    [ticketId, JSON.stringify({ text })],
   );
 }
 
@@ -218,5 +217,3 @@ export async function callAs(
 /** 社内の人がチケットのチャットに書く（段 7 の口。見せる前に書けば、見せても見えない・K-882） */
 export const postTicketMessage = (page: Page, token: string, ticketId: string, text: string) =>
   callAs(page, token, "POST", `/tickets/${ticketId}/messages`, { body: text });
-/** メンバーを外す（段 11 の removeMember・DELETE /members/:id）。ゲストは引き継ぐ物が無いので体は空 */
-export const removeMemberVia = (page: Page, token: string, memberId: string) => callAs(page, token, "DELETE", `/members/${memberId}`, {});

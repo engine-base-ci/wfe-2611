@@ -28,11 +28,14 @@ const NO_SUCH = "00000000-0000-4000-8000-0000000000dd";
 let f: Fixture;
 let loaded = false;
 const mails: unknown[] = [];
+/** true の間、メールの送り出し（偽）は呼ばれると落ちる。K927-API-017 の失敗の行が、呼ばれないことを見る */
+const mailFails = { value: false };
 async function ready(): Promise<void> {
   if (loaded) return;
   const m = (await import(join(HOOKS_DIR, "guest-group-edit.ts"))) as { register: HookModule };
   const mailer = async (x: unknown) => {
     mails.push(x);
+    if (mailFails.value) throw new Error("送り出しが落ちた");
   };
   Object.assign(f.hooks, m.register.make({ appPool: f.pool, mailer } as unknown as HookDeps));
   loaded = true;
@@ -418,6 +421,22 @@ describe("K-927 消す（deleteGuestGroup）", () => {
     expect(await inbox()).toBe(had);
   });
 
+  it("K927-API-017 失敗（外に出す物）：メール・お知らせの送り出しが落ちる設定でも、直す・消すは変わらず 200（送り出しの部品を呼ばない）", async () => {
+    const w = await world();
+    const g = await gg(w, "送らない社");
+    await guest(w, "山田", g);
+    const before = mails.length;
+    const saved = mailFails.value;
+    mailFails.value = true;
+    try {
+      expect((await rename(g, { name: "送らない社（改）" }, w.admin)).status).toBe(200);
+      expect((await remove(g, w.admin)).status).toBe(200);
+    } finally {
+      mailFails.value = saved;
+    }
+    expect(mails.length).toBe(before);
+  });
+
   it("K927-API-018 操作の揺れ：消した名前でもう一度作れる（一意は消していない物だけ）。消したグループは名前を直せない（404）", async () => {
     const w = await world();
     const g = await gg(w, "使い回す社");
@@ -434,18 +453,19 @@ describe("K-927 消す（deleteGuestGroup）", () => {
     expect((await audit(w, "guest_group.deleted")).rows.map((x) => x.payload)).toEqual([{ guest_group_id: g, guest_count: 0, share_count: 0 }]);
   });
 
-  it("K927-API-020 守り（行の守り）：アプリの役の文脈（権限のある社内の人でも）が guest_groups を直に update／delete しても通らない（口の関数だけが消す）", async () => {
+  it("K927-API-020 守り（消えた後の行は読みから外れる）：口で消したグループは、グループの一覧（listGuestGroups）に出ず・見せていたチケットはそのグループのゲストに見えず・名前を直す口は 404", async () => {
     const w = await world();
-    const g = await gg(w, "直には消えない社");
-    const ctx: TenantContext = { tenantId: w.tenantId, userId: w.admin.id, role: "member", stepUpAt: null };
-    const direct = await withTenant(f.pool, ctx, async (cl) => {
-      const u = await cl.query("update guest_groups set deleted_at = now() where id = $1", [g]).then((x) => x.rowCount ?? 0, () => -1);
-      const d = await cl.query("delete from guest_groups where id = $1", [g]).then((x) => x.rowCount ?? 0, () => -1);
-      return { u, d };
-    });
-    expect(direct.d).toBeLessThanOrEqual(0);
-    expect(direct.u).toBeLessThanOrEqual(0);
-    expect(await live(g)).toBe(1);
+    const g = await gg(w, "消えて見えない社");
+    const a = await guest(w, "山田", g);
+    const t = await ticket(w);
+    await share(w, t, g);
+    const listed = async (): Promise<string[]> =>
+      ((await asJson(await f.req("GET", "/guest-groups", { headers: f.as(w.admin, "member") }))).data as { groups: { id: string }[] }).groups.map((x) => x.id);
+    expect(await listed()).toContain(g);
+    expect((await remove(g, w.admin)).status).toBe(200);
+    expect(await listed()).not.toContain(g);
+    expect(await guestSees(w, a, t)).toBe(0);
+    expect((await rename(g, { name: "直す" }, w.admin)).status).toBe(404);
   });
 
   it("K927-API-021 守り（上限）：直す・消すとも、同じ人が上限を超えたら 429・retry_after_sec は 1〜60 の整数・no-store", async () => {

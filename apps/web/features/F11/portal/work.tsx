@@ -111,7 +111,7 @@ export function Welcome() {
         <h1 id="k-f11p-welcome-h" className="k-f11p-h1">
           ようこそ、山田さん
         </h1>
-        <p className="k-f11p-sub">高本 聖斗 さんが、ENGINE BASE とのやり取りに招きました。あなたの権限：先方の人</p>
+        <p className="k-f11p-sub">高本 聖斗 さんが、ENGINE BASE とのやり取りに招きました。あなたの権限：ゲスト</p>
         <ul className="k-f11p-list">
           <li>ENGINE BASE にお願いしたいことを、依頼として出せます</li>
           <li>見せてもらったチケットの進みを見て、やり取りできます</li>

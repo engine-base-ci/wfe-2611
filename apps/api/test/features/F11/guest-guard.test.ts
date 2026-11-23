@@ -109,8 +109,8 @@ const ticket = async (title: string, o: { deleted?: boolean; clientId?: string; 
     )
   ).rows[0]!.id;
 /** ゲストのグループの依頼（ticketId を付けると「受けてチケットにした」依頼）。
- *  チケットにした依頼は、K-881 が入った後は「見せる相手の行」（ticket_guest_shares・K-894 が依頼から作るときに入れる）で見える。
- *  この葉の時点では表が無く、依頼から作ったチケットの枝で見える（K-881 が枝を外して見せる相手の行だけにする）。表が在れば見せる相手の行も入れ、どちらの時点でも同じ結果になる */
+ *  この葉の時点では、依頼から作ったチケットの枝（client_requests.ticket_id）だけでゲストに見える（K-878 の橋）。
+ *  K-881 がこの枝を外して「見せる相手の行」だけにするとき、K878-API-005 は K-881 が見せる相手の行を入れる版に替える（K-881 の「前からの試験を替えた所」） */
 const request = async (g: string, by: Person, o: { ticketId?: string } = {}): Promise<string> => {
   const id = (
     await f.admin.query<{ id: string }>(
@@ -118,8 +118,6 @@ const request = async (g: string, by: Person, o: { ticketId?: string } = {}): Pr
       [T.tenantId, g, o.ticketId ? "ticketed" : "new", o.ticketId ?? null, by.id],
     )
   ).rows[0]!.id;
-  if (o.ticketId && (await f.admin.query<{ ok: boolean }>("select to_regclass('public.ticket_guest_shares') is not null as ok")).rows[0]!.ok)
-    await f.admin.query("insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id, shared_by) values ($1, $2, $3, $4)", [T.tenantId, o.ticketId, g, by.id]);
   return id;
 };
 
@@ -230,6 +228,7 @@ describe("K-878 ゲストは社内の物を読めず、何も書けない", () =
     const t = await ticket("書かれないチケット");
     const r = await request(gA, a, { ticketId: t });
     const c = ctx(a);
+    // 足す（insert）は行の守りが断る（denied）・直す／消す（update／delete）は見える行も書ける方針が無いので 0 行（それぞれ 1 つに決まる）
     const tries: [string, string, unknown[]][] = [
       ["チケットを足す", "insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title) select $1, $2, 'pending', (select id from ticket_kinds where tenant_id = $1 limit 1), (select id from ticket_stages where tenant_id = $1 limit 1), 'x'", [T.tenantId, T.rootScope]],
       ["チケットを直す", "update tickets set title = 'x' where id = $1", [t]],
@@ -244,7 +243,8 @@ describe("K-878 ゲストは社内の物を読めず、何も書けない", () =
     ];
     for (const [label, sql, p] of tries) {
       const got = await attempt(c, sql, p);
-      expect(got === "denied" || got === 0, `${label}：${got}`).toBe(true);
+      const want = /^\s*insert/i.test(sql) ? "denied" : 0;
+      expect(got, `${label}`).toBe(want);
     }
     expect((await f.admin.query<{ title: string }>("select title from tickets where id = $1", [t])).rows[0]!.title).toBe("書かれないチケット");
     expect((await f.admin.query<{ role: string }>("select role from tenant_memberships where member_id = $1", [a.id])).rows[0]!.role).toBe("requester");

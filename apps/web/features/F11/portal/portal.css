@@ -1,4 +1,4 @@
-/* クライアントの場所（段 12・F11・先方の人の側）の部品。キャンバス CpHome・CpNew・CpReview。値は正本のトークン（--k-*）だけ。クラスの頭は k-f11p- */
+/* ゲストの場所（段 12・F11・ゲストの側）の部品。キャンバス CpHome・CpNew・CpReview。値は正本のトークン（--k-*）だけ。クラスの頭は k-f11p- */
 .k-f11p-shell {
   display: flex;
   flex-direction: column;

@@ -1,7 +1,7 @@
 // K-871「段 12 の会社の側の部品（ゲストに見せる・届いた依頼の一覧と開いた依頼）と下絵の置き場 /dev/mock/f11 を本線に入れる」の試験
 //   （実 Chrome と、ファイルを読む試験・実装より先に積む）。
 //   的：開発用の置き場 /dev/mock/f11（索引）と /dev/mock/f11/<状態>。この葉が描ける状態＝メンバーの画面の mb-*（13・参加の mb-join は K-877）とチケットの詳細の tk-*（9）。
-//   届いた依頼の状態（rq-*）は K-872、先方の場所（pt-*）は K-873 が本物の描き手を入れる（この葉は空の形＝null を返す）。
+//   届いた依頼の状態（rq-*）は K-872、ゲストの場所（pt-*）は K-873 が本物の描き手を入れる（この葉は空の形＝null を返す）。
 //   口は呼ばない（網の手前で 599）。本人の Bridge（127.0.0.1:38617）は 404。固定の待ちは使わない。
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -20,13 +20,14 @@ const MOCKS_SRC = join(PLACE, "mocks.tsx");
 const OWNERS: Record<string, number> = {
   "K-874": 9,
   "K-877": 1,
-  "K-898": 21,
+  "K-898": 15,
   "K-899": 2,
   "K-905": 8,
   "K-911": 7,
   "K-912": 11,
   "K-913": 3,
   "K-928": 4,
+  "K-930": 6,
 };
 const TOTAL = Object.values(OWNERS).reduce((a, b) => a + b, 0);
 /** この葉が描く状態 */
@@ -93,7 +94,7 @@ const overflowX = (page: Page) =>
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K871-MK-001 モックの状態は 66 個で、画面の葉 9 本が持つ数（K-874=9・K-877=1・K-898=21・K-899=2・K-905=8・K-911=7・K-912=11・K-913=3・K-928=4）とちょうど同じ・同じ id が 2 つ無い", () => {
+test("K871-MK-001 モックの状態は 66 個で、画面の葉 10 本が持つ数（K-874=9・K-877=1・K-898=15・K-899=2・K-905=8・K-911=7・K-912=11・K-913=3・K-928=4・K-930=6）とちょうど同じ・同じ id が 2 つ無い", () => {
   const entries = mockEntries();
   expect(entries.length).toBe(TOTAL);
   expect(new Set(entries.map((e) => e.id)).size, "同じ id が 2 つある").toBe(TOTAL);
@@ -109,10 +110,11 @@ test("K871-MK-002 各状態の持ち主（ticket）は K-<数> の字で leaf �
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
-test("K871-MK-003 画面に出る文に「取引先」が 0：features/F11 と下絵の置き場（stage9 の写しを含む）の字（注を除く）に無い", () => {
+test("K871-MK-003 画面に出る文に「取引先」「クライアント」「先方の人」が 0：features/F11 と下絵の置き場（stage9 の写しを含む）の字（注を除く）に無い（呼び名は「ゲスト」「ゲストの場所」に 1 つ）", () => {
   const files = [...walk(F11), ...walk(PLACE)].filter((f) => /\.(tsx?|css)$/.test(f));
   expect(files.length).toBeGreaterThan(10);
-  const bad = files.filter((f) => noComments(readFileSync(f, "utf8")).includes("取引先")).map((f) => f.replace(ROOT, ""));
+  const WORDS = ["取引先", "クライアント", "先方の人"];
+  const bad = files.filter((f) => WORDS.some((w) => noComments(readFileSync(f, "utf8")).includes(w))).map((f) => f.replace(ROOT, ""));
   expect(bad, bad.join("\n")).toEqual([]);
 });
 
@@ -153,11 +155,11 @@ test("K871-MK-006 後ろの葉の物は空の形：render-cu-rq.tsx の renderRq
 
 // ---- 実ブラウザ ----
 
-test("K871-UI-001 索引 /dev/mock/f11：h1「段 12 のモック（先方の人と回す）」と、状態のリンクが 66 本（/dev/mock/f11/<状態>）", async ({ page }) => {
+test("K871-UI-001 索引 /dev/mock/f11：h1「段 12 のモック（ゲストと回す）」と、状態のリンクが 66 本（/dev/mock/f11/<状態>）", async ({ page }) => {
   await guard(page);
   const res = await page.goto("/dev/mock/f11");
   expect(res?.status()).toBe(200);
-  await expect(page.getByRole("heading", { level: 1, name: "段 12 のモック（先方の人と回す）", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "段 12 のモック（ゲストと回す）", exact: true })).toBeVisible();
   await expect(page.locator('main ul a[href^="/dev/mock/f11/"]')).toHaveCount(TOTAL);
 });
 

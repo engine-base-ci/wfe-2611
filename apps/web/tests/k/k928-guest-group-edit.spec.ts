@@ -1,8 +1,8 @@
 // K-928「ゲストのタブのグループの行の「⋯」から、名前を直す小窓と消す確かめを押せる形にして口につなぐ」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f11/mb-group-menu・mb-group-rename・mb-group-rename-dup・mb-group-delete（本番と同じ部品 features/F10/invite/guest-group-views.tsx・代表の答え answer=695325c0630f・6ba09f587792）。
 //   ログイン・外枠は本物（signupViaApi・loginAs）。メンバーの口 getWorkspaceMembers・ゲストのグループの口 listGuestGroups（K-876）・
-//   名前を直す updateGuestGroup（PATCH /guest-groups/:id）・消す deleteGuestGroup（DELETE /guest-groups/:id・K-927・仮の名前）だけを網の手前で差し替える。
-//   口の答えの形は 11_tickets/K-876.md・K-927.md（違えば下の reply だけを合わせる）。本人の Bridge（127.0.0.1:38617）には届かせない。固定の待ちは使わない。
+//   名前を直す updateGuestGroup（PATCH /guest-groups/:id・200 { data: { id, name } }）・消す deleteGuestGroup（DELETE /guest-groups/:id・200 { data: { id } }）（K-927 の確定）だけを網の手前で差し替える。
+//   口の答えの形は 11_tickets/K-876.md・K-927.md の確定。本人の Bridge（127.0.0.1:38617）には届かせない。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,33 +27,31 @@ interface Reply {
   body: unknown;
 }
 const err = (status: number, code: string): Reply => ({ status, body: { error: code.toLowerCase(), code, details: [] } });
+/** listGuestGroups の確定の答えの形（11_tickets/K-876.md の K876-API-024・025）。止めているゲストは suspended が true（人数には数える） */
 interface Grp {
   id: string;
   name: string;
-  request_scope_id: string;
-  request_scope_name: string;
-  members: { id: string; name: string; email: string }[];
-  invited: { id: string; email: string; expires_at: string; left_days: number }[];
+  request_scope: { id: string; name: string } | null;
+  guests: { id: string; name: string; email: string; suspended: boolean }[];
+  invitations: { id: string; email: string; left_days: number }[];
 }
 const groups = (): Grp[] => [
   {
     id: GG_SEIKO,
     name: SEIKO,
-    request_scope_id: G_SALES,
-    request_scope_name: "営業",
-    members: [
-      { id: "g1", name: "山田 花子", email: "yamada@seiko.example" },
-      { id: "g2", name: "鈴木 健太", email: "suzuki@seiko.example" },
+    request_scope: { id: G_SALES, name: "営業" },
+    guests: [
+      { id: "g1", name: "山田 花子", email: "yamada@seiko.example", suspended: false },
+      { id: "g2", name: "鈴木 健太", email: "suzuki@seiko.example", suspended: false },
     ],
-    invited: [{ id: "gi1", email: "tamura@seiko.example", expires_at: "2026-11-29T09:00:00Z", left_days: 6 }],
+    invitations: [{ id: "gi1", email: "tamura@seiko.example", left_days: 6 }],
   },
   {
     id: GG_KYOGI,
     name: KYOGI,
-    request_scope_id: G_SALES,
-    request_scope_name: "営業",
-    members: [{ id: "g4", name: "大橋 誠", email: "ohashi@kyogi.example" }],
-    invited: [],
+    request_scope: { id: G_SALES, name: "営業" },
+    guests: [{ id: "g4", name: "大橋 誠", email: "ohashi@kyogi.example", suspended: false }],
+    invitations: [],
   },
 ];
 interface EMock {
@@ -323,7 +321,8 @@ test("K928-UI-010 消せなかった：503 は確かめを閉じずに赤の知�
   await page.getByRole("alertdialog").getByRole("button", { name: "消す", exact: true }).click();
   await expect(page.locator(".k-toast")).toContainText("このゲストのグループは見つかりません");
   await expect(page.locator(".k-inv-group")).toHaveCount(1);
-  mk.groups[0]!.members = [];
+  mk.groups[0]!.guests = [];
+  mk.groups[0]!.invitations = [];
   await page.reload();
   await menu(page, KYOGI, "消す");
   await expect(page.getByRole("alertdialog")).not.toContainText("中のゲスト（");
@@ -370,4 +369,26 @@ test("K928-UI-013 モックの持ち主：mocks.tsx で K-928 の状態はちょ
   await openGuests(page, owner.token);
   await menu(page, SEIKO, "名前を直す");
   await expect(page.locator("body")).not.toContainText("取引先");
+});
+
+test("K928-UI-014 権限が無い（403）：直す・消すとも小窓／確かめの中の赤の知らせに権限の字が出て閉じず、グループは残る（役の名前では出し分けない）／止めているゲストも人数に数える", async ({ page }) => {
+  const mk = await mockEdit(page);
+  mk.groups[1]!.guests = [{ id: "g5", name: "止めた 人", email: "stopped@kyogi.example", suspended: true }];
+  mk.groups[1]!.invitations = [{ id: "gi9", email: "new@kyogi.example", left_days: 3 }];
+  await openGuests(page, owner.token);
+  mk.on.patch = () => err(403, "FORBIDDEN");
+  await menu(page, SEIKO, "名前を直す");
+  await page.getByLabel("名前", { exact: true }).fill("セイコー（ゲスト）");
+  await page.getByRole("button", { name: "直す", exact: true }).click();
+  await expect(page.locator(`${DLG} [role='alert']`)).toContainText("権限");
+  await expect(page.getByLabel("名前", { exact: true })).toHaveValue("セイコー（ゲスト）");
+  await page.getByRole("button", { name: "やめる", exact: true }).click();
+  mk.on.del = () => err(403, "FORBIDDEN");
+  await menu(page, KYOGI, "消す");
+  const d = page.getByRole("alertdialog");
+  await expect(d).toContainText("中のゲスト（1 人・招待中 1）"); // 止めている人も数える
+  await d.getByRole("button", { name: "消す", exact: true }).click();
+  await expect(d.locator("[role='alert']")).toContainText("権限");
+  await expect(d).toBeVisible();
+  await expect(page.locator(".k-inv-group")).toHaveCount(2);
 });

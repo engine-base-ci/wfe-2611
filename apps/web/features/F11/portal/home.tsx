@@ -1,5 +1,5 @@
 "use client";
-// クライアントの場所の最初の画面（キャンバス CpHome）：依頼と見せてもらったチケットの 2 つ（2026-11-23 代表の決め answer=6ba09f587792）。値は見本を受け取って描くだけ。
+// ゲストの場所の最初の画面（キャンバス CpHome）：依頼と見せてもらったチケットの 2 つ（2026-11-23 代表の決め answer=6ba09f587792）。値は見本を受け取って描くだけ。
 //   読み込み中・読めない・空は同じ箱の中で出す。字：キャンバスのまま、無い所は仮
 import { ChevronRight } from "lucide-react";
 import { Badge, Button, Callout, ErrorState, Loading, PAGE_ERROR } from "@/components/k";

@@ -2,10 +2,10 @@
 //   （口と DB・本物の Postgres・本物の行の守り・口の入口は createApp と契約の op・偽の画面のログイン）。行 ID（K881-API-…）は 11_tickets/K-881.md の表の行と 1 対 1。
 //   口の振る舞いは葉の hooks のファイル apps/api/src/hooks/ticket-guest-shares.ts の register（K-326）。
 // 試験が決める口の形（契約は 05_flow/screen_api.d/K-881.py で作る）:
-//   listTicketGuestShares   GET   /api/v1/tickets/:id/guest-shares   200 { data: { shared: [{ guest_group_id, name }], choices: [{ id, name }] } }
+//   listTicketGuestShares   GET   /api/v1/tickets/:id/guest-shares   200 { data: { shared: [{ guest_group_id, name, summary }], choices: [{ id, name, summary }], can_change } }
 //     shared＝今見せているゲストのグループ（名前の順）。choices＝まだ見せていないグループ（名前の順）。choices はチケットに書ける人（担当者・マネージャー・書く権限のある人）にだけ出し、読むだけの人には []
 //   updateTicketGuestShares PATCH /api/v1/tickets/:id/guest-shares   body { add?: uuid[]（1〜20）, remove?: uuid[]（1〜20）}（どちらか 1 つは要る・知らない欄は 422＝1 人ずつ・項目ごとは持たない。同じ id が両方にあれば先に外してから足す＝足す方が勝つ）
-//     200 { data: { shared: [{ guest_group_id, name }] } }（付け外しの後の全部）。同じ物を足す・無い物を外すは何も変えず 200（冪等）
+//     200 { data: { shared: [{ guest_group_id, name, summary }] } }（付け外しの後の全部）。同じ物を足す・無い物を外すは何も変えず 200（冪等）
 //     断る：道の id のチケットが見えない・無い・消した・別の会社は入口の 404（NOT_FOUND・欄なし）／書けないのは入口の 403（FORBIDDEN）／
 //          見せる相手が無い・消した・別の会社は口の 404・E-GST-040（欄・details なし）／結果が 20 を超える 409・E-GST-041／503 E-PAGE-003
 //     見せたら、そのグループのゲスト（今いる・止めていない人）の受け箱（notifications・channel inapp・種類 ticket.guest_shared）に 1 件ずつ入る。メールは送らない。外しても送らない（D-155.45）
@@ -63,7 +63,10 @@ const bare = (j: Json): void => {
 interface Share {
   guest_group_id: string;
   name: string;
+  summary: string;
 }
+/** グループの人の要約（K-905 の画面がそのまま出す）。ゲストが 0 人で招待中も 0 なら NO_GUESTS。今いるゲストの名前を名前の順（コード順）に最大 2 人・「 様」を付けて「・」でつなぎ、3 人以上なら「 ほか」・最後に「（N 人」と、招待中が 1 以上なら「・招待中 M」と「）」 */
+const NO_GUESTS = "まだゲストはいません";
 interface World {
   tenantId: string;
   root: string;
@@ -152,32 +155,38 @@ async function failOn(table: string, cond: string, fn: () => Promise<void>): Pro
 }
 
 describe("K-881 見せる相手を読む（listTicketGuestShares）", () => {
-  it("K881-API-001 読む：見せている 2 つと、まだ見せていない選べる物が名前の順で出る。鍵はちょうど（shared・choices／guest_group_id・name／id・name）。消したグループ・別の会社のグループは出ない", async () => {
+  it("K881-API-001 読む：見せている 2 つと、まだ見せていない選べる物が名前の順で出る。鍵はちょうど（shared・choices・can_change／guest_group_id・name・summary／id・name・summary）。人の要約（summary）は「名前 様・名前 様 ほか（N 人・招待中 M）」の形。消したグループ・別の会社のグループは出ない", async () => {
     const w = await world();
     const t = await ticket(w, w.g1);
     const [a, b, c] = [await gg(w, "Ａ社"), await gg(w, "Ｂ社"), await gg(w, "Ｃ社")];
     await gg(w, "消した社", { deleted: true });
     const other = await f.company("K881 別の会社", "OX");
     await gg(w, "別の会社のグループ", { tenant: other.tenantId, scope: other.rootScope });
+    for (const name of ["あ 花子", "い 健太", "う 一郎"]) await guest(w, name, a);
+    await f.admin.query(
+      "insert into invitations (tenant_id, email, scope_id, role_id, token_hash, expires_at, guest_group_id) values ($1, $2, null, 'requester', $3, now() + interval '7 days', $4)",
+      [w.tenantId, `pending-${randomUUID().slice(0, 6)}@guest.example`, randomUUID(), a],
+    );
     for (const g of [b, a]) await f.admin.query("insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id, shared_by) values ($1, $2, $3, $4)", [w.tenantId, t, g, w.boss.id]);
     const r = await get(t, w.boss);
     expect(r.status, await r.clone().text()).toBe(200);
     expect(r.headers.get("cache-control") ?? "").toContain("no-store");
-    const d = (await asJson(r)).data as { shared: Share[]; choices: { id: string; name: string }[] };
-    expect(Object.keys(d).sort()).toEqual(["choices", "shared"]);
+    const d = (await asJson(r)).data as { shared: Share[]; choices: { id: string; name: string; summary: string }[]; can_change: boolean };
+    expect(Object.keys(d).sort()).toEqual(["can_change", "choices", "shared"]);
+    expect(d.can_change).toBe(true);
     expect(d.shared).toEqual([
-      { guest_group_id: a, name: "Ａ社" },
-      { guest_group_id: b, name: "Ｂ社" },
+      { guest_group_id: a, name: "Ａ社", summary: "あ 花子 様・い 健太 様 ほか（3 人・招待中 1）" },
+      { guest_group_id: b, name: "Ｂ社", summary: NO_GUESTS },
     ]);
-    expect(d.choices).toEqual([{ id: c, name: "Ｃ社" }]);
+    expect(d.choices).toEqual([{ id: c, name: "Ｃ社", summary: NO_GUESTS }]);
   });
 
   it("K881-API-002 0 件：何も見せていないチケットは shared が空・choices は会社のグループ全部。グループが 1 つも無い会社は両方空", async () => {
     const w = await world();
     const t = await ticket(w, w.g1);
-    expect(((await asJson(await get(t, w.boss))).data as { shared: unknown[]; choices: unknown[] })).toEqual({ shared: [], choices: [] });
+    expect((await asJson(await get(t, w.boss))).data).toEqual({ shared: [], choices: [], can_change: true });
     const g = await gg(w, "唯一の社");
-    expect((await asJson(await get(t, w.boss))).data).toEqual({ shared: [], choices: [{ id: g, name: "唯一の社" }] });
+    expect((await asJson(await get(t, w.boss))).data).toEqual({ shared: [], choices: [{ id: g, name: "唯一の社", summary: NO_GUESTS }], can_change: true });
   });
 
   it("K881-API-003 読める人の範囲：書ける人（全体・そのグループ）は choices 付き・読むだけの人は shared だけで choices は空・見えない人と別の会社の人は 404（NOT_FOUND）・ゲストの文脈は 403・ログインしていない人は 401", async () => {
@@ -185,12 +194,13 @@ describe("K-881 見せる相手を読む（listTicketGuestShares）", () => {
     const t = await ticket(w, w.g1);
     const g = await gg(w, "範囲の社");
     for (const p of [w.boss, w.e1]) {
-      const d = (await asJson(await get(t, p))).data as { choices: unknown[] };
+      const d = (await asJson(await get(t, p))).data as { choices: unknown[]; can_change: boolean };
       expect(d.choices, p.id).toHaveLength(1);
+      expect(d.can_change, `${p.id} は書ける人`).toBe(true);
     }
     const v = await get(t, w.viewer);
     expect(v.status).toBe(200);
-    expect((await asJson(v)).data).toEqual({ shared: [], choices: [] });
+    expect((await asJson(v)).data).toEqual({ shared: [], choices: [], can_change: false });
     const hidden = await get(t, w.e2);
     expect(hidden.status).toBe(404);
     expect((await asJson(hidden))["code"]).toBe("NOT_FOUND");
@@ -575,6 +585,26 @@ describe("K-881 ゲストのグループを消すとき・依頼から作った�
     expect(await n("select count(*) as n from ticket_guest_shares where guest_group_id = $1 and deleted_at is null", [b])).toBe(1);
     expect(await n("select count(*) as n from audit_events where tenant_id = $1 and action = 'ticket.guest_share_removed' and payload->>'guest_group_id' = $2", [w.tenantId, a])).toBe(2);
     expect(await call(editor)).toBe(0);
+  });
+
+  it("K881-API-024 失敗（ゲストのグループを消すとき）：消す取引の途中（証跡 ticket.guest_share_removed を書けない）で関数が落ちると、見せる相手の行は何も外れず、ゲストにはまだ見えている（1 つの取引）", async () => {
+    const w = await world();
+    const [t1, t2] = [await ticket(w, w.g1), await ticket(w, w.g1)];
+    const a = await gg(w, "Ａ社");
+    const ga = await guest(w, "Ａの 1", a);
+    await patch(t1, { add: [a] }, w.boss);
+    await patch(t2, { add: [a] }, w.boss);
+    const editor = await f.person(w.tenantId, w.root, { name: "メンバーを直す人" });
+    await f.admin.query("insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'members', null, 'edit')", [w.tenantId, editor.id]);
+    await failOn("audit_events", "new.action = 'ticket.guest_share_removed'", async () => {
+      await expect(
+        withTenant(f.pool, { tenantId: w.tenantId, userId: editor.id, role: "member", stepUpAt: null }, (cl) =>
+          cl.query("select app.ticket_guest_shares_drop_group($1)", [a]),
+        ),
+      ).rejects.toThrow(/K881 試験の失敗/);
+    });
+    expect(await n("select count(*) as n from ticket_guest_shares where guest_group_id = $1 and deleted_at is null", [a])).toBe(2);
+    expect([await guestSees(w, ga, t1), await guestSees(w, ga, t2)]).toEqual([1, 1]);
   });
 
   it("K881-API-025 依頼から作ったチケットも、見せる相手の行で決まる（K-878 の橋の枝は外した）：依頼につながっていても見せる相手の行が無い・外したときはゲストに見えない。足すと見える", async () => {

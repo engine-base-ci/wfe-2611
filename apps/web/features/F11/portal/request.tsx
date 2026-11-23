@@ -13,7 +13,7 @@ export function NewRequestForm({ ps, phase = "input" }: { ps: "PS0" | "PS2"; pha
   if (phase === "sent") {
     return (
       <Empty title="依頼を出しました" icon="✓" action={<Button variant="primary">やり取りに戻る</Button>}>
-        ENGINE BASE の担当（高本さん）に届きました。返事が来たら、この場所とメールでお知らせします。
+        ENGINE BASE に届きました。返事が来たら、この場所とメールでお知らせします。
       </Empty>
     );
   }
@@ -44,7 +44,7 @@ export function NewRequestForm({ ps, phase = "input" }: { ps: "PS0" | "PS2"; pha
               <b>CC は今と同じ鈴木様のままでよいか</b>。
             </span>
             <small>
-              ENGINE BASE の担当の AI
+              ENGINE BASE の AI
               が聞いています。答えなくても出せます（担当が席にいないときは、あとで依頼のやり取りで聞きます）
             </small>
           </span>
@@ -142,9 +142,7 @@ export function RequestThread({ kind = "reply" }: { kind?: ThreadKind }) {
           tone="ok"
           title="ENGINE BASE が依頼を受けました"
           sub="チケットになりました。ホームの「見せてもらったチケット」から開けます。このやり取りは、チケットのやり取りの頭に残ります"
-        >
-          <BandLine>期限 12/26</BandLine>
-        </Band>
+        />
       ) : null}
       {kind === "declined" ? (
         <Band tone="danger" title="この依頼は受けられませんでした" sub="ENGINE BASE から理由が届いています">

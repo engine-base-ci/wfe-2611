@@ -18,6 +18,7 @@ import {
   answered,
   callAs,
   createGroupOnScreen,
+  detailTo,
   guestByLink,
   guestBySql,
   inboxCount,
@@ -69,6 +70,7 @@ const MSG = {
 const GROUP = "セイコー株式会社（ゲスト）";
 const ASK = "12 月分の作業報告書を作って送ってください\n宛先は経理部の山田様です";
 const SECRET_IN_MAIL = "宛先は経理部の山田様です";
+const DETAIL = "請求書は PDF で送ってください"; // 詳細の区画（鍵 detail）に社内が書いた字
 
 interface Ready {
   me: Newcomer;
@@ -172,7 +174,7 @@ test("K918-M1-03 受けて普通のチケット：社内が「チケットを作
   expect(await inboxKinds(guest.memberId)).toEqual(["ticket.guest_shared"]);
 });
 
-test("K918-M1-04 ゲストに見える形：ゲストの場所の「見せてもらったチケット」に題と段の札だけの行が出て、開くと題・本文・詳細・やり取りが見える（チャットの頭に依頼のやり取りが残る）。口の答えにも画面にも期限・担当が出ない", async ({ page, browser }) => {
+test("K918-M1-04 ゲストに見える形：ゲストの場所の「見せてもらったチケット」に題と段の札だけの行が出て、開くと題・本文・詳細・やり取りが見える（チャットの頭に依頼のやり取りが残る・依頼から来た書き込みの札つき）。口の答えにも画面にも期限・担当が出ない", async ({ page, browser }) => {
   const r = await ready(page, "m1-04");
   const guest = await invitedGuest(page, browser, r, "佐野 太郎");
   const sent = await requestOnScreen(guest.page, ASK);
@@ -182,6 +184,7 @@ test("K918-M1-04 ゲストに見える形：ゲストの場所の「見せても
   const [done] = await requestsOf(r.groupId);
   const t = await ticketRow(done!.ticket_id!);
   const [asg] = await admin<{ display_name: string }>("select display_name from members where id = $1", [t.assignee_member_id]);
+  await detailTo(t.id, DETAIL); // 詳細は書く画面が無いので DB で置き、ゲストの画面に出ることを見る
   // ホームの行
   await guest.page.goto("/portal");
   const row = guest.page.getByRole("link", { name: new RegExp(t.title) }).first();
@@ -199,6 +202,8 @@ test("K918-M1-04 ゲストに見える形：ゲストの場所の「見せても
   await expect(guest.page.getByText(MSG.head, { exact: true })).toBeVisible(); // チャットの頭の札
   await expect(guest.page.getByText(MSG.fromHere, { exact: true })).toBeVisible();
   await expect(guest.page.getByText(SECRET_IN_MAIL)).toBeVisible(); // 依頼のやり取りの最初の書き込み
+  await expect(guest.page.getByText("詳細", { exact: true }).first()).toBeVisible();
+  await expect(guest.page.getByText(DETAIL)).toBeVisible(); // 詳細の区画の字
   const seen = await textOf(guest.page);
   expect(seen, "期限の日付が画面に出ない").not.toContain(due);
   expect(seen, "担当者の名前が画面に出ない").not.toContain(asg!.display_name);

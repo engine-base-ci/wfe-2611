@@ -12,6 +12,7 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
 import { TICKET, mockApi, openTicket } from "../features/F5/approve-complete.harness";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { ROOT } from "./kit";
+import { SUZU_W, TAKA_W, THREAD_FULL, mockThread, openThread, panel, post, type MessageView, type Who } from "./thread-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 const SEC = 'section[aria-label="ゲストに見せる"]';
@@ -47,7 +48,7 @@ const view = (s: S) => ({
     can_change: s.canChange,
   },
 });
-async function mockShares(page: Page, init: Partial<Pick<S, "shared" | "all" | "canChange">> = {}): Promise<S> {
+async function mockShares(page: Page, init: Partial<Pick<S, "shared" | "all" | "canChange">> = {}, base = true): Promise<S> {
   const s: S = {
     shared: [],
     all: ALL,
@@ -69,7 +70,7 @@ async function mockShares(page: Page, init: Partial<Pick<S, "shared" | "all" | "
     },
     ...init,
   };
-  await mockApi(page, { stage: "doing" });
+  if (base) await mockApi(page, { stage: "doing" });
   await page.route(/127\.0\.0\.1:38617/, (r) => r.fulfill({ status: 404, body: "" }));
   await page.route(new RegExp(`/api/v1/tickets/${TICKET}/guest-shares(\\?|$)`), async (route: Route, req: Request) => {
     let reply: Reply;
@@ -385,4 +386,50 @@ test("K905-UI-015 モックの持ち主：mocks.tsx で K-905 の状態はちょ
   expect(head.sort()).toEqual(mine.sort());
   const views = readFileSync(join(ROOT, "apps/web/features/F11/share/views.tsx"), "utf8").replace(/\/\/.*$/gm, "");
   expect(views).not.toMatch(/\bfetch\(|from "@\/lib\/api|useRouter/);
+});
+
+// ---------------------------------------------------------------- チャットの頭の印（まとめ役の決め 1：K-905 が `from_request` で引く）
+const GUEST_W: Who = { member_id: "11111111-0000-4000-8000-0000000000b1", display_name: "鈴木 健太 様", call_name: null };
+const fromReq = (who: Who, at: string, body: string) => post(who, at, body, { can_edit: false, can_delete: false, from_request: true } as Partial<MessageView>);
+
+test("K905-UI-017 見せているチケットのやり取りの頭に印「ゲストに見えるやり取り」：見せているときだけ出る（見せていなければ無い）", async ({ page }) => {
+  await mockThread(page, { items: THREAD_FULL() });
+  await mockShares(page, { shared: [GG.seiko] }, false);
+  await loginAs(page, owner.token);
+  await openThread(page);
+  await expect(panel(page).getByText("ゲストに見えるやり取り", { exact: true })).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await mockThread(page, { items: THREAD_FULL() });
+  await mockShares(page, { shared: [] }, false);
+  await openThread(page);
+  await expect(panel(page).getByText("ゲストに見えるやり取り", { exact: true })).toHaveCount(0);
+});
+
+test("K905-UI-018 依頼から作ったチケットのやり取り：口の書き込みの `from_request: true` の頭の連続に札「依頼のやり取り」・その最後の下に区切り「ここからチケットのやり取り」。鍵の無い書き込みだけなら札も区切りも無い", async ({ page }) => {
+  const items = [
+    fromReq(GUEST_W, "2026-11-23 10:20", "12 月分の作業報告書もほしいです。"),
+    fromReq(TAKA_W, "2026-11-23 10:42", "12/26 までにお送りします。"),
+    post(SUZU_W, "2026-11-23 12:00", "作業を始めました。"),
+  ];
+  await mockThread(page, { items });
+  await mockShares(page, { shared: [GG.seiko] }, false);
+  await loginAs(page, owner.token);
+  await openThread(page);
+  const chat = panel(page);
+  await expect(chat.getByText("依頼のやり取り", { exact: true })).toHaveCount(1);
+  await expect(chat.getByText("ここからチケットのやり取り", { exact: true })).toHaveCount(1);
+  const order = await chat.locator("[role='feed'] > *").allInnerTexts();
+  const iMark = order.findIndex((t) => t.includes("依頼のやり取り"));
+  const iHead = order.findIndex((t) => t.includes("12 月分の作業報告書もほしいです。"));
+  const iSplit = order.findIndex((t) => t.includes("ここからチケットのやり取り"));
+  const iMine = order.findIndex((t) => t.includes("作業を始めました。"));
+  expect(iMark).toBeLessThan(iHead);
+  expect(iHead).toBeLessThan(iSplit);
+  expect(iSplit).toBeLessThan(iMine);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await mockThread(page, { items: [post(SUZU_W, "2026-11-23 12:00", "作業を始めました。")] });
+  await mockShares(page, { shared: [] }, false);
+  await openThread(page);
+  await expect(panel(page).getByText("依頼のやり取り", { exact: true })).toHaveCount(0);
+  await expect(panel(page).getByText("ここからチケットのやり取り", { exact: true })).toHaveCount(0);
 });

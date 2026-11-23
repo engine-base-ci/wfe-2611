@@ -1,4 +1,4 @@
-// K-877「ゲストの参加と、参加の後の振り分け（ゲストは先方の場所へ）・役割の呼び名「ゲスト」」の画面の試験（実 Chrome・実装より先に積む）。
+// K-877「ゲストの参加と、参加の後の振り分け（ゲストはゲストの場所へ）・役割の呼び名「ゲスト」」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f11/mb-join（段 3 の招待を受けて参加する画面・役割「ゲスト」。本番と同じ部品 features/F2/invite/views.tsx・代表の答え answer=4961f0280e9a・6ba09f587792）。
 //   招待の下見 getInvitation（GET /api/v1/auth/invitations/:token）・参加 acceptInvitation（POST …/accept）・自分のこと /api/auth-ext/me・
 //   はじめの設定の進み具合 /api/auth-ext/setup-state だけを網の手前で差し替える。ログインの印は本物（signupViaApi・loginAs）。
@@ -84,7 +84,7 @@ const PAIRS = (
   [
     ["box", '[data-part="auth-box"]', BOX],
     ["h1", '[data-part="auth-box"] h1', ["x", "y", ...TEXT]],
-    ["lead", '[data-part="auth-box"] .k-auth-lead', ["x", "y", "width", "font-size", "color", "line-height"]],
+    ["lead", '[data-part="auth-box"] .k-auth-lead', ["x", "y", "width", "font-size", "color", "line-height", "texts"]],
     ["note", '[data-part="auth-box"] .k-auth-note', ["x", "y", ...TEXT]],
     ["primary", '[data-part="auth-box"] button[data-variant="primary"]', CTRL],
     ["input", '[data-part="auth-box"] input', CTRL.filter((p) => p !== "texts")],
@@ -92,13 +92,13 @@ const PAIRS = (
   ] as const
 ).map(([role, sel, props]) => ({ name: role, role, canvas: sel, app: sel, props: [...props] }));
 for (const w of MATCH_WIDTHS) {
-  test(`K877-UI-001 mb-join 幅 ${w}：役割「ゲスト」の参加の画面の位置と大きさと字がモックと合う（引くのは招いた人のグループの 1 語だけ）`, async ({ browser }) => {
+  test(`K877-UI-001 mb-join 幅 ${w}：役割「ゲスト」の参加の画面の位置と大きさと字がモックと合う（導入の行の「セイコー株式会社（ゲスト）の ゲスト として」も字を比べる）`, async ({ browser }) => {
     const { bad, rows } = await matchMock(
       browser,
       "mb-join",
       w,
       async (page) => {
-        await mockGuest(page, "requester", "営業");
+        await mockGuest(page, "requester", SEIKO);
         await openInvite(page, w);
       },
       { pairs: PAIRS, base: "/dev/mock/f11", blur: true },
@@ -130,7 +130,7 @@ test("K877-UI-003 新しく作って参加：名前とパスワードを入れ�
 });
 
 // ---------------------------------------------------------------- 参加の後の振り分け（入口 /）
-test("K877-UI-004 入口 / ：役割がゲストの人は先方の場所 /portal へ送る・はじめの設定の進み具合の口と、社内の口（メンバー・チケット・承認）は呼ばない", async ({ page }) => {
+test("K877-UI-004 入口 / ：役割がゲストの人はゲストの場所 /portal へ送る・はじめの設定の進み具合の口と、社内の口（メンバー・チケット・承認）は呼ばない", async ({ page }) => {
   const m = await mockGuest(page, "requester");
   await loginAs(page, owner.token);
   await page.goto("/");
@@ -140,7 +140,7 @@ test("K877-UI-004 入口 / ：役割がゲストの人は先方の場所 /portal
   expect(m.meReads, "自分のことは 1 回だけ読む").toBe(1);
 });
 
-test("K877-UI-005 入口 / ：社内の人（役割 owner）は今までどおり・先方の場所へは送らず、はじめの設定の続き（途中の段）へ。進み具合の口を 1 回読む", async ({ page }) => {
+test("K877-UI-005 入口 / ：社内の人（役割 owner）は今までどおり・ゲストの場所へは送らず、はじめの設定の続き（途中の段）へ。進み具合の口を 1 回読む", async ({ page }) => {
   const m = await mockGuest(page, "owner");
   await loginAs(page, owner.token);
   await page.goto("/");
@@ -155,7 +155,7 @@ test("K877-UI-006 入口 / ：ログインしていない人はログインの�
   expect(m.meReads).toBe(0);
 });
 
-test("K877-UI-007 ゲストが社内の画面（/members）を直に開く：「いまの権限では開けません」・戻る先は先方の場所 /portal・メンバーの口は呼ばない（役割が社内の物にならない）", async ({ page }) => {
+test("K877-UI-007 ゲストが社内の画面（/members）を直に開く：「いまの権限では開けません」・戻る先はゲストの場所 /portal・メンバーの口は呼ばない（役割が社内の物にならない）", async ({ page }) => {
   const m = await mockGuest(page, "requester");
   await loginAs(page, owner.token);
   await page.goto("/members");

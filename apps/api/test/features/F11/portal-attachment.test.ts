@@ -9,7 +9,7 @@
 //       storage_ref・scanned_at＝今・created_by＝本人）＋ 証跡 portal.attachment_uploaded（payload は attachment_id と size だけ）。保持期間は 30 日
 //     置き場が落ちたら 503・E-PAGE-003 で行は残らない。行を書けなかったら 503 で、置いたファイルを置き場から消す（半端なファイルを残さない）
 //   ゲストでない人（役割 requester でない・グループが無い・止めた・抜けた・グループが消えた）は 403・社内の人は入口の 403・ログインなしは 401
-// DB（migration 20261127100900_portal_attachment.sql）: attachments.name（列）・app.portal_attachment_room()（空きを返す）・app.portal_attachment_add(ref, name, mime, size)（security definer）
+// DB（migration 20261127100900_portal_attachment.sql）: attachments.name（列は 0041 で既にある・check だけ足す）・app.portal_attachment_room()（空きを返す）・app.portal_attachment_add(ref, name, mime, size)（security definer）
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

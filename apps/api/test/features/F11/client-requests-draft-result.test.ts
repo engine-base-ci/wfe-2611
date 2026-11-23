@@ -134,13 +134,18 @@ describe("K-897 PC が案を返す（reportClientRequestDraft）", () => {
     }
   });
 
-  it("K897-API-006 守り（仕事の確かめ）：別の人の PC・種類が違う仕事・待っている仕事・終わった仕事・無い id はどれも 404・E-GST-150・正本の文・欄・details なし・何も書かない", async () => {
+  it("K897-API-006 守り（仕事の確かめ）：別の人の PC・同じ人の別の PC が取った仕事・種類が違う仕事・待っている仕事・終わった仕事・無い id はどれも 404・E-GST-150・正本の文・欄・details なし・何も書かない", async () => {
     const { w, rid, pc, job } = await setup("006");
     const other = await device(f, w, w.boss);
     const chat = await draftJob(f, w, rid, w.staff, { kind: "chat", link: false });
     const queued = await draftJob(f, w, rid, w.staff, { state: "queued", link: false });
     const finished = await draftJob(f, w, rid, w.staff, { state: "done", link: false });
     await refused(await report(job, { draft: GOOD }, other.headers));
+    // 同じ人の別の PC が取った仕事は、この PC では返せない（app.bridge_job_of は受け取った PC の印で確かめる）
+    const second = await device(f, w, w.staff);
+    const takenBySecond = await draftJob(f, w, rid, w.staff, { link: false });
+    await f.admin.query("update bridge_jobs set taken_session_id = $2 where id = $1", [takenBySecond, second.sessionId]);
+    await refused(await report(takenBySecond, { draft: GOOD }, pc.headers));
     for (const id of [chat, queued, finished, NO_SUCH]) await refused(await report(id, { draft: GOOD }, pc.headers));
     const row = await reqRow(rid);
     expect([row.draft_state, row.draft]).toEqual(["pending", null]);

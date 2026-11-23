@@ -145,12 +145,13 @@ export async function requestMsg(f: Fixture, w: RW, rid: string, side: "guest" |
     )
   ).rows[0]!.id;
 }
-/** その人の Bridge（PC）の生きたセッションを 1 つ作る（revoked を付けると失効した物） */
-export async function bridge(f: Fixture, w: RW, p: Person, o: { revoked?: boolean } = {}): Promise<string> {
+/** その人の Bridge（PC）のセッションを 1 つ作る。既定は生きている物（生きた知らせが今届いた＝`app.account_pc_live` が true）。revoked を付けると失効した物・quiet を付けると失効していないが最後の知らせが 3 分前（75 秒より前から静か）の物 */
+export async function bridge(f: Fixture, w: RW, p: Person, o: { revoked?: boolean; quiet?: boolean } = {}): Promise<string> {
   return (
     await f.admin.query<{ id: string }>(
-      "insert into sessions (tenant_id, member_id, kind_id, auth_session_id, revoked_at, revoke_reason_id) values ($1, $2, 'bridge', $3, $4, $5) returning id",
-      [w.tenantId, p.id, `br-${randomUUID()}`, o.revoked ? new Date() : null, o.revoked ? "logout" : null],
+      `insert into sessions (tenant_id, member_id, kind_id, auth_session_id, alive_at, last_seen_at, revoked_at, revoke_reason_id)
+       values ($1, $2, 'bridge', $3, now() - $4::interval, now() - $4::interval, $5, $6) returning id`,
+      [w.tenantId, p.id, `br-${randomUUID()}`, o.quiet ? "3 minutes" : "0 seconds", o.revoked ? new Date() : null, o.revoked ? "logout" : null],
     )
   ).rows[0]!.id;
 }

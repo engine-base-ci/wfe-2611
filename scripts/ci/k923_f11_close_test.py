@@ -97,11 +97,25 @@ class F11Close(unittest.TestCase):
 
     def test_K923_CL_006_every_child_has_the_parent_fields(self) -> None:
         ids = [p.stem for p in children()]
-        self.assertGreaterEqual(len(ids), 30, "K-71 の子の葉が 30 本以上（切り方 00 章の 39 本から消した葉を引いた数）")
+        self.assertGreaterEqual(len(ids), 40, "K-71 の子の葉が 40 本以上（切り方 00 章の葉から消した葉を引き、K-930 を足した数）")
         for p in children():
             self.assertEqual(field(p, "milestone"), "F11", f"{p.stem}：milestone は F11")
             self.assertNotEqual(field(p, "assignee"), "", f"{p.stem}：担当が在る")
             self.assertNotRegex(field(p, "assignee"), r"セッション|TS|CS|Claude", f"{p.stem}：担当に AI のセッションの名前を書かない")
+
+    def test_K923_CL_008_every_child_is_reached_from_this_leaf(self) -> None:
+        """この葉（K-71.md を変える最後の葉）から depends_on をたどると、子の葉の全部に着く（たどれない葉があれば番号を出す）"""
+        deps = {p.stem: listed(p, "depends_on") for p in TICKETS.glob("K-*.md")}
+        seen: set[str] = set()
+        todo = ["K-923"]
+        while todo:
+            k = todo.pop()
+            for d in deps.get(k, []):
+                if d not in seen:
+                    seen.add(d)
+                    todo.append(d)
+        missing = [p.stem for p in children() if p.stem != "K-923" and p.stem not in seen]
+        self.assertEqual(missing, [], f"K-923 からたどれない子の葉：{missing}（depends_on に足す）")
 
     def test_K923_CL_007_no_child_is_a_removed_leaf(self) -> None:
         removed = ["K-879", "K-880", "K-884", "K-885", "K-886", "K-887", "K-888", "K-889", "K-890", "K-891", "K-900", "K-901", "K-902",

@@ -3,8 +3,8 @@
 //   （本番と同じ部品 features/F10/invite/views.tsx・guest-group-views.tsx。代表の答え answer=9201e2b32d4e・6fe309f41cc1・695325c0630f・6ba09f587792）。
 //   mb-add-pick（選び肢を開いた形）は突き合わせない：選ぶ欄は端末の <select> で、開いた箱は端末が描く（K874-UI-004 が選び肢の中身を見る）。
 //   ログイン・外枠・役（RequireRole）は本物（signupViaApi・loginAs）。メンバーの口 getWorkspaceMembers（K-419）・ゲストのグループの口
-//   listGuestGroups・createGuestGroup（K-876・作る口は仮の名前）・招く口 createInvitations（K-419・K-876 で requester を足す）だけを網の手前で差し替える。
-//   口の答えの形は 11_tickets/K-876.md・K-420 の試験（membersReply）と同じ。違えば下の guestReply・membersReply だけを合わせる。
+//   listGuestGroups・createGuestGroup（K-876）・招く口 createInvitations（K-419・K-876 で requester を足す）だけを網の手前で差し替える。
+//   口の答えの形は 11_tickets/K-876.md の確定（listGuestGroups＝groups[]: id・name・request_scope{id,name}|null・guests[]・invitations[]／createGuestGroup＝201 { data: { group } }）と K-420 の試験（membersReply）と同じ。
 //   本人の Bridge（127.0.0.1:38617）には届かせない（網の手前で 404）。固定の待ちは使わない（答えと移り終わりを待つ）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { existsSync, readFileSync } from "node:fs";
@@ -55,32 +55,30 @@ const membersReply = () => ({
     count: 3,
   },
 });
+/** listGuestGroups の確定の答えの形（11_tickets/K-876.md の K876-API-024・025）：request_scope は届け先が消えたら null */
 interface GGroup {
   id: string;
   name: string;
-  request_scope_id: string;
-  request_scope_name: string;
-  members: { id: string; name: string; email: string }[];
-  invited: { id: string; email: string; expires_at: string; left_days: number }[];
+  request_scope: { id: string; name: string } | null;
+  guests: { id: string; name: string; email: string; suspended: boolean }[];
+  invitations: { id: string; email: string; left_days: number }[];
 }
 const seiko = (): GGroup => ({
   id: GG_SEIKO,
   name: SEIKO,
-  request_scope_id: G_SALES,
-  request_scope_name: "営業",
-  members: [
-    { id: "g1", name: "山田 花子", email: "yamada@seiko.example" },
-    { id: "g2", name: "鈴木 健太", email: "suzuki@seiko.example" },
+  request_scope: { id: G_SALES, name: "営業" },
+  guests: [
+    { id: "g1", name: "山田 花子", email: "yamada@seiko.example", suspended: false },
+    { id: "g2", name: "鈴木 健太", email: "suzuki@seiko.example", suspended: false },
   ],
-  invited: [{ id: "gi1", email: "tamura@seiko.example", expires_at: "2026-11-29T09:00:00Z", left_days: 6 }],
+  invitations: [{ id: "gi1", email: "tamura@seiko.example", left_days: 6 }],
 });
 const kyogi = (): GGroup => ({
   id: GG_KYOGI,
   name: KYOGI,
-  request_scope_id: G_DEV,
-  request_scope_name: "受託開発",
-  members: [{ id: "g4", name: "大橋 誠", email: "ohashi@kyogi.example" }],
-  invited: [],
+  request_scope: { id: G_DEV, name: "受託開発" },
+  guests: [{ id: "g4", name: "大橋 誠", email: "ohashi@kyogi.example", suspended: false }],
+  invitations: [],
 });
 
 interface Reply {
@@ -120,20 +118,20 @@ async function mockGuests(page: Page): Promise<GMock> {
         const emails = (b["emails"] as string[]) ?? [];
         const g = mk.groups.find((x) => x.id === b["guest_group_id"]);
         if (g)
-          g.invited.push(...emails.map((e, i) => ({ id: `n${i}`, email: e, expires_at: "2026-11-30T09:00:00Z", left_days: 7 })));
+          g.invitations.push(...emails.map((e, i) => ({ id: `n${i}`, email: e, left_days: 7 })));
         return { status: 201, body: { data: { invitations: emails.map((e, i) => ({ id: `n${i}`, email: e, expires_at: "2026-11-30T09:00:00Z", mail: "sent" })) } } };
       },
       create: (b) => {
         const g: GGroup = {
           id: GG_NEW,
           name: String(b["name"]),
-          request_scope_id: String(b["request_scope_id"]),
-          request_scope_name: b["request_scope_id"] === G_DEV ? "受託開発" : "営業",
-          members: [],
-          invited: [],
+          request_scope: { id: String(b["request_scope_id"]), name: b["request_scope_id"] === G_DEV ? "受託開発" : "営業" },
+          guests: [],
+          invitations: [],
         };
         mk.groups.push(g);
-        return { status: 201, body: { data: { id: g.id, name: g.name, request_scope_id: g.request_scope_id } } };
+        // 確定の答え（K876-API-007）：201 { data: { group: { id, name, request_scope: { id, name } } } }
+        return { status: 201, body: { data: { group: { id: g.id, name: g.name, request_scope: g.request_scope } } } };
       },
     },
   };
@@ -593,4 +591,40 @@ test("K874-UI-022 モックの持ち主：mocks.tsx で K-874 の状態はちょ
   );
   const head = readFileSync(join(ROOT, "11_tickets/K-874.md"), "utf8").match(/^mock:\s*\[(.*)\]$/m)![1]!.split(",").map((s) => s.trim());
   expect(head.sort()).toEqual(mine.sort());
+});
+
+test("K874-UI-024 届け先が消えたゲストのグループ（request_scope が null）：グループは一覧に残り「依頼は … に届く」の字は出ない・招くの小窓で選んでも「このグループの依頼は … に届く」は出ず送れる", async ({ page }) => {
+  const mk = await mockGuests(page);
+  mk.groups = [{ ...seiko(), request_scope: null }, kyogi()];
+  await openGuests(page, owner.token);
+  const g = page.locator(".k-inv-group").filter({ hasText: SEIKO });
+  await expect(g.locator(".k-inv-group-head")).toContainText("2 人 ＋ 招待中 1");
+  await expect(g.locator(".k-inv-group-head")).not.toContainText("に届く");
+  await openInvite(page);
+  await addMail(page, "tamura2@seiko.example");
+  await groupField(page).selectOption(SEIKO);
+  await expect(page.locator(DLG)).not.toContainText("に届く");
+  await sendBtn(page).click();
+  await expect(page.locator(".k-toast")).toContainText("招待を送りました");
+  expect(mk.invites[0]!.body["guest_group_id"]).toBe(GG_SEIKO);
+});
+
+test("K874-UI-025 作る口の断り：届け先の社内のグループが消えていた（404・E-GST-003）は小窓が閉じず「このグループは見つかりません」・届け先の選び肢を読み直す／権限が無い（403）は小窓の中に権限の字が出て閉じない", async ({ page }) => {
+  const mk = await mockGuests(page);
+  await openGuests(page, owner.token);
+  await page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true }).click();
+  await page.getByLabel("名前").fill(SORA);
+  await page.getByLabel(/^依頼が届く社内のグループ/).selectOption("営業");
+  const before = mk.reads.members;
+  mk.on.create = () => err(404, "E-GST-003");
+  await page.getByRole("button", { name: "作る", exact: true }).click();
+  await expect(page.locator(`${DLG} .k-err`)).toContainText("このグループは見つかりません");
+  await expect(page.getByLabel("名前")).toHaveValue(SORA);
+  await expect.poll(() => mk.reads.members, "届け先の選び肢を読み直す").toBeGreaterThan(before);
+  mk.on.create = () => err(403, "FORBIDDEN");
+  await page.getByLabel(/^依頼が届く社内のグループ/).selectOption("営業");
+  await page.getByRole("button", { name: "作る", exact: true }).click();
+  await expect(page.locator(`${DLG} .k-err`)).toContainText("権限");
+  await expect(page.locator(DLG)).toBeVisible();
+  expect(mk.groups).toHaveLength(2);
 });

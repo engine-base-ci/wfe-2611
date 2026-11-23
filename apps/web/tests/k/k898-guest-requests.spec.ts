@@ -1,11 +1,11 @@
 // K-898「画面：届いた依頼（/requests）を口につなぐ」の画面の試験（実 Chrome・実装より先に積む）。
-//   正のモック：/dev/mock/f11/rq-*・tk-from-request（本番と同じ部品 features/F11/requests/{views,list,dialogs}.tsx・代表の決め answer=6ba09f587792）。
-//   ログイン・外枠は本物（person・loginAs）。届いた依頼の口（listClientRequests ほか 5 本）と、作ったチケットの詳細の口だけを網の手前で差し替える。
+//   正のモック：/dev/mock/f11/rq-*（本番と同じ部品 features/F11/requests/{views,list,dialogs}.tsx・代表の決め answer=6ba09f587792）。
+//   チケットを作る小窓と作った後の詳細（rq-create ほか 5 つ・tk-from-request）は K-930 の試験（k930-request-to-ticket.spec.ts）。
+//   ログイン・外枠は本物（person・loginAs）。届いた依頼の口（listClientRequests・getClientRequest・updateClientRequest・replyToClientRequest・declineClientRequest）だけを網の手前で差し替える。
 //   答えの形は 11_tickets/K-898.md の「読む答えの形」。本人の Bridge（127.0.0.1:38617）は 404。固定の待ちは使わない（答えと移り終わりを待つ）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { loginAs } from "../_lib/api";
-import { detailOf } from "../features/F5/approve-complete.harness";
 import { err, never, ok, person, type Reply } from "./credentials-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
@@ -66,15 +66,6 @@ async function mockWorld(page: Page, w: World) {
     const body = (req.postDataJSON() as Record<string, unknown> | null) ?? null;
     const m = /^\/api\/v1\/client_requests(?:\/([^/]+))?(?:\/(reply|accept|decline))?$/.exec(p);
     if (!m) {
-      if (p === `/api/v1/tickets/${T_ID}`) return send(route, ok(detailOf(T_ID, { title: "セイコー様 12 月分の作業報告書を作って送る" })));
-      if (p === `/api/v1/tickets/${T_ID}/messages`)
-        return send(
-          route,
-          ok([
-            { id: ID(801), from_request: true, author: "鈴木 健太 様", body: BODY, at: "2026-11-23T01:20:00Z" },
-            { id: ID(802), from_request: false, author: "高本 聖斗", body: "作業を始めました。", at: "2026-11-23T03:00:00Z" },
-          ]),
-        );
       return send(route, ok([]));
     }
     w.calls.push({ method, path: p, body });
@@ -96,7 +87,7 @@ async function mockWorld(page: Page, w: World) {
       return send(
         route,
         ok({
-          request: { ...item, body: BODY },
+          request: { ...item, body: BODY, ...(item.state === "done" ? { ticket_id: T_ID } : {}) },
           messages: [],
           routes: ROUTES,
           can_act: w.canAct,
@@ -146,7 +137,6 @@ for (const [mock, w0] of [
   ["rq-asking", `/requests/${R2.id}`],
   ["rq-done", `/requests/${R3.id}`],
   ["rq-list", "/requests"],
-  ["rq-create", `/requests/${R1.id}`],
 ] as const) {
   for (const w of MATCH_WIDTHS) {
     test(`K898-UI-001 ${mock} 幅 ${w}：本物の画面の本文が下絵と一致する`, async ({ browser }) => {
@@ -159,7 +149,6 @@ for (const [mock, w0] of [
           await loginAs(page, u.token);
           await mockWorld(page, world());
           await page.goto(w0);
-          if (mock === "rq-create") await btn(page, "チケットを作る").click();
           await expect(page.locator("main").first()).toBeVisible();
         },
         { base: "/dev/mock/f11", pairs: [["h1", "h1", ["x", "y", "font-size", "color", "texts"]]] },
@@ -205,10 +194,10 @@ test("K898-UI-004 読み込み中は文だけでボタンが無い", async ({ pa
   await expect(listBox(page)).toBeVisible();
 });
 
-test("K898-UI-005 0 件：空の文とクライアントの場所の案内", async ({ page }) => {
+test("K898-UI-005 0 件：空の文とゲストの場所の案内", async ({ page }) => {
   await open(page, world({ items: [] }));
   await expect(page.getByText("届いた依頼はまだありません", { exact: true })).toBeVisible();
-  await expect(page.getByText("クライアントの場所", { exact: false })).toBeVisible();
+  await expect(page.getByText("ゲストが「ゲストの場所」から依頼を出すと、ここに届きます。", { exact: true })).toBeVisible();
   await expect(btn(page, "チケットを作る")).toHaveCount(0);
 });
 
@@ -249,6 +238,10 @@ test("K898-UI-009 聞いている・さばいた：帯が出てボタンは出�
   await page.goto(`/requests/${R3.id}`);
   await expect(page.getByText(/チケットを作りました/)).toBeVisible();
   await expect(btn(page, "チケットを開く")).toBeVisible();
+  // さばいた帯の「チケットを開く」は口が返した ticket_id の詳細へ行く（この葉で動く）
+  await btn(page, "チケットを開く").click();
+  await expect(page).toHaveURL(new RegExp(`/tickets/${T_ID}$`));
+  await page.goBack();
   await expect(btn(page, "断る（理由を返す）")).toHaveCount(0);
   await expect(btn(page, "チケットを作る")).toHaveCount(0);
 });
@@ -383,81 +376,6 @@ test("K898-UI-019 断る：POST 1 回・帯・さばいたものへ。もう決�
   await expect.poll(() => countOf(w2, "GET", /\/client_requests\/[^/]+$/)).toBeGreaterThanOrEqual(2);
 });
 
-test("K898-UI-020 チケットを作る小窓：依頼の値が入り、見せる相手が最初から入っている", async ({ page }) => {
-  await openFirst(page, world());
-  await btn(page, "チケットを作る").click();
-  const d = dlg(page, "チケットを作る");
-  await expect(d.getByRole("textbox", { name: "題", exact: false })).toHaveValue(/作業報告書/);
-  await expect(d.getByRole("textbox", { name: "本文", exact: true })).not.toHaveValue("");
-  await expect(d.getByRole("textbox", { name: "期限", exact: false })).toHaveValue("");
-  const vis = d.getByRole("list", { name: "見せる相手", exact: true });
-  await expect(vis.getByRole("checkbox")).toBeChecked();
-  await expect(vis.getByText(GROUP, { exact: false })).toBeVisible();
-});
-
-test("K898-UI-021 担当と期限が空：誤りが出て口は呼ばれず小窓は閉じない", async ({ page }) => {
-  const w = world();
-  await openFirst(page, w);
-  await btn(page, "チケットを作る").click();
-  const d = dlg(page, "チケットを作る");
-  await d.getByRole("button", { name: "作る", exact: true }).click();
-  await expect(d.getByText("担当の人を選んでください", { exact: true })).toBeVisible();
-  await expect(d.getByText("期限を入れてください", { exact: true })).toBeVisible();
-  expect(countOf(w, "POST", /\/accept$/)).toBe(0);
-  await expect(d).toBeVisible();
-});
-
-test("K898-UI-022 チケットを作る：POST 1 回（二度押しも 1 回）・帯とチケットを開く", async ({ page }) => {
-  const w = world({ hold: new Set(["accept"]) });
-  await openFirst(page, w);
-  await btn(page, "チケットを作る").click();
-  const d = dlg(page, "チケットを作る");
-  await d.getByRole("combobox", { name: "担当", exact: true }).click();
-  await page.getByRole("option", { name: "高本 聖斗", exact: true }).click();
-  await d.getByRole("textbox", { name: "期限", exact: false }).fill("12/26");
-  await d.getByRole("button", { name: "作る", exact: true }).click();
-  await expect.poll(() => countOf(w, "POST", /\/accept$/)).toBe(1);
-  await expect(d.getByRole("button", { name: "作る", exact: true })).toBeDisabled();
-  await d.getByRole("button", { name: "作る", exact: true }).click({ force: true });
-  expect(countOf(w, "POST", /\/accept$/)).toBe(1);
-  const b = w.calls.find((c) => /\/accept$/.test(c.path))!.body!;
-  expect(JSON.stringify(b)).toContain("12/26");
-  expect(JSON.stringify(b)).toContain("作業報告書");
-});
-
-test("K898-UI-023 チケットを作れなかった：小窓は閉じず入力が残り、押し直せる", async ({ page }) => {
-  const w = world({ once: { accept: err(503, "SERVICE_UNAVAILABLE") } });
-  await openFirst(page, w);
-  await btn(page, "チケットを作る").click();
-  const d = dlg(page, "チケットを作る");
-  await d.getByRole("combobox", { name: "担当", exact: true }).click();
-  await page.getByRole("option", { name: "高本 聖斗", exact: true }).click();
-  await d.getByRole("textbox", { name: "期限", exact: false }).fill("12/26");
-  await d.getByRole("button", { name: "作る", exact: true }).click();
-  await expect(d.getByText("チケットを作れませんでした", { exact: true })).toBeVisible();
-  await expect(d.getByRole("textbox", { name: "期限", exact: false })).toHaveValue("12/26");
-  await d.getByRole("button", { name: "作る", exact: true }).click();
-  await expect(page.getByText(/チケットを作りました/)).toBeVisible();
-  expect(countOf(w, "POST", /\/accept$/)).toBe(2);
-});
-
-test("K898-UI-024 作ったチケットを開く：詳細のチャットの頭に依頼のやり取りが残る", async ({ page }) => {
-  const w = world();
-  await openFirst(page, w);
-  await btn(page, "チケットを作る").click();
-  const d = dlg(page, "チケットを作る");
-  await d.getByRole("combobox", { name: "担当", exact: true }).click();
-  await page.getByRole("option", { name: "高本 聖斗", exact: true }).click();
-  await d.getByRole("textbox", { name: "期限", exact: false }).fill("12/26");
-  await d.getByRole("button", { name: "作る", exact: true }).click();
-  await btn(page, "チケットを開く").click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${T_ID}$`));
-  const chat = page.getByRole("region", { name: "やり取り", exact: true });
-  await expect(chat.getByText("依頼のやり取り", { exact: true })).toBeVisible();
-  await expect(chat.getByText(BODY, { exact: false })).toBeVisible();
-  await expect(chat.getByText("ここからチケットのやり取り", { exact: true })).toBeVisible();
-});
-
 test("K898-UI-025 セッション切れ（401）：ログインの画面へ移る", async ({ page }) => {
   await open(page, world({ once: { list: err(401, "UNAUTHORIZED") } }));
   await expect(page).toHaveURL(/\/login/);
@@ -488,12 +406,12 @@ test("K898-UI-027 見えない依頼を直に開く（404）：題も先方の�
 });
 
 for (const width of [375, 768, 1440]) {
-  test(`K898-UI-028 幅 ${width}：一覧・開いた依頼・チケットを作る小窓で横のはみ出し 0・小窓が画面の中`, async ({ page }) => {
+  test(`K898-UI-028 幅 ${width}：一覧・開いた依頼・返事を送る小窓で横のはみ出し 0・小窓が画面の中`, async ({ page }) => {
     await open(page, world(), width, `/requests/${R1.id}`);
     await expect(detail(page)).toBeVisible();
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
-    await btn(page, "チケットを作る").click();
-    const d = dlg(page, "チケットを作る");
+    await btn(page, "返事を送って詳しく聞く").click();
+    const d = dlg(page, "返事を送って詳しく聞く");
     await expect(d).toBeVisible();
     const bx = await d.boundingBox();
     const h = page.viewportSize()!.height;
@@ -503,13 +421,12 @@ for (const width of [375, 768, 1440]) {
   });
 }
 
-test("K898-UI-029 設計者の言葉・取引先の字が 3 つの小窓にも無い", async ({ page }) => {
+test("K898-UI-029 設計者の言葉・取引先・呼び名の字が 2 つの小窓にも無い", async ({ page }) => {
   await openFirst(page, world());
-  const bad = /取引先|client|acceptance|検収/;
+  const bad = /取引先|クライアント|先方の人|client|acceptance|検収/;
   for (const [open, name] of [
     ["断る（理由を返す）", "この依頼を断る"],
     ["返事を送って詳しく聞く", "返事を送って詳しく聞く"],
-    ["チケットを作る", "チケットを作る"],
   ] as const) {
     await btn(page, open).click();
     const d = dlg(page, name);
@@ -519,4 +436,45 @@ test("K898-UI-029 設計者の言葉・取引先の字が 3 つの小窓にも�
     await expect(d).toBeHidden();
   }
   expect(await detail(page).innerText()).not.toMatch(bad);
+});
+
+test("K898-UI-031 さばける人でも「チケットを作る」は K-930 が入るまで押せない形：隠さず aria-disabled・小窓は開かず口は呼ばれない／断る・返事は押せる", async ({ page }) => {
+  const w = world();
+  await openFirst(page, w);
+  await expect(btn(page, "チケットを作る")).toHaveAttribute("aria-disabled", "true");
+  await btn(page, "チケットを作る").click({ force: true });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(btn(page, "断る（理由を返す）")).not.toHaveAttribute("aria-disabled", "true");
+  await expect(btn(page, "返事を送って詳しく聞く")).not.toHaveAttribute("aria-disabled", "true");
+  expect(w.calls.filter((c) => c.method !== "GET")).toEqual([]);
+});
+
+test("K898-UI-032 もう決まっていた依頼（409・E-GST-110）：返事を送るは小窓に「この依頼はもう決まっています」・書いた返事は残り依頼を読み直す／届け先を変えるも同じ文", async ({ page }) => {
+  const w = world({ once: { reply: err(409, "E-GST-110") } });
+  await openFirst(page, w);
+  await btn(page, "返事を送って詳しく聞く").click();
+  const d = dlg(page, "返事を送って詳しく聞く");
+  const box = d.getByRole("textbox", { name: "先方に送る返事", exact: true });
+  await box.fill("宛先を教えてください。");
+  const before = countOf(w, "GET", /\/client_requests\/[^/]+$/);
+  await d.getByRole("button", { name: "送る", exact: true }).click();
+  await expect(d.getByText("この依頼はもう決まっています", { exact: true })).toBeVisible();
+  await expect(box).toHaveValue("宛先を教えてください。");
+  await expect.poll(() => countOf(w, "GET", /\/client_requests\/[^/]+$/)).toBeGreaterThan(before);
+  await d.getByRole("button", { name: "やめる", exact: true }).click();
+  w.once.patch = err(409, "E-GST-110");
+  await page.getByRole("button", { name: "届け先を変える", exact: true }).click();
+  await page.getByRole("menuitem", { name: "KR 経理", exact: true }).click();
+  await expect(page.getByText("この依頼はもう決まっています", { exact: true })).toBeVisible();
+});
+
+test("K898-UI-033 選んだ届け先が選べない（404・E-GST-111）：文「この届け先のグループは選べません」・一覧の行は元の届け先のまま・選び肢を読み直す", async ({ page }) => {
+  const w = world({ once: { patch: err(404, "E-GST-111") } });
+  await openFirst(page, w);
+  const before = countOf(w, "GET", /\/client_requests\/[^/]+$/);
+  await page.getByRole("button", { name: "届け先を変える", exact: true }).click();
+  await page.getByRole("menuitem", { name: "KR 経理", exact: true }).click();
+  await expect(page.getByText("この届け先のグループは選べません", { exact: true })).toBeVisible();
+  await expect(listBox(page).getByText("EG 営業に届いた").first()).toBeVisible();
+  await expect.poll(() => countOf(w, "GET", /\/client_requests\/[^/]+$/)).toBeGreaterThan(before);
 });

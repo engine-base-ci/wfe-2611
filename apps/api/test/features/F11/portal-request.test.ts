@@ -9,7 +9,7 @@
 //       届け先に人がいなければ会社の管理者へ。メールは「リンクだけ」（ゲストの字を載せない）。メールが送れなくても依頼は残る
 //     同じ人が同じ本文・同じ期限をすぐ（60 秒以内に）もう一度出したら、新しい依頼を作らず前の id を 201 で返す
 //     添付が自分の下書きでない・無い・もう使われている・消した物なら 404・E-GST-160（何も作らない）
-//   getPortalRequest    GET  /api/v1/portal/requests/:id   200 { data: { request: { id, title, from_name, created_at, state: "open"|"accepted"|"declined", declined_reason? }, messages: [{ id, side, name, at, text }], can_write } }
+//   getPortalRequest    GET  /api/v1/portal/requests/:id   200 { data: { request: { id, title, from_name, group_name, created_at, state: "open"|"accepted"|"declined", declined_reason? }, messages: [{ id, side, name, at, text }], can_write } }
 //     state＝new・asking→open／ticketed→accepted／declined→declined。declined_reason は断った依頼だけ。can_write＝open のときだけ true。messages の 1 件目は依頼の本文（出した人・依頼の時刻・id は依頼の id）で、続くのは client_request_messages の種類 message だけ・古い順。side は guest→they・company→we
 //     自分のグループの依頼だけ（グループの別のゲストが出した物も）。別のグループ・別の会社・消した・無い id は 404（NOT_FOUND・欄なし）
 //   ゲストでない人（役割 requester でない・グループが無い・止めた・抜けた・グループが消えた）は 403。社内の人は入口の 403・ログインなしは 401
@@ -255,7 +255,7 @@ describe("K-907 依頼を出す（createPortalRequest）", () => {
 });
 
 describe("K-907 グループの依頼を読む（getPortalRequest）", () => {
-  it("K907-API-015 形：200・no-store・鍵はちょうど request・messages・can_write。request は id・title・from_name・created_at・state（断っていなければ declined_reason は無い）。やり取りの鍵は id・side・name・at・text", async () => {
+  it("K907-API-015 形：200・no-store・鍵はちょうど request・messages・can_write。request は id・title・from_name・group_name・created_at・state（断っていなければ declined_reason は無い）。やり取りの鍵は id・side・name・at・text", async () => {
     const w = await world(f, "015");
     const a = await guest(f, w, "山田", w.gA);
     const id = await request(f, w, w.gA, a, { title: "報告書" });
@@ -266,8 +266,9 @@ describe("K-907 グループの依頼を読む（getPortalRequest）", () => {
     expect(r.headers.get("cache-control") ?? "").toContain("no-store");
     const d = (await asJson(r)).data as { request: Json; messages: Json[]; can_write: boolean };
     expect(Object.keys(d).sort()).toEqual(["can_write", "messages", "request"]);
-    expect(Object.keys(d.request).sort()).toEqual(["created_at", "from_name", "id", "state", "title"]);
+    expect(Object.keys(d.request).sort()).toEqual(["created_at", "from_name", "group_name", "id", "state", "title"]);
     expect(d.request).toMatchObject({ id, title: "報告書", from_name: "山田", state: "open" });
+    expect(String(d.request["group_name"]), "依頼を置いたゲストのグループの名前").toMatch(/^Ａ社/);
     expect(d.can_write).toBe(true);
     expect(d.messages.map((m) => [m["side"], m["name"], m["text"]])).toEqual([["they", "山田", "報告書"], ["they", "山田", "お願いします"], ["we", "営業の人", "詳しく教えてください"]]);
     expect(d.messages[0]!.id).toBe(id);

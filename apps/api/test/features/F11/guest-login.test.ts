@@ -140,11 +140,11 @@ afterAll(async () => {
 });
 
 describe("K-875 ゲストとしてログインする", () => {
-  it("K875-API-001 ゲストのグループに入ったゲストが先方の口（お知らせ一覧）を叩くと、401・403 にならず入口を通る（200 か 501）。同じ人の get-session も 200", async () => {
+  it("K875-API-001 ゲストのグループに入ったゲストが先方の口（お知らせ一覧）を叩くと、401・403 のどちらでもなく入口を通る（先方の口の中身は K-906）。同じ人の get-session も 200", async () => {
     const w = await person();
     await toGuest(w);
     const r = await portal(w.token);
-    expect([200, 501], await r.clone().text()).toContain(r.status);
+    expect([401, 403], await r.clone().text()).not.toContain(r.status);
     expect((await get(app, "/api/auth/get-session", head(w.token))).status).toBe(200);
   });
 

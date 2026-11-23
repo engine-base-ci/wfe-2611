@@ -79,7 +79,7 @@ export function renderRq(id: string, theme: Theme): ReactNode | null {
           main={
             <section className="k-f11q-detail" aria-label="依頼">
               <Empty title="届いた依頼はまだありません">
-                先方の人が「クライアントの場所」から依頼を出すと、ここに届きます。
+                ゲストが「ゲストの場所」から依頼を出すと、ここに届きます。
               </Empty>
             </section>
           }

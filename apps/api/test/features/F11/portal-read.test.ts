@@ -300,7 +300,7 @@ describe("K-906 見せてもらったチケット（getPortalTicket）", () => {
     expect((((await asJson(await tget(plain, a))).data as { ticket: Json }).ticket)["from_request"]).toBe(false);
   });
 
-  it("K906-API-017 チャット：ゲストに見える書き込み（guest_visible）の post だけを古い順に返す。変更・仕組みの書き込みと見せない書き込みは出ない。書いた人が役割 requester なら side は they・社内の人は we。鍵は id・side・name・at・text", async () => {
+  it("K906-API-017 チャット：ゲストに見える書き込み（guest_visible）の post だけを古い順に返す。変更・仕組みの書き込みと見せない書き込みは出ない。書いた人が役割 requester なら side は they・社内の人は we。鍵は id・side・name・at・text。依頼から来た書き込みにだけ from_request: true", async () => {
     const w = await world(f, "017");
     const [a, a2] = [await guest(f, w, "山田", w.gA), await guest(f, w, "鈴木", w.gA)];
     const t = await ticket(f, w, {});
@@ -310,9 +310,11 @@ describe("K-906 見せてもらったチケット（getPortalTicket）", () => {
     await chat(f, w, t, a, "お願いします", { ago: "1 hour" });
     await chat(f, w, t, w.staff, "期限を変えました", { ago: "30 minutes", kind: "change", visible: true });
     await chat(f, w, t, a2, "こちらも確認します");
-    const m = ((await asJson(await tget(t, a))).data as { messages: { id: string; side: string; name: string; at: string; text: string }[] }).messages;
-    expect(m.map((x) => [x.side, x.name, x.text])).toEqual([["we", "営業の人", "始めました"], ["they", "山田", "お願いします"], ["they", "鈴木", "こちらも確認します"]]);
-    expect(Object.keys(m[0]!).sort()).toEqual(["at", "id", "name", "side", "text"]);
+    await chat(f, w, t, a, "依頼の本文です", { ago: "4 hours", fromRequest: true });
+    const m = ((await asJson(await tget(t, a))).data as { messages: { id: string; side: string; name: string; at: string; text: string; from_request?: true }[] }).messages;
+    expect(m.map((x) => [x.side, x.name, x.text])).toEqual([["they", "山田", "依頼の本文です"], ["we", "営業の人", "始めました"], ["they", "山田", "お願いします"], ["they", "鈴木", "こちらも確認します"]]);
+    expect(Object.keys(m[1]!).sort()).toEqual(["at", "id", "name", "side", "text"]);
+    expect(m.map((x) => x.from_request ?? null), "依頼から来た 1 件にだけ from_request: true").toEqual([true, null, null, null]);
   });
 
   it("K906-API-018 グループの全員が同じ物を読む：同じグループの別のゲストも同じ答え・別のグループのゲストは 404。外すとすぐ 404（G-14）・足し直すとまた 200", async () => {

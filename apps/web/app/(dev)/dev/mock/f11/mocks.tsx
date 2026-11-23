@@ -1,7 +1,7 @@
 "use client";
-// 段 12（F11 先方の人と回す）の下絵の状態の一覧（枝 c/段12）。1 つの id ＝ 1 つの状態。描くのは render.tsx（id の頭で render-cu.tsx・render-cp.tsx に振り分ける）。
+// 段 12（F11 ゲストと回す）の下絵の状態の一覧（枝 c/段12）。1 つの id ＝ 1 つの状態。描くのは render.tsx（id の頭で render-cu.tsx・render-cp.tsx に振り分ける）。
 //   会社の側：mb-＝ゲストを招く・ゲストのグループを作る／直す／消す（段 9 の招く・メンバーの画面と段 3 の参加の画面に、役割「ゲスト」を足した形）／rq-＝届いた依頼（チケットを作る小窓を含む）／tk-＝チケットの詳細：ゲストに見せる
-//   先方の人の側（pt-）：20＝はじめの画面・招待直後／21＝依頼を出す／22＝依頼のやり取り／23＝見せてもらったチケット（検収は無い・2026-11-23 代表の決め answer=6ba09f587792）
+//   ゲストの側（pt-）：20＝はじめの画面・招待直後／21＝依頼を出す／22＝依頼のやり取り／23＝見せてもらったチケット（検収は無い・2026-11-23 代表の決め answer=6ba09f587792）
 //   ticket・leaf は状態の持ち主の葉（切り方.md の 00 章）。並びは { id, no, screen, ps, label, ticket, leaf } の順と引用符を崩さない（機械が読む・canvas_field_gate.py）
 import type { MockEntry } from "./types";
 
@@ -238,8 +238,8 @@ export const MOCKS: readonly MockEntry[] = [
     screen: "requests",
     ps: "PS2",
     label: "チケットを作る小窓：題・本文は依頼から・期限と担当は社内が入れる・見せる相手は最初から入る",
-    ticket: "K-898",
-    leaf: "K-898",
+    ticket: "K-930",
+    leaf: "K-930",
   },
   {
     id: "rq-create-bad",
@@ -247,8 +247,8 @@ export const MOCKS: readonly MockEntry[] = [
     screen: "requests",
     ps: "PS2",
     label: "チケットを作る小窓：担当と期限が空（入力の誤り）",
-    ticket: "K-898",
-    leaf: "K-898",
+    ticket: "K-930",
+    leaf: "K-930",
   },
   {
     id: "rq-saving",
@@ -256,8 +256,8 @@ export const MOCKS: readonly MockEntry[] = [
     screen: "requests",
     ps: "PS2",
     label: "チケットを作る小窓：作っている間",
-    ticket: "K-898",
-    leaf: "K-898",
+    ticket: "K-930",
+    leaf: "K-930",
   },
   {
     id: "rq-accepted",
@@ -265,8 +265,8 @@ export const MOCKS: readonly MockEntry[] = [
     screen: "requests",
     ps: "PS2",
     label: "届いた依頼：チケットを作った（依頼のやり取りがチャットの頭に残る・ゲストに見える）",
-    ticket: "K-898",
-    leaf: "K-898",
+    ticket: "K-930",
+    leaf: "K-930",
   },
   {
     id: "rq-accept-failed",
@@ -274,8 +274,8 @@ export const MOCKS: readonly MockEntry[] = [
     screen: "requests",
     ps: "PS2",
     label: "チケットを作る小窓：チケットを作れなかった（口が断った）",
-    ticket: "K-898",
-    leaf: "K-898",
+    ticket: "K-930",
+    leaf: "K-930",
   },
   {
     id: "rq-ask",
@@ -409,15 +409,15 @@ export const MOCKS: readonly MockEntry[] = [
     screen: "tickets",
     ps: "PS2",
     label: "依頼から作ったチケットの詳細：チャットの頭に依頼のやり取りが残っている",
-    ticket: "K-898",
-    leaf: "K-898",
+    ticket: "K-930",
+    leaf: "K-930",
   },
   {
     id: "pt-home",
     no: "20-1",
     screen: "portal",
     ps: "PS2",
-    label: "クライアントの場所：やり取り（依頼 3・見せてもらったチケット 3）",
+    label: "ゲストの場所：やり取り（依頼 3・見せてもらったチケット 3）",
     ticket: "K-911",
     leaf: "K-911",
   },
@@ -426,7 +426,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "20-2",
     screen: "portal",
     ps: "PS0",
-    label: "クライアントの場所：まだ何も無い（2 つの箱が空）",
+    label: "ゲストの場所：まだ何も無い（2 つの箱が空）",
     ticket: "K-911",
     leaf: "K-911",
   },
@@ -435,7 +435,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "20-3",
     screen: "portal",
     ps: "PS2",
-    label: "クライアントの場所：読み込み中",
+    label: "ゲストの場所：読み込み中",
     ticket: "K-911",
     leaf: "K-911",
   },
@@ -444,7 +444,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "20-4",
     screen: "portal",
     ps: "PS2",
-    label: "クライアントの場所：読めなかった",
+    label: "ゲストの場所：読めなかった",
     ticket: "K-911",
     leaf: "K-911",
   },
@@ -453,7 +453,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "20-5",
     screen: "portal",
     ps: "PS2",
-    label: "クライアントの場所：お知らせ（メンテナンス）つき",
+    label: "ゲストの場所：お知らせ（メンテナンス）つき",
     ticket: "K-911",
     leaf: "K-911",
   },
@@ -462,7 +462,7 @@ export const MOCKS: readonly MockEntry[] = [
     no: "20-6",
     screen: "portal",
     ps: "PS0",
-    label: "招待を受けた直後：ようこそ（先方の人）",
+    label: "招待を受けた直後：ようこそ（ゲスト）",
     ticket: "K-911",
     leaf: "K-911",
   },

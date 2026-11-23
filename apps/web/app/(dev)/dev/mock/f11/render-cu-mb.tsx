@@ -1,5 +1,5 @@
 "use client";
-// 先方の人を招く下絵の描き手（2026-11-23 代表の言葉：先方の人は新しい流れとして作らず、今あるメンバーの招待と同じ流れで招き、
+// ゲストを招く下絵の描き手（2026-11-23 代表の言葉：ゲストは新しい流れとして作らず、今あるメンバーの招待と同じ流れで招き、
 //   権限（役割）を 1 つ足すだけ。役割は既にある「ゲスト」（tenant_memberships.role の requester・D-128.46））。
 //   招く・メンバーの画面は段 9 の部品の写し（./stage9/・選び肢を 1 つ足しただけ）、参加の画面は段 3 の本物（features/F2/invite）をそのまま使う
 import type { ReactNode } from "react";
@@ -127,7 +127,7 @@ const FROM_GROUP: InviteValues = {
 const PREVIEW: InvitePreview = {
   workspaceName: "株式会社ENGINE BASE",
   inviterName: "高本 聖斗",
-  groupName: "営業",
+  groupName: "セイコー株式会社（ゲスト）",
   role: "requester",
   message: "請求書のご確認と、ご依頼の受け付けをこちらでお願いします",
   email: "sano@seiko.example",

@@ -66,7 +66,9 @@ describe("K-926 検収の口を契約から外す", () => {
   it("K926-API-001 外した 4 の道は道ごと無い：直に呼ぶと 404（501 でない）・何も起きない（社内の人の文脈でも先方の場所の道でも）", async () => {
     for (const [op, method, path] of ACCEPT_OPS) {
       const r = await f.req(method, concrete(path), { headers: writer.auth, ...(method === "GET" ? {} : { body: {} }) });
-      expect(r.status, `${op} ${method} ${path}：${await r.clone().text()}`).toBe(404);
+      const text = await r.clone().text();
+      expect(r.status, `${op} ${method} ${path}：${text}`).toBe(404);
+      expect(text, `${op} の名前が体に出ない`).not.toContain(op);
     }
   });
 

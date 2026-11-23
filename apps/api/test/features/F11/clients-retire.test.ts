@@ -90,7 +90,9 @@ describe("K-924 取引先の口を契約から外す", () => {
   it("K924-API-001 外した 12 の道は道ごと無い：直に呼ぶと 404（501 でない）・何も起きない", async () => {
     for (const [op, method, path] of CLIENT_OPS) {
       const r = await f.req(method, concrete(path), { headers: writer.auth, ...asked(method) });
-      expect(r.status, `${op} ${method} ${path}：${await r.clone().text()}`).toBe(404);
+      const text = await r.clone().text();
+      expect(r.status, `${op} ${method} ${path}：${text}`).toBe(404);
+      expect(text, `${op} の名前が体に出ない`).not.toContain(op);
     }
   });
 
@@ -198,6 +200,22 @@ describe("K-924 取引先の口を契約から外す", () => {
     expect(ids).toEqual(Array.from({ length: 52 }, (_, i) => i + 1));
     expect(sec).toContain("| D-155.35 |");
     expect(sec).toContain("| D-155.44 |");
+    // 決める人の答えの記録（G60）：§155 の answer=<12 桁> が全部 decider-answers.jsonl に在る（切る段の木で pending から足した物を運ぶ）
+    const answers = new Set([...sec.matchAll(/answer=([0-9a-f]{12})/g)].map((m) => m[1]!));
+    expect(answers.size, "§155 の答えの種類（読めていない検査で緑にならないための確かめ）").toBeGreaterThanOrEqual(15);
+    const recorded = new Set(
+      read("01_hearing", "decider-answers.jsonl")
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => (JSON.parse(l) as { id: string }).id),
+    );
+    for (const a of answers) expect(recorded.has(a), `答え ${a} の記録`).toBe(true);
+    const gate = spawnSync(
+      "python3",
+      ["scripts/ci/decision_source_gate.py", "--log", "01_hearing/決定ログ_進行中.md", "--answers", "01_hearing/decider-answers.jsonl", "--label", "高本さん", "--since", "D-130"],
+      { cwd: ROOT, encoding: "utf-8" },
+    );
+    expect(gate.status, `decision_source_gate（G60）：${gate.stdout}${gate.stderr}`).toBe(0);
   });
 
   it("K924-API-012 凍結の前の確かめ：外した後も、取引先の表（clients・client_contacts・client_groups）は DB に在る（消さない・凍結の印は K-883）", async () => {

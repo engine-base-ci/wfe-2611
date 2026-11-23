@@ -577,6 +577,19 @@ describe("K-876 受ける・下見・並び", () => {
     expect(await n("select count(*) as n from guest_group_members where member_id = $1", [m.p.id])).toBe(0);
   });
 
+  it("K876-API-004 失敗（受けたとき）：ゲストの招待を、ゲストでない人（メンバーの役）や別の会社の人が受けようとすると、引き金が 22023 で落ち、受ける更新ごと戻る（accepted_member_id は空のまま・guest_group_members に行が無い）", async () => {
+    await ready();
+    const g = await group(`受け失敗${randomUUID().slice(0, 6)}`);
+    const r = await invite(admin, base([fresh("a4f")], g));
+    expect(r.status, await r.clone().text()).toBe(201);
+    const id = ((await json(r)).data as { invitations: { id: string }[] }).invitations[0]!.id;
+    for (const who of [member, outsider])
+      expect(await failsWith("update invitations set accepted_member_id = $2 where id = $1", [id, who.id]), who.id).toBe("22023");
+    const row = (await f.admin.query<{ accepted_member_id: string | null }>("select accepted_member_id from invitations where id = $1", [id])).rows[0]!;
+    expect(row.accepted_member_id).toBeNull();
+    expect(await n("select count(*) as n from guest_group_members where guest_group_id = $1", [g])).toBe(0);
+  });
+
   it("K876-API-021 抜けて戻る：前のグループの行が外れている人が別のグループの招待を受けると、今のグループは 1 つだけ（新しいグループ）", async () => {
     await ready();
     const [g1, g2] = [await group(`戻る甲${randomUUID().slice(0, 6)}`), await group(`戻る乙${randomUUID().slice(0, 6)}`)];

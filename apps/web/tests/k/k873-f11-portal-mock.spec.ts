@@ -1,7 +1,7 @@
-// K-873「段 12 の先方の場所（ゲストの場所）の部品（外枠・ホーム・依頼を出す・依頼のやり取り・見せてもらったチケット・招待直後・ログイン切れ）と、下絵 21 状態の描き手を本線に入れる」の試験
+// K-873「段 12 のゲストの場所（ゲストの場所）の部品（外枠・ホーム・依頼を出す・依頼のやり取り・見せてもらったチケット・招待直後・ログイン切れ）と、下絵 21 状態の描き手を本線に入れる」の試験
 //   （実 Chrome と、ファイルを読む試験・実装より先に積む）。
 //   的：/dev/mock/f11/<pt-の状態>。部品は features/F11/portal/{frame,home,request,work}.tsx（見た目だけ・値は props）。描き手 render-cp.tsx は K-871 の空の形を本物に替える。
-//   先方の場所は社内の外枠（Shell）を使わない。口は呼ばない（網の手前で 599）。本人の Bridge（127.0.0.1:38617）は 404。固定の待ちは使わない。検収の画面は作らない（D-155.44）
+//   ゲストの場所は社内の外枠（Shell）を使わない。口は呼ばない（網の手前で 599）。本人の Bridge（127.0.0.1:38617）は 404。固定の待ちは使わない。検収の画面は作らない（D-155.44）
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,7 +14,7 @@ const PORTAL = join(WEB, "features/F11/portal");
 const MOCKS_SRC = join(PLACE, "mocks.tsx");
 const RENDER_SRC = join(PLACE, "render-cp.tsx");
 
-/** 先方の場所の下絵の状態（pt-・21）と、持ち主の画面の葉（mocks.tsx の ticket と同じ） */
+/** ゲストの場所の下絵の状態（pt-・21）と、持ち主の画面の葉（mocks.tsx の ticket と同じ） */
 const PT_OWNER: Record<string, string> = {
   "pt-home": "K-911",
   "pt-home-empty": "K-911",
@@ -90,11 +90,11 @@ test("K873-MK-002 部品は見た目だけ：portal の 4 つの部品は口を�
   expect(px, px.join(" / ")).toEqual([]);
 });
 
-test("K873-MK-003 検収と取引先の字が 0：portal の部品と render-cp.tsx（注を除く）に「検収」「取引先」「確認してほしい」が無い", () => {
+test("K873-MK-003 検収・取引先・呼び名の字が 0：portal の部品と render-cp.tsx（注を除く）に「検収」「取引先」「確認してほしい」「クライアント」「先方の人」が無い", () => {
   expect(readdirSync(PORTAL).filter((f) => /\.tsx$/.test(f)).sort()).toEqual(["frame.tsx", "home.tsx", "request.tsx", "work.tsx"]);
   for (const f of [...PARTS, RENDER_SRC]) {
     const s = noComments(readFileSync(f, "utf8"));
-    for (const w of ["検収", "取引先", "確認してほしい"]) expect(s.includes(w), `${f} に ${w}`).toBe(false);
+    for (const w of ["検収", "取引先", "確認してほしい", "クライアント", "先方の人"]) expect(s.includes(w), `${f} に ${w}`).toBe(false);
   }
 });
 
@@ -170,6 +170,8 @@ test("K873-UI-009 依頼を出す・誤りと途中（pt-new-attach-bad・pt-new
   await expect(page.getByText("依頼を出せませんでした", { exact: true })).toBeVisible();
   await openState(page, "pt-new-sent", 1440);
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
+  await expect(page.getByText("ENGINE BASE に届きました。", { exact: false })).toBeVisible();
+  await expect(page.getByText("担当", { exact: false })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "やり取りに戻る", exact: true })).toBeVisible();
 });
 
@@ -179,6 +181,9 @@ test("K873-UI-010 依頼のやり取り（pt-req・pt-req-accepted・pt-req-decl
   await expect(page.getByRole("heading", { level: 1, name: "12 月分の作業報告書もほしい", exact: true })).toBeVisible();
   await openState(page, "pt-req-accepted", 1440);
   await expect(page.getByText("ENGINE BASE が依頼を受けました", { exact: true })).toBeVisible();
+  // ゲストに期限・担当は見せない（D-155.41）：受けた帯に「期限」「担当」の字が無い
+  await expect(page.getByText("期限", { exact: false })).toHaveCount(0);
+  await expect(page.getByText("担当", { exact: false })).toHaveCount(0);
   await openState(page, "pt-req-declined", 1440);
   await expect(page.getByText("この依頼は受けられませんでした", { exact: true })).toBeVisible();
   await openState(page, "pt-req-other", 1440);

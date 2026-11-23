@@ -31,7 +31,7 @@ REMOVED = ("CuList", "CuPage", "CuShare", "CuReview", "CpReview", "EdClient", "E
 KENSHU_WORDS = ("検収", "確かめてもらう", "確認してほしいもの", "OK／直してほしい")
 # 「取引先」の字を持ち越してよい絵（段 5・段 10・設定の持ち物。K-925 は字を直さず各段に申し送る）
 CARRY = {
-    "ApprovalsFocus", "Create", "EdApproval", "EdDeleteWs", "EdMove", "EdPlan",
+    "ApprovalsFocus", "Create", "EdApproval", "EdDeleteWs", "EdMove", "EdParent", "EdPlan",
     "EdRule", "EdSection", "EdTypeChange", "KnEdit", "KnHome", "KnImport",
     "KnLinks", "KnNew", "KnPage", "KnProposal", "List", "LsBulk",
     "LsFilter", "LsSave", "LsView", "MbCreate", "MbKnowledge", "MbMenu",
@@ -92,14 +92,15 @@ class Words(unittest.TestCase):
         self.assertEqual(bad, [], bad[:10])
 
     def test_K925_DS_005_clients_word_only_in_carry(self) -> None:
-        """「取引先」の字が残る絵は CARRY（段 5・段 10・設定の持ち物）の中だけ。この葉が直す絵と外した絵のほかは、左のメニューの 1 項目も含めて 0。この葉が触る作り手に「取引先」が無い"""
+        """「取引先」の字が残る絵は CARRY（段 5・段 10・設定の持ち物）の中だけ。この葉が直す絵と外した絵のほかは、左のメニューの 1 項目も含めて 0。この葉が触る作り手（cu・on・edwire・shellfix。mb・linkfix は持ち越しの絵の字を持つので外す）に「取引先」が無い"""
         pics = pictures()
         have = {n for n, s in pics.items() if "取引先" in s}
         self.assertEqual(sorted(have - CARRY), [], sorted(have - CARRY))
         for n in FIXED:
             self.assertNotIn("取引先", pics[n], n)
         src = gen_sources()
-        for f in ("cu.py", "on.py", "mb.py", "edwire.py", "linkfix.py", "shellfix.py"):
+        # mb.py（MbCreate・MbMenu・MbKnowledge）と linkfix.py（KnPage への行き先の字）の「取引先」は持ち越しの絵の字（段 5・段 10）。外した絵の名前が無いことは DS-002・003 が見る
+        for f in ("cu.py", "on.py", "edwire.py", "shellfix.py"):
             self.assertNotIn("取引先", src[f], f)
 
     def test_K925_DS_006_guest_words(self) -> None:

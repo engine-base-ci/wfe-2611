@@ -165,7 +165,7 @@ describe("K-892 1 件を読む（getClientRequest）", () => {
     expect(Object.keys(m[0]!).sort()).toEqual(["at", "id", "name", "side", "text"]);
   });
 
-  it("K892-API-009 can_act・pc_connected：届け先で edit できる人は can_act true・見えるだけの人は false。見ている人に生きている Bridge があれば pc_connected true・失効した Bridge・別の人の Bridge は false", async () => {
+  it("K892-API-009 can_act・pc_connected：届け先で edit できる人は can_act true・見えるだけの人は false。見ている人に生きている PC（75 秒の知らせ）があれば pc_connected true・失効した PC・失効していないが静かな PC・別の人の PC は false", async () => {
     const w = await world(f, "009");
     const a = await guest(f, w, "山田", w.gA);
     const rid = await request(f, w, w.gA, a, {});
@@ -177,6 +177,8 @@ describe("K-892 1 件を読む（getClientRequest）", () => {
     expect(await flags(w.viewer)).toEqual([false, false]);
     await bridge(f, w, w.staff, { revoked: true });
     expect(await flags(w.staff)).toEqual([true, false]);
+    await bridge(f, w, w.staff, { quiet: true });
+    expect(await flags(w.staff), "失効していなくても 75 秒より前から静かな PC は false").toEqual([true, false]);
     await bridge(f, w, w.boss);
     expect(await flags(w.staff), "別の人の Bridge").toEqual([true, false]);
     await bridge(f, w, w.staff);
@@ -358,6 +360,8 @@ describe("K-892 表と守り（DB）", () => {
     expect(row.payload).toMatchObject({ request_id: ok.rid, extra: 1 });
     expect(row.dedupe_key).toBe(`client_request.replied:m1:${a.id}`);
     expect(row.sent_at).not.toBeNull();
+    // 中だけで使う関数なので、アプリの役には execute を渡さない（本線の決まり 0092・D-128.171）
+    await expect(f.pool.query("select app.client_request_notify_author($1, 'client_request.replied', '{}'::jsonb)", [ok.rid])).rejects.toMatchObject({ code: "42501" });
     await f.admin.query("update members set deleted_at = now() where id = $1", [left.id]);
     for (const [by, label] of [[left, "抜けた"], [susp, "止めた"], [out, "グループから外れた"], [notGuest, "ゲストでない"]] as const) {
       expect((await call(by, label)).v, label).toBeNull();

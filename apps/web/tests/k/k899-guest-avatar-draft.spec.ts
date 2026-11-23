@@ -1,6 +1,7 @@
 // K-899「画面：届いた依頼の分身の案を口につなぐ」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f11/rq-new（案つき・PS2）・rq-new-ps0（PC なし・PS0）。ログイン・外枠は本物。届いた依頼の口と「案を作る」の口だけを網の手前で差し替える。
-//   答えの形は 11_tickets/K-898.md の「読む答えの形」。「案を作る」の口 POST …/draft は K-896 の仮の名前。
+//   答えの形は 11_tickets/K-898.md の「読む答えの形」（K-892 の確定）。「案を作る」の口 requestClientRequestDraft（POST …/draft・201 { data: { job_id } }）は K-896 の確定。
+//   案が届く道：押した後、画面が 5 秒おきに getClientRequest を読み直し（最大 2 分）、案が入れば出す（K899-UI-015・016・時計を固定して進める）。
 //   本人の Bridge（127.0.0.1:38617）は 404。固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { loginAs } from "../_lib/api";
@@ -11,15 +12,25 @@ test.use({ timezoneId: "Asia/Tokyo" });
 
 const RID = "0193c5a0-0000-7000-8000-0000000f0001";
 const BODY = "いつもありがとうございます。12 月分の作業報告書もいただけますか。";
+/** K-892 の確定の形：ticket_draft は { title, kind, owner, due（YYYY-MM-DD）, cost, route_name }・届け先の案は route_suggestion { name, reason } */
 const DRAFT = {
   title: "セイコー様 12 月分の作業報告書を作って送る",
   kind: "作業報告",
-  owner: "高本（分身が実行）",
-  due: "12/26",
+  owner: "高本",
+  due: "2026-12-26",
   cost: "保守契約の範囲内（追加費用なし）",
   route_name: "EG 営業",
-  why: "分身の案：作業報告書は保守契約の仕事なので 営業",
 };
+const SUGGEST = { name: "EG 営業", reason: "作業報告書は保守契約の仕事なので 営業" };
+const QUESTIONS = ["報告書の形は 11 月分と同じでよいか", "宛先は山田様か鈴木様か"];
+const MEMBERS = [
+  { id: "m-takamoto", display_name: "高本 聖斗", kind_id: "human" },
+  { id: "m-sato", display_name: "佐藤 花子", kind_id: "human" },
+];
+const SCOPES = [
+  { id: "g-eg", name: "営業", ticket_prefix: "EG" },
+  { id: "g-jd", name: "受託開発", ticket_prefix: "JD" },
+];
 const REPLY = "鈴木様 承知しました。12/26 までにお送りします。";
 
 interface World {
@@ -30,6 +41,11 @@ interface World {
   calls: { method: string; path: string; body: unknown }[];
   once: { draft?: Reply };
   hold: boolean;
+  /** 「案を作る」を押した後、この回数目の読みで later の案が入る（無ければ入らない） */
+  later: { draft: typeof DRAFT; reply: string } | null;
+  arriveAtRead: number;
+  pendingReads: number;
+  posted: boolean;
 }
 const world = (o: Partial<World> = {}): World => ({
   pc: true,
@@ -39,8 +55,20 @@ const world = (o: Partial<World> = {}): World => ({
   calls: [],
   once: {},
   hold: false,
+  later: null,
+  arriveAtRead: 2,
+  pendingReads: 0,
+  posted: false,
   ...o,
 });
+/** 今読むと見える案：今ある案か、押した後 arriveAtRead 回目の読みから届く案（later） */
+function seen(w: World): { draft: typeof DRAFT | null; reply: string | null } {
+  if (w.later && w.posted) {
+    w.pendingReads++;
+    if (w.pendingReads >= w.arriveAtRead) return w.later;
+  }
+  return { draft: w.draft, reply: w.reply };
+}
 const posts = (w: World) => w.calls.filter((c) => c.method === "POST" && /\/draft$/.test(c.path));
 const send = (route: Route, r: Reply) => route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
 
@@ -49,15 +77,24 @@ async function mockWorld(page: Page, w: World) {
   await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route, req) => {
     const p = new URL(req.url()).pathname;
     const method = req.method();
+    if (p === "/api/v1/members") return send(route, ok(MEMBERS, { limit: 200 }));
+    if (p === "/api/v1/scopes") return send(route, ok(SCOPES, { limit: 200, writable: ["g-eg", "g-jd"] }));
     if (!/^\/api\/v1\/client_requests/.test(p)) return send(route, ok([]));
     w.calls.push({ method, path: p, body: req.postData() });
     if (method === "GET" && p === "/api/v1/client_requests")
       return send(route, ok({ items: [{ id: RID, title: "12 月分の作業報告書もほしい", from_name: "鈴木 健太 様", group_name: "セイコー株式会社（ゲスト）", route_name: "EG 営業", created_at: "2026-11-23T01:20:00Z", state: "new" }], counts: { live: 1 } }));
-    if (method === "GET")
-      return send(route, ok({ request: { id: RID, title: "12 月分の作業報告書もほしい", from_name: "鈴木 健太 様", group_name: "セイコー株式会社（ゲスト）", route_name: "EG 営業", body: w.body, state: "new", created_at: "2026-11-23T01:20:00Z" }, messages: [], routes: [{ id: "g-eg", name: "EG 営業" }], can_act: true, pc_connected: w.pc, ...(w.draft ? { ticket_draft: w.draft } : {}), ...(w.reply ? { reply_draft: w.reply } : {}) }));
+    if (method === "GET") {
+      const up = seen(w);
+      return send(route, ok({ request: { id: RID, title: "12 月分の作業報告書もほしい", from_name: "鈴木 健太 様", group_name: "セイコー株式会社（ゲスト）", route_name: "EG 営業", body: w.body, state: "new", created_at: "2026-11-23T01:20:00Z" }, messages: [], routes: [{ id: "g-eg", name: "EG 営業" }], can_act: true, pc_connected: w.pc, ticket_draft: up.draft, reply_draft: up.reply, questions: up.draft ? QUESTIONS : [], route_suggestion: up.draft ? SUGGEST : null }));
+    }
     if (method === "POST" && /\/draft$/.test(p)) {
       if (w.hold) return never();
-      return send(route, w.once.draft ?? ok({ job_id: "job-1" }, 201));
+      const once = w.once.draft;
+      delete w.once.draft;
+      if (once) return send(route, once);
+      w.posted = true;
+      w.pendingReads = 0;
+      return send(route, ok({ job_id: "job-1" }, 201));
     }
     return send(route, ok({}));
   });
@@ -100,10 +137,12 @@ test("K899-UI-002 案つき：題名・種別・担当・期限・費用・届�
   await open(page, world());
   const c = card(page);
   await expect(c.getByRole("heading", { name: /高本のAI のチケットの案/ })).toBeVisible();
-  for (const v of [DRAFT.title, DRAFT.kind, DRAFT.owner, DRAFT.due, DRAFT.cost, DRAFT.route_name, DRAFT.why]) {
+  // 期限は YYYY-MM-DD を「M/D」に直して出す・届け先は route_suggestion の名前と理由の 1 行
+  for (const v of [DRAFT.title, DRAFT.kind, DRAFT.owner, "12/26", DRAFT.cost, SUGGEST.name, SUGGEST.reason]) {
     await expect(c.getByText(v, { exact: false }).first()).toBeVisible();
   }
   await expect(page.getByText("分身が先方に聞きたいこと：", { exact: true })).toBeVisible();
+  for (const q of QUESTIONS) await expect(page.getByText(q, { exact: false }).first()).toBeVisible();
 });
 
 test("K899-UI-003 返事の下書きは直せて、送るまで口は呼ばれない", async ({ page }) => {
@@ -172,7 +211,10 @@ test("K899-UI-009 案は小窓の初期値に入る・手書きの題名と期�
   await page.getByRole("button", { name: "チケットを作る", exact: true }).click();
   const d = page.getByRole("dialog", { name: "チケットを作る", exact: true });
   await expect(d.getByRole("textbox", { name: "題", exact: false })).toHaveValue(DRAFT.title);
-  await expect(d.getByRole("textbox", { name: "期限", exact: false })).toHaveValue(DRAFT.due);
+  await expect(d.getByRole("textbox", { name: "期限", exact: false })).toHaveValue("12/26");
+  // 担当は名前から選び肢の人を 1 人に引き当てる（owner「高本」＝表示名の頭の語が同じ人が 1 人だけ）・グループは届け先の案と同じ名前の書けるグループ
+  await expect(d.getByRole("combobox", { name: "担当", exact: true })).toContainText("高本 聖斗");
+  await expect(d.getByRole("combobox", { name: "グループ", exact: true })).toContainText("営業");
   await d.getByRole("button", { name: "やめる", exact: true }).click();
   // PC なし：手書き
   await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -225,3 +267,54 @@ for (const width of [375, 768, 1440]) {
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
   });
 }
+
+test("K899-UI-015 案が届く：「案を作る」の後 5 秒おきに読み直し、案が入れば出す（作っている間の文は消え・案が届いたら読み直しを止める）", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-11-23T09:00:00+09:00") });
+  const w = world({ draft: null, reply: null, later: { draft: DRAFT, reply: REPLY }, arriveAtRead: 2 });
+  await open(page, w);
+  await page.getByRole("button", { name: "案を作る", exact: true }).click();
+  await expect(page.getByText("案を作っています…", { exact: true })).toBeVisible();
+  const reads = () => w.calls.filter((c) => c.method === "GET" && /\/client_requests\/[^/]+$/.test(c.path)).length;
+  const before = reads();
+  await page.clock.runFor(5_000);
+  await page.clock.runFor(5_000);
+  await expect(card(page).getByText(DRAFT.title, { exact: false })).toBeVisible();
+  await expect(page.getByText("案を作っています…", { exact: true })).toHaveCount(0);
+  await expect(reply(page)).toHaveValue(REPLY);
+  const after = reads();
+  expect(after - before, "案が届くまで 1〜2 回だけ読む").toBeLessThanOrEqual(2);
+  expect(after - before).toBeGreaterThanOrEqual(1);
+  await page.clock.runFor(30_000);
+  expect(reads(), "届いたら読み直しを止める").toBe(after);
+});
+
+test("K899-UI-016 案が 2 分たっても来ない：文「案がまだ届いていません。もう一度「案を作る」を押してください。」が出て読み直しを止め、ボタンが押し直せる形に戻る", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-11-23T09:00:00+09:00") });
+  const w = world({ draft: null, reply: null });
+  await open(page, w);
+  await page.getByRole("button", { name: "案を作る", exact: true }).click();
+  await expect(page.getByText("案を作っています…", { exact: true })).toBeVisible();
+  await page.clock.runFor(125_000);
+  await expect(page.getByText("案がまだ届いていません。もう一度「案を作る」を押してください。", { exact: true })).toBeVisible();
+  const reads = w.calls.filter((c) => c.method === "GET" && /\/client_requests\/[^/]+$/.test(c.path)).length;
+  expect(reads, "5 秒おき・最大 24 回の読み直し（2 分）").toBeLessThanOrEqual(26);
+  await page.clock.runFor(60_000);
+  expect(w.calls.filter((c) => c.method === "GET" && /\/client_requests\/[^/]+$/.test(c.path)).length).toBe(reads);
+  await expect(page.getByRole("button", { name: "案を作る", exact: true })).toBeEnabled();
+});
+
+test("K899-UI-017 「案を作る」の口の断り：409・E-GST-142（案をもう作っている）は「案を作っています…」に変わり読み直す／409・E-GST-141（PC がつながっていない）は「PC がつながると分身が案を出します」／409・E-GST-140（もう決まっている）は「この依頼はもう決まっています」", async ({ page }) => {
+  const e142: Reply = { status: 409, body: { error: "conflict", code: "E-GST-142", details: [] } };
+  const w = world({ draft: null, reply: null, once: { draft: e142 } });
+  await open(page, w);
+  await page.getByRole("button", { name: "案を作る", exact: true }).click();
+  await expect(page.getByText("案を作っています…", { exact: true })).toBeVisible();
+  w.once.draft = { status: 409, body: { error: "conflict", code: "E-GST-141", details: [] } };
+  await page.reload();
+  await page.getByRole("button", { name: "案を作る", exact: true }).click();
+  await expect(page.getByText("PC がつながると分身が案を出します", { exact: true })).toBeVisible();
+  w.once.draft = { status: 409, body: { error: "conflict", code: "E-GST-140", details: [] } };
+  await page.reload();
+  await page.getByRole("button", { name: "案を作る", exact: true }).click();
+  await expect(page.getByText("この依頼はもう決まっています", { exact: true })).toBeVisible();
+});

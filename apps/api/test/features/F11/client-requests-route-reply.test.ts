@@ -23,6 +23,7 @@ let f: Fixture;
 beforeAll(async () => {
   f = await makeFixture([]);
   await useHooks(f, "client-requests-route-reply");
+  await useHooks(f, "client-requests-read"); // K893-API-008 が GET /client_requests/:id（K-892 の口）で変えた後の読みを見る
 }, 60_000);
 afterAll(async () => {
   await f?.close();

@@ -1,7 +1,7 @@
-// K-913「画面：先方の場所で見せてもらったチケットを口につなぐ」の画面の試験（実 Chrome・実装より先に積む）。
+// K-913「画面：ゲストの場所で見せてもらったチケットを口につなぐ」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f11/pt-work・pt-work-request・pt-work-hidden（本番と同じ部品 features/F11/portal/work.tsx）。
 //   ログインは本物の人（person・loginAs）。画面のログインの解決（/api/auth-ext/me）だけゲスト（役割 requester）の答えにする（形は K-875 に合わせる）。
-//   先方の場所の口は網の手前で差し替える。答えの形は 11_tickets/K-913.md の「読む答えの形」。チャットに書く口の住所は K-882 の仮の名前に合わせた。
+//   ゲストの場所の口は網の手前で差し替える。答えの形は 11_tickets/K-913.md の「読む答えの形」。チャットに書く口の住所は K-882 の仮の名前に合わせた。
 //   本人の Bridge（127.0.0.1:38617）は 404。固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { loginAs } from "../_lib/api";
@@ -20,8 +20,8 @@ interface Msg {
   name: string;
   at: string;
   text: string;
-  from_request?: boolean;
-  internal?: boolean;
+  /** K-882 の確定：依頼から来た書き込みにだけ `from_request: true` の鍵が付く（false の行には鍵が無い） */
+  from_request?: true;
 }
 const CHAT: Msg[] = [
   { id: "c1", side: "we", name: "高本さん（ENGINE BASE）", at: "10/30 17:50", text: "作業を始めました。できたらここでお知らせします。" },
@@ -42,6 +42,7 @@ interface World {
   fromRequest: boolean;
   messages: Msg[];
   extra: Record<string, unknown>;
+  detail: string | null;
   calls: Call[];
   once: { get?: Reply; post?: Reply };
   hold: boolean;
@@ -53,6 +54,7 @@ const world = (o: Partial<World> = {}): World => ({
   fromRequest: false,
   messages: CHAT,
   extra: {},
+  detail: null,
   calls: [],
   once: {},
   hold: false,
@@ -72,7 +74,7 @@ async function mockWorld(page: Page, w: World) {
     if (!p.startsWith("/api/v1/portal")) return send(route, ok([]));
     w.calls.push({ method, path: p, body: req.postData() });
     if (p === "/api/v1/portal")
-      return send(route, ok({ group_name: GROUP, me: { label: "山田 花子 様（経理部）", initial: "山" }, first_visit: false, requests: [], tickets: [] }));
+      return send(route, ok({ group_name: GROUP, tenant_name: "ENGINE BASE", me: { name: "山田 花子", initial: "山" }, first_visit: false, requests: [], tickets: [] }));
     if (p === "/api/v1/portal/notices") return send(route, ok([]));
     if (method === "GET" && p === `/api/v1/portal/tickets/${TID}`) {
       await w.gate;
@@ -80,7 +82,7 @@ async function mockWorld(page: Page, w: World) {
         route,
         w.once.get ??
           ok({
-            ticket: { id: TID, title: w.title, stage: w.stage, body: "セイコー様に 11 月分の保守費を請求し、11/30 までに入金していただく。", detail: "請求書は 11 月分の保守費と追加対応 2 回分。宛名は経理部 山田様。", from_request: w.fromRequest, ...w.extra },
+            ticket: { id: TID, title: w.title, stage: w.stage, body: "セイコー様に 11 月分の保守費を請求し、11/30 までに入金していただく。", detail: w.detail ?? "請求書は 11 月分の保守費と追加対応 2 回分。宛名は経理部 山田様。", from_request: w.fromRequest, ...w.extra },
             messages: w.fromRequest ? [...FROM_REQ, ...w.messages] : w.messages,
           }),
       );
@@ -179,11 +181,11 @@ test("K913-UI-004 社内の欄を出さない：口が返しても担当・期�
   }
 });
 
-test("K913-UI-005 社内向けの書き込みはやり取りに出ない", async ({ page }) => {
-  const internal: Msg = { id: "i1", side: "we", name: "佐藤", at: "今", text: "社内メモ：先方には見せない", internal: true };
-  await open(page, world({ messages: [...CHAT, internal] }));
-  await expect(sec(page, "このチケットのやり取り")).toContainText("作業を始めました");
-  await expect(page.getByText("社内メモ：先方には見せない", { exact: false })).toHaveCount(0);
+test("K913-UI-005 詳細が空のとき：口が空の字を返す（詳細の区画が無い）と、詳細の区画は出て「詳細はまだありません」と書く（下絵に無い字・区画を隠さない）", async ({ page }) => {
+  await open(page, world({ detail: "" }));
+  await expect(title(page)).toBeVisible();
+  await expect(sec(page, "詳細")).toContainText("詳細はまだありません");
+  await expect(sec(page, "本文")).toContainText("11 月分の保守費を請求し");
 });
 
 test("K913-UI-006 依頼から作ったチケット：やり取りの頭に依頼のやり取り・普通のチケットには無い", async ({ page }) => {
@@ -245,8 +247,8 @@ test("K913-UI-010 見せていないチケットを直に開く（404）：見�
   await expect(page).toHaveURL(/\/portal$/);
 });
 
-test("K913-UI-011 開いている間に見せるのをやめられた：書こうとすると見られない形に切り替わる", async ({ page }) => {
-  const w = world({ once: { post: err(404, "NOT_FOUND") } });
+test("K913-UI-011 開いている間に見せるのをやめられた（書く口が 404・E-GST-060）：書こうとすると下絵の「この仕事は見られません」の形に切り替わる（口の文「このチケットは見られません」は出さない）", async ({ page }) => {
+  const w = world({ once: { post: err(404, "E-GST-060") } });
   await open(page, w);
   await reply(page).fill("もう一件お願いします。");
   await sendBtn(page).click();
@@ -301,7 +303,7 @@ test("K913-UI-016 外枠：社内の Shell は無く、帯と下の一文があ�
   await open(page, world());
   await expect(page.locator(".k-shell")).toHaveCount(0);
   await expect(page.locator(".k-f11p-head")).toContainText(GROUP);
-  await expect(page.locator(".k-f11p-head")).toContainText("山田 花子 様（経理部）");
+  await expect(page.locator(".k-f11p-head")).toContainText("山田 花子 様");
   await expect(page.getByText("この場所で見えるのは、ENGINE BASE が見せると決めたものだけです", { exact: true })).toBeVisible();
 });
 

@@ -64,6 +64,8 @@ const job = (n: number, firstLine: string, more = ""): Record<string, unknown> =
   conversation_id: null,
   kind: "client_request_draft",
 });
+/** 余計な口の見張りに使う合図の仕事の番号（各試験の仕事は 1〜6） */
+const SENTINEL = 9;
 const reports = () => hits.filter((h) => /\/client-request-draft$/.test(h.path));
 const paths = () => hits.map((h) => h.path);
 let gone = 0;
@@ -79,8 +81,12 @@ async function run(list: Record<string, unknown>[], until: () => boolean, rep: n
   const stop = startLoop({ apiBase: base, sessionId: () => mine, health: async () => ({}), onChange: () => undefined, onGone: () => void gone++ });
   const t0 = Date.now();
   while (!until() && Date.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 50));
-  await new Promise((r) => setTimeout(r, 150)); // 余計な口が後から来ないかを見る短い間（出来事は待ち終わっている）
+  // 余計な口が後から来ないかを見る：輪が続けて取る合図の仕事（SENTINEL）の結果が届くまで待つ。輪は仕事を 1 件ずつ順に処理するので、
+  // 合図より前の余計な口はこの時点で届き終わっている（固定の待ちは置かない）。合図の分は数えない。輪が止まった（401 で onGone）ときは合図を待たない
+  jobs.push(job(SENTINEL, JSON.stringify(GOOD)));
+  while (gone === 0 && !hits.some((h) => h.path.includes(JOB_ID(SENTINEL))) && Date.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 50));
   stop();
+  hits = hits.filter((h) => !h.path.includes(JOB_ID(SENTINEL)));
 }
 const noConversation = () => {
   const bad = paths().filter((p) => /\/(finish|entries|partial|progress|ask|answer2|steers)$/.test(p));

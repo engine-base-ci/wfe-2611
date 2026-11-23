@@ -1,7 +1,7 @@
-// K-911「画面：先方の場所（/portal）の外枠とホームを口につなぐ」の画面の試験（実 Chrome・実装より先に積む）。
+// K-911「画面：ゲストの場所（/portal）の外枠とホームを口につなぐ」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f11/pt-home・pt-home-empty・pt-home-loading・pt-home-failed・pt-home-notice・pt-welcome・pt-session-expired（本番と同じ部品 features/F11/portal/*）。
 //   ログインは本物の人（person・loginAs）。画面のログインの解決（/api/auth-ext/me）だけ、ゲスト（役割 requester）の答えにする（形は K-875 に合わせる）。
-//   先方の場所の口（getPortalHome・listPortalNotices）は網の手前で差し替える。答えの形は 11_tickets/K-911.md の「読む答えの形」。
+//   ゲストの場所の口（getPortalHome・listPortalNotices）は網の手前で差し替える。答えの形は 11_tickets/K-911.md の「読む答えの形」。
 //   本人の Bridge（127.0.0.1:38617）は 404。固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { loginAs } from "../_lib/api";
@@ -11,7 +11,11 @@ import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 test.use({ timezoneId: "Asia/Tokyo" });
 
 const GROUP = "セイコー株式会社（ゲスト）";
-const ME = { label: "山田 花子 様（経理部）", initial: "山" };
+/** getPortalHome の me（K-906 の確定：鍵は name・initial）。画面は「山田 花子 様」の字にして帯に出す（所属は口が返さないので出さない） */
+const ME = { name: "山田 花子", initial: "山" };
+const ME_LABEL = "山田 花子 様";
+/** 会社の名前は口の tenant_name（会社ごとに違う・K-906 の確定）。画面に直書きしない */
+const TENANT = "ENGINE BASE";
 const REQS = [
   { id: "0193c5a0-0000-7000-8000-0000000a0001", title: "12 月分の作業報告書もほしい", from_name: "鈴木 健太 様", created_at: "2026-11-23T01:20:00Z", badge: "返事あり" },
   { id: "0193c5a0-0000-7000-8000-0000000a0002", title: "来年 1 月から請求書の宛先を変えたい", from_name: "山田 花子 様", created_at: "2026-11-23T02:30:00Z", badge: "返事あり" },
@@ -25,6 +29,7 @@ const TICKETS = [
 const NOTICE = { id: "n1", title: "メンテナンスのお知らせ", body: "11/10 の夜（22:00〜23:00）、この場所を一時的に使えません。" };
 
 interface World {
+  tenant: string;
   requests: typeof REQS;
   tickets: typeof TICKETS;
   first: boolean;
@@ -33,7 +38,7 @@ interface World {
   gate?: Promise<void>;
   calls: string[];
 }
-const world = (o: Partial<World> = {}): World => ({ requests: REQS, tickets: TICKETS, first: false, notices: [], once: {}, calls: [], ...o });
+const world = (o: Partial<World> = {}): World => ({ tenant: TENANT, requests: REQS, tickets: TICKETS, first: false, notices: [], once: {}, calls: [], ...o });
 const count = (w: World, p: string) => w.calls.filter((c) => c === p).length;
 const send = (route: Route, r: Reply) => route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
 
@@ -46,7 +51,7 @@ async function mockWorld(page: Page, w: World) {
     if (p === "/api/v1/portal") {
       w.calls.push(p);
       await w.gate;
-      return send(route, w.once.home ?? ok({ group_name: GROUP, me: ME, first_visit: w.first, requests: w.requests, tickets: w.tickets }));
+      return send(route, w.once.home ?? ok({ group_name: GROUP, tenant_name: w.tenant, me: ME, first_visit: w.first, requests: w.requests, tickets: w.tickets }));
     }
     if (p === "/api/v1/portal/notices") {
       w.calls.push(p);
@@ -62,7 +67,7 @@ async function open(page: Page, w: World, width = 1440) {
   await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
   expect((await page.goto("/portal"))?.status()).toBe(200);
 }
-const home = (page: Page) => page.getByRole("heading", { name: "ENGINE BASE とのやり取り", level: 1, exact: true });
+const home = (page: Page, tenant = TENANT) => page.getByRole("heading", { name: `${tenant} とのやり取り`, level: 1, exact: true });
 const box = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 const overflowX = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -215,7 +220,7 @@ test("K911-UI-015 外枠：社内の Shell は無く、帯に名前・下に一�
   const head = page.locator(".k-f11p-head");
   await expect(head).toContainText("ENGINE BASE");
   await expect(head).toContainText(GROUP);
-  await expect(head).toContainText(ME.label);
+  await expect(head).toContainText(ME_LABEL);
   await expect(page.getByText("この場所で見えるのは、ENGINE BASE が見せると決めたものだけです", { exact: true })).toBeVisible();
 });
 
@@ -260,7 +265,7 @@ test("K911-UI-019 開き直すたびに口は 1 回ずつ", async ({ page }) => 
   expect(count(w, "/api/v1/portal/notices")).toBe(2);
 });
 
-test("K911-UI-020 暗いテーマ：帯と箱の文字と背景が 4.5:1 以上", async ({ page }) => {
+test("K911-UI-020 暗い設定でもゲストの場所は明るい配色のまま（色の明暗を使わない・K-873）：帯と箱の背景が明るく、文字との比が 4.5:1 以上", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.addInitScript(() => window.localStorage.setItem("kaname.theme", "dark"));
   await open(page, world());
@@ -272,14 +277,25 @@ test("K911-UI-020 暗いテーマ：帯と箱の文字と背景が 4.5:1 以上"
       return 0.2126 * f(m[0]!) + 0.7152 * f(m[1]!) + 0.0722 * f(m[2]!);
     };
     const out: number[] = [];
+    const bgs: number[] = [];
     for (const sel of [".k-f11p-head", ".k-f11p-card"]) {
       const el = document.querySelector(sel) as HTMLElement;
       const s = getComputedStyle(el);
       const a = lum(s.color);
       const b = lum(s.backgroundColor.startsWith("rgba(0, 0, 0, 0)") ? getComputedStyle(document.body).backgroundColor : s.backgroundColor);
       out.push((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+      bgs.push(b);
     }
-    return Math.min(...out);
+    return { ratio: Math.min(...out), bg: Math.min(...bgs) };
   });
-  expect(ratio).toBeGreaterThanOrEqual(4.5);
+  expect(ratio.ratio).toBeGreaterThanOrEqual(4.5);
+  expect(ratio.bg, "暗い設定でも背景は明るいまま").toBeGreaterThanOrEqual(0.5);
+});
+
+test("K911-UI-022 会社の名前は口の tenant_name から出る：別の会社のゲストには別の名前（見出し・帯・下の一文に「ENGINE BASE」が出ない）", async ({ page }) => {
+  await open(page, world({ tenant: "株式会社ミナト" }));
+  await expect(home(page, "株式会社ミナト")).toBeVisible();
+  await expect(page.locator(".k-f11p-head")).toContainText("株式会社ミナト");
+  await expect(page.getByText("この場所で見えるのは、株式会社ミナト が見せると決めたものだけです", { exact: true })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("ENGINE BASE");
 });

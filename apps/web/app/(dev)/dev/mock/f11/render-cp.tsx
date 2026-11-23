@@ -1,6 +1,6 @@
 "use client";
-// 段 12 の下絵（先方の人の側・クライアントの場所）の描き手。描き手 C が書く。関数の名前と引数は変えない
-//   値は features/F11/portal/ の部品へ渡すだけ。社内の Shell は使わない（クライアントの場所の外枠 PortalFrame）
+// 段 12 の下絵（ゲストの側・ゲストの場所）の描き手。描き手 C が書く。関数の名前と引数は変えない
+//   値は features/F11/portal/ の部品へ渡すだけ。社内の Shell は使わない（ゲストの場所の外枠 PortalFrame）
 import type { ReactNode } from "react";
 import { PortalFrame, SUZUKI, YAMADA } from "@/features/F11/portal/frame";
 import { HomeBody } from "@/features/F11/portal/home";
@@ -24,7 +24,7 @@ const NewPage = ({ ps, phase }: { ps: "PS0" | "PS2"; phase?: Parameters<typeof N
   </Page>
 );
 
-// クライアントの場所は社内の外枠（Shell）を使わないので、色の明暗は今は使わない（引数は render.tsx と合わせる）
+// ゲストの場所は社内の外枠（Shell）を使わないので、色の明暗は今は使わない（引数は render.tsx と合わせる）
 export function renderCp(id: string, _theme: Theme): ReactNode | null {
   void _theme;
   switch (id) {

@@ -7,7 +7,9 @@
 //     書いたら担当者の受け箱（notifications・inapp・ticket.message）に 1 件。メールは送らない。証跡 ticket.guest_message_posted（ticket_id・message_id だけ）
 // DB（migration 20261127098200_portal_ticket_chat.sql）:
 //   ticket_messages.guest_visible（boolean・not null）… 見せたチケットに見せた後で書いた post に引き金が自動で true を付ける（明示の値はそのまま）
-//   app.portal_ticket_messages(tid) … ゲストに見えるチケットの「印が付いた post（社内の人と自分のグループのゲストの物）」を古い順に [{ id, side, name, at, text }]。見えなければ null
+//   ticket_messages.from_request（boolean・not null・既定 false）… 依頼から来た書き込み（K-894 が true で入れる）
+//   app.portal_ticket_messages(tid) … ゲストに見えるチケットの「印が付いた post（社内の人と自分のグループのゲストの物）」を古い順に [{ id, side, name, at, text }]（from_request が true の行にだけ from_request: true を足す）。見えなければ null
+//   app.ticket_timeline_item … 段 7 の読む関数の 1 件の message に、from_request が true の行にだけ from_request: true を足す
 //   app.portal_ticket_message_post(tid, body) … 口の中身（42501＋E-GST-060 で断る）
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { randomUUID } from "node:crypto";
@@ -61,6 +63,7 @@ interface Msg {
   name: string;
   at: string;
   text: string;
+  from_request?: true;
 }
 interface World {
   tenantId: string;
@@ -117,12 +120,12 @@ const chat = async (
   t: string,
   by: Person | null,
   text: string,
-  o: { kind?: string; visible?: boolean; deleted?: boolean; ago?: string } = {},
+  o: { kind?: string; visible?: boolean; deleted?: boolean; ago?: string; fromRequest?: boolean } = {},
 ): Promise<{ id: string; visible: boolean }> => {
   const r = await f.admin.query<{ id: string; guest_visible: boolean }>(
-    `insert into ticket_messages (tenant_id, ticket_id, author_member_id, kind, body, guest_visible, deleted_at, created_at)
-     values ($1, $2, $3, $4, $5, $6, $7, now() - $8::interval) returning id, guest_visible`,
-    [w.tenantId, t, by?.id ?? null, o.kind ?? "post", text, o.visible ?? null, o.deleted ? new Date() : null, o.ago ?? "0 seconds"],
+    `insert into ticket_messages (tenant_id, ticket_id, author_member_id, kind, body, guest_visible, deleted_at, created_at, from_request)
+     values ($1, $2, $3, $4, $5, $6, $7, now() - $8::interval, $9) returning id, guest_visible`,
+    [w.tenantId, t, by?.id ?? null, o.kind ?? "post", text, o.visible ?? null, o.deleted ? new Date() : null, o.ago ?? "0 seconds", o.fromRequest ?? false],
   );
   return { id: r.rows[0]!.id, visible: r.rows[0]!.guest_visible };
 };
@@ -130,6 +133,17 @@ const asGuest = (w: World, p: Person): TenantContext => ({ tenantId: w.tenantId,
 const asMember = (w: World, p: Person): TenantContext => ({ tenantId: w.tenantId, userId: p.id, role: "member", stepUpAt: null });
 const readMsgs = async (w: World, p: Person, t: string): Promise<Msg[] | null> =>
   withTenant(f.pool, asGuest(w, p), async (cl) => (await cl.query<{ v: Msg[] | null }>("select app.portal_ticket_messages($1) as v", [t])).rows[0]!.v);
+interface TItem {
+  kind: string;
+  actor: { id: string } | null;
+  message: (Record<string, unknown> & { body: string }) | null;
+}
+/** 社内の人が段 7 の読む関数（app.ticket_timeline）で 1 チケットのスレッドを読む */
+const timeline = async (w: World, p: Person, t: string): Promise<TItem[]> =>
+  withTenant(f.pool, asMember(w, p), async (cl) => {
+    const v = (await cl.query<{ v: { items: TItem[] } }>("select app.ticket_timeline($1, 50, null, null, 'all') as v", [t])).rows[0]!.v;
+    return v.items;
+  });
 const post = (t: string, body: unknown, p: Person | null, role: "member" | "client" = "client", headers: Record<string, string> = {}) =>
   f.req("POST", `/portal/tickets/${t}/messages`, { body, headers: { ...(p ? f.as(p, role) : {}), ...headers } });
 const n = async (sql: string, p: unknown[] = []) => Number((await f.admin.query<{ n: string }>(sql, p)).rows[0]!.n);
@@ -151,7 +165,7 @@ async function failOn(table: string, cond: string, fn: () => Promise<void>): Pro
 }
 
 describe("K-882 ゲストが読む（app.portal_ticket_messages）", () => {
-  it("K882-API-001 読む：社内の人 2 件・ゲスト 2 件（同じグループ）の印付きの書き込みは古い順 4 件。鍵はちょうど id・side・name・at・text・社内の人は we・ゲストは they・name は表示名。何も書かない", async () => {
+  it("K882-API-001 読む：社内の人 2 件・ゲスト 2 件（同じグループ）の印付きの書き込みは古い順 4 件。鍵はちょうど id・side・name・at・text（依頼から来た行が無いので鍵は増えない）・社内の人は we・ゲストは they・name は表示名。何も書かない", async () => {
     const w = await world();
     const g = await gg(w, "Ａ社");
     const [a, a2] = [await guest(w, "山田", g), await guest(w, "鈴木", g)];
@@ -256,6 +270,49 @@ describe("K-882 見せた後に書いた物が自動で見える（引き金）"
     await unshare(t, g);
     expect(await n("select count(*) as n from ticket_messages where ticket_id = $1 and guest_visible", [t]), "印は消えない").toBe(2);
     expect(await readMsgs(w, a, t), "でも今は見えない").toBeNull();
+  });
+
+  it("K882-API-023 依頼から来た書き込み（ゲストの読み）：from_request を true で入れた 1 件だけに from_request: true が付き、ほかの行には鍵が無い。同じグループのゲストには本文も見え、別のグループのゲストには見えない。列は boolean・null でなく、書く口の書き込みは false のまま", async () => {
+    const w = await world();
+    const g = await gg(w, "Ｑ社");
+    const g2 = await gg(w, "Ｒ社");
+    const [a, other] = [await guest(w, "山田", g), await guest(w, "別の人", g2)];
+    const t = await ticket(w);
+    await share(w, t, g);
+    await share(w, t, g2);
+    await chat(w, t, a, "依頼の本文です", { visible: true, fromRequest: true, ago: "3 hours" });
+    await chat(w, t, w.staff, "依頼への返事です", { visible: true, fromRequest: true, ago: "2 hours" });
+    await chat(w, t, w.staff, "ここからチケットのやり取り", { ago: "1 hour" });
+    const m = (await readMsgs(w, a, t))!;
+    expect(m.map((x) => [x.text, x.from_request ?? null])).toEqual([
+      ["依頼の本文です", true],
+      ["依頼への返事です", true],
+      ["ここからチケットのやり取り", null],
+    ]);
+    expect(Object.keys(m[2]!).sort()).toEqual(["at", "id", "name", "side", "text"]);
+    expect((await readMsgs(w, other, t))!.map((x) => x.text), "別のグループのゲストの書き込みは見えない").toEqual(["依頼への返事です", "ここからチケットのやり取り"]);
+    const col = (
+      await f.admin.query<{ data_type: string; is_nullable: string; column_default: string | null }>(
+        "select data_type, is_nullable, column_default from information_schema.columns where table_schema = 'public' and table_name = 'ticket_messages' and column_name = 'from_request'",
+      )
+    ).rows[0];
+    expect([col?.data_type, col?.is_nullable, col?.column_default]).toEqual(["boolean", "NO", "false"]);
+    const written = await post(t, { body: "ゲストが書いた" }, a);
+    expect(written.status).toBe(201);
+    expect(await n("select count(*) as n from ticket_messages where ticket_id = $1 and from_request", [t])).toBe(2);
+  });
+
+  it("K882-API-024 依頼から来た書き込み（社内の読み）：段 7 の読む関数で読むと、from_request を true で入れた 1 件の message にだけ from_request: true があり、ほかの書き込みの message には鍵が無い", async () => {
+    const w = await world();
+    const g = await gg(w, "Ｓ社");
+    const a = await guest(w, "山田", g);
+    const t = await ticket(w);
+    await share(w, t, g);
+    await chat(w, t, a, "依頼の本文です", { visible: true, fromRequest: true, ago: "2 hours" });
+    await chat(w, t, w.staff, "普通の書き込み", { ago: "1 hour" });
+    const posts = (await timeline(w, w.boss, t)).filter((x) => x.kind === "post");
+    const byBody = Object.fromEntries(posts.map((x) => [x.message!.body, x.message!["from_request"] ?? null]));
+    expect(byBody).toEqual({ 依頼の本文です: true, 普通の書き込み: null });
   });
 
   it("K882-API-007 列：ticket_messages.guest_visible は boolean・null でない。ゲストの印を書かずに入れた行にも値が入る", async () => {
@@ -496,18 +553,19 @@ describe("K-882 ゲストが書く（postPortalTicketMessage）", () => {
     expect(await inbox(w.assignee.id, t)).toBe(1);
   });
 
-  it("K882-API-019 守り：ゲストが書いた物は社内の読みに混ざる（kind post・author がゲスト）。見せていない別のチケットには増えない", async () => {
+  it("K882-API-019 守り：ゲストが書いた post を社内の人が段 7 の読む関数（app.ticket_timeline）で読むと 1 件で出る（kind post・書いた人はゲスト）。message の鍵は増えない。見せていない別のチケットのスレッドは 0 件", async () => {
     const w = await world();
     const g = await gg(w, "Ｒ社");
     const a = await guest(w, "山田", g);
     const [t, other] = [await ticket(w), await ticket(w)];
     await share(w, t, g);
     await post(t, { body: "社内の人にも見える" }, a);
-    const seen = await withTenant(f.pool, asMember(w, w.boss), async (cl) =>
-      (await cl.query<{ author_member_id: string; body: string }>("select author_member_id, body from ticket_messages where ticket_id = $1 and kind = 'post'", [t])).rows,
-    );
-    expect(seen).toEqual([{ author_member_id: a.id, body: "社内の人にも見える" }]);
-    expect(await rows(other)).toBe(0);
+    const items = await timeline(w, w.boss, t);
+    const posts = items.filter((x) => x.kind === "post");
+    expect(posts.map((x) => [x.actor?.id, x.message?.body])).toEqual([[a.id, "社内の人にも見える"]]);
+    expect(Object.keys(posts[0]!.message!), "鍵は増えない").not.toContain("from_request");
+    expect(Object.keys(posts[0]!.message!)).not.toContain("guest_visible");
+    expect((await timeline(w, w.boss, other)).filter((x) => x.kind === "post")).toEqual([]);
   });
 
   it("K882-API-020 守り（上限）：同じ人が上限を超えたら 429・retry_after_sec は 1〜60 の整数・no-store", async () => {
