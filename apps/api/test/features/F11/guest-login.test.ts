@@ -13,6 +13,8 @@ import { createAuth, type Auth } from "@kaname/auth";
 import { createSessionResolver } from "@kaname/auth/resolver";
 import { createPool } from "@kaname/db/pool";
 import { createRepository } from "@kaname/db/repository";
+// 作り物の秘密の値は _fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
+import { TEST_AUTH_SECRET } from "../../_fake/secrets.js";
 import { MemoryVault, SecretsGateway } from "@kaname/secrets";
 import { createApp } from "../../../src/app.js";
 import { authExt } from "../../../src/auth/ext.js";
@@ -111,7 +113,7 @@ beforeAll(async () => {
   appPool = createPool({ databaseUrl: APP_URL, max: 4 });
   const repo = await createRepository(appPool);
   const made = keepAuth(
-    createAuth({ authDatabaseUrl: AUTH_URL, appPool, secret: "test-secret-0123456789-abcdefghijklmnop", baseURL: "http://localhost:3001", webBaseURL: "http://localhost:3123", mailer: async () => undefined }),
+    createAuth({ authDatabaseUrl: AUTH_URL, appPool, secret: TEST_AUTH_SECRET, baseURL: "http://localhost:3001", webBaseURL: "http://localhost:3123", mailer: async () => undefined }),
   );
   auth = made.auth;
   authPool = made.pool;
