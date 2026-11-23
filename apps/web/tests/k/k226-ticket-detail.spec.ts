@@ -272,7 +272,7 @@ test("K226-UI-030 番号をコピーできない（クリップボードが断�
   await expect(page.getByText("番号をコピーしました")).toHaveCount(0);
 });
 
-test("K226-UI-008 まだ使えない操作（複製・ほかの操作・版と差分・パネルのやり取りと AI・子を足す・つながりを足す。本文の道具 14 個は K-571 で無くなった）：在る・aria-disabled・薄さ 0.55・押しても Enter でも何も起きない", async ({
+test("K226-UI-008 まだ使えない操作（複製・ほかの操作・版と差分・パネルの AI・子を足す・つながりを足す。本文の道具 14 個は K-571 で無くなった）：在る・aria-disabled・薄さ 0.55・押しても Enter でも何も起きない。パネルのやり取りは押せる（K-392）", async ({
   page,
 }) => {
   const writes = countWrites(page);
@@ -283,6 +283,12 @@ test("K226-UI-008 まだ使えない操作（複製・ほかの操作・版と�
   for (const n of DETAIL_LATER) await expect(main.getByRole("button", { name: n, exact: true }), n).toHaveCount(1);
   for (const n of [...DETAIL_INERT, "高本のAI"])
     await expectInert(page, main.getByRole("button", { name: n, exact: true }), n, writes);
+  // K-392：パネルのタブ「やり取り」は押せる形（aria-disabled が無い・tabIndex で飛ばさない）
+  const talk = panel(page)
+    .getByRole("navigation", { name: "パネルのタブ" })
+    .getByRole("button", { name: "やり取り", exact: true });
+  await expect(talk).not.toHaveAttribute("aria-disabled", "true");
+  await expect(talk).not.toHaveAttribute("tabindex", "-1");
 });
 
 test("K226-UI-013 パネルのタブ：項目（今いる）・やり取り・高本のAI。項目の中は 担当・日付と時間・関連・確認項目・実行の記録（最新）の順（K-571）", async ({

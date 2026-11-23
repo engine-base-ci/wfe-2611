@@ -2,7 +2,7 @@
 // 親を決める小窓（K-443・段 5 の下絵・部品先行）。値と押したときの関数を受け取って描くだけで、口は呼ばない。
 //   決め（代表に聞くことのおすすめ）：親は 3 段まで（3 段目の子は選べない）・親の期限より後にはできない（小窓に注意）・
 //   「親の担当・節目を写す」のチェックは既定で入っている・合うチケットが無くても親なしで作れる。
-//   探して 1 つ選ぶ並び（PickList・PickSearch）は、業務の型を選ぶ小窓と複製の元を選ぶ小窓も使う
+//   探して 1 つ選ぶ並び（PickList・PickSearch）は、複製の元を選ぶ小窓も使う
 import { Check, X } from "lucide-react";
 import { Button, Callout, Dialog, TextField } from "@/components/k";
 import "./parent.css";

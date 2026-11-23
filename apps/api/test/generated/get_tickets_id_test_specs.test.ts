@@ -31,7 +31,7 @@ describe("GET /api/v1/tickets/:id/test-specs", () => {
     // 本物の試験：apps/api/test/features/F4/test-spec-create.test.ts の「K434-API-007」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F4/test-spec-create.test.ts", "utf8")).toContain("K434-API-007");
   });
-  // 当てはまらない（外を呼ばない（AI も PC も呼ばない））：UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す
+  // 当てはまらない（外を呼ばない（C3 は契約の口の宣言に付いているだけ・AI も PC も呼ばない））：UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す
   it.todo("test_get_tickets_id_test_specs_upstream_failed");
   it("test_get_tickets_id_test_specs_terms_pending", () => {
     // UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない
