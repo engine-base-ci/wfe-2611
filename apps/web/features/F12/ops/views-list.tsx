@@ -119,7 +119,13 @@ export function WsListPage({ rows = WS_ROWS, query = "", pwned = 0, onPwned }: W
             名前か管理者のメールの一部で探せます。別の言い方で探すか、絞り込みを「すべて」に戻してください
           </Empty>
         ) : (
-          <RespTable caption="ワークスペースの一覧" columns={COLUMNS} rows={[...rows]} rowKey={(r) => r.id} />
+          <RespTable
+            stack="wide"
+            caption="ワークスペースの一覧"
+            columns={COLUMNS}
+            rows={[...rows]}
+            rowKey={(r) => r.id}
+          />
         )}
         <Note>
           気にかけること：止まった実行が続く・請求の期限を過ぎた・登録から 7 日たっても PC がつながらない。

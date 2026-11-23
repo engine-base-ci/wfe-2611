@@ -17,7 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 MOCK_DIR = ROOT / "apps/web/app/(dev)/dev/mock"
-MOCK_FILES = [MOCK_DIR / d / "mocks.tsx" for d in ("f12-user", "f12-ops", "f12-ops2")]
+MOCK_FILES = [MOCK_DIR / d / "mocks.tsx" for d in ("f12-user", "f12-ops", "f12-ops2", "f12-ops-setup", "f12-ops-invoice")]
 ENTRY = re.compile(r'\{\s*id: "([^"]+)",\s*no: "([^"]+)",\s*screen: "[^"]+",\s*label: "([^"]+)",')
 CUT_MD = HERE / "切り方.md"
 
@@ -261,7 +261,7 @@ def measure(shots: Path) -> str:
     names = {"over": "はみ出し", "cut": "切れ", "vfold": "縦折れ", "touch": "くっつき", "edge": "端の余白", "bfold": "ボタンの字の折れ", "align": "選択の印と字のずれ", "fixed": "固定の帯の重なり"}
     sums = {k: 0 for k in names}
     seen = 0
-    for d in ("f12-user", "f12-ops", "f12-ops2"):
+    for d in ("f12-user", "f12-ops", "f12-ops2", "f12-ops-setup", "f12-ops-invoice"):
         a = shots / "audit" / d / "audit.json"
         if not a.exists():
             continue

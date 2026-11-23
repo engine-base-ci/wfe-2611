@@ -59,7 +59,13 @@ export function TeamPage({ onAdd }: { onAdd?: () => void }) {
         }
       />
       <div className="k-op-body">
-        <RespTable caption="運営の人とできること" columns={COLUMNS} rows={[...TEAM]} rowKey={(t) => t.name} />
+        <RespTable
+          stack="wide"
+          caption="運営の人とできること"
+          columns={COLUMNS}
+          rows={[...TEAM]}
+          rowKey={(t) => t.name}
+        />
         <Note>
           運営の人はパスキーでしか入れない。値段は案を作る人と決める人を分ける（自分の案は自分で決められない。「値段を決める」ができる人が
           1

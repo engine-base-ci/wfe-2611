@@ -276,7 +276,8 @@
   padding-top: var(--k-s-md);
   min-width: 0;
 }
-@media (min-width: 1024px) {
+/* 横に並べるのは 1280 から（1024 では右の列が狭く、すぐできることのリンクが折れるため） */
+@media (min-width: 1280px) {
   .k-uh-thread-grid {
     grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
     align-items: start;

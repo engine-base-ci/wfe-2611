@@ -11,7 +11,7 @@ const out = process.argv[2];
 const head = process.argv[3] ?? "";
 const PORT = process.argv[4] ?? "3473";
 // 置き場は 3 つ（利用者・運営 1・運営 2）。状態の id から置き場を引く
-const DIRS = ["f12-user", "f12-ops", "f12-ops2"];
+const DIRS = ["f12-user", "f12-ops", "f12-ops2", "f12-ops-setup", "f12-ops-invoice"];
 const where = new Map();
 const ids = [];
 for (const d of DIRS) {

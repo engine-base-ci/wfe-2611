@@ -192,6 +192,12 @@
   line-height: var(--k-lh-body-sm);
   color: var(--k-on-surface-variant);
 }
+/* 注記の頭の印（パスキーの指など）は字と同じ行に置く（全体の svg は塊になるため） */
+.k-op-note-text > svg {
+  display: inline-block;
+  height: calc(var(--k-text-body-sm) * var(--k-lh-body-sm));
+  vertical-align: top;
+}
 .k-op-facts {
   margin: 0;
 }
@@ -390,6 +396,7 @@
 .k-op-bullets {
   margin: 0;
   padding: var(--k-c-section-list-pad);
+  list-style: disc;
   font-size: var(--k-text-body-sm);
   line-height: var(--k-lh-body-sm);
   color: var(--k-on-surface-variant);

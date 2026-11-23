@@ -19,14 +19,16 @@ export interface RespTableProps<R> {
   columns: RespColumn<R>[];
   rows: R[];
   rowKey: (row: R) => string;
+  /** 列の多い表は "wide"：置き場が 1024 未満でも組にする（既定は 720 未満で組） */
+  stack?: "wide";
 }
 
-export function RespTable<R>({ caption, columns, rows, rowKey }: RespTableProps<R>) {
+export function RespTable<R>({ caption, columns, rows, rowKey, stack }: RespTableProps<R>) {
   const title = columns.find((c) => c.card === "title") ?? columns[0];
   const rest = columns.filter((c) => c !== title && c.card !== "hide" && c.card !== "action");
   const acts = columns.filter((c) => c.card === "action");
   return (
-    <div className="k-f12-rt">
+    <div className="k-f12-rt" {...(stack ? { "data-stack": stack } : {})}>
       <div className="k-f12-rt-table">
         <Table
           caption={caption}
