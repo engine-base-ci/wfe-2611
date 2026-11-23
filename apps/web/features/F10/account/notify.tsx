@@ -32,7 +32,6 @@ const EVENTS: readonly Ev[] = [
   { name: "分身が止まった・落ちて直せない", detail: "PC が切れた・ログイン情報が切れた など", bell: true, mail: true },
   { name: "分身が実行を終えた", detail: "やったことは分身の部屋でも見られる", bell: true, mail: false },
   { name: "自分が担当・承認するチケットが動いた", detail: "状態・期限の変化", bell: true, mail: false },
-  { name: "覚えたいこと・直す案が出た", detail: "分身の部屋・ナレッジ", bell: true, mail: false },
   { name: "新しい端末で入った", detail: "安全のため止められない", bell: true, mail: true, fixed: true },
 ];
 const WS = ["株式会社ENGINE BASE", "高本 聖斗（個人）", "京蟻システム"];

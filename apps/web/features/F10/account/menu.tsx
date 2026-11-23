@@ -49,7 +49,7 @@ export function MeMenuPanel() {
         </span>
       </div>
       <div className="k-f10a-sep" />
-      <Item name="分身の部屋" hint="高本のAI ・ 覚えたいこと 4" />
+      <Item name="分身の部屋" hint="高本のAI" />
       <Item name="自分の設定" hint="名前・ログイン・PC・預けたログイン情報・知らせ" href="/account" />
       <Item name="自分の使った量" hint="使った量は、あとで見られるようになります" />
       <div className="k-f10a-sep" />
