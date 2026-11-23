@@ -1,18 +1,23 @@
-// K-876「ゲストのグループの置き場：ゲストのグループの表・ゲスト（役割 requester の人）がどのグループに入るか・既にあるグループの一覧を読む口・
-//   招待にゲストのグループと依頼が届く社内のグループを持たせる」の単体の試験（口と DB・本物の Postgres・本物の行の守り・口の入口は createApp と契約の op・
-//   偽の画面のログイン・メールは試験の偽）。行 ID（K876-API-…）は 11_tickets/K-876.md の表の行と 1 対 1。
-//   口の振る舞いは葉の hooks のファイルの register（K-326）：apps/api/src/hooks/workspace-invitations.ts（K-419・K-876 が直す）と apps/api/src/hooks/guest-groups.ts（K-876 が作る）。
+// K-876「ゲストのグループの置き場：ゲストのグループの表・作る口（名前と依頼が届く社内のグループ）・ゲスト（役割 requester の人）がどのグループに入るか・
+//   既にあるグループの一覧を読む口・招待にゲストのグループを持たせる（招待は依頼の届け先を持たない）」の単体の試験
+//   （口と DB・本物の Postgres・本物の行の守り・口の入口は createApp と契約の op・偽の画面のログイン・メールは試験の偽）。
+//   行 ID（K876-API-…）は 11_tickets/K-876.md の表の行と 1 対 1。
+//   口の振る舞いは葉の hooks のファイルの register（K-326）：apps/api/src/hooks/workspace-invitations.ts（K-419・K-876 が直す）・
+//   apps/api/src/hooks/workspace-invitation-link.ts（K-421・段 9・直さない）・apps/api/src/hooks/guest-groups.ts（K-876 が作る）。
 // 試験が決める形（契約は 05_flow/screen_api.d/K-419.py（直す）と K-876.py（足す）で書く）:
-//   createInvitations  POST /invitations ← { emails, scope_id（依頼が届く社内のグループ）, role_key（"requester" が足される）, message?,
-//                                            guest_group_id?（uuid）, guest_group_name?（1〜80 字）}
-//     role_key が requester のときは guest_group_id か guest_group_name のどちらか 1 つだけが要る。ほかの役のときはどちらも持てない（422）
-//     201 { data: { invitations: [{ id, email, expires_at, mail }] } }（前と同じ形）
-//   listGuestGroups    GET /guest-groups → 200 { data: { groups: [{ id, name, guests: [{ id, name, email, suspended }], invitations: [{ id, email, left_days }] }] } }
-//     名前の順。消したグループ・別の会社のグループ・抜けたゲストは出ない。members の view（会社全体）を持つ人だけ（社内の人）
+//   createGuestGroup   POST /guest-groups ← { name（前後の空白を取って 1〜80 字）, request_scope_id（依頼が届く社内のグループ）}
+//                      → 201 { data: { group: { id, name, request_scope: { id, name } } } }
+//   createInvitations  POST /invitations ← { emails, role_key（"requester" が足される）, message?,
+//                                            scope_id?（requester 以外は要る・requester は持てない）, guest_group_id?（requester は要る・ほかは持てない）}
+//                      → 201 { data: { invitations: [{ id, email, expires_at, mail }] } }（前と同じ形）。招待は依頼の届け先を持たない
+//   listGuestGroups    GET /guest-groups → 200 { data: { groups: [{ id, name, request_scope: { id, name } | null, guests: [{ id, name, email, suspended }],
+//                                                                   invitations: [{ id, email, left_days }] }] } }
+//     名前の順。消したグループ・別の会社のグループ・抜けたゲストは出ない。members の view か invite を持つ人（社内の人）だけ
 // DB（migration 20261127097600_guest_groups.sql）:
-//   guest_groups（name・name_key＝表記ゆらぎをそろえた鍵・消していない物は会社の中で一意）・guest_group_members（1 人は 1 つのグループ・届け先 request_scope_id）・
-//   invitations.guest_group_id（役割 requester の招待だけ）・招待が受けられたとき（accepted_member_id）にグループへ入れる引き金・
-//   app.invitation_preview2 は requester の招待にゲストのグループの名前を返す・app.workspace_members はゲストを出さない
+//   guest_groups（name・name_key＝表記ゆらぎをそろえた鍵・消していない物は会社の中で一意・request_scope_id＝依頼が届く社内のグループ）・
+//   guest_group_members（1 人は 1 つのグループ）・invitations.guest_group_id（役割 requester の招待だけ）・
+//   招待が受けられたとき（accepted_member_id）にグループへ入れる引き金・app.invitation_preview2 は requester の招待にゲストのグループの名前を返す・
+//   app.workspace_members はゲストを出さない
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -32,7 +37,7 @@ import { makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..", "..", "..", "..");
 const HOOKS = join(HERE, "..", "..", "..", "src", "hooks");
-const HOOK_FILES = ["workspace-invitations.ts", "guest-groups.ts"].map((n) => join(HOOKS, n));
+const HOOK_FILES = ["workspace-invitations.ts", "workspace-invitation-link.ts", "guest-groups.ts"].map((n) => join(HOOKS, n));
 const ERRORS = (
   JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
     errors: { id: string; message: string }[];
@@ -90,14 +95,15 @@ const ready = async () => {
 };
 const fresh = (tag: string) => `${tag}-${randomUUID().slice(0, 8)}@guest.example`;
 const invite = (p: Person, body: Record<string, unknown>) => req("POST", "/invitations", { body, headers: as(p) });
-const base = (emails: string[], o: Record<string, unknown> = {}) => ({
+/** ゲストとして招く体（既にあるグループを選ぶ。招待は依頼の届け先 scope_id を持たない） */
+const base = (emails: string[], g: string, o: Record<string, unknown> = {}) => ({
   emails,
-  scope_id: T.rootScope,
   role_key: "requester",
   message: NOTE,
-  guest_group_name: `株式会社${randomUUID().slice(0, 6)}`,
+  guest_group_id: g,
   ...o,
 });
+const mkGroup = (p: Person, body: Record<string, unknown>) => req("POST", "/guest-groups", { body, headers: as(p) });
 const n = async (sql: string, p: unknown[] = []) => Number((await f.admin.query<{ n: string }>(sql, p)).rows[0]!.n);
 const one = async <R = Record<string, unknown>>(sql: string, p: unknown[] = []) =>
   (await f.admin.query(sql, p)).rows[0] as R;
@@ -119,18 +125,25 @@ const failsWith = async (sql: string, params: unknown[] = []): Promise<string> =
     return String((e as { code?: unknown }).code ?? e);
   }
 };
-const group = async (name: string, o: { tenant?: string; deleted?: boolean } = {}): Promise<string> =>
+/** ゲストのグループを 1 つ DB に直に作る（届け先は同じ会社のいちばん上のグループ・o.scope で変える） */
+const group = async (name: string, o: { tenant?: string; deleted?: boolean; scope?: string } = {}): Promise<string> =>
   (
     await one<{ id: string }>(
-      "insert into guest_groups (tenant_id, name, deleted_at) values ($1, $2, $3) returning id",
-      [o.tenant ?? T.tenantId, name, o.deleted ? new Date() : null],
+      "insert into guest_groups (tenant_id, name, request_scope_id, deleted_at) values ($1, $2, $3, $4) returning id",
+      [
+        o.tenant ?? T.tenantId,
+        name,
+        o.scope ?? ((o.tenant ?? T.tenantId) === T.tenantId ? T.rootScope : O.rootScope),
+        o.deleted ? new Date() : null,
+      ],
     )
   ).id;
-const putIn = async (g: string, p: Person, scope = T.rootScope): Promise<void> => {
-  await f.admin.query(
-    "insert into guest_group_members (tenant_id, guest_group_id, member_id, request_scope_id) values ($1, $2, $3, $4)",
-    [p.tenantId, g, p.id, scope],
-  );
+const putIn = async (g: string, p: Person): Promise<void> => {
+  await f.admin.query("insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)", [
+    p.tenantId,
+    g,
+    p.id,
+  ]);
 };
 async function failOn(table: string, cond: string, fn: () => Promise<void>): Promise<void> {
   const name = `k876_fail_${randomUUID().replaceAll("-", "")}`;
@@ -162,7 +175,7 @@ beforeAll(async () => {
     resolve: withDevice(web, createDeviceResolver(f.pool)) as never,
     contract: { hooks, limits },
   });
-  for (const op of ["getWorkspaceMembers", "createInvitations", "listGuestGroups"]) limits[op] = 10_000;
+  for (const op of ["getWorkspaceMembers", "createInvitations", "createInvitationLink", "listGuestGroups", "createGuestGroup"]) limits[op] = 10_000;
   T = await f.company(WS, "EG");
   O = await f.company("K876 の別の会社", "OT");
   await f.admin.query("update scopes set name = '営業' where id = $1", [T.rootScope]);
@@ -217,36 +230,37 @@ describe("K-876 DB：ゲストのグループの置き場", () => {
         )
       ).rows.map((r) => r.column_name);
     expect(await cols("guest_groups")).toEqual(
-      ["created_at", "created_by", "deleted_at", "id", "name", "name_key", "tenant_id", "updated_at", "updated_by"].sort(),
-    );
-    expect(await cols("guest_group_members")).toEqual(
       [
         "created_at",
         "created_by",
         "deleted_at",
-        "guest_group_id",
         "id",
-        "member_id",
+        "name",
+        "name_key",
         "request_scope_id",
         "tenant_id",
         "updated_at",
         "updated_by",
       ].sort(),
     );
+    expect(await cols("guest_group_members")).toEqual(
+      ["created_at", "created_by", "deleted_at", "guest_group_id", "id", "member_id", "tenant_id", "updated_at", "updated_by"].sort(),
+    );
     expect(await cols("invitations")).toContain("guest_group_id");
     const g = await group(`株式会社${randomUUID().slice(0, 6)}`);
     const row = (role: string, gid: string | null) =>
       failsWith(
         "insert into invitations (tenant_id, email, scope_id, role_id, token_hash, expires_at, guest_group_id) values ($1, $2, $3, $4, $5, now() + interval '7 days', $6)",
-        [T.tenantId, fresh("c"), T.rootScope, role, sha256(randomUUID()), gid],
+        [T.tenantId, fresh("c"), role === "requester" ? null : T.rootScope, role, sha256(randomUUID()), gid],
       );
     expect(await row("member", g)).toBe("23514");
     expect(await row("requester", g)).toBe("ok");
     expect(await row("member", null)).toBe("ok");
   });
 
-  it("K876-API-002 名前の形：空・空白だけ・81 字は 23514。80 字は入る（前後の空白は名前に含めない）", async () => {
-    const put = (name: string) => failsWith("insert into guest_groups (tenant_id, name) values ($1, $2)", [T.tenantId, name]);
+  it("K876-API-002 名前の形：空・空白だけ・81 字は 23514。80 字は入る", async () => {
+    const put = (name: string) =>
+      failsWith("insert into guest_groups (tenant_id, name, request_scope_id) values ($1, $2, $3)", [T.tenantId, name, T.rootScope]);
     for (const bad of ["", "   ", "あ".repeat(81)]) expect(await put(bad), JSON.stringify(bad)).toBe("23514");
     expect(await put("い".repeat(80))).toBe("ok");
   });
@@ -254,31 +268,35 @@ describe("K-876 DB：ゲストのグループの置き場", () => {
   it("K876-API-003 名前の重なり（表記ゆらぎ）：全角半角・大文字小文字・空白の違いだけの名前は同じ会社の中で 23505。別の会社・消した物と同じ名前は入る", async () => {
     const stem = `ＫＡＢＣ${randomUUID().slice(0, 4)}`;
     await group(`株式会社${stem}`);
-    const dup = (name: string) => failsWith("insert into guest_groups (tenant_id, name) values ($1, $2)", [T.tenantId, name]);
+    const dup = (name: string, tenant = T.tenantId, scope = T.rootScope) =>
+      failsWith("insert into guest_groups (tenant_id, name, request_scope_id) values ($1, $2, $3)", [tenant, name, scope]);
     const half = `株式会社${stem}`.replace(/[Ａ-Ｚａ-ｚ０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
     expect(await dup(half)).toBe("23505");
     expect(await dup(half.toLowerCase())).toBe("23505");
     expect(await dup(`株式会社 ${half.slice(4)}　`)).toBe("23505");
-    expect(await failsWith("insert into guest_groups (tenant_id, name) values ($1, $2)", [O.tenantId, half])).toBe("ok");
+    expect(await dup(half, O.tenantId, O.rootScope)).toBe("ok");
     const gone = await group(`消した${randomUUID().slice(0, 6)}`, { deleted: true });
     const goneName = (await one<{ name: string }>("select name from guest_groups where id = $1", [gone])).name;
     expect(await dup(goneName)).toBe("ok");
   });
 
-  it("K876-API-004 入れるのは同じ会社の役割ゲストの人だけ：メンバー・別の会社の人・別の会社のグループ・別の会社の届け先は 22023", async () => {
+  it("K876-API-004 入れるのは同じ会社の役割ゲストの人だけ：メンバー・別の会社の人・別の会社のグループは 22023。届け先が別の会社の社内のグループなのも 22023", async () => {
     const g = await group(`株式会社${randomUUID().slice(0, 6)}`);
     const og = await group(`別${randomUUID().slice(0, 6)}`, { tenant: O.tenantId });
     const guest = await make("g4", "ゲスト 4", { role: "requester" });
-    const add = (gid: string, p: Person, scope: string | null) =>
-      failsWith(
-        "insert into guest_group_members (tenant_id, guest_group_id, member_id, request_scope_id) values ($1, $2, $3, $4)",
-        [p.tenantId, gid, p.id, scope],
-      );
-    expect(await add(g, member, T.rootScope)).toBe("22023");
-    expect(await add(g, outsider, null)).toBe("22023");
-    expect(await add(og, guest, T.rootScope)).toBe("22023");
-    expect(await add(g, guest, O.rootScope)).toBe("22023");
-    expect(await add(g, guest, T.rootScope)).toBe("ok");
+    const add = (gid: string, p: Person) =>
+      failsWith("insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)", [p.tenantId, gid, p.id]);
+    expect(await add(g, member)).toBe("22023");
+    expect(await add(g, outsider)).toBe("22023");
+    expect(await add(og, guest)).toBe("22023");
+    expect(await add(g, guest)).toBe("ok");
+    expect(
+      await failsWith("insert into guest_groups (tenant_id, name, request_scope_id) values ($1, $2, $3)", [
+        T.tenantId,
+        `届け先${randomUUID().slice(0, 6)}`,
+        O.rootScope,
+      ]),
+    ).toBe("22023");
   });
 
   it("K876-API-005 1 人は 1 つのグループ：重ねて入れると 23505。外した（deleted_at）後は別のグループに入れる", async () => {
@@ -296,56 +314,138 @@ describe("K-876 DB：ゲストのグループの置き場", () => {
     expect(await asApp(admin, "select id from guest_groups where id = $1", [g])).toBe(1);
     expect(await asApp(member, "select id from guest_groups where id = $1", [g])).toBe(0);
     expect(await asApp(outsider, "select id from guest_groups where id = $1", [g])).toBe(0);
-    expect(await asApp(member, "insert into guest_groups (tenant_id, name) values ($1, 'x')", [T.tenantId])).toBe("denied");
+    expect(
+      await asApp(member, "insert into guest_groups (tenant_id, name, request_scope_id) values ($1, 'x', $2)", [T.tenantId, T.rootScope]),
+    ).toBe("denied");
     expect(await asApp(member, "update guest_groups set name = 'y' where id = $1", [g])).toBe(0);
     expect(await asApp(admin, "update guest_groups set name = $2 where id = $1", [g, `守り直${randomUUID().slice(0, 6)}`])).toBe(1);
   });
 });
 
-describe("K-876 招く口：ゲストのグループ", () => {
-  it("K876-API-007 新しいグループへ招く：201・招待は role_id requester・guest_group_id 付き・scope_id は届け先・グループが 1 つ作られ・証跡 invitation.created と guest_group.created が 1 行ずつ（宛ての全部は載せない）", async () => {
+describe("K-876 ゲストのグループを作る口（createGuestGroup）", () => {
+  it("K876-API-007 作る：201・名前は前後の空白を取って入る・届け先 request_scope_id が付く・答えは request_scope の id と名前を持つ・証跡 guest_group.created が 1 行（名前は載せない）", async () => {
     await ready();
-    const e = fresh("a7");
     const name = `新しい株式会社${randomUUID().slice(0, 6)}`;
-    const r = await invite(admin, base([e], { guest_group_name: name, scope_id: JD }));
+    const r = await mkGroup(admin, { name: `  ${name} `, request_scope_id: JD });
     expect(r.status, await r.clone().text()).toBe(201);
-    const inv = ((await json(r)).data as { invitations: { id: string; email: string }[] }).invitations[0]!;
-    const row = await one<{ role_id: string; guest_group_id: string; scope_id: string }>(
-      "select role_id, guest_group_id, scope_id from invitations where id = $1",
-      [inv.id],
-    );
-    expect(row).toMatchObject({ role_id: "requester", scope_id: JD });
-    expect(await one("select name, tenant_id from guest_groups where id = $1", [row.guest_group_id])).toEqual({
+    const g = ((await json(r)).data as { group: { id: string; name: string; request_scope: { id: string; name: string } } }).group;
+    expect(Object.keys(g).sort()).toEqual(["id", "name", "request_scope"]);
+    expect(g).toMatchObject({ name, request_scope: { id: JD, name: "受託開発" } });
+    expect(await one("select name, tenant_id, request_scope_id from guest_groups where id = $1", [g.id])).toEqual({
       name,
       tenant_id: T.tenantId,
+      request_scope_id: JD,
     });
-    expect(await n("select count(*) as n from audit_events where tenant_id = $1 and action = 'guest_group.created' and target_id = $2", [T.tenantId, row.guest_group_id])).toBe(1);
+    const ev = await one<{ payload: Record<string, unknown> }>(
+      "select payload from audit_events where tenant_id = $1 and action = 'guest_group.created' and target_id = $2",
+      [T.tenantId, g.id],
+    );
+    expect(ev.payload).toEqual({ request_scope_id: JD });
+  });
+
+  it("K876-API-008 同じ名前（表記ゆらぎを含む）：409・E-GST-002（欄・details なし）・グループは増えない", async () => {
+    await ready();
+    const stem = `重複${randomUUID().slice(0, 6)}`;
+    await group(`株式会社${stem}`);
+    const before = await n("select count(*) as n from guest_groups where tenant_id = $1", [T.tenantId]);
+    const r = await mkGroup(admin, { name: ` 株式会社　${stem.toUpperCase()} `, request_scope_id: T.rootScope });
+    expect(r.status, await r.clone().text()).toBe(409);
+    const b = await json(r);
+    expect(b["code"]).toBe("E-GST-002");
+    expect(b["message"]).toBe(msg("E-GST-002"));
+    expect(b.details).toBeUndefined();
+    expect(await n("select count(*) as n from guest_groups where tenant_id = $1", [T.tenantId])).toBe(before);
+  });
+
+  it("K876-API-009 届け先の社内のグループが無い・消した・別の会社・知らない id：404・E-GST-003（欄・details なし）・何も作らない", async () => {
+    await ready();
+    const gone = (
+      await f.admin.query<{ id: string }>(
+        "insert into scopes (tenant_id, parent_id, name, ticket_prefix, deleted_at) values ($1, $2, '消した届け先', 'XX', now()) returning id",
+        [T.tenantId, T.rootScope],
+      )
+    ).rows[0]!.id;
+    for (const id of [gone, O.rootScope, randomUUID()]) {
+      const name = `届け先なし${randomUUID().slice(0, 6)}`;
+      const r = await mkGroup(admin, { name, request_scope_id: id });
+      expect(r.status, id).toBe(404);
+      const b = await json(r);
+      expect(b["code"]).toBe("E-GST-003");
+      expect(b["message"]).toBe(msg("E-GST-003"));
+      expect(b.details).toBeUndefined();
+      expect(await n("select count(*) as n from guest_groups where tenant_id = $1 and name = $2", [T.tenantId, name])).toBe(0);
+    }
+  });
+
+  it("K876-API-010 形の誤り（422・VALIDATION_ERROR・欄つき）：名前が無い・空白だけ・81 字・届け先が無い・uuid でない・知らない欄。どれも何も作らない", async () => {
+    await ready();
+    const before = await n("select count(*) as n from guest_groups where tenant_id = $1", [T.tenantId]);
+    const ok = { name: `形${randomUUID().slice(0, 6)}`, request_scope_id: T.rootScope };
+    const cases: [string, Record<string, unknown>][] = [
+      ["名前が無い", { request_scope_id: T.rootScope }],
+      ["空白だけ", { ...ok, name: "   " }],
+      ["81 字", { ...ok, name: "あ".repeat(81) }],
+      ["届け先が無い", { name: ok.name }],
+      ["uuid でない", { ...ok, request_scope_id: "営業" }],
+      ["知らない欄", { ...ok, guest_ids: [] }],
+    ];
+    for (const [label, body] of cases) {
+      const r = await mkGroup(admin, body);
+      expect(r.status, label).toBe(422);
+      expect(((await json(r)).details ?? []).length, label).toBeGreaterThan(0);
+    }
+    expect(await n("select count(*) as n from guest_groups where tenant_id = $1", [T.tenantId])).toBe(before);
+  });
+
+  it("K876-API-011 権限：管理者と招く権限を付けたメンバーは作れる（201）。マネージャー・普通のメンバー・ゲストの文脈は 403・ログインしていない人は 401（何も作らない）", async () => {
+    await ready();
+    const guest = await make("g11", "ゲスト 11", { role: "requester" });
+    const body = () => ({ name: `権限${randomUUID().slice(0, 6)}`, request_scope_id: T.rootScope });
+    expect((await mkGroup(admin, body())).status).toBe(201);
+    expect((await mkGroup(inviter, body())).status).toBe(201);
+    const before = await n("select count(*) as n from guest_groups where tenant_id = $1", [T.tenantId]);
+    for (const [who, role] of [
+      [mgr, "member"],
+      [member, "member"],
+      [guest, "client"],
+    ] as const) {
+      const r = await req("POST", "/guest-groups", { body: body(), headers: as(who, role) });
+      expect(r.status, who.email).toBe(403);
+    }
+    expect((await req("POST", "/guest-groups", { body: body() })).status).toBe(401);
+    expect(await n("select count(*) as n from guest_groups where tenant_id = $1", [T.tenantId])).toBe(before);
+  });
+});
+
+describe("K-876 招く口：ゲストのグループ", () => {
+  it("K876-API-012 既にあるグループへ招く：201・招待は role_id requester・guest_group_id 付き・scope_id（依頼の届け先）は持たない・グループの数は変わらない・証跡 invitation.created の payload に role と guest_group_id（宛ては載せない）", async () => {
+    await ready();
+    const g = await group(`既存${randomUUID().slice(0, 6)}`);
+    const before = await n("select count(*) as n from guest_groups where tenant_id = $1", [T.tenantId]);
+    const e = fresh("a12");
+    const r = await invite(admin, base([e], g));
+    expect(r.status, await r.clone().text()).toBe(201);
+    const inv = ((await json(r)).data as { invitations: { id: string }[] }).invitations[0]!;
+    expect(await one("select role_id, guest_group_id, scope_id from invitations where id = $1", [inv.id])).toEqual({
+      role_id: "requester",
+      guest_group_id: g,
+      scope_id: null,
+    });
+    expect(await n("select count(*) as n from guest_groups where tenant_id = $1", [T.tenantId])).toBe(before);
     const ev = await one<{ payload: Record<string, unknown> }>(
       "select payload from audit_events where tenant_id = $1 and action = 'invitation.created' and target_id = $2",
       [T.tenantId, inv.id],
     );
-    expect(ev.payload).toMatchObject({ role: "requester", guest_group_id: row.guest_group_id });
+    expect(ev.payload).toMatchObject({ role: "requester", guest_group_id: g });
     expect(JSON.stringify(ev.payload)).not.toContain(e);
   });
 
-  it("K876-API-008 既にあるグループへ招く：guest_group_id を選ぶと新しいグループは作らない（会社のグループ数は変わらない）。招待は同じグループに付く", async () => {
+  it("K876-API-013 メール：件名と本文に、招いた人・ワークスペース・ゲストのグループ名・役割「ゲスト」・ひとことが載る。依頼が届く社内のグループ名（営業）は載らない", async () => {
     await ready();
-    const g = await group(`既存${randomUUID().slice(0, 6)}`);
-    const before = await n("select count(*) as n from guest_groups where tenant_id = $1", [T.tenantId]);
-    const e = fresh("a8");
-    const r = await invite(admin, base([e], { guest_group_name: undefined, guest_group_id: g }));
-    expect(r.status, await r.clone().text()).toBe(201);
-    expect(await n("select count(*) as n from guest_groups where tenant_id = $1", [T.tenantId])).toBe(before);
-    expect(
-      await n("select count(*) as n from invitations where tenant_id = $1 and lower(email) = lower($2) and guest_group_id = $3", [T.tenantId, e, g]),
-    ).toBe(1);
-  });
-
-  it("K876-API-009 メール：件名と本文に、招いた人・ワークスペース・ゲストのグループ名・役割「ゲスト」・ひとことが載る。依頼が届く社内のグループ名（営業）は載らない", async () => {
-    await ready();
-    const e = fresh("a9");
+    const e = fresh("a13");
     const name = `届く株式会社${randomUUID().slice(0, 6)}`;
-    expect((await invite(admin, base([e], { guest_group_name: name }))).status).toBe(201);
+    const g = await group(name);
+    expect((await invite(admin, base([e], g))).status).toBe(201);
     const m = mails.find((x) => x.to === e)!;
     expect(m).toBeTruthy();
     const all = `${m.subject}\n${m.text}`;
@@ -353,35 +453,33 @@ describe("K-876 招く口：ゲストのグループ", () => {
     expect(all).not.toContain("営業");
   });
 
-  it("K876-API-010 形の誤り（422・VALIDATION_ERROR・欄つき）：requester でグループの指定が 0 個・2 個／メンバーの役にグループの指定がある／名前が空白だけ・81 字。どれも何も作らない", async () => {
+  it("K876-API-014 形の誤り（422・VALIDATION_ERROR・欄つき）：requester でグループが無い・scope_id がある・両方ある／メンバーの役に guest_group_id がある・scope_id が無い・guest_group_id が uuid でない。どれも何も作らない", async () => {
     await ready();
-    const before = await n("select count(*) as n from guest_groups where tenant_id = $1", [T.tenantId]);
     const g = await group(`形${randomUUID().slice(0, 6)}`);
     const cases: [string, Record<string, unknown>][] = [
-      ["無し", { guest_group_name: undefined }],
-      ["2 つ", { guest_group_id: g }],
-      ["メンバーの役に id", { role_key: "member", guest_group_name: undefined, guest_group_id: g }],
-      ["メンバーの役に名前", { role_key: "member" }],
-      ["空白だけ", { guest_group_name: "   " }],
-      ["81 字", { guest_group_name: "あ".repeat(81) }],
+      ["requester でグループが無い", { guest_group_id: undefined }],
+      ["requester に scope_id", { scope_id: T.rootScope }],
+      ["メンバーの役に guest_group_id", { role_key: "member", scope_id: T.rootScope }],
+      ["メンバーの役に scope_id が無い", { role_key: "member", guest_group_id: undefined }],
+      ["uuid でない", { guest_group_id: "株式会社" }],
     ];
     for (const [label, o] of cases) {
-      const e = fresh("a10");
-      const r = await invite(admin, base([e], o));
+      const e = fresh("a14");
+      const r = await invite(admin, base([e], g, o));
       expect(r.status, label).toBe(422);
       expect(((await json(r)).details ?? []).length, label).toBeGreaterThan(0);
       expect(await n("select count(*) as n from invitations where lower(email) = lower($1)", [e]), label).toBe(0);
+      expect(mails.some((m) => m.to === e), label).toBe(false);
     }
-    expect(await n("select count(*) as n from guest_groups where tenant_id = $1", [T.tenantId])).toBe(before + 1);
   });
 
-  it("K876-API-011 無い・消した・別の会社のグループを選ぶ：404・E-GST-001（欄・details なし）・招待もメールも作らない", async () => {
+  it("K876-API-015 無い・消した・別の会社のグループを選ぶ：404・E-GST-001（欄・details なし）・招待もメールも作らない", async () => {
     await ready();
     const gone = await group(`消${randomUUID().slice(0, 6)}`, { deleted: true });
     const og = await group(`別社${randomUUID().slice(0, 6)}`, { tenant: O.tenantId });
     for (const id of [gone, og, randomUUID()]) {
-      const e = fresh("a11");
-      const r = await invite(admin, base([e], { guest_group_name: undefined, guest_group_id: id }));
+      const e = fresh("a15");
+      const r = await invite(admin, base([e], id));
       expect(r.status, id).toBe(404);
       const b = await json(r);
       expect(b["code"]).toBe("E-GST-001");
@@ -392,73 +490,51 @@ describe("K-876 招く口：ゲストのグループ", () => {
     }
   });
 
-  it("K876-API-012 同じ名前の新しいグループ（表記ゆらぎを含む）：409・E-GST-002・招待もメールも作らない。作っていた新しいグループも残らない", async () => {
+  it("K876-API-016 宛ての断り（今までと同じ）：社内のメンバーが混じれば 409・E-INV-010、形の違う宛てが混じれば 422・E-INV-009。どちらも全部か無しか（良い宛ての招待も作らない）", async () => {
     await ready();
-    const stem = `重複${randomUUID().slice(0, 6)}`;
-    await group(`株式会社${stem}`);
-    const e = fresh("a12");
-    const r = await invite(admin, base([e], { guest_group_name: ` 株式会社　${stem.toUpperCase()} ` }));
-    expect(r.status, await r.clone().text()).toBe(409);
-    expect((await json(r))["code"]).toBe("E-GST-002");
-    expect(await n("select count(*) as n from invitations where lower(email) = lower($1)", [e])).toBe(0);
-    expect(mails.some((m) => m.to === e)).toBe(false);
-    expect(await n("select count(*) as n from guest_groups where tenant_id = $1 and name_key like $2", [T.tenantId, `%${stem.toLowerCase()}%`])).toBe(1);
+    const g = await group(`断り${randomUUID().slice(0, 6)}`);
+    const ok1 = fresh("a16a");
+    const r1 = await invite(admin, base([member.email, ok1], g));
+    expect(r1.status).toBe(409);
+    expect((await json(r1))["code"]).toBe("E-INV-010");
+    const ok2 = fresh("a16b");
+    const r2 = await invite(admin, base([ok2, "bad@engine-base"], g));
+    expect(r2.status).toBe(422);
+    expect((await json(r2))["code"]).toBe("E-INV-009");
+    for (const e of [ok1, ok2]) expect(await n("select count(*) as n from invitations where lower(email) = lower($1)", [e])).toBe(0);
   });
 
-  it("K876-API-013 もう入っている人（社内のメンバー）をゲストに招く：409・E-INV-010（今までと同じ）。新しいグループも作られない（全部か無しか）", async () => {
+  it("K876-API-017 権限：マネージャー・普通のメンバー・ゲストの文脈は 403（何も作らない）・ログインしていない人は 401。招く権限を付けたメンバーと管理者は招ける（ゲストとして招くときは本人確認の取り直しは要らない）", async () => {
     await ready();
-    const name = `全無し${randomUUID().slice(0, 6)}`;
-    const r = await invite(admin, base([member.email, fresh("a13")], { guest_group_name: name }));
-    expect(r.status).toBe(409);
-    expect((await json(r))["code"]).toBe("E-INV-010");
-    expect(await n("select count(*) as n from guest_groups where tenant_id = $1 and name = $2", [T.tenantId, name])).toBe(0);
-  });
-
-  it("K876-API-014 形の違う宛てが 1 つでもある：422・E-INV-009（今までと同じ）。新しいグループは作られない", async () => {
-    await ready();
-    const name = `形違い${randomUUID().slice(0, 6)}`;
-    const r = await invite(admin, base([fresh("a14"), "bad@engine-base"], { guest_group_name: name }));
-    expect(r.status).toBe(422);
-    expect((await json(r))["code"]).toBe("E-INV-009");
-    expect(await n("select count(*) as n from guest_groups where tenant_id = $1 and name = $2", [T.tenantId, name])).toBe(0);
-  });
-
-  it("K876-API-015 権限：マネージャー・普通のメンバー・ゲストの文脈は 403（何も作らない）。招く権限を付けたメンバーは招ける。ゲストとして招くときは本人確認の取り直しは要らない（管理者として招くときだけ）", async () => {
-    await ready();
-    const guest = await make("g15", "ゲスト 15", { role: "requester" });
+    const g = await group(`権限${randomUUID().slice(0, 6)}`);
+    const guest = await make("g17", "ゲスト 17", { role: "requester" });
     for (const [who, role] of [
       [mgr, "member"],
       [member, "member"],
       [guest, "client"],
     ] as const) {
-      const e = fresh("a15");
-      const r = await req("POST", "/invitations", { body: base([e]), headers: as(who, role) });
+      const e = fresh("a17");
+      const r = await req("POST", "/invitations", { body: base([e], g), headers: as(who, role) });
       expect(r.status, who.email).toBe(403);
       expect(await n("select count(*) as n from invitations where lower(email) = lower($1)", [e])).toBe(0);
     }
-    expect((await invite(inviter, base([fresh("a15b")]))).status).toBe(201);
-    expect((await invite(admin, base([fresh("a15c")]))).status).toBe(201);
+    expect((await req("POST", "/invitations", { body: base([fresh("a17z")], g) })).status).toBe(401);
+    expect((await invite(inviter, base([fresh("a17b")], g))).status).toBe(201);
+    expect((await invite(admin, base([fresh("a17c")], g))).status).toBe(201);
   });
 
-  it("K876-API-016 前からの招き方はそのまま：メンバーの役・グループの指定なしは 201・invitations.guest_group_id は空・ゲストのグループは作られない", async () => {
+  it("K876-API-018 前からの招き方はそのまま・重ねて招く：メンバーの役（scope_id あり・グループの指定なし）は 201 で guest_group_id は空。同じ宛てを別のゲストのグループで招き直すと、前の招待は取り消され、新しい招待が新しいグループに付く（招待中は 1 つ）", async () => {
     await ready();
-    const before = await n("select count(*) as n from guest_groups where tenant_id = $1", [T.tenantId]);
-    const e = fresh("a16");
-    const r = await invite(admin, { emails: [e], scope_id: T.rootScope, role_key: "member" });
-    expect(r.status, await r.clone().text()).toBe(201);
-    expect(await one("select role_id, guest_group_id from invitations where tenant_id = $1 and lower(email) = lower($2)", [T.tenantId, e])).toEqual({
+    const e0 = fresh("a18");
+    expect((await invite(admin, { emails: [e0], scope_id: T.rootScope, role_key: "member" })).status).toBe(201);
+    expect(await one("select role_id, guest_group_id from invitations where tenant_id = $1 and lower(email) = lower($2)", [T.tenantId, e0])).toEqual({
       role_id: "member",
       guest_group_id: null,
     });
-    expect(await n("select count(*) as n from guest_groups where tenant_id = $1", [T.tenantId])).toBe(before);
-  });
-
-  it("K876-API-017 重ねて招く：同じ宛てを別のゲストのグループで招き直すと、前の招待は取り消され、新しい招待が新しいグループに付く（招待中は 1 つ）", async () => {
-    await ready();
-    const e = fresh("a17");
+    const e = fresh("a18b");
     const [g1, g2] = [await group(`重ね甲${randomUUID().slice(0, 6)}`), await group(`重ね乙${randomUUID().slice(0, 6)}`)];
-    expect((await invite(admin, base([e], { guest_group_name: undefined, guest_group_id: g1 }))).status).toBe(201);
-    expect((await invite(admin, base([e], { guest_group_name: undefined, guest_group_id: g2 }))).status).toBe(201);
+    expect((await invite(admin, base([e], g1))).status).toBe(201);
+    expect((await invite(admin, base([e], g2))).status).toBe(201);
     const live = (
       await f.admin.query<{ guest_group_id: string }>(
         "select guest_group_id from invitations where tenant_id = $1 and lower(email) = lower($2) and revoked_at is null",
@@ -467,16 +543,22 @@ describe("K-876 招く口：ゲストのグループ", () => {
     ).rows;
     expect(live.map((r) => r.guest_group_id)).toEqual([g2]);
   });
+
+  it("K876-API-019 リンクで招く口はゲストを受けない（D-155.47）：createInvitationLink に role_key requester を付けると 422・VALIDATION_ERROR（欄 role_key）・招待の行は増えない", async () => {
+    await ready();
+    const before = await n("select count(*) as n from invitations where tenant_id = $1", [T.tenantId]);
+    const r = await req("POST", "/invitations/link", { body: { scope_id: T.rootScope, role_key: "requester" }, headers: as(admin) });
+    expect(r.status, await r.clone().text()).toBe(422);
+    expect(((await json(r)).details ?? []).map((d) => d.field)).toContain("role_key");
+    expect(await n("select count(*) as n from invitations where tenant_id = $1", [T.tenantId])).toBe(before);
+  });
 });
 
 describe("K-876 受ける・下見・並び", () => {
   /** 招待を 1 つ作り（口）、ゲストの人（requester）がそれを受けた形にする（accepted_member_id を付ける＝受ける道 3 つが共通で行う最後の更新） */
-  const accepted = async (gid: string | null, o: { role?: string; scope?: string } = {}) => {
+  const accepted = async (gid: string | null) => {
     const e = fresh("acc");
-    const body =
-      gid === null
-        ? { emails: [e], scope_id: o.scope ?? T.rootScope, role_key: o.role ?? "member" }
-        : base([e], { guest_group_name: undefined, guest_group_id: gid, scope_id: o.scope ?? T.rootScope });
+    const body = gid === null ? { emails: [e], scope_id: T.rootScope, role_key: "member" } : base([e], gid);
     const r = await invite(admin, body);
     expect(r.status, await r.clone().text()).toBe(201);
     const id = ((await json(r)).data as { invitations: { id: string }[] }).invitations[0]!.id;
@@ -485,57 +567,51 @@ describe("K-876 受ける・下見・並び", () => {
     return { id, p };
   };
 
-  it("K876-API-018 受けたとき（accepted_member_id が付く）：guest_group_members に 1 行・グループは招待のもの・届け先 request_scope_id は招待の scope_id", async () => {
+  it("K876-API-020 受けたとき（accepted_member_id が付く）：guest_group_members に 1 行・グループは招待のもの。メンバーの役の招待を受けてもゲストのグループには入らない", async () => {
     await ready();
     const g = await group(`受ける${randomUUID().slice(0, 6)}`);
-    const { p } = await accepted(g, { scope: JD });
-    const rows = (await f.admin.query("select guest_group_id, request_scope_id, deleted_at from guest_group_members where member_id = $1", [p.id])).rows;
-    expect(rows).toEqual([{ guest_group_id: g, request_scope_id: JD, deleted_at: null }]);
+    const { p } = await accepted(g);
+    const rows = (await f.admin.query("select guest_group_id, deleted_at from guest_group_members where member_id = $1", [p.id])).rows;
+    expect(rows).toEqual([{ guest_group_id: g, deleted_at: null }]);
+    const m = await accepted(null);
+    expect(await n("select count(*) as n from guest_group_members where member_id = $1", [m.p.id])).toBe(0);
   });
 
-  it("K876-API-019 メンバーの役の招待を受けても、ゲストのグループには入れない（guest_group_members は 0 行）", async () => {
-    await ready();
-    const { p } = await accepted(null);
-    expect(await n("select count(*) as n from guest_group_members where member_id = $1", [p.id])).toBe(0);
-  });
-
-  it("K876-API-020 抜けて戻る：前のグループの行が外れている人が別のグループの招待を受けると、今のグループは 1 つだけ（新しいグループ）", async () => {
+  it("K876-API-021 抜けて戻る：前のグループの行が外れている人が別のグループの招待を受けると、今のグループは 1 つだけ（新しいグループ）", async () => {
     await ready();
     const [g1, g2] = [await group(`戻る甲${randomUUID().slice(0, 6)}`), await group(`戻る乙${randomUUID().slice(0, 6)}`)];
-    const guest = await make("g20", "戻るゲスト", { role: "requester" });
+    const guest = await make("g21", "戻るゲスト", { role: "requester" });
     await putIn(g1, guest);
     await f.admin.query("update guest_group_members set deleted_at = now() where member_id = $1", [guest.id]);
-    const e = fresh("a20");
-    const r = await invite(admin, base([e], { guest_group_name: undefined, guest_group_id: g2 }));
+    const r = await invite(admin, base([fresh("a21")], g2));
     const id = ((await json(r)).data as { invitations: { id: string }[] }).invitations[0]!.id;
     await f.admin.query("update invitations set accepted_member_id = $2 where id = $1", [id, guest.id]);
     const live = (await f.admin.query<{ guest_group_id: string }>("select guest_group_id from guest_group_members where member_id = $1 and deleted_at is null", [guest.id])).rows;
     expect(live.map((x) => x.guest_group_id)).toEqual([g2]);
   });
 
-  it("K876-API-021 招待の下見（リンクを開いた人に見せる）：requester の招待は group_name にゲストのグループの名前を返し、社内のグループの名前（営業）は返さない。メンバーの役の招待は今までどおり社内のグループの名前", async () => {
+  it("K876-API-022 招待の下見（リンクを開いた人に見せる）：requester の招待は group_name にゲストのグループの名前を返し、社内のグループの名前（営業）は返さない。メンバーの役の招待は今までどおり社内のグループの名前", async () => {
     await ready();
     const name = `下見${randomUUID().slice(0, 6)}`;
-    const e = fresh("a21");
-    const r = await invite(admin, base([e], { guest_group_name: name }));
+    const g = await group(name);
+    const r = await invite(admin, base([fresh("a22")], g));
     const id = ((await json(r)).data as { invitations: { id: string }[] }).invitations[0]!.id;
     const hash = (await one<{ token_hash: string }>("select token_hash from invitations where id = $1", [id])).token_hash;
     const p = await one<{ group_name: string | null; role: string }>("select group_name, role from app.invitation_preview2($1)", [hash]);
     expect(p).toEqual({ group_name: name, role: "requester" });
-    const e2 = fresh("a21b");
-    const r2 = await invite(admin, { emails: [e2], scope_id: T.rootScope, role_key: "member" });
+    const r2 = await invite(admin, { emails: [fresh("a22b")], scope_id: T.rootScope, role_key: "member" });
     const id2 = ((await json(r2)).data as { invitations: { id: string }[] }).invitations[0]!.id;
     const hash2 = (await one<{ token_hash: string }>("select token_hash from invitations where id = $1", [id2])).token_hash;
     expect((await one<{ group_name: string | null }>("select group_name from app.invitation_preview2($1)", [hash2])).group_name).toBe("営業");
   });
 
-  it("K876-API-027 メンバーの並び（getWorkspaceMembers）にゲストを出さない：グループの人にも招待中にも人数にも入らない（ゲストは listGuestGroups で読む・D-155.39）", async () => {
+  it("K876-API-023 メンバーの並び（getWorkspaceMembers）にゲストを出さない：グループの人にも招待中にも人数にも入らない（ゲストは listGuestGroups で読む・D-155.39・D-155.49）", async () => {
     await ready();
     const g = await group(`並び${randomUUID().slice(0, 6)}`);
-    const guest = await make("g27", "並びのゲスト", { role: "requester" });
+    const guest = await make("g23", "並びのゲスト", { role: "requester" });
     await putIn(g, guest);
-    const e = fresh("a27");
-    expect((await invite(admin, base([e], { guest_group_name: undefined, guest_group_id: g }))).status).toBe(201);
+    const e = fresh("a23");
+    expect((await invite(admin, base([e], g))).status).toBe(201);
     const d = (await json(await req("GET", "/workspace/members", { headers: as(admin) }))).data as {
       groups: { members: { id: string; email: string }[] }[];
       invitations: { email: string }[];
@@ -551,45 +627,61 @@ describe("K-876 受ける・下見・並び", () => {
 
 describe("K-876 ゲストのグループの一覧の口（listGuestGroups）", () => {
   const list = async (p: Person, role: "member" | "client" = "member") => req("GET", "/guest-groups", { headers: as(p, role) });
-  const groupsOf = async (r: Response) =>
-    ((await json(r)).data as { groups: { id: string; name: string; guests: Record<string, unknown>[]; invitations: Record<string, unknown>[] }[] }).groups;
+  type G = {
+    id: string;
+    name: string;
+    request_scope: { id: string; name: string } | null;
+    guests: Record<string, unknown>[];
+    invitations: Record<string, unknown>[];
+  };
+  const groupsOf = async (r: Response) => ((await json(r)).data as { groups: G[] }).groups;
 
-  it("K876-API-022 一覧の形：名前の順・鍵はちょうど（groups: id・name・guests・invitations／guests: id・name・email・suspended／invitations: id・email・left_days）。ゲストでない人・別の会社・消したグループは出ない", async () => {
+  it("K876-API-024 一覧の形：名前の順・鍵はちょうど（groups: id・name・request_scope・guests・invitations／request_scope: id・name／guests: id・name・email・suspended／invitations: id・email・left_days）。ゲストでない人・別の会社・消したグループは出ない", async () => {
     await ready();
     const tag = randomUUID().slice(0, 4);
-    const [gb, ga] = [await group(`Ｂ${tag}`), await group(`Ａ${tag}`)];
+    const [gb, ga] = [await group(`Ｂ${tag}`, { scope: JD }), await group(`Ａ${tag}`)];
     const gone = await group(`消${tag}`, { deleted: true });
     const og = await group(`別${tag}`, { tenant: O.tenantId });
-    const guest = await make("g22", "ゲスト 22", { role: "requester" });
+    const guest = await make("g24", "ゲスト 24", { role: "requester" });
     await putIn(ga, guest);
     const r = await list(admin);
     expect(r.status, await r.clone().text()).toBe(200);
     const gs = await groupsOf(r);
     const mine = gs.filter((x) => [ga, gb].includes(x.id));
     expect(mine.map((x) => x.name)).toEqual([`Ａ${tag}`, `Ｂ${tag}`]);
-    for (const x of mine) expect(Object.keys(x).sort()).toEqual(["guests", "id", "invitations", "name"]);
+    for (const x of mine) expect(Object.keys(x).sort()).toEqual(["guests", "id", "invitations", "name", "request_scope"]);
+    expect(mine.find((x) => x.id === gb)!.request_scope).toEqual({ id: JD, name: "受託開発" });
+    expect(Object.keys(mine[0]!.request_scope!).sort()).toEqual(["id", "name"]);
     const a = mine.find((x) => x.id === ga)!;
     expect(a.guests.map((x) => Object.keys(x).sort())).toEqual([["email", "id", "name", "suspended"]]);
-    expect(a.guests[0]).toMatchObject({ id: guest.id, name: "ゲスト 22", email: guest.email, suspended: false });
+    expect(a.guests[0]).toMatchObject({ id: guest.id, name: "ゲスト 24", email: guest.email, suspended: false });
     expect(gs.map((x) => x.id)).not.toContain(gone);
     expect(gs.map((x) => x.id)).not.toContain(og);
     expect(JSON.stringify(gs)).not.toContain(admin.email);
   });
 
-  it("K876-API-023 グループが 1 つも無い会社：200・groups は空。人の居ないグループも出る（guests は空）", async () => {
+  it("K876-API-025 0 件と届け先が消えたグループ：グループが 1 つも無い会社は 200・groups は空。人の居ないグループも出る（guests・invitations は空）。届け先の社内のグループを消した後は request_scope が null", async () => {
     await ready();
     const empty = await f.company("K876 空の会社", "EM");
-    const boss = await make("g23", "空の会社の管理者", { tenant: empty.tenantId, scope: empty.rootScope, role: "admin" });
+    const boss = await make("g25", "空の会社の管理者", { tenant: empty.tenantId, scope: empty.rootScope, role: "admin" });
     const r0 = await list(boss);
     expect(r0.status).toBe(200);
     expect(await groupsOf(r0)).toEqual([]);
-    const g = await group(`空${randomUUID().slice(0, 6)}`, { tenant: empty.tenantId });
-    expect((await groupsOf(await list(boss))).find((x) => x.id === g)).toMatchObject({ guests: [], invitations: [] });
+    const sub = (
+      await f.admin.query<{ id: string }>(
+        "insert into scopes (tenant_id, parent_id, name, ticket_prefix) values ($1, $2, '届け先', 'DK') returning id",
+        [empty.tenantId, empty.rootScope],
+      )
+    ).rows[0]!.id;
+    const g = await group(`空${randomUUID().slice(0, 6)}`, { tenant: empty.tenantId, scope: sub });
+    expect((await groupsOf(await list(boss))).find((x) => x.id === g)).toMatchObject({ guests: [], invitations: [], request_scope: { id: sub, name: "届け先" } });
+    await f.admin.query("update scopes set deleted_at = now() where id = $1", [sub]);
+    expect((await groupsOf(await list(boss))).find((x) => x.id === g)!.request_scope).toBeNull();
   });
 
-  it("K876-API-024 権限：members の view か invite を持たない普通のメンバー・ゲストの文脈は 403・招く権限だけの人は 200・ログインしていない人は 401・答えは no-store", async () => {
+  it("K876-API-026 権限：members の view か invite を持たない普通のメンバー・ゲストの文脈は 403・招く権限だけの人は 200・ログインしていない人は 401・答えは no-store", async () => {
     await ready();
-    const guest = await make("g24", "ゲスト 24", { role: "requester" });
+    const guest = await make("g26", "ゲスト 26", { role: "requester" });
     expect((await list(member)).status).toBe(403);
     expect((await list(inviter)).status).toBe(200); // 招く権限だけの人も読める（招く小窓で既にあるグループを選ぶため）
     expect((await list(guest, "client")).status).toBe(403);
@@ -597,57 +689,48 @@ describe("K-876 ゲストのグループの一覧の口（listGuestGroups）", (
     expect((await list(admin)).headers.get("cache-control") ?? "").toContain("no-store");
   });
 
-  it("K876-API-025 招待中：まだ受けていない招待は invitations（id・email・left_days は残りを日で切り上げ）に出る。受けた人は guests に移る。取り消した・期限切れの招待は出ない", async () => {
+  it("K876-API-027 人と招待の状態：まだ受けていない招待は invitations（id・email・left_days は残りを日で切り上げ）に出る・受けた人は guests に移る・取り消した／期限切れは出ない。止めたゲストは suspended true で出る・抜けた／消した人は出ない", async () => {
     await ready();
-    const g = await group(`招待中${randomUUID().slice(0, 6)}`);
+    const g = await group(`状態${randomUUID().slice(0, 6)}`);
     const [e1, e2, e3] = [fresh("p1"), fresh("p2"), fresh("p3")];
-    const make1 = async (e: string) => ((await json(await invite(admin, base([e], { guest_group_name: undefined, guest_group_id: g })))).data as { invitations: { id: string }[] }).invitations[0]!.id;
+    const make1 = async (e: string) => ((await json(await invite(admin, base([e], g)))).data as { invitations: { id: string }[] }).invitations[0]!.id;
     const [i1, i2, i3] = [await make1(e1), await make1(e2), await make1(e3)];
     await f.admin.query("update invitations set revoked_at = now() where id = $1", [i2]);
     await f.admin.query("update invitations set expires_at = now() - interval '1 hour' where id = $1", [i3]);
     const got = (await groupsOf(await list(admin))).find((x) => x.id === g)!;
     expect(got.invitations.map((x) => x["id"])).toEqual([i1]);
     expect(got.invitations[0]).toMatchObject({ email: e1, left_days: 7 });
-    const guest = await make("g25", "受けたゲスト", { role: "requester" });
-    await f.admin.query("update invitations set accepted_member_id = $2 where id = $1", [i1, guest.id]);
+    const joined = await make("g27", "受けたゲスト", { role: "requester" });
+    await f.admin.query("update invitations set accepted_member_id = $2 where id = $1", [i1, joined.id]);
+    const [stopped, left, gone] = [
+      await make("g27a", "止めた", { role: "requester", status: "suspended" }),
+      await make("g27b", "抜けた", { role: "requester", status: "left" }),
+      await make("g27c", "消した人", { role: "requester" }),
+    ];
+    await f.admin.query("update members set deleted_at = now() where id = $1", [gone.id]);
+    for (const p of [stopped, left, gone]) await putIn(g, p);
     const after = (await groupsOf(await list(admin))).find((x) => x.id === g)!;
     expect(after.invitations).toEqual([]);
-    expect(after.guests.map((x) => x["id"])).toEqual([guest.id]);
-  });
-
-  it("K876-API-026 止めたゲストは suspended true で出る。抜けた（left）・消した人（members.deleted_at）は出ない", async () => {
-    await ready();
-    const g = await group(`止める${randomUUID().slice(0, 6)}`);
-    const [stopped, left, ok] = [
-      await make("g26a", "止めた", { role: "requester", status: "suspended" }),
-      await make("g26b", "抜けた", { role: "requester", status: "left" }),
-      await make("g26c", "いる", { role: "requester" }),
-    ];
-    const gone = await make("g26d", "消した人", { role: "requester" });
-    await f.admin.query("update members set deleted_at = now() where id = $1", [gone.id]);
-    for (const p of [stopped, left, ok, gone]) await putIn(g, p);
-    const got = (await groupsOf(await list(admin))).find((x) => x.id === g)!;
-    expect(got.guests.map((x) => [x["id"], x["suspended"]]).sort()).toEqual(
+    expect(after.guests.map((x) => [x["id"], x["suspended"]]).sort()).toEqual(
       [
+        [joined.id, false],
         [stopped.id, true],
-        [ok.id, false],
       ].sort(),
     );
   });
 });
 
 describe("K-876 手順の失敗", () => {
-  it("K876-API-028 手順（メール）が失敗 [残る]：201・その人は mail failed・招待の行とゲストのグループは残り、一覧の招待中に出る", async () => {
+  it("K876-API-028 手順（メール）が失敗 [残る]：201・その人は mail failed・招待の行は残り、一覧の招待中に出る", async () => {
     await ready();
     const e = fresh("a28");
-    const name = `残る${randomUUID().slice(0, 6)}`;
+    const g = await group(`残る${randomUUID().slice(0, 6)}`);
     failMailTo.add(e);
     try {
-      const r = await invite(admin, base([e], { guest_group_name: name }));
+      const r = await invite(admin, base([e], g));
       expect(r.status).toBe(201);
       expect(((await json(r)).data as { invitations: { mail: string }[] }).invitations[0]!.mail).toBe("failed");
-      const gid = (await one<{ id: string }>("select id from guest_groups where tenant_id = $1 and name = $2", [T.tenantId, name])).id;
-      const got = ((await json(await req("GET", "/guest-groups", { headers: as(admin) }))).data as { groups: { id: string; invitations: { email: string }[] }[] }).groups.find((x) => x.id === gid)!;
+      const got = ((await json(await req("GET", "/guest-groups", { headers: as(admin) }))).data as { groups: { id: string; invitations: { email: string }[] }[] }).groups.find((x) => x.id === g)!;
       expect(got.invitations.map((x) => x.email)).toEqual([e]);
     } finally {
       failMailTo.delete(e);
@@ -657,13 +740,14 @@ describe("K-876 手順の失敗", () => {
   it("K876-API-029 手順（メール）の後片付け（送れなかった証跡 invitation.mail_failed）も失敗：201 のまま・ログに「招待のメールの結果を書けなかった」1 行（宛ての字は無い）・招待の行は残る", async () => {
     await ready();
     const e = fresh("a29");
+    const g = await group(`後片付け${randomUUID().slice(0, 6)}`);
     failMailTo.add(e);
     const logs: string[] = [];
     const orig = console.error;
     console.error = (...a: unknown[]) => logs.push(a.map(String).join(" "));
     try {
       await failOn("audit_events", "new.action = 'invitation.mail_failed'", async () => {
-        expect((await invite(admin, base([e]))).status).toBe(201);
+        expect((await invite(admin, base([e], g))).status).toBe(201);
       });
       const line = logs.filter((l) => l.includes("招待のメールの結果を書けなかった"));
       expect(line).toHaveLength(1);

@@ -7,7 +7,7 @@
 //   app.my_guest_group()   … 今の人が入っている、消していないゲストのグループ（無ければ null）
 //   app.guest_ok()         … role が client・この会社の所属が requester で active・消していないグループに入っている
 //   app.client_ok()        … 取引先の人の柵（前の形）を広げる：前の形（取引先の人として登録されている）か app.guest_ok()。policy の役の言葉は今までの client のまま（生成の作り手・行列の試験を変えない）
-//   app.guest_sees_ticket(tid) … 自分のグループの（消していない）依頼から作ったチケットで、消していない・下書きでない（K-881 が「見せる相手」を足す）
+//   app.guest_sees_ticket(tid) … 自分のグループの（消していない）依頼から作ったチケットで、消していない・下書きでない（K-881 が「見せる相手に自分のグループが選ばれた」を足す）
 //   app.member_ok()        … 社内の人の柵。役割 requester の所属を持つ人は、role が member でも通らない（柵の 2 層目）
 //   方針（役は client＝app.client_ok() を前に付ける）：tickets_guest_read（app.guest_sees_ticket(id)）・client_requests_guest_read（guest_group_id が自分のグループ）・
 //         guest_groups_guest_read（自分のグループの行だけ）。ゲストは書く方針を持たない
@@ -56,11 +56,15 @@ async function mem(role: string, o: { tenant?: { tenantId: string; rootScope: st
 }
 async function group(name: string, o: { tenant?: string; deleted?: boolean } = {}): Promise<string> {
   return (
-    await f.admin.query<{ id: string }>("insert into guest_groups (tenant_id, name, deleted_at) values ($1, $2, $3) returning id", [
-      o.tenant ?? T.tenantId,
-      `${name}${randomUUID().slice(0, 4)}`,
-      o.deleted ? new Date() : null,
-    ])
+    await f.admin.query<{ id: string }>(
+      "insert into guest_groups (tenant_id, name, request_scope_id, deleted_at) values ($1, $2, $3, $4) returning id",
+      [
+        o.tenant ?? T.tenantId,
+        `${name}${randomUUID().slice(0, 4)}`,
+        (o.tenant ?? T.tenantId) === T.tenantId ? T.rootScope : O.rootScope,
+        o.deleted ? new Date() : null,
+      ],
+    )
   ).rows[0]!.id;
 }
 /** ゲストの人（役割 requester）。g が null ならグループに入れない（name は読みやすさのための印） */
@@ -68,8 +72,8 @@ async function guest(_name: string, g: string | null, o: { status?: string } = {
   const p = await mem("requester", o.status ? { status: o.status } : {});
   if (g)
     await f.admin.query(
-      "insert into guest_group_members (tenant_id, guest_group_id, member_id, request_scope_id) values ($1, $2, $3, $4)",
-      [T.tenantId, g, p.id, T.rootScope],
+      "insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)",
+      [T.tenantId, g, p.id],
     );
   return p;
 }
@@ -104,14 +108,20 @@ const ticket = async (title: string, o: { deleted?: boolean; clientId?: string; 
       [T.tenantId, T.rootScope, title, o.deleted ? new Date() : null, o.clientId ?? null, JSON.stringify(o.share ?? {})],
     )
   ).rows[0]!.id;
-/** ゲストのグループの依頼（ticketId を付けると「受けてチケットにした」依頼） */
-const request = async (g: string, by: Person, o: { ticketId?: string } = {}): Promise<string> =>
-  (
+/** ゲストのグループの依頼（ticketId を付けると「受けてチケットにした」依頼）。
+ *  チケットにした依頼は、K-881 が入った後は「見せる相手の行」（ticket_guest_shares・K-894 が依頼から作るときに入れる）で見える。
+ *  この葉の時点では表が無く、依頼から作ったチケットの枝で見える（K-881 が枝を外して見せる相手の行だけにする）。表が在れば見せる相手の行も入れ、どちらの時点でも同じ結果になる */
+const request = async (g: string, by: Person, o: { ticketId?: string } = {}): Promise<string> => {
+  const id = (
     await f.admin.query<{ id: string }>(
       "insert into client_requests (tenant_id, guest_group_id, title, state, ticket_id, created_by) values ($1, $2, '依頼', $3, $4, $5) returning id",
       [T.tenantId, g, o.ticketId ? "ticketed" : "new", o.ticketId ?? null, by.id],
     )
   ).rows[0]!.id;
+  if (o.ticketId && (await f.admin.query<{ ok: boolean }>("select to_regclass('public.ticket_guest_shares') is not null as ok")).rows[0]!.ok)
+    await f.admin.query("insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id, shared_by) values ($1, $2, $3, $4)", [T.tenantId, o.ticketId, g, by.id]);
+  return id;
+};
 
 describe("K-878 守りの関数（DB）", () => {
   it("K878-API-001 guest_ok と client_ok：role client・この会社で役割 requester（active）・消していないグループに入っている人だけ true（client_ok も同じ）。role が member・社内の人・グループなし・止めた・抜けた・グループが消えた・別の会社の文脈は false", async () => {
@@ -257,7 +267,7 @@ describe("K-878 口の入口（役の柵）", () => {
     ["GET", "/portal/notices"],
     ["GET", `/portal/requests/${SOME}`],
     ["POST", "/portal/requests", {}],
-    ["POST", `/portal/acceptances/${SOME}/answer`, {}],
+    ["GET", `/portal/tickets/${SOME}`],
   ];
   const call = (p: Person | null, role: "member" | "client" | "ops", [m, path, body]: [string, string, unknown?]) =>
     f.req(m, path, { ...(body === undefined ? {} : { body }), ...(p ? { headers: f.as(p, role) } : {}) });
@@ -273,7 +283,7 @@ describe("K-878 口の入口（役の柵）", () => {
     expect(await n("select count(*) as n from invitations where tenant_id = $1", [T.tenantId])).toBe(before);
   });
 
-  it("K878-API-011 先方の口は社内の人に 403（FORBIDDEN）：ホーム・お知らせ・依頼・検収の返事のどれも。管理者も同じ", async () => {
+  it("K878-API-011 先方の口は社内の人に 403（FORBIDDEN）：ホーム・お知らせ・依頼・見せてもらったチケットのどれも。管理者も同じ", async () => {
     for (const e of portal) {
       const r = await call(admin, "member", e);
       expect(r.status, `${e[0]} ${e[1]}`).toBe(403);

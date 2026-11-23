@@ -8,9 +8,12 @@
 //     200 { data: { shared: [{ guest_group_id, name }] } }（付け外しの後の全部）。同じ物を足す・無い物を外すは何も変えず 200（冪等）
 //     断る：道の id のチケットが見えない・無い・消した・別の会社は入口の 404（NOT_FOUND・欄なし）／書けないのは入口の 403（FORBIDDEN）／
 //          見せる相手が無い・消した・別の会社は口の 404・E-GST-040（欄・details なし）／結果が 20 を超える 409・E-GST-041／503 E-PAGE-003
+//     見せたら、そのグループのゲスト（今いる・止めていない人）の受け箱（notifications・channel inapp・種類 ticket.guest_shared）に 1 件ずつ入る。メールは送らない。外しても送らない（D-155.45）
+//     見せる相手を持つチケットだけがゲストに見える（芯：チケットはチケット・D-155.41）。見えるのは題・本文・詳細・チャットと段の札 3 つ（中身の形は先方の口 K-906・K-882）
 // DB（migration 20261127098100_ticket_guest_shares.sql）:
 //   ticket_guest_shares（id・tenant_id・ticket_id・guest_group_id・shared_by・監査の列・deleted_at。消していない物は (ticket_id, guest_group_id) で一意）
-//   app.guest_sees_ticket(tid)（K-878）に「見せる相手に自分のグループが選ばれた」を足す
+//   app.guest_sees_ticket(tid)（K-878）を「見せる相手に自分のグループが選ばれた」だけに作り直す（K-878 の橋＝依頼から作ったチケットの枝は外す。依頼から作るときの見せる相手は K-894 が入れる）
+//   app.ticket_guest_shares_drop_group(p_group) … ゲストのグループを消すとき K-927 が同じ取引の中で呼ぶ：そのグループの見せる相手の行を外す（件数を返す）
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -34,10 +37,15 @@ const NO_SUCH = "00000000-0000-4000-8000-0000000000bb";
 
 let f: Fixture;
 let loaded = false;
+/** 口に渡すメール送りの偽。見せても外しても 1 通も送らないことを見る（K881-API-015） */
+const mails: unknown[] = [];
 async function ready(): Promise<void> {
   if (loaded) return;
   const m = (await import(join(HOOKS_DIR, "ticket-guest-shares.ts"))) as { register: HookModule };
-  Object.assign(f.hooks, m.register.make({ appPool: f.pool } as unknown as HookDeps));
+  const mailer = async (x: unknown) => {
+    mails.push(x);
+  };
+  Object.assign(f.hooks, m.register.make({ appPool: f.pool, mailer } as unknown as HookDeps));
   loaded = true;
 }
 beforeAll(async () => {
@@ -99,11 +107,12 @@ const ticket = async (w: World, scope: string, o: { assignee?: string; deleted?:
       [w.tenantId, scope, o.assignee ?? null, o.deleted ? new Date() : null],
     )
   ).rows[0]!.id;
-const gg = async (w: World, name: string, o: { tenant?: string; deleted?: boolean } = {}): Promise<string> =>
+/** ゲストのグループを 1 つ作る（届け先は同じ会社のいちばん上のグループ。別の会社に作るときは scope にその会社のいちばん上のグループを渡す） */
+const gg = async (w: World, name: string, o: { tenant?: string; scope?: string; deleted?: boolean } = {}): Promise<string> =>
   (
     await f.admin.query<{ id: string }>(
-      "insert into guest_groups (tenant_id, name, deleted_at) values ($1, $2, $3) returning id",
-      [o.tenant ?? w.tenantId, name, o.deleted ? new Date() : null],
+      "insert into guest_groups (tenant_id, name, request_scope_id, deleted_at) values ($1, $2, $3, $4) returning id",
+      [o.tenant ?? w.tenantId, name, o.scope ?? w.root, o.deleted ? new Date() : null],
     )
   ).rows[0]!.id;
 /** ゲスト（役割 requester）を 1 人作り、グループに入れる */
@@ -113,10 +122,7 @@ const guest = async (w: World, name: string, g: string): Promise<Person> => {
     "insert into tenant_memberships (tenant_id, member_id, auth_user_id, role, status) values ($1, $2, null, 'requester', 'active')",
     [w.tenantId, p.id],
   );
-  await f.admin.query(
-    "insert into guest_group_members (tenant_id, guest_group_id, member_id, request_scope_id) values ($1, $2, $3, $4)",
-    [w.tenantId, g, p.id, w.root],
-  );
+  await f.admin.query("insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)", [w.tenantId, g, p.id]);
   return p;
 };
 const get = (id: string, p: Person | null, role: "member" | "client" = "member") =>
@@ -152,7 +158,7 @@ describe("K-881 見せる相手を読む（listTicketGuestShares）", () => {
     const [a, b, c] = [await gg(w, "Ａ社"), await gg(w, "Ｂ社"), await gg(w, "Ｃ社")];
     await gg(w, "消した社", { deleted: true });
     const other = await f.company("K881 別の会社", "OX");
-    await gg(w, "別の会社のグループ", { tenant: other.tenantId });
+    await gg(w, "別の会社のグループ", { tenant: other.tenantId, scope: other.rootScope });
     for (const g of [b, a]) await f.admin.query("insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id, shared_by) values ($1, $2, $3, $4)", [w.tenantId, t, g, w.boss.id]);
     const r = await get(t, w.boss);
     expect(r.status, await r.clone().text()).toBe(200);
@@ -279,7 +285,7 @@ describe("K-881 見せる相手を付け外しする（updateTicketGuestShares�
     const good = await gg(w, "Ａ社");
     const gone = await gg(w, "消した社", { deleted: true });
     const other = await f.company("K881 他社", "OZ");
-    const foreign = await gg(w, "他社のグループ", { tenant: other.tenantId });
+    const foreign = await gg(w, "他社のグループ", { tenant: other.tenantId, scope: other.rootScope });
     for (const id of [gone, foreign, NO_SUCH]) {
       const r = await patch(t, { add: [good, id] }, w.boss);
       expect(r.status, id).toBe(404);
@@ -372,14 +378,33 @@ describe("K-881 見せる相手を付け外しする（updateTicketGuestShares�
     expect(await active(t)).toBe(1);
   });
 
-  it("K881-API-015 知らせは送らない：見せても外しても受け箱の行（notifications）は増えない（先方への知らせは先方の場所の口 K-906 の受け持ち）", async () => {
+  it("K881-API-015 見せたら、そのグループのゲストの受け箱に 1 件ずつ入る（今いる・止めていない人だけ・別のグループの人・止めた人には入らない）。メールは送らない。もう一度足しても外しても増えない・外して足し直すとまた 1 件。中身は ticket_id・number・title・url だけ（期限・担当は載せない）", async () => {
     const w = await world();
     const t = await ticket(w, w.g1);
-    const a = await gg(w, "Ａ社");
-    const before = await n("select count(*) as n from notifications where tenant_id = $1", [w.tenantId]);
-    await patch(t, { add: [a] }, w.boss);
-    await patch(t, { remove: [a] }, w.boss);
-    expect(await n("select count(*) as n from notifications where tenant_id = $1", [w.tenantId])).toBe(before);
+    const [a, b] = [await gg(w, "Ａ社"), await gg(w, "Ｂ社")];
+    const [a1, a2, b1] = [await guest(w, "Ａの 1", a), await guest(w, "Ａの 2", a), await guest(w, "Ｂの 1", b)];
+    const stopped = await guest(w, "止めたＡ", a);
+    await f.admin.query("update tenant_memberships set status = 'suspended' where member_id = $1", [stopped.id]);
+    const inbox = async (p: Person) =>
+      (
+        await f.admin.query<{ payload: Record<string, unknown> }>(
+          "select payload from notifications where tenant_id = $1 and member_id = $2 and event_kind_id = 'ticket.guest_shared' and channel_id = 'inapp'",
+          [w.tenantId, p.id],
+        )
+      ).rows;
+    const mailsBefore = mails.length;
+    expect((await patch(t, { add: [a] }, w.boss)).status).toBe(200);
+    expect([(await inbox(a1)).length, (await inbox(a2)).length, (await inbox(b1)).length, (await inbox(stopped)).length]).toEqual([1, 1, 0, 0]);
+    const payload = (await inbox(a1))[0]!.payload;
+    expect(Object.keys(payload).sort()).toEqual(["number", "ticket_id", "title", "url"]);
+    expect(payload["ticket_id"]).toBe(t);
+    expect(payload["title"]).toBe("見せるチケット");
+    await patch(t, { add: [a] }, w.boss); // もう一度足す（冪等）
+    await patch(t, { remove: [a] }, w.boss); // 外しても送らない
+    expect([(await inbox(a1)).length, (await inbox(a2)).length]).toEqual([1, 1]);
+    await patch(t, { add: [a] }, w.boss); // 外して足し直すと新しく見せたことになる
+    expect([(await inbox(a1)).length, (await inbox(a2)).length]).toEqual([2, 2]);
+    expect(mails.length, "メールは 1 通も送らない").toBe(mailsBefore);
   });
 });
 
@@ -407,7 +432,7 @@ describe("K-881 DB：表と行の守り", () => {
       )
     ).rows[0]!.id;
     const t = await ticket(w, w.g1);
-    const og = await gg(w, "他社のグループ", { tenant: other.tenantId });
+    const og = await gg(w, "他社のグループ", { tenant: other.tenantId, scope: other.rootScope });
     const g = await gg(w, "自社のグループ");
     const put = async (tenant: string, tid: string, gid: string) => {
       try {
@@ -525,5 +550,46 @@ describe("K-881 手順の失敗・口の入口", () => {
     } finally {
       delete f.limits["updateTicketGuestShares"];
     }
+  });
+});
+
+describe("K-881 ゲストのグループを消すとき・依頼から作ったチケット", () => {
+  it("K881-API-024 ゲストのグループを消すときの関数 app.ticket_guest_shares_drop_group(グループ)：そのグループの見せる相手の行を全部外して件数を返す（別のグループの行は残る・ゲストはすぐ見えなくなる・外した 1 つごとに証跡 ticket.guest_share_removed）。もう一度呼ぶと 0。メンバーを直す権限（members の edit）の無い人は 42501", async () => {
+    const w = await world();
+    const [t1, t2] = [await ticket(w, w.g1), await ticket(w, w.g1)];
+    const [a, b] = [await gg(w, "Ａ社"), await gg(w, "Ｂ社")];
+    const [ga, gb] = [await guest(w, "Ａの 1", a), await guest(w, "Ｂの 1", b)];
+    await patch(t1, { add: [a, b] }, w.boss);
+    await patch(t2, { add: [a] }, w.boss);
+    expect([await guestSees(w, ga, t1), await guestSees(w, ga, t2), await guestSees(w, gb, t1)]).toEqual([1, 1, 1]);
+    const editor = await f.person(w.tenantId, w.root, { name: "メンバーを直す人" });
+    await f.admin.query("insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'members', null, 'edit')", [w.tenantId, editor.id]);
+    const call = (p: Person) =>
+      withTenant(f.pool, { tenantId: w.tenantId, userId: p.id, role: "member", stepUpAt: null }, async (cl) =>
+        Number((await cl.query<{ v: number }>("select app.ticket_guest_shares_drop_group($1) as v", [a])).rows[0]!.v),
+      );
+    await expect(call(w.boss)).rejects.toMatchObject({ code: "42501" });
+    expect(await call(editor)).toBe(2);
+    expect([await guestSees(w, ga, t1), await guestSees(w, ga, t2), await guestSees(w, gb, t1)]).toEqual([0, 0, 1]);
+    expect(await n("select count(*) as n from ticket_guest_shares where guest_group_id = $1 and deleted_at is null", [a])).toBe(0);
+    expect(await n("select count(*) as n from ticket_guest_shares where guest_group_id = $1 and deleted_at is null", [b])).toBe(1);
+    expect(await n("select count(*) as n from audit_events where tenant_id = $1 and action = 'ticket.guest_share_removed' and payload->>'guest_group_id' = $2", [w.tenantId, a])).toBe(2);
+    expect(await call(editor)).toBe(0);
+  });
+
+  it("K881-API-025 依頼から作ったチケットも、見せる相手の行で決まる（K-878 の橋の枝は外した）：依頼につながっていても見せる相手の行が無い・外したときはゲストに見えない。足すと見える", async () => {
+    const w = await world();
+    const t = await ticket(w, w.g1);
+    const a = await gg(w, "Ａ社");
+    const g1 = await guest(w, "Ａの 1", a);
+    await f.admin.query(
+      "insert into client_requests (tenant_id, guest_group_id, title, state, ticket_id, created_by) values ($1, $2, '依頼', 'ticketed', $3, $4)",
+      [w.tenantId, a, t, g1.id],
+    );
+    expect(await guestSees(w, g1, t)).toBe(0);
+    await patch(t, { add: [a] }, w.boss);
+    expect(await guestSees(w, g1, t)).toBe(1);
+    await patch(t, { remove: [a] }, w.boss);
+    expect(await guestSees(w, g1, t)).toBe(0);
   });
 });

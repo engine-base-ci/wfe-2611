@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""K-870 の試験：段 12 の決定ログ §155（D-155.1〜39）・流れ（取引先を持たない）・外枠の左のメニュー・親の md・正本と絵の左のメニューの字。
+"""K-870 の試験：段 12 の決定ログ §155（D-155.1〜52）・流れ（取引先を持たない・検収を作らない）・外枠の左のメニュー・親の md・正本と絵の左のメニューの字。
 
   python3 scripts/ci/k870_guest_docs_test.py      行 ID は K870-DC-NNN・K870-FL-NNN・K870-NV-NNN・K870-PR-NNN・K870-DS-NNN（11_tickets/K-870.md の表と 1 対 1）
 
 決まり：
   ・取引先を別の登録として持たない（D-155.35・代表の答え answer=4961f0280e9a）。先方の人は役割「ゲスト」（DB の値 requester）・
     見え方はゲストのグループ単位（D-155.37）。左のメニューの「取引先」は「届いた依頼」になる（社内の R1・R2 だけ）。
-  ・取引先に当たる決定の行は superseded。どの行かは SUPERSEDED が決める（この葉の PM の決め 2026-11-23）。
+  ・検収を作らない（D-155.44・answer=6ba09f587792）：行為 A126 と対象「検収」を消し、A123 は「チケットをゲストのグループに見せる」に言い換える。
+  ・取引先と検収に当たる決定の行は superseded。どの行かは SUPERSEDED（全部）・PARTIAL（一部）が決める（この葉の PM の決め 2026-11-23）。
   ・流れの中の「取引先」の字は、段 10（決まりを物としてなくす）が外すルールの物（A131・rules・「ルール」）だけ残ってよい。
-  ・取引先の口（A121 の口）は別の葉が先に契約から外す前提（11_tickets/K-870.md の依存の理由）。
+  ・取引先の口（A121 の口）と検収の口（A126 の口）は K-924・K-926 が先に契約から外す前提（11_tickets/K-870.md の依存の理由）。
 テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 """
 from __future__ import annotations
@@ -35,11 +36,14 @@ PREVIEW = ROOT / "04_design" / "DESIGN-kaname-preview.html"
 GEN_PREVIEW = ROOT / "04_design" / "gen_preview.py"
 CANVAS = ROOT / "04_design" / "canvas"
 CANVAS_BASE = ROOT / "04_design" / "canvas_gen" / "base"
-COUNT = 39
-ANSWER = "4961f0280e9a"
-# 取引先に当たる行（取引先の登録・ページ・決まり・先方の人の役割・見えない取引先・種別ごとの見せ方の既定・画面と道・言葉・これから・答え待ちの 1・2・7）
-SUPERSEDED = {1, 3, 5, 6, 13, 15, 20, 22, 23, 24, 28, 29, 34}
-ANSWERED = (35, 36, 37, 39)  # 代表の答え・言葉（answer=4961f0280e9a に結ぶ）
+COUNT = 52
+# 全部 superseded（行の頭が「（superseded」）：取引先の登録・ページ・決まり・先方の人の役割・見えない取引先・種別ごとの既定・画面と道・言葉・これから・検収の全部（頼む・返事・完了の条件・催促・取り下げ）
+SUPERSEDED = {1, 3, 5, 6, 13, 15, 16, 17, 18, 19, 20, 22, 23, 24, 28, 29, 31, 32, 34}
+# 一部 superseded（行の頭が「（一部 superseded」か「（検収の部分は superseded」）：検収と期限の部分だけが直る
+PARTIAL = {8, 14, 21, 25, 26, 33, 36, 37}
+# 代表の答え・言葉の行（「高本さん」と answer=<12 桁>）。38 は PM の仮置き・52 は PM の決め（どちらも「高本さん」と書かない）
+ANSWERED = (35, 36, 37, *range(39, 52))
+ANSWER_ID = re.compile(r"answer=[0-9a-f]{12}")
 RULE_WORDS = re.compile(r"ルール|その取引先のチケットだけに効く")
 
 
@@ -59,6 +63,12 @@ def section_rows() -> tuple[dict[int, str], list[int]]:
             rows.setdefault(int(r.group(1)), ln)
             order.append(int(r.group(1)))
     return rows, order
+
+
+def lead(line: str) -> str:
+    """表の行の「内容」の欄の頭（| D-155.n | 項目 | 内容 |）"""
+    cells = [c.strip() for c in line.strip().strip("|").split("|")]
+    return cells[2] if len(cells) > 2 else ""
 
 
 def walk(o: object, path: tuple[str, ...] = (), own: tuple[str, ...] = ()):
@@ -85,26 +95,32 @@ def run_py(*args: str) -> subprocess.CompletedProcess[str]:
 
 class DecisionLog(unittest.TestCase):
     def test_K870_DC_001_section_rows(self) -> None:
-        """§155 の表に D-155.1〜39 が順にちょうど 1 回ずつ（n 行目が D-155.n）"""
+        """§155 の表に D-155.1〜52 が順にちょうど 1 回ずつ（n 行目が D-155.n）"""
         _, order = section_rows()
         self.assertEqual(order, list(range(1, COUNT + 1)))
 
     def test_K870_DC_002_superseded(self) -> None:
-        """取引先に当たる行（13 行）だけが superseded。置き換え先に D-155.35 か 37 か 39 を書く"""
+        """全部 superseded は 19 行だけ（行の頭が「（superseded」）・一部 superseded は 8 行だけ（頭が「（一部 superseded」か「（検収の部分は superseded」）。全部の行は置き換え先 D-155.35〜52 を書く"""
         rows, _ = section_rows()
-        got = {n for n, ln in rows.items() if "superseded" in ln}
-        self.assertEqual(got, SUPERSEDED)
+        full = {n for n, ln in rows.items() if lead(ln).startswith("（superseded")}
+        part = {n for n, ln in rows.items() if lead(ln).startswith(("（一部 superseded", "（検収の部分は superseded"))}
+        self.assertEqual(full, SUPERSEDED)
+        self.assertEqual(part, PARTIAL)
         for n in SUPERSEDED:
-            self.assertRegex(rows[n], r"D-155\.(35|36|37|39)", f"D-155.{n} の置き換え先")
+            self.assertRegex(rows[n], r"D-155\.(3[5-9]|4[0-9]|5[0-2])", f"D-155.{n} の置き換え先")
 
     def test_K870_DC_003_answers(self) -> None:
-        """代表の答え・言葉の行（35・36・37・39）は「高本さん」と answer=4961f0280e9a に結ぶ。38 は PM の仮置きと書く"""
+        """代表の答え・言葉の行（35・36・37・39〜51）は「高本さん」と answer=<12 桁>に結ぶ。38 は PM の仮置き・52 は PM の決めと書き、「高本さん」を書かない"""
         rows, _ = section_rows()
         for n in ANSWERED:
             self.assertIn("高本さん", rows[n], f"D-155.{n}")
-            self.assertIn(f"answer={ANSWER}", rows[n], f"D-155.{n}")
+            self.assertRegex(rows[n], ANSWER_ID, f"D-155.{n}")
+            self.assertNotIn("answer=answer=", rows[n], f"D-155.{n}")
+        self.assertIn("answer=" + ANSWER, rows[35])
         self.assertIn("仮置き", rows[38])
         self.assertNotIn("高本さん", rows[38])
+        self.assertIn("PM の決め", rows[52])
+        self.assertNotIn("高本さん", rows[52])
 
     def test_K870_DC_004_error_head_and_migration(self) -> None:
         """D-155.26：エラーの頭は E-GST-（E-CLI- でない）・枠の置き場 errors.d・migration の名前 2026112709NN00"""
@@ -114,7 +130,7 @@ class DecisionLog(unittest.TestCase):
         self.assertIn("2026112709NN00", rows[26])
 
     def test_K870_DC_005_decisions_of_self(self) -> None:
-        """この葉の頭の decisions: に D-155.1〜39 が全部在る（trace_gate の T8 の導出物）"""
+        """この葉の頭の decisions: に D-155.1〜52 が全部在る（trace_gate の T8 の導出物）"""
         head = SELF.read_text(encoding="utf-8").split("---", 2)[1]
         line = next(l for l in head.splitlines() if l.startswith("decisions:"))
         self.assertEqual({int(n) for n in re.findall(r"D-155\.(\d+)", line)}, set(range(1, COUNT + 1)))
@@ -135,25 +151,28 @@ class DecisionLog(unittest.TestCase):
 
 class FlowAndNav(unittest.TestCase):
     def test_K870_FL_001_no_clients_act_or_screen(self) -> None:
-        """flow.json：行為 A121 と画面 clients が無い・「取引先」の区画（段）は「届いた依頼」で A122〜A126 を持つ"""
+        """flow.json：行為 A121・A126 と画面 clients が無い・「取引先」の区画（段）は「届いた依頼」で A122〜A125 を持ち、A123 は「チケットをゲストのグループに見せる」"""
         flow = json.loads(FLOW.read_text(encoding="utf-8"))
         acts = {a["id"] for ph in flow["backbone"] for a in ph["acts"]}
-        self.assertNotIn("A121", acts)
-        self.assertNotIn("A121", flow["blueprint"])
-        self.assertNotIn("A121", flow["act_to_screen"])
+        for gone in ("A121", "A126"):
+            self.assertNotIn(gone, acts)
+            self.assertNotIn(gone, flow["blueprint"])
+            self.assertNotIn(gone, flow["act_to_screen"])
         self.assertNotIn("clients", {s["id"] for s in flow["screens"]})
         ph = [p for p in flow["backbone"] if p["phase"] == "届いた依頼"]
         self.assertEqual(len(ph), 1)
-        self.assertEqual([a["id"] for a in ph[0]["acts"]], ["A122", "A123", "A124", "A125", "A126"])
+        self.assertEqual([a["id"] for a in ph[0]["acts"]], ["A122", "A123", "A124", "A125"])
+        a123 = next(a for a in ph[0]["acts"] if a["id"] == "A123")
+        self.assertIn("ゲストのグループに見せる", a123["act"])
         self.assertFalse([p for p in flow["backbone"] if p["phase"] == "取引先"])
 
     def test_K870_FL_002_flows_json(self) -> None:
-        """flows.json：F11 の名前に「ゲスト」・行為は A122〜A126・名前に「取引先」が無い"""
+        """flows.json：F11 の名前に「ゲスト」・行為は A122〜A125・名前に「取引先」が無い"""
         flows = json.loads(FLOWS.read_text(encoding="utf-8"))
         f11 = next(f for f in flows["flows"] if f["id"] == "F11")
         self.assertIn("ゲスト", f11["name"])
         self.assertNotIn("取引先", f11["name"])
-        self.assertEqual(f11["acts"], ["A122", "A123", "A124", "A125", "A126"])
+        self.assertEqual(f11["acts"], ["A122", "A123", "A124", "A125"])
 
     def test_K870_FL_003_navigation(self) -> None:
         """導線：主ナビの区画に clients が無く、「届いた依頼」（key requests・画面 requests だけ）が R1・R2 にだけ在る。R3 は無い・R4 は portal・clients の第 2 ナビが無い"""
@@ -173,28 +192,33 @@ class FlowAndNav(unittest.TestCase):
         self.assertFalse([k for k, v in nav["by_role"].items() if "clients" in v])
 
     def test_K870_FL_004_words(self) -> None:
-        """流れの中の「取引先」の字は、段 10 が外すルールの物だけ（要素の id・name が A131・rules・ルール、か道にそれが在る）。役割 R4・用事 J18・対象・画面 requests・portal はゲストの言葉"""
+        """流れの中の「取引先」の字は、段 10 が外すルールの物だけ（要素の id・name が A131・rules・ルール、か道にそれが在る）。「検収」の字は flow.json のどこにも無い。役割 R4・用事 J18・対象・画面 requests・portal はゲストの言葉"""
         flow = json.loads(FLOW.read_text(encoding="utf-8"))
         bad = [(p, s) for p, s, own in walk(flow) if "取引先" in s and not (RULE_WORDS.search(s) or rule_owned(p, own))]
         self.assertEqual(bad, [], "\n".join(f"{'/'.join(p)}: {s}" for p, s in bad[:10]))
+        kenshu = [(p, s_) for p, s_, _ in walk(flow) if "検収" in s_]
+        self.assertEqual(kenshu, [], "\n".join(f"{'/'.join(p)}: {s_}" for p, s_ in kenshu[:10]))
         r4 = next(r for r in flow["roles"] if r["id"] == "R4")
         self.assertIn("ゲスト", r4["name"])
         j18 = next(j for j in flow["jobs"] if j["id"] == "J18")
         self.assertIn("ゲスト", j18["statement"])
         names = {o["name"] for o in flow["objects"]}
         self.assertNotIn("取引先", names)
+        self.assertNotIn("検収", names)
         self.assertIn("ゲストのグループ", names)
         screens = {s["id"]: s for s in flow["screens"]}
         for sid in ("requests", "portal"):
             self.assertIn("ゲスト", screens[sid]["purpose"], sid)
 
     def test_K870_FL_005_flow_gates(self) -> None:
-        """流れの検査 flow_gate.py（G1〜G10）・flow_db_gate.py・trace_gate.py が 0 で終わる（口の葉が先に A121 の口を外してある前提）"""
+        """流れの検査 flow_gate.py（G1〜G10）・flow_db_gate.py・trace_gate.py が 0 で終わる（K-924・K-926 が先に A121・A126 の口を外してある前提）"""
         r = run_py("scripts/ci/flow_gate.py", "--flow", "05_flow/flow.json", "--choke", "03_architecture/choke-points.json")
         self.assertEqual(r.returncode, 0, r.stdout[-1500:])
         r = run_py("scripts/ci/flow_db_gate.py")
         self.assertEqual(r.returncode, 0, r.stdout[-1500:])
-        self.assertNotIn("A121", (ROOT / "05_flow" / "screen_api.py").read_text(encoding="utf-8"))
+        api = (ROOT / "05_flow" / "screen_api.py").read_text(encoding="utf-8")
+        for gone in ("A121", "A126"):
+            self.assertNotIn(gone, api)
 
     def test_K870_NV_001_generated_nav_and_routes(self) -> None:
         """生成物：nav.ts・routes.ts に clients（キー・画面・/clients）が無く、左のメニューの項目「届いた依頼」（/requests）が在る。gen_routes.mjs check が 0"""
@@ -217,7 +241,7 @@ class FlowAndNav(unittest.TestCase):
 
 class ParentsAndDesign(unittest.TestCase):
     def test_K870_PR_001_k71(self) -> None:
-        """親 K-71：題に「ゲスト」・screens は portal と requests だけ・decisions に D-155.35〜39"""
+        """親 K-71：題に「ゲスト」・screens は portal と requests だけ・decisions に D-155.35〜52"""
         head = K71.read_text(encoding="utf-8").split("---", 2)[1]
         title = next(l for l in head.splitlines() if l.startswith("title:"))
         screens = next(l for l in head.splitlines() if l.startswith("screens:"))
@@ -225,7 +249,7 @@ class ParentsAndDesign(unittest.TestCase):
         self.assertIn("ゲスト", title)
         self.assertNotIn("取引先", title)
         self.assertEqual(screens.replace(" ", ""), "screens:[portal,requests]")
-        for n in range(35, 40):
+        for n in range(35, 53):
             self.assertIn(f"D-155.{n}", decisions)
 
     def test_K870_PR_002_k144_sentence(self) -> None:
@@ -267,6 +291,16 @@ class ParentsAndDesign(unittest.TestCase):
             src = p.read_text(encoding="utf-8")
             self.assertNotIn("親の担当・取引先", src, p.name)
             self.assertIn("親の担当・節目を写す", src, p.name)
+
+    def test_K870_DS_005_canvas_screens_map(self) -> None:
+        """絵の対応表 04_design/canvas-screens.json：画面 clients の行が無く、取引先の絵 6 枚は（K-925 が外すまでの橋として）ファイルが在る間は画面 requests に入っている。canvas_gate.py（CV1〜CV4）が 0 で終わる"""
+        mp = json.loads((ROOT / "04_design" / "canvas-screens.json").read_text(encoding="utf-8"))["screens"]
+        self.assertNotIn("clients", mp)
+        for pic in ("CuList", "CuPage", "CuShare", "CuReview", "EdClient", "EdContact"):
+            if (CANVAS / f"{pic}.dc.html").exists():  # K-925 が外した後は絵が無いので見ない（外した後も緑のまま）
+                self.assertIn(pic, mp["requests"], pic)
+        r = run_py("scripts/ci/canvas_gate.py")
+        self.assertEqual(r.returncode, 0, r.stdout[-1500:] + r.stderr[-500:])
 
     def test_K870_DS_003_canvas_design_gate(self) -> None:
         """絵と正本の検査 canvas_design_gate.py が 0 で終わる"""
