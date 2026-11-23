@@ -160,7 +160,7 @@ describe("K-802 グループを足す口（createScope）", () => {
     const left = await h.make(w, "left", "抜けた人", { status: "left" });
     const ai = (
       await h.one<{ id: string }>(
-        "insert into members (tenant_id, scope_id, kind_id, display_name) values ($1, $2, 'ai', 'AI') returning id",
+        "insert into members (tenant_id, scope_id, kind_id, display_name) values ($1, $2, 'ai_employee', 'AI') returning id",
         [w.tenantId, w.eg],
       )
     ).id;

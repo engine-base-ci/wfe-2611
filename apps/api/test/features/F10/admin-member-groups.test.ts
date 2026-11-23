@@ -172,7 +172,7 @@ describe("K-812 グループを移す・兼ねる口（updateMemberGroups）", (
     await h.f.admin.query("update members set deleted_at = now() where id = $1", [gone.id]);
     const ai = (
       await h.one<{ id: string }>(
-        "insert into members (tenant_id, scope_id, kind_id, display_name) values ($1, $2, 'ai', 'AI') returning id",
+        "insert into members (tenant_id, scope_id, kind_id, display_name) values ($1, $2, 'ai_employee', 'AI') returning id",
         [w.tenantId, w.eg],
       )
     ).id;

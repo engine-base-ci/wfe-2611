@@ -350,10 +350,6 @@ describe("K-849 外す口の後ろ半分（app.member_erase）", () => {
     await h.ready();
     const w = await h.world();
     const there = await h.f.alsoIn(w.member, w.other.tenantId, w.other.rootScope);
-    await h.rows(
-      "insert into tenant_memberships (tenant_id, member_id, auth_user_id, role, status) values ($1, $2, (select auth_user_id from members where id = $3), 'member', 'active')",
-      [w.other.tenantId, there.id, w.member.id],
-    );
     await session(there, "web");
     await erase(w, w.member);
     expect(await live("select count(*) as n from members where id = $1 and deleted_at is null", there.id)).toBe(1);
