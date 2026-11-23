@@ -15,12 +15,15 @@ import {
   MOCK_BASE,
   OUTSIDER,
   P_TAKA_ID,
+  PEOPLE,
+  SATO,
   SUZU,
   TICKET,
   box,
   cssOf,
   err,
   feed,
+  meta,
   mockThread,
   openThread,
   overflowX,
@@ -36,6 +39,8 @@ test.use({ timezoneId: "Asia/Tokyo" });
 /** 正本の文（生成物 packages/errors/src/catalog.ts・07_qa/test-specs/errors.json から作る）。試験はファイルを読まずに import する */
 const CATALOG: Record<string, string> = Object.fromEntries(Object.values(ENTRIES).map((e) => [e.id, e.message]));
 const FAILED = "送れませんでした。もう一度お試しください（書いた字は残っています）";
+/** 404 E-PAGE-001（選べない人・引用元）の部品の字（K-385 の申し送り・どの欄かは言えない） */
+const UNPICKABLE = "選べない人がいます。選び直してください（書いた字は残っています）";
 const DRAFT_KEY = `kaname.thread.draft.${TICKET}`;
 const send = (page: Page) => panel(page).getByRole("button", { name: /^(書き込む|送っています…)$/ });
 const notifyList = (page: Page) => panel(page).getByRole("list", { name: "知らせる人" });
@@ -209,14 +214,15 @@ for (const [label, kind] of [
   });
 }
 
-for (const [status, code] of [
-  [403, "E-PAGE-002"],
-  [404, "E-PAGE-001"],
+for (const [status, code, shown] of [
+  [403, "E-PAGE-002", "E-PAGE-002"],
+  // チケットが無い・見えない・消した（K-385 の 404 NOT_FOUND）。正本に無い番号なので、答えの種類で E-PAGE-001 の文（errorCodeOf）
+  [404, "NOT_FOUND", "E-PAGE-001"],
   // 409 は段を一緒に変えたとき（K-389 の E-CONF-030・K-396）に出る。この葉の時点の正本に在る 409 の番号で、扱いの形（正本の文・字は残る・reset しない）だけを見る。
   //   409 のときに読み直しの afterPost を呼ぶことは、afterPost に中身が入る K-396 の K396-UI-008 が見る（この葉の afterPost は何もしない形）
-  [409, "E-CONF-019"],
+  [409, "E-CONF-019", "E-CONF-019"],
 ] as const) {
-  test(`K393-UI-006 手順 S1 の失敗（${status}）：正本の文（${code}）を書く欄の上に出し、書いた字は残る`, async ({
+  test(`K393-UI-006 手順 S1 の失敗（${status} ${code}）：正本の文（${shown}）を書く欄の上に出し、書いた字は残る`, async ({
     page,
   }) => {
     const t = await mockThread(page);
@@ -224,11 +230,34 @@ for (const [status, code] of [
     await openThread(page);
     await box(page).fill("了解です");
     await send(page).click();
-    await expect(composerAlert(page)).toContainText(CATALOG[code]!);
+    await expect(composerAlert(page)).toContainText(CATALOG[shown]!);
     await expect(box(page)).toHaveValue("了解です");
   });
 }
-test("K393-UI-006 手順 S1 の失敗（422 E-VAL-027）：口の項目の理由（本文）を出し、書いた字は残る（選べない人・引用元は 404 E-PAGE-001＝上の 404 の行・K-385）", async ({ page }) => {
+test("K393-UI-006 手順 S1 の失敗（404 E-PAGE-001＝選べない人・引用元・K-385 の申し送り）：「選べない人がいます」を書く欄の上に出し、読む口を 1 回読み直して候補と知らせる人から見られなくなった人を外す。書いた字は残る", async ({
+  page,
+}) => {
+  const t = await mockThread(page);
+  t.on.post = () => err(404, "E-PAGE-001");
+  await openThread(page);
+  await expect(notifyList(page).locator(".k-talk-notify-who")).toHaveText([/鈴木/, /佐藤/]);
+  // 書いている間に佐藤が抜けた：読み直した答えの meta.people に佐藤が居ない
+  t.on.timeline = () => ({
+    status: 200,
+    body: { data: [CREATED()], meta: meta({ post_count: 0, people: PEOPLE.filter((p) => p.member_id !== SATO) }) },
+  });
+  await box(page).fill("了解です");
+  await send(page).click();
+  await expect(composerAlert(page)).toContainText(UNPICKABLE);
+  await expect(composerAlert(page)).not.toContainText(CATALOG["E-PAGE-001"]!);
+  await expect.poll(() => t.reads.length, "読む口を 1 回読み直す").toBe(2);
+  await expect(notifyList(page).locator(".k-talk-notify-who")).toHaveText([/鈴木/]);
+  await expect(box(page)).toHaveValue("了解です");
+  expect(t.posts, "勝手に送り直さない").toHaveLength(1);
+});
+test("K393-UI-006 手順 S1 の失敗（422 E-VAL-027）：口の項目の理由（本文）を出し、書いた字は残る（選べない人・引用元は 404 E-PAGE-001＝上の 404 の行・K-385）", async ({
+  page,
+}) => {
   const t = await mockThread(page);
   t.on.post = () => ({
     status: 422,
