@@ -1,5 +1,5 @@
 // 統合テスト（staging）の段 6 の画面の 1 歩（K-773）：メールのリンクで入る（付けるまで進めないの 2 段階を画面で付ける）・確認項目を足す・
-//   任せる（確認項目が 0 件のときの小窓を含む）・承認の確かめの小窓（チェックの無い確認項目の注意）・完了にする・止める（確かめの小窓つき）・分身の部屋で話す。
+//   任せる・承認の確かめの小窓（チェックの無い確認項目の注意）・完了にする・分身の部屋で話す。
 //   操作と選び方は中間テスト（apps/web/tests/skeleton の k770〜k772）と同じ。写しを置いた訳は steps.ts と同じ
 //   （あちらは DB・手元の受け箱・送り元の付け替えを前提にする。staging では DB を読まない・K-65 の PM の決め 2）。
 //   2 段階の付け方（totpOf・throughTwoFactor）は段 8 の K-596 の daily-steps.ts・段 9 の K-418 の handover-steps.ts・段 5 の K-456 の auth-steps.ts と同じ式
@@ -92,7 +92,6 @@ export async function pressAndAnswer(page: Page, button: Locator, method: string
   return (await answered).status();
 }
 export const SPEC_ADD_RE = /^\/api\/v1\/tickets\/[^/]+\/test-specs$/;
-export const STOP_RUN_RE = /^\/api\/v1\/action_runs\/[^/]+\/stop$/;
 
 /** 口（POST・道が re に合う）の答えの番号を、押す前から見張る。見張りを外すのは stop（固定の待ちを置かない） */
 function watchPost(page: Page, re: RegExp): { status: () => number | null; stop: () => void } {
@@ -125,14 +124,10 @@ export async function addSpecOnScreen(page: Page, text: string): Promise<number>
   await expect(d).toHaveCount(0);
   return status;
 }
-/** 題の行の「AI に任せる」を押して、任せる口の答えの番号を返す。確認項目が 0 件のときの小窓（K-573）が挟まれば、使わない理由を書いて任せる */
+/** 題の行の「AI に任せる」を押して、任せる口の答えの番号を返す。この葉は確認項目を足してから任せるので、確認項目 0 件の小窓（K-573）は出さない（出れば口の答えが返らず赤になる） */
 export async function delegateOnScreen(page: Page): Promise<number> {
   const watch = watchPost(page, DELEGATE_RE);
   await delegateBtn(page).click();
-  if (await noticeBeforeAnswer(page, watch, "任せる口が答えるか、確認項目 0 件の小窓が出る")) {
-    await page.getByRole("textbox", { name: "確認項目を使わない理由" }).fill("定型の作業・staging の通し");
-    await page.getByRole("dialog").getByRole("button", { name: "理由を書いて任せる", exact: true }).click();
-  }
   await expect.poll(() => watch.status(), { message: "任せる口の答えが返る" }).not.toBeNull();
   watch.stop();
   return watch.status()!;
@@ -154,15 +149,6 @@ export async function completeOnScreen(page: Page): Promise<number> {
   await expect.poll(() => watch.status(), { message: "完了の口の答えが返る" }).not.toBeNull();
   watch.stop();
   return watch.status()!;
-}
-
-// ---------------------------------------------------------------- 止める（K-731・K-734）
-/** scope（任せる帯か承認と実行の帯）の［止める］→ 確かめの小窓（題 title）の［止める］。止める口の答えの番号を返す */
-export async function stopOnScreen(page: Page, scope: Locator, title: string): Promise<number> {
-  await scope.getByRole("button", { name: "止める", exact: true }).click();
-  const sure = page.getByRole("alertdialog", { name: title, exact: true });
-  await expect(sure, `確かめの小窓「${title}」が開く`).toBeVisible();
-  return pressAndAnswer(page, sure.getByRole("button", { name: "止める", exact: true }), "POST", STOP_RUN_RE);
 }
 
 // ---------------------------------------------------------------- 分身の部屋（K-755・K-762・K-756）

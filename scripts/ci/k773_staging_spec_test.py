@@ -17,8 +17,8 @@ STEPS = LIB / "f5-steps.ts"
 TICKET = ROOT / "11_tickets" / "K-773.md"
 G65 = ROOT / "scripts" / "ci" / "g65.d" / "K-773.txt"
 ROW = r"K773-STG-\d{2}"
-WITH_TEST = ["K773-STG-01", "K773-STG-02", "K773-STG-03"]  # 試験を持つ行
-NO_TEST = ["K773-STG-04", "K773-STG-05"]                   # staging では作れない行（理由つきで試験を持たない）
+WITH_TEST = ["K773-STG-01", "K773-STG-03"]  # 試験を持つ行
+NO_TEST = ["K773-STG-02", "K773-STG-04", "K773-STG-05"]                  # staging では作れない行（理由つきで試験を持たない）
 MAX_TEST_MS = 480_000                                      # 1 本の上限（K-65 と同じ 8 分。設定の既定 4 分は test.setTimeout で延ばす）
 
 
@@ -52,7 +52,7 @@ class F5StagingShape(unittest.TestCase):
 
     def test_K773_FM_002_row_ids(self) -> None:
         ids = [n.split(" ")[0] for n in titles()]
-        self.assertEqual(ids, WITH_TEST, "試験の名前の頭は行 ID。01・02・03 が 1 本ずつ、この順")
+        self.assertEqual(ids, WITH_TEST, "試験の名前の頭は行 ID。01・03 が 1 本ずつ、この順")
         self.assertEqual(len(re.findall(r"^test\(", read(SPEC), flags=re.M)), len(WITH_TEST), "名前を読めなかった試験が無い")
         self.assertNotRegex(read(SPEC), r"^\s*(test\.describe|describe)\(", "入れ子にしない（名前の頭が行 ID のまま記録に出る）")
         doc = read(TICKET)
@@ -68,13 +68,15 @@ class F5StagingShape(unittest.TestCase):
             r"\btest\.(skip|fixme|fail|only)\b|\bdescribe\.(skip|only|fixme)\b": "飛ばす・赤を見込む・1 本だけ流す",
             r"waitForTimeout\(": "固定の待ち",
             r"\.route\(|routeFromHAR|\.fulfill\(": "口の答えを網の手前で作る",
-            r"\.catch\(\s*\(\s*\)\s*=>": "失敗の握りつぶし",
+            r"\.catch\(|\bcatch\s*(\(\s*\w*\s*\))?\s*\{": "失敗の握りつぶし（.catch・catch {}）",
+            r"page\.evaluate\(|\bfetch\(|method:\s*[\"']POST": "口を直に叩いて画面の操作を飛ばす（読み直しは steps.ts の readAs の GET だけ）",
             r"x-forwarded-for": "送り元の付け替え",
         }
         for p in (SPEC, STEPS):
             for pattern, why in banned.items():
                 self.assertNotRegex(code(p), pattern, f"{p.name}：{why}")
-        self.assertNotRegex(code(SPEC), r"(?<!test\.)\bsetTimeout\(", "試験の中で時間で待たない（test.setTimeout は別）")
+        for p in (SPEC, STEPS):
+            self.assertNotRegex(code(p), r"(?<!test\.)\bsetTimeout\(", f"{p.name}：時間で待たない（test.setTimeout は別）")
         for name in titles():
             self.assertGreaterEqual(len(re.findall(r"\bexpect(?:\.poll)?\(", body_of(name))), 6,
                                     f"{name.split(' ')[0]}：確かめを持つ（空の試験で緑にしない）")
@@ -140,6 +142,12 @@ class F5StagingShape(unittest.TestCase):
             self.assertRegex(body_of(name), r"expect\(shared\.ready[^\n]*\.toBe\(true\)",
                              f"{name.split(' ')[0]}：1 本目が先に通っていなければ先頭で赤")
         self.assertRegex(body_of(titles()[0]), r"shared\.ready = true;\s*\}\);\s*$", "1 本目は最後まで通ったときだけ ready にする")
+
+    def test_K773_FM_011_k65_check_none_text(self) -> None:
+        # 確認の字は K-739 の後「検査なし」になる。K-65 の通しが本物の staging に期待する字を、この葉が替える（K-739 の申し送り）
+        k65 = code(STAGING / "k65-walking-skeleton.spec.ts")
+        self.assertRegex(k65, r'checkNone:\s*"検査なし",', "K-65 の checkNone は「検査なし」")
+        self.assertNotIn("まだ流していません", k65, "古い字「（まだ流していません）」が残らない")
 
     def test_K773_FM_010_no_cleanup_of_staging_things(self) -> None:
         # 片付ける口が無い（F10・F12 ができてから）ので、試験は作った物を片付けない。afterAll は PC の輪と窓を閉じるだけ
