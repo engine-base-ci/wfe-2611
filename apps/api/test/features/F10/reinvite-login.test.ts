@@ -198,17 +198,22 @@ describe("K-852 ほかの会社を持つ外した人：今のアカウントで�
     expect(await restoredEvents(host.tenantId)).toBe(0);
   });
 
-  it("K852-API-007 参加の途中で失敗（招待が参加の直前に取り消された）：410・E-INV-002。会社の人の行は消えたまま・所属は 0・member_restored は 0", async () => {
+  it("K852-API-007 参加の途中で失敗：(1) 招待が参加の直前に取り消された → 410・E-INV-002。(2) 戻す手順の後で落ちる（参加の関数を、生きた招待・本人・無いログインの印で直に呼ぶ → 末尾の「切り替えるセッションが無い」で例外）→ 取引ごと戻る。どちらも会社の人の行は消えたまま・所属は 0・member_restored は 0・招待は使われないまま", async () => {
     const host = await h.owner("h007");
     const b = await joinCurrent(host, "b007");
     const acct = await groupOf(host, "経理部", "ACC007");
     await alsoIn(b, acct, "member");
     await removed(b.memberId, "10 days");
-    const inv = await h.invite(host, { email: b.email });
-    await h.admin.query("update invitations set revoked_at = now() where id = $1", [inv.id]);
-    const r = await rejoin(b, inv.token);
+    const gone = await h.invite(host, { email: b.email });
+    await h.admin.query("update invitations set revoked_at = now() where id = $1", [gone.id]);
+    const r = await rejoin(b, gone.token);
     expect(r.status).toBe(410);
     expect((await h.json(r))["code"]).toBe("E-INV-002");
+    const live = await h.invite(host, { email: b.email });
+    const hash = await h.admin.query<{ token_hash: string }>("select token_hash from invitations where id = $1", [live.id]);
+    await expect(
+      h.admin.query("select * from app.join_invitation($1, $2, $3)", [hash.rows[0]!.token_hash, b.userId, "no-such-session"]),
+    ).rejects.toThrow(/切り替えるセッションが無い/);
     const alive = await h.admin.query<{ n: number }>(
       "select count(*)::int as n from members where id = $1 and deleted_at is null",
       [b.memberId],
@@ -216,6 +221,7 @@ describe("K-852 ほかの会社を持つ外した人：今のアカウントで�
     expect(alive.rows[0]!.n).toBe(0);
     expect(await membershipsOf(b.memberId)).toEqual([]);
     expect(await restoredEvents(host.tenantId)).toBe(0);
+    expect((await h.row(live.id)).accepted_member_id).toBeNull();
   });
 
   it("K852-API-008 外して 10 日・兼務の 1 つのグループを外した後に消した：今も在る兼務（経理部）だけ戻り、消したグループ（総務部）は戻さない。member_restored は 1", async () => {
@@ -234,5 +240,67 @@ describe("K-852 ほかの会社を持つ外した人：今のアカウントで�
       { scope_id: acct, role: "member", is_primary: false },
     ]);
     expect(await restoredEvents(host.tenantId)).toBe(1);
+  });
+
+  it("K852-API-009 外す前 member・招いた役割 manager（外して 10 日・兼務 経理部 member）：主＝招いたグループ manager・兼務 経理部は member のまま（低いほう・招いた役割まで上げない）。member_restored は 1", async () => {
+    const host = await h.owner("h009");
+    const b = await joinCurrent(host, "b009");
+    const acct = await groupOf(host, "経理部", "ACC009");
+    await alsoIn(b, acct, "member");
+    await removed(b.memberId, "10 days");
+    const inv = await h.invite(host, { email: b.email, role: "manager" });
+    expect((await rejoin(b, inv.token)).status).toBe(201);
+    expect(await membershipsOf(b.memberId)).toEqual([
+      { scope_id: inv.scopeId, role: "manager", is_primary: true },
+      { scope_id: acct, role: "member", is_primary: false },
+    ]);
+    expect(await restoredEvents(host.tenantId)).toBe(1);
+  });
+
+  it("K852-API-010 招いたグループが外す前の主と違う（外す前の主は一番上のグループ manager・招いたのは経理部 member）：主＝経理部 member・外す前の主（一番上）は兼務で戻り役割は低いほう（member）。主の所属は 1 つだけ", async () => {
+    const host = await h.owner("h010");
+    const b = await joinCurrent(host, "b010");
+    const top = await h.admin.query<{ scope_id: string }>(
+      "select scope_id from scope_memberships where member_id = $1 and is_primary and deleted_at is null",
+      [b.memberId],
+    );
+    const topId = top.rows[0]!.scope_id;
+    await h.admin.query("update scope_memberships set role = 'manager' where member_id = $1 and scope_id = $2", [b.memberId, topId]);
+    const acct = await groupOf(host, "経理部", "ACC010");
+    await removed(b.memberId, "10 days");
+    const inv = await h.invite(host, { email: b.email, role: "member", scopeId: acct });
+    expect((await rejoin(b, inv.token)).status).toBe(201);
+    expect(await membershipsOf(b.memberId)).toEqual(
+      [
+        { scope_id: acct, role: "member", is_primary: true },
+        { scope_id: topId, role: "member", is_primary: false },
+      ],
+    );
+    expect(await restoredEvents(host.tenantId)).toBe(1);
+  });
+
+  it("K852-API-011 30 日の境の内側の端：外して 29 日 23 時間で招かれて参加 → 兼務 経理部が戻る・member_restored 1", async () => {
+    const host = await h.owner("h011");
+    const b = await joinCurrent(host, "b011");
+    const acct = await groupOf(host, "経理部", "ACC011");
+    await alsoIn(b, acct, "member");
+    await removed(b.memberId, "29 days 23 hours");
+    const inv = await h.invite(host, { email: b.email });
+    expect((await rejoin(b, inv.token)).status).toBe(201);
+    expect((await membershipsOf(b.memberId)).map((r) => r.scope_id)).toEqual([inv.scopeId, acct]);
+    expect(await restoredEvents(host.tenantId)).toBe(1);
+  });
+
+  it("K852-API-012 招待が外す前に作られていた（招待を作った 2 分前の後、1 分前に外した＝招き直しではない）：参加は 201 だが兼務は戻らない（招いたグループだけ）・member_restored 0", async () => {
+    const host = await h.owner("h012");
+    const b = await joinCurrent(host, "b012");
+    const acct = await groupOf(host, "経理部", "ACC012");
+    await alsoIn(b, acct, "member");
+    const inv = await h.invite(host, { email: b.email });
+    await h.admin.query("update invitations set created_at = now() - interval '2 minutes' where id = $1", [inv.id]);
+    await removed(b.memberId, "1 minute");
+    expect((await rejoin(b, inv.token)).status).toBe(201);
+    expect((await membershipsOf(b.memberId)).map((r) => r.scope_id)).toEqual([inv.scopeId]);
+    expect(await restoredEvents(host.tenantId)).toBe(0);
   });
 });
