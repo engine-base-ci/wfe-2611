@@ -180,6 +180,23 @@ test("K1008-UI-006 中を見られている間：画面の上に「運営とし�
   );
 });
 
+test("K1008-UI-012 顧客の側（会社の人の画面）：上の帯に「運営が中を見ています」・理由・「残り 52 分」。× も「見るのをやめる」も無く、運営の側の帯は出ない・外枠はふつうに出る（D-156.50）", async ({
+  page,
+}) => {
+  const { notice_id: _ops, ...rest } = peekBand(); // 顧客の側は閉じる id を持たない（口は null で返す・道具の型は欄なしで表す）
+  const customer: BandA = { ...rest, title: "運営が中を見ています" };
+  await mockHelp(page, { status: withBands(customer) });
+  await openAt(page);
+  const band = page.locator(BAND);
+  await expect(band).toContainText("運営が中を見ています");
+  await expect(band).toContainText("理由：問い合わせ「承認したのに動かない」");
+  await expect(band).toContainText("残り 52 分");
+  await expect(band.getByRole("button")).toHaveCount(0);
+  await expect(page.locator(".k-uh-peek-bar")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "見るのをやめる", exact: true })).toHaveCount(0);
+  await expect(page.locator("[data-ticket-shell]")).toBeVisible();
+});
+
 test("K1008-UI-007 残りの時間：1 分ごとに減り、期限を過ぎたら稼働状況を読み直して帯が消える", async ({ page }) => {
   const mk = await mockHelp(page, { status: withBands(peekBand(2)) });
   await openAt(page);

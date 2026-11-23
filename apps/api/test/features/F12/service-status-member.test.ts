@@ -84,10 +84,11 @@ describe("K-955 稼働状況：様子", () => {
 });
 
 describe("K-955 稼働状況：上の帯", () => {
-  it("K955-API-004 障害の帯：出す場所に帯（banner）がある直っていない障害だけ。帯の鍵と値（closable true・more 0）", async () => {
+  it("K955-API-004 障害の帯：出す場所に帯（banner）がある直っていない障害だけ。帯の鍵と値（closable true・more 0）・2 行目の字 note は最新の続報（無ければ本文の 1 行目）・障害の番号 ref は INC-<YYMM>-<2 けた>（D-156.45）", async () => {
     const w = await t.world("障害の帯");
     const id = await t.notice({
       title: "実行の遅れ",
+      body: "送る順番を入れ替えています\n中身",
       kind: "incident",
       placements: ["banner", "list"],
       tenantIds: [w.tenantId],
@@ -103,6 +104,11 @@ describe("K-955 稼働状況：上の帯", () => {
     expect(b["state"]).toBe("identified");
     expect(typeof b["from"]).toBe("string");
     expect([b["closable"], b["more"]]).toEqual([true, 0]);
+    expect(b["note"]).toBe("送る順番を入れ替えています");
+    expect(String(b["ref"])).toMatch(/^INC-\d{4}-\d{2}$/);
+    await t.update(id, "identified", "保存が遅くなっている所を直しています", -60);
+    await t.update(id, "identified", "前の続報", -90);
+    expect(bands((await status(w)).d, "incident")[0]!["note"]).toBe("保存が遅くなっている所を直しています");
   });
 
   it("K955-API-005 障害の帯が 2 つ：始まりの新しい 1 つと more 1・直ったら帯は消える", async () => {
@@ -130,10 +136,11 @@ describe("K-955 稼働状況：上の帯", () => {
     expect(bands((await status(w)).d, "incident")).toEqual([]);
   });
 
-  it("K955-API-006 メンテの帯：帯のある予定・いま中のメンテの近い 1 つと more・終わった物は出ない・closable true", async () => {
+  it("K955-API-006 メンテの帯：帯のある予定・いま中のメンテの近い 1 つと more・終わった物は出ない・closable true・note は影響の字・ref は null", async () => {
     const w = await t.world("メンテの帯");
     const near = await t.notice({
       title: "近いメンテ",
+      impact: "この間は画面が使えません",
       kind: "maintenance",
       placements: ["banner", "list"],
       tenantIds: [w.tenantId],
@@ -157,6 +164,7 @@ describe("K-955 稼働状況：上の帯", () => {
     expect(got).toHaveLength(1);
     const b = got[0]!;
     expect([b["notice_id"], b["title"], b["closable"], b["more"]]).toEqual([near, `${t.run} 近いメンテ`, true, 1]);
+    expect([b["note"], b["ref"]]).toEqual(["この間は画面が使えません", null]);
     expect(Date.parse(String(b["to"])) - Date.parse(String(b["from"]))).toBe(HOUR * 1000);
   });
 
@@ -288,17 +296,22 @@ describe("K-955 稼働状況：入口と失敗", () => {
 });
 
 describe("K-955 DB の関数", () => {
-  it("K955-DB-001 関数 3 つは security definer・kaname_app は呼べ、誰でも（PUBLIC）は呼べない", async () => {
+  it("K955-DB-001 関数 4 つは security definer・kaname_app は呼べ、誰でも（PUBLIC）は呼べない", async () => {
     const r = await t.f.admin.query<{ name: string; definer: boolean; app: boolean; pub: boolean }>(
       `select p.proname as name, p.prosecdef as definer,
               has_function_privilege('kaname_app', p.oid, 'execute') as app,
               exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
                        where a.grantee = 0 and a.privilege_type = 'EXECUTE') as pub
          from pg_proc p join pg_namespace s on s.oid = p.pronamespace
-        where s.nspname = 'app' and p.proname in ('member_service_status', 'member_stop_band', 'member_peek_band')
+        where s.nspname = 'app' and p.proname in ('member_service_status', 'member_status_ok', 'member_stop_band', 'member_peek_band')
         order by p.proname`,
     );
-    expect(r.rows.map((x) => x.name)).toEqual(["member_peek_band", "member_service_status", "member_stop_band"]);
+    expect(r.rows.map((x) => x.name)).toEqual([
+      "member_peek_band",
+      "member_service_status",
+      "member_status_ok",
+      "member_stop_band",
+    ]);
     for (const x of r.rows) expect([x.definer, x.app, x.pub]).toEqual([true, true, false]);
   });
 

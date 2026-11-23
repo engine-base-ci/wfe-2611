@@ -29,7 +29,7 @@ export const STEP = 60;
 /** 試験の設定のインボイスの登録番号と出す人（K-1013・config.billing。本番は BILLING_INVOICE_NO・BILLING_ISSUER） */
 export const INVOICE_NO = "T0000000000000";
 export const ISSUER = "試験の運営";
-/** listOpsInvoices の 1 行の 10 欄（K-1005 の「画面が使う答えの形」） */
+/** listOpsInvoices の 1 行の 11 欄（K-1005 の「画面が使う答えの形」・payments は D-156.44） */
 export const OPS_ROW_KEYS = [
   "amount_total",
   "can_record_payment",
@@ -38,6 +38,7 @@ export const OPS_ROW_KEYS = [
   "id",
   "month",
   "paid_total",
+  "payments",
   "plan_name",
   "state",
   "workspace",

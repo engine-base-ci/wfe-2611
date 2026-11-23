@@ -193,4 +193,9 @@ describe("K-959 請求先を変える", () => {
     expect(await stored(far.tenantId)).toEqual(before);
     expect(await notes(far.tenantId)).toBe(0);
   });
+
+  it("K959-API-013 鈴の種類の表（段 8 の K-461 の kinds.ts）に billing.contact_changed が在り、札は setting・チケットに結ばない・行き先は請求書の画面（D-156.41）", async () => {
+    const { KINDS } = await import("../../../src/features/F7/notifications/kinds.js");
+    expect(KINDS["billing.contact_changed"]).toEqual({ tag: "setting", ticket: false, href: "/billing" });
+  });
 });

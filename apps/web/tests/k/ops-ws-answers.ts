@@ -17,7 +17,7 @@ export interface WsDetailA {
   runs_month: { count: number; quota_ratio: number | null };
   stuck_runs: { count_7d: number; prev_week: number };
   files: { bytes: number; limit_bytes: number | null };
-  recent: { at: string; label: string }[];
+  recent: { at: string; label: string; detail: string | null }[];
   peek: { id: string; expires_at: string } | null;
 }
 /** 下絵 op-ws の頭と「いまの状態」のタブと同じ値 */
@@ -33,10 +33,14 @@ export const wsOf = (o: Partial<WsDetailA> = {}): WsDetailA => ({
   stuck_runs: { count_7d: 3, prev_week: 0 },
   files: { bytes: 2_254_857_830, limit_bytes: 10_737_418_240 },
   recent: [
-    { at: "2026-11-02T00:40:00Z", label: "問い合わせ「承認したのに動かない」が届いた" },
-    { at: "2026-11-01T00:00:00Z", label: "10 月分の請求書を出した ¥16,500" },
-    { at: "2026-10-28T06:20:00Z", label: "9 月分の入金を記録した" },
-    { at: "2026-10-15T01:00:00Z", label: "メンバーが 1 人増えた（8 人）" },
+    {
+      at: "2026-11-02T00:40:00Z",
+      label: "問い合わせ「承認したのに動かない」が届いた",
+      detail: "湊 さくら ・ 担当 高本",
+    },
+    { at: "2026-11-01T00:00:00Z", label: "10 月分の請求書を出した ¥16,500", detail: "期限 11/30" },
+    { at: "2026-10-28T06:20:00Z", label: "9 月分の入金を記録した", detail: "佐野" },
+    { at: "2026-10-15T01:00:00Z", label: "メンバーが 1 人増えた（8 人）", detail: null },
   ],
   peek: null,
   ...o,

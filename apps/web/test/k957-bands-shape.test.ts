@@ -64,6 +64,7 @@ describe("K-957 帯の読み替え", () => {
     });
     expect(bandView(inc(), withUpdate).note).toBe("データは消えていません");
     expect(bandView(inc(), undefined).note).toBe("");
+    expect(bandView(inc({ note: "帯の 2 行目の字" }), withUpdate).note).toBe("帯の 2 行目の字");
     expect(
       bandView(mnt(), notice({ id: "n2", kind: "maintenance", body: "この間は使えません\n中身", maintenance: null })),
     ).toEqual({
@@ -112,7 +113,7 @@ describe("K-957 帯の読み替え", () => {
     ).toBe("maintenance");
   });
 
-  it("K957-UN-004 障害の画面の字：更新は最新の続報の時刻（無ければ始まり）・いまの様子は最新の続報の本文・始まり HH:MM・障害の番号は notice_id の頭 8 字を大文字", () => {
+  it("K957-UN-004 障害の画面の字：更新は最新の続報の時刻（無ければ始まり）・いまの様子は最新の続報の本文・始まり HH:MM・障害の番号は帯の ref（D-156.45・無ければ notice_id の頭 8 字を大文字）", () => {
     const n = notice({
       id: "0193c5a0-0000-7000-8000-000000005001",
       updates: [{ state: "identified", body: "チケットの保存が遅くなっている", at: "2025-11-02T01:42:00Z" }],
@@ -129,5 +130,6 @@ describe("K-957 帯の読み替え", () => {
       since: "10:38",
       no: "N1",
     });
+    expect(downView(inc({ from: "2025-11-02T01:38:00Z", ref: "INC-2511-03" }), undefined).no).toBe("INC-2511-03");
   });
 });

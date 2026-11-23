@@ -114,7 +114,7 @@ describe("K-951 自分の問い合わせの一覧", () => {
 });
 
 describe("K-951 問い合わせ 1 件", () => {
-  it("K951-API-008 7 欄と messages。やり取りは時刻の順で、本人の書き込みは me・運営の返事は ops と名前の写し。社内メモは出ない", async () => {
+  it("K951-API-008 7 欄と messages と context（問い合わせたときの画面の情報・無ければ null・D-156.39）。やり取りは時刻の順で、本人の書き込みは me・運営の返事は ops と名前の写し。社内メモは出ない", async () => {
     const a = await t.attachment(w.asker, { name: "画面.png", size: 3000 });
     const d = await t.ask(w.asker, { body: "最初の内容", attachment_ids: [a] });
     const id = String(d["id"]);
@@ -123,7 +123,8 @@ describe("K-951 問い合わせ 1 件", () => {
     const { r, b } = await one(id);
     expect(r.status).toBe(200);
     const data = b.data as Row;
-    expect(Object.keys(data).sort()).toEqual([...MY_INQUIRY, "messages"].sort());
+    expect(Object.keys(data).sort()).toEqual([...MY_INQUIRY, "context", "messages"].sort());
+    expect(data["context"]).toBeNull();
     const msgs = data["messages"] as Row[];
     expect(msgs.map((m) => [m["from"], m["body"]])).toEqual([
       ["me", "最初の内容"],
@@ -135,6 +136,9 @@ describe("K-951 問い合わせ 1 件", () => {
     expect(msgs[0]!["attachments"]).toEqual([{ id: a, name: "画面.png", size: 3000 }]);
     expect(msgs[1]!["attachments"]).toEqual([]);
     expect(JSON.stringify(b)).not.toContain("社内メモ");
+    const ctx = { path: "/tickets/abc", at: "2026-11-02T00:38:00Z", browser: "Chrome 130", pc: true };
+    await t.f.admin.query("update inquiries set context = $2::jsonb where id = $1", [id, JSON.stringify(ctx)]);
+    expect(((await one(id)).b.data as Row)["context"]).toEqual(ctx);
   });
 
   it("K951-API-009 開くと読んだ印が入り、一覧の has_unread_reply が false になる。後から返事が来るとまた true", async () => {

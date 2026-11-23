@@ -307,7 +307,7 @@ export const isFlat = (b: Json): boolean => !("field" in b) && !("details" in b)
 export const BILLING_KEYS = ["can_edit_contact", "contact", "free", "invoices", "overdue", "payee", "terms"];
 /** 請求書の 1 行（払われていない 6 欄・払われたら paid_on を足して 7 欄） */
 export const INVOICE_KEYS = ["amount_total", "due_on", "id", "issued_on", "month", "state"];
-/** 選べるプランの 1 行の 8 欄（K-1005） */
+/** 選べるプランの 1 行の 12 欄（K-1005・summary・recommended・upgrade・upcoming は D-156.43） */
 export const PLAN_KEYS = [
   "can_choose",
   "current",
@@ -317,4 +317,8 @@ export const PLAN_KEYS = [
   "plan_key",
   "price_monthly",
   "reason",
+  "recommended",
+  "summary",
+  "upcoming",
+  "upgrade",
 ];

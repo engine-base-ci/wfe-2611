@@ -122,12 +122,14 @@ describe("K-1014 作る", () => {
     expect([d["state"], new Date(String(d["publish_at"])).toISOString()]).toEqual(["draft", when]);
   });
 
-  it("K1014-API-005 形の誤り：必須の欄が無い・題 101 字・種類が違う・出す場所が空・知らない鍵・知らないプランの鍵・uuid でないワークスペース・NUL は 422 で行を作らない", async () => {
+  it("K1014-API-005 形の誤り：必須の欄が無い・題 101 字・題か本文が空白だけ（D-156.38）・種類が違う・出す場所が空・知らない鍵・知らないプランの鍵・uuid でないワークスペース・NUL は 422 で行を作らない", async () => {
     const before = await mineCount();
     const { title: _t, ...noTitle } = base();
     for (const body of [
       noTitle,
       base({ title: `${t.run} ${"字".repeat(101)}` }),
+      base({ title: "　 \t" }),
+      base({ body: " \n　" }),
       base({ kind: "urgent" }),
       base({ placements: [] }),
       base({ color: "red" }),

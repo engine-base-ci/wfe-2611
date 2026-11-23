@@ -14,8 +14,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import f12_contract_kit as k  # noqa: E402
 
 BILL_STATES = ["unpaid", "paid", "overdue"]
-OPS_INVOICE = {"id", "workspace", "plan_name", "month", "amount_total", "state", "paid_total", "difference", "due_on", "can_record_payment"}
-PLAN_CHOICE = {"plan_key", "name", "price_monthly", "member_limit", "current", "can_choose", "reason", "effective_from"}
+OPS_INVOICE = {"id", "workspace", "plan_name", "month", "amount_total", "state", "paid_total", "difference", "due_on", "can_record_payment", "payments"}
+PLAN_CHOICE = {"plan_key", "name", "price_monthly", "member_limit", "current", "can_choose", "reason", "effective_from",
+               "summary", "recommended", "upgrade", "upcoming"}
 PLAN_CHANGE = {"plan_key", "effective_from", "prorated_amount", "next_invoice_on"}
 
 
@@ -36,11 +37,16 @@ class UserBilling(unittest.TestCase):
         for f in ("company", "attn"):
             p = k.input_prop("updateBillingContact", f)
             self.assertEqual((p.get("minLength"), p.get("maxLength")), (1, 100), f)
+            self.assertEqual(p.get("pattern"), "\\S", f"{f} は空白だけを断る（D-156.38）")
         self.assertEqual(k.output_fields("updateBillingContact"), {"company", "attn", "email"})
 
     def test_K1005_DC_004_list_plans(self) -> None:
-        """K1005-DC-004 listWorkspacePlans：1 行は 8 欄（plan_id をやめ plan_key・_id は uuid の決まり）・meta に今の人数と上限（D-156.36）"""
+        """K1005-DC-004 listWorkspacePlans：1 行は 12 欄（plan_id をやめ plan_key・_id は uuid の決まり。下絵の字を作る summary・recommended・upgrade・upcoming を含む＝D-156.43）・
+        upgrade と upcoming は null を許す object・meta に今の人数と上限（D-156.36）"""
         self.assertEqual(k.output_fields("listWorkspacePlans"), PLAN_CHOICE)
+        for f in ("upgrade", "upcoming"):  # 中の欄は契約の型に出ない（object? の 1 つ）。中身は振る舞いの葉 K-961・K-1017 の試験が見る
+            p = k.output_prop("listWorkspacePlans", f)
+            self.assertEqual((p.get("type"), p.get("nullable")), ("object", True), f)
         self.assertNotIn("plan_id", k.output_fields("listWorkspacePlans"))
         self.assertEqual(k.meta_fields("listWorkspacePlans"), {"members", "member_limit"})
 
@@ -59,6 +65,7 @@ class OpsBilling(unittest.TestCase):
         self.assertEqual(k.query_param("listOpsInvoices", "month").get("pattern"), "^[0-9]{4}-(0[1-9]|1[0-2])$")
         self.assertEqual(k.query_param("listOpsInvoices", "state").get("enum"), BILL_STATES)
         self.assertNotIn("summary", k.meta_fields("listOpsInvoices"))
+        self.assertEqual(k.output_prop("listOpsInvoices", "payments").get("type"), "array")  # 1 件の中身は K-982・K-983 の試験が見る
 
     def test_K1005_DC_007_issue(self) -> None:
         """K1005-DC-007 issueOpsInvoices：入力は month と dry_run（month 必須・下書きを見るのは dry_run true・D-156.31）・答えは month・count・total・lines"""

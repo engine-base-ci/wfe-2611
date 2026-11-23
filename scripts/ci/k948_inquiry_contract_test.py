@@ -47,8 +47,8 @@ class UserInquiry(unittest.TestCase):
         self.assertEqual(ids.get("items", {}).get("format"), "uuid")
 
     def test_K948_DC_004_get_my_inquiry(self) -> None:
-        """K948-DC-004 getMyInquiry：答えは 1 行の 7 欄と messages（社内メモの欄は持たない）"""
-        self.assertEqual(k.output_fields("getMyInquiry"), MY_ROW | {"messages"})
+        """K948-DC-004 getMyInquiry：答えは 1 行の 7 欄と messages と context（問い合わせたときに付けた画面の情報・D-156.39）。社内メモの欄は持たない"""
+        self.assertEqual(k.output_fields("getMyInquiry"), MY_ROW | {"messages", "context"})
         self.assertNotIn("note", " ".join(k.output_fields("getMyInquiry")))
 
     def test_K948_DC_005_message_and_resolve(self) -> None:
@@ -98,8 +98,8 @@ class OpsInbox(unittest.TestCase):
         self.assertEqual(k.output_fields("updateOpsInquiry"), OPS_ROW)
 
     def test_K948_DC_011_reply_and_note(self) -> None:
-        """K948-DC-011 replyOpsInquiry：入力は body と attachment_ids（必須 body）。addOpsInquiryNote：入力は body だけ。答えはどちらも運営のやり取りの 1 件の 6 欄（kind で返事と社内メモを分ける）"""
-        self.assertEqual(k.input_fields("replyOpsInquiry"), {"body", "attachment_ids"})
+        """K948-DC-011 replyOpsInquiry・addOpsInquiryNote：入力は body だけ（運営が添付を上げる口が無いので attachment_ids を持たない・D-156.40）。答えはどちらも運営のやり取りの 1 件の 6 欄（kind で返事と社内メモを分ける）"""
+        self.assertEqual(k.input_fields("replyOpsInquiry"), {"body"})
         self.assertEqual(k.required_fields("replyOpsInquiry"), {"body"})
         self.assertEqual(k.input_fields("addOpsInquiryNote"), {"body"})
         for op in ("replyOpsInquiry", "addOpsInquiryNote"):
@@ -158,6 +158,12 @@ class Retire(unittest.TestCase):
         self.assertNotIn("GET /api/v1/inquiries", [x["op"] for x in ok])
         qa = (k.ROOT / "apps" / "api" / "test" / "qa-d.test.ts").read_text(encoding="utf-8")
         self.assertRegex(qa, r'"GET /api/v1/inquiries": "D-156\.5[^"]+"')
+
+    def test_K948_DC_017_blank_only(self) -> None:
+        """K948-DC-017 空白だけの題・内容を契約の形で断る（D-156.38）：createInquiry の title・body、postInquiryMessage・replyOpsInquiry・addOpsInquiryNote の body に pattern \\S"""
+        for op, field in (("createInquiry", "title"), ("createInquiry", "body"), ("postInquiryMessage", "body"),
+                          ("replyOpsInquiry", "body"), ("addOpsInquiryNote", "body")):
+            self.assertEqual(k.input_prop(op, field).get("pattern"), "\\S", f"{op}.{field}")
 
 
 if __name__ == "__main__":

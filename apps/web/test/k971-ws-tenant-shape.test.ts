@@ -17,7 +17,7 @@ import { MEMBERS } from "../features/F12/ops/ops-sample";
 import { WS_AUDIT, WS_INQUIRIES, WS_MEMBERS, wsBillingOf, wsOf } from "../tests/k/ops-ws-answers";
 
 describe("K-971 頭といまの状態", () => {
-  it("K971-UN-001 頭と 4 つの数：名前・印「ミ」・使っている（success）・「チーム ・ 8 人」。PC 6 / 8・今月の実行 1,284（枠の 64%）・止まった実行 3（先週は 0・warn）・ファイル 2.1 GB（10 GB まで）。止めている会社は「止めている（MM/DD〜）」danger", () => {
+  it("K971-UN-001 頭と 4 つの数：名前・印「ミ」・使っている（success）・「チーム ・ 8 人」。PC 6 / 8・今月の実行 1,284（枠の 64%）・止まった実行 3（先週は 0・warn）・ファイル 2.1 GB（10 GB まで）。最近のことの 2 行目は口の detail（無ければ無し・D-156.47）。止めている会社は「止めている（MM/DD〜）」danger", () => {
     const f = frameView(wsOf());
     expect([f.name, f.mark, f.status, f.tone, f.sub]).toEqual([
       "合同会社ミナト企画",
@@ -33,11 +33,11 @@ describe("K-971 頭といまの状態", () => {
       { label: "止まった実行", value: "3", sub: "この 7 日 ・ 先週は 0", tone: "warn" },
       { label: "ファイル", value: "2.1 GB", sub: "10 GB まで" },
     ]);
-    expect(s.recent.map((r) => [r.at, r.text])).toEqual([
-      ["11/02 09:40", "問い合わせ「承認したのに動かない」が届いた"],
-      ["11/01 09:00", "10 月分の請求書を出した ¥16,500"],
-      ["10/28 15:20", "9 月分の入金を記録した"],
-      ["10/15 10:00", "メンバーが 1 人増えた（8 人）"],
+    expect(s.recent.map((r) => [r.at, r.text, r.detail])).toEqual([
+      ["11/02 09:40", "問い合わせ「承認したのに動かない」が届いた", "湊 さくら ・ 担当 高本"],
+      ["11/01 09:00", "10 月分の請求書を出した ¥16,500", "期限 11/30"],
+      ["10/28 15:20", "9 月分の入金を記録した", "佐野"],
+      ["10/15 10:00", "メンバーが 1 人増えた（8 人）", undefined],
     ]);
     const st = frameView(
       wsOf({

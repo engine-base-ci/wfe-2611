@@ -164,7 +164,7 @@ export async function startOpsNotices(prefix: string, hookFiles: readonly string
   return { ...t, mails, notice, incident, update, planId, mine, breakFn };
 }
 
-/** listOpsNotices の 1 行の 10 欄（K-1004 の 9 欄に incident_state を足す・K-980 の一覧が障害の今の状態を出す・まとめ役に頼む） */
+/** listOpsNotices の 1 行の 10 欄（K-1004・incident_state は K-980 の一覧が障害の今の状態を出すため） */
 export const OPS_NOTICE_ROW_KEYS = [
   "audience",
   "author_name",

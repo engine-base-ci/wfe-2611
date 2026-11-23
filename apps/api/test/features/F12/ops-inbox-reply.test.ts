@@ -157,14 +157,14 @@ describe("K-975 社内メモ", () => {
 });
 
 describe("K-975 断る・失敗", () => {
-  it("K975-API-009 添付：運営の添付を上げる道は無いので、attachment_ids に何か入れると 404（欄なし）で書かない。空の [] は通る", async () => {
+  it("K975-API-009 添付：運営の添付を上げる道は無いので attachment_ids は契約に無い欄。uuid を入れても空の [] でも 422 で書かない（D-156.40）", async () => {
     const id = await t.asked(w, "添付");
     const n0 = await msgs(id);
-    const x = await reply(id, { body: "添付つき", attachment_ids: [randomUUID()] });
-    expect(x.r.status).toBe(404);
-    expect(isFlat(x.b)).toBe(true);
+    for (const ids of [[randomUUID()], []]) {
+      const x = await reply(id, { body: "添付つき", attachment_ids: ids });
+      expect(x.r.status, JSON.stringify(ids)).toBe(422);
+    }
     expect(await msgs(id)).toBe(n0);
-    expect((await reply(id, { body: "添付なし", attachment_ids: [] })).r.status).toBe(201);
   });
 
   it("K975-API-010 無い・消した問い合わせは、返す・メモとも 404（欄なし）", async () => {

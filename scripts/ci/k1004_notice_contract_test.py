@@ -16,8 +16,8 @@ import f12_contract_kit as k  # noqa: E402
 KINDS = ["incident", "maintenance", "release"]
 INCIDENT_STATES = ["investigating", "identified", "monitoring", "resolved"]
 NOTICE = {"id", "kind", "title", "body", "state", "published_at", "unread", "maintenance", "updates"}
-OPS_ROW = {"id", "kind", "title", "audience", "state", "placements", "publish_at", "published_at", "author_name"}
-OPS_DETAIL = OPS_ROW | {"body", "maintenance", "impact", "incident_state", "updates", "reach"}
+OPS_ROW = {"id", "kind", "title", "audience", "state", "placements", "publish_at", "published_at", "author_name", "incident_state"}
+OPS_DETAIL = OPS_ROW | {"body", "maintenance", "impact", "updates", "reach"}
 OPS_INPUT = {"kind", "title", "body", "audience_mode", "audience_plans", "audience_workspace_ids", "placements",
              "publish_at", "maintenance_from", "maintenance_to", "impact"}
 
@@ -48,7 +48,7 @@ class UserNotices(unittest.TestCase):
 
 class OpsNotices(unittest.TestCase):
     def test_K1004_DC_005_list_ops_notices(self) -> None:
-        """K1004-DC-005 listOpsNotices：1 行は 9 欄・問い合わせは kind・state・cursor・limit。state は下書き・予定・出した・直った"""
+        """K1004-DC-005 listOpsNotices：1 行は 10 欄（障害の今の状態 incident_state を含む）・問い合わせは kind・state・cursor・limit。state は下書き・予定・出した・直った"""
         self.assertEqual(k.output_fields("listOpsNotices"), OPS_ROW)
         self.assertEqual(k.query_names("listOpsNotices"), {"kind", "state", "cursor", "limit"})
         self.assertEqual(k.query_param("listOpsNotices", "state").get("enum"), ["draft", "scheduled", "published", "resolved"])
@@ -60,7 +60,7 @@ class OpsNotices(unittest.TestCase):
         self.assertFalse(k.input_schema("createOpsNotice").get("additionalProperties", True))
 
     def test_K1004_DC_007_create_ranges(self) -> None:
-        """K1004-DC-007 値の形：kind 3 つ・audience_mode は all／plans／workspaces（D-156.33）・placements は band と list（1〜2 つ）・audience_workspace_ids は uuid・title 1〜100・body 1〜4000"""
+        """K1004-DC-007 値の形：kind 3 つ・audience_mode は all／plans／workspaces（D-156.33）・placements は band と list（1〜2 つ）・audience_workspace_ids は uuid・title 1〜100・body 1〜4000・題と本文（続報・1 社に送るも）は空白だけを断る pattern \\S（D-156.38）"""
         self.assertEqual(k.input_prop("createOpsNotice", "kind").get("enum"), KINDS)
         self.assertEqual(k.input_prop("createOpsNotice", "audience_mode").get("enum"), ["all", "plans", "workspaces"])
         pl = k.input_prop("createOpsNotice", "placements")
@@ -71,6 +71,10 @@ class OpsNotices(unittest.TestCase):
         self.assertEqual((t.get("minLength"), t.get("maxLength")), (1, 100))
         b = k.input_prop("createOpsNotice", "body")
         self.assertEqual((b.get("minLength"), b.get("maxLength")), (1, 4000))
+        for op, field in (("createOpsNotice", "title"), ("createOpsNotice", "body"), ("updateOpsNotice", "title"),
+                          ("updateOpsNotice", "body"), ("sendWorkspaceNotice", "title"), ("sendWorkspaceNotice", "body"),
+                          ("addIncidentUpdate", "body")):
+            self.assertEqual(k.input_prop(op, field).get("pattern"), "\\S", f"{op}.{field} は空白だけを断る（D-156.38）")
 
     def test_K1004_DC_008_detail_update_publish(self) -> None:
         """K1004-DC-008 getOpsNotice・updateOpsNotice・publishOpsNotice の答えは 1 件の 15 欄。updateOpsNotice の入力は作ると同じ 11 欄で必須なし。publishOpsNotice の入力は空の体"""

@@ -73,7 +73,7 @@ describe("K-966 1 社（getOpsWorkspace）", () => {
     expect(((await ws(x.tenantId)).b.data as Row)["stuck_runs"]).toEqual({ count_7d: 3, prev_week: 1 });
   });
 
-  it("K966-API-004 最近のこと：問い合わせが届いた・請求書を出した・入金を記録した・メンバーが増えた、の新しい順に 5 件まで。字に問い合わせの内容は入らない", async () => {
+  it("K966-API-004 最近のこと：問い合わせが届いた・請求書を出した・入金を記録した・メンバーが増えた、の新しい順に 5 件まで。鍵は at・label・detail（請求書は「期限 MM/DD」・メンバーは null・D-156.47）。字に問い合わせの内容は入らない", async () => {
     const x = await t.ws("最近");
     await t.inquiry(x, { state: "open", title: "承認したのに動かない" });
     const inv = await t.invoice(x, { amount: 16500, dueDaysAgo: -10 });
@@ -84,7 +84,10 @@ describe("K-966 1 社（getOpsWorkspace）", () => {
     for (let i = 0; i < 3; i++) await t.member(x, `増えた ${i}`);
     const recent = ((await ws(x.tenantId)).b.data as Row)["recent"] as Row[];
     expect(recent.length).toBe(5);
-    for (const e of recent) expect(Object.keys(e).sort()).toEqual(["at", "label"]);
+    for (const e of recent) expect(Object.keys(e).sort()).toEqual(["at", "detail", "label"]);
+    const bill = recent.find((e) => String(e["label"]).includes("月分の請求書を出した"));
+    expect(String(bill?.["detail"])).toMatch(/^期限 \d{2}\/\d{2}$/);
+    for (const e of recent.filter((x) => String(x["label"]).startsWith("メンバーが"))) expect(e["detail"]).toBeNull();
     const at = recent.map((e) => new Date(String(e["at"])).getTime());
     expect([...at].sort((a, b) => b - a)).toEqual(at);
     const labels = recent.map((e) => String(e["label"])).join("\n");
@@ -92,20 +95,24 @@ describe("K-966 1 社（getOpsWorkspace）", () => {
     expect(labels).not.toMatch(/朝から実行待ち/);
   });
 
-  it("K966-API-005 止める印：止める予定の会社は stop に 理由・止める日・先に知らせた時刻（止めた時刻は null）で状態 active。止めた会社は stopped", async () => {
+  it("K966-API-005 止める印：止める予定の会社は stop に 理由・止める日・先に知らせた時刻（止めた時刻は null）で状態 active。止める日が今日になると止めた時刻が無くても stopped（D-156.49）。止めた会社は stopped", async () => {
     const x = await t.ws("止める予定");
     await t.f.admin.query(
-      "update tenants set stop_on = '2026-11-29', stop_reason_key = 'violation', stop_noticed_at = '2026-11-22T01:00:00Z' where id = $1",
+      "update tenants set stop_on = '2099-11-29', stop_reason_key = 'violation', stop_noticed_at = '2026-11-22T01:00:00Z' where id = $1",
       [x.tenantId],
     );
     const d = (await ws(x.tenantId)).b.data as Row;
     expect(d["state"]).toBe("active");
     expect(d["stop"]).toEqual({
       reason_key: "violation",
-      stop_on: "2026-11-29",
+      stop_on: "2099-11-29",
       stopped_at: null,
       noticed_at: "2026-11-22T01:00:00.000Z",
     });
+    await t.f.admin.query("update tenants set stop_on = (now() at time zone 'Asia/Tokyo')::date where id = $1", [
+      x.tenantId,
+    ]);
+    expect(((await ws(x.tenantId)).b.data as Row)["state"]).toBe("stopped");
     await t.f.admin.query("update tenants set stopped_at = '2026-11-29T00:00:00Z' where id = $1", [x.tenantId]);
     const s = (await ws(x.tenantId)).b.data as Row;
     expect(s["state"]).toBe("stopped");

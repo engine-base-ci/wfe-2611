@@ -115,7 +115,7 @@ describe("K-982 入金を記録する", () => {
 });
 
 describe("K-982 取り消す", () => {
-  it("K982-API-005 取り消す：打ち消しの行（負の同じ額・取り消した入金の id）を足し、元の行は消さない。払われたからお支払い待ちに戻り、status_id も issued", async () => {
+  it("K982-API-005 取り消す：打ち消しの行（負の同じ額・取り消した入金の id）を足し、元の行は消さない。払われたからお支払い待ちに戻り、status_id も issued。答えの payments は元の入金 1 件で reversed true（D-156.44）", async () => {
     const id = await bill();
     await pay(id, { amount: 16_500, paid_on: jstDay() });
     const p = await firstPaymentId(id);
@@ -133,6 +133,8 @@ describe("K-982 取り消す", () => {
     expect([Number(rev.a), rev.rv, rev.del]).toEqual([-16_500, p, null]);
     expect(await payments(id)).toBe(2);
     expect(await status(id)).toBe("issued");
+    const list = (j.data as Row)["payments"] as Row[];
+    expect(list.map((x) => [x["id"], x["amount"], x["reversed"]])).toEqual([[p, 16_500, true]]);
   });
 
   it("K982-API-006 2 回目の取り消し・打ち消しの行の取り消しは 409 E-BILL-004 で欄も details も無く、行は増えない", async () => {

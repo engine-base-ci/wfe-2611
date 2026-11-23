@@ -77,28 +77,38 @@ describe("K-963 運営の外枠の数（getOpsShell）", () => {
     expect((await sh(opsInquiryOnly)).invoices).toBeNull();
   });
 
-  it("K963-API-004 ワークスペースの数：顧客の会社だけ（運営の会社・作りかけ・消した会社は数えない）。止めている・やめる手続き中・プランごと・気にかけるが足した分だけ増える", async () => {
+  it("K963-API-004 ワークスペースの数：顧客の会社だけ（運営の会社・作りかけ・消した会社は数えない）。止めている（止めた時刻があるか、止める日が今日以前・D-156.49）・やめる手続き中・プランごと・気にかけるが足した分だけ増える", async () => {
     const before = (await sh()).workspaces as Record<string, number> & { by_plan: Record<string, number> };
     const a = await t.ws("使う", { plan: "free" });
     const s = await t.ws("止めた", { plan: "business" });
     const c = await t.ws("やめる", { plan: "team" });
     const half = await t.ws("作りかけ", { plan: "team" });
     const gone = await t.ws("消した", { plan: "team" });
+    const due = await t.ws("止める日が来た", { plan: "business" });
+    const later = await t.ws("止める日はまだ", { plan: "free" });
     await t.f.admin.query("update tenants set stopped_at = now(), stop_reason_key = 'violation' where id = $1", [
       s.tenantId,
     ]);
+    await t.f.admin.query(
+      "update tenants set stop_on = (now() at time zone 'Asia/Tokyo')::date, stop_reason_key = 'unpaid' where id = $1",
+      [due.tenantId],
+    );
+    await t.f.admin.query(
+      "update tenants set stop_on = (now() at time zone 'Asia/Tokyo')::date + 1, stop_reason_key = 'unpaid' where id = $1",
+      [later.tenantId],
+    );
     await t.f.admin.query("update tenants set deletion_requested_at = now() where id = $1", [c.tenantId]);
     await t.f.admin.query("update tenants set half_made_at = now() where id = $1", [half.tenantId]);
     await t.f.admin.query("update tenants set deleted_at = now() where id = $1", [gone.tenantId]);
     await t.invoice(a, { amount: 1, dueDaysAgo: 2 });
     const after = (await sh()).workspaces as Record<string, number> & { by_plan: Record<string, number> };
     const d = (k: string) => after[k]! - before[k]!;
-    expect([d("total"), d("active"), d("stopped"), d("closing"), d("attention")]).toEqual([3, 1, 1, 1, 1]);
+    expect([d("total"), d("active"), d("stopped"), d("closing"), d("attention")]).toEqual([5, 2, 2, 1, 1]);
     expect([
       after.by_plan["free"]! - before.by_plan["free"]!,
       after.by_plan["team"]! - before.by_plan["team"]!,
       after.by_plan["business"]! - before.by_plan["business"]!,
-    ]).toEqual([1, 1, 1]);
+    ]).toEqual([2, 1, 2]);
     const all = await mine();
     expect(rowOf(all, half)).toBeUndefined();
     expect(rowOf(all, gone)).toBeUndefined();

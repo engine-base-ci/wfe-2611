@@ -119,7 +119,7 @@ describe("K-1011 1 社の記録（listOpsWorkspaceAudit）", () => {
     expect(new Date(String(rows[1]!["at"])).toISOString()).toBe("2026-11-02T00:40:00.000Z");
   });
 
-  it("K1011-API-005 操作の字：決まった 10 の操作はそれぞれの字、知らない操作は「運営の操作」", async () => {
+  it("K1011-API-005 操作の字：決まった 19 の操作はそれぞれの字（書く口の葉の名前とそろえた・D-156.48）、知らない操作は「運営の操作」", async () => {
     const x = await t.ws("操作の字");
     const want: Record<string, string> = {
       "peek.open": "中を見た",
@@ -132,6 +132,15 @@ describe("K-1011 1 社の記録（listOpsWorkspaceAudit）", () => {
       "invoice.issue": "請求書を出した",
       "payment.record": "入金を記録した",
       "notice.send": "お知らせを送った",
+      "inquiry.take": "問い合わせの担当を取った",
+      "inquiry.release": "問い合わせの担当を外した",
+      "inquiry.done": "問い合わせを済みにした",
+      "inquiry.reopen": "問い合わせを開き直した",
+      "inquiry.later": "問い合わせを後でにした",
+      "inquiry.reply": "問い合わせに返した",
+      "inquiry.note": "社内メモを書いた",
+      "invoice.overdue_notice": "期限を過ぎた知らせを出した",
+      "pwned.acknowledge": "照合が使えなかった登録を確かめた",
       "something.new": "運営の操作",
     };
     for (const a of Object.keys(want)) await record(x, a);

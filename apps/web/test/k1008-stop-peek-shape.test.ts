@@ -52,7 +52,7 @@ describe("K-1008 止める・中を見るの読み替え", () => {
     ).toBe("maintenance");
   });
 
-  it("K1008-UN-003 中を見られている間の帯：見ている先・理由・残りの分（切り上げ・0 より下は 0）・閉じる id", () => {
+  it("K1008-UN-003 中を見られている間の帯：見ている先・理由・残りの分（切り上げ・0 より下は 0）・閉じる id・運営の側（side ops）", () => {
     const peek: Band = {
       kind: "peek",
       notice_id: "g1",
@@ -63,11 +63,31 @@ describe("K-1008 止める・中を見るの読み替え", () => {
       more: 0,
     };
     expect(peekView(peek, NOW)).toEqual({
+      side: "ops",
       id: "g1",
       who: "合同会社ミナト企画 ・ 湊 さくら さん",
       reason: "問い合わせ「承認したのに動かない」",
       rest: "52 分",
     });
     expect(peekView({ ...peek, to: new Date(NOW - 1000).toISOString() }, NOW).rest).toBe("0 分");
+  });
+
+  it("K1008-UN-004 顧客の側の「運営が中を見ています」の帯：notice_id が null の peek は side customer・id null・who は題の字・理由と残りの分は同じ読み方（D-156.50）", () => {
+    const peek: Band = {
+      kind: "peek",
+      notice_id: null,
+      title: "運営が中を見ています",
+      state: "問い合わせ「承認したのに動かない」",
+      to: new Date(NOW + 51 * 60_000 + 1).toISOString(),
+      closable: false,
+      more: 0,
+    };
+    expect(peekView(peek, NOW)).toEqual({
+      side: "customer",
+      id: null,
+      who: "運営が中を見ています",
+      reason: "問い合わせ「承認したのに動かない」",
+      rest: "52 分",
+    });
   });
 });

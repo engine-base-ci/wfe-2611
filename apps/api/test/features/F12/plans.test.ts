@@ -1,7 +1,7 @@
 // K-961 選べるプラン（listWorkspacePlans・GET /api/v1/workspace/plans）とプランを変える（changePlan・POST /api/v1/workspace/plan）。
 //   テストの名前の頭の行 ID（K961-…）は 11_tickets/K-961.md の表の行に 1 対 1 で結ぶ。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
-//   答えの形は K-1005：選べるプランの 1 行 8 欄・meta { members, member_limit }・changePlan の入力 plan_key・答え 4 欄。
+//   答えの形は K-1005：選べるプランの 1 行 12 欄・meta { members, member_limit }・changePlan の入力 plan_key・答え 4 欄。
 //   上げるとすぐ・下げると次の請求日（来月 1 日）から・人数が上限を超えるときは下げられない（D-128.65）。上げた月は日割りを次の請求書に足す（D-156.31）。
 //   人数は消していない人のメンバー（D-156.36）。changePlan は本人確認の取り直し（15 分）が要る（契約の step_up always）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -311,5 +311,23 @@ describe("K-961 DB の道", () => {
     } finally {
       c.release();
     }
+  });
+});
+
+describe("K-961 下絵の字の 4 欄", () => {
+  it("K961-API-019 summary はプランの 1 行の説明・recommended は今より高いプランのうち一番安い選べる 1 つだけ・upgrade は上げる先の行だけ（今月の残りの日・日割り・来月 1 日）・upcoming はこの葉では null（D-156.43）", async () => {
+    const b = (await list()).b;
+    const rows = b.data as Row[];
+    expect(rows.map((x) => [x["plan_key"], x["summary"]])).toEqual([
+      ["free", "分身の実行は月 50 回"],
+      ["team", "分身の実行は人ごとの枠"],
+      ["business", "先方の権限の人を招ける"],
+    ]);
+    expect(rows.map((x) => x["recommended"])).toEqual([false, false, true]);
+    const [y, m, d] = jstDay().split("-").map(Number) as [number, number, number];
+    const rest = new Date(Date.UTC(y, m, 0)).getUTCDate() - d + 1;
+    expect(byKey(b, "business")["upgrade"]).toEqual({ days: rest, amount: prorate(25_000), invoice_on: nextFirst() });
+    expect([byKey(b, "free")["upgrade"], byKey(b, "team")["upgrade"]]).toEqual([null, null]);
+    expect(rows.map((x) => x["upcoming"])).toEqual([null, null, null]);
   });
 });
