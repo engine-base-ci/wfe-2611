@@ -70,10 +70,17 @@ const SUSP = detailBody({
   recent_events: [{ id: "ev8", action: "member.suspend", at: "2026-11-01T08:40:00Z", by: "高本" }],
 }).data;
 
-const STATES: Record<string, { path: string; detail?: Record<string, unknown>; fail?: boolean }> = {
-  "md-view": { path: PATH },
+// 頭の「一時的に止める」「戻す」「ワークスペースから外す」は、小窓の登録（K-821・K-822）が無い間は本番で押せない形
+//   （aria-disabled・不透明度 0.55）、下絵は押せる形なので、頭のボタンの濃さと色は比べない（数・大きさ・字は比べる）。
+//   自分を開いた md-self は下絵も押せない形なので全部比べる
+const ACTS_SKIP = ["acts:opacity", "acts:color"] as const;
+const STATES: Record<
+  string,
+  { path: string; detail?: Record<string, unknown>; fail?: boolean; skip?: readonly string[] }
+> = {
+  "md-view": { path: PATH, skip: ACTS_SKIP },
   "md-self": { path: `/members/${ID.takamoto}`, detail: SELF },
-  "md-suspended": { path: `/members/${ID.yamaguchi}`, detail: SUSP },
+  "md-suspended": { path: `/members/${ID.yamaguchi}`, detail: SUSP, skip: ACTS_SKIP },
   "md-failed": { path: PATH, fail: true },
 };
 for (const [id, st] of Object.entries(STATES)) {
@@ -91,7 +98,7 @@ for (const [id, st] of Object.entries(STATES)) {
           await openAt(page, owner.token, st.path, w);
           await expect(page.locator(`${SEC}, [data-state="error"], .k-state`).first()).toBeVisible();
         },
-        { pairs: F10_PAIRS, base: MOCK_BASE, blur: true },
+        { pairs: F10_PAIRS, base: MOCK_BASE, blur: true, skip: st.skip ?? [] },
       );
       expect(rows.length, "比べた役が 1 つも無い").toBeGreaterThan(1);
       expect(bad, bad.join("\n")).toEqual([]);

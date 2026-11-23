@@ -1,6 +1,6 @@
 // K-828「ロゴを変える」の口の試験（本物の DB・置き場は本物のローカルの置き場を包んだ偽（置けない・消せないを 1 回ずつ起こせる）・口の入口は createApp と契約の op・偽の画面のログイン）。
 //   行 ID（K828-API-…）は 11_tickets/K-828.md の表と 1 対 1。口の振る舞いは hooks のファイル apps/api/src/hooks/workspace-logo.ts の register（K-326）。
-//   uploadWorkspaceLogo POST /workspace/logo（multipart・欄 file）→ 201 { data: { logo: { kind: "image", url } } }
+//   uploadWorkspaceLogo POST /workspace/logo（multipart・欄 file・契約の入口の multipart の道を通る）→ 201 { data: { logo: { kind: "image", url } } }
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -396,5 +396,23 @@ describe("K-828 ロゴを変える（uploadWorkspaceLogo）", () => {
     expect([r1.status, r2.status]).toEqual([201, 201]);
     const now = (await logoRef())!;
     expect((await store.get(ctxOf(admin), now)).status).toBe("done");
+  });
+
+  it("K828-API-015 入口の multipart の道：JSON の体は 422（欄 body）・体が 2 MB ＋ 64 KB を超えると 413・E-WS-010・ほかの JSON の口（PATCH /workspace）は今までどおり 1 MB を超えると 413・PAYLOAD_TOO_LARGE・ロゴは変わらない", async () => {
+    await ready();
+    const keep = await logoRef();
+    const asJson = await req("POST", "/workspace/logo", { body: { file: "logo.png" }, headers: auth(admin) });
+    expect(asJson.status).toBe(422);
+    expect((await json(asJson)).details?.[0]?.field).toBe("body");
+    const huge = await up(admin, form(img("png", MB2 + 128 * 1024)));
+    expect(huge.status).toBe(413);
+    expect((await json(huge)).code).toBe("E-WS-010");
+    const other = await req("PATCH", "/workspace", {
+      raw: JSON.stringify({ name: "あ".repeat(400_000) }),
+      headers: { ...auth(admin), "content-type": "application/json" },
+    });
+    expect(other.status).toBe(413);
+    expect((await json(other)).code).toBe("PAYLOAD_TOO_LARGE");
+    expect(await logoRef()).toBe(keep);
   });
 });

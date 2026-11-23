@@ -85,7 +85,7 @@ async function ev(o: {
       o.tenant ?? T.tenantId,
       o.actor?.id ?? null,
       o.action,
-      o.type ?? "member",
+      o.type ?? "members",
       o.target ?? null,
       o.payload ?? {},
       at(o.sec),
@@ -164,25 +164,27 @@ beforeAll(async () => {
   const tCS = await tk(CS, "CS-9");
   E["s1"] = await ev({
     actor: admin,
-    action: "member.role_changed",
+    action: "member.role_change",
     target: worker.id,
-    payload: { reason: "兼務が終わったため", from_label: "マネージャー", to_label: "メンバー" },
+    // K-811 の形：{ scope_id, from, to }（役割の鍵）。reason は理由で探す確かめ（K850-API-004）
+    payload: { scope_id: JD, from: "manager", to: "member", reason: "兼務が終わったため" },
     sec: 10,
   });
-  E["s2"] = await ev({ actor: worker, action: "tickets.delete", type: "ticket", target: tJD, sec: 20 });
+  E["s2"] = await ev({ actor: worker, action: "tickets.delete", type: "tickets", target: tJD, sec: 20 });
   E["s3"] = await ev({
     actor: admin,
-    action: "scope.created",
-    type: "scope",
+    action: "scope.create",
+    type: "scopes",
     target: JD,
-    payload: { name: "営業企画" },
+    // K-802 の形（名前は入れない）。グループの名前は対象の scopes から引く
+    payload: { parent_id: T.rootScope, ticket_prefix: "JD", manager_count: 1, member_count: 2 },
     sec: 30,
   });
-  E["s4"] = await ev({ actor: admin, action: "tickets.delete", type: "ticket", target: tCS, sec: 40 });
+  E["s4"] = await ev({ actor: admin, action: "tickets.delete", type: "tickets", target: tCS, sec: 40 });
   E["s5"] = await ev({
     actor: worker,
     action: "clone.allow",
-    type: "ticket",
+    type: "tickets",
     target: tJD,
     payload: { reason: "ＡＢＣ社の対応" },
     sec: 50,
@@ -190,29 +192,30 @@ beforeAll(async () => {
   E["s6"] = await ev({ actor: admin, action: "weird.thing", type: "other", sec: 60 });
   E["s7"] = await ev({
     actor: admin,
-    action: "scope.updated",
-    type: "scope",
+    action: "scope.update",
+    type: "scopes",
     target: JD,
-    payload: { name: "営業企画", reason: "100%達成 a_b" },
+    // K-804 の形 { fields }。reason は記号を字として探す確かめ（K850-API-014）
+    payload: { fields: ["name"], reason: "100%達成 a_b" },
     sec: 70,
   });
   E["o1"] = await ev({
     tenant: O.tenantId,
     actor: outsider,
-    action: "member.role_changed",
+    action: "member.role_change",
     target: outsider.id,
     sec: 25,
   });
   await f.admin.query(
     `insert into audit_events (tenant_id, actor_member_id, actor_role, action, target_type, payload, occurred_at)
-     select $1, $2, 'member', 'permission.granted', 'member', '{"reason":"まとめ"}'::jsonb, $3::timestamptz + (g || ' seconds')::interval
+     select $1, $2, 'member', 'permission.granted', 'members', '{"reason":"まとめ"}'::jsonb, $3::timestamptz + (g || ' seconds')::interval
      from generate_series(1, 60) g`,
     [T.tenantId, bulk.id, at(2000)],
   );
   // 走査の上限用の会社：5100 行の新しい行（当たらないことば）と、いちばん古い 1 行（当たる）
   await f.admin.query(
     `insert into audit_events (tenant_id, actor_member_id, actor_role, action, target_type, payload, occurred_at)
-     select $1, $2, 'member', 'permission.granted', 'member', '{}'::jsonb, $3::timestamptz + (g || ' seconds')::interval
+     select $1, $2, 'member', 'permission.granted', 'members', '{}'::jsonb, $3::timestamptz + (g || ' seconds')::interval
      from generate_series(1, 5100) g`,
     [T2.tenantId, admin2.id, at(10_000)],
   );
@@ -220,7 +223,7 @@ beforeAll(async () => {
     tenant: T2.tenantId,
     actor: admin2,
     action: "workspace.renamed",
-    type: "tenant",
+    type: "workspace",
     payload: { reason: "ZZZ-OLD" },
     sec: -5_000_000,
   });

@@ -81,7 +81,9 @@ for (const [id, st] of Object.entries(STATES)) {
           await openDetail(page, { ...(st.detail ? { detail: st.detail } : {}), width: w });
           await st.drive(page);
         },
-        { pairs: F10_PAIRS, base: MOCK_BASE, blur: true },
+        // 頭の「一時的に止める」「ワークスペースから外す」は、小窓の登録（K-821・K-822）が無い間は本番で押せない形
+        //   （aria-disabled・不透明度 0.55）、下絵は押せる形なので、頭のボタンの濃さと色は比べない（数・大きさ・字は比べる）
+        { pairs: F10_PAIRS, base: MOCK_BASE, blur: true, skip: ["acts:opacity", "acts:color"] },
       );
       expect(new Set(rows.map((r) => r.part)), "小窓の役で比べた").toContain("dialog");
       expect(bad, bad.join("\n")).toEqual([]);

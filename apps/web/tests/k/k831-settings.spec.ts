@@ -1,10 +1,12 @@
 // K-831「設定の画面（/settings/company）を口 getWorkspaceSettings・updateWorkspace・uploadWorkspaceLogo・updateWorkspacePermissions につなぐ：通常・名前を直して保存・名前の誤り・ロゴ・誰ができるか・権限が無い人」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f10 の st-view・st-name-saved・st-name-error・st-logo・st-perm・st-no-access（本番と同じ部品 features/F10/ws/settings.tsx・代表 OK 2026-11-22）。
-//   ログイン・外枠・役は本物。設定の 4 つの口だけを網の手前で差し替える（f10-ops-kit.ts）。消す小窓・手続き中の帯は K-832・プランと支払いは段 13（K-962）の物で、この葉では押せない形。
+//   ログイン・外枠・役は本物。設定の 4 つの口だけを網の手前で差し替える（f10-ops-kit.ts）。押せる区画は口の答えの access（K-827・D-154.83）で決める。
+//   「プランと支払い」の区画の中身は段 13 の K-962 が差すので突き合わせない（SET_PAIRS・K-962 の決め (a)）。消す小窓・手続き中の帯は K-832・プランと支払いは段 13（K-962）の物で、この葉では押せない形。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { BUILT_ROUTES } from "../../lib/built-routes";
 import { signupViaApi, viewerViaApi } from "../_lib/api";
 import { ID, MOCK_BASE, WS_NAME, openAt, overflowX, passStepUp, stepDlg } from "./f10-kit";
 import { DOT, SET_PAIRS, err, mockOps, settings } from "./f10-ops-kit";
@@ -105,12 +107,14 @@ test("K831-UI-002 /settings/company を直に開くと getWorkspaceSettings を 
   await expect(page.getByText("ワークスペースの管理", { exact: true }).first()).toBeVisible();
 });
 
-test("K831-UI-003 第 2 ナビの行き先：記録は /audit・設定は /settings/company（設定が今の場所）。決まっている物の字は口の fixed_rules を並べたとおり", async ({
+test("K831-UI-003 第 2 ナビの行き先：設定は /settings/company（設定が今の場所）。記録は道 /audit が作られるまで押せない形（aria-disabled・K-818 の形）・作られたら /audit へのリンク（K-825）。決まっている物の字は口の fixed_rules を並べたとおり", async ({
   page,
 }) => {
   await mockOps(page);
   await openAt(page, owner.token, PATH);
-  await expect(page.getByRole("link", { name: "記録", exact: true }).first()).toHaveAttribute("href", "/audit");
+  const log = page.locator(".k-me-sub-i").filter({ hasText: /^\s*記録\s*$/ });
+  if (BUILT_ROUTES.includes("/audit")) await expect(log).toHaveAttribute("href", "/audit");
+  else await expect(log).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByRole("link", { name: "設定", exact: true }).first()).toHaveAttribute("href", PATH);
   const note = card(page, "誰ができるか");
   await expect(note).toContainText("ログインはパスキーを勧めます。2 段階認証はそれぞれが自分の設定で付けられ");
@@ -430,14 +434,36 @@ test("K831-UI-023 二重の口なし：StrictMode でも開いたとき getWorks
   expect(mk.count("settings")).toBe(1);
 });
 
-test("K831-UI-024 兼務のマネージャーが開いても（口が 403）管理者でなければ設定は開けない（D-154.15・K-827：入口は管理者の束）。グループのマネージャーの役割では設定の口を呼ばない", async ({
+test("K831-UI-024 管理者でなく「誰ができるか」でも可でない人（兼務でグループのマネージャーなだけの人など・口が 403・D-154.15・D-154.83）：読む口 1 回のあと「この画面を見る権限がありません」・書く口は呼ばない", async ({
   page,
 }) => {
-  const viewer = await viewerViaApi();
   const mk = await mockOps(page);
   mk.set("settings", () => err(403, "FORBIDDEN"));
-  await openAt(page, viewer.token, PATH);
+  await openAt(page, owner.token, PATH);
   await expect(page.getByText("この画面を見る権限がありません", { exact: false })).toBeVisible();
-  expect(mk.count("rename")).toBe(0);
-  expect(mk.count("perms")).toBe(0);
+  await expect(page.locator(SEC)).toHaveCount(0);
+  expect(mk.count("settings")).toBe(1);
+  expect(mk.count("rename") + mk.count("perms") + mk.count("logo")).toBe(0);
+});
+
+test("K831-UI-025 「誰ができるか」で可になった人（口の access・D-154.83）：管理者でない人には可の区画だけ押せる形・ほかは読むだけの押せない形で出す（隠さない）。名前の欄は読むだけ・ロゴの「変える」と誰ができるかの ▾ は押せない形で口を呼ばない。消す権限が無ければ「消す手続き」も押せない形", async ({
+  page,
+}) => {
+  const mk = await mockOps(page, {
+    settings: settings({ access: { admin: false, billing: true, delete_workspace: false } }),
+  });
+  await openAt(page, owner.token, PATH);
+  await expect(nameBox(page)).toHaveValue(WS_NAME);
+  await expect(nameBox(page)).toHaveAttribute("readonly", "");
+  await nameBox(page).press("Enter");
+  const logo = card(page, "このワークスペース").getByRole("button", { name: "変える", exact: true });
+  await expect(logo).toHaveAttribute("aria-disabled", "true");
+  for (const i of [0, 1]) await expect(pick(page, i)).toHaveAttribute("aria-disabled", "true");
+  await pick(page, 0).click({ force: true });
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(card(page, "プランと支払い")).toBeVisible();
+  const del = card(page, "ワークスペースを消す").getByRole("button", { name: "消す手続き", exact: true });
+  await expect(del).toHaveAttribute("aria-disabled", "true");
+  expect(mk.count("settings")).toBe(1);
+  expect(mk.count("rename") + mk.count("perms") + mk.count("logo")).toBe(0);
 });

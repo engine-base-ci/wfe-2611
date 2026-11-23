@@ -122,6 +122,8 @@ export interface Settings {
     requested_by: { id: string; name: string } | null;
     preview: { tickets: number; members: number };
   };
+  /** 読んだ人がどの区画を押せるか（K-827・D-154.83）。管理者は全部 true */
+  access: { admin: boolean; billing: boolean; delete_workspace: boolean };
 }
 export const settings = (o: Partial<Settings> = {}): Settings => ({
   workspace: { id: WS_ID, name: "株式会社ENGINE BASE", logo: { kind: "text", url: null } },
@@ -160,6 +162,7 @@ export const settings = (o: Partial<Settings> = {}): Settings => ({
     requested_by: null,
     preview: { tickets: 69, members: 5 },
   },
+  access: { admin: true, billing: true, delete_workspace: true },
   ...o,
 });
 /** 消す手続き中（あと 13 日・始めた人は高本 聖斗・11/09 10:12 ＝ 01:12Z）の deletion */
@@ -475,13 +478,22 @@ export const SET_PAIRS: FidelityPair[] = [
       p.name,
     ),
   ),
-  ...CARDS.map((c) => fpair(c, `section[aria-labelledby="${c}"]`, [...BOX, "texts"])),
+  // 「プランと支払い」（ws-plan）の区画は箱の位置と見出しの字だけを比べ、中身は比べない（段 13 の K-962 の決め (a)：中身は段 13 の下絵が正・planRow を差しても赤にしない）
+  ...CARDS.filter((c) => c !== "ws-plan").map((c) => fpair(c, `section[aria-labelledby="${c}"]`, [...BOX, "texts"])),
+  fpair("ws-plan", 'section[aria-labelledby="ws-plan"]', ["x", "y"]),
+  fpair("ws-plan-head", "#ws-plan", ["texts"]),
   fpair("field", ".k-f10w-fieldrow", ["x", "width", "height", "texts"]),
   fpair("meta", ".k-f10w-meta", TEXT),
   fpair("mark", ".k-f10w-mark", [...BOX, "texts"]),
   fpair("pick", ".k-f10w-pick", CTRL),
   fpair("danger", ".k-f10w-danger", CTRL),
-  fpair("row", ".k-set-row", ["height", "texts"]),
+  fpair(
+    "row",
+    CARDS.filter((c) => c !== "ws-plan")
+      .map((c) => `section[aria-labelledby="${c}"] .k-set-row`)
+      .join(", "),
+    ["height", "texts"],
+  ),
   fpair("caution", ".k-dialog-caution", [...BOX, "texts"]),
   fpair("bullets", ".k-f10w-bullets", TEXT),
   fpair("dlg-input", `${".k-dialog"} .k-input`, ["width", "height", "border-top-color", "texts"]),

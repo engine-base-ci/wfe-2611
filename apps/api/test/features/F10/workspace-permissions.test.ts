@@ -1,7 +1,7 @@
 // K-829「誰ができるかを変える」の口の試験（本物の DB・本物の行の守り・口の入口は createApp と契約の op・偽の画面のログイン（:su= で本人確認の取り直しの時刻））。
 //   行 ID（K829-API-…）は 11_tickets/K-829.md の表と 1 対 1。口の振る舞いは hooks のファイル apps/api/src/hooks/workspace-permissions.ts の register（K-326）。
 //   updateWorkspacePermissions PATCH /workspace/permissions ← { billing?: "admin"|"admin_manager", delete_workspace?: "admin"|"admin_manager" }（1 つ以上）→ 200 { data: { permissions: [{ key, value }] } }
-//   共通の判定：DB の関数 app.workspace_can(ability) ＝ 段 13 の changePlan と K-830 が使う（この葉が作る）
+//   共通の判定：DB の関数 app.workspace_can(ability) ＝ K-827 の読む口・段 13 の changePlan・K-830 が使う（K-827 が作る・この葉は値を変えた後の判定を見る）
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";

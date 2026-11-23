@@ -1,6 +1,7 @@
 // K-827「設定を読む・名前を直す」の口の試験（本物の DB・本物の行の守り・口の入口は createApp と契約の op・偽の画面のログイン）。
 //   行 ID（K827-API-…）は 11_tickets/K-827.md の表と 1 対 1。口の振る舞いは hooks のファイル apps/api/src/hooks/workspace-settings.ts の register（K-326）。
-//   getWorkspaceSettings GET /workspace → 200 { data: { workspace: { id, name, logo: { kind, url } }, permissions: [{ key, name, detail, value, options }], fixed_rules: [{ key, text }], deletion: { requested_at, delete_at, days_left, requested_by, preview: { tickets, members } } } }
+//   getWorkspaceSettings GET /workspace → 200 { data: { workspace: { id, name, logo: { kind, url } }, permissions: [{ key, name, detail, value, options }], fixed_rules: [{ key, text }], deletion: { requested_at, delete_at, days_left, requested_by, preview: { tickets, members } }, access: { admin, billing, delete_workspace } } }
+//     開けるのは管理者と、app.workspace_can が可の人（D-154.83）。どちらも可でない人は 403
 //   updateWorkspace      PATCH /workspace ← { name } → 200 { data: { workspace } }
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { randomUUID } from "node:crypto";
@@ -217,6 +218,7 @@ describe("K-827 設定を読む（getWorkspaceSettings）", () => {
     expect(d["permissions"][0]).toMatchObject({ value: "admin", options: ["admin", "admin_manager"] });
     expect(d["fixed_rules"].length).toBeGreaterThan(0);
     expect(d["deletion"]).toMatchObject({ requested_at: null, delete_at: null, days_left: null, requested_by: null });
+    expect(d["access"]).toEqual({ admin: true, billing: true, delete_workspace: true });
     for (const k of ["plan", "subscription", "price_change", "client_visibility_default", "export"])
       expect(d).not.toHaveProperty(k);
   });
@@ -274,8 +276,10 @@ describe("K-827 設定を読む（getWorkspaceSettings）", () => {
     }
   });
 
-  it("K827-API-005 管理者でない人・ログインしていない人：マネージャー・メンバー・閲覧のみ・兼務でマネージャーの人は 403（data なし）・ログインなしは 401", async () => {
+  it("K827-API-005 「誰ができるか」が 2 つとも既定（管理者）で個別の権限も無いとき、管理者でない人・ログインしていない人：マネージャー・メンバー・閲覧のみ・兼務でマネージャーの人は 403（data なし）・ログインなしは 401", async () => {
     await ready();
+    const t = await tenantRow();
+    expect([t["who_billing"], t["who_delete_workspace"]]).toEqual(["admin", "admin"]);
     for (const p of [mgr, member, viewer, kenmu]) {
       const r = await get(p);
       expect(r.status).toBe(403);
@@ -416,13 +420,57 @@ describe("K-827 名前を直す（updateWorkspace）", () => {
     }
     expect((await tenantRow())["name"]).toBe(WS);
   });
+
+  it("K827-API-020 「誰ができるか」で可になった人も読める（D-154.83）：プランと支払いを「管理者とマネージャー」にするとマネージャーは 200・access は billing だけ可・名前は直せない（403）。消す権限を個別に付けたメンバーは 200・access は delete_workspace だけ可。グループのマネージャーなだけの兼務の人・閲覧のみは 403", async () => {
+    await ready();
+    const access = async (p: Person) => {
+      const r = await get(p);
+      expect(r.status, p.id).toBe(200);
+      return (await json(r)).data!["access"];
+    };
+    await f.admin.query("update tenants set who_billing = 'admin_manager' where id = $1", [T.tenantId]);
+    const grant = (
+      await f.admin.query<{ id: string }>(
+        "insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'members', null, 'delete_workspace') returning id",
+        [T.tenantId, member.id],
+      )
+    ).rows[0]!.id;
+    try {
+      expect(await access(mgr)).toEqual({ admin: false, billing: true, delete_workspace: false });
+      expect((await patch(mgr, { name: "乗っ取り" })).status).toBe(403);
+      expect(await access(member)).toEqual({ admin: false, billing: false, delete_workspace: true });
+      expect((await patch(member, { name: "乗っ取り" })).status).toBe(403);
+      for (const p of [kenmu, viewer]) {
+        const r = await get(p);
+        expect(r.status).toBe(403);
+        expect((await json(r)).data).toBeUndefined();
+      }
+      expect((await tenantRow())["name"]).toBe(WS);
+    } finally {
+      await f.admin.query("update tenants set who_billing = 'admin' where id = $1", [T.tenantId]);
+      await f.admin.query("update permissions set revoked_at = now() where id = $1", [grant]);
+    }
+  });
+
+  it("K827-API-021 可を戻した直後（G-12）：プランと支払いを「管理者」に戻すと、次の読みからマネージャーは 403（入り直さなくても効く・覚えておかない）", async () => {
+    await ready();
+    await f.admin.query("update tenants set who_billing = 'admin_manager' where id = $1", [T.tenantId]);
+    try {
+      expect((await get(mgr)).status).toBe(200);
+    } finally {
+      await f.admin.query("update tenants set who_billing = 'admin' where id = $1", [T.tenantId]);
+    }
+    const r = await get(mgr);
+    expect(r.status).toBe(403);
+    expect((await json(r)).data).toBeUndefined();
+  });
 });
 
 describe("K-827 口と契約", () => {
-  it("K827-API-019 答えの形：workspace・permissions・fixed_rules・deletion だけ（契約の .d と同じ鍵）・名前の欄の長さは契約の maxLength 100 と同じ", async () => {
+  it("K827-API-019 答えの形：workspace・permissions・fixed_rules・deletion・access だけ（契約の .d と同じ鍵）・名前の欄の長さは契約の maxLength 100 と同じ", async () => {
     await ready();
     const d = (await json(await get(admin))).data!;
-    expect(Object.keys(d).sort()).toEqual(["deletion", "fixed_rules", "permissions", "workspace"]);
+    expect(Object.keys(d).sort()).toEqual(["access", "deletion", "fixed_rules", "permissions", "workspace"]);
     const yaml = readFileSync(join(ROOT, "08_api/openapi.yaml"), "utf8");
     expect(yaml).not.toMatch(/WorkspaceSettings:[\s\S]{0,400}price_change/);
     expect(msg("E-PAGE-003").length).toBeGreaterThan(0);

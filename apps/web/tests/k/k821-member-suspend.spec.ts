@@ -96,7 +96,9 @@ for (const [id, st] of Object.entries(STATES)) {
           await openAs(page, st.path, st.detail, w);
           await st.drive(page);
         },
-        { pairs: F10_PAIRS, base: MOCK_BASE, blur: true },
+        // 頭の「ワークスペースから外す」は、小窓の登録（K-822）が無い間は本番で押せない形（aria-disabled・不透明度 0.55）、
+        //   下絵は押せる形なので、頭のボタンの濃さと色は比べない（数・大きさ・字は比べる）
+        { pairs: F10_PAIRS, base: MOCK_BASE, blur: true, skip: ["acts:opacity", "acts:color"] },
       );
       expect(rows.length, "比べた役が 1 つも無い").toBeGreaterThan(1);
       expect(bad, bad.join("\n")).toEqual([]);

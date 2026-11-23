@@ -212,8 +212,9 @@ const start = (p: Person, confirm: unknown = WS, o: { su?: number; key?: string 
       ...(o.key ? { "idempotency-key": o.key } : {}),
     },
   });
-const cancel = (p: Person, su: number | undefined = Date.now() - MIN) =>
-  req("DELETE", "/workspace/deletion", { headers: auth(p, su) });
+/** su：取り直しの時刻。負の値（-1）は「取り直し無し」の印（undefined は既定の 1 分前に置き換わるので使わない・K830-API-004 と同じ形） */
+const cancel = (p: Person, su: number = Date.now() - MIN) =>
+  req("DELETE", "/workspace/deletion", { headers: auth(p, su < 0 ? undefined : su) });
 const requestedAt = async () => (await tenantRow())["deletion_requested_at"] as Date | null;
 const setRequested = (ago: string | null) =>
   f.admin.query(
@@ -508,7 +509,7 @@ describe("K-830 取り消す（cancelWorkspaceDeletion）", () => {
     await ready();
     await resetAll();
     await setRequested("1 day");
-    for (const su of [undefined, Date.now() - 16 * MIN]) {
+    for (const su of [-1, Date.now() - 16 * MIN]) {
       const r = await cancel(admin, su);
       expect(r.status).toBe(403);
       expect((await json(r)).code).toBe("STEP_UP_REQUIRED");

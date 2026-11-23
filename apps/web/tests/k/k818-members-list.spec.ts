@@ -83,7 +83,10 @@ for (const [id, drive] of Object.entries(STATES)) {
           const mk = await openList(page, w);
           await drive(page, mk);
         },
-        { pairs: F10_PAIRS, base: MOCK_BASE, blur: true },
+        // 頭の「＋ グループ」（K-805）・「並びを替える」（K-806）はこの葉では押せない形（aria-disabled・不透明度 0.55）、
+        //   下絵は押せる形（1）なので、頭のボタンの濃さと色は比べない（K-420 の INV_PAIRS と同じ訳）。数・大きさ・字は比べる。
+        //   押せる形にする葉（K-805・K-806）が自分の突き合わせで比べる
+        { pairs: F10_PAIRS, base: MOCK_BASE, blur: true, skip: ["acts:opacity", "acts:color"] },
       );
       expect(new Set(rows.map((r) => r.part)), "本文の役で比べた").toContain("h1");
       expect(bad, bad.join("\n")).toEqual([]);
@@ -285,7 +288,7 @@ test("K818-UI-013 最後の管理者（409 E-MEM-004）：上に赤い箱「役�
   expect(mk.count("role")).toBe(1);
 });
 
-test("K818-UI-014 失敗の出し分け：404 E-MEM-002（もう居ない）→ 赤い箱と並びの読み直し／409 E-MEM-006・007（グループが変わった）→ 赤い箱と読み直し／403（権限を外した直後・別のタブで）→ 赤い箱で役割は前のまま／409 E-MEM-003（自分）→ 赤い箱／503 → 赤い箱で並びは前のまま・押し直せる", async ({
+test("K818-UI-014 失敗の出し分け：404 E-MEM-002（もう居ない）→ 赤い箱と並びの読み直し／404 E-MEM-006・409 E-MEM-007（グループが変わった）→ 赤い箱と読み直し／403（権限を外した直後・別のタブで）→ 赤い箱で役割は前のまま／409 E-MEM-003（自分）→ 赤い箱／503 → 赤い箱で並びは前のまま・押し直せる", async ({
   page,
 }) => {
   const mk = await openList(page);
@@ -295,7 +298,7 @@ test("K818-UI-014 失敗の出し分け：404 E-MEM-002（もう居ない）→ 
   };
   for (const [reply, reads] of [
     [err(404, "E-MEM-002"), 2],
-    [err(409, "E-MEM-006"), 3],
+    [err(404, "E-MEM-006"), 3],
     [err(409, "E-MEM-007"), 4],
   ] as const) {
     mk.queue("role", reply);

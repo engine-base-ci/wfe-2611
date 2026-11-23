@@ -401,3 +401,25 @@ test("K832-UI-023 幅 320・375・768・1024・1440：横のはみ出し 0（数
     expect(await overflowX(page), `帯 幅 ${w}`).toBeLessThanOrEqual(0);
   }
 });
+
+test("K832-UI-024 「誰ができるか」で可になった人（口の access・D-154.83）：消すが可の人（管理者でない）は「消す手続き」を押して小窓から始められる（口 1 回）。支払いだけが可の人には、手続き中の帯は出るが「本人確認して取り消す」は押せない形で口を呼ばない", async ({
+  page,
+}) => {
+  const mk = await mockOps(page, {
+    settings: settings({ access: { admin: false, billing: false, delete_workspace: true } }),
+  });
+  await openAt(page, owner.token, PATH);
+  await openDlg(page);
+  await nameField(page).fill(WS_NAME);
+  await go(page).click();
+  await expect(dlg(page)).toHaveCount(0);
+  expect(mk.count("deletion")).toBe(1);
+  const mk2 = await mockOps(page, {
+    settings: settings({ deletion: { ...DELETING }, access: { admin: false, billing: true, delete_workspace: false } }),
+  });
+  await openAt(page, owner.token, PATH);
+  await expect(band(page)).toContainText("このワークスペースは、消す手続き中です（あと 13 日）");
+  await expect(cancel(page)).toHaveAttribute("aria-disabled", "true");
+  await cancel(page).click({ force: true });
+  expect(mk2.count("cancelDeletion")).toBe(0);
+});

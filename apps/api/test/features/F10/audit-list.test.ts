@@ -99,7 +99,7 @@ async function ev(o: {
       o.tenant ?? T.tenantId,
       o.actor?.id ?? null,
       o.action,
-      o.type ?? "member",
+      o.type ?? "members",
       o.target ?? null,
       o.payload ?? {},
       at(o.sec),
@@ -187,22 +187,24 @@ beforeAll(async () => {
   tEG = await tk(T.rootScope, "EG-1");
   E["a1"] = await ev({
     actor: admin,
-    action: "member.role_changed",
+    action: "member.role_change",
     target: worker.id,
-    payload: { reason: "兼務が終わったため", step_up: true, from_label: "マネージャー", to_label: "メンバー" },
+    // K-811 の形：{ scope_id, from, to }（役割の鍵）。reason・step_up は理由・本人確認の欄の確かめ（K823-API-014）
+    payload: { scope_id: JD, from: "manager", to: "member", reason: "兼務が終わったため", step_up: true },
     sec: 10,
   });
   E["a2"] = await ev({
     actor: admin,
-    action: "scope.created",
-    type: "scope",
+    action: "scope.create",
+    type: "scopes",
     target: JD,
-    payload: { name: "受託開発" },
+    // K-802 の形（名前は入れない）。グループの名前は対象の scopes から引く
+    payload: { parent_id: T.rootScope, ticket_prefix: "JD", manager_count: 2, member_count: 4 },
     sec: 20,
   });
-  E["a3"] = await ev({ actor: admin, action: "tickets.delete", type: "ticket", target: tJD, sec: 30 });
-  E["a4"] = await ev({ actor: mgr, action: "tickets.delete", type: "ticket", target: tJD, sec: 40 });
-  E["a5"] = await ev({ actor: worker, action: "clone.allow", type: "ticket", target: tJD, sec: 50 });
+  E["a3"] = await ev({ actor: admin, action: "tickets.delete", type: "tickets", target: tJD, sec: 30 });
+  E["a4"] = await ev({ actor: mgr, action: "tickets.delete", type: "tickets", target: tJD, sec: 40 });
+  E["a5"] = await ev({ actor: worker, action: "clone.allow", type: "tickets", target: tJD, sec: 50 });
   E["a6"] = await ev({
     actor: staff,
     action: "session.new_device",
@@ -210,17 +212,17 @@ beforeAll(async () => {
     payload: { device: "iPhone から" },
     sec: 60,
   });
-  E["a7"] = await ev({ actor: admin, action: "external.send", type: "ticket", target: tEG, sec: 70 });
-  E["a8"] = await ev({ actor: worker, action: "tickets.delete", type: "ticket", target: tEG, sec: 80 });
+  E["a7"] = await ev({ actor: admin, action: "external.send", type: "tickets", target: tEG, sec: 70 });
+  E["a8"] = await ev({ actor: worker, action: "tickets.delete", type: "tickets", target: tEG, sec: 80 });
   E["a9"] = await ev({ actor: stopped, action: "clone.allow", sec: 90 });
   E["a10"] = await ev({ actor: boss, action: "permission.granted", sec: 100 });
   E["a11"] = await ev({ actor: admin, action: "weird.thing", type: "other", sec: 110 });
-  E["a12"] = await ev({ actor: admin, action: "tickets.delete", type: "ticket", target: tCS, sec: 120 });
-  E["a13"] = await ev({ actor: admin, action: "member.suspended", target: staff.id, sec: 130 });
+  E["a12"] = await ev({ actor: admin, action: "tickets.delete", type: "tickets", target: tCS, sec: 120 });
+  E["a13"] = await ev({ actor: admin, action: "member.suspend", target: staff.id, sec: 130 });
   E["o1"] = await ev({
     tenant: O.tenantId,
     actor: outsider,
-    action: "member.role_changed",
+    action: "member.role_change",
     target: outsider.id,
     sec: 25,
   });
@@ -244,9 +246,9 @@ describe("K-823 記録を探す（listAuditEvents）", () => {
     const e = (await json(r)).data!.entries.find((x) => x.id === E["a1"])!;
     expect(e).toMatchObject({
       kind: "perm",
-      action: "member.role_changed",
+      action: "member.role_change",
       actor: { id: admin.id, name: "高本 聖斗" },
-      target: { type: "member", id: worker.id, label: "鈴木 一郎" },
+      target: { type: "members", id: worker.id, label: "鈴木 一郎" },
       reason: "兼務が終わったため",
       step_up: true,
       deleted: false,
@@ -267,7 +269,7 @@ describe("K-823 記録を探す（listAuditEvents）", () => {
     expect(await ids(await get(admin, `member_id=${burst.id}&limit=100`))).toEqual(want);
   });
 
-  it("K823-API-003 札は action から決まる：権限・外に出した・新しい端末・分身・消した・当たらない action は札なし", async () => {
+  it("K823-API-003 札は action から決まる：権限・外に出した・新しい端末・分身・消した・当たらない action は札なし。消したは tickets.delete だけ・書く葉の名前は権限", async () => {
     await ready();
     const r = await get(admin, "limit=100&from=" + at(0) + "&to=" + at(200));
     const by = new Map((await json(r)).data!.entries.map((x) => [x.id, x]));
@@ -284,6 +286,13 @@ describe("K-823 記録を探す（listAuditEvents）", () => {
     ]);
     expect(by.get(E["a3"]!)!.deleted).toBe(true);
     expect(by.get(E["a1"]!)!.deleted).toBe(false);
+    // 消した（30 日は戻せる）はチケットの tickets.delete だけ。戻せない消し方（端末の鍵・チケットのつながり）は札なし
+    expect(await one("select app.audit_kind('tickets.delete') as v")).toBe("deleted");
+    expect(await one("select app.audit_kind('credential.delete') as v")).toBeNull();
+    expect(await one("select app.audit_kind('ticket_link.delete') as v")).toBeNull();
+    // 書く葉の名前（K-800 の表・K-807・K-838）は権限の札
+    for (const a of ["member.role_change", "member.left", "invitation.resend", "layer.update", "workspace.renamed"])
+      expect(await one("select app.audit_kind($1) as v", [a]), a).toBe("perm");
   });
 
   it("K823-API-004 札で絞る：deleted は消した行だけ。運営の札は 0 件・持ち出しの札（書き出しは作らない）は無い札で 422 で、運営の記録（ops_audit_events）は出ない", async () => {
@@ -509,7 +518,7 @@ describe("K-823 記録を探す（listAuditEvents）", () => {
       /追記専用/,
     );
     await expect(f.admin.query("delete from audit_events where id = $1", [E["a1"]])).rejects.toThrow(/追記専用/);
-    expect(await one("select action as v from audit_events where id = $1", [E["a1"]])).toBe("member.role_changed");
+    expect(await one("select action as v from audit_events where id = $1", [E["a1"]])).toBe("member.role_change");
   });
 
   it("K823-API-026 画面から記録を書く口は無い：POST・PATCH・DELETE は 404 か 405", async () => {

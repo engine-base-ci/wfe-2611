@@ -294,15 +294,17 @@ describe("K-838 ワークスペースから抜ける（leaveWorkspace）", () =>
     expect((await tm(w.member)).status).toBe("active");
   });
 
-  it("K838-API-013 二度押し（同じ Idempotency-Key）：2 回とも 200・同じ答え・お知らせは 1 行ずつ・会社の記録は 1 行", async () => {
+  it("K838-API-013 二度押し（同じ Idempotency-Key・冪等は作る口だけに効くので消す口には効かない）：1 回目は 200・2 回目はもう抜けた会社なので 404（欄・details なし）・会社の記録とお知らせは増えない（1 行ずつ）", async () => {
     await h.ready();
     const w = await h.world();
     const { co, boss } = await company(w, w.member);
     const key = randomUUID();
     const r1 = await leave(w.member, co.tenantId, { key });
     const r2 = await leave(w.member, co.tenantId, { key });
-    expect([r1.status, r2.status]).toEqual([200, 200]);
-    expect((await h.json(r2)).data).toEqual((await h.json(r1)).data);
+    expect([r1.status, r2.status]).toEqual([200, 404]);
+    const j2 = await h.json(r2);
+    expect(j2.details).toBeUndefined();
+    expect(j2.data).toBeUndefined();
     expect(await h.audits(co.tenantId, "member.left")).toBe(1);
     expect((await h.notes(boss.id, "member.left")).length).toBe(1);
   });

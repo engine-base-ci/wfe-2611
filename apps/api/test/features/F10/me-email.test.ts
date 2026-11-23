@@ -2,7 +2,7 @@
 //   行 ID（K835-API-…）は 11_tickets/K-835.md の表と 1 対 1。
 //   requestEmailChange POST /me/email-change { email }（本人確認の取り直しが要る）→ 201 { data: { pending_email, expires_at } }
 //   verifyEmailChange  POST /me/email-change/verify { token }（確かめのリンクを持つ本人）→ 201 { data: { changed: true, email } }
-//   待っている変更は member_email_changes（token_hash・new_email・expires_at・used_at・revoked_at）。確かめのリンクは 24 時間・1 回だけ（D-154.12）。
+//   待っている変更は app.member_email_changes（app スキーマ・アプリの役は直に触れない・関数だけ）（token_hash・new_email・expires_at・used_at・revoked_at）。確かめのリンクは 24 時間・1 回だけ（D-154.12）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -27,11 +27,13 @@ const loginEmail = async (p: P) =>
     )
   ).e;
 const pending = (p: P) =>
-  h.rows<Record<string, any>>("select * from member_email_changes where member_id = $1 order by created_at", [p.id]);
+  h.rows<Record<string, any>>("select * from app.member_email_changes where member_id = $1 order by created_at", [
+    p.id,
+  ]);
 const fresh = () => `new-${randomUUID().slice(0, 8)}@engine-base.example`;
 
 describe("K-835 メールを変える（requestEmailChange・verifyEmailChange）", () => {
-  it("K835-API-001 頼む：201・pending_email は表記をそろえた宛て（全角・大文字・前後の空白を直す）・expires_at は 24 時間後・新しいアドレスだけに確かめのメール（リンクつき）・ログインのメールはまだ今のまま・読み直すと email_pending が出る・DB にはリンクの印のハッシュだけ", async () => {
+  it("K835-API-001 頼む：201・pending_email は表記をそろえた宛て（全角・大文字・前後の空白を直す）・expires_at は 24 時間後・新しいアドレスだけに確かめのメール（リンクは webBaseUrl の /account/email-confirm?token= で始まる・D-154.77）・ログインのメールはまだ今のまま・読み直すと email_pending が出る・DB にはリンクの印のハッシュだけ", async () => {
     await h.ready();
     const w = await h.world();
     const to = fresh();
@@ -45,6 +47,7 @@ describe("K-835 メールを変える（requestEmailChange・verifyEmailChange�
     expect(mailsTo(to).length).toBe(1);
     expect(mailsTo(w.member.email).length).toBe(0);
     const tok = tokenOf(to);
+    expect(mailsTo(to)[0]!.text).toContain(`https://app.kaname.test/account/email-confirm?token=${tok}`);
     expect(await loginEmail(w.member)).toBe(w.member.email);
     const rows = await pending(w.member);
     expect(rows.length).toBe(1);
@@ -135,7 +138,7 @@ describe("K-835 メールを変える（requestEmailChange・verifyEmailChange�
     expect((await h.json(r)).code).toBe("E-ME-024");
     expect(h.mails.length).toBe(n);
     await h.f.admin.query(
-      "update member_email_changes set created_at = now() - interval '61 minutes' where member_id = $1",
+      "update app.member_email_changes set created_at = now() - interval '61 minutes' where member_id = $1",
       [w.member.id],
     );
     expect((await ask(w.member, fresh())).status).toBe(201);
@@ -206,7 +209,7 @@ describe("K-835 メールを変える（requestEmailChange・verifyEmailChange�
     const a = fresh();
     await ask(w.member, a);
     await h.f.admin.query(
-      "update member_email_changes set expires_at = now() + interval '1 minute' where member_id = $1",
+      "update app.member_email_changes set expires_at = now() + interval '1 minute' where member_id = $1",
       [w.member.id],
     );
     expect((await verify(w.member, tokenOf(a))).status).toBe(201);
@@ -214,7 +217,7 @@ describe("K-835 メールを変える（requestEmailChange・verifyEmailChange�
     const b = fresh();
     await ask(w2.member, b);
     await h.f.admin.query(
-      "update member_email_changes set expires_at = now() - interval '1 second' where member_id = $1",
+      "update app.member_email_changes set expires_at = now() - interval '1 second' where member_id = $1",
       [w2.member.id],
     );
     const r = await verify(w2.member, tokenOf(b));
@@ -361,7 +364,7 @@ describe("K-835 メールを変える（requestEmailChange・verifyEmailChange�
     h.failMailTo.add(to);
     let logs = "";
     try {
-      await h.breakOn("member_email_changes", w.tenantId, "update", async () => {
+      await h.breakOn("app.member_email_changes", w.tenantId, "update", async () => {
         logs = await h.captureLogs(async () => {
           const r = await ask(w.member, to);
           expect(r.status).toBe(502);
