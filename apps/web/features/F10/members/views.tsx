@@ -1,6 +1,7 @@
 "use client";
 // メンバーの画面の本文（段 11・F10）。段 10 の GroupMembersBody（グループごとの行・押すと開く）を土台に、
 //   段 9・10 でグレーだった物（役割の ▾・行の「⋯」・＋ グループ・このグループに招く・送り直す）を押せる形にした版。
+//   グループの見出しの右の「直す」・頭の「並びを替える」（「＋ グループ」の隣）は D-154.53 の置き場（K-806 がつなぐ）。
 //   キャンバス WsPeople・EdMemberMenu。値は props で受け取って描くだけ（口は呼ばない）。画面に出る文は、キャンバスに無い所だけ「仮」
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
@@ -54,6 +55,9 @@ function GroupCard({
           <span className="k-inv-sub">{`${people} 人${invited ? ` ＋ 招待中 ${invited}` : ""}`}</span>
           <span className="k-inv-sub k-f10m-manager">{`マネージャー：${d.manager}`}</span>
         </button>
+        <Button variant="ghost" size="sm" aria-label={`${d.name}を直す`}>
+          直す
+        </Button>
         <Button variant="ghost" size="sm">
           ＋ このグループに招く
         </Button>
@@ -89,6 +93,7 @@ export function MembersPage({ groups, open, menu, notice }: MembersPageProps) {
         <p className="k-page-sub">グループごとに並ぶ。役割はその場で変えられる</p>
         <div className="k-page-acts">
           <Button variant="outlined">＋ グループ</Button>
+          <Button variant="outlined">並びを替える</Button>
           <Button>＋ 招く</Button>
         </div>
       </header>

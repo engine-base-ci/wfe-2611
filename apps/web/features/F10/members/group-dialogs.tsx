@@ -21,6 +21,8 @@ const SWATCHES: readonly { tone: GroupTone; label: string }[] = [
 const LAYERS = ["営業", "受託開発", "経理"];
 const MANAGERS = ["佐藤 花子", "高本 聖斗", "鈴木 一郎", "田中 美咲"];
 const ADD_LAYER = "__add";
+/** 層 ▾ の中の「層の名前と並びを直す」（D-154.53・層の一覧が読めないときは出さない・K-806） */
+const EDIT_LAYERS = "__edit";
 
 export interface GroupFormValues {
   name: string;
@@ -103,13 +105,30 @@ export interface GroupDialogProps {
   newLayer?: string;
   /** 直す小窓：メンバーの人数（メンバーはメンバーの画面で足す・外す） */
   memberCount?: number;
+  /** 層 ▾ の中の「層の名前と並びを直す」（D-154.53）：show＝出す（既定・下絵）・disabled＝押せない形・hide＝出さない（層の一覧が読めないとき） */
+  editLayersOption?: "show" | "disabled" | "hide";
 }
 
 /** グループを足す・直す小窓。名前と短い名前を横に・層・マネージャー・メンバー（足すだけ）・色の段 */
-export function GroupDialog({ mode, open, values, errors = {}, notice, newLayer, memberCount }: GroupDialogProps) {
+export function GroupDialog({
+  mode,
+  open,
+  values,
+  errors = {},
+  notice,
+  newLayer,
+  memberCount,
+  editLayersOption = "show",
+}: GroupDialogProps) {
   const add = mode === "add";
   const layerOptions = add
-    ? [...LAYERS.map((l) => ({ value: l, label: l })), { value: ADD_LAYER, label: "＋ 層を足す" }]
+    ? [
+        ...LAYERS.map((l) => ({ value: l, label: l })),
+        { value: ADD_LAYER, label: "＋ 層を足す" },
+        ...(editLayersOption === "hide"
+          ? []
+          : [{ value: EDIT_LAYERS, label: "層の名前と並びを直す", disabled: editLayersOption === "disabled" }]),
+      ]
     : [{ value: values.layer, label: values.layer }];
   return (
     <Dialog
