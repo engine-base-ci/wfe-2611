@@ -143,7 +143,7 @@ test("K943-DS-001 デザインの検査 G37（D1〜D7）が緑：features の色
 });
 
 test("K943-DS-002 デザインの検査 G72（D8 生の長さ）で、F12 の help・billing と mock/f12-user に台帳に無い生の値が 0 件", () => {
-  let out = "";
+  let out: string;
   try {
     out = execFileSync(
       "python3",
@@ -164,7 +164,10 @@ test("K943-DS-002 デザインの検査 G72（D8 生の長さ）で、F12 の he
       { cwd: ROOT, encoding: "utf8", timeout: 300_000 },
     );
   } catch (e) {
-    out = String((e as { stdout?: string }).stdout ?? "");
+    // 出力を読むのは、検査が指摘を出して 0 でない値で終わったときだけ。python3 が無い・時間切れ・検査が出力なしで落ちたときは、0 件と数えずそのまま赤にする
+    const x = e as { stdout?: unknown; status?: unknown };
+    if (typeof x.status !== "number" || typeof x.stdout !== "string" || x.stdout.trim() === "") throw e;
+    out = x.stdout;
   }
   const mine = out
     .split("\n")
@@ -183,6 +186,7 @@ test("K943-UI-001 索引 /dev/mock/f12-user に 28 件が並び、どの状態�
   for (const id of IDS) await openState(page, DIR, id, 1440);
 });
 
+// 行 ID：K943-UI-002・K943-UI-003・K943-UI-004
 for (const [n, w] of [
   ["002", 375],
   ["003", 768],
