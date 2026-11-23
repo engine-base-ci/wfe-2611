@@ -172,7 +172,6 @@ async function open(page: Page, w: World, width = 1440, path = "/requests") {
   expect(res?.status()).toBe(200);
 }
 const detail = (page: Page) => page.locator("article.k-f11q-detail");
-const listBox = (page: Page) => page.getByRole("complementary", { name: "届いた依頼", exact: true });
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const dlg = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 const overflowX = (page: Page) =>

@@ -171,12 +171,12 @@ const STATES: Record<string, (page: Page, mk: EMock) => Promise<void>> = {
   },
   "mb-group-rename": async (page) => {
     await menu(page, SEIKO, "名前を直す");
-    await page.getByLabel("名前", { exact: true }).fill("セイコー（ゲスト）");
+    await page.getByLabel("名前 必須", { exact: true }).fill("セイコー（ゲスト）");
   },
   "mb-group-rename-dup": async (page, mk) => {
     mk.on.patch = () => err(409, "E-GST-002");
     await menu(page, SEIKO, "名前を直す");
-    await page.getByLabel("名前", { exact: true }).fill(KYOGI);
+    await page.getByLabel("名前 必須", { exact: true }).fill(KYOGI);
     await page.getByRole("button", { name: "直す", exact: true }).click();
     await expect(page.locator(`${DLG} .k-err`)).toHaveText(DUP_TEXT);
   },
@@ -230,9 +230,9 @@ test("K928-UI-003 名前を直す小窓：今の名前が入って開き、直�
   await openGuests(page, owner.token);
   await menu(page, SEIKO, "名前を直す");
   await expect(page.getByRole("heading", { name: "ゲストのグループの名前を直す", exact: true })).toBeVisible();
-  await expect(page.getByLabel("名前", { exact: true })).toHaveValue(SEIKO);
+  await expect(page.getByLabel("名前 必須", { exact: true })).toHaveValue(SEIKO);
   await expect(page.locator(DLG)).toContainText("直しても、中のゲストと見せているチケットはそのまま");
-  await page.getByLabel("名前", { exact: true }).fill("　セイコー（ゲスト） ");
+  await page.getByLabel("名前 必須", { exact: true }).fill("\u3000セイコー（ゲスト） ");
   await page.getByRole("button", { name: "直す", exact: true }).click();
   await expect(page.locator(".k-toast")).toContainText("ゲストのグループの名前を直しました");
   await expect(page.locator(DLG)).toHaveCount(0);
@@ -253,7 +253,7 @@ test("K928-UI-004 名前を変えずに「直す」・名前が空：変えな�
   await expect(page.locator(DLG)).toHaveCount(0);
   expect(mk.patches).toHaveLength(0);
   await menu(page, SEIKO, "名前を直す");
-  await page.getByLabel("名前", { exact: true }).fill("　 ");
+  await page.getByLabel("名前 必須", { exact: true }).fill("\u3000 ");
   await page.getByRole("button", { name: "直す", exact: true }).click();
   await expect(page.locator(`${DLG} .k-err`)).toContainText("名前を入れてください");
   expect(mk.patches).toHaveLength(0);
@@ -266,10 +266,10 @@ test("K928-UI-005 同じ名前（409・E-GST-002）：欄の下に「同じ名�
   mk.on.patch = () => err(409, "E-GST-002");
   await openGuests(page, owner.token);
   await menu(page, SEIKO, "名前を直す");
-  await page.getByLabel("名前", { exact: true }).fill("京蟻システム株式会社 （ゲスト）");
+  await page.getByLabel("名前 必須", { exact: true }).fill("京蟻システム株式会社 （ゲスト）");
   await page.getByRole("button", { name: "直す", exact: true }).click();
   await expect(page.locator(`${DLG} .k-err`)).toHaveText(DUP_TEXT);
-  await expect(page.getByLabel("名前", { exact: true })).toHaveValue("京蟻システム株式会社 （ゲスト）");
+  await expect(page.getByLabel("名前 必須", { exact: true })).toHaveValue("京蟻システム株式会社 （ゲスト）");
   await expect(row(page, SEIKO)).toHaveCount(1);
 });
 
@@ -279,7 +279,7 @@ test("K928-UI-006 二度押し：答えを止めたまま「直す」を 2 回�
   const mk = await mockEdit(page);
   await openGuests(page, owner.token);
   await menu(page, SEIKO, "名前を直す");
-  await page.getByLabel("名前", { exact: true }).fill("セイコー（ゲスト）");
+  await page.getByLabel("名前 必須", { exact: true }).fill("セイコー（ゲスト）");
   const release = mk.hold();
   await page.getByRole("button", { name: "直す", exact: true }).click();
   await expect(page.getByRole("button", { name: "やめる", exact: true })).toBeDisabled();
@@ -296,10 +296,10 @@ test("K928-UI-007 直せなかった：もう消えていた（404・E-GST-001�
   await openGuests(page, owner.token);
   mk.on.patch = () => err(503, "E-PAGE-003");
   await menu(page, SEIKO, "名前を直す");
-  await page.getByLabel("名前", { exact: true }).fill("セイコー（ゲスト）");
+  await page.getByLabel("名前 必須", { exact: true }).fill("セイコー（ゲスト）");
   await page.getByRole("button", { name: "直す", exact: true }).click();
   await expect(page.locator(`${DLG} [role='alert']`)).toBeVisible();
-  await expect(page.getByLabel("名前", { exact: true })).toHaveValue("セイコー（ゲスト）");
+  await expect(page.getByLabel("名前 必須", { exact: true })).toHaveValue("セイコー（ゲスト）");
   mk.groups = mk.groups.filter((g) => g.id !== GG_SEIKO);
   mk.on.patch = () => err(404, "E-GST-001");
   await page.getByRole("button", { name: "直す", exact: true }).click();
@@ -431,10 +431,10 @@ test("K928-UI-014 権限が無い（403）：直す・消すとも小窓／確�
   await openGuests(page, owner.token);
   mk.on.patch = () => err(403, "FORBIDDEN");
   await menu(page, SEIKO, "名前を直す");
-  await page.getByLabel("名前", { exact: true }).fill("セイコー（ゲスト）");
+  await page.getByLabel("名前 必須", { exact: true }).fill("セイコー（ゲスト）");
   await page.getByRole("button", { name: "直す", exact: true }).click();
   await expect(page.locator(`${DLG} [role='alert']`)).toContainText("権限");
-  await expect(page.getByLabel("名前", { exact: true })).toHaveValue("セイコー（ゲスト）");
+  await expect(page.getByLabel("名前 必須", { exact: true })).toHaveValue("セイコー（ゲスト）");
   await page.getByRole("button", { name: "やめる", exact: true }).click();
   mk.on.del = () => err(403, "FORBIDDEN");
   await menu(page, KYOGI, "消す");

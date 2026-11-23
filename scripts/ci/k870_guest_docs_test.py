@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""K-870 の試験：段 12 の決定ログ §155（D-155.1〜52）・流れ（取引先を持たない・検収を作らない）・外枠の左のメニュー・親の md・正本と絵の左のメニューの字。
+"""K-870 の試験：段 12 の決定ログ §155（D-155.1〜55）・流れ（取引先を持たない・検収を作らない）・外枠の左のメニュー・親の md・正本と絵の左のメニューの字。
 
   python3 scripts/ci/k870_guest_docs_test.py      行 ID は K870-DC-NNN・K870-FL-NNN・K870-NV-NNN・K870-PR-NNN・K870-DS-NNN（11_tickets/K-870.md の表と 1 対 1）
 
@@ -36,14 +36,16 @@ PREVIEW = ROOT / "04_design" / "DESIGN-kaname-preview.html"
 GEN_PREVIEW = ROOT / "04_design" / "gen_preview.py"
 CANVAS = ROOT / "04_design" / "canvas"
 CANVAS_BASE = ROOT / "04_design" / "canvas_gen" / "base"
-COUNT = 52
+COUNT = 55
 # 全部 superseded（行の頭が「（superseded」）：取引先の登録・ページ・決まり・先方の人の役割・見えない取引先・種別ごとの既定・画面と道・言葉・これから・検収の全部（頼む・返事・完了の条件・催促・取り下げ）
 SUPERSEDED = {1, 3, 5, 6, 13, 15, 16, 17, 18, 19, 20, 22, 23, 24, 28, 29, 31, 32, 34}
 # 一部 superseded（行の頭が「（一部 superseded」か「（検収の部分は superseded」）：検収と期限の部分だけが直る
 PARTIAL = {8, 14, 21, 25, 26, 33, 36, 37}
-# 代表の答え・言葉の行（「高本さん」と answer=<12 桁>）。38 は PM の仮置き・52 は PM の決め（どちらも「高本さん」と書かない）
-ANSWERED = (35, 36, 37, *range(39, 52))
+# 代表の答え・言葉の行（「高本さん」と answer=<12 桁>）。38 は PM の仮置き・52・54 は PM の決め（どれも「高本さん」と書かない）
+ANSWERED = (35, 36, 37, *range(39, 52), 53, 55)
 ANSWER_ID = re.compile(r"answer=[0-9a-f]{12}")
+# D-155.35（取引先を持たない・v1 に入れる）の代表の答え
+ANSWER = "4961f0280e9a"
 RULE_WORDS = re.compile(r"ルール|その取引先のチケットだけに効く")
 
 
@@ -95,7 +97,7 @@ def run_py(*args: str) -> subprocess.CompletedProcess[str]:
 
 class DecisionLog(unittest.TestCase):
     def test_K870_DC_001_section_rows(self) -> None:
-        """§155 の表に D-155.1〜52 が順にちょうど 1 回ずつ（n 行目が D-155.n）"""
+        """§155 の表に D-155.1〜55 が順にちょうど 1 回ずつ（n 行目が D-155.n）"""
         _, order = section_rows()
         self.assertEqual(order, list(range(1, COUNT + 1)))
 
@@ -110,7 +112,7 @@ class DecisionLog(unittest.TestCase):
             self.assertRegex(rows[n], r"D-155\.(3[5-9]|4[0-9]|5[0-2])", f"D-155.{n} の置き換え先")
 
     def test_K870_DC_003_answers(self) -> None:
-        """代表の答え・言葉の行（35・36・37・39〜51）は「高本さん」と answer=<12 桁>に結ぶ。38 は PM の仮置き・52 は PM の決めと書き、「高本さん」を書かない"""
+        """代表の答え・言葉の行（35・36・37・39〜51・53・55）は「高本さん」と answer=<12 桁>に結ぶ。38 は PM の仮置き・52・54 は PM の決めと書き、「高本さん」を書かない"""
         rows, _ = section_rows()
         for n in ANSWERED:
             self.assertIn("高本さん", rows[n], f"D-155.{n}")
@@ -120,6 +122,8 @@ class DecisionLog(unittest.TestCase):
         self.assertIn("仮置き", rows[38])
         self.assertNotIn("高本さん", rows[38])
         self.assertIn("PM の決め", rows[52])
+        self.assertIn("PM の決め", rows[54])
+        self.assertNotIn("高本さん", rows[54])
         self.assertNotIn("高本さん", rows[52])
 
     def test_K870_DC_004_error_head_and_migration(self) -> None:
@@ -130,7 +134,7 @@ class DecisionLog(unittest.TestCase):
         self.assertIn("2026112709NN00", rows[26])
 
     def test_K870_DC_005_decisions_of_self(self) -> None:
-        """この葉の頭の decisions: に D-155.1〜52 が全部在る（trace_gate の T8 の導出物）"""
+        """この葉の頭の decisions: に D-155.1〜55 が全部在る（trace_gate の T8 の導出物）"""
         head = SELF.read_text(encoding="utf-8").split("---", 2)[1]
         line = next(l for l in head.splitlines() if l.startswith("decisions:"))
         self.assertEqual({int(n) for n in re.findall(r"D-155\.(\d+)", line)}, set(range(1, COUNT + 1)))

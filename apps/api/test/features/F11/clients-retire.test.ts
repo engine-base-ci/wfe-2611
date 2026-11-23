@@ -8,7 +8,7 @@
 //   getClientPortalPreview・createClientContact・updateClientContact・removeClientContact・inviteClientContact
 // 外さないもの：依頼の口（listClientRequests ほか A122）・先方の場所の口（getPortalHome ほか /portal の下）・
 //   検収の口（K-926 が外す）・見せる相手の口（K-881 が足す）・決まりの口 listRules・createRule（段 10 の K-711 が外す）
-// この葉は決定ログ §155（D-155.1〜52）を本線に入れる最初の葉でもある（外す口の記録 retired-endpoints.json の根拠の決定が、決定ログにあることが要る）
+// この葉は決定ログ §155（D-155.1〜55）を本線に入れる最初の葉でもある（外す口の記録 retired-endpoints.json の根拠の決定が、決定ログにあることが要る）
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -193,11 +193,11 @@ describe("K-924 取引先の口を契約から外す", () => {
     }
   });
 
-  it("K924-API-011 決定ログ §155：D-155.1〜52 が順に 1 行ずつ在り、取引先を持たない決め（D-155.35）と検収を作らない決め（D-155.44）の行が在る（この葉が最初に本線へ運ぶ）", () => {
+  it("K924-API-011 決定ログ §155：D-155.1〜55 が順に 1 行ずつ在り、取引先を持たない決め（D-155.35）と検収を作らない決め（D-155.44）の行が在る（この葉が最初に本線へ運ぶ）", () => {
     const log = read("01_hearing", "決定ログ_進行中.md");
     const sec = log.slice(log.indexOf("## 155."));
     const ids = [...sec.matchAll(/^\| D-155\.(\d+) \|/gm)].map((m) => Number(m[1]));
-    expect(ids).toEqual(Array.from({ length: 52 }, (_, i) => i + 1));
+    expect(ids).toEqual(Array.from({ length: 55 }, (_, i) => i + 1));
     expect(sec).toContain("| D-155.35 |");
     expect(sec).toContain("| D-155.44 |");
     // 決める人の答えの記録（G60）：§155 の answer=<12 桁> が全部 decider-answers.jsonl に在る（切る段の木で pending から足した物を運ぶ）

@@ -355,7 +355,7 @@ test("K874-UI-002 開くと口を 1 回ずつ並べて読む（直列にしな�
   expect(mk.reads.guests, "タブを押しても読み直さない・開き直したときだけ").toBe(2);
 });
 
-test("K874-UI-003 ゲストのタブ：ゲストのグループごとに人が並び（名前・メール・役割「ゲスト」）・「依頼は 営業 に届く」・招待中は残りの日・「このゲストのグループに招く」が押せる・グループの「⋯」に 2 項目が在る", async ({
+test("K874-UI-003 ゲストのタブ：ゲストのグループごとに人が並び（名前・メール・役割「ゲスト」）・「依頼は 営業 に届く」・招待中は残りの日・「このゲストのグループに招く」が押せる・グループの「⋯」に 2 項目・人の行の「⋯」に 2 項目（一時的に止める・外す）が在る", async ({
   page,
 }) => {
   await mockGuests(page);
@@ -370,6 +370,15 @@ test("K874-UI-003 ゲストのタブ：ゲストのグループごとに人が�
   await g.getByRole("button", { name: `${SEIKO}のほかの操作`, exact: true }).click();
   for (const name of ["名前を直す", "消す"])
     await expect(page.getByRole("menuitem", { name, exact: true })).toBeVisible(); // 押せるかは K-928 が受け持つ（この葉は在ることだけ）
+  await page.keyboard.press("Escape");
+  await g
+    .locator(".k-inv-row")
+    .filter({ hasText: "山田 花子" })
+    .getByRole("button", { name: "山田 花子のほかの操作", exact: true })
+    .click();
+  for (const name of ["一時的に止める", "外す"])
+    await expect(page.getByRole("menuitem", { name, exact: true })).toBeVisible(); // 押せるかは K-931 が受け持つ（この葉は在ることだけ）
+  await page.keyboard.press("Escape");
   await expect(page.locator(SEC)).not.toContainText("取引先");
 });
 
@@ -543,7 +552,7 @@ test("K874-UI-012 「＋ 新しいゲストのグループを作る」：作る�
   await groupField(page).selectOption("＋ 新しいゲストのグループを作る");
   await expect(page.getByRole("heading", { name: "ゲストのグループを作る", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "招くに戻る", exact: true })).toBeVisible();
-  await page.getByLabel("名前 必須", { exact: true }).fill(`　${SORA} `);
+  await page.getByLabel("名前 必須", { exact: true }).fill(`\u3000${SORA} `);
   await page.getByLabel(/^依頼が届く社内のグループ/).selectOption("営業");
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect(page.locator(DLG)).toContainText(`ゲストのグループ「${SORA}」を作りました`);
@@ -594,7 +603,7 @@ test("K874-UI-015 作る小窓の誤り：名前が空・空白だけは口を�
   const mk = await mockGuests(page);
   await openGuests(page, owner.token);
   await page.locator(SEC).getByRole("button", { name: "＋ ゲストのグループを作る", exact: true }).click();
-  await page.getByLabel("名前 必須", { exact: true }).fill("　 ");
+  await page.getByLabel("名前 必須", { exact: true }).fill("\u3000 ");
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect(page.locator(`${DLG} .k-err`)).toContainText("名前を入れてください");
   expect(mk.creates, "空では口を呼ばない").toHaveLength(0);

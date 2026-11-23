@@ -7,7 +7,7 @@
 //   ゲストは招待の行を置いて受ける口を通す（招く画面・メールの通しは K-918 が持つ）。固定の待ちは置かない。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Page } from "@playwright/test";
-import { admin } from "../_lib/api";
+import { PW, admin } from "../_lib/api";
 import {
   TICKET_READ_RE,
   answered,
@@ -259,4 +259,76 @@ test("K920-M3-04 ゲストのグループを消す（K-927・K-928）：画面�
   ]);
   expect(Number(t!.n)).toBe(1);
   expect(await guestOpens(r.b1, r.t), "B は今までどおり見える").toBe(200);
+});
+
+/** ゲストのタブの人の行の「⋯」→ 項目 → 確かめの「本人確認して…」。本人確認の小窓が出たらパスワードで通す。口の答えの番号を返す */
+async function guestActOnScreen(page: Page, name: string, item: "一時的に止める" | "戻す" | "外す"): Promise<number> {
+  await page.goto("/members?tab=guests");
+  const row = page.locator(".k-inv-row").filter({ hasText: name });
+  await row.getByRole("button", { name: `${name}のほかの操作`, exact: true }).click();
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
+  const op = item === "一時的に止める" ? "suspend" : item === "戻す" ? "resume" : "remove";
+  const label =
+    item === "一時的に止める" ? "本人確認して止める" : item === "戻す" ? "本人確認して戻す" : "本人確認して外す";
+  const re = new RegExp(`^/api/v1/members/[^/]+/${op}$`);
+  // 本人確認が要るときは 1 回目が 403（STEP_UP_REQUIRED）。やり直した後の答えを待つ
+  const res = page.waitForResponse(
+    (x) => x.request().method() === "POST" && re.test(new URL(x.url()).pathname) && x.status() !== 403,
+  );
+  await page.getByRole("alertdialog").getByRole("button", { name: label, exact: true }).click();
+  const step = page.getByRole("dialog", { name: "本人か確かめます", exact: true });
+  await expect(step.or(page.locator(".k-toast")).first()).toBeVisible();
+  if (await step.isVisible()) {
+    await step.getByLabel("パスワード", { exact: true }).fill(PW);
+    await step.getByRole("button", { name: "確かめる", exact: true }).click();
+  }
+  return (await res).status();
+}
+
+test("K920-M3-05 ゲストを 1 人だけ止める → 戻す → 外す（K-931・段 11 の K-814・K-848・流れをまたぐ E1）：画面で止めると、その人だけすぐ入れない（同じグループの乙は今までどおり）・出した依頼は残る。戻すと所属は戻る（切ったセッションは戻らない）。外すと入れる所属が無くなり、依頼とやり取りは残り、ゲストのタブから行が消える", async ({
+  page,
+  browser,
+}) => {
+  const r = await ready(page, browser, "m3-06");
+  const a2 = await guestBySql(browser, r.me, r.gA, `乙の人 m3-06`);
+  guests.push(a2);
+  await openTicket(page, r.t, r.title);
+  expect(await shareOnScreen(page, [`Ａ社 m3-06`])).toBe(200);
+  const sent = await requestOnScreen(r.a1.page, "止める前に出した依頼");
+  expect(sent.status).toBe(201);
+  // 止める（画面）→ その人だけすぐ入れない
+  expect(await guestActOnScreen(page, `佐野 m3-06`, "一時的に止める"), "止める口が受ける").toBe(200);
+  await expect(page.locator(".k-inv-row").filter({ hasText: `佐野 m3-06` }).locator(".k-inv-state")).toHaveText(
+    "一時的に止まっている",
+  );
+  const s1 = await callAs(r.a1.page, r.a1.token, "GET", `/portal/tickets/${r.t}`);
+  expect([401, 403], "止めたゲストは読めない").toContain(s1.status);
+  expect(await guestOpens(a2, r.t), "同じグループの乙は今までどおり").toBe(200);
+  expect(
+    (await requestsOf(r.gA)).map((x) => x.id),
+    "止めても依頼は残る",
+  ).toContain(sent.id);
+  // 戻す（画面）→ 所属は戻るが、切ったセッションは戻らない（本人は入り直す・K-814）
+  expect(await guestActOnScreen(page, `佐野 m3-06`, "戻す"), "戻す口が受ける").toBe(200);
+  await expect(page.locator(".k-inv-row").filter({ hasText: `佐野 m3-06` }).locator(".k-inv-state")).toHaveText("");
+  const [st] = await admin<{ status: string }>(
+    "select status from tenant_memberships where member_id = $1 and deleted_at is null",
+    [r.a1.memberId],
+  );
+  expect(st?.status, "戻した後の所属").toBe("active");
+  const s3 = await callAs(r.a1.page, r.a1.token, "GET", `/portal/tickets/${r.t}`);
+  expect([401, 403], "切ったセッションは戻らない").toContain(s3.status);
+  // 外す（画面）→ 行が消え・所属は抜けた形・依頼とやり取りは残る
+  expect(await guestActOnScreen(page, `佐野 m3-06`, "外す"), "外す口が受ける").toBe(200);
+  await expect(page.locator(".k-inv-row").filter({ hasText: `佐野 m3-06` })).toHaveCount(0);
+  const [left] = await admin<{ n: string }>(
+    "select count(*) as n from tenant_memberships where member_id = $1 and deleted_at is null and status = 'active'",
+    [r.a1.memberId],
+  );
+  expect(Number(left!.n), "外したゲストは入れる所属を持たない").toBe(0);
+  expect(
+    (await requestsOf(r.gA)).map((x) => x.id),
+    "外しても依頼は残る",
+  ).toContain(sent.id);
+  expect(await guestOpens(a2, r.t), "乙は今までどおり").toBe(200);
 });

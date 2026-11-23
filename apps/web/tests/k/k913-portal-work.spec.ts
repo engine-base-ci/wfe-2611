@@ -13,7 +13,6 @@ test.use({ timezoneId: "Asia/Tokyo" });
 const GROUP = "セイコー株式会社（ゲスト）";
 const TID = "0193c5a0-0000-7000-8000-0000000d0001";
 const PATH = `/portal/tickets/${TID}`;
-type Stage = "作っている" | "確認中" | "完了";
 interface Msg {
   id: string;
   side: "they" | "we";
