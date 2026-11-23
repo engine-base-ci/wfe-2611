@@ -52,7 +52,7 @@ const pcRow = (page: Page, label: string) => page.locator(`${PC_SEC} .k-pc-row`,
 const pick = (page: Page, label: string) => pcRow(page, label).locator("[data-browser-pick]");
 const radio = (page: Page, label: string, v: string) => pick(page, label).locator(`input[type="radio"][value="${v}"]`);
 const fix = (page: Page, label: string) => pcRow(page, label).locator('[data-part="browser-fix"]');
-const checkDlg = (page: Page) => page.getByRole("dialog", { name: "本人か確かめます" });
+const checkDlg = (page: Page) => page.getByRole("dialog", { name: "本人か確かめます", exact: true });
 
 /** 本物の Bridge の名乗りと約束の版（test-pc.ts・f5-flow.ts と同じ読み方） */
 function bridgeWords(): { ua: string; protocol: number } {
@@ -103,8 +103,8 @@ async function openVault(page: Page): Promise<void> {
   await expect(page.locator(`${CRED_SEC} h1`)).toHaveText("預けたログイン情報");
 }
 const credJobs = (credentialId: string) =>
-  admin<{ id: string; state_id: string; target: string | null }>(
-    "select id, state_id, target_session_id::text as target from bridge_jobs where credential_id = $1 and kind = 'login_check' order by created_at",
+  admin<{ id: string; state_id: string; target: string | null; taken: string | null }>(
+    "select id, state_id, target_session_id::text as target, taken_session_id::text as taken from bridge_jobs where credential_id = $1 and kind = 'login_check' order by created_at",
     [credentialId],
   );
 
@@ -132,18 +132,18 @@ test.describe.serial("中間 M1：PC の行と預けたログイン情報を、1
 
   test("K1150-M1-01 PC の無いときに預ける → 札「PC がつながると確かめる」・確かめの仕事 0 → PC をつないで最初の知らせ → 仕事がちょうど 1 つ積まれ、開き直すと札「確かめている」・その PC が取る仕事はこの預けた物の login_check", async () => {
     await openVault(page);
-    await page.locator(`${CRED_SEC} .k-page-head`).getByRole("button", { name: "預ける" }).click();
-    const d = page.getByRole("dialog", { name: "ログイン情報を預ける" });
+    await page.locator(`${CRED_SEC} .k-page-head`).getByRole("button", { name: "預ける", exact: true }).click();
+    const d = page.getByRole("dialog", { name: "ログイン情報を預ける", exact: true });
     await expect(d).toBeVisible();
     await d.getByLabel("名前", { exact: true }).fill(CRED);
-    await d.getByLabel("ログイン ID").fill("k1150@example.com");
+    await d.getByLabel("ログイン ID", { exact: true }).fill("k1150@example.com");
     await d.getByLabel("パスワード", { exact: true }).fill(`k1150-${randomUUID()}`);
-    await d.getByLabel("使える場所").fill("k1150-portal.example");
+    await d.getByLabel("使える場所", { exact: true }).fill("k1150-portal.example");
     const created = page.waitForResponse(
       (r) =>
         new URL(r.url()).pathname === "/api/v1/credentials" && r.request().method() === "POST" && r.status() === 201,
     );
-    await d.getByRole("button", { name: "本人確認して保存" }).click();
+    await d.getByRole("button", { name: "本人確認して保存", exact: true }).click();
     await passStepUpIfAsked(page, credRow(page));
     credId = ((await (await created).json()) as { data: { id: string } }).data.id;
     await expect(credRow(page).locator(".k-set-pill")).toHaveText(MSG.noPc);
@@ -161,7 +161,7 @@ test.describe.serial("中間 M1：PC の行と預けたログイン情報を、1
     const [job] = await credJobs(credId);
     expect(job!.state_id, "取った仕事は動いている").toBe("running");
     expect(job!.id).toBe(got!.job_id);
-    expect(deviceId).not.toBe("");
+    expect(job!.taken, "仕事を取ったのはその PC").toBe(deviceId);
   });
 
   test("K1150-M1-02 PC の行の「AI が使うブラウザ」で「Bridge 専用のブラウザ」→「変えました」・DB の browser が dedicated・その PC の次の知らせの答えも dedicated。「自分の Chrome」に戻すと知らせの答えも chrome", async () => {
@@ -220,8 +220,8 @@ test.describe.serial("中間 M1：PC の行と預けたログイン情報を、1
     // 画面から外す
     await openPcPage(page, label);
     await pcRow(page, label).getByRole("button", { name: /^…/ }).click();
-    await page.getByRole("menuitem", { name: "この PC を外す" }).click();
-    const confirm = page.getByRole("alertdialog", { name: `「${label}」を外しますか？` });
+    await page.getByRole("menuitem", { name: "この PC を外す", exact: true }).click();
+    const confirm = page.getByRole("alertdialog", { name: `「${label}」を外しますか？`, exact: true });
     await expect(confirm).toBeVisible();
     await confirm.getByRole("button", { name: "外す", exact: true }).click();
     const done = page.getByRole("status").filter({ hasText: MSG.removed });

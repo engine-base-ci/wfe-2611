@@ -184,7 +184,7 @@ test("K1151-STG-02 会社の分け：別の会社の人には、1 本目の預�
 test("K1151-STG-03 片付け：1 本目の人が預けた物を消す（読み直しで 0 件）→ PC を外す（確かめの小窓・本人確認）→ 一覧が空・外した PC の知らせは 401", async () => {
   test.setTimeout(240_000);
   expect(
-    held.page !== null && held.me !== null && held.pc !== null && held.name !== null,
+    held.page !== null && held.me !== null && held.pc !== null && held.name !== null && held.secret !== null,
     "1 本目が先に通っていること",
   ).toBe(true);
   const page = held.page!;
