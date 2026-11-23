@@ -25,7 +25,7 @@ async function guard(page: Page): Promise<void> {
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await ownIp(page.context(), 55);
 }
-/** その人の唯一の会社から外す（K-849 の外した印と同じ形） */
+/** その人の唯一の会社から外す（K-849 の外した印と同じ形）。招き直しは、外した会社（その人が作った会社）が同じメールで招く（invite(me, …)） */
 async function removed(u: Owner): Promise<void> {
   await admin("update members set deleted_at = now() where id = $1", [u.memberId]);
   await admin("update tenant_memberships set status = 'left' where member_id = $1", [u.memberId]);
@@ -73,7 +73,7 @@ test("K855-UI-001 その会社しか持たない外した人 × 招待の画面�
   await guard(page);
   const me = await signupViaApi("株式会社外された側一");
   await removed(me);
-  const t = await invite(host, me.email);
+  const t = await invite(me, me.email);
   const sent = bodiesOf(page, SIGN_IN);
   await page.goto(`/login?next=${encodeURIComponent(`/invite/${t}`)}`);
   await fillLogin(page, me.email);
@@ -90,7 +90,7 @@ test("K855-UI-002 同じ形の人 × next が無いログイン：体に invitat
   await guard(page);
   const me = await signupViaApi("株式会社外された側二");
   await removed(me);
-  await invite(host, me.email);
+  await invite(me, me.email);
   const before = await authSessions(me);
   const sent = bodiesOf(page, SIGN_IN);
   await page.goto("/login");
@@ -107,7 +107,7 @@ test("K855-UI-003 next が招待の画面でない（/tickets）：体に invita
   await guard(page);
   const me = await signupViaApi("株式会社外された側三");
   await removed(me);
-  await invite(host, me.email);
+  await invite(me, me.email);
   const sent = bodiesOf(page, SIGN_IN);
   await page.goto(`/login?next=${encodeURIComponent("/tickets")}`);
   await fillLogin(page, me.email);
@@ -124,7 +124,7 @@ test("K855-UI-004 2 段階を付けた外した人 × next=/invite/<印>：パ�
   const me = await signupViaApi("株式会社外された側四");
   const tf = await enableTotpViaApi(me.token);
   await removed(me);
-  const t = await invite(host, me.email);
+  const t = await invite(me, me.email);
   const pw = bodiesOf(page, SIGN_IN);
   const code = bodiesOf(page, VERIFY);
   await page.goto(`/login?next=${encodeURIComponent(`/invite/${t}`)}`);

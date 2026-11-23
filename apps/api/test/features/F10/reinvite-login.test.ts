@@ -92,6 +92,15 @@ const signInWith = async (email: string, invitation?: string) => {
   const r = await h.req("POST", SIGN_IN, invitation === undefined ? { email, password: PW } : { email, password: PW, invitation });
   return { status: r.status, body: await h.json(r) };
 };
+/** 入り方を 1 つ持つ人にする（invite.harness.ts の tokenOf と同じ「試験の鍵」・K-321 の付けるまで進めない印 mfa_pending を立てない） */
+async function addEntry(userId: string): Promise<void> {
+  await h.admin.query(
+    `insert into kaname_auth.passkey (id, name, "publicKey", "userId", "credentialID", counter, "deviceType", "backedUp", transports, "createdAt")
+     select gen_random_uuid()::text, '試験の鍵', 'test-entry', $1, 'test-entry-' || gen_random_uuid()::text, 0, 'singleDevice', false, 'internal', now()
+      where not exists (select 1 from kaname_auth.passkey where "userId" = $1 and name = '試験の鍵')`,
+    [userId],
+  );
+}
 const ticketKinds = (token: string) => h.req("GET", "/api/v1/ticket_kinds", undefined, { headers: h.bearer(token) });
 /** その会社しか持たない外した人が、招待の印つきでログインして、その招待に今のアカウントで参加する */
 async function returnByInvite(j: Joined, inviteToken: string): Promise<Response> {
@@ -222,14 +231,14 @@ describe("K-852 ログインの口：使える会社が無い人 × 招待の印
     expect(rows.rows[0]!.n).toBe(0);
   });
 
-  it("K852-API-011 2 段階を付けた人（その人の唯一の会社から外し、別の会社が同じメールで招いた）：6 けたの口に招待の印が無ければ 403・E-AUTH-007、あれば 201・鍵は今のまま token・backup_codes_left（2 人で見る・同じコードを 2 回使わない）", async () => {
-    const host = await h.owner("h011");
+  it("K852-API-011 2 段階を付けた人（その人の唯一の会社から外し、その会社が同じメールで招き直した）：6 けたの口に招待の印が無ければ 403・E-AUTH-007、あれば 201・鍵は今のまま token・backup_codes_left（2 人で見る・同じコードを 2 回使わない）", async () => {
     const a1 = await h.makeUser("me011a", { twoFactor: true });
     const a2 = await h.makeUser("me011b", { twoFactor: true });
     await removed(a1.memberId);
     await removed(a2.memberId);
-    await h.invite(host, { email: a1.email });
-    const inv2 = await h.invite(host, { email: a2.email });
+    // 招き直しは、外した会社（その人が作った会社）が同じメールで招く
+    await h.invite(a1, { email: a1.email });
+    const inv2 = await h.invite(a2, { email: a2.email });
     const without = await h.verifyCode({ pending: await pendingOf(h, a1), code: totp(a1.secret!) });
     expect(without.status).toBe(403);
     expect((await h.json(without))["code"]).toBe("E-AUTH-007");
@@ -250,6 +259,17 @@ describe("K-852 ログインの口：使える会社が無い人 × 招待の印
     expect((await h.attempts(b.email))?.fails ?? 0).toBe(fails);
     expect(await h.authSessions(b.userId)).toBe(before);
   });
+
+  it("K852-API-025 別の会社 Y からの初めての招待（Y に外された行が無い）× 使える会社が無い人（X で外された）：403・E-AUTH-007（門を開けるのは、外された会社が招き直したときだけ）", async () => {
+    const x = await h.owner("h025-x");
+    const y = await h.owner("h025-y");
+    const b = await joinNew(x, "b025");
+    await removed(b.memberId);
+    const inv = await h.invite(y, { email: b.email });
+    const r = await signInWith(b.email, inv.token);
+    expect(r.status).toBe(403);
+    expect(r.body["code"]).toBe("E-AUTH-007");
+  });
 });
 
 describe("K-852 招待の下見と参加：招待の印つきのログインの印", () => {
@@ -268,7 +288,7 @@ describe("K-852 招待の下見と参加：招待の印つきのログインの�
     });
   });
 
-  it("K852-API-013 その印で別の招待（本人宛て・別の会社）の下見と参加：下見の signed_in は null（ログインしていない人と同じ）・参加は通らない（ログインしていない人の新しいアカウントの道に落ち 201 にならない・ログインの印は渡された招待だけに効く）", async () => {
+  it("K852-API-013 その印で別の招待（本人宛て・別の会社）の下見と参加：下見の signed_in は null（ログインしていない人と同じ）・参加は 422・E-VAL-007（ログインしていない人の新しいアカウントの道に落ち、名前が無い。ログインの印は渡された招待だけに効く）", async () => {
     const host = await h.owner("h013");
     const other = await h.owner("h013-other");
     const b = await joinNew(host, "b013");
@@ -280,14 +300,16 @@ describe("K-852 招待の下見と参加：招待の印つきのログインの�
     expect(p.status).toBe(200);
     expect((await h.json(p)).data!["signed_in"]).toBeNull();
     const r = await h.accept(inv2.token, {}, { headers: h.bearer(t) });
-    expect(r.status, "その印では別の招待に今のアカウントで参加できない").not.toBe(201);
+    expect(r.status, "その印では別の招待に今のアカウントで参加できない（新しいアカウントの道に落ち、名前が無いので 422）").toBe(422);
+    expect((await h.json(r))["code"]).toBe("E-VAL-007");
     expect((await h.row(inv2.id)).accepted_member_id).toBeNull();
     expect(await aliveCount(b.memberId)).toBe(0);
   });
 
-  it("K852-API-014 その招待に今のアカウントで参加：201・workspace_id は招いた会社。外す前と同じ会社の人の行が生き返り、その印の sessions の行が 1 つでその会社・会社の口が 200", async () => {
+  it("K852-API-014 その招待に今のアカウントで参加：201・workspace_id は招いた会社。外す前と同じ会社の人の行が生き返り、その印の sessions の行が 1 つでその会社・会社の口が 200（入り方を 1 つ持つ人なので付けるまで進めない印は立たない）", async () => {
     const host = await h.owner("h014");
     const b = await joinNew(host, "b014");
+    await addEntry(b.userId);
     await removed(b.memberId);
     const inv = await h.invite(host, { email: b.email });
     const t = String((await signInWith(b.email, inv.token)).body.data!["token"]);
@@ -451,5 +473,21 @@ describe("K-852 参加で 30 日の内の兼務と役割を戻す（D-154.26・D
       { scope_id: acct, role: "member", is_primary: false },
     ]);
     expect(await restoredEvents(host.tenantId)).toBe(1);
+  });
+
+  it("K852-API-026 ほかの会社を持つ人が、止めたまま外された会社から招き直され、今のアカウントで参加し直す：403・E-AUTH-011（止めたままの行は生き返らせない）。行は消えたまま・所属 0・招待は使われないまま・自分の会社の口は 200 のまま", async () => {
+    const host = await h.owner("h026");
+    const b = await joinCurrent(host, "b026");
+    await h.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [b.memberId, host.memberId]);
+    await removed(b.memberId, "10 days");
+    const inv = await h.invite(host, { email: b.email });
+    const t0 = await h.tokenOf(b.me);
+    const r = await h.accept(inv.token, {}, { headers: h.bearer(t0) });
+    expect(r.status).toBe(403);
+    expect((await h.json(r))["code"]).toBe("E-AUTH-011");
+    expect(await aliveCount(b.memberId)).toBe(0);
+    expect(await membershipsOf(b.memberId)).toEqual([]);
+    expect((await h.row(inv.id)).accepted_member_id).toBeNull();
+    expect((await ticketKinds(t0)).status).toBe(200);
   });
 });
