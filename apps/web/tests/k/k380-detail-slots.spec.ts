@@ -226,7 +226,7 @@ test("K380-UI-001 幅 1440・作業中（帯なし）：頭の行・題名・パ
   await expect(part(page, "start")).toContainText("開始日 10/30");
   const tabs = panel(page).getByRole("navigation", { name: "パネルのタブ" });
   await expect(tabs.getByRole("button")).toHaveText(["項目", "やり取り", "高本のAI"]);
-  // やり取りが押せるかは見ない（押せない形は前からの K226-UI-008 が見て、押せる形にする K-392 がそちらを替える）
+  // やり取りが押せるかは見ない（K-392 で押せる形になった。押せることは K226-UI-008 が見る）
   const field = (k: string) =>
     panel(page)
       .locator(".k-detail-field")
