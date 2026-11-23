@@ -44,7 +44,11 @@ class OwnTicketStagingShape(unittest.TestCase):
     def test_K1152_FM_001_place_and_imports(self) -> None:
         self.assertTrue(SPEC.is_file(), "統合テストの試験が置き場の直下に在る（設定の testMatch k<数>-… に当たる名前）")
         self.assertRegex(SPEC.relative_to(STAGING.parent).as_posix(), r"^staging/k\d+-[^/]+\.spec\.ts$")
-        self.assertTrue(STEPS.is_file(), "入る 1 歩は _lib/enter-steps.ts に置く")
+        self.assertTrue(STEPS.is_file(), "入る 1 歩は _lib/enter-steps.ts（持ち主は K-1151。この葉は運ばず、本線に入った物を読む）")
+        used = re.search(r'import \{([^}]*)\} from "\./_lib/enter-steps";', read(SPEC))
+        self.assertIsNotNone(used, "試験は入る 1 歩の道具を読む")
+        for fn in [x.strip() for x in used.group(1).split(",") if x.strip()]:
+            self.assertRegex(read(STEPS), rf"(?m)^export (async function|const) {fn}\b", f"道具に {fn} が在る（K-1151 の版）")
         for p in (SPEC, STEPS):
             for target in re.findall(r"""(?:from|import\(|require\()\s*["']([^"']+)["']""", read(p)):
                 self.assertNotRegex(target, r"journeys|apps/web|\.\./\.\./web|packages/",
@@ -62,19 +66,25 @@ class OwnTicketStagingShape(unittest.TestCase):
         self.assertIsNotNone(skip, "チケットに、チケットの CI で判定しない行の訳（judge-skip）が在る")
         skipped = re.findall(rf"^- ({ROW}): \S", skip.group(1), flags=re.M)
         self.assertEqual(sorted(skipped), sorted(WITH_TEST + NO_TEST), "staging の回で決める行は、どれも訳つきで judge-skip に在る")
+        for row in NO_TEST:
+            why = re.search(rf"^- {row}: (.*)$", skip.group(1), flags=re.M).group(1)
+            self.assertRegex(why, r"K\d+-[A-Z0-9]+-\d+", f"{row}：試験を持たない行は、受け持ちの行 ID を名指しする")
 
     def test_K1152_FM_003_no_way_around(self) -> None:
         banned = {
             r"\btest\.(skip|fixme|fail|only)\b|\bdescribe\.(skip|only|fixme)\b": "飛ばす・赤を見込む・1 本だけ流す",
             r"waitForTimeout\(": "固定の待ち",
             r"\.route\(|routeFromHAR|\.fulfill\(": "口の答えを網の手前で作る",
-            r"\.catch\(\s*\(\s*\)\s*=>": "失敗の握りつぶし",
+            r"\.catch\(|\bcatch\s*(\(\s*\w*\s*\))?\s*\{": "失敗の握りつぶし（.catch・catch {}）",
             r"x-forwarded-for": "送り元の付け替え",
         }
         for p in (SPEC, STEPS):
             for pattern, why in banned.items():
                 self.assertNotRegex(code(p), pattern, f"{p.name}：{why}")
-        self.assertNotRegex(code(SPEC), r"(?<!test\.)\bsetTimeout\(", "試験の中で時間で待たない（test.setTimeout は別）")
+        for p in (SPEC, STEPS):
+            self.assertNotRegex(code(p), r"(?<!test\.)\bsetTimeout\(", f"{p.name}：時間で待たない（test.setTimeout は別）")
+        self.assertNotRegex(code(SPEC), r"page\.evaluate\(|\bfetch\(",
+                            "試験の本体で口を直に呼ばない（直に呼ぶのは道具の sendAs・patchAs と steps.ts の readAs だけ）")
         for name in titles():
             self.assertGreaterEqual(len(re.findall(r"\bexpect(?:\.poll)?\(", body_of(name))), 8,
                                     f"{name.split(' ')[0]}：確かめを持つ（空の試験で緑にしない）")
@@ -146,9 +156,10 @@ class OwnTicketStagingShape(unittest.TestCase):
         self.assertRegex(code(STEPS), r"timeout:\s*90_000", "確認のメールが Resend の記録に出るのを待つのは 90 秒まで")
         self.assertRegex(body_of(titles()[0]), r"signUpAndEnter\(page, me\)\)\.status[^\n]*\.toBe\(201\)", "1 本目：登録の口が 201")
         self.assertRegex(body_of(titles()[2]), r"signUpAndEnter\(page, other\)\)\.status[^\n]*\.toBe\(201\)", "3 本目：登録の口が 201")
+        self.assertRegex(spec, r'test\.describe\.configure\(\{ mode: "serial" \}\)', "1 本目が赤なら後ろは流れない（skip＝通ったと数えない）")
         for name in titles()[1:]:
             self.assertRegex(body_of(name), r"expect\(\s*held\.[^;]*?!== null[^;]*?\)\s*\.toBe\(true\)",
-                             f"{name.split(' ')[0]}：1 本目が渡す物が無ければ先頭で赤")
+                             f"{name.split(' ')[0]}：1 本目が渡す物が無ければ先頭で赤（serial を外したときの備え）")
 
     def test_K1152_FM_011_no_cleanup_of_staging_things(self) -> None:
         # 手順 S1 の後片付けの失敗の形が無い：afterAll は PC の窓とブラウザの窓を閉じるだけ。staging の物は消さない（残す）

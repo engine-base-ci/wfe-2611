@@ -118,7 +118,7 @@ test("K1152-STG-01 自分でやるチケット（本物のメール）：登録 
   await expect(post(page, "宛名を確かめます")).toContainText(me.name);
   await expect(panel(page)).toContainText(MSG.stageLine);
   await post(page, "宛名を確かめます").getByRole("button", { name: "決定にする", exact: true }).click();
-  const dlg = page.getByRole("dialog", { name: "決定にする" });
+  const dlg = page.getByRole("dialog", { name: "決定にする", exact: true });
   await dlg.getByRole("textbox", { name: /決めたこと/ }).fill("宛名は経理部 山田様");
   await dlg.getByRole("textbox", { name: "理由", exact: true }).fill("先方の指定");
   await dlg.getByRole("button", { name: "決定にする", exact: true }).click();
@@ -132,7 +132,7 @@ test("K1152-STG-01 自分でやるチケット（本物のメール）：登録 
   // 実績 1 時間
   await tab(page, /^属性/).click();
   const actual = panel(page)
-    .getByRole("region", { name: "日付と時間" })
+    .getByRole("region", { name: "日付と時間", exact: true })
     .locator(".k-detail-field")
     .filter({ hasText: "実績" })
     .locator("dd");
@@ -148,7 +148,7 @@ test("K1152-STG-01 自分でやるチケット（本物のメール）：登録 
   // 完了の小窓で終える
   await stageBtn(page).click();
   await page.getByRole("menuitem").filter({ hasText: "確かめて完了にする" }).click();
-  const done = page.getByRole("dialog", { name: "完了にする" });
+  const done = page.getByRole("dialog", { name: "完了にする", exact: true });
   await expect(done).toBeVisible();
   for (const c of await done.getByRole("checkbox").all()) await c.check();
   await done.getByRole("button", { name: "確かめて完了にする", exact: true }).click();
@@ -164,7 +164,7 @@ test("K1152-STG-01 自分でやるチケット（本物のメール）：登録 
   const text = JSON.stringify(line.data);
   expect(text, "やり取りの読み直しに 1 つ目の書き込み").toContain("宛名を確かめます");
   expect(text, "やり取りの読み直しに完了の後の書き込み").toContain("送付済みです。ありがとうございました");
-  await expect(page.getByText(MSG.timeLine).first(), "実績の変更の 1 行が残る").toBeVisible();
+  await expect(panel(page), "実績の変更の 1 行が残る").toContainText(MSG.timeLine);
 });
 
 test("K1152-STG-02 F5 とまたぐ（本物の PC の輪）：PC をつなぐ → 新しいチケットを AI に任せる → 承認待ちの帯 → 段の札は鍵の札「承認待ち」・口で直に段を変えると 409 → やり取りには書ける（段は承認待ちのまま）", async () => {
@@ -218,12 +218,14 @@ test("K1152-STG-03 会社の分け：別の会社の人は、1 本目のチケ�
   expect([403, 404], "別の会社からの書き込みの口は 403 か 404").toContain(typed);
   const res = await page.goto(`/tickets/${t}`);
   expect(res?.status(), "画面は開く").toBe(200);
-  await expect(page.getByText(MSG.notFound), "見つかりませんでしたの画面").toBeVisible();
-  await expect(page.getByText(held.key!), "画面のどこにも 1 本目の印が出ない").toHaveCount(0);
+  // 文は題（h2）と続き（p）に分かれて出るので、囲む物の字（部分一致）で当てる
+  await expect(page.getByText(new RegExp(MSG.notFound)), "見つかりませんでしたの画面").toBeVisible();
+  await expect(page.locator("body"), "画面のどこにも 1 本目の印が出ない").not.toContainText(held.key!);
   expect(pathOf(page)).toBe(`/tickets/${t}`);
-  // 1 本目のやり取りは増えていない（1 本目の人の口の読み直し）
-  expect(
-    JSON.stringify((await readAs(held.page!, `/tickets/${t}/timeline`)).data),
-    "別の会社の字は入っていない",
-  ).not.toContain("別の会社から書く");
+  // 1 本目のやり取りは増えていない（1 本目の人の口の読み直し。読めたこと〔200・1 本目の書き込みが在る〕を先に確かめ、空振りで通さない）
+  const mine = await readAs(held.page!, `/tickets/${t}/timeline`);
+  expect(mine.status, "1 本目の人はやり取りを読める（200）").toBe(200);
+  const mineText = JSON.stringify(mine.data);
+  expect(mineText, "読み直しに 1 本目の書き込みが在る").toContain("宛名を確かめます");
+  expect(mineText, "別の会社の字は入っていない").not.toContain("別の会社から書く");
 });
