@@ -14,7 +14,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import f12_contract_kit as k  # noqa: E402
 
 WS_ROW = {"id", "name", "admin_name", "plan_name", "members", "pc", "runs_month", "attention", "billing_state", "state", "state_since"}
-WS = {"id", "name", "plan_name", "state", "stop", "admin", "members", "pc", "runs_month", "stuck_runs", "files", "recent", "peek"}
+WS = {"id", "name", "plan_name", "state", "stop", "admin", "members", "inquiries", "pc", "runs_month", "stuck_runs", "files", "recent", "peek"}
 PEEK = {"id", "workspace_id", "reason", "expires_at", "closed_at"}
 
 
@@ -40,7 +40,7 @@ class Workspaces(unittest.TestCase):
         self.assertEqual(k.query_param("listOpsWorkspaces", "q").get("maxLength"), 100)
 
     def test_K1006_DC_004_get(self) -> None:
-        """K1006-DC-004 getOpsWorkspace：答えは 13 欄（members は会社の生きているメンバーの数・2026-11-25／stop は止める予定・止めた日・理由／peek は自分が開いている中を見る許可）"""
+        """K1006-DC-004 getOpsWorkspace：答えは 14 欄（members は人数・inquiries は済んでいない問い合わせの数・2026-11-25／stop は止める予定・止めた日・理由／peek は自分が開いている中を見る許可）"""
         self.assertEqual(k.output_fields("getOpsWorkspace"), WS)
 
     def test_K1006_DC_005_members_and_resend(self) -> None:
@@ -70,7 +70,7 @@ class Workspaces(unittest.TestCase):
             self.assertEqual(k.output_fields(op), PEEK, op)
 
     def test_K1006_DC_008_stop_resume(self) -> None:
-        """K1006-DC-008 stopWorkspace：入力は reason_key（unpaid・violation・danger・request）・mode（scheduled・now）・stop_on（日付）・note・admin_notice。必須は reason_key と mode。resumeWorkspace：入力は note（任意）。どちらも答えは 1 社の 13 欄"""
+        """K1006-DC-008 stopWorkspace：入力は reason_key（unpaid・violation・danger・request）・mode（scheduled・now）・stop_on（日付）・note・admin_notice。必須は reason_key と mode。resumeWorkspace：入力は note（任意）。どちらも答えは 1 社の 14 欄"""
         self.assertEqual(k.input_fields("stopWorkspace"), {"reason_key", "mode", "stop_on", "note", "admin_notice"})
         self.assertEqual(k.required_fields("stopWorkspace"), {"reason_key", "mode"})
         self.assertEqual(k.input_prop("stopWorkspace", "reason_key").get("enum"), ["unpaid", "violation", "danger", "request"])

@@ -139,14 +139,15 @@ test.describe("K-972 中を見る", () => {
     baseURL,
   }) => {
     const ws = await open(page, baseURL);
+    const sent = `問い合わせ「${WS_INQUIRIES[0]!.title}」`;
     ws.on.peekOpen = () => {
       ws.on.ws = () => ({
         status: 200,
-        body: { data: wsOf({ peek: { id: PEEK.id, expires_at: inMin(60), reason: "障害の調べ" } }) },
+        body: { data: wsOf({ peek: { id: PEEK.id, expires_at: inMin(60), reason: sent } }) },
       });
       return {
         status: 201,
-        body: { data: { id: PEEK.id, workspace_id: WS_ID, reason: "x", expires_at: inMin(60), closed_at: null } },
+        body: { data: { id: PEEK.id, workspace_id: WS_ID, reason: sent, expires_at: inMin(60), closed_at: null } },
       };
     };
     await btn(page, "中を見る").click();
@@ -155,9 +156,9 @@ test.describe("K-972 中を見る", () => {
     await expect(page.getByRole("option")).toHaveText([/^✓?30 分$/, /^✓?1 時間$/]);
     await page.keyboard.press("Escape");
     await d.getByRole("button", { name: "見るだけで開く", exact: true }).click();
-    await expect(
-      page.locator(".k-band").filter({ hasText: "合同会社ミナト企画 の中を見ています（見るだけ）" }),
-    ).toBeVisible();
+    const band = page.locator(".k-band").filter({ hasText: "合同会社ミナト企画 の中を見ています（見るだけ）" });
+    await expect(band).toBeVisible();
+    await expect(band).toContainText(`理由：${sent}`);
     expect(ws.bodies.peekOpen).toEqual([
       { reason: `問い合わせ「${WS_INQUIRIES[0]!.title}」`, minutes: 60, inquiry_id: WS_INQUIRIES[0]!.id },
     ]);
@@ -414,12 +415,13 @@ test.describe("K-972 守りと幅", () => {
     expect(ws.calls.filter((c) => c.startsWith("POST")).length).toBe(0);
   });
 
-  test("K972-UI-021 1 社の答えの欄を使う：小窓の対象の人数は members.count（PC の数ではない）・開き直した後の帯の理由は ws.peek.reason", async ({
+  test("K972-UI-021 1 社の答えの欄を使う：小窓の対象の人数は members.count（PC の数ではない）・帯の理由は ws.peek.reason。reason が null なら、この画面で開いた直後は送った理由・開き直した後は理由を出さない", async ({
     page,
     baseURL,
   }) => {
     const ws = await open(page, baseURL);
     const many = { members: { count: 9 }, pc: { connected: 2, total: 3 } };
+    const peekBand = () => page.locator(".k-band").filter({ hasText: "の中を見ています" });
     ws.on.ws = () => ({ status: 200, body: { data: wsOf(many) } });
     await page.reload();
     await expect(page.locator(".k-page-head h1")).toHaveText("合同会社ミナト企画");
@@ -427,14 +429,28 @@ test.describe("K-972 守りと幅", () => {
     const d = dialog(page, "中を見る");
     await expect(d).toContainText("合同会社ミナト企画 ・ 9 人");
     await expect(d).not.toContainText("・ 3 人");
-    await page.keyboard.press("Escape");
+    const sent = `問い合わせ「${WS_INQUIRIES[0]!.title}」`;
+    const nullPeek = { ...many, peek: { id: PEEK.id, expires_at: inMin(60), reason: null } };
+    ws.on.peekOpen = () => {
+      ws.on.ws = () => ({ status: 200, body: { data: wsOf(nullPeek) } });
+      return {
+        status: 201,
+        body: { data: { id: PEEK.id, workspace_id: WS_ID, reason: sent, expires_at: inMin(60), closed_at: null } },
+      };
+    };
+    await d.getByRole("button", { name: "見るだけで開く", exact: true }).click();
+    await expect(peekBand()).toContainText(`理由：${sent}`);
+    await page.reload();
+    await expect(page.locator(".k-page-head h1")).toHaveText("合同会社ミナト企画");
+    await expect(peekBand()).toBeVisible();
+    await expect(peekBand()).not.toContainText("理由：");
     ws.on.ws = () => ({
       status: 200,
       body: { data: wsOf({ ...many, peek: { id: PEEK.id, expires_at: inMin(30), reason: "請求の確認" } }) },
     });
     await page.reload();
     await expect(page.locator(".k-page-head h1")).toHaveText("合同会社ミナト企画");
-    await expect(page.locator(".k-band").first()).toContainText("理由：請求の確認");
+    await expect(peekBand()).toContainText("理由：請求の確認");
   });
 
   test("K972-UI-019 幅と字：320・375・768・1440 で 3 つの小窓と止めている帯の横のはみ出しが 0 以下。取引先・業務の型・書き出・CSV の字が無い", async ({

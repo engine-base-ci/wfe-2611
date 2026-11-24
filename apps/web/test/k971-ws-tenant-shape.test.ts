@@ -10,6 +10,7 @@ import {
   inquiryView,
   memberView,
   statusView,
+  tabLabels,
   tabOf,
   tabSearch,
 } from "../features/F12/ops/ws-tenant-shape";
@@ -135,5 +136,18 @@ describe("K-971 タブの字", () => {
     ]);
     expect(tabSearch("status")).toBe("");
     expect(tabSearch("log")).toBe("?tab=log");
+  });
+
+  it("K971-UN-006 タブの字：下絵と同じ「いまの状態」「メンバー 8」「プランと請求」「問い合わせ 1」「記録」。数は 1 社の答えの members.count と inquiries.open（問い合わせのタブを開く前から出る）。0 なら数を付けない", () => {
+    expect(tabLabels(wsOf())).toEqual({
+      status: "いまの状態",
+      members: "メンバー 8",
+      billing: "プランと請求",
+      inquiries: "問い合わせ 1",
+      log: "記録",
+    });
+    const zero = tabLabels(wsOf({ members: { count: 0 }, inquiries: { open: 0 } }));
+    expect([zero.members, zero.inquiries]).toEqual(["メンバー", "問い合わせ"]);
+    expect(tabLabels(wsOf({ inquiries: { open: 12 } })).inquiries).toBe("問い合わせ 12");
   });
 });

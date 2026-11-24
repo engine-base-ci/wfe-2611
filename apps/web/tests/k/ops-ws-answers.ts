@@ -15,6 +15,8 @@ export interface WsDetailA {
   admin: { name: string };
   /** 会社の生きているメンバーの数（一覧の members.count と同じ・2026-11-25 に K-1006 に足した） */
   members: { count: number };
+  /** 済んでいない問い合わせの数（タブ「問い合わせ N」・2026-11-25 に K-1006 に足した） */
+  inquiries: { open: number };
   pc: { connected: number; total: number } | null;
   runs_month: { count: number };
   stuck_runs: { count_7d: number; prev_week: number };
@@ -32,6 +34,7 @@ export const wsOf = (o: Partial<WsDetailA> = {}): WsDetailA => ({
   stop: null,
   admin: { name: "湊 さくら" },
   members: { count: 8 },
+  inquiries: { open: 1 },
   pc: { connected: 6, total: 8 },
   runs_month: { count: 1284 },
   stuck_runs: { count_7d: 3, prev_week: 0 },

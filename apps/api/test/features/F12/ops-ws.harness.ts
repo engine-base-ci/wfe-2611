@@ -322,11 +322,12 @@ export const WS_ROW_KEYS = [
   "state",
   "state_since",
 ];
-/** getOpsWorkspace の 13 欄（K-1006・members は 2026-11-25 の PM の決めで足した＝「<会社> ・ N 人」） */
+/** getOpsWorkspace の 14 欄（K-1006・members と inquiries は 2026-11-25 の PM の決めで足した＝「<会社> ・ N 人」と タブ「問い合わせ N」） */
 export const WS_KEYS = [
   "admin",
   "files",
   "id",
+  "inquiries",
   "members",
   "name",
   "pc",

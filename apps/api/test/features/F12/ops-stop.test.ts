@@ -3,7 +3,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //   代表の答え 2026-11-23（D-156.23）：止める日までの間はその会社の管理者にお知らせと画面の上の帯（管理者だけ）。止めた後は全員に止めた帯。
 //   印は tenants の stop_on・stopped_at・stop_reason_key・stop_noticed_at（K-963 が足した）と、この葉が足す stop_notice（管理者へのお知らせの本文）。
-//   答えは getOpsWorkspace と同じ 12 欄（K-1006）。止めても会社のデータと実行待ちは消さない（D-125.126）。入口で止めるのは K-1012
+//   答えは getOpsWorkspace と同じ 14 欄（K-1006）。止めても会社のデータと実行待ちは消さない（D-125.126）。入口で止めるのは K-1012
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { startOpsAct, STEP, type OpsAct } from "./ops-act.harness.js";
@@ -72,7 +72,7 @@ const notices = (w: Ws, kind: string) =>
 const memberOf = async (w: Ws): Promise<Person> => t.member(w, `メンバー ${randomUUID().slice(0, 4)}`);
 
 describe("K-970 先に知らせて止める", () => {
-  it("K970-API-001 日を決めて止める：201・答えは 1 社の 12 欄。stop は reason_key unpaid・stop_on 7 日後・stopped_at null・noticed_at あり・state は active のまま。印の列に本文も入る", async () => {
+  it("K970-API-001 日を決めて止める：201・答えは 1 社の 14 欄。stop は reason_key unpaid・stop_on 7 日後・stopped_at null・noticed_at あり・state は active のまま。印の列に本文も入る", async () => {
     const w = await fresh("予定");
     const { r, b } = await stop(w.tenantId, later());
     expect(r.status, JSON.stringify(b)).toBe(201);

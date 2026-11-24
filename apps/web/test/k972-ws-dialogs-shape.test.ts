@@ -46,9 +46,9 @@ describe("K-972 中を見る", () => {
   });
 
   it("K972-UN-002 見ている間の帯：題「<会社> の中を見ています（見るだけ）」・残りの分は切り上げ・期限を過ぎたら帯を出さない（null）", () => {
-    const b = peekBandView(wsOf({ peek: { id: "p", expires_at: "2026-11-02T02:00:00Z" } }), NOW);
+    const b = peekBandView(wsOf({ peek: { id: "p", expires_at: "2026-11-02T02:00:00Z", reason: null } }), NOW);
     expect(b).toEqual({ id: "p", title: "合同会社ミナト企画 の中を見ています（見るだけ）", rest: "残り 38 分" });
-    expect(peekBandView(wsOf({ peek: { id: "p", expires_at: "2026-11-02T01:21:30Z" } }), NOW)).toBeNull();
+    expect(peekBandView(wsOf({ peek: { id: "p", expires_at: "2026-11-02T01:21:30Z", reason: null } }), NOW)).toBeNull();
     expect(peekBandView(wsOf(), NOW)).toBeNull();
   });
 });
