@@ -153,6 +153,12 @@ for (const [id, drive] of Object.entries(STATES)) {
         w,
         async (page) => {
           await openList(page, w);
+          // モック（gr-*）の後ろの並びは 3 つのグループとも開いた形。初めは営業だけが開く（K-710）ので、比べる前に受託開発・経理を開く
+          for (const g of ["受託開発", "経理"]) {
+            const t = page.getByRole("region", { name: g, exact: true }).locator(".k-f10m-toggle");
+            await t.click();
+            await expect(t).toHaveAttribute("aria-expanded", "true");
+          }
           await drive(page);
         },
         { pairs: F10_PAIRS, base: MOCK_BASE, blur: true },
@@ -227,16 +233,14 @@ test("K806-UI-005 兼務（D-154.15）：2 つのグループのマネージャ�
   await save(dlgEdit(page)).click();
   await expect(toast(page)).toBeVisible();
   expect(mk.last("updateScope")!.body).toEqual({ manager_member_ids: [ID.sato] });
-  await expect(
-    page.locator(".k-f10m-group").filter({ hasText: "営業" }).locator(".k-f10m-row").filter({ hasText: "佐藤 花子" }),
-  ).toContainText("マネージャー");
-  await expect(
-    page
-      .locator(".k-f10m-group")
-      .filter({ hasText: "受託開発" })
-      .locator(".k-f10m-row")
-      .filter({ hasText: "佐藤 花子" }),
-  ).toContainText("マネージャー");
+  // グループは名前で 1 つに決める（hasText だと「受託開発も兼ねる」の行を持つ営業のカードにも当たる）。
+  //   初めは自分の主のグループ（営業）だけが開く（K-710）ので、受託開発の行は見る前に開く
+  const card = (g: string) => page.getByRole("region", { name: g, exact: true });
+  const dev = card("受託開発").locator(".k-f10m-toggle");
+  await dev.click();
+  await expect(dev).toHaveAttribute("aria-expanded", "true");
+  await expect(card("営業").locator(".k-f10m-row").filter({ hasText: "佐藤 花子" })).toContainText("マネージャー");
+  await expect(card("受託開発").locator(".k-f10m-row").filter({ hasText: "佐藤 花子" })).toContainText("マネージャー");
 });
 
 test("K806-UI-006 名前が空・空白だけ：「名前を入れてください」・口 0 回。409 E-GRP-011（同じ名前）は名前の欄の下に正本の文・中身は残る", async ({
