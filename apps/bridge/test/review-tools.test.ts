@@ -60,8 +60,13 @@ afterAll(async () => {
   api.close();
 });
 
+/** 道具のサーバーが返す JSON-RPC の答え（この試験が読む所だけ） */
+interface RpcReply {
+  id: number;
+  result: { tools: { name: string }[]; content: { text: string }[]; isError?: boolean };
+}
 interface Server2 {
-  ask: (method: string, params?: unknown) => Promise<Record<string, any>>;
+  ask: (method: string, params?: unknown) => Promise<RpcReply>;
   close: () => void;
   child: ChildProcessWithoutNullStreams;
 }
@@ -71,7 +76,7 @@ function start(tools: string[], apiBase: string = base): Server2 {
     env: { ...process.env, KANAME_API_BASE: apiBase, KANAME_TOOL_TOKEN: "t".repeat(43), KANAME_TOOLS: tools.join(",") },
   });
   let buf = "";
-  const waiting = new Map<number, (m: Record<string, any>) => void>();
+  const waiting = new Map<number, (m: RpcReply) => void>();
   child.stdout.setEncoding("utf8");
   child.stdout.on("data", (c: string) => {
     buf += c;
@@ -79,7 +84,7 @@ function start(tools: string[], apiBase: string = base): Server2 {
     buf = lines.pop() ?? "";
     for (const ln of lines) {
       if (!ln.trim()) continue;
-      const m = JSON.parse(ln) as Record<string, any>;
+      const m = JSON.parse(ln) as RpcReply;
       waiting.get(m["id"])?.(m);
     }
   });
