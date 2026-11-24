@@ -1,4 +1,4 @@
-// K-924「取引先の口 12 本を契約から外す」の単体の試験（契約と生成物と文書のファイル・口の道は本物の入口で 404 を見る）。
+// K-924「取引先の口 12 本を契約から外す」の単体の試験（契約と、作り手が作り直すファイルと、文書・口の道は本物の入口で 404 を見る）。
 // テストの名前の頭の行 ID（K924-API-…）は 11_tickets/K-924.md の行の表に 1 対 1 で結ぶ。
 // テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
@@ -7,7 +7,7 @@
 //   listClients・listClientLinkCandidates・createClient・getClient・updateClient・listClientActivity・updateClientShare・
 //   getClientPortalPreview・createClientContact・updateClientContact・removeClientContact・inviteClientContact
 // 外さないもの：依頼の口（listClientRequests ほか A122）・先方の場所の口（getPortalHome ほか /portal の下）・
-//   検収の口（K-926 が外す）・見せる相手の口（K-881 が足す）・決まりの口 listRules・createRule（段 10 の K-711 が外す）
+//   検収の口（K-926 が外す）・見せる相手の口（K-881 が足す）・行為 A121 に並んでいた決まりの口 2 本（段 10 の K-711 が外す）
 // この葉は決定ログ §155（D-155.1〜55）を本線に入れる最初の葉でもある（外す口の記録 retired-endpoints.json の根拠の決定が、決定ログにあることが要る）
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -109,11 +109,15 @@ describe("K-924 取引先の口を契約から外す", () => {
       ["03_architecture", "catalog.md"],
     ])
       expect(read(...p), p.join("/")).not.toMatch(GONE_RX);
-    expect(read("05_flow", "screen_api.py"), "行為 A121 の口が残っていない（listRules・createRule は K-711 が外す）").not.toContain('"A121", "clients"');
+    expect(
+      read("05_flow", "screen_api.py"),
+      "行為 A121 の取引先の口が残っていない（同じ行為の決まりの口 2 本は K-711 が外す）",
+    ).not.toContain('"A121", "clients"');
   });
 
   it("K924-API-003 口の道の登録：routes/clients.ts・routes/client_contacts.ts が無く、routes/index.ts がそれを読まない。ほかの routes に外した道が無い", () => {
-    for (const n of ["clients.ts", "client_contacts.ts"]) expect(existsSync(join(ROOT, "apps/api/src/routes", n)), `${n} は消える`).toBe(false);
+    for (const n of ["clients.ts", "client_contacts.ts"])
+      expect(existsSync(join(ROOT, "apps/api/src/routes", n)), `${n} は消える`).toBe(false);
     const index = read("apps", "api", "src", "routes", "index.ts");
     expect(index).not.toMatch(/\.\/clients\.js|\.\/client_contacts\.js|\bclients\(app|\bclient_contacts\(app/);
     for (const file of ["tickets.ts", "portal.ts", "client_requests.ts", "knowledge.ts"]) {
@@ -138,7 +142,12 @@ describe("K-924 取引先の口を契約から外す", () => {
   it("K924-API-006 親の md：K-59.md の apis から listClients が外れ・tests から get_clients.test.ts が外れる。K-71.md の tests に取引先の 11 の生成の試験が無い。残る口の名前は残る", () => {
     const list = (k: string, key: "apis" | "tests"): string[] => {
       const m = new RegExp(`^${key}:\\s*\\[(.*)\\]\\s*$`, "m").exec(read("11_tickets", `${k}.md`));
-      return m ? m[1]!.split(",").map((x) => x.trim()).filter(Boolean) : [];
+      return m
+        ? m[1]!
+            .split(",")
+            .map((x) => x.trim())
+            .filter(Boolean)
+        : [];
     };
     expect(list("K-59", "apis")).not.toContain("listClients");
     expect(list("K-59", "apis")).toContain("createTicketLink");
@@ -159,7 +168,16 @@ describe("K-924 取引先の口を契約から外す", () => {
   });
 
   it("K924-API-008 コードと検査の字：apps/api/src（routes を除く）・apps/web・apps/bridge に外した 12 の操作 ID が無く、row_rules.mjs から取引先の行の言葉（clients・client_contacts の manager）と CLIENT_MANAGER が外れる", () => {
-    const hit = gitGrepFiles(["-w", "-E", GONE_IDS.join("|"), "--", "apps/api/src", "apps/web", "apps/bridge", ":!apps/api/src/routes/*"]);
+    const hit = gitGrepFiles([
+      "-w",
+      "-E",
+      GONE_IDS.join("|"),
+      "--",
+      "apps/api/src",
+      "apps/web",
+      "apps/bridge",
+      ":!apps/api/src/routes/*",
+    ]);
     expect(hit, "外した操作 ID を書いているコード").toEqual([]);
     const rr = read("scripts", "ci", "row_rules.mjs");
     expect(rr).not.toMatch(/CLIENT_MANAGER|clients: |client_contacts: /);
@@ -212,7 +230,17 @@ describe("K-924 取引先の口を契約から外す", () => {
     for (const a of answers) expect(recorded.has(a), `答え ${a} の記録`).toBe(true);
     const gate = spawnSync(
       "python3",
-      ["scripts/ci/decision_source_gate.py", "--log", "01_hearing/決定ログ_進行中.md", "--answers", "01_hearing/decider-answers.jsonl", "--label", "高本さん", "--since", "D-130"],
+      [
+        "scripts/ci/decision_source_gate.py",
+        "--log",
+        "01_hearing/決定ログ_進行中.md",
+        "--answers",
+        "01_hearing/decider-answers.jsonl",
+        "--label",
+        "高本さん",
+        "--since",
+        "D-130",
+      ],
       { cwd: ROOT, encoding: "utf-8" },
     );
     expect(gate.status, `decision_source_gate（G60）：${gate.stdout}${gate.stderr}`).toBe(0);
