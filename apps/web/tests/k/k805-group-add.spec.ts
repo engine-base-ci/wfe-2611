@@ -126,6 +126,12 @@ for (const [id, drive] of Object.entries(STATES)) {
         w,
         async (page) => {
           const mk = await openList(page, w);
+          // モック（gr-*）の後ろの並びは 3 つのグループとも開いた形。初めは営業だけが開く（K-710）ので、比べる前に受託開発・経理を開く
+          for (const g of ["受託開発", "経理"]) {
+            const t = page.getByRole("region", { name: g, exact: true }).locator(".k-f10m-toggle");
+            await t.click();
+            await expect(t).toHaveAttribute("aria-expanded", "true");
+          }
           await drive(page, mk);
         },
         { pairs: F10_PAIRS, base: MOCK_BASE, blur: true },
