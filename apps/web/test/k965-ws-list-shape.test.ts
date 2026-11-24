@@ -80,4 +80,19 @@ describe("K-965 上の数と URL", () => {
       "?view=attention&plan=free&sort=runs&q=%E3%81%BB%E3%81%97%E3%81%AE",
     );
   });
+
+  it("K965-UN-006 お金を持たない運営の人の行：money が false なら請求の欄（期限を過ぎた 29 日・未入金 1 か月・払われた・お支払い待ち）はどれも「—」で、ほかの欄は money が true と同じ", () => {
+    const base = WS_A[1]!;
+    const cases = [
+      { ...base, attention: [{ kind: "overdue", label_value: 29 }] },
+      { ...base, attention: [{ kind: "overdue", label_value: 30 }] },
+      { ...base, attention: [], billing_state: "paid" },
+      { ...base, attention: [], billing_state: "unpaid" },
+    ] as (typeof base)[];
+    for (const r of cases) {
+      const shown = wsRowView(r, NOW, true);
+      expect(shown.bill).not.toBe("—");
+      expect(wsRowView(r, NOW, false)).toEqual({ ...shown, bill: "—" });
+    }
+  });
 });

@@ -176,6 +176,21 @@ test.describe("K-965 一覧の動き", () => {
     expect(lists(m).at(-1)).toBe(`GET ${LIST}`);
   });
 
+  test("K965-UI-017 絞り込みだけで 0 件（?view=stopped&plan=team&sort=members）：「この絞り込みに合うワークスペースはありません」と［絞り込みを『すべて』に戻す］。押すと sort だけ残して一覧の口を呼び直す", async ({
+    page,
+    baseURL,
+  }) => {
+    const m = await mockOps(page);
+    m.on.list = (q) => ({ status: 200, body: { data: q.get("view") || q.get("plan") ? [] : WS_A } });
+    await signInOps(page, local(baseURL), "/ops?view=stopped&plan=team&sort=members");
+    await expect(page.getByText("この絞り込みに合うワークスペースはありません", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "探す欄を空にする", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "絞り込みを『すべて』に戻す", exact: true }).click();
+    await page.waitForURL(/\/ops\?sort=members$/);
+    await expect(rowsShown(page)).toHaveCount(8);
+    expect(lists(m).at(-1)).toBe(`GET ${LIST}?sort=members`);
+  });
+
   test("K965-UI-011 知らない値の URL（?view=gone&sort=name）：既定に戻して一覧の口を値なしで呼ぶ（422 を出させない）", async ({
     page,
     baseURL,
@@ -213,6 +228,8 @@ test.describe("K-965 失敗と守り", () => {
     const stat = page.locator(".k-op-stat").filter({ hasText: "期限を過ぎた請求" });
     await expect(stat.locator(".k-op-stat-value")).toHaveText("—");
     await expect(stat).not.toContainText("¥");
+    await expect(rowsShown(page)).toHaveCount(8);
+    await expect(page.locator(".k-f12-rt-table tbody")).not.toContainText(/期限を過ぎた|未入金|払われた|お支払い待ち/);
   });
 
   test("K965-UI-014 幅：320・375・768・1024・1440 で横のはみ出しが 0 以下（表は置き場の幅で組に変わる）", async ({
