@@ -605,3 +605,45 @@ describe("区切りに間に合わなかった一言を捨てない（D-112・tr
     expect(after.rows[0].n).toBe(2);
   });
 });
+
+describe("流れながら写した文と仕事の結末が重ならない（D-112・transcript_mirror から契約の口へ向け直して移した）", () => {
+  it("CHT-31-001 流れながら写した文は吹き出しになり、仕事の結末で答えを重ねて足さない。作業の記録は最後の文に付く", async () => {
+    const { H, B } = await ready();
+    const a = await json<{ job_id: string; conversation_id: string }>(
+      post("/agent/say", { text: "会社のことを聞いて" }, H),
+    );
+    await post("/bridge/take", { protocol: 5 }, B);
+    // 写す口は契約の口（K-760・会話は仕事から決まる）。PC の印は bridge_contract.ts の send と同じ頭
+    const mirror = (uuid: string, text: string) =>
+      app.request(`http://localhost/api/v1/bridge/jobs/${a.job_id}/conversation-entries`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...B },
+        body: JSON.stringify({ entries: [{ uuid, text }] }),
+      });
+    const U = (n: number) => `5d984925-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    const e1 = await json<{ inserted: number }>(mirror(U(1), "まず今のたたき台を確認します。"));
+    expect(e1.inserted).toBe(1);
+    await mirror(U(2), "たたき台を置きました。");
+    expect(
+      (await post("/bridge/finish", { job_id: a.job_id, state: "done", result: "たたき台を置きました。" }, B)).status,
+    ).toBe(200);
+    const m = (
+      await json<State>(req("GET", `/agent/state?conversation_id=${a.conversation_id}`, undefined, H))
+    ).messages.filter((x) => x.who === "ai");
+    expect(m.map((x) => x.text)).toEqual(["まず今のたたき台を確認します。", "たたき台を置きました。"]);
+    expect(m[0]!.work).toBeNull();
+    expect(m[1]!.work).toMatchObject({ ops: 0 });
+  });
+  it("CHT-31-005 古い Bridge（文を写さない）は、今までどおり結末で答えが 1 つ入る", async () => {
+    const { H, B } = await ready();
+    const a = await json<{ job_id: string; conversation_id: string }>(
+      post("/agent/say", { text: "会社のことを聞いて" }, H),
+    );
+    await post("/bridge/take", { protocol: 5 }, B);
+    await post("/bridge/finish", { job_id: a.job_id, state: "done", result: "古い Bridge の答え" }, B);
+    const m = (
+      await json<State>(req("GET", `/agent/state?conversation_id=${a.conversation_id}`, undefined, H))
+    ).messages.filter((x) => x.who === "ai");
+    expect(m.map((x) => x.text)).toEqual(["古い Bridge の答え"]);
+  });
+});
