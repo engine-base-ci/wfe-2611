@@ -3333,9 +3333,9 @@ K-965,運営のワークスペースの一覧の画面（/ops）：上の数・�
 - [ ] 手元の CI（このチケットの範囲）が緑"
 K-966,運営が 1 社を読む口：いまの状態（getOpsWorkspace：PC・今月の実行・止まった実行・ファイル・最近のこと・止める印・自分の中を見る）とメンバー（listOpsWorkspaceMembers：役割・最後に入った・PC・入り方・本人確認）（問い合わせと記録は K-1011 に分けた・K-72 の葉・W4）,タスク,K-72,未着手,実装,2026-12-10,F12・運営の 1 社,"運営が一覧から 1 社を開いたとき、その会社のいまの状態とメンバーを、数と種類だけで見られるようにする（行為 A64・用事 J15）。中身（チケット・会話・預けたログイン情報）は返さない。見るときは「中を見る」（D-156.3・D-125.128）。
 
-- **getOpsWorkspace**（ops:any）：K-1006 の 13 欄（2026-11-25 に members を足した）
+- **getOpsWorkspace**（ops:any）：K-1006 の 14 欄（2026-11-25 に members と inquiries を足した）
 - **listOpsWorkspaceMembers**（ops:inquiry）：K-1006 の 8 欄。運営は役割も中身も変えない（送り直しは K-967）
-- 1 社の問い合わせ（listOpsWorkspaceInquiries）と記録（listOpsWorkspaceAudit）は **K-1011 に分けた**（試験の行が 30 を超えるため）","- [ ] 下の表の 20 行（K966-API-001〜020）が緑：`apps/api/test/features/F12/ops-workspace.test.ts`（土台 `ops-ws.harness.ts`・K-963 が運ぶ）
+- 1 社の問い合わせ（listOpsWorkspaceInquiries）と記録（listOpsWorkspaceAudit）は **K-1011 に分けた**（試験の行が 30 を超えるため）","- [ ] 下の表の 21 行（K966-API-001〜021）が緑：`apps/api/test/features/F12/ops-workspace.test.ts`（土台 `ops-ws.harness.ts`・K-963 が運ぶ）
 - [ ] 契約の口 2 本が 501 でない。生成の試験の it.todo が、na（理由つき）を除いて 0（`07_qa/test-plan/ears-elsewhere.d/K-966.json`）
 - [ ] 運営の関数の検査（`ops_definer_gate.py`・K-947）と migration の lint（Squawk・G58）が緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
@@ -3379,7 +3379,7 @@ K-971,運営の 1 社の画面（/ops/tenants/<id>）：頭とタブ 5 つ（い
 - 頁 `/ops/tenants/<id>`：運営の入れ物（K-946 の layout・外枠）の中。本文は下絵 op-ws〜op-ws-log・op-ws-nocap の字と形
 - タブは **URL に持つ**（`tab`：members・billing・inquiries・log。いまの状態は書かない）。直に開いても戻る・進むでも同じ
 - 開いたタブの口だけを読む（ほかのタブの口は呼ばない）。できること（外枠の答えの `operator.caps`）が無いタブは口を呼ばず、見る権限がない形（NoAccess・E-PAGE-002）
-- 小窓（中を見る・止める・再開・お知らせを送る）と止めている帯は K-972","- [ ] 下の表の 23 行（K971-UI-001〜018・K971-UN-001〜005）が緑：`apps/web/tests/k/k971-ws-tenant.spec.ts`・`apps/web/test/k971-ws-tenant-shape.test.ts`（画面の試験は取り込んだ後に流す・web_defer）
+- 小窓（中を見る・止める・再開・お知らせを送る）と止めている帯は K-972","- [ ] 下の表の 24 行（K971-UI-001〜018・K971-UN-001〜006）が緑：`apps/web/tests/k/k971-ws-tenant.spec.ts`・`apps/web/test/k971-ws-tenant-shape.test.ts`（画面の試験は取り込んだ後に流す・web_defer）
 - [ ] モック /dev/mock/f12-ops の op-ws・op-ws-members・op-ws-billing・op-ws-inquiries・op-ws-log・op-ws-nocap と本番が幅 375・768・1440 で同じ（K971-UI-001〜006・stage2-match.ts の matchMock）
 - [ ] 実装した全部の操作要素（タブ 5 つ・送り直す・題のリンク・もう一度・［代わりにプランを変える］）を実ブラウザで 1 回は押した
 - [ ] `npx tsc --noEmit -p apps/web` が通る・デザインの検査 G37・G72 が緑
@@ -3389,7 +3389,7 @@ K-972,運営の 1 社の画面の小窓と帯：中を見る（理由・30 分�
 - **代表の答え 2026-11-23（D-156.23）**：止める日までの間はその会社の管理者にお知らせと帯（口の葉 K-970）。止めた後は止められた画面（顧客の側・K-1008）。運営の側は止めている帯と［再開する］
 - 中を見る：理由（その会社の済みでない問い合わせ・障害の調べ・請求の確認・ほか（書く））・見る時間（30 分・1 時間）・開く前に本人確認（パスキー）
 - 止める：理由 4 つ（K-1006 の reason_key）・先に知らせて日を決める（既定 7 日後）／すぐ（規約に反する・危ないときだけ）・管理者へのお知らせ
-- お知らせを送る：題・本文・出す場所（画面の上の帯・お知らせの一覧・どちらも）。この 1 社の人だけに届く（口は K-978）","- [ ] 下の表の 26 行（K972-UI-001〜020・K972-UN-001〜006）が緑：`apps/web/tests/k/k972-ws-dialogs.spec.ts`・`apps/web/test/k972-ws-dialogs-shape.test.ts`（画面の試験は取り込んだ後に流す・web_defer）
+- お知らせを送る：題・本文・出す場所（画面の上の帯・お知らせの一覧・どちらも）。この 1 社の人だけに届く（口は K-978）","- [ ] 下の表の 27 行（K972-UI-001〜021・K972-UN-001〜006）が緑：`apps/web/tests/k/k972-ws-dialogs.spec.ts`・`apps/web/test/k972-ws-dialogs-shape.test.ts`（画面の試験は取り込んだ後に流す・web_defer）
 - [ ] モック op-peek・op-peek-open・op-stop・op-stopped・op-ws-notice と本番が幅 375・768・1440 で同じ（K972-UI-001〜005）
 - [ ] 実装した全部の操作要素（中を見る・見るだけで開く・閉じる・止める・日の欄・すぐ止める・再開する・お知らせを送る・送る・やめる・パスキーで確かめる）を実ブラウザで 1 回は押した
 - [ ] `npx tsc --noEmit -p apps/web` が通る・デザインの検査 G37・G72 が緑
@@ -3915,7 +3915,19 @@ K-1157,値段を変える案の「すぐ効く」の判定と影響の今の値�
 - 例 1：版 1 が 15,000 円・版 2 で 18,000 円（いまの顧客にも先月から）にした後、版 3 で 16,000 円にする案は、本当は値下げ（すぐ効く）なのに値上げとして変わる月を N 日後にずらす
 - 例 2：版 2 で 12,000 円に下げた後に 13,000 円にする案は、本当は値上げなのに「すぐ効く」になり、N 日を置かずに来月から上がる（お金）
 - 例 3：版 2 が 18,000 円で keep（新しく入る人だけ）なら、前からの会社は 15,000 円のまま。版 2 から 16,000 円の案は、その会社には値上げ。元の版（18,000）だけで比べると「すぐ効く」になり、N 日の前置きなしに上がる（R17 の指摘 1・PM の決め：会社ごとに比べる）
-- 例 4：版 2（18,000 円）の後に人数だけ変える案を決めると、版 3 の値段が版 1 の 15,000 円に黙って戻る","- [ ] 下の表の 13 行（K1157-DB-001〜003・K1157-API-001〜010）が緑：`apps/api/test/features/F12/plan-now-version.test.ts`（土台 `ops-plans.harness.ts`・K-987 が運ぶ）
+- 例 4：版 2（18,000 円）の後に人数だけ変える案を決めると、版 3 の値段が版 1 の 15,000 円に黙って戻る","- [ ] 下の表の 15 行（K1157-DB-001〜004・K1157-API-001〜011）が緑：`apps/api/test/features/F12/plan-now-version.test.ts`（土台 `ops-plans.harness.ts`・K-987 が運ぶ）
 - [ ] 前からの試験 `apps/api/test/features/F12/ops-plans-impact.test.ts`（K-989）・`ops-plans-decide.test.ts`（K-990）・`ops-plans-read.test.ts`（K-987）・`plan-trial.test.ts`（K-1104）が、この葉の migration の後も緑（版の行が種だけのプランでは前と同じ答え）
 - [ ] 運営の関数の検査（`ops_definer_gate.py`・K-947）と migration の lint（Squawk・G58）が緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-1158,席（人数）の数え方 app.tenant_seat_count を「同じ会社の所属が消されておらず、状態が left でない人」だけにする（外した・抜けた人を請求の席・運営の数・招く上限に数えない・invited と suspended は代表の答え待ちで今のまま）（K-961 の 1 か所の置き換え・K-72 の葉・W4）,タスク,K-72,未着手,実装,2026-12-18,F12・プラン,"席（人数）の数え方 `app.tenant_seat_count`（K-961 が作った 1 か所）を、**同じ会社の所属の行が消されておらず（`deleted_at is null`）、状態が left でない人**だけを数える形に直す（PM の決め 2026-11-25・案 A・C13f の調べ）。
+
+今の数え方は `members` の kind human・`deleted_at is null` で、ゲスト（役割 requester の所属）だけを外し、**所属の状態と所属の消した印を見ない**。そのため、所属を left にしただけ・所属の行を消しただけの人が、
+
+- 請求の席（プランの人数・下げられるか・日割り＝K-961・K-1017）
+- 運営の数（一覧と 1 社の members.count・1 社の請求の members.count＝K-963・K-966・K-968、値段を変える案の会社ごとの人数＝K-989）
+- 招く上限（K-1103 の `app.seat_check`）
+
+に残る（お金の誤り）。今の外す口（K-848 → K-849 の `app.member_erase`）は members.deleted_at・所属の status left・所属の deleted_at を同じ時刻で入れるので今は減るが、後で所属だけを left にする道（抜ける・止めた後の整理 など）が増えたときに席が残らないよう、数え方の 1 か所で守る。","- [ ] 下の表の 8 行（K1158-DB-001〜006・K1158-API-001〜002）が緑：`apps/api/test/features/F12/seat-count-live.test.ts`（土台 `ops-ws.harness.ts`・K-963 が運ぶ）
+- [ ] 前からの試験 `plans.test.ts`（K-961）・`ops-workspaces.test.ts`（K-963）・`ops-workspace.test.ts`（K-966）・`ops-workspace-billing.test.ts`（K-968）・`seat-limit.test.ts`（K-1103）・`plan-terms.test.ts`（K-1017）・`plan-trial.test.ts`（K-1104）・`ops-invoices-issue.test.ts`（K-1108 系）が、この葉の migration の後も緑
+- [ ] migration の lint（Squawk・G58）が緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
