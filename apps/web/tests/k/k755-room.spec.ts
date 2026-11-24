@@ -271,6 +271,7 @@ async function match(
   skip: string[] = [],
 ) {
   const bad: string[] = [];
+  const live = (o.pc ?? "live") === "live";
   for (const w of MATCH_WIDTHS) {
     const r = await matchMock(
       browser,

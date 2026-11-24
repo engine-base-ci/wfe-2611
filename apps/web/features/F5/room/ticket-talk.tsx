@@ -27,12 +27,12 @@ export function TicketMobileBar({ ticket, title }: { ticket: string; title: stri
   );
 }
 
-/** パネルのタブ（PC：属性・やり取り・〈名〉のAI／スマホ：本文・やり取り・〈名〉のAI）。ここでは「〈名〉のAI」が選ばれた形 */
+/** パネルのタブ（PC：項目・やり取り・〈名〉のAI／スマホ：本文・やり取り・〈名〉のAI）。ここでは「〈名〉のAI」が選ばれた形 */
 export function AiPanelTabs({ me, count }: { me: string; count?: number }) {
   return (
     <nav aria-label="パネルのタブ" className="k-detail-tabs k-room-ptabs">
       <button type="button">
-        <span className="k-room-tab-pc">属性</span>
+        <span className="k-room-tab-pc">項目</span>
         <span className="k-room-tab-mb">本文</span>
       </button>
       <button type="button">
