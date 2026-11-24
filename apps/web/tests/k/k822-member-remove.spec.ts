@@ -169,7 +169,8 @@ test("K822-UI-003 引き継ぎ先の候補：有効で閲覧のみ・依頼す�
   await page.reload();
   await open(page);
   await allSel(page).click();
-  await expect(page.getByRole("option")).toHaveText(["佐藤 花子", "高本 聖斗", "田中 美咲"]);
+  // 選んでいる行（佐藤 花子）には部品が「✓」を描き、toHaveText は字に含めるので末尾で比べる（components/k/select.tsx の ItemIndicator）
+  await expect(page.getByRole("option")).toHaveText([/佐藤 花子$/, /高本 聖斗$/, /田中 美咲$/]);
   await page.keyboard.press("Escape");
   await expect(allSel(page)).toContainText("佐藤 花子");
 });
