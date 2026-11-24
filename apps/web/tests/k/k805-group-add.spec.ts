@@ -2,7 +2,7 @@
 //   正のモック：/dev/mock/f10 の gr-add・gr-add-error・gr-layer-add（本番と同じ部品 features/F10/members/group-dialogs.tsx・代表 OK 2026-11-22）。
 //   ログイン・外枠・役は本物。並び（getWorkspaceMembers）・層の一覧（listLayers・K-803 が足す）・グループを足す（createScope・K-802）・層を足す（createLayer・K-803）だけを
 //   網の手前で差し替える（f10-kit.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signupViaApi } from "../_lib/api";
 import { F10_PAIRS, ID, MOCK_BASE, WS_NAME, err, mockApi, ok, openAt, overflowX, toast, type Api } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
@@ -43,8 +43,19 @@ const addBtn = (page: Page) => page.getByRole("button", { name: "＋ グルー�
 const nameF = (page: Page) => dlg(page).locator('input[name="group-name"]');
 const codeF = (page: Page) => dlg(page).locator('input[name="group-code"]');
 const newLayerF = (page: Page) => dlg(page).locator('input[name="group-new-layer"]');
-const layerSel = (page: Page) => dlg(page).getByLabel("層", { exact: true });
-const mgrSel = (page: Page) => dlg(page).getByLabel("マネージャー", { exact: true });
+// 層・マネージャーの ▾ は部品 components/k の Select（Base UI）。素の <select> は無く、選び肢は ▾ を押して開く portal の role=option
+const layerSel = (page: Page) => dlg(page).getByRole("combobox", { name: "層", exact: true });
+const mgrSel = (page: Page) => dlg(page).getByRole("combobox", { name: "マネージャー", exact: true });
+const options = (page: Page) => page.getByRole("option");
+async function choose(page: Page, sel: (p: Page) => Locator, label: string): Promise<void> {
+  await sel(page).click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+}
+/** ▾ を開いて選び肢を見る（見終えたら closeSel で閉じる） */
+async function openSel(page: Page, sel: (p: Page) => Locator): Promise<void> {
+  await sel(page).click();
+}
+const closeSel = (page: Page) => page.keyboard.press("Escape");
 const search = (page: Page) => dlg(page).locator("#grp-member-search");
 const submit = (page: Page) => dlg(page).getByRole("button", { name: "足す", exact: true });
 const notice = (page: Page) => dlg(page).getByRole("alert");
@@ -78,8 +89,8 @@ const STATES: Record<string, (page: Page, mk: Api) => Promise<void>> = {
   "gr-add": async (page) => {
     await open(page);
     await fill(page, "カスタマーサポート", "cs");
-    await layerSel(page).selectOption({ label: "営業" });
-    await mgrSel(page).selectOption({ label: "佐藤 花子" });
+    await choose(page, layerSel, "営業");
+    await choose(page, mgrSel, "佐藤 花子");
     for (const n of ["鈴木 一郎", "田中 美咲"]) {
       await search(page).fill(n);
       await search(page).press("Enter");
@@ -100,7 +111,7 @@ const STATES: Record<string, (page: Page, mk: Api) => Promise<void>> = {
   "gr-layer-add": async (page) => {
     await open(page);
     await fill(page, "カスタマーサポート", "cs");
-    await layerSel(page).selectOption({ label: "＋ 層を足す" });
+    await choose(page, layerSel, "＋ 層を足す");
     await newLayerF(page).fill("カスタマー");
   },
 };
@@ -132,9 +143,13 @@ test("K805-UI-002 「＋ グループ」で小窓が開く：名前に焦点・�
   const mk = await openList(page);
   await open(page);
   await expect(nameF(page)).toBeFocused();
-  await expect(layerSel(page).locator("option")).toContainText(["営業", "受託開発", "経理", "＋ 層を足す"]);
-  await expect(mgrSel(page).locator("option")).toContainText(["佐藤 花子", "高本 聖斗", "鈴木 一郎", "田中 美咲"]);
-  await expect(mgrSel(page).locator("option:not([value=''])")).toHaveCount(4);
+  await openSel(page, layerSel);
+  await expect(options(page)).toContainText(["営業", "受託開発", "経理", "＋ 層を足す"]);
+  await closeSel(page);
+  await openSel(page, mgrSel);
+  await expect(options(page)).toContainText(["佐藤 花子", "高本 聖斗", "鈴木 一郎", "田中 美咲"]);
+  await expect(options(page)).toHaveCount(4);
+  await closeSel(page);
   await expect(dlg(page).getByRole("radio")).toHaveCount(6);
   await expect(dlg(page).getByRole("radio", { name: "青緑", exact: true })).toBeChecked();
   expect(mk.count("layers")).toBe(1);
@@ -182,8 +197,8 @@ test("K805-UI-005 足す（ふつうの形）：体は { name, ticket_prefix: CS
   const mk = await openList(page);
   await open(page);
   await fill(page, "カスタマーサポート", "cs");
-  await layerSel(page).selectOption({ label: "営業" });
-  await mgrSel(page).selectOption({ label: "佐藤 花子" });
+  await choose(page, layerSel, "営業");
+  await choose(page, mgrSel, "佐藤 花子");
   for (const n of ["鈴木 一郎", "田中 美咲"]) {
     await search(page).fill(n);
     await search(page).press("Enter");
@@ -226,10 +241,12 @@ test("K805-UI-007 兼務（D-154.15）：2 つのグループに入っている�
 }) => {
   const mk = await openList(page);
   await open(page);
-  await expect(mgrSel(page).locator("option", { hasText: "佐藤 花子" })).toHaveCount(1);
-  await expect(mgrSel(page).locator("option", { hasText: "田中 美咲" })).toHaveCount(1);
+  await openSel(page, mgrSel);
+  await expect(page.getByRole("option", { name: "佐藤 花子", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("option", { name: "田中 美咲", exact: true })).toHaveCount(1);
+  await closeSel(page);
   await fill(page, "経営企画", "bp");
-  await mgrSel(page).selectOption({ label: "佐藤 花子" });
+  await choose(page, mgrSel, "佐藤 花子");
   await search(page).fill("田中");
   await search(page).press("Enter");
   await submit(page).click();
@@ -268,7 +285,7 @@ test("K805-UI-009 層を足す：層の ▾ で「＋ 層を足す」を選ぶ�
   const mk = await openList(page);
   await open(page);
   await fill(page, "カスタマーサポート", "cs");
-  await layerSel(page).selectOption({ label: "＋ 層を足す" });
+  await choose(page, layerSel, "＋ 層を足す");
   await newLayerF(page).fill("  カスタマー ");
   await submit(page).click();
   await expect(toast(page)).toBeVisible();
@@ -286,7 +303,7 @@ test("K805-UI-010 層の誤り：新しい層の名前が空 →「名前を入�
   const mk = await openList(page);
   await open(page);
   await fill(page, "カスタマーサポート", "cs");
-  await layerSel(page).selectOption({ label: "＋ 層を足す" });
+  await choose(page, layerSel, "＋ 層を足す");
   await submit(page).click();
   await expect(dlg(page)).toContainText("名前を入れてください");
   expect(mk.count("createLayer")).toBe(0);
@@ -308,7 +325,7 @@ test("K805-UI-011 層は足せたがグループが足せなかった（createSc
   mk.queue("createScope", err(503, "E-PAGE-003"));
   await open(page);
   await fill(page, "カスタマーサポート", "cs");
-  await layerSel(page).selectOption({ label: "＋ 層を足す" });
+  await choose(page, layerSel, "＋ 層を足す");
   await newLayerF(page).fill("カスタマー");
   await submit(page).click();
   await expect(notice(page)).toBeVisible();
@@ -423,7 +440,7 @@ test("K805-UI-017 やめる・Esc・外側：口 0 回・焦点は「＋ グル�
   const mk = await openList(page);
   await open(page);
   await fill(page, "書きかけ", "KK");
-  await layerSel(page).selectOption({ label: "＋ 層を足す" });
+  await choose(page, layerSel, "＋ 層を足す");
   await dlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect(addBtn(page)).toBeFocused();
@@ -443,10 +460,14 @@ test("K805-UI-018 層の一覧が読めない（listLayers 503）：小窓は開
   mk.queue("layers", err(503, "E-PAGE-003"));
   await open(page);
   await expect(notice(page)).toBeVisible();
-  await expect(layerSel(page).locator("option")).toHaveText(["＋ 層を足す"]);
+  await openSel(page, layerSel);
+  await expect(options(page)).toHaveText(["＋ 層を足す"]);
+  await closeSel(page);
   await dlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await open(page);
-  await expect(layerSel(page).locator("option")).toContainText(["営業", "受託開発", "経理"]);
+  await openSel(page, layerSel);
+  await expect(options(page)).toContainText(["営業", "受託開発", "経理"]);
+  await closeSel(page);
   expect(mk.count("layers")).toBe(2);
 });
 
@@ -460,7 +481,7 @@ test("K805-UI-019 幅 320・375・768・1024・1440：横のはみ出し 0（数
     await expect(page.locator(".k-f10m-group")).toHaveCount(3);
     expect(await overflowX(page), `幅 ${w}`).toBeLessThanOrEqual(0);
     await open(page);
-    await layerSel(page).selectOption({ label: "＋ 層を足す" });
+    await choose(page, layerSel, "＋ 層を足す");
     await submit(page).click();
     await expect(dlg(page).locator(".k-err").first()).toBeVisible();
     expect(await overflowX(page), `小窓 幅 ${w}`).toBeLessThanOrEqual(0);
