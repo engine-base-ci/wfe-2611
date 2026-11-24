@@ -494,7 +494,8 @@ test("K806-UI-018 層の一覧が読めない（listLayers 503）：足す小窓
   await page.getByRole("button", { name: "＋ グループ", exact: true }).click();
   const sel = dlgAdd(page).getByRole("combobox", { name: "層", exact: true });
   await sel.click();
-  await expect(page.getByRole("option")).toHaveText(["＋ 層を足す"]);
+  // 選んでいる行には部品が「✓」を描き、toHaveText は字に含めるので末尾で比べる（components/k/select.tsx の ItemIndicator）
+  await expect(page.getByRole("option")).toHaveText([/＋ 層を足す$/]);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(dlgAdd(page)).toHaveCount(0);
