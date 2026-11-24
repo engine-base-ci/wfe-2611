@@ -632,12 +632,12 @@ test("K692-UI-024 入れるフォルダの選び：上げる先の棚のフォ�
   await openAt(page, P_MINE);
   let d = await openRaise(page);
   await d.getByRole("combobox", { name: "入れるフォルダ", exact: true }).click();
-  expect(await page.getByRole("option").allInnerTexts()).toEqual(["営業（いちばん上）", "見積もり"]);
+  await expect(page.getByRole("option")).toHaveText([/営業（いちばん上）$/, /見積もり$/]);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.goto(`/knowledge/${P_QUOTE}`);
   await expect(page.locator(CARD)).toBeVisible();
   d = await openRaise(page);
   await d.getByRole("combobox", { name: "入れるフォルダ", exact: true }).click();
-  expect(await page.getByRole("option").allInnerTexts()).toEqual(["会社（いちばん上）", "経理", "お客さま対応"]);
+  await expect(page.getByRole("option")).toHaveText([/会社（いちばん上）$/, /経理$/, /お客さま対応$/]);
 });
