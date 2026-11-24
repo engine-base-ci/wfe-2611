@@ -3,13 +3,18 @@
 //   部品は features/F12/ops/tenant-dialogs.tsx・tenant-frame.tsx（K-941 が運ぶ）。口は網の手前で差し替える（ops-mock.ts・ops-ws-mock.ts・K-971）。
 //   本人確認の取り直しは前からの口（getMySecurity・stepUp・K-318）と StepUp の小窓。パスキーは仮の認証器（ops-mock.ts の signInOps が付けた物）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-972.md の表と 1 対 1
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { FORBIDDEN, overflowX } from "./f12-mock-kit";
 import { local, mockOps, shellOf, signInOps } from "./ops-mock";
 import { count, mockWs, type WsMock } from "./ops-ws-mock";
 import { WS_ID, WS_INQUIRIES, wsOf } from "./ops-ws-answers";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+// ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
+async function choose(page: Page, sel: Locator, label: string): Promise<void> {
+  await sel.click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+}
 
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
@@ -138,10 +143,9 @@ test.describe("K-972 中を見る", () => {
     };
     await btn(page, "中を見る").click();
     const d = dialog(page, "中を見る");
-    await expect(d.getByRole("combobox", { name: "見る時間", exact: true }).locator("option")).toHaveText([
-      "30 分",
-      "1 時間",
-    ]);
+    await d.getByRole("combobox", { name: "見る時間", exact: true }).click();
+    await expect(page.getByRole("option")).toHaveText(["30 分", "1 時間"]);
+    await page.keyboard.press("Escape");
     await d.getByRole("button", { name: "見るだけで開く", exact: true }).click();
     await expect(
       page.locator(".k-band").filter({ hasText: "合同会社ミナト企画 の中を見ています（見るだけ）" }),
@@ -218,12 +222,14 @@ test.describe("K-972 止める・再開", () => {
   }) => {
     await open(page, baseURL);
     const d = await openStop(page);
-    await expect(d.getByRole("combobox", { name: "理由", exact: true }).locator("option")).toHaveText([
+    await d.getByRole("combobox", { name: "理由", exact: true }).click();
+    await expect(page.getByRole("option")).toHaveText([
       "請求が払われない",
       "規約に反する",
       "危ない使い方をしている",
       "管理者から頼まれた",
     ]);
+    await page.keyboard.press("Escape");
     await expect(d.getByLabel("止める日", { exact: true })).toHaveValue(jstDay(7));
     await expect(d.getByRole("button", { name: `${md(jstDay(7))} に止める`, exact: true })).toBeVisible();
   });
@@ -267,7 +273,7 @@ test.describe("K-972 止める・再開", () => {
     const d = await openStop(page);
     const now = d.getByRole("radio", { name: /すぐ止める/ });
     await expect(now).toBeDisabled();
-    await d.getByRole("combobox", { name: "理由", exact: true }).selectOption("violation");
+    await choose(page, d.getByRole("combobox", { name: "理由", exact: true }), "規約に反する");
     await now.check();
     await d.getByRole("button", { name: "すぐ止める", exact: true }).click();
     await expect(page.locator(".k-band").filter({ hasText: "このワークスペースは止めています" })).toBeVisible();
@@ -315,11 +321,9 @@ test.describe("K-972 お知らせを送る", () => {
     ws.on.notice = () => ({ status: 201, body: { data: { id: "n1" } } });
     await btn(page, "お知らせを送る").click();
     const d = dialog(page, "お知らせを送る");
-    await expect(d.getByRole("combobox", { name: "出す場所", exact: true }).locator("option")).toHaveText([
-      "画面の上の帯",
-      "お知らせの一覧",
-      "どちらも",
-    ]);
+    await d.getByRole("combobox", { name: "出す場所", exact: true }).click();
+    await expect(page.getByRole("option")).toHaveText(["画面の上の帯", "お知らせの一覧", "どちらも"]);
+    await page.keyboard.press("Escape");
     await d.getByLabel("題", { exact: true }).fill("請求書の宛名のご確認");
     await d.getByLabel("本文", { exact: true }).fill("宛名を変えました");
     await d.getByRole("button", { name: "送る", exact: true }).click();
@@ -339,9 +343,14 @@ test.describe("K-972 お知らせを送る", () => {
     const d = dialog(page, "お知らせを送る");
     await d.getByRole("radio", { name: /^管理者だけ/ }).check();
     const where = d.getByRole("combobox", { name: "出す場所", exact: true });
-    await expect(where).toHaveValue("list");
-    await expect(where.locator('option[value="band"]')).toBeDisabled();
-    await expect(where.locator('option[value="both"]')).toBeDisabled();
+    await expect(where).toContainText("お知らせの一覧");
+    await where.click();
+    await expect(page.getByRole("option", { name: "画面の上の帯", exact: true })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await expect(page.getByRole("option", { name: "どちらも", exact: true })).toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("Escape");
     await d.getByLabel("題", { exact: true }).fill("値段が変わります");
     await d.getByLabel("本文", { exact: true }).fill("来年 4 月から値段が変わります");
     await d.getByRole("button", { name: "送る", exact: true }).click();
