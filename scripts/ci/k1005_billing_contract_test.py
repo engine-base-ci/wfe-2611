@@ -59,11 +59,12 @@ class UserBilling(unittest.TestCase):
 
 class OpsBilling(unittest.TestCase):
     def test_K1005_DC_006_list_ops_invoices(self) -> None:
-        """K1005-DC-006 listOpsInvoices：1 行は 10 欄・問い合わせは month（YYYY-MM）・state（3 つ）・cursor・limit。meta に summary を持たない（D-156.4）"""
+        """K1005-DC-006 listOpsInvoices：1 行は 10 欄・問い合わせは month（YYYY-MM）・state（3 つ）・cursor・limit（1〜100）。meta に summary を持たない（D-156.4）"""
         self.assertEqual(k.output_fields("listOpsInvoices"), OPS_INVOICE)
         self.assertEqual(k.query_names("listOpsInvoices"), {"month", "state", "cursor", "limit"})
         self.assertEqual(k.query_param("listOpsInvoices", "month").get("pattern"), "^[0-9]{4}-(0[1-9]|1[0-2])$")
         self.assertEqual(k.query_param("listOpsInvoices", "state").get("enum"), BILL_STATES)
+        self.assertEqual(k.query_param("listOpsInvoices", "limit").get("maximum"), 100)  # limit は 1〜100（K-983 の決め・LIST_DETAILS の limit_max）
         self.assertNotIn("summary", k.meta_fields("listOpsInvoices"))
         self.assertEqual(k.output_prop("listOpsInvoices", "payments").get("type"), "array")  # 1 件の中身は K-982・K-983 の試験が見る
 
