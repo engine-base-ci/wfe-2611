@@ -3,10 +3,15 @@
 //   ログイン・外枠は本物。利用者の口（createInquiry・uploadInquiryAttachment・上げる先への PUT・listMyInquiries ほか）だけを
 //   網の手前で差し替える（help-mock.ts・K-956）。本人の Bridge は届かせない。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { USER_WIDTHS, matchUser, overflowX } from "./f12-user-match";
 import { Q_NEW, err, mockHelp } from "./help-mock";
+// ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
+async function choose(page: Page, sel: Locator, label: string): Promise<void> {
+  await sel.click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+}
 
 const ASK = "/inquiry";
 const DLG = '[role="dialog"]:has(h2:text-is("問い合わせる"))';
@@ -31,7 +36,7 @@ const body = (page: Page) => dlg(page).getByLabel("内容", { exact: true });
 const send = (page: Page) => dlg(page).getByRole("button", { name: "送る", exact: true });
 const pick = (page: Page) => dlg(page).locator('input[type="file"]');
 async function fill(page: Page): Promise<void> {
-  await dlg(page).getByLabel("何について", { exact: true }).selectOption("うまく動かない");
+  await choose(page, dlg(page).getByRole("combobox", { name: "何について", exact: true }), "うまく動かない");
   await title(page).fill("PC をつけているのに実行待ちのまま");
   await body(page).fill(
     "請求書を送るチケット（KN-212）を承認したのですが、30 分たっても「実行待ち」のままです。PC はつけています。",
@@ -48,14 +53,14 @@ const DRIVES: Record<string, (page: Page) => Promise<void>> = {
   "uh-ask-invalid": async (page) => {
     await mockHelp(page);
     await openAsk(page, "", page.viewportSize()!.width);
-    await dlg(page).getByLabel("何について", { exact: true }).selectOption("うまく動かない");
+    await choose(page, dlg(page).getByRole("combobox", { name: "何について", exact: true }), "うまく動かない");
     await send(page).click();
     await expect(dlg(page).getByText("内容を書いてください", { exact: true })).toBeVisible();
   },
   "uh-ask-file": async (page) => {
     await mockHelp(page);
     await openAsk(page, "", page.viewportSize()!.width);
-    await dlg(page).getByLabel("何について", { exact: true }).selectOption("うまく動かない");
+    await choose(page, dlg(page).getByRole("combobox", { name: "何について", exact: true }), "うまく動かない");
     await title(page).fill("実行待ちのまま止まっています");
     await body(page).fill("画面の写しを付けます。");
     await pick(page).setInputFiles([png("画面の写し.png", Math.round(1.2 * MB)), zip("実行の記録.zip", 48 * MB)]);
@@ -89,10 +94,12 @@ test("K953-UI-002 /inquiry は困ったとき・お知らせの上に小窓「�
 }) => {
   const mk = await mockHelp(page);
   await openAsk(page);
-  const kinds = await dlg(page).getByLabel("何について", { exact: true }).locator("option").allTextContents();
+  await dlg(page).getByRole("combobox", { name: "何について", exact: true }).click();
+  const kinds = await page.getByRole("option").allTextContents();
   expect(kinds).toEqual(["使い方", "うまく動かない", "お金・プラン", "ほか"]);
+  await page.keyboard.press("Escape");
   await expect(dlg(page).getByRole("checkbox")).toBeChecked();
-  await expect(dlg(page).getByLabel("何について", { exact: true })).toBeFocused();
+  await expect(dlg(page).getByRole("combobox", { name: "何について", exact: true })).toBeFocused();
   expect(mk.count("create") + mk.count("upload")).toBe(0);
 });
 
