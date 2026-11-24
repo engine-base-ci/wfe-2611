@@ -81,14 +81,25 @@ const read = async (ref: string) => {
 /** 受けた物の参照（上げ先とは別の、関門 C4 の put が作った参照） */
 const refAt = async (id: string) => String((await att(id))!["storage_ref"]);
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-/** 関門 C4 の置き場の 1 つの働きを、試験の間だけ落とす（置き場が落ちた形）。戻す関数を返す */
-const breakStore = (m: "get" | "put" | "delete") => {
+/**
+ * 関門 C4 の置き場の 1 つの働きを、試験の間だけ落とす（置き場が落ちた形）。戻す関数を返す。
+ * "put-failed" は本物の put と同じ形（ドライバが落ちても投げずに { status: "failed" } を返す・packages/storage/src/index.ts の put）
+ */
+const breakStore = (m: "get" | "put" | "put-failed" | "delete") => {
   const o = t.objects as unknown as Record<string, unknown>;
-  o[m] = async () => {
-    throw new Error("置き場が落ちた（試験）");
-  };
+  const name = m === "put-failed" ? "put" : m;
+  o[name] =
+    m === "put-failed"
+      ? async () => ({
+          status: "failed",
+          reason: "保存先に書けませんでした",
+          handoff: "少し待ってやり直す。続くなら運営に問い合わせる",
+        })
+      : async () => {
+          throw new Error("置き場が落ちた（試験）");
+        };
   return () => {
-    delete o[m];
+    delete o[name];
   };
 };
 /** DB の今の時刻（記録の occurred_at と同じ時計） */
@@ -289,9 +300,10 @@ describe("K-950 上げ先と上げ終わり", () => {
     expect(await stored(a.id)).toBe(false);
   });
 
-  it("K950-UP-008 照らして置き直した後に DB の書き込みが落ちると 503 E-PAGE-003・行は検査前のまま・置き直した物と上げ先の物は消す（後片付け・object.delete の記録）", async () => {
+  it("K950-UP-008 照らして置き直した後に DB の書き込みが落ちると 503 E-PAGE-003・行は検査前のまま・置き直した物だけ消し上げ先の物と印は残す。DB が戻れば同じ上げ終わりで 200（案 A・UP-012 とそろえる）", async () => {
     const a = await begin({ size: 64 });
-    expect((await put(a.upload_url, file("image/png", 64))).status).toBe(200);
+    const body = file("image/png", 64);
+    expect((await put(a.upload_url, body)).status).toBe(200);
     const ref = refOf(w.tenantId, a.id);
     const since = await dbNow();
     const restore = await t.breakWrites("attachments", { id: a.id });
@@ -305,17 +317,21 @@ describe("K-950 上げ先と上げ終わり", () => {
     const row = await att(a.id);
     expect(row!["storage_ref"]).toBeNull();
     expect(row!["scanned_at"]).toBeNull();
+    expect(row!["upload_token_hash"]).not.toBeNull();
     expect(
       await t.n("select count(*) as n from audit_events where action = 'object.delete' and target_id::text = $1", [
         ref,
       ]),
-    ).toBe(1);
-    expect(await stored(a.id)).toBe(false);
+    ).toBe(0);
+    expect(await stored(a.id)).toBe(true);
     expect(await leftovers(since, [])).toEqual([]);
+    const again = await done(a.done_url);
+    expect(again.status).toBe(200);
+    expect((await read(await refAt(a.id)))!.equals(body)).toBe(true);
   });
 
-  it("K950-UP-012 置き場が落ちている（読めない・置き直せない）と上げ終わりは 503 E-PAGE-003。行は検査前のまま・印は残り、置き場が戻ればやり直せる", async () => {
-    for (const m of ["get", "put"] as const) {
+  it("K950-UP-012 置き場が落ちている（読むのが投げる・置き直すのが failed を返す・置き直すのが投げる）と上げ終わりは 503 E-PAGE-003。行は検査前のまま・印は残り、置き場が戻ればやり直せる", async () => {
+    for (const m of ["get", "put-failed", "put"] as const) {
       const a = await begin({ size: 64 });
       const body = file("image/png", 64);
       expect((await put(a.upload_url, body)).status).toBe(200);
