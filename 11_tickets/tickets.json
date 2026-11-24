@@ -25070,6 +25070,12 @@
    "tests": [
     "apps/api/test/features/F5/execute-sweep-each.test.ts"
    ],
+   "carry": [
+    "11_tickets/K-190.md",
+    "01_hearing/決定ログ_進行中.md",
+    "01_hearing/decider-answers.jsonl",
+    "07_functional/段1-K190/下絵.html"
+   ],
    "depends_on": [],
    "acts": [
     "A15"
@@ -25140,7 +25146,11 @@
     "apps/api/test/features/F5/execute-sweep-stop.test.ts"
    ],
    "carry": [
-    "apps/api/test/features/F7/stopped-takeover.test.ts"
+    "apps/api/test/features/F7/stopped-takeover.test.ts",
+    "11_tickets/K-190.md",
+    "01_hearing/決定ログ_進行中.md",
+    "01_hearing/decider-answers.jsonl",
+    "07_functional/段1-K190/下絵.html"
    ],
    "depends_on": [
     "K-1190",
@@ -25214,7 +25224,11 @@
    ],
    "carry": [
     "07_qa/test-specs/k/approve-complete.md",
-    "\"apps/web/app/(dev)/dev/mock/k190/mocks.tsx\""
+    "\"apps/web/app/(dev)/dev/mock/k190/mocks.tsx\"",
+    "11_tickets/K-190.md",
+    "01_hearing/決定ログ_進行中.md",
+    "01_hearing/decider-answers.jsonl",
+    "07_functional/段1-K190/下絵.html"
    ],
    "depends_on": [
     "K-1191"
