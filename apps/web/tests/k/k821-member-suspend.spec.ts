@@ -334,17 +334,26 @@ test("K821-UI-012 兼務（D-154.15）：営業と受託開発を兼ねる人を
   mk.set("resume", stateBody(false));
   const setSuspended = (v: boolean) =>
     mk.w.groups.forEach((gr) => gr.members.forEach((m) => m.id === ID.sato && (m.suspended = v)));
-  const row = (gname: string) =>
-    page.locator(".k-f10m-group").filter({ hasText: gname }).locator(".k-f10m-row").filter({ hasText: "佐藤 花子" });
+  // グループは名前で 1 つに決める（hasText だと「受託開発も兼ねる」の行を持つ営業のカードにも当たる）
+  const card = (gname: string) => page.getByRole("region", { name: gname, exact: true });
+  const row = (gname: string) => card(gname).locator(".k-f10m-row").filter({ hasText: "佐藤 花子" });
+  // 初めは自分の主のグループ（営業）だけが開く（K-710）。受託開発の行は見る前に開く
+  const openDev = async () => {
+    const t = card("受託開発").locator(".k-f10m-toggle");
+    await t.click();
+    await expect(t).toHaveAttribute("aria-expanded", "true");
+  };
   await stopBtn(page).click();
   setSuspended(true);
   await page.getByRole("alertdialog").getByRole("button", { name: "本人確認して止める", exact: true }).click();
   await expect(toast(page)).toBeVisible();
   await page.goto("/members");
+  await openDev();
   await expect(row("営業")).toContainText("一時的に止まっている");
   await expect(row("受託開発")).toContainText("一時的に止まっている");
   setSuspended(false);
   await page.reload();
+  await openDev();
   await expect(row("営業")).not.toContainText("一時的に止まっている");
   await expect(row("受託開発")).not.toContainText("一時的に止まっている");
 });
