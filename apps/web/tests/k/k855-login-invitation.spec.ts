@@ -56,7 +56,8 @@ async function fillLogin(page: Page, email: string): Promise<void> {
 function bodiesOf(page: Page, path: string): Record<string, unknown>[] {
   const got: Record<string, unknown>[] = [];
   page.on("request", (r) => {
-    if (r.method() === "POST" && new URL(r.url()).pathname === path) got.push((r.postDataJSON() ?? {}) as Record<string, unknown>);
+    if (r.method() === "POST" && new URL(r.url()).pathname === path)
+      got.push((r.postDataJSON() ?? {}) as Record<string, unknown>);
   });
   return got;
 }
@@ -106,7 +107,9 @@ test("K855-UI-002 同じ形の人 × next が無いログイン：体に invitat
   await expect.poll(() => authSessions(me)).toBe(before);
 });
 
-test("K855-UI-003 next が招待の画面でない（/tickets）：体に invitation は入らず、同じ止めの形で /tickets へ移らない", async ({ page }) => {
+test("K855-UI-003 next が招待の画面でない（/tickets）：体に invitation は入らず、同じ止めの形で /tickets へ移らない", async ({
+  page,
+}) => {
   await guard(page);
   const me = await signupViaApi("株式会社外された側三");
   await removed(me);
@@ -174,9 +177,15 @@ test("K855-UI-006 使える会社で止められている人 × next=/invite/<�
 const local = (baseURL: string | undefined) => String(baseURL).replace("127.0.0.1", "localhost");
 const INVITATION_HEAD = "x-kaname-invitation";
 /** パスキーの 2 つの部品の口だけを網の手前で差し替え、届いた頭を貯める（K-317 と同じ形・ほかの口は本物へ） */
-async function mockPasskey(page: Page): Promise<{ optionsHeads: (string | undefined)[]; verifyHeads: (string | undefined)[] }> {
+async function mockPasskey(
+  page: Page,
+): Promise<{ optionsHeads: (string | undefined)[]; verifyHeads: (string | undefined)[] }> {
   const got = { optionsHeads: [] as (string | undefined)[], verifyHeads: [] as (string | undefined)[] };
-  const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-expose-headers": "set-auth-token" };
+  const cors = {
+    "access-control-allow-origin": "*",
+    "access-control-allow-headers": "*",
+    "access-control-expose-headers": "set-auth-token",
+  };
   await page.route(/\/api\/auth\/passkey\//, async (route: Route, req: Request) => {
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors, body: "" });
     const p = new URL(req.url()).pathname;
