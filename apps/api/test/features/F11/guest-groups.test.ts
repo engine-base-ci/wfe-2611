@@ -37,7 +37,9 @@ import { makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..", "..", "..", "..");
 const HOOKS = join(HERE, "..", "..", "..", "src", "hooks");
-const HOOK_FILES = ["workspace-invitations.ts", "workspace-invitation-link.ts", "guest-groups.ts"].map((n) => join(HOOKS, n));
+const HOOK_FILES = ["workspace-invitations.ts", "workspace-invitation-link.ts", "guest-groups.ts"].map((n) =>
+  join(HOOKS, n),
+);
 const ERRORS = (
   JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
     errors: { id: string; message: string }[];
@@ -175,7 +177,14 @@ beforeAll(async () => {
     resolve: withDevice(web, createDeviceResolver(f.pool)) as never,
     contract: { hooks, limits },
   });
-  for (const op of ["getWorkspaceMembers", "createInvitations", "createInvitationLink", "listGuestGroups", "createGuestGroup"]) limits[op] = 10_000;
+  for (const op of [
+    "getWorkspaceMembers",
+    "createInvitations",
+    "createInvitationLink",
+    "listGuestGroups",
+    "createGuestGroup",
+  ])
+    limits[op] = 10_000;
   T = await f.company(WS, "EG");
   // K-1103：招く時に席の上限（無料は 3 人まで）で止まる。この会社は社内 4 人（管理者・マネージャー・メンバー・招く権限の人）で社内の人も招くので、
   //   人数の上限を持たない試験だけのプラン（limits に members が無い＝上限なし）の契約にしておく（K-419 の invite-create.test.ts と同じ直し）。
@@ -223,7 +232,10 @@ async function make(
     'insert into kaname_auth."user" (id, name, email, "emailVerified", "createdAt", "updatedAt", "twoFactorEnabled") values ($1, $2, $3, true, now(), now(), false)',
     [authUserId, name, email],
   );
-  const p = await f.person(tenant, o.scope ?? (tenant === T.tenantId ? T.rootScope : O.rootScope), { name, authUserId });
+  const p = await f.person(tenant, o.scope ?? (tenant === T.tenantId ? T.rootScope : O.rootScope), {
+    name,
+    authUserId,
+  });
   await f.admin.query(
     "insert into tenant_memberships (tenant_id, member_id, auth_user_id, role, status) values ($1, $2, $3, $4, $5)",
     [tenant, p.id, authUserId, o.role ?? "member", o.status ?? "active"],
@@ -255,7 +267,17 @@ describe("K-876 DB：ゲストのグループの置き場", () => {
       ].sort(),
     );
     expect(await cols("guest_group_members")).toEqual(
-      ["created_at", "created_by", "deleted_at", "guest_group_id", "id", "member_id", "tenant_id", "updated_at", "updated_by"].sort(),
+      [
+        "created_at",
+        "created_by",
+        "deleted_at",
+        "guest_group_id",
+        "id",
+        "member_id",
+        "tenant_id",
+        "updated_at",
+        "updated_by",
+      ].sort(),
     );
     expect(await cols("invitations")).toContain("guest_group_id");
     const g = await group(`株式会社${randomUUID().slice(0, 6)}`);
@@ -271,7 +293,11 @@ describe("K-876 DB：ゲストのグループの置き場", () => {
 
   it("K876-API-002 名前の形：空・空白だけ・81 字は 23514。80 字は入る", async () => {
     const put = (name: string) =>
-      failsWith("insert into guest_groups (tenant_id, name, request_scope_id) values ($1, $2, $3)", [T.tenantId, name, T.rootScope]);
+      failsWith("insert into guest_groups (tenant_id, name, request_scope_id) values ($1, $2, $3)", [
+        T.tenantId,
+        name,
+        T.rootScope,
+      ]);
     for (const bad of ["", "   ", "あ".repeat(81)]) expect(await put(bad), JSON.stringify(bad)).toBe("23514");
     expect(await put("い".repeat(80))).toBe("ok");
   });
@@ -280,7 +306,11 @@ describe("K-876 DB：ゲストのグループの置き場", () => {
     const stem = `ＫＡＢＣ${randomUUID().slice(0, 4)}`;
     await group(`株式会社${stem}`);
     const dup = (name: string, tenant = T.tenantId, scope = T.rootScope) =>
-      failsWith("insert into guest_groups (tenant_id, name, request_scope_id) values ($1, $2, $3)", [tenant, name, scope]);
+      failsWith("insert into guest_groups (tenant_id, name, request_scope_id) values ($1, $2, $3)", [
+        tenant,
+        name,
+        scope,
+      ]);
     const half = `株式会社${stem}`.replace(/[Ａ-Ｚａ-ｚ０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
     expect(await dup(half)).toBe("23505");
     expect(await dup(half.toLowerCase())).toBe("23505");
@@ -296,7 +326,11 @@ describe("K-876 DB：ゲストのグループの置き場", () => {
     const og = await group(`別${randomUUID().slice(0, 6)}`, { tenant: O.tenantId });
     const guest = await make("g4", "ゲスト 4", { role: "requester" });
     const add = (gid: string, p: Person) =>
-      failsWith("insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)", [p.tenantId, gid, p.id]);
+      failsWith("insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)", [
+        p.tenantId,
+        gid,
+        p.id,
+      ]);
     expect(await add(g, member)).toBe("22023");
     expect(await add(g, outsider)).toBe("22023");
     expect(await add(og, guest)).toBe("22023");
@@ -317,7 +351,9 @@ describe("K-876 DB：ゲストのグループの置き場", () => {
     await expect(putIn(g2, guest)).rejects.toMatchObject({ code: "23505" });
     await f.admin.query("update guest_group_members set deleted_at = now() where member_id = $1", [guest.id]);
     await putIn(g2, guest);
-    expect(await n("select count(*) as n from guest_group_members where member_id = $1 and deleted_at is null", [guest.id])).toBe(1);
+    expect(
+      await n("select count(*) as n from guest_group_members where member_id = $1 and deleted_at is null", [guest.id]),
+    ).toBe(1);
   });
 
   it("K876-API-006 行の守り：members の view を持たない人は 0 行・持つ管理者は読める・書く権限（edit）の無い人の書き込みは断られる・別の会社の人は 0 行", async () => {
@@ -326,10 +362,15 @@ describe("K-876 DB：ゲストのグループの置き場", () => {
     expect(await asApp(member, "select id from guest_groups where id = $1", [g])).toBe(0);
     expect(await asApp(outsider, "select id from guest_groups where id = $1", [g])).toBe(0);
     expect(
-      await asApp(member, "insert into guest_groups (tenant_id, name, request_scope_id) values ($1, 'x', $2)", [T.tenantId, T.rootScope]),
+      await asApp(member, "insert into guest_groups (tenant_id, name, request_scope_id) values ($1, 'x', $2)", [
+        T.tenantId,
+        T.rootScope,
+      ]),
     ).toBe("denied");
     expect(await asApp(member, "update guest_groups set name = 'y' where id = $1", [g])).toBe(0);
-    expect(await asApp(admin, "update guest_groups set name = $2 where id = $1", [g, `守り直${randomUUID().slice(0, 6)}`])).toBe(1);
+    expect(
+      await asApp(admin, "update guest_groups set name = $2 where id = $1", [g, `守り直${randomUUID().slice(0, 6)}`]),
+    ).toBe(1);
   });
 });
 
@@ -339,7 +380,9 @@ describe("K-876 ゲストのグループを作る口（createGuestGroup）", () 
     const name = `新しい株式会社${randomUUID().slice(0, 6)}`;
     const r = await mkGroup(admin, { name: `  ${name} `, request_scope_id: JD });
     expect(r.status, await r.clone().text()).toBe(201);
-    const g = ((await json(r)).data as { group: { id: string; name: string; request_scope: { id: string; name: string } } }).group;
+    const g = (
+      (await json(r)).data as { group: { id: string; name: string; request_scope: { id: string; name: string } } }
+    ).group;
     expect(Object.keys(g).sort()).toEqual(["id", "name", "request_scope"]);
     expect(g).toMatchObject({ name, request_scope: { id: JD, name: "受託開発" } });
     expect(await one("select name, tenant_id, request_scope_id from guest_groups where id = $1", [g.id])).toEqual({
@@ -384,7 +427,9 @@ describe("K-876 ゲストのグループを作る口（createGuestGroup）", () 
       expect(b["code"]).toBe("E-GST-003");
       expect(b["message"]).toBe(msg("E-GST-003"));
       expect(b.details).toBeUndefined();
-      expect(await n("select count(*) as n from guest_groups where tenant_id = $1 and name = $2", [T.tenantId, name])).toBe(0);
+      expect(
+        await n("select count(*) as n from guest_groups where tenant_id = $1 and name = $2", [T.tenantId, name]),
+      ).toBe(0);
     }
   });
 
@@ -480,7 +525,10 @@ describe("K-876 招く口：ゲストのグループ", () => {
       expect(r.status, label).toBe(422);
       expect(((await json(r)).details ?? []).length, label).toBeGreaterThan(0);
       expect(await n("select count(*) as n from invitations where lower(email) = lower($1)", [e]), label).toBe(0);
-      expect(mails.some((m) => m.to === e), label).toBe(false);
+      expect(
+        mails.some((m) => m.to === e),
+        label,
+      ).toBe(false);
     }
   });
 
@@ -512,7 +560,8 @@ describe("K-876 招く口：ゲストのグループ", () => {
     const r2 = await invite(admin, base([ok2, "bad@engine-base"], g));
     expect(r2.status).toBe(422);
     expect((await json(r2))["code"]).toBe("E-INV-009");
-    for (const e of [ok1, ok2]) expect(await n("select count(*) as n from invitations where lower(email) = lower($1)", [e])).toBe(0);
+    for (const e of [ok1, ok2])
+      expect(await n("select count(*) as n from invitations where lower(email) = lower($1)", [e])).toBe(0);
   });
 
   it("K876-API-017 権限：マネージャー・普通のメンバー・ゲストの文脈は 403（何も作らない）・ログインしていない人は 401。招く権限を付けたメンバーと管理者は招ける（ゲストとして招くときは本人確認の取り直しは要らない）", async () => {
@@ -538,12 +587,20 @@ describe("K-876 招く口：ゲストのグループ", () => {
     await ready();
     const e0 = fresh("a18");
     expect((await invite(admin, { emails: [e0], scope_id: T.rootScope, role_key: "member" })).status).toBe(201);
-    expect(await one("select role_id, guest_group_id from invitations where tenant_id = $1 and lower(email) = lower($2)", [T.tenantId, e0])).toEqual({
+    expect(
+      await one("select role_id, guest_group_id from invitations where tenant_id = $1 and lower(email) = lower($2)", [
+        T.tenantId,
+        e0,
+      ]),
+    ).toEqual({
       role_id: "member",
       guest_group_id: null,
     });
     const e = fresh("a18b");
-    const [g1, g2] = [await group(`重ね甲${randomUUID().slice(0, 6)}`), await group(`重ね乙${randomUUID().slice(0, 6)}`)];
+    const [g1, g2] = [
+      await group(`重ね甲${randomUUID().slice(0, 6)}`),
+      await group(`重ね乙${randomUUID().slice(0, 6)}`),
+    ];
     expect((await invite(admin, base([e], g1))).status).toBe(201);
     expect((await invite(admin, base([e], g2))).status).toBe(201);
     const live = (
@@ -558,7 +615,10 @@ describe("K-876 招く口：ゲストのグループ", () => {
   it("K876-API-019 リンクで招く口はゲストを受けない（D-155.47）：createInvitationLink に role_key requester を付けると 422・VALIDATION_ERROR（欄 role_key）・招待の行は増えない", async () => {
     await ready();
     const before = await n("select count(*) as n from invitations where tenant_id = $1", [T.tenantId]);
-    const r = await req("POST", "/invitations/link", { body: { scope_id: T.rootScope, role_key: "requester" }, headers: as(admin) });
+    const r = await req("POST", "/invitations/link", {
+      body: { scope_id: T.rootScope, role_key: "requester" },
+      headers: as(admin),
+    });
     expect(r.status, await r.clone().text()).toBe(422);
     expect(((await json(r)).details ?? []).map((d) => d.field)).toContain("role_key");
     expect(await n("select count(*) as n from invitations where tenant_id = $1", [T.tenantId])).toBe(before);
@@ -582,7 +642,9 @@ describe("K-876 受ける・下見・並び", () => {
     await ready();
     const g = await group(`受ける${randomUUID().slice(0, 6)}`);
     const { p } = await accepted(g);
-    const rows = (await f.admin.query("select guest_group_id, deleted_at from guest_group_members where member_id = $1", [p.id])).rows;
+    const rows = (
+      await f.admin.query("select guest_group_id, deleted_at from guest_group_members where member_id = $1", [p.id])
+    ).rows;
     expect(rows).toEqual([{ guest_group_id: g, deleted_at: null }]);
     const m = await accepted(null);
     expect(await n("select count(*) as n from guest_group_members where member_id = $1", [m.p.id])).toBe(0);
@@ -595,22 +657,38 @@ describe("K-876 受ける・下見・並び", () => {
     expect(r.status, await r.clone().text()).toBe(201);
     const id = ((await json(r)).data as { invitations: { id: string }[] }).invitations[0]!.id;
     for (const who of [member, outsider])
-      expect(await failsWith("update invitations set accepted_member_id = $2 where id = $1", [id, who.id]), who.id).toBe("22023");
-    const row = (await f.admin.query<{ accepted_member_id: string | null }>("select accepted_member_id from invitations where id = $1", [id])).rows[0]!;
+      expect(
+        await failsWith("update invitations set accepted_member_id = $2 where id = $1", [id, who.id]),
+        who.id,
+      ).toBe("22023");
+    const row = (
+      await f.admin.query<{ accepted_member_id: string | null }>(
+        "select accepted_member_id from invitations where id = $1",
+        [id],
+      )
+    ).rows[0]!;
     expect(row.accepted_member_id).toBeNull();
     expect(await n("select count(*) as n from guest_group_members where guest_group_id = $1", [g])).toBe(0);
   });
 
   it("K876-API-021 抜けて戻る：前のグループの行が外れている人が別のグループの招待を受けると、今のグループは 1 つだけ（新しいグループ）", async () => {
     await ready();
-    const [g1, g2] = [await group(`戻る甲${randomUUID().slice(0, 6)}`), await group(`戻る乙${randomUUID().slice(0, 6)}`)];
+    const [g1, g2] = [
+      await group(`戻る甲${randomUUID().slice(0, 6)}`),
+      await group(`戻る乙${randomUUID().slice(0, 6)}`),
+    ];
     const guest = await make("g21", "戻るゲスト", { role: "requester" });
     await putIn(g1, guest);
     await f.admin.query("update guest_group_members set deleted_at = now() where member_id = $1", [guest.id]);
     const r = await invite(admin, base([fresh("a21")], g2));
     const id = ((await json(r)).data as { invitations: { id: string }[] }).invitations[0]!.id;
     await f.admin.query("update invitations set accepted_member_id = $2 where id = $1", [id, guest.id]);
-    const live = (await f.admin.query<{ guest_group_id: string }>("select guest_group_id from guest_group_members where member_id = $1 and deleted_at is null", [guest.id])).rows;
+    const live = (
+      await f.admin.query<{ guest_group_id: string }>(
+        "select guest_group_id from guest_group_members where member_id = $1 and deleted_at is null",
+        [guest.id],
+      )
+    ).rows;
     expect(live.map((x) => x.guest_group_id)).toEqual([g2]);
   });
 
@@ -620,13 +698,21 @@ describe("K-876 受ける・下見・並び", () => {
     const g = await group(name);
     const r = await invite(admin, base([fresh("a22")], g));
     const id = ((await json(r)).data as { invitations: { id: string }[] }).invitations[0]!.id;
-    const hash = (await one<{ token_hash: string }>("select token_hash from invitations where id = $1", [id])).token_hash;
-    const p = await one<{ group_name: string | null; role: string }>("select group_name, role from app.invitation_preview2($1)", [hash]);
+    const hash = (await one<{ token_hash: string }>("select token_hash from invitations where id = $1", [id]))
+      .token_hash;
+    const p = await one<{ group_name: string | null; role: string }>(
+      "select group_name, role from app.invitation_preview2($1)",
+      [hash],
+    );
     expect(p).toEqual({ group_name: name, role: "requester" });
     const r2 = await invite(admin, { emails: [fresh("a22b")], scope_id: T.rootScope, role_key: "member" });
     const id2 = ((await json(r2)).data as { invitations: { id: string }[] }).invitations[0]!.id;
-    const hash2 = (await one<{ token_hash: string }>("select token_hash from invitations where id = $1", [id2])).token_hash;
-    expect((await one<{ group_name: string | null }>("select group_name from app.invitation_preview2($1)", [hash2])).group_name).toBe("営業");
+    const hash2 = (await one<{ token_hash: string }>("select token_hash from invitations where id = $1", [id2]))
+      .token_hash;
+    expect(
+      (await one<{ group_name: string | null }>("select group_name from app.invitation_preview2($1)", [hash2]))
+        .group_name,
+    ).toBe("営業");
   });
 
   it("K876-API-023 メンバーの並び（getWorkspaceMembers）にゲストを出さない：グループの人にも招待中にも人数にも入らない（ゲストは listGuestGroups で読む・D-155.39・D-155.49）", async () => {
@@ -650,7 +736,8 @@ describe("K-876 受ける・下見・並び", () => {
 });
 
 describe("K-876 ゲストのグループの一覧の口（listGuestGroups）", () => {
-  const list = async (p: Person, role: "member" | "client" = "member") => req("GET", "/guest-groups", { headers: as(p, role) });
+  const list = async (p: Person, role: "member" | "client" = "member") =>
+    req("GET", "/guest-groups", { headers: as(p, role) });
   type G = {
     id: string;
     name: string;
@@ -673,7 +760,8 @@ describe("K-876 ゲストのグループの一覧の口（listGuestGroups）", (
     const gs = await groupsOf(r);
     const mine = gs.filter((x) => [ga, gb].includes(x.id));
     expect(mine.map((x) => x.name)).toEqual([`Ａ${tag}`, `Ｂ${tag}`]);
-    for (const x of mine) expect(Object.keys(x).sort()).toEqual(["guests", "id", "invitations", "name", "request_scope"]);
+    for (const x of mine)
+      expect(Object.keys(x).sort()).toEqual(["guests", "id", "invitations", "name", "request_scope"]);
     expect(mine.find((x) => x.id === gb)!.request_scope).toEqual({ id: JD, name: "受託開発" });
     expect(Object.keys(mine[0]!.request_scope!).sort()).toEqual(["id", "name"]);
     const a = mine.find((x) => x.id === ga)!;
@@ -687,7 +775,11 @@ describe("K-876 ゲストのグループの一覧の口（listGuestGroups）", (
   it("K876-API-025 0 件と届け先が消えたグループ：グループが 1 つも無い会社は 200・groups は空。人の居ないグループも出る（guests・invitations は空）。届け先の社内のグループを消した後は request_scope が null", async () => {
     await ready();
     const empty = await f.company("K876 空の会社", "EM");
-    const boss = await make("g25", "空の会社の管理者", { tenant: empty.tenantId, scope: empty.rootScope, role: "admin" });
+    const boss = await make("g25", "空の会社の管理者", {
+      tenant: empty.tenantId,
+      scope: empty.rootScope,
+      role: "admin",
+    });
     const r0 = await list(boss);
     expect(r0.status).toBe(200);
     expect(await groupsOf(r0)).toEqual([]);
@@ -698,7 +790,11 @@ describe("K-876 ゲストのグループの一覧の口（listGuestGroups）", (
       )
     ).rows[0]!.id;
     const g = await group(`空${randomUUID().slice(0, 6)}`, { tenant: empty.tenantId, scope: sub });
-    expect((await groupsOf(await list(boss))).find((x) => x.id === g)).toMatchObject({ guests: [], invitations: [], request_scope: { id: sub, name: "届け先" } });
+    expect((await groupsOf(await list(boss))).find((x) => x.id === g)).toMatchObject({
+      guests: [],
+      invitations: [],
+      request_scope: { id: sub, name: "届け先" },
+    });
     await f.admin.query("update scopes set deleted_at = now() where id = $1", [sub]);
     expect((await groupsOf(await list(boss))).find((x) => x.id === g)!.request_scope).toBeNull();
   });
@@ -717,7 +813,8 @@ describe("K-876 ゲストのグループの一覧の口（listGuestGroups）", (
     await ready();
     const g = await group(`状態${randomUUID().slice(0, 6)}`);
     const [e1, e2, e3] = [fresh("p1"), fresh("p2"), fresh("p3")];
-    const make1 = async (e: string) => ((await json(await invite(admin, base([e], g)))).data as { invitations: { id: string }[] }).invitations[0]!.id;
+    const make1 = async (e: string) =>
+      ((await json(await invite(admin, base([e], g)))).data as { invitations: { id: string }[] }).invitations[0]!.id;
     const [i1, i2, i3] = [await make1(e1), await make1(e2), await make1(e3)];
     await f.admin.query("update invitations set revoked_at = now() where id = $1", [i2]);
     await f.admin.query("update invitations set expires_at = now() - interval '1 hour' where id = $1", [i3]);
@@ -754,7 +851,11 @@ describe("K-876 手順の失敗", () => {
       const r = await invite(admin, base([e], g));
       expect(r.status).toBe(201);
       expect(((await json(r)).data as { invitations: { mail: string }[] }).invitations[0]!.mail).toBe("failed");
-      const got = ((await json(await req("GET", "/guest-groups", { headers: as(admin) }))).data as { groups: { id: string; invitations: { email: string }[] }[] }).groups.find((x) => x.id === g)!;
+      const got = (
+        (await json(await req("GET", "/guest-groups", { headers: as(admin) }))).data as {
+          groups: { id: string; invitations: { email: string }[] }[];
+        }
+      ).groups.find((x) => x.id === g)!;
       expect(got.invitations.map((x) => x.email)).toEqual([e]);
     } finally {
       failMailTo.delete(e);
@@ -776,7 +877,12 @@ describe("K-876 手順の失敗", () => {
       const line = logs.filter((l) => l.includes("招待のメールの結果を書けなかった"));
       expect(line).toHaveLength(1);
       expect(line[0]).not.toContain(e);
-      expect(await n("select count(*) as n from invitations where tenant_id = $1 and lower(email) = lower($2)", [T.tenantId, e])).toBe(1);
+      expect(
+        await n("select count(*) as n from invitations where tenant_id = $1 and lower(email) = lower($2)", [
+          T.tenantId,
+          e,
+        ]),
+      ).toBe(1);
     } finally {
       console.error = orig;
       failMailTo.delete(e);
