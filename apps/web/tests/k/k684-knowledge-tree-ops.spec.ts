@@ -423,7 +423,8 @@ test("K684-UI-016 動かす：今の場所と同じ先は「動かす」が押�
   const dlg = dlgOf(page, "別のフォルダへ動かす");
   await expect(dlg.getByRole("button", { name: "動かす", exact: true })).toBeDisabled();
   await dlg.getByRole("combobox", { name: "動かす先", exact: true }).click();
-  await expect(page.getByRole("option")).toHaveText(["（会社の棚の直下）", "経理", "お客さま対応"]);
+  // 今の場所の選択肢には印 ✓ が中に出る（Base UI の ItemIndicator）ので、字は終わりで見る
+  await expect(page.getByRole("option")).toHaveText([/（会社の棚の直下）$/, /経理$/, /お客さま対応$/]);
   await page.getByRole("option", { name: "お客さま対応", exact: true }).click();
   mk.script("move", err(409, "E-KNW-011"));
   await dlg.getByRole("button", { name: "動かす", exact: true }).click();
