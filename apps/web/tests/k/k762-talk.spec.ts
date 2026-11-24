@@ -418,6 +418,23 @@ test("K762-UI-023 道とナビ：左のメニューの「話す」の項目は /
   await expect(page).toHaveURL(/\/ai\/talk/);
 });
 
+test("K762-UI-027 止める口の失敗（手順 S2 の失敗）：止める口が 503 なら正本の文の帯が出て、会話を読み直す（［止める］は押し直せる）", async ({
+  page,
+}) => {
+  const t = await mockTalk(page);
+  t.on.view = () => ({
+    status: 200,
+    body: { data: view({ messages: [...LIST_MSGS(), ME_Q2()], running_job_id: JOB, work: working() }) },
+  });
+  await openRoom(page, "/ai/talk");
+  t.on.stop = () => err(503, "E-PAGE-003");
+  const n = t.reads.length;
+  await stop(page).click();
+  await expect(chat(page)).toContainText(msg("E-PAGE-003").split("。")[0]!);
+  await expect.poll(() => t.reads.length).toBeGreaterThan(n);
+  await expect(stop(page)).toBeEnabled();
+});
+
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
 const CTRL = [
