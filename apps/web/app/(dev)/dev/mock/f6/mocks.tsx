@@ -213,6 +213,13 @@ export const MOCKS: readonly MockEntry[] = [
     label: "決定を足す小窓（直接書く・空で押した）",
     ticket: "K-397",
   },
+  {
+    id: "dec-no-section",
+    screen: "tickets",
+    ps: "PS0",
+    label: "作るときに決定ログを書かなかったチケット：決定が在れば本文の最後に決定ログが出る（作るときの字は無い）",
+    ticket: "K-1119",
+  },
   { id: "dec-revise", screen: "tickets", ps: "PS0", label: "決定を改める小窓", ticket: "K-398" },
   {
     id: "dec-cancel",
@@ -244,6 +251,13 @@ const ST: Record<string, StageView> = {
   done: { key: "done", name: "完了" },
 };
 const DEFAULT_NOTIFY = ["鈴木", "佐藤"] as const; // 担当者と承認する人（自分は除く）
+
+/** 決定の小窓の「決めた人」の見本（本番は口が返す今のメンバー） */
+const DECISION_PEOPLE = [
+  { value: "me", label: "高本 聖斗" },
+  { value: "suzuki", label: "鈴木 一郎" },
+  { value: "sato", label: "佐藤 花子" },
+];
 
 const DECISIONS: DecisionView[] = [
   {
@@ -784,6 +798,7 @@ function view(id: string, theme: Theme): ReactNode {
           dialog={
             <DecisionDialog
               open
+              people={DECISION_PEOPLE}
               from={{
                 who: "鈴木 一郎",
                 time: "11/01 10:20",
@@ -803,8 +818,15 @@ function view(id: string, theme: Theme): ReactNode {
           theme={theme}
           ps="PS0"
           stage={menu(ST.doing!)}
-          dialog={<DecisionDialog open errors={{ text: "決めたことを書いてください" }} />}
+          // 一覧は 4 件全部（2 件だけだと「10/20 の決定を改めた」の元の決定が一覧に無く、口の答えから作れない形になる・K-397）
+          decisions={<DecisionLog intro="支払いは銀行振込" items={DECISIONS} canWrite />}
+          dialog={<DecisionDialog open people={DECISION_PEOPLE} errors={{ text: "決めたことを書いてください" }} />}
         />
+      );
+    case "dec-no-section":
+      // 区画の行が無いチケット（K-1119）：版 0 の区画で決定ログを出す。作るときの字（intro）は無く、並びと字は dec-log と同じ
+      return (
+        <Page theme={theme} ps="PS0" stage={menu(ST.doing!)} decisions={<DecisionLog items={DECISIONS} canWrite />} />
       );
     case "dec-revise":
       return (
