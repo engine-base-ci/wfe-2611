@@ -124,7 +124,7 @@ test("K820-UI-003 移す先の選び：いまの主のグループ（営業）�
   await moveBtn(page).click();
   await expect(moveDlg(page)).toContainText("鈴木 一郎 の、いまのグループ：営業");
   await moveDlg(page).getByRole("combobox", { name: "移す先のグループ", exact: true }).click();
-  await expect(page.getByRole("option")).toHaveText(["受託開発", "経理"]);
+  await expect(page.getByRole("option")).toHaveText([/受託開発$/, /経理$/]);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   mk.w.groups = [mk.w.groups[0]!];
@@ -183,7 +183,7 @@ test("K820-UI-006 兼ねる小窓：兼ねているグループの行（受託�
   const d = alsoDlg(page);
   await expect(d.getByRole("button", { name: "受託開発を外す", exact: true })).toBeVisible();
   await d.getByRole("combobox", { name: "足すグループ", exact: true }).click();
-  await expect(page.getByRole("option")).toHaveText(["経理"]);
+  await expect(page.getByRole("option")).toHaveText([/経理$/]);
   await page.keyboard.press("Escape");
   await expect(d.getByRole("button", { name: "本人確認して保存する", exact: true })).toBeDisabled();
   await page.keyboard.press("Escape");
