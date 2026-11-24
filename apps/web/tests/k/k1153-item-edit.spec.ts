@@ -240,9 +240,10 @@ test("K1153-UI-007 必須の項目を空にして決める（日付・1 つ選�
   await expect(box(page, "支払期日")).toBeVisible();
   await valBtn(page, "PJコード").click();
   await panel(page).getByRole("combobox", { name: "PJコード", exact: true }).click();
+  // 選んである選択肢には印 ✓ が中に出る（Base UI の ItemIndicator）ので、字は終わりで見る
   await expect(page.getByRole("option")).toHaveText([
-    "SK-2026-11 セイコー商事 保守",
-    "SK-2026-12 セイコー商事 追加開発",
+    /SK-2026-11 セイコー商事 保守$/,
+    /SK-2026-12 セイコー商事 追加開発$/,
   ]);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("option")).toHaveCount(0);
