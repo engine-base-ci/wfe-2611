@@ -3,11 +3,17 @@
 //   組み込みの道具（--tools ""）・本人の設定の MCP（--strict-mcp-config）・スキル（--disable-slash-commands）・
 //   本人の CLAUDE.md・記憶・フック（--safe-mode）を外し、
 //   ブラウザ・Kaname の道具・資料の置き場・聞かずに使える決まりを渡さずに起こす。tools が無い・中身がある仕事は今のまま。
-//   起こさずに buildArgs の返す引数だけを見る（本物の CLI の確かめは K-922 の PS2）
-import { describe, expect, it } from "vitest";
+//   道具なしの仕事は、毎回新しく作る中身の無い一時の場所（git の外）を作業の場所にして起こし、終わったら消す
+//   （本人の作業の場所の道・git の名前を AI の前に置かない）。
+//   001〜007 は buildArgs の返す引数を見る。008〜010 は作業の場所を書き出す小さな偽の CLI を runClaude で起こす
+//   （本物の CLI の確かめは K-922 の PS2）
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DedicatedBrowser } from "../src/browser";
 import type { KanameTools } from "../src/kaname-tools";
-import { buildArgs, type Guard, type Job } from "../src/runner";
+import { buildArgs, forgetClaude, runClaude, type Guard, type Job } from "../src/runner";
 
 const base: Job = {
   job_id: "j-1302",
@@ -125,5 +131,88 @@ describe("道具が空の仕事の起こし方（K-1302）", () => {
     expect(args).toContain("--settings");
     const now = buildArgs({ ...base, tools: null, permission_mode: "bypassPermissions", blocked }, [], GUARD);
     expect(after(args, "--disallowedTools", 2)).toEqual(after(now, "--disallowedTools", 2));
+  });
+});
+
+// 作業の場所を書き出す偽の CLI：起きた場所を自分の隣の cwd.log に 1 行足し、init と、result の本文に { cwd, entries } を JSON で返す。
+//   CWDFAIL を含めば result を出さずに 1 で終わる
+const FAKE_DIR = mkdtempSync(join(tmpdir(), "k1302-fake-"));
+const FAKE = join(FAKE_DIR, "fake-cwd-claude.mjs");
+const FAKE_SRC = `#!/usr/bin/env node
+import { appendFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+if (process.argv.includes("--version")) { console.log("2.1.331 (fake)"); process.exit(0); }
+appendFileSync(fileURLToPath(new URL("./cwd.log", import.meta.url)), process.cwd() + "\\n");
+const out = (o) => process.stdout.write(JSON.stringify(o) + "\\n");
+out({ type: "system", subtype: "init", session_id: "sess-k1302", args: process.argv.slice(2), mcp_servers: [] });
+let rest = "";
+process.stdin.on("data", (c) => {
+  rest += c.toString();
+  if (!rest.includes("\\n")) return;
+  if (rest.includes("CWDFAIL")) process.exit(1);
+  const text = JSON.stringify({ cwd: process.cwd(), entries: readdirSync(process.cwd()) });
+  out({ type: "result", subtype: "success", is_error: false, result: text, session_id: "sess-k1302", num_turns: 1, usage: { input_tokens: 1, output_tokens: 1 } });
+  process.exit(0);
+});
+`;
+interface Seen {
+  cwd: string;
+  entries: string[];
+}
+const seenOf = async (job: Job): Promise<Seen> => {
+  const f = await runClaude(job, {}, 20_000);
+  expect(f.state).toBe("done");
+  return JSON.parse(f.state === "done" ? f.result : "{}") as Seen;
+};
+/** その道か、その上のどこかに .git が在るか（git の作業の場所の中か） */
+const inGit = (p: string): boolean => {
+  for (let d = p; ; d = dirname(d)) {
+    if (existsSync(join(d, ".git"))) return true;
+    if (dirname(d) === d) return false;
+  }
+};
+
+describe("道具が空の仕事の作業の場所（K-1302）", () => {
+  beforeAll(() => {
+    writeFileSync(FAKE, FAKE_SRC);
+    chmodSync(FAKE, 0o755);
+    process.env["KANAME_CLAUDE_BIN"] = FAKE;
+    forgetClaude();
+  });
+  afterAll(() => {
+    delete process.env["KANAME_CLAUDE_BIN"];
+    forgetClaude();
+  });
+
+  it("K1302-BRG-008 道具なしの仕事は、一時の置き場に毎回新しく作った中身の無い場所（git の外）で起き、終わったら消える", async () => {
+    const a = await seenOf({ ...base, job_id: "j-a", tools: [] });
+    const b = await seenOf({ ...base, job_id: "j-b", tools: [] });
+    const root = realpathSync(tmpdir());
+    for (const s of [a, b]) {
+      expect(realpathSync(dirname(s.cwd))).toBe(root);
+      expect(basename(s.cwd).startsWith("kaname-none-")).toBe(true);
+      expect(s.entries).toEqual([]);
+      expect(inGit(s.cwd)).toBe(false);
+      expect(existsSync(s.cwd), "終わったら消える").toBe(false);
+    }
+    expect(a.cwd).not.toBe(b.cwd);
+  });
+
+  it("K1302-BRG-009 tools が null・中身がある仕事は今のまま Bridge の作業の場所で起き、一時の場所を作らない", async () => {
+    const before = readdirSync(tmpdir()).filter((n) => n.startsWith("kaname-none-")).length;
+    for (const tools of [null, ["Read"]]) {
+      const s = await seenOf({ ...base, job_id: "j-now", conversation_id: "c-1", tools });
+      expect(realpathSync(s.cwd)).toBe(realpathSync(process.cwd()));
+    }
+    expect(readdirSync(tmpdir()).filter((n) => n.startsWith("kaname-none-")).length).toBe(before);
+  });
+
+  it("K1302-BRG-010 CLI が結果を出さずに落ちても、道具なしの仕事の一時の場所は消える（残さない）", async () => {
+    const f = await runClaude({ ...base, job_id: "j-fail", prompt: "CWDFAIL", tools: [] }, {}, 20_000);
+    expect(f.state).toBe("stopped");
+    const runs = readFileSync(join(FAKE_DIR, "cwd.log"), "utf8").trim().split("\n");
+    const last = runs[runs.length - 1] ?? "";
+    expect(basename(last).startsWith("kaname-none-"), "落ちた回も一時の場所で起きた").toBe(true);
+    expect(existsSync(last), "落ちても消える").toBe(false);
   });
 });
