@@ -1,7 +1,7 @@
 // K-769「画面：承認待ちのまとめて承認（行の四角で選ぶ・［選んだものを承認］・［まとめて承認（全部）］・確かめの小窓・一部できなかったとき・スマホ）」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f5 の bulk-select・bulk-confirm-all・bulk-confirm-selected・bulk-running・bulk-done・bulk-partial・bulk-mobile（代表 OK：2026-11-23・D-153.11）。
 //   口は網の手前で差し替える（前からの土台 approve-complete.harness.ts の mockApi の上に、まとめて承認の 2 本〔K-768〕を重ねる）：
-//     POST /api/v1/approvals/bulk/preview ← { approval_ids? }（全部は体なし）→ 201 { data: { eligible, excluded, count, irreversible_count, unchecked_count } }／409 E-APR-030
+//     POST /api/v1/approvals/bulk/preview ← { approval_ids? }（全部は体 {}・approval_ids を付けない）→ 201 { data: { eligible, excluded, count, irreversible_count, unchecked_count } }／409 E-APR-030
 //     POST /api/v1/approvals/bulk         ← { approval_ids }               → 201 { data: { updated, skipped } }
 //   差し込み口は K-730 の QueueBulkSlot（part: head・row・tool・band・card・先 fills/queue-bulk.tsx）。字は下絵と K-768 の申し送り。
 //   固定の待ちは使わない。name は { exact: true }。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -200,13 +200,13 @@ test("K769-UI-003 選んだものを承認：まず確かめの口（選んだ i
   expect(b.approves.length).toBe(0);
 });
 
-test("K769-UI-004 まとめて承認（全部）：体なしで確かめの口を読み、小窓に「AI の成果物 3 件をまとめて承認します」・［3 件を承認する］で承認の口に確かめた id の並びを渡す", async ({
+test("K769-UI-004 まとめて承認（全部）：体 {}（approval_ids を付けない）で確かめの口を読み、小窓に「AI の成果物 3 件をまとめて承認します」・［3 件を承認する］で承認の口に確かめた id の並びを渡す", async ({
   page,
 }) => {
   const b = await setup(page);
   await openQueue(page);
   await page.getByRole("button", { name: "まとめて承認（全部）", exact: true }).click();
-  await expect.poll(() => b.previews).toEqual([null]);
+  await expect.poll(() => b.previews).toEqual([{}]);
   const d = confirmDlg(page);
   await expect(d).toContainText("AI の成果物 3 件をまとめて承認します");
   await expect(d).toContainText("取り消せない物が 2 件含まれます");
