@@ -347,7 +347,7 @@ describe("K-433 本文の版に戻す（restoreTicketVersion）", () => {
     const undo = await h.breakInsert("ticket_section_versions", `new.ticket_id = '${id}'::uuid and new.version = 4`);
     let status = 0;
     let code = "";
-    let logs = "";
+    let logs: string;
     try {
       logs = await h.captureLogs(async () => {
         const r = await restore(w.writer, id, 1, { current_version: 3 });

@@ -16,7 +16,6 @@ import type { Page, Request, Route } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import {
   API_RE,
-  TICKET,
   mockApi,
   ticketOf,
   withBand,

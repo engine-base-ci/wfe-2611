@@ -83,13 +83,6 @@ async function openPick(page: Page, q?: string) {
   await expect(pickDlg(page)).toBeVisible();
   if (q !== undefined) await search(page).fill(q);
 }
-/** 作る面で元（EG-128）を選び、複製の小窓まで開く */
-async function openFromCreate(page: Page) {
-  await openPick(page, "請求書");
-  await pickItem(page, /EG-128/).click();
-  await fromHere(page).click();
-  await expect(dlg(page)).toBeVisible();
-}
 const full = (o: Record<string, unknown> = {}) => ({
   scope_id: SCOPE,
   kind_id: TASK,
