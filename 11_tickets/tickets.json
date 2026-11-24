@@ -25290,19 +25290,19 @@
    "flow": "困ったときに運営に聞き、お知らせと請求を見る",
    "sections": {
     "目的": "問い合わせの小窓（K-953）でファイル・画面の写しを付けるための 2 つを作る（D-156.26：1 つ 10MB・5 つまで・画像と PDF と zip・画面の写しは自動で撮らずファイルとして付ける）。\n\n1. **上げる先を求める口** `uploadInquiryAttachment`（POST /api/v1/inquiries/attachments・今は 501）：名前・種類・大きさを受け、添付の行（まだ検査していない・置く参照を決めた）と 1 回だけ使える印を作り、関門 C4 が署名した**置き場の上げ先**と、**上げ終わりの受け口**を `{ id, upload_url, done_url, expires_at }` で返す（K-948 の形）\n2. **上げ終わりの受け口** `POST /api/uploads/inquiry/:token/done`（契約の口の外・体なし）：置き場に置かれた物を関門 C4 で読み、**中身の頭が名乗った種類と合うか・大きさが名乗ったとおりか**を照らしてから、行に検査の済んだ印を入れる（D-156.11「検査してから受ける」）。合わなければ置き場の物を消して断る\n\n**体は口を通さない**：口は Vercel の関数 1 本で動き（apps/api/vercel.json・D-097）、関数に送れる体は 4.5MB まで（超えると関数に届く前に 413）。だから 10MB の体は、ブラウザが置き場（S3 互換）へ署名つき URL で**直に PUT** する。口が受けるのは小さな JSON（求める）と体の無い POST（上げ終わり）だけ。署名には大きさ（content-length）と種類（content-type）を入れ、置き場が違う体を断る。付けるのは K-949（createInquiry）と K-952（postInquiryMessage）が、検査の済んだ添付の id で行う。",
-    "完了の条件": "- [ ] 下の表の 16 行（K950-API-001〜005・K950-UP-001〜011）が緑：`apps/api/test/features/F12/inquiry-upload.test.ts`（土台 `inquiry.harness.ts`・K-949 が運ぶ）\n- [ ] 契約の口 `uploadInquiryAttachment` が 501 でない。生成の試験 `apps/api/test/generated/post_inquiries_attachments.test.ts` の it.todo が、na（理由つき）を除いて 0\n- [ ] migration の lint（Squawk・G58）が緑\n- [ ] 手元の CI（このチケットの範囲）が緑",
-    "前提と制約": "分類: FILE, PERM\n\n- **生成の試験は作る段の最初に作る**：契約の断片（`05_flow/screen_api.d/K-950.py`・`scripts/ci/contract_shape.d/K-950.py`）を足して作り手（K-949 と同じ順）で生成の試験を作り、**実装より先に 1 つのコミットにする**。先の葉の契約を前提にした前からの試験は carry に入れない\n- **入力の形（契約＝422）**は K-948 の断片が持つ（name 1〜200・content_type は image/png・image/jpeg・image/gif・image/webp・application/pdf・application/zip・size 1〜10485760・3 つとも必須）\n- 名前は前後の空白を落とし、道の区切り（`/`・`\\`）の最後の後ろだけを残す。残りが空なら「ファイル」（置き場の参照は名前を使わない＝`tenants/<会社>/<uuid>`）\n- **印**：32 バイトの乱数を base64url（43 字）にした物。行には sha256 の 16 進だけを持つ（`attachments.upload_token_hash`）。期限は作ってから 10 分（`upload_expires_at`）。上げ終わりで受けたら印を消す（1 回だけ）。`done_url` は `${config.baseUrl}/api/uploads/inquiry/<印>/done`。印は upload_url に入れない\n- **置く参照は求めるときに決める**：`refOf(<会社>, <添付の id>)`（`tenants/<会社>/<添付の id>`・名前を使わない）を `attachments.upload_ref` に持つ。受けたら `storage_ref` に写す\n- **上げ先（関門 C4 に足す）**：`ObjectStore.presignPut(ctx, ref, { contentType, size, ttlSec: 600, localBase })` が `{ url, expiresAt }` を返し、証跡 `object.presign_put`（target 参照・choke_point C4・payload `{ size, mime }`）を書く。\n  - 外の置き場（staging・本番の S3 互換・`StoreOptions.externalSigner` が在り `presignPut` を持つ）：`ExternalSigner.presignPut(key, { contentType, size, ttlSec })` を足す。`s3Presigner(client, endpoint, bucket)` が `PutObjectCommand({ Bucket, Key, ContentType, ContentLength })` を `getSignedUrl(..., { expiresIn, signableHeaders: new Set([\"content-length\", \"content-type\"]) })` で署名する（置き場が違う大きさ・種類の体を 403 で断る）。`server.ts` は `s3Presigner(s3c, endpoint, config.storage.bucket)` を渡す。置き場の CORS（ブラウザからの PUT）は環境の準備（K-1101 の頼み・申し送り）\n  - 外の置き場の `presignPut` が無い（開発・試験・CI のローカルの置き場・`presignGet` だけの差し替え）：`localBase`（`${config.baseUrl}/api/uploads/local`）の下に、参照・種類・大きさ・期限を Kaname の鍵（`signingSecret`・今の get の署名と同じ HMAC）で署名した URL を出す。受けるのは `ObjectStore.acceptSignedPut(query, body, contentType)`（署名・期限・**体の大きさが署名の大きさと同じ**・種類が同じを確かめ、違えば 403。同じなら置く＝S3 と同じ振る舞い）。受け口 `PUT /api/uploads/local` は外の置き場が無いときだけ差す（本番には無い）\n- **上げ終わりの確かめ**（`features/F12/inquiries/upload-route.ts`・`sniff.ts`）：① `app.inquiry_attachment_peek(<印の hash>)`（**鍵を取らない読み**・期限内・消していない・`storage_ref is null` の行の `{id, tenant_id, member_id, mime, size, upload_ref}`。ほかは **404**・欄・details なし）② 関門 C4 の `objects.get(<その会社と本人の文脈>, upload_ref)`（無ければ大きさ 0 として ③ へ）③ 置いた大きさが 10MB を超えれば **413 E-INQ-004**・名乗った大きさと違えば **400 E-INQ-004** ④ 頭のバイトが名乗った種類の決まった頭と合わなければ **415 E-INQ-003**（png `89 50 4E 47 0D 0A 1A 0A`・jpeg `FF D8 FF`・gif `GIF87a`／`GIF89a`・webp `RIFF....WEBP`・pdf `%PDF-`・zip `PK 03 04`／`PK 05 06`）。③④ で断るときは置き場の物を `objects.delete` で消す ⑤ **1 つの取引**（始めて・終える）：`app.inquiry_attachment_take(<印の hash>)`（`for update skip locked`・null なら同時の 2 回目＝**404**・置き場の物は消さない）→ `app.inquiry_attachment_done(id, upload_ref, size)`（`storage_ref`・`size`・`scanned_at now()` を入れ印を消し、証跡 `inquiry_attachment.put`・target_type `attachments`・target_id 添付の id・choke_point_id `C4`・payload `{size, mime}`）→ commit。⑤ が落ちたら置き場の物を消して **503 E-PAGE-003**（後片付け）。答え 200 `{ data: { id, size } }`\n- **DB の接続と鍵を持つのは ⑤ の 1 取引だけ**（置き場から読む ② の間は接続を持たない・G-16）。体を読む間に行の鍵を持たないので、遅い回線でも DB を占めない\n- 受け口の番号は契約の口の外なので契約の言葉（422 の決まり）に縛られないが、断りの考え方は控え帳と同じ：無い・見えない＝404（何も漏らさない）・DB の失敗＝503 E-PAGE-003。中身の種類が違う＝415・大きさ＝400／413（ブラウザの決まりの番号）\n- **関門の宣言** choke_points は契約の口と同じ [C2, C4, C6]（KC4）。求める口は C2・C4（上げ先の署名）、受け口は C2・C4。C6 は呼ばない\n- **ウイルスなどの中身の検査はしない**（D-029「何でも受け取る・上限だけ」。この葉の「検査」は種類と大きさの照らし。運営が開くときは置き場の期限つき URL で落とす＝K-973）\n- 受け口は CORS の許し（app.ts の `/api/*`）の下に置く：`apps/api/src/server.ts` で `app.route(\"/api/uploads\", inquiryUploadRoute(hookDeps))` の 1 行。`inquiryUploadRoute` は上げ終わり（`POST /inquiry/:token/done`）と、外の置き場が無いときだけローカルの上げ先（`PUT /local`）を持つ。セッションは見ない（印だけで判定・`/files/:ref` と同じ）\n- 断る番号（求める口）：先方の権限の人 403（入口）・ログインなし 401・上限 429（60/分/人）・DB の失敗 503 E-PAGE-003\n- ログに名前・中身を出さない（会社の id・添付の id・例外の種類だけ）\n\n### 表と関数（migration `20261128005000_inquiry_attachments.sql`・K-950 → 50 分）\n\n- `attachments`：`upload_token_hash text`・`upload_expires_at timestamptz`・`upload_ref text`（一意の索引 `attachments_upload_token_uq on attachments (upload_token_hash) where upload_token_hash is not null`）\n- `app.inquiry_attachment_start(p_name text, p_mime text, p_size bigint, p_token_hash text) returns jsonb`（security definer・会社の人の文脈）：`app.role() = 'member'`・`app.member_ok()` でなければ forbidden。行（会社・本人の層・`owner_type 'inquiry'`・`uploaded_by` 本人・`name`・`mime`・`size`・印・期限 `now() + interval '10 minutes'`・`upload_ref = 'tenants/<会社>/<id>'`）を作り `{\"data\":{id, upload_ref, expires_at}}`\n- `app.inquiry_attachment_peek(p_token_hash text) returns jsonb`（security definer・stable・鍵を取らない）：期限内・消していない・`storage_ref is null` の行なら `{id, tenant_id, member_id, mime, size, upload_ref}`、ほかは null\n- `app.inquiry_attachment_take(p_token_hash text) returns uuid`（security definer）：同じ条件の行を `for update skip locked` で引き、id を返す（同時の 2 回目は null）\n- `app.inquiry_attachment_done(p_id uuid, p_ref text, p_size bigint) returns boolean`（security definer）：その行の `storage_ref`・`size`・`scanned_at` を入れ、印と期限を消す。証跡も中で書く\n- 4 つとも `revoke all … from public`・`grant execute … to kaname_app`。`take` と `done` は受け口の同じ 1 取引で呼ぶ",
+    "完了の条件": "- [ ] 下の表の 18 行（K950-API-001〜005・K950-UP-001〜013）が緑：`apps/api/test/features/F12/inquiry-upload.test.ts`（土台 `inquiry.harness.ts`・K-949 が運ぶ）\n- [ ] 契約の口 `uploadInquiryAttachment` が 501 でない。生成の試験 `apps/api/test/generated/post_inquiries_attachments.test.ts` の it.todo が、na（理由つき）を除いて 0\n- [ ] migration の lint（Squawk・G58）が緑\n- [ ] 手元の CI（このチケットの範囲）が緑",
+    "前提と制約": "分類: FILE, PERM\n\n- **生成の試験は作る段の最初に作る**：契約の断片（`05_flow/screen_api.d/K-950.py`・`scripts/ci/contract_shape.d/K-950.py`）を足して作り手（K-949 と同じ順）で生成の試験を作り、**実装より先に 1 つのコミットにする**。先の葉の契約を前提にした前からの試験は carry に入れない\n- **入力の形（契約＝422）**は K-948 の断片が持つ（name 1〜200・content_type は image/png・image/jpeg・image/gif・image/webp・application/pdf・application/zip・size 1〜10485760・3 つとも必須）\n- 名前は前後の空白を落とし、道の区切り（`/`・`\\`）の最後の後ろだけを残す。残りが空なら「ファイル」（置き場の参照は名前を使わない＝`tenants/<会社>/<uuid>`）\n- **印**：32 バイトの乱数を base64url（43 字）にした物。行には sha256 の 16 進だけを持つ（`attachments.upload_token_hash`）。期限は作ってから 10 分（`upload_expires_at`）。上げ終わりで受けたら印を消す（1 回だけ）。`done_url` は `${config.baseUrl}/api/uploads/inquiry/<印>/done`。印は upload_url に入れない\n- **置く参照は求めるときに決める**：`refOf(<会社>, <添付の id>)`（`tenants/<会社>/<添付の id>`・名前を使わない）を `attachments.upload_ref` に持つ（上げ先の参照）。**受けた物はこの参照のままにしない**：上げ先の URL は期限（10 分）まで使えて取り消せないので、照らした後に同じ大きさ・同じ名乗りの種類で別の中身を置き直せてしまう（D-156.11 の「照らしてから受ける」が外せる）。上げ終わりで照らした体を関門 C4 の `objects.put` で**新しい参照**（`tenants/<会社>/<新しい uuid>`・put が作る）に置き直し、`storage_ref` はその新しい参照。上げ先の物は消す（PM の決め・案 A・2026-11-24）\n- **上げ先（関門 C4 に足す）**：`ObjectStore.presignPut(ctx, ref, { contentType, size, ttlSec: 600, localBase })` が `{ url, expiresAt }` を返し、証跡 `object.presign_put`（target 参照・choke_point C4・payload `{ size, mime }`）を書く。\n  - 外の置き場（staging・本番の S3 互換・`StoreOptions.externalSigner` が在り `presignPut` を持つ）：`ExternalSigner.presignPut(key, { contentType, size, ttlSec })` を足す。`s3Presigner(client, endpoint, bucket)` が `PutObjectCommand({ Bucket, Key, ContentType, ContentLength })` を `getSignedUrl(..., { expiresIn, signableHeaders: new Set([\"content-length\", \"content-type\"]) })` で署名する（置き場が違う大きさ・種類の体を 403 で断る）。`server.ts` は `s3Presigner(s3c, endpoint, config.storage.bucket)` を渡す。置き場の CORS（ブラウザからの PUT）は環境の準備（K-1101 の頼み・申し送り）\n  - 外の置き場の `presignPut` が無い（開発・試験・CI のローカルの置き場・`presignGet` だけの差し替え）：`localBase`（`${config.baseUrl}/api/uploads/local`）の下に、参照・種類・大きさ・期限を Kaname の鍵（`signingSecret`・今の get の署名と同じ HMAC）で署名した URL を出す。受けるのは `ObjectStore.acceptSignedPut(query, body, contentType)`（署名・期限・**体の大きさが署名の大きさと同じ**・種類が同じを確かめ、違えば 403。同じなら置く＝S3 と同じ振る舞い）。受け口 `PUT /api/uploads/local` は外の置き場が無いときだけ差す（本番には無い）\n- **上げ終わりの確かめ**（`features/F12/inquiries/upload-route.ts`・`sniff.ts`）：① `app.inquiry_attachment_peek(<印の hash>)`（**鍵を取らない読み**・期限内・消していない・`storage_ref is null` の行の `{id, tenant_id, member_id, mime, size, upload_ref}`。ほかは **404**・欄・details なし）② 関門 C4 の `objects.get(<その会社と本人の文脈>, upload_ref)`（無い＝`failed` なら大きさ 0 として ③ へ。**置き場が落ちて投げたら 503 E-PAGE-003**・行は検査前のまま・印は残す＝置き場が戻ればやり直せる・何も消さない）③ 置いた大きさが 10MB を超えれば **413 E-INQ-004**・名乗った大きさと違えば **400 E-INQ-004** ④ 頭のバイトが名乗った種類の決まった頭と合わなければ **415 E-INQ-003**（png `89 50 4E 47 0D 0A 1A 0A`・jpeg `FF D8 FF`・gif `GIF87a`／`GIF89a`・webp `RIFF....WEBP`・pdf `%PDF-`・zip `PK 03 04`／`PK 05 06`）。③④ で断るときは置き場の物を `objects.delete` で消す ④b **置き直す**：照らした体（② で読んだ物・読み直さない）を関門 C4 の `objects.put(<文脈>, body, { contentType: <名乗った種類> })` で新しい参照に置く（証跡 `object.put`）。`failed` を返す・投げるときは **503 E-PAGE-003**（行は検査前のまま・印は残す・上げ先の物は消さない＝やり直せる） ⑤ **1 つの取引**（始めて・終える）：`app.inquiry_attachment_take(<印の hash>)`（`for update skip locked`・null なら同時の 2 回目＝**404**。④b で自分が置き直した物だけを消す・上げ先の物は勝った側が消すので触らない）→ `app.inquiry_attachment_done(id, <新しい参照>, size)`（`storage_ref`・`size`・`scanned_at now()` を入れ印を消し、証跡 `inquiry_attachment.put`・target_type `attachments`・target_id 添付の id・choke_point_id `C4`・payload `{size, mime}`）→ commit。⑤ が落ちたら置き直した物と上げ先の物を消して **503 E-PAGE-003**（後片付け） ⑥ commit の後に上げ先の物を `objects.delete` で消す。消すのが落ちても（投げても）答えは 200（受けた物は新しい参照に在る・上げ先の物は残る＝誰も読まない・ログに 1 行）。答え 200 `{ data: { id, size } }`\n- **DB の接続と鍵を持つのは ⑤ の 1 取引だけ**（置き場から読む ② と置き直す ④b の間は接続を持たない・G-16）。体を読む間に行の鍵を持たないので、遅い回線でも DB を占めない\n- 受け口の番号は契約の口の外なので契約の言葉（422 の決まり）に縛られないが、断りの考え方は控え帳と同じ：無い・見えない＝404（何も漏らさない）・DB の失敗＝503 E-PAGE-003。中身の種類が違う＝415・大きさ＝400／413（ブラウザの決まりの番号）\n- **関門の宣言** choke_points は契約の口と同じ [C2, C4, C6]（KC4）。求める口は C2・C4（上げ先の署名）、受け口は C2・C4。C6 は呼ばない\n- **ウイルスなどの中身の検査はしない**（D-029「何でも受け取る・上限だけ」。この葉の「検査」は種類と大きさの照らし。運営が開くときは置き場の期限つき URL で落とす＝K-973）\n- 受け口は CORS の許し（app.ts の `/api/*`）の下に置く：`apps/api/src/server.ts` で `app.route(\"/api/uploads\", inquiryUploadRoute(hookDeps))` の 1 行。`inquiryUploadRoute` は上げ終わり（`POST /inquiry/:token/done`）と、外の置き場が無いときだけローカルの上げ先（`PUT /local`）を持つ。セッションは見ない（印だけで判定・`/files/:ref` と同じ）\n- 断る番号（求める口）：先方の権限の人 403（入口）・ログインなし 401・上限 429（60/分/人）・DB の失敗 503 E-PAGE-003\n- ログに名前・中身を出さない（会社の id・添付の id・例外の種類だけ）\n\n### 表と関数（migration `20261128005000_inquiry_attachments.sql`・K-950 → 50 分）\n\n- `attachments`：`upload_token_hash text`・`upload_expires_at timestamptz`・`upload_ref text`（一意の索引 `attachments_upload_token_uq on attachments (upload_token_hash) where upload_token_hash is not null`）\n- `app.inquiry_attachment_start(p_name text, p_mime text, p_size bigint, p_token_hash text) returns jsonb`（security definer・会社の人の文脈）：`app.role() = 'member'`・`app.member_ok()` でなければ forbidden。行（会社・本人の層・`owner_type 'inquiry'`・`uploaded_by` 本人・`name`・`mime`・`size`・印・期限 `now() + interval '10 minutes'`・`upload_ref = 'tenants/<会社>/<id>'`）を作り `{\"data\":{id, upload_ref, expires_at}}`\n- `app.inquiry_attachment_peek(p_token_hash text) returns jsonb`（security definer・stable・鍵を取らない）：期限内・消していない・`storage_ref is null` の行なら `{id, tenant_id, member_id, mime, size, upload_ref}`、ほかは null\n- `app.inquiry_attachment_take(p_token_hash text) returns uuid`（security definer）：同じ条件の行を `for update skip locked` で引き、id を返す（同時の 2 回目は null）\n- `app.inquiry_attachment_done(p_id uuid, p_ref text, p_size bigint) returns boolean`（security definer）：その行の `storage_ref`・`size`・`scanned_at` を入れ、印と期限を消す。証跡も中で書く\n- 4 つとも `revoke all … from public`・`grant execute … to kaname_app`。`take` と `done` は受け口の同じ 1 取引で呼ぶ",
     "依存の理由": "- K-949: 要る — 添付の行の形（`owner_type 'inquiry'`・`uploaded_by`・検査の印 `scanned_at`・`storage_ref`）と、付ける側の確かめ（K950-UP-010 が createInquiry で見る）を K-949 が決める。試験の土台 `inquiry.harness.ts` も K-949 が運ぶ（K-948 の契約の形は K-949 の依存で揃う）",
     "目録で探した結果": "- 使う：`ObjectStore`（`packages/storage`・関門 C4 の put・delete・get。put と delete は関門の中で `object.put`・`object.delete` の証跡を書く）・`s3Presigner`（`getSignedUrl` で get を署名している・D-128.160）・今の get の HMAC 署名・`refOf`・`attachments`（0016・name と uploaded_by は 0041）・`/files/:ref` の受け口の形（`apps/api/src/auth/agent.ts` 569 行：印だけで判定・素の Response）・HookDeps の `objects`・`config.baseUrl`\n- 作る：列 3 つ（upload_token_hash・upload_expires_at・upload_ref）・関数 4 つ（start・peek・take・done）・`apps/api/src/hooks/inquiry-upload.ts`・`features/F12/inquiries/upload.ts`（求める口）・`upload-route.ts`（受け口の `inquiryUploadRoute(d: HookDeps): Hono`）・`sniff.ts`（頭の照らし）。探したが、ブラウザから 1MB を超える物を受ける口は無かった（アバター・ロゴ・取引先の添付の口は契約だけで 501）。置き場の署名つき PUT は `ObjectStore` に無いので関門 C4 に足す（`presignPut`・`acceptSignedPut`・`ExternalSigner.presignPut`）。口（Vercel の関数）で体を受けると 4.5MB を超えられないので、口で受ける形は取らない",
-    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| DB（migration 1 本） | `packages/db/migrations/20261128005000_inquiry_attachments.sql`（上の「表と関数」）。一覧は `python3 scripts/ci/gen_migrations.py` |\n| 関門 C4 | `packages/storage/src/index.ts`：`ExternalSigner.presignPut`（任意）・`ObjectStore.presignPut`・`ObjectStore.acceptSignedPut`・証跡 `object.presign_put`。`s3.ts`：`s3Presigner(client, endpoint, bucket?)` に `presignPut`（bucket が無ければ持たない）。`local.ts` は変えない（acceptSignedPut がドライバの put を呼ぶ） |\n| 求める口 | `features/F12/inquiries/upload.ts`：名前を整える → 印を作る → `app.inquiry_attachment_start` を withTenant で呼ぶ → `objects.presignPut` → 201 `{ data: { id, upload_url, done_url, expires_at } }`（印はここで 1 回だけ返す・冪等の器に残さない＝Hook の `noIdempotency: true`）。署名が作れなければ行を消さずに 503 E-PAGE-003（行は期限で使えなくなる） |\n| 受け口 | `features/F12/inquiries/upload-route.ts`（上の「上げ終わりの確かめ」①〜⑤と、外の置き場が無いときのローカルの上げ先 `PUT /local` → `objects.acceptSignedPut`）・`sniff.ts`（`sniffOk(mime, head: Uint8Array): boolean`） |\n| 受け口を差す | `apps/api/src/server.ts`：`app.route(\"/api/uploads\", inquiryUploadRoute(hookDeps))` を 1 行・`s3Presigner` に `config.storage.bucket` を渡す |\n| 口の登録（K-326） | `apps/api/src/hooks/inquiry-upload.ts`（`inquiryUploadHooks`・`register`・fuzz は `\"same\"`：的は外に出さないメモリの置き場の HookDeps.objects を使う） |\n| 契約の断片 | `05_flow/screen_api.d/K-950.py`：`ERRORS_4XX` は足さない（求める口の断りは 401・403・422・429・503 の共通だけ）。住所として置く。`scripts/ci/contract_shape.d/K-950.py`（空の表） |\n| 誤りの正本 | `07_qa/test-specs/errors.d/K-950.json`：E-INQ-003（中身の種類が名乗った種類と違う・「このファイルは付けられません（画像・PDF・zip だけ）」・layers API）・E-INQ-004（大きさが違う・大きすぎる・上がっていない・「大きすぎて付けられません（1 つ 10MB まで・5 つまで）」＝下絵の字・layers UI・API）。source D-156.26 |\n| 登録先 | `07_qa/test-plan/ears-elsewhere.d/K-950.json`（下）・`scripts/ci/ci_scope.d/K-950.json`（data_links：`apps/api/src/hooks/inquiry-upload.ts`・`apps/api/src/features/F12/inquiries/upload*.ts`・`sniff.ts`・`packages/storage/src/index.ts`・`s3.ts` → この葉の試験。土台が受け口を動的 import で読む訳は K-949 の断片の reads_ok に在る） |\n| 生成物・文書 | `pnpm db:columns`。`03_architecture/ER図.md` の attachments の行に印と置く参照の 3 列（upload_token_hash・upload_expires_at・upload_ref）と「問い合わせの添付は受け口で検査してから置く」を書き足す |\n| 親 | `11_tickets/K-72.md` は触らない：K-1000 の試験 K1000-FL-006 が親の apis に利用者の口 14 本が在ることを見るので、親から口を外さない（親と葉の両方に書く形の扱いはまとめ役が決める・申し送り） |\n\n### 生成の試験（ears-elsewhere.d/K-950.json）\n\n```json\n{\"ops\": {\"uploadInquiryAttachment\": {\"file\": \"apps/api/test/features/F12/inquiry-upload.test.ts\",\n  \"reason\": \"上げる先は本人と会社の添付の行・1 回だけの印・関門 C4 の署名つき上げ先を作る。中身の検査は契約の外の上げ終わりの受け口で、生成の試験の種では受け口を叩けない（K-950）\",\n  \"covers\": {\"test_post_inquiries_attachments_ok\": \"K950-API-001\", \"test_post_inquiries_attachments_shape\": \"K950-API-001\",\n             \"test_post_inquiries_attachments_rejected_401\": \"K950-API-004\", \"test_post_inquiries_attachments_rejected_403\": \"K950-API-004\",\n             \"test_post_inquiries_attachments_rejected_422\": \"K950-API-002\",\n             \"test_post_inquiries_attachments_rate_limited\": {\"file\": \"apps/api/test/features/F12/inquiry-create.test.ts\", \"mark\": \"K949-API-011\"},\n             \"test_post_inquiries_attachments_terms_pending\": {\"file\": \"apps/api/test/features/F1/terms.test.ts\", \"mark\": \"K53-API-005\"},\n             \"test_post_inquiries_attachments_session_unresolved\": {\"file\": \"apps/api/test/features/contract/k144-contract.test.ts\", \"mark\": \"K144-API-032\"}},\n  \"na\": {\"test_post_inquiries_attachments_too_large\": \"体は名前・種類・大きさの 3 つだけ。送る量の守り（1MB）は入口の共通（op.ts・K-144）\"}}}}\n```\n\n上限の行は入口の共通（op.ts の上限は口ごとに同じ仕組み）なので、K-949 の上限の行を当てる。作り手が出す名前に鍵を合わせる。",
-    "外に影響する手順": "1. DB に書く（求める口）：添付の行と印と置く参照を `app.inquiry_attachment_start` で作る［残る］— 失敗の行：K950-API-005（落ちたら行を作らない）。後片付け：使われずに期限が切れた行は残る（印が期限切れで使えず、問い合わせにも付けられない＝K-949 の検査前の 409）。消す仕組みは作らない（時間で動く仕組みは作らない・D-128.146 と同じ考え）\n2. 関門 C4 で上げ先に署名する（証跡 `object.presign_put`）— 失敗の行：K950-UP-009（記録）。署名が作れないときは 503（行は 1 のまま期限で使えなくなる）\n3. ブラウザが置き場に置く（関門 C4 の署名どおりの大きさと種類だけ・口を通らない）［残る］— 失敗の行：K950-UP-004（署名と違う体は置き場が 403 で断る）。**置き場に残る物**：上げたが上げ終わりを呼ばなかった物・上げ終わったが問い合わせを送らなかった物は置き場に残る（行は検査前のまま／持ち主なしのまま）。消す仕組みは作らない（運営の葉への申し送り）\n4. 上げ終わり：照らして合わなければ置き場の物を消す（関門 C4 の delete）— 失敗の行：K950-UP-003・004（消して受けない）\n5. DB に書く（上げ終わり）：検査の済んだ印・置き場の参照・証跡を 1 取引で書く — 失敗の行：K950-UP-008（落ちたら 503）。**後片付けの行**：K950-UP-008（置き場の物を C4 の delete で消し、置き場から読めない）",
-    "テスト仕様と確認の結果": "`apps/api/test/features/F12/inquiry-upload.test.ts`（本物の DB・偽の画面のログイン・一時のフォルダの置き場＝外の署名なし。上げ先はローカルの上げ先、上げ終わりは `upload-route.ts` の Hono を直に叩く。本番の S3 の署名は UP-011 が網に出ずに確かめる）\n\n### 状態 × 入口 × 利用者の状態\n\n| 対象の状態 | 入口 | 利用者の状態 | 結果 | 受け持ち | テスト |\n|---|---|---|---|---|---|\n| まだ上げていない | 小窓で選ぶ → 求める口 | 会社の人 | 201・行と印と上げ先 | このチケット | K950-API-001〜003 |\n| どれでも | 同じ | 先方の権限の人・ログインしていない | 403・401 | このチケット | K950-API-004 |\n| 印あり・期限内・置いた | 上げ先へ PUT → 上げ終わり | （印だけ） | 200・受ける・印が消える | このチケット | K950-UP-001・002・009 |\n| 中身が違う・大きさが違う・置いていない | 同じ | 同じ | 415・400・413・置き場から消す | このチケット | K950-UP-003・004 |\n| 印が違う・期限切れ・消した | 上げ終わり | 同じ | 404 | このチケット | K950-UP-005 |\n| 受けた印 | 上げ終わり・同時に 2 回 | 同じ | 404・1 回だけ受ける | このチケット | K950-UP-006・007 |\n| 照らした後に DB が落ちる | 上げ終わり | 同じ | 503・置き場から消す | このチケット | K950-UP-008 |\n| 検査済み | 問い合わせに付ける | 会社の人 | 付く（検査前は 409） | このチケット・K-949 | K950-UP-010 |\n| 本番の置き場 | 上げ先の署名 | — | 置き場の住所・大きさと種類を署名 | このチケット | K950-UP-011 |\n\n### 入力・失敗・操作の揺れ・守り\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K950-API-001 | 対象の状態 | 上げる先を求める | 201・鍵ちょうど 4（id・upload_url・done_url・expires_at）・upload_url はこの土台では口の住所の /api/uploads/local の下で印を含まない・done_url は /api/uploads/inquiry/<43 字>/done・行は問い合わせ用・持ち主なし・本人・検査前・置き場なし・置く参照は会社の名前空間・印は hash だけ・期限は 9〜10 分後で expires_at と同じ |\n| K950-API-002 | 入力 | 種類と大きさ | 6 つの種類は 201・text/html・0・10485761 は 422・10485760 は 201・断った分は行が増えない |\n| K950-API-003 | 入力 | 名前 | 「  ../../secret/画面.png 」は「画面.png」・「C:\\Users\\tanaka\\ログ.zip」は「ログ.zip」・「dir/」は「ファイル」 |\n| K950-API-004 | 利用者の状態 | 先方の人・ログインなし | 403・401・行が増えない |\n| K950-API-005 | 失敗 | DB が落ちる | 503 E-PAGE-003・行が増えない |\n| K950-UP-001 | 対象の状態 | 2MB の画像を上げて上げ終わり | 200 `{ id, size }`・検査の印と置く参照が storage_ref に入る・印が消える・置き場から同じ中身と種類が読める |\n| K950-UP-002 | 入力 | 6 つの種類の頭 | どれも 200 |\n| K950-UP-003 | 守り | 頭が違う | png と名乗って PDF の頭・ただの文字は 415 E-INQ-003・行は検査前のまま・置き場から消える |\n| K950-UP-004 | 入力 | 大きさ | 上げ先は署名の大きさと違う体（100 と名乗って 99）を 403。置き場に 99 が在れば上げ終わりは 400 E-INQ-004・10MB＋1 が在れば 413 E-INQ-004・置いていなければ 400 E-INQ-004。どれも置き場から消え storage_ref は空 |\n| K950-UP-005 | 守り | 印 | 知らない印・期限切れ・消した行の上げ終わりは 404・体に field と details が無い・検査の印が入らない |\n| K950-UP-006 | 時間の流れ | 2 回目 | 同じ印の 2 回目は 404・1 回目の参照と置き場の物は変わらない |\n| K950-UP-007 | 操作の揺れ | 同時に 2 回 | 200 と 404 が 1 つずつ・受けた記録は 1 行・置き場の物は残る |\n| K950-UP-008 | 失敗 | 照らした後の DB の失敗 | 503 E-PAGE-003・行は検査前のまま・置く参照に object.delete の記録が 1 行で、置き場から読めない |\n| K950-UP-009 | 守り | 記録 | object.presign_put（C4・大きさ）と inquiry_attachment.put（C4・添付の id・大きさと種類）が在り、名前の字が無い |\n| K950-UP-010 | 時間の流れ | 上げ終わる前と後 | 置き場に置いただけ（上げ終わり前）の添付で問い合わせると 409・上げ終わりの後は 201 |\n| K950-UP-011 | 守り | 本番の上げ先 | S3 の署名つき上げ先は置き場の住所（口の住所でない）・X-Amz-Expires 600・署名の頭に content-length・content-type・host |\n\n### テストの型の受け（分類 FILE・PERM）\n\n| 型 | どこで受けるか |\n|---|---|\n| TP-FILE-01 大きすぎる・種類が違う | K950-API-002（名乗り）・K950-UP-003・004（中身） |\n| TP-FILE-02 他人のファイル | 要らない：受け口は印だけで判定し、印は本人にだけ返る（他人の添付を付けられないのは K-949 の K949-API-005） |\n| TP-FILE-03 検査の前のファイル | K950-UP-010 |\n| TP-FILE-04 上げる途中で切れた・同時に上げる | K950-UP-004（大きさが足りない＝途中で切れた・置いていない）・K950-UP-007（同時）・K950-UP-008（後片付け） |\n| TP-FILE-05 消したファイル | K950-UP-005 |\n| TP-PERM-01 役が合わない人 | K950-API-004 |\n| TP-PERM-02 権限を外した直後 | 要らない：本人の口で権限の言葉を読まない |\n| TP-PERM-05 権限を付けた直後 | 要らない：本人の口で権限の言葉を読まない |\n| TP-PERM-03 他の会社の ID を指す | K950-UP-001（参照は本人の会社の名前空間だけ）。印のほかに会社を指す道が無い |\n| TP-PERM-04 一覧・数に混ざらない | 要らない：一覧の口を持たない |\n| G-11〜G-16 | G-11：置き場の在る・無しは関門 C4 の起動時の確かめ（assertApiStartup）が持つ。置き場の CORS（ブラウザの PUT）は K-1101 の頼み（申し送り）。G-12：K950-UP-005（期限切れの直後）・006（使った直後）。G-13：K950-UP-007。G-14：先方の人 K950-API-004（抜けた人は入口の共通 K-166）。G-15：K950-UP-004（途中で切れて足りない体を成功にしない）。G-16：体は口を通らない（UP-011）・上げ終わりは置き場から 1 つ読むだけで、DB の接続と鍵は最後の 1 取引だけ（体を読む間は持たない） |",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| DB（migration 1 本） | `packages/db/migrations/20261128005000_inquiry_attachments.sql`（上の「表と関数」）。一覧は `python3 scripts/ci/gen_migrations.py` |\n| 関門 C4 | `packages/storage/src/index.ts`：`ExternalSigner.presignPut`（任意）・`ObjectStore.presignPut`・`ObjectStore.acceptSignedPut`・証跡 `object.presign_put`。`s3.ts`：`s3Presigner(client, endpoint, bucket?)` に `presignPut`（bucket が無ければ持たない）。`local.ts` は変えない（acceptSignedPut がドライバの put を呼ぶ） |\n| 求める口 | `features/F12/inquiries/upload.ts`：名前を整える → 印を作る → `app.inquiry_attachment_start` を withTenant で呼ぶ → `objects.presignPut` → 201 `{ data: { id, upload_url, done_url, expires_at } }`（印はここで 1 回だけ返す・冪等の器に残さない＝Hook の `noIdempotency: true`）。署名が作れなければ行を消さずに 503 E-PAGE-003（行は期限で使えなくなる） |\n| 受け口 | `features/F12/inquiries/upload-route.ts`（上の「上げ終わりの確かめ」①〜⑥と、外の置き場が無いときのローカルの上げ先 `PUT /local` → `objects.acceptSignedPut`）・`sniff.ts`（`sniffOk(mime, head: Uint8Array): boolean`） |\n| 受け口を差す | `apps/api/src/server.ts`：`app.route(\"/api/uploads\", inquiryUploadRoute(hookDeps))` を 1 行・`s3Presigner` に `config.storage.bucket` を渡す |\n| 口の登録（K-326） | `apps/api/src/hooks/inquiry-upload.ts`（`inquiryUploadHooks`・`register`・fuzz は `\"same\"`：的は外に出さないメモリの置き場の HookDeps.objects を使う） |\n| 契約の断片 | `05_flow/screen_api.d/K-950.py`：`ERRORS_4XX` は足さない（求める口の断りは 401・403・422・429・503 の共通だけ）。住所として置く。`scripts/ci/contract_shape.d/K-950.py`（空の表） |\n| 誤りの正本 | `07_qa/test-specs/errors.d/K-950.json`：E-INQ-003（中身の種類が名乗った種類と違う・「このファイルは付けられません（画像・PDF・zip だけ）」・layers API）・E-INQ-004（大きさが違う・大きすぎる・上がっていない・「大きすぎて付けられません（1 つ 10MB まで・5 つまで）」＝下絵の字・layers UI・API）。source D-156.26 |\n| 登録先 | `07_qa/test-plan/ears-elsewhere.d/K-950.json`（下）・`scripts/ci/ci_scope.d/K-950.json`（data_links：`apps/api/src/hooks/inquiry-upload.ts`・`apps/api/src/features/F12/inquiries/upload*.ts`・`sniff.ts`・`packages/storage/src/index.ts`・`s3.ts` → この葉の試験。土台が受け口を動的 import で読む訳は K-949 の断片の reads_ok に在る） |\n| 生成物・文書 | `pnpm db:columns`。`03_architecture/ER図.md` の attachments の行に印と置く参照の 3 列（upload_token_hash・upload_expires_at・upload_ref）と「問い合わせの添付は受け口で検査してから置く」を書き足す |\n| 親 | `11_tickets/K-72.md` は触らない：K-1000 の試験 K1000-FL-006 が親の apis に利用者の口 14 本が在ることを見るので、親から口を外さない（親と葉の両方に書く形の扱いはまとめ役が決める・申し送り） |\n\n### 生成の試験（ears-elsewhere.d/K-950.json）\n\n```json\n{\"ops\": {\"uploadInquiryAttachment\": {\"file\": \"apps/api/test/features/F12/inquiry-upload.test.ts\",\n  \"reason\": \"上げる先は本人と会社の添付の行・1 回だけの印・関門 C4 の署名つき上げ先を作る。中身の検査は契約の外の上げ終わりの受け口で、生成の試験の種では受け口を叩けない（K-950）\",\n  \"covers\": {\"test_post_inquiries_attachments_ok\": \"K950-API-001\", \"test_post_inquiries_attachments_shape\": \"K950-API-001\",\n             \"test_post_inquiries_attachments_rejected_401\": \"K950-API-004\", \"test_post_inquiries_attachments_rejected_403\": \"K950-API-004\",\n             \"test_post_inquiries_attachments_rejected_422\": \"K950-API-002\",\n             \"test_post_inquiries_attachments_rate_limited\": {\"file\": \"apps/api/test/features/F12/inquiry-create.test.ts\", \"mark\": \"K949-API-011\"},\n             \"test_post_inquiries_attachments_terms_pending\": {\"file\": \"apps/api/test/features/F1/terms.test.ts\", \"mark\": \"K53-API-005\"},\n             \"test_post_inquiries_attachments_session_unresolved\": {\"file\": \"apps/api/test/features/contract/k144-contract.test.ts\", \"mark\": \"K144-API-032\"}},\n  \"na\": {\"test_post_inquiries_attachments_too_large\": \"体は名前・種類・大きさの 3 つだけ。送る量の守り（1MB）は入口の共通（op.ts・K-144）\"}}}}\n```\n\n上限の行は入口の共通（op.ts の上限は口ごとに同じ仕組み）なので、K-949 の上限の行を当てる。作り手が出す名前に鍵を合わせる。",
+    "外に影響する手順": "1. DB に書く（求める口）：添付の行と印と置く参照を `app.inquiry_attachment_start` で作る［残る］— 失敗の行：K950-API-005（落ちたら行を作らない）。後片付け：使われずに期限が切れた行は残る（印が期限切れで使えず、問い合わせにも付けられない＝K-949 の検査前の 409）。消す仕組みは作らない（時間で動く仕組みは作らない・D-128.146 と同じ考え）\n2. 関門 C4 で上げ先に署名する（証跡 `object.presign_put`）— 失敗の行：K950-UP-009（記録）。署名が作れないときは 503（行は 1 のまま期限で使えなくなる）\n3. ブラウザが置き場に置く（関門 C4 の署名どおりの大きさと種類だけ・口を通らない）［残る］— 失敗の行：K950-UP-004（署名と違う体は置き場が 403 で断る）。**置き場に残る物**：上げたが上げ終わりを呼ばなかった物・上げ終わったが問い合わせを送らなかった物は置き場に残る（行は検査前のまま／持ち主なしのまま）。消す仕組みは作らない（運営の葉への申し送り）\n4. 上げ終わり：照らして合わなければ置き場の物を消す（関門 C4 の delete）— 失敗の行：K950-UP-003・004（消して受けない）\n4b. 上げ終わり：照らした体を関門 C4 の put で新しい参照に置き直す［残る］— 失敗の行：K950-UP-012（置き場が落ちて読めない・置けないと 503・印は残りやり直せる）。同時の 2 回目で負けた側が置き直した物は、その側が消す（K950-UP-007）\n5. DB に書く（上げ終わり）：検査の済んだ印・新しい参照・証跡を 1 取引で書く — 失敗の行：K950-UP-008（落ちたら 503）。**後片付けの行**：K950-UP-008（置き直した物と上げ先の物を C4 の delete で消し、どちらも置き場に残らない）\n6. 受けた後に上げ先の物を消す（関門 C4 の delete）— 失敗の行：K950-UP-013（消すのが落ちても 200・受けた物は新しい参照から読める。上げ先の物は残る＝3 の「置き場に残る物」と同じ扱い）",
+    "テスト仕様と確認の結果": "`apps/api/test/features/F12/inquiry-upload.test.ts`（本物の DB・偽の画面のログイン・一時のフォルダの置き場＝外の署名なし。上げ先はローカルの上げ先、上げ終わりは `upload-route.ts` の Hono を直に叩く。本番の S3 の署名は UP-011 が網に出ずに確かめる）\n\n### 状態 × 入口 × 利用者の状態\n\n| 対象の状態 | 入口 | 利用者の状態 | 結果 | 受け持ち | テスト |\n|---|---|---|---|---|---|\n| まだ上げていない | 小窓で選ぶ → 求める口 | 会社の人 | 201・行と印と上げ先 | このチケット | K950-API-001〜003 |\n| どれでも | 同じ | 先方の権限の人・ログインしていない | 403・401 | このチケット | K950-API-004 |\n| 印あり・期限内・置いた | 上げ先へ PUT → 上げ終わり | （印だけ） | 200・受ける・印が消える | このチケット | K950-UP-001・002・009 |\n| 中身が違う・大きさが違う・置いていない | 同じ | 同じ | 415・400・413・置き場から消す | このチケット | K950-UP-003・004 |\n| 印が違う・期限切れ・消した | 上げ終わり | 同じ | 404 | このチケット | K950-UP-005 |\n| 受けた印 | 上げ終わり・同時に 2 回 | 同じ | 404・1 回だけ受ける | このチケット | K950-UP-006・007 |\n| 受けた後に同じ上げ先へ別の中身を置き直す | 上げ先へ PUT → 上げ終わり | 同じ | 受けた物は変わらない（新しい参照に在る）・2 回目は 404 | このチケット | K950-UP-001・006 |\n| 照らした後に DB が落ちる | 上げ終わり | 同じ | 503・置き直した物と上げ先の物を消す | このチケット | K950-UP-008 |\n| 置き場が落ちている | 上げ終わり | 同じ | 503・行は検査前・印は残る・戻ればやり直せる | このチケット | K950-UP-012 |\n| 受けた後に上げ先の物を消せない | 上げ終わり | 同じ | 200・受けた物は読める | このチケット | K950-UP-013 |\n| 検査済み | 問い合わせに付ける | 会社の人 | 付く（検査前は 409） | このチケット・K-949 | K950-UP-010 |\n| 本番の置き場 | 上げ先の署名 | — | 置き場の住所・大きさと種類を署名 | このチケット | K950-UP-011 |\n\n### 入力・失敗・操作の揺れ・守り\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K950-API-001 | 対象の状態 | 上げる先を求める | 201・鍵ちょうど 4（id・upload_url・done_url・expires_at）・upload_url はこの土台では口の住所の /api/uploads/local の下で印を含まない・done_url は /api/uploads/inquiry/<43 字>/done・行は問い合わせ用・持ち主なし・本人・検査前・置き場なし・置く参照は会社の名前空間・印は hash だけ・期限は 9〜10 分後で expires_at と同じ |\n| K950-API-002 | 入力 | 種類と大きさ | 6 つの種類は 201・text/html・0・10485761 は 422・10485760 は 201・断った分は行が増えない |\n| K950-API-003 | 入力 | 名前 | 「  ../../secret/画面.png 」は「画面.png」・「C:\\Users\\tanaka\\ログ.zip」は「ログ.zip」・「dir/」は「ファイル」 |\n| K950-API-004 | 利用者の状態 | 先方の人・ログインなし | 403・401・行が増えない |\n| K950-API-005 | 失敗 | DB が落ちる | 503 E-PAGE-003・行が増えない |\n| K950-UP-001 | 対象の状態 | 2MB の画像を上げて上げ終わり | 200 `{ id, size }`・検査の印が入り印が消える・storage_ref は会社の名前空間の新しい参照（`tenants/<会社>/<uuid>`・上げ先の参照と違う）で、そこから同じ中身と種類が読める・上げ先の物は消え object.delete の記録が 1 行 |\n| K950-UP-002 | 入力 | 6 つの種類の頭 | どれも 200 |\n| K950-UP-003 | 守り | 頭が違う | png と名乗って PDF の頭・ただの文字は 415 E-INQ-003・行は検査前のまま・置き場から消える |\n| K950-UP-004 | 入力 | 大きさ | 上げ先は署名の大きさと違う体（100 と名乗って 99）を 403。置き場に 99 が在れば上げ終わりは 400 E-INQ-004・10MB＋1 が在れば 413 E-INQ-004・置いていなければ 400 E-INQ-004。どれも置き場から消え storage_ref は空 |\n| K950-UP-005 | 守り | 印 | 知らない印・期限切れ・消した行の上げ終わりは 404・体に field と details が無い・検査の印が入らない |\n| K950-UP-006 | 時間の流れ | 受けた後の置き直しと 2 回目 | 受けた後に期限内の同じ上げ先へ同じ大きさの別の中身を PUT しても（200 か 403）、同じ印の 2 回目は 404・storage_ref と、そこから読める中身は 1 回目のまま |\n| K950-UP-007 | 操作の揺れ | 同時に 2 回 | 200 と 404 が 1 つずつ・受けた記録は 1 行・storage_ref から中身が読める・負けた側が置き直した物と上げ先の物は残らない（object.put の記録のうち消していない物は storage_ref だけ） |\n| K950-UP-008 | 失敗 | 置き直した後の DB の失敗 | 503 E-PAGE-003・行は検査前のまま・上げ先の参照に object.delete の記録が 1 行で読めない・置き直した物も消えている（object.put の記録のうち消していない物が 0） |\n| K950-UP-009 | 守り | 記録 | object.presign_put（C4・大きさ）と inquiry_attachment.put（C4・添付の id・大きさと種類）が在り、名前の字が無い |\n| K950-UP-010 | 時間の流れ | 上げ終わる前と後 | 置き場に置いただけ（上げ終わり前）の添付で問い合わせると 409・上げ終わりの後は 201 |\n| K950-UP-012 | 失敗 | 置き場が落ちている | 読む（get）か置き直す（put）が投げると 503 E-PAGE-003・行は検査前のまま（storage_ref 空）・印は残る・上げ先の物は残る・置き直した物は残らない。置き場が戻って同じ上げ終わりを呼ぶと 200 で同じ中身が読める |\n| K950-UP-013 | 失敗 | 受けた後の上げ先の消しの失敗 | 上げ先の物を消す（delete）が投げても 200・検査の印が入り、storage_ref から同じ中身が読める |\n| K950-UP-011 | 守り | 本番の上げ先 | S3 の署名つき上げ先は置き場の住所（口の住所でない）・X-Amz-Expires 600・署名の頭に content-length・content-type・host |\n\n### テストの型の受け（分類 FILE・PERM）\n\n| 型 | どこで受けるか |\n|---|---|\n| TP-FILE-01 大きすぎる・種類が違う | K950-API-002（名乗り）・K950-UP-003・004（中身） |\n| TP-FILE-02 他人のファイル | 要らない：受け口は印だけで判定し、印は本人にだけ返る（他人の添付を付けられないのは K-949 の K949-API-005） |\n| TP-FILE-03 検査の前のファイル | K950-UP-010 |\n| TP-FILE-04 上げる途中で切れた・同時に上げる | K950-UP-004（大きさが足りない＝途中で切れた・置いていない）・K950-UP-007（同時）・K950-UP-008・012・013（後片付け・置き場が落ちる） |\n| TP-FILE-05 消したファイル | K950-UP-005 |\n| TP-PERM-01 役が合わない人 | K950-API-004 |\n| TP-PERM-02 権限を外した直後 | 要らない：本人の口で権限の言葉を読まない |\n| TP-PERM-05 権限を付けた直後 | 要らない：本人の口で権限の言葉を読まない |\n| TP-PERM-03 他の会社の ID を指す | K950-UP-001（参照は本人の会社の名前空間だけ）。印のほかに会社を指す道が無い |\n| TP-PERM-04 一覧・数に混ざらない | 要らない：一覧の口を持たない |\n| G-11〜G-16 | G-11：置き場の在る・無しは関門 C4 の起動時の確かめ（assertApiStartup）が持つ。置き場の CORS（ブラウザの PUT）は K-1101 の頼み（申し送り）。G-12：K950-UP-005（期限切れの直後）・006（使った直後・期限内の置き直し）。G-13：K950-UP-007。G-14：先方の人 K950-API-004（抜けた人は入口の共通 K-166）。G-15：K950-UP-004（途中で切れて足りない体を成功にしない）・K950-UP-012（置き場が落ちたのを成功にしない）。G-16：体は口を通らない（UP-011）・上げ終わりは置き場から 1 つ読むだけで、DB の接続と鍵は最後の 1 取引だけ（体を読む間は持たない） |",
     "前からの試験を替えた所": "attachments の列を足し、server.ts に受け口を 1 行足すので、表の名前と受け口の道・作る口を読む前からの試験を探した。\n\n```search\ngit grep -l -E \"uploadInquiryAttachment|/api/uploads|upload_token|inquiries/attachments|s3Presigner|ExternalSigner\" -- 'apps/api/test' 'packages/db/test' 'packages/storage/test' 'scripts/ci/*_test.py' ':!apps/api/test/generated/*' ':!apps/api/test/features/F12/*'\n7\n```\n\n- scripts/ci/k1000_flow_test.py（K-1000）: 替えない — 親 K-72 の apis に利用者の口の名前が在ることを見る。この葉は口の名前を変えない（親から外すのは K-1000 の試験の形に合わせてまとめ役が決める・申し送り）\n- scripts/ci/k948_inquiry_contract_test.py（K-948）: 替えない — 契約の uploadInquiryAttachment の入力と答えの欄（done_url を含む 4 欄は K-948 が決めた）・関門を読むだけ。この葉は形を変えない\n- `s3Presigner`・`ExternalSigner` を使う前からの試験（apps/api/test/features/F3/connect-pc.test.ts・F3/k133-release-wire.test.ts・k133_release_private.test.ts・features/contract/k144-contract.test.ts・features/fixture.ts の signer の型）: 替えない — `presignGet` と `s3Presigner(client, endpoint)` の 2 つの引数の呼び方はそのまま（bucket は 3 つ目の任意の引数）。`ExternalSigner.presignPut` は任意（?）なので、`presignGet` だけを持つ差し替えの signer（fixture.ts）も型が通る。fixture の signer が在ると上げ先は外の署名になるが、その試験は添付を上げない\n- attachments を読む前からの試験（会話の資料の `apps/api/test/agent*.test.ts` 系・場合表）は、列を足すだけ（既定 null）で今の行の答えは変わらない。server.ts の起動の試験（`apps/api/test/server*.test.ts`）は道を数えないので替えない",
-    "決定ログ（足す行）": "- なし（決めは K-940 が §156 に運ぶ：D-156.11・26）\n- 切る段の決め（作り方・この md に残す・まとめ役の決め 2026-11-23）：10MB のまま、体はブラウザが置き場へ直に送る（関門 C4 が大きさと種類を入れて署名した上げ先・口＝Vercel の関数の体の上限 4.5MB を通さない）。上げ終わりで口が置き場の物の頭と大きさを照らしてから受ける（印 1 回・10 分・hash だけを持つ）。「検査」は種類（頭のバイト）と大きさの照らし（D-029 のまま中身の検査はしない）",
+    "決定ログ（足す行）": "- なし（決めは K-940 が §156 に運ぶ：D-156.11・26）\n- 切る段の決め（作り方・この md に残す・まとめ役の決め 2026-11-23）：10MB のまま、体はブラウザが置き場へ直に送る（関門 C4 が大きさと種類を入れて署名した上げ先・口＝Vercel の関数の体の上限 4.5MB を通さない）。上げ終わりで口が置き場の物の頭と大きさを照らしてから受ける（印 1 回・10 分・hash だけを持つ）。「検査」は種類（頭のバイト）と大きさの照らし（D-029 のまま中身の検査はしない）\n- PM の決め（2026-11-24・pm-decisions・Q23 のレビューの穴）：上げ終わりで照らした体を関門 C4 の put で新しい参照に置き直し、storage_ref はその新しい参照・上げ先の物は消す（案 A。上げ先の URL は期限まで使えて取り消せないので、照らした後の置き直しで D-156.11 を外せないように）。置き場が落ちていたら 503 E-PAGE-003",
     "リスク": "- 置き場の CORS がブラウザの PUT を許していないと、本番で上げられない（手元の試験はローカルの上げ先で緑になる）→ 環境の準備（K-1101）で置き場の CORS に画面の住所の PUT・content-type を許す手順を足す（申し送り）。統合（K-999）で本物の置き場に上げる\n- 期限の切れた行・上げ終わらなかった置き場の物がたまる → 1 人あたり 1 分 60 回の上限で増え方は絞られる。たまり方が問題になったら運営の葉で片付けを切る（今は作らない）",
-    "申し送り": "- K-953：① 求める口 → ② `upload_url` に `PUT`（体はファイル・`content-type` は名乗った種類・置き場へ直に送る）→ ③ 2xx なら `done_url` に `POST`（体なし）→ 200 で「付いた」。② が 2xx でない・③ が 413／400 E-INQ-004・415 E-INQ-003 は行の理由の字に出す\n- K-952：返事の添付も同じ求める口と上げ終わりを使う（付けるときの確かめは K-949 と同じ関数の形）\n- K-949：「検査の済んだ印」は上げ終わり（done）の後に入る。付ける側の確かめ（`scanned_at` が在る・`storage_ref` が在る）は今のまま。置き場に置いただけ（上げ終わり前）の添付は 409 のまま（K950-UP-010）\n- K-948：契約の答え `InquiryAttachmentUpload`（`done_url` を含む 4 欄）は K-948 が持つ。この葉は形を変えない\n- K-1101（環境の準備）：staging・本番の置き場に CORS（画面の住所から PUT・`content-type`・`content-length`）を許す手順と、確かめ方（ブラウザから 1 回上げる）を足す（まとめ役に頼む）\n- K-973（運営）：運営が添付を開くときは、置き場の参照から C4 の期限つき URL を出す（行の守りは運営の関数の中で見る）。上げ終わらなかった置き場の物・持ち主の無い添付が残る（片付けを切るなら運営の葉で）",
+    "申し送り": "- K-953：① 求める口 → ② `upload_url` に `PUT`（体はファイル・`content-type` は名乗った種類・置き場へ直に送る）→ ③ 2xx なら `done_url` に `POST`（体なし）→ 200 で「付いた」。② が 2xx でない・③ が 413／400 E-INQ-004・415 E-INQ-003 は行の理由の字に出す\n- K-952：返事の添付も同じ求める口と上げ終わりを使う（付けるときの確かめは K-949 と同じ関数の形）\n- K-949：「検査の済んだ印」は上げ終わり（done）の後に入る。付ける側の確かめ（`scanned_at` が在る・`storage_ref` が在る）は今のまま。置き場に置いただけ（上げ終わり前）の添付は 409 のまま（K950-UP-010）\n- K-948：契約の答え `InquiryAttachmentUpload`（`done_url` を含む 4 欄）は K-948 が持つ。この葉は形を変えない\n- K-1101（環境の準備）：staging・本番の置き場に CORS（画面の住所から PUT・`content-type`・`content-length`）を許す手順と、確かめ方（ブラウザから 1 回上げる）を足す（まとめ役に頼む）\n- K-973（運営）：運営が添付を開くときは、`attachments.storage_ref`（上げ終わりで置き直した新しい参照・`upload_ref` ではない）から C4 の期限つき URL を出す（行の守りは運営の関数の中で見る）。上げ終わらなかった置き場の物・持ち主の無い添付が残る（片付けを切るなら運営の葉で）",
     "代表に聞くこと": "- #7 代表の答え 2026-11-23（D-156.26）（添付は 1 つ 10MB・5 つまで・画像と PDF と zip・画面の写しは自動で撮らない）",
-    "見込み": "1 時間（実測なし・仮）。試験の行は 16 行（上限 30）。"
+    "見込み": "1 時間（実測なし・仮）。試験の行は 18 行（上限 30）。"
    },
    "file": "11_tickets/K-950.md"
   },
@@ -25851,7 +25851,9 @@
     "apps/web/tests/k/k957-service-bands.spec.ts",
     "apps/web/test/k957-bands-shape.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-943",
     "K-955",
@@ -26032,7 +26034,9 @@
     "apps/api/test/features/F12/billing-contact.test.ts",
     "apps/api/test/generated/patch_workspace_billing_contact.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-958",
     "段8:K-461"
@@ -26121,7 +26125,9 @@
     "apps/web/tests/k/billing-mock.ts",
     "apps/web/test/k960-notice-text.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-943",
     "K-956",
@@ -26308,7 +26314,9 @@
     "apps/web/tests/k/k962-plan-change.spec.ts",
     "apps/web/test/k962-plan-shape.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-943",
     "K-956",
@@ -26538,7 +26546,7 @@
    "assignee": "実装",
    "due": "2026-12-11",
    "estimate_hours": "1",
-   "estimate_basis": "実測なし・仮。形の近い K-956（外枠の中の画面を口につなぐ・読む口 3 本・形の関数・部品に任意の props・試験 16 行・見込み 1）から引いた：頁と入れ物 10 分・読む口 2 本と URL の読み書き 15 分・答え → 部品の値 ws-list-shape.ts 15 分・部品に任意の props（上の数・絞り込み・探す・並び・行き先）5 分・試験 21 行を流して直す 15 分。部品とモックは K-941 が運ぶ（この見込みに入れない）",
+   "estimate_basis": "実測なし・仮。形の近い K-956（外枠の中の画面を口につなぐ・読む口 3 本・形の関数・部品に任意の props・試験 16 行・見込み 1）から引いた：頁と入れ物 10 分・読む口 2 本と URL の読み書き 15 分・答え → 部品の値 ws-list-shape.ts 15 分・部品に任意の props（上の数・絞り込み・探す・並び・行き先）5 分・試験 23 行を流して直す 15 分。部品とモックは K-941 が運ぶ（この見込みに入れない）",
    "decisions": [
     "D-156.72",
     "D-156.1",
@@ -26594,22 +26602,22 @@
    ],
    "sections": {
     "目的": "運営が朝 `/ops` を開いたとき、全社の数と、気にかける会社が上に来た一覧を見て、絞り込み・探す・並べ替えで目当ての会社に着けるようにする（行為 A60・用事 J15）。名前を押すと 1 社の画面（K-971）へ移る。\n\n- 頁 `/ops`：運営の入れ物（K-946 の layout・運営の外枠）の中。本文は下絵 op-list・op-list-empty の字と形\n- 上の数と絞り込みの数は getOpsShell（K-946 の外枠と同じ鍵で 1 回・D-156.4）。一覧は listOpsWorkspaces（数と種類だけ・D-156.3）\n- 絞り込み・探す・並びは **URL に持つ**（`view`・`plan`・`sort`・`q`。既定の値は書かない）。直に開いても、戻る・進むでも同じ状態",
-    "完了の条件": "- [ ] 下の表の 21 行（K965-UI-001〜016・K965-UN-001〜005）が緑：`apps/web/tests/k/k965-ws-list.spec.ts`・`apps/web/test/k965-ws-list-shape.test.ts`（画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）\n- [ ] モック /dev/mock/f12-ops の op-list・op-list-empty と本番が幅 375・768・1440 で同じ（K965-UI-001・002・stage2-match.ts の matchMock）\n- [ ] 実装した全部の操作要素（絞り込みの札 7 つ・探す欄・並び・名前のリンク・探す欄を空にする・もう一度）を実ブラウザで 1 回は押した\n- [ ] `npx tsc --noEmit -p apps/web` が通る・デザインの検査 G37・G72 が緑\n- [ ] 手元の CI（このチケットの範囲）が緑",
-    "前提と制約": "分類: LIST, XSS\n\n- **代表の答え 2026-11-23（D-156.24 を D-156.72 で改めた）**：気にかけるの並びは 期限を過ぎた請求 → 止まった実行 → PC（並べるのは口・K-963。画面は口の順のまま）。上限に近い会社は気にかけるに出さない（D-156.72・answer=1e8672e4346c・下絵の「上限が近い」「上限の 90%」の字も外した）\n- **道**：`app/(ops)/ops/page.tsx`（K-946 が置いた見出しだけの頁を、`<WsListScreen />` を描く頁に替える）。入れ物（layout・外枠・入っていない人の扱い）は K-946 のまま\n- **読む（`use-ops-workspaces.ts`）**：一覧は `GET /api/v1/ops/workspaces`（Bearer は K-946 の `use-ops-shell.ts` と同じ取り方）・鍵 `[\"k965\",\"workspaces\", view, plan, sort, q]`。外枠の数は K-946 の `useOpsShell()`（同じ鍵＝二重に呼ばない）。どれも `retry: false`・窓に戻っても読み直さない・StrictMode でも 1 回（K965-UI-003）。問い合わせには既定でない値だけを付ける（`toSearch` と同じ）\n- **URL の読み書き（`ws-list-shape.ts` の `listQuery`・`toSearch`）**：view は all・attention・stopped・closing（既定 all）／plan は free・team・business（既定なし）／sort は attention・members・runs（既定 attention）／q は前後の空白を落として 100 字まで。**知らない値は既定に戻す**（口に送って 422 にしない・K965-UI-011）。書くときは view・plan・sort・q の順で既定の値を省く。札・並び・探す（Enter）で `router.replace` でなく `router.push`（戻るで前の絞り込みに戻る）\n- **答え → 部品の値（`ws-list-shape.ts`・画面の外の純粋な関数・`@/` を読まない）**（K-1006 の「画面が使う答えの形」）：\n  - `wsRowView(row, now)` → 部品の `WsRow`：admin は `管理者 <名前>`（ワークスペースの名前が管理者の名前と同じなら「個人」）・plan は plan_name・people は `<数> / <上限>`（上限が無ければ数だけ。数は口の人数をそのまま出す：K-963 の数え方が「ゲストを数えない＝社内の人」に直るので、下絵の「いま / 上限」は社内の人の数と上限の意味になる。見本 ops-answers.ts の数と K965-UN-001 の字は変わらない）・pc は `<つながる> / <人数>`・runs は 3 桁ごとのコンマ・**止めている会社の pc と runs は「—」**・care は請求（overdue）を除いた最初の気にかけること（stuck「止まった実行 N」・pc「PC がまだ N 日」・知らない種類（前の limit を含む）と無しは「—」）・bill は overdue なら N 日が 30 未満で「期限を過ぎた N 日」・30 以上で「未入金 <N÷30 の切り捨て> か月」／paid「払われた」／unpaid「お支払い待ち」／null「—」・status と tone は active「使っている」success／stopped「止めている（MM/DD〜）」danger（日本時間）／closing「やめる手続き中（あと <14 − 経った日数> 日）」warning（0 より下は 0）\n  - `statsView(shell)`：total・使っている（value active・sub「止めている N ・ やめる手続き中 N」）・気にかける・今月の実行（value はコンマ・sub は prev_ratio が 1 より大きければ「先月より N% 多い」・小さければ「先月より N% 少ない」・null なら sub なし）・期限を過ぎた請求（「N 件」・sub「¥ N（税込）」・invoices が null なら value「—」で sub なし）・札の数（chips）\n- **部品に足す物（見た目と並びは変えない・任意の props だけ・K-956 の形）**：`views-list.tsx` の `WsListPage` に `total`・`stats`・`chips`（数と押した印と押したときの関数）・`plans`（数・押した印・関数）・`onQuery`（探す欄の Enter・欄は読むだけでなく書ける形に）・`sort`・`onSort`（部品の並びの値 care・people・runs ↔ 口の値 attention・members・runs の読み替えは入れ物が持つ）・`rowHref`（行の名前の行き先・既定は今の `/dev/mock/f12-ops/op-ws`）・`onClear`（探す欄を空にする）。渡さない呼び方（モック）は今の見た目のまま\n- **照合が使えなかった登録の帯**（op-list-pwned）の持ち主は K-995。この葉は `pwned` を渡さない（帯を出すのは K-995 が入るとき）\n- **読めない**：どちらかの口が 503・網の切れ・形が違うなら、本文は読めなかった旨（ErrorState E-PAGE-007・「もう一度」で 2 本を読み直す）。ふつうに見せない（G-15）。外枠の数の印の扱いは K-946 のまま\n- 画面の字は下絵が正（「ワークスペース」「Kaname を使っているワークスペース ・ N」「気にかける」「止めている」「やめる手続き中」「探す欄を空にする」）。「取引先」「業務の型」「書き出し」を出さない・書き出すボタンを作らない（D-156.13・D-156.16）。設計の言葉・内部 ID を出さない（D-156.18）\n- 表は置き場の幅で出し分ける（K-941 の `resp-table`・D-156.14）",
+    "完了の条件": "- [ ] 下の表の 21 行（K965-UI-001〜016・K965-UN-001〜005）が緑：`apps/web/tests/k/k965-ws-list.spec.ts`・`apps/web/test/k965-ws-list-shape.test.ts`（画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）\n- [ ] モック /dev/mock/f12-ops の op-list・op-list-empty と本番が幅 375・768・1440 で同じ（K965-UI-001・002・stage2-match.ts の matchMock）\n- [ ] 実装した全部の操作要素（絞り込みの札 7 つ・探す欄・並び・名前のリンク・探す欄を空にする・絞り込みを『すべて』に戻す・もう一度）を実ブラウザで 1 回は押した\n- [ ] `npx tsc --noEmit -p apps/web` が通る・デザインの検査 G37・G72 が緑\n- [ ] 手元の CI（このチケットの範囲）が緑",
+    "前提と制約": "分類: LIST, XSS\n\n- **代表の答え 2026-11-23（D-156.24 を D-156.72 で改めた）**：気にかけるの並びは 期限を過ぎた請求 → 止まった実行 → PC（並べるのは口・K-963。画面は口の順のまま）。上限に近い会社は気にかけるに出さない（D-156.72・answer=1e8672e4346c・下絵の「上限が近い」「上限の 90%」の字も外した）\n- **道**：`app/(ops)/ops/page.tsx`（K-946 が置いた見出しだけの頁を、`<WsListScreen />` を描く頁に替える）。入れ物（layout・外枠・入っていない人の扱い）は K-946 のまま\n- **読む（`use-ops-workspaces.ts`）**：一覧は `GET /api/v1/ops/workspaces`（Bearer は K-946 の `use-ops-shell.ts` と同じ取り方）・鍵 `[\"k965\",\"workspaces\", view, plan, sort, q]`。外枠の数は K-946 の `useOpsShell()`（同じ鍵＝二重に呼ばない）。どれも `retry: false`・窓に戻っても読み直さない・StrictMode でも 1 回（K965-UI-003）。問い合わせには既定でない値だけを付ける（`toSearch` と同じ）\n- **URL の読み書き（`ws-list-shape.ts` の `listQuery`・`toSearch`）**：view は all・attention・stopped・closing（既定 all）／plan は free・team・business（既定なし）／sort は attention・members・runs（既定 attention）／q は前後の空白を落として 100 字まで。**知らない値は既定に戻す**（口に送って 422 にしない・K965-UI-011）。書くときは view・plan・sort・q の順で既定の値を省く。札・並び・探す（Enter）で `router.replace` でなく `router.push`（戻るで前の絞り込みに戻る）\n- **答え → 部品の値（`ws-list-shape.ts`・画面の外の純粋な関数・`@/` を読まない）**（K-1006 の「画面が使う答えの形」）：\n  - `wsRowView(row, now, money = true)` → 部品の `WsRow`（**money が false なら bill はいつも「—」**・下）：admin は `管理者 <名前>`（ワークスペースの名前が管理者の名前と同じなら「個人」）・plan は plan_name・people は `<数> / <上限>`（上限が無ければ数だけ。数は口の人数をそのまま出す：K-963 の数え方が「ゲストを数えない＝社内の人」に直るので、下絵の「いま / 上限」は社内の人の数と上限の意味になる。見本 ops-answers.ts の数と K965-UN-001 の字は変わらない）・pc は `<つながる> / <人数>`・runs は 3 桁ごとのコンマ・**止めている会社の pc と runs は「—」**・care は請求（overdue）を除いた最初の気にかけること（stuck「止まった実行 N」・pc「PC がまだ N 日」・知らない種類（前の limit を含む）と無しは「—」）・bill は overdue なら N 日が 30 未満で「期限を過ぎた N 日」・30 以上で「未入金 <N÷30 の切り捨て> か月」／paid「払われた」／unpaid「お支払い待ち」／null「—」・status と tone は active「使っている」success／stopped「止めている（MM/DD〜）」danger（日本時間）／closing「やめる手続き中（あと <14 − 経った日数> 日）」warning（0 より下は 0）\n  - **お金を持たない運営の人には各行の請求の欄も隠す**（代表の答え 2026-11-24・answer=0202efe3c482・上の数の「期限を過ぎた請求」と同じ扱い＝D-156.67）：入れ物は `money = shell.invoices !== null`（上の数と同じ印・K-963 が caps の money で invoices を null にする）を `wsRowView` に渡し、money が false なら bill を「—」（期限を過ぎた N 日・未入金 N か月・払われた・お支払い待ちを出さない）。欄の枠は出したまま（D-145.9）。外枠の口がまだ答えていない間も false（請求を見せてから消さない）。care は今も請求を除くので変わらない\n  - `statsView(shell)`：total・使っている（value active・sub「止めている N ・ やめる手続き中 N」）・気にかける・今月の実行（value はコンマ・sub は prev_ratio が 1 より大きければ「先月より N% 多い」・小さければ「先月より N% 少ない」・null なら sub なし）・期限を過ぎた請求（「N 件」・sub「¥ N（税込）」・invoices が null なら value「—」で sub なし）・札の数（chips）\n- **部品に足す物（見た目と並びは変えない・任意の props だけ・K-956 の形）**：`views-list.tsx` の `WsListPage` に `total`・`stats`・`chips`（数と押した印と押したときの関数）・`plans`（数・押した印・関数）・`onQuery`（探す欄の Enter・欄は読むだけでなく書ける形に）・`sort`・`onSort`（部品の並びの値 care・people・runs ↔ 口の値 attention・members・runs の読み替えは入れ物が持つ）・`rowHref`（行の名前の行き先・既定は今の `/dev/mock/f12-ops/op-ws`）・`onClear`（探す欄を空にする）・`empty`（0 件の出し分け：`\"search\"`＝今の「「<q>」に合うワークスペースはありません」と［探す欄を空にする］／`\"filter\"`＝下の絞り込みだけの 0 件）・`onResetFilter`（絞り込みを『すべて』に戻す）。渡さない呼び方（モック）は今の見た目のまま\n- **絞り込みだけで 0 件**（代表の答え 2026-11-24・answer=362f2b890065）：q が空で view か plan があり、一覧が 0 件なら、0 件の字は「この絞り込みに合うワークスペースはありません」、ボタンは［絞り込みを『すべて』に戻す］（［探す欄を空にする］は出さない・本文の案内の字は出さない）。押すと view を all に・plan を外して `router.push`（sort はそのまま）。q があるときは絞り込みがあっても今の「探して 0 件」のまま\n- **照合が使えなかった登録の帯**（op-list-pwned）の持ち主は K-995。この葉は `pwned` を渡さない（帯を出すのは K-995 が入るとき）\n- **読めない**：どちらかの口が 503・網の切れ・形が違うなら、本文は読めなかった旨（ErrorState E-PAGE-007・「もう一度」で 2 本を読み直す）。ふつうに見せない（G-15）。外枠の数の印の扱いは K-946 のまま\n- 画面の字は下絵が正（「ワークスペース」「Kaname を使っているワークスペース ・ N」「気にかける」「止めている」「やめる手続き中」「探す欄を空にする」）。「取引先」「業務の型」「書き出し」を出さない・書き出すボタンを作らない（D-156.13・D-156.16）。設計の言葉・内部 ID を出さない（D-156.18）\n- 表は置き場の幅で出し分ける（K-941 の `resp-table`・D-156.14）",
     "依存の理由": "- K-941: 要る — 部品（`WsListPage`・`Stat`・`Chip`・`RespTable`）とモック /dev/mock/f12-ops の op-list・op-list-empty。同じ `views-list.tsx` に任意の props を足す\n- K-946: 要る — 頁 `/ops` の入れ物（layout・運営の外枠・ログイン）と `useOpsShell()`（同じ鍵）。同じ `app/(ops)/ops/page.tsx` を替える（K-946 の後）\n- K-963: 要る — 2 本の口の振る舞い（数・並び・絞り込み）。画面の試験は口を差し替えるが、本物の結線は K-963 の後でないと押せない（完了の条件の「実ブラウザで押した」）\n- K-1006: 要る — 2 本の答えの形（生成した型 `packages/contracts` を画面が読む）。sort の値は K-963 の申し送りで `attention・members・runs` に直った後",
     "目録で探した結果": "- 使う：K-941 の部品・K-946 の入れ物と `useOpsShell`・`call`（lib/api/call.ts）か K-946 の Bearer の取り方・`ErrorState`・`PAGE_ERROR`（components/k）・`@tanstack/react-query`・`next/navigation` の `useSearchParams`・`useRouter`\n- 使う（試験）：`stage2-match.ts`（matchMock・base を `/dev/mock/f12-ops` に）・`f12-mock-kit.ts`（FORBIDDEN・overflowX）・`scripts/ci/fidelity_compare.mjs`\n- 作る：入れ物 `ws-list-screen.tsx`・読む `use-ops-workspaces.ts`・形 `ws-list-shape.ts`。試験の道具 `ops-mock.ts`（運営の口の差し替えとログイン・K-971 ほかの運営の画面の葉も使う）と `ops-answers.ts`（答えの見本・画面の外の試験も読む）。探したが同じ形の物は無い（顧客の側の一覧の画面は顧客の外枠と会社の文脈で動く）",
     "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 頁 | `app/(ops)/ops/page.tsx` → `<WsListScreen />`（\"use client\" は入れ物の側） |\n| 入れ物 | `features/F12/ops/ws-list-screen.tsx`：URL を `listQuery` で読み → 2 本を読む → `WsListPage` に `statsView`・`wsRowView` の値と押したときの関数（`router.push(toSearch(...))`）を渡す・読めないは ErrorState |\n| 読む・形 | `use-ops-workspaces.ts`・`ws-list-shape.ts`（前提と制約） |\n| 部品に口を足す | `views-list.tsx`（任意の props だけ） |\n| CI の範囲の地図 | `scripts/ci/ci_scope.d/K-965.json`：`data_links` に `{\"paths\": [\"apps/web/features/F12/ops/ws-list-*\", \"apps/web/features/F12/ops/use-ops-workspaces.ts\", \"apps/web/features/F12/ops/views-list.tsx\", \"apps/web/app/(ops)/ops/page.tsx\"], \"tests\": [\"apps/web/tests/k/k965-ws-list.spec.ts\", \"apps/web/test/k965-ws-list-shape.test.ts\"]}`・`reads_ok` に試験が読む物（`scripts/ci/fidelity_compare.mjs`・`apps/web/features/F12/ops/ops-sample.ts`） |\n| 画面を目で 1 回 | 3 幅（375・768・1440）で一覧と 0 件を見る（人が確かめる・数えない） |",
     "外に影響する手順": "- なし — 読む口 2 本を呼ぶだけ。外へ送る・知らせる手順を持たない（画面の失敗は K965-UI-012）",
-    "テスト仕様と確認の結果": "`apps/web/tests/k/k965-ws-list.spec.ts`（実 Chrome・運営のログインは仮の認証器・運営の口は網の手前で差し替え `ops-mock.ts`）と `apps/web/test/k965-ws-list-shape.test.ts`（画面の外の純粋な関数）。答えの形は K-1006（違えば `ops-answers.ts` だけを合わせる）\n\n### 状態 × 入口 × 利用者の状態\n\n| 対象の状態 | 入口 | 利用者の状態 | 結果 | 受け持ち・テスト |\n|---|---|---|---|---|\n| 8 社（気にかける 3・止めている 1・やめる 1） | 直に /ops | ログイン中の運営の人 | 上の数・8 行・口 2 本を 1 回ずつ | K965-UI-001・003・UN-001・004 |\n| 探して 0 件 | /ops?q=ほしの | 同じ | 0 件の字・空にする | K965-UI-002・010 |\n| 絞り込み・探す・並び | 札・欄・並びを押す | 同じ | URL と口の問い合わせ | K965-UI-005〜008 |\n| 絞り込んだ URL | 直に開く・戻る | 同じ | 同じ状態で 1 回 | K965-UI-009 |\n| 知らない値の URL | 古いリンク・手で書いた | 同じ | 既定に戻す | K965-UI-011・UN-005 |\n| 読めない | 開く | 同じ | 読めなかった旨・もう一度 | K965-UI-012 |\n| お金を持たない人 | 開く | caps に money が無い | 期限を過ぎた請求は — | K965-UI-013・UN-004 |\n| 1 社へ | 名前を押す | 同じ | /ops/tenants/<id> | K965-UI-004 |\n| ログインしていない・顧客の人 | 直に /ops | — | 入れ物の共通の扱い（ログインへ） | K-946 |\n\n### 行の表\n\n| 行 ID | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K965-UI-001 | 画面 | モックと同じ | op-list × 幅 375・768・1440：見出し・上の数・札・探す・表か組・注の位置と大きさと字がモックと同じ（matchMock の bad が 0） |\n| K965-UI-002 | 画面 | 0 件がモックと同じ | op-list-empty × 3 幅で同じ・「「ほしの」に合うワークスペースはありません」 |\n| K965-UI-003 | 対象の状態 | 開く | 8 行・一覧の口は問い合わせなしで 1 回・外枠の口 1 回・見出しの下「Kaname を使っているワークスペース ・ 48」 |\n| K965-UI-004 | 入口 | 1 社へ | 名前のリンクは /ops/tenants/<id>・押すと移る |\n| K965-UI-005 | 入力 | 気にかける | ?view=attention・押した印・口に view=attention・3 行・すべてで戻る |\n| K965-UI-006 | 入力 | プラン | ?plan=team・口に plan=team・もう一度で外れる |\n| K965-UI-007 | 入力 | 探す | 空白つきで書いて Enter で ?q=ミナト・口に q=ミナト |\n| K965-UI-008 | 入力 | 並び | 「人数」で ?sort=members・口に sort=members |\n| K965-UI-009 | 入口 | URL を直に | ?view=stopped&q=ハル で札の印・欄の字・口は 1 回で両方の値 |\n| K965-UI-010 | 対象の状態 | 空にする | 「探す欄を空にする」で URL から q が消え、q なしで読み直して 8 行 |\n| K965-UI-011 | 入口 | 知らない値 | ?view=gone&sort=name で「すべて」が押した印・口は問い合わせなし |\n| K965-UI-012 | 失敗 | 読めない | 一覧が 503 で E-PAGE-007 の形・行なし・「もう一度」で読み直して 8 行（一覧の口 2 回） |\n| K965-UI-013 | 守り | お金を持たない人 | 期限を過ぎた請求の数は「—」・¥ の字が無い |\n| K965-UI-014 | 入力 | 幅 | 320・375・768・1024・1440 で横のはみ出しが 0 以下 |\n| K965-UI-015 | 守り | 字の守り | HTML の入った名前が字のまま出て、スクリプトが動かない |\n| K965-UI-016 | 守り | 出してはいけない字 | 本文に取引先・業務の型・書き出・CSV が無く、書き出すボタン・リンクが 0 |\n| K965-UN-001 | 入力 | 1 行の字 | 下絵の 8 行（WS_ROWS）と同じ字と色 |\n| K965-UN-002 | 入力 | 境目の字 | 29 日「期限を過ぎた 29 日」・30 日「未入金 1 か月」・お支払い待ち・上限なしの人数・あと 0 日 |\n| K965-UN-003 | 入力 | 気にかけることの字 | 請求を除いた最初の 1 つ（「止まった実行 3」）・知らない種類と前の limit は「—」（D-156.72） |\n| K965-UN-004 | 入力 | 上の数 | 使っている・気にかける・今月の実行（多い・少ない・先月なし）・期限を過ぎた請求（null は —） |\n| K965-UN-005 | 入力 | URL の読み書き | 知らない値は既定・q は空白を落として 100 字・既定の値は書かない・順は view・plan・sort・q |",
-    "分類の型の受け": "| 型 | どこで受けるか |\n|---|---|\n| TP-LIST-01 0 件・1 件・境目 | K965-UI-002・010（0 件）・003（8 件）。ページの境目は無い（口は全部を返す・K-963） |\n| TP-LIST-02 同じ値の並び | 要らない：並びは口の答えの順のまま（同じ値の並びは K963-API-009・013）。画面は並べ替えない |\n| TP-LIST-03 絞り込みの URL | K965-UI-005・006・009・011・UN-005 |\n| TP-LIST-04 探す語 | K965-UI-007（前後の空白）・UN-005（100 字）。全角半角・大文字小文字は口がそろえる（K963-API-012） |\n| TP-XSS-L01 画面に出す文の守り | K965-UI-015 |\n| G-11〜G-16 | G-11：N/A。G-12：K965-UI-010（0 件から空にした直後）。G-13：K965-UI-009（絞り込み × 探す）。G-14：入れ物の共通（K-946）。G-15：K965-UI-012・UN-003（知らない種類をふつうに見せない）。G-16：K965-UI-003（口の数） |",
+    "テスト仕様と確認の結果": "`apps/web/tests/k/k965-ws-list.spec.ts`（実 Chrome・運営のログインは仮の認証器・運営の口は網の手前で差し替え `ops-mock.ts`）と `apps/web/test/k965-ws-list-shape.test.ts`（画面の外の純粋な関数）。答えの形は K-1006（違えば `ops-answers.ts` だけを合わせる）\n\n### 状態 × 入口 × 利用者の状態\n\n| 対象の状態 | 入口 | 利用者の状態 | 結果 | 受け持ち・テスト |\n|---|---|---|---|---|\n| 8 社（気にかける 3・止めている 1・やめる 1） | 直に /ops | ログイン中の運営の人 | 上の数・8 行・口 2 本を 1 回ずつ | K965-UI-001・003・UN-001・004 |\n| 探して 0 件 | /ops?q=ほしの | 同じ | 0 件の字・空にする | K965-UI-002・010 |\n| 絞り込みだけで 0 件 | /ops?view=stopped&plan=team | 同じ | 絞り込みの 0 件の字・『すべて』に戻す | K965-UI-017 |\n| 絞り込み・探す・並び | 札・欄・並びを押す | 同じ | URL と口の問い合わせ | K965-UI-005〜008 |\n| 絞り込んだ URL | 直に開く・戻る | 同じ | 同じ状態で 1 回 | K965-UI-009 |\n| 知らない値の URL | 古いリンク・手で書いた | 同じ | 既定に戻す | K965-UI-011・UN-005 |\n| 読めない | 開く | 同じ | 読めなかった旨・もう一度 | K965-UI-012 |\n| お金を持たない人 | 開く | caps に money が無い | 期限を過ぎた請求は —・各行の請求の欄も — | K965-UI-013・UN-004・UN-006 |\n| 1 社へ | 名前を押す | 同じ | /ops/tenants/<id> | K965-UI-004 |\n| ログインしていない・顧客の人 | 直に /ops | — | 入れ物の共通の扱い（ログインへ） | K-946 |\n\n### 行の表\n\n| 行 ID | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K965-UI-001 | 画面 | モックと同じ | op-list × 幅 375・768・1440：見出し・上の数・札・探す・表か組・注の位置と大きさと字がモックと同じ（matchMock の bad が 0） |\n| K965-UI-002 | 画面 | 0 件がモックと同じ | op-list-empty × 3 幅で同じ・「「ほしの」に合うワークスペースはありません」 |\n| K965-UI-003 | 対象の状態 | 開く | 8 行・一覧の口は問い合わせなしで 1 回・外枠の口 1 回・見出しの下「Kaname を使っているワークスペース ・ 48」 |\n| K965-UI-004 | 入口 | 1 社へ | 名前のリンクは /ops/tenants/<id>・押すと移る |\n| K965-UI-005 | 入力 | 気にかける | ?view=attention・押した印・口に view=attention・3 行・すべてで戻る |\n| K965-UI-006 | 入力 | プラン | ?plan=team・口に plan=team・もう一度で外れる |\n| K965-UI-007 | 入力 | 探す | 空白つきで書いて Enter で ?q=ミナト・口に q=ミナト |\n| K965-UI-008 | 入力 | 並び | 「人数」で ?sort=members・口に sort=members |\n| K965-UI-009 | 入口 | URL を直に | ?view=stopped&q=ハル で札の印・欄の字・口は 1 回で両方の値 |\n| K965-UI-010 | 対象の状態 | 空にする | 「探す欄を空にする」で URL から q が消え、q なしで読み直して 8 行 |\n| K965-UI-011 | 入口 | 知らない値 | ?view=gone&sort=name で「すべて」が押した印・口は問い合わせなし |\n| K965-UI-012 | 失敗 | 読めない | 一覧が 503 で E-PAGE-007 の形・行なし・「もう一度」で読み直して 8 行（一覧の口 2 回） |\n| K965-UI-013 | 守り | お金を持たない人 | 期限を過ぎた請求の数は「—」・¥ の字が無い・一覧の行に「期限を過ぎた」「未入金」「払われた」「お支払い待ち」が無い（請求の欄は「—」） |\n| K965-UI-014 | 入力 | 幅 | 320・375・768・1024・1440 で横のはみ出しが 0 以下 |\n| K965-UI-015 | 守り | 字の守り | HTML の入った名前が字のまま出て、スクリプトが動かない |\n| K965-UI-016 | 守り | 出してはいけない字 | 本文に取引先・業務の型・書き出・CSV が無く、書き出すボタン・リンクが 0 |\n| K965-UI-017 | 対象の状態 | 絞り込みだけで 0 件 | ?view=stopped&plan=team&sort=members で 0 件：「この絞り込みに合うワークスペースはありません」・［絞り込みを『すべて』に戻す］が在り［探す欄を空にする］が無い。押すと ?sort=members に移り、一覧の口を sort=members だけで呼び直して 8 行 |\n| K965-UN-001 | 入力 | 1 行の字 | 下絵の 8 行（WS_ROWS）と同じ字と色 |\n| K965-UN-002 | 入力 | 境目の字 | 29 日「期限を過ぎた 29 日」・30 日「未入金 1 か月」・お支払い待ち・上限なしの人数・あと 0 日 |\n| K965-UN-003 | 入力 | 気にかけることの字 | 請求を除いた最初の 1 つ（「止まった実行 3」）・知らない種類と前の limit は「—」（D-156.72） |\n| K965-UN-004 | 入力 | 上の数 | 使っている・気にかける・今月の実行（多い・少ない・先月なし）・期限を過ぎた請求（null は —） |\n| K965-UN-005 | 入力 | URL の読み書き | 知らない値は既定・q は空白を落として 100 字・既定の値は書かない・順は view・plan・sort・q |\n| K965-UN-006 | 守り | お金を持たない人の行 | money が false なら期限を過ぎた 29 日・30 日・払われた・お支払い待ちの行の bill はどれも「—」で、ほかの欄は money が true と同じ |",
+    "分類の型の受け": "| 型 | どこで受けるか |\n|---|---|\n| TP-LIST-01 0 件・1 件・境目 | K965-UI-002・010・017（0 件・探して／絞り込みだけ）・003（8 件）。ページの境目は無い（口は全部を返す・K-963） |\n| TP-LIST-02 同じ値の並び | 要らない：並びは口の答えの順のまま（同じ値の並びは K963-API-009・013）。画面は並べ替えない |\n| TP-LIST-03 絞り込みの URL | K965-UI-005・006・009・011・UN-005 |\n| TP-LIST-04 探す語 | K965-UI-007（前後の空白）・UN-005（100 字）。全角半角・大文字小文字は口がそろえる（K963-API-012） |\n| TP-XSS-L01 画面に出す文の守り | K965-UI-015 |\n| G-11〜G-16 | G-11：N/A。G-12：K965-UI-010（0 件から空にした直後）。G-13：K965-UI-009（絞り込み × 探す）。G-14：入れ物の共通（K-946）。G-15：K965-UI-012・UN-003（知らない種類をふつうに見せない）。G-16：K965-UI-003（口の数） |",
     "速さの今の値と目標の値": "| 画面 | 今の値 | 目標の値 |\n|---|---|---|\n| /ops を開いたとき | 見出しだけ（K-946） | 外枠の口（getOpsShell・K-946 と同じ鍵）＋一覧の口を同時に 1 回ずつ。直列の段 1・二重の要求なし（StrictMode でも・K965-UI-003） |\n| 絞り込みを押したとき | — | 一覧の口 1 回（外枠の口は読み直さない） |\n| 新しい住所 | — | 0（/ops は K-946 が足した） |",
     "前からの試験を替えた所": "頁 `/ops` を見出しだけから一覧に替え、部品 `views-list.tsx` に任意の props を足す。部品と頁を読む前からの試験を探した（2026-11-23）。\n\n```search\ngit grep -l -E \"WsListPage|views-list|\\(ops\\)/ops/page|ws-list\" -- apps/web/tests apps/web/test ':!apps/web/tests/k/k965-*' ':!apps/web/test/k965-*' ':!apps/web/tests/k/ops-*'\n1\n```\n\n- apps/web/tests/k/k1019-pwned.spec.ts（K-1019・段 13 の後の葉が切る段で書いた試験）: 替えない — 同じ `WsListPage` に帯を足す後の葉の試験で、この葉の前からの試験ではない（2026-11-23 に数え直した）\n- 当たる物は 0 本。K-941 の `k941-f12-ops-parts.spec.ts`（モックの 20 状態）は任意の props を渡さない呼び方なので見た目は変わらない：替えない。K-946 の `k946-ops-shell.spec.ts` は /ops の見出し「ワークスペース」と外枠だけを見る（一覧の口は 501 の差し替えで本文が読めなかった旨になるが、見出しと外枠は残る）：替えない",
     "表の住所": "- 画面の道：`apps/web/app/(ops)/ops/page.tsx`。表（DB）は触らない",
-    "決定ログ（足す行）": "- なし（決めは K-940 が §156 に運ぶ。この葉は D-156.1・3・4・13・14・16・18・24 に従う）\n- 切る段の決め（2026-11-23）：一覧の絞り込み・探す・並びは URL（view・plan・sort・q）に持ち、知らない値は既定に戻す。止めている会社の PC と実行は「—」。期限を過ぎて 30 日からは「未入金 N か月」",
+    "決定ログ（足す行）": "- なし（決めは K-940 が §156 に運ぶ。この葉は D-156.1・3・4・13・14・16・18・24 に従う）\n- 代表の答え 2026-11-24（answer=362f2b890065）：絞り込みだけで 0 件のときは「この絞り込みに合うワークスペースはありません」と［絞り込みを『すべて』に戻す］\n- 代表の答え 2026-11-24（answer=0202efe3c482）：各行の請求の欄（「未入金 N か月」など）は、お金の権限が無い運営の人には隠す（上の数と同じ扱い）\n- 切る段の決め（2026-11-23）：一覧の絞り込み・探す・並びは URL（view・plan・sort・q）に持ち、知らない値は既定に戻す。止めている会社の PC と実行は「—」。期限を過ぎて 30 日からは「未入金 N か月」",
     "リスク": "- 部品の並びの値（care・people・runs）と口の値（attention・members・runs）が違う → 入れ物が読み替える（部品の見た目は変えない）\n- K-946 の頁を替えるので K-946 と同じファイルに触る → K-946 に依存して順に入れる（同時に作らない）",
     "申し送り": "- まとめ役：(1) モック op-list・op-list-empty の `ticket:` は K-965 のまま（直し不要） (2) K-1006 の sort の値を `attention・members・runs` に（済み・D-156.47） (3) 代表に聞くこと 追加 1（お金を持たない運営の人の「期限を過ぎた請求」の見せ方）（済み・答えは D-156.67・下の「代表に聞くこと」）\n- K-995：照合の帯は `WsListPage` の `pwned`・`onPwned` を渡すだけで出る（この葉は渡さない）\n- K-971：運営の画面の試験は `ops-mock.ts`（口の差し替え・`signInOps`）と `ops-answers.ts` を使う。1 社の答えの見本は `ops-answers.ts` に足す",
     "代表に聞くこと": "- 追加 1 代表の答え 2026-11-23（D-156.67）：お金（入金を記録する・請求）を持たない運営の人が一覧を開いたときは、上の数の「期限を過ぎた請求」の**枠は出したまま値を「—」にし、件数と金額を出さない**（キャンバスに在る物は隠さない・D-145.9）\n- #5 代表の答え 2026-11-23（D-156.24）（気にかけるの目安と並び）",
-    "見込み": "1 時間（実測なし・仮）。試験の行は 21 行（上限 30・3 幅の突き合わせは 1 行に数える・人が確かめる行は数えない）。"
+    "見込み": "1 時間（実測なし・仮）。試験の行は 23 行（上限 30・3 幅の突き合わせは 1 行に数える・人が確かめる行は数えない）。"
    },
    "file": "11_tickets/K-965.md"
   },
@@ -26648,7 +26656,9 @@
     "apps/api/test/generated/get_ops_workspaces_id.test.ts",
     "apps/api/test/generated/get_ops_workspaces_id_members.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-963",
     "K-947",
@@ -26826,7 +26836,9 @@
     "apps/api/test/generated/get_ops_workspaces_id_billing.test.ts",
     "apps/api/test/generated/post_ops_workspaces_id_plan.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-966",
     "K-961",
@@ -26917,7 +26929,8 @@
     "apps/api/test/generated/delete_ops_peeks_id.test.ts"
    ],
    "carry": [
-    "apps/api/test/features/F12/ops-act.harness.ts"
+    "apps/api/test/features/F12/ops-act.harness.ts",
+    "01_hearing/決定ログ_進行中.md"
    ],
    "depends_on": [
     "K-966",
@@ -27011,7 +27024,9 @@
     "apps/api/test/generated/post_ops_workspaces_id_stop.test.ts",
     "apps/api/test/generated/post_ops_workspaces_id_resume.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-969",
     "K-966",
@@ -27111,7 +27126,9 @@
     "apps/web/tests/k/ops-ws-answers.ts",
     "apps/web/tests/k/ops-ws-mock.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-941",
     "K-946",
@@ -27204,7 +27221,9 @@
     "apps/web/tests/k/k972-ws-dialogs.spec.ts",
     "apps/web/test/k972-ws-dialogs-shape.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-971",
     "K-969",
@@ -27471,7 +27490,9 @@
     "apps/api/test/generated/post_ops_inquiries_id_replies.test.ts",
     "apps/api/test/generated/post_ops_inquiries_id_notes.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-973",
     "K-974",
@@ -27651,7 +27672,8 @@
     "apps/api/test/generated/get_ops_notices_id.test.ts"
    ],
    "carry": [
-    "apps/api/test/features/F12/ops-notice.harness.ts"
+    "apps/api/test/features/F12/ops-notice.harness.ts",
+    "01_hearing/決定ログ_進行中.md"
    ],
    "depends_on": [
     "K-947",
@@ -27750,7 +27772,9 @@
     "apps/api/test/generated/post_ops_notices_id_publish.test.ts",
     "apps/api/test/generated/post_ops_workspaces_id_notices.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-1014",
     "K-954",
@@ -27840,7 +27864,9 @@
     "apps/api/test/features/F12/ops-notices-incident.test.ts",
     "apps/api/test/generated/post_ops_notices_id_updates.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-978"
    ],
@@ -27927,7 +27953,9 @@
     "apps/web/test/k980-notices-shape.test.ts",
     "apps/web/tests/k/ops-notices-mock.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-942",
     "K-946",
@@ -28108,7 +28136,9 @@
     "apps/api/test/features/F12/ops-invoice-payments.test.ts",
     "apps/api/test/generated/post_ops_invoices_id_payments.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-981",
     "K-968"
@@ -28197,7 +28227,9 @@
     "apps/api/test/features/F12/ops-invoices-list.test.ts",
     "apps/api/test/generated/get_ops_invoices.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-981",
     "K-982",
@@ -28293,7 +28325,9 @@
     "apps/web/test/k984-bills-shape.test.ts",
     "apps/web/tests/k/ops-bills-mock.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-1109",
     "K-942",
@@ -28483,7 +28517,9 @@
     "apps/web/test/k986-team-shape.test.ts",
     "apps/web/tests/k/ops-team-mock.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-941",
     "K-946",
@@ -28571,7 +28607,8 @@
     "apps/api/test/generated/get_ops_plan_history.test.ts"
    ],
    "carry": [
-    "apps/api/test/features/F12/ops-plans.harness.ts"
+    "apps/api/test/features/F12/ops-plans.harness.ts",
+    "01_hearing/決定ログ_進行中.md"
    ],
    "depends_on": [
     "K-947",
@@ -28664,7 +28701,8 @@
     "apps/api/test/generated/post_ops_plan_proposals_id_submit.test.ts"
    ],
    "carry": [
-    "packages/db/test/people_clone_ops.test.ts"
+    "packages/db/test/people_clone_ops.test.ts",
+    "01_hearing/決定ログ_進行中.md"
    ],
    "depends_on": [
     "K-987"
@@ -28752,7 +28790,9 @@
     "apps/api/test/features/F12/ops-plans-impact.test.ts",
     "apps/api/test/generated/get_ops_plan_proposals_id_impact.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-987",
     "K-970",
@@ -28840,7 +28880,9 @@
     "apps/api/test/generated/post_ops_plan_proposals_id_decide.test.ts",
     "apps/api/test/generated/post_ops_plan_proposals_id_return.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-988",
     "K-989",
@@ -28932,7 +28974,9 @@
     "apps/web/test/k991-plans-shape.test.ts",
     "apps/web/tests/k/ops-plans-mock.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-942",
     "K-946",
@@ -29028,7 +29072,8 @@
     "apps/api/test/generated/get_ops_templates_id.test.ts"
    ],
    "carry": [
-    "apps/api/test/features/F12/ops-templates.harness.ts"
+    "apps/api/test/features/F12/ops-templates.harness.ts",
+    "01_hearing/決定ログ_進行中.md"
    ],
    "depends_on": [
     "K-947",
@@ -29122,7 +29167,8 @@
    ],
    "carry": [
     "apps/api/test/features/F9/rules-work-types-retire.test.ts",
-    "apps/api/test/features/F9/shape-learning-retire.test.ts"
+    "apps/api/test/features/F9/shape-learning-retire.test.ts",
+    "01_hearing/決定ログ_進行中.md"
    ],
    "depends_on": [
     "K-1010",
@@ -29214,7 +29260,9 @@
     "apps/web/test/k994-templates-shape.test.ts",
     "apps/web/tests/k/ops-templates-mock.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-942",
     "K-946",
@@ -29301,7 +29349,9 @@
     "apps/api/test/generated/get_ops_pwned.test.ts",
     "apps/api/test/generated/post_ops_workspaces_id_pwned_ack.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-963",
     "K-947",
@@ -29386,7 +29436,9 @@
    "tests": [
     "apps/api/test/features/F12/flow-inquiry-reply.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-949",
     "K-951",
@@ -29455,7 +29507,9 @@
    "tests": [
     "apps/api/test/features/F12/flow-notice-band.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-954",
     "K-955",
@@ -29524,7 +29578,9 @@
    "tests": [
     "apps/api/test/features/F12/flow-billing-plan.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-958",
     "K-961",
@@ -29608,7 +29664,8 @@
     "scripts/ci/k999_staging_spec_test.py"
    ],
    "carry": [
-    "apps/e2e/staging/_lib/f12-steps.ts"
+    "apps/e2e/staging/_lib/f12-steps.ts",
+    "01_hearing/決定ログ_進行中.md"
    ],
    "depends_on": [
     "K-37",
@@ -29849,7 +29906,8 @@
    "choke_none": "人の準備。コードは触らない（命令は K-945 が作った物を流すだけ。接続の値は Vercel の環境変数か Infisical から読み、チャット・ファイル・コミットに書かない）",
    "tests": [],
    "carry": [
-    "11_tickets/K-83.md"
+    "11_tickets/K-83.md",
+    "01_hearing/決定ログ_進行中.md"
    ],
    "depends_on": [
     "K-945",
@@ -29917,7 +29975,8 @@
     "apps/web/app/(dev)/dev/mock/f12-ops-setup/mocks.tsx",
     "apps/web/app/(dev)/dev/mock/f12-ops-setup/render.tsx",
     "apps/web/app/(dev)/dev/mock/f12-ops-setup/page.tsx",
-    "apps/web/app/(dev)/dev/mock/f12-ops-setup/[id]/page.tsx"
+    "apps/web/app/(dev)/dev/mock/f12-ops-setup/[id]/page.tsx",
+    "01_hearing/決定ログ_進行中.md"
    ],
    "depends_on": [
     "K-945",
@@ -30249,7 +30308,9 @@
     "apps/web/test/k1007-thread-shape.test.ts",
     "apps/web/test/k1007-notice-text.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-943",
     "K-951",
@@ -30337,7 +30398,9 @@
     "apps/web/test/k1008-stop-peek-shape.test.ts",
     "apps/web/test/k1008-notice-text.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-957",
     "K-969",
@@ -30423,7 +30486,9 @@
     "apps/api/test/generated/patch_ops_members_id.test.ts",
     "apps/api/test/generated/delete_ops_members_id.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-985",
     "K-974"
@@ -30514,7 +30579,9 @@
     "apps/api/test/generated/post_ops_templates_id_versions.test.ts",
     "apps/api/test/generated/get_ops_operations.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-992",
     "段8:K-461"
@@ -30606,7 +30673,9 @@
     "apps/api/test/generated/get_ops_workspaces_id_inquiries.test.ts",
     "apps/api/test/generated/get_ops_workspaces_id_audit.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-966",
     "K-947",
@@ -30689,7 +30758,9 @@
    "tests": [
     "apps/api/test/features/F12/ops-stop-gate.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-970",
     "K-969"
@@ -30867,7 +30938,9 @@
     "apps/api/test/generated/post_ops_notices.test.ts",
     "apps/api/test/generated/patch_ops_notices_id.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-977"
    ],
@@ -30953,7 +31026,9 @@
     "apps/web/tests/k/k1015-notice-write.spec.ts",
     "apps/web/test/k1015-notice-write-shape.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-980",
     "K-1014",
@@ -31032,7 +31107,9 @@
     "apps/web/test/k1016-template-update-shape.test.ts",
     "apps/web/test/k1016-notice-text.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-942",
     "K-993",
@@ -31113,7 +31190,9 @@
    "tests": [
     "apps/api/test/features/F12/plan-terms.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-990",
     "K-961",
@@ -31267,7 +31346,9 @@
     "apps/web/tests/k/k1019-pwned.spec.ts",
     "apps/web/test/k1019-pwned-shape.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-941",
     "K-965",
@@ -31402,7 +31483,9 @@
    "split": "",
    "choke_none": "人の準備。コードは触らない（運営の人は K-985・K-986 の画面で足し、鍵は GitHub の画面か gh の命令で秘密に置く。値はチャット・ファイル・コミットに書かない）",
    "tests": [],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-1002",
     "K-986",
@@ -31473,7 +31556,8 @@
     "apps/e2e/staging/_lib/ops-steps.ts",
     "scripts/ci/k65_staging_spec_test.py",
     "scripts/ci/k204_staging_workflow_test.py",
-    "scripts/ci/g65.d/K-1102.txt"
+    "scripts/ci/g65.d/K-1102.txt",
+    "01_hearing/決定ログ_進行中.md"
    ],
    "depends_on": [
     "K-1101",
@@ -31558,7 +31642,8 @@
    ],
    "carry": [
     "apps/api/test/features/F10/invite-create.test.ts",
-    "apps/api/test/features/F11/guest-groups.test.ts"
+    "apps/api/test/features/F11/guest-groups.test.ts",
+    "01_hearing/決定ログ_進行中.md"
    ],
    "depends_on": [
     "K-961",
@@ -31642,7 +31727,9 @@
    "tests": [
     "apps/api/test/features/F12/plan-trial.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-1017"
    ],
@@ -31727,7 +31814,9 @@
     "apps/api/test/generated/get_ops_invoice_template.test.ts",
     "apps/api/test/generated/put_ops_invoice_template.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-1013",
     "K-958",
@@ -31832,7 +31921,8 @@
     "apps/web/app/(dev)/dev/mock/f12-ops-invoice/mocks.tsx",
     "apps/web/app/(dev)/dev/mock/f12-ops-invoice/render.tsx",
     "apps/web/app/(dev)/dev/mock/f12-ops-invoice/page.tsx",
-    "apps/web/app/(dev)/dev/mock/f12-ops-invoice/[id]/page.tsx"
+    "apps/web/app/(dev)/dev/mock/f12-ops-invoice/[id]/page.tsx",
+    "01_hearing/決定ログ_進行中.md"
    ],
    "depends_on": [
     "K-1107",
@@ -31923,7 +32013,8 @@
     "packages/notify/test/attachments.test.ts"
    ],
    "carry": [
-    "apps/api/test/features/F12/billing-ops.harness.ts"
+    "apps/api/test/features/F12/billing-ops.harness.ts",
+    "01_hearing/決定ログ_進行中.md"
    ],
    "depends_on": [
     "K-1013",
@@ -32015,7 +32106,8 @@
     "apps/api/test/generated/post_ops_pwned_pending_ack.test.ts"
    ],
    "carry": [
-    "apps/api/test/features/F12/ops-pwned.test.ts"
+    "apps/api/test/features/F12/ops-pwned.test.ts",
+    "01_hearing/決定ログ_進行中.md"
    ],
    "depends_on": [
     "K-995",
@@ -32110,7 +32202,9 @@
     "apps/web/tests/k/k1111-template-edit.spec.ts",
     "apps/web/test/k1111-template-edit-shape.test.ts"
    ],
-   "carry": [],
+   "carry": [
+    "01_hearing/決定ログ_進行中.md"
+   ],
    "depends_on": [
     "K-1010",
     "K-992",

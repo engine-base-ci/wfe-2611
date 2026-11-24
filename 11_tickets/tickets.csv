@@ -3192,7 +3192,7 @@ K-950,問い合わせの添付を上げる：上げる先を求める口（uploa
 1. **上げる先を求める口** `uploadInquiryAttachment`（POST /api/v1/inquiries/attachments・今は 501）：名前・種類・大きさを受け、添付の行（まだ検査していない・置く参照を決めた）と 1 回だけ使える印を作り、関門 C4 が署名した**置き場の上げ先**と、**上げ終わりの受け口**を `{ id, upload_url, done_url, expires_at }` で返す（K-948 の形）
 2. **上げ終わりの受け口** `POST /api/uploads/inquiry/:token/done`（契約の口の外・体なし）：置き場に置かれた物を関門 C4 で読み、**中身の頭が名乗った種類と合うか・大きさが名乗ったとおりか**を照らしてから、行に検査の済んだ印を入れる（D-156.11「検査してから受ける」）。合わなければ置き場の物を消して断る
 
-**体は口を通さない**：口は Vercel の関数 1 本で動き（apps/api/vercel.json・D-097）、関数に送れる体は 4.5MB まで（超えると関数に届く前に 413）。だから 10MB の体は、ブラウザが置き場（S3 互換）へ署名つき URL で**直に PUT** する。口が受けるのは小さな JSON（求める）と体の無い POST（上げ終わり）だけ。署名には大きさ（content-length）と種類（content-type）を入れ、置き場が違う体を断る。付けるのは K-949（createInquiry）と K-952（postInquiryMessage）が、検査の済んだ添付の id で行う。","- [ ] 下の表の 16 行（K950-API-001〜005・K950-UP-001〜011）が緑：`apps/api/test/features/F12/inquiry-upload.test.ts`（土台 `inquiry.harness.ts`・K-949 が運ぶ）
+**体は口を通さない**：口は Vercel の関数 1 本で動き（apps/api/vercel.json・D-097）、関数に送れる体は 4.5MB まで（超えると関数に届く前に 413）。だから 10MB の体は、ブラウザが置き場（S3 互換）へ署名つき URL で**直に PUT** する。口が受けるのは小さな JSON（求める）と体の無い POST（上げ終わり）だけ。署名には大きさ（content-length）と種類（content-type）を入れ、置き場が違う体を断る。付けるのは K-949（createInquiry）と K-952（postInquiryMessage）が、検査の済んだ添付の id で行う。","- [ ] 下の表の 18 行（K950-API-001〜005・K950-UP-001〜013）が緑：`apps/api/test/features/F12/inquiry-upload.test.ts`（土台 `inquiry.harness.ts`・K-949 が運ぶ）
 - [ ] 契約の口 `uploadInquiryAttachment` が 501 でない。生成の試験 `apps/api/test/generated/post_inquiries_attachments.test.ts` の it.todo が、na（理由つき）を除いて 0
 - [ ] migration の lint（Squawk・G58）が緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
@@ -3328,7 +3328,7 @@ K-965,運営のワークスペースの一覧の画面（/ops）：上の数・�
 - 上の数と絞り込みの数は getOpsShell（K-946 の外枠と同じ鍵で 1 回・D-156.4）。一覧は listOpsWorkspaces（数と種類だけ・D-156.3）
 - 絞り込み・探す・並びは **URL に持つ**（`view`・`plan`・`sort`・`q`。既定の値は書かない）。直に開いても、戻る・進むでも同じ状態","- [ ] 下の表の 21 行（K965-UI-001〜016・K965-UN-001〜005）が緑：`apps/web/tests/k/k965-ws-list.spec.ts`・`apps/web/test/k965-ws-list-shape.test.ts`（画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
 - [ ] モック /dev/mock/f12-ops の op-list・op-list-empty と本番が幅 375・768・1440 で同じ（K965-UI-001・002・stage2-match.ts の matchMock）
-- [ ] 実装した全部の操作要素（絞り込みの札 7 つ・探す欄・並び・名前のリンク・探す欄を空にする・もう一度）を実ブラウザで 1 回は押した
+- [ ] 実装した全部の操作要素（絞り込みの札 7 つ・探す欄・並び・名前のリンク・探す欄を空にする・絞り込みを『すべて』に戻す・もう一度）を実ブラウザで 1 回は押した
 - [ ] `npx tsc --noEmit -p apps/web` が通る・デザインの検査 G37・G72 が緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
 K-966,運営が 1 社を読む口：いまの状態（getOpsWorkspace：PC・今月の実行・止まった実行・ファイル・最近のこと・止める印・自分の中を見る）とメンバー（listOpsWorkspaceMembers：役割・最後に入った・PC・入り方・本人確認）（問い合わせと記録は K-1011 に分けた・K-72 の葉・W4）,タスク,K-72,未着手,実装,2026-12-10,F12・運営の 1 社,"運営が一覧から 1 社を開いたとき、その会社のいまの状態とメンバーを、数と種類だけで見られるようにする（行為 A64・用事 J15）。中身（チケット・会話・預けたログイン情報）は返さない。見るときは「中を見る」（D-156.3・D-125.128）。
