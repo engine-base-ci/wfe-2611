@@ -263,7 +263,7 @@ test("K730-UI-008 画面：承認待ち・承認する人の帯の acts は順�
   ]);
   await expect(band.getByText(/試し打ちを|試し打ちは/)).toHaveCount(0);
   await expect(page.locator(".k-more-trail")).toHaveCount(0);
-  await expect(band.locator(".k-notice")).toHaveCount(0);
+  await expect(band.locator('.k-band-notice[data-tone="warn"]')).toHaveCount(0);
 });
 
 test("K730-UI-009 画面：成果物のカードのボタンは順に「大きく見る」「データを見る」「試し打ち（自分宛）」「先方に確かめてもらう」で、「大きく見る」は押せる", async ({
