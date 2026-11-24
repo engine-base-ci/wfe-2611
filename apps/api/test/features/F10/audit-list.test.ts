@@ -27,6 +27,9 @@ const ROOT = join(HERE, "..", "..", "..", "..", "..");
 const HOOK_FILE = join(HERE, "..", "..", "..", "src", "hooks", "audit.ts");
 const BASE = Date.parse("2026-11-20T00:00:00Z");
 const at = (sec: number) => new Date(BASE + sec * 1000).toISOString();
+// 続きの印は base64url（パディングなし・1〜200 字）。中身は <occurred_at の UTC・マイクロ秒 6 桁の ISO>_<id>（K-823 の前提と制約）
+const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64url");
+const CURSOR_FORM = /^[A-Za-z0-9_-]{1,200}$/;
 
 let f: Fixture;
 let app: ReturnType<typeof createApp>;
@@ -305,20 +308,23 @@ describe("K-823 記録を探す（listAuditEvents）", () => {
     expect(all.some((x) => x.action === "ops.support_opened")).toBe(false);
   });
 
-  it("K823-API-005 形の誤り：知らない札・uuid でない member_id と ticket_id・日時でない from と to → 422・E-AUD-001・details は欄ごと", async () => {
+  it("K823-API-005 形の誤り：知らない札・日時でない from と to は口が 422・E-AUD-001／uuid でない member_id と ticket_id は入口が 422・VALIDATION_ERROR。details は欄ごと", async () => {
     await ready();
-    for (const [qs, field] of [
-      ["kind=bogus", "kind"],
-      ["member_id=abc", "member_id"],
-      ["ticket_id=abc", "ticket_id"],
-      ["from=昨日", "from"],
-      ["to=2026-13-45T00:00:00Z", "to"],
+    for (const [qs, field, code] of [
+      ["kind=bogus", "kind", "E-AUD-001"],
+      ["from=昨日", "from", "E-AUD-001"],
+      ["to=2026-13-45T00:00:00Z", "to", "E-AUD-001"],
+      ["member_id=abc", "member_id", "VALIDATION_ERROR"],
+      ["ticket_id=abc", "ticket_id", "VALIDATION_ERROR"],
     ] as const) {
       const r = await get(admin, qs);
       expect(r.status, qs).toBe(422);
       const j = await json(r);
-      expect(j["code"], qs).toBe("E-AUD-001");
-      expect((j.details as { field: string }[]).map((d) => d.field)).toEqual([field]);
+      expect(j["code"], qs).toBe(code);
+      expect(
+        (j.details as { field: string }[]).map((d) => d.field),
+        qs,
+      ).toEqual([field]);
     }
   });
 
@@ -346,15 +352,24 @@ describe("K-823 記録を探す（listAuditEvents）", () => {
     expect((await json(r)).data).toEqual({ entries: [], next_cursor: null, scope: "all" });
   });
 
-  it("K823-API-009 件数：既定 50・上限 100・0 と 101 と数でない値は 422（E-AUD-001・欄 limit）", async () => {
+  it("K823-API-009 件数：既定 50・上限 100。101 は口が 422・E-AUD-001／0 と数でない値は入口が 422・VALIDATION_ERROR（どれも欄 limit）", async () => {
     await ready();
     expect(AUDIT_LIMIT_DEFAULT).toBe(50);
     expect((await ids(await get(admin, `member_id=${burst.id}`))).length).toBe(50);
     expect((await ids(await get(admin, `member_id=${burst.id}&limit=100`))).length).toBe(100);
-    for (const v of ["0", "101", "x"]) {
+    for (const [v, code] of [
+      ["101", "E-AUD-001"],
+      ["0", "VALIDATION_ERROR"],
+      ["x", "VALIDATION_ERROR"],
+    ] as const) {
       const r = await get(admin, `limit=${v}`);
       expect(r.status, v).toBe(422);
-      expect((await json(r))["code"]).toBe("E-AUD-001");
+      const j = await json(r);
+      expect(j["code"], v).toBe(code);
+      expect(
+        (j.details as { field: string }[]).map((d) => d.field),
+        v,
+      ).toEqual(["limit"]);
     }
   });
 
@@ -375,6 +390,7 @@ describe("K-823 記録を探す（listAuditEvents）", () => {
       got.push(...j.data!.entries.map((x) => x.id));
       cursor = j.data!.next_cursor;
       if (!cursor) break;
+      expect(cursor).toMatch(CURSOR_FORM);
     }
     expect(sizes).toEqual([50, 50, 20]);
     expect(got).toEqual(want);
@@ -384,12 +400,24 @@ describe("K-823 記録を探す（listAuditEvents）", () => {
     expect(first.data!.entries[0]!.occurred_at).toBe(at(5000));
   });
 
-  it("K823-API-011 続きの印の形の誤り・NUL：422（E-AUD-002）。印の形は 時刻（マイクロ秒）_uuid", async () => {
+  it("K823-API-011 続きの印：base64url の形でない印と NUL は入口が 422・VALIDATION_ERROR／形は合うがほどけない・中身が 時刻（マイクロ秒）_uuid でない・実在しない日付は口が 422・E-AUD-002（どれも欄 cursor）", async () => {
     await ready();
-    for (const c of ["abc", "2026-11-20T00:00:00.000000Z_nope", "2026-13-45T00:00:00.000000Z_" + randomUUID(), "%00"]) {
+    for (const [c, code] of [
+      ["2026-11-20T00:00:00.000000Z_" + randomUUID(), "VALIDATION_ERROR"],
+      ["a".repeat(201), "VALIDATION_ERROR"],
+      ["%00", "VALIDATION_ERROR"],
+      ["abc", "E-AUD-002"],
+      [b64("2026-11-20T00:00:00.000000Z_nope"), "E-AUD-002"],
+      [b64("2026-13-45T00:00:00.000000Z_" + randomUUID()), "E-AUD-002"],
+    ] as const) {
       const r = await get(admin, `cursor=${c}`);
       expect(r.status, c).toBe(422);
-      expect((await json(r))["code"], c).toMatch(/^E-AUD-00[12]$/);
+      const j = await json(r);
+      expect(j["code"], c).toBe(code);
+      expect(
+        (j.details as { field: string }[]).map((d) => d.field),
+        c,
+      ).toEqual(["cursor"]);
     }
   });
 
