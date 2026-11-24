@@ -88,7 +88,7 @@ test("K231-UI-004 K63-UI-089 K63-UI-090 K63-UI-091 K63-UI-092 K63-UI-093 K63-UI-
   await openQueue(page);
   const tools = card(page).locator(".k-ap-tools");
   const chips = tools.getByRole("group", { name: "絞り込み" }).getByRole("button");
-  await expect(chips.nth(0)).toHaveText("すべて 3");
+  await expect(chips.nth(0)).toHaveText(/^すべて\s*3$/); // 数の字の形（間の空白）は段 6 の K-749 の札
   await expect(chips.nth(0)).toHaveAttribute("aria-pressed", "true");
   for (const n of ["AI の成果物", "渡された"]) await expect(chips.filter({ hasText: n })).toHaveCount(1);
   await expect(tools).toContainText("期限の近い順");

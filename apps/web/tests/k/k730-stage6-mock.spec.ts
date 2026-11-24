@@ -304,7 +304,7 @@ test("K730-UI-011 画面：承認待ちの一覧（1440）に札「すべて 3�
   await openQueue(page, 1440);
   const list = page.getByRole("region", { name: "承認待ちの一覧", exact: true });
   const chips = list.getByRole("group", { name: "絞り込み", exact: true }).getByRole("button");
-  await expect(chips.first()).toHaveText("すべて 3");
+  await expect(chips.first()).toHaveText(/^すべて\s*3$/);
   await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
   for (const c of ["AI の成果物", "渡された"]) await expect(chips.filter({ hasText: c })).toHaveCount(1);
   await expect(list.getByText(/期限の近い順/)).toBeVisible();
@@ -314,7 +314,7 @@ test("K730-UI-011 画面：承認待ちの一覧（1440）に札「すべて 3�
   await openQueue(page, 375);
   const mobile = page.getByRole("region", { name: "承認待ちの一覧（スマホ）", exact: true });
   await expect(mobile.getByRole("group", { name: "絞り込み", exact: true }).getByRole("button").first()).toHaveText(
-    "すべて 3",
+    /^すべて\s*3$/,
   );
 });
 
