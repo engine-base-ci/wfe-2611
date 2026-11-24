@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:91f6c7b80b4b53a6
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:dcc919299cbe0fde
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -265,7 +265,7 @@ export interface Ops {
   resumeWorkspace: { params: { id: string }; query: never; body: T.AccountEventsInput; data: T.AccountEvents };
   stopWorkspace: { params: { id: string }; query: never; body: T.AccountEventsInput; data: T.AccountEvents };
   exportOpsWorkspaces: { params: never; query: never; body: T.ExportJobsInput; data: T.ExportJobs };
-  getPortalHome: { params: never; query: never; body: never; data: T.PortalHome };
+  getPortalHome: { params: never; query: { "visit"?: string | number }; body: never; data: T.PortalHome };
   getPortalAcceptance: { params: { id: string }; query: never; body: never; data: T.PortalAcceptance };
   answerAcceptance: { params: { id: string }; query: never; body: T.AcceptancesInput; data: T.Acceptances };
   uploadPortalAttachment: { params: never; query: never; body: T.AttachmentsInput; data: T.Attachments };

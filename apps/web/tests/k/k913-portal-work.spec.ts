@@ -54,6 +54,8 @@ interface Call {
   method: string;
   path: string;
   body: string | null;
+  /** 問い合わせ（?visit=elsewhere など・K913-UI-023） */
+  search?: string;
 }
 interface World {
   stage: string;
@@ -102,7 +104,7 @@ async function mockWorld(page: Page, w: World) {
         }),
       );
     if (!p.startsWith("/api/v1/portal")) return send(route, ok([]));
-    w.calls.push({ method, path: p, body: req.postData() });
+    w.calls.push({ method, path: p, body: req.postData(), search: new URL(req.url()).search });
     if (p === "/api/v1/portal")
       return send(
         route,
@@ -374,6 +376,20 @@ test("K913-UI-014 「← 戻る」で /portal へ移る", async ({ page }) => {
   await open(page, world());
   await page.getByRole("button", { name: "← 戻る", exact: true }).click();
   await expect(page).toHaveURL(/\/portal$/);
+});
+
+test("K913-UI-023 チケットの画面の外枠はホームの読みを visit=elsewhere で 1 回だけ呼ぶ（初めての印を付けない）。「← 戻る」でホームへ移ると visit なしで読む（ホームを開いたときだけ印が付く・answer=b187f0c59dec）", async ({
+  page,
+}) => {
+  const w = world();
+  await open(page, w);
+  const homes = () => w.calls.filter((c) => c.method === "GET" && c.path === "/api/v1/portal");
+  await expect.poll(() => homes().length).toBe(1);
+  expect(homes().map((c) => c.search)).toEqual(["?visit=elsewhere"]);
+  await page.getByRole("button", { name: "← 戻る", exact: true }).click();
+  await expect(page).toHaveURL(/\/portal$/);
+  await expect.poll(() => homes().length).toBe(2);
+  expect(homes()[1]!.search).toBe("");
 });
 
 test("K913-UI-015 同じグループの別の人の書き込みも並ぶ", async ({ page }) => {

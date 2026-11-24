@@ -39710,6 +39710,14 @@ paths:
       x-step-up: false
       security:
       - session: []
+      parameters:
+      - name: visit
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: string
+          enum:
+          - elsewhere
       responses:
         '200':
           description: 成功
