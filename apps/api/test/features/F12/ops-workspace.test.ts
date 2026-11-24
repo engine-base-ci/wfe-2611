@@ -75,6 +75,8 @@ describe("K-966 1 社（getOpsWorkspace）", () => {
     const x = await t.ws("最近");
     await t.inquiry(x, { state: "open", title: "承認したのに動かない" });
     const inv = await t.invoice(x, { amount: 16500, dueDaysAgo: -10 });
+    // 土台の請求書は出した時刻が 20 日前なので、今に寄せて新しい 5 件に入れる（出来事の時刻は issued_at のまま・PM の決め 2026-11-25）
+    await t.f.admin.query("update invoices set issued_at = now() where id = $1", [inv]);
     await t.f.admin.query(
       "insert into payments (tenant_id, invoice_id, paid_on, amount) values ($1, $2, current_date, 16500)",
       [x.tenantId, inv],
