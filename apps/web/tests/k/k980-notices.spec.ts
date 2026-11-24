@@ -2,12 +2,17 @@
 //   正の絵：モック /dev/mock/f12-ops2 の oq-notices・oq-notice（この葉が持ち主）。部品は features/F12/ops2/views-notices.tsx（K-942 が運ぶ）。
 //   口は網の手前で差し替える（ops-mock.ts の後ろに ops-notices-mock.ts）。種類・下書きの絞り込みは URL に持つ（kind・state）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-980.md の表と 1 対 1
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { FORBIDDEN, overflowX } from "./f12-mock-kit";
 import { local, mockOps, shellOf, signInOps } from "./ops-mock";
 import { incidentOf, mockNotices, NOTICES_A, type NoticesMock } from "./ops-notices-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+// ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
+async function choose(page: Page, sel: Locator, label: string): Promise<void> {
+  await sel.click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+}
 
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
@@ -150,7 +155,7 @@ test.describe("K-980 1 件と障害の続報", () => {
   }) => {
     const m = await open(page, baseURL, `/ops/notices/${ID}`);
     m.on.incident = () => ({ status: 201, body: { data: incidentOf({ incident_state: "monitoring" }) } });
-    await page.getByRole("combobox", { name: "状態", exact: true }).selectOption({ label: "様子を見ている" });
+    await choose(page, page.getByRole("combobox", { name: "状態", exact: true }), "様子を見ている");
     const box = page.getByLabel("続報", { exact: true });
     await box.fill("  遅れていた実行は順に動いています  ");
     await page.getByRole("button", { name: "足して出す", exact: true }).click();
