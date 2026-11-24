@@ -324,6 +324,23 @@ test("K1153-UI-011 口が 404（E-PAGE-001）：その行の欄の下に正本�
   await expect.poll(() => m.ticketReads).toBe(2);
   await expect(rowOf(page, "請求額").locator(".k-err")).toHaveText(msg("E-PAGE-001"));
   await expect(box(page, "請求額")).toHaveValue("9");
+  // 読み直し自体が失敗（getTicket が 503）しても、その行・文・入力の値は今のまま
+  await page.route(/\/api\/v1\/tickets\/[^/]+$/, (r) =>
+    r.request().method() === "GET"
+      ? r.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "server_error", code: "E-PAGE-003" }),
+        })
+      : r.fallback(),
+  );
+  m.next = [notFound()];
+  await box(page, "請求額").fill("10");
+  await box(page, "請求額").press("Enter");
+  await expect.poll(() => m.patches.length).toBe(2);
+  await expect(rowOf(page, "請求額").locator(".k-err")).toHaveText(msg("E-PAGE-001"));
+  await expect(box(page, "請求額")).toHaveValue("10");
+  await page.unroute(/\/api\/v1\/tickets\/[^/]+$/);
   m.next = [notFound()];
   m.detail = MASTER_ALL.filter((f) => f.name !== "先方の担当者名");
   await edit(page, "先方の担当者名", "x");
