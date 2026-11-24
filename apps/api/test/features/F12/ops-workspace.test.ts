@@ -1,6 +1,6 @@
 // K-966 運営が 1 社を読む（getOpsWorkspace・GET /api/v1/ops/workspaces/:id／listOpsWorkspaceMembers・GET /api/v1/ops/workspaces/:id/members）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
-//   答えの形は K-1006 の「画面が使う答えの形」（1 社は 12 欄・メンバーは 8 欄）。数と種類だけで中身（チケット・会話・預けたログイン情報の値）を返さない（D-156.3）。
+//   答えの形は K-1006 の「画面が使う答えの形」（1 社は 13 欄・メンバーは 8 欄）。数と種類だけで中身（チケット・会話・預けたログイン情報の値）を返さない（D-156.3）。
 //   止める印は K-963 が足した tenants の 4 列（書くのは K-970。ここでは DB に直に置く）。読むだけなので運営の記録は書かない
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
@@ -36,13 +36,14 @@ const authOf = async (p: Person) =>
   (await t.row<{ a: string }>("select auth_user_id as a from members where id = $1", [p.id]))!.a;
 
 describe("K-966 1 社（getOpsWorkspace）", () => {
-  it("K966-API-001 答えは 12 欄。名前・プランの名前・状態 active・管理者の名前・止める印 null・中を見る null", async () => {
+  it("K966-API-001 答えは 13 欄。名前・プランの名前・状態 active・管理者の名前・人数 { count }・止める印 null・中を見る null", async () => {
     const { r, b } = await ws(w.tenantId);
     expect(r.status, JSON.stringify(b)).toBe(200);
     const d = b.data as Row;
     expect(Object.keys(d).sort()).toEqual(WS_KEYS);
     expect([d["id"], d["name"], d["plan_name"], d["state"]]).toEqual([w.tenantId, w.name, "チーム", "active"]);
     expect(d["admin"]).toEqual({ name: "管理者 ミナト企画" });
+    expect(Object.keys(d["members"] as Row)).toEqual(["count"]);
     expect([d["stop"], d["peek"]]).toEqual([null, null]);
   });
 
@@ -119,7 +120,7 @@ describe("K-966 1 社（getOpsWorkspace）", () => {
     expect((s["stop"] as Row)["stopped_at"]).toBe("2026-11-29T00:00:00.000Z");
   });
 
-  it("K966-API-006 中を見る：自分が開いた閉じていない期限内の許可だけ { id, expires_at }。ほかの運営の人の許可・閉じた・期限切れは null", async () => {
+  it("K966-API-006 中を見る：自分が開いた閉じていない期限内の許可だけ { id, expires_at, reason }（reason は許可の理由の字・帯の「理由：…」）。ほかの運営の人の許可・閉じた・期限切れは null", async () => {
     const x = await t.ws("中を見る");
     const grant = async (who: Person, o: { closed?: boolean; expired?: boolean } = {}) => {
       const om = (await t.row<{ id: string }>("select id from ops_members where member_id = $1", [who.id]))!.id;
@@ -135,8 +136,9 @@ describe("K-966 1 社（getOpsWorkspace）", () => {
     expect(((await ws(x.tenantId)).b.data as Row)["peek"]).toBeNull();
     const id = await grant(opsAll);
     const p = ((await ws(x.tenantId)).b.data as Row)["peek"] as Row;
-    expect(Object.keys(p).sort()).toEqual(["expires_at", "id"]);
+    expect(Object.keys(p).sort()).toEqual(["expires_at", "id", "reason"]);
     expect(p["id"]).toBe(id);
+    expect(p["reason"]).toBe("問い合わせの確かめ");
   });
 
   it("K966-API-007 指す会社が無い・見えない：運営の会社・無い uuid・作りかけ・消した会社は 404 で欄・details を付けない", async () => {
@@ -278,6 +280,75 @@ describe("K-966 守りと失敗", () => {
         "alter function app.ops_workspace_members_k966_saved(uuid) rename to ops_workspace_members",
       );
     }
+  });
+
+  it("K966-API-018 中を見るの理由の字：開いたときの字をそのまま返す（「」入り・200 字ちょうどを切らない・前後を詰めない）。理由が null の前からの行は reason null", async () => {
+    const x = await t.ws("理由の字");
+    const om = (await t.row<{ id: string }>("select id from ops_members where member_id = $1", [opsAll.id]))!.id;
+    const put = async (reason: string | null) => {
+      await t.f.admin.query(
+        "update support_access_grants set closed_at = now() where tenant_id = $1 and closed_at is null",
+        [x.tenantId],
+      );
+      await t.f.admin.query(
+        `insert into support_access_grants (tenant_id, scope, ops_member_id, reason, expires_at)
+         values ($1, 'read', $2, $3, now() + interval '30 minutes')`,
+        [x.tenantId, om, reason],
+      );
+      return ((await ws(x.tenantId)).b.data as Row)["peek"] as Row;
+    };
+    const quoted = "問い合わせ「承認したのに動かない」";
+    expect((await put(quoted))["reason"]).toBe(quoted);
+    const long = "あ".repeat(199) + "」";
+    expect([...long].length).toBe(200);
+    expect((await put(long))["reason"]).toBe(long);
+    const spaced = " 障害の調べ ";
+    expect((await put(spaced))["reason"]).toBe(spaced);
+    const old = await put(null);
+    expect(Object.keys(old).sort()).toEqual(["expires_at", "id", "reason"]);
+    expect(old["reason"]).toBeNull();
+  });
+
+  it("K966-API-019 理由はその許可を開いた運営の人だけに出す：同じ会社を読むほかの運営の人は peek null で理由の字が答えに無い・会社の人（管理者）は 403 で理由の字が無い", async () => {
+    const x = await t.ws("理由を見せない");
+    const other = await t.ops("ほかの運営の人");
+    const om = (await t.row<{ id: string }>("select id from ops_members where member_id = $1", [opsAll.id]))!.id;
+    const secret = "請求の確認「k966-019-ひみつ」";
+    await t.f.admin.query(
+      `insert into support_access_grants (tenant_id, scope, ops_member_id, reason, expires_at)
+       values ($1, 'read', $2, $3, now() + interval '30 minutes')`,
+      [x.tenantId, om, secret],
+    );
+    expect((((await ws(x.tenantId)).b.data as Row)["peek"] as Row)["reason"]).toBe(secret);
+    const seen = await ws(x.tenantId, other);
+    expect(seen.r.status).toBe(200);
+    expect((seen.b.data as Row)["peek"]).toBeNull();
+    expect(JSON.stringify(seen.b)).not.toContain("k966-019");
+    const r = await t.call(x.admin, "GET", `/ops/workspaces/${x.tenantId}`);
+    expect(r.status).toBe(403);
+    expect(JSON.stringify(await t.json(r))).not.toContain("k966-019");
+  });
+
+  it("K966-API-020 人数：会社の生きているメンバーの数（一覧の members.count と同じ数・app.tenant_seat_count）。抜けた人・ゲストは数えず、PC の数とは別に数える", async () => {
+    const x = await t.ws("人数", { members: 3 });
+    await t.pc(x, x.admin, { alive: true });
+    const n0 = ((await ws(x.tenantId)).b.data as Row)["members"] as Row;
+    const row = async () => {
+      const r = await t.call(opsAll, "GET", `/ops/workspaces?q=${encodeURIComponent(x.name)}`);
+      const items = (await t.json(r)).data as Row[];
+      return (items.find((i) => i["id"] === x.tenantId)!["members"] as Row)["count"];
+    };
+    expect(n0["count"]).toBe(await row());
+    await t.member(x, "ゲスト 人数", { role: "requester" });
+    expect((((await ws(x.tenantId)).b.data as Row)["members"] as Row)["count"]).toBe(n0["count"]);
+    const one = (await t.row<{ id: string }>(
+      `select id from tenant_memberships where tenant_id = $1 and status <> 'left' and deleted_at is null and role <> 'admin' limit 1`,
+      [x.tenantId],
+    ))!.id;
+    await t.f.admin.query("update tenant_memberships set status = 'left' where id = $1", [one]);
+    const n1 = (((await ws(x.tenantId)).b.data as Row)["members"] as Row)["count"] as number;
+    expect(n1).toBe((n0["count"] as number) - 1);
+    expect(n1).toBe(await row());
   });
 
   it("K966-API-017 上限：getOpsWorkspace を上限まで呼んだ次が 429・retry_after_sec は 1〜60 の整数", async () => {

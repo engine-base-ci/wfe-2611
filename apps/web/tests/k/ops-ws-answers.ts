@@ -13,12 +13,15 @@ export interface WsDetailA {
   state: "active" | "stopped" | "closing";
   stop: { reason_key: string; stop_on: string | null; stopped_at: string | null; noticed_at: string | null } | null;
   admin: { name: string };
+  /** 会社の生きているメンバーの数（一覧の members.count と同じ・2026-11-25 に K-1006 に足した） */
+  members: { count: number };
   pc: { connected: number; total: number } | null;
   runs_month: { count: number };
   stuck_runs: { count_7d: number; prev_week: number };
   files: { bytes: number };
   recent: { at: string; label: string; detail: string | null }[];
-  peek: { id: string; expires_at: string } | null;
+  /** reason＝開いたときの理由の字（帯「理由：…」・2026-11-25 に K-1006 に足した） */
+  peek: { id: string; expires_at: string; reason: string | null } | null;
 }
 /** 下絵 op-ws の頭と「いまの状態」のタブと同じ値 */
 export const wsOf = (o: Partial<WsDetailA> = {}): WsDetailA => ({
@@ -28,6 +31,7 @@ export const wsOf = (o: Partial<WsDetailA> = {}): WsDetailA => ({
   state: "active",
   stop: null,
   admin: { name: "湊 さくら" },
+  members: { count: 8 },
   pc: { connected: 6, total: 8 },
   runs_month: { count: 1284 },
   stuck_runs: { count_7d: 3, prev_week: 0 },

@@ -107,7 +107,12 @@ async function mockWsFor(page: Page, baseURL: string | undefined, w: number, id:
   ops.on.shell = () => ({ status: 200, body: { data: shellOf({ operator: { member_id: "op", caps: CAPS } }) } });
   const ws = await mockWs(page);
   if (id === "op-peek-open")
-    ws.on.ws = () => ({ status: 200, body: { data: wsOf({ peek: { id: PEEK.id, expires_at: inMin(38) } }) } });
+    ws.on.ws = () => ({
+      status: 200,
+      body: {
+        data: wsOf({ peek: { id: PEEK.id, expires_at: inMin(38), reason: "問い合わせ「承認したのに動かない」" } }),
+      },
+    });
   if (id === "op-stopped")
     ws.on.ws = () => ({
       status: 200,
@@ -135,7 +140,10 @@ test.describe("K-972 中を見る", () => {
   }) => {
     const ws = await open(page, baseURL);
     ws.on.peekOpen = () => {
-      ws.on.ws = () => ({ status: 200, body: { data: wsOf({ peek: { id: PEEK.id, expires_at: inMin(60) } }) } });
+      ws.on.ws = () => ({
+        status: 200,
+        body: { data: wsOf({ peek: { id: PEEK.id, expires_at: inMin(60), reason: "障害の調べ" } }) },
+      });
       return {
         status: 201,
         body: { data: { id: PEEK.id, workspace_id: WS_ID, reason: "x", expires_at: inMin(60), closed_at: null } },
@@ -404,6 +412,29 @@ test.describe("K-972 守りと幅", () => {
     await dialog(page, "止める").getByRole("button", { name: "やめる", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(ws.calls.filter((c) => c.startsWith("POST")).length).toBe(0);
+  });
+
+  test("K972-UI-021 1 社の答えの欄を使う：小窓の対象の人数は members.count（PC の数ではない）・開き直した後の帯の理由は ws.peek.reason", async ({
+    page,
+    baseURL,
+  }) => {
+    const ws = await open(page, baseURL);
+    const many = { members: { count: 9 }, pc: { connected: 2, total: 3 } };
+    ws.on.ws = () => ({ status: 200, body: { data: wsOf(many) } });
+    await page.reload();
+    await expect(page.locator(".k-page-head h1")).toHaveText("合同会社ミナト企画");
+    await btn(page, "中を見る").click();
+    const d = dialog(page, "中を見る");
+    await expect(d).toContainText("合同会社ミナト企画 ・ 9 人");
+    await expect(d).not.toContainText("・ 3 人");
+    await page.keyboard.press("Escape");
+    ws.on.ws = () => ({
+      status: 200,
+      body: { data: wsOf({ ...many, peek: { id: PEEK.id, expires_at: inMin(30), reason: "請求の確認" } }) },
+    });
+    await page.reload();
+    await expect(page.locator(".k-page-head h1")).toHaveText("合同会社ミナト企画");
+    await expect(page.locator(".k-band").first()).toContainText("理由：請求の確認");
   });
 
   test("K972-UI-019 幅と字：320・375・768・1440 で 3 つの小窓と止めている帯の横のはみ出しが 0 以下。取引先・業務の型・書き出・CSV の字が無い", async ({
