@@ -3,7 +3,9 @@
 // 試験が決める口の形（K-906 の getPortalHome に問い合わせ visit を 1 つ足す・契約は 05_flow/screen_api.d/K-913.py）:
 //   getPortalHome  GET /api/v1/portal?visit=elsewhere  200・答えの形は K-906 のまま。first_visit は「まだ開いた記録が無いか」を返すだけで、記録（audit_events・portal.first_visit）を書かない
 //                  GET /api/v1/portal（visit なし）     K-906 のまま（ホームを開いた読み：初めてなら true を返し、同じ取引で記録を 1 行書く）
-//                  visit が elsewhere 以外の値           入口が 422（欄 visit）。記録を書かない（空の値 ?visit= は契約の決まり allowEmptyValue で指定なしと同じ）
+//                  visit が elsewhere 以外の値           口（home.ts）が DB を呼ぶ前に 422（入口の 422 と同じ形：code VALIDATION_ERROR・details に欄 visit）。記録を書かない
+//                  空の値 ?visit=                       指定なしと同じ（ホームの読み：初めてなら true と記録 1 行）
+//   入口（contract/op.ts の list の枝）は limit・cursor・scope_id・sort しか見ないので、visit の読み分けは口が自分でする（R-2308 の 1）
 // DB：app.portal_home(p_mark boolean default true)（K-913 の migration で、印を付けるかを受ける形に替える。引数なしの呼び方は K-906 と同じ振る舞い）
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -45,14 +47,18 @@ describe("K-913 ゲストの「初めて」の印はホームを開いたとき�
     expect(await marks(w.tenantId, a.id)).toBe(1);
   });
 
-  it("K913-API-002 visit が elsewhere 以外（home・大文字・知らない字）は入口が 422（欄 visit）で、記録を書かない（空の値 ?visit= は契約の決まりで指定なしと同じ＝ホームの読み）", async () => {
+  it("K913-API-002 visit が elsewhere 以外（home・大文字・知らない字）は口が 422（入口と同じ形・code VALIDATION_ERROR・details に欄 visit）で、記録を書かない。空の値 ?visit= は指定なしと同じ＝ホームの読み（200・true・記録 1 行）", async () => {
     const w = await world(f, "v02");
     const a = await guest(f, w, "乙", w.gA);
     for (const q of ["?visit=home", "?visit=ELSEWHERE", "?visit=x"]) {
       const r = await home(a, q);
       expect(r.status, q).toBe(422);
-      expect(await r.text(), q).toContain("visit");
+      const j = await asJson(r);
+      expect(j["code"], q).toBe("VALIDATION_ERROR");
+      expect(((j["details"] as { field: string }[] | undefined) ?? []).map((d) => d.field), q).toContain("visit");
     }
     expect(await marks(w.tenantId, a.id)).toBe(0);
+    expect(await firstOf(await home(a, "?visit="))).toBe(true);
+    expect(await marks(w.tenantId, a.id)).toBe(1);
   });
 });
