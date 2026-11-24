@@ -3,6 +3,8 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //   体（1 つ 10MB・D-156.26）は口（Vercel の関数・体は 4.5MB まで）を通さない：ブラウザは関門 C4 が署名した上げ先（upload_url）へ直に PUT し、
 //   上げ終わったら done_url を呼ぶ。口は置き場の物の頭と大きさを名乗りと照らしてから受ける（D-156.11）。
+//   上げ終わりで照らした中身は、関門 C4 の put で新しい参照に置き直し（storage_ref はその新しい参照）、上げ先の物は消す。
+//   上げ先の URL は期限まで使えるので、照らした後に置き直されても受けた物が変わらないようにする（PM の決め・案 A・D-156.11）。
 //   この土台の置き場はローカル（外の署名なし）なので、上げ先は口の住所のローカルの受け口（/api/uploads/local・S3 と同じく署名の大きさと種類だけを受ける）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
@@ -71,6 +73,36 @@ const att = (id: string) =>
     "select owner_type, owner_id, uploaded_by, name, mime, size, scanned_at, storage_ref, upload_ref, upload_token_hash, upload_expires_at from attachments where id = $1",
     [id],
   );
+/** 置き場の参照の中身（無ければ null） */
+const read = async (ref: string) => {
+  const g = await t.objects.get(ctx(), ref);
+  return g.status === "done" ? Buffer.from(g.value.body) : null;
+};
+/** 受けた物の参照（上げ先とは別の、関門 C4 の put が作った参照） */
+const refAt = async (id: string) => String((await att(id))!["storage_ref"]);
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+/** 関門 C4 の置き場の 1 つの働きを、試験の間だけ落とす（置き場が落ちた形）。戻す関数を返す */
+const breakStore = (m: "get" | "put" | "delete") => {
+  const o = t.objects as unknown as Record<string, unknown>;
+  o[m] = async () => {
+    throw new Error("置き場が落ちた（試験）");
+  };
+  return () => {
+    delete o[m];
+  };
+};
+/** DB の今の時刻（記録の occurred_at と同じ時計） */
+const dbNow = async () => (await t.f.admin.query("select clock_timestamp() as t")).rows[0].t as Date;
+/** since の後に関門 C4 の put で置いて、まだ消していない物（上げ先と keep を除く）＝後片付けの漏れ */
+const leftovers = async (since: Date, keep: string[]) =>
+  (
+    await t.f.admin.query(
+      `select p.target_id from audit_events p
+        where p.tenant_id = $1 and p.action = 'object.put' and p.occurred_at >= $2 and not (p.target_id = any($3::text[]))
+          and not exists (select 1 from audit_events d where d.action = 'object.delete' and d.target_id = p.target_id)`,
+      [w.tenantId, since, keep],
+    )
+  ).rows;
 const codeOf = async (r: Response) => ((await r.json()) as Record<string, unknown>)["code"];
 
 describe("K-950 上げる先を求める", () => {
@@ -146,7 +178,7 @@ describe("K-950 上げる先を求める", () => {
 });
 
 describe("K-950 上げ先と上げ終わり", () => {
-  it("K950-UP-001 2MB の画像を上げ先へ送り、上げ終わりを呼ぶと 200 で id と大きさ。検査の印と置き場の参照が入り、置き場から同じ中身が読め、印は消える", async () => {
+  it("K950-UP-001 2MB の画像を上げ先へ送り、上げ終わりを呼ぶと 200 で id と大きさ。照らした中身は新しい参照（会社の名前空間・上げ先と別）に置き直して storage_ref に入り、上げ先の物は消え、印も消える", async () => {
     const a = await begin();
     const body = file("image/png", 2 * MB);
     const r = await send(a, body);
@@ -154,12 +186,20 @@ describe("K-950 上げ先と上げ終わり", () => {
     expect(((await r.json()) as { data: unknown }).data).toEqual({ id: a.id, size: 2 * MB });
     const row = await att(a.id);
     expect(row!["scanned_at"]).not.toBeNull();
-    expect(row!["storage_ref"]).toBe(refOf(w.tenantId, a.id));
     expect(row!["upload_token_hash"]).toBeNull();
-    const g = await t.objects.get(ctx(), refOf(w.tenantId, a.id));
+    const ref = await refAt(a.id);
+    expect(ref).toMatch(new RegExp(`^tenants/${w.tenantId}/${UUID}$`));
+    expect(ref).not.toBe(refOf(w.tenantId, a.id));
+    const g = await t.objects.get(ctx(), ref);
     expect(g.status).toBe("done");
     expect(g.status === "done" && Buffer.from(g.value.body).equals(body)).toBe(true);
     expect(g.status === "done" && g.value.meta.contentType).toBe("image/png");
+    expect(await stored(a.id)).toBe(false);
+    expect(
+      await t.n("select count(*) as n from audit_events where action = 'object.delete' and target_id::text = $1", [
+        refOf(w.tenantId, a.id),
+      ]),
+    ).toBe(1);
   });
 
   it("K950-UP-002 6 つの種類は、それぞれの頭で始まる中身なら通る", async () => {
@@ -218,18 +258,24 @@ describe("K-950 上げ先と上げ終わり", () => {
     for (const id of [late.id, gone.id]) expect((await att(id))!["scanned_at"]).toBeNull();
   });
 
-  it("K950-UP-006 同じ印で上げ終わりの 2 回目は 404 で、1 回目の参照と中身は変わらない（印は 1 回だけ）", async () => {
+  it("K950-UP-006 上げ終わりの後に、期限内の同じ上げ先へ同じ大きさの別の中身を置き直しても、受けた物は変わらない。同じ印の 2 回目は 404 で、1 回目の参照と中身は変わらない（印は 1 回だけ）", async () => {
     const a = await begin({ size: 64 });
-    expect((await send(a, file("image/png", 64))).status).toBe(200);
-    const ref = (await att(a.id))!["storage_ref"];
+    const first = file("image/png", 64);
+    expect((await send(a, first)).status).toBe(200);
+    const ref = await refAt(a.id);
+    const other = file("image/png", 64);
+    other.fill(0x41, 16);
+    expect([200, 403]).toContain((await put(a.upload_url, other)).status);
     expect((await done(a.done_url)).status).toBe(404);
-    expect((await att(a.id))!["storage_ref"]).toBe(ref);
-    expect(await stored(a.id)).toBe(true);
+    expect(await refAt(a.id)).toBe(ref);
+    expect((await read(ref))!.equals(first)).toBe(true);
   });
 
-  it("K950-UP-007 同じ印で同時に 2 回上げ終わりを呼んでも、受けるのは 1 回だけ（片方 200・片方 404・受けた記録は 1 行・置き場の物は残る）", async () => {
+  it("K950-UP-007 同じ印で同時に 2 回上げ終わりを呼んでも、受けるのは 1 回だけ（片方 200・片方 404・受けた記録は 1 行・受けた物は読め、負けた側が置き直した物と上げ先の物は残らない）", async () => {
     const a = await begin({ size: 64 });
-    expect((await put(a.upload_url, file("image/png", 64))).status).toBe(200);
+    const body = file("image/png", 64);
+    expect((await put(a.upload_url, body)).status).toBe(200);
+    const since = await dbNow();
     const rs = await Promise.all([done(a.done_url), done(a.done_url)]);
     expect(rs.map((r) => r.status).sort()).toEqual([200, 404]);
     expect(
@@ -237,13 +283,17 @@ describe("K-950 上げ先と上げ終わり", () => {
         a.id,
       ]),
     ).toBe(1);
-    expect(await stored(a.id)).toBe(true);
+    const ref = await refAt(a.id);
+    expect((await read(ref))!.equals(body)).toBe(true);
+    expect(await leftovers(since, [ref])).toEqual([]);
+    expect(await stored(a.id)).toBe(false);
   });
 
-  it("K950-UP-008 照らした後に DB の書き込みが落ちると 503 E-PAGE-003・行は検査前のまま・置き場の物は消す（後片付け・object.delete の記録）", async () => {
+  it("K950-UP-008 照らして置き直した後に DB の書き込みが落ちると 503 E-PAGE-003・行は検査前のまま・置き直した物と上げ先の物は消す（後片付け・object.delete の記録）", async () => {
     const a = await begin({ size: 64 });
     expect((await put(a.upload_url, file("image/png", 64))).status).toBe(200);
     const ref = refOf(w.tenantId, a.id);
+    const since = await dbNow();
     const restore = await t.breakWrites("attachments", { id: a.id });
     let r: Response;
     try {
@@ -261,6 +311,49 @@ describe("K-950 上げ先と上げ終わり", () => {
       ]),
     ).toBe(1);
     expect(await stored(a.id)).toBe(false);
+    expect(await leftovers(since, [])).toEqual([]);
+  });
+
+  it("K950-UP-012 置き場が落ちている（読めない・置き直せない）と上げ終わりは 503 E-PAGE-003。行は検査前のまま・印は残り、置き場が戻ればやり直せる", async () => {
+    for (const m of ["get", "put"] as const) {
+      const a = await begin({ size: 64 });
+      const body = file("image/png", 64);
+      expect((await put(a.upload_url, body)).status).toBe(200);
+      const since = await dbNow();
+      const restore = breakStore(m);
+      let r: Response;
+      try {
+        r = await done(a.done_url);
+      } finally {
+        restore();
+      }
+      expect([r.status, await codeOf(r)], m).toEqual([503, "E-PAGE-003"]);
+      const row = await att(a.id);
+      expect(row!["scanned_at"], m).toBeNull();
+      expect(row!["storage_ref"], m).toBeNull();
+      expect(row!["upload_token_hash"], m).not.toBeNull();
+      expect(await stored(a.id), m).toBe(true);
+      expect(await leftovers(since, []), m).toEqual([]);
+      expect((await done(a.done_url)).status, m).toBe(200);
+      expect((await read(await refAt(a.id)))!.equals(body), m).toBe(true);
+    }
+  });
+
+  it("K950-UP-013 受けた後に上げ先の物を消すのが落ちても 200 で、受けた物は新しい参照から読める（上げ先の物は残る・申し送り）", async () => {
+    const a = await begin({ size: 64 });
+    const body = file("image/png", 64);
+    expect((await put(a.upload_url, body)).status).toBe(200);
+    const restore = breakStore("delete");
+    let r: Response;
+    try {
+      r = await done(a.done_url);
+    } finally {
+      restore();
+    }
+    expect(r.status).toBe(200);
+    const row = await att(a.id);
+    expect(row!["scanned_at"]).not.toBeNull();
+    expect((await read(await refAt(a.id)))!.equals(body)).toBe(true);
   });
 
   it("K950-UP-009 記録：上げ先を出したときに関門 C4 の object.presign_put（参照・大きさ）、受けたときに inquiry_attachment.put（C4・添付の id・大きさと種類）が 1 行ずつ。名前は入れない", async () => {
