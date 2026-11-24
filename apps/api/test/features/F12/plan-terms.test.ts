@@ -9,7 +9,7 @@ import { STEP, startOpsPlans, type OpsPlans, type PlanKey } from "./ops-plans.ha
 let t: OpsPlans;
 let ops: Person;
 beforeAll(async () => {
-  t = await startOpsPlans("k1017", ["plans", "ops-invoices-issue"]);
+  t = await startOpsPlans("k1017", ["plans", "ops-invoices-issue", "ops-workspace-billing"]);
   ops = await t.ops("お金の木村", ["money", "plan_propose", "plan_decide"]);
 });
 afterAll(async () => t?.close());
@@ -235,6 +235,87 @@ describe("K-1017 口に効く", () => {
     expect((await t.plan("team")).members).toBe(10);
     const r = await t.act(w.admin, "POST", "/workspace/plan", { plan_key: "team" }, { stepUpAgoSec: STEP });
     expect(r.status, await r.clone().text()).toBe(200);
+  });
+
+  it("K1017-API-004 上げる日割りを版の値段で：今のチーム（版 2＝18,000）からビジネス（今日始めるなら版 2＝22,000）へ。一覧の upgrade.amount＝plan_prorate(4000)＝答えと頼みの行の prorated_amount", async () => {
+    await dropVersions("team");
+    await dropVersions("business");
+    const w = await t.ws("版で上げるチーム");
+    await t.f.admin.query("update subscriptions set started_at = now() - interval '90 days' where tenant_id = $1", [
+      w.tenantId,
+    ]);
+    await addVersion("team", { price: 18000, members: 12, existingFrom: await day(LAST_MONTH) });
+    const yesterday = await day(`${TODAY} - interval '1 day'`);
+    await addVersion("business", { price: 22000, members: 30, existingFrom: null, newFrom: yesterday });
+    const want = (await t.row<{ a: number }>("select app.plan_prorate(4000) as a"))!.a;
+    const list = ((await t.json(await t.act(w.admin, "GET", "/workspace/plans"))).data ?? []) as Record<
+      string,
+      unknown
+    >[];
+    const biz = list.find((x) => x["plan_key"] === "business")!;
+    expect([
+      biz["price_monthly"],
+      biz["effective_from"],
+      (biz["upgrade"] as Record<string, unknown>)["amount"],
+    ]).toEqual([22000, await day(TODAY), want]);
+    const r = await t.act(w.admin, "POST", "/workspace/plan", { plan_key: "business" }, { stepUpAgoSec: STEP });
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect(((await t.json(r)).data as Record<string, unknown>)["prorated_amount"]).toBe(want);
+    const req = await t.row<{ status_id: string; prorated_amount: number }>(
+      "select status_id, prorated_amount from plan_change_requests where tenant_id = $1 and deleted_at is null order by created_at desc limit 1",
+      [w.tenantId],
+    );
+    expect([req?.status_id, req?.prorated_amount]).toEqual(["applied", want]);
+  });
+
+  it("K1017-API-005 上げる・下げるの判定を版の値段で：今のチーム（15,000・版なし）からビジネス（今日始めるなら版 2＝12,000）は下げる＝来月 1 日・日割り 0・今日はチームのまま", async () => {
+    await dropVersions("team");
+    await dropVersions("business");
+    const w = await t.ws("版で下げるチーム");
+    await t.f.admin.query("update subscriptions set started_at = now() - interval '90 days' where tenant_id = $1", [
+      w.tenantId,
+    ]);
+    const yesterday = await day(`${TODAY} - interval '1 day'`);
+    await addVersion("business", { price: 12000, members: 30, existingFrom: null, newFrom: yesterday });
+    const next = await day(NEXT_MONTH);
+    const list = ((await t.json(await t.act(w.admin, "GET", "/workspace/plans"))).data ?? []) as Record<
+      string,
+      unknown
+    >[];
+    const biz = list.find((x) => x["plan_key"] === "business")!;
+    expect([biz["price_monthly"], biz["effective_from"], biz["upgrade"]]).toEqual([12000, next, null]);
+    const r = await t.act(w.admin, "POST", "/workspace/plan", { plan_key: "business" }, { stepUpAgoSec: STEP });
+    expect(r.status, await r.clone().text()).toBe(200);
+    const d = (await t.json(r)).data as Record<string, unknown>;
+    expect([d["effective_from"], d["prorated_amount"]]).toEqual([next, 0]);
+    const now = await t.row<{ status_id: string; key: string }>(
+      `select (select status_id from plan_change_requests where tenant_id = $1 and deleted_at is null order by created_at desc limit 1) as status_id,
+              (select key from plans where id = app.tenant_plan_id($1)) as key`,
+      [w.tenantId],
+    );
+    expect([now?.status_id, now?.key]).toEqual(["scheduled", "team"]);
+  });
+
+  it("K1017-API-006 運営が見る 1 社：先月 1 日から効くチームの版 2（18,000・12 人）の会社は plan.price_monthly 18000・members.limit 12。版の無いプランの会社は前と同じ", async () => {
+    await dropVersions("team");
+    await dropVersions("business");
+    const team = await t.ws("運営が見るチーム");
+    const biz = await t.ws("運営が見るビジネス", { plan: "business" });
+    await t.f.admin.query(
+      "update subscriptions set started_at = now() - interval '90 days' where tenant_id = any($1::uuid[])",
+      [[team.tenantId, biz.tenantId]],
+    );
+    await addVersion("team", { price: 18000, members: 12, existingFrom: await day(LAST_MONTH) });
+    expect((await t.plan("team")).members).toBe(10);
+    const read = async (id: string) => {
+      const r = await t.act(ops, "GET", `/ops/workspaces/${id}/billing`);
+      expect(r.status, await r.clone().text()).toBe(200);
+      const d = (await t.json(r)).data as Record<string, Record<string, unknown>>;
+      return [d["plan"]!["price_monthly"], d["members"]!["limit"]];
+    };
+    expect(await read(team.tenantId)).toEqual([18000, 12]);
+    const b = await t.plan("business");
+    expect(await read(biz.tenantId)).toEqual([b.price, b.members]);
   });
 
   it("K1017-DB-007 招くときの席：前からのチーム（社内 10 人）に昨日から効く版 2（12 人）を置くと、その会社の文脈で app.seat_check(1) が通る", async () => {
