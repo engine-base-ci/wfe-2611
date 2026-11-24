@@ -4,10 +4,15 @@
 //   色は画面のトークンの tone の鍵（teal・plum・indigo・amber・coral・sage）で送り・読む（K-802）。
 //   ログイン・外枠・役は本物。並び（getWorkspaceMembers）・グループと層の一覧（listScopes・listLayers）・グループを直す（updateScope・K-804）・層を直す（updateLayer・K-803）だけを
 //   網の手前で差し替える（f10-kit.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signupViaApi } from "../_lib/api";
 import { F10_PAIRS, ID, MOCK_BASE, WS_NAME, err, mockApi, ok, openAt, overflowX, toast, type Api } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+// ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
+async function pick(page: Page, sel: Locator, label: string): Promise<void> {
+  await sel.click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+}
 
 const PATH = "/members";
 const LY = {
@@ -133,7 +138,7 @@ const STATES: Record<string, (page: Page) => Promise<void>> = {
   },
   "gr-layers": async (page) => {
     await page.getByRole("button", { name: "＋ グループ", exact: true }).click();
-    await dlgAdd(page).getByLabel("層", { exact: true }).selectOption({ label: "層の名前と並びを直す" });
+    await pick(page, dlgAdd(page).getByRole("combobox", { name: "層", exact: true }), "層の名前と並びを直す");
     await expect(dlgLayers(page)).toBeVisible();
   },
 };
@@ -169,8 +174,8 @@ test("K806-UI-002 入口：各グループの見出しに「直す」・頭に�
   await expect(d.locator('input[name="group-code"]')).toHaveValue("EG");
   await expect(d.locator('input[name="group-code"]')).toBeDisabled();
   await expect(d).toContainText("作ったあとは変えられません");
-  await expect(d.getByLabel("層", { exact: true })).toBeDisabled();
-  await expect(d.getByLabel("マネージャー", { exact: true })).toHaveValue(/佐藤 花子|0a02/);
+  await expect(d.getByRole("combobox", { name: "層", exact: true })).toBeDisabled();
+  await expect(d.getByRole("combobox", { name: "マネージャー", exact: true })).toContainText("佐藤 花子");
   await expect(d.getByRole("radio", { name: "青緑", exact: true })).toBeChecked();
   await expect(d).toContainText("メンバー 4 人は、メンバーの画面で足す・外す");
   expect(mk.count("scopes")).toBe(1);
@@ -193,7 +198,7 @@ test("K806-UI-003 直して保存：名前だけ直すと体は { name }（変�
   expect(mk.count("members")).toBe(2);
   await editBtn(page, "受託開発").click();
   await d.getByRole("radio", { name: "朱", exact: true }).click();
-  await d.getByLabel("マネージャー", { exact: true }).selectOption({ label: "高本 聖斗" });
+  await pick(page, d.getByRole("combobox", { name: "マネージャー", exact: true }), "高本 聖斗");
   await save(d).click();
   await expect(d).toHaveCount(0);
   expect(mk.last("updateScope")!.body).toEqual({ color: "coral", manager_member_ids: [ID.takamoto] });
@@ -207,7 +212,7 @@ test("K806-UI-004 マネージャーが 2 人いるグループ：選ぶのは 1
   await page.reload();
   await editBtn(page, "営業").click();
   await expect(dlgEdit(page)).toContainText("ほか 1 人");
-  await dlgEdit(page).getByLabel("マネージャー", { exact: true }).selectOption({ label: "鈴木 一郎" });
+  await pick(page, dlgEdit(page).getByRole("combobox", { name: "マネージャー", exact: true }), "鈴木 一郎");
   await save(dlgEdit(page)).click();
   await expect(dlgEdit(page)).toHaveCount(0);
   expect(mk.last("updateScope")!.body).toEqual({ manager_member_ids: [ID.suzuki, ID.tanaka] });
@@ -218,7 +223,7 @@ test("K806-UI-005 兼務（D-154.15）：2 つのグループのマネージャ�
 }) => {
   const { mk } = await openList(page);
   await editBtn(page, "経理").click();
-  await dlgEdit(page).getByLabel("マネージャー", { exact: true }).selectOption({ label: "佐藤 花子" });
+  await pick(page, dlgEdit(page).getByRole("combobox", { name: "マネージャー", exact: true }), "佐藤 花子");
   await save(dlgEdit(page)).click();
   await expect(toast(page)).toBeVisible();
   expect(mk.last("updateScope")!.body).toEqual({ manager_member_ids: [ID.sato] });
@@ -358,7 +363,7 @@ test("K806-UI-012 入口：グループを足す小窓の層の ▾ に「層の
   const { mk } = await openList(page);
   await page.getByRole("button", { name: "＋ グループ", exact: true }).click();
   await dlgAdd(page).locator('input[name="group-name"]').fill("書きかけ");
-  await dlgAdd(page).getByLabel("層", { exact: true }).selectOption({ label: "層の名前と並びを直す" });
+  await pick(page, dlgAdd(page).getByRole("combobox", { name: "層", exact: true }), "層の名前と並びを直す");
   const d = dlgLayers(page);
   const vals = await d
     .locator("input.k-f10m-layer-input")
@@ -377,7 +382,7 @@ test("K806-UI-013 層を直して保存：名前だけ → { label }・並びだ
 }) => {
   const { mk } = await openList(page);
   await page.getByRole("button", { name: "＋ グループ", exact: true }).click();
-  await dlgAdd(page).getByLabel("層", { exact: true }).selectOption({ label: "層の名前と並びを直す" });
+  await pick(page, dlgAdd(page).getByRole("combobox", { name: "層", exact: true }), "層の名前と並びを直す");
   const d = dlgLayers(page);
   await expect(save(d)).toBeDisabled();
   await d.getByLabel("層の名前（営業）", { exact: true }).fill("営業部");
@@ -388,11 +393,9 @@ test("K806-UI-013 層を直して保存：名前だけ → { label }・並びだ
   expect(calls).toContainEqual([LY.sales, { label: "営業部" }]);
   expect(calls).toContainEqual([LY.acc, { order_no: 2 }]);
   expect(calls.some(([id]) => id === LY.dev)).toBe(false);
-  await expect(dlgAdd(page).getByLabel("層", { exact: true }).locator("option")).toContainText([
-    "営業部",
-    "経理",
-    "受託開発",
-  ]);
+  await dlgAdd(page).getByRole("combobox", { name: "層", exact: true }).click();
+  await expect(page.getByRole("option")).toContainText(["営業部", "経理", "受託開発"]);
+  await page.keyboard.press("Escape");
 });
 
 test("K806-UI-014 層の誤り：名前が空 →「名前を入れてください」・41 字 →「層の名前は 40 字までです」・口 0 回／409 E-GRP-019（同じ名前の層）はその層の欄の下に正本の文／404 E-GRP-007（もう無い）→ 赤い箱と層の読み直し／503 → 赤い箱・中身は残る", async ({
@@ -400,7 +403,7 @@ test("K806-UI-014 層の誤り：名前が空 →「名前を入れてくださ�
 }) => {
   const { mk } = await openList(page);
   await page.getByRole("button", { name: "＋ グループ", exact: true }).click();
-  await dlgAdd(page).getByLabel("層", { exact: true }).selectOption({ label: "層の名前と並びを直す" });
+  await pick(page, dlgAdd(page).getByRole("combobox", { name: "層", exact: true }), "層の名前と並びを直す");
   const d = dlgLayers(page);
   const f = d.getByLabel("層の名前（営業）", { exact: true });
   await f.fill("");
@@ -429,7 +432,7 @@ test("K806-UI-015 層の小窓の「＋ 層を足す」：層の小窓を閉じ�
   const { mk } = await openList(page);
   await page.getByRole("button", { name: "＋ グループ", exact: true }).click();
   await dlgAdd(page).locator('input[name="group-code"]').fill("ab");
-  await dlgAdd(page).getByLabel("層", { exact: true }).selectOption({ label: "層の名前と並びを直す" });
+  await pick(page, dlgAdd(page).getByRole("combobox", { name: "層", exact: true }), "層の名前と並びを直す");
   await dlgLayers(page).getByRole("button", { name: "＋ 層を足す", exact: true }).click();
   await expect(dlgLayers(page)).toHaveCount(0);
   await expect(dlgAdd(page).locator('input[name="group-new-layer"]')).toBeVisible();
@@ -485,12 +488,15 @@ test("K806-UI-018 層の一覧が読めない（listLayers 503）：足す小窓
   const { mk } = await openList(page);
   mk.queue("layers", err(503, "E-PAGE-003"));
   await page.getByRole("button", { name: "＋ グループ", exact: true }).click();
-  const sel = dlgAdd(page).getByLabel("層", { exact: true });
-  await expect(sel.locator("option")).toHaveText(["＋ 層を足す"]);
+  const sel = dlgAdd(page).getByRole("combobox", { name: "層", exact: true });
+  await sel.click();
+  await expect(page.getByRole("option")).toHaveText(["＋ 層を足す"]);
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(dlgAdd(page)).toHaveCount(0);
   await page.getByRole("button", { name: "＋ グループ", exact: true }).click();
-  await expect(sel.locator("option")).toContainText([
+  await sel.click();
+  await expect(page.getByRole("option")).toContainText([
     "営業",
     "受託開発",
     "経理",
