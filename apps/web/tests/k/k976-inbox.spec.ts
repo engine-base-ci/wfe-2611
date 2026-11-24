@@ -3,12 +3,17 @@
 //   部品は features/F12/ops2/views-inbox.tsx（K-942 が運ぶ）。口は網の手前で差し替える（ops-mock.ts の後ろに ops-inbox-mock.ts）。
 //   箱・種類・開いた 1 件は URL に持つ（box・topic・id。既定の値は書かない）。箱の数は外枠の getOpsShell の inbox（K-963）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-976.md の表と 1 対 1
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { FORBIDDEN, overflowX } from "./f12-mock-kit";
 import { local, mockOps, shellOf, signInOps } from "./ops-mock";
 import { detailOf, INBOX_A, ME, mockInbox, SANO, type InboxMock } from "./ops-inbox-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+// ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
+async function choose(page: Page, sel: Locator, label: string): Promise<void> {
+  await sel.click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+}
 
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
@@ -250,7 +255,7 @@ test.describe("K-976 担当・返す・メモ", () => {
     const m = await open(page, baseURL, `?box=mine&id=${ID}`);
     m.on.update = () => ({ status: 200, body: { data: INBOX_A[0]! } });
     await page.getByRole("button", { name: "済みにする", exact: true }).click();
-    await page.getByRole("combobox", { name: "後で", exact: true }).selectOption("tomorrow");
+    await choose(page, page.getByRole("combobox", { name: "後で", exact: true }), "明日の朝");
     expect(m.bodies.update).toEqual([{ state: "done" }, { later_until: "2026-11-03T09:00:00+09:00" }]);
   });
 
