@@ -32,7 +32,12 @@ const overflowX = (p: Page) =>
 const item = (page: Page, name: string) => page.locator(LIST).getByRole("link", { name: new RegExp(`^${name}`) });
 const save = (page: Page) => page.getByRole("button", { name: "保存する", exact: true });
 const nameBox = (page: Page, f: string) => page.locator(FORM(f)).getByLabel("名前", { exact: true });
-const typeSel = (page: Page, f: string) => page.locator(FORM(f)).getByLabel("型", { exact: true });
+// 型の ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す
+const typeSel = (page: Page, f: string) => page.locator(FORM(f)).getByRole("combobox", { name: "型", exact: true });
+async function pickType(page: Page, f: string, label: string): Promise<void> {
+  await typeSel(page, f).click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+}
 const opts = (page: Page, f: string) =>
   page.locator(FORM(f)).locator("fieldset", { has: page.getByText("選ぶ物", { exact: true }) });
 const kindsBox = (page: Page, f: string) =>
@@ -133,7 +138,7 @@ test("K709-UI-005 右の欄：名前・型（今の型が選ばれる）・選�
 }) => {
   await open(page, F_PJ, "PJコード");
   await expect(nameBox(page, "PJコード")).toHaveValue("PJコード");
-  await expect(typeSel(page, "PJコード")).toHaveValue("select");
+  await expect(typeSel(page, "PJコード")).toContainText("1 つ選ぶ");
   await expect(opts(page, "PJコード").getByRole("textbox")).toHaveCount(3);
   await expect(required(page, "PJコード")).toBeChecked();
   await expect(page.locator(FORM("PJコード")).getByLabel("説明", { exact: true })).toHaveValue(
@@ -185,24 +190,24 @@ test("K709-UI-008 型を替えて保存（値の無い項目）：体は field_t
   page,
 }) => {
   const mk = await open(page);
-  await typeSel(page, "請求額").selectOption({ label: "日付" });
+  await pickType(page, "請求額", "日付");
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("保存しました");
   expect(mk.last("updateField")?.body).toEqual({ field_type: "date" });
-  await typeSel(page, "請求額").selectOption({ label: "1 つ選ぶ" });
+  await pickType(page, "請求額", "1 つ選ぶ");
   await expect(opts(page, "請求額")).toBeVisible();
   await opts(page, "請求額").getByRole("button", { name: "選ぶ物を足す", exact: true }).click();
   await opts(page, "請求額").getByRole("textbox").last().fill("税込");
   await save(page).click();
   await expect.poll(() => mk.count("updateField")).toBe(2);
   expect(mk.last("updateField")?.body).toEqual({ field_type: "select", options: [{ name: "税込" }] });
-  await typeSel(page, "請求額").selectOption({ label: "複数選ぶ" });
+  await pickType(page, "請求額", "複数選ぶ");
   await save(page).click();
   await expect.poll(() => mk.count("updateField")).toBe(3);
   const toMulti = mk.last("updateField")!.body;
   expect(toMulti["field_type"], "選ぶ型どうしの変更").toBe("multi_select");
   expect(JSON.stringify(toMulti["options"]), "選ぶ型どうしでも選ぶ物を一緒に送る").toContain("税込");
-  await typeSel(page, "請求額").selectOption({ label: "チェック" });
+  await pickType(page, "請求額", "チェック");
   await expect(opts(page, "請求額")).toHaveCount(0);
   await save(page).click();
   await expect.poll(() => mk.count("updateField")).toBe(4);
@@ -281,10 +286,10 @@ test("K709-UI-012 値が入っている項目（PJコード）は型の欄が押
   await expect(page.locator(FORM("請求額"))).toBeVisible();
   await expect(typeSel(page, "請求額")).toBeEnabled();
   mk.script("updateField", err(409, "E-FMS-002"));
-  await typeSel(page, "請求額").selectOption({ label: "日付" });
+  await pickType(page, "請求額", "日付");
   await save(page).click();
   await expect(err1(page, "請求額")).toHaveText(msg("E-FMS-002"));
-  await expect(typeSel(page, "請求額")).toHaveValue("date");
+  await expect(typeSel(page, "請求額")).toContainText("日付");
   await save(page).click();
   await expect.poll(() => mk.count("updateField")).toBe(2);
 });
