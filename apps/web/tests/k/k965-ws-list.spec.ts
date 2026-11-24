@@ -192,20 +192,25 @@ test.describe("K-965 一覧の動き", () => {
     expect(lists(m).at(-1)).toBe(`GET ${LIST}?sort=members`);
   });
 
-  test("K965-UI-018 探す語も絞り込みも無いのに 0 件（/ops）：「まだワークスペースはありません」だけ。押す物も案内の字も無い（answer=e32704e9e787）", async ({
-    page,
-    baseURL,
-  }) => {
-    const m = await mockOps(page);
-    m.on.list = () => ({ status: 200, body: { data: [] } });
-    await signInOps(page, local(baseURL), "/ops");
-    await expect(page.getByText("まだワークスペースはありません", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "探す欄を空にする", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "絞り込みを『すべて』に戻す", exact: true })).toHaveCount(0);
-    await expect(page.getByText("名前か管理者のメールの一部で探せます", { exact: false })).toHaveCount(0);
-    await expect(page.getByText("に合うワークスペースはありません", { exact: false })).toHaveCount(0);
-    expect(lists(m)).toEqual([`GET ${LIST}`]);
-  });
+  // sort だけ在る URL は絞り込みではない（前提：探す語も絞り込みも無い）。「URL に何か在れば絞り込みの 0 件」と読む実装はここで赤になる
+  for (const [next, call] of [
+    ["/ops", `GET ${LIST}`],
+    ["/ops?sort=members", `GET ${LIST}?sort=members`],
+  ] as const)
+    test(`K965-UI-018 探す語も絞り込みも無いのに 0 件（${next}）：「まだワークスペースはありません」だけ。押す物も案内の字も無い（answer=e32704e9e787）`, async ({
+      page,
+      baseURL,
+    }) => {
+      const m = await mockOps(page);
+      m.on.list = () => ({ status: 200, body: { data: [] } });
+      await signInOps(page, local(baseURL), next);
+      await expect(page.getByText("まだワークスペースはありません", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "探す欄を空にする", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "絞り込みを『すべて』に戻す", exact: true })).toHaveCount(0);
+      await expect(page.getByText("名前か管理者のメールの一部で探せます", { exact: false })).toHaveCount(0);
+      await expect(page.getByText("に合うワークスペースはありません", { exact: false })).toHaveCount(0);
+      expect(lists(m)).toEqual([call]);
+    });
 
   test("K965-UI-011 知らない値の URL（?view=gone&sort=name）：既定に戻して一覧の口を値なしで呼ぶ（422 を出させない）", async ({
     page,
