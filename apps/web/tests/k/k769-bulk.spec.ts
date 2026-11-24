@@ -455,7 +455,7 @@ test("K769-UI-020 一覧を読み直して無くなった物：選んだ 1 件�
   await expect(bar(page)).toHaveCount(0);
 });
 
-test("K769-UI-021 もっと見るで 50 件を超えて選んだ：選べるのは 50 件まで（51 件目の四角は押せない形・title「まとめて承認は 50 件までです」）。口が 422・409 を返しても小窓の外に正本の文", async ({
+test("K769-UI-021 もっと見るで 50 件を超えて選んだ：選べるのは 50 件まで（51 件目の四角は押せない形＝disabled・押しても選ばれない・title「まとめて承認は 50 件までです」）。口が 422・409 を返しても小窓の外に正本の文", async ({
   page,
 }) => {
   const b = await setup(page);
@@ -472,6 +472,11 @@ test("K769-UI-021 もっと見るで 50 件を超えて選んだ：選べるの�
   const last = page.getByRole("checkbox", { name: "EG-350 を選ぶ", exact: true });
   await expect(last).not.toBeChecked();
   await expect(last).toHaveAttribute("title", "まとめて承認は 50 件までです");
+  // 押せない形（素の disabled・answer=0574d6e78a2a）：押しても選ばれず、帯は 50 件のまま
+  await expect(last).toBeDisabled();
+  await last.click({ force: true });
+  await expect(last).not.toBeChecked();
+  await expect(bar(page)).toContainText("50 件を選んでいます");
   b.on.preview = () => ({ status: 422, body: { error: "validation_failed", code: "VALIDATION_FAILED" } });
   await bar(page).getByRole("button", { name: "選んだものを承認", exact: true }).click();
   await expect(confirmDlg(page)).toHaveCount(0);
