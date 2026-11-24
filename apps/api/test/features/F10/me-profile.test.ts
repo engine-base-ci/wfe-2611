@@ -69,7 +69,7 @@ describe("K-833 自分を読む・直す（getMe・updateMe）", () => {
     });
     await h.f.admin.query("update members set call_name = 'いち' where id = $1", [w.member.id]);
     expect(((await h.json(await get(w.member))).data!["member"] as any).avatar.initial).toBe("い");
-    const ref = `${w.tenantId}/avatars/${randomUUID()}`;
+    const ref = `tenants/${w.tenantId}/${randomUUID()}`;
     await h.f.admin.query("update members set avatar_ref = $2 where id = $1", [w.member.id, ref]);
     const a = ((await h.json(await get(w.member))).data!["member"] as any).avatar;
     expect(a.kind).toBe("image");
