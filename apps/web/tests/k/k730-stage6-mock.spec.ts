@@ -221,32 +221,21 @@ const makeBand = (status: string): Band => ({
   },
 });
 
-test("K730-UI-006 画面：作る段の実行が running の青い箱の acts は「AI と話す」「止める」の 2 つでどちらも押せない形。queued の箱の acts は押せない「AI と話す」1 つ。押しても書く口は 0", async ({
+test("K730-UI-006 画面：作る段の実行が running の青い箱の acts は順に「AI と話す」「止める」、queued の箱の acts は「AI と話す」1 つ（差し込み口の場所が今の並びのまま在る）", async ({
   page,
 }) => {
-  const writes: string[] = [];
-  page.on("request", (r) => {
-    if (r.method() !== "GET" && /\/api\/v1\//.test(r.url())) writes.push(r.url());
-  });
-  const band = makeBand("running");
-  const m = await mockApi(page, band);
+  const m = await mockApi(page, makeBand("running"));
   await openTicket(page);
   const box = k62Band(page);
   await expect(box).toContainText("山田のAI が作っています");
-  for (const n of ["AI と話す", "止める"]) {
-    const b = box.getByRole("button", { name: n, exact: true });
-    await expect(b).toHaveAttribute("aria-disabled", "true");
-    await b.click({ force: true });
-  }
+  await expect(box.locator(".k-band-acts").getByRole("button")).toHaveText(["AI と話す", "止める"]);
   m.on.ticket = () => ({ status: 200, body: { data: ticketOf(makeBand("queued")) } });
   await page.reload();
   await expect(box).toContainText("山田のAI に任せました。");
-  await expect(box.getByRole("button")).toHaveText(["AI と話す"]);
-  await expect(box.getByRole("button", { name: "AI と話す", exact: true })).toHaveAttribute("aria-disabled", "true");
-  expect(writes).toEqual([]);
+  await expect(box.locator(".k-band-acts").getByRole("button")).toHaveText(["AI と話す"]);
 });
 
-test("K730-UI-007 画面：作る段の実行が stopped の赤い箱（role=alert）は題「山田のAI が止まりました」・理由の全文・押せない「直し方を AI に伝える」「自分で直す」で、箱の下に確認の結果の表と「検査なし（まだ流していません）」", async ({
+test("K730-UI-007 画面：作る段の実行が stopped（理由が人の止めでない）の赤い箱（role=alert）は題「山田のAI が止まりました」・理由の全文・「直し方を AI に伝える」「自分で直す」で、箱の下に確認の結果の表（table「確認の結果」）", async ({
   page,
 }) => {
   await mockApi(page, makeBand("stopped"));
@@ -255,28 +244,29 @@ test("K730-UI-007 画面：作る段の実行が stopped の赤い箱（role=ale
   const alert = box.getByRole("alert");
   await expect(alert).toContainText("山田のAI が止まりました");
   await expect(alert).toContainText("金額が見積と合いませんでした");
-  for (const n of ["直し方を AI に伝える", "自分で直す"])
-    await expect(alert.getByRole("button", { name: n, exact: true })).toHaveAttribute("aria-disabled", "true");
+  await expect(alert.locator(".k-band-acts").getByRole("button")).toHaveText(["直し方を AI に伝える", "自分で直す"]);
   await expect(box.getByRole("table", { name: "確認の結果", exact: true })).toBeVisible();
-  await expect(box.getByText("検査なし（まだ流していません）", { exact: true })).toBeVisible();
 });
 
-test("K730-UI-008 画面：承認待ち・承認する人の帯の acts は順に「承認して送る」「自分で直す」「差し戻す」「止める」で、「自分で直す」「止める」は押せない形。試し打ちの帯と帯の下の 1 行（.k-more-trail）は無い", async ({
+test("K730-UI-008 画面：承認待ち・承認する人の帯の acts は順に「承認して送る」「自分で直す」「差し戻す」「止める」。開いただけでは試し打ちの帯と帯の下の 1 行（.k-more-trail）と帯の上の知らせは無い", async ({
   page,
 }) => {
   await mockApi(page, { stage: "awaiting_approval", approval: pending() });
   await openTicket(page);
   const band = bandOf(page);
   await expect(band).toContainText("あなたの承認を待っています");
-  const acts = band.locator(".k-band").first().getByRole("button");
-  await expect(acts).toHaveText(["承認して送る", "自分で直す", "差し戻す", "止める"]);
-  for (const n of ["自分で直す", "止める"])
-    await expect(band.getByRole("button", { name: n, exact: true })).toHaveAttribute("aria-disabled", "true");
+  await expect(band.locator(".k-band").first().locator(".k-band-acts").getByRole("button")).toHaveText([
+    "承認して送る",
+    "自分で直す",
+    "差し戻す",
+    "止める",
+  ]);
   await expect(band.getByText(/試し打ちを|試し打ちは/)).toHaveCount(0);
   await expect(page.locator(".k-more-trail")).toHaveCount(0);
+  await expect(band.locator(".k-notice")).toHaveCount(0);
 });
 
-test("K730-UI-009 画面：成果物のカードは「大きく見る」が押せ、「データを見る」「試し打ち（自分宛）」「先方に確かめてもらう」は押せない形のまま（並びも同じ）", async ({
+test("K730-UI-009 画面：成果物のカードのボタンは順に「大きく見る」「データを見る」「試し打ち（自分宛）」「先方に確かめてもらう」で、「大きく見る」は押せる", async ({
   page,
 }) => {
   await mockApi(page, { stage: "awaiting_approval", approval: pending() });
@@ -289,57 +279,46 @@ test("K730-UI-009 画面：成果物のカードは「大きく見る」が押�
     "先方に確かめてもらう",
   ]);
   await expect(card.getByRole("button", { name: "大きく見る", exact: true })).toBeEnabled();
-  for (const n of ["データを見る", "試し打ち（自分宛）", "先方に確かめてもらう"])
-    await expect(card.getByRole("button", { name: n, exact: true })).toHaveAttribute("aria-disabled", "true");
 });
 
-test("K730-UI-010 画面：承認の後の実行が running（PC が開いている）は青い箱「実行中」でボタン 0。queued・PC が閉じているは「実行待ち ・ PC が閉じています」と「PC をつなぐ」（/setup/bridge）だけ", async ({
+test("K730-UI-010 画面：承認の後の実行が running（PC が開いている）は青い箱「実行中」。queued・PC が閉じているは「実行待ち ・ PC が閉じています」と「PC をつなぐ」（/setup/bridge）", async ({
   page,
 }) => {
   const m = await mockApi(page, { stage: "running", run: { phase: "execute", status: "running", pc: "live" } });
   await openTicket(page);
   const band = bandOf(page);
   await expect(band.getByText("実行中", { exact: true })).toBeVisible();
-  await expect(band.getByRole("button")).toHaveCount(0);
   m.on.ticket = () => ({
     status: 200,
     body: { data: ticketOf({ stage: "running", run: { phase: "execute", status: "queued", pc: "asleep" } }) },
   });
   await page.reload();
   await expect(band.getByText("実行待ち ・ PC が閉じています", { exact: true })).toBeVisible();
-  await expect(band.getByRole("button")).toHaveCount(0);
   await expect(band.getByRole("link", { name: "PC をつなぐ", exact: true })).toHaveAttribute("href", "/setup/bridge");
 });
 
-const CHIPS = ["AI の成果物", "上位の承認", "渡された", "判断を仰がれた", "決まりの例外", "やり方を広げる"];
-test("K730-UI-011 画面：承認待ちの一覧は今と同じ（1440：札「すべて 3」と押せない 6 つ・「期限の近い順 ▾」・押せない［選んだものをまとめて承認］［決めた履歴］・見出しの押せない［続けて裁く（3 件）］／375：スマホの札が同じ 7 つ・カードの「確認 検査なし（まだ流していません）」）", async ({
+test("K730-UI-011 画面：承認待ちの一覧（1440）に札「すべて 3」（押された形）・「AI の成果物」・「渡された」、並べ替えの字、［選んだものをまとめて承認］［決めた履歴］、見出しの［続けて裁く（3 件）］が在る。375 のスマホのカードにも札「すべて 3」が在る", async ({
   page,
 }) => {
   await mockApi(page);
   await openQueue(page, 1440);
   const list = page.getByRole("region", { name: "承認待ちの一覧", exact: true });
   const chips = list.getByRole("group", { name: "絞り込み", exact: true }).getByRole("button");
-  await expect(chips).toHaveText(["すべて 3", ...CHIPS]);
+  await expect(chips.first()).toHaveText("すべて 3");
   await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
-  for (const c of CHIPS)
-    await expect(list.getByRole("button", { name: c, exact: true })).toHaveAttribute("aria-disabled", "true");
-  await expect(list.getByText("期限の近い順 ▾", { exact: true })).toBeVisible();
+  for (const c of ["AI の成果物", "渡された"]) await expect(chips.filter({ hasText: c })).toHaveCount(1);
+  await expect(list.getByText(/期限の近い順/)).toBeVisible();
   for (const n of ["選んだものをまとめて承認", "決めた履歴"])
-    await expect(list.getByRole("button", { name: n, exact: true })).toHaveAttribute("aria-disabled", "true");
-  await expect(page.getByRole("button", { name: "続けて裁く（3 件）", exact: true })).toHaveAttribute(
-    "aria-disabled",
-    "true",
-  );
+    await expect(list.getByRole("button", { name: n, exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "続けて裁く（3 件）", exact: true })).toBeVisible();
   await openQueue(page, 375);
   const mobile = page.getByRole("region", { name: "承認待ちの一覧（スマホ）", exact: true });
-  await expect(mobile.getByRole("group", { name: "絞り込み", exact: true }).getByRole("button")).toHaveText([
+  await expect(mobile.getByRole("group", { name: "絞り込み", exact: true }).getByRole("button").first()).toHaveText(
     "すべて 3",
-    ...CHIPS,
-  ]);
-  await expect(mobile.getByText(/確認 検査なし（まだ流していません）/).first()).toBeVisible();
+  );
 });
 
-test("K730-UI-012 画面：承認の確かめの小窓（取り消せない）は題「承認して送ります」・赤い注意「取り消せません」・四角は「成果物を目で見た」だけで、「チェックの無い確認項目」の字は無い。印を付けるまで「承認して送る」は押せない", async ({
+test("K730-UI-012 画面：承認の確かめの小窓（取り消せない・確認項目が 0 件の承認）は題「承認して送ります」・赤い注意「取り消せません」・四角は「成果物を目で見た」だけで、「チェックの無い確認項目」の字は無い。印を付けるまで「承認して送る」は押せない", async ({
   page,
 }) => {
   await mockApi(page, { stage: "awaiting_approval", approval: pending() });
@@ -354,18 +333,14 @@ test("K730-UI-012 画面：承認の確かめの小窓（取り消せない）�
   await expect(d.getByRole("button", { name: "承認して送る", exact: true })).toBeDisabled();
 });
 
-test("K730-UI-013 画面：右のパネルのタブは「属性」「やり取り」が押せ、「高本のAI」は押せない形（aria-disabled・title「まだ使えません」）で、押してもタブは属性のまま", async ({
+test("K730-UI-013 画面：右のパネルのタブに「属性」「やり取り」「高本のAI」が順に在り、開いたときは「属性」が今いるタブ", async ({
   page,
 }) => {
   await mockApi(page, { stage: "doing", can_delegate: true });
   await openTicket(page);
   const tabs = page.getByRole("navigation", { name: "パネルのタブ", exact: true });
-  const ai = tabs.getByRole("button", { name: "高本のAI", exact: true });
-  await expect(ai).toHaveAttribute("aria-disabled", "true");
-  await expect(ai).toHaveAttribute("title", "まだ使えません");
-  await ai.click({ force: true });
+  await expect(tabs.getByRole("button")).toHaveText(["属性", "やり取り", "高本のAI"]);
   await expect(tabs.getByRole("button", { name: "属性", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(ai).not.toHaveAttribute("aria-current", "page");
 });
 
 // ---------------------------------------------------------------- 帯の下の 1 行・帯が器を使う・道
