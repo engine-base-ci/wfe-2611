@@ -132,7 +132,7 @@ test("K831-UI-004 名前を直して欄を離れる：updateWorkspace {name} を
   await expect(page.getByText("保存しました", { exact: false })).toBeVisible();
   expect(mk.count("rename")).toBe(1);
   expect(mk.last("rename")!.body).toEqual({ name: "新しい名前 株式会社" });
-  await expect(card(page, "このワークスペース")).toContainText("11 ／ 100");
+  await expect(card(page, "このワークスペース")).toContainText("10 ／ 100");
   await page.reload();
   await expect(nameBox(page)).toHaveValue("新しい名前 株式会社");
 });
