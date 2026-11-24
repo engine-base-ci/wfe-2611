@@ -51,12 +51,13 @@ const reinvite = async (w: World, email: string, o: { role?: Role; scope?: strin
   const mail = [...h.mails].reverse().find((m) => m.to === email.normalize("NFKC").replace(/\s/g, "").toLowerCase());
   return /\/invite\/([A-Za-z0-9_-]+)/.exec(mail?.text ?? "")![1]!;
 };
+/** app.accept_invitation(p_token_hash, p_auth_user_id, p_display_name) の順で渡す */
 const accept = async (token: string, name: string, authId: string) =>
   (
     await h.one<{ v: string }>("select app.accept_invitation($1, $2, $3) as v", [
       createHash("sha256").update(token).digest("hex"),
-      name,
       authId,
+      name,
     ])
   ).v;
 const groups = async (id: string) =>
