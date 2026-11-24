@@ -47,13 +47,14 @@ export const cloneMe = (state: PcState = "live", since = "2026-09-12") => ({
   pc: pcOf(state),
 });
 /** 下絵 room-overview と同じ字（いま EG-127・このあと EG-121〔順番待ち〕・KR-031〔承認済み〕） */
-export const CURRENT = {
+/** いまの仕事。開くたびに started_at を「3 分前」で作り直す（試験が長く回っても「3 分前から」の字が下絵と同じになるように） */
+export const current = () => ({
   ticket_id: T_NOW,
   ticket_number: "EG-127",
   title: "発注ナビ 応募文を出す",
   started_at: ago(3),
   progress: "発注ナビの応募文を作っています",
-};
+});
 export const NEXT = [
   { ticket_id: T_NEXT1, ticket_number: "EG-121", title: "見積の根拠を確かめる", state: "queued" },
   { ticket_id: T_NEXT2, ticket_number: "KR-031", title: "入金の照合を記録する", state: "approved" },
@@ -63,7 +64,7 @@ export const NEXT_STOPPED = [
 ];
 export const cloneNow = (o: Record<string, unknown> = {}) => ({
   pc: pcOf("live"),
-  current: CURRENT,
+  current: current(),
   next: NEXT,
   waiting_approvals: 3,
   stopped: 1,

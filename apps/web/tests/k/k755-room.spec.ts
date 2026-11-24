@@ -63,6 +63,7 @@ test("K755-UI-002 ようす：いま・このあと・あなたを待ってい�
   await expect(next.nth(1).locator(".k-room-next-end")).toHaveText("承認済み");
   await expect(next.nth(1).locator(".k-room-next-end")).toHaveAttribute("data-tone", "warn");
   await expect(next.nth(2).locator(".k-room-next-end")).toHaveText("止まった");
+  await expect(next.nth(2).locator(".k-room-next-end")).toHaveAttribute("data-tone", "warn");
   const wait = main(page).locator("a.k-room-wait");
   await expect(wait).toHaveAttribute("href", "/approvals");
   await expect(wait).toContainText("あなたを待っています");
@@ -121,6 +122,9 @@ test("K755-UI-005 PC がまだ（pc.state none）：PC をつなぐ案内と は
     "/setup/bridge",
   );
   await expect(main(page).locator(".k-room-grid")).toHaveCount(0);
+  await expect(
+    main(page).locator(".k-room-empty").getByRole("link", { name: "チケットを作る", exact: true }),
+  ).toHaveAttribute("href", "/tickets?new=1");
 });
 
 test("K755-UI-006 PC が閉じている（pc.state asleep）：いまは「お休み中です」・このあとの見出しは「PC が開くのを待っている」・閉じている箱に PC の名前・［PC の様子を見る］は PC の画面へ", async ({
@@ -168,7 +172,7 @@ test("K755-UI-008 読めない：getCloneNow が 503 なら「読み込めませ
   await expect(main(page).locator(".k-room-grid")).toBeVisible();
 });
 
-test("K755-UI-009 頭が読めない：getMyClone が 503 でも頭の場所に壊れた字を出さず、本文は読めない箱になる（getCloneGrowth が落ちたときも同じ箱）", async ({
+test("K755-UI-009 頭が読めない：getMyClone が 503 なら、頭は名前の代わりに見出し「あなたのAI」・ひとことは空・タブは出し、本文は読めない箱。getCloneGrowth が落ちたときも本文は同じ箱", async ({
   page,
 }) => {
   const r = await mockRoom(page);
@@ -176,11 +180,14 @@ test("K755-UI-009 頭が読めない：getMyClone が 503 でも頭の場所に�
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/ai");
   await expect(main(page).locator(".k-state")).toBeVisible();
-  await expect(page.locator(".k-room-head h1")).not.toHaveText(/undefined|null/);
+  await expect(page.locator(".k-room-head h1")).toHaveText("あなたのAI");
+  await expect(page.locator(".k-room-sub-long")).toHaveText("");
+  await expect(tabs(page).getByRole("link", { name: "ようす", exact: true })).toHaveAttribute("aria-current", "page");
   r.on.me = () => ({ status: 200, body: { data: cloneMe() } });
   r.on.growth = () => err(503, "E-PAGE-003");
   await page.reload();
   await expect(main(page).locator(".k-state")).toBeVisible();
+  await expect(main(page).locator(".k-state").getByRole("button", { name: "もう一度", exact: true })).toBeVisible();
 });
 
 test("K755-UI-010 入っていない：口が 401 ならログインへ（戻り先は /ai）", async ({ page }) => {
@@ -273,7 +280,7 @@ async function match(
         await mockRoom(p, o);
         await openRoom(p, "/ai", w);
       },
-      { pairs: ROOM_NOW_PAIRS, base: "/dev/mock/f5", skip },
+      { pairs: ROOM_NOW_PAIRS, base: "/dev/mock/f5", skip: w === 375 && live ? [...skip, ...ENTRY_SKIP] : skip },
     );
     bad.push(...r.bad);
   }
@@ -281,11 +288,13 @@ async function match(
   void page;
 }
 
-// 注：下絵の「進みの棒」（percent 60）と EG-121 の「確認中」は口に元が無い（K-753 の申し送り：進みの棒の元は無い・state は queued／approved／stopped）。
-//   棒の役（bar）と、このあとの状態の字（next-end の texts・next の texts）は比べない。下絵の側を直すのは PM に頼んだ（K-755 の申し送り）
-const NOW_SKIP = ["bar:当たった数", "next:texts", "next-end:texts"];
+// 注：下絵の「進みの棒」と EG-121 の「確認中」は、この葉が下絵の側（room-data.tsx の NOW・NEXT）を口の形に直す（changes:）。比べない役は無い。
+//   スマホの下の入口（TalkEntry）は、下絵では room-mobile にだけ描いてある。本番は PC がつながっている間はいつも出す（前提と制約）ので、
+//   ほかの状態の 375 は入口の役（entry）だけを比べない（下絵の 1 枚に 1 つの見せ場を描く作りのため）
+const NOW_SKIP: string[] = [];
+const ENTRY_SKIP = ["entry:当たった数"];
 
-test("K755-UI-016 下絵との突き合わせ：room-overview（幅 375・768・1440・棒と このあとの状態の字は比べない）", async ({
+test("K755-UI-016 下絵との突き合わせ：room-overview（幅 375・768・1440・375 の下の入口は比べない）", async ({
   page,
   browser,
 }) => {
@@ -302,7 +311,7 @@ test("K755-UI-018 下絵との突き合わせ：room-stopped", async ({ page, br
 test("K755-UI-019 下絵との突き合わせ：room-pc-none", async ({ page, browser }) => {
   await match(page, browser, "room-pc-none", { pc: "none", since: todayJst() });
 });
-test("K755-UI-020 下絵との突き合わせ：room-pc-closed（このあとの状態の字は比べない）", async ({ page, browser }) => {
+test("K755-UI-020 下絵との突き合わせ：room-pc-closed", async ({ page, browser }) => {
   await match(
     page,
     browser,
@@ -340,7 +349,7 @@ test("K755-UI-022 下絵との突き合わせ：room-mobile（375 の 1 列と�
       await mockRoom(p, { now: { next: [], stopped: 0 } });
       await openRoom(p, "/ai", 375);
     },
-    { pairs: ROOM_NOW_PAIRS, base: "/dev/mock/f5", skip: ["bar:当たった数"] },
+    { pairs: ROOM_NOW_PAIRS, base: "/dev/mock/f5" },
   );
   expect(r.bad, r.bad.join("\n")).toEqual([]);
 });

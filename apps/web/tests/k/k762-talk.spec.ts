@@ -3,6 +3,8 @@
 //   talk-permission・talk-pc-none（代表 OK：2026-11-23）。口は網の手前で差し替える（talk-mock.ts の mockTalk・頭は room-mock.ts）。
 //   答えの形は 11_tickets/K-757.md（会話）・K-758.md（言う・止める）・K-759.md（流れ）。「見たもの」の 1 行は出さない（D-153.34）。
 //   固定の待ちは使わない（時間は page.clock で進める）。name は { exact: true }。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import {
   C1,
@@ -21,7 +23,7 @@ import {
   view,
   working,
 } from "./talk-mock";
-import { ROOM_HEAD_PAIRS, WIDTHS_ALL, err, msg, openRoom, overflowX, tabs } from "./room-mock";
+import { ROOT, ROOM_HEAD_PAIRS, WIDTHS_ALL, err, msg, openRoom, overflowX, tabs } from "./room-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 
@@ -94,34 +96,44 @@ test("K762-UI-003 知らせの行（who note）と止まった印（who stopped�
   ]);
 });
 
-test("K762-UI-004 会話を選ぶ：一覧の別の会話を押すとその会話を読んで開き、道の ?c が替わる。?c=<id> で開き直すとその会話が開く", async ({
+test("K762-UI-004 会話を選ぶ：一覧の別の会話を押すとその会話を読んで開き、道の ?c が替わる・前の会話の流れは閉じて今の会話の流れを 1 本開く。?c=<id> で開き直すとその会話が開く", async ({
   page,
 }) => {
   const t = await mockTalk(page);
   await openRoom(page, "/ai/talk");
+  await expect.poll(() => t.streams).toEqual([C1]);
   await convList(page)
     .getByRole("button", { name: /保守更新 3 社の更新案/ })
     .click();
   await expect.poll(() => t.reads.at(-1)).toBe(C2);
   await expect(page).toHaveURL(new RegExp(`[?&]c=${C2}`));
+  await expect.poll(() => t.streams.at(-1)).toBe(C2);
+  const c1Reads = t.reads.filter((r) => r === C1).length;
+  t.on.stream = () => sse("ready", "change");
+  await expect.poll(() => t.reads.filter((r) => r === C2).length).toBeGreaterThanOrEqual(1);
+  expect(t.reads.filter((r) => r === C1).length, "前の会話はもう読まない").toBe(c1Reads);
   await page.goto(`/ai/talk?c=${C2}`);
   await expect.poll(() => t.reads.at(-1)).toBe(C2);
   await expect(convList(page).locator('.k-room-conv[aria-current="true"] b')).toHaveText("保守更新 3 社の更新案");
 });
 
-test("K762-UI-005 古い行：has_more が真なら、会話を上の端まで戻すと listConversationMessages を続きの鍵（いちばん古い行より前）で読み、行が上に足される", async ({
+test("K762-UI-005 古い行：開いた時は一番下（新しい行）へ送り、開いただけでは読まない。has_more が真で人が上の端まで巻くと、いちばん古い行の鍵 base64url(<at>|<id>) を cursor に listConversationMessages を読み、行が上に足される", async ({
   page,
 }) => {
   const t = await mockTalk(page);
-  t.on.view = () => ({ status: 200, body: { data: view({ has_more: true }) } });
+  const msgs = LIST_MSGS();
+  t.on.view = () => ({ status: 200, body: { data: view({ messages: msgs, has_more: true }) } });
   t.on.older = () => ({
     status: 200,
     body: { data: [msgOf({ who: "me", at: at(1, "18:00"), text: "昨日の話の続き" })], meta: { limit: 50 } },
   });
   await openRoom(page, "/ai/talk");
-  await thread(page).evaluate((e) => e.closest(".k-room-chat")?.querySelector(".k-room-thread")?.scrollTo(0, 0));
-  await thread(page).locator("li").first().scrollIntoViewIfNeeded();
-  await expect.poll(() => t.olders.length).toBeGreaterThan(0);
+  await expect(bubbles(page)).toHaveCount(2);
+  expect(t.olders.length, "開いただけでは読まない").toBe(0);
+  await page.mouse.wheel(0, -5000);
+  await expect.poll(() => t.olders.length).toBe(1);
+  const first = msgs[0] as { at: string; id: string };
+  expect(t.olders[0]!["cursor"]).toBe(Buffer.from(`${first.at}|${first.id}`).toString("base64url"));
   await expect(bubbles(page)).toHaveCount(3);
   await expect(bubbles(page).nth(0)).toContainText("昨日の話の続き");
 });
@@ -255,7 +267,7 @@ test("K762-UI-012 書きながら：work.partial が在れば、書いている�
   await expect(thread(page).getByText("書いています…", { exact: true })).toBeVisible();
 });
 
-test("K762-UI-013 流れ：会話を開くと流れを 1 本つなぎ、ready と change のたびに会話を読み直す（同じ瞬間の change は 1 回の読み直しにまとまる）", async ({
+test("K762-UI-013 流れ：会話を開くと流れを 1 本つなぐ。開いた直後の最初の ready では読み直さず、change で読み直す（同じ瞬間の change は 1 回の読み直しにまとまる）", async ({
   page,
 }) => {
   const t = await mockTalk(page);
@@ -263,11 +275,10 @@ test("K762-UI-013 流れ：会話を開くと流れを 1 本つなぎ、ready �
   await openRoom(page, "/ai/talk");
   await expect.poll(() => t.streams.length).toBeGreaterThanOrEqual(1);
   expect(t.streams[0]).toBe(C1);
-  await expect.poll(() => t.reads.filter((r) => r === C1).length).toBeGreaterThanOrEqual(2);
-  expect(t.reads.filter((r) => r === C1).length).toBeLessThanOrEqual(3);
+  await expect.poll(() => t.reads.filter((r) => r === C1).length).toBe(2);
 });
 
-test("K762-UI-014 流れが使えない：流れが 503（E-TALK-020）・down なら見に行く形（作業中の間だけ 5 秒ごとに読む）に戻る。end:unauthenticated はログインへ", async ({
+test("K762-UI-014 流れが使えない：503（E-TALK-020）・down なら見に行く形（作業中の間だけ 5 秒ごとに読む）に戻る。end:reconnect はすぐつなぎ直す（そのときの ready で読み直す）。end:unauthenticated はログインへ", async ({
   page,
 }) => {
   await page.clock.install();
@@ -275,9 +286,18 @@ test("K762-UI-014 流れが使えない：流れが 503（E-TALK-020）・down �
   t.on.stream = () => null;
   t.on.view = () => ({ status: 200, body: { data: view({ running_job_id: JOB, work: working() }) } });
   await openRoom(page, "/ai/talk");
-  const n = t.reads.length;
+  let n = t.reads.length;
   await page.clock.runFor(5_100);
   await expect.poll(() => t.reads.length).toBeGreaterThan(n);
+  t.on.stream = () => sse("ready", "down");
+  await page.reload();
+  n = t.reads.length;
+  await page.clock.runFor(5_100);
+  await expect.poll(() => t.reads.length).toBeGreaterThan(n);
+  let first = true;
+  t.on.stream = () => (first ? ((first = false), sse("ready", "end:reconnect")) : sse("ready"));
+  await page.reload();
+  await expect.poll(() => t.streams.length).toBeGreaterThanOrEqual(4);
   t.on.stream = () => sse("end:unauthenticated");
   await page.reload();
   await expect(page).toHaveURL(/\/login\?next=%2Fai%2Ftalk/);
@@ -316,13 +336,14 @@ test("K762-UI-016 PC がまだ（pc none）：PC をつなぐ案内（［PC を�
     .toBe("PC をつなぐと、高本のAIと話せます");
 });
 
-test("K762-UI-017 言う口の断り：409 E-TALK-010 は書く欄の上に PC の案内・E-TALK-012 は書く欄の注（正本の文）・503 は「送れませんでした」の帯。どれも書いた字は欄に残る", async ({
+test("K762-UI-017 言う口の断り：409 E-TALK-012 は書く欄の注・E-TALK-011 は正本の文（ここからは話せない会話）・E-TALK-010 は PC の案内・503 は帯「送れませんでした」と口の返した番号の正本の文。どれも書いた字は欄に残る", async ({
   page,
 }) => {
   const t = await mockTalk(page);
   await openRoom(page, "/ai/talk");
   for (const [status, code] of [
     [409, "E-TALK-012"],
+    [409, "E-TALK-011"],
     [409, "E-TALK-010"],
     [503, "E-PAGE-003"],
   ] as const) {
@@ -332,6 +353,8 @@ test("K762-UI-017 言う口の断り：409 E-TALK-010 は書く欄の上に PC �
     if (code === "E-TALK-010")
       await expect(chat(page).locator(".k-room-pc")).toContainText("PC がまだつながっていません");
     else await expect(chat(page)).toContainText(msg(code).split("。")[0]!);
+    if (code === "E-PAGE-003")
+      await expect(chat(page).locator(".k-callout").filter({ hasText: "送れませんでした" })).toBeVisible();
     await expect(composer(page)).toHaveValue("保守更新の更新案");
   }
 });
@@ -366,13 +389,17 @@ test("K762-UI-019 押せない形のまま：［＋ 添付］［許可：毎回�
   expect(t.room.writes).toEqual([]);
 });
 
-test("K762-UI-020 スマホ（375）：?c が無ければ会話の一覧だけの画面・会話を押すと会話の画面（頭を畳み「‹」と題）・「‹」で一覧へ戻り ?c が消える", async ({
+test("K762-UI-020 スマホ（375）：?c が無ければ会話の一覧だけの画面（いちばん新しい会話に選んだ印・?c は付けない）・会話を押すと会話の画面（頭を畳み「‹」と題）・「‹」で一覧へ戻り ?c が消える。会話が 1 つも無い・?new=1 は会話の画面（頭を畳む）", async ({
   page,
 }) => {
   await mockTalk(page);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/ai/talk");
   await expect(page.locator(".k-room-talk")).toHaveAttribute("data-mview", "list");
+  await expect(convList(page).locator('.k-room-conv[aria-current="true"] b')).toHaveText(
+    "来月の営業の段取りを考えたい",
+  );
+  await expect(page).not.toHaveURL(/[?&]c=/);
   await convList(page)
     .getByRole("button", { name: /来月の営業の段取り/ })
     .click();
@@ -381,6 +408,9 @@ test("K762-UI-020 スマホ（375）：?c が無ければ会話の一覧だけ�
   await page.getByRole("button", { name: "会話の一覧へ戻る", exact: true }).click();
   await expect(page.locator(".k-room-talk")).toHaveAttribute("data-mview", "list");
   await expect(page).not.toHaveURL(/[?&]c=/);
+  await page.goto("/ai/talk?new=1");
+  await expect(page.locator(".k-room-talk")).toHaveAttribute("data-mview", "chat");
+  await expect(page.locator(".k-room-head")).toHaveAttribute("data-mchat", "");
 });
 
 test("K762-UI-021 幅 320・375・768・1024・1440 で横溢れ 0・書く欄が画面の中", async ({ page }) => {
@@ -393,13 +423,16 @@ test("K762-UI-021 幅 320・375・768・1024・1440 で横溢れ 0・書く欄�
   }
 });
 
-test("K762-UI-022 守り・口の数：開くと 会話の一覧 1・会話 1・流れ 1（頭は K-755 と同じ 1 回）。流れは 1 ページに 1 本・書く口は押したものだけ・本人の Bridge に飛ばない", async ({
+test("K762-UI-022 守り・口の数：開くと 会話の一覧 1・会話 1（二重 0）・流れ 1（頭は K-755 と同じ 1 回）。has_more が偽なら古い行は読まない・書く口は押したものだけ・本人の Bridge に飛ばない", async ({
   page,
 }) => {
   const t = await mockTalk(page);
   await openRoom(page, "/ai/talk");
   await expect(bubbles(page)).toHaveCount(2);
+  await page.mouse.wheel(0, -5000);
   expect(t.lists).toBe(1);
+  expect(t.reads).toEqual([C1]);
+  expect(t.olders.length).toBe(0);
   expect(t.room.reads.me).toBe(1);
   expect(new Set(t.streams).size).toBe(1);
   expect(t.room.writes).toEqual([]);
@@ -433,6 +466,28 @@ test("K762-UI-027 止める口の失敗（手順 S2 の失敗）：止める口�
   await expect(chat(page)).toContainText(msg("E-PAGE-003").split("。")[0]!);
   await expect.poll(() => t.reads.length).toBeGreaterThan(n);
   await expect(stop(page)).toBeEnabled();
+});
+
+test("K762-UI-028 前の道：/ai/chat を開くと /ai/talk へ送られ（?c=<id> もそのまま）、その会話が開く（前の会話の画面は出ない）", async ({
+  page,
+}) => {
+  const t = await mockTalk(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ai/chat");
+  await expect(page).toHaveURL(/\/ai\/talk/);
+  await expect(tabs(page).getByRole("link", { name: "話す", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.goto(`/ai/chat?c=${C2}`);
+  await expect(page).toHaveURL(new RegExp(`/ai/talk\\?c=${C2}`));
+  await expect.poll(() => t.reads.at(-1)).toBe(C2);
+});
+
+test("K762-UI-029 前の画面の部品を読まない（ファイルを読む）：/ai/chat の page は送るだけ（AgentChat・ConversationList・useAgentChat を読まない）・入口（/）の行き先は /ai/talk", () => {
+  const chatPage = readFileSync(join(ROOT, "apps/web/app/(app)/ai/chat/page.tsx"), "utf8");
+  expect(chatPage).not.toMatch(/AgentChat|ConversationList|useAgentChat/);
+  expect(chatPage).toMatch(/redirect|replace/);
+  const home = readFileSync(join(ROOT, "apps/web/app/page.tsx"), "utf8");
+  expect(home).not.toContain('"/ai/chat"');
+  expect(home).toContain('"/ai/talk"');
 });
 
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
@@ -480,17 +535,8 @@ const TALK_PAIRS: FidelityPair[] = [
   p("send", ".k-room-send", CTRL),
   p("quota", ".k-room-quota", ["x", "y", "texts"]),
 ];
-// 注：下絵の 3 か所は口に元が無い（PM に頼んだ・下絵の側を直す）：AI の返事の下の「見たもの」（D-153.34 で出さない）・
-//   AI の返事の中の箇条（口の text は 1 本の字）・書く欄の「5 時間の枠 32%」（使った量の口は段 6 の契約に無い）。
-//   その 3 つの役（took・quota の当たった数と texts・bubble-ai の height）と、日の見出しの字（下絵は固定の日付）は比べない
-const SKIP = [
-  "took:当たった数",
-  "took:texts",
-  "quota:当たった数",
-  "quota:texts",
-  "bubble-ai:height",
-  "bubble-ai:width",
-];
+// 注：下絵の「見たもの」・AI の返事の中の箇条・書く欄の「5 時間の枠」・一覧の「〜」は K-755 が下絵の側を直す（K-755 に依存）。比べない役は無い
+const SKIP: string[] = [];
 async function match(
   browser: Browser,
   id: string,

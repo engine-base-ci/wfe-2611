@@ -126,12 +126,12 @@ test("K756-UI-006 期間：［期間：この 1 週間 ▾］から「この 1 �
   const d = await mockDone(page);
   await openRoom(page, "/ai/done");
   await main(page).getByRole("button", { name: "期間：この 1 週間 ▾", exact: true }).click();
-  await page.getByRole("option", { name: "この 1 か月", exact: true }).click();
+  await page.getByRole("menuitem", { name: "この 1 か月", exact: true }).click();
   await expect.poll(() => d.queries.at(-1)?.["from"]).toBe(ymd(29));
   await expect(main(page).getByRole("button", { name: "期間：この 1 か月 ▾", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/[?&]period=month/);
   await main(page).getByRole("button", { name: "期間：この 1 か月 ▾", exact: true }).click();
-  await page.getByRole("option", { name: "この 3 か月", exact: true }).click();
+  await page.getByRole("menuitem", { name: "この 3 か月", exact: true }).click();
   await expect.poll(() => d.queries.at(-1)?.["from"]).toBe(ymd(89));
   await expect(main(page).locator(".k-room-sum")).toContainText("この 3 か月");
 });
@@ -199,6 +199,8 @@ test("K756-UI-010 守り：書き出しのボタンは無い・書く口 0・本
   await expect(main(page).getByRole("button", { name: /書き出/ })).toHaveCount(0);
   expect(d.queries.length).toBe(1);
   expect(d.room.reads.me).toBe(1);
+  expect(d.room.reads.now).toBe(0);
+  expect(d.room.reads.growth).toBe(0);
   expect(d.room.writes).toEqual([]);
   expect(d.room.bridge).toBe(0);
 });
@@ -227,6 +229,44 @@ test("K756-UI-012 キーボード：札を Tab で辿れ、Enter で押せる・
   await expect(logRows(page).nth(0).getByRole("link")).toBeFocused();
 });
 
+test("K756-UI-017 知らない値：?kind=foo・?period=year で開くと既定（kind なし・from は 6 日前）で読み、札は「すべて」・期間は「この 1 週間」", async ({
+  page,
+}) => {
+  const d = await mockDone(page);
+  await openRoom(page, "/ai/done?kind=foo&period=year");
+  await expect.poll(() => d.queries.length).toBe(1);
+  expect(d.queries[0]).not.toHaveProperty("kind");
+  expect(d.queries[0]).toMatchObject({ from: ymd(6), to: ymd(0) });
+  await expect(chips(page).getByRole("button", { name: "すべて", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(main(page).getByRole("button", { name: "期間：この 1 週間 ▾", exact: true })).toBeVisible();
+});
+
+test("K756-UI-018 ［もっと見る］の二度押し：続きを読んでいる間は押せない形で、続きの問い合わせは 1 回だけ", async ({
+  page,
+}) => {
+  const d = await mockDone(page);
+  await openRoom(page, "/ai/done");
+  const open = d.room.hold();
+  const more = main(page).getByRole("button", { name: "もっと見る", exact: true });
+  await more.click();
+  await more.click({ force: true });
+  await expect(more).toBeDisabled();
+  open();
+  await expect.poll(() => d.queries.filter((q) => q["cursor"]).length).toBe(1);
+});
+
+test("K756-UI-019 入っていない：やったことの口が 401 ならログインへ（戻り先は /ai/done）", async ({ page }) => {
+  const d = await mockDone(page);
+  const no = { status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } };
+  d.on = () => no;
+  d.room.on.me = () => no;
+  await page.goto("/ai/done");
+  await expect(page).toHaveURL(/\/login\?next=%2Fai%2Fdone$/);
+});
+
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
 const p = (role: string, sel: string, props: string[]): FidelityPair => ({
@@ -250,7 +290,7 @@ const DONE_PAIRS: FidelityPair[] = [
   p("detail", ".k-room-act-detail", ["x", "y", "font-size", "color", "texts"]),
   p("end", ".k-room-act-end", ["x", "y", "texts"]),
   p("sum", ".k-room-sum", ["x", "y", "width", "texts"]),
-  p("empty", ".k-room-card .k-empty, .k-room-card [data-part='empty']", [...BOX, "texts"]),
+  p("empty", '.k-room-card .k-state[data-state="empty"]', [...BOX, "texts"]),
   p("state", ".k-state", [...BOX, "texts"]),
 ];
 async function match(browser: Browser, id: string, drive: (pg: Page, w: number) => Promise<void>, skip: string[] = []) {
@@ -261,9 +301,9 @@ async function match(browser: Browser, id: string, drive: (pg: Page, w: number) 
   }
   expect(bad, bad.join("\n")).toEqual([]);
 }
-// 注：下絵 done-list の 2 行の様子（「成果物の版 1」「高本が金額を直した（版 3）」）は口の detail に元が無い（版 1 だけの行は様子を出さない・直した中身は口が持たない）。
-//   様子の字（detail の texts）と日の見出し（day の texts・下絵は 11/2（月）の固定の日付）は比べない。下絵の側を直すのは PM に頼んだ（K-756 の申し送り）
-const LIST_SKIP = ["detail:texts", "detail:当たった数", "day:texts"];
+// 注：下絵の様子の 2 行（「成果物の版 1」「金額を直した」）は K-755 が下絵の側を直す。日の見出しの字（day の texts）だけは、
+//   下絵が 11/2（月）の固定の日付で、試験は今日からの日付で行を作るので比べない（字の形は UI-002 が見る）
+const LIST_SKIP = ["day:texts"];
 
 test("K756-UI-013 下絵との突き合わせ：done-list（幅 375・768・1440・様子の字と日の見出しの字は比べない）", async ({
   browser,
