@@ -9,7 +9,8 @@
   ・その幅だけ、比べる絵とセレクタを替える。対の name・role・props と組の canvas・app・state・widths・pairs は替えない（弱めない検査はそのまま）
   ・形：at は表・幅の鍵は組の widths に在る幅の数字・欄は上の 5 つだけ・canvas の絵が在る・pairs は組の対の name を全部（ちょうど）持ち、
     値は canvas と app の 2 つの欄だけ・why は空白を除いて 10 字以上・decision は D-<数>（.<数>）・y_from を持つ対のある組には書けない
-  ・記録は消せない・書き替えられない：分かれ目の版の組に在った at の記録は、組が残っているかぎり 1 字も変えずに在る
+  ・記録は消せない・書き替えられない：分かれ目の版の組に在った at の記録は、組が残っているかぎり 1 字も変えずに在る。
+    変えてよいのは対の集まりの分だけ：この版で組に足した対の値を pairs に足す・K-377 の記録（removed）の通った対を pairs から外す（K-1301 の案 A）
   ・この版で新しく足した（書き替えた）記録は、ticket が今のチケット：md が在り、頭の欄 decisions: に decision・changes: に
     04_design/fidelity.json がちょうど同じ字で在り、md が分かれ目の版に無いかそこから変わっていて、stage が確認中・完了でない
   ・--no-base の回は形だけを見る
@@ -34,7 +35,7 @@ from html.parser import HTMLParser
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
-from k216_fidelity_config_test import Fake, group  # noqa: E402
+from k216_fidelity_config_test import ROLES, Fake, group  # noqa: E402
 
 CFG = "04_design/fidelity.json"
 MOBILE_LIST = ROOT / "04_design" / "canvas" / "MobileList.dc.html"
@@ -149,6 +150,11 @@ class AtTest(unittest.TestCase):
             "対の値が空の字": {"375": {**e, "pairs": {**e["pairs"], one: {"canvas": " ", "app": ".a"}}}},
             "訳が短い": {"375": {**e, "why": "替えた"}},
             "決定の形": {"375": {**e, "decision": "決めた"}},
+            "訳に改行": {"375": {**e, "why": "幅 375 の正は\nスマホの一覧の絵"}},
+            "チケットに NUL": {"375": {**e, "ticket": "K-900\x00"}},
+            "チケットが空": {"375": {**e, "ticket": ""}},
+            "決定が空白だけ": {"375": {**e, "decision": "   "}},
+            "対の app に改行": {"375": {**e, "pairs": {**e["pairs"], one: {"canvas": ".m", "app": ".a\n.b"}}}},
         }
         for k in ("canvas", "pairs", "ticket", "decision", "why"):
             bad = dict(e)
@@ -177,6 +183,8 @@ class AtTest(unittest.TestCase):
         }
         for why, cur in changed.items():
             self.assertEqual(self.code(cur), 1, why)
+        gone = [g for g in copy.deepcopy(start) if g["id"] != "g2"]
+        self.assertEqual(self.code(gone), 0, "at の記録の在る入っていない組 g2 を組ごと消す（組ごと無くなった組の at は見ない）")
 
     def test_K1301_FA_005_at_does_not_loosen(self) -> None:
         """K1301-FA-005 正しい記録が在っても、組の幅 375 を外す・組の対の app のセレクタを替える・組の canvas を替える・対を 1 つ消す（at からも消す）は今までどおり 1"""
@@ -212,6 +220,42 @@ class AtTest(unittest.TestCase):
         self.assertEqual(self.code(self.with_at({"375": rec, "1440": at_entry(self.base[0], ticket="K-800")}, groups=start)), 1,
                          "前の記録のチケットの名を借りる")
 
+    def test_K1301_FA_019_pairs_follow_group(self) -> None:
+        """K1301-FA-019 記録 375 を入れた版を分かれ目にして：組に対を足し at に足さない → 1・at の pairs にもその対を足す → 0
+        （前の記録の canvas・ticket・decision・why と前からの対の値はそのまま）。前からの対の値を同時に替える → 1。
+        K-377 の記録（removed）つきで対を外し、at の pairs からも外す → 0・at に残す → 1・記録なしで at から外す → 1"""
+        self.f.write("apps/web/app/x/page.tsx", "export default function P() { return null; }\n")
+        base = copy.deepcopy(self.base)
+        base[0]["pairs"].append({"name": "x", "role": "body", "canvas": ".c-x", "app": ".a-x", "props": list(ROLES["body"])})
+        rec = at_entry(base[0], ticket="K-800")
+        base[0]["at"] = {"375": rec}
+        self.f.git("add", "apps/web/app/x/page.tsx")
+        self.commit_base(base)
+        # 対を足す
+        add = copy.deepcopy(base)
+        add[0]["pairs"].append({"name": "y", "role": "body", "canvas": ".c-y", "app": ".a-y", "props": list(ROLES["body"])})
+        self.assertEqual(self.code(add), 1, "足した対が at に無い")
+        add[0]["at"]["375"]["pairs"]["y"] = {"canvas": ".m-y", "app": ".a-y"}
+        self.assertEqual(self.code(add), 0, "足した対を at に足す")
+        one = base[0]["pairs"][0]["name"]
+        add[0]["at"]["375"]["pairs"][one] = {"canvas": ".z", "app": ".z"}
+        self.assertEqual(self.code(add), 1, "前からの対の値を同時に替える")
+        # K-377 の記録つきで対 x を外す（画面のファイルを消したチケット K-900）
+        (self.f.root / "apps/web/app/x/page.tsx").unlink()
+        self.f.write("11_tickets/K-900.md", ticket_md(changes=f"{CFG}, apps/web/app/x/page.tsx"))
+        removed = [{"group": "g1", "pair": "x", "ticket": "K-900", "decision": "D-151.20",
+                    "why": "画面を消したので対 x を外す", "gone": "apps/web/app/x/page.tsx"}]
+        cut = copy.deepcopy(base)
+        cut[0]["pairs"] = [q for q in cut[0]["pairs"] if q["name"] != "x"]
+        keep_in_at = copy.deepcopy(cut)
+        cut[0]["at"]["375"]["pairs"].pop("x")
+        for groups, want, why in ((cut, 0, "記録つきで外し at からも外す"), (keep_in_at, 1, "at に残す")):
+            self.f.write(CFG, json.dumps({"_doc": "試し", "groups": groups, "removed": removed}, ensure_ascii=False))
+            r = self.f.run("--base-ref", "HEAD", required="g1")
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertEqual(r.returncode, want, why + r.stdout)
+        self.assertEqual(self.code(cut), 1, "記録なしで対を外す")
+
     def test_K1301_FA_008_no_base_checks_shape_only(self) -> None:
         """K1301-FA-008 --no-base の回：チケットの md が無くても形が正しければ 0（分かれ目と比べない回はチケットを確かめない）。形の誤りは 1"""
         self.assertEqual(self.code(self.with_at({"375": at_entry(self.base[0], ticket="K-901")}), "--no-base"), 0)
@@ -236,23 +280,35 @@ def _readers() -> list[str]:
     return out
 
 
+def stray_readers(with_at: set[str]) -> list[str]:
+    """at を持つ組（with_at）を groupAt を通さずに読みうる読み手：groupAt を持たず、引用符の中に組の id を 1 つも書かない（汎用）か、
+    at を持つ組の id を書いた読み手。with_at が空なら空"""
+    if not with_at:
+        return []
+    ids = {g["id"] for g in _real_groups()} | set(with_at)
+    out = []
+    for rel in _readers():
+        text = _texts(rel)
+        if "groupAt(" in text:
+            continue
+        named = {m for m in re.findall(r"[\"'`]([a-z0-9-]+)[\"'`]", text) if m in ids}
+        if not named or named & with_at:
+            out.append(rel)
+    return out
+
+
 class RealTest(unittest.TestCase):
     def test_K1301_FA_009_readers_resolve_at(self) -> None:
         """K1301-FA-009 本物の設定に at を持つ組が在るなら、絵の道を組の canvas から作る読み手は、groupAt を通すか、
-        引用符の中に at の無い組の id だけを書いた（その組だけを読む）物。id を書かない汎用の読み手は groupAt を通す"""
-        with_at = {g["id"] for g in _real_groups() if g.get("at")}
-        ids = {g["id"] for g in _real_groups()}
-        readers = _readers()
-        self.assertTrue(readers, "読み手が 1 つも見つからない（探し方が壊れた）")
-        if not with_at:
-            return
-        for rel in readers:
-            text = _texts(rel)
-            if "groupAt(" in text:
-                continue
-            named = {m for m in re.findall(r"[\"'`]([a-z0-9-]+)[\"'`]", text) if m in ids}
-            self.assertTrue(named, f"{rel}：id を書かない汎用の読み手が groupAt を通さない（at を持つ組 {sorted(with_at)}）")
-            self.assertFalse(named & with_at, f"{rel}：at を持つ組 {sorted(named & with_at)} を groupAt を通さずに読む")
+        引用符の中に at の無い組の id だけを書いた（その組だけを読む）物。id を書かない汎用の読み手は groupAt を通す。
+        本物の設定の at に加え、tickets-main に at が在るとみなした照らしも毎回流す（照らしがこの葉で 1 回も走らないまま緑にならないように）：
+        引っかかるのは K-478 が groupAt に替える apps/web/tests/k/list-mock.ts ただ 1 つ"""
+        self.assertTrue(_readers(), "読み手が 1 つも見つからない（探し方が壊れた）")
+        real = {g["id"] for g in _real_groups() if g.get("at")}
+        self.assertEqual(stray_readers(real), [], f"at を持つ組 {sorted(real)} を groupAt を通さずに読む読み手が在る")
+        if "tickets-main" not in real:
+            self.assertEqual(stray_readers({"tickets-main"}), ["apps/web/tests/k/list-mock.ts"],
+                             "tickets-main に at が在るとみなした照らしで引っかかる読み手が list-mock.ts だけでない")
 
     def test_K1301_FA_010_generic_readers_use_group_at(self) -> None:
         """K1301-FA-010 汎用の道具（fidelity.spec.ts・kit.ts・visual_fidelity.mjs）は、組を幅ごとに groupAt で解いてから絵を開く。
