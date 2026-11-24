@@ -64,7 +64,7 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
     expect(Object.keys(s[0]).sort()).toEqual(["current", "id", "issued_at", "kind", "last_seen_at", "name", "place"]);
     expect(s.map((x) => x.current)).toEqual([true, false, false]);
     expect(s.map((x) => x.kind)).toEqual(["web", "web", "bridge"]);
-    expect(s.find((x) => x.name === "iPhone・アプリ").place).toBe("JP");
+    expect(s.find((x) => x.name === "iPhone・アプリ")!.place).toBe("JP");
     void a;
     void pc;
   });
