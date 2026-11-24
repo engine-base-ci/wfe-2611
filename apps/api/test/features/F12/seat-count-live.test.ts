@@ -60,8 +60,8 @@ describe("K-1158 席の数え方（app.tenant_seat_count）", () => {
     const x = await t.ws("今のまま", { members: 2 });
     const n0 = await seats(x);
     await t.f.admin.query(
-      `insert into members (tenant_id, kind_id, display_name) values ($1, 'human', 'k1158-所属なし')`,
-      [x.tenantId],
+      `insert into members (tenant_id, scope_id, kind_id, display_name) values ($1, $2, 'human', 'k1158-所属なし')`,
+      [x.tenantId, x.rootScope],
     );
     expect(await seats(x)).toBe(n0 + 1);
     await t.member(x, "ゲスト", { role: "requester" });
