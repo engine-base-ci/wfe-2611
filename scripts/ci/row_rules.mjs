@@ -19,7 +19,6 @@ export const ID_TABLE = {
   "/api/v1/knowledge/proposals": "knowledge_page_versions",
   "/api/v1/knowledge_imports": "imports",
   "/api/v1/exports": "export_jobs",
-  "/api/v1/guest-groups": "guest_groups",   // K-927（道の段は guest-groups・表は guest_groups）
 };
 /** 入口で行を読まない口（理由が必須）。認証の側の表など、public の表に無いもの */
 export const ROW_EXEMPT = {
@@ -32,6 +31,12 @@ export const ROW_EXEMPT = {
 export const ROW_EXEMPT_FIELDS = {
   deleteTicketLink: {
     id: "つながりの行は両端のチケットが両方見える人にしか見えない（行の守り ticket_links_both_read）ので、入口の行の確かめでは決めの「相手が見えなくても外せる」（外せるのは両端のどちらか 1 つに書ける人・K-441・PM の決め）が成り立たない。この欄の守りは DB の関数 app.ticket_link_remove（見える・書けるを確かめる）と契約の uuid の確かめの 1 層になる",
+  },
+  updateGuestGroup: {
+    id: "ゲストのグループの行は、この会社で members の view を持つ人にしか見えない（読む守り・K-876）ので、入口の行の確かめでは、別の会社・知らない id が 404・NOT_FOUND になり（決めは 404・E-GST-001）、view を持たない人が 403 でなく 404 になる。権限の判定（403）と、無い・消した・別の会社・知らない id（404・E-GST-001）は security definer の DB の関数 app.guest_group_rename・app.guest_group_delete が持つ（権限を先に見るので在るかは漏らさない）。この欄の守りはその関数と契約の uuid の確かめの 1 層になる（K-927）",
+  },
+  deleteGuestGroup: {
+    id: "ゲストのグループの行は、この会社で members の view を持つ人にしか見えない（読む守り・K-876）ので、入口の行の確かめでは、別の会社・知らない id が 404・NOT_FOUND になり（決めは 404・E-GST-001）、view を持たない人が 403 でなく 404 になる。権限の判定（403）と、無い・消した・別の会社・知らない id（404・E-GST-001）は security definer の DB の関数 app.guest_group_rename・app.guest_group_delete が持つ（権限を先に見るので在るかは漏らさない）。この欄の守りはその関数と契約の uuid の確かめの 1 層になる（K-927）",
   },
 };
 const exemptField = (op, field) => {
@@ -118,10 +123,6 @@ export const OP_RULES = {
   // 止まった AI の仕事を自分で直す：入口は「その実行が見える」だけ。担当者の判定（403・E-STP-001）と、消した・無い（404）は
   //   DB の関数 app.run_takeover と口（features/F7/stopped/takeover.ts）が持つ（K-485・K-353 の updateCredential と同じ作り）
   takeoverActionRun: `true`,
-  // ゲストのグループの名前を直す・消す（K-927）：入口は「その会社の行が見える」だけ。メンバーを直す権限の判定（403）と、無い・消した・別の会社（404・E-GST-001）は
-  //   DB の関数 app.guest_group_rename・app.guest_group_delete と口（features/F11/guest-groups/rename.ts・remove.ts）が持つ（updateCredential と同じ作り）
-  updateGuestGroup: `true`,
-  deleteGuestGroup: `true`,
   // チケットを消す・消す前の下見：入口は「そのチケットが見える」だけ（行が見える＝tickets の行の守り・消した物は見えない）。
   //   作った人か、そのグループで tickets の edit を持つ人か（403・E-DEL-001）は口と DB の関数が持つ（K-487・K-488・P14）。
   //   入口が担当者・作成者・マネージャーで止めると、edit を持つ別の人が通れず、消せない訳の文（E-DEL-001）も入口の汎用の 403 に奪われる。

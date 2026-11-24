@@ -56677,8 +56677,8 @@
    "description": "更新（tickets）— 成果物を確認してもらう（検収を頼む）",
    "implementation_path": "apps/api/src/routes/ticket_guest_shares.ts::updateTicketGuestShares",
    "permission": {
-    "who": "assignee",
-    "scope": "担当者とマネージャー（チケットに書ける人）。見せる相手はゲストのグループだけ（1 人ずつ・項目ごとは選べない・D-155.36）",
+    "who": "write",
+    "scope": "チケットを書ける人（担当者・マネージャー・チケットの edit を持つ人＝app.ticket_writable・updateTicket と同じ）。見せる相手はゲストのグループだけ（1 人ずつ・項目ごとは選べない・D-155.36）",
     "step_up": false
    },
    "path_params": [

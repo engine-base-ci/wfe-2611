@@ -10,7 +10,7 @@ SCREEN_API = {
 
 PERMS = {
     "listTicketGuestShares": ("read", "チケットを読める人（選べるグループの一覧は書ける人にだけ返す）", False),
-    "updateTicketGuestShares": ("assignee", "担当者とマネージャー（チケットに書ける人）。見せる相手はゲストのグループだけ（1 人ずつ・項目ごとは選べない・D-155.36）", False),
+    "updateTicketGuestShares": ("write", "チケットを書ける人（担当者・マネージャー・チケットの edit を持つ人＝app.ticket_writable・updateTicket と同じ）。見せる相手はゲストのグループだけ（1 人ずつ・項目ごとは選べない・D-155.36）", False),
 }
 
 INPUTS = {

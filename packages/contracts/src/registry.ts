@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:42d6d6236001c185
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:e8926fecad4c7446
 export type EndpointKind = "list" | "get" | "create" | "update" | "delete";
 export interface EndpointDef {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -5797,10 +5797,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "adminOnly": false,
       "cap": null,
       "stepUp": null,
-      "row": {
-        "table": "guest_groups",
-        "sql": "true"
-      }
+      "row": null
     },
     "termsOpen": false,
     "mfaOpen": false,
@@ -5853,10 +5850,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "adminOnly": false,
       "cap": null,
       "stepUp": null,
-      "row": {
-        "table": "guest_groups",
-        "sql": "true"
-      }
+      "row": null
     },
     "termsOpen": false,
     "mfaOpen": false,
@@ -17386,7 +17380,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "tickets"
     ],
     "perm": {
-      "word": "assignee",
+      "word": "write",
       "target": null,
       "ability": null,
       "scope": "workspace",
@@ -17395,7 +17389,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "stepUp": null,
       "row": {
         "table": "tickets",
-        "sql": "((tickets.assignee_member_id = app.user_id() or tickets.created_by = app.user_id() or app.manages_scope(tickets.scope_id)) or deleted_by = app.user_id())"
+        "sql": "app.ticket_writable(id)"
       }
     },
     "termsOpen": false,
@@ -20025,4 +20019,4 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   }
 ];
-export const OPENAPI_HASH = "42d6d6236001c185";
+export const OPENAPI_HASH = "e8926fecad4c7446";

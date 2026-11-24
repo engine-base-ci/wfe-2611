@@ -45675,8 +45675,8 @@ paths:
       x-source:
       - D-125.124
       - D-125.167
-      x-permission: assignee
-      x-permission-scope: 担当者とマネージャー（チケットに書ける人）。見せる相手はゲストのグループだけ（1 人ずつ・項目ごとは選べない・D-155.36）
+      x-permission: write
+      x-permission-scope: チケットを書ける人（担当者・マネージャー・チケットの edit を持つ人＝app.ticket_writable・updateTicket と同じ）。見せる相手はゲストのグループだけ（1 人ずつ・項目ごとは選べない・D-155.36）
       x-step-up: false
       security:
       - session: []

@@ -26,8 +26,8 @@ describe("POST /api/v1/portal/tickets/:id/messages", () => {
   });
   it("test_post_portal_tickets_id_messages_rejected_422", () => {
     // UNWANTED: IF 同じ冪等キーで二度来たら、Kaname は最初の結果を返し副作用を繰り返さない
-    // 本物の試験：apps/api/test/features/F11/portal-chat.test.ts の「K882-API-009」（同じ CI の G3 で流れる）
-    expect(readFileSync("apps/api/test/features/F11/portal-chat.test.ts", "utf8")).toContain("K882-API-009");
+    // 本物の試験：apps/api/test/features/F11/portal-chat.test.ts の「K882-API-015」（同じ CI の G3 で流れる）
+    expect(readFileSync("apps/api/test/features/F11/portal-chat.test.ts", "utf8")).toContain("K882-API-015");
   });
   it("test_post_portal_tickets_id_messages_rejected_422_2", () => {
     // UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も書かない
