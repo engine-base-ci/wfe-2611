@@ -1,16 +1,7 @@
 diff --git a/apps/api/test/features/contract/k144-contract.test.ts b/apps/api/test/features/contract/k144-contract.test.ts
-index b29caaa9f..fc1960004 100644
+index b29caaa..b41e0e5 100644
 --- a/apps/api/test/features/contract/k144-contract.test.ts
 +++ b/apps/api/test/features/contract/k144-contract.test.ts
-@@ -4,7 +4,7 @@
- //   成功の data の形は入口と同じ zod（packages/contracts/src/schemas.ts・z.strictObject。知らない欄も、null を許さない欄の null も赤）。
- //   契約そのもの（openapi の additionalProperties・format: uuid・応答の並び）は scripts/ci/contract_shape_test.py が見る。
- //   決まり（D-129.42）：uuid の欄は入口で正式な uuid の形を確かめ、違えば 422（欄の名前・理由 "uuid"）。中で 500 にしない。知らない項目も 422
--import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-+import { afterAll, beforeAll, describe, expect, it } from "vitest";
- import { randomBytes, randomUUID } from "node:crypto";
- import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
- import { tmpdir } from "node:os";
 @@ -490,7 +490,6 @@ export const UUID_PARAM_CASES = [
    ["K144-API-022", "getTicket", "path", "id"],
    ["K144-API-023", "updateConversation", "path", "id"],
@@ -152,7 +143,7 @@ index b29caaa9f..fc1960004 100644
      const d = await f.req("DELETE", `/conversations/${id}`, { headers: writer.auth });
      expect(d.status).toBe(200);
      await conforms("deleteConversation", d);
-@@ -1116,125 +1060,6 @@ describe("K-144 ㉑ 長さの数え方（精査 R1 回 10 追加-2・D-130.1）
+@@ -1116,132 +1060,13 @@ describe("K-144 ㉑ 長さの数え方（精査 R1 回 10 追加-2・D-130.1）
    });
  });
  
@@ -278,6 +269,14 @@ index b29caaa9f..fc1960004 100644
  // 送る量の守り（D-130.1）：1 回に送る内容全体で 1MB（1,048,576 バイト）まで
  const BODY_MAX = 1_048_576;
  /** ちょうど n バイトの JSON の体（{"x":"aaa…"}） */
+ const bodyOfBytes = (n: number) => JSON.stringify({ x: "a".repeat(n - 8) });
+ 
+ describe("K-144 ㉓ 送る量の守り（D-130.1・PM の判断 2026-11-09）：体を受ける口は全部、1MB を超える体を 413 で断り、振る舞いに届かない", () => {
+-  it("K144-API-042 契約の体を受ける口の全部（まだ作っていない口・ログインしていない口も）：1,048,577 バイトの体は 413・PAYLOAD_TOO_LARGE・「送る内容が大きすぎます」で振る舞い（hooks）に届かない。1,048,576 バイトちょうどは 413 にしない。本物の口（記憶を作る）でも 413 で行を作らない", async () => {
++  it("K144-API-042 契約の体を受ける口の全部（まだ作っていない口・ログインしていない口も）：1,048,577 バイトの体は 413・PAYLOAD_TOO_LARGE・「送る内容が大きすぎます」で振る舞い（hooks）に届かない。1,048,576 バイトちょうどは 413 にしない。本物の口（チケットを作る）でも 413 で行を作らない", async () => {
+     expect(Buffer.byteLength(bodyOfBytes(BODY_MAX))).toBe(BODY_MAX);
+     let reached = 0;
+     const hooks = Object.fromEntries(
 @@ -1276,11 +1101,10 @@ describe("K-144 ㉓ 送る量の守り（D-130.1・PM の判断 2026-11-09）：
      const edge = writes.find((e) => e.operationId === "createSignup")!;
      const atLimit = await send(edge, bodyOfBytes(BODY_MAX));
@@ -293,7 +292,16 @@ index b29caaa9f..fc1960004 100644
        body: JSON.stringify({ title: "a".repeat(BODY_MAX) }),
        headers: writer.auth,
      });
-@@ -1306,8 +1130,6 @@ describe("K-144 ㉔ 自由に書く欄の上限を外す（D-130.3・D-130.4・
+@@ -1298,7 +1122,7 @@ const noisy = (n: number): string => {
+   return s;
+ };
+ 
+-describe("K-144 ㉔ 自由に書く欄の上限を外す（D-130.3・D-130.4・精査 R1 回 12 追加-3）：長い区画・下書き・記憶・会話の名前は、そのまま残り、読み戻して一字も欠けない", () => {
++describe("K-144 ㉔ 自由に書く欄の上限を外す（D-130.3・D-130.4・精査 R1 回 12 追加-3）：長い区画・下書き・会話の名前は、そのまま残り、読み戻して一字も欠けない", () => {
+   beforeAll(() => {
+     for (const op of [
+       "createTicket",
+@@ -1306,13 +1130,11 @@ describe("K-144 ㉔ 自由に書く欄の上限を外す（D-130.3・D-130.4・
        "listMyTicketDrafts",
        "createConversation",
        "updateConversation",
@@ -302,6 +310,12 @@ index b29caaa9f..fc1960004 100644
      ])
        f.limits[op] = 10_000;
    });
+ 
+-  it("K144-API-043 区画 30000 字（前の上限 20000 を超える）・下書き 450KB ほど（前の上限 180,000 バイトと DB の pg_column_size 200000 を超える・縮まない文）・文字数は 100,000 より少ないが 200,000 バイトを越える日本語の下書き（もとの K60-API-045）・記憶の本文 5000 字と題 300 字（前は 2000・80 で黙って切った）・会話の名前 300 字（前は 80）は、どれも 201／200 で、DB と読む口から読み戻すと送った文と一字も違わない。1MB を超える下書きは 413・PAYLOAD_TOO_LARGE で残らない", async () => {
++  it("K144-API-043 区画 30000 字（前の上限 20000 を超える）・下書き 450KB ほど（前の上限 180,000 バイトと DB の pg_column_size 200000 を超える・縮まない文）・文字数は 100,000 より少ないが 200,000 バイトを越える日本語の下書き（もとの K60-API-045）・会話の名前 300 字（前は 80）は、どれも 201／200 で、DB と読む口から読み戻すと送った文と一字も違わない。1MB を超える下書きは 413・PAYLOAD_TOO_LARGE で残らない", async () => {
+     const bad: string[] = [];
+     // 区画（チケットの本文）
+     const section = noisy(30000);
 @@ -1376,24 +1198,6 @@ describe("K-144 ㉔ 自由に書く欄の上限を外す（D-130.3・D-130.4・
          bad.push("日本語の下書き 240KB：読む口から読み戻すと中身が違う（無い）");
        if (list.some((d) => d.draft_id === hugeId)) bad.push("下書き 1MB 超え：413 なのに残った");
