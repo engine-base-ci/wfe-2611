@@ -2,7 +2,7 @@
 //   bands の stop・peek → 部品の値・止められた画面にするか（features/F12/help/bands-shape.ts に K-1008 が足す関数）。ブラウザ・口は使わない。
 //   行 ID は 11_tickets/K-1008.md の表。テストはチケットを作る人が書き、実装する人は変えない
 import { describe, expect, it } from "vitest";
-import { gateOf, peekView, pickBand, stopView } from "../features/F12/help/bands-shape";
+import { gateOf, peekView, type pickBand, stopView } from "../features/F12/help/bands-shape";
 
 type Band = Parameters<typeof pickBand>[0][number];
 type Status = Parameters<typeof gateOf>[0];

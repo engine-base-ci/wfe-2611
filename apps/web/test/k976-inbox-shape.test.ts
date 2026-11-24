@@ -12,7 +12,11 @@ const NOW = new Date("2026-11-02T01:00:00Z"); // 日本の 11/02 10:00
 describe("K-976 一覧と 1 件の字", () => {
   it("K976-UN-001 一覧の 1 行：下絵の 3 行と同じ字（題・人・ワークスペース・届いた（今日は HH:mm・昨日は「昨日」・ほかは MM/DD）・種類・状態）。自分の担当の印", () => {
     const got = INBOX_A.map((r) => rowView(r, ME, NOW));
-    expect(got.map(({ id: _i, ...x }) => x)).toEqual(INBOX_ROWS.map(({ id: _i, ...x }) => x));
+    const drop = <T extends { id: unknown }>({ id: _i, ...x }: T) => {
+      void _i;
+      return x;
+    };
+    expect(got.map(drop)).toEqual(INBOX_ROWS.map(drop));
     const free = rowView({ ...INBOX_A[0]!, owner: null, state: "later", topic: "other" }, ME, NOW);
     expect([free.mine, free.state, free.kind]).toEqual([false, "後で", "ほか"]);
     expect(rowView({ ...INBOX_A[0]!, state: "done", topic: "usage" }, ME, NOW).state).toBe("済み");

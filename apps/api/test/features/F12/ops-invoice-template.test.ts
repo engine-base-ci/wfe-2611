@@ -111,6 +111,7 @@ describe("K-1107 読む・直す", () => {
 
   it("K1107-API-004 形の誤り：欄が無い・登録番号が T123 と全角・101 字・空白だけ・501 字の備考・知らない欄・version が -1 と字・NUL はどれも 422 で、何も変わらない", async () => {
     const { company: _c, ...noCompany } = BODY;
+    void _c;
     const bad: unknown[] = [
       { ...noCompany, version: 0 },
       { ...BODY, reg_no: "T123", version: 0 },

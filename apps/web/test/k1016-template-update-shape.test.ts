@@ -8,7 +8,12 @@ import { UPDATES_A } from "../tests/k/ops-templates-mock";
 describe("K-1016 字", () => {
   it("K1016-UN-001 差の字：下絵の DIFFS と同じ kind・target・detail（id は key）", () => {
     const rows = UPDATES_A[0]!.diffs.map((d) => diffRow(d));
-    expect(rows.map(({ id: _id, ...rest }) => rest)).toEqual([
+    expect(
+      rows.map(({ id: _id, ...rest }) => {
+        void _id;
+        return rest;
+      }),
+    ).toEqual([
       { kind: "足す", target: "種別「会議」", detail: "欄「議事録のリンク」を足す（必須ではありません）" },
       { kind: "足す", target: "種別「課題」", detail: "色「橙」を足す" },
       { kind: "足す", target: "本文のひな形「QA」", detail: "「再現の手順」の見出しを足す" },

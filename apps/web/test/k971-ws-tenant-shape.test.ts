@@ -52,7 +52,13 @@ describe("K-971 頭といまの状態", () => {
 describe("K-971 タブの字", () => {
   it("K971-UN-002 メンバー：下絵の 5 行と同じ字（役割・最後に入った・PC・ログイン・メール・頭文字）。送り直せるのは確かめていない人だけ", () => {
     const got = WS_MEMBERS.map(memberView);
-    expect(got.map(({ canResend: _c, id: _i, ...r }) => r)).toEqual(
+    expect(
+      got.map(({ canResend: _c, id: _i, ...r }) => {
+        void _c;
+        void _i;
+        return r;
+      }),
+    ).toEqual(
       MEMBERS.map((x) => ({
         initial: x.initial,
         name: x.name,

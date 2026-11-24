@@ -12,8 +12,16 @@ const NOW = new Date();
 describe("K-965 一覧の 1 行の字", () => {
   it("K965-UN-001 下絵の 8 行と同じ字：管理者・プラン・人数・PC・今月の実行・気にかけること・請求・状態と色（止めた会社の PC と実行は —・自分の名前のワークスペースは「個人」）", () => {
     const got = WS_A.map((r) => wsRowView(r, NOW));
-    const want = WS_ROWS.map(({ id: _id, ...rest }) => rest);
-    expect(got.map(({ id: _id, ...rest }) => rest)).toEqual(want);
+    const want = WS_ROWS.map(({ id: _id, ...rest }) => {
+      void _id;
+      return rest;
+    });
+    expect(
+      got.map(({ id: _id, ...rest }) => {
+        void _id;
+        return rest;
+      }),
+    ).toEqual(want);
     expect(got.map((r) => r.id)).toEqual(WS_A.map((r) => r.id));
   });
 
