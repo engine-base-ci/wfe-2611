@@ -2936,6 +2936,499 @@ K-780,段 6 の決定ログ §153（D-153.1〜33）と答えの記録を本線�
 - [ ] 決定の検査（trace_gate・decision_source_gate）が緑（T1・T6・T8 は `tickets.json` にこの葉の decisions が載り、T7 は要件一覧を作り直して緑になる。作る段で `regen_all.py` を流してから）
 - [ ] 段 6 のほかの葉を始めるとき、build_index.py の K4（決定が決定ログに無い）が出ない
 - [ ] 手元の CI（このチケットの範囲）が緑"
+K-800,F10 の口の置き場（口の登録・口ごとのファイルの空の形・共通の確かめ・契約の入力の作り直しと外す口・目録の直し）（K-70 の葉・段 11 の口の先頭）,タスク,K-70,未着手,実装,2026-12-01,F10・人とアカウント,"段 11（F10 人とアカウントを管理する）の **束 G（グループ・層）・束 A（招くの残り）・束 C（メンバー）の口** の置き場を 1 回だけ作る（切り方.md「先頭の葉が置き場を 1 回だけ作り、後ろの葉は自分のファイルだけを触る」・段 9 の K-401 と同じ形）。
+
+- 口の登録 `apps/api/src/hooks/f10-admin.ts` に **13 の口**を登録する。どれも口ごとのファイルが **空の形**（501・NOT_IMPLEMENTED）で、後ろの葉（K-802〜K-804・K-807・K-810〜K-812・K-814・K-815・K-848）が自分のファイルだけを本物にする
+- **口の持ち主（頭の欄 apis:）はこの葉に書かない**：13 の口の持ち主は、口を本物にする後ろの葉（apis: が口の持ち主の正本・生成の試験も各葉が tests: に持つ・test_owner_gate の TO4）。この葉は空の形を登録するだけなので apis: は空（apis: が無いので、新しい口の登録先の規則 touch_rules にも当たらない＝契約の .d・契約の形の表・EARS の対応の断片を持たない）
+- **共通の確かめ**（後ろの葉が全部使う・1 か所）：本人確認の取り直し・会社ごとの錠・相手のメンバーを読む・最後の管理者の判定・答えの言葉 → 状態と番号の表・記録（audit_events）を書く呼び方の決め
+- **契約の形を決める**：members・scopes・layers の入力が表の写し（利用者が送れない `tenant_id`・`next_ticket_no`・`deleted_at` まで送れる形）なのをやめ、利用者が送れる物だけにする。入力と答えの形を 13 口ぶん決める（画面の葉が使う形）。**契約（.d）に書くのは各葉が自分の口の分**（口ごとの断片は 1 つの葉しか持てないため）。この葉は `05_flow/screen_api.py` の本体（4 口を外す・removeMember の道・listMySessions ほかの画面の印）だけを直す
+- **契約から外す口**：代表の答えで作らないと決まった nudgeMember（D-154.1）・updateMemberPermissions（D-154.10）・createExport・getExport（D-154.4）
+- 目録の直し：グループ・層の 4 口の持ち主を F9 から F10 に（D-154.17）・listMySessions ほかの画面の印を mfa-setup → account
+
+束 D・E・F（記録・設定・自分の設定）の口は、それぞれの葉が自分の hooks のファイルで持つ（この葉は触らない）。getWorkspaceMembers は K-419 の hooks のまま（K-808 が中身を足す）。","- [ ] 下の表の 11 行（K800-API-001・002・004〜006・011・012、K800-DB-007〜010）が緑：`apps/api/test/features/F10/admin-base.test.ts`（土台 `admin.harness.ts`）
+- [ ] 共有の試験 k144 の入口の uuid の行 K144-API-1100〜1110（`apps/api/test/features/contract/k144.d/K-800.ts`）が緑
+- [ ] 契約の口 13 本が登録済み（どれも空の形で、後ろの葉が本物にする）。外した 4 口が契約・生成の試験から消えている。生成の試験の it.todo は、13 口ぶんは後ろの葉が自分の断片で結ぶまで残る（it.todo は赤にならない・段 9 の K-401 と同じ）
+- [ ] 前からの試験は下の「前からの試験を替えた所」のとおりで緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-801,段 11 の下絵（/dev/mock/f10 の 63 の状態）と部品（メンバー・メンバーの 1 人・記録と設定・自分の設定）を、代表の答えで直した形で本線に入れる（K-70 の葉・W0）,タスク,K-70,未着手,実装,2026-12-01,F10・画面,"段 11（K-70・F10 人とアカウントを管理する）の切る段の枝 `c/段11-mock` で作り終えた下絵を、代表が 13 の問いに答えた形（2026-11-23 に反映）で本線に入れ、後ろの画面の葉（K-805・K-806・K-809・K-818〜K-822・K-825・K-831・K-832・K-839〜K-844）が「正の絵」として読める状態にする。中身は 2 つ：
+
+1. **部品**：`features/F10/members/`（メンバーの一覧・グループの小窓）・`member/`（メンバーの 1 人・小窓）・`ws/`（記録・設定・消す小窓）・`account/`（プロフィール・端末・知らせ・メニュー）。見た目だけ（値と関数を props で受けて描く・口を呼ばない）。口とのつなぎは後ろの葉が、入れ物と hooks を足して書く（部品には任意の props だけを足す・設定の `planRow?: ReactNode` と同じ形）
+2. **モック**：開発用の置き場 `/dev/mock/f10`（63 の状態）。字・並び・見た目は下絵が正
+
+代表の答えで直した所（D-154）：
+- **外した**：「知らせる」（PC をつないでと催促する）の行のボタンと状態 mb-nudge-sent（D-154.1）／人ごとの「できること」の欄と小窓と状態 md-perm（D-154.10）／書き出し（記録の「書き出す」・書き出す小窓・作っている・受け取れる・消す小窓の「先に書き出せる」・記録の「持ち出し」の札・部品 `ws/export.tsx`）と状態 lg-export・lg-export-running・lg-export-ready（D-154.4）／設定の「取引先」の区画と「取引先の見える人の既定」・「先方の人」の字・切り替えの「クライアントの場所」の行（D-154.22・段 12 の決め）
+- **替えた**：メンバーの各行に「最後に使った日」の列（mb-list。幅 375 は行の 2 行目。字は仮・D-154.1）／lg-mine → マネージャーが自分のグループの分だけ見ている状態 lg-manager（D-154.2・.11）／設定の「プランと支払い」は段 13 の差し込み口 `planRow?: ReactNode` を持ち、無いときは押せない形の 1 行（D-154.22）／「2 段階認証を戻す」は押せない形（md-2fa-reset・D-154.3）／切り替え（me-org）は一覧と切り替えが押せ、届いた招待と「新しいワークスペースを作る」は押せない形（D-154.14。届いた招待を押した先は代表の答え待ち・D-154.81）／役割の ▾ は 管理者・マネージャー・メンバー・閲覧のみ（D-154.9。ゲストは段 12 が足す・D-154.23）
+- **通した**：兼務（1 人が複数のグループ・層ごとのマネージャー・別の部署の作業員）の形を、メンバーの下絵の行に入れた（D-154.15）","- [ ] 下の表の行（K801-MK-001〜008・CG-001・DS-001〜003・UI-001〜012）が緑：`apps/web/tests/k/k801-stage11-mock.spec.ts`
+- [ ] 63 の状態が幅 375・768・1440 で描け、横のはみ出し 0。状態の持ち主は画面の葉だけ（この葉自身は持たない）
+- [ ] `npx tsc --noEmit -p apps/web` が通る
+- [ ] 正本の値の検査（design_gate の D1〜D8）と class_gate が緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-802,グループを足す口（createScope：名前・短い名前・層・マネージャー・メンバー・色。会社ごとの錠で順に・上限 200）（K-70 の葉・束 G）,タスク,K-70,未着手,実装,2026-12-02,F10・人とアカウント,"メンバーの画面の「＋ グループ」の小窓（キャンバス EdGroup・下絵 gr-add）で「足す」を押すと動く口 `createScope`（POST /api/v1/scopes）を作る。名前・短い名前（チケットの番号の頭・D-125.60）・層・マネージャー・最初のメンバー・色を送ると、1 つの取引でグループの行・所属の行・証跡を書く。作ったグループは、メンバーの並び（K-419）にすぐ出る。
+
+口の登録・入力と答えの形・断る番号は K-800 が持つ（この葉は `apps/api/src/features/F10/admin/scopes/create.ts` の空の形を本物にし、`ready = true` にする）。層の小窓の「層を足す」は K-803、グループを直す・並べるは K-804。
+
+**画面が使う答えの形**（K-805 が使う）：201 `{ data: ScopeCreated }`。鍵はちょうど 10：id・name・ticket_prefix（大文字で保存）・color（tone の鍵 6 つのどれか：teal・plum・indigo・amber・coral・sage）・parent_id・layer（`{id, label}` か null）・position（兄弟の位置・1 から）・managers（`[{id, name}]`）・member_count（マネージャーを含む重ならない人数）・created_at（ISO 8601・時差つき）。画面は足した直後の 1 行をこれで描く。","- [ ] 下の表の 18 行（K802-API-001〜016・K802-DB-017〜018）が緑：`apps/api/test/features/F10/admin-scope-create.test.ts`（土台 `admin.harness.ts`）
+- [ ] 口 createScope が 501 でない（`ready = true`）。生成の試験 `apps/api/test/generated/post_scopes.test.ts`（この葉の tests:）の it.todo が、na（理由つき）を除いて 0（`ears-elsewhere.d/K-802.json` の covers）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-803,層を足す・直す・読む口（createLayer・updateLayer・listLayers：名前・並び。層は最大 8 段・消せない）（K-70 の葉・束 G）,タスク,K-70,未着手,実装,2026-12-02,F10・人とアカウント,"グループの小窓の「層 ▾」の中の「層を足す」と「層の名前と並びを直す」（D-154.7・下絵 gr-layer-add・gr-layers）が呼ぶ 2 つの口を作る。
+
+- `createLayer`（POST /api/v1/layers）：層に名前を付けて足す（部門・チームなど・A117）。最大 8 段。足す位置を指せる
+- `updateLayer`（PATCH /api/v1/layers/:id）：層の名前を直す・並びを替える（上へ・下へ・最後に送る）。**層は消せない**（D-154.8）
+- `listLayers`（GET /api/v1/layers）：層の一覧（画面の「層 ▾」と層の名前と並びを直す小窓が読む・K-805・K-806）。**契約に無かったので足す**（この葉の `05_flow/screen_api.d/K-803.py` の SCREEN_API に `(""GET"", ""/layers"", ""A117"", ""layers"", ""listLayers"", [""scopes""])`・PERMS は read＝会社の人なら誰でも・QUERIES は空・LIST_DETAILS は並びを持たない旨）。口の登録はこの葉の新しい hooks のファイル `apps/api/src/hooks/f10-layers.ts`（K-800 の hooks のファイルは触らない・fuzz ""same""）
+
+口の登録・断る番号（errors）は K-800 が持つ。入力と答えの形は K-800 の「契約」の節で決めた形で、この葉の口の分をこの葉が契約（.d）に書く。この葉は `layers/create.ts`・`layers/update.ts` の空の形を本物にして `ready = true` にする。
+
+**画面が使う答えの形**（K-805・K-806 が使う）：どちらも `{ data: LayerCreated | LayerUpdated }`（鍵はちょうど 6）。listLayers は 200 `{ data: [同じ 6 つの鍵の 1 件…], meta: { limit } }`（order_no の順・消した層を含まない・Cache-Control private, no-store）：id・key（`l_` ＋ 8 文字・画面に出さない）・label・order_no（1 から重ならない連番）・group_count（その層に入っている消していないグループの数）・created_at。画面は 200／201 の答えで 1 行を差し替え、並びを替えたときは層の一覧を持つ側（グループの小窓の層の一覧）が読み直す。","- [ ] 下の表の 18 行（K803-API-001〜015・K803-DB-016・K803-API-017〜018）が緑：`apps/api/test/features/F10/admin-layer.test.ts`（土台 `admin.harness.ts`）
+- [ ] 口 createLayer・updateLayer が 501 でない（`ready = true`）。生成の試験 post_layers・patch_layers_id・get_layers（この葉の tests:）の it.todo が、na（理由つき）を除いて 0
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-804,グループを直す・並びを替える口（updateScope：名前・マネージャー・色・並び。短い名前は変えない）と、グループの一覧 listScopes に同じ鍵と並びを足す（K-70 の葉・束 G）,タスク,K-70,未着手,実装,2026-12-03,F10・人とアカウント,"グループを直す小窓（下絵 gr-edit：名前・マネージャー・色）と、グループの並びを替える小窓（下絵 gr-order：上へ・下へ）が呼ぶ口 `updateScope`（PATCH /api/v1/scopes/:id）を作る。**短い名前（番号の頭）・上のグループ・層は変えられない**（下絵「作ったあとは変えられません」・欄が無い）。グループは消せない（D-154.8）。
+
+口の登録・断る番号（errors）は K-800 が持つ。入力と答えの形は K-800 の「契約」の節で決めた形で、この葉の口の分をこの葉が契約（.d）に書く。この葉は `scopes/update.ts` の空の形を本物にして `ready = true` にする。
+
+**画面が使う答えの形**（K-806 が使う）：200 `{ data: ScopeUpdated }`。鍵は K-802 の ScopeCreated と同じ 10（id・name・ticket_prefix・color・parent_id・layer・position・managers・member_count・created_at）。画面は答えで 1 行を差し替え、並びを替えたときは並び全体を読み直す（getWorkspaceMembers）。
+
+**グループの一覧 listScopes に足す**（画面 K-806 の並びを替える小窓・グループの小窓が読む）：listScopes は K-60 の口（`apps/api/src/features/F4/create-ticket/hooks.ts` の `listScopes`・表の行をそのまま返す）。**元の列は残し**（外枠の第 2 ナビ・チケットの作成が読んでいる）、1 件に ScopeUpdated と同じ 10 の鍵（id・name・ticket_prefix・color・parent_id・layer・position・managers・member_count・created_at）を足し、**上のグループが先・兄弟は position の順**で返す。足し方：この葉の migration に `app.scope_list_json(p_ids uuid[]) returns jsonb`（kaname_app に渡す・stable）を置き、listScopes の hook が今の行を取った後、見える id の並びで 1 回呼び、返った並び（depth・position・created_at・id の順）で `{ ...元の行, ...足す鍵 }` に組む。meta（limit・writable）・`layer_id` の絞り込み・見える範囲（行の守り）は今のまま。契約の 1 件の形は `05_flow/screen_api.d/K-804.py` に書く（K-60 の META と同じ道で足す鍵を宣言する形。作り手に足す鍵の宣言が無ければ作る段で確かめ、RESPONSES の配列の 1 件の型で足す）。","- [ ] 下の表の 15 行（K804-API-001〜012・K804-DB-013・K804-API-014〜015）が緑：`apps/api/test/features/F10/admin-scope-update.test.ts`（土台 `admin.harness.ts`）
+- [ ] 口 updateScope が 501 でない（`ready = true`）。生成の試験 `apps/api/test/generated/patch_scopes_id.test.ts`（この葉の tests:）の it.todo が、na（理由つき）を除いて 0
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-805,「＋ グループ」の小窓を口につなぐ：グループを足す（名前・短い名前・層・マネージャー・メンバー・色）・層を足す・入力と口の誤り（K-70 の葉・束 G）,タスク,K-70,未着手,実装,2026-12-09,F10・画面,管理者が、メンバーの画面の「＋ グループ」から**グループを足せる**ようにする（行為 A117・段 10 から移った物・D-152.21）。小窓の欄は名前・短い名前（番号の頭・作ったあとは変えられない）・層（ふだんの ▾ に「＋ 層を足す」）・マネージャー・メンバー（札）・色 6 つ。足すと、メンバーの画面に新しいグループの行（人がいなければ「0 人」）が出る。グループは消せない（D-154.8）。,"- [ ] 下の表の 20 行（K805-UI-001〜020）が緑：`apps/web/tests/k/k805-group-add.spec.ts`（画面の試験は取り込んだ後に流す・web_defer）
+- [ ] モック /dev/mock/f10 の gr-add・gr-add-error・gr-layer-add と本番の小窓が幅 375・768・1440 で同じ（K805-UI-001）
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-806,グループを直す・グループの並びを替える・層の名前と並びを直す小窓を口につなぐ（K-70 の葉・束 G）,タスク,K-70,未着手,実装,2026-12-10,F10・画面,"管理者が、メンバーの画面で**グループを直し・グループの並びを替え・層の名前と並びを直せる**ようにする（行為 A117・D-154.7・D-154.8）。
+
+- グループを直す：名前・マネージャー・色（短い名前・層・上のグループは作ったあとは変えられない・D-154.30）
+- グループの並びを替える：上へ・下へで 1 つずつ動かして保存（左のメニューとメンバーの画面の並びが変わる）
+- 層の名前と並びを直す：名前を欄で・並びを上へ・下へで（層は消せない）。入口はグループを足す小窓の層の ▾（D-154.7）","- [ ] 下の表の 19 行（K806-UI-001〜019）が緑：`apps/web/tests/k/k806-group-edit.spec.ts`（画面の試験は取り込んだ後に流す・web_defer）
+- [ ] モック /dev/mock/f10 の gr-edit・gr-order・gr-layers と本番の小窓が幅 375・768・1440 で同じ（K806-UI-001）
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-807,招待を送り直す・取り消す口（resendInvitation・revokeInvitation：期限が新しく 7 日・同じ招待は 1 日 1 回・K-334 の「送り直しを頼む」の受け箱の行を片付ける）（K-70 の葉・束 A）,タスク,K-70,未着手,実装,2026-12-03,F10・人とアカウント,"メンバーの画面の招待中の行の「⋯」（段 9 の K-420 ではグレーだった物・D-148.22）から使う 2 つの口を作る。
+
+- `resendInvitation`（POST /api/v1/invitations/:id/resend）：招待を送り直す。**リンクを新しくして期限を新しく 7 日にし**、メールを 1 通送る。同じ招待は 1 日 1 回まで（D-154.12）
+- `revokeInvitation`（DELETE /api/v1/invitations/:id）：招待を取り消す。リンクはすぐ使えなくなり、招待中の一覧から消える
+
+段 3 の K-334「送り直しを頼む」（期限切れの招待を開いた人が押す）が受け箱に入れた行（event `invitation_resend_requested`・招いた人か管理者全員宛て）は、送り直す・取り消すことで **片付ける**（もう頼みに応えた）。
+
+口の登録・断る番号（errors）は K-800 が持つ。入力と答えの形は K-800 の「契約」の節で決めた形で、この葉の口の分をこの葉が契約（.d）に書く。この葉は `invitations/resend.ts`・`invitations/revoke.ts` の空の形を本物にして `ready = true` にする。
+
+**画面が使う答えの形**（K-809 が使う）：送り直す＝200 `{ data: { id, email, expires_at, mail } }`（mail は sent か failed・K-419 の招く答えの 1 件と同じ形）。画面は mail が failed のとき「送れませんでした。もう一度送り直せます」を出す（送れなかった回は 1 日 1 回に数えない）。取り消す＝200 `{ data: { id, revoked_at } }`。どちらも画面は招待中の並びを読み直す。","- [ ] 下の表の 15 行（K807-API-001〜014・K807-DB-015）が緑：`apps/api/test/features/F10/admin-invite-manage.test.ts`（土台 `admin.harness.ts`）
+- [ ] 口 resendInvitation・revokeInvitation が 501 でない（`ready = true`）。生成の試験 `apps/api/test/generated/post_invitations_id_resend.test.ts`・`delete_invitations_id.test.ts`（この葉の tests:）の it.todo が、na（理由つき）を除いて 0
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-808,メンバーの並びに「最後に使った日」を足す（getWorkspaceMembers の人ごとに last_used_at・last_used_days）（K-70 の葉・束 A・D-154.1）,タスク,K-70,未着手,実装,2026-12-03,F10・人とアカウント,"代表の答え（D-154.1・answer=2fe7b9f429d4・48a7438c1bb5）：メンバーの一覧の各行に **「最後に使った日（いつから使っていないか）」を出すだけ** にする。PC をつないでと催促する「知らせる」ボタンは作らない（nudgeMember は契約から外す・K-800）。
+
+その元になる値を、メンバーの並びを読む口 `getWorkspaceMembers`（K-419）の答えの人ごとに足す。**口のコード・契約の形（groups・invitations・alerts・count）は変えない**（答えの JSON は DB の関数が組む）。K-419 の DB の関数 `app.workspace_members()` を作り直し、人の行に 2 つの鍵を足す。
+
+**画面が使う答えの形**（K-818 が使う）：`groups[].members[]` の 1 人の鍵は 13：K-419 の 11（id・name・email・role・group_role・primary・other_groups・self・suspended・pc・pc_days_away）に **last_used_at**（最後に画面を使った時刻・ISO 8601・時差つき・1 度も無ければ null）と **last_used_days**（今から何日前か・24 時間ごとに切り捨て・今日は 0・1 度も無ければ null）を足す。画面は last_used_days が null のとき「まだ使っていません」・0 のとき「今日」・n のとき「n 日前」（画面の字の仮は K-818 が決める）。兼ねる人は両方のグループの行に同じ値が出る。","- [ ] 下の表の 8 行（K808-API-001〜007・K808-DB-008）が緑：`apps/api/test/features/F10/admin-members-last-used.test.ts`（土台 `admin.harness.ts`）
+- [ ] 前からの試験（K-419 の `invite-create.test.ts` ほか）は「前からの試験を替えた所」のとおりで緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-809,招待中の行の「送り直す」「取り消す」と、各グループの「＋ このグループに招く」を口につなぐ（K-70 の葉・束 A・「知らせる」は作らない）,タスク,K-70,未着手,実装,2026-12-08,F10・画面,"管理者が、メンバーの画面の**招待中の行**で招待を送り直し・取り消せ、**各グループの見出しから、そのグループに決めて招ける**ようにする（行為 A36「人を招く」の続き・段 9 でグレーだった物・D-148.22）。
+
+- 招待中の行の「送り直す」（リンクを新しくし期限が今から 7 日・メールを 1 通・同じ招待は 1 日 1 回まで・D-154.12）と「取り消す」（確かめの小窓の後・リンクもすぐ使えなくなる）
+- 各グループの「＋ このグループに招く」：K-420 の招く小窓をそのグループに決めて開く（メール・役割・ひとこと・リンクは K-420 のまま）
+- 「知らせる」（PC をつないでと催促）は作らない（D-154.1）","- [ ] 下の表の 15 行（K809-UI-001〜015）が緑：`apps/web/tests/k/k809-invite-rows.spec.ts`（画面の試験は取り込んだ後に流す・web_defer）
+- [ ] モック /dev/mock/f10 の mb-invite-menu・mb-invite-revoke・mb-invite-group と本番が幅 375・768・1440 で同じ（K809-UI-001）
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-810,メンバーの 1 人を読む口（getMember：グループと役割・担当・分身・ログイン・最近の記録。「できること」は返さない・兼務を返す）（K-70 の葉・束 C）,タスク,K-70,未着手,実装,2026-12-04,F10・人とアカウント,"メンバーの 1 人の画面（`/members/:id`・下絵 md-view・md-self・md-suspended・md-failed）が開くときに読む口 `getMember`（GET /api/v1/members/:id）を作る。管理者が、人を選んで「どのグループにどの役割で居るか・担当しているもの・PC のつながり・ログインの仕方・最近の記録」を見る。
+
+**人ごとの「できること」は返さない**（D-154.10）：契約の今の答えにある role_bundle・granted・revoked は外す（K-800 が契約を作り直す）。権限は役割と所属で決まるので、どのグループに入っているか（groups）が答え。
+
+口の登録・断る番号（errors）は K-800 が持つ。入力と答えの形は K-800 の「契約」の節で決めた形で、この葉の口の分をこの葉が契約（.d）に書く。この葉は `members/get.ts` の空の形を本物にして `ready = true` にする。
+
+**画面が使う答えの形**（K-819 が使う）：200 `{ data: MemberDetail }`・`Cache-Control: private, no-store`。鍵はちょうど 6：
+
+```text
+member: { id, name, email, role, suspended, suspended_at, since, self, is_owner, role_changed }
+  role            会社の役割（admin・manager・member・viewer・requester）
+  suspended       止めているか（members.suspended_at か所属の status suspended）・suspended_at は ISO 8601 か null
+  since           入った日（所属の joined_at・無ければ members.created_at）の ISO 8601
+  self            呼んだ人本人か（画面が「止める」「外す」を押せない形にする印）
+  is_owner        会社を作った人か（members.role_id が owner・真偽。画面の「会社を作った人」の印・外せない扱いの字に使う）
+  role_changed    { at, by（変えた人の名前）, from（前の役割） } か null（audit_events の member.role_change の新しい物）
+groups: [{ id, name, code, primary, role }]        主の所属が先・兼ねるグループは作った順。role はそのグループでの役割（manager・member・viewer）で、所属の行が無ければ null（管理者の主の所属など）
+assigned: { tickets, overdue, stuck, handing }      担当で完了前の数・期限が日本時間の今日より前・7 日触っていない・渡し中（待っている渡しの渡す側）
+clone: { pc, pc_days_away, device }                 pc は K-419 と同じ（ok・away・never・none）・device は最後の bridge の行の端末の名前か null
+login: { passkeys, has_password, two_factor, last_login_at }
+recent_events: [{ id, action, at, by }]            その人が起こした・その人に起きた記録を新しい順に 5 件まで（payload は返さない）
+```
+
+画面の「承認する人 N 件」は、承認は担当者が受け持つ（D-150.21）ので担当の数と同じになる。別に数えないので、K-819 は下絵の字を「担当 N 件・期限切れ N・渡し中 N」に直すか、承認の件数を担当の数から出す（申し送り）。「今月の実行・人ごとの枠」は後のフェーズ（押せない形）なので口に鍵を持たない。","- [ ] 下の表の 13 行（K810-API-001〜012・K810-DB-013）が緑：`apps/api/test/features/F10/admin-member-get.test.ts`（土台 `admin.harness.ts`）
+- [ ] 口 getMember が 501 でない（`ready = true`）。生成の試験 `apps/api/test/generated/get_members_id.test.ts`（この葉の tests:・口の持ち主＝apis: の葉・TO4）の it.todo が、na（理由つき）を除いて 0（この葉の CI の範囲で流れる）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-811,役割を変える口（updateMemberRole：グループごとの役割と管理者。本人確認の取り直し・自分は変えられない・最後の管理者は 409）（K-70 の葉・束 C）,タスク,K-70,未着手,実装,2026-12-05,F10・人とアカウント,"メンバーの一覧の行の役割の ▾（下絵 mb-role-menu・D-154.9）で役割を選ぶと動く口 `updateMemberRole`（PATCH /api/v1/members/:id/role）を作る。
+
+- ▾ は **そのグループでの役割**（マネージャー・メンバー・閲覧のみ）を変える。同じ人が複数のグループに居れば、グループごとに別の役割を持てる（兼務・D-154.15）
+- ▾ の「**管理者**」を選ぶと、会社全体の管理者にする（グループの印は要らない）。管理者を下げるときは、グループの役割を選ぶ（管理者でなくなる）
+- **本人確認の取り直し**（D-154.18）：契約の `stepUp: ""always""` で、入口が 15 分以内でなければ 403・STEP_UP_REQUIRED を返す。画面は今の取り直しの小窓（`features/F1/security/step-up.tsx`・パスキーは `passkey.ts` の `stepUpWithPasskey`）で取り直し、通ったら 1 回だけやり直す（K-363 と同じ形）
+- **自分の役割は自分で変えられない**・**最後の管理者は下げられない**（D-154.19）
+
+口の登録・断る番号（errors）は K-800 が持つ。入力と答えの形は K-800 の「契約」の節で決めた形で、この葉の口の分をこの葉が契約（.d）に書く。この葉は `members/role.ts` の空の形を本物にして `ready = true` にする。
+
+**画面が使う答えの形**（K-818 が使う）：200 `{ data: MemberRoleChanged }`・鍵はちょうど 3：member_id・company_role（admin・manager・member・viewer・requester）・groups（`[{ id, name, code, primary, role }]`・K-810 の getMember の groups と同じ形）。画面は答えで行を差し替え、一覧を読み直す。","- [ ] 下の表の 16 行（K811-API-001〜014・K811-DB-015・K811-API-016）が緑：`apps/api/test/features/F10/admin-member-role.test.ts`（土台 `admin.harness.ts`）
+- [ ] 口 updateMemberRole が 501 でない（`ready = true`）。生成の試験 `apps/api/test/generated/patch_members_id_role.test.ts`（この葉の tests:・口の持ち主＝apis: の葉・TO4）の it.todo が、na（理由つき）を除いて 0
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-812,グループを移す・兼ねる口（updateMemberGroups：主の所属は 1 つ・兼務を足す・外す。本人確認の取り直し）（K-70 の葉・束 C）,タスク,K-70,未着手,実装,2026-12-05,F10・人とアカウント,"メンバーの 1 人の画面（K-819）の「グループを移す」「＋ 兼ねるグループを足す」と、兼ねるグループの「外す」（下絵 md-move・md-also）が呼ぶ口 `updateMemberGroups`（PATCH /api/v1/members/:id/groups）を作る。
+
+- **移す**（primary_scope_id）：主の所属を別のグループにする。**主は 1 つ**（前の主のグループからは外れる。前のグループにも残したいときは同じ体の add_scope_ids に入れる）
+- **兼ねる**（add_scope_ids）：別のグループにも入れる（兼務・D-125.115）。役割は role_key（既定 member）。違う層のマネージャーを兼ねる・別の部署に作業員として入る、どちらも通る（D-154.15）
+- **外す**（remove_scope_ids）：兼ねているグループから外す。主の所属は外せない（移してから）
+
+見えるものが変わるので、**本人確認の取り直し**を要る（契約の `stepUp: ""always""`・D-154.18）。画面は今の取り直しの小窓（`features/F1/security/step-up.tsx`・パスキーは `passkey.ts` の `stepUpWithPasskey`）で取り直し、通ったら 1 回だけやり直す（K-363 と同じ形）。**自分のグループは自分では変えられない**（D-154.19）。
+
+口の登録・断る番号（errors）は K-800 が持つ。入力と答えの形は K-800 の「契約」の節で決めた形で、この葉の口の分をこの葉が契約（.d）に書く。この葉は `members/groups.ts` の空の形を本物にして `ready = true` にする。
+
+**画面が使う答えの形**（K-820 が使う）：200 `{ data: MemberGroupsChanged }`・鍵はちょうど 3：member_id・company_role・groups（`[{ id, name, code, primary, role }]`・主が先・K-810 の getMember の groups と同じ形）。画面は答えで「グループと役割」の区画を差し替える。","- [ ] 下の表の 15 行（K812-API-001〜013・K812-DB-014・K812-API-015）が緑：`apps/api/test/features/F10/admin-member-groups.test.ts`（土台 `admin.harness.ts`）
+- [ ] 口 updateMemberGroups が 501 でない（`ready = true`）。生成の試験 `apps/api/test/generated/patch_members_id_groups.test.ts`（この葉の tests:・口の持ち主＝apis: の葉・TO4）の it.todo が、na（理由つき）を除いて 0
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-814,一時的に止める・戻す口（suspendMember・resumeMember：止めた瞬間に画面と PC のセッションを切り、PC の仕事をやめる）（K-70 の葉・束 C）,タスク,K-70,未着手,実装,2026-12-06,F10・人とアカウント,"メンバーの 1 人の画面の「一時的に止める」「戻す」（下絵 md-suspend・md-resume）が呼ぶ 2 つの口を作る。
+
+- `suspendMember`（POST /api/v1/members/:id/suspend）：その人を一時的に止める。**入れなくなり、分身（その人の PC の AI）も動かなくなる**。担当はそのまま（D-154.20・下絵の字「担当はそのままです」）。**止めた瞬間に、その人の画面・PC・API のセッションを全部切る**（G-14・D-125.140）
+- `resumeMember`（POST /api/v1/members/:id/resume）：止めた人を戻す。入れるようになる（**切ったセッションは戻らない**ので、本人は入り直す）
+
+どちらも本人確認の取り直しが要る（契約の `stepUp: ""always""`・D-154.18）。画面は今の取り直しの小窓（`features/F1/security/step-up.tsx`・パスキーは `passkey.ts` の `stepUpWithPasskey`）で取り直し、通ったら 1 回だけやり直す（K-363 と同じ形）。**外す・抜けるのセッションの切り方は、この葉の共通の関数 `app.admin_cut_sessions` を使う**（外す・抜けるの消す関数 K-849 は理由だけ変えて呼ぶ）。
+
+口の登録・断る番号（errors）は K-800 が持つ。入力と答えの形は K-800 の「契約」の節で決めた形で、この葉の口の分をこの葉が契約（.d）に書く。この葉は `members/suspend.ts`・`members/resume.ts` の空の形を本物にして `ready = true` にする。
+
+**画面が使う答えの形**（K-821 が使う）：どちらも 200 `{ data: MemberStateChanged }`・鍵はちょうど 3：member_id・suspended（真偽）・suspended_at（ISO 8601 か null）。画面は答えで帯と「戻す」を出し分け、一覧と 1 人の画面を読み直す。","- [ ] 下の表の 15 行（K814-API-001〜014・K814-DB-015）が緑：`apps/api/test/features/F10/admin-member-suspend.test.ts`（土台 `admin.harness.ts`）
+- [ ] 口 suspendMember・resumeMember が 501 でない（`ready = true`）。生成の試験 `apps/api/test/generated/post_members_id_suspend.test.ts`・`post_members_id_resume.test.ts`（この葉の tests:・口の持ち主＝apis: の葉・TO4）の it.todo が、na（理由つき）を除いて 0
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-815,外す前の下見の口（previewMemberRemoval：担当しているチケット・渡し中・承認・すぐ消える物・残る物・外せない理由）（K-70 の葉）,タスク,K-70,未着手,実装,2026-12-03,F10・人とアカウント,"メンバーの 1 人の画面の「外す」（キャンバス EdMemberRemove・下絵 md-remove・md-remove-each・md-remove-none・md-remove-last-admin）を開いたとき、**外す前に何が起きるかを見せる口**（読むだけ）。外す口（K-816 の孫 K-848）が使う引き継ぎの先は、画面が `listMembers`（前からの口）で選ばせる。
+
+見せる物：担当しているチケットの一覧（渡し中の印つき）・外すと取り消される渡し・承認する人が替わる承認・マネージャーが 0 人になるグループ・すぐ消える物の数・残る物・戻せる期限（30 日・D-154.26）・**外せない理由**（自分・最後の管理者）。","- [ ] 下の表の 20 行（K815-API-001〜020）が緑：`apps/api/test/features/F10/admin-member-remove-preview.test.ts`
+- [ ] 契約の口 previewMemberRemoval が 501 でない。生成の試験 `get_members_id_remove_preview.test.ts` の it.todo が、na（理由つき）を除いて 0（ears-elsewhere.d/K-815.json の covers）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-816,外す口（removeMember）：管理者が選んだ引き継ぎ先にすぐ付け替える・渡し中を取り消す・すぐ消える物を消す・セッションと PC を切る・最後の管理者は 409・全部か無しか（K-70 の葉・孫 2 本に分けた親）,タスク,K-70,未着手,実装,2026-12-05,F10・人とアカウント,メンバーを外す口 removeMember（行為 A62）。1 本の葉の大きさ（試験 30 行・見込み 1 時間）に収まらないので孫に分けた。**親は実装を持たず、孫が全部取り込まれたら完了**。,"- [ ] 孫 K-849・K-848 が取り込まれている
+- [ ] 外す口が 501 でなく、外す前の下見（K-815）と合わせて外す小窓（K-822）が使える"
+K-817,外して 30 日のあいだに同じメールで招き直すと、グループとグループごとの役割だけ戻る（受けたときの DB の引き金・口は変えない）（K-70 の葉）,タスク,K-70,未着手,実装,2026-12-06,F10・人とアカウント,"外した人（K-816）が 30 日のあいだに**同じメールで招き直されて入ると、外す前のグループ（主・兼務）とグループごとの役割だけが戻る**（D-128.96・D-154.26）。個人の記憶・会話・預けたログイン情報・個別の権限・PC の接続は戻らない（外したときに消えたまま）。
+
+口は 1 つも変えない：招く口（K-419 の createInvitations）も受ける口（F2 の acceptInvitation・`app.accept_invitation`）もそのまま。**受けたとき（招待の accepted_member_id が空から入ったとき）の DB の引き金**で、受けた新しい人に戻す物を足す。K-849 が表を増やさずに残した「消した印を付けた所属の行」と members.deleted_at が元。","- [ ] 下の表の 15 行（K817-API-001〜015）が緑：`apps/api/test/features/F10/admin-member-reinvite.test.ts`
+- [ ] 前からの試験は「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-818,メンバーの画面（/members）を段 11 の形にする：役割の ▾・行の「⋯」・最後に使った日・上の 1 行・権限が無い人の画面（K-70 の葉・束 C・行為 A61）,タスク,K-70,未着手,実装,2026-12-06,F10・画面,"管理者が、メンバーの画面（`/members`）で、**グループごとに人を見て・役割をその場で変え・使っていない人に気づける**ようにする（行為 A61「所属・権限を決める」・A36 の続き）。段 9 の K-420・段 10 の K-710 で作った入れ物の**本文を、段 11 の部品 `features/F10/members`（代表 OK 2026-11-22）に替える**：
+
+- 役割の ▾（グループごとの役割と管理者・D-154.9）・行の「⋯」（メンバーの操作・行き先は K-819 の画面と小窓）・名前を押すとメンバーの 1 人の画面へ
+- 各行に「最後に使った日」（いつから使っていないか・D-154.1。「知らせる」は作らない）
+- 上の 1 行（気づいてほしいことを知らせるだけ・催促のボタンは持たない）
+- 権限が無い人は「この画面を見る権限がありません」（screen-derivation §6）
+
+「＋ グループ」（K-805）・頭の「並びを替える」と各グループの見出しの「直す」（K-806・D-154.53）・招待中の行の送り直す・取り消す・このグループに招く（K-809）はこの葉の外（それまでは aria-disabled）。","- [ ] 下の表の 22 行（K818-UI-001〜022）が緑：`apps/web/tests/k/k818-members-list.spec.ts`（画面の試験は取り込んだ後に流す・web_defer）
+- [ ] 前からの試験 `k420-members-invite.spec.ts`・`k710-members-groups.spec.ts`（carry・段 9 → 段 10 の版の上で替えた）が緑
+- [ ] モック /dev/mock/f10 の mb-list・mb-role-menu・mb-role-stepup・mb-role-last-admin・mb-more・mb-no-access と本番が幅 375・768・1440 で同じ（K818-UI-001・matchMock。頭のボタンの濃さと色だけは比べない・訳は前提と制約）
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-819,メンバーの 1 人の画面（/members/:id）を口 getMember につなぐ：通常・自分を開いた・止まっている人・読めない／もう居ない人・権限が無い人（K-70 の葉・束 C・行為 A61）,タスク,K-70,未着手,実装,2026-12-05,F10・画面,"管理者が、メンバーの 1 人（鈴木 一郎など）の今を 1 画面で見られるようにする（行為 A61「所属・権限を決める」・A62 の入口）。道 `/members/<id>`（flow.json の画面 `member-detail`）。外枠の中の頭（WsHead）・第 2 ナビ（WsSub「メンバー」が今の場所）・本文（頭：名前・メール・入った日／5 つの区画：グループと役割・担当しているもの・分身・ログイン・最近の記録）。口は `getMember`（K-810）を 1 回読むだけ。
+
+この葉は**読む画面と入口**まで。グループを移す・兼ねる（K-820）・止める・戻す（K-821）・外す（K-822）は、この葉が置く「小窓の登録口」（`DO_DIALOGS`）に 1 行ずつ足して入る。それまでそのボタンは押せない形（グレー・隠さない）。人ごとの「できること」の欄と小窓は作らない（D-154.10）・「2 段階認証を戻す」「今月の実行・人ごとの枠」は後のフェーズ（押せない形）。","- [ ] 下の表の 19 行（K819-UI-001〜019）が緑：`apps/web/tests/k/k819-member-detail.spec.ts`（土台 `apps/web/tests/k/f10-kit.ts`・画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+- [ ] モック /dev/mock/f10 の md-view・md-self・md-suspended・md-failed と本番が幅 375・768・1440 で同じ（K819-UI-001・matchMock。md-view・md-suspended は頭のボタンの濃さと色だけ比べない・訳は前提と制約）
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑（生の色・長さを足さない）
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-820,メンバーの 1 人のグループを移す・兼ねるグループを足す外す 小窓を口につなぐ（本人確認の取り直し・兼務を通す）（K-70 の葉・束 C・行為 A61）,タスク,K-70,未着手,実装,2026-12-08,F10・画面,管理者が、メンバーの 1 人の画面で、その人の**グループを移し（主の所属）**、**兼ねるグループを足し・外せる**ようにする（行為 A61「所属・権限を決める」・D-154.34）。1 人が複数のグループ（違う層のマネージャーを兼ねる・別の部署に作業員として入る）に入れる形（D-154.15）を、画面と試験で通す。人ごとの「できること」は作らない（D-154.10）。,"- [ ] 下の表の 14 行（K820-UI-001〜014）が緑：`apps/web/tests/k/k820-member-groups.spec.ts`（画面の試験は取り込んだ後に流す・web_defer）
+- [ ] モック /dev/mock/f10 の md-move・md-also と本番の小窓が幅 375・768・1440 で同じ（K820-UI-001。頭のボタンの濃さと色だけ比べない・訳は前提と制約）
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-821,メンバーの 1 人を一時的に止める・戻す（確かめの小窓・本人確認の取り直し）と、2 段階認証を戻すの押せない形（K-70 の葉・束 C・行為 A61）,タスク,K-70,未着手,実装,2026-12-09,F10・画面,管理者が、メンバーの 1 人を**一時的に止め**（入れなくなる・分身も止まる・担当はそのまま）、**戻せる**ようにする（行為 A61・A62 の手前・D-154.20・D-154.33）。「2 段階認証を戻す」は段 11 では**押せない形**（グレー・隠さない）で、使えるのは後のフェーズ（D-154.3）。,"- [ ] 下の表の 13 行（K821-UI-001〜013）が緑：`apps/web/tests/k/k821-member-suspend.spec.ts`（画面の試験は取り込んだ後に流す・web_defer）
+- [ ] モック /dev/mock/f10 の md-suspend・md-resume・md-2fa-reset と本番の確かめ・帯・区画が幅 375・768・1440 で同じ（K821-UI-001。頭のボタンの濃さと色だけ比べない・訳は前提と制約）
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-822,メンバーを外す小窓を口につなぐ：外す前の下見・引き継ぎ先（全部同じ人／1 件ずつ）を管理者が選んですぐ移る・最後の管理者・本人確認の取り直し（K-70 の葉・束 C・行為 A62）,タスク,K-70,未着手,実装,2026-12-11,F10・画面,管理者が、メンバーの 1 人を**ワークスペースから外せる**ようにする（行為 A62「抜ける人の依存を片付ける」・D-154.6）。外す小窓で、**担当しているチケットの引き継ぎ先を管理者が選び**（全部を同じ人に／1 件ずつ）、**選んだ人にそのまま移る**（相手の「受ける」は待たない・段 9 の「黙って書き換えない」の例外＝管理者が選ぶので黙ってではない）。渡し中は外す前に取り消される。外すとすぐ入れなくなり、分身も止まる。書き出しは無い（D-154.4）。,"- [ ] 下の表の 17 行（K822-UI-001〜017）が緑：`apps/web/tests/k/k822-member-remove.spec.ts`（画面の試験は取り込んだ後に流す・web_defer）
+- [ ] モック /dev/mock/f10 の md-remove・md-remove-each・md-remove-none・md-remove-last-admin と本番が幅 375・768・1440 で同じ（K822-UI-001）
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-823,記録を探す（口と DB）：会社の記録を新しい順に読む listAuditEvents（札・人・チケット・期間・続き。会社全体は管理者・マネージャーは自分のグループの分だけ・メンバーと閲覧のみは開けない）（K-70 の葉・束 D）,タスク,K-70,未着手,実装,2026-12-02,F10・人とアカウント,"ワークスペースの管理の「記録」（画面 audit・A33）が読む口。会社の大事な出来事（権限が変わった・外に出した・新しい端末で入った・分身に許可した・消した）を、新しい順に、札・人・チケット・期間で絞って読む（D-150.40：チケットごとの更新の行はやり取りの流れに載るので、ここは別の記録）。
+
+- **読める人（代表の答え・D-154.11）**：会社全体は管理者。**マネージャーは自分のグループの分だけ**（自分のグループのチケットの行と、そのグループに入っている人の操作の行）。普通のメンバー・閲覧のみ・依頼する側は開けない（403）。自分の記録を開く入口は作らない（D-154.2）
+- **追記だけ**（D-154.25）：記録は消せない・直せない。この口は読むだけで、画面から書く口は無い
+- **書き出しは作らない**（D-154.4）：createExport・getExport は作らない（契約から外すのは K-800）。持ち出しの札は作らない（書き出しが無いので在る記録が無い・代表の答えで下絵からも外した）
+- ことば（q）で探すのは孫 K-850。この葉の契約の問い合わせの欄に q は入れない","- [ ] 下の表の 30 行（K823-API-001〜030）が緑：`apps/api/test/features/F10/audit-list.test.ts`
+- [ ] 契約の口 listAuditEvents が 501 でない。生成の試験 `get_audit_events.test.ts` の it.todo が、na（理由つき）を除いて 0（ears-elsewhere.d/K-823.json の covers）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-825,記録の画面（/audit）を口 listAuditEvents につなぐ：開いた直後・ことばで探す・札で絞る・消した（戻すは押せない形）・見つからない・読めない・マネージャーは自分のグループの分だけ・メンバーと閲覧のみは開けない（K-70 の葉・束 D・行為 A33・A40）,タスク,K-70,未着手,実装,2026-12-08,F10・画面,"ワークスペースの大事な出来事（権限が変わった・外に出した・新しい端末で入った・分身に許可した・消した）を、新しい順に読み、ことばと札で探せるようにする（行為 A33・A40）。道 `/audit`（flow.json の画面 `audit`）。口は `listAuditEvents`（K-823 が札・人・チケット・期間・続き、K-850 がことば q）を読むだけ。**管理者は会社全体、マネージャーは自分のグループの分だけ**（D-154.11）。メンバー・閲覧のみは開けない。
+
+作らない物：書き出し（記録の「書き出す」・持ち出しの札・小窓・D-154.4）・自分の記録を開く入口（D-154.2）・記録を消す／直す操作（追記だけ・D-154.25）・「戻す」の実際の動き（F7 の口 restoreTicket が入るまで押せない形・D-145.9）。","- [ ] 下の表の 26 行（K825-UI-001〜026）が緑：`apps/web/tests/k/k825-audit.spec.ts`（土台 `f10-kit.ts`・`f10-ops-kit.ts`・画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+- [ ] モック /dev/mock/f10 の lg-list・lg-search・lg-filter・lg-deleted・lg-empty・lg-failed・lg-manager と本番が幅 375・768・1440 で同じ（K825-UI-001・matchMock）
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑（生の色・長さを足さない）
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-827,設定を読む・名前を直す（口と DB）：getWorkspaceSettings・updateWorkspace（名前・ロゴの今・誰ができるか 2 つ・決まっている物・消す手続きの今・開ける人＝管理者と workspace_can が可の人）と共通の判定の関数 app.workspace_can。プランと支払い・取引先の見える人の既定は読まず書かない（K-70 の葉・束 E）,タスク,K-70,未着手,実装,2026-12-02,F10・人とアカウント,"設定の画面（ワークスペースの管理 › 設定・下絵 st-view・st-name-saved・st-name-error）が使う読む口と名前を直す口。
+
+- `getWorkspaceSettings`（GET /api/v1/workspace）：名前・ロゴの今・「誰ができるか」2 つ・決まっている物・消す手続きの今と、読んだ人がどの区画を押せるか（`access`）を 1 回で返す。開けるのは管理者と、「誰ができるか」で可になった人（D-154.83）
+- `updateWorkspace`（PATCH /api/v1/workspace）：名前だけ直す。変えたらすぐ保存（保存のボタンは無い・D-128.58 と同じ形）
+
+**読まない・書かない**：プランと支払い・請求書・依頼の届け先（段 13 の口・設定の画面は差し込み口 planRow で出す・D-154.22）・取引先の見える人の既定（取引先は別の登録として持たない・D-154.22）・書き出し（作らない・D-154.4）。契約の答え（今は plan・subscription・price_change を持つ）からそれらを外す。","- [ ] 下の表の 21 行（K827-API-001〜021）が緑：`apps/api/test/features/F10/workspace-settings.test.ts`
+- [ ] 契約の口 getWorkspaceSettings・updateWorkspace が 501 でない。生成の試験 2 本の it.todo が、na（理由つき）を除いて 0（ears-elsewhere.d/K-827.json の covers）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-828,ロゴを変える（口と DB）：uploadWorkspaceLogo（契約の入口に multipart の道を足す・中身の先頭の印の確かめ image-kind.ts・PNG・JPEG・WebP・2 MB まで・置き場は関門 C4・前の実体を消す）（K-70 の葉・束 E）,タスク,K-70,未着手,実装,2026-12-03,F10・人とアカウント,設定の画面の「ロゴ ［変える］」（下絵 st-logo）が使う口。画像を 1 つ受け取り、置き場に置いて、会社のロゴにする（左上と招待のメールに出る）。,"- [ ] 下の表の 15 行（K828-API-001〜015）が緑：`apps/api/test/features/F10/workspace-logo.test.ts`
+- [ ] 契約の口 uploadWorkspaceLogo が 501 でない。生成の試験 1 本の it.todo が、na（理由つき）を除いて 0
+- [ ] 前からの試験は「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-829,「誰ができるか」を変える（口と DB）：updateWorkspacePermissions（プランと支払い・ワークスペースを消す の 2 つ・管理者だけ・本人確認）。変えた後の共通の判定 app.workspace_can（K-827 が作る）を確かめる（K-70 の葉・束 E）,タスク,K-70,未着手,実装,2026-12-03,F10・人とアカウント,"設定の画面の「誰ができるか」（下絵 st-perm）の ▾ で、**プランと支払い**・**ワークスペースを消す** を「管理者」か「管理者とマネージャー」に切り替える口。その 2 つを「いま押せる人か」を 1 か所で決める DB の関数 `app.workspace_can(ability)` は K-827 が作る（設定の画面と読む口の入口に要るので・D-154.83）。この葉は値を変え、変えた直後からその判定が効くことを確かめる。**K-827 の読む口・段 13 の changePlan・段 11 の K-830 がこの関数を呼ぶ**（判定を二重に持たない）。可になったマネージャー・個別に付けた人は設定の画面を開け、可の区画だけ押せる（D-154.83・K-827／K-831）。
+
+**書き出し（export）は作らない**（D-154.4）。人ごとの「できること」を足す・外す機能は作らない（D-154.10）。ここで変えるのは会社全体の 2 つの既定だけ。","- [ ] 下の表の 16 行（K829-API-001〜016）が緑：`apps/api/test/features/F10/workspace-permissions.test.ts`
+- [ ] 契約の口 updateWorkspacePermissions が 501 でない。生成の試験の it.todo が、na（理由つき）を除いて 0
+- [ ] 前からの試験は「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-830,ワークスペースを消す手続き・取り消す（口と DB）：requestWorkspaceDeletion・cancelWorkspaceDeletion（名前を打つ・本人確認・14 日は取り消せる・手続き中も全員使える・ほかの管理者に知らせる。14 日後に消すのは運営で、段 11 は消す仕組みを作らない）（K-70 の葉・束 E）,タスク,K-70,未着手,実装,2026-12-04,F10・人とアカウント,"設定の画面の「ワークスペースを消す［消す手続き］」の小窓（下絵 st-delete・st-delete-ready）と、手続き中の帯の「本人確認して取り消す」（st-deleting）が使う口。
+
+- `requestWorkspaceDeletion`（POST /api/v1/workspace/deletion）：名前を打って確かめ・本人確認を取り直し、消す手続きを始める（14 日のあいだ取り消せる）
+- `cancelWorkspaceDeletion`（DELETE /api/v1/workspace/deletion）：14 日のあいだ取り消す
+
+**手続き中も全員いつもどおり使える**（D-154.5）：人を止めない・セッションを切らない・機能を止めない。上の帯の「あと N 日」は読む口（K-827）の `deletion` から作る。**14 日を過ぎたら運営が消す＝段 11 は消す仕組みを作らない**（時間で動く仕組みは無い・D-148.9。運営の F12 が段階 2 で受ける）。**先に書き出せるは無い**（D-154.4）。","- [ ] 下の表の 22 行（K830-API-001〜022）が緑：`apps/api/test/features/F10/workspace-deletion.test.ts`
+- [ ] 契約の口 requestWorkspaceDeletion・cancelWorkspaceDeletion が 501 でない。生成の試験 2 本の it.todo が、na（理由つき）を除いて 0
+- [ ] 前からの試験は「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケット）が緑"
+K-831,設定の画面（/settings/company）を口につなぐ：名前を直して保存・ロゴを変える・「誰ができるか」の ▾（本人確認の取り直し）・権限が無い人・可になった人は可の区画だけ押せる・プランと支払いの差し込み口 planRow（K-70 の葉・束 E・行為 A75）,タスク,K-70,未着手,実装,2026-12-07,F10・画面,"管理者が、ワークスペースの設定を 1 画面で見て直せるようにする（行為 A75）。「誰ができるか」で可になった人（管理者とマネージャーにしたマネージャー・個別に付けた人）も開け、可の区画だけ押せる（D-154.83）。道 `/settings/company`（flow.json の画面 `company-settings`）。区画は 4 つ：「このワークスペース」（名前・ロゴ）・「プランと支払い」（段 13 が口につなぐ差し込み口）・「誰ができるか」（2 行の ▾）・「ワークスペースを消す」（小窓は K-832）。口は `getWorkspaceSettings`（K-827）を 1 回読み、名前は `updateWorkspace`（K-827）・ロゴは `uploadWorkspaceLogo`（K-828）・誰ができるかは `updateWorkspacePermissions`（K-829）。
+
+この葉は**読む・名前・ロゴ・誰ができるか**まで。消す手続きの小窓と手続き中の帯は K-832、プランと支払いの中身は段 13 の K-962。それまで「消す手続き」と「プランを変える」「請求書」は押せない形（グレー・隠さない）。「取引先」の区画・取引先の見える人の既定・書き出しは作らない（D-154.22・D-154.4）。","- [ ] 下の表の 28 行（K831-UI-001〜025・K831-UN-001〜003）が緑：`apps/web/tests/k/k831-settings.spec.ts`・`apps/web/test/k831-call-form.test.ts`（土台 `apps/web/tests/k/f10-ops-kit.ts`＝試験の道具で試験のファイルでないので carry で運ぶ・画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+- [ ] モック /dev/mock/f10 の st-view・st-name-saved・st-name-error・st-logo・st-perm・st-no-access と本番が幅 375・768・1440 で同じ（K831-UI-001・matchMock）
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑（生の色・長さを足さない）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-832,ワークスペースを消す小窓（名前を打って確かめ・本人確認の取り直し）と、手続き中の帯（あと N 日・取り消す）を口 requestWorkspaceDeletion・cancelWorkspaceDeletion につなぐ。先に書き出せるは無い・手続き中も全員使える（K-70 の葉・束 E・行為 A75）,タスク,K-70,未着手,実装,2026-12-09,F10・画面,"管理者（と「誰ができるか」で消すが可になった人・D-154.83）が、ワークスペースを消す手続きを始め、14 日のあいだ取り消せるようにする（行為 A75）。設定の画面（K-831）の「ワークスペースを消す」の［消す手続き］で小窓を開き、名前を打って確かめ、本人確認を取り直して始める。始めると設定の上に帯「このワークスペースは、消す手続き中です（あと N 日）」が出て、［本人確認して取り消す］で取り消せる。口は `requestWorkspaceDeletion`・`cancelWorkspaceDeletion`（K-830）。帯の元は `getWorkspaceSettings`（K-827）の `deletion`。
+
+**手続き中も全員いつもどおり使える**（D-154.5）：何も止めない。**先に書き出せるは作らない**（D-154.4：消す前にデータを外へ持ち出す形を作らない。プランをやめるときは削除する）。14 日を過ぎたら運営が消す（段 11 は消す仕組みを持たない）。","- [ ] 下の表の 24 行（K832-UI-001〜024）が緑：`apps/web/tests/k/k832-delete-ws.spec.ts`（土台 `f10-kit.ts`・`f10-ops-kit.ts`・画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+- [ ] モック /dev/mock/f10 の st-delete・st-delete-ready・st-deleting と本番が幅 375・768・1440 で同じ（K832-UI-001・matchMock）
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑（生の色・長さを足さない）
+- [ ] K-831 の K831-UI-019（「消す手続き」の押せる形）が、登録が足されて「押せる形」の側で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-833,自分を読む・直す（口と DB）：getMe・updateMe（名前 100 字・呼ばれ方 20 字・言語・見た目・週のはじめ・時間帯をその場で保存・入っているワークスペースと抜けられるかを読む。外枠の workspace_name は K-253 と同じ作り）（K-70 の葉・束 F）,タスク,K-70,未着手,実装,2026-12-04,F10・人とアカウント,"自分の設定 › プロフィール（下絵 me-profile・me-saved・me-name-error）が使う読む口と直す口。
+
+- `getMe`（GET /api/v1/me）：自分（名前・呼ばれ方・メール・顔・見え方）・入っているワークスペースの一覧（役割・主のグループ・今いる会社か・自分だけの場所か・抜けられるか・担当が残っているか）・今いる会社の名前を 1 回で返す
+- `updateMe`（PATCH /api/v1/me）：名前・呼ばれ方・言語・見た目・週のはじめ・時間帯を、変えたらすぐ保存（保存のボタンは無い）。**アカウント全体に効く**（下絵「アカウント全体に効く」）ので、同じログインの全部のワークスペースの人の行に書く
+
+**画面が使う答えの形**（画面の葉 K-839・K-841・K-844 の正）：
+
+```
+getMe 200 { data: {
+  member: { id, name, call_name: string|null, email, avatar: { kind: ""text""|""image"", initial, url: string|null },
+            language: ""ja"", theme: ""system""|""light""|""dark"", week_start: 0|1, timezone: ""Asia/Tokyo""|""UTC"", email_pending: string|null },
+  workspaces: [{ tenant_id, name, role: ""admin""|""manager""|""member""|""viewer""|""requester"", group: string|null, current: boolean,
+                 own: boolean, last_admin: boolean, assigned_total: number, assigned: [{ id, number, title }] }],
+  workspace_name: string|null } }
+updateMe 200 { data: { member: <getMe の member と同じ形>, saved_at: ISO 8601 } }
+```
+
+`avatar.initial` は呼ばれ方（無ければ名前）の 1 文字目。`email_pending` は確かめ待ちの新しいアドレス（K-835 が本物にする・この葉では常に null）。`workspaces[].assigned` は担当している終わっていないチケットの先頭 10 件（`assigned_total` は全部の数）で、抜ける小窓（K-841）が「担当しているチケット N 件」を出す元。`last_admin` が true の会社の「抜ける」は押せる形で、押すと小窓（K-841）が E-ME-051 の理由を出す（D-154.75）。`own` が true の会社（自分だけの場所）は押せない形。","- [ ] 下の表の 17 行（K833-API-001〜017）が緑：`apps/api/test/features/F10/me-profile.test.ts`（土台 `me.harness.ts`）
+- [ ] 契約の口 getMe・updateMe が 501 でない。生成の試験の it.todo が、na（理由つき）を除いて 0（ears-elsewhere.d/K-833.json の covers）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-834,顔の写真（口と DB）：uploadAvatar（PNG・JPEG・WebP を中身で見る・5 MB まで・文字に戻す・置き場は関門 C4・前の実体を消す）（K-70 の葉・束 F）,タスク,K-70,未着手,実装,2026-12-05,F10・人とアカウント,"自分の設定 › プロフィールの顔（下絵 me-avatar）が使う口。画像を 1 つ受け取って置き場に置き、自分の顔にする。「文字に戻す」も同じ口（右上の顔・メンバーの一覧・分身の部屋に出る）。
+
+- 写真を置く：`multipart/form-data` の `file` 欄 1 つ（ロゴの口 K-828 と同じ受け方・K-828 が契約の入口に足す multipart の道を通る）
+- 文字に戻す：`reset=true` の欄だけで `file` なし（契約に新しい口を足さない。写真を消す DELETE は作らない）
+
+**画面が使う答えの形**（K-839 の正）：201 `{ data: { avatar: { kind: ""image""|""text"", initial, url: string|null } } }`（K-833 の getMe の `member.avatar` と同じ形）。画面は答えで顔を差し替え、読み直さない。大きすぎる誤りの字は E-ME-010（下絵 me-avatar の字「写真は 5 MB までです。小さい写真を選んでください」）。","- [ ] 下の表の 14 行（K834-API-001〜014）が緑：`apps/api/test/features/F10/me-avatar.test.ts`（土台 `me.harness.ts`）
+- [ ] 契約の口 uploadAvatar が 501 でない。生成の試験の it.todo が、na（理由つき）を除いて 0（ears-elsewhere.d/K-834.json の covers）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-835,メールを変える（口と DB）：requestEmailChange・verifyEmailChange（新しいアドレスに確かめのメール・24 時間・1 回だけ・古いアドレスにも知らせる・本人確認・関門 C6）（K-70 の葉・束 F）,タスク,K-70,未着手,実装,2026-12-07,F10・人とアカウント,"自分の設定 › プロフィールの「メール［変える］」（下絵 me-email・me-email-error・me-email-sent・me-email-done）が使う 2 つの口。
+
+- `requestEmailChange`（POST /api/v1/me/email-change）：新しいアドレスを受け取り、**新しいアドレスに確かめのメール**を送る。リンクを押すまでは今のメールのまま（本人確認の取り直しが要る・D-154.18）
+- `verifyEmailChange`（POST /api/v1/me/email-change/verify）：メールのリンクの印を受け取り、ログインのメールを新しいアドレスにする。**古いアドレスにも「変わりました」と知らせる**
+
+確かめのリンクは **24 時間・1 回だけ**（D-154.12）。「送り直す」は同じ宛てでもう一度頼む（新しいリンクが届き、前のリンクは使えなくなる）。**「やめる」の口は作らない**（契約に新しい口を足さない・待っている変更は 24 時間で切れ、新しい頼みが前の頼みを無効にする。下絵 me-email-sent の［やめる］は仮の字なので、画面の葉 K-840 が押せない形にするか外す）。
+
+**画面が使う答えの形**（K-840 の正）：
+
+```
+requestEmailChange 201 { data: { pending_email: <そろえた宛て>, expires_at: ISO 8601 } }
+verifyEmailChange  201 { data: { changed: true, email: <新しいメール> } }
+```
+
+確かめのリンクは `{webBaseUrl}/account/email-confirm?token=<印>`（画面の葉 K-840 が外枠の外の画面 `/account/email-confirm` を作る）。画面は 409 の番号で出し分ける：変わった（201）・期限切れ（E-ME-022）・もう使った（E-ME-023）・使えない（E-PAGE-006）。待っている宛ては K-833 の `getMe` の `member.email_pending`（この葉が `app.me_email_pending` を本物にする）。","- [ ] 下の表の 19 行（K835-API-001〜019）が緑：`apps/api/test/features/F10/me-email.test.ts`（土台 `me.harness.ts`）
+- [ ] 契約の口 requestEmailChange・verifyEmailChange が 501 でない。生成の試験の it.todo が、na（理由つき）を除いて 0（ears-elsewhere.d/K-835.json の covers）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-836,入っている端末（口と DB）：listMySessions・revokeMySession・revokeOtherSessions（端末の一覧・切る・この端末以外をすべて切る・PC の接続も切る・画面の印は account）（K-70 の葉・束 F）,タスク,K-70,未着手,実装,2026-12-05,F10・人とアカウント,"ログインと安全（自分の設定 › ログインと安全）の「入っている端末」の 3 つの口。
+
+- `listMySessions`（GET /api/v1/me/sessions）：入っている端末の一覧（今の端末・場所・最後に使った時刻）
+- `revokeMySession`（DELETE /api/v1/me/sessions/:id）：1 つの端末を切る。**PC（Bridge）のときは PC の接続を切り、動いている仕事を止める**
+- `revokeOtherSessions`（POST /api/v1/me/sessions/revoke-others）：この端末以外をすべて切る（PC の接続も）
+
+**端末の 1 行**＝`sessions` の 1 行。1 つの部品のセッション（`auth_session_id`）は 1 つの会社にだけ結ぶ（`auth_session_id` は一意・0004。ほかの会社へは K-851 の切り替えが行の会社を替える）。PC も行ごとに 1 行。同じログイン（`tenant_memberships.auth_user_id` が同じ・D-125.150）の全部のワークスペースの人の行から端末を並べ、今いない会社に結んだ端末も見る・切る（PC はアカウントのもの・D-128.156）。目録の直し：この 3 口の画面の印を mfa-setup → account にする（K-800 が持つ・この葉は確かめるだけ）。
+
+**画面が使う答えの形**（K-842 の正）：
+
+```
+listMySessions        200 { data: { sessions: [{ id, kind: ""web""|""bridge""|""api"", name, place: string|null, issued_at, last_seen_at, current: boolean }],
+                                events: [{ id, kind, occurred_at, device: string|null, place: string|null }] } }
+revokeMySession       200 { data: { revoked: true } }
+revokeOtherSessions   201 { data: { revoked: <切った端末の数> } }
+```
+
+並びは今の端末を先頭・あとは最後に使った順。`events` は「最近の安全の記録」：同じログインの全部のワークスペースの security_events（消していない）の新しい順 10 件。`kind` は kind_id・`device` は detail の device（無ければ to_device・それも無ければ null）・`place` は ip_region（D-154.79）。`name` は端末の名前（sessions.device_label）、`place` は場所の印（sessions.ip_region・今は国・地域の字。下絵の「東京」のような町の名前は持てない＝画面の葉 K-842 が出せる形で出す）。「見覚えは？」の印は口で決めず画面が `last_seen_at` から出す。","- [ ] 下の表の 15 行（K836-API-001〜015）が緑：`apps/api/test/features/F10/me-sessions.test.ts`（土台 `me.harness.ts`）
+- [ ] 契約の口 listMySessions・revokeMySession・revokeOtherSessions が 501 でない。生成の試験の it.todo が、na（理由つき）を除いて 0（ears-elsewhere.d/K-836.json の covers）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-837,知らせの設定（口と DB）：getNotificationSettings・updateNotificationSettings・copyNotificationSettings（ワークスペースごと・静かにする時間・いま止める・ほかに写す・保存だけ）（K-70 の葉・束 F）,タスク,K-70,未着手,実装,2026-12-06,F10・人とアカウント,"自分の設定 › 知らせ（下絵 me-notify・me-notify-quiet・me-notify-copy・me-notify-failed）が使う 3 つの口。知らせの受け方は**ワークスペースごと**に決める。
+
+- `getNotificationSettings`（GET /api/v1/me/notification-settings）：1 つのワークスペースの受け方（メールのまとめ・静かにする時間・いま止めているか・止めていても知らせる急ぎ・出来事ごとのベルとメール）
+- `updateNotificationSettings`（PATCH …）：変えたらすぐ保存（1 行ずつ）
+- `copyNotificationSettings`（POST …/copy）：「この設定をほかのワークスペースにも写す」
+
+**保存だけ作る**（D-154.24）。保存した受け方を読んで受け箱・メールを出すのは F7（K-67）の持ち物で、この葉は受け箱の行・メールの送出・会社の記録を作らない。F7 が読めるよう、出来事の名前の一覧は 1 か所（`apps/api/src/features/F10/me/notify-events.ts`）に置く。
+
+**画面が使う答えの形**（K-843 の正）：
+
+```
+GET・PATCH 200 { data: { workspace_id, email_digest: boolean, quiet_hours: { preset: ""weekdays_night_weekend""|""every_night""|""weekend_only""|""off"" },
+                         paused_until: ISO 8601|null, urgent_override: [""approval_due_today""|""clone_stopped""],
+                         events: [{ key, bell: boolean, mail: boolean, fixed: boolean }]（7 つ・下の順） } }
+POST copy 201 { data: { copied_to: [workspace_id, …] } }
+```
+
+出来事 7 つ（key・下絵の字・既定のベル／メール）：`approval_waiting`（承認を待っている・両方）・`mentioned`（@ で呼ばれた・やり取りで知らせる人にされた・両方）・`handed_over`（渡された・配られた・両方）・`clone_stopped`（分身が止まった・落ちて直せない・両方）・`clone_finished`（分身が実行を終えた・ベルだけ）・`ticket_changed`（自分が担当・承認するチケットが動いた・ベルだけ）・`new_device`（新しい端末で入った・両方・**止められない＝fixed**）。画面の字は画面の葉が key から出す。","- [ ] 下の表の 17 行（K837-API-001〜017）が緑：`apps/api/test/features/F10/me-notify.test.ts`（土台 `me.harness.ts`）
+- [ ] 契約の口 getNotificationSettings・updateNotificationSettings・copyNotificationSettings が 501 でない。生成の試験の it.todo が、na（理由つき）を除いて 0（ears-elsewhere.d/K-837.json の covers）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-838,ワークスペースから抜ける（口と DB）：leaveWorkspace（担当が残っていれば 409・最後の管理者は 409・抜けたらその会社のセッションと PC を切る・個人の物を消す・本人確認）（K-70 の葉・束 F）,タスク,K-70,未着手,実装,2026-12-09,F10・人とアカウント,"自分の設定 › プロフィールの「入っているワークスペース」の［抜ける］（下絵 me-leave・me-leave-ready・me-leave-last-admin）が呼ぶ口。自分で、入っているワークスペースの 1 つから抜ける。
+
+- `leaveWorkspace`（DELETE /api/v1/me/workspaces/:id・`:id` は抜ける**会社の id**）：抜けられるのは、その会社に**担当が残っていなくて**、**最後の管理者でない**とき。抜けると、その会社の個人の物（個人の記憶・会話・預けたログイン情報・PC の接続・出した招待）をすぐ消し（外されたときと同じ・D-128.96）、その会社の画面・PC のセッションを切る（G-14）。同じログインのほかの会社には触らない
+- 本人確認の取り直しが要る（契約の `stepUp: ""always""`・D-154.18。画面は今の取り直しの小窓で通ったら 1 回だけやり直す・K-363 と同じ形）
+
+**画面が使う答えの形**（K-841 の正）：200 `{ data: { tenant_id, left: true, restorable_until: ISO 8601 } }`（30 日のあいだは同じメールで招き直すとグループと役割が戻る・D-154.26）。**抜ける前の確かめの材料（担当しているチケットの一覧・最後の管理者か）は読む口 getMe の `workspaces[]`（K-833）にある**（この口は確かめの読みを持たない）。画面は 409 の番号で出し分ける：E-ME-050＝担当が残っている・E-ME-051＝最後の管理者。
+
+**下絵の［分身が覚えたことを消す］のチェック**：個人の記憶・会話は外されたときと同じく**いつも消える**ので、この口は選べる欄を持たない（体なし）。画面の葉 K-841 は、チェックを外して「消えます」の説明にする（D-154.51）。","- [ ] 下の表の 14 行（K838-API-001〜014）が緑：`apps/api/test/features/F10/me-leave.test.ts`（土台 `me.harness.ts`）
+- [ ] 契約の口 leaveWorkspace が 501 でない。生成の試験の it.todo が、na（理由つき）を除いて 0（ears-elsewhere.d/K-838.json の covers）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-839,プロフィールの画面（/account）を口 getMe・updateMe・uploadAvatar につなぐ：名前と呼ばれ方をその場で保存・顔の写真・見え方（見た目・週のはじめ・時間帯）・入っているワークスペースの一覧（K-70 の葉・束 F・行為 A74）,タスク,K-70,未着手,実装,2026-12-08,F10・画面,"誰でも、自分の名前・呼ばれ方・顔・見え方を、保存のボタン無しでその場で直せるようにする（行為 A74）。道 `/account`（flow.json の画面 `account`・自分の設定の「プロフィール」）。口は `getMe`（K-833・1 回読む）・`updateMe`（K-833・直した欄だけ送る）・`uploadAvatar`（K-834・顔の写真）。**アカウント全体に効く**（口が同じログインの全部のワークスペースに書く）。
+
+この葉は**読む・名前・呼ばれ方・見え方・顔**まで。メールを変える小窓は K-840、ワークスペースから抜ける小窓は K-841。それまで「メール［変える］」「［抜ける］」は押せない形（グレー・隠さない）。ほかの自分の設定の画面（ログインと安全・知らせ）は K-842・K-843 が、この葉が作る外枠 `MeShell` を使って足す。","- [ ] 下の表の 21 行（K839-UI-001〜021）が緑：`apps/web/tests/k/k839-profile.spec.ts`（土台 `f10-kit.ts`・`f10-ops-kit.ts`・画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+- [ ] モック /dev/mock/f10 の me-profile・me-saved・me-name-error・me-avatar と本番が幅 375・768・1440 で同じ（K839-UI-001・matchMock）
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑（生の色・長さを足さない）
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-840,メールを変える小窓（本人確認の取り直し・形の誤り・もう使われている・送った・送り直す）と、確かめのリンクの先（/account/email-confirm：変わった・期限切れ・もう使った・使えない）を口 requestEmailChange・verifyEmailChange につなぐ（K-70 の葉・束 F・行為 A74）,タスク,K-70,未着手,実装,2026-12-10,F10・画面,"メールを変えたい人が、新しいアドレスを入れ、本人確認を通して、新しいアドレスに届く確かめのリンクを押して変えられるようにする（行為 A74）。プロフィール（K-839）の「メール［変える］」で小窓を開き、送ると行が「確かめ待ち」になる。リンクは外枠の外の画面 `/account/email-confirm?token=…` で、押すとメールが変わる（変わった・期限切れ・もう使った・使えない）。口は `requestEmailChange`・`verifyEmailChange`（K-835）。確かめのリンクは **24 時間・1 回だけ**（D-154.12）。
+
+この葉は**小窓・確かめ待ちの行・リンクの先の画面**まで。待っている変更を「やめる」口は無いので、［やめる］は押せない形（K-835 の申し送り）。","- [ ] 下の表の 24 行（K840-UI-001〜024）が緑：`apps/web/tests/k/k840-email-change.spec.ts`（土台 `f10-kit.ts`・`f10-ops-kit.ts`・画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+- [ ] モック /dev/mock/f10 の me-email・me-email-error・me-email-sent・me-email-done と本番が幅 375・768・1440 で同じ（K840-UI-001・matchMock。me-email-done は 3 枚のうち n 枚目と本番の 1 枚）
+- [ ] K-839 の K839-UI-015 が、登録が足されて「押せる形」の側で緑
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑（生の色・長さを足さない）
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-841,ワークスペースから抜ける小窓（担当が残っている・抜けられる・最後の管理者・本人確認の取り直し）を口 leaveWorkspace につなぐ。分身の記憶はいつも消える（チェックは無く説明だけ）（K-70 の葉・束 F・行為 A74）,タスク,K-70,未着手,実装,2026-12-11,F10・画面,"自分で、入っているワークスペースの 1 つから抜けられるようにする（行為 A74）。プロフィール（K-839）の「入っているワークスペース」の行の［抜ける］で小窓を開く。口 `leaveWorkspace`（K-838・道の id は抜ける会社の id）。抜けられるのは、その会社に**担当が残っていなくて**、**最後の管理者でない**とき。抜けると、その会社の個人の物（個人の記憶・会話・預けたログイン情報・PC の接続）はいつも消え、その会社の画面と PC のセッションが切れる（D-154.20）。30 日のあいだは同じメールで招かれるとグループと役割が戻る（D-154.26）。
+
+**分身の記憶を消すかどうかは選べない**（口の体は空）。下絵の［分身が覚えたことを消す］のチェックは外し、「いつも消えます」の説明にする。抜ける前の確かめの材料（担当しているチケットの一覧・最後の管理者か）は K-833 の `getMe` の `workspaces[]` にあり、小窓を開くときは口を呼ばない。","- [ ] 下の表の 22 行（K841-UI-001〜022）が緑：`apps/web/tests/k/k841-leave-ws.spec.ts`（土台 `f10-kit.ts`・`f10-ops-kit.ts`・画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+- [ ] モック /dev/mock/f10 の me-leave・me-leave-ready・me-leave-last-admin と本番が幅 375・768・1440 で同じ（K841-UI-001・matchMock）
+- [ ] K-839 の K839-UI-016 が、登録が足されて「押せる形」の側で緑
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑（生の色・長さを足さない）
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-842,ログインと安全の「入っている端末」「最近の安全の記録」を口 listMySessions・revokeMySession・revokeOtherSessions につなぐ：端末の一覧・1 つ切る・この端末以外をすべて切る（本人確認を取り直して 1 回だけやり直す）・記録の画面へのリンクは持たない（K-70 の葉・束 F・行為 A74）,タスク,K-70,未着手,実装,2026-12-11,F10・画面,"誰でも、自分が入っている端末（画面・API・PC）を見て、覚えのない端末を自分で切れるようにする（行為 A74）。場所は自分の設定 › ログインと安全（道 `/mfa-setup`・第 2 ナビ `MeSub` の「ログインと安全」が前から指す道・本文は段 2 の K-318 の `SecurityScreen`）。この葉は、K-318 が「準備中」のグレーで出していた 2 つの区画「入っている端末」「最近の安全の記録」を、下絵 me-sessions・me-session-revoke の部品（K-801 の `features/F10/account/login.tsx`）に差し替えて口につなぐ。上の 3 区画（入り方・2 段階認証・パスキー）は K-318 のまま変えない。
+
+口は `listMySessions`（1 回読む）・`revokeMySession`（1 つ切る）・`revokeOtherSessions`（この端末以外をすべて切る）。切る 2 口は本人確認を取り直す（D-154.52・403 STEP_UP_REQUIRED → 今の取り直しの小窓 → 通ったら 1 回だけやり直す・K-363 と同じ形）。**記録の画面（/audit）へのリンクは置かない**（D-154.2・切り方 5 章：管理者でない人の記録の入口は作らない）。","- [ ] 下の表の 21 行（K842-UI-001〜021）が緑：`apps/web/tests/k/k842-sessions.spec.ts`（土台 `f10-kit.ts`・`f10-ops-kit.ts`・画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+- [ ] モック /dev/mock/f10 の me-sessions・me-session-revoke と本番の 2 区画と確かめの小窓が幅 375・768・1440 で同じ（K842-UI-001・matchMock）
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑（生の色・長さを足さない）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-843,知らせの画面（/notifications）を口 getNotificationSettings・updateNotificationSettings・copyNotificationSettings につなぐ：ワークスペースごとのタブ・出来事のベルとメールを押したら保存・静かにする時間・いま止める・止めていても知らせる・ほかのワークスペースに写す・保存できなかった・読めない（K-70 の葉・束 F・行為 A74）,タスク,K-70,未着手,実装,2026-12-11,F10・画面,"誰でも、ワークスペースごとに「何を・どこに（ベル／メール）・いつ知らせてもらうか」を、保存のボタン無しでその場で決められるようにする（行為 A74）。道 `/notifications`（第 2 ナビ `MeSub` の「知らせ」が前から指す道・自分の設定 › 知らせ）。外枠は K-839 の `MeShell`（`current=""notices""`）。口は `getNotificationSettings`（タブを開いたワークスペースごとに 1 回読む）・`updateNotificationSettings`（押した項目だけ送る）・`copyNotificationSettings`（ほかのワークスペースに写す）。
+
+**保存だけ**（D-154.24）。受け箱やメールを実際に出す・止めるのは F7（K-67）で、この画面は受け方を決めるだけ。","- [ ] 下の表の 20 行（K843-UI-001〜020）が緑：`apps/web/tests/k/k843-notify.spec.ts`（土台 `f10-kit.ts`・`f10-ops-kit.ts`・画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+- [ ] モック /dev/mock/f10 の me-notify・me-notify-quiet・me-notify-copy・me-notify-failed と本番が幅 375・768・1440 で同じ（K843-UI-001・matchMock）
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑（生の色・長さを足さない）
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-844,右上の自分のメニュー（誰か・PC・自分の設定・見た目・ログアウト）と左上のワークスペースの切り替え（入っているワークスペースの一覧・今いる印・押すと切り替わる・届いた招待の数・新しいワークスペースを作るは押せない形）を外枠に載せ、口 getMe・switchWorkspace・listMyInvitations につなぐ（K-70 の葉・束 F・行為 A74）,タスク,K-70,未着手,実装,2026-12-12,F10・画面,"どの画面からでも、右上の顔を押すと自分のメニュー（自分が誰で・今どのワークスペースにいて・PC がつながっているか、自分の設定・見た目・ログアウト）が、左上の会社の ▾ を押すと入っているワークスペースの一覧が開くようにする（行為 A74・D-154.14）。下絵 me-menu・me-org の部品（K-801 の `features/F10/account/menu.tsx` の `MeMenuPanel`・`OrgPanel`）を、本番の外枠（`components/k/shell.tsx` の `Shell` と、それを使う `TicketShell`）に載せる。
+
+左上の会社の行を押すと、口 `switchWorkspace`（K-851）でそのワークスペースに切り替わり、画面はチケットの一覧を開き直す（D-154.81）。届いた招待は口 `listMyInvitations`（K-851）の数を「届いた招待 N ›」で出すが、**押した先は代表の答えを待つ間は押せない形**（D-154.81）。「新しいワークスペースを作る」は段 11 では作らない（D-154.15・段 14）ので押せない形（グレー・隠さない・D-145.9）。","- [ ] 下の表の 22 行（K844-UI-001〜022）が緑：`apps/web/tests/k/k844-me-menu.spec.ts`（土台 `f10-kit.ts`・`f10-ops-kit.ts`・画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+- [ ] モック /dev/mock/f10 の me-menu・me-org と本番の開いた箱が幅 375・768・1440 で同じ（K844-UI-001・matchMock）
+- [ ] `npx tsc --noEmit -p apps/web` が通る・design_gate・class_gate が緑（生の色・長さを足さない）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑（外枠を変えるので、外枠を持つ画面の試験を含めて流す・G-05）
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-845,中間テスト（段 11・M1）：招く → 参加する → 役割を変える → 兼ねる → 止める → 戻す → 外す → 外した人の担当が引き継ぎ先に出て、外した人は入れない → 30 日の内に招き直す（流れをまたぐ影響 E1・E2。段 9 の渡し・段 5 の承認と一緒に）（K-70 の葉）,タスク,K-70,未着手,実装,2026-12-12,F10・試験,"段 11 の人の管理の道すじを、本物のブラウザ 3 つ（管理者・外す人・引き継ぎ先）・本物の DB・本物の口・試験の PC で一続きに通す（段 11 の中間テスト・D-128.131）。招く（K-420 の画面）→ 招待のメールで参加（K-335）→ 役割を変える（K-818・口 K-811）→ 兼ねる（K-820・口 K-812）→ 止める・戻す（K-821・口 K-814）→ 外す（K-822・口 K-815・K-848・K-849）→ 引き継ぎ先に出る → 外した人は入れない → 30 日の内に招き直す（口 K-817）。
+
+流れをまたぐ影響（範囲.md）：
+- **E1（人を止める・外す → ほかの流れの効き方）**：止める・外すと、その人の開いていた画面・ログイン・PC がすぐ効かなくなる（D-154.20・G-14）。外すと担当が選んだ引き継ぎ先にすぐ移り（D-154.6・.54）、段 9 の待っている渡しが取り消され（D-154.78）、段 5 の承認する人が新しい担当者に替わる（D-150.21・D-128.25）。F10 が後から作るので F10 が持つ（K845-M1-04〜07）
+- **E2（所属と役割の変更 → グループの見え方）**：兼務（D-154.15）で 1 人が違う層のマネージャーを兼ねる・別の部署に作業員として入る形が、メンバーの画面の行・止めた印・外した後に、グループごとに同じく効く（K845-M1-02・03・04・06）。招き直すとグループと役割だけ戻る（D-154.26・.41・K845-M1-08）","- [ ] 下の 8 行（K845-M1-01〜08）が全部、本物のブラウザ（Playwright）・本物の DB・本物の口と、試験の PC の上で緑（判定は CI の記録だけ）
+- [ ] チケットの CI が緑（web の組の G59 が、このチケットの試験 1 本だけを流す）"
+K-846,統合テスト（段 11・staging）：招く → 送り直す → 取り消す → 止める → 戻す・役割を変える → 外す・顔の写真とロゴ・メールを変える を staging で端から端まで通し、段 11 の口の生成の試験が結び終わっていることを確かめる（K-70 の葉）,QA,K-70,未着手,実装,2026-12-15,F10・試験,"段 11（K-70・F10）の道すじを、初めての会社として staging（本番と同じ形・D-128.144）の上で頭から最後まで通す。招く → 送り直す → 取り消す（K-809）→ 止める → 戻す（K-821）・役割を変える（K-818）→ 外す（K-822）・顔の写真（K-839）とロゴ（K-831）・メールを変える（K-840）。
+
+中間テスト（K-845）を合わせ直す試験ではない。中の分岐は単体と中間が開発の環境で持っている。ここで見るのは 3 つだけ：
+
+1. 招待とメールの確かめの**本物のメール（関門 C6）**、顔とロゴの**本物の置き場（関門 C4）**が、別の住所の口と画面の上でつながること
+2. staging でしか出ないもの：止めた・外した人のログインの印が**本物の認証の側**ですぐ切れる（G-14）・権限を付けた直後に入り直さず効く・接続の束ね役ごしの会社の分け
+3. 段 11 の口の**生成の試験の結び**：どの口の生成の試験にも、口の葉の行に結ばれていない it.todo が残っていない（K846-FM-009）
+
+**書き出し（持ち出し）は作らない**（D-154.4）ので、書き出しの置き場はこの葉に無い。","- [ ] 形の試験 10 行（K846-FM-001〜010・`scripts/ci/k846_staging_spec_test.py`）が緑。チケットの CI（枝）で見るのはこの 10 行と lint・型だけ（staging には当てない）
+- [ ] FM-009 は、生成の試験の作り手（`node scripts/ci/gen_ears_tests.mjs`・`python3 scripts/ci/build_registries.py`）で作り直した後に緑
+- [ ] 取り込みの後、PM が `gh workflow run staging-e2e.yml --ref main` で回を起こし、その回の JUnit の記録（成果物 `junit`）で K846-STG-01〜04 が pass（K-65 と同じ決め。手で書いた PASS は置かない）。赤なら直しのチケットを切る（この試験は直さない。直すのは道具・設定・製品の側）
+- [ ] 前からの形の試験 `scripts/ci/k65_staging_spec_test.py`・`k418_staging_spec_test.py` が替えずに緑"
+K-847,段 11 の決定ログ §154（D-154.1〜90）と答えの記録を本線に入れる（文書だけ・K-70 の葉・段 11 の最初・依存なし）,タスク,K-70,未着手,実装,2026-12-01,F10・文書,"段 11（K-70・F10 人とアカウントを管理する）の決定 D-154.1〜90（メンバーの一覧の最後に使った日・書き出しを作らない・人ごとのできることを作らない・外すときの付け替え・記録を見る人・本人確認の取り直し・最後の管理者・止める／外す／抜けるの効き方・口の形 ほか）を、決定ログの新しい節 §154 として本線に入れる。
+
+段 11 のほかの葉は `decisions:` に D-154.n を持つ。切る段の持ち込みの作り手（`scripts/tickets/build_index.py` の K4）は、始める時点の本線の決定ログにその決定が無いと止まる。だから決定ログだけを先に本線へ入れる、この葉を分けた（段 5 の K-430・段 6 の K-780・段 8 の K-601・段 10 の K-673 と同じ）。段 11 の口と画面の葉は、**D-154.n を使う葉は全部この葉に依存する**（depends_on に K-847）。
+
+- **決定ログ §154（切る段の枝 c/段11 で足した・carry で写す）**：D-154.1〜14・50〜54・85・86・88・90＝代表の決め（1〜14 は 2026-11-22・50〜54 は 2026-11-23 answer=b74c19059dd7・85 は 2026-11-24 answer=f453553c4502 で D-154.82 を改め・86 は 2026-11-24 answer=cf64e5692521 で 85 の外された人の分を改め・88 は 2026-11-24 answer=f5f9cd840af7 で 87 のパスキーの道と外されていない会社からの招待の分を改め・90 は 2026-11-24 answer=6aceb0be9656・d8e07fab492a で 89 の止めの効く範囲と招待の印で見る招待の範囲を決めた。どちらも PM が問い合わせで聞いた・答えの記録つき）／D-154.15＝代表の言葉（答えの記録の無い 2026-11-22 18:58 の確かめ）／D-154.16〜49・55〜84＝正本から導いた物と作り方の PM の決め（書き手が葉を切って決めた D-154.28〜49・55〜84 を含む）
+- **答えの記録 `01_hearing/decider-answers.jsonl`**：§154 の代表の決めの行が持つ answer=<印> の答え（22 件）を枝に足してある。追記だけ・前の答えを消さない（id で和を取る）","- [ ] 下の表の 4 行（K847-DC-001〜004）が緑：`scripts/ci/k847_decision_log_test.py`
+- [ ] 決定の検査（trace_gate・decision_source_gate）が緑（T1・T6・T8 は `tickets.json` にこの葉の decisions が載り、T7 は要件一覧を作り直して緑になる。作る段で `regen_all.py` を流してから）
+- [ ] 段 11 のほかの葉を始めるとき、build_index.py の K4（決定が決定ログに無い）が出ない
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-848,外す口（removeMember）：引き継ぎ先（全部同じ人／1 件ずつ）を選んですぐ付け替える・渡し中を取り消す・相手にお知らせと記録・最後の管理者と自分は 409・全部か無しか（K-816 の孫・K-849 の関数を呼ぶ）,タスク,K-816,未着手,実装,2026-12-05,F10・人とアカウント,"メンバーを外す操作（キャンバス EdMemberRemove・下絵 md-remove 系・行為 A62）の口 `removeMember`（POST /api/v1/members/:id/remove・K-800 が DELETE から変えた形）。**管理者が選んだ引き継ぎ先にその場で担当を移し**（受ける側の「受ける」は待たない・D-154.6）、渡し中は先に取り消し、引き継ぎ先に受け箱の行と記録を残し、後ろ半分（すぐ消える物・セッションと PC・外した印）は K-849 の関数に任せる。全部を 1 つの取引で（全部か無しか）。
+
+K-816 の孫（K-816 は親・実装を持たない）。外す前の下見は K-815。","- [ ] 下の表の 28 行（K848-API-001〜028）が緑：`apps/api/test/features/F10/admin-member-remove.test.ts`
+- [ ] 契約の口 removeMember が 501 でない。生成の試験 `post_members_id_remove.test.ts` の it.todo が、na（理由つき）を除いて 0（ears-elsewhere.d/K-848.json の covers）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-849,外す口の後ろ半分（DB の関数 app.member_erase：すぐ消える物を消す・セッションと PC を切る・外した印と 30 日の戻りの元を残す）（K-816 の孫・口は K-848）,タスク,K-816,未着手,実装,2026-12-03,F10・人とアカウント,"メンバーを外す口（K-816）の「外した瞬間に決まる後ろ半分」を DB の関数 1 つにする（D-128.96・D-154.20）。口は無い（呼ぶのは K-848 の `app.member_remove` だけ）。
+
+- すぐ消える物（戻せない）：その人の個人の記憶・個人の会話・預けたログイン情報・出した招待
+- 画面と PC のセッションをすぐ全部切る（G-14）
+- 外した印（members.deleted_at・所属の status left・所属の行と権限の行を消した印）。**30 日の招き直しで戻すための元は、新しい表を作らず、消した印を付けた所属の行（role・is_primary のまま残る）と members.deleted_at で残す**（K-817 が読む）
+- 残る物（書いたやり取り・決定ログ・成果物・会社とグループの記憶・名前）は触らない","- [ ] 下の表の 16 行（K849-DB-001〜016）が緑：`apps/api/test/features/F10/admin-member-erase.test.ts`
+- [ ] 前からの試験は「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-850,記録をことばで探す（口）：listAuditEvents に q を足す（人の名前・行の文・理由・チケットの番号に当たる・表記ゆらぎを同じとみなす・走査は新しい順に 5000 行まで）（K-70 の葉・束 D・K-823 の続き）,タスク,K-70,未着手,実装,2026-12-03,F10・人とアカウント,"記録の画面の「ことばで探す」（キャンバス WsLog・「鈴木さんの役割を変えたのは誰？ ことばで探せる」）の口。K-823 の listAuditEvents に問い合わせの欄 `q` を足し、画面に出る「<人> が <文>」の字に当たる行だけを返す。
+
+- 当たる字：起こした人の名前・対象の名前（人・チケットの番号・グループ）・行の文（K-823 の `lines.ts` が作る 1 文）・理由・端末・action の名前
+- **読める範囲は K-823 と同じ**（管理者は会社全体・マネージャーは自分のグループの分）。ことばが範囲外の行に当たっても出さない（K-823 の `app.audit_list` を通した行だけを探す）
+- 書き出しは作らない（D-154.4）。新しい DB の関数も足さない（文は口の側で作るので、探すのも口の側。文の表を DB に二重に持たない）","- [ ] 下の表の 18 行（K850-API-001〜018）が緑：`apps/api/test/features/F10/audit-search.test.ts`
+- [ ] q を足した契約で、生成の試験 `get_audit_events.test.ts` が K-823 の covers のまま緑（q は任意の欄）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおり（替える物は無い）で緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-851,ワークスペースを切り替える・自分に届いた招待を読む（口と DB）：switchWorkspace（今のログインの部品のセッションをその会社の同じログインの人に結び直す）・listMyInvitations（確かめ済みのメールに届いた待っている招待）（K-70 の葉・束 F）,タスク,K-70,未着手,実装,2026-12-06,F10・人とアカウント,"左上の「ワークスペースを切り替える」（K-844）が使う 2 つの**新しい口**（契約に無い・この葉が足す・D-154.81）。
+
+- `switchWorkspace`（POST /api/v1/me/workspaces/:id/switch）：今いるワークスペースを、同じログインが入っている別のワークスペースに替える。今の端末（部品のセッション）の `sessions` の行を、その会社の同じログインの人の行に**結び直す**（次の要求から入口がその会社で解く）
+- `listMyInvitations`（GET /api/v1/me/invitations）：確かめ済みのログインのメールに届いた、待っている・期限内の招待（切り替えの小窓の「届いた招待 N ›」）
+
+今はログインのセッションが 1 つの会社に結ばれて作られ（`app.open_session`・`sessions.auth_session_id` は一意）、ほかの会社に移る道が無い。
+
+**画面が使う答えの形**（K-844 の正）：
+
+```
+switchWorkspace     200 { data: { tenant_id, switched: boolean } }       （今いる会社を指したら switched false で何も変えない）
+listMyInvitations   200 { data: { invitations: [{ id, workspace_name, inviter_name: string|null, expires_at }], total } }
+```
+
+招待は期限の近い順に 20 件まで（`total` は全部の数）。招待の印（token）は返さない（DB はハッシュしか持たない）。届いた招待を押した先は代表の答えを待つ（D-154.81・K-844 は押せない形）。","- [ ] 下の表の 16 行（K851-API-001〜016）が緑：`apps/api/test/features/F10/me-switch.test.ts`（土台 `me.harness.ts`）
+- [ ] 契約に switchWorkspace・listMyInvitations が在り 501 でない。生成の試験の it.todo が、na（理由つき）を除いて 0（ears-elsewhere.d/K-851.json の covers）
+- [ ] 前からの試験は「前からの試験を替えた所」のとおりで緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-852,外された人が招待から戻る（口と DB）：ログインの口（パスワード・6 けた・パスキー）に本人宛ての使える招待の印が来たときだけ、使える会社が無い人にもログインの印を渡し、その招待の下見と参加の口がその印を本人と見て、参加で外す前の行を生き返らせ 30 日の内の兼務と役割を戻す。止められている人は通さない（K-70 の葉・D-154.86〜89）,タスク,K-70,未着手,実装,2026-12-07,F10・人とアカウント,"外された人（K-848・K-849）がその会社しか持っていないと、ログインの門 `app.login_gate`（0108）が member_left で断り、招待の画面（K-336）の「ログインして参加する」から先に進めない。同じメールで新しいアカウントも作れないので、招き直されても戻れない。
+
+代表の答え（answer=cf64e5692521「招き直したら戻れるように」・D-154.86）で、外された人は管理者が招き直した招待から参加して戻れる。30 日の内なら前の兼務と役割も戻す（D-154.26）。止められている人は招待があっても使えない（D-154.85 のまま）。
+
+代表の答え（answer=f5f9cd840af7・D-154.88）で、パスキーでログインする人も招待のリンクから来れば戻れる。ある会社にだけ入っていた人が外された後、別の会社から本人宛ての使える招待が来たら、その招待から参加できる。止められている人は除く。
+
+作る形は D-154.87・D-154.89（PM の決め）：**門を開けるのは招待のリンクから来たときだけ**。ログインの口の体（パスワード・6 けた）か、パスキーの確かめの要求の頭 `x-kaname-invitation` に招待の印（招待のリンクの印）が来て、それが本人宛てで使え、本人が止められていないときだけ、使える会社が無い人にもログインの印を渡す。招いた会社がその人を外した会社かどうかは問わない（別の会社の初めての招待でも開ける・D-154.89）。その印は、本人宛ての使える招待の下見と参加の口だけが本人と見る（会社の口は 401。印はどの招待で開けたかを覚えないので、本人宛ての使える別の招待でも本人と見る）。参加して初めて会社の人になる（外した会社なら外す前の行が生き返り、別の会社なら新しい人の行ができる）。止めたまま外された人は招き直されても戻れない（PM の決め・今のまま）。画面の字と状態は増やさない（ログインの画面が招待の印を送るのは K-855）。","- [ ] 下の表の 30 行（K852-API-001〜030）が緑：`apps/api/test/features/F10/reinvite-login.test.ts`
+- [ ] carry で替えた前からの試験 K308-API-022（passkey-gate.test.ts）が緑
+- [ ] 元の持ち主（K-301・K-302）の生成の試験 `post_auth_sign_in.test.ts`・`post_auth_two_factor_verify.test.ts` が、体の欄を足した契約で作り直して緑（この葉は apis: [] で、生成の試験は前からの試験として扱う・前例 K-1116・K-1117）
+- [ ] ほかの前からの試験は「前からの試験を替えた所」のとおり替えずに緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
+K-855,招待のリンクから来たログイン（画面）：next が招待の画面のときだけ、パスワードの段と 6 けたの段の口の体に招待の印 invitation を足し、パスキーの確かめの要求の頭 x-kaname-invitation にも付ける（画面の字と状態は増やさない・K-70 の葉・D-154.87〜89）,タスク,K-70,未着手,実装,2026-12-08,F10・人とアカウント,"K-852 で、ログインの口（パスワード・6 けた）は、体に招待の印（`invitation`）が来て本人宛てで使え、本人が止められていないときだけ、使える会社が無い人（その会社にだけ入っていて外された人）にもログインの印を渡す。パスキーの道は、確かめの要求の頭 `x-kaname-invitation` の印を部品が同じ判定で見る。招いた会社がその人を外した会社かどうかは問わない（別の会社の招待からも参加できる）（D-154.86〜89）。招待のメールのリンク → 招待の画面（K-336）の「ログインして参加する」→ ログインの画面（`/login?next=/invite/<印>`）と来た人だけが、その招待で戻れる・参加できるようにする。
+
+ログインの画面は、next が招待の画面のときだけ、その印をパスワードと 6 けたの口の体と、パスキーの確かめの要求の頭に足す。ほかは今までどおり（印を送らない）。画面の字と状態は増やさない。","- [ ] 下の表の 9 行（K855-UI-001〜009）が緑：`apps/web/tests/k/k855-login-invitation.spec.ts`（画面の試験は取り込んだ後に流す・web_defer）
+- [ ] 前からのログインの画面の試験（K-316・K-317）が替えずに緑"
 K-1100,承認待ちの鍵の札が幅 375 で折り返さない（鍵の札を鍵の無い札と同じ幅にする）・キャンバスの突き合わせの「今」を止める（K-395 の直し）,タスク,K-66,未着手,実装,2026-11-23,F6・画面,"本線に入った K-395 が、仕組みの段（確認中・承認待ち・実行中）の段の札に鍵の印を足した（`features/F6/progress/views.tsx` の StageMenu の locked・`progress.css` の `.k-prog-stage-locked` の gap・`slot.tsx`）。印 11px と間 4px の分だけ札が広くなり、幅 375 のチケットの詳細で、頭の行の右（開始日・期限・段の札）の札が次の行へ落ち、見出しが 25px 下がった。
 キャンバスの突き合わせ G70 の `K238-VF-003 ticket-detail（TicketDetail）幅 375` が「見出し・y：キャンバス 139 ／ 画面 164」で赤（見出しの帯・y も 133→158）。K-395 の前の本線 b7959aa46 では緑。今は、列の後ろの葉が画面の範囲を流すたびにここで落ちる（K-470 が返された）。
 

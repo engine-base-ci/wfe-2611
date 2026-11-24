@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:e66ff42fce609d54
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:0f5086b59152e9e5
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -152,6 +152,7 @@ export interface Ops {
   verifyKnowledgePage: { params: { id: string }; query: never; body: T.KnowledgePagesInput; data: T.KnowledgePages };
   listKnowledgeVersions: { params: { id: string }; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.KnowledgePageVersions[] };
   restoreKnowledgeVersion: { params: { id: string; v: string }; query: never; body: T.KnowledgePageVersionsInput; data: T.KnowledgePageVersions };
+  listLayers: { params: never; query: { "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.Layers[] };
   createLayer: { params: never; query: never; body: T.LayersInput; data: T.Layers };
   updateLayer: { params: { id: string }; query: never; body: T.LayersInput; data: T.Layers };
   listLearningCandidates: { params: never; query: { "trigger"?: string | number; "target"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.LearningCandidates[] };
@@ -165,6 +166,7 @@ export interface Ops {
   regenerateBackupCodes: { params: never; query: never; body: T.SecurityEventsInput; data: T.BackupCodes };
   requestEmailChange: { params: never; query: never; body: T.SecurityEventsInput; data: T.SecurityEvents };
   verifyEmailChange: { params: never; query: never; body: T.SecurityEventsInput; data: T.SecurityEvents };
+  listMyInvitations: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.MyInvitations[] };
   getNotificationSettings: { params: never; query: { "tenant_id"?: string | number }; body: never; data: T.NotificationSettings };
   updateNotificationSettings: { params: never; query: never; body: T.NotificationSettingsInput; data: T.NotificationSettings };
   copyNotificationSettings: { params: never; query: never; body: T.NotificationSettingsInput; data: T.NotificationSettings };
@@ -185,6 +187,7 @@ export interface Ops {
   startTwoFactor: { params: never; query: never; body: T.TwoFactorStartInput; data: T.TwoFactorSetup };
   getMyUsage: { params: never; query: never; body: never; data: T.MyUsage };
   leaveWorkspace: { params: { id: string }; query: never; body: never; data: T.TenantMemberships };
+  switchWorkspace: { params: { id: string }; query: never; body: T.WorkspaceSwitchInput; data: T.WorkspaceSwitched };
   listMembers: { params: never; query: { "scope_id"?: string | number; "q"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.Members[] };
   getMember: { params: { id: string }; query: never; body: never; data: T.MemberDetail };
   removeMember: { params: { id: string }; query: never; body: never; data: T.Members };

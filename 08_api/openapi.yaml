@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Kaname API
   version: 1.0.0
-  description: Mock-Driven Contract Generation。2026-11-22 凍結。信頼源は 08_api/endpoints.json。x-acts / x-screens / x-choke-points / x-source で行為・画面・関門・決定に辿れる
+  description: Mock-Driven Contract Generation。2026-11-25 凍結。信頼源は 08_api/endpoints.json。x-acts / x-screens / x-choke-points / x-source で行為・画面・関門・決定に辿れる
 servers:
 - url: /api/v1
 components:
@@ -10604,6 +10604,11 @@ components:
       - other_ticket_id
       - kind
       x-required-by: hooks
+    WorkspaceSwitchInput:
+      type: object
+      properties: {}
+      additionalProperties: false
+      x-operation: switchWorkspace
     ScopeOverview:
       type: object
       properties:
@@ -12550,6 +12555,25 @@ components:
         position:
           type: integer
       x-operation: listTicketFields
+    WorkspaceSwitched:
+      type: object
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+        switched:
+          type: boolean
+      x-operation: switchWorkspace
+    MyInvitations:
+      type: object
+      properties:
+        invitations:
+          type: array
+          items:
+            type: object
+        total:
+          type: integer
+      x-operation: listMyInvitations
     Error:
       type: object
       properties:
@@ -27060,6 +27084,83 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
   /api/v1/layers:
+    get:
+      operationId: listLayers
+      summary: 取得（layers）— 層の名前と並びを見る（order_no の順・消した層を含まない・層に入っているグループの数）
+      tags:
+      - layers
+      x-acts:
+      - A117
+      x-screens:
+      - layers
+      x-choke-points: []
+      x-source:
+      - D-125.116
+      - D-125.167
+      - D-125.21
+      x-permission: read
+      x-permission-scope: ワークスペースのメンバー（層の名前と並びと、層に入っているグループの数だけ）
+      x-step-up: false
+      security:
+      - session: []
+      parameters:
+      - name: cursor
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: string
+          pattern: ^[0-9]{1,9}$
+      - name: limit
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Layers'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     post:
       operationId: createLayer
       summary: 作成・実行（layers）— グループを作る・直す（メンバーの中）
@@ -28239,6 +28340,111 @@ paths:
                 $ref: '#/components/schemas/Error'
         '413':
           description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/me/invitations:
+    get:
+      operationId: listMyInvitations
+      summary: 取得（me）— 自分のアカウント・端末・テナント・使用量を整える
+      tags:
+      - invitations
+      x-acts:
+      - A74
+      x-screens:
+      - tickets
+      x-choke-points: []
+      x-source:
+      - D-042
+      - D-042.8
+      - D-076.1
+      - D-125.140
+      - D-125.150
+      - D-125.158
+      - D-125.167
+      x-permission: self
+      x-permission-scope: 本人（確かめ済みのログインのメールに届いた、待っている・期限内の招待だけ）
+      x-step-up: false
+      security:
+      - session: []
+      parameters:
+      - name: cursor
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: string
+          pattern: ^[0-9]{1,9}$
+      - name: limit
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+      - name: sort
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: string
+          enum:
+          - accepted_member_id
+          - created_at
+          - created_by
+          - deleted_at
+          - email
+          - expires_at
+          - id
+          - message
+          - permission_preset
+          - resend_requested_at
+          - revoked_at
+          - role_id
+          - scope_id
+          - tenant_id
+          - token_hash
+          - updated_at
+          - updated_by
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MyInvitations'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
           content:
             application/json:
               schema:
@@ -29911,6 +30117,104 @@ paths:
                 $ref: '#/components/schemas/Error'
         '422':
           description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/me/workspaces/{id}/switch:
+    post:
+      operationId: switchWorkspace
+      summary: 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える
+      tags:
+      - sessions
+      x-acts:
+      - A74
+      x-screens:
+      - tickets
+      x-choke-points:
+      - C2
+      x-source:
+      - D-042
+      - D-042.8
+      - D-076.1
+      - D-125.140
+      - D-125.150
+      - D-125.158
+      - D-125.167
+      x-permission: self
+      x-permission-scope: 本人（同じログインが入っている会社にだけ切り替えられる。本人確認の取り直しは要らない）
+      x-step-up: false
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceSwitchInput'
+      responses:
+        '201':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/WorkspaceSwitched'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: PAYLOAD_TOO_LARGE
           content:
             application/json:
               schema:

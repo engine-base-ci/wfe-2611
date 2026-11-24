@@ -1652,6 +1652,17 @@
    ]
   },
   {
+   "method": "GET",
+   "path": "/api/v1/layers",
+   "implementation_path": "apps/api/src/routes/layers.ts::listLayers",
+   "screen_ids_referencing": [
+    "layers"
+   ],
+   "acts": [
+    "A117"
+   ]
+  },
+  {
    "method": "POST",
    "path": "/api/v1/layers",
    "implementation_path": "apps/api/src/routes/layers.ts::createLayer",
@@ -1793,6 +1804,17 @@
    "implementation_path": "apps/api/src/routes/security_events.ts::verifyEmailChange",
    "screen_ids_referencing": [
     "account"
+   ],
+   "acts": [
+    "A74"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/me/invitations",
+   "implementation_path": "apps/api/src/routes/invitations.ts::listMyInvitations",
+   "screen_ids_referencing": [
+    "tickets"
    ],
    "acts": [
     "A74"
@@ -2014,6 +2036,17 @@
    "implementation_path": "apps/api/src/routes/tenant_memberships.ts::leaveWorkspace",
    "screen_ids_referencing": [
     "account"
+   ],
+   "acts": [
+    "A74"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/me/workspaces/:id/switch",
+   "implementation_path": "apps/api/src/routes/sessions.ts::switchWorkspace",
+   "screen_ids_referencing": [
+    "tickets"
    ],
    "acts": [
     "A74"
