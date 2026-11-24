@@ -292,6 +292,10 @@ test("K822-UI-010 兼務（D-154.15）：営業と経理を兼ねる田中を外
   for (const g of mk.w.groups) g.members = g.members.filter((m) => m.id !== ID.tanaka);
   await d.getByRole("button", { name: "本人確認して外す", exact: true }).click();
   await expect(page).toHaveURL(/\/members$/);
+  // 初めは自分の主のグループ（営業）だけが開く（K-710）。経理の行も見るために、見る前に経理を開く
+  const acc = page.getByRole("region", { name: "経理", exact: true }).locator(".k-f10m-toggle");
+  await acc.click();
+  await expect(acc).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator(".k-f10m-row").filter({ hasText: "田中 美咲" })).toHaveCount(0);
 });
 
