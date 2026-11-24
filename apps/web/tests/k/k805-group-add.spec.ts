@@ -467,7 +467,8 @@ test("K805-UI-018 層の一覧が読めない（listLayers 503）：小窓は開
   await open(page);
   await expect(notice(page)).toBeVisible();
   await openSel(page, layerSel);
-  await expect(options(page)).toHaveText(["＋ 層を足す"]);
+  // 選んでいる行には部品が「✓」を描き、toHaveText は字に含めるので末尾で比べる（components/k/select.tsx の ItemIndicator）
+  await expect(options(page)).toHaveText([/＋ 層を足す$/]);
   await closeSel(page);
   await dlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await open(page);
