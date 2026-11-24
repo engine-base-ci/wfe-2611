@@ -79,11 +79,13 @@ interface Bulk {
   hold: () => () => void;
   gate: Promise<void>;
   queueReads: () => number;
+  /** 一覧の口の行を差し替える（既定は土台の 3 件と渡された 1 件） */
+  queueRows: (rows: Record<string, unknown>[]) => Record<string, unknown>[];
 }
 async function setup(page: Page): Promise<Bulk> {
   const m = await mockApi(page);
   m.on.queue = () => {
-    const rows = [...QUEUE(), HANDOVER];
+    const rows = b.queueRows([...QUEUE(), HANDOVER]);
     return {
       status: 200,
       body: { data: rows, meta: { limit: 20, counts: { total: rows.length, artifact: 3, handover: 1 } } },
@@ -99,6 +101,7 @@ async function setup(page: Page): Promise<Bulk> {
       return () => open();
     },
     queueReads: () => m.queueReads,
+    queueRows: (rows) => rows,
     on: {
       preview: (body) => preview((body?.["approval_ids"] as string[] | undefined) ?? [A_INLINE, A_OPEN, A_NODUE]),
       approve: (body) => {
@@ -164,25 +167,28 @@ test("K769-UI-001 行の四角：AI の成果物の行だけ四角で選べ、�
   await expect(bar(page)).toContainText("1 件を選んでいます");
 });
 
-test("K769-UI-002 頭の四角：「まとめて選べるものをすべて選ぶ」で AI の成果物を全部選ぶ・もう一度で全部外す（渡された行は選ばない）", async ({
+test("K769-UI-002 頭の四角：「まとめて選べるものをすべて選ぶ」で AI の成果物を全部選ぶ・もう一度で全部外す（渡された行は選ばない）。一部だけ選んでいる間は途中の印（indeterminate）", async ({
   page,
 }) => {
   await setup(page);
   await openQueue(page);
   const head = page.getByRole("checkbox", { name: "まとめて選べるものをすべて選ぶ", exact: true });
+  await pick(page, "EG-133", "見積を出す").check();
+  await expect.poll(() => head.evaluate((e) => (e as HTMLInputElement).indeterminate)).toBe(true);
   await head.check();
   await expect(bar(page)).toContainText("3 件を選んでいます");
+  await expect.poll(() => head.evaluate((e) => (e as HTMLInputElement).indeterminate)).toBe(false);
   await head.uncheck();
   await expect(bar(page)).toHaveCount(0);
 });
 
-test("K769-UI-003 選んだものを承認：まず確かめの口（選んだ id）を読み、小窓に「選んだ 2 件をまとめて承認します」・取り消せない物の件数・チェックの無い確認項目の件数・［2 件を承認する］", async ({
+test("K769-UI-003 選んだものを承認：まず確かめの口（選んだ id を一覧の並びで）を読み、小窓に「選んだ 2 件をまとめて承認します」・取り消せない物の件数・チェックの無い確認項目の件数・［2 件を承認する］", async ({
   page,
 }) => {
   const b = await setup(page);
   await openQueue(page);
-  await pick(page, "EG-133", "見積を出す").check();
   await pick(page, "EG-133", "11 月分の請求書を送る").check();
+  await pick(page, "EG-133", "見積を出す").check();
   await bar(page).getByRole("button", { name: "選んだものを承認", exact: true }).click();
   await expect.poll(() => b.previews).toEqual([{ approval_ids: [A_INLINE, A_OPEN] }]);
   const d = confirmDlg(page);
@@ -225,7 +231,7 @@ test("K769-UI-005 承認した後：帯「N 件を承認しました。実行は
   await expect.poll(() => b.queueReads()).toBeGreaterThan(reads);
 });
 
-test("K769-UI-006 一部できなかった：skipped の行を「N 件は承認できませんでした：<番号> <題名> は、<理由の文>」で出す（decided・not_approver・not_writable・unavailable の 4 つの文）。内部の言葉は出さない", async ({
+test("K769-UI-006 一部できなかった：帯は 1 つ（押すたびに入れ替える）で「N 件は承認できませんでした：」の後に 1 件ずつ「<番号> <題名> は、<理由の文>」（decided・not_approver・not_writable の 3 つの文）・見つからない物は「1 件は見つかりませんでした」・「<番号> は承認しました」。内部の言葉は出さない", async ({
   page,
 }) => {
   const b = await setup(page);
@@ -233,43 +239,64 @@ test("K769-UI-006 一部できなかった：skipped の行を「N 件は承認�
     ["decided", "先にほかの人が決めていました"],
     ["not_approver", "担当者が変わっていました"],
     ["not_writable", "この物を直す権限が無くなっていました"],
-    ["unavailable", "見つかりませんでした"],
+  ];
+  const updated = [
+    {
+      approval_id: A_INLINE,
+      ticket_id: TICKET_B,
+      number: "EG-133",
+      run_id: "0193c5a0-0000-7000-8000-0000000e0009",
+      pc: "live",
+    },
   ];
   await openQueue(page);
   for (const [reason, text] of reasons) {
     b.on.approve = () => ({
       status: 201,
-      body: {
-        data: {
-          updated: [
-            {
-              approval_id: A_INLINE,
-              ticket_id: TICKET_B,
-              number: "EG-133",
-              run_id: "0193c5a0-0000-7000-8000-0000000e0009",
-              pc: "live",
-            },
-          ],
-          skipped: [
-            {
-              approval_id: A_NODUE,
-              number: reason === "unavailable" ? null : "EG-140",
-              title: reason === "unavailable" ? null : "応募文を出す",
-              reason,
-            },
-          ],
-        },
-      },
+      body: { data: { updated, skipped: [{ approval_id: A_NODUE, number: "EG-140", title: "応募文を出す", reason }] } },
     });
     await page.getByRole("button", { name: "まとめて承認（全部）", exact: true }).click();
     await confirmDlg(page).getByRole("button", { name: "3 件を承認する", exact: true }).click();
-    const note = page.locator(".k-callout").filter({ hasText: "承認できませんでした" });
-    await expect(note).toContainText(`1 件は承認できませんでした：`);
-    await expect(note).toContainText(text);
-    if (reason !== "unavailable") await expect(note).toContainText("EG-140 応募文を出す は、");
+    const note = page.locator("#k-main .k-callout");
+    await expect(note).toHaveCount(1);
+    await expect(note).toContainText(`1 件は承認できませんでした：EG-140 応募文を出す は、${text}`);
     await expect(note).toContainText("EG-133 は承認しました");
     await expect(note).not.toContainText(reason);
   }
+  b.on.approve = () => ({
+    status: 201,
+    body: { data: { updated, skipped: [{ approval_id: A_NODUE, number: null, title: null, reason: "unavailable" }] } },
+  });
+  await page.getByRole("button", { name: "まとめて承認（全部）", exact: true }).click();
+  await confirmDlg(page).getByRole("button", { name: "3 件を承認する", exact: true }).click();
+  await expect(page.locator("#k-main .k-callout")).toContainText("1 件は見つかりませんでした");
+  await expect(page.locator("#k-main .k-callout")).not.toContainText("unavailable");
+});
+
+test("K769-UI-019 2 件以上できなかった・全部できなかった：できなかった物を 1 件ずつ「・」でつなぎ（「2 件は承認できませんでした：EG-140 … は、…・EG-133 … は、…」）、承認できた物が 0 件なら「…は承認しました」を出さない", async ({
+  page,
+}) => {
+  const b = await setup(page);
+  b.on.approve = () => ({
+    status: 201,
+    body: {
+      data: {
+        updated: [],
+        skipped: [
+          { approval_id: A_INLINE, number: "EG-133", title: "見積を出す", reason: "decided" },
+          { approval_id: A_NODUE, number: "EG-140", title: "応募文を出す", reason: "not_approver" },
+        ],
+      },
+    },
+  });
+  await openQueue(page);
+  await page.getByRole("button", { name: "まとめて承認（全部）", exact: true }).click();
+  await confirmDlg(page).getByRole("button", { name: "3 件を承認する", exact: true }).click();
+  const note = page.locator("#k-main .k-callout");
+  await expect(note).toContainText(
+    "2 件は承認できませんでした：EG-133 見積を出す は、先にほかの人が決めていました・EG-140 応募文を出す は、担当者が変わっていました",
+  );
+  await expect(note).not.toContainText("は承認しました");
 });
 
 test("K769-UI-007 50 件を超える：全部の確かめが 409 E-APR-030 なら小窓を開かず正本の文を出す（選んで承認できる）", async ({
@@ -310,9 +337,7 @@ test("K769-UI-009 承認している間：小窓の主ボタンが処理中で�
   await expect.poll(() => b.approves.length).toBe(1);
 });
 
-test("K769-UI-010 承認の口の失敗：503 なら小窓の中に正本の文・閉じずに押し直せる（選んだ印も残る）", async ({
-  page,
-}) => {
+test("K769-UI-010 承認の口の失敗：503 なら小窓の中に正本の文・閉じずに押し直せる・選んだ印も残る", async ({ page }) => {
   const b = await setup(page);
   b.on.approve = () => err(503, "E-PAGE-003");
   await openQueue(page);
@@ -321,14 +346,23 @@ test("K769-UI-010 承認の口の失敗：503 なら小窓の中に正本の文�
   await confirmDlg(page).getByRole("button", { name: "1 件を承認する", exact: true }).click();
   await expect(confirmDlg(page)).toContainText(msg("E-PAGE-003").split("。")[0]!);
   await expect(confirmDlg(page).getByRole("button", { name: "1 件を承認する", exact: true })).toBeEnabled();
+  await confirmDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
+  await expect(pick(page, "EG-133", "見積を出す")).toBeChecked();
+  await expect(bar(page)).toContainText("1 件を選んでいます");
 });
 
-test("K769-UI-011 確かめの口の失敗：503 なら小窓を開かず正本の文の帯・承認の口は呼ばない", async ({ page }) => {
+test("K769-UI-011 確かめの口の失敗：503・403 なら小窓を開かず正本の文の帯（403 は E-PAGE-002）・承認の口は呼ばない", async ({
+  page,
+}) => {
   const b = await setup(page);
   b.on.preview = () => err(503, "E-PAGE-003");
   await openQueue(page);
   await page.getByRole("button", { name: "まとめて承認（全部）", exact: true }).click();
   await expect(page.locator("#k-main")).toContainText(msg("E-PAGE-003").split("。")[0]!);
+  b.on.preview = () => ({ status: 403, body: { error: "forbidden", code: "FORBIDDEN" } });
+  await page.getByRole("button", { name: "まとめて承認（全部）", exact: true }).click();
+  await expect(page.locator("#k-main")).toContainText(msg("E-PAGE-002").split("。")[0]!);
+  await expect(confirmDlg(page)).toHaveCount(0);
   expect(b.approves.length).toBe(0);
 });
 
@@ -357,15 +391,17 @@ test("K769-UI-012 確かめの後に変わった：確かめで承認できる�
   await expect.poll(() => b.queueReads()).toBeGreaterThan(reads);
 });
 
-test("K769-UI-013 スマホ（375）：カードの四角で選び、選んだ帯は下に貼り付き、確かめの小窓は下から出る。幅 320〜1440 で横溢れ 0", async ({
+test("K769-UI-013 スマホ（375）：カードの四角で選び、選んだ帯は下に貼り付き（position が sticky か fixed・窓の下の端から 120px 以内）、確かめの小窓は下から出る。幅 320〜1440 で横溢れ 0", async ({
   page,
 }) => {
   await setup(page);
   await openQueue(page, 375);
-  await page.getByRole("list", { name: "承認待ちの一覧（スマホ）" }).getByRole("checkbox").first().check();
+  const vh = page.viewportSize()!.height;
+  await page.getByRole("region", { name: "承認待ちの一覧（スマホ）" }).getByRole("checkbox").first().check();
   await expect(bar(page)).toBeVisible();
   const r = (await bar(page).boundingBox())!;
-  expect(r.y + r.height).toBeGreaterThan(812 - 120);
+  expect(r.y + r.height).toBeGreaterThan(vh - 120);
+  expect(["sticky", "fixed"]).toContain(await bar(page).evaluate((e) => getComputedStyle(e).position));
   for (const w of WIDTHS_ALL) {
     await page.setViewportSize({ width: w, height: 900 });
     expect(await overflowX(page), `幅 ${w}`).toBeLessThanOrEqual(0);
@@ -400,6 +436,42 @@ test("K769-UI-015 守り：四角を押すだけでは口を呼ばない・小�
   await pick(page, "EG-133", "見積を出す").check();
   expect(b.previews.length + b.approves.length).toBe(0);
   expect(bridge).toBe(0);
+});
+
+test("K769-UI-020 一覧を読み直して無くなった物：選んだ 1 件が読み直しで一覧から消えたら、選んだ印から外れ（帯の数が減る）、確かめの口にも送らない", async ({
+  page,
+}) => {
+  const b = await setup(page);
+  await openQueue(page);
+  await pick(page, "EG-133", "見積を出す").check();
+  await pick(page, "EG-140", "応募文を出す").check();
+  await expect(bar(page)).toContainText("2 件を選んでいます");
+  b.queueRows = (rows) => rows.filter((r) => r["id"] !== A_NODUE);
+  await page.reload();
+  await expect(bar(page)).toHaveCount(0);
+});
+
+test("K769-UI-021 もっと見るで 50 件を超えて選んだ：選べるのは 50 件まで（51 件目の四角は押せない形・title「まとめて承認は 50 件までです」）。口が 422・409 を返しても小窓の外に正本の文", async ({
+  page,
+}) => {
+  const b = await setup(page);
+  const many = Array.from({ length: 51 }, (_, i) =>
+    qrow(`0193c5a0-0000-7000-8000-${String(1000000000000 + 60000 + i).slice(1)}`, {
+      title: `件 ${i + 1}`,
+      ticket_number: `EG-${300 + i}`,
+    }),
+  );
+  b.queueRows = () => many;
+  await openQueue(page);
+  await page.getByRole("checkbox", { name: "まとめて選べるものをすべて選ぶ", exact: true }).check();
+  await expect(bar(page)).toContainText("50 件を選んでいます");
+  const last = page.getByRole("checkbox", { name: "EG-350 を選ぶ", exact: true });
+  await expect(last).not.toBeChecked();
+  await expect(last).toHaveAttribute("title", "まとめて承認は 50 件までです");
+  b.on.preview = () => ({ status: 422, body: { error: "validation_failed", code: "VALIDATION_FAILED" } });
+  await bar(page).getByRole("button", { name: "選んだものを承認", exact: true }).click();
+  await expect(confirmDlg(page)).toHaveCount(0);
+  await expect(page.locator("#k-main .k-callout")).toBeVisible();
 });
 
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
@@ -458,7 +530,7 @@ const pick2 = async (pg: Page, w: number) => {
   await openQueue(pg, w);
   const lst =
     w < 768
-      ? pg.getByRole("list", { name: "承認待ちの一覧（スマホ）" }).getByRole("checkbox")
+      ? pg.getByRole("region", { name: "承認待ちの一覧（スマホ）" }).getByRole("checkbox")
       : pg.getByRole("table").getByRole("checkbox");
   await lst.nth(w < 768 ? 0 : 1).check();
   await lst.nth(w < 768 ? 1 : 2).check();

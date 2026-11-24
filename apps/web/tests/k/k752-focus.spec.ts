@@ -27,17 +27,35 @@ const HANDOVER = qrow("0193c5a0-0000-7000-8000-0000000f0001", {
 const focus = (p: Page) => p.getByRole("dialog", { name: "続けて裁く", exact: true });
 const card = (p: Page) => focus(p).getByRole("region", { name: "いま決めるもの", exact: true });
 const pos = (p: Page) => focus(p).locator(".k-more-focus-pos");
+/** 前からの確かめの小窓（Confirm＝alertdialog）。取り消せない承認は「成果物を目で見た」に印を付けてから主ボタン */
+const approveDlg = (p: Page) => p.getByRole("alertdialog", { name: /承認/ });
+async function approveInDialog(p: Page) {
+  const d = approveDlg(p);
+  await expect(d).toBeVisible();
+  const seen = d.getByRole("checkbox", { name: "成果物を目で見た", exact: true });
+  if ((await seen.count()) > 0 && !(await seen.isChecked())) await seen.check();
+  await d.getByRole("button", { name: /^承認/ }).click();
+}
 const headBtn = (p: Page) => p.locator("header.k-ap-head").getByRole("button", { name: /^続けて裁く（\d+ 件）$/ });
 
 /** 承認待ち（AI の成果物 3・渡された 1）。kind=artifact の読みは AI の成果物だけを返す。読んだ問い合わせを控える */
-async function setup(page: Page) {
+async function setup(page: Page, o: { artifacts?: Record<string, unknown>[] } = {}) {
   const m = await mockApi(page);
+  const stops: string[] = [];
+  await page.route(/\/api\/v1\/approvals\/[^/]+\/stop$/, async (route, req) => {
+    stops.push(new URL(req.url()).pathname.split("/").at(-2)!);
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({ data: { id: stops.at(-1), status_id: "stopped" } }),
+    });
+  });
   const queries: Record<string, string>[] = [];
   const details: string[] = [];
   m.on.queue = (req) => {
     const q = Object.fromEntries(new URL(req.url()).searchParams.entries());
     queries.push(q);
-    const rows = q["kind"] === "artifact" ? QUEUE() : [...QUEUE(), HANDOVER];
+    const rows = q["kind"] === "artifact" ? (o.artifacts ?? QUEUE()) : [...QUEUE(), HANDOVER];
     return {
       status: 200,
       body: { data: rows, meta: { limit: 20, counts: { total: rows.length, artifact: 3, handover: 1 } } },
@@ -48,7 +66,7 @@ async function setup(page: Page) {
     details.push(id);
     return { status: 200, body: { data: detailOf(id) } };
   };
-  return { m, queries, details };
+  return { m, queries, details, stops };
 }
 async function enter(page: Page, width = 1440) {
   await openQueue(page, width);
@@ -57,7 +75,7 @@ async function enter(page: Page, width = 1440) {
   await expect(card(page)).toBeVisible();
 }
 
-test("K752-UI-001 入口：見出しの［続けて裁く（N 件）］が押せる形になり、押すと全画面の「続けて裁く」が開き、AI の成果物だけを一覧の並び（kind=artifact・今の sort）で読む。道に ?focus=1", async ({
+test("K752-UI-001 入口：見出しの［続けて裁く（N 件）］が押せる形になり、押すと全画面の「続けて裁く」が開き、AI の成果物だけを一覧の並び（kind=artifact・今の sort＝既定 due・limit 200 の 1 回）で読む。道に ?focus=1", async ({
   page,
 }) => {
   const { queries } = await setup(page);
@@ -65,7 +83,8 @@ test("K752-UI-001 入口：見出しの［続けて裁く（N 件）］が押せ
   await expect(headBtn(page)).not.toHaveAttribute("aria-disabled", "true");
   await headBtn(page).click();
   await expect(focus(page).getByRole("heading", { level: 1, name: "続けて裁く", exact: true })).toBeVisible();
-  await expect.poll(() => queries.some((q) => q["kind"] === "artifact")).toBe(true);
+  await expect.poll(() => queries.filter((q) => q["kind"] === "artifact").length).toBe(1);
+  expect(queries.find((q) => q["kind"] === "artifact")).toMatchObject({ kind: "artifact", sort: "due", limit: "200" });
   await expect(pos(page)).toHaveText("1 / 3 件");
   await expect(page).toHaveURL(/[?&]focus=1/);
 });
@@ -117,12 +136,12 @@ test("K752-UI-004 承認（A）：確かめの小窓を通り、主ボタンで�
   const { m } = await setup(page);
   await enter(page);
   await page.keyboard.press("a");
-  const dlg = page.getByRole("dialog", { name: /承認/ });
+  const dlg = approveDlg(page);
   await expect(dlg).toBeVisible();
   await dlg.getByRole("button", { name: "やめる", exact: true }).click();
   expect(m.approves.length).toBe(0);
   await page.keyboard.press("a");
-  await page.getByRole("dialog", { name: /承認/ }).getByRole("button", { name: /^承認/ }).click();
+  await approveInDialog(page);
   await expect.poll(() => m.approves.map((a) => a.id)).toEqual([A_INLINE]);
   await expect(pos(page)).toHaveText("2 / 3 件");
 });
@@ -156,7 +175,7 @@ test("K752-UI-007 終わりの面：最後の 1 件を決めると「決め終�
   const { m } = await setup(page);
   await enter(page);
   await page.keyboard.press("a");
-  await page.getByRole("dialog", { name: /承認/ }).getByRole("button", { name: /^承認/ }).click();
+  await approveInDialog(page);
   await expect(pos(page)).toHaveText("2 / 3 件");
   await page.keyboard.press("s");
   await page.keyboard.press("s");
@@ -189,21 +208,36 @@ test("K752-UI-008 ‹ 一覧に戻る・Esc：途中でいつでも閉じられ�
   await expect(focus(page)).toHaveCount(0);
 });
 
-test("K752-UI-009 承認の口の断り：409（先に決まっていた）なら正本の文を面の上に出して次の 1 件へ（承認の数に入れない）。503 は同じ 1 件のまま文を出し、押し直せる", async ({
+test("K752-UI-009 承認の口の断り：409（先に決まっていた）・404（無くなった）なら正本の文を面の上に出して次の 1 件へ（承認の数に入れない）。503 は同じ 1 件のまま文を出し、押し直すと通って次へ", async ({
   page,
 }) => {
   const { m } = await setup(page);
   m.on.approve = () => ({ status: 409, body: { error: "conflict", code: "E-CONF-003", message: MSG.decided } });
   await enter(page);
   await page.keyboard.press("a");
-  await page.getByRole("dialog", { name: /承認/ }).getByRole("button", { name: /^承認/ }).click();
+  await approveInDialog(page);
   await expect(focus(page)).toContainText(MSG.decided);
   await expect(pos(page)).toHaveText("2 / 3 件");
-  m.on.approve = () => err(503, "E-PAGE-003");
+  m.on.approve = () => ({ status: 404, body: { error: "not_found", code: "NOT_FOUND" } });
   await page.keyboard.press("a");
-  await page.getByRole("dialog", { name: /承認/ }).getByRole("button", { name: /^承認/ }).click();
+  await approveInDialog(page);
+  await expect(pos(page)).toHaveText("3 / 3 件");
+  await page.keyboard.press("k");
+  await page.keyboard.press("k");
+  m.on.approve = () => err(503, "E-PAGE-003");
+  await page.keyboard.press("j");
+  await page.keyboard.press("j");
+  await page.keyboard.press("a");
+  await approveInDialog(page);
   await expect(focus(page)).toContainText(msg("E-PAGE-003").split("。")[0]!);
-  await expect(pos(page)).toHaveText("2 / 3 件");
+  await expect(pos(page)).toHaveText("3 / 3 件");
+  m.on.approve = (req) => ({
+    status: 201,
+    body: { data: { id: new URL(req.url()).pathname.split("/").at(-2), status_id: "approved" } },
+  });
+  await page.keyboard.press("a");
+  await approveInDialog(page);
+  await expect(focus(page).getByRole("heading", { level: 2, name: "決め終わりました", exact: true })).toBeVisible();
 });
 
 test("K752-UI-010 中身が読めない：1 件の詳細が 503 ならその面に読めない箱と［もう一度］・J で次へは進める", async ({
@@ -222,7 +256,7 @@ test("K752-UI-010 中身が読めない：1 件の詳細が 503 ならその面�
   await expect(pos(page)).toHaveText("2 / 3 件");
 });
 
-test("K752-UI-011 決めるものが無い：AI の成果物が 0 件なら［続けて裁く］は押せない形（title「1 件ずつ決めるものがありません」）", async ({
+test("K752-UI-011 決めるものが無い：今の一覧の行に AI の成果物が 0 件（渡された行だけ・札で渡されたに絞ったときも）なら［続けて裁く］は押せない形（title「1 件ずつ決めるものがありません」）", async ({
   page,
 }) => {
   const m = await mockApi(page);
@@ -248,7 +282,8 @@ test("K752-UI-012 操作の揺れ：小窓・入力欄に焦点があるとき�
   await expect(pos(page)).toHaveText("1 / 3 件");
   const open = m.hold();
   await page.keyboard.press("a");
-  const ok = page.getByRole("dialog", { name: /承認/ }).getByRole("button", { name: /^承認/ });
+  await approveDlg(page).getByRole("checkbox", { name: "成果物を目で見た", exact: true }).check();
+  const ok = approveDlg(page).getByRole("button", { name: /^承認/ });
   await ok.click();
   await ok.click({ force: true });
   open();
@@ -263,12 +298,12 @@ test("K752-UI-013 道に残す：?focus=1 で開き直すと続けて裁くが�
   await expect(pos(page)).toHaveText("1 / 3 件");
 });
 
-test("K752-UI-014 スマホ（375）：下の［続けて裁く（N 件・1 件ずつ）］から開け、幅 320〜1440 で横溢れ 0・下のボタンが画面の中", async ({
+test("K752-UI-014 スマホ（375）：見出しの［続けて裁く］から開け、幅 320〜1440 で横溢れ 0・下のボタンが画面の中（下の入口は K-730 の置き場ができてから・申し送り）", async ({
   page,
 }) => {
   await setup(page);
   await openQueue(page, 375);
-  await page.getByRole("button", { name: /^続けて裁く（\d+ 件・1 件ずつ）$/ }).click();
+  await headBtn(page).click();
   await expect(focus(page)).toBeVisible();
   for (const w of WIDTHS_ALL) {
     await page.setViewportSize({ width: w, height: 900 });
@@ -278,10 +313,10 @@ test("K752-UI-014 スマホ（375）：下の［続けて裁く（N 件・1 件�
   }
 });
 
-test("K752-UI-015 守り：開くだけでは書く口 0・1 件の詳細は今の 1 件と次の 1 件まで（先読み）しか読まない・本人の Bridge に飛ばない", async ({
+test("K752-UI-015 守り：開くだけでは書く口 0（承認・差し戻し・止める）・1 件の詳細は今の 1 件と次の 1 件まで（先読み）しか読まない・本人の Bridge に飛ばない", async ({
   page,
 }) => {
-  const { details } = await setup(page);
+  const { m, details, stops } = await setup(page);
   let bridge = 0;
   await page.route(/127\.0\.0\.1:38617/, (r) => {
     bridge++;
@@ -292,7 +327,117 @@ test("K752-UI-015 守り：開くだけでは書く口 0・1 件の詳細は今�
   expect(new Set(details).size).toBeLessThanOrEqual(2);
   expect(details.every((d) => [A_INLINE, A_OPEN].includes(d))).toBe(true);
   expect(details).not.toContain(A_NODUE);
+  expect(m.approves.length + m.returns.length + stops.length).toBe(0);
   expect(bridge).toBe(0);
+});
+
+test("K752-UI-019 差し戻す口の失敗：503 なら差し戻す小窓の中に正本の文が出て同じ 1 件のまま・409 は文を出して次へ（数に入れない）", async ({
+  page,
+}) => {
+  const { m } = await setup(page);
+  m.on.ret = () => err(503, "E-PAGE-003");
+  await enter(page);
+  await page.keyboard.press("r");
+  const dlg = page.getByRole("dialog", { name: /差し戻/ });
+  await dlg.getByRole("textbox", { name: "差し戻す理由", exact: true }).fill("宛名が違う");
+  await dlg.getByRole("button", { name: /^差し戻す/ }).click();
+  await expect(page.locator("body")).toContainText(msg("E-PAGE-003").split("。")[0]!);
+  await expect(pos(page)).toHaveText("1 / 3 件");
+  m.on.ret = () => ({ status: 409, body: { error: "conflict", code: "E-CONF-003", message: MSG.decided } });
+  await dlg.getByRole("button", { name: /^差し戻す/ }).click();
+  await expect(focus(page)).toContainText(MSG.decided);
+  await expect(pos(page)).toHaveText("2 / 3 件");
+});
+
+test("K752-UI-020 上限：AI の成果物が 200 件を超えても読むのは 1 回の 200 件まで（「1 / 200 件」・続きは読まない）", async ({
+  page,
+}) => {
+  const many = Array.from({ length: 200 }, (_, i) =>
+    qrow(`0193c5a0-0000-7000-8000-${String(1000000000000 + 50000 + i).slice(1)}`, { title: `件 ${i + 1}` }),
+  );
+  const { queries } = await setup(page, { artifacts: many });
+  await enter(page);
+  await expect(pos(page)).toHaveText("1 / 200 件");
+  expect(queries.filter((q) => q["kind"] === "artifact").length).toBe(1);
+  expect(queries.some((q) => q["cursor"])).toBe(false);
+});
+
+test("K752-UI-021 並べ替えに従う：一覧を「新しく承認待ちになった順」（?sort=waiting）で開いていれば、続けて裁くも sort=waiting で読む", async ({
+  page,
+}) => {
+  const { queries } = await setup(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/approvals?sort=waiting");
+  await headBtn(page).click();
+  await expect.poll(() => queries.find((q) => q["kind"] === "artifact")?.["sort"]).toBe("waiting");
+});
+
+test("K752-UI-022 ?focus=1 で開いて決めるものが無い・読めない：AI の成果物が 0 件なら終わりの面（承認 0 件・差し戻し 0 件・飛ばした 0 件）・並びの口が 503 なら層の中に読めない箱と［もう一度］", async ({
+  page,
+}) => {
+  const { m } = await setup(page, { artifacts: [] });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/approvals?focus=1");
+  await expect(focus(page).getByRole("heading", { level: 2, name: "決め終わりました", exact: true })).toBeVisible();
+  await expect(focus(page).getByRole("list", { name: "結果", exact: true }).getByRole("listitem")).toHaveText([
+    "承認 0 件",
+    "差し戻し 0 件",
+    "飛ばした 0 件",
+  ]);
+  const base = m.on.queue;
+  m.on.queue = (req) =>
+    new URL(req.url()).searchParams.get("kind") === "artifact" ? err(503, "E-PAGE-003") : base(req);
+  await page.reload();
+  await expect(focus(page).locator(".k-state")).toBeVisible();
+  await expect(focus(page).getByRole("button", { name: "もう一度", exact: true })).toBeVisible();
+});
+
+test("K752-UI-023 K で戻った先がもう決めた物：承認した 1 件へ戻ると「承認しました」の字で、承認・差し戻すのキーとボタンは効かない（口を呼ばない）", async ({
+  page,
+}) => {
+  const { m } = await setup(page);
+  await enter(page);
+  await page.keyboard.press("a");
+  await approveInDialog(page);
+  await expect(pos(page)).toHaveText("2 / 3 件");
+  await page.keyboard.press("k");
+  await expect(pos(page)).toHaveText("1 / 3 件");
+  await expect(card(page)).toContainText("承認しました");
+  await page.keyboard.press("a");
+  await page.keyboard.press("r");
+  expect(m.approves.length).toBe(1);
+  expect(m.returns.length).toBe(0);
+  await expect(approveDlg(page)).toHaveCount(0);
+});
+
+test("K752-UI-024 止める：［止める］で承認待ちを止める確かめ（K-734）を通り、止める口が 201 なら次の 1 件へ（数には入れない）", async ({
+  page,
+}) => {
+  const { stops } = await setup(page);
+  await enter(page);
+  await focus(page)
+    .locator(".k-more-focus-foot")
+    .getByRole("button", { name: /^止める/ })
+    .click();
+  const d = page.getByRole("alertdialog", { name: /止め/ });
+  await d
+    .getByRole("button", { name: /止める/ })
+    .last()
+    .click();
+  await expect.poll(() => stops).toEqual([A_INLINE]);
+  await expect(pos(page)).toHaveText("2 / 3 件");
+});
+
+test("K752-UI-025 キーを押し続ける：押しっぱなしの繰り返し（repeat の keydown）では動かず、1 回押した分だけ次へ", async ({
+  page,
+}) => {
+  await setup(page);
+  await enter(page);
+  await page.evaluate(() => {
+    for (let i = 0; i < 3; i++)
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "j", repeat: i > 0, bubbles: true }));
+  });
+  await expect(pos(page)).toHaveText("2 / 3 件");
 });
 
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
@@ -335,8 +480,9 @@ const FOCUS_PAIRS: FidelityPair[] = [
   p("dialog", '[role="dialog"]:not(.k-more-focus) .k-dialog, [role="alertdialog"]', ["width", "x", "y"]),
 ];
 // 注：下絵の 1 件の字（EG-128 セイコー様…・2 / 9 件・期限と承認の後の動き・次の 2 件）は下絵の固定の値で、試験の承認待ちの土台（EG-133 見積を出す・3 件）と違う。
-//   字（h2・pos・meta・next・tally の texts）は比べず、箱・字の大きさ・色・位置を比べる。確認の表は K-740 の物（入る前は出ない）なので比べない
-const SKIP = ["tally:texts"];
+//   字（h2・pos・meta・next・tally の texts）と、中身の長さで変わる 1 件の箱の高さ（card の height）・その下の keys の y は比べず、箱・字の大きさ・色・位置を比べる
+//   （下絵は確認の表 4 行と長い成果物・土台は確認の表なしと短い成果物。確認の表は K-740 の物）
+const SKIP = ["h2:texts", "pos:texts", "meta:texts", "next:texts", "tally:texts", "card:height", "keys:y"];
 async function match(browser: Browser, id: string, drive: (pg: Page, w: number) => Promise<void>) {
   const bad: string[] = [];
   for (const w of MATCH_WIDTHS) {

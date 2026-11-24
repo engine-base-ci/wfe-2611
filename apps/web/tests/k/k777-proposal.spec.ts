@@ -4,7 +4,7 @@
 //   作る面は K-442 の create-mock.ts・会話の口は K-767 の create-talk-mock.ts。固定の待ちは使わない。name は { exact: true }。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { openCreate } from "./create-mock";
+import { bodyBox, openCreate } from "./create-mock";
 import {
   AI_LINE,
   CT_SAY,
@@ -28,6 +28,10 @@ const proposalMsg = (pr: Record<string, unknown> = { title: P_TITLE, body: P_BOD
   msgOf({ who: "ai", at: at(0, "10:40"), text: "", proposal: pr });
 const card = (p: Page) => chatSide(p).getByRole("article", { name: "AI の案", exact: true });
 const titleBox = (p: Page) => p.getByRole("textbox", { name: /^題名/ });
+/** 左の作る面の確認項目の欄（K-450 の specs-item の並び） */
+const specList = (p: Page) => p.locator("form").getByRole("list", { name: "確認項目", exact: true });
+/** 下絵 create-talk-proposal と同じ AI の返事の字（「見たもの」は K-755 が下絵から外す） */
+const AI_SAY = "11 月分のチケットを見て案を作りました。欄に入れる物を選んでください。期限は 12/26（金）にしています。";
 
 async function withProposal(page: Page, pr?: Record<string, unknown>, w = 1440): Promise<CreateTalkMock> {
   const t = await mockCreateTalk(page);
@@ -35,11 +39,7 @@ async function withProposal(page: Page, pr?: Record<string, unknown>, w = 1440):
     status: 200,
     body: {
       data: draftView({
-        messages: [
-          ME_LINE(),
-          AI_LINE("11 月分のチケットを見て案を作りました。欄に入れる物を選んでください。"),
-          proposalMsg(pr),
-        ],
+        messages: [ME_LINE(), AI_LINE(AI_SAY), proposalMsg(pr)],
       }),
     },
   });
@@ -79,8 +79,8 @@ test("K777-UI-003 全部使う：左の題名・本文に案の字が入り、�
   await withProposal(page);
   await card(page).getByRole("button", { name: "全部使う", exact: true }).click();
   await expect(titleBox(page)).toHaveValue(P_TITLE);
-  await expect(page.locator("body")).toContainText(P_BODY);
-  for (const c of P_CHECKS) await expect(page.getByText(c, { exact: true }).first()).toBeVisible();
+  await expect(bodyBox(page)).toContainText(P_BODY);
+  for (const c of P_CHECKS) await expect(specList(page).getByText(c, { exact: true })).toHaveCount(1);
   await expect(page.getByText("AI の案", { exact: true })).not.toHaveCount(0);
   await expect(card(page).locator(".k-room-prop-head")).toContainText("全部の欄に入りました");
   await expect(card(page).locator(".k-room-prop-name small")).toHaveText([
@@ -115,7 +115,8 @@ test("K777-UI-005 選んだ欄を使う：題名と確認項目だけを入れ�
   await card(page).getByRole("checkbox", { name: "本文", exact: true }).uncheck();
   await card(page).getByRole("button", { name: "選んだ欄を使う（2 件）", exact: true }).click();
   await expect(titleBox(page)).toHaveValue(P_TITLE);
-  await expect(page.locator("body")).not.toContainText(P_BODY);
+  await expect(bodyBox(page)).not.toContainText(P_BODY);
+  for (const c of P_CHECKS) await expect(specList(page).getByText(c, { exact: true })).toHaveCount(1);
   await expect(card(page).locator(".k-room-prop-head")).toContainText("選んだ欄に入りました");
   await expect(card(page).locator(".k-room-prop-name small")).toHaveText([
     "欄に入りました",
@@ -140,7 +141,7 @@ test("K777-UI-007 人が直した欄：人が題名を書いてあっても小�
   await card(page).getByRole("button", { name: "全部使う", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(titleBox(page)).toHaveValue(P_TITLE);
-  await expect(page.getByText(P_CHECKS[0]!, { exact: true })).toHaveCount(1);
+  await expect(specList(page).getByText(P_CHECKS[0]!, { exact: true })).toHaveCount(1);
 });
 
 test("K777-UI-008 使った後に直した：入れた欄を人が直すと、札が「AI の案」から「直しました」に替わり、次に言うとき edited にその欄が入る", async ({
@@ -155,6 +156,8 @@ test("K777-UI-008 使った後に直した：入れた欄を人が直すと、�
   await chatSend(page).click();
   await expect.poll(() => t.says.length).toBe(n + 1);
   expect(t.says.at(-1)!.body["edited"]).toEqual(["title"]);
+  // 言った後の読み直し（同じ画面）でも、使ったカードは「全部の欄に入りました」のまま（題名は直したので題名の行は「欄に入りました」のまま覚えている）
+  await expect(card(page).locator(".k-room-prop-head")).toContainText("全部の欄に入りました");
 });
 
 test("K777-UI-009 使った直後に言う：案を入れた欄は edited に入れない（AI の案のままの欄は直した欄ではない）", async ({
@@ -195,6 +198,48 @@ test("K777-UI-011 キーボード：［選んで使う］から四角を Space �
   await expect(titleBox(page)).toHaveValue(P_TITLE);
 });
 
+test("K777-UI-014 先頭の字：本文が 81 字以上なら先頭 80 字と「…」・確認項目が 1 件なら「確認項目（1 件）」とその字そのまま", async ({
+  page,
+}) => {
+  const long = "あ".repeat(90);
+  await withProposal(page, { body: long, checks: ["宛名が山田様になっている"] });
+  const items = card(page).locator(".k-room-prop-list > li");
+  await expect(items.locator(".k-room-prop-name")).toHaveText(["本文", "確認項目（1 件）"]);
+  await expect(items.nth(0).locator(".k-room-prop-val")).toHaveText(`${"あ".repeat(80)}…`);
+  await expect(items.nth(1).locator(".k-room-prop-val")).toHaveText("宛名が山田様になっている");
+});
+
+test("K777-UI-015 案が 2 つ：古い案のカードも新しい案のカードも別々に使え、後から使ったカードの字が欄に入る（前に使ったカードの行は、欄の字が替わったので「使っていません」に替わる）", async ({
+  page,
+}) => {
+  const t = await mockCreateTalk(page);
+  t.on.view = () => ({
+    status: 200,
+    body: {
+      data: draftView({
+        messages: [
+          ME_LINE(),
+          AI_LINE(AI_SAY),
+          proposalMsg({ title: "古い題名" }),
+          AI_LINE("直しました"),
+          proposalMsg({ title: "新しい題名" }),
+        ],
+      }),
+    },
+  });
+  await openCreate(page);
+  await howAi(page).click();
+  await chatBox(page).fill(CT_SAY);
+  await chatSend(page).click();
+  const cards = chatSide(page).getByRole("article", { name: "AI の案", exact: true });
+  await expect(cards).toHaveCount(2);
+  await cards.nth(1).getByRole("button", { name: "全部使う", exact: true }).click();
+  await expect(titleBox(page)).toHaveValue("新しい題名");
+  await cards.nth(0).getByRole("button", { name: "全部使う", exact: true }).click();
+  await expect(titleBox(page)).toHaveValue("古い題名");
+  await expect(cards.nth(1).locator(".k-room-prop-name small")).toHaveText(["使っていません"]);
+});
+
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const CTRL = [
   "width",
@@ -224,7 +269,10 @@ const PROP_PAIRS: FidelityPair[] = [
   p("choice", ".k-room-prop .k-room-choice", ["x", "y", "height"]),
   p("acts", ".k-room-prop-acts button", CTRL),
 ];
-// 注：左の欄は K-442 の作る面で下絵の見本の欄と違うので、カードの役だけを比べる（下絵の選んで使うの印は人が外した後の形＝本文だけ外す）
+// 注：左の欄は K-442 の作る面で下絵の見本の欄と違うので、カードの役だけを比べる。
+//   カードの上の会話（人の言葉・AI の返事）は下絵と同じ字にしたが、カードの y は会話の欄の巻き（欄の高さ）で変わるので、y はカードの上端から読む代わりに比べない
+//   下絵の選んで使うの印は人が外した後の形＝本文だけ外す
+const Y_SKIP = ["prop:y", "prop-head:y", "prop-list:y", "choice:y", "acts:y"];
 async function match(browser: Browser, id: string, after: (pg: Page) => Promise<void>) {
   const bad: string[] = [];
   for (const w of MATCH_WIDTHS.filter((x) => x >= 768)) {

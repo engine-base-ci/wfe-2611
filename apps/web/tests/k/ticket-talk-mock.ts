@@ -58,6 +58,8 @@ export interface TicketTalkMock {
   };
   hold: () => () => void;
   gate: Promise<void>;
+  /** 流れの口に答えず、開いたままにする（閉じると requestfailed が起きる） */
+  hang: boolean;
 }
 
 export async function mockTicketTalk(
@@ -74,6 +76,7 @@ export async function mockTicketTalk(
     streams: [],
     writes: [],
     gate: Promise.resolve(),
+    hang: false,
     hold: () => {
       let open = () => {};
       t.gate = new Promise<void>((r) => (open = r));

@@ -520,7 +520,7 @@ describe("許可のモードと 3 択（D-104.13・D-104.14）", () => {
 });
 
 describe("資料を付ける（D-104.11）", () => {
-  it("置き場に置いて id を返し、仕事に付き、Bridge は期限つきの署名 URL で中身を取れる。他の仕事・書き換えた署名は通らない", async () => {
+  it("置き場に置いて id を返し、仕事に付く（Bridge の取り寄せは契約の口へ移った・K-761）", async () => {
     const { H, B } = await ready();
     const fd = new FormData();
     fd.append("file", new File([new TextEncoder().encode("日付,金額\n9/1,1000\n")], "台帳.csv", { type: "text/csv" }));
@@ -528,25 +528,10 @@ describe("資料を付ける（D-104.11）", () => {
     expect(up.status).toBe(201);
     const att = ((await up.json()) as { data: { id: string; name: string; size: number } }).data;
     expect(att).toMatchObject({ name: "台帳.csv", size: new TextEncoder().encode("日付,金額\n9/1,1000\n").length });
-    const s = await json<{ job_id: string }>(post("/agent/say", { text: "これを見て", attachment_ids: [att.id] }, H));
+    await json<{ job_id: string }>(post("/agent/say", { text: "これを見て", attachment_ids: [att.id] }, H));
     const t = await json<Take>(post("/bridge/take", { protocol: 5 }, B));
     expect(t?.attachments).toEqual([expect.objectContaining({ id: att.id, name: "台帳.csv" })]);
-    const sr = await post("/bridge/attachment", { job_id: s.job_id, attachment_id: att.id }, B);
-    const sb = (await sr.json()) as { data: { url: string; name: string } };
-    expect(sr.status, JSON.stringify(sb)).toBe(200);
-    const signed = sb.data;
-    expect(signed.url).not.toContain("storage_ref");
-    const path = new URL(signed.url).pathname + new URL(signed.url).search;
-    const file = await app.request(`http://localhost${path}`);
-    expect(file.status).toBe(200);
-    expect(await file.text()).toBe("日付,金額\n9/1,1000\n");
-    const bad = await app.request(`http://localhost${path.replace(/sig=[^&]+/, "sig=00")}`);
-    expect(bad.status, "書き換えた署名は 403").toBe(403);
-    const other = await json<{ job_id: string }>(post("/agent/say", { text: "別の仕事" }, H));
-    expect(
-      (await post("/bridge/attachment", { job_id: other.job_id, attachment_id: att.id }, B)).status,
-      "付いていない仕事からは取れない",
-    ).toBe(404);
+    // K-765：Bridge が資料を取りに行く道は契約の口 getFileForBridge（K-761）へ移り、前の道すじ /bridge/attachment は外した。取り寄せと署名は K-761 の試験が見る
     const empty = await app.request(`http://localhost${X}/agent/attachments`, {
       method: "POST",
       headers: H,

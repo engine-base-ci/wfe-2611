@@ -193,11 +193,12 @@ describe("K-145 画面の口（ログインの要る前の道すじ）の id は
 });
 
 describe("K-145 PC の口（x-bridge-session）の id も同じ部品で確かめる", () => {
-  it("K145-API-004 ask・answer・partial・steers・answer2・code・check-result の job_id、entries の conversation_id・job_id、attachment の job_id・attachment_id、credentials/resolve の job_id・credential_id が形違いなら 422・その欄。出来事・証跡は増えない（形違いの id と印の順は K145-API-018）", async () => {
+  it("K145-API-004 ask・answer・partial・steers・answer2・code・check-result の job_id、credentials/resolve の job_id・credential_id が形違いなら 422・その欄。出来事・証跡は増えない（形違いの id と印の順は K145-API-018）", async () => {
     const r = await ready();
     const job = await newJob(r, "running");
     const events = await eventsOf(job.job_id);
     const audits = await count("select count(*) as n from audit_events where tenant_id = $1", [r.tenant]);
+    // K-765：entries・attachment は契約の口へ移り前の道すじから外した（契約の口の id の形は K-760・K-761 の試験と生成の試験が見る）
     const cases: [string, string, (bad: string) => unknown][] = [
       ["/bridge/ask", "job_id", (bad) => ({ job_id: bad, request_id: "r1", tool: "Bash", summary: "ls" })],
       ["/bridge/answer", "job_id", (bad) => ({ job_id: bad, request_id: "r1" })],
@@ -206,10 +207,6 @@ describe("K-145 PC の口（x-bridge-session）の id も同じ部品で確か�
       ["/bridge/answer2", "job_id", (bad) => ({ job_id: bad, request_id: "r1" })],
       ["/bridge/code", "job_id", (bad) => ({ job_id: bad, request_id: "r1" })],
       ["/bridge/credentials/check-result", "job_id", (bad) => ({ job_id: bad, state: "ok" })],
-      ["/bridge/entries", "conversation_id", (bad) => ({ conversation_id: bad, entries: [] })],
-      ["/bridge/entries", "job_id", (bad) => ({ conversation_id: job.conversation_id, job_id: bad, entries: [] })],
-      ["/bridge/attachment", "job_id", (bad) => ({ job_id: bad, attachment_id: randomUUID() })],
-      ["/bridge/attachment", "attachment_id", (bad) => ({ job_id: job.job_id, attachment_id: bad })],
       ["/bridge/credentials/resolve", "job_id", (bad) => ({ job_id: bad, credential_id: randomUUID() })],
       ["/bridge/credentials/resolve", "credential_id", (bad) => ({ job_id: job.job_id, credential_id: bad })],
     ];
@@ -227,19 +224,22 @@ describe("K-145 PC の口（x-bridge-session）の id も同じ部品で確か�
     const r = await ready();
     const events = await count("select count(*) as n from bridge_job_events where tenant_id = $1", [r.tenant]);
     for (const bad of BAD_PATH_IDS) {
-      const x = await post("/bridge/mirror-targets", {}, { "x-bridge-session": bad });
+      const x = await post("/bridge/steers", { job_id: randomUUID() }, { "x-bridge-session": bad }); // K-765：mirror-targets は前の道すじから外したので、鍵だけで答えが決まる別の PC の口で見る
       expect(x.status, `鍵=${JSON.stringify(bad)}`).toBe(401);
       expect((await jsonOf(x)).code).toBe("UNAUTHENTICATED");
     }
     for (const key of [randomUUID(), "00000000-0000-4000-8000-000000000000", `kpc_${"a".repeat(43)}`]) {
-      const x = await post("/bridge/mirror-targets", {}, { "x-bridge-session": key });
+      const x = await post("/bridge/steers", { job_id: randomUUID() }, { "x-bridge-session": key });
       expect(x.status, `鍵=${key}`).toBe(410);
       expect((await jsonOf(x)).code).toBe("SESSION_GONE");
     }
     // 外した直後（0 秒）
-    expect((await post("/bridge/mirror-targets", {}, r.B)).status).toBe(200);
+    expect(
+      (await post("/bridge/steers", { job_id: randomUUID() }, r.B)).status,
+      "外す前は鍵が通る（無い仕事なので 404）",
+    ).toBe(404);
     expect((await post("/agent/bridge-revoke", { session_id: r.sid }, r.H)).status).toBe(200);
-    const gone = await post("/bridge/mirror-targets", {}, r.B);
+    const gone = await post("/bridge/steers", { job_id: randomUUID() }, r.B);
     expect(gone.status).toBe(410);
     expect(await count("select count(*) as n from bridge_job_events where tenant_id = $1", [r.tenant])).toBe(events);
   }, 60_000);
