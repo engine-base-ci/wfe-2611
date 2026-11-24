@@ -111,7 +111,11 @@ const ticket = async (w: World, scope: string, o: { assignee?: string; deleted?:
     )
   ).rows[0]!.id;
 /** ゲストのグループを 1 つ作る（届け先は同じ会社のいちばん上のグループ。別の会社に作るときは scope にその会社のいちばん上のグループを渡す） */
-const gg = async (w: World, name: string, o: { tenant?: string; scope?: string; deleted?: boolean } = {}): Promise<string> =>
+const gg = async (
+  w: World,
+  name: string,
+  o: { tenant?: string; scope?: string; deleted?: boolean } = {},
+): Promise<string> =>
   (
     await f.admin.query<{ id: string }>(
       "insert into guest_groups (tenant_id, name, request_scope_id, deleted_at) values ($1, $2, $3, $4) returning id",
@@ -125,21 +129,33 @@ const guest = async (w: World, name: string, g: string): Promise<Person> => {
     "insert into tenant_memberships (tenant_id, member_id, auth_user_id, role, status) values ($1, $2, null, 'requester', 'active')",
     [w.tenantId, p.id],
   );
-  await f.admin.query("insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)", [w.tenantId, g, p.id]);
+  await f.admin.query("insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)", [
+    w.tenantId,
+    g,
+    p.id,
+  ]);
   return p;
 };
 const get = (id: string, p: Person | null, role: "member" | "client" = "member") =>
   f.req("GET", `/tickets/${id}/guest-shares`, p ? { headers: f.as(p, role) } : {});
 const patch = (id: string, body: unknown, p: Person | null, role: "member" | "client" = "member") =>
   f.req("PATCH", `/tickets/${id}/guest-shares`, { body, ...(p ? { headers: f.as(p, role) } : {}) });
-const sharedOf = async (r: Response): Promise<Share[]> =>
-  ((await asJson(r)).data as { shared: Share[] }).shared;
+const sharedOf = async (r: Response): Promise<Share[]> => ((await asJson(r)).data as { shared: Share[] }).shared;
 const n = async (sql: string, p: unknown[] = []) => Number((await f.admin.query<{ n: string }>(sql, p)).rows[0]!.n);
 const active = (t: string) =>
   n("select count(*) as n from ticket_guest_shares where ticket_id = $1 and deleted_at is null", [t]);
-const asGuest = (w: World, p: Person): TenantContext => ({ tenantId: w.tenantId, userId: p.id, role: "client", stepUpAt: null });
+const asGuest = (w: World, p: Person): TenantContext => ({
+  tenantId: w.tenantId,
+  userId: p.id,
+  role: "client",
+  stepUpAt: null,
+});
 const guestSees = async (w: World, p: Person, t: string): Promise<number> =>
-  withTenant(f.pool, asGuest(w, p), async (cl) => (await cl.query("select id from tickets where id = $1", [t])).rowCount ?? 0);
+  withTenant(
+    f.pool,
+    asGuest(w, p),
+    async (cl) => (await cl.query("select id from tickets where id = $1", [t])).rowCount ?? 0,
+  );
 async function failOn(table: string, cond: string, fn: () => Promise<void>): Promise<void> {
   const name = `k881_fail_${randomUUID().replaceAll("-", "")}`;
   await f.admin.query(
@@ -167,11 +183,19 @@ describe("K-881 見せる相手を読む（listTicketGuestShares）", () => {
       "insert into invitations (tenant_id, email, scope_id, role_id, token_hash, expires_at, guest_group_id) values ($1, $2, null, 'requester', $3, now() + interval '7 days', $4)",
       [w.tenantId, `pending-${randomUUID().slice(0, 6)}@guest.example`, randomUUID(), a],
     );
-    for (const g of [b, a]) await f.admin.query("insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id, shared_by) values ($1, $2, $3, $4)", [w.tenantId, t, g, w.boss.id]);
+    for (const g of [b, a])
+      await f.admin.query(
+        "insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id, shared_by) values ($1, $2, $3, $4)",
+        [w.tenantId, t, g, w.boss.id],
+      );
     const r = await get(t, w.boss);
     expect(r.status, await r.clone().text()).toBe(200);
     expect(r.headers.get("cache-control") ?? "").toContain("no-store");
-    const d = (await asJson(r)).data as { shared: Share[]; choices: { id: string; name: string; summary: string }[]; can_change: boolean };
+    const d = (await asJson(r)).data as {
+      shared: Share[];
+      choices: { id: string; name: string; summary: string }[];
+      can_change: boolean;
+    };
     expect(Object.keys(d).sort()).toEqual(["can_change", "choices", "shared"]);
     expect(d.can_change).toBe(true);
     expect(d.shared).toEqual([
@@ -186,7 +210,11 @@ describe("K-881 見せる相手を読む（listTicketGuestShares）", () => {
     const t = await ticket(w, w.g1);
     expect((await asJson(await get(t, w.boss))).data).toEqual({ shared: [], choices: [], can_change: true });
     const g = await gg(w, "唯一の社");
-    expect((await asJson(await get(t, w.boss))).data).toEqual({ shared: [], choices: [{ id: g, name: "唯一の社", summary: NO_GUESTS }], can_change: true });
+    expect((await asJson(await get(t, w.boss))).data).toEqual({
+      shared: [],
+      choices: [{ id: g, name: "唯一の社", summary: NO_GUESTS }],
+      can_change: true,
+    });
   });
 
   it("K881-API-003 読める人の範囲：書ける人（全体・そのグループ）は choices 付き・読むだけの人は shared だけで choices は空・見えない人と別の会社の人は 404（NOT_FOUND）・ゲストの文脈は 403・ログインしていない人は 401", async () => {
@@ -221,7 +249,12 @@ describe("K-881 見せる相手を付け外しする（updateTicketGuestShares�
     const r = await patch(t, { add: [b, a] }, w.boss);
     expect(r.status, await r.clone().text()).toBe(200);
     expect((await sharedOf(r)).map((x) => x.guest_group_id)).toEqual([a, b]);
-    const rows = (await f.admin.query("select tenant_id, ticket_id, shared_by from ticket_guest_shares where ticket_id = $1 and deleted_at is null", [t])).rows;
+    const rows = (
+      await f.admin.query(
+        "select tenant_id, ticket_id, shared_by from ticket_guest_shares where ticket_id = $1 and deleted_at is null",
+        [t],
+      )
+    ).rows;
     expect(rows).toHaveLength(2);
     for (const x of rows) expect(x).toEqual({ tenant_id: w.tenantId, ticket_id: t, shared_by: w.boss.id });
   });
@@ -233,7 +266,12 @@ describe("K-881 見せる相手を付け外しする（updateTicketGuestShares�
     await patch(t, { add: [a, b] }, w.boss);
     const r = await patch(t, { remove: [a] }, w.boss);
     expect((await sharedOf(r)).map((x) => x.guest_group_id)).toEqual([b]);
-    const rows = (await f.admin.query<{ guest_group_id: string; deleted_at: Date | null }>("select guest_group_id, deleted_at from ticket_guest_shares where ticket_id = $1", [t])).rows;
+    const rows = (
+      await f.admin.query<{ guest_group_id: string; deleted_at: Date | null }>(
+        "select guest_group_id, deleted_at from ticket_guest_shares where ticket_id = $1",
+        [t],
+      )
+    ).rows;
     expect(rows.find((x) => x.guest_group_id === a)!.deleted_at).not.toBeNull();
     expect(rows.find((x) => x.guest_group_id === b)!.deleted_at).toBeNull();
   });
@@ -368,7 +406,12 @@ describe("K-881 見せる相手を付け外しする（updateTicketGuestShares�
     await patch(t, { add: [a] }, w.boss);
     await patch(t, { remove: [b] }, w.boss);
     const ev = async (action: string) =>
-      (await f.admin.query<{ payload: Record<string, unknown> }>("select payload from audit_events where tenant_id = $1 and action = $2 and target_id = $3", [w.tenantId, action, t])).rows;
+      (
+        await f.admin.query<{ payload: Record<string, unknown> }>(
+          "select payload from audit_events where tenant_id = $1 and action = $2 and target_id = $3",
+          [w.tenantId, action, t],
+        )
+      ).rows;
     const added = await ev("ticket.guest_share_added");
     const removed = await ev("ticket.guest_share_removed");
     expect(added.map((x) => x.payload["guest_group_id"]).sort()).toEqual([a, b].sort());
@@ -404,7 +447,12 @@ describe("K-881 見せる相手を付け外しする（updateTicketGuestShares�
       ).rows;
     const mailsBefore = mails.length;
     expect((await patch(t, { add: [a] }, w.boss)).status).toBe(200);
-    expect([(await inbox(a1)).length, (await inbox(a2)).length, (await inbox(b1)).length, (await inbox(stopped)).length]).toEqual([1, 1, 0, 0]);
+    expect([
+      (await inbox(a1)).length,
+      (await inbox(a2)).length,
+      (await inbox(b1)).length,
+      (await inbox(stopped)).length,
+    ]).toEqual([1, 1, 0, 0]);
     const payload = (await inbox(a1))[0]!.payload;
     expect(Object.keys(payload).sort()).toEqual(["number", "ticket_id", "title", "url"]);
     expect(payload["ticket_id"]).toBe(t);
@@ -426,7 +474,18 @@ describe("K-881 DB：表と行の守り", () => {
       )
     ).rows.map((r) => r.column_name);
     expect(cols).toEqual(
-      ["created_at", "created_by", "deleted_at", "guest_group_id", "id", "shared_by", "tenant_id", "ticket_id", "updated_at", "updated_by"].sort(),
+      [
+        "created_at",
+        "created_by",
+        "deleted_at",
+        "guest_group_id",
+        "id",
+        "shared_by",
+        "tenant_id",
+        "ticket_id",
+        "updated_at",
+        "updated_by",
+      ].sort(),
     );
   });
 
@@ -446,7 +505,10 @@ describe("K-881 DB：表と行の守り", () => {
     const g = await gg(w, "自社のグループ");
     const put = async (tenant: string, tid: string, gid: string) => {
       try {
-        await f.admin.query("insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id) values ($1, $2, $3)", [tenant, tid, gid]);
+        await f.admin.query(
+          "insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id) values ($1, $2, $3)",
+          [tenant, tid, gid],
+        );
         return "ok";
       } catch (e) {
         return String((e as { code?: unknown }).code);
@@ -461,10 +523,23 @@ describe("K-881 DB：表と行の守り", () => {
     const w = await world();
     const t = await ticket(w, w.g1);
     const g = await gg(w, "Ａ社");
-    await f.admin.query("insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id) values ($1, $2, $3)", [w.tenantId, t, g]);
-    const ctx = (p: Person, tenantId = w.tenantId): TenantContext => ({ tenantId, userId: p.id, role: "member", stepUpAt: null });
+    await f.admin.query("insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id) values ($1, $2, $3)", [
+      w.tenantId,
+      t,
+      g,
+    ]);
+    const ctx = (p: Person, tenantId = w.tenantId): TenantContext => ({
+      tenantId,
+      userId: p.id,
+      role: "member",
+      stepUpAt: null,
+    });
     const rows = (p: Person, tenantId?: string) =>
-      withTenant(f.pool, ctx(p, tenantId), async (cl) => (await cl.query("select id from ticket_guest_shares where ticket_id = $1", [t])).rowCount ?? 0);
+      withTenant(
+        f.pool,
+        ctx(p, tenantId),
+        async (cl) => (await cl.query("select id from ticket_guest_shares where ticket_id = $1", [t])).rowCount ?? 0,
+      );
     expect(await rows(w.boss)).toBe(1);
     expect(await rows(w.viewer)).toBe(1);
     expect(await rows(w.e2)).toBe(0);
@@ -474,7 +549,11 @@ describe("K-881 DB：表と行の守り", () => {
     let denied = false;
     try {
       await withTenant(f.pool, ctx(w.viewer), (cl) =>
-        cl.query("insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id) values ($1, $2, $3)", [w.tenantId, t, g]),
+        cl.query("insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id) values ($1, $2, $3)", [
+          w.tenantId,
+          t,
+          g,
+        ]),
       );
     } catch (e) {
       denied = /row-level security|permission denied/.test(String(e));
@@ -573,7 +652,10 @@ describe("K-881 ゲストのグループを消すとき・依頼から作った�
     await patch(t2, { add: [a] }, w.boss);
     expect([await guestSees(w, ga, t1), await guestSees(w, ga, t2), await guestSees(w, gb, t1)]).toEqual([1, 1, 1]);
     const editor = await f.person(w.tenantId, w.root, { name: "メンバーを直す人" });
-    await f.admin.query("insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'members', null, 'edit')", [w.tenantId, editor.id]);
+    await f.admin.query(
+      "insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'members', null, 'edit')",
+      [w.tenantId, editor.id],
+    );
     const call = (p: Person) =>
       withTenant(f.pool, { tenantId: w.tenantId, userId: p.id, role: "member", stepUpAt: null }, async (cl) =>
         Number((await cl.query<{ v: number }>("select app.ticket_guest_shares_drop_group($1) as v", [a])).rows[0]!.v),
@@ -581,9 +663,18 @@ describe("K-881 ゲストのグループを消すとき・依頼から作った�
     await expect(call(w.boss)).rejects.toMatchObject({ code: "42501" });
     expect(await call(editor)).toBe(2);
     expect([await guestSees(w, ga, t1), await guestSees(w, ga, t2), await guestSees(w, gb, t1)]).toEqual([0, 0, 1]);
-    expect(await n("select count(*) as n from ticket_guest_shares where guest_group_id = $1 and deleted_at is null", [a])).toBe(0);
-    expect(await n("select count(*) as n from ticket_guest_shares where guest_group_id = $1 and deleted_at is null", [b])).toBe(1);
-    expect(await n("select count(*) as n from audit_events where tenant_id = $1 and action = 'ticket.guest_share_removed' and payload->>'guest_group_id' = $2", [w.tenantId, a])).toBe(2);
+    expect(
+      await n("select count(*) as n from ticket_guest_shares where guest_group_id = $1 and deleted_at is null", [a]),
+    ).toBe(0);
+    expect(
+      await n("select count(*) as n from ticket_guest_shares where guest_group_id = $1 and deleted_at is null", [b]),
+    ).toBe(1);
+    expect(
+      await n(
+        "select count(*) as n from audit_events where tenant_id = $1 and action = 'ticket.guest_share_removed' and payload->>'guest_group_id' = $2",
+        [w.tenantId, a],
+      ),
+    ).toBe(2);
     expect(await call(editor)).toBe(0);
   });
 
@@ -595,7 +686,10 @@ describe("K-881 ゲストのグループを消すとき・依頼から作った�
     await patch(t1, { add: [a] }, w.boss);
     await patch(t2, { add: [a] }, w.boss);
     const editor = await f.person(w.tenantId, w.root, { name: "メンバーを直す人" });
-    await f.admin.query("insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'members', null, 'edit')", [w.tenantId, editor.id]);
+    await f.admin.query(
+      "insert into permissions (tenant_id, grantee_member_id, target_kind_id, scope_id, ability_id) values ($1, $2, 'members', null, 'edit')",
+      [w.tenantId, editor.id],
+    );
     await failOn("audit_events", "new.action = 'ticket.guest_share_removed'", async () => {
       await expect(
         withTenant(f.pool, { tenantId: w.tenantId, userId: editor.id, role: "member", stepUpAt: null }, (cl) =>
@@ -603,7 +697,9 @@ describe("K-881 ゲストのグループを消すとき・依頼から作った�
         ),
       ).rejects.toThrow(/K881 試験の失敗/);
     });
-    expect(await n("select count(*) as n from ticket_guest_shares where guest_group_id = $1 and deleted_at is null", [a])).toBe(2);
+    expect(
+      await n("select count(*) as n from ticket_guest_shares where guest_group_id = $1 and deleted_at is null", [a]),
+    ).toBe(2);
     expect([await guestSees(w, ga, t1), await guestSees(w, ga, t2)]).toEqual([1, 1]);
   });
 

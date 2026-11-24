@@ -49,7 +49,16 @@ const gitGrepFiles = (args: string[]): string[] =>
 const concrete = (path: string): string => path.replace("{id}", "0193c5a0-0000-7000-8000-00000000d001");
 
 /** 残す口：先方の場所のほかの口・依頼の口 */
-const KEPT_OPS = ["getPortalHome", "createPortalRequest", "getPortalRequest", "postPortalRequestMessage", "uploadPortalAttachment", "getPortalTicket", "listPortalNotices", "listClientRequests"];
+const KEPT_OPS = [
+  "getPortalHome",
+  "createPortalRequest",
+  "getPortalRequest",
+  "postPortalRequestMessage",
+  "uploadPortalAttachment",
+  "getPortalTicket",
+  "listPortalNotices",
+  "listClientRequests",
+];
 
 let f: Fixture;
 let writer: Person;
@@ -65,7 +74,10 @@ afterAll(async () => {
 describe("K-926 検収の口を契約から外す", () => {
   it("K926-API-001 外した 4 の道は道ごと無い：直に呼ぶと 404（501 でない）・何も起きない（社内の人の文脈でも先方の場所の道でも）", async () => {
     for (const [op, method, path] of ACCEPT_OPS) {
-      const r = await f.req(method, concrete(path), { headers: writer.auth, ...(method === "GET" ? {} : { body: {} }) });
+      const r = await f.req(method, concrete(path), {
+        headers: writer.auth,
+        ...(method === "GET" ? {} : { body: {} }),
+      });
       const text = await r.clone().text();
       expect(r.status, `${op} ${method} ${path}：${text}`).toBe(404);
       expect(text, `${op} の名前が体に出ない`).not.toContain(op);
@@ -114,7 +126,12 @@ describe("K-926 検収の口を契約から外す", () => {
   it("K926-API-006 親の md：K-71.md の apis に外した操作 ID が無く、tests に検収の 4 つの生成の試験（post_tickets_id_acceptances・post_acceptances_id_remind・get_portal_acceptances_id・post_portal_acceptances_id_answer）が無い。依頼の生成の試験は残る", () => {
     const list = (key: "apis" | "tests"): string[] => {
       const m = new RegExp(`^${key}:\\s*\\[(.*)\\]\\s*$`, "m").exec(read("11_tickets", "K-71.md"));
-      return m ? m[1]!.split(",").map((x) => x.trim()).filter(Boolean) : [];
+      return m
+        ? m[1]!
+            .split(",")
+            .map((x) => x.trim())
+            .filter(Boolean)
+        : [];
     };
     expect(list("apis").filter((x) => GONE_IDS.includes(x))).toEqual([]);
     const gone = ACCEPT_OPS.map(([, m, p]) => testFile(m, p));
@@ -123,7 +140,8 @@ describe("K-926 検収の口を契約から外す", () => {
   });
 
   it("K926-API-007 文書：08_取引先とクライアントの場所.md と 01_チケット.md に、検収の道（`POST /tickets/:id/acceptances`・`POST /acceptances/:id/remind`・`GET /portal/acceptances/:id`・`POST /portal/acceptances/:id/answer`）の行が無い。依頼・クライアントの場所のほかの行は残る", () => {
-    const rx = /(POST \/tickets\/(:id|\{id\})\/acceptances|POST \/acceptances\/(:id|\{id\})\/remind|GET \/portal\/acceptances\/(:id|\{id\})|POST \/portal\/acceptances\/(:id|\{id\})\/answer)/;
+    const rx =
+      /(POST \/tickets\/(:id|\{id\})\/acceptances|POST \/acceptances\/(:id|\{id\})\/remind|GET \/portal\/acceptances\/(:id|\{id\})|POST \/portal\/acceptances\/(:id|\{id\})\/answer)/;
     const doc = read("08_api", "phase1", "08_取引先とクライアントの場所.md");
     expect(doc).not.toMatch(rx);
     expect(read("08_api", "phase1", "01_チケット.md")).not.toMatch(rx);
@@ -132,7 +150,16 @@ describe("K-926 検収の口を契約から外す", () => {
   });
 
   it("K926-API-008 コードと検査の字：apps/api/src（routes を除く）・apps/web・apps/bridge に外した 4 の操作 ID が無く、row_rules.mjs の assignee の言葉から acceptances が外れ、build_functional.py の通知の口の表（_NOTIFY_OPS）から requestAcceptance が外れる", () => {
-    const hit = gitGrepFiles(["-w", "-E", GONE_IDS.join("|"), "--", "apps/api/src", "apps/web", "apps/bridge", ":!apps/api/src/routes/*"]);
+    const hit = gitGrepFiles([
+      "-w",
+      "-E",
+      GONE_IDS.join("|"),
+      "--",
+      "apps/api/src",
+      "apps/web",
+      "apps/bridge",
+      ":!apps/api/src/routes/*",
+    ]);
     expect(hit, "外した操作 ID を書いているコード").toEqual([]);
     expect(read("scripts", "ci", "row_rules.mjs")).not.toMatch(/acceptances: /);
     expect(read("05_flow", "build_functional.py")).not.toContain("requestAcceptance");

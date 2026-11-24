@@ -19,7 +19,19 @@ import { createRepository } from "@kaname/db/repository";
 import { ObjectStore, type StorageDriver } from "@kaname/storage";
 import { localDriver } from "@kaname/storage/local";
 import { makeFixture, type Fixture } from "../fixture.js";
-import { asG, asJson, asM, count, failOn, guest, hasNoDetail, useHooks, world, type Json, type P } from "./portal-world.js";
+import {
+  asG,
+  asJson,
+  asM,
+  count,
+  failOn,
+  guest,
+  hasNoDetail,
+  useHooks,
+  world,
+  type Json,
+  type P,
+} from "./portal-world.js";
 
 let f: Fixture;
 let objects: ObjectStore;
@@ -39,7 +51,10 @@ beforeAll(async () => {
       return real.delete(k);
     },
   };
-  objects = new ObjectStore(await createRepository(f.pool), driver, { signingSecret: "k909-test-files", maxBytes: 5 * 1024 * 1024 });
+  objects = new ObjectStore(await createRepository(f.pool), driver, {
+    signingSecret: "k909-test-files",
+    maxBytes: 5 * 1024 * 1024,
+  });
   await useHooks(f, "portal-attachment", { objects });
 }, 60_000);
 afterAll(async () => {
@@ -55,8 +70,13 @@ const PDF = (size = 1000): Uint8Array => {
 };
 const upload = (p: P | null, body: unknown, role: "client" | "member" = "client") =>
   f.req("POST", "/portal/attachments", { body, ...(p ? { headers: role === "client" ? asG(f, p) : asM(f, p) } : {}) });
-const file = (name: string, bytes: Uint8Array | string = PDF(), type = "application/pdf") => ({ name, content_type: type, data: b64(bytes) });
-const drafts = (p: P) => count(f, "attachments", "owner_type = 'portal_draft' and owner_id = $1 and deleted_at is null", [p.id]);
+const file = (name: string, bytes: Uint8Array | string = PDF(), type = "application/pdf") => ({
+  name,
+  content_type: type,
+  data: b64(bytes),
+});
+const drafts = (p: P) =>
+  count(f, "attachments", "owner_type = 'portal_draft' and owner_id = $1 and deleted_at is null", [p.id]);
 const code = async (r: Response): Promise<string> => String((await asJson(r))["code"]);
 
 describe("K-909 添付を足す（uploadPortalAttachment）", () => {
@@ -69,13 +89,35 @@ describe("K-909 添付を足す（uploadPortalAttachment）", () => {
     const d = (await asJson(r)).data as { id: string; name: string };
     expect(Object.keys(d).sort()).toEqual(["id", "name"]);
     expect(d.name).toBe("報告書.pdf");
-    const row = (await f.admin.query("select owner_type, owner_id, scope_id, name, mime, size::int as size, storage_ref, scanned_at is not null as scanned, created_by from attachments where id = $1", [d.id])).rows[0]!;
-    expect(row).toMatchObject({ owner_type: "portal_draft", owner_id: a.id, scope_id: w.reqScope, name: "報告書.pdf", mime: "application/pdf", size: 1234, scanned: true, created_by: a.id });
+    const row = (
+      await f.admin.query(
+        "select owner_type, owner_id, scope_id, name, mime, size::int as size, storage_ref, scanned_at is not null as scanned, created_by from attachments where id = $1",
+        [d.id],
+      )
+    ).rows[0]!;
+    expect(row).toMatchObject({
+      owner_type: "portal_draft",
+      owner_id: a.id,
+      scope_id: w.reqScope,
+      name: "報告書.pdf",
+      mime: "application/pdf",
+      size: 1234,
+      scanned: true,
+      created_by: a.id,
+    });
     expect(String(row["storage_ref"])).toMatch(new RegExp(`^tenants/${w.tenantId}/`));
-    const got = await objects.get({ tenantId: w.tenantId, userId: a.id, role: "client", stepUpAt: null }, String(row["storage_ref"]));
+    const got = await objects.get(
+      { tenantId: w.tenantId, userId: a.id, role: "client", stepUpAt: null },
+      String(row["storage_ref"]),
+    );
     expect(got.status).toBe("done");
     if (got.status === "done") expect(Buffer.from(got.value.body).equals(Buffer.from(bytes))).toBe(true);
-    const ev = (await f.admin.query<{ payload: Json }>("select payload from audit_events where tenant_id = $1 and action = 'portal.attachment_uploaded'", [w.tenantId])).rows;
+    const ev = (
+      await f.admin.query<{ payload: Json }>(
+        "select payload from audit_events where tenant_id = $1 and action = 'portal.attachment_uploaded'",
+        [w.tenantId],
+      )
+    ).rows;
     expect(ev).toHaveLength(1);
     expect(Object.keys(ev[0]!.payload).sort()).toEqual(["attachment_id", "size"]);
   });
@@ -100,14 +142,34 @@ describe("K-909 添付を足す（uploadPortalAttachment）", () => {
     const w = await world(f, "003");
     const a = await guest(f, w, "山田", w.gA);
     const puts = spy.puts;
-    for (const ext of ["exe", "BAT", "cmd", "com", "msi", "scr", "ps1", "vbs", "js", "jar", "sh", "app", "dmg", "apk", "dll", "bin", "pif", "lnk"]) {
+    for (const ext of [
+      "exe",
+      "BAT",
+      "cmd",
+      "com",
+      "msi",
+      "scr",
+      "ps1",
+      "vbs",
+      "js",
+      "jar",
+      "sh",
+      "app",
+      "dmg",
+      "apk",
+      "dll",
+      "bin",
+      "pif",
+      "lnk",
+    ]) {
       const r = await upload(a, file(`x.${ext}`));
       expect(r.status, ext).toBe(422);
       expect(await code(r), ext).toBe("E-GST-182");
     }
     expect((await upload(a, file("報告書.pdf.exe"))).status).toBe(422);
     expect(spy.puts).toBe(puts);
-    for (const name of ["a.pdf", "b.png", "c.docx", "d.xlsx", "e.txt"]) expect((await upload(a, file(name, `text ${name}`))).status, name).toBe(201);
+    for (const name of ["a.pdf", "b.png", "c.docx", "d.xlsx", "e.txt"])
+      expect((await upload(a, file(name, `text ${name}`))).status, name).toBe(201);
     expect(await drafts(a)).toBe(5);
   });
 
@@ -116,7 +178,9 @@ describe("K-909 添付を足す（uploadPortalAttachment）", () => {
     const a = await guest(f, w, "山田", w.gA);
     const puts = spy.puts;
     const heads: [string, Uint8Array][] = [
-      ["MZ", Buffer.from("MZ\x90\x00\x03")], ["ELF", Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1])], ["shebang", Buffer.from("#!/bin/sh\necho hi\n")],
+      ["MZ", Buffer.from("MZ\x90\x00\x03")],
+      ["ELF", Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1])],
+      ["shebang", Buffer.from("#!/bin/sh\necho hi\n")],
       ["Mach-O", Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 7, 0, 0, 1])],
     ];
     for (const [label, head] of heads) {
@@ -126,15 +190,28 @@ describe("K-909 添付を足す（uploadPortalAttachment）", () => {
     }
     expect(spy.puts).toBe(puts);
     expect((await upload(a, file("a.pdf", PDF()))).status).toBe(201);
-    expect((await upload(a, file("b.png", Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "image/png")).status).toBe(201);
+    expect(
+      (await upload(a, file("b.png", Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "image/png"))
+        .status,
+    ).toBe(201);
   });
 
   it("K909-API-005 名前：日本語・記号・同じ名前を 2 回は通る（2 行できる）。200 字ちょうどは通り 201 字は 422。空・空白だけ・/ や \\ を含む・制御文字を含むは 422（欄 name）。前後の空白は取る", async () => {
     const w = await world(f, "005");
     const a = await guest(f, w, "山田", w.gA);
-    for (const name of ["見積書（最終）#2.pdf", "同じ名前.pdf", "同じ名前.pdf", `${"あ".repeat(196)}.pdf`]) expect((await upload(a, file(name))).status, name).toBe(201);
+    for (const name of ["見積書（最終）#2.pdf", "同じ名前.pdf", "同じ名前.pdf", `${"あ".repeat(196)}.pdf`])
+      expect((await upload(a, file(name))).status, name).toBe(201);
     expect(await drafts(a)).toBe(4);
-    for (const bad of [`${"あ".repeat(197)}.pdf`, "", "   ", "../ひみつ.pdf", "a\\b.pdf", "a/b.pdf", "改\n行.pdf", "x\u0000.pdf"]) {
+    for (const bad of [
+      `${"あ".repeat(197)}.pdf`,
+      "",
+      "   ",
+      "../ひみつ.pdf",
+      "a\\b.pdf",
+      "a/b.pdf",
+      "改\n行.pdf",
+      "x\u0000.pdf",
+    ]) {
       const r = await upload(a, file(bad));
       expect(r.status, JSON.stringify(bad)).toBe(422);
       expect(JSON.stringify(await asJson(r))).toContain("name");
@@ -147,9 +224,17 @@ describe("K-909 添付を足す（uploadPortalAttachment）", () => {
     const puts = spy.puts;
     const base = file("a.pdf");
     const bad: unknown[] = [
-      { ...base, data: "これはbase64ではない!!" }, { ...base, content_type: "pdf" }, { ...base, content_type: `a/${"b".repeat(100)}` },
-      { name: "a.pdf", data: base.data }, { content_type: "application/pdf", data: base.data }, { name: "a.pdf", content_type: "application/pdf" },
-      { ...base, owner_id: a.id }, { ...base, scope_id: w.reqScope }, { ...base, name: 5 }, {}, "text",
+      { ...base, data: "これはbase64ではない!!" },
+      { ...base, content_type: "pdf" },
+      { ...base, content_type: `a/${"b".repeat(100)}` },
+      { name: "a.pdf", data: base.data },
+      { content_type: "application/pdf", data: base.data },
+      { name: "a.pdf", content_type: "application/pdf" },
+      { ...base, owner_id: a.id },
+      { ...base, scope_id: w.reqScope },
+      { ...base, name: 5 },
+      {},
+      "text",
     ];
     for (const b of bad) expect((await upload(a, b)).status, JSON.stringify(b).slice(0, 60)).toBe(422);
     expect(spy.puts).toBe(puts);
@@ -160,7 +245,8 @@ describe("K-909 添付を足す（uploadPortalAttachment）", () => {
     const w = await world(f, "007");
     const [a, b] = [await guest(f, w, "甲", w.gA), await guest(f, w, "乙", w.gA)];
     const ids: string[] = [];
-    for (let i = 0; i < 5; i += 1) ids.push(((await asJson(await upload(a, file(`${i}.pdf`)))).data as { id: string }).id);
+    for (let i = 0; i < 5; i += 1)
+      ids.push(((await asJson(await upload(a, file(`${i}.pdf`)))).data as { id: string }).id);
     const puts = spy.puts;
     const r = await upload(a, file("六つ目.pdf"));
     expect(r.status).toBe(422);
@@ -168,7 +254,10 @@ describe("K-909 添付を足す（uploadPortalAttachment）", () => {
     expect(hasNoDetail(await asJson(r))).toBe(true);
     expect(spy.puts).toBe(puts);
     expect((await upload(b, file("乙の一つ目.pdf"))).status).toBe(201); // ほかの人の分は数えない
-    await f.admin.query("update attachments set owner_type = 'client_request', owner_id = gen_random_uuid() where id = $1", [ids[0]]); // 依頼に付いた
+    await f.admin.query(
+      "update attachments set owner_type = 'client_request', owner_id = gen_random_uuid() where id = $1",
+      [ids[0]],
+    ); // 依頼に付いた
     await f.admin.query("update attachments set deleted_at = now() where id = $1", [ids[1]]); // 消した
     expect((await upload(a, file("空いた 1.pdf"))).status).toBe(201);
     expect((await upload(a, file("空いた 2.pdf"))).status).toBe(201);
@@ -184,8 +273,14 @@ describe("K-909 添付を足す（uploadPortalAttachment）", () => {
     expect((await upload(free, file("a.pdf"))).status).toBe(403);
     const cuts: [string, (id: string) => Promise<unknown>][] = [
       ["抜けた", (id) => f.admin.query("update tenant_memberships set status = 'left' where member_id = $1", [id])],
-      ["止めた", (id) => f.admin.query("update tenant_memberships set status = 'suspended' where member_id = $1", [id])],
-      ["外された", (id) => f.admin.query("update guest_group_members set deleted_at = now() where member_id = $1", [id])],
+      [
+        "止めた",
+        (id) => f.admin.query("update tenant_memberships set status = 'suspended' where member_id = $1", [id]),
+      ],
+      [
+        "外された",
+        (id) => f.admin.query("update guest_group_members set deleted_at = now() where member_id = $1", [id]),
+      ],
     ];
     for (const [label, cut] of cuts) {
       const p = await guest(f, w, label, w.gA);
@@ -228,7 +323,9 @@ describe("K-909 添付を足す（uploadPortalAttachment）", () => {
       spy.fail = false;
     }
     expect(await drafts(a)).toBe(0);
-    expect(await count(f, "audit_events", "tenant_id = $1 and action = 'portal.attachment_uploaded'", [w.tenantId])).toBe(0);
+    expect(
+      await count(f, "audit_events", "tenant_id = $1 and action = 'portal.attachment_uploaded'", [w.tenantId]),
+    ).toBe(0);
     expect((await upload(a, file("戻った.pdf"))).status).toBe(201);
   });
 
@@ -244,7 +341,9 @@ describe("K-909 添付を足す（uploadPortalAttachment）", () => {
     expect(spy.deletes.length).toBe(deletes + 1);
     expect(spy.deletes.at(-1)).toMatch(new RegExp(`^tenants/${w.tenantId}/`));
     expect(await drafts(a)).toBe(0);
-    expect(await count(f, "audit_events", "tenant_id = $1 and action = 'portal.attachment_uploaded'", [w.tenantId])).toBe(0);
+    expect(
+      await count(f, "audit_events", "tenant_id = $1 and action = 'portal.attachment_uploaded'", [w.tenantId]),
+    ).toBe(0);
   });
 
   it("K909-API-012 同時に上げる：4 つある人が 2 つ同時に上げると、1 つは 201・もう 1 つは 422・E-GST-183（5 つを超えない）。置いた後に断られた方のファイルは置き場から消える", async () => {
@@ -264,7 +363,11 @@ describe("K-909 添付を足す（uploadPortalAttachment）", () => {
     const w = await world(f, "013");
     const a = await guest(f, w, "山田", w.gA);
     const [r1, r2] = [await upload(a, file("同じ.pdf")), await upload(a, file("同じ.pdf"))];
-    const refs = (await f.admin.query<{ storage_ref: string }>("select storage_ref from attachments where id = any($1::uuid[])", [[((await asJson(r1)).data as { id: string }).id, ((await asJson(r2)).data as { id: string }).id]])).rows.map((x) => x.storage_ref);
+    const refs = (
+      await f.admin.query<{ storage_ref: string }>("select storage_ref from attachments where id = any($1::uuid[])", [
+        [((await asJson(r1)).data as { id: string }).id, ((await asJson(r2)).data as { id: string }).id],
+      ])
+    ).rows.map((x) => x.storage_ref);
     expect(new Set(refs).size).toBe(2);
     for (const ref of refs) {
       expect(ref).toMatch(new RegExp(`^tenants/${w.tenantId}/`));

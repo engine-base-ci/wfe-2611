@@ -55,7 +55,10 @@ describe("K-913 ゲストの「初めて」の印はホームを開いたとき�
       expect(r.status, q).toBe(422);
       const j = await asJson(r);
       expect(j["code"], q).toBe("VALIDATION_ERROR");
-      expect(((j["details"] as { field: string }[] | undefined) ?? []).map((d) => d.field), q).toContain("visit");
+      expect(
+        ((j["details"] as { field: string }[] | undefined) ?? []).map((d) => d.field),
+        q,
+      ).toContain("visit");
     }
     expect(await marks(w.tenantId, a.id)).toBe(0);
     expect(await firstOf(await home(a, "?visit="))).toBe(true);

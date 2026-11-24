@@ -12,23 +12,52 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
-import { asJson, failOn, guest, hasNoDetail, inbox, mailer, mails, n, NO_SUCH, request, useHooks, world, type Json } from "./requests-world.js";
+import {
+  asJson,
+  failOn,
+  guest,
+  hasNoDetail,
+  inbox,
+  mailer,
+  mails,
+  n,
+  NO_SUCH,
+  request,
+  useHooks,
+  world,
+  type Json,
+} from "./requests-world.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
-const ERRORS = (JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as { errors: { id: string; message: string }[] }).errors;
+const ERRORS = (
+  JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
+    errors: { id: string; message: string }[];
+  }
+).errors;
 const msg = (code: string): string => ERRORS.find((e) => e.id === code)?.message ?? `（errors.json に ${code} が無い）`;
 
 let f: Fixture;
 beforeAll(async () => {
   f = await makeFixture([]);
-  for (const h of ["client-requests-read", "client-requests-route-reply", "client-requests-accept", "client-requests-decline"]) await useHooks(f, h);
+  for (const h of [
+    "client-requests-read",
+    "client-requests-route-reply",
+    "client-requests-accept",
+    "client-requests-decline",
+  ])
+    await useHooks(f, h);
 }, 60_000);
 afterAll(async () => {
   await f?.close();
 });
 
-const decline = (id: string, body: unknown, p: Person | null, role: "member" | "client" = "member", headers: Record<string, string> = {}) =>
-  f.req("POST", `/client_requests/${id}/decline`, { body, headers: { ...(p ? f.as(p, role) : {}), ...headers } });
+const decline = (
+  id: string,
+  body: unknown,
+  p: Person | null,
+  role: "member" | "client" = "member",
+  headers: Record<string, string> = {},
+) => f.req("POST", `/client_requests/${id}/decline`, { body, headers: { ...(p ? f.as(p, role) : {}), ...headers } });
 const refused = async (r: Response, status: number, code: string): Promise<void> => {
   expect(r.status, await r.clone().text()).toBe(status);
   const j = await asJson(r);
@@ -36,20 +65,42 @@ const refused = async (r: Response, status: number, code: string): Promise<void>
   expect(j["message"]).toBe(msg(code));
   expect(hasNoDetail(j)).toBe(true);
 };
-const row = async (rid: string) => (await f.admin.query<{ state: string; decline_reason: string | null; ticket_id: string | null }>("select state, decline_reason, ticket_id from client_requests where id = $1", [rid])).rows[0]!;
-const audit = async (w: { tenantId: string }) => (await f.admin.query<{ payload: Json }>("select payload from audit_events where tenant_id = $1 and action = 'client_request.declined'", [w.tenantId])).rows.map((r) => r.payload);
+const row = async (rid: string) =>
+  (
+    await f.admin.query<{ state: string; decline_reason: string | null; ticket_id: string | null }>(
+      "select state, decline_reason, ticket_id from client_requests where id = $1",
+      [rid],
+    )
+  ).rows[0]!;
+const audit = async (w: { tenantId: string }) =>
+  (
+    await f.admin.query<{ payload: Json }>(
+      "select payload from audit_events where tenant_id = $1 and action = 'client_request.declined'",
+      [w.tenantId],
+    )
+  ).rows.map((r) => r.payload);
 const emailRows = (rid: string) =>
-  f.admin.query<{ sent_at: Date | null; failed_at: Date | null }>("select sent_at, failed_at from notifications where channel_id = 'email' and event_kind_id = 'client_request.declined' and payload->>'request_id' = $1", [rid]);
+  f.admin.query<{ sent_at: Date | null; failed_at: Date | null }>(
+    "select sent_at, failed_at from notifications where channel_id = 'email' and event_kind_id = 'client_request.declined' and payload->>'request_id' = $1",
+    [rid],
+  );
 async function giveEmail(p: Person, email: string): Promise<void> {
   const uid = randomUUID();
-  await f.admin.query('insert into kaname_auth."user" (id, name, email, "emailVerified", "createdAt", "updatedAt", "twoFactorEnabled") values ($1, $2, $3, true, now(), now(), false)', [uid, "ゲスト", email]);
+  await f.admin.query(
+    'insert into kaname_auth."user" (id, name, email, "emailVerified", "createdAt", "updatedAt", "twoFactorEnabled") values ($1, $2, $3, true, now(), now(), false)',
+    [uid, "ゲスト", email],
+  );
   await f.admin.query("update members set auth_user_id = $2 where id = $1", [p.id, uid]);
 }
 async function setup(tag: string, o: { email?: string; state?: "new" | "asking" } = {}) {
   const w = await world(f, tag);
   const a = await guest(f, w, "山田", w.gA);
   if (o.email) await giveEmail(a, o.email);
-  const rid = await request(f, w, w.gA, a, { title: "見積もりの依頼", body: "秘密の依頼本文", state: o.state ?? "new" });
+  const rid = await request(f, w, w.gA, a, {
+    title: "見積もりの依頼",
+    body: "秘密の依頼本文",
+    state: o.state ?? "new",
+  });
   return { w, a, rid };
 }
 const addr = () => `d-${randomUUID().slice(0, 6)}@guest.example`;
@@ -78,7 +129,14 @@ describe("K-895 依頼を断る（declineClientRequest）", () => {
   it("K895-API-003 入力：理由が無い・空・空白だけ・全角空白だけ・数字・知らない欄・uuid でない道の :id はどれも 422・何も変えない・受け箱もメールも 0。全角英数は NFKC の字で入る", async () => {
     const { w, a, rid } = await setup("003", { email: addr() });
     const before = mails.length;
-    for (const b of [{}, { reason: "" }, { reason: "   " }, { reason: "　" }, { reason: 3 }, { reason: "x", state: "new" }]) {
+    for (const b of [
+      {},
+      { reason: "" },
+      { reason: "   " },
+      { reason: "　" },
+      { reason: 3 },
+      { reason: "x", state: "new" },
+    ]) {
       expect((await decline(rid, b, w.staff)).status, JSON.stringify(b)).toBe(422);
     }
     expect((await decline("not-a-uuid", { reason: "x" }, w.staff)).status).toBe(422);
@@ -105,11 +163,22 @@ describe("K-895 依頼を断る（declineClientRequest）", () => {
   it("K895-API-005 守り（権限・見えない依頼）：届け先で edit できる人・管理者は 200。読むだけの人は 403・別のグループの人・消した・別の会社・前の取引先の形・知らない id は 404・E-GST-100・ゲストの文脈は 403・ログインなしは 401・何も変えない", async () => {
     const { w, a, rid } = await setup("005");
     const dead = await request(f, w, w.gA, a, { deleted: true });
-    const client = (await f.admin.query<{ id: string }>("insert into clients (tenant_id, name) values ($1, '前の取引先') returning id", [w.tenantId])).rows[0]!.id;
-    const legacy = (await f.admin.query<{ id: string }>("insert into client_requests (tenant_id, client_id, title) values ($1, $2, '前の形') returning id", [w.tenantId, client])).rows[0]!.id;
+    const client = (
+      await f.admin.query<{ id: string }>(
+        "insert into clients (tenant_id, name) values ($1, '前の取引先') returning id",
+        [w.tenantId],
+      )
+    ).rows[0]!.id;
+    const legacy = (
+      await f.admin.query<{ id: string }>(
+        "insert into client_requests (tenant_id, client_id, title) values ($1, $2, '前の形') returning id",
+        [w.tenantId, client],
+      )
+    ).rows[0]!.id;
     expect((await decline(rid, { reason: "読むだけ" }, w.viewer)).status).toBe(403);
     await refused(await decline(rid, { reason: "別のグループ" }, w.outsider), 404, "E-GST-100");
-    for (const id of [dead, legacy, NO_SUCH]) await refused(await decline(id, { reason: "x" }, w.boss), 404, "E-GST-100");
+    for (const id of [dead, legacy, NO_SUCH])
+      await refused(await decline(id, { reason: "x" }, w.boss), 404, "E-GST-100");
     expect((await decline(rid, { reason: "ゲスト" }, a, "client")).status).toBe(403);
     expect((await decline(rid, { reason: "誰か" }, null)).status).toBe(401);
     expect((await row(rid)).state).toBe("new");
@@ -119,9 +188,17 @@ describe("K-895 依頼を断る（declineClientRequest）", () => {
   it("K895-API-006 断った後の読み（K-892）：一覧で state done・tag 断った・1 件の request に declined_reason が付く（ticket_id は無い）。asking の依頼も断れる", async () => {
     const { w, rid } = await setup("006", { state: "asking" });
     expect((await decline(rid, { reason: "お断りします" }, w.staff)).status).toBe(200);
-    const list = ((await asJson(await f.req("GET", "/client_requests", { headers: f.as(w.staff, "member") }))).data as { items: { id: string; state: string; tag?: string }[] }).items;
+    const list = (
+      (await asJson(await f.req("GET", "/client_requests", { headers: f.as(w.staff, "member") }))).data as {
+        items: { id: string; state: string; tag?: string }[];
+      }
+    ).items;
     expect(list.find((x) => x.id === rid)).toMatchObject({ state: "done", tag: "断った" });
-    const one = ((await asJson(await f.req("GET", `/client_requests/${rid}`, { headers: f.as(w.staff, "member") }))).data as { request: Json }).request;
+    const one = (
+      (await asJson(await f.req("GET", `/client_requests/${rid}`, { headers: f.as(w.staff, "member") }))).data as {
+        request: Json;
+      }
+    ).request;
     expect(one["declined_reason"]).toBe("お断りします");
     expect(Object.keys(one)).not.toContain("ticket_id");
   });
@@ -133,7 +210,12 @@ describe("K-895 依頼を断る（declineClientRequest）", () => {
     expect(await inbox(f, a.id, "client_request.declined")).toBe(1);
     expect(await inbox(f, other.id, "client_request.declined")).toBe(0);
     expect(await inbox(f, w.staff.id, "client_request.declined")).toBe(0);
-    const p = (await f.admin.query<{ payload: Json }>("select payload from notifications where member_id = $1 and event_kind_id = 'client_request.declined'", [a.id])).rows[0]!.payload;
+    const p = (
+      await f.admin.query<{ payload: Json }>(
+        "select payload from notifications where member_id = $1 and event_kind_id = 'client_request.declined'",
+        [a.id],
+      )
+    ).rows[0]!.payload;
     expect(p).toEqual({ request_id: rid, ref: rid });
     const rid2 = await request(f, w, w.gA, a, {});
     await f.admin.query("update members set deleted_at = now() where id = $1", [a.id]);
@@ -152,7 +234,8 @@ describe("K-895 依頼を断る（declineClientRequest）", () => {
     expect(sent[0]!.to).toBe(to);
     expect(sent[0]!.subject).toBe("Kaname：依頼について連絡が届きました");
     expect(sent[0]!.text).toContain(`/portal/requests/${rid}`);
-    for (const secret of ["載せない理由", "見積もりの依頼", "秘密の依頼本文", "営業の人"]) expect(sent[0]!.text + sent[0]!.subject, secret).not.toContain(secret);
+    for (const secret of ["載せない理由", "見積もりの依頼", "秘密の依頼本文", "営業の人"])
+      expect(sent[0]!.text + sent[0]!.subject, secret).not.toContain(secret);
     const rows = (await emailRows(rid)).rows;
     expect(rows.length).toBe(1);
     expect(rows[0]!.sent_at).not.toBeNull();
@@ -211,7 +294,10 @@ describe("K-895 依頼を断る（declineClientRequest）", () => {
   it("K895-API-012 操作の揺れ：同時に 2 本は片方が 200・もう片方が 409・E-GST-130・メールは 1 通", async () => {
     const { w, rid } = await setup("012", { email: addr() });
     const before = mails.length;
-    const rs = await Promise.all([decline(rid, { reason: "同時 1" }, w.staff, "member", { "idempotency-key": randomUUID() }), decline(rid, { reason: "同時 2" }, w.boss, "member", { "idempotency-key": randomUUID() })]);
+    const rs = await Promise.all([
+      decline(rid, { reason: "同時 1" }, w.staff, "member", { "idempotency-key": randomUUID() }),
+      decline(rid, { reason: "同時 2" }, w.boss, "member", { "idempotency-key": randomUUID() }),
+    ]);
     expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(mails.length - before).toBe(1);
   });
@@ -220,19 +306,41 @@ describe("K-895 依頼を断る（declineClientRequest）", () => {
     const { w, rid } = await setup("013", { email: addr() });
     const before = mails.length;
     const key = { "idempotency-key": randomUUID() };
-    const [r1, r2] = [await decline(rid, { reason: "二度押し" }, w.staff, "member", key), await decline(rid, { reason: "二度押し" }, w.staff, "member", key)];
+    const [r1, r2] = [
+      await decline(rid, { reason: "二度押し" }, w.staff, "member", key),
+      await decline(rid, { reason: "二度押し" }, w.staff, "member", key),
+    ];
     expect([r1.status, r2.status]).toEqual([200, 200]);
     expect(mails.length - before).toBe(1);
-    await refused(await decline(rid, { reason: "別のキー" }, w.staff, "member", { "idempotency-key": randomUUID() }), 409, "E-GST-130");
+    await refused(
+      await decline(rid, { reason: "別のキー" }, w.staff, "member", { "idempotency-key": randomUUID() }),
+      409,
+      "E-GST-130",
+    );
   });
 
   it("K895-API-014 守り（取り消せない）：断った後、チケットにする（K-894）は 409・E-GST-120・返事・届け先の変更は 409・E-GST-110・もう一度断るは 409・E-GST-130。状態は declined のまま", async () => {
     const { w, rid } = await setup("014");
     await decline(rid, { reason: "お断り" }, w.staff);
     const as = f.as(w.staff, "member");
-    await refused(await f.req("POST", `/client_requests/${rid}/accept`, { body: { assignee_member_id: w.staff.id, due_on: "2026-12-31", scope_id: w.reqScope }, headers: as }), 409, "E-GST-120");
-    await refused(await f.req("POST", `/client_requests/${rid}/reply`, { body: { body: "あとから" }, headers: as }), 409, "E-GST-110");
-    await refused(await f.req("PATCH", `/client_requests/${rid}`, { body: { route_id: w.reqScope }, headers: as }), 409, "E-GST-110");
+    await refused(
+      await f.req("POST", `/client_requests/${rid}/accept`, {
+        body: { assignee_member_id: w.staff.id, due_on: "2026-12-31", scope_id: w.reqScope },
+        headers: as,
+      }),
+      409,
+      "E-GST-120",
+    );
+    await refused(
+      await f.req("POST", `/client_requests/${rid}/reply`, { body: { body: "あとから" }, headers: as }),
+      409,
+      "E-GST-110",
+    );
+    await refused(
+      await f.req("PATCH", `/client_requests/${rid}`, { body: { route_id: w.reqScope }, headers: as }),
+      409,
+      "E-GST-110",
+    );
     await refused(await decline(rid, { reason: "もう一度" }, w.staff), 409, "E-GST-130");
     expect((await row(rid)).state).toBe("declined");
   });
@@ -265,7 +373,11 @@ describe("K-895 依頼を断る（declineClientRequest）", () => {
 
   it("K895-API-017 守り（no-store）：200・404・409 の答えに Cache-Control の private か no-store が付く", async () => {
     const { w, rid } = await setup("017");
-    const [ok, gone, done] = [await decline(rid, { reason: "答え" }, w.staff), await decline(NO_SUCH, { reason: "x" }, w.boss), await decline(rid, { reason: "x" }, w.staff)];
+    const [ok, gone, done] = [
+      await decline(rid, { reason: "答え" }, w.staff),
+      await decline(NO_SUCH, { reason: "x" }, w.boss),
+      await decline(rid, { reason: "x" }, w.staff),
+    ];
     for (const r of [ok, gone, done]) expect(r.headers.get("cache-control") ?? "").toMatch(/no-store|private/);
     expect([ok.status, gone.status, done.status]).toEqual([200, 404, 409]);
   });

@@ -35,10 +35,21 @@ beforeAll(async () => {
         res.end(JSON.stringify(status < 300 ? { data } : { error: "x", code: "E" }));
       };
       const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-      const path = url.replace(/^\/api\/auth-ext/, "").replace(/^\/api\/v1/, "").replace(/^\/api/, "");
+      const path = url
+        .replace(/^\/api\/auth-ext/, "")
+        .replace(/^\/api\/v1/, "")
+        .replace(/^\/api/, "");
       hits.push({ path, body, key: String(req.headers["idempotency-key"] ?? "") });
       if (path === "/bridge/jobs/take")
-        return send({ job: req.headers["x-bridge-session"] === sid ? (jobs.shift() ?? null) : null, forbidden_domains: [], next_ms: 50, outdated: false }, 201);
+        return send(
+          {
+            job: req.headers["x-bridge-session"] === sid ? (jobs.shift() ?? null) : null,
+            forbidden_domains: [],
+            next_ms: 50,
+            outdated: false,
+          },
+          201,
+        );
       if (/\/client-request-draft$/.test(path)) {
         const status = replies.shift() ?? 200;
         return send({ state: "ready" }, status);
@@ -56,7 +67,19 @@ afterAll(() => {
   forgetClaude();
 });
 
-const GOOD = { ticket: { title: "見積もりを作る", kind: "タスク", owner: "高本のAI", due: "2026-12-10", cost: "2 時間", route_name: "営業" }, reply: "ご予算を教えてください", questions: ["いつまでですか"], route: { name: "営業", reason: "営業の依頼です" } };
+const GOOD = {
+  ticket: {
+    title: "見積もりを作る",
+    kind: "タスク",
+    owner: "高本のAI",
+    due: "2026-12-10",
+    cost: "2 時間",
+    route_name: "営業",
+  },
+  reply: "ご予算を教えてください",
+  questions: ["いつまでですか"],
+  route: { name: "営業", reason: "営業の依頼です" },
+};
 const job = (n: number, firstLine: string, more = ""): Record<string, unknown> => ({
   job_id: JOB_ID(n),
   prompt: `${firstLine}\n${more}===データ-${JOB_ID(n)}:ここから===\n見積もりをください\n===データ-${JOB_ID(n)}:ここまで===`,
@@ -78,13 +101,20 @@ async function run(list: Record<string, unknown>[], until: () => boolean, rep: n
   gone = 0;
   sid = crypto.randomUUID();
   const mine = sid;
-  const stop = startLoop({ apiBase: base, sessionId: () => mine, health: async () => ({}), onChange: () => undefined, onGone: () => void gone++ });
+  const stop = startLoop({
+    apiBase: base,
+    sessionId: () => mine,
+    health: async () => ({}),
+    onChange: () => undefined,
+    onGone: () => void gone++,
+  });
   const t0 = Date.now();
   while (!until() && Date.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 50));
   // 余計な口が後から来ないかを見る：輪が続けて取る合図の仕事（SENTINEL）の結果が届くまで待つ。輪は仕事を 1 件ずつ順に処理するので、
   // 合図より前の余計な口はこの時点で届き終わっている（固定の待ちは置かない）。合図の分は数えない。輪が止まった（401 で onGone）ときは合図を待たない
   jobs.push(job(SENTINEL, JSON.stringify(GOOD)));
-  while (gone === 0 && !hits.some((h) => h.path.includes(JOB_ID(SENTINEL))) && Date.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 50));
+  while (gone === 0 && !hits.some((h) => h.path.includes(JOB_ID(SENTINEL))) && Date.now() - t0 < 8000)
+    await new Promise((r) => setTimeout(r, 50));
   stop();
   hits = hits.filter((h) => !h.path.includes(JOB_ID(SENTINEL)));
 }
@@ -115,8 +145,13 @@ describe("K-929 Bridge が案の仕事をこなす", { timeout: 20_000 }, () => 
     noConversation();
   });
 
-  it("K929-BRG-003 入力：JSON だが形が違う（ticket が無い・title が空・配列・数字）は体 { failed: \"案の形になりませんでした\" }。口が 422 になる形は送らない", async () => {
-    for (const [i, firstLine] of [[3, JSON.stringify({ reply: "x", questions: [] })], [4, JSON.stringify({ ticket: { title: "" }, reply: "x" })], [5, JSON.stringify([1, 2])], [6, "12345"]] as const) {
+  it('K929-BRG-003 入力：JSON だが形が違う（ticket が無い・title が空・配列・数字）は体 { failed: "案の形になりませんでした" }。口が 422 になる形は送らない', async () => {
+    for (const [i, firstLine] of [
+      [3, JSON.stringify({ reply: "x", questions: [] })],
+      [4, JSON.stringify({ ticket: { title: "" }, reply: "x" })],
+      [5, JSON.stringify([1, 2])],
+      [6, "12345"],
+    ] as const) {
       await run([job(i, firstLine)], () => reports().length >= 1);
       expect(reports().length, firstLine).toBe(1);
       expect(reports()[0]!.body, firstLine).toEqual({ failed: "案の形になりませんでした" });
@@ -132,7 +167,12 @@ describe("K-929 Bridge が案の仕事をこなす", { timeout: 20_000 }, () => 
       extra: "捨てる欄",
     };
     await run([job(1, JSON.stringify(raw))], () => reports().length >= 1);
-    const d = reports()[0]!.body["draft"] as { ticket: Record<string, unknown>; reply: string; questions: string[]; route: Record<string, unknown> };
+    const d = reports()[0]!.body["draft"] as {
+      ticket: Record<string, unknown>;
+      reply: string;
+      questions: string[];
+      route: Record<string, unknown>;
+    };
     expect(Object.keys(d).sort()).toEqual(["questions", "reply", "route", "ticket"]);
     expect((d.ticket["title"] as string).length).toBe(200);
     expect(Object.keys(d.ticket).sort()).toEqual(["kind", "title"]);
@@ -142,10 +182,16 @@ describe("K-929 Bridge が案の仕事をこなす", { timeout: 20_000 }, () => 
   });
 
   it("K929-BRG-005 守り（道具なし）：AI が許可・問い合わせを求める（prompt の 1 行目に PERM か ASK）と、許可・問い合わせの口は 1 回も呼ばれず AI には全部断りが返る。結果は { failed } か整った { draft } のどちらか 1 回だけ届き、会話の口には何も送らない", async () => {
-    for (const [i, word] of [[1, "PERM"], [2, "ASK"]] as const) {
+    for (const [i, word] of [
+      [1, "PERM"],
+      [2, "ASK"],
+    ] as const) {
       await run([job(i, `${word} ${JSON.stringify(GOOD)}`)], () => reports().length >= 1);
       expect(reports().length, word).toBe(1);
-      expect(paths().filter((p) => /\/ask$/.test(p)), word).toEqual([]);
+      expect(
+        paths().filter((p) => /\/ask$/.test(p)),
+        word,
+      ).toEqual([]);
       const body = reports()[0]!.body;
       expect(Object.keys(body).length).toBe(1);
       expect(["draft", "failed"]).toContain(Object.keys(body)[0]);
@@ -153,7 +199,7 @@ describe("K-929 Bridge が案の仕事をこなす", { timeout: 20_000 }, () => 
     }
   });
 
-  it("K929-BRG-006 失敗：AI が動かない（prompt の 1 行目に SILENT＝返事を返さず終わる）と体 { failed: \"分身が動きませんでした\" } が届き、次の仕事を取りに行く（輪が止まらない）。2 つ目の仕事（返事が JSON）が続けて処理されて { draft } が届く", async () => {
+  it('K929-BRG-006 失敗：AI が動かない（prompt の 1 行目に SILENT＝返事を返さず終わる）と体 { failed: "分身が動きませんでした" } が届き、次の仕事を取りに行く（輪が止まらない）。2 つ目の仕事（返事が JSON）が続けて処理されて { draft } が届く', async () => {
     await run([job(1, "SILENT"), job(2, JSON.stringify(GOOD))], () => reports().length >= 2);
     expect(reports().map((r) => [r.path, Object.keys(r.body)[0]])).toEqual([
       [`/bridge/jobs/${JOB_ID(1)}/client-request-draft`, "failed"],

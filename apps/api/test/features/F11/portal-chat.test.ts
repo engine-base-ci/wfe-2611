@@ -83,14 +83,23 @@ async function world(): Promise<World> {
     staff: await f.person(c.tenantId, c.rootScope, { name: "営業の人", ticketAbility: "edit" }),
   };
 }
-const ticket = async (w: World, o: { assignee?: string | null; deleted?: boolean; stage?: string } = {}): Promise<string> =>
+const ticket = async (
+  w: World,
+  o: { assignee?: string | null; deleted?: boolean; stage?: string } = {},
+): Promise<string> =>
   (
     await f.admin.query<{ id: string }>(
       `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, assignee_member_id, deleted_at)
        select $1, $2, 'pending', (select id from ticket_kinds where tenant_id = $1 and name = 'タスク'),
               (select id from ticket_stages where tenant_id = $1 and key = $5), 'チャットのチケット', $3, $4
        returning id`,
-      [w.tenantId, w.root, o.assignee === undefined ? w.assignee.id : o.assignee, o.deleted ? new Date() : null, o.stage ?? "doing"],
+      [
+        w.tenantId,
+        w.root,
+        o.assignee === undefined ? w.assignee.id : o.assignee,
+        o.deleted ? new Date() : null,
+        o.stage ?? "doing",
+      ],
     )
   ).rows[0]!.id;
 const gg = async (w: World, name: string, o: { deleted?: boolean } = {}): Promise<string> =>
@@ -106,14 +115,24 @@ const guest = async (w: World, name: string, g: string): Promise<Person> => {
     "insert into tenant_memberships (tenant_id, member_id, auth_user_id, role, status) values ($1, $2, null, 'requester', 'active')",
     [w.tenantId, p.id],
   );
-  await f.admin.query("insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)", [w.tenantId, g, p.id]);
+  await f.admin.query("insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)", [
+    w.tenantId,
+    g,
+    p.id,
+  ]);
   return p;
 };
 const share = async (w: World, t: string, g: string): Promise<void> => {
-  await f.admin.query("insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id, shared_by) values ($1, $2, $3, $4)", [w.tenantId, t, g, w.boss.id]);
+  await f.admin.query(
+    "insert into ticket_guest_shares (tenant_id, ticket_id, guest_group_id, shared_by) values ($1, $2, $3, $4)",
+    [w.tenantId, t, g, w.boss.id],
+  );
 };
 const unshare = (t: string, g: string) =>
-  f.admin.query("update ticket_guest_shares set deleted_at = now() where ticket_id = $1 and guest_group_id = $2 and deleted_at is null", [t, g]);
+  f.admin.query(
+    "update ticket_guest_shares set deleted_at = now() where ticket_id = $1 and guest_group_id = $2 and deleted_at is null",
+    [t, g],
+  );
 /** 書き込みを 1 件入れる（印は書かない＝引き金が決める。visible を渡せば明示）。時刻は ago だけ前にずらす */
 const chat = async (
   w: World,
@@ -125,14 +144,38 @@ const chat = async (
   const r = await f.admin.query<{ id: string; guest_visible: boolean }>(
     `insert into ticket_messages (tenant_id, ticket_id, author_member_id, kind, body, guest_visible, deleted_at, created_at, from_request)
      values ($1, $2, $3, $4, $5, $6, $7, now() - $8::interval, $9) returning id, guest_visible`,
-    [w.tenantId, t, by?.id ?? null, o.kind ?? "post", text, o.visible ?? null, o.deleted ? new Date() : null, o.ago ?? "0 seconds", o.fromRequest ?? false],
+    [
+      w.tenantId,
+      t,
+      by?.id ?? null,
+      o.kind ?? "post",
+      text,
+      o.visible ?? null,
+      o.deleted ? new Date() : null,
+      o.ago ?? "0 seconds",
+      o.fromRequest ?? false,
+    ],
   );
   return { id: r.rows[0]!.id, visible: r.rows[0]!.guest_visible };
 };
-const asGuest = (w: World, p: Person): TenantContext => ({ tenantId: w.tenantId, userId: p.id, role: "client", stepUpAt: null });
-const asMember = (w: World, p: Person): TenantContext => ({ tenantId: w.tenantId, userId: p.id, role: "member", stepUpAt: null });
+const asGuest = (w: World, p: Person): TenantContext => ({
+  tenantId: w.tenantId,
+  userId: p.id,
+  role: "client",
+  stepUpAt: null,
+});
+const asMember = (w: World, p: Person): TenantContext => ({
+  tenantId: w.tenantId,
+  userId: p.id,
+  role: "member",
+  stepUpAt: null,
+});
 const readMsgs = async (w: World, p: Person, t: string): Promise<Msg[] | null> =>
-  withTenant(f.pool, asGuest(w, p), async (cl) => (await cl.query<{ v: Msg[] | null }>("select app.portal_ticket_messages($1) as v", [t])).rows[0]!.v);
+  withTenant(
+    f.pool,
+    asGuest(w, p),
+    async (cl) => (await cl.query<{ v: Msg[] | null }>("select app.portal_ticket_messages($1) as v", [t])).rows[0]!.v,
+  );
 interface TItem {
   kind: string;
   actor: { id: string } | null;
@@ -141,15 +184,25 @@ interface TItem {
 /** 社内の人が段 7 の読む関数（app.ticket_timeline）で 1 チケットのスレッドを読む */
 const timeline = async (w: World, p: Person, t: string): Promise<TItem[]> =>
   withTenant(f.pool, asMember(w, p), async (cl) => {
-    const v = (await cl.query<{ v: { items: TItem[] } }>("select app.ticket_timeline($1, 50, null, null, 'all') as v", [t])).rows[0]!.v;
+    const v = (
+      await cl.query<{ v: { items: TItem[] } }>("select app.ticket_timeline($1, 50, null, null, 'all') as v", [t])
+    ).rows[0]!.v;
     return v.items;
   });
-const post = (t: string, body: unknown, p: Person | null, role: "member" | "client" = "client", headers: Record<string, string> = {}) =>
-  f.req("POST", `/portal/tickets/${t}/messages`, { body, headers: { ...(p ? f.as(p, role) : {}), ...headers } });
+const post = (
+  t: string,
+  body: unknown,
+  p: Person | null,
+  role: "member" | "client" = "client",
+  headers: Record<string, string> = {},
+) => f.req("POST", `/portal/tickets/${t}/messages`, { body, headers: { ...(p ? f.as(p, role) : {}), ...headers } });
 const n = async (sql: string, p: unknown[] = []) => Number((await f.admin.query<{ n: string }>(sql, p)).rows[0]!.n);
 const rows = (t: string) => n("select count(*) as n from ticket_messages where ticket_id = $1", [t]);
 const inbox = (m: string, t: string) =>
-  n("select count(*) as n from notifications where member_id = $1 and event_kind_id = 'ticket.message' and channel_id = 'inapp' and payload->>'ticket_id' = $2", [m, t]);
+  n(
+    "select count(*) as n from notifications where member_id = $1 and event_kind_id = 'ticket.message' and channel_id = 'inapp' and payload->>'ticket_id' = $2",
+    [m, t],
+  );
 async function failOn(table: string, cond: string, fn: () => Promise<void>): Promise<void> {
   const name = `k882_fail_${randomUUID().replaceAll("-", "")}`;
   await f.admin.query(
@@ -175,7 +228,10 @@ describe("K-882 ゲストが読む（app.portal_ticket_messages）", () => {
     await chat(w, t, a, "お願いします", { ago: "3 hours" });
     await chat(w, t, w.staff, "確認します", { ago: "2 hours" });
     await chat(w, t, a2, "こちらも見ます", { ago: "1 hour" });
-    const before = await n("select count(*) as n from ticket_messages where ticket_id = $1 and updated_at <> created_at", [t]);
+    const before = await n(
+      "select count(*) as n from ticket_messages where ticket_id = $1 and updated_at <> created_at",
+      [t],
+    );
     const m = (await readMsgs(w, a, t))!;
     expect(m.map((x) => [x.side, x.name, x.text])).toEqual([
       ["we", "営業の人", "始めました"],
@@ -186,7 +242,9 @@ describe("K-882 ゲストが読む（app.portal_ticket_messages）", () => {
     expect(Object.keys(m[0]!).sort()).toEqual(["at", "id", "name", "side", "text"]);
     expect(Number.isNaN(Date.parse(m[0]!.at))).toBe(false);
     expect(await rows(t)).toBe(4);
-    expect(await n("select count(*) as n from ticket_messages where ticket_id = $1 and updated_at <> created_at", [t])).toBe(before);
+    expect(
+      await n("select count(*) as n from ticket_messages where ticket_id = $1 and updated_at <> created_at", [t]),
+    ).toBe(before);
     expect((await readMsgs(w, a2, t))!.length).toBe(4);
   });
 
@@ -268,7 +326,10 @@ describe("K-882 見せた後に書いた物が自動で見える（引き金）"
     expect([explicitFalse.visible, late.visible]).toEqual([false, true]);
     expect((await readMsgs(w, a, t))!.map((x) => x.text)).toEqual(["見せる前でも明示の true", "見せたあと"]);
     await unshare(t, g);
-    expect(await n("select count(*) as n from ticket_messages where ticket_id = $1 and guest_visible", [t]), "印は消えない").toBe(2);
+    expect(
+      await n("select count(*) as n from ticket_messages where ticket_id = $1 and guest_visible", [t]),
+      "印は消えない",
+    ).toBe(2);
     expect(await readMsgs(w, a, t), "でも今は見えない").toBeNull();
   });
 
@@ -290,7 +351,10 @@ describe("K-882 見せた後に書いた物が自動で見える（引き金）"
       ["ここからチケットのやり取り", null],
     ]);
     expect(Object.keys(m[2]!).sort()).toEqual(["at", "id", "name", "side", "text"]);
-    expect((await readMsgs(w, other, t))!.map((x) => x.text), "別のグループのゲストの書き込みは見えない").toEqual(["依頼への返事です", "ここからチケットのやり取り"]);
+    expect(
+      (await readMsgs(w, other, t))!.map((x) => x.text),
+      "別のグループのゲストの書き込みは見えない",
+    ).toEqual(["依頼への返事です", "ここからチケットのやり取り"]);
     const col = (
       await f.admin.query<{ data_type: string; is_nullable: string; column_default: string | null }>(
         "select data_type, is_nullable, column_default from information_schema.columns where table_schema = 'public' and table_name = 'ticket_messages' and column_name = 'from_request'",
@@ -340,14 +404,33 @@ describe("K-882 ゲストが書く（postPortalTicketMessage）", () => {
     const d = (await asJson(r)).data as { id: string };
     expect(Object.keys(d)).toEqual(["id"]);
     const row = (
-      await f.admin.query<{ kind: string; author_member_id: string; guest_visible: boolean; tenant_id: string; ticket_id: string; body: string; created_by: string }>(
+      await f.admin.query<{
+        kind: string;
+        author_member_id: string;
+        guest_visible: boolean;
+        tenant_id: string;
+        ticket_id: string;
+        body: string;
+        created_by: string;
+      }>(
         "select kind, author_member_id, guest_visible, tenant_id, ticket_id, body, created_by from ticket_messages where id = $1",
         [d.id],
       )
     ).rows[0]!;
-    expect(row).toEqual({ kind: "post", author_member_id: a.id, guest_visible: true, tenant_id: w.tenantId, ticket_id: t, body: "確認をお願いします", created_by: a.id });
-    const staffSees = await withTenant(f.pool, asMember(w, w.boss), async (cl) =>
-      (await cl.query("select id from ticket_messages where ticket_id = $1 and kind = 'post'", [t])).rowCount ?? 0,
+    expect(row).toEqual({
+      kind: "post",
+      author_member_id: a.id,
+      guest_visible: true,
+      tenant_id: w.tenantId,
+      ticket_id: t,
+      body: "確認をお願いします",
+      created_by: a.id,
+    });
+    const staffSees = await withTenant(
+      f.pool,
+      asMember(w, w.boss),
+      async (cl) =>
+        (await cl.query("select id from ticket_messages where ticket_id = $1 and kind = 'post'", [t])).rowCount ?? 0,
     );
     expect(staffSees).toBe(1);
     expect((await readMsgs(w, a, t))!.map((x) => [x.side, x.text])).toEqual([["they", "確認をお願いします"]]);
@@ -417,7 +500,10 @@ describe("K-882 ゲストが書く（postPortalTicketMessage）", () => {
     expect((await post(t, { body: "社内から" }, w.boss, "member")).status).toBe(403);
     expect((await post(t, { body: "社内から" }, w.boss, "client")).status, "ゲストの文脈でない人").toBe(403);
     expect((await post(t, { body: "誰か" }, null)).status).toBe(401);
-    const inside = await f.req("POST", `/tickets/${t}/messages`, { body: { body: "ゲストから社内の口" }, headers: f.as(a, "client") });
+    const inside = await f.req("POST", `/tickets/${t}/messages`, {
+      body: { body: "ゲストから社内の口" },
+      headers: f.as(a, "client"),
+    });
     expect(inside.status).toBe(403);
     expect(await rows(t)).toBe(0);
   });
@@ -476,7 +562,7 @@ describe("K-882 ゲストが書く（postPortalTicketMessage）", () => {
     const a = await guest(w, "山田", g);
     const t = await ticket(w);
     await share(w, t, g);
-    const id = (((await asJson(await post(t, { body: "証跡の本文" }, a))).data) as { id: string }).id;
+    const id = ((await asJson(await post(t, { body: "証跡の本文" }, a))).data as { id: string }).id;
     await post(t, { body: "" }, a);
     await post(NO_SUCH, { body: "断られる" }, a);
     const ev = await f.admin.query<{ payload: Json }>(
@@ -495,7 +581,10 @@ describe("K-882 ゲストが書く（postPortalTicketMessage）", () => {
     const t = await ticket(w);
     await share(w, t, g);
     const key = { "idempotency-key": randomUUID() };
-    const [r1, r2] = [await post(t, { body: "二度押し" }, a, "client", key), await post(t, { body: "二度押し" }, a, "client", key)];
+    const [r1, r2] = [
+      await post(t, { body: "二度押し" }, a, "client", key),
+      await post(t, { body: "二度押し" }, a, "client", key),
+    ];
     expect([r1.status, r2.status]).toEqual([201, 201]);
     expect(((await asJson(r1)).data as { id: string }).id).toBe(((await asJson(r2)).data as { id: string }).id);
     expect(await rows(t)).toBe(1);
@@ -538,7 +627,12 @@ describe("K-882 ゲストが書く（postPortalTicketMessage）", () => {
       expect(JSON.stringify(j)).not.toContain("落ちる本文");
     });
     expect(await rows(t)).toBe(0);
-    expect(await n("select count(*) as n from audit_events where tenant_id = $1 and action = 'ticket.guest_message_posted'", [w.tenantId])).toBe(0);
+    expect(
+      await n(
+        "select count(*) as n from audit_events where tenant_id = $1 and action = 'ticket.guest_message_posted'",
+        [w.tenantId],
+      ),
+    ).toBe(0);
     expect((await post(t, { body: "直った" }, a)).status).toBe(201);
   });
 
@@ -601,7 +695,10 @@ describe("K-882 ゲストが書く（postPortalTicketMessage）", () => {
       let wrote = "ok";
       try {
         await cl.query("savepoint s");
-        await cl.query("insert into ticket_messages (tenant_id, ticket_id, author_member_id, kind, body) values ($1, $2, $3, 'post', 'こっそり')", [w.tenantId, t, a.id]);
+        await cl.query(
+          "insert into ticket_messages (tenant_id, ticket_id, author_member_id, kind, body) values ($1, $2, $3, 'post', 'こっそり')",
+          [w.tenantId, t, a.id],
+        );
       } catch (e) {
         wrote = (e as { code?: string }).code ?? "error";
         await cl.query("rollback to savepoint s");

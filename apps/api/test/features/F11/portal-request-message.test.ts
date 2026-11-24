@@ -14,7 +14,26 @@
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeFixture, type Fixture } from "../fixture.js";
-import { asG, asJson, asM, count, failOn, guest, hasNoDetail, inbox, mails, make, n, request, requestMsg, useHooks, world, type Json, type P, type World } from "./portal-world.js";
+import {
+  asG,
+  asJson,
+  asM,
+  count,
+  failOn,
+  guest,
+  hasNoDetail,
+  inbox,
+  mails,
+  make,
+  n,
+  request,
+  requestMsg,
+  useHooks,
+  world,
+  type Json,
+  type P,
+  type World,
+} from "./portal-world.js";
 
 let f: Fixture;
 beforeAll(async () => {
@@ -29,12 +48,19 @@ afterAll(async () => {
 const NO_SUCH = "00000000-0000-4000-8000-0000000000dd";
 const SECRET = "ゲストのひみつの返事";
 const send = (p: P | null, id: string, body: unknown, role: "client" | "member" = "client") =>
-  f.req("POST", `/portal/requests/${id}/messages`, { body, ...(p ? { headers: role === "client" ? asG(f, p) : asM(f, p) } : {}) });
+  f.req("POST", `/portal/requests/${id}/messages`, {
+    body,
+    ...(p ? { headers: role === "client" ? asG(f, p) : asM(f, p) } : {}),
+  });
 const read = (p: P, id: string) => f.req("GET", `/portal/requests/${id}`, { headers: asG(f, p) });
 const idOf = async (r: Response): Promise<string> => ((await asJson(r)).data as { id: string }).id;
 const rows = (id: string) => count(f, "client_request_messages", "client_request_id = $1", [id]);
-const stateOf = async (id: string) => (await f.admin.query<{ state: string }>("select state from client_requests where id = $1", [id])).rows[0]!.state;
-async function open(tag: string, o: { state?: string; withFirst?: boolean } = {}): Promise<{ w: World; a: P; rid: string }> {
+const stateOf = async (id: string) =>
+  (await f.admin.query<{ state: string }>("select state from client_requests where id = $1", [id])).rows[0]!.state;
+async function open(
+  tag: string,
+  o: { state?: string; withFirst?: boolean } = {},
+): Promise<{ w: World; a: P; rid: string }> {
   const w = await world(f, tag);
   const a = await guest(f, w, "山田", w.gA);
   const rid = await request(f, w, w.gA, a, { state: o.state });
@@ -49,9 +75,13 @@ describe("K-908 返事を書く（postPortalRequestMessage）", () => {
     expect(r.status, await r.clone().text()).toBe(201);
     expect(Object.keys((await asJson(r)).data as Json)).toEqual(["id"]);
     const id = await idOf(r);
-    const row = (await f.admin.query("select side, kind, body, author_member_id from client_request_messages where id = $1", [id])).rows[0];
+    const row = (
+      await f.admin.query("select side, kind, body, author_member_id from client_request_messages where id = $1", [id])
+    ).rows[0];
     expect(row).toEqual({ side: "guest", kind: "message", body: "宛先は山田様です", author_member_id: a.id });
-    expect(await count(f, "audit_events", "tenant_id = $1 and action = 'portal.request_message'", [w.tenantId])).toBe(1);
+    expect(await count(f, "audit_events", "tenant_id = $1 and action = 'portal.request_message'", [w.tenantId])).toBe(
+      1,
+    );
     const d = (await asJson(await read(a, rid))).data as { messages: { id: string; side: string; text: string }[] };
     expect(d.messages.at(-1)).toMatchObject({ id, side: "they", text: "宛先は山田様です" });
   });
@@ -59,7 +89,17 @@ describe("K-908 返事を書く（postPortalRequestMessage）", () => {
   it("K908-API-002 入力の形（422）：本文が空・空白だけ・10001 字・文字でない・NUL を含む・知らない欄（attachment_ids・side）・体が空。何も書かない。10000 字ちょうどは通る", async () => {
     const { a, rid } = await open("002");
     const before = await rows(rid);
-    for (const b of [{ body: "" }, { body: " \n　" }, { body: "あ".repeat(10_001) }, { body: 3 }, { body: "a\u0000b" }, { body: "ok", attachment_ids: [] }, { body: "ok", side: "company" }, {}, "text"])
+    for (const b of [
+      { body: "" },
+      { body: " \n　" },
+      { body: "あ".repeat(10_001) },
+      { body: 3 },
+      { body: "a\u0000b" },
+      { body: "ok", attachment_ids: [] },
+      { body: "ok", side: "company" },
+      {},
+      "text",
+    ])
       expect((await send(a, rid, b)).status, JSON.stringify(b).slice(0, 60)).toBe(422);
     expect(await rows(rid)).toBe(before);
     expect((await send(a, rid, { body: "あ".repeat(10_000) })).status).toBe(201);
@@ -68,11 +108,16 @@ describe("K-908 返事を書く（postPortalRequestMessage）", () => {
   it("K908-API-003 状態：new と asking の依頼には書ける。チケットになった（ticketed）・断った（declined）依頼は 409・E-GST-170（欄なし）で何も書かない・知らせも出さない", async () => {
     const w = await world(f, "003");
     const a = await guest(f, w, "山田", w.gA);
-    const t = (await f.admin.query<{ id: string }>(
-      `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title) select $1, $2, 'pending', (select id from ticket_kinds where tenant_id = $1 and name = 'タスク'), (select id from ticket_stages where tenant_id = $1 and key = 'todo'), 't' returning id`,
-      [w.tenantId, w.root],
-    )).rows[0]!.id;
-    for (const [state, o] of [["new", {}], ["asking", { state: "asking" }]] as const) {
+    const t = (
+      await f.admin.query<{ id: string }>(
+        `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title) select $1, $2, 'pending', (select id from ticket_kinds where tenant_id = $1 and name = 'タスク'), (select id from ticket_stages where tenant_id = $1 and key = 'todo'), 't' returning id`,
+        [w.tenantId, w.root],
+      )
+    ).rows[0]!.id;
+    for (const [state, o] of [
+      ["new", {}],
+      ["asking", { state: "asking" }],
+    ] as const) {
       const rid = await request(f, w, w.gA, a, o as never);
       expect((await send(a, rid, { body: `${state} に書く` })).status, state).toBe(201);
     }
@@ -98,7 +143,9 @@ describe("K-908 返事を書く（postPortalRequestMessage）", () => {
     expect((await send(a, fresh, { body: "補足です" })).status).toBe(201);
     expect(await stateOf(asking)).toBe("new");
     expect(await stateOf(fresh)).toBe("new");
-    expect((await f.admin.query("select ticket_id, decline_reason from client_requests where id = $1", [asking])).rows[0]).toEqual({ ticket_id: null, decline_reason: null });
+    expect(
+      (await f.admin.query("select ticket_id, decline_reason from client_requests where id = $1", [asking])).rows[0],
+    ).toEqual({ ticket_id: null, decline_reason: null });
   });
 
   it("K908-API-005 書ける範囲：同じグループの別のゲストが出した依頼にも書ける。別のグループのゲスト・別の会社のゲストは 404（NOT_FOUND・欄なし）・消した依頼・無い id も 404。404 では何も書かない", async () => {
@@ -110,7 +157,12 @@ describe("K-908 返事を書く（postPortalRequestMessage）", () => {
     await f.admin.query("update client_requests set deleted_at = now() where id = $1", [gone]);
     expect((await send(a2, rid, { body: "同じグループの別の人です" })).status).toBe(201);
     const before = await rows(rid);
-    for (const [who, id] of [[b1, rid], [og, rid], [a, gone], [a, NO_SUCH]] as [P, string][]) {
+    for (const [who, id] of [
+      [b1, rid],
+      [og, rid],
+      [a, gone],
+      [a, NO_SUCH],
+    ] as [P, string][]) {
       const r = await send(who, id, { body: "書く" });
       expect(r.status, id).toBe(404);
       const j = await asJson(r);
@@ -126,13 +178,26 @@ describe("K-908 返事を書く（postPortalRequestMessage）", () => {
     expect((await send(a, rid, { body: `${SECRET}です` })).status).toBe(201);
     expect(await inbox(f, w.staff.id, "client_request.replied")).toBe(1);
     for (const p of [a, w.boss]) expect(await inbox(f, p.id, "client_request.replied"), p.id).toBe(0);
-    const payload = (await f.admin.query<{ payload: Json }>("select payload from notifications where member_id = $1 and event_kind_id = 'client_request.replied'", [w.staff.id])).rows[0]!.payload;
+    const payload = (
+      await f.admin.query<{ payload: Json }>(
+        "select payload from notifications where member_id = $1 and event_kind_id = 'client_request.replied'",
+        [w.staff.id],
+      )
+    ).rows[0]!.payload;
     expect(Object.keys(payload).sort()).toEqual(["request_id", "url"]);
     expect(JSON.stringify(payload)).not.toContain(SECRET);
     // 届け先を変えた依頼
-    const keiri = (await f.admin.query<{ id: string }>("insert into scopes (tenant_id, name, ticket_prefix, parent_id) values ($1, '経理', 'PK', $2) returning id", [w.tenantId, w.root])).rows[0]!.id;
+    const keiri = (
+      await f.admin.query<{ id: string }>(
+        "insert into scopes (tenant_id, name, ticket_prefix, parent_id) values ($1, '経理', 'PK', $2) returning id",
+        [w.tenantId, w.root],
+      )
+    ).rows[0]!.id;
     const keiriMan = await make(f, w.tenantId, keiri, "経理の人", { ability: "edit" });
-    await f.admin.query("insert into scope_memberships (tenant_id, member_id, scope_id, is_primary, role) values ($1, $2, $3, true, 'manager')", [w.tenantId, keiriMan.id, keiri]);
+    await f.admin.query(
+      "insert into scope_memberships (tenant_id, member_id, scope_id, is_primary, role) values ($1, $2, $3, true, 'manager')",
+      [w.tenantId, keiriMan.id, keiri],
+    );
     const moved = await request(f, w, w.gA, a, { routed: keiri });
     expect((await send(a, moved, { body: "経理さんへ" })).status).toBe(201);
     expect(await inbox(f, keiriMan.id, "client_request.replied")).toBe(1);
@@ -155,7 +220,11 @@ describe("K-908 返事を書く（postPortalRequestMessage）", () => {
       expect(m.text).toContain(`/requests/${rid}`);
     }
     expect(mails.slice(from).filter((m) => m.to === a.email)).toEqual([]);
-    await useHooks(f, "portal-request-message", { mailer: async () => { throw new Error("送れない"); } });
+    await useHooks(f, "portal-request-message", {
+      mailer: async () => {
+        throw new Error("送れない");
+      },
+    });
     const r = await send(a, rid, { body: "送れないときの返事" });
     expect(r.status).toBe(201);
     expect(await count(f, "client_request_messages", "id = $1", [await idOf(r)])).toBe(1);
@@ -181,8 +250,14 @@ describe("K-908 返事を書く（postPortalRequestMessage）", () => {
     expect((await send(free, rid, { body: "x" })).status).toBe(403);
     const cuts: [string, (id: string) => Promise<unknown>][] = [
       ["抜けた", (id) => f.admin.query("update tenant_memberships set status = 'left' where member_id = $1", [id])],
-      ["止めた", (id) => f.admin.query("update tenant_memberships set status = 'suspended' where member_id = $1", [id])],
-      ["外された", (id) => f.admin.query("update guest_group_members set deleted_at = now() where member_id = $1", [id])],
+      [
+        "止めた",
+        (id) => f.admin.query("update tenant_memberships set status = 'suspended' where member_id = $1", [id]),
+      ],
+      [
+        "外された",
+        (id) => f.admin.query("update guest_group_members set deleted_at = now() where member_id = $1", [id]),
+      ],
     ];
     for (const [label, cut] of cuts) {
       const p = await guest(f, w, label, w.gA);

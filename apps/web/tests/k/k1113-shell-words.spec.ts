@@ -50,7 +50,14 @@ test("K1113-UI-001 左のメニュー（役 R1・幅 1440 と 768 のレール�
     const titles = await items.evaluateAll((es) =>
       es.map((e) => (e.getAttribute("title") ?? "").replace(/（準備中）$/, "")),
     );
-    expect(titles, `幅 ${w}`).toEqual(["チケット", "承認待ち", "高本のAI", "ナレッジ", "届いた依頼", "ワークスペースの管理"]);
+    expect(titles, `幅 ${w}`).toEqual([
+      "チケット",
+      "承認待ち",
+      "高本のAI",
+      "ナレッジ",
+      "届いた依頼",
+      "ワークスペースの管理",
+    ]);
     await expect(nav.getByRole("link", { name: /取引先/ }), `幅 ${w}`).toHaveCount(0);
     expect(await nav.evaluate((e) => e.outerHTML), `幅 ${w}`).not.toContain("取引先");
   }

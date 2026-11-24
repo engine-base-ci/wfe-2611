@@ -17,7 +17,23 @@
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeFixture, type Fixture } from "../fixture.js";
-import { asG, asJson, asM, count, failOn, guest, HOOKS_DIR, make, n, request, requestMsg, world, type Json, type P, type World } from "./portal-world.js";
+import {
+  asG,
+  asJson,
+  asM,
+  count,
+  failOn,
+  guest,
+  HOOKS_DIR,
+  make,
+  n,
+  request,
+  requestMsg,
+  world,
+  type Json,
+  type P,
+  type World,
+} from "./portal-world.js";
 import type { Hook } from "../../../src/contract/deps.js";
 
 let f: Fixture;
@@ -34,7 +50,10 @@ afterAll(async () => {
 });
 
 const ask = (p: P | null, body: unknown, role: "client" | "member" = "client") =>
-  f.req("POST", "/portal/requests/questions", { body, ...(p ? { headers: role === "client" ? asG(f, p) : asM(f, p) } : {}) });
+  f.req("POST", "/portal/requests/questions", {
+    body,
+    ...(p ? { headers: role === "client" ? asG(f, p) : asM(f, p) } : {}),
+  });
 const dataOf = async (r: Response): Promise<{ available: boolean; questions: { id: string; text: string }[] }> =>
   (await asJson(r)).data as { available: boolean; questions: { id: string; text: string }[] };
 const jobs = (w: World) => count(f, "bridge_jobs", "tenant_id = $1", [w.tenantId]);
@@ -48,14 +67,27 @@ async function pc(w: World, who: P, o: { stale?: boolean; revoked?: boolean } = 
   );
 }
 /** 偽の PC：積まれた仕事を取って、決めた結果で終える（null なら取っても終えない）。止めるまで 30ms ごとに見る */
-function fakePc(who: P, result: string | null, o: { state?: string; onJob?: (job: { prompt: string }) => void } = {}): () => void {
+function fakePc(
+  who: P,
+  result: string | null,
+  o: { state?: string; onJob?: (job: { prompt: string }) => void } = {},
+): () => void {
   let on = true;
   void (async () => {
     while (on) {
-      const row = (await f.admin.query<{ id: string; prompt: string }>("select id, prompt from bridge_jobs where member_id = $1 and state_id = 'queued' order by created_at limit 1", [who.id])).rows[0];
+      const row = (
+        await f.admin.query<{ id: string; prompt: string }>(
+          "select id, prompt from bridge_jobs where member_id = $1 and state_id = 'queued' order by created_at limit 1",
+          [who.id],
+        )
+      ).rows[0];
       if (row && result !== null) {
         o.onJob?.({ prompt: row.prompt });
-        await f.admin.query("update bridge_jobs set state_id = $2, result = $3, finished_at = now() where id = $1", [row.id, o.state ?? "done", o.state === "stopped" ? null : result]);
+        await f.admin.query("update bridge_jobs set state_id = $2, result = $3, finished_at = now() where id = $1", [
+          row.id,
+          o.state ?? "done",
+          o.state === "stopped" ? null : result,
+        ]);
       }
       await new Promise((r) => setTimeout(r, 30));
     }
@@ -79,12 +111,30 @@ describe("K-910 書く間に聞く（askPortalRequestQuestions）", () => {
       const d = await dataOf(r);
       expect(Object.keys((await asJson(r)).data as Json).sort()).toEqual(["available", "questions"]);
       expect(d.available).toBe(true);
-      expect(d.questions).toEqual([{ id: "q1", text: "いつまでに必要ですか？" }, { id: "q2", text: "宛先はどなたですか？" }]);
+      expect(d.questions).toEqual([
+        { id: "q1", text: "いつまでに必要ですか？" },
+        { id: "q2", text: "宛先はどなたですか？" },
+      ]);
     } finally {
       stop();
     }
-    const job = (await f.admin.query("select kind, member_id, scope_id, state_id, created_by, tools, conversation_id from bridge_jobs where tenant_id = $1", [w.tenantId])).rows;
-    expect(job).toEqual([{ kind: "chat", member_id: w.staff.id, scope_id: w.reqScope, state_id: "done", created_by: a.id, tools: [], conversation_id: null }]);
+    const job = (
+      await f.admin.query(
+        "select kind, member_id, scope_id, state_id, created_by, tools, conversation_id from bridge_jobs where tenant_id = $1",
+        [w.tenantId],
+      )
+    ).rows;
+    expect(job).toEqual([
+      {
+        kind: "chat",
+        member_id: w.staff.id,
+        scope_id: w.reqScope,
+        state_id: "done",
+        created_by: a.id,
+        tools: [],
+        conversation_id: null,
+      },
+    ]);
   });
 
   it("K910-API-002 PC が無い：セッションが無い・75 秒より前から静か・外された（revoked）のどれでも、available false・questions 空・仕事は積まない（200）。後から PC がつながっても自動では積まない", async () => {
@@ -107,7 +157,11 @@ describe("K-910 書く間に聞く（askPortalRequestQuestions）", () => {
     const outsider = await make(f, w.tenantId, w.root, "届け先でない人", { ability: "edit" });
     const stopped = await make(f, w.tenantId, w.reqScope, "止めた人", { status: "suspended" });
     const member = await make(f, w.tenantId, w.reqScope, "メンバー", { ability: "edit" });
-    for (const p of [stopped, member]) await f.admin.query("insert into scope_memberships (tenant_id, member_id, scope_id, is_primary, role) values ($1, $2, $3, true, $4)", [w.tenantId, p.id, w.reqScope, p === member ? "member" : "manager"]);
+    for (const p of [stopped, member])
+      await f.admin.query(
+        "insert into scope_memberships (tenant_id, member_id, scope_id, is_primary, role) values ($1, $2, $3, true, $4)",
+        [w.tenantId, p.id, w.reqScope, p === member ? "member" : "manager"],
+      );
     for (const p of [outsider, stopped]) await pc(w, p);
     expect(await dataOf(await ask(a, { body: "x" }))).toEqual({ available: false, questions: [] }); // 使える PC が無い
     await pc(w, member);
@@ -123,7 +177,12 @@ describe("K-910 書く間に聞く（askPortalRequestQuestions）", () => {
       stop();
       stopMember();
     }
-    const owners = (await f.admin.query<{ member_id: string }>("select member_id from bridge_jobs where tenant_id = $1 order by created_at", [w.tenantId])).rows.map((x) => x.member_id);
+    const owners = (
+      await f.admin.query<{ member_id: string }>(
+        "select member_id from bridge_jobs where tenant_id = $1 order by created_at",
+        [w.tenantId],
+      )
+    ).rows.map((x) => x.member_id);
     expect(owners).toEqual([member.id, w.staff.id]);
   });
 
@@ -136,9 +195,16 @@ describe("K-910 書く間に聞く（askPortalRequestQuestions）", () => {
     expect(Date.now() - t0).toBeGreaterThanOrEqual(WAIT_MS - 200);
     expect(r.status).toBe(200);
     expect(await dataOf(r)).toEqual({ available: true, questions: [] });
-    const row = (await f.admin.query<{ id: string; state_id: string }>("select id, state_id from bridge_jobs where tenant_id = $1", [w.tenantId])).rows[0]!;
+    const row = (
+      await f.admin.query<{ id: string; state_id: string }>(
+        "select id, state_id from bridge_jobs where tenant_id = $1",
+        [w.tenantId],
+      )
+    ).rows[0]!;
     expect(row.state_id).toBe("cancelled");
-    expect((await f.admin.query("select finished_at is not null as fin from bridge_jobs where id = $1", [row.id])).rows[0]).toEqual({ fin: true });
+    expect(
+      (await f.admin.query("select finished_at is not null as fin from bridge_jobs where id = $1", [row.id])).rows[0],
+    ).toEqual({ fin: true });
   });
 
   it("K910-API-005 結果の形：配列でない・JSON でない・空・字でない物の配列は available true・questions 空。字の前後の空白を取り・空と重なりを除き・200 字で切り・3 つまでにする（id は q1 から振り直す）", async () => {
@@ -146,9 +212,20 @@ describe("K-910 書く間に聞く（askPortalRequestQuestions）", () => {
     const a = await guest(f, w, "山田", w.gA);
     await pc(w, w.staff);
     const cases: [string, string, { id: string; text: string }[]][] = [
-      ["JSON でない", "質問は 2 つあります", []], ["空", "", []], ["配列でない", '{"q": 1}', []], ["字でない物", "[1, null, {}]", []], ["空の配列", "[]", []],
-      ["整える", JSON.stringify(["  いつまで？  ", "", "いつまで？", "宛先は？", "あ".repeat(250), "四つ目", "五つ目"]),
-        [{ id: "q1", text: "いつまで？" }, { id: "q2", text: "宛先は？" }, { id: "q3", text: "あ".repeat(200) }]],
+      ["JSON でない", "質問は 2 つあります", []],
+      ["空", "", []],
+      ["配列でない", '{"q": 1}', []],
+      ["字でない物", "[1, null, {}]", []],
+      ["空の配列", "[]", []],
+      [
+        "整える",
+        JSON.stringify(["  いつまで？  ", "", "いつまで？", "宛先は？", "あ".repeat(250), "四つ目", "五つ目"]),
+        [
+          { id: "q1", text: "いつまで？" },
+          { id: "q2", text: "宛先は？" },
+          { id: "q3", text: "あ".repeat(200) },
+        ],
+      ],
     ];
     for (const [label, result, want] of cases) {
       const stop = fakePc(w.staff, result);
@@ -198,14 +275,24 @@ describe("K-910 書く間に聞く（askPortalRequestQuestions）", () => {
     } finally {
       stop();
     }
-    expect(await n(f, "select count(*) as n from bridge_jobs where tenant_id = $1 and state_id in ('queued', 'running')", [w.tenantId])).toBe(0);
+    expect(
+      await n(f, "select count(*) as n from bridge_jobs where tenant_id = $1 and state_id in ('queued', 'running')", [
+        w.tenantId,
+      ]),
+    ).toBe(0);
   });
 
   it("K910-API-008 同時に聞く：同じ人の前の仕事が待っている間の 2 つ目は、仕事を積まず available true・questions 空（200）。前の人の仕事は 1 件のまま。別の人は別に聞ける", async () => {
     const w = await world(f, "008");
     const [a, b] = [await guest(f, w, "甲", w.gA), await guest(f, w, "乙", w.gA)];
     await pc(w, w.staff);
-    const [first, second] = [ask(a, { body: "一つ目" }), (async () => { await new Promise((r) => setTimeout(r, 300)); return ask(a, { body: "二つ目" }); })()];
+    const [first, second] = [
+      ask(a, { body: "一つ目" }),
+      (async () => {
+        await new Promise((r) => setTimeout(r, 300));
+        return ask(a, { body: "二つ目" });
+      })(),
+    ];
     const r2 = await second;
     expect(await dataOf(r2)).toEqual({ available: true, questions: [] });
     expect(await jobs(w)).toBe(1);
@@ -217,7 +304,17 @@ describe("K-910 書く間に聞く（askPortalRequestQuestions）", () => {
   it("K910-API-009 入力の形（422）：本文が空・空白だけ・10001 字・文字でない・NUL・知らない欄（group_id・attachment_ids）・体が空。仕事は積まない。10000 字ちょうどは通る（PC が無ければ available false）", async () => {
     const w = await world(f, "009");
     const a = await guest(f, w, "山田", w.gA);
-    for (const b of [{ body: "" }, { body: " \n　" }, { body: "あ".repeat(10_001) }, { body: 3 }, { body: "a\u0000b" }, { body: "x", group_id: w.gA }, { body: "x", attachment_ids: [] }, {}, "text"])
+    for (const b of [
+      { body: "" },
+      { body: " \n　" },
+      { body: "あ".repeat(10_001) },
+      { body: 3 },
+      { body: "a\u0000b" },
+      { body: "x", group_id: w.gA },
+      { body: "x", attachment_ids: [] },
+      {},
+      "text",
+    ])
       expect((await ask(a, b)).status, JSON.stringify(b).slice(0, 60)).toBe(422);
     expect(await jobs(w)).toBe(0);
     const ok = await ask(a, { body: "あ".repeat(10_000) });
@@ -234,8 +331,14 @@ describe("K-910 書く間に聞く（askPortalRequestQuestions）", () => {
     expect((await ask(free, { body: "x" })).status).toBe(403);
     const cuts: [string, (id: string) => Promise<unknown>][] = [
       ["抜けた", (id) => f.admin.query("update tenant_memberships set status = 'left' where member_id = $1", [id])],
-      ["止めた", (id) => f.admin.query("update tenant_memberships set status = 'suspended' where member_id = $1", [id])],
-      ["外された", (id) => f.admin.query("update guest_group_members set deleted_at = now() where member_id = $1", [id])],
+      [
+        "止めた",
+        (id) => f.admin.query("update tenant_memberships set status = 'suspended' where member_id = $1", [id]),
+      ],
+      [
+        "外された",
+        (id) => f.admin.query("update guest_group_members set deleted_at = now() where member_id = $1", [id]),
+      ],
     ];
     for (const [label, cut] of cuts) {
       const p = await guest(f, w, label, w.gA);
