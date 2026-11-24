@@ -74,7 +74,7 @@ export function QueueTools({
             </ul>
           ) : null}
         </span>
-        <Button variant="outlined" size="sm" className="k-more-bulk">
+        <Button variant="outlined" size="sm">
           まとめて承認（全部）
         </Button>
         <Button variant="outlined" size="sm">
@@ -533,9 +533,7 @@ export function BulkBar({ count, at = "table" }: { count: number; at?: "table" |
   return (
     <div className="k-more-bulkbar" data-at={at} role="region" aria-label="選んだもの">
       <p>{`${count} 件を選んでいます`}</p>
-      <Button size="sm" className="k-more-bulkbar-act">
-        選んだものを承認
-      </Button>
+      <Button size="sm">選んだものを承認</Button>
     </div>
   );
 }

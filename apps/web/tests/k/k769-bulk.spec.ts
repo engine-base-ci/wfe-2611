@@ -396,10 +396,14 @@ test("K769-UI-013 スマホ（375）：カードの四角で選び、選んだ�
 }) => {
   await setup(page);
   await openQueue(page, 375);
+  // カードが必ず窓をはみ出す高さにしてから測る（帯の元の置き場が窓の中だと sticky が貼り付かずその場に留まるため）
+  await page.setViewportSize({ width: 375, height: 600 });
   const vh = page.viewportSize()!.height;
   await page.getByRole("region", { name: "承認待ちの一覧（スマホ）" }).getByRole("checkbox").first().check();
   await expect(bar(page)).toBeVisible();
   const r = (await bar(page).boundingBox())!;
+  // 下のタブ（--k-c-shell-tabs-height 60px）の上に貼り付く：タブの裏に隠れず、窓の下の端から 120px 以内
+  expect(r.y + r.height).toBeLessThanOrEqual(vh - 60);
   expect(r.y + r.height).toBeGreaterThan(vh - 120);
   expect(["sticky", "fixed"]).toContain(await bar(page).evaluate((e) => getComputedStyle(e).position));
   for (const w of WIDTHS_ALL) {
@@ -496,8 +500,10 @@ const p = (role: string, sel: string, props: string[]): FidelityPair => ({
 });
 const BULK_PAIRS: FidelityPair[] = [
   p("bulkbar", ".k-more-bulkbar", [...BOX, "texts"]),
-  p("bulkbar-act", ".k-more-bulkbar-act", CTRL),
-  p("bulk-all", ".k-more-bulk", CTRL),
+  // 帯の［選んだものを承認］は帯の直の子のボタン・［まとめて承認（全部）］は道具の行の端の最初のボタン（前に並べ替えの span が在る）。
+  //   どちらも下絵と本番で同じ 1 つに当たる形（more.css に定義の無いクラスは付けない）
+  p("bulkbar-act", ".k-more-bulkbar > button", CTRL),
+  p("bulk-all", ".k-ap-tools-end > button:first-of-type", CTRL),
   p("pick", ".k-more-pick", ["width", "height", "x", "y"]),
   p("mpick", ".k-more-mcard-pick", ["width", "height", "x", "y"]),
   p("dialog", '[role="dialog"] .k-dialog-box, [role="alertdialog"]', ["width", "x", "y"]),
