@@ -3,12 +3,17 @@
 //   口は網の手前で差し替える（ops-mock.ts の後ろに ops-notices-mock.ts・K-980 が運ぶ）。ワークスペースを選ぶ候補は外枠の道具の listOpsWorkspaces（WS_A）。
 //   書くは 作る（下書き）→ 出す の 2 回の口（K-1014・K-978）。出した後に変えられないのは 種類・誰に・出す場所・出す日時（K-1014 の 409 E-OPS-009）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1015.md の表と 1 対 1
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { FORBIDDEN, overflowX } from "./f12-mock-kit";
 import { local, mockOps, shellOf, signInOps, WS_A } from "./ops-mock";
 import { maintOf, mockNotices, NOTICES_A, type NoticesMock } from "./ops-notices-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+// ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
+async function choose(page: Page, sel: Locator, label: string): Promise<void> {
+  await sel.click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+}
 
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
@@ -49,7 +54,7 @@ async function open(
 }
 /** 下絵 oq-notice-new の形にする（メンテ・時間・影響・帯と一覧・日を決める） */
 async function fillMaint(page: Page): Promise<void> {
-  await page.getByRole("combobox", { name: "種類", exact: true }).selectOption("maintenance");
+  await choose(page, page.getByRole("combobox", { name: "種類", exact: true }), "メンテ");
   await page.getByLabel("題", { exact: true }).fill("11/10（月）2:00〜3:00 メンテナンス");
   await page.getByLabel("本文", { exact: true }).fill(maintOf().body);
   await page.getByLabel("メンテの始まり", { exact: true }).fill("2026-11-10T02:00");
@@ -124,7 +129,7 @@ test.describe("K-1015 書く", () => {
   }) => {
     const m = await open(page, baseURL);
     await expect(page.locator(".k-page-head h1")).toHaveText("お知らせを書く");
-    await expect(page.getByRole("combobox", { name: "種類", exact: true })).toHaveValue("release");
+    await expect(page.getByRole("combobox", { name: "種類", exact: true })).toContainText("リリース");
     await expect(page.getByRole("radio", { name: "全部のワークスペース", exact: true })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: "お知らせの一覧", exact: false })).toBeChecked();
     await expect(page.getByRole("radio", { name: "すぐ", exact: true })).toBeChecked();
