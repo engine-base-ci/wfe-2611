@@ -2,7 +2,7 @@
 //   正のモック：/dev/mock/f10 の md-move・md-also（本番と同じ部品 features/F10/member/dialogs-group.tsx・代表 OK 2026-11-22）。人ごとの「できること」は作らない（D-154.10）。
 //   ログイン・外枠・役は本物。メンバーの 1 人（getMember・K-810）・グループの一覧（getWorkspaceMembers）・移す・兼ねる（updateMemberGroups・K-812）・
 //   本人確認の取り直し（getMySecurity・stepUp）だけを網の手前で差し替える（f10-kit.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signupViaApi } from "../_lib/api";
 import {
   F10_PAIRS,
@@ -21,6 +21,11 @@ import {
   type Api,
 } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+// ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
+async function pick(page: Page, sel: Locator, label: string): Promise<void> {
+  await sel.click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+}
 
 const PATH = `/members/${ID.suzuki}`;
 const g = (id: string, name: string, code: string, primary: boolean, role = "member") => ({
@@ -57,14 +62,14 @@ const STATES: Record<string, { detail?: Record<string, unknown>; drive: (page: P
   "md-move": {
     drive: async (page) => {
       await moveBtn(page).click();
-      await moveDlg(page).getByLabel("移す先のグループ", { exact: true }).selectOption({ label: "受託開発" });
+      await pick(page, moveDlg(page).getByRole("combobox", { name: "移す先のグループ", exact: true }), "受託開発");
     },
   },
   "md-also": {
     detail: { groups: [g(ID.EG, "営業", "EG", true), g(ID.JD, "受託開発", "JD", false)] },
     drive: async (page) => {
       await alsoBtn(page).click();
-      await alsoDlg(page).getByLabel("足すグループ", { exact: true }).selectOption({ label: "経理" });
+      await pick(page, alsoDlg(page).getByRole("combobox", { name: "足すグループ", exact: true }), "経理");
     },
   },
 };
@@ -118,10 +123,9 @@ test("K820-UI-003 移す先の選び：いまの主のグループ（営業）�
   const mk = await openDetail(page);
   await moveBtn(page).click();
   await expect(moveDlg(page)).toContainText("鈴木 一郎 の、いまのグループ：営業");
-  await expect(moveDlg(page).getByLabel("移す先のグループ", { exact: true }).locator("option")).toHaveText([
-    "受託開発",
-    "経理",
-  ]);
+  await moveDlg(page).getByRole("combobox", { name: "移す先のグループ", exact: true }).click();
+  await expect(page.getByRole("option")).toHaveText(["受託開発", "経理"]);
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   mk.w.groups = [mk.w.groups[0]!];
   await page.reload();
@@ -137,7 +141,7 @@ test("K820-UI-004 移す：受託開発を選んで「本人確認して移す�
   const mk = await openDetail(page);
   changed(mk, [g(ID.JD, "受託開発", "JD", true)]);
   await moveBtn(page).click();
-  await moveDlg(page).getByLabel("移す先のグループ", { exact: true }).selectOption({ label: "受託開発" });
+  await pick(page, moveDlg(page).getByRole("combobox", { name: "移す先のグループ", exact: true }), "受託開発");
   await moveDlg(page).getByRole("button", { name: "本人確認して移す", exact: true }).click();
   await expect(toast(page)).toContainText("鈴木 一郎 を 受託開発 に移しました");
   await expect(moveDlg(page)).toHaveCount(0);
@@ -165,7 +169,7 @@ test("K820-UI-005 本人確認の取り直し：403 STEP_UP_REQUIRED で取り�
   await passStepUp(page);
   await expect(toast(page)).toBeVisible();
   expect(mk.count("stepUp")).toBe(1);
-  expect(mk.of("groups").map((c) => c.body)).toEqual([{ primary_scope_id: ID.EG }, { primary_scope_id: ID.EG }]);
+  expect(mk.of("groups").map((c) => c.body)).toEqual([{ primary_scope_id: ID.JD }, { primary_scope_id: ID.JD }]);
 });
 
 // ---------------------------------------------------------------- 兼ねる
@@ -178,7 +182,9 @@ test("K820-UI-006 兼ねる小窓：兼ねているグループの行（受託�
   await alsoBtn(page).click();
   const d = alsoDlg(page);
   await expect(d.getByRole("button", { name: "受託開発を外す", exact: true })).toBeVisible();
-  await expect(d.getByLabel("足すグループ", { exact: true }).locator("option:not([value=''])")).toHaveText(["経理"]);
+  await d.getByRole("combobox", { name: "足すグループ", exact: true }).click();
+  await expect(page.getByRole("option")).toHaveText(["経理"]);
+  await page.keyboard.press("Escape");
   await expect(d.getByRole("button", { name: "本人確認して保存する", exact: true })).toBeDisabled();
   await page.keyboard.press("Escape");
   mk.set("getMember", () => ({ status: 200, body: detailBody() }));
@@ -196,7 +202,7 @@ test("K820-UI-007 足す・外す：経理を足して保存 → 体は { add_sc
   changed(mk, [g(ID.EG, "営業", "EG", true), g(ID.KR, "経理", "KR", false)]);
   await alsoBtn(page).click();
   let d = alsoDlg(page);
-  await d.getByLabel("足すグループ", { exact: true }).selectOption({ label: "経理" });
+  await pick(page, d.getByRole("combobox", { name: "足すグループ", exact: true }), "経理");
   await d.getByRole("button", { name: "本人確認して保存する", exact: true }).click();
   await expect(toast(page)).toContainText("鈴木 一郎 の兼ねるグループを直しました");
   expect(mk.last("groups")!.body).toEqual({ add_scope_ids: [ID.KR] });
@@ -208,7 +214,7 @@ test("K820-UI-007 足す・外す：経理を足して保存 → 体は { add_sc
   await expect(d).toHaveCount(0);
   expect(mk.last("groups")!.body).toEqual({ remove_scope_ids: [ID.KR] });
   await alsoBtn(page).click();
-  await d.getByLabel("足すグループ", { exact: true }).selectOption({ label: "受託開発" });
+  await pick(page, d.getByRole("combobox", { name: "足すグループ", exact: true }), "受託開発");
   await d.getByRole("button", { name: "本人確認して保存する", exact: true }).click();
   expect(mk.count("groups")).toBe(3);
 });
@@ -226,7 +232,7 @@ test("K820-UI-008 兼務（D-154.15）：営業の主＋受託開発のマネー
   ]);
   await alsoBtn(page).click();
   await expect(alsoDlg(page).getByRole("button", { name: "営業を外す", exact: true })).toHaveCount(0);
-  await alsoDlg(page).getByLabel("足すグループ", { exact: true }).selectOption({ label: "経理" });
+  await pick(page, alsoDlg(page).getByRole("combobox", { name: "足すグループ", exact: true }), "経理");
   await alsoDlg(page).getByRole("button", { name: "本人確認して保存する", exact: true }).click();
   await expect(groupsCard(page).locator(".k-set-row").nth(1)).toContainText("受託開発・経理");
   await expect(groupsCard(page)).toContainText("営業");
@@ -328,11 +334,13 @@ test("K820-UI-014 やめる・Esc：口 0 回・焦点は開いたボタンに�
 }) => {
   const mk = await openDetail(page);
   await moveBtn(page).click();
-  await moveDlg(page).getByLabel("移す先のグループ", { exact: true }).selectOption({ label: "経理" });
+  await pick(page, moveDlg(page).getByRole("combobox", { name: "移す先のグループ", exact: true }), "経理");
   await moveDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(moveBtn(page)).toBeFocused();
   await moveBtn(page).click();
-  await expect(moveDlg(page).getByLabel("移す先のグループ", { exact: true })).toHaveValue(/受託開発|e002/);
+  await expect(moveDlg(page).getByRole("combobox", { name: "移す先のグループ", exact: true })).toContainText(
+    "受託開発",
+  );
   await page.keyboard.press("Escape");
   await expect(moveBtn(page)).toBeFocused();
   expect(mk.count("groups")).toBe(0);
