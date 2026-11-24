@@ -86,25 +86,31 @@ test("K1153-UI-001 パネルの並び：区「担当」（担当者・承認す�
   await expect(panel(page).locator("dt", { hasText: /^(状態|実績時間)$/ })).toHaveCount(0);
 });
 
-test("K1153-UI-002 値の見せ方：日付「12/15（火）」・数「95,000」・選ぶ型は選択肢の名前・複数選ぶは「請求書、明細」・チェックは箱が付き・値の無い項目は空白", async ({
+test("K1153-UI-002 値の見せ方：日付「12/15（火）」・数は 3 桁区切り（「95,000」・小数と負の数は「-1,234.5」）・選ぶ型は選択肢の名前・複数選ぶは選択肢の並びで「請求書、明細」・今の選択肢に無い id は出さない・チェックは箱が付き・値の無い項目は空白", async ({
   page,
 }) => {
+  const diff = field(10, "差額", "number");
+  const cls = byName(MASTER_ALL, "分類");
   await mockFields(page, {
+    detail: [...MASTER_ALL, diff],
     values: {
       [ids.due]: "2026-12-15",
       [ids.pj]: optId(pjF, "SK-2026-11 セイコー商事 保守"),
       [ids.amt]: 95000,
-      [docsF.id]: [optId(docsF, "明細"), optId(docsF, "請求書")],
+      [docsF.id]: [optId(docsF, "明細"), "7f000000-0000-4000-9999-000000000099", optId(docsF, "請求書")],
       [fid("原本の郵送")]: true,
+      [diff.id]: -1234.5,
+      [cls.id]: "7f000000-0000-4000-9999-000000000098",
     },
   });
   await detail(page);
   await expect(valBtn(page, "支払期日")).toHaveText("12/15（火）");
   await expect(valBtn(page, "PJコード")).toHaveText("SK-2026-11 セイコー商事 保守");
   await expect(valBtn(page, "請求額")).toHaveText("95,000");
+  await expect(valBtn(page, "差額")).toHaveText("-1,234.5");
   await expect(valBtn(page, "送る書類")).toHaveText("請求書、明細");
-  await expect(check(page, "原本を郵送する")).toBeChecked();
   await expect(valBtn(page, "分類")).toHaveText("");
+  await expect(check(page, "原本を郵送する")).toBeChecked();
   await expect(valBtn(page, "社内メモ")).toHaveText("");
 });
 
@@ -233,8 +239,15 @@ test("K1153-UI-007 必須の項目を空にして決める（日付・1 つ選�
   await expect(rowOf(page, "支払期日").locator(".k-err")).toHaveText("支払期日を選んでください");
   await expect(box(page, "支払期日")).toBeVisible();
   await valBtn(page, "PJコード").click();
-  await expect(page.getByRole("option", { name: "選ばない", exact: true })).toHaveCount(0);
+  await panel(page).getByRole("combobox", { name: "PJコード", exact: true }).click();
+  await expect(page.getByRole("option")).toHaveText([
+    "SK-2026-11 セイコー商事 保守",
+    "SK-2026-12 セイコー商事 追加開発",
+  ]);
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await panel(page).getByRole("combobox", { name: "PJコード", exact: true }).press("Escape");
+  await expect(valBtn(page, "PJコード")).toBeVisible();
   await valBtn(page, "書類").click();
   await panel(page)
     .getByRole("group", { name: "書類", exact: true })
@@ -299,16 +312,21 @@ test("K1153-UI-010 口が 409（E-FLD-001・002・003・004）：どれもその
   await expect(valBtn(page, "先方の担当者名")).toHaveText("x4");
 });
 
-test("K1153-UI-011 口が 404（E-PAGE-001・項目が消された）：その行の欄の下に正本の文が出て詳細の読み直し（getTicket）が 1 回走り、読み直しの答えに項目が無ければその行は消える", async ({
+test("K1153-UI-011 口が 404（E-PAGE-001）：その行の欄の下に正本の文が出て詳細の読み直し（getTicket）が 1 回走り、読み直しの答えに項目が無ければその行は消え、在れば文が欄の下に残り入力は開いたまま", async ({
   page,
 }) => {
   const m = await mockFields(page);
   await detail(page);
   expect(m.ticketReads).toBe(1);
   m.next = [notFound()];
+  await edit(page, "請求額", "9");
+  await expect.poll(() => m.ticketReads).toBe(2);
+  await expect(rowOf(page, "請求額").locator(".k-err")).toHaveText(msg("E-PAGE-001"));
+  await expect(box(page, "請求額")).toHaveValue("9");
+  m.next = [notFound()];
   m.detail = MASTER_ALL.filter((f) => f.name !== "先方の担当者名");
   await edit(page, "先方の担当者名", "x");
-  await expect.poll(() => m.ticketReads).toBe(2);
+  await expect.poll(() => m.ticketReads).toBe(3);
   await expect(rowOf(page, "先方の担当者名")).toHaveCount(0);
   await expect(rowOf(page, "請求額")).toBeVisible();
 });
@@ -369,10 +387,12 @@ test("K1153-UI-015 決めるを二度押し（Enter を続けて 2 回・答え�
   const release = m.hold();
   await valBtn(page, "先方の担当者名").click();
   await box(page, "先方の担当者名").fill("z");
-  await box(page, "先方の担当者名").press("Enter");
+  // 2 回の Enter を、画面が描き直す前に続けて送る（1 回目で無効になる前に 2 回目が届く）
+  await box(page, "先方の担当者名").evaluate((el) => {
+    for (let i = 0; i < 2; i++) el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
   await expect.poll(() => m.patches.length).toBe(1);
   await expect(box(page, "先方の担当者名")).toBeDisabled();
-  await page.keyboard.press("Enter");
   release();
   await expect(valBtn(page, "先方の担当者名")).toHaveText("z");
   expect(m.patches).toHaveLength(1);
@@ -452,16 +472,23 @@ test("K1153-UI-020 幅ごとのはみ出し：幅 375・768・1440 の詳細（�
   expect(m.patches).toEqual([]);
 });
 
-test("K1153-UI-021 キーボード：値の字のボタンに Tab で着き、Enter で入力に替わってキーボードの場所が入力に移り、Esc でやめるとボタンに戻る", async ({
+test("K1153-UI-021 キーボード：値のボタンで Enter を押すと入力に替わってキーボードの場所が入力に移り、Tab で入力から外れても決めず（口は 0 回・入力は開いたまま）、戻って Esc でやめるとボタンに戻る", async ({
   page,
 }) => {
-  await mockFields(page);
+  const m = await mockFields(page);
   await detail(page);
   await valBtn(page, "請求額").focus();
   await page.keyboard.press("Enter");
   await expect(box(page, "請求額")).toBeFocused();
+  await box(page, "請求額").fill("8");
+  await page.keyboard.press("Tab");
+  await expect(box(page, "請求額")).not.toBeFocused();
+  await expect(box(page, "請求額")).toHaveValue("8");
+  expect(m.patches).toEqual([]);
+  await box(page, "請求額").focus();
   await page.keyboard.press("Escape");
   await expect(valBtn(page, "請求額")).toBeFocused();
+  expect(m.patches).toEqual([]);
 });
 
 // ---------------------------------------------------------------- 下絵との突き合わせ（位置は比べない）
@@ -493,7 +520,12 @@ test("K1153-UI-022 下絵との突き合わせ（f4v2-detail-item-edit）：幅 
       async (page) => {
         await mockFields(page, {
           detail: [byName(MASTER_ALL, "支払期日"), pjF, byName(MASTER_ALL, "請求額"), byName(MASTER_ALL, "分類")],
-          values: { [ids.due]: "2026-12-15", [ids.pj]: optId(pjF, "SK-2026-11 セイコー商事 保守"), [ids.amt]: 95000 },
+          values: {
+            [ids.due]: "2026-12-15",
+            [ids.pj]: optId(pjF, "SK-2026-11 セイコー商事 保守"),
+            [ids.amt]: 95000,
+            [fid("分類")]: optId(byName(MASTER_ALL, "分類"), "請求"),
+          },
         });
         await detail(page, { width: w });
         await valBtn(page, "請求額").click();
@@ -518,7 +550,12 @@ test("K1153-UI-023 下絵との突き合わせ（f4v2-detail-item-error）：幅
       async (page) => {
         const m = await mockFields(page, {
           detail: [byName(MASTER_ALL, "支払期日"), pjF, byName(MASTER_ALL, "請求額"), byName(MASTER_ALL, "分類")],
-          values: { [ids.due]: "2026-12-15", [ids.pj]: optId(pjF, "SK-2026-11 セイコー商事 保守"), [ids.amt]: 95000 },
+          values: {
+            [ids.due]: "2026-12-15",
+            [ids.pj]: optId(pjF, "SK-2026-11 セイコー商事 保守"),
+            [ids.amt]: 95000,
+            [fid("分類")]: optId(byName(MASTER_ALL, "分類"), "請求"),
+          },
         });
         await detail(page, { width: w });
         await edit(page, "支払期日", "");
@@ -553,4 +590,21 @@ test("K1153-UI-024 口の数：詳細は getTicket の 1 本のまま（listTick
   expect(m.ticketReads).toBe(1);
   expect(m.writes).toEqual([]);
   expect(bridge).toEqual([]);
+});
+
+test("K1153-UI-025 長い文章（社内メモ）：Enter は改行で口を呼ばず、「社内メモを決める」で改行ごと 1 回届き、読み直しても同じ字", async ({
+  page,
+}) => {
+  const m = await mockFields(page);
+  await detail(page);
+  await valBtn(page, "社内メモ").click();
+  await box(page, "社内メモ").fill("一行目");
+  await box(page, "社内メモ").press("Enter");
+  await box(page, "社内メモ").pressSequentially("二行目");
+  expect(m.patches).toEqual([]);
+  await panel(page).getByRole("button", { name: "社内メモを決める", exact: true }).click();
+  await expect.poll(() => m.patches.length).toBe(1);
+  expect(m.patches[0]).toEqual({ fields: { [fid("社内メモ")]: "一行目\n二行目" } });
+  await page.reload();
+  await expect(valBtn(page, "社内メモ")).toHaveText("一行目\n二行目", { useInnerText: false });
 });
