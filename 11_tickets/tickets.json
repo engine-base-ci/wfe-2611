@@ -26653,7 +26653,8 @@
     "K-963",
     "K-947",
     "K-1001",
-    "K-1006"
+    "K-1006",
+    "段12:K-924"
    ],
    "acts": [
     "A64"
@@ -26691,7 +26692,7 @@
     "目的": "運営が一覧から 1 社を開いたとき、その会社のいまの状態とメンバーを、数と種類だけで見られるようにする（行為 A64・用事 J15）。中身（チケット・会話・預けたログイン情報）は返さない。見るときは「中を見る」（D-156.3・D-125.128）。\n\n- **getOpsWorkspace**（ops:any）：K-1006 の 12 欄\n- **listOpsWorkspaceMembers**（ops:inquiry）：K-1006 の 8 欄。運営は役割も中身も変えない（送り直しは K-967）\n- 1 社の問い合わせ（listOpsWorkspaceInquiries）と記録（listOpsWorkspaceAudit）は **K-1011 に分けた**（試験の行が 30 を超えるため）",
     "完了の条件": "- [ ] 下の表の 17 行（K966-API-001〜017）が緑：`apps/api/test/features/F12/ops-workspace.test.ts`（土台 `ops-ws.harness.ts`・K-963 が運ぶ）\n- [ ] 契約の口 2 本が 501 でない。生成の試験の it.todo が、na（理由つき）を除いて 0（`07_qa/test-plan/ears-elsewhere.d/K-966.json`）\n- [ ] 運営の関数の検査（`ops_definer_gate.py`・K-947）と migration の lint（Squawk・G58）が緑\n- [ ] 手元の CI（このチケットの範囲）が緑",
     "前提と制約": "分類: CRUD, PERM\n\n- **生成の試験は作る段の最初に作る**：契約の断片（`05_flow/screen_api.d/K-966.py`・`scripts/ci/contract_shape.d/K-966.py`）を足して作り手で生成の試験を作り、**実装より先に 1 つのコミットにする**。先の葉の契約を前提にした前からの試験は carry に入れない\n- 答えの形は K-1006 の「画面が使う答えの形」。:id は会社（K-1001 の ops_tenant）。関数は K-947 の型：頭で `app.ops_require(<できること>)`、次に `app.ops_target(p_tenant)`（運営の会社・無い・作りかけ・消した → P0002 → 404・欄なし）\n- 読むだけなので運営の記録は書かない（D-128.108 は書く操作だけ）\n- **数の決まりは K-963 と同じ**（`app.workspace_facts` を使い、同じ数え方を 2 つ書かない）：プラン・状態・人数・PC がつながる人（90 秒の内）。K-963 の精査 1 回目の直しで、プランは `app.tenant_plan_id`（効いている行＝下げる予定の会社は今のプラン・K-961）、人数は `app.tenant_seat_count`（社内の人だけ・ゲストを数えない・D-156.51・K-961）を呼ぶ形にそろう。この葉は workspace_facts を読むだけなので、その決めをそのまま受ける（この葉で数え方を書かない）\n- **今月の実行**：`{ count }`（今月の action_runs の数）。上限に対する割合（quota_ratio）は返さない：実行の回数はプランで分けず、上限で止める仕組みも作らない（D-156.63・D-156.72）。下絵 op-ws の「枠の 64%」は外した\n- **止まった実行**：`{ count_7d, prev_week }`＝action_runs の `status_id = 'stopped'` の、直近 7 日と、その前の 7 日（7〜14 日前）の数\n- **ファイル**：`{ bytes }`＝attachments の `deleted_at is null` の size の合計。上限（limit_bytes）は返さない：ファイルの量はプランで分けない（D-156.63・files_bytes を置く葉は無い）\n- **最近のこと**（recent）：次の 4 つの出来事の新しい順に 5 件まで。`{ at, label, detail }` の 3 欄（detail は下絵の 2 行目の字・無ければ null・D-156.47）。字は下の型だけ（問い合わせの内容・チケット・会話は入れない）\n  - 問い合わせ（inquiries の作った時刻）：`問い合わせ「<題>」が届いた`・detail `<問い合わせた人の名前>`（担当がいれば ` ・ 担当 <担当の名前>` を足す）\n  - 請求書（invoices の issued_at）：`<月> 月分の請求書を出した ¥<金額>`（金額は 3 桁ごとのコンマ）・detail `期限 <MM/DD>`\n  - 入金（payments の作った時刻）：`<月> 月分の入金を記録した`・detail は振込名義（payer_name・無ければ null）\n  - メンバー（tenant_memberships の joined_at）：`メンバーが 1 人増えた（<その時点の人数> 人）`・detail は null\n- **止まった理由の種類は返さない**（D-156.47）：実行の行に止まった訳の種類の列が無く、訳の字（`error_summary`）は中身なので運営に出さない（D-156.3）。下絵 op-ws の「止まった理由（種類と数）」の区画は下絵から外す（止まった実行の数は 4 つの数の 1 つで出る）\n- **状態**：K-963 の `app.workspace_facts` の決め（止めている＝`stopped_at is not null or stop_on <= 日本の今日`・D-156.49）をそのまま使う\n- **止める印**（stop）：K-963 が足した 4 列。`stop_on` か `stopped_at` があれば `{ reason_key, stop_on（YYYY-MM-DD）, stopped_at, noticed_at（stop_noticed_at） }`、どちらも無ければ null（D-156.23）\n- **中を見る**（peek）：support_access_grants の、その会社・自分の ops_members の行・`closed_at is null`・`expires_at > now()` のうち新しい 1 つの `{ id, expires_at }`。ほかの運営の人の許可は見せない（0078 の「開いた本人の柵」と同じ）\n- **メンバー**：tenant_memberships の `status <> 'left'`・`deleted_at is null` の人。並びは役割（admin → manager → member → viewer → requester）→ 名前。欄：`member_id`・`name`（members.display_name）・`email`（kaname_auth の user・無ければ null）・`role_label`（管理者・マネージャー・メンバー・閲覧のみ・ゲスト。role requester の字は段 12 にそろえて「ゲスト」・「依頼する側」の字は画面から消した＝D-155.35・K-877）・`last_seen_at`（kind web の sessions の最後・無ければ null）・`pc`（connected＝生きている知らせ 90 秒の内／paired＝bridge のセッションはあるが切れている／never＝無い／none＝閲覧のみ・ゲスト）・`login_methods`（`app.login_methods`（0113）から passkey・password・two_factor の並び）・`verified`（emailVerified・認証の人が無ければ false）\n- 断る番号（控え帳）：ログインなし 401・運営でない 403・メンバーで inquiry を持たない 403（入口）・道の id の形 422（入口）・会社が無い・見えない 404（欄なし）・DB の失敗 503 E-PAGE-003・上限 429\n\n### 関数（migration `20261128010600_ops_workspace.sql`・K-966 → 66 分）\n\n- `app.ops_workspace(p_tenant uuid) returns jsonb`（security definer・stable）：`app.ops_require('any')` → `app.ops_target` → 12 欄\n- `app.ops_workspace_members(p_tenant uuid) returns jsonb`（security definer・stable）：`app.ops_require('inquiry')` → `app.ops_target` → `[...]`\n- どちらも `grant execute … to kaname_app`",
-    "依存の理由": "- K-963: 要る — `app.workspace_facts`（1 社の数の決まり）と止める印の 4 列・試験の土台 `ops-ws.harness.ts`\n- K-947: 要る — `app.ops_require`・`app.ops_target`・`opsTx`・`opsErrorReply`・運営の関数の検査\n- K-1001: 要る — 1 社の口（ops_tenant）の入口の柵（:id が運営の会社なら振る舞いの前に 404）\n- K-1006: 要る — 2 本の答えの形",
+    "依存の理由": "- K-963: 要る — `app.workspace_facts`（1 社の数の決まり）と止める印の 4 列・試験の土台 `ops-ws.harness.ts`\n- K-947: 要る — `app.ops_require`・`app.ops_target`・`opsTx`・`opsErrorReply`・運営の関数の検査\n- K-1001: 要る — 1 社の口（ops_tenant）の入口の柵（:id が運営の会社なら振る舞いの前に 404）\n- K-1006: 要る — 2 本の答えの形\n- 段12:K-924: 要る — この葉が従う決定 D-155.35（役割 requester の字は「ゲスト」・「依頼する側」を画面から消す）は段 12 の決定ログにだけあり、持ち込むのは K-924。無いと build_index.py が「決定ログに無い」で落ちる（PM 2026-11-24）",
     "目録で探した結果": "- 使う：K-963 の `app.workspace_facts`・K-947 の土台・`app.login_methods`（0113）・`support_access_grants`（0002・0078）・`attachments`（0016）・`invoices`・`payments`・`usage_meters`（0015）・`tenant_memberships`（0075）・`sessions`（0004・0089）\n- 作る：関数 2 つ・`apps/api/src/hooks/ops-workspace.ts`・`features/F12/ops/workspace.ts`。探したが運営の 1 社を読む物は無かった（会社の人の設定の口 getWorkspaceSettings は会社の文脈で動き、運営の道に使えない）",
     "実施事項": "| 何を | どこ・どう |\n|---|---|\n| DB（migration 1 本） | `packages/db/migrations/20261128010600_ops_workspace.sql`（上の「関数」）。一覧は `python3 scripts/ci/gen_migrations.py`（生成物） |\n| 口 | `features/F12/ops/workspace.ts`：`opsTx` の 1 取引で関数を呼ぶ → `{ data }`。DB の断りは `opsErrorReply(e, \"workspace\")` |\n| 口の登録（K-326） | `apps/api/src/hooks/ops-workspace.ts`（getOpsWorkspace・listOpsWorkspaceMembers の before・`register`・fuzz `\"same\"`） |\n| 契約の断片 | `05_flow/screen_api.d/K-966.py`：`ERRORS_4XX` に 2 本の 404 NOT_FOUND（会社が無い・見えない）。`scripts/ci/contract_shape.d/K-966.py`（空の表） |\n| 登録先 | `07_qa/test-plan/ears-elsewhere.d/K-966.json`（下）・`scripts/ci/ci_scope.d/K-966.json`（data_links：hooks・features・migration → この葉の試験） |\n\n### 生成の試験（ears-elsewhere.d/K-966.json）\n\n```json\n{\"ops\": {\n \"getOpsWorkspace\": {\"file\": \"apps/api/test/features/F12/ops-workspace.test.ts\",\n  \"reason\": \"1 社の数・止める印・自分の中を見るの許可で答えが変わる。種では作れない（K-966）\",\n  \"covers\": {\"test_get_ops_workspaces_id_ok\": \"K966-API-001\", \"test_get_ops_workspaces_id_shape\": \"K966-API-001\",\n             \"test_get_ops_workspaces_id_not_found\": \"K966-API-007\", \"test_get_ops_workspaces_id_rejected_401\": \"K966-API-014\",\n             \"test_get_ops_workspaces_id_rejected_403\": \"K966-API-014\", \"test_get_ops_workspaces_id_rejected_422\": \"K966-API-008\",\n             \"test_get_ops_workspaces_id_rate_limited\": \"K966-API-017\",\n             \"test_get_ops_workspaces_id_terms_pending\": {\"file\": \"apps/api/test/features/F1/terms.test.ts\", \"mark\": \"K53-API-005\"},\n             \"test_get_ops_workspaces_id_session_unresolved\": {\"file\": \"apps/api/test/features/contract/k144-contract.test.ts\", \"mark\": \"K144-API-032\"}}},\n \"listOpsWorkspaceMembers\": {\"file\": \"apps/api/test/features/F12/ops-workspace.test.ts\",\n  \"reason\": \"メンバーの役割・入り方・PC で答えが変わる。種では作れない（K-966）\",\n  \"covers\": {\"test_get_ops_workspaces_id_members_ok\": \"K966-API-010\", \"test_get_ops_workspaces_id_members_shape\": \"K966-API-010\",\n             \"test_get_ops_workspaces_id_members_not_found\": \"K966-API-007\", \"test_get_ops_workspaces_id_members_rejected_401\": \"K966-API-014\",\n             \"test_get_ops_workspaces_id_members_rejected_403\": \"K966-API-013\", \"test_get_ops_workspaces_id_members_rejected_422\": \"K966-API-008\",\n             \"test_get_ops_workspaces_id_members_rate_limited\": {\"file\": \"apps/api/test/features/F12/ops-workspace.test.ts\", \"mark\": \"K966-API-017\"},\n             \"test_get_ops_workspaces_id_members_terms_pending\": {\"file\": \"apps/api/test/features/F1/terms.test.ts\", \"mark\": \"K53-API-005\"},\n             \"test_get_ops_workspaces_id_members_session_unresolved\": {\"file\": \"apps/api/test/features/contract/k144-contract.test.ts\", \"mark\": \"K144-API-032\"}}}}}\n```",
     "外に影響する手順": "- なし — 読むだけの口 2 本。運営の記録も書かない（K966-API-015 が記録の行の増えないことを見る）。読む失敗は K966-API-016",
@@ -29913,10 +29914,10 @@
    ],
    "carry": [
     "apps/web/features/F12/ops/ops-setup.tsx",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-setup/mocks.tsx\"",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-setup/render.tsx\"",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-setup/page.tsx\"",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-setup/[id]/page.tsx\""
+    "apps/web/app/(dev)/dev/mock/f12-ops-setup/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-ops-setup/render.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-ops-setup/page.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-ops-setup/[id]/page.tsx"
    ],
    "depends_on": [
     "K-945",
@@ -29942,14 +29943,14 @@
    ],
    "ci_wide": [],
    "changes": [
-    "\"apps/web/app/(ops)/ops/setup/page.tsx\"",
+    "apps/web/app/(ops)/ops/setup/page.tsx",
     "apps/web/features/F12/ops/ops-setup-screen.tsx",
     "apps/web/features/F12/ops/use-ops-setup.ts",
     "apps/web/features/F12/ops/ops-setup.tsx",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-setup/mocks.tsx\"",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-setup/render.tsx\"",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-setup/page.tsx\"",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-setup/[id]/page.tsx\"",
+    "apps/web/app/(dev)/dev/mock/f12-ops-setup/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-ops-setup/render.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-ops-setup/page.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-ops-setup/[id]/page.tsx",
     "apps/web/lib/built-routes.ts",
     "apps/web/tests/k/k1003-ops-setup.spec.ts"
    ],
@@ -31828,10 +31829,10 @@
    ],
    "carry": [
     "apps/web/features/F12/ops2/views-invoice-template.tsx",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-invoice/mocks.tsx\"",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-invoice/render.tsx\"",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-invoice/page.tsx\"",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-invoice/[id]/page.tsx\""
+    "apps/web/app/(dev)/dev/mock/f12-ops-invoice/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-ops-invoice/render.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-ops-invoice/page.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-ops-invoice/[id]/page.tsx"
    ],
    "depends_on": [
     "K-1107",
@@ -31857,15 +31858,15 @@
    ],
    "ci_wide": [],
    "changes": [
-    "\"apps/web/app/(ops)/ops/billing/template/page.tsx\"",
+    "apps/web/app/(ops)/ops/billing/template/page.tsx",
     "apps/web/features/F12/ops2/invoice-template-screen.tsx",
     "apps/web/features/F12/ops2/invoice-template-shape.ts",
     "apps/web/features/F12/ops2/use-invoice-template.ts",
     "apps/web/features/F12/ops2/views-invoice-template.tsx",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-invoice/mocks.tsx\"",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-invoice/render.tsx\"",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-invoice/page.tsx\"",
-    "\"apps/web/app/(dev)/dev/mock/f12-ops-invoice/[id]/page.tsx\"",
+    "apps/web/app/(dev)/dev/mock/f12-ops-invoice/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-ops-invoice/render.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-ops-invoice/page.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-ops-invoice/[id]/page.tsx",
     "apps/web/features/F12/ops2/bills-screen.tsx",
     "apps/web/lib/built-routes.ts",
     "scripts/ci/ci_scope.d/K-1108.json",
