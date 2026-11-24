@@ -65,6 +65,12 @@ const TK = [
 ];
 const MINE = [...MB, ...TK];
 const WIDTHS = [375, 768, 1440] as const;
+/** 幅ごとの行 ID（F1 が字で引けるよう、行 ID をそのまま書く） */
+const WIDTH_ROW: Record<(typeof WIDTHS)[number], string> = {
+  375: "K871-UI-002",
+  768: "K871-UI-003",
+  1440: "K871-UI-004",
+};
 const SEIKO = "セイコー株式会社（ゲスト）";
 
 function mockEntries(): { id: string; ticket: string; leaf: string }[] {
@@ -159,7 +165,7 @@ test("K871-MK-005 道の一覧：/dev/mock/f11 と /dev/mock/f11/:id が built-r
   expect(isBuilt("/dev/mock/f11/mb-list")).toBe(true);
 });
 
-test("K871-MK-006 後ろの葉の物は空の形：render-cu-rq.tsx の renderRq と render-cp.tsx の renderCp は null を返す（K-872・K-873 が本物を carry で入れる）。K-871 の mock の状態はちょうど 22（mb-13・tk-9。mb-join は K-877 の物なので描かない・見ない）で、どれも mocks.tsx に在る", () => {
+test("K871-MK-006 後ろの葉の物は空の形：render-cu-rq.tsx の renderRq と render-cp.tsx の renderCp は null を返す（K-872・K-873 が本物を carry で入れる）。K-871 の mock の状態はちょうど 27（mb-18・tk-9。mb-join は K-877 の物なので描かない・見ない）で、どれも mocks.tsx に在る", () => {
   const rq = noComments(readFileSync(join(PLACE, "render-cu-rq.tsx"), "utf8"));
   const cp = noComments(readFileSync(join(PLACE, "render-cp.tsx"), "utf8"));
   expect(rq).toMatch(/export function renderRq[^{]*\{\s*return null;?\s*\}/);
@@ -184,7 +190,7 @@ test("K871-UI-001 索引 /dev/mock/f11：h1「段 12 のモック（ゲストと
 });
 
 for (const w of WIDTHS) {
-  test(`K871-UI-00${w === 375 ? 2 : w === 768 ? 3 : 4} 幅 ${w}：mb-18・tk-9 の 27 状態がどれも 200 で開き、「この状態はまだありません」が無く、横のはみ出し 0`, async ({
+  test(`${WIDTH_ROW[w]} 幅 ${w}：mb-18・tk-9 の 27 状態がどれも 200 で開き、「この状態はまだありません」が無く、横のはみ出し 0`, async ({
     page,
   }) => {
     await guard(page);
