@@ -276,7 +276,8 @@ describe("K-699 必ず守るのページを確認項目に入れる", () => {
     await delegate(w.mem1, t);
     await q("update knowledge_pages set is_must = false where id = $1", [p]);
     await reset(w, t);
-    await delegate(w.mem1, t);
+    // 2 回目は必ず守るが 0 件になり、無チェックの knowledge の行は数えないので、使わない理由を渡して任せる（009 と同じ形）
+    expect((await delegate(w.mem1, t, "使わない理由")).ok).toBe(true);
     await q("update knowledge_pages set is_must = true where id = $1", [p]);
     await reset(w, t);
     await delegate(w.mem1, t);
