@@ -540,3 +540,68 @@ describe("資料を付ける（D-104.11）", () => {
     expect(empty.status).toBe(422);
   });
 });
+
+// ---------------------------------------------------------------- transcript_mirror.test.ts から移した 2 本（K-765：前の道すじの写しの試験を消すとき、
+//   外す道すじ /bridge/entries・/bridge/mirror-targets を使わない確かめだけをここへ移した・PM の決め）
+describe("はじめの設定から言ったときの依頼（transcript_mirror から移した）", () => {
+  it("CHT-34-004 はじめの設定から言ったときだけ、自分のAI への依頼に「聞かずに覚える」の 1 行が添えられる（会話の吹き出しには出ない）", async () => {
+    const r = await ready();
+    const onb = await json<{ job_id: string }>(
+      post(
+        "/agent/say",
+        {
+          text: "受託開発です",
+          context: { screen: "onboard-interview", screen_name: "はじめの設定：会社のことを話す" },
+        },
+        r.H,
+      ),
+    );
+    const p1 = (await admin.query("select prompt from bridge_jobs where id = $1", [onb.job_id])).rows[0]
+      .prompt as string;
+    expect(p1).toContain("はじめの設定の聞き取り中です");
+    expect(p1).toContain("本人に聞かずに");
+    const other = await json<{ job_id: string }>(
+      post(
+        "/agent/say",
+        { text: "今日の予定は？", context: { screen: "clone-chat", screen_name: "自分のAIと話す" } },
+        r.H,
+      ),
+    );
+    const p2 = (await admin.query("select prompt from bridge_jobs where id = $1", [other.job_id])).rows[0]
+      .prompt as string;
+    expect(p2).not.toContain("はじめの設定の聞き取り中です");
+  });
+});
+
+describe("区切りに間に合わなかった一言を捨てない（D-112・transcript_mirror から移した）", () => {
+  it("CHT-31-006 仕事が区切りの一言を取りに行った後、結末の前に届いた一言は、送ったときのモードで次の仕事として並ぶ。本人が止めた仕事では並べない", async () => {
+    const { H, B } = await ready();
+    const a = await json<{ job_id: string; conversation_id: string }>(
+      post("/agent/say", { text: "会社のことを聞いて" }, H),
+    );
+    await post("/bridge/take", { protocol: 5 }, B);
+    await json(post("/bridge/steers", { job_id: a.job_id, reply: "" }, B)); // 区切りの一言を取りに行った（まだ無い）
+    expect(
+      (await post("/agent/steer", { job_id: a.job_id, text: "全部やって", permission_mode: "bypassPermissions" }, H))
+        .status,
+    ).toBe(201);
+    await post("/bridge/finish", { job_id: a.job_id, state: "done", result: "済" }, B);
+    const jobs = await admin.query(
+      "select prompt, state_id, permission_mode from bridge_jobs where conversation_id = $1 order by created_at",
+      [a.conversation_id],
+    );
+    expect(jobs.rows.map((r) => [r.state_id, r.permission_mode])).toEqual([
+      ["done", "manual"],
+      ["queued", "bypassPermissions"],
+    ]);
+    expect(jobs.rows[1].prompt).toContain("全部やって");
+    // 本人が止めた仕事では並べない
+    const b2 = await json<{ job_id: string }>(post("/bridge/take", { protocol: 5 }, B));
+    await post("/agent/steer", { job_id: b2.job_id, text: "やっぱりこれも" }, H);
+    await post("/bridge/finish", { job_id: b2.job_id, state: "stopped", reason: "あなたが止めました" }, B);
+    const after = await admin.query("select count(*)::int n from bridge_jobs where conversation_id = $1", [
+      a.conversation_id,
+    ]);
+    expect(after.rows[0].n).toBe(2);
+  });
+});
