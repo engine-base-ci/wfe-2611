@@ -185,10 +185,26 @@ test.describe("K-965 一覧の動き", () => {
     await signInOps(page, local(baseURL), "/ops?view=stopped&plan=team&sort=members");
     await expect(page.getByText("この絞り込みに合うワークスペースはありません", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "探す欄を空にする", exact: true })).toHaveCount(0);
+    await expect(page.getByText("名前か管理者のメールの一部で探せます", { exact: false })).toHaveCount(0);
     await page.getByRole("button", { name: "絞り込みを『すべて』に戻す", exact: true }).click();
     await page.waitForURL(/\/ops\?sort=members$/);
     await expect(rowsShown(page)).toHaveCount(8);
     expect(lists(m).at(-1)).toBe(`GET ${LIST}?sort=members`);
+  });
+
+  test("K965-UI-018 探す語も絞り込みも無いのに 0 件（/ops）：「まだワークスペースはありません」だけ。押す物も案内の字も無い（answer=e32704e9e787）", async ({
+    page,
+    baseURL,
+  }) => {
+    const m = await mockOps(page);
+    m.on.list = () => ({ status: 200, body: { data: [] } });
+    await signInOps(page, local(baseURL), "/ops");
+    await expect(page.getByText("まだワークスペースはありません", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "探す欄を空にする", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "絞り込みを『すべて』に戻す", exact: true })).toHaveCount(0);
+    await expect(page.getByText("名前か管理者のメールの一部で探せます", { exact: false })).toHaveCount(0);
+    await expect(page.getByText("に合うワークスペースはありません", { exact: false })).toHaveCount(0);
+    expect(lists(m)).toEqual([`GET ${LIST}`]);
   });
 
   test("K965-UI-011 知らない値の URL（?view=gone&sort=name）：既定に戻して一覧の口を値なしで呼ぶ（422 を出させない）", async ({
