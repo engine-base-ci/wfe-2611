@@ -89,6 +89,7 @@ const USES: Record<string, string[]> = {
     "ChecksSlot",
     "TalkActSlot",
     "TicketTrail",
+    "TicketNotice",
   ],
   "features/F5/approve-complete/decide.tsx": [
     "SelfEditActSlot",
@@ -98,7 +99,7 @@ const USES: Record<string, string[]> = {
     "ChecksSlot",
     "TicketTrail",
   ],
-  "features/F5/approve-complete/band.tsx": ["StopRunActSlot", "ExecuteQueuedSlot"],
+  "features/F5/approve-complete/band.tsx": ["StopRunActSlot", "ExecuteQueuedSlot", "TicketNotice"],
   "features/F5/approve-complete/artifact-card.tsx": ["DryRunActSlot"],
   "features/F5/approve-complete/approve-confirm.tsx": ["ApproveChecksSlot"],
   "features/F5/approve-complete/queue.tsx": ["QueueFocusSlot", "QueueHistorySlot", "useQueueQuery"],
@@ -189,11 +190,11 @@ test("K730-UI-004 守り：95 の状態を開く間、口（/api/）にも本人
 
 // ---------------------------------------------------------------- 器と先（ファイル）
 
-test("K730-UI-005 入口：器 features/F5/more/slots.tsx が 18 個の差し込み口と TicketTrail を export し、先 fills/ の 10 ファイルがそれぞれの …Fill（と useQueueQuery）を export する。先は口を呼ばない", () => {
+test("K730-UI-005 入口：器 features/F5/more/slots.tsx が 18 個の差し込み口と TicketTrail・TicketNotice を export し、先 fills/ の 10 ファイルがそれぞれの …Fill（と useQueueQuery）を export する。先は口を呼ばない", () => {
   const slots = read(join(MORE, "slots.tsx"));
   const all = Object.values(SLOTS).flat();
   expect(all).toHaveLength(18);
-  for (const n of [...all, "TicketTrail"])
+  for (const n of [...all, "TicketTrail", "TicketNotice"])
     expect(slots, `slots.tsx に ${n} が無い`).toMatch(new RegExp(`export function ${n}\\b`));
   for (const [file, names] of Object.entries(SLOTS)) {
     const p = join(MORE, file);
@@ -369,11 +370,11 @@ test("K730-UI-013 画面：右のパネルのタブは「属性」「やり取�
 
 // ---------------------------------------------------------------- 帯の下の 1 行・帯が器を使う・道
 
-test("K730-UI-014 入口：trail.ts が pushTrail・clearTrail・useTrail・trailStamp を export し、trailStamp は日本時間の「MM/DD HH:MM」（2026-11-01T01:40:00Z →「11/01 10:40」）。TicketTrail は .k-more-trail で描く", async () => {
+test("K730-UI-014 入口：trail.ts が pushTrail・clearTrail・useTrail・pushNotice・clearNotice・useNotice・trailStamp を export し、trailStamp は日本時間の「MM/DD HH:MM」（2026-11-01T01:40:00Z →「11/01 10:40」）。TicketTrail は .k-more-trail・TicketNotice は NoticeBox で描く", async () => {
   const p = join(MORE, "trail.ts");
   expect(existsSync(p), "trail.ts が無い").toBe(true);
   const src = code(p);
-  for (const n of ["pushTrail", "clearTrail", "useTrail", "trailStamp"])
+  for (const n of ["pushTrail", "clearTrail", "useTrail", "pushNotice", "clearNotice", "useNotice", "trailStamp"])
     expect(src, `trail.ts に ${n} が無い`).toMatch(new RegExp(`export (function|const) ${n}\\b`));
   const out = execFileSync(
     process.execPath,
@@ -387,6 +388,7 @@ test("K730-UI-014 入口：trail.ts が pushTrail・clearTrail・useTrail・trai
   );
   expect(out).toBe("11/01 10:40");
   expect(read(join(MORE, "slots.tsx"))).toMatch(/k-more-trail/);
+  expect(read(join(MORE, "slots.tsx"))).toMatch(/NoticeBox/);
 });
 
 test("K730-UI-015 入口：帯・承認待ち・右のパネルのファイルが、決めた差し込み口を @/features/F5/more/slots から import する", () => {
