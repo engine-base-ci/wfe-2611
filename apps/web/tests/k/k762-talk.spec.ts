@@ -406,16 +406,16 @@ test("K762-UI-022 守り・口の数：開くと 会話の一覧 1・会話 1・
   expect(t.room.bridge).toBe(0);
 });
 
-test("K762-UI-023 道とナビ：左のメニューの「話す」の項目は /ai/talk を指し（flow の道の付け替え）、部屋のタブからも来られる", async ({
+test("K762-UI-023 道とナビ：/ai/talk でも左のメニューの「（名前）のAI」（行き先 /ai）がいまの画面の印・部屋のタブから /ai/talk に来られる", async ({
   page,
 }) => {
   await mockTalk(page);
   await openRoom(page, "/ai");
-  await expect(
-    page.getByRole("navigation", { name: "メニュー", exact: true }).locator('a[href="/ai/talk"]'),
-  ).toHaveCount(1);
   await tabs(page).getByRole("link", { name: "話す", exact: true }).click();
   await expect(page).toHaveURL(/\/ai\/talk/);
+  await expect(
+    page.getByRole("navigation", { name: "メニュー", exact: true }).locator('a[href="/ai"]'),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 test("K762-UI-027 止める口の失敗（手順 S2 の失敗）：止める口が 503 なら正本の文の帯が出て、会話を読み直す（［止める］は押し直せる）", async ({
