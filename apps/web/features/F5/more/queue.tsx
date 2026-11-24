@@ -527,10 +527,11 @@ export function FocusDone() {
   );
 }
 
-/** まとめて承認（K-769）：選んだ N 件の帯。選ぶと表・カードの上に出る（スマホでは下に貼り付く） */
-export function BulkBar({ count }: { count: number }) {
+/** まとめて承認（K-769）：選んだ N 件の帯。PC は表の上（at="table"）・スマホはカードの後ろに置いて画面の下に貼り付く（at="mobile"・代表の決め answer=0050b3906ae6）。
+ *  置き場ごとに 1 つずつ置き、幅で片方だけを出す（見えない方は一覧の役に数えない） */
+export function BulkBar({ count, at = "table" }: { count: number; at?: "table" | "mobile" }) {
   return (
-    <div className="k-more-bulkbar" role="region" aria-label="選んだもの">
+    <div className="k-more-bulkbar" data-at={at} role="region" aria-label="選んだもの">
       <p>{`${count} 件を選んでいます`}</p>
       <Button size="sm" className="k-more-bulkbar-act">
         選んだものを承認

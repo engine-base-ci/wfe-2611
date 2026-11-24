@@ -435,6 +435,10 @@
   border-radius: var(--k-c-approvals-card-radius);
   background: var(--k-select);
 }
+/* 置き場ごとの帯（PC＝表の上・スマホ＝カードの後ろ）は幅で片方だけを出す */
+.k-more-bulkbar[data-at="mobile"] {
+  display: none;
+}
 .k-more-bulkbar p {
   margin: 0;
   font-size: var(--k-text-body-sm);
@@ -767,10 +771,14 @@
     padding: var(--k-s-lg) var(--k-s-md);
   }
 
-  /* ---- まとめて承認：選んだ N 件の帯は下に貼り付く。表の上の［まとめて承認（全部）］は札の下の行に残す ---- */
-  .k-more-bulkbar {
+  /* ---- まとめて承認：選んだ N 件の帯はカードの後ろに置き、画面の下（下のタブの上）に貼り付く（answer=0050b3906ae6）。表の上の［まとめて承認（全部）］は札の下の行に残す ---- */
+  .k-more-bulkbar[data-at="table"] {
+    display: none;
+  }
+  .k-more-bulkbar[data-at="mobile"] {
+    display: flex;
     position: sticky;
-    bottom: var(--k-s-sm);
+    bottom: calc(var(--k-c-shell-tabs-height) + var(--k-s-sm));
     z-index: 2;
     flex-wrap: nowrap;
     background: var(--k-card);

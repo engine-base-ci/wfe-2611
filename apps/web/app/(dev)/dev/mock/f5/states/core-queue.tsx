@@ -22,7 +22,6 @@ import {
 import type { Theme } from "@/lib/theme";
 import { QueuePage } from "./core-page";
 
-
 const on = (label: string): readonly ChipView[] => CHIPS_ALL.map((c) => ({ ...c, on: c.label === label }));
 const handed: readonly QRow[] = QROWS.filter((r) => r.kind === "渡された");
 
@@ -76,7 +75,9 @@ export function queueView(id: string, theme: Theme): ReactNode | null {
     case "history-undo-late":
       return page(
         <>
-          <Callout tone="danger">もう実行が始まっているので、取り消せません。差し戻しの書き込みで知らせてください</Callout>
+          <Callout tone="danger">
+            もう実行が始まっているので、取り消せません。差し戻しの書き込みで知らせてください
+          </Callout>
           <Card />
         </>,
         <HistorySheet days={HIST_DAYS} />,
@@ -105,6 +106,7 @@ export function queueView(id: string, theme: Theme): ReactNode | null {
         <>
           <BulkBar count={PICKED.length} />
           <Card picked={PICKED} />
+          <BulkBar count={PICKED.length} at="mobile" />
         </>,
       );
     case "bulk-confirm-all":
@@ -115,6 +117,7 @@ export function queueView(id: string, theme: Theme): ReactNode | null {
         <>
           <BulkBar count={PICKED.length} />
           <Card picked={PICKED} />
+          <BulkBar count={PICKED.length} at="mobile" />
         </>,
         <BulkConfirm scope="selected" />,
       );
@@ -123,13 +126,16 @@ export function queueView(id: string, theme: Theme): ReactNode | null {
         <>
           <BulkBar count={PICKED.length} />
           <Card picked={PICKED} />
+          <BulkBar count={PICKED.length} at="mobile" />
         </>,
         <BulkConfirm scope="selected" busy />,
       );
     case "bulk-done":
       return page(
         <>
-          <Callout tone="info">2 件を承認しました。実行は 1 件ずつ順に始まります（EG-128・EG-127）。決めた履歴から確かめられます</Callout>
+          <Callout tone="info">
+            2 件を承認しました。実行は 1 件ずつ順に始まります（EG-128・EG-127）。決めた履歴から確かめられます
+          </Callout>
           <Card rows={QROWS.filter((r) => !PICKED.includes(r.number as (typeof PICKED)[number]))} />
         </>,
         undefined,
@@ -139,7 +145,8 @@ export function queueView(id: string, theme: Theme): ReactNode | null {
       return page(
         <>
           <Callout tone="warn">
-            1 件は承認できませんでした：EG-127 発注ナビ 応募文を出す は、先にほかの人が決めていました。EG-128 は承認しました
+            1 件は承認できませんでした：EG-127 発注ナビ 応募文を出す は、先にほかの人が決めていました。EG-128
+            は承認しました
           </Callout>
           <Card rows={QROWS.filter((r) => r.number !== "EG-128" && r.number !== "EG-127")} />
         </>,
