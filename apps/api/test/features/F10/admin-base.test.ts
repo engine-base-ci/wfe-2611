@@ -243,9 +243,9 @@ describe("K800-API 答えの言葉と目録", () => {
 
   it("K800-API-012 目録の直し：createScope・updateScope・createLayer・updateLayer の持ち主は F10・listMySessions ほかの画面の印は account（mfa-setup でない）・K-70 の apis に入っている", () => {
     const cat = JSON.parse(readFileSync(join(ROOT, "03_architecture/catalog.json"), "utf8")) as {
-      apis?: { op: string; flows?: string[] }[];
+      api?: { op: string; flows?: string[] }[];
     };
-    const flowsOf = (op: string) => (cat.apis ?? []).find((a) => a.op === op)?.flows ?? [];
+    const flowsOf = (op: string) => (cat.api ?? []).find((a) => a.op === op)?.flows ?? [];
     for (const op of ["createScope", "updateScope", "createLayer", "updateLayer"]) {
       expect(flowsOf(op), op).toContain("F10");
       expect(flowsOf(op), op).not.toContain("F9");
