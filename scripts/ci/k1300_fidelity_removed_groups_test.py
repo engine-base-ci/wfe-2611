@@ -8,12 +8,15 @@
 外せるのは「正の絵がキャンバスから別の物（下絵 v2 など）に替わり、その組をキャンバスと比べなくなった」ときに、外すチケットが
 訳と決定の番号を書いたときだけ（PM の決め 2026-11-24・K-442 の案 A）：
   ・ticket の md が在り、頭の欄 decisions: に decision が、changes: に 04_design/fidelity.json が書いてある（その設定を直すチケット）
+  ・ticket は今のチケット：md が分かれ目の版に無いか、そこから変わっていて、stage が確認中・完了でない（前に終わったチケットの名を借りて外せない）
+  ・記録の在る組は、段 1 の組（--required）に挙がっていても設定に無くてよい
   ・group は分かれ目（--base-ref）の版の設定に在った組で、今の設定には無い（書いただけは赤）
   ・why は空白を除いて 10 字以上・decision は D-<数>（.<数>）の形・知らない欄は書けない・同じ組の記録は 1 つだけ
   ・通るのは、記録に書いた組を「組ごと」消すことだけ。ほかの組を消す・弱める、記録に書いた組を残したまま値や幅を減らす、は今までどおり赤
   ・記録は消せない・書き替えられない（分かれ目に在った記録は今の版にもそのまま在る）
   ・赤から外す力を持つのは、この版で新しく足した記録だけ。前に入った記録は残っていることだけを見て、もう何も通さない
   ・--no-base（分かれ目と比べない回）は記録の形だけを見る
+この葉は仕組みだけを持つ。本物の設定から組を実際に外すのは持ち主の葉（K-442：tickets-new・tickets-new-sections／K-571：ticket-detail）。
 作りものの設定は tempfile の中の git に作る（土台は K-216 の試験の Fake・group を使う）。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 """
 from __future__ import annotations
@@ -30,7 +33,6 @@ sys.path.insert(0, str(HERE))
 from k216_fidelity_config_test import Fake, group  # noqa: E402
 
 CFG = "04_design/fidelity.json"
-GONE_GROUPS = ("tickets-new", "tickets-new-sections", "ticket-detail")   # 本物の設定から K-1300 が外す 3 組
 
 
 def ticket_md(tid: str = "K-900", decisions: str = "D-150.35, D-1", changes: str = f"{CFG}, scripts/ci/x.py") -> str:
@@ -44,7 +46,7 @@ def entry(**kw) -> dict:
 
 
 class RemovedGroupsTest(unittest.TestCase):
-    """分かれ目：g1・g2（どちらも enrolled）・g3（入っていない）・外すチケット K-900"""
+    """分かれ目：g1・g2（どちらも enrolled・段 1 の組）・g3（入っていない）。外すチケット K-900 の md は分かれ目の後に書く（今のチケット）"""
 
     def setUp(self) -> None:
         self.f = Fake()
@@ -53,10 +55,11 @@ class RemovedGroupsTest(unittest.TestCase):
         g1["pairs"][0]["props"].append("letter-spacing")   # 種類に要らない値（減らすと弱めない検査だけが赤にする）
         g1["widths"].append(768)
         self.base = [g1, group("g2", enrolled=True), group("g3")]
-        self.f.write("11_tickets/K-900.md", ticket_md())
+        self.f.write("11_tickets/K-800.md", ticket_md("K-800", changes=f"{CFG}"))   # 前に終わったチケット（分かれ目に在る）
         self.put(self.base)
         self.f.git("add", "-A")
         self.f.git("commit", "-qm", "base")
+        self.f.write("11_tickets/K-900.md", ticket_md())
 
     def tearDown(self) -> None:
         self.f.close()
@@ -74,7 +77,7 @@ class RemovedGroupsTest(unittest.TestCase):
         self.f.write(CFG, json.dumps(data, ensure_ascii=False))
 
     def run_gate(self, *extra: str):
-        return self.f.run(*(extra or ("--base-ref", "HEAD")), required="g2")
+        return self.f.run(*(extra or ("--base-ref", "HEAD")), required="g1,g2")
 
     def code(self, groups: list[dict], removed_groups: object = None, *extra: str) -> int:
         self.put(groups, removed_groups)
@@ -84,21 +87,23 @@ class RemovedGroupsTest(unittest.TestCase):
 
     # ---- 行
     def test_K1300_FR_001_removed_group_with_record_passes(self) -> None:
-        """K1300-FR-001 入れた組 g1 を組ごと消し、記録（組・チケット・決定・訳）を書けば 0"""
+        """K1300-FR-001 入れた段 1 の組 g1 を組ごと消し、記録（組・チケット・決定・訳）を書けば 0（段 1 の組の「無い」も記録で外れる）"""
         self.put(self.without("g1"), [entry()])
         r = self.run_gate()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_K1300_FR_002_no_record_is_red(self) -> None:
-        """K1300-FR-002 記録を書かずに入れた組を消すと、今までどおり 1（組の id を出す）。removed_groups が空の並びでも同じ"""
+        """K1300-FR-002 記録を書かずに入れた組を消すと、今までどおり 1（組の id を出し、段 1 の組が無いとも出す）。removed_groups が空の並びでも同じ"""
         for rg in (None, []):
             self.put(self.without("g1"), rg)
             r = self.run_gate()
             self.assertEqual(r.returncode, 1, rg)
             self.assertIn("g1", r.stdout)
+            self.assertIn("段 1 の組 g1", r.stdout)
 
     def test_K1300_FR_003_ticket_must_declare(self) -> None:
-        """K1300-FR-003 チケットの md が無い・decisions: にその決定が無い・字の含みだけ（D-150.350）・changes: に設定が無いなら 1。そろえば 0"""
+        """K1300-FR-003 チケットの md が無い・decisions: にその決定が無い・字の含みだけ（D-150.350）・changes: に設定が無い・
+        分かれ目から変わっていない前のチケット（K-800）・stage が確認中か完了なら 1。そろえば 0"""
         cur = self.without("g1")
         self.assertEqual(self.code(cur, [entry(ticket="K-901")]), 1, "md が無い")
         self.f.write("11_tickets/K-900.md", ticket_md(decisions="D-1"))
@@ -107,6 +112,10 @@ class RemovedGroupsTest(unittest.TestCase):
         self.assertEqual(self.code(cur, [entry()]), 1, "字の含みで比べない")
         self.f.write("11_tickets/K-900.md", ticket_md(changes="scripts/ci/x.py"))
         self.assertEqual(self.code(cur, [entry()]), 1, "changes に設定が無い")
+        self.assertEqual(self.code(cur, [entry(ticket="K-800")]), 1, "前に終わったチケットの名を借りた（分かれ目から変わっていない）")
+        for st in ("確認中", "完了"):
+            self.f.write("11_tickets/K-900.md", ticket_md().replace("stage: 作業中", f"stage: {st}"))
+            self.assertEqual(self.code(cur, [entry()]), 1, f"stage が {st}")
         self.f.write("11_tickets/K-900.md", ticket_md())
         self.assertEqual(self.code(cur, [entry()]), 0, "そろえば通る")
 
@@ -179,9 +188,11 @@ class RemovedGroupsTest(unittest.TestCase):
         self.assertEqual(self.code(cur, [entry()]), 1, "前の記録のまま、組をまた消した")
 
     def test_K1300_FR_009_no_base_checks_shape_only(self) -> None:
-        """K1300-FR-009 --no-base は記録の形だけを見る：形の正しい記録が在っても 0・記録が無くても 0・形の誤り（訳が短い・欄が欠ける・並びでない）は 1"""
+        """K1300-FR-009 --no-base は記録の形だけを見る：段 1 の組 g1 を消して形の正しい記録が在れば 0・記録が無ければ段 1 の組が無いで 1（今までどおり）・
+        入っていない g3 を記録なしで消すのは 0・形の誤り（訳が短い・欄が欠ける・並びでない）は 1"""
         self.assertEqual(self.code(self.without("g1"), [entry()], "--no-base"), 0)
-        self.assertEqual(self.code(self.without("g1"), None, "--no-base"), 0)
+        self.assertEqual(self.code(self.without("g1"), None, "--no-base"), 1)
+        self.assertEqual(self.code(self.without("g3"), None, "--no-base"), 0)
         lacking = {k: v for k, v in entry().items() if k != "why"}
         for why, rg in {"訳が短い": [entry(why="外した")], "欄が欠ける": [lacking], "並びでない": {"g1": entry()}}.items():
             self.assertEqual(self.code(self.without("g1"), rg, "--no-base"), 1, why)
@@ -191,32 +202,24 @@ class RemovedGroupsTest(unittest.TestCase):
         対の記録（removed）の並びに組の記録を混ぜても 1"""
         cur = self.without("g1")
         self.assertEqual(self.code(cur, [{**entry(), "gone": "apps/web/app/x/page.tsx"}]), 1, "組の記録に gone")
-        self.put(cur, None, removed=[entry()])
-        self.assertEqual(self.run_gate().returncode, 1, "removed に組の記録")
+        self.put(copy.deepcopy(self.base), None, removed=[entry()])   # 組は消さない：対の記録の形の赤だけで落ちる
+        r = self.run_gate()
+        self.assertEqual(r.returncode, 1, "removed に組の記録")
+        self.assertIn("removed[0]", r.stdout)
 
 
 class RealRepoTest(unittest.TestCase):
     def test_K1300_FR_011_real_config(self) -> None:
-        """K1300-FR-011 本物の木：設定に 3 組（tickets-new・tickets-new-sections・ticket-detail）が無く、removed_groups にちょうど 1 つずつ
-        （チケット K-1300・決定の形・md の decisions に在る）。検査の既定の段 1 の組にも無い。画面を整える道具に作る面の鍵 2 つが無い"""
+        """K1300-FR-011 本物の設定の removed_groups（在れば）：どの記録の組も groups に無く、記録のチケットの md が在り、
+        その頭の decisions: に記録の決定が在る（今のチケットかどうかは、記録を足した回の検査が見た。ここでは見ない）"""
         data = json.loads((ROOT / CFG).read_text(encoding="utf-8"))
         ids = {g["id"] for g in data["groups"]}
-        for gid in GONE_GROUPS:
-            self.assertNotIn(gid, ids, gid)
-        recs = data.get("removed_groups") or []
-        self.assertEqual(sorted(e["group"] for e in recs), sorted(GONE_GROUPS))
-        md = (ROOT / "11_tickets" / "K-1300.md").read_text(encoding="utf-8")
-        head = md.split("---")[1]
-        for e in recs:
-            self.assertEqual(e["ticket"], "K-1300")
-            self.assertIn(e["decision"], head)
-        sys.path.insert(0, str(HERE))
-        import fidelity_config  # noqa: E402
-        for gid in GONE_GROUPS:
-            self.assertNotIn(gid, fidelity_config.REQUIRED, gid)
-        states = (ROOT / "apps" / "web" / "tests" / "_lib" / "fidelity-states.ts").read_text(encoding="utf-8")
-        for key in ("tickets-new", "tickets-new-sections"):
-            self.assertNotIn(f'"{key}":', states, key)
+        for e in data.get("removed_groups") or []:
+            self.assertNotIn(e["group"], ids, e["group"])
+            md = ROOT / "11_tickets" / f"{e['ticket']}.md"
+            self.assertTrue(md.is_file(), e["ticket"])
+            head = md.read_text(encoding="utf-8").split("---")[1]
+            self.assertIn(e["decision"], head, e["ticket"])
 
     def test_K1300_FR_012_doc_and_registry(self) -> None:
         """K1300-FR-012 検査の頭の説明に removed_groups の決まりが書いてあり、G65 の置き場にこの試験の命令がちょうど 1 行在る"""
@@ -226,18 +229,6 @@ class RealRepoTest(unittest.TestCase):
         d = HERE / "g65.d"
         hits = [p.name for p in sorted(d.glob("*.txt")) if line in p.read_text(encoding="utf-8").splitlines()] if d.is_dir() else []
         self.assertEqual(hits, ["K-1300.txt"])
-
-    def test_K1300_FR_013_owner_tickets(self) -> None:
-        """K1300-FR-013 外した組の持ち主（K-224・K-225・K-226）の頭の canvas: に、外した組の id が残っていない。
-        K-225 の tests: に、消した試験 apps/web/tests/k/k225-create-sections.spec.ts が無く、そのファイルも無い"""
-        for tid, gid in (("K-224", "tickets-new"), ("K-225", "tickets-new-sections"), ("K-226", "ticket-detail")):
-            head = (ROOT / "11_tickets" / f"{tid}.md").read_text(encoding="utf-8").split("---")[1]
-            canvas = [ln for ln in head.splitlines() if ln.startswith("canvas:")]
-            self.assertTrue(canvas, tid)
-            self.assertNotIn(gid, canvas[0].replace("canvas_none", ""), tid)
-        head = (ROOT / "11_tickets" / "K-225.md").read_text(encoding="utf-8").split("---")[1]
-        self.assertNotIn("k225-create-sections.spec.ts", head)
-        self.assertFalse((ROOT / "apps" / "web" / "tests" / "k" / "k225-create-sections.spec.ts").exists())
 
 
 if __name__ == "__main__":

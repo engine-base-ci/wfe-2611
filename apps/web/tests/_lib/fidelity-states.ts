@@ -256,7 +256,8 @@ const CANVAS_TODO = [
 async function openBandModal(page: Page, path: string, button: string, title: string, done = false): Promise<void> {
   await (done ? mockApi(page, { ...executedBand, todo: CANVAS_TODO }) : mockApi(page));
   await page.goto(path.replace("{ticket}", TICKET));
-  await page.getByRole("region", { name: "承認と実行" }).getByRole("button", { name: button, exact: true }).click();
+  // 「完了にする」は題の行（K-572）・「承認して送る」などは帯の中。名前はどちらも画面に 1 つだけなので、頁全体で探す
+  await page.getByRole("button", { name: button, exact: true }).click();
   await expect(page.locator(".k-dialog .k-dialog-title")).toHaveText(title);
 }
 
@@ -668,6 +669,6 @@ export const FIDELITY_STATES: Record<string, (page: Page, path: string) => Promi
     await page.goto(path);
     await expect(page.locator("tbody tr[data-ticket]")).toHaveCount(6);
   },
-  // 作る面（組 tickets-new・tickets-new-sections）は K-1300 が組ごと外した（2026-11-24：作る面は新しい並びになり、キャンバス Create と比べない。
-  //   正の絵は下絵 v2 /dev/mock/f4v2・D-150.35）。詳細の ticket-detail の組も外したが、状態 ticket-detail は k1100 の試験が詳細を開くのに使うので残す
+  // 作る面（組 tickets-new・tickets-new-sections）は K-442 が組ごと外した（2026-11-24：作る面は新しい並びになり、キャンバス Create と比べない。
+  //   正の絵は下絵 v2 /dev/mock/f4v2・D-150.35）。詳細の組 ticket-detail は K-571 が外す。状態 ticket-detail と detailApi は k1100 の試験が詳細を開くのに使うので残す
 };
