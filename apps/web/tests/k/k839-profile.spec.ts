@@ -241,7 +241,8 @@ test("K839-UI-009 見え方：見た目（明るい・暗い・PC に合わせ�
   await expect.poll(() => mk.count("updateMe")).toBe(2);
   expect(mk.last("updateMe")!.body).toEqual({ week_start: 1 });
   await card(page, "見え方").getByLabel("時間帯", { exact: true }).click();
-  await expect(page.getByRole("option")).toHaveText(["東京（UTC+9）", "世界標準（UTC）"]);
+  // 選んでいる行（東京）には部品が「✓」を描き、toHaveText は字に含めるので末尾で比べる（components/k/select.tsx の ItemIndicator）
+  await expect(page.getByRole("option")).toHaveText([/東京（UTC\+9）$/, /世界標準（UTC）$/]);
   await page.getByRole("option", { name: "世界標準（UTC）", exact: true }).click();
   await expect.poll(() => mk.count("updateMe")).toBe(3);
   expect(mk.last("updateMe")!.body).toEqual({ timezone: "UTC" });
