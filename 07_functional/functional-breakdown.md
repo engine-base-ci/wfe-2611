@@ -224,7 +224,7 @@
 | password-reset | パスワードの再設定 | A31 | 3 | 1 | 3 | 8 | R1 R2 R3 R4 |
 | onboard-interview | 自分のAIと話す | A06 | 1 | 0 | 1 | 6 | R1 R2 |
 | onboard-draft | たたき台を確かめる | A07 A08 | 1 | 0 | 2 | 15 | R1 R2 |
-| bridge-setup | PC をつなぐ | A09 | 11 | 48 | 73 | 18 | R1 R2 R3 |
+| bridge-setup | PC をつなぐ | A09 | 11 | 48 | 74 | 19 | R1 R2 R3 |
 | credentials | 預けたログイン情報 | A10 | 5 | 48 | 54 | 7 | R1 R2 R3 |
 | onboard-testrun | テストで動かす | A11 | 1 | 0 | 1 | 6 | R1 R2 |
 | onboard-golive | 本番に切り替える | A12 | 1 | 0 | 1 | 10 | R1 R2 |
@@ -284,7 +284,7 @@
 | work-types | 業務の型 | A119 | 1 | 0 | 9 | 10 | R1 R2 R3 |
 | knowledge | ナレッジ | A114 A30 A93 | 1 | 0 | 31 | 19 | R1 R2 R3 |
 | clients | 取引先 | A121 | 1 | 0 | 15 | 18 | R1 R2 |
-| requests | 届いた依頼 | A122 | 1 | 0 | 6 | 16 | R1 R2 |
+| requests | 届いた依頼 | A122 | 1 | 0 | 7 | 18 | R1 R2 |
 | ops-team | 運営：運営の人 | A134 | 1 | 0 | 4 | 5 | R6 |
 | legal | 規約・プライバシーポリシー | A96 | 1 | 0 | 0 | 2 | R1 R2 R3 R4 |
 | help | 困ったとき | A135 | 1 | 0 | 1 | 3 | R1 R2 R3 R4 |

@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。268 件
+// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。272 件
 export interface CatalogEntry {
   id: string;
   cls: string;
@@ -4852,6 +4852,78 @@ export const CATALOG: Record<string, CatalogEntry> = {
     ],
     "where": {
       "screen": "portal",
+      "state": "work"
+    }
+  },
+  "E-GST-140": {
+    "id": "E-GST-140",
+    "cls": "conflict",
+    "message": "この依頼はもう決まっています",
+    "action": "一覧を読み直す",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-GST-140",
+    "must_not": false,
+    "layers": [
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "requests",
+      "state": "work"
+    }
+  },
+  "E-GST-141": {
+    "id": "E-GST-141",
+    "cls": "connectivity",
+    "message": "PC がつながると分身が案を出します",
+    "action": "PC をつなぐ",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-GST-141",
+    "must_not": false,
+    "layers": [
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "requests",
+      "state": "work"
+    }
+  },
+  "E-GST-142": {
+    "id": "E-GST-142",
+    "cls": "conflict",
+    "message": "案をもう作っています",
+    "action": "少し待って読み直す",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-GST-142",
+    "must_not": false,
+    "layers": [
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "requests",
+      "state": "work"
+    }
+  },
+  "E-GST-150": {
+    "id": "E-GST-150",
+    "cls": "not_found",
+    "message": "この仕事はもう終わっているか、見つかりません",
+    "action": "何もしない（PC は次の仕事を取る）",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-GST-150",
+    "must_not": false,
+    "layers": [
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "bridge-setup",
       "state": "work"
     }
   }

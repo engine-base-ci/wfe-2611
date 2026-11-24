@@ -1,7 +1,7 @@
 {
  "version": "v3",
  "skill": "api-design",
- "endpoints_count": 376,
+ "endpoints_count": 378,
  "ac_seeds": [
   {
    "endpoint": "POST /api/v1/acceptances/:id/remind",
@@ -1668,6 +1668,34 @@
    ]
   },
   {
+   "endpoint": "POST /api/v1/bridge/jobs/:id/client-request-draft",
+   "feature_id": "F-021",
+   "screen_ids": [
+    "bridge-setup"
+   ],
+   "acts": [
+    "A122"
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN POST /api/v1/bridge/jobs/:id/client-request-draft が「依頼とやり取りを見て、受けてチケットにする／断る」として呼ばれたとき THEN Kaname は「—」を行い 2xx を返す（自動側：依頼からチケットの案を作る）",
+    "UNWANTED: IF PC の印が無いか失効しているなら、Kaname は 401 を返し、何も書かない",
+    "UNWANTED: IF PC の印でない人が結果を返そうとしたなら、Kaname は 403 を返し、何も書かない",
+    "UNWANTED: IF この PC が受け取った動いている案の仕事でないなら、Kaname は 404 と E-GST-150 を返し、何も書かない",
+    "UNWANTED: IF 同じ冪等キーで二度来たら、Kaname は最初の結果を返し副作用を繰り返さない",
+    "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も書かない",
+    "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
+    "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UBIQUITOUS: POST /api/v1/bridge/jobs/:id/client-request-draft の副作用は関門 C2・C3 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "source": [
+    "D-125.123",
+    "D-125.167",
+    "D-125.47"
+   ]
+  },
+  {
    "endpoint": "GET /api/v1/bridge/jobs/:id/control",
    "feature_id": "F-005",
    "screen_ids": [
@@ -2435,6 +2463,38 @@
     "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
     "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
     "UBIQUITOUS: POST /api/v1/client_requests/:id/decline の副作用は関門 C2・C3 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "source": [
+    "D-125.123",
+    "D-125.167",
+    "D-125.47"
+   ]
+  },
+  {
+   "endpoint": "POST /api/v1/client_requests/:id/draft",
+   "feature_id": "F-021",
+   "screen_ids": [
+    "requests"
+   ],
+   "acts": [
+    "A122"
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN POST /api/v1/client_requests/:id/draft が「依頼とやり取りを見て、受けてチケットにする／断る」として呼ばれたとき THEN Kaname は「—」を行い 2xx を返す（自動側：依頼からチケットの案を作る）",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF 依頼を直せない人が案を作ろうとしたなら、Kaname は 403 を返し、仕事も依頼の変更も証跡も作らない",
+    "UNWANTED: IF 依頼が見えないなら、Kaname は 404 と E-GST-100 を返し、在るかを漏らさず何も積まない",
+    "UNWANTED: IF 依頼がもう決まっているなら、Kaname は 409 と E-GST-140 を返し、仕事を積まない",
+    "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）",
+    "UNWANTED: IF 押した人の PC がつながっていないなら、Kaname は 409 と E-GST-141 を返し、仕事も依頼の変更も作らない",
+    "UNWANTED: IF 案をもう作っているか出来ているなら、Kaname は 409 と E-GST-142 を返し、仕事を増やさない",
+    "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
+    "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UBIQUITOUS: POST /api/v1/client_requests/:id/draft の副作用は関門 C2・C3 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
    ],
    "source": [
     "D-125.123",

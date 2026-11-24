@@ -340,7 +340,8 @@
     "E-106 tickets",
     "E-120 reference_logs",
     "E-042 credentials",
-    "E-052 audit_events"
+    "E-052 audit_events",
+    "E-127 client_requests"
    ],
    "related_apis": [
     "POST /api/bridge/pairing-codes",
@@ -368,6 +369,7 @@
     "GET /api/bridge/files/:ref",
     "POST /api/bridge/devices/:id/browser-check",
     "POST /api/bridge/browser",
+    "POST /api/bridge/jobs/:id/client-request-draft",
     "navigate /account",
     "navigate /settings/close",
     "navigate /ai-staff/activity",
@@ -3293,7 +3295,9 @@
     "E-095 skills",
     "E-002 scopes",
     "E-080 notifications",
-    "E-107 ticket_sections"
+    "E-107 ticket_sections",
+    "E-044 bridge_jobs",
+    "E-052 audit_events"
    ],
    "related_apis": [
     "GET /api/client_requests",
@@ -3301,7 +3305,8 @@
     "PATCH /api/client_requests/:id",
     "POST /api/client_requests/:id/reply",
     "POST /api/client_requests/:id/accept",
-    "POST /api/client_requests/:id/decline"
+    "POST /api/client_requests/:id/decline",
+    "POST /api/client_requests/:id/draft"
    ],
    "access_roles": [
     "R1",
@@ -3900,6 +3905,12 @@
      "role": "action",
      "method": "POST",
      "path_draft": "/api/bridge/browser"
+    },
+    {
+     "act": "A122",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/bridge/jobs/:id/client-request-draft"
     },
     {
      "role": "transition",
@@ -11706,6 +11717,12 @@
      "role": "action",
      "method": "POST",
      "path_draft": "/api/client_requests/:id/decline"
+    },
+    {
+     "act": "A122",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/client_requests/:id/draft"
     }
    ]
   },
@@ -12630,6 +12647,7 @@
     "credentials",
     "member-detail",
     "knowledge",
+    "requests",
     "portal"
    ],
    "used_by_features": [
@@ -12638,6 +12656,7 @@
     "F-011",
     "F-013",
     "F-017",
+    "F-021",
     "F-022"
    ]
   },
@@ -12794,6 +12813,7 @@
     "masters",
     "layers",
     "clients",
+    "requests",
     "portal"
    ],
    "used_by_features": [
@@ -14282,11 +14302,13 @@
    "entity_id": "E-127",
    "entity_name": "client_requests",
    "used_by_screens": [
+    "bridge-setup",
     "clients",
     "requests",
     "portal"
    ],
    "used_by_features": [
+    "F-005",
     "F-021",
     "F-022"
    ]
@@ -14971,6 +14993,7 @@
     "E-121",
     "E-124",
     "E-126",
+    "E-127",
     "E-128",
     "E-129",
     "E-134",
@@ -15845,6 +15868,7 @@
     "E-038",
     "E-039",
     "E-043",
+    "E-044",
     "E-049",
     "E-050",
     "E-051",

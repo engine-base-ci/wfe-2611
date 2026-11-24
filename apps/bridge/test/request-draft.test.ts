@@ -1,5 +1,5 @@
 // K-929「Bridge が案の仕事（kind client_request_draft）を取って AI に 1 回だけ作らせ、結果を K-897 の口へ返す」の単体の試験
-//   （実際の startLoop を、偽の Kaname（node:http）と偽の CLI（fake-claude.mjs）で通す。loop.test.ts と同じ組み立て）。行 ID（BRG-RD-…）は 11_tickets/K-929.md の表の行と 1 対 1。
+//   （実際の startLoop を、偽の Kaname（node:http）と偽の CLI（fake-claude.mjs）で通す。loop.test.ts と同じ組み立て）。行 ID（K929-BRG-…）は 11_tickets/K-929.md の表の行と 1 対 1。
 //   偽の CLI は「答え:」＋指示文の 1 行目を返す。JSON を返させるには、仕事の prompt の 1 行目を JSON（1 行）にする。
 //   偽の Kaname の結果の口：POST /api/v1/bridge/jobs/<id>/client-request-draft（K-897 の形）。答えは replies の順に返す（無ければ 200）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
@@ -94,7 +94,7 @@ const noConversation = () => {
 };
 
 describe("K-929 Bridge が案の仕事をこなす", { timeout: 20_000 }, () => {
-  it("BRG-RD-001 返事が JSON：口 /bridge/jobs/<id>/client-request-draft に体 { draft } が 1 回届く（鍵は draft だけ・draft の鍵は ticket・reply・questions・route）・finish・entries・partial・progress は 1 回も届かない・冪等キーは draft-<job id>", async () => {
+  it("K929-BRG-001 返事が JSON：口 /bridge/jobs/<id>/client-request-draft に体 { draft } が 1 回届く（鍵は draft だけ・draft の鍵は ticket・reply・questions・route）・finish・entries・partial・progress は 1 回も届かない・冪等キーは draft-<job id>", async () => {
     await run([job(1, JSON.stringify(GOOD))], () => reports().length >= 1);
     expect(reports().length).toBe(1);
     const r = reports()[0]!;
@@ -106,7 +106,7 @@ describe("K-929 Bridge が案の仕事をこなす", { timeout: 20_000 }, () => 
     noConversation();
   });
 
-  it("BRG-RD-002 失敗：返事が JSON でない・空（prompt の 1 行目が飾りだけ）は体 { failed } が届き（理由は「案の形になりませんでした」か「分身の返事がありませんでした」・AI の返事の本文を含まない）、draft は届かない。finish は届かない", async () => {
+  it("K929-BRG-002 失敗：返事が JSON でない・空（prompt の 1 行目が飾りだけ）は体 { failed } が届き（理由は「案の形になりませんでした」か「分身の返事がありませんでした」・AI の返事の本文を含まない）、draft は届かない。finish は届かない", async () => {
     await run([job(2, "ただの文章で JSON ではありません 秘密の字")], () => reports().length >= 1);
     const r = reports()[0]!;
     expect(Object.keys(r.body)).toEqual(["failed"]);
@@ -115,7 +115,7 @@ describe("K-929 Bridge が案の仕事をこなす", { timeout: 20_000 }, () => 
     noConversation();
   });
 
-  it("BRG-RD-003 入力：JSON だが形が違う（ticket が無い・title が空・配列・数字）は体 { failed: \"案の形になりませんでした\" }。口が 422 になる形は送らない", async () => {
+  it("K929-BRG-003 入力：JSON だが形が違う（ticket が無い・title が空・配列・数字）は体 { failed: \"案の形になりませんでした\" }。口が 422 になる形は送らない", async () => {
     for (const [i, firstLine] of [[3, JSON.stringify({ reply: "x", questions: [] })], [4, JSON.stringify({ ticket: { title: "" }, reply: "x" })], [5, JSON.stringify([1, 2])], [6, "12345"]] as const) {
       await run([job(i, firstLine)], () => reports().length >= 1);
       expect(reports().length, firstLine).toBe(1);
@@ -123,7 +123,7 @@ describe("K-929 Bridge が案の仕事をこなす", { timeout: 20_000 }, () => 
     }
   });
 
-  it("BRG-RD-004 整え：title 300 字・questions 8 個（1 つは空）・route に scope_id・ticket に知らない欄・due が日付でない・reply が 12000 字は、送る draft では title 200 字・questions 5 個（空は除く）・route は name と reason だけ・ticket は決めた欄だけ・due は日付でなければ捨て・reply は 10000 字になり、決めた欄以外は無い", async () => {
+  it("K929-BRG-004 整え：title 300 字・questions 8 個（1 つは空）・route に scope_id・ticket に知らない欄・due が日付でない・reply が 12000 字は、送る draft では title 200 字・questions 5 個（空は除く）・route は name と reason だけ・ticket は決めた欄だけ・due は日付でなければ捨て・reply は 10000 字になり、決めた欄以外は無い", async () => {
     const raw = {
       ticket: { title: "あ".repeat(300), kind: "タスク", due: "来週", ticket_id: "x", priority: "high" },
       reply: "返".repeat(12000),
@@ -141,7 +141,7 @@ describe("K-929 Bridge が案の仕事をこなす", { timeout: 20_000 }, () => 
     expect(d.route).toEqual({ name: "営業", reason: "理由" });
   });
 
-  it("BRG-RD-005 守り（道具なし）：AI が許可・問い合わせを求める（prompt の 1 行目に PERM か ASK）と、許可・問い合わせの口は 1 回も呼ばれず AI には全部断りが返る。結果は { failed } か整った { draft } のどちらか 1 回だけ届き、会話の口には何も送らない", async () => {
+  it("K929-BRG-005 守り（道具なし）：AI が許可・問い合わせを求める（prompt の 1 行目に PERM か ASK）と、許可・問い合わせの口は 1 回も呼ばれず AI には全部断りが返る。結果は { failed } か整った { draft } のどちらか 1 回だけ届き、会話の口には何も送らない", async () => {
     for (const [i, word] of [[1, "PERM"], [2, "ASK"]] as const) {
       await run([job(i, `${word} ${JSON.stringify(GOOD)}`)], () => reports().length >= 1);
       expect(reports().length, word).toBe(1);
@@ -153,7 +153,7 @@ describe("K-929 Bridge が案の仕事をこなす", { timeout: 20_000 }, () => 
     }
   });
 
-  it("BRG-RD-006 失敗：AI が動かない（prompt の 1 行目に SILENT＝返事を返さず終わる）と体 { failed: \"分身が動きませんでした\" } が届き、次の仕事を取りに行く（輪が止まらない）。2 つ目の仕事（返事が JSON）が続けて処理されて { draft } が届く", async () => {
+  it("K929-BRG-006 失敗：AI が動かない（prompt の 1 行目に SILENT＝返事を返さず終わる）と体 { failed: \"分身が動きませんでした\" } が届き、次の仕事を取りに行く（輪が止まらない）。2 つ目の仕事（返事が JSON）が続けて処理されて { draft } が届く", async () => {
     await run([job(1, "SILENT"), job(2, JSON.stringify(GOOD))], () => reports().length >= 2);
     expect(reports().map((r) => [r.path, Object.keys(r.body)[0]])).toEqual([
       [`/bridge/jobs/${JOB_ID(1)}/client-request-draft`, "failed"],
@@ -162,7 +162,7 @@ describe("K-929 Bridge が案の仕事をこなす", { timeout: 20_000 }, () => 
     expect(reports()[0]!.body["failed"]).toBe("分身が動きませんでした");
   });
 
-  it("BRG-RD-007 失敗：結果の口が答える形。404（仕事がもう無い）・422 は送り直さない（1 回だけ・輪は続く）。401 は送り直さず onGone が呼ばれる", async () => {
+  it("K929-BRG-007 失敗：結果の口が答える形。404（仕事がもう無い）・422 は送り直さない（1 回だけ・輪は続く）。401 は送り直さず onGone が呼ばれる", async () => {
     await run([job(1, JSON.stringify(GOOD)), job(2, JSON.stringify(GOOD))], () => reports().length >= 2, [404, 422]);
     expect(reports().length).toBe(2);
     expect(gone).toBe(0);
@@ -171,7 +171,7 @@ describe("K-929 Bridge が案の仕事をこなす", { timeout: 20_000 }, () => 
     expect(gone).toBeGreaterThanOrEqual(1);
   });
 
-  it("BRG-RD-008 失敗：結果の口が 1 回目 503・2 回目 200 なら、同じ冪等キーで送り直し、2 回目で終わる（{ draft } が 2 回届き 2 回とも同じキー・3 回目は無い）", async () => {
+  it("K929-BRG-008 失敗：結果の口が 1 回目 503・2 回目 200 なら、同じ冪等キーで送り直し、2 回目で終わる（{ draft } が 2 回届き 2 回とも同じキー・3 回目は無い）", async () => {
     await run([job(1, JSON.stringify(GOOD))], () => reports().length >= 2, [503, 200]);
     expect(reports().length).toBe(2);
     expect(reports().map((r) => r.key)).toEqual([`draft-${JOB_ID(1)}`, `draft-${JOB_ID(1)}`]);

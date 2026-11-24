@@ -4930,6 +4930,7 @@
     "masters",
     "layers",
     "clients",
+    "requests",
     "portal"
    ],
    "internal": false,
@@ -4965,6 +4966,7 @@
     "masters",
     "layers",
     "clients",
+    "requests",
     "portal"
    ],
    "internal": false,
@@ -5000,6 +5002,7 @@
     "masters",
     "layers",
     "clients",
+    "requests",
     "portal"
    ],
    "internal": false,
@@ -5035,6 +5038,7 @@
     "masters",
     "layers",
     "clients",
+    "requests",
     "portal"
    ],
    "internal": false,
@@ -5070,6 +5074,7 @@
     "masters",
     "layers",
     "clients",
+    "requests",
     "portal"
    ],
    "internal": false,
@@ -5105,6 +5110,7 @@
     "masters",
     "layers",
     "clients",
+    "requests",
     "portal"
    ],
    "internal": false,
@@ -5140,6 +5146,7 @@
     "masters",
     "layers",
     "clients",
+    "requests",
     "portal"
    ],
    "internal": false,
@@ -5175,6 +5182,7 @@
     "masters",
     "layers",
     "clients",
+    "requests",
     "portal"
    ],
    "internal": false,
@@ -11985,6 +11993,7 @@
    "entity": "client_requests",
    "field": "client_id",
    "consumed_by_screens": [
+    "bridge-setup",
     "clients",
     "requests",
     "portal"
@@ -11996,6 +12005,7 @@
    "entity": "client_requests",
    "field": "contact_id",
    "consumed_by_screens": [
+    "bridge-setup",
     "clients",
     "requests",
     "portal"
@@ -12007,6 +12017,7 @@
    "entity": "client_requests",
    "field": "title",
    "consumed_by_screens": [
+    "bridge-setup",
     "clients",
     "requests",
     "portal"
@@ -12018,6 +12029,7 @@
    "entity": "client_requests",
    "field": "body",
    "consumed_by_screens": [
+    "bridge-setup",
     "clients",
     "requests",
     "portal"
@@ -12029,6 +12041,7 @@
    "entity": "client_requests",
    "field": "due_on",
    "consumed_by_screens": [
+    "bridge-setup",
     "clients",
     "requests",
     "portal"
@@ -12040,6 +12053,7 @@
    "entity": "client_requests",
    "field": "state",
    "consumed_by_screens": [
+    "bridge-setup",
     "clients",
     "requests",
     "portal"
@@ -12051,6 +12065,7 @@
    "entity": "client_requests",
    "field": "ticket_id",
    "consumed_by_screens": [
+    "bridge-setup",
     "clients",
     "requests",
     "portal"
@@ -12062,6 +12077,7 @@
    "entity": "client_requests",
    "field": "routed_scope_id",
    "consumed_by_screens": [
+    "bridge-setup",
     "clients",
     "requests",
     "portal"
@@ -12073,6 +12089,7 @@
    "entity": "client_requests",
    "field": "questions",
    "consumed_by_screens": [
+    "bridge-setup",
     "clients",
     "requests",
     "portal"
@@ -12084,6 +12101,7 @@
    "entity": "client_requests",
    "field": "decline_reason",
    "consumed_by_screens": [
+    "bridge-setup",
     "clients",
     "requests",
     "portal"

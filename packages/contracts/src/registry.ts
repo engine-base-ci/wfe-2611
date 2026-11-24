@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:e8926fecad4c7446
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:91f6c7b80b4b53a6
 export type EndpointKind = "list" | "get" | "create" | "update" | "delete";
 export interface EndpointDef {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -2506,6 +2506,60 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   },
   {
+    "method": "POST",
+    "path": "/api/v1/bridge/jobs/:id/client-request-draft",
+    "operationId": "reportClientRequestDraft",
+    "table": "bridge_jobs",
+    "kind": "create",
+    "input": "ClientRequestDraftResultInput",
+    "success": 201,
+    "output": "ClientRequestDraftResult",
+    "outputList": false,
+    "generic": false,
+    "auth": "device",
+    "rateLimit": {
+      "perMinute": 60,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [
+      "C2",
+      "C3"
+    ],
+    "errors": [
+      401,
+      403,
+      404,
+      409,
+      422,
+      413,
+      429,
+      502,
+      503
+    ],
+    "acts": [
+      "A122"
+    ],
+    "screens": [
+      "bridge-setup"
+    ],
+    "perm": {
+      "word": "device",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
     "method": "GET",
     "path": "/api/v1/bridge/jobs/:id/control",
     "operationId": "getJobControl",
@@ -3665,6 +3719,67 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       404,
       409,
       422,
+      413,
+      429,
+      502,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A122"
+    ],
+    "screens": [
+      "requests"
+    ],
+    "perm": {
+      "word": "write",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": {
+        "table": "client_requests",
+        "sql": "tenant_id = current_setting('app.tenant_id', true)::uuid AND app.client_visible(client_id) AND (app.client_editable(client_id) OR has_permission(current_setting('app.user_id', true)::uuid, 'client_requests', routed_scope_id, 'edit'))"
+      }
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/client_requests/:id/draft",
+    "operationId": "requestClientRequestDraft",
+    "table": "client_requests",
+    "kind": "create",
+    "input": "ClientRequestDraftInput",
+    "success": 201,
+    "output": "ClientRequestDraftQueued",
+    "outputList": false,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 60,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [
+      "C2",
+      "C3"
+    ],
+    "errors": [
+      401,
+      403,
+      404,
+      409,
+      422,
+      409,
+      409,
       413,
       429,
       502,
@@ -20019,4 +20134,4 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   }
 ];
-export const OPENAPI_HASH = "e8926fecad4c7446";
+export const OPENAPI_HASH = "91f6c7b80b4b53a6";

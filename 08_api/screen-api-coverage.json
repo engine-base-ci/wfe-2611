@@ -4,7 +4,7 @@
  "frozen_at": "2026-11-24",
  "summary": {
   "total_screens": 37,
-  "total_apis": 376,
+  "total_apis": 378,
   "coverage_rate": 1.0,
   "uncovered_screens": [],
   "static_screens": [
@@ -381,6 +381,11 @@
      "role": "action",
      "endpoint": "POST /api/v1/bridge/browser",
      "act": "A09"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/bridge/jobs/:id/client-request-draft",
+     "act": "A122"
     }
    ],
    "transitions": [
@@ -3191,6 +3196,11 @@
     {
      "role": "action",
      "endpoint": "POST /api/v1/client_requests/:id/decline",
+     "act": "A122"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/client_requests/:id/draft",
      "act": "A122"
     }
    ],

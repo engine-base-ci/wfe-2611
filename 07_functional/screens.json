@@ -3798,6 +3798,29 @@
      ]
     },
     {
+     "act": "A122",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/bridge/jobs/:id/client-request-draft",
+     "table": "bridge_jobs",
+     "operation_id": "reportClientRequestDraft",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-044",
+      "E-127",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2",
+      "C3"
+     ],
+     "source": [
+      "D-125.123",
+      "D-125.47",
+      "D-125.167"
+     ]
+    },
+    {
      "role": "transition",
      "method": "navigate",
      "path_draft": "/account",
@@ -5119,6 +5142,29 @@
      ]
     },
     {
+     "act": "A122",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/bridge/jobs/:id/client-request-draft",
+     "table": "bridge_jobs",
+     "operation_id": "reportClientRequestDraft",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-044",
+      "E-127",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2",
+      "C3"
+     ],
+     "source": [
+      "D-125.123",
+      "D-125.47",
+      "D-125.167"
+     ]
+    },
+    {
      "role": "transition",
      "method": "navigate",
      "path_draft": "/account",
@@ -5569,7 +5615,8 @@
     "E-106",
     "E-120",
     "E-042",
-    "E-052"
+    "E-052",
+    "E-127"
    ],
    "mock_path": "06_mockup/v1/v1-bridge-setup.html",
    "route": "/setup/bridge",
@@ -46203,6 +46250,29 @@
       "D-125.47",
       "D-125.167"
      ]
+    },
+    {
+     "act": "A122",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/client_requests/:id/draft",
+     "table": "client_requests",
+     "operation_id": "requestClientRequestDraft",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-127",
+      "E-044",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2",
+      "C3"
+     ],
+     "source": [
+      "D-125.123",
+      "D-125.47",
+      "D-125.167"
+     ]
     }
    ],
    "required_apis": [
@@ -46346,6 +46416,29 @@
       "D-125.47",
       "D-125.167"
      ]
+    },
+    {
+     "act": "A122",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/client_requests/:id/draft",
+     "table": "client_requests",
+     "operation_id": "requestClientRequestDraft",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-127",
+      "E-044",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2",
+      "C3"
+     ],
+     "source": [
+      "D-125.123",
+      "D-125.47",
+      "D-125.167"
+     ]
     }
    ],
    "related_entities": [
@@ -46364,7 +46457,9 @@
     "E-095",
     "E-002",
     "E-080",
-    "E-107"
+    "E-107",
+    "E-044",
+    "E-052"
    ],
    "mock_path": null,
    "route": "/requests",

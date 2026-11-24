@@ -142,13 +142,18 @@
   },
   "bridge_jobs": {
    "writes": [
+    "F11",
     "F3",
     "F5"
    ],
    "reads": [],
    "boundary": true,
    "lines": [
+    "F11→F3",
+    "F11→F5",
+    "F3→F11",
     "F3→F5",
+    "F5→F11",
     "F5→F3"
    ]
   },

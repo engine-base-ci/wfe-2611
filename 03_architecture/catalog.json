@@ -5,14 +5,14 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 376,
+  "api": 378,
   "api_built": 97,
   "api_only_later_phase": 20,
   "legacy_routes": 26,
   "db": 148,
   "ui": 19,
   "packages": 13,
-  "errors": 268,
+  "errors": 272,
   "stack": 56,
   "env": 41
  },
@@ -812,6 +812,23 @@
    ]
   },
   {
+   "op": "reportClientRequestDraft",
+   "method": "POST",
+   "path": "/api/v1/bridge/jobs/:id/client-request-draft",
+   "what": "作成・実行（bridge）— 届いた依頼を受けてチケットにする／断る",
+   "flows": [
+    "F11"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "bridge_jobs"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-897"
+   ]
+  },
+  {
    "op": "getJobControl",
    "method": "GET",
    "path": "/api/v1/bridge/jobs/:id/control",
@@ -1171,6 +1188,23 @@
    "status": "契約だけ（501）",
    "owner_tickets": [
     "K-895"
+   ]
+  },
+  {
+   "op": "requestClientRequestDraft",
+   "method": "POST",
+   "path": "/api/v1/client_requests/:id/draft",
+   "what": "作成・実行（client_requests）— 届いた依頼を受けてチケットにする／断る",
+   "flows": [
+    "F11"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "client_requests"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-896"
    ]
   },
   {
@@ -6320,6 +6354,7 @@
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）",
    "writes": [
+    "F11",
     "F3",
     "F5"
    ],

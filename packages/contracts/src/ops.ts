@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:e8926fecad4c7446
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:91f6c7b80b4b53a6
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -50,6 +50,7 @@ export interface Ops {
   sendHeartbeat: { params: never; query: never; body: T.BridgeHeartbeatInput; data: T.BridgeHeartbeat };
   putArtifactFromBridge: { params: { id: string }; query: never; body: T.ArtifactsInput; data: T.Artifacts };
   reportBrowserState: { params: { id: string }; query: never; body: T.BridgeJobEventsInput; data: T.BridgeJobEvents };
+  reportClientRequestDraft: { params: { id: string }; query: never; body: T.ClientRequestDraftResultInput; data: T.ClientRequestDraftResult };
   getJobControl: { params: { id: string }; query: never; body: never; data: T.JobControl };
   mirrorConversationEntries: { params: { id: string }; query: never; body: T.MessagesInput; data: T.Messages };
   finishBridgeJob: { params: { id: string }; query: never; body: T.BridgeFinishInput; data: T.BridgeFinish };
@@ -72,6 +73,7 @@ export interface Ops {
   updateClientRequest: { params: { id: string }; query: never; body: T.ClientRequestsInput; data: T.ClientRequests };
   acceptClientRequest: { params: { id: string }; query: never; body: T.ClientRequestsInput; data: T.ClientRequests };
   declineClientRequest: { params: { id: string }; query: never; body: T.ClientRequestsInput; data: T.ClientRequests };
+  requestClientRequestDraft: { params: { id: string }; query: never; body: T.ClientRequestDraftInput; data: T.ClientRequestDraftQueued };
   replyToClientRequest: { params: { id: string }; query: never; body: T.MessagesInput; data: T.Messages };
   listClients: { params: never; query: { "q"?: string | number; "mine"?: string | number; "has_requests"?: string | number; "waiting_acceptance"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.ClientRow[] };
   createClient: { params: never; query: never; body: T.ClientsInput; data: T.Clients };

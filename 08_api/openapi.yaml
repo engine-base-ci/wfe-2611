@@ -12394,6 +12394,27 @@ components:
       required:
       - body
       x-required-by: hooks
+    ClientRequestDraftInput:
+      type: object
+      properties: {}
+      additionalProperties: false
+      x-operation: requestClientRequestDraft
+    ClientRequestDraftResultInput:
+      type: object
+      properties:
+        draft:
+          type: object
+          nullable: true
+        failed:
+          type: string
+          nullable: true
+      additionalProperties: false
+      x-operation: reportClientRequestDraft
+      oneOf:
+      - required:
+        - draft
+      - required:
+        - failed
     GuestGroupRenameInput:
       type: object
       properties:
@@ -14486,6 +14507,19 @@ components:
           type: string
           format: uuid
       x-operation: postPortalTicketMessage
+    ClientRequestDraftQueued:
+      type: object
+      properties:
+        job_id:
+          type: string
+          format: uuid
+      x-operation: requestClientRequestDraft
+    ClientRequestDraftResult:
+      type: object
+      properties:
+        state:
+          type: string
+      x-operation: reportClientRequestDraft
     GuestGroupRenamed:
       type: object
       properties:
@@ -19193,6 +19227,107 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/bridge/jobs/{id}/client-request-draft:
+    post:
+      operationId: reportClientRequestDraft
+      summary: 作成・実行（bridge）— 届いた依頼を受けてチケットにする／断る
+      tags:
+      - bridge_jobs
+      x-acts:
+      - A122
+      x-screens:
+      - bridge-setup
+      x-choke-points:
+      - C2
+      - C3
+      x-source:
+      - D-125.123
+      - D-125.167
+      - D-125.47
+      x-permission: device
+      x-permission-scope: PC の印だけ。自分の PC が取った案の仕事の結果だけ返せる
+      x-step-up: false
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientRequestDraftResultInput'
+      responses:
+        '201':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ClientRequestDraftResult'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: E-GST-150
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: EXTERNAL_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/bridge/jobs/{id}/control:
     get:
       operationId: getJobControl
@@ -21401,6 +21536,107 @@ paths:
                 $ref: '#/components/schemas/Error'
         '409':
           description: CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: EXTERNAL_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/client_requests/{id}/draft:
+    post:
+      operationId: requestClientRequestDraft
+      summary: 作成・実行（client_requests）— 届いた依頼を受けてチケットにする／断る
+      tags:
+      - client_requests
+      x-acts:
+      - A122
+      x-screens:
+      - requests
+      x-choke-points:
+      - C2
+      - C3
+      x-source:
+      - D-125.123
+      - D-125.167
+      - D-125.47
+      x-permission: write
+      x-permission-scope: 届け先で client_requests を edit できる人。押した人自身の PC に積む
+      x-step-up: false
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientRequestDraftInput'
+      responses:
+        '201':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ClientRequestDraftQueued'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: E-GST-100
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: E-GST-140／E-GST-141／E-GST-142
           content:
             application/json:
               schema:

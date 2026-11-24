@@ -525,6 +525,17 @@
    ]
   },
   {
+   "method": "POST",
+   "path": "/api/v1/bridge/jobs/:id/client-request-draft",
+   "implementation_path": "apps/api/src/routes/bridge_jobs.ts::reportClientRequestDraft",
+   "screen_ids_referencing": [
+    "bridge-setup"
+   ],
+   "acts": [
+    "A122"
+   ]
+  },
+  {
    "method": "GET",
    "path": "/api/v1/bridge/jobs/:id/control",
    "implementation_path": "apps/api/src/routes/bridge_jobs.ts::getJobControl",
@@ -759,6 +770,17 @@
    "method": "POST",
    "path": "/api/v1/client_requests/:id/decline",
    "implementation_path": "apps/api/src/routes/client_requests.ts::declineClientRequest",
+   "screen_ids_referencing": [
+    "requests"
+   ],
+   "acts": [
+    "A122"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/client_requests/:id/draft",
+   "implementation_path": "apps/api/src/routes/client_requests.ts::requestClientRequestDraft",
    "screen_ids_referencing": [
     "requests"
    ],
