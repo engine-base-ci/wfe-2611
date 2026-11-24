@@ -3788,11 +3788,11 @@ K-1016,会社の側の「ひな形がこう変わります」の頁（/settings/
 - [ ] 実装した全部の操作要素（変える・そのままにする）を実ブラウザで 1 回は押した
 - [ ] `npx tsc --noEmit -p apps/web` が通る・デザインの検査 G37・G72 が緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
-K-1017,決めた値段の版を請求とプランの選びに効かせる：会社ごと・日ごとの値段と人数の上限を版の行から決める 1 か所（app.plan_terms）を作り、請求書の金額（K-981）・選べるプランと上限（K-961）・設定の「変わる」（upcoming・K-962）をそこから読む（K-990 から分けた・K-72 の葉・W9）,タスク,K-72,未着手,実装,2026-12-18,F12・配るもの,"K-990 で決めた値段の版が、実際に請求書とプランの選びに効くようにする（D-128.72「いまの顧客はお知らせから N 日たった最初の月の分から新しい値段／ずっと今の値段のまま（新しく入る人だけ新しい値段）」・下絵 oq-plan-review の「決めると起きること」の 3〜4）。
+K-1017,決めた値段の版を請求とプランの選びに効かせる：会社ごと・日ごとの値段と人数の上限を版の行から決める 1 か所（app.plan_terms）を作り、請求書の金額（K-981）・選べるプランと上限（K-961）・プランを変えるの上げる／下げると日割り（K-961・K-968）・運営が見る 1 社の値段と上限（K-968）・設定の「変わる」（upcoming・K-962）をそこから読む（K-990 から分けた・K-72 の葉・W9）,タスク,K-72,未着手,実装,2026-12-18,F12・配るもの,"K-990 で決めた値段の版が、実際に請求書とプランの選びに効くようにする（D-128.72「いまの顧客はお知らせから N 日たった最初の月の分から新しい値段／ずっと今の値段のまま（新しく入る人だけ新しい値段）」・下絵 oq-plan-review の「決めると起きること」の 3〜4）。
 
 - **1 か所**：`app.plan_terms(p_plan uuid, p_tenant uuid, p_day date) returns jsonb`（`{ version, price_monthly, member_limit }`）。会社とその日で、効いている版を決める
-- **読む所を置き換える**：K-981 の請求書の行（`app.ops_invoice_lines`）・K-961 の選べるプラン（`app.workspace_plans`）とプランを変える（`app.plan_change`）・K-968 の運営が代わりに変える（同じ決めの関数を呼ぶ）・**K-1103 の招く・リンクの口の席の確かめ（`app.seat_check`）**が、`plans.price_monthly`・`limits->>'members'` を直に読む所を `app.plan_terms` に（式を写さない）
-- **設定の「変わる」**：listWorkspacePlans のいまのプランの行の `upcoming`（K-962 がまとめ役に頼んだ欄）を、この葉が埋める","- [ ] 下の表の 11 行（K1017-DB-001〜008・K1017-API-001〜003）が緑：`apps/api/test/features/F12/plan-terms.test.ts`（土台 `ops-plans.harness.ts`・K-987 が運ぶ）
+- **読む所を置き換える**：K-981 の請求書の行（`app.ops_invoice_lines`）・K-961 の選べるプラン（`app.workspace_plans`）・プランを変える決め（K-968 が K-961 の `app.plan_change` から分けた `app.plan_change_for`。会社の口と運営が代わりに変える口の両方が呼ぶ）・**K-968 の運営が見る 1 社の値段と上限（`app.ops_workspace_billing`）**・**K-1103 の招く・リンクの口の席の確かめ（`app.seat_check`）**が、`plans.price_monthly`・`limits->>'members'` を直に読む所を `app.plan_terms` に（式を写さない）
+- **設定の「変わる」**：listWorkspacePlans のいまのプランの行の `upcoming`（K-962 がまとめ役に頼んだ欄）を、この葉が埋める","- [ ] 下の表の 14 行（K1017-DB-001〜008・K1017-API-001〜006）が緑：`apps/api/test/features/F12/plan-terms.test.ts`（土台 `ops-plans.harness.ts`・K-987 が運ぶ）
 - [ ] 前からの試験 `apps/api/test/features/F12/plans.test.ts`（K-961）・`ops-invoices-issue.test.ts`（K-981）・`ops-workspace-billing.test.ts`（K-968）が、この葉の migration の後も緑（版の行が無いときは前と同じ答え）
 - [ ] 運営の関数の検査（`ops_definer_gate.py`・K-947）と migration の lint（Squawk・G58）が緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
@@ -3908,3 +3908,12 @@ K-1112,共通の台帳の本体（screen_api.py の表・08_api/phase1 の口の
 - [ ] screen_api.py の生成物（機能の分解・API の契約）が 1 バイトも変わらない（本体も .d も変えない）
 - [ ] 前からの試験は下の「前からの試験を替えた所」のとおりで緑
 - [ ] CI（このチケットの範囲）が緑"
+K-1157,値段を変える案の「すぐ効く」の判定の今の値段・人数を、案の元の版（from_version）の版の行の値にする（K-989 の影響・K-990 の決める・K-1104 の決めるの写し。版 2 の後の案を版 1 の値と比べない）（K-72 の葉・W9・Q73 の直し）,タスク,K-72,未着手,実装,2026-12-18,F12・配るもの,"値段を変える案の「すぐ効く」（immediate・D-128.72「値下げ・中身を増やすだけは次の請求からすぐ効く」）の判定で、比べる「今の値段・人数」を、案を作った元の版（`ops_plan_proposals.from_version`）の版の行の値にする。
+
+今は、K-989 の影響（`app.ops_plan_impact`）と K-990 の決める（`app.ops_plan_decide`・K-1104 が写して作り直した版）が、今の値段・人数を `plans.price_monthly`・`limits->>'members'` から読む。この列は版 1 の値のまま変わらない（K-990・K-1017 の決め）。そのため版 2 を決めた後の案は、版 2 でなく版 1 の値と比べる。
+
+- 例：版 1 が 2,000 円・版 2 で 3,000 円にした後、版 3 で 2,500 円にする案は、本当は値下げ（すぐ効く＝来月 1 日から）なのに値上げとして、いまの顧客が変わる月を先（N 日後）にずらす
+- 逆：版 2 で 12,000 円に下げた後に 13,000 円にする案は、本当は値上げなのに、版 1（15,000 円）と比べて「すぐ効く」になり、お知らせから N 日を置かずに来月から上がる（お金）","- [ ] 下の表の 8 行（K1157-DB-001〜002・K1157-API-001〜006）が緑：`apps/api/test/features/F12/plan-now-version.test.ts`（土台 `ops-plans.harness.ts`・K-987 が運ぶ）
+- [ ] 前からの試験 `apps/api/test/features/F12/ops-plans-impact.test.ts`（K-989）・`ops-plans-decide.test.ts`（K-990）・`plan-trial.test.ts`（K-1104）が、この葉の migration の後も緑（版の行が種だけのプランでは前と同じ答え）
+- [ ] 運営の関数の検査（`ops_definer_gate.py`・K-947）と migration の lint（Squawk・G58）が緑
+- [ ] 手元の CI（このチケットの範囲）が緑"
