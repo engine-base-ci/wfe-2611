@@ -272,7 +272,6 @@ const PROP_PAIRS: FidelityPair[] = [
 // 注：左の欄は K-442 の作る面で下絵の見本の欄と違うので、カードの役だけを比べる。
 //   カードの上の会話（人の言葉・AI の返事）は下絵と同じ字にしたが、カードの y は会話の欄の巻き（欄の高さ）で変わるので、y はカードの上端から読む代わりに比べない
 //   下絵の選んで使うの印は人が外した後の形＝本文だけ外す
-const Y_SKIP = ["prop:y", "prop-head:y", "prop-list:y", "choice:y", "acts:y"];
 async function match(browser: Browser, id: string, after: (pg: Page) => Promise<void>) {
   const bad: string[] = [];
   for (const w of MATCH_WIDTHS.filter((x) => x >= 768)) {

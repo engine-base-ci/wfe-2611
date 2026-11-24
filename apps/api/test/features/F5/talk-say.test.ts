@@ -82,7 +82,7 @@ describe("K-758 言う（sendConversationMessage）", () => {
   it("K758-API-002 字は書いたとおりに残る：前後の空白・全角・改行・HTML・絵文字・5 万字の文もそのまま（切らない・正規化しない）。NUL を含む字は 422 で何も変わらない", async () => {
     const w = await ready("k758-002");
     const c = await h.conversation(w, w.me);
-    const odd = `　全角の空白 ＡＢＣ\n<script>alert(1)</script> 😀 \n 末尾の空白 ${"長".repeat(50_000)} `;
+    const odd = `\u3000全角の空白 ＡＢＣ\n<script>alert(1)</script> 😀 \n 末尾の空白 ${"長".repeat(50_000)} `;
     const s = await sent(w.me, c, odd);
     expect((await msgsOf(c))[0]!.body).toBe(odd);
     expect((await jobsOf(c))[0]!.prompt).toBe(odd);

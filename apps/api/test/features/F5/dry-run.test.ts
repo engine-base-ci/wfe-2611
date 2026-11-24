@@ -32,10 +32,8 @@ import {
   delegated,
   approvalRow,
   runsOf,
-  jobOf,
   messagesOf,
   snapshot,
-  team,
   type Ticket,
   type Delegated,
 } from "./approve-complete.harness.js";

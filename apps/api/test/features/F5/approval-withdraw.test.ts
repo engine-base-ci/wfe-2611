@@ -32,7 +32,6 @@ import {
   jobOf,
   messagesOf,
   snapshot,
-  team,
   breakWritable,
   type Ticket,
 } from "./approve-complete.harness.js";

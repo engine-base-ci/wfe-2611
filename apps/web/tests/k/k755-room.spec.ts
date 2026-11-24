@@ -4,7 +4,7 @@
 //   口の答えの形は 11_tickets/K-753.md・K-754.md の「答えの形」。字は下絵が正（PC の名前は口の pc.label から）。
 //   固定の待ちは使わない（要素と口の数を待つ・読み込み中は答えを止めて見る）。name は { exact: true }。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import {
   NEXT,
@@ -263,13 +263,7 @@ test("K755-UI-015 キーボード：タブを Tab で順に辿れ、Enter で「
 });
 
 /** 下絵と本番の突き合わせ（幅 375・768・1440）。比べない役は試験の名前と下の注に訳を書く */
-async function match(
-  page: Page,
-  browser: import("@playwright/test").Browser,
-  id: string,
-  o: RoomOptions,
-  skip: string[] = [],
-) {
+async function match(page: Page, browser: Browser, id: string, o: RoomOptions, skip: string[] = []) {
   const bad: string[] = [];
   const live = (o.pc ?? "live") === "live";
   for (const w of MATCH_WIDTHS) {
