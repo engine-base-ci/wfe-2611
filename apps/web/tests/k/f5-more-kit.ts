@@ -42,7 +42,7 @@ export interface Writes {
   of: (re: RegExp) => { path: string; body: unknown }[];
   /** 書く口の答えを止める。返した関数を呼ぶと答える */
   hold: () => () => void;
-  /** 次の書く口の答えを順に差し替える（空なら layer の答え） */
+  /** 次の書く口の答えを順に差し替える（積まれていれば layer の fn を走らせずにその答え・空なら fn の答え） */
   next: Reply[];
   /** 問い合わせの数（GET の道ごと・頭が同じ物） */
   reads: (prefix: string) => number;
@@ -72,14 +72,23 @@ export async function layer(page: Page, fn: Layer): Promise<Writes> {
     const path = new URL(req.url()).pathname;
     const write = req.method() !== "GET";
     if (!write) gets.push(path);
-    const r = await fn(req, path);
-    if (r === null && !write) return route.fallback();
     if (write) {
       all.push({ method: req.method(), path, body: req.postData() ? req.postDataJSON() : null });
       await gate;
+      // 差し替えの答え（断る回）が積まれていれば、葉の偽の口（fn）を走らせずにそれで答える（断った回に状態を書き換えない）
+      const forced = w.next.shift();
+      if (forced) {
+        await route.fulfill({
+          status: forced.status,
+          contentType: "application/json",
+          body: JSON.stringify(forced.body),
+        });
+        return;
+      }
     }
+    const r = await fn(req, path);
     if (r === null) return route.fallback();
-    const reply = write && w.next.length ? w.next.shift()! : r;
+    const reply = r;
     await route.fulfill({ status: reply.status, contentType: "application/json", body: JSON.stringify(reply.body) });
   });
   return w;
@@ -89,7 +98,12 @@ export async function layer(page: Page, fn: Layer): Promise<Writes> {
 export const noticeOf = (page: Page) => page.locator('.k-band-notice[data-tone="warn"]');
 /** 帯の下の 1 行（K-730 の TicketTrail） */
 export const trailOf = (page: Page) => page.locator(".k-more-trail");
+/** 小窓（components/k の Dialog・役 dialog）。確かめの小窓（Confirm）は confirmOf */
 export const dialogOf = (page: Page) => page.getByRole("dialog");
+/** 確かめの小窓（components/k の Confirm＝@base-ui の AlertDialog・役 alertdialog） */
+export const confirmOf = (page: Page) => page.getByRole("alertdialog");
+/** スマホ（375）の下から出す小窓の下の余白（more.css の .k-more-sheetmark の決まり・var(--k-s-md)） */
+export const SHEET_GAP = 16;
 export const overflowX = (page: Page) =>
   page.evaluate(() => {
     const el = document.scrollingElement ?? document.documentElement;

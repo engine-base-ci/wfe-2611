@@ -78,6 +78,9 @@ test("K749-UI-001 入口：承認待ちを開くと札が順に「すべて 9」
   ]);
   await expect(chip(page, "すべて").locator(".k-more-count")).toHaveText("9");
   await expect(chip(page, "すべて")).toHaveAttribute("aria-pressed", "true");
+  // 読み上げの名前は「字 数」（前からの仕様の表の行「すべて 3」と同じ形・K63-UI-000）
+  for (const n of ["すべて 9", "AI の成果物 6", "渡された 3"])
+    await expect(chips(page).and(page.getByRole("button", { name: n, exact: true }))).toHaveCount(1);
   for (const n of ["上位の承認", "判断を仰がれた"]) {
     await expect(chip(page, n)).toHaveAttribute("aria-disabled", "true");
     await expect(chip(page, n)).toHaveAttribute("title", "まだ使えません");

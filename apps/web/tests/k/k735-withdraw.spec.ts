@@ -14,7 +14,8 @@ import {
   TARGET,
   TICKET,
   WIDTHS,
-  dialogOf,
+  SHEET_GAP,
+  confirmOf,
   layer,
   msg,
   noOverflow,
@@ -101,7 +102,7 @@ async function mockWithdraw(page: Page, o: { pc?: string; byMe?: boolean } = {})
 }
 const btn = (page: Page) => bandOf(page).getByRole("button", { name: MSG.btn, exact: true });
 const go = (page: Page) =>
-  dialogOf(page).locator(".k-dialog-actions").getByRole("button", { name: "取り下げる", exact: true });
+  confirmOf(page).locator(".k-dialog-actions").getByRole("button", { name: "取り下げる", exact: true });
 
 test("K735-UI-001 入口：承認の後の実行が queued・PC が開いている・見ている人が承認した本人なら、承認と実行の帯に箱「実行待ち ・ PC が受け取るのを待っています」・要約に「PC が受け取るまでは承認を取り下げられます」・acts は押せる「承認を取り下げる」1 つ。「実行中」の箱は無い", async ({
   page,
@@ -156,7 +157,7 @@ test("K735-UI-004 入力：「承認を取り下げる」で口を呼ばずに�
   await openTicket(page);
   const tl0 = s.w.reads(`/api/v1/tickets/${TICKET}/timeline`);
   await btn(page).click();
-  const d = dialogOf(page);
+  const d = confirmOf(page);
   await expect(d.getByRole("heading", { name: MSG.dlgTitle, exact: true })).toBeVisible();
   await expect(d.getByText(MSG.dlgBody, { exact: true })).toBeVisible();
   await expect(d.locator(".k-dialog-actions").getByRole("button")).toHaveText(["やめる", "取り下げる"]);
@@ -164,7 +165,7 @@ test("K735-UI-004 入力：「承認を取り下げる」で口を呼ばずに�
   await go(page).click();
   await expect.poll(() => s.w.of(WITHDRAW).length).toBe(1);
   expect(s.w.of(WITHDRAW)[0]).toEqual({ method: "POST", path: `/api/v1/approvals/${APPROVED}/withdraw`, body: {} });
-  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(confirmOf(page)).toHaveCount(0);
   await expect(bandOf(page)).toContainText("あなたの承認を待っています");
   await expect(trailOf(page)).toHaveCount(1);
   await expect(trailOf(page).locator("time")).toHaveText(/^\d\d\/\d\d \d\d:\d\d$/);
@@ -182,7 +183,7 @@ test("K735-UI-005 失敗：手順 S1 の失敗（409・E-APR-010 PC がもう受
   s.run = runRow({ phase: "execute", status: "running", by: { member_id: ME, display_name: "高本" } });
   s.history = [histRow({ run_status: "running", can_withdraw: false })];
   await go(page).click();
-  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(confirmOf(page)).toHaveCount(0);
   await expect(noticeOf(page)).toHaveText(msg("E-APR-010"));
   await expect(noticeOf(page)).toHaveText("もう実行が始まっています。止めるには［止める］を押してください");
   await expect(bandOf(page).getByText("実行中", { exact: true })).toBeVisible();
@@ -203,25 +204,24 @@ test("K735-UI-006 失敗：手順 S1 の失敗（409・E-APR-011・E-APR-012・4
     s.w.next.push(r);
     await btn(page).click();
     await go(page).click();
-    await expect(dialogOf(page)).toHaveCount(0);
+    await expect(confirmOf(page)).toHaveCount(0);
     await expect(noticeOf(page)).toHaveText(text);
   }
 });
 
-test("K735-UI-007 操作：小窓の「やめる」・Esc・× は口を呼ばずに閉じ、焦点は「承認を取り下げる」へ戻る", async ({
+test("K735-UI-007 操作：小窓の「やめる」・Esc は口を呼ばずに閉じ、焦点は「承認を取り下げる」へ戻る", async ({
   page,
 }) => {
   const s = await mockWithdraw(page);
   await openTicket(page);
   for (const c of [
-    () => dialogOf(page).getByRole("button", { name: "やめる", exact: true }).click(),
+    () => confirmOf(page).getByRole("button", { name: "やめる", exact: true }).click(),
     () => page.keyboard.press("Escape"),
-    () => dialogOf(page).getByRole("button", { name: "閉じる", exact: true }).click(),
   ]) {
     await btn(page).click();
-    await expect(dialogOf(page)).toBeVisible();
+    await expect(confirmOf(page)).toBeVisible();
     await c();
-    await expect(dialogOf(page)).toHaveCount(0);
+    await expect(confirmOf(page)).toHaveCount(0);
     await expect(btn(page)).toBeFocused();
   }
   expect(s.w.of(WITHDRAW)).toHaveLength(0);
@@ -238,9 +238,9 @@ test("K735-UI-008 操作の揺れ：答えを止めた間に「取り下げる�
   await expect.poll(() => s.w.of(WITHDRAW).length).toBe(1);
   await go(page).click({ force: true });
   await expect(go(page)).toHaveAttribute("aria-busy", "true");
-  await expect(dialogOf(page)).toBeVisible();
+  await expect(confirmOf(page)).toBeVisible();
   release();
-  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(confirmOf(page)).toHaveCount(0);
   expect(s.w.of(WITHDRAW)).toHaveLength(1);
 });
 
@@ -269,12 +269,12 @@ test("K735-UI-010 画面：キーボードだけで、Tab で「承認を取り�
   await openTicket(page);
   await btn(page).focus();
   await page.keyboard.press("Enter");
-  await expect(dialogOf(page)).toBeVisible();
+  await expect(confirmOf(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(btn(page)).toBeFocused();
 });
 
-test("K735-UI-011 画面：幅 375・768・1440 で小窓は横溢れ 0・足の 2 つが画面の中。375 では小窓の下の端が画面の下の端から 1px 以内", async ({
+test("K735-UI-011 画面：幅 375・768・1440 で小窓は横溢れ 0・足の 2 つが画面の中。375 では小窓の下の端が画面の下の端から 16px（±1・下絵の下から出す形の余白）", async ({
   page,
 }) => {
   for (const w of WIDTHS) {
@@ -282,13 +282,13 @@ test("K735-UI-011 画面：幅 375・768・1440 で小窓は横溢れ 0・足の
     await mockWithdraw(page);
     await openTicket(page, w);
     await btn(page).click();
-    await expect(dialogOf(page)).toBeVisible();
+    await expect(confirmOf(page)).toBeVisible();
     await noOverflow(page, w);
-    for (const b of await dialogOf(page).locator(".k-dialog-actions").getByRole("button").all())
+    for (const b of await confirmOf(page).locator(".k-dialog-actions").getByRole("button").all())
       await expect(b).toBeInViewport();
     if (w === 375) {
-      const r = await dialogOf(page).boundingBox();
-      expect(r && Math.abs(r.y + r.height - 812) <= 1).toBe(true);
+      const r = await confirmOf(page).boundingBox();
+      expect(r && Math.abs(812 - (r.y + r.height) - SHEET_GAP) <= 1).toBe(true);
     }
   }
 });
@@ -303,7 +303,7 @@ test("K735-UI-012 守り：開く・小窓を開く・やめるだけでは書�
   const s = await mockWithdraw(page);
   await openTicket(page);
   await btn(page).click();
-  await dialogOf(page).getByRole("button", { name: "やめる", exact: true }).click();
+  await confirmOf(page).getByRole("button", { name: "やめる", exact: true }).click();
   expect(s.w.all).toEqual([]);
   await btn(page).click();
   await go(page).click();

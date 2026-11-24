@@ -114,8 +114,10 @@ const openSheet = async (page: Page) => {
 const chips = (page: Page) => sheet(page).getByRole("group", { name: "絞り込み", exact: true }).getByRole("button");
 const qs = (sp: URLSearchParams) => Object.fromEntries([...sp.entries()]);
 const undoRow = (page: Page) => sheet(page).locator(".k-more-hist-row").filter({ hasText: "KR-031" });
+/** 取り下げの確かめの小窓（Confirm＝役 alertdialog。板は dialog「決めた履歴」のまま） */
+const undoConfirm = (page: Page) => page.getByRole("alertdialog", { name: "この承認を取り下げます" });
 const confirmBtn = (page: Page) =>
-  page.getByRole("dialog").locator(".k-dialog-actions").getByRole("button", { name: "取り下げる", exact: true });
+  undoConfirm(page).locator(".k-dialog-actions").getByRole("button", { name: "取り下げる", exact: true });
 
 test("K751-UI-001 入口：承認待ちの道具の行の「決めた履歴」で右から板（dialog「決めた履歴」）が開き、決めた履歴の口に 1 回（from は今日から 6 日前・decision なし）。開くまでは口 0", async ({
   page,
@@ -238,9 +240,7 @@ test("K751-UI-008 入力：取り下げられる行の「取り消す」で口�
   await openQueue(page);
   await openSheet(page);
   await undoRow(page).getByRole("button", { name: "取り消す", exact: true }).click();
-  const d = page
-    .getByRole("dialog")
-    .filter({ has: page.getByRole("heading", { name: "この承認を取り下げます", exact: true }) });
+  const d = undoConfirm(page);
   await expect(
     d.getByText("KR-031 入金の照合（10 月分）。実行はまだ始まっていないので、承認待ちに戻せます", { exact: true }),
   ).toBeVisible();

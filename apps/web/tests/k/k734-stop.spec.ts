@@ -28,7 +28,8 @@ import {
   TARGET,
   TICKET,
   WIDTHS,
-  dialogOf,
+  SHEET_GAP,
+  confirmOf,
   layer,
   msg,
   noOverflow,
@@ -122,7 +123,7 @@ async function mockStopApproval(page: Page): Promise<{ m: Mock; w: Writes }> {
 const stopBtn = (page: Page, region: "AI に任せる" | "承認と実行") =>
   page.getByRole("region", { name: region, exact: true }).getByRole("button", { name: "止める", exact: true });
 const confirmStop = (page: Page) =>
-  dialogOf(page).locator(".k-dialog-actions").getByRole("button", { name: "止める", exact: true });
+  confirmOf(page).locator(".k-dialog-actions").getByRole("button", { name: "止める", exact: true });
 const nowStamp = () => {
   const d = new Date(Date.now() + 9 * 3600_000).toISOString();
   return `${d.slice(5, 7)}/${d.slice(8, 10)}`;
@@ -139,7 +140,7 @@ test("K734-UI-001 入口：作る段の実行が running の青い箱の「止�
   await expect(b).toBeEnabled();
   await expect(b).not.toHaveAttribute("aria-disabled", "true");
   await b.click();
-  const d = dialogOf(page);
+  const d = confirmOf(page);
   await expect(d.getByRole("heading", { name: MSG.runTitle, exact: true })).toBeVisible();
   await expect(d.getByText(MSG.runBody, { exact: true })).toBeVisible();
   await expect(d.locator(".k-dialog-actions").getByRole("button")).toHaveText(["やめる", "止める"]);
@@ -157,7 +158,7 @@ test("K734-UI-002 入力：小窓の「止める」で止める口に 1 回（�
   await confirmStop(page).click();
   await expect.poll(() => s.w.of(STOP_RUN).length).toBe(1);
   expect(s.w.of(STOP_RUN)[0]).toEqual({ method: "POST", path: `/api/v1/action_runs/${RUN_ID}/stop`, body: {} });
-  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(confirmOf(page)).toHaveCount(0);
   const band = k62Band(page);
   await expect(band.getByRole("heading", { name: MSG.stoppedTitle, exact: true })).toBeVisible();
   await expect(band.getByText(MSG.stoppedSub, { exact: true })).toBeVisible();
@@ -178,30 +179,29 @@ test("K734-UI-003 操作の揺れ：答えを止めた間に小窓の「止め�
   await confirmStop(page).click({ force: true });
   await page.keyboard.press("Escape");
   await expect(confirmStop(page)).toHaveAttribute("aria-busy", "true");
-  await expect(dialogOf(page).getByRole("button", { name: "やめる", exact: true })).toBeDisabled();
-  await expect(dialogOf(page)).toBeVisible();
+  await expect(confirmOf(page).getByRole("button", { name: "やめる", exact: true })).toBeDisabled();
+  await expect(confirmOf(page)).toBeVisible();
   expect(s.w.of(STOP_RUN)).toHaveLength(1);
   release();
-  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(confirmOf(page)).toHaveCount(0);
   await expect(k62Band(page).getByRole("heading", { name: MSG.stoppedTitle, exact: true })).toBeVisible();
   expect(s.w.of(STOP_RUN)).toHaveLength(1);
 });
 
-test("K734-UI-004 操作：小窓の「やめる」・Esc・頭の右上の × は止める口を呼ばずに閉じ、焦点は「止める」に戻り、帯は作っている箱のまま", async ({
+test("K734-UI-004 操作：小窓の「やめる」・Esc は止める口を呼ばずに閉じ、焦点は「止める」に戻り、帯は作っている箱のまま", async ({
   page,
 }) => {
   const s = await mockStop(page);
   await openTicket(page);
   const close = [
-    () => dialogOf(page).getByRole("button", { name: "やめる", exact: true }).click(),
+    () => confirmOf(page).getByRole("button", { name: "やめる", exact: true }).click(),
     () => page.keyboard.press("Escape"),
-    () => dialogOf(page).getByRole("button", { name: "閉じる", exact: true }).click(),
   ];
   for (const c of close) {
     await stopBtn(page, "AI に任せる").click();
-    await expect(dialogOf(page)).toBeVisible();
+    await expect(confirmOf(page)).toBeVisible();
     await c();
-    await expect(dialogOf(page)).toHaveCount(0);
+    await expect(confirmOf(page)).toHaveCount(0);
     await expect(stopBtn(page, "AI に任せる")).toBeFocused();
   }
   await expect(k62Band(page)).toContainText("山田のAI が作っています");
@@ -217,7 +217,7 @@ test("K734-UI-005 失敗：手順 S1 の失敗（409・E-RUN-002 もう止まっ
   s.w.next.push(refuse(409, "E-RUN-002"));
   await stopBtn(page, "AI に任せる").click();
   await confirmStop(page).click();
-  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(confirmOf(page)).toHaveCount(0);
   await expect(noticeOf(page)).toHaveText(MSG.conflict);
   const n = await noticeOf(page).boundingBox();
   const box = await k62Band(page).locator(".k-band").first().boundingBox();
@@ -233,7 +233,7 @@ test("K734-UI-006 守り：手順 S1 の失敗（403・E-RUN-001 担当者でな
   s.w.next.push(refuse(403, "E-RUN-001", "permission"));
   await stopBtn(page, "AI に任せる").click();
   await confirmStop(page).click();
-  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(confirmOf(page)).toHaveCount(0);
   await expect(noticeOf(page)).toHaveText(msg("E-RUN-001"));
   await expect(k62Band(page)).toContainText("山田のAI が作っています");
   await expect(stopBtn(page, "AI に任せる")).toBeEnabled();
@@ -251,7 +251,7 @@ test("K734-UI-007 失敗：手順 S1 の失敗（503 E-PAGE-003・404）はど�
     s.w.next.push(r);
     await stopBtn(page, "AI に任せる").click();
     await confirmStop(page).click();
-    await expect(dialogOf(page)).toHaveCount(0);
+    await expect(confirmOf(page)).toHaveCount(0);
     await expect(noticeOf(page)).toHaveText(text);
     await expect(k62Band(page)).toContainText("山田のAI が作っています");
   }
@@ -299,7 +299,7 @@ test("K734-UI-010 入口：承認の後の実行が running・asking の箱の a
     await openTicket(page);
     await expect(bandOf(page).getByRole("button", { name: "止める", exact: true })).toHaveCount(1);
     await stopBtn(page, "承認と実行").click();
-    await expect(dialogOf(page).getByRole("heading", { name: MSG.runTitle, exact: true })).toBeVisible();
+    await expect(confirmOf(page).getByRole("heading", { name: MSG.runTitle, exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
   }
 });
@@ -314,7 +314,7 @@ test("K734-UI-011 入力：承認の後の実行の小窓の「止める」で�
   await expect.poll(() => s.w.of(STOP_RUN).length).toBe(1);
   expect(s.w.of(STOP_RUN)[0]!.path).toBe(`/api/v1/action_runs/${RUN_ID}/stop`);
   expect(s.w.of(STOP_RUN)[0]!.body).toEqual({});
-  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(confirmOf(page)).toHaveCount(0);
   const alert = bandOf(page).getByRole("alert");
   await expect(alert).toContainText("実行が止まりました");
   await expect(alert).toContainText("高本が止めました");
@@ -330,7 +330,7 @@ test("K734-UI-012 入口：承認の帯の「止める」は押せる形で、�
   const b = stopBtn(page, "承認と実行");
   await expect(b).toBeEnabled();
   await b.click();
-  const d = dialogOf(page);
+  const d = confirmOf(page);
   await expect(d.getByRole("heading", { name: MSG.apTitle, exact: true })).toBeVisible();
   await expect(d.getByText(MSG.apBody, { exact: true })).toBeVisible();
   await expect(d.locator(".k-dialog-actions").getByRole("button")).toHaveText(["やめる", "止める"]);
@@ -347,7 +347,7 @@ test("K734-UI-013 入力：承認待ちの小窓の「止める」で止める�
   await confirmStop(page).click();
   await expect.poll(() => w.of(STOP_APPROVAL).length).toBe(1);
   expect(w.of(STOP_APPROVAL)[0]).toEqual({ method: "POST", path: `/api/v1/approvals/${A_OPEN}/stop`, body: {} });
-  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(confirmOf(page)).toHaveCount(0);
   const band = k62Band(page);
   await expect(band.getByRole("heading", { name: MSG.apStopped, exact: true })).toBeVisible();
   await expect(band.getByText(MSG.apStoppedSub, { exact: true })).toBeVisible();
@@ -371,7 +371,7 @@ test("K734-UI-014 守り：手順 S2 の失敗（403 承認する人でない・
     const reads = w.reads(`/api/v1/tickets/${TICKET}`);
     await stopBtn(page, "承認と実行").click();
     await confirmStop(page).click();
-    await expect(dialogOf(page)).toHaveCount(0);
+    await expect(confirmOf(page)).toHaveCount(0);
     await expect(noticeOf(page)).toHaveText(text);
     await expect(bandOf(page)).toContainText("あなたの承認を待っています");
     if (r.status === 409) await expect.poll(() => w.reads(`/api/v1/tickets/${TICKET}`)).toBeGreaterThan(reads);
@@ -389,9 +389,9 @@ test("K734-UI-015 操作の揺れ：承認待ちの小窓の「止める」を�
   await expect.poll(() => w.of(STOP_APPROVAL).length).toBe(1);
   await confirmStop(page).click({ force: true });
   await expect(confirmStop(page)).toHaveAttribute("aria-busy", "true");
-  await expect(dialogOf(page)).toBeVisible();
+  await expect(confirmOf(page)).toBeVisible();
   release();
-  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(confirmOf(page)).toHaveCount(0);
   expect(w.of(STOP_APPROVAL)).toHaveLength(1);
 });
 
@@ -405,11 +405,11 @@ test("K734-UI-016 画面：キーボードだけで、Tab で「止める」に�
   const b = stopBtn(page, "AI に任せる");
   await b.focus();
   await page.keyboard.press("Enter");
-  await expect(dialogOf(page)).toBeVisible();
+  await expect(confirmOf(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(b).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(dialogOf(page)).toBeVisible();
+  await expect(confirmOf(page)).toBeVisible();
   for (let i = 0; i < 4 && !(await confirmStop(page).evaluate((e) => e === document.activeElement)); i++)
     await page.keyboard.press("Tab");
   await expect(confirmStop(page)).toBeFocused();
@@ -417,7 +417,7 @@ test("K734-UI-016 画面：キーボードだけで、Tab で「止める」に�
   await expect.poll(() => s.w.of(STOP_RUN).length).toBe(1);
 });
 
-test("K734-UI-017 画面：幅 375・768・1440 で 2 つの小窓は横溢れ 0・足の 2 つのボタンが画面の中。375 では小窓の下の端が画面の下の端から 1px 以内", async ({
+test("K734-UI-017 画面：幅 375・768・1440 で 2 つの小窓は横溢れ 0・足の 2 つのボタンが画面の中。375 では小窓の下の端が画面の下の端から 16px（±1・下絵の下から出す形の余白）", async ({
   page,
 }) => {
   for (const w of WIDTHS) {
@@ -427,14 +427,14 @@ test("K734-UI-017 画面：幅 375・768・1440 で 2 つの小窓は横溢れ 0
       else await mockStopApproval(page);
       await openTicket(page, w);
       await stopBtn(page, kind === "run" ? "AI に任せる" : "承認と実行").click();
-      const d = dialogOf(page);
+      const d = confirmOf(page);
       await expect(d).toBeVisible();
       await noOverflow(page, w);
       for (const btn of await d.locator(".k-dialog-actions").getByRole("button").all())
         await expect(btn).toBeInViewport();
       if (w === 375) {
         const r = await d.boundingBox();
-        expect(r && Math.abs(r.y + r.height - 812) <= 1, "下から出る").toBe(true);
+        expect(r && Math.abs(812 - (r.y + r.height) - SHEET_GAP) <= 1, "下から出る").toBe(true);
       }
     }
   }
@@ -520,7 +520,7 @@ test("K734-UI-019 守り：開く・小窓を開く・やめるだけでは書�
   const s = await mockStop(page);
   await openTicket(page);
   await stopBtn(page, "AI に任せる").click();
-  await dialogOf(page).getByRole("button", { name: "やめる", exact: true }).click();
+  await confirmOf(page).getByRole("button", { name: "やめる", exact: true }).click();
   expect(s.w.all).toEqual([]);
   await stopBtn(page, "AI に任せる").click();
   await confirmStop(page).click();

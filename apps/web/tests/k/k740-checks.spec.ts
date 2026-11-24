@@ -25,7 +25,7 @@ import {
   DOWN,
   TICKET,
   WIDTHS,
-  dialogOf,
+  confirmOf,
   layer,
   msg,
   noOverflow,
@@ -107,9 +107,9 @@ async function mockChecks(page: Page, rows = ROWS, o: { reason?: string | null }
 const area = (page: Page) => page.getByRole("region", { name: "確認", exact: true });
 const openApprove = async (page: Page) => {
   await bandOf(page).getByRole("button", { name: "承認して送る", exact: true }).click();
-  await expect(dialogOf(page)).toBeVisible();
+  await expect(confirmOf(page)).toBeVisible();
 };
-const pend = (page: Page) => dialogOf(page).locator("fieldset.k-more-pending");
+const pend = (page: Page) => confirmOf(page).locator("fieldset.k-more-pending");
 
 test("K740-UI-001 対象の状態：承認待ち・確認項目 5 件のうち 4 件済みなら、成果物のカードの下の区画「確認」に「確認 4 ／ 5 済み」・表「確認の結果」の列見出し「確認項目」1 つ・5 行が口の並びで、済みは ✓（チェック済み）・まだは □（まだ）と文。だれが・いつ・根拠の字は無い", async ({
   page,
@@ -241,7 +241,7 @@ test("K740-UI-008 入口：承認の帯の「承認して送る」の小窓に�
   for (const t of ["送る前に PDF を目で見る", "山田様へのメールの文面を確かめる"])
     await expect(f.getByRole("checkbox", { name: t, exact: true })).not.toBeChecked();
   const fb = await f.boundingBox();
-  const seen = await dialogOf(page).getByRole("checkbox", { name: "成果物を目で見た", exact: true }).boundingBox();
+  const seen = await confirmOf(page).getByRole("checkbox", { name: "成果物を目で見た", exact: true }).boundingBox();
   expect(fb && seen && fb.y < seen.y).toBe(true);
   expect(c.w.reads(SPECS)).toBe(0);
   expect(c.w.all).toEqual([]);
@@ -262,6 +262,9 @@ test("K740-UI-009 入力：小窓の四角を付けると確認項目の一覧�
     body: { version: 1, checked: true },
   });
   await expect(box).toBeChecked();
+  // 小窓（modal）が開いている間は外に aria-hidden が付くので、閉じてから区画を見る
+  await confirmOf(page).getByRole("button", { name: "やめる", exact: true }).click();
+  await expect(confirmOf(page)).toHaveCount(0);
   await expect(area(page).getByText("確認 4 ／ 5 済み", { exact: true })).toBeVisible();
 });
 
@@ -307,8 +310,8 @@ test("K740-UI-012 守り：チェックの無い行を残したまま「成果�
   const c = await mockChecks(page, PENDING_ROWS);
   await openTicket(page);
   await openApprove(page);
-  await dialogOf(page).getByRole("checkbox", { name: "成果物を目で見た", exact: true }).check();
-  await dialogOf(page).locator(".k-dialog-actions").getByRole("button", { name: "承認して送る", exact: true }).click();
+  await confirmOf(page).getByRole("checkbox", { name: "成果物を目で見た", exact: true }).check();
+  await confirmOf(page).locator(".k-dialog-actions").getByRole("button", { name: "承認して送る", exact: true }).click();
   await expect.poll(() => c.m.approves.length).toBe(1);
   expect(c.m.approves[0]!.body).toEqual({});
 });
@@ -324,9 +327,9 @@ test("K740-UI-013 入口：承認待ちの一覧の行の「承認する」の�
     .filter({ hasText: "見積を出す" })
     .getByRole("button", { name: "承認する", exact: true })
     .click();
-  await expect(dialogOf(page)).toBeVisible();
-  await expect(dialogOf(page).getByText(/チェックの無い確認項目/)).toHaveCount(0);
-  await expect(dialogOf(page).locator("fieldset.k-more-pending")).toHaveCount(0);
+  await expect(confirmOf(page)).toBeVisible();
+  await expect(confirmOf(page).getByText(/チェックの無い確認項目/)).toHaveCount(0);
+  await expect(confirmOf(page).locator("fieldset.k-more-pending")).toHaveCount(0);
   expect(w.reads(SPECS)).toBe(0);
   expect(m.approves).toHaveLength(0);
 });
@@ -347,10 +350,11 @@ test("K740-UI-014 守り：確認項目の文に HTML（<img src=x onerror=alert
   await openTicket(page);
   await expect(area(page).getByText("<img src=x onerror=alert(1)>", { exact: true })).toBeVisible();
   await expect(area(page).getByText("<b>太字</b>", { exact: true })).toBeVisible();
+  await expect(area(page).locator("b")).toHaveCount(0);
+  await expect(page.locator("#k-main img[src='x']")).toHaveCount(0);
   await openApprove(page);
   await expect(pend(page).getByText("<img src=x onerror=alert(1)>", { exact: true })).toBeVisible();
-  await expect(page.locator("#k-main img[src='x'], [role=dialog] img[src='x']")).toHaveCount(0);
-  await expect(area(page).locator("b")).toHaveCount(0);
+  await expect(page.locator("[role=alertdialog] img[src='x'], [role=alertdialog] b")).toHaveCount(0);
   expect(alerted).toBe(false);
 });
 

@@ -19,6 +19,7 @@ import {
   BAND_PAIRS,
   DIALOG_PAIRS,
   DOWN,
+  SHEET_GAP,
   TICKET,
   WIDTHS,
   dialogOf,
@@ -235,7 +236,7 @@ test('K745-UI-009 画面：キーボードだけで、理由の欄から Tab で
   expect((r.m.returns[0]!.body as { next_actor?: string }).next_actor).toBe("self");
 });
 
-test("K745-UI-010 画面：幅 375・768・1440 で小窓は横溢れ 0・丸 2 つと足の 2 つが画面の中。375 では小窓の下の端が画面の下の端から 1px 以内", async ({
+test("K745-UI-010 画面：幅 375・768・1440 で小窓は横溢れ 0・丸 2 つと足の 2 つが画面の中。375 では小窓の下の端が画面の下の端から 16px（±1・下絵の下から出す形の余白）", async ({
   page,
 }) => {
   for (const w of WIDTHS) {
@@ -251,7 +252,7 @@ test("K745-UI-010 画面：幅 375・768・1440 で小窓は横溢れ 0・丸 2 
       await expect(b).toBeInViewport();
     if (w === 375) {
       const r = await dialogOf(page).boundingBox();
-      expect(r && Math.abs(r.y + r.height - 812) <= 1).toBe(true);
+      expect(r && Math.abs(812 - (r.y + r.height) - SHEET_GAP) <= 1).toBe(true);
     }
   }
 });

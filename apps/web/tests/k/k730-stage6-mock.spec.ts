@@ -139,6 +139,7 @@ const overflowX = (page: Page) =>
 test("K730-UI-001 入口：索引 /dev/mock/f5 の「状態の一覧」に 95 件のリンクが並び、どれを押しても 200 で開き、その状態の中に製品の時点の印 data-ps（PS0・PS2・PS3）と見出し h1 がある", async ({
   page,
 }) => {
+  test.setTimeout(240_000); // 95 の状態を開く（段 7 の k382 と同じ程度）
   expect(STATES.length, "MOCKS が読めない").toBe(95);
   await guard(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -161,6 +162,7 @@ for (const w of WIDTHS) {
   test(`K730-UI-002 画面：95 の状態を幅 ${w} で開くと、どれも横のはみ出しが 0 で「この状態はまだありません」が出ない`, async ({
     page,
   }) => {
+    test.setTimeout(240_000);
     expect(STATES.length).toBe(95);
     await guard(page);
     for (const s of STATES) {
@@ -182,6 +184,7 @@ test("K730-UI-003 入口：MOCKS の 95 の ticket は切り方.md の画面の�
 test("K730-UI-004 守り：95 の状態を開く間、口（/api/）にも本人の Bridge（127.0.0.1:38617）にも 1 本も要求が飛ばない", async ({
   page,
 }) => {
+  test.setTimeout(240_000);
   const seen: string[] = [];
   await guard(page, seen);
   for (const s of STATES) await openState(page, s.id, 1440);
@@ -323,7 +326,7 @@ test("K730-UI-012 画面：承認の確かめの小窓（取り消せない・�
   await mockApi(page, { stage: "awaiting_approval", approval: pending() });
   await openTicket(page);
   await bandOf(page).getByRole("button", { name: "承認して送る", exact: true }).click();
-  const d = page.getByRole("dialog");
+  const d = page.getByRole("alertdialog", { name: "承認して送ります" });
   await expect(d.getByRole("heading", { name: "承認して送ります", exact: true })).toBeVisible();
   await expect(d.getByText("取り消せません", { exact: true })).toBeVisible();
   await expect(d.getByRole("checkbox")).toHaveCount(1);
@@ -400,7 +403,7 @@ test("K730-UI-017 入口：持ち主の欄の検査 canvas_field_gate.py --no-ba
   expect(out).not.toMatch(/読めない|MOCKS の並びが無い|が 2 つある/);
 });
 
-test("K730-UI-018 守り：承認待ちを開くと listApprovalQueue は問い合わせが空の 1 本だけで、kind・sort は付かない（差し込み口の足しは最初は空）", async ({
+test("K730-UI-018 守り：承認待ちを開くと listApprovalQueue は問い合わせが空の 1 本だけで、「もっと見る」の 2 本目は cursor だけ（kind・sort は付かない・差し込み口の足しは最初は空）", async ({
   page,
 }) => {
   const asked: string[] = [];
@@ -408,8 +411,18 @@ test("K730-UI-018 守り：承認待ちを開くと listApprovalQueue は問い�
     const u = new URL(r.url());
     if (u.pathname === "/api/v1/approvals/queue") asked.push(u.search);
   });
-  await mockApi(page);
+  const m = await mockApi(page);
+  const first = m.on.queue;
+  m.on.queue = async (req) => {
+    const r = await first(req);
+    if (new URL(req.url()).searchParams.get("cursor")) return r;
+    const body = r.body as { data: unknown[]; meta: Record<string, unknown> };
+    return { status: r.status, body: { ...body, meta: { ...body.meta, cursor: "bzIw" } } };
+  };
   await openQueue(page);
   await expect(page.getByRole("region", { name: "承認待ちの一覧", exact: true })).toBeVisible();
   expect(asked).toEqual([""]);
+  await page.getByRole("button", { name: "もっと見る", exact: true }).click();
+  await expect.poll(() => asked.length).toBe(2);
+  expect(asked[1]).toBe("?cursor=bzIw");
 });

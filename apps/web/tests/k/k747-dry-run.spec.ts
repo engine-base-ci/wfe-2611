@@ -15,7 +15,8 @@ import {
   STOPPED_AT,
   TICKET,
   WIDTHS,
-  dialogOf,
+  SHEET_GAP,
+  confirmOf,
   layer,
   msg,
   noOverflow,
@@ -92,11 +93,11 @@ async function mockDry(page: Page, o: { run?: Record<string, unknown> | null; ma
 const dryBtn = (page: Page) =>
   page.getByRole("region", { name: "成果物", exact: true }).getByRole("button", { name: MSG.btn, exact: true });
 const go = (page: Page) =>
-  dialogOf(page).locator(".k-dialog-actions").getByRole("button", { name: "試し打ちする", exact: true });
+  confirmOf(page).locator(".k-dialog-actions").getByRole("button", { name: "試し打ちする", exact: true });
 const dryBand = (page: Page, title: string) => bandOf(page).locator(".k-band").filter({ hasText: title });
 const openDry = async (page: Page) => {
   await dryBtn(page).click();
-  await expect(dialogOf(page)).toBeVisible();
+  await expect(confirmOf(page)).toBeVisible();
 };
 
 test("K747-UI-001 入口：承認待ちの成果物のカードの「試し打ち（自分宛）」は押せる形（ghost）で、押すと口を呼ばずに小窓「試し打ちします」（本文・注記・足「やめる」「試し打ちする」）が開く", async ({
@@ -108,7 +109,7 @@ test("K747-UI-001 入口：承認待ちの成果物のカードの「試し打�
   await expect(dryBtn(page)).not.toHaveAttribute("aria-disabled", "true");
   await expect(dryBtn(page)).toHaveAttribute("data-variant", "ghost");
   await openDry(page);
-  const dl = dialogOf(page);
+  const dl = confirmOf(page);
   await expect(dl.getByRole("heading", { name: MSG.title, exact: true })).toBeVisible();
   await expect(dl.getByText(MSG.body(MAIL), { exact: true })).toBeVisible();
   await expect(dl.getByText(MSG.detail, { exact: true })).toBeVisible();
@@ -122,7 +123,7 @@ test("K747-UI-002 入力：セッションのメールアドレスが読めな�
   await mockDry(page, { mail: null });
   await openTicket(page);
   await openDry(page);
-  await expect(dialogOf(page).getByText(MSG.body(null), { exact: true })).toBeVisible();
+  await expect(confirmOf(page).getByText(MSG.body(null), { exact: true })).toBeVisible();
 });
 
 test("K747-UI-003 入力：小窓の「試し打ちする」で試し打ちの口に 1 回（体は {}）。小窓が閉じ、承認の帯の箱のすぐ下に青い帯「試し打ちを実行しています」・要約「宛先をあなたに差し替えています…」・1 行。承認の帯はそのまま", async ({
@@ -134,7 +135,7 @@ test("K747-UI-003 入力：小窓の「試し打ちする」で試し打ちの�
   await go(page).click();
   await expect.poll(() => d.w.of(/dry-run$/).length).toBe(1);
   expect(d.w.of(/dry-run$/)[0]).toEqual({ path: DRY, body: {} });
-  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(confirmOf(page)).toHaveCount(0);
   const b = dryBand(page, MSG.running);
   await expect(b.locator(".k-band-sub")).toContainText("宛先をあなたに差し替えています");
   await expect(b).toContainText(MSG.runningLine);
@@ -158,9 +159,9 @@ test("K747-UI-004 操作の揺れ：答えを止めた間に「試し打ちす�
   await go(page).click({ force: true });
   await page.keyboard.press("Escape");
   await expect(go(page)).toHaveAttribute("aria-busy", "true");
-  await expect(dialogOf(page)).toBeVisible();
+  await expect(confirmOf(page)).toBeVisible();
   release();
-  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(confirmOf(page)).toHaveCount(0);
   expect(d.w.of(/dry-run$/)).toHaveLength(1);
 });
 
@@ -229,7 +230,7 @@ test("K747-UI-008 失敗：手順 S1 の失敗（409・E-CONF-013・E-RUN-003・
     const t0 = d.w.reads(`/api/v1/tickets/${TICKET}`);
     await openDry(page);
     await go(page).click();
-    await expect(dialogOf(page)).toHaveCount(0);
+    await expect(confirmOf(page)).toHaveCount(0);
     await expect(noticeOf(page)).toHaveText(text);
     await expect(dryBand(page, MSG.running)).toHaveCount(0);
     if ((r.body as { code: string }).code === "E-RUN-003")
@@ -265,7 +266,7 @@ test("K747-UI-011 入力：届いた帯の「もう一度試し打ち」で同�
   const d = await mockDry(page, { run: runRow({ phase: "dry_run", status: "done", finished_at: STOPPED_AT }) });
   await openTicket(page);
   await dryBand(page, MSG.done).getByRole("button", { name: MSG.again, exact: true }).click();
-  await expect(dialogOf(page).getByRole("heading", { name: MSG.title, exact: true })).toBeVisible();
+  await expect(confirmOf(page).getByRole("heading", { name: MSG.title, exact: true })).toBeVisible();
   await go(page).click();
   await expect.poll(() => d.w.of(/dry-run$/).length).toBe(1);
   await expect(dryBand(page, MSG.running)).toBeVisible();
@@ -278,8 +279,8 @@ test("K747-UI-012 守り：試し打ちは任意。一度もしないで「承�
   const d = await mockDry(page);
   await openTicket(page);
   await bandOf(page).getByRole("button", { name: "承認して送る", exact: true }).click();
-  await dialogOf(page).getByRole("checkbox", { name: "成果物を目で見た", exact: true }).check();
-  await dialogOf(page).locator(".k-dialog-actions").getByRole("button", { name: "承認して送る", exact: true }).click();
+  await confirmOf(page).getByRole("checkbox", { name: "成果物を目で見た", exact: true }).check();
+  await confirmOf(page).locator(".k-dialog-actions").getByRole("button", { name: "承認して送る", exact: true }).click();
   await expect.poll(() => d.m.approves.length).toBe(1);
   expect(d.w.of(/dry-run$/)).toHaveLength(0);
 });
@@ -302,12 +303,12 @@ test("K747-UI-014 画面：キーボードだけで、Tab で「試し打ち（�
   await openTicket(page);
   await dryBtn(page).focus();
   await page.keyboard.press("Enter");
-  await expect(dialogOf(page)).toBeVisible();
+  await expect(confirmOf(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dryBtn(page)).toBeFocused();
 });
 
-test("K747-UI-015 画面：幅 375・768・1440 で小窓と帯は横溢れ 0・足の 2 つが画面の中。375 では小窓の下の端が画面の下の端から 1px 以内", async ({
+test("K747-UI-015 画面：幅 375・768・1440 で小窓と帯は横溢れ 0・足の 2 つが画面の中。375 では小窓の下の端が画面の下の端から 16px（±1・下絵の下から出す形の余白）", async ({
   page,
 }) => {
   for (const w of WIDTHS) {
@@ -316,11 +317,11 @@ test("K747-UI-015 画面：幅 375・768・1440 で小窓と帯は横溢れ 0・
     await openTicket(page, w);
     await openDry(page);
     await noOverflow(page, w);
-    for (const b of await dialogOf(page).locator(".k-dialog-actions").getByRole("button").all())
+    for (const b of await confirmOf(page).locator(".k-dialog-actions").getByRole("button").all())
       await expect(b).toBeInViewport();
     if (w === 375) {
-      const r = await dialogOf(page).boundingBox();
-      expect(r && Math.abs(r.y + r.height - 812) <= 1).toBe(true);
+      const r = await confirmOf(page).boundingBox();
+      expect(r && Math.abs(812 - (r.y + r.height) - SHEET_GAP) <= 1).toBe(true);
     }
     await go(page).click();
     await expect(dryBand(page, MSG.running)).toBeVisible();
