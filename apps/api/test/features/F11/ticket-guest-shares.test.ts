@@ -10,7 +10,7 @@
 //          見せる相手が無い・消した・別の会社は口の 404・E-GST-040（欄・details なし）／結果が 20 を超える 409・E-GST-041／503 E-PAGE-003
 //     見せたら、そのグループのゲスト（今いる・止めていない人）の受け箱（notifications・channel inapp・種類 ticket.guest_shared）に 1 件ずつ入る。メールは送らない。外しても送らない（D-155.45）
 //     見せる相手を持つチケットだけがゲストに見える（芯：チケットはチケット・D-155.41）。見えるのは題・本文・詳細・チャットと段の札 3 つ（中身の形は先方の口 K-906・K-882）
-// DB（migration 20261127098100_ticket_guest_shares.sql）:
+// DB（migration 20261127094100_ticket_guest_shares.sql）:
 //   ticket_guest_shares（id・tenant_id・ticket_id・guest_group_id・shared_by・監査の列・deleted_at。消していない物は (ticket_id, guest_group_id) で一意）
 //   app.guest_sees_ticket(tid)（K-878）を「見せる相手に自分のグループが選ばれた」だけに作り直す（K-878 の橋＝依頼から作ったチケットの枝は外す。依頼から作るときの見せる相手は K-894 が入れる）
 //   app.ticket_guest_shares_drop_group(p_group) … ゲストのグループを消すとき K-927 が同じ取引の中で呼ぶ：そのグループの見せる相手の行を外す（件数を返す）

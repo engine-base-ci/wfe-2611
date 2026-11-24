@@ -13,7 +13,7 @@
 //   listGuestGroups    GET /guest-groups → 200 { data: { groups: [{ id, name, request_scope: { id, name } | null, guests: [{ id, name, email, suspended }],
 //                                                                   invitations: [{ id, email, left_days }] }] } }
 //     名前の順。消したグループ・別の会社のグループ・抜けたゲストは出ない。members の view か invite を持つ人（社内の人）だけ
-// DB（migration 20261127097600_guest_groups.sql）:
+// DB（migration 20261127093600_guest_groups.sql）:
 //   guest_groups（name・name_key＝表記ゆらぎをそろえた鍵・消していない物は会社の中で一意・request_scope_id＝依頼が届く社内のグループ）・
 //   guest_group_members（1 人は 1 つのグループ）・invitations.guest_group_id（役割 requester の招待だけ）・
 //   招待が受けられたとき（accepted_member_id）にグループへ入れる引き金・app.invitation_preview2 は requester の招待にゲストのグループの名前を返す・

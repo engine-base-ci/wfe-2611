@@ -5,7 +5,7 @@
 //   postPortalTicketMessage  POST /api/v1/portal/tickets/:id/messages  body { body: string }（知らない欄は 422）→ 201 { data: { id } }
 //     見えない（見せていない・外した・グループ／チケットを消した・別のグループ・無い）は 404・E-GST-060（欄・details なし）／社内の人は 403／ログインなしは 401／503 E-PAGE-003
 //     書いたら担当者の受け箱（notifications・inapp・ticket.message）に 1 件。メールは送らない。証跡 ticket.guest_message_posted（ticket_id・message_id だけ）
-// DB（migration 20261127098200_portal_ticket_chat.sql）:
+// DB（migration 20261127094200_portal_ticket_chat.sql）:
 //   ticket_messages.guest_visible（boolean・not null）… 見せたチケットに見せた後で書いた post に引き金が自動で true を付ける（明示の値はそのまま）
 //   ticket_messages.from_request（boolean・not null・既定 false）… 依頼から来た書き込み（K-894 が true で入れる）
 //   app.portal_ticket_messages(tid) … ゲストに見えるチケットの「印が付いた post（社内の人と自分のグループのゲストの物）」を古い順に [{ id, side, name, at, text }]（from_request が true の行にだけ from_request: true を足す）。見えなければ null

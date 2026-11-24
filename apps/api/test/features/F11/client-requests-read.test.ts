@@ -6,7 +6,7 @@
 //   getClientRequest   GET /api/v1/client_requests/:id               200 { data: { request: {…}, messages: [{ id, side: they|we, name, at, text }], routes: [{ id, name }], can_act, pc_connected,
 //                                                                         ticket_draft, reply_draft, questions, route_suggestion } }
 //     見えない・無い・消した・別の会社・前の取引先の形は 404・E-GST-100（欄・details なし）／ゲストの文脈は 403／ログインなしは 401
-// DB（migration 20261127099200_client_request_inbox.sql）: client_request_messages・client_requests の案の列・app.client_request_route/visible/actable/routes/list/get/notify_author・方針 4 つ
+// DB（migration 20261127095200_client_request_inbox.sql）: client_request_messages・client_requests の案の列・app.client_request_route/visible/actable/routes/list/get/notify_author・方針 4 つ
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

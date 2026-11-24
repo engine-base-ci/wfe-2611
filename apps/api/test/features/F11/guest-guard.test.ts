@@ -1,7 +1,7 @@
 // K-878「ゲストの守り：先方の口が返すのは、自分のゲストのグループの依頼・その依頼から作ったチケットだけ。社内の口は役割ゲスト（requester）に 403・
 //   先方の口は社内の人に 403」の単体の試験（DB の行の守りと口の入口・本物の Postgres・偽の画面のログイン）。行 ID（K878-API-…）は 11_tickets/K-878.md の表の行と 1 対 1。
 //   「見せる相手に自分のグループが選ばれたチケット」は K-881 が足す（その行は K-881 の試験 K881-API-019〜021）。
-// 試験が決める守り（migration 20261127097800_guest_guard.sql・方針は packages/db/policies/20261127097800_guest_guard.sql）:
+// 試験が決める守り（migration 20261127093800_guest_guard.sql・方針は packages/db/policies/20261127093800_guest_guard.sql）:
 //   ゲストの文脈＝画面のログインの解決が役割 requester の人に付ける role "client"（K-875）。DB は app.role = 'client' で入る
 //   app.is_guest_member()  … 今の人が、この会社の tenant_memberships.role = 'requester' で消していない所属を持つか
 //   app.my_guest_group()   … 今の人が入っている、消していないゲストのグループ（無ければ null）
