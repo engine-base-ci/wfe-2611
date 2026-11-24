@@ -17,6 +17,8 @@
   続ける理由（full_reasons に残し、チケットの範囲で続ける）：ci・lockfile・shared・unmapped・no-declaration
   static と spec だけ（K-156）：決まりの spec（spec.paths・spec.generated のときは generated.json の生成物と作り手）の物は、全部に倒さず組も足さない。
     読む試験・src があれば no_test_path_reads（CS-044）が赤にする（data_links に書く）
+    spec.package_paths（K-212）：パッケージの中にあっても組み立てに入らない物（Vercel が読むだけの apps/*/vercel.json など）。
+    パッケージの試験を広げず、static と spec だけにする
   画面の組とチケットの一覧（K-156・D-133.5）：jobs.web.ticket_rows のファイル（11_tickets/tickets.json）が変わったら、比べる元と先頭を
     id で比べ、変わった・足した・消した行のチケットが画面を持つ（screens・apps/web の tests）ときだけ web の組。読めないなら流す
   migration の lint（K-156）：scope=full でも比べる元が有効なら migration_files を出す。名前を変えた migration（git の R）も足した物に数える
@@ -44,7 +46,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "scripts", "tickets"))
 
 from ticket_commit_gate import TICKET  # noqa: E402  目録の物（同じものを 2 つ作らない）
-from ticket_order_gate import generated_outputs, generator_scripts, is_doc_only  # noqa: E402
+from ticket_order_gate import _not_impl, generated_outputs, generator_scripts, is_doc_only  # noqa: E402  _not_impl：実装に数えないコミットの決まりは取り込む順の検査の物をそのまま使う（2 つ持たない・K-192）
 from build_index import parse as parse_ticket  # noqa: E402
 import web_select  # noqa: E402  web の組で流す試験を選ぶ（K-177）
 
@@ -173,17 +175,58 @@ def date_only(repo: str, base: str, head: str, changes: list[Change]) -> list[st
     return found
 
 
-def ticket_ids(repo: str, base: str, head: str) -> list[str]:
-    text = git(repo, "log", "--format=%B", f"{base}..{head}").stdout.decode("utf-8", "replace")
+def subject_ids(repo: str, base: str, head: str) -> tuple[list[str], list[str]]:
+    """base..head のコミットの件名の頭の番号（初めて出た順に 1 回ずつ）と、件名の頭に番号の無いコミットの短い番号（K-210）。
+    本文は見ない（No Ticket, No Commit の G55 と同じく件名だけ）。取り込みのコミットは件名でなく親の数（2 つ以上）で見分けて飛ばす"""
+    text = git(repo, "log", "--format=%H%x09%P%x09%s", f"{base}..{head}").stdout.decode("utf-8", "replace")
     seen: list[str] = []
-    for k in TICKET.findall(text):
-        if k not in seen:
-            seen.append(k)
-    return seen
+    headless: list[str] = []
+    for line in text.splitlines():
+        sha, _, rest = line.partition("\t")
+        parents, _, subj = rest.partition("\t")
+        if len(parents.split()) >= 2:
+            continue
+        m = TICKET.match(subj)
+        if not m:
+            headless.append(sha[:7])
+        elif m.group(0) not in seen:
+            seen.append(m.group(0))
+    return seen, headless
+
+
+def ticket_ids(repo: str, base: str, head: str) -> list[str]:
+    return subject_ids(repo, base, head)[0]
 
 
 def history_ids(repo: str, head: str) -> set[str]:
     return set(TICKET.findall(git(repo, "log", "--format=%B", head).stdout.decode("utf-8", "replace")))
+
+
+def impl_ids(repo: str, head: str, wanted: set[str]) -> set[str]:
+    """wanted のうち、実装のコミットが履歴にある番号（K-64）。実装のコミット＝件名がその番号で始まり、文書と進め方の設定だけでないファイルを変えたコミット
+    （「実装に数えないファイル」は取り込む順の検査 ticket_order_gate.py と同じ見方。取り込みのコミットは変えたファイルが無いので数えない。
+    件名の 2 つ目からの番号は数えない：何枚ものチケットの欄をまとめて直すコミットが、ついでに設定を触っただけで実装に数わるのを防ぐ）。
+    本文に番号が出ただけ・チケットや記録の文書だけを変えたコミットは数えない：まだ終わっていない依存を「そろった」と数えると、
+    試験の無い中間・統合のチケットがこの回に入り、範囲を決められずに止まる"""
+    left, done = set(wanted), set()
+    if not left:
+        return done
+    gen = generated_outputs(repo)
+    # git が失敗したら止める（RuntimeError）：浅い写しや読めない head を、黙って「実装なし」にしない（history_ids と同じ向き）
+    for line in git(repo, "log", "--format=%H%x09%s", head).stdout.decode("utf-8", "replace").splitlines():
+        sha, _, subj = line.partition("\t")
+        m = TICKET.match(subj)
+        hit = {m.group(0)} & left if m else set()
+        if not hit:
+            continue
+        r = git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", "-z", sha)
+        files = [f for f in r.stdout.decode("utf-8", "replace").split("\0") if f]
+        if files and not _not_impl(files, gen):   # 変えたファイルが無い（取り込みのコミット）は数えない
+            done |= hit
+            left -= hit
+            if not left:
+                break
+    return done
 
 
 # ---------------------------------------------------------------- ワークスペースの地図
@@ -245,7 +288,8 @@ def shared_packages(ws: dict[str, dict], min_dependents: int) -> set[str]:
 
 # ---------------------------------------------------------------- 決まり
 def load_rules(path: str) -> dict:
-    r = json.load(open(path, encoding="utf-8"))
+    with open(path, encoding="utf-8") as fh:
+        r = json.load(fh)
     need = {"db": dict, "full": dict, "shared_min_dependents": int, "files_per_shard": int, "affects_required_from": int,
             "coverage_src": dict, "no_test_paths": list, "data_links": list, "reads_ok": dict, "jobs": dict}
     for k, t in need.items():
@@ -263,8 +307,10 @@ def load_rules(path: str) -> dict:
     sp = r.get("spec")
     if sp is not None and not (isinstance(sp, dict) and isinstance(sp.get("paths", []), list)
                                and all(isinstance(x, str) for x in sp.get("paths", []))
+                               and isinstance(sp.get("package_paths", []), list)
+                               and all(isinstance(x, str) for x in sp.get("package_paths", []))
                                and isinstance(sp.get("generated", False), bool)):
-        raise ValueError(f"{path}: spec は {{\"paths\": [glob…], \"generated\": true|false}}（K-156）")
+        raise ValueError(f"{path}: spec は {{\"paths\": [glob…], \"generated\": true|false, \"package_paths\": [glob…]}}（K-156・K-212）")
     for job, j in r["jobs"].items():
         if not (isinstance(j, dict) and isinstance(j.get("packages"), list) and isinstance(j.get("paths"), list)):
             raise ValueError(f"{path}: jobs.{job} は packages・paths")
@@ -276,7 +322,28 @@ def load_rules(path: str) -> dict:
             raise ValueError(f"{path}: data_links の 1 つに paths と tests か readers が要る: {link}")
     if r["files_per_shard"] < 1:
         raise ValueError(f"{path}: files_per_shard は 1 以上")
-    return r
+    return _with_generated_gate(r, path)
+
+
+GENERATED_GATE = "38"   # 生成物が最新か（generated_gate.py）。当たりに目録の生成物を足す（K-210）
+
+
+def _with_generated_gate(r: dict, path: str) -> dict:
+    """gates の 38 に、同じ置き場の generated.json の作り手の outputs を足した新しい設定を返す（目録を写さない・K-210）。
+    gates の 38 が無い設定（作りものの試験の設定）はそのまま。目録が無い・壊れているなら止める（黙って足さずに続けない）"""
+    gates = r.get("gates")
+    if not isinstance(gates, dict) or GENERATED_GATE not in gates:
+        return r
+    gp = os.path.join(os.path.dirname(os.path.abspath(path)), "generated.json")
+    try:
+        with open(gp, encoding="utf-8") as fh:
+            gen = json.load(fh)
+        outs = [o for g in gen["generators"] for o in g["outputs"]]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise ValueError(f"{path}: gates の {GENERATED_GATE} を組み立てる生成物の目録 {gp} が読めない（{e}）") from e
+    own = list(gates[GENERATED_GATE])
+    merged = own + [o for o in dict.fromkeys(outs) if o not in own]
+    return {**r, "gates": {**gates, GENERATED_GATE: merged}}
 
 
 def human_generated(repo: str) -> list[str]:
@@ -470,20 +537,61 @@ def web_ticket_rows(repo: str, base: str, head: str, cfg: dict) -> list[str]:
     return sorted(k for k in changed if _has_screen(new.get(k) or {}) or _has_screen(old.get(k) or {}))
 
 
-def _integration(repo: str, tickets_dir: str, tid: str, head: str) -> tuple[list[str], list[str], list[str]]:
-    """このチケットで depends_on がそろう kind: QA のチケット → (番号, 試験のファイル, tests が無い番号)"""
-    ids, files, empty = [], [], []
-    hist = None
+def _read_tickets(tickets_dir: str) -> list[dict]:
+    out = []
     for p in sorted(globmod.glob(os.path.join(tickets_dir, "K-*.md"))):
         try:
-            t = parse_ticket(p)
+            out.append(parse_ticket(p))
         except (SystemExit, OSError, ValueError):
             continue
-        deps = t.get("depends_on") or []
-        if t.get("kind") != "QA" or not isinstance(deps, list) or tid not in deps:
-            continue
-        hist = history_ids(repo, head) if hist is None else hist
-        if not all(d == tid or d in hist for d in deps):
+    return out
+
+
+def _children(tickets: list[dict]) -> dict[str, list[str]]:
+    """親の番号 → 子の番号（チケットの頭の欄 parent から）"""
+    out: dict[str, list[str]] = {}
+    for t in tickets:
+        if t.get("parent") and t.get("id"):
+            out.setdefault(str(t["parent"]), []).append(str(t["id"]))
+    return out
+
+
+def _family(ids: set[str], kids: dict[str, list[str]]) -> set[str]:
+    """ids と、その子・孫の全部（parent の輪があっても 1 度しか見ない）"""
+    seen: set[str] = set()
+    todo = list(ids)
+    while todo:
+        k = todo.pop()
+        if k not in seen:
+            seen.add(k)
+            todo += kids.get(k) or []
+    return seen
+
+
+def _dep_done(dep: str, impl: set[str], kids: dict[str, list[str]], _seen: frozenset[str] = frozenset()) -> bool:
+    """依存がそろったか：自分の実装のコミットがある（impl）。無ければ、子があって子が全部そろっている（子・孫に分けた親は自分のコミットを持たない）。
+    子が 1 つも無いチケットは自分のコミットだけ。parent の輪は、そろっていない扱い"""
+    if dep in impl:
+        return True
+    mine = kids.get(dep) or []
+    return bool(mine) and dep not in _seen and all(_dep_done(k, impl, kids, _seen | {dep}) for k in mine)
+
+
+def _integration(repo: str, tickets_dir: str, tid: str, head: str) -> tuple[list[str], list[str], list[str], dict[str, list[str]]]:
+    """このチケットで depends_on がそろう kind: QA のチケット → (番号, 試験のファイル, tests が無い番号, まだそろわない QA の番号 → そろっていない依存)。
+    そろった＝依存の実装のコミットが履歴にある（名前が出ただけは数えない・K-192）。履歴とチケットは 1 回だけ読む"""
+    ids, files, empty, waiting = [], [], [], {}
+    tickets = _read_tickets(tickets_dir)
+    qa = [(t, [str(d) for d in t["depends_on"]]) for t in tickets
+          if t.get("kind") == "QA" and isinstance(t.get("depends_on"), list) and tid in t["depends_on"]]
+    if not qa:
+        return ids, files, empty, waiting
+    kids = _children(tickets)
+    impl = impl_ids(repo, head, _family({d for _, deps in qa for d in deps if d != tid}, kids))
+    for t, deps in qa:
+        late = [d for d in deps if d != tid and not _dep_done(d, impl, kids)]
+        if late:   # 黙って外さない：外した QA と、そろっていない依存を出力に出す
+            waiting[str(t["id"])] = late
             continue
         tests = t.get("tests") or []
         got = sorted({os.path.relpath(x, repo).replace(os.sep, "/")
@@ -494,7 +602,7 @@ def _integration(repo: str, tickets_dir: str, tid: str, head: str) -> tuple[list
             files += got
         else:
             empty.append(t["id"])
-    return ids, sorted(set(files)), empty
+    return ids, sorted(set(files)), empty, waiting
 
 
 def _ticket_tests(repo: str, tickets_dir: str, tid: str) -> tuple[list[str], list[str]]:
@@ -570,6 +678,21 @@ def gates_for(changes: list[str], rules: dict, full: bool) -> list[str]:
     return sorted((k for k, globs in g.items() if any(match(x, globs) for x in changes)), key=int)
 
 
+def gate_cfg(repo: str, cfg: dict) -> dict:
+    """入れた組（04_design/fidelity.json の enrolled: true）が 1 つでもあれば、設定に always_when_enrolled が真の専用の段に always を付けた設定を返す（K-238）。
+    画面のコードを後で変えても、web の組が起きる回には突き合わせを流して見た目のずれを止める。入れた組が 0 なら元のまま。
+    印の無い段（Bridge の通しの段 73 など）は毎回にしない：チケットの CI では on に当たる変更のときだけ選ぶ（K-379）"""
+    path = os.path.join(repo, "04_design", "fidelity.json")
+    try:
+        groups = json.load(open(path, encoding="utf-8")).get("groups") or [] if os.path.isfile(path) else []
+    except (json.JSONDecodeError, AttributeError):
+        groups = []   # 形の誤りは G69 の設定の検査が赤にする
+    if not any(isinstance(g, dict) and g.get("enrolled") is True for g in groups):
+        return cfg
+    return {**cfg, "gates": {k: ({**v, "always": True} if v.get("always_when_enrolled") is True else v)
+                             for k, v in (cfg.get("gates") or {}).items()}}
+
+
 def _web_pick(repo: str, tickets_dir: str, rules: dict, p: dict, tid: str | list[str]) -> dict:
     """web の組で流す画面の試験（チケットの範囲・K-177）"""
     tk = {}
@@ -580,22 +703,24 @@ def _web_pick(repo: str, tickets_dir: str, rules: dict, p: dict, tid: str | list
             continue
         lst = lambda v: v if isinstance(v, list) else ([v] if v else [])  # noqa: E731
         tk[t.get("id")] = {"tests": lst(t.get("tests")), "changes": lst(t.get("changes")), "depends_on": lst(t.get("depends_on"))}
-    changed = [c.path for c in p["changes"]] + [c.old for c in p["changes"] if c.old]
+    deploy_only = (rules.get("spec") or {}).get("package_paths", [])   # 組み立てに入らない物は画面の試験を選ぶ元にしない（K-212）
+    changed = [x for x in [c.path for c in p["changes"]] + [c.old for c in p["changes"] if c.old] if not match(x, deploy_only)]
     return web_select.select(changed, tid, tk, web_select.domain_g48(repo), web_select.domain_g59(repo),
-                             web_select.importers(repo), rules.get("web_select") or {})
+                             web_select.importers(repo), gate_cfg(repo, rules.get("web_select") or {}))
 
 
 def with_web_selection(p: dict, sel: dict) -> dict:
     """選んだ画面の試験を出力に。チケットの範囲の回で 1 本も当たらなければ web の組を流さない（理由つき）。全部の回は今と同じ"""
     if p["mode"] == "full":
-        return {**p, "web_g48": [], "web_g59": [], "web_tasks": []}
-    hit = bool(sel["g48"] or sel["g59"])
+        return {**p, "web_g48": [], "web_g59": [], "web_gates": {}, "web_tasks": []}
+    gates = sel.get("gates") or {}
+    hit = bool(sel["g48"] or sel["g59"] or any(gates.values()))   # 専用の段の画面の試験も選ぶ先（K-238）
     errs = list(p.get("errors") or [])
     if p["jobs"]["web"] and not hit:   # web の組を流すはずの変更なのに選べない：黙って飛ばさず止める（D-133.7・K-177 レビュー）
         errs.append("web の組を流すはずの変更なのに、流す画面の試験を決められない。チケットの tests: に画面の試験を書くか、"
                     "画面の試験を持つチケットを depends_on に書く（" + "・".join(sel["reasons"]) + "）")
     return {**p, "jobs": {**p["jobs"], "web": p["jobs"]["web"] and hit}, "web_g48": sel["g48"], "web_g59": sel["g59"],
-            "web_tasks": sel["tasks"], "errors": errs, "reasons": p.get("reasons", []) + list(sel["reasons"]), "web_reasons": list(sel["reasons"])}
+            "web_gates": gates, "web_tasks": sel["tasks"], "errors": errs, "reasons": p.get("reasons", []) + list(sel["reasons"]), "web_reasons": list(sel["reasons"])}
 
 
 def plan(repo: str, base: str, head: str, scope: str, rules: dict, tickets_dir: str,
@@ -603,7 +728,7 @@ def plan(repo: str, base: str, head: str, scope: str, rules: dict, tickets_dir: 
     if scope == "ticket":
         scope = "auto"   # K-172：ticket-flow の入口の名前。絞り方は auto と同じ
     p: dict = {"mode": "scoped", "full_reasons": [], "wide_reasons": [], "reasons": [], "spec_only": [], "date_only": [], "web_ticket_rows": [], "base": base if isinstance(base, str) else "",
-               "changes": [], "changed_packages": [], "affected": [], "tickets": [], "integration": [], "mismatches": [], "errors": [],
+               "changes": [], "changed_packages": [], "affected": [], "tickets": [], "integration": [], "integration_waiting": {}, "mismatches": [], "errors": [],
                "jobs": {"unit": False, "database": False, "web": False}, "unit_shards": 0, "unit_files": [],
                "migration_files": [], "coverage_args": [], "db_range": False, "gates": [], "py_tests": []}
     full: list[tuple[str, str]] = p["full_reasons"]
@@ -651,6 +776,7 @@ def plan(repo: str, base: str, head: str, scope: str, rules: dict, tickets_dir: 
     whole_pk: set[str] = set()           # 中の試験を全部足すパッケージ（使い手まで）
     direct: set[str] = set()             # そのまま流す試験
     readers: set[str] = set()
+    web_direct: set[str] = set()         # data_links の画面の試験（単体の組でなく画面の組で流す・K-248）
     src_live: set[str] = set()           # 変えて残った src（coverage と「試験の無いコード」）
     db_range = False
     any_path = []
@@ -672,8 +798,13 @@ def plan(repo: str, base: str, head: str, scope: str, rules: dict, tickets_dir: 
                 continue
             for l in rules["data_links"]:
                 if match(x, l["paths"]):
-                    direct.update(l.get("tests", []))
+                    lt = l.get("tests", [])
+                    direct.update(t for t in lt if not t.startswith(WEB_E2E_PREFIX))
+                    web_direct.update(t for t in lt if t.startswith(WEB_E2E_PREFIX))
                     readers.update(l.get("readers", []))
+            if match(x, (rules.get("spec") or {}).get("package_paths", [])):
+                p["spec_only"].append(x)   # パッケージの中でも組み立てに入らない物：パッケージの試験を広げない（K-212）
+                continue
             if match(x, db["paths"]):
                 db_range = True
                 wide.append(("db", x))
@@ -716,8 +847,10 @@ def plan(repo: str, base: str, head: str, scope: str, rules: dict, tickets_dir: 
         p["migration_files"] = mig_files
 
     # チケット
-    ids = ticket_ids(repo, base, head)
+    ids, headless = subject_ids(repo, base, head)
     p["tickets"] = ids
+    if headless:
+        full.append(("ticket", f"件名の頭に番号の無いコミット {'・'.join(headless)}（取り込みでないコミットは件名の頭にチケットの番号を書く）"))
     if len(ids) != 1:
         full.append(("ticket", f"コミットのチケットの番号が {len(ids)} 個（{', '.join(ids) or 'なし'}）"))
     elif ticket and ids != [ticket]:
@@ -726,7 +859,7 @@ def plan(repo: str, base: str, head: str, scope: str, rules: dict, tickets_dir: 
         mism, fr = _ticket_check(tickets_dir, ids[0], rules, changed_pk, {c for c, _ in wide})
         p["mismatches"] = mism
         full += fr
-        integ, itests, empty = _integration(repo, tickets_dir, ids[0], head)
+        integ, itests, empty, p["integration_waiting"] = _integration(repo, tickets_dir, ids[0], head)
         p["integration"] = integ
         for e in empty:
             full.append(("integration", f"{e} の tests が無い（何にも当たらない）"))
@@ -775,16 +908,25 @@ def plan(repo: str, base: str, head: str, scope: str, rules: dict, tickets_dir: 
     tr = jw.get("ticket_rows")
     if tr and tr["file"] in any_path:
         p["web_ticket_rows"] = web_ticket_rows(repo, base, head, tr)
+    web_dom = set(web_select.domain_g48(repo)) | set(web_select.domain_g59(repo)) if web_direct else set()
+    web_direct &= web_dom   # 画面の試験の一覧（G48・G59）に無い物は流せない：組を起こさず止めもしない（K-248）
     p["jobs"] = {"unit": bool(files),
                  "database": db_range or bool(jaff & set(jd.get("packages", []))) or any(match(x, jd.get("paths", [])) for x in any_path),
                  "web": bool(jaff & set(jw.get("packages", []))) or any(match(x, jw.get("paths", [])) for x in any_path)
                  or bool(p["web_ticket_rows"])
                  or any(f.startswith(WEB_E2E_PREFIX) for f in itests)
-                 or bool(p.get("ticket_web_tests"))}
+                 or bool(p.get("ticket_web_tests"))
+                 or bool(web_direct)}
     if not p["jobs"]["unit"]:
         p["unit_shards"] = 0
     if p["jobs"]["web"] and (web_select.domain_g48(repo) or web_select.domain_g59(repo)):   # 画面の試験があるリポジトリだけ
-        p = with_web_selection(p, _web_pick(repo, tickets_dir, rules, p, list(ids)))
+        sel = _web_pick(repo, tickets_dir, rules, p, list(ids))
+        g48 = set(web_select.domain_g48(repo))
+        sel = {**sel, "g48": sorted(set(sel["g48"]) | (web_direct & g48)), "g59": sorted(set(sel["g59"]) | (web_direct - g48))}
+        p = with_web_selection(p, sel)
+    # 専用の段の設定の誤り（試験が無い・段の命令が無い・G48／G59 と重なる）は止める。画面の試験があるリポジトリだけ（K-238）
+    if web_select.domain_g48(repo) or web_select.domain_g59(repo):
+        p["errors"] = list(p.get("errors") or []) + web_select.check_gates(repo, rules.get("web_select") or {})
     return done()
 
 
@@ -893,7 +1035,8 @@ def outputs(p: dict) -> dict[str, str]:
             "coverage_args": j(p["coverage_args"]), "base": p["base"] if SHA.fullmatch(p.get("base") or "") else "",
             "reasons": j(p["reasons"] + p["mismatches"] + p["errors"]),
             "gates": "," + ",".join(p.get("gates") or []) + ",", "py_tests": j(p.get("py_tests") or []),
-            "web_g48": j(p.get("web_g48") or []), "web_g59": j(p.get("web_g59") or []), "web_tasks": j(p.get("web_tasks") or [])}
+            "web_g48": j(p.get("web_g48") or []), "web_g59": j(p.get("web_g59") or []),
+            "web_gates": j(p.get("web_gates") or {}), "web_tasks": j(p.get("web_tasks") or [])}
 
 
 def _decide(argv: list[str]) -> int:
@@ -937,6 +1080,8 @@ def _decide(argv: list[str]) -> int:
             print("  " + r)
         print(f"  組：{', '.join(k for k, v in out['jobs'].items() if v) or 'static・spec だけ'}・unit の組 {out['unit_shards']}・試験 {len(out['unit_files']) or ('全部' if out['mode'] == 'full' else 0)} 本"
               + (f"・migration の lint {len(out['migration_files'])} 本" if out["migration_files"] else ""))
+        for q, late in sorted(p["integration_waiting"].items()):
+            print(f"  この回に足さない中間・統合の試験：{q}（依存の実装がまだ履歴に無い：{', '.join(late)}）")
         for m in p["mismatches"]:
             print("  ★ 食い違い：" + m)
         for e in p["errors"]:

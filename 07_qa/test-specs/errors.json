@@ -68,7 +68,7 @@
     "state": "e"
    },
    "when": "メールアドレスかパスワードが違う（1〜4 回目は残り回数を出す）",
-   "false_when": "正しい組み合わせ。前後の空白と大文字小文字の違いだけなら通る（表記ゆらぎ）",
+   "false_when": "正しい組み合わせ。メールアドレスの前後の空白と大文字小文字の違いだけなら通る（パスワードは 1 文字も直さない）",
    "message": "メールアドレスかパスワードが違います。あと 4 回で 15 分ロックします",
    "action": "入力し直す／パスワードを忘れた",
    "undo": false,
@@ -100,8 +100,8 @@
    },
    "when": "パスワードを 5 回間違えた（連続失敗でロック）",
    "false_when": "4 回目まで。正しい組み合わせ",
-   "message": "15 分間ロックしました。急ぐときはメールでロックを解除できます",
-   "action": "解除メールを送る／15 分待つ",
+   "message": "15 分間ロックしました。15 分たってから、もう一度入ってください",
+   "action": "15 分待ってから入り直す。急ぐときはパスキーかパスワードの再設定で入る",
    "undo": false,
    "layers": [
     "API",
@@ -225,7 +225,7 @@
    "where": {
     "screen": "password-reset"
    },
-   "when": "再設定リンクの期限切れ・使用済み",
+   "when": "再設定のリンクの期限切れ（30 分）・使用済み・新しく頼んだ後の前のリンク（出してから 24 時間の内）",
    "false_when": "有効なリンク",
    "message": "このリンクはもう使えません。もう一度、再設定メールを送ってください",
    "action": "再設定メールを送る",
@@ -239,7 +239,8 @@
     "setup": "再設定メール発行済み",
     "steps": [
      "リンクを 1 回使う",
-     "同じリンクをもう一度開く"
+     "同じリンクをもう一度開く",
+     "再設定メールを頼み直し、前のメールのリンクを開く"
     ],
     "needs": "なし"
    },
@@ -4001,6 +4002,354 @@
    ]
   },
   {
+   "id": "E-AUTH-011",
+   "class": "auth",
+   "where": {
+    "screen": "login",
+    "state": "suspended-member"
+   },
+   "when": "止められた人（管理者か運営が止めた）が、正しいパスワードかパスキーで入ろうとした",
+   "false_when": "パスワードが違う（E-AUTH-001 のまま）・ロック中（E-AUTH-002 のまま）・止めを外した後",
+   "message": "このアカウントは、いま止められています。ワークスペースの管理者に聞いてください",
+   "action": "ワークスペースの管理者に聞く",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "止められた人",
+    "steps": [
+     "メールとパスワードで入る"
+    ],
+    "needs": "人を止める（DB に直に）"
+   },
+   "severity": "medium",
+   "source": [
+    "D-128.141",
+    "D-128.63"
+   ],
+   "support_code": "AUTH-011"
+  },
+  {
+   "id": "E-AUTH-012",
+   "class": "auth",
+   "where": {
+    "screen": "login",
+    "state": "suspended-ws"
+   },
+   "when": "止められたワークスペースの人が、正しいパスワードかパスキーで入ろうとした",
+   "false_when": "パスワードが違う（E-AUTH-001 のまま）・ロック中（E-AUTH-002 のまま）・止めを外した後",
+   "message": "このワークスペースは、いま止められています。データは残っています。管理者か運営に連絡してください",
+   "action": "管理者か運営に連絡する",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "止められたワークスペースの人",
+    "steps": [
+     "メールとパスワードで入る"
+    ],
+    "needs": "ワークスペースを止める（DB に直に）"
+   },
+   "severity": "medium",
+   "source": [
+    "D-128.141",
+    "D-125.126"
+   ],
+   "support_code": "AUTH-012"
+  },
+  {
+   "id": "E-AUTH-013",
+   "class": "auth",
+   "where": {
+    "screen": "login",
+    "state": "code"
+   },
+   "when": "パスワードを通ってから 5 分を過ぎて 6 けたを送った・待ちの印をもう使った・待ちの印がでたらめ",
+   "false_when": "5 分の内の待ちの印",
+   "message": "時間が過ぎました。最初からログインし直してください",
+   "action": "メールとパスワードから入り直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "2 段階を付けた人",
+    "steps": [
+     "パスワードを通す",
+     "5 分待って 6 けたを送る"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.141"
+   ]
+  },
+  {
+   "id": "E-AUTH-014",
+   "class": "auth",
+   "where": {
+    "screen": "login",
+    "state": "code"
+   },
+   "when": "6 けたかバックアップコードを 5 回続けて違えた",
+   "false_when": "4 回まで・止めの 15 分を過ぎた",
+   "message": "コードを 5 回違えたので 15 分止めました。15 分たってから、もう一度入ってください",
+   "action": "15 分待つ。端末をなくしたなら『端末をなくした』から管理者に頼む",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "2 段階を付けた人",
+    "steps": [
+     "パスワードを通す",
+     "違う 6 けたを 5 回送る"
+    ],
+    "needs": "なし"
+   },
+   "severity": "medium",
+   "source": [
+    "D-128.141"
+   ]
+  },
+  {
+   "id": "E-AUTH-015",
+   "class": "conflict",
+   "where": {
+    "screen": "mfa-setup",
+    "state": "sec-remove-last"
+   },
+   "when": "最後の入り方のパスキーを外そうとした（外すとパスキーが 0 本になり、パスワードも 2 段階認証も無い）",
+   "false_when": "ほかにパスキーがある・2 段階認証が付いている（パスワードと 6 けたで入れる）",
+   "message": "入り方が 1 つだけなので外せません。先にほかの入り方を付けてください",
+   "action": "パスキーかパスワードと 2 段階認証を付けてから外す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": true,
+   "reproduce": {
+    "setup": "パスキー 1 本だけで入る人（パスワードなし）",
+    "steps": [
+     "安全の設定でそのパスキーを外す"
+    ],
+    "needs": "パスワードの行を消せる環境"
+   },
+   "severity": "high",
+   "source": [
+    "D-128.61",
+    "D-128.141"
+   ],
+   "support_code": "AUTH-015"
+  },
+  {
+   "id": "E-AUTH-016",
+   "class": "conflict",
+   "where": {
+    "screen": "mfa-setup",
+    "state": "sec-remove-last"
+   },
+   "when": "パスワードはあるが 2 段階認証が無い人が、最後のパスキーを外そうとした（パスワードだけで入る状態になる）",
+   "false_when": "ほかにパスキーがある・2 段階認証が付いている",
+   "message": "パスワードで入るには 2 段階認証が要ります。先に 2 段階認証を付けてください",
+   "action": "2 段階認証を付けてから外す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": true,
+   "reproduce": {
+    "setup": "パスワードとパスキー 1 本で入る人（2 段階認証なし）",
+    "steps": [
+     "安全の設定でそのパスキーを外す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "high",
+   "source": [
+    "D-128.61",
+    "D-128.141"
+   ],
+   "support_code": "AUTH-016"
+  },
+  {
+   "id": "E-AUTH-017",
+   "class": "auth",
+   "where": {
+    "screen": "mfa-setup",
+    "state": "already"
+   },
+   "when": "2 段階認証がもう付いている人が、付ける操作（始める・確かめる）をもう一度した（古いタブ・口に直に）",
+   "false_when": "まだ付いていない・始めた途中（確かめる前）",
+   "message": "2 段階認証はもう付いています",
+   "action": "安全の設定の画面に戻る",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "2 段階を付けた人",
+    "steps": [
+     "安全の設定を開く",
+     "付ける口をもう一度呼ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.59",
+    "D-128.61"
+   ],
+   "support_code": "AUTH-017"
+  },
+  {
+   "id": "E-AUTH-018",
+   "class": "conflict",
+   "where": {
+    "screen": "mfa-setup",
+    "state": "sec-add-dup"
+   },
+   "when": "もう付いている認証器（同じ credential）で、パスキーをもう一度足そうとした",
+   "false_when": "別の端末・別の認証器で足す",
+   "message": "このパスキーは、もうこの端末に付いています",
+   "action": "そのまま使う／別の端末で足す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "この端末のパスキーが 1 本付いている",
+    "steps": [
+     "同じ端末でパスキーを足す"
+    ],
+    "needs": "同じ認証器（試験の仮の認証器でよい）"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.141"
+   ],
+   "support_code": "AUTH-018"
+  },
+  {
+   "id": "E-AUTH-019",
+   "class": "gate",
+   "where": {
+    "screen": "mfa-setup",
+    "state": "mfa-required"
+   },
+   "when": "登録の直後でパスキーも 2 段階認証も無い人（付けるまで進めないの印が立ったセッション）が、安全の設定・2 段階を付ける・取り直し・ログアウト・自分の取得・規約のほかの画面・口を使おうとした",
+   "false_when": "パスキーか 2 段階認証を 1 つ付けた後（同じセッションのまま通る）・PC（Bridge）のセッション・安全の設定を読む・2 段階を付ける・パスキーを足す・取り直し・ログアウト・自分の取得・規約の口",
+   "message": "入り方を 1 つ足してから使い始めます",
+   "action": "パスキーか 2 段階認証を付ける",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "登録したばかりで、パスキーも 2 段階認証も付けていないアカウント",
+    "steps": [
+     "パスワードでログインする",
+     "チケットの画面を開く"
+    ],
+    "needs": "パスキーも 2 段階認証も無い人（登録の直後）"
+   },
+   "severity": "medium",
+   "source": [
+    "D-128.141",
+    "D-128.137",
+    "D-125.162"
+   ],
+   "support_code": "AUTH-019"
+  },
+  {
+   "id": "E-AUTH-020",
+   "class": "auth",
+   "where": {
+    "screen": "mfa-setup",
+    "state": "no-password"
+   },
+   "when": "パスワードを持たない人（パスキーだけで入る人）が、2 段階認証を付け始めようとした",
+   "false_when": "パスワードを決めた後（決めた後なら始められる）",
+   "message": "2 段階認証を付けるには、先にパスワードを決めてください",
+   "action": "パスワードを決める",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "パスキーだけで入る人（パスワードが無い）",
+    "steps": [
+     "安全の設定を開く",
+     "2 段階認証を付ける"
+    ],
+    "needs": "パスキー（パスワードの行を消す）"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.61"
+   ],
+   "support_code": "AUTH-020"
+  },
+  {
+   "id": "E-AUTH-021",
+   "class": "auth",
+   "where": {
+    "screen": "mfa-setup",
+    "state": "step-up"
+   },
+   "when": "本人確認の取り直しで、パスワードが違う・パスキーで確かめられない（他人のパスキー・チャレンジの期限切れ・チャレンジなし・署名が違う）",
+   "false_when": "正しいパスワード（2 段階の人は正しい 6 けたも）・この人のパスキーで 5 分の内のチャレンジ",
+   "message": "本人か確かめられませんでした。もう一度確かめてください",
+   "action": "もう一度確かめる",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": true,
+   "reproduce": {
+    "setup": "ログインして 15 分を過ぎた人",
+    "steps": [
+     "パスキーを外す",
+     "取り直しの小窓で違うパスワードを入れる"
+    ],
+    "needs": "なし"
+   },
+   "severity": "medium",
+   "source": [
+    "D-125.139",
+    "D-128.141"
+   ],
+   "support_code": "AUTH-021"
+  },
+  {
    "id": "E-CHAT-001",
    "class": "connectivity",
    "where": {
@@ -4679,6 +5028,66 @@
    "support_code": "VAL-024"
   },
   {
+   "id": "E-VAL-025",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "complete"
+   },
+   "when": "完了にするとき、押した人に見えない終わっていない子のチケットがある",
+   "false_when": "終わっていない子が全部、押した人に見える・子が無い・全部完了",
+   "message": "ほかに、あなたに見えない子のチケットがあります",
+   "action": "その子の担当者か、子が見える人に、子を完了にしてもらう",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "親を直せる人に見えない層の子が作業中の親",
+    "steps": [
+     "親を完了にする"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.138"
+   ],
+   "support_code": "VAL-025"
+  },
+  {
+   "id": "E-VAL-026",
+   "class": "validation",
+   "where": {
+    "screen": "password-reset",
+    "state": "p"
+   },
+   "when": "新しいパスワードが 128 文字を超える（部品の上限）",
+   "false_when": "128 文字まで",
+   "message": "パスワードは 128 文字以内にしてください",
+   "action": "短くする",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "再設定メールのリンクを開いた",
+    "steps": [
+     "129 文字のパスワードで決める"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.137"
+   ],
+   "support_code": "VAL-026"
+  },
+  {
    "id": "E-CONF-016",
    "class": "conflict",
    "where": {
@@ -4775,6 +5184,37 @@
    "support_code": "CONF-018"
   },
   {
+   "id": "E-CONF-019",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "complete"
+   },
+   "when": "未着手・保留のチケットを完了にしようとした",
+   "false_when": "作業中のチケット",
+   "message": "完了にできるのは作業中のチケットだけです",
+   "action": "AI に任せて、終わってから完了にする",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "作ったままの未着手のチケット",
+    "steps": [
+     "未着手のチケットで完了の口を直に呼ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.49"
+   ],
+   "support_code": "CONF-019"
+  },
+  {
    "id": "E-INV-001",
    "class": "not_found",
    "where": {
@@ -4811,9 +5251,9 @@
     "screen": "invite-accept",
     "state": "a"
    },
-   "when": "招待が取り消された・受けた後・7 日の期限を過ぎた",
-   "false_when": "取り消されておらず 7 日以内でまだ受けていない",
-   "message": "この招待は取り消されています。招待した人が取り消したか、7 日の期限を過ぎました。もう一度招待してもらってください",
+   "when": "招待が取り消された（招いた人が取り消した・消した）",
+   "false_when": "取り消されていない招待",
+   "message": "この招待は取り消されています。招待した人に、もう一度招待してもらってください",
    "action": "招待した人にもう一度招待してもらう",
    "undo": false,
    "layers": [
@@ -4824,8 +5264,7 @@
    "reproduce": {
     "setup": "invite-accept の画面",
     "steps": [
-     "取り消された招待のリンクを開く",
-     "8 日目に招待のリンクを開く"
+     "取り消された招待のリンクを開く"
     ],
     "needs": "なし"
    },
@@ -5087,7 +5526,7 @@
   },
   {
    "id": "E-CONN-013",
-   "class": "validation",
+   "class": "not_found",
    "where": {
     "screen": "bridge-setup",
     "state": "code_invalid"
@@ -5280,6 +5719,65 @@
    "support_code": "VAL-015"
   },
   {
+   "id": "E-VAL-017",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "list"
+   },
+   "when": "チケットの一覧で、探す言葉（q）が、送られたままの文字で 100 文字を超える（前後の空白も数える・全角も 1 文字）",
+   "false_when": "送られたままで 100 文字まで。空と空白だけは絞らない",
+   "message": "探す言葉は 100 文字までにしてください",
+   "action": "探す言葉を短くする",
+   "undo": false,
+   "layers": [
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの一覧の口",
+    "steps": [
+     "q に 101 文字を入れて GET /api/v1/tickets を呼ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.157"
+   ],
+   "support_code": "VAL-017"
+  },
+  {
+   "id": "E-VAL-018",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "list"
+   },
+   "when": "チケットの一覧で、まだ使えない絞り込み・並べ方（種別・段・担当者・取引先・期限と開始の範囲・期限切れ・炎・親子・列・sort）を付けて呼んだ（黙って無視しない）。チケットを直す口（updateTicket）で、まだ変えられない欄（題名・期限・担当者・優先度・見込み など・段 8 で作る）を送った（K-387）",
+   "false_when": "view・q・scope_id・limit・cursor だけ。updateTicket で段・実績・保留の理由と再開の条件だけを送った",
+   "message": "この絞り込みはまだ使えません",
+   "action": "絞り込みを外して開き直す",
+   "undo": false,
+   "layers": [
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの一覧の口",
+    "steps": [
+     "kind_id を付けて GET /api/v1/tickets を呼ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.152",
+    "D-128.157"
+   ],
+   "support_code": "VAL-018"
+  },
+  {
    "id": "E-CONF-013",
    "class": "conflict",
    "where": {
@@ -5405,6 +5903,2343 @@
     "D-128.163"
    ],
    "support_code": "TO-005"
+  },
+  {
+   "id": "E-INV-004",
+   "class": "not_found",
+   "where": {
+    "screen": "invite-accept",
+    "state": "a"
+   },
+   "when": "招待がもう受けられた（used）",
+   "false_when": "まだ受けていない招待",
+   "message": "この招待はもう使われています。参加した人は、ログインして入ってください",
+   "action": "参加した人はログインして入る",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "invite-accept の画面",
+    "steps": [
+     "一度参加に使った招待のリンクをもう一度開く"
+    ],
+    "needs": "なし"
+   },
+   "severity": "medium",
+   "source": [
+    "D-128.62",
+    "D-128.63"
+   ]
+  },
+  {
+   "id": "E-INV-003",
+   "class": "not_found",
+   "where": {
+    "screen": "invite-accept",
+    "state": "a"
+   },
+   "when": "招待の 7 日の期限を過ぎた",
+   "false_when": "7 日以内の招待",
+   "message": "この招待は期限（7 日）が過ぎました。送り直しを頼めます",
+   "action": "送り直しを頼む",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "invite-accept の画面",
+    "steps": [
+     "8 日目に招待のリンクを開いて参加する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "medium",
+   "source": [
+    "D-128.62",
+    "D-128.63",
+    "D-125.150"
+   ]
+  },
+  {
+   "id": "E-INV-006",
+   "class": "conflict",
+   "where": {
+    "screen": "invite-accept",
+    "state": "a"
+   },
+   "when": "ログインしていない人が新しく作って参加しようとしたが、招待の宛てのメールアドレスにもうアカウントがある",
+   "false_when": "宛てのメールアドレスにアカウントが無い",
+   "message": "このメールアドレスにはもうアカウントがあります。ログインしてから参加してください",
+   "action": "ログインしてから参加する",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "invite-accept の画面",
+    "steps": [
+     "宛てのメールアドレスでアカウントを持つ人が、ログインせずに名前とパスワードで参加する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "medium",
+   "source": [
+    "D-128.62",
+    "D-128.63",
+    "D-125.150"
+   ]
+  },
+  {
+   "id": "E-INV-005",
+   "class": "permission",
+   "where": {
+    "screen": "invite-accept",
+    "state": "a"
+   },
+   "when": "ログイン中の人が、別のメールアドレス宛ての招待で「今のアカウントで参加する」を押した",
+   "false_when": "宛てのメールアドレスと今のアカウントのメールアドレスが同じ（大文字と小文字は同じに見る）",
+   "message": "この招待は別のメールアドレス宛てです。そのアドレスのアカウントで入ってください",
+   "action": "宛てのアカウントで入り直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "invite-accept の画面",
+    "steps": [
+     "別のメールアドレスのアカウントでログインしたまま、招待のリンクを開いて参加する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "medium",
+   "source": [
+    "D-125.150",
+    "D-128.62",
+    "D-128.63"
+   ]
+  },
+  {
+   "id": "E-INV-007",
+   "class": "conflict",
+   "where": {
+    "screen": "invite-accept",
+    "state": "a"
+   },
+   "when": "ログイン中の人が、もう入っているワークスペースの招待で参加しようとした",
+   "false_when": "そのワークスペースにまだ入っていない・前に抜けた",
+   "message": "このワークスペースにはもう入っています",
+   "action": "そのワークスペースを開く",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "invite-accept の画面",
+    "steps": [
+     "もう入っているワークスペースの招待のリンクを、ログインしたまま開いて参加する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "medium",
+   "source": [
+    "D-125.150",
+    "D-128.62",
+    "D-128.63"
+   ]
+  },
+  {
+   "id": "E-INV-008",
+   "class": "conflict",
+   "where": {
+    "screen": "invite-accept",
+    "state": "a"
+   },
+   "when": "まだ使える招待（期限の内・取り消されていない・使われていない）で送り直しを頼んだ",
+   "false_when": "期限（7 日）が過ぎた招待",
+   "message": "この招待はまだ使えます。届いたリンクから参加してください",
+   "action": "届いたリンクから参加する",
+   "undo": false,
+   "layers": [
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "invite-accept の画面",
+    "steps": [
+     "期限の内の招待で、送り直しを頼む口を直に呼ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.63"
+   ]
+  },
+  {
+   "id": "E-CRED-001",
+   "class": "validation",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "名前が英字から始まる英大文字・数字・_ の 64 文字まででない（全角・小文字・前後の空白は直した後）",
+   "false_when": "英字から始まる英大文字・数字・_ の 64 文字までの名前（小文字・全角は直して通す）",
+   "message": "名前は英大文字・数字・_ で、英字から始めてください（64 文字まで）",
+   "action": "名前を直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "預けたログイン情報の画面で「預ける」の小窓を開く",
+    "steps": [
+     "名前に「1ABC」と入れて保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.148",
+    "D-128.57"
+   ]
+  },
+  {
+   "id": "E-CRED-002",
+   "class": "validation",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "使える場所にドメインでない物（点が無い・IP・空白・道だけ・公開の接尾辞だけ（co.jp など））があるか、21 個以上",
+   "false_when": "ドメイン（example.com・*.example.com）が 1〜20 個",
+   "message": "使える場所はドメイン（例：example.com）で、20 個までにしてください",
+   "action": "使える場所を直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "預けたログイン情報の画面で「預ける」の小窓を開く",
+    "steps": [
+     "使える場所に「localhost」と入れて保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.148",
+    "D-128.57"
+   ]
+  },
+  {
+   "id": "E-CRED-003",
+   "class": "validation",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "使える場所が無い・空",
+   "false_when": "使える場所が 1 つ以上ある",
+   "message": "使える場所を 1 つ以上入れてください。この宛先にだけ使います",
+   "action": "使う宛先のドメインを入れる",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "預けたログイン情報の画面で「預ける」の小窓を開く",
+    "steps": [
+     "使える場所を空のまま保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.148",
+    "D-128.57"
+   ]
+  },
+  {
+   "id": "E-CRED-004",
+   "class": "conflict",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "期限が日本の今日より前（今日が過ぎると同じ日付でも通らなくなる・時刻で決まる）",
+   "false_when": "期限が今日以降の日付か、空（期限なし）",
+   "message": "期限は今日以降の日付にしてください",
+   "action": "期限を直すか空にする",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "預けたログイン情報の画面で「預ける」の小窓を開く",
+    "steps": [
+     "期限に昨日の日付を入れて保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.148",
+    "D-128.57"
+   ]
+  },
+  {
+   "id": "E-CRED-005",
+   "class": "validation",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "ログイン情報で ID かパスワードが空・API キー・値で値が空・種類に合わない中身がある",
+   "false_when": "ログイン情報に ID とパスワード、API キー・値に値だけが入っている",
+   "message": "ログイン情報は ID とパスワード、API キー・値は値だけを入れてください",
+   "action": "中身を入れ直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "預けたログイン情報の画面で「預ける」の小窓を開く",
+    "steps": [
+     "ログイン情報を選び、パスワードを空のまま保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.148",
+    "D-128.57"
+   ]
+  },
+  {
+   "id": "E-CRED-006",
+   "class": "conflict",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "同じ層（ワークスペースの中・自分の物の中）に同じ名前が預けてある",
+   "false_when": "その層にまだ無い名前（消した物・失効した物と同じ名前は使える）",
+   "message": "同じ名前のものがもう預けてあります。別の名前にするか、前のものを上書きしてください",
+   "action": "名前を変えるか上書きする",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "預けたログイン情報の画面で「預ける」の小窓を開く",
+    "steps": [
+     "もう預けてある名前と同じ名前を入れて保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.148",
+    "D-128.57"
+   ]
+  },
+  {
+   "id": "E-CRED-007",
+   "class": "permission",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "ワークスペースに預ける・ワークスペースの物を直す・消すのに、credentials の edit が無い",
+   "false_when": "credentials の edit を持つ人（既定は管理者）か、自分だけの物として預ける",
+   "message": "ワークスペースに預けたものを変えられるのは管理者だけです。自分だけのものとして預けてください",
+   "action": "自分だけに預ける／管理者に頼む",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "預けたログイン情報の画面で「預ける」の小窓を開く",
+    "steps": [
+     "管理者でない人が、預ける先にワークスペースを選んで保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "medium",
+   "source": [
+    "D-128.57"
+   ]
+  },
+  {
+   "id": "E-CRED-008",
+   "class": "validation",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "上書きに変える物が無い（空の体・理由だけ）",
+   "false_when": "新しい値か、使える場所・期限・説明・2 段階の種類のどれかがある",
+   "message": "変える物がありません。新しい値か、使える場所・期限・説明を入れてください",
+   "action": "変える物を入れる",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "預けたログイン情報の画面で、預けた物の「上書き」の小窓を開く",
+    "steps": [
+     "何も変えずに、理由だけを入れて「本人確認して上書き」を押す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.151",
+    "D-128.57"
+   ]
+  },
+  {
+   "id": "E-CRED-009",
+   "class": "conflict",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "同じ物の中身を、ほかの画面が先に上書きした（値の入れ替えがぶつかった）",
+   "false_when": "その物の中身を、ほかの画面が同じときに上書きしていない",
+   "message": "ほかの画面で同時に上書きされました。開き直してから、もう一度上書きしてください",
+   "action": "開き直してもう一度",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "預けたログイン情報の画面を 2 つ開く",
+    "steps": [
+     "2 つの画面で同じ物の上書きの小窓を開き、両方で新しい値を入れてほぼ同時に上書きする"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.151",
+    "D-128.57"
+   ]
+  },
+  {
+   "id": "E-CRED-015",
+   "class": "conflict",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "預けた物の種類や 2 段階の状態と合わない中身を送った（鍵にログインの欄・ログインに value・2 段階を認証アプリに替える／外すのに中身が無い・認証アプリの鍵の有無が 2 段階と合わない）",
+   "false_when": "その物の種類と 2 段階の状態に合う中身",
+   "message": "この預けた物の種類や 2 段階の設定に合わない中身です。開き直して、合う欄だけを入れてください",
+   "action": "開き直して合う欄だけを入れる",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "預けた API キー・値の上書きの小窓を開く",
+    "steps": [
+     "別の画面で種類を確かめてから、API キー・値の物にログインの欄を付けて上書きする"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.151",
+    "D-128.57"
+   ]
+  },
+  {
+   "id": "E-CRED-016",
+   "class": "gate",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "PC が、預けたログイン情報を使える場所（宛先のドメイン）の外の画面に入れようとした",
+   "false_when": "入れる場所の名前が、使える場所と同じか、その下の名前（*. の印は下の名前だけ）",
+   "message": "使える場所の外には入れません。必要なら、預けたログイン情報の使える場所に足してください",
+   "action": "預けたログイン情報の使える場所に足す（持ち主に知らせる）",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "使える場所が hacchu-navi.example の預けたログイン情報と、その人の PC（Bridge）の動いている仕事",
+    "steps": [
+     "PC が evil.example に入れるために取り出しを頼む"
+    ],
+    "needs": "自分の PC（Bridge）"
+   },
+   "severity": "medium",
+   "source": [
+    "D-128.57"
+   ]
+  },
+  {
+   "id": "E-CRED-010",
+   "class": "gate",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "PC が、動いていない（終わった・止まった）仕事について知らせた・取り出そうとした",
+   "false_when": "その PC が取って動いている確かめの仕事",
+   "message": "動いている仕事のためにだけ使えます",
+   "action": "PC の Bridge を新しい版にする（次の仕事を待つ）",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "預けたログイン情報の確かめが終わった後",
+    "steps": [
+     "PC が同じ仕事の結果をもう一度送る"
+    ],
+    "needs": "自分の PC（Bridge）"
+   },
+   "severity": "low",
+   "source": [
+    "D-117",
+    "D-128.57"
+   ]
+  },
+  {
+   "id": "E-CRED-011",
+   "class": "dependency",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "預けたログイン情報が失効しているか、期限が過ぎている",
+   "false_when": "失効しておらず、期限の内（期限なしを含む）",
+   "message": "このログイン情報は失効しているか、期限が過ぎています。預け直してください",
+   "action": "預け直す",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "失効したか期限が過ぎた預けたログイン情報",
+    "steps": [
+     "「もう一度確かめる」を押す"
+    ],
+    "needs": "自分の PC（Bridge）"
+   },
+   "severity": "medium",
+   "source": [
+    "D-117",
+    "D-128.57"
+   ]
+  },
+  {
+   "id": "E-CRED-012",
+   "class": "conflict",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "同じ物の確かめが、待ち・動いている・コード待ちの間にもう一度確かめようとした",
+   "false_when": "確かめていない・終わった物",
+   "message": "いま確かめています。終わるまで待ってください",
+   "action": "終わるまで待つ",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "PC で確かめている最中の預けたログイン情報",
+    "steps": [
+     "「もう一度確かめる」を続けて押す"
+    ],
+    "needs": "自分の PC（Bridge）"
+   },
+   "severity": "low",
+   "source": [
+    "D-117"
+   ]
+  },
+  {
+   "id": "E-CRED-013",
+   "class": "conflict",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "API キー・値（ログインでない物）を確かめようとした",
+   "false_when": "ログイン（ログイン名とパスワード）の物",
+   "message": "API キー・値はログインして確かめません",
+   "action": "なし（確かめは要らない）",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "API キーを預けた",
+    "steps": [
+     "その行で確かめの口を呼ぶ"
+    ],
+    "needs": "自分の PC（Bridge）"
+   },
+   "severity": "low",
+   "source": [
+    "D-117"
+   ]
+  },
+  {
+   "id": "E-CRED-014",
+   "class": "not_found",
+   "where": {
+    "screen": "credentials"
+   },
+   "when": "PC が頼んでいない・もう答えた・止まった確かめのコードに答えた",
+   "false_when": "PC がいまコードを頼んでいる",
+   "message": "いまはコードを頼まれていません（もう答えたか、確かめが止まりました）",
+   "action": "一覧を読み直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "PC がコードを頼んだ確かめ",
+    "steps": [
+     "PC が確かめを止める",
+     "コードを入れて送る"
+    ],
+    "needs": "自分の PC（Bridge）"
+   },
+   "severity": "low",
+   "source": [
+    "D-117"
+   ]
+  },
+  {
+   "id": "E-CONN-018",
+   "class": "conflict",
+   "where": {
+    "screen": "bridge-setup",
+    "state": "browser_check_asleep"
+   },
+   "when": "PC の Bridge が動いていない（眠っている・返事がまだ）ときに、もう一度確かめるを押した",
+   "false_when": "PC の Bridge が生きている",
+   "message": "PC の Bridge が動いていないので確かめられません。Bridge を起こしてから押してください",
+   "action": "Bridge を起こす",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "Bridge をつないだ PC があり、その Bridge を止めて 75 秒より長く待つ",
+    "steps": [
+     "「PC と使った量」の画面で、その PC の行の「もう一度確かめる」を押す"
+    ],
+    "needs": "Bridge をつないだ PC"
+   },
+   "severity": "medium",
+   "source": [
+    "D-120",
+    "D-128.156"
+   ]
+  },
+  {
+   "id": "E-CONN-016",
+   "class": "auth",
+   "where": {
+    "screen": "bridge-setup",
+    "state": "e"
+   },
+   "when": "「PC と使った量」の画面の PC の行で、その PC の Claude Code にログインしていない（自己診断の 2 行目が fix login）",
+   "false_when": "ログイン済み。または Claude Code がまだ入っていない（入れるが先）",
+   "message": "Claude Code にログインできていません。下の「ログインする」を押して、ブラウザで 1 回許可してください",
+   "action": "この画面の「ログインする」を押す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "Bridge"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "Bridge がつながっている PC で「PC と使った量」を開く",
+    "steps": [
+     "この PC の Claude Code にログインしていない状態で画面を開く"
+    ],
+    "needs": "この PC の Claude Code"
+   },
+   "source": [
+    "D-091",
+    "D-093.5"
+   ],
+   "severity": "high"
+  },
+  {
+   "id": "E-CONN-017",
+   "class": "auth",
+   "where": {
+    "screen": "bridge-setup",
+    "state": "e"
+   },
+   "when": "「PC と使った量」の画面で、ほかの端末（その PC でない PC・スマホ・Bridge の無い端末）から見ている PC の行の Claude Code にログインしていない（自己診断の 2 行目が fix login・行に押せるボタンが無い）",
+   "false_when": "ログイン済み。または その PC で開いている（E-CONN-016 が出て「ログインする」を押せる）。または Claude Code がまだ入っていない（入れるが先）",
+   "message": "この PC の Claude Code にログインできていません",
+   "action": "その PC でこの画面を開いて、ログインする",
+   "undo": false,
+   "layers": [
+    "UI",
+    "Bridge"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "Bridge がつながっている PC とは別の端末（スマホなど）で「PC と使った量」を開く",
+    "steps": [
+     "Claude Code にログインしていない PC の行を見る"
+    ],
+    "needs": "ログインしていない Claude Code の入った PC"
+   },
+   "source": [
+    "D-091",
+    "D-093.5"
+   ],
+   "severity": "high"
+  },
+  {
+   "id": "E-VAL-027",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "talk"
+   },
+   "when": "やり取りに書くとき・直すときに、本文が空・空白だけ（全角の空白・改行も）",
+   "false_when": "1 文字以上の字を書いた",
+   "message": "書き込む文を書いてください",
+   "action": "文を書いてから送る",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの詳細のやり取りを開く",
+    "steps": [
+     "書く欄に空白だけを入れて送る"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.45",
+    "D-130.1"
+   ],
+   "support_code": "VAL-027"
+  },
+  {
+   "id": "E-CONF-030",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "progress"
+   },
+   "when": "AI が動いている（実行が待ち・実行中・聞いている）か、決まっていない承認待ちがあるか、仕組みの段（確認中・承認待ち・実行中）のチケットの段を人が変えようとした（K-387）",
+   "false_when": "仕組みの段でなく、走っている実行も決まっていない承認待ちも無い。実績だけ・保留の理由だけの変更はこの間もできる",
+   "message": "AI が動いている間と承認待ちの間は、状態を変えられません",
+   "action": "今の実行・承認が終わるのを待つ",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "AI に任せて承認待ちになったチケット（K-62・K-63）",
+    "steps": [
+     "段を未着手にする口（PATCH /api/v1/tickets/:id の stage_key todo）を直に呼ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.68",
+    "D-128.49"
+   ],
+   "support_code": "CONF-030"
+  },
+  {
+   "id": "E-CONF-032",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "progress"
+   },
+   "when": "完了したチケットの段を、作業中への開き直し以外（未着手・保留・会社が足した段）に変えようとした（K-387）",
+   "false_when": "完了していないチケット。完了したチケットでも、作業中を選んで開き直す（K-388）か実績だけの変更はできる",
+   "message": "完了したチケットは、開き直してから状態を変えてください",
+   "action": "「作業中（開き直す）」で開き直してから状態を変える",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "完了したチケット（K-165）",
+    "steps": [
+     "段を未着手にする口（PATCH /api/v1/tickets/:id の stage_key todo）を直に呼ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.68"
+   ],
+   "support_code": "CONF-032"
+  },
+  {
+   "id": "E-CONF-034",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "progress"
+   },
+   "when": "段の id（stage_id）で、仕組みの段（確認中・承認待ち・実行中）か完了の段を行き先にした（段の口では移せない・完了は「完了にする」から・K-387。断る番号の役割は代表の答え answer=f0f290e785a9）",
+   "false_when": "同じ会社の消していない段のうち、未着手・作業中・保留・会社が足した段",
+   "message": "この状態には、ここから変えられません",
+   "action": "ほかの状態を選ぶ（完了は「完了にする」から）",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "作業中のチケット",
+    "steps": [
+     "段の口（PATCH /api/v1/tickets/:id）に、承認待ちの段の id を stage_id で送る"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.68",
+    "D-128.95"
+   ],
+   "support_code": "CONF-034"
+  },
+  {
+   "id": "E-CONF-035",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "progress"
+   },
+   "when": "段の id（stage_id）で保留の段を選んだのに、保留の理由か再開の条件を送っていない（どの段かは DB を見ないと決まらないので 409・K-387。stage_key hold で足りないときは 422 E-VAL-041・047）",
+   "false_when": "保留の理由と再開の条件の両方を送った。stage_key で選んだ",
+   "message": "保留にするときは、保留の理由と再開の条件を書いてください",
+   "action": "保留の理由と再開の条件を書いてから、もう一度保留にする",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "作業中のチケット",
+    "steps": [
+     "段の口に、保留の段の id を stage_id で、理由と条件を付けずに送る"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.33"
+   ],
+   "support_code": "CONF-035"
+  },
+  {
+   "id": "E-CONF-036",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "progress"
+   },
+   "when": "保留でないチケットで、段を送らずに保留の理由か再開の条件だけを直そうとした、または段の id（stage_id）で保留でない段を選んで理由か条件を付けた（今の段で決まるので 409・K-387。stage_key todo・doing に付けたときは形の誤りの 422）",
+   "false_when": "今が保留のチケットで理由と条件を直す。保留にする（行き先が保留）",
+   "message": "保留にしていないチケットには、保留の理由と再開の条件を書けません",
+   "action": "保留にしてから理由と条件を書く",
+   "undo": false,
+   "layers": [
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "作業中のチケット",
+    "steps": [
+     "段の口に hold_reason だけを送る"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.33"
+   ],
+   "support_code": "CONF-036"
+  },
+  {
+   "id": "E-VAL-041",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "progress"
+   },
+   "when": "保留にするとき（保留のまま直すときも）、保留の理由が無い・空・空白だけ・制御文字だけ（K-387）",
+   "false_when": "保留の理由に字がある",
+   "message": "保留の理由を書いてください",
+   "action": "保留の理由を書く",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "作業中のチケット",
+    "steps": [
+     "保留を選び、保留の理由を空のまま保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.33"
+   ],
+   "support_code": "VAL-041"
+  },
+  {
+   "id": "E-VAL-047",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "progress"
+   },
+   "when": "保留にするとき（保留のまま直すときも）、再開の条件が無い・空・空白だけ・制御文字だけ（K-387）",
+   "false_when": "再開の条件に字がある",
+   "message": "再開の条件を書いてください",
+   "action": "再開の条件を書く",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "作業中のチケット",
+    "steps": [
+     "保留を選び、保留の理由だけを書いて保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.33"
+   ],
+   "support_code": "VAL-047"
+  },
+  {
+   "id": "E-VAL-042",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "decisions"
+   },
+   "when": "決定を足すとき、決めたことが無い・空・空白だけ（全角も）・制御文字だけ（K-390）",
+   "false_when": "決めたことに字がある（字数の上限は無い）",
+   "message": "決めたことを書いてください",
+   "action": "決めたことを書く",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "作業中のチケットの詳細",
+    "steps": [
+     "決定を足す欄を空のまま保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.40",
+    "D-130.1"
+   ],
+   "support_code": "VAL-042"
+  },
+  {
+   "id": "E-CONF-037",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "decisions"
+   },
+   "when": "決定を足すとき、取引先のルールにした（promoted_to が client_rule・段 12 の取引先の画面ができるまで今の状態ではできない・K-390・K-391。断る番号の役割は代表の答え answer=f0f290e785a9）",
+   "false_when": "このチケットの決定にする（promoted_to が ticket か送らない）",
+   "message": "取引先の画面ができてから使えます",
+   "action": "このチケットの決定として残す",
+   "undo": false,
+   "layers": [
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "作業中のチケット",
+    "steps": [
+     "promoted_to に client_rule を付けて POST /api/v1/tickets/:id/decisions を呼ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.40"
+   ],
+   "support_code": "CONF-037"
+  },
+  {
+   "id": "E-CONF-031",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "decisions"
+   },
+   "when": "決定を改める・取り消すとき、読んだ後にほかの人が先にその決定を改めていた（改められた決定を改める・取り消す・同時に 2 人が改める・K-391）",
+   "false_when": "その決定がまだ生きている（改められても取り消されてもいない）",
+   "message": "この決定は、いま別の人が改めました。読み直してから、もう一度お試しください",
+   "action": "読み直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "作業中のチケットの決定を 2 人が開いている",
+    "steps": [
+     "1 人が決定を改める",
+     "もう 1 人が同じ決定を改める"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.63"
+   ],
+   "support_code": "CONF-031"
+  },
+  {
+   "id": "E-CONF-033",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "decisions"
+   },
+   "when": "決定を改める・取り消すとき、読んだ後にほかの人が先にその決定を取り消していた（取り消した決定を改める・取り消す・K-391）",
+   "false_when": "その決定がまだ生きている（取り消されていない）",
+   "message": "この決定は、いま別の人が取り消しました。読み直してから、もう一度お試しください",
+   "action": "読み直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "作業中のチケットの決定を 2 人が開いている",
+    "steps": [
+     "1 人が決定を取り消す",
+     "もう 1 人が同じ決定を改める"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.63"
+   ],
+   "support_code": "CONF-033"
+  },
+  {
+   "id": "E-VAL-045",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "decisions"
+   },
+   "when": "決定を取り消すとき、理由が無い・空・空白だけ（全角も）・制御文字だけ（K-391）",
+   "false_when": "取り消す理由に字がある（字数の上限は無い）",
+   "message": "取り消す理由を書いてください",
+   "action": "取り消す理由を書く",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "作業中のチケットの決定",
+    "steps": [
+     "決定を取り消す確かめで、理由を空のまま取り消す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.63"
+   ],
+   "support_code": "VAL-045"
+  },
+  {
+   "id": "E-VAL-046",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "progress"
+   },
+   "when": "チケットの詳細の「実績」を直すとき、時間か分に 0 以上の整数でない字（負の数・小数・文字）を入れた、または分が 60 以上だった（K-395・画面だけの確かめ。口は呼ばない）",
+   "false_when": "時間と分が 0 以上の整数で、分が 0〜59（全角の数字・前後の空白はそろえて受ける。空は 0）",
+   "message": "時間と分は 0 以上の整数で入れてください（分は 0〜59）",
+   "action": "時間と分を直す",
+   "undo": false,
+   "layers": [
+    "UI"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "書ける人で開いたチケットの詳細（右のパネルの属性）",
+    "steps": [
+     "実績の「直す」を押し、分に 60 を入れて「保存」を押す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.39"
+   ],
+   "support_code": "VAL-046"
+  },
+  {
+   "id": "E-INV-009",
+   "class": "validation",
+   "where": {
+    "screen": "members",
+    "state": "invite"
+   },
+   "when": "宛てがメールの形でない（@ が 1 つ・前と後ろに字・後ろにドットがある形でない。全角・大文字・空白は直した後で見る）",
+   "false_when": "メールの形の宛て（全角・大文字・空白は直して通す）",
+   "message": "メールの形ではありません",
+   "action": "宛てを直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "メンバーの画面で「招く」の小窓を開く",
+    "steps": [
+     "宛てに「kimura@engine-base」と入れて招く"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-148.29",
+    "D-148.31"
+   ]
+  },
+  {
+   "id": "E-INV-010",
+   "class": "conflict",
+   "where": {
+    "screen": "members",
+    "state": "invite"
+   },
+   "when": "宛てがもうこのワークスペースに入っている人のメール（止めている人も）",
+   "false_when": "まだ入っていない宛て・招待中の宛て（重ねて招くと前の招待を取り消して新しく送る）",
+   "message": "もうこのワークスペースに入っています",
+   "action": "その宛てを外す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "メンバーの画面で「招く」の小窓を開く",
+    "steps": [
+     "もう入っている人のメールを宛てに入れて招く"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-148.29",
+    "D-148.31"
+   ]
+  },
+  {
+   "id": "E-INV-011",
+   "class": "not_found",
+   "where": {
+    "screen": "members",
+    "state": "invite"
+   },
+   "when": "選んだグループがこのワークスペースに無い・消した",
+   "false_when": "このワークスペースの消していないグループ",
+   "message": "このグループには招けません",
+   "action": "グループを選び直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "メンバーの画面で「招く」の小窓を開く",
+    "steps": [
+     "グループの id を別のワークスペースの物にして、口を直に呼ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-148.29",
+    "D-148.31"
+   ]
+  },
+  {
+   "id": "E-INV-012",
+   "class": "validation",
+   "where": {
+    "screen": "members",
+    "state": "invite"
+   },
+   "when": "一度に招く宛てが 51 人以上（そろえて同じになる宛ては 1 つに数える）",
+   "false_when": "50 人まで",
+   "message": "一度に招けるのは 50 人までです",
+   "action": "宛てを分けて招く",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "メンバーの画面で「招く」の小窓を開く",
+    "steps": [
+     "宛てを 51 人入れて招く"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-148.29",
+    "D-148.31"
+   ]
+  },
+  {
+   "id": "E-SEC-004",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets"
+   },
+   "when": "今の版と送った版が違う（先に別の人が直した・同じ版を持った 2 つの画面が同時に書き終えた後の方）",
+   "false_when": "送った版が今の版と同じ",
+   "message": "先に直されました。読み直してから、もう一度直してください",
+   "action": "読み直してもう一度",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの詳細を開く",
+    "steps": [
+     "2 つの画面で同じ本文を直し、先に 1 つ目の画面で書き終えてから、2 つ目の画面でも書き終える"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-150.13"
+   ]
+  },
+  {
+   "id": "E-SEC-005",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets"
+   },
+   "when": "完了したチケットの本文を直そうとした",
+   "false_when": "完了していないチケット",
+   "message": "このチケットは完了しています。完了したチケットの本文は変えられません",
+   "action": "新しいチケットで書く",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの詳細を開く",
+    "steps": [
+     "完了したチケットの本文を直して書き終える"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-150.30"
+   ]
+  },
+  {
+   "id": "E-SPEC-001",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets"
+   },
+   "when": "完了したチケットの確認項目を足す・外す・直す・チェックを付け外しする",
+   "false_when": "まだ完了していないチケット（読むのは完了後もできる）",
+   "message": "このチケットは完了しています。完了したチケットの確認項目は変えられません",
+   "action": "新しいチケットで確かめる",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "完了したチケットの詳細を開き、確認項目の欄を見る",
+    "steps": [
+     "開いたまま別の画面でそのチケットを完了にし、元の画面で「項目を足す」を押す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-150.33",
+    "D-150.56"
+   ]
+  },
+  {
+   "id": "E-SPEC-020",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets"
+   },
+   "when": "版が今と違う（先にほかの人が同じ確認項目を変えた・同じ版から同時に 2 人が直した）",
+   "false_when": "送った版が今の版と同じ（付ける・外す・文を直すのどれも）",
+   "message": "別の人が先にこの確認項目を変えました。読み直してから、もう一度お試しください",
+   "action": "読み直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの詳細を 2 つの画面で開き、確認項目の欄を見る",
+    "steps": [
+     "片方の画面で確認項目にチェックを付け、もう片方の画面（読み直す前）で同じ項目の文を直して保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-150.39",
+    "D-150.56"
+   ]
+  },
+  {
+   "id": "E-SPEC-021",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets"
+   },
+   "when": "チェックが付いている確認項目の文を直そうとした",
+   "false_when": "チェックが付いていない確認項目の文を直す（チェックを外した後も直せる）",
+   "message": "チェックが付いている確認項目の文は直せません。チェックを外してから直してください",
+   "action": "チェックを外す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの詳細を開き、チェックが付いた確認項目を用意する",
+    "steps": [
+     "チェックが付いた確認項目の文を書き換えて保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-150.55"
+   ]
+  },
+  {
+   "id": "E-SPEC-022",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets"
+   },
+   "when": "ナレッジの「必ず守る」から入った確認項目の文を直そうとした・行を外そうとした",
+   "false_when": "ナレッジから入った項目のチェックの付け外し／手で足した項目・AI の項目の文の直しと行の取り外し",
+   "message": "ナレッジの「必ず守る」から入った確認項目は、文を直したり外したりできません。チェックの付け外しだけできます",
+   "action": "チェックを付け外しする",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "「必ず守る」のナレッジを写したチケットの詳細を開く",
+    "steps": [
+     "ナレッジから入った確認項目の文を書き換えるか、行を外す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "段 10 の代表の決め 2026-11-22"
+   ]
+  },
+  {
+   "id": "E-LNK-001",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "links"
+   },
+   "when": "チケットを自分自身とつなごうとした（関連・派生元とも）",
+   "false_when": "別のチケットとつなぐ",
+   "message": "同じチケットとはつなげられません",
+   "action": "ほかのチケットを選ぶ",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの詳細を開き、つながりを足す小窓を開く",
+    "steps": [
+     "つながりを足す小窓で、開いているチケットと同じチケットを選んで足す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.50",
+    "D-128.80",
+    "D-150.16"
+   ]
+  },
+  {
+   "id": "E-LNK-002",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "links"
+   },
+   "when": "もうつながっている相手に、同じつながりをもう一度足そうとした（関連は逆向きも・派生元は同じ向き）",
+   "false_when": "まだつながっていない相手に足す。または外してから足し直す",
+   "message": "このチケットとは、もうつながっています",
+   "action": "つながりの一覧を見る",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "関連でつながった 2 つのチケット",
+    "steps": [
+     "同じ相手を関連で 2 回足す",
+     "関連の逆向き（相手のチケットから）にも足す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.50",
+    "D-128.80",
+    "D-150.16"
+   ]
+  },
+  {
+   "id": "E-LNK-003",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "links"
+   },
+   "when": "派生元が輪になるつながりを足そうとした（A の派生元が B なのに B の派生元を A にする・間に挟んだ鎖も含む）",
+   "false_when": "派生元をたどって自分に戻らない",
+   "message": "派生元が輪になるので、つなげられません",
+   "action": "ほかのチケットを選ぶ",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "派生元でつながった 2 つのチケット",
+    "steps": [
+     "B の派生元を A にしたあと、A の派生元を B にして足す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.50",
+    "D-128.80",
+    "D-150.16"
+   ]
+  },
+  {
+   "id": "E-NTF-001",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "notifications"
+   },
+   "when": "知らせの一覧の続きの鍵が、形（base64url の 1〜200 字）には合うが今の状態では読めない（JSON でない・時刻や id の形でない・古い・壊れた）",
+   "false_when": "口が出した鍵（形に合わない鍵は入口が 422 にする）",
+   "message": "お知らせの続きを読めませんでした。最初から読み直してください",
+   "action": "最初から読み直す（続きの鍵を付けずに開き直す）",
+   "undo": false,
+   "layers": [
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "鈴を押して知らせの一覧を開く",
+    "steps": [
+     "続きの鍵に壊れた文字列を入れて GET /api/v1/notifications を呼ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-151.4"
+   ]
+  },
+  {
+   "id": "E-SRC-001",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "search"
+   },
+   "when": "探す言葉（q）が、送られたままの文字で 100 文字を超える（前後の空白も数える）",
+   "false_when": "送られたままの文字で 100 文字まで（全角も 1 文字・正規化で伸びる字も送られた字の数）。空と空白だけは探さない",
+   "message": "探す言葉は 100 文字までにしてください",
+   "action": "探す言葉を短くする",
+   "undo": false,
+   "layers": [
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "探す口（⌘K の探す欄が呼ぶ口）",
+    "steps": [
+     "q に 101 文字を入れて GET /api/v1/search を呼ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.157",
+    "D-151.8"
+   ]
+  },
+  {
+   "id": "E-SRC-002",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "search"
+   },
+   "when": "kinds が決まった形でない（ticket・decision・conversation・knowledge の小文字の名前を空白なしでコンマでつないだ形でない：知らない種類・空の項目・大文字・全角・空白）",
+   "false_when": "小文字の決まった名前を空白なしでコンマでつないだ形。空は全部",
+   "message": "探す種類は チケット・決定・会話・ナレッジ から選んでください",
+   "action": "種類を選び直す",
+   "undo": false,
+   "layers": [
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "探す口（⌘K の探す欄が呼ぶ口）",
+    "steps": [
+     "kinds に foo を入れて GET /api/v1/search を呼ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-151.8"
+   ]
+  },
+  {
+   "id": "E-LST-001",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "list"
+   },
+   "when": "チケットの一覧の続きの鍵が、形（base64url の 1〜200 字）には合うが今の状態では読めない（JSON でない・中身が合わない・古い形・別の view や並びの鍵）",
+   "false_when": "口が前の答えで渡した鍵、または鍵を付けない最初の分",
+   "message": "一覧の続きを読めませんでした。最初から読み直してください",
+   "action": "最初から読み直す（続きの鍵を付けずに開き直す）",
+   "undo": false,
+   "layers": [
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの一覧の口",
+    "steps": [
+     "続きの鍵に壊れた文字列を入れて GET /api/v1/tickets を呼ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-151.1",
+    "D-128.157"
+   ]
+  },
+  {
+   "id": "E-VWS-001",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "save"
+   },
+   "when": "名前が空か、空白だけ（全角の空白も）。前後の空白を落とした後に 1 文字も残らない",
+   "false_when": "前後の空白を落とした後に 1 文字以上の見える字が残る",
+   "message": "名前を入れてください",
+   "action": "名前を入れる",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの一覧で絞った条件を「保存した条件」に保存する小窓を開く",
+    "steps": [
+     "名前の欄を空のまま（か空白だけで）保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.83",
+    "D-151.9"
+   ]
+  },
+  {
+   "id": "E-VWS-002",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "save"
+   },
+   "when": "名前が 61 文字以上（全角半角にそろえ、前後の空白を落とした後の文字の数）",
+   "false_when": "60 文字まで（全角 60 文字も通る）",
+   "message": "名前は 60 文字までにしてください",
+   "action": "名前を短くする",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの一覧で絞った条件を「保存した条件」に保存する小窓を開く",
+    "steps": [
+     "名前の欄に 61 文字を入れて保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.83",
+    "D-151.9"
+   ]
+  },
+  {
+   "id": "E-VWS-003",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "save"
+   },
+   "when": "「グループの全員」に見せる指定なのに、見せるグループ（scope_id）が無いか null",
+   "false_when": "グループの全員に見せるときに見せるグループが付いている。自分だけの保存は見せるグループが無くてよい",
+   "message": "グループの全員に見せるときは、見せるグループを選んでください",
+   "action": "見せるグループを選ぶ",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの一覧で絞った条件を「保存した条件」に保存する小窓を開く",
+    "steps": [
+     "「グループの全員」を選び、見せるグループを選ばずに保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.83",
+    "D-151.9"
+   ]
+  },
+  {
+   "id": "E-VWS-004",
+   "class": "not_found",
+   "where": {
+    "screen": "tickets",
+    "state": "save"
+   },
+   "when": "見せるグループ（scope_id）が無い・別の会社のグループ・消したグループ・自分に見えないグループ（在るかを教えない）",
+   "false_when": "自分に見えるグループ（席のグループと、その下のグループ）",
+   "message": "見せるグループが見つかりませんでした。消されたか、見る権限が無いかもしれません",
+   "action": "見せるグループを選び直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの一覧で絞った条件を「保存した条件」に保存する小窓を開く",
+    "steps": [
+     "保存の小窓を開いたまま、見せるグループの権限が外れる（か消される）",
+     "そのまま保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "medium",
+   "source": [
+    "D-128.83",
+    "D-151.9"
+   ]
+  },
+  {
+   "id": "E-VWS-005",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "save"
+   },
+   "when": "同じ人の消していない保存した条件に、同じ名前（大文字小文字・全角半角の違いも同じ）がもうある",
+   "false_when": "同じ名前が無い・ほかの人の条件・消した条件",
+   "message": "同じ名前の保存した条件が、もうあります。別の名前にしてください",
+   "action": "別の名前にする",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの一覧で絞った条件を「保存した条件」に保存する小窓を開く",
+    "steps": [
+     "すでに保存した条件と同じ名前（大文字小文字だけ違っても同じ）で保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.83",
+    "D-151.9"
+   ]
+  },
+  {
+   "id": "E-VWS-006",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "save"
+   },
+   "when": "同じ人が作った消していない保存した条件が 50 件ある（51 件目）",
+   "false_when": "49 件まで。消した条件・ほかの人の条件は数えない",
+   "message": "保存できる条件は 50 件までです。いらないものを消してから保存してください",
+   "action": "いらない条件を消す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの一覧で絞った条件を「保存した条件」に保存する小窓を開く",
+    "steps": [
+     "保存した条件を 50 件にして、51 件目を保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.83",
+    "D-151.9"
+   ]
+  },
+  {
+   "id": "E-VWS-007",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "save"
+   },
+   "when": "条件（filters）が入れ物でない・欄が 9 個以上・欄の名前が決まりの外・値が決まりの外（配列・null・501 字以上・入れ物の入れ物・33 欄以上）、列（columns）が文字の並びでない・51 個以上・1 つが 41 文字以上",
+   "false_when": "条件は欄 8 個までの小さな入れ物、列は 50 個までの文字の並び",
+   "message": "条件の形が正しくありません。条件・列の並び・大きさを確かめてください",
+   "action": "条件を作り直す",
+   "undo": false,
+   "layers": [
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの一覧で絞った条件を「保存した条件」に保存する小窓を開く",
+    "steps": [
+     "画面を通さずに口を直に呼び、条件に配列を入れて保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.83",
+    "D-151.9"
+   ]
+  },
+  {
+   "id": "E-VWS-008",
+   "class": "validation",
+   "where": {
+    "screen": "tickets",
+    "state": "save"
+   },
+   "when": "名前の途中に制御文字（改行・タブ・BEL ほか。C0・DEL・C1）がある",
+   "false_when": "見える字と普通の空白だけ",
+   "message": "名前に改行などの制御文字は使えません",
+   "action": "名前を打ち直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "チケットの一覧で絞った条件を「保存した条件」に保存する小窓を開く",
+    "steps": [
+     "名前に改行を貼り付けて保存する"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-128.83",
+    "D-151.9"
+   ]
+  },
+  {
+   "id": "E-STP-001",
+   "class": "permission",
+   "where": {
+    "screen": "tickets",
+    "state": "stopped"
+   },
+   "when": "担当者でない人・担当者のいないチケットで、止まった AI の仕事を「自分で直す」にしようとした",
+   "false_when": "そのチケットの担当者が押した",
+   "message": "自分で直すにできるのは、このチケットの担当者だけです",
+   "action": "担当者に頼む",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": true,
+   "reproduce": {
+    "setup": "AI の仕事が止まったチケットを、担当者でない人が開く",
+    "steps": [
+     "止まった帯の「自分で直す」を押す"
+    ],
+    "needs": "担当者でない人のアカウント"
+   },
+   "severity": "medium",
+   "source": [
+    "D-129.11",
+    "D-151.17",
+    "D-151.18"
+   ]
+  },
+  {
+   "id": "E-STP-002",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "awaiting_approval"
+   },
+   "when": "承認待ち・完了のチケット、承認の後の実行、作り終えた実行で「自分で直す」にしようとした",
+   "false_when": "作る段の止まった実行・動いている実行を担当者が押した",
+   "message": "いまは自分で直すに切り替えられません（承認待ち・完了のとき、または承認の後の実行です）",
+   "action": "画面を読み直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": true,
+   "reproduce": {
+    "setup": "AI が作り終えて承認待ちになったチケットの古い画面を開いたままにする",
+    "steps": [
+     "「自分で直す」を押す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-129.11",
+    "D-151.17",
+    "D-151.18"
+   ]
+  },
+  {
+   "id": "E-STP-003",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "stopped"
+   },
+   "when": "もう自分で進めることにした実行を、もう一度「自分で直す」にしようとした（二度押し・別のタブ）",
+   "false_when": "まだ自分で進めることにしていない実行",
+   "message": "もう自分で進めることにしています",
+   "action": "画面を読み直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "止まった帯の「自分で直す」を別のタブでも開いておく",
+    "steps": [
+     "片方で「自分で直す」を押す",
+     "もう片方でも押す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-129.11",
+    "D-151.17",
+    "D-151.18"
+   ]
+  },
+  {
+   "id": "E-STP-004",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "stopped"
+   },
+   "when": "新しい実行がある古い止まりで「自分で直す」にしようとした",
+   "false_when": "そのチケットの一番新しい実行を指している",
+   "message": "この実行はもう新しい実行に替わっています",
+   "action": "画面を読み直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": true,
+   "reproduce": {
+    "setup": "止まった帯を開いたまま、別のタブで「AI に任せる」を押す",
+    "steps": [
+     "古い画面の「自分で直す」を押す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-129.11",
+    "D-151.17",
+    "D-151.18"
+   ]
+  },
+  {
+   "id": "E-STP-010",
+   "class": "timeout",
+   "where": {
+    "screen": "tickets",
+    "state": "stopped"
+   },
+   "when": "承認から 24 時間を過ぎて、実行の前の確かめで止まった",
+   "false_when": "24 時間以内に実行の前の確かめが済んだ",
+   "message": "承認から 24 時間を過ぎたので、実行の前にもう一度確かめます",
+   "action": "承認をもう一度確かめる",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "承認した後、24 時間そのままにしたチケット",
+    "steps": [
+     "詳細の止まった帯を開く"
+    ],
+    "needs": "なし"
+   },
+   "severity": "medium",
+   "source": [
+    "D-129.11",
+    "D-151.17",
+    "D-151.18"
+   ]
+  },
+  {
+   "id": "E-STP-011",
+   "class": "connectivity",
+   "where": {
+    "screen": "tickets",
+    "state": "stopped"
+   },
+   "when": "AI がブラウザ（Chrome の拡張機能）を使えなくて止まった",
+   "false_when": "Chrome が開いていて拡張機能が入り、同じアカウントでログインしている",
+   "message": "AI がブラウザを使えませんでした。Chrome を開き、拡張機能「Claude in Chrome」が入っていて、この Claude と同じアカウントでログインしているか確かめてください",
+   "action": "Chrome と拡張機能を確かめる",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "Chrome を閉じた状態で、ブラウザを使う仕事を AI に任せる",
+    "steps": [
+     "詳細の止まった帯を開く"
+    ],
+    "needs": "この PC の Chrome"
+   },
+   "severity": "medium",
+   "source": [
+    "D-129.11",
+    "D-151.17",
+    "D-151.18"
+   ]
+  },
+  {
+   "id": "E-STP-012",
+   "class": "dependency",
+   "where": {
+    "screen": "tickets",
+    "state": "stopped"
+   },
+   "when": "止まった理由の種類が決められない（どの言い回しにも当たらない・理由が届いていない）",
+   "false_when": "理由の種類が決まる",
+   "message": "AI が途中で止まりました（理由の種類は分かりません）。もう一度「AI に任せる」か、自分で直すを選べます",
+   "action": "AI に任せ直す／自分で直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "AI が理由を送らずに止まったチケット",
+    "steps": [
+     "詳細の止まった帯を開く"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-129.11",
+    "D-151.17",
+    "D-151.18"
+   ]
+  },
+  {
+   "id": "E-DEL-001",
+   "class": "permission",
+   "where": {
+    "screen": "tickets"
+   },
+   "when": "作った人でも、そのグループで tickets の edit を持つ人でもない人が、消す前の下見・消すを開いた",
+   "false_when": "作った人か、そのグループで tickets の edit を持つ人",
+   "message": "このチケットを消せるのは、作った人と、このグループで編集の権限を持つ人です",
+   "action": "作った人か権限のある人に頼む",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "見るだけの権限の人で、チケットの詳細を開く",
+    "steps": [
+     "「…」から「消す」を選ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.62",
+    "D-151.16"
+   ]
+  },
+  {
+   "id": "E-DEL-010",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets"
+   },
+   "when": "子・孫がいるチケットを、扱いを選ばずに消した（確かめた後に子が足された場合も）",
+   "false_when": "子・孫がいない、または扱い（別の親へ移す・一緒に消す・親を外して残す）を選んだ",
+   "message": "このチケットには子・孫がいます。別の親へ移す・一緒に消す・親を外して残す、のどれかを選んでください",
+   "action": "扱いを選ぶ",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "子のチケットがあるチケットの詳細を開く",
+    "steps": [
+     "「…」から「消す」を選ぶ",
+     "扱いを選ばずに消す（確かめの後で別の人が子を足した状態）"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.62",
+    "D-151.14"
+   ]
+  },
+  {
+   "id": "E-DEL-011",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets"
+   },
+   "when": "子の移し先に、消すチケット自身かその子・孫を選んだ",
+   "false_when": "移し先がそれ以外のチケット",
+   "message": "子の移し先に、消すチケット自身やその子・孫は選べません",
+   "action": "別の親を選ぶ",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "子・孫のあるチケットの詳細を開く",
+    "steps": [
+     "「…」から「消す」を選ぶ",
+     "「別の親へ移す」で移し先に自分の子を選ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.51",
+    "D-125.62"
+   ]
+  },
+  {
+   "id": "E-DEL-012",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets"
+   },
+   "when": "子を移し先に移すと、親子が 3 段を超える",
+   "false_when": "移した後も親子が 3 段までに収まる",
+   "message": "その親に移すと、親子が 3 段を超えます",
+   "action": "浅い親を選ぶ",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "孫のいる子を持つチケットの詳細を開く",
+    "steps": [
+     "「…」から「消す」を選ぶ",
+     "「別の親へ移す」で 2 段目のチケットを移し先に選ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.51",
+    "D-125.62"
+   ]
+  },
+  {
+   "id": "E-DEL-013",
+   "class": "permission",
+   "where": {
+    "screen": "tickets"
+   },
+   "when": "一緒に消す子・孫に、自分が消せない物がある（別のグループで編集の権限が無く、作った人でもない）",
+   "false_when": "一緒に消す子・孫が全部、作った人か編集の権限のある物",
+   "message": "一緒に消す子・孫に、あなたが消せないチケットがあります",
+   "action": "別の扱いを選ぶか、そのグループの人に頼む",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "別のグループの子を持つチケットの詳細を開く",
+    "steps": [
+     "「…」から「消す」を選ぶ",
+     "「一緒に消す」を選ぶ"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.62",
+    "D-151.16"
+   ]
+  },
+  {
+   "id": "E-DEL-014",
+   "class": "not_found",
+   "where": {
+    "screen": "tickets"
+   },
+   "when": "子の移し先のチケットが見つからない（無い・消えている・見えない・別の会社・移し先を指していない）",
+   "false_when": "移し先が見える・消えていないチケット",
+   "message": "子の移し先のチケットが見つかりませんでした",
+   "action": "親を選び直す",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "子のチケットがあるチケットの詳細を開く",
+    "steps": [
+     "「…」から「消す」を選ぶ",
+     "「別の親へ移す」で移し先を選ばずに（または見えない物を指して）消す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "low",
+   "source": [
+    "D-125.62",
+    "D-129.43"
+   ]
+  },
+  {
+   "id": "E-CONF-020",
+   "class": "conflict",
+   "where": {
+    "screen": "tickets",
+    "state": "delegate"
+   },
+   "when": "確認項目が 1 つも無いチケットで、使わない理由を書かずに「AI に任せる」を押した",
+   "false_when": "確認項目が 1 件以上ある／使わない理由を書いた",
+   "message": "確認項目が 1 つもありません。確認項目を足すか、使わない理由を書いてから任せてください",
+   "action": "確認項目を足す／理由を書く",
+   "undo": false,
+   "layers": [
+    "UI",
+    "API",
+    "DB"
+   ],
+   "must_not": true,
+   "reproduce": {
+    "setup": "本文だけで確認項目が無いチケットを開いておく",
+    "steps": [
+     "理由を書かずに「AI に任せる」を押す"
+    ],
+    "needs": "なし"
+   },
+   "severity": "medium",
+   "source": [
+    "D-150.45"
+   ],
+   "support_code": "CONF-020"
   }
  ],
  "meta": {

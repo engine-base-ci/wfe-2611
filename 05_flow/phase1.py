@@ -123,6 +123,7 @@ ACTS = [
   ("A67", "運営に問い合わせる", EV, ["J14"], "困ったとき", ["D-125.24", "D-075.1"], "inquiry", "問い合わせを書いて送る", "—", "受信箱に届ける", ["C2", "C6"], 3),
   ("A68", "お知らせを見る", ALL, ["J14"], "随時", ["D-125.127"], "notices", "お知らせと稼働状況を見る", "—", "—", [], 3),
   ("A69", "プラン・利用量・請求書を見る", ["R1", "R2"], ["J14"], "月1", ["D-125.125"], "billing", "プラン・利用量・請求書を見る", "—", "—", [], 3),
+  ("A135", "ログインできない・困ったときに、自分で解くか運営に聞く", ALL, ["J14"], "まれ", ["D-128.146", "D-125.24", "D-125.127"], "help", "困りごとを選んで次の画面へ進む／稼働状況を見る／運営にメールする", "—", "誰でも読める稼働状況の口（公開の分だけ）を読む", [], 1),   # K-315：ログインしていない人の困ったとき（/help）
  ]),
  ("運営", [
   ("A60", "各ワークスペースの様子を見る（気にかける）", ["R6"], ["J15"], "毎日", ["D-125.129"], "ops-home", "会社の一覧でプラン・稼働・詰まりを見る", "—", "—", [], 3),
@@ -179,6 +180,7 @@ SCREEN_ADD = {
  "requests": ("届いた依頼", "取引先からの依頼とやり取りを見て、受けてチケットにする／断る", "受けてチケットにする", ["依頼", "取引先", "チケット"], True, "/requests", ["D-125.123", "D-125.46"]),
  "ops-team": ("運営：運営の人", "運営の場所に入れる人と、できること（問い合わせ・中を見る・お金・止める・お知らせ・配るもの・値段の案・値段を決める・運営の人）を決める。パスキーでしか入れない", "運営の人を足す", ["運営メンバー"], True, "/ops/team", ["D-128.70"]),
  "legal": ("規約・プライバシーポリシー", "利用規約とプライバシーポリシーの今の版を、登録の前でも読める", "読む", ["規約と同意"], False, "/legal/:kind", ["D-125.162", "D-128.137", "D-128.146"]),   # 文面のページ（K-53）。ログインを求めない・主ナビに出さない
+ "help": ("困ったとき", "ログインできない・困ったときに、よくある困りごとから次の画面へ進み、いまの稼働状況を見て、解けなければ運営にメールする", "困りごとを選ぶ", ["お知らせ"], False, "/help", ["D-128.146"]),   # K-315。ログインを求めない・主ナビに出さない
  "portal": ("クライアントの場所", "取引先の人が依頼を出し、やり取りし、進みと成果物を見て検収する", "依頼を出す", ["依頼", "検収", "成果物"], True, "/portal", ["D-125.46", "D-125.121", "D-125.122", "D-125.124"]),
 }
 
@@ -186,7 +188,7 @@ SCREEN_ADD = {
 ACT_MORE_SCREENS = {"A96": ["legal"]}
 
 MILESTONE_SCREENS = {
- 1: ["signup", "legal", "verify-email", "login", "password-reset", "mfa-setup", "account", "tickets", "approvals", "ai-activity", "clone-chat", "credentials", "bridge-setup", "ops-skills"],
+ 1: ["signup", "legal", "help", "verify-email", "login", "password-reset", "mfa-setup", "account", "tickets", "approvals", "ai-activity", "clone-chat", "credentials", "bridge-setup", "ops-skills"],
  2: ["invite-accept", "masters", "layers", "members", "member-detail", "rules", "work-types", "knowledge", "audit", "company-settings"],
  3: ["clients", "requests", "portal", "inquiry", "notices", "billing", "ops-home", "ops-tenant", "ops-support", "ops-notices", "ops-billing", "ops-team"],
 }
@@ -237,20 +239,23 @@ PRODUCT_STATES = [
 SKELETON = ["A01", "A02", "A96", "A97", "A09", "A10", "A99", "A101", "A102", "A130", "A104", "A15", "A53", "A106"]
 
 # ------------------------------------------------------------ 導線（D-127.10・D-127.11）
+# 絵の名前はキャンバス（Main・MobileList）の絵に合わせる（K-138・レビューの指摘 4）。外枠はキャンバスの線をそのまま描く
 NAV_SECTIONS = [
- ("tickets", "チケット", "list-checks", ["tickets"], ["D-127.10", "D-125.145", "D-128.9", "D-128.12"]),
- ("approvals", "承認待ち", "check-circle", ["approvals"], ["D-127.10", "D-125.107"]),
+ ("tickets", "チケット", "list", ["tickets"], ["D-127.10", "D-125.145", "D-128.9", "D-128.12"]),
+ ("approvals", "承認待ち", "check", ["approvals"], ["D-127.10", "D-125.107"]),
  ("ai", "（名前）のAI", "bot", ["clone-chat", "ai-activity", "work-types", "rules"], ["D-127.10", "D-127.11", "D-128.16", "D-128.38", "D-128.40"]),
- ("knowledge", "ナレッジ", "book-open", ["knowledge"], ["D-127.10", "D-125.109"]),
- ("company", "ワークスペースの管理", "building-2", ["members", "member-detail", "layers", "masters", "audit", "company-settings", "billing"], ["D-127.10", "D-128.47", "D-128.48"]),
- ("clients", "取引先", "handshake", ["clients", "requests"], ["D-127.10", "D-125.121"]),
+ ("knowledge", "ナレッジ", "book", ["knowledge"], ["D-127.10", "D-125.109"]),
+ ("company", "ワークスペースの管理", "building", ["members", "member-detail", "layers", "masters", "audit", "company-settings", "billing"], ["D-127.10", "D-128.47", "D-128.48"]),
+ ("clients", "取引先", "briefcase", ["clients", "requests"], ["D-127.10", "D-125.121"]),
  ("me", "自分のメニュー", "circle-user", ["account", "credentials", "bridge-setup", "inquiry", "notices"], ["D-127.10", "D-128.55", "D-128.71"]),
  ("portal", "クライアントの場所", "inbox", ["portal"], ["D-127.10", "D-125.46"]),
  ("admin", "運営", "life-buoy", ["ops-home", "ops-tenant", "ops-support", "ops-notices", "ops-billing", "ops-skills", "ops-team"], ["D-127.10", "D-125.129", "D-128.67"]),
 ]
+# 下のタブ（スマホ）に出す短い名前（K-138・キャンバス MobileList）。並べ方の正は 1 か所（screen-derivation §6）なので、名前もここに持つ
+NAV_TABS = {"tickets": "チケット", "approvals": "承認", "ai": "AI"}
 NAV_SECTIONS_BY_ROLE = {
- "R1": ["tickets", "approvals", "ai", "knowledge", "company", "clients", "me"],
- "R2": ["tickets", "approvals", "ai", "knowledge", "company", "clients", "me"],
+ "R1": ["tickets", "approvals", "ai", "knowledge", "company", "me"],
+ "R2": ["tickets", "approvals", "ai", "knowledge", "company", "me"],
  "R3": ["tickets", "approvals", "ai", "knowledge", "company", "me"],
  "R4": ["portal", "me"],
  "R6": ["admin"],
@@ -265,7 +270,7 @@ SUBNAV = {
  "knowledge": [("ページ", "層ごとのページ"), ("記憶", "自分の AI の記憶と上がってきた候補")],
  "masters": [("守ること・承認・やり方", "全員の分身に効く決まりと、承認を上に回すとき"), ("チケットの形", "種別ごとの欄の並び・必須・出す・外す")],
  "member-detail": [("グループと役割", "主と兼務"), ("できること", "役割の束と個別に足した／外したもの"), ("担当しているもの", "抜ける前に引き継ぐもの"), ("分身とログイン", "PC・使った量・入り方・2 段階を戻す"), ("最近の記録", "")],
- "account": [("プロフィール", "名前・呼ばれ方・顔・言語・見た目"), ("ログインと安全", "パスキー・2 段階（任意）・端末"), ("PC と使った量", "つないでいる PC・5 時間の枠と今月の量"), ("預けたログイン情報", "値は見せない"), ("知らせ", "ワークスペースごと")],
+ "account": [("プロフィール", "名前・呼ばれ方・顔・言語・見た目"), ("ログインと安全", "パスキー・2 段階（任意）・端末"), ("PC と使った量", "つないでいる PC・5 時間の枠と今月の量"), ("預けたログイン情報", "値は見せない"), ("お知らせ", "ワークスペースごと")],
  "clients": [("担当者", "招待した人"), ("依頼", "この取引先の依頼"), ("見せる項目", "既定")],
  "ops-home": [("すべて", ""), ("気にかける", "止まった実行・期限を過ぎた請求・PC がまだ・上限が近い"), ("止めている", ""), ("やめる手続き中", "")],
  "ops-billing": [("すべて", "月ごと"), ("お支払い待ち", ""), ("払われた", ""), ("期限を過ぎた", "前の月の分も")],
@@ -390,6 +395,7 @@ def apply(G):
     G["PRODUCT_STATES"] = PRODUCT_STATES
     G["NAV_SECTIONS"] = NAV_SECTIONS
     G["NAV_SECTIONS_BY_ROLE"] = NAV_SECTIONS_BY_ROLE
+    G["NAV_TABS"] = NAV_TABS
     G["SUBNAV"] = SUBNAV
     G["SUBNAV_MODE"] = SUBNAV_MODE
     G["LAYOUT"] = LAYOUT

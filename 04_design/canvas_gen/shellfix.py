@@ -27,7 +27,6 @@ def nav(sec):
       + item("Approvals.dc.html", "approvals", "承認待ち", sec == "approvals", badge)
       + item("Room.dc.html", "ai", "高本のAI", sec == "ai")
       + item("KnHome.dc.html", "knowledge", "ナレッジ", sec == "knowledge")
-      + item("CuList.dc.html", "clients", "取引先", sec == "clients")
       + '  <div class="kn-lbl" style="font-size: 12px; color: #4A5563; padding: 12px 10px 4px; display: flex">グループ<span style="margin-left: auto">★</span></div>\n'
       + grp("EG", "#186F69", "営業", 18, "Overview.dc.html") + grp("JD", "#6D4AA6", "受託開発", 42) + grp("KR", "#B45309", "経理", 9)
       + '  <div style="flex: 1"></div>\n'
@@ -62,6 +61,16 @@ def opsec(f):
     for k, v in [("OpInbox", "inbox"), ("OpNotice", "notice"), ("OpBill", "bill"), ("OpPay", "bill"), ("OpType", "master"), ("OpPlan", "master"), ("OpTeam", "team")]:
         if n.startswith(k): return v
     return "ws"
+# 幅 767 以下の入力欄は 16px（D-144.7。スマホで入力欄に触れたとき画面が勝手に拡大しない）。広い幅は絵の大きさのまま。
+# 全部の絵（スマホの絵 Mobile* も）の頭の style に 1 回だけ足す。16px にした選ぶ欄が、選んだ字の幅で並びからはみ出さないよう、縮めてよいことにする
+NARROW = ("/* kn-narrow */\n@media (max-width: 767px) { input, textarea, select { font-size: 16px !important } }\n"
+          "@media (max-width: 767px) { select { min-width: 0; max-width: 100% } label:has(> select) { min-width: 0 } }\n")
+# スマホの絵の外枠（幅 390px の固定）は、狭い画面では画面の幅に縮む（広い画面では 390px のまま）
+PHONE = (re.compile(r"(?<![-\w])width: 390px; height: 844px;"), "width: 100%; max-width: 390px; height: 844px;")   # max-width の中には当てない（何度流しても 1 回だけ）
+def narrow(s):
+    s = PHONE[0].sub(PHONE[1], s)
+    s = re.sub(r"/\* kn-narrow \*/\n(?:@media[^\n]*\n)*", "", s)   # 前に足した分は消してから足す（決まりを替えても 1 回だけ）
+    return s.replace("</style>", NARROW + "</style>", 1)
 SIDE = ("選んだもの", "自分の AI", "自分の AI との会話", "チケットのパネル", "ワークスペースの情報", "問い合わせのワークスペース")
 CSS = """
 /* kn-shell: bars and panels run edge to edge; menu and side panel open/close */
@@ -104,7 +113,68 @@ body:has(#kn-tg-side:checked) .kn-reopen{display:flex}
 @media (max-width:1023px){.kn-sub{width:64px;padding:10px 8px}.kn-sub-h,.kn-sub-t,.kn-sub-n,.kn-sub-note{display:none}.kn-sub-i{justify-content:center;padding:0}.kn-sub-badge{position:absolute;margin:-18px 0 0 18px;font-size:9px;padding:0 4px}}
 @media (max-width:767px){.kn-sub{width:auto;flex:none;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid #DDE2E9;padding:6px 8px}.kn-sub-t{display:inline}.kn-sub-i{padding:0 10px;flex:none}}
 @media (max-width:1023px){.kn-nav{flex-basis:56px !important;padding:10px 6px !important}.kn-lbl{display:none !important}.kn-top{flex-direction:column;padding:4px 0 !important}.kn-tg{margin-left:0 !important}.kn-item{justify-content:center;padding:0 !important}}
+@media (max-width:767px){div:has(>.kn-sub){flex-direction:column}}
+""" + NARROW
+# 幅 767 以下の上の帯（D-147・2026-11-18 代表の直し・answer=0a262be577b2）：画面の外枠（components/k/shell.tsx・shell.css）と同じく、
+#   スマホにも高さ 48px の上の帯を出す。左に会社の印と名前、右に 探す（虫眼鏡。押すと探す欄が帯の幅いっぱいに開き × で戻る）・お知らせ・自分のアイコン。
+#   いまの場所は出さない（題は本文の h1）。前の決め（MobileList どおり上の帯を出さない・承認待ちは見出しの右に鈴の場所）は D-147 で置き換えた
+WS_MARK = 'width: 24px; height: 24px; flex: none; border-radius: 6px; background: %s; color: #FFFFFF; place-items: center; font-size: 12px; font-weight: 700'
+WS_NAME = 'flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 600; color: #131B27'
+ICON_BTN = 'width: 44px; height: 44px; flex: none; border-radius: 6px; place-items: center; color: #4A5563; cursor: pointer'
+SV18 = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">%s</svg>'
+MAG = '<circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>'
+XX = '<path d="M18 6 6 18M6 6l12 12"></path>'
+BAR_OPEN = re.compile(r'<div class="kn-bar" style="[^"]*">')
+SEARCH_LABEL = re.compile(r'<label style="[^"]*">(?:(?!</label>).)*?<input type="search".*?</label>', re.S)
+def mobile_bar(s, ops):
+    """上の帯に、スマホの帯の物（会社の印と名前・虫眼鏡・探すを閉じる）を足す。帯ごとに 1 回だけ（何度流しても同じ）"""
+    m = BAR_OPEN.search(s)
+    if not m: return s
+    end = s.index("</span></div>", m.end())
+    bar = s[m.end():end]
+    if 'class="kn-bar-ws"' in bar: return s
+    mark, name, bg = ("K", "Kaname", "#131B27") if ops else ("E", "ENGINE BASE", "#22345C")
+    head = ('<span class="kn-bar-ws" aria-hidden="true" style="%s">%s</span><span class="kn-bar-ws-name" style="%s">%s</span>'
+            % (WS_MARK % bg, mark, WS_NAME, name))
+    sm = SEARCH_LABEL.search(bar)
+    if sm:
+        opener = '<label for="kn-tg-search" class="kn-bar-search-open" aria-label="探す" title="探す" style="%s">%s</label>' % (ICON_BTN, SV18 % MAG)
+        closer = '<label for="kn-tg-search" class="kn-bar-search-close" aria-label="探すを閉じる" title="探すを閉じる" style="%s">%s</label>' % (ICON_BTN, SV18 % XX)
+        bar = bar[:sm.start()] + opener + sm.group(0) + closer + bar[sm.end():]
+    return s[:m.end()] + head + bar + s[end:]
+MOBILE_BAR_CSS = """/* kn-mobile-bar（D-147）：幅 767 以下の上の帯は画面の外枠と同じ（会社の印と名前・探す・お知らせ・自分のアイコン。いまの場所は出さない） */
+.kn-bar-ws,.kn-bar-ws-name,.kn-bar-search-open,.kn-bar-search-close{display:none}
+@media (max-width:767px){.kn-bar{gap:8px !important;padding:0 8px 0 16px !important}.kn-bar>nav[aria-label="いまの場所"]{display:none !important}.kn-bar-ws{display:grid}.kn-bar-ws-name{display:block}.kn-bar>span[style*="margin-left: auto"]{gap:0 !important}.kn-bar>span>label:has(input[type="search"]){display:none !important}.kn-bar-search-open{display:grid}.kn-bar>span>[aria-label^="お知らせ"]{width:44px !important;height:44px !important}.kn-bar-search-open:hover,.kn-bar-search-close:hover{background:#DDE2E9}
+body:has(#kn-tg-search:checked) .kn-bar>:not(span[style*="margin-left: auto"]),body:has(#kn-tg-search:checked) .kn-bar>span>:not(label){display:none !important}body:has(#kn-tg-search:checked) .kn-bar-search-open{display:none !important}body:has(#kn-tg-search:checked) .kn-bar>span[style*="margin-left: auto"]{flex:1;margin-left:0 !important;gap:4px !important}body:has(#kn-tg-search:checked) .kn-bar>span>label:has(input[type="search"]){display:flex !important;flex:1;width:auto !important;max-width:none !important;height:36px !important}body:has(#kn-tg-search:checked) .kn-bar>span>label:has(input[type="search"])>span:last-child{display:none}body:has(#kn-tg-search:checked) .kn-bar-search-close{display:grid}}
 """
+CSS = CSS + MOBILE_BAR_CSS
+# 絵ごとの幅 767 以下の決まり（足元の帯を下のタブ 60px の上に置く など）。kn-shell の塊の中に足すので、shellfix.py を何度流しても 1 回だけ（K-224：Create・K-226：TicketDetail）
+NARROW_BY_BOARD = {
+    "Create.dc.html": "/* kn-board-narrow（K-224）：足元の帯を下のタブ（60px）の上に置く */\n"
+                      "@media (max-width:767px){main>div[style*=\"position: sticky; bottom: 0\"]{bottom:60px !important}}\n",
+}
+# 一覧の絵（K-251：OnHome・Main・List）：見え方のタブは字を折り返さず 1 行のまま横に送る
+_LIST_NARROW = ("/* kn-board-narrow（K-251）：見え方のタブは字を折り返さず横に送る */\n"
+                "@media (max-width:767px){nav[aria-label=\"チケットの見え方\"]>a{white-space:nowrap;flex:none}}\n")
+NARROW_BY_BOARD.update({"OnHome.dc.html": _LIST_NARROW, "Main.dc.html": _LIST_NARROW, "List.dc.html": _LIST_NARROW})
+# 詳細の形の絵（K-226：詳細と帯の 7 枚・K-257 が同じ形にそろえた）。7 枚とも同じにする：帯の位置を TicketDetail とそろえる約束（K257-UI-013）を保つ
+DETAIL_BOARDS = ("TicketDetail", "StRunning", "StFailed", "StBefore", "StConfirmDone", "StDone", "StDelegated")
+# K-227：767 以下は帯の箱の左右も、カードの中のほかの行（article>div の左右 16px）と同じ 16px にそろえる（画面の外枠の
+#   .k-detail-bands と同じ）。箱の中の余白は、ほかの行の 16px に上書きされないよう箱の余白（10px 12px・12px 14px）のまま保つ
+BAND_NARROW = ('article>div:is([role="status"],[role="alert"])[style*="margin: 0 20px"]{margin-left:16px !important;margin-right:16px !important}'
+               'article>div:is([role="status"],[role="alert"])[style*="padding: 10px 12px"]{padding-left:12px !important;padding-right:12px !important}'
+               'article>div:is([role="status"],[role="alert"])[style*="padding: 12px 14px"]{padding-left:14px !important;padding-right:14px !important}')
+NARROW_BY_BOARD.update({
+    f"{b}.dc.html": "/* kn-board-narrow（K-226・K-227）：帯の箱の左右はカードの行と同じ 16px */\n"
+                    "@media (max-width:767px){" + BAND_NARROW + "}\n"
+    for b in DETAIL_BOARDS
+})
+# 必須の印「*」を項目名と同じ行に置く（K-225）。縦並び（flex の column）の label の中で、項目名の字と <b>*</b> が別々の段に割れて
+#   「種別」「*」「欄」の 3 段になっていた（絵の描き方の事故）。項目名と印を 1 つの span に包む。包んだ後は合わないので、何度流しても 1 回だけ
+REQ_INLINE_BOARDS = ("Create.dc.html",)
+REQ_INLINE = re.compile(r'(<label style="display: flex; flex-direction: column;[^"]*">)([^<]+?) (<b style="color: #B91C1C">\*</b>)')
+def req_inline(s):
+    return REQ_INLINE.sub(r"\1<span>\2 \3</span>", s)
 def section(f):
     ED = {"EdRule": "ai", "EdMemory": "ai", "EdClient": "clients", "EdContact": "clients", "EdMemberMenu": "company", "EdMemberRemove": "company", "EdGroup": "company", "EdApproval": "company", "EdSection": "company", "EdPC": "none", "EdMove": "tickets", "OnHome": "tickets", "EdKind": "company", "EdParent": "tickets", "EdTeach": "ai", "EdTypeChange": "tickets", "EdPlan": "company", "EdDeleteWs": "company", "EdLeaveWs": "none", "EdPasskey": "none", "EdInquiry": "none", "MbHelp": "none", "OnRoom": "ai", "OnKnowledge": "knowledge", "OnClients": "clients", "OnLoading": "tickets", "OnError": "tickets"}
     if f.replace(".dc.html", "") in ED: return ED[f.replace(".dc.html", "")]
@@ -117,11 +187,16 @@ def section(f):
     return "tickets"
 for path in sorted(glob.glob(P + "*.dc.html")):
     f = os.path.basename(path)
-    if f.startswith("Mobile"): continue
     s = open(path, encoding="utf-8").read()
+    if f.startswith("Mobile"):
+        s2 = narrow(s)
+        if s2 != s: open(path, "w", encoding="utf-8").write(s2)
+        continue
+    s = PHONE[0].sub(PHONE[1], s)
     if "kn-shell" in s: s = re.sub(r"\n/\* kn-shell.*?(?=</style>)", "\n", s, flags=re.S)
     s = re.sub(r"\n{2,}(?=</style>)", "\n", s, count=1)
-    s = s.replace("</style>", CSS + "</style>", 1)
+    s = s.replace("</style>", CSS + NARROW_BY_BOARD.get(f, "") + "</style>", 1)
+    if f in REQ_INLINE_BOARDS: s = req_inline(s)
     # root
     i = s.index("</helmet>"); j = s.index(">", s.index("<div", i))
     root = s[s.index("<div", i):j+1]
@@ -130,7 +205,10 @@ for path in sorted(glob.glob(P + "*.dc.html")):
     if "data-shell" not in nr: nr = nr.replace("<div ", "<div data-shell ", 1)
     inputs = '\n <input type="checkbox" id="kn-tg-nav" class="kn-tgc" aria-label="メニューを閉じる"><input type="checkbox" id="kn-tg-side" class="kn-tgc" aria-label="パネルを閉じる">'
     if 'id="kn-tg-nav"' in s: inputs = ""
+    if 'id="kn-tg-search"' not in s and 'class="kn-bar"' in s:   # スマホの帯の虫眼鏡で開く探す欄（D-147）
+        inputs += '<input type="checkbox" id="kn-tg-search" class="kn-tgc" aria-label="探す欄を開く">'
     s = s[:s.index("<div", i)] + nr + inputs + s[j+1:]
+    s = mobile_bar(s, f.startswith("Op"))
     # nav
     m = re.search(r' <nav aria-label="メニュー".*?</nav>\n', s, flags=re.S)
     if m: s = s[:m.start()] + (nav_ops(opsec(f)) if f.startswith("Op") else nav(section(f))) + s[m.end():]
@@ -154,3 +232,7 @@ try:
     import tokensnap; tokensnap.run()
 except Exception as e:
     print('edwire', e)
+
+# 最後に、shellfix が全部の画面に同じに掛けた所のうち、絵ごとに違うもの（承認待ちが空の絵のバー・「あとで」の絵のバー）を直す（K-219）。
+# ここで呼ぶので、shellfix.py だけを回し直しても戻らない
+import k219; k219.after_shellfix()

@@ -60,7 +60,14 @@ describe("登録 → 会社に属す → ログイン → 文脈", () => {
   });
   it("Bearer のトークンでテナント文脈が決まる（会社 a の担当者）", async () => {
     const r = await resolve()(bearer(token));
-    expect(r?.ctx).toEqual({ tenantId: S.tenantA, userId: S.staffA, role: "member", stepUpAt: null }); // ログインしただけでは本人確認の取り直しは無い
+    // ログインしただけでは本人確認の取り直しは無い。ログインの時刻（loginAt・部品のセッションの createdAt）は入る（K-308）
+    expect(r?.ctx).toEqual({
+      tenantId: S.tenantA,
+      userId: S.staffA,
+      role: "member",
+      stepUpAt: null,
+      loginAt: expect.any(Date),
+    });
   });
   it("トークンが無い・でたらめなら文脈は無い", async () => {
     expect(await resolve()(new Headers())).toBeNull();
@@ -89,12 +96,12 @@ describe("登録 → 会社に属す → ログイン → 文脈", () => {
     const live = await admin.query("select id from sessions where member_id = $1 and revoked_at is null", [S.staffA]);
     expect(live.rowCount).toBe(0);
   });
-  it("パスワード変更で全端末が失効する", async () => {
+  it("パスワード変更で、変えた今の画面のほかの端末が失効する（今の画面は残る・D-128.141・K-312）", async () => {
     const a = await auth.api.signInEmail({ body: { email, password } });
     const b = await auth.api.signInEmail({ body: { email, password } });
     await changePassword(auth, app, bearer(a.token), password, "another-long-passphrase-42");
     expect(await resolve()(bearer(b.token))).toBeNull();
-    expect(await resolve()(bearer(a.token))).toBeNull();
+    expect(await resolve()(bearer(a.token))).not.toBeNull();
     const back = await auth.api.signInEmail({ body: { email, password: "another-long-passphrase-42" } });
     expect(await resolve()(bearer(back.token))).not.toBeNull();
   });

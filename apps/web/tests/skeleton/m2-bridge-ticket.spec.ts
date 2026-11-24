@@ -39,7 +39,8 @@ const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000)
 async function openConnect(page: Page, from = "/tickets"): Promise<void> {
   const res = await page.goto(`/setup/bridge?from=${encodeURIComponent(from)}`);
   expect(res?.status()).toBe(200);
-  await expect(page.getByRole("heading", { level: 1, name: "PC をつなぐ" })).toBeVisible();
+  // 本文の h1 はキャンバスの字「PC と使った量」（K-220）。つなぐ小窓が開いている間は小窓の題「PC をつなぐ」
+  await expect(page.getByRole("heading", { level: 1, name: /^(PC と使った量|PC をつなぐ)$/ })).toBeVisible();
 }
 /** 画面に出ている接続コード（人が読んで Bridge の窓に入れるもの） */
 async function codeOnScreen(page: Page): Promise<string> {
@@ -67,10 +68,13 @@ async function connectByCode(page: Page, pc: TestPc): Promise<void> {
   await expect(liveOn(page)).toContainText(pc.label);
 }
 
-/** チケットの画面の「＋ チケットを作る」から作る → 詳細へ。できたチケットの id を返す */
+/** 左のメニューの「チケットを作る」から作る → 詳細へ。できたチケットの id を返す（見出しの帯には主ボタンを置かない・K-138） */
 async function createTicket(page: Page, me: Newcomer, title: string): Promise<string> {
   await page.goto("/tickets");
-  await page.getByRole("button", { name: "＋ チケットを作る" }).click();
+  await page
+    .getByRole("navigation", { name: "メニュー", exact: true })
+    .getByRole("button", { name: "チケットを作る" })
+    .click();
   await expect(page.getByRole("region", { name: "チケットを作る" })).toBeVisible();
   await page.getByRole("textbox", { name: "題名", exact: true }).fill(title);
   await page.getByRole("combobox", { name: "担当者" }).click();
@@ -275,5 +279,8 @@ test("K58-M2-07 使い始めの手順：つなぐ前は入口が「PC をつな�
   await page.goto("/setup/bridge");
   await expect(liveOn(page), "済んだ段の画面に戻っても、つながったまま").toBeVisible();
   await page.goto("/tickets");
-  await expect(page.getByRole("button", { name: "＋ チケットを作る" }), "チケットの画面は手順の門の外").toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "メニュー", exact: true }).getByRole("button", { name: "チケットを作る" }),
+    "チケットの画面は手順の門の外",
+  ).toBeVisible();
 });

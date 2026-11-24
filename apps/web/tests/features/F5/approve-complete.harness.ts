@@ -307,7 +307,13 @@ export async function mockApi(
       m.stepUps.push(req.postDataJSON() as Record<string, unknown>);
       reply = await m.on.stepUp(req);
     } else if (/\/me$/.test(p))
-      reply = { status: 200, body: { data: { id: ME, display_name: "高本", roles: ["member"], name: "高本" } } };
+      // 役は role_id で読む（分からない役は外枠が項目を出さない・K-138）
+      reply = {
+        status: 200,
+        body: {
+          data: { id: ME, member_id: ME, display_name: "高本", role_id: "owner", roles: ["member"], name: "高本" },
+        },
+      };
     else reply = { status: 200, body: { data: [], meta: { limit: 50 } } };
     await route.fulfill({ status: reply.status, contentType: "application/json", body: JSON.stringify(reply.body) });
   });
@@ -333,16 +339,18 @@ export async function missingInMain(page: Page, rows: SpecRow[], extra: SpecRow[
 }
 /** 左のメニューの「承認待ち」の数。外枠は K-60 の前の外枠（D-128.151・lib/nav.legacy）で、承認待ちは「仕事」のまとまりの中（閉じている）。
  *  まとまりを開いてから、その中の「承認待ち」のリンクの数を見る。左のメニューが出る幅（1440）だけで見る（狭い幅の下のタブは前の外枠の並び） */
+/** 1440 の左のメニュー（新しい外枠・D-143.1）の「承認待ち」の数の印が n */
 export const menuCount = async (page: Page, n: number) => {
-  const group = page.getByRole("button", { name: /^仕事/ });
-  if ((await group.getAttribute("aria-expanded")) === "false") await group.click();
-  await expect(page.getByRole("link", { name: new RegExp(`承認待ち\\s*${n}`) })).toBeVisible();
+  const item = page.getByRole("navigation", { name: "メニュー", exact: true }).getByRole("link", { name: /^承認待ち/ });
+  await expect(item.locator(".k-nav-badge")).toHaveText(String(n));
 };
 export const openQueue = async (page: Page, width = 1440) => {
   await page.setViewportSize({ width, height: 1000 });
   const res = await page.goto("/approvals");
   expect(res?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1, name: /承認待ち/ })).toBeVisible();
+  // 見出しは一覧を読む前から出る。最初の読み込みが終わる（読み込み中が消える）まで待ってから、試験が口の答えを差し替える（K-138）
+  await expect(page.locator('#k-main [aria-busy="true"]')).toHaveCount(0);
 };
 export const openTicket = async (page: Page, width = 1440) => {
   await page.setViewportSize({ width, height: 1000 });
@@ -401,3 +409,30 @@ export const titleLink = (id: string, title: string, ticketId: string) =>
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/tickets/${ticketId}$`));
   });
+
+// ---- 実行の一覧の答えを待つ道具（K-247）----
+// 試験が開いた直後・時計を進めた直後に口の答え（m.on.ticket）を替えると、まだ届いていない実行の一覧の答えが替えた後の答えで帰り、
+// 帯が替わって押す前にボタンが消える（遅い台で起きる揺れ）。答えを替える行は、この道具で開く・進める
+const RUNS_PATH = `/api/v1/tickets/${TICKET}/runs`;
+const isRuns = (req: Request) => new URL(req.url()).pathname === RUNS_PATH;
+/** 開いた後、実行の一覧の最初の答えが届くまで返らない（一覧を握ったまま開く行は openTicket のまま） */
+export const openTicketSettled = async (page: Page, width = 1440): Promise<void> => {
+  const read = page.waitForResponse((r) => isRuns(r.request()));
+  await openTicket(page, width);
+  await read;
+};
+/** 時計を 3 秒進め、進めた後に出た実行の一覧の問い合わせの答えが届くまで返らない（進める前から飛んでいた答えでは返らない）。
+ *  一覧が 3 秒ごとに読み直している間（走っている実行がある・任せた直後）だけ使う */
+export const tickSettled = async (page: Page): Promise<void> => {
+  const asked = new Promise<Request>((resolve) => {
+    const on = (req: Request) => {
+      if (!isRuns(req)) return;
+      page.off("request", on);
+      resolve(req);
+    };
+    page.on("request", on);
+  });
+  await page.clock.fastForward(3_000);
+  const req = await asked;
+  await req.response();
+};

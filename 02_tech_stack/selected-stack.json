@@ -259,6 +259,7 @@
      "worker": null,
      "ingestion": null,
      "database": "Supabase（東京・無料枠。顧客のデータを入れる前に Pro）",
+     "function_region": "hnd1（東京・DB と同じ場所。口は build-vercel.mjs が書く関数の設定 .vc-config.json の regions・画面は vercel.json の regions・決まりは scripts/ci/staging_region.json）",
      "secrets_env": "Vercel の環境変数（本番用と Preview 用・Sensitive）",
      "vault": "Infisical（クラウド・無料枠）。起動時に入れるか確かめる（D-101.1・D-101.4）",
      "polling": "Bridge の問い合わせ 1 回で生存を兼ねる。動いている最中だけ最長 20 秒待ち受け、それ以外は 5 秒あける（D-097.4）",
@@ -839,6 +840,18 @@
   },
   "@better-auth/utils": {
    "for": "ログインの部品の中の道具",
+   "register": "stack.auth.service"
+  },
+  "@better-auth/passkey": {
+   "for": "パスキーで入る（ログインの部品のパスキー。中で @simplewebauthn/server・K-304・D-128.91）",
+   "register": "stack.auth.service"
+  },
+  "@simplewebauthn/browser": {
+   "for": "パスキーを足す・パスキーで本人確認を取り直す画面の端末の手順（startRegistration・startAuthentication。部品 @better-auth/passkey の中と同じ版・チャレンジを頭で受け渡すため部品の addPasskey を使わない・K-318）",
+   "register": "stack.auth.service"
+  },
+  "@simplewebauthn/server": {
+   "for": "パスキーの応答の確かめ（署名の回数が戻ったときに、ほかが正しいかを部品と同じ道具で見る・K-304。部品 @better-auth/passkey の中と同じ版）",
    "register": "stack.auth.service"
   },
   "@eslint/js": {

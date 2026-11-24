@@ -9,22 +9,16 @@ import { createAuth } from "@kaname/auth";
 import { createDeviceResolver, createSessionResolver } from "@kaname/auth/resolver";
 import { mailTag } from "@kaname/auth/signup";
 import { withDevice } from "./middleware/tenant.js";
-import { bridgeHooks } from "./hooks/bridge.js";
-import { ticketHooks } from "./hooks/tickets.js";
-import { delegateHooks } from "./hooks/delegate.js";
-import { approveHooks } from "./hooks/approve-complete.js";
+import { HOOK_MODULES } from "./hooks/all.generated.js";
+import { buildHooks } from "./hooks/registry.js";
 import { ObjectStore, s3Client, s3Driver, s3Presigner, type StorageDriver } from "@kaname/storage";
 import { createApp } from "./app.js";
+import { edgeRequest } from "./edge.js";
 import { authExt } from "./auth/ext.js";
 import { InfisicalVault, MemoryVault, SecretsGateway, type Vault } from "@kaname/secrets";
 import { resendMail, signedMail, type MailLike } from "@kaname/notify";
 import { ActionGateway, RateLimiter } from "@kaname/actions";
 import { assertApiStartup } from "./startup.js";
-import { agentHooks } from "./hooks/agent.js";
-import { authHooks } from "./hooks/auth.js";
-import { signupHooks } from "./hooks/signup.js";
-import { verifyEmailHooks } from "./hooks/verify-email.js";
-import { consentTermsHooks } from "./hooks/consent-terms.js";
 import { nearLimitNotifier } from "./ops-alert.js";
 
 export interface BootOptions {
@@ -133,6 +127,8 @@ export async function bootApi(config: Config, o: BootOptions = {}): Promise<Boot
     await close();
     throw e;
   }
+  // 口の工場に渡す材料（apps/api/src/hooks/registry.ts の HookDeps）
+  const hookDeps = { auth, appPool, authPool, repo, actions, objects, secrets, config, ...(mailer ? { mailer } : {}) };
   const app = createApp({
     version: o.version ?? "0.1.0",
     repo,
@@ -141,25 +137,13 @@ export async function bootApi(config: Config, o: BootOptions = {}): Promise<Boot
     resolve: withDevice(createSessionResolver(auth, appPool), createDeviceResolver(appPool)),
     authExt: authExt({ auth, appPool, authPool, repo, secrets, objects, config, hub, ...(mailer ? { mailer } : {}) }),
     corsOrigin: config.webOrigins.join(","),
+    // 確かめの口（K-262・staging の確かめの間だけ）。既定は閉じる
+    edgeEcho: config.edgeEcho === true,
     // 会話・記憶の契約の口は画面の口と同じ本体を通す。本人確認の取り直しはログインの部品に頼る（K-19）。登録は K-51、確認のリンクで確定するのは K-52、規約の今の版と同意は K-53
     contract: {
-      hooks: {
-        ...agentHooks(appPool),
-        ...authHooks(auth, appPool),
-        ...signupHooks({ authPool, repo, actions, ...(mailer ? { mailer } : {}), config }),
-        ...verifyEmailHooks({ auth, authPool, appPool, repo, ...(mailer ? { mailer } : {}), config }),
-        ...consentTermsHooks({ appPool }),
-        ...bridgeHooks({
-          appPool,
-          release: { dir: config.bridgeReleaseDir ?? "", base: config.bridgeReleaseBase ?? "" },
-          objects,
-        }),
-        ...ticketHooks(appPool),
-        // AI に任せる（K-62）。getTicket は K-60 の詳細に can.delegate を足したものに置き換わる
-        ...delegateHooks(appPool),
-        // 承認して完了する（K-63 の孫）。K-161 は承認待ちの一覧と 1 件・K-162 は承認する
-        ...approveHooks(appPool),
-      },
+      // 口の振る舞いは apps/api/src/hooks の各ファイルの register（作り手の一覧 all.generated.ts・K-326）。
+      //   getTicket は K-60 の詳細に can.delegate を足したもの（delegate の register が replaces で差し替える）
+      hooks: buildHooks(HOOK_MODULES, hookDeps, "server"),
     },
   });
   return { app, report, close };
@@ -175,8 +159,9 @@ export async function startServer(config: Config, o: BootOptions = {}): Promise<
   const booted = await bootApi(config, o);
   // listen が終わってから返す（port 0 なら実際に取れた口を返す。閉じるのも listen 後）
   const { server, port } = await new Promise<{ server: ServerType; port: number }>((resolve) => {
-    const srv = serve({ fetch: booted.app.fetch, port: config.port, hostname: "0.0.0.0" }, (info) =>
-      resolve({ server: srv, port: info.port }),
+    const srv = serve(
+      { fetch: (req) => booted.app.fetch(edgeRequest(req, config.edgeSecret)), port: config.port, hostname: "0.0.0.0" },
+      (info) => resolve({ server: srv, port: info.port }),
     );
   });
   return {

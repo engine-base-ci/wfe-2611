@@ -34,7 +34,8 @@ test("USH-00-017 はじめの設定を 1 つも通していない人は、ログ
   await loginAs(page, u.token);
   await page.goto("/");
   await expect(page).toHaveURL(/\/setup\/bridge$/, { timeout: 15_000 });
-  await expect(page.locator("h1")).toHaveText("自分のPCをつなぐ");
+  // /setup/bridge の見出しは K-220 から「PC と使った量」。PC が無いときは K-230 のつなぐ小窓の題「PC をつなぐ」が読み上げの h1
+  await expect(page.getByRole("heading", { level: 1, name: /^(PC と使った量|PC をつなぐ)$/ })).toBeVisible();
   // 飛ばす出口（あとでやる）は出さない
   await expect(page.getByRole("button", { name: /あとでやる/ })).toHaveCount(0);
 });
@@ -56,7 +57,7 @@ test("USH-00-019 通していない人が先の段の画面を直接開くと、
   await loginAs(page, u.token);
   await page.goto("/settings/credentials"); // 段 4
   await expect(page).toHaveURL(/\/onboard\/interview$/, { timeout: 15_000 });
-  await expect(page.getByRole("heading", { name: "ログイン情報を預ける" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "預けたログイン情報" })).toHaveCount(0); // K-356：新しい画面の見出し
 });
 
 test("USH-00-020 いま開いている画面がその段そのものなら通す", async ({ page }) => {
@@ -65,7 +66,7 @@ test("USH-00-020 いま開いている画面がその段そのものなら通す
   await markStep(u.memberId, 3);
   await loginAs(page, u.token);
   await page.goto("/settings/credentials"); // 段 4＝次にやる段
-  await expect(page.locator("h1")).toHaveText("ログイン情報を預ける", { timeout: 15_000 });
+  await expect(page.getByRole("heading", { level: 1, name: "預けたログイン情報" })).toBeVisible({ timeout: 15_000 }); // K-356：新しい画面の見出し
 });
 
 test("USH-00-021 進み具合は戻らない（前の段を開き直しても記録は下がらない）", async ({ page }) => {

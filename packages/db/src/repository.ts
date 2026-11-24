@@ -1,7 +1,7 @@
 // 関門 C2：業務ロジックが DB に触る唯一の入口 repository.<table>.<op>(input, ctx)。
 // ここで 1 回だけやること：テナント文脈（withTenant）・監査列（created_by/updated_by）・論理削除の強制・識別子の許可リスト（文字列連結の禁止 G10）・UUID v7。
 import type pg from "pg";
-import { withTenant, type TenantContext } from "./context.js";
+import { withRequest, withTenant, type TenantContext } from "./context.js";
 import { uuidv7 } from "./id.js";
 
 /** 触ってよい表（migration で作った表だけ。無い表は起動時に拒否） */
@@ -200,6 +200,11 @@ export class Repository {
     if (missing.length) throw new Error(`表が無い（migration 未適用）: ${missing.join(", ")}`);
   }
 
+  /** 要求の取引（K-234）：fn の中の withTenant（このプール・同じ文脈）を 1 本の接続・1 つの取引にまとめる。最初の withTenant で開く */
+  inRequest<T>(ctx: TenantContext, fn: () => Promise<T>): Promise<T> {
+    return withRequest(this.pool, ctx, fn);
+  }
+
   /** 表にその列があるか（init 後）。関門の外から列の有無で分岐するとき用 */
   hasColumn(name: TableName, column: string): boolean {
     return this.columns.get(name)?.has(column) ?? false;
@@ -246,6 +251,16 @@ export class Repository {
     return withTenant(this.pool, ctx, async (c) => {
       const r = await c.query<{ ok: boolean }>("select app.is_admin(app.user_id()) as ok");
       return r.rows[0]?.ok === true;
+    });
+  }
+
+  /** 会社から抜けた人か（members.deleted_at・D-131.7 ②・K-166）。行の守りの外で members を引く関数（app.member_left）を 1 回呼ぶ。
+   *  口の共通の入口が、行に結ぶ確かめより前に見る（抜けた人は 404 でなく 403）。メンバーでない役（運営・取引先・PC の印）は見ない */
+  async memberLeft(ctx: TenantContext): Promise<boolean> {
+    if (ctx.role !== "member" || !ctx.userId || !ctx.tenantId) return false;
+    return withTenant(this.pool, ctx, async (c) => {
+      const r = await c.query<{ gone: boolean }>("select app.member_left() as gone");
+      return r.rows[0]?.gone === true;
     });
   }
 

@@ -8,23 +8,47 @@ import { Eye, EyeOff } from "lucide-react";
 interface Common {
   label: ReactNode;
   description?: ReactNode;
+  /** 項目名の横の括弧書きの補足（K-255・キャンバスの AuthSignup）。項目名の外に置き、読み上げの名前は項目名のまま。
+   *  欄の説明として aria-describedby でつなぐ。括弧（）は部品が付ける */
+  hint?: ReactNode;
   /** 項目の理由（サーバーの 422 か、画面での確かめ）。あれば赤く出す */
   error?: string | null | undefined;
   required?: boolean;
   name: string;
+  /** 大きさ（K-218）：md＝作業の画面（既定・13px）・lg＝入口の画面（高さ 42・14px・項目名 500） */
+  size?: "md" | "lg";
 }
 
-function Frame({ label, description, error, required, name, children }: Common & { children: ReactNode }) {
+function Frame({
+  label,
+  description,
+  hint,
+  error,
+  required,
+  name,
+  size = "md",
+  children,
+}: Common & { children: ReactNode }) {
+  const head = (
+    <Field.Label className="k-label">
+      {label}
+      {required ? (
+        <span className="k-req" aria-hidden="true">
+          *
+        </span>
+      ) : null}
+    </Field.Label>
+  );
   return (
-    <Field.Root className="k-field" name={name} invalid={Boolean(error)}>
-      <Field.Label className="k-label">
-        {label}
-        {required ? (
-          <span className="k-req" aria-hidden="true">
-            *
-          </span>
-        ) : null}
-      </Field.Label>
+    <Field.Root className="k-field" data-size={size} name={name} invalid={Boolean(error)}>
+      {hint ? (
+        <div className="k-label-row">
+          {head}
+          <Field.Description className="k-hint">（{hint}）</Field.Description>
+        </div>
+      ) : (
+        head
+      )}
       {children}
       {description ? <Field.Description className="k-desc">{description}</Field.Description> : null}
       {error ? (
@@ -36,19 +60,35 @@ function Frame({ label, description, error, required, name, children }: Common &
   );
 }
 
-export type TextFieldProps = Common & Omit<InputHTMLAttributes<HTMLInputElement>, "name" | "required">;
-export function TextField({ label, description, error, required, name, ...input }: TextFieldProps) {
+export type TextFieldProps = Common & Omit<InputHTMLAttributes<HTMLInputElement>, "name" | "required" | "size">;
+export function TextField({ label, description, hint, error, required, name, size, ...input }: TextFieldProps) {
   return (
-    <Frame label={label} description={description} error={error} required={required} name={name}>
+    <Frame
+      label={label}
+      description={description}
+      hint={hint}
+      error={error}
+      required={required}
+      name={name}
+      size={size}
+    >
       <Field.Control className="k-input" required={required} aria-required={required || undefined} {...input} />
     </Frame>
   );
 }
 
 export type TextAreaProps = Common & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "name" | "required">;
-export function TextArea({ label, description, error, required, name, ...area }: TextAreaProps) {
+export function TextArea({ label, description, hint, error, required, name, size, ...area }: TextAreaProps) {
   return (
-    <Frame label={label} description={description} error={error} required={required} name={name}>
+    <Frame
+      label={label}
+      description={description}
+      hint={hint}
+      error={error}
+      required={required}
+      name={name}
+      size={size}
+    >
       <Field.Control
         render={<textarea />}
         className="k-input"
@@ -62,10 +102,18 @@ export function TextArea({ label, description, error, required, name, ...area }:
 
 export type PasswordFieldProps = Omit<TextFieldProps, "type">;
 /** パスワード（D-087）：既定は隠す。押すと見え、もう一度押すと隠れる。読み上げの名前と aria-pressed も一緒に変わる。的は 24px 以上 */
-export function PasswordField({ label, description, error, required, name, ...input }: PasswordFieldProps) {
+export function PasswordField({ label, description, hint, error, required, name, size, ...input }: PasswordFieldProps) {
   const [shown, setShown] = useState(false);
   return (
-    <Frame label={label} description={description} error={error} required={required} name={name}>
+    <Frame
+      label={label}
+      description={description}
+      hint={hint}
+      error={error}
+      required={required}
+      name={name}
+      size={size}
+    >
       <div className="k-pw">
         <Field.Control
           className="k-input"

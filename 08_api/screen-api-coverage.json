@@ -1,10 +1,10 @@
 {
  "version": "v3.1",
  "skill": "api-design",
- "frozen_at": "2026-11-13",
+ "frozen_at": "2026-11-23",
  "summary": {
-  "total_screens": 36,
-  "total_apis": 365,
+  "total_screens": 37,
+  "total_apis": 369,
   "coverage_rate": 1.0,
   "uncovered_screens": [],
   "static_screens": [
@@ -88,6 +88,11 @@
      "role": "action",
      "endpoint": "POST /api/v1/auth/invitations/:token/accept",
      "act": "A96"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/auth/invitations/:token/resend-request",
+     "act": "A03"
     }
    ],
    "transitions": [],
@@ -142,6 +147,11 @@
     {
      "role": "action",
      "endpoint": "PATCH /api/v1/me/password",
+     "act": "A97"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/me/password",
      "act": "A97"
     },
     {
@@ -361,6 +371,16 @@
      "role": "data_fetch",
      "endpoint": "GET /api/v1/bridge/files/:ref",
      "act": "A104"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/bridge/devices/:id/browser-check",
+     "act": "A09"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/bridge/browser",
+     "act": "A09"
     }
    ],
    "transitions": [
@@ -866,11 +886,6 @@
      "role": "action",
      "endpoint": "POST /api/v1/clones/me/activity/export",
      "act": "A53"
-    },
-    {
-     "role": "action",
-     "endpoint": "POST /api/v1/action_runs/:id/retry",
-     "act": "A57"
     },
     {
      "role": "action",
@@ -2235,8 +2250,18 @@
     },
     {
      "role": "data_fetch",
+     "endpoint": "GET /api/v1/tickets",
+     "act": "A99"
+    },
+    {
+     "role": "data_fetch",
      "endpoint": "GET /api/v1/scopes/:id/overview",
      "act": "A58"
+    },
+    {
+     "role": "data_fetch",
+     "endpoint": "GET /api/v1/me",
+     "act": "A74"
     },
     {
      "role": "data_fetch",
@@ -2350,7 +2375,7 @@
     },
     {
      "role": "action",
-     "endpoint": "PATCH /api/v1/tickets/:id/sections/:key",
+     "endpoint": "PATCH /api/v1/tickets/:id/body",
      "act": "A101"
     },
     {
@@ -2615,7 +2640,7 @@
     },
     {
      "role": "data_fetch",
-     "endpoint": "GET /api/v1/class_axes",
+     "endpoint": "GET /api/v1/ticket-fields",
      "act": "A103"
     },
     {
@@ -2632,6 +2657,11 @@
      "role": "data_fetch",
      "endpoint": "GET /api/v1/clients",
      "act": "A103"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/tickets/:id/timeline/seen",
+     "act": "A107"
     }
    ],
    "transitions": [],
@@ -3177,6 +3207,21 @@
    "coverage_status": "STATIC",
    "missing": [],
    "static_reason": "規約・プライバシーポリシーの文面は、ひな形（apps/web/content/legal/<kind>-v<版>.md）と設定（legalValues）だけで埋め、DB も API も読まない。画面だけを立ち上げる CI の段でも開け、?v= で古い版も出せるようにするため。今の版の名前と url は、リンクを出す登録の画面と同意し直しの画面が getCurrentTerms で取る"
+  },
+  {
+   "screen_id": "help",
+   "screen_name": "困ったとき",
+   "mock_path": null,
+   "required_apis": [
+    {
+     "role": "data_fetch",
+     "endpoint": "GET /api/v1/auth/service-status",
+     "act": "A135"
+    }
+   ],
+   "transitions": [],
+   "coverage_status": "OK",
+   "missing": []
   },
   {
    "screen_id": "portal",

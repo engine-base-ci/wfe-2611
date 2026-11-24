@@ -16,11 +16,11 @@ import {
   setupStep,
   sha256,
   signupViaApi,
-  totp,
   uniqEmail,
   mailTag,
 } from "../_lib/api";
 import { startAgentBridge, type AgentBridge } from "../_lib/agent-bridge";
+import { ownIp } from "../_lib/newcomer";
 
 let bridges: AgentBridge[] = [];
 test.beforeEach(({ page }) => hideRealBridge(page));
@@ -223,9 +223,9 @@ test("SCR-PASSWORD-RESET-037 SCR-PASSWORD-RESET-035 ボタン「再設定メー�
   await expect(page.locator("[data-state='n']")).toBeVisible();
   await page.getByLabel("メールアドレス").fill(ok.email);
   await page.getByRole("button", { name: "再設定メールを送る" }).click();
-  await expect(page.locator("[data-state='s'] h1")).toHaveText("送りました");
+  await expect(page.locator("[data-state='s'] h1")).toHaveText("パスワードを作り直す");
   const readLog = () => readFileSync(process.env["KANAME_API_LOG"]!, "utf8");
-  await expect.poll(() => readLog().includes(`（reset → ${ok.email}）`), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => readLog().includes(`（reset → ${mailTag(ok.email)}）`), { timeout: 15_000 }).toBe(true);
   // 送出先が拒む宛先（登録はある）
   const email = rejectedEmail();
   await signupViaApi("拒まれる再設定の社", email);
@@ -254,22 +254,22 @@ test("SCR-LOGIN-037 ボタン「ログイン」：通常は正しい組み合わ
   await expect(page.locator("form[data-state='n']")).toBeVisible();
   await page.getByLabel("メールアドレス").fill(u.email);
   await page.getByLabel("パスワード", { exact: true }).fill("wrong-password-000");
-  await page.getByRole("button", { name: "ログイン" }).click();
+  await page.getByRole("button", { name: "次へ", exact: true }).click();
   await expect(page.locator("form[data-state='e']")).toContainText("あと 4 回で 15 分ロックします");
   expect(await page.evaluate(() => window.localStorage.getItem("kaname.token")), "失敗では入らない").toBeFalsy();
   // 状態「失敗」から正しいパスワードで押す
   await page.getByLabel("パスワード", { exact: true }).fill(PW);
-  await page.getByRole("button", { name: "ログイン" }).click();
+  await page.getByRole("button", { name: "次へ", exact: true }).click();
   await page.waitForURL(HOME_RE, { timeout: 30_000 });
   expect(await page.evaluate(() => window.localStorage.getItem("kaname.token"))).toBeTruthy();
 });
 
-test("SCR-INVITE-ACCEPT-026 ボタン「参加する」：担当者として・閲覧のみとして、どちらも押すとその役割の会員が 1 人でき、はじめの設定へ進む", async ({
+test("SCR-INVITE-ACCEPT-026 ボタン「参加する」：担当者として・閲覧のみとして、どちらも押すとその役割の会員が 1 人でき、付けるまで進めないの画面へ進む（K-335 で契約の口と段 3 の部品に載せ替え・切る段で替えた）", async ({
   page,
 }) => {
-  for (const [role, state] of [
-    ["staff", "n"],
-    ["viewer", "r4"],
+  for (const [role, membership] of [
+    ["staff", "member"],
+    ["viewer", "viewer"],
   ] as const) {
     const boss = await signupViaApi("招く会社");
     const token = randomBytes(24).toString("base64url");
@@ -278,19 +278,21 @@ test("SCR-INVITE-ACCEPT-026 ボタン「参加する」：担当者として・�
       "insert into invitations (tenant_id, email, role_id, token_hash, expires_at, created_by) values ($1, $2, $3, $4, now() + interval '7 days', $5)",
       [boss.tenantId, email, role, sha256(token), boss.memberId],
     );
+    // 下見の口は 10 回／分／IP（K-331）。同じ回の CI でほかの招待の試験と続けて流れるので、別の IP の頭を付ける（口の答えは作らない）
+    await ownIp(page.context(), 35);
     await page.goto(`/invite/${token}`);
-    await expect(page.locator(`form[data-state='${state}']`)).toBeVisible({ timeout: 15_000 });
-    await page.getByLabel("お名前").fill(role === "staff" ? "担当 太郎" : "閲覧 花子");
+    await expect(page.locator("form[data-auth='invite'][data-state='new']")).toBeVisible({ timeout: 15_000 });
+    await page.getByLabel("名前").fill(role === "staff" ? "担当 太郎" : "閲覧 花子");
     await page.getByLabel("パスワード", { exact: true }).fill(PW);
     await page.getByRole("button", { name: "参加する" }).click();
-    // K-55（招待の画面の中で同意を取る）までは、招待で入った人は今の版に同意していないので、同意し直しの画面に移る（K-53・D-128.137）
-    await expect(page).toHaveURL(/\/login\?step=terms/, { timeout: 20_000 });
+    // 入り方は登録と同じ：参加の後は「付けるまで進めない」（answer=becc3d3aa526 ①）。規約は画面の中で同意（続けると同意）
+    await expect(page).toHaveURL(/\/mfa-setup/, { timeout: 20_000 });
     expect(
-      await count("select count(*)::int as n from members where tenant_id = $1 and role_id = $2", [
-        boss.tenantId,
-        role,
-      ]),
-      `${role} が 1 人`,
+      await count(
+        "select count(*)::int as n from tenant_memberships where tenant_id = $1 and role = $2 and status = 'active'",
+        [boss.tenantId, membership],
+      ),
+      `${role} が所属 ${membership} で 1 人`,
     ).toBe(1);
     const inv = await admin<{ m: string | null }>(
       "select accepted_member_id as m from invitations where token_hash = $1",
@@ -299,30 +301,6 @@ test("SCR-INVITE-ACCEPT-026 ボタン「参加する」：担当者として・�
     expect(inv[0]!.m, "招待は受けた印（参加した会員）が付く").not.toBeNull();
     await page.evaluate(() => window.localStorage.clear());
   }
-});
-
-test("SCR-MFA-SETUP-032 ボタン「登録する」（状態 登録）：今の 6 桁を入れて押すと 2 段階が有効になり、回復コードの状態へ進む（DB に印が付く）", async ({
-  page,
-}) => {
-  const u = await signupViaApi();
-  await loginAs(page, u.token);
-  await page.goto("/mfa-setup");
-  await page.getByLabel("パスワード", { exact: true }).fill(PW);
-  await page.getByRole("button", { name: "認証アプリを登録する" }).click();
-  const secret = (await page.locator("[data-totp-secret]").textContent({ timeout: 15_000 }))!.replace(/\s+/g, "");
-  const before = await admin<{ on: boolean | null }>(
-    'select "twoFactorEnabled" as on from kaname_auth."user" where id = $1',
-    [u.userId],
-  );
-  expect(before[0]!.on ?? false, "押す前は無効").toBe(false);
-  await page.getByLabel("アプリに出た6桁").fill(totp(secret));
-  await page.getByRole("button", { name: "登録する" }).click();
-  await expect(page.locator("[data-state='rc'] h1")).toHaveText("回復コードを保管してください", { timeout: 15_000 });
-  const after = await admin<{ on: boolean | null }>(
-    'select "twoFactorEnabled" as on from kaname_auth."user" where id = $1',
-    [u.userId],
-  );
-  expect(after[0]!.on, "押すと有効になる").toBe(true);
 });
 
 // =====================================================================================
@@ -520,7 +498,7 @@ test("SCR-ONBOARD-DRAFT-062 「これでいく（次：4. ログイン情報）�
   await expect(go).toBeEnabled();
   await go.click();
   await expect(page).toHaveURL(/\/settings\/credentials$/);
-  await expect(page.locator("h1")).toHaveText("ログイン情報を預ける");
+  await expect(page.getByRole("heading", { level: 1, name: "預けたログイン情報" })).toBeVisible(); // K-356：新しい画面の見出し
   expect((await admin<{ s: number }>("select setup_step as s from members where id = $1", [u.memberId]))[0]!.s).toBe(3);
   // たたき台 の状態からも
   await page.goto("/onboard/draft");
@@ -703,71 +681,6 @@ test("SCR-ONBOARD-DRAFT-063 SCR-ONBOARD-DRAFT-064 ボタン「Opus 5.5」「中�
   expect({ model: j.model, effort: j.effort }).toEqual({ model: "claude-opus-5-5", effort: "medium" });
 });
 
-// =====================================================================================
-// ログイン情報を預ける（T-U-10）
-// =====================================================================================
-
-/** 追加する → サービス → 入力 → 保存する。預けたものが 1 件増える */
-async function addCredential(page: Page, service: string) {
-  await page.getByLabel("サービス").fill(service);
-  await page.getByRole("button", { name: "ログイン情報を入れる" }).click();
-  await expect(page.locator("[data-state='i']")).toContainText(`${service} のログイン情報`);
-  await page.getByLabel("メールアドレス（ログイン名）").fill("me@example.com");
-  await page.getByLabel("パスワード", { exact: true }).fill("S3cret-Plain!");
-  await page.getByRole("button", { name: "保存する" }).click();
-  await expect(page.locator("[data-state='n']")).toContainText(service, { timeout: 15_000 });
-}
-
-test("SCR-CREDENTIALS-051 ボタン「保存する」（入力・空）：空の状態から入れて押すと預けたものに並び（DB は預かり先の番号だけ）、2 件目も入力から押すと増える", async ({
-  page,
-}) => {
-  const u = await signupViaApi();
-  await setupStep(u.memberId, 3);
-  await loginAs(page, u.token);
-  await page.goto("/settings/credentials");
-  await expect(page.locator("[data-state='ge']")).toBeVisible({ timeout: 15_000 });
-  await page.locator("[data-state='ge']").getByRole("button", { name: "追加する" }).click();
-  await addCredential(page, "保存テスト社");
-  expect(
-    await count("select count(*)::int as n from credentials where tenant_id = $1 and vault_ref like 'sec_%'", [
-      u.tenantId,
-    ]),
-  ).toBe(1);
-  await page.locator("[data-state='n']").getByRole("button", { name: "追加する" }).click();
-  await addCredential(page, "二件目社");
-  expect(await count("select count(*)::int as n from credentials where tenant_id = $1", [u.tenantId])).toBe(2);
-  await page.reload();
-  await expect(page.locator("[data-state='n']")).toContainText("二件目社", { timeout: 15_000 });
-});
-
-test("SCR-CREDENTIALS-056 SCR-CREDENTIALS-050 「次へ：5. テスト」（預けたもの・追加する・入力）：はじめの設定 4 を通した後は下の帯の「次へ：5. テスト」がどの状態でも押せ、5 テストで動かす（/onboard/testrun）に移る（「Kaname を開く」は 5 ができたので無い）", async ({
-  page,
-}) => {
-  const u = await signupViaApi();
-  await setupStep(u.memberId, 3);
-  await loginAs(page, u.token);
-  await page.goto("/settings/credentials");
-  await expect(page.locator("[data-state='ge']")).toBeVisible({ timeout: 15_000 });
-  await page.locator("[data-state='ge']").getByRole("button", { name: "追加する" }).click();
-  await addCredential(page, "開く前の社"); // 1 件預けると段 4 を通す（D-089）
-  const go = page.locator("[data-wiz-next-go]");
-  for (const state of ["n", "a", "i"] as const) {
-    await page.goto("/settings/credentials");
-    await expect(page.locator("[data-state='n']")).toBeVisible({ timeout: 15_000 });
-    if (state !== "n") {
-      await page.locator("[data-state='n']").getByRole("button", { name: "追加する" }).click();
-      await expect(page.locator("[data-state='a']")).toBeVisible();
-      if (state === "i") {
-        await page.getByLabel("サービス").fill("入力中の社");
-        await page.getByRole("button", { name: "ログイン情報を入れる" }).click();
-        await expect(page.locator("[data-state='i']")).toBeVisible();
-      }
-    }
-    await expect(go).toHaveText(/次へ：5\. テスト/);
-    await expect(go).toBeEnabled();
-    await expect(page.getByRole("link", { name: "Kaname を開く" })).toHaveCount(0);
-    await go.click();
-    await page.waitForURL(/\/onboard\/testrun/, { timeout: 20_000 });
-    await expect(page.locator("h1")).toHaveText("テストで動かす");
-  }
-});
+// ログイン情報を預ける（T-U-10）の SCR-CREDENTIALS-051・050・056 は、K-356 が画面を作り替えたので消した。
+//   置き換え先：預けて一覧に並ぶ・読み直して残る＝K372-UI-002・006、1 件預けると段 4 を通す＝K372-UI-017（預ける小窓は K-356 から K-372 に分けた）。
+//   「次へ：5. テスト」の帯は新しい画面に無い（K-57 の PC の画面と同じ・代表の答え待ち）

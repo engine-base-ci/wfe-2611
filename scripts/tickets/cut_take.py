@@ -8,6 +8,7 @@
   ② 頭の欄 carry: に書いたファイルをそのまま写す
   ③ 印つきの共有の試験（SHARED）：まだ本線に入っていないほかのチケットの印の行（行の末尾の `// K-xxx`）と範囲（`// K-xxx ここから`〜`ここまで`）を外して写す
   ④ 07_qa/test-plan/ears-elsewhere.json：指す試験のファイルが無い covers と、本線に無くて試験のファイルも無い口の塊を外して写す
+     （07_qa/test-plan/ears-elsewhere.d/ のあるリポジトリでは生成物なので足し合わせない。carry: の断片から作り手が作る・K-325）
   ⑤ 作り手を流す（チケットの一覧・生成の試験・テスト計画・要件一覧・目録）。生成物は写さない
 切る段の枝が本線より古くても、本線に後から入った分を消さない：共有の試験と carry: のファイルは、分かれ目の版を元に 3 方向で合わせる
 （ぶつかったら止める → 切る段の枝に本線を取り込んでからやり直す）。ears-elsewhere.json は本線の口と covers を残し、切る段の分を足す。
@@ -22,12 +23,15 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 
 SHARED = ["apps/api/test/features/contract/k144-contract.test.ts"]
 EARS = "07_qa/test-plan/ears-elsewhere.json"
+EARS_D = "07_qa/test-plan/ears-elsewhere.d"   # K-325：在れば ears-elsewhere.json は断片から作る生成物（carry: の断片をそのまま写す）
 TICKETS = "11_tickets"
 GENERATORS = [
     "python3 scripts/tickets/build_index.py",
+    "python3 scripts/ci/build_registries.py",   # K-325：写した断片から表の生成物を作ってから生成の試験を作る（.d/ の無いリポジトリでは流さない）
     "node scripts/ci/gen_ears_tests.mjs",
     "python3 05_flow/build_testplan.py",
     "python3 scripts/ci/build_catalog.py",
@@ -116,6 +120,22 @@ def merge3(path: str, base: str | None, ours: str | None, theirs: str) -> str:
     return r.stdout
 
 
+def merge_own_only(path: str, fork_body: str | None, ours: str, theirs: str, own_free: str) -> str:
+    """分かれ目を元にするとぶつかるとき（分かれ目の後に本線へ入った別のチケット＝重ねた元の行のすぐ下に、自分の行を足す・K-581・K-1115）：
+    元の版を「切る段の版から自分の印を外した物」にして、自分の行だけを本線の版に足す（2 回目もぶつかれば merge3 が止める）。
+    theirs はまだのチケットの印と範囲を外した後の版なので、外した範囲の中身は数えない。
+    切る段で足した印の無い行が本線の版に無ければ、それを落とすことになるので止める。同じ字面の行（`});` など）を見落とさないよう、
+    行ごとの数で比べる：切る段の版での数が、分かれ目の数と合わせた結果の数の大きい方を超える行を「落ちた」とする（空行は数えない）"""
+    out = merge3(path, own_free, ours, theirs)
+    before = Counter((fork_body or "").split("\n"))
+    have = Counter(out.split("\n"))
+    lost = [ln for ln, n in Counter(theirs.split("\n")).items()
+            if ln.strip() and not MARK.search(ln) and n > max(before[ln], have[ln])]
+    if lost:
+        raise SystemExit(f"止めた — {path} が本線の後からの変更とぶつかる（切る段で足した印の無い行が本線に無い：{lost[0]}）")
+    return out
+
+
 def take(repo: pathlib.Path, tid: str, ref: str, shared: list[str] | None = None, regenerate: bool = True) -> list[str]:
     shared = SHARED if shared is None else shared
     if not re.fullmatch(r"[A-Z]+-\d+", tid) or ref.startswith("-") or not ref.strip():
@@ -143,11 +163,16 @@ def take(repo: pathlib.Path, tid: str, ref: str, shared: list[str] | None = None
     for f in shared:
         body = _show(repo, ref, f)
         if body is not None:
-            base = _show(repo, fork, f) if fork else None
+            fork_body = _show(repo, fork, f) if fork else None
             ours = _show(repo, "HEAD", f)
+            theirs = filter_marks(body, keep)
             # 印の無い行は分かれ目から変わらない前提。切る段の版から、まだのチケットの印を外したものを本線の版と合わせる
-            files[f] = merge3(f, filter_marks(base, keep) if base is not None else None, ours, filter_marks(body, keep))
-    ears = _show(repo, ref, EARS)
+            try:
+                files[f] = merge3(f, filter_marks(fork_body, keep) if fork_body is not None else None, ours, theirs)
+            except SystemExit:
+                files[f] = merge_own_only(f, fork_body, ours, theirs, filter_marks(body, keep - {tid}))
+    # .d/ のあるリポジトリでは ears-elsewhere.json は生成物：3 つの版の足し合わせをせず、carry: の断片から作り手が作る（K-325）
+    ears = None if (repo / EARS_D).is_dir() else _show(repo, ref, EARS)
     if ears is not None:
         base = _show(repo, "HEAD", EARS)
         def text_of(path: str) -> str | None:
@@ -163,6 +188,8 @@ def take(repo: pathlib.Path, tid: str, ref: str, shared: list[str] | None = None
         p.write_text(body, encoding="utf-8")
     if regenerate:
         for cmd in GENERATORS:
+            if "build_registries.py" in cmd and not (repo / EARS_D).is_dir():
+                continue
             r = subprocess.run(cmd, shell=True, cwd=repo, capture_output=True, text=True)
             if r.returncode != 0:
                 raise SystemExit(f"止めた — 作り手が落ちた：{cmd}\n{(r.stdout + r.stderr)[-600:]}")

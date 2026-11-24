@@ -23,6 +23,9 @@ import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "05_flow"))
+sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+import email_patterns as _EP  # noqa: E402  登録・ログインのメールの形（K-1117）
+from portable_regex import walk as _portable  # noqa: E402  作り手が契約に書くときの直し（\s \S \d \w を JS と同じ字に・K-1117）。表の字はそのまま、比べる前に当てる
 
 
 def _load_screen_api():
@@ -42,17 +45,25 @@ REGISTRY = (ROOT / "packages" / "contracts" / "src" / "registry.ts").read_text(e
 TYPES = (ROOT / "08_api" / "types.ts").read_text(encoding="utf-8")
 
 # INPUTS・RESPONSES の欄の型の名前として作り手（05_flow/build_api.py の _ftype）が表せるもの。後ろの ? は null を許す（any には付けない）
-VOCAB = {"string", "integer", "number", "boolean", "object", "array", "uuid", "uuid[]"}
+VOCAB = {"string", "integer", "number", "boolean", "object", "array", "uuid", "uuid[]", "string[]"}
 
 # 類 E（回 9・Q5 回 8 追加-1）：口が「無い」ことで 422 にする入力の欄（必須の欄）。読んで洗い出した根拠つき。
 #   入口の zod は前から全部 .optional()（契約に required が 1 つも無かった）なので、必須の確かめと文言は口の振る舞いが持っている。
 #   ここに無い口の入力の形は required を持たない（条件つきで要る欄＝stepUp の code・種別ごとの必須の区画は required にしない）
 REQUIRED_INPUTS: dict[str, set[str]] = {
-    "completeTicket": {"todo_checked", "todo_version", "conditions_confirmed"},   # apps/api/src/features/F5/approve-complete/complete.ts（3 つとも必須・K-165）
+    "completeTicket": {"conditions_confirmed"},   # apps/api/src/features/F5/approve-complete/complete.ts（conditions_confirmed だけ必須・todo_* は任意で中身は見ない・K-566）
     "returnApproval": {"note"},                       # apps/api/src/features/F5/approve-complete/decide.ts（無い・空は 422 E-VAL-020・K-163）
     "createSignup": {"email", "name", "password"},     # apps/api/src/features/F1/sign-up/input.ts:40〜47（E-VAL-004・010・005。無いと空と同じ）。company_name は空でよい（D-125.135）
     "verifySignup": {"token"},                         # apps/api/src/features/F1/verify-email/index.ts:227（無い・空は 422 E-PAGE-006・K52-API-015）
-    "stepUp": {"password"},                            # apps/api/src/hooks/auth.ts:23。code は 2 段階を使う人だけ（auth.ts:31・条件つき）
+    "requestPasswordReset": {"email"},                 # apps/api/src/features/F1/password-reset/index.ts（無い・空・形違いは 422 E-VAL-004・K-313）
+    "signInWithPassword": {"email", "password"},       # apps/api/src/features/F1/login/sign-in.ts の input（無い・空は 422 E-VAL-008・K301-API-009）
+    "verifySignInCode": {"pending"},                   # apps/api/src/features/F1/login/sign-in-code.ts の input（待ちの印が無いと 422。code と backup_code はどちらか 1 つ・条件つき）
+    "requestAdminRecovery": {"pending"},               # apps/api/src/features/F1/admin-recovery/index.ts の input（待ちの印が無いと 422・K-302 と同じ・K305-API-011）
+    "confirmTwoFactor": {"code"},                      # apps/api/src/features/F1/two-factor/index.ts（無い・空・6 けたでないは 422 欄 code・K311-API-007）
+    "resetPassword": {"token", "new_password"},       # apps/api/src/features/F1/password-reset/index.ts（無い・文字でないは 422・K-314）
+    "changePassword": {"current_password", "new_password"},   # apps/api/src/features/F1/change-password/index.ts（無い・文字でないは 422・欄ごと・K312-API-005・007）
+    "setMyPassword": {"new_password"},                 # apps/api/src/features/F1/change-password/index.ts（無い・文字でないは 422・K312-API-017）
+    "renamePasskey": {"name"},                         # apps/api/src/features/F1/passkeys/index.ts（無い・空・41 文字以上・制御文字は 422・欄 name・K-309）
     "consentToTerms": {"agree", "terms_version_id", "privacy_version_id"},   # apps/api/src/features/F1/consent-terms/index.ts:72・88〜90（E-VAL-019・同意する版の ID が要る）
     "claimPairingCode": {"code"},                      # apps/api/src/features/F3/connect-pc/code.ts:28。device_label・machine_id は送らなくてよい
     "saveMyTicketDraft": {"draft_id"},                 # apps/api/src/features/F4/create-ticket/hooks.ts:170
@@ -63,16 +74,19 @@ REQUIRED_INPUTS: dict[str, set[str]] = {
 }
 # 体を受ける作った口のうち、無いことで 422 にする欄を持たないもの（理由つき。新しく作った口はどちらかに載せる）
 NO_REQUIRED_INPUTS: dict[str, str] = {
+    "startTwoFactor": "password は口が見る：パスワードの無い人は 409・E-AUTH-020 を先に返し、ある人で空なら 422 欄 password（入口の 422 で 409 に届かなくしない・K311-API-022）",
     "createPairingCode": "体は空の形（K-57）。{} で 201",
     "sendHeartbeat": "health・protocol・version はどれも無くてよい（無ければ空の並び・古い印として扱う・connect-pc/hooks.ts:136〜145）",
     "resendSignupEmail": "体は空の形。申し込みの印は頭 x-signup-token で受ける（D-128.142）",
     "createConversation": "incognito だけを読み、無ければ普通の会話（hooks/agent.ts:35）。{} で 201",
     "updateConversation": "title・starred_at・incognito は無ければ変えない（hooks/agent.ts:42〜47）。{} で 200",
     "createMemory": "表の素の書き込み。無い列は DB の既定（{} で 201・K144-API-033）",
-    "delegateTicket": "体は空の形（K-62）。{} で 201。知らない欄は 422（K62-API-030）",
+    "delegateTicket": "使わない理由 no_spec_reason は無くてよい（K-565）。{} で 201。知らない欄は 422（K62-API-030）",
     "takeBridgeJob": "wait_sec・protocol・idle はどれも無くてよい（無ければ 0・古い印・いま動いている）。bridge.ts の takeBridgeJob（K-62）",
     "callKanameTool": "input が無ければ {} として道具に渡す（tools.ts・K-62）",
     "approveApproval": "体は空の形（K-162）。{} で 201。知らない欄は 422（契約の strict）",
+    "dismissSetupTasks": "key は無くてよい（無ければ箱を閉じる・K-250）。{} で 201",
+    "stepUp": "password か passkey のどちらか 1 つ（条件つき・K-309）。どちらも無ければ口が 422（apps/api/src/hooks/auth.ts）",
 }
 # 類 F（回 9・Q5 回 8 追加-2）：道の値を口が値域つきで断る（422）口。契約の道の値の形に値域（pattern）を書く
 PATH_PATTERNS: dict[tuple[str, str], str] = {
@@ -103,15 +117,19 @@ VALUE_RANGES: dict[str, dict[str, dict]] = {
     },
     "updateConversation": {"title": {"pattern": "\\S"}},   # apps/api/src/hooks/agent.ts:42〜43（改行を空白にして前後を落とし、空は 422）
     "updateMemory": {"body": {"pattern": "\\S"}},          # apps/api/src/hooks/agent.ts:62〜63
-    "createMemory": {"confidence": {"pattern": "^-?[0-9](?:\\.[0-9]+)?$"}},   # memories.confidence numeric(3,2)（10 以上は DB が断る）
+    "createMemory": {"confidence": {"pattern": "^-?(?:[0-8](?:\\.[0-9]+)?|9(?:\\.(?:[0-9]{1,2}|(?:[0-8][0-9]|9[0-8])[0-9]+|99[0-4][0-9]*))?)$"}, "kind_id": {"enum": ["rule", "preference", "example", None]}},   # memories.confidence numeric(3,2)（10 以上は DB が断る）
     "createSignup": {   # apps/api/src/features/F1/sign-up/input.ts:37〜47
-        "email": {"pattern": "^\\s*[^@\\s]+@[^@\\s]+\\.[^@\\s]+\\s*$"},
+        "email": {"pattern": _EP.LOGIN_EMAIL},   # 部品の z.email() の形を前後の空白で挟んだ物（K-1117）
         "name": {"pattern": "\\S", "maxLength": 100},
         "company_name": {"maxLength": 100},
         "password": {"minLength": 12},
     },
     "verifySignup": {"token": {"pattern": "\\S"}},      # apps/api/src/features/F1/verify-email/index.ts:226〜227（空は 422・形が違えば 410）
-    "stepUp": {"password": {"pattern": "\\S"}},         # apps/api/src/hooks/auth.ts:21〜23
+    "signInWithPassword": {"email": {"pattern": "\\S"}, "password": {"pattern": "\\S"}},   # apps/api/src/features/F1/login/sign-in.ts（空は 422 E-VAL-008・K301-API-009）
+    "verifySignInCode": {"code": {"pattern": "\\S", "maxLength": 64}, "backup_code": {"pattern": "\\S", "maxLength": 64}},   # apps/api/src/features/F1/login/sign-in-code.ts（空・64 文字を超えると 422 E-VAL-009・K302-API-012）
+    "renamePasskey": {"name": {"pattern": "\\S"}},     # apps/api/src/features/F1/passkeys/index.ts（空・空白だけは 422・K-309）
+    "confirmTwoFactor": {"code": {"pattern": "\\S", "maxLength": 64}},   # apps/api/src/features/F1/two-factor/index.ts（空・64 文字を超えると入口で 422 欄 code・6 けたでないは口が 422 欄 code・K311-API-007）
+    "delegateTicket": {"no_spec_reason": {"pattern": "\\S", "maxLength": 500}},   # apps/api/src/features/F5/delegate/people.ts・app.ticket_delegate（使わない理由・1〜500 字・K-565）
     "finishBridgeJob": {"result": {"maxLength": 200000}},   # apps/api/src/features/F5/delegate/bridge.ts（REPLY_MAX・K62-API-032）。その欄だけの上限（K-62）
     "consentToTerms": {"agree": {"enum": [True]}},      # apps/api/src/features/F1/consent-terms/index.ts:72（true でなければ 422 E-VAL-019）
 }
@@ -120,13 +138,15 @@ UNEXPRESSIBLE_422: dict[str, list[str]] = {
     "createTicket": ["期限が今日より前（E-VAL-012・今日は日本時間）", "暦に無い日付の期限・開始", "開始が期限より後", "優先度が高で理由が空",
                      "種別の必須の区画が空（E-VAL-013）", "グループ・種別・担当者・知らせる人がその会社に無いか書けない（E-VAL-014）",
                      "親のチケットが深すぎる（E-VAL-015）", "前後の空白・NFKC で長さが変わる題名"],
-    "claimPairingCode": ["違う・期限切れ・使い終わった・出し直す前の接続コード（E-CONN-013）", "NFKC で英数字になる字（① など）"],
+    "claimPairingCode": ["NFKC で英数字になる字（① など）"],
     "updateConversation": ["名前が null（空と同じ）"],
-    "updateMemory": ["覚えることが null（空と同じ）"],
-    "createMemory": ["種類・承認した人・要約・置き換え先がその会社に無い（外部キーの在りか）", "確かさが四捨五入で 10 以上になる（9.995 など）"],
+    "changePassword": ["漏れたことのあるパスワード（E-VAL-011）", "12 文字より短い・128 文字を超える新しいパスワード（E-VAL-005・E-VAL-026・文字の数で数える）", "今のパスワードが違う（欄 current_password）"],   # K-312
+    "setMyPassword": ["漏れたことのあるパスワード（E-VAL-011）", "12 文字より短い・128 文字を超える新しいパスワード（E-VAL-005・E-VAL-026・文字の数で数える）"],   # K-312
     "createSignup": ["漏れたことのあるパスワード（E-VAL-011）", "制御文字・NFKC で形や長さが変わるメール・名前・会社名"],
-    "stepUp": ["2 段階を使う人のコードが空（条件つき）"],
+    "stepUp": ["2 段階を使う人のコードが空（条件つき）", "password も passkey も無い・password が空（どちらか 1 つ・K-309）", "passkey が object でない"],
+    "renamePasskey": ["NFKC と前後の空白を除いて 41 文字以上の名前", "制御文字（改行・タブ・NUL など）を含む名前"],
     "consentToTerms": ["無い版の ID（版の ID の在りか）"],
+    "dismissSetupTasks": ["任意でない項目・知らない key"],   # K-250：key は形（string）だけ契約に書け、任意の項目（credentials）かは口が決める
 }
 # 会話と記憶の口（hooks/agent.ts）の成功の答えの形（類 C/D の続き）：表の行ではなく、口が返すとおりの形
 AGENT_ANSWERS: dict[str, tuple[str, dict[str, str]]] = {
@@ -134,6 +154,15 @@ AGENT_ANSWERS: dict[str, tuple[str, dict[str, str]]] = {
     "updateConversation": ("ConversationUpdated", {"id": "uuid", "ok": "boolean"}),             # hooks/agent.ts:50
     "updateMemory": ("MemoryUpdated", {"id": "uuid", "ok": "boolean"}),                          # hooks/agent.ts:66
 }
+
+# チケットごとのファイル（contract_shape.d/K-xxx.py）の分を足す（K-325）。足せるのはこの 6 つの表だけ（OA・SCHEMAS などの読んだ値は足させない）
+sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+from registry_d import merge_py  # noqa: E402
+import credential_patterns as _CP  # noqa: E402
+
+FRAGMENT_NAMES = ("REQUIRED_INPUTS", "NO_REQUIRED_INPUTS", "PATH_PATTERNS", "VALUE_RANGES", "UNEXPRESSIBLE_422", "AGENT_ANSWERS")
+merge_py(globals(), ROOT / "scripts" / "ci" / "contract_shape.d", names=FRAGMENT_NAMES,
+         helpers={"CODE_SEP": CODE_SEP, "CODE_CHAR": CODE_CHAR, "_CP": _CP})
 
 # 口の振る舞い（hooks）の入口。ここに並ぶ口が全部、拾う対象（K-57・K-60 だけでなく今ある口の全部・PM の続きの指示 2026-11-08）
 HOOKS_DIR = ROOT / "apps/api/src/hooks"
@@ -330,6 +359,28 @@ def returns_raw(text: str) -> bool:
             return True
     return False
 
+
+K144 = "apps/api/test/features/contract/k144-contract.test.ts"
+K144_LEAVES = "apps/api/test/features/contract/k144.d"   # 葉ごとのファイル（K-<番号>.ts）の置き場（K-378）
+UUID_ROW = re.compile(r'\["K144-API-\d{3}",\s*"(\w+)",\s*"(path|query)",\s*"(\w+)"\]')
+
+
+def k144_uuid_rows(root: pathlib.Path = ROOT) -> list[tuple[str, str, str, str]]:
+    """入口の uuid の行の全部：(口, path か query, 値の名前, 書いてあるファイル)。
+    本体 k144-contract.test.ts の UUID_PARAM_CASES の中と、置き場 k144.d の葉ごとのファイル（K-<番号>.ts）の字から拾う（K-378）。
+    葉のファイルは字のどこに在っても拾う（読む所 k144-leaves.ts が「字から拾った行＝動く行」を確かめる）"""
+    src = (root / K144).read_text(encoding="utf-8")
+    block = re.search(r"UUID_PARAM_CASES = \[(.*?)\] as const;", src, re.S)
+    if block is None:
+        raise AssertionError("UUID_PARAM_CASES が無い")
+    rows = [(*r, K144) for r in UUID_ROW.findall(block.group(1))]
+    place = root / K144_LEAVES
+    leaves = sorted((f for f in place.glob("K-*.ts") if re.fullmatch(r"K-[1-9]\d*\.ts", f.name)), key=lambda f: int(f.stem[2:])) if place.is_dir() else []
+    for f in leaves:
+        rows += [(*r, f"{K144_LEAVES}/{f.name}") for r in UUID_ROW.findall(f.read_text(encoding="utf-8"))]
+    return rows
+
+
 class ContractShapeTest(unittest.TestCase):
     # ---- 作り手が書ける形（R1 #3）
     def test_K144_SHAPE_001_input_and_answer_types_are_in_the_generator_vocabulary(self) -> None:
@@ -391,11 +442,12 @@ class ContractShapeTest(unittest.TestCase):
         return out
 
     def test_K144_SHAPE_015_every_id_path_value_and_query_is_uuid(self) -> None:
-        """回 2 の差し戻し（R1 #5）：道の値（:id だけでなく :qid・:pid・:mid）と問い合わせの *_id（listTickets の kind_id・stage_id・assignee_id・client_id、
+        """回 2 の差し戻し（R1 #5）：道の値（:id だけでなく :qid・:pid・:mid）と問い合わせの *_id（listClientRequests・listRules の client_id、listScopes の layer_id、
         listAuditEvents の member_id・ticket_id、listCredentials の tenant_id など）も、契約に format: uuid（*_ids は uuid の並び）。作り手の決まりで全部の口に"""
         params = self._id_params()
         names = {(i, n) for _o, i, n, _s in params}
-        for must in [("path", "qid"), ("path", "pid"), ("path", "mid"), ("query", "kind_id"), ("query", "assignee_id"),
+        # K-92：listTickets の kind_id・assignee_id は契約から外した（まだ使えない絞り込み・422・E-VAL-018）。拾い方の見本は契約に残る欄に替えた
+        for must in [("path", "qid"), ("path", "pid"), ("path", "mid"), ("query", "client_id"), ("query", "layer_id"),
                      ("query", "actor_member_id"), ("query", "tenant_id"), ("query", "plan_id"), ("query", "parent_id")]:
             self.assertIn(must, names, f"{must} を拾えていない（拾い方が壊れたか、口が消えた）")
         bad = [f"{o} {i}:{n}" for o, i, n, sc in params
@@ -495,12 +547,15 @@ class ContractShapeTest(unittest.TestCase):
                       "createSignup", "verifySignup", "stepUp", "createConversation"):
             self.assertIn(op_id, regions, f"{op_id} の振る舞いを拾えていない（拾い方が壊れた）")
         self.assertIn(500, statuses_in(regions["consentToTerms"][0], cat, regions["consentToTerms"][1]), "同意の口の serverDown（500）を拾えていない")
-        # 口の振る舞いを足す所（apps/api/src/server.ts の hooks）は、全部 apps/api/src/hooks のファイルから来る（拾う対象の外に口を置かない）
-        server = (ROOT / "apps/api/src/server.ts").read_text(encoding="utf-8")
-        used = set(re.findall(r"\.\.\.(\w+Hooks)\(", server))
-        here = {n for f in HOOKS_DIR.glob("*.ts") for n in re.findall(r"export function (\w+Hooks)\(", f.read_text(encoding="utf-8"))}
-        self.assertTrue(used, "apps/api/src/server.ts の hooks を読めない")
-        self.assertEqual(sorted(used - here), [], "apps/api/src/hooks の外から足している口の振る舞い")
+        # 口の振る舞いを足す所（本物のサーバーと fuzz の的が束ねる一覧 apps/api/src/hooks/all.generated.ts・K-326）は、
+        #   全部 apps/api/src/hooks のファイルの register から来る（拾う対象の外に口を置かない）
+        listed = (HOOKS_DIR / "all.generated.ts").read_text(encoding="utf-8")
+        used = re.findall(r'import \{ register as \w+ \} from "\./([\w-]+)\.js"', listed)
+        self.assertTrue(used, "apps/api/src/hooks/all.generated.ts の一覧を読めない")
+        outside = [n for n in used
+                   if not (HOOKS_DIR / f"{n}.ts").is_file()
+                   or not re.search(r"export const register\b", (HOOKS_DIR / f"{n}.ts").read_text(encoding="utf-8"))]
+        self.assertEqual(outside, [], "apps/api/src/hooks のファイルの register でない物を一覧から差している")
         missing = []
         for op_id, (block, defs) in sorted(regions.items()):
             declared = {int(k) for k in operation(op_id)[2]["responses"]}
@@ -533,7 +588,7 @@ class ContractShapeTest(unittest.TestCase):
 
     def test_K144_SHAPE_017_every_built_op_has_an_entrance_uuid_row(self) -> None:
         """回 3（R1 #9）：作った口（hooks がある口か、表の素の読み書きで表がある口＝op.ts の 501 の外）の uuid の道の値と問い合わせは、
-        全部 apps/api/test/features/contract/k144-contract.test.ts の UUID_PARAM_CASES に 422 の行がある（数えて 1 対 1）。
+        全部 apps/api/test/features/contract/k144-contract.test.ts の UUID_PARAM_CASES か、置き場 k144.d の葉ごとのファイル（K-378）に 422 の行がある（数えて 1 対 1）。
         まだ作っていない口の代表 UNBUILT_UUID_CASE（422 が 501 より先）は、本当にまだ作っていない口の uuid の値を指す"""
         built = set(hook_regions())
         generic: dict[str, tuple[bool, str]] = {}
@@ -545,10 +600,11 @@ class ContractShapeTest(unittest.TestCase):
                 generic[m.group(1)] = (bool(g and g.group(1) == "true"), t.group(1) if t else "")
         built |= {o for o, (g, t) in generic.items() if g and "id" in DBC.get(t, {})}
         want = {(o, i, n) for o, i, n, _sc in self._id_params() if o in built}
-        src = (ROOT / "apps/api/test/features/contract/k144-contract.test.ts").read_text(encoding="utf-8")
-        block = re.search(r"UUID_PARAM_CASES = \[(.*?)\] as const;", src, re.S)
-        self.assertIsNotNone(block, "UUID_PARAM_CASES が無い")
-        got = set(re.findall(r'\["K144-API-\d{3}",\s*"(\w+)",\s*"(path|query)",\s*"(\w+)"\]', block.group(1)))  # type: ignore[union-attr]
+        src = (ROOT / K144).read_text(encoding="utf-8")
+        rows = k144_uuid_rows()   # 本体の行と、置き場 k144.d の葉ごとのファイルの行（K-378）
+        got = {(o, i, n) for o, i, n, _f in rows}
+        twice = sorted(f"{o} {i} {n}：" + "・".join(f for a, b, c, f in rows if (a, b, c) == (o, i, n)) for o, i, n in got if sum((a, b, c) == (o, i, n) for a, b, c, _f in rows) > 1)
+        self.assertEqual(twice, [], "同じ口の同じ値の行が 2 つある（本体か葉のファイルのどちらか 1 つにする）")
         self.assertEqual(sorted(want - got), [], "作った口の uuid の値なのに、入口の 422 の行が無い")
         self.assertEqual(sorted(got - want), [], "作った口の uuid の値でないものが行にある（口が消えたか、まだ作っていない）")
         u = re.search(r'UNBUILT_UUID_CASE = \["(\w+)",\s*"(path|query)",\s*"(\w+)"\]', src)
@@ -668,7 +724,7 @@ class ContractShapeTest(unittest.TestCase):
         for base in bases:
             for f in sorted(base.rglob("*.ts*")):
                 rel = f.relative_to(ROOT).as_posix()
-                if "node_modules" in rel or "/.next/" in rel or "/dist/" in rel or re.search(r"(\.test\.|\.spec\.|/tests?/)", rel):
+                if "node_modules" in rel or "/.next/" in rel or "/.next-prod/" in rel or "/dist/" in rel or re.search(r"(\.test\.|\.spec\.|/tests?/)", rel):
                     continue
                 for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
                     if loose.search(line) or no_version.search(line):
@@ -762,7 +818,7 @@ class ContractShapeTest(unittest.TestCase):
         for (op_id, pname), pat in PATH_PATTERNS.items():
             ps = {x["name"]: x for x in operation(op_id)[2].get("parameters", []) if x["in"] == "path"}
             self.assertIn(pname, ps, f"{op_id} に道の値 {pname} が無い")
-            self.assertEqual(ps[pname]["schema"].get("pattern"), pat, f"{op_id} の {pname} の値域が違う")
+            self.assertEqual(ps[pname]["schema"].get("pattern"), _portable({"pattern": pat})["pattern"], f"{op_id} の {pname} の値域が違う")
         pat = re.compile(PATH_PATTERNS[("downloadBridgeRelease", "name")])
         src = (ROOT / "apps/api/test/features/contract/k144-contract.test.ts").read_text(encoding="utf-8")
         block = re.search(r"RELEASE_NAMES = \[(.*?)\] as const;", src, re.S)
@@ -865,7 +921,7 @@ class ContractShapeTest(unittest.TestCase):
             props = SCHEMAS[name]["properties"]
             for k, want in fields.items():
                 got = props.get(k, {})
-                for key, val in want.items():
+                for key, val in _portable(want).items():
                     if got.get(key) != val:
                         bad.append(f"{op_id}（{name}）.{k}.{key}: 契約 {got.get(key)!r} ／ 口 {val!r}")
             m = re.search(rf"export const {name} = z\.strictObject\(\{{(.*?)\n\}}\);", ZOD, re.S)
@@ -913,6 +969,40 @@ class ContractShapeTest(unittest.TestCase):
                 if missing:
                     bad.append(f"{o}: 422 の説明に無い理由 {missing}")
         self.assertEqual(bad, [], "契約に書けない値の決まりが 422 に書かれていない")
+
+    def test_K144_SHAPE_028_query_value_ranges_are_in_the_contract(self) -> None:
+        """口が値で断る問い合わせの欄のうち書けるもの（screen_api.py の QUERY_RANGES：operationId → 名前 → JSON Schema の言葉。チケットごとの分は screen_api.d）は、その口の問い合わせの欄に同じ言葉がある（enum・pattern・minLength・maxLength・format・anyOf）。
+        表に無い欄は、一覧の共通の形（cursor の pattern・sort の既定の enum・*_id の uuid）のほか値の言葉を持たない（書いたのに表に無い言葉を残さない）。
+        契約に書ける決まりは契約に書き、書けない決まりを x-unexpressible-422 で残さない：表の口は x-unexpressible-422 を持たない（K-468）"""
+        QUERY_RANGES = SA.QUERY_RANGES
+        words = ("enum", "pattern", "minLength", "maxLength", "anyOf", "oneOf")
+        generic = {("cursor", "pattern"), ("sort", "pattern"), ("sort", "enum")}
+        bad = []
+        for _path, methods in OA["paths"].items():
+            for _m, op in methods.items():
+                if not isinstance(op, dict) or "operationId" not in op:
+                    continue
+                o = op["operationId"]
+                want = QUERY_RANGES.get(o, {})
+                params = {x["name"]: x["schema"] for x in op.get("parameters", []) if x["in"] == "query"}
+                for name, ws in want.items():
+                    if name not in params:
+                        bad.append(f"{o}: 問い合わせに {name} が無い")
+                        continue
+                    for key, val in _portable(ws).items():
+                        if params[name].get(key) != val:
+                            bad.append(f"{o}.{name}.{key}: 契約 {params[name].get(key)!r} ／ 表 {val!r}")
+                for name, sc in params.items():
+                    for key in (*words, "format"):
+                        if key not in sc or (name, key) in generic or (key == "format" and sc[key] == "uuid"):
+                            continue
+                        if key not in want.get(name, {}):
+                            bad.append(f"{o}.{name}.{key}: 契約にあるのに QUERY_RANGES に無い")
+                if want and "x-unexpressible-422" in op.get("responses", {}).get("422", {}):
+                    bad.append(f"{o}: 問い合わせの値域を契約に書いたのに x-unexpressible-422 が残っている")
+        known = {op["operationId"] for methods in OA["paths"].values() for op in methods.values() if isinstance(op, dict) and "operationId" in op}
+        bad += [f"{o}: 契約に無い口" for o in QUERY_RANGES if o not in known]
+        self.assertEqual(bad, [], "問い合わせの値域が契約と合わない")
 
     # ---- 会話と記憶の口の成功の答えの形（類 C/D の続き・回 9）
     def test_K144_SHAPE_025_agent_answers_are_the_shape_the_hooks_return(self) -> None:
@@ -987,6 +1077,8 @@ class ContractShapeTest(unittest.TestCase):
     # 契約の口の振る舞い（apps/api/src/hooks と apps/api/src/features）で、入力を `.slice(0, 数)` で黙って切る所は、ここに理由つきで載せたものだけ。
     #   人が自由に書く欄（区画・下書き・記憶の本文と題・会話の名前）は切らない（D-130.1・D-130.4）。載せた所は人が書く欄でない（日付の形・外の理由のログ・Bridge が送る値）
     SLICE_ALLOWED: dict[str, list[tuple[str, str]]] = {
+        # K-475：保存した条件の一覧（DB から上限 +1 件取った行を、超えたかを見た後に上限の 500 件に戻す・K-351 の credentials/list.ts と同じ形）
+        "apps/api/src/features/F7/saved-views/list.ts": [("rows.slice(0, LIST_MAX)", "DB から上限 +1 件取った行を、超えたかを見た後に上限の 500 件に戻す（入力でない）")],
         "apps/api/src/features/F4/create-ticket/input.ts": [("toISOString().slice(0, 10)", "日本時間の今日を日付の形にする（入力でない）")],
         "apps/api/src/features/F1/sign-up/index.ts": [("reason.slice(0, 200)", "外の照合サービスの失敗の理由を記録と運営への知らせに残す（入力でない）")],
         "apps/api/src/features/F1/sign-up/pwned.ts": [("hash.slice(0, 5)", "漏れたパスワードの照合に送るハッシュの頭 5 字（k-匿名・入力でない）")],
@@ -996,17 +1088,24 @@ class ContractShapeTest(unittest.TestCase):
                                                          ("slice(0, 40)", "Bridge が送る版の名前（人が書く欄でない）")],
         # K-161：一覧は limit+1 件を DB から取り、続きがあるかを見てから limit 件に切る（入力でない・DB 側で絞った後の行）
         "apps/api/src/features/F5/approve-complete/queue.ts": [("rows.slice(0, limit)", "DB から limit+1 件取った行を、続きの有無を見た後に limit 件に戻す（入力でない）")],
+        # K-351：預けたログイン情報の一覧（DB から上限 +1 件取った行を、上限を超えたかを見た後に上限の件数に戻す）
+        "apps/api/src/features/F3/credentials/list.ts": [("rows.slice(0, LIST_MAX)", "DB から上限 +1 件取った行を、超えたかを見た後に上限の 500 件に戻す（入力でない）")],
+        # K-92：チケットの一覧も同じ形（DB から limit+1 件取った行を、次の分の有無を見た後に limit 件に戻す）
+        "apps/api/src/features/F4/ticket-list/hooks.ts": [("const page = rows.slice(0, q.limit);", "DB から limit+1 件取った行を、次の分の有無を見た後に limit 件に戻す（入力でない）")],
         # K-62：Bridge（PC）が送る途中の様子の形。人が書く欄でない。返事（reply）は契約の上限（REPLY_MAX 200000）と同じ、1 行の文は 400 字（D-129.46 の要約と同じ大きさ）
         "apps/api/src/features/F5/delegate/records.ts": [("slice(0, 30)", "Bridge が送る todo の並びの数（人が書く欄でない）"),
                                                           ("slice(0, 4)", "Bridge が送る開いている窓の並びの数（人が書く欄でない）"),
                                                           ("[...wellFormed(s)].slice(0, max)", "Bridge が送る欄（道具の名前・対象・todo の文・止めた先・セッションの id・返事 200000 字・途中の 1 行 400 字。人が書く欄でない）を文字（コードポイント）の単位で切る 1 か所の clip。呼ぶ所は clip(…) の 10 か所（K62-API-033・K62-API-082）")],
+        # K-461：知らせの一覧（DB から limit+1 件取った行を次の分の有無を見た後に limit 件に戻す）と、payload の写しを短くする clip（文字の単位）
+        "apps/api/src/features/F7/notifications/list.ts": [("rows.slice(0, q.limit)", "DB から limit+1 件取った行を、次の分の有無を見た後に limit 件に戻す（入力でない）")],
+        "apps/api/src/features/F7/notifications/shape.ts": [("Array.from(s).slice(0, CLIP_MAX)", "payload の写しを短くする（人が書く入力でない・文字（コードポイント）の単位で切る）")],
     }
 
     def _migration_texts(self) -> list[tuple[str, str]]:
-        idx = (ROOT / "packages/db/src/index.ts").read_text(encoding="utf-8")
+        idx = (ROOT / "packages/db/src/migrations.generated.ts").read_text(encoding="utf-8")
         m = re.search(r"export const MIGRATIONS = \[(.*?)\]", idx, re.S)
-        self.assertIsNotNone(m, "packages/db/src/index.ts に MIGRATIONS が無い")
-        names = re.findall(r'"(\d{4}_[^"]+\.sql)"', m.group(1))  # type: ignore[union-attr]
+        self.assertIsNotNone(m, "packages/db/src/migrations.generated.ts に MIGRATIONS が無い")
+        names = re.findall(r'"(\d{4}_[^"]+\.sql|\d{14}_[^"]+\.sql)"', m.group(1))  # type: ignore[union-attr]
         return [(n, (ROOT / "packages/db/migrations" / n).read_text(encoding="utf-8")) for n in names]
 
     def _last_function(self, name: str) -> str:

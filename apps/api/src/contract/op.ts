@@ -5,8 +5,9 @@ import { ENDPOINTS, isUuid, type EndpointDef } from "@kaname/contracts";
 import { SCHEMAS } from "@kaname/contracts/schemas";
 import type { Row, TableName } from "@kaname/db/repository";
 import type { Vars } from "../middleware/tenant.js";
-import type { ContractDeps, Hook, HookArgs } from "./deps.js";
-import { checkFor, stepUpFresh } from "./permissions.js";
+import type { ContractDeps, Hook, HookArgs, HookReply } from "./deps.js";
+import type { TenantContext } from "@kaname/db/context";
+import { checkFor, stepUpFresh, stepUpOrFreshLogin } from "./permissions.js";
 import { kanameError } from "@kaname/errors";
 export type { ContractDeps } from "./deps.js";
 
@@ -35,10 +36,35 @@ export function normalize(v: unknown): unknown {
     return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, normalize(x)]));
   return v;
 }
+/** 入口の NUL（K-427・D-130.2）：PostgreSQL の text・jsonb は NUL（U+0000）を入れられず、落ちると 500 になる。
+ *  どこにあっても形の誤りとして断る。文字列の値と、オブジェクトのキーを入れ子の中まで見る。
+ *  欄の名前は入れ子の道（親.子・配列は親.0・根は body）。キーの NUL は、キーを出さずそのキーを持つオブジェクトの道を返す */
+export function nulIssues(v: unknown, path: string): { field: string; message: string }[] {
+  const out: { field: string; message: string }[] = [];
+  const stack: [unknown, string][] = [[v, path]];
+  while (stack.length) {
+    const [x, at] = stack.pop()!;
+    if (typeof x === "string") {
+      if (x.includes("\u0000")) out.push({ field: at, message: "使えない文字" });
+    } else if (Array.isArray(x)) {
+      x.forEach((e, i) => stack.push([e, `${at}.${i}`]));
+    } else if (x && typeof x === "object") {
+      for (const [k, e] of Object.entries(x as Record<string, unknown>)) {
+        // キーに NUL があれば、キーを出さず親の道で 1 件だけ。その下には降りない（下の道にキーの NUL が入るため）
+        if (k.includes("\u0000")) {
+          out.push({ field: at, message: "使えない文字" });
+          continue;
+        }
+        stack.push([e, at === "body" ? k : `${at}.${k}`]);
+      }
+    }
+  }
+  return out;
+}
 // 続きの印は、何件目から読むかの数（10 進の文字列・最大 9 桁）。画面はもらったものを返すだけ（契約は pattern で書ける形にした・K-35）
 //   鍵の文字列（base64url の 1〜200 字）を受けると宣言した口（KEY_CURSOR_OPS）だけは、鍵の文字列も通す。中身（鍵の形）はその口が確かめる（D-131.9・K-161）。
 //   宣言の無い一覧の口は今までどおり位置の数だけ（契約の生成器 05_flow/build_api.py の KEY_CURSOR_OPS と同じ集まり）
-export const KEY_CURSOR_OPS: ReadonlySet<string> = new Set(["listApprovalQueue"]);
+export const KEY_CURSOR_OPS: ReadonlySet<string> = new Set(["listApprovalQueue", "listNotifications", "listTickets"]);
 const encodeCursor = (n: number) => String(n);
 const decodeCursor = (s: string | undefined, keyed = false): number | null => {
   if (!s) return 0;
@@ -48,15 +74,45 @@ const decodeCursor = (s: string | undefined, keyed = false): number | null => {
 const isRlsError = (e: unknown) => /row-level security|permission denied/.test(String(e));
 const pgCode = (e: unknown) => (e as { code?: string }).code ?? "";
 
+const STEP_UP_REQUIRED: HookReply = {
+  status: 403,
+  body: { error: "step_up_required", code: "STEP_UP_REQUIRED", message: "本人確認を取り直してから" },
+};
+/** hooks に渡す本人確認の守り 2 つ（入口の HookArgs もこれを使う）。通れば undefined、通らなければ 403・STEP_UP_REQUIRED
+ *  requireStepUp：直前 15 分の取り直し（D-125.139）／requireStepUpOrFreshLogin：取り直しかログインから 15 分の内（K-308） */
+export function stepUpGuards(
+  ctx: TenantContext,
+  now?: number,
+): Required<Pick<HookArgs, "requireStepUp" | "requireStepUpOrFreshLogin">> {
+  return {
+    requireStepUp: () => (stepUpFresh(ctx, now ?? Date.now()) ? undefined : STEP_UP_REQUIRED),
+    requireStepUpOrFreshLogin: () => (stepUpOrFreshLogin(ctx, now ?? Date.now()) ? undefined : STEP_UP_REQUIRED),
+  };
+}
+
 /** 同意し直しが要る（403・E-AUTH-010）。文は正本（errors.json）から引く */
 export const termsRequired = (c: Context) => {
   const e = kanameError("E-AUTH-010").toJSON() as { message?: string };
   return c.json({ error: "forbidden", code: "E-AUTH-010", message: e.message ?? "" }, 403);
 };
 
+/** 付けるまで進めない（403・MFA_REQUIRED・K-321・D-128.141）：パスキーも 2 段階も無い人のセッション。文は正本（errors.json の E-AUTH-019）から引く */
+export const mfaRequired = (c: Context) => {
+  const e = kanameError("E-AUTH-019").toJSON() as { message?: string };
+  return c.json({ error: "forbidden", code: "MFA_REQUIRED", message: e.message ?? "" }, 403);
+};
+
 /** 入口の止めでセッションを解けなかった（K-53）：止める側に倒して 503・E-PAGE-003。ログには理由の種類だけ（メール・IP・トークンを出さない） */
 export const sessionUnresolved = (c: Context, where: string, e: unknown) => {
   console.error(`[terms] ${where}：セッションを解けなかったので止めた（${(e as Error)?.name ?? "Error"}）`);
+  const x = kanameError("E-PAGE-003").toJSON() as { message?: string; action?: string };
+  return c.json({ error: "unavailable", code: "E-PAGE-003", message: x.message ?? "", action: x.action ?? "" }, 503);
+};
+
+/** 守りの判定（会社から抜けた人か・行に結ぶ言葉）の所で例外になった：通さず止める側に倒して 503・E-PAGE-003（fail-closed・D-131.7・K-166）。
+ *  ログには口の名前・場所・例外の種類だけ（id・中身を出さない） */
+const guardDown = (c: Ctx, operationId: string, where: string, e: unknown) => {
+  console.error(`[contract] ${operationId} の${where}で例外：止める側に倒した（${(e as Error)?.name ?? "Error"}）`);
   const x = kanameError("E-PAGE-003").toJSON() as { message?: string; action?: string };
   return c.json({ error: "unavailable", code: "E-PAGE-003", message: x.message ?? "", action: x.action ?? "" }, 503);
 };
@@ -107,12 +163,48 @@ export async function readBodyLimited(c: Pick<Context, "req">): Promise<string |
 const issueMessage = (i: { code: string; message: string; format?: string }) =>
   i.code === "invalid_format" && i.format === "uuid" ? "uuid" : i.message;
 
+/** 1 要求を 1 つの取引にまとめる hooks の口（K-234）：DB だけを読む口に限る。外を待つ口（目録を外から読む・関門 C4 で署名する）や
+ *  プールに直に問い合わせる口は入れない（外を待つ間に取引と接続を握ると、読む口ぜんぶが接続を取り合う・G-16）。
+ *  hooks の無い GET の口（関門 C2 の repository だけで読む）は一覧に無くてもまとめる */
+export const ONE_TX_HOOKS: ReadonlySet<string> = new Set([
+  "listScopes",
+  "listTicketKinds",
+  "getTicket",
+  "listTicketRuns",
+  "listTicketTimeline",
+  "getActionRun",
+  "listApprovalQueue",
+  "getApproval",
+  "listMyTicketDrafts",
+  "listTickets",
+  "listSetupTasks",
+]);
+
 export function op(deps: ContractDeps, operationId: string) {
   const e = ENDPOINTS.find((x) => x.operationId === operationId);
   if (!e) throw new Error(`契約に無い operation: ${operationId}`);
   const def: EndpointDef = e;
-  const schema = def.input ? SCHEMAS[def.input] : null;
+  const schema = def.input ? (SCHEMAS[def.input] ?? null) : null;
   if (def.input && !schema) throw new Error(`schema が無い: ${def.input}`);
+  const handle = handler(deps, operationId, def, schema);
+  // 社内の人の読む口（GET）のうち DB だけを読む口は、要求の中の withTenant を 1 つの取引にまとめる（K-234・遅く開く）。ほかは今のまま
+  return async (c: Ctx) => {
+    const ctx = c.get("ctx");
+    const hook = deps.hooks[operationId];
+    const repo = c.get("repo");
+    // 要求の取引を開けない repo（関門 C2 の本物でない差し替え）は今のまま（取引をまとめないだけで振る舞いは同じ）
+    if (
+      def.method === "GET" &&
+      ctx.role === "member" &&
+      (!hook || ONE_TX_HOOKS.has(operationId)) &&
+      typeof repo.inRequest === "function"
+    )
+      return repo.inRequest(ctx, () => handle(c));
+    return handle(c);
+  };
+}
+
+function handler(deps: ContractDeps, operationId: string, def: EndpointDef, schema: (typeof SCHEMAS)[string] | null) {
   return async (c: Ctx) => {
     // 0) 送る量の守り（D-130.1・K-144 ㉚㊱）：上限・認証・権限・501 より前の一番最初。超えたら振る舞いに届かず何も書かない。
     //    読んだ体は 4) の JSON の読みに使い（2 回読まない）、hooks が c.req.json() で読んでも同じ中身になるよう Hono の器に入れる
@@ -126,7 +218,9 @@ export function op(deps: ContractDeps, operationId: string) {
     const ctx = c.get("ctx");
     const repo = c.get("repo");
     // 1) 上限
-    const key = def.rateLimit.key === "user" && ctx.userId ? ctx.userId : ipOf(c);
+    //    PC の印で来た要求は PC ごとに数える（同じ人の PC が何台あっても 1 台ずつの上限・代表の答え answer=431fc50df51b・K-355）
+    const who = ctx.role === "device" && ctx.sessionId ? ctx.sessionId : ctx.userId;
+    const key = def.rateLimit.key === "user" && who ? who : ipOf(c);
     if (!deps.limiter(operationId, perMinute).take(`${operationId}:${key}`))
       return err(c, 429, "rate_limited", "RATE_LIMITED", { retry_after_sec: 60 });
     // 2) 認証・3) 認可（役）
@@ -136,6 +230,10 @@ export function op(deps: ContractDeps, operationId: string) {
       //      ほかを止める。副作用の前・記録も書かない。画面の表示に頼らず口で止める（PC のセッションには印が立たない・D-128.137）
       //      止めない口は契約の termsOpen（正本は 05_flow/screen_api.py の TERMS_OPEN_OPS）
       if (c.get("termsPending") && !def.termsOpen) return termsRequired(c);
+      // 2.55) 付けるまで進めない（K-321・D-128.141・代表の答え ⑮）：パスキーも 2 段階も無い人のセッション（印 mfa_pending）は、
+      //      安全の設定を読む・2 段階を付ける・取り直し・ログアウト・自分の取得・規約の口のほかを止める。同意し直しの次・役と権限より前・副作用の前・記録も書かない。
+      //      PC のセッションには印が立たない（D-128.137）。止めない口は契約の mfaOpen（正本は 05_flow/screen_api.py の MFA_OPEN_OPS）
+      if (c.get("mfaPending") && !def.mfaOpen) return mfaRequired(c);
       // 役は契約の auth と合うものだけ通す（合わなければ止める・ZT2・ZT4・ZT10）
       //   ops：運営の人だけ ／ client：取引先の人だけ（/portal/ の API）／ device：PC の印だけ（/bridge/ の API）
       //   member：社内の人。取引先の人と PC の印は通さない。運営は「中を見る」の許可がある間だけ
@@ -148,11 +246,31 @@ export function op(deps: ContractDeps, operationId: string) {
           return err(c, 403, "forbidden", "FORBIDDEN");
         if (ctx.role === "ops" && !(await repo.opsAllowed(ctx))) return err(c, 403, "forbidden", "FORBIDDEN");
       }
+      // 2.6) 会社から抜けた人（members.deleted_at・セッションは残っている）は、行に結ぶ確かめ（4.1）より前に 403 で止める
+      //      （404 でない・何も書かない・全部の口・D-131.7 ②・K-166）。止められた人はここでは見ない（各関数が 403）。判定できなければ 503。
+      //      引くのは関門 C2 の repo.memberLeft（要求の文脈を決める middleware/tenant.ts が、同じ文脈で結んで渡す）
+      if (ctx.role === "member") {
+        let left: boolean;
+        try {
+          left = (await c.get("memberLeft")?.()) === true;
+        } catch (ex) {
+          return guardDown(c, operationId, "抜けた人の確かめ", ex);
+        }
+        if (left) return err(c, 403, "forbidden", "FORBIDDEN");
+      }
     }
     // 3.0) 入口の uuid（D-129.42・K-144）：道の値と問い合わせの id を、id で行を引く権限の確かめ（3.1・4.1）とまだ作っていない口の 501 より前に
     //      正式な uuid か確かめる。形の違う id が DB の ::uuid に届いて 500 にならないように
     const badIds = uuidParamIssues(c, def);
     if (badIds.length) return err(c, 422, "validation_failed", "VALIDATION_ERROR", { details: badIds });
+    // 3.0b) 入口の NUL（K-427）：道の値・問い合わせの値のどれかに NUL があれば、uuid と同じ所で 422（送った字は答えに出さない）
+    const badNul = [
+      ...Object.entries(c.req.param()).flatMap(([k, v]) => nulIssues(v, k)),
+      ...Object.entries(c.req.queries()).flatMap(([k, vs]) =>
+        k.includes("\u0000") ? [{ field: "query", message: "使えない文字" }] : vs.flatMap((v) => nulIssues(v, k)),
+      ),
+    ];
+    if (badNul.length) return err(c, 422, "validation_failed", "VALIDATION_ERROR", { details: badNul });
     // 3.1) 権限の言葉の段（K-14）：admin の能力・運営のできること など。行に結ぶ言葉は 4.1 で :id の行を読んで確かめる（K-15）
     if (def.auth !== "public") {
       const check = checkFor(def.perm.word);
@@ -172,7 +290,13 @@ export function op(deps: ContractDeps, operationId: string) {
     // 4.1) 行に結ぶ言葉（K-15・ZT4）：:id の行を行の守りの中で読み、見えなければ 404（無いのと同じ）・言葉の中の人でなければ 403
     //      本人・担当者・承認する人・受ける人・マネージャー・書ける人。条件は契約の perm.row（scripts/ci/row_rules.mjs）
     if (id !== null && def.perm.row && def.auth === "member") {
-      const r = await repo.rowAllowed(ctx, def.perm.row.table, id, def.perm.row.sql);
+      //      判定の所で例外になったら通さず 503・E-PAGE-003（fail-closed・決める人の答え 75b89fd38579・K-166）
+      let r: Awaited<ReturnType<typeof repo.rowAllowed>>;
+      try {
+        r = await repo.rowAllowed(ctx, def.perm.row.table, id, def.perm.row.sql);
+      } catch (ex) {
+        return guardDown(c, operationId, "行の守り", ex);
+      }
       if (r === "missing") return err(c, 404, "not_found", "NOT_FOUND");
       if (r === "denied" || r === "gone") return err(c, 403, "forbidden", "FORBIDDEN"); // gone：会社から抜けた人（D-131.7）
     }
@@ -184,6 +308,9 @@ export function op(deps: ContractDeps, operationId: string) {
       } catch {
         return err(c, 422, "validation_failed", "VALIDATION_ERROR", { details: [{ field: "body", message: "JSON" }] });
       }
+      // 体の NUL（K-427）：口の前処理・契約の形より前に断る
+      const badBodyNul = nulIssues(raw, "body");
+      if (badBodyNul.length) return err(c, 422, "validation_failed", "VALIDATION_ERROR", { details: badBodyNul });
       // 口の前処理（K-53 の同意：同意の印が無いのを正本のエラーで返す）。前処理の後も、必ず契約の strict な形で確かめる（知らない項目は 422・K-144）
       const pre = deps.hooks[operationId]?.input?.(raw);
       if (pre && "reply" in pre) return c.json(pre.reply.body, pre.reply.status as 400);
@@ -240,13 +367,7 @@ export function op(deps: ContractDeps, operationId: string) {
       input,
       id,
       c,
-      requireStepUp: () =>
-        stepUpFresh(ctx)
-          ? undefined
-          : {
-              status: 403,
-              body: { error: "step_up_required", code: "STEP_UP_REQUIRED", message: "本人確認を取り直してから" },
-            },
+      ...stepUpGuards(ctx),
     };
     const run = execute(deps.hooks[operationId], args, list).then((r) => ({ hash: inputHash, ...r }));
     if (idemKey)
@@ -269,7 +390,7 @@ export type Reply = { status: number; body: unknown; raw?: Response };
 /** 同じ冪等キーで処理中の要求（キーに会社・本人を含む）。終わったら消え、結果は idempotency の器に残る */
 const INFLIGHT = new Map<string, Promise<(Reply & { hash: string }) | undefined>>();
 /** 入力が DB の決まりに合わないときの番号：外部キー・形・null・数の桁あふれ・check 違反 */
-const DB_INPUT_CODES = new Set(["23503", "22P02", "23502", "22003", "23514"]);
+const DB_INPUT_CODES = new Set(["23503", "22P02", "23502", "22003", "23514", "22021", "22P05"]);
 /** 入力が DB の決まりに合わずに落ちた例外なら、記録に書く番号（と制約の名前）を返す。違えば null。
  *  契約の口（下の execute）と口の外（app.ts の onError・前の道すじの 2 層目・K-145）で同じ写しを使う */
 export function dbInputFailure(ex: unknown): { code: string; constraint: string | null } | null {
@@ -330,6 +451,14 @@ async function execute(
       const row = await table.update(ctx, id!, input);
       if (!row) return await unwritable(args);
       body = { data: row };
+    } else if (def.table === "tickets") {
+      // チケットは行の守りが消したもの（deleted_at）を外すので、共通の softDelete（更新した行を select の守りで読む）は弾かれる。
+      //   消すのは関門 C2 の app.ticket_soft_delete だけ（見えて edit を持つときだけ消して true・記録も書く・K-92・D-128.158）。
+      //   行の守りの中で :id の行を読んで関数を呼ぶ（見えない＝404・消せない＝403）
+      const r = await repo.rowAllowed(ctx, "tickets", id!, "app.ticket_soft_delete(tickets.id)");
+      if (r === "missing") return fail(404, "not_found", "NOT_FOUND");
+      if (r !== "ok") return fail(403, "forbidden", "FORBIDDEN");
+      body = { data: { id } };
     } else {
       if (!(await table.softDelete(ctx, id!))) return await unwritable(args);
       body = { data: { id } };

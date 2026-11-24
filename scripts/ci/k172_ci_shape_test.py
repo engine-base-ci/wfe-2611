@@ -25,18 +25,19 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 import ci_scope  # noqa: E402
+from k640_runs_on_test import default_of  # noqa: E402  変数 CI_RUNNER が無いときの台（K-640）
 
 WF_TEXT = (ROOT / ".github" / "workflows" / "v3-gate.yml").read_text(encoding="utf-8")
 WF = yaml.safe_load(WF_TEXT)
 JOBS = WF["jobs"]
 ON = WF.get("on", WF.get(True))   # YAML 1.1 は on を真偽に読むことがある
 UNIT = [f"unit-{i}" for i in range(1, 7)]
-DB_JOBS = ["database", "spec", "web"] + UNIT
+DB_JOBS = ["database", "spec", "spec-2", "spec-3", "web"] + UNIT   # spec は 3 組に分けた（K-323）
 JUNIT_JOBS = UNIT + ["spec", "web"]
 RELEASE = yaml.safe_load((ROOT / ".github" / "workflows" / "release-gate.yml").read_text(encoding="utf-8"))["jobs"]
 # 重い検査は組と名前の頭で特定する（G27 の番号は static にも別の段がある）
 HEAVY = {"27": ("spec", "G27 層の棚卸し"), "36": ("database", "G36 "), "38": ("spec", "G38 "), "47": ("spec", "G47 "),
-         "56": ("spec", "G56 "), "57": ("spec", "G57 "), "62": ("spec", "G62 ")}
+         "56": ("spec-2", "G56 "), "57": ("spec", "G57 "), "62": ("spec", "G62 ")}
 
 
 def steps(job: str) -> list[dict]:
@@ -51,7 +52,7 @@ class Shape(unittest.TestCase):
     def test_K172_CI_001_all_jobs_on_self_hosted_mac(self):   # K-173 で台を組ごとの Linux の VM に変えた
         for name, job in list(JOBS.items()) + [(f"release-gate/{k}", v) for k, v in RELEASE.items()]:
             with self.subTest(name):
-                self.assertEqual(job["runs-on"], ["self-hosted", "linux-vm"])
+                self.assertEqual(default_of(job["runs-on"]), ["self-hosted", "linux-vm"], "変数 CI_RUNNER が無ければ今までの台（K-640）")
 
     def test_K172_CI_002_db_in_job_free_port_waited_and_always_removed(self):
         self.assertIsNone(re.search(r"localhost:54\d\d", WF_TEXT), "DB の番号を直書きしない")
@@ -187,7 +188,8 @@ class ScopeScript(unittest.TestCase):
     def test_K172_CI_008_gates_for_changed_files(self):
         self.assertEqual(sorted(self.rules["gates"]), sorted(HEAVY), "重い検査は全部、関係するファイルを持つ")
         self.assertIn("57", ci_scope.gates_for(["scripts/ci/ci_scope.py"], self.rules, full=False))
-        self.assertNotIn("57", ci_scope.gates_for(["apps/web/app/page.tsx"], self.rules, full=False))
+        # 画面のコード（.tsx）は読む印を持ちうるので 57 に当たる（K-248）。読む印を持てない画面の文書・CSS は当たらない
+        self.assertNotIn("57", ci_scope.gates_for(["apps/web/README.md", "apps/web/styles/x.css"], self.rules, full=False))
         self.assertEqual(set(ci_scope.gates_for([], self.rules, full=True)), set(HEAVY))
         self.assertEqual(ci_scope.gates_for(["README.md"], self.rules, full=False), [])
         self.commit("K-9 chore: 範囲", {"scripts/ci/ci_scope.py": "# x\n", "11_tickets/K-9.md": "---\nid: K-9\naffects: []\nci_wide: []\ntests: []\n---\n"})
@@ -227,7 +229,8 @@ class WebCleanup(unittest.TestCase):
     def test_K172_CI_012_web_cleans_up_and_no_shared_tmp(self):
         self.assertNotIn("/tmp/", WF_TEXT, "回の間の物は $RUNNER_TEMP に置く")
         web = JOBS["web"]
-        self.assertIn("group", web.get("concurrency") or {}, "web の組は同時に 1 つ")
+        # web の組は組ごとに使い捨ての VM で走るので、回をまたいで同時に走ってよい（同時に 1 つだけの決まりは K-258 で外した。形は k258_web_defer_test.py の K258-CI-003）
+        self.assertNotIn("concurrency", web)
         stop = [s for s in steps("web") if "kill" in str(s.get("run", ""))]
         self.assertEqual(len(stop), 1)
         self.assertEqual(stop[0].get("if"), "always()")

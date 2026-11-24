@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """試験はどれも 1 つのチケットに属する（D-128.140）。
 
-  python3 scripts/ci/test_owner_gate.py             単体の試験のファイル・実ブラウザの試験（e2e:k）・口ごとの権限の試験が、
+  python3 scripts/ci/test_owner_gate.py             単体の試験のファイル・実ブラウザの試験（e2e:k）・統合テスト（staging）の試験・口ごとの権限の試験が、
                                                     どれもちょうど 1 つのチケット（11_tickets/K-*.md の tests:）に属するか
   python3 scripts/ci/test_owner_gate.py --selftest  わざと壊した写しで、赤になるべきものが赤になるか
   python3 scripts/ci/test_owner_gate.py --list      チケットごとの試験の数
@@ -16,9 +16,9 @@
   ・まだ切っていないまとまり（split: これから）が持つ試験は、そのまとまりを切るまでチケットの実行に入らない
 赤になるもの:
   TO1 どのチケットにも属さない試験のファイル（作ったチケットの tests: に書く）
-  TO2 2 つ以上のチケットに属する試験のファイル
+  TO2 2 つ以上のチケットに属する試験のファイル（親と子（孫まで）が同じ試験を書けば、いちばん下の子を持ち主と数える・K-328）
   TO3 tests: に書いたのに、どのファイルにも当たらない（消した・名前を変えた）
-  TO4 apis: に書いた口の、生成した試験を別のチケットが持つ（か、生成した試験が無い）
+  TO4 apis: に書いた口の、生成した試験を別のチケット（自分の子孫でない物）が持つ（か、生成した試験が無い）
   TO5 契約の口（08_api/endpoints.json）に生成した試験が無い・生成した試験が契約に無い口を指す（権限の試験の持ち主が決まらない）
   TO6 切ったチケットが、apis: に無い口の生成した試験を持つ（口の持ち主は apis: が正本）
 """
@@ -85,17 +85,50 @@ def workflow_globs(wf: str) -> list[str]:
     if re.search(r"scripts/ci/web_run\.py g59\b", wf):   # K-177：G59 は web_run.py が中間の試験の置き場を流す
         from web_select import SKELETON
         out.append(SKELETON + "**/*.spec.ts")
+    # K-238：専用の段（web_run.py gate <段>）は ci_scope.json の web_select.gates の試験を流す
+    gids = re.findall(r"scripts/ci/web_run\.py gate (\w+)", wf)
+    if gids:
+        gates = (json.load(open(os.path.join(ROOT, "scripts/ci/ci_scope.json"), encoding="utf-8")).get("web_select") or {}).get("gates") or {}
+        out += [t for g in gids for t in (gates.get(g) or {}).get("tests") or []]
     return out
 
 
+E2E = "apps/e2e/"
+
+
+def staging_globs(wf: str, script: str, config: str) -> list[str]:
+    """統合テスト（staging）の回（staging-e2e.yml の `pnpm e2e:staging`）が読むファイル（K-65）。
+    wf：staging-e2e.yml・script：ルートの package.json の e2e:staging・config：その設定（playwright.staging.config.ts）の中身。
+    回が命令を流さない・命令が @kaname/e2e の設定を指さない・設定に testDir が無いなら、何も足さない（tests: に書いたものが TO3 になる）"""
+    if not re.search(r"^\s*run:\s*pnpm e2e:staging\s*$", wf, flags=re.M):
+        return []
+    if not re.search(r"--filter @kaname/e2e exec playwright test -c \S+", script):
+        return []
+    m = re.search(r'testDir:\s*"\./([^"]+)"', config)
+    return [E2E + m.group(1).rstrip("/") + "/**/*.spec.ts"] if m else []
+
+
+def staging_e2e_globs() -> list[str]:
+    script = json.load(open(os.path.join(ROOT, "package.json"), encoding="utf-8"))["scripts"].get("e2e:staging", "")
+    m = re.search(r"-c (\S+)", script)
+    wf_path = os.path.join(ROOT, ".github/workflows/staging-e2e.yml")
+    cfg_path = os.path.join(ROOT, E2E, m.group(1)) if m else ""
+    if not (m and os.path.exists(wf_path) and os.path.exists(cfg_path)):
+        return []
+    return staging_globs(open(wf_path, encoding="utf-8").read(), script, open(cfg_path, encoding="utf-8").read())
+
+
 def ci_py_tests(wf: str) -> list[str]:
-    """workflow の段が直に流す検査の自己試験（`python3 scripts/ci/<名前>_test.py`・K-62）"""
-    return sorted(set(re.findall(r"python3 (scripts/ci/[A-Za-z0-9_]+_test\.py)", wf)))
+    """workflow の段が直に流す検査の自己試験（`python3 scripts/ci/<名前>_test.py`・K-62）と、
+    `node --test [--旗…] scripts/ci/<名前>.test.mjs`（K-216）。`node scripts/ci/<名前>.test.mjs`（--test なし・package.json の ci:*:selftest）は拾わない"""
+    py = re.findall(r"python3 (scripts/ci/[A-Za-z0-9_]+_test\.py)", wf)
+    mjs = re.findall(r"node --test(?: --\S+)* (scripts/ci/[A-Za-z0-9_]+\.test\.mjs)", wf)
+    return sorted(set(py + mjs))
 
 
 def test_files(files: list[str] | None = None, pats: list[str] | None = None) -> list[str]:
     files = repo_files() if files is None else files
-    pats = unit_globs() + e2e_globs() if pats is None else pats
+    pats = unit_globs() + e2e_globs() + staging_e2e_globs() if pats is None else pats
     return sorted(f for f in files if "/node_modules/" not in f and any(glob_re(p).match(f) for p in pats))
 
 
@@ -121,7 +154,8 @@ def owners(tickets: list[dict], files: list[str]) -> tuple[dict[str, list[str]],
             for f in hit:
                 if t["id"] not in out.setdefault(f, []):
                     out[f].append(t["id"])
-    return out, dead
+    parent_of = build_index.parent_map(tickets)   # 親と子（孫まで）が同じ試験を書けば、いちばん下の子が持ち主（K-328）
+    return {f: build_index.prefer_descendants(k, parent_of) for f, k in out.items()}, dead
 
 
 def check(tickets: list[dict], files: list[str], gen_ops: dict[str, str | None], endpoints: list[str],
@@ -145,11 +179,24 @@ def check(tickets: list[dict], files: list[str], gen_ops: dict[str, str | None],
     for op in endpoints:
         if op not in op_file:
             bad.append(f"TO5 契約の口 {op} に生成した試験（{GEN}）が無い（権限の試験の持ち主が決まらない）")
+    parent_of = build_index.parent_map(tickets)
+
+    def mine_or_below(tid: str, ids: list[str]) -> bool:   # そのチケットか、その子孫が持つ（K-328）
+        for i in ids:
+            cur: str | None = i
+            seen: set[str] = set()
+            while cur and cur not in seen:
+                if cur == tid:
+                    return True
+                seen.add(cur)
+                cur = parent_of.get(cur)
+        return False
+
     for t in tickets:
         mine = {gen_ops.get(f) for f, k in own.items() if t["id"] in k and f in gen_ops}
         for op in t.get("apis") or []:
             f = op_file.get(op)
-            if not f or t["id"] not in own.get(f, []):
+            if not f or not mine_or_below(t["id"], own.get(f, [])):
                 bad.append(f"TO4 {t['id']} の apis: の {op} の生成した試験を、{t['id']} が持っていない（{', '.join(own.get(f, [])) or '持ち主なし'}）")
         if t.get("split") != "これから":
             extra = sorted(op for op in mine if op and op not in (t.get("apis") or []))
@@ -207,6 +254,21 @@ def selftest() -> int:
         hit = got == want
         ok &= hit
         print(f"  {'緑' if hit else '★ 赤'} {name}：出たもの {sorted(got) or 'なし'}（あるべきもの {sorted(want) or 'なし'}）")
+    # 統合テスト（staging）の回が読む試験（K-65）：回の命令・設定の testDir から読む。回の段が無い・置き場の名前違いなら TO3
+    st_spec = E2E + "staging/k1-x.spec.ts"
+    st_wf = "      - name: x\n        run: pnpm e2e:staging\n"
+    st_script = "pnpm --filter @kaname/e2e exec playwright test -c playwright.staging.config.ts"
+    st_cfg = 'export default defineConfig({\n  testDir: "./staging",\n});\n'
+    st_cases = {"緑（staging の回の試験）": (st_wf, st_script, st_cfg, set()),
+                "TO3（staging の回の段が無い）": ("      - run: pnpm e2e:web\n", st_script, st_cfg, {"TO3"}),
+                "TO3（設定の置き場の名前違い）": (st_wf, st_script, st_cfg.replace("./staging", "./stagin"), {"TO3"}),
+                "TO3（命令が統合テストの設定を指さない）": (st_wf, "pnpm --filter @kaname/web exec playwright test", st_cfg, {"TO3"})}
+    for name, (wf, sc, cfg, want) in st_cases.items():
+        fs = test_files(files + [st_spec], ["a/*.test.ts", GEN + "*.test.ts"] + staging_globs(wf, sc, cfg))
+        got = {b.split()[0] for b in check(good + [{"id": "K-8", "tests": [st_spec]}], fs, gen, ["opP", "opQ"])}
+        hit = got == want
+        ok &= hit
+        print(f"  {'緑' if hit else '★ 赤'} {name}：出たもの {sorted(got) or 'なし'}（あるべきもの {sorted(want) or 'なし'}）")
     # CI の段が直に流す検査の自己試験（K-62）：workflow から読み、tests: に書けば当たる。持ち主が無くても TO1 にしない。2 つが書けば TO2
     wf_py = "run: python3 scripts/ci/x_test.py && python3 scripts/ci/y_test.py\n"
     py = ci_py_tests(wf_py)
@@ -218,6 +280,17 @@ def selftest() -> int:
     hit_list = py == ["scripts/ci/x_test.py", "scripts/ci/y_test.py"]
     ok &= hit_list
     print(f"  {'緑' if hit_list else '★ 赤'} workflow の自己試験の読み方：{py}")
+    # node --test で流す .test.mjs（K-216）：旗が間にあっても拾う。--test の無い node（package.json の自己試験の形）は拾わない
+    wf_mjs = ("run: node --test --test-reporter=junit --test-reporter-destination=junit/a.xml scripts/ci/m.test.mjs"
+              " && node scripts/ci/n.test.mjs && node --test scripts/ci/o.test.mjs\n")
+    mjs = ci_py_tests(wf_mjs)
+    hit_mjs = mjs == ["scripts/ci/m.test.mjs", "scripts/ci/o.test.mjs"]
+    ok &= hit_mjs
+    print(f"  {'緑' if hit_mjs else '★ 赤'} workflow の node --test の読み方：{mjs}")
+    py_cases.update({
+        "緑（node --test の試験を tests: に書く）": (good + [{"id": "K-9", "tests": ["scripts/ci/m.test.mjs"]}], wf_mjs, set()),
+        "TO3（--test の無い node の試験を tests: に書く）": (good + [{"id": "K-9", "tests": ["scripts/ci/n.test.mjs"]}], wf_mjs, {"TO3"}),
+    })
     for name, (ts, wf, want) in py_cases.items():
         got = {b.split()[0] for b in check(ts, files, gen, ["opP", "opQ"], ci_py_tests(wf))}
         hit = got == want

@@ -10,7 +10,7 @@ IC2.update({"user": '<circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 
 def sub(cur):
     return build("自分の設定の中", [("アカウント", [("MeProfile.dc.html", SV % IC2["user"], "プロフィール", "", False), ("MeLogin.dc.html", SV % IC2["lock"], "ログインと安全", "", False)]),
         ("分身", [("MePC.dc.html", SV % IC2["pc"], "PC と使った量", "", False), ("MeSecrets.dc.html", SV % IC2["key"], "預けたログイン情報", "5", False)]),
-        ("ワークスペースごと", [("MeNotify.dc.html", SV % IC2["bell"], "知らせ", "", False)])], cur, "アカウントは 1 人 1 つ。預けたログイン情報と知らせはワークスペースごと")
+        ("ワークスペースごと", [("MeNotify.dc.html", SV % IC2["bell"], "お知らせ", "", False)])], cur, "アカウントは 1 人 1 つ。預けたログイン情報とお知らせはワークスペースごと")
 def page(name, title, crumb, body, cur=None):
     s = MAIN
     a = s.index('<nav aria-label="いまの場所"'); b = s.index("</nav>", a) + 6
@@ -79,34 +79,24 @@ body = (ttl("ログインと安全", "大事な変更の前には、本人確認
 page("MeLogin.dc.html", "自分の設定 ログインと安全", "ログインと安全", body)
 page("MeLogin2FA.dc.html", "自分の設定 2 段階認証を付けている", "ログインと安全", body.replace(TFA_OFF, TFA_ON), "MeLogin.dc.html")
 # ---------- PC と使った量 ----------
-bar = lambda pct, col="#22345C": '<span style="display: block; height: 8px; border-radius: 99px; background: #EEF0F4; margin-top: 6px"><span style="display: block; height: 100%%; width: %d%%; background: %s; border-radius: 99px"></span></span>' % (pct, col)
-body = (ttl("PC と使った量", "分身はあなたの PC で動く。どのワークスペースの分身も同じ PC を使う")
-  + '<div style="background: #FFFFFF; border: 1px solid #DDE2E9; border-radius: 10px; padding: 4px 18px"><div style="display: flex; align-items: center; padding: 12px 0 4px"><b style="font-weight: 600; flex: 1">つないでいる PC</b>' + btn("＋ PC をつなぐ") + '</div>'
-  + '<div style="display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid #EDF0F4"><span style="color: #4A5563">' + SV % IC2["pc"] + '</span><span style="flex: 1"><span style="display: block">高本の MacBook Pro ' + OKP("つながっている") + ' ' + pill("いつも使う") + '</span><span style="font-size: 11px; color: %s">いま 1 件実行中（EG-127）・ 9/12 につないだ ・ Kaname の常駐アプリ v1.4</span></span>%s</div>' % (MUTED, btn("…"))
-  + '<div style="display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid #EDF0F4"><span style="color: #4A5563">' + SV % IC2["pc"] + '</span><span style="flex: 1"><span style="display: block">事務所の Windows ' + WARN("切れている") + '</span><span style="font-size: 11px; color: %s">最後に見えた 10/30 18:40 ・ 理由：PC がスリープしている</span>' % MUTED
-  + '<span style="display: block; margin-top: 8px; background: #FFF8EE; border: 1px solid #F1D9A8; border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.7"><b style="font-weight: 500">直し方</b><br>1. PC を起こして、Kaname の常駐アプリが開いているか見る<br>2. 「スリープしない」にしておくと、承認したあとすぐ実行される<br><span style="color: %s">いつも使う PC が閉じているときは、承認したものは「実行待ち」になり、開いたら動く</span></span></span>%s</div>' % (MUTED, btn("…")) + '</div>'
-  + '<div style="background: #FFFFFF; border: 1px solid #DDE2E9; border-radius: 10px; padding: 14px 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px">'
-  + '<div><b style="font-weight: 600">5 時間の枠</b><div style="font-size: 12px; color: %s">いま 32%% ・ 14:10 にまた満ちる</div>%s</div>' % (MUTED, bar(32))
-  + '<div><b style="font-weight: 600">今月</b><div style="font-size: 12px; color: %s">41%% ・ 12/01 に戻る</div>%s</div></div>' % (MUTED, bar(41, "#186F69"))
-  + blk("ワークスペースごとの内訳（今月）", [(icon("E", NAVY, 20) + "株式会社ENGINE BASE", "チケット 38 件 ・ 壁打ち 12 回", '<span style="width: 160px">' + bar(34) + '</span><span style="font-size: 12px; width: 40px; text-align: right">34%</span>'), (icon("高", "#6B5B99", 20) + "高本 聖斗（個人）", "チケット 4 件", '<span style="width: 160px">' + bar(5) + '</span><span style="font-size: 12px; width: 40px; text-align: right">5%</span>'), (icon("京", "#6D4AA6", 20) + "京蟻システム株式会社", "チケット 2 件", '<span style="width: 160px">' + bar(2) + '</span><span style="font-size: 12px; width: 40px; text-align: right">2%</span>')])
-  + blk("超えそうなとき", [("80% を超えたら知らせる", "", toggle(True)), ("枠を使い切ったら", "", sel("満ちるまで待つ（実行待ちにする）"))]))
-page("MePC.dc.html", "自分の設定 PC と使った量", "PC と使った量", body)
+# MePC の持ち主は k257.py（今の画面に在る操作を描き足した・K-257）。ここで書き直すと描き足しが消えるので書かない
 # ---------- 預けたログイン情報 ----------
-def sec(name, desc, ws, used, last, st, dest=""):
+def sec(name, desc, used, st, dest=""):
+    # 使われ方は「これまでに N 回 ・ 最後 MM/DD」の 1 行だけ（代表の答え answer=e34268dbfbac・使うもの・この 1 か月の回数・チケット番号は出さない・K-356）
     d = ('<span style="display: block; font-size: 11px; color: #186F69; margin-top: 2px">使える場所：' + dest + '</span>') if dest else ""
     return ('<div style="display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-top: 1px solid #EDF0F4"><span style="color: #4A5563">' + SV % IC2["key"] + '</span>'
         + '<span style="flex: 1; min-width: 0"><code style="font-size: 13px; font-weight: 600">' + name + '</code><span style="display: block; font-size: 11px; color: ' + MUTED + '">' + desc + '</span>' + d + '</span>'
-        + '<span style="width: 150px; font-size: 12px">' + ws + '</span><span style="width: 170px; font-size: 12px; color: ' + MUTED + '">' + used + "<br>" + last + '</span><span style="width: 110px">' + st + '</span>'
+        + '<span style="width: 170px; font-size: 12px; color: ' + MUTED + '">' + used + '</span><span style="width: 110px">' + st + '</span>'
         + '<span style="display: flex; gap: 6px">' + btn("上書き", "", "MeSecretEdit.dc.html") + btn("消す", "d") + '</span></div>')
 body = (ttl("預けたログイン情報", "分身が使うパスワード・鍵・値。名前で呼び、値は誰にも見せない", btn("＋ 預ける", "p", "MeSecretAdd.dc.html"))
   + '<div style="display: flex; gap: 10px; align-items: center; background: #F7F8FA; border-radius: 10px; padding: 10px 14px; font-size: 12px">' + icon("鍵", NAVY, 24) + '<span style="flex: 1; line-height: 1.7">保存した値はあなたにも分身にも見えません。分身は名前で頼むだけで、値を入れるのは PC の実行器です。入れてよいのは「使える場所」だけ。できるのは <b style="font-weight: 600">上書き</b> と <b style="font-weight: 600">消す</b> だけ。</span></div>'
   + '<div style="display: flex; gap: 6px; align-items: center">' + chip("株式会社ENGINE BASE", True) + chip("高本 聖斗（個人）") + chip("京蟻システム") + '<span style="margin-left: auto; font-size: 12px; color: %s">ワークスペースごとに分かれる</span></div>' % MUTED
-  + '<div style="background: #FFFFFF; border: 1px solid #DDE2E9; border-radius: 10px; overflow: hidden"><div style="display: flex; gap: 12px; padding: 8px 16px; font-size: 11px; color: %s; background: #FAFBFC"><span style="width: 16px"></span><span style="flex: 1">名前</span><span style="width: 150px">使うもの</span><span style="width: 170px">使われ方</span><span style="width: 110px">状態</span><span style="width: 120px"></span></div>' % MUTED
-  + sec("GMAIL_WORK", "会社の Gmail（送信用）", "やり方「請求書を作って送る」ほか 2", "この 1 か月で 18 回", "最後 11/01 EG-128", OKP("使える"), "mail.google.com ・ smtp.gmail.com")
-  + sec("HACCHU_NAVI_LOGIN", "発注ナビのログイン", "やり方「求人の応募文」", "この 1 か月で 22 回", "最後 今日 EG-127", OKP("使える"), "hacchu-navi.example")
-  + sec("FREEE_API_KEY", "会計ソフトの API キー", "やり方「経費の申請」", "この 1 か月で 3 回", "最後 10/29", WARN("あと 9 日で期限"), "api.freee.co.jp")
-  + sec("SEIKO_PORTAL", "セイコー様の請求書システム（見るだけ）", "取引先：セイコー", "この 1 か月で 1 回", "最後 11/01 ・ 今回だけ許可", OKP("使える"), "portal.seiko.example（見るだけ）")
-  + sec("MAIL_SIGNATURE", "メールの署名（値）", "やり方「問い合わせに返す」ほか", "この 1 か月で 9 回", "最後 10/31", OKP("使える"))
+  + '<div style="background: #FFFFFF; border: 1px solid #DDE2E9; border-radius: 10px; overflow: hidden"><div style="display: flex; gap: 12px; padding: 8px 16px; font-size: 11px; color: %s; background: #FAFBFC"><span style="width: 16px"></span><span style="flex: 1">名前</span><span style="width: 170px">使われ方</span><span style="width: 110px">状態</span><span style="width: 120px"></span></div>' % MUTED
+  + sec("GMAIL_WORK", "会社の Gmail（送信用）", "これまでに 18 回 ・ 最後 11/01", OKP("使える"), "mail.google.com ・ smtp.gmail.com")
+  + sec("HACCHU_NAVI_LOGIN", "発注ナビのログイン", "これまでに 22 回 ・ 最後 今日", OKP("使える"), "hacchu-navi.example")
+  + sec("FREEE_API_KEY", "会計ソフトの API キー", "これまでに 3 回 ・ 最後 10/29", WARN("あと 1 日で期限"), "api.freee.co.jp")
+  + sec("SEIKO_PORTAL", "セイコー様の請求書システム（見るだけ）", "これまでに 1 回 ・ 最後 11/01", OKP("使える"), "portal.seiko.example（見るだけ）")
+  + sec("MAIL_SIGNATURE", "メールの署名（値）", "これまでに 9 回 ・ 最後 10/31", OKP("使える"))
   + '</div><div style="font-size: 12px; color: %s">ワークスペース全体や層で共有するログイン情報は、ワークスペースの管理 › 設定 で管理者が預ける（自分のものと同じ名前なら、自分のものが先）</div>' % MUTED)
 SP = page("MeSecrets.dc.html", "自分の設定 預けたログイン情報", "預けたログイン情報", body)
 # ---------- 預ける（小窓） ----------
@@ -119,7 +109,7 @@ s = modal(SP, mhead("ログイン情報を預ける", "MeSecrets.dc.html", icon(
   + '<div style="background: #F7F8FA; border-radius: 8px; padding: 10px 12px; font-size: 12px; display: flex; flex-direction: column; gap: 4px"><span>・ 値はワークスペースごとの鍵で暗号にして保存する。画面にも分身の会話にも出さない</span><span>・ 使えるのはあなたの分身の実行だけ（同じワークスペースのほかの人の分身は使えない）</span><span>・ 入れたあとの画面の写しや文字に値が映ったら、分身に渡す前に隠す</span><span>・ 使ったときは、名前・宛先・時刻だけがチケットの実行の記録に残る</span></div>')
   + mfoot(btn("やめる", "", "MeSecrets.dc.html"), btn("本人確認して保存", "p", "MeSecrets.dc.html"), left='<span style="font-size: 12px; color: %s">保存の前にパスキーで本人確認を取り直す</span>' % MUTED), 560, "ログイン情報を預ける")
 save("MeSecretAdd.dc.html", "ログイン情報を預ける", s)
-# ---------- 知らせ ----------
+# ---------- お知らせ ----------
 CH = ["受け箱（ベル）", "メール（まとめて）"]   # デスクトップ・スマホは後のフェーズ（D-128.92）
 def nrow(ev, note, on, lock0=True):
     cells = ""
@@ -132,17 +122,19 @@ tbl = ('<div style="background: #FFFFFF; border: 1px solid #DDE2E9; border-radiu
   + nrow("分身が止まった・落ちて直せない", "PC が切れた・ログイン情報が切れた など", [1, 1]) + nrow("分身が実行を終えた", "やったことは分身の部屋でも見られる", [1, 0])
   + nrow("自分が担当・承認するチケットが動いた", "状態・期限の変化", [1, 0]) + nrow("覚えたいこと・直す案が出た", "分身の部屋・ナレッジ", [1, 0]) + nrow("新しい端末で入った", "安全のため止められない", [1, 1])
   + '</tbody></table><div style="font-size: 11px; color: %s; padding-top: 8px">メールは、受け箱で読んでいないものだけを 30 分ごとにまとめて送る。デスクトップとスマホへの知らせは後のフェーズ</div></div>' % MUTED)
-body = (ttl("知らせ", "ワークスペースごとに決める")
+body = (ttl("お知らせ", "ワークスペースごとに決める")
   + '<div style="display: flex; gap: 6px; align-items: center">' + chip("株式会社ENGINE BASE", True) + chip("高本 聖斗（個人）") + chip("京蟻システム") + '<a href="#" style="margin-left: auto; font-size: 12px">この設定をほかのワークスペースにも写す</a></div>'
   + tbl
   + blk("静かにする時間", [("夜と休みの日", "このあいだはメールを送らない（受け箱にはたまる）", sel("平日 20:00〜8:00 ・ 土日")), ("いま止める", "", chip("1 時間") + chip("今日いっぱい") + chip("明日の朝まで")), ("止めていても知らせる", "急ぎのものだけ", check("承認を待っている（期限が今日）", True) + check("分身が止まった", True))]))
-page("MeNotify.dc.html", "自分の設定 知らせ", "知らせ", body)
+page("MeNotify.dc.html", "自分の設定 お知らせ", "お知らせ", body)
 
-s2 = modal(SP, mhead("FREEE_API_KEY を上書きする", "MeSecrets.dc.html", icon("鍵", NAVY, 28), "前の値は消え、戻せない。見ることもできない")
-  + mbody('<div>' + lab("新しい値") + '<div style="display: flex; gap: 8px; align-items: center; border: 1px solid #22345C; box-shadow: 0 0 0 2px #DCE4F2; border-radius: 8px; padding: 0 10px; height: 38px"><span style="flex: 1; letter-spacing: 3px">••••••••••••••••••••••</span><span style="font-size: 11px; color: %s">貼り付けた ・ 40 文字</span></div></div>' % MUTED
-  + '<div>' + lab("使える場所") + '<div style="border: 1px solid #DDE2E9; border-radius: 8px; padding: 6px 8px; display: flex; gap: 4px; flex-wrap: wrap; align-items: center">' + pill("api.freee.co.jp ×", "#E3F1EF", "#186F69") + '<span style="font-size: 12px; color: #4A5563">＋ 足す</span></div></div>'
+# 上書き（ログイン情報）は ID とパスワードを両方入れ直す（代表の答え answer=e34268dbfbac・モック cred-edit と同じ SEIKO_PORTAL・K-356）
+s2 = modal(SP, mhead("SEIKO_PORTAL を上書きする", "MeSecrets.dc.html", icon("鍵", NAVY, 28), "前の値は消え、戻せない。見ることもできない")
+  + mbody('<div>' + lab("新しいログイン ID", "（パスワードだけを替えるときも、ID とパスワードを両方入れる）") + field("") + '</div>'
+  + '<div>' + lab("新しいパスワード") + '<div style="display: flex; gap: 8px; align-items: center; border: 1px solid #22345C; box-shadow: 0 0 0 2px #DCE4F2; border-radius: 8px; padding: 0 10px; height: 38px"><span style="flex: 1; letter-spacing: 3px">••••••••••••</span></div></div>'
+  + '<div>' + lab("使える場所") + '<div style="border: 1px solid #DDE2E9; border-radius: 8px; padding: 6px 8px; display: flex; gap: 4px; flex-wrap: wrap; align-items: center">' + pill("portal.seiko.example ×", "#E3F1EF", "#186F69") + '<span style="font-size: 12px; color: #4A5563">＋ 足す</span></div></div>'
   + '<div>' + lab("期限") + field("2027/11/10 ▾") + '</div>'
-  + '<div>' + lab("なぜ上書きするか", "（任意・記録に残る）") + field("会計ソフトで作り直したため", True) + '</div>'
+  + '<div>' + lab("なぜ上書きするか", "（任意・記録に残る）") + field("サービスの側でパスワードを変えたため", True) + '</div>'
   + '<div style="background: #F7F8FA; border-radius: 8px; padding: 10px 12px; font-size: 12px">このあと実行される分から新しい値を使う。いま実行中のもの（なし）はそのまま</div>')
   + mfoot(btn("やめる", "", "MeSecrets.dc.html"), btn("本人確認して上書き", "p", "MeSecrets.dc.html")), 540, "上書きする")
 save("MeSecretEdit.dc.html", "ログイン情報を上書きする", s2)

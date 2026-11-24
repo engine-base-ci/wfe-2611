@@ -47,8 +47,8 @@ POLICIES: dict[str, list[dict]] = {
     # チケット：読む＝見える層か関わっている人／作る＝その層の edit／直す＝その層の edit か担当者／消す（行の削除）は誰もしない（論理削除だけ・D-128.84）
     "tickets": [
         {"name": "tickets_read", "operation": "select", "role": "member",
-         "predicate": f"tenant_id = {T} AND app.ticket_draft_ok(draft_import_id, {U}) AND (scope_id = ANY(visible_scopes({U})) OR assignee_member_id = {U} OR app.ticket_involved(id, {U}))",
-         "rationale": "そのグループを見られる人と、グループの外でも関わっている人（担当者・承認する人・渡された相手）。取り込みの下書きは確定まで取り込んだ人だけ", "source": SRC_T + ["D-128.119"]},
+         "predicate": f"tenant_id = {T} AND deleted_at IS NULL AND app.ticket_draft_ok(draft_import_id, {U}) AND (scope_id = ANY(visible_scopes({U})) OR assignee_member_id = {U} OR app.ticket_involved(id, {U}))",
+         "rationale": "そのグループを見られる人と、グループの外でも関わっている人（担当者・承認する人・渡された相手）。取り込みの下書きは確定まで取り込んだ人だけ。消したものは誰にも見えない（消すのは app.ticket_soft_delete・戻す画面は security definer の関数で読む）", "source": SRC_T + ["D-128.119", "D-128.158"]},
         {"name": "tickets_create", "operation": "insert", "role": "member",
          "predicate": f"tenant_id = {T} AND app.ticket_draft_ok(draft_import_id, {U}) AND has_permission({U}, 'tickets', scope_id, 'edit')",
          "rationale": "そのグループで書ける人だけが作る（自分を担当者にしても、書けないグループには作れない）。下書きは自分の取り込みにだけ入れる", "source": SRC_T + ["D-128.119"]},
@@ -56,8 +56,8 @@ POLICIES: dict[str, list[dict]] = {
          "predicate": f"tenant_id = {T} AND app.ticket_draft_ok(draft_import_id, {U}) AND (has_permission({U}, 'tickets', scope_id, 'edit') OR assignee_member_id = {U})",
          "rationale": "そのグループで書ける人と担当者（消す・戻すは論理削除で、ここを通る）", "source": SRC_T + ["D-128.84"]},
         {"name": "tickets_client_read", "operation": "select", "role": "client",
-         "predicate": f"tenant_id = {T} AND client_id = app.my_client() AND draft_import_id IS NULL AND client_share <> '{{}}'::jsonb",
-         "rationale": "取引先の人は、自分の取引先のチケットのうち会社が見せると決めたものだけ（どの項目を見せるかは API が client_share で絞る・D-125.122・D-128.100）", "source": ["D-125.122", "D-128.100"]},
+         "predicate": f"tenant_id = {T} AND client_id = app.my_client() AND deleted_at IS NULL AND draft_import_id IS NULL AND client_share <> '{{}}'::jsonb",
+         "rationale": "取引先の人は、自分の取引先のチケットのうち会社が見せると決めたものだけ（どの項目を見せるかは API が client_share で絞る・D-125.122・D-128.100）。消したものは見えない（D-128.158）", "source": ["D-125.122", "D-128.100", "D-128.158"]},
         ops_read("tickets"),
     ],
     "ticket_sections": child_of_ticket("ticket_sections"),
@@ -69,6 +69,9 @@ POLICIES: dict[str, list[dict]] = {
     "class_axes": workspace_master("class_axes"),
     "class_values": workspace_master("class_values"),
     "handover_rules": workspace_master("handover_rules"),
+    "custom_fields": workspace_master("custom_fields"),
+    "custom_field_kinds": workspace_master("custom_field_kinds"),
+    "ticket_field_values": child_of_ticket("ticket_field_values"),
     # ---- チケットのまわり（K-4）
     "test_specs": child_of_ticket("test_specs"),
     "checks": child_of_ticket("checks", "insert"),                       # 検査の結果は追記だけ
@@ -255,6 +258,16 @@ POLICIES: dict[str, list[dict]] = {
          "rationale": "知らせの設定は本人だけ（ワークスペースごと）", "source": ["D-128.92"]},
         ops_read("notification_settings"),
     ],
+    # ---- 知らせ（K-461・D-151.3）：鈴の行は本人だけが読む・書く（権限のある人も他人宛ての行に触れない。題名入りの行が同じ会社の他の人に読めてしまうのを止める）。
+    #      守りの名前 notifications_self_only_write は前のまま残す（場合表の「本人のもの」の行 RLS-D11-010 を動かさない）。読む守りだけ新しい名前 notifications_self_read。
+    #      書き手（security definer の関数）は守りの外で入れるので変わらない
+    "notifications": [
+        {"name": "notifications_self_read", "operation": "select", "role": "member", "predicate": f"tenant_id = {T} AND member_id = {U}",
+         "rationale": "自分宛ての知らせだけ（同じ会社の他の人宛ては、権限のある人にも見せない）", "source": ["D-151.3", "D-073.1"]},
+        {"name": "notifications_self_only_write", "operation": "insert,update,delete", "role": "member", "predicate": f"tenant_id = {T} AND member_id = {U}",
+         "rationale": "自分宛ての知らせだけ書く・読んだ印を付ける（他人宛てを足せない・直せない）", "source": ["D-151.3", "D-073.1"]},
+        ops_read("notifications"),
+    ],
     "bridge_pairing_codes": [
         {"name": "bridge_pairing_codes_self", "operation": "select,insert", "role": "member", "predicate": f"tenant_id = {T} AND member_id = {U}",
          "rationale": "接続コードは本人だけが作る・見る（コードそのものは持たない）。使うのは関門の関数", "source": ["D-128.93"]},
@@ -348,6 +361,21 @@ POLICIES: dict[str, list[dict]] = {
         {"name": "bridge_job_events_self_only_write", "operation": "insert", "role": "member", "predicate": f"tenant_id = {T} AND member_id = {U}",
          "rationale": "本人の仕事の出来事を足すだけ（直さない・消さない）", "source": ["D-128.93"]},
         ops_read("bridge_job_events"),
+    ],
+    # ---- 預けたログイン情報（K-351・D-128.57 ①）：層はワークスペースと個人の 2 つ。個人の物は持ち主だけが読む・書く（権限のある人も他人の個人の物に触れない）。
+    #      ワークスペースの物は同じ会社の人が読み（名前と使い方だけ。値は金庫）、書くのはワークスペース全体の edit を持つ人だけ（既定は管理者）。
+    #      守りの名前を self_only_write にしない（場合表の「自分の行だけ」の扱いは持ち主の列だけで決まる表のもの。ここは層でも分かれる）
+    "credentials": [
+        {"name": "credentials_read", "operation": "select", "role": "member",
+         "predicate": f"tenant_id = {T} AND (layer = 'workspace' OR owner_member_id = {U})",
+         "rationale": "ワークスペースの物は同じ会社の人・個人の物は持ち主だけ（管理者にも他人の個人の物は見せない）", "source": ["D-128.57", "D-125.148"]},
+        {"name": "credentials_personal_write", "operation": "insert,update,delete", "role": "member",
+         "predicate": f"tenant_id = {T} AND layer = 'personal' AND owner_member_id = {U}",
+         "rationale": "個人の物は持ち主だけが預け・直し・消す。他人を持ち主にして作れない", "source": ["D-128.57"]},
+        {"name": "credentials_workspace_write", "operation": "insert,update,delete", "role": "member",
+         "predicate": f"tenant_id = {T} AND layer = 'workspace' AND has_permission({U}, 'credentials', NULL, 'edit')",
+         "rationale": "ワークスペースの物を預け・直し・消すのは、ワークスペース全体の edit を持つ人だけ（既定は管理者）", "source": ["D-128.57", "D-125.148"]},
+        ops_read("credentials"),
     ],
     # パスキーはログインの部品（Better Auth）の側に置き、業務の表からは読めない（D-128.119）。public に表を作らない。作っても誰も読めない
     "passkeys": [{"name": "passkeys_no_app_access", "operation": "select", "role": "member", "predicate": "false",

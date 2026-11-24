@@ -19,10 +19,22 @@
    "name": "機能の分解（flow → 07_functional）",
    "run": "python3 05_flow/build_functional.py",
    "outputs": [
-    "07_functional/*"
+    "07_functional/entities.json",
+    "07_functional/features.json",
+    "07_functional/roles.json",
+    "07_functional/screens.json",
+    "07_functional/traceability-matrix.json",
+    "07_functional/functional-breakdown.md",
+    "07_functional/functional-breakdown.html"
    ],
    "dated": [
-    "07_functional/*"
+    "07_functional/entities.json",
+    "07_functional/features.json",
+    "07_functional/roles.json",
+    "07_functional/screens.json",
+    "07_functional/traceability-matrix.json",
+    "07_functional/functional-breakdown.md",
+    "07_functional/functional-breakdown.html"
    ]
   },
   {
@@ -70,7 +82,8 @@
     "07_qa/test-plan/test-plan.json",
     "07_qa/test-plan/test-plan.md",
     ".github/workflows/v3-gate.yml",
-    ".github/workflows/release-gate.yml"
+    ".github/workflows/release-gate.yml",
+    ".github/workflows/staging-e2e.yml"
    ],
    "dated": [
     "07_qa/test-plan/access-matrix.json",
@@ -152,6 +165,37 @@
    "run": "cd 05_flow && python3 build_md.py",
    "outputs": [
     "05_flow/使ってもらい方.md"
+   ]
+  },
+  {
+   "name": "表の足し合わせ（<名前>.d/ → errors.json・ears-elsewhere.json・ci_scope.json・K-325）",
+   "run": "python3 scripts/ci/build_registries.py",
+   "outputs": [
+    "07_qa/test-specs/errors.json",
+    "07_qa/test-plan/ears-elsewhere.json",
+    "scripts/ci/ci_scope.json"
+   ]
+  },
+  {
+   "name": "口の登録の一覧と閉じる道の断片（hooks の register → all.generated.ts・disabled-paths.d/ → disabled-paths.generated.ts・K-326）",
+   "run": "python3 scripts/ci/gen_ts_registries.py",
+   "outputs": [
+    "apps/api/src/hooks/all.generated.ts",
+    "packages/auth/src/disabled-paths.generated.ts"
+   ]
+  },
+  {
+   "name": "migration の一覧（packages/db/migrations/*.sql → migrations.generated.ts の MIGRATIONS・K-327）",
+   "run": "python3 scripts/ci/gen_migrations.py",
+   "outputs": [
+    "packages/db/src/migrations.generated.ts"
+   ]
+  },
+  {
+   "name": "口の文書の断片（08_api/phase1/<名前>.d/ → 08_api/phase1/合わせた/<名前>.md・K-1112）",
+   "run": "python3 scripts/ci/api_doc_d.py",
+   "outputs": [
+    "08_api/phase1/合わせた/*.md"
    ]
   }
  ],

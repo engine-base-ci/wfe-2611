@@ -38,6 +38,7 @@ import { createPool } from "@kaname/db/pool";
 import type { Config } from "@kaname/config";
 import type { MailLike } from "@kaname/notify";
 import { bootApi, type BootOptions } from "../../../src/server.js";
+import { addTestEntry } from "../../_pending.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DB_PKG = join(HERE, "..", "..", "..", "..", "..", "packages", "db");
@@ -170,6 +171,7 @@ const person = async (tag: string): Promise<Person> => {
       "insert into terms_consents (tenant_id, member_id, auth_user_id, terms_version_id, agreed_at) values ($1, $2, $3, $4, now())",
       [m.tenant_id, m.id, r.userId, v],
     );
+  await addTestEntry(r.userId); // 入り方を 1 つ持つ人にする（付けるまで進めないの止め・K-321 に当てない）
   return { email: e, userId: r.userId, memberId: m.id, tenantId: m.tenant_id };
 };
 /** 運営の人（運営のテナント app.ops_tenant_id() の人・D-128.172）を作り、基準の版に同意済みにする。
@@ -199,6 +201,7 @@ const opsPerson = async (tag: string): Promise<Person> => {
       "insert into terms_consents (tenant_id, member_id, auth_user_id, terms_version_id, agreed_at) values ($1, $2, $3, $4, now())",
       [opsTenant, memberId, r.userId, v],
     );
+  await addTestEntry(r.userId);
   return { email: e, userId: r.userId, memberId, tenantId: opsTenant };
 };
 const OPS_API = "/api/v1/ops/members"; // 運営の口（auth ops・listOpsMembers）
@@ -542,6 +545,10 @@ describe("K-53 規約に同意する：同意の状態 × 入口 × 利用者の
     );
     const r = await req("POST", "/api/v1/auth/sign-up/verify", { token });
     expect(r.status, await r.clone().text()).toBe(201);
+    // 入り方を 1 つ持つ人にする（確定の直後の人には付けるまで進めないの印が立つ・K-321 の止めに当てない。ここで見るのは同意し直しの印）
+    const uid = (await admin.query<{ id: string }>('select id from kaname_auth."user" where email = $1', [e])).rows[0]!
+      .id;
+    await addTestEntry(uid);
     await expectOpen(String((((await json(r)).data ?? {}) as Record<string, unknown>)["token"]));
   });
 
@@ -922,7 +929,7 @@ describe("K-53 操作の揺れ・守り", () => {
     const r = await consent(t, agreeTo(base));
     expect(r.status).toBe(429);
     expect(Number((await json(r))["retry_after_sec"])).toBeGreaterThan(0);
-  });
+  }, 60_000); // 何十回も続けて口を呼ぶ送りすぎの確かめ（重い台でも既定の 5 秒で切らない）
 
   it("K53-API-028 今の版を読む口を 1 分に 11 回（同じ IP）：11 回目は 429・待つ秒数", async () => {
     const ip = nextIp();
@@ -1148,7 +1155,7 @@ describe("K-53 運営の人は同意し直しで止めない（D-128.172）", ()
 });
 
 describe("K-53 テスターのレビュー 2 回目で足した行（招待の受諾の印・入口の止めの fail-closed）", () => {
-  it("K53-API-039 古い版だけ × 招待を受けて新しいセッション B ができる・版が出る前から開いていたセッション A がある：A は止まらず（D-125.162）、B だけ止まる。受諾は写した B にだけ印を立てる（その人の全部のセッションを決め直さない）", async () => {
+  it("K53-API-039 古い版だけ × 招待を受けて新しいセッション B ができる・版が出る前から開いていたセッション A がある：A は止まらず（D-125.162）、B も止まらない。招待の受諾（契約の口・K-332）は画面の中で今の版に同意したことにする（続けると同意・K-55）。受諾はその人の全部のセッションを決め直さない（K-337 で前の道すじから契約の口へ移した・切る段で替えた）", async () => {
     const boss = await person("invite-boss");
     const v = await publishBoth("v2-invite");
     const tag = `${RUN}-invite-a`; // 受ける人の名前（下の仕掛けが、この名前の member が入った瞬間だけ動く）
@@ -1174,9 +1181,14 @@ describe("K-53 テスターのレビュー 2 回目で足した行（招待の�
         { tenantId: boss.tenantId, userId: boss.memberId, role: "member" },
         { email: email("invite-a"), roleId: "staff" },
       );
-      const ac = await req("POST", `/api/auth-ext/invitations/${inv.token}/accept`, { name: tag, password: PW });
+      const ac = await req("POST", `/api/v1/auth/invitations/${inv.token}/accept`, { name: tag, password: PW });
       expect(ac.status, await ac.clone().text()).toBe(201);
-      const d = (await json(ac)).data as { token: string; member_id: string };
+      const mid = (
+        await admin.query<{ id: string }>("select id from members where tenant_id = $1 and display_name = $2", [
+          boss.tenantId,
+          tag,
+        ])
+      ).rows[0]!.id;
       const a = await admin.query<{ id: string; terms_pending: boolean }>(
         "select id, terms_pending from sessions where auth_session_id = $1",
         [`${tag}-session-a`],
@@ -1186,16 +1198,21 @@ describe("K-53 テスターのレビュー 2 回目で足した行（招待の�
       );
       const readA = await appRole.query<{ p: boolean }>("select app.session_terms_pending($1) as p", [a.rows[0]!.id]);
       expect(readA.rows[0]?.p, "A は止まらない").toBe(false);
-      // 受諾で写したセッション B は、今の版に同意していないので止まる（招待の画面の中で同意を取るのは K-55）
+      // 受諾でできたセッション B は、受諾が今の版に同意したことにするので止まらない（招待の画面の中で同意・K-55）
       const b = await admin.query<{ terms_pending: boolean }>(
         "select terms_pending from sessions where member_id = $1 and revoked_at is null and auth_session_id <> $2",
-        [d.member_id, `${tag}-session-a`],
+        [mid, `${tag}-session-a`],
       );
       expect(
         b.rows.map((x) => x.terms_pending),
-        "受諾で写したセッション B にだけ印が立つ",
-      ).toEqual([true]);
-      await expectBlocked(d.token);
+        "受諾でできたセッション B は印が下りている",
+      ).toEqual([false]);
+      const agreed = await admin.query(
+        `select 1 from terms_consents c join members m on m.auth_user_id = c.auth_user_id
+          where m.id = $1 and c.terms_version_id = any($2::uuid[])`,
+        [mid, [v.terms, v.privacy]],
+      );
+      expect(agreed.rowCount, "今の版の 2 つ（規約・プライバシー）に同意が記録される").toBe(2);
     } finally {
       await admin.query("drop trigger if exists k53_seed_session_a on members");
       await admin.query(`drop function if exists ${fn}()`);

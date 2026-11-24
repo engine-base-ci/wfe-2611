@@ -3,7 +3,7 @@
 //   ログアウトとログイン切れで kaname.ticket-draft で始まる鍵は全部消す（lib/api/client の clearDraftCopies）。
 //   タブごとに下書きの id を持つ（sessionStorage）。2 つのタブで上書きし合わない。作れたら消し、作った後に届く保存は送らない
 import { isUuid } from "@kaname/contracts";
-import { call } from "@/lib/api/call";
+import { call, type CallResult } from "@/lib/api/call";
 import { DRAFT_COPY_PREFIX } from "@/lib/api/client";
 
 export interface DraftBody {
@@ -83,11 +83,20 @@ export function tabDraftId(o: DraftOwner): string {
 
 /** 続きの下書き：サーバーのこのタブの id → この PC の写し（同じ id） → サーバーの一番新しいもの（新しいタブで開いたとき）。
  *  別のタブの下書きを続きとして出したら、その id を sourceId に返す（作る口が source_draft_id で消す・H2） */
-export async function loadDraft(o: DraftOwner): Promise<{ body: DraftBody; sourceId: string | null } | null> {
+/** 下書きの一覧の口の答え（通信の失敗は null）。本人が分かる前から呼べる（作る面の最初の読み込みで同時に呼ぶ・K-235） */
+export type DraftList = CallResult<"listMyTicketDrafts"> | null;
+export const readDraftList = (): Promise<DraftList> =>
+  call("listMyTicketDrafts", { screenId: "tickets" }).catch(() => null);
+
+export async function loadDraft(
+  o: DraftOwner,
+  /** 先に呼んでおいた一覧の口（無ければここで呼ぶ） */
+  listed?: Promise<DraftList>,
+): Promise<{ body: DraftBody; sourceId: string | null } | null> {
   const id = tabDraftId(o);
   const copy = readCopy(o);
   // 一覧の口が通信の失敗で落ちても（例外）、この PC の写し（本人の鍵）があれば、それを出して作る面を開く（D-128.62）
-  const r = await call("listMyTicketDrafts", { screenId: "tickets" }).catch(() => null);
+  const r = await (listed ?? readDraftList());
   const list = r?.ok ? (r.data as unknown as { draft_id: string; body: DraftBody | null }[]) : [];
   const mine = list.find((d) => d.draft_id === id);
   if (mine?.body) return { body: mine.body, sourceId: null };
@@ -104,9 +113,15 @@ export class DraftStore {
   private seq = 0;
   constructor(
     private readonly o: DraftOwner,
-    private readonly onState: (s: SaveState) => void,
+    /** 残せたかを知らせる。残せたときは保存の口の答えの saved_at（サーバーが残した時刻）も渡す */
+    private readonly onState: (s: SaveState, savedAt?: string | null) => void,
     private readonly waitMs = 600,
   ) {}
+
+  /** まだサーバーへ送っていない書きかけがある（少し待ってから送る保存が待っている） */
+  get pending(): boolean {
+    return this.timer !== undefined;
+  }
 
   /** 書いた中身を残す（サーバーへは少し待ってから・まとめて 1 回） */
   save(body: DraftBody): void {
@@ -114,7 +129,10 @@ export class DraftStore {
     const id = tabDraftId(this.o);
     write(COPY_KEY(this.o), JSON.stringify({ id, body }), local);
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.send(body), this.waitMs);
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      void this.send(body);
+    }, this.waitMs);
   }
 
   /** 作る前に：待っている保存を止め、今の中身をすぐサーバーへ残して答えを待つ（ログイン切れでも続きが出る・H1） */
@@ -156,6 +174,7 @@ export class DraftStore {
     if (this.sealed) return "saved";
     const mine = ++this.seq;
     let state: SaveState;
+    let savedAt: string | null = null;
     // 待ちすぎたら打ち切る。打ち切りは setTimeout で数える（画面の時計で進められる・AbortSignal.timeout は使わない）
     const ac = timeoutMs ? new AbortController() : null;
     const stop = ac ? setTimeout(() => ac.abort(), timeoutMs) : undefined;
@@ -165,6 +184,7 @@ export class DraftStore {
         screenId: "tickets",
         ...(ac ? { signal: ac.signal } : {}),
       });
+      if (r.ok) savedAt = (r.data as { saved_at?: string | null }).saved_at ?? null;
       state = r.ok
         ? "saved"
         : r.kind === "unauthenticated"
@@ -177,7 +197,7 @@ export class DraftStore {
     } finally {
       if (stop) clearTimeout(stop);
     }
-    if (mine === this.seq && !this.sealed) this.onState(state);
+    if (mine === this.seq && !this.sealed) this.onState(state, savedAt);
     return state;
   }
 }

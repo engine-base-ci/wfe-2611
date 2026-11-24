@@ -9,13 +9,13 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { API, PW, admin, uniq, uniqEmail } from "../_lib/api";
 import { elapseSignup } from "../_lib/clock";
 import { Mailbox, linkIn } from "../_lib/mailbox";
+import { TERMS_STEP, agreeOnTerms, readyToEnter } from "../_lib/terms-steps";
 
 const box = new Mailbox();
 test.beforeAll(() => box.open());
 test.afterAll(() => box.close());
 
 const API_ORIGIN = new URL(API).origin;
-const TERMS_STEP = /\/login\?step=terms/;
 const MSG = {
   expired: "リンクの期限が切れました。もう一度登録してください",
   oldLink: "このリンクは使えません。新しく届いたメールのリンクを開いてください",
@@ -122,7 +122,7 @@ async function loginByForm(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.getByLabel("メールアドレス").fill(email);
   await page.getByLabel("パスワード", { exact: true }).fill(PW);
-  await page.getByRole("button", { name: "ログイン" }).click();
+  await page.getByRole("button", { name: "次へ", exact: true }).click();
   await page.waitForURL((u) => u.pathname !== "/login" || u.searchParams.get("step") === "terms", { timeout: 30_000 });
 }
 /** 同意し直しの画面に居て、同意の前に他の画面（チャット）へ行けない */
@@ -132,14 +132,10 @@ async function stuckOnTerms(page: Page): Promise<void> {
   await page.goto("/ai/chat");
   await expect(page, "同意の前に他の画面へ行けない").toHaveURL(TERMS_STEP, { timeout: 15_000 });
 }
-/** 同意し直しの画面で同意する → 同意し直しの画面を出る */
-async function agreeOnTerms(page: Page): Promise<void> {
-  await page.getByLabel("利用規約とプライバシーポリシーに同意します").check();
-  await page.getByRole("button", { name: "同意して続ける" }).click();
-  await expect(page).not.toHaveURL(TERMS_STEP, { timeout: 15_000 });
-}
-/** 中へ入れる（チャットの画面を開いても同意し直しへ戻されない。はじめの設定が済んでいない人は、はじめの設定へ移る・D-089） */
-async function canEnter(page: Page): Promise<void> {
+/** 中へ入れる（チャットの画面を開いても同意し直しへ戻されない。はじめの設定が済んでいない人は、はじめの設定へ移る・D-089）。
+ *  入る前に、その人を入り方を 1 つ持つ人にする（readyToEnter） */
+async function canEnter(page: Page, email: string): Promise<void> {
+  await readyToEnter(email);
   await page.goto("/ai/chat");
   await page.waitForLoadState("networkidle");
   await expect(page).toHaveURL(/\/(ai\/chat|setup\/bridge)$/);
@@ -163,10 +159,11 @@ test("K54-M1-01 正常：登録 → 受け箱のメールのリンク → 使い
   expect(mail.subject).toContain("メールアドレスの確認");
   await openLink(page, linkIn(mail, "/verify-email"));
   await expect(heading(page, "登録できました")).toBeVisible();
+  await readyToEnter(w.email);
   await page.getByRole("button", { name: "続ける", exact: true }).click();
   await expect(page, "使い始めの画面（チケットの画面）へ入る").toHaveURL(/\/tickets$/);
   expect(await tokenOf(page), "ログインの印を持つ").toBeTruthy();
-  await canEnter(page);
+  await canEnter(page, w.email);
   const me = await confirmed(w.email);
   expect(me, "本人は 1 人").toHaveLength(1);
   expect(me[0]).toMatchObject({ verified: true, company: w.company, display_name: w.name, user_name: w.name });
@@ -264,6 +261,7 @@ test("K54-M1-05 別のブラウザ：登録は A、リンクは B → B で確�
   try {
     await openLink(b.page, await linkOf(w));
     await expect(heading(b.page, "登録できました")).toBeVisible();
+    await readyToEnter(w.email);
     await b.page.getByRole("button", { name: "続ける", exact: true }).click();
     await expect(b.page).toHaveURL(/\/tickets$/);
   } finally {
@@ -288,8 +286,8 @@ test("K54-M1-06 規約の新しい版：確定のあと新しい版を出して�
     await page.evaluate(() => window.localStorage.removeItem("kaname.token")); // 入り直す
     await loginByForm(page, w.email);
     await stuckOnTerms(page);
-    await agreeOnTerms(page);
-    await canEnter(page);
+    await agreeOnTerms(page, w.email);
+    await canEnter(page, w.email);
     const me = (await confirmed(w.email))[0]!;
     const agreed = (await agreedVersions(me.user_id)).map((a) => a.terms_version_id);
     for (const id of ids) expect(agreed, "新しい版への同意が残る").toContain(id);
@@ -316,8 +314,8 @@ test("K54-M1-07 途中でやめる：登録のあと新しい版 → リンク �
     try {
       await loginByForm(later.page, w.email);
       await stuckOnTerms(later.page);
-      await agreeOnTerms(later.page);
-      await canEnter(later.page);
+      await agreeOnTerms(later.page, w.email);
+      await canEnter(later.page, w.email);
     } finally {
       await later.ctx.close();
     }

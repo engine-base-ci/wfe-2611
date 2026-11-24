@@ -14,6 +14,7 @@ import {
   executedBand,
   openQueue,
   openTicket,
+  openTicketSettled,
   openComplete,
   confirmBox,
   dialog,
@@ -41,7 +42,7 @@ row(R["K63-UI-015"], async (page) => {
   await openReturn(page, "請求書");
   const note = "<script>window.__k63=2</script>宛名を直して";
   await reasonBox(page).fill(note);
-  await page.getByRole("button", { name: "差し戻して作り直させる" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "差し戻す", exact: true }).click();
   await expect.poll(() => m.returns.length).toBe(1);
   expect(m.returns[0]!.body).toEqual({ note });
   expect(await page.evaluate(() => (window as unknown as { __k63?: number }).__k63)).toBeUndefined();
@@ -51,7 +52,7 @@ row(R["K63-UI-015"], async (page) => {
 //   条件：段が作業中・承認待ちが無い・走っている実行が無い・口の can.complete が true（K-183 の条件を広げる）
 row(R["K63-UI-059"], async (page) => {
   const m = await mockApi(page, { stage: "doing", can_complete: true, can_delegate: true }); // 実行の記録なし
-  await openTicket(page);
+  await openTicketSettled(page);
   await expect(bandOf(page).getByText(MSG.completeHint)).toBeVisible();
   await expect(k62Band(page).getByRole("button", { name: "AI に任せる" })).toBeVisible();
   await openComplete(page);

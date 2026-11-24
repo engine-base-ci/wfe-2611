@@ -1,5 +1,5 @@
 // 認証の拡張ルート（/api/auth-ext/*・境界 B2 の外側の口）。Better Auth の /api/auth/* に無い「Kaname としての段取り」：
-//   登録（会社を作る hook はパッケージ側）・ロック付きログイン・招待の下見と受諾・Bridge の接続コード・資格情報を預ける（関門 C8）
+//   登録（会社を作る hook はパッケージ側）・ロック付きログイン・Bridge の接続コード・資格情報を預ける（関門 C8）
 // 契約（08_api）の外なのは、認証の操作が Better Auth の口に属するため（T-F-05）。画面のタスク T-U-01〜05／09／10 が使う
 import { agentToolRoutes } from "./agent-tools.js";
 import { BROWSER_CHECK_PROMPT, BROWSERS, ONBOARD_REMEMBER, type Browser } from "./conventions.js";
@@ -7,11 +7,9 @@ import { Hono } from "hono";
 import { CATALOG } from "@kaname/errors";
 import type pg from "pg";
 import type { Auth } from "@kaname/auth";
-import { acceptInvitation, hashToken } from "@kaname/auth/invitations";
-import { createDeviceResolver, createSessionResolver, signOut, type Resolved } from "@kaname/auth/resolver";
-import { readBodyLimited, sessionUnresolved, termsRequired, TOO_LARGE } from "../contract/op.js";
+import { createDeviceResolver, createSessionResolver, type Resolved } from "@kaname/auth/resolver";
+import { mfaRequired, readBodyLimited, sessionUnresolved, termsRequired, TOO_LARGE } from "../contract/op.js";
 import { BRIDGE_PROTOCOL_MIN } from "../features/F3/connect-pc/hooks.js";
-import { EMAIL_RE, normalizeEmail, signInWithLock, signUp } from "@kaname/auth/signup";
 import type { Repository } from "@kaname/db/repository";
 import { withTenant } from "@kaname/db/context";
 import type { SecretsGateway } from "@kaname/secrets";
@@ -49,6 +47,12 @@ export interface AuthExtDeps {
   }) => Promise<void>;
   /** 会話が変わった知らせ（D-113）。無ければ /agent/stream は 503 で、画面は見に行く形のまま */
   hub?: MemberHub | null;
+}
+/** 会社の名前を外枠に出す形にする：前後の空白（全角を含む）を取り、空なら null。長くても切らない（画面が詰める・K-253） */
+export function workspaceName(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const name = v.trim();
+  return name === "" ? null : name;
 }
 /** 届かなかった答えを、自分のAI への指示に添える文にする（問い：答え）。無ければ空 */
 export function carriedAnswers(v: unknown): string {
@@ -93,10 +97,10 @@ export function hostOf(v: string): string | null {
 }
 /** この版より古い Bridge には仕事を渡さない（定義は features/F3/connect-pc/hooks.ts・K-57 に移した） */
 export { BRIDGE_PROTOCOL_MIN };
-/** 同意し直しの間も止めない前の道すじ（K-53）：自分の取得・ログイン・2 段階の確認・招待の下見と受諾（ログアウトは契約の口 signOut） */
 /** 成果物の本文を受ける口（書き出す・直して保存）。送る量の守りで断るときも成果物の上限の答え（E-ART-001）にする（K-145） */
 const ARTIFACT_BODY = /^\/agent\/artifacts(\/[^/]+\/versions)?$/;
-const TERMS_OPEN_EXT = [/^\/me$/, /^\/sign-in$/, /^\/two-factor\/verify$/, /^\/invitations\/[^/]+(\/accept)?$/];
+/** 同意し直しの間も止めない前の道すじ（K-53）：自分の取得だけ（ログアウトは契約の口 signOut。招待の下見と受諾は契約の口に移して消した・K-337） */
+const TERMS_OPEN_EXT = [/^\/me$/];
 export function authExt(d: AuthExtDeps): Hono {
   const app = new Hono();
   const fresh = createSessionResolver(d.auth, d.appPool);
@@ -131,6 +135,7 @@ export function authExt(d: AuthExtDeps): Hono {
     return next();
   });
   // 同意し直し（K-53・D-125.162）：印が立ったセッションは、止めない道のほかを 403・E-AUTH-010 で止める（契約の口の入口 op.ts と同じ決まり）。
+  //   付けるまで進めない（K-321）の印も同じ所・同じ止めない道で、403・MFA_REQUIRED で止める（前の道すじで預ける・PC の様子を読むを使わせない）。
   //   全部の route より前に 1 つだけ置く。PC のセッション（x-bridge-session）は Better Auth のセッションでないので印を見ない（D-128.137）
   app.use("*", async (c, next) => {
     const path = c.req.path.replace(/^\/api\/auth-ext(?=\/|$)/, "") || "/";
@@ -145,160 +150,16 @@ export function authExt(d: AuthExtDeps): Hono {
       return sessionUnresolved(c, "前の道すじ", e);
     }
     if (r?.termsPending) return termsRequired(c);
+    // 付けるまで進めない（K-321・D-128.141）：同意し直しの次。止めない道は同意し直しと同じ（上の TERMS_OPEN_EXT）
+    if (r?.mfaPending) return mfaRequired(c);
     return next();
   });
 
   // 登録・待つ画面の状態・送り直しは契約の口（POST /api/v1/auth/sign-up・GET …/status・POST …/resend）に移した（K-51・apps/api/src/features/F1/sign-up/）。
   // 確認のリンクで確定するのも契約の口（POST /api/v1/auth/sign-up/verify・K-52・apps/api/src/features/F1/verify-email/）に移した
+  // ログイン（パスワード）と 2 段階の確認は契約の口（POST /api/v1/auth/sign-in・…/two-factor/verify・K-301・K-302）に移し、前の道すじは K-316 で消した
 
-  // ログイン（T-U-05）：5 回で 15 分ロック（E-AUTH-001／002）。2 段階なら token 無しで twoFactor=true
-  app.post("/sign-in", async (c) => {
-    const b = (await c.req.json().catch(() => ({}))) as { email?: string; password?: string };
-    const email = normalizeEmail(String(b.email ?? ""));
-    if (!EMAIL_RE.test(email) || !b.password)
-      return bad(c, 422, "E-VAL-004", "メールアドレスとパスワードを入れてください");
-    const r = await signInWithLock(d.auth, d.appPool, email, b.password, c.req.header("user-agent"));
-    if (r.ok && !r.twoFactor && r.token) {
-      // 入れたのに会社の人（member）が無い（会社が消えた・登録の途中で壊れた）。ログインだけ通して先で空白にしない（E-AUTH-007）。
-      // その場で閉じ、理由と次の一手を返す
-      const h = new Headers({ authorization: `Bearer ${r.token}` });
-      if (!(await resolve(h))) {
-        await signOut(d.auth, d.appPool, h).catch(() => undefined);
-        return bad(
-          c,
-          403,
-          "E-AUTH-007",
-          "このアカウントは、会社の登録が見つからないため使えません。もう一度アカウントを作るか、運営に連絡してください",
-          { ops_email: d.config.opsEmail },
-        );
-      }
-    }
-    if (r.ok) {
-      // 2 段階の待ち状態は Better Auth が Cookie で持つ。画面は別 origin・Bearer だけなので、その値を JSON で返し /two-factor/verify で受け取る
-      return c.json({
-        data: { token: r.token, two_factor: r.twoFactor, two_factor_cookie: r.twoFactor ? r.cookie : null },
-      });
-    }
-    if (r.lockedUntil) {
-      const sec = Math.max(1, Math.ceil((r.lockedUntil.getTime() - Date.now()) / 1000));
-      return bad(c, 429, "E-AUTH-002", "15 分間ロックしました。急ぐときはメールでロックを解除できます", {
-        retry_after_sec: sec,
-        remaining: 0,
-      });
-    }
-    return bad(
-      c,
-      401,
-      "E-AUTH-001",
-      `メールアドレスかパスワードが違います。あと ${r.remaining} 回で 15 分ロックします`,
-      { remaining: r.remaining },
-    );
-  });
-
-  // 2 段階の確認（T-U-05）：6 桁か回復コード。待ち状態の cookie は sign-in が返したもの
-  app.post("/two-factor/verify", async (c) => {
-    const b = (await c.req.json().catch(() => ({}))) as {
-      two_factor_cookie?: string;
-      code?: string;
-      backup_code?: string;
-      trust_device?: boolean;
-    };
-    if (!b.two_factor_cookie) return bad(c, 401, "E-AUTH-004", "ログインからやり直してください");
-    const headers = new Headers({ cookie: b.two_factor_cookie });
-    const ua = c.req.header("user-agent");
-    if (ua) headers.set("user-agent", ua);
-    const api = d.auth.api as unknown as {
-      verifyTOTP: (o: {
-        headers: Headers;
-        body: { code: string; trustDevice?: boolean };
-        returnHeaders: true;
-      }) => Promise<{ response: { token: string } }>;
-      verifyBackupCode: (o: {
-        headers: Headers;
-        body: { code: string };
-        returnHeaders: true;
-      }) => Promise<{ response: { token: string } }>;
-    };
-    try {
-      const code = String(b.code ?? b.backup_code ?? "")
-        .normalize("NFKC")
-        .replace(/\s+/g, "");
-      const r = b.backup_code
-        ? await api.verifyBackupCode({ headers, body: { code }, returnHeaders: true })
-        : await api.verifyTOTP({ headers, body: { code, trustDevice: !!b.trust_device }, returnHeaders: true });
-      return c.json({ data: { token: r.response.token } });
-    } catch {
-      return bad(
-        c,
-        401,
-        "E-AUTH-004",
-        b.backup_code
-          ? "回復コードが違います。10 個のうち、まだ使っていないものを入れてください"
-          : "6 桁が違います。認証アプリの今の数字を入れてください（時刻のずれにも注意）",
-      );
-    }
-  });
-
-  // 招待の下見（T-U-03）：会社名・役割・期限。無効ならその理由
-  app.get("/invitations/:token", async (c) => {
-    const r = await d.appPool.query<{
-      tenant_name: string;
-      role_id: string | null;
-      email: string;
-      expires_at: Date;
-      revoked: boolean;
-      accepted: boolean;
-      expired: boolean;
-    }>("select * from app.invitation_preview($1)", [hashToken(c.req.param("token"))]);
-    const row = r.rows[0];
-    if (!row) return bad(c, 404, "E-INV-001", "この招待は見つかりません。もう一度招待してもらってください");
-    return c.json({
-      data: {
-        tenant_name: row.tenant_name,
-        role_id: row.role_id ?? "member",
-        email: row.email,
-        expires_at: row.expires_at,
-        valid: !(row.revoked || row.accepted || row.expired),
-        reason: row.revoked ? "revoked" : row.accepted ? "accepted" : row.expired ? "expired" : null,
-      },
-    });
-  });
-  // 招待を受ける（T-U-03）：名前とパスワードだけ。メールは招待のもの。登録 → メンバーを作り層を結ぶ（app.accept_invitation）
-  app.post("/invitations/:token/accept", async (c) => {
-    const token = c.req.param("token");
-    const b = (await c.req.json().catch(() => ({}))) as { name?: string; password?: string };
-    const name = String(b.name ?? "")
-      .normalize("NFKC")
-      .trim();
-    if (!name) return bad(c, 422, "E-VAL-007", "お名前を入れてください", { field: "name" });
-    if (!b.password || b.password.length < 12)
-      return bad(c, 422, "E-VAL-005", "パスワードは 12 文字以上にしてください", { field: "password" });
-    const pv = await d.appPool.query<{ email: string; revoked: boolean; accepted: boolean; expired: boolean }>(
-      "select email, revoked, accepted, expired from app.invitation_preview($1)",
-      [hashToken(token)],
-    );
-    const inv = pv.rows[0];
-    if (!inv || inv.revoked || inv.accepted || inv.expired)
-      return bad(
-        c,
-        410,
-        "E-INV-002",
-        "この招待は取り消されています。招待した人が取り消したか、7 日の期限を過ぎました。もう一度招待してもらってください",
-      );
-    const u = await signUp(d.auth, { email: inv.email, password: b.password, name });
-    const memberId = await acceptInvitation(d.appPool, token, u.userId, name);
-    // メンバーができた後にセッションを写す。先に認証の利用者を作るので、セッションの hook の時点ではまだメンバーが無い
-    // （写さないと、参加した直後は何を押しても「ログインしてください」になる）
-    await d.appPool.query("select app.open_sessions_for_user($1)", [u.userId]);
-    // 受諾で写したセッションにだけ同意し直しの印を決める（K-53）。その人のほかのセッションは決め直さない（版が出た時点でログイン中の
-    // セッションはそのまま使える・D-125.162）。招待の画面の中で同意を取るのは K-55。それまでは次の画面で同意し直しの画面を見る
-    const copied = await d.authPool.query<{ id: string }>(
-      'select id from kaname_auth.session where "userId" = $1 and "expiresAt" > now()',
-      [u.userId],
-    );
-    for (const r of copied.rows) await d.appPool.query("select app.mark_session_terms($1)", [r.id]);
-    return c.json({ data: { token: u.token, member_id: memberId } }, 201);
-  });
+  // 招待の下見と受諾は契約の口（GET /api/v1/auth/invitations/:token・POST …/accept・K-331〜K-333・apps/api/src/features/F2/invitations/）に移し、前の道すじは K-337 で消した
 
   // はじめの設定の進み具合（T-U-09〜・D-089）。1 PCをつなぐ → 6 本番へ。0 は「まだ何もしていない」。
   // 画面はこれを見て、通していない人を今いる段へ戻す（入口・アプリの枠の両方）
@@ -661,6 +522,9 @@ export function authExt(d: AuthExtDeps): Hono {
     const s = await resolve(c.req.raw.headers);
     if (!s?.ctx.tenantId || !s.ctx.userId) return bad(c, 401, "UNAUTHENTICATED", "ログインしてください");
     const m = await d.repo.table("members").get(s.ctx, s.ctx.userId);
+    // 今いる会社（セッションの会社）の名前（K-253・D-144.2）。関門 C2 の読むだけで、行の守りが今の会社の行だけを見せる。
+    // 消した印のある会社は読めないので null（ほかの欄は返す）
+    const t = await d.repo.table("tenants").get(s.ctx, s.ctx.tenantId);
     return c.json({
       data: {
         member_id: s.ctx.userId,
@@ -668,6 +532,7 @@ export function authExt(d: AuthExtDeps): Hono {
         display_name: m?.["display_name"] ?? null,
         role_id: (m?.["role_id"] as string | null) ?? null,
         scope_id: m?.["scope_id"] ?? null,
+        workspace_name: workspaceName(t?.["name"]),
       },
     });
   });

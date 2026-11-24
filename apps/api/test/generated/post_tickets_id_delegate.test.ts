@@ -30,9 +30,14 @@ describe("POST /api/v1/tickets/:id/delegate", () => {
     expect(readFileSync("apps/api/test/features/F5/delegate.test.ts", "utf8")).toContain("K62-API-020");
   });
   it("test_post_tickets_id_delegate_rejected_422", () => {
-    // UNWANTED: IF チケットの id が uuid でないか本文に知らない欄があるなら、Kaname は 422 と項目ごとの理由を返し、何も積まない
+    // UNWANTED: IF チケットの id が uuid でないか本文に知らない欄があるか使わない理由の形が違うなら、Kaname は 422 と項目ごとの理由を返し、何も積まない
     // 本物の試験：apps/api/test/features/F5/delegate.test.ts の「K62-API-030」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F5/delegate.test.ts", "utf8")).toContain("K62-API-030");
+  });
+  it("test_post_tickets_id_delegate_conflict_2", () => {
+    // UNWANTED: IF 確認項目が 1 つも無く使わない理由も無いなら、Kaname は 409 と E-CONF-020 を返し、仕事も実行の記録も理由も積まない
+    // 本物の試験：apps/api/test/features/F5/delegate-body.test.ts の「K565-API-011」（同じ CI の G3 で流れる）
+    expect(readFileSync("apps/api/test/features/F5/delegate-body.test.ts", "utf8")).toContain("K565-API-011");
   });
   it("test_post_tickets_id_delegate_too_large", () => {
     // UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない
@@ -51,6 +56,8 @@ describe("POST /api/v1/tickets/:id/delegate", () => {
     // 本物の試験：apps/api/test/features/F5/delegate.test.ts の「K62-API-060」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F5/delegate.test.ts", "utf8")).toContain("K62-API-060");
   });
+  // 当てはまらない（止めは全部の口で同じ 1 か所の入口（op.ts）。本物のログインで印を立てて止まることは apps/api/test/features/F1/mfa-gate.test.ts の K321-API-001〜011、口ごとの止めは作った口の生成の試験 mfa_pending が見る）：UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない
+  it.todo("test_post_tickets_id_delegate_mfa_pending");
   it("test_post_tickets_id_delegate_session_unresolved", () => {
     // UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない
     // 本物の試験：apps/api/test/features/contract/k144-contract.test.ts の「K144-API-032」（同じ CI の G3 で流れる）

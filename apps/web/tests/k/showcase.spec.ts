@@ -66,7 +66,6 @@ navLink("KSC-01-005", /^承認待ち/, "/approvals", async (p) =>
 );
 navLink("KSC-01-006", /^高本のAI/, "/ai/chat");
 navLink("KSC-01-007", /^ナレッジ/, "/knowledge");
-navLink("KSC-01-008", /^取引先/, "/clients");
 navLink("KSC-01-009", /^営業/, "#eg", async (p) =>
   expect(nav(p).getByRole("link", { name: /^営業/ })).toContainText("18"),
 );
@@ -83,6 +82,23 @@ row(R["KSC-01-012"], async (page) => {
     .getAttribute("href");
   expect(href, "R1 が入れる画面（members は R1 に無い）").toBe("/workspace/members/groups");
 });
+// まだ使えない小さな印（会社の切り替え ▾・グループの ★）：押しても何も起きない（K-138）
+const inert = (id: string, name: string) =>
+  row(R[id], async (page) => {
+    await open(page);
+    const b = nav(page).getByRole("button", { name, disabled: true });
+    await expect(b).toBeVisible();
+    expect(await b.evaluate((e) => getComputedStyle(e).opacity)).toBe("0.55");
+    const before = page.url();
+    await b.click({ force: true });
+    await b.focus();
+    await page.keyboard.press("Enter");
+    expect(page.url()).toBe(before);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+inert("KSC-01-013", "会社を切り替える（準備中）");
+inert("KSC-01-014", "グループの★（準備中）");
 
 // ---- 外枠（上の帯） ----
 row(R["KSC-02-001"], async (page) => {
@@ -100,7 +116,7 @@ row(R["KSC-02-002"], async (page) => {
 });
 row(R["KSC-02-003"], async (page) => {
   await open(page);
-  await bar(page).getByRole("button", { name: "知らせ（3 件）" }).click();
+  await bar(page).getByRole("button", { name: "お知らせ（3 件）" }).click();
   await expect(toast(page, "知らせを開く（見本）")).toBeVisible();
 });
 row(R["KSC-02-004"], async (page) => {

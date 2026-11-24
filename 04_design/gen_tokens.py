@@ -87,7 +87,21 @@ def bridge() -> list[str]:
 
 # ---- 新しい画面用（--k-*） ----
 GROUP = {"colors": "", "syntax": "syn-", "state": "st-", "data": "d-"}
-COMP_PROP = {"backgroundColor": "bg", "textColor": "fg", "border": "border", "rounded": "radius", "padding": "pad"}
+COMP_PROP = {"backgroundColor": "bg", "textColor": "fg", "border": "border", "rounded": "radius", "padding": "pad",
+             # ページの型（K-217）：部品の高さ・外の余白・行の高さ。行の高さは書体の段より部品の値が勝つ
+             "height": "height", "margin": "margin", "lineHeight": "lh",
+             # 部品の太さと中の間（K-218）。太さは書体の段より部品の値が勝つ
+             "fontWeight": "fw", "gap": "gap",
+             # 小窓の頭・足の線、× の大きさ、使えない状態（K-218）
+             "borderTop": "border-top", "borderBottom": "border-bottom", "width": "width", "opacity": "opacity",
+             # 入口の枠のロゴの字の間（K-255）
+             "letterSpacing": "ls",
+             # 迫り出す面の影と縁の輪（K-229：小窓。色は colors を参照するので、暗いテーマでは暗い側の値に替わる）
+             "shadow": "shadow",
+             # 浮く箱の上からの位置・小さな印の縦の位置（K-251：表示設定の箱・炎の印）
+             "top": "top", "verticalAlign": "va",
+             # 浮く箱の重なりの順（K-381：メニュー・選ぶ欄の開いた箱の置き場）
+             "zIndex": "z"}
 
 
 def ref(v: str) -> str:
@@ -149,9 +163,9 @@ def web() -> list[str]:
                     sys.exit(f"部品 {name} の書体の参照が読めない: {v}")
                 tk = t.group(1)
                 L.append(f"  --k-c-{name}-text: var(--k-text-{tk});")
-                if "lineHeight" in T[tk]:
+                if "lineHeight" in T[tk] and "lineHeight" not in spec:
                     L.append(f"  --k-c-{name}-lh: var(--k-lh-{tk});")
-                if "fontWeight" in T[tk]:
+                if "fontWeight" in T[tk] and "fontWeight" not in spec:
                     L.append(f"  --k-c-{name}-fw: var(--k-fw-{tk});")
             elif p in COMP_PROP:
                 L.append(f"  --k-c-{name}-{COMP_PROP[p]}: {ref(v)};")

@@ -218,7 +218,7 @@
    "file": "apps/api/src/auth/ext.ts",
    "method": "POST",
    "route": "/api/auth-ext/agent/resume",
-   "to": "retryActionRun"
+   "to": "delegateTicket"
   },
   {
    "file": "apps/api/src/auth/ext.ts",
@@ -444,18 +444,6 @@
    "retire_with": "KN-37",
    "decision": "D-128.58",
    "reason": "はじめの設定の段（D-089）は前の画面の流れ。新しい「はじめにやること」は listSetupTasks・dismissSetupTasks で、段を手で進める口は無い"
-  },
-  {
-   "file": "apps/api/src/auth/ext.ts",
-   "method": "POST",
-   "route": "/api/auth-ext/sign-in",
-   "to": "signInWithPassword"
-  },
-  {
-   "file": "apps/api/src/auth/ext.ts",
-   "method": "POST",
-   "route": "/api/auth-ext/two-factor/verify",
-   "to": "verifySignInCode"
   },
   {
    "file": "apps/api/src/auth/ext.ts",

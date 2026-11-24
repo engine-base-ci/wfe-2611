@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { SignupWaiting } from "@/features/F1/sign-up";
 import { VerifyLink, readLinkToken } from "@/features/F1/verify-email";
+import { AuthLoading } from "@/features/F1/sign-up/auth-loading";
 
 function VerifyEmailSwitch() {
   const sp = useSearchParams();
@@ -16,14 +17,15 @@ function VerifyEmailSwitch() {
   useEffect(() => setKept(readLinkToken()), []);
   const token = current ?? first ?? kept;
   if (token) return <VerifyLink token={token} />;
-  if (kept === undefined) return null; // 覚えた手がかりを読むまで待つ（読むのは画面が開いた直後の 1 回）
+  // 覚えた手がかりを読むまで待つ（読むのは画面が開いた直後の 1 回）。その間も入口の枠を出し続ける（箱を消さない・真っ白にしない・K-256）
+  if (kept === undefined) return <AuthLoading />;
   return <SignupWaiting />;
 }
 
 // useSearchParams は Suspense の中でしか使えない（本番ビルドの prerender で落ちる。dev では出ない）
 export default function VerifyEmailPage() {
   return (
-    <Suspense fallback={<p className="p-8 text-[13.5px] text-[var(--on-sv)]">読み込み中</p>}>
+    <Suspense fallback={<AuthLoading />}>
       <VerifyEmailSwitch />
     </Suspense>
   );

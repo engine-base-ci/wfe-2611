@@ -26,17 +26,6 @@
   },
   {
    "method": "POST",
-   "path": "/api/v1/action_runs/:id/retry",
-   "implementation_path": "apps/api/src/routes/action_runs.ts::retryActionRun",
-   "screen_ids_referencing": [
-    "ai-activity"
-   ],
-   "acts": [
-    "A57"
-   ]
-  },
-  {
-   "method": "POST",
    "path": "/api/v1/action_runs/:id/stop",
    "implementation_path": "apps/api/src/routes/action_runs.ts::stopActionRun",
    "screen_ids_referencing": [
@@ -237,6 +226,17 @@
   },
   {
    "method": "POST",
+   "path": "/api/v1/auth/invitations/:token/resend-request",
+   "implementation_path": "apps/api/src/routes/invitations.ts::requestInvitationResend",
+   "screen_ids_referencing": [
+    "invite-accept"
+   ],
+   "acts": [
+    "A03"
+   ]
+  },
+  {
+   "method": "POST",
    "path": "/api/v1/auth/password/forgot",
    "implementation_path": "apps/api/src/routes/security_events.ts::requestPasswordReset",
    "screen_ids_referencing": [
@@ -273,10 +273,12 @@
    "path": "/api/v1/auth/service-status",
    "implementation_path": "apps/api/src/routes/status_incidents.ts::getServiceStatus",
    "screen_ids_referencing": [
+    "help",
     "login"
    ],
    "acts": [
-    "A13"
+    "A13",
+    "A135"
    ]
   },
   {
@@ -392,6 +394,17 @@
   },
   {
    "method": "POST",
+   "path": "/api/v1/bridge/browser",
+   "implementation_path": "apps/api/src/routes/sessions.ts::setBridgeBrowser",
+   "screen_ids_referencing": [
+    "bridge-setup"
+   ],
+   "acts": [
+    "A09"
+   ]
+  },
+  {
+   "method": "POST",
    "path": "/api/v1/bridge/claim",
    "implementation_path": "apps/api/src/routes/sessions.ts::claimPairingCode",
    "screen_ids_referencing": [
@@ -449,6 +462,17 @@
    "method": "DELETE",
    "path": "/api/v1/bridge/devices/:id",
    "implementation_path": "apps/api/src/routes/sessions.ts::revokeMyDevice",
+   "screen_ids_referencing": [
+    "bridge-setup"
+   ],
+   "acts": [
+    "A09"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/bridge/devices/:id/browser-check",
+   "implementation_path": "apps/api/src/routes/bridge_jobs.ts::checkMyDeviceBrowser",
    "screen_ids_referencing": [
     "bridge-setup"
    ],
@@ -652,17 +676,6 @@
    ],
    "acts": [
     "A15"
-   ]
-  },
-  {
-   "method": "GET",
-   "path": "/api/v1/class_axes",
-   "implementation_path": "apps/api/src/routes/class_axes.ts::listClassAxes",
-   "screen_ids_referencing": [
-    "tickets"
-   ],
-   "acts": [
-    "A103"
    ]
   },
   {
@@ -1712,7 +1725,8 @@
    "path": "/api/v1/me",
    "implementation_path": "apps/api/src/routes/members.ts::getMe",
    "screen_ids_referencing": [
-    "account"
+    "account",
+    "tickets"
    ],
    "acts": [
     "A74"
@@ -1821,6 +1835,17 @@
    "method": "DELETE",
    "path": "/api/v1/me/passkeys/:id",
    "implementation_path": "apps/api/src/routes/passkeys.ts::deletePasskey",
+   "screen_ids_referencing": [
+    "mfa-setup"
+   ],
+   "acts": [
+    "A97"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/me/password",
+   "implementation_path": "apps/api/src/routes/security_events.ts::setMyPassword",
    "screen_ids_referencing": [
     "mfa-setup"
    ],
@@ -3136,6 +3161,17 @@
    ]
   },
   {
+   "method": "GET",
+   "path": "/api/v1/ticket-fields",
+   "implementation_path": "apps/api/src/routes/custom_fields.ts::listTicketFields",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A103"
+   ]
+  },
+  {
    "method": "PATCH",
    "path": "/api/v1/ticket_decisions/:id",
    "implementation_path": "apps/api/src/routes/ticket_decisions.ts::updateTicketDecision",
@@ -3299,7 +3335,8 @@
    ],
    "acts": [
     "A113",
-    "A58"
+    "A58",
+    "A99"
    ]
   },
   {
@@ -3411,6 +3448,17 @@
    "method": "POST",
    "path": "/api/v1/tickets/:id/attachments",
    "implementation_path": "apps/api/src/routes/attachments.ts::createTicketAttachment",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A101"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/v1/tickets/:id/body",
+   "implementation_path": "apps/api/src/routes/ticket_sections.ts::updateTicketBody",
    "screen_ids_referencing": [
     "tickets"
    ],
@@ -3599,17 +3647,6 @@
    ]
   },
   {
-   "method": "PATCH",
-   "path": "/api/v1/tickets/:id/sections/:key",
-   "implementation_path": "apps/api/src/routes/ticket_sections.ts::updateTicketSection",
-   "screen_ids_referencing": [
-    "tickets"
-   ],
-   "acts": [
-    "A101"
-   ]
-  },
-  {
    "method": "GET",
    "path": "/api/v1/tickets/:id/test-specs",
    "implementation_path": "apps/api/src/routes/test_specs.ts::listTestSpecs",
@@ -3657,6 +3694,17 @@
    "method": "GET",
    "path": "/api/v1/tickets/:id/timeline",
    "implementation_path": "apps/api/src/routes/ticket_messages.ts::listTicketTimeline",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A107"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tickets/:id/timeline/seen",
+   "implementation_path": "apps/api/src/routes/ticket_messages.ts::markTicketTimelineSeen",
    "screen_ids_referencing": [
     "tickets"
    ],

@@ -2,7 +2,7 @@
  "_doc": "まだ流し直していない「CI の印の無い PASS」の行（D-129.51）。減らすだけ（ci_results.py check が本線の版と比べる）。流し直して印を付けたら行を消す（K-150）。行を足さない。「PASS（該当なし…）」は該当なし（N/A）なので載せない",
  "made_by": "ci_results.py ledger",
  "at": "2026-11-09",
- "count": 2332,
+ "count": 2220,
  "rows": [
   {
    "file": "07_qa/test-specs/bridge.md",
@@ -154,18 +154,6 @@
   },
   {
    "file": "07_qa/test-specs/bridge.md",
-   "id": "BRG-05-004"
-  },
-  {
-   "file": "07_qa/test-specs/bridge.md",
-   "id": "BRG-05-005"
-  },
-  {
-   "file": "07_qa/test-specs/bridge.md",
-   "id": "BRG-05-006"
-  },
-  {
-   "file": "07_qa/test-specs/bridge.md",
    "id": "BRG-07-001"
   },
   {
@@ -238,27 +226,11 @@
   },
   {
    "file": "07_qa/test-specs/bridge.md",
-   "id": "BRG-14-001"
-  },
-  {
-   "file": "07_qa/test-specs/bridge.md",
-   "id": "BRG-14-002"
-  },
-  {
-   "file": "07_qa/test-specs/bridge.md",
    "id": "BRG-14-003"
   },
   {
    "file": "07_qa/test-specs/bridge.md",
-   "id": "BRG-14-005"
-  },
-  {
-   "file": "07_qa/test-specs/bridge.md",
    "id": "BRG-14-007"
-  },
-  {
-   "file": "07_qa/test-specs/bridge.md",
-   "id": "BRG-14-008"
   },
   {
    "file": "07_qa/test-specs/bridge.md",
@@ -314,18 +286,6 @@
   },
   {
    "file": "07_qa/test-specs/errors.md",
-   "id": "E-AUTH-004-A"
-  },
-  {
-   "file": "07_qa/test-specs/errors.md",
-   "id": "E-AUTH-004-B"
-  },
-  {
-   "file": "07_qa/test-specs/errors.md",
-   "id": "E-AUTH-004-C"
-  },
-  {
-   "file": "07_qa/test-specs/errors.md",
    "id": "E-AUTH-006-A"
   },
   {
@@ -335,18 +295,6 @@
   {
    "file": "07_qa/test-specs/errors.md",
    "id": "E-AUTH-006-C"
-  },
-  {
-   "file": "07_qa/test-specs/errors.md",
-   "id": "E-VAL-003-A"
-  },
-  {
-   "file": "07_qa/test-specs/errors.md",
-   "id": "E-VAL-003-B"
-  },
-  {
-   "file": "07_qa/test-specs/errors.md",
-   "id": "E-VAL-003-C"
   },
   {
    "file": "07_qa/test-specs/errors.md",
@@ -402,10 +350,6 @@
   },
   {
    "file": "07_qa/test-specs/errors.md",
-   "id": "E-GATE-003-B"
-  },
-  {
-   "file": "07_qa/test-specs/errors.md",
    "id": "E-SIG-002-A"
   },
   {
@@ -415,10 +359,6 @@
   {
    "file": "07_qa/test-specs/errors.md",
    "id": "E-SIG-002-C"
-  },
-  {
-   "file": "07_qa/test-specs/errors.md",
-   "id": "E-DATA-001-B"
   },
   {
    "file": "07_qa/test-specs/errors.md",
@@ -510,27 +450,7 @@
   },
   {
    "file": "07_qa/test-specs/errors.md",
-   "id": "E-SEC-001-B"
-  },
-  {
-   "file": "07_qa/test-specs/errors.md",
-   "id": "E-SEC-001-C"
-  },
-  {
-   "file": "07_qa/test-specs/errors.md",
-   "id": "E-SEC-002-B"
-  },
-  {
-   "file": "07_qa/test-specs/errors.md",
    "id": "E-SEC-003-A"
-  },
-  {
-   "file": "07_qa/test-specs/errors.md",
-   "id": "E-SEC-003-B"
-  },
-  {
-   "file": "07_qa/test-specs/errors.md",
-   "id": "E-SEC-003-C"
   },
   {
    "file": "07_qa/test-specs/errors.md",
@@ -5626,34 +5546,6 @@
   },
   {
    "file": "07_qa/test-specs/screens/clone-chat.md",
-   "id": "CHT-38-001"
-  },
-  {
-   "file": "07_qa/test-specs/screens/clone-chat.md",
-   "id": "CHT-38-002"
-  },
-  {
-   "file": "07_qa/test-specs/screens/clone-chat.md",
-   "id": "CHT-38-003"
-  },
-  {
-   "file": "07_qa/test-specs/screens/clone-chat.md",
-   "id": "CHT-39-001"
-  },
-  {
-   "file": "07_qa/test-specs/screens/clone-chat.md",
-   "id": "CHT-39-002"
-  },
-  {
-   "file": "07_qa/test-specs/screens/clone-chat.md",
-   "id": "CHT-39-003"
-  },
-  {
-   "file": "07_qa/test-specs/screens/clone-chat.md",
-   "id": "CHT-39-004"
-  },
-  {
-   "file": "07_qa/test-specs/screens/clone-chat.md",
    "id": "CHT-40-001"
   },
   {
@@ -6318,59 +6210,11 @@
   },
   {
    "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-001"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-002"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-003"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-005"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
    "id": "SCR-CREDENTIALS-006"
   },
   {
    "file": "07_qa/test-specs/screens/credentials.md",
    "id": "SCR-CREDENTIALS-007"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-008"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-017"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-018"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-019"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-020"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-021"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-022"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-023"
   },
   {
    "file": "07_qa/test-specs/screens/credentials.md",
@@ -6387,90 +6231,6 @@
   {
    "file": "07_qa/test-specs/screens/credentials.md",
    "id": "SCR-CREDENTIALS-029"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-034"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-035"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-036"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-037"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-038"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-039"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-040"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-052"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-053"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-041"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-056"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-043"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-044"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-048"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-054"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-055"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-051"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-046"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-050"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-045"
-  },
-  {
-   "file": "07_qa/test-specs/screens/credentials.md",
-   "id": "SCR-CREDENTIALS-033"
   },
   {
    "file": "07_qa/test-specs/screens/goal-edit.md",
@@ -6691,14 +6451,6 @@
   {
    "file": "07_qa/test-specs/screens/invite-accept.md",
    "id": "SCR-INVITE-ACCEPT-003"
-  },
-  {
-   "file": "07_qa/test-specs/screens/invite-accept.md",
-   "id": "SCR-INVITE-ACCEPT-004"
-  },
-  {
-   "file": "07_qa/test-specs/screens/invite-accept.md",
-   "id": "SCR-INVITE-ACCEPT-005"
   },
   {
    "file": "07_qa/test-specs/screens/invite-accept.md",
@@ -7202,18 +6954,6 @@
   },
   {
    "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-028"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-001"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-002"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
    "id": "SCR-MFA-SETUP-003"
   },
   {
@@ -7223,42 +6963,6 @@
   {
    "file": "07_qa/test-specs/screens/mfa-setup.md",
    "id": "SCR-MFA-SETUP-005"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-006"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-007"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-008"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-009"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-010"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-011"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-012"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-013"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-014"
   },
   {
    "file": "07_qa/test-specs/screens/mfa-setup.md",
@@ -7275,46 +6979,6 @@
   {
    "file": "07_qa/test-specs/screens/mfa-setup.md",
    "id": "SCR-MFA-SETUP-020"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-029"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-030"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-031"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-022"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-032"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-023"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-024"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-025"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-026"
-  },
-  {
-   "file": "07_qa/test-specs/screens/mfa-setup.md",
-   "id": "SCR-MFA-SETUP-021"
   },
   {
    "file": "07_qa/test-specs/screens/onboard-draft.md",
@@ -8155,126 +7819,6 @@
   {
    "file": "07_qa/test-specs/screens/ops-home.md",
    "id": "API-17-023"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-001"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-002"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-003"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-004"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-005"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-006"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-007"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-008"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-009"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-010"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-011"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-012"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-013"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-014"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-015"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-018"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-019"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-020"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-021"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-023"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-037"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-026"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-027"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-036"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-028"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-029"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-031"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-034"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-035"
-  },
-  {
-   "file": "07_qa/test-specs/screens/password-reset.md",
-   "id": "SCR-PASSWORD-RESET-022"
   },
   {
    "file": "07_qa/test-specs/screens/policies.md",

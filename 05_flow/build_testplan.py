@@ -4,7 +4,12 @@
       03_architecture/foundation_gates.json（CI ゲート 26）／choke-points.json／02_tech_stack/selected-stack.json／07_qa/test-specs
 出力: 07_qa/test-plan/test-plan.json（信頼源）・test-plan.md・test-plan.html・ears-test-mapping.json・access-matrix.json・.github/workflows/v3-gate.yml
 検査: scripts/ci/tv_gate.py"""
-import json, re, os, datetime, html
+import json, re, os, sys, datetime, html
+from pathlib import Path
+sys.path.insert(0, "scripts/ci")   # 作り手は根で流れる
+import gate_cmds  # noqa: E402  段の命令の並びをチケットごとのファイル（scripts/ci/g65.d・g47.d）から作る（K-376）
+# G65 の並びの最後は k248 の試験（決まり K248-G57-016・K323-CI-010）。どのファイルに書いてあっても作り手が最後に動かす
+G65_LAST = "python3 scripts/ci/k248_scope_reach_test.py"
 TODAY = datetime.date.today().isoformat(); OUT = "07_qa/test-plan"
 J = lambda p: json.load(open(p, encoding="utf-8"))
 T = J("07_tasks/tickets.json"); TASKS = T["tasks"]; EARS = J("08_api/ears-ac-seed.json")["ac_seeds"]; EN = J("07_functional/entities.json"); EN = EN.get("entities") or EN["items"]
@@ -36,6 +41,7 @@ def classify(line):
     if form == "EVENT-DRIVEN": return form, code, "contract+integration", "backend-coverage", "ok"
     if form == "UBIQUITOUS": return form, code, "contract", "backend-coverage", "shape"
     if "E-AUTH-010" in line: return form, code, "access（同意し直し・K-53）", "backend-access-matrix", "terms_pending"   # 役の 403 と混ぜない
+    if "MFA_REQUIRED" in line: return form, code, "access（付けるまで進めない・K-321）", "backend-access-matrix", "mfa_pending"   # 役の 403 と混ぜない
     if code in ("401", "403"): return form, code, "access", "backend-access-matrix", "rejected_" + code
     if code == "429": return form, code, "unit", "backend-coverage", "rate_limited"
     if code == "413": return form, code, "unit（送る量の守り・1MB・D-130.1）", "backend-coverage", "too_large"   # K-144 回 11：体を受ける口の全部
@@ -90,7 +96,7 @@ json.dump({"version": "v3", "created_at": TODAY, "_doc": "entities.json の acce
            "counts": {"entities": len(EN), "policies": sum(len(e["access_control_policies"]) for e in EN), "cases": len(am)}, "cases": am}, open(f"{OUT}/access-matrix.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 # ---------------------------------------------------------------- CI ゲート（26 ＋ 仕様の層 ＋ タスク）
 SPEC_GATES = [
-    {"id": 27, "name": "層の棚卸し（G21）", "script": "python3 scripts/ci/layer_audit.py --run --db-range \"${CI_DB_RANGE:-true}\"", "env": "          CI_DB_RANGE: ${{ steps.scope.outputs.db_range }}\n", "job": "spec", "blocking": True},   # DB の層は DB の範囲を触った回だけ（空は true＝流す・D-133.6）
+    {"id": 27, "name": "層の棚卸し（G21）", "script": "set -o pipefail; mkdir -p \"$RUNNER_TEMP/gate-logs\"; python3 scripts/ci/layer_audit.py --run --db-range \"${CI_DB_RANGE:-true}\" 2>&1 | tee \"$RUNNER_TEMP/gate-logs/g27.log\"", "env": "          CI_DB_RANGE: ${{ steps.scope.outputs.db_range }}\n", "job": "spec", "blocking": True},   # DB の層は DB の範囲を触った回だけ（空は true＝流す・D-133.6）
     {"id": 28, "name": "正本 ↔ tickets の参照整合（qa-ladder validate）", "script": "python3 scripts/ci/qa-ladder.py validate --spec 07_qa/test-specs --tickets 07_tasks/tickets.json", "job": "spec", "blocking": True},
     {"id": 29, "name": "エラー一覧 E1〜E9（引数を省かない）", "script": "python3 scripts/ci/error_catalog.py gate --catalog 07_qa/test-specs/errors.json --mocks 06_mockup/v1 --spec 07_qa/test-specs --choke 03_architecture/choke-points.json", "job": "spec", "blocking": True},
     {"id": 30, "name": "スキル一式 SK1〜SK6", "script": "python3 scripts/ci/skill_pkg_gate.py 10_skills", "job": "spec", "blocking": True},
@@ -100,18 +106,19 @@ SPEC_GATES = [
     {"id": 34, "name": "EARS → test の対応（mapping の test が全部存在）", "script": "pnpm ci:ears-mapping -- --mapping 07_qa/test-plan/ears-test-mapping.json", "job": "database", "blocking": True},
     {"id": 35, "name": "有限資源の静的検査（G-16：関門外の生クライアント・タイムアウト無し・冪等キー無しの書込）", "script": "pnpm ci:resource-static", "job": "static", "blocking": True},
     {"id": 36, "name": "契約 fuzz（Schemathesis・openapi.yaml・作った口を本物の DB の上で叩く。答えの形の元の DB の列の書き出しも確かめる）", "script": "pnpm ci:schemathesis", "job": "database", "blocking": True},
-    {"id": 37, "name": "デザインのトークンと新しい部品（正本どおり・明るい／暗いのコントラスト AA・生の値 D1〜D4）", "script": "python3 04_design/gen_tokens.py --web --check && python3 scripts/ci/design_gate.py --design 04_design/DESIGN-kaname.md --mocks apps/web/components/k --css apps/web/styles/k-tokens.css --part", "job": "spec", "blocking": True},
+    {"id": 37, "name": "デザインのトークンと新しい部品（正本どおり・明るい／暗いのコントラスト AA・生の値 D1〜D4・部品の値 D5・文字の段 D6／D7・プレビュー）", "script": "python3 04_design/gen_tokens.py --web --check && python3 04_design/gen_preview.py --check && python3 scripts/ci/design_gate.py --design 04_design/DESIGN-kaname.md --mocks apps/web/components/k apps/web/features --css apps/web/styles/k-tokens.css --part --scales --usage apps/web apps/bridge/src && python3 scripts/ci/k218_design_canvas_test.py", "job": "spec", "blocking": True},
     {"id": 38, "name": "生成物が全部最新（作り手を全部回して、中身が変わる生成物・落ちる作り手・目録に無い生成物を赤にする・D-128.123）", "script": "python3 scripts/ci/generated_gate.py --selftest && python3 scripts/ci/generated_gate.py", "job": "spec", "blocking": True},
     {"id": 46, "name": "使っている部品が技術の選定の記録と合う（package.json と selected-stack.json の packages を 1 対 1・D-128.123）", "script": "python3 scripts/ci/stack_gate.py --selftest && python3 scripts/ci/stack_gate.py --base-ref \"$CI_BASE\"", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n", "job": "spec", "blocking": True},
-    {"id": 47, "name": "書いた検査が CI から回る・検査の自己試験（ci_wiring_gate・エラーの参照・自己試験・D-128.123）", "script": "python3 scripts/ci/ci_wiring_gate.py --selftest && python3 scripts/ci/ci_wiring_gate.py && pnpm -s ci:errors-used && pnpm -s ci:errors-used:selftest && pnpm -s ci:sql-guard:selftest && pnpm -s ci:chat-one:selftest && pnpm -s ci:contract:selftest && pnpm -s ci:env-audit:selftest && python3 scripts/ci/qa_delta.py --selftest && python3 scripts/ci/static_screens_test.py && python3 scripts/ci/contract_shape_test.py && python3 scripts/ci/k185_hook_regions_test.py && python3 scripts/ci/fuzz_targets_test.py", "job": "spec", "blocking": True},
+    {"id": 47, "name": "書いた検査が CI から回る・検査の自己試験（ci_wiring_gate・エラーの参照・自己試験・D-128.123）", "script": gate_cmds.script(Path("scripts/ci/g47.d")), "job": "spec", "blocking": True},
     {"id": 51, "name": "利用者の流れと DB の表の目録（行為はどれも 1 つの流れ・表はどれも目録に・凍結の表をコードが使わない・D-128.126・D-128.127）", "script": "python3 scripts/ci/flow_db_gate.py --selftest && python3 scripts/ci/flow_db_gate.py", "job": "spec", "blocking": True},
-    {"id": 48, "name": "新しい画面の実ブラウザの試験と、押した証拠（本番の形で組み立てた画面の上・行 ID の試験が全部の行で通る・記録なし・K-36。今の回の報告から結果の記録を作り、結果が空の行は今の回の報告で確かめる・K-143）", "script": "BASE_URL=http://127.0.0.1:3124 python3 scripts/ci/web_run.py g48", "env": "          CI_FULL: ${{ needs.static.outputs.full }}\n          CI_WEB_SPECS: ${{ needs.static.outputs.web_g48 }}\n          CI_WEB_OTHER: ${{ needs.static.outputs.web_g59 }}\n          CI_WEB_TASKS: ${{ needs.static.outputs.web_tasks }}\n", "job": "web", "blocking": True},
-    {"id": 59, "name": "中間テスト（いくつかのチケットを合わせた一続きの操作・本物のブラウザと本物の口と DB・試験用の受け箱・K-54 から）", "script": "PLAYWRIGHT_JUNIT_OUTPUT_NAME=\"$GITHUB_WORKSPACE/junit/web-skeleton.xml\" BASE_URL=http://127.0.0.1:3124 python3 scripts/ci/web_run.py g59", "env": "          CI_FULL: ${{ needs.static.outputs.full }}\n          CI_WEB_SPECS: ${{ needs.static.outputs.web_g59 }}\n          CI_WEB_OTHER: ${{ needs.static.outputs.web_g48 }}\n", "job": "web", "blocking": True},
+    {"id": 48, "name": "新しい画面の実ブラウザの試験と、押した証拠（本番の形で組み立てた画面の上・行 ID の試験が全部の行で通る・記録なし・K-36。今の回の報告から結果の記録を作り、結果が空の行は今の回の報告で確かめる・K-143）", "script": "BASE_URL=http://127.0.0.1:3124 python3 scripts/ci/web_run.py g48", "env": "          CI_FULL: ${{ needs.static.outputs.full }}\n          CI_WEB_SPECS: ${{ needs.static.outputs.web_g48 }}\n          CI_WEB_OTHER: ${{ needs.static.outputs.web_g59 }}\n          CI_WEB_TASKS: ${{ needs.static.outputs.web_tasks }}\n          CI_WEB_GATES: ${{ needs.static.outputs.web_gates }}\n", "job": "web", "blocking": True},
+    {"id": 59, "name": "中間テスト（いくつかのチケットを合わせた一続きの操作・本物のブラウザと本物の口と DB・試験用の受け箱・K-54 から）", "script": "PLAYWRIGHT_JUNIT_OUTPUT_NAME=\"$GITHUB_WORKSPACE/junit/web-skeleton.xml\" BASE_URL=http://127.0.0.1:3124 python3 scripts/ci/web_run.py g59", "env": "          CI_FULL: ${{ needs.static.outputs.full }}\n          CI_WEB_SPECS: ${{ needs.static.outputs.web_g59 }}\n          CI_WEB_OTHER: ${{ needs.static.outputs.web_g48 }}\n          CI_WEB_GATES: ${{ needs.static.outputs.web_gates }}\n", "job": "web", "blocking": True},
+    {"id": 70, "name": "キャンバスとの見た目の突き合わせ（入れた組・幅ごと・値の読み方を data: の頁で確かめる・K-238）", "script": "PLAYWRIGHT_JUNIT_OUTPUT_NAME=\"$GITHUB_WORKSPACE/junit/web-fidelity.xml\" BASE_URL=http://127.0.0.1:3124 python3 scripts/ci/web_run.py gate 70", "env": "          CI_FULL: ${{ needs.static.outputs.full }}\n          CI_WEB_GATES: ${{ needs.static.outputs.web_gates }}\n          CI_WEB_SPECS: ${{ needs.static.outputs.web_g48 }}\n          CI_WEB_OTHER: ${{ needs.static.outputs.web_g59 }}\n", "job": "web", "blocking": True},    {"id": 73, "name": "Bridge の輪が Chrome を動かす通しの画面の試験（組み立てた Bridge・頭なしの Chrome・的のログイン画面・K-379）", "script": "PLAYWRIGHT_JUNIT_OUTPUT_NAME=\"$GITHUB_WORKSPACE/junit/web-bridge.xml\" BASE_URL=http://127.0.0.1:3124 python3 scripts/ci/web_run.py gate 73", "env": "          CI_FULL: ${{ needs.static.outputs.full }}\n          CI_WEB_GATES: ${{ needs.static.outputs.web_gates }}\n          CI_WEB_SPECS: ${{ needs.static.outputs.web_g48 }}\n          CI_WEB_OTHER: ${{ needs.static.outputs.web_g59 }}\n", "job": "web", "blocking": True},
 ]
 SPEC_GATES.append({"id": 53, "name": "試験はどれも 1 つのチケットに属する（単体の試験・実ブラウザの試験・口ごとの権限の試験の持ち主・D-128.140）", "script": "python3 scripts/ci/test_owner_gate.py --selftest && python3 scripts/ci/test_owner_gate.py", "job": "spec", "blocking": True})
 SPEC_GATES.append({"id": 54, "name": "決定のトレース（決定ログの決めたことが導出物から逆引きできる・T1〜T12。手で流していたのを CI に入れた・D-128.147）", "script": "cp 01_hearing/要件一覧.md $RUNNER_TEMP/req.md && python3 scripts/ci/trace_gate.py --index && cmp $RUNNER_TEMP/req.md 01_hearing/要件一覧.md && python3 scripts/ci/trace_gate.py", "job": "spec", "blocking": True})
 SPEC_GATES.append({"id": 55, "name": "No Ticket, No Commit（コミットにチケットの番号・D-128.147・K-47）", "script": "python3 scripts/ci/ticket_commit_gate.py --selftest && python3 scripts/ci/ticket_commit_gate.py", "job": "spec", "blocking": True})
-SPEC_GATES.append({"id": 56, "name": "取り込む順（depends_on の実装が先に枝にある・K-94）", "script": "python3 scripts/ci/ticket_order_gate_test.py && python3 scripts/ci/ticket_order_gate.py --selftest && python3 scripts/ci/ticket_order_gate.py", "job": "spec", "blocking": True})
+SPEC_GATES.append({"id": 56, "name": "取り込む順（depends_on の実装が先に枝にある・K-94）", "script": "python3 scripts/ci/k341_order_gate_speed_test.py && python3 scripts/ci/ticket_order_gate_test.py && python3 scripts/ci/ticket_order_gate.py --selftest && python3 scripts/ci/ticket_order_gate.py --base-ref \"$CI_BASE\"", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n", "job": "spec", "blocking": True})
 SPEC_GATES.append({"id": 62, "name": "CI の無駄を止める台本の試験（範囲の表の spec・層の棚卸しの elsewhere・部品の出た日の記録・K-156）", "script": "python3 scripts/ci/ci_lean_test.py", "job": "spec", "blocking": True})
 SPEC_GATES.append({"id": 57, "name": "チケットの CI の範囲の台本の試験（K-107）", "script": "python3 scripts/ci/ci_scope_test.py && python3 scripts/ci/ticket_affects_test.py", "job": "spec", "blocking": True})
 SPEC_GATES.append({"id": 60, "name": "決める人の決定の行が、決める人への問い合わせの答えの記録と結びつく（130 番の決定から照らす・129 番までは答えの記録が無いので外す・K-103・L-014）", "script": "python3 scripts/ci/decision_source_gate.py --selftest && python3 scripts/ci/decision_source_gate.py --log 01_hearing/決定ログ_進行中.md --answers 01_hearing/decider-answers.jsonl --label 高本さん --since D-130", "job": "spec", "blocking": True})
@@ -120,10 +127,38 @@ SPEC_GATES.append({"id": 60, "name": "決める人の決定の行が、決める
 #   base と取り込む先は組の出力・入力なので run の命令の文字に入れず env で渡す（K107-CS-034）
 SPEC_GATES.append({"id": 63, "name": "決める人の答えの記録は和で移す（前の版にあった答えを落としていない・比べる版が読めない・無いなら赤・K-146）", "script": "python3 scripts/ci/answers_merge.py --selftest && python3 scripts/ci/answers_merge.py check 01_hearing/decider-answers.jsonl --base \"$CI_ANSWERS_BASE\" --target \"$CI_TARGET_REF\"", "env": "          CI_ANSWERS_BASE: ${{ steps.scope.outputs.base }}\n          CI_TARGET_REF: ${{ inputs.target || github.event.repository.default_branch }}\n", "job": "spec", "blocking": True})
 SPEC_GATES.append({"id": 64, "name": "着手前のチケットの期待結果は起きる結果で・別のチケットに回した機能はそれまでの間を書く（K13・K14・K-146・D-129.52）", "script": "python3 scripts/ci/ticket_rows_gate.py --selftest && python3 scripts/ci/ticket_process_test.py && python3 scripts/ci/ticket_rows_ci.py", "job": "spec", "blocking": True})
-SPEC_GATES.append({"id": 65, "name": "CI の形の試験（DB は組の中で・重い検査もチケットの範囲だけ・JUnit の記録・K-172／組ごとの Linux の VM・K-173）", "script": "python3 scripts/ci/k172_ci_shape_test.py && python3 scripts/ci/k173_vm_test.py && python3 scripts/ci/k174_flow_config_test.py && python3 scripts/ci/k175_flow_config_test.py && python3 scripts/ci/k176_web_junit_test.py && python3 scripts/ci/k177_web_scope_test.py && python3 scripts/ci/k178_flow_config_test.py && python3 scripts/ci/k186_web_artifact_test.py && python3 scripts/ci/k187_cut_take_test.py && python3 scripts/ci/k188_human_sheet_test.py && python3 scripts/ci/k191_regen_all_test.py", "job": "spec", "blocking": True})
+SPEC_GATES.append({"id": 65, "name": "CI の形の試験（DB は組の中で・重い検査もチケットの範囲だけ・JUnit の記録・K-172／組ごとの Linux の VM・K-173）", "script": gate_cmds.script(Path("scripts/ci/g65.d"), last=G65_LAST), "job": "spec", "blocking": True})
+# コミットの名義（author のメールのドメイン）が配る側のチームの物でなければ赤（K-206）。static の組＝出す前の手元の検査でも流れる。
+#   比べる元は範囲の段（G0）の出力なので run の命令の文字に入れず env で渡す
+SPEC_GATES.append({"id": 66, "name": "コミットの名義がチームの物（本線との差分のコミットの author のメールのドメイン・K-206）", "script": "python3 scripts/ci/author_gate.py --base-ref \"$CI_BASE\"", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n", "job": "static", "blocking": True})
+# 画面の JSX のクラスがどの CSS にも在るか・外枠（components/k/shell.css）の決まりを本文で使っていないか・新しい層に CSS の外の見た目を書いていないか（K-214）。
+#   今ある赤は台帳 scripts/ci/class_ledger.json で通し、台帳は本線との分かれ目（G0 の base）と比べて減らすだけ。base は env で渡す（K107-CS-034）
+SPEC_GATES.append({"id": 67, "name": "画面のクラスが CSS に在る・外枠の決まりを本文で使わない（台帳は減らすだけ・K-214）", "script": "python3 scripts/ci/class_gate.py --selftest && python3 scripts/ci/class_gate.py --ledger-base-ref \"$CI_BASE\" && python3 scripts/ci/k214_class_gate_test.py", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n", "job": "spec", "blocking": True})
+SPEC_GATES.append({"id": 68, "name": "画面のチケットに正のモック（突き合わせの組）・組の持ち主と両向き（台帳は減らすだけ・K-215・D-143.5）", "script": "python3 scripts/ci/canvas_field_gate.py --ledger-base-ref \"$CI_BASE\" --ticket \"$CI_TICKET\" && python3 scripts/ci/k215_canvas_field_test.py && python3 scripts/ci/k300_mock_field_test.py", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n          CI_TICKET: ${{ inputs.ticket }}\n", "job": "spec", "blocking": True})
+SPEC_GATES.append({"id": 69, "name": "キャンバスとの突き合わせの設定（段 1 の組・要る要素と値・入れた組は外せず弱められない・入っていない組の数と持ち主が取り込み済みなのに入っていない組・自己試験と K-216 の試験は G65・K-238）", "script": "python3 scripts/ci/fidelity_config.py --base-ref \"$CI_BASE\" && python3 scripts/ci/fidelity_config.py --owners-done --base-ref \"$CI_BASE\" ${CI_TICKET:+--ticket \"$CI_TICKET\"} && python3 scripts/ci/k238_fidelity_ci_test.py", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n          CI_TICKET: ${{ inputs.ticket }}\n", "job": "spec", "blocking": True})
+# キャンバスの絵の値（色・書体・角丸・文字の大きさ）が正本の段に在る（D1〜D4 が 0。D6 は知らせ・D5 は掛けない・K-254）。
+#   幅の台帳は本線との分かれ目（G0 の base）と比べて減らすだけ。base は env で渡す（G67 と同じ形・命令の注入を防ぐ）
+#   同じ段でこのチケットの試験も流す（幅の台帳の上限と作り手の流し直し。tests: の .py はチケットの回でしか流れない・G37 の末尾の K-218 と同じ形）
+SPEC_GATES.append({"id": 71, "name": "キャンバスの値が正本の段（色・書体・角丸・文字）・幅の台帳は減らすだけ・台帳の形と作り手の流し直し（K-254）", "script": "python3 scripts/ci/canvas_design_gate.py --ledger-base-ref \"$CI_BASE\" && python3 scripts/ci/k254_canvas_values_test.py", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n", "job": "spec", "blocking": True})
+# 画面の CSS の生の長さ（D8・K-261）：大きさ・余白・間・行の高さ・影・枠の太さなどにトークンを通らない生の値が無い。
+#   今ある値は台帳 scripts/ci/raw_length_ledger.json で通し、台帳は本線との分かれ目（G0 の base）と比べて減らすだけ。base は env で渡す（G67 と同じ形）。
+#   G37 に混ぜない（K218-DS-025 が G37 の命令を CI_BASE 無しで流す）。同じ段でこのチケットの試験も流す（G71 と同じ形）
+SPEC_GATES.append({"id": 72, "name": "画面の CSS の生の長さ（大きさ・余白・間・行の高さ・影・枠の太さが正本のトークンを通る・D8・台帳は減らすだけ・K-261）", "script": "python3 scripts/ci/design_gate.py --design 04_design/DESIGN-kaname.md --mocks apps/web/components/k apps/web/features --css apps/web/styles/k-tokens.css --part --no-components --raw-lengths --ledger-base-ref \"$CI_BASE\" && python3 scripts/ci/k261_raw_lengths_test.py", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n", "job": "spec", "blocking": True})
+# 共通の台帳の本体（05_flow/screen_api.py の表・08_api/phase1/*.md の表）に、葉が直に行を足していないか（K-1112）。足す分は葉ごとのファイル
+#   （screen_api.d/K-<番号>.py・<名前>.d/K-<番号>.md）。本線との分かれ目（G0 の base）からのコミット 1 つずつを見る。base は env で渡す（G67 と同じ形）
+SPEC_GATES.append({"id": 74, "name": "共通の台帳の本体に葉が直に行を足さない（足す分は葉ごとのファイル .d・猶予の台帳は減らすだけ・K-1112）", "script": "python3 scripts/ci/body_append_gate.py --base-ref \"$CI_BASE\" && python3 scripts/ci/api_doc_d.py --check && python3 scripts/ci/k1112_body_append_test.py", "env": "          CI_BASE: ${{ steps.scope.outputs.base }}\n", "job": "spec", "blocking": True})
 # 試験の結果の欄は CI の記録から機械で書く。印の無い PASS は台帳の行だけ・台帳は本線との分かれ目（static の G0 が出す base）と比べて減らすだけ（K-143・D-129.51）。
 #   base は組の出力なので run の命令の文字に入れず env で渡す（CS-034・命令の注入を防ぐ）
 SPEC_GATES.append({"id": 61, "name": "試験の結果の欄の PASS は CI の記録から書いたものだけ（手で書いた PASS は赤・印の無い古い PASS は台帳に載った行だけ・台帳は減らすだけ・K-143・D-129.51）", "script": "python3 scripts/ci/ci_results_test.py && python3 scripts/ci/ci_results_ledger_test.py && python3 scripts/ci/ci_results.py check --specs '07_qa/test-specs/**/*.md' --records 07_qa/ci-results --ledger 07_qa/test-plan/result-ledger.json --ledger-base-ref \"$CI_LEDGER_BASE\" --target-ref \"$CI_TARGET_REF\"", "env": "          CI_LEDGER_BASE: ${{ steps.scope.outputs.base }}\n          CI_TARGET_REF: ${{ inputs.target || github.event.repository.default_branch }}\n", "job": "spec", "blocking": True})
+# CI の台。変数 CI_RUNNER が無ければ今までの Mac の VM（K-640）
+RUNS_ON = "${{ fromJSON(vars.CI_RUNNER || '[\"self-hosted\",\"linux-vm\"]') }}"
+# spec の組を 3 つに分けて static の後に同時に流す（K-323）。段の名前・命令・if は変えず、置く組だけを変える。
+#   実測（2026-11-18 の緑の 3 回の中央値・秒）：G56 281・G67 147・G65 110・G57 41・G27 10・ほか 21 段は合計 約 50・組の準備 約 40。
+#   いちばん重い G56 を 1 組（spec-2）、次の G67 を 1 組（spec-3）、残りは spec（前からの試験が spec の組に置くと決めている段は全部ここ）。
+#   どの組も spec と同じ準備（部品・DB・本線との分かれ目 scope）を持ち、scope の出力は自分の組の段から同じ入力で出す（組をまたいで渡さない）
+SPEC_GROUP = {56: "spec-2", 67: "spec-3"}
+SPEC_GROUPS = ["spec", "spec-2", "spec-3"]
+SPEC_GATES = [{**g, "job": SPEC_GROUP.get(g["id"], g["job"])} for g in SPEC_GATES]
 # ---------------------------------------------------------------- 単体の試験（G3）を 6 つに分けて同時に流す（D-128.140）
 #   全部（回帰）は取り込みの前だけ。分けた 1 つずつが自分の Postgres を持ち（GitHub でも act でも job ごと・DB の番号は割り当て）、
 #   結果（vitest の blob。coverage も入る）を unit が集めて合わせ、同じ閾値（vitest.config.ts）を合わせた結果に当てる。
@@ -150,17 +185,24 @@ SPEC_SCOPE_STEP = ('      - name: "本線との分かれ目を出す（spec の�
                    '        run: python3 scripts/ci/ci_scope.py --base "$CI_BASE_INPUT" --head HEAD --scope "$CI_SCOPE_INPUT" --ticket "$CI_TICKET_INPUT" --github-output "$GITHUB_OUTPUT"\n')
 SCOPE_OUTPUTS = "    outputs:\n" + "".join(f"      {k}: ${{{{ steps.scope.outputs.{k} }}}}\n" for k in
                                          ("full", "unit", "database", "web", "unit_shards", "unit_files", "migration_files", "coverage_args", "base", "gates", "py_tests",
-                                          "web_g48", "web_g59", "web_tasks"))
+                                          "web_g48", "web_g59", "web_gates", "web_tasks"))
 SQUAWK_STEP = ('      - name: "G58 migration の lint（Squawk・変えた・足した migration だけ・K-107）"\n        if: ${{ !cancelled() }}\n'
                f"        env:\n          CI_MIGRATION_FILES: ${{{{ {SO}.migration_files }}}}\n          CI_BASE: ${{{{ {SO}.base }}}}\n"
                "        run: python3 scripts/ci/ci_scope.py run-squawk\n")
+# 画面の組み立ての型の確かめ（K-631）：チケットの CI が画面の試験を後回しにする回（web=defer）でも、next build が見る型（route の型＋tsc）は流す。
+#   web=run の回は web の組の next build（build:test）が同じ型を見るので流さない（二重にしない）。出す前の手元の検査は web の入力を渡さない（空）ので、
+#   ここ（static）で流れる。DB もブラウザも要らない軽い段（11 秒ほど）。typegen の出力先は build:test と同じ .next-prod：
+#   tsconfig は .next を除き .next-prod/types だけを数えるので、揃えないと Link の型（link.d.ts）とページの型（validator.ts）が tsc に入らない。G0（id: scope）より後ろに置く
+WEB_TYPES_STEP = ('      - name: "画面の型の確かめ（next typegen ＋ tsc・web=defer の回も画面の組み立ての型は流す。web=run の回は web の組の next build が同じ型を見る・K-631）"\n'
+                  "        if: ${{ !cancelled() && steps.scope.outputs.web == 'true' && inputs.web != 'run' }}\n"
+                  "        run: NEXT_DIST_DIR=.next-prod pnpm --filter @kaname/web exec next typegen && pnpm --filter @kaname/web exec tsc --noEmit\n")
 def unit_if(i): return f"!cancelled() && {SO}.unit == 'true'" + (f" && fromJSON({SO}.unit_shards) >= {i}" if i > 1 else "")
 ALL_GATES = [{**g, "job": "unit" if g["id"] == 3 else ("database" if g["id"] in (4, 6, 12) else ("e2e" if g["id"] == 15 else "static"))} for g in FG["merge_gates"]] + SPEC_GATES
 ALL_GATES = [{**g, "script": UNIT_MERGE, "env": UNIT_ENV + f"          CI_FULL: ${{{{ {SO}.full }}}}\n", "name": g["name"] + f"（分けて流した結果を合わせ、閾値を当て、決めた試験が全部流れたかを見る）"} if g["id"] == 3 else g for g in ALL_GATES]
 def yrun(script): return json.dumps(script, ensure_ascii=False) if re.search(r"[{}\[\]]|: |^[!&*|>%@`#]", script) else script   # YAML の素の値にできない命令は "…" で
 # 重い検査（K-172・D-133.7）：scope=ticket では、範囲の台本の出力 gates（",27,57," の形）に入っているときだけ流す。scope=full は全部。
 #   G27 は spec の「層の棚卸し」（static にも同じ番号の別の段がある）。database の組は static の出力、spec の組は自分の scope の段を見る
-HEAVY = {27: "spec", 36: "database", 38: "spec", 47: "spec", 56: "spec", 57: "spec", 62: "spec"}
+HEAVY = {27: "spec", 36: "database", 38: "spec", 47: "spec", 56: "spec-2", 57: "spec", 62: "spec"}   # G56 は spec-2 の組（K-323）
 def gate_if(g):
     if HEAVY.get(g["id"]) != g["job"]:
         return "!cancelled()"
@@ -189,10 +231,18 @@ DB_STOP = """      - name: DB を消す（赤でも必ず）
         if: always()
         run: docker rm -f "kaname-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}" >/dev/null 2>&1 || true
 """
+# GitHub の台（ubuntu-24.04）に無い lsof を、入っていなければ入れる（Mac の箱の像には在るので何も呼ばない・K-641）。更新が落ちたら入れるに進まない
+TOOLS_STEP = """      - name: 台の道具をそろえる（lsof・入っていれば飛ばす・K-641）
+        run: command -v lsof >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq lsof; }
+"""
 # Python の部品は台に置いた venv（回をまたいで使い回す・組の中で pip install しない）
 VENV = ("      - uses: actions/setup-python@v5   # VM の Python は 3.12。GitHub の台と同じく版を用意する（K-173）\n"
         "        with: { python-version: '3.14' }\n"
         "      - run: bash scripts/ci/ci_venv.sh\n")
+# 準備の時間切れ（Hook timed out）を、ほかの赤と見分けて 1 行で出す（組が赤のときだけ・組の赤は変えない・自動で流し直さない・K-193）。
+#   spec の組の vitest は層の棚卸し（G27）の中で流れ JUnit を残さないので、G27 の出力の写し（gate-logs）も読む
+def hook_note(*more): return ("      - name: 準備の時間切れを見分ける（Hook timed out の赤を 1 行で出す・K-193）\n        if: ${{ failure() }}\n"
+                              f"        run: python3 scripts/ci/hook_timeout.py note {' '.join(('junit',) + more)}\n")
 def junit_up(job): return f"""      - uses: actions/upload-artifact@v4
         if: always()
         with: {{ name: junit-{job}, path: junit/, if-no-files-found: error, retention-days: 7 }}
@@ -200,7 +250,7 @@ def junit_up(job): return f"""      - uses: actions/upload-artifact@v4
 NODE = "      - uses: actions/checkout@v4\n        with: { fetch-depth: 0 }\n      - uses: pnpm/action-setup@v4\n        with: { dest: '${{ runner.tool_cache }}/setup-pnpm' }   # 置き場は runner ごと（同じ台の runner が同時に ~/setup-pnpm を取り合う・K-172）\n      - uses: actions/setup-node@v4\n        with: { node-version: '${{ env.NODE_VERSION }}' }   # 自分の台は部品が台に残る：GitHub の cache に上げ下ろししない（K-172）\n      - run: pnpm install --frozen-lockfile\n" + VENV
 PYS = "      - uses: actions/checkout@v4\n" + VENV
 UNIT_JOBS = "".join(f"""  unit-{i}:
-    runs-on: [self-hosted, linux-vm]
+    runs-on: {RUNS_ON}
     # 単体の試験の {i}/{UNIT_SHARDS}（自分の Postgres の上で。結果は unit が合わせる・D-128.140）。組の数・流す試験は static の G0 が決める（K-107）
     needs: [static]
     if: ${{{{ {unit_if(i)} }}}}
@@ -212,8 +262,8 @@ UNIT_JOBS = "".join(f"""  unit-{i}:
       - uses: actions/upload-artifact@v4
         if: ${{{{ !cancelled() }}}}
         with: {{ name: vitest-blob-{i}, path: {UNIT_DIR}/, include-hidden-files: true, retention-days: 1 }}
-{junit_up(f"unit-{i}")}{DB_STOP}""" for i in range(1, UNIT_SHARDS + 1)) + f"""  unit:
-    runs-on: [self-hosted, linux-vm]
+{hook_note()}{junit_up(f"unit-{i}")}{DB_STOP}""" for i in range(1, UNIT_SHARDS + 1)) + f"""  unit:
+    runs-on: {RUNS_ON}
     # 分けた単体の試験の結果を合わせ、coverage の閾値（vitest.config.ts）を合わせた結果に当てる（DB は要らない）
     needs: [static, {", ".join(f"unit-{i}" for i in range(1, UNIT_SHARDS + 1))}]
     if: ${{{{ !cancelled() }}}}
@@ -222,9 +272,18 @@ UNIT_JOBS = "".join(f"""  unit-{i}:
         if: ${{{{ {SO}.unit == 'true' }}}}
         with: {{ pattern: vitest-blob-*, path: {UNIT_DIR}, merge-multiple: true }}
 {''.join(step(g) for g in ALL_GATES if g['job'] == 'unit')}"""
+# spec-2・spec-3（K-323）：spec と同じ準備と分かれ目の段・自分の検査の段・DB を消す段。Python の試験・JUnit は spec の組だけ（この組は JUnit を書かない）
+SPEC_MORE = "".join(f"""
+  {job}:
+    runs-on: {RUNS_ON}
+    # spec の組を分けた 1 つ（K-323）。待ち方と準備は spec と同じ（static の後・static が赤でも飛ばさない・本線との分かれ目は自分で出す）
+    needs: [static]
+    if: ${{{{ !cancelled() }}}}
+    steps:
+{NODE}{DB_START}{SPEC_SCOPE_STEP}{''.join(step(g) for g in ALL_GATES if g['job'] == job)}{DB_STOP}""" for job in SPEC_GROUPS[1:])
 yml = f"""# .github/workflows/v3-gate.yml — Kaname CI ゲート {len(ALL_GATES)} 本（05_flow/build_testplan.py が生成。手で直さない）
 # 方針: {FG['policy']}
-# 段: static（静的・関門）→ database（実 Postgres・RLS・契約）／ unit-1〜unit-{UNIT_SHARDS}（単体の試験を分けて同時に・それぞれ自分の Postgres）→ unit（合わせて coverage の閾値）／ spec（仕様の層・Python）／ task-gate（そのタスクの L1 行）→ e2e（has-ui）→ auto-merge
+# 段: static（静的・関門）→ database（実 Postgres・RLS・契約）／ unit-1〜unit-{UNIT_SHARDS}（単体の試験を分けて同時に・それぞれ自分の Postgres）→ unit（合わせて coverage の閾値）／ spec・spec-2・spec-3（仕様の層・重い G56 と G67 を別の組に分けて同時に・K-323）／ task-gate（そのタスクの L1 行）→ auto-merge。staging を指す統合テスト（G15）はここに無い：別の定義 staging-e2e.yml を main から手で起こす（K-204）
 # GitHub の上では自動で流さない（D-128.135）。CI はこの workflow をそのまま手元で act で流す（D-128.147・K-47）。GitHub では手で押したときだけ動く
 # G0（static の 5 段目）：チケットの CI の範囲（K-107・D-128.169）。全部は scope=full（既定）。act_ci.sh が scope=auto・base を渡した回だけ、
 #   unit-1〜6・database・web を影響の範囲に絞る（static・spec は毎回）。外から来る値は env で渡す（run の命令の文字に入れない）
@@ -249,6 +308,11 @@ on:
         description: "取り込む先の枝の名前（G61 が比べる元の先祖かを確かめる。act_ci.sh が台の側で決めて渡す・枝の中のファイルから読まない・K-143）"
         type: string
         default: ''
+      web:
+        description: "画面の試験の組（web）を流すか。defer ならこの回は流さず、鎖の終わりに同じチケットの版でまとめて流す（ticket-flow の ci.py web）"
+        type: choice
+        options: [run, defer]
+        default: run
 concurrency:
   group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}
   cancel-in-progress: true
@@ -257,17 +321,17 @@ env:
   PNPM_VERSION: '10'
 jobs:
   static:
-    runs-on: [self-hosted, linux-vm]
+    runs-on: {RUNS_ON}
 {SCOPE_OUTPUTS}    steps:
-{NODE}{SCOPE_STEP}{''.join(step(g) for g in ALL_GATES if g['job'] == 'static')}
+{NODE}{SCOPE_STEP}{''.join(step(g) for g in ALL_GATES if g['job'] == 'static')}{WEB_TYPES_STEP}
   database:
-    runs-on: [self-hosted, linux-vm]
+    runs-on: {RUNS_ON}
     needs: [static]
     if: ${{{{ !cancelled() && {SO}.database == 'true' }}}}
     steps:
-{NODE}{DB_START}{SQUAWK_STEP}{''.join(step(g) for g in ALL_GATES if g['job'] == 'database')}{DB_STOP}
+{NODE}{DB_START}{SQUAWK_STEP}{''.join(step(g) for g in ALL_GATES if g['job'] == 'database')}{hook_note()}{DB_STOP}
 {UNIT_JOBS}  spec:
-    runs-on: [self-hosted, linux-vm]
+    runs-on: {RUNS_ON}
     # static の後に流す（act は needs の無い組を 1 段目にまとめて段ごとに流すので、needs が無いと spec が static と並び、
     #   database・unit・web が spec の終わりまで待つ・K-156）。static が赤でも飛ばさない（K-143）のは if の !cancelled() で守る。
     #   G61 が要る本線との分かれ目（base）は、この段の中で同じ scope の台本を流して自分で出す（static の G0 と同じ入力・PM の判断 2026-11-08 17:40）
@@ -280,24 +344,25 @@ jobs:
         env:
           CI_PY_TESTS: ${{{{ steps.scope.outputs.py_tests }}}}
         run: python3 scripts/ci/junit_unittest.py --out junit/spec-py.xml --files-json "$CI_PY_TESTS"
-{''.join(step(g) for g in ALL_GATES if g['job'] == 'spec')}{junit_up("spec")}{DB_STOP}
+{''.join(step(g) for g in ALL_GATES if g['job'] == 'spec')}{hook_note('"$RUNNER_TEMP/gate-logs"')}{junit_up("spec")}{DB_STOP}{SPEC_MORE}
   task-gate:
-    runs-on: [self-hosted, linux-vm]
+    runs-on: {RUNS_ON}
     if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'task/')
-    needs: [spec]
+    needs: [{', '.join(SPEC_GROUPS)}]
     steps:
 {PYS}      - name: "ブランチ名からタスク ID を取る（task/T-A-01 → T-A-01）"
         run: echo "TASK_ID=${{{{ github.head_ref }}}}" | sed 's#task/##' >> "$GITHUB_ENV"
 {''.join(step(g) for g in ALL_GATES if g['job'] == 'task-gate')}
   web:
-    runs-on: [self-hosted, linux-vm]
+    runs-on: {RUNS_ON}
     # 新しい画面（apps/web/components/k の上）の実ブラウザの試験。staging も札も要らない：CI の中で本番の形に組み立てて立ち上げる（K-36）
     needs: [static]
-    if: ${{{{ !cancelled() && {SO}.web == 'true' }}}}
+    # 入力 web=defer の回は組ごと流さない（チケットの CI で画面の試験を後回しにし、取り込んだ後に ci.py web が web=run で流す・K-258）。
+    #   入力が空の回（push・入力を渡さない回）は今までどおり流れる
+    if: ${{{{ !cancelled() && {SO}.web == 'true' && inputs.web != 'defer' }}}}
     # 本物の口と DB を使う画面の試験（K-53 の K53-UI-023・024・D-128.172）のために、Postgres と API をこの組の中で立てる。
     #   ほかの画面の試験は今までどおり口を網の手前で差し替える（page.route）ので、どちらの道も同じ組で流れる
-    # Mac の台は 1 台：画面と口の番号（3011・3124・3191）は決まっているので、web の組は回をまたいで同時に 1 つだけ（K-172）
-    concurrency: {{ group: kaname-web, cancel-in-progress: false }}
+    # 組ごとに使い捨ての Linux の VM で走る。画面と口の番号（3011・3124・3191）は VM の中だけなので、回をまたいで同時に走ってよい（K-258）
     env:
       KANAME_DEV_PAGES: '1'
       NEXT_PUBLIC_KANAME_DEV_PAGES: '1'
@@ -315,8 +380,8 @@ jobs:
       LEGAL_SECRETS_PROVIDER: 試験の秘密の置き場
       LEGAL_STORAGE_PROVIDER: 試験の置き場
     steps:
-{NODE}{DB_START}      - run: pnpm --filter @kaname/web exec playwright install chromium
-      - name: 画面と口の番号が空いているか（手元の開発のサーバーに当たって古いコードで緑にしない・K-172）
+{NODE}{DB_START}      - run: pnpm --filter @kaname/web exec playwright install --with-deps chromium   # 像の温めと同じ・字体と apt の部品をそろえる（K-641）
+{TOOLS_STEP}      - name: 画面と口の番号が空いているか（手元の開発のサーバーに当たって古いコードで緑にしない・K-172）
         run: |
           for port in 3011 3124 3191; do if lsof -ti tcp:$port >/dev/null 2>&1; then echo "★ 番号 $port が使われている（手元の開発のサーバーなど）。止めてから流し直す"; exit 1; fi; done
           echo "KANAME_API_LOG=$RUNNER_TEMP/api.log" >> "$GITHUB_ENV"   # 口の記録の置き場（画面の試験が読む・回ごとの置き場）
@@ -339,6 +404,8 @@ jobs:
           (pnpm --filter @kaname/web start:test > $RUNNER_TEMP/web.log 2>&1 & echo $! > $RUNNER_TEMP/web.pid)
           for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:3124/dev/k/showcase && exit 0; sleep 2; done
           cat $RUNNER_TEMP/web.log; exit 1
+      - name: Bridge を組み立てる（配布と同じ build・専用の段 G73 が使う・K-379）
+        run: pnpm --filter @kaname/bridge build
 {''.join(step(g) for g in ALL_GATES if g['job'] == 'web')}      - uses: actions/upload-artifact@v4
         # 結果の記録（G48 の record が書く）。緑の回にこそ要る：取り込みの台本（pm_merge.sh）がここから写して結果の欄を書く（K-143・D-129.51）
         if: ${{{{ !cancelled() }}}}
@@ -350,27 +417,16 @@ jobs:
           # 始める前に空いていた番号なので、今いるのはこの回の残り。残れば赤（次の回が古いサーバーに当たらないように）
           for port in 3011 3124 3191; do if lsof -ti tcp:$port >/dev/null 2>&1; then echo "★ 止めた後も番号 $port が使われている"; exit 1; fi; done
 {DB_STOP}  junit:
-    runs-on: [self-hosted, linux-vm]
+    runs-on: {RUNS_ON}
     # 試験の組の JUnit を 1 つの artifact「junit」にまとめる（ticket-flow の ci.py が読む・K-172）。落ちた組があってもまとめる
-    needs: [{", ".join(f"unit-{i}" for i in range(1, UNIT_SHARDS + 1))}, spec, web]
+    needs: [{", ".join(f"unit-{i}" for i in range(1, UNIT_SHARDS + 1))}, {", ".join(SPEC_GROUPS)}, web]
     if: always()
     steps:
       - uses: actions/upload-artifact/merge@v4
         with: {{ name: junit, pattern: junit-*, delete-merged: false }}
-  e2e:
-    runs-on: [self-hosted, linux-vm]
-    if: contains(github.event.pull_request.labels.*.name, 'has-ui')
-    needs: [static, database, unit, spec]
-    env:
-      BASE_URL: ${{{{ secrets.STAGING_BASE_URL }}}}
-    steps:
-{NODE}      - run: pnpm --filter @kaname/web exec playwright install --with-deps chromium
-{''.join(step(g) for g in ALL_GATES if g['job'] == 'e2e')}      - uses: actions/upload-artifact@v4
-        if: failure()
-        with: {{ name: playwright-report, path: apps/web/playwright-report/ }}
   auto-merge:
-    runs-on: [self-hosted, linux-vm]
-    needs: [static, database, unit, spec, task-gate]
+    runs-on: {RUNS_ON}
+    needs: [static, database, unit, {', '.join(SPEC_GROUPS)}, task-gate]
     if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'no-auto-merge')
     permissions: {{ contents: write, pull-requests: write }}
     steps:
@@ -380,6 +436,74 @@ jobs:
           GH_TOKEN: ${{{{ secrets.GITHUB_TOKEN }}}}
 """
 open(".github/workflows/v3-gate.yml", "w", encoding="utf-8").write(yml)
+# staging を指す統合テストの回（K-204）。ふだんの CI（v3-gate.yml）とは別の定義：main から手で起こしたときだけ。
+#   住所と鍵は GitHub の Environment「staging」に在り、名前だけをここに書く。渡すのは健康診断と統合テストの 2 つの段の env だけ
+#   （定義の env・組の env に書くと、依存の部品の後処理や組み立ての段にも渡る）。値・住所はここにも定義にも書かない
+STAGING_NAMES = ("STAGING_BASE_URL", "STAGING_API_BASE", "STAGING_DATABASE_READ_URL", "STAGING_RESEND_READ_KEY")
+STAGING_ENV = "".join(f"          {n}: ${{{{ secrets.{n} }}}}\n" for n in STAGING_NAMES)
+STAGING_SPECS = "apps/e2e/staging/**/*.spec.ts"   # 統合テストの置き場（K-65 が作る物だけ）
+# DB の束ね役（Supabase の pooler）の証明書は Supabase の自前の認証局の物。台の既定の信頼の元には無いので、根の証明書（公開の物）を版に入れて足す（確かめは外さない）
+STAGING_CA = "${{ github.workspace }}/infra/certs/supabase-root-2021.crt"
+STAGING_APPLIED = '"$RUNNER_TEMP/applied.json"'      # DB に当たっている migration の一覧の一時の置き場（版に入らない）
+G15 = [g for g in ALL_GATES if g["job"] == "e2e"]
+assert len(G15) == 1 and G15[0]["id"] == 15, "staging の回に出す関門は G15 の 1 つ"
+staging_yml = f"""# .github/workflows/staging-e2e.yml — staging を指す統合テストの回（05_flow/build_testplan.py が生成。手で直さない・K-204）
+# 起こすのは main から手で（gh workflow run staging-e2e.yml --ref main）。push・PR・時刻では起きない。枝から起こした回は組ごと流れない
+# 住所と鍵は Environment「staging」に在る（起こせる枝は main だけ）。ここに書くのは名前だけで、渡すのは健康診断と統合テストの 2 つの段だけ
+# 健康診断が赤なら統合テストは流れない。試験が 0 本の回は「まだ無い」と知らせる（流して緑、にしない）。上げるのは JUnit の記録だけ
+name: staging-e2e
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: staging-e2e
+  cancel-in-progress: false
+env:
+  NODE_VERSION: '22'
+  PNPM_VERSION: '10'
+jobs:
+  e2e:
+    if: github.ref == 'refs/heads/main'
+    environment: staging
+    runs-on: {RUNS_ON}
+    timeout-minutes: 30
+    steps:
+{NODE}      - name: "Bridge を組み立てる（配布と同じ build・K-97）"
+        run: pnpm --filter @kaname/bridge build
+      - name: "組み立てた輪を確かめる"
+        run: |
+          test -f apps/bridge/dist/loop.js
+          test -f apps/bridge/dist/runner.js
+          test -f apps/bridge/dist/pairing.js
+          node -e "if (typeof require('./apps/bridge/dist/loop.js').startLoop !== 'function') process.exit(1)"
+      - name: "staging の健康診断"
+        env:
+{STAGING_ENV}          NODE_EXTRA_CA_CERTS: {STAGING_CA}
+        run: |
+          node scripts/ci/staging_db_migrations.mjs > {STAGING_APPLIED}
+          python3 scripts/ci/staging_health.py --need STAGING_DATABASE_READ_URL --need STAGING_RESEND_READ_KEY --applied {STAGING_APPLIED}
+      - run: pnpm --filter @kaname/e2e exec playwright install --with-deps chromium
+      - name: "統合テストがまだ無い"
+        if: ${{{{ hashFiles('{STAGING_SPECS}') == '' }}}}
+        run: echo "::warning::統合テストがまだ無い（apps/e2e/staging に試験が 0 本）。この回は健康診断だけ"
+      - name: "G{G15[0]['id']} {G15[0]['name']}"
+        if: ${{{{ hashFiles('{STAGING_SPECS}') != '' }}}}
+        env:
+{STAGING_ENV}          NODE_EXTRA_CA_CERTS: {STAGING_CA}
+          PLAYWRIGHT_JUNIT_OUTPUT_NAME: ${{{{ github.workspace }}}}/junit/e2e-staging.xml
+        run: {G15[0]['script']}
+      - name: "staging の速さ（K-237）"
+        if: ${{{{ !cancelled() }}}}
+        env:
+          STAGING_BASE_URL: ${{{{ secrets.STAGING_BASE_URL }}}}
+          STAGING_API_BASE: ${{{{ secrets.STAGING_API_BASE }}}}
+        run: python3 scripts/ci/staging_perf.py
+      - uses: actions/upload-artifact@v4
+        if: ${{{{ !cancelled() }}}}
+        with: {{ name: junit, path: junit/, retention-days: 3 }}
+"""
+open(".github/workflows/staging-e2e.yml", "w", encoding="utf-8").write(staging_yml)
 # 本番に出す前の関門（D-128.113）。ふだんの CI はゼロトラストの残りが「増えない」ことだけ見る。本番の前は残りが 0・秘密なし・弱点なし を求める
 release_yml = f"""# .github/workflows/release-gate.yml — 本番に出す前の関門（05_flow/build_testplan.py が生成。手で直さない・D-128.113）
 # 本番へのデプロイは、この関門が緑のときだけにする（Vercel の本番デプロイを、このワークフローの成功に結び付ける）
@@ -395,7 +519,7 @@ env:
   PNPM_VERSION: '10'
 jobs:
   release-gate:
-    runs-on: [self-hosted, linux-vm]
+    runs-on: {RUNS_ON}
     steps:
 {NODE}      - name: "ゼロトラストの実装の残りが 0（--strict）"
         run: pnpm ci:zt:strict
@@ -433,8 +557,8 @@ plan = {"version": "v3", "project": "Kaname", "created_at": TODAY, "skill": "tes
         "inputs": {"tickets": len(TASKS), "l1_rows": sum(len(t["qa_rows"]["l1"]) for t in TASKS), "ears_endpoints": len(EARS), "ears_tests": len(mappings), "entities": len(EN), "policies": sum(len(e["access_control_policies"]) for e in EN), "access_cases": len(am), "errors": len(ERR), "journey_rows": len(JR), "critical_tasks": len(crit_tasks)},
         "framework": FRAMEWORK, "tier_mapping": TIER_MAP, "risk": RISK, "not_tested": NOT_TESTED, "mock_strategy": MOCK, "ladder": LADDER,
         "coverage": {"lines": FG["merge_gates"][2]["threshold"]["lines"], "branches": FG["merge_gates"][2]["threshold"]["branches"], "business_logic": 80, "utilities": 60, "note": "閾値は foundation_gates.json G3 から"},
-        "gates": ALL_GATES, "stages": {"static": "静的・関門（DB 不要）", "database": "実 Postgres（RLS・契約・coverage・access-matrix・EARS 対応）", "spec": "仕様の層（Python・G21/qa-ladder/エラー一覧/スキル/テスト計画）", "task-gate": "PR のブランチ task/<ID> の L1 行", "e2e": "has-ui ラベルの PR だけ・staging", "auto-merge": "static＋database＋spec＋task-gate が全部緑"},
-        "merge_criteria": ["G1〜G36 が全部緑（e2e は has-ui のときだけ）", "ears-test-mapping.json の test が全部存在（G34）", "access-matrix.json の全行 PASS（G33）", "そのタスクの qa_rows.l1 が全行 PASS か理由つき BLOCKED（G32）", "連続 3 回失敗で高本さんへ（foundation_gates.retry_protocol）"],
+        "gates": ALL_GATES, "stages": {"static": "静的・関門（DB 不要）", "database": "実 Postgres（RLS・契約・coverage・access-matrix・EARS 対応）", "spec": "仕様の層（Python・G21/qa-ladder/エラー一覧/スキル/テスト計画）", "task-gate": "PR のブランチ task/<ID> の L1 行", "e2e": "main から手で起こす staging の回（.github/workflows/staging-e2e.yml）", "auto-merge": "static＋database＋spec＋task-gate が全部緑"},
+        "merge_criteria": ["G1〜G36 が全部緑（統合テスト（G15）は staging-e2e.yml の回で）", "ears-test-mapping.json の test が全部存在（G34）", "access-matrix.json の全行 PASS（G33）", "そのタスクの qa_rows.l1 が全行 PASS か理由つき BLOCKED（G32）", "連続 3 回失敗で高本さんへ（foundation_gates.retry_protocol）"],
         "change_follow_up": "仕様・チケットが途中で変わったら qa_delta.py --changed … --gate。EARS の差分は ears-test-mapping.json の差分として出す（全部作り直さない）",
         "critical_gates": FG.get("kaname_critical_gates", []), "retry_protocol": FG.get("retry_protocol", {}), "next_skill": "sprint-planning（S13）"}
 json.dump(plan, open(f"{OUT}/test-plan.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -463,4 +587,4 @@ page = f"""<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>Kan
 <h2>RLS の場合表（先頭 40）</h2>{hrows(["表","policy","役","操作","場合","期待"], [[c["table"],c["policy"],c["role_ja"],c["operation"],c["case"],c["expected"]] for c in am[:40]])}
 </body></html>"""
 open(f"{OUT}/test-plan.html", "w", encoding="utf-8").write(page)
-print(f"tests {len(mappings)} (endpoints {len(EARS)}) / access cases {len(am)} (policies {plan['inputs']['policies']}) / gates {len(ALL_GATES)} / critical tasks {len(crit_tasks)} → {OUT}/ + .github/workflows/v3-gate.yml")
+print(f"tests {len(mappings)} (endpoints {len(EARS)}) / access cases {len(am)} (policies {plan['inputs']['policies']}) / gates {len(ALL_GATES)} / critical tasks {len(crit_tasks)} → {OUT}/ + .github/workflows/v3-gate.yml・staging-e2e.yml")

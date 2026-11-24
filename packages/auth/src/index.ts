@@ -2,12 +2,28 @@
 // 表は Postgres の schema "kaname_auth"（RLS の対象の public とは分ける。Supabase は schema auth を自社の認証に使うので同じ名前にしない：T-F-18）。失効の正は public.sessions（app.session_alive）。トークンの期限には頼らない。
 import { deviceOf } from "./device.js";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
+import { APIError } from "better-auth/api";
 import { bearer, twoFactor } from "better-auth/plugins";
 import { PostgresDialect } from "kysely";
 import pg from "pg";
 import { uuidv7 } from "@kaname/db/id";
+import { countQueries, markDbSession } from "@kaname/db/pool";
 import { optionalEnv } from "@kaname/config";
 import { mailTag } from "./signup.js";
+import { RESET_PREFIX, resetHash } from "./reset.js";
+import { CODE_LOCK, generateBackupCodes } from "./two_factor.js";
+import { kanamePasskey, PASSKEY_DISABLED_PATHS } from "./passkey.js";
+import { kanamePasskeyManage, PASSKEY_STEP_UP_PATH } from "./passkeys.js";
+import { FRAGMENT_DISABLED_PATHS } from "./disabled-paths.generated.js";
+export {
+  normalizePasskeyName,
+  renamePasskeyOf,
+  removePasskeyOf,
+  verifyPasskeyStepUp,
+  PASSKEY_LAST_METHOD,
+  PASSKEY_NEED_TWO_FACTOR,
+  type RemovePasskeyResult,
+} from "./passkeys.js";
 
 export interface AuthOptions {
   /** 認証ロール（kaname_auth）で接続する URL。schema auth に読み書きする */
@@ -32,25 +48,91 @@ export interface Mail {
   kind: "verify" | "reset" | "new_device";
 }
 export type Mailer = (m: Mail) => Promise<void>;
+/** 2 段階の待ちの印の長さ（秒・K-301） */
+export const TWO_FACTOR_PENDING_SEC = 300;
+/** 閉じる部品の道（ロックと止めを通らない道・K-301） */
+/** パスキーの部品のうち Kaname の決まりを通らない口（一覧・名前・外す）も閉じる（K-304） */
+/** パスキーで取り直す内部の口（K-309）も道は閉じる（サーバーの中の auth.api からだけ呼ぶ） */
+/** freshAge を 0 にしたので、部品の「1 日以内のセッション」で守っていた口のうち Kaname が使わない 2 つも閉じる（K-309・レビューの指摘）：
+ *  list-sessions（その人の全部のセッションの印を返す）・unlink-account（ログインの手段を外す） */
+const FRESH_ONLY_PATHS = ["/list-sessions", "/unlink-account"] as const;
+/** 再設定の部品の道も閉じる（画面は契約の口 requestPasswordReset・resetPassword だけを呼ぶ・K-320）。
+ *  disabledPaths は道とちょうど同じ文字のときだけ閉じるので、/reset-password/… と末尾の「/」は口の入口（apps/api の app.ts）が 404 にする */
+/** ログアウトの部品の道（/sign-out）も閉じる（K-317）：画面は契約の口 signOut（K-306・public.sessions も閉じる）だけを使う。sessions を閉じない道を残さない */
+/** 前の 2 段階の登録の頁とパスワードを変える頁だけが使っていた部品の道も閉じる（K-319・画面は契約の口 startTwoFactor・confirmTwoFactor・
+ *  changePassword・setMyPassword だけを使う）。中身はサーバーの中の auth.api から呼ぶ（道を閉じても auth.api は効く） */
+const OLD_SCREEN_PATHS = [
+  "/two-factor/enable",
+  "/two-factor/disable",
+  "/two-factor/generate-backup-codes",
+  "/two-factor/verify-totp",
+  "/two-factor/verify-backup-code",
+  "/change-password",
+] as const;
+export const DISABLED_PATHS = [
+  "/sign-in/email",
+  ...OLD_SCREEN_PATHS,
+  "/sign-out",
+  ...PASSKEY_DISABLED_PATHS,
+  PASSKEY_STEP_UP_PATH,
+  ...FRESH_ONLY_PATHS,
+  "/request-password-reset",
+  "/reset-password",
+  // チケットごとに足す閉じる道（disabled-paths.d/K-<番号>.ts → 作り手 scripts/ci/gen_ts_registries.py・K-326）
+  ...FRAGMENT_DISABLED_PATHS,
+] as const;
+/** 止めの 1 か所（K-303）の答え → errors.json の id。人の止め・会社の止め・会社の人が無い・抜けた */
+export const LOGIN_BLOCKED: Readonly<Record<string, string>> = {
+  member_suspended: "E-AUTH-011",
+  workspace_suspended: "E-AUTH-012",
+  member_left: "E-AUTH-007",
+};
+/** 止めの確かめができなかった（止めの関数が落ちた）ときの id。止める側に倒す（fail-closed・503） */
+export const LOGIN_GATE_DOWN = "E-PAGE-003";
+/** 部品の道（パスワード・6 けた・パスキー・直に呼ぶ）が止めで断られたときの印。signInWithLock と口はこの id で見分ける */
+export const LOGIN_BLOCKED_CODES: ReadonlySet<string> = new Set([...Object.values(LOGIN_BLOCKED), LOGIN_GATE_DOWN]);
+/** 部品のパスワードの段の道（2 段階を付けた人はここではセッションを写さない） */
+const PASSWORD_STEP_PATHS = new Set(["/sign-in/email"]);
+
+/** 部品（Better Auth）のログ。パスキーの確かめの失敗（@simplewebauthn の例外の文にチャレンジと期待の値が入る）は、例外の種類だけを出す */
+function authLog(level: "debug" | "info" | "warn" | "error", message: string, ...args: unknown[]): void {
+  const out = level === "error" ? console.error : level === "warn" ? console.warn : console.log;
+  if (/passkey|authentication|registration/i.test(message)) {
+    const kind = args[0] instanceof Error ? args[0].name : typeof args[0];
+    out(`[Better Auth] ${message}（${kind}）`);
+    return;
+  }
+  out(`[Better Auth] ${message}`, ...args);
+}
 
 /** 型は core の Auth（plugin の endpoint 型は使わない＝zod の内部型を .d.ts に出さない） */
 export type Auth = ReturnType<typeof betterAuth<BetterAuthOptions>>;
 
 export function createAuth(o: AuthOptions): { auth: Auth; pool: pg.Pool } {
-  const pool = new pg.Pool({ connectionString: o.authDatabaseUrl, max: o.poolMax ?? 5 });
+  // 要求ごとの文の数と時間を数える（K-237・口の答えの Server-Timing）。流す文と接続の取り方は変えない
+  const pool = countQueries(new pg.Pool({ connectionString: o.authDatabaseUrl, max: o.poolMax ?? 5 }));
   // 送出先が無ければリンクをログに出す（開発）。送出先があっても、本番以外はリンクを残す
   // （実際に送っていても、確かめる人が受信箱を開かずに先へ進めるように）
   const dev = optionalEnv("NODE_ENV") !== "production";
   const mail: Mailer = o.mailer
     ? async (m) => {
-        if (dev) console.warn(`[auth] リンク（${m.kind} → ${m.to}）: ${m.url}`);
+        if (dev) console.warn(`[auth] リンク（${m.kind} → ${mailTag(m.to)}）: ${m.url}`);
         await o.mailer!(m);
       }
-    : async (m) => console.warn(`[auth] メールの送出先が無い（${m.kind} → ${m.to}）: ${m.url}`);
+    : async (m) =>
+        // 本番では手がかり入りのリンクをログに残さない（K-313 のレビュー）
+        console.warn(`[auth] メールの送出先が無い（${m.kind} → ${mailTag(m.to)}）${dev ? `: ${m.url}` : ""}`);
+  // 画面の URL（パスキーの rpID と origin・別の origin の画面から来る Cookie つきの verify を通す trustedOrigins の元・K-304）
+  const web = new URL(o.webBaseURL ?? o.baseURL);
   const auth = betterAuth({
     database: { dialect: new PostgresDialect({ pool }), type: "postgres", casing: "snake", schemaName: "kaname_auth" },
     secret: o.secret,
     baseURL: o.baseURL,
+    // チャレンジを Cookie にして部品に渡すので verify は Cookie つきの POST になる。部品は Origin を trustedOrigins と比べる
+    //   （既定は baseURL＝API の origin だけ）。画面の origin を足す。origin の確かめは切らない（K-304・K304-API-023）
+    trustedOrigins: [web.origin],
+    // 部品の失敗のログは本文と種類だけ。パスキーの確かめの失敗は、例外の文にチャレンジの値が入るので落とす（K-304・値をログに出さない）
+    logger: { log: authLog },
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 12,
@@ -93,9 +175,38 @@ export function createAuth(o: AuthOptions): { auth: Auth; pool: pg.Pool } {
         company_name: { type: "string", required: false, input: true },
       },
     },
-    session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 },
-    advanced: { database: { generateId: () => uuidv7() } },
-    plugins: [twoFactor({ issuer: o.issuer ?? "Kaname" }), bearer()],
+    // freshAge 0：部品の「作ってから 1 日以内のセッション」の確かめ（パスキーを足す口）を使わない。Kaname の決まりは
+    //   「直前 15 分の取り直しか、ログインから 15 分の内」で、API の入口（apps/api/src/app.ts）が確かめる（K-309・D-128.141）。
+    //   部品の 1 日の確かめが残ると、2 日前に入った人は取り直しても足せない
+    session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60, freshAge: 0 },
+    // 再設定のリンクの手がかりは DB に平文で置かない（K-313）。頭（reset-password:）を残したハッシュにし、自分の送る関数
+    //   （reset.ts の resetKey）と同じ形にする。部品はこの { default, overrides } と { hash } の形だけを読む
+    verification: {
+      storeIdentifier: {
+        default: "plain",
+        overrides: {
+          [RESET_PREFIX]: { hash: async (id: string) => RESET_PREFIX + resetHash(id.slice(RESET_PREFIX.length)) },
+        },
+      },
+    },
+    advanced: { database: { generateId: () => uuidv7(), joins: true } }, // session と user を 1 本で引く（K-233）
+    // 2 段階の待ちの印（パスワードを通った後・6 けたの前）は 5 分（部品の既定 10 分を直す・K-301）
+    // 6 けた（とバックアップコード）は 5 回続けて違えたら 15 分止める（人ごと・D-128.141・K-302）。バックアップコードは小文字と数字だけ（answer=6bdcb125e8f7）
+    // パスキー（K-304）：パスワードのロックの外・6 けたを聞かない（2 段階の after の hook は /sign-in/email だけ・D-128.60）
+    plugins: [
+      twoFactor({
+        issuer: o.issuer ?? "Kaname",
+        twoFactorCookieMaxAge: TWO_FACTOR_PENDING_SEC,
+        accountLockout: { ...CODE_LOCK },
+        backupCodeOptions: { customBackupCodesGenerate: generateBackupCodes },
+      }),
+      bearer(),
+      ...kanamePasskey({ webBaseURL: web.href, authPool: pool, appPool: o.appPool }),
+      // パスキーを足すときの名前・記録・印と、パスキーでの取り直し（K-309）
+      kanamePasskeyManage({ webBaseURL: web.href, authPool: pool, appPool: o.appPool }),
+    ],
+    // ロック（app.login_attempts）を通らない部品のログインの道は閉じる（404・K-301）。サーバーの中の auth.api.signInEmail は道を通らないので動く
+    disabledPaths: [...DISABLED_PATHS],
     databaseHooks: {
       user: {
         create: {
@@ -109,20 +220,59 @@ export function createAuth(o: AuthOptions): { auth: Auth; pool: pg.Pool } {
       },
       session: {
         create: {
+          // 止めの 1 か所（K-303・D-128.91）：どの道（パスワード・2 段階の 6 けた・パスキー・部品を直に呼ぶ）でも、セッションを作る直前にここを通る。
+          //   止められた人・止められた会社・抜けた人は APIError（body.code が errors.json の id・文は口が目録から引く）で断り、セッションを作らせない。
+          //   止めの関数が落ちたら止める側に倒す（503・E-PAGE-003）。理由の記録（security_events の login_blocked）は関数が書く
+          before: async (session) => {
+            let verdict: string | undefined;
+            try {
+              const r = await o.appPool.query<{ verdict: string }>("select app.login_gate($1) as verdict", [
+                session.userId,
+              ]);
+              verdict = r.rows[0]?.verdict;
+            } catch (e) {
+              const x = e as { code?: unknown; name?: unknown } | null;
+              const why = typeof x?.code === "string" ? x.code : typeof x?.name === "string" ? x.name : "Error";
+              console.error(`[auth] 止めの確かめができなかった（${why}）`); // 文や値は出さない（種類だけ）
+              throw new APIError("SERVICE_UNAVAILABLE", { code: LOGIN_GATE_DOWN });
+            }
+            if (verdict === "ok") return;
+            const code = verdict ? LOGIN_BLOCKED[verdict] : undefined;
+            // 知らない答え（関数と部品の版ずれ）も止める側に倒す
+            if (!code) throw new APIError("SERVICE_UNAVAILABLE", { code: LOGIN_GATE_DOWN });
+            throw new APIError("FORBIDDEN", { code });
+          },
           // 認証のセッションができたら public.sessions に写す（失効の正はこちら）。会社に属していない利用者は null（登録の途中）
-          after: async (session) => {
+          after: async (session, ctx) => {
+            // 2 段階を付けた人のパスワードの段：部品は一度ふつうにセッションを作ってから消し、待ちの印に替える。
+            //   その間は写さない・規約の印も新しい端末の知らせも出さない（6 けたで入ったときのセッションで出す・K-301）
+            if (PASSWORD_STEP_PATHS.has((ctx as { path?: string } | null)?.path ?? "")) {
+              const u = await pool.query<{ on: boolean | null }>(
+                'select "twoFactorEnabled" as on from kaname_auth."user" where id = $1',
+                [session.userId],
+              );
+              if (u.rows[0]?.on) return;
+            }
             const ua = session.userAgent ?? "";
             const kind = /Kaname-Bridge/i.test(ua) ? "bridge" : /Kaname-API/i.test(ua) ? "api" : "web";
-            await o.appPool.query("select app.open_session($1, $2, $3, $4, $5)", [
-              session.id,
-              session.userId,
-              kind,
-              ua.slice(0, 200) || null,
-              null,
-            ]);
+            try {
+              await o.appPool.query("select app.open_session($1, $2, $3, $4, $5)", [
+                session.id,
+                session.userId,
+                kind,
+                ua.slice(0, 200) || null,
+                null,
+              ]);
+            } catch (e) {
+              // 写せなかったら認証側のセッションも消してから上げる（半分だけ入った状態を残さない・K-301・G-15）
+              await pool.query("delete from kaname_auth.session where id = $1", [session.id]).catch(() => undefined);
+              throw e;
+            }
             // 同意し直しの印（K-53・D-125.162）：今の版の利用規約かプライバシーポリシーにまだ同意していなければ、このセッションに立てる。
             //   パスワード・パスキー・2 段階の後・確認のメールで確定した直後のどれもこの hook を通る。Bridge のセッションには立てない（D-128.137）
             await o.appPool.query("select app.mark_session_terms($1)", [session.id]);
+            // 付けるまで進めない印（K-308・D-128.141）：パスキーも 2 段階も無い人の画面のセッションに立てる。PC のセッションには立てない
+            await o.appPool.query("select app.mark_session_mfa($1)", [session.id]);
             // 新しい端末でのログインは本人に知らせる（画面の知らせは DB の関数が作る・メールはここ・D-125.140）
             const nd = await o.appPool.query<{ is_new: boolean }>(
               "select is_new from app.session_first_on_device($1, null, $2, $3)",
@@ -150,6 +300,14 @@ export function createAuth(o: AuthOptions): { auth: Auth; pool: pg.Pool } {
       },
     },
   });
+  // セッションが解けた要求に印を立てる（K-237）。口の答えの Server-Timing は印の立った要求にだけ付く（ログイン・登録・再設定の答えに文の数を出さない）
+  const api = auth.api as unknown as { getSession: (...a: unknown[]) => Promise<unknown> };
+  const getSession = api.getSession.bind(auth.api);
+  api.getSession = async (...a: unknown[]) => {
+    const s = await getSession(...a);
+    if (s) markDbSession();
+    return s;
+  };
   return { auth: auth as unknown as Auth, pool };
 }
 
@@ -177,4 +335,26 @@ export async function sendPendingVerification(
   } catch (e) {
     return { sent: false, error: (e as Error).message || "送れませんでした", url };
   }
+}
+
+/** 本人のパスキーの一覧（安全の設定を読む口・K-308）。認証の表は認証の接続（kaname_auth）で読む（D-128.119）。
+ *  返すのは画面に出す欄だけ（公開鍵・credential_id・署名の回数は読まない）。作った順 */
+export interface PasskeySummary {
+  id: string;
+  name: string | null;
+  createdAt: Date | null;
+  backedUp: boolean;
+}
+export async function listPasskeysOf(authPool: pg.Pool, userId: string): Promise<PasskeySummary[]> {
+  const r = await authPool.query<{
+    id: string;
+    name: string | null;
+    created_at: Date | null;
+    backed_up: boolean | null;
+  }>(
+    `select id, name, "createdAt" as created_at, "backedUp" as backed_up from kaname_auth.passkey
+      where "userId" = $1 order by "createdAt" asc nulls last, id asc`,
+    [userId],
+  );
+  return r.rows.map((x) => ({ id: x.id, name: x.name, createdAt: x.created_at, backedUp: x.backed_up === true }));
 }

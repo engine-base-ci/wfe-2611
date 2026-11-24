@@ -1,5 +1,5 @@
-// 生成物（scripts/ci/gen_routes.mjs ← 05_flow/flow.json navigation／screens／product_states）。手で直さない。flow:6f5bf7ac1fa9cdfd
-export interface NavSection { key: string; label: string; icon: string; screens: string[] }
+// 生成物（scripts/ci/gen_routes.mjs ← 05_flow/flow.json navigation／screens／product_states）。手で直さない。flow:364f93d139f0cbfe
+export interface NavSection { key: string; label: string; icon: string; screens: string[]; tab?: string }
 export interface SubItem { label: string; desc: string; group?: string; state?: string }
 export interface ScreenMeta { id: string; name: string; route: string; needsLogin: boolean; hasShell: boolean; roles: string[]; purpose: string; primaryAction: string; release: string }
 export interface ProductState { id: string; name: string; caps: string[] }
@@ -9,24 +9,26 @@ export interface NavData {
   productStates: readonly ProductState[]; screens: Record<ScreenId, ScreenMeta>; roles: readonly { id: RoleId; name: string }[];
 }
 export type RoleId = "R1" | "R2" | "R3" | "R4" | "R6";
-export type ScreenId = "signup" | "verify-email" | "invite-accept" | "mfa-setup" | "billing-setup" | "login" | "password-reset" | "onboard-interview" | "onboard-draft" | "bridge-setup" | "credentials" | "onboard-testrun" | "onboard-golive" | "today" | "approvals" | "clone-thread" | "tasks" | "clone-chat" | "ai-activity" | "records" | "record-detail" | "goals" | "goal-allocation" | "goal-edit" | "my-progress" | "review" | "hypotheses" | "duties" | "ledger-def" | "company-model" | "automation-repair" | "audit" | "policies" | "members" | "ai-staff" | "ai-staff-detail" | "security-brief" | "disclosure" | "export" | "account-close" | "ops-support" | "ops-home" | "ops-catalog" | "account" | "company-settings" | "llm-routes" | "app-setup" | "import" | "services" | "ops-services" | "ops-skills" | "inquiry" | "notices" | "billing" | "ops-notices" | "ops-billing" | "ops-llm" | "ops-disclosure" | "ops-tenant" | "ops-review" | "ops-audit" | "member-detail" | "tickets" | "masters" | "layers" | "rules" | "work-types" | "knowledge" | "clients" | "requests" | "ops-team" | "legal" | "portal";
+export type ScreenId = "signup" | "verify-email" | "invite-accept" | "mfa-setup" | "billing-setup" | "login" | "password-reset" | "onboard-interview" | "onboard-draft" | "bridge-setup" | "credentials" | "onboard-testrun" | "onboard-golive" | "today" | "approvals" | "clone-thread" | "tasks" | "clone-chat" | "ai-activity" | "records" | "record-detail" | "goals" | "goal-allocation" | "goal-edit" | "my-progress" | "review" | "hypotheses" | "duties" | "ledger-def" | "company-model" | "automation-repair" | "audit" | "policies" | "members" | "ai-staff" | "ai-staff-detail" | "security-brief" | "disclosure" | "export" | "account-close" | "ops-support" | "ops-home" | "ops-catalog" | "account" | "company-settings" | "llm-routes" | "app-setup" | "import" | "services" | "ops-services" | "ops-skills" | "inquiry" | "notices" | "billing" | "ops-notices" | "ops-billing" | "ops-llm" | "ops-disclosure" | "ops-tenant" | "ops-review" | "ops-audit" | "member-detail" | "tickets" | "masters" | "layers" | "rules" | "work-types" | "knowledge" | "clients" | "requests" | "ops-team" | "legal" | "help" | "portal";
 export const NAV: NavData = {
   "sections": [
     {
       "key": "tickets",
       "label": "チケット",
-      "icon": "list-checks",
+      "icon": "list",
       "screens": [
         "tickets"
-      ]
+      ],
+      "tab": "チケット"
     },
     {
       "key": "approvals",
       "label": "承認待ち",
-      "icon": "check-circle",
+      "icon": "check",
       "screens": [
         "approvals"
-      ]
+      ],
+      "tab": "承認"
     },
     {
       "key": "ai",
@@ -37,12 +39,13 @@ export const NAV: NavData = {
         "ai-activity",
         "work-types",
         "rules"
-      ]
+      ],
+      "tab": "AI"
     },
     {
       "key": "knowledge",
       "label": "ナレッジ",
-      "icon": "book-open",
+      "icon": "book",
       "screens": [
         "knowledge"
       ]
@@ -50,7 +53,7 @@ export const NAV: NavData = {
     {
       "key": "company",
       "label": "ワークスペースの管理",
-      "icon": "building-2",
+      "icon": "building",
       "screens": [
         "members",
         "member-detail",
@@ -64,7 +67,7 @@ export const NAV: NavData = {
     {
       "key": "clients",
       "label": "取引先",
-      "icon": "handshake",
+      "icon": "briefcase",
       "screens": [
         "clients",
         "requests"
@@ -112,7 +115,6 @@ export const NAV: NavData = {
       "ai",
       "knowledge",
       "company",
-      "clients",
       "me"
     ],
     "R2": [
@@ -121,7 +123,6 @@ export const NAV: NavData = {
       "ai",
       "knowledge",
       "company",
-      "clients",
       "me"
     ],
     "R3": [
@@ -154,8 +155,6 @@ export const NAV: NavData = {
       "audit",
       "company-settings",
       "billing",
-      "clients",
-      "requests",
       "account",
       "credentials",
       "bridge-setup",
@@ -177,8 +176,6 @@ export const NAV: NavData = {
       "audit",
       "company-settings",
       "billing",
-      "clients",
-      "requests",
       "account",
       "credentials",
       "bridge-setup",
@@ -371,7 +368,7 @@ export const NAV: NavData = {
         "desc": "値は見せない"
       },
       {
-        "label": "知らせ",
+        "label": "お知らせ",
         "desc": "ワークスペースごと"
       }
     ],
@@ -552,8 +549,8 @@ export const NAV: NavData = {
       "id": "mfa-setup",
       "name": "安全の設定",
       "route": "/mfa-setup",
-      "needsLogin": false,
-      "hasShell": false,
+      "needsLogin": true,
+      "hasShell": true,
       "roles": [
         "R1",
         "R2",
@@ -1536,6 +1533,22 @@ export const NAV: NavData = {
       ],
       "purpose": "利用規約とプライバシーポリシーの今の版を、登録の前でも読める",
       "primaryAction": "読む",
+      "release": "v1"
+    },
+    "help": {
+      "id": "help",
+      "name": "困ったとき",
+      "route": "/help",
+      "needsLogin": false,
+      "hasShell": false,
+      "roles": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "purpose": "ログインできない・困ったときに、よくある困りごとから次の画面へ進み、いまの稼働状況を見て、解けなければ運営にメールする",
+      "primaryAction": "困りごとを選ぶ",
       "release": "v1"
     },
     "portal": {
