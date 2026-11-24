@@ -681,7 +681,9 @@ test("K478-UI-029 タブと数の札の間は 16px（自分に関わるもの・
   await expect(page.locator(".k-f7-overview-mrow").first()).toBeVisible();
   const list = page.locator(".k-f7-overview-phone-list");
   expect(await list.evaluate((e) => getComputedStyle(e).overflowY), "一覧の並びが縦に送れる").toBe("auto");
-  const page375 = await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
+  const page375 = await page.evaluate(
+    () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+  );
   expect(page375, "頁の全体は縦に送れない").toBeLessThanOrEqual(0);
   const chipsY = (await page.locator(".k-f7-overview-phone-chips").boundingBox())!.y;
   const barY = (await page.locator("header.k-bar").boundingBox())!.y;
