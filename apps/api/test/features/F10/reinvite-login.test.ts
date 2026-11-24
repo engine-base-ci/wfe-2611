@@ -1,12 +1,15 @@
-// K-852「外された人が招き直しの招待から戻る」（口と DB）の単体の試験（D-154.86・D-154.87・D-154.85・D-154.26・D-154.41）。
-//   ログインの口（パスワード・6 けた）は、体の invitation（招待のリンクの印）が本人宛てで使えるときだけ、使える会社が無い人にもログインの印を渡す。
+// K-852「外された人が招待から戻る」（口と DB）の単体の試験（D-154.88・D-154.89・D-154.86・D-154.87・D-154.85・D-154.26・D-154.41）。
+//   ログインの口（パスワード・6 けた）は、体の invitation（招待のリンクの印）が本人宛てで使え、本人が止められていないときだけ、使える会社が無い人にもログインの印を渡す。
+//   パスキーの道は、確かめの要求の頭 x-kaname-invitation の印を部品の hook が同じ判定で見る。招いた会社がその人を外した会社かどうかは問わない（別の会社の初めての招待でも開ける）。
 //   その印はその招待の下見と参加の口だけで本人と見る（会社の口は 401）。参加の関数 app.join_invitation が外した人の同じ行を生き返らせ、30 日の内の兼務と役割を戻す。
-//   止められている人（使える会社で止められている／止めたまま外された）・招待の印の無いログインは今のまま断る。
+//   止められている人（使える会社で止められている／どこかの会社で止めたまま外された）・招待の印の無いログインは今のまま断る。
 // 名前の頭の行 ID（K852-API-…）は 11_tickets/K-852.md の表に 1 対 1 で結ぶ。土台は F2/invite.harness.ts（K-331・本番と同じ bootApi・本物の DB・本物のログインの部品）。
 // 外した印は K-849 の app.member_erase と同じ形を DB に直に置く（members.deleted_at・所属の status left・グループの所属の行に同じ時刻の消した印・セッションの失効）。
 //   外す口（K-848）は本人確認と引き継ぎ先が要り、この葉の分岐と関係が無いので通さない（外す口の通しは K-845 の中間テストが持つ）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { describe, expect, it } from "vitest";
+import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign, type KeyObject } from "node:crypto";
+import { createApp } from "../../../src/app.js";
 import { PW, msg, setupInvite, type User } from "../F2/invite.harness.js";
 import { pendingOf, totp } from "../F1/login.harness.js";
 
@@ -260,15 +263,51 @@ describe("K-852 ログインの口：使える会社が無い人 × 招待の印
     expect(await h.authSessions(b.userId)).toBe(before);
   });
 
-  it("K852-API-025 別の会社 Y からの初めての招待（Y に外された行が無い）× 使える会社が無い人（X で外された）：403・E-AUTH-007（門を開けるのは、外された会社が招き直したときだけ）", async () => {
+  it("K852-API-025 X だけに入っていて外された人に、外されていない会社 Y から初めての招待の印：ログイン 201 → その招待に今のアカウントで参加 201・Y に新しい人の行が 1 つ・その印の sessions の行が Y・会社の口 200。X の行は消えたまま・member_restored 0（D-154.88）", async () => {
     const x = await h.owner("h025-x");
     const y = await h.owner("h025-y");
     const b = await joinNew(x, "b025");
+    await addEntry(b.userId);
+    await removed(b.memberId, "10 days");
+    const inv = await h.invite(y, { email: b.email });
+    const s = await signInWith(b.email, inv.token);
+    expect(s.status, JSON.stringify(s.body)).toBe(201);
+    const t = String(s.body.data!["token"]);
+    const r = await h.accept(inv.token, {}, { headers: h.bearer(t) });
+    expect(r.status, await r.clone().text()).toBe(201);
+    const d = (await h.json(r)).data!;
+    expect(d["workspace_id"]).toBe(y.tenantId);
+    const inY = await h.admin.query<{ id: string }>(
+      `select m.id from members m where m.tenant_id = $1 and m.deleted_at is null
+          and (m.auth_user_id = $2 or exists (select 1 from tenant_memberships tm where tm.member_id = m.id and tm.auth_user_id = $2))`,
+      [y.tenantId, b.userId],
+    );
+    expect(inY.rows).toHaveLength(1);
+    const token = String(d["token"] ?? t);
+    const sess = await h.admin.query<{ tenant_id: string; member_id: string }>(
+      "select x.tenant_id, x.member_id from sessions x join kaname_auth.session a on a.id = x.auth_session_id where a.token = $1 and x.revoked_at is null",
+      [token],
+    );
+    expect(sess.rows).toEqual([{ tenant_id: y.tenantId, member_id: inY.rows[0]!.id }]);
+    expect((await ticketKinds(token)).status).toBe(200);
+    expect(await aliveCount(b.memberId), "X の外した行は消えたまま").toBe(0);
+    expect(await restoredEvents(y.tenantId)).toBe(0);
+    expect(await restoredEvents(x.tenantId)).toBe(0);
+  });
+
+  it("K852-API-027 X で止めたまま外された人（ほかに会社なし）に、別の会社 Y から本人宛ての招待の印：403・E-AUTH-007（止められている人は除く・D-154.88）・認証のセッションは増えない・Y の招待は使われない", async () => {
+    const x = await h.owner("h027-x");
+    const y = await h.owner("h027-y");
+    const b = await joinNew(x, "b027");
+    await h.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [b.memberId, x.memberId]);
     await removed(b.memberId);
     const inv = await h.invite(y, { email: b.email });
+    const before = await h.authSessions(b.userId);
     const r = await signInWith(b.email, inv.token);
     expect(r.status).toBe(403);
     expect(r.body["code"]).toBe("E-AUTH-007");
+    expect(await h.authSessions(b.userId)).toBe(before);
+    expect((await h.row(inv.id)).accepted_member_id).toBeNull();
   });
 });
 
@@ -489,5 +528,135 @@ describe("K-852 参加で 30 日の内の兼務と役割を戻す（D-154.26・D
     expect(await membershipsOf(b.memberId)).toEqual([]);
     expect((await h.row(inv.id)).accepted_member_id).toBeNull();
     expect((await ticketKinds(t0)).status).toBe(200);
+  });
+});
+
+// ---- パスキーの道（D-154.88・D-154.89）：仮の認証器と入る道の道具は K-308 の passkey-gate.test.ts の頭の分を写した（K-308 の持ち物なので import しない） ----
+const WEB = "http://127.0.0.1:3123"; // 土台（login.harness.ts）の config.webBaseUrl。画面の origin
+const RP_ID = new URL(WEB).hostname;
+const UA_A =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140 Safari/537.36";
+const PK_OPTIONS = "/api/auth/passkey/generate-authenticate-options";
+const PK_VERIFY = "/api/auth/passkey/verify-authentication";
+const CHALLENGE_HEADER = "x-passkey-challenge";
+/** 招待の印を運ぶ頭（K-852 が packages/auth から INVITATION_HEADER として出す名前） */
+const INVITATION_HEAD = "x-kaname-invitation";
+const b64u = (b: Buffer) => b.toString("base64url");
+const digest = (b: Buffer | string) => createHash("sha256").update(b).digest();
+interface Authenticator {
+  credentialId: Buffer;
+  privateKey: KeyObject;
+  cose: Buffer;
+}
+const cborBytes = (b: Buffer) => Buffer.concat([Buffer.from([0x58, b.length]), b]);
+const makeAuthenticator = (): Authenticator => {
+  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const jwk = publicKey.export({ format: "jwk" }) as { x: string; y: string };
+  const cose = Buffer.concat([
+    Buffer.from([0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21]),
+    cborBytes(Buffer.from(jwk.x, "base64url")),
+    Buffer.from([0x22]),
+    cborBytes(Buffer.from(jwk.y, "base64url")),
+  ]);
+  return { credentialId: randomBytes(32), privateKey, cose };
+};
+/** 付いているパスキーを部品の表に置く（入り方を 1 つ持つ人にもなる） */
+const storePasskey = async (userId: string, a: Authenticator) => {
+  await h.admin.query(
+    `insert into kaname_auth.passkey (id, name, "publicKey", "userId", "credentialID", counter, "deviceType", "backedUp", transports, "createdAt")
+     values ($1, $2, $3, $4, $5, 0, 'singleDevice', false, 'internal', now())`,
+    [randomUUID(), `${h.run}-鍵`, a.cose.toString("base64"), userId, b64u(a.credentialId)],
+  );
+};
+const assertion = (a: Authenticator, userId: string, challenge: string) => {
+  const cnt = Buffer.alloc(4);
+  cnt.writeUInt32BE(1);
+  const authData = Buffer.concat([digest(RP_ID), Buffer.from([0x05]), cnt]);
+  const clientData = Buffer.from(JSON.stringify({ type: "webauthn.get", challenge, origin: WEB, crossOrigin: false }));
+  const signature = sign("sha256", Buffer.concat([authData, digest(clientData)]), a.privateKey);
+  return {
+    id: b64u(a.credentialId),
+    rawId: b64u(a.credentialId),
+    type: "public-key",
+    response: {
+      authenticatorData: b64u(authData),
+      clientDataJSON: b64u(clientData),
+      signature: b64u(signature),
+      userHandle: b64u(Buffer.from(userId)),
+    },
+    clientExtensionResults: {},
+    authenticatorAttachment: "platform",
+  };
+};
+/** パスキーで入る（問い → 応答）。invitation を渡せば確かめの要求の頭 x-kaname-invitation に付ける（招待のリンクから開いたログインの画面と同じ形・K-855） */
+async function passkeyLogin(j: Joined, a: Authenticator, invitation?: string): Promise<Response> {
+  const head = { "user-agent": UA_A, origin: WEB };
+  const o = await h.req("GET", PK_OPTIONS, undefined, { headers: head });
+  expect(o.status, await o.clone().text()).toBe(200);
+  const oj = (await h.json(o)) as unknown as Record<string, unknown>;
+  return h.req(
+    "POST",
+    PK_VERIFY,
+    { response: assertion(a, j.userId, String(oj["challenge"])) },
+    {
+      headers: {
+        ...head,
+        [CHALLENGE_HEADER]: String(oj["challenge_token"]),
+        ...(invitation === undefined ? {} : { [INVITATION_HEAD]: invitation }),
+      },
+    },
+  );
+}
+
+describe("K-852 パスキーの道 × 頭の招待の印（D-154.88・D-154.89）", () => {
+  it("K852-API-028 その会社しか持たない外した人・外した会社の招き直し・パスキーの確かめの頭 x-kaname-invitation に招待の印：事前の確かめはその頭を許す・確かめ 200・頭 set-auth-token あり・その印で会社の口 401 → その招待に今のアカウントで参加 201・外す前の行が生き返り会社の口 200", async () => {
+    const pre = await createApp({ version: "test", corsOrigin: WEB }).request(`http://localhost${PK_VERIFY}`, {
+      method: "OPTIONS",
+      headers: {
+        origin: WEB,
+        "access-control-request-method": "POST",
+        "access-control-request-headers": `content-type,${CHALLENGE_HEADER},${INVITATION_HEAD}`,
+      },
+    });
+    expect(pre.status).toBeLessThan(300);
+    expect((pre.headers.get("access-control-allow-headers") ?? "").toLowerCase()).toContain(INVITATION_HEAD);
+    const host = await h.owner("h028");
+    const b = await joinNew(host, "b028");
+    const a = makeAuthenticator();
+    await storePasskey(b.userId, a);
+    await removed(b.memberId);
+    const inv = await h.invite(host, { email: b.email });
+    const r = await passkeyLogin(b, a, inv.token);
+    expect(r.status, await r.clone().text()).toBe(200);
+    const t = r.headers.get("set-auth-token");
+    expect(t, "セッションの印を返す").toBeTruthy();
+    expect((await ticketKinds(t!)).status).toBe(401);
+    const j = await h.accept(inv.token, {}, { headers: h.bearer(t!) });
+    expect(j.status, await j.clone().text()).toBe(201);
+    expect(await aliveCount(b.memberId), "外す前と同じ行が生き返る").toBe(1);
+    const token = String((await h.json(j)).data!["token"] ?? t);
+    expect((await ticketKinds(token)).status).toBe(200);
+  });
+
+  it.each([
+    ["でたらめの印", "bogus"],
+    ["513 文字の印", "long"],
+    ["止めたまま外された人の、外した会社の招き直しの印", "suspended"],
+  ] as const)("K852-API-029 パスキーの確かめの頭の印が使えない（%s）：403・E-AUTH-007・セッションの印なし・認証のセッションは増えない", async (label, kind) => {
+    const host = await h.owner(`h029-${kind}`);
+    const b = await joinNew(host, `b029-${kind}`);
+    const a = makeAuthenticator();
+    await storePasskey(b.userId, a);
+    if (kind === "suspended")
+      await h.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [b.memberId, host.memberId]);
+    await removed(b.memberId);
+    const inv = await h.invite(host, { email: b.email });
+    const head = kind === "bogus" ? `no-such-invitation-${label.length}` : kind === "long" ? "x".repeat(513) : inv.token;
+    const before = await h.authSessions(b.userId);
+    const r = await passkeyLogin(b, a, head);
+    expect(r.status, await r.clone().text()).toBe(403);
+    expect(((await h.json(r)) as unknown as Record<string, unknown>)["code"]).toBe("E-AUTH-007");
+    expect(r.headers.get("set-auth-token")).toBeNull();
+    expect(await h.authSessions(b.userId)).toBe(before);
   });
 });
