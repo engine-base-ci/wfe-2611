@@ -3326,7 +3326,7 @@ K-965,運営のワークスペースの一覧の画面（/ops）：上の数・�
 
 - 頁 `/ops`：運営の入れ物（K-946 の layout・運営の外枠）の中。本文は下絵 op-list・op-list-empty の字と形
 - 上の数と絞り込みの数は getOpsShell（K-946 の外枠と同じ鍵で 1 回・D-156.4）。一覧は listOpsWorkspaces（数と種類だけ・D-156.3）
-- 絞り込み・探す・並びは **URL に持つ**（`view`・`plan`・`sort`・`q`。既定の値は書かない）。直に開いても、戻る・進むでも同じ状態","- [ ] 下の表の 21 行（K965-UI-001〜016・K965-UN-001〜005）が緑：`apps/web/tests/k/k965-ws-list.spec.ts`・`apps/web/test/k965-ws-list-shape.test.ts`（画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
+- 絞り込み・探す・並びは **URL に持つ**（`view`・`plan`・`sort`・`q`。既定の値は書かない）。直に開いても、戻る・進むでも同じ状態","- [ ] 下の表の 24 行（K965-UI-001〜018・K965-UN-001〜006）が緑：`apps/web/tests/k/k965-ws-list.spec.ts`・`apps/web/test/k965-ws-list-shape.test.ts`（画面の試験は取り込んだ後に流す・ticket-flow.yaml の web_defer）
 - [ ] モック /dev/mock/f12-ops の op-list・op-list-empty と本番が幅 375・768・1440 で同じ（K965-UI-001・002・stage2-match.ts の matchMock）
 - [ ] 実装した全部の操作要素（絞り込みの札 7 つ・探す欄・並び・名前のリンク・探す欄を空にする・絞り込みを『すべて』に戻す・もう一度）を実ブラウザで 1 回は押した
 - [ ] `npx tsc --noEmit -p apps/web` が通る・デザインの検査 G37・G72 が緑
