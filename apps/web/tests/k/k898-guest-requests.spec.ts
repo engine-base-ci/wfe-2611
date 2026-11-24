@@ -32,6 +32,35 @@ const R1 = mk(1, "12 月分の作業報告書もほしい", "new");
 const R2 = mk(2, "管理画面に検索の絞り込みを足したい", "asking", "JD 受託開発");
 const R3 = mk(3, "10 月分の請求書の再発行", "done", "KR 経理");
 const BODY = "いつもありがとうございます。11 月分と同じ形で、12 月分の作業報告書もいただけますか。";
+/** 聞いている依頼のやり取り（K-892 の形：古い順・side は we＝社内／they＝ゲスト・最初の本文は request.body に在る） */
+const ASKED = {
+  id: "m-1",
+  side: "we" as const,
+  name: "高本 聖斗",
+  at: "2026-11-22T06:02:00Z",
+  text: "絞り込みたい項目と、使う方の範囲を教えていただけますか。",
+};
+const ANSWERED = {
+  id: "m-2",
+  side: "they" as const,
+  name: "鈴木 健太 様",
+  at: "2026-11-23T00:10:00Z",
+  text: "注文日と担当者で絞り込みたいです。使うのは営業の 5 人です。",
+};
+const ASKED2 = {
+  id: "m-3",
+  side: "we" as const,
+  name: "高本 聖斗",
+  at: "2026-11-23T01:00:00Z",
+  text: "担当者は営業の方だけでよろしいでしょうか。",
+};
+type Msg = typeof ASKED | typeof ANSWERED;
+/** 帯の中の 1 行の字（日時は一覧と同じ M/D HH:mm・日本時間） */
+const LINE_ASKED = "聞いたこと（高本 聖斗 ・ 11/22 15:02）：絞り込みたい項目と、使う方の範囲を教えていただけますか。";
+const LINE_ANSWERED =
+  "先方の返事（鈴木 健太 様 ・ 11/23 09:10）：注文日と担当者で絞り込みたいです。使うのは営業の 5 人です。";
+const LINE_ASKED2 = "聞いたこと（高本 聖斗 ・ 11/23 10:00）：担当者は営業の方だけでよろしいでしょうか。";
+const WAITING = "先方の返事を待っています。返事が来たら、ここに出ます。";
 
 interface Call {
   method: string;
@@ -45,6 +74,12 @@ interface World {
   once: Partial<Record<"list" | "get" | "patch" | "reply" | "accept" | "decline", Reply>>;
   hold: Set<"reply" | "accept" | "decline">;
   listGate?: Promise<void>;
+  /** 読む口の pc_connected（既定 true） */
+  pc: boolean;
+  /** 分身の案（ticket_draft）があるか（既定 true。false なら null） */
+  draft: boolean;
+  /** 依頼ごとのやり取り（無ければ空） */
+  msgs: Record<string, Msg[]>;
 }
 const world = (o: Partial<World> = {}): World => ({
   items: [R1, R2, R3],
@@ -52,6 +87,9 @@ const world = (o: Partial<World> = {}): World => ({
   calls: [],
   once: {},
   hold: new Set(),
+  pc: true,
+  draft: true,
+  msgs: {},
   ...o,
 });
 const countOf = (w: World, method: string, re: RegExp) =>
@@ -93,19 +131,21 @@ async function mockWorld(page: Page, w: World) {
         route,
         ok({
           request: { ...item, body: BODY, ...(item.state === "done" ? { ticket_id: T_ID } : {}) },
-          messages: [],
+          messages: w.msgs[item.id] ?? [],
           routes: ROUTES,
           can_act: w.canAct,
-          pc_connected: true,
-          ticket_draft: {
-            title: "セイコー様 12 月分の作業報告書を作って送る",
-            kind: "作業報告",
-            owner: "高本",
-            due: "12/26",
-            cost: "保守契約の範囲内",
-            route_name: item.route_name,
-          },
-          reply_draft: "鈴木様 承知しました。11 月分と同じ形で、12/26 までにお送りします。",
+          pc_connected: w.pc,
+          ticket_draft: w.draft
+            ? {
+                title: "セイコー様 12 月分の作業報告書を作って送る",
+                kind: "作業報告",
+                owner: "高本",
+                due: "12/26",
+                cost: "保守契約の範囲内",
+                route_name: item.route_name,
+              }
+            : null,
+          reply_draft: w.draft ? "鈴木様 承知しました。11 月分と同じ形で、12/26 までにお送りします。" : null,
         }),
       );
     }
@@ -257,9 +297,21 @@ test("K898-UI-008 読むだけの人：3 つのボタンが押せず口が呼ば
 });
 
 test("K898-UI-009 聞いている・さばいた：帯が出てボタンは出ない（さばいたはチケットを開く）", async ({ page }) => {
-  const w = world();
+  const w = world({ msgs: { [R2.id]: [ASKED, ANSWERED, ASKED2] } });
   await open(page, w, 1440, `/requests/${R2.id}`);
   await expect(page.getByText("先方に詳しく聞いています", { exact: true })).toBeVisible();
+  // 帯の中に、聞いたことと先方の返事が古い順。最後が社内なので待っている文が最後の行（answer=551509bd2ce7）
+  for (const line of [LINE_ASKED, LINE_ANSWERED, LINE_ASKED2, WAITING])
+    await expect(detail(page).getByText(line, { exact: true })).toBeVisible();
+  const text = await detail(page).innerText();
+  const at = [LINE_ASKED, LINE_ANSWERED, LINE_ASKED2, WAITING].map((l) => text.indexOf(l));
+  expect(at, "古い順で、待っている文が最後").toEqual([...at].sort((a, b) => a - b));
+  expect(text).not.toContain("先方の返事をまだ受け取っていません");
+  // 最後が先方の返事なら、待っている文は出ない
+  w.msgs = { [R2.id]: [ASKED, ANSWERED] };
+  await page.reload();
+  await expect(detail(page).getByText(LINE_ANSWERED, { exact: true })).toBeVisible();
+  await expect(detail(page).getByText(WAITING, { exact: true })).toHaveCount(0);
   await page.goto(`/requests/${R3.id}`);
   await expect(page.getByText(/チケットを作りました/)).toBeVisible();
   await expect(btn(page, "チケットを開く")).toBeVisible();
@@ -291,6 +343,25 @@ test("K898-UI-011 届け先を変える▾：PATCH が 1 回・一覧の行が�
   expect(patches[0]!.body).toEqual({ route_id: "g-kr" });
 });
 
+test("K898-UI-011 届け先を変える▾：PC がつながっていれば案が無くても出て変えられる・PC が閉じていれば出ない", async ({
+  page,
+}) => {
+  const w = world({ draft: false });
+  await openFirst(page, w);
+  await expect(page.getByText("PC がつながると分身が案を出します", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "届け先を変える", exact: true }).click();
+  await page.getByRole("menuitem", { name: "KR 経理", exact: true }).click();
+  await expect(r1Row(page).getByText(new RegExp(`^${R1.from_name} ・ KR 経理に届いた ・ .+$`))).toBeVisible();
+  const patches = w.calls.filter((c) => c.method === "PATCH");
+  expect(patches).toHaveLength(1);
+  expect(patches[0]!.body).toEqual({ route_id: "g-kr" });
+  // PC が閉じていれば ▾ は出ない（answer=70068278fce9）
+  w.pc = false;
+  await page.reload();
+  await expect(detail(page).getByRole("heading", { name: R1.title, level: 1, exact: true })).toBeVisible();
+  await expect(page.getByText("PC がつながると分身が案を出します", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "届け先を変える", exact: true })).toHaveCount(0);
+});
 test("K898-UI-012 届け先を変えられない（403）：文が出て一覧は元のまま", async ({ page }) => {
   const w = world({ once: { patch: err(403, "FORBIDDEN") } });
   await openFirst(page, w);

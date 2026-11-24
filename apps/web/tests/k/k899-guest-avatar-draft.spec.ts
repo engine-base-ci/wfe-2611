@@ -233,6 +233,9 @@ test("K899-UI-006 案を作る：POST 1 回・作っている間は文とボタ�
   const w = world({ draft: null, reply: null, hold: true });
   await open(page, w);
   const b = page.getByRole("button", { name: "案を作る", exact: true });
+  // 案が無くても PC がつながっていれば届け先を変える ▾ は出る（answer=70068278fce9）
+  await expect(page.getByRole("button", { name: "届け先を変える", exact: true })).toBeVisible();
+  await expect(page.getByText("PC がつながると分身が案を出します", { exact: true })).toHaveCount(0);
   await b.click();
   await expect.poll(() => posts(w).length).toBe(1);
   await expect(page.getByText("案を作っています…", { exact: true })).toBeVisible();
@@ -253,6 +256,7 @@ test("K899-UI-008 PC が閉じていると「案を作る」は無く、口も�
   const w = world({ pc: false, draft: null, reply: null });
   await open(page, w);
   await expect(page.getByRole("button", { name: "案を作る", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "届け先を変える", exact: true })).toHaveCount(0);
   expect(posts(w)).toHaveLength(0);
 });
 
