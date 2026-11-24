@@ -26952,7 +26952,9 @@
     "@kaname/db",
     "@kaname/contracts"
    ],
-   "ci_wide": [],
+   "ci_wide": [
+    "db"
+   ],
    "changes": [
     "packages/db/migrations/20261127101300_portal_home_visit.sql",
     "packages/db/src/migrations.generated.ts",
