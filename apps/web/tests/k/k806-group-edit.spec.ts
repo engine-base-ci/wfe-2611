@@ -26,7 +26,7 @@ const AMBER = "amber";
 interface Sc {
   id: string;
   name: string;
-  ticket_prefix: string;
+  ticket_prefix: string | null;
   color: string;
   parent_id: string | null;
   layer: { id: string; label: string } | null;
@@ -57,6 +57,22 @@ const sc = (
   member_count: n,
   created_at: "2026-04-01T00:00:00Z",
 });
+// 会社のいちばん上のグループ（上が空の最初の 1 つ・短い名前と層は無い）。画面から足すグループは全部この下に入る（D-154.31）。
+//   listScopes は上のグループが先（depth の順）なので先頭に来る。並びの小窓に出すのはこの子だけで、これ自体は出さない（PM の決め・K806-UI-020）
+const ROOT = "0193c5a0-0000-7000-8000-00000000c001";
+const root = (): Sc => ({
+  ...sc(ROOT, WS_NAME, "", "slate", "", "", 1, [], 0),
+  ticket_prefix: null,
+  layer: null,
+});
+const child = (s: Sc): Sc => ({ ...s, parent_id: ROOT });
+/** listScopes の並び：上のグループが先（depth の順）・同じ深さの中は position の順（K-804） */
+const depthOf = (all: Sc[], s: Sc): number => {
+  const up = s.parent_id ? all.find((x) => x.id === s.parent_id) : undefined;
+  return up ? depthOf(all, up) + 1 : 0;
+};
+const listed = (all: Sc[]): Sc[] =>
+  [...all].sort((a, b) => depthOf(all, a) - depthOf(all, b) || a.position - b.position);
 const SATO = { id: ID.sato, name: "佐藤 花子" };
 const TANAKA = { id: ID.tanaka, name: "田中 美咲" };
 const layerRow = (id: string, label: string, n: number, g: number) => ({
@@ -88,14 +104,16 @@ interface Live {
 async function openList(page: Page, width = 1440): Promise<{ mk: Api; live: Live }> {
   const mk = await mockApi(page);
   const live: Live = {
+    // 子の 3 つを先に置く（live.scopes[0] は営業）。会社のいちばん上は後ろに足し、listScopes の答えでは listed() で先頭に来る
     scopes: [
-      sc(ID.EG, "営業", "EG", TEAL, LY.sales, "営業", 1, [SATO], 4),
-      sc(ID.JD, "受託開発", "JD", PLUM, LY.dev, "受託開発", 2, [SATO], 2),
-      sc(ID.KR, "経理", "KR", AMBER, LY.acc, "経理", 3, [TANAKA], 1),
+      child(sc(ID.EG, "営業", "EG", TEAL, LY.sales, "営業", 1, [SATO], 4)),
+      child(sc(ID.JD, "受託開発", "JD", PLUM, LY.dev, "受託開発", 2, [SATO], 2)),
+      child(sc(ID.KR, "経理", "KR", AMBER, LY.acc, "経理", 3, [TANAKA], 1)),
+      root(),
     ],
     layers: [layerRow(LY.sales, "営業", 1, 1), layerRow(LY.dev, "受託開発", 2, 1), layerRow(LY.acc, "経理", 3, 1)],
   };
-  mk.set("scopes", () => ok([...live.scopes].sort((a, b) => a.position - b.position)));
+  mk.set("scopes", () => ok(listed(live.scopes)));
   mk.set("layers", () => ok([...live.layers].sort((a, b) => a.order_no - b.order_no)));
   mk.set("updateScope", (c) => {
     const s = live.scopes.find((x) => x.id === c.id);
@@ -104,7 +122,10 @@ async function openList(page: Page, width = 1440): Promise<{ mk: Api; live: Live
     if (typeof b["name"] === "string") s.name = b["name"];
     if (typeof b["color"] === "string") s.color = b["color"];
     if (typeof b["position"] === "number") {
-      const rest = live.scopes.filter((x) => x.id !== s.id).sort((a, z) => a.position - z.position);
+      // 口は同じ上のグループの兄弟を 1 から振り直す（K-804）
+      const rest = live.scopes
+        .filter((x) => x.id !== s.id && x.parent_id === s.parent_id)
+        .sort((a, z) => a.position - z.position);
       rest.splice(b["position"] - 1, 0, s);
       rest.forEach((x, i) => (x.position = i + 1));
     }
@@ -526,4 +547,21 @@ test("K806-UI-019 並びの対象：listScopes に営業の下の深いグルー
   await expect(d).toHaveCount(0);
   expect(mk.calls.filter((c) => c.op === "updateScope").map((c) => c.id)).not.toContain(DEEP);
   expect(mk.count("updateScope")).toBeGreaterThanOrEqual(1);
+});
+
+test("K806-UI-020 並びの対象は会社のいちばん上のグループの子だけ：listScopes の先頭に会社のいちばん上のグループ（上が空）が在っても、並びの小窓は営業・受託開発・経理の 3 つだけ・いちばん上は出ない（上へ・下へも無い）・保存してもいちばん上に updateScope を送らない", async ({
+  page,
+}) => {
+  const { mk } = await openList(page);
+  await orderBtn(page).click();
+  const d = dlgOrder(page);
+  await expect(d.locator(".k-f10m-order-row")).toHaveCount(3);
+  await expect(d.locator(".k-f10m-order-name")).toHaveText(["営業", "受託開発", "経理"]);
+  await expect(d).not.toContainText(WS_NAME);
+  await expect(d.getByRole("button", { name: `${WS_NAME}を下へ`, exact: true })).toHaveCount(0);
+  await d.getByRole("button", { name: "経理を上へ", exact: true }).click();
+  await save(d).click();
+  await expect(d).toHaveCount(0);
+  expect(mk.of("updateScope").map((c) => [c.id, c.body])).toEqual([[ID.KR, { position: 2 }]]);
+  expect(mk.of("updateScope").map((c) => c.id)).not.toContain(ROOT);
 });
