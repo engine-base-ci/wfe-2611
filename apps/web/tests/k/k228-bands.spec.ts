@@ -183,7 +183,7 @@ test("K228-UI-006 承認の後の実行中・PC が閉じた実行中・許可�
   }
 });
 
-test("K228-UI-007 止まった・やめた（作る段）：赤い箱（role=alert・#FDECEC・線 #F3C7C7）・題「山田のAI が止まりました」#991B1B・理由は全文・AI に任せる（押せる）・直し方を AI に伝える（在る（段 6 の画面の葉が本物にする差し込み口の場所なので、在ることだけを見る・K-730））と 自分で直す（押せない）", async ({
+test("K228-UI-007 止まった・やめた（作る段）：赤い箱（role=alert・#FDECEC・線 #F3C7C7）・題「山田のAI が止まりました」#991B1B・理由は全文・AI に任せる（押せる）・直し方を AI に伝える は無い（代表の決め answer=4d049789b537・K-730）・自分で直す（押せない）", async ({
   page,
 }) => {
   const writes = countWrites(page);
@@ -194,7 +194,7 @@ test("K228-UI-007 止まった・やめた（作る段）：赤い箱（role=ale
   await expect(b.locator("h3")).toHaveText("山田のAI が止まりました");
   await expect(b).toContainText("先方の画面が開けませんでした");
   await expect(page.getByRole("button", { name: "AI に任せる", exact: true })).toBeEnabled(); // 題の行（K-573）。帯の中には無い
-  await expect(b.getByRole("button", { name: "直し方を AI に伝える", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "直し方を AI に伝える", exact: true })).toHaveCount(0);
   await expectInert(page, b.getByRole("button", { name: "自分で直す", exact: true }), "自分で直す", writes);
   // やめた（cancelled）も同じ赤い箱と題
   await open(page, make("cancelled", "live", { stopped_reason: "PC でこの実行をやめました" }));
@@ -394,14 +394,13 @@ test("K228-UI-016 押しすぎ（AI に任せるが 429）の知らせ：帯の 
   expect(await cssOf(n, "border-top-width")).toBe("1px");
 });
 
-test("K228-UI-019 操作要素の表：K-62・K-63 の表（07_qa/test-specs/k/delegate.md・approve-complete.md）に、帯に足した AI と話す・直し方を AI に伝える・自分で直す・止める のボタンと PC をつなぐ のリンクの行が在る", () => {
+test("K228-UI-019 操作要素の表：K-62・K-63 の表（07_qa/test-specs/k/delegate.md・approve-complete.md）に、帯に足した AI と話す・自分で直す・止める のボタンと PC をつなぐ のリンクの行が在る", () => {
   const md = ["delegate", "approve-complete"]
     .map((f) => readFileSync(join(ROOT, `07_qa/test-specs/k/${f}.md`), "utf8"))
     .join("\n");
   const have = new Set([...md.matchAll(/（([a-z]+)）「(.+?)」/g)].map((x) => `${x[1]}|${x[2]}`));
   const want = [
     "button|AI と話す",
-    "button|直し方を AI に伝える",
     "button|自分で直す",
     "button|止める",
     "link|PC をつなぐ",

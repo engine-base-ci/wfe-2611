@@ -89,7 +89,6 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "tk-talk-empty", screen: "tickets", ps: "PS2", label: "チケットの右のパネル：まだ話していない", ticket: "K-764" },
   { id: "tk-talk-working", screen: "tickets", ps: "PS2", label: "チケットの右のパネル：AI が作業中（止める）", ticket: "K-764" },
   { id: "tk-talk-band-running", screen: "tickets", ps: "PS2", label: "帯の［AI と話す］を押した：作っている途中の相談", ticket: "K-764" },
-  { id: "tk-talk-band-stopped", screen: "tickets", ps: "PS2", label: "帯の［直し方を AI に伝える］を押した：止まった後の直し方", ticket: "K-764" },
   { id: "talk-writing", screen: "ai-room", ps: "PS2", label: "話す：書きながら返事をしている途中（止める）", ticket: "K-762" },
   { id: "tk-talk-from-create", screen: "tickets", ps: "PS2", label: "作った後：作る時の会話がチケットの右のパネルに続き、［AI に任せる］が出る", ticket: "K-767" },
   { id: "create-talk-empty", screen: "tickets", ps: "PS2", label: "作る画面：左に欄・右に会話（何を作りたいか話しかける案内と例 3 つ）", ticket: "K-767" },

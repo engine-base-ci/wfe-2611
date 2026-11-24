@@ -113,7 +113,6 @@ export function StoppedBand({ title, sub, line }: { title: string; sub: string; 
       sub={sub}
       acts={
         <>
-          <InertButton>直し方を AI に伝える</InertButton>
           <InertButton>自分で直す</InertButton>
           <Button>AI に任せる</Button>
         </>

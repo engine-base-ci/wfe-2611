@@ -1,11 +1,10 @@
 "use client";
-// チケットの右のパネル「〈名〉のAI」タブ（K-764・キャンバス StAiPanel）と、帯の［AI と話す］［直し方を AI に伝える］。
+// チケットの右のパネル「〈名〉のAI」タブ（K-764・キャンバス StAiPanel）と、帯の［AI と話す］（止まった帯の［直し方を AI に伝える］は代表の決め answer=4d049789b537 で無くした）。
 //   そのチケットのことだけを話す（呼んだ人の権限の中だけ読む・やり取りの書き込みも読んでいる）。キャンバスの「区画」「確認をやり直す」「業務の型」
 //   「本文を直す案」は古い物（段 5・10・K-59 の持ち物）なので出さない。会話の部品は talk.tsx と同じ（分身の部屋の「話す」と同じ形）
 import { Bot, ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { Band, BandLine, Button, Callout } from "@/components/k";
-import { InertButton } from "@/features/F4/create-ticket/detail-head";
 import { ChatComposer, Thread, type ComposerMode, type Entry } from "./talk";
 import "./room.css";
 
@@ -112,21 +111,3 @@ export function RunningBandTalk({ name, sub, line }: { name: string; sub: string
   );
 }
 
-/** 帯「AI に任せる」の止まった：［直し方を AI に伝える］が押せる（自分で直すは段 8 の物なので押せない形） */
-export function StoppedBandTalk({ name, reason }: { name: string; reason: string }) {
-  return (
-    <Band
-      tone="danger"
-      role="alert"
-      title={`${name}のAI が止まりました`}
-      acts={
-        <>
-          <Button variant="primary">直し方を AI に伝える</Button>
-          <InertButton>自分で直す</InertButton>
-        </>
-      }
-    >
-      <BandLine>{reason}</BandLine>
-    </Band>
-  );
-}

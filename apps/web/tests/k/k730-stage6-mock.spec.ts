@@ -238,7 +238,7 @@ test("K730-UI-006 画面：作る段の実行が running の青い箱の acts �
   await expect(box.locator(".k-band-acts").getByRole("button")).toHaveText(["AI と話す"]);
 });
 
-test("K730-UI-007 画面：作る段の実行が stopped（理由が人の止めでない）の赤い箱（role=alert）は題「山田のAI が止まりました」・理由の全文・「直し方を AI に伝える」「自分で直す」で、箱の下に確認の結果の表（table「確認の結果」）", async ({
+test("K730-UI-007 画面：作る段の実行が stopped（理由が人の止めでない）の赤い箱（role=alert）は題「山田のAI が止まりました」・理由の全文・acts は「自分で直す」だけ（［直し方を AI に伝える］は無い・代表の決め answer=4d049789b537）で、箱の下に確認の結果の表（table「確認の結果」）", async ({
   page,
 }) => {
   await mockApi(page, makeBand("stopped"));
@@ -247,7 +247,7 @@ test("K730-UI-007 画面：作る段の実行が stopped（理由が人の止め
   const alert = box.getByRole("alert");
   await expect(alert).toContainText("山田のAI が止まりました");
   await expect(alert).toContainText("金額が見積と合いませんでした");
-  await expect(alert.locator(".k-band-acts").getByRole("button")).toHaveText(["直し方を AI に伝える", "自分で直す"]);
+  await expect(alert.locator(".k-band-acts").getByRole("button")).toHaveText(["自分で直す"]);
   await expect(box.getByRole("table", { name: "確認の結果", exact: true })).toBeVisible();
 });
 

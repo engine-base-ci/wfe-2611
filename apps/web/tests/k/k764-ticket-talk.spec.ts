@@ -1,5 +1,5 @@
 // K-764「画面：チケットの右のパネル『〈名〉のAI』タブと、帯の［AI と話す］［直し方を AI に伝える］」の画面の試験（実 Chrome・実装より先に積む）。
-//   正のモック：/dev/mock/f5 の tk-talk-panel・tk-talk-empty・tk-talk-working・tk-talk-band-running・tk-talk-band-stopped・tk-talk-pc-none
+//   正のモック：/dev/mock/f5 の tk-talk-panel・tk-talk-empty・tk-talk-working・tk-talk-band-running・tk-talk-pc-none
 //   （代表 OK：2026-11-23）。口は網の手前で差し替える（ticket-talk-mock.ts の mockTicketTalk・詳細は approve-complete.harness.ts の mockApi）。
 //   差し込み口は K-730 の TalkActSlot・TicketAiTabButtonSlot・TicketAiTabSlot（先のファイル fills/talk.tsx）。「見たもの」の 1 行は出さない（D-153.34）。
 //   固定の待ちは使わない。name は { exact: true }。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
@@ -200,19 +200,7 @@ test("K764-UI-010 帯の［AI と話す］：作っている間の帯の［AI �
   expect(t.writes).toEqual([]);
 });
 
-test("K764-UI-011 帯の［直し方を AI に伝える］：止まった帯のボタンを押すと、右のパネルが「高本のAI」タブで開き、書く欄に焦点が来る（字は入れない・書く口は呼ばない）", async ({
-  page,
-}) => {
-  const t = await mockTicketTalk(page, { band: STOPPED });
-  await openTicket(page);
-  await k62Band(page).getByRole("button", { name: "直し方を AI に伝える", exact: true }).click();
-  await expect(aiTab(page)).toHaveAttribute("aria-current", "page");
-  await expect(panelBox(page)).toBeFocused();
-  await expect(panelBox(page)).toHaveValue("");
-  expect(t.writes).toEqual([]);
-});
-
-test("K764-UI-012 帯のボタンの出し分け：任せる前（任せられる・作業中）・承認待ちには［AI と話す］を出さない（作っている・任せました の間だけ）", async ({
+test("K764-UI-012 帯のボタンの出し分け：任せる前（任せられる・作業中）・承認待ち・止まったには［AI と話す］を出さない（作っている・任せました の間だけ）。止まった帯に［直し方を AI に伝える］も無い（代表の決め answer=4d049789b537）", async ({
   page,
 }) => {
   await mockTicketTalk(page, { band: { stage: "doing", can_delegate: true } });
@@ -222,6 +210,12 @@ test("K764-UI-012 帯のボタンの出し分け：任せる前（任せられ�
   await mockTicketTalk(page);
   await openTicket(page);
   await expect(bandOf(page).getByRole("button", { name: "AI と話す", exact: true })).toHaveCount(0);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await mockTicketTalk(page, { band: STOPPED });
+  await openTicket(page);
+  await expect(k62Band(page).getByRole("alert")).toContainText("先方の宛名が本文に無く、請求書を作れませんでした");
+  await expect(k62Band(page).getByRole("button", { name: "AI と話す", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "直し方を AI に伝える", exact: true })).toHaveCount(0);
 });
 
 test("K764-UI-013 ほかのタブへ戻る：「やり取り」のタブへ戻ると AI の区画は閉じ、流れの口も閉じる（開いていた流れの要求が取り消される）。開き直すと流れは 1 本だけ", async ({
@@ -423,7 +417,7 @@ test("K764-UI-017 下絵との突き合わせ：tk-talk-panel・tk-talk-empty・
   });
 });
 
-test("K764-UI-018 下絵との突き合わせ：tk-talk-band-running・tk-talk-band-stopped・tk-talk-pc-none", async ({
+test("K764-UI-018 下絵との突き合わせ：tk-talk-band-running・tk-talk-pc-none", async ({
   browser,
 }) => {
   await match(browser, "tk-talk-band-running", {
@@ -438,10 +432,6 @@ test("K764-UI-018 下絵との突き合わせ：tk-talk-band-running・tk-talk-b
         }),
       ],
     }),
-  });
-  await match(browser, "tk-talk-band-stopped", { band: STOPPED, session: EMPTY_SESSION }, async (pg) => {
-    // 下絵は書く欄に字が入った形（押した後に人が書いた）。同じ字を書いて比べる
-    await panelBox(pg).fill("宛名は経理部 山田様です。この宛名で作り直してください");
   });
   await match(browser, "tk-talk-pc-none", { pc: "none", session: EMPTY_SESSION });
 });
