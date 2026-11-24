@@ -207,14 +207,13 @@ describe("K-783 作った後に、先に話していた会話とまとめる", (
           [k.T.tenantId, k.T.rootScope, p.id, t],
         )
       ).rows[0]!.id;
+      const holder = (await other.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
       const pending = adopt(p, draft, t);
-      // 移す側が一意の索引の確かめで、確定していない右のパネルの会話の取引を待つまで待つ（時間では待たない）
+      // 移す側が一意の索引の確かめで、確定していない右のパネルの会話の取引を待つまで待つ（時間では待たない）。
+      // 口の文は select app.draft_adopt(...) で conversations の字を含まないので、パネル側の接続に塞がれている接続の数で見る
       await expect
         .poll(
-          async () =>
-            k.n(
-              "select count(*) as n from pg_stat_activity where wait_event_type = 'Lock' and query like '%conversations%' and pid <> pg_backend_pid()",
-            ),
+          async () => k.n("select count(*) as n from pg_stat_activity where $1 = any(pg_blocking_pids(pid))", [holder]),
           { timeout: 20_000 },
         )
         .toBeGreaterThan(0);
