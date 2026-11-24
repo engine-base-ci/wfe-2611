@@ -18,6 +18,7 @@ import { register as clones } from "./clones.js";
 import { register as conversations } from "./conversations.js";
 import { register as credentials } from "./credentials.js";
 import { register as exports } from "./exports.js";
+import { register as guest_groups } from "./guest_groups.js";
 import { register as handover_rules } from "./handover_rules.js";
 import { register as inquiries } from "./inquiries.js";
 import { register as invitations } from "./invitations.js";
@@ -71,6 +72,7 @@ export function registerAll(app: Hono<Vars>, deps: ContractDeps): void {
   conversations(app, deps);
   credentials(app, deps);
   exports(app, deps);
+  guest_groups(app, deps);
   handover_rules(app, deps);
   inquiries(app, deps);
   invitations(app, deps);

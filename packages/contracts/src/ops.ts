@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:6a5a97b8f2abc9c1
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:42d6d6236001c185
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -108,6 +108,10 @@ export interface Ops {
   answerCredentialLoginCheck: { params: { id: string }; query: never; body: T.CredentialLoginAnswerInput; data: T.CredentialLoginAnswer };
   createExport: { params: never; query: never; body: T.ExportJobsInput; data: T.ExportJobs };
   getExport: { params: { id: string }; query: never; body: never; data: T.ExportStatus };
+  listGuestGroups: { params: never; query: { "scope_id"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.GuestGroups[] };
+  createGuestGroup: { params: never; query: never; body: T.GuestGroupInput; data: T.GuestGroupCreated };
+  updateGuestGroup: { params: { id: string }; query: never; body: T.GuestGroupRenameInput; data: T.GuestGroupRenamed };
+  deleteGuestGroup: { params: { id: string }; query: never; body: never; data: T.GuestGroupDeleted };
   listHandoverRules: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.HandoverRules[] };
   listMyInquiries: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.Inquiries[] };
   createInquiry: { params: never; query: never; body: T.InquiriesInput; data: T.Inquiries };
@@ -269,6 +273,7 @@ export interface Ops {
   postPortalRequestMessage: { params: { id: string }; query: never; body: T.MessagesInput; data: T.Messages };
   askPortalRequestQuestions: { params: never; query: never; body: T.ClientRequestsInput; data: T.PortalQuestions };
   getPortalTicket: { params: { id: string }; query: never; body: never; data: T.PortalTicket };
+  postPortalTicketMessage: { params: { id: string }; query: never; body: T.PortalTicketMessageInput; data: T.PortalTicketMessageCreated };
   listRules: { params: never; query: { "scope"?: string | number; "client_id"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.Policies[] };
   createRule: { params: never; query: never; body: T.PoliciesInput; data: T.Policies };
   getRule: { params: { id: string }; query: never; body: never; data: T.Policies };
@@ -323,6 +328,8 @@ export interface Ops {
   delegateTicket: { params: { id: string }; query: never; body: T.TicketDelegateInput; data: T.TicketDelegation };
   previewTicketDelete: { params: { id: string }; query: never; body: never; data: T.TicketDeletePreview };
   dryRunTicket: { params: { id: string }; query: never; body: T.ActionRunsInput; data: T.ActionRuns };
+  listTicketGuestShares: { params: { id: string }; query: { "scope_id"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.TicketGuestShares[] };
+  updateTicketGuestShares: { params: { id: string }; query: never; body: T.TicketGuestSharesInput; data: T.TicketGuestSharesUpdated };
   createTicketHandover: { params: { id: string }; query: never; body: T.TicketHandoversInput; data: T.TicketHandovers };
   previewTicketKindChange: { params: { id: string }; query: never; body: never; data: T.TicketKindChangePreview };
   listTicketLinks: { params: { id: string }; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.TicketLink[] };

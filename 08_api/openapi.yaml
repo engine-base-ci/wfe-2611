@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Kaname API
   version: 1.0.0
-  description: Mock-Driven Contract Generation。2026-11-23 凍結。信頼源は 08_api/endpoints.json。x-acts / x-screens / x-choke-points / x-source で行為・画面・関門・決定に辿れる
+  description: Mock-Driven Contract Generation。2026-11-24 凍結。信頼源は 08_api/endpoints.json。x-acts / x-screens / x-choke-points / x-source で行為・画面・関門・決定に辿れる
 servers:
 - url: /api/v1
 components:
@@ -9013,42 +9013,135 @@ components:
         to_ticket_id: *id819
         kind: *id820
       additionalProperties: false
+    GuestGroups:
+      type: object
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+      x-operation: listGuestGroups
+    GuestGroupsInput:
+      type: object
+      properties:
+        name:
+          type: string
+        name_key:
+          type: string
+        request_scope_id:
+          type: string
+          format: uuid
+      additionalProperties: false
+    GuestGroupMembers:
+      type: object
+      properties:
+        guest_group_id: &id821
+          type: string
+          format: uuid
+        member_id: &id822
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      x-table: guest_group_members
+      x-source:
+      - D-125
+      - D-128
+      - D-155.35
+    GuestGroupMembersInput:
+      type: object
+      properties:
+        guest_group_id: *id821
+        member_id: *id822
+      additionalProperties: false
+    TicketGuestShares:
+      type: object
+      properties:
+        shared:
+          type: array
+          items:
+            type: object
+        choices:
+          type: array
+          items:
+            type: object
+        can_change:
+          type: boolean
+      x-operation: listTicketGuestShares
+    TicketGuestSharesInput:
+      type: object
+      properties:
+        add:
+          type: array
+          items:
+            type: string
+            format: uuid
+          nullable: true
+          minItems: 1
+          maxItems: 20
+        remove:
+          type: array
+          items:
+            type: string
+            format: uuid
+          nullable: true
+          minItems: 1
+          maxItems: 20
+      additionalProperties: false
+      x-operation: updateTicketGuestShares
+      anyOf:
+      - required:
+        - add
+      - required:
+        - remove
     TicketHandovers:
       type: object
       properties:
-        ticket_id: &id821
+        ticket_id: &id823
           type: string
           format: uuid
-        kind: &id822
+        kind: &id824
           type: string
-        from_member_id: &id823
-          type: string
-          format: uuid
-        to_member_id: &id824
+        from_member_id: &id825
           type: string
           format: uuid
-          nullable: true
-        to_scope_id: &id825
+        to_member_id: &id826
           type: string
           format: uuid
           nullable: true
-        reason: &id826
+        to_scope_id: &id827
+          type: string
+          format: uuid
+          nullable: true
+        reason: &id828
           type: string
           nullable: true
-        ask: &id827
+        ask: &id829
           type: string
           nullable: true
-        reply_due: &id828
+        reply_due: &id830
           type: string
           format: date-time
           nullable: true
-        switch: &id829 {}
-        state: &id830
+        switch: &id831 {}
+        state: &id832
           type: string
-        decline_reason: &id831
+        decline_reason: &id833
           type: string
           nullable: true
-        decided_at: &id832
+        decided_at: &id834
           type: string
           format: date-time
           nullable: true
@@ -9086,36 +9179,36 @@ components:
     TicketHandoversInput:
       type: object
       properties:
-        ticket_id: *id821
-        kind: *id822
-        from_member_id: *id823
-        to_member_id: *id824
-        to_scope_id: *id825
-        reason: *id826
-        ask: *id827
-        reply_due: *id828
-        switch: *id829
-        state: *id830
-        decline_reason: *id831
-        decided_at: *id832
+        ticket_id: *id823
+        kind: *id824
+        from_member_id: *id825
+        to_member_id: *id826
+        to_scope_id: *id827
+        reason: *id828
+        ask: *id829
+        reply_due: *id830
+        switch: *id831
+        state: *id832
+        decline_reason: *id833
+        decided_at: *id834
       additionalProperties: false
     SavedViews:
       type: object
       properties:
-        member_id: &id833
+        member_id: &id835
           type: string
           format: uuid
-        name: &id834
+        name: &id836
           type: string
-        share: &id835
+        share: &id837
           type: string
         scope_id:
           type: string
           format: uuid
           nullable: true
-        filters: &id836 {}
-        columns: &id837 {}
-        density: &id838
+        filters: &id838 {}
+        columns: &id839 {}
+        density: &id840
           type: string
         id:
           type: string
@@ -9151,31 +9244,31 @@ components:
     SavedViewsInput:
       type: object
       properties:
-        member_id: *id833
-        name: *id834
-        share: *id835
-        filters: *id836
-        columns: *id837
-        density: *id838
+        member_id: *id835
+        name: *id836
+        share: *id837
+        filters: *id838
+        columns: *id839
+        density: *id840
       additionalProperties: false
     TicketImports:
       type: object
       properties:
-        uploaded_by: &id839
+        uploaded_by: &id841
           type: string
           format: uuid
         scope_id:
           type: string
           format: uuid
-        source: &id840
+        source: &id842
           type: string
-        mapping: &id841 {}
-        rows: &id842
+        mapping: &id843 {}
+        rows: &id844
           type: integer
-        errors: &id843 {}
-        state: &id844
+        errors: &id845 {}
+        state: &id846
           type: string
-        committed_at: &id845
+        committed_at: &id847
           type: string
           format: date-time
           nullable: true
@@ -9215,42 +9308,42 @@ components:
     TicketImportsInput:
       type: object
       properties:
-        uploaded_by: *id839
-        source: *id840
-        mapping: *id841
-        rows: *id842
-        errors: *id843
-        state: *id844
-        committed_at: *id845
+        uploaded_by: *id841
+        source: *id842
+        mapping: *id843
+        rows: *id844
+        errors: *id845
+        state: *id846
+        committed_at: *id847
       additionalProperties: false
     LearningCandidates:
       type: object
       properties:
-        owner_member_id: &id846
+        owner_member_id: &id848
           type: string
           format: uuid
-        trigger: &id847
+        trigger: &id849
           type: string
-        proposed_as: &id848
+        proposed_as: &id850
           type: string
-        text: &id849
+        text: &id851
           type: string
-        evidence: &id850 {}
-        check_result: &id851 {}
-        decided_by: &id852
+        evidence: &id852 {}
+        check_result: &id853 {}
+        decided_by: &id854
           type: string
           format: uuid
           nullable: true
-        state: &id853
+        state: &id855
           type: string
-        decided_at: &id854
+        decided_at: &id856
           type: string
           format: date-time
           nullable: true
-        result_type: &id855
+        result_type: &id857
           type: string
           nullable: true
-        result_id: &id856
+        result_id: &id858
           type: string
           format: uuid
           nullable: true
@@ -9291,34 +9384,34 @@ components:
     LearningCandidatesInput:
       type: object
       properties:
-        owner_member_id: *id846
-        trigger: *id847
-        proposed_as: *id848
-        text: *id849
-        evidence: *id850
-        check_result: *id851
-        decided_by: *id852
-        state: *id853
-        decided_at: *id854
-        result_type: *id855
-        result_id: *id856
+        owner_member_id: *id848
+        trigger: *id849
+        proposed_as: *id850
+        text: *id851
+        evidence: *id852
+        check_result: *id853
+        decided_by: *id854
+        state: *id855
+        decided_at: *id856
+        result_type: *id857
+        result_id: *id858
       additionalProperties: false
     BridgePairingCodes:
       type: object
       properties:
-        member_id: &id857
+        member_id: &id859
           type: string
           format: uuid
-        code_hash: &id858
+        code_hash: &id860
           type: string
-        expires_at: &id859
+        expires_at: &id861
           type: string
           format: date-time
-        used_at: &id860
+        used_at: &id862
           type: string
           format: date-time
           nullable: true
-        used_session_id: &id861
+        used_session_id: &id863
           type: string
           format: uuid
           nullable: true
@@ -9356,11 +9449,11 @@ components:
     BridgePairingCodesInput:
       type: object
       properties:
-        member_id: *id857
-        code_hash: *id858
-        expires_at: *id859
-        used_at: *id860
-        used_session_id: *id861
+        member_id: *id859
+        code_hash: *id860
+        expires_at: *id861
+        used_at: *id862
+        used_session_id: *id863
       additionalProperties: false
     NotificationSettings:
       type: object
@@ -9399,41 +9492,41 @@ components:
     OpsPlanProposals:
       type: object
       properties:
-        plan_id: &id862
+        plan_id: &id864
           type: string
           format: uuid
-        from_version: &id863
+        from_version: &id865
           type: integer
           nullable: true
-        to_version: &id864
+        to_version: &id866
           type: integer
           nullable: true
-        changes: &id865 {}
-        existing_policy: &id866
+        changes: &id867 {}
+        existing_policy: &id868
           type: string
-        notice_days: &id867
+        notice_days: &id869
           type: integer
           nullable: true
-        new_from: &id868
+        new_from: &id870
           type: string
           format: date
           nullable: true
-        reason: &id869
+        reason: &id871
           type: string
-        proposed_by: &id870
+        proposed_by: &id872
           type: string
           format: uuid
-        decided_by: &id871
+        decided_by: &id873
           type: string
           format: uuid
           nullable: true
-        state: &id872
+        state: &id874
           type: string
-        decided_at: &id873
+        decided_at: &id875
           type: string
           format: date-time
           nullable: true
-        return_reason: &id874
+        return_reason: &id876
           type: string
           nullable: true
         id:
@@ -9470,37 +9563,37 @@ components:
     OpsPlanProposalsInput:
       type: object
       properties:
-        plan_id: *id862
-        from_version: *id863
-        to_version: *id864
-        changes: *id865
-        existing_policy: *id866
-        notice_days: *id867
-        new_from: *id868
-        reason: *id869
-        proposed_by: *id870
-        decided_by: *id871
-        state: *id872
-        decided_at: *id873
-        return_reason: *id874
+        plan_id: *id864
+        from_version: *id865
+        to_version: *id866
+        changes: *id867
+        existing_policy: *id868
+        notice_days: *id869
+        new_from: *id870
+        reason: *id871
+        proposed_by: *id872
+        decided_by: *id873
+        state: *id874
+        decided_at: *id875
+        return_reason: *id876
       additionalProperties: false
     ScopeMemberships:
       type: object
       properties:
-        member_id: &id875
+        member_id: &id877
           type: string
           format: uuid
         scope_id:
           type: string
           format: uuid
-        is_primary: &id876
+        is_primary: &id878
           type: boolean
-        role: &id877
+        role: &id879
           type: string
-        since: &id878
+        since: &id880
           type: string
           format: date
-        changed_by: &id879
+        changed_by: &id881
           type: string
           format: uuid
           nullable: true
@@ -9539,22 +9632,22 @@ components:
     ScopeMembershipsInput:
       type: object
       properties:
-        member_id: *id875
-        is_primary: *id876
-        role: *id877
-        since: *id878
-        changed_by: *id879
+        member_id: *id877
+        is_primary: *id878
+        role: *id879
+        since: *id880
+        changed_by: *id881
       additionalProperties: false
     RoleBundleDefaults:
       type: object
       properties:
-        role: &id880
+        role: &id882
           type: string
-        target_kind_id: &id881
+        target_kind_id: &id883
           type: string
-        ability_id: &id882
+        ability_id: &id884
           type: string
-        scope_kind: &id883
+        scope_kind: &id885
           type: string
         id:
           type: string
@@ -9579,10 +9672,10 @@ components:
     RoleBundleDefaultsInput:
       type: object
       properties:
-        role: *id880
-        target_kind_id: *id881
-        ability_id: *id882
-        scope_kind: *id883
+        role: *id882
+        target_kind_id: *id883
+        ability_id: *id884
+        scope_kind: *id885
       additionalProperties: false
     StepUpInput:
       type: object
@@ -12274,6 +12367,45 @@ components:
       properties: {}
       additionalProperties: false
       x-operation: takeoverActionRun
+    GuestGroupInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        request_scope_id:
+          type: string
+          format: uuid
+      additionalProperties: false
+      x-operation: createGuestGroup
+      required:
+      - name
+      - request_scope_id
+      x-required-by: hooks
+    PortalTicketMessageInput:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+      additionalProperties: false
+      x-operation: postPortalTicketMessage
+      required:
+      - body
+      x-required-by: hooks
+    GuestGroupRenameInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+      additionalProperties: false
+      x-operation: updateGuestGroup
+      required:
+      - name
+      x-required-by: hooks
     ScopeOverview:
       type: object
       properties:
@@ -14333,6 +14465,43 @@ components:
         position:
           type: integer
       x-operation: listTicketFields
+    GuestGroupCreated:
+      type: object
+      properties:
+        group:
+          type: object
+      x-operation: createGuestGroup
+    TicketGuestSharesUpdated:
+      type: object
+      properties:
+        shared:
+          type: array
+          items:
+            type: object
+      x-operation: updateTicketGuestShares
+    PortalTicketMessageCreated:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+      x-operation: postPortalTicketMessage
+    GuestGroupRenamed:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      x-operation: updateGuestGroup
+    GuestGroupDeleted:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+      x-operation: deleteGuestGroup
     Error:
       type: object
       properties:
@@ -24828,6 +24997,409 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/guest-groups:
+    get:
+      operationId: listGuestGroups
+      summary: 取得（guest-groups）— 人を招く（層・権限の束）
+      tags:
+      - members
+      x-acts:
+      - A36
+      x-screens:
+      - members
+      x-choke-points: []
+      x-source:
+      - D-008.6
+      - D-026
+      - D-037
+      - D-053.5
+      - D-076.13
+      - D-125.115
+      - D-125.117
+      - D-125.152
+      - D-125.167
+      - D-126.18
+      x-permission: self
+      x-permission-scope: 社内の人で、メンバーを見る権限か招く権限を持つ人（管理者・権限を付けた人。ゲストは読めない）。権限の確かめは DB の関数が行い、足りなければ 403
+      x-step-up: false
+      security:
+      - session: []
+      parameters:
+      - name: scope_id
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: string
+          pattern: ^[0-9]{1,9}$
+      - name: limit
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+      - name: sort
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: string
+          enum:
+          - agent_effort
+          - agent_model
+          - agent_permission_mode
+          - auth_user_id
+          - avatar_ref
+          - call_name
+          - created_at
+          - created_by
+          - deleted_at
+          - display_name
+          - id
+          - kind_id
+          - language
+          - manager_member_id
+          - role_id
+          - scope_id
+          - setup_dismissed_at
+          - setup_skipped_keys
+          - setup_step
+          - suspended_at
+          - suspended_by
+          - tenant_id
+          - theme
+          - timezone
+          - updated_at
+          - updated_by
+          - week_start
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GuestGroups'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createGuestGroup
+      summary: 作成・実行（guest-groups）— 人を招く（層・権限の束）
+      tags:
+      - members
+      x-acts:
+      - A36
+      x-screens:
+      - members
+      x-choke-points:
+      - C2
+      - C6
+      x-source:
+      - D-008.6
+      - D-026
+      - D-037
+      - D-053.5
+      - D-076.13
+      - D-125.115
+      - D-125.117
+      - D-125.152
+      - D-125.167
+      - D-126.18
+      x-permission: self
+      x-permission-scope: 社内の人で、メンバーを招く権限か直す権限を持つ人（管理者・権限を付けた人。ゲストは作れない）。足りなければ 403
+      x-step-up: false
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestGroupInput'
+      responses:
+        '201':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/GuestGroupCreated'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: E-GST-002
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: E-GST-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/guest-groups/{id}:
+    patch:
+      operationId: updateGuestGroup
+      summary: 更新（guest-groups）— 人を招く（層・権限の束）
+      tags:
+      - members
+      x-acts:
+      - A36
+      x-screens:
+      - members
+      x-choke-points:
+      - C2
+      - C6
+      x-source:
+      - D-008.6
+      - D-026
+      - D-037
+      - D-053.5
+      - D-076.13
+      - D-125.115
+      - D-125.117
+      - D-125.152
+      - D-125.167
+      - D-126.18
+      x-permission: self
+      x-permission-scope: メンバーを直す権限を持つ人（管理者・権限を付けた人）。ゲスト・マネージャー・普通のメンバーは 403。判定は DB の関数が行う
+      x-step-up: false
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestGroupRenameInput'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/GuestGroupRenamed'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: E-GST-001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: E-GST-002
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteGuestGroup
+      summary: 削除（guest-groups）— 人を招く（層・権限の束）
+      tags:
+      - members
+      x-acts:
+      - A36
+      x-screens:
+      - members
+      x-choke-points:
+      - C2
+      - C6
+      x-source:
+      - D-008.6
+      - D-026
+      - D-037
+      - D-053.5
+      - D-076.13
+      - D-125.115
+      - D-125.117
+      - D-125.152
+      - D-125.167
+      - D-126.18
+      x-permission: self
+      x-permission-scope: 同上。消すと中のゲストは入れなくなる
+      x-step-up: false
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/GuestGroupDeleted'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: E-GST-001
           content:
             application/json:
               schema:
@@ -39705,6 +40277,99 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/portal/tickets/{id}/messages:
+    post:
+      operationId: postPortalTicketMessage
+      summary: 作成・実行（portal）— 進みと成果物を見る
+      tags:
+      - ticket_messages
+      x-acts:
+      - A125
+      x-screens:
+      - portal
+      x-choke-points:
+      - C2
+      x-source:
+      - D-125.122
+      - D-125.167
+      x-permission: client
+      x-permission-scope: 自分のゲストのグループに見せたチケットのチャットに書ける（見せていない・外した直後は書けない）
+      x-step-up: false
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalTicketMessageInput'
+      responses:
+        '201':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PortalTicketMessageCreated'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: E-GST-060
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/rules:
     get:
       operationId: listRules
@@ -44884,6 +45549,200 @@ paths:
                 $ref: '#/components/schemas/Error'
         '502':
           description: EXTERNAL_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/tickets/{id}/guest-shares:
+    get:
+      operationId: listTicketGuestShares
+      summary: 取得（tickets）— 成果物を確認してもらう（検収を頼む）
+      tags:
+      - ticket_guest_shares
+      x-acts:
+      - A123
+      x-screens:
+      - tickets
+      x-choke-points: []
+      x-source:
+      - D-125.124
+      - D-125.167
+      x-permission: read
+      x-permission-scope: チケットを読める人（選べるグループの一覧は書ける人にだけ返す）
+      x-step-up: false
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: scope_id
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: string
+          pattern: ^[0-9]{1,9}$
+      - name: limit
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+      - name: sort
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: string
+          pattern: ^[a-z_][a-z0-9_]{0,62}$
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TicketGuestShares'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: updateTicketGuestShares
+      summary: 更新（tickets）— 成果物を確認してもらう（検収を頼む）
+      tags:
+      - ticket_guest_shares
+      x-acts:
+      - A123
+      x-screens:
+      - tickets
+      x-choke-points:
+      - C2
+      - C6
+      x-source:
+      - D-125.124
+      - D-125.167
+      x-permission: assignee
+      x-permission-scope: 担当者とマネージャー（チケットに書ける人）。見せる相手はゲストのグループだけ（1 人ずつ・項目ごとは選べない・D-155.36）
+      x-step-up: false
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TicketGuestSharesInput'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TicketGuestSharesUpdated'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: E-GST-040
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: E-GST-041
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
           content:
             application/json:
               schema:

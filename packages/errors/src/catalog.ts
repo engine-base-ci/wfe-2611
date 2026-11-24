@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。262 件
+// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。268 件
 export interface CatalogEntry {
   id: string;
   cls: string;
@@ -4740,6 +4740,119 @@ export const CATALOG: Record<string, CatalogEntry> = {
     "where": {
       "screen": "tickets",
       "state": "delegate"
+    }
+  },
+  "E-GST-001": {
+    "id": "E-GST-001",
+    "cls": "not_found",
+    "message": "このゲストのグループは見つかりません",
+    "action": "グループを選び直す",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-GST-001",
+    "must_not": false,
+    "layers": [
+      "UI",
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "members",
+      "state": "guests"
+    }
+  },
+  "E-GST-002": {
+    "id": "E-GST-002",
+    "cls": "conflict",
+    "message": "同じ名前のゲストのグループがあります。別の名前にしてください",
+    "action": "一覧から選ぶ",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-GST-002",
+    "must_not": false,
+    "layers": [
+      "UI",
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "members",
+      "state": "guests"
+    }
+  },
+  "E-GST-003": {
+    "id": "E-GST-003",
+    "cls": "not_found",
+    "message": "このグループは見つかりません",
+    "action": "届け先を選び直す",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-GST-003",
+    "must_not": false,
+    "layers": [
+      "UI",
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "members",
+      "state": "guests"
+    }
+  },
+  "E-GST-040": {
+    "id": "E-GST-040",
+    "cls": "not_found",
+    "message": "このゲストのグループは見つかりません",
+    "action": "選び直す",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-GST-040",
+    "must_not": false,
+    "layers": [
+      "UI",
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "tickets",
+      "state": "guest_share"
+    }
+  },
+  "E-GST-041": {
+    "id": "E-GST-041",
+    "cls": "limit",
+    "message": "見せる相手は 20 までです",
+    "action": "外してから足す",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-GST-041",
+    "must_not": false,
+    "layers": [
+      "UI",
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "tickets",
+      "state": "guest_share"
+    }
+  },
+  "E-GST-060": {
+    "id": "E-GST-060",
+    "cls": "not_found",
+    "message": "この仕事は見られません",
+    "action": "一覧に戻る",
+    "undo": false,
+    "severity": "low",
+    "support_code": "E-GST-060",
+    "must_not": false,
+    "layers": [
+      "API",
+      "DB"
+    ],
+    "where": {
+      "screen": "portal",
+      "state": "work"
     }
   }
 };

@@ -1,10 +1,10 @@
 {
  "version": "v3.1",
- "created_at": "2026-11-22",
+ "created_at": "2026-11-24",
  "summary": {
   "screens_count": 74,
   "features_count": 32,
-  "entities_count": 145,
+  "entities_count": 148,
   "uncovered_screens": [],
   "static_screens": [
    {
@@ -1373,7 +1373,10 @@
     "E-129 tenant_memberships",
     "E-061 sessions",
     "E-080 notifications",
-    "E-052 audit_events"
+    "E-052 audit_events",
+    "E-147 guest_groups",
+    "E-148 guest_group_members",
+    "E-149 ticket_guest_shares"
    ],
    "related_apis": [
     "GET /api/workspace/members",
@@ -1383,6 +1386,10 @@
     "DELETE /api/invitations/:id",
     "PATCH /api/members/:id/role",
     "POST /api/members/:id/nudge",
+    "GET /api/guest-groups",
+    "POST /api/guest-groups",
+    "PATCH /api/guest-groups/:id",
+    "DELETE /api/guest-groups/:id",
     "navigate /account",
     "navigate /settings/close",
     "navigate /ai-staff/activity",
@@ -2897,7 +2904,9 @@
     "E-144 custom_fields",
     "E-145 custom_field_kinds",
     "E-146 ticket_field_values",
-    "E-115 handover_rules"
+    "E-115 handover_rules",
+    "E-149 ticket_guest_shares",
+    "E-147 guest_groups"
    ],
    "related_apis": [
     "GET /api/tickets",
@@ -2984,7 +2993,9 @@
     "GET /api/handover_rules",
     "GET /api/members",
     "GET /api/clients",
-    "POST /api/tickets/:id/timeline/seen"
+    "POST /api/tickets/:id/timeline/seen",
+    "GET /api/tickets/:id/guest-shares",
+    "PATCH /api/tickets/:id/guest-shares"
    ],
    "access_roles": [
     "R1",
@@ -3384,7 +3395,8 @@
     "E-119 ticket_messages",
     "E-051 artifact_versions",
     "E-075 notices",
-    "E-077 status_incidents"
+    "E-077 status_incidents",
+    "E-052 audit_events"
    ],
    "related_apis": [
     "GET /api/portal",
@@ -3396,7 +3408,8 @@
     "GET /api/portal/tickets/:id",
     "GET /api/portal/acceptances/:id",
     "POST /api/portal/acceptances/:id/answer",
-    "GET /api/portal/notices"
+    "GET /api/portal/notices",
+    "POST /api/portal/tickets/:id/messages"
    ],
    "access_roles": [
     "R4"
@@ -6245,6 +6258,30 @@
      "role": "action",
      "method": "POST",
      "path_draft": "/api/members/:id/nudge"
+    },
+    {
+     "act": "A36",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/guest-groups"
+    },
+    {
+     "act": "A36",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/guest-groups"
+    },
+    {
+     "act": "A36",
+     "role": "action",
+     "method": "PATCH",
+     "path_draft": "/api/guest-groups/:id"
+    },
+    {
+     "act": "A36",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/guest-groups/:id"
     },
     {
      "role": "transition",
@@ -11099,6 +11136,18 @@
      "role": "action",
      "method": "POST",
      "path_draft": "/api/tickets/:id/timeline/seen"
+    },
+    {
+     "act": "A123",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/tickets/:id/guest-shares"
+    },
+    {
+     "act": "A123",
+     "role": "action",
+     "method": "PATCH",
+     "path_draft": "/api/tickets/:id/guest-shares"
     }
    ]
   },
@@ -11770,6 +11819,12 @@
      "role": "data_fetch",
      "method": "GET",
      "path_draft": "/api/portal/notices"
+    },
+    {
+     "act": "A125",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/portal/tickets/:id/messages"
     }
    ]
   }
@@ -12738,7 +12793,8 @@
     "tickets",
     "masters",
     "layers",
-    "clients"
+    "clients",
+    "portal"
    ],
    "used_by_features": [
     "F-001",
@@ -12758,6 +12814,7 @@
     "F-017",
     "F-019",
     "F-021",
+    "F-022",
     "F-023",
     "F-024"
    ]
@@ -14369,6 +14426,54 @@
    ]
   },
   {
+   "entity_id": "E-147",
+   "entity_name": "guest_groups",
+   "used_by_screens": [
+    "members",
+    "tickets"
+   ],
+   "used_by_features": [
+    "F-001",
+    "F-004",
+    "F-005",
+    "F-006",
+    "F-010",
+    "F-013",
+    "F-021",
+    "F-023",
+    "F-024"
+   ]
+  },
+  {
+   "entity_id": "E-148",
+   "entity_name": "guest_group_members",
+   "used_by_screens": [
+    "members"
+   ],
+   "used_by_features": [
+    "F-010"
+   ]
+  },
+  {
+   "entity_id": "E-149",
+   "entity_name": "ticket_guest_shares",
+   "used_by_screens": [
+    "members",
+    "tickets"
+   ],
+   "used_by_features": [
+    "F-001",
+    "F-004",
+    "F-005",
+    "F-006",
+    "F-010",
+    "F-013",
+    "F-021",
+    "F-023",
+    "F-024"
+   ]
+  },
+  {
    "entity_id": "E-136",
    "entity_name": "ticket_handovers",
    "used_by_screens": [
@@ -14645,7 +14750,9 @@
     "E-142",
     "E-144",
     "E-145",
-    "E-146"
+    "E-146",
+    "E-147",
+    "E-149"
    ],
    "api_endpoints_draft": [
     "GET /api/invitations",
@@ -14778,7 +14885,9 @@
     "E-142",
     "E-144",
     "E-145",
-    "E-146"
+    "E-146",
+    "E-147",
+    "E-149"
    ],
    "api_endpoints_draft": [
     "DELETE /api/messages/:id",
@@ -14873,7 +14982,9 @@
     "E-140",
     "E-144",
     "E-145",
-    "E-146"
+    "E-146",
+    "E-147",
+    "E-149"
    ],
    "api_endpoints_draft": [
     "GET /api/action_runs",
@@ -14962,7 +15073,9 @@
     "E-142",
     "E-144",
     "E-145",
-    "E-146"
+    "E-146",
+    "E-147",
+    "E-149"
    ],
    "api_endpoints_draft": [
     "DELETE /api/members/:id",
@@ -15166,7 +15279,10 @@
     "E-142",
     "E-144",
     "E-145",
-    "E-146"
+    "E-146",
+    "E-147",
+    "E-148",
+    "E-149"
    ],
    "api_endpoints_draft": [
     "DELETE /api/members/:id",
@@ -15407,7 +15523,9 @@
     "E-142",
     "E-144",
     "E-145",
-    "E-146"
+    "E-146",
+    "E-147",
+    "E-149"
    ],
    "api_endpoints_draft": [
     "GET /api/conversations",
@@ -15766,7 +15884,9 @@
     "E-138",
     "E-144",
     "E-145",
-    "E-146"
+    "E-146",
+    "E-147",
+    "E-149"
    ],
    "api_endpoints_draft": [
     "GET /api/client_requests",
@@ -15786,6 +15906,7 @@
     "E-049",
     "E-050",
     "E-051",
+    "E-052",
     "E-075",
     "E-077",
     "E-080",
@@ -15862,7 +15983,9 @@
     "E-142",
     "E-144",
     "E-145",
-    "E-146"
+    "E-146",
+    "E-147",
+    "E-149"
    ],
    "api_endpoints_draft": [
     "GET /api/action_runs",
@@ -15925,7 +16048,9 @@
     "E-139",
     "E-144",
     "E-145",
-    "E-146"
+    "E-146",
+    "E-147",
+    "E-149"
    ],
    "api_endpoints_draft": [
     "GET /api/tickets",

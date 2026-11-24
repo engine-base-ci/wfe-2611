@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:6a5a97b8f2abc9c1
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:42d6d6236001c185
 export type EndpointKind = "list" | "get" | "create" | "update" | "delete";
 export interface EndpointDef {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -5640,6 +5640,222 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "row": {
         "table": "export_jobs",
         "sql": "requested_by = app.user_id()"
+      }
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/guest-groups",
+    "operationId": "listGuestGroups",
+    "table": "members",
+    "kind": "list",
+    "input": null,
+    "success": 200,
+    "output": "GuestGroups",
+    "outputList": true,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 120,
+      "key": "user"
+    },
+    "uuidParams": [
+      "scope_id"
+    ],
+    "chokePoints": [],
+    "errors": [
+      401,
+      403,
+      422,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A36"
+    ],
+    "screens": [
+      "members"
+    ],
+    "perm": {
+      "word": "self",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/guest-groups",
+    "operationId": "createGuestGroup",
+    "table": "members",
+    "kind": "create",
+    "input": "GuestGroupInput",
+    "success": 201,
+    "output": "GuestGroupCreated",
+    "outputList": false,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 60,
+      "key": "user"
+    },
+    "uuidParams": [],
+    "chokePoints": [
+      "C2",
+      "C6"
+    ],
+    "errors": [
+      401,
+      403,
+      409,
+      422,
+      404,
+      413,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A36"
+    ],
+    "screens": [
+      "members"
+    ],
+    "perm": {
+      "word": "self",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/guest-groups/:id",
+    "operationId": "updateGuestGroup",
+    "table": "members",
+    "kind": "update",
+    "input": "GuestGroupRenameInput",
+    "success": 200,
+    "output": "GuestGroupRenamed",
+    "outputList": false,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 60,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [
+      "C2",
+      "C6"
+    ],
+    "errors": [
+      401,
+      403,
+      404,
+      422,
+      409,
+      413,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A36"
+    ],
+    "screens": [
+      "members"
+    ],
+    "perm": {
+      "word": "self",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": {
+        "table": "guest_groups",
+        "sql": "true"
+      }
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/guest-groups/:id",
+    "operationId": "deleteGuestGroup",
+    "table": "members",
+    "kind": "delete",
+    "input": null,
+    "success": 200,
+    "output": "GuestGroupDeleted",
+    "outputList": false,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 60,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [
+      "C2",
+      "C6"
+    ],
+    "errors": [
+      401,
+      403,
+      404,
+      422,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A36"
+    ],
+    "screens": [
+      "members"
+    ],
+    "perm": {
+      "word": "self",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": {
+        "table": "guest_groups",
+        "sql": "true"
       }
     },
     "termsOpen": false,
@@ -14059,6 +14275,60 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   },
   {
+    "method": "POST",
+    "path": "/api/v1/portal/tickets/:id/messages",
+    "operationId": "postPortalTicketMessage",
+    "table": "ticket_messages",
+    "kind": "create",
+    "input": "PortalTicketMessageInput",
+    "success": 201,
+    "output": "PortalTicketMessageCreated",
+    "outputList": false,
+    "generic": false,
+    "auth": "client",
+    "rateLimit": {
+      "perMinute": 60,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [
+      "C2"
+    ],
+    "errors": [
+      401,
+      403,
+      404,
+      409,
+      422,
+      413,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A125"
+    ],
+    "screens": [
+      "portal"
+    ],
+    "perm": {
+      "word": "client",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
     "method": "GET",
     "path": "/api/v1/rules",
     "operationId": "listRules",
@@ -17021,6 +17291,118 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   },
   {
+    "method": "GET",
+    "path": "/api/v1/tickets/:id/guest-shares",
+    "operationId": "listTicketGuestShares",
+    "table": "ticket_guest_shares",
+    "kind": "get",
+    "input": null,
+    "success": 200,
+    "output": "TicketGuestShares",
+    "outputList": true,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 120,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id",
+      "scope_id"
+    ],
+    "chokePoints": [],
+    "errors": [
+      401,
+      403,
+      404,
+      422,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A123"
+    ],
+    "screens": [
+      "tickets"
+    ],
+    "perm": {
+      "word": "read",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": {
+        "table": "tickets",
+        "sql": "true"
+      }
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/tickets/:id/guest-shares",
+    "operationId": "updateTicketGuestShares",
+    "table": "ticket_guest_shares",
+    "kind": "update",
+    "input": "TicketGuestSharesInput",
+    "success": 200,
+    "output": "TicketGuestSharesUpdated",
+    "outputList": false,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 60,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [
+      "C2",
+      "C6"
+    ],
+    "errors": [
+      401,
+      403,
+      404,
+      422,
+      409,
+      413,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A123"
+    ],
+    "screens": [
+      "tickets"
+    ],
+    "perm": {
+      "word": "assignee",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
+      "row": {
+        "table": "tickets",
+        "sql": "((tickets.assignee_member_id = app.user_id() or tickets.created_by = app.user_id() or app.manages_scope(tickets.scope_id)) or deleted_by = app.user_id())"
+      }
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
     "method": "POST",
     "path": "/api/v1/tickets/:id/handovers",
     "operationId": "createTicketHandover",
@@ -19643,4 +20025,4 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   }
 ];
-export const OPENAPI_HASH = "6a5a97b8f2abc9c1";
+export const OPENAPI_HASH = "42d6d6236001c185";

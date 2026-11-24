@@ -5,14 +5,14 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 369,
+  "api": 376,
   "api_built": 97,
   "api_only_later_phase": 20,
   "legacy_routes": 26,
   "db": 148,
   "ui": 19,
   "packages": 13,
-  "errors": 262,
+  "errors": 268,
   "stack": 56,
   "env": 41
  },
@@ -1754,6 +1754,78 @@
    ],
    "status": "契約だけ（501）",
    "owner_tickets": []
+  },
+  {
+   "op": "listGuestGroups",
+   "method": "GET",
+   "path": "/api/v1/guest-groups",
+   "what": "取得（guest-groups）— 人を招く（層・権限の束）",
+   "flows": [
+    "F10"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "members"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-874",
+    "K-876"
+   ]
+  },
+  {
+   "op": "createGuestGroup",
+   "method": "POST",
+   "path": "/api/v1/guest-groups",
+   "what": "作成・実行（guest-groups）— 人を招く（層・権限の束）",
+   "flows": [
+    "F10"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "members"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-874",
+    "K-876"
+   ]
+  },
+  {
+   "op": "updateGuestGroup",
+   "method": "PATCH",
+   "path": "/api/v1/guest-groups/:id",
+   "what": "更新（guest-groups）— 人を招く（層・権限の束）",
+   "flows": [
+    "F10"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "members"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-927",
+    "K-928"
+   ]
+  },
+  {
+   "op": "deleteGuestGroup",
+   "method": "DELETE",
+   "path": "/api/v1/guest-groups/:id",
+   "what": "削除（guest-groups）— 人を招く（層・権限の束）",
+   "flows": [
+    "F10"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "members"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-927",
+    "K-928"
+   ]
   },
   {
    "op": "listHandoverRules",
@@ -4320,6 +4392,23 @@
    ]
   },
   {
+   "op": "postPortalTicketMessage",
+   "method": "POST",
+   "path": "/api/v1/portal/tickets/:id/messages",
+   "what": "作成・実行（portal）— 進みと成果物を見る",
+   "flows": [
+    "F11"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ticket_messages"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-882"
+   ]
+  },
+  {
    "op": "listRules",
    "method": "GET",
    "path": "/api/v1/rules",
@@ -5233,6 +5322,42 @@
    "status": "契約だけ（501）",
    "owner_tickets": [
     "K-61"
+   ]
+  },
+  {
+   "op": "listTicketGuestShares",
+   "method": "GET",
+   "path": "/api/v1/tickets/:id/guest-shares",
+   "what": "取得（tickets）— 成果物を確認してもらう（検収を頼む）",
+   "flows": [
+    "F11"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ticket_guest_shares"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-881",
+    "K-905"
+   ]
+  },
+  {
+   "op": "updateTicketGuestShares",
+   "method": "PATCH",
+   "path": "/api/v1/tickets/:id/guest-shares",
+   "what": "更新（tickets）— 成果物を確認してもらう（検収を頼む）",
+   "flows": [
+    "F11"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ticket_guest_shares"
+   ],
+   "status": "契約だけ（501）",
+   "owner_tickets": [
+    "K-881",
+    "K-905"
    ]
   },
   {
@@ -7341,11 +7466,10 @@
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）",
    "writes": [
+    "F11",
     "F6"
    ],
-   "reads": [
-    "F11"
-   ],
+   "reads": [],
    "boundary": true
   },
   {

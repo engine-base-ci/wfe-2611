@@ -1169,6 +1169,50 @@
   },
   {
    "method": "GET",
+   "path": "/api/v1/guest-groups",
+   "implementation_path": "apps/api/src/routes/members.ts::listGuestGroups",
+   "screen_ids_referencing": [
+    "members"
+   ],
+   "acts": [
+    "A36"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/guest-groups",
+   "implementation_path": "apps/api/src/routes/members.ts::createGuestGroup",
+   "screen_ids_referencing": [
+    "members"
+   ],
+   "acts": [
+    "A36"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/v1/guest-groups/:id",
+   "implementation_path": "apps/api/src/routes/members.ts::updateGuestGroup",
+   "screen_ids_referencing": [
+    "members"
+   ],
+   "acts": [
+    "A36"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/guest-groups/:id",
+   "implementation_path": "apps/api/src/routes/members.ts::deleteGuestGroup",
+   "screen_ids_referencing": [
+    "members"
+   ],
+   "acts": [
+    "A36"
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/v1/handover_rules",
    "implementation_path": "apps/api/src/routes/handover_rules.ts::listHandoverRules",
    "screen_ids_referencing": [
@@ -2946,6 +2990,17 @@
    ]
   },
   {
+   "method": "POST",
+   "path": "/api/v1/portal/tickets/:id/messages",
+   "implementation_path": "apps/api/src/routes/ticket_messages.ts::postPortalTicketMessage",
+   "screen_ids_referencing": [
+    "portal"
+   ],
+   "acts": [
+    "A125"
+   ]
+  },
+  {
    "method": "GET",
    "path": "/api/v1/rules",
    "implementation_path": "apps/api/src/routes/policies.ts::listRules",
@@ -3552,6 +3607,28 @@
    ],
    "acts": [
     "A105"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tickets/:id/guest-shares",
+   "implementation_path": "apps/api/src/routes/ticket_guest_shares.ts::listTicketGuestShares",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A123"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/v1/tickets/:id/guest-shares",
+   "implementation_path": "apps/api/src/routes/ticket_guest_shares.ts::updateTicketGuestShares",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A123"
    ]
   },
   {

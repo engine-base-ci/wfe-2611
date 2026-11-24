@@ -1772,6 +1772,47 @@
   },
   {
    "paths": [
+    "apps/api/src/hooks/guest-groups.ts",
+    "apps/api/src/hooks/workspace-invitations.ts",
+    "apps/api/src/features/F11/guest-groups/**",
+    "apps/api/src/features/F10/invite/**"
+   ],
+   "tests": [
+    "apps/api/test/features/F11/guest-groups.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/hooks/ticket-guest-shares.ts",
+    "apps/api/src/features/F11/guest-shares/**"
+   ],
+   "tests": [
+    "apps/api/test/features/F11/ticket-guest-shares.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/hooks/portal-ticket-chat.ts",
+    "apps/api/src/features/F11/portal-chat/**"
+   ],
+   "tests": [
+    "apps/api/test/features/F11/portal-chat.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/hooks/guest-group-edit.ts",
+    "apps/api/src/features/F11/guest-groups/**"
+   ],
+   "tests": [
+    "apps/api/test/features/F11/guest-group-edit.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ]
+  },
+  {
+   "paths": [
     "apps/web/features/F6/progress/progress.css",
     "04_design/DESIGN-kaname.md",
     "apps/web/styles/k-tokens.css"
@@ -1955,6 +1996,13 @@
   "apps/api/test/features/F4/ticket-fields.test.ts": "読む口の hooks のファイル apps/api/src/hooks/ticket-fields-read.ts を動的 import で読む（最初の要求のときに 1 回）。読む物と使う試験は data_links で結ぶ・K-563",
   "apps/api/test/features/contract/k144.d/K-563.ts": "葉の hooks のファイルを F3/leaf-hooks.ts の動的 import で読む。読む物と使う試験は data_links で結ぶ・K-563",
   "apps/web/tests/k/k630-request-ref.spec.ts": "K-630 の試験。画面の型を確かめるため子プロセスで apps/web の tsc を流す（読む物は apps/web の画面のコードと型。web の組が流す）",
+  "apps/api/test/features/F11/guest-groups.test.ts": "口の振る舞いの hooks のファイル（workspace-invitations.ts・workspace-invitation-link.ts・guest-groups.ts）を動的 import で読む。読む物と使う試験は data_links で結ぶ・K-876",
+  "apps/api/test/features/F11/ticket-guest-shares.test.ts": "口の振る舞いの hooks のファイル（ticket-guest-shares.ts）を動的 import で読む。読む物と使う試験は data_links で結ぶ・K-881",
+  "apps/api/test/features/contract/k144.d/K-881.ts": "同じ hooks のファイルを動的 import で読む。同上・K-881",
+  "apps/api/test/features/F11/portal-chat.test.ts": "口の振る舞いの hooks のファイル（portal-ticket-chat.ts）を動的 import で読む。読む物と使う試験は data_links で結ぶ・K-882",
+  "apps/api/test/features/contract/k144.d/K-882.ts": "同じ hooks のファイルを動的 import で読む。同上・K-882",
+  "apps/api/test/features/F11/guest-group-edit.test.ts": "口の振る舞いの hooks のファイル（guest-group-edit.ts）を動的 import で読む。読む物と使う試験は data_links で結ぶ・K-927",
+  "apps/api/test/features/contract/k144.d/K-927.ts": "同じ hooks のファイルを動的 import で読む。同上・K-927",
   "apps/web/tests/k/k1100-stage-locked.spec.ts": "鍵の札の CSS apps/web/features/F6/progress/progress.css を読み、余白と間が正本のトークンだけを読むかを見る（K1100-UI-004）。正本と生成物の変更でも流れるよう data_links で結ぶ（K-1100）",
   "apps/web/tests/k/k1113-shell-words.spec.ts": "正の絵 04_design/canvas/*.dc.html・作り手のソース 04_design/canvas_gen/*.py・並べ方の正 05_flow/phase1.py・画面のコード（shell.tsx・me-sub.tsx・pc-row-parts.tsx）を読み、古い字が無いかを見る。絵の写しに作り手 04_design/canvas_gen/shellfix.py を子プロセスで回し、絵が変わらないかを見る（K1113-UI-005〜009）。読む物の変更でも流れるよう data_links で結ぶ（K-1113）"
  },

@@ -41,7 +41,6 @@ const RQ_OWNER: Record<string, string> = {
   "rq-list": "K-898",
 };
 const RQ = Object.keys(RQ_OWNER);
-const WIDTHS = [375, 768, 1440] as const;
 
 function mockEntries(): { id: string; ticket: string }[] {
   const src = readFileSync(MOCKS_SRC, "utf8");
@@ -97,8 +96,15 @@ test("K872-MK-003 検収・取引先・呼び名の字が 0：dialogs.tsx と re
 
 // ---- 実ブラウザ ----
 
-for (const w of WIDTHS) {
-  test(`K872-UI-00${w === 375 ? 1 : w === 768 ? 2 : 3} 幅 ${w}：rq- の 22 状態がどれも 200 で開き、「この状態はまだありません」が無く、横のはみ出し 0`, async ({
+// 行 ID は字で書く（チケットの形の検査が試験の名前の中の行 ID を字で探す）
+const WIDTH_ROWS = [
+  { w: 375, row: "K872-UI-001" },
+  { w: 768, row: "K872-UI-002" },
+  { w: 1440, row: "K872-UI-003" },
+] as const;
+
+for (const { w, row } of WIDTH_ROWS) {
+  test(`${row} 幅 ${w}：rq- の 22 状態がどれも 200 で開き、「この状態はまだありません」が無く、横のはみ出し 0`, async ({
     page,
   }) => {
     await guard(page);

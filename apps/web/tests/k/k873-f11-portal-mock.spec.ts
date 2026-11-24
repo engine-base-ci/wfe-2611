@@ -39,7 +39,6 @@ const PT_OWNER: Record<string, string> = {
   "pt-work-request": "K-913",
 };
 const PT = Object.keys(PT_OWNER);
-const WIDTHS = [375, 768, 1440] as const;
 const PARTS = ["frame.tsx", "home.tsx", "request.tsx", "work.tsx"].map((f) => join(PORTAL, f));
 
 function mockEntries(): { id: string; ticket: string }[] {
@@ -106,8 +105,15 @@ test("K873-MK-003 検収・取引先・呼び名の字が 0：portal の部品�
 
 // ---- 実ブラウザ ----
 
-for (const w of WIDTHS) {
-  test(`K873-UI-00${w === 375 ? 1 : w === 768 ? 2 : 3} 幅 ${w}：pt- の 21 状態がどれも 200 で開き、「この状態はまだありません」が無く、横のはみ出し 0・社内の外枠（.k-shell）が出ない`, async ({
+// 行 ID は字で書く（チケットの形の検査が試験の名前の中の行 ID を字で探す）
+const WIDTH_ROWS = [
+  { w: 375, row: "K873-UI-001" },
+  { w: 768, row: "K873-UI-002" },
+  { w: 1440, row: "K873-UI-003" },
+] as const;
+
+for (const { w, row } of WIDTH_ROWS) {
+  test(`${row} 幅 ${w}：pt- の 21 状態がどれも 200 で開き、「この状態はまだありません」が無く、横のはみ出し 0・社内の外枠（.k-shell）が出ない`, async ({
     page,
   }) => {
     await guard(page);

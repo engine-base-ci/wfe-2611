@@ -14,4 +14,5 @@ export function register(app: Hono<Vars>, deps: ContractDeps): void {
   app.get("/api/v1/portal/requests/:id", op(deps, "getPortalRequest"));
   app.post("/api/v1/portal/requests/:id/messages", op(deps, "postPortalRequestMessage"));
   app.get("/api/v1/portal/tickets/:id", op(deps, "getPortalTicket"));
+  app.post("/api/v1/portal/tickets/:id/messages", op(deps, "postPortalTicketMessage"));
 }

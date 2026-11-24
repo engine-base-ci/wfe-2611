@@ -741,6 +741,14 @@
    "boundary": false,
    "lines": []
   },
+  "ticket_guest_shares": {
+   "writes": [
+    "F11"
+   ],
+   "reads": [],
+   "boundary": false,
+   "lines": []
+  },
   "ticket_handovers": {
    "writes": [
     "F8"
@@ -779,13 +787,13 @@
   },
   "ticket_messages": {
    "writes": [
+    "F11",
     "F6"
    ],
-   "reads": [
-    "F11"
-   ],
+   "reads": [],
    "boundary": true,
    "lines": [
+    "F11→F6",
     "F6→F11"
    ]
   },
