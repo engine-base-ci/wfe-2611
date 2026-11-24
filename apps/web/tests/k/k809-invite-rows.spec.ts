@@ -26,16 +26,19 @@ let owner: Awaited<ReturnType<typeof signupViaApi>>;
 test.beforeAll(async () => {
   owner = await signupViaApi(WS_NAME);
 });
-async function openList(page: Page, width = 1440): Promise<Api> {
-  const mk = await mockApi(page);
-  await openAt(page, owner.token, PATH, width);
-  // 初めは自分の主のグループ（営業）だけが開く（K-710）。招待中の行（kimura）は経理に在り、モック（mb-*）は 3 つとも開いた形なので、
-  //   見る前に受託開発・経理を開く
+// 初めは自分の主のグループ（営業）だけが開く（K-710）。招待中の行（kimura）は経理に在り、モック（mb-*）は 3 つとも開いた形なので、
+//   見る前に受託開発・経理を開く（開くたび（goto のたび）に閉じに戻る）
+async function openGroups(page: Page): Promise<void> {
   for (const g of ["受託開発", "経理"]) {
     const t = card(page, g).locator(".k-f10m-toggle");
     await t.click();
     await expect(t).toHaveAttribute("aria-expanded", "true");
   }
+}
+async function openList(page: Page, width = 1440): Promise<Api> {
+  const mk = await mockApi(page);
+  await openAt(page, owner.token, PATH, width);
+  await openGroups(page);
   await expect(invited(page)).toHaveCount(1);
   return mk;
 }
@@ -290,6 +293,7 @@ test("K809-UI-015 幅 320・375・768・1024・1440：横のはみ出し 0（数
   await mockApi(page);
   for (const w of [320, 375, 768, 1024, 1440]) {
     await openAt(page, owner.token, PATH, w);
+    await openGroups(page);
     await expect(invited(page)).toHaveCount(1);
     expect(await overflowX(page), `幅 ${w}`).toBeLessThanOrEqual(0);
     for (const b of [resendBtn(page), revokeBtn(page)]) {
