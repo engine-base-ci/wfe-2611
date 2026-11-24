@@ -11,6 +11,9 @@ import { describe, expect, it } from "vitest";
 import { setupMe, type MeWorld, type P } from "./me.harness.js";
 
 const h = setupMe("me-sessions.ts");
+/** 端末の 1 行・安全の記録の 1 行（試験で読む欄だけ型にする） */
+type Sess = Record<string, unknown> & { id: unknown; name: unknown; current: unknown; kind: unknown; place: unknown };
+type SecEv = Record<string, unknown> & { kind: unknown; device: unknown; place: unknown; occurred_at: string };
 const list = (p: P, sid?: string) => h.call(p, "GET", "/me/sessions", sid ? { sid } : {});
 const drop = (p: P, id: string, sid?: string, key?: string) =>
   h.call(p, "DELETE", `/me/sessions/${id}`, { su: h.suNow(), ...(sid ? { sid } : {}), ...(key ? { key } : {}) });
@@ -56,7 +59,7 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
     await h.session(w.admin, { label: "ほかの人の端末" });
     const r = await list(w.member, b.auth);
     expect(r.status, await r.clone().text()).toBe(200);
-    const s = (await h.json(r)).data!["sessions"] as any[];
+    const s = (await h.json(r)).data!["sessions"] as [Sess, ...Sess[]];
     expect(s.map((x) => x.name)).toEqual(["iPhone・アプリ", "MacBook・Chrome", "会社の PC"]);
     expect(Object.keys(s[0]).sort()).toEqual(["current", "id", "issued_at", "kind", "last_seen_at", "name", "place"]);
     expect(s.map((x) => x.current)).toEqual([true, false, false]);
@@ -72,12 +75,12 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
     const auth = `me-${randomUUID()}`;
     const { here, that } = await twoCompanies(w, auth);
     await h.session(w.member, { label: "別のブラウザ" });
-    const s = (await h.json(await list(w.member, auth))).data!["sessions"] as any[];
+    const s = (await h.json(await list(w.member, auth))).data!["sessions"] as [Sess, ...Sess[]];
     expect(s.length).toBe(3);
     expect(s.map((x) => x.name).sort()).toEqual(["MacBook・Chrome", "iPad・Safari", "別のブラウザ"].sort());
     expect(s.map((x) => x.id)).toEqual(expect.arrayContaining([here.id, that.id]));
     expect(s.filter((x) => x.current).map((x) => x.id)).toEqual([here.id]);
-    const none = (await h.json(await list(w.member))).data!["sessions"] as any[];
+    const none = (await h.json(await list(w.member))).data!["sessions"] as [Sess, ...Sess[]];
     expect(none.every((x) => x.current === false)).toBe(true);
   });
 
@@ -100,7 +103,7 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
     expect(h.authExpired).toContain(that.auth);
     expect(h.authExpired).not.toContain(auth);
     expect(await h.num(evs, [[w.member.id, there.id]])).toBeGreaterThan(before);
-    const s = (await h.json(await list(w.member, cur.auth))).data!["sessions"] as any[];
+    const s = (await h.json(await list(w.member, cur.auth))).data!["sessions"] as [Sess, ...Sess[]];
     expect(s.map((x) => x.name)).toEqual(["今の端末", "MacBook・Chrome"]);
   });
 
@@ -196,7 +199,7 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
     const cur = await h.session(w.member);
     const x = await h.session(w.member, { label: "切る端末" });
     h.authFlags.failCleanup = true;
-    let logs = "";
+    let logs: string;
     try {
       logs = await h.captureLogs(async () => {
         expect((await drop(w.member, x.id, cur.auth)).status).toBe(200);
@@ -247,7 +250,7 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
       ).status,
     ).toBe(401);
     expect([401, 403]).toContain((await list(w.stopped)).status);
-    const s = (await h.json(await list(w.member, mine.auth))).data!["sessions"] as any[];
+    const s = (await h.json(await list(w.member, mine.auth))).data!["sessions"] as [Sess, ...Sess[]];
     expect(s.every((x) => x.name !== "外の人の端末")).toBe(true);
   });
 
@@ -350,7 +353,7 @@ describe("K-836 入っている端末（listMySessions・revokeMySession・revok
     expect(r.status, await r.clone().text()).toBe(200);
     const d = (await h.json(r)).data!;
     expect(Object.keys(d).sort()).toEqual(["events", "sessions"]);
-    const e = d["events"] as any[];
+    const e = d["events"] as [SecEv, ...SecEv[]];
     expect(e.length).toBe(10);
     expect(Object.keys(e[0]).sort()).toEqual(["device", "id", "kind", "occurred_at", "place"]);
     expect(e[0].kind).toBe("suspicious_connection");

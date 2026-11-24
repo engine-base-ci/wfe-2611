@@ -26,11 +26,15 @@ const copy = (p: P, from: string, to: unknown, key?: string) =>
     body: { from_workspace_id: from, to_workspace_ids: to },
     ...(key ? { key } : {}),
   });
-const data = async (r: Response) => (await h.json(r)).data as Record<string, any>;
-const ev = (d: Record<string, any>, key: string) => (d["events"] as any[]).find((e) => e.key === key);
-const saved = (p: P) => h.one<Record<string, any>>("select * from notification_settings where member_id = $1", [p.id]);
+/** 通知の設定の 1 つ（試験で読む欄だけ型にする） */
+type Ev = { key: string; bell: unknown; mail: unknown } & Record<string, unknown>;
+type Notify = Record<string, unknown> & { events: [Ev, ...Ev[]]; urgent_override: string[]; paused_until: string };
+const data = async (r: Response) => (await h.json(r)).data as Notify;
+const ev = (d: Notify, key: string) => d["events"].find((e) => e.key === key)!;
+const saved = (p: P) =>
+  h.one<Record<string, unknown>>("select * from notification_settings where member_id = $1", [p.id]);
 const prefs = (p: P) =>
-  h.rows<Record<string, any>>(
+  h.rows<Record<string, unknown>>(
     "select event_kind_id, channel_id, enabled from notification_preferences where member_id = $1 and deleted_at is null order by 1, 2",
     [p.id],
   );
@@ -66,7 +70,7 @@ describe("K-837 知らせの設定（getNotificationSettings・updateNotificatio
       paused_until: null,
     });
     expect([...d["urgent_override"]].sort()).toEqual(["approval_due_today", "clone_stopped"]);
-    expect((d["events"] as any[]).map((e) => e.key)).toEqual(EVENTS);
+    expect(d["events"].map((e) => e.key)).toEqual(EVENTS);
     expect(Object.keys(d["events"][0]).sort()).toEqual(["bell", "fixed", "key", "mail"]);
     expect(ev(d, "approval_waiting")).toMatchObject({ bell: true, mail: true, fixed: false });
     expect(ev(d, "clone_finished")).toMatchObject({ bell: true, mail: false, fixed: false });

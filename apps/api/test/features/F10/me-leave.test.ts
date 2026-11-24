@@ -53,9 +53,9 @@ describe("K-838 ワークスペースから抜ける（leaveWorkspace）", () =>
     expect((await tm(w.member)).status).toBe("active");
     expect(await gone(w.member)).toBeNull();
     expect((await tm(boss)).status).toBe("active");
-    const ws = ((await h.json(await h.call(w.member, "GET", "/me"))).data!["workspaces"] as any[]).map(
-      (x) => x.tenant_id,
-    );
+    const ws = (
+      (await h.json(await h.call(w.member, "GET", "/me"))).data!["workspaces"] as { tenant_id: string }[]
+    ).map((x) => x.tenant_id);
     expect(ws).toEqual([w.tenantId]);
   });
 

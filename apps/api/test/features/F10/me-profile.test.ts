@@ -7,10 +7,19 @@ import { describe, expect, it } from "vitest";
 import { msg, setupMe, type MeWorld, type P } from "./me.harness.js";
 
 const h = setupMe("me-profile.ts");
+/** /me の答え（試験で読む欄だけ型にする） */
+type Member = { name: unknown; avatar: { kind: unknown; url: unknown; initial: unknown } };
+type Ws = Record<string, unknown> & {
+  tenant_id: string;
+  name: string;
+  last_admin: unknown;
+  assigned_total: unknown;
+  assigned: [{ title: unknown }, ...{ title: unknown }[]];
+};
 const get = (p: P) => h.call(p, "GET", "/me");
 const patch = (p: P, body: unknown, key?: string) => h.call(p, "PATCH", "/me", { body, ...(key ? { key } : {}) });
 const row = (id: string) =>
-  h.one<Record<string, any>>(
+  h.one<Record<string, unknown>>(
     "select display_name, call_name, language, theme, week_start, timezone, avatar_ref from members where id = $1",
     [id],
   );
@@ -62,16 +71,16 @@ describe("K-833 自分を読む・直す（getMe・updateMe）", () => {
   it("K833-API-002 顔：写真が無ければ kind text・initial は呼ばれ方の 1 文字目（無ければ名前の 1 文字目）・url は null／avatar_ref が在れば kind image と期限つき url", async () => {
     await h.ready();
     const w = await h.world();
-    expect(((await h.json(await get(w.member))).data!["member"] as any).avatar).toEqual({
+    expect(((await h.json(await get(w.member))).data!["member"] as Member).avatar).toEqual({
       kind: "text",
       initial: "鈴",
       url: null,
     });
     await h.f.admin.query("update members set call_name = 'いち' where id = $1", [w.member.id]);
-    expect(((await h.json(await get(w.member))).data!["member"] as any).avatar.initial).toBe("い");
+    expect(((await h.json(await get(w.member))).data!["member"] as Member).avatar.initial).toBe("い");
     const ref = `tenants/${w.tenantId}/${randomUUID()}`;
     await h.f.admin.query("update members set avatar_ref = $2 where id = $1", [w.member.id, ref]);
-    const a = ((await h.json(await get(w.member))).data!["member"] as any).avatar;
+    const a = ((await h.json(await get(w.member))).data!["member"] as Member).avatar;
     expect(a.kind).toBe("image");
     expect(typeof a.url).toBe("string");
   });
@@ -85,7 +94,7 @@ describe("K-833 自分を読む・直す（getMe・updateMe）", () => {
       "insert into scope_memberships (tenant_id, scope_id, member_id, is_primary, role) values ($1, $4, $3, false, 'manager')",
       [w.tenantId, w.eg, w.member.id, w.jd],
     );
-    const ws = ((await h.json(await get(w.member))).data!["workspaces"] as any[]).sort((a, b) =>
+    const ws = ((await h.json(await get(w.member))).data!["workspaces"] as Ws[]).sort((a, b) =>
       a.name.localeCompare(b.name),
     );
     expect(ws.length).toBe(2);
@@ -98,7 +107,7 @@ describe("K-833 自分を読む・直す（getMe・updateMe）", () => {
       "update tenant_memberships set status = 'left' where tenant_id = $1 and auth_user_id = (select auth_user_id from tenant_memberships where member_id = $2 limit 1)",
       [co.tenantId, w.member.id],
     );
-    expect(((await h.json(await get(w.member))).data!["workspaces"] as any[]).length).toBe(1);
+    expect(((await h.json(await get(w.member))).data!["workspaces"] as Ws[]).length).toBe(1);
   });
 
   it("K833-API-004 抜けられるか：最後の管理者の会社は last_admin true・own は有効な人が自分だけの会社・ほかの管理者が居れば last_admin false・止めた管理者は数えない", async () => {
@@ -107,7 +116,7 @@ describe("K-833 自分を読む・直す（getMe・updateMe）", () => {
     const solo = await h.f.company(`自分だけ-${randomUUID().slice(0, 4)}`, "SO");
     const me = await h.f.alsoIn(w.member, solo.tenantId, solo.rootScope);
     await h.f.admin.query("update tenant_memberships set role = 'admin' where member_id = $1", [me.id]);
-    let ws = (await h.json(await get(w.member))).data!["workspaces"] as any[];
+    let ws = (await h.json(await get(w.member))).data!["workspaces"] as Ws[];
     expect(ws.find((x) => x.tenant_id === solo.tenantId)).toMatchObject({ own: true, last_admin: true });
     expect(ws.find((x) => x.tenant_id === w.tenantId)).toMatchObject({ own: false, last_admin: false });
     await h.f.admin.query("update tenant_memberships set role = 'admin' where member_id = $1", [w.member.id]);
@@ -115,7 +124,7 @@ describe("K-833 自分を読む・直す（getMe・updateMe）", () => {
       w.admin.id,
       w.admin2.id,
     ]);
-    ws = (await h.json(await get(w.member))).data!["workspaces"] as any[];
+    ws = (await h.json(await get(w.member))).data!["workspaces"] as Ws[];
     expect(ws.find((x) => x.tenant_id === w.tenantId)!.last_admin).toBe(true);
   });
 
@@ -132,12 +141,12 @@ describe("K-833 自分を読む・直す（getMe・updateMe）", () => {
     for (let i = 0; i < 12; i++) await mk(co.tenantId, co.rootScope, other.id, false, `残り ${i}`);
     await mk(co.tenantId, co.rootScope, other.id, true, "終わった");
     await mk(w.tenantId, w.eg, w.member.id, false, "こちらの会社の担当");
-    const ws = (await h.json(await get(w.member))).data!["workspaces"] as any[];
+    const ws = (await h.json(await get(w.member))).data!["workspaces"] as Ws[];
     const there = ws.find((x) => x.tenant_id === co.tenantId)!;
     expect(there.assigned_total).toBe(12);
     expect(there.assigned.length).toBe(10);
     expect(Object.keys(there.assigned[0]).sort()).toEqual(["id", "number", "title"]);
-    expect(there.assigned.some((t: any) => t.title === "終わった")).toBe(false);
+    expect(there.assigned.some((t) => t.title === "終わった")).toBe(false);
     expect(ws.find((x) => x.tenant_id === w.tenantId)!.assigned_total).toBe(1);
   });
 
@@ -160,7 +169,7 @@ describe("K-833 自分を読む・直す（getMe・updateMe）", () => {
     expect(Number.isNaN(Date.parse(String(d["saved_at"])))).toBe(false);
     expect(d["member"]).toMatchObject({ name: "山田 太郎", call_name: "たろう", theme: "system" });
     expect(await row(w.member.id)).toMatchObject({ display_name: "山田 太郎", call_name: "たろう" });
-    expect(((await h.json(await get(w.member))).data!["member"] as any).name).toBe("山田 太郎");
+    expect(((await h.json(await get(w.member))).data!["member"] as Member).name).toBe("山田 太郎");
   });
 
   it("K833-API-008 名前の長さ：100 字（サロゲート対を 1 字と数える）は 200・101 字は 422・E-ME-002・空・空白だけ・全角の空白だけは 422・E-ME-001・NUL は 422・名前は変わらない", async () => {
@@ -262,7 +271,7 @@ describe("K-833 自分を読む・直す（getMe・updateMe）", () => {
     expect([401, 403]).toContain((await patch(w.stopped, { name: "x" })).status);
     expect((await patch(w.outsider, { name: "外の人" })).status).toBe(200);
     expect((await row(w.admin.id)).display_name).toBe("高本 聖斗");
-    expect(((await h.json(await get(w.outsider))).data!["member"] as any).name).toBe("外の人");
+    expect(((await h.json(await get(w.outsider))).data!["member"] as Member).name).toBe("外の人");
   });
 
   it("K833-API-015 手順 1（DB に書く）の失敗：503・E-PAGE-003・どの行も変わらない（全部か無しか）／読む口の DB の失敗も 503", async () => {

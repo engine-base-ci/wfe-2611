@@ -9,6 +9,8 @@ import { describe, expect, it } from "vitest";
 import { setupMe, type MeWorld, type P } from "./me.harness.js";
 
 const h = setupMe("me-switch.ts");
+/** 届いた招待の 1 行（試験で読む欄だけ型にする） */
+type Inv = Record<string, unknown> & { id: unknown; inviter_name: unknown; workspace_name: unknown };
 const sw = (p: P, id: string, sid?: string, key?: string) =>
   h.call(p, "POST", `/me/workspaces/${id}/switch`, { body: {}, ...(sid ? { sid } : {}), ...(key ? { key } : {}) });
 const invs = (p: P) => h.call(p, "GET", "/me/invitations");
@@ -196,7 +198,7 @@ describe("K-851 自分に届いた招待（listMyInvitations）", () => {
     expect(r.status, await r.clone().text()).toBe(200);
     expect(r.headers.get("cache-control")).toContain("no-store");
     const d = (await h.json(r)).data!;
-    const list = d["invitations"] as any[];
+    const list = d["invitations"] as [Inv, ...Inv[]];
     expect(list.map((x) => x.id)).toEqual([soon, late]);
     expect(Object.keys(list[0]).sort()).toEqual(["expires_at", "id", "inviter_name", "workspace_name"]);
     expect(typeof list[0].workspace_name).toBe("string");
@@ -218,7 +220,7 @@ describe("K-851 自分に届いた招待（listMyInvitations）", () => {
     await invite(w, w.member.email, { tenant: inside.co.tenantId });
     const keep = await invite(w, w.member.email);
     const d = (await h.json(await invs(w.member))).data!;
-    expect((d["invitations"] as any[]).map((x) => x.id)).toEqual([keep]);
+    expect((d["invitations"] as [Inv, ...Inv[]]).map((x) => x.id)).toEqual([keep]);
     expect(d["total"]).toBe(1);
   });
 
@@ -227,7 +229,7 @@ describe("K-851 自分に届いた招待（listMyInvitations）", () => {
     const w = await h.world();
     const id = await invite(w, `  ${w.member.email.toUpperCase()} `);
     const d = (await h.json(await invs(w.member))).data!;
-    expect((d["invitations"] as any[]).map((x) => x.id)).toEqual([id]);
+    expect((d["invitations"] as [Inv, ...Inv[]]).map((x) => x.id)).toEqual([id]);
   });
 
   it("K851-API-012 ログインのメールが確かめ前：0 件（届いた招待を出さない）", async () => {
@@ -249,7 +251,7 @@ describe("K-851 自分に届いた招待（listMyInvitations）", () => {
     const r = await invs(w.member);
     const text = await r.clone().text();
     for (const bad of ["token", "hash-", w.member.email, w.outsider.id]) expect(text).not.toContain(bad);
-    const list = (await h.json(r)).data!["invitations"] as any[];
+    const list = (await h.json(r)).data!["invitations"] as [Inv, ...Inv[]];
     expect(list[0].inviter_name).toBeNull();
   });
 
@@ -258,7 +260,7 @@ describe("K-851 自分に届いた招待（listMyInvitations）", () => {
     const w = await h.world();
     for (let i = 0; i < 21; i += 1) await invite(w, w.member.email, { expiresHours: 10 + i });
     const d = (await h.json(await invs(w.member))).data!;
-    expect((d["invitations"] as any[]).length).toBe(20);
+    expect((d["invitations"] as [Inv, ...Inv[]]).length).toBe(20);
     expect(d["total"]).toBe(21);
   });
 
@@ -271,7 +273,7 @@ describe("K-851 自分に届いた招待（listMyInvitations）", () => {
     const none2 = await h.f.req("POST", `/me/workspaces/${w.tenantId}/switch`, { body: {} });
     expect(none2.status).toBe(401);
     expect([401, 403]).toContain((await invs(w.stopped)).status);
-    const mine = (await h.json(await invs(w.member))).data!["invitations"] as any[];
+    const mine = (await h.json(await invs(w.member))).data!["invitations"] as [Inv, ...Inv[]];
     expect(mine).toEqual([]);
   });
 
