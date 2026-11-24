@@ -94,12 +94,18 @@ test("K953-UI-002 /inquiry は困ったとき・お知らせの上に小窓「�
 }) => {
   const mk = await mockHelp(page);
   await openAsk(page);
+  // 小窓を開いたときの焦点は 何について（▾ を押す前に見る。押して閉じると焦点は ▾ に戻るので後では確かめにならない）
+  await expect(dlg(page).getByRole("combobox", { name: "何について", exact: true })).toBeFocused();
   await dlg(page).getByRole("combobox", { name: "何について", exact: true }).click();
-  const kinds = await page.getByRole("option").allTextContents();
-  expect(kinds).toEqual(["使い方", "うまく動かない", "お金・プラン", "ほか"]);
+  // 選んでいる行は部品の印「✓」が字に入るので、頭の「✓」を許して比べる（出るまで待つ確かめ）
+  await expect(page.getByRole("option")).toHaveText([
+    /^✓?使い方$/,
+    /^✓?うまく動かない$/,
+    /^✓?お金・プラン$/,
+    /^✓?ほか$/,
+  ]);
   await page.keyboard.press("Escape");
   await expect(dlg(page).getByRole("checkbox")).toBeChecked();
-  await expect(dlg(page).getByRole("combobox", { name: "何について", exact: true })).toBeFocused();
   expect(mk.count("create") + mk.count("upload")).toBe(0);
 });
 

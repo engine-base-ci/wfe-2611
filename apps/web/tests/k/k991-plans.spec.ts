@@ -135,16 +135,13 @@ test.describe("K-991 一覧と作る", () => {
     page,
     baseURL,
   }) => {
-    const m = await open(page, baseURL, ONE, SANO);
+    // 決める人（高本）で開く：作った本人（佐野）だと UN-004 の決まりで見出しが「自分が作った案 ・ …」になる
+    const m = await open(page, baseURL, ONE, ME);
     let submitted = false;
     m.on.proposals = () => ({
       status: 200,
       body: {
-        data: [
-          submitted
-            ? proposalOf({ can_decide: false })
-            : proposalOf({ state: "draft", can_edit: true, can_decide: false }),
-        ],
+        data: [submitted ? proposalOf() : proposalOf({ state: "draft", can_edit: true, can_decide: false })],
       },
     });
     const base = m.on.submit;

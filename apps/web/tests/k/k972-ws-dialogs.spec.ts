@@ -144,7 +144,7 @@ test.describe("K-972 中を見る", () => {
     await btn(page, "中を見る").click();
     const d = dialog(page, "中を見る");
     await d.getByRole("combobox", { name: "見る時間", exact: true }).click();
-    await expect(page.getByRole("option")).toHaveText(["30 分", "1 時間"]);
+    await expect(page.getByRole("option")).toHaveText([/^✓?30 分$/, /^✓?1 時間$/]);
     await page.keyboard.press("Escape");
     await d.getByRole("button", { name: "見るだけで開く", exact: true }).click();
     await expect(
@@ -224,10 +224,10 @@ test.describe("K-972 止める・再開", () => {
     const d = await openStop(page);
     await d.getByRole("combobox", { name: "理由", exact: true }).click();
     await expect(page.getByRole("option")).toHaveText([
-      "請求が払われない",
-      "規約に反する",
-      "危ない使い方をしている",
-      "管理者から頼まれた",
+      /^✓?請求が払われない$/,
+      /^✓?規約に反する$/,
+      /^✓?危ない使い方をしている$/,
+      /^✓?管理者から頼まれた$/,
     ]);
     await page.keyboard.press("Escape");
     await expect(d.getByLabel("止める日", { exact: true })).toHaveValue(jstDay(7));
@@ -322,7 +322,7 @@ test.describe("K-972 お知らせを送る", () => {
     await btn(page, "お知らせを送る").click();
     const d = dialog(page, "お知らせを送る");
     await d.getByRole("combobox", { name: "出す場所", exact: true }).click();
-    await expect(page.getByRole("option")).toHaveText(["画面の上の帯", "お知らせの一覧", "どちらも"]);
+    await expect(page.getByRole("option")).toHaveText([/^✓?画面の上の帯$/, /^✓?お知らせの一覧$/, /^✓?どちらも$/]);
     await page.keyboard.press("Escape");
     await d.getByLabel("題", { exact: true }).fill("請求書の宛名のご確認");
     await d.getByLabel("本文", { exact: true }).fill("宛名を変えました");

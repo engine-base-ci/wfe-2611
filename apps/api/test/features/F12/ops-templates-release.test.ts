@@ -34,7 +34,9 @@ const meetingRecolored = async (): Promise<{ id: string; items: Item[] }> => {
 };
 const offered = async (tenantId: string) => (await t.tenantDist(tenantId, "kind"))?.["offered_version"] ?? null;
 const bells = (tenantId: string) =>
-  t.n("select count(*)::int as n from notifications where tenant_id = $1 and kind_id = 'template.update'", [tenantId]);
+  t.n("select count(*)::int as n from notifications where tenant_id = $1 and event_kind_id = 'template.update'", [
+    tenantId,
+  ]);
 
 describe("K-1010 操作", () => {
   it("K1010-API-001 操作：200・6 欄・browser・ブラウザで操作する・v1.4・passed・下絵の説明", async () => {
@@ -263,6 +265,30 @@ describe("K-1010 新しい版を出す", () => {
     expect((await t.dist("kind")).version).toBe(before);
     expect(await offered(w.tenantId)).toBeNull();
     expect(await bells(w.tenantId)).toBe(0);
+  });
+
+  it("K1010-API-015 仕組みの段の名前と色を変えた版の後に入る会社：その段の印はその行の今の中身の印（手を付けていない）・名前は種まきが直さない", async () => {
+    const state = await t.dist("state");
+    const items = state.items.map((x) =>
+      x.key === "checking"
+        ? { ...x, name: `${x.name}（版 2）`, color_key: x["color_key"] === "amber" ? "plum" : "amber" }
+        : x,
+    );
+    const r = await release(ops, state.id, { items, change_reason: "確認中の名前と色" });
+    expect(r.status).toBe(201);
+    try {
+      const w = await t.ws("段を変えた版の後");
+      const row = await t.row<{ id: string; name: string; template_hash: string }>(
+        "select id, name, template_hash from ticket_stages where tenant_id = $1 and key = 'checking' and deleted_at is null",
+        [w.tenantId],
+      );
+      const before = state.items.find((x) => x.key === "checking")!;
+      expect(row!.name).toBe(before.name);
+      expect(row!.template_hash).toBe(await t.hashOf("state", await t.itemOf("state", row!.id)));
+    } finally {
+      // 共用の DB：後の試験の会社が版 2 で始まらないよう、今の版を戻す（置いた版の行は土台の afterAll が消す）
+      await t.f.admin.query("update distributions set current_version = $2 where id = $1", [state.id, state.version]);
+    }
   });
 
   it("K1010-DB-001 2 層目：会社の人の文脈で app.ops_template_release を直に呼ぶと 42501・PUBLIC は app.ops_operations を呼べない", async () => {
