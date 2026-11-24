@@ -112,8 +112,8 @@ describe("K-1157 元の版の値", () => {
     const r = await t.row<{ a1: boolean; p1: boolean; a2: boolean; p2: boolean }>(
       `select has_function_privilege('kaname_app', 'app.plan_version_terms(uuid, integer)', 'execute') as a1,
               has_function_privilege('public', 'app.plan_version_terms(uuid, integer)', 'execute') as p1,
-              has_function_privilege('kaname_app', 'app.plan_immediate(uuid, integer, integer, integer)', 'execute') as a2,
-              has_function_privilege('public', 'app.plan_immediate(uuid, integer, integer, integer)', 'execute') as p2`,
+              has_function_privilege('kaname_app', 'app.plan_immediate(uuid, integer, integer, integer, date)', 'execute') as a2,
+              has_function_privilege('public', 'app.plan_immediate(uuid, integer, integer, integer, date)', 'execute') as p2`,
     );
     expect([r?.a1, r?.p1, r?.a2, r?.p2]).toEqual([false, false, false, false]);
   });
@@ -126,8 +126,26 @@ describe("K-1157 元の版の値", () => {
     ))!.id;
     try {
       const imm = async (price: number, members: number) =>
-        (await t.row<{ x: boolean }>("select app.plan_immediate($1, 1, $2, $3) as x", [id, price, members]))!.x;
+        (await t.row<{ x: boolean }>(`select app.plan_immediate($1, 1, $2, $3, ${TODAY}) as x`, [id, price, members]))!
+          .x;
       expect([await imm(14000, 10), await imm(16000, 10), await imm(14000, 9)]).toEqual([true, false, false]);
+    } finally {
+      await t.f.admin.query("delete from plan_versions where plan_id = $1", [id]);
+      await t.f.admin.query("delete from plans where id = $1", [id]);
+    }
+  });
+
+  it("K1157-DB-004 人数の上限の無いプラン：plan_version_terms の member_limit は null（0 でない）・price_monthly は 15000", async () => {
+    const id = (await t.row<{ id: string }>(
+      // 消した印つきで置く（共用の DB で同時に流れるほかの試験のプランの一覧に出さない）
+      "insert into plans (tenant_id, key, name, price_monthly, limits, deleted_at) values ($1, $2, $3, 15000, $4, now()) returning id",
+      [OPS_TENANT, `${t.run}-nolimit`.slice(0, 60), "上限の無いプラン", {}],
+    ))!.id;
+    try {
+      expect((await t.row<{ x: unknown }>("select app.plan_version_terms($1, 99) as x", [id]))!.x).toEqual({
+        price_monthly: 15000,
+        member_limit: null,
+      });
     } finally {
       await t.f.admin.query("delete from plan_versions where plan_id = $1", [id]);
       await t.f.admin.query("delete from plans where id = $1", [id]);
@@ -179,6 +197,42 @@ describe("K-1157 影響の口", () => {
       (await nextMonthDay()).slice(0, 7),
       biz.price,
     ]);
+  });
+
+  it("K1157-API-011 値上げを決めて効いた後に影響を見ても、決めた日の値で：immediate false・existing_from は版の行の月・その会社の now_price 15000・売上の差は行の和で 3,000 以上", async () => {
+    await dropVersions("team");
+    const old = await t.ws("決めて効いた後のチーム");
+    await t.f.admin.query("update subscriptions set started_at = now() - interval '200 days' where tenant_id = $1", [
+      old.tenantId,
+    ]);
+    const base = await t.plan("team");
+    const id = await t.proposal({
+      plan: "team",
+      by: proposer,
+      state: "waiting",
+      price: 18000,
+      members: base.members,
+      days: 90,
+    });
+    await decide(id);
+    // 決めた日を 150 日前に置き直し、版の行をその日に決めた形（変わる月は今日より前＝いまの顧客に効いた後）にする
+    await t.f.admin.query("update ops_plan_proposals set decided_at = now() - interval '150 days' where id = $1", [id]);
+    await t.f.admin.query(
+      `update plan_versions set released_at = now() - interval '150 days',
+              existing_from = app.plan_existing_from('after_days', 90, false, (${TODAY} - interval '150 days')::date)
+        where plan_id = $1 and version = $2`,
+      [base.id, base.version + 1],
+    );
+    const ef = (await versionRow(base.id, base.version + 1))!.ef!;
+    expect(ef <= (await t.row<{ d: string }>(`select to_char(${TODAY}, 'YYYY-MM-DD') as d`))!.d).toBe(true);
+    const d = await impactOf(id);
+    expect([d["immediate"], d["existing_from"]]).toEqual([false, ef.slice(0, 7)]);
+    const row = rowOf(d, old.tenantId);
+    expect([row["now_price"], row["after_price"]]).toEqual([15000, 18000]);
+    const live = ((d["by_workspace"] ?? []) as Record<string, unknown>[]).filter((x) => x["stopped"] !== true);
+    const sum = live.reduce((a, x) => a + Number(x["after_price"]) - Number(x["now_price"]), 0);
+    expect(d["monthly_revenue_diff"]).toBe(sum);
+    expect(sum).toBeGreaterThanOrEqual(3000);
   });
 });
 
