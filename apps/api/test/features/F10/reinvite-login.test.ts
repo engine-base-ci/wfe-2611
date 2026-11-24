@@ -1,7 +1,7 @@
 // K-852「外された人が招待から戻る」（口と DB）の単体の試験（D-154.88・D-154.89・D-154.86・D-154.87・D-154.85・D-154.26・D-154.41）。
 //   ログインの口（パスワード・6 けた）は、体の invitation（招待のリンクの印）が本人宛てで使え、本人が止められていないときだけ、使える会社が無い人にもログインの印を渡す。
 //   パスキーの道は、確かめの要求の頭 x-kaname-invitation の印を部品の hook が同じ判定で見る。招いた会社がその人を外した会社かどうかは問わない（別の会社の初めての招待でも開ける）。
-//   その印はその招待の下見と参加の口だけで本人と見る（会社の口は 401）。参加の関数 app.join_invitation が外した人の同じ行を生き返らせ、30 日の内の兼務と役割を戻す。
+//   その印は本人宛ての使える招待の下見と参加の口だけで本人と見る（会社の口は 401・印はどの招待で開けたかを覚えない）。参加の関数 app.join_invitation が外した人の同じ行を生き返らせ、30 日の内の兼務と役割を戻す。
 //   止められている人（使える会社で止められている／どこかの会社で止めたまま外された）・招待の印の無いログインは今のまま断る。
 // 名前の頭の行 ID（K852-API-…）は 11_tickets/K-852.md の表に 1 対 1 で結ぶ。土台は F2/invite.harness.ts（K-331・本番と同じ bootApi・本物の DB・本物のログインの部品）。
 // 外した印は K-849 の app.member_erase と同じ形を DB に直に置く（members.deleted_at・所属の status left・グループの所属の行に同じ時刻の消した印・セッションの失効）。
@@ -327,22 +327,32 @@ describe("K-852 招待の下見と参加：招待の印つきのログインの�
     });
   });
 
-  it("K852-API-013 その印で別の招待（本人宛て・別の会社）の下見と参加：下見の signed_in は null（ログインしていない人と同じ）・参加は 422・E-VAL-007（ログインしていない人の新しいアカウントの道に落ち、名前が無い。ログインの印は渡された招待だけに効く）", async () => {
+  it("K852-API-013 その印で (1) 別の会社の本人宛ての使える招待の下見と参加：signed_in は本人・参加 201・workspace_id はその会社（印はどの招待で開けたかを覚えない・D-154.88）。外した行は消えたまま (2) 本人宛てでない招待の下見：signed_in は null", async () => {
     const host = await h.owner("h013");
     const other = await h.owner("h013-other");
     const b = await joinNew(host, "b013");
+    await addEntry(b.userId);
     await removed(b.memberId);
     const inv = await h.invite(host, { email: b.email });
     const inv2 = await h.invite(other, { email: b.email });
+    const notMine = await h.invite(other, { email: h.email("not-mine-013") });
     const t = String((await signInWith(b.email, inv.token)).body.data!["token"]);
+    const q = await h.preview(notMine.token, { headers: h.bearer(t) });
+    expect(q.status).toBe(200);
+    expect((await h.json(q)).data!["signed_in"], "本人宛てでない招待ではログインしていない人と同じ").toBeNull();
     const p = await h.preview(inv2.token, { headers: h.bearer(t) });
     expect(p.status).toBe(200);
-    expect((await h.json(p)).data!["signed_in"]).toBeNull();
+    expect((await h.json(p)).data!["signed_in"]).toEqual({
+      email: b.email.toLowerCase(),
+      email_matches: true,
+      already_member: false,
+    });
     const r = await h.accept(inv2.token, {}, { headers: h.bearer(t) });
-    expect(r.status, "その印では別の招待に今のアカウントで参加できない（新しいアカウントの道に落ち、名前が無いので 422）").toBe(422);
-    expect((await h.json(r))["code"]).toBe("E-VAL-007");
-    expect((await h.row(inv2.id)).accepted_member_id).toBeNull();
-    expect(await aliveCount(b.memberId)).toBe(0);
+    expect(r.status, await r.clone().text()).toBe(201);
+    expect((await h.json(r)).data!["workspace_id"]).toBe(other.tenantId);
+    expect((await h.row(inv2.id)).accepted_member_id).not.toBeNull();
+    expect((await h.row(inv.id)).accepted_member_id, "使わなかった招待は使われないまま").toBeNull();
+    expect(await aliveCount(b.memberId), "外した会社の行は消えたまま").toBe(0);
   });
 
   it("K852-API-014 その招待に今のアカウントで参加：201・workspace_id は招いた会社。外す前と同じ会社の人の行が生き返り、その印の sessions の行が 1 つでその会社・会社の口が 200（入り方を 1 つ持つ人なので付けるまで進めない印は立たない）", async () => {
@@ -528,6 +538,21 @@ describe("K-852 参加で 30 日の内の兼務と役割を戻す（D-154.26・D
     expect(await membershipsOf(b.memberId)).toEqual([]);
     expect((await h.row(inv.id)).accepted_member_id).toBeNull();
     expect((await ticketKinds(t0)).status).toBe(200);
+  });
+
+  it("K852-API-030 ほかの会社を持つ人が会社 X で止めたまま外され、別の会社 Y から招かれて、招待の印なしでログインし今のアカウントで参加：ログイン 201・参加 201・workspace_id は Y・X の行は消えたまま（止めはその会社の中だけ・PM の決め D-154.89）", async () => {
+    const x = await h.owner("h030-x");
+    const y = await h.owner("h030-y");
+    const b = await joinCurrent(x, "b030");
+    await h.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [b.memberId, x.memberId]);
+    await removed(b.memberId, "10 days");
+    const inv = await h.invite(y, { email: b.email });
+    const s = await signInWith(b.email);
+    expect(s.status, JSON.stringify(s.body)).toBe(201);
+    const r = await h.accept(inv.token, {}, { headers: h.bearer(String(s.body.data!["token"])) });
+    expect(r.status, await r.clone().text()).toBe(201);
+    expect((await h.json(r)).data!["workspace_id"]).toBe(y.tenantId);
+    expect(await aliveCount(b.memberId), "X の止めたままの行は生き返らせない").toBe(0);
   });
 });
 

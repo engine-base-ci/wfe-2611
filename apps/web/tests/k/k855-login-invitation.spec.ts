@@ -206,14 +206,14 @@ async function mockPasskey(page: Page): Promise<{ optionsHeads: (string | undefi
   });
   return got;
 }
-/** Chrome の仮の認証器（この PC・internal）に鍵を 1 つ置く */
-async function authenticator(page: Page): Promise<void> {
+/** Chrome の仮の認証器に鍵を 1 つ置く。internal ＝この PC・usb ＝この PC の外（スマホや鍵と同じ cross-platform） */
+async function authenticator(page: Page, transport: "internal" | "usb" = "internal"): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("WebAuthn.enable");
   const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: {
       protocol: "ctap2",
-      transport: "internal",
+      transport,
       hasResidentKey: true,
       hasUserVerification: true,
       isUserVerified: true,
@@ -270,4 +270,19 @@ test("K855-UI-008 X だけに入っていて外された人 × 別の会社 Y �
   expect(sent[0]).toMatchObject({ email: me.email, invitation: t });
   expect(await tokenOf(page)).toBeTruthy();
   await expect(page.getByRole("button", { name: MSG.join, exact: true })).toBeVisible();
+});
+
+test("K855-UI-009 この PC の外の認証器（仮の認証器 usb）で入る × next=/invite/<印>：確かめの要求 1 回の頭 x-kaname-invitation が <印>・「入れました」の段を出さずに /invite/<印> へ移る", async ({
+  page,
+  baseURL,
+}) => {
+  await guard(page);
+  const got = await mockPasskey(page);
+  await authenticator(page, "usb");
+  const t = randomBytes(24).toString("base64url");
+  await page.goto(`${local(baseURL)}/login?next=${encodeURIComponent(`/invite/${t}`)}`);
+  await page.locator('[data-act="passkey"]').click();
+  await page.waitForURL((u) => u.pathname === `/invite/${t}`);
+  expect(got.verifyHeads).toEqual([t]);
+  await expect(page.getByRole("heading", { name: "入れました" })).toHaveCount(0);
 });
