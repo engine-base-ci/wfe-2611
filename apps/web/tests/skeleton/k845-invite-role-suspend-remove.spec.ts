@@ -16,6 +16,11 @@ import { Mailbox, type Mail } from "../_lib/mailbox";
 import { newcomer, ownIp, type Newcomer } from "../_lib/newcomer";
 import { asPerson, pairedPc, ticketOf, type TicketSections } from "../_lib/prep";
 import type { TestPc } from "../_lib/test-pc";
+// 足すグループ・引き継ぎ先の ▾ は部品 components/k の Select（Base UI・素の <select> は無い）。招くの小窓のグループ・役割は素の <select>
+async function pick(page: Page, sel: Locator, label: string): Promise<void> {
+  await sel.click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+}
 
 const box = new Mailbox();
 const ctxs: BrowserContext[] = [];
@@ -245,7 +250,7 @@ test("K845-M1-02 役割を変える × 違う層のマネージャーを兼ね�
   await stepFresh(s.a.memberId);
   await page.goto(`/members/${s.c.memberId}?do=also`);
   const also = page.getByRole("dialog", { name: "兼ねるグループを足す・外す", exact: true });
-  await also.getByLabel("足すグループ", { exact: true }).selectOption({ label: G.tokyo });
+  await pick(page, also.getByRole("combobox", { name: "足すグループ", exact: true }), G.tokyo);
   const saved = answered(page, "PATCH", /^\/api\/v1\/members\/[^/]+\/groups$/);
   await also.getByRole("button", { name: "本人確認して保存する", exact: true }).click();
   expect((await saved).status(), "兼ねるグループを足す口が受ける").toBe(200);
@@ -274,7 +279,7 @@ test("K845-M1-03 別の部署に作業員として兼ねる：佐藤さんに経
   await stepFresh(s.a.memberId);
   await page.goto(`/members/${s.b.memberId}?do=also`);
   const also = page.getByRole("dialog", { name: "兼ねるグループを足す・外す", exact: true });
-  await also.getByLabel("足すグループ", { exact: true }).selectOption({ label: G.acct });
+  await pick(page, also.getByRole("combobox", { name: "足すグループ", exact: true }), G.acct);
   const saved = answered(page, "PATCH", /^\/api\/v1\/members\/[^/]+\/groups$/);
   await also.getByRole("button", { name: "本人確認して保存する", exact: true }).click();
   expect((await saved).status()).toBe(200);
@@ -360,9 +365,9 @@ test("K845-M1-05 外す前：佐藤さんの営業部のチケットが承認待
   const d = page.getByRole("dialog", { name: `${s.b.name} さんをワークスペースから外す`, exact: true });
   await expect(d).toContainText("担当しているチケット 2 件の引き継ぎ先");
   await expect(
-    d.getByLabel("全部の引き継ぎ先", { exact: true }).locator("option:checked"),
+    d.getByRole("combobox", { name: "全部の引き継ぎ先", exact: true }),
     "初めの選びは主のグループのマネージャー（D-154.54）",
-  ).toHaveText(s.c.name);
+  ).toContainText(s.c.name);
   await expect(d).toContainText("外す前に取り消される");
   const first = answered(page, "POST", /^\/api\/v1\/members\/[^/]+\/remove$/);
   await d.getByRole("button", { name: "本人確認して外す", exact: true }).click();
