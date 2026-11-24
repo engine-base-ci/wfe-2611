@@ -16734,7 +16734,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '500':
+        '503':
           description: E-PAGE-003
           content:
             application/json:
@@ -16748,12 +16748,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           description: RATE_LIMITED
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '503':
-          description: E-PAGE-003
           content:
             application/json:
               schema:
@@ -16885,7 +16879,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '500':
+        '503':
           description: E-PAGE-003
           content:
             application/json:
@@ -16893,12 +16887,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           description: RATE_LIMITED
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '503':
-          description: E-PAGE-003
           content:
             application/json:
               schema:
@@ -16969,12 +16957,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           description: E-AUTH-002／RATE_LIMITED
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: E-PAGE-003
           content:
             application/json:
               schema:
@@ -17131,7 +17113,7 @@ paths:
           x-unexpressible-422:
           - 漏れたことのあるパスワード（E-VAL-011）
           - 制御文字・NFKC で形や長さが変わるメール・名前・会社名
-        '500':
+        '503':
           description: E-PAGE-003
           content:
             application/json:
@@ -17145,12 +17127,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           description: RATE_LIMITED
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '503':
-          description: E-PAGE-003
           content:
             application/json:
               schema:
@@ -17522,7 +17498,7 @@ paths:
                 $ref: '#/components/schemas/Error'
           x-unexpressible-422:
           - 無い版の ID（版の ID の在りか）
-        '500':
+        '503':
           description: E-PAGE-003
           content:
             application/json:
@@ -17536,12 +17512,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           description: RATE_LIMITED
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '503':
-          description: E-PAGE-003
           content:
             application/json:
               schema:
@@ -17615,7 +17585,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '500':
+        '503':
           description: E-PAGE-003
           content:
             application/json:
@@ -17623,12 +17593,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           description: RATE_LIMITED
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '503':
-          description: E-PAGE-003
           content:
             application/json:
               schema:
@@ -17699,12 +17663,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           description: E-AUTH-014／RATE_LIMITED
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: E-PAGE-003
           content:
             application/json:
               schema:
@@ -42904,6 +42862,19 @@ paths:
                       next_cursor:
                         type: string
                         nullable: true
+                      counts:
+                        type: object
+                        properties:
+                          overdue:
+                            type: integer
+                          today:
+                            type: integer
+                          assigned:
+                            type: integer
+                          ai:
+                            type: integer
+                          approve:
+                            type: integer
         '401':
           description: UNAUTHENTICATED
           content:
