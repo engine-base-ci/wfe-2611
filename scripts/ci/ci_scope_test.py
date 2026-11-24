@@ -961,11 +961,11 @@ class RerunTest(Base):
     R1 = "apps/x/test/r1.test.ts"
     R2 = "apps/x/test/r2.test.ts"
 
-    def go(self, base: str | None = None, scope: str = "auto", rerun: str | None = None, since: str | None = None) -> dict:
+    def go(self, base: str | None = None, scope: str = "auto", rerun: str | None = None, since: str | None = None, rules: dict | None = None) -> dict:
         def lt(files: list[str]) -> dict[str, list[str]]:
             return {f: list(self.LT.get(f, [])) for f in files}
         kw = {k: v for k, v in (("rerun", rerun), ("since", since)) if v is not None}
-        return ci_scope.plan(str(self.r.dir), base or self.r.base, "HEAD", scope, rules=RULES, tickets_dir=str(self.r.dir / "11_tickets"),
+        return ci_scope.plan(str(self.r.dir), base or self.r.base, "HEAD", scope, rules=rules or RULES, tickets_dir=str(self.r.dir / "11_tickets"),
                              list_tests=lt, db_tests=lambda: ["packages/a/test/rows.test.ts"], **kw)
 
     def two_rounds(self, affects: list[str] | None = None, tests: str | None = None, ci_wide: list[str] | None = None, **extra: str) -> str:
@@ -979,20 +979,30 @@ class RerunTest(Base):
         return since
 
     def test_K1156_RR_001_ticket_tests_only_files_with_red_rows(self) -> None:
-        since = self.two_rounds()
-        p = self.go(rerun="K1-RR-001", since=since)
+        r6 = "apps/x/test/r6.test.ts"
+        since = self.two_rounds(tests=f"[{self.R1}, {self.R2}, {r6}]", **{"apps__x__test__r6.test.ts": 'test("K1-M2-003 中の段に数字", () => {});\n'})
+        p = self.go(rerun="K1-RR-001 K1-M2-003", since=since)   # ci.py は空白区切りで渡す
         self.assertIn(self.R1, p["unit_files"], p["reasons"])
+        self.assertIn(r6, p["unit_files"])
         self.assertNotIn(self.R2, p["unit_files"])
         self.assertEqual((p["errors"], p["mismatches"]), ([], []))
+        self.assertIn(f"赤を直した回：rerun 2 行・since {since[:10]}", "\n".join(p["reasons"]))
 
     def test_K1156_RR_002_related_by_since_diff(self) -> None:
         since = self.two_rounds()
         p = self.go(rerun="K1-RR-001", since=since)
         self.assertEqual(p["unit_files"], sorted(["apps/x/test/main.test.ts", self.R1]), p["reasons"])
         self.assertNotIn("apps/w/test/page.test.ts", p["unit_files"])   # base→since だけで変えた page.ts の試験は流さない
+        self.assertEqual(p["jobs"], {"unit": True, "database": False, "web": False})   # w の組（database・web）は base→since だけで変えた
+        self.assertEqual(p["coverage_args"], ["--coverage.include=apps/x/src/main.ts"])
         q = self.go()
         for f in ("apps/w/test/page.test.ts", self.R2, self.R1, "apps/x/test/main.test.ts"):
             self.assertIn(f, q["unit_files"], f)
+        self.assertTrue(q["jobs"]["database"] and q["jobs"]["web"])
+        self.assertIn("--coverage.include=apps/w/src/page.ts", q["coverage_args"])
+        gated = {**RULES, "gates": {"36": ["apps/w/**"]}}   # 重い検査も since の差分で選ぶ
+        self.assertEqual(self.go(rerun="K1-RR-001", since=since, rules=gated)["gates"], [])
+        self.assertEqual(self.go(rules=gated)["gates"], ["36"])
 
     def test_K1156_RR_003_range_check_stays_on_base(self) -> None:
         since = self.two_rounds(affects=["x"])
@@ -1006,16 +1016,17 @@ class RerunTest(Base):
     def test_K1156_RR_004_empty_inputs_same_as_before(self) -> None:
         self.two_rounds()
         a, b = self.go(), self.go(rerun="", since="")
-        for k in ("unit_files", "jobs", "gates", "reasons", "base", "errors", "mismatches", "unit_shards", "py_tests"):
-            self.assertEqual(a[k], b[k], k)
+        self.assertEqual(a, b)   # 答えの全体
+        self.assertEqual(ci_scope.outputs(a), ci_scope.outputs(b))   # GITHUB_OUTPUT に書く値
 
     def test_K1156_RR_005_one_input_only_does_not_narrow(self) -> None:
         since = self.two_rounds()
-        want = self.go()["unit_files"]
+        want = self.go()
         for label, kw in {"rerun だけ": dict(rerun="K1-RR-001"), "since だけ": dict(since=since)}.items():
             with self.subTest(label):
                 p = self.go(**kw)
-                self.assertEqual(p["unit_files"], want, label)
+                self.assertEqual(p, want, label)
+                self.assertEqual(ci_scope.outputs(p), ci_scope.outputs(want), label)
                 self.assertIn(self.R2, p["unit_files"])
                 self.assertIn("apps/w/test/page.test.ts", p["unit_files"])
                 self.assertEqual(p["errors"], [], label)
@@ -1046,14 +1057,36 @@ class RerunTest(Base):
     def test_K1156_RR_009_row_id_forms_and_edges(self) -> None:
         r3, r4, r5 = "apps/x/test/r3.test.ts", "scripts/ci/r4_test.py", "scripts/ci/r5_test.py"
         since = self.two_rounds(tests=f"[{self.R1}, {r3}, {r4}, {r5}]", ci_wide=["ci"], **{
-            "apps__x__test__r1.test.ts": 'test("test_K1_RR_001 _ の形だけ", () => {});\n',
-            "apps__x__test__r3.test.ts": 'test("K1-RR-0012 別の行", () => {});\n',
-            "scripts__ci__r4_test.py": "def test_x():\n    pass  # K1-RR-001\n",
+            "apps__x__test__r1.test.ts": 'test("test_K1_RR_001_name", () => {});\n',
+            "apps__x__test__r3.test.ts": 'test("K1-RR-0012 別の行", () => {});\ntest("test_K1_RR_0012_x", () => {});\n',
+            "scripts__ci__r4_test.py": "def test_K1_RR_001_x():\n    pass\n",
             "scripts__ci__r5_test.py": "def test_y():\n    pass  # K1-RR-002\n"})
         p = self.go(rerun="K1-RR-001", since=since)
         self.assertIn(self.R1, p["unit_files"], p["reasons"])
         self.assertNotIn(r3, p["unit_files"])
         self.assertEqual(p["py_tests"], [r4])
+
+    def test_K1156_RR_013_red_row_in_no_file_is_reported(self) -> None:
+        since = self.two_rounds()
+        p = self.go(rerun="K1-RR-009", since=since)
+        self.assertEqual(p["errors"], [], p["reasons"])
+        self.assertTrue(any("K1-RR-009" in r for r in p["reasons"]), p["reasons"])
+        self.assertNotIn(self.R1, p["unit_files"])
+        self.assertNotIn(self.R2, p["unit_files"])
+
+    def test_K1156_RR_014_db_range_by_since_diff(self) -> None:
+        since = self.two_rounds(affects=["a", "w", "x"], ci_wide=["db"], **{"packages__a__migrations__0002_sql": "select 2;\n",
+                                                                         "packages__a__src__index_ts": MIG2})
+        p = self.go(rerun="K1-RR-001", since=since)
+        self.assertEqual(p["errors"], [], p["reasons"])
+        self.assertFalse(p["db_range"])
+        self.assertEqual(p["migration_files"], [])
+        self.assertFalse(p["jobs"]["database"])
+        self.assertNotIn("packages/a/test/rows.test.ts", p["unit_files"])
+        q = self.go()
+        self.assertTrue(q["db_range"])
+        self.assertEqual(q["migration_files"], ["packages/a/migrations/0002.sql"])
+        self.assertTrue(q["jobs"]["database"])
 
     def test_K1156_RR_010_main_and_github_output(self) -> None:
         since = self.r.commit("K-1 test: 前の回", **{"apps__x__test__r1.test.ts": 'test("K1-RR-001", () => {});\n',
