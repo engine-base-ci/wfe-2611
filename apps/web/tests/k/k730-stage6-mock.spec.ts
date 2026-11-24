@@ -297,7 +297,7 @@ test("K730-UI-010 画面：承認の後の実行が running（PC が開いてい
   await expect(band.getByRole("link", { name: "PC をつなぐ", exact: true })).toHaveAttribute("href", "/setup/bridge");
 });
 
-test("K730-UI-011 画面：承認待ちの一覧（1440）に札「すべて 3」（押された形）・「AI の成果物」・「渡された」、並べ替えの字、［選んだものをまとめて承認］［決めた履歴］、見出しの［続けて裁く（3 件）］が在る。375 のスマホのカードにも札「すべて 3」が在る", async ({
+test("K730-UI-011 画面：承認待ちの一覧（1440）に札「すべて 3」（押された形）・「AI の成果物」・「渡された」、並べ替えの字、［決めた履歴］、見出しの［続けて裁く（3 件）］が在る。375 のスマホのカードにも札「すべて 3」が在る", async ({
   page,
 }) => {
   await mockApi(page);
@@ -308,8 +308,7 @@ test("K730-UI-011 画面：承認待ちの一覧（1440）に札「すべて 3�
   await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
   for (const c of ["AI の成果物", "渡された"]) await expect(chips.filter({ hasText: c })).toHaveCount(1);
   await expect(list.getByText(/期限の近い順/)).toBeVisible();
-  for (const n of ["選んだものをまとめて承認", "決めた履歴"])
-    await expect(list.getByRole("button", { name: n, exact: true })).toBeVisible();
+  await expect(list.getByRole("button", { name: "決めた履歴", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "続けて裁く（3 件）", exact: true })).toBeVisible();
   await openQueue(page, 375);
   const mobile = page.getByRole("region", { name: "承認待ちの一覧（スマホ）", exact: true });

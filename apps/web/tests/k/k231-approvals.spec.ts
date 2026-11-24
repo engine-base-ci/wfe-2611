@@ -81,7 +81,7 @@ test("K231-UI-003 カードは 1 つ（白・線 #DDE2E9・角丸 8）に、道�
   await expect(page.locator("#k-main caption")).toHaveCount(0);
 });
 
-test("K231-UI-004 K63-UI-089 K63-UI-090 K63-UI-091 K63-UI-092 K63-UI-093 K63-UI-094 K63-UI-095 K63-UI-096 K63-UI-097 道具の行：絞り込みの札（すべて 3 は今いる・AI の成果物・渡された が在る）・並べ替え・選んだものをまとめて承認 と 決めた履歴が在る（札の数と押した後・並べ替えの字は段 6 の K-749・K-751・K-769 の差し込み口・K-730）", async ({
+test("K231-UI-004 K63-UI-089 K63-UI-090 K63-UI-091 K63-UI-092 K63-UI-093 K63-UI-094 K63-UI-095 K63-UI-096 K63-UI-097 道具の行：絞り込みの札（すべて 3 は今いる・AI の成果物・渡された が在る）・並べ替え・決めた履歴が在る（札の数と押した後・並べ替えの字・まとめて承認のボタンの字は段 6 の K-749・K-751・K-769 の差し込み口・K-730）", async ({
   page,
 }) => {
   await mockApi(page);
@@ -92,8 +92,7 @@ test("K231-UI-004 K63-UI-089 K63-UI-090 K63-UI-091 K63-UI-092 K63-UI-093 K63-UI-
   await expect(chips.nth(0)).toHaveAttribute("aria-pressed", "true");
   for (const n of ["AI の成果物", "渡された"]) await expect(chips.filter({ hasText: n })).toHaveCount(1);
   await expect(tools).toContainText("期限の近い順");
-  for (const n of ["選んだものをまとめて承認", "決めた履歴"])
-    await expect(tools.getByRole("button", { name: n })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "決めた履歴" })).toBeVisible(); // まとめて承認のボタンの字は段 6 の K-769
 });
 
 test("K231-UI-005 K63-UI-098 表の列：選ぶ・決めること・種別・番号・題名・誰から・確認・期限・その場で決める。見出しの「まとめて選べるものをすべて選ぶ」は押せない", async ({
