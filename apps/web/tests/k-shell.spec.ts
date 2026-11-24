@@ -60,7 +60,7 @@ test("KN105-004 左のバーを畳むと 56 のレールになり、開き直し
   await expect.poll(() => nav.evaluate((e) => e.getBoundingClientRect().width)).toBe(216);
 });
 
-test("KN105-005 上の帯：いまの場所・探す・知らせの数・自分のメニュー（設定と見た目）", async ({ page }) => {
+test("KN105-005 上の帯：いまの場所・探す・お知らせの数・自分のメニュー（設定と見た目）", async ({ page }) => {
   await open(page, 1440);
   const crumbs = page.getByRole("navigation", { name: "いまの場所" });
   await expect(crumbs.getByRole("link", { name: "チケット" })).toHaveAttribute("href", "/tickets");
@@ -72,7 +72,7 @@ test("KN105-005 上の帯：いまの場所・探す・知らせの数・自分�
   await box.fill("請求");
   await box.press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "「請求」を探す" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "知らせ（3 件）" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "お知らせ（3 件）" })).toBeVisible();
   await page.getByRole("button", { name: "自分のメニュー" }).click();
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem", { name: "自分の設定" })).toBeVisible();

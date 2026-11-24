@@ -117,7 +117,7 @@ row(R["KSC-02-002"], async (page) => {
 });
 row(R["KSC-02-003"], async (page) => {
   await open(page);
-  await bar(page).getByRole("button", { name: "知らせ（3 件）" }).click();
+  await bar(page).getByRole("button", { name: "お知らせ（3 件）" }).click();
   await expect(toast(page, "知らせを開く（見本）")).toBeVisible();
 });
 row(R["KSC-02-004"], async (page) => {
