@@ -342,7 +342,8 @@ test("K752-UI-019 差し戻す口の失敗：503 なら差し戻す小窓の中�
   await dlg.getByRole("textbox", { name: "差し戻す理由", exact: true }).fill("宛名が違う");
   await dlg.getByRole("button", { name: /^差し戻す/ }).click();
   await expect(page.locator("body")).toContainText(msg("E-PAGE-003").split("。")[0]!);
-  await expect(pos(page)).toHaveText("1 / 3 件");
+  // 差し戻す小窓が開いている間は層が aria-hidden になるので、位置の字は層の役割を通さずに見る
+  await expect(page.locator(".k-more-focus-pos")).toHaveText("1 / 3 件");
   m.on.ret = () => ({ status: 409, body: { error: "conflict", code: "E-CONF-003", message: MSG.decided } });
   await dlg.getByRole("button", { name: /^差し戻す/ }).click();
   await expect(focus(page)).toContainText(MSG.decided);
