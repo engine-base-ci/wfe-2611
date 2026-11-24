@@ -109,3 +109,28 @@ describe("K-782 作る画面の AI と話せる人", () => {
     expect(await h.json(r)).toMatchObject({ error: "not_found", code: "NOT_FOUND" });
   });
 });
+
+describe("K-782 作る権限の判定が落ちたとき", () => {
+  it("K782-API-007 手順 1（DB に書く）の失敗：作る権限の判定（has_permission）が例外：始める口は 503・E-PAGE-003・会話・証跡が増えない（作る権限があると見なさない）", async () => {
+    const w = await h.world("k782-007");
+    await h.pc(w.me);
+    const def = (
+      await h.f.admin.query<{ d: string }>(
+        "select pg_get_functiondef('public.has_permission(uuid, text, uuid, text)'::regprocedure) as d",
+      )
+    ).rows[0]!.d;
+    const before = await shot(w);
+    await h.f.admin
+      .query(`create or replace function public.has_permission(uid uuid, target_kind text, scope uuid, ability text)
+      returns boolean language plpgsql stable security definer set search_path = public, app as $$
+      begin raise exception 'k782 の試験の失敗'; end $$`);
+    try {
+      const r = await start(w.me);
+      expect(r.status, await r.clone().text()).toBe(503);
+      expect((await h.json(r)).code).toBe("E-PAGE-003");
+    } finally {
+      await h.f.admin.query(def);
+    }
+    expect(await shot(w)).toEqual(before);
+  });
+});
