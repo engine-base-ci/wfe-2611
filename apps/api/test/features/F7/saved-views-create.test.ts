@@ -223,8 +223,9 @@ describe("K-475 検索条件を保存する（createSavedView・本物の DB）"
   });
 
   it("K475-API-013 グループの全員に見せて保存：201・同じグループの同僚の一覧に出る・別のグループの席の人には出ない。並び・まとめ方・列は filters・columns の中身のまま返る", async () => {
-    const p = await freshPerson("見せて保存する人");
-    const filters = { view: "mine", sort: "due", group_by: "assignee", stage: ["todo", "doing"] };
+    // 見せるグループ g1 が見える席（g1 の席）の人が保存する。filters の値は文字・数・真偽か 1 段の入れ物（配列は値に使えない・K475-API-019）
+    const p = await freshPerson("見せて保存する人", W.g1);
+    const filters = { view: "mine", sort: "due", group_by: "assignee", stage: "todo,doing" };
     const columns = ["title", "due_on", "assignee"];
     const r = await createView(p, {
       name: "営業の今週",
@@ -315,7 +316,7 @@ describe("K-475 検索条件を保存する（createSavedView・本物の DB）"
     expect(await viewsOf(p)).toBe(0);
   });
 
-  it("K475-API-018 見せるグループが見えない・無い：別のグループの席の人／別の会社のグループ／無い uuid／消したグループは 404 E-VWS-004（欄 scope_id・自分だけの保存に付けた scope_id も同じ）。何も書かない", async () => {
+  it("K475-API-018 見せるグループが見えない・無い：別のグループの席の人／別の会社のグループ／無い uuid／消したグループは 404 E-VWS-004（欄なし・scope_id・自分だけの保存に付けた scope_id も同じ）。何も書かない", async () => {
     const p = await freshPerson("g2 の席の人", W.g2);
     const gone = (
       await one<{ id: string }>(
@@ -330,7 +331,10 @@ describe("K-475 検索条件を保存する（createSavedView・本物の DB）"
         expect(r.status, `${share} ${scope_id}`).toBe(404);
         const j = await json(r);
         expect([j["code"], j["message"]]).toEqual([VWS_NO_SCOPE, TEXT[VWS_NO_SCOPE]]);
-        expect(fields(j)).toEqual(["scope_id"]);
+        // 404 は欄なし（在るかを漏らさない・控え帳 2026-11-20 20:50・2026-11-21 01:15）
+        expect(fields(j)).toEqual([]);
+        expect(j["details"]).toBeUndefined();
+        expect(j["field"]).toBeUndefined();
       }
     }
     const bad = await createView(p, { name: "形違い", scope_id: "not-a-uuid" });
@@ -514,7 +518,7 @@ describe("K-475 検索条件を保存する（createSavedView・本物の DB）"
   });
 
   it("K475-API-027 証跡：保存すると証跡 saved_views.create（関門 C2）が 1 つ残り、中身は share だけで名前・条件は入らない。一覧を開いても証跡は増えない", async () => {
-    const p = await freshPerson("証跡の人");
+    const p = await freshPerson("証跡の人", W.g1); // g1 が見える席（見えないグループは 404・K475-API-018）
     const before = await num("select count(*) as n from audit_events where actor_member_id = $1", [p.id]);
     const r = await createView(p, {
       name: "証跡に名前を残さない",
@@ -541,7 +545,7 @@ describe("K-475 検索条件を保存する（createSavedView・本物の DB）"
     expect(await num("select count(*) as n from audit_events where actor_member_id = $1", [p.id])).toBe(before + 1);
   });
 
-  it("K475-API-028 失敗（手順 S2：証跡を書く）：証跡を書く所で DB が落ちると 500。条件の行は 1 つも残らない（1 つの取引）。戻れば同じ名前でもう一度保存できる", async () => {
+  it("K475-API-028 失敗（手順 S2：証跡を書く）：証跡を書く所で DB が落ちると 503。条件の行は 1 つも残らない（1 つの取引）。戻れば同じ名前でもう一度保存できる", async () => {
     const p = await freshPerson("壊れる人");
     await f.admin.query(`create or replace function public.k475_boom() returns trigger language plpgsql as $$
       begin
@@ -558,7 +562,7 @@ describe("K-475 検索条件を保存する（createSavedView・本物の DB）"
       const logs = await captureLogs(async () => {
         status = (await createView(p, { name: "壊れる", filters: { q: "秘密の言葉" } })).status;
       });
-      expect(status).toBe(500);
+      expect(status).toBe(503);
       expect(logs).not.toContain("秘密の言葉");
       expect(await viewsOf(p)).toBe(0);
     } finally {
@@ -568,7 +572,7 @@ describe("K-475 検索条件を保存する（createSavedView・本物の DB）"
     expect((await createView(p, { name: "壊れる" })).status).toBe(201);
   });
 
-  it("K475-API-029 失敗（手順 S1：DB に書く）：条件の行を入れる所で DB が落ちると 500。行も証跡も 1 つも残らない。戻れば同じ名前でもう一度保存できる", async () => {
+  it("K475-API-029 失敗（手順 S1：DB に書く）：条件の行を入れる所で DB が落ちると 503。行も証跡も 1 つも残らない。戻れば同じ名前でもう一度保存できる", async () => {
     const p = await freshPerson("入れる所が壊れる人");
     await f.admin.query(`create or replace function public.k475_boom_row() returns trigger language plpgsql as $$
       begin
@@ -583,7 +587,7 @@ describe("K-475 検索条件を保存する（createSavedView・本物の DB）"
       await captureLogs(async () => {
         status = (await createView(p, { name: "入らない" })).status;
       });
-      expect(status).toBe(500);
+      expect(status).toBe(503);
       expect(await viewsOf(p)).toBe(0);
       expect(await num("select count(*) as n from audit_events where actor_member_id = $1", [p.id])).toBe(0);
     } finally {
@@ -591,5 +595,34 @@ describe("K-475 検索条件を保存する（createSavedView・本物の DB）"
       await f.admin.query("drop function if exists public.k475_boom_row()");
     }
     expect((await createView(p, { name: "入らない" })).status).toBe(201);
+  });
+
+  it("K475-API-030 失敗（一覧を読む所）：一覧を読む所で DB が落ちると 503・E-PAGE-003。ログに名前の字が無い。戻れば 200", async () => {
+    const p = await freshPerson("一覧が壊れる人");
+    expect((await createView(p, { name: "壊れる前の秘密の名前" })).status).toBe(201);
+    await f.admin.query(`create or replace function public.k475_list_boom() returns boolean language plpgsql as $$
+      begin
+        if current_setting('app.user_id', true) = '${p.id}' then raise exception 'K475 の試験で一覧を壊した'; end if;
+        return true;
+      end $$`);
+    await f.admin.query(
+      "create policy k475_list_boom on saved_views as restrictive for select using (public.k475_list_boom())",
+    );
+    try {
+      let status = 0;
+      let code = "";
+      const logs = await captureLogs(async () => {
+        const r = await listViews(p);
+        status = r.status;
+        code = String((await json(r))["code"]);
+      });
+      expect(status).toBe(503);
+      expect(code).toBe("E-PAGE-003");
+      expect(logs).not.toContain("壊れる前の秘密の名前");
+    } finally {
+      await f.admin.query("drop policy if exists k475_list_boom on saved_views");
+      await f.admin.query("drop function if exists public.k475_list_boom()");
+    }
+    expect((await listViews(p)).status).toBe(200);
   });
 });
