@@ -25851,9 +25851,7 @@
     "apps/web/tests/k/k957-service-bands.spec.ts",
     "apps/web/test/k957-bands-shape.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-943",
     "K-955",
@@ -26034,9 +26032,7 @@
     "apps/api/test/features/F12/billing-contact.test.ts",
     "apps/api/test/generated/patch_workspace_billing_contact.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-958",
     "K-461"
@@ -26125,9 +26121,7 @@
     "apps/web/tests/k/billing-mock.ts",
     "apps/web/test/k960-notice-text.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-943",
     "K-956",
@@ -26314,9 +26308,7 @@
     "apps/web/tests/k/k962-plan-change.spec.ts",
     "apps/web/test/k962-plan-shape.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-943",
     "K-956",
@@ -26656,9 +26648,7 @@
     "apps/api/test/generated/get_ops_workspaces_id.test.ts",
     "apps/api/test/generated/get_ops_workspaces_id_members.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-963",
     "K-947",
@@ -26836,9 +26826,7 @@
     "apps/api/test/generated/get_ops_workspaces_id_billing.test.ts",
     "apps/api/test/generated/post_ops_workspaces_id_plan.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-966",
     "K-961",
@@ -26929,8 +26917,7 @@
     "apps/api/test/generated/delete_ops_peeks_id.test.ts"
    ],
    "carry": [
-    "apps/api/test/features/F12/ops-act.harness.ts",
-    "01_hearing/決定ログ_進行中.md"
+    "apps/api/test/features/F12/ops-act.harness.ts"
    ],
    "depends_on": [
     "K-966",
@@ -27024,9 +27011,7 @@
     "apps/api/test/generated/post_ops_workspaces_id_stop.test.ts",
     "apps/api/test/generated/post_ops_workspaces_id_resume.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-969",
     "K-966",
@@ -27126,9 +27111,7 @@
     "apps/web/tests/k/ops-ws-answers.ts",
     "apps/web/tests/k/ops-ws-mock.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-941",
     "K-946",
@@ -27221,9 +27204,7 @@
     "apps/web/tests/k/k972-ws-dialogs.spec.ts",
     "apps/web/test/k972-ws-dialogs-shape.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-971",
     "K-969",
@@ -27490,9 +27471,7 @@
     "apps/api/test/generated/post_ops_inquiries_id_replies.test.ts",
     "apps/api/test/generated/post_ops_inquiries_id_notes.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-973",
     "K-974",
@@ -27672,8 +27651,7 @@
     "apps/api/test/generated/get_ops_notices_id.test.ts"
    ],
    "carry": [
-    "apps/api/test/features/F12/ops-notice.harness.ts",
-    "01_hearing/決定ログ_進行中.md"
+    "apps/api/test/features/F12/ops-notice.harness.ts"
    ],
    "depends_on": [
     "K-947",
@@ -27772,9 +27750,7 @@
     "apps/api/test/generated/post_ops_notices_id_publish.test.ts",
     "apps/api/test/generated/post_ops_workspaces_id_notices.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-1014",
     "K-954",
@@ -27864,9 +27840,7 @@
     "apps/api/test/features/F12/ops-notices-incident.test.ts",
     "apps/api/test/generated/post_ops_notices_id_updates.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-978"
    ],
@@ -27953,9 +27927,7 @@
     "apps/web/test/k980-notices-shape.test.ts",
     "apps/web/tests/k/ops-notices-mock.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-942",
     "K-946",
@@ -28136,9 +28108,7 @@
     "apps/api/test/features/F12/ops-invoice-payments.test.ts",
     "apps/api/test/generated/post_ops_invoices_id_payments.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-981",
     "K-968"
@@ -28227,9 +28197,7 @@
     "apps/api/test/features/F12/ops-invoices-list.test.ts",
     "apps/api/test/generated/get_ops_invoices.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-981",
     "K-982",
@@ -28325,9 +28293,7 @@
     "apps/web/test/k984-bills-shape.test.ts",
     "apps/web/tests/k/ops-bills-mock.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-1109",
     "K-942",
@@ -28517,9 +28483,7 @@
     "apps/web/test/k986-team-shape.test.ts",
     "apps/web/tests/k/ops-team-mock.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-941",
     "K-946",
@@ -28607,8 +28571,7 @@
     "apps/api/test/generated/get_ops_plan_history.test.ts"
    ],
    "carry": [
-    "apps/api/test/features/F12/ops-plans.harness.ts",
-    "01_hearing/決定ログ_進行中.md"
+    "apps/api/test/features/F12/ops-plans.harness.ts"
    ],
    "depends_on": [
     "K-947",
@@ -28701,8 +28664,7 @@
     "apps/api/test/generated/post_ops_plan_proposals_id_submit.test.ts"
    ],
    "carry": [
-    "packages/db/test/people_clone_ops.test.ts",
-    "01_hearing/決定ログ_進行中.md"
+    "packages/db/test/people_clone_ops.test.ts"
    ],
    "depends_on": [
     "K-987"
@@ -28790,9 +28752,7 @@
     "apps/api/test/features/F12/ops-plans-impact.test.ts",
     "apps/api/test/generated/get_ops_plan_proposals_id_impact.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-987",
     "K-970",
@@ -28880,9 +28840,7 @@
     "apps/api/test/generated/post_ops_plan_proposals_id_decide.test.ts",
     "apps/api/test/generated/post_ops_plan_proposals_id_return.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-988",
     "K-989",
@@ -28974,9 +28932,7 @@
     "apps/web/test/k991-plans-shape.test.ts",
     "apps/web/tests/k/ops-plans-mock.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-942",
     "K-946",
@@ -29072,8 +29028,7 @@
     "apps/api/test/generated/get_ops_templates_id.test.ts"
    ],
    "carry": [
-    "apps/api/test/features/F12/ops-templates.harness.ts",
-    "01_hearing/決定ログ_進行中.md"
+    "apps/api/test/features/F12/ops-templates.harness.ts"
    ],
    "depends_on": [
     "K-947",
@@ -29167,8 +29122,7 @@
    ],
    "carry": [
     "apps/api/test/features/F9/rules-work-types-retire.test.ts",
-    "apps/api/test/features/F9/shape-learning-retire.test.ts",
-    "01_hearing/決定ログ_進行中.md"
+    "apps/api/test/features/F9/shape-learning-retire.test.ts"
    ],
    "depends_on": [
     "K-1010",
@@ -29260,9 +29214,7 @@
     "apps/web/test/k994-templates-shape.test.ts",
     "apps/web/tests/k/ops-templates-mock.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-942",
     "K-946",
@@ -29349,9 +29301,7 @@
     "apps/api/test/generated/get_ops_pwned.test.ts",
     "apps/api/test/generated/post_ops_workspaces_id_pwned_ack.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-963",
     "K-947",
@@ -29436,9 +29386,7 @@
    "tests": [
     "apps/api/test/features/F12/flow-inquiry-reply.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-949",
     "K-951",
@@ -29507,9 +29455,7 @@
    "tests": [
     "apps/api/test/features/F12/flow-notice-band.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-954",
     "K-955",
@@ -29578,9 +29524,7 @@
    "tests": [
     "apps/api/test/features/F12/flow-billing-plan.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-958",
     "K-961",
@@ -29664,8 +29608,7 @@
     "scripts/ci/k999_staging_spec_test.py"
    ],
    "carry": [
-    "apps/e2e/staging/_lib/f12-steps.ts",
-    "01_hearing/決定ログ_進行中.md"
+    "apps/e2e/staging/_lib/f12-steps.ts"
    ],
    "depends_on": [
     "K-37",
@@ -29906,8 +29849,7 @@
    "choke_none": "人の準備。コードは触らない（命令は K-945 が作った物を流すだけ。接続の値は Vercel の環境変数か Infisical から読み、チャット・ファイル・コミットに書かない）",
    "tests": [],
    "carry": [
-    "11_tickets/K-83.md",
-    "01_hearing/決定ログ_進行中.md"
+    "11_tickets/K-83.md"
    ],
    "depends_on": [
     "K-945",
@@ -29975,8 +29917,7 @@
     "apps/web/app/(dev)/dev/mock/f12-ops-setup/mocks.tsx",
     "apps/web/app/(dev)/dev/mock/f12-ops-setup/render.tsx",
     "apps/web/app/(dev)/dev/mock/f12-ops-setup/page.tsx",
-    "apps/web/app/(dev)/dev/mock/f12-ops-setup/[id]/page.tsx",
-    "01_hearing/決定ログ_進行中.md"
+    "apps/web/app/(dev)/dev/mock/f12-ops-setup/[id]/page.tsx"
    ],
    "depends_on": [
     "K-945",
@@ -30308,9 +30249,7 @@
     "apps/web/test/k1007-thread-shape.test.ts",
     "apps/web/test/k1007-notice-text.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-943",
     "K-951",
@@ -30398,9 +30337,7 @@
     "apps/web/test/k1008-stop-peek-shape.test.ts",
     "apps/web/test/k1008-notice-text.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-957",
     "K-969",
@@ -30486,9 +30423,7 @@
     "apps/api/test/generated/patch_ops_members_id.test.ts",
     "apps/api/test/generated/delete_ops_members_id.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-985",
     "K-974"
@@ -30579,9 +30514,7 @@
     "apps/api/test/generated/post_ops_templates_id_versions.test.ts",
     "apps/api/test/generated/get_ops_operations.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-992",
     "K-461"
@@ -30673,9 +30606,7 @@
     "apps/api/test/generated/get_ops_workspaces_id_inquiries.test.ts",
     "apps/api/test/generated/get_ops_workspaces_id_audit.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-966",
     "K-947",
@@ -30758,9 +30689,7 @@
    "tests": [
     "apps/api/test/features/F12/ops-stop-gate.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-970",
     "K-969"
@@ -30938,9 +30867,7 @@
     "apps/api/test/generated/post_ops_notices.test.ts",
     "apps/api/test/generated/patch_ops_notices_id.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-977"
    ],
@@ -31026,9 +30953,7 @@
     "apps/web/tests/k/k1015-notice-write.spec.ts",
     "apps/web/test/k1015-notice-write-shape.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-980",
     "K-1014",
@@ -31107,9 +31032,7 @@
     "apps/web/test/k1016-template-update-shape.test.ts",
     "apps/web/test/k1016-notice-text.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-942",
     "K-993",
@@ -31190,9 +31113,7 @@
    "tests": [
     "apps/api/test/features/F12/plan-terms.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-990",
     "K-961",
@@ -31346,9 +31267,7 @@
     "apps/web/tests/k/k1019-pwned.spec.ts",
     "apps/web/test/k1019-pwned-shape.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-941",
     "K-965",
@@ -31483,9 +31402,7 @@
    "split": "",
    "choke_none": "人の準備。コードは触らない（運営の人は K-985・K-986 の画面で足し、鍵は GitHub の画面か gh の命令で秘密に置く。値はチャット・ファイル・コミットに書かない）",
    "tests": [],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-1002",
     "K-986",
@@ -31556,8 +31473,7 @@
     "apps/e2e/staging/_lib/ops-steps.ts",
     "scripts/ci/k65_staging_spec_test.py",
     "scripts/ci/k204_staging_workflow_test.py",
-    "scripts/ci/g65.d/K-1102.txt",
-    "01_hearing/決定ログ_進行中.md"
+    "scripts/ci/g65.d/K-1102.txt"
    ],
    "depends_on": [
     "K-1101",
@@ -31642,8 +31558,7 @@
    ],
    "carry": [
     "apps/api/test/features/F10/invite-create.test.ts",
-    "apps/api/test/features/F11/guest-groups.test.ts",
-    "01_hearing/決定ログ_進行中.md"
+    "apps/api/test/features/F11/guest-groups.test.ts"
    ],
    "depends_on": [
     "K-961",
@@ -31727,9 +31642,7 @@
    "tests": [
     "apps/api/test/features/F12/plan-trial.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-1017"
    ],
@@ -31814,9 +31727,7 @@
     "apps/api/test/generated/get_ops_invoice_template.test.ts",
     "apps/api/test/generated/put_ops_invoice_template.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-1013",
     "K-958",
@@ -31921,8 +31832,7 @@
     "apps/web/app/(dev)/dev/mock/f12-ops-invoice/mocks.tsx",
     "apps/web/app/(dev)/dev/mock/f12-ops-invoice/render.tsx",
     "apps/web/app/(dev)/dev/mock/f12-ops-invoice/page.tsx",
-    "apps/web/app/(dev)/dev/mock/f12-ops-invoice/[id]/page.tsx",
-    "01_hearing/決定ログ_進行中.md"
+    "apps/web/app/(dev)/dev/mock/f12-ops-invoice/[id]/page.tsx"
    ],
    "depends_on": [
     "K-1107",
@@ -32013,8 +31923,7 @@
     "packages/notify/test/attachments.test.ts"
    ],
    "carry": [
-    "apps/api/test/features/F12/billing-ops.harness.ts",
-    "01_hearing/決定ログ_進行中.md"
+    "apps/api/test/features/F12/billing-ops.harness.ts"
    ],
    "depends_on": [
     "K-1013",
@@ -32106,8 +32015,7 @@
     "apps/api/test/generated/post_ops_pwned_pending_ack.test.ts"
    ],
    "carry": [
-    "apps/api/test/features/F12/ops-pwned.test.ts",
-    "01_hearing/決定ログ_進行中.md"
+    "apps/api/test/features/F12/ops-pwned.test.ts"
    ],
    "depends_on": [
     "K-995",
@@ -32202,9 +32110,7 @@
     "apps/web/tests/k/k1111-template-edit.spec.ts",
     "apps/web/test/k1111-template-edit-shape.test.ts"
    ],
-   "carry": [
-    "01_hearing/決定ログ_進行中.md"
-   ],
+   "carry": [],
    "depends_on": [
     "K-1010",
     "K-992",
