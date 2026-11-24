@@ -370,11 +370,22 @@ test("K730-UI-013 画面：右のパネルのタブは「属性」「やり取�
 
 // ---------------------------------------------------------------- 帯の下の 1 行・帯が器を使う・道
 
-test("K730-UI-014 入口：trail.ts が pushTrail・clearTrail・useTrail・pushNotice・clearNotice・useNotice・trailStamp を export し、trailStamp は日本時間の「MM/DD HH:MM」（2026-11-01T01:40:00Z →「11/01 10:40」）。TicketTrail は .k-more-trail・TicketNotice は NoticeBox で描く", async () => {
+test("K730-UI-014 入口：trail.ts が pushTrail・clearTrail・useTrail・pushNotice・clearNotice・useNotice・pushBand・clearBand・useBand・trailStamp を export し、trailStamp は日本時間の「MM/DD HH:MM」（2026-11-01T01:40:00Z →「11/01 10:40」）。TicketTrail は .k-more-trail・TicketNotice は NoticeBox で描く", async () => {
   const p = join(MORE, "trail.ts");
   expect(existsSync(p), "trail.ts が無い").toBe(true);
   const src = code(p);
-  for (const n of ["pushTrail", "clearTrail", "useTrail", "pushNotice", "clearNotice", "useNotice", "trailStamp"])
+  for (const n of [
+    "pushTrail",
+    "clearTrail",
+    "useTrail",
+    "pushNotice",
+    "clearNotice",
+    "useNotice",
+    "pushBand",
+    "clearBand",
+    "useBand",
+    "trailStamp",
+  ])
     expect(src, `trail.ts に ${n} が無い`).toMatch(new RegExp(`export (function|const) ${n}\\b`));
   const out = execFileSync(
     process.execPath,
