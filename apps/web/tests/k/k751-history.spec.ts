@@ -205,7 +205,7 @@ test("K751-UI-005 入力：札「差し戻し」で決めた履歴の口に deci
   await expect(chips(page)).toHaveText(["すべて 4", "承認 3", "差し戻し 1"]);
 });
 
-test("K751-UI-006 入力：期間のボタンで箱（listbox「期間」）に「この 1 週間」「この 30 日」「この 90 日」。「この 30 日」で from が今日から 29 日前の 1 回・ボタンは「この 30 日 ▾」", async ({
+test("K751-UI-006 入力：期間のボタンで箱（listbox「期間」）に「この 1 週間」「この 1 か月」「この 3 か月」。「この 1 か月」で from が今日から 29 日前の 1 回・ボタンは「この 1 か月 ▾」", async ({
   page,
 }) => {
   const h = await mockHistory(page);
@@ -213,11 +213,11 @@ test("K751-UI-006 入力：期間のボタンで箱（listbox「期間」）に�
   await openSheet(page);
   await sheet(page).getByRole("button", { name: "この 1 週間 ▾", exact: true }).click();
   const box = page.getByRole("listbox", { name: "期間", exact: true });
-  await expect(box.getByRole("option")).toHaveText(["この 1 週間", "この 30 日", "この 90 日"]);
-  await box.getByRole("option", { name: "この 30 日", exact: true }).click();
+  await expect(box.getByRole("option")).toHaveText(["この 1 週間", "この 1 か月", "この 3 か月"]);
+  await box.getByRole("option", { name: "この 1 か月", exact: true }).click();
   await expect.poll(() => h.asked.length).toBe(2);
   expect(qs(h.asked[1]!)).toEqual({ from: jstDate(29) });
-  await expect(sheet(page).getByRole("button", { name: "この 30 日 ▾", exact: true })).toBeVisible();
+  await expect(sheet(page).getByRole("button", { name: "この 1 か月 ▾", exact: true })).toBeVisible();
 });
 
 test("K751-UI-007 操作の揺れ：続きがあるとき「もっと見る」の口は今の decision・from と cursor を持ち、札を替えた後の口は cursor を持たない", async ({
