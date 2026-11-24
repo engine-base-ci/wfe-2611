@@ -44,11 +44,10 @@ interface Field {
   value_count: number;
 }
 let s: Settings;
-let A: World;
 let B: World;
 beforeAll(async () => {
   s = await startSettings(["ticket-fields-read", "ticket-fields-write", "ticket-fields-edit"]);
-  A = await s.world("設定 項目 A");
+  await s.world("設定 項目 A");
   B = await s.world("設定 項目 B");
 });
 afterAll(async () => {

@@ -573,7 +573,7 @@ describe("K-688 承認待ちを読む・承認する・断る", () => {
     );
     await h.ready();
     const fix = await breakWrites(h, "knowledge_pages", w.co.tenantId);
-    let logs = "";
+    let logs: string;
     try {
       logs = await h.captureLogs(async () => {
         const r = await approve(w.mgr1, a.id);

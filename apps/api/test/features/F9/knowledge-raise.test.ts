@@ -643,7 +643,7 @@ describe("K-687 上の棚に上げる", () => {
     const p = await mine(w.mem1, { title: "秘密の題名" });
     await h.ready();
     const fix = await breakWrites(h, "knowledge_requests", w.co.tenantId);
-    let logs = "";
+    let logs: string;
     try {
       logs = await h.captureLogs(async () => {
         const r = await raise(w.mem1, p, { group_id: w.g1 });

@@ -57,7 +57,10 @@ const ctxOf = (w: World, p = w.admin): TenantContext => ({
   stepUpAt: null,
 });
 /** 試験どうしで混ざらない新しい会社（種別の数・並びを数える試験用） */
-const fresh = (_from: World): Promise<World> => s.world("設定 種別 一時");
+const fresh = (_from: World): Promise<World> => {
+  void _from;
+  return s.world("設定 種別 一時");
+};
 
 describe("種別を足す", () => {
   it("K704-API-001 足す：201・鍵ちょうど 6・並びは最後・読み直すと出る", async () => {

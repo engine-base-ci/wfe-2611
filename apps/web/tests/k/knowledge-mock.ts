@@ -400,7 +400,7 @@ export async function mockKnowledge(
         p.draft = null;
         if (gone) {
           mk.pages.delete(p.id);
-          removeNode(mk.tree.company_nodes, p.id) ?? removeNode(mk.tree.my_nodes, p.id);
+          if (removeNode(mk.tree.company_nodes, p.id) == null) removeNode(mk.tree.my_nodes, p.id);
         }
         return send({ status: 200, body: { data: { id: p.id, page_deleted: gone } } });
       }
@@ -422,7 +422,7 @@ export async function mockKnowledge(
       case "delete": {
         if (!p) return send(err(404, "E-PAGE-001"));
         mk.pages.delete(p.id);
-        removeNode(mk.tree.company_nodes, p.id) ?? removeNode(mk.tree.my_nodes, p.id);
+        if (removeNode(mk.tree.company_nodes, p.id) == null) removeNode(mk.tree.my_nodes, p.id);
         return send({ status: 200, body: { data: { id: p.id } } });
       }
     }

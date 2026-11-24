@@ -15,7 +15,6 @@ import {
   makeWorld,
   notices,
   num,
-  requestRow,
   requestRows,
   seedRequest,
   type Json,
@@ -486,7 +485,7 @@ describe("K-689 グループを選んで共有", () => {
     const p = await grp(w.g1, w.mgr1, { title: "秘密の題名" });
     await h.ready();
     const fix = await breakWrites(h, "knowledge_requests", w.co.tenantId);
-    let logs = "";
+    let logs: string;
     try {
       logs = await h.captureLogs(async () => {
         const r = await setShares(w.mgr1, { page_id: p, group_ids: [w.g2] });

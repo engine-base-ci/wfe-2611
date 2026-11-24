@@ -335,7 +335,7 @@ describe("K-690 写して直す", () => {
     const src = await h.page({ scope: w.co.rootScope, owner: w.boss, title: "秘密の題名" });
     await h.ready();
     const fix = await breakWrites(h, "knowledge_pages", w.co.tenantId);
-    let logs = "";
+    let logs: string;
     try {
       logs = await h.captureLogs(async () => {
         const r = await copy(w.mem1, src);

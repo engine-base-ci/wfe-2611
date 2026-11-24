@@ -88,12 +88,10 @@ const mkRun = async (w: World, who: Person, scope: string, kind: "ticket" | "cha
 };
 const open = async (r: Run, page: string, o: { token?: string; session?: string } = {}) =>
   (
-    await q<{ v: Record<string, any> | null }>("select app.knowledge_open($1, $2, $3, $4) as v", [
-      r.job,
-      sha(o.token ?? r.token),
-      o.session ?? r.session,
-      page,
-    ])
+    await q<{ v: (Record<string, unknown> & { page: { body_text: string; truncated: boolean } }) | null }>(
+      "select app.knowledge_open($1, $2, $3, $4) as v",
+      [r.job, sha(o.token ?? r.token), o.session ?? r.session, page],
+    )
   )[0]!.v;
 const pub = (scope: string, owner: Person, title: string, text: string, o: Record<string, unknown> = {}) =>
   h.page({ scope, owner, state: "published", title, text, summary: `${title}の説明`, ...o });
