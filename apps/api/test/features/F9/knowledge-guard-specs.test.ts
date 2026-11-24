@@ -1,6 +1,6 @@
 // K-699「任せたとき：必ず守るのページを確認項目に入れる＋「このチケットで守る物」をやり取りに置く」の単体の試験（DB の関数・本物の Postgres）。
 //   行 ID は K699-API-NNN（チケット 11_tickets/K-699.md の表の行と 1 対 1）。名前の決めは 07_functional/段10-F9/土台-knowledge.md の 6 章と K-699 の md。
-//   「任せる」は DB の関数 app.ticket_delegate(チケット, 使わない理由)（段 5 の K-565 が 2 引数に作り直した物・K-699 が 1 か所足して作り直す）を、
+//   「任せる」は DB の関数 app.ticket_delegate(チケット, 使わない理由)（段 5 の K-565 が 2 引数に作り直し、K-578〔20261122101600〕が本文の行の有る無しを見ない形にした物・K-699 が K-578 の版を写して足して作り直す）を、
 //   任せる人の接続（withTenant）で直に呼ぶ。口（delegateTicket）を通した全体は K-714（中間）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { randomUUID } from "node:crypto";
@@ -327,6 +327,12 @@ describe("K-699 必ず守るのページを確認項目に入れる", () => {
     await untouched(other, w.co.tenantId);
     // 確認項目が 1 件も無くて使わない理由も無い（NO_SPEC）ときも書かない：必ず守るから外れた無チェックの古い行だけが残るチケット
     const stale = await mkTicket(w, w.g1, w.mem1);
+    // K-578 の任せる関数は本文の行の有る無しを見ず、必ず守るが 0 件なら全部のチケットで確認項目の数を見る。
+    // 本文の行は判定に効かないが、K-578 の作る関数が置く空の本文と同じ形にそろえて 1 つ置く
+    await q(
+      "insert into ticket_sections (tenant_id, ticket_id, section_key, position, body, version) values ($1, $2, 'body', 0, $3, 1)",
+      [w.co.tenantId, stale, { text: "", doc: { type: "doc", content: [] } }],
+    );
     const off = await pub(w.co.rootScope, w.boss, "外れた決まり", "x");
     await q(
       "insert into test_specs (tenant_id, ticket_id, title, source, source_ref_id) values ($1, $2, 'x', 'knowledge', $3)",
@@ -492,6 +498,8 @@ describe("K-699 同時・守り・失敗", () => {
     const w = await world("k699-017");
     await withPc(w, w.mem1);
     const t = await mkTicket(w, w.g1, w.mem1);
+    // 必ず守るのページを 1 件置く（K-578 の任せる関数は確認項目が 0 件で理由が無いと NO_SPEC で断るので、通る任せるの答えの鍵を見るため）
+    await pub(w.co.rootScope, w.boss, "会社の決まり", "x", { must: true });
     const priv = await q<{ ok: boolean }>(
       "select has_function_privilege('kaname_app', 'app.knowledge_seed_specs(uuid, uuid)', 'execute') as ok",
     );
