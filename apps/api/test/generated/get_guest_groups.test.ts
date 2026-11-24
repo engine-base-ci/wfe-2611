@@ -21,11 +21,8 @@ describe("GET /api/v1/guest-groups", () => {
   });
   // 当てはまらない（入力を受けない GET（cursor・limit を持たない・全部を返す））：UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）
   it.todo("test_get_guest_groups_rejected_422");
-  it("test_get_guest_groups_rate_limited", () => {
-    // UNWANTED: IF 120/min/user を超えたら、Kaname は 429 と retry_after_sec を返す
-    // 本物の試験：apps/api/test/features/F11/guest-groups.test.ts の「K876-API-026」（同じ CI の G3 で流れる）
-    expect(readFileSync("apps/api/test/features/F11/guest-groups.test.ts", "utf8")).toContain("K876-API-026");
-  });
+  // 当てはまらない（上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない）：UNWANTED: IF 120/min/user を超えたら、Kaname は 429 と retry_after_sec を返す
+  it.todo("test_get_guest_groups_rate_limited");
   it("test_get_guest_groups_terms_pending", () => {
     // UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない
     // 本物の試験：apps/api/test/features/F1/terms.test.ts の「K53-API-005」（同じ CI の G3 で流れる）

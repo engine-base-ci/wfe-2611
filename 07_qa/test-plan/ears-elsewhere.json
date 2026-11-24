@@ -2327,7 +2327,6 @@
     "test_get_guest_groups_ok": "K876-API-024",
     "test_get_guest_groups_rejected_401": "K876-API-026",
     "test_get_guest_groups_rejected_403": "K876-API-026",
-    "test_get_guest_groups_rate_limited": "K876-API-026",
     "test_get_guest_groups_shape": "K876-API-024",
     "test_get_guest_groups_terms_pending": {
      "file": "apps/api/test/features/F1/terms.test.ts",
@@ -2339,7 +2338,8 @@
     }
    },
    "na": {
-    "test_get_guest_groups_rejected_422": "入力を受けない GET（cursor・limit を持たない・全部を返す）"
+    "test_get_guest_groups_rejected_422": "入力を受けない GET（cursor・limit を持たない・全部を返す）",
+    "test_get_guest_groups_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない"
    }
   },
   "createGuestGroup": {
@@ -2353,10 +2353,6 @@
     "test_post_guest_groups_rejected_422": "K876-API-010",
     "test_post_guest_groups_conflict": "K876-API-008",
     "test_post_guest_groups_not_found": "K876-API-009",
-    "test_post_guest_groups_rate_limited": {
-     "file": "apps/api/test/features/contract/k144-contract.test.ts",
-     "mark": "K144-API-041"
-    },
     "test_post_guest_groups_too_large": {
      "file": "apps/api/test/features/contract/k144-contract.test.ts",
      "mark": "K144-API-042"
@@ -2370,7 +2366,9 @@
      "mark": "K144-API-032"
     }
    },
-   "na": {}
+   "na": {
+    "test_post_guest_groups_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない"
+   }
   },
   "listTicketGuestShares": {
    "file": "apps/api/test/features/F11/ticket-guest-shares.test.ts",
