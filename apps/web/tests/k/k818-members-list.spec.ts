@@ -24,13 +24,20 @@ import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 const PATH = "/members";
 const SEC = 'section[aria-labelledby="members-title"]';
-const group = (page: Page, name: string) => page.locator(".k-f10m-group").filter({ hasText: name });
+// グループは名前で 1 つに決める（hasText だと「経理も兼ねる」の行を持つ営業のカードにも当たる）
+const group = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 const row = (page: Page, g: string, who: string) => group(page, g).locator(".k-f10m-row").filter({ hasText: who });
 const roleBtn = (page: Page, g: string, who: string) =>
   row(page, g, who).getByRole("button", { name: new RegExp(`^${who}の役割を変える`) });
 const moreBtn = (page: Page, g: string, who: string) =>
   row(page, g, who).getByRole("button", { name: `${who}のほかの操作`, exact: true });
 const pick = (page: Page, name: string | RegExp) => page.getByRole("menuitem", { name }).click();
+/** 閉じているグループを開く（初めは自分の主のグループ＝営業だけが開く・K-710）。受託開発・経理の行は見る前にこれで開く */
+async function openGroup(page: Page, name: string): Promise<void> {
+  const t = group(page, name).locator(".k-f10m-toggle");
+  await t.click();
+  await expect(t).toHaveAttribute("aria-expanded", "true");
+}
 const roleOk = (a: Api, role: string) => a.set("role", (c) => ok({ member_id: c.id, company_role: role, groups: [] }));
 
 let owner: Awaited<ReturnType<typeof signupViaApi>>;
@@ -81,6 +88,9 @@ for (const [id, drive] of Object.entries(STATES)) {
         w,
         async (page) => {
           const mk = await openList(page, w);
+          // モック（mb-*）は 3 つのグループとも開いた形。初めは営業だけが開く（K-710）ので、比べる前に受託開発・経理を開く
+          await openGroup(page, "受託開発");
+          await openGroup(page, "経理");
           await drive(page, mk);
         },
         // 頭の「＋ グループ」（K-805）・「並びを替える」（K-806）はこの葉では押せない形（aria-disabled・不透明度 0.55）、
@@ -127,6 +137,8 @@ test("K818-UI-003 並びの字：営業に 4 人（自分・経理も兼ねる�
   page,
 }) => {
   await openList(page);
+  await openGroup(page, "受託開発");
+  await openGroup(page, "経理");
   await expect(group(page, "営業").locator(".k-f10m-row")).toHaveCount(4);
   await expect(row(page, "営業", "高本 聖斗")).toContainText("自分");
   await expect(row(page, "営業", "田中 美咲")).toContainText("経理も兼ねる");
@@ -147,10 +159,12 @@ test("K818-UI-004 最後に使った日（D-154.1）：今日・3 日前・12 �
   await expect(row(page, "営業", "高本 聖斗").locator(".k-f10m-last")).toContainText("今日");
   await expect(row(page, "営業", "田中 美咲").locator(".k-f10m-last")).toContainText("12 日前から使っていない");
   await expect(row(page, "営業", "田中 美咲").locator(".k-f10m-last")).toHaveAttribute("data-away", "true");
+  await openGroup(page, "受託開発");
   await expect(row(page, "受託開発", "山口 健").locator(".k-f10m-last")).not.toHaveAttribute("data-away", "true");
   mk.w.groups[0]!.members[2]!.last_used_days = null;
   await page.reload();
   await expect(row(page, "営業", "鈴木 一郎").locator(".k-f10m-last")).toContainText("まだ使っていません");
+  await openGroup(page, "経理");
   await expect(group(page, "経理").locator(".k-f10m-row").last().locator(".k-f10m-last")).toHaveText("");
 });
 
@@ -158,6 +172,8 @@ test("K818-UI-005 兼務（D-154.15）：佐藤は営業と受託開発のマネ
   page,
 }) => {
   await openList(page);
+  await openGroup(page, "受託開発");
+  await openGroup(page, "経理");
   await expect(roleBtn(page, "営業", "佐藤 花子")).toContainText("マネージャー");
   await expect(roleBtn(page, "受託開発", "佐藤 花子")).toContainText("マネージャー");
   await expect(roleBtn(page, "営業", "田中 美咲")).toContainText("メンバー");
@@ -231,6 +247,7 @@ test("K818-UI-010 兼ねる側の行で役割を変える（D-154.15）：田中
     mk.w.groups[2]!.members[0]!.group_role = "manager";
     return ok({ member_id: c.id, company_role: "member", groups: [] });
   });
+  await openGroup(page, "経理");
   await roleBtn(page, "経理", "田中 美咲").click();
   await pick(page, /マネージャー/);
   await expect(roleBtn(page, "経理", "田中 美咲")).toContainText("マネージャー");
@@ -361,6 +378,7 @@ test("K818-UI-016 「⋯」：役割を変える・グループを移す・兼�
   await page.keyboard.press("Escape");
   mk.w.groups[1]!.members[1]!.suspended = true;
   await page.reload();
+  await openGroup(page, "受託開発");
   await moreBtn(page, "受託開発", "山口 健").click();
   await expect(page.getByRole("menuitem", { name: /戻す/ })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /一時的に止める/ })).toHaveCount(0);
