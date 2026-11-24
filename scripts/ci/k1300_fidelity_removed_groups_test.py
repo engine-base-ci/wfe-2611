@@ -31,6 +31,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 from k216_fidelity_config_test import Fake, group  # noqa: E402
+import fidelity_config  # noqa: E402
 
 CFG = "04_design/fidelity.json"
 
@@ -85,6 +86,14 @@ class RemovedGroupsTest(unittest.TestCase):
         self.assertNotIn("Traceback", r.stderr, "検査が例外で落ちた（1 で終わっても、赤と数えない）")
         return r.returncode
 
+    def shape_red(self, groups: list[dict], removed_groups: object, *extra: str) -> None:
+        """形の誤りの行：形のほかに赤になる物が無い設定で 1 になり、出力に removed_groups が出る（黙って捨てる実装では 0 になる）"""
+        self.put(groups, removed_groups)
+        r = self.run_gate(*extra)
+        self.assertNotIn("Traceback", r.stderr, "検査が例外で落ちた")
+        self.assertEqual(r.returncode, 1, (removed_groups, r.stdout))
+        self.assertIn("removed_groups", r.stdout, removed_groups)
+
     # ---- 行
     def test_K1300_FR_001_removed_group_with_record_passes(self) -> None:
         """K1300-FR-001 入れた段 1 の組 g1 を組ごと消し、記録（組・チケット・決定・訳）を書けば 0（段 1 の組の「無い」も記録で外れる）"""
@@ -121,8 +130,8 @@ class RemovedGroupsTest(unittest.TestCase):
 
     def test_K1300_FR_004_entry_shape(self) -> None:
         """K1300-FR-004 記録の形：訳が 10 字未満・空白だけ・決定の形が違う・空・知らない欄・文字でない値・4 つの欄のどれかが欠ける・
-        並びでない・要素が入れ物でない・同じ組の記録が 2 つ、なら 1（検査は例外で落ちない）"""
-        cur = self.without("g1")
+        並びでない・要素が入れ物でない、なら、組を消さない設定でも 1 で出力に removed_groups（検査は例外で落ちない）。
+        同じ組の記録が 2 つは、g1 を消して 1 つ目の記録が通る設定で 1 で出力に removed_groups"""
         bads: dict[str, object] = {
             "訳が短い": [entry(why="外した")],
             "訳が空白だけ": [entry(why="            ")],
@@ -132,7 +141,6 @@ class RemovedGroupsTest(unittest.TestCase):
             "文字でない": [entry(why=12345678901)],
             "並びでない": {"g1": entry()},
             "要素が文字": ["g1"],
-            "同じ組が 2 つ": [entry(), entry()],
         }
         for k in ("group", "ticket", "decision", "why"):
             e = entry()
@@ -143,7 +151,9 @@ class RemovedGroupsTest(unittest.TestCase):
             if isinstance(rg, list) and rg and isinstance(rg[0], dict) and isinstance(rg[0].get("decision"), str):
                 dec = rg[0]["decision"] or "D-150.35"
             self.f.write("11_tickets/K-900.md", ticket_md(decisions=f"{dec}, D-150.35, D-1"))
-            self.assertEqual(self.code(cur, rg), 1, why)
+            self.shape_red(copy.deepcopy(self.base), rg)
+        self.f.write("11_tickets/K-900.md", ticket_md())
+        self.shape_red(self.without("g1"), [entry(), entry()])
 
     def test_K1300_FR_005_record_without_removal_is_red(self) -> None:
         """K1300-FR-005 記録に書いた組が今の設定にまだ在る（書いただけ・enrolled を false にしただけ）なら 1"""
@@ -171,7 +181,8 @@ class RemovedGroupsTest(unittest.TestCase):
 
     def test_K1300_FR_008_records_are_permanent(self) -> None:
         """K1300-FR-008 入った記録は消せない・書き替えられない。そのままなら次の版でも 0。前に入った記録は何も通さない：
-        組を足し直すのは 0、その後で記録はそのままに組をまた消すと 1"""
+        入っていない形（enrolled: false）で足し直した版を分かれ目にして、記録はそのままで段 1 の組 g1 をまた消すと 1（段 1 の組 g1 が無い）。
+        入れた形で足し直すのは 0、その後で記録はそのままに組をまた消すと 1"""
         cur = self.without("g1")
         self.put(cur, [entry()])
         self.assertEqual(self.run_gate().returncode, 0)
@@ -182,20 +193,29 @@ class RemovedGroupsTest(unittest.TestCase):
         self.assertEqual(self.code(cur, None), 1, "removed_groups ごと消した")
         self.assertEqual(self.code(cur, [entry(why="別の訳に書き替えた。前の訳とは違う文")]), 1, "訳を書き替えた")
         self.assertEqual(self.code(cur, [entry(decision="D-1")]), 1, "決定を書き替えた")
-        self.assertEqual(self.code(copy.deepcopy(self.base), [entry()]), 0, "組を足し直した（前の記録は残したまま）")
+        off = copy.deepcopy(self.base)
+        off[0]["enrolled"] = False
+        self.assertEqual(self.code(off, [entry()]), 0, "入っていない形で足し直した（前の記録は残したまま）")
+        self.f.git("add", "-A")
+        self.f.git("commit", "-qm", "re-add-off")
+        self.put(cur, [entry()])
+        r = self.run_gate()
+        self.assertEqual(r.returncode, 1, "前の記録のまま、入っていない g1 をまた消した（前の記録は段 1 の組の「無い」を外さない）")
+        self.assertIn("段 1 の組 g1", r.stdout)
+        self.assertEqual(self.code(copy.deepcopy(self.base), [entry()]), 0, "組を入れた形で足し直した（前の記録は残したまま）")
         self.f.git("add", "-A")
         self.f.git("commit", "-qm", "re-add")
         self.assertEqual(self.code(cur, [entry()]), 1, "前の記録のまま、組をまた消した")
 
     def test_K1300_FR_009_no_base_checks_shape_only(self) -> None:
         """K1300-FR-009 --no-base は記録の形だけを見る：段 1 の組 g1 を消して形の正しい記録が在れば 0・記録が無ければ段 1 の組が無いで 1（今までどおり）・
-        入っていない g3 を記録なしで消すのは 0・形の誤り（訳が短い・欄が欠ける・並びでない）は 1"""
+        入っていない g3 を記録なしで消すのは 0・形の誤り（訳が短い・欄が欠ける・並びでない）は、g3 だけを消した設定でも 1 で出力に removed_groups"""
         self.assertEqual(self.code(self.without("g1"), [entry()], "--no-base"), 0)
         self.assertEqual(self.code(self.without("g1"), None, "--no-base"), 1)
         self.assertEqual(self.code(self.without("g3"), None, "--no-base"), 0)
         lacking = {k: v for k, v in entry().items() if k != "why"}
         for why, rg in {"訳が短い": [entry(why="外した")], "欄が欠ける": [lacking], "並びでない": {"g1": entry()}}.items():
-            self.assertEqual(self.code(self.without("g1"), rg, "--no-base"), 1, why)
+            self.shape_red(self.without("g3"), rg, "--no-base")
 
     def test_K1300_FR_010_pair_records_still_work(self) -> None:
         """K1300-FR-010 対を外す記録（removed・K-377）と組を外す記録は別の並び：組の記録に対の欄（pair・gone）を書けば 1。
@@ -211,15 +231,16 @@ class RemovedGroupsTest(unittest.TestCase):
 class RealRepoTest(unittest.TestCase):
     def test_K1300_FR_011_real_config(self) -> None:
         """K1300-FR-011 本物の設定の removed_groups（在れば）：どの記録の組も groups に無く、記録のチケットの md が在り、
-        その頭の decisions: に記録の決定が在る（今のチケットかどうかは、記録を足した回の検査が見た。ここでは見ない）"""
+        その頭の decisions: の要素に記録の決定が、changes: の要素に設定が、ちょうど同じ字で在る（検査と同じ読み方 _head_list。
+        今のチケットかどうかは、記録を足した回の検査が見た。ここでは見ない）"""
         data = json.loads((ROOT / CFG).read_text(encoding="utf-8"))
         ids = {g["id"] for g in data["groups"]}
         for e in data.get("removed_groups") or []:
             self.assertNotIn(e["group"], ids, e["group"])
             md = ROOT / "11_tickets" / f"{e['ticket']}.md"
             self.assertTrue(md.is_file(), e["ticket"])
-            head = md.read_text(encoding="utf-8").split("---")[1]
-            self.assertIn(e["decision"], head, e["ticket"])
+            self.assertIn(e["decision"], fidelity_config._head_list(md, "decisions"), e["ticket"])   # 字の含みで比べない
+            self.assertIn(CFG, fidelity_config._head_list(md, "changes"), e["ticket"])
 
     def test_K1300_FR_012_doc_and_registry(self) -> None:
         """K1300-FR-012 検査の頭の説明に removed_groups の決まりが書いてあり、G65 の置き場にこの試験の命令がちょうど 1 行在る"""
