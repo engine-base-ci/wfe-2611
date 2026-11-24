@@ -47,12 +47,15 @@ const GONE: readonly [string, string, string][] = [
   ["commitKnowledgeImport", "POST", "/knowledge_imports/{id}/commit"],
 ];
 const GONE_IDS = GONE.map(([op]) => op);
-/** 外す口だけが持っていた答えの形の名前（残す口は別の名前を持つ） */
+/**
+ * 外す口だけが持っていた答えの形の名前（残す口は別の名前を持つ）。
+ * KnowledgeLinks は入れない：表 knowledge_links の形（作り手がどの表にも作る型）と同じ名前で、
+ * 口を外しても openapi.yaml・types.ts・schemas.ts に残る（口 getKnowledgeLinks が無いことは GONE_IDS が見る）
+ */
 const GONE_SHAPES = [
   "KnowledgeHome",
   "KnowledgeAnswer",
   "KnowledgeUsage",
-  "KnowledgeLinks",
   "KnowledgeLinkTarget",
   "KnowledgeVerification",
   "KnowledgeImportPreview",
