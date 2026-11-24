@@ -14,11 +14,10 @@ const resendBtn = (page: Page) => invited(page).getByRole("button", { name: "送
 const revokeBtn = (page: Page) => invited(page).getByRole("button", { name: "取り消す", exact: true });
 const revokeDlg = (page: Page) => page.getByRole("alertdialog", { name: "招待を取り消しますか", exact: true });
 const box = (page: Page) => page.locator(".k-callout");
+// グループは名前で 1 つに決める（hasText だと「経理も兼ねる」の行を持つ営業のカードにも当たる）
+const card = (page: Page, g: string) => page.getByRole("region", { name: g, exact: true });
 const groupBtn = (page: Page, g: string) =>
-  page
-    .locator(".k-f10m-group")
-    .filter({ hasText: g })
-    .getByRole("button", { name: "＋ このグループに招く", exact: true });
+  card(page, g).getByRole("button", { name: "＋ このグループに招く", exact: true });
 const resentOk = (mk: Api, mail = "sent") =>
   mk.set("resend", (c) => ok({ id: c.id, email: MAIL, expires_at: "2026-11-30T09:00:00Z", mail }));
 const revokeOk = (mk: Api) => mk.set("revoke", (c) => ok({ id: c.id, revoked_at: "2026-11-23T09:00:00Z" }));
@@ -30,6 +29,13 @@ test.beforeAll(async () => {
 async function openList(page: Page, width = 1440): Promise<Api> {
   const mk = await mockApi(page);
   await openAt(page, owner.token, PATH, width);
+  // 初めは自分の主のグループ（営業）だけが開く（K-710）。招待中の行（kimura）は経理に在り、モック（mb-*）は 3 つとも開いた形なので、
+  //   見る前に受託開発・経理を開く
+  for (const g of ["受託開発", "経理"]) {
+    const t = card(page, g).locator(".k-f10m-toggle");
+    await t.click();
+    await expect(t).toHaveAttribute("aria-expanded", "true");
+  }
   await expect(invited(page)).toHaveCount(1);
   return mk;
 }
