@@ -3,7 +3,7 @@
 //   外すときは管理者が引き継ぎ先を選び、選んだ人にそのまま移る（相手の「受ける」は待たない・D-154.6）。書き出しは無い（D-154.4）。
 //   ログイン・外枠・役は本物。メンバーの 1 人（getMember）・外す前の下見（previewMemberRemoval・K-815）・外す（removeMember・K-848）・メンバーの並び・本人確認の取り直しだけを
 //   網の手前で差し替える（f10-kit.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signupViaApi } from "../_lib/api";
 import {
   F10_PAIRS,
@@ -23,6 +23,11 @@ import {
   type Api,
 } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+// ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
+async function pick(page: Page, sel: Locator, label: string): Promise<void> {
+  await sel.click();
+  await page.getByRole("option", { name: label, exact: true }).click();
+}
 
 const PATH = `/members/${ID.suzuki}`;
 const T = {
@@ -59,7 +64,7 @@ const preview = (over: Record<string, unknown> = {}, name = "鈴木 一郎", id:
 const dlg = (page: Page) => page.getByRole("dialog", { name: "鈴木 一郎 さんをワークスペースから外す", exact: true });
 const outBtn = (page: Page) => page.getByRole("button", { name: "ワークスペースから外す", exact: true });
 const goBtn = (page: Page) => dlg(page).getByRole("button", { name: "本人確認して外す", exact: true });
-const allSel = (page: Page) => dlg(page).getByLabel("全部の引き継ぎ先", { exact: true });
+const allSel = (page: Page) => dlg(page).getByRole("combobox", { name: "全部の引き継ぎ先", exact: true });
 const mode = (page: Page, label: string) => dlg(page).getByRole("radio", { name: label, exact: true });
 const removed = (mk: Api, n = 4) =>
   mk.set("remove", (c) =>
@@ -163,8 +168,10 @@ test("K822-UI-003 引き継ぎ先の候補：有効で閲覧のみ・依頼す�
   );
   await page.reload();
   await open(page);
-  await expect(allSel(page).locator("option")).toHaveText(["佐藤 花子", "高本 聖斗", "田中 美咲"]);
-  await expect(allSel(page)).toHaveValue(/佐藤 花子|0a02/);
+  await allSel(page).click();
+  await expect(page.getByRole("option")).toHaveText(["佐藤 花子", "高本 聖斗", "田中 美咲"]);
+  await page.keyboard.press("Escape");
+  await expect(allSel(page)).toContainText("佐藤 花子");
 });
 
 // ---------------------------------------------------------------- 外す
@@ -174,7 +181,7 @@ test("K822-UI-004 全部を同じ人に：高本を選んで「本人確認し�
   const mk = await openAs(page);
   removed(mk);
   await open(page);
-  await allSel(page).selectOption({ label: "高本 聖斗" });
+  await pick(page, allSel(page), "高本 聖斗");
   await goBtn(page).click();
   await expect(page).toHaveURL(/\/members$/);
   expect(mk.of("remove")).toHaveLength(1);
@@ -189,9 +196,9 @@ test("K822-UI-005 1 件ずつ決める：4 行それぞれに引き継ぎ先の�
   removed(mk);
   await open(page);
   await mode(page, "1 件ずつ決める").click();
-  await expect(dlg(page).getByLabel(/の引き継ぎ先$/)).toHaveCount(4);
-  await dlg(page).getByLabel("EG-129 の引き継ぎ先", { exact: true }).selectOption({ label: "田中 美咲" });
-  await dlg(page).getByLabel("EG-131 の引き継ぎ先", { exact: true }).selectOption({ label: "高本 聖斗" });
+  await expect(dlg(page).getByRole("combobox", { name: /の引き継ぎ先$/ })).toHaveCount(4);
+  await pick(page, dlg(page).getByRole("combobox", { name: "EG-129 の引き継ぎ先", exact: true }), "田中 美咲");
+  await pick(page, dlg(page).getByRole("combobox", { name: "EG-131 の引き継ぎ先", exact: true }), "高本 聖斗");
   await goBtn(page).click();
   await expect(page).toHaveURL(/\/members$/);
   expect(mk.last("remove")!.body).toEqual({
@@ -211,7 +218,7 @@ test("K822-UI-006 担当が 0 件：「担当しているチケットはあり�
   removed(mk, 0);
   await open(page);
   await expect(dlg(page)).toContainText("担当しているチケットはありません。引き継ぎは要りません");
-  await expect(dlg(page).getByLabel("全部の引き継ぎ先", { exact: true })).toHaveCount(0);
+  await expect(dlg(page).getByRole("combobox", { name: "全部の引き継ぎ先", exact: true })).toHaveCount(0);
   await goBtn(page).click();
   await expect(page).toHaveURL(/\/members$/);
   expect(mk.last("remove")!.body).toEqual({});
@@ -281,7 +288,7 @@ test("K822-UI-010 兼務（D-154.15）：営業と経理を兼ねる田中を外
   const d = page.getByRole("dialog", { name: "田中 美咲 さんをワークスペースから外す", exact: true });
   await outBtn(page).click();
   await d.getByRole("radio", { name: "1 件ずつ決める", exact: true }).click();
-  await expect(d.getByLabel(/の引き継ぎ先$/)).toHaveCount(4);
+  await expect(d.getByRole("combobox", { name: /の引き継ぎ先$/ })).toHaveCount(4);
   for (const g of mk.w.groups) g.members = g.members.filter((m) => m.id !== ID.tanaka);
   await d.getByRole("button", { name: "本人確認して外す", exact: true }).click();
   await expect(page).toHaveURL(/\/members$/);
@@ -318,13 +325,13 @@ test("K822-UI-012 担当が変わった（409 E-MEM-020）：下見を読み直�
 }) => {
   const mk = await openAs(page);
   await open(page);
-  await allSel(page).selectOption({ label: "田中 美咲" });
+  await pick(page, allSel(page), "田中 美咲");
   mk.queue("remove", err(409, "E-MEM-020"));
   mk.set("preview", () => ok(preview({ tickets: TICKETS.slice(0, 2), handovers_cancelled: [] })));
   await goBtn(page).click();
   await expect(dlg(page).getByRole("alert")).toBeVisible();
   await expect(dlg(page).locator(".k-f10d-ticket")).toHaveCount(2);
-  await expect(allSel(page)).toHaveValue(/田中 美咲|0a04/);
+  await expect(allSel(page)).toContainText("田中 美咲");
   expect(mk.count("preview")).toBe(2);
 });
 
