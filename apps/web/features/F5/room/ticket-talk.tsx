@@ -110,4 +110,3 @@ export function RunningBandTalk({ name, sub, line }: { name: string; sub: string
     </Band>
   );
 }
-

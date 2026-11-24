@@ -417,9 +417,7 @@ test("K764-UI-017 下絵との突き合わせ：tk-talk-panel・tk-talk-empty・
   });
 });
 
-test("K764-UI-018 下絵との突き合わせ：tk-talk-band-running・tk-talk-pc-none", async ({
-  browser,
-}) => {
+test("K764-UI-018 下絵との突き合わせ：tk-talk-band-running・tk-talk-pc-none", async ({ browser }) => {
   await match(browser, "tk-talk-band-running", {
     band: RUNNING,
     session: session({

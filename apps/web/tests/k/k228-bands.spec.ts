@@ -399,12 +399,7 @@ test("K228-UI-019 操作要素の表：K-62・K-63 の表（07_qa/test-specs/k/d
     .map((f) => readFileSync(join(ROOT, `07_qa/test-specs/k/${f}.md`), "utf8"))
     .join("\n");
   const have = new Set([...md.matchAll(/（([a-z]+)）「(.+?)」/g)].map((x) => `${x[1]}|${x[2]}`));
-  const want = [
-    "button|AI と話す",
-    "button|自分で直す",
-    "button|止める",
-    "link|PC をつなぐ",
-  ];
+  const want = ["button|AI と話す", "button|自分で直す", "button|止める", "link|PC をつなぐ"];
   expect(want.filter((k) => !have.has(k))).toEqual([]);
 });
 
