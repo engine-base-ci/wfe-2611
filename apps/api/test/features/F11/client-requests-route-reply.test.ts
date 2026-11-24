@@ -13,10 +13,30 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
-import { asJson, failOn, guest, hasNoDetail, inbox, mailer, mails, n, NO_SUCH, perm, request, useHooks, world, type Json, type RW } from "./requests-world.js";
+import {
+  asJson,
+  failOn,
+  guest,
+  hasNoDetail,
+  inbox,
+  mailer,
+  mails,
+  n,
+  NO_SUCH,
+  perm,
+  request,
+  useHooks,
+  world,
+  type Json,
+  type RW,
+} from "./requests-world.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
-const ERRORS = (JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as { errors: { id: string; message: string }[] }).errors;
+const ERRORS = (
+  JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
+    errors: { id: string; message: string }[];
+  }
+).errors;
 const msg = (code: string): string => ERRORS.find((e) => e.id === code)?.message ?? `（errors.json に ${code} が無い）`;
 
 let f: Fixture;
@@ -31,8 +51,13 @@ afterAll(async () => {
 
 const patch = (id: string, body: unknown, p: Person | null, role: "member" | "client" = "member") =>
   f.req("PATCH", `/client_requests/${id}`, { body, ...(p ? { headers: f.as(p, role) } : {}) });
-const reply = (id: string, body: unknown, p: Person | null, role: "member" | "client" = "member", headers: Record<string, string> = {}) =>
-  f.req("POST", `/client_requests/${id}/reply`, { body, headers: { ...(p ? f.as(p, role) : {}), ...headers } });
+const reply = (
+  id: string,
+  body: unknown,
+  p: Person | null,
+  role: "member" | "client" = "member",
+  headers: Record<string, string> = {},
+) => f.req("POST", `/client_requests/${id}/reply`, { body, headers: { ...(p ? f.as(p, role) : {}), ...headers } });
 const data = async (r: Response): Promise<Json> => (await asJson(r)).data as Json;
 const refused = async (r: Response, status: number, code: string): Promise<void> => {
   expect(r.status, await r.clone().text()).toBe(status);
@@ -41,11 +66,20 @@ const refused = async (r: Response, status: number, code: string): Promise<void>
   if (code.startsWith("E-GST")) expect(j["message"]).toBe(msg(code));
   expect(hasNoDetail(j)).toBe(true);
 };
-const routeOf = async (rid: string) => (await f.admin.query<{ r: string | null }>("select routed_scope_id as r from client_requests where id = $1", [rid])).rows[0]!.r;
-const stateOf = async (rid: string) => (await f.admin.query<{ s: string }>("select state as s from client_requests where id = $1", [rid])).rows[0]!.s;
-const msgs = (rid: string) => n(f, "select count(*) as n from client_request_messages where client_request_id = $1", [rid]);
+const routeOf = async (rid: string) =>
+  (await f.admin.query<{ r: string | null }>("select routed_scope_id as r from client_requests where id = $1", [rid]))
+    .rows[0]!.r;
+const stateOf = async (rid: string) =>
+  (await f.admin.query<{ s: string }>("select state as s from client_requests where id = $1", [rid])).rows[0]!.s;
+const msgs = (rid: string) =>
+  n(f, "select count(*) as n from client_request_messages where client_request_id = $1", [rid]);
 const audit = async (w: RW, action: string) =>
-  (await f.admin.query<{ payload: Json }>("select payload from audit_events where tenant_id = $1 and action = $2 order by created_at", [w.tenantId, action])).rows.map((r) => r.payload);
+  (
+    await f.admin.query<{ payload: Json }>(
+      "select payload from audit_events where tenant_id = $1 and action = $2 order by created_at",
+      [w.tenantId, action],
+    )
+  ).rows.map((r) => r.payload);
 const emailRows = (rid: string) =>
   f.admin.query<{ sent_at: Date | null; failed_at: Date | null; payload: Json }>(
     "select sent_at, failed_at, payload from notifications where channel_id = 'email' and event_kind_id = 'client_request.replied' and payload->>'request_id' = $1",
@@ -54,14 +88,21 @@ const emailRows = (rid: string) =>
 /** ゲストに、認証のアカウントとメールアドレスを付ける（メールの宛先が分かる人にする） */
 async function giveEmail(p: Person, email: string): Promise<void> {
   const uid = randomUUID();
-  await f.admin.query('insert into kaname_auth."user" (id, name, email, "emailVerified", "createdAt", "updatedAt", "twoFactorEnabled") values ($1, $2, $3, true, now(), now(), false)', [uid, "ゲスト", email]);
+  await f.admin.query(
+    'insert into kaname_auth."user" (id, name, email, "emailVerified", "createdAt", "updatedAt", "twoFactorEnabled") values ($1, $2, $3, true, now(), now(), false)',
+    [uid, "ゲスト", email],
+  );
   await f.admin.query("update members set auth_user_id = $2 where id = $1", [p.id, uid]);
 }
 async function setup(tag: string, o: { email?: string; state?: "new" | "asking" | "ticketed" | "declined" } = {}) {
   const w = await world(f, tag);
   const a = await guest(f, w, "山田", w.gA);
   if (o.email) await giveEmail(a, o.email);
-  const rid = await request(f, w, w.gA, a, { title: "見積もりの依頼", body: "秘密の依頼本文", state: o.state ?? "new" });
+  const rid = await request(f, w, w.gA, a, {
+    title: "見積もりの依頼",
+    body: "秘密の依頼本文",
+    state: o.state ?? "new",
+  });
   return { w, a, rid };
 }
 
@@ -76,7 +117,9 @@ describe("K-893 届け先を変える（updateClientRequest）", () => {
     expect(Object.keys(d)).toEqual(["route_name"]);
     expect(d["route_name"]).toBe("経理");
     expect(await routeOf(rid)).toBe(w.otherScope);
-    expect(await audit(w, "client_request.route_changed")).toEqual([{ request_id: rid, from: w.reqScope, to: w.otherScope }]);
+    expect(await audit(w, "client_request.route_changed")).toEqual([
+      { request_id: rid, from: w.reqScope, to: w.otherScope },
+    ]);
     expect(mails.length).toBe(0);
     expect(await inbox(f, a.id, "client_request.replied")).toBe(0);
   });
@@ -95,7 +138,13 @@ describe("K-893 届け先を変える（updateClientRequest）", () => {
 
   it("K893-API-003 入力：届け先 id が無い・空・uuid でない・知らない欄・uuid でない道の :id はどれも 422・何も変えない", async () => {
     const { w, rid } = await setup("003");
-    for (const b of [{}, { route_id: "" }, { route_id: "x" }, { route_id: 5 }, { route_id: w.reqScope, state: "done" }]) {
+    for (const b of [
+      {},
+      { route_id: "" },
+      { route_id: "x" },
+      { route_id: 5 },
+      { route_id: w.reqScope, state: "done" },
+    ]) {
       expect((await patch(rid, b, w.staff)).status, JSON.stringify(b)).toBe(422);
     }
     expect((await patch("not-a-uuid", { route_id: w.reqScope }, w.staff)).status).toBe(422);
@@ -105,8 +154,14 @@ describe("K-893 届け先を変える（updateClientRequest）", () => {
   it("K893-API-004 失敗：選べない届け先（消した・別の会社・知らない id・見ている人が edit できないグループ）は 404・E-GST-111・正本の文・欄・details なし・何も変えない", async () => {
     const { w, rid } = await setup("004");
     const o = await world(f, "004 別の会社");
-    const gone = (await f.admin.query<{ id: string }>("insert into scopes (tenant_id, name, ticket_prefix, parent_id, deleted_at) values ($1, '消した部', 'XD', $2, now()) returning id", [w.tenantId, w.root])).rows[0]!.id;
-    for (const id of [gone, o.reqScope, NO_SUCH, w.otherScope]) await refused(await patch(rid, { route_id: id }, w.staff), 404, "E-GST-111");
+    const gone = (
+      await f.admin.query<{ id: string }>(
+        "insert into scopes (tenant_id, name, ticket_prefix, parent_id, deleted_at) values ($1, '消した部', 'XD', $2, now()) returning id",
+        [w.tenantId, w.root],
+      )
+    ).rows[0]!.id;
+    for (const id of [gone, o.reqScope, NO_SUCH, w.otherScope])
+      await refused(await patch(rid, { route_id: id }, w.staff), 404, "E-GST-111");
     expect(await routeOf(rid)).toBeNull();
     expect((await audit(w, "client_request.route_changed")).length).toBe(0);
   });
@@ -124,10 +179,21 @@ describe("K-893 届け先を変える（updateClientRequest）", () => {
   it("K893-API-006 失敗：見えない依頼（別のグループの人・消した・別の会社・前の取引先の形・知らない id）は 404・E-GST-100・欄・details なし・何も変えない", async () => {
     const { w, a, rid } = await setup("006");
     const dead = await request(f, w, w.gA, a, { deleted: true });
-    const client = (await f.admin.query<{ id: string }>("insert into clients (tenant_id, name) values ($1, '前の取引先') returning id", [w.tenantId])).rows[0]!.id;
-    const legacy = (await f.admin.query<{ id: string }>("insert into client_requests (tenant_id, client_id, title) values ($1, $2, '前の形') returning id", [w.tenantId, client])).rows[0]!.id;
+    const client = (
+      await f.admin.query<{ id: string }>(
+        "insert into clients (tenant_id, name) values ($1, '前の取引先') returning id",
+        [w.tenantId],
+      )
+    ).rows[0]!.id;
+    const legacy = (
+      await f.admin.query<{ id: string }>(
+        "insert into client_requests (tenant_id, client_id, title) values ($1, $2, '前の形') returning id",
+        [w.tenantId, client],
+      )
+    ).rows[0]!.id;
     await refused(await patch(rid, { route_id: w.otherScope }, w.outsider), 404, "E-GST-100");
-    for (const id of [dead, legacy, NO_SUCH]) await refused(await patch(id, { route_id: w.reqScope }, w.boss), 404, "E-GST-100");
+    for (const id of [dead, legacy, NO_SUCH])
+      await refused(await patch(id, { route_id: w.reqScope }, w.boss), 404, "E-GST-100");
     expect(await routeOf(rid)).toBeNull();
   });
 
@@ -169,7 +235,12 @@ describe("K-893 返事を送る（replyToClientRequest）", () => {
     expect(r.status, await r.clone().text()).toBe(201);
     expect(Object.keys(await data(r))).toEqual(["state"]);
     expect((await data(r))["state"]).toBe("asking");
-    const row = (await f.admin.query<{ side: string; kind: string; author_member_id: string; body: string }>("select side, kind, author_member_id, body from client_request_messages where client_request_id = $1", [rid])).rows[0]!;
+    const row = (
+      await f.admin.query<{ side: string; kind: string; author_member_id: string; body: string }>(
+        "select side, kind, author_member_id, body from client_request_messages where client_request_id = $1",
+        [rid],
+      )
+    ).rows[0]!;
     expect(row).toEqual({ side: "company", kind: "message", author_member_id: w.staff.id, body: "いつまでですか" });
     expect(await stateOf(rid)).toBe("asking");
     expect((await reply(rid, { body: "もう 1 つ" }, w.staff)).status).toBe(201);
@@ -179,13 +250,27 @@ describe("K-893 返事を送る（replyToClientRequest）", () => {
 
   it("K893-API-011 入力：返事が空・空白だけ・全角空白だけ・数字・欄が無い・知らない欄・uuid でない道の :id はどれも 422・何も書かない。全角英数は NFKC の字で入る", async () => {
     const { w, rid } = await setup("011");
-    for (const b of [{ body: "" }, { body: "   " }, { body: "　" }, { body: 9 }, {}, { body: "x", side: "guest" }, { body: "x", author_member_id: w.boss.id }]) {
+    for (const b of [
+      { body: "" },
+      { body: "   " },
+      { body: "　" },
+      { body: 9 },
+      {},
+      { body: "x", side: "guest" },
+      { body: "x", author_member_id: w.boss.id },
+    ]) {
       expect((await reply(rid, b, w.staff)).status, JSON.stringify(b)).toBe(422);
     }
     expect((await reply("not-a-uuid", { body: "x" }, w.staff)).status).toBe(422);
     expect(await msgs(rid)).toBe(0);
     expect((await reply(rid, { body: "ＡＢＣ　１２３" }, w.staff)).status).toBe(201);
-    expect((await f.admin.query<{ body: string }>("select body from client_request_messages where client_request_id = $1", [rid])).rows[0]!.body).toBe("ABC 123");
+    expect(
+      (
+        await f.admin.query<{ body: string }>("select body from client_request_messages where client_request_id = $1", [
+          rid,
+        ])
+      ).rows[0]!.body,
+    ).toBe("ABC 123");
   });
 
   it("K893-API-012 失敗：もう決まっている依頼に返事は 409・E-GST-110・何も書かない・受け箱もメールも 0", async () => {
@@ -214,11 +299,18 @@ describe("K-893 返事を送る（replyToClientRequest）", () => {
     const other = await guest(f, w, "同じグループの鈴木", w.gA);
     const r = await reply(rid, { body: "秘密の返事本文" }, w.staff);
     expect(r.status).toBe(201);
-    const mid = (await f.admin.query<{ id: string }>("select id from client_request_messages where client_request_id = $1", [rid])).rows[0]!.id;
+    const mid = (
+      await f.admin.query<{ id: string }>("select id from client_request_messages where client_request_id = $1", [rid])
+    ).rows[0]!.id;
     expect(await inbox(f, a.id, "client_request.replied")).toBe(1);
     expect(await inbox(f, other.id, "client_request.replied")).toBe(0);
     expect(await inbox(f, w.staff.id, "client_request.replied")).toBe(0);
-    const row = (await f.admin.query<{ payload: Json; dedupe_key: string }>("select payload, dedupe_key from notifications where member_id = $1 and event_kind_id = 'client_request.replied'", [a.id])).rows[0]!;
+    const row = (
+      await f.admin.query<{ payload: Json; dedupe_key: string }>(
+        "select payload, dedupe_key from notifications where member_id = $1 and event_kind_id = 'client_request.replied'",
+        [a.id],
+      )
+    ).rows[0]!;
     expect(row.payload).toEqual({ request_id: rid, ref: mid });
     expect(JSON.stringify(row.payload)).not.toContain("秘密の返事本文");
     expect(row.dedupe_key).toBe(`client_request.replied:${mid}:${a.id}`);
@@ -238,7 +330,8 @@ describe("K-893 返事を送る（replyToClientRequest）", () => {
     expect(sent[0]!.to).toBe(addr);
     expect(sent[0]!.subject).toBe("Kaname：依頼に返事が届きました");
     expect(sent[0]!.text).toContain(`/portal/requests/${rid}`);
-    for (const secret of ["返事の本文は載せない", "見積もりの依頼", "秘密の依頼本文", "営業の人"]) expect(sent[0]!.text + sent[0]!.subject, secret).not.toContain(secret);
+    for (const secret of ["返事の本文は載せない", "見積もりの依頼", "秘密の依頼本文", "営業の人"])
+      expect(sent[0]!.text + sent[0]!.subject, secret).not.toContain(secret);
     const rows = (await emailRows(rid)).rows;
     expect(rows.length).toBe(1);
     expect(rows[0]!.sent_at).not.toBeNull();
@@ -283,7 +376,9 @@ describe("K-893 返事を送る（replyToClientRequest）", () => {
     await reply(rid, { body: "" }, w.staff);
     await reply(rid, { body: "読むだけ" }, w.viewer);
     expect((await reply(rid, { body: "証跡の本文" }, w.staff)).status).toBe(201);
-    const mid = (await f.admin.query<{ id: string }>("select id from client_request_messages where client_request_id = $1", [rid])).rows[0]!.id;
+    const mid = (
+      await f.admin.query<{ id: string }>("select id from client_request_messages where client_request_id = $1", [rid])
+    ).rows[0]!.id;
     expect(await audit(w, "client_request.replied")).toEqual([{ request_id: rid, message_id: mid }]);
   });
 
@@ -307,7 +402,10 @@ describe("K-893 返事を送る（replyToClientRequest）", () => {
     const { w, rid } = await setup("020", { email: addr });
     const before = mails.length;
     const key = { "idempotency-key": randomUUID() };
-    const [r1, r2] = [await reply(rid, { body: "二度押し" }, w.staff, "member", key), await reply(rid, { body: "二度押し" }, w.staff, "member", key)];
+    const [r1, r2] = [
+      await reply(rid, { body: "二度押し" }, w.staff, "member", key),
+      await reply(rid, { body: "二度押し" }, w.staff, "member", key),
+    ];
     expect([r1.status, r2.status]).toEqual([201, 201]);
     expect(await msgs(rid)).toBe(1);
     expect(mails.length - before).toBe(1);
@@ -322,11 +420,18 @@ describe("K-893 返事を送る（replyToClientRequest）", () => {
   it("K893-API-021 操作の揺れ：返事と同時に依頼が決まると、決まった後の返事は 409・E-GST-110（依頼の行を for update で取って順に処理する）。決まった依頼に返事は入らない", async () => {
     const { w, a } = await setup("021");
     const rid = await request(f, w, w.gA, a, {});
-    await f.admin.query("update client_requests set state = 'declined', decline_reason = '先に断った' where id = $1", [rid]);
+    await f.admin.query("update client_requests set state = 'declined', decline_reason = '先に断った' where id = $1", [
+      rid,
+    ]);
     await refused(await reply(rid, { body: "あとから" }, w.staff), 409, "E-GST-110");
     expect(await msgs(rid)).toBe(0);
     const rid2 = await request(f, w, w.gA, a, {});
-    const results = await Promise.all([reply(rid2, { body: "同時の返事" }, w.staff), f.admin.query("update client_requests set state = 'declined', decline_reason = '同時に断った' where id = $1", [rid2])]);
+    const results = await Promise.all([
+      reply(rid2, { body: "同時の返事" }, w.staff),
+      f.admin.query("update client_requests set state = 'declined', decline_reason = '同時に断った' where id = $1", [
+        rid2,
+      ]),
+    ]);
     const status = (results[0] as Response).status;
     expect([201, 409]).toContain(status);
     expect(await msgs(rid2)).toBe(status === 201 ? 1 : 0);
@@ -357,7 +462,12 @@ describe("K-893 返事を送る（replyToClientRequest）", () => {
   it("K893-API-023 守り（no-store）：200・201・404・409 の答えに Cache-Control の private か no-store が付く", async () => {
     const { w, a, rid } = await setup("023");
     const done = await request(f, w, w.gA, a, { state: "declined" });
-    for (const r of [await patch(rid, { route_id: w.reqScope }, w.staff), await reply(rid, { body: "答え" }, w.staff), await reply(NO_SUCH, { body: "x" }, w.boss), await reply(done, { body: "x" }, w.staff)]) {
+    for (const r of [
+      await patch(rid, { route_id: w.reqScope }, w.staff),
+      await reply(rid, { body: "答え" }, w.staff),
+      await reply(NO_SUCH, { body: "x" }, w.boss),
+      await reply(done, { body: "x" }, w.staff),
+    ]) {
       expect(r.headers.get("cache-control") ?? "").toMatch(/no-store|private/);
     }
   });
@@ -365,8 +475,21 @@ describe("K-893 返事を送る（replyToClientRequest）", () => {
   it("K893-API-024 守り：返事の行は side company で、ゲストの文脈の直の select は 0 行（読む守りはゲスト側の葉 K-907・K-908 が足すまで足さない）", async () => {
     const { w, a, rid } = await setup("024");
     await reply(rid, { body: "返事" }, w.staff);
-    const seen = await (await import("@kaname/db/context")).withTenant(f.pool, { tenantId: w.tenantId, userId: a.id, role: "client", stepUpAt: null }, async (cl) => (await cl.query("select id from client_request_messages where client_request_id = $1", [rid])).rowCount ?? 0);
+    const seen = await (
+      await import("@kaname/db/context")
+    ).withTenant(
+      f.pool,
+      { tenantId: w.tenantId, userId: a.id, role: "client", stepUpAt: null },
+      async (cl) =>
+        (await cl.query("select id from client_request_messages where client_request_id = $1", [rid])).rowCount ?? 0,
+    );
     expect(seen).toBe(0);
-    expect((await f.admin.query<{ side: string }>("select side from client_request_messages where client_request_id = $1", [rid])).rows[0]!.side).toBe("company");
+    expect(
+      (
+        await f.admin.query<{ side: string }>("select side from client_request_messages where client_request_id = $1", [
+          rid,
+        ])
+      ).rows[0]!.side,
+    ).toBe("company");
   });
 });

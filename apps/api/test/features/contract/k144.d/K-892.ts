@@ -25,6 +25,5 @@ export const leaf: K144Leaf = {
   UUID_PARAM_CASES: [
     ["K144-API-1292", "getClientRequest", "path", "id"], // K-892
   ],
-  BODIES: {
-  },
+  BODIES: {},
 };

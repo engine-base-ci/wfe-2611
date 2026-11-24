@@ -26,7 +26,8 @@ const ADMIN = process.env["DATABASE_URL"]!;
 const APP_URL = ADMIN.replace(/\/\/[^@]*@/, "//kaname_app:kaname_app@");
 const AUTH_URL = ADMIN.replace(/\/\/[^@]*@/, "//kaname_auth:kaname_auth@");
 const PW = "correct-horse-battery-1";
-const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
+const UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 
 let admin: pg.Pool;
 let appPool: pg.Pool;
@@ -55,8 +56,12 @@ function tap(pool: pg.Pool): void {
     }
     return cl;
   };
-  (pool as unknown as { connect: (cb?: (e: Error | undefined, c?: pg.PoolClient, d?: unknown) => void) => unknown }).connect = (cb) =>
-    cb ? orig((e: Error | undefined, c?: pg.PoolClient, d?: unknown) => cb(e, c ? wrap(c) : c, d)) : (orig() as Promise<pg.PoolClient>).then(wrap);
+  (
+    pool as unknown as { connect: (cb?: (e: Error | undefined, c?: pg.PoolClient, d?: unknown) => void) => unknown }
+  ).connect = (cb) =>
+    cb
+      ? orig((e: Error | undefined, c?: pg.PoolClient, d?: unknown) => cb(e, c ? wrap(c) : c, d))
+      : (orig() as Promise<pg.PoolClient>).then(wrap);
 }
 const counted = async <T>(fn: () => Promise<T>): Promise<{ out: T; sql: string[] }> => {
   hits.length = 0;
@@ -82,22 +87,51 @@ const uniq = () => `k875-${Date.now().toString(36)}${Math.floor(Math.random() * 
 async function person(company = "K875 の会社"): Promise<Who> {
   const v = await verifiedUser(AUTH_URL, { email: `${uniq()}@example.com`, password: PW, companyName: company });
   const m = (
-    await admin.query<{ id: string; tenant_id: string }>("select id, tenant_id from members where auth_user_id = $1 and deleted_at is null", [v.userId])
+    await admin.query<{ id: string; tenant_id: string }>(
+      "select id, tenant_id from members where auth_user_id = $1 and deleted_at is null",
+      [v.userId],
+    )
   ).rows[0]!;
-  const s = (await admin.query<{ id: string }>('select id from kaname_auth."session" where token = $1', [v.token])).rows[0]!;
-  const root = (await admin.query<{ id: string }>("select id from scopes where tenant_id = $1 and parent_id is null and deleted_at is null limit 1", [m.tenant_id])).rows[0]!;
-  return { token: v.token, userId: v.userId, memberId: m.id, tenantId: m.tenant_id, rootScope: root.id, authSessionId: s.id };
+  const s = (await admin.query<{ id: string }>('select id from kaname_auth."session" where token = $1', [v.token]))
+    .rows[0]!;
+  const root = (
+    await admin.query<{ id: string }>(
+      "select id from scopes where tenant_id = $1 and parent_id is null and deleted_at is null limit 1",
+      [m.tenant_id],
+    )
+  ).rows[0]!;
+  return {
+    token: v.token,
+    userId: v.userId,
+    memberId: m.id,
+    tenantId: m.tenant_id,
+    rootScope: root.id,
+    authSessionId: s.id,
+  };
 }
 /** その人の所属を役割ゲスト（requester）にして、ゲストのグループに入れる。group が false ならグループに入れない */
 async function toGuest(w: Who, o: { group?: boolean; status?: string } = {}): Promise<void> {
-  const up = await admin.query("update tenant_memberships set role = 'requester', status = $2 where tenant_id = $1 and member_id = $3", [w.tenantId, o.status ?? "active", w.memberId]);
+  const up = await admin.query(
+    "update tenant_memberships set role = 'requester', status = $2 where tenant_id = $1 and member_id = $3",
+    [w.tenantId, o.status ?? "active", w.memberId],
+  );
   if (!up.rowCount)
-    await admin.query("insert into tenant_memberships (tenant_id, member_id, auth_user_id, role, status) values ($1, $2, $3, 'requester', $4)", [w.tenantId, w.memberId, w.userId, o.status ?? "active"]);
+    await admin.query(
+      "insert into tenant_memberships (tenant_id, member_id, auth_user_id, role, status) values ($1, $2, $3, 'requester', $4)",
+      [w.tenantId, w.memberId, w.userId, o.status ?? "active"],
+    );
   if (o.group === false) return;
   const g = (
-    await admin.query<{ id: string }>("insert into guest_groups (tenant_id, name, request_scope_id) values ($1, $2, $3) returning id", [w.tenantId, `ゲスト社${uniq()}`, w.rootScope])
+    await admin.query<{ id: string }>(
+      "insert into guest_groups (tenant_id, name, request_scope_id) values ($1, $2, $3) returning id",
+      [w.tenantId, `ゲスト社${uniq()}`, w.rootScope],
+    )
   ).rows[0]!;
-  await admin.query("insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)", [w.tenantId, g.id, w.memberId]);
+  await admin.query("insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)", [
+    w.tenantId,
+    g.id,
+    w.memberId,
+  ]);
 }
 const head = (t: string) => ({ authorization: `Bearer ${t}`, "user-agent": UA });
 const get = (a: ReturnType<typeof createApp>, path: string, h: Record<string, string> = {}) =>
@@ -113,7 +147,14 @@ beforeAll(async () => {
   appPool = createPool({ databaseUrl: APP_URL, max: 4 });
   const repo = await createRepository(appPool);
   const made = keepAuth(
-    createAuth({ authDatabaseUrl: AUTH_URL, appPool, secret: TEST_AUTH_SECRET, baseURL: "http://localhost:3001", webBaseURL: "http://localhost:3123", mailer: async () => undefined }),
+    createAuth({
+      authDatabaseUrl: AUTH_URL,
+      appPool,
+      secret: TEST_AUTH_SECRET,
+      baseURL: "http://localhost:3001",
+      webBaseURL: "http://localhost:3123",
+      mailer: async () => undefined,
+    }),
   );
   auth = made.auth;
   authPool = made.pool;
@@ -127,13 +168,30 @@ beforeAll(async () => {
       repo,
       secrets: new SecretsGateway(repo, new MemoryVault(), Buffer.alloc(32, 9)),
       mailer: async () => undefined,
-      config: { secretsMasterKey: "test-master", baseUrl: "http://localhost:3001", webBaseUrl: "http://localhost:3123", opsEmail: "ops@example.com", env: "test" as const },
+      config: {
+        secretsMasterKey: "test-master",
+        baseUrl: "http://localhost:3001",
+        webBaseUrl: "http://localhost:3123",
+        opsEmail: "ops@example.com",
+        env: "test" as const,
+      },
     });
-  app = createApp({ repo, auth, resolve: createSessionResolver(auth, appPool), authExt: ext(appPool), contract: { hooks: ticketHooks(appPool) } });
+  app = createApp({
+    repo,
+    auth,
+    resolve: createSessionResolver(auth, appPool),
+    authExt: ext(appPool),
+    contract: { hooks: ticketHooks(appPool) },
+  });
   const down = Object.assign(Object.create(appPool) as pg.Pool, {
     query: () => Promise.reject(Object.assign(new Error("試験：解決の文が落ちた"), { name: "DbDown" })),
   });
-  broken = createApp({ repo, auth, resolve: createSessionResolver(auth, down), contract: { hooks: ticketHooks(appPool) } });
+  broken = createApp({
+    repo,
+    auth,
+    resolve: createSessionResolver(auth, down),
+    contract: { hooks: ticketHooks(appPool) },
+  });
 }, 60_000);
 afterAll(async () => {
   await authPool.end();
@@ -164,11 +222,20 @@ describe("K-875 ゲストとしてログインする", () => {
   it("K875-API-003 ゲストの /me：200・鍵は member_id・tenant_id・display_name・role_id・scope_id・workspace_name のまま・role_id は requester・display_name は本人の名前・scope_id は null", async () => {
     const w = await person("ゲストの /me の会社");
     await toGuest(w);
-    const name = (await admin.query<{ display_name: string }>("select display_name from members where id = $1", [w.memberId])).rows[0]!.display_name;
+    const name = (
+      await admin.query<{ display_name: string }>("select display_name from members where id = $1", [w.memberId])
+    ).rows[0]!.display_name;
     const r = await me(w.token);
     expect(r.status, await r.clone().text()).toBe(200);
     const d = ((await r.json()) as { data: Record<string, unknown> }).data;
-    expect(Object.keys(d).sort()).toEqual(["display_name", "member_id", "role_id", "scope_id", "tenant_id", "workspace_name"]);
+    expect(Object.keys(d).sort()).toEqual([
+      "display_name",
+      "member_id",
+      "role_id",
+      "scope_id",
+      "tenant_id",
+      "workspace_name",
+    ]);
     expect(d["member_id"]).toBe(w.memberId);
     expect(d["tenant_id"]).toBe(w.tenantId);
     expect(d["role_id"]).toBe("requester");
@@ -200,10 +267,16 @@ describe("K-875 ゲストとしてログインする", () => {
     const w = await person();
     await toGuest(w);
     expect((await scopes(w.token)).status).toBe(403);
-    await admin.query("update tenant_memberships set role = 'member' where tenant_id = $1 and member_id = $2", [w.tenantId, w.memberId]);
+    await admin.query("update tenant_memberships set role = 'member' where tenant_id = $1 and member_id = $2", [
+      w.tenantId,
+      w.memberId,
+    ]);
     expect((await scopes(w.token)).status).toBe(200);
     expect((await portal(w.token)).status).toBe(403);
-    await admin.query("update tenant_memberships set role = 'requester' where tenant_id = $1 and member_id = $2", [w.tenantId, w.memberId]);
+    await admin.query("update tenant_memberships set role = 'requester' where tenant_id = $1 and member_id = $2", [
+      w.tenantId,
+      w.memberId,
+    ]);
     expect((await scopes(w.token)).status).toBe(403);
     expect([200, 501]).toContain((await portal(w.token)).status);
     await admin.query("update members set deleted_at = now() where id = $1", [w.memberId]);
@@ -223,12 +296,21 @@ describe("K-875 ゲストとしてログインする", () => {
   });
 
   it("K875-API-008 session_role の値：社内の人は member・ゲストは client・止めたゲストも client・消した所属だけの人は member", async () => {
-    const role = async (w: Who) => (await admin.query<{ r: string }>("select app.session_role(s.id) as r from sessions s where s.auth_session_id = $1", [w.authSessionId])).rows[0]!.r;
+    const role = async (w: Who) =>
+      (
+        await admin.query<{ r: string }>(
+          "select app.session_role(s.id) as r from sessions s where s.auth_session_id = $1",
+          [w.authSessionId],
+        )
+      ).rows[0]!.r;
     const [staff, guest, suspended, gone] = [await person(), await person(), await person(), await person()];
     await toGuest(guest);
     await toGuest(suspended, { status: "suspended" });
     await toGuest(gone);
-    await admin.query("update tenant_memberships set deleted_at = now() where tenant_id = $1 and member_id = $2", [gone.tenantId, gone.memberId]);
+    await admin.query("update tenant_memberships set deleted_at = now() where tenant_id = $1 and member_id = $2", [
+      gone.tenantId,
+      gone.memberId,
+    ]);
     expect(await role(staff)).toBe("member");
     expect(await role(guest)).toBe("client");
     expect(await role(suspended)).toBe("client");
@@ -248,7 +330,10 @@ describe("K-875 ゲストとしてログインする", () => {
   it("K875-API-010 失敗：解決の文が落ちたアプリは、社内の人にもゲストにも同じ答え（401 か 503）。役割の列のために新しい失敗を足さない", async () => {
     const [staff, guest] = [await person(), await person()];
     await toGuest(guest);
-    const [a, b] = [await get(broken, "/api/v1/scopes", head(staff.token)), await get(broken, "/api/v1/portal/notices", head(guest.token))];
+    const [a, b] = [
+      await get(broken, "/api/v1/scopes", head(staff.token)),
+      await get(broken, "/api/v1/portal/notices", head(guest.token)),
+    ];
     expect([401, 503]).toContain(a.status);
     expect(b.status).toBe(a.status);
   });

@@ -14,10 +14,28 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withTenant, type TenantContext } from "@kaname/db/context";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
-import { asJson, bridge, guest, hasNoDetail, inbox, NO_SUCH, perm, request, requestMsg, useHooks, world, type Json, type RW } from "./requests-world.js";
+import {
+  asJson,
+  bridge,
+  guest,
+  hasNoDetail,
+  inbox,
+  NO_SUCH,
+  perm,
+  request,
+  requestMsg,
+  useHooks,
+  world,
+  type Json,
+  type RW,
+} from "./requests-world.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
-const ERRORS = (JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as { errors: { id: string; message: string }[] }).errors;
+const ERRORS = (
+  JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
+    errors: { id: string; message: string }[];
+  }
+).errors;
 const msg = (code: string): string => ERRORS.find((e) => e.id === code)?.message ?? `（errors.json に ${code} が無い）`;
 
 let f: Fixture;
@@ -44,7 +62,12 @@ const list = (p: Person | null, q = "", role: "member" | "client" = "member") =>
 const get = (id: string, p: Person | null, role: "member" | "client" = "member") =>
   f.req("GET", `/client_requests/${id}`, p ? { headers: f.as(p, role) } : {});
 const items = async (r: Response): Promise<Item[]> => ((await asJson(r)).data as { items: Item[] }).items;
-const ctx = (w: RW, p: Person, role: "member" | "client" = "member"): TenantContext => ({ tenantId: w.tenantId, userId: p.id, role, stepUpAt: null });
+const ctx = (w: RW, p: Person, role: "member" | "client" = "member"): TenantContext => ({
+  tenantId: w.tenantId,
+  userId: p.id,
+  role,
+  stepUpAt: null,
+});
 const rowsAs = async (w: RW, p: Person, sql: string, args: unknown[] = []): Promise<number> =>
   withTenant(f.pool, ctx(w, p), async (cl) => (await cl.query(sql, args)).rowCount ?? 0);
 
@@ -68,26 +91,34 @@ describe("K-892 届いた依頼を読む（listClientRequests）", () => {
     expect(d.items.map((x) => x.id)).toEqual([n2, as1, n1, dc, tk]);
     expect(d.items.map((x) => x.state)).toEqual(["new", "asking", "new", "done", "done"]);
     expect(d.items.map((x) => x.tag)).toEqual([undefined, undefined, undefined, "断った", "チケットにした"]);
-    for (const it of d.items) expect(Object.keys(it).filter((k) => k !== "tag").sort()).toEqual(["created_at", "from_name", "group_name", "id", "route_name", "state", "title"]);
+    for (const it of d.items)
+      expect(
+        Object.keys(it)
+          .filter((k) => k !== "tag")
+          .sort(),
+      ).toEqual(["created_at", "from_name", "group_name", "id", "route_name", "state", "title"]);
   });
 
   it("K892-API-002 問い合わせ state：live・done で絞れる。ほかの値・知らない問い合わせは 422。done は 50 件まで", async () => {
     const w = await world(f, "002");
     const a = await guest(f, w, "山田", w.gA);
     await request(f, w, w.gA, a, { title: "新しい" });
-    for (let i = 0; i < 52; i++) await request(f, w, w.gA, a, { title: `断った ${i}`, state: "declined", ago: `${i + 1} minutes` });
+    for (let i = 0; i < 52; i++)
+      await request(f, w, w.gA, a, { title: `断った ${i}`, state: "declined", ago: `${i + 1} minutes` });
     expect((await items(await list(w.staff, "?state=live"))).map((x) => x.state)).toEqual(["new"]);
     const done = await items(await list(w.staff, "?state=done"));
     expect(done.length).toBe(50);
     expect(done.every((x) => x.state === "done")).toBe(true);
-    for (const q of ["?state=all", "?state=", "?foo=1", "?state=live&state=done"]) expect((await list(w.staff, q)).status, q).toBe(422);
+    for (const q of ["?state=all", "?state=", "?foo=1", "?state=live&state=done"])
+      expect((await list(w.staff, q)).status, q).toBe(422);
     expect((await items(await list(w.staff))).length).toBe(51);
   });
 
   it("K892-API-003 名前の値：from_name は出した人の表示名・group_name はゲストのグループの名前・route_name は届け先の社内のグループの名前。ゲストのグループを消しても名前は出る。届け先の社内のグループを消すと route_name の鍵は無い", async () => {
     const w = await world(f, "003");
     const a = await guest(f, w, "山田 花子", w.gA);
-    const gname = (await f.admin.query<{ name: string }>("select name from guest_groups where id = $1", [w.gA])).rows[0]!.name;
+    const gname = (await f.admin.query<{ name: string }>("select name from guest_groups where id = $1", [w.gA]))
+      .rows[0]!.name;
     await request(f, w, w.gA, a, { title: "名前の依頼" });
     const [it1] = await items(await list(w.staff));
     expect(it1).toMatchObject({ from_name: "山田 花子", group_name: gname, route_name: "営業" });
@@ -119,9 +150,23 @@ describe("K-892 届いた依頼を読む（listClientRequests）", () => {
     const o = await world(f, "005 別の会社");
     const a = await guest(f, w, "山田", w.gA);
     const oa = await guest(f, o, "別の会社の山田", o.gA);
-    const [ok, dead, foreign] = [await request(f, w, w.gA, a, { title: "見える" }), await request(f, w, w.gA, a, { title: "消した", deleted: true }), await request(f, o, o.gA, oa, { title: "別の会社" })];
-    const client = (await f.admin.query<{ id: string }>("insert into clients (tenant_id, name, visibility) values ($1, '前の取引先', 'all') returning id", [w.tenantId])).rows[0]!.id;
-    const legacy = (await f.admin.query<{ id: string }>("insert into client_requests (tenant_id, client_id, title, state) values ($1, $2, '前の形', 'new') returning id", [w.tenantId, client])).rows[0]!.id;
+    const [ok, dead, foreign] = [
+      await request(f, w, w.gA, a, { title: "見える" }),
+      await request(f, w, w.gA, a, { title: "消した", deleted: true }),
+      await request(f, o, o.gA, oa, { title: "別の会社" }),
+    ];
+    const client = (
+      await f.admin.query<{ id: string }>(
+        "insert into clients (tenant_id, name, visibility) values ($1, '前の取引先', 'all') returning id",
+        [w.tenantId],
+      )
+    ).rows[0]!.id;
+    const legacy = (
+      await f.admin.query<{ id: string }>(
+        "insert into client_requests (tenant_id, client_id, title, state) values ($1, $2, '前の形', 'new') returning id",
+        [w.tenantId, client],
+      )
+    ).rows[0]!.id;
     expect((await items(await list(w.boss))).map((x) => x.id)).toEqual([ok]);
     for (const id of [dead, foreign, legacy]) expect((await get(id, w.boss)).status, id).toBe(404);
   });
@@ -156,12 +201,41 @@ describe("K-892 1 件を読む（getClientRequest）", () => {
     expect(r.status, await r.clone().text()).toBe(200);
     expect(r.headers.get("cache-control") ?? "").toContain("no-store");
     const d = (await asJson(r)).data as Json;
-    expect(Object.keys(d).sort()).toEqual(["can_act", "messages", "pc_connected", "questions", "reply_draft", "request", "route_suggestion", "routes", "ticket_draft"]);
+    expect(Object.keys(d).sort()).toEqual([
+      "can_act",
+      "messages",
+      "pc_connected",
+      "questions",
+      "reply_draft",
+      "request",
+      "route_suggestion",
+      "routes",
+      "ticket_draft",
+    ]);
     const q = d["request"] as Json;
-    expect(Object.keys(q).sort()).toEqual(["body", "created_at", "from_name", "group_name", "id", "route_name", "state", "title"]);
-    expect(q).toMatchObject({ id: rid, title: "見積もりのお願い", body: "見積もりをください", state: "new", from_name: "山田", route_name: "営業" });
+    expect(Object.keys(q).sort()).toEqual([
+      "body",
+      "created_at",
+      "from_name",
+      "group_name",
+      "id",
+      "route_name",
+      "state",
+      "title",
+    ]);
+    expect(q).toMatchObject({
+      id: rid,
+      title: "見積もりのお願い",
+      body: "見積もりをください",
+      state: "new",
+      from_name: "山田",
+      route_name: "営業",
+    });
     const m = d["messages"] as { id: string; side: string; name: string; at: string; text: string }[];
-    expect(m.map((x) => [x.side, x.name, x.text])).toEqual([["we", "営業の人", "いつまでですか"], ["they", "山田", "来週までに"]]);
+    expect(m.map((x) => [x.side, x.name, x.text])).toEqual([
+      ["we", "営業の人", "いつまでですか"],
+      ["they", "山田", "来週までに"],
+    ]);
     expect(Object.keys(m[0]!).sort()).toEqual(["at", "id", "name", "side", "text"]);
   });
 
@@ -190,17 +264,39 @@ describe("K-892 1 件を読む（getClientRequest）", () => {
   it("K892-API-010 案：draft_state が ready のときだけ ticket_draft・reply_draft・route_suggestion に中身。pending・failed・無しは 3 つとも null。questions は入っている並び・無ければ空", async () => {
     const w = await world(f, "010");
     const a = await guest(f, w, "山田", w.gA);
-    const draft = { ticket: { title: "見積もりを作る", kind: "タスク", owner: "高本のAI", due: "2026-12-10", cost: "2 時間", route_name: "営業" }, reply: "ご予算を教えてください", route: { name: "営業", reason: "営業の依頼です" } };
+    const draft = {
+      ticket: {
+        title: "見積もりを作る",
+        kind: "タスク",
+        owner: "高本のAI",
+        due: "2026-12-10",
+        cost: "2 時間",
+        route_name: "営業",
+      },
+      reply: "ご予算を教えてください",
+      route: { name: "営業", reason: "営業の依頼です" },
+    };
     const read = async (rid: string) => (await asJson(await get(rid, w.staff))).data as Json;
     const ready = await read(await request(f, w, w.gA, a, { draft: { state: "ready", draft } }));
-    expect([ready["ticket_draft"], ready["reply_draft"], ready["route_suggestion"]]).toEqual([draft.ticket, draft.reply, draft.route]);
+    expect([ready["ticket_draft"], ready["reply_draft"], ready["route_suggestion"]]).toEqual([
+      draft.ticket,
+      draft.reply,
+      draft.route,
+    ]);
     for (const dr of [{ state: "pending" as const, draft }, { state: "failed" as const, draft }, null]) {
       const d = await read(await request(f, w, w.gA, a, { draft: dr }));
-      expect([d["ticket_draft"], d["reply_draft"], d["route_suggestion"]], JSON.stringify(dr?.state)).toEqual([null, null, null]);
+      expect([d["ticket_draft"], d["reply_draft"], d["route_suggestion"]], JSON.stringify(dr?.state)).toEqual([
+        null,
+        null,
+        null,
+      ]);
     }
     const q = await request(f, w, w.gA, a, {});
     expect((await read(q))["questions"]).toEqual([]);
-    await f.admin.query("update client_requests set questions = $2::jsonb where id = $1", [q, JSON.stringify(["いつまでですか", "予算は"])]);
+    await f.admin.query("update client_requests set questions = $2::jsonb where id = $1", [
+      q,
+      JSON.stringify(["いつまでですか", "予算は"]),
+    ]);
     expect((await read(q))["questions"]).toEqual(["いつまでですか", "予算は"]);
   });
 
@@ -208,8 +304,12 @@ describe("K-892 1 件を読む（getClientRequest）", () => {
     const w = await world(f, "011");
     const a = await guest(f, w, "山田", w.gA);
     const rid = await request(f, w, w.gA, a, {});
-    await f.admin.query("insert into scopes (tenant_id, name, ticket_prefix, parent_id, deleted_at) values ($1, '消した部', 'RD', $2, now())", [w.tenantId, w.root]);
-    const routes = async (p: Person) => ((await asJson(await get(rid, p))).data as { routes: { id: string; name: string }[] }).routes;
+    await f.admin.query(
+      "insert into scopes (tenant_id, name, ticket_prefix, parent_id, deleted_at) values ($1, '消した部', 'RD', $2, now())",
+      [w.tenantId, w.root],
+    );
+    const routes = async (p: Person) =>
+      ((await asJson(await get(rid, p))).data as { routes: { id: string; name: string }[] }).routes;
     const all = await routes(w.boss);
     expect(all.map((x) => x.name)).toEqual([...all.map((x) => x.name)].sort((x, y) => x.localeCompare(y, "ja")));
     expect(all.map((x) => x.id)).toEqual(expect.arrayContaining([w.reqScope, w.otherScope]));
@@ -223,7 +323,11 @@ describe("K-892 1 件を読む（getClientRequest）", () => {
     const a = await guest(f, w, "山田", w.gA);
     const rid = await request(f, w, w.gA, a, {});
     const dead = await request(f, w, w.gA, a, { deleted: true });
-    for (const [id, p] of [[rid, w.outsider], [dead, w.boss], [NO_SUCH, w.boss]] as const) {
+    for (const [id, p] of [
+      [rid, w.outsider],
+      [dead, w.boss],
+      [NO_SUCH, w.boss],
+    ] as const) {
       const r = await get(id, p);
       expect(r.status, id).toBe(404);
       const j = await asJson(r);
@@ -245,7 +349,15 @@ describe("K-892 1 件を読む（getClientRequest）", () => {
     const a = await guest(f, w, "山田", w.gA);
     const rid = await request(f, w, w.gA, a, { ago: "2 hours" });
     await requestMsg(f, w, rid, "guest", a, "やり取り", { ago: "1 hour" });
-    const snap = async () => JSON.stringify((await f.admin.query("select updated_at, state, questions from client_requests where id = $1 union all select updated_at, null, null from client_request_messages where client_request_id = $1", [rid])).rows);
+    const snap = async () =>
+      JSON.stringify(
+        (
+          await f.admin.query(
+            "select updated_at, state, questions from client_requests where id = $1 union all select updated_at, null, null from client_request_messages where client_request_id = $1",
+            [rid],
+          )
+        ).rows,
+      );
     const before = await snap();
     const [r1, r2] = [await asJson(await get(rid, w.staff)), await asJson(await get(rid, w.staff))];
     await list(w.staff);
@@ -256,13 +368,42 @@ describe("K-892 1 件を読む（getClientRequest）", () => {
 
 describe("K-892 表と守り（DB）", () => {
   it("K892-API-015 表と列：client_request_messages の列は決めた物だけ・client_requests に draft・draft_state・draft_job_id・draft_at が増え draft_state は 3 つの値だけ入る", async () => {
-    const cols = async (t: string) => (await f.admin.query<{ c: string }>("select column_name as c from information_schema.columns where table_schema = 'public' and table_name = $1", [t])).rows.map((r) => r.c);
-    expect((await cols("client_request_messages")).sort()).toEqual(["attachment_ids", "author_member_id", "body", "client_request_id", "created_at", "created_by", "deleted_at", "id", "kind", "side", "tenant_id", "updated_at", "updated_by"].filter((c) => c !== "attachment_ids").sort());
-    for (const c of ["draft", "draft_state", "draft_job_id", "draft_at"]) expect(await cols("client_requests")).toContain(c);
+    const cols = async (t: string) =>
+      (
+        await f.admin.query<{ c: string }>(
+          "select column_name as c from information_schema.columns where table_schema = 'public' and table_name = $1",
+          [t],
+        )
+      ).rows.map((r) => r.c);
+    expect((await cols("client_request_messages")).sort()).toEqual(
+      [
+        "attachment_ids",
+        "author_member_id",
+        "body",
+        "client_request_id",
+        "created_at",
+        "created_by",
+        "deleted_at",
+        "id",
+        "kind",
+        "side",
+        "tenant_id",
+        "updated_at",
+        "updated_by",
+      ]
+        .filter((c) => c !== "attachment_ids")
+        .sort(),
+    );
+    for (const c of ["draft", "draft_state", "draft_job_id", "draft_at"])
+      expect(await cols("client_requests")).toContain(c);
     const w = await world(f, "015");
     const a = await guest(f, w, "山田", w.gA);
     const rid = await request(f, w, w.gA, a, {});
-    const setState = (s: string) => f.admin.query("update client_requests set draft_state = $2 where id = $1", [rid, s]).then(() => "ok", (e: { code?: string }) => e.code ?? "error");
+    const setState = (s: string) =>
+      f.admin.query("update client_requests set draft_state = $2 where id = $1", [rid, s]).then(
+        () => "ok",
+        (e: { code?: string }) => e.code ?? "error",
+      );
     expect(await setState("ready")).toBe("ok");
     expect(await setState("bogus")).toBe("23514");
   });
@@ -273,7 +414,15 @@ describe("K-892 表と守り（DB）", () => {
     const a = await guest(f, w, "山田", w.gA);
     const rid = await request(f, w, w.gA, a, {});
     const ins = (side: string, kind: string, body: string, rq: string, author: string, tenant = w.tenantId) =>
-      f.admin.query("insert into client_request_messages (tenant_id, client_request_id, side, kind, body, author_member_id) values ($1, $2, $3, $4, $5, $6)", [tenant, rq, side, kind, body, author]).then(() => "ok", (e: { code?: string }) => e.code ?? "error");
+      f.admin
+        .query(
+          "insert into client_request_messages (tenant_id, client_request_id, side, kind, body, author_member_id) values ($1, $2, $3, $4, $5, $6)",
+          [tenant, rq, side, kind, body, author],
+        )
+        .then(
+          () => "ok",
+          (e: { code?: string }) => e.code ?? "error",
+        );
     expect(await ins("guest", "message", "ふつう", rid, a.id)).toBe("ok");
     expect(await ins("other", "message", "x", rid, a.id)).toBe("23514");
     expect(await ins("guest", "memo", "x", rid, a.id)).toBe("23514");
@@ -302,13 +451,24 @@ describe("K-892 表と守り（DB）", () => {
     const w = await world(f, "018");
     const a = await guest(f, w, "山田", w.gA);
     const rid = await request(f, w, w.gA, a, {});
-    const upd = (p: Person) => rowsAs(w, p, "update client_requests set updated_at = now() where id = $1 returning id", [rid]);
+    const upd = (p: Person) =>
+      rowsAs(w, p, "update client_requests set updated_at = now() where id = $1 returning id", [rid]);
     expect(await upd(w.viewer)).toBe(0);
     expect(await upd(w.outsider)).toBe(0);
     expect(await upd(w.staff)).toBe(1);
     expect(await upd(w.boss)).toBe(1);
-    const pol = (await f.admin.query<{ p: string }>("select policyname as p from pg_policies where tablename = 'client_requests'")).rows.map((r) => r.p);
-    expect(pol).toEqual(expect.arrayContaining(["client_requests_read", "client_requests_same_client_read", "client_requests_guest_read", "client_requests_staff_guest_read", "client_requests_staff_guest_update"]));
+    const pol = (
+      await f.admin.query<{ p: string }>("select policyname as p from pg_policies where tablename = 'client_requests'")
+    ).rows.map((r) => r.p);
+    expect(pol).toEqual(
+      expect.arrayContaining([
+        "client_requests_read",
+        "client_requests_same_client_read",
+        "client_requests_guest_read",
+        "client_requests_staff_guest_read",
+        "client_requests_staff_guest_update",
+      ]),
+    );
   });
 
   it("K892-API-019 守り（やり取りを書く方針）：届け先で edit できる人は side company・自分を書いた人にして insert できる。side guest・他人を書いた人にした行・edit できない人の行は断られる", async () => {
@@ -319,7 +479,10 @@ describe("K-892 表と守り（DB）", () => {
       withTenant(f.pool, ctx(w, p), async (cl) => {
         try {
           await cl.query("savepoint s");
-          await cl.query("insert into client_request_messages (tenant_id, client_request_id, side, kind, body, author_member_id) values ($1, $2, $3, 'message', 'x', $4)", [w.tenantId, rid, side, author]);
+          await cl.query(
+            "insert into client_request_messages (tenant_id, client_request_id, side, kind, body, author_member_id) values ($1, $2, $3, 'message', 'x', $4)",
+            [w.tenantId, rid, side, author],
+          );
           return "ok";
         } catch (e) {
           await cl.query("rollback to savepoint s");
@@ -346,24 +509,47 @@ describe("K-892 表と守り（DB）", () => {
 
   it("K892-API-021 出し手へのお知らせ（関数）：出し手が居ればその人の受け箱に 1 件（inapp・種類は渡した物・payload は request_id と渡した物・dedupe_key は種類と ref と出し手）。返り値は member_id・email・notification_id。出し手が抜けた・止めた・グループから外れた・ゲストでないときは何も入れず null", async () => {
     const w = await world(f, "021");
-    const [a, left, susp, out, notGuest] = [await guest(f, w, "山田", w.gA), await guest(f, w, "抜けた", w.gA), await guest(f, w, "止めた", w.gA, { status: "suspended" }), await guest(f, w, "外れた", null), w.staff];
+    const [a, left, susp, out, notGuest] = [
+      await guest(f, w, "山田", w.gA),
+      await guest(f, w, "抜けた", w.gA),
+      await guest(f, w, "止めた", w.gA, { status: "suspended" }),
+      await guest(f, w, "外れた", null),
+      w.staff,
+    ];
     const call = async (by: Person, ref: string) => {
       const rid = await request(f, w, w.gA, by, {});
-      const v = (await f.admin.query<{ v: Json | null }>("select app.client_request_notify_author($1, 'client_request.replied', $2::jsonb) as v", [rid, JSON.stringify({ ref, extra: 1 })])).rows[0]!.v;
+      const v = (
+        await f.admin.query<{ v: Json | null }>(
+          "select app.client_request_notify_author($1, 'client_request.replied', $2::jsonb) as v",
+          [rid, JSON.stringify({ ref, extra: 1 })],
+        )
+      ).rows[0]!.v;
       return { rid, v };
     };
     const ok = await call(a, "m1");
     expect(Object.keys(ok.v!).sort()).toEqual(["email", "member_id", "notification_id"]);
     expect(ok.v!["member_id"]).toBe(a.id);
     expect(await inbox(f, a.id, "client_request.replied")).toBe(1);
-    const row = (await f.admin.query<{ payload: Json; dedupe_key: string; sent_at: Date | null }>("select payload, dedupe_key, sent_at from notifications where id = $1", [ok.v!["notification_id"]])).rows[0]!;
+    const row = (
+      await f.admin.query<{ payload: Json; dedupe_key: string; sent_at: Date | null }>(
+        "select payload, dedupe_key, sent_at from notifications where id = $1",
+        [ok.v!["notification_id"]],
+      )
+    ).rows[0]!;
     expect(row.payload).toMatchObject({ request_id: ok.rid, extra: 1 });
     expect(row.dedupe_key).toBe(`client_request.replied:m1:${a.id}`);
     expect(row.sent_at).not.toBeNull();
     // 中だけで使う関数なので、アプリの役には execute を渡さない（本線の決まり 0092・D-128.171）
-    await expect(f.pool.query("select app.client_request_notify_author($1, 'client_request.replied', '{}'::jsonb)", [ok.rid])).rejects.toMatchObject({ code: "42501" });
+    await expect(
+      f.pool.query("select app.client_request_notify_author($1, 'client_request.replied', '{}'::jsonb)", [ok.rid]),
+    ).rejects.toMatchObject({ code: "42501" });
     await f.admin.query("update members set deleted_at = now() where id = $1", [left.id]);
-    for (const [by, label] of [[left, "抜けた"], [susp, "止めた"], [out, "グループから外れた"], [notGuest, "ゲストでない"]] as const) {
+    for (const [by, label] of [
+      [left, "抜けた"],
+      [susp, "止めた"],
+      [out, "グループから外れた"],
+      [notGuest, "ゲストでない"],
+    ] as const) {
       expect((await call(by, label)).v, label).toBeNull();
       expect(await inbox(f, by.id, "client_request.replied"), label).toBe(0);
     }

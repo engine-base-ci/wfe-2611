@@ -7,9 +7,12 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { loginAs } from "../_lib/api";
 import { TICKET, detailOf } from "../features/F5/approve-complete.harness";
-import { err, never, ok, person, type Reply } from "./credentials-mock";
+import { err, never, ok, pair, person, type Reply } from "./credentials-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { meta, ok as okT, panel, post, talkTab, type MessageView, type Who } from "./thread-mock";
+
+/** 答えの meta（一覧の limit・書けるグループ）を付けて返す（ok の 2 つ目は状態コードなので meta を渡せない） */
+const okMeta = (data: unknown, meta: Record<string, unknown>): Reply => ({ status: 200, body: { data, meta } });
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -81,11 +84,11 @@ async function mockWorld(page: Page, w: World) {
     const body = (req.postDataJSON() as Record<string, unknown> | null) ?? null;
     if (p === "/api/v1/members" && method === "GET") {
       w.calls.push({ method, path: p, body: null });
-      return send(route, w.once.members ?? ok(MEMBERS, { limit: 200 }));
+      return send(route, w.once.members ?? okMeta(MEMBERS, { limit: 200 }));
     }
     if (p === "/api/v1/scopes" && method === "GET") {
       w.calls.push({ method, path: p, body: null });
-      return send(route, ok(SCOPES, { limit: 200, writable: ["g-eg", "g-jd"] }));
+      return send(route, okMeta(SCOPES, { limit: 200, writable: ["g-eg", "g-jd"] }));
     }
     const m = /^\/api\/v1\/client_requests(?:\/([^/]+))?(?:\/(reply|accept|decline))?$/.exec(p);
     if (!m) {
@@ -221,8 +224,8 @@ for (const [mock, path, step] of [
           base: "/dev/mock/f11",
           pairs: [
             step === "accepted"
-              ? ["h1", "article.k-f11q-detail h1", ["x", "y", "font-size", "color", "texts"]]
-              : ["h1", ".k-dialog h2", ["x", "y", "font-size", "color", "texts"]],
+              ? pair("h1", "article.k-f11q-detail h1", ["x", "y", "font-size", "color", "texts"])
+              : pair("h1", ".k-dialog h2", ["x", "y", "font-size", "color", "texts"]),
           ],
         },
       );

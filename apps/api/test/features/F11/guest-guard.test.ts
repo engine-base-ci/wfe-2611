@@ -45,7 +45,10 @@ type Json = Record<string, unknown>;
 const asJson = async (r: Response): Promise<Json> => (await r.clone().json()) as Json;
 const n = async (sql: string, p: unknown[] = []) => Number((await f.admin.query<{ n: string }>(sql, p)).rows[0]!.n);
 /** 社内の人を 1 人（所属の役割つき）。role が admin なら束の権限が付く */
-async function mem(role: string, o: { tenant?: { tenantId: string; rootScope: string }; status?: string } = {}): Promise<Person> {
+async function mem(
+  role: string,
+  o: { tenant?: { tenantId: string; rootScope: string }; status?: string } = {},
+): Promise<Person> {
   const c = o.tenant ?? T;
   const p = await f.person(c.tenantId, c.rootScope, { name: `${role} の人` });
   await f.admin.query(
@@ -71,10 +74,11 @@ async function group(name: string, o: { tenant?: string; deleted?: boolean } = {
 async function guest(_name: string, g: string | null, o: { status?: string } = {}): Promise<Person> {
   const p = await mem("requester", o.status ? { status: o.status } : {});
   if (g)
-    await f.admin.query(
-      "insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)",
-      [T.tenantId, g, p.id],
-    );
+    await f.admin.query("insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)", [
+      T.tenantId,
+      g,
+      p.id,
+    ]);
   return p;
 }
 const ctx = (p: Person, role: TenantContext["role"] = "client", tenantId = T.tenantId): TenantContext => ({
@@ -94,7 +98,9 @@ const attempt = async (c: TenantContext, sql: string, params: unknown[] = []): P
 };
 const ids = async (c: TenantContext, table: string, where = "true", params: unknown[] = []): Promise<string[]> =>
   withTenant(f.pool, c, async (cl) =>
-    (await cl.query<{ id: string }>(`select id from ${table} where ${where} order by id`, params)).rows.map((r) => r.id),
+    (await cl.query<{ id: string }>(`select id from ${table} where ${where} order by id`, params)).rows.map(
+      (r) => r.id,
+    ),
   );
 const fn = async (c: TenantContext, expr: string): Promise<unknown> =>
   withTenant(f.pool, c, async (cl) => (await cl.query<{ v: unknown }>(`select ${expr} as v`)).rows[0]!.v);
@@ -105,7 +111,14 @@ const ticket = async (title: string, o: { deleted?: boolean; clientId?: string; 
        select $1, $2, 'pending', (select id from ticket_kinds where tenant_id = $1 and name = 'タスク'),
               (select id from ticket_stages where tenant_id = $1 and key = 'todo'), $3, $4, $5, $6::jsonb
        returning id`,
-      [T.tenantId, T.rootScope, title, o.deleted ? new Date() : null, o.clientId ?? null, JSON.stringify(o.share ?? {})],
+      [
+        T.tenantId,
+        T.rootScope,
+        title,
+        o.deleted ? new Date() : null,
+        o.clientId ?? null,
+        JSON.stringify(o.share ?? {}),
+      ],
     )
   ).rows[0]!.id;
 /** ゲストのグループの依頼（ticketId を付けると「受けてチケットにした」依頼）。
@@ -130,7 +143,10 @@ describe("K-878 守りの関数（DB）", () => {
       await guest("left", gA, { status: "left" }),
       await guest("ing", await group("消える社")),
     ];
-    await f.admin.query("update guest_groups set deleted_at = now() where id = (select guest_group_id from guest_group_members where member_id = $1)", [ing.id]);
+    await f.admin.query(
+      "update guest_groups set deleted_at = now() where id = (select guest_group_id from guest_group_members where member_id = $1)",
+      [ing.id],
+    );
     const ok = (c: TenantContext) => fn(c, "app.guest_ok()");
     const cok = (c: TenantContext) => fn(c, "app.client_ok()");
     expect(await ok(ctx(a))).toBe(true);
@@ -155,7 +171,10 @@ describe("K-878 守りの関数（DB）", () => {
   it("K878-API-003 is_guest_member と my_guest_group：ゲストは true と自分のグループ・社内の人は false と null・グループが消えたゲストの my_guest_group は null", async () => {
     const a = await guest("a", gA);
     const dead = await guest("dead", await group("消える社"));
-    await f.admin.query("update guest_groups set deleted_at = now() where id = (select guest_group_id from guest_group_members where member_id = $1)", [dead.id]);
+    await f.admin.query(
+      "update guest_groups set deleted_at = now() where id = (select guest_group_id from guest_group_members where member_id = $1)",
+      [dead.id],
+    );
     expect(await fn(ctx(a), "app.is_guest_member()")).toBe(true);
     expect(await fn(ctx(a), "app.my_guest_group()")).toBe(gA);
     expect(await fn(ctx(admin, "member"), "app.is_guest_member()")).toBe(false);
@@ -169,10 +188,25 @@ describe("K-878 ゲストに見える物（依頼・依頼から作ったチケ�
     const [g4a, g4b] = [await group("四甲"), await group("四乙")];
     const [a1, a2, b1] = [await guest("a1", g4a), await guest("a2", g4a), await guest("b1", g4b)];
     const [rA1, rA2, rB] = [await request(g4a, a1), await request(g4a, a2), await request(g4b, b1)];
-    const client = (await f.admin.query<{ id: string }>("insert into clients (tenant_id, name) values ($1, $2) returning id", [T.tenantId, `古い取引先${randomUUID().slice(0, 4)}`])).rows[0]!.id;
-    const legacy = (await f.admin.query<{ id: string }>("insert into client_requests (tenant_id, client_id, title) values ($1, $2, '古い依頼') returning id", [T.tenantId, client])).rows[0]!.id;
+    const client = (
+      await f.admin.query<{ id: string }>("insert into clients (tenant_id, name) values ($1, $2) returning id", [
+        T.tenantId,
+        `古い取引先${randomUUID().slice(0, 4)}`,
+      ])
+    ).rows[0]!.id;
+    const legacy = (
+      await f.admin.query<{ id: string }>(
+        "insert into client_requests (tenant_id, client_id, title) values ($1, $2, '古い依頼') returning id",
+        [T.tenantId, client],
+      )
+    ).rows[0]!.id;
     const og = await group("別社", { tenant: O.tenantId });
-    const foreign = (await f.admin.query<{ id: string }>("insert into client_requests (tenant_id, guest_group_id, title) values ($1, $2, '別の会社') returning id", [O.tenantId, og])).rows[0]!.id;
+    const foreign = (
+      await f.admin.query<{ id: string }>(
+        "insert into client_requests (tenant_id, guest_group_id, title) values ($1, $2, '別の会社') returning id",
+        [O.tenantId, og],
+      )
+    ).rows[0]!.id;
     expect(await ids(ctx(a1), "client_requests")).toEqual([rA1, rA2].sort());
     expect(await ids(ctx(a2), "client_requests")).toEqual([rA1, rA2].sort());
     expect(await ids(ctx(b1), "client_requests")).toEqual([rB]);
@@ -185,7 +219,12 @@ describe("K-878 ゲストに見える物（依頼・依頼から作ったチケ�
 
   it("K878-API-005 依頼から作ったチケット：自分のグループの依頼から作った物だけが見え、グループの全員が同じ物を見る。別のグループの依頼のチケット・依頼と関係のない社内のチケット・消したチケットは 0 行", async () => {
     const [a1, a2, b1] = [await guest("a1", gA), await guest("a2", gA), await guest("b1", gB)];
-    const [tA, tB, tFree, tGone] = [await ticket("Ａの依頼"), await ticket("Ｂの依頼"), await ticket("社内だけ"), await ticket("消した", { deleted: true })];
+    const [tA, tB, tFree, tGone] = [
+      await ticket("Ａの依頼"),
+      await ticket("Ｂの依頼"),
+      await ticket("社内だけ"),
+      await ticket("消した", { deleted: true }),
+    ];
     await request(gA, a1, { ticketId: tA });
     await request(gB, b1, { ticketId: tB });
     await request(gA, a2, { ticketId: tGone });
@@ -196,7 +235,12 @@ describe("K-878 ゲストに見える物（依頼・依頼から作ったチケ�
 
   it("K878-API-006 前の取引先の形は効かない：client_id と client_share（progress を見せる）を付けたチケットも、ゲストには 0 行。ゲストは app.my_client() が空（取引先の人ではない）", async () => {
     const a = await guest("a", gA);
-    const client = (await f.admin.query<{ id: string }>("insert into clients (tenant_id, name) values ($1, $2) returning id", [T.tenantId, `古い${randomUUID().slice(0, 4)}`])).rows[0]!.id;
+    const client = (
+      await f.admin.query<{ id: string }>("insert into clients (tenant_id, name) values ($1, $2) returning id", [
+        T.tenantId,
+        `古い${randomUUID().slice(0, 4)}`,
+      ])
+    ).rows[0]!.id;
     const t = await ticket("前の形", { clientId: client, share: { progress: true } });
     expect(await ids(ctx(a), "tickets", "id = $1", [t])).toEqual([]);
     expect(await fn(ctx(a), "app.my_client()")).toBeNull();
@@ -230,26 +274,55 @@ describe("K-878 ゲストは社内の物を読めず、何も書けない", () =
     const c = ctx(a);
     // 足す（insert）は行の守りが断る（denied）・直す／消す（update／delete）は見える行も書ける方針が無いので 0 行（それぞれ 1 つに決まる）
     const tries: [string, string, unknown[]][] = [
-      ["チケットを足す", "insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title) select $1, $2, 'pending', (select id from ticket_kinds where tenant_id = $1 limit 1), (select id from ticket_stages where tenant_id = $1 limit 1), 'x'", [T.tenantId, T.rootScope]],
+      [
+        "チケットを足す",
+        "insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title) select $1, $2, 'pending', (select id from ticket_kinds where tenant_id = $1 limit 1), (select id from ticket_stages where tenant_id = $1 limit 1), 'x'",
+        [T.tenantId, T.rootScope],
+      ],
       ["チケットを直す", "update tickets set title = 'x' where id = $1", [t]],
       ["チケットを消す", "delete from tickets where id = $1", [t]],
       ["依頼を直す", "update client_requests set title = 'x' where id = $1", [r]],
       // 自分のグループへ正しい形（出した人は本人・state new・client_id 空）で足せるのは K-907 の方針（K907-API-021 が見る）。ここは形に合わない足し方が断られることだけを見る
-      ["依頼を別のグループへ足す", "insert into client_requests (tenant_id, guest_group_id, title) values ($1, $2, 'x')", [T.tenantId, gB]],
-      ["依頼を自分のグループへ出した人の印なしで足す", "insert into client_requests (tenant_id, guest_group_id, title) values ($1, $2, 'x')", [T.tenantId, gA]],
+      [
+        "依頼を別のグループへ足す",
+        "insert into client_requests (tenant_id, guest_group_id, title) values ($1, $2, 'x')",
+        [T.tenantId, gB],
+      ],
+      [
+        "依頼を自分のグループへ出した人の印なしで足す",
+        "insert into client_requests (tenant_id, guest_group_id, title) values ($1, $2, 'x')",
+        [T.tenantId, gA],
+      ],
       ["グループを直す", "update guest_groups set name = 'x' where id = $1", [gA]],
-      ["グループに入れる", "insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)", [T.tenantId, gB, a.id]],
+      [
+        "グループに入れる",
+        "insert into guest_group_members (tenant_id, guest_group_id, member_id) values ($1, $2, $3)",
+        [T.tenantId, gB, a.id],
+      ],
       ["自分を管理者にする", "update tenant_memberships set role = 'admin' where member_id = $1", [a.id]],
-      ["管理者の所属を足す", "insert into tenant_memberships (tenant_id, member_id, role) values ($1, $2, 'admin')", [T.tenantId, a.id]],
-      ["権限を足す", "insert into permissions (tenant_id, grantee_member_id, target_kind_id, ability_id) values ($1, $2, 'tickets', 'edit')", [T.tenantId, a.id]],
+      [
+        "管理者の所属を足す",
+        "insert into tenant_memberships (tenant_id, member_id, role) values ($1, $2, 'admin')",
+        [T.tenantId, a.id],
+      ],
+      [
+        "権限を足す",
+        "insert into permissions (tenant_id, grantee_member_id, target_kind_id, ability_id) values ($1, $2, 'tickets', 'edit')",
+        [T.tenantId, a.id],
+      ],
     ];
     for (const [label, sql, p] of tries) {
       const got = await attempt(c, sql, p);
       const want = /^\s*insert/i.test(sql) ? "denied" : 0;
       expect(got, `${label}`).toBe(want);
     }
-    expect((await f.admin.query<{ title: string }>("select title from tickets where id = $1", [t])).rows[0]!.title).toBe("書かれないチケット");
-    expect((await f.admin.query<{ role: string }>("select role from tenant_memberships where member_id = $1", [a.id])).rows[0]!.role).toBe("requester");
+    expect(
+      (await f.admin.query<{ title: string }>("select title from tickets where id = $1", [t])).rows[0]!.title,
+    ).toBe("書かれないチケット");
+    expect(
+      (await f.admin.query<{ role: string }>("select role from tenant_memberships where member_id = $1", [a.id]))
+        .rows[0]!.role,
+    ).toBe("requester");
     expect(await n("select count(*) as n from permissions where grantee_member_id = $1", [a.id])).toBe(0);
   });
 });
@@ -302,8 +375,10 @@ describe("K-878 口の入口（役の柵）", () => {
   });
 
   it("K878-API-013 ログインしていない：社内の口も先方の口も 401。運営の文脈（role ops）は社内の口にも先方の口にも通らない（403）", async () => {
-    for (const e of [...internal, ...portal]) expect((await call(null, "member", e)).status, `${e[0]} ${e[1]}`).toBe(401);
-    for (const e of [internal[0]!, portal[0]!]) expect((await call(admin, "ops", e)).status, `ops ${e[0]} ${e[1]}`).toBe(403);
+    for (const e of [...internal, ...portal])
+      expect((await call(null, "member", e)).status, `${e[0]} ${e[1]}`).toBe(401);
+    for (const e of [internal[0]!, portal[0]!])
+      expect((await call(admin, "ops", e)).status, `ops ${e[0]} ${e[1]}`).toBe(403);
   });
 });
 
@@ -324,7 +399,10 @@ describe("K-878 外したらすぐ入れない・見えない（G-14）", () => 
     for (const p of [leave, unlink, kill, change]) expect(await seen(p), p.id).toBeGreaterThan(0);
     await f.admin.query("update tenant_memberships set status = 'left' where member_id = $1", [leave.id]);
     await f.admin.query("update guest_group_members set deleted_at = now() where member_id = $1", [unlink.id]);
-    await f.admin.query("update guest_groups set deleted_at = now() where id = (select guest_group_id from guest_group_members where member_id = $1)", [kill.id]);
+    await f.admin.query(
+      "update guest_groups set deleted_at = now() where id = (select guest_group_id from guest_group_members where member_id = $1)",
+      [kill.id],
+    );
     await f.admin.query("update tenant_memberships set role = 'member' where member_id = $1", [change.id]);
     for (const p of [leave, unlink, kill, change]) {
       expect(await seen(p), p.id).toBe(0);
@@ -337,10 +415,14 @@ describe("K-878 外したらすぐ入れない・見えない（G-14）", () => 
     expect(await n("select count(*) as n from permissions where grantee_member_id = $1", [a.id])).toBe(0);
     const m = await mem("member");
     const can = () => fn(ctx(m, "member"), `has_permission(app.user_id(), 'tickets', '${T.rootScope}'::uuid, 'edit')`);
-    expect(await n("select count(*) as n from permissions where grantee_member_id = $1 and bundle_role is not null", [m.id])).toBeGreaterThan(0);
+    expect(
+      await n("select count(*) as n from permissions where grantee_member_id = $1 and bundle_role is not null", [m.id]),
+    ).toBeGreaterThan(0);
     expect(await can()).toBe(true);
     await f.admin.query("update tenant_memberships set role = 'requester' where member_id = $1", [m.id]);
-    expect(await n("select count(*) as n from permissions where grantee_member_id = $1 and bundle_role is not null", [m.id])).toBe(0);
+    expect(
+      await n("select count(*) as n from permissions where grantee_member_id = $1 and bundle_role is not null", [m.id]),
+    ).toBe(0);
     expect(await can()).toBe(false);
     expect(await fn(ctx(m, "member"), "app.member_ok()")).toBe(false);
   });
@@ -349,9 +431,21 @@ describe("K-878 外したらすぐ入れない・見えない（G-14）", () => 
 describe("K-878 方針と列", () => {
   it("K878-API-016 方針の一覧：tickets は前の方針が残り tickets_guest_read が足される。client_requests も前の方針が残り client_requests_guest_read が足される。guest_groups に guest_groups_guest_read", async () => {
     const names = async (table: string) =>
-      (await f.admin.query<{ policyname: string }>("select policyname from pg_policies where schemaname = 'public' and tablename = $1", [table])).rows.map((r) => r.policyname);
+      (
+        await f.admin.query<{ policyname: string }>(
+          "select policyname from pg_policies where schemaname = 'public' and tablename = $1",
+          [table],
+        )
+      ).rows.map((r) => r.policyname);
     expect(await names("tickets")).toEqual(
-      expect.arrayContaining(["tickets_read", "tickets_create", "tickets_update", "tickets_client_read", "tickets_ops_read_with_grant", "tickets_guest_read"]),
+      expect.arrayContaining([
+        "tickets_read",
+        "tickets_create",
+        "tickets_update",
+        "tickets_client_read",
+        "tickets_ops_read_with_grant",
+        "tickets_guest_read",
+      ]),
     );
     expect(await names("client_requests")).toEqual(
       expect.arrayContaining([
@@ -376,10 +470,27 @@ describe("K-878 方針と列", () => {
       }
     };
     const og = await group("別の会社の社", { tenant: O.tenantId });
-    const client = (await f.admin.query<{ id: string }>("insert into clients (tenant_id, name) values ($1, $2) returning id", [T.tenantId, `列${randomUUID().slice(0, 4)}`])).rows[0]!.id;
-    expect(await put("insert into client_requests (tenant_id, guest_group_id, title) values ($1, $2, 'x')", [T.tenantId, gA])).toBe("ok");
+    const client = (
+      await f.admin.query<{ id: string }>("insert into clients (tenant_id, name) values ($1, $2) returning id", [
+        T.tenantId,
+        `列${randomUUID().slice(0, 4)}`,
+      ])
+    ).rows[0]!.id;
+    expect(
+      await put("insert into client_requests (tenant_id, guest_group_id, title) values ($1, $2, 'x')", [
+        T.tenantId,
+        gA,
+      ]),
+    ).toBe("ok");
     expect(await put("insert into client_requests (tenant_id, title) values ($1, 'x')", [T.tenantId])).toBe("23514");
-    expect(await put("insert into client_requests (tenant_id, guest_group_id, title) values ($1, $2, 'x')", [T.tenantId, og])).toBe("22023");
-    expect(await put("insert into client_requests (tenant_id, client_id, title) values ($1, $2, 'x')", [T.tenantId, client])).toBe("ok");
+    expect(
+      await put("insert into client_requests (tenant_id, guest_group_id, title) values ($1, $2, 'x')", [
+        T.tenantId,
+        og,
+      ]),
+    ).toBe("22023");
+    expect(
+      await put("insert into client_requests (tenant_id, client_id, title) values ($1, $2, 'x')", [T.tenantId, client]),
+    ).toBe("ok");
   });
 });

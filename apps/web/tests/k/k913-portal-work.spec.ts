@@ -5,7 +5,7 @@
 //   本人の Bridge（127.0.0.1:38617）は 404。固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { loginAs } from "../_lib/api";
-import { err, never, ok, person, type Reply } from "./credentials-mock";
+import { err, never, ok, pair, person, type Reply } from "./credentials-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 test.use({ timezoneId: "Asia/Tokyo" });
@@ -185,10 +185,7 @@ for (const [mock, o] of [
         },
         {
           base: "/dev/mock/f11",
-          pairs: [
-            ["h1", "h1", ["x", "y", "font-size", "texts"]],
-            ["cards", ".k-f11p-card", ["x", "width"]],
-          ],
+          pairs: [pair("h1", "h1", ["x", "y", "font-size", "texts"]), pair("cards", ".k-f11p-card", ["x", "width"])],
         },
       );
       expect(rows.length).toBeGreaterThan(0);

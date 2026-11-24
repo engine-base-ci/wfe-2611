@@ -6,7 +6,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { loginAs } from "../_lib/api";
-import { err, never, ok, person, type Reply } from "./credentials-mock";
+import { err, never, ok, pair, person, type Reply } from "./credentials-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 
 test.use({ timezoneId: "Asia/Tokyo" });
@@ -166,7 +166,7 @@ for (const [mock, w0] of [
           await page.goto(w0);
           await expect(page.locator("main").first()).toBeVisible();
         },
-        { base: "/dev/mock/f11", pairs: [["h1", "h1", ["x", "y", "font-size", "color", "texts"]]] },
+        { base: "/dev/mock/f11", pairs: [pair("h1", "h1", ["x", "y", "font-size", "color", "texts"])] },
       );
       expect(rows.length, "比べた役がある").toBeGreaterThan(0);
       expect(bad, bad.join("\n")).toEqual([]);

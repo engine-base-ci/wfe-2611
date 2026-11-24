@@ -5,8 +5,11 @@
 //   本人の Bridge（127.0.0.1:38617）は 404。固定の待ちは使わない。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { loginAs } from "../_lib/api";
-import { err, never, ok, person, type Reply } from "./credentials-mock";
+import { err, never, ok, pair, person, type Reply } from "./credentials-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+
+/** 答えの meta（一覧の limit・書けるグループ）を付けて返す（ok の 2 つ目は状態コードなので meta を渡せない） */
+const okMeta = (data: unknown, meta: Record<string, unknown>): Reply => ({ status: 200, body: { data, meta } });
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -78,8 +81,8 @@ async function mockWorld(page: Page, w: World) {
   await page.route(/\/api\/(v1|auth-ext|auth)\//, async (route, req) => {
     const p = new URL(req.url()).pathname;
     const method = req.method();
-    if (p === "/api/v1/members") return send(route, ok(MEMBERS, { limit: 200 }));
-    if (p === "/api/v1/scopes") return send(route, ok(SCOPES, { limit: 200, writable: ["g-eg", "g-jd"] }));
+    if (p === "/api/v1/members") return send(route, okMeta(MEMBERS, { limit: 200 }));
+    if (p === "/api/v1/scopes") return send(route, okMeta(SCOPES, { limit: 200, writable: ["g-eg", "g-jd"] }));
     if (!/^\/api\/v1\/client_requests/.test(p)) return send(route, ok([]));
     w.calls.push({ method, path: p, body: req.postData() });
     if (method === "GET" && p === "/api/v1/client_requests")
@@ -168,7 +171,7 @@ for (const [mock, pc] of [
           await page.goto(`/requests/${RID}`);
           await expect(card(page)).toBeVisible();
         },
-        { base: "/dev/mock/f11", pairs: [["card", '[aria-label="チケットの案"]', ["x", "y", "width", "texts"]]] },
+        { base: "/dev/mock/f11", pairs: [pair("card", '[aria-label="チケットの案"]', ["x", "y", "width", "texts"])] },
       );
       expect(rows.length).toBeGreaterThan(0);
       expect(bad, bad.join("\n")).toEqual([]);
