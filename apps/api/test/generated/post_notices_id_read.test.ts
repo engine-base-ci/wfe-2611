@@ -26,8 +26,8 @@ describe("POST /api/v1/notices/:id/read", () => {
   });
   it("test_post_notices_id_read_rejected_422", () => {
     // UNWANTED: IF 同じ冪等キーで二度来たら、Kaname は最初の結果を返し副作用を繰り返さない
-    // 本物の試験：apps/api/test/features/contract/k144-contract.test.ts の「K144-API-954」（同じ CI の G3 で流れる）
-    expect(readFileSync("apps/api/test/features/contract/k144-contract.test.ts", "utf8")).toContain("K144-API-954");
+    // 本物の試験：apps/api/test/features/contract/k144.d/K-954.ts の「K144-API-954」（同じ CI の G3 で流れる）
+    expect(readFileSync("apps/api/test/features/contract/k144.d/K-954.ts", "utf8")).toContain("K144-API-954");
   });
   it("test_post_notices_id_read_rejected_422_2", () => {
     // UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）
