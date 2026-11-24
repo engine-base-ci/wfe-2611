@@ -45,7 +45,9 @@ const resetVersions = async (key: PlanKey) => {
   await t.f.admin.query("update plans set current_version = 1 where id = $1", [p.id]);
   return t.plan(key);
 };
-/** そのプランに版を 1 つ足す（今の版＋1・値段と人数は今のまま・無料期間だけ変える） */
+/** そのプランに版を 1 つ足す（今の版＋1・値段と人数は今のまま・無料期間だけ変える）。
+ * 版を決めた日（released_at）は new_from の日本の 0 時（無ければ今日の日本の 0 時）に置く。
+ * K-1017 の決め（新しく入る人は S >= greatest(new_from, 決めた日)）で、new_from より後に始めた会社にこの版が当たるように */
 const addTrialVersion = async (
   key: PlanKey,
   trial: number,
@@ -63,7 +65,7 @@ const addTrialVersion = async (
   const version = p.version + 1;
   await t.f.admin.query(
     `insert into plan_versions (plan_id, version, snapshot, released_at, price_monthly, member_limit, new_from, existing_from, proposal_id, decided_by, trial_days)
-     values ($1, $2, $3, now(), $4, $5, $6::date, $7::date, $8, $9, $10)`,
+     values ($1, $2, $3, (coalesce($6::date, (now() at time zone 'Asia/Tokyo')::date))::timestamp at time zone 'Asia/Tokyo', $4, $5, $6::date, $7::date, $8, $9, $10)`,
     [
       p.id,
       version,
