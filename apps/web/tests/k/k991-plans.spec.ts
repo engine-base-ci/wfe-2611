@@ -131,24 +131,29 @@ test.describe("K-991 一覧と作る", () => {
     await expect.poll(() => count(m, `GET /api/v1/ops/plan_proposals/${PROPOSAL_ID}/impact`)).toBe(1);
   });
 
-  test("K991-UI-008 決める人に回す：submit が 1 回 → 決める人の形（決める人を待っている）", async ({
+  test("K991-UI-008 決める人に回す：作った本人（佐野）で submit が 1 回 → 自分の案の形（見出し「自分が作った案 ・ 佐野 ・ 11/04 16:40 に回した」・帯）", async ({
     page,
     baseURL,
   }) => {
-    // 決める人（高本）で開く：作った本人（佐野）だと UN-004 の決まりで見出しが「自分が作った案 ・ …」になる
-    const m = await open(page, baseURL, ONE, ME);
+    // 下書きを直せる・回せるのは作った本人だけ（K-987 の can_edit・K-988 の回す口は他人に 403）。回した後、本人が見ると can_decide は偽（K987-API-004）
+    const m = await open(page, baseURL, ONE, SANO);
     let submitted = false;
     m.on.proposals = () => ({
       status: 200,
       body: {
-        data: [submitted ? proposalOf() : proposalOf({ state: "draft", can_edit: true, can_decide: false })],
+        data: [
+          submitted
+            ? proposalOf({ can_decide: false })
+            : proposalOf({ state: "draft", can_edit: true, can_decide: false }),
+        ],
       },
     });
     const base = m.on.submit;
     m.on.submit = (req) => ((submitted = true), base(req));
     await page.reload();
     await btn(page, "決める人に回す").click();
-    await expect(page.locator(".k-page-head")).toContainText("決める人を待っている");
+    await expect(page.locator(".k-page-head")).toContainText("自分が作った案 ・ 佐野 ・ 11/04 16:40 に回した");
+    await expect(page.getByText("自分の案は自分で決められません", { exact: true })).toBeVisible();
     expect(count(m, `POST /api/v1/ops/plan_proposals/${PROPOSAL_ID}/submit`)).toBe(1);
   });
 
