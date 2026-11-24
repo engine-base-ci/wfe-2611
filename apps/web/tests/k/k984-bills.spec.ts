@@ -51,15 +51,17 @@ const lists = (m: BillsMock) => m.calls.filter((c) => c.startsWith("GET /api/v1/
 const KITA = BILLS_A[0]!;
 
 test.describe("K-984 請求の見た目", () => {
-  const STATES: [string, (page: Page) => Promise<void>][] = [
-    ["oq-bills", async () => undefined],
-    ["oq-bills-issue", async (page) => void (await btn(page, "10 月分をまとめて出す").click())],
+  const STATES: [string, string, (page: Page) => Promise<void>][] = [
+    ["K984-UI-001", "oq-bills", async () => undefined],
+    ["K984-UI-002", "oq-bills-issue", async (page) => void (await btn(page, "10 月分をまとめて出す").click())],
     [
+      "K984-UI-003",
       "oq-pay",
       async (page) =>
         void (await page.getByRole("button", { name: `${KITA.workspace.name} の入金を記録`, exact: true }).click()),
     ],
     [
+      "K984-UI-004",
       "oq-pay-diff",
       async (page) => {
         await page.getByRole("button", { name: `${KITA.workspace.name} の入金を記録`, exact: true }).click();
@@ -67,9 +69,9 @@ test.describe("K-984 請求の見た目", () => {
       },
     ],
   ];
-  STATES.forEach(([id, act], i) => {
+  STATES.forEach(([row, id, act]) => {
     for (const w of MATCH_WIDTHS)
-      test(`K984-UI-00${i + 1} ${id} とモックが同じ（幅 ${w}・札・数・表か組・小窓）`, async ({ browser, baseURL }) => {
+      test(`${row} ${id} とモックが同じ（幅 ${w}・札・数・表か組・小窓）`, async ({ browser, baseURL }) => {
         const { bad } = await matchMock(
           browser,
           id,

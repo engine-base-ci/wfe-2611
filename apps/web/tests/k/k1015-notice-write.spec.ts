@@ -62,9 +62,10 @@ async function fillMaint(page: Page): Promise<void> {
 const writes = (m: NoticesMock) => m.calls.filter((c) => !c.startsWith("GET"));
 
 test.describe("K-1015 書く画面の見た目", () => {
-  const STATES: [string, (page: Page) => Promise<void>][] = [
-    ["oq-notice-new", fillMaint],
+  const STATES: [string, string, (page: Page) => Promise<void>][] = [
+    ["K1015-UI-001", "oq-notice-new", fillMaint],
     [
+      "K1015-UI-002",
       "oq-notice-publish",
       async (page) => {
         await fillMaint(page);
@@ -73,9 +74,9 @@ test.describe("K-1015 書く画面の見た目", () => {
       },
     ],
   ];
-  STATES.forEach(([id, act], i) => {
+  STATES.forEach(([row, id, act]) => {
     for (const w of MATCH_WIDTHS)
-      test(`K1015-UI-00${i + 1} ${id} とモックが同じ（幅 ${w}・欄・誰に・出す場所・いつ・見え方・確かめ）`, async ({
+      test(`${row} ${id} とモックが同じ（幅 ${w}・欄・誰に・出す場所・いつ・見え方・確かめ）`, async ({
         browser,
         baseURL,
       }) => {

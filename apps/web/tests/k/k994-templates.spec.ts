@@ -43,14 +43,12 @@ async function open(
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 test.describe("K-994 見た目", () => {
-  for (const [i, [id, path]] of (
-    [
-      ["oq-templates", TPL],
-      ["oq-operations", OPS],
-    ] as const
-  ).entries())
+  for (const [row, id, path] of [
+    ["K994-UI-001", "oq-templates", TPL],
+    ["K994-UI-002", "oq-operations", OPS],
+  ] as const)
     for (const w of MATCH_WIDTHS)
-      test(`K994-UI-00${i + 1} ${id} とモックが同じ（幅 ${w}）`, async ({ browser, baseURL }) => {
+      test(`${row} ${id} とモックが同じ（幅 ${w}）`, async ({ browser, baseURL }) => {
         const { bad } = await matchMock(
           browser,
           id,

@@ -64,22 +64,23 @@ const md = (iso: string) => `${Number(iso.slice(5, 7))}/${iso.slice(8, 10)}`;
 const inMin = (n: number) => new Date(Date.now() + n * 60_000).toISOString();
 
 test.describe("K-972 小窓と帯の見た目", () => {
-  const STATES: [string, (p: Page, ws: WsMock) => Promise<void>][] = [
-    ["op-peek", async (p) => void (await btn(p, "中を見る").click())],
-    ["op-peek-open", async () => undefined],
+  const STATES: [string, string, (p: Page, ws: WsMock) => Promise<void>][] = [
+    ["K972-UI-001", "op-peek", async (p) => void (await btn(p, "中を見る").click())],
+    ["K972-UI-002", "op-peek-open", async () => undefined],
     [
+      "K972-UI-003",
       "op-stop",
       async (p) => {
         await p.getByRole("button", { name: "そのほかの操作", exact: true }).click();
         await p.getByRole("menuitem", { name: "止める", exact: true }).click();
       },
     ],
-    ["op-stopped", async () => undefined],
-    ["op-ws-notice", async (p) => void (await btn(p, "お知らせを送る").click())],
+    ["K972-UI-004", "op-stopped", async () => undefined],
+    ["K972-UI-005", "op-ws-notice", async (p) => void (await btn(p, "お知らせを送る").click())],
   ];
-  STATES.forEach(([id, drive], i) => {
+  STATES.forEach(([row, id, drive]) => {
     for (const w of MATCH_WIDTHS)
-      test(`K972-UI-00${i + 1} ${id} とモックが同じ（幅 ${w}・小窓か帯と頭の札）`, async ({ browser, baseURL }) => {
+      test(`${row} ${id} とモックが同じ（幅 ${w}・小窓か帯と頭の札）`, async ({ browser, baseURL }) => {
         const { bad } = await matchMock(
           browser,
           id,

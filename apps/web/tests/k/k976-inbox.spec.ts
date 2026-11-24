@@ -55,11 +55,17 @@ const lists = (m: InboxMock) =>
 const ID = INBOX_A[0]!.id;
 
 test.describe("K-976 受信箱の見た目", () => {
-  const STATES: [string, string, (m: InboxMock) => void][] = [
-    ["oq-inbox", "?box=mine", () => undefined],
-    ["oq-inbox-thread", `?box=mine&id=${ID}`, () => undefined],
-    ["oq-inbox-empty", "?box=later", (m) => void (m.on.list = () => ({ status: 200, body: { data: [] } }))],
+  const STATES: [string, string, string, (m: InboxMock) => void][] = [
+    ["K976-UI-001", "oq-inbox", "?box=mine", () => undefined],
+    ["K976-UI-002", "oq-inbox-thread", `?box=mine&id=${ID}`, () => undefined],
     [
+      "K976-UI-003",
+      "oq-inbox-empty",
+      "?box=later",
+      (m) => void (m.on.list = () => ({ status: 200, body: { data: [] } })),
+    ],
+    [
+      "K976-UI-004",
       "oq-inbox-taken",
       `?box=mine&id=${ID}`,
       (m) =>
@@ -69,12 +75,9 @@ test.describe("K-976 受信箱の見た目", () => {
         })),
     ],
   ];
-  STATES.forEach(([id, q, set], i) => {
+  STATES.forEach(([row, id, q, set]) => {
     for (const w of MATCH_WIDTHS)
-      test(`K976-UI-00${i + 1} ${id} とモックが同じ（幅 ${w}・箱・一覧・1 件・右の様子）`, async ({
-        browser,
-        baseURL,
-      }) => {
+      test(`${row} ${id} とモックが同じ（幅 ${w}・箱・一覧・1 件・右の様子）`, async ({ browser, baseURL }) => {
         const { bad } = await matchMock(
           browser,
           id,

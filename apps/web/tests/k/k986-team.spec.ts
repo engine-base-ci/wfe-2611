@@ -48,15 +48,15 @@ const edit = (page: Page, name: string) => btn(page, `${name} さんのできる
 const remove = (page: Page, name: string) => btn(page, `${name} さんを外す`);
 
 test.describe("K-986 運営の人の見た目", () => {
-  const STATES: [string, (page: Page) => Promise<void>][] = [
-    ["op-team", async () => undefined],
-    ["op-team-add", async (page) => void (await btn(page, "運営の人を足す").click())],
-    ["op-team-edit", async (page) => void (await edit(page, ME.name).click())],
-    ["op-team-remove", async (page) => void (await remove(page, SATO.name).click())],
+  const STATES: [string, string, (page: Page) => Promise<void>][] = [
+    ["K986-UI-001", "op-team", async () => undefined],
+    ["K986-UI-002", "op-team-add", async (page) => void (await btn(page, "運営の人を足す").click())],
+    ["K986-UI-003", "op-team-edit", async (page) => void (await edit(page, ME.name).click())],
+    ["K986-UI-004", "op-team-remove", async (page) => void (await remove(page, SATO.name).click())],
   ];
-  STATES.forEach(([id, act], i) => {
+  STATES.forEach(([row, id, act]) => {
     for (const w of MATCH_WIDTHS)
-      test(`K986-UI-00${i + 1} ${id} とモックが同じ（幅 ${w}・表か組・印・小窓）`, async ({ browser, baseURL }) => {
+      test(`${row} ${id} とモックが同じ（幅 ${w}・表か組・印・小窓）`, async ({ browser, baseURL }) => {
         const { bad } = await matchMock(
           browser,
           id,

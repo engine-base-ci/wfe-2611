@@ -52,16 +52,16 @@ const dialog = (page: Page, title: string) =>
   page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 
 test.describe("K-991 プランの見た目", () => {
-  const STATES: [string, string, typeof ME][] = [
-    ["oq-plans", PATH, ME],
-    ["oq-plan-edit", ONE, SANO],
-    ["oq-plan-review", ONE, ME],
-    ["oq-plan-self", ONE, SANO],
-    ["oq-plan-log", `${PATH}/history`, ME],
+  const STATES: [string, string, string, typeof ME][] = [
+    ["K991-UI-001", "oq-plans", PATH, ME],
+    ["K991-UI-002", "oq-plan-edit", ONE, SANO],
+    ["K991-UI-003", "oq-plan-review", ONE, ME],
+    ["K991-UI-004", "oq-plan-self", ONE, SANO],
+    ["K991-UI-005", "oq-plan-log", `${PATH}/history`, ME],
   ];
-  STATES.forEach(([id, path, who], i) => {
+  STATES.forEach(([row, id, path, who]) => {
     for (const w of MATCH_WIDTHS)
-      test(`K991-UI-00${i + 1} ${id} とモックが同じ（幅 ${w}）`, async ({ browser, baseURL }) => {
+      test(`${row} ${id} とモックが同じ（幅 ${w}）`, async ({ browser, baseURL }) => {
         const { bad } = await matchMock(
           browser,
           id,

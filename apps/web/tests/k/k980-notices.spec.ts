@@ -49,16 +49,13 @@ const chip = (page: Page, name: string) => page.locator(".k-op-chip").filter({ h
 const lists = (m: NoticesMock) => m.calls.filter((c) => c.startsWith("GET /api/v1/ops/notices") && !c.includes(ID));
 
 test.describe("K-980 お知らせの見た目", () => {
-  const STATES: [string, string][] = [
-    ["oq-notices", "/ops/notices"],
-    ["oq-notice", `/ops/notices/${ID}`],
+  const STATES: [string, string, string][] = [
+    ["K980-UI-001", "oq-notices", "/ops/notices"],
+    ["K980-UI-002", "oq-notice", `/ops/notices/${ID}`],
   ];
-  STATES.forEach(([id, path], i) => {
+  STATES.forEach(([row, id, path]) => {
     for (const w of MATCH_WIDTHS)
-      test(`K980-UI-00${i + 1} ${id} とモックが同じ（幅 ${w}・頭・札・表か組・状態・続報）`, async ({
-        browser,
-        baseURL,
-      }) => {
+      test(`${row} ${id} とモックが同じ（幅 ${w}・頭・札・表か組・状態・続報）`, async ({ browser, baseURL }) => {
         const { bad } = await matchMock(
           browser,
           id,

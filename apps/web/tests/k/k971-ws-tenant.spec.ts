@@ -36,11 +36,11 @@ const PAIRS: FidelityPair[] = [
 ];
 const PATH = `/ops/tenants/${WS_ID}`;
 const STATES = [
-  ["op-ws", "", "いまの状態"],
-  ["op-ws-members", "?tab=members", "メンバー"],
-  ["op-ws-billing", "?tab=billing", "プランと請求"],
-  ["op-ws-inquiries", "?tab=inquiries", "問い合わせ"],
-  ["op-ws-log", "?tab=log", "記録"],
+  ["K971-UI-001", "op-ws", "", "いまの状態"],
+  ["K971-UI-002", "op-ws-members", "?tab=members", "メンバー"],
+  ["K971-UI-003", "op-ws-billing", "?tab=billing", "プランと請求"],
+  ["K971-UI-004", "op-ws-inquiries", "?tab=inquiries", "問い合わせ"],
+  ["K971-UI-005", "op-ws-log", "?tab=log", "記録"],
 ] as const;
 const CAPS = ["inquiry", "money", "peek", "stop", "notice"];
 
@@ -61,12 +61,9 @@ async function open(
 const tab = (page: Page, name: string) => page.getByRole("tab", { name: new RegExp(`^${name}`) });
 
 test.describe("K-971 1 社の見た目", () => {
-  STATES.forEach(([id, q], i) => {
+  STATES.forEach(([row, id, q]) => {
     for (const w of MATCH_WIDTHS)
-      test(`K971-UI-00${i + 1} ${id} とモックが同じ（幅 ${w}・頭・タブ・中身の箱と表・右の情報）`, async ({
-        browser,
-        baseURL,
-      }) => {
+      test(`${row} ${id} とモックが同じ（幅 ${w}・頭・タブ・中身の箱と表・右の情報）`, async ({ browser, baseURL }) => {
         const { bad } = await matchMock(browser, id, w, async (page) => void (await open(page, baseURL, q, w)), {
           base: "/dev/mock/f12-ops",
           pairs: PAIRS,
@@ -239,7 +236,7 @@ test.describe("K-971 失敗と守り", () => {
   test("K971-UI-017 幅：320・375・768・1024・1440 の 5 つのタブで横のはみ出しが 0 以下", async ({ page, baseURL }) => {
     await open(page, baseURL);
     for (const w of [320, 375, 768, 1024, 1440])
-      for (const [, q] of STATES) {
+      for (const [, , q] of STATES) {
         await page.setViewportSize({ width: w, height: 900 });
         await page.goto(`${local(baseURL)}${PATH}${q}`);
         await expect(page.locator(".k-page-head h1")).toBeVisible();
