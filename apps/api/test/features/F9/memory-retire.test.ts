@@ -240,21 +240,21 @@ describe("K-712 契約・道・コード・文書：記憶の口と旧い記憶�
     expect(r.status, `${r.stdout.slice(-400)}${r.stderr.slice(-200)}`).toBe(0);
   });
 
-  it("K712-API-009 文書：03_分身の部屋.md から記憶の 5 行（GET・POST・PATCH・DELETE /memories と /memories/:id/promote）が消え、数・覚えたいことの行は残る（K-721 が消す）", () => {
+  it("K712-API-009 文書：03_分身の部屋.md から記憶の 5 行（GET・POST・PATCH・DELETE /memories と /memories/:id/promote）が消え、会話の行（GET・POST /conversations）は残る（数・覚えたいことの行は K-721 が消すので見ない）", () => {
     const doc = read("08_api", "phase1", "03_分身の部屋.md");
     expect(doc).not.toMatch(/`(GET|POST|PATCH|DELETE) \/memories/);
-    expect(doc).toMatch(/`GET \/clones\/me\/knows\/counts`/);
-    expect(doc).toMatch(/`GET \/learning_candidates`/);
+    expect(doc).toMatch(/`GET \/conversations`/);
+    expect(doc).toMatch(/`POST \/conversations`/);
   });
 
-  it("K712-API-010 親の md：K-69.md の apis から記憶の口 5 が、tests から生成の試験 5 本の名前が外れ、記憶以外の口は残る", () => {
+  it("K712-API-010 親の md：K-69.md の apis から記憶の口 5 が、tests から生成の試験 5 本の名前が外れる（ほかの口は K-711・K-721・K-722 が外して apis が空になるので、残る口は見ない）", () => {
     const k69 = read("11_tickets", "K-69.md");
+    expect(k69).toMatch(/^id: K-69$/m);
     const apis = /^apis:\s*\[(.*)\]\s*$/m
       .exec(k69)![1]!
       .split(",")
       .map((x) => x.trim());
     expect(apis.filter((x) => MEMORY_OP_IDS.includes(x))).toEqual([]);
-    expect(apis).toEqual(expect.arrayContaining(["acceptLearningCandidate", "countKnows"]));
     const tests = /^tests:\s*\[(.*)\]\s*$/m.exec(k69)![1]!;
     expect(tests).not.toMatch(/_memories(_id)?(_promote)?\.test\.ts/);
   });
