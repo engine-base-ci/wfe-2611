@@ -259,7 +259,7 @@ test("K734-UI-007 失敗：手順 S1 の失敗（503 E-PAGE-003・404）はど�
 
 // ---------------------------------------------------------------- 止まった実行の箱
 
-test("K734-UI-008 対象の状態：止まった実行の理由が「高本が止めました」なら、赤い箱でなく白い箱「山田のAI を止めました」・要約「高本が 11/01 10:40 に止めました。…」・acts は「直し方を AI に伝える」「自分で直す」。帯の中に［AI に任せる］は無く、題の行の「AI に任せる」が押せる", async ({
+test("K734-UI-008 対象の状態：止まった実行の理由が「高本が止めました」なら、赤い箱でなく白い箱「山田のAI を止めました」・要約「高本が 11/01 10:40 に止めました。…」・acts は「自分で直す」だけ（［直し方を AI に伝える］は無い・answer=4d049789b537）。帯の中に［AI に任せる］は無く、題の行の「AI に任せる」が押せる", async ({
   page,
 }) => {
   const s = await mockStop(page);
@@ -270,7 +270,8 @@ test("K734-UI-008 対象の状態：止まった実行の理由が「高本が�
   await expect(band.getByRole("heading", { name: MSG.stoppedTitle, exact: true })).toBeVisible();
   await expect(band.getByText(MSG.stoppedSub, { exact: true })).toBeVisible();
   await expect(band.getByRole("alert")).toHaveCount(0);
-  await expect(band.locator(".k-band-acts").getByRole("button")).toHaveText(["直し方を AI に伝える", "自分で直す"]);
+  await expect(band.locator(".k-band-acts").getByRole("button")).toHaveText(["自分で直す"]);
+  await expect(band.getByRole("button", { name: "直し方を AI に伝える", exact: true })).toHaveCount(0);
   await expect(band.getByRole("button", { name: "AI に任せる", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "AI に任せる", exact: true })).toBeEnabled();
 });
