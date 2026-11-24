@@ -267,6 +267,17 @@ test("K764-UI-016 守り：詳細を開いただけでは会話の口も流れ�
   expect(bridge).toBe(0);
 });
 
+test("K764-UI-019 道に残す：?ai=1 で開くと右のパネルが「高本のAI」タブで開いた形で始まり、会話を 1 回読む（作った直後に作る画面から来る入口・K-767）", async ({
+  page,
+}) => {
+  const t = await mockTicketTalk(page, { session: session() });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/tickets/0193c5a0-0000-7000-8000-00000000c063?ai=1`);
+  await expect(aiTab(page)).toHaveAttribute("aria-current", "page");
+  await expect(bubbles(page)).toHaveCount(2);
+  expect(t.reads).toBe(1);
+});
+
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
 const CTRL = [
