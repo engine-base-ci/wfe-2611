@@ -75,7 +75,7 @@ const SLOTS: Record<string, string[]> = {
   "fills/checks.tsx": ["ChecksSlot", "ApproveChecksSlot", "QueueCheckCellSlot"],
   "fills/self-edit.tsx": ["SelfEditActSlot", "ArtifactAreaSlot"],
   "fills/dry-run.tsx": ["DryRunActSlot", "DryRunSlot"],
-  "fills/queue-tools.tsx": ["QueueToolsSlot"],
+  "fills/queue-tools.tsx": ["QueueToolsSlot", "QueueEmptySlot"],
   "fills/queue-history.tsx": ["QueueHistorySlot"],
   "fills/queue-focus.tsx": ["QueueFocusSlot"],
   "fills/queue-bulk.tsx": ["QueueBulkSlot"],
@@ -102,7 +102,7 @@ const USES: Record<string, string[]> = {
   "features/F5/approve-complete/band.tsx": ["StopRunActSlot", "ExecuteQueuedSlot", "TicketNotice"],
   "features/F5/approve-complete/artifact-card.tsx": ["DryRunActSlot"],
   "features/F5/approve-complete/approve-confirm.tsx": ["ApproveChecksSlot"],
-  "features/F5/approve-complete/queue.tsx": ["QueueFocusSlot", "QueueHistorySlot", "useQueueQuery"],
+  "features/F5/approve-complete/queue.tsx": ["QueueFocusSlot", "QueueHistorySlot", "QueueEmptySlot", "useQueueQuery"],
   "features/F5/approve-complete/queue-table.tsx": [
     "QueueToolsSlot",
     "QueueBulkSlot",
@@ -190,10 +190,10 @@ test("K730-UI-004 守り：95 の状態を開く間、口（/api/）にも本人
 
 // ---------------------------------------------------------------- 器と先（ファイル）
 
-test("K730-UI-005 入口：器 features/F5/more/slots.tsx が 18 個の差し込み口と TicketTrail・TicketNotice を export し、先 fills/ の 10 ファイルがそれぞれの …Fill（と useQueueQuery）を export する。先は口を呼ばない", () => {
+test("K730-UI-005 入口：器 features/F5/more/slots.tsx が 19 個の差し込み口と TicketTrail・TicketNotice を export し、先 fills/ の 10 ファイルがそれぞれの …Fill（と useQueueQuery）を export する。先は口を呼ばない", () => {
   const slots = read(join(MORE, "slots.tsx"));
   const all = Object.values(SLOTS).flat();
-  expect(all).toHaveLength(18);
+  expect(all).toHaveLength(19);
   for (const n of [...all, "TicketTrail", "TicketNotice"])
     expect(slots, `slots.tsx に ${n} が無い`).toMatch(new RegExp(`export function ${n}\\b`));
   for (const [file, names] of Object.entries(SLOTS)) {
