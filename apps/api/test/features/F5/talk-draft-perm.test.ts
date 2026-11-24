@@ -96,7 +96,7 @@ describe("K-782 作る画面の AI と話せる人", () => {
     await refused(await start(w2.me));
   });
 
-  it("K782-API-006 守りの順：停止された人は前のとおり 403 FORBIDDEN（E-TALK-062 ではない）・ほかの人の会話は作る権限が無くても 404（在るかを漏らさない）", async () => {
+  it("K782-API-006 守りの順：停止された人は前のとおり 403 FORBIDDEN（E-TALK-062 ではない）・作る権限の無い人がほかの人の会話に言うと 404（E-TALK-062 でない・入口の守りが先・在るかを漏らさない）", async () => {
     const w = await h.world("k782-006");
     await h.pc(w.me);
     const others = await h.conversation(w, w.other, { kind: "draft" });
@@ -104,6 +104,7 @@ describe("K-782 作る画面の AI と話せる人", () => {
     const s = await start(w.outsider);
     expect(s.status).toBe(403);
     expect((await h.json(s)).code).not.toBe(NO_CREATE);
+    await viewOnly(w.me);
     const r = await say(w.me, others);
     expect(r.status).toBe(404);
     expect(await h.json(r)).toMatchObject({ error: "not_found", code: "NOT_FOUND" });

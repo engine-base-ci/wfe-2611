@@ -191,4 +191,44 @@ describe("K-783 作った後に、先に話していた会話とまとめる", (
       ]),
     ).toBe(0);
   });
+  it("K783-API-007 錠を取らずに作られる右のパネルの会話と移すが重なる（一意の索引がぶつかる）：別の取引が右のパネルの会話を作って確定するまで移す側が待ち、ぶつかったら読み直してまとめる。201・conversation_id はその右のパネルの会話の id・作る時の行がそこへ移り・作る画面の会話は消えた印（503 にしない）", async () => {
+    const p = await person("重なる人");
+    const t = await ticket(p);
+    const draft = await conv(p, "draft", null, [["human", "作る画面で聞いた", 3]]);
+    const other = await k.f.admin.connect();
+    let panel = "";
+    let open = false;
+    try {
+      await other.query("begin");
+      open = true;
+      panel = (
+        await other.query<{ id: string }>(
+          "insert into conversations (tenant_id, scope_id, owner_member_id, title, talk_kind, ticket_id) values ($1, $2, $3, 'パネル', 'ticket', $4) returning id",
+          [k.T.tenantId, k.T.rootScope, p.id, t],
+        )
+      ).rows[0]!.id;
+      const pending = adopt(p, draft, t);
+      // 移す側が一意の索引の確かめで、確定していない右のパネルの会話の取引を待つまで待つ（時間では待たない）
+      await expect
+        .poll(
+          async () =>
+            k.n(
+              "select count(*) as n from pg_stat_activity where wait_event_type = 'Lock' and query like '%conversations%' and pid <> pg_backend_pid()",
+            ),
+          { timeout: 20_000 },
+        )
+        .toBeGreaterThan(0);
+      await other.query("commit");
+      open = false;
+      const r = await pending;
+      expect(r.status, await r.clone().text()).toBe(201);
+      expect(data(await json(r))).toEqual({ conversation_id: panel, ticket_id: t });
+    } finally {
+      if (open) await other.query("rollback");
+      other.release();
+    }
+    expect((await bodies(panel)).filter((l) => !l.startsWith("note:"))).toEqual(["human:作る画面で聞いた"]);
+    expect((await convRow(draft)).deleted_at).not.toBeNull();
+    expect(await liveTicketTalks(p, t)).toBe(1);
+  });
 });
