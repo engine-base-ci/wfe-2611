@@ -67,16 +67,27 @@ async function open(page: Page, id = F_AMOUNT, name = "請求額"): Promise<SMoc
 }
 
 // ---------------------------------------------------------------- モックと本番の突き合わせ
+// 比べない 3 つ（チケットの決めとモックの差・PM の決め 2026-11-24）：値の入った項目（PJコード）は型の欄の下に
+//   「値が入っている項目は、型を変えられません」が出るがモック set-fields には無いので、その下の選ぶ物（options）と
+//   ボタン（acts）の縦の位置 y がずれる。「この項目を消す…」はこの葉では押せない形（K-720 がつなぐ）なので、acts の
+//   薄さ（opacity）がモックと違う。K-720 が消すをつないだら "acts:opacity" は外す
+const UI001_SKIP = ["options:y", "acts:y", "acts:opacity"] as const;
 for (const w of WS_WIDTHS) {
   test(`K709-UI-001 set-fields 幅 ${w}：一覧・必須の印・右の欄（名前・型・選ぶ物・必須・説明・どの種別で出すか・ボタン）の位置と大きさと字がモックと同じ（matchWs の bad が 0）`, async ({
     browser,
   }: {
     browser: Browser;
   }) => {
-    const { bad, rows } = await matchWs(browser, "set-fields", w, async (page) => {
-      await mockSettings(page);
-      await openField(page, F_PJ, "PJコード", w);
-    });
+    const { bad, rows } = await matchWs(
+      browser,
+      "set-fields",
+      w,
+      async (page) => {
+        await mockSettings(page);
+        await openField(page, F_PJ, "PJコード", w);
+      },
+      { skip: UI001_SKIP },
+    );
     expect(rows.length, "比べた役が 1 つも無い").toBeGreaterThan(1);
     expect(bad, bad.join("\n")).toEqual([]);
   });
