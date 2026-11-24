@@ -1,6 +1,7 @@
 // 道具が空の仕事は道具を使わない（K-1302・D-128.101・D-155.11）。
 //   K-910（依頼を書く間に分身が聞く）・K-929（案の仕事）は tools を空の配列で積む。Bridge はそれを読み、
-//   組み込みの道具（--tools ""）・本人の設定の MCP（--strict-mcp-config）・スキル（--disable-slash-commands）を外し、
+//   組み込みの道具（--tools ""）・本人の設定の MCP（--strict-mcp-config）・スキル（--disable-slash-commands）・
+//   本人の CLAUDE.md・記憶・フック（--safe-mode）を外し、
 //   ブラウザ・Kaname の道具・資料の置き場・聞かずに使える決まりを渡さずに起こす。tools が無い・中身がある仕事は今のまま。
 //   起こさずに buildArgs の返す引数だけを見る（本物の CLI の確かめは K-922 の PS2）
 import { describe, expect, it } from "vitest";
@@ -27,7 +28,7 @@ const DEDICATED: DedicatedBrowser = {
   outputDir: "/tmp/kaname-bridge/out",
 };
 const GUARD: Guard = { hookPath: "/tmp/kaname-guard.cjs", log: "/tmp/kaname-guard.log", nodeBin: "/usr/bin/node" };
-const NO_TOOL_FLAGS = ["--tools", "--strict-mcp-config", "--disable-slash-commands"];
+const NO_TOOL_FLAGS = ["--tools", "--strict-mcp-config", "--disable-slash-commands", "--safe-mode"];
 const GIVING = ["--chrome", "--mcp-config", "--add-dir", "--allowedTools"];
 
 const count = (args: string[], v: string): number => args.filter((a) => a === v).length;
@@ -40,11 +41,13 @@ const expectNoTools = (args: string[]): void => {
   expect(after(args, "--tools")).toEqual([""]);
   expect(count(args, "--strict-mcp-config")).toBe(1);
   expect(count(args, "--disable-slash-commands")).toBe(1);
+  expect(count(args, "--safe-mode")).toBe(1);
+  expect(args, "--bare はログインを止めるので使わない").not.toContain("--bare");
   for (const f of GIVING) expect(args, `${f} を渡さない`).not.toContain(f);
 };
 
 describe("道具が空の仕事の起こし方（K-1302）", () => {
-  it('K1302-BRG-001 tools が空の配列なら --tools ""・--strict-mcp-config・--disable-slash-commands を付け、許可のモードは今のまま', () => {
+  it('K1302-BRG-001 tools が空の配列なら --tools ""・--strict-mcp-config・--disable-slash-commands・--safe-mode を付け、許可のモードは今のまま', () => {
     const args = buildArgs({ ...base, tools: [] });
     expectNoTools(args);
     expect(after(args, "--permission-mode")).toEqual(["manual"]);
