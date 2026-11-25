@@ -151,7 +151,7 @@ describe("K-851 ワークスペースを切り替える（switchWorkspace）", (
     const cur = await h.session(w.member);
     const rs = await Promise.all([sw(w.member, a.co.tenantId, cur.auth), sw(w.member, b.co.tenantId, cur.auth)]);
     expect(rs.map((r) => r.status)).toEqual([200, 200]);
-    expect(await h.num("select count(*) from sessions where auth_session_id = $1", [cur.auth])).toBe(1);
+    expect(await h.num("select count(*)::int as n from sessions where auth_session_id = $1", [cur.auth])).toBe(1);
     expect([a.co.tenantId, b.co.tenantId]).toContain((await row(cur.auth)).t);
   });
 
@@ -175,7 +175,7 @@ describe("K-851 ワークスペースを切り替える（switchWorkspace）", (
     const cur = await h.session(w.member);
     const count = () =>
       h.num(
-        "select (select count(*) from audit_events where tenant_id in ($1, $2)) + (select count(*) from security_events where tenant_id in ($1, $2)) + (select count(*) from notifications where member_id in ($3, $4))",
+        "select ((select count(*) from audit_events where tenant_id in ($1, $2)) + (select count(*) from security_events where tenant_id in ($1, $2)) + (select count(*) from notifications where member_id in ($3, $4)))::int as n",
         [w.tenantId, co.tenantId, w.member.id, there.id],
       );
     const before = await count();
