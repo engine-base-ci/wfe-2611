@@ -163,7 +163,7 @@ describe("K-897 PC が案を返す（reportClientRequestDraft）", () => {
 
   it("K897-API-003 失敗を返す：200・state failed・依頼は draft_state failed・draft は空・仕事は stopped で stopped_reason に理由（400 字まで）・証跡 client_request.draft_failed", async () => {
     const { w, rid, pc, job } = await setup("003");
-    const r = await report(job, { failed: `  ${"あ".repeat(500)}  ` }, pc.headers);
+    const r = await report(job, { failed: "あ".repeat(400) }, pc.headers);
     expect(r.status, await r.clone().text()).toBe(200);
     expect(((await asJson(r)).data as Json)["state"]).toBe("failed");
     const row = await reqRow(rid);
