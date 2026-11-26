@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:6a5a97b8f2abc9c1
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:d86a7fcd3e3eb45e
 export type EndpointKind = "list" | "get" | "create" | "update" | "delete";
 export interface EndpointDef {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -1255,7 +1255,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       422,
       410,
       409,
-      500,
+      503,
       413,
       429,
       503
@@ -1350,7 +1350,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "chokePoints": [],
     "errors": [
       422,
-      500,
+      503,
       429,
       503
     ],
@@ -1405,7 +1405,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       422,
       422,
       429,
-      500,
+      503,
       503,
       413,
       429,
@@ -1503,7 +1503,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "errors": [
       409,
       422,
-      500,
+      503,
       413,
       429,
       503
@@ -1744,7 +1744,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       403,
       409,
       422,
-      500,
+      503,
       413,
       429,
       503
@@ -1789,7 +1789,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "chokePoints": [],
     "errors": [
       422,
-      500,
+      503,
       429,
       503
     ],
@@ -1841,7 +1841,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       403,
       422,
       429,
-      500,
+      503,
       403,
       503,
       413,
@@ -19643,4 +19643,4 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   }
 ];
-export const OPENAPI_HASH = "6a5a97b8f2abc9c1";
+export const OPENAPI_HASH = "d86a7fcd3e3eb45e";
