@@ -206,10 +206,10 @@ test("K138-SH-001 役 owner（R1）・/tickets：左のメニューの項目が 
   await mockApi(page, { role: "owner" });
   await open(page, PATHS.tickets);
   const want = expectedLabels("R1");
-  expect(want).toEqual(["チケット", "承認待ち", "高本のAI", "ナレッジ", "取引先", "ワークスペースの管理"]);
+  expect(want).toEqual(["チケット", "承認待ち", "高本のAI", "ナレッジ", "ワークスペースの管理"]);
   await expect.poll(() => navLabels(page)).toEqual(want);
   const canvas = await canvasSigs(browser, "Main", ".kn-nav > a.kn-item:not(:has(> span:not(.kn-lbl)))", 1440);
-  expect(canvas).toHaveLength(6);
+  expect(canvas).toHaveLength(5);
   expect(await svgSigs(page, ".k-nav > .k-nav-item:not(:has(.k-group-mark))")).toEqual(canvas);
 });
 
@@ -263,7 +263,7 @@ test("K138-SH-005 今いる項目：/tickets と /tickets/:id はチケット、
   }
 });
 
-test("K138-SH-006 作っていない項目（取引先）は押せない形（読み上げは「使えないリンク」・Tab で止まり Enter でも移らない）・title に準備中・目に見える「準備中」の字が無い。ワークスペースの管理は作った道 /members へ、ナレッジは作った道 /knowledge へ押せる（D-148.49・K-420・K-682）", async ({
+test("K138-SH-006 R1 の左に押せない項目は 0 件で取引先は出ない（K-1113 で取引先を外した）・目に見える「準備中」の字が無い。ワークスペースの管理は作った道 /members へ（K-420）、ナレッジは作った道 /knowledge へ押せる（K-682）（D-148.49・D-152.11）", async ({
   page,
 }) => {
   await mockApi(page);
@@ -277,24 +277,14 @@ test("K138-SH-006 作っていない項目（取引先）は押せない形（�
   const kn = nav.getByRole("link", { name: /ナレッジ/, disabled: false });
   await expect(kn).toHaveCount(1);
   expect(await kn.getAttribute("href")).toBe("/knowledge");
-  for (const name of ["取引先"]) {
-    // 押せるリンクは無く、読み上げには「使えないリンク」として届く（role=link・aria-disabled）
-    await expect(nav.getByRole("link", { name: new RegExp(name), disabled: false }), name).toHaveCount(0);
-    const item = nav.getByRole("link", { name: new RegExp(name), disabled: true });
-    await expect(item, name).toHaveCount(1);
-    expect(await item.getAttribute("title"), name).toContain("準備中");
-    expect(await item.evaluate((e) => getComputedStyle(e).opacity), name).toBe(DISABLED_OPACITY);
-    const before = page.url();
-    await item.click({ force: true });
-    expect(page.url(), name).toBe(before);
-    // キーボード：Tab で止まり（tabindex 0・title の準備中に届く）、Enter を押しても移らない
-    await expect(item, name).toHaveAttribute("tabindex", "0");
-    await item.focus();
-    await expect(item, name).toBeFocused();
-    await page.keyboard.press("Enter");
-    expect(page.url(), name).toBe(before);
-  }
-  expect(await nav.innerText()).not.toContain("準備中");
+  // 取引先は K-1113 で左から外した（D-152.11・answer=4961f0280e9a）。ナレッジが作った道になり、R1 の左の主の項目に押せない物は残らない
+  // （数えるのは SH-001 と同じ主の項目だけ。グループ「営業」「経理」の押せない行は SH-009 が見る）
+  const main = page.locator(".k-nav > .k-nav-item:not(:has(.k-group-mark))");
+  await expect(main).not.toHaveCount(0);
+  expect(await main.evaluateAll((els) => els.filter((e) => e.getAttribute("aria-disabled") === "true").length)).toBe(0);
+  const text = await nav.innerText();
+  expect(text).not.toContain("取引先");
+  expect(text).not.toContain("準備中");
 });
 
 test("K138-SH-007 左のメニューを押す：承認待ちの画面でチケットを押すと /tickets、/tickets で承認待ちを押すと /approvals", async ({
@@ -577,7 +567,9 @@ test("K138-SH-019 幅 375：本文を一番下まで送っても、本文の最�
       });
       return Math.max(...all.map((e) => e.getBoundingClientRect().bottom));
     });
-    expect(lastBottom, path).toBeLessThanOrEqual(tabsTop);
+    // 文書の高さ（scrollHeight）は整数に丸められ、字の行の高さで本文の高さが端数（例 .39px）になると最後の 1px 未満までは送れない。
+    // 被りは 1px からを数える（K-1114：G48 で 840.39 ＞ 840 が赤だった。最後の物は面の下の余白で、字は 16px 上で終わっていた）
+    expect(lastBottom, path).toBeLessThan(tabsTop + 1);
   }
 });
 
