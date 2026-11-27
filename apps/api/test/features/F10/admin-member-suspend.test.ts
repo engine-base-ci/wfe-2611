@@ -358,4 +358,44 @@ describe("K-814 入口の守り（止める・戻す）", () => {
     expect((await state(w.mgr.id)).status).toBe("active");
     expect((await call("member_suspend", w.admin, w.mgr.id))[0]!.v.ok).toBe(true);
   });
+
+  it("K814-DB-016 外す・抜けるで理由の字を分ける（代表の答え b9c92c9eccf3・e0920e503c99）：app.admin_cut_sessions を 'member_removed'（外す）と 'member_left'（抜ける）で直に呼ぶ → 待っている・確認待ちの仕事が cancelled・字はそれぞれ・答えの件数・セッションの理由はどちらも member_left。知らない理由は 22023・何も変わらない", async () => {
+    await h.ready();
+    const w = await h.world();
+    const cases = [
+      { who: w.member, key: "member_removed", text: "担当の人がワークスペースから外されたので、この仕事はやめました" },
+      { who: w.viewer, key: "member_left", text: "担当の人がワークスペースを抜けたので、この仕事はやめました" },
+    ];
+    for (const c of cases) {
+      const auth = await session(w, c.who.id, "web");
+      const jobs = [await job(w, c.who.id, "queued"), await job(w, c.who.id, "asking")];
+      const r = await h.one<{ v: { sessions_cut: number; jobs_cancelled: number } }>(
+        "select app.admin_cut_sessions($1::uuid, $2) as v",
+        [c.who.id, c.key],
+      );
+      expect(r.v, c.key).toEqual({ sessions_cut: 1, jobs_cancelled: 2 });
+      const js = await h.rows<{ state_id: string; stopped_reason: string | null }>(
+        "select state_id, stopped_reason from bridge_jobs where id = any($1::uuid[])",
+        [jobs],
+      );
+      expect(js, c.key).toEqual([
+        { state_id: "cancelled", stopped_reason: c.text },
+        { state_id: "cancelled", stopped_reason: c.text },
+      ]);
+      expect(await alive(auth), c.key).toBe(0);
+      expect(
+        await h.num("select count(*) as n from sessions where member_id = $1 and revoke_reason_id = 'member_left'", [
+          c.who.id,
+        ]),
+        c.key,
+      ).toBe(1);
+    }
+    const auth = await session(w, w.mgr.id, "web");
+    const j = await job(w, w.mgr.id, "queued");
+    await expect(h.one("select app.admin_cut_sessions($1::uuid, 'oops') as v", [w.mgr.id])).rejects.toMatchObject({
+      code: "22023",
+    });
+    expect(await alive(auth)).toBe(1);
+    expect((await h.one<{ s: string }>("select state_id as s from bridge_jobs where id = $1", [j])).s).toBe("queued");
+  });
 });
