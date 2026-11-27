@@ -39,10 +39,10 @@ const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", con
 /** 下絵の今の版 v3 の種別 5 つ */
 const KIND_ITEMS = [
   { key: "task", name: "タスク", color_key: "teal", body_template: doc("やること・期限・確かめること") },
-  { key: "qa", name: "QA", color_key: "sage", body_template: doc("確かめる所") },
+  { key: "qa", name: "QA", color_key: "lavender", body_template: doc("確かめる所") },
   { key: "issue", name: "課題", color_key: "amber", body_template: doc("困っていること") },
   { key: "meeting", name: "会議", color_key: "indigo", body_template: doc("議題") },
-  { key: "memo", name: "メモ", color_key: "indigo", body_template: doc("書いておくこと") },
+  { key: "memo", name: "メモ", color_key: "sage", body_template: doc("書いておくこと") },
 ];
 const STATE_ITEMS = [
   { key: "todo", name: "未着手", color_key: "indigo" },

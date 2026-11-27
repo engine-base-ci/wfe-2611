@@ -7,10 +7,10 @@ import { diffLines, itemsOf, loadDraft, newKey, reasonOf, type Edits } from "../
 const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 const CURRENT = [
   { key: "task", name: "タスク", color_key: "teal", body_template: doc("やること・期限・確かめること") },
-  { key: "qa", name: "QA", color_key: "sage", body_template: doc("確かめる所") },
+  { key: "qa", name: "QA", color_key: "lavender", body_template: doc("確かめる所") },
   { key: "issue", name: "課題", color_key: "amber", body_template: doc("困っていること") },
   { key: "meeting", name: "会議", color_key: "indigo", body_template: doc("議題") },
-  { key: "memo", name: "メモ", color_key: "indigo", body_template: doc("書いておくこと") },
+  { key: "memo", name: "メモ", color_key: "sage", body_template: doc("書いておくこと") },
 ];
 const EDITS: Edits = {
   base: 3,
