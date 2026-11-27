@@ -65,26 +65,29 @@ const paying = async (label: string): Promise<World> => {
   return w;
 };
 const to = (email: string) => t.mails.filter((m) => m.to === email);
-/** 宛先の関数を、この試験の会社が入った呼び出しだけ落とす（元の関数を脇に置き、包みで例外にする）。返す関数で元に戻す */
+/** 宛先の関数を、この試験の会社が入った呼び出しだけ落とす（元の関数を脇に置き、包みで例外にする）。
+ *  差し替えも戻しも 1 回の query（複数の文を 1 回で送る＝1 つの取引）にまとめ、片方だけ通ることを無くす。返す関数で元に戻す */
 const breakTargets = async (tenants: readonly string[]): Promise<() => Promise<void>> => {
   const keep = `ops_invoice_mail_targets_${t.run.replace(/[^a-z0-9]/gi, "")}`;
   const list = `{${tenants.join(",")}}`;
-  await t.f.admin.query(`alter function app.ops_invoice_mail_targets(uuid[]) rename to ${keep}`);
   await t.f.admin.query(
-    `create function app.ops_invoice_mail_targets(p_tenants uuid[]) returns jsonb
+    `alter function app.ops_invoice_mail_targets(uuid[]) rename to ${keep};
+     create function app.ops_invoice_mail_targets(p_tenants uuid[]) returns jsonb
      language plpgsql stable set search_path = public, app, pg_temp as $$
      begin
        if p_tenants && '${list}'::uuid[] then
          raise exception 'k1109 宛先を落とす' using errcode = '08006';
        end if;
        return app.${keep}(p_tenants);
-     end $$`,
+     end $$;
+     revoke all on function app.ops_invoice_mail_targets(uuid[]) from public;
+     grant execute on function app.ops_invoice_mail_targets(uuid[]) to kaname_app;`,
   );
-  await t.f.admin.query("revoke all on function app.ops_invoice_mail_targets(uuid[]) from public");
-  await t.f.admin.query("grant execute on function app.ops_invoice_mail_targets(uuid[]) to kaname_app");
   return async () => {
-    await t.f.admin.query("drop function app.ops_invoice_mail_targets(uuid[])");
-    await t.f.admin.query(`alter function app.${keep}(uuid[]) rename to ops_invoice_mail_targets`);
+    await t.f.admin.query(
+      `drop function app.ops_invoice_mail_targets(uuid[]);
+       alter function app.${keep}(uuid[]) rename to ops_invoice_mail_targets;`,
+    );
   };
 };
 
@@ -214,8 +217,9 @@ describe("K-1109 送れない・数える", () => {
     const av = await emailOf(v.admin);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const restore = await breakTargets([w.tenantId, v.tenantId]);
+    let restore: (() => Promise<void>) | undefined;
     try {
+      restore = await breakTargets([w.tenantId, v.tenantId]);
       const { r, j } = await issue({ month: "2015-01" });
       expect(r.status).toBe(201);
       expect(t.mails).toHaveLength(0);
@@ -227,7 +231,7 @@ describe("K-1109 送れない・数える", () => {
       const all = [...warn.mock.calls, ...err.mock.calls].flat().map(String).join("\n");
       for (const x of [aw, av, w.name, v.name]) expect(all).not.toContain(x);
     } finally {
-      await restore();
+      await restore?.();
       warn.mockRestore();
       err.mockRestore();
     }
