@@ -289,7 +289,7 @@ test.describe("K-1019 帯と小窓の動き", () => {
     expect(text).not.toContain("pwned");
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
-    await expect(page.locator(".k-band")).toContainText(BAND_TEXT(3));
+    await expect(page.locator(".k-band")).toContainText(BAND_TEXT(4));
   });
 
   test("K1019-UI-011 字の守り：HTML の入ったワークスペースと人の名前が字のまま出て、スクリプトが動かない", async ({
