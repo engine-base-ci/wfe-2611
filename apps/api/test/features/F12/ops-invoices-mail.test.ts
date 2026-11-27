@@ -65,6 +65,28 @@ const paying = async (label: string): Promise<World> => {
   return w;
 };
 const to = (email: string) => t.mails.filter((m) => m.to === email);
+/** 宛先の関数を、この試験の会社が入った呼び出しだけ落とす（元の関数を脇に置き、包みで例外にする）。返す関数で元に戻す */
+const breakTargets = async (tenants: readonly string[]): Promise<() => Promise<void>> => {
+  const keep = `ops_invoice_mail_targets_${t.run.replace(/[^a-z0-9]/gi, "")}`;
+  const list = `{${tenants.join(",")}}`;
+  await t.f.admin.query(`alter function app.ops_invoice_mail_targets(uuid[]) rename to ${keep}`);
+  await t.f.admin.query(
+    `create function app.ops_invoice_mail_targets(p_tenants uuid[]) returns jsonb
+     language plpgsql stable set search_path = public, app, pg_temp as $$
+     begin
+       if p_tenants && '${list}'::uuid[] then
+         raise exception 'k1109 宛先を落とす' using errcode = '08006';
+       end if;
+       return app.${keep}(p_tenants);
+     end $$`,
+  );
+  await t.f.admin.query("revoke all on function app.ops_invoice_mail_targets(uuid[]) from public");
+  await t.f.admin.query("grant execute on function app.ops_invoice_mail_targets(uuid[]) to kaname_app");
+  return async () => {
+    await t.f.admin.query("drop function app.ops_invoice_mail_targets(uuid[])");
+    await t.f.admin.query(`alter function app.${keep}(uuid[]) rename to ops_invoice_mail_targets`);
+  };
+};
 
 describe("K-1109 出すと送る", () => {
   it("K1109-API-001 出すと送る：201・管理者 2 人に 1 通ずつ・件名・添付 1 つ（請求書_2014-05.pdf・application/pdf）・中身は置き場に置いた PDF と同じ bytes", async () => {
@@ -178,6 +200,32 @@ describe("K-1109 送れない・数える", () => {
       const { r, j } = await issue({ month: "2014-11" });
       expect([r.status, j["code"]]).toEqual([503, "E-PAGE-003"]);
       expect(t.mails).toHaveLength(0);
+    } finally {
+      await restore();
+      warn.mockRestore();
+      err.mockRestore();
+    }
+  });
+
+  it("K1109-API-009 宛先を引けない：出した後に宛先の関数が落ちると、201・メール 0 通・meta.mail { sent 0, failed 出した会社の数 }・請求書は出たまま・ログに宛先と会社の名前が無い", async () => {
+    const w = await paying("宛先が引けない会社");
+    const v = await paying("宛先が引けない会社 2");
+    const aw = await emailOf(w.admin);
+    const av = await emailOf(v.admin);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const restore = await breakTargets([w.tenantId, v.tenantId]);
+    try {
+      const { r, j } = await issue({ month: "2015-01" });
+      expect(r.status).toBe(201);
+      expect(t.mails).toHaveLength(0);
+      const n = (j.data as Row)["count"] as number;
+      expect(n).toBeGreaterThanOrEqual(2);
+      expect((j["meta"] as Row)["mail"]).toEqual({ sent: 0, failed: n });
+      expect(await t.invoiceOf(w, "2015-01")).toBeDefined();
+      expect(await t.invoiceOf(v, "2015-01")).toBeDefined();
+      const all = [...warn.mock.calls, ...err.mock.calls].flat().map(String).join("\n");
+      for (const x of [aw, av, w.name, v.name]) expect(all).not.toContain(x);
     } finally {
       await restore();
       warn.mockRestore();

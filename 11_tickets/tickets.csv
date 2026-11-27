@@ -3874,7 +3874,7 @@ K-1109,請求書を出したときの、PDF を付けたメール（その会社
 
 - 今のメールの部品（`@kaname/notify` の `MailLike`・`signedMail`・送出の 1 か所 `mailer`）はファイルを付けられない → **付ける力を足す所から始める**（任意の欄 `attachments`。付けない呼び方は今のまま）
 - まとめて出す口（K-981・K-1013 の `issueOpsInvoices`）が、請求書の行と PDF を書き終えた（取引が確定した）後に、出した会社ごとに、その会社の管理者全員へ PDF を付けたメールを 1 通ずつ送る
-- **送れなくても、出した請求書は戻さない**（請求書・PDF・鈴は確定している。顧客は鈴と請求書の画面で見られる）。送れなかった数を答えの `meta.mail` に返し、運営の画面（K-984）が出す","- [ ] 下の表の 13 行（K1109-UN-001〜004・K1109-API-001〜008・K1109-DB-001）が緑：`packages/notify/test/attachments.test.ts`・`apps/api/test/features/F12/ops-invoices-mail.test.ts`（土台 `billing-ops.harness.ts`・K-981。この葉が送ったメールを覗く口を足す＝carry）
+- **送れなくても、出した請求書は戻さない**（請求書・PDF・鈴は確定している。顧客は鈴と請求書の画面で見られる）。送れなかった数を答えの `meta.mail` に返し、運営の画面（K-984）が出す","- [ ] 下の表の 14 行（K1109-UN-001〜004・K1109-API-001〜009・K1109-DB-001）が緑：`packages/notify/test/attachments.test.ts`・`apps/api/test/features/F12/ops-invoices-mail.test.ts`（土台 `billing-ops.harness.ts`・K-981。この葉が送ったメールを覗く口を足す＝carry）
 - [ ] 前からの試験 `packages/notify/test/resend.test.ts`・`signature.test.ts`・K-981 の `ops-invoices-issue.test.ts`・K-1013 の `ops-invoices-pdf.test.ts` が、この葉の後も緑（付けない呼び方は前と同じ・答えの data の形は変えない）
 - [ ] 関門の検査（C6 の送出は `@kaname/notify` と `mailer` の中だけ・G21）と migration の lint（Squawk・G58）が緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
