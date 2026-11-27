@@ -6,11 +6,11 @@ import { diffLines, itemsOf, loadDraft, newKey, reasonOf, type Edits } from "../
 
 const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 const CURRENT = [
-  { key: "task", name: "タスク", color_key: "blue", body_template: doc("やること・期限・確かめること") },
-  { key: "qa", name: "QA", color_key: "green", body_template: doc("確かめる所") },
-  { key: "issue", name: "課題", color_key: "orange", body_template: doc("困っていること") },
-  { key: "meeting", name: "会議", color_key: "gray", body_template: doc("議題") },
-  { key: "memo", name: "メモ", color_key: "gray", body_template: doc("書いておくこと") },
+  { key: "task", name: "タスク", color_key: "teal", body_template: doc("やること・期限・確かめること") },
+  { key: "qa", name: "QA", color_key: "sage", body_template: doc("確かめる所") },
+  { key: "issue", name: "課題", color_key: "amber", body_template: doc("困っていること") },
+  { key: "meeting", name: "会議", color_key: "indigo", body_template: doc("議題") },
+  { key: "memo", name: "メモ", color_key: "indigo", body_template: doc("書いておくこと") },
 ];
 const EDITS: Edits = {
   base: 3,
@@ -20,7 +20,7 @@ const EDITS: Edits = {
     meeting: { kind: "edit", item: { ...CURRENT[3]!, body_template: doc("議題・決めたこと・議事録のリンク") } },
     memo: { kind: "delete" },
   },
-  added: [{ key: "x_estimate", name: "見積", color_key: "purple", body_template: doc("範囲・金額・期限") }],
+  added: [{ key: "x_estimate", name: "見積", color_key: "plum", body_template: doc("範囲・金額・期限") }],
 };
 
 describe("K-1111 直す形", () => {
@@ -49,7 +49,7 @@ describe("K-1111 直す形", () => {
       added: Array.from({ length: 80 }, (_, i) => ({
         key: `x${i}`,
         name: `とても長い種別の名前 ${i}`,
-        color_key: "blue",
+        color_key: "teal",
         body_template: null,
       })),
     };

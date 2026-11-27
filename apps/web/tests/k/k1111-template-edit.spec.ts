@@ -38,15 +38,15 @@ const NEW = (id: string) => `/ops/skills/templates/${id}/new`;
 const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 /** 下絵の今の版 v3 の種別 5 つ */
 const KIND_ITEMS = [
-  { key: "task", name: "タスク", color_key: "blue", body_template: doc("やること・期限・確かめること") },
-  { key: "qa", name: "QA", color_key: "green", body_template: doc("確かめる所") },
-  { key: "issue", name: "課題", color_key: "orange", body_template: doc("困っていること") },
-  { key: "meeting", name: "会議", color_key: "gray", body_template: doc("議題") },
-  { key: "memo", name: "メモ", color_key: "gray", body_template: doc("書いておくこと") },
+  { key: "task", name: "タスク", color_key: "teal", body_template: doc("やること・期限・確かめること") },
+  { key: "qa", name: "QA", color_key: "sage", body_template: doc("確かめる所") },
+  { key: "issue", name: "課題", color_key: "amber", body_template: doc("困っていること") },
+  { key: "meeting", name: "会議", color_key: "indigo", body_template: doc("議題") },
+  { key: "memo", name: "メモ", color_key: "indigo", body_template: doc("書いておくこと") },
 ];
 const STATE_ITEMS = [
-  { key: "todo", name: "未着手", color_key: "gray" },
-  { key: "doing", name: "作業中", color_key: "blue" },
+  { key: "todo", name: "未着手", color_key: "indigo" },
+  { key: "doing", name: "作業中", color_key: "teal" },
 ];
 const FIELD_ITEMS = [
   { key: "due", name: "期限", field_type: "date", required: true, description: "", options: [], kind_keys: [] },
@@ -66,7 +66,7 @@ const MOCK_DRAFT = {
       meeting: { kind: "edit", item: { ...KIND_ITEMS[3], body_template: doc("議題・決めたこと・議事録のリンク") } },
       memo: { kind: "delete" },
     },
-    added: [{ key: "x_estimate", name: "見積", color_key: "purple", body_template: doc("範囲・金額・期限") }],
+    added: [{ key: "x_estimate", name: "見積", color_key: "plum", body_template: doc("範囲・金額・期限") }],
   },
   saved_at: "2026-11-05T05:20:00Z",
   by: "佐野",
@@ -217,7 +217,7 @@ test.describe("K-1111 直す", () => {
     expect(writes(m)).toEqual([]);
   });
 
-  test("K1111-UI-005 足す：［種別を足す］の小窓で名前「見積」・色 紫で保存すると表の最後に「足した」・差に「足す：種別「見積」」", async ({
+  test("K1111-UI-005 足す：［種別を足す］の小窓で名前「見積」・色 葡萄で保存すると表の最後に「足した」・差に「足す：種別「見積」」", async ({
     page,
     baseURL,
   }) => {
@@ -225,7 +225,7 @@ test.describe("K-1111 直す", () => {
     await btn(page, "種別を足す").click();
     const d = page.getByRole("dialog");
     await d.getByLabel("名前", { exact: true }).fill("見積");
-    await d.getByRole("radio", { name: "紫", exact: true }).check();
+    await d.getByRole("radio", { name: "葡萄", exact: true }).check();
     await d.getByRole("button", { name: "保存する", exact: true }).click();
     await expect(row(page, "見積")).toContainText("足した");
     await expect(page.locator(".k-op-card").filter({ hasText: "今の版 v3 との差" })).toContainText(
@@ -450,7 +450,7 @@ test.describe("K-1111 部・守り", () => {
       ...Array.from({ length: 5 }, (_, i) => ({
         key: `k${i}`,
         name: `種別${i + 1}`,
-        color_key: "gray",
+        color_key: "indigo",
         body_template: null,
       })),
     ];
