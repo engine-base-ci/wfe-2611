@@ -72,7 +72,7 @@ describe("K-814 一時的に止める（suspendMember）", () => {
     });
   });
 
-  it("K814-API-002 止めた瞬間に全部切れる（G-14・D-154.20）：画面・PC・API のセッションが全部 revoked（理由 suspended）・app.session_alive が空・動いている・待っている PC の仕事は cancelled（理由の字つき）・終わった仕事とほかの人の分は変わらない・証跡の payload は切った数だけ", async () => {
+  it("K814-API-002 止めた瞬間に全部切れる（G-14・D-154.20）：画面・PC・API のセッションが全部 revoked（理由 suspended）・app.session_alive が空・動いている・待っている・確認待ちの PC の仕事は cancelled（止めた理由の字・代表の答え 29536ded573d・b9c92c9eccf3）・終わった仕事とほかの人の分は変わらない・証跡の payload は切った数だけ", async () => {
     await h.ready();
     const w = await h.world();
     const auths = [
@@ -83,6 +83,7 @@ describe("K-814 一時的に止める（suspendMember）", () => {
     const other = await session(w, w.mgr.id, "web");
     const q = await job(w, w.member.id, "queued");
     const run = await job(w, w.member.id, "running");
+    const ask = await job(w, w.member.id, "asking");
     const done = await job(w, w.member.id, "done");
     const theirs = await job(w, w.mgr.id, "queued");
     for (const a of auths) expect(await alive(a)).toBe(1);
@@ -97,19 +98,21 @@ describe("K-814 一時的に止める（suspendMember）", () => {
     ).toBe(3);
     const js = await h.rows<{ id: string; state_id: string; stopped_reason: string | null }>(
       "select id, state_id, stopped_reason from bridge_jobs where id = any($1::uuid[])",
-      [[q, run, done, theirs]],
+      [[q, run, ask, done, theirs]],
     );
     const by = (id: string) => js.find((x) => x.id === id)!;
     expect(by(q)).toMatchObject({ state_id: "cancelled" });
     expect(by(run)).toMatchObject({ state_id: "cancelled" });
-    expect(by(q).stopped_reason).toBeTruthy();
+    expect(by(ask)).toMatchObject({ state_id: "cancelled" });
+    for (const j of [q, run, ask])
+      expect(by(j).stopped_reason).toBe("担当の人が一時的に止められたので、この仕事はやめました");
     expect(by(done).state_id).toBe("done");
     expect(by(theirs).state_id).toBe("queued");
     const a = await h.one<{ payload: Record<string, unknown> }>(
       "select payload from audit_events where tenant_id = $1 and action = 'member.suspend'",
       [w.tenantId],
     );
-    expect(a.payload).toEqual({ sessions_cut: 3, jobs_cancelled: 2 });
+    expect(a.payload).toEqual({ sessions_cut: 3, jobs_cancelled: 3 });
   });
 
   it("K814-API-003 担当はそのまま：止めた人が担当のチケットの担当者は変わらない（AI の動きだけ止まる）・グループの所属も残る", async () => {
