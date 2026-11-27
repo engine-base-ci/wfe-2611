@@ -2,6 +2,7 @@
 //   テストの名前の頭の行 ID（K1109-UN-…）は 11_tickets/K-1109.md の表の行に 1 対 1 で結ぶ。
 //   Resend の SDK は差し替える（本物の送出先へは送らない）。テストはチケットを作る人が書き、実装する人は変えない
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { MailLike } from "../src/resend.js";
 
 const sent: unknown[] = [];
 vi.mock("resend", () => ({
@@ -17,7 +18,6 @@ vi.mock("resend", () => ({
 
 const { resendMail, MAIL_ATTACH_MAX } = await import("../src/resend.js");
 const { signedMail, mailSignature } = await import("../src/signature.js");
-type MailLike = import("../src/resend.js").MailLike;
 
 const OP = {
   service: "Kaname",
