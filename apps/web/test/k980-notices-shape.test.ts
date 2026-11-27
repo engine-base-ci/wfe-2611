@@ -86,7 +86,7 @@ describe("K-980 1 件の字", () => {
       { at: "11/02 10:20", text: "原因が分かった", detail: d.updates[1]!.body },
       { at: "11/02 09:40", text: "調べている", detail: d.updates[0]!.body },
     ]);
-    expect(stepsOf(incidentOf({ incident_state: "resolved" })).current).toBe(3);
+    expect(stepsOf(incidentOf({ incident_state: "resolved" }))!.current).toBe(3);
     expect(stepsOf({ ...d, kind: "release", incident_state: null })).toBeNull();
     expect(headSub({ ...d, kind: "release", state: "draft", published_at: null })).toBe(
       "リリース ・ 全部のワークスペース ・ 下書き",
