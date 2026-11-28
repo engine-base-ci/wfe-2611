@@ -289,7 +289,8 @@ test("K450-UI-013 先に変えられた（409 E-SPEC-020・チェック／文を
 }) => {
   const m = await openSpecs(page);
   m.specs = m.specs.map((s) => (s.title === T[2] ? { ...s, version: 2, checked: true } : s));
-  await boxOf(page, T[2]!).check();
+  // 失敗の答えが速いと、押した直後に箱が前の状態へ戻る。check() は「押した後に付いている」まで確かめて落ちるので、押すだけにする（戻ったことは下で見る・K-839 と同じ）
+  await boxOf(page, T[2]!).click();
   await note(page, msg("E-SPEC-020"));
   await expect.poll(() => m.reads).toBe(2);
   await expect(boxOf(page, T[2]!)).toBeChecked();
@@ -371,7 +372,8 @@ test("K450-UI-016 開いた後に完了が確定した（can_edit は true の�
 }) => {
   const m = await openSpecs(page);
   m.force.update = [conflict("E-SPEC-001")];
-  await boxOf(page, T[2]!).check();
+  // 失敗の答えが速いと、押した直後に箱が前の状態へ戻る。check() は「押した後に付いている」まで確かめて落ちるので、押すだけにする（戻ったことは下で見る・K-839 と同じ）
+  await boxOf(page, T[2]!).click();
   await note(page, msg("E-SPEC-001"));
   await expect(boxOf(page, T[2]!)).not.toBeChecked();
   // 次の操作の知らせを前の知らせと見分けるため、前の知らせ（5 秒で消える）が消えるのを待つ
@@ -400,7 +402,8 @@ test("K450-UI-017 行の操作が 403（書けない人・can_edit は true）�
 }) => {
   const m = await openSpecs(page);
   m.force.update = [forbidden()];
-  await boxOf(page, T[2]!).check();
+  // 失敗の答えが速いと、押した直後に箱が前の状態へ戻る。check() は「押した後に付いている」まで確かめて落ちるので、押すだけにする（戻ったことは下で見る・K-839 と同じ）
+  await boxOf(page, T[2]!).click();
   await note(page, FORBIDDEN_TEXT);
   await expect(boxOf(page, T[2]!)).not.toBeChecked();
   expect(m.updates).toHaveLength(1);
@@ -425,7 +428,8 @@ test("K450-UI-019 行の操作が 503（E-PAGE-003）：小さな知らせに正
 }) => {
   const m = await openSpecs(page);
   m.force.update = [failed()];
-  await boxOf(page, T[2]!).check();
+  // 失敗の答えが速いと、押した直後に箱が前の状態へ戻る。check() は「押した後に付いている」まで確かめて落ちるので、押すだけにする（戻ったことは下で見る・K-839 と同じ）
+  await boxOf(page, T[2]!).click();
   await note(page, msg("E-PAGE-003"));
   await expect(boxOf(page, T[2]!)).not.toBeChecked();
   expect(m.specs.find((s) => s.title === T[2])!.checked).toBe(false);
