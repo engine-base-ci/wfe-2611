@@ -296,7 +296,7 @@ test("K912-UI-008 出せなかった（503）：内容が残り押し直せば�
   await expect(page.getByText("見積.pdf", { exact: true })).toBeVisible();
   await submit(page).click();
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
-  expect(calls(w, "POST", /portal\/requests$/)).toHaveLength(2);
+  await expect.poll(() => calls(w, "POST", /portal\/requests$/).length).toBe(2);
 });
 
 test("K912-UI-009 質問に答えなくても出せる", async ({ page }) => {
@@ -329,7 +329,7 @@ test("K912-UI-011 添付を足す：口 1 回・名前が並び・外せて・�
   await fileInput(page).setInputFiles([file("議事メモ.pdf"), file("見積.xlsx")]);
   await expect(page.getByText("議事メモ.pdf", { exact: true })).toBeVisible();
   await expect(page.getByText("見積.xlsx", { exact: true })).toBeVisible();
-  expect(calls(w, "POST", /attachments$/)).toHaveLength(2);
+  await expect.poll(() => calls(w, "POST", /attachments$/).length).toBe(2);
   // 体は JSON { name, content_type, data（base64）}（K-909・multipart ではない）
   const up = JSON.parse(calls(w, "POST", /attachments$/)[0]!.body ?? "{}") as Record<string, unknown>;
   expect(Object.keys(up).sort()).toEqual(["content_type", "data", "name"]);
@@ -367,7 +367,7 @@ test("K912-UI-013 5 つまで：6 つ目は口を呼ばず、足すが無効", a
   await expect(page.getByRole("button", { name: "＋ ファイルを足す", exact: true })).toBeDisabled();
   await expect(page.getByText("添付は 5 つまでです", { exact: true })).toBeVisible();
   await expect(fileInput(page)).toBeDisabled();
-  expect(calls(w, "POST", /attachments$/)).toHaveLength(5);
+  await expect.poll(() => calls(w, "POST", /attachments$/).length).toBe(5);
 });
 
 test("K912-UI-014 セッション切れ（401）：ログインへ移る", async ({ page }) => {
@@ -394,7 +394,7 @@ test("K912-UI-015 途中で戻っても口は呼ばれず、出した後に開�
   await page.goBack();
   await page.goForward();
   await expect(bodyBox(page)).toHaveValue("");
-  expect(calls(w, "POST", /portal\/requests$/)).toHaveLength(1);
+  await expect.poll(() => calls(w, "POST", /portal\/requests$/).length).toBe(1);
 });
 
 test("K912-UI-016 依頼のやり取りを開く：口 1 回・題・見える範囲・やり取り・返事の欄", async ({ page }) => {
@@ -437,7 +437,7 @@ test("K912-UI-018 返事：空は送れず・二度押しは 1 回・503 は書�
   await send1.click();
   await send1.click({ force: true });
   await expect.poll(() => calls(w, "POST", /messages$/).length).toBe(1);
-  expect(calls(w, "POST", /messages$/)).toHaveLength(1);
+  await expect.poll(() => calls(w, "POST", /messages$/).length).toBe(1);
   const w2 = world({ once: { message: err(503, "SERVICE_UNAVAILABLE") } });
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await mockWorld(page, w2);
@@ -553,7 +553,7 @@ test("K912-UI-027 出すときの口の断り：404・E-GST-160（添付が付�
   await submit(page).click();
   await expect(page.getByText("この画面を見る権限がありません。", { exact: true })).toBeVisible();
   await expect(bodyBox(page)).toHaveValue(NEW_BODY);
-  expect(calls(w, "POST", /portal\/requests$/)).toHaveLength(3);
+  await expect.poll(() => calls(w, "POST", /portal\/requests$/).length).toBe(3);
 });
 
 test("K912-UI-028 もう書けない依頼（409・E-GST-170）：返事の欄に「この依頼にはもう書けません」・書いた返事は残り・依頼を読み直すと返事の欄が無くなる（can_write が false）", async ({
