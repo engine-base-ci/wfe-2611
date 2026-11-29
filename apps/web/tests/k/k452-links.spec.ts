@@ -398,7 +398,7 @@ test("K452-UI-019 操作の揺れ：二度押し。答えを止めた間に「�
   await expect.poll(() => l.adds.length).toBe(1);
   await expect(d.getByRole("button", { name: "つなぐ", exact: true })).toBeDisabled();
   await d.getByRole("button", { name: "つなぐ", exact: true }).click({ force: true });
-  expect(l.adds.length).toBe(1);
+  await expect.poll(() => l.adds.length).toBe(1);
   release();
   await expect(addDialog(page)).toHaveCount(0);
   await expect(heading3(page, "つながり 3")).toBeVisible();
