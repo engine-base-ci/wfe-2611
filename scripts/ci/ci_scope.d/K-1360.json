@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1360-count-wait.test.ts": "字の検査が apps/web/tests の k708-settings-stages.spec.ts・k912-portal-request.spec.ts などを readFileSync で字として読む。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1360"
+ }
+}
