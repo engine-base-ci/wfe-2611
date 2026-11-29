@@ -41,13 +41,20 @@ const testFiles = (): string[] => {
   return roots.flatMap(walk).map((p) => relative(ROOT, p));
 };
 
-/** Date.now() から日本の日を作る行（注釈の行は数えない）を「<道>:<行>」で */
-const rawJstLines = (rel: string, text: string): string[] =>
-  text
-    .split("\n")
-    .flatMap((line, i) =>
-      !line.trimStart().startsWith("//") && RAW_JST.some((r) => r.test(line)) ? [`${rel}:${i + 1}`] : [],
-    );
+/** Date.now() から日本の日を作る行（注釈の行は数えない）を「<道>:<行>」で。折った形も拾うため、各行から 3 行までをつないだ字に当て、
+ *  当たりが始まる行（当たりの頭がその行の中に在る行）だけを拾う */
+const rawJstLines = (rel: string, text: string): string[] => {
+  const lines = text.split("\n");
+  return lines.flatMap((line, i) => {
+    if (line.trimStart().startsWith("//")) return [];
+    const near = lines.slice(i, i + 3).join(" ");
+    const starts = RAW_JST.some((r) => {
+      const m = r.exec(near);
+      return m !== null && m.index < line.length;
+    });
+    return starts ? [`${rel}:${i + 1}`] : [];
+  });
+};
 
 /** その describe の試験を、どれも時刻 at に始める（beforeAll で置き、試験の後に戻す。時計の beforeEach は試験の始まりにこの時刻を読む） */
 const startAt = (at: string): void => {
