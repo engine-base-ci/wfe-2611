@@ -4085,6 +4085,16 @@ layer_checks:
   manual: 組織のスキル spec-sync-orchestrator の台帳をそのまま写したもの（spec-validator.py が同じフォルダから読む・K-34）
 - file: scripts/spec-sync/README.md
   manual: 直した版の説明と、組織のスキルへの差分の当て方（K-34）
+- file: scripts/ci/api_no_endpoint_acts.json
+  check: python3 scripts/ci/api_gate.py --flow 05_flow/flow.json --dir 08_api
+- file: scripts/ci/body_append_grandfather.json
+  check: python3 scripts/ci/body_append_gate.py --base-ref "$CI_BASE"
+  elsewhere: G74
+- file: scripts/ci/body_append_grandfather_build_api.json
+  check: python3 scripts/ci/body_append_gate.py --base-ref "$CI_BASE"
+  elsewhere: G74
+- file: 05_flow/build_api.d/README.md
+  manual: 断片の置き方の説明（K-1121）。断片（K-<番号>.py）は 05_flow/build_api.py が読み、k1121_build_api_d_test.py が形を見る。説明そのものは手で見る
 project_audit:
   ignore:
   - path: apps/web/pw-reports/
@@ -4107,6 +4117,8 @@ project_audit:
     reason: 置き換え前のチケットの保管（KN-* と古い K-*）。生きているチケットは 11_tickets/K-*.md で、決定の追随は要らない（D-128.139）
   - path: 07_qa/ci-results/
     reason: CI の回の記録（機械が書く証拠）。成果物ではなく、読むのは ci_results.py の判定で、決定の追随は要らない
+  - path: apps/api/test/features/F3/credential-host-cases.json
+    reason: 試験の入力（作り物の宛先の表・K-354）。口の試験 credential-resolve.test.ts と Bridge の試験 k354-credential-bridge.test.ts が字として読み、CI の unit の組が流す。成果物ではない
   stale_ok:
   - path: 11_tickets/README.md
     reason: build_index.py が作る一覧。決定は各チケットの decisions が持ち、G45 が決定ログにあるかを見る
