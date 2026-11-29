@@ -145,7 +145,7 @@ test("K871-MK-004 部品は見た目だけ：share/views.tsx・share/frame.tsx�
     "requests/requests.css",
     "clients/clients.css",
     "clients/clients-page.css",
-    "choice.css",
+    // choice.css（段 12 の自前の丸・四角の並べ方）は K-1314 で消した。並べ方は共通の部品（components/k/choice.tsx・K-642）の 1 か所
   ].map((f) => join(F11, f));
   for (const f of [...tsx, ...css]) expect(existsSync(f), `${f} が無い`).toBe(true);
   for (const f of tsx) {

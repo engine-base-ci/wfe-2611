@@ -24,6 +24,7 @@ import { agentConversationSet, type AgentContext, type Effort } from "@/lib/auth
 import { toast } from "sonner";
 import { ALL_ALLOWED, MODES } from "@/lib/agent-modes";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/k";
 import { cn } from "@/lib/cn";
 import { useAnchoredPopover } from "@/components/ui/popover";
 import { LaneWait, QueueBox } from "./work";
@@ -119,6 +120,25 @@ export interface ComposerProps {
   onClearEdit?: () => void;
   /** 閲覧だけの人（聞くだけ）。モードの切り替えは出さない */
   askOnly?: boolean;
+}
+
+/** 「記憶に使わない」の四角（共通の部品・K-642／K-1309）。出す条件と押した後の動きは呼ぶ側が持つ */
+export function MemoryToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <Checkbox
+      size="sm"
+      className={`cmem${on ? " on" : ""}`}
+      title="オンにすると、自分のAIが毎朝まとめる記憶にこの会話を入れません"
+      role="switch"
+      aria-label="この会話を記憶に使わない"
+      checked={on}
+      onChange={(e) => onChange(e.target.checked)}
+      data-incognito
+      data-choice="ai-composer"
+    >
+      記憶に使わない
+    </Checkbox>
+  );
 }
 
 export function Composer({
@@ -720,22 +740,7 @@ export function Composer({
               <ChevronDown />
             </button>
           )}
-          {memShown ? (
-            <label
-              className={`cmem${incognito ? " on" : ""}`}
-              title="オンにすると、自分のAIが毎朝まとめる記憶にこの会話を入れません"
-            >
-              <input
-                type="checkbox"
-                role="switch"
-                aria-label="この会話を記憶に使わない"
-                checked={incognito}
-                onChange={(e) => void setIncognito(e.target.checked)}
-                data-incognito
-              />
-              記憶に使わない
-            </label>
-          ) : null}
+          {memShown ? <MemoryToggle on={incognito} onChange={(v) => void setIncognito(v)} /> : null}
           <span className="csp" />
           {len > COUNT_FROM ? (
             <span className="ccount" role="status">

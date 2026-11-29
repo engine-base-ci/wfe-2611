@@ -6,7 +6,7 @@
 import { Check } from "lucide-react";
 import { useState } from "react";
 import type { Doc } from "@kaname/contracts";
-import { Button, Dialog, NoticeBox, Select, TextArea, TextField } from "@/components/k";
+import { Button, Checkbox, Dialog, NoticeBox, Radio, RadioGroup, Select, TextArea, TextField } from "@/components/k";
 import { DocEditor } from "@/features/F4/doc/editor";
 import "@/features/F9/settings/settings.css";
 import type { Part, TemplateItem } from "./template-edit-shape";
@@ -51,23 +51,25 @@ const isDoc = (v: unknown): v is Doc =>
 function ColorRadios({ value, name, onChange }: { value: string; name: string; onChange: (k: string) => void }) {
   return (
     <div className="k-f9s-colors">
-      <p className="k-label" id={`${name}-label`}>
+      <p className="k-label" aria-hidden="true">
         色
       </p>
-      <div className="k-f9s-swatches" role="radiogroup" aria-labelledby={`${name}-label`}>
+      <RadioGroup
+        role="radiogroup"
+        legend="色"
+        hideLegend
+        name={name}
+        className="k-f9s-swatches"
+        value={value}
+        onValueChange={onChange}
+      >
         {TONES.map((t) => (
           <label key={t.key} className="k-f9s-swatch" data-tone={t.key} title={t.name}>
-            <input
-              type="radio"
-              name={name}
-              aria-label={t.name}
-              checked={t.key === value}
-              onChange={() => onChange(t.key)}
-            />
+            <Radio value={t.key} aria-label={t.name} data-choice="f12-template-item" />
             <Check size={14} aria-hidden="true" />
           </label>
         ))}
-      </div>
+      </RadioGroup>
     </div>
   );
 }
@@ -180,10 +182,14 @@ export function TemplateItemDialog(p: TemplateItemDialogProps) {
         ) : null}
         {p.part === "field" ? (
           <>
-            <label className="k-f9s-check">
-              <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} />
+            <Checkbox
+              className="k-f9s-check"
+              checked={required}
+              onChange={(e) => setRequired(e.target.checked)}
+              data-choice="f12-template-item"
+            >
               必須
-            </label>
+            </Checkbox>
             <TextArea
               label="説明"
               name="template_item_desc"

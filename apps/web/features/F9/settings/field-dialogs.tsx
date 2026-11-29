@@ -3,7 +3,7 @@
 //   見た目だけ（値は props・口は呼ばない）。押す関数は任意の props（無ければモックの形＝欄は読むだけ）。
 //   「消す」の注意の文は呼ぶ側が作って渡す（値の数で変わるので、この部品は文を持たない）
 import { Plus } from "lucide-react";
-import { Button, Confirm, Dialog, NoticeBox, Select, TextField } from "@/components/k";
+import { Button, Checkbox, Confirm, Dialog, NoticeBox, Select, TextField } from "@/components/k";
 import type { FieldType, KindRow } from "./views";
 import "./settings.css";
 
@@ -107,15 +107,15 @@ export function FieldAddDialog(p: FieldAddProps) {
             {p.errors?.options ? <p className="k-err">{p.errors.options}</p> : null}
           </fieldset>
         ) : null}
-        <label className="k-f9s-check">
-          <input
-            type="checkbox"
-            {...(live
-              ? { checked: p.required, onChange: (e) => p.onRequired?.(e.target.checked) }
-              : { defaultChecked: p.required })}
-          />
+        <Checkbox
+          className="k-f9s-check"
+          data-choice="f9-field-dialogs"
+          {...(live
+            ? { checked: p.required, onChange: (e) => p.onRequired?.(e.target.checked) }
+            : { defaultChecked: p.required })}
+        >
           必須にする（入れないとチケットを作れません）
-        </label>
+        </Checkbox>
         <TextField
           label="説明"
           name="new_field_desc"
@@ -127,16 +127,17 @@ export function FieldAddDialog(p: FieldAddProps) {
           <legend className="k-label">どの種別で出すか</legend>
           <div className="k-f9s-kinds">
             {p.kinds.map((k) => (
-              <label key={k.id} className="k-f9s-check">
-                <input
-                  type="checkbox"
-                  {...(live
-                    ? { checked: p.kindIds.includes(k.id), onChange: (e) => p.onKind?.(k.id, e.target.checked) }
-                    : { defaultChecked: p.kindIds.includes(k.id) })}
-                />
+              <Checkbox
+                key={k.id}
+                className="k-f9s-check"
+                data-choice="f9-field-dialogs"
+                {...(live
+                  ? { checked: p.kindIds.includes(k.id), onChange: (e) => p.onKind?.(k.id, e.target.checked) }
+                  : { defaultChecked: p.kindIds.includes(k.id) })}
+              >
                 <span className="k-f9s-dot" data-tone={k.tone} aria-hidden="true" />
                 {k.name}
-              </label>
+              </Checkbox>
             ))}
           </div>
           {p.errors?.kinds ? <p className="k-err">{p.errors.kinds}</p> : null}

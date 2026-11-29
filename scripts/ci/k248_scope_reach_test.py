@@ -174,7 +174,7 @@ class ScopeGateReachTest(unittest.TestCase):
         self.assertIn("contains(steps.scope.outputs.gates, ',57,')", g57[0]["if"])
         self.assertIn("python3 scripts/ci/ci_scope_test.py", g57[0]["run"])
         cfg = yaml.safe_load(FLOW_CFG.read_text(encoding="utf-8"))
-        self.assertIn("spec", cfg["preflight_jobs"], "出す前の手元の検査が spec の組（G57 の段）を流す")
+        self.assertNotIn("preflight_jobs", cfg, "手元で同じ検査を流す設定は無い（K-1308）。G57 は CI の spec の組だけが流す")
 
 
 class WebDataLinkTest(unittest.TestCase):

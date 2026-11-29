@@ -19,10 +19,10 @@ export function SearchField({ label, className, placeholder, ...rest }: SearchFi
       <Search size={ICON_SIZE} aria-hidden="true" />
       <input
         className="k-search-field-input"
+        {...rest}
         type="search"
         aria-label={label}
         placeholder={placeholder ?? label}
-        {...rest}
       />
     </label>
   );

@@ -5,7 +5,7 @@
 //   作る面：箱は押せない形（作る前に確かめた事は無い）・文は字だけ・「外す」で画面の中から消える。
 //   押せない形（D-145.9）：在る・aria-disabled・薄さは正本の CSS・押しても Enter でも何も起きない
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { Button, TextField } from "@/components/k";
+import { Button, Checkbox, TextField } from "@/components/k";
 import { SpecFromOf } from "@/features/F9/knowledge/spec-from";
 import type { EditResult } from "./use-test-specs";
 import { TEXT, titleProblem, trimTitle } from "./spec-text";
@@ -117,9 +117,9 @@ export function SpecRow({
 
   return (
     <li data-done={line.checked}>
-      <input
-        type="checkbox"
+      <Checkbox
         className="k-f4d-spec-box"
+        data-choice="f4-spec-row"
         checked={line.checked}
         aria-label={line.title}
         {...(boxOff ? { "aria-disabled": true } : {})}

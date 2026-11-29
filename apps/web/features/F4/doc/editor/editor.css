@@ -147,8 +147,14 @@
   align-items: flex-start;
   gap: var(--k-s-sm);
 }
+/* 箱は字の 1 行目の高さの箱の縦の真ん中（design-system.md §9・K-1310）。箱の label の高さ＝本文の字の大きさ × 行の高さ */
+.k-f4d-pm ul[data-type="taskList"] > li > label {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: calc(var(--k-text-body-md) * var(--k-lh-body-md));
+}
 .k-f4d-read .k-f4d-pm ul[data-type="taskList"] input {
-  margin-top: var(--k-s-xs);
   accent-color: var(--k-primary);
 }
 .k-f4d-read .k-f4d-pm ul[data-type="taskList"] p {

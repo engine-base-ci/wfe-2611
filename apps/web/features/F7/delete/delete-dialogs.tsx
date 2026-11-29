@@ -3,7 +3,7 @@
 //   DeletePreview … 子・孫が無いチケット（キャンバス TdDelete）。DeleteChildrenDialog … 子・孫がいる親（3 択・D-125.62・字は案）。
 //   口が断ったときは小窓の上の橙の箱（権限が無い・同時に直された。書いた理由は消さない）。消せない人には「消す」を押せない形で出す
 import type { ReactNode } from "react";
-import { Button, Callout, Dialog, NoticeBox } from "@/components/k";
+import { Button, Callout, Dialog, NoticeBox, Radio } from "@/components/k";
 import "@/features/F4/create-ticket/create-ticket.css";
 import { DeleteBody, type ChildChoice, type DeletePreviewData } from "./delete-body";
 import "./delete.css";
@@ -188,13 +188,20 @@ export function DeleteChildrenDialog({
         <fieldset className="k-dialog-group k-f7-del-choices">
           <legend>子・孫の扱い</legend>
           {CHOICES.map((c) => (
-            <label key={c.key} className="k-dialog-check k-f7-del-choice">
-              <input type="radio" name="del-children" checked={choice === c.key} onChange={() => onChoice?.(c.key)} />
+            <Radio
+              key={c.key}
+              size="sm"
+              className="k-f7-del-choice"
+              data-choice="f7-delete"
+              name="del-children"
+              checked={choice === c.key}
+              onChange={() => onChoice?.(c.key)}
+            >
               <span className="k-f7-del-choice-text">
                 <b>{c.label}</b>
                 <span className="k-f7-del-sub">{c.sub(data)}</span>
               </span>
-            </label>
+            </Radio>
           ))}
         </fieldset>
         {choice === "move" ? (parentField ?? <ParentField parent={parent} />) : null}

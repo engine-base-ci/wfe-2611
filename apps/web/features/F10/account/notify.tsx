@@ -7,6 +7,7 @@ import {
   Band,
   Button,
   Callout,
+  Checkbox,
   Dialog,
   ErrorState,
   Menu,
@@ -52,17 +53,22 @@ export interface EventRowsProps {
 export function EventRows({ saveFailed, events, onToggle, busyKey }: EventRowsProps) {
   const rows = events ?? SAMPLE_EVENTS.map((e, i) => ({ ...e, failed: i === 1 && !!saveFailed }));
   const live = events !== undefined;
-  const box = (e: EventRowValue, ch: Channel) => {
+  const box = (e: EventRowValue, ch: Channel, label: string) => {
     const off = e.fixed || busyKey === e.key;
     return live ? (
-      <input
-        type="checkbox"
+      <Checkbox
+        size="sm"
         checked={e[ch]}
         disabled={off}
         onChange={(ev) => onToggle?.(e.key, ch, ev.currentTarget.checked)}
-      />
+        data-choice="f10-notify"
+      >
+        {label}
+      </Checkbox>
     ) : (
-      <input type="checkbox" defaultChecked={e[ch]} disabled={e.fixed} />
+      <Checkbox size="sm" defaultChecked={e[ch]} disabled={e.fixed} data-choice="f10-notify">
+        {label}
+      </Checkbox>
     );
   };
   return (
@@ -74,8 +80,8 @@ export function EventRows({ saveFailed, events, onToggle, busyKey }: EventRowsPr
           detail={e.failed ? ROW_FAIL : e.detail}
           actions={
             <span className="k-f10a-ev">
-              <label>{box(e, "bell")} ベル</label>
-              <label>{box(e, "mail")} メール</label>
+              {box(e, "bell", "ベル")}
+              {box(e, "mail", "メール")}
             </span>
           }
         />
@@ -163,20 +169,22 @@ export function QuietCard({
         detail="急ぎのものだけ"
         actions={
           <span className="k-f10a-ev">
-            {URGENT_ITEMS.map((u) => (
-              <label key={u.value}>
-                {urgent ? (
-                  <input
-                    type="checkbox"
-                    checked={urgent.includes(u.value)}
-                    onChange={(ev) => onUrgent?.(u.value, ev.currentTarget.checked)}
-                  />
-                ) : (
-                  <input type="checkbox" defaultChecked />
-                )}{" "}
-                {u.label}
-              </label>
-            ))}
+            {URGENT_ITEMS.map((u) =>
+              urgent ? (
+                <Checkbox
+                  key={u.value}
+                  checked={urgent.includes(u.value)}
+                  onChange={(ev) => onUrgent?.(u.value, ev.currentTarget.checked)}
+                  data-choice="f10-notify"
+                >
+                  {u.label}
+                </Checkbox>
+              ) : (
+                <Checkbox key={u.value} defaultChecked data-choice="f10-notify">
+                  {u.label}
+                </Checkbox>
+              ),
+            )}
           </span>
         }
       />
@@ -321,16 +329,23 @@ export function CopyDialog({
       }
     >
       {error ? <Callout tone="danger">{error}</Callout> : null}
-      {list.map((t) => (
-        <label key={t.id} className="k-f10a-choices">
-          {live ? (
-            <input type="checkbox" checked={t.checked} onChange={(ev) => onToggle?.(t.id, ev.currentTarget.checked)} />
-          ) : (
-            <input type="checkbox" defaultChecked={t.checked} />
-          )}{" "}
-          {t.name}
-        </label>
-      ))}
+      {list.map((t) =>
+        live ? (
+          <Checkbox
+            key={t.id}
+            size="sm"
+            checked={t.checked}
+            onChange={(ev) => onToggle?.(t.id, ev.currentTarget.checked)}
+            data-choice="f10-notify"
+          >
+            {t.name}
+          </Checkbox>
+        ) : (
+          <Checkbox key={t.id} size="sm" defaultChecked={t.checked} data-choice="f10-notify">
+            {t.name}
+          </Checkbox>
+        ),
+      )}
       <p className="k-f10a-note">写すと、向こうの今の受け方は置き換わります。静かにする時間も一緒に写ります</p>
     </Dialog>
   );

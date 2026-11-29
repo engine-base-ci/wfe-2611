@@ -14,10 +14,11 @@ WF = yaml.safe_load((ROOT / ".github/workflows" / CFG["ci"]["workflow"]).read_te
 
 class FlowConfigTest(unittest.TestCase):
     def test_K178_CF_001_preflight_runs_workflow_jobs_not_a_hand_list(self) -> None:
-        self.assertEqual(CFG.get("preflight_jobs"), ["static", "spec", "spec-2", "spec-3"])   # spec は 3 組に分けた（K-323）
-        self.assertEqual(CFG.get("preflight"), ["pnpm install --frozen-lockfile --prefer-offline --silent"])
-        self.assertFalse(CFG.get("preflight_skip"), "手元で外す段は持たない（CI と同じに流す）")
-        runs = "\n".join(str(s.get("run", "")) for j in CFG["preflight_jobs"] for s in WF["jobs"][j]["steps"])
+        # K-1308 から：手元で CI と同じ検査を流す設定は無くなった（2026-11-22 決める人・ticket-flow の setup.py check が赤にする）。
+        #   検査は CI の定義の static と spec（spec・spec-2・spec-3・K-323）の組だけが流す
+        for gone in ("preflight", "preflight_jobs", "preflight_skip", "recheck_jobs"):
+            self.assertNotIn(gone, CFG, f"無くなった設定 {gone} が残っている")
+        runs = "\n".join(str(s.get("run", "")) for j in ("static", "spec", "spec-2", "spec-3") for s in WF["jobs"][j]["steps"])
         for cmd in ("pnpm lint", "scripts/ci/generated_gate.py", "scripts/ci/test_owner_gate.py",
                     "scripts/ci/ci_wiring_gate.py", "scripts/ci/ci_scope.py"):
             self.assertIn(cmd, runs, f"前の手の一覧にあった {cmd} が static・spec の組から外れている")

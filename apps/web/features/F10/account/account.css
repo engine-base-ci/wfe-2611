@@ -61,11 +61,6 @@
   gap: var(--k-s-md);
   font-size: var(--k-text-body);
 }
-.k-f10a-choices label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-s-xs);
-}
 .k-f10a-preview {
   display: grid;
   gap: var(--k-s-sm);
@@ -109,12 +104,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--k-s-md);
-}
-.k-f10a-ev label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-s-xs);
-  font-size: var(--k-c-pc-detail-text);
 }
 .k-f10a-times {
   display: flex;

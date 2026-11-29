@@ -423,16 +423,14 @@ button.k-list-tool:hover {
   padding: 0;
   list-style: none;
 }
+/* 列の行（並べ方と印は共通の部品 .k-choice・K-642。ここは押せる高さ・余白・間・押せないときの色。
+   間は正本 list-columns-item の間 8（部品の間 choice-gap と同じ値・字の 1 行だけなので行の間は出ない） */
 .k-list-columns-item {
-  display: flex;
-  align-items: center;
   gap: var(--k-c-list-columns-item-gap);
   min-height: var(--k-c-list-target-height);
   padding: var(--k-c-list-columns-item-pad);
-  cursor: pointer;
 }
-.k-list-columns-item:has(input:disabled) {
-  cursor: not-allowed;
+.k-list-columns-item[data-disabled] {
   color: var(--k-on-surface-variant);
 }
 .k-list-columns-group {

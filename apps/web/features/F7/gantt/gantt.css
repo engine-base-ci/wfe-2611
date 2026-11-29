@@ -291,21 +291,24 @@
   background: var(--k-surface);
   font-size: var(--k-text-body-sm);
 }
-.k-f7-gantt-move-follow[aria-disabled="true"],
-.k-f7-gantt-move-check[aria-disabled="true"] {
+.k-f7-gantt-move-follow[aria-disabled="true"] {
   opacity: var(--k-c-button-disabled-opacity);
   cursor: not-allowed;
+}
+/* 準備中の印の行（印の input が aria-disabled を持つ・K-1311）。印は部品の input:disabled が薄くするので、
+   ここは字だけを薄くする（行ごと薄くすると印に二重に掛かる） */
+.k-f7-gantt-move-check:has(input[aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+.k-f7-gantt-move-check:has(input[aria-disabled="true"]) .k-choice-text {
+  opacity: var(--k-c-button-disabled-opacity);
 }
 .k-f7-gantt-move-checks {
   display: grid;
   gap: var(--k-s-sm);
 }
-.k-f7-gantt-move-check {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--k-s-sm);
-}
-.k-f7-gantt-move-check > span > .k-list-dim {
+/* 印と字のそろえ方は共通の部品（.k-choice・K-642）が持つ。ここは字の下の注だけ（K-1311） */
+.k-f7-gantt-move-check .k-choice-text .k-list-dim {
   display: block;
   font-size: var(--k-text-body-sm);
 }

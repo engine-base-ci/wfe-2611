@@ -9,7 +9,7 @@
 //   動きを受ける口（K-484・全部任意）：渡さなければ今のまま描くだけ（モックの形）。渡すと押せる・書ける形になる
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type React from "react";
-import { Button, NoticeBox, TextArea } from "@/components/k";
+import { Button, Checkbox, NoticeBox, TextArea } from "@/components/k";
 
 export interface DueQuick {
   label: string;
@@ -183,10 +183,9 @@ export function DuePopover({
           <input className="k-input" type="time" value={time} readOnly aria-label="時刻" />
         </label>
         {clientDeadline ? (
-          <label className="k-dialog-check">
-            <input type="checkbox" readOnly checked={false} onChange={() => undefined} />
-            <span>{`先方の締め ${mmdd(clientDeadline)}`}</span>
-          </label>
+          <Checkbox size="sm" data-choice="f7-due" readOnly checked={false} onChange={() => undefined}>
+            {`先方の締め ${mmdd(clientDeadline)}`}
+          </Checkbox>
         ) : null}
       </div>
       <TextArea

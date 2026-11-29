@@ -6,13 +6,19 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { groupAt } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { routeCanvasFonts } from "../_lib/fidelity-states";
 import { countWrites, expectInert, overflowX, WIDTHS } from "./kit";
 import { CFG, ROOT, gate, item, ok, open, rowsOf, table } from "./list-mock";
 import { COUNTS, KIND_QA, ME, STAGE_DOING, SUZUKI, mockMine, queryOf, todayJst } from "./f7-list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+
+/** 押せない項目：区切りの札（Seg）は字を持つ要素に aria-disabled、四角（共通の部品 Checkbox・K-1311）は字の無い input に aria-disabled（字は包む label） */
+const pendingItem = (g: Locator, name: string) =>
+  g
+    .locator('[aria-disabled="true"]', { hasText: name })
+    .or(g.locator("label", { hasText: name }).locator('input[aria-disabled="true"]'));
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -356,9 +362,7 @@ test("K478-UI-015 見え方の設定で、まだ使えない項目は押せな�
     ["入れるもの", "自分が担当・承認するもの"],
   ];
   for (const [group, name] of pending) {
-    const it = dlg
-      .getByRole("group", { name: group, exact: true })
-      .locator('[aria-disabled="true"]', { hasText: name });
+    const it = pendingItem(dlg.getByRole("group", { name: group, exact: true }), name);
     await expectInert(page, it, name, writes, 1);
   }
   expect(await cards(page).innerText()).toBe(before);

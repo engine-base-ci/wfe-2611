@@ -50,11 +50,13 @@ class FlowConfig(unittest.TestCase):
             self.assertTrue((ROOT / path).is_file(), path)
 
     def test_K174_CF_002_preflight_has_fast_checks(self):
-        # K-178 から：速い検査は CI の定義の組（preflight_jobs）をそのまま手元で流す。手の一覧（preflight）は部品を入れるだけ
-        pre = [p.strip() for p in CFG.get("preflight") or []]
-        self.assertTrue(any(p.startswith("pnpm install") for p in pre), "部品を入れる")
+        # K-1308 から：手元で CI と同じ検査を流す設定（preflight・preflight_jobs）は無くなった（2026-11-22 決める人）。
+        #   速い検査は CI の定義の static と spec の組が流す。そこに部品を入れる段と速い検査があるかを見る
+        self.assertNotIn("preflight", CFG)
+        self.assertNotIn("preflight_jobs", CFG)
         wf = yaml.safe_load((ROOT / ".github/workflows" / CFG["ci"]["workflow"]).read_text(encoding="utf-8"))
-        runs = pre + [str(s.get("run", "")) for j in CFG.get("preflight_jobs") or [] for s in wf["jobs"][j]["steps"]]
+        runs = [str(s.get("run", "")) for j in ("static", "spec", "spec-2", "spec-3") for s in wf["jobs"][j]["steps"]]
+        self.assertTrue(any("pnpm install" in r for r in runs), "部品を入れる")
         self.assertTrue(any(re.search(r"\bpnpm (-s )?lint\b", r) for r in runs), "整形")
         for need in ("generated_gate.py", "test_owner_gate.py", "ci_wiring_gate.py"):
             self.assertTrue(any(f"scripts/ci/{need}" in r for r in runs), f"出す前に流す：{need}")
