@@ -10282,8 +10282,6 @@
     "K-256"
    ],
    "affects": [],
-   "canvas": [],
-   "canvas_none": "実装を持たない（画面の組は K-255・K-256 が持つ）",
    "sections": {
     "目的": "入口の箱の中の余白・段の間・ボタンと入力欄と項目名の形・登録の補足の位置・待つ画面の戻る道と札と送り直す・読み込み中の出し方・確認の期限切れと終わった形・同意のチェックと足元・確認の画面で手がかりを読む前の真っ白が、キャンバスとずれている（調べの §3.4 #1〜#16・#18・#20・#21・#35・#45）。\n\n1 本の行が 30 を超えるので、PM の決め（2026-11-16）で 2 本に分けた（番号は PM が渡した）。チケットの親子は 3 段まで（K-103 → K-213 → このチケット）なので、2 本はこのチケットの子にせず、K-213 の子にした（一覧の画面の K-223 と同じ形）。このチケットは実装も試験も持たず、2 本が取り込まれたら完了にする（調べの番号の持ち主の表は K-213 のまま・中身は 2 本が持つ）。",
     "完了の条件": "- [ ] K-255・K-256 が全部取り込まれた（このチケットの依存）\n- [ ] 入口の画面の 8 組（signup・signup-waiting・signup-checking・signup-waiting-loading は K-255、verify-confirming・verify-expired・verify-used・consent-terms は K-256 が持ち主）が enrolled で突き合わせ（G70）が緑",
@@ -10326,8 +10324,6 @@
     "K-252"
    ],
    "affects": [],
-   "canvas": [],
-   "canvas_none": "実装を持たない（画面の組は K-251・K-252 が持つ）",
    "sections": {
     "目的": "/tickets の見出しが 13px・400 で帯もタブも無く、空の状態は左寄せの素の並び、一覧の口が 501 のあいだは作った後も「まだチケットがありません」と出ていた（調べの T1〜T11・H9）。一覧の口（K-92）とはじめにやることの口（K-250）の上で、一覧の画面をキャンバス（OnHome・Main・List）に合わせる。\n\nD-145.9（キャンバスに在る物は出し、使えない物はグレーで押せない）で部品が増え、1 本の行が 30 を超えるので、PM の決めで 2 本に分けた（番号は PM が渡した）。チケットの親子は 3 段まで（K-103 → K-213 → このチケット）なので、2 本はこのチケットの子にできず、K-213 の子にした。このチケットは実装も試験も持たず、2 本が取り込まれたら完了にする（調べの T1〜T11 の持ち主の表は K-213 のまま・中身は 2 本が持つ）。",
     "完了の条件": "- [ ] K-251・K-252 が全部取り込まれた（このチケットの依存）\n- [ ] 一覧の画面の 3 組（tickets-first・tickets-main は K-251、tickets-list は K-252 が持ち主）が enrolled で突き合わせ（G70）が緑",
@@ -10408,8 +10404,6 @@
    "screens": [
     "tickets"
    ],
-   "canvas": [],
-   "canvas_none": "組 tickets-new は K-442 で外した（正の絵が下絵 v2・D-150.35）",
    "sections": {
     "目的": "作る画面が外枠の右のパネルの決まり（.k-panel）を本文の箱に流用し、1024 以上は内側スクロールの箱、1023 以下は画面に被さる引き出しになる。入力欄は全部本文の幅いっぱいに伸びる（1900 で 1619px）。キャンバス（Create）は白い箱 3 つ（グループ・種別・題名／本文の区画／振り分け）と右の aside 340px、選択は 160px の 2 つ並び（調べの C1〜C3・C5〜C13）。\n\nあわせて、作る面の親の候補を一覧の口の先頭 50 件から取るのをやめ、打った字で一覧の口（K-92）を `q` と `view=all` で引く（前の切りで K-92 が持っていた行・D-128.152・D-128.157）。\n\n区画の見た目（文書の見出し・必須の印）は K-225。",
     "完了の条件": "- [ ] 下の 29 行（K224-UI-001〜029）が緑\n- [ ] 前からの作る画面の試験（create-ticket.spec.ts の K60-UI-*）が緑。書く段で替えた所（K60-UI-010 の項目名・K60-UI-000 の表に足した行）は下の「前からの試験」\n- [ ] 台帳（scripts/ci/class_ledger.json）から作る画面の .k-panel の流用と k-check の行を消し、G67（K-214）が緑\n- [ ] 頭の canvas の組 tickets-new（Create）を enrolled にし、キャンバスとの突き合わせ（K224-UI-023・G70）が組の幅で緑\n- [ ] 幅 320・375・768・1024・1440 の横溢れが 0（K224-UI-019）。押した結果（呼んだ口・移った先）まで実ブラウザで見る\n- [ ] チケットの CI が緑",
@@ -10476,8 +10470,6 @@
    "screens": [
     "tickets"
    ],
-   "canvas": [],
-   "canvas_none": "組 tickets-new-sections は K-442 で外した（正の絵が下絵 v2・D-150.35）",
    "sections": {
     "目的": "作る面の区画（目的・完了の条件・実施事項…）が、項目名と textarea の縦の羅列になっている。キャンバス（Create の本文の箱）では、区画は見出しつきの文書（h2 16px・下に線・「必須」の印・ひな形の補足は見出しの中）として並ぶ（調べの C4）。",
     "完了の条件": "- [ ] 下の 14 行（K225-UI-001〜014）が緑\n- [ ] 頭の canvas の組 tickets-new-sections（Create）を enrolled にし、キャンバスとの突き合わせ（K225-UI-012・G70）が組の幅で緑\n- [ ] 幅 320・375・768・1024・1440 の横溢れが 0（K225-UI-009）。押した結果（作る口が呼ばれない・下書きに残る）まで実ブラウザで見る\n- [ ] チケットの CI が緑",
@@ -10565,8 +10557,6 @@
    "screens": [
     "tickets"
    ],
-   "canvas": [],
-   "canvas_none": "組 ticket-detail は K-571 で外した（正の絵が下絵 v2・D-150.35）",
    "sections": {
     "目的": "詳細の題名が 13px・400 で、本文の箱が無く、区画の本文は改行がつぶれて 1 行に連なる（実測）。段の札はどの段も灰。右の属性パネルが無く、右の列は実行の記録を 1 行ずつ並べるだけ（調べの D1〜D14）。キャンバス TicketDetail は、白いカードに 頭の行（種別の札・番号・コピー・作成・開始日・期限・段の札）・題名（絵は 22px、K-254 で正本の h1 20px に寄せる）と右の操作・承認の帯・本文の道具の帯・区画（見出し 16px と下線）、右に 380px の属性パネル（タブ・担当・日付と時間・分類・本文の目次・実行の記録の最新）、本文の下に子チケット・つながりのカード。\n\n帯の中身（承認待ち）は K-227、ほかの帯は K-228、小窓は K-229。このチケットは帯を入れる場所（題名の行の下）までを持つ。",
     "完了の条件": "- [ ] 下の 32 行（K226-UI-001〜032）が緑\n- [ ] 前からの試験のうち、このチケットが替えた 6 か所（下の「前からの試験」・試験のファイル 3 本は carry: で運ぶ。持ち主のチケットは取り込み済みか K-138）が緑。替えていない前からの詳細の試験（K-60・K-62・K-63 の画面の試験）が替えずに緑（横の詳細はこのチケットの後に K-252 が足す）\n- [ ] 確かめの小窓（K-229）が先に入ったときは、その試験 apps/web/tests/k/k229-modals.spec.ts と、K-229 が替えた前からの承認の試験（carry の 7 本・m3 を含む）が、替えずに緑（詳細を組み直しても帯の場所・region の名前「承認と実行」「AI に任せる」・ボタンの名前を保つ）\n- [ ] 頭の canvas の組 ticket-detail（TicketDetail）を enrolled にし、キャンバスとの突き合わせ（K226-UI-028・G70）が組の幅で緑。幅 375 の絵を起こし直す K-257 が入ってから（決める人の答え）\n- [ ] 幅 320・375・768・1024・1440 の横溢れが 0・題名の左の端が画面の中（K226-UI-023）。押した結果（クリップボード・移った先・開いた小窓）まで実ブラウザで見る\n- [ ] チケットの CI が緑",
@@ -11665,8 +11655,6 @@
    "prior_impl": "なし",
    "choke_points": [],
    "choke_none": "画面の試験の土台と試験の書き方だけ。製品のコード・外への出口（関門）に触らない。口は網の手前（page.route）で差し替えたまま",
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（製品のコードを 1 行も変えない）。正の絵の組は持たない（承認の帯の組 band-approval の持ち主は K-227）。見た目の突き合わせ（G70）が入っていても、今の組の結果を変えない",
    "depends_on": [
     "K-180",
     "K-181",
@@ -12565,8 +12553,6 @@
    "prior_impl": "apps/web/lib/after-login.ts の afterLogin（「/ で始まり // で始まらない」だけで通す）と apps/web/features/F1/consent-terms/consent-terms.tsx の safeNext（K-53・URL の決まりで解いて出どころを見る。こちらは正しい）",
    "choke_points": [],
    "choke_none": "画面の中の移り先を決める関数だけ。外への出口（ネットワーク・DB・ファイル・プロセス・通知）に触らない",
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（移る先の決め方だけ）。正の絵の組は持たない",
    "depends_on": [],
    "tests": [
     "apps/web/test/k259-after-login.test.ts",
@@ -12617,8 +12603,6 @@
    "prior_impl": "apps/web/tests/k/k224-create-frame.spec.ts の K224-UI-028（K-224。作った後は toHaveURL で URL が移るのだけを待っていた）",
    "choke_points": [],
    "choke_none": "画面の試験の待ち方だけ。製品の外への出口（ネットワーク・DB・ファイル・プロセス・通知）に触らない",
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（試験の待ち方だけ）。正の絵の組は持たない",
    "depends_on": [],
    "tests": [
     "apps/web/tests/k/k260-create-settle.spec.ts"
@@ -12770,8 +12754,6 @@
    ],
    "acts": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない（口を呼ぶ住所と頭だけ）",
    "sections": {
     "目的": "画面と口が別の住所なので、画面が口を呼ぶたびにプリフライト（OPTIONS）の 1 往復が乗る（URL ごとに 10 分に 1 回・最初の読み込みではほぼ毎回）。同じ住所にまとめればプリフライトが無くなり、印をクッキーへ移す作り直し（後のチケット）の前提にもなる。代表の決め（answer=6e1493475229）は「今回入れる」。\n\nただし、間に画面の入口を挟むと、口が読む IP と国が中継した Vercel のものになるおそれがある。国の変化でセッションを閉じる見張り（K-20・0083_session_watch.sql）が、全員のセッションを閉じうる。調べ（.ticket-flow/perf-research.md の §3-3・(A) の A-2）の「正しい入れ方」で入れる：画面の入口が本当の値を秘密つきで写し、口の入口が秘密の合うときだけ置き換える。入れる前に staging で確かめ、赤なら入れない。",
     "完了の条件": "- [ ] 下の 29 行（K262-API-001〜013・K262-WEB-001〜009・K262-ST-001〜007）が緑\n- [ ] 前からの試験（下の「前からの試験」）が替えずに緑\n- [ ] チケットの CI が緑\n- [ ] 取り込んだ後の切り替え（③ staging の確かめ・④ 画面の口の住所を同じ住所に）は、人の準備のチケット K-263 が持つ。このチケットの取り込みでは、秘密と口の住所の環境変数が無いので何も変わらない（①②は秘密が入るまで働かない）",
@@ -12809,8 +12791,6 @@
    "prior_impl": "apps/web/tests/skeleton/m3-delegate-approve-complete.spec.ts の K64-M3-04（K-64。止まった後に帯の中の完了の確かめの文を探していた）・apps/web/features/F5/approve-complete/band.tsx の止まった帯（K-228）",
    "choke_points": [],
    "choke_none": "画面の試験の期待だけ。製品の外への出口（ネットワーク・DB・ファイル・プロセス・通知）に触らない",
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（試験の期待だけ）。承認の後の実行が止まった帯には絵が無く、形は K-228 の実施事項の band.tsx の行と K228-UI-009 が決めた",
    "depends_on": [],
    "tests": [
     "apps/web/tests/k/k264-stopped-complete.spec.ts"
@@ -12859,8 +12839,6 @@
    "prior_impl": "apps/web/tests/features/F5/approve-complete-live.spec.ts の K63-UI-064〜068（K-184。押す前に approveTo で口の答えを承認の後の形にしていた）・apps/web/features/F4/create-ticket/ticket-detail.tsx の実行が終わったときの読み直し（K62-UI-029・030）",
    "choke_points": [],
    "choke_none": "画面の試験の口の差し替えだけ。製品の外への出口（ネットワーク・DB・ファイル・プロセス・通知）に触らない",
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（試験の口の差し替えの時点だけ）。正の絵の組は持たない",
    "depends_on": [],
    "tests": [
     "apps/web/tests/k/k265-approve-settle.spec.ts"
@@ -15997,8 +15975,6 @@
    "split": "",
    "choke_points": [],
    "choke_none": "試験のファイルの差し替え（網の手前で口の答えを作る所）だけ。画面のコード・口・DB・外への送り出しは触らない",
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（試験の差し替えだけ）。正の絵の組は持たない",
    "tests": [
     "apps/web/tests/k/k338-seed-once.spec.ts"
    ],
@@ -16058,8 +16034,6 @@
    "split": "",
    "choke_points": [],
    "choke_none": "試験のファイルの差し替え（網の手前で口の答えを作る所）と待ち方だけ。画面のコード・口・DB・外への送り出しは触らない",
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（試験の差し替えと待ち方だけ）。正の絵の組は持たない",
    "tests": [
     "apps/web/tests/k/k339-reply-gate.spec.ts"
    ],
@@ -16206,8 +16180,6 @@
    "split": "",
    "choke_points": [],
    "choke_none": "リポジトリの中の検査の台本と、その試験だけ。外界に触らない（git の読み出しだけ）",
-   "canvas": [],
-   "canvas_none": "画面を変えないチケット（CI の検査の台本だけ）。正の絵の組は持たない",
    "tests": [
     "scripts/ci/k341_order_gate_speed_test.py"
    ],
@@ -16268,8 +16240,6 @@
    "split": "",
    "choke_points": [],
    "choke_none": "試験の道具の順番・試験・試験の時間の上限だけ。画面のコード・口・DB の作り・外への送り出しは触らない（試験は自分が作った人の行だけを DB に書く）",
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（試験の順番と時間の上限だけ）。正の絵の組は持たない",
    "tests": [
     "apps/web/tests/skeleton/k342-terms-then-enter.spec.ts"
    ],
@@ -16342,8 +16312,6 @@
    "split": "",
    "choke_points": [],
    "choke_none": "試験の設定（vitest.config.ts）と、その設定を読む試験・CI の定義に試験を 1 本足すだけ。画面・口・DB の作り・外への送り出しは触らない",
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（試験の時間の上限だけ）。正の絵の組は持たない",
    "tests": [
     "scripts/ci/k343_test_timeout_test.py"
    ],
@@ -16898,8 +16866,6 @@
     "A10"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ・上書きの小窓と消すの確かめは画面の葉 K-357 が持つ）。正の絵の組は持たない",
    "apis": [
     "updateCredential",
     "deleteCredential"
@@ -17108,8 +17074,6 @@
     "A10"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ・確かめの結果とコードを入れる所の画面は K-357 が持つ）。正の絵の組は持たない",
    "apis": [
     "checkCredentialLogin",
     "answerCredentialLoginCheck",
@@ -17719,8 +17683,6 @@
     "A09"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ・PC の行の「この PC を外す」と小窓は画面の葉 K-363 が持つ）。正の絵の組は持たない",
    "apis": [
     "revokeMyDevice"
    ],
@@ -17894,8 +17856,6 @@
    "screens": [
     "bridge-setup"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ・画面の選ぶ欄とその場の一手は画面の葉が持つ）。正の絵の組は持たない",
    "apis": [
     "updateMyDevice"
    ],
@@ -17985,8 +17945,6 @@
    "screens": [
     "bridge-setup"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ・画面のその場の一手 BrowserFix は画面の葉が持つ）。正の絵の組は持たない",
    "apis": [
     "checkMyDeviceBrowser"
    ],
@@ -18078,8 +18036,6 @@
    "screens": [
     "bridge-setup"
    ],
-   "canvas": [],
-   "canvas_none": "口と Bridge の窓の呼び先だけで、Kaname の画面の見た目を変えない（窓のラジオは前からある electron の窓のまま・K366-BR-006 は人が確かめる）",
    "apis": [
     "setBridgeBrowser"
    ],
@@ -19510,8 +19466,6 @@
     "A107"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（画面は段 7 の画面の葉 K-392〜K-398 が持つ）。正の絵の組とモックの状態は持たない",
    "apis": [
     "listTicketTimeline"
    ],
@@ -19612,8 +19566,6 @@
     "A107"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（画面は段 7 の画面の葉 K-392〜K-398 が持つ）。正の絵の組とモックの状態は持たない",
    "apis": [
     "markTicketTimelineSeen"
    ],
@@ -19706,8 +19658,6 @@
     "A107"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（画面は段 7 の画面の葉 K-392〜K-398 が持つ）。正の絵の組とモックの状態は持たない",
    "apis": [
     "createTicketMessage"
    ],
@@ -19804,8 +19754,6 @@
     "A107"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（画面は段 7 の画面の葉 K-392〜K-398 が持つ）。正の絵の組とモックの状態は持たない",
    "apis": [
     "updateTicketMessage",
     "deleteTicketMessage",
@@ -19900,8 +19848,6 @@
     "A17"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（画面は段 7 の画面の葉 K-392〜K-398 が持つ）。正の絵の組とモックの状態は持たない",
    "apis": [
     "updateTicket"
    ],
@@ -19989,8 +19935,6 @@
     "A17"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（画面は段 7 の画面の葉 K-392〜K-398 が持つ）。正の絵の組とモックの状態は持たない",
    "apis": [],
    "affects": [
     "@kaname/api",
@@ -20066,8 +20010,6 @@
     "A17"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（画面は段 7 の画面の葉 K-392〜K-398 が持つ）。正の絵の組とモックの状態は持たない",
    "apis": [],
    "affects": [
     "@kaname/api",
@@ -20154,8 +20096,6 @@
     "A108"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（画面は段 7 の画面の葉 K-392〜K-398 が持つ）。正の絵の組とモックの状態は持たない",
    "apis": [
     "listTicketDecisions",
     "createTicketDecision"
@@ -20250,8 +20190,6 @@
     "A108"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（画面は段 7 の画面の葉 K-392〜K-398 が持つ）。正の絵の組とモックの状態は持たない",
    "apis": [
     "updateTicketDecision"
    ],
@@ -20928,8 +20866,6 @@
     "tickets"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけで画面のコードを変えない（見た目の突き合わせは各画面の葉が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -21211,8 +21147,6 @@
     "listHandoverRules",
     "previewTicketHandover"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB の置き場と、渡す前の下見の口だけ）。相手を選ぶ小窓・引き継いでもらう小窓の見た目は画面の葉 K-411・K-415 が持つ（正は /dev/mock/f8）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -21325,8 +21259,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（渡す口の種類 pass の振る舞いと DB の関数だけ）。引き継いでもらうの小窓と渡し中の帯は画面の葉 K-411 が持つ（正は /dev/mock/f8）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -21405,8 +21337,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（答える口の種類 pass の振る舞いと DB の関数だけ）。承認待ちの「渡された」の行・断る小窓・受けた後の帯は画面の葉 K-412 が持つ（正は /dev/mock/f8）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -21477,8 +21407,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（受けたときに呼ばれる DB の関数 1 本だけ）。「子チケット 2 件も一緒に移りました」の帯は画面の葉 K-412 が持つ（正は /dev/mock/f8）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -21569,8 +21497,6 @@
    "apis": [
     "listTicketHandovers"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（承認待ちを読む DB の関数と、詳細の答え getTicket に今の渡しを 1 つ足すことと、記録を読む口だけ）。行と帯の見た目は画面の葉 K-411〜K-415 が持つ（正は /dev/mock/f8）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -21668,8 +21594,6 @@
     "withdrawTicketHandover",
     "remindTicketHandover"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口 2 本と DB の関数・引き金だけ）。渡し中の帯のボタン（催促する・取り消す）と取り消す確かめの見た目は画面の葉 K-413 が持つ（正は /dev/mock/f8）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -21754,8 +21678,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（承認待ちを読む前の片付けと DB の関数だけ）。「返事がまだありません」の帯（f8-overdue）は K-405 の読む口の overdue で出し、帯の見た目は K-413 が持つ",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -21838,8 +21760,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（渡す口・答える口の種類 offer の中身と DB の関数だけ）。入口の「引き継ぐ（申し出る）」・申し出の小窓・帯・承認待ちの行の見た目は画面の葉 K-414 が持つ（正は /dev/mock/f8）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -21924,8 +21844,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（配る小窓・配られた帯の見た目は画面の葉 K-415）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/db",
@@ -22013,8 +21931,6 @@
    "apis": [
     "claimTicketHandover"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（グループに配る小窓・配り中の帯・承認待ちのグループの行の見た目は画面の葉 K-415）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -22604,8 +22520,6 @@
     "approvals"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は K-411・K-412 が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -22678,8 +22592,6 @@
     "approvals"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は K-411〜K-413 が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -22761,8 +22673,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は K-411〜K-415・K-420 が持つ）",
    "affects": [
     "@kaname/e2e",
     "@kaname/api"
@@ -22841,8 +22751,6 @@
     "getWorkspaceMembers",
     "createInvitations"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（メンバーの画面と招くの小窓は画面の葉 K-420）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -23031,8 +22939,6 @@
    "apis": [
     "createInvitationLink"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（リンクを作る段の見た目は画面の葉 K-420・参加の画面と確認の画面は K-423）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -23129,8 +23035,6 @@
    "apis": [
     "confirmInvitationJoin"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ。参加の画面の「確認のメールを送りました」の形と、確認のリンク /invite/confirm/<token> を開く画面は画面の葉 K-423（K-422 に依存）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -23420,8 +23324,6 @@
    "acts": [],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "決定ログと答えの記録だけ（文書）。画面のコードを変えない",
    "affects": [],
    "ci_wide": [
     "ci"
@@ -23474,8 +23376,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（DB の関数の権限だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [
     "@kaname/db"
@@ -23539,8 +23439,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（入口の字の確かめだけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [
     "@kaname/api"
@@ -23597,8 +23495,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（試験の種の中の問い合わせ 1 つ）。正の絵の組は持たない",
    "apis": [],
    "affects": [
     "@kaname/db"
@@ -23657,8 +23553,6 @@
     "A104"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口の答えの対象と問い合わせの確かめだけ・契約の形は変えない）。正の絵の組は持たない",
    "apis": [],
    "affects": [
     "@kaname/api",
@@ -23780,8 +23674,6 @@
    "acts": [],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "決定ログだけ（文書）。画面のコードを変えない",
    "affects": [],
    "ci_wide": [
     "ci"
@@ -24053,8 +23945,6 @@
    "apis": [
     "updateTicketBody"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ・本文を見たまま直す画面と「自動で保存しました」「やめる」「書き終える」は画面の葉 K-447 が持つ）。正の絵の組は持たない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -24153,8 +24043,6 @@
     "restoreTicketVersion",
     "listTicketItemChanges"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ・版と差分の頁は画面の葉 K-449 が持つ）。正の絵の組は持たない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -24255,8 +24143,6 @@
     "listTestSpecs",
     "createTestSpec"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ）。確認項目の欄の見た目は画面の葉 K-450 が持つ（正は /dev/mock/f4v2 の f4v2-specs・f4v2-spec-add）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -24356,8 +24242,6 @@
     "updateTestSpec",
     "deleteTestSpec"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ）。チェックの箱・直す・外すの見た目は画面の葉 K-450 が持つ（正は /dev/mock/f4v2 の f4v2-specs・f4v2-spec-add）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -24469,8 +24353,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えないチケット（作る口の入力・書く先・断りの状態コード）。画面のコードは触らない（E-VAL-014 を正本から消すことと画面の比べ 1 行は画面の葉 K-442・PM 2026-11-24 の決め・CI の G68）。正の絵の組とモックの状態は持たない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -24579,8 +24461,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えないチケット（複製の口の振る舞い）。複製の小窓・元を選ぶ小窓は画面の葉 K-446 が持つ（正は /dev/mock/f4）。正の絵の組とモックの状態は持たない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -24672,8 +24552,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（親を決める小窓は K-443 が持つ。優先度の選びは今のまま。正の絵とモックの状態は持たない）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -24776,8 +24654,6 @@
     "createTicketLink",
     "deleteTicketLink"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（つながりの小窓と一覧は画面の葉 K-452 が持つ。正の絵とモックの状態は持たない）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -25693,8 +25569,6 @@
     "tickets"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉（画面・口のコードを変えない）。画面の見た目は K-442・K-447・K-449・K-450・K-569・K-571・K-574 が持つ",
    "affects": [
     "@kaname/web"
    ],
@@ -25789,8 +25663,6 @@
     "tickets"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉（画面・口のコードを変えない）。画面の見た目は K-443・K-444・K-446・K-450・K-452・K-572・K-573・K-574 が持つ",
    "affects": [
     "@kaname/web"
    ],
@@ -25873,8 +25745,6 @@
     "tickets"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉（画面・口のコードを変えない）。画面の見た目は K-442〜K-453・K-458・K-569〜K-574 が持つ",
    "affects": [
     "@kaname/e2e"
    ],
@@ -26232,8 +26102,6 @@
     "A109"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ・鈴の重なりの画面は K-467 が持つ）。正の絵の組は持たない",
    "apis": [
     "listNotifications"
    ],
@@ -26329,8 +26197,6 @@
     "A109"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口だけ・既読の押し方は鈴の画面 K-467 が持つ）。正の絵の組は持たない",
    "apis": [
     "readNotification",
     "readAllNotifications"
@@ -26411,8 +26277,6 @@
     "A109"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（DB の引き金だけ・口も画面も無い。鈴の行の見た目は K-467 が持つ）。正の絵の組は持たない",
    "apis": [],
    "affects": [
     "@kaname/api",
@@ -26488,8 +26352,6 @@
     "A57"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（DB の引き金だけ・口も画面も無い。鈴の行・止まった帯の見た目は K-467・K-486 が持つ）。正の絵の組は持たない",
    "apis": [],
    "affects": [
     "@kaname/api",
@@ -26569,8 +26431,6 @@
     "A58"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口だけ・外枠を 1 本の口につなぎ替える画面は K-466 が持つ）。正の絵の組は持たない",
    "apis": [
     "getShell"
    ],
@@ -26865,8 +26725,6 @@
    "apis": [
     "search"
    ],
-   "canvas": [],
-   "canvas_none": "口だけで見た目を変えない（探す欄の重なりは画面の葉 K-471 が持つ。正の絵は /dev/mock/f7 の f7-search-*）。正の絵の組とモックの状態は持たない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -26950,8 +26808,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口だけで見た目を変えない（探す欄の会話の行は画面の葉 K-471 が持つ。正の絵は /dev/mock/f7 の f7-search-results）。正の絵の組とモックの状態は持たない",
    "affects": [
     "@kaname/api"
    ],
@@ -27023,8 +26879,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口だけで見た目を変えない（探す欄の決定・ナレッジの行は画面の葉 K-471 が持つ。正の絵は /dev/mock/f7 の f7-search-results）。正の絵の組とモックの状態は持たない",
    "affects": [
     "@kaname/api"
    ],
@@ -27182,8 +27036,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口だけで見た目を変えない（絞りの札・チップ・条件を組む小窓は画面の葉 K-478 が持つ。正の絵は /dev/mock/f7）。正の絵の組とモックの状態は持たない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -27271,8 +27123,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口だけで見た目を変えない（期限の札・カレンダー・ガント・並びの選び方・表示設定は画面の葉 K-478・K-481・K-482 が持つ。正の絵は /dev/mock/f7）。正の絵の組とモックの状態は持たない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts"
@@ -27351,8 +27201,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口だけで見た目を変えない（札・チップの見た目は画面の葉 K-478 が持つ。正の絵は /dev/mock/f7 の Main）。正の絵の組とモックの状態は持たない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts"
@@ -27430,8 +27278,6 @@
     "listSavedViews",
     "createSavedView"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（保存の小窓と一覧への出し方は画面の葉 K-479 が持つ。正の絵は /dev/mock/f7 の f7-save-dialog・f7-save-error）。正の絵の組とモックの状態は持たない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -27527,8 +27373,6 @@
     "updateSavedView",
     "deleteSavedView"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（直す・消すの見せ方は画面の葉 K-479 が持つ。正の絵は /dev/mock/f7 の f7-saved-menu・f7-view-settings）。正の絵の組とモックの状態は持たない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -27620,8 +27464,6 @@
    "apis": [
     "getScopeOverview"
    ],
-   "canvas": [],
-   "canvas_none": "口だけで見た目を変えない（概要の画面は K-480 が持つ。正の絵は /dev/mock/f7 の f7-overview）。正の絵の組とモックの状態は持たない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts"
@@ -28170,8 +28012,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（期限の小窓・ガントの小窓・カレンダーの日の小窓は画面の葉 K-484・K-481・K-482 が持つ。正の絵は /dev/mock/f7 の f7-tidy-due・f7-tidy-due-error）。正の絵の組とモックの状態は持たない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -28355,8 +28195,6 @@
    "apis": [
     "takeoverActionRun"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB と契約だけ）。止まった帯の理由ごとの一手・「自分で直す」を押せる形・帯を引っ込める見た目は画面の葉 K-486 が持つ（正は /dev/mock/f7 の f7-stop-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -28541,8 +28379,6 @@
    "apis": [
     "previewTicketDelete"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（読む口だけ）。消す前の確認の小窓（一緒に起きること・理由・やめる／消す）の見た目は画面の葉 K-590 が持つ（正は /dev/mock/f7 の f7-delete-confirm）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -28639,8 +28475,6 @@
    "apis": [
     "deleteTicket"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB の関数と契約だけ）。「…」の「消す」・子・孫の扱いの小窓・消した直後の「元に戻す」の見た目は画面の葉 K-590 が持つ（正は /dev/mock/f7 の f7-delete-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -28733,8 +28567,6 @@
    "apis": [
     "restoreTicket"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB の関数と契約だけ）。消した直後の小さな知らせの「元に戻す」（5 秒）の見た目は画面の葉 K-590 が持つ。戻す画面（ワークスペースの管理 › 記録 › 消した）は F10（D-128.84）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -28831,8 +28663,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（読む口の答えに鍵を足すだけ）。画面は段 5 の画面の葉 K-571・K-442・K-443・K-446・K-450・K-452 が持つ（正は /dev/mock/f4v2 と /dev/mock/f4）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -28912,8 +28742,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（DB の表・関数と、文書の木の型・確かめ・doc → text だけ）。画面の部品は K-567・K-568、作る面は K-442、詳細は K-571・K-447 が持つ。口は作らない",
    "affects": [
     "@kaname/contracts",
     "@kaname/db"
@@ -28994,8 +28822,6 @@
    "apis": [
     "listTicketFields"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（表・読む口・移しだけ）。項目の表の見た目は画面の葉 K-569 が持つ（正は /dev/mock/f4v2 の f4v2-create-custom・f4v2-create-missing）。マスタを作る・直す画面は段 10",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -29091,8 +28917,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（項目の表の見た目と誤りの出し方は画面の葉 K-569 が持つ。正は /dev/mock/f4v2 の f4v2-create-custom・f4v2-create-missing）。マスタを作る・直す画面は段 10",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -29183,8 +29007,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（DB の関数・口の入力と断りだけ）。「AI に任せる」で確認項目が 0 件のときの小窓は画面の葉 K-573、承認のカードの「検査なし」の横に理由を出す所は、詳細の `ticket.no_spec_reason`（K-560 が返す）を読む画面の葉（K-573 か K-571）が持つ（正は /dev/mock/f4v2 の f4v2-nospecs）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -29272,8 +29094,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（DB の関数・口の入力と答えだけ）。完了にする小窓（未チェックの注意・戻って付ける／このまま完了にする）は画面の葉 K-572 が持つ（正は /dev/mock/f4v2 の f4v2-complete）。前の小窓は入力 todo_checked・todo_version を送り続けるが、この葉の口は受けて落ちない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -30003,8 +29823,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（DB の移しだけ。口も画面も直さない）。移した後に区画を読む画面が空に見えないよう、区画を読む画面の葉（K-442・K-571・K-572）が先に入る（依存）",
    "affects": [
     "@kaname/db"
    ],
@@ -30089,8 +29907,6 @@
    "apis": [
     "restoreTicketItems"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ）。版と差分の頁の「項目の変更を版 N に戻す」ボタンを押せる形にする画面の直しは別の画面の葉（案 K-579）が持つ（この葉に入れると `apps/web/**` と `packages/db/**` の両方を持つため）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -30285,8 +30101,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口・DB・契約だけで見た目を変えないチケット（changes に apps/web/ の道が無い）。画面が古い鍵（sections・todo_checked・todo_version）を読まない・送らなくなってから外す（画面の葉 K-442・K-571・K-572 が先に入る・依存）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -30538,8 +30352,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えないチケット（作る口の入力 links・つなぐ書き込み・断りの状態コード）。画面は答えの code で断りを見分けるので変えない（作る面の「＋ つながりを足す」は画面の葉 K-580 が持つ）。正の絵の組とモックの状態は持たない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -30622,8 +30434,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口・契約・目録だけで見た目を変えないチケット（changes に apps/web/ の道が無い）。画面はどれも業務の型を出さない（下絵 v2 の項目の表に業務の型の行は無い）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -30710,8 +30520,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけで見た目を変えない（項目の表の「予定時間」の行は画面の葉 K-569 が持つ。下絵は /dev/mock/f4v2 の詳細の項目の表。口は分の整数で、画面は時間の字を分にして送る）。マスタを作る・直す画面は段 10",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -30794,8 +30602,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（文書の木の型・確かめ・doc → text と決定ログだけ）。画面の部品は K-567・K-568・K-587、読む形は K-577 が持つ",
    "affects": [
     "@kaname/contracts"
    ],
@@ -31058,8 +30864,6 @@
     "approvals"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -31122,8 +30926,6 @@
     "tickets"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -31185,8 +30987,6 @@
     "tickets"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -31255,8 +31055,6 @@
     "tickets"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -31322,8 +31120,6 @@
     "tickets"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -31404,8 +31200,6 @@
     "tickets"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/e2e"
    ],
@@ -31480,8 +31274,6 @@
     "approvals"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -31552,8 +31344,6 @@
     "tickets"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -31803,8 +31593,6 @@
    "acts": [],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "決定ログと下ごしらえの文書だけ。画面のコードを変えない",
    "affects": [],
    "ci_wide": [
     "ci"
@@ -31867,8 +31655,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口と DB の説明だけで見た目を変えない（鈴の行の文は K-467 の文の表が持つ）。正の絵の組とモックの状態は持たない",
    "affects": [
     "@kaname/api"
    ],
@@ -31995,8 +31781,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（検査の道具・地図・CI の作り手の中身だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -32061,8 +31845,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（検査の道具・台帳・設定の中身だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -32118,8 +31900,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（検査の道具・台帳・設定の中身だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -32174,8 +31954,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（検査の道具・台帳・設定の中身だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -32232,8 +32010,6 @@
    ],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（検査の道具・台帳・設定の中身だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -32291,8 +32067,6 @@
    ],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（検査の道具・台帳・設定の中身だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -32351,8 +32125,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（検査の道具・台帳・設定の中身だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [
     "@kaname/db"
@@ -32416,8 +32188,6 @@
    ],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（記録 1 つだけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -32539,8 +32309,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（CI の定義の段を 1 つ足すだけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -32697,8 +32465,6 @@
     "A98"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口の答えの番号と契約の形だけ。画面を触らない）。正の絵の組は持たない",
    "apis": [],
    "affects": [
     "@kaname/api",
@@ -32780,8 +32546,6 @@
    ],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（CI の定義の台の書き方を変えるだけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -32837,8 +32601,6 @@
    ],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（CI の定義の段を足すだけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -32965,8 +32727,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（CI の検査の台本の直し）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -33019,8 +32779,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（試験の準備の直し）。正の絵の組は持たない",
    "apis": [],
    "affects": [
     "@kaname/api"
@@ -33419,8 +33177,6 @@
    "acts": [],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "文書だけ。画面のコードを変えない",
    "affects": [],
    "ci_wide": [
     "ci"
@@ -33496,8 +33252,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（DB の表・関数・行の守りだけ）。口は K-675 以降、画面は K-682 以降が持つ（正は /dev/mock/f9）",
    "affects": [
     "@kaname/db",
     "@kaname/contracts"
@@ -33577,8 +33331,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（契約と口の置き場だけ）。画面の入れ物は K-682 以降、部品は K-670〜K-672 が持つ（正は /dev/mock/f9）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -33665,8 +33417,6 @@
    "apis": [
     "getKnowledgeTree"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉。木の画面は K-682、部品は K-670 が持つ（正は /dev/mock/f9 の木の状態）",
    "affects": [
     "@kaname/api"
    ],
@@ -33752,8 +33502,6 @@
     "listKnowledgeVersions",
     "getKnowledgePageVersion"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉。ページの画面は K-682、部品は K-670 が持つ（正は /dev/mock/f9 のページの状態）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -33852,8 +33600,6 @@
     "updateKnowledgeFolder",
     "deleteKnowledgeFolder"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉。木の「…」メニューと小窓は K-684、部品は K-670〜K-671 が持つ（正は /dev/mock/f9 の木の状態）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -33943,8 +33689,6 @@
     "saveKnowledgeDraft",
     "discardKnowledgeDraft"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉。ページを書く画面は K-683、部品は K-670 が持つ（正は /dev/mock/f9 の「ページを書いている」状態）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -34027,8 +33771,6 @@
    "apis": [
     "publishKnowledgePage"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉。書き終えるを押す画面は K-683、部品は K-670 が持つ（正は /dev/mock/f9 の「ページを書いている」状態）",
    "affects": [
     "@kaname/api"
    ],
@@ -34106,8 +33848,6 @@
     "updateKnowledgePage",
     "deleteKnowledgePage"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉。木の「…」メニューの画面は K-684、部品は K-670 が持つ（正は /dev/mock/f9 の木の「…」メニューと消す確かめの状態）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -34461,8 +34201,6 @@
    "apis": [
     "setKnowledgeMust"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉。「必ず守る」を押す画面と上限の小窓は K-691、部品は K-671 が持つ（正は /dev/mock/f9 の「必ず守る：付けた所」「必ず守る：上限に届いた」）",
    "affects": [
     "@kaname/api",
     "@kaname/db",
@@ -34550,8 +34288,6 @@
    "apis": [
     "findSimilarKnowledge"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉。似たページの小窓は K-691（書き終える前）・K-692（上げる前）、部品は K-671 が持つ（正は /dev/mock/f9 の「似たページ」の状態）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -34647,8 +34383,6 @@
     "withdrawKnowledgeRequest",
     "dismissKnowledgeRequest"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉。「上の棚に上げる」の小窓・承認待ちの帯・取り下げ・断られた帯の画面は K-692、部品は K-671 が持つ（正は /dev/mock/f9 の「上の棚に上げる」「承認待ち」「断られた」の状態）",
    "affects": [
     "@kaname/api",
     "@kaname/db",
@@ -34758,8 +34492,6 @@
     "approveKnowledgeRequest",
     "declineKnowledgeRequest"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉。「管理 › 承認待ち」の画面（一覧・中身を見る・承認する・断る）は K-694、部品は K-671 が持つ（正は /dev/mock/f9 の「承認待ち」の状態）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -34852,8 +34584,6 @@
     "getKnowledgeShares",
     "setKnowledgeShares"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉。「グループを選んで共有」の小窓・共有された側の帯の画面は K-693、部品は K-671 が持つ（正は /dev/mock/f9 の「グループを選んで共有」の状態）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -34948,8 +34678,6 @@
    "apis": [
     "copyKnowledgePage"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉。「写して直す」のボタン・写しの帯の画面は K-693、部品は K-671 が持つ（正は /dev/mock/f9 の「写して直す」の状態と写しの帯）",
    "affects": [
     "@kaname/api"
    ],
@@ -35374,8 +35102,6 @@
    "apis": [
     "getKnowledgeReview"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉。「管理 › 見直すページ」の画面（使われていない・食い違っている・よく破られる の 3 つの一覧）は K-696、部品は K-671 が持つ（正は /dev/mock/f9 の「見直すページ」の状態）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -35543,8 +35269,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉（DB の関数と AI へ渡す文だけ）。「このチケットで守る物」の見た目は画面の葉 K-702 が持つ（正は /dev/mock/f9 の tk-guard）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -35623,8 +35347,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉。やり取りの「AI が開いたページ」の行の見た目は画面の葉 K-702（正は /dev/mock/f9 の tk-guard）",
    "affects": [
     "@kaname/api",
     "@kaname/db",
@@ -35727,8 +35449,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口・DB の葉（任せる関数の中だけ）。確認項目の「ナレッジから」の印と「このチケットで守る物」の見た目は画面の葉 K-702・K-703（正は /dev/mock/f9 の tk-guard・tk-specs）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -35810,8 +35530,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口・DB の葉（表と数える関数と引き金だけ）。「守れていなかった決まり」の行の見た目は画面の葉 K-702（正は /dev/mock/f9 の tk-opened）、管理の「よく破られる決まり」は K-695・K-696（正は「見直すページ」）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -35893,8 +35611,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口・DB の葉（完了の関数と答えの言葉だけ）。「まだ完了にできません」の小窓と確認項目の出どころの印は画面の葉 K-703（正は /dev/mock/f9 の tk-blocked）。印の元の `source_page` は K-726",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -36167,8 +35883,6 @@
     "deleteTicketKind",
     "reorderTicketKinds"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口と DB の葉。種別の画面は K-707 が持つ（正は /dev/mock/f9 の set-kinds）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -36268,8 +35982,6 @@
     "reorderTicketStages",
     "listTicketStages"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口と DB の葉。状態の画面は K-708 が持つ（正は /dev/mock/f9 の set-stages）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -36364,8 +36076,6 @@
     "listTicketFieldMaster",
     "createTicketField"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口と DB の葉。項目の画面は K-709 が持つ（正は /dev/mock/f9 の set-fields）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -36766,8 +36476,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口・契約・文書だけで見た目を変えない葉（changes に apps/web/ の手で書くコードが無い）。画面 rules・work-types は後のフェーズへ送るが、04_design/canvas-screens.json は対応表の移し（screens → later）だけで絵は変えない。行為 A131・A30 の送りは K-722 が持つ",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -36866,8 +36574,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口・DB・契約だけで見た目を変えない葉（changes に apps/web/ の道が無い）。web の記憶の画面の呼び出し（/dev/memory・components/ai/memory.tsx・lib/auth/ext.ts の記憶の関数）を外すのは別の葉 K-725（この葉より先）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -36969,8 +36675,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/api"
    ],
@@ -37054,8 +36758,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/api"
    ],
@@ -37129,8 +36831,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/api"
    ],
@@ -37241,8 +36941,6 @@
     "members"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は K-682〜K-684・K-691〜K-694・K-696・K-702・K-703・K-707〜K-710・K-720 が持つ）",
    "affects": [
     "@kaname/e2e"
    ],
@@ -37321,8 +37019,6 @@
     "deleteTicketField",
     "reorderTicketFields"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口と DB の葉。項目の画面は K-709 が持つ（正は /dev/mock/f9 の set-fields）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -37403,8 +37099,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない（Bridge の道具の定義だけ）。本人の画面には出ない",
    "affects": [
     "@kaname/bridge"
    ],
@@ -37477,8 +37171,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない葉（口の中の小さいファイルの差し替えだけ）。木の「共有」の見た目・共有された側の帯・「共有」のボタンの画面は K-693、部品は K-671・K-670 が持つ（正は /dev/mock/f9 の木の「共有」の印と共有された側の帯）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -37636,8 +37328,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口・契約・文書だけで見た目を変えない葉（changes に apps/web/ の道が無い）。画面 rules・work-types・行為 A30 の送りと表の凍結の印は K-722 が持つ",
    "affects": [
     "@kaname/api",
     "@kaname/contracts"
@@ -37719,8 +37409,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "画面 rules・work-types を作らず、流れから後のフェーズへ送るだけで見た目を変えない葉（changes に apps/web/ の道が無い）。前の形の画面の部品はもう無い（c/段10 の最初のコミットで消した）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts"
@@ -37813,8 +37501,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない",
    "affects": [
     "@kaname/api"
    ],
@@ -37884,8 +37570,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない",
    "affects": [
     "@kaname/api"
    ],
@@ -38033,8 +37717,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口・DB の葉（確認項目の行の答えに 1 鍵を足すだけ）。出どころの印（ナレッジ：ページの名前）と「まだ完了にできません」の小窓は画面の葉 K-703（正は /dev/mock/f9 の tk-specs・tk-blocked）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -38115,8 +37797,6 @@
    "acts": [],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "文書と流れの正本だけ。画面のコードを変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -38475,8 +38155,6 @@
    "apis": [
     "stopActionRun"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB と契約と文書だけ）。止める帯・確かめの小窓・止めた後の帯は画面の葉 K-734 が持つ（正は /dev/mock/f5 の stop-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -38571,8 +38249,6 @@
    "apis": [
     "stopApproval"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB と契約だけ）。承認の帯の［止める］と確かめの小窓・止めた後の帯は画面の葉 K-734 が持つ（正は /dev/mock/f5 の stop-approval-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -38657,8 +38333,6 @@
    "apis": [
     "withdrawApproval"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB と契約だけ）。実行待ちの帯の［承認を取り下げる］と確かめ・間に合わなかったときの文は画面の葉 K-735、決めた履歴の［取り消す］は K-751 が持つ（正は /dev/mock/f5 の withdraw-*・history-undo-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -38911,8 +38585,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口・DB の葉（AI の道具と AI に渡す中身だけ）。確認の表の見た目は画面の葉 K-740（正は /dev/mock/f5 の checks-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -39007,8 +38679,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない（Bridge の道具の定義と取る口の答えの値だけ）。本人の画面には出ない",
    "affects": [
     "@kaname/bridge",
     "@kaname/api"
@@ -39083,8 +38753,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口・DB の葉（AI の道具だけ）。やり取りの「守れていなかった決まり」の行の見た目は段 10 の画面の葉 K-702（正は /dev/mock/f9 の tk-guard）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -39168,8 +38836,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口・DB の葉（答えの字と行だけ）。確認の表・承認待ちの列「確認」・小窓の見た目は画面の葉 K-740（正は /dev/mock/f5 の checks-*）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -39321,8 +38987,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口・契約・目録だけで見た目を変えない葉（changes に apps/web/ の道が無い）。画面が markHumanCheck・listChecks を呼ぶことは無い（承認の確かめの小窓の「チェックの無い確認項目」は K-740 が口 getApproval の checks を数える）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts"
@@ -39402,8 +39066,6 @@
    "apis": [
     "editApproval"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB と契約だけ）。帯の［自分で直す］・成果物を直す面・保存／やめる・先に変わっていたときの文は画面の葉 K-743 が持つ（正は /dev/mock/f5 の selfedit-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -39559,8 +39221,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB と契約だけ）。差し戻す小窓の「次は誰が直すか」の選び・自分で直すを選んだ後の帯は画面の葉 K-745 が持つ（正は /dev/mock/f5 の return-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -39729,8 +39389,6 @@
    "apis": [
     "dryRunTicket"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口と DB の葉（試し打ちを始める口・結末の書き込みだけ）。成果物のカードの［試し打ち（自分宛）］・確かめの小窓・試し打ち中／届いた／止まったの帯は画面の葉 K-747（正は /dev/mock/f5 の dry-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -39894,8 +39552,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（読む口と DB の関数だけ）。札・並べ替えの箱・押した札を道に残す・0 件のときは画面の葉 K-749 が持つ（正は /dev/mock/f5 の queue-filter-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -40054,8 +39710,6 @@
    "apis": [
     "listApprovalHistory"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（読む口と DB の関数だけ）。決めた履歴の板・札・期間・行・［取り消す］は画面の葉 K-751 が持つ（正は /dev/mock/f5 の history-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -40296,8 +39950,6 @@
     "getMyClone",
     "getCloneNow"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口・DB の葉（読む関数と口だけ）。部屋の見た目は画面の葉 K-755（正は /dev/mock/f5 の room-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -40385,8 +40037,6 @@
     "listCloneActivity",
     "getCloneGrowth"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口・DB の葉（読む関数と口だけ）。やったことの板・育ち具合の数の見た目は画面の葉 K-756・K-755（正は /dev/mock/f5 の done-*・room-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -40660,8 +40310,6 @@
     "listConversations",
     "listConversationMessages"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口と DB の葉（会話の置き場と読む口だけ）。左の会話の一覧・会話の中身・書きながらの 1 行は画面の葉 K-762・K-764・K-767（正は /dev/mock/f5 の talk-*・tk-talk-*・create-talk-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -40758,8 +40406,6 @@
     "sendConversationMessage",
     "stopConversation"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口と DB の葉（言う・止める口と仕事の積み方だけ）。書く欄・［送る］［止める］・作業中の 1 行は画面の葉 K-762・K-764・K-767（正は /dev/mock/f5 の talk-*・tk-talk-*・create-talk-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -40848,8 +40494,6 @@
    "apis": [
     "streamConversation"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口の葉（流す口と契約だけ）。流れを開いて読み直す動き・「書きながら」の見せ方は画面の葉 K-762（正は /dev/mock/f5 の talk-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -40941,8 +40585,6 @@
     "mirrorConversationEntries",
     "listMirrorTargets"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口と PC の側の葉（口・DB・Bridge の呼び先だけ）。写された文が吹き出しになる見せ方は画面の葉 K-762（正は /dev/mock/f5 の talk-*）",
    "affects": [
     "@kaname/api",
     "@kaname/bridge",
@@ -41039,8 +40681,6 @@
     "reportBrowserState",
     "getFileForBridge"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口と PC の側の葉（口・DB・Bridge の呼び先だけ）。ブラウザの様子は画面に出さない（会話の 1 行は前から別の知らせが持つ）",
    "affects": [
     "@kaname/api",
     "@kaname/bridge",
@@ -41235,8 +40875,6 @@
     "getTicketAgentSession",
     "sendTicketAgentMessage"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB と契約だけ）。右のパネルの「〇〇のAI」タブ・帯の［AI と話す］［直し方を AI に伝える］は画面の葉 K-764 が持つ（正は /dev/mock/f5 の tk-talk-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -41404,8 +41042,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口の側の前の道すじを外すのと、探すの会話の行き先の字を /ai/talk にするだけ（画面のコードは変えない。右パネルの「会話モードで開く」の既定の行き先の字 apps/web/components/ai/panel.tsx は画面の葉 K-762 へ移した・2026-11-28 PM の決め（統合の枝・canvas_field_gate））",
    "affects": [
     "@kaname/api",
     "@kaname/web"
@@ -41481,8 +41117,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口と DB の葉（完了の答えの 2 つの鍵とお知らせの書く条件だけ）。完了の小窓（ナレッジの候補は出さない）・完了した後の帯は段 5 の画面の葉 K-572 と下絵（完了した後の帯の［ナレッジに残す］は作らない＝D-153.15）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -41658,8 +41292,6 @@
     "previewBulkApproval",
     "bulkApprove"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口と DB の葉（確かめの答えと承認の答えだけ）。行の四角で選ぶ・［選んだものを承認］・［まとめて承認（全部）］・確かめの小窓・一部できなかったとき・スマホは画面の葉 K-769（正は /dev/mock/f5 の bulk-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -41843,8 +41475,6 @@
     "ai-activity"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -41920,8 +41550,6 @@
     "approvals"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -42002,8 +41630,6 @@
     "ai-activity"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -42090,8 +41716,6 @@
     "ai-activity"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/e2e"
    ],
@@ -42164,8 +41788,6 @@
     "startDraftConversation",
     "sendDraftMessage"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB と契約だけ）。作る画面の右の会話・送る／止める・「…を AI に渡しました」の印は画面の葉 K-767 が持つ（正は /dev/mock/f5 の create-talk-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -42251,8 +41873,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口・DB の葉（AI が呼ぶ道具と、会話を読む答えに載る案の行だけ）。案のカード（［全部使う］［選んで使う］・使った欄の印）は画面の葉 K-777（正は /dev/mock/f5 の create-talk-proposal・select・applied-*）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -42340,8 +41960,6 @@
    "apis": [
     "adoptDraftConversation"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えない口・DB の葉（会話の種類と持ち主の付け替えだけ）。移した後の会話の見た目（右のパネルの 1 行の知らせ・続きの会話）は画面の葉 K-767・K-764（正は /dev/mock/f5 の tk-talk-from-create）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -42496,8 +42114,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない DB と取る口の前の片付けの葉。待っている試し打ちが止まったときの帯の字は画面の葉 K-747（正は /dev/mock/f5 の dry-stopped）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -42595,8 +42211,6 @@
    "acts": [],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "決定ログと下ごしらえの文書だけ。画面のコードを変えない",
    "affects": [],
    "ci_wide": [
     "ci"
@@ -42661,8 +42275,6 @@
    "acts": [],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "決定ログと下ごしらえの文書だけ。画面のコードを変えない",
    "affects": [],
    "ci_wide": [
     "ci"
@@ -42724,8 +42336,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ）。作る画面は作る権限の無い人に出ない（K-767）",
    "affects": [
     "@kaname/api",
     "@kaname/db",
@@ -42796,8 +42406,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ）。まとめた会話は右のパネル（K-764）が読むだけ",
    "affects": [
     "@kaname/api",
     "@kaname/db",
@@ -42891,8 +42499,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB の置き場と、契約・目録の直しだけ）。apps/web を変えない。画面は K-801 以降の葉が持つ（正は /dev/mock/f10）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -43204,8 +42810,6 @@
    "apis": [
     "createScope"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ）。「グループを足す」小窓の見た目は画面の葉 K-805 が持つ（正は /dev/mock/f10 の gr-add・gr-add-error・gr-layer-add）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -43298,8 +42902,6 @@
     "updateLayer",
     "listLayers"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ）。層の名前と並びを直す小窓・「層を足す」の見た目は画面の葉 K-805・K-806 が持つ（正は /dev/mock/f10 の gr-layer-add・gr-layers）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -43389,8 +42991,6 @@
    "apis": [
     "updateScope"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ）。グループを直す小窓・並びを替える小窓の見た目は画面の葉 K-806 が持つ（正は /dev/mock/f10 の gr-edit・gr-order）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -43637,8 +43237,6 @@
     "resendInvitation",
     "revokeInvitation"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ）。招待中の行の「送り直す」「取り消す」の見た目は画面の葉 K-809 が持つ（正は /dev/mock/f10 の mb-invite-menu・mb-invite-revoke）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -43716,8 +43314,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口の答えに鍵を足すだけ）。メンバーの一覧の「最後に使った日」の列の見た目は画面の葉 K-818 が持つ（正は /dev/mock/f10 の mb-list）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -43872,8 +43468,6 @@
    "apis": [
     "getMember"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ）。メンバーの 1 人の画面の見た目は画面の葉 K-819 が持つ（正は /dev/mock/f10 の md-view・md-self・md-suspended・md-failed）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -43959,8 +43553,6 @@
    "apis": [
     "updateMemberRole"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ）。役割の ▾・本人確認の取り直しの小窓・最後の管理者の断りの見た目は画面の葉 K-818 が持つ（正は /dev/mock/f10 の mb-role-menu・mb-role-stepup・mb-role-last-admin）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -44045,8 +43637,6 @@
    "apis": [
     "updateMemberGroups"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ）。「グループを移す」「＋ 兼ねるグループを足す」の小窓の見た目は画面の葉 K-820 が持つ（正は /dev/mock/f10 の md-move・md-also）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -44131,8 +43721,6 @@
     "suspendMember",
     "resumeMember"
    ],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（口と DB だけ）。「一時的に止める」「戻す」の確かめ・止まっている人の帯の見た目は画面の葉 K-821 が持つ（正は /dev/mock/f10 の md-suspend・md-resume・md-suspended）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -44217,8 +43805,6 @@
    "apis": [
     "previewMemberRemoval"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（外す小窓は画面の葉 K-822）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -44304,8 +43890,6 @@
    "apis": [
     "removeMember"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（外す小窓は画面の葉 K-822）。親は実装を持たない",
    "affects": [],
    "ci_wide": [],
    "changes": [],
@@ -44363,8 +43947,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "DB の関数 1 つだけ（口も画面も変えない・招く口 createInvitations・受ける口 acceptInvitation は変えない）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -44858,8 +44440,6 @@
    "apis": [
     "listAuditEvents"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（記録の画面は画面の葉 K-825。正は /dev/mock/f10 の lg-*）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -45039,8 +44619,6 @@
     "getWorkspaceSettings",
     "updateWorkspace"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（設定の画面は画面の葉 K-831。正は /dev/mock/f10 の st-*）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -45126,8 +44704,6 @@
    "apis": [
     "uploadWorkspaceLogo"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（ロゴの「変える」と大きすぎる誤りの見た目は画面の葉 K-831。正は /dev/mock/f10 の st-logo）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -45218,8 +44794,6 @@
    "apis": [
     "updateWorkspacePermissions"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（「誰ができるか」の ▾ は画面の葉 K-831。正は /dev/mock/f10 の st-perm）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -45309,8 +44883,6 @@
     "requestWorkspaceDeletion",
     "cancelWorkspaceDeletion"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（消す小窓と手続き中の帯は画面の葉 K-832。正は /dev/mock/f10 の st-delete・st-delete-ready・st-deleting）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -45571,8 +45143,6 @@
     "getMe",
     "updateMe"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（プロフィールの画面は画面の葉 K-839。正は /dev/mock/f10 の me-profile・me-saved・me-name-error）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -45660,8 +45230,6 @@
    "apis": [
     "uploadAvatar"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（顔の「写真を選ぶ」「文字に戻す」と大きすぎる誤りの見た目は画面の葉 K-839。正は /dev/mock/f10 の me-avatar）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -45750,8 +45318,6 @@
     "requestEmailChange",
     "verifyEmailChange"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（メールを変える小窓・確かめのリンクを押した先の画面は画面の葉 K-840。正は /dev/mock/f10 の me-email・me-email-error・me-email-sent・me-email-done）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -45849,8 +45415,6 @@
     "revokeMySession",
     "revokeOtherSessions"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（ログインと安全の「入っている端末」と切る確かめは画面の葉 K-842。正は /dev/mock/f10 の me-sessions・me-session-revoke）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -45939,8 +45503,6 @@
     "updateNotificationSettings",
     "copyNotificationSettings"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（知らせの画面・静かにする時間・ほかに写す小窓は画面の葉 K-843。正は /dev/mock/f10 の me-notify・me-notify-quiet・me-notify-copy・me-notify-failed）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -46037,8 +45599,6 @@
    "apis": [
     "leaveWorkspace"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（抜ける小窓は画面の葉 K-841。正は /dev/mock/f10 の me-leave・me-leave-ready・me-leave-last-admin）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -46636,8 +46196,6 @@
     "approvals"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は K-818〜K-822 が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -46746,8 +46304,6 @@
     "company-settings"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は K-801・K-805〜K-844 の画面の葉が持つ）",
    "affects": [
     "@kaname/e2e"
    ],
@@ -46896,8 +46452,6 @@
    "acts": [],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "決定ログと下ごしらえの文書だけ。画面のコードを変えない",
    "affects": [],
    "ci_wide": [
     "ci"
@@ -46979,8 +46533,6 @@
    "apis": [
     "removeMember"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（外す小窓は画面の葉 K-822）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -47062,8 +46614,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "DB の関数だけ（口は K-848・外す小窓は画面の葉 K-822）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -47133,8 +46683,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口だけ（記録の画面の「ことばで探す」の欄は画面の葉 K-825。正は /dev/mock/f10 の lg-search・lg-empty）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -47216,8 +46764,6 @@
     "switchWorkspace",
     "listMyInvitations"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（左上の切り替えの小窓は画面の葉 K-844。正は /dev/mock/f10 の me-org）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -47302,8 +46848,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口と DB だけ。ログインの画面が招待の印を送るのは K-855（画面の字と状態は増やさない）",
    "affects": [
     "@kaname/api",
     "@kaname/auth",
@@ -48047,8 +47591,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口の入口と DB の関数だけ（ゲストを先方の場所へ振り分ける画面は K-877）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/auth",
@@ -48142,8 +47684,6 @@
     "listGuestGroups",
     "createGuestGroup"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（招くの小窓とメンバーの画面のゲストのタブ・ゲストのグループを作る小窓は画面の葉 K-874）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -48308,8 +47848,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "DB と入口の確かめだけ（画面も新しい口も作らない）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -48397,8 +47935,6 @@
     "listTicketGuestShares",
     "updateTicketGuestShares"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（チケットの右のパネルの「見せる相手（ゲストのグループ）」は画面の葉 K-905）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -48502,8 +48038,6 @@
    "apis": [
     "postPortalTicketMessage"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（チャットを描くのは画面の葉 K-913 と K-905）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -48581,8 +48115,6 @@
    "acts": [],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "目録と文書だけ（changes に apps/web/ の道が無い）",
    "affects": [],
    "ci_wide": [
     "ci"
@@ -48662,8 +48194,6 @@
     "listClientRequests",
     "getClientRequest"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（届いた依頼の画面は K-898）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -48764,8 +48294,6 @@
     "updateClientRequest",
     "replyToClientRequest"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB とメールだけ（画面は K-898）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -48860,8 +48388,6 @@
    "apis": [
     "acceptClientRequest"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（チケットを作る小窓と作った後の詳細は画面の葉 K-898・K-905）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -48951,8 +48477,6 @@
    "apis": [
     "declineClientRequest"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB とメールだけ（断る小窓は画面の葉 K-898）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -49044,8 +48568,6 @@
    "apis": [
     "requestClientRequestDraft"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（「案を作る」ボタンは画面の葉 K-899）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -49135,8 +48657,6 @@
    "apis": [
     "reportClientRequestDraft"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（Bridge が仕事を取って AI に作らせ、この口へ返す側は K-929）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -49507,8 +49027,6 @@
     "getPortalTicket",
     "listPortalNotices"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（先方の場所の画面は K-911・K-913）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -49607,8 +49125,6 @@
     "createPortalRequest",
     "getPortalRequest"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（先方の場所の「依頼を出す」「依頼のやり取り」の画面は K-912）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -49701,8 +49217,6 @@
    "apis": [
     "postPortalRequestMessage"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（依頼のやり取りの「返事を送る」の画面は K-912）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -49790,8 +49304,6 @@
    "apis": [
     "uploadPortalAttachment"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（添付を足す画面は K-912）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -49881,8 +49393,6 @@
    "apis": [
     "askPortalRequestQuestions"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（書く間に質問を出す画面は K-912）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -50244,8 +49754,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口・契約・エラー・文書・キャンバスの絵（fidelity の組に無い TdDecision）だけ。画面のコード（views.tsx・decisions.css）は段 7 の葉 K-397・K-398 が作るときに外す（changes に apps/web/ の道が無い）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -50344,8 +49852,6 @@
     "tickets"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は K-874・K-898・K-930・K-911〜K-913 が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -50422,8 +49928,6 @@
     "members"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は K-905・K-913・K-928・K-931 が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -50500,8 +50004,6 @@
     "portal"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は K-874・K-898・K-905・K-911〜K-913・K-928 が持つ）",
    "affects": [
     "@kaname/e2e"
    ],
@@ -50582,8 +50084,6 @@
    "acts": [],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "文書と試験だけ（changes に apps/web/ の道が無い）",
    "affects": [
     "@kaname/api"
    ],
@@ -50698,8 +50198,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口・契約・文書・決定ログだけで見た目を変えない葉（changes に apps/web/ の道が無い）。画面 clients と行為 A121 を流れから外すのは K-870",
    "affects": [
     "@kaname/api",
     "@kaname/contracts"
@@ -50777,8 +50275,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "04_design の絵・作り手・台帳だけ（changes に apps/web/ の道が無い）。絵を消す・字を直すだけで画面の組の比べ方は変えない（見た目の突き合わせ 04_design/fidelity.json の組に入っている絵のうち、チケットの詳細の絵は押す所の字だけを外す。作る段で fidelity_config.py と fidelity_compare を流して値が変わらないことを確かめる）",
    "affects": [
     "@kaname/web"
    ],
@@ -50854,8 +50350,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口・契約・文書だけで見た目を変えない葉（changes に apps/web/ の道が無い）。行為 A126 と対象「検収」を流れから外すのは K-870",
    "affects": [
     "@kaname/api",
     "@kaname/contracts"
@@ -50945,8 +50439,6 @@
     "updateGuestGroup",
     "deleteGuestGroup"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB だけ（「⋯」から開く名前を直す小窓と消す確かめは画面の葉 K-928）。apps/web を変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -51102,8 +50594,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "Bridge の中（apps/bridge/src）だけ。画面は作らず apps/web を変えない（Bridge の窓の画面 renderer も変えない）",
    "affects": [
     "@kaname/bridge"
    ],
@@ -51404,8 +50894,6 @@
    "acts": [],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "文書だけ。画面のコードを変えない",
    "affects": [],
    "ci_wide": [
     "ci"
@@ -51818,8 +51306,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "ログインの部品と解決と DB だけ。運営のログインの画面は K-946",
    "affects": [
     "@kaname/api",
     "@kaname/auth",
@@ -51907,8 +51393,6 @@
    "apis": [
     "startOpsSetup"
    ],
-   "canvas": [],
-   "canvas_none": "命令と口と DB だけ。リンクを開いてパスキーを付ける画面は K-1003",
    "affects": [
     "@kaname/api",
     "@kaname/auth",
@@ -52078,8 +51562,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "DB の関数と口の土台と検査だけ。画面のコードを変えない",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -52164,8 +51646,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "契約と文書だけで見た目を変えない（changes に apps/web/ の道が無い）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts"
@@ -52255,8 +51735,6 @@
    "apis": [
     "createInquiry"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。問い合わせる小窓は K-953（正は /dev/mock/f12-user の uh-ask・uh-ask-invalid・uh-ask-sent）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -52347,8 +51825,6 @@
    "apis": [
     "uploadInquiryAttachment"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。ファイルを付ける形は K-953（正は /dev/mock/f12-user の uh-ask-file）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -52443,8 +51919,6 @@
     "listMyInquiries",
     "getMyInquiry"
    ],
-   "canvas": [],
-   "canvas_none": "口の葉で見た目を変えない。自分の問い合わせの一覧は K-956（uh-help）、1 件は K-1007（uh-thread・uh-thread-done・uh-thread-notfound）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts"
@@ -52526,8 +52000,6 @@
     "postInquiryMessage",
     "resolveMyInquiry"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。返事を書く・済みにする形は K-1007（uh-thread・uh-thread-done）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -52699,8 +52171,6 @@
     "listNotices",
     "markNoticeRead"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。困ったとき・お知らせの画面は K-956（正は /dev/mock/f12-user の uh-help・uh-notice）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -52789,8 +52259,6 @@
    "apis": [
     "getServiceStatusForMember"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。帯と画面いっぱいの形は K-957・K-1008、稼働状況の区画は K-956",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -53049,8 +52517,6 @@
     "getBilling",
     "downloadInvoicePdf"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。請求書の画面は K-960（正は /dev/mock/f12-user の ub-bills・ub-bills-overdue・ub-bills-empty・ub-bills-noaccess）",
    "affects": [
     "@kaname/api",
     "@kaname/db",
@@ -53142,8 +52608,6 @@
    "apis": [
     "updateBillingContact"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。請求先の小窓は K-960（正は /dev/mock/f12-user の ub-contact）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -53328,8 +52792,6 @@
     "listWorkspacePlans",
     "changePlan"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。プランを変える小窓は K-962（正は /dev/mock/f12-user の ub-plan・ub-plan-confirm・ub-plan-blocked）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -53515,8 +52977,6 @@
     "getOpsShell",
     "listOpsWorkspaces"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。一覧の形は K-965（op-list・op-list-empty）、外枠の数の印は K-946",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -53762,8 +53222,6 @@
     "getOpsWorkspace",
     "listOpsWorkspaceMembers"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。1 社の画面の形は K-971（op-ws・op-ws-members）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -53848,8 +53306,6 @@
    "apis": [
     "resendOpsVerification"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。［メールを送り直す］のボタンは K-971（op-ws-members）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -53943,8 +53399,6 @@
     "getOpsWorkspaceBilling",
     "changeOpsWorkspacePlan"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。プランと請求のタブと［代わりにプランを変える］は K-971（op-ws-billing）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -54034,8 +53488,6 @@
     "openPeek",
     "closePeek"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。中を見る小窓・見ている間の帯は K-972（op-peek・op-peek-open）、顧客の画面の帯は K-1008（uh-peek）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -54129,8 +53581,6 @@
     "stopWorkspace",
     "resumeWorkspace"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。止める小窓・止めている 1 社は K-972（op-stop・op-stopped）、顧客の画面の帯と止められた画面は K-1008（uh-stop-soon・uh-stopped）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -54408,8 +53858,6 @@
     "listOpsInquiries",
     "getOpsInquiry"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。受信箱の画面は K-976（oq-inbox・oq-inbox-thread）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -54493,8 +53941,6 @@
    "apis": [
     "updateOpsInquiry"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。担当・後で・済みのボタンと「ほかの人が担当」は K-976（oq-inbox-thread・oq-inbox-taken）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -54587,8 +54033,6 @@
     "replyOpsInquiry",
     "addOpsInquiryNote"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。返す・社内メモの欄は K-976（oq-inbox-thread）、顧客の側の返事は K-1007（uh-thread）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -54769,8 +54213,6 @@
     "listOpsNotices",
     "getOpsNotice"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。お知らせの画面は K-980・K-1015（正は /dev/mock/f12-ops2 の oq-notices・oq-notice・oq-notice-new・oq-notice-publish）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -54867,8 +54309,6 @@
     "publishOpsNotice",
     "sendWorkspaceNotice"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。出す確かめは K-1015（oq-notice-publish）、1 社に送る小窓は K-972（op-ws-notice）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -54954,8 +54394,6 @@
    "apis": [
     "addIncidentUpdate"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。続報を足す・直ったにする画面は K-980（正は /dev/mock/f12-ops2 の oq-notice）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -55133,8 +54571,6 @@
    "apis": [
     "issueOpsInvoices"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。まとめて出す確かめの小窓は K-984（正は /dev/mock/f12-ops2 の oq-bills-issue）",
    "affects": [
     "@kaname/api",
     "@kaname/db",
@@ -55224,8 +54660,6 @@
    "apis": [
     "recordPayment"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。入金を記録する小窓は K-984（正は /dev/mock/f12-ops2 の oq-pay・oq-pay-diff）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -55316,8 +54750,6 @@
    "apis": [
     "listOpsInvoices"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。請求の一覧の画面は K-984（正は /dev/mock/f12-ops2 の oq-bills）",
    "affects": [
     "@kaname/api",
     "@kaname/db",
@@ -55505,8 +54937,6 @@
     "listOpsMembers",
     "addOpsMember"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。運営の人の画面（op-team・op-team-add）は K-986",
    "affects": [
     "@kaname/api",
     "@kaname/auth",
@@ -55697,8 +55127,6 @@
     "listPlanProposals",
     "listPlanHistory"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。プランの画面（oq-plans・oq-plan-log）は K-991",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -55789,8 +55217,6 @@
     "updatePlanProposal",
     "submitPlanProposal"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。案を作る画面（oq-plan-edit）は K-991",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -55879,8 +55305,6 @@
    "apis": [
     "getPlanProposalImpact"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。影響の区画（oq-plan-edit・oq-plan-review の「影響」）は K-991",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -55973,8 +55397,6 @@
     "decidePlanProposal",
     "returnPlanProposal"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。決める人の画面（oq-plan-review・oq-plan-self）は K-991",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -56166,8 +55588,6 @@
     "listOpsTemplates",
     "getOpsTemplate"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。ひな形の画面（oq-templates）は K-994",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -56258,8 +55678,6 @@
     "listKindTemplateUpdates",
     "applyKindTemplateUpdate"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。会社の側の「ひな形がこう変わります」の頁（oq-template-update）は K-1016",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -56438,8 +55856,6 @@
     "listOpsPwned",
     "ackOpsPwned"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。帯（op-list-pwned）と小窓（op-pwned）は K-1019",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -56524,8 +55940,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は K-953・K-1007・K-976 が持つ）",
    "affects": [
     "@kaname/api"
    ],
@@ -56593,8 +56007,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は K-957・K-1008・K-980・K-1015 が持つ）",
    "affects": [
     "@kaname/api"
    ],
@@ -56668,8 +56080,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は K-960・K-984・K-991 が持つ）",
    "affects": [
     "@kaname/api"
    ],
@@ -56768,8 +56178,6 @@
     "company-settings"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は K-953・K-956・K-1007・K-960・K-962 が持つ）",
    "affects": [
     "@kaname/e2e"
    ],
@@ -56840,8 +56248,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "流れの正本と文書だけ。画面のコードを変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -56918,8 +56324,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "契約の作り手と入口だけ。画面のコードを変えない",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -56989,8 +56393,6 @@
     "ops-team"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "人の準備。画面のコードを変えない",
    "affects": [],
    "ci_wide": [],
    "changes": [
@@ -57144,8 +56546,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "契約と文書だけで見た目を変えない（changes に apps/web/ の道が無い）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts"
@@ -57228,8 +56628,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "契約と文書だけで見た目を変えない（changes に apps/web/ の道が無い）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts"
@@ -57311,8 +56709,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "契約と文書だけで見た目を変えない（changes に apps/web/ の道が無い）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts"
@@ -57565,8 +56961,6 @@
     "updateOpsMemberCaps",
     "removeOpsMember"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。変える小窓・外す確かめ（op-team-edit・op-team-remove）は K-986",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -57658,8 +57052,6 @@
     "releaseOpsTemplate",
     "listOperations"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。操作の画面（oq-operations）は K-994。新しい版の中身を直す頁と出す確かめ（op-template-edit・oq-template-release）は K-1111 がこの口を呼ぶ",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -57752,8 +57144,6 @@
     "listOpsWorkspaceInquiries",
     "listOpsWorkspaceAudit"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。タブの形は K-971（op-ws-inquiries・op-ws-log）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -57831,8 +57221,6 @@
     "notices"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "入口と DB の葉で見た目を変えない。止められた画面と止めた帯は K-1008（uh-stopped・uh-stop-soon）",
    "affects": [
     "@kaname/api",
     "@kaname/db",
@@ -57921,8 +57309,6 @@
     "ops-billing"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口と PDF の部品の葉で見た目を変えない。顧客が PDF を開くのは K-960（ub-bills の［PDF］）",
    "affects": [
     "@kaname/api",
     "@kaname/billing",
@@ -58017,8 +57403,6 @@
     "createOpsNotice",
     "updateOpsNotice"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。書く・書き直す画面は K-1015（正は /dev/mock/f12-ops2 の oq-notice-new）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -58267,8 +57651,6 @@
     "company-settings"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "DB の関数と口の答えの 1 欄だけで見た目を変えない。設定の「変わる」の字は K-962（ub-price-change）が upcoming から作る",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -58340,8 +57722,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "登録と確定の口の中だけ。答えの形も画面も変えない",
    "affects": [
     "@kaname/api",
     "@kaname/auth",
@@ -58553,8 +57933,6 @@
     "ops-team"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "人の準備。画面のコードを変えない",
    "affects": [],
    "ci_wide": [],
    "changes": [],
@@ -58628,8 +58006,6 @@
     "ops-skills"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（運営の画面の見た目は K-946・K-976・K-972・K-991 が持つ）",
    "affects": [
     "@kaname/e2e"
    ],
@@ -58710,8 +58086,6 @@
     "members"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。招く小窓（K-420）は 409 の「ほか」の扱い（小窓の上の赤い箱に正本の文）で出す。人数と「プランと支払い」への行き先を出す小窓の状態は下絵が無い（代表に聞くこと・まとめ役に画面の葉を頼む）",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -58794,8 +58168,6 @@
     "ops-billing"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。無料期間の行と欄の見た目は K-991 の下絵（oq-plans・oq-plan-edit・oq-plan-review・そろえ済み）と画面の葉 K-991 が持ち、この葉は口と DB だけ",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -58884,8 +58256,6 @@
     "getOpsInvoiceTemplate",
     "updateOpsInvoiceTemplate"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。請求書の型の設定の頁（op-invoice-template・op-invoice-template-edit・op-invoice-template-failed）は K-1108",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -59076,8 +58446,6 @@
     "ops-billing"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "口とメールの部品の葉で見た目を変えない。まとめて出した後の字（送れなかった数）は K-984 の画面が出す（申し送り）",
    "affects": [
     "@kaname/api",
     "@kaname/notify",
@@ -59170,8 +58538,6 @@
    "apis": [
     "ackOpsPwnedPending"
    ],
-   "canvas": [],
-   "canvas_none": "口と DB の葉で見た目を変えない。小窓の「（登録はまだ確定していません）」の 1 行と、その［確かめた］は K-1019（op-pwned）",
    "affects": [
     "@kaname/api",
     "@kaname/contracts",
@@ -59488,8 +58854,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（試験の準備と CI の検査の置き場だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [
     "@kaname/web"
@@ -59542,8 +58906,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（切る段の台本だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -59593,8 +58955,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（契約の作り手と fuzz の設定だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [
     "@kaname/api",
@@ -59656,8 +59016,6 @@
    ],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（契約の作り手と口の入力の確かめだけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [
     "@kaname/api",
@@ -59722,8 +59080,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（CI の検査の台本だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -59774,8 +59130,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（作り手と CI の検査の台本だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -59831,8 +59185,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（CI の検査の台本だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -59900,8 +59252,6 @@
     "tickets"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/web"
    ],
@@ -59974,8 +59324,6 @@
     "credentials"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/e2e"
    ],
@@ -60051,8 +59399,6 @@
     "tickets"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "試験だけの葉。製品の画面のコードを変えない（画面の見た目は中の画面の葉が持つ）",
    "affects": [
     "@kaname/e2e"
    ],
@@ -60186,8 +59532,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（CI の検査の台本だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -60237,8 +59581,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（CI の範囲の台本と定義だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -60304,8 +59646,6 @@
     "ops-skills"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "DB の関数の読む所だけで見た目を変えない。影響の区画と決める画面（oq-plan-edit・oq-plan-review）は K-991 が今の答えの形のまま読む",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -60378,8 +59718,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "DB の関数の数え方だけで見た目を変えない。人数を出す画面（設定のプランと支払い・運営の一覧と 1 社）は答えの形のまま読む",
    "affects": [
     "@kaname/api",
     "@kaname/db"
@@ -60451,8 +59789,6 @@
     "A15"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（DB の関数と列だけ）。帯は K-1192",
    "apis": [],
    "affects": [
     "@kaname/api",
@@ -60531,8 +59867,6 @@
     "A89"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（DB の関数と契約の値だけ）。帯は K-1192",
    "apis": [],
    "affects": [
     "@kaname/api",
@@ -60672,8 +60006,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（CI の検査の道具だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -60734,8 +60066,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（CI の検査の道具・試験の道具と、絵 MobileList に見た目を変えない包みを足すだけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [
     "@kaname/web"
@@ -60805,8 +60135,6 @@
    ],
    "screens": [],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "Bridge の中（apps/bridge/src/runner.ts の起こし方の引数）だけ。画面は作らず apps/web も Bridge の窓（renderer）も変えない",
    "affects": [
     "@kaname/bridge"
    ],
@@ -60863,8 +60191,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（前からの試験の期待と、試験を読む検査だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [
     "@kaname/web"
@@ -60915,8 +60241,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（CI の定義と台本だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -60976,8 +60300,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（CI の台本と道具だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -61037,8 +60359,6 @@
     "A106"
    ],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（試験の期待だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [],
@@ -61089,8 +60409,6 @@
    ],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（CI の定義と台本だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -61150,8 +60468,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（進め方の設定と、それを読む試験だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -61695,8 +61011,6 @@
     "bridge-setup"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "Bridge の窓には正の絵の突き合わせの組が無い（見た目は Bridge の tokens.css の値のまま。並べ方だけを部品と同じ形に寄せ、素の HTML のまま測る・K1315-UI-002）",
    "flow": "画面で丸い選択・四角い選択を選ぶ（Bridge の窓の AI が使うブラウザ）",
    "affects": [
     "@kaname/bridge",
@@ -61748,8 +61062,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（地図の中身だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -61804,8 +61116,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（地図の中身だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -61863,8 +61173,6 @@
    ],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（検査の道具の中身だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -61920,8 +61228,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（台帳の中身だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
    "ci_wide": [
@@ -61980,8 +61286,6 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えないチケット（試験の時刻の作り方だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [
     "@kaname/api"
@@ -62129,6 +61433,705 @@
     "申し送り": "- **PM に**：精査 R を 1 回 → `flow.py cut-review K-1352 --cut c/PM-sync --report <R の報告>` → `flow.py queue add K-1352` → 作る人を起こす（見込み 0.2 時間）"
    },
    "file": "11_tickets/K-1352.md"
+  },
+  {
+   "id": "K-1362",
+   "title": "【v1.0.3・バグ】試験 K1304-CI-004 が子に GITHUB_RUN_ID=9 だけを固め、GITHUB_RUN_ATTEMPT は親の CI の値のまま渡すので、CI の回を流し直す（attempt 2）と取り台の印が 9-2- になり必ず落ちる。試験の環境から CI の回の番号を外して 9・1 に固め、同じ形を字で止める（試験だけの葉・実装なし）",
+   "kind": "タスク",
+   "fix_kind": "バグ",
+   "answer": "",
+   "stage": "未着手",
+   "parent": "K-1",
+   "milestone": "v1.0.3",
+   "area": "試験",
+   "assignee": "実装",
+   "due": "2026-12-01",
+   "estimate_hours": "0.2",
+   "estimate_basis": "実測なし・仮。試験だけの葉で、試験と直しは切る段で書き済み。作る段は CI の結線 2 ファイル（g65.d・ci_scope.d）を書く 5 分・レビュー 5 分。K-1357（試験だけの葉・0.2 時間）と同じ大きさ",
+   "decisions": [
+    "D-128.125",
+    "D-128.143"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "試験のファイルの環境の値だけ。製品のコード・DB・外の口・秘密に触らない",
+   "tests": [
+    "scripts/ci/k1362_run_attempt_env_test.py"
+   ],
+   "carry": [
+    "scripts/ci/k1304_web_shards_test.py"
+   ],
+   "depends_on": [],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [],
+   "ci_wide": [
+    "ci"
+   ],
+   "changes": [
+    "scripts/ci/g65.d/K-1362.txt",
+    "scripts/ci/ci_scope.d/K-1362.json"
+   ],
+   "flow": "CI を直す",
+   "sections": {
+    "目的": "段 PM-sync の締めの全部の CI で、段の葉が触っていない本線の試験が 1 回揺れ、PM が回を流し直した（gh run rerun）。流し直しの回は GITHUB_RUN_ATTEMPT が 2 になり、K1304-CI-004 が必ず落ちた（.ticket-flow/followups.md 2026-11-29 夕方）。試験の環境から CI の回の番号を外して固め、流し直しの回でも同じ結果にする。同じ形（GITHUB_RUN_ID だけを固める）を字で止める。",
+    "何が起きたか": "- 不具合：scripts/ci/k1304_web_shards_test.py の K1304-CI-004 は、取り台（web_pull.py）を子プロセス 3 本で流すとき `env={**env, \"GITHUB_RUN_ID\": \"9\"}` を渡す。`env` は親の環境から PLAYWRIGHT_・PW_・CI で始まる物だけを外した写しで、GITHUB_RUN_ATTEMPT は親の値のまま残る。取り台の印は `refs/tf-claim/<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>-<並びの印>`（web_pull.py:105）なので、流し直しの回では 9-2- になり、258 行の「全部の印が 9-1- の下」の確かめが必ず落ちる（261 行の web_run.report も同じ）\n- 再現の手順\n  1. 親の環境に GITHUB_RUN_ATTEMPT=2 を置く（GitHub で回を流し直すと付く）\n  2. `GITHUB_RUN_ATTEMPT=2 python3 scripts/ci/k1304_web_shards_test.py Pull.test_K1304_CI_004_pull_parts_take_files_one_by_one`\n  3. 取り台の印が `refs/tf-claim/9-2-…` になり、`9-1-` の確かめで赤\n\nCI の回の番号を試験が固める所と、番号を読む所を全部出した（直す前の木＝本線 a95d0c6f2c）:\n\n```search\ngit grep -n \"GITHUB_RUN_ID\" a95d0c6f2c -- 'scripts/*_test.py' 'scripts/**/*_test.py'  → 3 件\n```\n\n```search\ngit grep -n \"GITHUB_RUN_ATTEMPT\" a95d0c6f2c -- scripts  → 3 件\n```\n\n- 固める所 3 件（どれも k1304）：244 行（子プロセスの env・ATTEMPT が漏れる）・261 行（web_run.report の patch.dict・clear=True の写しに ATTEMPT が親の値のまま入る）・275 行（release の patch.dict・両方を固めている）\n- 読む所：web_pull.py:105・web_run.py:178（製品の側の CI の道具・替えない）と k1304 の 275 行\n- apps・packages の試験に GITHUB_RUN_ID を固める所は 0 件（同じ命令を apps packages で流して 0）\n- 直した後の木（切る段の枝）：GITHUB_RUN_ID の行は 4 件（237 行の注釈・245・262・276 行）、GITHUB_RUN_ATTEMPT の行は 6 件（同じ 4 行と web_pull・web_run）。字の検査 K1362-CI-001 は 0 件",
+    "CI が拾わなかった訳": "- 段の全部の CI は 1 回目（attempt 1）しか流さない決まりで、1 回目では親の GITHUB_RUN_ATTEMPT が 1 なので、漏れても印は 9-1- のままで緑だった。流し直したときだけ表に出た（流し直しは決まりの外・answer=40c03f39d4d2）\n- 試験の書き手が、子に渡す環境のうち 1 つ（GITHUB_RUN_ID）だけを固め、同じ印を作るもう 1 つ（GITHUB_RUN_ATTEMPT）を固めなかった。字の検査が無かった\n- 次は拾う行：**K1362-CI-001**（GITHUB_RUN_ID を辞書で入れる行は同じ行で GITHUB_RUN_ATTEMPT も入れる）・**K1362-CI-003**（親が流し直しの回でも K1304-CI-004 が緑）。字の検査が正しいかは **K1362-CI-002**\n- 限り：(1) 字の検査は辞書の「\"GITHUB_RUN_ID\": …」の形だけを見る（os.environ[\"GITHUB_RUN_ID\"] = … の代入・monkeypatch.setenv は今の木に 0 件で、見ない）(2) ほかの CI の値（GITHUB_SHA・GITHUB_REF など）を一部だけ固める形は見ない（今の木で子に渡す所は 0 件）",
+    "決める人に聞くこと": "- 無し — 決めどおりに動かない試験の直し。期待（印の形・赤のファイル・記録の数）は替えない",
+    "完了の条件": "- [ ] 下の表の 3 行（K1362-CI-001〜003）が段の全部の CI で緑：`python3 scripts/ci/k1362_run_attempt_env_test.py`\n- [ ] 直した前からの試験 scripts/ci/k1304_web_shards_test.py の全部の行が段の全部の CI で緑",
+    "前提と制約": "分類: TOOL\n\n- 試験だけの葉。製品のコード（web_pull.py・web_run.py）は替えない（changes: は CI の結線の 2 ファイルだけ）。直した k1304 の試験は切る段で直して carry: で運ぶ（持ち主の K-1304 は本線に入り済み）\n- 直しは 3 か所：237 行の環境の写しで GITHUB_RUN_ で始まる物も外す・244 行の子の env と 261 行の patch.dict に `\"GITHUB_RUN_ATTEMPT\": \"1\"` を足す。期待の印（9-1-）・数は替えない\n- 実装の前に試験を流して赤を確かめない（D-128.143）。切る段では、直す前の k1304 の版で字の検査が 244・261 行の 2 件を返し、直した後で 0 になることだけを準備の確かめとして見た\n- CI-003 は本物の Playwright を使う（K1304-CI-004 と同じ組で流れる。Playwright が入っていない台では K1304-CI-004 と同じく赤）",
+    "依存の理由": "- 無し（k1304 の試験を運ぶほかの葉は無い）",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| CI の結線（作る段） | `scripts/ci/g65.d/K-1362.txt` に 1 行 `python3 scripts/ci/k1362_run_attempt_env_test.py` → `python3 scripts/tickets/regen_all.py`（CI の定義を作り直す・生成物） |\n| CI の範囲の地図（作る段） | `scripts/ci/ci_scope.d/K-1362.json` を新しく作る。中身は `{\"reads_ok\": {\"scripts/ci/k1362_run_attempt_env_test.py\": \"git ls-files で scripts の *_test.py を出して読み、GITHUB_RUN_ID だけを固める行を字で数える。K1304-CI-004 を子プロセスで流す（親の GITHUB_RUN_ATTEMPT=2）。G65 が毎回流す・K-1362\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| 作る段の報告 | 取り込まず、結線と地図を足したことを `flow.py advance K-1362 verify --self` に「行：該当なし（試験だけの葉・試験と直しは切る段で済み）・決定：D-128.125・検査：該当なし」 |\n| 直し（切る段で済み） | carry: の k1304 の 3 か所 |\n| 字の検査（切る段で済み） | `scripts/ci/k1362_run_attempt_env_test.py` |\n| 目録で探した結果 | 使う：K1304-CI-004 そのもの（流し直しの回で流す）。作る：字の検査（無かった）。似た物：K-1353・K-1357（揺れの直し・試験だけの葉） |",
+    "外に影響する手順": "- なし — 試験のファイルの環境の値だけ",
+    "テスト仕様と確認の結果": "`scripts/ci/k1362_run_attempt_env_test.py`（unittest）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1362-CI-001 | 守り | 本物の木（scripts の *_test.py・100 本以上） | GITHUB_RUN_ID を辞書で入れる行のうち、同じ行で GITHUB_RUN_ATTEMPT を入れない行が 0。読んだファイルが 100 本より少なければ赤 |\n| K1362-CI-002 | 入力 | 字の検査の 5 つの形 | 片方だけの子の env と片方だけの辞書（1・5 行目）を拾い、両方の patch.dict・os.environ.get の読み・注釈は拾わない |\n| K1362-CI-003 | 時間の流れ | 親の環境が流し直しの回（GITHUB_RUN_ID=4242・GITHUB_RUN_ATTEMPT=2） | K1304-CI-004 を子プロセスで流して終わりの値 0・OK（印は試験が固めた 9-1-） |",
+    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files scripts/ci/g65.d/K-1362.txt scripts/ci/ci_scope.d/K-1362.json  → 0 件\n```\n\n- scripts/ci/k1304_web_shards_test.py: 替える — 上の 3 か所（K1304-CI-004 の環境の固め方だけ。期待は替えない）。carry: で運ぶ",
+    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の「【v1.0.2 に切る】K1304-CI-004」を v1.0.3 に回して切った（v1.0.2 は CI 中で締めの手前・PM）。直し方は followups の案のうち「env から外し 1 を渡す」の両方（外すだけだと子の既定 '1' に頼る・渡すだけだと写しの外の読みに漏れる）"
+   },
+   "file": "11_tickets/K-1362.md"
+  },
+  {
+   "id": "K-1363",
+   "title": "【v1.0.3・バグ】K-1356 の門（手当てが付くまで aria-disabled）の後、開いた直後の toBeDisabled（280 か所）と getByRole(…, { disabled })（7 か所）は門の分も disabled と読み、押せないはずの物が手当ての後に押せる誤りを見落とす。確かめを手当ての後にする道具（expectDisabled・hydrated）に替え、同じ形を字で止める（試験だけの葉・実装なし）",
+   "kind": "タスク",
+   "fix_kind": "バグ",
+   "answer": "",
+   "stage": "未着手",
+   "parent": "K-1",
+   "milestone": "v1.0.3",
+   "area": "試験",
+   "assignee": "実装",
+   "due": "2026-12-01",
+   "estimate_hours": "0.2",
+   "estimate_basis": "実測なし・仮。試験だけの葉で、道具・字の検査・280 か所の書き替えは切る段で済み。作る段は CI の結線 2 ファイルを書く 5 分・レビュー 10 分（131 ファイルの書き替えは機械の同じ形）。K-1357（0.2 時間）と同じ大きさ",
+   "decisions": [
+    "D-128.125",
+    "D-128.143"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "試験のファイルの確かめ方だけ（手当てを待ってから押せないことを読む）。製品のコード・DB・外の口・秘密に触らない",
+   "tests": [
+    "scripts/ci/k1363_disabled_wait_test.py",
+    "apps/web/tests/k/k1363-hydrated.spec.ts"
+   ],
+   "carry": [
+    "apps/web/tests/_lib/hydrated.ts",
+    "scripts/ci/disabled_wait.py",
+    "apps/web/tests/components.spec.ts",
+    "apps/web/tests/features/F3/connect-pc.spec.ts",
+    "apps/web/tests/features/F4/create-ticket.spec.ts",
+    "apps/web/tests/features/F5/approve-complete-approve.spec.ts",
+    "apps/web/tests/features/F5/approve-complete-complete.spec.ts",
+    "apps/web/tests/features/F5/approve-complete-return.spec.ts",
+    "apps/web/tests/features/F5/delegate.spec.ts",
+    "apps/web/tests/features/F5/k247-band-settle.spec.ts",
+    "apps/web/tests/k-shell.spec.ts",
+    "apps/web/tests/k/k1007-inquiry-thread.spec.ts",
+    "apps/web/tests/k/k1153-item-edit.spec.ts",
+    "apps/web/tests/k/k1352-self-edit-ready.spec.ts",
+    "apps/web/tests/k/k138-shell.spec.ts",
+    "apps/web/tests/k/k218-design-parts.spec.ts",
+    "apps/web/tests/k/k221-login-frame.spec.ts",
+    "apps/web/tests/k/k224-create-frame.spec.ts",
+    "apps/web/tests/k/k229-modals.spec.ts",
+    "apps/web/tests/k/k251-ticket-list-mine.spec.ts",
+    "apps/web/tests/k/k252-ticket-list-all.spec.ts",
+    "apps/web/tests/k/k300-stage2-mock.spec.ts",
+    "apps/web/tests/k/k316-login.spec.ts",
+    "apps/web/tests/k/k317-login-passkey.spec.ts",
+    "apps/web/tests/k/k318-security.spec.ts",
+    "apps/web/tests/k/k320-password-reset.spec.ts",
+    "apps/web/tests/k/k330-stage3-mock.spec.ts",
+    "apps/web/tests/k/k335-invite-new.spec.ts",
+    "apps/web/tests/k/k336-invite-signed.spec.ts",
+    "apps/web/tests/k/k357-credentials-edit-check.spec.ts",
+    "apps/web/tests/k/k361-claude-code.spec.ts",
+    "apps/web/tests/k/k363-remove-pc.spec.ts",
+    "apps/web/tests/k/k368-pc-browser.spec.ts",
+    "apps/web/tests/k/k369-pc-row-mock.spec.ts",
+    "apps/web/tests/k/k372-credentials-add.spec.ts",
+    "apps/web/tests/k/k373-pc-row-phone-match.spec.ts",
+    "apps/web/tests/k/k375-bridge-reinstall.spec.ts",
+    "apps/web/tests/k/k393-thread-post.spec.ts",
+    "apps/web/tests/k/k394-thread-edit.spec.ts",
+    "apps/web/tests/k/k395-progress.spec.ts",
+    "apps/web/tests/k/k397-decisions.spec.ts",
+    "apps/web/tests/k/k398-decision-revise.spec.ts",
+    "apps/web/tests/k/k411-pass-detail.spec.ts",
+    "apps/web/tests/k/k412-answer-handover.spec.ts",
+    "apps/web/tests/k/k413-sender-actions.spec.ts",
+    "apps/web/tests/k/k420-members-invite.spec.ts",
+    "apps/web/tests/k/k423-invite-link-join.spec.ts",
+    "apps/web/tests/k/k431-stage5-mock.spec.ts",
+    "apps/web/tests/k/k442-create-body.spec.ts",
+    "apps/web/tests/k/k443-parent.spec.ts",
+    "apps/web/tests/k/k444-due.spec.ts",
+    "apps/web/tests/k/k446-duplicate.spec.ts",
+    "apps/web/tests/k/k447-body-edit.spec.ts",
+    "apps/web/tests/k/k452-links.spec.ts",
+    "apps/web/tests/k/k467-bell-notices.spec.ts",
+    "apps/web/tests/k/k478-filter.spec.ts",
+    "apps/web/tests/k/k479-save-view.spec.ts",
+    "apps/web/tests/k/k481-calendar.spec.ts",
+    "apps/web/tests/k/k482-gantt.spec.ts",
+    "apps/web/tests/k/k484-due-change.spec.ts",
+    "apps/web/tests/k/k486-stopped-band.spec.ts",
+    "apps/web/tests/k/k572-complete-notice.spec.ts",
+    "apps/web/tests/k/k573-nospecs.spec.ts",
+    "apps/web/tests/k/k577-doc-view.spec.ts",
+    "apps/web/tests/k/k580-create-links.spec.ts",
+    "apps/web/tests/k/k590-delete-restore.spec.ts",
+    "apps/web/tests/k/k599-f7-slots.spec.ts",
+    "apps/web/tests/k/k642-choice.spec.ts",
+    "apps/web/tests/k/k671-f9-parts-2.spec.ts",
+    "apps/web/tests/k/k683-knowledge-write.spec.ts",
+    "apps/web/tests/k/k684-knowledge-tree-ops.spec.ts",
+    "apps/web/tests/k/k691-knowledge-must-similar.spec.ts",
+    "apps/web/tests/k/k692-knowledge-raise.spec.ts",
+    "apps/web/tests/k/k693-knowledge-share-copy.spec.ts",
+    "apps/web/tests/k/k694-knowledge-approvals.spec.ts",
+    "apps/web/tests/k/k703-knowledge-complete-guard.spec.ts",
+    "apps/web/tests/k/k707-settings-kinds.spec.ts",
+    "apps/web/tests/k/k708-settings-stages.spec.ts",
+    "apps/web/tests/k/k709-settings-fields.spec.ts",
+    "apps/web/tests/k/k710-members-groups.spec.ts",
+    "apps/web/tests/k/k720-settings-fields-add.spec.ts",
+    "apps/web/tests/k/k730-stage6-mock.spec.ts",
+    "apps/web/tests/k/k734-stop.spec.ts",
+    "apps/web/tests/k/k743-self-edit.spec.ts",
+    "apps/web/tests/k/k756-done.spec.ts",
+    "apps/web/tests/k/k762-talk.spec.ts",
+    "apps/web/tests/k/k764-ticket-talk.spec.ts",
+    "apps/web/tests/k/k767-create-talk.spec.ts",
+    "apps/web/tests/k/k769-bulk.spec.ts",
+    "apps/web/tests/k/k777-proposal.spec.ts",
+    "apps/web/tests/k/k801-stage11-mock.spec.ts",
+    "apps/web/tests/k/k805-group-add.spec.ts",
+    "apps/web/tests/k/k806-group-edit.spec.ts",
+    "apps/web/tests/k/k809-invite-rows.spec.ts",
+    "apps/web/tests/k/k818-members-list.spec.ts",
+    "apps/web/tests/k/k820-member-groups.spec.ts",
+    "apps/web/tests/k/k821-member-suspend.spec.ts",
+    "apps/web/tests/k/k822-member-remove.spec.ts",
+    "apps/web/tests/k/k832-delete-ws.spec.ts",
+    "apps/web/tests/k/k839-profile.spec.ts",
+    "apps/web/tests/k/k841-leave-ws.spec.ts",
+    "apps/web/tests/k/k843-notify.spec.ts",
+    "apps/web/tests/k/k871-f11-company-mock.spec.ts",
+    "apps/web/tests/k/k872-f11-request-dialogs.spec.ts",
+    "apps/web/tests/k/k874-guest-invite.spec.ts",
+    "apps/web/tests/k/k898-guest-requests.spec.ts",
+    "apps/web/tests/k/k899-guest-avatar-draft.spec.ts",
+    "apps/web/tests/k/k905-ticket-guest-share.spec.ts",
+    "apps/web/tests/k/k912-portal-request.spec.ts",
+    "apps/web/tests/k/k913-portal-work.spec.ts",
+    "apps/web/tests/k/k928-guest-group-edit.spec.ts",
+    "apps/web/tests/k/k930-request-to-ticket.spec.ts",
+    "apps/web/tests/k/k931-guest-suspend-remove.spec.ts",
+    "apps/web/tests/k/k942-f12-ops2-parts.spec.ts",
+    "apps/web/tests/k/k953-inquiry-ask.spec.ts",
+    "apps/web/tests/k/k962-plan-change.spec.ts",
+    "apps/web/tests/k/k971-ws-tenant.spec.ts",
+    "apps/web/tests/k/k972-ws-dialogs.spec.ts",
+    "apps/web/tests/k/k986-team.spec.ts",
+    "apps/web/tests/k/showcase.spec.ts",
+    "apps/web/tests/screens/clone-artifacts.spec.ts",
+    "apps/web/tests/screens/clone-chat.spec.ts",
+    "apps/web/tests/screens/onboard-golive.spec.ts",
+    "apps/web/tests/screens/onboard-interview.spec.ts",
+    "apps/web/tests/screens/onboard-testrun.spec.ts",
+    "apps/web/tests/screens/qa-c-onboard.spec.ts",
+    "apps/web/tests/screens/setup-steps-links.spec.ts",
+    "apps/web/tests/screens/wizard-next.spec.ts",
+    "apps/web/tests/skeleton/k455-check-complete-links.spec.ts",
+    "apps/web/tests/skeleton/k591-approval-bell-detail-read.spec.ts",
+    "apps/web/tests/skeleton/k595-delete-restore.spec.ts",
+    "apps/web/tests/skeleton/k770-talk-create-check-approve.spec.ts",
+    "apps/web/tests/skeleton/k772-room-queue-bulk.spec.ts"
+   ],
+   "depends_on": [
+    "K-1356",
+    "K-1317",
+    "K-1318",
+    "K-1319",
+    "K-1353",
+    "K-1354",
+    "K-1357",
+    "K-1360",
+    "K-1338"
+   ],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [
+    "@kaname/web"
+   ],
+   "ci_wide": [
+    "ci"
+   ],
+   "changes": [
+    "scripts/ci/g65.d/K-1363.txt",
+    "scripts/ci/ci_scope.d/K-1363.json"
+   ],
+   "flow": "試験を直す",
+   "sections": {
+    "目的": "K-1356（段 v1.0.1）は、サーバーで描いた画面の中身を、手当て（hydration）が付くまで門 `HydrationGate` の `aria-disabled=\"true\"` で包む。Playwright の `toBeDisabled` と `getByRole(…, { disabled })` は祖先の aria-disabled もたどる（K-1356 の限り (3)）。だから頁を開いた直後に「押せない」を確かめると、門の分も押せないと読み、手当ての後にその物が押せるようになる誤り（押せないはずのボタンが押せる）を見落とす。確かめを手当ての後にし、同じ形を字で止める。",
+    "何が起きたか": "- 不具合：K-1356 の切る段の調べ（限り (3)）と PM の申し送り（.ticket-flow/followups.md 2026-11-29「K-1356 の門の後」）。開いた直後の `await expect(x).toBeDisabled()` は、手当ての前でも後でも緑になり、確かめとして弱い。`getByRole(…, { disabled: false })` を `toHaveCount(0)` で確かめる形は、手当ての前は全部が disabled と読まれるので、何も無くても緑になる\n- 再現の手順\n  1. 画面の JS（/_next/static/chunks）を網の手前で止めて /dev/k/showcase を開く（手当てが付かない時点を作る）\n  2. 手当ての後に押せるボタン（`[data-k-gate] button:not([disabled]):not([aria-disabled])` の最初）に `await expect(btn).toBeDisabled()` → 緑（門の分で disabled と読む）\n  3. 同じボタンは手当ての後には押せる。押せないはずの物が押せる誤りでも、同じ確かめは緑のまま\n\n押せないことを読む所を全部出した（言い回しの違う形も別の命令で・直す前の木＝本線 a95d0c6f2c）:\n\n```search\ngit grep -n \"toBeDisabled(\" a95d0c6f2c -- 'apps/web/tests/*.ts' 'apps/web/tests/**/*.ts'  → 280 件\n```\n\n```search\ngit grep -nP \"getByRole\\([^)]*disabled\" a95d0c6f2c -- 'apps/web/tests/*.ts' 'apps/web/tests/**/*.ts'  → 7 件\n```\n\n```search\npython3 scripts/ci/disabled_wait.py  → 287 件  # 直す前の木（DW1 280・DW2 7）。直した後の木は 0 件\n```\n\n- toBeDisabled 280 か所（129 ファイル）：全部 `await expectDisabled(<的>[, <説明>][, <上限>])` に書き替えた（`python3 scripts/ci/disabled_wait.py --fix`・1 行の形 277・折った形 3）。取り込みの行 `import { expectDisabled } from \"<相対>/_lib/hydrated\";` を最後の取り込みの後に 1 行\n- `.not.toBeDisabled` は 0 か所（押せるようになるのを待つ形は、もともと手当てを待つ）\n- getByRole の disabled 7 か所（3 ファイル）：k-shell.spec.ts（KN105-003 の 2 か所）・k/k138-shell.spec.ts（K138-SH-006 の 4 か所）・k/showcase.spec.ts（inert の 1 か所）の前に `await hydrated(page);` を手で 1 行ずつ置いた\n- 直した後の木で字の検査は 0（台帳の 3 ファイル：道具 _lib/hydrated.ts・K-1356 の門の試験・この葉の道具の試験は、手当ての前を確かめるので見ない）",
+    "CI が拾わなかった訳": "- 門が入る前は、開いた直後の toBeDisabled は「その物が押せない」だけを読んでいた。門（K-1356）が入って、祖先の aria-disabled も読むようになり、同じ字のまま意味が弱くなった。緑のまま弱くなるので、赤では見つからない\n- 次は拾う行：**K1363-DW-001**（本物の木に直の toBeDisabled と、手当てを待たない getByRole の disabled が 0）・**K1363-UI-002**（手当ての後に押せる物は expectDisabled で赤）。道具が手当てを待つことは **K1363-UI-001**、字の検査が正しいかは **K1363-DW-002〜005**\n- 限り（字では見分けられない物・精査が読む）：(1) 押せないことを `toHaveAttribute(\"aria-disabled\", \"true\")`・`toHaveAttribute(\"disabled\", …)`・`isDisabled()` で読む形は見ない（属性を名指しで読む形は門の祖先をたどらないので弱くならない）(2) getByRole の disabled は、同じ試験の中（test( の始まりから）で前に hydrated( を待ったかを字で見る。test( で始まらない包み（showcase の row(…)）はファイルの始まりまでさかのぼる (3) 手当ての後に頁を移って（goto・reload）、もう一度開いた直後に getByRole の disabled を読む形は、前の hydrated( を待ったと数える（今の木で当たる所は 0 か所）",
+    "決める人に聞くこと": "- 無し — 直すのは試験の確かめ方だけで、期待（押せる・押せない・数）は替えない。K-1356 の決め（門の印は aria-disabled と data-hydrated）のとおり",
+    "完了の条件": "- [ ] 下の表の 7 行（K1363-DW-001〜005・K1363-UI-001〜002）が段の全部の CI で緑：`python3 scripts/ci/k1363_disabled_wait_test.py`・`pnpm --filter @kaname/web exec playwright test tests/k/k1363-hydrated.spec.ts`\n- [ ] 書き替えた前からの試験（carry: の spec の全部の行）が段の全部の CI で緑（期待は替えていない）",
+    "前提と制約": "分類: UI, TOOL\n\n- 試験だけの葉。製品のコードは替えない（changes: は CI の結線の 2 ファイルだけ）。道具・字の検査・書き替えは切る段で済ませて carry: で運ぶ\n- 道具 apps/web/tests/_lib/hydrated.ts：`hydrated(page)` は `[data-k-gate][data-hydrated]` が 1 つ以上在り、`[data-k-gate]:not([data-hydrated])` が 0 になるまで待つ（K-1356 の門の印。待つのは expect の既定の上限 15 秒）。`expectDisabled(target, message?, options?)` は `hydrated(target.page())` の後に `expect(target, message).toBeDisabled(options)`\n- 門の無い頁（K-1356 が本線に入る前の木）では hydrated が待ち切れず赤になる。だから K-1356 に依存する（段 v1.0.3 は v1.0.1 の後に本線に入る）\n- **段の枝と本線を合わせるときのぶつかり**：書き替えた 131 ファイルのうち 56 ファイルは、v1.0.1（K-1317・K-1318・K-1319・K-1353・K-1354・K-1357・K-1360）と v1.0.2（K-1338）の葉も替える。ぶつかったら、相手の版を取ってから `python3 scripts/ci/disabled_wait.py --fix` を流し直し（同じ書き替えを機械で当て直す）、DW2 が出たら `await hydrated(page);` を手で置く。字の検査 DW-001 が当て直しの漏れを赤で返す\n- 実装の前に試験を流して赤を確かめない（D-128.143）。切る段では、直す前の木で字の検査が 287 件を返し、直した後で 0 になることだけを準備の確かめとして見た",
+    "依存の理由": "- K-1356：門（data-k-gate・data-hydrated）が無いと道具が待ち切れない\n- K-1317・K-1318・K-1319・K-1353・K-1354・K-1357・K-1360（段 v1.0.1）・K-1338（段 v1.0.2）：書き替える spec を運ぶ（切る段の重なりの検査）。その版の後に入れる",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| CI の結線（作る段） | `scripts/ci/g65.d/K-1363.txt` に 1 行 `python3 scripts/ci/k1363_disabled_wait_test.py` → `python3 scripts/tickets/regen_all.py`（CI の定義を作り直す・生成物）。画面の試験 k1363-hydrated.spec.ts は tests/k の下なので登録は要らない |\n| CI の範囲の地図（作る段） | `scripts/ci/ci_scope.d/K-1363.json` を新しく作る。中身は `{\"reads_ok\": {\"scripts/ci/k1363_disabled_wait_test.py\": \"字の検査 scripts/ci/disabled_wait.py で apps/web/tests の .ts を読み、直の toBeDisabled と手当てを待たない getByRole の disabled を数える。G65 が毎回流す・K-1363\", \"scripts/ci/disabled_wait.py\": \"K-1363 の字の検査の道具。apps/web/tests の .ts を読む（--fix で書き替える）・K-1363\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| 作る段の報告 | 取り込まず、結線と地図を足したことを `flow.py advance K-1363 verify --self` に「行：該当なし（試験だけの葉）・決定：D-128.125・検査：該当なし」 |\n| 道具・字の検査・書き替え（切る段で済み） | `apps/web/tests/_lib/hydrated.ts`・`scripts/ci/disabled_wait.py`・carry: の spec |\n| 目録で探した結果 | 使う：K-1356 の門の印（data-k-gate・data-hydrated）と、K1356 の試験の hydrated の待ち方（同じ形を道具に置いた）。作る：道具と字の検査（無かった）。似た物：K-1357 の count-wait（揺れの直し・試験だけの葉） |",
+    "外に影響する手順": "- なし — 試験のファイルの確かめ方だけ",
+    "テスト仕様と確認の結果": "`scripts/ci/k1363_disabled_wait_test.py`（unittest・作りものの木と本物の木）と `apps/web/tests/k/k1363-hydrated.spec.ts`（実 Chrome。手当てが付かない時点は画面の JS を止めて作る）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1363-DW-001 | 守り | 本物の apps/web/tests（台帳の 3 ファイルを除く・100 本以上） | 字の検査が 0 で終わり、読んだファイルの数（3 桁）を出す |\n| K1363-DW-002 | 入力 | 1 行・折った行・説明と上限つきの toBeDisabled と、待たない getByRole の disabled | DW1 が 3 つ・DW2 が 1 つ（行の番号つき）。注釈の行は数えない |\n| K1363-DW-003 | 入力 | expectDisabled・.not.toBeEnabled・hydrated の後の getByRole の disabled と、台帳の 2 つの道 | 0（台帳の道は読まない・読んだファイル 1） |\n| K1363-DW-004 | 操作の揺れ | --fix を 2 回 | 1 回目で 3 か所を書き替え、取り込みを相対の道で 1 行だけ足す（DW2 は手で直すので 1 のまま）。2 回目は 0 か所で中身が同じ |\n| K1363-DW-005 | 失敗 | 読んだファイルが下限（100）より少ない | DW3 で 1（何も見ずに緑にしない） |\n| K1363-UI-001 | 対象の状態 | 手当ての前（JS を止めた /dev/k/showcase） | 押せるはずのボタンに直の toBeDisabled が通ってしまう（弱さ）。expectDisabled と hydrated は通らない（手当てを待つ） |\n| K1363-UI-002 | 対象の状態 | 手当ての後 | hydrated が通り、外れていない門が 0。押せるボタンに expectDisabled は赤。外枠の準備中の印（会社を切り替える（準備中））は expectDisabled が通る |",
+    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files scripts/ci/g65.d/K-1363.txt scripts/ci/ci_scope.d/K-1363.json  → 0 件\n```\n\n- carry: の 131 本の spec: 替える — 押せないことの確かめを手当ての後に読む形に（上の「何が起きたか」）。期待・操作の順は替えない",
+    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の「【v1.0.2 に切る】K-1356 の門の後…」を v1.0.3 に回して切った（v1.0.2 は CI 中で締めの手前・PM）。開いた直後の物だけを選ぶ代わりに全部を書き替えた（「開いた直後」は手伝いの関数の中の goto を字で見分けられず、選ぶと漏れる。手当てを待つのは手当て済みの頁では即座に通るので、全部に当てても期待は変わらない）"
+   },
+   "file": "11_tickets/K-1363.md"
+  },
+  {
+   "id": "K-1364",
+   "title": "【v1.0.3・バグ】口の試験の日付だけの道具（jst・day・jstDay ほか 37 か所）が呼ぶたびに Date.now() を読み、試験の途中で日本の 0 時をまたぐと、前の文で作った日と後の文で比べる日が 1 日ずれて落ちる。試験ごとに今を 1 回だけ読む時計 apps/api/test/jst-clock.ts に替え、同じ形を字で止める（試験だけの葉・実装なし）",
+   "kind": "タスク",
+   "fix_kind": "バグ",
+   "answer": "",
+   "stage": "未着手",
+   "parent": "K-1",
+   "milestone": "v1.0.3",
+   "area": "試験",
+   "assignee": "実装",
+   "due": "2026-12-01",
+   "estimate_hours": "0.2",
+   "estimate_basis": "実測なし・仮。試験だけの葉で、時計・字の検査・37 か所の書き替えは切る段で済み。作る段は CI の範囲の地図 1 ファイルを書く 5 分・レビュー 10 分。K-1357（0.2 時間）と同じ大きさ",
+   "decisions": [
+    "D-128.125",
+    "D-128.143"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "試験の中の日付の作り方だけ。製品のコード・DB の形・外の口・秘密に触らない",
+   "tests": [
+    "apps/api/test/k1364_jst_clock.test.ts"
+   ],
+   "carry": [
+    "apps/api/test/jst-clock.ts",
+    "apps/api/test/features/F11/portal-request.test.ts",
+    "apps/api/test/features/F12/billing.harness.ts",
+    "apps/api/test/features/F12/ops-stop-gate.test.ts",
+    "apps/api/test/features/F12/ops-stop.test.ts",
+    "apps/api/test/features/F3/credentials-create.test.ts",
+    "apps/api/test/features/F4/create-ticket-defaults.test.ts",
+    "apps/api/test/features/F4/create-ticket-links.test.ts",
+    "apps/api/test/features/F4/create-ticket.test.ts",
+    "apps/api/test/features/F4/sections-retire.test.ts",
+    "apps/api/test/features/F4/test-spec.harness.ts",
+    "apps/api/test/features/F4/ticket-body.harness.ts",
+    "apps/api/test/features/F4/ticket-duplicate.harness.ts",
+    "apps/api/test/features/F4/ticket-estimate.test.ts",
+    "apps/api/test/features/F4/ticket-field-values.test.ts",
+    "apps/api/test/features/F4/ticket-item-restore.test.ts",
+    "apps/api/test/features/F4/ticket-read-adds.test.ts",
+    "apps/api/test/features/F4/ticket-sort.test.ts",
+    "apps/api/test/features/F4/work-type-retire.test.ts",
+    "apps/api/test/features/F5/ai-spec-check.test.ts",
+    "apps/api/test/features/F5/approve-complete.harness.ts",
+    "apps/api/test/features/F5/clone-room-activity.test.ts",
+    "apps/api/test/features/F5/clone-room.harness.ts",
+    "apps/api/test/features/F5/delegate-body.test.ts",
+    "apps/api/test/features/F5/delegate-kit.ts",
+    "apps/api/test/features/F5/draft-adopt-merge.test.ts",
+    "apps/api/test/features/F5/draft-adopt.test.ts",
+    "apps/api/test/features/F5/draft-propose.test.ts",
+    "apps/api/test/features/F5/sections-retire-delegate.test.ts",
+    "apps/api/test/features/F5/talk.harness.ts",
+    "apps/api/test/features/F7/search.harness.ts",
+    "apps/api/test/features/F7/ticket-delete.harness.ts",
+    "apps/api/test/features/F9/flow-ticket-settings.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts",
+    "apps/api/test/k234_one_transaction.test.ts",
+    "apps/api/test/k427_nul_input.test.ts",
+    "apps/api/test/qa-d.test.ts"
+   ],
+   "depends_on": [
+    "K-1358"
+   ],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [
+    "@kaname/api"
+   ],
+   "ci_wide": [],
+   "changes": [
+    "scripts/ci/ci_scope.d/K-1364.json"
+   ],
+   "flow": "試験を直す",
+   "sections": {
+    "目的": "口の試験の日付だけの道具（`const day = (n) => new Date(Date.now() + 9 * 3600_000 + n * 86400_000).toISOString().slice(0, 10)` など）は、呼ぶたびに Date.now() を読む。試験の途中で日本の 0 時をまたぐと、前の文で書いた日（day(30)）と後の文で比べる日（day(30)）が別の日になり、決めどおりに動いている口の試験が落ちる（.ticket-flow/followups.md 2026-11-29「日付だけの道具…時計を決める葉」・ticket-item-restore.test.ts は 1 本の試験で day を最大 28 回読む）。1 つの試験の中の「今日」を 1 つに決める。",
+    "何が起きたか": "- 不具合：日本の 0 時（UTC 15:00）の前後に段の全部の CI の口の組が流れると、apps/api/test/features/F4/ticket-item-restore.test.ts の「期限を戻す」の試験が、`set(due_on: day(40))` と `line(from: day(30), to: day(40))` の間で日がずれ、記録の from・to と表の値が 1 日食い違って落ちる\n- 再現の手順\n  1. 時計を日本の 2030-01-01 23:59:59 に置き（vi.setSystemTime）、試験の始まりに `const a = day(30)` を読む\n  2. 時計を 2 秒進めて日本の 2030-01-02 00:00:01 にし、`const b = day(30)` を読む\n  3. 前の作りでは a は 2030-01-31・b は 2030-02-01 で、a と b を比べる確かめが落ちる\n\nDate.now() から日本の日を作る所を全部出した（言い回しの違う形も別の命令で・直す前の木＝本線 a95d0c6f2c）:\n\n```search\ngit grep -nE \"Date\\.now\\(\\) \\+ 9 \\* 3600_000\" a95d0c6f2c -- 'apps/api/test' 'packages/*/test'  → 33 件\n```\n\n```search\ngit grep -nF 'timeZone: \"Asia/Tokyo\" }).format(new Date(Date.now()' a95d0c6f2c -- 'apps/api/test' 'packages/*/test'  → 4 件\n```\n\n```search\ngit grep -nE \"Date\\.now\\(\\) \\+ 9 \\* (60 \\* 60 \\* 1000|3600 \\* 1000|3600000|3_600_000)\" a95d0c6f2c -- 'apps/api/test' 'packages/*/test'  → 0 件\n```\n\n- 37 行（36 ファイル・packages の試験は 0）を全部書き替えた：日を返す関数（jst・day・jstDay・dueOn など）は中身を時計の `jstDay(<ずらす日>)` に替え、名前と呼ぶ所は替えない。式のまま書いた所（harness の 3 日後の期限・qa-d・portal-request の今日ときのう）は `jstDay(3)`・`jstDay()`・`jstDay(-1)` に、clone-room-activity.test.ts の週の始まりは `clockNow()` から数える形に（書き替えの台本は切る段の一回きり・形は 5 つ）\n- 自分の名前 jstDay を持つ 4 ファイル（F12 の billing.harness・ops-stop・ops-stop-gate・F3 の credentials-create）は時計を `jstDay as clockDay` で取り込む\n- 直した後の木で、字の検査 K1364-CLK-006 は 0 件",
+    "CI が拾わなかった訳": "- 段の全部の CI の口の組は 10〜20 分で、日本の 0 時をまたぐ回だけ落ちる。流し直すと通るので、流し直しで消えていた（決める人の答え answer=40c03f39d4d2 で流し直しをやめた）。時計を決める作り・字の検査が無かった\n- 次は拾う行：**K1364-CLK-002**（0 時をまたいでも試験の中の日は変わらない）・**K1364-CLK-006**（本物の木に Date.now() から日本の日を作る行が 0）。時計の決めの残りは **K1364-CLK-001・003・004**、字の検査が正しいかは **K1364-CLK-005**\n- 限り：(1) 画面の試験（apps/web/tests・Playwright）と staging の試験（apps/e2e）の同じ形（`git grep -nE \"Date\\.now\\(\\) \\+ 9 \\* 3600_000\" -- apps/web/tests apps/e2e` で 24 行・apps/web/tests/_lib/f4-flow.ts ほか）はこの葉の外（Playwright は部品をワーカーごとに使い回すので、同じ作りでは試験ごとに読み直せない。申し送り）(2) 製品の側（apps/web/features/F4/create-ticket の todayJst など）は替えない（利用者の今日は呼ぶたびに読むのが正しい）(3) 試験の始まりと口が「今日」を決める時点の間（数秒）に 0 時をまたぐと、口の今日と試験の今日はまだ 1 日ずれうる。1 つの試験の中の文どうしのずれは無くなる",
+    "決める人に聞くこと": "- 無し — 試験の中の日付の作り方だけ。期待（どの日を書き、どの日と比べるか）は替えない",
+    "完了の条件": "- [ ] 下の表の 6 行（K1364-CLK-001〜006）が段の全部の CI で緑：`npx vitest run apps/api/test/k1364_jst_clock.test.ts`\n- [ ] 書き替えた前からの試験（carry: の 36 ファイルを読む口の試験の全部の行）が段の全部の CI で緑",
+    "前提と制約": "分類: TOOL\n\n- 試験だけの葉。製品のコードは替えない（changes: は CI の範囲の地図の 1 ファイルだけ）。時計・字の検査・書き替えは切る段で済ませて carry: で運ぶ\n- 時計 apps/api/test/jst-clock.ts：取り込まれたファイルごとに vitest の beforeEach で Date.now() を 1 回読み（vitest はファイルごとに部品を読み直す・isolate の既定）、`jstDay(offsetDays = 0)` はそこから日本の暦の日（YYYY-MM-DD）を、`clockNow()` はその時刻を返す。beforeAll の中（試験の前の準備）で呼ぶと、ファイルを読んだ時の時刻から数える\n- 実装の前に試験を流して赤を確かめない（D-128.143）。切る段では、書き替えの後に字の検査の形（K1364-CLK-006 の命令）が 0 件を返すことだけを見た",
+    "依存の理由": "- K-1358（段 v1.0.1）：apps/api/test/features/F5/talk.harness.ts を両方で替える（切る段の重なりの検査）。その版の後に入れ、ぶつかったら相手の版に同じ 1 か所（3 日後の期限を `jstDay(3)`）を当てる",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| CI の範囲の地図（作る段） | `scripts/ci/ci_scope.d/K-1364.json` を新しく作る。中身は `{\"reads_ok\": {\"apps/api/test/k1364_jst_clock.test.ts\": \"apps/api/test と packages/*/test の .ts を readdirSync・readFileSync で読み、Date.now() から日本の日を作る行を字で数える。段の全部の CI で毎回全部を流す・K-1364\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| 作る段の報告 | 取り込まず、地図を足したことを `flow.py advance K-1364 verify --self` に「行：該当なし（試験だけの葉）・決定：D-128.125・検査：該当なし」 |\n| 時計・字の検査・書き替え（切る段で済み） | `apps/api/test/jst-clock.ts`・`apps/api/test/k1364_jst_clock.test.ts`・carry: の 36 ファイル |\n| 目録で探した結果 | 使う：vitest の beforeEach・vi.useFakeTimers。作る：時計（無かった・36 ファイルが別々に持っていた）。似た物：apps/web/tests/_lib/clock.ts（画面の試験の page.clock の道具・用途が違う） |",
+    "外に影響する手順": "- なし — 試験の中の日付の作り方だけ",
+    "テスト仕様と確認の結果": "`apps/api/test/k1364_jst_clock.test.ts`（vitest・DB は使わない。時計は vi.useFakeTimers の Date だけを作り物にして進める。4 つの試験は順に流れ、前の試験が置いた時刻が次の試験の始まりになる）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1364-CLK-001 | 時間の流れ | 準備：日本の 2030-01-01 23:59:59 に時計を置く | Date.now() がその時刻（次の試験の始まり） |\n| K1364-CLK-002 | 時間の流れ | 23:59:59 に始まり、途中で 00:00:01 に進む | jstDay()・jstDay(30)・jstDay(-1) は 2030-01-01・2030-01-31・2029-12-31 のまま、clockNow も始まりの時刻のまま |\n| K1364-CLK-003 | 時間の流れ | 次の試験（00:00:01 に始まる） | clockNow が読み直した時刻・jstDay() が 2030-01-02 |\n| K1364-CLK-004 | 入力 | 日本の 2030-02-01 00:00:00 に始まる（月と年の境目） | jstDay(0)・(-1)・(29)・(-32) が 2030-02-01・2030-01-31・2030-03-02・2029-12-31 |\n| K1364-CLK-005 | 入力 | 字の検査の 9 つの形 | 9 時間を足す 4 つの書き方と Intl の Asia/Tokyo の形（1〜5 行目）を拾い、jstDay・注釈・clockNow から数える形・9 日を足す形は拾わない |\n| K1364-CLK-006 | 守り | 本物の木（apps/api/test と packages/*/test の .ts・時計とこの試験を除く 100 本以上） | Date.now() から日本の日を作る行が 0。読んだファイルが 100 本より少なければ赤 |",
+    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files scripts/ci/ci_scope.d/K-1364.json  → 0 件\n```\n\n- carry: の 36 ファイル（口の試験と harness）: 替える — 日付の作り方を時計に（上の「何が起きたか」）。期待・操作は替えない",
+    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の「【v1.0.2 に切る】日付だけの道具…時計を決める葉」を v1.0.3 に回して切った（PM）。時計の決め：試験ごとに 1 回（ファイルごと・ずっと 1 回 は、長い組で口の今日から離れるので選ばない）"
+   },
+   "file": "11_tickets/K-1364.md"
+  },
+  {
+   "id": "K-1365",
+   "title": "【v1.0.3・改善】チケットの「分類: UI」（25 枚）と「分類: CI」（2 枚）が、テストの型のナレッジ（pattern_gate）の知らない分類で、毎回の知らせに P1「知らない分類」が 27 件出ている。Kaname の足し分 07_qa/test-patterns.local.json に UI と CI の分類を足し、知らない分類を 0 に保つ試験を置く",
+   "kind": "タスク",
+   "fix_kind": "改善",
+   "answer": "",
+   "stage": "未着手",
+   "parent": "K-1",
+   "milestone": "v1.0.3",
+   "area": "試験",
+   "assignee": "実装",
+   "due": "2026-12-01",
+   "estimate_hours": "0.2",
+   "estimate_basis": "実測なし・仮。足し分の JSON に分類を 2 つ足す 5 分・CI の結線 2 ファイル 5 分。K-1357 と同じ大きさ",
+   "decisions": [
+    "D-128.134",
+    "D-128.125",
+    "D-128.143"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "試験の型の足し分（JSON）とその試験だけ。製品のコード・DB・外の口・秘密に触らない",
+   "tests": [
+    "scripts/ci/k1365_categories_test.py"
+   ],
+   "carry": [],
+   "depends_on": [],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [],
+   "ci_wide": [
+    "ci"
+   ],
+   "changes": [
+    "07_qa/test-patterns.local.json",
+    "scripts/ci/g65.d/K-1365.txt",
+    "scripts/ci/ci_scope.d/K-1365.json"
+   ],
+   "flow": "CI を直す",
+   "sections": {
+    "目的": "切る段の知らせる検査（ticket-flow.yaml の notices.write）は `pattern_gate.py 11_tickets/*.md --local 07_qa/test-patterns.local.json` を流す。チケットの「分類:」の UI と CI は、スキルの patterns.json にも Kaname の足し分にも無く、毎回 P1「知らない分類」が 27 件出る（K-1352 のレビューで見つけた・.ticket-flow/followups.md）。知らせが毎回同じ赤を出すと、新しい本当の赤を読み落とす。分類を正しく持たせ、知らない分類を 0 に保つ。",
+    "何が起きたか": "- 不具合：知らせる検査の P1「知らない分類」が、画面の見た目・外枠のチケット（分類: UI）と CI の結線のチケット（分類: CI）で 27 件、毎回出ている（切る段の報告 notices-write-*.txt）\n- 再現の手順\n  1. `python3 ~/.claude/skills/test-verification/scripts/pattern_gate.py 11_tickets/*.md --local 07_qa/test-patterns.local.json`\n  2. 「P1 知らない分類 UI」が 25 件、「P1 知らない分類 CI」が 2 件出る（K-138・K-151・K-217〜K-232・K-245・K-248 ほか）\n\n分類に UI・CI を書いたチケットを全部出した（直す前の木＝本線 a95d0c6f2c）:\n\n```search\ngit grep -nP \"^分類:.*\\b(UI|CI)\\b\" a95d0c6f2c -- '11_tickets/K-*.md'  → 27 件\n```\n\n- 27 枚（UI 25・CI 2）。ほかの知らない分類は 0（同じ命令で UI・CI を外した残りの分類は全部スキルか足し分に在る）。切る段の枝では、この段の K-1363 も「分類: UI, TOOL」を書くので 28 枚\n- 分類の UI は、外枠・部品・画面の見た目だけを持つチケットに使われている（口・DB を持たない）。CI は検査の道具と CI の結線のチケット（TOOL と重なるが、CI の組の形を替える物）",
+    "CI が拾わなかった訳": "- pattern_gate は知らせる検査（止めない）で、CI の組に入っていない（スキルは CI の台に無い）。分類の行を字で見る試験が CI に無かった\n- 次は拾う行：**K1365-CAT-001**（11_tickets の分類が全部、スキルの分類か足し分に在る）。足し分の形は **K1365-CAT-002**、読み方が pattern_gate と同じかは **K1365-CAT-003**\n- 限り：(1) スキルの patterns.json は CI の台に無いので、試験はスキルの分類を写して持つ（SKILL_CATEGORIES・2026-11-29 の版）。スキルが分類を足したら、写しも足す（足さないと、新しい分類を書いたチケットが CAT-001 で赤になる＝黙って通さない向き）(2) UI と CI の分類の型（patterns）はこの葉では足さない（型の無い分類として持つ。型を足すと 28 枚に受ける行か要らない理由が要り、取り込み済みのチケットも替えることになる。型を足すかは申し送り）",
+    "決める人に聞くこと": "- 無し — テストの型の足し分は Kaname が持つ（D-128.134「Kaname で型に無い抜けが見つかったら、ここに 1 行足す」）。チケットの分類の字は替えない",
+    "完了の条件": "- [ ] 下の表の 3 行（K1365-CAT-001〜003）が段の全部の CI で緑：`python3 scripts/ci/k1365_categories_test.py`",
+    "前提と制約": "分類: TOOL\n\n- 足し分 07_qa/test-patterns.local.json の `categories` に 2 つ足す：`\"UI\": \"画面の見た目・並び・外枠（部品・正の絵との突き合わせ・幅ごとの溢れ）を持つチケット。口・DB は持たない\"`・`\"CI\": \"検査の道具と CI の結線（workflow の組・範囲の地図・字の検査）を替えるチケット\"`。`source` は今のまま（D-128.134）。`patterns` は足さない。スキルの分類（REG〜TOOL）と同じ名前は使わない\n- 実装の前に試験を流して赤を確かめない（D-128.143）",
+    "依存の理由": "- 無し",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 足し分 | `07_qa/test-patterns.local.json` の categories に UI・CI（前提と制約の字のとおり・15 字以上） |\n| CI の結線 | `scripts/ci/g65.d/K-1365.txt` に 1 行 `python3 scripts/ci/k1365_categories_test.py` → `python3 scripts/tickets/regen_all.py`（生成物） |\n| CI の範囲の地図 | `scripts/ci/ci_scope.d/K-1365.json` を新しく作る。中身は `{\"reads_ok\": {\"scripts/ci/k1365_categories_test.py\": \"11_tickets/K-*.md の分類の行と 07_qa/test-patterns.local.json を読み、知らない分類を数える。G65 が毎回流す・K-1365\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| 目録で探した結果 | 使う：Kaname の足し分（XSS の前例）。作る：分類 2 つ（無かった）。似た物：TOOL（検査の道具）は CI と重なるが、28 枚の字は替えない |",
+    "外に影響する手順": "- なし — リポジトリの中の JSON と試験だけ",
+    "テスト仕様と確認の結果": "`scripts/ci/k1365_categories_test.py`（unittest・本物の 11_tickets と足し分を読む）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1365-CAT-001 | 守り | 本物の 11_tickets/K-*.md（800 枚以上） | 分類の行の分類が全部、スキルの分類（写し）か足し分の categories に在る（知らない分類 0）。読んだチケットが 800 枚より少なければ赤 |\n| K1365-CAT-002 | 入力 | 足し分の形 | categories に UI と CI が 15 字以上の説明つきで在る・source に D- の番号・スキルの分類と同じ名前を足し分に持たない |\n| K1365-CAT-003 | 入力 | 分類の行の読み方 | 「・」「,」「、」で分け、最初の分類の行だけを読む・表の形（| 分類 | …）も読む・分類の行が無ければ None |",
+    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files 07_qa/test-patterns.local.json scripts/ci/g65.d/K-1365.txt scripts/ci/ci_scope.d/K-1365.json  → 0 件\n```\n\n（替える前からの試験は無い）",
+    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の「【前からある別の場所・v1.0.2 に切る候補】11_tickets に「分類: UI」が 13 枚」を v1.0.3 に回して切った（PM）。数え直すと UI は 25 枚（ほかの分類と並べた物を含む）・CI 2 枚。チケットの字を替える案（UI を既にある分類に読み替える）は、UI に当たる分類がスキルに無いので選ばず、足し分に分類を足した"
+   },
+   "file": "11_tickets/K-1365.md"
+  },
+  {
+   "id": "K-1366",
+   "title": "【v1.0.3・改善】K-1355 で読むのをやめた頭の欄（canvas_none: と空の canvas: []）が 348 枚のチケットに残り、切る段が写して書き続ける。全部のチケットから消し（切る段で済み）、消す台本 scripts/tickets/drop_canvas_none.py（--check・--write）と、戻らないことを見る試験を置く",
+   "kind": "タスク",
+   "fix_kind": "改善",
+   "answer": "",
+   "stage": "未着手",
+   "parent": "K-1",
+   "milestone": "v1.0.3",
+   "area": "CI",
+   "assignee": "実装",
+   "due": "2026-12-01",
+   "estimate_hours": "0.4",
+   "estimate_basis": "実測なし・仮。台本（頭だけを読み 2 つの行を消す・--check と --write）15 分・CI の結線 2 ファイル 5 分・確かめ 5 分。チケットの 348 枚と切り方の文は切る段で済み",
+   "decisions": [
+    "D-143.5",
+    "D-128.125",
+    "D-128.143"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "リポジトリの中のチケットの文と台本だけ。DB・外の口・秘密に触らない",
+   "tests": [
+    "scripts/ci/k1366_canvas_none_gone_test.py"
+   ],
+   "carry": [],
+   "depends_on": [
+    "K-1355"
+   ],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [],
+   "ci_wide": [
+    "ci"
+   ],
+   "changes": [
+    "scripts/tickets/drop_canvas_none.py",
+    "scripts/ci/g65.d/K-1366.txt",
+    "scripts/ci/ci_scope.d/K-1366.json"
+   ],
+   "flow": "CI を直す",
+   "sections": {
+    "目的": "K-1355（段 v1.0.2・answer=bb5f84e2f1bf）で、画面を持つかは changes: から canvas_field_gate が導き、頭の欄 `canvas_none:`（見た目を変えない宣言）と空の `canvas: []` は読まなくなった。それでも 348 枚のチケットに 2 つの行が残り、切る段は前のチケットを見本に同じ行を書き続ける（K-1357・K-1360 も書いた）。読まれない欄が残ると、書いた人は「宣言した」と思い、K-1355 の前の誤り（宣言と changes: の食い違い・4 段で 5 回）と同じ思い込みを生む。全部消し、戻らないようにする（K-1355 の申し送り 案 2）。",
+    "何が起きたか": "- 不具合：読まれない頭の欄が 348 枚に残り、新しいチケットにも写される\n- 再現の手順\n  1. 本線の 11_tickets/K-*.md の頭を読む（`git grep -l \"^canvas_none:\" -- '11_tickets/K-*.md'`）\n  2. 348 枚に `canvas_none: <訳>` と `canvas: []` の行がある。K-1355 の後の canvas_field_gate はどちらも読まない\n  3. 切る段がそのチケットを見本に新しいチケットを書くと、同じ 2 行を写す（段 v1.0.1 の K-1357・K-1360）\n\n2 つの行と、勧める文を全部出した（直す前の木＝本線 a95d0c6f2c）:\n\n```search\ngit grep -l \"^canvas_none:\" a95d0c6f2c -- '11_tickets/K-*.md'  → 348 件\n```\n\n```search\ngit grep -lE \"^canvas: *\\[\\] *$\" a95d0c6f2c -- '11_tickets/K-*.md'  → 348 件\n```\n\n```search\ngit grep -l \"canvas_none\" a95d0c6f2c -- ':!11_tickets' ':!scripts/ci/canvas_field_gate.py' ':!scripts/ci/k215_canvas_field_test.py' ':!scripts/ci/k300_mock_field_test.py'  → 1 件\n```\n\n- 2 つの行は同じ 348 枚（696 行）。切る段の枝で頭の中の 2 つの行だけを消した（本文の字・空でない canvas: [<組>]・mock: は残す）。直した後の木はどちらも 0 件\n- 勧める文は 07_functional/段9-F8/切り方.md の 1 行（40 行目）。切る段で「正のモックの欄を書かない（changes: に画面のコードの置き場が無いので当てない・K-1355）」に書き替えた\n- 検査と試験の 3 本（canvas_field_gate.py・k215・k300）は K-1355 が「読まない」を書いた所と、読まないことを確かめる準備（書いてあっても赤も緑も変えない）で、替えない\n- 本文に canvas_none の字があるチケット（切る段の枝で `git grep -l \"canvas_none\" -- '11_tickets/K-*.md'` が本線の版で 10 枚。この段の葉の文も同じ字を書く）は、前の決めの記録なので替えない",
+    "CI が拾わなかった訳": "- K-1355 は「読まない」を入れ、欄を消すのを別の葉に回した（今の切る段が全部本線に入った後にまとめて流す・申し送り 案 2）。チケットの頭に読まれない欄が残っていても、どの検査も赤にしない\n- 次は拾う行：**K1366-CN-001**（頭に canvas_none: が 0）・**K1366-CN-002**（頭に空の canvas: [] が 0）。台本の形は **K1366-CN-003〜005**、文は **K1366-CN-006**\n- 限り：(1) 見るのは 11_tickets/K-*.md の頭（最初の --- と --- の間）だけ。本文・ほかの置き場の字は見ない (2) **この段より後に本線に入る切る段の枝**（c/v1.0.1・c/v1.0.2 ほか、今開いている枝）が 2 つの行を持つチケットを足すと、その段の全部の CI で CN-001・002 が赤になる（黙って戻さない向き）。その段の切る段で `python3 scripts/tickets/drop_canvas_none.py --write` を流して直す",
+    "決める人に聞くこと": "- 無し — K-1355 の答え（answer=bb5f84e2f1bf・canvas_none を読まない）の残りの片付け",
+    "完了の条件": "- [ ] 下の表の 6 行（K1366-CN-001〜006）が段の全部の CI で緑：`python3 scripts/ci/k1366_canvas_none_gone_test.py`",
+    "前提と制約": "分類: TOOL\n\n- チケットの 348 枚と切り方の文は切る段で直した（段の設計図として切る段の枝から段の枝に入る）。作る段は台本と結線だけを書き、チケットの md を替えない\n- 台本 `scripts/tickets/drop_canvas_none.py [--root <根>] (--check | --write)`：<根>/11_tickets/K-*.md の頭（`^---\\n…\\n---\\n`）の中の行のうち、`canvas_none:` で始まる行と、`canvas:` の後が空の並び `[]`（前後の空白は許す）だけの行を見る。--check は当たるファイルの名前を 1 行ずつ出して 1・無ければ 0。--write は 2 つの行を消し（ほかの行・順・本文は 1 字も替えない）、「<N> 行を消した（<M> ファイル）」を出して 0。読むチケットが 0 枚なら 1（何も読まずに緑にしない）。--check と --write のどちらも無ければ 2（argparse の誤り）\n- **段の締めの前（PM・段リーダー）**：今開いている切る段の枝が本線に入ってから、段 v1.0.3 の切る段の枝で `python3 scripts/tickets/drop_canvas_none.py --check` を流し、1 なら --write でもう一度消してから段の全部の CI を出す（ほかの段が後から足した行を拾う）\n- 実装の前に試験を流して赤を確かめない（D-128.143）。CN-001・002・006 は切る段の枝で 0 件であることを見た",
+    "依存の理由": "- K-1355（段 v1.0.2）：canvas_field_gate が canvas_none を読まなくなってから消す（前の検査は canvas_none の無い空の canvas: [] を赤にする）",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 台本 | `scripts/tickets/drop_canvas_none.py`（前提と制約の形） |\n| CI の結線 | `scripts/ci/g65.d/K-1366.txt` に 1 行 `python3 scripts/ci/k1366_canvas_none_gone_test.py` → `python3 scripts/tickets/regen_all.py`（生成物） |\n| CI の範囲の地図 | `scripts/ci/ci_scope.d/K-1366.json` を新しく作る。中身は `{\"reads_ok\": {\"scripts/ci/k1366_canvas_none_gone_test.py\": \"11_tickets/K-*.md の頭と 07_functional/段9-F8/切り方.md を読み、消した欄が無いかを数える。台本 scripts/tickets/drop_canvas_none.py を tempfile の作りものの木で子プロセスで流す。G65 が毎回流す・K-1366\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| 目録で探した結果 | 使う：canvas_field_gate.py の頭の読み方（HEAD の正規表現と同じ形）。作る：台本（無かった）。似た物：scripts/tickets/regen_all.py（生成物を作り直す・チケットの文は替えない） |",
+    "外に影響する手順": "- なし — リポジトリの中のチケットの文と台本だけ",
+    "テスト仕様と確認の結果": "`scripts/ci/k1366_canvas_none_gone_test.py`（unittest・本物の 11_tickets と、tempfile の作りものの木で台本を子プロセスで流す）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1366-CN-001 | 守り | 本物の 11_tickets/K-*.md（800 枚以上） | 頭に canvas_none: の行が 0 |\n| K1366-CN-002 | 守り | 同じ | 頭に空の canvas: [] の行が 0。空でない canvas: [<組>] は 1 枚以上残る |\n| K1366-CN-003 | 入力 | --check（当たる 1 枚と当たらない 1 枚・当たらない木・空の木） | 当たる名前だけを出して 1・書き換えない／0／読むチケットが 0 枚で 1 |\n| K1366-CN-004 | 入力 | --write | 頭の 2 行だけを消す（本文の同じ字・空でない canvas・mock・ほかの欄・順は残す）・「2 行」を出して 0・あとの --check は 0 |\n| K1366-CN-005 | 操作の揺れ | --write を 2 回 | 2 回目は「0 行」で中身は変わらない |\n| K1366-CN-006 | 守り | 切り方の文 | 07_functional/段9-F8/切り方.md に canvas_none の字が無い |",
+    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files scripts/tickets/drop_canvas_none.py scripts/ci/g65.d/K-1366.txt scripts/ci/ci_scope.d/K-1366.json  → 0 件\n```\n\n- scripts/ci/k215_canvas_field_test.py: 替えない — 準備の作りもののチケットの canvas_none は「読まない」を確かめる物（K-1355）。本物の 11_tickets は読まない\n- scripts/ci/k300_mock_field_test.py: 替えない — 同じ（CF-012・CF-016 の準備）",
+    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の「canvas_none: と canvas: [] の欄を全チケットから消す（K-1355 の後）」と K-1355 の申し送り 案 2 を切った（PM の依頼）。案 2 の「canvas_field_gate に canvas_none の行があれば赤を足す」は、K-1355 の試験の準備（読まないことを確かめる作りものの canvas_none）と食い違うので、検査ではなくこの葉の試験が本物の 11_tickets を読む形にした。チケットの 348 枚は切る段で消した（作る段の葉の持ち物にすると、段の締めの前に切る段の枝の設計図で上書きされる）"
+   },
+   "file": "11_tickets/K-1366.md"
+  },
+  {
+   "id": "K-1367",
+   "title": "【v1.0.3・改善】canvas_field_gate.py が生成物（ticket-flow.yaml の changes_ignore）を外すとき fnmatch で当て、* が / をまたぐ（apps/api/src/routes/* が下のフォルダにも当たる）。ticket-flow が葉の差分を読む git の :(glob) と同じ当て方にする",
+   "kind": "タスク",
+   "fix_kind": "改善",
+   "answer": "",
+   "stage": "未着手",
+   "parent": "K-1",
+   "milestone": "v1.0.3",
+   "area": "CI",
+   "assignee": "実装",
+   "due": "2026-12-01",
+   "estimate_hours": "0.4",
+   "estimate_basis": "実測なし・仮。git の glob の当て方（* と ? は / をまたがない・** はまたぐ・[…]）の関数を書いて without_ignored を替える 15 分・説明の字 3 分・CI の結線 5 分・確かめ 5 分",
+   "decisions": [
+    "D-143.5",
+    "D-128.125",
+    "D-128.143"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "リポジトリの中の検査の道具と、その試験だけ。DB・外の口・秘密に触らない",
+   "tests": [
+    "scripts/ci/k1367_ignore_glob_test.py"
+   ],
+   "carry": [],
+   "depends_on": [
+    "K-1355"
+   ],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [],
+   "ci_wide": [
+    "ci"
+   ],
+   "changes": [
+    "scripts/ci/canvas_field_gate.py",
+    "scripts/ci/g65.d/K-1367.txt",
+    "scripts/ci/ci_scope.d/K-1367.json"
+   ],
+   "flow": "CI を直す",
+   "sections": {
+    "目的": "K-1355 の canvas_field_gate.py は、段の全部の CI の回に葉ごとの変えたファイルから生成物（ticket-flow.yaml の changes_ignore）を外して、正の無い葉が画面のコードを変えていないかを見る。外す当て方が fnmatch で、* が / をまたぐ。ticket-flow は葉の差分を git の `:(glob)` で読み（drift.py）、そこでは * は / をまたがない。当て方がずれると、型より下のフォルダの画面のコードを生成物と見て数えない穴になる（今の changes_ignore には画面の置き場に当たる * の型が無く、影響は無い・K-1355 のレビュー）。git と同じ当て方にする。",
+    "何が起きたか": "- 不具合：`without_ignored(files, ignore)` が `fnmatch.fnmatch(f, g)` で当てる。`apps/api/src/routes/*` は git では `apps/api/src/routes/x.ts` だけに当たるが、fnmatch では `apps/api/src/routes/sub/y.ts` にも当たる\n- 再現の手順\n  1. `python3 -c \"import fnmatch; print(fnmatch.fnmatch('apps/api/src/routes/sub/y.ts', 'apps/api/src/routes/*'))\"` → True\n  2. 同じ道を置いた git の木で `git ls-files ':(glob)apps/api/src/routes/*'` → sub/y.ts は出ない\n  3. canvas_field_gate は 1 の当て方で外すので、型が画面の置き場（apps/web/…/*）だったら、下のフォルダの画面のコードを見落とす\n\n生成物の型を fnmatch で当てる所を全部出した（K-1355 の版＝i/v1.0.2 d69e7bc80b）:\n\n```search\ngit grep -n \"fnmatch\\.fnmatch\" d69e7bc80b -- 'scripts/ci/*.py' ':!scripts/ci/*_test.py'  → 6 件\n```\n\n- canvas_field_gate.py:404 の 1 件がこの葉（changes_ignore を当てる所）\n- ほかの 5 件（generated_gate.py 4 件・choice_direct_gate.py 1 件）は、それぞれの設定（scripts/ci/generated.json・choice の設定）の型で、ticket-flow の changes_ignore ではない。web_select.py は fnmatchcase に / の数の確かめを足して当て方を git に寄せてある（この命令の数えの外）。generated_gate.py と choice_direct_gate.py は今の設定の型に / をまたいで困る型が無い（申し送り）",
+    "CI が拾わなかった訳": "- K-1355 の試験（CG-019 ほか）は、生成物の型に * の無い道（apps/web/styles/k-tokens.css）だけを使い、* のある型で下のフォルダの道を当てる形を作っていなかった\n- 次は拾う行：**K1367-GL-001**（* は / をまたがない）・**K1367-GL-005**（本物の changes_ignore と本物の木で、外す物が git の :(glob) とちょうど同じ）。** ? […] は **K1367-GL-002〜004**\n- 限り：(1) git の glob の `**` は「**/」「/**」「/**/」の形のときだけ何段もまたぐ（それ以外の ** は * 2 つ）。この葉は git と同じに当てることを試験が git そのものと比べて見る (2) 否定（!）・大小を無視する当て方（:(icase)）は changes_ignore に無く、扱わない",
+    "決める人に聞くこと": "- 無し — 生成物を外す決め（K-1355）は替えず、当て方を ticket-flow と同じにするだけ",
+    "完了の条件": "- [ ] 下の表の 5 行（K1367-GL-001〜005）が段の全部の CI で緑：`python3 scripts/ci/k1367_ignore_glob_test.py`\n- [ ] 前からの試験 scripts/ci/k1355_canvas_derive_test.py が段の全部の CI で緑（替えない）",
+    "前提と制約": "分類: TOOL\n\n- canvas_field_gate.py の `without_ignored(files, ignore) -> list[str]` の名前・引数・返す形（並べた list）は替えない（K-1355 の試験と K-1368 が使う）。中の当て方だけを git の glob（`:(glob)` の当て方）にする：`*` と `?` は / をまたがない・`[…]` は字の組・`**/`・`/**`・`/**/` は 0 段以上のフォルダ。Python 3.13 の `PurePosixPath.full_match` は ** の扱いが git と違う所があるので使わず、型を正規表現に移す小さな関数を持つ（git と比べる GL-005 が見張る）\n- `load_ignore` の説明の字「生成物の fnmatch の型」を「生成物の git の glob の型」に直す\n- 実装の前に試験を流して赤を確かめない（D-128.143）",
+    "依存の理由": "- K-1355（段 v1.0.2）：without_ignored と load_ignore は K-1355 が作った（本線にまだ無い）",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 当て方 | `scripts/ci/canvas_field_gate.py` の without_ignored の中（前提と制約） |\n| CI の結線 | `scripts/ci/g65.d/K-1367.txt` に 1 行 `python3 scripts/ci/k1367_ignore_glob_test.py` → `python3 scripts/tickets/regen_all.py`（生成物） |\n| CI の範囲の地図 | `scripts/ci/ci_scope.d/K-1367.json` を新しく作る。中身は `{\"data_links\": [{\"paths\": [\"scripts/ci/canvas_field_gate.py\", \"ticket-flow.yaml\"], \"tests\": [\"scripts/ci/k1367_ignore_glob_test.py\"]}], \"reads_ok\": {\"scripts/ci/k1367_ignore_glob_test.py\": \"ticket-flow.yaml の changes_ignore と git ls-files の全部の道を読み、tempfile の git の木と本物の木で :(glob) の当たりと比べる。G65 が毎回流す・K-1367\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| 目録で探した結果 | 使う：K-1355 の without_ignored・load_ignore。作る：git の glob の当て方の関数（無かった）。似た物：web_select.py（画面の試験の選び方・fnmatchcase と / の数） |",
+    "外に影響する手順": "- なし — リポジトリの中の検査の道具だけ",
+    "テスト仕様と確認の結果": "`scripts/ci/k1367_ignore_glob_test.py`（unittest・tempfile の git の木と本物の木で、git の `ls-files ':(glob)…'` と比べる）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1367-GL-001 | 入力 | apps/api/src/routes/* | 直下の x.ts は外し、下のフォルダの sub/y.ts は残す。git と同じ |\n| K1367-GL-002 | 入力 | apps/**/gen.ts・08_api/phase1/合わせた/** | ** はフォルダを 0 段以上またぐ（apps/web/gen.ts も外す）。git と同じ |\n| K1367-GL-003 | 入力 | a?.tsx・[ab]1.tsx | ? は 1 字・[ab] は字の組。git と同じ |\n| K1367-GL-004 | 入力 | * の無い道・日本語の道の *.md・型が空 | その道だけ／git と同じ／何も外さない |\n| K1367-GL-005 | 守り | 本物の changes_ignore（50 以上）と本物の木の全部のファイル | 外す物が git の :(glob) とちょうど同じ |",
+    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files scripts/ci/canvas_field_gate.py scripts/ci/g65.d/K-1367.txt scripts/ci/ci_scope.d/K-1367.json  → 8 件\n```\n\n- scripts/ci/k215_canvas_field_test.py: 替えない — 生成物を外す所（--leaves の回）を通らない\n- scripts/ci/k1355_canvas_derive_test.py: 替えない — K-1355 の版の prior。生成物の型は * の無い道だけで、当て方を替えても外す物は同じ\n- scripts/ci/k300_mock_field_test.py: 替えない — K-1355 の版の prior。生成物を外す所を通らない\n- apps/web/tests/k/k431-stage5-mock.spec.ts: 替えない — canvas_field_gate の道を字で書くだけで、生成物の当て方を使わない\n- apps/web/tests/k/k670-f9-parts-1.spec.ts: 替えない — canvas_field_gate の道を字で書くだけで、生成物の当て方を使わない\n- apps/web/tests/k/k730-stage6-mock.spec.ts: 替えない — canvas_field_gate の道を字で書くだけで、生成物の当て方を使わない\n- apps/web/tests/k/k801-stage11-mock.spec.ts: 替えない — canvas_field_gate の道を字で書くだけで、生成物の当て方を使わない\n- apps/web/tests/k/k941-f12-ops-parts.spec.ts: 替えない — canvas_field_gate の道を字で書くだけで、生成物の当て方を使わない\n- apps/web/tests/k/k942-f12-ops2-parts.spec.ts: 替えない — canvas_field_gate の道を字で書くだけで、生成物の当て方を使わない\n- apps/web/tests/k/k943-f12-user-parts.spec.ts: 替えない — canvas_field_gate の道を字で書くだけで、生成物の当て方を使わない",
+    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の「【v1.0.2 の後・改善】canvas_field_gate の生成物の照らし（fnmatch）が git の glob とずれる」を切った（PM の依頼）。合わせる先は ticket-flow が葉の差分を読む git の :(glob)（drift.py）。ticket-flow の flow.py の _hits も fnmatch で同じずれを持つ（スキルの直し・PM に返す）"
+   },
+   "file": "11_tickets/K-1367.md"
+  },
+  {
+   "id": "K-1368",
+   "title": "【v1.0.3・改善】統合の枝を通る段の全部の CI では、段の持ち物が段ごとに 1 つのコミットにまとまり、canvas_field_gate.py が正のモックの無い葉の画面のコードを葉ごとに見られない（K-1355 の CG-025 で知らせるだけ）。葉ごとの持ち物を CI の入口 leaf_files（JSON）で受けて照らす",
+   "kind": "タスク",
+   "fix_kind": "改善",
+   "answer": "",
+   "stage": "未着手",
+   "parent": "K-1",
+   "milestone": "v1.0.3",
+   "area": "CI",
+   "assignee": "実装",
+   "due": "2026-12-01",
+   "estimate_hours": "0.6",
+   "estimate_basis": "実測なし・仮。--leaf-files を読んで形を確かめ、統合の枝の回の分かれ道で葉ごとに照らす 20 分・G68 の命令と env と workflow の入口（build_testplan.py）と ticket-flow.yaml の ci.inputs 10 分・作り直し 5 分・確かめ 5 分（followups の見込み 0.5 時間）",
+   "decisions": [
+    "D-143.5",
+    "D-128.125",
+    "D-128.143"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "リポジトリの中の検査の道具と CI の結線だけ。DB・外の口・秘密に触らない",
+   "tests": [
+    "scripts/ci/k1368_integ_leaf_files_test.py"
+   ],
+   "carry": [],
+   "depends_on": [
+    "K-1355",
+    "K-1367"
+   ],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [],
+   "ci_wide": [
+    "ci"
+   ],
+   "changes": [
+    "scripts/ci/canvas_field_gate.py",
+    "05_flow/build_testplan.py",
+    "ticket-flow.yaml",
+    "scripts/ci/g65.d/K-1368.txt",
+    "scripts/ci/ci_scope.d/K-1368.json"
+   ],
+   "flow": "CI を直す",
+   "sections": {
+    "目的": "K-1355 の canvas_field_gate.py は、段の全部の CI の回に、葉の取り込みのコミット（「<葉> merge: 葉の持ち物を段の枝に入れる」）ごとに変えたファイルを見て、正のモックの無い葉が画面のコードを変えていれば赤にする。統合の枝を通る段（このプロジェクトは stage.integration: true で、integration_skip の外の段は統合の枝の回だけを通る）では、段の持ち物が「<最初の葉> merge: 段 <名> の持ち物を統合の枝に入れる」の 1 つのコミットにまとまり、葉ごとの差分が無い。K-1355 はその回を「葉ごとの差分は見ない」と知らせて 0 にした（K1355-CG-025・申し送り 案 3）。葉ごとの持ち物は ticket-flow が知っているので、CI の入口で受け取って照らす。",
+    "何が起きたか": "- 不具合：統合の枝の回では、正のモックの無い葉が画面のコードを変えても canvas_field_gate が赤にしない（知らせるだけ）。changes-add で足した画面のコードも、頭の欄（changes:）からは見えない（K-1355 のレビュー・.ticket-flow/followups.md「v1.0.2 の後」）\n- 再現の手順\n  1. 統合の枝の回の木（分かれ目から「K-9 merge: 段 段5 の持ち物を統合の枝に入れる」のコミットがある）を作り、正の無い葉 K-9 の持ち物に apps/web/features/F1/a.tsx を入れる\n  2. `python3 scripts/ci/canvas_field_gate.py --ledger-base-ref base --leaves \"K-9 K-10\"` → 0 で「統合の枝の回…葉ごとの差分は見ない」\n  3. 段の枝の回なら同じ持ち物は赤（K1355-CG-017）\n\n統合の枝の回の分かれ道と、葉ごとの持ち物を CI に渡す所を全部出した（K-1355 の版＝i/v1.0.2 d69e7bc80b）:\n\n```search\ngit grep -n \"INTEG_IN\" d69e7bc80b -- scripts/ci/canvas_field_gate.py  → 2 件\n```\n\n```search\ngit grep -n \"leaves\" d69e7bc80b -- ticket-flow.yaml 05_flow/build_testplan.py  → 7 件\n```\n\n- INTEG_IN は決め（65 行）と分かれ道（leaves_problems の 418 行）の 2 件。分かれ道で --leaf-files があれば葉ごとに照らす\n- leaves の 7 件：ticket-flow.yaml の ci.inputs（16 行）・build_testplan.py の G68（137 行・命令と env CI_LEAVES）・範囲の段の env と命令（180・182・185・187 行・ci_scope.py に渡す）・workflow の入口（391 行）。leaf_files は G68 と入口と ci.inputs の 3 か所に足す（範囲の段 ci_scope.py は葉ごとの持ち物を使わないので足さない）",
+    "CI が拾わなかった訳": "- K-1355 は統合の枝の回を知らせて 0 にした（葉ごとの持ち物が CI に無いので、見られない物を黙って緑にしない形にとどめた）\n- 次は拾う行：**K1368-IL-001**（統合の枝の回でも、--leaf-files の正の無い葉の画面のコードを赤）。生成物と正のある葉は **K1368-IL-002**、渡し漏れ・形の誤りは **K1368-IL-003・004**、渡さない回は **K1368-IL-005**、結線は **K1368-IL-006**\n- 限り：(1) **葉ごとの持ち物を CI に渡すのはスキル ticket-flow の側**（integq.py・stageq.py が、統合の枝の回の CI を出すとき `ci.takes(c, sha, \"leaf_files\")` なら、葉ごとに段の枝に入れたファイル（changes-add の物を含む）を JSON にして渡す）。この葉は Kaname の側（受けて照らす・入口を持つ）だけで、スキルの直しが入るまでは IL-005 の形（知らせて 0）のまま (2) 入口の字の長さは GitHub の上限（入口の合計 65,535 字）まで。葉の数と持ち物が多い統合の回で超えたら、スキルの側で分けるか道だけにする（スキルの直しの決め）",
+    "決める人に聞くこと": "- 無し — K-1355 の決め（正の無い葉は画面のコードを変えない）を統合の枝の回にも当てるだけ",
+    "完了の条件": "- [ ] 下の表の 6 行（K1368-IL-001〜006）が段の全部の CI で緑：`python3 scripts/ci/k1368_integ_leaf_files_test.py`\n- [ ] 前からの試験 scripts/ci/k1355_canvas_derive_test.py・k215・k300 が段の全部の CI で緑（替えない）",
+    "前提と制約": "分類: TOOL\n\n- canvas_field_gate.py に `--leaf-files '<JSON の字>'`（既定は空）を足す。形は `{\"<葉の番号>\": [\"<道>\", …], …}`。空の字は「渡していない」\n- 照らすのは統合の枝の回（INTEG_IN のコミットがある回）だけ：--leaf-files があれば、--leaves の葉ごとに JSON の持ち物から生成物（changes_ignore・K-1367 の当て方）を除き、正の無い葉の画面のコードを赤（文は K-1355 の _leaf_hits と同じ「正のモックが無いのに…画面のコードを変えている：<道>」の形で、どこから読んだか（--leaf-files）を書く）。「葉ごとの差分は見ない」の知らせは出さない\n- 赤：JSON でない・`{番号: [字…]}` の形でない（「--leaf-files の形が違う」）／--leaves の葉が JSON に無い（「葉 <ID> の持ち物が --leaf-files に無い」）／JSON の番号が --leaves に無い（「--leaf-files の <ID> が --leaves に無い」）\n- 段の枝の回（INTEG_IN が無い）では --leaf-files を読まず、今のまま葉の取り込みのコミットで見る\n- G68（05_flow/build_testplan.py の SPEC_GATES の 68）の命令に `--leaf-files \"$CI_LEAF_FILES\"` を足し、env に `CI_LEAF_FILES: ${{ inputs.leaf_files }}`。workflow の入口に `leaf_files`（必須でない・既定は空の字・説明つき）。ticket-flow.yaml の ci.inputs に `leaf_files: leaf_files`。作り直し（regen_all.py）で .github/workflows/v3-gate.yml を作る（生成物）\n- 実装の前に試験を流して赤を確かめない（D-128.143）",
+    "依存の理由": "- K-1355（段 v1.0.2）：canvas_field_gate の --leaves の回・INTEG_IN・_leaf_hits・試験の作り（Fake・Base）は K-1355 が作った（本線にまだ無い）\n- K-1367（この段）：同じ canvas_field_gate.py を替える（切る段の重なりの検査）。生成物の当て方は K-1367 の版を使う",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 検査 | `scripts/ci/canvas_field_gate.py` の --leaf-files と統合の枝の回の分かれ道（前提と制約）・頭の説明の字 |\n| CI の結線 | `05_flow/build_testplan.py`（G68 の命令・env・workflow の入口 leaf_files）・`ticket-flow.yaml` の ci.inputs → `python3 scripts/tickets/regen_all.py`（生成物）。`scripts/ci/g65.d/K-1368.txt` に 1 行 `python3 scripts/ci/k1368_integ_leaf_files_test.py` |\n| CI の範囲の地図 | `scripts/ci/ci_scope.d/K-1368.json` を新しく作る。中身は `{\"data_links\": [{\"paths\": [\"scripts/ci/canvas_field_gate.py\", \"05_flow/build_testplan.py\", \".github/workflows/v3-gate.yml\", \"ticket-flow.yaml\"], \"tests\": [\"scripts/ci/k1368_integ_leaf_files_test.py\"]}], \"reads_ok\": {\"scripts/ci/k1368_integ_leaf_files_test.py\": \"ticket-flow.yaml・.github/workflows/v3-gate.yml・05_flow/build_testplan.py を読んで G68 と入口 leaf_files の結線を見る。検査を tempfile の作りものの git の木で子プロセスで流す（K-1355 の試験の作りを使う）。G65 が毎回流す・K-1368\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| スキルの側（この葉の外・PM に返す） | ticket-flow の integq.py・stageq.py が統合の枝の回に leaf_files を渡す |\n| 目録で探した結果 | 使う：K-1355 の leaves_problems・_leaf_hits・without_ignored・試験の Fake と Base。作る：--leaf-files（無かった） |",
+    "外に影響する手順": "- なし — リポジトリの中の検査の道具と CI の結線だけ",
+    "テスト仕様と確認の結果": "`scripts/ci/k1368_integ_leaf_files_test.py`（unittest・K-1355 の試験の作りもの Fake で tempfile の git の木を作り、検査を子プロセスで流す）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1368-IL-001 | 守り | 統合の枝の回・正の無い葉 K-9 の持ち物に画面のコード | 1。K-9・道・「正のモックが無い」を出し、「葉ごとの差分は見ない」は出さない。K-10（試験だけ）は出ない |\n| K1368-IL-002 | 入力 | 正のある葉（mock: [自分の状態]）の画面のコードと、生成物の道 | 0 |\n| K1368-IL-003 | 失敗 | --leaves の葉が JSON に無い・JSON に --leaves に無い番号 | 1（葉 K-10 の持ち物が --leaf-files に無い／--leaf-files の K-77 が --leaves に無い） |\n| K1368-IL-004 | 入力 | JSON でない・並びでない・道が字でない（4 つ） | 1（--leaf-files の形が違う） |\n| K1368-IL-005 | 時間の流れ | --leaf-files が空の統合の枝の回／段の枝の回に --leaf-files を渡す | 0 で「葉ごとの差分は見ない」を知らせる／JSON を読まず葉の取り込みのコミットで赤（K-9 の shell.tsx） |\n| K1368-IL-006 | 守り | CI の結線 | ci.inputs に leaf_files・workflow の入口 leaf_files（必須でない・既定は空）・canvas_field_gate を流す 1 つの段の命令に --leaf-files \"$CI_LEAF_FILES\" と env CI_LEAF_FILES・作り手 build_testplan.py にも同じ字 |",
+    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files scripts/ci/canvas_field_gate.py 05_flow/build_testplan.py ticket-flow.yaml scripts/ci/g65.d/K-1368.txt scripts/ci/ci_scope.d/K-1368.json  → 41 件\n```\n\n- apps/web/tests/k/k431-stage5-mock.spec.ts: 替えない — canvas_field_gate の道を字で書くだけで、統合の枝の回の判定を使わない\n- apps/web/tests/k/k670-f9-parts-1.spec.ts: 替えない — canvas_field_gate の道を字で書くだけで、統合の枝の回の判定を使わない\n- apps/web/tests/k/k730-stage6-mock.spec.ts: 替えない — canvas_field_gate の道を字で書くだけで、統合の枝の回の判定を使わない\n- apps/web/tests/k/k801-stage11-mock.spec.ts: 替えない — canvas_field_gate の道を字で書くだけで、統合の枝の回の判定を使わない\n- apps/web/tests/k/k941-f12-ops-parts.spec.ts: 替えない — canvas_field_gate の道を字で書くだけで、統合の枝の回の判定を使わない\n- apps/web/tests/k/k942-f12-ops2-parts.spec.ts: 替えない — canvas_field_gate の道を字で書くだけで、統合の枝の回の判定を使わない\n- apps/web/tests/k/k943-f12-user-parts.spec.ts: 替えない — canvas_field_gate の道を字で書くだけで、統合の枝の回の判定を使わない\n- scripts/ci/ci_results_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/ci_scope_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/contract_shape_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k1112_body_append_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k1156_rerun_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k1304_web_shards_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k1305_full_py_junit_test.py: 替えない — 入口 leaves と ci.inputs の leaves を見る。足すのは別の名前 leaf_files で、leaves は替えない\n- scripts/ci/k1307_spec_shards_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k1308_flow_config_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k172_ci_shape_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k174_flow_config_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k175_flow_config_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k178_flow_config_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k187_cut_take_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k191_regen_all_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k195_runner_chrome_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k204_staging_workflow_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k215_canvas_field_test.py: 替えない — --leaf-files を渡さない回は今のまま（IL-005）\n- scripts/ci/k237_perf_ledger_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k237_staging_perf_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k245_g27_reach_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k248_scope_reach_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k258_web_defer_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k300_mock_field_test.py: 替えない — --leaf-files を渡さない回は今のまま（IL-005）\n- scripts/ci/k323_spec_split_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k325_registries_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k326_ts_registries_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k327_migrations_gen_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k376_gate_lists_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k625_layer_ledgers_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k631_web_types_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k640_runs_on_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k641_hosted_tools_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/ticket_process_test.py: 替えない — workflow の入口と G68 の命令に leaf_files を 1 つ足すだけで、ほかの入口・組・命令・ticket-flow.yaml の欄は替えない（入口の集合をちょうどで数える試験は無い）\n- scripts/ci/k1355_canvas_derive_test.py: 替えない — K-1355 の版の prior。CG-025（--leaf-files の無い統合の枝の回は知らせて 0）はそのまま（IL-005 が同じことを見る）",
+    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の「【v1.0.2 の後】canvas_field_gate：統合の枝を通る段では葉ごとの画面のコードの検査が効かない」と K-1355 の申し送り 案 3 を切った（PM の依頼）。Kaname の側だけでは葉ごとの持ち物（changes-add を含む）を知れないので、受ける口を作り、渡すのはスキルの側（PM に返す）"
+   },
+   "file": "11_tickets/K-1368.md"
+  },
+  {
+   "id": "K-1369",
+   "title": "【v1.0.3・改善】本人確認の確かめ方を写す形のうち、step_up_shape_gate.py（K-1316）をすり抜ける 5 つ（StepUp の別名・createElement・{...props} の広げ・StepUpDialog に withCode を手で書く・camelCase の hasPassword）と、known= の許しがファイル単位の穴を赤にする",
+   "kind": "タスク",
+   "fix_kind": "改善",
+   "answer": "",
+   "stage": "未着手",
+   "parent": "K-1",
+   "milestone": "v1.0.3",
+   "area": "CI",
+   "assignee": "実装",
+   "due": "2026-12-01",
+   "estimate_hours": "0.8",
+   "estimate_basis": "実測なし・仮。別名の取り込みを読んで SU3 の名前を広げる 10 分・createElement（SU6）と広げ（SU7）の字の検査 15 分・StepUpDialog の手書き（SU8）10 分・SU2 に hasPassword 5 分・known= の数（SU9）と台帳の count 10 分・本物の台帳の行を足す 5 分・確かめ 5 分",
+   "decisions": [
+    "D-128.70",
+    "D-128.125",
+    "D-128.143"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "リポジトリの中の検査の道具と台帳と、その試験だけ。画面のコード・DB・外の口・秘密に触らない",
+   "tests": [
+    "scripts/ci/k1369_step_up_holes_test.py"
+   ],
+   "carry": [],
+   "depends_on": [
+    "K-1316",
+    "K-1317",
+    "K-1318",
+    "K-1319"
+   ],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [],
+   "ci_wide": [],
+   "changes": [
+    "scripts/ci/step_up_shape_gate.py",
+    "scripts/ci/step_up_shape_allow.json",
+    "scripts/ci/g65.d/K-1369.txt",
+    "scripts/ci/ci_scope.d/K-1369.json"
+   ],
+   "flow": "CI を直す",
+   "sections": {
+    "目的": "K-1316（段 v1.0.1・決める人の答え c851f3b6fcee）は、本人確認の確かめ方（パスキーかパスワードか）を apps/web/features/F1/security/step-up-shape.tsx だけが決め、画面のコードが写したら step_up_shape_gate.py が赤にする形にした（20 か所に写されて運営の小窓がパスワードの欄を出した不具合の再発止め）。K-1316 のレビュー（.ticket-flow/out/K-1316/Q.md「補足」）が、検査をすり抜ける写し方を 5 つと、台帳の許しの穴を 1 つ挙げた。今の木に当たる所は無いが、次に書かれたら黙って通る。字の検査を広げて赤にする。",
+    "何が起きたか": "- 不具合：次の書き方は SU1〜SU3 を通る（SU3 は `<StepUp` の字と属性名だけ、SU2 は has_password の字だけを見る）\n  - `import { StepUp as Ask }` の別名の後の `<Ask withPasskey=…>`\n  - `createElement(StepUp, { withCode: … })`・`React.createElement(StepUp, …)`\n  - `<StepUp {...props}>`（広げは withCode・withPasskey を運べる）\n  - StepUpDialog（見た目の部品）を直に使い `withCode=`・`withPasskey=` を手で書く（決める所 step-up.tsx を通らない）\n  - camelCase の `hasPassword`（to-state.ts の state や props）から自分で確かめ方を決める\n  - known= を許す台帳はファイルごとなので、許した 3 ファイルの中では known= を何か所でも書ける\n- 再現の手順\n  1. apps/web/features の下に `import { StepUp as Ask } from \"@/features/F1/security/step-up\"; export const A = () => <Ask withPasskey={true} />;` を書く\n  2. `python3 scripts/ci/step_up_shape_gate.py` → OK（赤にならない）\n  3. 同じ写しを `<StepUp withPasskey={true} />` と書けば SU3 で赤\n\n今の木（段 v1.0.1 の枝 i/v1.0.1 a59fac6353）で、それぞれの形を全部出した:\n\n```search\ngit grep -nP \"createElement\\(\\s*StepUp|StepUp as |<StepUp[^>]*\\{\\.\\.\\.\" a59fac6353 -- 'apps/web'  → 0 件\n```\n\n```search\ngit grep -n \"<StepUpDialog\" a59fac6353 -- 'apps/web/app' 'apps/web/features' 'apps/web/components' 'apps/web/lib' ':!apps/web/app/(dev)'  → 2 件\n```\n\n```search\ngit grep -nwP \"hasPassword\" a59fac6353 -- 'apps/web/app' 'apps/web/features' 'apps/web/components' 'apps/web/lib' ':!apps/web/app/(dev)'  → 24 件\n```\n\n```search\ngit grep -n \"known=\" a59fac6353 -- 'apps/web/features' 'apps/web/app' 'apps/web/components' ':!apps/web/app/(dev)'  → 3 件\n```\n\n- 別名・createElement・広げ：0 件（今は写していない）\n- StepUpDialog の手書き 2 件：step-up.tsx（決める所の中の部品・数えない）と two-factor.tsx（2 段階の確かめを付ける前の本人の確かめ・withCode={false}・台帳に載せる）\n- hasPassword 24 件（6 ファイル）：views.tsx 11・security-screen.tsx 4・change-password.tsx 3・sessions-area.tsx 3・two-factor.tsx 2・to-state.ts 1。どれも安全の設定の画面の中で「パスワードを持つか」の表示と、変える・決めるの分かれ道に使う（確かめ方は決めない）ので、台帳の tokens に hasPassword を足す\n- known= 3 件：台帳の 3 ファイルに 1 か所ずつ（count は既定の 1 のまま通る）",
+    "CI が拾わなかった訳": "- K-1316 の検査は、チケットの「検査の形」どおり、決める字（getMySecurity・has_password）と `<StepUp` の属性名だけを見た。字を変えた写し（別名・createElement・広げ・camelCase）と、部品を直に使う写しは検査の外だった。今の木に当たる所が無いので、どの CI も赤にしない\n- 次は拾う行：**K1369-SH-001〜006**（6 つの形がそれぞれ赤）。本物の木が新しい決めで緑のままかは **K1369-SH-007**\n- 限り（字では見分けられない物・精査が読む）：(1) 運営の人が /ops の入れ物（app/(ops)/ops/layout.tsx）の外で StepUp を開く画面（文脈の既定が member になり、getMySecurity が 403 → unread）は字で見分けられない。今の木には無い（K-1316 の Q の補足 4 つ目）(2) 名前を全部変えた写し（StepUp を別の変数に入れて回す・動的な import）は拾わない (3) 広げ（SU7）は、中身が withCode を持たない物でも赤にする（StepUp に広げを渡す所は 0 か所で、渡したい物は名前で書けば通る）",
+    "決める人に聞くこと": "- 無し — 決め（確かめ方は step-up-shape.tsx だけが決める・c851f3b6fcee）は替えず、検査の穴を塞ぐだけ。two-factor.tsx の withCode={false} は 2 段階の確かめを付ける前の本人の確かめで、K-319 の決めのまま（台帳に理由つきで載せる）",
+    "完了の条件": "- [ ] 下の表の 7 行（K1369-SH-001〜007）が段の全部の CI で緑：`python3 scripts/ci/k1369_step_up_holes_test.py`\n- [ ] 前からの試験 scripts/ci/k1316_step_up_gate_test.py（K-1316）が段の全部の CI で緑（替えない）",
+    "前提と制約": "分類: TOOL\n\n- 検査 step_up_shape_gate.py の新しい赤（行の形は今の「<道>:<行>: <型> …」・どれも直す先として step-up-shape.tsx の FIX の文を付ける）：\n  - SU3 を広げる：ファイルの中の `import { StepUp as <名前> }`（同じ取り込みに StepUp と別名が並ぶ形も）を読み、`<名前>` の札も `<StepUp` と同じに見る\n  - SU6 `createElement(<StepUp か別名>, { … withCode | withPasskey | known … })`（React. の付く形も・折った行も）\n  - SU7 `<StepUp …>`（別名も）の最上段の属性に `{...<式>}` の広げがある（属性の値の式の中の広げは数えない）\n  - SU8 `<StepUpDialog …>` の最上段の属性に `withCode=` か `withPasskey=`。apps/web/app/(dev)/ の下（下絵の置き場）・apps/web/features/F1/security/step-up.tsx（決める所の部品）・台帳の tokens に `StepUpDialog` を持つファイルは数えない\n  - SU2 を広げる：has_password と、語として独り立ちの hasPassword（hasPasswordless のような長い名前は数えない）\n  - SU9 台帳の tokens に known= を持つファイルで、`<StepUp>` の known= の数が台帳の行の count（1 以上の整数・既定 1）を超える\n- 台帳 step_up_shape_allow.json に足す行：two-factor.tsx（tokens [StepUpDialog, hasPassword]・理由「2 段階の確かめを付ける前の本人の確かめ。まだコードが無いので withCode={false} でパスワードを聞く（K-319）」）。views.tsx・security-screen.tsx・change-password.tsx・sessions-area.tsx・to-state.ts の tokens に hasPassword（行の無い views.tsx は行を足す・理由「安全の設定の画面の見た目。パスワードを持つかの表示と、変える・決めるの分かれ道に使う（確かめ方は決めない）」）。count は書かない（既定 1）\n- 実装の前に試験を流して赤を確かめない（D-128.143）",
+    "依存の理由": "- K-1316（段 v1.0.1）：検査と台帳は K-1316 が作った（本線にまだ無い）\n- K-1317・K-1318・K-1319（段 v1.0.1）：21 か所の `<StepUp>` から withCode・withPasskey を消す葉。SH-007（本物の木で 0）はその後の木で見る",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 検査 | `scripts/ci/step_up_shape_gate.py`（前提と制約の SU2・SU3・SU6〜SU9）と頭の説明の字 |\n| 台帳 | `scripts/ci/step_up_shape_allow.json`（前提と制約の行） |\n| CI の結線 | `scripts/ci/g65.d/K-1369.txt` に 1 行 `python3 scripts/ci/k1369_step_up_holes_test.py` → `python3 scripts/tickets/regen_all.py`（生成物） |\n| CI の範囲の地図 | `scripts/ci/ci_scope.d/K-1369.json` を新しく作る。中身は `{\"data_links\": [{\"paths\": [\"scripts/ci/step_up_shape_gate.py\", \"scripts/ci/step_up_shape_allow.json\"], \"tests\": [\"scripts/ci/k1369_step_up_holes_test.py\"]}], \"reads_ok\": {\"scripts/ci/k1369_step_up_holes_test.py\": \"台帳 scripts/ci/step_up_shape_allow.json を読み、検査を tempfile の作りものの木と本物の木で子プロセスで流す。G65 が毎回流す・K-1369\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| 目録で探した結果 | 使う：K-1316 の strip_comments・tag_attrs・台帳の読み方。作る：別名・createElement・広げ・StepUpDialog・数の検査（無かった） |",
+    "外に影響する手順": "- なし — リポジトリの中の検査の道具と台帳だけ",
+    "テスト仕様と確認の結果": "`scripts/ci/k1369_step_up_holes_test.py`（unittest・tempfile の作りものの木と台帳で検査を子プロセスで流す。--paths と --min-files 1）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1369-SH-001 | 守り | 別名 Ask の `<Ask withPasskey>`／別名でない Ask | SU3 が 1 つで 1・FIX の文／0 |\n| K1369-SH-002 | 守り | createElement(StepUp, { withCode })・React.createElement（折った行）・別名の createElement・reason だけ | SU6 が 3 つで 1（reason だけは数えない） |\n| K1369-SH-003 | 守り | `<StepUp {...p}>`・`<StepUp reason {...rest}>`・値の式の中の広げ | SU7 が 2 つで 1 |\n| K1369-SH-004 | 守り | StepUpDialog に withCode={false} を手で書く／下絵の置き場・step-up.tsx・台帳の StepUpDialog の行 | SU8 で 1／どれも 0 |\n| K1369-SH-005 | 守り | camelCase の hasPassword／台帳の hasPassword の行／hasPasswordless | SU2 で 1／0／0 |\n| K1369-SH-006 | 守り | 台帳で known= を許したファイルに known= が 2 か所（count 無し／count: 2） | SU9 で 1／0 |\n| K1369-SH-007 | 守り | 本物の木と本物の台帳 | 0。台帳の行は全部理由 15 字以上・count は 1 以上の整数 |",
+    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files scripts/ci/step_up_shape_gate.py scripts/ci/step_up_shape_allow.json scripts/ci/g65.d/K-1369.txt scripts/ci/ci_scope.d/K-1369.json  → 0 件\n```\n\n- scripts/ci/k1316_step_up_gate_test.py: 替えない — K-1316 の版の prior（本線の木には検査が無いので命令は 0 件）。K1316-GATE-001〜009 の形（SU1〜SU5・台帳の 3 つの known= の行）は替えない。GATE-008 の「known= を許す行はちょうど 3」は、足す行が known= を持たないので 3 のまま",
+    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の「（11-29・K-1316 のレビューの補足）step_up_shape_gate.py がすり抜ける形…v1.0.2 の改善の葉にする」を v1.0.3 に回して切った（PM）。/ops の入れ物の外の運営の StepUp は字で見分けられないので限り (1) にした"
+   },
+   "file": "11_tickets/K-1369.md"
+  },
+  {
+   "id": "K-1372",
+   "title": "【v1.0.3・改善】切る段の範囲の検査（cut.scope_cmd＝cut_check.py scope）が、段の全部の CI まで気づかれなかった頭の欄の誤り 3 つ（画面のコードを持つのに正のモックが無い・無い画面と口と関門・repo を読む試験を CI の範囲の地図に載せる用意が無い）を見ていない。切った時点で止める",
+   "kind": "タスク",
+   "fix_kind": "改善",
+   "answer": "",
+   "stage": "未着手",
+   "parent": "K-1",
+   "milestone": "v1.0.3",
+   "area": "CI",
+   "assignee": "実装",
+   "due": "2026-12-01",
+   "estimate_hours": "0.9",
+   "estimate_basis": "実測なし・仮。head_problems を書く（canvas_field_gate の判定を 1 枚に当てる 15 分・KC5 の 3 つを 10 分・読む試験の地図の用意 15 分）・scope の終わりの値と出力 5 分・CI の結線 5 分・確かめ 5 分",
+   "decisions": [
+    "D-143.5",
+    "D-128.125",
+    "D-128.143"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "リポジトリの中の切る段の検査の道具と、その試験だけ。DB・外の口・秘密に触らない",
+   "tests": [
+    "scripts/ci/k1372_cut_scope_checks_test.py"
+   ],
+   "carry": [],
+   "depends_on": [
+    "K-1355"
+   ],
+   "acts": [],
+   "screens": [],
+   "apis": [],
+   "affects": [],
+   "ci_wide": [],
+   "changes": [
+    "scripts/ci/cut_check.py",
+    "scripts/ci/g65.d/K-1372.txt",
+    "scripts/ci/ci_scope.d/K-1372.json"
+   ],
+   "flow": "CI を直す",
+   "sections": {
+    "目的": "ticket-flow の切る段は「頭の欄の検査を、切った時点で流す」と求める（SKILL.md「切る段」1）。Kaname の cut.scope_cmd（`python3 scripts/ci/cut_check.py scope`）は affects・ci_wide だけを出し、次の 3 つの誤りを見ていない。どれも段の全部の CI で初めて赤になり、切る段に戻った。切った時点（cut-review の前）で止める。\n\n1. 画面のコードを changes: に持つのに正のモック（canvas か mock）が無い：G68（canvas_field_gate）の赤が 4 段・5 回（K-1326・K-1316〜1319・K-1335〜1342・K-642/K-1309〜1314・K-1356）\n2. 無い画面・口・関門を screens・apis・choke_points に書く：coverage_gate の KC5\n3. repo のファイルを読む試験を CI の範囲の地図（ci_scope.json の reads_ok・data_links）に載せる用意が無い：K107-CS-032・K248-G57-002 の赤が 2 段で 7 本（v1.0.1 の 6 本・PM-choice の K-642）。touch_rules は apps/*/test/k*.test.ts だけを見るので、scripts/ci の試験や tests/ の spec が repo を読む形を拾えない",
+    "何が起きたか": "- 不具合：上の 3 つは cut-review の機械の検査（登録先・範囲・前からの試験・試験の準備）のどれにも当たらず、作る段の後の段の全部の CI で赤になって書く段に戻る（.ticket-flow/followups.md 2026-11-29 夕方の 2 件「v1.0.2 に切る」）\n- 再現の手順\n  1. 画面のコード apps/web/features/F1/a.tsx を changes: に持ち、canvas も mock も無いチケットを切る\n  2. `python3 scripts/ci/cut_check.py scope --ticket <ID> --files apps/web/features/F1/a.tsx` → 0 で affects だけを出す（cut-review は通る）\n  3. 段の全部の CI の G68 で「正のモックが無い」の赤になり、書く段に戻る\n\n切る段の検査の口と、3 つの判定の持ち主を全部出した（K-1355 の版＝i/v1.0.2 d69e7bc80b）:\n\n```search\ngit grep -n \"def scope\\|def head_problems\" d69e7bc80b -- scripts/ci/cut_check.py  → 1 件\n```\n\n```search\ngit grep -n \"def applies\\|def has_positive\\|def canvas_problems\\|def mock_problems\" d69e7bc80b -- scripts/ci/canvas_field_gate.py  → 4 件\n```\n\n```search\ngit grep -n \"KC5\" d69e7bc80b -- scripts/tickets/coverage_gate.py  → 2 件\n```\n\n```search\ngit grep -n \"def unmapped_readers\\|READ_MARK =\" d69e7bc80b -- scripts/ci/ci_scope.py  → 2 件\n```\n\n- cut_check.py の scope は 1 つ。ここに 3 つを足す（head_problems を作り、scope が呼ぶ）\n- 正のモックの判定は canvas_field_gate.py の 4 つの関数（K-1355 の版）。写さず取り込んで 1 枚のチケットに当てる\n- KC5 は coverage_gate.py の 1 か所（説明と判定）。同じ 3 つ（v1 の画面・契約の口・C1〜C8）を同じ読み方で 1 枚に当てる（関数に分けて coverage_gate と共に使ってよい）\n- 読む印（READ_MARK）と地図の読み方は ci_scope.py の物を使う",
+    "CI が拾わなかった訳": "- 切る段の範囲の検査は「頭の欄 affects・ci_wide が足りるか」だけを見る作りで、ほかの頭の欄の誤りは段の全部の CI（G68・coverage_gate・K107-CS-032）だけが見ていた\n- 次は拾う行：**K1372-CS-001**（正のモックが無い）・**K1372-CS-004**（無い画面・口・関門）・**K1372-CS-005**（読む試験の地図の用意が無い）。正しく通す形は **K1372-CS-002・003・006**、無いチケットは **K1372-CS-007**、終わりの値と出力は **K1372-CS-008**\n- 限り：(1) 地図の用意は「changes: に scripts/ci/ci_scope.d/<ID>.json があり、チケットの文にその試験の道が書いてある」までを見る（地図の中身は作り手が書くので、切る段では JSON の正しさまでは見ない。段の全部の CI の K107-CS-032 が見る）(2) 読む試験は tests:・carry: で運ぶ物のうち、切る段の枝に在る物だけ（作る段で作る試験は読めない）(3) 台帳 canvas_field_ledger.json に載ったチケットは canvas_field_gate と同じく未着手のあいだ通す",
+    "決める人に聞くこと": "- 無し — 3 つの決め（正のモック・D-143.5・K-1355／口と画面の実在・D-128.117／読む試験は地図に載せる・K-107）は替えず、見る時点を切る段に早めるだけ",
+    "完了の条件": "- [ ] 下の表の 8 行（K1372-CS-001〜008）が段の全部の CI で緑：`python3 scripts/ci/k1372_cut_scope_checks_test.py`\n- [ ] 前からの試験 scripts/ci/k330_cut_check_test.py・k376_gate_lists_test.py が段の全部の CI で緑（替えない）",
+    "前提と制約": "分類: TOOL\n\n- `cut_check.head_problems(root: Path, ticket: str, files: list[str], rules: dict) -> list[str]`：<root>/11_tickets/<ticket>.md の頭を読み、赤の文の並びを返す（無ければ []）。文は「<ticket>：…」で始める\n  - md が無い：「<ticket>：11_tickets/<ticket>.md が無い」の 1 件だけ\n  - 正のモック：canvas_field_gate の applies（取り込み済み・子を持つ親・画面のコードの無い物は当てない）で当たり、台帳（<root>/scripts/ci/canvas_field_ledger.json）に無いチケットに、has_positive・canvas_problems・mock_problems の赤（<root>/04_design/fidelity.json の組・<root> の置き場の MOCKS を読む）。文に「正のモック」「canvas か mock」と当たった道を書く\n  - KC5：screens の画面が <root>/05_flow/flow.json の release v1 の screens に無い・apis の口が <root>/08_api/endpoints.json に無い・choke_points が C1〜C8 でない。1 つずつ 1 件（id を書く）\n  - 読む試験：files のうち試験の形（cut_check.TEXT_TEST_SUFFIXES）で、<root> に在り、中身が ci_scope.READ_MARK に当たり、rules の reads_ok と data_links（tests・readers）に無い物。files に `scripts/ci/ci_scope.d/<ticket>.json` が無ければ「その試験の道」「scripts/ci/ci_scope.d/<ticket>.json を changes: に」を書いた 1 件。あっても、チケットの md の文にその試験の道が無ければ 1 件\n- `scope` の命令：今の JSON（affects・ci_wide・unmapped）に `problems`（head_problems の返り値・root は repo の根・rules は ci_scope.json）を足して標準出力に出し、problems があれば 1 件ずつ標準エラーにも出して 1 で終わる（cut-review は scope_cmd が 0 でないと止める）。無ければ 0\n- 実装の前に試験を流して赤を確かめない（D-128.143）",
+    "依存の理由": "- K-1355（段 v1.0.2）：正のモックの判定（applies・has_positive）を canvas_field_gate.py の K-1355 の版から取り込む（本線の版は canvas_none を読む前の決め）",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 検査 | `scripts/ci/cut_check.py` の head_problems と scope（前提と制約）・頭の説明の字 |\n| CI の結線 | `scripts/ci/g65.d/K-1372.txt` に 1 行 `python3 scripts/ci/k1372_cut_scope_checks_test.py` → `python3 scripts/tickets/regen_all.py`（生成物） |\n| CI の範囲の地図 | `scripts/ci/ci_scope.d/K-1372.json` を新しく作る。中身は `{\"data_links\": [{\"paths\": [\"scripts/ci/cut_check.py\", \"scripts/ci/canvas_field_gate.py\", \"scripts/tickets/coverage_gate.py\", \"scripts/ci/ci_scope.py\"], \"tests\": [\"scripts/ci/k1372_cut_scope_checks_test.py\"]}], \"reads_ok\": {\"scripts/ci/k1372_cut_scope_checks_test.py\": \"tempfile の作りものの木（11_tickets・fidelity.json・置き場の MOCKS・flow.json・endpoints.json・試験）を書いて head_problems に読ませ、本物の木で cut_check.py scope を子プロセスで流す。G65 が毎回流す・K-1372\"}}`。作り手が scripts/ci/ci_scope.json を作り直す（生成物） |\n| 目録で探した結果 | 使う：canvas_field_gate.py の applies・has_positive・canvas_problems・mock_problems・load_groups・load_mocks・load_ledger（K-1355 の版）・coverage_gate.py の KC5 の読み方・ci_scope.py の READ_MARK と地図の読み方。作る：1 枚に当てる口 head_problems（無かった） |",
+    "外に影響する手順": "- なし — リポジトリの中の切る段の検査の道具だけ",
+    "テスト仕様と確認の結果": "`scripts/ci/k1372_cut_scope_checks_test.py`（unittest・head_problems を tempfile の作りものの木で、scope の命令を本物の木で子プロセスで）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1372-CS-001 | 守り | changes: に画面のコード・canvas も mock も無い | 1 件（番号・道・「正のモック」） |\n| K1372-CS-002 | 対象の状態 | mock: [自分の状態]・canvas: [自分の組]・確認中・子を持つ親・lib だけの子 | どれも 0 件 |\n| K1372-CS-003 | 入力 | 無い状態の id（m9）・ほかの持ち主の組（g1 の持ち主は K-50） | どちらもその id を含む 1 件以上 |\n| K1372-CS-004 | 入力 | screens [login, ghost]・apis [signIn, noSuchOp]・choke_points [C1, C9] | 3 件（ghost・noSuchOp・C9）。在る物は出さない |\n| K1372-CS-005 | 守り | 読む試験が地図に無く、changes: に ci_scope.d/<ID>.json も無い（地図に在る試験・data_links の試験・読まない試験も並べる） | 1 件（その試験の道と ci_scope.d/K-67.json） |\n| K1372-CS-006 | 入力 | changes: に ci_scope.d/K-68.json があり、文の reads_ok にその試験の道／文に道が無い | 0 件／1 件 |\n| K1372-CS-007 | 失敗 | md が無い番号 | 1 件（番号を含む） |\n| K1372-CS-008 | 守り | 本物の木の scope の命令：K-330・K-1372／K-999999 | 0 で problems []・affects は今のまま／1 で、標準エラーに番号・JSON の problems に 1 件・ci_wide も出す |",
+    "前からの試験を替えた所": "```search\npython3 scripts/ci/cut_check.py prior --files scripts/ci/cut_check.py scripts/ci/g65.d/K-1372.txt scripts/ci/ci_scope.d/K-1372.json  → 2 件\n```\n\n- scripts/ci/k330_cut_check_test.py: 替えない — scope を K-330（mock: を持つ未着手の画面のチケット・screens と apis は在る物）で流すので problems は 0 のまま。affects・ci_wide・unmapped の期待は替えない\n- scripts/ci/k376_gate_lists_test.py: 替えない — cut_check の共通の入口（_common）と CI の段の命令の並びを見るだけで、scope の出力を使わない",
+    "決定ログ": "- 2026-11-29 切る段（段 v1.0.3）：followups の 2 件（「【v1.0.2 に切る】CI の範囲の地図の登録漏れ…scope_cmd で unmapped_readers を当てて止める」「【v1.0.2 に切る・急ぐ】canvas_none と画面のコードの食い違い…cut_check.py scope に canvas_field_gate と coverage_gate KC5 を足す」）と K-1355 の申し送り 案 1 を、同じ cut_check.py の scope を替えるので 1 枚にまとめて切った（PM の依頼・葉の上限の中：行 8・見込み 0.9 時間）。K-1370・K-1371 は段 v1.0.2 が使うので K-1372（PM）"
+   },
+   "file": "11_tickets/K-1372.md"
   }
  ]
 }
