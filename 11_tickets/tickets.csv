@@ -4152,7 +4152,7 @@ K-629,本線の木で spec-sync の監査（台帳の全段 A・B・C・D・F・
 2. 赤の段があれば記録は書かれない。赤の中身を PM に知らせる（直すのは別の葉。この葉は直さない）。『対象外』と書く・手で書く道は無い（スキルの道具に PASS と書かせる引数は無い）
 3. 書けた記録を `flow.py changes-add K-629 <記録> --why <訳>` でこの葉に足す
 
-これで、本線に K-621 が入った後の G27 が、本線の最後の記録の印と決定ログの印が同じで緑になる。","- [ ] 下の表の 5 行（K629-CAR-001〜005）が緑（006・007 は人が確かめる行・judge-skip）：`python3 scripts/ci/k629_record_carried_test.py`
+これで、本線に K-621 が入った後の G27 が、本線の最後の記録の印と決定ログの印が同じで緑になる。","- [ ] 下の表の 9 行（K629-CAR-001〜009）が緑：`python3 scripts/ci/k629_record_carried_test.py`
 - [ ] `python3 scripts/spec-sync/spec_sync_record.py check --project-root .` が `OK` で始まる（記録の印が今の決定ログと同じ。CI では G27 の段の頭が毎回見る）
 - **全体を見る確かめ（K-623・K-625・K-626 の試験から移した物。試験にせず、この葉の完了の条件で 1 回流す）**：
   - [ ] `python3 scripts/spec-sync/tier_d.py --project-root .` が赤を出さない（D0・D8・AD の線・D6。今の決定ログの confirmed が全部登録・判定済み）
