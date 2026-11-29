@@ -7,13 +7,14 @@
   python3 scripts/ci/cut_check.py scope --ticket <ID> --files <運ぶ物…>    head を先に流し、緑のときだけ今までの範囲の JSON を出す
                                                                            （--no-head で head を流さない）
 
-  ① G68（canvas_field_gate.py --no-base）の赤のうち、そのチケットの番号を名乗る物
-  ② K107-CS-032・K248-G57-002 と同じ確かめ（apps・packages の .ts・.tsx・.mjs が読む印を持つのに範囲の地図に無い）をそのチケットの物だけに
+  ① G68（canvas_field_gate.py --no-base）の赤のうち、そのチケットの番号を名乗る物（G68 が読む物を運ぶ葉は全部の赤）
+  ② K107-CS-032・K248-G57-002 と同じ確かめ（未登録の読み手・data_links に無い doc／spec の道を読む）を、その葉の物だけに
   ③ KC5（coverage_gate）と同じ確かめ（screens・apis・choke_points が実在する）をそのチケットだけに
-  ④ tests: のうち字の検査（scripts/ci/k*_test.py と、DB を使わない apps|packages/*/test/**/k*.test.ts）を切る段の木で流し、
-     作る人が直す道の無い赤（読めない・無いモジュール・changes: のどれも読まないのに赤）を止める。changes: を読む試験の赤は実装待ちと数える
+  ④ tests: のうち字の検査（scripts/ci/k*_test.py と、DB を使わない apps|packages/*/test/**/k<数>*.test.ts）を切る段の木で流し、
+     作る人が直す道の無い赤（読めない・無いモジュール・changes: のどれも読まないのに赤）を止める。
+     自分と依存の葉の changes: を読む試験の赤は実装待ちと数える
 
-作りものの木は tempfile の中に作る。git には GIT_ で始まる環境の値を除いて渡す。vitest の回は部品が要るので、モジュールを読んで
+作りものの木は tempfile の中に作る。git には GIT_ で始まる環境の値を除いて渡す。vitest の回と時間切れは、モジュールを読んで
 subprocess.run と install_deps を差し替えて確かめる。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 """
 from __future__ import annotations
@@ -33,6 +34,13 @@ TOOL = ROOT / "scripts" / "ci" / "cut_check.py"
 sys.path.insert(0, str(ROOT / "scripts" / "ci"))
 
 GATE_OK = 'print("canvas_field_gate：OK（チケット 1 枚）")\n'
+# ci_scope.load_rules が読める最小の範囲の地図（docs/** は試験が読まないと決めた物＝root_kind が doc）
+SCOPE_RULES = {
+    "db": {"paths": [], "migrations": [], "gateway": [], "markers": ["from\\s+['\"]pg['\"]", "\\bDATABASE_URL\\b"],
+           "migration_list": {"file": "x", "entry": "x"}},
+    "full": {"ci": [], "lockfile": []}, "shared_min_dependents": 2, "files_per_shard": 10, "affects_required_from": 1,
+    "coverage_src": {}, "no_test_paths": ["docs/**"], "data_links": [], "reads_ok": {}, "jobs": {"web": {"packages": [], "paths": []}},
+}
 
 
 def clean_env(extra: dict | None = None) -> dict:
@@ -57,8 +65,7 @@ class Tree:
         self.root = pathlib.Path(d)
         subprocess.run(["git", "init", "-q"], cwd=self.root, check=True, env=clean_env())
         self.write("scripts/ci/canvas_field_gate.py", GATE_OK)
-        self.write("scripts/ci/ci_scope.json", json.dumps({
-            "db": {"markers": ["from\\s+['\"]pg['\"]", "\\bDATABASE_URL\\b"]}, "data_links": [], "reads_ok": {}}))
+        self.write("scripts/ci/ci_scope.json", json.dumps(SCOPE_RULES))
         self.write("scripts/ci/ci_scope.d/_base.json", json.dumps({"data_links": [], "reads_ok": {}}))
         self.write("05_flow/flow.json", json.dumps({"screens": [{"id": "S-1", "release": "v1"}, {"id": "S-2", "release": "v2"}]}))
         self.write("08_api/endpoints.json", json.dumps({"endpoints": [{"operation_id": "getThing", "method": "GET", "path": "/x"}]}))
@@ -71,7 +78,7 @@ class Tree:
 
     def ticket(self, tid: str = "K-9", **head: object) -> None:
         h = {"id": tid, "title": "作りもの", "stage": "未着手", "screens": [], "apis": [], "choke_points": [],
-             "tests": [], "carry": [], "changes": []}
+             "tests": [], "carry": [], "changes": [], "depends_on": []}
         h.update(head)
         lines = [f"{k}: [{', '.join(v)}]" if isinstance(v, list) else f"{k}: {v}" for k, v in h.items()]
         self.write(f"11_tickets/{tid}.md", "---\n" + "\n".join(lines) + "\n---\n## 何が起きたか\n\n作りもの\n")
@@ -86,6 +93,7 @@ def out(r: subprocess.CompletedProcess) -> str:
 
 
 PY_PASS = "import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertTrue(True)\nunittest.main()\n"
+NESTED = {"KANAME_CUT_HEAD": "1"}   # ④ を流さない回（②・③ だけを見る行で、作りものの木に部品が無くても揺れないように）
 
 
 def py_fail(note: str = "") -> str:
@@ -108,18 +116,25 @@ class Canvas(unittest.TestCase):
             self.assertNotIn("Traceback", out(r))
 
     def test_K1361_CH_002_other_ticket_canvas_red(self) -> None:
-        """① ほかのチケット（K-90・K-19・台帳の K-91）の赤だけなら、この葉の物ではないので 0（番号の境で K-9 と取り違えない）"""
+        """① ほかのチケット（K-90・K-19・台帳の K-91）の赤だけなら、この葉の物ではないので 0（番号の境で K-9 と取り違えない）。
+        ただし G68 が読む物（04_design/fidelity.json・台帳・モックの置き場の mocks.tsx）を運ぶ葉は、全部の赤を数えて 1"""
+        lines = ["canvas_field_gate：赤 3 件（D-143.5・画面のチケットは正の組を書く）",
+                 "  - K-90：canvas の組 g1 が 04_design/fidelity.json に無い",
+                 "  - K-19：正のモックが無い",
+                 "  - 台帳の K-91 は canvas を書いた：台帳から消す"]
         with tempfile.TemporaryDirectory() as d:
             t = Tree(d)
             t.ticket()
-            t.write("scripts/ci/canvas_field_gate.py", gate_stub(
-                ["canvas_field_gate：赤 3 件（D-143.5・画面のチケットは正の組を書く）",
-                 "  - K-90：canvas_none なのに changes に画面のコード（apps/web/app/a.tsx）",
-                 "  - K-19：正のモックが無い",
-                 "  - 台帳の K-91 は canvas を書いた：台帳から消す"], 1))
+            t.write("scripts/ci/canvas_field_gate.py", gate_stub(lines, 1))
             r = t.head()
             self.assertEqual(r.returncode, 0, out(r))
-            self.assertNotIn("G68", r.stdout)
+            self.assertNotIn("[G68]", r.stdout)
+            for f in ("04_design/fidelity.json", "scripts/ci/canvas_field_ledger.json", "apps/web/app/(dev)/dev/mock/f9/mocks.tsx"):
+                with self.subTest(f=f):
+                    t.ticket(changes=[f])
+                    r = t.head(f, env=NESTED)
+                    self.assertEqual(r.returncode, 1, out(r))
+                    self.assertIn("K-90：canvas の組 g1", r.stdout)
 
     def test_K1361_CH_003_canvas_unreadable(self) -> None:
         """① G68 が頭の行（「  - 」の行）を出さずに赤で終わった（読めない・形が違う）なら、判じられないので 1"""
@@ -159,7 +174,7 @@ class ScopeMap(unittest.TestCase):
             t = Tree(d)
             t.write("apps/api/test/k9-read.test.ts", self.READER)
             t.ticket(tests=["apps/api/test/k9-read.test.ts"])
-            r = t.head("apps/api/test/k9-read.test.ts", env={"KANAME_CUT_HEAD": "1"})
+            r = t.head("apps/api/test/k9-read.test.ts", env=NESTED)
             self.assertEqual(r.returncode, 1, out(r))
             for w in ("apps/api/test/k9-read.test.ts", "scripts/ci/ci_scope.d/K-9.json", "K107-CS-032"):
                 self.assertIn(w, r.stdout)
@@ -171,7 +186,7 @@ class ScopeMap(unittest.TestCase):
             ("scripts/ci/ci_scope.d/K-9.json", {"data_links": [{"paths": ["x"], "tests": [f]}], "reads_ok": {}}),
             ("scripts/ci/ci_scope.d/K-9.json", {"data_links": [{"paths": ["x"], "readers": [f]}], "reads_ok": {}}),
             ("scripts/ci/ci_scope.d/K-9.json", {"data_links": [], "reads_ok": {f: "x を読む"}}),
-            ("scripts/ci/ci_scope.json", {"db": {"markers": []}, "data_links": [], "reads_ok": {f: "x を読む"}}),
+            ("scripts/ci/ci_scope.json", {**SCOPE_RULES, "reads_ok": {f: "x を読む"}}),
         ]
         for rel, body in ways:
             with self.subTest(rel=rel, body=body), tempfile.TemporaryDirectory() as d:
@@ -179,7 +194,7 @@ class ScopeMap(unittest.TestCase):
                 t.write(f, self.READER)
                 t.write(rel, json.dumps(body))
                 t.ticket(tests=[f])
-                r = t.head(f, env={"KANAME_CUT_HEAD": "1"})
+                r = t.head(f, env=NESTED)
                 self.assertEqual(r.returncode, 0, out(r))
 
     def test_K1361_CH_007_what_is_counted(self) -> None:
@@ -192,32 +207,49 @@ class ScopeMap(unittest.TestCase):
             t.write("apps/api/src/k9.py", "open('x').read()\n")
             files = ["apps/api/test/k9-plain.test.ts", "scripts/ci/k9-tool.mjs", "apps/api/src/k9.py", "apps/web/lib/not-yet.ts"]
             t.ticket(tests=["apps/api/test/k9-plain.test.ts"], changes=files[1:])
-            r = t.head(*files, env={"KANAME_CUT_HEAD": "1"})
+            r = t.head(*files, env=NESTED)
             self.assertEqual(r.returncode, 0, out(r))
             t.write("apps/web/lib/reader.ts", self.READER)
             t.ticket(changes=["apps/web/lib/reader.ts"])
-            r = t.head("apps/web/lib/reader.ts", env={"KANAME_CUT_HEAD": "1"})
+            r = t.head("apps/web/lib/reader.ts", env=NESTED)
             self.assertEqual(r.returncode, 1, out(r))
             self.assertIn("apps/web/lib/reader.ts", r.stdout)
 
-    def test_K1361_CH_008_scope_map_unreadable(self) -> None:
-        """② 範囲の地図が無い・壊れているなら、そのファイルの名前を出して 1（Traceback で落ちない）"""
+    def test_K1361_CH_008_inputs_unreadable(self) -> None:
+        """②③ 読む物（ci_scope.json・ci_scope.d の 1 枚・flow.json・endpoints.json）が無い・壊れているなら、そのファイルの名前を出して 1
+        （Traceback で落ちない）"""
+        cases = [("scripts/ci/ci_scope.json", None), ("scripts/ci/ci_scope.d/K-3.json", "{ 壊れた"),
+                 ("05_flow/flow.json", None), ("08_api/endpoints.json", None)]
+        for rel, body in cases:
+            with self.subTest(rel=rel), tempfile.TemporaryDirectory() as d:
+                t = Tree(d)
+                t.ticket()
+                if body is None:
+                    (t.root / rel).unlink()
+                else:
+                    t.write(rel, body)
+                r = t.head()
+                self.assertEqual(r.returncode, 1, out(r))
+                self.assertIn(rel, r.stdout)
+                self.assertNotIn("Traceback", out(r))
+
+    def test_K1361_CH_013_doc_path_not_linked(self) -> None:
+        """② K107-CS-032 の残りの半分（no_test_path_reads と同じ決め）：範囲の地図に載った試験が、試験が読まないと決めた道（docs/a.md）を
+        字で読み、data_links の paths に無ければ 1（その試験と道を出す）。data_links の paths に足せば 0（K-642 の形）"""
+        f = "apps/api/test/x9-doc.test.ts"
         with tempfile.TemporaryDirectory() as d:
             t = Tree(d)
-            t.ticket()
-            (t.root / "scripts/ci/ci_scope.json").unlink()
-            r = t.head()
+            t.write("docs/a.md", "# a\n")
+            t.write(f, 'import { readFileSync } from "node:fs";\nreadFileSync("docs/a.md");\n')
+            t.write("scripts/ci/ci_scope.d/K-9.json", json.dumps({"data_links": [], "reads_ok": {f: "docs/a.md を読む"}}))
+            t.ticket(tests=[f])
+            r = t.head(f, env=NESTED)
             self.assertEqual(r.returncode, 1, out(r))
-            self.assertIn("scripts/ci/ci_scope.json", r.stdout)
-            self.assertNotIn("Traceback", out(r))
-        with tempfile.TemporaryDirectory() as d:
-            t = Tree(d)
-            t.ticket()
-            t.write("scripts/ci/ci_scope.d/K-3.json", "{ 壊れた")
-            r = t.head()
-            self.assertEqual(r.returncode, 1, out(r))
-            self.assertIn("scripts/ci/ci_scope.d/K-3.json", r.stdout)
-            self.assertNotIn("Traceback", out(r))
+            self.assertIn(f, r.stdout)
+            self.assertIn("docs/a.md", r.stdout)
+            t.write("scripts/ci/ci_scope.d/K-9.json", json.dumps({"data_links": [{"paths": ["docs/a.md"], "tests": [f]}], "reads_ok": {}}))
+            r = t.head(f, env=NESTED)
+            self.assertEqual(r.returncode, 0, out(r))
 
 
 class Exists(unittest.TestCase):
@@ -246,8 +278,8 @@ class Exists(unittest.TestCase):
             self.assertIn("K-9:C9", r.stdout)
 
     def test_K1361_CH_011_apis(self) -> None:
-        """③ apis は endpoints.json の operation_id か、このチケットが運ぶ物（changes:・carry:・tests:）の在るファイルに字で在る口。
-        どちらにも無ければ「K-9:<口>」で 1。運ばないファイルに字が在っても数えない"""
+        """③ apis は endpoints.json の operation_id か、このチケットの changes: のうち契約の元（05_flow/screen_api.d/・08_api/ の
+        endpoints.json 以外）の在るファイルに語の境で在る口。tests: の試験の字・運ばないファイルの字・長い名前の一部（postNewer）は数えない"""
         with tempfile.TemporaryDirectory() as d:
             t = Tree(d)
             t.ticket(apis=["getThing"])
@@ -257,36 +289,21 @@ class Exists(unittest.TestCase):
             self.assertEqual(r.returncode, 1, out(r))
             self.assertIn("K-9:postNew", r.stdout)
             t.write("05_flow/screen_api.d/K-9.py", 'OPS = [{"operation_id": "postNew"}]\n')
-            r = t.head()
+            self.assertEqual(t.head().returncode, 1)
+            t.write("scripts/ci/k9_api_test.py", "# postNew を叩く\n")
+            t.ticket(apis=["getThing", "postNew"], tests=["scripts/ci/k9_api_test.py"])
+            r = t.head("scripts/ci/k9_api_test.py", env=NESTED)
             self.assertEqual(r.returncode, 1, out(r))
+            t.write("05_flow/screen_api.d/K-9.py", 'OPS = [{"operation_id": "postNewer"}]\n')
             t.ticket(apis=["getThing", "postNew"], changes=["05_flow/screen_api.d/K-9.py"])
+            self.assertEqual(t.head("05_flow/screen_api.d/K-9.py").returncode, 1)
+            t.write("05_flow/screen_api.d/K-9.py", 'OPS = [{"operation_id": "postNew"}]\n')
             r = t.head("05_flow/screen_api.d/K-9.py")
             self.assertEqual(r.returncode, 0, out(r))
-
-    def test_K1361_CH_012_flow_or_endpoints_missing(self) -> None:
-        """③ flow.json・endpoints.json が無ければ、その名前を出して 1（Traceback で落ちない）"""
-        for rel in ("05_flow/flow.json", "08_api/endpoints.json"):
-            with self.subTest(rel=rel), tempfile.TemporaryDirectory() as d:
-                t = Tree(d)
-                t.ticket()
-                (t.root / rel).unlink()
-                r = t.head()
-                self.assertEqual(r.returncode, 1, out(r))
-                self.assertIn(rel, r.stdout)
-                self.assertNotIn("Traceback", out(r))
 
 
 class PyText(unittest.TestCase):
     T = "scripts/ci/k9_x_test.py"
-
-    def test_K1361_CH_013_green(self) -> None:
-        """④ tests: の scripts/ci/k*_test.py が緑なら 0"""
-        with tempfile.TemporaryDirectory() as d:
-            t = Tree(d)
-            t.write(self.T, PY_PASS)
-            t.ticket(tests=[self.T])
-            r = t.head(self.T)
-            self.assertEqual(r.returncode, 0, out(r))
 
     def test_K1361_CH_014_red_waiting_for_impl(self) -> None:
         """④ 赤でも、試験が changes: の物（まだ無い scripts/ci/new_gate.py）を字で読むなら実装待ちと数えて 0。
@@ -314,7 +331,7 @@ class PyText(unittest.TestCase):
 
     def test_K1361_CH_016_import_error(self) -> None:
         """④ 無いモジュールの import：名前が changes: の .py の名前（new_gate）なら実装待ちで 0、
-        changes: に無い名前（other_mod）なら 1 でその名前を出す"""
+        changes: に無い名前（other_mod）なら、changes: の道を字で書いていても 1 でその名前を出す"""
         with tempfile.TemporaryDirectory() as d:
             t = Tree(d)
             t.write(self.T, "import sys\nsys.path.insert(0, 'scripts/ci')\nimport new_gate\n")
@@ -325,6 +342,22 @@ class PyText(unittest.TestCase):
             r = t.head(self.T, "scripts/ci/new_gate.py")
             self.assertEqual(r.returncode, 1, out(r))
             self.assertIn("other_mod", r.stdout)
+
+    def test_K1361_CH_012_dependency_changes(self) -> None:
+        """④ 実装待ちの当ては、依存の葉（depends_on をたどる・取り込み済みでない物）の changes: も含む：
+        依存の依存の K-7 が作る dep_mod を import する試験は 0。K-7 が完了なら（もう在るはずの物なので）1"""
+        with tempfile.TemporaryDirectory() as d:
+            t = Tree(d)
+            t.write(self.T, "import sys\nsys.path.insert(0, 'scripts/ci')\nimport dep_mod\n")
+            t.ticket("K-7", changes=["scripts/ci/dep_mod.py"])
+            t.ticket("K-8", depends_on=["K-7"], changes=["scripts/ci/other.py"])
+            t.ticket(tests=[self.T], depends_on=["K-8"], changes=["scripts/ci/ci_scope.d/K-9.json"])
+            r = t.head(self.T)
+            self.assertEqual(r.returncode, 0, out(r))
+            t.ticket("K-7", stage="完了", changes=["scripts/ci/dep_mod.py"])
+            r = t.head(self.T)
+            self.assertEqual(r.returncode, 1, out(r))
+            self.assertIn("dep_mod", r.stdout)
 
     def test_K1361_CH_017_syntax_error(self) -> None:
         """④ 試験のファイルそのものが読めない（SyntaxError）なら、changes: の物を字で読んでいても 1（試験は作る段で変えられない）"""
@@ -348,21 +381,26 @@ class PyText(unittest.TestCase):
             self.assertEqual(r.returncode, 0, out(r))
 
     def test_K1361_CH_019_child_env(self) -> None:
-        """④ 試験は木の根で、環境の CI=1 と KANAME_CUT_HEAD=1 を付けて流す（入れ子の回で ④ をもう一度流さないため）"""
+        """④ 緑の試験は 0。試験は木の根で、環境の CI=1 と KANAME_CUT_HEAD=1 を付け、親の DATABASE_URL・DATABASE_URL_ADMIN・
+        TICKET_FLOW_JUNIT を外して流す（手元の DB に繋がない・入れ子の回で ④ をもう一度流さない）。部品の要らない試験では部品を入れない
+        （作りものの木には package.json が無いので、入れようとすれば赤になる）"""
         with tempfile.TemporaryDirectory() as d:
             t = Tree(d)
             seen = t.root / "seen.json"
             t.write(self.T, textwrap.dedent(f"""\
                 import json, os
-                json.dump({{"ci": os.environ.get("CI"), "head": os.environ.get("KANAME_CUT_HEAD"), "cwd": os.getcwd()}},
-                          open({str(seen)!r}, "w"))
+                keys = ("CI", "KANAME_CUT_HEAD", "DATABASE_URL", "DATABASE_URL_ADMIN", "TICKET_FLOW_JUNIT")
+                json.dump({{k: os.environ.get(k) for k in keys}} | {{"cwd": os.getcwd()}}, open({str(seen)!r}, "w"))
                 """))
             t.ticket(tests=[self.T])
-            r = t.head(self.T)
+            r = t.head(self.T, env={"DATABASE_URL": "postgres://x/y", "DATABASE_URL_ADMIN": "postgres://x/z",
+                                    "TICKET_FLOW_JUNIT": "/tmp/j.xml"})
             self.assertEqual(r.returncode, 0, out(r))
             got = json.loads(seen.read_text(encoding="utf-8"))
-            self.assertEqual(got["ci"], "1")
-            self.assertEqual(got["head"], "1")
+            self.assertEqual(got["CI"], "1")
+            self.assertEqual(got["KANAME_CUT_HEAD"], "1")
+            for k in ("DATABASE_URL", "DATABASE_URL_ADMIN", "TICKET_FLOW_JUNIT"):
+                self.assertIsNone(got[k], k)
             self.assertEqual(pathlib.Path(got["cwd"]).resolve(), t.root.resolve())
 
     def test_K1361_CH_020_nested_run(self) -> None:
@@ -371,32 +409,49 @@ class PyText(unittest.TestCase):
             t = Tree(d)
             t.write(self.T, py_fail())
             t.ticket(tests=[self.T])
-            r = t.head(self.T, env={"KANAME_CUT_HEAD": "1"})
+            r = t.head(self.T, env=NESTED)
             self.assertEqual(r.returncode, 0, out(r))
             self.assertIn("入れ子", r.stderr)
             t.write("scripts/ci/canvas_field_gate.py", gate_stub(["  - K-9：正のモックが無い"], 1))
-            r = t.head(self.T, env={"KANAME_CUT_HEAD": "1"})
+            r = t.head(self.T, env=NESTED)
             self.assertEqual(r.returncode, 1, out(r))
 
+    def test_K1361_CH_029_python_needs_parts(self) -> None:
+        """④ python の字の検査が字に node_modules を持つ（tsx・playwright などの部品を使う）なら、流す前に部品を入れる。
+        作りものの木（package.json が無い）では入れられないので、「部品を入れられない」を出して 1（落ちない）"""
+        with tempfile.TemporaryDirectory() as d:
+            t = Tree(d)
+            t.write(self.T, "# node_modules/.bin/tsx で流す\n" + PY_PASS)
+            t.ticket(tests=[self.T])
+            r = t.head(self.T)
+            self.assertEqual(r.returncode, 1, out(r))
+            self.assertIn("部品を入れられない", r.stdout)
+            self.assertNotIn("Traceback", out(r))
 
-class Vitest(unittest.TestCase):
+
+class Runners(unittest.TestCase):
     def setUp(self) -> None:
         import cut_check  # noqa: PLC0415
         self.cc = cut_check
 
     def test_K1361_CH_021_which_vitest_files(self) -> None:
-        """④ text_tests(根, tests) は（python の並び, vitest の並び）。vitest は apps|packages の test/ の k*.test.ts で DB の印
-        （ci_scope.json の db.markers）を持たない物だけ。画面の試験（.spec.ts）・k で始まらない物・無い物は入れない"""
+        """④ text_tests(根, tests) は（python の並び, vitest の並び）。vitest は apps|packages の test/ の k<数> で始まる .test.ts で、
+        DB の印（ci_scope.json の db.markers）も DB の土台の import（*.harness・@kaname/db・packages/db/test/）も持たない物だけ。
+        画面の試験（.spec.ts）・k<数> で始まらない物（x9・knowledge-）・無い物は入れない"""
         with tempfile.TemporaryDirectory() as d:
             t = Tree(d)
             t.write("apps/api/test/k9-a.test.ts", "export {};\n")
             t.write("apps/api/test/k9-db.test.ts", 'import pg from "pg";\n')
+            t.write("apps/api/test/k9-h.test.ts", 'import { setup } from "./x.harness";\n')
+            t.write("apps/api/test/k9-d.test.ts", 'import { db } from "@kaname/db";\n')
             t.write("apps/web/tests/k/k9.spec.ts", "export {};\n")
             t.write("apps/api/test/x9.test.ts", "export {};\n")
+            t.write("apps/api/test/knowledge-x.test.ts", "export {};\n")
             t.write("packages/auth/test/k9-b.test.ts", "export {};\n")
             t.write("scripts/ci/k9_x_test.py", PY_PASS)
-            tests = ["apps/api/test/k9-a.test.ts", "apps/api/test/k9-db.test.ts", "apps/web/tests/k/k9.spec.ts",
-                     "apps/api/test/x9.test.ts", "packages/auth/test/k9-b.test.ts", "scripts/ci/k9_x_test.py",
+            tests = ["apps/api/test/k9-a.test.ts", "apps/api/test/k9-db.test.ts", "apps/api/test/k9-h.test.ts",
+                     "apps/api/test/k9-d.test.ts", "apps/web/tests/k/k9.spec.ts", "apps/api/test/x9.test.ts",
+                     "apps/api/test/knowledge-x.test.ts", "packages/auth/test/k9-b.test.ts", "scripts/ci/k9_x_test.py",
                      "apps/api/test/k9-none.test.ts"]
             py, vt = self.cc.text_tests(t.root, tests)
             self.assertEqual(py, ["scripts/ci/k9_x_test.py"])
@@ -412,8 +467,9 @@ class Vitest(unittest.TestCase):
         return run
 
     def test_K1361_CH_022_vitest_command(self) -> None:
-        """④ run_vitest(根, 並び, changes) は部品を入れてから、根で pnpm exec vitest run --reporter=junit --outputFile=… <並び> を
-        CI=1・KANAME_CUT_HEAD=1 で 1 回流す（--testTimeout で上限を変えない）。全部緑なら []"""
+        """④ run_vitest(根, 並び, 当て) は部品を入れてから、根で pnpm exec vitest run --reporter=junit --outputFile=… <並び> を
+        CI=1・KANAME_CUT_HEAD=1 で 1 回流す（上限を変える引数を付けない）。親の DATABASE_URL などは渡さない。全部緑なら []。
+        並びが空なら部品も入れず vitest も起こさず []"""
         files = ["apps/api/test/k9-a.test.ts"]
         junit = '<testsuites><testsuite name="apps/api/test/k9-a.test.ts" tests="1" failures="0">' \
                 '<testcase classname="apps/api/test/k9-a.test.ts" name="K9-A-001 a"/></testsuite></testsuites>'
@@ -421,7 +477,8 @@ class Vitest(unittest.TestCase):
             t = Tree(d)
             t.write(files[0], "export {};\n")
             calls: list = []
-            with mock.patch.object(self.cc, "install_deps", lambda root: None), \
+            with mock.patch.dict(os.environ, {"DATABASE_URL": "postgres://x/y", "DATABASE_URL_ADMIN": "postgres://x/z"}), \
+                    mock.patch.object(self.cc, "install_deps", lambda root: None), \
                     mock.patch.object(self.cc.subprocess, "run", self._fake_run(calls, junit)):
                 got = self.cc.run_vitest(t.root, files, [])
             self.assertEqual(got, [])
@@ -432,27 +489,39 @@ class Vitest(unittest.TestCase):
             self.assertIn("--reporter=junit", argv)
             self.assertTrue(any(str(a).startswith("--outputFile=") for a in argv))
             self.assertEqual(argv[-1], files[0])
-            self.assertFalse(any("testTimeout" in str(a) for a in argv))
+            self.assertFalse(any("imeout" in str(a) for a in argv))
             self.assertEqual(pathlib.Path(kw["cwd"]).resolve(), t.root.resolve())
             self.assertEqual(kw["env"]["CI"], "1")
             self.assertEqual(kw["env"]["KANAME_CUT_HEAD"], "1")
+            self.assertNotIn("DATABASE_URL", kw["env"])
+            self.assertNotIn("DATABASE_URL_ADMIN", kw["env"])
+
+            def boom(root):
+                raise AssertionError("並びが空なのに部品を入れた")
+            calls.clear()
+            with mock.patch.object(self.cc, "install_deps", boom), \
+                    mock.patch.object(self.cc.subprocess, "run", self._fake_run(calls, junit)):
+                self.assertEqual(self.cc.run_vitest(t.root, [], []), [])
+            self.assertEqual(calls, [])
 
     def test_K1361_CH_023_vitest_judge(self) -> None:
-        """④ vitest の記録の判じ方：changes: を字で読む試験の赤（A）・changes: の物を指す読み込みの失敗（C）は実装待ちで数えない。
-        changes: を読まない赤（B）・Transform failed / SyntaxError（D）・記録に出ない試験（E）は、ファイルの名前つきで止める"""
+        """④ vitest の記録の判じ方：changes: を import で読む赤（A）・失敗の文の読み込みの指し先が changes: の物（C：試験は changes: を
+        字でも import でも指さない）は実装待ちで数えない。changes: を読まない赤（B）・changes: を読んでいても Transform failed / SyntaxError（D）・
+        記録に出ない試験（E）は、ファイルの名前つきで止める。まだ無いファイル（new-thing.ts）への import も道で比べて「読む」と数える"""
         f = {k: f"apps/api/test/k9-{k.lower()}.test.ts" for k in "ABCDE"}
         junit = "<testsuites>" + "".join(
             f'<testsuite name="{f[k]}" tests="1" failures="1"><testcase classname="{f[k]}" name="r">'
             f'<failure message="{msg}">{msg}</failure></testcase></testsuite>'
             for k, msg in (("A", "expected 1 to be 0"), ("B", "expected 1 to be 0"),
-                           ("C", "Failed to load url ../src/new-thing.ts (resolved id: ../src/new-thing.ts)"),
+                           ("C", "Failed to load url ./new-thing.ts (resolved id: ./new-thing.ts) in apps/api/src/index.ts"),
                            ("D", "Transform failed with 1 error: SyntaxError: Unexpected token"))) + "</testsuites>"
         with tempfile.TemporaryDirectory() as d:
             t = Tree(d)
+            t.write("apps/api/src/index.ts", 'export * from "./new-thing";\n')
             t.write(f["A"], 'import { x } from "../src/new-thing";\n')
             t.write(f["B"], 'import { readFileSync } from "node:fs";\n')
-            t.write(f["C"], 'import { y } from "../src/new-thing";\n')
-            t.write(f["D"], "export {};\n")
+            t.write(f["C"], 'import { y } from "../src/index";\n')
+            t.write(f["D"], 'import { x } from "../src/new-thing";\n')
             t.write(f["E"], "export {};\n")
             calls: list = []
             with mock.patch.object(self.cc, "install_deps", lambda root: None), \
@@ -464,23 +533,51 @@ class Vitest(unittest.TestCase):
             for k in "AC":
                 self.assertNotIn(f[k], text)
 
-    def test_K1361_CH_024_vitest_no_record_or_install(self) -> None:
-        """④ vitest が記録を出さない・部品を入れられない（install_deps が SystemExit）なら、落ちずに問題の 1 行を返す"""
+    def test_K1361_CH_024_vitest_cannot_run(self) -> None:
+        """④ vitest が記録を出さない・部品を入れられない（install_deps が SystemExit か OSError）・pnpm を起こせない（OSError）なら、
+        落ちずに問題の 1 行を返す"""
+        f = ["apps/api/test/k9-a.test.ts"]
         with tempfile.TemporaryDirectory() as d:
             t = Tree(d)
-            t.write("apps/api/test/k9-a.test.ts", "export {};\n")
+            t.write(f[0], "export {};\n")
             with mock.patch.object(self.cc, "install_deps", lambda root: None), \
                     mock.patch.object(self.cc.subprocess, "run", self._fake_run([], None)):
-                got = self.cc.run_vitest(t.root, ["apps/api/test/k9-a.test.ts"], [])
+                got = self.cc.run_vitest(t.root, f, [])
             self.assertEqual(len(got), 1)
             self.assertIn("記録", got[0])
+            for exc in (SystemExit("★ 部品を入れられない（pnpm install が 1）"), FileNotFoundError("pnpm")):
+                def boom(root, e=exc):
+                    raise e
+                with self.subTest(exc=repr(exc)), mock.patch.object(self.cc, "install_deps", boom):
+                    got = self.cc.run_vitest(t.root, f, [])
+                    self.assertEqual(len(got), 1)
+                    self.assertIn("部品を入れられない", got[0])
 
-            def boom(root):
-                raise SystemExit("★ 部品を入れられない（pnpm install が 1）")
-            with mock.patch.object(self.cc, "install_deps", boom):
+            def no_pnpm(argv, **kw):
+                raise FileNotFoundError("pnpm")
+            with mock.patch.object(self.cc, "install_deps", lambda root: None), mock.patch.object(self.cc.subprocess, "run", no_pnpm):
+                got = self.cc.run_vitest(t.root, f, [])
+            self.assertEqual(len(got), 1)
+            self.assertIn("起こせない", got[0])
+
+    def test_K1361_CH_030_timeouts(self) -> None:
+        """④ 時間切れ：run_python(根, 並び, 当て, timeout=…) は上限を超えた試験を赤と数え（changes: を読まなければ止める）、
+        「時間切れ」とファイルの名前を出す。run_vitest の vitest が時間切れ（TimeoutExpired）なら落ちずに「時間切れ」の 1 行"""
+        with tempfile.TemporaryDirectory() as d:
+            t = Tree(d)
+            t.write("scripts/ci/k9_slow_test.py", "import time\ntime.sleep(5)\n")
+            got = self.cc.run_python(t.root, ["scripts/ci/k9_slow_test.py"], [], timeout=1)
+            self.assertEqual(len(got), 1)
+            self.assertIn("時間切れ", got[0])
+            self.assertIn("scripts/ci/k9_slow_test.py", got[0])
+            t.write("apps/api/test/k9-a.test.ts", "export {};\n")
+
+            def slow(argv, **kw):
+                raise subprocess.TimeoutExpired(argv, 300)
+            with mock.patch.object(self.cc, "install_deps", lambda root: None), mock.patch.object(self.cc.subprocess, "run", slow):
                 got = self.cc.run_vitest(t.root, ["apps/api/test/k9-a.test.ts"], [])
             self.assertEqual(len(got), 1)
-            self.assertIn("部品を入れられない", got[0])
+            self.assertIn("時間切れ", got[0])
 
 
 class Whole(unittest.TestCase):
@@ -499,17 +596,25 @@ class Whole(unittest.TestCase):
                 self.assertIn("取り込み済み", r.stderr)
 
     def test_K1361_CH_026_all_at_once(self) -> None:
-        """①〜④ が全部赤なら、1 回で全部を出す（G68・K107-CS-032・KC5・字の検査の 4 つの見出しが出る）"""
+        """①〜④ が全部赤なら、1 回で全部を出す：赤の回は知らせ（実装待ち など）も標準出力の赤の前に出し、標準エラーには何も出さない。
+        cut-review が見せる「標準出力＋標準エラーの最後の 12 行」に、4 つの見出し [G68]・[K107-CS-032]・[KC5]・[字の検査] と
+        最後の行「cut_check head：赤 <N> 件」が全部入る"""
         with tempfile.TemporaryDirectory() as d:
             t = Tree(d)
             t.write("scripts/ci/canvas_field_gate.py", gate_stub(["  - K-9：正のモックが無い"], 1))
-            t.write("apps/api/test/k9-read.test.ts", ScopeMap.READER)
+            t.write("apps/api/test/x9-read.test.ts", ScopeMap.READER)
             t.write("scripts/ci/k9_x_test.py", py_fail())
-            t.ticket(screens=["S-9"], tests=["apps/api/test/k9-read.test.ts", "scripts/ci/k9_x_test.py"])
-            r = t.head("apps/api/test/k9-read.test.ts", "scripts/ci/k9_x_test.py")
+            t.write("scripts/ci/k9_wait_test.py", py_fail("scripts/ci/new_gate.py"))
+            tests = ["apps/api/test/x9-read.test.ts", "scripts/ci/k9_x_test.py", "scripts/ci/k9_wait_test.py"]
+            t.ticket(screens=["S-9"], tests=tests, changes=["scripts/ci/new_gate.py"])
+            r = t.head(*tests, "scripts/ci/new_gate.py")
             self.assertEqual(r.returncode, 1, out(r))
-            for w in ("G68", "K107-CS-032", "KC5", "字の検査"):
-                self.assertIn(w, r.stdout)
+            self.assertEqual(r.stderr, "")
+            last = "\n".join((r.stdout + r.stderr).strip().splitlines()[-12:])
+            for w in ("[G68]", "[K107-CS-032]", "[KC5]", "[字の検査]"):
+                self.assertIn(w, last)
+            self.assertRegex(last.splitlines()[-1], r"^cut_check head：赤 \d+ 件")
+            self.assertIn("実装待ち", r.stdout)
 
     def test_K1361_CH_027_scope_runs_head(self) -> None:
         """scope は head を先に流す：md の無い番号なら範囲の JSON を出さずに 1。--no-head なら今までどおり JSON を出して 0"""
