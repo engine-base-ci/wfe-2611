@@ -334,7 +334,8 @@ test("K1338-UI-010 入りの印はあるが session の口が答えない /ticke
   await open(page, "/tickets");
   await expect(page.locator("#k-main")).toBeAttached();
   await expect(welcome(page)).toHaveCount(0);
-  await page.unrouteAll({ behavior: "wait" });
+  // 答えない差し替えは終わらないので待たない（"wait" は走っている差し替えの終わりを待ち 60 秒で切れる）。cookie は最後の seen で 2 つとも見る
+  await page.unrouteAll({ behavior: "ignoreErrors" });
   await mockList(page);
   await mockShell(page);
   await page.route(/\/api\/auth-ext\/me$/, (r) =>
