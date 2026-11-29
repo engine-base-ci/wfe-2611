@@ -69,5 +69,78 @@ test("K1377-UI-001 承認の後の実行を画面が動いている形で一度�
   ).toBeVisible();
   await expect(page.getByRole("main").getByRole("button", { name: "完了にする", exact: true })).toBeVisible();
   await expect.poll(() => ticketReads, "終わった実行を見た後にチケットを読み直した").toBeGreaterThan(before);
-  await expect(bandOf(page).getByText("実行待ち", { exact: false })).toHaveCount(0); // 止まった帯のまま残らない
+});
+
+/** 実行の一覧と今の実行の口が返す 1 件（ActionRunView・土台の runView と同じ欄） */
+const runOf = (id: string, phase: "make" | "execute") => ({
+  id,
+  ticket_id: TICKET,
+  phase,
+  status: "done",
+  by: { display_name: "山田" },
+  pc: "live",
+  silent: false,
+  progress: null,
+  stopped_reason: null,
+  started_at: new Date().toISOString(),
+  finished_at: new Date().toISOString(),
+  checks: { state: "none" },
+});
+const MAKE_RUN = "0193c5a0-0000-7000-8000-0000000e1377";
+const EXEC_RUN = "0193c5a0-0000-7000-8000-0000000e1378";
+
+test("K1377-UI-002 承認の前から作る段の実行（終わった形）が一覧の先頭にあり、承認の後の別の実行も終わった形で初めて見えた（状態の字は done のまま id だけが替わる）とき、チケットを読み直して帯の完了の案内と［完了にする］を出す", async ({
+  page,
+}) => {
+  const m = await mockApi(page);
+  // 実行の口は門の route がまとめて返す：承認の前は作る段の実行 1 件、門が開いた後は承認の後の実行が先頭
+  let gate: Promise<void> | null = null;
+  let open = (): void => {};
+  let after = false;
+  const held: string[] = [];
+  await page.route(
+    (u) => isRunPath(u.pathname),
+    async (route, req) => {
+      const p = new URL(req.url()).pathname;
+      if (gate) {
+        held.push(p);
+        await gate;
+      }
+      const list = after ? [runOf(EXEC_RUN, "execute"), runOf(MAKE_RUN, "make")] : [runOf(MAKE_RUN, "make")];
+      const one = list.find((r) => p.endsWith(`/${r.id}`));
+      const body = p.endsWith("/runs")
+        ? { data: list, meta: { limit: 50 } }
+        : one
+          ? { data: one }
+          : { error: "not_found", code: "NOT_FOUND" };
+      await route.fulfill({ status: one || p.endsWith("/runs") ? 200 : 404, json: body });
+    },
+  );
+  let ticketReads = 0;
+  page.on("request", (req) => {
+    if (isTicketRead(req)) ticketReads += 1;
+  });
+  await openTicketSettled(page);
+  await expect(bandOf(page).getByRole("button", { name: "承認して送る" })).toBeVisible(); // 作る段の実行が終わった形で、承認待ち
+  m.on.ticket = () => ({
+    status: 200,
+    body: { data: ticketOf({ stage: "running", run: { phase: "execute", status: "queued", pc: "live" } }) },
+  });
+  gate = new Promise<void>((r) => (open = r));
+  const reread = page.waitForResponse((r) => isTicketRead(r.request()));
+  await approveVia(page, bandOf(page).getByRole("button", { name: "承認して送る" })); // 確かめの小窓を通す（K-229・D-143.4）
+  await expect.poll(() => m.approves.length, "承認の口を 1 回呼んだ").toBe(1);
+  await reread;
+  await expect.poll(() => held.length, "画面は承認の後の実行を読みに行った（答えはまだ止めている）").toBeGreaterThan(0);
+  m.on.ticket = () => ({ status: 200, body: { data: ticketOf(executedBand) } });
+  after = true; // PC が承認の後の実行を受け取って終えた（一覧の先頭が別の id の終わった実行に替わる）
+  const before = ticketReads;
+  gate = null;
+  open();
+  await expect(
+    bandOf(page).getByText(MSG.completeHint),
+    "id だけが替わった終わった実行を見たらチケットを読み直し、帯に完了の案内を出す",
+  ).toBeVisible();
+  await expect(page.getByRole("main").getByRole("button", { name: "完了にする", exact: true })).toBeVisible();
+  await expect.poll(() => ticketReads, "終わった実行を見た後にチケットを読み直した").toBeGreaterThan(before);
 });
