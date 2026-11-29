@@ -151,7 +151,7 @@ describe("K-1316 運営の人の本人確認の取り直し", () => {
       .slice(0, 12)
       .toLowerCase()}_k1316`;
     await h.admin.query(
-      `create function ${fn}() returns trigger language plpgsql as $$ begin if new.member_id::text = '${p.memberId}' then raise exception '試験で壊した' using errcode = 'XX000'; end if; return new; end $$`,
+      `create function ${fn}() returns trigger language plpgsql as $$ begin if new.member_id::text = '${p.memberId}' and new.kind_id in ('step_up', 'step_up_failed') then raise exception '試験で壊した' using errcode = 'XX000'; end if; return new; end $$`,
     );
     await h.admin.query(`create trigger ${fn} before insert on security_events for each row execute function ${fn}()`);
     try {
