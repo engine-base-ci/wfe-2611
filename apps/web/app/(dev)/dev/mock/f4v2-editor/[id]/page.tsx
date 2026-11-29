@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { GatedSuspense } from "@/components/k/hydration-gate";
 import { cookies } from "next/headers";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 import { LiveView } from "../live";
@@ -9,9 +9,9 @@ export default async function MockF4V2EditorState({ params }: { params: Promise<
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
     <div data-mock={id}>
-      <Suspense>
+      <GatedSuspense>
         <LiveView id={id} theme={theme} />
-      </Suspense>
+      </GatedSuspense>
     </div>
   );
 }

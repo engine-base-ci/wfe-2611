@@ -4,7 +4,8 @@
 // 確認のリンクの画面は、読んだ後に URL から手がかりを消してこのタブの中にだけ覚える（K-52・L3）。再読み込み・戻るで手がかりの無い URL に来たら、
 // 覚えた手がかりで同じ画面を出す（確定済み → ログイン中なら中へ）
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { GatedSuspense } from "@/components/k/hydration-gate";
 import { SignupWaiting } from "@/features/F1/sign-up";
 import { VerifyLink, readLinkToken } from "@/features/F1/verify-email";
 import { AuthLoading } from "@/features/F1/sign-up/auth-loading";
@@ -25,8 +26,8 @@ function VerifyEmailSwitch() {
 // useSearchParams は Suspense の中でしか使えない（本番ビルドの prerender で落ちる。dev では出ない）
 export default function VerifyEmailPage() {
   return (
-    <Suspense fallback={<AuthLoading />}>
+    <GatedSuspense fallback={<AuthLoading />}>
       <VerifyEmailSwitch />
-    </Suspense>
+    </GatedSuspense>
   );
 }

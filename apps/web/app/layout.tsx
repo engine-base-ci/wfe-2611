@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { legalValues } from "@kaname/config";
+import { HydrationGate } from "@/components/k/hydration-gate";
 import { Providers } from "@/components/providers";
 import { OpsContactProvider } from "@/features/F12/help/ops-contact";
 import { WEB_ENV } from "@/lib/env";
@@ -27,9 +28,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="ja" {...(theme ? { "data-theme": theme } : {})}>
       <body className="min-h-dvh antialiased">
         {api ? <link rel="preconnect" href={api} crossOrigin="anonymous" /> : null}
-        <Providers>
-          <OpsContactProvider email={legalValues().operator.email}>{children}</OpsContactProvider>
-        </Providers>
+        {/* 手当てが付くまで中を押せない門（K-1356・箱を作らない） */}
+        <HydrationGate>
+          <Providers>
+            <OpsContactProvider email={legalValues().operator.email}>{children}</OpsContactProvider>
+          </Providers>
+        </HydrationGate>
       </body>
     </html>
   );
