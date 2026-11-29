@@ -92,6 +92,14 @@ changes_ignore:
   - "packages/contracts/src/types.ts"
   - "packages/errors/src/catalog.ts"
   - "scripts/ci/ci_scope.json"
+  - "apps/web/app/icon.svg"
+  - "apps/web/app/favicon.ico"
+  - "apps/web/app/apple-icon.png"
+  - "apps/web/app/opengraph-image.png"
+  - "apps/web/app/opengraph-image.alt.txt"
+  - "apps/web/app/twitter-image.png"
+  - "apps/web/app/twitter-image.alt.txt"
+  - "04_design/logo/png-sources.json"
 # 本線が先に進んでいても、同じファイルを変えていなければ CI を流し直さずに取り込む（K-191・D-133.7）。
 # ぶつかってよいのは changes_ignore の物だけ：union の物は両方の行を残し、ほかは本線の版にして regen で作り直す
 catch_up:
