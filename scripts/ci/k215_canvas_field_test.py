@@ -4,12 +4,12 @@
   python3 scripts/ci/k215_canvas_field_test.py      行 ID は K215-CF-NNN（11_tickets/K-215.md の行の表と 1 対 1）
 
 当てるチケット（11_tickets/K-*.md の直下）：stage が「確認中」「完了」（取り込み済み）でなく、子を持たず、
-  頭の changes に apps/web/(app|features|components|styles)/ の道があるもの（D-143.5。screens・area では当てない・K-1353）
+  頭の changes に apps/web/(app|features|components|styles)/ の道があるもの（D-143.5。screens・area では当てない・K-1355）
 当てたチケット：
   ・頭の canvas: [<組の id>, …] が 1 つ以上。組は 04_design/fidelity.json に在り、組の owner がこのチケット（状態は組が持つ）
     全部の画面に効くチケット（トークン・土台の部品・速さ）は canvas: [全部の組]（入れた組を全部緑のまま保つ。ほかの id と混ぜない）
   ・逆向き：fidelity.json の組の owner が canvas を持つチケットなら、その canvas に組の id が在る
-  ・canvas: [] は正と数えない。canvas_none は読まない（K-1353。読まないことの行は scripts/ci/k1353_canvas_derive_test.py）
+  ・canvas: [] は正と数えない。canvas_none は読まない（K-1355。読まないことの行は scripts/ci/k1355_canvas_derive_test.py）
   ・今ある当てはまるチケットで canvas の無いものは台帳 scripts/ci/canvas_field_ledger.json に載せて通す。台帳は減らすだけ
 作りもののチケットは tempfile の中に作る。git には GIT_ で始まる環境の値を除いて渡す。
 """
@@ -102,7 +102,7 @@ class FieldTest(unittest.TestCase):
 
     def test_K215_CF_001_missing_canvas_is_red_by_any_trigger(self) -> None:
         """K215-CF-001 canvas が無いと 1 で番号を出す。当たるのは changes の apps/web/app・features・components（k・ui・shell）・styles のどれか 1 つ
-        （screens・area は当て方にしない・K-1353 で替えた。その緑は K1353-CG-005）。K-9 は組を持たない（逆向きの赤と混ぜない）"""
+        （screens・area は当て方にしない・K-1355 で替えた。その緑は K1355-CG-005）。K-9 は組を持たない（逆向きの赤と混ぜない）"""
         self.f.groups({"g3": "K-8"})
         cases = [{"screens": None, "area": "試験", "changes": f"[{d}x.tsx]"}
                  for d in ("apps/web/app/", "apps/web/features/F4/", "apps/web/components/k/", "apps/web/components/ui/",
@@ -149,7 +149,7 @@ class FieldTest(unittest.TestCase):
         self.f.ticket("K-9")
         self.f.ticket("K-7", stage="確認中", canvas=None)
         self.f.ticket("K-6", stage="完了", canvas=None)
-        self.f.ticket("K-5", canvas=None, changes="[apps/web/features/F4/x.tsx]")   # 子を持つ親：画面のコードがあっても当てない（K-1353）
+        self.f.ticket("K-5", canvas=None, changes="[apps/web/features/F4/x.tsx]")   # 子を持つ親：画面のコードがあっても当てない（K-1355）
         self.f.ticket("K-4", canvas="[全部の組]", parent="K-5")
         for tid, path in (("K-3", "scripts/ci/x.py"), ("K-2", "scripts/tickets/x.py"), ("K-1", "apps/web/lib/theme.ts"), ("K-10", "apps/web/tests/features/x.spec.ts")):
             self.f.ticket(tid, canvas=None, screens=None, area="試験", changes=f"[{path}]")
@@ -173,7 +173,7 @@ class FieldTest(unittest.TestCase):
         assert_red(self, self.f.run("--no-base"), "全部の組", "K-9")
 
     def test_K215_CF_013_empty_canvas_is_not_positive(self) -> None:
-        """K215-CF-013 canvas: [] は正と数えない（K-1353 で替えた・canvas_none は読まない）：changes が画面の試験だけなら 0。
+        """K215-CF-013 canvas: [] は正と数えない（K-1355 で替えた・canvas_none は読まない）：changes が画面の試験だけなら 0。
         changes に画面のコード（apps/web/app|features|components|styles。components は ui・shell も）があれば 1 で番号を出す"""
         tests_only = "[apps/web/tests/features/F5/x.spec.ts]"
         self.f.groups({"g3": "K-8"})
@@ -206,7 +206,7 @@ class DiffTest(unittest.TestCase):
 
     def test_K215_CF_015_no_positive_checks_actual_diff(self) -> None:
         """K215-CF-015 --ticket のチケットに正（空でない canvas か mock）が無いとき、分かれ目との実際の差分（git diff <分かれ目>...HEAD の名前）に
-        画面のコード（components/ui も）があれば 1 で番号とファイルを出す（K-1353 で canvas_none の時だけから替えた）。画面の試験だけの差分は 0。
+        画面のコード（components/ui も）があれば 1 で番号とファイルを出す（K-1355 で canvas_none の時だけから替えた）。画面の試験だけの差分は 0。
         --no-base・--ticket が無い・空（全部の回）は差分を見ない。canvas に組を書いたチケットは差分に画面のコードがあっても 0"""
         self.commit("apps/web/tests/features/F5/x.spec.ts")
         assert_green(self, self.f.run("--ledger-base-ref", "base", "--ticket", "K-9"))
@@ -251,7 +251,7 @@ class LedgerTest(unittest.TestCase):
                 assert_red(self, self.f.run("--no-base"), "着手した", "K-9")
 
     def test_K215_CF_010_ledger_cannot_grow(self) -> None:
-        """K215-CF-010 台帳のチケットは changes に画面のコードを持つ（当たる・K-1353）。分かれ目の台帳と同じ・減らしたなら 0。分かれ目に無いチケットを足すと 1 で番号を出す。
+        """K215-CF-010 台帳のチケットは changes に画面のコードを持つ（当たる・K-1355）。分かれ目の台帳と同じ・減らしたなら 0。分かれ目に無いチケットを足すと 1 で番号を出す。
         分かれ目に台帳が無い（台帳を入れる回）なら知らせて 0、ただし 27 行を超えれば 1。比べる版が読めない・比べ方の指定が無いと 1"""
         self.f.git("init", "-q")
         self.f.ticket("K-9", canvas=None, changes="[apps/web/features/F4/x.tsx]")
@@ -270,7 +270,7 @@ class LedgerTest(unittest.TestCase):
         assert_red(self, self.f.run(), "--ledger-base-ref")
 
     def test_K215_CF_010_first_ledger_has_cap(self) -> None:
-        """K215-CF-010 台帳のチケットは changes に画面のコードを持つ（当たる・K-1353）。分かれ目に台帳のファイルが無い回：27 行までは 0（知らせる）、28 行は 1"""
+        """K215-CF-010 台帳のチケットは changes に画面のコードを持つ（当たる・K-1355）。分かれ目に台帳のファイルが無い回：27 行までは 0（知らせる）、28 行は 1"""
         self.f.git("init", "-q")
         self.f.no_ledger()
         self.f.ticket("K-9", canvas=None, changes="[apps/web/features/F4/x.tsx]")
