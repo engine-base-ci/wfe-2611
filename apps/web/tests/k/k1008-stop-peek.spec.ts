@@ -7,6 +7,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { USER_PAIRS, USER_WIDTHS, matchUser, overflowX } from "./f12-user-match";
 import { err, mockHelp, statusTaka, type BandA, type HMock, type StatusA } from "./help-mock";
+import { shellOf, WS_A } from "./ops-answers";
 
 const NOW = new Date("2025-11-22T03:00:00Z");
 const GRANT = "0193c5a0-0000-7000-8000-00000000a001";
@@ -229,8 +230,19 @@ test("K1008-UI-008 「見るのをやめる」：closePeek を 1 回（DELETE /o
   const stopBtn = page.locator(".k-uh-peek-bar").getByRole("button", { name: "見るのをやめる", exact: true });
   await stopBtn.click();
   await expect(page.locator('.k-uh-peek-bar [role="alert"][data-code="E-PAGE-003"]')).toBeVisible();
+  // 移った先の運営の場所（/ops）が読む外枠の口と一覧の口を作り物で返す（K-1376）。本物の口は会社の人のセッションに 403 を返し、
+  //   外枠と一覧がすぐ /ops/login へ移すので、/ops は約 50ms しか無く toHaveURL が取りこぼす（段 v1.0.2 の全部の CI 46285224921）
+  const ops: string[] = [];
+  await page.route(/\/api\/v1\/ops\/(shell|workspaces)(\?|$)/, (route, req) => {
+    const path = new URL(req.url()).pathname;
+    ops.push(`${req.method()} ${path}`);
+    const data = path.endsWith("/shell") ? shellOf() : WS_A;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data }) });
+  });
   await stopBtn.click();
   await expect(page).toHaveURL(/\/ops$/);
+  await expect.poll(() => ops, "移った先で外枠の口を読んだ").toContain("GET /api/v1/ops/shell");
+  await expect(page, "外枠の口が読めたので運営のログインへ移らない").toHaveURL(/\/ops$/);
   expect(p.calls).toEqual([`DELETE /api/v1/ops/peeks/${GRANT}`, `DELETE /api/v1/ops/peeks/${GRANT}`]);
 });
 
