@@ -264,6 +264,11 @@ class LogoKitTest(unittest.TestCase):
         self.assertAlmostEqual(sc, 40 / 46, places=3)
         self.assertAlmostEqual(x + num["width"] * sc / 2, 110, delta=0.05, msg="名前の真ん中が x=110 でない")
         self.assertAlmostEqual(y + num["baseline"] * sc, 208, delta=0.05, msg="名前の基線が y=208 でない")
+        d = re.search(r'export const WORD = \{[\s\S]*?\bd:\s*"([^"]+)"', ts).group(1)
+        path = re.search(r'<path\b[^>]*data-part="word"[^>]*/?>', anim)
+        self.assertIsNotNone(path, "welcome-animation.svg に名前の path が無い")
+        self.assertIn(f'transform="{wel.group(3)}"', path.group(0), "ようこその名前が WELCOME.word で置かれていない")
+        self.assertIn(f'd="{d}"', path.group(0), "ようこその名前の線が WORD.d でない")
 
     def test_K1335_KIT_014_token_names_for_parts(self) -> None:
         """部品が読むトークンの名前（K-1336・K-1337・K-1338）：k-tokens.css の --k-c-brand-* と、1 巡の長さ --k-brand-welcome-cycle が下絵どおり 7.6 秒"""
@@ -274,6 +279,20 @@ class LogoKitTest(unittest.TestCase):
             self.assertRegex(css, rf"{re.escape(k)}:\s*{v};", k)
         w = WELCOME_CSS.read_text(encoding="utf-8")
         self.assertRegex(w, r":root\s*\{\s*--k-brand-welcome-cycle:\s*7\.6s;?\s*\}")
+
+    def test_K1335_KIT_015_generated_check_and_prettier_ignore(self) -> None:
+        """作り手の 2 つの出力は生成物の検査の checked_elsewhere に KIT-002 として載り（F3 にしない）、generators に無い。brand-shapes は整形の外"""
+        import json
+        cat = json.loads((ROOT / "scripts" / "ci" / "generated.json").read_text(encoding="utf-8"))
+        two = {"apps/web/components/k/brand-shapes.generated.ts", "apps/web/styles/brand-welcome.generated.css"}
+        hits = [c for c in cat.get("checked_elsewhere", []) if two & set(c.get("outputs", []))]
+        self.assertEqual(len(hits), 1, "checked_elsewhere に 2 つを持つ項目がちょうど 1 つ")
+        self.assertEqual(set(hits[0]["outputs"]), two)
+        self.assertIn("K1335-KIT-002", hits[0].get("by", ""))
+        outs = {o for g in cat["generators"] for o in g.get("outputs", [])}
+        self.assertFalse(two & outs, "作り直しに fontTools が要るので generators に載せない")
+        lines = [ln.strip() for ln in (ROOT / ".prettierignore").read_text(encoding="utf-8").splitlines()]
+        self.assertIn("apps/web/components/k/brand-shapes.generated.ts", lines)
 
     def test_K1335_KIT_009_ci_wiring_and_pinned_parts(self) -> None:
         """G65 の置き場に 1 行。CI の部品に fonttools と brotli が版の固定で在る"""
