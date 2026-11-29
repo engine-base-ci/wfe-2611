@@ -106,6 +106,12 @@ const CHOICE_OPS: ChoicePage = {
   path: "/dev/k/choice-ops?part=field",
   source: `${DEV}/k/choice-ops/page.tsx`,
 };
+/** K-1314 が作る開発用の頁：お知らせを書く面（NoticeWriteView）を空の形（誰に＝全員・プランと組の四角は押せない形）で描く（置き場の f12-ops2 は NoticeNewPage を live 無しで描き、NoticeWriteView を描かないため） */
+const CHOICE_NOTICE: ChoicePage = {
+  kind: "page",
+  path: "/dev/k/choice-notice",
+  source: `${DEV}/k/choice-notice/page.tsx`,
+};
 /** 直書きの検査の当たりの 49 ファイル（本線 b05d95102c・スキルの 2026-11-29 の版で 95 か所）と Bridge の窓（例外・部品と同じ形で書く） */
 export const CHOICE_FILES: Record<string, ChoiceFile> = {
   [`${W}components/k/search-field.tsx`]: {
@@ -205,7 +211,7 @@ export const CHOICE_FILES: Record<string, ChoiceFile> = {
   [`${W}features/F12/ops2/notice-write-view.tsx`]: {
     mark: "f12-notice-write",
     leaf: "K-1314",
-    pages: [mock("f12-ops2")],
+    pages: [CHOICE_NOTICE],
   },
   [`${W}features/F12/ops2/template-item-dialog.tsx`]: {
     mark: "f12-template-item",
