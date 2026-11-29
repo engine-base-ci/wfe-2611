@@ -485,6 +485,8 @@ jobs:
     env:
       WEB_PART: ${{{{ matrix.part }}}}
       WEB_SHARDS: ${{{{ {SO}.web_shards || '1' }}}}
+      # 流す前と赤のファイルの後に、組の中で立てた画面と口に届くかを見る（落ちていれば台の赤 1 つで止める・scripts/ci/web_infra.py・K-1359）
+      WEB_PROBE: '1'
 {WEB_BUILD_ENV}      # 押す・入れるの待ちの上限（apps/web/playwright.config.ts の actionTimeout）。expect と同じ 15 秒：押せない部品で 60 秒待たない（K-1304）
       PW_ACTION_TIMEOUT: '15000'
     steps:
