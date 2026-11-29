@@ -443,7 +443,9 @@ function CustomPairs({ all, errors }: { all: boolean; errors: CustomErrors }) {
             </fieldset>
           </Pair>
           <Pair name="原本の郵送">
-            <Checkbox data-choice="f4-doc-views">原本を郵送する</Checkbox>
+            <Checkbox className="k-f4d-check" data-choice="f4-doc-views">
+              原本を郵送する
+            </Checkbox>
           </Pair>
           <Pair name="社内メモ" full>
             <TextArea label="社内メモ" name="t7" rows={2} description="社内だけで共有する補足" value="" readOnly />

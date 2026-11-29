@@ -1,7 +1,7 @@
 "use client";
 // 会社の項目の入力（K-569・7 つの型）。組み立ては下絵（features/F4/doc/views.tsx の CustomPairs・create-views.tsx の RequiredTypes）と同じ：
 //   文字・数・日付・選ぶは components/k の部品（説明は .k-desc）。複数選ぶは fieldset.k-f4d-multi（見出し legend.k-f4d-sr・説明 p.k-f4d-hint）。
-//   複数選ぶ・チェックの四角は共通の部品 Checkbox（K-1310）で、チェックの箱の横の字は説明（無ければ項目の名前）。誤りがあるとき、複数選ぶ・チェックは説明の代わりに p.k-err。
+//   複数選ぶ・チェックの四角は共通の部品 Checkbox（K-1310）で、チェックの箱（label.k-f4d-check）の横の字は説明（無ければ項目の名前）。誤りがあるとき、複数選ぶ・チェックは説明の代わりに p.k-err。
 //   見た目は doc.css のクラスだけを使う（新しい見た目は書かない）
 import type { KeyboardEvent } from "react";
 import { Checkbox, Select, TextArea, TextField } from "@/components/k";
@@ -120,6 +120,7 @@ export function CustomInput(p: CustomInputProps) {
     case "check": {
       const box = (
         <Checkbox
+          className="k-f4d-check"
           data-choice="f4-custom-input"
           checked={value === true}
           disabled={disabled}

@@ -135,7 +135,9 @@ export function RequiredTypes() {
       </Pair>
       <Pair name="原本の郵送" required>
         <div className="k-f4d-reqrow">
-          <Checkbox data-choice="f4-doc-create">原本を郵送する</Checkbox>
+          <Checkbox className="k-f4d-check" data-choice="f4-doc-create">
+            原本を郵送する
+          </Checkbox>
           <p className="k-err" role="alert">{`原本の郵送${NEED.check}`}</p>
         </div>
       </Pair>
