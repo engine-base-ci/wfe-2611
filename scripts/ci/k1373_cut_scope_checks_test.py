@@ -74,13 +74,20 @@ class HeadProblems(unittest.TestCase):
         self.assertEqual(self.t.problems("K-63", ["apps/web/lib/x.ts"]), [])
 
     def test_K1373_CS_003_wrong_positive_is_red(self) -> None:
-        """K1373-CS-003 正の中身の誤り（無い状態の id・ほかの持ち主の組）も canvas_field_gate と同じく 1 件以上で、その id を出す"""
+        """K1373-CS-003 正の中身の誤り（無い状態の id・ほかの持ち主の組）も canvas_field_gate と同じ順（mock → 空でない canvas → 当てて正が無い）で 1 件以上・その id を出す。
+        画面のコードを持たないチケットの mock の誤りも赤・台帳のチケットは未着手のあいだ正が無くても 0"""
         self.t.ticket("K-64", mock="[m9]", changes="[apps/web/features/F1/a.tsx]")
         got = self.t.problems("K-64", [])
         self.assertTrue(got and any("m9" in g for g in got), got)
         self.t.ticket("K-65", canvas="[g1]", changes="[apps/web/features/F1/a.tsx]")
         got = self.t.problems("K-65", [])
         self.assertTrue(got and any("g1" in g for g in got), got)
+        self.t.ticket("K-69", mock="[m9]", changes="[scripts/x.py]")   # 画面のコードを持たなくても、mock を書けば中身を見る（G68 と同じ順）
+        got = self.t.problems("K-69", [])
+        self.assertTrue(got and any("m9" in g for g in got), got)
+        self.t.write("scripts/ci/canvas_field_ledger.json", json.dumps({"_doc": "試し", "entries": [{"ticket": "K-70", "reason": "前からあるチケット"}]}, ensure_ascii=False))
+        self.t.ticket("K-70", changes="[apps/web/features/F1/a.tsx]")   # 台帳のチケットは未着手のあいだ正が無くても通す
+        self.assertEqual(self.t.problems("K-70", []), [])
 
     def test_K1373_CS_004_unknown_screen_api_choke(self) -> None:
         """K1373-CS-004 screens の無い画面（v1 に無い）・apis の無い口・choke_points の C9 を 1 件ずつ出し（KC5 と同じ）、在る物（login・signIn・C1）は出さない"""
@@ -94,36 +101,42 @@ class HeadProblems(unittest.TestCase):
 
     def test_K1373_CS_005_reading_test_needs_scope_registration(self) -> None:
         """K1373-CS-005 運ぶ試験（tests:・carry: の物）がファイルを読むのに地図（reads_ok・data_links）に無く、changes: に
-        scripts/ci/ci_scope.d/<ID>.json が無いと、その試験の道と ci_scope.d を出す 1 件。地図に在る試験・読まない試験は 0"""
+        scripts/ci/ci_scope.d/<ID>.json が無いと、その試験の道と ci_scope.d を出す 1 件。地図に在る試験・読まない試験・CI の検査の範囲の外（scripts/ci の py の試験）は 0"""
         self.t.write("apps/web/test/k67.test.ts", READS)
         self.t.write("apps/web/test/known.test.ts", READS)
         self.t.write("apps/api/test/linked.test.ts", READS)
         self.t.write("apps/web/test/plain.test.ts", "export const a = 1;\n")
+        self.t.write("scripts/ci/k67_x_test.py", 'import subprocess\nsubprocess.run(["readFileSync"])\n')
         self.t.ticket("K-67", tests="[apps/web/test/k67.test.ts]", changes="[scripts/x.py]")
         got = self.t.problems("K-67", ["scripts/x.py", "apps/web/test/k67.test.ts", "apps/web/test/known.test.ts",
-                                       "apps/api/test/linked.test.ts", "apps/web/test/plain.test.ts"])
+                                       "apps/api/test/linked.test.ts", "apps/web/test/plain.test.ts", "scripts/ci/k67_x_test.py"])
         self.assertEqual(len(got), 1, got)
         self.assertIn("apps/web/test/k67.test.ts", got[0])
         self.assertIn("scripts/ci/ci_scope.d/K-67.json", got[0])
 
     def test_K1373_CS_006_registration_must_name_the_test(self) -> None:
-        """K1373-CS-006 changes: に scripts/ci/ci_scope.d/K-68.json があり、チケットの文が reads_ok にその試験の道を書いていれば 0。
-        ci_scope.d はあるのに文にその試験の道が無ければ 1 件（作り手が載せ忘れる）"""
+        """K1373-CS-006 changes: に scripts/ci/ci_scope.d/K-68.json があり、チケットの文の ci_scope.d/K-68.json を書いた行にその試験の道があれば 0。
+        その行に道が無ければ（別の節にだけ道がある）1 件（作り手が載せ忘れる）"""
         self.t.write("apps/web/test/k68.test.ts", READS)
         files = ["scripts/ci/ci_scope.d/K-68.json", "apps/web/test/k68.test.ts"]
         body = '## 実施事項\n\n| CI の範囲の地図 | `{"reads_ok": {"apps/web/test/k68.test.ts": "11_tickets を読む"}}` |\n'
         self.t.ticket("K-68", body=body, tests="[apps/web/test/k68.test.ts]", changes="[scripts/ci/ci_scope.d/K-68.json]")
         self.assertEqual(self.t.problems("K-68", files), [])
-        self.t.ticket("K-68", body="## 実施事項\n\n地図を足す\n", tests="[apps/web/test/k68.test.ts]", changes="[scripts/ci/ci_scope.d/K-68.json]")
+        body2 = "## 目的\n\napps/web/test/k68.test.ts で確かめる\n\n## 実施事項\n\n| CI の範囲の地図 | scripts/ci/ci_scope.d/K-68.json を足す |\n"
+        self.t.ticket("K-68", body=body2, tests="[apps/web/test/k68.test.ts]", changes="[scripts/ci/ci_scope.d/K-68.json]")
         got = self.t.problems("K-68", files)
         self.assertEqual(len(got), 1, got)
         self.assertIn("apps/web/test/k68.test.ts", got[0])
 
     def test_K1373_CS_007_missing_ticket_is_red(self) -> None:
-        """K1373-CS-007 11_tickets にチケットの md が無ければ「無い」の 1 件（黙って 0 件にしない）"""
+        """K1373-CS-007 11_tickets にチケットの md が無ければ「無い」の 1 件。読む物（fidelity.json など）が無い・壊れていれば「読めない」と道を書いた件（落ちて Traceback にしない・黙って 0 件にしない）"""
         got = self.t.problems("K-404", [])
         self.assertEqual(len(got), 1, got)
         self.assertIn("K-404", got[0])
+        self.t.ticket("K-60", changes="[apps/web/features/F1/a.tsx]")
+        (self.t.root / "04_design/fidelity.json").unlink()
+        got = self.t.problems("K-60", [])
+        self.assertTrue(got and any("読めない" in g and "fidelity.json" in g for g in got), got)
 
 
 class Cli(unittest.TestCase):
