@@ -94,6 +94,15 @@ const CHOICE_F7: ChoicePage = {
   path: "/dev/k/choice-f7",
   source: `${DEV}/k/choice-f7/page.tsx`,
 };
+/** K-1311 が作る開発用の頁：承認の確かめの小窓のチェックの無い確認項目（ApprovePending）を、承認の 1 件の答え（チェックの無い確認項目 2 行）を
+ *  React Query の控え（鍵 ["k63", "approval", <id>]）に先に入れて描く（口は呼ばない）。置き場の f5 は more の自前の小窓を描き ApprovePending を描かず、
+ *  本番の組 approve-modal は確認項目が 0 件の答えで開くので、どこにも四角が出ないため（段 PM-choice の全部の CI 46258018556 の K1311-UI-002 の赤） */
+const CHOICE_F5: ChoicePage = {
+  kind: "page",
+  path: "/dev/k/choice-f5",
+  source: `${DEV}/k/choice-f5/page.tsx`,
+  wait: ".k-more-pending",
+};
 /** 確認項目の欄の置き場（K-450・在る）の作る面に 2 行（行の頭の四角は字の無い印） */
 const F4_SPECS: ChoicePage = {
   kind: "page",
@@ -175,11 +184,18 @@ export const CHOICE_FILES: Record<string, ChoiceFile> = {
   [`${W}features/F5/approve-complete/return-dialog.tsx`]: {
     mark: "f5-return",
     leaf: "K-1311",
-    pages: [mock("f5"), { kind: "fid", id: "return-modal" }],
+    // 置き場の f5 の差し戻しの小窓は more の自前の物（ReturnMoreDialog）で、このファイルは描かない。本番の組 return-modal で数える
+    pages: [{ kind: "fid", id: "return-modal" }],
   },
-  [`${W}features/F5/checks/approve-pending.tsx`]: { mark: "f5-approve-pending", leaf: "K-1311", pages: [mock("f5")] },
+  // 本番の小窓の差し込み（承認の 1 件にチェックの無い確認項目が在るときだけ描く）。置き場の f5 にも本番の組にも出ないので開発用の頁で数える
+  [`${W}features/F5/checks/approve-pending.tsx`]: { mark: "f5-approve-pending", leaf: "K-1311", pages: [CHOICE_F5] },
   [`${W}features/F5/more/choice.tsx`]: { mark: "f5-more-choice", leaf: "K-1311", pages: [mock("f5")] },
-  [`${W}features/F5/more/fills/queue-bulk.tsx`]: { mark: "f5-queue-bulk", leaf: "K-1311", pages: [mock("f5")] },
+  // 承認待ちの頁の差し込み（頭と行の四角）。置き場の f5 は more の自前の表（QueueTable・BulkBar）を描くので、本番の組 approvals で数える
+  [`${W}features/F5/more/fills/queue-bulk.tsx`]: {
+    mark: "f5-queue-bulk",
+    leaf: "K-1311",
+    pages: [{ kind: "fid", id: "approvals" }],
+  },
   [`${W}features/F5/room/proposal.tsx`]: { mark: "f5-room-proposal", leaf: "K-1311", pages: [mock("f5")] },
   [`${W}features/F7/delete/delete-dialogs.tsx`]: { mark: "f7-delete", leaf: "K-1311", pages: [mock("f7")] },
   [`${W}features/F7/due/due-popover.tsx`]: { mark: "f7-due", leaf: "K-1311", pages: [CHOICE_F7] },
