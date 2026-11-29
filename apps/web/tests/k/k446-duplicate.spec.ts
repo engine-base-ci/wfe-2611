@@ -407,10 +407,10 @@ test("K446-UI-016 入力：打ち終わって 1 回だけ一覧の口（q・view
   expect(s.calls.map((q) => [q.get("q"), q.get("view"), q.get("limit")])).toEqual([["請求書", "all", "20"]]);
   const items = pickDlg(page).getByRole("radio");
   await expect(items).toHaveCount(3);
-  await expect(items.nth(0)).toContainText("セイコー様へ 11月分の請求書を送る");
-  await expect(items.nth(0)).toContainText("営業 ・ 完了 ・ 期限 11/01");
-  await expect(items.nth(1)).toContainText("営業 ・ 完了 ・ 期限 10/01");
-  await expect(items.nth(2)).toContainText("経理 ・ 完了 ・ 期限 10/25");
+  await expect(items.nth(0).locator("xpath=ancestor::label[1]")).toContainText("セイコー様へ 11月分の請求書を送る");
+  await expect(items.nth(0).locator("xpath=ancestor::label[1]")).toContainText("営業 ・ 完了 ・ 期限 11/01");
+  await expect(items.nth(1).locator("xpath=ancestor::label[1]")).toContainText("営業 ・ 完了 ・ 期限 10/01");
+  await expect(items.nth(2).locator("xpath=ancestor::label[1]")).toContainText("経理 ・ 完了 ・ 期限 10/25");
   await search(page).fill("存在しない題名");
   await expect(pickDlg(page).getByRole("status")).toHaveText(
     "「存在しない題名」に合うチケットがありません。番号か題名の一部で探してください",

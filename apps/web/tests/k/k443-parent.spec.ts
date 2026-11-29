@@ -148,11 +148,11 @@ test("K443-UI-002 入力：打ち終わってから一覧の口を q・view=all�
   expect(l.calls.map((q) => [q.get("q"), q.get("view"), q.get("limit")])).toEqual([["保守", "all", "20"]]);
   const items = dlg(page).getByRole("radio");
   await expect(items).toHaveCount(3);
-  await expect(items.nth(0)).toContainText("EG-124");
-  await expect(items.nth(0)).toContainText("【親】セイコー様 保守契約の更新");
-  await expect(items.nth(0)).toContainText("営業 ・ 作業中");
-  await expect(items.nth(1)).toContainText("営業 ・ 完了");
-  await expect(items.nth(2)).toContainText("受託開発 ・ 作業中");
+  await expect(items.nth(0).locator("xpath=ancestor::label[1]")).toContainText("EG-124");
+  await expect(items.nth(0).locator("xpath=ancestor::label[1]")).toContainText("【親】セイコー様 保守契約の更新");
+  await expect(items.nth(0).locator("xpath=ancestor::label[1]")).toContainText("営業 ・ 作業中");
+  await expect(items.nth(1).locator("xpath=ancestor::label[1]")).toContainText("営業 ・ 完了");
+  await expect(items.nth(2).locator("xpath=ancestor::label[1]")).toContainText("受託開発 ・ 作業中");
 });
 
 test("K443-UI-003 入力（表記ゆらぎ・長さ）：全角と前後の空白を入れても候補が出て、口へは前後の空白を除いた字を送る。101 字目からは入らず、口へ送る q は 100 字まで", async ({
