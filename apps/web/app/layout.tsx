@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { legalValues } from "@kaname/config";
 import { Providers } from "@/components/providers";
 import { OpsContactProvider } from "@/features/F12/help/ops-contact";
+import { ShellHost } from "@/features/F4/create-ticket/shell-host";
 import { WEB_ENV } from "@/lib/env";
 import { apiPreconnect } from "@/lib/preconnect";
 import { THEME_COOKIE, parseTheme, themeAttr } from "@/lib/theme";
@@ -11,7 +12,8 @@ import { THEME_COOKIE, parseTheme, themeAttr } from "@/lib/theme";
 import "@fontsource-variable/noto-sans-jp";
 import "./globals.css";
 
-// html／body の土台と Provider（API・認証）。枠（サイドバー・第2ナビ・下タブ）は各画面が AppShell で組む（枠は導出：D-065）
+// html／body の土台と Provider（API・認証）。枠（サイドバー・第2ナビ・下タブ）は導出（D-065）：社内の外枠は道の表に在る道ならここ 1 か所の ShellHost が描き、
+//   頁が替わっても外枠を残して中身だけ替える（K-1341）。表に無い道は各画面が自分で組む
 //   見た目（システム・明るい・暗い・D-128.55）は cookie から読んで <html data-theme> に付ける（スクリプトを差し込まない）
 //   運営の宛先（設定の legalValues().operator.email）はここで読み、止められた画面に渡す（K-1008・画面に直書きしない）
 export const metadata: Metadata = { title: "Kaname", description: "Kaname ── 目標を配り、自分のAIと回す" };
@@ -28,7 +30,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body className="min-h-dvh antialiased">
         {api ? <link rel="preconnect" href={api} crossOrigin="anonymous" /> : null}
         <Providers>
-          <OpsContactProvider email={legalValues().operator.email}>{children}</OpsContactProvider>
+          <OpsContactProvider email={legalValues().operator.email}>
+            <ShellHost>{children}</ShellHost>
+          </OpsContactProvider>
         </Providers>
       </body>
     </html>

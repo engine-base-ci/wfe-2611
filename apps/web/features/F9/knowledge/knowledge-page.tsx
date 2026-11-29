@@ -8,7 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Doc } from "@kaname/contracts";
 import { Button, Empty, Loading, useNotify } from "@/components/k";
-import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { useMyRoles } from "@/lib/auth/role";
 import { NAV } from "@/lib/nav";
 import { AdminMain } from "./admin-main";
@@ -155,9 +155,9 @@ export function KnowledgePage({ pageId }: { pageId?: string }) {
       : crumbsOf(pageId ? page.data : undefined).map((label) => ({ label }))),
   ];
   return (
-    <TicketShell screen="knowledge" crumbs={crumbs}>
+    <ShellFrame screen="knowledge" crumbs={crumbs}>
       {allowed === false ? <Forbidden /> : <KnowledgeBody pageId={pageId} ready={allowed === true} />}
-    </TicketShell>
+    </ShellFrame>
   );
 }
 

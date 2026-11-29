@@ -1,12 +1,13 @@
-// 道の表（K-1341・K-1342）：道の形 → 外枠の今いる項目（screen）。根の ShellHost がこの表で外枠を描く道を決める。
-// 書き方は 1 行 1 組（K1341-SITE-003・K1342-SITE-002 が字で読む）。道の形は lib/routes.ts と同じ（/tickets/:id）。
-// 入る前の /help と運営の /ops は入れない（頁が今までどおり外枠を自分で描く・または描かない）。
-import type { TicketShellProps } from "@/features/F4/create-ticket/ticket-shell";
+// 社内の外枠を根の 1 か所（ShellHost）に置く道の表（K-1341）。道の形 → 外枠の今いる項目（screen）。
+//   ここに在る道では、外枠（TicketShell）を根の ShellHost が描き、頁が替わっても外枠の要素は残す（中身だけ替える）。
+//   ここに無い道では、頁の部品が今までどおり自分で外枠を描く（開発用の見本の頁・入る前の /help・運営の場所）。
+//   道の形は lib/routes.ts と同じ書き方（:id は 1 つの区切り）。道は頁のファイル（apps/web/app/**/page.tsx）から写した。
+//   1 行 1 組の並び（K1341-SITE-003・K1342-SITE-002 が字で読む）。K-1341 の 13 組の後ろに K-1342 の 14 組
+import type { TicketShellProps } from "./ticket-shell";
 
-type Screen = TicketShellProps["screen"];
+export type ShellScreen = TicketShellProps["screen"];
 
-export const SHELL_FRAMES: readonly (readonly [string, Screen])[] = [
-  // K-1341（前半の 11 画面）
+export const SHELL_FRAMES: readonly (readonly [string, ShellScreen])[] = [
   ["/tickets", "tickets"],
   ["/tickets/:id", "tickets"],
   ["/tickets/:id/versions", "tickets"],
@@ -16,10 +17,10 @@ export const SHELL_FRAMES: readonly (readonly [string, Screen])[] = [
   ["/ai/talk", "clone-chat"],
   ["/setup/bridge", "bridge-setup"],
   ["/settings/credentials", "credentials"],
+  ["/mfa-setup", "mfa-setup"],
   ["/knowledge", "knowledge"],
   ["/knowledge/:id", "knowledge"],
   ["/workspace/ticket-settings", "masters"],
-  ["/mfa-setup", "mfa-setup"],
   // K-1342（残りの 11 画面）
   ["/account", "account"],
   ["/notifications", "account"],
@@ -37,17 +38,19 @@ export const SHELL_FRAMES: readonly (readonly [string, Screen])[] = [
   ["/settings/template-updates", "masters"],
 ];
 
-/** 道の形（:id）の 1 区切りがどの値にも合う照らし方 */
-function matches(pattern: string, pathname: string): boolean {
-  const want = pattern.split("/");
-  const got = pathname.replace(/\/+$/, "").split("/");
-  if (want.length !== got.length) return false;
-  return want.every((seg, i) => seg.startsWith(":") || seg === got[i]);
-}
+const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** 道の形 → 照らす正規表現（:id は 1 つの区切り・末尾の / は 1 つまで許す） */
+const MATCHERS: readonly (readonly [RegExp, ShellScreen])[] = SHELL_FRAMES.map(([route, screen]) => {
+  const body = route
+    .split("/")
+    .map((part) => (part.startsWith(":") ? "[^/]+" : escape(part)))
+    .join("/");
+  return [new RegExp(`^${body}/?$`), screen] as const;
+});
 
 /** 今の道の外枠の今いる項目。表に無い道は null（ShellHost は外枠を描かない） */
-export function frameOf(pathname: string): Screen | null {
-  const path = pathname === "" ? "/" : pathname;
-  const hit = SHELL_FRAMES.find(([pattern]) => matches(pattern, path));
-  return hit ? hit[1] : null;
+export function frameOf(pathname: string | null | undefined): ShellScreen | null {
+  if (!pathname) return null;
+  for (const [re, screen] of MATCHERS) if (re.test(pathname)) return screen;
+  return null;
 }

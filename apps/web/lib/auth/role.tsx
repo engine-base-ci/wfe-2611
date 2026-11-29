@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { me } from "@/lib/auth/ext";
 import { useSession } from "@/lib/auth/session";
 import { FALLBACKS, NAV, type ScreenId } from "@/lib/nav.legacy";
+import { NoShell } from "@/features/F4/create-ticket/shell-host";
 import { pendingRoute } from "@/lib/pending-route";
 
 /** members.role_id（owner／staff／viewer／ops）→ 画面の役割（R1〜R6） */
@@ -47,19 +48,22 @@ export function RequireRole({ screen, children }: { screen: ScreenId; children: 
   const allowed = NAV.screens[screen]?.roles ?? [];
   if (roles === undefined) return <p className="p-8 text-[13.5px] text-[var(--on-sv)]">確かめています</p>;
   if (allowed.length && !roles.some((r) => allowed.includes(r)))
+    // 外枠を描かない分かれ道（今の形のまま）：根の外枠の置き場に「この道では外枠なし」を伝える（K-1341）
     return (
-      <main className="mx-auto max-w-2xl px-4 py-20" data-state="forbidden">
-        <h1 className="text-h1 font-bold tracking-[-0.015em]">{FALLBACKS.forbidden.title}</h1>
-        <p className="mt-2 text-[14px] leading-[1.8]">
-          この画面は「{NAV.screens[screen]?.name}」です。いまの権限では開けません。見える画面へ戻ります。
-        </p>
-        <Link
-          href={isGuest ? pendingRoute(GUEST_HOME, "K-911") : pendingRoute(FALLBACKS.forbidden.back, "T-U-13")}
-          className="mt-6 inline-flex"
-        >
-          <Button>見える画面へ</Button>
-        </Link>
-      </main>
+      <NoShell>
+        <main className="mx-auto max-w-2xl px-4 py-20" data-state="forbidden">
+          <h1 className="text-h1 font-bold tracking-[-0.015em]">{FALLBACKS.forbidden.title}</h1>
+          <p className="mt-2 text-[14px] leading-[1.8]">
+            この画面は「{NAV.screens[screen]?.name}」です。いまの権限では開けません。見える画面へ戻ります。
+          </p>
+          <Link
+            href={isGuest ? pendingRoute(GUEST_HOME, "K-911") : pendingRoute(FALLBACKS.forbidden.back, "T-U-13")}
+            className="mt-6 inline-flex"
+          >
+            <Button>見える画面へ</Button>
+          </Link>
+        </main>
+      </NoShell>
     );
   return <>{children}</>;
 }

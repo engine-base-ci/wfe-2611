@@ -3,6 +3,7 @@
 //   鈴を押すと開き、もう一度押すと閉じる。開いている間だけ箱（NoticeLive）を置く＝開くたびに一覧を 1 回読む。
 //   箱の部品は鈴を最初に押したときに読む（動的 import・画面の JS を増やさない）。ログイン前（enabled が false）は鈴を押せない形のまま
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import { useCallback, useState, type ReactNode } from "react";
 import { focusBell } from "./notice-focus";
 
@@ -24,6 +25,13 @@ const NoticeLive = dynamic(() => import("./notice-live").then((m) => m.NoticeLiv
 
 export function useNoticeSlot({ unread, enabled }: NoticeSlotInput): NoticeSlotState {
   const [open, setOpen] = useState(false);
+  // 外枠は道が替わっても残る（K-1341）。押す・戻る・進むのどれで移っても箱を閉じる（描きの中で合わせる・焦点は動かさない）
+  const path = usePathname();
+  const [openedAt, setOpenedAt] = useState(path);
+  if (openedAt !== path) {
+    setOpenedAt(path);
+    setOpen(false);
+  }
   const toggle = useCallback(() => setOpen((v) => !v), []);
   const close = useCallback((focus: boolean) => {
     setOpen(false);

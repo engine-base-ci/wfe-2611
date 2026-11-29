@@ -19,7 +19,8 @@ import { TICKET_KINDS_KEY } from "../items/use-ticket-fields";
 import { CreateHead } from "./create-head";
 import { CreateTicket, seedParent, type Choices, type CreateSeed, type KindChoice } from "./create-ticket";
 import { readDraftList } from "./draft";
-import { ONCE, TicketShell, fetchScopes } from "./ticket-shell";
+import { ONCE, fetchScopes } from "./ticket-shell";
+import { ShellFrame } from "./shell-host";
 
 /** 失敗を答えの形にする（同時に呼んだ口のうち、どれが落ちても残りを待ってから順に見る） */
 const settle = <T,>(p: Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: unknown }> =>
@@ -120,13 +121,13 @@ export function TicketsPage({ openNew }: { openNew: boolean }) {
   }, []);
   if (!open) return <TicketListPage view={view} scope={scope} open={openNumber} onCreate={() => show(true)} />;
   return (
-    <TicketShell
+    <ShellFrame
       screen="tickets"
       crumbs={[{ label: "チケット", href: "/tickets" }, { label: "作る" }]}
       onCreate={() => show(true)}
     >
       <CreateBody show={show} seed={seed} />
-    </TicketShell>
+    </ShellFrame>
   );
 }
 

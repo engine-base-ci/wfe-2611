@@ -21,7 +21,8 @@ import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import * as F7 from "@/features/F7/list-slots";
 import { getToken } from "@/lib/api/client";
 import { me } from "@/lib/auth/ext";
-import { SCOPES_KEY, TicketShell, readScopes, scopeTone, type ScopeRow } from "../create-ticket/ticket-shell";
+import { SCOPES_KEY, readScopes, scopeTone, type ScopeRow } from "../create-ticket/ticket-shell";
+import { ShellFrame } from "../create-ticket/shell-host";
 import { ListDetailSide } from "./list-detail-side";
 import { ListEmpty } from "./list-empty";
 import { useColumns, type ColumnKey } from "./list-columns";
@@ -366,7 +367,7 @@ export function TicketListPage({ view, scope = null, open = null, onCreate }: Ti
         ]
       : [{ label: "チケット", href: "/tickets" }, { label: VIEW_LABEL[listView] }];
   return (
-    <TicketShell screen="tickets" crumbs={crumbs} onCreate={onCreate} railed={side.squeezed}>
+    <ShellFrame screen="tickets" crumbs={crumbs} onCreate={onCreate} railed={side.squeezed}>
       <div className="k-root k-list-page">
         <ListHead view={listView} scope={group} />
         {!ready ? null : group.state === "bad" ? (
@@ -401,6 +402,6 @@ export function TicketListPage({ view, scope = null, open = null, onCreate }: Ti
           />
         )}
       </div>
-    </TicketShell>
+    </ShellFrame>
   );
 }

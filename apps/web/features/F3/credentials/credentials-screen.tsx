@@ -14,7 +14,8 @@ import { call } from "@/lib/api/call";
 import { getToken } from "@/lib/api/client";
 import { me } from "@/lib/auth/ext";
 import { useMarkStep, useSetupStep } from "@/lib/onboarding";
-import { ONCE, TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ONCE } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { useAddCredential } from "./add-credential";
 import { useCheckCredential } from "./check-credential";
 import { useEditCredential } from "./edit-credential";
@@ -132,7 +133,7 @@ export function CredentialsScreen() {
   const items = rows.filter((it) => it.layer === tab);
   const rowOf = (id: string) => rows.find((it) => it.id === id);
   return (
-    <TicketShell screen={SCREEN} crumbs={[{ label: "自分の設定", disabled: true }, { label: "預けたログイン情報" }]}>
+    <ShellFrame screen={SCREEN} crumbs={[{ label: "自分の設定", disabled: true }, { label: "預けたログイン情報" }]}>
       <div className="k-me-wrap">
         <MeSub current="credentials" />
         <section className="k-page k-me-page" aria-labelledby="credentials-title">
@@ -170,6 +171,6 @@ export function CredentialsScreen() {
       {edit.ui}
       {remove.ui}
       {check.ui}
-    </TicketShell>
+    </ShellFrame>
   );
 }

@@ -33,7 +33,8 @@ import type { Detail } from "./detail-types";
 import { DetailMeta, DetailTitle, StagePill } from "./detail-head";
 import { DetailPanel } from "./detail-panel";
 import { bandYieldTo, useBandOrder, type SlotDetail, type SlotTicket } from "./detail-slots";
-import { SCOPES_KEY, TicketShell, readScopes, type ScopeRow } from "./ticket-shell";
+import { SCOPES_KEY, readScopes, type ScopeRow } from "./ticket-shell";
+import { ShellFrame } from "./shell-host";
 import { usePanelTab } from "@/features/F6/scope";
 import {
   OPEN_AI_TAB_EVENT,
@@ -52,12 +53,12 @@ const ONCE = { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, r
 export function TicketDetail({ id }: { id: string }) {
   const [number, setNumber] = useState<string | null>(null);
   return (
-    <TicketShell
+    <ShellFrame
       screen="tickets"
       crumbs={[{ label: "チケット", href: "/tickets" }, ...(number ? [{ label: number }] : [])]}
     >
       <DetailBody id={id} onNumber={setNumber} />
-    </TicketShell>
+    </ShellFrame>
   );
 }
 
