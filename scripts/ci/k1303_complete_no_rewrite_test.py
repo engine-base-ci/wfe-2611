@@ -26,9 +26,10 @@ G65 = "scripts/ci/g65.d/K-1303.txt"
 CMD = "python3 scripts/ci/k1303_complete_no_rewrite_test.py"
 
 # 本文・区画を読む助け（今の bodyNow・前の todoNow）の答えを、「- [x]」を含む字と比べる期待。
-# 1 つの文の中（; まで）で探す（prettier が折り返しても当たる）。toContain で「- [x]」の行を求める形も当てる
+# 1 つの文の中（; まで）で探す（prettier が折り返しても当たる）。toContain で「- [x]」の行を求める形も当てる。
+# 「- [x]」が無いことを見る .not の期待は守りなので当てない。変数に置いて別の文で比べる形・toMatch・定数の字は見つけない（m3 は CI-001 が守る）
 READERS = r"(?:bodyNow|todoNow)"
-REWRITE = re.compile(READERS + r"\([^;]{0,400}?\.(?:toBe|toEqual|toStrictEqual|toContain)\(\s*[\"'`][^\"'`;]{0,200}?- \[[xX]\]")
+REWRITE = re.compile(READERS + r"\([^;]{0,400}?(?<!\.not)\.(?:toBe|toEqual|toStrictEqual|toContain)\(\s*[\"'`][^\"'`;]{0,200}?- \[[xX]\]")
 CALL = re.compile(READERS + r"\(")
 
 
@@ -83,16 +84,18 @@ class CompleteNoRewrite(unittest.TestCase):
             'expect(await bodyNow(r.t), "完了の前後で本文は元のまま").toBe(before);',
             'expect(await todoNow(r.t), "AI は付けない").toBe(SECTIONS.todo);',
             'expect(await bodyNow(r.t)).toContain("見積を作る");\nconst x = "- [x] 先方に送る";',
+            'expect(await bodyNow(r.t), "済みの印は付かない").not.toContain("- [x]");',
+            'expect(\n    await todoNow(r.t),\n  ).not.toBe("- [x] 見積を作る");',
             '// bodyNow(r.t) は前は .toBe("- [x] …") だった\nfoo();',
         ]
         self.assertEqual(rewrite_expectations("a\n" + one), [2])
         self.assertEqual(rewrite_expectations(wrapped), [2])  # 読む助けの在る行
         self.assertEqual(rewrite_expectations(eq), [1])
         self.assertEqual(rewrite_expectations(contain), [1])
-        for s in ok[:3]:
+        for s in ok[:5]:
             self.assertEqual(rewrite_expectations(s), [], s)
         # コメントの中の字は ; までの 1 文に .toBe("- [x] が在るので当たる。試験のファイルにそう書かない（書けば赤で知らせる）
-        self.assertEqual(rewrite_expectations(ok[3]), [1])
+        self.assertEqual(rewrite_expectations(ok[5]), [1])
 
     def test_K1303_CI_004_ci_wiring(self):
         reg = (ROOT / G65).read_text(encoding="utf-8").strip()
