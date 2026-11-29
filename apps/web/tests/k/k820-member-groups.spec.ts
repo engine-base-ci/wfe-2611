@@ -108,12 +108,21 @@ test("K820-UI-002 入口：「グループを移す」「＋ 兼ねるグルー�
   await alsoBtn(page).click();
   await expect(alsoDlg(page)).toBeVisible();
   await page.keyboard.press("Escape");
+  // 直に ?do= で開く：開く → URL から do が消える → 消えた後も開いたまま、の順に待つ（消す動きと競って見えた一瞬だけで通さない・K-1375）
   await page.goto(`${PATH}?do=move`);
   await expect(moveDlg(page)).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+  await expect(moveDlg(page)).toBeVisible();
+  // 読み直しても開き直さない：読み直した頁が 1 人の口に答えを受け、中身を描いた後に数える（描く前の 0 で通さない・次の goto と競らせない）
+  const read = mk.count("getMember");
   await page.reload();
+  await expect.poll(() => mk.count("getMember")).toBeGreaterThan(read);
+  await expect(page.locator("h1", { hasText: "鈴木 一郎" })).toBeVisible();
+  await expect(groupsCard(page)).toBeVisible();
   await expect(moveDlg(page)).toHaveCount(0);
   await page.goto(`${PATH}?do=also`);
+  await expect(alsoDlg(page)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${PATH}$`));
   await expect(alsoDlg(page)).toBeVisible();
 });
 
