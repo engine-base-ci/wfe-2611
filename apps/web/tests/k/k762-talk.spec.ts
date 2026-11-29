@@ -440,7 +440,7 @@ test("K762-UI-022 守り・口の数：開くと 会話の一覧 1・会話 1（
   await expect(bubbles(page)).toHaveCount(2);
   await page.mouse.wheel(0, -5000);
   expect(t.lists).toBe(1);
-  expect(t.reads).toEqual([C1]);
+  await expect.poll(() => t.reads).toEqual([C1]);
   expect(t.olders.length).toBe(0);
   expect(t.room.reads.me).toBe(1);
   expect(new Set(t.streams).size).toBe(1);

@@ -321,7 +321,7 @@ test("K707-UI-018 足す小窓の失敗：409 E-KND-001・E-KND-002 は名前の
   await add.click();
   await page.keyboard.press("Escape");
   await expect(dlg).toHaveCount(0);
-  expect(mk.count("createKind")).toBe(2);
+  await expect.poll(() => mk.count("createKind")).toBe(2);
 });
 
 test("K707-UI-019 「この種別を消す…」で確かめの小窓（種別の名前・元に戻せない旨）が開き、「消す」で書く口 1 回・一覧から消えて先頭が選ばれ・お知らせ「種別「請求」を消しました」。「やめる」は口を呼ばない", async ({

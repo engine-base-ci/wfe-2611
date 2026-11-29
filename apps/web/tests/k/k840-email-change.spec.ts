@@ -375,7 +375,7 @@ test("K840-UI-019 使えないリンク（409 E-PAGE-006・在るかを漏らさ
   expect(mk.count("emailVerify")).toBe(1);
   await page.goto("/account/email-confirm");
   await expect(page.getByRole("heading", { level: 1, name: "このリンクは使えません", exact: true })).toBeVisible();
-  expect(mk.count("emailVerify")).toBe(1);
+  await expect.poll(() => mk.count("emailVerify")).toBe(1);
 });
 
 test("K840-UI-020 確かめは 1 回だけ：StrictMode でも verifyEmailChange は 1 回（印は 1 回しか使えない）。開き直すと 2 回目は「もう使いました」になる", async ({

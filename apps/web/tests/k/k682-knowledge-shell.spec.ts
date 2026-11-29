@@ -188,7 +188,7 @@ test("K682-UI-005 フォルダを押すと開き閉じる（口は呼ばない�
   await expect(cs.locator("xpath=ancestor::li[1]")).toHaveAttribute("aria-expanded", "true");
   await cs.click();
   await expect(cs.locator("xpath=ancestor::li[1]")).toHaveAttribute("aria-expanded", "false");
-  expect(mk.calls.length, "開け閉めで口を呼んだ").toBe(before);
+  await expect.poll(() => mk.calls.length, { message: "開け閉めで口を呼んだ" }).toBe(before);
 });
 
 test("K682-UI-006 木のページを押すと /knowledge/<id> に移り、そのページの口を 1 回だけ読む（木は読み直さない）・押したページに今の場所の印", async ({
@@ -220,8 +220,8 @@ test("K682-UI-007 直に /knowledge/<id> を開く：木とページの口を同
   await expect(
     page.locator(CARD).getByRole("heading", { name: "請求書の送り方", level: 1, exact: true }),
   ).toBeVisible();
-  expect(mk.count("tree")).toBe(2);
-  expect(mk.count("page", P_INVOICE)).toBe(2);
+  await expect.poll(() => mk.count("tree")).toBe(2);
+  await expect.poll(() => mk.count("page", P_INVOICE)).toBe(2);
 });
 
 test("K682-UI-008 ページの字：題名・1 行の説明・場所（会社 › 経理）・本文（aria-label『本文』）・足元の 1 行・「必ず守る」の 1 行", async ({
@@ -564,7 +564,7 @@ test("K682-UI-028 ブラウザの戻る・進む：前のページに戻り、�
   ).toBeVisible();
   await page.goForward();
   await expect(page.locator(CARD).getByRole("heading", { name: "経費の精算", level: 1, exact: true })).toBeVisible();
-  expect(mk.count("page", P_INVOICE)).toBe(1);
-  expect(mk.count("page", P_EXPENSE)).toBe(1);
-  expect(mk.count("tree")).toBe(1);
+  await expect.poll(() => mk.count("page", P_INVOICE)).toBe(1);
+  await expect.poll(() => mk.count("page", P_EXPENSE)).toBe(1);
+  await expect.poll(() => mk.count("tree")).toBe(1);
 });

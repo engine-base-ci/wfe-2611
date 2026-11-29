@@ -271,8 +271,8 @@ test("K843-UI-004 別のタブを開くとその workspace_id で 1 回読む・
   await tab(page, "株式会社ENGINE BASE").click();
   await tab(page, "京蟻システム株式会社").click();
   await expect(evRow(page, NAMES[0]!)).toBeVisible();
-  expect(nt.count("get", WS_ID)).toBe(1);
-  expect(nt.count("get", KYOTO_ID)).toBe(1);
+  await expect.poll(() => nt.count("get", WS_ID)).toBe(1);
+  await expect.poll(() => nt.count("get", KYOTO_ID)).toBe(1);
 });
 
 // ---------------------------------------------------------------- 押したら保存
@@ -389,7 +389,7 @@ test("K843-UI-011 写す：ほかの会社が並び初めは選ばない・1 つ
   expect(nt.last("copy")!.body).toEqual({ from_workspace_id: WS_ID, to_workspace_ids: [KYOTO_ID] });
   await tab(page, "京蟻システム株式会社").click();
   await expect(evRow(page, NAMES[0]!)).toBeVisible();
-  expect(nt.count("get", KYOTO_ID)).toBe(2);
+  await expect.poll(() => nt.count("get", KYOTO_ID)).toBe(2);
 });
 
 test("K843-UI-012 写すの失敗：503 は小窓の中に E-PAGE-003 の文で開いたまま・404 は E-PAGE-001 の文で自分を読み直す", async ({
@@ -429,7 +429,7 @@ test("K843-UI-014 タブの読みが 503 ならそのタブに「もう一度読
   await tab(page, "京蟻システム株式会社").click();
   await panel(page).getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(evRow(page, NAMES[0]!)).toBeVisible();
-  expect(nt.count("get", KYOTO_ID)).toBe(2);
+  await expect.poll(() => nt.count("get", KYOTO_ID)).toBe(2);
 
   nt.queue("get", err(404, "E-PAGE-001"));
   await tab(page, "高本 聖斗（個人）").click();

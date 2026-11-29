@@ -319,7 +319,7 @@ test("K805-UI-010 層の誤り：新しい層の名前が空 →「名前を入�
   await expect(dlg(page).locator(".k-err")).toHaveCount(1);
   await submit(page).click();
   await expect(dlg(page).locator(".k-err")).toHaveCount(1);
-  expect(mk.count("createLayer")).toBe(2);
+  await expect.poll(() => mk.count("createLayer")).toBe(2);
   expect(mk.count("createScope")).toBe(0);
   await expect(dlg(page)).toBeVisible();
 });

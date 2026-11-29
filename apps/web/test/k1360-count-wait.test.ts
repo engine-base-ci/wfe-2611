@@ -10,7 +10,7 @@ import { inK1357, scanTree } from "./_lib/count-wait";
 const TESTS = join(dirname(fileURLToPath(import.meta.url)), "..", "tests");
 
 describe("K-1360 記録の数を待って読む（K-1357 の外）", () => {
-  it("K1360-CNT-001 受け持ち（tests/k の k6〜k9 で始まる番号のファイル・道具・screens・skeleton ほか全部）：読んだファイル 200 本以上で、赤 0（直す前の木では 26 ファイル・42 か所）", () => {
+  it("K1360-CNT-001 受け持ち（tests/k の k6〜k9 で始まる番号のファイル・道具・screens・skeleton ほか全部）：読んだファイル 200 本以上で、赤 0（直す前の木では 26 ファイル・42 か所、同じ字の await expect を待ちに数えない形に広げた後はさらに 13 ファイル・24 か所）", () => {
     const { files, hits } = scanTree(TESTS, (r) => !inK1357(r));
     expect(files, "読んだファイル（何も読まない回を止める）").toBeGreaterThanOrEqual(200);
     expect(hits.map((h) => `${h.file}:${h.line} ${h.text}`)).toEqual([]);

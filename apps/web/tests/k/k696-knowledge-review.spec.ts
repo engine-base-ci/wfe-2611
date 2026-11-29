@@ -290,8 +290,8 @@ test("K696-UI-010 「並べて見る」：押すとその行の下で上のペ�
   await expect(pairRegion(page)).toHaveCount(0);
   await btn.click();
   await expect(pairRegion(page)).toContainText(LOWER_TEXT);
-  expect(mk.count("page", P_INVOICE)).toBe(1);
-  expect(mk.count("page", P_QUOTE)).toBe(1);
+  await expect.poll(() => mk.count("page", P_INVOICE)).toBe(1);
+  await expect.poll(() => mk.count("page", P_QUOTE)).toBe(1);
 });
 
 test("K696-UI-011 並べて見るの片方が読めない：下のページが無い（404）ならその列だけ「見られません」（E-PAGE-002）で上は読める。503 なら 1 つの列に E-PAGE-003 の文と「もう一度読む」が出て、押すと読み直して両方の本文が並ぶ", async ({

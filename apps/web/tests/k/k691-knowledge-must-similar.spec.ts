@@ -547,7 +547,7 @@ test("K691-UI-019 似たページの小窓を Esc・右上の×で閉じる：�
   await simDlg(page).getByRole("button", { name: "閉じる", exact: true }).first().click();
   await expect(page.locator(DLG)).toHaveCount(0);
   expect(mk.count("publish")).toBe(0);
-  expect(x.count("similar")).toBe(2);
+  await expect.poll(() => x.count("similar")).toBe(2);
   await expect(page.locator(EDIT)).toBeVisible();
 });
 
