@@ -3,7 +3,7 @@
 //   値を受け取って描くだけ（口は呼ばない）。画面の字のうち、キャンバスに無い物（入力の誤り・写真の誤り・確かめ待ち）は仮
 //   本番（K-839）は任意の props（ProfileActions）で操作を受け取る。渡さない呼び方（モック）は今の見た目のまま
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Button, Callout, Select, TextField } from "@/components/k";
+import { Button, Callout, Radio, Select, TextField } from "@/components/k";
 import { Pill, RowButton, SettingCard, SettingNote, SettingRow } from "@/components/k/setting-parts";
 import {
   NAME_EMPTY,
@@ -331,16 +331,16 @@ function ViewCard({ a }: { a: ProfileActions }) {
         <fieldset className="k-f10a-choices">
           <legend className="sr-only">見た目</legend>
           {THEME_CHOICES.map((t, i) => (
-            <label key={t.value}>
-              <input
-                type="radio"
-                name="pf-theme"
-                value={t.value}
-                {...checkedOf(a.theme, t.value, i)}
-                onChange={() => a.onTheme?.(t.value)}
-              />{" "}
+            <Radio
+              key={t.value}
+              name="pf-theme"
+              value={t.value}
+              {...checkedOf(a.theme, t.value, i)}
+              onChange={() => a.onTheme?.(t.value)}
+              data-choice="f10-profile"
+            >
               {t.label}
-            </label>
+            </Radio>
           ))}
         </fieldset>
       </li>
@@ -350,16 +350,16 @@ function ViewCard({ a }: { a: ProfileActions }) {
         <fieldset className="k-f10a-choices">
           <legend className="sr-only">週のはじめ</legend>
           {WEEK_CHOICES.map((t, i) => (
-            <label key={t.value}>
-              <input
-                type="radio"
-                name="pf-week"
-                value={t.value}
-                {...checkedOf(a.week, t.value, i)}
-                onChange={() => a.onWeek?.(t.value)}
-              />{" "}
+            <Radio
+              key={t.value}
+              name="pf-week"
+              value={t.value}
+              {...checkedOf(a.week, t.value, i)}
+              onChange={() => a.onWeek?.(t.value)}
+              data-choice="f10-profile"
+            >
               {t.label}
-            </label>
+            </Radio>
           ))}
         </fieldset>
       </li>
