@@ -92,7 +92,7 @@ test("K708-UI-002 タブ「状態」を押すと ?tab=stages に移って状態�
   await page.getByRole("tab", { name: "状態", exact: true }).click();
   await expect(page).toHaveURL(/tab=stages/);
   await expect(page.locator(LIST)).toBeVisible();
-  await expect.poll(() => mk.count("stages")).toBe(1);
+  expect(mk.count("stages")).toBe(1);
   await page.reload();
   await expect(page.getByRole("tab", { name: "状態", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(LIST)).toBeVisible();
@@ -211,7 +211,7 @@ test("K708-UI-009 口が 409 E-STG-001（同じ名前）：名前の欄の下に
   await nameBox(page, "先方の返事待ち").fill("待ち");
   await save(page, "先方の返事待ち").click();
   await expect(page.locator(".k-toast")).toContainText("状態「待ち」を保存しました");
-  await expect.poll(() => mk.count("updateStage")).toBe(2);
+  expect(mk.count("updateStage")).toBe(2);
 });
 
 test("K708-UI-010 二度押し：答えを待つ間「保存する」は押せず口は 1 回", async ({ page }) => {
@@ -224,7 +224,7 @@ test("K708-UI-010 二度押し：答えを待つ間「保存する」は押せ�
   await save(page, "先方の返事待ち").click({ force: true });
   release();
   await expect(page.locator(".k-toast")).toContainText("保存しました");
-  await expect.poll(() => mk.count("updateStage")).toBe(1);
+  expect(mk.count("updateStage")).toBe(1);
 });
 
 test("K708-UI-011 口が 503・網の切れ：赤い箱（role=alert）に正本の文（E-PAGE-003・E-PAGE-007）・中身は残り・押し直すと保存できる（口 3 回）。404（開いている間に消された）は赤い箱に正本の文で状態を読み直して一覧から消える", async ({
@@ -241,7 +241,7 @@ test("K708-UI-011 口が 503・網の切れ：赤い箱（role=alert）に正本
   await expect(nameBox(page, "先方の返事待ち")).toHaveValue("待ち");
   await save(page, "先方の返事待ち").click();
   await expect(page.locator(".k-toast")).toContainText("状態「待ち」を保存しました");
-  await expect.poll(() => mk.count("updateStage")).toBe(3);
+  expect(mk.count("updateStage")).toBe(3);
   await openEdit(page, "保留");
   mk.stages = mk.stages.filter((x) => x.id !== S_HOLD);
   await nameBox(page, "保留").fill("止め置き");
@@ -311,7 +311,7 @@ test("K708-UI-014 足す小窓の失敗：空の名前は口を呼ばない・40
   await add.click();
   await page.keyboard.press("Escape");
   await expect(dlg).toHaveCount(0);
-  await expect.poll(() => mk.count("createStage")).toBe(2);
+  expect(mk.count("createStage")).toBe(2);
 });
 
 test("K708-UI-015 「消す」の確かめの小窓（状態の名前・元に戻せない旨）：「やめる」は口を呼ばない・「消す」で口 1 回・一覧から消えお知らせ「状態「保留」を消しました」・状態を読み直す", async ({
@@ -344,7 +344,7 @@ test("K708-UI-016 口が 409：E-STG-005 は帯に正本の文と枚数「（4 �
     await expect(page.getByRole("alert").filter({ hasText: want })).toBeVisible();
     expect(await names(page)).toContain("保留");
   }
-  await expect.poll(() => mk.count("deleteStage")).toBe(2);
+  expect(mk.count("deleteStage")).toBe(2);
 });
 
 // ---------------------------------------------------------------- 並べ替え
@@ -387,7 +387,7 @@ test("K708-UI-018 つまみを掴んで落とす（マウス）：保留を作�
   });
   await grip(page, "作業中").dragTo(row(page, "未着手"), { targetPosition: { x: 40, y: 4 } });
   await grip(page, "作業中").dragTo(row(page, "完了"), { targetPosition: { x: 40, y: 40 } });
-  await expect.poll(() => mk.count("reorderStages")).toBe(1);
+  expect(mk.count("reorderStages")).toBe(1);
 });
 
 test("K708-UI-019 並べ替えの失敗：409 E-STG-006（並びが古い）は帯に正本の文・503 は赤い箱。どちらも並びを元に戻して（見える失敗）状態を読み直す。答えを待つ間は並べ替えのつまみが押せず口は 1 回", async ({
@@ -403,7 +403,7 @@ test("K708-UI-019 並べ替えの失敗：409 E-STG-006（並びが古い）は�
     await expect(page.getByRole("alert").filter({ hasText: want })).toBeVisible();
     await expect.poll(async () => names(page)).toEqual(["未着手", "作業中", "先方の返事待ち", "保留", "完了"]);
   }
-  await expect.poll(() => mk.count("reorderStages")).toBe(2);
+  expect(mk.count("reorderStages")).toBe(2);
   const release = mk.hold("reorderStages");
   await grip(page, "保留").focus();
   await page.keyboard.press("Enter");
@@ -435,7 +435,7 @@ test("K708-UI-025 足す・消す・並べ替えの口が失敗：並べ替え�
   await moveHold();
   await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-001").split("。")[0]! })).toBeVisible();
   await expect.poll(async () => names(page)).toEqual(["未着手", "作業中", "先方の返事待ち", "完了"]);
-  await expect.poll(() => mk.count("reorderStages")).toBe(3);
+  expect(mk.count("reorderStages")).toBe(3);
   await page.getByRole("button", { name: "状態を足す", exact: true }).click();
   const dlg = page.locator(DLG);
   await dlg.getByRole("textbox", { name: "名前", exact: true }).fill("確認待ち");
@@ -447,7 +447,7 @@ test("K708-UI-025 足す・消す・並べ替えの口が失敗：並べ替え�
   }
   await dlg.getByRole("button", { name: "足す", exact: true }).click();
   await expect(dlg).toHaveCount(0);
-  await expect.poll(() => mk.count("createStage")).toBe(4);
+  expect(mk.count("createStage")).toBe(4);
   mk.script("deleteStage", err(503, "E-PAGE-003"), "network", err(403, "E-PAGE-002"), err(404, "E-PAGE-001"));
   for (const code of ["E-PAGE-003", "E-PAGE-007", "E-PAGE-002"]) {
     await delBtn(page, "先方の返事待ち").click();
@@ -461,7 +461,7 @@ test("K708-UI-025 足す・消す・並べ替えの口が失敗：並べ替え�
   await page.locator(DLG).getByRole("button", { name: "消す", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-001").split("。")[0]! })).toBeVisible();
   await expect.poll(async () => names(page)).not.toContain("先方の返事待ち");
-  await expect.poll(() => mk.count("deleteStage")).toBe(4);
+  expect(mk.count("deleteStage")).toBe(4);
 });
 
 // ---------------------------------------------------------------- 権限・読み込み・幅

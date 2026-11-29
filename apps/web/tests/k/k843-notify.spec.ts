@@ -242,7 +242,7 @@ test("K843-UI-002 /notifications を直に開くと今の会社の workspace_id 
   await expect(page.getByRole("tab")).toHaveText(["株式会社ENGINE BASE", "高本 聖斗（個人）", "京蟻システム株式会社"]);
   await expect(tab(page, "株式会社ENGINE BASE")).toHaveAttribute("aria-selected", "true");
   await expect(evRow(page, NAMES[0]!)).toBeVisible();
-  await expect.poll(() => nt.count("get")).toBe(1);
+  expect(nt.count("get")).toBe(1);
   expect(nt.calls[0]!.query["workspace_id"]).toBe(WS_ID);
 });
 
@@ -268,12 +268,12 @@ test("K843-UI-004 別のタブを開くとその workspace_id で 1 回読む・
   const { nt } = await start(page);
   await tab(page, "京蟻システム株式会社").click();
   await expect(evRow(page, NAMES[0]!)).toBeVisible();
-  await expect.poll(() => nt.count("get", KYOTO_ID)).toBe(1);
+  expect(nt.count("get", KYOTO_ID)).toBe(1);
   await tab(page, "株式会社ENGINE BASE").click();
   await tab(page, "京蟻システム株式会社").click();
   await expect(evRow(page, NAMES[0]!)).toBeVisible();
-  await expect.poll(() => nt.count("get", WS_ID)).toBe(1);
-  await expect.poll(() => nt.count("get", KYOTO_ID)).toBe(1);
+  expect(nt.count("get", WS_ID)).toBe(1);
+  expect(nt.count("get", KYOTO_ID)).toBe(1);
 });
 
 // ---------------------------------------------------------------- 押したら保存
@@ -325,7 +325,7 @@ test("K843-UI-007 静かにする時間の ▾ に 4 つ・「毎日 20:00〜8:0
   await expect(panel(page).getByRole("button", { name: "静かにする時間を選ぶ", exact: true })).toContainText(
     "毎日 20:00〜8:00 ▾",
   );
-  await expect.poll(() => nt.count("patch")).toBe(1);
+  expect(nt.count("patch")).toBe(1);
   expect(nt.last("patch")!.body).toEqual({ workspace_id: WS_ID, quiet_hours: { preset: "every_night" } });
 });
 
@@ -340,7 +340,7 @@ test("K843-UI-008 「今日いっぱい」で pause today・帯「いま止め�
   await panel(page).getByRole("button", { name: "止めるのをやめる", exact: true }).click();
   await expect(panel(page)).not.toContainText("いま止めています");
   expect(nt.last("patch")!.body).toEqual({ workspace_id: WS_ID, pause: null });
-  await expect.poll(() => nt.count("patch")).toBe(2);
+  expect(nt.count("patch")).toBe(2);
 });
 
 test("K843-UI-009 paused_until が明日の 8:00 なら「明日の朝まで」・ほかは「HH:mm まで」・過ぎていれば帯を出さない", async ({
@@ -363,7 +363,7 @@ test("K843-UI-010 止めていても知らせるの「分身が止まった」�
   const { nt } = await start(page);
   await panel(page).getByLabel("分身が止まった", { exact: true }).click();
   await expect(panel(page).getByLabel("分身が止まった", { exact: true })).not.toBeChecked();
-  await expect.poll(() => nt.count("patch")).toBe(1);
+  expect(nt.count("patch")).toBe(1);
   expect(nt.last("patch")!.body).toEqual({ workspace_id: WS_ID, urgent_override: ["approval_due_today"] });
 });
 
@@ -390,7 +390,7 @@ test("K843-UI-011 写す：ほかの会社が並び初めは選ばない・1 つ
   expect(nt.last("copy")!.body).toEqual({ from_workspace_id: WS_ID, to_workspace_ids: [KYOTO_ID] });
   await tab(page, "京蟻システム株式会社").click();
   await expect(evRow(page, NAMES[0]!)).toBeVisible();
-  await expect.poll(() => nt.count("get", KYOTO_ID)).toBe(2);
+  expect(nt.count("get", KYOTO_ID)).toBe(2);
 });
 
 test("K843-UI-012 写すの失敗：503 は小窓の中に E-PAGE-003 の文で開いたまま・404 は E-PAGE-001 の文で自分を読み直す", async ({
@@ -405,7 +405,7 @@ test("K843-UI-012 写すの失敗：503 は小窓の中に E-PAGE-003 の文で�
   await copyDlg(page).getByRole("button", { name: "写す", exact: true }).click();
   await expect(copyDlg(page)).toContainText("見つかりませんでした。消されたか、見る権限が無いかもしれません");
   await expect.poll(() => mk.count("me")).toBe(2);
-  await expect.poll(() => nt.count("copy")).toBe(2);
+  expect(nt.count("copy")).toBe(2);
 });
 
 test("K843-UI-013 ワークスペースが 1 つ：［この設定をほかのワークスペースにも写す］は aria-disabled・押しても小窓が開かない", async ({
@@ -430,7 +430,7 @@ test("K843-UI-014 タブの読みが 503 ならそのタブに「もう一度読
   await tab(page, "京蟻システム株式会社").click();
   await panel(page).getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(evRow(page, NAMES[0]!)).toBeVisible();
-  await expect.poll(() => nt.count("get", KYOTO_ID)).toBe(2);
+  expect(nt.count("get", KYOTO_ID)).toBe(2);
 
   nt.queue("get", err(404, "E-PAGE-001"));
   await tab(page, "高本 聖斗（個人）").click();
@@ -446,7 +446,7 @@ test("K843-UI-015 二度押し：保存の答えを待つ間その行のチェ�
   await box(page, NAMES[4]!, "メール").click({ force: true });
   release();
   await expect(box(page, NAMES[4]!, "メール")).toBeEnabled();
-  await expect.poll(() => nt.count("patch")).toBe(1);
+  expect(nt.count("patch")).toBe(1);
 });
 
 test("K843-UI-016 保存の口が 401：入り直し（/login）へ送られる・口は 1 回", async ({ page }) => {
@@ -454,7 +454,7 @@ test("K843-UI-016 保存の口が 401：入り直し（/login）へ送られる�
   nt.queue("patch", err(401, "E-PAGE-002"));
   await box(page, NAMES[4]!, "メール").click();
   await expect(page).toHaveURL(/\/login/);
-  await expect.poll(() => nt.count("patch")).toBe(1);
+  expect(nt.count("patch")).toBe(1);
 });
 
 test("K843-UI-017 幅 320・375・768・1024・1440：横のはみ出し 0（数値）。100 字の会社名のタブ・写す小窓を開いても 0", async ({
@@ -483,8 +483,8 @@ test("K843-UI-018 二重の口なし：StrictMode でも getMe は 1 回・タ�
   await expect(evRow(page, NAMES[0]!)).toBeVisible();
   await box(page, NAMES[4]!, "メール").click();
   await expect.poll(() => nt.count("patch")).toBe(1);
-  await expect.poll(() => mk.count("me")).toBe(1);
-  await expect.poll(() => nt.count("get")).toBe(1);
+  expect(mk.count("me")).toBe(1);
+  expect(nt.count("get")).toBe(1);
 });
 
 test("K843-UI-019 送る体の鍵は決まった物だけ（paused_until・email_digest・人を指す欄を送らない）", async ({ page }) => {
@@ -508,7 +508,7 @@ test("K843-UI-019 送る体の鍵は決まった物だけ（paused_until・email
   const keys = nt.calls.filter((c) => c.body).flatMap((c) => Object.keys(c.body!));
   expect(keys.length).toBeGreaterThan(0);
   expect(keys.filter((k) => !allowed.has(k))).toEqual([]);
-  await expect.poll(() => nt.count("patch")).toBe(3);
+  expect(nt.count("patch")).toBe(3);
 });
 
 test("K843-UI-020 幅 375：タブ・出来事のチェック・［写す］のボタンが見えて押せる", async ({ page }) => {

@@ -106,11 +106,11 @@ test("K709-UI-002 タブ「項目」を押すと ?tab=fields で項目の口 1 �
   const release = mk.hold("fields");
   await page.getByRole("tab", { name: "項目", exact: true }).click();
   await expect(page).toHaveURL(/tab=fields/);
-  await expect.poll(() => mk.count("kinds")).toBe(1);
+  expect(mk.count("kinds")).toBe(1);
   await expect.poll(() => mk.count("fields")).toBe(1);
   release();
   await expect(page.locator(LIST)).toBeVisible();
-  await expect.poll(() => mk.count("kinds")).toBe(1);
+  expect(mk.count("kinds")).toBe(1);
   await page.reload();
   await expect(page.getByRole("tab", { name: "項目", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(LIST)).toBeVisible();
@@ -194,7 +194,7 @@ test("K709-UI-007 名前を直して保存：書く口 1 回・体は名前だ�
   expect(mk.last("updateField")?.id).toBe(F_AMOUNT);
   expect(mk.last("updateField")?.body).toEqual({ name: "請求の額" });
   await expect(item(page, "請求の額")).toBeVisible();
-  await expect.poll(() => mk.count("fields")).toBe(2);
+  expect(mk.count("fields")).toBe(2);
   expect(mk.fields.find((x) => x.id === F_AMOUNT)?.name).toBe("請求の額");
 });
 
@@ -319,7 +319,7 @@ test("K709-UI-013 口が 409 E-FMS-001（同じ名前）：名前の欄の下に
   await nameBox(page, "請求額").fill("請求の額");
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("保存しました");
-  await expect.poll(() => mk.count("updateField")).toBe(2);
+  expect(mk.count("updateField")).toBe(2);
 });
 
 test("K709-UI-014 口が 409 E-FMS-004（同じ名前の選ぶ物）は選ぶ物の欄の下に正本の文・409 E-FMS-005（選ぶ型でない項目に選ぶ物だけ）は赤い箱に正本の文。どちらも書いた中身は残る", async ({
@@ -369,7 +369,7 @@ test("K709-UI-015 選ぶ物の編集：「選ぶ物を足す」で空の欄が�
   ]);
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("保存しました");
-  await expect.poll(() => mk.count("updateField")).toBe(1);
+  expect(mk.count("updateField")).toBe(1);
   expect(mk.last("updateField")?.body).toEqual({
     options: [{ id: uid(0xe112), name: "営業" }, { id: uid(0xe111), name: "経理部" }, { name: "総務" }],
   });
@@ -386,7 +386,7 @@ test("K709-UI-016 二度押し：答えを待つ間「保存する」は押せ�
   await save(page).click({ force: true });
   release();
   await expect(page.locator(".k-toast")).toContainText("保存しました");
-  await expect.poll(() => mk.count("updateField")).toBe(1);
+  expect(mk.count("updateField")).toBe(1);
 });
 
 test("K709-UI-017 口が 503・網の切れ・403：赤い箱に正本の文（E-PAGE-003・E-PAGE-007・E-PAGE-002）・中身は残り押し直すと保存できる（口 4 回）。404（開いている間に消された）は赤い箱に正本の文で項目を読み直して一覧から消える", async ({
@@ -404,7 +404,7 @@ test("K709-UI-017 口が 503・網の切れ・403：赤い箱に正本の文（E
   await expect(nameBox(page, "請求額")).toHaveValue("請求の額");
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("項目「請求の額」を保存しました");
-  await expect.poll(() => mk.count("updateField")).toBe(4);
+  expect(mk.count("updateField")).toBe(4);
   mk.fields = mk.fields.filter((x) => x.id !== F_AMOUNT);
   await nameBox(page, "請求の額").fill("もう一度");
   await save(page).click();
@@ -471,7 +471,7 @@ test("K709-UI-020 読み込み中は「読み込んでいます…」・項目�
   await expect(page.locator('[data-state="error"]')).toBeVisible();
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(page.locator(LIST)).toBeVisible();
-  await expect.poll(() => mk.count("kinds")).toBe(2);
+  expect(mk.count("kinds")).toBe(2);
 });
 
 test("K709-UI-021 項目と種別の名前・選ぶ物に HTML が入っていても文字として出て動かない（img も作られない）", async ({

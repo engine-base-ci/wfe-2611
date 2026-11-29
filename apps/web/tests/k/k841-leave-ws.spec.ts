@@ -197,7 +197,7 @@ test("K841-UI-007 抜ける（別の会社）：leaveWorkspace を道の id＝�
   await open(page);
   await leave(page).click();
   await expect(dlg(page)).toHaveCount(0);
-  await expect.poll(() => mk.count("leave")).toBe(1);
+  expect(mk.count("leave")).toBe(1);
   expect(mk.last("leave")!.id).toBe(KYOTO_ID);
   expect(Object.keys(mk.last("leave")!.body ?? {})).toEqual([]);
   await expect(kyoto(page)).toHaveCount(0);
@@ -206,7 +206,7 @@ test("K841-UI-007 抜ける（別の会社）：leaveWorkspace を道の id＝�
   await expect(page.getByRole("status").filter({ hasText: "から抜けました" })).toContainText(
     "30 日のあいだは、同じメールで招かれるとグループと役割が戻ります",
   );
-  await expect.poll(() => mk.count("me")).toBe(2);
+  expect(mk.count("me")).toBe(2);
 });
 
 test("K841-UI-008 今いる会社から抜ける：200 のあとセッションが切れるので、入り直し（/login）へ移る。口は 1 回", async ({
@@ -228,7 +228,7 @@ test("K841-UI-008 今いる会社から抜ける：200 のあとセッション�
     .getByRole("button", { name: /^抜ける/ })
     .click();
   await expect(page).toHaveURL(/\/login/);
-  await expect.poll(() => mk.count("leave")).toBe(1);
+  expect(mk.count("leave")).toBe(1);
 });
 
 test("K841-UI-009 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓（「京蟻システム株式会社 から抜ける前に、本人か確かめます」）→ パスワードで確かめると stepUp 1 回 → 同じ口でもう 1 回だけ leaveWorkspace（押し直させない）。行が消える", async ({
@@ -242,8 +242,8 @@ test("K841-UI-009 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await expect(stepDlg(page)).toContainText(`${KYOTO} から抜ける前に、本人か確かめます`);
   await passStepUp(page);
   await expect(stepDlg(page)).toHaveCount(0);
-  await expect.poll(() => mk.count("stepUp")).toBe(1);
-  await expect.poll(() => mk.count("leave")).toBe(2);
+  expect(mk.count("stepUp")).toBe(1);
+  expect(mk.count("leave")).toBe(2);
   expect(mk.of("leave")[1]!.id).toBe(KYOTO_ID);
   await expect(kyoto(page)).toHaveCount(0);
 });
@@ -258,7 +258,7 @@ test("K841-UI-010 取り直しを「やめる」：stepUp 0 回・やり直し 0
   await expect(stepDlg(page)).toHaveCount(0);
   await expect(dlg(page)).toBeVisible();
   expect(mk.count("stepUp")).toBe(0);
-  await expect.poll(() => mk.count("leave")).toBe(1);
+  expect(mk.count("leave")).toBe(1);
   await expect(kyoto(page)).toHaveCount(1);
 });
 
@@ -274,8 +274,8 @@ test("K841-UI-011 開いている間に担当が増えた（409 E-ME-050・TP-CR
   await expect(dlg(page)).toContainText("担当しているチケット 2 件");
   await expectDisabled(leave(page));
   await expect(kyoto(page)).toHaveCount(1);
-  await expect.poll(() => mk.count("leave")).toBe(1);
-  await expect.poll(() => mk.count("me")).toBe(2);
+  expect(mk.count("leave")).toBe(1);
+  expect(mk.count("me")).toBe(2);
 });
 
 test("K841-UI-012 開いている間にほかの管理者が抜けた（409 E-ME-051）：自分を読み直して、小窓が「最後の管理者です」の形に替わる。抜けない", async ({
@@ -289,7 +289,7 @@ test("K841-UI-012 開いている間にほかの管理者が抜けた（409 E-ME
   await leave(page).click();
   await expect(dlg(page)).toContainText("最後の管理者です");
   await expectDisabled(leave(page));
-  await expect.poll(() => mk.count("me")).toBe(2);
+  expect(mk.count("me")).toBe(2);
 });
 
 test("K841-UI-013 もう抜けていた・会社が無い（404・別のタブで先に抜けた）：小窓を閉じ、自分を読み直して行が消え、赤い箱に E-PAGE-001 の文を出す。口は 1 回", async ({
@@ -306,7 +306,7 @@ test("K841-UI-013 もう抜けていた・会社が無い（404・別のタブ�
   await expect(
     page.getByText("見つかりませんでした。消されたか、見る権限が無いかもしれません", { exact: false }),
   ).toBeVisible();
-  await expect.poll(() => mk.count("leave")).toBe(1);
+  expect(mk.count("leave")).toBe(1);
 });
 
 test("K841-UI-014 失敗（503）：小窓の中に Kaname の調子が悪い旨の赤い箱・開いたまま・行は残る・もう一度押せる", async ({
@@ -321,7 +321,7 @@ test("K841-UI-014 失敗（503）：小窓の中に Kaname の調子が悪い旨
   await expect(kyoto(page)).toHaveCount(1);
   await leave(page).click();
   await expect(dlg(page)).toHaveCount(0);
-  await expect.poll(() => mk.count("leave")).toBe(2);
+  expect(mk.count("leave")).toBe(2);
 });
 
 test("K841-UI-015 二度押し：答えを待つ間は主ボタンが処理中で、続けて押しても口は 1 回", async ({ page }) => {
@@ -333,7 +333,7 @@ test("K841-UI-015 二度押し：答えを待つ間は主ボタンが処理中�
   await expect.poll(() => mk.count("leave")).toBe(1);
   release();
   await expect(dlg(page)).toHaveCount(0);
-  await expect.poll(() => mk.count("leave")).toBe(1);
+  expect(mk.count("leave")).toBe(1);
 });
 
 test("K841-UI-016 小窓を「やめる」・Esc で閉じる：口 0 回・行は残る", async ({ page }) => {
@@ -452,13 +452,13 @@ test("K841-UI-021 二重の口なし：小窓を開くだけでは自分を読�
   const mk = await mockOps(page);
   await openAt(page, owner.token, PATH);
   await open(page);
-  await expect.poll(() => mk.count("me")).toBe(1);
+  expect(mk.count("me")).toBe(1);
   await page.keyboard.press("Escape");
   await open(page);
-  await expect.poll(() => mk.count("me")).toBe(1);
+  expect(mk.count("me")).toBe(1);
   await leave(page).click();
   await expect(kyoto(page)).toHaveCount(0);
-  await expect.poll(() => mk.count("me")).toBe(2);
+  expect(mk.count("me")).toBe(2);
 });
 
 test("K841-UI-022 別の会社への切り替えが断られる：404 は小窓を閉じ・自分を 1 回読み直して行が消え・「そのワークスペースには入れません」（仮）・道は変わらない／503 は小窓の中に E-PAGE-003 の文・開いたまま・もう一度押すと切り替わる／二度押しでも切り替えの口は 1 回", async ({

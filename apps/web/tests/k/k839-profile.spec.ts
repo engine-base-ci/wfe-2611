@@ -115,7 +115,7 @@ test("K839-UI-002 /account を直に開くと getMe を 1 回読む。見出し�
   const mk = await mockOps(page);
   await openAt(page, owner.token, PATH);
   await expect(page.locator(SEC).getByRole("heading", { level: 1, name: "プロフィール", exact: true })).toBeVisible();
-  await expect.poll(() => mk.count("me")).toBe(1);
+  expect(mk.count("me")).toBe(1);
   await expect(page.getByRole("link", { name: "プロフィール", exact: true }).first()).toBeVisible();
   const viewer = await viewerViaApi();
   await openAt(page, viewer.token, PATH);
@@ -148,7 +148,7 @@ test("K839-UI-004 名前を直して欄を離れる（Enter でも）：updateMe
   await nameBox(page).fill("　高本 聖人 ");
   await away(page);
   await expect(page.getByText("保存しました", { exact: false })).toBeVisible();
-  await expect.poll(() => mk.count("updateMe")).toBe(1);
+  expect(mk.count("updateMe")).toBe(1);
   expect(mk.last("updateMe")!.body).toEqual({ name: "高本 聖人" });
   await page.reload();
   await expect(nameBox(page)).toHaveValue("高本 聖人");
@@ -167,7 +167,7 @@ test("K839-UI-005 同じ値では送らない（欄を離れただけ・元に�
   await nameBox(page).press("Enter");
   await nameBox(page).press("Enter");
   await expect(page.getByText("保存しました", { exact: false })).toBeVisible();
-  await expect.poll(() => mk.count("updateMe")).toBe(1);
+  expect(mk.count("updateMe")).toBe(1);
 });
 
 test("K839-UI-006 名前の誤りは打つたびに出して送らない：空・空白だけ「名前を入れてください」・101 字「名前は 100 文字までです。短くしてください」。100 字（絵文字も 1 字と数える）は送る", async ({
@@ -206,7 +206,7 @@ test("K839-UI-007 呼ばれ方：欄を離れて {call_name} を保存・空に�
   await nickBox(page).fill("あ".repeat(21));
   await away(page);
   await expect(page.getByText("呼ばれ方は 20 文字までです。短くしてください", { exact: true })).toBeVisible();
-  await expect.poll(() => mk.count("updateMe")).toBe(2);
+  expect(mk.count("updateMe")).toBe(2);
 });
 
 test("K839-UI-008 保存の失敗（503）：カードの上に「保存できませんでした。通信を確かめて、もう一度入れ直してください」・入れた字は残る・次に成功すると消える。口の 422（E-ME-002）は欄の下に口の文", async ({
@@ -269,7 +269,7 @@ test("K839-UI-010 見え方の保存の失敗（503）：選びは前のまま�
   await expect(card(page, "見え方").getByText("Kaname の調子が悪くなっています", { exact: false })).toBeVisible();
   await expect(card(page, "見え方").getByLabel("明るい", { exact: true })).toBeChecked();
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
-  await expect.poll(() => mk.count("updateMe")).toBe(1);
+  expect(mk.count("updateMe")).toBe(1);
 });
 
 test("K839-UI-011 顔の写真を選ぶ：uploadAvatar を multipart の file 欄で 1 回（reset なし）・顔が写真（img の src は答えの url）に・「文字に戻す」が押せる・開き直しても写真。ファイル欄は PNG・JPEG・WebP だけを受ける", async ({
@@ -281,7 +281,7 @@ test("K839-UI-011 顔の写真を選ぶ：uploadAvatar を multipart の file �
   await expect(page.locator(FILE)).toHaveAttribute("accept", /image\/png.*image\/jpeg.*image\/webp/);
   await page.locator(FILE).setInputFiles(img(1024));
   await expect(card(page, "自分").locator("img.k-f10a-photo")).toHaveAttribute("src", DOT);
-  await expect.poll(() => mk.count("avatar")).toBe(1);
+  expect(mk.count("avatar")).toBe(1);
   expect(mk.last("avatar")!.form).toMatchObject({ file: "face.png", mime: "image/png", reset: null });
   await expect(page.getByRole("button", { name: "文字に戻す", exact: true })).toBeEnabled();
   await page.reload();
@@ -324,7 +324,7 @@ test("K839-UI-013 写真の口の断り：413 E-ME-010・422 E-ME-011（種類�
     await expect(page.getByText(text, { exact: false }).first()).toBeVisible();
     await expect(card(page, "自分").locator("img.k-f10a-photo")).toHaveCount(0);
   }
-  await expect.poll(() => mk.count("avatar")).toBe(4);
+  expect(mk.count("avatar")).toBe(4);
 });
 
 test("K839-UI-014 「文字に戻す」：uploadAvatar を reset=true の欄だけ（file なし）で 1 回・顔が呼ばれ方の 1 文字に戻る・ボタンが押せなくなる", async ({
@@ -334,7 +334,7 @@ test("K839-UI-014 「文字に戻す」：uploadAvatar を reset=true の欄だ�
   await openAt(page, owner.token, PATH);
   await page.getByRole("button", { name: "文字に戻す", exact: true }).click();
   await expect(card(page, "自分").locator(".k-f10a-avatar")).toHaveText("高");
-  await expect.poll(() => mk.count("avatar")).toBe(1);
+  expect(mk.count("avatar")).toBe(1);
   expect(mk.last("avatar")!.form).toEqual({ file: null, mime: null, reset: "true" });
   await expectDisabled(page.getByRole("button", { name: "文字に戻す", exact: true }));
 });
@@ -388,7 +388,7 @@ test("K839-UI-017 読めない（503 E-PAGE-003）：調子が悪い画面と「
   await expect(page.getByText("PAGE-", { exact: false }).first()).toBeVisible();
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(nameBox(page)).toHaveValue("高本 聖斗");
-  await expect.poll(() => mk.count("me")).toBe(2);
+  expect(mk.count("me")).toBe(2);
 });
 
 test("K839-UI-018 幅 320・375・768・1024・1440：横のはみ出し 0（数値）。100 字の名前・長いメール・写真の誤りでも 0", async ({
@@ -415,7 +415,7 @@ test("K839-UI-019 二重の口なし：StrictMode でも開いたとき getMe �
   await expect(page.getByText("保存しました", { exact: false })).toBeVisible();
   await page.locator(FILE).setInputFiles(img(100));
   await expect(card(page, "自分").locator("img.k-f10a-photo")).toBeVisible();
-  await expect.poll(() => mk.count("me")).toBe(1);
+  expect(mk.count("me")).toBe(1);
 });
 
 test("K839-UI-020 自分の分だけ：他の人・他の会社を指す欄が画面に無い（口へ送る体は name・call_name・language・theme・week_start・timezone だけ）。書き出し・退会の操作が無い", async ({
@@ -441,5 +441,5 @@ test("K839-UI-021 ログインが切れた（401）：入り直しへ送られ�
   await nameBox(page).fill("切れる名前");
   await nameBox(page).press("Enter");
   await expect(page).toHaveURL(/\/login/);
-  await expect.poll(() => mk.count("updateMe")).toBe(1);
+  expect(mk.count("updateMe")).toBe(1);
 });

@@ -103,7 +103,7 @@ test("K960-UI-002 /billing を開くと見出し「請求書」・支払い条�
   await expect(rows.nth(0)).toContainText("お支払い待ち");
   await expect(rows.nth(1)).toContainText("払われた");
   await expect(rows.nth(1)).toContainText("10/28");
-  await expect.poll(() => mk.count("billing")).toBe(1);
+  expect(mk.count("billing")).toBe(1);
   expect(mk.count("pdf")).toBe(0);
 });
 
@@ -140,7 +140,7 @@ test("K960-UI-005 PDF を押すと downloadInvoicePdf を 1 回（その請求�
   const w = await pop;
   await w.waitForURL(PDF_URL, { waitUntil: "commit" }); // 窓は空で開いてから署名 URL へ移る（置き場の中身は見ない）
   expect(w.url()).toBe(PDF_URL);
-  await expect.poll(() => mk.count("pdf")).toBe(1);
+  expect(mk.count("pdf")).toBe(1);
   expect(mk.last("pdf")!.id).toBe(INV_OCT);
   expect(new URL(page.url()).pathname).toBe(HOME);
 });
@@ -183,7 +183,7 @@ test("K960-UI-008 読めない（網の切れ）：読めなかった旨（data-
   await expect(page.locator(TABLE)).toHaveCount(0);
   await page.getByRole("button", { name: "もう一度", exact: true }).click();
   await expect(page.locator(`${TABLE} tbody tr`)).toHaveCount(3);
-  await expect.poll(() => mk.count("billing")).toBe(2);
+  expect(mk.count("billing")).toBe(2);
 });
 
 // ---------------------------------------------------------------- 請求先を変える
@@ -220,7 +220,7 @@ test("K960-UI-010 保存する：前後の空白を落とした 3 欄で updateB
   });
   await expect(page.locator(".k-ub-terms")).toContainText("経理部 山田 様");
   await expect(page.locator(".k-ub-terms")).toContainText("yamada@engine-base.example");
-  await expect.poll(() => mk.count("billing")).toBe(2);
+  expect(mk.count("billing")).toBe(2);
 });
 
 test("K960-UI-011 画面での確かめ：会社名を空・メールを「keiri@」にして保存すると、欄の下に「会社名を書いてください」「メールの形が違います」が出て（ブラウザの標準の確かめに止められない）、口は呼ばない", async ({
@@ -250,7 +250,7 @@ test("K960-UI-012 口の形の断り（422・欄 email）：小窓は開いた�
   await d.getByRole("button", { name: "保存する", exact: true }).click();
   await expect(d.getByText("メールの形が違います", { exact: true })).toBeVisible();
   await expect(d.getByLabel(/^メール\*?$/)).toHaveValue("keiri@engine-base.invalid");
-  await expect.poll(() => mk.count("contact")).toBe(1);
+  expect(mk.count("contact")).toBe(1);
 });
 
 test("K960-UI-013 保存が失敗（503 E-PAGE-003）：小窓の中に alert（保存できなかった旨）・小窓は開いたまま・請求先は前のまま・読み直さない", async ({
@@ -266,7 +266,7 @@ test("K960-UI-013 保存が失敗（503 E-PAGE-003）：小窓の中に alert（
   await expect(d.getByRole("alert")).toBeVisible();
   await expect(d.getByLabel(/^宛名\*?$/)).toHaveValue("経理部 山田 様");
   await expect(page.locator(".k-ub-terms")).toContainText("経理 ご担当");
-  await expect.poll(() => mk.count("billing")).toBe(1);
+  expect(mk.count("billing")).toBe(1);
 });
 
 test("K960-UI-014 二度押し：答えを止めている間に「保存する」を 2 回押しても updateBillingContact は 1 回", async ({
@@ -281,7 +281,7 @@ test("K960-UI-014 二度押し：答えを止めている間に「保存する�
   await save.click({ force: true });
   release();
   await expect(contactDlg(page)).toHaveCount(0);
-  await expect.poll(() => mk.count("contact")).toBe(1);
+  expect(mk.count("contact")).toBe(1);
 });
 
 test("K960-UI-015 請求先を変えられない人（can_edit_contact false）：「変える」は押せない形（aria-disabled）で、押しても小窓は開かない", async ({

@@ -134,7 +134,7 @@ test("K962-UI-002 設定の「プランと支払い」：1 行「チーム ・ 1
     "true",
   );
   await expect(card(page).locator(".k-ub-change")).toHaveCount(0);
-  await expect.poll(() => mk.count("plans")).toBe(1);
+  expect(mk.count("plans")).toBe(1);
 });
 
 test("K962-UI-003 小窓「プランを変える」：副題「株式会社ENGINE BASE ・ いま 5 人」・プラン 3 行・チームに「いま」でボタンなし・ビジネスに「おすすめ」・口は増えない", async ({
@@ -149,7 +149,7 @@ test("K962-UI-003 小窓「プランを変える」：副題「株式会社ENGIN
   await expect(rows.nth(1).getByRole("button")).toHaveCount(0);
   await expect(rows.nth(2)).toContainText("おすすめ");
   await expect(rows.nth(2)).toContainText("¥40,000 ／月");
-  await expect.poll(() => mk.count("plans")).toBe(1);
+  expect(mk.count("plans")).toBe(1);
   expect(mk.count("plan")).toBe(0);
 });
 
@@ -174,7 +174,7 @@ test("K962-UI-005 上げる：changePlan を体 { plan_key: business } で 1 回
   await expect(planDlg(page)).toHaveCount(0);
   await expect(upDlg(page)).toHaveCount(0);
   expect(mk.last("plan")!.body).toEqual({ plan_key: "business" });
-  await expect.poll(() => mk.count("plans")).toBe(2);
+  expect(mk.count("plans")).toBe(2);
   await expect(card(page).locator(".k-ub-setting-line")).toContainText("ビジネス ・ 30 人まで");
 });
 
@@ -190,11 +190,11 @@ test("K962-UI-006 本人確認の取り直し：changePlan が 403 STEP_UP_REQUI
   await choose(page, "ビジネス").click();
   await upDlg(page).getByRole("button", { name: "上げる", exact: true }).click();
   await expect(stepDlg(page)).toBeVisible();
-  await expect.poll(() => mk.count("security")).toBe(1);
+  expect(mk.count("security")).toBe(1);
   await stepDlg(page).getByLabel("パスワード", { exact: true }).fill(PW);
   await stepDlg(page).getByRole("button", { name: "確かめる", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "ビジネス に変えました" })).toBeVisible();
-  await expect.poll(() => mk.count("stepUp")).toBe(1);
+  expect(mk.count("stepUp")).toBe(1);
   expect(mk.calls.filter((c) => c.op === "plan").map((c) => c.body)).toEqual([
     { plan_key: "business" },
     { plan_key: "business" },
@@ -212,7 +212,7 @@ test("K962-UI-007 取り直しを「やめる」：stepUp も changePlan のや�
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(stepDlg(page)).toHaveCount(0);
   expect(mk.count("stepUp")).toBe(0);
-  await expect.poll(() => mk.count("plan")).toBe(1);
+  expect(mk.count("plan")).toBe(1);
   await expect(card(page).locator(".k-ub-setting-line")).toContainText("チーム ・ 10 人まで");
   await expect(page.getByText("ビジネス に変えました", { exact: true })).toHaveCount(0);
 });
@@ -263,8 +263,8 @@ test("K962-UI-010 下げる間に人数が増えた（changePlan が 409）：�
     .getByRole("button", { name: "下げる", exact: true })
     .click();
   await expect(blockedDlg(page)).toContainText("いまのメンバーは 5 人で、上限（3 人）を超えています");
-  await expect.poll(() => mk.count("plan")).toBe(1);
-  await expect.poll(() => mk.count("plans")).toBe(2);
+  expect(mk.count("plan")).toBe(1);
+  expect(mk.count("plans")).toBe(2);
 });
 
 test("K962-UI-011 変えられなかった（503 E-PAGE-003）：確かめの小窓を閉じて「プランを変える」の小窓に alert・1 行はチームのまま・読み直さない", async ({
@@ -277,7 +277,7 @@ test("K962-UI-011 変えられなかった（503 E-PAGE-003）：確かめの小
   await upDlg(page).getByRole("button", { name: "上げる", exact: true }).click();
   await expect(planDlg(page).getByRole("alert")).toBeVisible();
   await expect(upDlg(page)).toHaveCount(0);
-  await expect.poll(() => mk.count("plans")).toBe(1);
+  expect(mk.count("plans")).toBe(1);
   // 「プランを変える」の小窓が開いている間は後ろが読み上げから外れる（role で探せない）。1 行は要素で探す
   await expect(page.locator(".k-ub-setting-line")).toContainText("チーム ・ 10 人まで");
 });
@@ -292,7 +292,7 @@ test("K962-UI-012 二度押し：答えを止めている間に「上げる」�
   await b.click({ force: true });
   release();
   await expect(page.getByRole("status").filter({ hasText: "ビジネス に変えました" })).toBeVisible();
-  await expect.poll(() => mk.count("plan")).toBe(1);
+  expect(mk.count("plan")).toBe(1);
 });
 
 test("K962-UI-013 プランと支払いの権限が無い（listWorkspacePlans が 403）：「プランを変える」「請求書」は押せない形（aria-disabled）で、押しても小窓は開かない", async ({

@@ -133,7 +133,7 @@ test("K844-UI-002 開いただけでは getMe を呼ばず、自分のメニュ�
   await expect(menu(page)).toContainText("高本 聖斗");
   await expect(menu(page)).toContainText("株式会社ENGINE BASE ・ 営業");
   await expect(menu(page).locator(".k-f10a-who .k-f10a-avatar")).toHaveText("高");
-  await expect.poll(() => mk.count("me")).toBe(1);
+  expect(mk.count("me")).toBe(1);
 });
 
 test("K844-UI-003 今の会社の顔が写真なら img（alt「顔の写真」）・文字なら 1 文字（顔は今いるワークスペースの物だけ）", async ({
@@ -231,7 +231,7 @@ test("K844-UI-010 閉じて開き直しても getMe は 1 回のまま", async (
   await page.keyboard.press("Escape");
   await meBtn(page).click();
   await expect(menu(page)).toContainText("株式会社ENGINE BASE ・ 営業");
-  await expect.poll(() => mk.count("me")).toBe(1);
+  expect(mk.count("me")).toBe(1);
 });
 
 test("K844-UI-011 getMe が 503：箱は開き、名前は外枠の名前・2 行目は出さない・ログアウトは使える", async ({ page }) => {
@@ -283,7 +283,7 @@ test("K844-UI-014 切り替えで getMe が 503：今の会社の 1 行と「ワ
   await expect(orgMenu(page)).not.toContainText("京蟻システム株式会社");
   await orgMenu(page).getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(orgMenu(page)).toContainText("京蟻システム株式会社");
-  await expect.poll(() => mk.count("me")).toBe(2);
+  expect(mk.count("me")).toBe(2);
 });
 
 // ---------------------------------------------------------------- 幅・どの画面でも・兼務
@@ -350,7 +350,7 @@ test("K844-UI-019 切り替えが 404：箱の中に「そのワークスペー�
   await expect(orgMenu(page)).toContainText("そのワークスペースには入れません");
   await expect(orgRow(page, "京蟻システム株式会社")).toHaveCount(0);
   expect(page.url()).toBe(before);
-  await expect.poll(() => mk.count("me")).toBe(2);
+  expect(mk.count("me")).toBe(2);
 });
 
 test("K844-UI-020 切り替えが 503：箱の中に E-PAGE-003 の文・道は変わらない・もう一度押すと切り替わる（口 2 回）", async ({

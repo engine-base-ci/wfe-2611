@@ -115,7 +115,7 @@ test("K819-UI-002 /members/<id> を直に開くと getMember を 1 回・その�
   const mk = await mockApi(page);
   await openAt(page, owner.token, PATH);
   await expect(page.locator(SEC).getByRole("heading", { level: 1, name: "鈴木 一郎", exact: true })).toBeVisible();
-  await expect.poll(() => mk.count("getMember")).toBe(1);
+  expect(mk.count("getMember")).toBe(1);
   expect(mk.last("getMember")!.id).toBe(ID.suzuki);
   await expect(page.getByRole("link", { name: "メンバー", exact: true }).first()).toBeVisible();
   await expect(page.getByText("鈴木 一郎", { exact: true }).first()).toBeVisible();
@@ -306,7 +306,7 @@ test("K819-UI-012 読めない（503 E-PAGE-003）：調子が悪い画面と「
   await expect(page.getByText("PAGE-003", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(page.locator(SEC).getByRole("heading", { level: 1, name: "鈴木 一郎", exact: true })).toBeVisible();
-  await expect.poll(() => mk.count("getMember")).toBe(2);
+  expect(mk.count("getMember")).toBe(2);
 });
 
 test("K819-UI-013 権限が無い人（閲覧のみ）が直に開く：「この画面を見る権限がありません」・口を呼ばない・左のバーに「ワークスペースの管理」が無い", async ({

@@ -64,7 +64,7 @@ test("K825-UI-002 /audit を直に開くと listAuditEvents を 1 回（絞り�
   await openAt(page, owner.token, "/audit");
   await expect(page.locator(SEC).getByRole("heading", { level: 1, name: "記録", exact: true })).toBeVisible();
   await expect(rows(page)).toHaveCount(MORE.length);
-  await expect.poll(() => mk.count("audit")).toBe(1);
+  expect(mk.count("audit")).toBe(1);
   expect(mk.last("audit")!.query).toEqual({});
   await expect(page.getByRole("link", { name: "記録", exact: true }).first()).toHaveAttribute("href", "/audit");
 });
@@ -114,7 +114,7 @@ test("K825-UI-006 札は 6 つ（権限が変わった・外に出した・新�
   const ops = chip(page, "運営がしたこと");
   await expect(ops).toHaveAttribute("aria-disabled", "true");
   await ops.click({ force: true });
-  await expect.poll(() => mk.count("audit")).toBe(1);
+  expect(mk.count("audit")).toBe(1);
   await expect(page.getByText("書き出す", { exact: false })).toHaveCount(0);
   await expect(page.getByText("ダウンロード", { exact: false })).toHaveCount(0);
 });
@@ -189,7 +189,7 @@ test("K825-UI-011 続きを読む：next_cursor があれば「続きを読む�
   const more = page.getByRole("button", { name: "続きを読む", exact: true });
   await more.dblclick();
   await expect(rows(page)).toHaveCount(3);
-  await expect.poll(() => mk.count("audit")).toBe(2);
+  expect(mk.count("audit")).toBe(2);
   expect(mk.last("audit")!.query["cursor"]).toBe("C1");
   await expect(more).toHaveCount(0);
 });
@@ -204,7 +204,7 @@ test("K825-UI-012 読めない（503 E-PAGE-003）：調子が悪い画面と「
   await expect(page.getByText("PAGE-", { exact: false }).first()).toBeVisible();
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(rows(page)).toHaveCount(MORE.length);
-  await expect.poll(() => mk.count("audit")).toBe(2);
+  expect(mk.count("audit")).toBe(2);
 });
 
 test("K825-UI-013 権限が無い人（403）：「この画面を見る権限がありません」・本文は出ない。依頼する側（閲覧のみ）は口を呼ばずに同じ画面", async ({
@@ -340,11 +340,11 @@ test("K825-UI-022 二重の口なし：StrictMode でも開いたときの読み
   const mk = await mockOps(page);
   await openAt(page, owner.token, "/audit");
   await expect(rows(page)).toHaveCount(MORE.length);
-  await expect.poll(() => mk.count("audit")).toBe(1);
+  expect(mk.count("audit")).toBe(1);
   await chip(page, "外に出した").click();
   await expect.poll(() => mk.count("audit")).toBe(2);
   await expect(chip(page, "外に出した")).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => mk.count("audit")).toBe(2);
+  expect(mk.count("audit")).toBe(2);
   expect(mk.last("audit")!.query["kind"]).toBe("out");
 });
 

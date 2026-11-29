@@ -104,7 +104,7 @@ test("K820-UI-002 入口：「グループを移す」「＋ 兼ねるグルー�
   const mk = await openDetail(page);
   await moveBtn(page).click();
   await expect(moveDlg(page)).toBeVisible();
-  await expect.poll(() => mk.count("members")).toBe(1);
+  expect(mk.count("members")).toBe(1);
   await page.keyboard.press("Escape");
   await alsoBtn(page).click();
   await expect(alsoDlg(page)).toBeVisible();
@@ -162,15 +162,15 @@ test("K820-UI-005 本人確認の取り直し：403 STEP_UP_REQUIRED で取り�
   await moveBtn(page).click();
   await moveDlg(page).getByRole("button", { name: "本人確認して移す", exact: true }).click();
   await expect(stepDlg(page)).toContainText("グループを移す前に、本人か確かめます");
-  await expect.poll(() => mk.count("security")).toBe(1);
+  expect(mk.count("security")).toBe(1);
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(moveDlg(page)).toBeVisible();
   expect(mk.count("stepUp")).toBe(0);
-  await expect.poll(() => mk.count("groups")).toBe(1);
+  expect(mk.count("groups")).toBe(1);
   await moveDlg(page).getByRole("button", { name: "本人確認して移す", exact: true }).click();
   await passStepUp(page);
   await expect(toast(page)).toBeVisible();
-  await expect.poll(() => mk.count("stepUp")).toBe(1);
+  expect(mk.count("stepUp")).toBe(1);
   expect(mk.of("groups").map((c) => c.body)).toEqual([{ primary_scope_id: ID.JD }, { primary_scope_id: ID.JD }]);
 });
 
@@ -218,7 +218,7 @@ test("K820-UI-007 足す・外す：経理を足して保存 → 体は { add_sc
   await alsoBtn(page).click();
   await pick(page, d.getByRole("combobox", { name: "足すグループ", exact: true }), "受託開発");
   await d.getByRole("button", { name: "本人確認して保存する", exact: true }).click();
-  await expect.poll(() => mk.count("groups")).toBe(3);
+  expect(mk.count("groups")).toBe(3);
 });
 
 test("K820-UI-008 兼務（D-154.15）：営業の主＋受託開発のマネージャーを兼ねる人に、経理（別の部署）を作業員として足しても、受託開発の行と主のグループは変わらず「兼ねるグループ 受託開発・経理」と並ぶ。1 人が 3 つのグループに入れる（上限なし）・主を外す操作は出ない", async ({
@@ -278,7 +278,7 @@ test("K820-UI-010 503・権限が無い（403・権限を外された直後）�
   changed(mk, [g(ID.JD, "受託開発", "JD", true)]);
   await go.click();
   await expect(toast(page)).toBeVisible();
-  await expect.poll(() => mk.count("groups")).toBe(4);
+  expect(mk.count("groups")).toBe(4);
 });
 
 test("K820-UI-011 二度押し：答えを待つ間、足のボタンは押せない・口は 1 回（移す・兼ねるどちらも）", async ({
@@ -294,7 +294,7 @@ test("K820-UI-011 二度押し：答えを待つ間、足のボタンは押せ�
   await go.click({ force: true });
   release();
   await expect(moveDlg(page)).toHaveCount(0);
-  await expect.poll(() => mk.count("groups")).toBe(1);
+  expect(mk.count("groups")).toBe(1);
 });
 
 test("K820-UI-012 自分を開いたとき：「グループを移す」「＋ 兼ねるグループを足す」は aria-disabled（title「自分のグループは、自分では変えられません」）・押しても小窓は開かない・?do=move でも開かない・口 0 回", async ({

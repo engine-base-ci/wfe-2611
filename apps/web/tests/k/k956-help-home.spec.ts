@@ -134,7 +134,7 @@ test("K956-UI-006 読めない：3 本のどれかが 503 か網の切れなら�
   await expect(page.getByRole("heading", { name: "お知らせ", level: 2, exact: true })).toHaveCount(0);
   await page.locator('[data-code="E-PAGE-007"]').getByRole("button").first().click();
   await expect(page.locator(MINE).locator("li")).toHaveCount(2);
-  await expect.poll(() => mk.count("inquiries")).toBe(2);
+  expect(mk.count("inquiries")).toBe(2);
 });
 
 test("K956-UI-007 お知らせ 1 件を開く：時間・影響・内容が出て読んだ印の口が 1 回（体は空）・戻ると一覧の印が 1 つ減る（一覧を読み直す）", async ({
@@ -150,7 +150,7 @@ test("K956-UI-007 お知らせ 1 件を開く：時間・影響・内容が出�
   await expect(page.locator(".k-uh-notice-meta")).toContainText("11/10（月）2:00〜3:00");
   await expect(page.locator(".k-uh-notice-meta")).toContainText("データベースの入れ替えのため");
   await expect(page.getByRole("status")).toHaveText("読みました（一覧の印が消えます）");
-  await expect.poll(() => mk.count("read")).toBe(1);
+  expect(mk.count("read")).toBe(1);
   expect(mk.last("read")).toMatchObject({ id: N_MAINT, body: {} });
   await page.getByRole("link", { name: "困ったとき・お知らせへ戻る", exact: true }).click();
   await expect(page.locator(NOTICES).getByRole("img", { name: "まだ読んでいません", exact: true })).toHaveCount(1);
@@ -166,7 +166,7 @@ test("K956-UI-008 読んだ印の口が失敗しても 1 件は読める（中�
     page.getByRole("heading", { name: "11/10（月）2:00〜3:00 メンテナンス", level: 1, exact: true }),
   ).toBeVisible();
   await expect(page.getByText("読みました（一覧の印が消えます）", { exact: true })).toHaveCount(0);
-  await expect.poll(() => mk.count("read")).toBe(1);
+  expect(mk.count("read")).toBe(1);
 });
 
 test("K956-UI-009 無い・見えないお知らせの道（/notices/<無い id>）は「見つからない」（E-PAGE-001）で、読んだ印の口を呼ばない", async ({
