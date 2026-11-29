@@ -170,7 +170,7 @@ test("K1008-UI-005 止める日を過ぎた瞬間：開いている間に止め�
   await expect(
     page.getByRole("heading", { name: "このワークスペースは止められています", level: 1, exact: true }),
   ).toBeVisible();
-  expect(mk.count("shellStatus")).toBeGreaterThanOrEqual(1);
+  await expect.poll(() => mk.count("shellStatus")).toBeGreaterThanOrEqual(1);
 });
 
 // ---------------------------------------------------------------- 中を見られている間

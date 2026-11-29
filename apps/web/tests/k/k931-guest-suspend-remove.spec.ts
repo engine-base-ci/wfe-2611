@@ -345,7 +345,7 @@ test("K931-UI-005 本人確認の取り直し：止める口が 403 STEP_UP_REQU
   await go(page, "本人確認して止める").click();
   await passStepUp(page);
   await expect(toast(page, "山田 花子 を一時的に止めました")).toBeVisible();
-  expect(mk.count("stepUp")).toBe(1);
+  await expect.poll(() => mk.count("stepUp")).toBe(1);
   expect(mk.calls.filter((c) => c.op === "suspend").map((c) => c.body)).toEqual([{}, {}]);
   mk.queue.remove = [err(403, "STEP_UP_REQUIRED", "step_up")];
   await menu(page, "鈴木 健太", "外す");
@@ -355,8 +355,8 @@ test("K931-UI-005 本人確認の取り直し：止める口が 403 STEP_UP_REQU
   await expect(stepDlg(page)).toHaveCount(0);
   await expect(confirmDlg(page)).toBeVisible();
   await expect(go(page, "本人確認して外す")).toBeEnabled();
-  expect(mk.count("remove")).toBe(1);
-  expect(mk.count("stepUp")).toBe(1);
+  await expect.poll(() => mk.count("remove")).toBe(1);
+  await expect.poll(() => mk.count("stepUp")).toBe(1);
 });
 
 // ---------------------------------------------------------------- 外す
@@ -458,7 +458,7 @@ test("K931-UI-009 二度押し：答えを止めたまま「本人確認して�
   await s.click({ force: true });
   release();
   await expect(toast(page, "山田 花子 を一時的に止めました")).toBeVisible();
-  expect(mk.count("suspend")).toBe(1);
+  await expect.poll(() => mk.count("suspend")).toBe(1);
   release = mk.hold();
   await expect(personRow(page, "山田 花子").locator(".k-inv-state")).toHaveText("一時的に止まっている");
   await more(page, "山田 花子").click();

@@ -133,12 +133,12 @@ test("K953-UI-004 送る：createInquiry 1 回（何について trouble・題�
   await send(page).click();
   await expect(page).toHaveURL(/\/notices\?sent=1$/);
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();
-  expect(mk.count("create")).toBe(1);
+  await expect.poll(() => mk.count("create")).toBe(1);
   const b = mk.last("create")!.body;
   expect(Object.keys(b).sort()).toEqual(["body", "context", "title", "topic"]);
   expect(b).toMatchObject({ topic: "trouble", title: "PC をつけているのに実行待ちのまま" });
   expect(b["context"]).toMatchObject({ path: ASK });
-  expect(mk.count("inquiries")).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => mk.count("inquiries")).toBeGreaterThanOrEqual(2);
   const first = page.locator('section.k-section:has(> h2:text-is("自分の問い合わせ")) li').first();
   await expect(first).toContainText("返事を待っている");
   await expect(first).toContainText("いま");
@@ -185,9 +185,9 @@ test("K953-UI-007 ファイルを付ける：上げる先の口 1 回（名前�
     content_type: "image/png",
     size: Math.round(1.2 * MB),
   });
-  expect(mk.count("put")).toBe(1);
+  await expect.poll(() => mk.count("put")).toBe(1);
   expect(mk.last("put")).toMatchObject({ size: Math.round(1.2 * MB), contentType: "image/png" });
-  expect(mk.count("done")).toBe(1);
+  await expect.poll(() => mk.count("done")).toBe(1);
   expect(mk.last("done")!.url.endsWith("/__k956_done/1")).toBe(true);
   await send(page).click();
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();
@@ -209,7 +209,7 @@ test("K953-UI-008 10MB を超えるファイル・6 つ目：行に「大きす�
   await expect(dlg(page).locator(".k-uh-file").getByText("付いた", { exact: true })).toHaveCount(5);
   await pick(page).setInputFiles([png("写し6.png", 10)]);
   await expect(dlg(page).locator('.k-uh-file[data-bad="true"]')).toHaveCount(2);
-  expect(mk.count("upload")).toBe(5);
+  await expect.poll(() => mk.count("upload")).toBe(5);
   await send(page).click();
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();
   expect(mk.last("create")!.body["attachment_ids"] as string[]).toHaveLength(5);
@@ -271,7 +271,7 @@ test("K953-UI-012 二度押し：答えを待つ間「送る」を押せず、�
   await send(page).click({ force: true });
   open();
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();
-  expect(mk.count("create")).toBe(1);
+  await expect.poll(() => mk.count("create")).toBe(1);
 });
 
 test("K953-UI-013 送れない（503・網の切れ・404 の付けたファイルが見えない）：小窓の上に赤い箱（E-PAGE-003・E-PAGE-007・E-PAGE-001 の字）・閉じず中身は残る・押し直すと送れる", async ({
@@ -288,7 +288,7 @@ test("K953-UI-013 送れない（503・網の切れ・404 の付けたファイ�
   }
   await send(page).click();
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();
-  expect(mk.count("create")).toBe(4);
+  await expect.poll(() => mk.count("create")).toBe(4);
 });
 
 test("K953-UI-014 やめる・Esc：口を呼ばず小窓を閉じて /notices へ", async ({ page }) => {

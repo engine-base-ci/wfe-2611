@@ -100,7 +100,7 @@ test("K1007-UI-002 開く：1 件の口 1 回・見出しの下に「うまく�
   await expect(msgs.nth(0).locator(".k-uh-msg-attach")).toHaveText(
     "付けた情報：画面 チケット EG-128 ・ Chrome 130 ・ PC つながっている（09:38）",
   );
-  expect(mk.count("inquiry")).toBe(1);
+  await expect.poll(() => mk.count("inquiry")).toBe(1);
   expect(mk.count("post") + mk.count("resolve")).toBe(0);
 });
 
@@ -114,7 +114,7 @@ test("K1007-UI-003 開いた後に困ったとき・お知らせへ戻ると、�
   await expect(page.locator(MSGS)).toHaveCount(2);
   await page.goBack();
   await expect(page.locator('section.k-section:has(> h2:text-is("自分の問い合わせ")) li')).toHaveCount(2);
-  expect(mk.count("inquiries")).toBe(2);
+  await expect.poll(() => mk.count("inquiries")).toBe(2);
 });
 
 // ---------------------------------------------------------------- 書く・済み
@@ -129,9 +129,9 @@ test("K1007-UI-004 返事を書いて送る：postInquiryMessage 1 回（体は 
   await expect(page.locator(MSGS).last()).toContainText("預け直しました");
   await expect(reply(page)).toHaveValue("");
   await expect(page.locator(".k-page-head").getByText("返事を待っている", { exact: true })).toBeVisible();
-  expect(mk.count("post")).toBe(1);
+  await expect.poll(() => mk.count("post")).toBe(1);
   expect(mk.last("post")).toMatchObject({ id: Q_STUCK, body: { body: "預け直しました" } });
-  expect(mk.count("inquiry")).toBe(2);
+  await expect.poll(() => mk.count("inquiry")).toBe(2);
 });
 
 test("K1007-UI-005 空・空白だけで送る：口を呼ばず欄の下に「返事を書いてください」（aria-invalid）", async ({
@@ -156,7 +156,7 @@ test("K1007-UI-006 「解決したので済みにする」：resolveMyInquiry 1 
   await expect(page.locator(".k-page-head").getByText("済み", { exact: true })).toBeVisible();
   await expect(reply(page, "もう一度聞く")).toBeVisible();
   await expect(sendBtn(page, "もう一度聞く")).toBeVisible();
-  expect(mk.count("resolve")).toBe(1);
+  await expect.poll(() => mk.count("resolve")).toBe(1);
   expect(mk.last("resolve")).toMatchObject({ id: Q_STUCK, body: {} });
 });
 
@@ -170,7 +170,7 @@ test("K1007-UI-007 済みの後にもう一度聞く：書き込みの口 1 回�
   await expect(page.locator(".k-page-head").getByText("返事を待っている", { exact: true })).toBeVisible();
   await expect(page.getByText("済みにしました", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "解決したので済みにする", exact: true })).toBeVisible();
-  expect(mk.count("post")).toBe(1);
+  await expect.poll(() => mk.count("post")).toBe(1);
 });
 
 // ---------------------------------------------------------------- 失敗・揺れ・入口
@@ -193,7 +193,7 @@ test("K1007-UI-009 読めない（503・網の切れ）：読めなかった旨�
   await expect(page.locator('[data-code="E-PAGE-007"]')).toBeVisible();
   await page.locator('[data-code="E-PAGE-007"]').getByRole("button").first().click();
   await expect(page.locator(MSGS)).toHaveCount(2);
-  expect(mk.count("inquiry")).toBe(2);
+  await expect.poll(() => mk.count("inquiry")).toBe(2);
 });
 
 test("K1007-UI-010 送れない（503・網の切れ）：書く欄の上に赤い箱（E-PAGE-003・E-PAGE-007）・書いた字は残る・押し直すと送れる／404（その間に見えなくなった）は「見つからない」", async ({
@@ -210,7 +210,7 @@ test("K1007-UI-010 送れない（503・網の切れ）：書く欄の上に赤�
   }
   await sendBtn(page).click();
   await expect(page.locator('[data-code="E-PAGE-001"]')).toBeVisible();
-  expect(mk.count("post")).toBe(3);
+  await expect.poll(() => mk.count("post")).toBe(3);
 });
 
 test("K1007-UI-011 済みにできない（503）：赤い箱（E-PAGE-003）・札は「返事あり」のまま", async ({ page }) => {
@@ -220,7 +220,7 @@ test("K1007-UI-011 済みにできない（503）：赤い箱（E-PAGE-003）・
   await page.getByRole("button", { name: "解決したので済みにする", exact: true }).click();
   await expect(page.locator('[role="alert"][data-code="E-PAGE-003"]')).toBeVisible();
   await expect(page.locator(".k-page-head").getByText("返事あり", { exact: true })).toBeVisible();
-  expect(mk.count("resolve")).toBe(1);
+  await expect.poll(() => mk.count("resolve")).toBe(1);
 });
 
 test("K1007-UI-012 二度押し：答えを待つ間「送る」「解決したので済みにする」は押せず、口は 1 回ずつ", async ({
@@ -235,13 +235,13 @@ test("K1007-UI-012 二度押し：答えを待つ間「送る」「解決した�
   await sendBtn(page).click({ force: true });
   open();
   await expect(page.locator(MSGS)).toHaveCount(3);
-  expect(mk.count("post")).toBe(1);
+  await expect.poll(() => mk.count("post")).toBe(1);
   const openR = mk.hold("resolve");
   await page.getByRole("button", { name: "解決したので済みにする", exact: true }).click();
   await expect(page.getByRole("button", { name: "解決したので済みにする", exact: true })).toBeDisabled();
   openR();
   await expect(page.getByText("済みにしました", { exact: true })).toBeVisible();
-  expect(mk.count("resolve")).toBe(1);
+  await expect.poll(() => mk.count("resolve")).toBe(1);
 });
 
 test("K1007-UI-013 HTML の入った書き込み（運営の返事も）は字のまま・スクリプトが動かない", async ({ page }) => {
