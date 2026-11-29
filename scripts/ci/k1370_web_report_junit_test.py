@@ -110,7 +110,7 @@ class Report(unittest.TestCase):
 
     def test_K1370_WR_001_missing_number_still_writes_junit_of_what_ran(self) -> None:
         """K1370-WR-001 並びの番号 2（k/a2.spec.ts・2 本）の結果が無い（成果物の取り寄せが落ちた形）→ ★「結果が無い（落ちた）」で 1。
-        それでも junit/web.xml が在り、testcase は流れた 8 本（10 − 2）・a2 の試験は 0。赤の K9-UI-a32 は failure、通った K9-UI-b11 と K9-UI-a11 は failure 無し。
+        それでも junit/web.xml が在り、testcase は流れた 8 本（10 − 2）・a2 の試験は 0。赤の K9-UI-a3spec2 は failure、通った K9-UI-b1spec1 と K9-UI-a1spec1 は failure 無し。
         junit/web-skeleton.xml も在る（2 本）。記録と照らし（run_all）は流さない。「流れていない試験 2」を出す"""
         d = self.tree()
         self.drop(d, 2)
@@ -122,15 +122,15 @@ class Report(unittest.TestCase):
         self.assertEqual(len(got), G48_ALL - 2, out)
         names = dict(got)
         self.assertFalse([n for n in names if "a2.spec" in n])
-        self.assertTrue(named(names, "K9-UI-a32"), "赤の行は failure")
-        for ok in ("K9-UI-b11", "K9-UI-a11"):
+        self.assertTrue(named(names, "K9-UI-a3spec2"), "赤の行は failure")
+        for ok in ("K9-UI-b1spec1", "K9-UI-a1spec1"):
             self.assertFalse(named(names, ok), f"通った行 {ok} に failure が無い")
         self.assertEqual(len(cases(d / "junit/web-skeleton.xml")), 2)
         ra.assert_not_called()
 
     def test_K1370_WR_002_twice_counts_one_result(self) -> None:
         """K1370-WR-002 番号 4（k/a1.spec.ts）の結果が pull-1 と pull-2 の 2 つ → ★「2 回流した」で 1。web.xml の testcase は 10 本で、
-        K9-UI-a11 はちょうど 1 本（二重に数えない）。数えるのは組の番号の小さい pull-1 の結果で、pull-2 の blob は web-part/aside-g48/ に外す。run_all は流さない"""
+        K9-UI-a1spec1 はちょうど 1 本（二重に数えない）。数えるのは組の番号の小さい pull-1 の結果で、pull-2 の blob は web-part/aside-g48/ に外す。run_all は流さない"""
         d = self.tree()
         blob = next((d / "web-part/blob-g48").glob("4-*.zip"))
         shutil.copy(blob, blob.with_name("4-pull-2.zip"))
@@ -141,7 +141,7 @@ class Report(unittest.TestCase):
         self.assertIn("k/a1.spec.ts を 2 回流した", out)
         got = [n for n, _ in cases(d / "junit/web.xml")]
         self.assertEqual(len(got), G48_ALL, out)
-        self.assertEqual(sum(1 for n in got if re.search(r"(^| › )K9-UI-a11 ", n)), 1)
+        self.assertEqual(sum(1 for n in got if re.search(r"(^| › )K9-UI-a1spec1 ", n)), 1)
         self.assertTrue((d / "web-part/aside-g48/4-pull-2.zip").exists(), "数えない blob は外す")
         self.assertTrue((d / "web-part/blob-g48/4-pull-1.zip").exists(), "数える blob は残す")
         ra.assert_not_called()
