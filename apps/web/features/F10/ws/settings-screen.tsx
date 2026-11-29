@@ -11,7 +11,7 @@ import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import { useMyRoles } from "@/lib/auth/role";
 import { StepUp } from "@/features/F1/security/step-up";
-import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { WsHead, WsSub } from "@/features/F10/invite/views";
 import { PlanRow } from "@/features/F12/billing/plan-row";
 import { usePlans } from "@/features/F12/billing/use-plans";
@@ -56,9 +56,9 @@ const failText = (r: CallErr): string => (r.status === 503 ? DOWN : (r.message ?
 
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <TicketShell screen="company-settings" crumbs={CRUMBS}>
+    <ShellFrame screen="company-settings" crumbs={CRUMBS}>
       {children}
-    </TicketShell>
+    </ShellFrame>
   );
 }
 

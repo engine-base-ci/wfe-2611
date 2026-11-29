@@ -3,7 +3,7 @@
 //   第 2 ナビ MeSub と本文を並べる k-me-wrap。モックの MeFrame（/dev/mock/f10 frame.tsx）と同じ組み立て
 import type { ReactNode } from "react";
 import { MeSub, type MeSubKey } from "@/components/k";
-import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 
 const ME_LABEL: Record<MeSubKey, string> = {
   profile: "プロフィール",
@@ -15,11 +15,11 @@ const ME_LABEL: Record<MeSubKey, string> = {
 
 export function MeShell({ current, children }: { current: MeSubKey; children: ReactNode }) {
   return (
-    <TicketShell screen="account" crumbs={[{ label: "自分の設定", disabled: true }, { label: ME_LABEL[current] }]}>
+    <ShellFrame screen="account" crumbs={[{ label: "自分の設定", disabled: true }, { label: ME_LABEL[current] }]}>
       <div className="k-me-wrap">
         <MeSub current={current} />
         {children}
       </div>
-    </TicketShell>
+    </ShellFrame>
   );
 }

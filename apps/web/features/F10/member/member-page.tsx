@@ -13,7 +13,8 @@ import { Button, ErrorState, Loading, NoAccess, PAGE_ERROR, errorCodeOf, type Cr
 import { me } from "@/lib/auth/ext";
 import { useMyRoles } from "@/lib/auth/role";
 import { BUILT_ROUTES } from "@/lib/built-routes";
-import { ONCE, TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ONCE } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { WsHead, WsSub } from "@/features/F10/invite/views";
 import { DO_DIALOGS, unregistered, useDoParam } from "./detail-dialogs";
 import { toDetailData } from "./member-shape";
@@ -62,9 +63,9 @@ export function MemberDetailPage({ id }: { id: string }) {
   else body = <AdminBody id={id} member={member} />;
 
   return (
-    <TicketShell screen={SCREEN} crumbs={crumbsOf(name)}>
+    <ShellFrame screen={SCREEN} crumbs={crumbsOf(name)}>
       {body}
-    </TicketShell>
+    </ShellFrame>
   );
 }
 
