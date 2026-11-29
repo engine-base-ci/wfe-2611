@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """K-330 が運ぶ切る段の検査の口（scripts/ci/cut_check.py）の試験。scope と prior は DB も部品も使わない。
 smoke は本物の DB を作るので、ここでは試験の無い入力（vitest の試験が無い）の形だけを見る。
+scope の範囲を見る行は、K-1361 で足した頭の欄と字の検査（head）を --no-head で外して範囲だけを見る（head は k1361_cut_head_test.py が見る）。
 テストはチケットを作る人が書き、実装する人は変えない（D-128.125）"""
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ def run(*args: str) -> subprocess.CompletedProcess:
 class CutCheckTest(unittest.TestCase):
     def test_K330_CC_001_scope_db_and_packages(self) -> None:
         """migration と口のコードを changes: にすると、affects に @kaname/api と @kaname/db、ci_wide に db が出る"""
-        r = run("scope", "--ticket", "K-330", "--files", "packages/db/migrations/9999_x.sql", "packages/db/src/index.ts", "apps/api/src/server.ts")
+        r = run("scope", "--no-head", "--ticket", "K-330", "--files", "packages/db/migrations/9999_x.sql", "packages/db/src/index.ts", "apps/api/src/server.ts")
         self.assertEqual(r.returncode, 0, r.stderr)
         got = json.loads(r.stdout)
         self.assertIn("@kaname/api", got["affects"])
@@ -32,7 +33,7 @@ class CutCheckTest(unittest.TestCase):
 
     def test_K330_CC_002_scope_web_only(self) -> None:
         """画面のファイルだけなら affects は @kaname/web だけで ci_wide は空"""
-        r = run("scope", "--ticket", "K-330", "--files", "apps/web/features/F2/invite/views.tsx")
+        r = run("scope", "--no-head", "--ticket", "K-330", "--files", "apps/web/features/F2/invite/views.tsx")
         got = json.loads(r.stdout)
         self.assertEqual(got["affects"], ["@kaname/web"])
         self.assertEqual(got["ci_wide"], [])
@@ -105,7 +106,7 @@ class CutCheckTest(unittest.TestCase):
 
     def test_K330_CC_007_scope_unmapped_is_reported(self) -> None:
         """どの地図にも当たらない道は unmapped に出す（黙って範囲の外にしない・TP-TOOL-02）"""
-        got = json.loads(run("scope", "--ticket", "K-330", "--files", "zz_not_mapped_k330/x.txt").stdout)
+        got = json.loads(run("scope", "--no-head", "--ticket", "K-330", "--files", "zz_not_mapped_k330/x.txt").stdout)
         self.assertEqual(got["unmapped"], ["zz_not_mapped_k330/x.txt"])
 
     def test_K330_CC_005_smoke_without_vitest_tests(self) -> None:
