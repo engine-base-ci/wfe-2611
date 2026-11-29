@@ -111,10 +111,10 @@ test("K256-UI-001 確定中（D-144.8）：見出し「確認しています」�
   await page.clock.runFor(200);
   const status = page.locator(BOX).getByRole("status");
   await expect(status).toHaveText("登録を確定しています…");
-  await expect(status.locator(".k-spin")).toHaveCount(1);
+  await expect(status.locator(".k-brand-loading")).toHaveCount(1); // K-1337：印は積み石の部品
   expect(await status.evaluate((e) => getComputedStyle(e).fontSize)).toBe("13px");
   expect(await status.evaluate((e) => getComputedStyle(e).color)).toBe(MUTED);
-  expect(Math.round((await status.locator(".k-spin").boundingBox())!.width)).toBe(16);
+  expect(Math.round((await status.locator(".k-brand-loading").boundingBox())!.width)).toBe(24);
   const texts = (await page.locator(BOX).innerText()).split("\n").filter((x) => x.trim());
   expect(texts).toEqual(["確認しています", "登録を確定しています…"]);
 });

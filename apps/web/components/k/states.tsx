@@ -7,6 +7,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { Button } from "./button";
 import { Callout } from "./notice";
 import { PAGE_ERROR, errorText } from "./error-of";
+import { KanameLoading } from "./brand-loading";
 
 /** 空のとき。icon は見出しの上の印（キャンバス ApEmpty の ✓・K-231）。読み上げには見出しで伝えるので印は読ませない */
 export function Empty({
@@ -45,7 +46,7 @@ export function Loading({ label = "読み込んでいます…", delayMs = 3000 
     <div className="k-state" data-state="loading" role="status" aria-live="polite" aria-busy="true">
       {show ? (
         <>
-          <span className="k-spin" aria-hidden="true" />
+          <KanameLoading />
           <span>{label}</span>
         </>
       ) : null}
