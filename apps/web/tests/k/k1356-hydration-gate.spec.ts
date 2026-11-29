@@ -10,6 +10,32 @@ const GATE = "[data-k-gate]";
 const PLAIN = "/dev/k/showcase"; // Suspense の無い頁
 const SUSPENSE = "/login"; // Suspense の境目のある頁（useSearchParams）
 const blockJs = (page: Page) => page.route(/\/_next\/static\/chunks\//, (r) => r.abort());
+/** 手当ての後に押せる物（disabled でないボタン）。手当ての前と後で同じ物を指す */
+const PRESSABLE = `${GATE} button:not([disabled]):not([aria-disabled])`;
+/** 頁の中から移る（evaluate の中で移ると「Execution context was destroyed」になるので、移るのは evaluate を返した後） */
+const moveBy = async (page: Page, how: "assign" | "reload") =>
+  Promise.all([
+    page.waitForEvent("load"),
+    page.evaluate((h) => {
+      setTimeout(() => (h === "assign" ? window.location.assign(window.location.href) : window.location.reload()), 0);
+    }, how),
+  ]);
+/** 見た目の比べ：書体の読み込みを待ってから、見出しと押せる物の箱・カーソル・不透明度 */
+const look = async (page: Page) => {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const h = page.locator("h1, h2").first();
+  const b = page.locator(PRESSABLE).first();
+  const style = (el: Element) => {
+    const c = getComputedStyle(el);
+    return { cursor: c.cursor, opacity: c.opacity };
+  };
+  return {
+    h: await h.boundingBox(),
+    b: await b.boundingBox(),
+    hs: await h.evaluate(style),
+    bs: await b.evaluate(style),
+  };
+};
 const hydrated = async (page: Page) => {
   await expect(page.locator(`${GATE}[data-hydrated]`).first()).toBeAttached();
   await expect(page.locator(`${GATE}:not([data-hydrated])`)).toHaveCount(0);
@@ -23,7 +49,7 @@ test('K1356-UI-001 手当ての前：根の門が aria-disabled="true"・data-hy
   const gate = page.locator(GATE).first();
   await expect(gate).toHaveAttribute("aria-disabled", "true");
   await expect(gate).not.toHaveAttribute("data-hydrated", /.*/);
-  const btn = page.locator(`${GATE} button`).first();
+  const btn = page.locator(PRESSABLE).first();
   await expect(btn).toBeVisible();
   await expect(btn).toBeDisabled();
   const err = await btn.click({ timeout: 1_000 }).then(
@@ -39,34 +65,24 @@ test("K1356-UI-002 手当ての後：どの門も data-hydrated・aria-disabled 
   await page.goto(PLAIN);
   await hydrated(page);
   await expect(page.locator(`${GATE}[aria-disabled]`)).toHaveCount(0);
-  await expect(page.locator(`${GATE} button:not([disabled]):not([aria-disabled])`).first()).toBeEnabled();
+  await expect(page.locator(PRESSABLE).first()).toBeEnabled();
 });
 
-test("K1356-UI-003 見た目を変えない：門（.k-gate）は display: contents。手当ての前と後で、見出しと最初のボタンの箱（x・y・幅・高さ）が同じ", async ({
+test("K1356-UI-003 見た目を変えない：どの門（.k-gate）も display: contents。手当ての前と後で、見出しと押せる物の箱（x・y・幅・高さ）・カーソル・不透明度が同じ（書体を読み込んでから測る）", async ({
   page,
 }) => {
-  const boxes = async () => {
-    const h = await page.locator("h1, h2").first().boundingBox();
-    const b = await page.locator(`${GATE} button`).first().boundingBox();
-    return { h, b };
-  };
   await page.goto(PLAIN);
   await hydrated(page);
-  expect(
-    await page
-      .locator(GATE)
-      .first()
-      .evaluate((el) => getComputedStyle(el).display),
-  ).toBe("contents");
-  const after = await boxes();
+  expect(new Set(await page.locator(GATE).evaluateAll((els) => els.map((el) => getComputedStyle(el).display)))).toEqual(
+    new Set(["contents"]),
+  );
+  const after = await look(page);
   const other = await page.context().newPage();
   try {
     await blockJs(other);
     await other.goto(PLAIN);
     await expect(other.locator(GATE).first()).toHaveAttribute("aria-disabled", "true");
-    const h = await other.locator("h1, h2").first().boundingBox();
-    const b = await other.locator(`${GATE} button`).first().boundingBox();
-    expect({ h, b }).toEqual(after);
+    expect(await look(other)).toEqual(after);
   } finally {
     await other.close();
   }
@@ -91,11 +107,10 @@ test("K1356-UI-005 頁を丸ごと読み直す（window.location）：新しい�
   await page.goto(PLAIN);
   await hydrated(page);
   await blockJs(page);
-  await page.evaluate(() => window.location.assign(window.location.href));
-  await page.waitForLoadState("domcontentloaded");
+  await moveBy(page, "assign");
   await expect(page.locator(GATE).first()).toHaveAttribute("aria-disabled", "true");
   await page.unroute(/\/_next\/static\/chunks\//);
-  await page.evaluate(() => window.location.reload());
+  await moveBy(page, "reload");
   await hydrated(page);
 });
 

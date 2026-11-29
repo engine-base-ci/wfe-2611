@@ -347,7 +347,7 @@ test("K319-UI-001 パスワードのある人が「付ける」→ 本人確認�
   const m = await mockApi(page, PASSWORD_ONLY);
   await openList(page);
   await startTotp(page);
-  expect(m.starts).toEqual([{ password: PW }]);
+  await expect.poll(() => m.starts).toEqual([{ password: PW }]);
   const d = totpDialog(page);
   await expect(d.locator(".k-set-step-title").first()).toHaveText("本人確認");
   await expect(d.locator('.k-set-step-dot[data-state="done"]').first()).toBeVisible();

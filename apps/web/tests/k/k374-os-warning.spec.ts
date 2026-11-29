@@ -96,7 +96,7 @@ test("K374-UI-003 Mac 用を受け取る：口 downloadBridgeRelease（mac）を
   const m = await mockApi(page);
   await open(page);
   await take(page, m, "mac");
-  expect(m.downloads).toEqual(["mac"]);
+  await expect.poll(() => m.downloads).toEqual(["mac"]);
   const w = step1(page).locator("[data-os-warning]");
   await expect(w).toHaveCount(1);
   await expect(warning(page)).toHaveCount(1);
@@ -139,7 +139,7 @@ test("K374-UI-005 Windows 用を受け取る：口（win）を 1 回。開くと
   const m = await mockApi(page);
   await open(page);
   await take(page, m, "win");
-  expect(m.downloads).toEqual(["win"]);
+  await expect.poll(() => m.downloads).toEqual(["win"]);
   const w = warning(page);
   await w.locator("summary").click();
   await expect(w.locator('[data-os-warning-os="win"]')).toContainText(
@@ -156,7 +156,7 @@ test("K374-UI-006 Mac 用の後に Windows 用を受け取る：越え方は 1 �
   await open(page);
   await take(page, m, "mac");
   await take(page, m, "win");
-  expect(m.downloads).toEqual(["mac", "win"]);
+  await expect.poll(() => m.downloads).toEqual(["mac", "win"]);
   await expect(warning(page)).toHaveCount(1);
   await expect(warning(page).locator('[data-os-warning-os="win"]')).toHaveCount(1);
   await expect(warning(page).locator('[data-os-warning-os="mac"]')).toHaveCount(0);

@@ -178,8 +178,8 @@ test.describe("K-946 運営のログイン", () => {
   }) => {
     const m = await mockApi(page);
     await signedIn(page, local(baseURL));
-    expect(m.calls.filter((c) => /authenticate-options/.test(c)).length).toBe(1);
-    expect(m.calls.filter((c) => /verify-authentication/.test(c)).length).toBe(1);
+    await expect.poll(() => m.calls.filter((c) => /authenticate-options/.test(c)).length).toBe(1);
+    await expect.poll(() => m.calls.filter((c) => /verify-authentication/.test(c)).length).toBe(1);
     expect(m.shellAuth.at(-1)).toBe("Bearer tok-k946");
   });
 

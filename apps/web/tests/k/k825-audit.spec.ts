@@ -129,7 +129,7 @@ test("K825-UI-007 「消した」の行：札 deleted で読む・各行に「�
   await expect(back.first()).toHaveAttribute("aria-disabled", "true");
   await expect(back.first()).toHaveAttribute("title", "まだ使えません");
   await back.first().click({ force: true });
-  expect(mk.calls.map((c) => c.op)).toEqual(["audit"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["audit"]);
   await expect(rows(page).first()).toContainText("鈴木 一郎 が チケット EG-120 を消した");
 });
 

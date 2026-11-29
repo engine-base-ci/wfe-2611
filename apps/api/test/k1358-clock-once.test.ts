@@ -11,6 +11,8 @@
 //   (3) 2 つの文に分けて読む形（const a = at(1); const b = at(2);）は数えない（精査が読む）
 //   (4) 日付だけを返す道具（….slice(0, 10)・Intl.DateTimeFormat）は数えない：日本の 0 時をまたぐずれは、文をまたいで比べる形が多く
 //       （期限の行の day(30) を別の文の row の due_on: day(30) と比べる 等）、1 つの文で読み直しても消えない。別の直し（時計を決める）が要る
+//   (5) function で宣言した道具・本体が { } の矢印の道具は時刻の道具に数えない（今の木では totp（30 秒刻み）と日付の道具だけ）
+//   (6) 道具を通さず、1 つの文で Date.now() を 2 回読む形は数えない（今の木の 24 の文は、どれも 2 つの読みの ms の一致を比べない）
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -52,10 +54,6 @@ export function scanClock(file: string, src: string): Hit[] {
   for (const st of src.split(";")) {
     const at = pos;
     pos += st.length + 1;
-    HELPER.lastIndex = 0;
-    const isDef = HELPER.test(st);
-    HELPER.lastIndex = 0;
-    if (isDef) continue; // 道具そのものの定義の文
     for (const [name, base] of hs) {
       const calls = [...st.matchAll(new RegExp(`(?<![\\w.])${name}\\(([^()]*(?:\\([^()]*\\)[^()]*)*)\\)`, "g"))].filter(
         (c) => base < 0 || params(c[1]!) <= base,
@@ -83,7 +81,7 @@ const testFiles = () =>
     .map((p) => relative(ROOT, p));
 
 describe("K-1358 時刻は 1 つの文で 1 回だけ読む", () => {
-  it("K1358-CLK-001 揺れた形：時刻の道具を 1 つの文で 2 回以上（元を渡さずに）呼ぶと赤。3 項で null を返す道具・Date.now() から引く数の道具も同じ", () => {
+  it("K1358-CLK-001 揺れた形：時刻の道具を 1 つの文で 2 回以上（元を渡さずに）呼ぶと赤。3 項で null を返す道具・Date.now() から引く数の道具・別の道具の本体の中で 2 回呼ぶ形も同じ", () => {
     const src = [
       "const at = (sec: number) => new Date(Date.now() + sec * 1000).toISOString();",
       "const fresh = () => Date.now() - 60_000;",
@@ -94,11 +92,13 @@ describe("K-1358 時刻は 1 つの文で 1 回だけ読む", () => {
       "  expect(await list(fresh(), fresh())).toEqual([]);",
       "  await insert([ago(1), ago(2)]);",
       "});",
+      "const win = (a: number) => ({ from: at(a), to: at(a + 1) });",
     ].join("\n");
     expect(scanClock("x.test.ts", src).map((h) => [h.line, h.name, h.calls])).toEqual([
       [6, "at", 2],
       [7, "fresh", 2],
       [8, "ago", 2],
+      [10, "at", 2],
     ]);
   });
 
@@ -118,7 +118,7 @@ describe("K-1358 時刻は 1 つの文で 1 回だけ読む", () => {
     expect(scanClock("y.test.ts", src)).toEqual([]);
   });
 
-  it("K1358-CLK-003 全部の試験のファイル（apps/api/test・apps/web/tests・apps/web/test・packages の test）：読んだファイル 1,000 本以上で、赤 0（直す前の木は 9 ファイル・11 の文）", () => {
+  it("K1358-CLK-003 全部の試験のファイル（apps/api/test・apps/web/tests・apps/web/test・apps/bridge/test・packages の test）：読んだファイル 1,000 本以上で、赤 0（直す前の木は 9 ファイル・11 の文）", () => {
     const list = testFiles();
     expect(list.length, "読んだファイル（何も読まない回を止める）").toBeGreaterThanOrEqual(1000);
     const hits = list.flatMap((f) => scanClock(f, readFileSync(join(ROOT, f), "utf8")));
