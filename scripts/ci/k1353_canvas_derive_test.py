@@ -10,8 +10,11 @@
   ・canvas_none は読まない（書いてあっても赤も緑も変えない）
   ・mock: と空でない canvas を混ぜると赤（canvas: [] は混ぜたと数えない）
   ・CI のチケットの回（--ticket と --ledger-base-ref）：正の無いチケットの分かれ目との差分に画面のコードがあれば赤
-  ・段の全部の CI の回（--leaves "<葉の番号…>" と --ledger-base-ref）：葉ごとに、分かれ目からの合わせでないコミットのうち件名が
-    「<葉の番号> 」で始まる物が変えたファイルを見て、正の無い葉が画面のコードを変えていれば赤（取り込み済みの葉も見る）
+  ・段の全部の CI の回（--leaves "<葉の番号…>" と --ledger-base-ref）：葉ごとに、分かれ目からの合わせでないコミットのうち
+    葉の取り込みのコミット（件名が「<葉の番号> merge: 葉の持ち物を段の枝に入れる」か、その後ろに（…）が付く物・ticket-flow の
+    merge.py enter_leaf と stagefix.py）だけが変えたファイルから、生成物（ticket-flow.yaml の changes_ignore）を除いて見る。
+    正の無い葉が画面のコードを変えていれば赤（取り込み済みの葉も見る）。段の側のコミット（設計図と生成物の「<最初の葉> docs: 段 …」・
+    統合の枝への「<最初の葉> merge: 段 …」）は葉の番号を名乗っても数えない
   ・台帳：当たる台帳のチケットは正が無くても・canvas: [] でも未着手のあいだ緑。空でない canvas を書いたら「台帳から消す」で赤
 作りもののチケットは tempfile の中に作る。git には GIT_ で始まる環境の値を除いて渡す。
 """
@@ -35,6 +38,7 @@ GATE = HERE / "canvas_field_gate.py"
 G65 = HERE / "g65.d" / "K-1353.txt"
 WORKFLOW = ROOT / ".github" / "workflows" / "v3-gate.yml"
 MOCK_REL = "apps/web/app/(dev)/dev/mock/f1/mocks.tsx"
+LEAF_IN = "merge: 葉の持ち物を段の枝に入れる"   # 葉の取り込みの件名（ticket-flow の merge.py enter_leaf）
 SCREEN_DIRS = ("apps/web/app/", "apps/web/features/F4/", "apps/web/components/k/", "apps/web/components/ui/",
                "apps/web/components/shell/", "apps/web/styles/")
 NOT_SCREEN = ("scripts/ci/x.py", "apps/web/tests/k/x.spec.ts", "apps/web/lib/x.ts", "apps/api/src/x.ts", "04_design/canvas/X.dc.html")
@@ -254,6 +258,7 @@ class LeavesDerive(Base):
         self.f.write("apps/web/tests/k/x.spec.ts", "// 前\n")
         self.f.ticket("K-9", changes="[apps/web/tests/k/x.spec.ts]")
         self.f.ticket("K-10", changes="[apps/web/tests/k/x.spec.ts]")
+        self.f.write("ticket-flow.yaml", 'changes_ignore:\n  - "apps/web/styles/k-tokens.css"\n  - "apps/web/lib/built-routes.ts"\n')
         self.f.git("add", "-A")
         self.f.git("commit", "-qm", "K-1 base")
         self.f.git("tag", "base")
@@ -267,13 +272,14 @@ class LeavesDerive(Base):
         return self.f.run("--ledger-base-ref", "base", "--leaves", ids)
 
     def test_K1353_CG_017_leaf_commit_with_screen_code_is_red(self) -> None:
-        """K1353-CG-017 葉 K-9 に正が無く、件名が「K-9 」で始まるコミット（段の枝に入れる「K-9 merge: …」）が画面のコードを変えれば 1 で番号と道を出す。
-        葉 K-10 の試験だけのコミット・葉でない番号（K-1000 docs: …）や「K-90 」で始まるコミットの画面のコードは K-9 にも K-10 にも数えない。--leaves が空なら見ない"""
-        self.commit("apps/web/tests/k/x.spec.ts", "K-10 merge: 葉の持ち物を段の枝に入れる")
-        self.commit("apps/web/components/k/a.tsx", "K-1000 docs: 段の設計図")
-        self.commit("apps/web/components/k/b.tsx", "K-90 fix: 別の葉")
+        """K1353-CG-017 葉 K-9 に正が無く、葉の取り込みのコミット「K-9 merge: 葉の持ち物を段の枝に入れる」が画面のコードを変えれば 1 で番号と道を出す。
+        葉 K-10 の取り込みが試験だけ・葉の番号を名乗る段の側のコミット「K-9 docs: 段 …（段の全部の CI の前）」の画面のコード・
+        「K-90 merge: 葉の持ち物を…」の画面のコードは K-9 にも K-10 にも数えない。--leaves が空なら見ない"""
+        self.commit("apps/web/tests/k/x.spec.ts", f"K-10 {LEAF_IN}")
+        self.commit("apps/web/components/k/a.tsx", "K-9 docs: 段 v1.0.2 の設計図を切る段の今の版に合わせ、生成物を作る（段の全部の CI の前）")
+        self.commit("apps/web/components/k/b.tsx", f"K-90 {LEAF_IN}")
         self.green(self.leaves("K-9 K-10"))
-        self.commit("apps/web/components/k/shell.tsx", "K-9 merge: 葉の持ち物を段の枝に入れる")
+        self.commit("apps/web/components/k/shell.tsx", f"K-9 {LEAF_IN}")
         r = self.leaves("K-9 K-10")
         self.red(r, "K-9", "apps/web/components/k/shell.tsx", "正のモックが無い")
         self.assertNotIn("K-10：", r.stdout)
@@ -283,14 +289,47 @@ class LeavesDerive(Base):
         self.green(self.leaves(""))
 
     def test_K1353_CG_018_leaf_with_mock_green_merged_leaf_checked(self) -> None:
-        """K1353-CG-018 mock: [自分の状態] を持つ葉は画面のコードのコミットがあっても 0。正の無い葉は stage が確認中（段の枝に入った後）でも見て 1"""
+        """K1353-CG-018 mock: [自分の状態] を持つ葉は画面のコードの取り込みがあっても 0。正の無い葉は stage が確認中（段の枝に入った後）でも見て、
+        ぶつかりを直した取り込み（件名の後ろに（ぶつかりを … が直した））の画面のコードで 1"""
         self.f.mocks([("m1", "K-9")])
         self.f.ticket("K-9", mock="[m1]", changes="[apps/web/features/F1/x.tsx]")
-        self.commit("apps/web/features/F1/x.tsx", "K-9 merge: 葉の持ち物を段の枝に入れる")
+        self.commit("apps/web/features/F1/x.tsx", f"K-9 {LEAF_IN}")
         self.green(self.leaves("K-9"))
         self.f.ticket("K-10", stage="確認中", changes="[apps/web/tests/k/x.spec.ts]")
-        self.commit("apps/web/features/F2/y.tsx", "K-10 merge: 葉の持ち物を段の枝に入れる")
+        self.commit("apps/web/features/F2/y.tsx", f"K-10 {LEAF_IN}（ぶつかりを v102-1 が直した）")
         self.red(self.leaves("K-9 K-10"), "K-10", "apps/web/features/F2/y.tsx")
+
+    def test_K1353_CG_021_stage_side_and_generated_not_counted(self) -> None:
+        """K1353-CG-021 正の無い最初の葉 K-9 を名乗る段の設計図のコミット（stageq の「K-9 docs: 段 … 生成物を作る（段の全部の CI の前）」）が
+        生成物 apps/web/styles/k-tokens.css を変えても 0。葉の取り込み「K-9 merge: 葉の持ち物を段の枝に入れる」が生成物（changes_ignore の
+        k-tokens.css・built-routes.ts）だけを変えても 0"""
+        self.commit("apps/web/styles/k-tokens.css", "K-9 docs: 段 v1.0.2 の設計図を切る段の今の版に合わせ、生成物を作る（段の全部の CI の前）")
+        self.green(self.leaves("K-9 K-10"))
+        self.f.write("apps/web/lib/built-routes.ts", "// 作り直し\n")
+        self.commit("apps/web/styles/k-tokens.css", f"K-9 {LEAF_IN}")
+        self.green(self.leaves("K-9 K-10"))
+
+    def test_K1353_CG_022_integration_commits_not_counted(self) -> None:
+        """K1353-CG-022 統合の枝へ段の持ち物を入れるコミット（integq の「K-9 merge: 段 v1.0.2 の持ち物を統合の枝に入れる」・
+        「K-9 merge: 段 v1.0.2 を統合の枝に入れる（ぶつかりを … が直した）」）と、段リーダーがぶつかりを解くコミット
+        （stagefix の「K-9 merge: 段 v1.0.2 と <版> のぶつかりを段リーダー … が解く（読む物）」）が画面のコードを変えても、正の無い K-9 は 0"""
+        self.commit("apps/web/features/F1/a.tsx", "K-9 merge: 段 v1.0.2 の持ち物を統合の枝に入れる")
+        self.commit("apps/web/features/F1/b.tsx", "K-9 merge: 段 v1.0.2 を統合の枝に入れる（ぶつかりを v102-1 が直した）")
+        self.commit("apps/web/features/F1/c.tsx", "K-9 merge: 段 v1.0.2 と abcd1234 のぶつかりを段リーダー v102-1 が解く（読む物）")
+        self.green(self.leaves("K-9 K-10"))
+
+    def test_K1353_CG_023_missing_ignore_list_is_red(self) -> None:
+        """K1353-CG-023 --leaves の回に ticket-flow.yaml が無い・changes_ignore が並びでないなら 1 で「ticket-flow.yaml」を出す（生成物を黙って数えない）。
+        --leaves が空の回は読まずに 0"""
+        for text in (None, "ci: {}\n", "changes_ignore: x\n"):
+            path = self.f.root / "ticket-flow.yaml"
+            if text is None:
+                path.unlink()
+            else:
+                path.write_text(text, encoding="utf-8")
+            with self.subTest(text=text):
+                self.red(self.leaves("K-9"), "ticket-flow.yaml")
+                self.green(self.leaves(""))
 
     def test_K1353_CG_019_unknown_leaf_is_red(self) -> None:
         """K1353-CG-019 --leaves に 11_tickets に無い番号があれば 1 で番号を出す（黙って見ずに緑にしない）"""
