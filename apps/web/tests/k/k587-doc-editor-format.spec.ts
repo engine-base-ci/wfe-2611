@@ -9,6 +9,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { matchMock } from "./stage2-match";
+import { hydrated } from "../_lib/hydrated";
 
 type Node = {
   type: string;
@@ -253,6 +254,7 @@ test("K587-UI-006 画像のボタンは押せない形：『画像』は薄く�
   await open(page, "full");
   const btn = tool(page, "画像");
   await expect(btn).toBeVisible();
+  await hydrated(page);
   expect((await btn.isDisabled()) || (await btn.getAttribute("aria-disabled")) === "true").toBe(true);
   await expect(btn).toHaveAttribute("title", "まだ使えません");
   const before = JSON.stringify(await outDoc(page));

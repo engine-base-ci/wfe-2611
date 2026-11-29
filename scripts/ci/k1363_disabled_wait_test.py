@@ -26,6 +26,12 @@ test("x", async ({ page }) => {
   await expect(page.locator("#b"), "押せない").toBeDisabled({ timeout: 3_000 });
   // await expect(page.locator("#c")).toBeDisabled();
   const item = page.getByRole("link", { name: /ナレッジ/, disabled: true });
+  await expect(page.locator("#d")).not.toBeEnabled();
+  const folded = page.getByRole("button", {
+    name: "送る",
+    disabled: true,
+  });
+  expect(await page.locator("#e").isDisabled()).toBe(true);
 });
 '''
 
@@ -35,8 +41,9 @@ import { expectDisabled, hydrated } from "../_lib/hydrated";
 test("x", async ({ page }) => {
   await page.goto("/a");
   await expectDisabled(page.getByRole("button", { name: "送る" }));
-  await expect(page.getByRole("button", { name: "送る" })).not.toBeEnabled();
+  await expect(page.getByRole("button", { name: "送る" })).toBeEnabled();
   await hydrated(page);
+  expect(await page.locator("#e").isDisabled()).toBe(true);
   const item = page.getByRole("link", { name: /ナレッジ/, disabled: true });
 });
 '''
@@ -60,23 +67,26 @@ def run(*argv: str) -> tuple[int, str]:
 
 class DisabledWaitTest(unittest.TestCase):
     def test_K1363_DW_001_repo_has_no_raw_disabled_reads(self) -> None:
-        """K1363-DW-001 本物の apps/web/tests（台帳の 2 ファイルを除く・100 本以上）に、直の toBeDisabled と、手当てを待たない getByRole の disabled が 0"""
+        """K1363-DW-001 本物の apps/web/tests（台帳の 3 ファイルを除く・100 本以上）に、直の toBeDisabled と、手当てを待たない getByRole の disabled が 0"""
         rc, out = run("--root", str(ROOT))
         self.assertEqual(rc, 0, out)
         self.assertRegex(out, r"読んだファイル \d{3,}")
 
     def test_K1363_DW_002_finds_each_form(self) -> None:
-        """K1363-DW-002 1 行・折った行・字の説明と上限つきの toBeDisabled を DW1 で 3 つ、待たない getByRole の disabled を DW2 で 1 つ。注釈の行は数えない"""
+        """K1363-DW-002 1 行・折った行・字の説明と上限つきの toBeDisabled と .not.toBeEnabled を DW1 で 4 つ、待たない getByRole の disabled（1 行・引数を折った形）と isDisabled を DW2 で 3 つ。注釈の行は数えない"""
         d = tree({"apps/web/tests/k/x.spec.ts": BAD})
         rc, out = run("--root", str(d), "--min-files", "1")
         self.assertEqual(rc, 1)
-        self.assertEqual(out.count("DW1"), 3, out)
-        self.assertEqual(out.count("DW2"), 1, out)
+        self.assertEqual(out.count("DW1"), 4, out)
+        self.assertEqual(out.count("DW2"), 3, out)
         self.assertIn("apps/web/tests/k/x.spec.ts:5: DW1", out)
         self.assertIn("apps/web/tests/k/x.spec.ts:11: DW2", out)
+        self.assertIn("apps/web/tests/k/x.spec.ts:12: DW1", out)
+        self.assertIn("apps/web/tests/k/x.spec.ts:13: DW2", out)
+        self.assertIn("apps/web/tests/k/x.spec.ts:17: DW2", out)
 
     def test_K1363_DW_003_good_forms_and_allow(self) -> None:
-        """K1363-DW-003 expectDisabled・.not.toBeEnabled・hydrated を待った後の getByRole の disabled は 0。台帳の道（道具・K-1356 の門の試験）は直の toBeDisabled でも見ない"""
+        """K1363-DW-003 expectDisabled・押せるのを待つ toBeEnabled・hydrated を待った後の getByRole の disabled と isDisabled は 0。台帳の道（道具・K-1356 の門の試験）は直の toBeDisabled でも見ない"""
         d = tree({"apps/web/tests/k/y.spec.ts": GOOD, "apps/web/tests/k/k1356-hydration-gate.spec.ts": BAD, dw.HELPER: BAD})
         rc, out = run("--root", str(d), "--min-files", "1")
         self.assertEqual(rc, 0, out)
@@ -93,8 +103,9 @@ class DisabledWaitTest(unittest.TestCase):
         self.assertIn('await expectDisabled(page.getByRole("button", { name: "送る" }));', text)
         self.assertIn('await expectDisabled(page.locator("#b"), "押せない", { timeout: 3_000 });', text)
         self.assertNotIn(").toBeDisabled", text.replace('// await expect(page.locator("#c")).toBeDisabled();', ""))
-        self.assertEqual(rc, 1, "DW2 は手で直す")
-        self.assertEqual(out.count("DW2"), 1)
+        self.assertEqual(rc, 1, "DW2 と .not.toBeEnabled の DW1 は手で直す")
+        self.assertEqual(out.count("DW2"), 3)
+        self.assertEqual(out.count("DW1"), 1)
         _, out2 = run("--root", str(d), "--min-files", "1", "--fix")
         self.assertIn("0 か所を expectDisabled に直した", out2)
         self.assertEqual((d / "apps/web/tests/k/x.spec.ts").read_text(encoding="utf-8"), text)

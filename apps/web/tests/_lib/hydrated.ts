@@ -8,12 +8,17 @@ import { expect, type Locator, type Page } from "@playwright/test";
 const GATE = "[data-k-gate]";
 
 /** 頁の門が全部外れる（手当てが付いた）まで待つ：data-hydrated の門が 1 つ以上あり、外れていない門が 0 */
-export async function hydrated(page: Page): Promise<void> {
-  await expect(page.locator(`${GATE}[data-hydrated]`).first(), "手当て（hydration）が付いた門がある").toBeAttached();
-  await expect(page.locator(`${GATE}:not([data-hydrated])`), "手当てが付いていない門が残っていない").toHaveCount(0);
+export async function hydrated(page: Page, options?: { timeout?: number }): Promise<void> {
+  await expect(page.locator(`${GATE}[data-hydrated]`).first(), "手当て（hydration）が付いた門がある").toBeAttached(
+    options,
+  );
+  await expect(page.locator(`${GATE}:not([data-hydrated])`), "手当てが付いていない門が残っていない").toHaveCount(
+    0,
+    options,
+  );
 }
 
-/** 手当てが付いてから toBeDisabled で確かめる（`await expect(x).toBeDisabled()` の代わり） */
+/** 手当てが付いてから toBeDisabled で確かめる（`await expect(x).toBeDisabled()` の代わり）。上限（timeout）は手当ての待ちと toBeDisabled の両方に効く */
 export async function expectDisabled(
   target: Locator,
   message?: string | { timeout?: number },
@@ -21,6 +26,6 @@ export async function expectDisabled(
 ): Promise<void> {
   const msg = typeof message === "string" ? message : undefined;
   const opts = typeof message === "object" ? message : options;
-  await hydrated(target.page());
+  await hydrated(target.page(), opts);
   await expect(target, msg).toBeDisabled(opts);
 }

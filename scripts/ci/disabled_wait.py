@@ -11,7 +11,8 @@ hydrated(page) を待ってから getByRole(…, { disabled }) を使う。
 
 赤：
   DW1 .toBeDisabled( を直に使う（expect(x).toBeDisabled() → await expectDisabled(x)）
-  DW2 getByRole(…, { …disabled… }) の前に、同じ試験（test( の始まりから）の中で hydrated( を待っていない
+  DW1 も：.not.toBeEnabled・toBeEnabled({ enabled: false })・.not.toBeEditable・toBeEditable({ editable: false })（同じく祖先をたどる・書き替えは手で）
+  DW2 getByRole(…, { …disabled… })（引数を折った形は 4 行までつなぐ）・isDisabled・isEnabled・isEditable（待たずに 1 回読む）の前に、同じ試験（test( の始まりから・test( が無ければファイルの始まりから）の中で hydrated( を待っていない
   DW3 読んだファイルが下限（既定 100）より少ない（何も見ずに緑にしない）
 見るのは apps/web/tests の下の .ts（台帳 ALLOW のファイルは見ない）。// の注釈の行は数えない。
 """
@@ -34,7 +35,11 @@ ALLOW = {
 }
 MIN_FILES = 100
 TO_BE_DISABLED = re.compile(r"\.toBeDisabled\(")
-ROLE_DISABLED = re.compile(r"getByRole\([^;]*?\bdisabled\s*:")
+# toBeDisabled と同じく祖先の aria-disabled をたどる、押せない・打てないの確かめ（書き替えの道具は無い・手で expectDisabled か hydrated に）
+SAME_WEAK = re.compile(r"\.not\.toBeEnabled\(|toBeEnabled\(\s*\{[^}]*\benabled\s*:\s*false|\.not\.toBeEditable\(|toBeEditable\(\s*\{[^}]*\beditable\s*:\s*false")
+ROLE_DISABLED = re.compile(r"getByRole\([^;]*?\bdisabled\s*:", re.S)
+ONE_SHOT = re.compile(r"\.(isDisabled|isEnabled|isEditable)\(")   # 待たずに 1 回だけ読む形
+JOIN_LINES = 4   # getByRole の引数を折った形は、始まりの行から 4 行までをつないで読む
 TEST_START = re.compile(r"^\s*test(\.(only|skip|fixme|fail|slow))?\(")
 IMPORT_LINE = re.compile(r"^import\b.*?;[ \t]*$", re.M | re.S)
 
@@ -58,7 +63,12 @@ def check_text(rel: str, text: str) -> list[str]:
     for no, line in enumerate(lines, 1):
         if TO_BE_DISABLED.search(line):
             reds.append(f"{rel}:{no}: DW1 .toBeDisabled を直に読んでいる（await expectDisabled(<的>) にする・{HELPER}）")
-        if ROLE_DISABLED.search(line):
+        if SAME_WEAK.search(line):
+            reds.append(f"{rel}:{no}: DW1 押せない・打てないを手当ての前でも通る形で読んでいる（await expectDisabled(<的>) にするか、前に await hydrated(page) を置く）")
+        joined = " ".join(lines[no - 1:no - 1 + JOIN_LINES]) if "getByRole(" in line else ""
+        hit = ROLE_DISABLED.match(joined[joined.index("getByRole("):]) if joined else None
+        kind = "getByRole の disabled" if hit else ("isDisabled・isEnabled・isEditable" if ONE_SHOT.search(line) else None)
+        if kind:
             waited = False
             for back in range(no - 1, -1, -1):
                 if "hydrated(" in lines[back]:
@@ -67,7 +77,7 @@ def check_text(rel: str, text: str) -> list[str]:
                 if TEST_START.match(lines[back]):
                     break
             if not waited:
-                reds.append(f"{rel}:{no}: DW2 getByRole の disabled を、手当てを待たずに読んでいる（前に await hydrated(page) を置く）")
+                reds.append(f"{rel}:{no}: DW2 {kind} を、手当てを待たずに読んでいる（前に await hydrated(page) を置く）")
     return reds
 
 
