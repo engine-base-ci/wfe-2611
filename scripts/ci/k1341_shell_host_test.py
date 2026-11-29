@@ -99,11 +99,13 @@ class ShellHostTest(unittest.TestCase):
         self.assertRegex(sec, r"if \(forced\)[\s\S]{0,80}<NoShell\b")
 
     def test_K1341_SITE_006_outer_branches_say_no_shell(self) -> None:
-        """頁のファイルの外で外枠を描かない分かれ道 2 つ（RequireRole の「この権限では見えない」・根のエラーの画面）は、NoShell で外枠なしを伝える"""
+        """頁のファイルの外で外枠を描かない分かれ道 2 つ（RequireRole の「この権限では見えない」・根のエラーの画面）は、NoShell で外枠なしを伝える。エラーの画面の［もう一度］は useShellBack で外枠を戻す"""
         role = strip_comments((WEB / "lib/auth/role.tsx").read_text(encoding="utf-8"))
         self.assertRegex(role, r'<NoShell>\s*<main[^>]*data-state="forbidden"')
         err = strip_comments((APP / "error.tsx").read_text(encoding="utf-8"))
         self.assertRegex(err, r"<NoShell>\s*<ErrorPage\b")
+        self.assertIn("useShellBack", err)
+        self.assertRegex(strip_comments(HOST.read_text(encoding="utf-8")), r"export function useShellBack\b")
 
     def test_K1341_SITE_005_ci_wiring(self) -> None:
         """G65 の置き場に 1 行"""

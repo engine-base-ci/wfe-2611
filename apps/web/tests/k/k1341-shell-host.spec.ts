@@ -3,7 +3,7 @@
 //   見張り：外枠の要素に印を置き（作り直すと消える）、描きの回ごとに左のメニューが在るかを数える。本文の口の答えは問わない。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1341.md の表と 1 対 1
 import { expect, test, type Page } from "@playwright/test";
-import { mockSearch, mockShell, pathsOf } from "./f7-shell-mock";
+import { mockNotices, mockSearch, mockShell, pathsOf } from "./f7-shell-mock";
 import { mockList, open } from "./list-mock";
 
 const MENU = 'nav[aria-label="メニュー"]';
@@ -334,10 +334,14 @@ test("K1341-UI-014 幅 375：上の帯の［探す］で探す欄を開いたま
   await markNarrow(page);
   await page.locator(BAR).getByRole("button", { name: "探す", exact: true }).click();
   await expect(page.locator(BAR)).toHaveAttribute("data-searching", "true");
+  await page.locator(BAR).locator('input[name="q"]').fill("承認");
+  await expect(page.locator("section.k-f7-search")).toBeVisible();
   await page.goBack();
   await page.waitForURL((u) => u.pathname === "/tickets");
   await expect(page.locator("#k-main h1").first()).toBeVisible();
   await expect(page.locator(BAR)).not.toHaveAttribute("data-searching", /.*/);
+  await expect(page.locator("section.k-f7-search")).toHaveCount(0);
+  await expect(page.locator(".k-f7-search-scrim")).toHaveCount(0);
   expect(await keptNarrow(page)).toEqual({ tabs: true, bar: true });
 });
 
@@ -409,4 +413,69 @@ test("K1341-UI-017 幅 375：上の帯の［探す］で探す欄を開いて打
   await expect(page.locator(BAR)).not.toHaveAttribute("data-searching", /.*/);
   await expect(page.locator("section.k-f7-search")).toHaveCount(0);
   expect(await keptNarrow(page)).toEqual({ tabs: true, bar: true });
+});
+
+test("K1341-UI-018 幅 1440：/tickets → ［承認待ち］で移り、鈴で知らせの箱を開いたまま［戻る］：/tickets に戻った後は知らせの箱が 0・鈴の aria-expanded が false（左のメニューと上の帯は同じ要素のまま）", async ({
+  page,
+}) => {
+  await mockList(page);
+  await mockShell(page, { approvals: 2, unread: 0 });
+  await mockNotices(page, []);
+  await open(page, "/tickets");
+  await expect(page.locator(MENU)).toBeVisible();
+  await go(page, "承認待ち", "/approvals");
+  await expect(page.locator("#approvals-title")).toBeVisible();
+  await mark(page);
+  const bell = page.locator(`${BAR} .k-bell`);
+  await bell.click();
+  await expect(page.locator("section.k-f7-notice")).toBeVisible();
+  await page.goBack();
+  await page.waitForURL((u) => u.pathname === "/tickets");
+  await expect(page.locator("#k-main h1").first()).toBeVisible();
+  await expect(page.locator("section.k-f7-notice")).toHaveCount(0);
+  await expect(bell).toHaveAttribute("aria-expanded", "false");
+  expect(await kept(page)).toEqual({ menu: true, bar: true, miss: 0 });
+});
+
+test("K1341-UI-019 幅 375：引き出しで、いまと同じ行き先の［チケット］（/tickets）を押すと、道は /tickets のまま引き出しが閉じる（［メニュー］の aria-expanded が false）", async ({
+  page,
+}) => {
+  await openNarrow(page);
+  const menuBtn = page.locator(TABS).getByRole("button", { name: "メニュー", exact: true });
+  await menuBtn.click();
+  await expect(page.locator(SHEET)).toBeVisible();
+  await page
+    .locator(SHEET)
+    .getByRole("link", { name: /^チケット/ })
+    .first()
+    .click();
+  await expect(page.locator(SHEET)).toHaveCount(0);
+  await expect(menuBtn).toHaveAttribute("aria-expanded", "false");
+  expect(new URL(page.url()).pathname).toBe("/tickets");
+});
+
+test("K1341-UI-020 /mfa-setup が描けない答えで落ちて根のエラーの画面（外枠なし）が出た後、答えを直して［もう一度］：同じ道で一覧が出て、外枠が戻る（左のメニュー 1・上の帯 1・main は 1 つ）", async ({
+  page,
+}) => {
+  await mockList(page);
+  await mockShell(page);
+  // 描けない形（passkeys が並びでなく字）を返す間は、頁が作り直されるたびに落ちる（to-state.ts が並びとして読む）。押す前に正しい形へ替える
+  let fixed = false;
+  await page.route(/\/api\/v1\/me\/security$/, (r) => {
+    if (r.request().method() !== "GET") return r.fallback();
+    const data = fixed ? NORMAL : { ...NORMAL, passkeys: "broken" };
+    return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data, meta: {} }) });
+  });
+  await open(page, "/mfa-setup");
+  const err = page.locator(".k-error-page");
+  await expect(err.locator("h1")).toContainText("読み込めませんでした");
+  await expect(page.locator(MENU)).toHaveCount(0);
+  fixed = true;
+  // 開発の画面の誤りの重ね（影の木）が上に出ていても押せるよう、押す事件をボタンに直に送る
+  await err.getByRole("button", { name: "もう一度", exact: true }).dispatchEvent("click");
+  await expect(page.locator("#security-title")).toBeVisible();
+  await expect(page.locator(MENU)).toHaveCount(1);
+  await expect(page.locator(BAR)).toHaveCount(1);
+  await expect(page).toHaveURL(/\/mfa-setup$/);
+  expect(await mains(page)).toBe(1);
 });
