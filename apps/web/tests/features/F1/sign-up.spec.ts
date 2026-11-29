@@ -143,7 +143,7 @@ row(R["K51-UI-001"], async (page) => {
 row(R["K51-UI-002"], async (page) => {
   const m = await mockApi(page);
   await submitToWaiting(page);
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates.length).toBe(1);
   expect(m.creates[0]).toMatchObject({ email: EMAIL, name: "高本 聖斗", company_name: "株式会社テスト", password: PW });
   await expect(page.getByText(EMAIL)).toBeVisible();
   await expect(page.getByText(/30\s*分以内に.*リンクを押/)).toBeVisible();

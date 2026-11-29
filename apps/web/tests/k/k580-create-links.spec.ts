@@ -261,7 +261,7 @@ test("K580-UI-009 作った → 詳細：別の GET で読み直した詳細の�
   await fillRequired(page);
   await make(page).click();
   await settledDetail(page);
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates.length).toBe(1);
   await page.reload();
   const card = page.getByRole("region", { name: "子チケット・つながり", exact: true });
   await expect(card).toContainText("つながり 2");
@@ -327,7 +327,7 @@ test("K580-UI-011 404（選んだ相手が消えた・見えなくなった）�
   await unlink(page, "EG-097").click();
   await make(page).click();
   await settledDetail(page);
-  expect(m.creates).toHaveLength(2);
+  await expect.poll(() => m.creates.length).toBe(2);
   expect(Object.keys(lastCreate(m))).not.toContain("links");
 });
 
@@ -363,7 +363,7 @@ test("K580-UI-013 422（links.0 の欄つき）：赤い箱に出る。足した
   await expect(items(page)).toHaveCount(1);
   await make(page).click();
   await settledDetail(page);
-  expect(m.creates).toHaveLength(2);
+  await expect.poll(() => m.creates.length).toBe(2);
 });
 
 test("K580-UI-014 失敗（探す口が落ちる）：探す欄の下に「候補を読み込めませんでした」が出て「足す」は押せない。口が戻れば探し直せる", async ({
@@ -396,8 +396,8 @@ test("K580-UI-015 二度押し：答えを待つ間は「作る」も「外す�
   await page.keyboard.press("Enter");
   release();
   await settledDetail(page);
-  expect(m.creates).toHaveLength(1);
-  expect(lastCreate(m).links).toHaveLength(1);
+  await expect.poll(() => m.creates.length).toBe(1);
+  await expect.poll(() => lastCreate(m).links.length).toBe(1);
 });
 
 test("K580-UI-016 上限：20 件足してある（下書きから戻した）と「＋ つながりを足す」が押せない形になり「つながりは 20 件までです」が出る。1 件外すと押せる", async ({

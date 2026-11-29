@@ -74,7 +74,7 @@ test.describe("K-1319 顧客の本人確認の取り直し（プランを変え�
     expect(mk.count("stepUp")).toBe(0);
     await stepDlg(page).getByRole("button", { name: "もう一度", exact: true }).click();
     await stepDlg(page).getByLabel("パスワード", { exact: true }).fill(PW);
-    expect(mk.count("security")).toBe(2);
+    await expect.poll(() => mk.count("security")).toBe(2);
     await stepDlg(page).getByRole("button", { name: "確かめる", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "ビジネス に変えました" })).toBeVisible();
     expect(mk.count("stepUp")).toBe(1);

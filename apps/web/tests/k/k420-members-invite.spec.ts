@@ -568,7 +568,7 @@ test("K420-UI-012 口が断る（409 E-INV-010 もう入っている人 2 人・
   await sendBtn(page).click();
   await expect(page.locator(`${DLG} .k-err`)).toHaveText("nakamura@engine-base.example はメールの形ではありません");
   await kept(["nakamura@engine-base.example"]);
-  expect(mk.invites).toHaveLength(2);
+  await expect.poll(() => mk.invites.length).toBe(2);
   expect(mk.invites[1]!.body["emails"]).toEqual(["nakamura@engine-base.example"]);
 });
 

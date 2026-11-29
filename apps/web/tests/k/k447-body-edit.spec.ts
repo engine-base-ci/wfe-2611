@@ -562,7 +562,7 @@ test("K447-UI-027 二度押し：答えを止めた間に書き終えるを 2 �
   await finishBtn(page)
     .click({ force: true })
     .catch(() => undefined);
-  expect(s.calls).toHaveLength(1);
+  await expect.poll(() => s.calls.length).toBe(1);
   release();
   await expect(frame(page)).toHaveCount(0);
   expect(s.calls).toHaveLength(1);

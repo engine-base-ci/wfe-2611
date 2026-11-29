@@ -234,7 +234,7 @@ test("K579-UI-009 失敗 S1 項目を戻す口が失敗：戻す口が 403（書
     await restoreBtn(page, "項目の変更", 2).click();
     await expect(alertWith(page, text)).toBeVisible();
     await live(restoreBtn(page, "項目の変更", 2));
-    expect(m.points).toHaveLength(3);
+    await expect.poll(() => m.points.length).toBe(3);
   }
   r.abort = 1;
   await restoreBtn(page, "項目の変更", 2).click();

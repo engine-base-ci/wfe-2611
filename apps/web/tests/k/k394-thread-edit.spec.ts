@@ -221,7 +221,7 @@ test("K394-UI-008 直すの二度押し：送っている間は押せず、口�
   await save.click();
   await expect(save).toBeDisabled();
   await save.click({ force: true });
-  expect(t.edits).toHaveLength(1);
+  await expect.poll(() => t.edits.length).toBe(1);
   open();
   await expect(postOf(page, "高本 聖斗", "11:02").locator(".k-talk-body")).toHaveText("直した字");
 });
@@ -299,7 +299,7 @@ test("K394-UI-012 消すの二度押し：答えを待つ間は「消す」を�
   await btn.click();
   await expect(btn).toBeDisabled();
   await btn.click({ force: true });
-  expect(t.deletes).toHaveLength(1);
+  await expect.poll(() => t.deletes.length).toBe(1);
   open();
   await expect(panel(page).locator(".k-talk-line")).toHaveText([/高本 が書き込みを消しました/]);
   expect(t.deletes).toHaveLength(1);
@@ -338,7 +338,7 @@ test("K394-UI-014 ☆ の答えを待つ間は押せない（続けて押して�
   await star.click();
   await expect(star).toHaveAttribute("aria-disabled", "true");
   await star.click({ force: true });
-  expect(t.stars).toHaveLength(1);
+  await expect.poll(() => t.stars.length).toBe(1);
   open();
   await expect(star).not.toHaveAttribute("aria-disabled", "true");
 });

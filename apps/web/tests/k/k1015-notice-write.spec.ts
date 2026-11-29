@@ -305,7 +305,7 @@ test.describe("K-1015 書き直す", () => {
     await page.getByLabel("本文", { exact: true }).fill("時間が 4:00 までに延びました");
     m.on.update = () => ({ status: 409, body: { error: "conflict", code: "E-OPS-009" } });
     await page.getByRole("button", { name: "書き直す", exact: true }).click();
-    expect(m.bodies.update).toEqual([{ body: "時間が 4:00 までに延びました" }]);
+    await expect.poll(() => m.bodies.update).toEqual([{ body: "時間が 4:00 までに延びました" }]);
     await expect(page.locator("[role='alert']").first()).toContainText(
       "出したお知らせの 種類・誰に・出す場所・出す日時 は変えられません",
     );

@@ -142,7 +142,7 @@ test("K446-UI-003 入力：既定のまま「複製して開く」を押すと c
   await openDup(page);
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
   expect(a.d.post.posts[0]!.body).toEqual(full());
   expect(a.d.post.posts[0]!.key).toBeTruthy();
 });
@@ -163,7 +163,7 @@ test("K446-UI-004 入力：写すもののチェックを外すと copy から�
   await check(page, "本文").check();
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(2);
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
   expect(a.d.post.posts[1]!.body["copy"]).toEqual(["body", "specs"]);
   expect(a.d.post.posts[1]!.body["assignee_member_id"]).toBe(ME);
   expect(a.d.post.posts[1]!.body["copy"]).not.toContain("attachments");
@@ -185,7 +185,7 @@ test("K446-UI-005 入力：題名を直した字で送る。空（空白だけ�
   await titleBox(page).fill("12 月分の請求書を送る");
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
   expect(a.d.post.posts[0]!.body["title"]).toBe("12 月分の請求書を送る");
 });
 
@@ -208,7 +208,7 @@ test("K446-UI-006 時間の流れ：元の期限が過去（11/01）だと、小
   await expect(dlg(page).getByText(msgOf("E-VAL-012"), { exact: true })).toHaveCount(0);
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
   expect(a.d.post.posts[0]!.body["due_on"]).toBe("2026-12-01");
 });
 
@@ -235,7 +235,7 @@ test("K446-UI-027 失敗：小窓を開いたまま日が替わり、口が期�
   await expect(dlg(page).getByText(msgOf("E-VAL-012"), { exact: true })).toHaveCount(0);
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(2);
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
   expect(a.d.post.posts[1]!.body["due_on"]).toBe("2026-12-01");
 });
 
@@ -267,7 +267,7 @@ test("K446-UI-008 失敗：写すと親子が 3 段を超える（409・E-DUP-00
   await check(page, KIDS(2)).uncheck();
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(2);
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
   expect(a.d.post.posts[0]!.body["copy"]).toEqual(ALL);
   expect(a.d.post.posts[1]!.body["copy"]).toEqual(["body", "assignee", "fields", "specs", "links"]);
 });
@@ -305,7 +305,7 @@ test("K446-UI-010 利用者の状態：選び先（元の担当者など）が�
   await check(page, "担当者・承認する人").uncheck();
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(3);
+  await expect.poll(() => a.d.post.posts.length).toBe(3);
   expect(a.d.post.posts[0]!.body["assignee_member_id"]).toBe(BOSS);
   expect(a.d.post.posts[2]!.body["copy"]).toEqual(["body", "fields", "specs", "links", "children"]);
   expect(a.d.post.posts[2]!.body["assignee_member_id"]).toBe(ME);
@@ -324,7 +324,7 @@ test("K446-UI-011 失敗：口が 500 だと下絵の失敗の文（「複製で
   await expect(titleBox(page)).toHaveValue("12 月分の請求書を送る");
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(2);
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
   expect(a.d.post.posts[1]!.key).toBe(a.d.post.posts[0]!.key);
   expect(a.d.post.posts[1]!.body["title"]).toBe("12 月分の請求書を送る");
 });
@@ -339,10 +339,10 @@ test("K446-UI-012 操作の揺れ：答えを止めた間に「複製して開�
   await expect.poll(() => a.d.post.posts.length).toBe(1);
   await expect(go(page)).toBeDisabled();
   await go(page).click({ force: true });
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
   release();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
 });
 
 test("K446-UI-013 入口：「やめる」・Esc・頭の × で閉じ、口は呼ばず、焦点は「複製」に戻る。開き直すと入れ直した題名は元に戻っている", async ({
@@ -445,7 +445,7 @@ test("K446-UI-017 入力：元（EG-128）を選んで「この元から作る�
   await dateDlg(page).getByRole("button", { name: "11/24 にする", exact: true }).click();
   await go(page).click();
   await settledDetail(page);
-  expect(p.posts).toHaveLength(1);
+  await expect.poll(() => p.posts.length).toBe(1);
   expect(p.posts[0]!.body).toEqual({
     scope_id: SCOPE,
     kind_id: TASK,
@@ -491,7 +491,7 @@ test("K446-UI-024 入力：元に担当者がいない詳細では、「担当�
   ).toHaveAttribute("title", "元に担当者がいません");
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
   expect(a.d.post.posts[0]!.body).toEqual(
     full({ assignee_member_id: ME, copy: ["body", "fields", "specs", "links", "children"] }),
   );
@@ -513,7 +513,7 @@ test("K446-UI-025 入力：元の期限が空（null）の詳細では、期限�
   await expect(dlg(page).getByText("期限を入れてください", { exact: true })).toHaveCount(0);
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
   expect(a.d.post.posts[0]!.body["due_on"]).toBe("2026-11-24");
 });
 

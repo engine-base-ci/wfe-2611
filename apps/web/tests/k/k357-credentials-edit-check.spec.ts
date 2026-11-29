@@ -469,7 +469,7 @@ test("K357-UI-006 もう一度確かめる：POST /api/v1/credentials/c4/login-c
   await rowBtn(page, "SEIKO_PORTAL", "もう一度確かめる").click();
   await sent;
   await rowBtn(page, "SEIKO_PORTAL", "もう一度確かめる").click({ force: true });
-  expect(m.rechecks).toEqual(["c4"]);
+  await expect.poll(() => m.rechecks).toEqual(["c4"]);
 
   const p2 = await browser.newPage();
   const m2 = await ready(p2, LIST);

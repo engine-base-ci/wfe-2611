@@ -148,7 +148,7 @@ test("K478-UI-005 絞りの札：すべて・自分が担当 11・AI に任せ�
     "渡されたもの",
     writes,
   );
-  expect(m.listCalls.length).toBe(calls);
+  await expect.poll(() => m.listCalls.length).toBe(calls);
   // 「条件を保存」は K-479 が動かすまで押せない形のボタン（button の役・aria-disabled・Tab で止まらない・title に準備中）
   const save = bar(page).getByRole("button", { name: "条件を保存", exact: true });
   await expectInert(page, save, "条件を保存", writes);

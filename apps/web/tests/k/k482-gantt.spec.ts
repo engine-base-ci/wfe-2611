@@ -401,7 +401,7 @@ test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）�
   await expect.poll(() => c.patches.length).toBe(before + 1);
   await expect(go).toBeDisabled();
   await go.click({ force: true });
-  expect(c.patches).toHaveLength(before + 1);
+  await expect.poll(() => c.patches.length).toBe(before + 1);
   hold.open();
   await expect(dlg(page)).toHaveCount(0);
 });
@@ -494,7 +494,7 @@ test("K482-UI-015 保留の出し方：保留（EG-118）の棒に指を置く�
   await expectInert(page, note.locator('[aria-disabled="true"]', { hasText: "詰まり" }), "詰まり", writes);
   await bar(page, "EG-126").hover();
   await bar(page, "EG-118").hover();
-  expect(c.tickets).toEqual([idOf(118)]);
+  await expect.poll(() => c.tickets).toEqual([idOf(118)]);
 });
 
 test("K482-UI-016 空と失敗：棒の行も期限なしも 0 件の最初の画面は「ガントに出すチケットがありません」と「開始日と期限が決まったチケットが、棒になって並びます」（チャートは出さない）。棒の口が 500 なら E-PAGE-007 の文と「もう一度」（押すと読み直して棒が出る）", async ({
