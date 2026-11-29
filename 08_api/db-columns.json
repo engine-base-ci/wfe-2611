@@ -266,6 +266,10 @@
     "type": "text",
     "nullable": true
    },
+   "taken_over_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
    "task_id": {
     "type": "uuid",
     "nullable": true
@@ -730,6 +734,18 @@
     "type": "uuid",
     "nullable": true
    },
+   "upload_expires_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "upload_ref": {
+    "type": "text",
+    "nullable": true
+   },
+   "upload_token_hash": {
+    "type": "text",
+    "nullable": true
+   },
    "uploaded_by": {
     "type": "uuid",
     "nullable": true
@@ -932,6 +948,10 @@
     "type": "text",
     "nullable": true
    },
+   "client_request_id": {
+    "type": "uuid",
+    "nullable": true
+   },
    "conversation_id": {
     "type": "uuid",
     "nullable": true
@@ -1018,6 +1038,14 @@
    },
    "stopped_reason": {
     "type": "text",
+    "nullable": true
+   },
+   "sweep_error_code": {
+    "type": "text",
+    "nullable": true
+   },
+   "sweep_failed_at": {
+    "type": "timestamp with time zone",
     "nullable": true
    },
    "taken_session_id": {
@@ -1349,6 +1377,56 @@
     "nullable": true
    }
   },
+  "client_request_messages": {
+   "author_member_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "body": {
+    "type": "text",
+    "nullable": true
+   },
+   "client_request_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "deleted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "kind": {
+    "type": "text",
+    "nullable": false
+   },
+   "side": {
+    "type": "text",
+    "nullable": false
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
+    "nullable": true
+   }
+  },
   "client_requests": {
    "body": {
     "type": "text",
@@ -1356,7 +1434,7 @@
    },
    "client_id": {
     "type": "uuid",
-    "nullable": false
+    "nullable": true
    },
    "contact_id": {
     "type": "uuid",
@@ -1378,8 +1456,28 @@
     "type": "timestamp with time zone",
     "nullable": true
    },
+   "draft": {
+    "type": "jsonb",
+    "nullable": true
+   },
+   "draft_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "draft_job_id": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "draft_state": {
+    "type": "text",
+    "nullable": true
+   },
    "due_on": {
     "type": "date",
+    "nullable": true
+   },
+   "guest_group_id": {
+    "type": "uuid",
     "nullable": true
    },
    "id": {
@@ -1580,9 +1678,17 @@
     "type": "text",
     "nullable": true
    },
+   "talk_kind": {
+    "type": "text",
+    "nullable": false
+   },
    "tenant_id": {
     "type": "uuid",
     "nullable": false
+   },
+   "ticket_id": {
+    "type": "uuid",
+    "nullable": true
    },
    "title": {
     "type": "text",
@@ -1734,6 +1840,106 @@
    },
    "vault_ref": {
     "type": "text",
+    "nullable": true
+   }
+  },
+  "custom_field_kinds": {
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "deleted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "field_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "kind_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
+    "nullable": true
+   }
+  },
+  "custom_fields": {
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "deleted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "description": {
+    "type": "text",
+    "nullable": true
+   },
+   "field_type": {
+    "type": "text",
+    "nullable": false
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "name": {
+    "type": "text",
+    "nullable": false
+   },
+   "options": {
+    "type": "jsonb",
+    "nullable": false
+   },
+   "position": {
+    "type": "integer",
+    "nullable": false
+   },
+   "required": {
+    "type": "boolean",
+    "nullable": false
+   },
+   "template_hash": {
+    "type": "text",
+    "nullable": true
+   },
+   "template_key": {
+    "type": "text",
+    "nullable": true
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
     "nullable": true
    }
   },
@@ -2449,6 +2655,86 @@
     "nullable": false
    }
   },
+  "guest_group_members": {
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "deleted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "guest_group_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "member_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
+    "nullable": true
+   }
+  },
+  "guest_groups": {
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "deleted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "name": {
+    "type": "text",
+    "nullable": false
+   },
+   "name_key": {
+    "type": "text",
+    "nullable": true
+   },
+   "request_scope_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
+    "nullable": true
+   }
+  },
   "handover_rules": {
    "axis_id": {
     "type": "uuid",
@@ -2600,6 +2886,10 @@
     "type": "timestamp with time zone",
     "nullable": true
    },
+   "asker_read_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
    "assignee_ops_member_id": {
     "type": "uuid",
     "nullable": true
@@ -2632,6 +2922,10 @@
     "type": "text",
     "nullable": true
    },
+   "last_message_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
    "later_until": {
     "type": "timestamp with time zone",
     "nullable": true
@@ -2640,6 +2934,10 @@
     "type": "uuid",
     "nullable": true
    },
+   "state": {
+    "type": "text",
+    "nullable": false
+   },
    "status_id": {
     "type": "text",
     "nullable": true
@@ -2647,6 +2945,14 @@
    "tenant_id": {
     "type": "uuid",
     "nullable": false
+   },
+   "title": {
+    "type": "text",
+    "nullable": true
+   },
+   "topic_key": {
+    "type": "text",
+    "nullable": true
    },
    "updated_at": {
     "type": "timestamp with time zone",
@@ -2738,11 +3044,15 @@
    },
    "email": {
     "type": "text",
-    "nullable": false
+    "nullable": true
    },
    "expires_at": {
     "type": "timestamp with time zone",
     "nullable": false
+   },
+   "guest_group_id": {
+    "type": "uuid",
+    "nullable": true
    },
    "id": {
     "type": "uuid",
@@ -2757,6 +3067,10 @@
     "nullable": false
    },
    "resend_requested_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "resent_at": {
     "type": "timestamp with time zone",
     "nullable": true
    },
@@ -2818,6 +3132,14 @@
     "type": "timestamp with time zone",
     "nullable": true
    },
+   "overdue_noticed_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "overdue_week_noticed_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
    "pdf_ref": {
     "type": "text",
     "nullable": true
@@ -2830,12 +3152,28 @@
     "type": "date",
     "nullable": true
    },
+   "plan_name": {
+    "type": "text",
+    "nullable": true
+   },
+   "price_amount": {
+    "type": "integer",
+    "nullable": true
+   },
+   "prorated_amount": {
+    "type": "integer",
+    "nullable": true
+   },
    "status_id": {
     "type": "text",
     "nullable": true
    },
    "subscription_id": {
     "type": "uuid",
+    "nullable": true
+   },
+   "tax_amount": {
+    "type": "integer",
     "nullable": true
    },
    "tenant_id": {
@@ -2918,6 +3256,116 @@
    },
    "used_for_acceptance": {
     "type": "boolean",
+    "nullable": false
+   }
+  },
+  "knowledge_breaches": {
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "deleted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "kind": {
+    "type": "text",
+    "nullable": false
+   },
+   "page_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "test_spec_id": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "ticket_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
+    "nullable": true
+   }
+  },
+  "knowledge_folders": {
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "deleted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "is_personal": {
+    "type": "boolean",
+    "nullable": false
+   },
+   "name": {
+    "type": "text",
+    "nullable": false
+   },
+   "owner_member_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "parent_folder_id": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "position": {
+    "type": "integer",
+    "nullable": false
+   },
+   "scope_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
+    "nullable": true
+   }
+  },
+  "knowledge_limits": {
+   "must_max": {
+    "type": "integer",
+    "nullable": false
+   },
+   "shelf": {
+    "type": "text",
     "nullable": false
    }
   },
@@ -3062,6 +3510,10 @@
     "type": "uuid",
     "nullable": true
    },
+   "copied_from_page_id": {
+    "type": "uuid",
+    "nullable": true
+   },
    "created_at": {
     "type": "timestamp with time zone",
     "nullable": false
@@ -3078,12 +3530,20 @@
     "type": "timestamp with time zone",
     "nullable": true
    },
+   "folder_id": {
+    "type": "uuid",
+    "nullable": true
+   },
    "form": {
     "type": "text",
     "nullable": false
    },
    "id": {
     "type": "uuid",
+    "nullable": false
+   },
+   "is_must": {
+    "type": "boolean",
     "nullable": false
    },
    "is_personal": {
@@ -3098,11 +3558,19 @@
     "type": "uuid",
     "nullable": true
    },
+   "position": {
+    "type": "integer",
+    "nullable": false
+   },
    "scope_id": {
     "type": "uuid",
     "nullable": false
    },
    "state": {
+    "type": "text",
+    "nullable": false
+   },
+   "summary": {
     "type": "text",
     "nullable": false
    },
@@ -3136,6 +3604,150 @@
    },
    "verify_interval_days": {
     "type": "integer",
+    "nullable": true
+   }
+  },
+  "knowledge_requests": {
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "decided_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "decided_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "decline_reason": {
+    "type": "text",
+    "nullable": true
+   },
+   "deleted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "dismissed_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "folder_id": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "from_is_personal": {
+    "type": "boolean",
+    "nullable": false
+   },
+   "from_scope_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "kind": {
+    "type": "text",
+    "nullable": false
+   },
+   "message": {
+    "type": "text",
+    "nullable": true
+   },
+   "page_id": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "requested_by": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "state": {
+    "type": "text",
+    "nullable": false
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "to_folder_id": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "to_scope_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
+    "nullable": true
+   }
+  },
+  "knowledge_shares": {
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "deleted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "ended_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "ended_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "folder_id": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "group_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "page_id": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "request_id": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "shared_by": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
     "nullable": true
    }
   },
@@ -4110,6 +4722,10 @@
     "type": "jsonb",
     "nullable": true
    },
+   "author_name": {
+    "type": "text",
+    "nullable": true
+   },
    "body": {
     "type": "text",
     "nullable": true
@@ -4194,6 +4810,10 @@
     "type": "uuid",
     "nullable": true
    },
+   "visibility": {
+    "type": "text",
+    "nullable": false
+   },
    "work": {
     "type": "jsonb",
     "nullable": true
@@ -4245,7 +4865,53 @@
     "nullable": true
    }
   },
+  "notice_updates": {
+   "body": {
+    "type": "text",
+    "nullable": false
+   },
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "deleted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "notice_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "state": {
+    "type": "text",
+    "nullable": false
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
+    "nullable": true
+   }
+  },
   "notices": {
+   "admins_only": {
+    "type": "boolean",
+    "nullable": false
+   },
    "affects": {
     "type": "jsonb",
     "nullable": false
@@ -4273,6 +4939,10 @@
    "id": {
     "type": "uuid",
     "nullable": false
+   },
+   "impact": {
+    "type": "text",
+    "nullable": true
    },
    "kind_id": {
     "type": "text",
@@ -4308,6 +4978,10 @@
    },
    "target_tenant_id": {
     "type": "uuid",
+    "nullable": true
+   },
+   "target_tenant_ids": {
+    "type": "uuid[]",
     "nullable": true
    },
    "tenant_id": {
@@ -4464,6 +5138,10 @@
     "type": "jsonb",
     "nullable": true
    },
+   "read_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
    "retry_count": {
     "type": "integer",
     "nullable": true
@@ -4486,6 +5164,10 @@
    }
   },
   "operations": {
+   "check_state": {
+    "type": "text",
+    "nullable": false
+   },
    "created_at": {
     "type": "timestamp with time zone",
     "nullable": false
@@ -4500,6 +5182,10 @@
    },
    "deleted_at": {
     "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "description": {
+    "type": "text",
     "nullable": true
    },
    "id": {
@@ -4528,6 +5214,10 @@
    },
    "updated_by": {
     "type": "uuid",
+    "nullable": true
+   },
+   "version_label": {
+    "type": "text",
     "nullable": true
    }
   },
@@ -4591,6 +5281,56 @@
    "updated_by": {
     "type": "uuid",
     "nullable": true
+   }
+  },
+  "ops_invoice_templates": {
+   "address": {
+    "type": "text",
+    "nullable": false
+   },
+   "company": {
+    "type": "text",
+    "nullable": false
+   },
+   "contact": {
+    "type": "text",
+    "nullable": false
+   },
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "note": {
+    "type": "text",
+    "nullable": false
+   },
+   "payee": {
+    "type": "text",
+    "nullable": false
+   },
+   "reg_no": {
+    "type": "text",
+    "nullable": false
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "version": {
+    "type": "integer",
+    "nullable": false
    }
   },
   "ops_members": {
@@ -4704,6 +5444,10 @@
     "type": "text",
     "nullable": false
    },
+   "submitted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
    "tenant_id": {
     "type": "uuid",
     "nullable": false
@@ -4718,6 +5462,44 @@
    },
    "updated_by": {
     "type": "uuid",
+    "nullable": true
+   }
+  },
+  "ops_setup_links": {
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "expires_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "ops_member_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "session_opened_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "token_hash": {
+    "type": "text",
+    "nullable": false
+   },
+   "used_at": {
+    "type": "timestamp with time zone",
     "nullable": true
    }
   },
@@ -4808,7 +5590,15 @@
     "type": "date",
     "nullable": true
    },
+   "payer_name": {
+    "type": "text",
+    "nullable": true
+   },
    "recorded_by_ops_member_id": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "reverses_payment_id": {
     "type": "uuid",
     "nullable": true
    },
@@ -4966,6 +5756,10 @@
     "type": "uuid",
     "nullable": true
    },
+   "effective_from": {
+    "type": "date",
+    "nullable": true
+   },
    "from_plan_id": {
     "type": "uuid",
     "nullable": true
@@ -4973,6 +5767,10 @@
    "id": {
     "type": "uuid",
     "nullable": false
+   },
+   "prorated_amount": {
+    "type": "integer",
+    "nullable": true
    },
    "requested_by": {
     "type": "uuid",
@@ -5004,11 +5802,35 @@
     "type": "timestamp with time zone",
     "nullable": false
    },
+   "decided_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "existing_from": {
+    "type": "date",
+    "nullable": true
+   },
    "id": {
     "type": "uuid",
     "nullable": false
    },
+   "member_limit": {
+    "type": "integer",
+    "nullable": true
+   },
+   "new_from": {
+    "type": "date",
+    "nullable": true
+   },
    "plan_id": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "price_monthly": {
+    "type": "integer",
+    "nullable": true
+   },
+   "proposal_id": {
     "type": "uuid",
     "nullable": true
    },
@@ -5019,6 +5841,10 @@
    "snapshot": {
     "type": "jsonb",
     "nullable": true
+   },
+   "trial_days": {
+    "type": "integer",
+    "nullable": false
    },
    "updated_at": {
     "type": "timestamp with time zone",
@@ -5298,6 +6124,10 @@
     "type": "uuid",
     "nullable": true
    },
+   "bridge_job_id": {
+    "type": "uuid",
+    "nullable": true
+   },
    "created_at": {
     "type": "timestamp with time zone",
     "nullable": false
@@ -5313,6 +6143,10 @@
    "id": {
     "type": "uuid",
     "nullable": false
+   },
+   "member_id": {
+    "type": "uuid",
+    "nullable": true
    },
    "ref_id": {
     "type": "uuid",
@@ -5332,7 +6166,7 @@
    },
    "ticket_id": {
     "type": "uuid",
-    "nullable": false
+    "nullable": true
    },
    "title": {
     "type": "text",
@@ -5614,6 +6448,10 @@
    }
   },
   "scopes": {
+   "color": {
+    "type": "text",
+    "nullable": true
+   },
    "created_at": {
     "type": "timestamp with time zone",
     "nullable": false
@@ -5645,6 +6483,10 @@
    "parent_id": {
     "type": "uuid",
     "nullable": true
+   },
+   "position": {
+    "type": "integer",
+    "nullable": false
    },
    "tenant_id": {
     "type": "uuid",
@@ -5949,6 +6791,10 @@
    "last_seen_at": {
     "type": "timestamp with time zone",
     "nullable": false
+   },
+   "login_kind": {
+    "type": "text",
+    "nullable": true
    },
    "machine_id": {
     "type": "uuid",
@@ -6632,6 +7478,18 @@
    }
   },
   "tenant_distributions": {
+   "chosen": {
+    "type": "text",
+    "nullable": true
+   },
+   "chosen_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "chosen_by": {
+    "type": "uuid",
+    "nullable": true
+   },
    "created_at": {
     "type": "timestamp with time zone",
     "nullable": false
@@ -6659,6 +7517,14 @@
    "id": {
     "type": "uuid",
     "nullable": false
+   },
+   "offered_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "offered_version": {
+    "type": "integer",
+    "nullable": true
    },
    "override": {
     "type": "jsonb",
@@ -6732,6 +7598,10 @@
    }
   },
   "tenants": {
+   "billing_contact": {
+    "type": "jsonb",
+    "nullable": true
+   },
    "client_visibility_default": {
     "type": "text",
     "nullable": false
@@ -6796,6 +7666,26 @@
     "type": "uuid",
     "nullable": true
    },
+   "stop_notice": {
+    "type": "text",
+    "nullable": true
+   },
+   "stop_noticed_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "stop_on": {
+    "type": "date",
+    "nullable": true
+   },
+   "stop_reason_key": {
+    "type": "text",
+    "nullable": true
+   },
+   "stopped_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
    "tenant_id": {
     "type": "uuid",
     "nullable": false
@@ -6807,6 +7697,14 @@
    "updated_by": {
     "type": "uuid",
     "nullable": true
+   },
+   "who_billing": {
+    "type": "text",
+    "nullable": false
+   },
+   "who_delete_workspace": {
+    "type": "text",
+    "nullable": false
    }
   },
   "terms_consents": {
@@ -6908,7 +7806,23 @@
   "test_specs": {
    "check_kind": {
     "type": "text",
+    "nullable": true
+   },
+   "checked_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "checked_basis": {
+    "type": "text",
+    "nullable": true
+   },
+   "checked_by_ai": {
+    "type": "boolean",
     "nullable": false
+   },
+   "checked_by_member_id": {
+    "type": "uuid",
+    "nullable": true
    },
    "created_at": {
     "type": "timestamp with time zone",
@@ -6937,6 +7851,14 @@
    "params": {
     "type": "jsonb",
     "nullable": false
+   },
+   "source": {
+    "type": "text",
+    "nullable": false
+   },
+   "source_ref_id": {
+    "type": "uuid",
+    "nullable": true
    },
    "tenant_id": {
     "type": "uuid",
@@ -7002,6 +7924,18 @@
    }
   },
   "ticket_decisions": {
+   "cancel_reason": {
+    "type": "text",
+    "nullable": true
+   },
+   "cancelled_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "cancelled_by": {
+    "type": "uuid",
+    "nullable": true
+   },
    "created_at": {
     "type": "timestamp with time zone",
     "nullable": false
@@ -7016,6 +7950,14 @@
    },
    "decided_by": {
     "type": "uuid",
+    "nullable": true
+   },
+   "decided_by_ai_of": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "decided_note": {
+    "type": "text",
     "nullable": true
    },
    "deleted_at": {
@@ -7063,7 +8005,95 @@
     "nullable": true
    }
   },
+  "ticket_field_values": {
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "deleted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "field_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "ticket_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "value": {
+    "type": "jsonb",
+    "nullable": false
+   }
+  },
+  "ticket_guest_shares": {
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "deleted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "guest_group_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "shared_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "ticket_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
+    "nullable": true
+   }
+  },
   "ticket_handovers": {
+   "answered_by": {
+    "type": "uuid",
+    "nullable": true
+   },
    "ask": {
     "type": "text",
     "nullable": true
@@ -7100,8 +8130,20 @@
     "type": "text",
     "nullable": false
    },
+   "notify_managers": {
+    "type": "boolean",
+    "nullable": false
+   },
+   "overdue_notified_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
    "reason": {
     "type": "text",
+    "nullable": true
+   },
+   "reminded_at": {
+    "type": "timestamp with time zone",
     "nullable": true
    },
    "reply_due": {
@@ -7115,6 +8157,10 @@
    "switch": {
     "type": "jsonb",
     "nullable": false
+   },
+   "switch_applied": {
+    "type": "jsonb",
+    "nullable": true
    },
    "tenant_id": {
     "type": "uuid",
@@ -7204,7 +8250,15 @@
    }
   },
   "ticket_kinds": {
+   "body_template": {
+    "type": "jsonb",
+    "nullable": true
+   },
    "color": {
+    "type": "text",
+    "nullable": true
+   },
+   "color_key": {
     "type": "text",
     "nullable": true
    },
@@ -7239,6 +8293,14 @@
    "position": {
     "type": "integer",
     "nullable": false
+   },
+   "template_hash": {
+    "type": "text",
+    "nullable": true
+   },
+   "template_key": {
+    "type": "text",
+    "nullable": true
    },
    "tenant_id": {
     "type": "uuid",
@@ -7320,6 +8382,22 @@
     "type": "timestamp with time zone",
     "nullable": true
    },
+   "deleted_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "edited_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "from_request": {
+    "type": "boolean",
+    "nullable": false
+   },
+   "guest_visible": {
+    "type": "boolean",
+    "nullable": false
+   },
    "id": {
     "type": "uuid",
     "nullable": false
@@ -7332,8 +8410,16 @@
     "type": "uuid[]",
     "nullable": false
    },
+   "notify_member_ids": {
+    "type": "uuid[]",
+    "nullable": false
+   },
    "quote_of_id": {
     "type": "uuid",
+    "nullable": true
+   },
+   "quote_text": {
+    "type": "text",
     "nullable": true
    },
    "reactions": {
@@ -7389,6 +8475,10 @@
    "id": {
     "type": "uuid",
     "nullable": false
+   },
+   "restored_from": {
+    "type": "integer",
+    "nullable": true
    },
    "section_id": {
     "type": "uuid",
@@ -7466,6 +8556,10 @@
    }
   },
   "ticket_stages": {
+   "color_key": {
+    "type": "text",
+    "nullable": false
+   },
    "created_at": {
     "type": "timestamp with time zone",
     "nullable": false
@@ -7497,6 +8591,14 @@
    "position": {
     "type": "integer",
     "nullable": false
+   },
+   "template_hash": {
+    "type": "text",
+    "nullable": true
+   },
+   "template_key": {
+    "type": "text",
+    "nullable": true
    },
    "tenant_id": {
     "type": "uuid",
@@ -7583,6 +8685,10 @@
    "kind_id": {
     "type": "uuid",
     "nullable": false
+   },
+   "no_spec_reason": {
+    "type": "text",
+    "nullable": true
    },
    "number": {
     "type": "text",

@@ -17,7 +17,7 @@ G = [  # 文字の頭 → 行き先（どの画面でも）
  ("ワークスペース全体", "KnHome.dc.html"), ("請求", "KnHome.dc.html"), ("取引先ごとの宛名の決め方", "KnPage.dc.html"), ("請求の取り消しと出し直し", "KnPage.dc.html"), ("チケット 17 件をすべて見る", "List.dc.html"),
  ("使われ方", "KnPage.dc.html"), ("つながり", "KnLinks.dc.html"), ("版 4", "KnPage.dc.html"), ("やり取り 2", "KnPage.dc.html"),
  ("1 取引先のルール：セイコー様", "KnPage.dc.html"), ("いいえ（直す案にする）", "KnProposal.dc.html"),
- ("京 京蟻システム", "CuPage.dc.html"), ("ミ 合同会社ミナト", "CuPage.dc.html"), ("セイコー様 保守契約の範囲", "KnPage.dc.html"),
+ ("京 京蟻システム", "CuRequests.dc.html"), ("ミ 合同会社ミナト", "CuRequests.dc.html"), ("セイコー様 保守契約の範囲", "KnPage.dc.html"),
  ("署 ", "EdRule.dc.html"), ("締 ", "EdRule.dc.html"), ("禁 ", "EdRule.dc.html"), ("秘 ", "EdRule.dc.html"), ("字 ", "EdRule.dc.html"), ("経 経費の申請", "RoomType.dc.html"), ("応 求人の応募文", "RoomType.dc.html"),
  ("PC をつけているのに実行待ち", "MeInquiry.dc.html"), ("ナレッジの取り込みの形式", "MeInquiry.dc.html"), ("＋ 種別を足す", "EdKind.dc.html"), ("＋ 区画を足す", "EdSection.dc.html"),
  ("{{t.title}}", "TicketDetail.dc.html"), ("鍵 バックアップコードで入る", "Auth2FA.dc.html"),
@@ -30,11 +30,11 @@ G = [  # 文字の頭 → 行き先（どの画面でも）
  ("EG-112", "TicketDetail.dc.html"), ("支払期日は月末締め", "TicketDetail.dc.html"), ("請求のルール", "KnPage.dc.html"), ("PC をつなぐ", "EdPC.dc.html"),
  ("子チケットを作る", "Create.dc.html"), ("困ったとき・お知らせ", "MeHelp.dc.html"), ("ログアウト", "AuthLogin.dc.html"),
  ("高 高本 聖斗 自分だけ", "Main.dc.html"), ("京 京蟻システム株式会社 メンバー", "Main.dc.html"), ("ミ 合同会社ミナト クライアントの場所", "CpHome.dc.html"), ("届いた招待", "AuthInvite.dc.html"),
- ("チケット 4", "List.dc.html"), ("決まり 3", "EdClient.dc.html"), ("親チケットを決める", "EdParent.dc.html"),
+ ("チケット 4", "List.dc.html"), ("決まり 3", "CuRequests.dc.html"), ("親チケットを決める", "EdParent.dc.html"),
 ]
 F = {("MbTalk", "高本のAI"): "MbAI.dc.html"}
 B = [  # ボタン → 行き先（文字が同じとき）
- ("高 ▾", "TopMe.dc.html", None), ("3", "StOverlay.dc.html", "aria-label=\"知らせ"), ("1", "StOverlay.dc.html", "aria-label=\"知らせ"),
+ ("高 ▾", "TopMe.dc.html", None), ("3", "StOverlay.dc.html", "知らせ（"), ("1", "StOverlay.dc.html", "知らせ（"),
  ("＋ グループ", "EdGroup.dc.html", None), ("表示設定", "LsView.dc.html", None), ("表示設定（列）", "LsView.dc.html", None), ("検索条件を保存", "LsSave.dc.html", None), ("まとめて操作", "LsBulk.dc.html", None),
  ("開始・期限が無い 4 件", "GtNoDate.dc.html", None), ("決めた履歴", "ApHistory.dc.html", None), ("AI と話して作る", "StCreateAi.dc.html", None), ("自分で書く", "Create.dc.html", None), ("過去のチケットから複製", "TdDuplicate.dc.html", None),
  ("＋ プランを足す", "OpPlanEdit.dc.html", None), ("書き直す", "OpNoticeNew.dc.html", None), ("PDF を大きく見る", "TdPreview.dc.html", None), ("＋ 覚えさせる", "EdTeach.dc.html", None), ("覚えさせる", "EdTeach.dc.html", None),
@@ -58,6 +58,9 @@ TEXT = [  # 古い呼び方をそろえる（全部の画面）
  ("ウォッチしている 3 人に知らせる", "持ち主と、直す案を出した人に知らせる"),
  ("ウォッチしているチケットが動いた", "自分が担当・承認するチケットが動いた"),
  ("（担当者とウォッチする人には自動で届く）", "（担当者と承認する人には自動で届く）"),
+ # 名詞の「知らせ」は「お知らせ」（段 5 のすり合わせ・K-400・K-1113）。上の帯の鈴・自分の設定の第 2 ナビとその注
+ ("aria-label=\"知らせ（", "aria-label=\"お知らせ（"), ("aria-label=\"知らせ\"", "aria-label=\"お知らせ\""),
+ ("<span class=\"kn-sub-t\">知らせ</span>", "<span class=\"kn-sub-t\">お知らせ</span>"), ("預けたログイン情報と知らせはワークスペースごと", "預けたログイン情報とお知らせはワークスペースごと"),
  ("ウォッチしているものの動き", "自分が担当・承認するものの動き"), ("ウォッチしているもの", "自分が担当・承認するもの"), ("「ワークスペース › 消したもの」から戻せる", "ワークスペースの管理 › 記録 の「消した」から戻せる"),
 ]
 RX = [  # 決まりに合わせて外すもの（D-128.80〜.82）

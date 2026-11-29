@@ -6,7 +6,10 @@ import type pg from "pg";
 import { withTenant } from "@kaname/db/context";
 import { kanameError } from "@kaname/errors";
 import type { Hook, HookArgs, HookReply } from "../../../contract/deps.js";
-import { SWEEP_TICKET, sweepBeforeRead } from "../approve-complete/sweep.js";
+import { listQueryIssues } from "../../../contract/list_query.js";
+import { mailOverdue, type OverdueMailOptions } from "../approve-complete/queue.js";
+import { SWEEP_TICKET_AND_OVERDUE, sweepWithOverdue } from "../approve-complete/sweep.js";
+import type { OverdueMail } from "../../F8/handovers/overdue.js";
 
 /** PC をつなぐ画面（E-CONN-001 の一手） */
 export const SETUP_BRIDGE = "/setup/bridge";
@@ -16,13 +19,22 @@ const fromCatalog = (code: string, status: number, extra: Record<string, unknown
   status,
   body: { ...kanameError(code).toJSON(), ...extra },
 });
+/** 体から detail を外す（E-CONF-020 は {error, code, message, action, undo, support_code} だけ） */
+const noDetail = (r: HookReply): HookReply => ({
+  ...r,
+  body: Object.fromEntries(Object.entries(r.body as Record<string, unknown>).filter(([k]) => k !== "detail")),
+});
 const down = (where: string, e: unknown): HookReply => {
   console.error(`[delegate] ${where}：止める側に倒した（${(e as Error)?.name ?? "Error"}）`);
   return fromCatalog("E-PAGE-003", 503);
 };
 const notFound = (): HookReply => ({ status: 404, body: { error: "not_found", code: "NOT_FOUND" } });
 
-export function peopleHooks(pool: pg.Pool, base: Record<string, Hook>): Record<string, Hook> {
+export function peopleHooks(
+  pool: pg.Pool,
+  base: Record<string, Hook>,
+  mo: OverdueMailOptions = {},
+): Record<string, Hook> {
   const inTenant = <T>(a: HookArgs, sql: string, args: unknown[]) =>
     withTenant(pool, a.ctx, async (cl) => (await cl.query<{ v: T }>(sql, args)).rows[0]?.v);
   const getTicket = base["getTicket"];
@@ -31,7 +43,10 @@ export function peopleHooks(pool: pg.Pool, base: Record<string, Hook>): Record<s
       before: async (a: HookArgs) => {
         let r: Record<string, unknown> | undefined;
         try {
-          r = await inTenant<Record<string, unknown>>(a, "select app.ticket_delegate($1) as v", [a.id]);
+          r = await inTenant<Record<string, unknown>>(a, "select app.ticket_delegate($1, $2) as v", [
+            a.id,
+            typeof a.input["no_spec_reason"] === "string" ? a.input["no_spec_reason"] : null,
+          ]);
         } catch (e) {
           return down("任せる", e);
         }
@@ -48,6 +63,13 @@ export function peopleHooks(pool: pg.Pool, base: Record<string, Hook>): Record<s
             return fromCatalog("E-CONF-014", 409);
           case "NO_PC":
             return fromCatalog("E-CONN-001", 409, { href: SETUP_BRIDGE });
+          case "NO_SPEC":
+            return noDetail(fromCatalog("E-CONF-020", 409));
+          case "REASON_INVALID":
+            return {
+              status: 422,
+              body: { error: "validation_failed", code: "VALIDATION_ERROR", details: [{ field: "no_spec_reason" }] },
+            };
           case "NOT_FOUND":
             return notFound();
           default:
@@ -61,6 +83,10 @@ export function peopleHooks(pool: pg.Pool, base: Record<string, Hook>): Record<s
           a.id,
         ]);
         if (!v) return notFound();
+        // 形の誤り（422）は、権限（401・403）と見えない物（404）の後（契約の limit・cursor・sort の形だけを受ける・K-429）
+        const issues = listQueryIssues(a.c.req.query(), { table: "action_runs", repo: a.repo });
+        if (issues.length)
+          return { status: 422, body: { error: "validation_failed", code: "VALIDATION_ERROR", details: issues } };
         return { status: 200, body: { data: v.data, meta: { limit: RUNS_LIMIT, total: Number(v.total) } } };
       },
     },
@@ -72,18 +98,23 @@ export function peopleHooks(pool: pg.Pool, base: Record<string, Hook>): Record<s
       },
     },
     // チケットの詳細（K-60）に「見ている人ができること」を足す（can.delegate・D-128.138）。
-    //   読む前に、待っている承認の後の実行の仕事を片付ける（K-164。失敗したら飛ばして読めたものを返す）
+    //   読む前に、待っている承認の後の実行の仕事を片付ける（K-164。失敗したら飛ばして読めたものを返す）。
+    //   同じ 1 本の文で、返事の期限が過ぎた渡しの知らせも流し、メールは取引の後に送る（K-407・K417-M2-01・PM の決め 11-28 21:30）
     getTicket: {
       ...getTicket,
       before: async (a: HookArgs) => {
+        let overdue: OverdueMail[] = [];
         try {
-          await withTenant(pool, a.ctx, (cl) => sweepBeforeRead(cl, SWEEP_TICKET, [a.id], "チケットの詳細"));
+          overdue = await withTenant(pool, a.ctx, (cl) =>
+            sweepWithOverdue(cl, SWEEP_TICKET_AND_OVERDUE, [a.id], "チケットの詳細"),
+          );
         } catch (e) {
           // 片付けの取引そのもの（接続・commit）が失敗しても、読む口は止めない（次に開いたときにまた片付ける）
           console.error(
             `[approve-complete] チケットの詳細：読む前の片付けの取引に失敗したので飛ばした（${(e as Error)?.name ?? "Error"}）`,
           );
         }
+        await mailOverdue(pool, a, mo, overdue);
         const r = getTicket?.before ? await getTicket.before(a) : undefined;
         if (!r || r.status !== 200) return r;
         const body = r.body as { data: Record<string, unknown> };

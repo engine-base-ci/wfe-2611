@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { ENDPOINTS } from "@kaname/contracts";
 import type { TenantContext } from "@kaname/db/context";
+import { RULES } from "../../../scripts/ci/row_rules.mjs";
 import { makeHarness, type Harness } from "./harness.js";
 
 const DB_URL = process.env["DATABASE_URL"]!;
@@ -84,22 +85,34 @@ describe("行に結ぶ言葉の条件（K-15）", () => {
     expect(await h.repo.rowAllowed(staff, r.table, id, r.sql)).not.toBe("ok");
   });
 
-  it("チケットを消す：担当者・作成者・マネージャー（管理者）は通り、関わりの無い人は止まる", async () => {
+  // K-487（段 8・P14）：消す・消す前の下見の入口は「そのチケットが見える」だけ（true）。作った人か edit か（403・E-DEL-001）は、口と DB の関数が持つ
+  //   （入口が担当者・作成者・マネージャーで止めると、edit を持つ別の人が通れず、消せない訳の文 E-DEL-001 も入口の汎用の 403 に奪われる）。
+  //   判定そのものは K487-API-010・K488-API-003・K488-API-028 が本物の DB で見る
+  it("チケットを消す・消す前の下見：入口は「見える」だけ（true）で、作った人でない担当者も通る。無い行は missing（404）", async () => {
     const id = await h.freshRow("tickets");
-    const r = sqlOf("deleteTicket");
     await admin.query(
       "update tickets set assignee_member_id = null, created_by = $1, scope_id = $3, draft_import_id = null where id = $2",
       [h.S.bossA, id, h.S.scopeRootA],
     );
-    expect(await h.repo.rowAllowed(boss, r.table, id, r.sql)).toBe("ok"); // 管理者（試験の土台で社長は管理者）
-    expect(await h.repo.rowAllowed(staff, r.table, id, r.sql)).not.toBe("ok");
-    await admin.query("update tickets set assignee_member_id = $1 where id = $2", [h.S.staffA, id]);
-    expect(await h.repo.rowAllowed(staff, r.table, id, r.sql)).toBe("ok");
+    for (const op of ["deleteTicket", "previewTicketDelete"]) {
+      const r = sqlOf(op);
+      expect(r.table, op).toBe("tickets");
+      expect(r.sql, op).toBe("true");
+      expect(await h.repo.rowAllowed(boss, r.table, id, r.sql), op).toBe("ok");
+      await admin.query("update tickets set assignee_member_id = $1 where id = $2", [h.S.staffA, id]);
+      expect(await h.repo.rowAllowed(staff, r.table, id, r.sql), op).toBe("ok"); // 担当者のほかは edit も作った人も要らない（判定は口と DB の関数）
+      expect(await h.repo.rowAllowed(staff, r.table, NONE, r.sql), op).toBe("missing");
+    }
   });
 
   it("本人：自分の通知だけを直せる", async () => {
     const id = await h.freshRow("notifications");
-    const r = sqlOf("readNotification");
+    // 既読にする口は入口の行の確かめから外した（row_rules.mjs の ROW_EXEMPT_FIELDS で欄 readNotification.id を名指し・K-462）ので、契約の perm.row には出ない。
+    //   行の決まりの正本（RULES の self × notifications）を直に当てて、同じこと（自分宛てだけ通る）を確かめる
+    const r = {
+      table: "notifications",
+      sql: (RULES as Record<string, Record<string, string>>)["self"]!["notifications"]!,
+    };
     await admin.query("update notifications set member_id = $1 where id = $2", [h.S.staffA, id]);
     expect(await h.repo.rowAllowed(staff, r.table, id, r.sql)).toBe("ok");
     await admin.query("update notifications set member_id = $1 where id = $2", [h.S.bossA, id]);

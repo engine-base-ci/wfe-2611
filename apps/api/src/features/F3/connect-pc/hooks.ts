@@ -19,6 +19,7 @@ import {
   releaseState,
 } from "../../../auth/bridge-release.js";
 import { cleanLabel, newCode, newDeviceToken, normalizeCode, normalizeMachineId, sha256 } from "./code.js";
+import { rawBody } from "../../F5/delegate/bridge.js";
 
 /** この版より古い Bridge には仕事を渡さない（apps/bridge/src/loop.ts の BRIDGE_PROTOCOL と揃える） */
 export const BRIDGE_PROTOCOL_MIN = 5;
@@ -138,8 +139,9 @@ export function connectPcHooks(d: ConnectPcDeps): Record<string, Hook> {
           [sha256(c.code), label, sha256(token), m.machineId],
         );
         const row = r.rows[0];
-        // 違う・期限切れ・使い終わり・出し直した前のコードは、同じ返事（どれかを見分けさせない・D-089）
-        if (!row) return fromCatalog("E-CONN-013", { field: "code" });
+        // 違う・期限切れ・使い終わり・出し直した前のコードは、同じ返事（どれかを見分けさせない・D-089）。
+        //   形どおりのコードが DB で使えないだけなので 422 でなく 404（番号は類 not_found から出る・欄・details は付けない・K-639）
+        if (!row) return fromCatalog("E-CONN-013");
         return {
           status: 201,
           body: {
@@ -153,7 +155,10 @@ export function connectPcHooks(d: ConnectPcDeps): Record<string, Hook> {
         const sid = a.ctx.sessionId;
         if (!sid) return { status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } };
         const outdated = !(Number(a.input["protocol"]) >= BRIDGE_PROTOCOL_MIN);
-        const raw = a.input["health"];
+        // 自己診断の行は Bridge が書いたとおりに残す：入口（op.ts）は字を NFKC でそろえるので「（Claude in Chrome）」が「(Claude in Chrome)」になり、
+        //   画面が行の名前で Chrome の行を見つけられず一手が出なかった（K1150-M1-03）。正規化の前の体を読む（K-742 の rawBody と同じ作り）
+        const body = await rawBody(a);
+        const raw = "health" in body ? body["health"] : a.input["health"];
         const health = Array.isArray(raw)
           ? raw
               .map(cleanCheck)
@@ -180,7 +185,7 @@ export function connectPcHooks(d: ConnectPcDeps): Record<string, Hook> {
           //   書く所（app.bridge_beat）で落ちたら、何も変わらず前の報告のまま。読む所（app.bridge_browser）で落ちたら、
           //   知らせ（最後に見えた時刻・自己診断・報告の時刻）は残り、答えだけ 503 になる（送り直しても行は増えない）。
           //   答えに DB の文を出さない（D-130.2）。ログは口の名前と例外の名前だけ（PC の印・番号・DB の文を出さない）。
-          //   状態は 503 を直に書く（目録の E-PAGE-003 の種類 dependency は 409 になるので fromCatalog は使わない）
+          //   状態は 503 を直に書く（目録の E-PAGE-003 の種類 dependency の数に頼らないので fromCatalog は使わない）
           console.error(`[bridge] sendHeartbeat: 生きている知らせを残せなかった（${(e as Error)?.name ?? "Error"}）`);
           return { status: 503, body: new KanameError("E-PAGE-003").toJSON() };
         }

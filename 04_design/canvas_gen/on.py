@@ -15,7 +15,7 @@ def firsttime(s):
     s = re.sub(r'<b class="kn-lbl" style="margin-left: auto; font-size: 11px; background: #B45309; color: #FFFFFF; border-radius: 99px; padding: 0 7px">2</b>', '', s)
     s = s.replace('<span style="width: 8px; height: 8px; flex: none; border-radius: 99px; background: #166534"></span><span class="kn-lbl">PC つながっている</span>', '<span style="width: 8px; height: 8px; flex: none; border-radius: 99px; background: #B45309"></span><span class="kn-lbl" style="color: #7A4A05">PC がまだ</span>')
     s = s.replace('title="PC つながっている" style="font-size: 12px; color: #166534;', 'title="PC がまだ" style="font-size: 12px; color: #7A4A05;')
-    s = re.sub(r'(<button type="button" aria-label="知らせ（3 件）".*?)<b style="position: absolute; top: 2px; right: 2px;[^>]*>3</b>', r'\1', s, flags=re.S)
+    s = re.sub(r'(<button type="button" aria-label="お?知らせ（3 件）".*?)<b style="position: absolute; top: 2px; right: 2px;[^>]*>3</b>', r'\1', s, flags=re.S)
     return s
 def empty(icon_m, bg, title, desc, actions, extra=""):
     return ('<div style="background: #FFFFFF; border: 1px dashed #B8C0CC; border-radius: 14px; padding: 36px 28px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center">'
@@ -61,16 +61,6 @@ c = ('<section style="flex: 1; min-width: 0; padding: 22px 28px; display: flex; 
 K2 = K[:a] + c + K[b:]
 K2 = re.sub(r'<aside aria-label="ナレッジの置き場" class="kn-sub".*?</aside>', '', K2, count=1, flags=re.S)
 save("OnKnowledge.dc.html", "ナレッジ（はじめて）", firsttime(K2))
-
-# 取引先が空
-C = L("CuList")
-a = C.index('<section style="flex: 1; min-width: 0; padding: 22px 28px; display: flex; flex-direction: column; gap: 14px">'); b = C.index("</section>", a) + 10
-c = ('<section style="flex: 1; min-width: 0; padding: 22px 28px; display: flex; flex-direction: column; gap: 14px"><h1 style="font-size: 20px; margin: 0">取引先</h1>'
-  + empty("取", "#186F69", "まだ取引先はありません", "取引先を足すと、その取引先のチケット・依頼・検収・決まり（宛名や締め）が 1 か所に集まる。先方の人を招けば、依頼を出してもらえる", btn("＋ 取引先", "p", "EdClient.dc.html"),
-          '<div style="font-size: 12px; color: %s; margin-top: 4px">チケットに書いた会社名から、分身が取引先の候補を出すこともある</div>' % MUTED) + '</section>')
-C2 = C[:a] + c + C[b:]
-C2 = re.sub(r'<aside aria-label="取引先の中" class="kn-sub".*?</aside>', '', C2, count=1, flags=re.S)
-save("OnClients.dc.html", "取引先（はじめて）", firsttime(C2))
 
 # 読み込み中
 sk = lambda w, h=12: '<span style="display: block; width: %s; height: %dpx; border-radius: 6px; background: linear-gradient(90deg, #EEF0F4, #F7F8FA, #EEF0F4)"></span>' % (w, h)

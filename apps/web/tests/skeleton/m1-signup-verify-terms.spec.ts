@@ -129,16 +129,16 @@ async function loginByForm(page: Page, email: string): Promise<void> {
 async function stuckOnTerms(page: Page): Promise<void> {
   await expect(page).toHaveURL(TERMS_STEP);
   await expect(heading(page, "利用規約とプライバシーポリシーが新しくなりました")).toBeVisible();
-  await page.goto("/ai/chat");
+  await page.goto("/settings/credentials"); // K-762：守られた画面の例を /ai/chat から替えた
   await expect(page, "同意の前に他の画面へ行けない").toHaveURL(TERMS_STEP, { timeout: 15_000 });
 }
 /** 中へ入れる（チャットの画面を開いても同意し直しへ戻されない。はじめの設定が済んでいない人は、はじめの設定へ移る・D-089）。
  *  入る前に、その人を入り方を 1 つ持つ人にする（readyToEnter） */
 async function canEnter(page: Page, email: string): Promise<void> {
   await readyToEnter(email);
-  await page.goto("/ai/chat");
+  await page.goto("/settings/credentials");
   await page.waitForLoadState("networkidle");
-  await expect(page).toHaveURL(/\/(ai\/chat|setup\/bridge)$/);
+  await expect(page).toHaveURL(/\/(settings\/credentials|setup\/bridge)$/);
   await expect(page).not.toHaveURL(TERMS_STEP);
 }
 
@@ -242,11 +242,11 @@ test("K54-M1-04 確定済みでもう一度：同じリンクをもう一度 →
     await b.ctx.close();
   }
   // 確定したブラウザ（ログイン中）で同じリンク → 二重に作らない（もう一度「登録できました」にしない）。
-  //   行き先（中へ入るか・ログインの案内か）は K52-UI-010 が持つ。本物の口では自分の取得（GET /api/v1/me・K-70・K-121）が 501 なので、いまは案内が出る。
-  //   今出る文言そのもので確かめる：K-70 が入って中へ入るようになったら、ここが赤になって気づける（そのときこの行を直す）
+  //   自分の取得（GET /api/v1/me・K-70）が入ったので、K52-UI-010 のとおり中（チケットの画面）へ入る（前の注の読み替え・PM の決め 2026-11-28）
+  //   この人はまだパスキーも 2 段階も無いので、中の口は付けるまで進めない（K-308・K-321・D-128.141）。中へ入った後、
+  //   ログインと安全の画面へ戻される（next はチケットの画面）。どちらでも「登録できました」に戻らないことを見る
   await openLink(page, url);
-  await expect(heading(page, "登録は終わっています")).toBeVisible();
-  await expect(page.getByText(MSG.done)).toBeVisible();
+  await expect(page).toHaveURL(/\/tickets(\?|$)|\/mfa-setup\?next=%2Ftickets(&|$)/);
   await expect(heading(page, "登録できました")).toHaveCount(0);
   expect(await confirmed(w.email), "本人は 1 人のまま").toHaveLength(1);
 });

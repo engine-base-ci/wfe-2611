@@ -22,7 +22,16 @@ export {
 export { Table, type Column, type TableProps } from "./table";
 export { Badge, type BadgeTone } from "./badge";
 export { Tabs, type TabItem, type TabsProps } from "./tabs";
-export { Callout, Toaster, useNotify, type CalloutTone } from "./notice";
+export {
+  Callout,
+  Toaster,
+  dismissNotify,
+  notify,
+  useNotify,
+  type CalloutTone,
+  type NotifyAction,
+  type NotifyOptions,
+} from "./notice";
 export { Dialog, Confirm, type DialogProps, type ConfirmProps } from "./dialog";
 export { ThemeSwitch, applyTheme } from "./theme";
 export { Shell, type ShellProps, type Crumb, type Group } from "./shell";
@@ -33,3 +42,4 @@ export { PageBody, PageHeader, Section, Prose, TextLink, Row } from "./page";
 export { MeSub, type MeSubKey } from "./me-sub";
 export { Band, BandCaution, BandLine, NoticeBox, type BandProps, type BandTone } from "./band";
 export { DocTools, DOC_TOOL_ITEMS, type DocToolsProps } from "./doc-tools";
+export { SearchField, type SearchFieldProps } from "./search-field";

@@ -142,16 +142,10 @@ test("K380-SL-003 差し込み口は前からのファイルに入っている�
   const want: [string, string[]][] = [
     [
       `${F4}/ticket-detail.tsx`,
-      [
-        "F6.DetailScope",
-        "F8.DetailScope",
-        "F6.StageSlot",
-        "F6.TitleSlot",
-        "F8.HandoverBandSlot",
-        "F6.HoldBandSlot",
-        "F6.SectionSlot",
-      ],
+      ["F6.DetailScope", "F8.DetailScope", "F6.StageSlot", "F6.TitleSlot", "F8.HandoverBandSlot", "F6.HoldBandSlot"],
     ],
+    // 本文の場所と区画は K-571 が detail-body.tsx に切り出した（ticket-detail.tsx が DetailBodyArea で呼ぶ）
+    [`${F4}/detail-body.tsx`, ["F6.SectionSlot"]],
     [`${F4}/detail-panel.tsx`, ["F6.PanelTabsSlot", "F6.EstimateSlot", "F6.ActualTimeSlot", "F8.AssigneeSlot"]],
     ["features/F5/approve-complete/queue-table.tsx", ["F8.QueueRowSlot"]],
   ];
@@ -225,16 +219,18 @@ test("K380-UI-001 幅 1440・作業中（帯なし）：頭の行・題名・パ
   await expect(part(page, "stage")).toHaveText("作業中");
   await expect(part(page, "start")).toContainText("開始日 10/30");
   const tabs = panel(page).getByRole("navigation", { name: "パネルのタブ" });
-  await expect(tabs.getByRole("button")).toHaveText(["属性", "やり取り", "高本のAI"]);
-  // やり取りが押せるかは見ない（押せない形は前からの K226-UI-008 が見て、押せる形にする K-392 がそちらを替える）
+  await expect(tabs.getByRole("button")).toHaveText(["項目", "やり取り", "高本のAI"]);
+  // やり取りが押せるかは見ない（K-392 で押せる形になった。押せることは K226-UI-008 が見る）
   const field = (k: string) =>
     panel(page)
       .locator(".k-detail-field")
       .filter({ has: page.locator(`dt:text-is("${k}")`) });
   await expect(field("担当者").locator("dd .k-detail-who")).toContainText("高本");
-  await expect(field("予定").locator("dd")).toHaveText("");
-  await expect(field("実績").locator("dd")).toHaveText("");
-  await expect(page.locator("article.k-detail-card .k-detail-doc > section.k-section")).toHaveCount(3);
+  await expect(field("予定時間").locator("dd")).toHaveText("");
+  await expect(field("実績時間").locator("dd")).toHaveText("");
+  // 本文は 1 枚の読む形（K-571・K-577）：区画（section.k-section）の並びではなく、本文の字がそのまま出る
+  await expect(page.locator("article.k-detail-card .k-detail-doc")).toContainText("月末の請求を出す");
+  await expect(page.locator("article.k-detail-card .k-detail-doc > section.k-section")).toHaveCount(0);
   await expect(bands(page)).toHaveCount(1);
   expect(await bands(page).evaluate((e) => e.childElementCount)).toBe(0);
   await expect(bands(page)).not.toHaveAttribute("data-shown", /.*/);
@@ -250,13 +246,13 @@ test("K380-UI-002 幅 1440・承認待ち（承認する人）：帯の入れ物
   await expect(bands(page)).toHaveAttribute("data-shown", "approve");
 });
 
-test("K380-UI-003 幅 1440・作業中で AI に任せられる：帯の入れ物の中は「AI に任せる」の帯 1 つだけで、data-shown は approve（F5 の 2 つの帯はどちらも順の先頭 approve）", async ({
+test("K380-UI-003 幅 1440・作業中で AI に任せられる：帯の入れ物の中は「AI に任せる」の帯 1 つだけで、data-shown は無い（任せる前の箱は approve に数えない・渡しと保留の帯に譲らせない・K-620）", async ({
   page,
 }) => {
   await openWith(page, { stage: "doing", can_delegate: true }, 1440, {}, "作業中");
   await expect(page.getByRole("region", { name: "AI に任せる" })).toBeVisible();
   await expect(bands(page).locator(":scope > *")).toHaveCount(1);
-  await expect(bands(page)).toHaveAttribute("data-shown", "approve");
+  await expect(bands(page)).not.toHaveAttribute("data-shown", /.*/);
 });
 
 test("K380-UI-004 承認待ちの一覧（幅 1440）：行は今のまま（3 行・題名の並び・1 行目は「承認する」・ほかは「中身を見る」・どの行も「差し戻す」）", async ({

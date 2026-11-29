@@ -77,48 +77,69 @@
       "path": "/api/v1/me/setup-tasks",
       "max_statements": 6,
       "max_begins": 1
+    },
+    {
+      "name": "外枠（getShell）",
+      "method": "GET",
+      "path": "/api/v1/shell",
+      "max_statements": 9,
+      "max_begins": 1
+    },
+    {
+      "name": "やり取りの最初の 20 件",
+      "method": "GET",
+      "path": "/api/v1/tickets/:id/timeline?limit=20",
+      "max_statements": 7,
+      "max_begins": 1
+    },
+    {
+      "name": "決定の一覧",
+      "method": "GET",
+      "path": "/api/v1/tickets/:id/decisions",
+      "max_statements": 7,
+      "max_begins": 1
     }
   ],
   "screens": [
     {
       "path": "/tickets",
       "marks": [
+        "GET /api/v1/shell",
         "GET /api/auth-ext/me",
         "GET /api/v1/tickets"
       ],
       "calls": [
+        "/api/v1/shell",
         "/api/auth-ext/me",
-        "/api/v1/scopes",
         "/api/v1/approvals/queue",
-        "/api/v1/bridge/devices",
         "/api/v1/tickets",
         "/api/v1/me/setup-tasks",
         "/api/v1/ticket_kinds",
         "/api/v1/members"
       ],
-      "max_calls": 8,
+      "max_calls": 7,
       "max_stages": 1
     },
     {
       "path": "/tickets?new=1",
       "marks": [
+        "GET /api/v1/shell",
         "GET /api/auth-ext/me",
         "GET /api/v1/ticket_kinds",
         "GET /api/v1/members",
         "GET /api/v1/me/ticket-drafts"
       ],
       "calls": [
+        "/api/v1/shell",
         "/api/auth-ext/me",
-        "/api/v1/scopes",
         "/api/v1/approvals/queue",
-        "/api/v1/bridge/devices",
         "/api/v1/tickets",
         "/api/v1/me/setup-tasks",
         "/api/v1/ticket_kinds",
         "/api/v1/members",
         "/api/v1/me/ticket-drafts"
       ],
-      "max_calls": 9,
+      "max_calls": 8,
       "max_stages": 1
     },
     {
@@ -126,15 +147,17 @@
       "marks": [
         "GET /api/v1/tickets/:id",
         "GET /api/v1/tickets/:id/runs",
-        "GET /api/auth-ext/me"
+        "GET /api/v1/tickets/:id/decisions",
+        "GET /api/auth-ext/me",
+        "GET /api/v1/shell"
       ],
       "calls": [
+        "/api/v1/shell",
         "/api/auth-ext/me",
-        "/api/v1/scopes",
-        "/api/v1/approvals/queue",
-        "/api/v1/bridge/devices",
         "/api/v1/tickets/:id",
-        "/api/v1/tickets/:id/runs"
+        "/api/v1/tickets/:id/runs",
+        "/api/v1/tickets/:id/timeline",
+        "/api/v1/tickets/:id/decisions"
       ],
       "max_calls": 6,
       "max_stages": 1
@@ -143,15 +166,13 @@
       "path": "/approvals",
       "marks": [
         "GET /api/v1/approvals/queue",
-        "GET /api/auth-ext/me"
+        "GET /api/v1/shell"
       ],
       "calls": [
-        "/api/auth-ext/me",
-        "/api/v1/scopes",
-        "/api/v1/approvals/queue",
-        "/api/v1/bridge/devices"
+        "/api/v1/shell",
+        "/api/v1/approvals/queue"
       ],
-      "max_calls": 4,
+      "max_calls": 2,
       "max_stages": 1
     }
   ],
@@ -167,6 +188,14 @@
     {
       "path": "/tickets?scope=22222222-0000-4000-8000-000000000001",
       "why": "グループを確かめてから一覧を読む 2 段の画面（K-252 の list-page.tsx：グループの口 /api/v1/scopes の答えで見えるグループかを確かめてから一覧の口を呼ぶ）。段 1 にするのは別のチケット"
+    },
+    {
+      "path": "/password-reset",
+      "why": "ログインの要らない画面（パスワードを作り直す・K-320・K-638）。ログイン済みかを getMe で 1 回確かめるほかは、頼む・決めるの 2 つの口（POST）を押したときだけ呼ぶ。台帳の画面の数え方（段 1）に載せる物がない"
+    },
+    {
+      "path": "/login?next=%2Finvite%2F:id",
+      "why": "ログインの要らない画面（/login と同じ入口に、招待のリンクから来た戻り先の問いが付いただけ・K-855 の組 login-invite）。台帳の画面の数え方（ログインの要る画面の段）に載せる物がない"
     }
   ],
   "staging": [

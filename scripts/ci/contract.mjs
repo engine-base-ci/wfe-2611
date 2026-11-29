@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { execSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { rowOf, rulesSource } from "./row_rules.mjs";
+import { parseQueries, parseSchemas } from "./yaml_block.mjs";
 
 const ROOT = process.cwd();
 const OPENAPI = "08_api/openapi.yaml";
@@ -135,14 +136,18 @@ function zodOf(p) {
 }
 
 // 「誰が呼べるか」（08_api の permission）を、入口で確かめる形にする（K-14）。
-//   word：言葉（admin・ops:<できること>・self など）／ target・ability：admin の能力（表と能力）／ scope：workspace（会社全体の権限）か any（どこかのグループで持てばよい）
+//   word：言葉（admin・ops:<できること>・self など）／ target・ability：admin の能力（表と能力）／ scope：workspace（会社全体の権限）か any（どこかのグループで持てばよい）。運営の口は ops_all（全社）か ops_tenant（1 社を指す・K-1001）
 //   adminOnly：管理者の役割だけ（権限を個別に付けた人でも通さない）／ stepUp：always（いつも）・それ以外は条件つき（hooks が requireStepUp で確かめる）
 export function permOf(e, table, method) {
   const p = e.permission ?? {};
   const word = String(p.who ?? (e.auth?.role === "public" ? "public" : "read"));
   const path = e.path ?? "";
   const out = { word, target: null, ability: null, scope: "workspace", adminOnly: false, cap: null, stepUp: p.step_up === true ? "always" : p.step_up ? String(p.step_up) : null };
-  if (word.startsWith("ops:")) out.cap = word.slice(4);
+  // 運営の口（K-1001・D-156.2）：道が /api/v1/ops/workspaces/:id で始まれば 1 社を指す口（ops_tenant）、ほかは全社（ops_all）。道の形が正本
+  if (word.startsWith("ops:")) {
+    out.cap = word.slice(4);
+    out.scope = path.startsWith("/api/v1/ops/workspaces/:id") ? "ops_tenant" : "ops_all";
+  }
   if (word !== "admin") return out;
   if (/\/exports\b/.test(path)) Object.assign(out, { target: "tenants", ability: "export", scope: "any" });
   else if (/\/invitations\b/.test(path)) Object.assign(out, { target: "members", ability: "invite" });
@@ -218,7 +223,7 @@ export interface EndpointDef {
     word: string;
     target: string | null;
     ability: string | null;
-    scope: "workspace" | "any";
+    scope: "workspace" | "any" | "ops_all" | "ops_tenant";
     adminOnly: boolean;
     cap: string | null;
     stepUp: string | null;
@@ -260,6 +265,23 @@ export const OPENAPI_HASH = "${h}";
     zl.push(`export const ${name} = z.strictObject({\n${props.join("\n")}\n});`);
   }
   zl.push("", `export const SCHEMAS: Record<string, z.ZodType> = { ${Object.keys(comps).filter((n) => n !== "Error").join(", ")} };`, "");
+  // 入力の形の全部（欄ごとの候補・字の形・字数・値の範囲・形全体の決まり oneOf・anyOf・allOf・not）。zod には書かない（K-144 ㉓：
+  //   口が値で断る欄は口の番号のまま）。口が contractAtEntry を立てたときだけ、入口が packages/contracts/src/rules.ts でこの形を当てる（D-129.42）
+  const tree = parseSchemas(yaml);
+  const shapes = {};
+  for (const [name, sc] of Object.entries(tree)) {
+    if (!sc || typeof sc !== "object" || !sc["x-operation"]) continue;
+    const rest = { ...sc };
+    delete rest.required;
+    delete rest["x-required-by"];
+    shapes[name] = rest;
+  }
+  zl.push(`export const INPUT_SHAPES: Record<string, Record<string, unknown>> = ${JSON.stringify(shapes)};`, "");
+  // 必須の欄のうち、無いときの答えを口に任せた物（x-required-by: hooks）。口が contractAtEntry を立てたときだけ入口が 422 にする
+  const req = Object.fromEntries(Object.entries(tree).filter(([, sc]) => sc && sc["x-required-by"] === "hooks" && Array.isArray(sc.required)).map(([n, sc]) => [n, sc.required]));
+  zl.push(`export const REQUIRED_BY_HOOKS: Record<string, string[]> = ${JSON.stringify(req)};`, "");
+  // 口ごとの問い合わせの名前と形（契約の parameters の in: query）。口が contractAtEntry を立てたときだけ、入口が知らない名前と値の形を 422 にする（D-129.42）
+  zl.push(`export const QUERY_RULES: Record<string, Record<string, Record<string, unknown>>> = ${JSON.stringify(parseQueries(yaml))};`, "");
   writeFileSync(join(root, OUT, "schemas.ts"), zl.join("\n"));
   // routes（登録だけ。振る舞いは contract/op.ts・個別は hooks）
   mkdirSync(join(root, ROUTES), { recursive: true });

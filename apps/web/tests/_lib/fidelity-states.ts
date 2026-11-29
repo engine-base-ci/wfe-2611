@@ -6,8 +6,8 @@
 //   外枠の組（shell-nav・shell-tabs・K-138）：口は網の手前（page.route）で差し替え、本人の Bridge（127.0.0.1:38617）にも届かせない。
 //     後から届く口の値（承認待ちの数の印・自分の札・グループ・PC）が描かれるまで待ってから返す（届く前の値で比べない）
 import { expect, type Page, type Route } from "@playwright/test";
+import { shellData } from "../k/shell-answer";
 import { TICKET, executedBand, jst, mockApi, qrow, type Band } from "../features/F5/approve-complete.harness";
-import { mockCreate } from "../k/create-mock";
 
 export { routeCanvasFonts } from "../../../../scripts/ci/fidelity_compare.mjs";
 
@@ -51,7 +51,39 @@ async function shellApi(page: Page, approvals: number, o: ShellOpts = {}): Promi
         scope_id: null,
         workspace_name: "ENGINE BASE",
       });
-    else if (p === "/api/v1/scopes")
+    else if (p === "/api/v1/shell") {
+      // 外枠は getShell 1 本（K-466）：キャンバス Main と同じ人・会社・承認待ち・グループの件数 18／42／9（営業だけ書ける）・PC は一覧の live から
+      const devs = (o.devices ?? [{ state: "live" }]) as { state?: string }[];
+      r = ok(
+        shellData({
+          approvals,
+          pcConnected: devs.some((d) => d.state === "live"),
+          groups: [
+            {
+              id: "22222222-0000-4000-8000-000000000001",
+              name: "営業",
+              ticket_prefix: "EG",
+              writable: true,
+              open_count: 18,
+            },
+            {
+              id: "22222222-0000-4000-8000-000000000002",
+              name: "受託開発",
+              ticket_prefix: "JD",
+              writable: false,
+              open_count: 42,
+            },
+            {
+              id: "22222222-0000-4000-8000-000000000003",
+              name: "経理",
+              ticket_prefix: "KR",
+              writable: false,
+              open_count: 9,
+            },
+          ],
+        }),
+      );
+    } else if (p === "/api/v1/scopes")
       r = ok(
         [
           { id: "22222222-0000-4000-8000-000000000001", name: "営業", ticket_prefix: "EG", tenant_id: WS },
@@ -257,7 +289,8 @@ const CANVAS_TODO = [
 async function openBandModal(page: Page, path: string, button: string, title: string, done = false): Promise<void> {
   await (done ? mockApi(page, { ...executedBand, todo: CANVAS_TODO }) : mockApi(page));
   await page.goto(path.replace("{ticket}", TICKET));
-  await page.getByRole("region", { name: "承認と実行" }).getByRole("button", { name: button, exact: true }).click();
+  // 「完了にする」は題の行（K-572）・「承認して送る」などは帯の中。名前はどちらも画面に 1 つだけなので、頁全体で探す
+  await page.getByRole("button", { name: button, exact: true }).click();
   await expect(page.locator(".k-dialog .k-dialog-title")).toHaveText(title);
 }
 
@@ -375,6 +408,8 @@ async function localBridgeOtherAccount(route: Route): Promise<void> {
 
 /** チケットの詳細（K-226・キャンバス TicketDetail）：外枠の口に、承認待ちのチケット 1 件と実行 1 件・承認の中身を足す（キャンバスと同じ人とデータ） */
 const DETAIL_ID = "0193c5a0-0000-7000-8000-00000000d226";
+/** チケットの詳細の「今」（キャンバスの「11/01（1 日過ぎ）」と同じ字になる日・日本時間の 11/02 の昼。K-1100） */
+const DETAIL_NOW = new Date("2026-11-02T12:00:00+09:00");
 const DETAIL_APPROVAL = "0193c5a0-0000-7000-8000-0000000ad226";
 async function detailApi(page: Page): Promise<string> {
   await shellApi(page, 2);
@@ -496,6 +531,13 @@ export const FIDELITY_STATES: Record<string, (page: Page, path: string) => Promi
     await page.goto(path);
     await expect(page.locator('[data-part="auth-box"] [data-act="passkey"]')).toBeVisible();
   },
+  // 招待のリンクから来たログイン（K-855・キャンバス AuthLogin・形は login と同じ）：next に招待の画面の道を付けて開くだけ。招待の印は作り物
+  // prettier-ignore
+  "login-invite": async (page, path) => {
+    await loginApi(page);
+    await page.goto(path.replace("{ticket}", "inv-fidelity-0001"));
+    await expect(page.locator('[data-part="auth-box"] [data-act="passkey"]')).toBeVisible();
+  },
   // 確認のコード（K-221・キャンバス Auth2FA）：ログインの口を two_factor: true にし、メールとパスワードを入れて「次へ」まで進める
   "login-2fa": async (page, path) => {
     await loginApi(page);
@@ -504,6 +546,18 @@ export const FIDELITY_STATES: Record<string, (page: Page, path: string) => Promi
     await page.getByLabel("パスワード", { exact: true }).fill("fidelity-password-000");
     await page.locator('[data-part="auth-box"]').getByRole("button", { name: "次へ", exact: true }).click();
     await expect(page.locator('[data-part="auth-box"] h1')).toHaveText("確認のコード");
+  },
+  // 再設定（K-638・キャンバス AuthReset）：メールを入れて「再設定メールを送る」を押し、送りました（作り直しのリンクを送った）まで進める
+  // prettier-ignore
+  "password-reset": async (page, path) => {
+    await loginApi(page);
+    await page.route(/\/api\/v1\/auth\/password\/forgot/, (route) =>
+      route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ data: { sent: true } }) }),
+    );
+    await page.goto(path);
+    await page.getByRole("textbox", { name: "メールアドレス" }).fill(SIGNUP_EMAIL);
+    await page.locator('[data-part="auth-box"]').getByRole("button", { name: "再設定メールを送る", exact: true }).click();
+    await expect(page.locator('[data-auth="reset"]')).toContainText("作り直しのリンクを送りました");
   },
   // 規約の文面（K-232・キャンバス LegalPage）：口を読まない画面なので開くだけ。箱の題が出るまで待つ（鍵は "<鍵>": の字で探されるので引用符を残す）
   // prettier-ignore
@@ -550,8 +604,19 @@ export const FIDELITY_STATES: Record<string, (page: Page, path: string) => Promi
     await page.getByRole("button", { name: "この PC の Bridge につなぐ" }).click();
     await expect(page.locator('button[data-act="switch-account"]')).toBeVisible();
   },
+  // PC をつなぐの足の帯（K-367・キャンバス MePCInstalled・形は bridge-installed と同じ）：同じ整え方（この PC の口が答え・押して「切り替える」が出るまで）
+  // prettier-ignore
+  "bridge-setup-foot": async (page, path) => {
+    await shellApi(page, 2, { devices: [], local: localBridgeOtherAccount });
+    await page.goto(path);
+    await page.getByRole("button", { name: "この PC の Bridge につなぐ" }).click();
+    await expect(page.locator('button[data-act="switch-account"]')).toBeVisible();
+  },
   // チケットの詳細（K-226・キャンバス TicketDetail）：承認待ちのチケットを開き、題名と右のパネルが描かれるまで待つ
+  //   「今」はキャンバスの字（期限 11/01（1 日過ぎ））と同じになる日本時間の 11/02 に止める。止めないと「何日過ぎ」の字が日ごとに長くなり、
+  //   幅 375 で頭の行が折り返す（K-1100）。止めるのは Date だけで、時間の進み（待ちや読み直し）はそのまま
   "ticket-detail": async (page, path) => {
+    await page.clock.setFixedTime(DETAIL_NOW);
     const id = await detailApi(page);
     await page.goto(path.replace("{ticket}", id));
     await expect(page.locator("header.k-page-head h1")).toHaveText("セイコー様へ 11月分の請求書を送る");
@@ -627,7 +692,9 @@ export const FIDELITY_STATES: Record<string, (page: Page, path: string) => Promi
   // prettier-ignore
   "approvals": async (page, path) => {
     await openApprovals(page, path, CANVAS_QUEUE());
-    await expect(page.locator(".k-ap-card table")).toBeVisible();
+    // 幅 767 以下は表を隠して 1 件 1 枚のカード（キャンバス MbApprovals・K-412）。768 以上は表
+    const narrow = (page.viewportSize()?.width ?? 1440) <= 767;
+    await expect(page.locator(narrow ? ".k-hnd-mq" : ".k-ap-card table")).toBeVisible();
   },
   "approvals-empty": async (page, path) => {
     await openApprovals(page, path, []);
@@ -640,11 +707,13 @@ export const FIDELITY_STATES: Record<string, (page: Page, path: string) => Promi
     await expect(page.locator('[data-state="empty"]')).toBeVisible();
     await expect(page.getByRole("region", { name: "はじめにやること" })).toBeVisible();
   },
-  // 一覧の画面の自分に関わるもの（K-251・キャンバス Main）：6 件。表の行が出るまで待つ
+  // 一覧の画面の自分に関わるもの（K-251・キャンバス Main）：6 件。表の行が出るまで待つ。767 以下は表と右の列を隠したスマホの本文の 1 件 1 行が見えるまでも待つ（K-478）
   "tickets-main": async (page, path) => {
     await shellApi(page, 3, { tickets: listRows() });
     await page.goto(path);
     await expect(page.locator("tbody tr[data-ticket]")).toHaveCount(6);
+    if ((page.viewportSize()?.width ?? 1440) <= 767)
+      await expect(page.locator(".k-f7-overview-phone .k-f7-overview-mrow").first()).toBeVisible();
   },
   // グループの一覧（K-252・キャンバス List）：営業で絞った 6 件。表の行が出るまで待つ
   "tickets-list": async (page, path) => {
@@ -652,19 +721,6 @@ export const FIDELITY_STATES: Record<string, (page: Page, path: string) => Promi
     await page.goto(path);
     await expect(page.locator("tbody tr[data-ticket]")).toHaveCount(6);
   },
-  // 作る面（K-224・キャンバス Create）：書けるグループのある人が開いた・下書きなし。続きの下書きを読み終えて題名の欄が出るまで待つ
-  "tickets-new": async (page, path) => {
-    await shellApi(page, 3);
-    await page.goto(path);
-    await expect(page.locator('input[name="title"]')).toBeVisible();
-    await expect(page.locator('.k-create-foot button[type="submit"]')).toBeEnabled();
-  },
-  // 作る面の本文の箱の区画（K-225・キャンバス Create の本文の箱）：種別はタスク（区画 4 つ）・下書きなし。区画の見出しが出るまで待つ。
-  //   種別の区画は作る画面の試験の差し替え（tests/k/create-mock.ts）の口で出す（外枠の差し替えの種別は空）
-  "tickets-new-sections": async (page, path) => {
-    await mockCreate(page);
-    await page.goto(path);
-    await expect(page.locator('section[aria-label="本文"] .k-create-doc h2').first()).toBeVisible();
-    await expect(page.locator('.k-create-foot button[type="submit"]')).toBeEnabled();
-  },
+  // 作る面（組 tickets-new・tickets-new-sections）は K-442 が組ごと外した（2026-11-24：作る面は新しい並びになり、キャンバス Create と比べない。
+  //   正の絵は下絵 v2 /dev/mock/f4v2・D-150.35）。詳細の組 ticket-detail は K-571 が外す。状態 ticket-detail と detailApi は k1100 の試験が詳細を開くのに使うので残す
 };

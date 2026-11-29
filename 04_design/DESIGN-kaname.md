@@ -302,6 +302,7 @@ components:
     gap: "6px"
   popup-layer:          # メニュー・選ぶ欄の開いた箱の置き場の重なりの順（K-381）。上に貼り付く帯（本文の道具の帯 1・上の帯 20・右のパネル 30・下のタブ 40・引き出し 45・前の外枠 50〜60・成果物の板 61）より上、小窓の後ろの幕（80）より下
     zIndex: "70"
+    maxWidth: "calc(100vw - 2 * {spacing.lg})"   # 開いた箱の幅の上限：画面の幅から両側の余白 lg を引いた長さ（引き金の端にそろえて返しても画面に収まる）（K-844：外枠のメニューの中身は字の幅で広がり、長い名前でも画面を越えない）
   popup-layer-field:    # 選ぶ欄の開いた一覧の置き場の重なりの順（K-381・K-372 の値を正本へ）。小窓（81）の中の選ぶ欄が小窓の裏に隠れないよう、小窓より上
     zIndex: "82"
   # 小窓（StModal：頭は題と右上の ×・下に線、足は上に線とボタン）
@@ -338,6 +339,8 @@ components:
     gap: "12px"
   dialog-select:        # 小窓の中の選ぶ欄の高さ（StReturnModal「どこを直すか」35）
     height: "35px"
+  search-focus:         # 探す欄の型（components/k/search-field・段 9）：焦点が中に入ったら枠全体（虫眼鏡ごと）に紺の輪 2px（入力だけに輪を付けない・代表の直し 2026-11-20）
+    border: "2px solid {colors.primary}"
   dialog-textarea:      # 小窓の中の複数行の欄の高さ（StReturnModal「理由」64）
     height: "64px"
   field-required:       # 必須の印（StReturnModal「必須」）
@@ -466,6 +469,8 @@ components:
     width: "30px"
   shell-bar:            # 外枠の上の帯の高さ（K-138・shell.css の .k-bar）。幅 767 以下も同じ高さで出す（D-147）。上に貼り付く物はこの下に置く（K-226）
     height: "48px"
+  kn-pane:              # ナレッジの画面の面（左の木と右のページを並べる面・features/F9/knowledge/knowledge.css の .k-f9-wrap・.k-f9-tree）の高さ。画面の高さちょうどで、上の帯 shell-bar を引いた残りを木とページが使う（K-670）
+    height: "100dvh"
   shell-bar-tool:       # スマホ（幅 767 以下）の上の帯の道具（探す・探すを閉じる・知らせ・右のパネルの開け閉め）の押せる大きさ。指で押せる 44px（D-147・shell.css の 767 以下の .k-bar-tools .k-icon-btn）
     width: "44px"
     height: "44px"
@@ -502,6 +507,9 @@ components:
     lineHeight: 1.7
     rounded: "{rounded.full}"
     padding: "2px 12px"
+  detail-stage-locked:  # 鍵の印つきの段の札（仕組みの段の間）。印 11px と字の間 2px を左右の余白から引き、札の幅を鍵の無い札と同じにする（7＋2＋11＋4＝12＋12）
+    padding: "2px 4px 2px 7px"
+    gap: "2px"
   detail-copy:          # 番号をコピー（24 の四角・線）
     width: "24px"
     height: "24px"
@@ -721,8 +729,8 @@ components:
   artifact-meta:        # 名前の下の 12px の灰の行（成果物の版 N）
     typography: "{typography.body-sm}"
     textColor: "{colors.on-surface-variant}"
-  artifact-acts:        # 大きく見る・データを見る…の並び（名前の 8px 下・間 6px）
-    gap: "6px"
+  artifact-acts:        # 大きく見る・データを見る…の並び（名前の 8px 下・間 spacing.sm。6px は折り返すと押し物どうしがくっつくので K-730 が 8 にした）
+    gap: "{spacing.sm}"
     margin: "8px 0 0"
   artifact-button:      # 成果物のボタン（高さ 30・余白 0 10px・12px）
     height: "30px"
@@ -730,6 +738,8 @@ components:
     typography: "{typography.body-sm}"
   shell-tabs:           # スマホの下のタブ（幅 767 以下・キャンバス MobileList の 60px。スマホは上の帯 shell-bar と下のタブの両方を出す・D-147）。画面の下に貼り付く帯はこの高さの上に置く（K-224）
     height: "60px"
+  room-page:            # スマホの分身の部屋・チケットの右のパネルの AI・作る画面の会話の頁の高さの元（画面の高さ。上の帯と下のタブは room.css の calc で引く・K-755）
+    height: "100dvh"
   # 作る画面（K-224・D-143.2：値はキャンバス Create の実測）
   create-head:          # 作る画面の帯の中の間（見出し・作り方・保存の状態）
     gap: "12px"
@@ -742,19 +752,8 @@ components:
   create-body:          # 本文の器（帯の下。左右 spacing.lg・下は足元の帯の分 spacing.2xl）
     padding: "{spacing.md} {spacing.lg} {spacing.2xl}"
     gap: "{spacing.md}"
-  create-cards:         # 白い箱の縦の並び（箱と箱の間）
-    gap: "12px"
   create-cards-basis:   # 白い箱の並びが右の列と横に並ぶときの基準の幅（flex-basis）
     width: "640px"
-  create-card:          # 白い箱（グループ・種別・題名／本文／振り分け）
-    backgroundColor: "{colors.card}"
-    border: "1px solid {colors.line}"
-    rounded: "{rounded.field}"
-    padding: "{spacing.md}"
-    gap: "12px"
-  create-card-title:    # 箱の見出し（振り分け）
-    typography: "{typography.body-md}"
-    fontWeight: 700
   create-pick:          # グループと種別の選ぶ欄の幅（横に並べる）。間はキャンバスの 10（K-225 で 8 から直した）
     width: "160px"
     gap: "10px"
@@ -762,10 +761,6 @@ components:
     lineHeight: 1.6
   create-number:        # 選ぶ欄の行の右の「番号は作ったときに付く」（キャンバスの下 8・左は寄せる）。幅 767 以下で行が割れたときの高さに効く（K-225）
     margin: "0 0 8px auto"
-  create-title:         # 題名の欄（キャンバスは高さ 40・15px・500。入口の欄 input-lg の 42 とは別）
-    height: "40px"
-    typography: "{typography.h3}"
-    fontWeight: 500
   create-assign:        # 振り分けの格子（2 列の間 spacing.lg・行の間は 0）
     gap: "0 {spacing.lg}"
   create-assign-row:    # 振り分けの 1 行（上下 spacing.sm と下の線）
@@ -798,22 +793,6 @@ components:
     gap: "12px"
   create-aside-max:     # 右の列が広がっても超えない幅（340）
     width: "340px"
-  create-aside-box:     # 右の列の白い箱
-    backgroundColor: "{colors.card}"
-    border: "1px solid {colors.line}"
-    rounded: "{rounded.field}"
-    padding: "12px 14px"
-  create-checks:        # 作る前にの行の間
-    gap: "6px"
-  create-foot:          # 足元の帯（画面の下に貼り付く）
-    backgroundColor: "{colors.card}"
-    borderTop: "1px solid {colors.line}"
-    padding: "10px {spacing.lg}"
-  create-foot-button:   # 足元の帯のボタンの高さ（キャンバス 34）
-    height: "34px"
-  create-foot-primary:  # 足元の帯の主ボタン「作る」（左右 18・紺の線）
-    border: "1px solid {colors.primary}"
-    padding: "0 18px"
   # 承認待ち（K-231・D-143.2：値はキャンバス Approvals・ApEmpty の実測）
   approvals-body:       # 本文の箱（帯の下。カードか空の箱を包む）
     padding: "{spacing.md} {spacing.lg}"
@@ -906,32 +885,18 @@ components:
   create-doc:           # 本文の箱の中の文書（道具の帯の下）。幅 900 は CSS の max-width で持つ
     padding: "8px 28px 24px"
     width: "900px"
-  # 作る画面の区画の見出し（16px・700・下に線）。2 つめから上 22
-  section-title-form:
-    typography: "{typography.section-title}"
-    lineHeight: 1.6
-    borderBottom: "1px solid {colors.line}"
-    margin: "22px 0 6px"
-    padding: "0 0 6px"
   # 作る画面の最初の区画の見出し（上 20）
   section-title-form-first:
     margin: "20px 0 6px"
-  create-doc-add:       # 文書の下の「＋ 見出しを足す…」（点線の上の線・まだ使えない）
-    borderTop: "1px dashed {colors.line}"
-    margin: "18px 0 0"
-    padding: "10px 0 0"
-  create-spec:          # 本文の箱の「テスト仕様」の箱（線・角丸 8）
-    border: "1px solid {colors.line}"
-    rounded: "{rounded.field}"
-  create-spec-acts:     # テスト仕様の箱の下の行（＋ 項目を足す・抜けを点検する）
-    backgroundColor: "{colors.table-head}"
-    padding: "7px 10px"
-    gap: "12px"
   # PC と使った量・PC をつなぐ（K-230・D-143.2：値はキャンバス EdPC・MePC・MePCInstalled の実測。小窓の置き場・影・余白は dialog の型のまま）
   dialog-connect:       # PC をつなぐの小窓の幅（EdPC 580）
     width: "580px"
   dialog-connect-button: # PC をつなぐの小窓の足のボタンの高さ（EdPC「あとで」30）
     height: "30px"
+  member-remove-button: # メンバーを外す小窓の足のボタンの高さ。押せる高さは 32 より下げない（K822-UI-017・PM の決め 2026-11-28。PC をつなぐの 30 は替えない）
+    height: "32px"
+  members-group-button: # メンバーのグループの見出しの小さいボタン（「直す」）の高さ。押せる高さは 32 より下げない（K806-UI-017・PM の決め 2026-11-28。ほかの sm の 28 は替えない）
+    height: "32px"
   dialog-sub:           # 小窓の頭の題の下の補足（「分身はこの PC で動く。3 分ほど」12px・灰）
     textColor: "{colors.on-surface-variant}"
     typography: "{typography.body-sm}"
@@ -984,7 +949,7 @@ components:
     gap: "{spacing.sm}"
   pc-note-mark:         # 共用の PC の注意の「!」（濃い橙）
     textColor: "{state.on-warning-container}"
-  pc-wait:              # 足の「アプリからの返事を待っています…」（12px・灰・点との間 6）
+  pc-wait:              # コードの段の下の「アプリからの返事を待っています…」（足の帯には置かない・answer=8d3ada64dcbd）（12px・灰・点との間 6）
     textColor: "{colors.on-surface-variant}"
     typography: "{typography.body-sm}"
     gap: "6px"
@@ -1455,6 +1420,90 @@ components:
   list-detail-side-title: # 右に開く詳細の題名（h2・18px・700・余白は詳細の題名の行と同じ）
     typography: "{typography.h2}"
     fontWeight: 700
+  # 段 5 の下絵 v2（features/F4/doc の doc.css・extra.css・thread.css・K-431）の線・輪郭・目に見えない名前・入力の印の値。CSS は var(--k-c-f4d-…) だけを読む
+  f4d-rule:             # 区切りと箱の線（1px・line）。border・border-top・border-bottom・border-left に同じ値で当てる
+    border: "1px solid {colors.line}"
+  f4d-rule-soft:        # 淡い区切りの線（1px・line-soft）
+    border: "1px solid {colors.line-soft}"
+  f4d-rule-strong:      # 濃い枠の線（1px・line-strong）：本文の欄・色の見本の四角
+    border: "1px solid {colors.line-strong}"
+  f4d-rule-warning:     # 渡しの箱の線（1px・淡い橙の線）
+    border: "1px solid {state.warning-line}"
+  f4d-quote:            # 引用の左の線（3px・line-strong）
+    border: "3px solid {colors.line-strong}"
+  f4d-log:              # 記録の左の線（3px・紺の淡い線）と行の間（2）
+    border: "3px solid {colors.primary-line}"
+    gap: "2px"
+  f4d-ring:             # 押せる物の輪郭（2px・primary）。outline に当てる
+    border: "2px solid {colors.primary}"
+  f4d-ring-done:        # 完了のボタンの輪郭（2px・済の色）
+    border: "2px solid {state.success}"
+  f4d-ring-out:         # 輪郭の外への離し（outline-offset 2px）
+    width: "2px"
+  f4d-ring-in:          # 輪郭の内への入れ（outline-offset -2px）
+    width: "-2px"
+  f4d-ring-near:        # 色の見本の四角の輪郭の離し（outline-offset 1px）
+    width: "1px"
+  f4d-sr:               # 目に見えない名前（読み上げだけ・幅と高さ 1）
+    width: "1px"
+    height: "1px"
+  f4d-caret:            # 本文の入力の印（幅 2・高さは字と同じ 1em・左 1）
+    width: "2px"
+    height: "1em"
+    margin: "0 0 0 1px"
+  f4d-sample-ink:       # 下絵の本文の見本の字の色（利用者が付ける色の見本。正本の進行中の色から選ぶ・PM 2026-11-23）
+    textColor: "{state.progress}"
+  f4d-sample-mark:      # 下絵の本文の見本の背景の色（同上。正本の注意の淡い面から選ぶ）
+    backgroundColor: "{state.warning-container}"
+  # 段 10 の下絵 v2（features/F9/settings の settings.css・K-672）の値。CSS は var(--k-c-f9s-…) だけを読む
+  f9s-pill:             # 種別・状態の札の行の高さ（本文の 1.6 より 0.2 広い 1.8）
+    lineHeight: 1.8
+  f9s-swatch-ring:      # 選んだ色の見本の輪郭（2px・primary）。outline に当てる
+    border: "2px solid {colors.primary}"
+  f9s-swatch-ring-gap:  # 選んだ色の見本の輪郭の離し（outline-offset 2px）
+    width: "2px"
+  notice-panel:         # ベルから重なって開くお知らせの箱の幅（段 8・f7-bell-*・420）
+    width: "420px"
+  search-panel:         # 探す箱の幅と上端（段 8・f7-search-*・幅 580・帯の下に重ねる上端 144）
+    width: "580px"
+    top: "144px"
+  notice-avatar:        # お知らせの行の丸い印の大きさ（段 8・22）
+    width: "22px"
+    height: "22px"
+  more-menu-min:        # 詳細の「…」の箱の幅の下限（段 8・min-width 220）
+    width: "220px"
+  calendar-day:         # カレンダーの日のセルの高さ（段 8・f7-calendar・112）
+    height: "112px"
+  calendar-day-compact: # スマホのカレンダーの日のセルの高さ（段 8・幅 767 以下・56）
+    height: "56px"
+  calendar-tray:        # カレンダーの期限なしの置き場の重なる箱の幅（段 8・384）
+    width: "384px"
+  f7-dot:               # 種別の色の小さな丸（段 8・カレンダー・6）
+    width: "6px"
+    height: "6px"
+  gantt-body:           # ガントの本体の高さ（段 8・f7-gantt・624）
+    height: "624px"
+  gantt-row:            # ガントの行の高さ（段 8・svar-gantt の cellHeight・36）
+    height: "36px"
+  gantt-scale:          # ガントの目盛りの高さ（段 8・svar-gantt の scaleHeight・28）
+    height: "28px"
+  gantt-cell-day:       # ガントの日のセルの幅（段 8・32）
+    width: "32px"
+  gantt-cell-week:      # ガントの週のセルの幅と左の表の列の幅（段 8・72）
+    width: "72px"
+  gantt-cell-month:     # ガントの月のセルの幅（段 8・96）
+    width: "96px"
+  overview-phone:       # スマホの概要の頁の高さの元（画面の高さ。上の帯と下のタブを引いて使う・段 8）
+    height: "100dvh"
+  saved-nav-group:      # 保存した検索条件の並びの頭のグループの行（段 8・外枠のグループの行と同じ：高さ 30・左右 10）
+    height: "30px"
+    padding: "0 10px"
+  saved-nav-mark:       # 保存した検索条件の並びのグループの札（段 8・外枠のグループの札と同じ 18 の四角）
+    width: "18px"
+    height: "18px"
+  notice-sheet-back:    # スマホのお知らせの頁の「戻る」（段 8・外枠の帯のボタンと同じ 36 の四角）
+    width: "36px"
+    height: "36px"
 # 暗いテーマ（D-128.55 の「見た目：システム・明るい・暗い」・2026-11-03 高本さん了承・K-24）。明るいテーマと同じ名前を全部持つ。
 # 文字と地の組み合わせ 41 組を WCAG で確かめた（全部 AA 以上・最低 6.36:1）。値を変えたら 04_design/gen_tokens.py の確かめが赤になる
 dark:
@@ -1537,9 +1586,9 @@ dark:
 
 **「Kaname ── バラバラのものが、一点に集まる」**（製品名の表記は Kaname だけ。D-011.4）
 
-Kaname は、仕事を「チケット」に集め、人と、その人の分身（「高本のAI」のように名前つきで呼ぶ AI）がいっしょに進める場所（D-125・D-128.38）。営業も経理も取引先とのやり取りも、人も AI も、一つのチケットとワークスペースの決まりに集まる。扇の要 ── 抜けると全部バラバラになる中心の金具 ── がブランドの核である。
+Kaname は、仕事を「チケット」に集め、人と、その人の分身（「高本のAI」のように名前つきで呼ぶ AI）がいっしょに進める場所（D-125・D-128.38）。営業も経理もゲストとのやり取りも、人も AI も、一つのチケットとワークスペースの決まりに集まる。扇の要 ── 抜けると全部バラバラになる中心の金具 ── がブランドの核である。
 
-このデザインシステムは **業務データを長時間見るための情報設計**として組む。読み物ではなく、チケット・承認待ち・取引先・ナレッジが密度高く並ぶ画面が主戦場になる（土台は Backlog の作り・D-128.7）。したがって装飾を削り、余白と罫線で構造を出し、数値と状態が一目で読めることを最優先する。
+このデザインシステムは **業務データを長時間見るための情報設計**として組む。読み物ではなく、チケット・承認待ち・届いた依頼・ナレッジが密度高く並ぶ画面が主戦場になる（土台は Backlog の作り・D-128.7）。したがって装飾を削り、余白と罫線で構造を出し、数値と状態が一目で読めることを最優先する。
 
 姉妹製品 Atelier（工房の静謐・暖かい生成り紙）とは意図的に差別化する。Atelier が「作る場所」なら Kaname は「束ねる中心」であり、扱うものも読み物から数値へ移る。ただし ENGINE BASE の共通作法 ── **絵文字を使わず Lucide で統一する / Material Design 3 の役割ベース命名 / 日本語主体** ── は揃える。
 
@@ -1605,6 +1654,28 @@ Material Design 3 の役割ベース命名を採用する。加えて Kaname 固
    → 同じ色相でも、面積と形が違うので読み分けられる
 ```
 
+### 見え方の色の段（F7）
+
+段 8 の見え方（概要・カレンダー・ガント）と期限の印が共有する色の段。新しい色は足さず、既存の色トークンを 3 つずつ組にする。部品は `data-f7-tone="<段>"` を付け、`apps/web/features/F7/overview/tones.css`（この表のとおりの CSS）が `--k-f7-tone`（濃い色）・`--k-f7-tone-soft`（淡い面）・`--k-f7-tone-ink`（淡い面の上の字）を与える。
+
+| 段 | 濃い色 | 淡い面 | 淡い面の上の字 |
+|---|---|---|---|
+| `neutral` | `--k-neutral-strong` | `--k-surface-variant` | `--k-on-surface-variant` |
+| `indigo` | `--k-d-indigo` | `--k-primary-container` | `--k-on-primary-container` |
+| `tertiary` | `--k-tertiary` | `--k-tertiary-container` | `--k-on-tertiary-container` |
+| `warning` | `--k-st-warning` | `--k-st-warning-container` | `--k-st-on-warning-container` |
+| `progress` | `--k-st-progress` | `--k-st-progress-container` | `--k-st-on-progress-container` |
+| `amber` | `--k-d-amber` | `--k-st-warning-container` | `--k-st-on-warning-container` |
+| `success` | `--k-st-success` | `--k-st-success-container` | `--k-st-on-success-container` |
+| `danger` | `--k-st-danger` | `--k-st-danger-container` | `--k-st-on-danger-container` |
+| `hold` | `--k-on-surface-variant` | `--k-surface-variant` | `--k-on-surface-variant` |
+| `teal` | `--k-d-teal` | `--k-secondary-container` | `--k-on-secondary-container` |
+| `teal-light` | `--k-d-teal-light` | `--k-secondary-container` | `--k-on-secondary-container` |
+| `lavender` | `--k-d-lavender` | `--k-ai-container` | `--k-on-tertiary-container` |
+| `plum` | `--k-d-plum` | `--k-ai-container` | `--k-on-tertiary-container` |
+| `coral` | `--k-d-coral` | `--k-st-danger-container` | `--k-st-on-danger-container` |
+| `sage` | `--k-d-sage` | `--k-st-success-container` | `--k-st-on-success-container` |
+
 ### Surface & Neutral
 
 サイドバーは `#EEF0F4`（本文 `surface` より半段暗い中間色）に右の罫線 1 本。文字は `on-surface-variant`、選択中は白い面＋罫線で `on-surface`。紺（primary）の面は使わない（D-072）。
@@ -1658,7 +1729,7 @@ Atelier と同じ書体になるが、製品の区別は色（紺 `#22345C`）�
 
 | 段 | 大きさ | 使う所 |
 |---|---|---|
-| `h1` | 20px | ページの題（チケット・ナレッジ・取引先） |
+| `h1` | 20px | ページの題（チケット・ナレッジ・届いた依頼） |
 | `h2` | 18px | 管理の画面の題・数の札の数字 |
 | `h3` | 15px | 小窓の題・カードの題 |
 | `page-title` | 18px | ページの型の見出しの帯の h1（行 1.6・K-217） |
@@ -1690,7 +1761,7 @@ Atelier と同じ書体になるが、製品の区別は色（紺 `#22345C`）�
 ```
 
 - **バーとパネルは端から端まで**伸ばす（上下とも画面いっぱい。高本さんの指示 2026-11-02）。中身だけを真ん中に寄せない
-- **左のバー**：ワークスペース名と切り替え・＋ チケットを作る・チケット／承認待ち／高本のAI／ナレッジ／取引先・グループ・下に ワークスペースの管理 と PC の状態。開閉できる（畳むと 56px のアイコン）
+- **左のバー**：ワークスペース名と切り替え・＋ チケットを作る・チケット／承認待ち／高本のAI／ナレッジ／届いた依頼・グループ・下に ワークスペースの管理 と PC の状態。開閉できる（畳むと 56px のアイコン）
 - **上の帯**：いまの場所（パンくず）・探す・知らせ（ベル）・自分のメニュー（顔）。左右で別々の帯を持たない
   - 幅 767 以下も上の帯を出す（会社の印と名前・探す・知らせ・自分のアイコン。いまの場所は出さない・D-147）。探すは虫眼鏡のボタンで、押すと帯の幅いっぱいに開く。知らせの鈴は帯の 1 つだけで、本文の見出しの右には置かない。自分のメニューは帯の自分のアイコンから開く（下のタブの「メニュー」の引き出しには置かない）
 - **2 つめのパネル**（`kn-sub`）：その場所の中の行き先。灰の面（`line-soft`）に、いま開いている項目だけ白いカードが浮く。**中身が無いときは出さない**（D-128.66）
@@ -1701,7 +1772,7 @@ Atelier と同じ書体になるが、製品の区別は色（紺 `#22345C`）�
 
 | もの | 値 |
 |---|---|
-| 一覧の 1 行 | 36px（チケットの一覧）／ 48px（2 行の名前を持つ表：取引先・運営） |
+| 一覧の 1 行 | 36px（チケットの一覧）／ 48px（2 行の名前を持つ表：届いた依頼・運営） |
 | 左のバーの項目 | 30〜32px |
 | 本文 | 13px |
 | 数の札 | 数字 18px・説明 11px |
@@ -1715,7 +1786,7 @@ Atelier と同じ書体になるが、製品の区別は色（紺 `#22345C`）�
 | 768〜1023px | 56px | 右のパネルは重ねて開く |
 | 767px 以下 | **下のタブ**：チケット・承認・＋作る・AI・メニュー（D-128.12） | 2 つめのパネルは上で横に並ぶ |
 
-**スマホで機能が落ちてはならない。** 承認と会話は外出先で使われる中心機能。書く・直すの重い作業は PC に寄せてよい（スマホのナレッジ・取引先は 読む・探す・さばく まで）。**横スクロールは `document.scrollWidth - clientWidth` で数値検証する。**
+**スマホで機能が落ちてはならない。** 承認と会話は外出先で使われる中心機能。書く・直すの重い作業は PC に寄せてよい（スマホのナレッジ・届いた依頼は 読む・探す・さばく まで）。**横スクロールは `document.scrollWidth - clientWidth` で数値検証する。**
 
 ## Elevation & Depth
 

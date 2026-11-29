@@ -306,9 +306,14 @@ textarea.k-input {
   width: 1em;
   color: var(--k-primary);
 }
+.k-select-check::before {
+  content: "✓" / "";
+}
 
 /* ---- 表 ---- */
 .k-table-wrap {
+  /* 表の中の読み上げ用の字（sr-only・位置は absolute）が箱の外へ逃げて、狭い幅でページを広げないよう、箱を位置の基準にする（K-964） */
+  position: relative;
   overflow-x: auto;
   background: var(--k-card);
   border: 1px solid var(--k-line);
@@ -462,6 +467,21 @@ textarea.k-input {
 .k-toast-error {
   background: var(--k-st-danger-container);
   color: var(--k-st-on-danger-container);
+}
+/* 知らせのボタン（「元に戻す」など・notify の action）。知らせの地の上の字の色をそのまま使う（濃い地に紺の字は読めない） */
+.k-toast-action {
+  flex: none;
+  margin-left: auto;
+  min-height: var(--k-c-list-target-height);
+  padding: 0 var(--k-s-xs);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--k-text-body-sm);
+  font-weight: var(--k-fw-label-md);
+  text-decoration: underline;
+  cursor: pointer;
 }
 .k-toast-close {
   margin-left: auto;

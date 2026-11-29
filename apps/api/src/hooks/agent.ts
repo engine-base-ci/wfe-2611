@@ -1,8 +1,8 @@
-// 契約の口（/api/v1/conversations・/api/v1/memories/:id）を、画面の口（/api/auth-ext/agent/*）と同じ本体に通す。
-// 汎用の書き込み（表に直接 insert／update）をさせない：会話と記憶は DB の関数が本人かどうかを判定する（agent-ops.ts）
+// 契約の口（/api/v1/conversations）を、画面の口（/api/auth-ext/agent/*）と同じ本体に通す。
+// 汎用の書き込み（表に直接 insert／update）をさせない：会話は DB の関数が本人かどうかを判定する（agent-ops.ts）
 import type pg from "pg";
 import type { Hook, HookArgs, HookReply } from "../contract/deps.js";
-import { deleteConversation, editMemory, newConversation, setConversation } from "../auth/agent-ops.js";
+import { deleteConversation, newConversation, setConversation } from "../auth/agent-ops.js";
 import { unwritable } from "../contract/op.js";
 import { defineHooks } from "./registry.js";
 
@@ -52,16 +52,6 @@ export function agentHooks(pool: pg.Pool): Record<string, Hook> {
         (await deleteConversation(pool, user(a), a.id!))
           ? { status: 200, body: { data: { id: a.id } } }
           : unwritable(a, notFound("CONVERSATION_NOT_FOUND", "この会話はありません")),
-    },
-    updateMemory: {
-      before: async (a) => {
-        const body = typeof a.input["body"] === "string" ? a.input["body"].trim() : "";
-        if (!body) return invalid("body", "覚えることが空です");
-        const ok = await editMemory(pool, user(a), a.id!, text(a.input["title"]), body);
-        return ok
-          ? { status: 200, body: { data: { id: a.id, ok: true } } }
-          : unwritable(a, notFound("MEMORY_NOT_FOUND", "直せる記憶が見つかりません（自分の記憶だけ直せます）"));
-      },
     },
   };
 }

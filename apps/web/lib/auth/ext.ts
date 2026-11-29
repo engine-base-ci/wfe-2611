@@ -77,7 +77,7 @@ export const verifySignup = async (token: string) => {
 };
 // ログイン（パスワード・確認のコード）は契約の口（signInWithPassword・verifySignInCode）を features/F1/login が直に呼ぶ。前の道すじの呼び手は K-316 で消した
 // 招待の下見と参加は契約の口を features/F2/invite が直に呼ぶ。前の道すじ（/invitations/*）の呼び手は K-335 で消した
-// 預けたログイン情報の一覧は契約の口（listCredentials）を features/F3/credentials が直に呼ぶ。前の道すじ（/vault/credentials）の画面の呼び手は K-356 で消した
+// 預けたログイン情報は契約の口（listCredentials など）を features/F3/credentials が直に呼ぶ。前の道すじの画面の呼び手は K-356・K-357 で消し、口そのものは K-358 で消した
 /** 自分のこと（役割）。一覧では自分の行が返らないことがあるので専用の口から（D-086） */
 export const me = () =>
   ext<{ member_id: string; tenant_id: string; display_name: string | null; role_id: string | null }>(
@@ -296,95 +296,10 @@ export async function agentAttach(file: File): Promise<{ id: string; name: strin
   return json.data;
 }
 export const bridgeState = () => ext<BridgeState>("/bridge/state", undefined, "GET");
-/** AI が使うブラウザを、いまの端末について選ぶ（D-120.1）。次の仕事から効く */
-export const agentSetBrowser = (browser: AgentBrowser) => ext<{ browser: AgentBrowser }>("/agent/browser", { browser });
-/** もう一度確かめる（D-120.3）。Bridge が小さな仕事で Chrome を本当に使えるか試す。結果は PC の状態に出る */
-export const agentBrowserCheck = () => ext<{ job_id: string }>("/agent/browser-check", {});
-/** この端末を外す（自分の Bridge の端末だけ）。外した Bridge は次の要求で鍵を捨て、仕事を取りに来なくなる */
-export const agentRevokeBridge = (session_id: string) =>
-  ext<{ revoked: boolean }>("/agent/bridge-revoke", { session_id });
 /** 「新しい会話」（D-062）。いまの 1 本を閉じる。前のやりとりは消えない */
 export const agentNew = (conversation_id?: string | undefined) =>
   ext<{ closed: boolean }>("/agent/new", conversation_id ? { conversation_id } : {});
 
-// ---- 記憶（D-105）：毎朝のまとめ・結果をその場で直す・上の層へ上げる候補・確認待ち
-export interface DigestItem {
-  memory_id: string;
-  title: string;
-  body: string;
-  kind?: string;
-  source?: string;
-}
-export interface DigestResult {
-  remembered: DigestItem[];
-  merged: (DigestItem & { before: { id: string; title: string; body: string }[] })[];
-  propose: {
-    proposal_id: string;
-    memory_id: string;
-    title: string;
-    body: string;
-    target_scope_id: string;
-    why: string;
-  }[];
-  discarded: { text: string; why: string }[];
-}
-export interface DigestStatus {
-  pending: { from_on: string; to_on: string; days: number; conversations: number } | null;
-  running: { id: string; started_at: string; from_on: string; to_on: string; conversations: number } | null;
-  last: {
-    id: string;
-    from_on: string;
-    to_on: string;
-    conversations: number;
-    finished_at: string;
-    result: DigestResult;
-  } | null;
-  upper: { id: string; title: string; body: string; kind: string; scope: string; at: string }[];
-  solo: boolean;
-  proposals: {
-    proposal_id: string;
-    title: string;
-    state: "sent" | "accepted" | "returned";
-    target_scope: string;
-    reviewer: string | null;
-    decided_at: string | null;
-    conflict: boolean;
-  }[];
-  scopes: { id: string; name: string }[];
-}
-export const memoryDigest = () => ext<DigestStatus>("/agent/memory/digest", undefined, "GET");
-export const memoryDigestStart = () => ext<{ digest_id: string; already?: boolean }>("/agent/memory/digest", {});
-export const memoryDigestUndo = (digest: string, memory_id: string) =>
-  ext<{ ok: boolean }>(`/agent/memory/digest/${encodeURIComponent(digest)}/undo`, { memory_id });
-export const memoryDigestPick = (digest: string, index: number) =>
-  ext<{ memory_id: string }>(`/agent/memory/digest/${encodeURIComponent(digest)}/pick`, { index });
-export const memoryEdit = (id: string, body: string, title?: string) =>
-  ext<{ ok: boolean }>(`/agent/memory/${encodeURIComponent(id)}`, { body, ...(title ? { title } : {}) }, "PATCH");
-export const memoryDelete = (id: string) =>
-  ext<{ ok: boolean }>(`/agent/memory/${encodeURIComponent(id)}`, undefined, "DELETE");
-export const proposalSend = (id: string, target_scope_id?: string) =>
-  ext<{ reviewer_member_id: string; target_scope_id: string; conflict: boolean }>(
-    `/agent/memory/proposals/${encodeURIComponent(id)}/send`,
-    target_scope_id ? { target_scope_id } : {},
-  );
-export interface Review {
-  proposal_id: string;
-  title: string;
-  body: string;
-  kind: string;
-  target_scope_id: string;
-  target_scope: string;
-  proposer: string;
-  evidence: { why?: string; source?: string } | null;
-  conflict_group_id: string | null;
-  at: string;
-}
-export const memoryReviews = () => ext<Review[]>("/agent/memory/reviews", undefined, "GET");
-export const proposalDecide = (id: string, accept: boolean, body?: string) =>
-  ext<{ ok: boolean }>(`/agent/memory/proposals/${encodeURIComponent(id)}/decide`, {
-    accept,
-    ...(body ? { body } : {}),
-  });
 /** 長い会話は上へ戻ると古い分を読み込む（D-104.18） */
 export const agentMessagesBefore = (conversationId: string, before: string) =>
   ext<{ messages: AgentMsg[]; has_more: boolean }>(

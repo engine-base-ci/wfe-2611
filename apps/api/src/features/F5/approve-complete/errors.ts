@@ -1,8 +1,9 @@
 // 承認して完了する（K-63 の孫 K-161〜K-166）の DB の答えの言葉 → HTTP と errors.json の文。文言はコードに書かず正本（errors.json）から引く。
 //   ログに成果物の中身・差し戻しの理由・メールを出さない（ログは言葉と場所だけ）。
 //   K-161 は読む口（not_found）。K-162 は承認（not_member・not_approver・not_writable → 403・decided → 409・guard_failed → 503）。
-//   K-163 は差し戻し（reason_empty → 422）。K-165 は完了（done・stage・todo_changed → 409／todo_left・todo_out_of_range・not_confirmed・children_left → 422）。
+//   K-163 は差し戻し（reason_empty → 422）。K-165 は完了（done・stage → 409／not_confirmed・children_left → 422。K-566 で todo_changed・todo_left・todo_out_of_range は外した）。
 //   K-166 は完了の not_doing → 409（作業中でない）・children_left の明細に子の id・見えない子は件数だけ・guard_failed と知らない言葉 → 503
+//   K-701 は完了の knowledge_left → 409（E-KNW-240・必ず守るから入った確認項目の残りの行を detail.left に）
 import { isUuid } from "@kaname/contracts";
 import { kanameError } from "@kaname/errors";
 import type { HookReply } from "../../../contract/deps.js";
@@ -38,9 +39,6 @@ export const down = (where: string, word: string): HookReply => {
   return fromCatalog("E-PAGE-003", 503);
 };
 
-/** DB の関数の答えの並び（項目の文・番号）を文字の並びにする。並びでなければ空 */
-const texts = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => String(x)) : []);
-
 /** 終わっていない子の明細。DB の関数（app.ticket_complete）は見える子を {id, label} で、見えない子を数（children_hidden）で返す */
 function childDetails(children: unknown, hidden: unknown): Detail[] {
   const seen = (Array.isArray(children) ? children : []).map((c): Detail => {
@@ -51,15 +49,28 @@ function childDetails(children: unknown, hidden: unknown): Detail[] {
   return n > 0 ? [...seen, { field: "children", message: `ほかに、あなたに見えない子が ${n} 件あります` }] : seen;
 }
 
+/** 必ず守るの残りの行 1 つ（画面の小窓「まだ完了にできません」が並べる・K-703） */
+export type GuardLeft = { id: string; title: string; page_id: string; page_title: string };
+/** DB の答えの並び（app.knowledge_guard_left）を、1 つずつ鍵 4 つの文字の物に直す。行の文・題名はログに出さない */
+function guardLeft(left: unknown): GuardLeft[] {
+  return (Array.isArray(left) ? left : []).map((x): GuardLeft => {
+    const { id, title, page_id, page_title } = (x ?? {}) as Record<string, unknown>;
+    return {
+      id: String(id ?? ""),
+      title: String(title ?? ""),
+      page_id: String(page_id ?? ""),
+      page_title: String(page_title ?? ""),
+    };
+  });
+}
+
 /** DB の関数の答え { error: <言葉> } → 答え。知らない言葉は止める側（503・言葉は記録にだけ残し、答えに出さない） */
 export function replyOf(
   r: {
     error?: unknown;
-    left?: unknown;
-    out?: unknown;
-    out_total?: unknown;
     children?: unknown;
     children_hidden?: unknown;
+    left?: unknown;
   },
   where: string,
 ): HookReply {
@@ -72,27 +83,18 @@ export function replyOf(
   if (word === "decided") return fromCatalog("E-CONF-003", 409);
   // 差し戻す理由が空・空白だけ・制御文字だけ（E-VAL-020・欄 note・何も書かない・K-163）
   if (word === "reason_empty") return fromCatalog("E-VAL-020", 422, { field: "note" });
-  // 完了（K-165）：もう完了している・承認待ち／実行中／確認中か走っている実行がある・開いた後に実施事項が書き換わった
+  // 完了（K-165）：もう完了している・承認待ち／実行中／確認中か走っている実行がある（未チェックは止めない・K-566）
   if (word === "done") return fromCatalog("E-CONF-018", 409);
   if (word === "stage") return fromCatalog("E-CONF-016", 409);
   // 完了にできるのは作業中だけ（未着手・保留・決める人の答え db67f3cde899 ②・83361b2157fd・K63-API-098）
   if (word === "not_doing") return fromCatalog("E-CONF-019", 409);
-  if (word === "todo_changed") return fromCatalog("E-CONF-017", 409);
-  // 残っている実施事項（項目ごと）と、範囲の外の番号（負・項目の数を超える。ほかが全部済みでも断る・D-131.8）。
-  //   範囲の外の番号は DB の関数が先頭の何個かに絞って返す。載せなかった分は数だけを 1 行で出す（送られた数だけ答えを大きくしない）
-  if (word === "todo_left" || word === "todo_out_of_range") {
-    const out = texts(r.out);
-    const more = Number.isInteger(r.out_total) ? (r.out_total as number) - out.length : 0;
-    return withDetails("E-VAL-022", 422, [
-      ...texts(r.left).map((message) => ({ field: "todo_checked", message })),
-      ...out.map((n) => ({ field: "todo_checked", message: `番号 ${n} は実施事項にありません` })),
-      ...(more > 0 ? [{ field: "todo_checked", message: `ほかに ${more} 個の番号も実施事項にありません` }] : []),
-    ]);
-  }
   if (word === "not_confirmed") return fromCatalog("E-VAL-023", 422, { field: "conditions_confirmed" });
   // 終わっていない子（D-128.138）：押した人に見える子は id と「番号 題名」（K63-API-095）。
   //   見えない子は id・番号・題名を出さず、件数だけを 1 件で足す（決める人の答え db67f3cde899 ①・K63-API-096・097）
   if (word === "children_left") return withDetails("E-VAL-024", 422, childDetails(r.children, r.children_hidden));
+  // 必ず守るから入った確認項目にチェックの無い行（K-701・D-152.12）。人が足した確認項目では止めない（K-566）。体は正本のエラーに detail: { left } を足す（欄・明細は付けない）
+  if (word === "knowledge_left")
+    return { status: 409, body: kanameError("E-KNW-240", { left: guardLeft(r.left) }).toJSON() };
   // 守りの判定で例外（guard_failed・fail-closed・K63-API-059・063）。知らない言葉（bad_decision を含む）も止める側
   return down(where, word);
 }
