@@ -24,7 +24,7 @@ import yaml
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 LOG = "01_hearing/決定ログ_進行中.md"
-LAST_HAND = "2026-11-07-k60fix"   # 手で書いた最後の記録
+LAST_HAND = "2026-11-07"   # 写しの check が最後と読む（道の文字列の並び）手書きの記録
 
 
 def tiers() -> list[str]:
@@ -33,7 +33,8 @@ def tiers() -> list[str]:
 
 
 def records() -> list[pathlib.Path]:
-    return sorted(pathlib.Path(p) for p in glob.glob(str(ROOT / ".qa" / "spec-sync" / "*" / "result.json")))
+    """写しの spec_sync_record.py check と同じ並び（道の文字列のまま並べる。Path で並べると段ごとに比べて最後が変わる）"""
+    return [pathlib.Path(p) for p in sorted(glob.glob(str(ROOT / ".qa" / "spec-sync" / "*" / "result.json")))]
 
 
 def last_record() -> dict:

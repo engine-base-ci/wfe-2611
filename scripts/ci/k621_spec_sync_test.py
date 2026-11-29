@@ -154,7 +154,7 @@ class SpecSyncRecordTest(unittest.TestCase):
             out = r.write(payload(**{tid: st}))
             self.assertEqual(out.returncode, 1, out.stdout)
             self.assertEqual(r.records(), [])
-            self.assertIn(tid, out.stdout)
+            self.assertIn({"D": "D（fail）", "L": "L（欠け）"}[tid], out.stdout)
         r = Root(self)
         p = r.dir / ".qa" / "spec-sync" / "2026-11-07" / "result.json"
         p.parent.mkdir(parents=True)
@@ -239,6 +239,17 @@ class SpecSyncRecordTest(unittest.TestCase):
         readme = (SYNC / "README.md").read_text(encoding="utf-8")
         for word in ("spec_sync_record.py", "mock_only", "X-", "layer_audit.py", "trace_gate.py", "写し直す"):
             self.assertIn(word, readme)
+
+    def test_K621_SYNC_013_write_refuses_a_map_that_checks_the_record_inside_l(self) -> None:
+        r = Root(self)
+        dep = r.dir / "spec-dependencies.yaml"
+        dep.write_text(dep.read_text(encoding="utf-8") + "layer_checks:\n- file: x.md\n"
+                       "  check: python3 scripts/spec-sync/spec_sync_record.py check --project-root .\n", encoding="utf-8")
+        out = r.write(payload())
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertEqual(r.records(), [])
+        self.assertIn("layer_checks", out.stdout)
+        self.assertIn("x.md", out.stdout)
 
 
 if __name__ == "__main__":
