@@ -10,6 +10,9 @@
   ・canvas_none は読まない（書いてあっても赤も緑も変えない）
   ・mock: と空でない canvas を混ぜると赤（canvas: [] は混ぜたと数えない）
   ・CI のチケットの回（--ticket と --ledger-base-ref）：正の無いチケットの分かれ目との差分に画面のコードがあれば赤
+  ・段の全部の CI の回（--leaves "<葉の番号…>" と --ledger-base-ref）：葉ごとに、分かれ目からの合わせでないコミットのうち件名が
+    「<葉の番号> 」で始まる物が変えたファイルを見て、正の無い葉が画面のコードを変えていれば赤（取り込み済みの葉も見る）
+  ・台帳：当たる台帳のチケットは正が無くても・canvas: [] でも未着手のあいだ緑。空でない canvas を書いたら「台帳から消す」で赤
 作りもののチケットは tempfile の中に作る。git には GIT_ で始まる環境の値を除いて渡す。
 """
 from __future__ import annotations
@@ -24,10 +27,13 @@ import sys
 import tempfile
 import unittest
 
+import yaml
+
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 GATE = HERE / "canvas_field_gate.py"
 G65 = HERE / "g65.d" / "K-1353.txt"
+WORKFLOW = ROOT / ".github" / "workflows" / "v3-gate.yml"
 MOCK_REL = "apps/web/app/(dev)/dev/mock/f1/mocks.tsx"
 SCREEN_DIRS = ("apps/web/app/", "apps/web/features/F4/", "apps/web/components/k/", "apps/web/components/ui/",
                "apps/web/components/shell/", "apps/web/styles/")
@@ -59,6 +65,10 @@ class Fake:
     def mocks(self, states: list[tuple[str, str]]) -> None:
         body = "".join(f'  {{ id: "{m}", screen: "login", label: "試し", ticket: "{o}" }},\n' for m, o in states)
         self.write(MOCK_REL, '"use client";\nexport const MOCKS: readonly MockEntry[] = [\n' + body + "];\n")
+
+    def ledger(self, tickets: list[str]) -> None:
+        self.write("scripts/ci/canvas_field_ledger.json", json.dumps(
+            {"_doc": "試し", "entries": [{"ticket": t, "reason": "前からあるチケット"} for t in tickets]}, ensure_ascii=False))
 
     def ticket(self, tid: str, **head: str | None) -> None:
         """頭の欄は渡した物だけを書く（既定は stage: 未着手・screens: []・area: CI）。None は書かない"""
@@ -172,6 +182,31 @@ class Derive(Base):
         self.green(self.f.run())
 
 
+class LedgerDerive(Base):
+    def test_K1353_CG_014_ledgered_without_positive_is_green(self) -> None:
+        """K1353-CG-014 台帳に載った・changes に画面のコードがある（当たる）未着手のチケットは、canvas も mock も無くて 0（「もう当たらない」の知らせも出ない）"""
+        self.f.ticket("K-9", changes="[apps/web/features/F1/x.tsx]")
+        self.f.ledger(["K-9"])
+        r = self.f.run()
+        self.green(r)
+        self.assertNotIn("もう当たらない", r.stdout)
+
+    def test_K1353_CG_015_ledgered_with_empty_canvas_is_green(self) -> None:
+        """K1353-CG-015 同じ台帳のチケットが canvas: [] を書いても 0（空の canvas は「canvas を書いた」と数えない）。canvas_none が残っていても 0"""
+        self.f.ledger(["K-9"])
+        for head in ({"canvas": "[]"}, {"canvas": "[]", "canvas_none": "見た目を変えない"}):
+            self.f.ticket("K-9", changes="[apps/web/features/F1/x.tsx]", **head)
+            with self.subTest(head=head):
+                self.green(self.f.run())
+
+    def test_K1353_CG_016_ledgered_with_group_is_red(self) -> None:
+        """K1353-CG-016 同じ台帳のチケットが canvas: [<自分の組>] を書けば 1 で「台帳の K-9 は canvas を書いた：台帳から消す」"""
+        self.f.groups({"g1": "K-9"})
+        self.f.ticket("K-9", canvas="[g1]", changes="[apps/web/features/F1/x.tsx]")
+        self.f.ledger(["K-9"])
+        self.red(self.f.run(), "台帳の K-9 は canvas を書いた：台帳から消す")
+
+
 class DiffDerive(Base):
     def setUp(self) -> None:
         super().setUp()
@@ -210,6 +245,58 @@ class DiffDerive(Base):
         self.green(self.f.run("--ledger-base-ref", "base", "--ticket", "K-9"))
 
 
+class LeavesDerive(Base):
+    """段の全部の CI の回：stageq は ticket を渡さず leaves（葉の番号の並び）を渡す（ticket-flow の stageq.py full_ci・K-1305）"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.f.git("init", "-q")
+        self.f.write("apps/web/tests/k/x.spec.ts", "// 前\n")
+        self.f.ticket("K-9", changes="[apps/web/tests/k/x.spec.ts]")
+        self.f.ticket("K-10", changes="[apps/web/tests/k/x.spec.ts]")
+        self.f.git("add", "-A")
+        self.f.git("commit", "-qm", "K-1 base")
+        self.f.git("tag", "base")
+
+    def commit(self, rel: str, subject: str) -> None:
+        self.f.write(rel, f"// {subject}\n")
+        self.f.git("add", "-A")
+        self.f.git("commit", "-qm", subject)
+
+    def leaves(self, ids: str) -> subprocess.CompletedProcess:
+        return self.f.run("--ledger-base-ref", "base", "--leaves", ids)
+
+    def test_K1353_CG_017_leaf_commit_with_screen_code_is_red(self) -> None:
+        """K1353-CG-017 葉 K-9 に正が無く、件名が「K-9 」で始まるコミット（段の枝に入れる「K-9 merge: …」）が画面のコードを変えれば 1 で番号と道を出す。
+        葉 K-10 の試験だけのコミット・葉でない番号（K-1000 docs: …）や「K-90 」で始まるコミットの画面のコードは K-9 にも K-10 にも数えない。--leaves が空なら見ない"""
+        self.commit("apps/web/tests/k/x.spec.ts", "K-10 merge: 葉の持ち物を段の枝に入れる")
+        self.commit("apps/web/components/k/a.tsx", "K-1000 docs: 段の設計図")
+        self.commit("apps/web/components/k/b.tsx", "K-90 fix: 別の葉")
+        self.green(self.leaves("K-9 K-10"))
+        self.commit("apps/web/components/k/shell.tsx", "K-9 merge: 葉の持ち物を段の枝に入れる")
+        r = self.leaves("K-9 K-10")
+        self.red(r, "K-9", "apps/web/components/k/shell.tsx", "正のモックが無い")
+        self.assertNotIn("K-10：", r.stdout)
+        self.assertNotIn("a.tsx", r.stdout)
+        self.assertNotIn("b.tsx", r.stdout)
+        self.assertNotIn("canvas_none", r.stdout)
+        self.green(self.leaves(""))
+
+    def test_K1353_CG_018_leaf_with_mock_green_merged_leaf_checked(self) -> None:
+        """K1353-CG-018 mock: [自分の状態] を持つ葉は画面のコードのコミットがあっても 0。正の無い葉は stage が確認中（段の枝に入った後）でも見て 1"""
+        self.f.mocks([("m1", "K-9")])
+        self.f.ticket("K-9", mock="[m1]", changes="[apps/web/features/F1/x.tsx]")
+        self.commit("apps/web/features/F1/x.tsx", "K-9 merge: 葉の持ち物を段の枝に入れる")
+        self.green(self.leaves("K-9"))
+        self.f.ticket("K-10", stage="確認中", changes="[apps/web/tests/k/x.spec.ts]")
+        self.commit("apps/web/features/F2/y.tsx", "K-10 merge: 葉の持ち物を段の枝に入れる")
+        self.red(self.leaves("K-9 K-10"), "K-10", "apps/web/features/F2/y.tsx")
+
+    def test_K1353_CG_019_unknown_leaf_is_red(self) -> None:
+        """K1353-CG-019 --leaves に 11_tickets に無い番号があれば 1 で番号を出す（黙って見ずに緑にしない）"""
+        self.red(self.leaves("K-9 K-404"), "K-404")
+
+
 def code_strings(src: str) -> list[str]:
     """モジュール・関数・クラスの説明（docstring）を除いた字の定数"""
     tree = ast.parse(src)
@@ -225,7 +312,8 @@ def code_strings(src: str) -> list[str]:
 
 class Static(unittest.TestCase):
     def test_K1353_CG_011_gate_does_not_read_canvas_none(self) -> None:
-        """K1353-CG-011 canvas_field_gate.py のコード（説明の字を除く字の定数・f 文字列の中も）に canvas_none の字が 0 件（欄を読まない・文で勧めない）"""
+        """K1353-CG-011 canvas_field_gate.py のコード（説明の字を除く字の定数・f 文字列の中も・--help の字も）に canvas_none の字が 0 件
+        （欄を読まない・文で勧めない。canvas_none の字を書いてよいのは頭の docstring だけ）"""
         hits = [s for s in code_strings(GATE.read_text(encoding="utf-8")) if "canvas_none" in s]
         self.assertEqual(hits, [])
 
@@ -233,6 +321,21 @@ class Static(unittest.TestCase):
         """K1353-CG-013 CI の結線：scripts/ci/g65.d/K-1353.txt が `python3 scripts/ci/k1353_canvas_derive_test.py` の 1 行"""
         lines = [ln.strip() for ln in G65.read_text(encoding="utf-8").splitlines() if ln.strip()]
         self.assertEqual(lines, ["python3 scripts/ci/k1353_canvas_derive_test.py"])
+
+
+    def test_K1353_CG_020_g68_passes_leaves(self) -> None:
+        """K1353-CG-020 CI の結線：v3-gate.yml の G68 の段が canvas_field_gate.py に --leaves "$CI_LEAVES" を渡し、env の CI_LEAVES が ${{ inputs.leaves }}。
+        作り手 05_flow/build_testplan.py の G68 の行も同じ字を持つ（生成物だけを手で直していない）"""
+        wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+        steps = [s for s in wf["jobs"]["spec"]["steps"] if str(s.get("name", "")).startswith("G68 ")]
+        self.assertEqual(len(steps), 1)
+        self.assertIn('canvas_field_gate.py --ledger-base-ref "$CI_BASE" --ticket "$CI_TICKET" --leaves "$CI_LEAVES"', steps[0]["run"])
+        self.assertEqual(str(steps[0].get("env", {}).get("CI_LEAVES", "")).replace(" ", ""), "${{inputs.leaves}}")
+        src = (ROOT / "05_flow" / "build_testplan.py").read_text(encoding="utf-8")
+        g68 = [ln for ln in src.splitlines() if '"id": 68' in ln]
+        self.assertEqual(len(g68), 1)
+        self.assertIn('--leaves \\"$CI_LEAVES\\"', g68[0])
+        self.assertIn("CI_LEAVES: ${{ inputs.leaves }}", g68[0])
 
 
 if __name__ == "__main__":

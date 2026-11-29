@@ -149,7 +149,7 @@ class FieldTest(unittest.TestCase):
         self.f.ticket("K-9")
         self.f.ticket("K-7", stage="確認中", canvas=None)
         self.f.ticket("K-6", stage="完了", canvas=None)
-        self.f.ticket("K-5", canvas=None)
+        self.f.ticket("K-5", canvas=None, changes="[apps/web/features/F4/x.tsx]")   # 子を持つ親：画面のコードがあっても当てない（K-1353）
         self.f.ticket("K-4", canvas="[全部の組]", parent="K-5")
         for tid, path in (("K-3", "scripts/ci/x.py"), ("K-2", "scripts/tickets/x.py"), ("K-1", "apps/web/lib/theme.ts"), ("K-10", "apps/web/tests/features/x.spec.ts")):
             self.f.ticket(tid, canvas=None, screens=None, area="試験", changes=f"[{path}]")
@@ -231,14 +231,14 @@ class LedgerTest(unittest.TestCase):
         self.f.close()
 
     def test_K215_CF_009_ledger_passes_and_stale_is_red(self) -> None:
-        """K215-CF-009 台帳に載ったチケットは未着手のあいだ canvas が無くても 0。作業中・保留になれば 1（「着手した」と番号）。canvas を書いた・ファイルが無いのに台帳に残れば 1（「台帳から消す」と番号）。
+        """K215-CF-009 台帳に載ったチケット（changes に画面のコード・当たる）は未着手のあいだ canvas が無くても 0。作業中・保留になれば 1（「着手した」と番号）。canvas を書いた・ファイルが無いのに台帳に残れば 1（「台帳から消す」と番号）。
         取り込み済み（確認中）になって当たらなくなった行は 0 のまま「台帳から消してよい」と出す（取り込みの台本が stage を書いた回を赤にしない）"""
-        self.f.ticket("K-9", canvas=None)
+        self.f.ticket("K-9", canvas=None, changes="[apps/web/features/F4/x.tsx]")
         self.f.ledger(["K-9"])
         assert_green(self, self.f.run("--no-base"))
         self.f.ticket("K-9", canvas="[全部の組]")
         assert_red(self, self.f.run("--no-base"), "台帳から消す", "K-9")
-        self.f.ticket("K-9", stage="確認中", canvas=None)
+        self.f.ticket("K-9", stage="確認中", canvas=None, changes="[apps/web/features/F4/x.tsx]")
         r = self.f.run("--no-base")
         assert_green(self, r)
         self.assertIn("台帳から消してよい", r.stdout)
@@ -246,16 +246,16 @@ class LedgerTest(unittest.TestCase):
         assert_red(self, self.f.run("--no-base"), "台帳から消す", "K-404")
         self.f.ledger(["K-9"])
         for stage in ("作業中", "保留"):
-            self.f.ticket("K-9", stage=stage, canvas=None)
+            self.f.ticket("K-9", stage=stage, canvas=None, changes="[apps/web/features/F4/x.tsx]")
             with self.subTest(stage=stage):
                 assert_red(self, self.f.run("--no-base"), "着手した", "K-9")
 
     def test_K215_CF_010_ledger_cannot_grow(self) -> None:
-        """K215-CF-010 分かれ目の台帳と同じ・減らしたなら 0。分かれ目に無いチケットを足すと 1 で番号を出す。
+        """K215-CF-010 台帳のチケットは changes に画面のコードを持つ（当たる・K-1353）。分かれ目の台帳と同じ・減らしたなら 0。分かれ目に無いチケットを足すと 1 で番号を出す。
         分かれ目に台帳が無い（台帳を入れる回）なら知らせて 0、ただし 27 行を超えれば 1。比べる版が読めない・比べ方の指定が無いと 1"""
         self.f.git("init", "-q")
-        self.f.ticket("K-9", canvas=None)
-        self.f.ticket("K-11", canvas=None)
+        self.f.ticket("K-9", canvas=None, changes="[apps/web/features/F4/x.tsx]")
+        self.f.ticket("K-11", canvas=None, changes="[apps/web/features/F4/x.tsx]")
         self.f.ledger(["K-9", "K-11"])
         self.f.git("add", "-A")
         self.f.git("commit", "-qm", "base")
@@ -263,28 +263,28 @@ class LedgerTest(unittest.TestCase):
         self.f.ticket("K-11", canvas="[全部の組]")
         self.f.ledger(["K-9"])
         assert_green(self, self.f.run("--ledger-base-ref", "HEAD"))
-        self.f.ticket("K-12", canvas=None)
+        self.f.ticket("K-12", canvas=None, changes="[apps/web/features/F4/x.tsx]")
         self.f.ledger(["K-9", "K-12"])
         assert_red(self, self.f.run("--ledger-base-ref", "HEAD"), "K-12")
         assert_red(self, self.f.run("--ledger-base-ref", "nai-ref-x"), "nai-ref-x")
         assert_red(self, self.f.run(), "--ledger-base-ref")
 
     def test_K215_CF_010_first_ledger_has_cap(self) -> None:
-        """K215-CF-010 分かれ目に台帳のファイルが無い回：27 行までは 0（知らせる）、28 行は 1"""
+        """K215-CF-010 台帳のチケットは changes に画面のコードを持つ（当たる・K-1353）。分かれ目に台帳のファイルが無い回：27 行までは 0（知らせる）、28 行は 1"""
         self.f.git("init", "-q")
         self.f.no_ledger()
-        self.f.ticket("K-9", canvas=None)
+        self.f.ticket("K-9", canvas=None, changes="[apps/web/features/F4/x.tsx]")
         self.f.git("add", "-A")
         self.f.git("commit", "-qm", "base")
         self.f.ledger(["K-9"])
         assert_green(self, self.f.run("--ledger-base-ref", "HEAD"))
         many = [f"K-{100 + i}" for i in range(28)]
         for t in many[:27]:
-            self.f.ticket(t, canvas=None)
+            self.f.ticket(t, canvas=None, changes="[apps/web/features/F4/x.tsx]")
         self.f.ledger(many[:27])
         self.f.ticket("K-9", canvas="[全部の組]")
         assert_green(self, self.f.run("--ledger-base-ref", "HEAD"))
-        self.f.ticket(many[27], canvas=None)
+        self.f.ticket(many[27], canvas=None, changes="[apps/web/features/F4/x.tsx]")
         self.f.ledger(many)
         assert_red(self, self.f.run("--ledger-base-ref", "HEAD"), "27 行")
 
