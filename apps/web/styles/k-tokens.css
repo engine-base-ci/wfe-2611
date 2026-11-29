@@ -301,6 +301,7 @@
   --k-c-brand-loading-translate-y: -6.76%;
   --k-c-brand-welcome-height: 230px;
   --k-c-brand-welcome-cycle: var(--k-brand-welcome-cycle);
+  --k-c-brand-welcome-unit: 1px;
   --k-c-brand-welcome-bg: var(--k-surface);
   --k-c-button-disabled-opacity: 0.55;
   --k-c-input-disabled-opacity: 0.55;
