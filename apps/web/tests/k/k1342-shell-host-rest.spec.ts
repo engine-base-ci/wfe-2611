@@ -73,7 +73,9 @@ test("K1342-UI-002 /notices → ［チケット］：/tickets・同じ要素の�
   expect(await kept(page)).toEqual({ menu: true, bar: true, miss: 0 });
 });
 
-test("K1342-UI-003 /members → ［届いた依頼］→ ［ワークスペースの管理］：外枠の口 getShell は全部で 1 回", async ({ page }) => {
+test("K1342-UI-003 /members → ［届いた依頼］→ ［ワークスペースの管理］：外枠の口 getShell は全部で 1 回", async ({
+  page,
+}) => {
   const m = await openAt(page, "/members");
   await go(page, "届いた依頼");
   await go(page, "ワークスペースの管理");
@@ -83,7 +85,9 @@ test("K1342-UI-003 /members → ［届いた依頼］→ ［ワークスペー�
 
 test("K1342-UI-004 表に無い道 /help（入る前）：外枠が二重にならない", async ({ page }) => {
   await page.route(/127\.0\.0\.1:38617/, (r) => r.fulfill({ status: 404, body: "" }));
-  await page.route(/\/api\//, (r) => r.fulfill({ status: 401, contentType: "application/json", body: '{"code":"UNAUTHENTICATED"}' }));
+  await page.route(/\/api\//, (r) =>
+    r.fulfill({ status: 401, contentType: "application/json", body: '{"code":"UNAUTHENTICATED"}' }),
+  );
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await page.goto("/help"))?.status()).toBe(200);
   await expect(page.locator("h1").first()).toBeVisible();
@@ -93,14 +97,19 @@ test("K1342-UI-004 表に無い道 /help（入る前）：外枠が二重にな�
   expect(bars).toBe(menus);
 });
 
-test("K1342-UI-005 ゲスト（role_id が requester）の /members：左のメニューと上の帯が 0・main が 1 つ", async ({ page }) => {
+test("K1342-UI-005 ゲスト（role_id が requester）の /members：左のメニューと上の帯が 0・main が 1 つ", async ({
+  page,
+}) => {
   await mockList(page);
   await mockShell(page, { roleId: "requester" });
   await page.route(/\/api\/auth-ext\/me$/, (r) =>
     r.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ data: { member_id: "g1", tenant_id: "t1", role_id: "requester", display_name: "ゲスト", scope_id: null }, meta: {} }),
+      body: JSON.stringify({
+        data: { member_id: "g1", tenant_id: "t1", role_id: "requester", display_name: "ゲスト", scope_id: null },
+        meta: {},
+      }),
     }),
   );
   await open(page, "/members");

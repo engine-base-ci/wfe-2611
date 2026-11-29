@@ -3,7 +3,7 @@
 //   見張り：外枠の要素に印を置き（作り直すと消える）、描きの回ごとに左のメニューが在るかを数える。本文の口の答えは問わない。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1341.md の表と 1 対 1
 import { expect, test, type Page } from "@playwright/test";
-import { mockShell, pathsOf } from "./f7-shell-mock";
+import { mockSearch, mockShell, pathsOf } from "./f7-shell-mock";
 import { mockList, open } from "./list-mock";
 
 const MENU = 'nav[aria-label="メニュー"]';
@@ -49,7 +49,9 @@ const go = async (page: Page, name: string, path: string) => {
   await page.waitForURL((u) => u.pathname === path);
 };
 
-test("K1341-UI-001 /tickets → ［承認待ち］→ ［チケット］：左のメニューと上の帯は同じ要素のまま・無かった回 0", async ({ page }) => {
+test("K1341-UI-001 /tickets → ［承認待ち］→ ［チケット］：左のメニューと上の帯は同じ要素のまま・無かった回 0", async ({
+  page,
+}) => {
   await openTickets(page);
   await mark(page);
   await go(page, "承認待ち", "/approvals");
@@ -58,14 +60,18 @@ test("K1341-UI-001 /tickets → ［承認待ち］→ ［チケット］：左�
   expect(await kept(page)).toEqual({ menu: true, bar: true, miss: 0 });
 });
 
-test("K1341-UI-002 /tickets → ［承認待ち］：今いる項目が承認待ち・上の帯のいまの場所が承認待ちの画面の物", async ({ page }) => {
+test("K1341-UI-002 /tickets → ［承認待ち］：今いる項目が承認待ち・上の帯のいまの場所が承認待ちの画面の物", async ({
+  page,
+}) => {
   await openTickets(page);
   await go(page, "承認待ち", "/approvals");
   await expect(page.locator(MENU).locator('[aria-current="page"]')).toHaveText(/承認待ち/);
   await expect(page.locator(BAR)).toContainText("承認待ち");
 });
 
-test("K1341-UI-003 承認待ちの口が答えないまま移る：本文が読み込み中の間も左のメニューと上の帯は同じ要素で出ている", async ({ page }) => {
+test("K1341-UI-003 承認待ちの口が答えないまま移る：本文が読み込み中の間も左のメニューと上の帯は同じ要素で出ている", async ({
+  page,
+}) => {
   await openTickets(page);
   await page.route(/\/api\/v1\/approvals\/queue/, () => new Promise<void>(() => {}));
   await mark(page);
@@ -77,7 +83,9 @@ test("K1341-UI-003 承認待ちの口が答えないまま移る：本文が読�
   expect(k.miss).toBe(0);
 });
 
-test("K1341-UI-004 はじめの設定の門が読んでいる間の /settings/credentials：左のメニューと上の帯は出ていて、本文の中が空", async ({ page }) => {
+test("K1341-UI-004 はじめの設定の門が読んでいる間の /settings/credentials：左のメニューと上の帯は出ていて、本文の中が空", async ({
+  page,
+}) => {
   await mockList(page);
   await mockShell(page);
   await page.route(/\/api\/auth-ext\/setup-state$/, () => new Promise<void>(() => {}));
@@ -108,7 +116,9 @@ test("K1341-UI-006 /tickets → ［承認待ち］→ ［チケット］：外�
 
 test("K1341-UI-007 表に無い道 /help：外枠は 1 つ（上の帯 1・左のメニュー 1）", async ({ page }) => {
   await page.route(/127\.0\.0\.1:38617/, (r) => r.fulfill({ status: 404, body: "" }));
-  await page.route(/\/api\//, (r) => r.fulfill({ status: 401, contentType: "application/json", body: '{"code":"UNAUTHENTICATED"}' }));
+  await page.route(/\/api\//, (r) =>
+    r.fulfill({ status: 401, contentType: "application/json", body: '{"code":"UNAUTHENTICATED"}' }),
+  );
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await page.goto("/help"))?.status()).toBe(200);
   await expect(page.locator("h1").first()).toBeVisible();
@@ -134,7 +144,9 @@ async function mockSecurity(page: Page, data: Record<string, unknown>) {
   return m;
 }
 
-test("K1341-UI-008 登録の直後の 2 段階を付けさせる形（mfa_pending）の /mfa-setup：2 段階の形だと分かった後は、左のメニューと上の帯が 0", async ({ page }) => {
+test("K1341-UI-008 登録の直後の 2 段階を付けさせる形（mfa_pending）の /mfa-setup：2 段階の形だと分かった後は、左のメニューと上の帯が 0", async ({
+  page,
+}) => {
   await mockList(page);
   await mockShell(page);
   await mockSecurity(page, FORCED);
@@ -144,21 +156,33 @@ test("K1341-UI-008 登録の直後の 2 段階を付けさせる形（mfa_pendin
   await expect(page.locator(BAR)).toHaveCount(0);
 });
 
-test("K1341-UI-009 ゲスト（外枠の口と役の口の答えの role_id が requester）の /tickets：今の形のまま外枠が出て（左のメニュー 1・上の帯 1）、役の答えの前と後で同じ要素", async ({ page }) => {
+test("K1341-UI-009 ゲスト（外枠の口と役の口の答えの role_id が requester）の /tickets：今の形のまま外枠が出て（左のメニュー 1・上の帯 1）、役の答えの前と後で同じ要素", async ({
+  page,
+}) => {
   await mockList(page);
   await mockShell(page, { roleId: "requester" });
   let answer: () => void = () => {};
-  await page.route(/\/api\/auth-ext\/me$/, (r) =>
-    new Promise<void>((res) => {
-      answer = () =>
-        res(
-          r.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ data: { member_id: "g1", tenant_id: "t1", role_id: "requester", display_name: "ゲスト", scope_id: null } }),
-          }),
-        );
-    }),
+  await page.route(
+    /\/api\/auth-ext\/me$/,
+    (r) =>
+      new Promise<void>((res) => {
+        answer = () =>
+          res(
+            r.fulfill({
+              status: 200,
+              contentType: "application/json",
+              body: JSON.stringify({
+                data: {
+                  member_id: "g1",
+                  tenant_id: "t1",
+                  role_id: "requester",
+                  display_name: "ゲスト",
+                  scope_id: null,
+                },
+              }),
+            }),
+          );
+      }),
   );
   const me = page.waitForResponse(/\/api\/auth-ext\/me$/);
   await open(page, "/tickets");
@@ -171,7 +195,9 @@ test("K1341-UI-009 ゲスト（外枠の口と役の口の答えの role_id が 
   expect(await kept(page)).toEqual({ menu: true, bar: true, miss: 0 });
 });
 
-test("K1341-UI-010 /mfa-setup（ふつうの形）→ 自分の設定の［預けたログイン情報］：左のメニューと上の帯は同じ要素のまま・無かった回 0", async ({ page }) => {
+test("K1341-UI-010 /mfa-setup（ふつうの形）→ 自分の設定の［預けたログイン情報］：左のメニューと上の帯は同じ要素のまま・無かった回 0", async ({
+  page,
+}) => {
   await mockList(page);
   await mockShell(page);
   await mockSecurity(page, NORMAL);
@@ -188,7 +214,9 @@ test("K1341-UI-010 /mfa-setup（ふつうの形）→ 自分の設定の［預�
   expect(await kept(page)).toEqual({ menu: true, bar: true, miss: 0 });
 });
 
-test("K1341-UI-011 2 段階を付けさせる形の /mfa-setup で外枠なしに替わっても、描き直しが続かない（安全の口の読みは 2 回以下・2 段階の形が出たまま）", async ({ page }) => {
+test("K1341-UI-011 2 段階を付けさせる形の /mfa-setup で外枠なしに替わっても、描き直しが続かない（安全の口の読みは 2 回以下・2 段階の形が出たまま）", async ({
+  page,
+}) => {
   await mockList(page);
   await mockShell(page);
   const sec = await mockSecurity(page, FORCED);
@@ -201,7 +229,9 @@ test("K1341-UI-011 2 段階を付けさせる形の /mfa-setup で外枠なし�
   expect(sec.reads).toBeLessThanOrEqual(2);
 });
 
-test("K1341-UI-012 2 段階を付けさせる形で 2 段階を付け、答えにコードが無い：同じ /mfa-setup で一覧が出て、外枠は道を離れるまで出ない・描き直しが続かない", async ({ page }) => {
+test("K1341-UI-012 2 段階を付けさせる形で 2 段階を付け、答えにコードが無い：同じ /mfa-setup で一覧が出て、外枠は道を離れるまで出ない・描き直しが続かない", async ({
+  page,
+}) => {
   await mockList(page);
   await mockShell(page);
   let sec: Record<string, unknown> = { ...FORCED };
@@ -216,7 +246,10 @@ test("K1341-UI-012 2 段階を付けさせる形で 2 段階を付け、答え�
       return json(200, sec);
     }
     if (method === "POST" && path.endsWith("/two-factor/enable"))
-      return json(201, { otpauth_uri: "otpauth://totp/Kaname:k1341?secret=JBSWY3DPEHPK3PXP&issuer=Kaname", secret: "JBSWY3DPEHPK3PXP" });
+      return json(201, {
+        otpauth_uri: "otpauth://totp/Kaname:k1341?secret=JBSWY3DPEHPK3PXP&issuer=Kaname",
+        secret: "JBSWY3DPEHPK3PXP",
+      });
     if (method === "POST" && path.endsWith("/two-factor/confirm")) {
       sec = { ...NORMAL };
       return json(201, { backup_codes: null, token: null });
@@ -237,4 +270,143 @@ test("K1341-UI-012 2 段階を付けさせる形で 2 段階を付け、答え�
   await expect(page.locator(MENU)).toHaveCount(0);
   await expect(page).toHaveURL(/\/mfa-setup/);
   expect(reads).toBeLessThanOrEqual(3);
+});
+
+// ---- 外枠が残るようになって、外枠の中で開いたまま移る物（狭い幅の引き出し・帯の探す欄）と、外枠の外に出す分かれ道（権限で見えない・落ちた画面） ----
+
+const TABS = 'nav[aria-label="下のタブ"]';
+const SHEET = "#k-sheet";
+/** 狭い幅では左のメニューが出ない（display: none）。印は下のタブと上の帯に置き、作り直すと消える */
+async function markNarrow(page: Page) {
+  await page.evaluate(
+    ([tabs, bar]) => {
+      (document.querySelector(tabs!) as unknown as Record<string, unknown>)["__k1341n"] = 1;
+      (document.querySelector(bar!) as unknown as Record<string, unknown>)["__k1341n"] = 1;
+    },
+    [TABS, BAR],
+  );
+}
+const keptNarrow = (page: Page) =>
+  page.evaluate(
+    ([tabs, bar]) => ({
+      tabs: (document.querySelector(tabs!) as unknown as Record<string, unknown> | null)?.["__k1341n"] === 1,
+      bar: (document.querySelector(bar!) as unknown as Record<string, unknown> | null)?.["__k1341n"] === 1,
+    }),
+    [TABS, BAR],
+  );
+async function openNarrow(page: Page, path = "/tickets") {
+  await mockList(page);
+  await mockShell(page, { approvals: 2 });
+  await open(page, path, 375);
+  await expect(page.locator(TABS)).toBeVisible();
+  await expect(page.locator("#k-main h1").first()).toBeVisible();
+}
+/** 文書の中の main の数（開発の画面の誤りの重ね（影の木）は数えない） */
+const mains = (page: Page) => page.evaluate(() => document.querySelectorAll("main").length);
+
+test("K1341-UI-013 幅 375：下のタブの［メニュー］で開いた引き出しの［承認待ち］を押すと /approvals へ移り、移った後は引き出しが閉じている（下のタブと上の帯は同じ要素のまま）", async ({
+  page,
+}) => {
+  await openNarrow(page);
+  await markNarrow(page);
+  const menuBtn = page.locator(TABS).getByRole("button", { name: "メニュー", exact: true });
+  await menuBtn.click();
+  await expect(page.locator(SHEET)).toBeVisible();
+  await page
+    .locator(SHEET)
+    .getByRole("link", { name: /^承認待ち/ })
+    .first()
+    .click();
+  await page.waitForURL((u) => u.pathname === "/approvals");
+  await expect(page.locator("#approvals-title")).toBeVisible();
+  await expect(page.locator(SHEET)).toHaveCount(0);
+  await expect(menuBtn).toHaveAttribute("aria-expanded", "false");
+  expect(await keptNarrow(page)).toEqual({ tabs: true, bar: true });
+});
+
+test("K1341-UI-014 幅 375：上の帯の［探す］で探す欄を開いたまま、ブラウザの［戻る］で前の道へ移ると、移った後は探す欄が閉じている（帯は同じ要素のまま）", async ({
+  page,
+}) => {
+  await openNarrow(page);
+  await page.locator(TABS).getByRole("link", { name: /^承認/ }).first().click();
+  await page.waitForURL((u) => u.pathname === "/approvals");
+  await expect(page.locator("#approvals-title")).toBeVisible();
+  await markNarrow(page);
+  await page.locator(BAR).getByRole("button", { name: "探す", exact: true }).click();
+  await expect(page.locator(BAR)).toHaveAttribute("data-searching", "true");
+  await page.goBack();
+  await page.waitForURL((u) => u.pathname === "/tickets");
+  await expect(page.locator("#k-main h1").first()).toBeVisible();
+  await expect(page.locator(BAR)).not.toHaveAttribute("data-searching", /.*/);
+  expect(await keptNarrow(page)).toEqual({ tabs: true, bar: true });
+});
+
+test("K1341-UI-015 見られる役でない人（役 viewer）の /settings/credentials：「この権限では見えない」が外枠なしで出る（左のメニュー 0・上の帯 0・main は 1 つ）", async ({
+  page,
+}) => {
+  await mockList(page);
+  await mockShell(page, { roleId: "viewer" });
+  await page.route(/\/api\/auth-ext\/setup-state$/, (r) =>
+    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: { step: 6, total: 6 } }) }),
+  );
+  await page.route(/\/api\/auth-ext\/me$/, (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: { member_id: "v1", tenant_id: "t1", role_id: "viewer", display_name: "見る人", scope_id: null },
+      }),
+    }),
+  );
+  await open(page, "/settings/credentials");
+  await expect(page.locator('[data-state="forbidden"] h1')).toHaveText("この権限では見えない");
+  await expect(page.locator(MENU)).toHaveCount(0);
+  await expect(page.locator(BAR)).toHaveCount(0);
+  expect(await mains(page)).toBe(1);
+});
+
+test("K1341-UI-016 表の道の頁が描く途中で落ちる（/approvals の行が null で描けない）：根のエラーの画面（読み込めませんでした。）が外枠なしで出る（左のメニュー 0・上の帯 0・main は 1 つ）", async ({
+  page,
+}) => {
+  await mockList(page);
+  await mockShell(page);
+  // 行の形でない答え（null の行）を返すと、承認待ちの一覧の部品が行を読むところで落ち、根の app/error.tsx が出る
+  await page.route(/\/api\/v1\/approvals\/queue/, (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: [null], meta: { counts: { total: 1 }, cursor: null } }),
+    }),
+  );
+  await open(page, "/approvals");
+  await expect(page.locator(".k-error-page h1")).toContainText("読み込めませんでした");
+  await expect(page.locator(MENU)).toHaveCount(0);
+  await expect(page.locator(BAR)).toHaveCount(0);
+  expect(await mains(page)).toBe(1);
+});
+
+test("K1341-UI-017 幅 375：上の帯の［探す］で探す欄を開いて打ち、出た結果（行き先 /approvals）を押すと /approvals へ移り、移った後は上の帯が探す欄の形のまま残らない（帯は同じ要素のまま）", async ({
+  page,
+}) => {
+  await mockList(page);
+  await mockShell(page, { approvals: 2 });
+  const sm = await mockSearch(page, [
+    { kind: "knowledge", id: "k1341-hit", title: "承認の決まり", snippet: "承認待ちの見方", url: "/approvals" },
+  ]);
+  await open(page, "/tickets", 375);
+  await expect(page.locator(TABS)).toBeVisible();
+  await expect(page.locator("#k-main h1").first()).toBeVisible();
+  await markNarrow(page);
+  await page.locator(BAR).getByRole("button", { name: "探す", exact: true }).click();
+  await expect(page.locator(BAR)).toHaveAttribute("data-searching", "true");
+  await page.locator(BAR).locator('input[name="q"]').fill("承認");
+  await expect.poll(() => sm.calls.length).toBeGreaterThanOrEqual(1);
+  const hit = page.locator("section.k-f7-search .k-f7-hit");
+  await expect(hit).toHaveCount(1);
+  await hit.click();
+  await page.waitForURL((u) => u.pathname === "/approvals");
+  await expect(page.locator("#approvals-title")).toBeVisible();
+  await expect(page.locator(BAR)).not.toHaveAttribute("data-searching", /.*/);
+  await expect(page.locator("section.k-f7-search")).toHaveCount(0);
+  expect(await keptNarrow(page)).toEqual({ tabs: true, bar: true });
 });

@@ -44,7 +44,8 @@ async function openMember(page: Page, path = "/tickets", width = 1440) {
   await mockList(page);
   const m = await mockShell(page, { approvals: 2 });
   await open(page, path, width);
-  await expect(page.locator(MEMBER_MENU)).toBeVisible();
+  // 767 以下は左のメニューを出さず（display: none）下のタブに替わる（K138-SH-014）
+  await expect(page.locator(width >= 768 ? MEMBER_MENU : 'nav[aria-label="下のタブ"]')).toBeVisible();
   await expect(page.locator("#k-main h1").first()).toBeVisible();
   return m;
 }
@@ -62,7 +63,9 @@ test("K1340-UI-001 社内・/tickets で左の［承認待ち］：/approvals �
   expect(a.docs).toBe(1);
 });
 
-test("K1340-UI-002 社内・/account で自分の設定の第 2 ナビの［ログインと安全］：道が移り、頁を読み直さない", async ({ page }) => {
+test("K1340-UI-002 社内・/account で自分の設定の第 2 ナビの［ログインと安全］：道が移り、頁を読み直さない", async ({
+  page,
+}) => {
   await openMember(page, "/account");
   const sub = page.locator('aside[aria-label="自分の設定の中"]');
   await expect(sub).toBeVisible();
@@ -76,7 +79,9 @@ test("K1340-UI-002 社内・/account で自分の設定の第 2 ナビの［ロ�
   expect(a.docs).toBe(1);
 });
 
-test("K1340-UI-003 社内・/approvals で［チケットを作る］：/tickets?new=1 へ移り、頁を読み直さない", async ({ page }) => {
+test("K1340-UI-003 社内・/approvals で［チケットを作る］：/tickets?new=1 へ移り、頁を読み直さない", async ({
+  page,
+}) => {
   await openMember(page, "/approvals");
   await watch(page, MEMBER_MENU);
   await page.getByRole("button", { name: "チケットを作る", exact: true }).first().click();
@@ -128,4 +133,37 @@ test("K1340-UI-006 社内・左の［承認待ち］を 2 回続けて押す：/
   const a = await after(page, MEMBER_MENU);
   expect(a.kept).toBe(true);
   expect(pathsOf(m).filter((p) => p === "/api/v1/shell").length).toBe(before);
+});
+
+const DRAWER = "#k-op-drawer";
+const SCRIM = ".k-op-scrim";
+async function openOpsDrawer(page: Page, baseURL: string | undefined) {
+  await mockOps(page);
+  await signInOps(page, local(baseURL), "/ops", 375);
+  await page.getByRole("button", { name: "メニューを開く", exact: true }).click();
+  await expect(page.locator(DRAWER)).toBeVisible();
+  await watch(page, DRAWER);
+}
+
+test("K1340-UI-007 運営・幅 375 の /ops：引き出しを開いて［お知らせ］を押すと /ops/notices へ移り、移った後は引き出しと幕が閉じている・読み直さない", async ({
+  page,
+  baseURL,
+}) => {
+  await openOpsDrawer(page, baseURL);
+  await page.locator(DRAWER).locator(".k-nav-item", { hasText: "お知らせ" }).click();
+  await page.waitForURL((u) => u.pathname === "/ops/notices");
+  await expect(page.locator(DRAWER)).toHaveCount(0);
+  await expect(page.locator(SCRIM)).toHaveCount(0);
+  expect((await after(page, DRAWER)).kept).toBe(true);
+});
+
+test("K1340-UI-008 運営・幅 375 の /ops：引き出しの、いまの所と同じ行き先［ワークスペース］を押すと、道は /ops のまま引き出しと幕が閉じる", async ({
+  page,
+  baseURL,
+}) => {
+  await openOpsDrawer(page, baseURL);
+  await page.locator(DRAWER).locator(".k-nav-item", { hasText: "ワークスペース" }).click();
+  await expect(page.locator(DRAWER)).toHaveCount(0);
+  await expect(page.locator(SCRIM)).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe("/ops");
 });
