@@ -148,7 +148,7 @@ test("K696-UI-002 管理の入口の「見直すページ」は押せる：「�
   await expect(page).toHaveURL(/\/knowledge\?view=admin&list=review$/);
   await expect(heading(page)).toBeVisible();
   await expect(navItem(page, "見直すページ")).toHaveAttribute("aria-current", "page");
-  expect(rv.count("review")).toBe(1);
+  await expect.poll(() => rv.count("review")).toBe(1);
 });
 
 test("K696-UI-003 直に開く：/knowledge?view=admin&list=review は木の口 1 回・見直すページの口 1 回で開き、再読み込みでも同じ（各 1 回ずつ増える）。知らない list は承認待ち", async ({
@@ -156,12 +156,12 @@ test("K696-UI-003 直に開く：/knowledge?view=admin&list=review は木の口 
 }) => {
   const { mk, rv } = await setup(page);
   await openReview(page);
-  expect(mk.count("tree")).toBe(1);
-  expect(rv.count("review")).toBe(1);
+  await expect.poll(() => mk.count("tree")).toBe(1);
+  await expect.poll(() => rv.count("review")).toBe(1);
   await page.reload();
   await expect(heading(page)).toBeVisible();
-  expect(mk.count("tree")).toBe(2);
-  expect(rv.count("review")).toBe(2);
+  await expect.poll(() => mk.count("tree")).toBe(2);
+  await expect.poll(() => rv.count("review")).toBe(2);
   await page.goto("/knowledge?view=admin&list=zzz");
   await expect(page.getByRole("heading", { level: 1, name: "承認待ち", exact: true })).toBeVisible();
 });
@@ -230,8 +230,8 @@ test("K696-UI-007 「開く」：押すとそのページ /knowledge/<id> に移
   await rowOf(block(page, "rv-unused"), "年賀状の送り先").getByRole("button", { name: "開く", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/knowledge/${U1}$`));
   await expect(page.getByRole("heading", { level: 1, name: "年賀状の送り先", exact: true })).toBeVisible();
-  expect(mk.count("page", U1)).toBe(1);
-  expect(rv.count("review")).toBe(1);
+  await expect.poll(() => mk.count("page", U1)).toBe(1);
+  await expect.poll(() => rv.count("review")).toBe(1);
 });
 
 test("K696-UI-008 「書き方を直す」：押すとそのページが書いている画面で開く（/knowledge/<id>?edit=1 → 道から edit が外れる）。保存・下書きの口は 0 回で、再読み込みすると読む形に戻る", async ({
@@ -246,7 +246,7 @@ test("K696-UI-008 「書き方を直す」：押すとそのページが書い�
   await expect(page).toHaveURL(new RegExp(`/knowledge/${B2}$`));
   expect(mk.count("save")).toBe(0);
   expect(mk.count("createPage")).toBe(0);
-  expect(mk.count("page", B2)).toBe(1);
+  await expect.poll(() => mk.count("page", B2)).toBe(1);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "外に出す前の確かめ", exact: true })).toBeVisible();
   await expect(finish(page)).toHaveCount(0);
@@ -284,14 +284,14 @@ test("K696-UI-010 「並べて見る」：押すとその行の下で上のペ�
   await expect(pairRegion(page)).toContainText("請求書の送り方");
   await expect(pairRegion(page)).toContainText("見積書の出し方");
   await expect(btn).toHaveAttribute("aria-expanded", "true");
-  expect(mk.count("page", P_INVOICE)).toBe(1);
-  expect(mk.count("page", P_QUOTE)).toBe(1);
+  await expect.poll(() => mk.count("page", P_INVOICE)).toBe(1);
+  await expect.poll(() => mk.count("page", P_QUOTE)).toBe(1);
   await btn.click();
   await expect(pairRegion(page)).toHaveCount(0);
   await btn.click();
   await expect(pairRegion(page)).toContainText(LOWER_TEXT);
-  expect(mk.count("page", P_INVOICE)).toBe(1);
-  expect(mk.count("page", P_QUOTE)).toBe(1);
+  await expect.poll(() => mk.count("page", P_INVOICE)).toBe(1);
+  await expect.poll(() => mk.count("page", P_QUOTE)).toBe(1);
 });
 
 test("K696-UI-011 並べて見るの片方が読めない：下のページが無い（404）ならその列だけ「見られません」（E-PAGE-002）で上は読める。503 なら 1 つの列に E-PAGE-003 の文と「もう一度読む」が出て、押すと読み直して両方の本文が並ぶ", async ({
@@ -331,8 +331,8 @@ test("K696-UI-012 二度押し：答えを止めた間に「並べて見る」�
   release();
   await expect(pairRegion(page)).toContainText(UPPER_TEXT);
   await expect(pairRegion(page)).toContainText(LOWER_TEXT);
-  expect(mk.count("page", P_INVOICE)).toBe(1);
-  expect(mk.count("page", P_QUOTE)).toBe(1);
+  await expect.poll(() => mk.count("page", P_INVOICE)).toBe(1);
+  await expect.poll(() => mk.count("page", P_QUOTE)).toBe(1);
 });
 
 // ---------------------------------------------------------------- 読めない・空・50 件
@@ -351,10 +351,10 @@ for (const [name, reply, code, retry] of [
     await page.goto(REVIEW);
     await expect(page.getByText(first(msg(code)), { exact: false })).toBeVisible();
     await expect(navItem(page, "見直すページ")).toBeVisible();
-    if (!retry) return void expect(rv.count("review")).toBe(1);
+    if (!retry) return void (await expect.poll(() => rv.count("review")).toBe(1));
     await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
     await expect(block(page, "rv-unused").locator("li.k-f9-row")).toHaveCount(4);
-    expect(rv.count("review")).toBe(2);
+    await expect.poll(() => rv.count("review")).toBe(2);
   });
 
 test("K696-UI-014 何も無い：3 つの一覧にそれぞれ「使われていないページはありません」「食い違っているページはありません」「よく破られる決まりはありません」が出て、見出しの数は 0", async ({
@@ -463,7 +463,7 @@ test("K696-UI-018 キーボードだけ：見直すページの入口に焦点�
   await open.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/knowledge/${U4}$`));
-  expect(mk.count("page", U4)).toBe(1);
+  await expect.poll(() => mk.count("page", U4)).toBe(1);
 });
 
 test("K696-UI-019 管理の入口の数と見出しの数：入口の「見直すページ」の数（木の admin_counts.review）が 3 つの見出しの数の合計と同じ（8）。答えを 1 件ずつ減らして読み直すと両方が同じだけ減る", async ({
@@ -492,11 +492,11 @@ test("K696-UI-020 行き来：見直すページ → 承認待ち → 見直す�
 }) => {
   const { rv } = await setup(page);
   await openReview(page);
-  expect(rv.count("review")).toBe(1);
+  await expect.poll(() => rv.count("review")).toBe(1);
   await navItem(page, "承認待ち").click();
   await expect(page.getByRole("heading", { level: 1, name: "承認待ち", exact: true })).toBeVisible();
   await navItem(page, "見直すページ").click();
   await expect(heading(page)).toBeVisible();
   await expect(block(page, "rv-unused").locator("li.k-f9-row")).toHaveCount(4);
-  expect(rv.count("review")).toBe(1);
+  await expect.poll(() => rv.count("review")).toBe(1);
 });
