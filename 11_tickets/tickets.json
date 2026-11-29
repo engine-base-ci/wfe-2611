@@ -60903,8 +60903,9 @@
     "mfa-setup"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "新しい見た目は取り直しの小窓（StepUpDialog）の中の 2 つの状態（読んでいる・読めなかった）だけで、今の部品（NoteBox・k-login-alert の字・Button）を並べるだけ。寸法・色・字の大きさの値を足さない。下絵は .ticket-flow/out/v1.0.1/step-up-states.html（決める人に見せる）",
+   "mock": [
+    "sec-stepup"
+   ],
    "flow": "運営が数社を 1 か所で回す",
    "affects": [
     "@kaname/api",
@@ -60930,7 +60931,8 @@
     "scripts/ci/g47.d/K-1316.txt",
     "scripts/ci/g65.d/K-1316.txt",
     "scripts/ci/ci_scope.d/K-1316.json",
-    "spec-dependencies.yaml"
+    "spec-dependencies.yaml",
+    "apps/web/app/(dev)/dev/mock/f1/mocks.tsx"
    ],
    "sections": {
     "何が起きたか": "運営の人（パスキーだけで入る・D-128.70・D-156.2）が staging の `/ops/team` で「運営の人を足す」→ メールとできることを入れて「招待を送る」を押すと、口が 403 STEP_UP_REQUIRED を返し、本人確認の小窓が開く。その小窓が **「パスワード」の欄を出し、［パスキーで確かめる］が出ない**。運営の人はパスワードを持たないので先へ進めない。\n\n決める人が 2026-11-29 に staging で踏んだ（人の確認の表の行ではない・元の行 ID は無い）。\n\n再現の手順（staging）：\n\n1. 運営の人でパスキーで入る\n2. 左のメニューの下「運営の人」を開く\n3. ［運営の人を足す］を押す\n4. メールを入れ、できることを 1 つ選んで［招待を送る］を押す\n5. 「本人か確かめます」にパスワードの欄が出て、［パスキーで確かめる］が無い\n\n### 元（切る段で実物を読んで確かめた・b05d95102c）\n\n1. 小窓そのもの（`features/F1/security/views.tsx` の StepUpDialog・`step-up.tsx` の StepUp）は 1 つだが、**「パスキーで聞くかパスワードで聞くか」を決める数行が画面ごとに 20 か所に写されている**（下の search）。どれも `getMySecurity` を読み、`withPasskey: sec.has_password === false`。読めないと `s.ok ? s.data : {}` の `{}` になり、`has_password` が無いので **黙ってパスワード扱い**になる\n2. 運営のセッションで getMySecurity は読めない：契約の役が `member`（顧客の口）で、運営の人（role ops）は入口 `apps/api/src/contract/op.ts` 317〜322 行で「中を見る」の許可（`repo.opsAllowed`）が無ければ 403 FORBIDDEN（`opsAllowed` は `ctx.tenantId` が null なら false。運営の解決は tenantId null・K944-API-001）。`/ops/team` は会社を指さないので必ず 403 → `{}` → パスワードの欄\n3. **画面を直しても、その先でもう一度止まる**：取り直しの口 stepUp（POST /api/v1/auth/step-up）も契約の役が `member` の書く口で、同じ所（319 行「書く口は許可があっても 403」）で運営の人は 403 FORBIDDEN。パスキーの応答を送っても通らない。試験（`apps/api/src/contract/authz.test.ts` の「運営は中を見るの許可が無ければ止まる」）はこの 403 を全部の顧客の口で「正しい」と見ていた\n   - **壁はもう 1 段ある**：役の段を通っても、入口の 3.1「権限の言葉の段」（op.ts 371〜375 行）が `checkFor(def.perm.word)` を呼ぶ。stepUp の言葉は `self`（`packages/contracts/src/registry.ts` の stepUp の perm.word）で、`apps/api/src/contract/permissions.ts` 31 行の `self` は `ctx.role === \"member\"` だけを通すので、運営の人はここでも 403 FORBIDDEN\n4. 3 の通り運営の取り直しの口を本物で通した試験が 1 本も無い：運営の口の試験（`apps/api/test/features/F12/ops-team.harness.ts` の stepUp・`ops-login.test.ts` の K944-API-004）は `sessions.step_up_at` を DB に直に書いて取り直したことにしていた\n\nなぜ 20 か所に写されたか（決める人の問い answer=8d027f9f5b17「なんで今回これはそれぞれになっていたの？？」への答え）：下絵と部品の目録（ui-mockup の component-first・目録）が見るのは「見た目の共通」（小窓の形）だけで、「いつ・どの形で出すか（動き）」は部品にする対象に数えていなかった。だから小窓は 1 つの部品になったが、出し方を決める数行は葉ごとに作る人が前の葉を写した（K-318 → K-363 → K-820 → … → K-986）。スキルの直しは決める人の答え c851f3b6fcee（3 つとも入れる）で PM が別に持つ（この葉の外）。\n\n```search\ngit grep -n \"has_password === false\" -- apps/web  → 20 件\n```\n\n（20 か所・20 ファイル。運営 6：features/F12/ops/use-ops-team.ts・ops/ws-dialogs.tsx・ops2/use-invoice-template.ts・ops2/use-ops-bills.ts・ops2/use-ops-plans.ts・ops2/use-template-edit.ts（→ K-1317）。顧客 14：features/F10 の 10 ファイル（→ K-1318）・F3 の 3 ファイルと F12/billing/plan-row.tsx（→ K-1319））\n\n```search\ngit grep -ln \"getMySecurity\" -- apps/web/features apps/web/app apps/web/components apps/web/lib  → 26 件\n```\n\n（26 ファイル：上の 20 ＋ 呼ぶ側の画面が説明に名前を書いている 4（team-screen.tsx・bills-screen.tsx・invoice-template-screen.tsx・plan-proposal-screen.tsx）＋ 安全の設定の画面そのもの 2（security-screen.tsx・to-state.ts＝台帳に載せる））",
@@ -61004,8 +61006,12 @@
     "ops-skills"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない。小窓の状態は K-1316 の StepUp・StepUpDialog が持つ",
+   "mock": [
+    "op-peek",
+    "op-team-remove",
+    "oq-bills-issue",
+    "oq-template-release"
+   ],
    "flow": "運営が数社を 1 か所で回す",
    "affects": [
     "@kaname/web"
@@ -61026,7 +61032,9 @@
     "apps/web/features/F12/ops2/use-template-edit.ts",
     "apps/web/features/F12/ops2/template-edit-screen.tsx",
     "scripts/ci/g65.d/K-1317.txt",
-    "scripts/ci/ci_scope.d/K-1317.json"
+    "scripts/ci/ci_scope.d/K-1317.json",
+    "apps/web/app/(dev)/dev/mock/f12-ops/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-ops2/mocks.tsx"
    ],
    "sections": {
     "何が起きたか": "staging の運営の画面 `/ops/team` で「運営の人を足す」→ 本人確認の小窓がパスワードの欄を出し、［パスキーで確かめる］が出ない（決める人が 2026-11-29 に踏んだ）。元の話は K-1316 の「何が起きたか」（同じ不具合の運営の画面の受け持ち）。\n\n再現の手順（staging）：\n\n1. 運営の人でパスキーで入る\n2. ［運営の人を足す］を押す\n3. メール・できることを入れて［招待を送る］を押す\n4. 小窓にパスワードの欄が出る\n\nこの葉は運営の画面の 6 か所の写しを決める所に替える。\n\n```search\ngit grep -n \"has_password === false\" -- apps/web/features/F12/ops apps/web/features/F12/ops2  → 6 件\n```\n\n（use-ops-team.ts・ws-dialogs.tsx・ops2/use-invoice-template.ts・ops2/use-ops-bills.ts・ops2/use-ops-plans.ts・ops2/use-template-edit.ts。決める関数 stepUpShape() を呼ぶ画面は team-screen.tsx・bills-screen.tsx・invoice-template-screen.tsx・plan-proposal-screen.tsx・template-edit-screen.tsx の 5・ws-dialogs.tsx は中で読む）\n\n```search\ngit grep -n -E \"<StepUp( |$)\" -- apps/web/features/F12/ops apps/web/features/F12/ops2  → 6 件\n```",
@@ -61092,8 +61100,9 @@
     "company-settings"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない。小窓の状態（読んでいる・読めなかった）は K-1316 の StepUp・StepUpDialog が持つ",
+   "mock": [
+    "mb-role-stepup"
+   ],
    "flow": "人とアカウントを管理する",
    "affects": [
     "@kaname/web"
@@ -61118,7 +61127,8 @@
     "apps/web/features/F10/ws/use-deletion.ts",
     "apps/web/features/F10/ws/delete-flow.tsx",
     "scripts/ci/g65.d/K-1318.txt",
-    "scripts/ci/ci_scope.d/K-1318.json"
+    "scripts/ci/ci_scope.d/K-1318.json",
+    "apps/web/app/(dev)/dev/mock/f10/mocks.tsx"
    ],
    "sections": {
     "何が起きたか": "本人確認の取り直しで「パスキーで聞くかパスワードで聞くか」を決める数行が、F10 の 10 か所に写されている。どれも getMySecurity が読めないと `{}` になり、**黙ってパスワード扱い**にする。パスキーだけの人（パスワードを持たない人）は、口が混んで読めなかった・届かなかったときにパスワードの欄を出されて先へ進めない。元と訳は K-1316。\n\n再現の手順（作り物の口で・直す前）：\n\n1. パスキーだけの会社の人でメンバーの詳細を開き「一時的に止める」\n2. ［本人確認して止める］\n3. 口が 403 STEP_UP_REQUIRED\n4. 取り直しの小窓のとき getMySecurity が 503\n5. パスワードの欄が出る\n\n```search\ngit grep -n \"has_password === false\" -- apps/web/features/F10  → 10 件\n```\n\n（account/use-email-change.ts・account/use-leave.ts・invite/members-page.tsx・invite/use-guest-groups.ts・member/use-member-groups.ts・member/use-member-remove.ts・member/use-member-state.ts・members/use-role-change.ts・ws/settings-screen.tsx・ws/use-deletion.ts。決める関数を呼ぶ側：account/email-change.tsx（readStepUpNeeds）・account/leave-workspace.tsx（stepUpNeeds）・ws/delete-flow.tsx（stepUpKind）・invite/guest-tab.tsx と member/detail-dialogs.tsx（形を StepUp に渡す））\n\n```search\ngit grep -n -E \"<StepUp( |$)\" -- apps/web/features/F10 ':!apps/web/features/F10/account/sessions-area.tsx'  → 11 件\n```\n\n（sessions-area.tsx は K-1316 が known に替える）",
@@ -61181,8 +61191,11 @@
     "company-settings"
    ],
    "apis": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない。小窓の状態（読んでいる・読めなかった）は K-1316 の StepUp・StepUpDialog が持つ",
+   "mock": [
+    "pc-remove-stepup",
+    "cred-stepup",
+    "ub-plan-confirm"
+   ],
    "flow": "預けたログイン情報を預けて、直して、消す",
    "affects": [
     "@kaname/web"
@@ -61196,7 +61209,10 @@
     "apps/web/features/F3/credentials/edit-credential.tsx",
     "apps/web/features/F12/billing/plan-row.tsx",
     "scripts/ci/g65.d/K-1319.txt",
-    "scripts/ci/ci_scope.d/K-1319.json"
+    "scripts/ci/ci_scope.d/K-1319.json",
+    "apps/web/app/(dev)/dev/mock/f3-pc/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/f3/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/f12-user/mocks.tsx"
    ],
    "sections": {
     "何が起きたか": "本人確認の取り直しで「パスキーで聞くかパスワードで聞くか」を決める数行が、F3 の 3 か所と F12/billing の 1 か所に写されている。getMySecurity が読めないと `{}` になり、**黙ってパスワード扱い**にする。パスキーだけの人は、読めなかったときにパスワードの欄を出されて「預けたログイン情報の上書き」などを先へ進められない。元と訳は K-1316。\n\n再現の手順（作り物の口で・直す前）：\n\n1. パスキーだけの会社の人で設定の「プランと支払い」\n2. ［プランを変える］\n3. ビジネス\n4. ［上げる］\n5. 口が 403 STEP_UP_REQUIRED\n6. 取り直しの小窓のとき getMySecurity が 503\n7. パスワードの欄が出る\n\n```search\ngit grep -n \"has_password === false\" -- apps/web/features/F3 apps/web/features/F12/billing  → 4 件\n```\n\n```search\ngit grep -n -E \"<StepUp( |$)\" -- apps/web/features/F3 apps/web/features/F12/billing  → 4 件\n```",
