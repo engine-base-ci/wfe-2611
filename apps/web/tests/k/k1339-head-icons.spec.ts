@@ -34,7 +34,9 @@ async function expectIcons(page: Page) {
   expect(apple!.sizes).toBe("180x180");
 }
 
-test("K1339-UI-001 /login の頭：icon は /icon.svg（image/svg+xml）・apple-touch-icon は /apple-icon.png（180x180）", async ({ page }) => {
+test("K1339-UI-001 /login の頭：icon は /icon.svg（image/svg+xml）・apple-touch-icon は /apple-icon.png（180x180）", async ({
+  page,
+}) => {
   await openHead(page, "/login");
   await expectIcons(page);
 });
