@@ -7539,7 +7539,6 @@ K-1323,G11 が比べていなかった間（2026-11-07〜）に本線で消え�
 | `GET /api/v1/audit_events` の答えの `items` | 4707d9342e（K-823：一覧の口でも答えの data が 1 つの形の口＝PAGE_RESULT_OPS を契約に書く） | K-823 の答えの形 `{ entries, next_cursor, scope, scan_capped }`（K-825 の正本）。コミットの説明「口のふるまいは変えていない」＝口はもともと 1 つの形を返していて、契約の書き方（並び）だけが違っていた | data は `$ref: '#/components/schemas/AuditEvents'`（並びでない）。画面は `entries` を読む（apps/web/features/F10/ws/audit-shape.ts） | 0 件（下の search） | **意図した変更**（契約の書き方を口の答えに合わせた） |
 | `GET /api/v1/guest-groups` の答えの `items` | 同じ 4707d9342e（K-876 の listGuestGroups を PAGE_RESULT_OPS に） | K-876 の答えの形 `{ groups }`（K876-API-007・024・025） | data は `$ref: '#/components/schemas/GuestGroups'`。画面は `groups` を読む（use-guest-groups.ts） | 0 件 | **意図した変更**（手元の古い main には listGuestGroups が無かったので赤に出なかったが、同じコミットで同じ形の変更。併せて書く） |
 
-意図しない変更は無かった（戻す葉は要らない）。この葉は 3 つを退役の台帳に根拠（決定 ID）と理由（チケット）つきで書く（D-128.77「意図して消す API は台帳に 1 本ずつ根拠の決定と理由を書く」）。K-1322 の後の G11 は本線と比べるのでこの 3 つは出ないが、台帳に書かないと「なぜ消えたか」が残らず、本線より前の版と比べる回（段の全部の CI の古い比べる元など）で赤になる。","- [ ] 下の表の 6 行（K1323-RET-001〜006）が緑：`python3 scripts/ci/k1323_retired_ledger_test.py`
+意図しない変更は無かった（戻す葉は要らない）。この葉は 3 つを退役の台帳に根拠（決定 ID）と理由（チケット）つきで書く（D-128.77「意図して消す API は台帳に 1 本ずつ根拠の決定と理由を書く」）。K-1322 の後の G11 は本線と比べるのでこの 3 つは出ないが、台帳に書かないと「なぜ消えたか」が残らず、本線より前の版と比べる回（段の全部の CI の古い比べる元など）で赤になる。","- [ ] 下の表の 7 行（K1323-RET-001〜007）が緑：`python3 scripts/ci/k1323_retired_ledger_test.py`
 - [ ] 前からの試験 12 本（下・prior の 11 本と F5/checks-retire.test.ts）が替えずに緑
-- [ ] 手元で、K-1322 が入った木で `node scripts/ci/contract.mjs check b1c4498040^` の破壊的変更に、この 3 つが出ない（ほかの行は比べる元が古いために出る物で、この葉は見ない。結果を作る段の報告に貼る）
 - [ ] G65 の置き場 `scripts/ci/g65.d/K-1323.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義（生成物）に入っている"

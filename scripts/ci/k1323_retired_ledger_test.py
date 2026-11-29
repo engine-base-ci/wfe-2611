@@ -9,7 +9,8 @@
   ・GET /api/v1/audit_events の答えの items・GET /api/v1/guest-groups の答えの items：K-823 で、一覧の口の答えの data を並びでなく
     1 つの形（{ entries, … }・{ groups }）にした（契約の書き方を口の答えに合わせた・口のふるまいは変えていない）。根拠は D-128.77
   ・台帳の行は contract.mjs の loadRetired が使える行として読む（根拠の決定が決定ログに在る・理由が空でない）
-  ・画面と Bridge のコードに、古い道（DELETE で /api/v1/members/<id>）を呼ぶ所・記録とゲストのグループの答えを並びとして読む所が無い
+  ・画面と Bridge のコードに、古い道（DELETE で /api/v1/members/<id>）を呼ぶファイル・記録とゲストのグループの答えを並びとして読むファイルが無い（ファイルの単位で見る）
+  ・古い版 b1c4498040^・4707d9342e^ の openapi.yaml から今の版で消えた（方法・道・欄）が、台帳の 3 行でちょうど覆われる
 テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 """
 from __future__ import annotations
@@ -18,6 +19,7 @@ import json
 import pathlib
 import re
 import subprocess
+import tempfile
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -30,6 +32,49 @@ WANT = [
     ("GET", "/api/v1/audit_events", "items", "D-128.77", "K-823"),
     ("GET", "/api/v1/guest-groups", "items", "D-128.77", "K-823"),
 ]
+
+
+SEARCH = ["--", "apps/web/features", "apps/web/lib", "apps/web/components", "apps/bridge/src", "packages/*/src",
+          ":!*.generated.*"]
+WATCH = ["/api/v1/members/{id}", "/api/v1/audit_events", "/api/v1/guest-groups"]
+OLD_WANT = {   # 古い版から今の版で消えた（方法・道・欄）。欄が None は口ごと
+    "b1c4498040^": {("DELETE", "/api/v1/members/{id}", None), ("GET", "/api/v1/audit_events", "items")},
+    "4707d9342e^": {("GET", "/api/v1/audit_events", "items"), ("GET", "/api/v1/guest-groups", "items")},
+}
+
+
+def node(code: str, *args: str) -> str:
+    out = subprocess.run(["node", "--input-type=module", "-e", code, CONTRACT.as_uri(), *args], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise AssertionError(out.stderr[-500:])
+    return out.stdout.strip().splitlines()[-1]
+
+
+def load_retired() -> dict:
+    return json.loads(node("const m = await import(process.argv[1]); console.log(JSON.stringify(m.loadRetired(process.argv[2])));",
+                           str(ROOT)))
+
+
+def grep_files(tc: unittest.TestCase, args: list[str]) -> list[str]:
+    out = subprocess.run(["git", "grep", *args, *SEARCH], capture_output=True, text=True, cwd=ROOT)
+    tc.assertIn(out.returncode, (0, 1), f"git grep が落ちた（{out.returncode}）：{out.stderr[-300:]}")
+    return out.stdout.splitlines()
+
+
+def gone_since(tc: unittest.TestCase, rev: str) -> set:
+    old = subprocess.run(["git", "show", f"{rev}:08_api/openapi.yaml"], capture_output=True, text=True, cwd=ROOT)
+    tc.assertEqual(old.returncode, 0, f"古い版 {rev} の openapi.yaml が読めない（黙って飛ばさない）：{old.stderr[-300:]}")
+    with tempfile.TemporaryDirectory() as d:
+        f = pathlib.Path(d) / "old.yaml"
+        f.write_text(old.stdout, encoding="utf-8")
+        code = ("import { readFileSync } from 'node:fs'; const m = await import(process.argv[1]);"
+                "const a = m.parsePaths(readFileSync(process.argv[2], 'utf8')), b = m.parsePaths(readFileSync(process.argv[3], 'utf8'));"
+                "const W = JSON.parse(process.argv[4]), g = [];"
+                "for (const p of W) for (const [k, d] of Object.entries(a[p] ?? {})) { const n = b[p]?.[k];"
+                " if (!n) { g.push([k, p, null]); continue; } for (const x of d.responseFields) if (!n.responseFields.includes(x)) g.push([k, p, x]); }"
+                "console.log(JSON.stringify(g));")
+        got = json.loads(node(code, str(f), str(OPENAPI), json.dumps(WATCH)))
+    return {tuple(x) for x in got}
 
 
 def rows() -> list[dict]:
@@ -55,7 +100,7 @@ class RetiredLedgerTest(unittest.TestCase):
         self.assertEqual(got[0]["decision"], "D-154.28")
         self.assertIn("/api/v1/members/{id}/remove", got[0]["reason"])
         self.assertIn("K-800", got[0]["reason"])
-        self.assertNotIn("\n    delete:", path_block("/api/v1/members/{id}"))
+        self.assertNotRegex(path_block("/api/v1/members/{id}"), r"(?m)^    delete:$")
         self.assertIn("operationId: removeMember", path_block("/api/v1/members/{id}/remove"))
 
     def test_K1323_RET_002_audit_events_items_is_retired_and_data_is_one_shape(self) -> None:
@@ -85,16 +130,24 @@ class RetiredLedgerTest(unittest.TestCase):
         for method, path, field, _, _ in WANT:
             self.assertIn({"path": path, "method": method, "field": field}, r["rows"], (method, path, field))
 
-    def test_K1323_RET_005_no_code_calls_the_old_shapes(self) -> None:
-        out = subprocess.run(
-            ["git", "grep", "-nE",
-             r"DELETE[^\n]{0,40}/api/v1/members/|/api/v1/members/[^\n]{0,60}DELETE|"
-             r"(listAuditEvents|listGuestGroups)[^\n]{0,120}\.items\b",
-             "--", "apps/web/features", "apps/web/lib", "apps/web/components", "apps/bridge/src", "packages/*/src",
-             ":!*.generated.*"],
-            capture_output=True, text=True, cwd=ROOT)
-        hits = [ln for ln in out.stdout.splitlines() if "/api/v1/ops/members/" not in ln]
-        self.assertEqual(hits, [], "古い道・古い答えの形を読むコードが残っている")
+    def test_K1323_RET_005_no_code_file_uses_the_old_shapes(self) -> None:
+        # ファイルの単位で見る（呼ぶ行と答えを読む行・道の行と method の行が別の行でも当たる）
+        calls = grep_files(self, ["-lE", "listAuditEvents|listGuestGroups"])
+        self.assertGreaterEqual(len(calls), 1, "記録・ゲストのグループの口を呼ぶファイルが 1 つも無い（何も見ていない）")
+        bad = [f for f in calls if re.search(r"\.items\b", (ROOT / f).read_text(encoding="utf-8"))]
+        self.assertEqual(bad, [], "記録・ゲストのグループの答えを .items で読むファイルが残っている")
+        lines = grep_files(self, ["-n", "/api/v1/members/"])
+        members = sorted({ln.split(":", 1)[0] for ln in lines if "/api/v1/ops/members/" not in ln})
+        self.assertGreaterEqual(len(members), 1, "メンバーの口の道を書くファイルが 1 つも無い（何も見ていない）")
+        bad = [f for f in members if "DELETE" in (ROOT / f).read_text(encoding="utf-8")]
+        self.assertEqual(bad, [], "メンバーの口を DELETE で呼ぶファイルが残っている")
+
+    def test_K1323_RET_007_old_versions_lose_exactly_what_the_ledger_covers(self) -> None:
+        rows = {(r["method"], r["path"], r["field"]) for r in load_retired()["rows"]}
+        for rev, want in OLD_WANT.items():
+            got = gone_since(self, rev)
+            self.assertEqual(got, want, rev)
+            self.assertTrue(got <= rows, (rev, got - rows))
 
     def test_K1323_RET_006_g65_place_holds_this_test_exactly_once(self) -> None:
         hits = [p.name for p in (ROOT / "scripts/ci/g65.d").glob("*.txt")
