@@ -1,15 +1,16 @@
-// K-642「丸い選択・四角い選択の共通の部品（印を字の 1 行目の真ん中にそろえる）と、ずれを機械で止める」の試験
-//   （実 Chrome と、ファイルを読む試験・実装より先に積む）。
+// K-642「丸い選択・四角い選択の共通の部品（印を字の 1 行目の真ん中にそろえる）と、ずれと直書きを機械で止める」の試験
+//   （実 Chrome と、ファイル・検査の道具を読む試験・実装より先に積む）。決まりの正本は ~/.claude/rules/common/design-system.md §9。
 //   形（実装の役が作る）：components/k/choice.tsx の Checkbox・Radio・RadioGroup。label が印（ネイティブの input）を包み、
 //     印は字の 1 行目の高さの箱の縦の真ん中に置く（字が 2 行以上でも 1 行目）。大きさと間は正本のトークン（DESIGN-kaname.md の choice・choice-box）。
-//     画面の .tsx（apps/web の app・components・features）は、ネイティブの丸・四角を直に書かず、この部品だけを使う（例外は下の RAW_OK の 3 つ・理由つき）。
-//   ずれの測り方は tests/_lib/choice-align.mjs の 1 か所（下絵の頁の作り手も同じ物を読む）。上限は 1px。
-//   見本：/dev/k/choice（部品の見本・この葉が作る）と、開発用の置き場 /dev/mock/<流れ>/ の全部の状態（流れのフォルダはファイルから拾うので、
-//     後から段のモックが入っても自動で測る）。
+//   直書きの検査：scripts/ci/choice_direct_gate.py（visual-fidelity の写し）と根の choice-gate.json。G47 の段で毎回流す。
+//     使い所の置き換えは K-1309〜K-1314 が受け持つ（この葉は検査の設定が正しく、検査が直書きを見つけることだけを見る）。
+//   ずれの測り方は tests/_lib/choice-align.mjs（visual-fidelity の scripts/choice_align.mjs の写し・整形だけ違う）の 1 か所。上限は 1px。
+//   見本：/dev/k/choice（部品の見本・この葉が作る）。置き場と本番の画面の測りは、受け持ちの表（tests/_lib/choice-leaf.ts）どおり置き換えの葉が持つ。
 //   口は呼ばない（網の手前で 599）。本人の Bridge（127.0.0.1:38617）にも届かせない（404）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
@@ -21,49 +22,25 @@ import {
   type ChoiceAlignResult,
   type ChoiceEdgeBad,
 } from "../_lib/choice-align.mjs";
+import { FIDELITY, MOCK_FLOWS, MOCK_OWNERS, fidelityOwner, guard, open, runChoiceGate } from "../_lib/choice-leaf";
 import { FIDELITY_STATES } from "../_lib/fidelity-states";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
 const WEB = join(HERE, "../..");
 const GALLERY = "/dev/k/choice";
-const MOCK_DIR = join(WEB, "app/(dev)/dev/mock");
-/** ネイティブの丸・四角を直に書いてよいファイル（部品そのものと、理由つきの 3 つ） */
 const CHOICE_FILE = "apps/web/components/k/choice.tsx";
-const RAW_OK: Record<string, string> = {
-  "apps/web/components/k/theme.tsx":
-    "見た目の切り替えは札の形：丸は視覚から隠し（不透明度 0）、札そのものに印を描く。印と字を横に並べない",
-  "apps/web/components/ui/field.tsx":
-    '前の画面の文字の入力欄：受け取った type を input に渡す（字でない type）。丸・四角を渡す呼び手は、呼び手の type="checkbox" の字で赤になる',
-  "apps/web/app/(dev)/dev/fake-login/page.tsx":
-    "外のサイトのログイン画面の偽物（Bridge の試験の的）。Kaname の部品を使わない",
-};
+/** 直書きしてよい例外（部品のほか・理由つき） */
+const EXCEPTIONS = [
+  "apps/web/app/(dev)/dev/fake-login/page.tsx",
+  "apps/web/components/k/theme.tsx",
+  "apps/web/components/ui/field.tsx",
+];
+const LEAVES = ["K-1309", "K-1310", "K-1311", "K-1312", "K-1313", "K-1314"];
 
-function walk(dir: string, ext: RegExp, out: string[] = []): string[] {
-  for (const n of readdirSync(dir)) {
-    if (n === "node_modules" || n.startsWith(".")) continue;
-    const p = join(dir, n);
-    if (statSync(p).isDirectory()) walk(p, ext, out);
-    else if (ext.test(n)) out.push(p);
-  }
-  return out;
-}
-const rel = (p: string) => p.slice(ROOT.length + 1);
 const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const runPy = (args: string[]) =>
   execFileSync("python3", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 300_000 });
-/** ネイティブの丸・四角・その役目を直に書いた所。4 つの形を数える：
- *   ・type="checkbox" / type={"radio"} / role="checkbox"（属性の字）
- *   ・type: "checkbox"（{...{ type: "radio" }} や createElement の props の形）
- *   ・<input … type={変数}>（字でない type。何の形の input か読めないので赤に倒す）
- *   ・外の部品の丸・四角（@base-ui/react の checkbox・checkbox-group・radio・radio-group・switch）の import */
-const RAW = [
-  /\b(?:type|role)=\{?\s*["'`](?:checkbox|radio)["'`]\s*\}?/g,
-  /\btype\s*:\s*["'`](?:checkbox|radio)["'`]/g,
-  /<input\b(?:[^>]|=>)*?\btype=\{(?!\s*["'`])/g,
-  /from\s+["']@base-ui\/react\/(?:checkbox|checkbox-group|radio|radio-group|switch)["']/g,
-];
-const rawCount = (src: string) => RAW.reduce((n, rx) => n + [...src.matchAll(rx)].length, 0);
 
 /** 正本の components の部品の 1 つの値（例 choice-box の width） */
 function designValue(part: string, key: string): string {
@@ -75,37 +52,97 @@ function designValue(part: string, key: string): string {
   return v![1]!.trim();
 }
 
-async function guard(page: Page) {
-  await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
-  await page.route(/\/api\//, (route) => route.fulfill({ status: 599, body: "見本は口を呼ばない" }));
-}
-async function open(page: Page, path: string, width: number) {
-  await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
-  const res = await page.goto(path);
-  expect(res?.status(), `${path} を開けない`).toBe(200);
-  await page.locator("main").first().waitFor({ state: "visible" });
-  await page.evaluate(() => document.fonts.ready);
-}
 const fail = (r: ChoiceAlignResult, where: string) => choiceAlignLines(r, where).join("\n");
 const gallery = (page: Page) => page.getByRole("main");
 
-// ---- ファイル：部品だけを使う・正本とトークン・見た目の検査 ----
+// ---- ファイル：直書きの検査・部品の入口・正本とトークン・見た目の検査 ----
 
-test("K642-SRC-001 画面の .tsx（apps/web の app・components・features・注を除く）で、ネイティブの丸・四角を直に書いたファイル（type か role が checkbox・radio の字・type: の形・字でない type の input・外の部品の丸・四角の import）は、部品 components/k/choice.tsx と理由つきの例外（theme.tsx・components/ui/field.tsx・dev の fake-login）だけ。部品は丸と四角の両方を書き、例外はどれも今も直に書いている（使われなくなった例外を残さない）", () => {
-  const files = ["app", "components", "features"].flatMap((d) => walk(join(WEB, d), /\.tsx?$/));
-  const hits = new Map<string, number>();
-  for (const f of files) {
-    const n = rawCount(noComments(readFileSync(f, "utf8")));
-    if (n) hits.set(rel(f), n);
-  }
-  expect(files.length, "読む .tsx が 1 つも無い").toBeGreaterThan(100);
-  const extra = [...hits.keys()].filter((f) => f !== CHOICE_FILE && !(f in RAW_OK));
-  expect(extra, `部品を使わずに丸・四角を直に書いている：\n${extra.join("\n")}`).toEqual([]);
+test("K642-SRC-001 直書きの検査の設定：根の choice-gate.json が読むのは apps/web の app・components・features の .tsx と .ts、部品は components/k/choice.tsx だけ、例外は理由つきの 3 つ（dev の fake-login・components/k/theme.tsx・components/ui/field.tsx）だけで、下限 min_files は 100。scripts/ci/choice_direct_gate.py --json を流すと設定の誤りが 0 件（部品が丸と四角の両方を書き、どの例外も今も直に書いている）・読んだファイルが 100 より多い", () => {
+  const cfg = JSON.parse(readFileSync(join(ROOT, "choice-gate.json"), "utf8")) as {
+    roots: string[];
+    extensions: string[];
+    component_files: string[];
+    exceptions: { path: string; reason: string }[];
+    min_files: number;
+  };
+  expect([...cfg.roots].sort()).toEqual(["apps/web/app", "apps/web/components", "apps/web/features"]);
+  expect([...cfg.extensions].sort()).toEqual([".ts", ".tsx"]);
+  expect(cfg.component_files).toEqual([CHOICE_FILE]);
+  expect(cfg.exceptions.map((e) => e.path).sort()).toEqual(EXCEPTIONS);
+  for (const e of cfg.exceptions) expect(e.reason.trim().length, `${e.path} の理由`).toBeGreaterThan(10);
+  expect(cfg.min_files).toBe(100);
+  const r = runChoiceGate();
+  expect(r.result, r.out).not.toBeNull();
+  expect(r.result!.errors, r.out).toEqual([]);
+  expect(r.result!.files).toBeGreaterThan(100);
   const src = noComments(readFileSync(join(ROOT, CHOICE_FILE), "utf8"));
   expect(src).toMatch(/["'`]checkbox["'`]/);
   expect(src).toMatch(/["'`]radio["'`]/);
-  for (const f of Object.keys(RAW_OK))
-    expect(hits.get(f) ?? 0, `${f} は例外に載っているのに直に書いていない`).toBeGreaterThan(0);
+});
+
+test('K642-SRC-003 直書きの検査が本当に見つける（作り物の木で）：type="radio"・role="checkbox"・type: "checkbox"・字でない type の input・@base-ui/react/checkbox の import を書いたファイルは、5 か所とも「直に書いた」に出て終わり方 1。注の中の type="checkbox" は数えない。設定が無い木は終わり方 2。部品と理由つきの例外だけの木は終わり方 0', () => {
+  const tmp = mkdtempSync(join(tmpdir(), "k642-gate-"));
+  try {
+    const put = (rel: string, body: string) => {
+      mkdirSync(dirname(join(tmp, rel)), { recursive: true });
+      writeFileSync(join(tmp, rel), body);
+    };
+    const gate = (root: string) =>
+      spawnSync("python3", [join(ROOT, "scripts/ci/choice_direct_gate.py"), "--root", root, "--json"], {
+        encoding: "utf8",
+      });
+    expect(gate(tmp).status, "設定が無い木").toBe(2);
+    const cfg = {
+      roots: ["src"],
+      extensions: [".tsx"],
+      component_files: ["src/choice.tsx"],
+      exceptions: [{ path: "src/theme.tsx", reason: "見た目の切り替えの札（印と字を並べない）" }],
+      forbidden_imports: ["from\\s+[\"']@base-ui/react/(?:checkbox|radio)[\"']"],
+      min_files: 1,
+    };
+    writeFileSync(join(tmp, "choice-gate.json"), JSON.stringify(cfg));
+    put("src/choice.tsx", 'export const A = () => <><input type="checkbox" /><input type="radio" /></>;\n');
+    put("src/theme.tsx", 'export const T = () => <input type="radio" />;\n');
+    put("src/ok.tsx", '// <input type="checkbox" /> は注\nexport const O = () => <b />;\n');
+    const clean = gate(tmp);
+    expect(clean.status, clean.stdout).toBe(0);
+    put(
+      "src/bad.tsx",
+      [
+        'import { Checkbox } from "@base-ui/react/checkbox";',
+        'export const B = () => <><input type="radio" /><div role="checkbox" /></>;',
+        'export const C = { type: "checkbox" };',
+        "export const D = ({ t }: { t: string }) => <input type={t} />;",
+        "",
+      ].join("\n"),
+    );
+    const red = gate(tmp);
+    expect(red.status, red.stdout).toBe(1);
+    const out = JSON.parse(red.stdout) as { direct: string[] };
+    expect(
+      out.direct.filter((d) => d.startsWith("src/bad.tsx:")),
+      red.stdout,
+    ).toHaveLength(5);
+    expect(
+      out.direct.some((d) => d.startsWith("src/ok.tsx:")),
+      "注の中は数えない",
+    ).toBe(false);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("K642-CI-001 直書きの検査が CI から毎回流れる：scripts/ci/g47.d/K-642.txt に 1 行「python3 scripts/ci/choice_direct_gate.py --root .」があり、作り手で作り直した CI の定義（.github/workflows/v3-gate.yml）の G47 の段の run にその命令が入っている", () => {
+  const line = "python3 scripts/ci/choice_direct_gate.py --root .";
+  const list = readFileSync(join(ROOT, "scripts/ci/g47.d/K-642.txt"), "utf8")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  expect(list).toContain(line);
+  const wf = readFileSync(join(ROOT, ".github/workflows/v3-gate.yml"), "utf8");
+  const g47 = wf.split(/\n\s*- name: /).find((s) => s.startsWith('"G47 '));
+  expect(g47, "CI の定義に G47 の段が無い").toBeTruthy();
+  expect(g47).toContain(line);
 });
 
 test("K642-SRC-002 部品の入口 components/k/index.ts が Checkbox・Radio・RadioGroup を ./choice から出す。choice.tsx は label が印（input）を包み、label のクラスに k-choice、印のクラスに k-choice-input を持つ", () => {
@@ -343,112 +380,22 @@ test(`K642-UI-004 押せない形（${GALLERY}・幅 1440）：四角「押せ�
   expect(Number(look.opacity)).toBeCloseTo(Number(look.token), 3);
 });
 
-// ---- 実ブラウザ：開発用の置き場の全部の状態（どの画面のどの選択でも自動で拾う） ----
+// ---- 受け持ちの表：置き場の流れと突き合わせの組は、どれも置き換えの葉のどれかが測る ----
 
-const MOCK_FLOWS = existsSync(MOCK_DIR)
-  ? readdirSync(MOCK_DIR)
-      .filter((d) => existsSync(join(MOCK_DIR, d, "page.tsx")))
-      .sort()
-  : [];
-
-test("K642-UI-005 置き場の流れのフォルダを拾える（app/(dev)/dev/mock の下に page.tsx を持つフォルダが 1 つ以上・f3-pc と f6 を含む）", () => {
+test("K642-UI-005 置き場の流れ（app/(dev)/dev/mock の下に page.tsx を持つフォルダ）が 1 つ以上で、どの流れにも測る葉（tests/_lib/choice-leaf.ts の MOCK_OWNERS・K-1309〜K-1314 のどれか）があり、表に載った流れはどれもフォルダが在る（受け持ちの無い流れを残さない・無い流れを表に残さない）", () => {
   expect(MOCK_FLOWS.length).toBeGreaterThan(0);
-  expect(MOCK_FLOWS).toEqual(expect.arrayContaining(["f3-pc", "f6"]));
+  const orphan = MOCK_FLOWS.filter((f) => !(f in MOCK_OWNERS));
+  expect(orphan, `測る葉の無い置き場の流れ：${orphan.join("・")}`).toEqual([]);
+  const gone = Object.keys(MOCK_OWNERS).filter((f) => !MOCK_FLOWS.includes(f));
+  expect(gone, `フォルダの無い流れが表に残っている：${gone.join("・")}`).toEqual([]);
+  for (const o of Object.values(MOCK_OWNERS)) expect(LEAVES).toContain(o);
 });
 
-for (const flow of MOCK_FLOWS) {
-  test(`K642-UI-006 置き場 /dev/mock/${flow} の全部の状態（索引のリンクの先）：幅 1440 と 375 で、どの選択の印も字の 1 行目の真ん中から ${CHOICE_ALIGN_LIMIT_PX}px 以内（測った数を注記に出す）`, async ({
-    page,
-  }) => {
-    test.setTimeout(600_000);
-    await guard(page);
-    await open(page, `/dev/mock/${flow}`, 1440);
-    const hrefs = await page
-      .locator(`a[href^="/dev/mock/${flow}/"]`)
-      .evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute("href") ?? ""))]);
-    const states = hrefs.filter((h) => new RegExp(`^/dev/mock/${flow}/[^/?#]+$`).test(h)).sort();
-    expect(states.length, `/dev/mock/${flow} の索引に状態のリンクが無い`).toBeGreaterThan(0);
-    const bad: string[] = [];
-    let measured = 0;
-    for (const s of states) {
-      for (const w of [1440, 375]) {
-        if (w === 1440) await open(page, s, w);
-        else await page.setViewportSize({ width: 375, height: 812 });
-        const r = await choiceAlignOf(page);
-        measured += r.measured;
-        if (r.bad.length) bad.push(...choiceAlignLines(r, `${s}@${w}`));
-      }
-    }
-    test.info().annotations.push({ type: "測った印", description: `${states.length} 状態・${measured} 個` });
-    expect(bad, bad.join("\n")).toEqual([]);
-  });
-}
-
-test(`K642-UI-007 部品を使った本物の選択が置き場で測れる：/dev/mock/f3-pc/pc-browser-pick の「AI が使うブラウザ」の丸 3 個と /dev/mock/f6/dec-add の「どこまで効かせる」の丸 2 個が、どれも部品（label.k-choice）の中にあり、字の 1 行目の真ん中から ${CHOICE_ALIGN_LIMIT_PX}px 以内（幅 1440）`, async ({
-  page,
-}) => {
-  await guard(page);
-  for (const [path, group, n] of [
-    ["/dev/mock/f3-pc/pc-browser-pick", "AI が使うブラウザ", 3],
-    ["/dev/mock/f6/dec-add", "どこまで効かせる", 2],
-  ] as const) {
-    await open(page, path, 1440);
-    const radios = page.getByRole("group", { name: group, exact: true }).first().getByRole("radio");
-    await expect(radios).toHaveCount(n);
-    for (const el of await radios.all()) {
-      expect(
-        await el.evaluate((x) => x.closest("label")?.classList.contains("k-choice") ?? false),
-        `${path} の丸が部品の外`,
-      ).toBe(true);
-    }
-    const r = await choiceAlignOf(page);
-    const ours = r.rows.filter((x) => x.where.startsWith("radio"));
-    expect(ours.length, fail(r, path)).toBeGreaterThanOrEqual(n);
-    expect(r.bad, fail(r, path)).toEqual([]);
+test("K642-UI-008 本番の画面の組（04_design/fidelity.json の入れた組）が 1 つ以上で、consent-terms と return-modal を含み、どの組も画面を整える道具（FIDELITY_STATES）と測る葉（fidelityOwner・K-1309 か K-1311）を持つ", () => {
+  expect(FIDELITY.length).toBeGreaterThan(0);
+  expect(FIDELITY.map((g) => g.id)).toEqual(expect.arrayContaining(["consent-terms", "return-modal"]));
+  for (const g of FIDELITY) {
+    expect(FIDELITY_STATES[g.state], `${g.id} の state ${g.state}`).toBeTruthy();
+    expect(["K-1309", "K-1311"]).toContain(fidelityOwner(g.id));
   }
 });
-
-// ---- 実ブラウザ：本番の画面（見た目の突き合わせに入れた組の状態） ----
-//   04_design/fidelity.json の入れた組（enrolled）の画面を、突き合わせと同じ道具（FIDELITY_STATES）で整えて測る。
-//   組はファイルから拾うので、後から組が入っても自動で測る。所ごとの CSS が残る本番の文脈（同意・小窓・表）で、印と字がそろうかを見る
-
-interface FidelityGroup {
-  id: string;
-  app: string;
-  state: string;
-  widths: number[];
-  enrolled: boolean;
-}
-const FIDELITY = (
-  JSON.parse(readFileSync(join(ROOT, "04_design/fidelity.json"), "utf8")) as { groups: FidelityGroup[] }
-).groups.filter((g) => g.enrolled);
-/** 本物の選択が必ず在る組と、測れる印の下の数（同意のチェック 1・完了の小窓の実施事項と確かめ・差し戻しの小窓の丸 2 と四角 1） */
-const MUST: Record<string, number> = { "consent-terms": 1, "complete-modal": 2, "return-modal": 3 };
-
-test("K642-UI-008 本番の画面の組を拾える：fidelity.json の入れた組が 1 つ以上で、consent-terms・complete-modal・return-modal を含み、どれも画面を整える道具を持つ", () => {
-  expect(FIDELITY.length).toBeGreaterThan(0);
-  expect(FIDELITY.map((g) => g.id)).toEqual(expect.arrayContaining(Object.keys(MUST)));
-  for (const g of FIDELITY) expect(FIDELITY_STATES[g.state], `${g.id} の state ${g.state}`).toBeTruthy();
-});
-
-for (const g of FIDELITY) {
-  const wide = Math.max(...g.widths);
-  const narrow = Math.min(...g.widths);
-  test(`K642-UI-009 本番の画面 ${g.id}（${g.app}）：組の幅の広い方（${wide}）と狭い方（${narrow}）で、どの選択の印も字の 1 行目の真ん中から ${CHOICE_ALIGN_LIMIT_PX}px 以内${g.id in MUST ? `。字のある印を ${MUST[g.id]} 個以上測る` : ""}`, async ({
-    browser,
-  }) => {
-    const page = await browser.newPage({ viewport: { width: wide, height: 1000 }, colorScheme: "light" });
-    await FIDELITY_STATES[g.state]!(page, g.app);
-    const bad: string[] = [];
-    let least = Number.POSITIVE_INFINITY;
-    for (const w of wide === narrow ? [wide] : [wide, narrow]) {
-      await page.setViewportSize({ width: w, height: 1000 });
-      const r = await choiceAlignOf(page);
-      least = Math.min(least, r.measured);
-      if (r.bad.length) bad.push(...choiceAlignLines(r, `${g.id}@${w}`));
-    }
-    await page.close();
-    expect(bad, bad.join("\n")).toEqual([]);
-    if (g.id in MUST) expect(least, `${g.id} で測った印が少ない`).toBeGreaterThanOrEqual(MUST[g.id]!);
-  });
-}

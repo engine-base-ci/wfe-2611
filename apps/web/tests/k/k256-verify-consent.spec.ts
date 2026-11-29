@@ -204,7 +204,7 @@ test("K256-UI-006 同意のチェック：label（13px）がチェックを包�
   const b = (await box.boundingBox())!;
   const t = await label.evaluate((e) => {
     const r = document.createRange();
-    // 字は label の中の最初の見えている字（K-642 の部品では字の span の中・直の子とは限らない）
+    // 字は label の中の最初の見えている字（共通の部品 K-642 では字の span の中・直の子とは限らない・K-1309 で替えた）
     const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
     let text = walker.nextNode();
     while (text && !text.textContent?.trim()) text = walker.nextNode();

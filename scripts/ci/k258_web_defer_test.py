@@ -181,8 +181,9 @@ class Builder(unittest.TestCase):
 class FlowConfig(unittest.TestCase):
     def test_K258_CI_010_ticket_flow_defers_web_rows(self):
         ci = (yaml.safe_load(FLOW_CFG.read_text(encoding="utf-8")) or {}).get("ci") or {}
-        self.assertIs(ci.get("web_defer"), True, "チケットの CI は画面の行を後回しにする（ci.py が web=defer を渡す）")
-        self.assertEqual(ci.get("web_rows"), "-UI-", "後回しにする行は行 ID に -UI- を含む行")
+        # K-1308 から：チケットごとの CI は流さないので、画面の行を後回しにする設定（ci.web_defer）は無い（2026-11-24 決める人）
+        self.assertNotIn("web_defer", ci, "無くなった設定 ci.web_defer が残っている")
+        self.assertEqual(ci.get("web_rows"), "-UI-", "画面を持つチケットを見分ける行 ID の印（start が読む）は残る")
         inputs = ci.get("inputs") or {}
         self.assertEqual(inputs.get("web"), "web", "入力の名前 web を CI の定義の入力 web に渡す")
         for k in ("scope", "ticket", "base"):

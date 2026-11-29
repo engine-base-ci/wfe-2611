@@ -334,7 +334,7 @@ export const PARENT_PAIRS: FidelityPair[] = [
   ["none", ".k-f4-par-none", ["x", "width", ...TEXT]],
   ["note", ".k-f4-par-note", ["x", "width", ...TEXT]],
   ["callout", ".k-dialog .k-callout", ["x", "width", "background-color", ...TEXT]],
-  ["check", ".k-dialog .k-dialog-check", ["x", "height", "font-size", "texts"]],
+  ["check", ".k-dialog .k-choice", ["x", "height", "font-size", "texts"]], // 四角の行は共通の部品の label.k-choice（K-1310 で .k-dialog-check から替えた）
   ["btn", ".k-dialog button[data-variant]", CTRL],
 ].map(([role, sel, props]) => ({
   name: String(role),

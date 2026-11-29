@@ -101,7 +101,10 @@ test("K943-MK-005 利用者の側は顧客の外枠（components/k の Shell）�
   const all = [render, ...PARTS.flatMap((d) => sources(d).map((p) => strip(read(p))))].join("\n");
   expect(all, "運営の部品を読んでいる").not.toMatch(/features\/F12\/ops2?\//);
   expect(strip(read(join(F12, "billing/views.tsx")))).toMatch(/from "@\/features\/F12\/shared\/resp-table"/);
-  expect(strip(read(join(F12, "help/views.tsx")))).toMatch(/import "\.\.\/shared\/choice\.css"/);
+  // 選ぶ欄の並べ方は K-1314 から共通の部品（@/components/k の Checkbox・Radio・RadioGroup・K-642）。shared/choice.css は消した
+  const help = strip(read(join(F12, "help/views.tsx")));
+  expect(help).not.toMatch(/shared\/choice\.css/);
+  expect(help).toMatch(/import\s*\{[^}]*\b(?:Checkbox|Radio|RadioGroup)\b[^}]*\}\s*from\s*"@\/components\/k"/);
 });
 
 test("K943-RT-001 道の一覧に /dev/mock/f12-user と /dev/mock/f12-user/:id が在る（機械生成 scripts/ci/gen_built_routes.py）", () => {
