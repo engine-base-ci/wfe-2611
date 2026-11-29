@@ -1,0 +1,6 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1357-count-wait.test.ts": "字の検査が apps/web/tests の k317-login-passkey.spec.ts・k446-duplicate.spec.ts などを readFileSync で字として読む。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1357",
+  "apps/web/test/_lib/count-wait.ts": "字の検査の道具が apps/web/tests の *.spec.ts を readdirSync・readFileSync で字として読み、数を待ってから替えるかを数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1357"
+ }
+}
