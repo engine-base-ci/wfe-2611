@@ -13,6 +13,7 @@
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import { admin } from "../_lib/api";
 import { lastBeatAgo } from "../_lib/clock";
 import {
@@ -41,7 +42,7 @@ test.afterAll(() => box.close());
 //   CI の台は VM が同時に走るので、設定の 60 秒ではなく 120 秒（手元の最大の 3 倍を切り上げ）。1 つの確かめの待ちは設定の 15 秒のまま
 test.describe.configure({ timeout: 120_000 });
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context, 64);
 });
 /** 立てた試験の PC は筋の終わりに必ず閉じる（自分で立てた分だけ・G-10） */

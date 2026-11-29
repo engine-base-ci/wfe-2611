@@ -6,6 +6,7 @@
 //   固定の待ちは置かない。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import { AI, approvalsOf, delegatedMark, runsOf, ticketState, workOf, type Job, type PcWork } from "../_lib/f5-flow";
 import {
   approvalsBadge,
@@ -32,7 +33,7 @@ test.beforeAll(() => box.open());
 test.afterAll(() => box.close());
 test.describe.configure({ timeout: 120_000 });
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context, 97);
 });
 const pcs: TestPc[] = [];

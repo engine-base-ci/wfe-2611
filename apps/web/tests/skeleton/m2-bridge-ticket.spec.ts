@@ -7,6 +7,7 @@
 //   ★前提：CI の web の組の G59 と同じ（API を試験の受け箱へ・画面は 127.0.0.1:3124・この PC の口 38617 が空いている）
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 import { expect, test, type Page } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import { API, admin } from "../_lib/api";
 import { elapsePairingCodes, lastBeatAgo } from "../_lib/clock";
 import { Mailbox } from "../_lib/mailbox";
@@ -18,7 +19,7 @@ const box = new Mailbox();
 test.beforeAll(() => box.open());
 test.afterAll(() => box.close());
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context);
 });
 /** 開いた PC は筋の終わりに必ず閉じる（この PC の口 38617 を次の筋に残さない・G-10） */

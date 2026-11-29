@@ -7,6 +7,7 @@
 //   ★前提：CI の web の組の G59 と同じ（API を試験の受け箱へ・画面は BASE_URL）。★組の葉が全部入った後に初めて流れる（この葉の CI だけがこの試験を選ぶ）。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import {
   BAND_TITLE,
   addField,
@@ -55,7 +56,7 @@ test.afterAll(() => box.close());
 // 1 本の上限：登録（画面とメール）・準備・画面の行き来が 1 本に 8〜15 回。CI の台は VM が同時に走るので 150 秒
 test.describe.configure({ timeout: 150_000 });
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context, 70);
 });
 

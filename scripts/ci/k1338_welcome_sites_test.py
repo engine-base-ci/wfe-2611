@@ -51,14 +51,14 @@ class WelcomeSitesTest(unittest.TestCase):
         self.assertEqual(sorted(re.findall(r"@keyframes\s+([\w-]+)", gen)), sorted(GEN_NAMES))
 
     def test_K1338_SITE_002_reads_only_allowed_no_test_branch(self) -> None:
-        """読む物は決めた物だけ・口を直に呼ばない・k-welcome と frameOf と SHELL_KEY と巡の切れ目を使い、試験用の分かれ道が無い"""
+        """読む物は決めた物だけ・口を直に呼ばない・2 つの記録（k-welcome と k-welcome-setup）と frameOf と SHELL_KEY と巡の切れ目を使い、試験用の分かれ道が無い"""
         raw = TSX.read_text(encoding="utf-8")
         t = strip_comments(raw)
         specs = set(re.findall(r"""^\s*import[^"']*["']([^"']+)["']""", raw, flags=re.M))
         self.assertTrue(specs)
         self.assertLessEqual(specs, ALLOWED, specs - ALLOWED)
         self.assertNotRegex(t, r"\bcall\(|\bfetch\(")
-        for w in ("k-welcome", "frameOf", "SHELL_KEY"):
+        for w in ("k-welcome", "k-welcome-setup", "frameOf", "SHELL_KEY"):
             self.assertIn(w, t, w)
         self.assertRegex(t, r"animationiteration|onAnimationIteration")
         for bad in ("localStorage", "sessionStorage", "devClient", "KANAME_DEV_PAGES"):
@@ -72,7 +72,7 @@ class WelcomeSitesTest(unittest.TestCase):
         self.assertEqual(hits, [])
 
     def test_K1338_SITE_004_test_mark_matches_product_record_and_ci_wiring(self) -> None:
-        """設定 3 つが welcome-seen を storageState に渡す。印の cookie の名前と値は製品と同じ。G65 の置き場に 1 行"""
+        """設定 3 つが welcome-seen を storageState に渡す。印の cookie 2 つの名前と値は製品と同じ。G65 の置き場に 1 行"""
         for c in CONFIGS:
             s = c.read_text(encoding="utf-8")
             self.assertRegex(s, r"""from\s+["'][./\w-]*welcome-seen["']""", c.name)
@@ -84,8 +84,29 @@ class WelcomeSitesTest(unittest.TestCase):
         self.assertEqual((name, value), ("k-welcome", "shown"))
         self.assertIn(f"{name}=", tsx)
         self.assertIn(value, tsx)
+        sname = re.search(r'WELCOME_SETUP_COOKIE\s*=\s*"([^"]+)"', seen).group(1)
+        svalue = re.search(r'WELCOME_SETUP_DONE\s*=\s*"([^"]+)"', seen).group(1)
+        self.assertEqual((sname, svalue), ("k-welcome-setup", "done"))
+        self.assertIn(f"{sname}=", tsx)
+        self.assertIn(svalue, tsx)
         g = ROOT / "scripts" / "ci" / "g65.d" / "K-1338.txt"
         self.assertEqual(g.read_text(encoding="utf-8").strip().splitlines(), ["python3 scripts/ci/k1338_welcome_sites_test.py"])
+
+    def test_K1338_SITE_005_prior_tests_keep_the_mark_after_clearing_cookies(self) -> None:
+        """試験の中で cookie を全部消す所は、消した後に印を置き直す道具（clearCookiesKeepWelcome）だけを使う（素の clearCookies() が 0）"""
+        hits, kept = [], 0
+        for base in (WEB / "tests", ROOT / "apps" / "e2e"):
+            for p in [*base.rglob("*.ts")]:
+                if "node_modules" in p.parts or p == SEEN:
+                    continue
+                t = strip_comments(p.read_text(encoding="utf-8"))
+                if re.search(r"\.clearCookies\(", t):
+                    hits.append(p.relative_to(ROOT).as_posix())
+                kept += len(re.findall(r"\bclearCookiesKeepWelcome\(context", t))
+        self.assertEqual(hits, [])
+        self.assertGreaterEqual(kept, 19)   # 切る段で替えた apps/web/tests/skeleton の 19 本（何も読まずに緑にしない）
+        seen = SEEN.read_text(encoding="utf-8")
+        self.assertRegex(seen, r"clearCookies\(\)[\s\S]*addCookies\(welcomeSeenState\(")
 
 
 if __name__ == "__main__":

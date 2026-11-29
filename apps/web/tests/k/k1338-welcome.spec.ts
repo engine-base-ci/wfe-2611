@@ -2,14 +2,18 @@
 //   決める人の答え：動きは繰り返す（da5fda1df835）・出すのは はじめの設定の最初の画面 と アプリを開くたび（c5f1db4803bf）・
 //   開くたびは ブラウザで新しく開いたとき・準備ができるまで繰り返して自動で閉じる・最低 1 周・［飛ばす］ですぐ閉じる・はじめの設定は［始める］か［飛ばす］（c8587d69883d）。
 //   「見た」の記録は cookie k-welcome=shown。試験と通しでは設定の保存状態がこの cookie を置く（tests/_lib/welcome-seen.ts）ので、ここでは外して開く。
-//   1 巡の長さは作り手が書く --k-brand-welcome-cycle を頁から読む（数を決め打ちしない）。時計は page.clock で進める。固定の待ちは使わない。
+//   1 巡の長さは作り手が書く --k-brand-welcome-cycle を頁から読む（数を決め打ちしない）。固定の待ちは使わない。
+//   巡を進めるのは CSS の動きの時計（document.getAnimations() の currentTime を巡の切れ目の前後へ動かす。Chrome はこのとき animationiteration を出す）。
+//   page.clock は JS の時計（Date・setTimeout・requestAnimationFrame）しか動かさず CSS の動きと animationiteration は進まないので、巡を数える行では使わない。
+//   page.clock を使うのは JS の時計で数える物だけ（動きを減らす設定の閉じ方 UI-011・読み込み中が 3 秒で出る UI-012）。
+//   巡の切れ目は、下の石の k-brand-welcome-roll の animationiteration を試験が足した聞き手で数え、閉じた時の数も残す（watchCycles）
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1338.md の表と 1 対 1
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { mock as mockPc } from "./claude-code-mock";
 import { mockShell } from "./f7-shell-mock";
 import { mockList, open } from "./list-mock";
 import { local, mockOps, signInOps } from "./ops-mock";
-import { WELCOME_COOKIE, WELCOME_SEEN, welcomeSeenState } from "../_lib/welcome-seen";
+import { WELCOME_COOKIE, WELCOME_SEEN, WELCOME_SETUP_COOKIE, WELCOME_SETUP_DONE, welcomeSeenState } from "../_lib/welcome-seen";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -26,6 +30,44 @@ async function cycleMs(page: Page): Promise<number> {
 }
 const seen = async (page: Page) =>
   (await page.context().cookies()).some((c) => c.name === WELCOME_COOKIE && c.value === WELCOME_SEEN);
+const setupDone = async (page: Page) =>
+  (await page.context().cookies()).some((c) => c.name === WELCOME_SETUP_COOKIE && c.value === WELCOME_SETUP_DONE);
+
+type Win = Window & { __kIter?: number; __kCloseIter?: number | null; __kOpen?: boolean; __kWatch?: boolean };
+/** 頁を開く前に置く：下の石の k-brand-welcome-roll の巡の切れ目を数え（__kIter）、ようこそが消えた時の数を残す（__kCloseIter） */
+async function watchCycles(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as Win;
+    if (w.__kWatch) return; // 同じ頁に 2 回置いても聞き手は 1 つ（UI-017 は openApp と openSetup の両方を通る）
+    w.__kWatch = true;
+    w.__kIter = 0;
+    w.__kCloseIter = null;
+    w.__kOpen = false;
+    document.addEventListener(
+      "animationiteration",
+      (e) => {
+        if (e.animationName === "k-brand-welcome-roll") w.__kIter = (w.__kIter ?? 0) + 1;
+      },
+      true,
+    );
+    new MutationObserver(() => {
+      const open = !!document.querySelector('[role="dialog"][aria-label="Kaname へようこそ"]');
+      if (open) w.__kOpen = true;
+      else if (w.__kOpen && w.__kCloseIter === null) w.__kCloseIter = w.__kIter ?? 0;
+    }).observe(document, { childList: true, subtree: true });
+  });
+}
+const iters = (page: Page) => page.evaluate(() => (window as Win).__kIter ?? 0);
+const closeIter = (page: Page) => page.evaluate(() => (window as Win).__kCloseIter ?? null);
+/** ようこその中の動き全部（石 3 つと名前・同じ 1 巡で同時に始まる）の currentTime を ms にそろえ、動きの事件が届くまで 2 こま待つ */
+async function seek(page: Page, ms: number) {
+  await welcome(page).evaluate((el, t) => {
+    for (const a of el.getAnimations({ subtree: true })) a.currentTime = t;
+  }, ms);
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+}
+/** 巡の切れ目の手前の余白（走っている間に本物の時間で切れ目を越えないだけ空ける） */
+const before = (c: number) => Math.min(1500, c / 3);
 const parts = (page: Page) =>
   welcome(page).evaluate((el) => {
     const one = (e: Element) => {
@@ -46,17 +88,25 @@ const parts = (page: Page) =>
     };
   });
 
-/** 社内の画面を開く。shell は外枠の口の答え方（"now" すぐ・"hold" 答えない・関数 好きな時に答える） */
-async function openApp(page: Page, path = "/tickets", o: { shell?: "now" | "hold"; width?: number; list?: "hold" } = {}) {
-  await page.clock.install({ time: new Date("2026-11-29T09:00:00+09:00") });
+/** 社内の画面を開く。shell は外枠の口の答え方（"now" すぐ・"hold" answer() まで答えない）。clock は JS の時計を入れる（数える行だけ）。
+ *  ready は外枠の口が答えた（＝準備ができた）ときに解ける */
+async function openApp(
+  page: Page,
+  path = "/tickets",
+  o: { shell?: "now" | "hold"; width?: number; list?: "hold"; clock?: boolean } = {},
+) {
+  if (o.clock) await page.clock.install({ time: new Date("2026-11-29T09:00:00+09:00") });
+  await watchCycles(page);
   await mockList(page, o.list === "hold" ? { list: () => new Promise(() => {}) } : {});
   await mockShell(page, { approvals: 1 });
   let answer: () => void = () => {};
   if (o.shell === "hold")
     await page.route(/\/api\/v1\/shell(\?|$)/, (route: Route) => new Promise<void>((res) => (answer = () => res(route.fallback()))));
+  const ready = page.waitForResponse(/\/api\/v1\/shell(\?|$)/);
+  ready.catch(() => {}); // 答えないまま終わる行（hold）で、待たない約束が試験の外の誤りにならない。待つ行は await で誤りを受ける
   await open(page, path, o.width ?? 1440);
   await expect(welcome(page)).toHaveCount(1);
-  return { answer: () => answer() };
+  return { answer: () => answer(), ready };
 }
 
 test("K1338-UI-001 印なしで /tickets：ようこそが 1 つ・石 3 つ（上がミント）・名前の線 1 つ・［飛ばす］だけ・焦点は［飛ばす］", async ({ page }) => {
@@ -70,13 +120,16 @@ test("K1338-UI-001 印なしで /tickets：ようこそが 1 つ・石 3 つ（�
   await expect(btn(page, "飛ばす")).toBeFocused();
 });
 
-test("K1338-UI-002 外枠の口がすぐ答える：1 巡の手前ではまだ開き、1 巡を過ぎると閉じて cookie が入り焦点は本文", async ({ page }) => {
-  await openApp(page);
+test("K1338-UI-002 外枠の口がすぐ答える：1 巡目の切れ目の手前ではまだ開き、最初の切れ目で閉じて cookie が入り焦点は本文", async ({ page }) => {
+  const h = await openApp(page);
+  await h.ready;
   const c = await cycleMs(page);
-  await page.clock.runFor(c - 300);
+  await seek(page, c - before(c));
+  expect(await iters(page)).toBe(0);
   await expect(welcome(page)).toHaveCount(1);
-  await page.clock.runFor(600);
-  await expect(welcome(page)).toHaveCount(0);
+  await seek(page, c + 50);
+  await expect(welcome(page)).toHaveCount(0, { timeout: 1000 });
+  expect(await closeIter(page)).toBe(1);
   expect(await seen(page)).toBe(true);
   await expect(page.locator("h1:focus, #k-main:focus")).toHaveCount(1);
 });
@@ -84,22 +137,31 @@ test("K1338-UI-002 外枠の口がすぐ答える：1 巡の手前ではまだ�
 test("K1338-UI-003 外枠の口が答えないまま 3 巡：開いたまま・繰り返しの数は Infinity・下の石は k-brand-welcome-roll で走る", async ({ page }) => {
   await openApp(page, "/tickets", { shell: "hold" });
   const c = await cycleMs(page);
-  await page.clock.runFor(c * 3);
-  await expect(welcome(page)).toHaveCount(1);
+  for (const k of [1, 2, 3]) {
+    await seek(page, c * k + 50);
+    expect(await iters(page)).toBe(k);
+    await expect(welcome(page)).toHaveCount(1);
+  }
   const p = await parts(page);
   const bottom = p.stones.find((s) => !s.top && !s.mid)!;
   expect(bottom.name).toBe("k-brand-welcome-roll");
   expect([...p.stones, ...p.words].every((x) => x.iter === Infinity)).toBe(true);
 });
 
-test("K1338-UI-004 外枠の口を 3 巡目の途中で答えさせる：その巡の切れ目で閉じる", async ({ page }) => {
+test("K1338-UI-004 外枠の口を 3 巡目の途中で答えさせる：答えた所では閉じず、その巡の切れ目（3 つ目）で閉じる", async ({ page }) => {
   const h = await openApp(page, "/tickets", { shell: "hold" });
   const c = await cycleMs(page);
-  await page.clock.runFor(c * 2.5);
+  await seek(page, c + 50);
+  await seek(page, c * 2 + 50);
+  expect(await iters(page)).toBe(2);
   h.answer();
+  await h.ready;
+  await seek(page, c * 3 - before(c));
   await expect(welcome(page)).toHaveCount(1);
-  await page.clock.runFor(c * 0.6);
-  await expect(welcome(page)).toHaveCount(0);
+  expect(await closeIter(page)).toBeNull();
+  await seek(page, c * 3 + 50);
+  await expect(welcome(page)).toHaveCount(0, { timeout: 1000 });
+  expect(await closeIter(page)).toBe(3);
 });
 
 test("K1338-UI-005 開いた直後：下の石だけが k-brand-welcome-roll で動き、中と上の石と名前は見えない", async ({ page }) => {
@@ -128,7 +190,7 @@ test("K1338-UI-006 閉じた後：移っても・読み直しても・同じ端�
 });
 
 async function openSetup(page: Page, path: string, step = 0) {
-  await page.clock.install({ time: new Date("2026-11-29T09:00:00+09:00") });
+  await watchCycles(page);
   await mockPc(page, []);
   await page.route(/\/api\/auth-ext\/setup-state$/, (r) =>
     r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: { step, total: 6 } }) }),
@@ -143,17 +205,37 @@ test("K1338-UI-007 /setup/bridge（from なし・step 0）：［始める］と�
   await expect(btn(page, "始める")).toBeFocused();
   await expect(btn(page, "飛ばす")).toBeVisible();
   const c = await cycleMs(page);
-  await page.clock.runFor(c * 3);
-  await expect(welcome(page)).toHaveCount(1);
+  for (const k of [1, 2, 3]) {
+    await seek(page, c * k + 50);
+    expect(await iters(page)).toBe(k);
+    await expect(welcome(page)).toHaveCount(1);
+  }
   await btn(page, "始める").click();
   await expect(welcome(page)).toHaveCount(0);
   expect(await seen(page)).toBe(true);
+  expect(await setupDone(page)).toBe(true);
 });
 
 test("K1338-UI-008 /setup/bridge?from=…（step 0）：開いたときの形（［始める］が無い）", async ({ page }) => {
   await openSetup(page, "/setup/bridge?from=%2Fsettings%2Fapp");
   await expect(btn(page, "始める")).toHaveCount(0);
   await expect(btn(page, "飛ばす")).toBeVisible();
+});
+
+test("K1338-UI-017 /tickets で開いたときの形を閉じた後、同じブラウザで /setup/bridge（from なし・step 0）：はじめの設定の形が出て、押した後は出ない", async ({ page }) => {
+  await openApp(page);
+  await btn(page, "飛ばす").click();
+  await expect(welcome(page)).toHaveCount(0);
+  expect(await seen(page)).toBe(true);
+  expect(await setupDone(page)).toBe(false);
+  await openSetup(page, "/setup/bridge");
+  await expect(btn(page, "始める")).toBeFocused();
+  await btn(page, "飛ばす").click();
+  await expect(welcome(page)).toHaveCount(0);
+  expect(await setupDone(page)).toBe(true);
+  await page.reload();
+  await expect(page.locator("h1").first()).toBeVisible();
+  await expect(welcome(page)).toHaveCount(0);
 });
 
 test("K1338-UI-009 入っていない /login・/signup と運営の /ops：ようこそが 0・cookie を書かない", async ({ page, baseURL }) => {
@@ -196,7 +278,7 @@ test("K1338-UI-010 入りの印はあるが session の口が答えない /ticke
 
 test("K1338-UI-011 動きを減らす設定：動きが 0 で出来上がりの形・外枠が答えて 1 巡の長さを過ぎると閉じる", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await openApp(page);
+  await openApp(page, "/tickets", { clock: true });
   const p = await parts(page);
   expect([...p.stones, ...p.words].every((x) => x.name === null && x.op === 1)).toBe(true);
   const c = await cycleMs(page);
@@ -205,7 +287,7 @@ test("K1338-UI-011 動きを減らす設定：動きが 0 で出来上がりの�
 });
 
 test("K1338-UI-012 読み込み中とようこそが同じ頁：読み込み中の石は k-brand-loading-lift（1400ms）・ようこその石は k-brand-welcome-*", async ({ page }) => {
-  await openApp(page, "/tickets", { shell: "hold", list: "hold" });
+  await openApp(page, "/tickets", { shell: "hold", list: "hold", clock: true });
   await page.clock.runFor(3100);
   const load = page.locator('[data-state="loading"] .k-brand-loading-stone');
   await expect(load).toHaveCount(3);
