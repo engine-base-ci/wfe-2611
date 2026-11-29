@@ -326,7 +326,7 @@ test("K683-UI-012 必ず守るのページが 2,000 字を超える（口が 409
   await expect(body(page)).toContainText("長い文。");
   await done(page).click();
   await expect(page.locator(READ)).toBeVisible();
-  expect(mk.count("publish")).toBe(2);
+  await expect.poll(() => mk.count("publish")).toBe(2);
   await expect(page.locator(BOX)).toHaveCount(0);
 });
 
@@ -393,10 +393,10 @@ test("K683-UI-016 二度押し：公開の答えを止めた間に「書き終�
   await done(page).click();
   await expectDisabled(done(page));
   await done(page).dispatchEvent("click"); // 押せない形のボタンへの 2 度目のクリック（何も起きない）
-  expect(mk.count("publish")).toBe(1);
+  await expect.poll(() => mk.count("publish")).toBe(1);
   release();
   await expect(page.locator(READ)).toBeVisible();
-  expect(mk.count("publish")).toBe(1);
+  await expect.poll(() => mk.count("publish")).toBe(1);
 });
 
 // ---------------------------------------------------------------- やめる
@@ -429,7 +429,7 @@ test("K683-UI-018 直した公開済みのページで「やめる」：小窓�
     .getByRole("button", { name: "捨てる", exact: true })
     .click();
   await expect(page.locator(READ)).toBeVisible();
-  expect(mk.count("discard")).toBe(1);
+  await expect.poll(() => mk.count("discard")).toBe(1);
   await expect(page.locator(READ)).not.toContainText("捨てる字。");
   await page.reload();
   await expect(page.locator(READ)).toBeVisible();
@@ -448,7 +448,7 @@ test("K683-UI-019 まだ書き終えていない新しいページで「やめ�
   await expect(dlg).toContainText("ページごと消えます");
   await dlg.getByRole("button", { name: "消す", exact: true }).click();
   await expect(page).toHaveURL(/\/knowledge$/);
-  expect(mk.count("discard")).toBe(1);
+  await expect.poll(() => mk.count("discard")).toBe(1);
   await expect(
     page.locator('aside[aria-label="ナレッジの木"]').getByText("書きかけのメモ", { exact: true }),
   ).toHaveCount(0);
@@ -472,7 +472,7 @@ test("K683-UI-020 やめるの失敗：捨てる下書きが無い（409・E-KNW
   mk.pages.get(P_EXPENSE)!.draft = null;
   await dlg.getByRole("button", { name: "捨てる", exact: true }).click();
   await expect(page.locator(READ)).toBeVisible();
-  expect(mk.count("discard")).toBe(2);
+  await expect.poll(() => mk.count("discard")).toBe(2);
 });
 
 // ---------------------------------------------------------------- 開き直し・権限・見た目
@@ -546,7 +546,7 @@ test("K683-UI-024 キーボードだけ：「直す」に焦点して Enter で�
   await done(page).focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(READ)).toBeVisible();
-  expect(mk.count("publish")).toBe(1);
+  await expect.poll(() => mk.count("publish")).toBe(1);
 });
 
 test("K683-UI-025 幅 320・375・768・1024・1440：書いている画面・赤い箱・小窓でも横のはみ出し 0（数値）", async ({

@@ -174,7 +174,7 @@ test("K720-UI-005 足す（1 行の型）：名前だけ入れて「足す」→
   await nameOf(d).fill("　取引先の区分　");
   await goBtn(d).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.count("createField")).toBe(1);
+  await expect.poll(() => mk.count("createField")).toBe(1);
   const c = mk.last("createField")!;
   expect(c.body).toEqual({
     name: "取引先の区分",
@@ -224,8 +224,8 @@ test("K720-UI-007 足したあと：小窓が閉じ・お知らせ「項目「�
   await expect(page.locator(LIST).getByRole("link", { name: /^取引先の区分/ })).toHaveAttribute("aria-current", "true");
   await expect(page.locator(FORM("取引先の区分"))).toBeVisible();
   await expectDisabled(page.getByRole("button", { name: "保存する", exact: true }));
-  expect(mk.count("fields")).toBe(2);
-  expect(mk.count("kinds")).toBe(1);
+  await expect.poll(() => mk.count("fields")).toBe(2);
+  await expect.poll(() => mk.count("kinds")).toBe(1);
   expect(mk.fields.some((f) => f.id === F_NEW)).toBe(true);
 });
 
@@ -275,7 +275,7 @@ test("K720-UI-009 口が 409 E-FMS-001（同じ名前）：名前の欄の下に
   await nameOf(d).fill("備考 2");
   await goBtn(d).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.count("createField")).toBe(2);
+  await expect.poll(() => mk.count("createField")).toBe(2);
 });
 
 test("K720-UI-010 口が 409 E-FMS-004（同じ名前の選ぶ物）：選ぶ物の欄の下に正本の文・選ぶ物は残る", async ({ page }) => {
@@ -288,7 +288,7 @@ test("K720-UI-010 口が 409 E-FMS-004（同じ名前の選ぶ物）：選ぶ物
   await goBtn(d).click();
   await expect(d.locator("fieldset .k-err").first()).toHaveText(msg("E-FMS-004"));
   await expect(optBoxes(d).first()).toHaveValue("既存");
-  expect(mk.count("createField")).toBe(1);
+  await expect.poll(() => mk.count("createField")).toBe(1);
 });
 
 test("K720-UI-011 口が 404（開いている間に種別が消された）：小窓の赤い箱に E-PAGE-001 の文・種別を読み直して消えた種別のチェックが無くなる・中身は残り、押し直すと残った種別だけで通る", async ({
@@ -302,11 +302,11 @@ test("K720-UI-011 口が 404（開いている間に種別が消された）：�
   await goBtn(d).click();
   await expect(d.getByRole("alert")).toContainText(first(msg("E-PAGE-001")));
   await expect(kindsOf(page, d).getByRole("checkbox", { name: "打ち合わせ", exact: true })).toHaveCount(0);
-  expect(mk.count("kinds")).toBe(2);
+  await expect.poll(() => mk.count("kinds")).toBe(2);
   await expect(nameOf(d)).toHaveValue("取引先の区分");
   await goBtn(d).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.count("createField")).toBe(2);
+  await expect.poll(() => mk.count("createField")).toBe(2);
   expect(mk.last("createField")?.body["kind_ids"]).toEqual([K_TASK, K_BILL, K_ASK, K_BUG]);
 });
 
@@ -327,7 +327,7 @@ for (const [name, reply, code] of [
     await expect(nameOf(d)).toHaveValue("失敗のあとで足す");
     await goBtn(d).click();
     await expect(page.locator(DLG)).toHaveCount(0);
-    expect(mk.count("createField")).toBe(2);
+    await expect.poll(() => mk.count("createField")).toBe(2);
   });
 
 test("K720-UI-013 二度押し：足す口の答えを止めた間に「足す」を 2 回押しても口は 1 回・ボタンは押せない（項目は 1 つしかできない）", async ({
@@ -342,10 +342,10 @@ test("K720-UI-013 二度押し：足す口の答えを止めた間に「足す�
   await goBtn(d)
     .click({ force: true })
     .catch(() => undefined);
-  expect(mk.count("createField")).toBe(1);
+  await expect.poll(() => mk.count("createField")).toBe(1);
   release();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.count("createField")).toBe(1);
+  await expect.poll(() => mk.count("createField")).toBe(1);
 });
 
 test("K720-UI-014 やめる・Esc・右上の×：どれも口を呼ばず閉じ、焦点は「項目を足す」に戻り、開き直すと小窓は空（入れた字は捨てる）", async ({
@@ -396,7 +396,7 @@ test("K720-UI-016 項目が 0 件の会社：「会社が足した項目はま�
   await nameOf(d).fill("最初の項目");
   await goBtn(d).click();
   await expect(page.locator(FORM("最初の項目"))).toBeVisible();
-  expect(mk.count("createField")).toBe(1);
+  await expect.poll(() => mk.count("createField")).toBe(1);
 });
 
 // ---------------------------------------------------------------- 項目を消す
@@ -443,9 +443,9 @@ test("K720-UI-019 「消す」：口 1 回（DELETE /ticket-fields/<id>）・小
   await delBtn(page).click();
   await delDlg(page, "PJコード").getByRole("button", { name: "消す", exact: true }).click();
   await expect(page.locator(TOAST)).toContainText("項目「PJコード」を消しました");
-  expect(mk.count("deleteField")).toBe(1);
+  await expect.poll(() => mk.count("deleteField")).toBe(1);
   expect(mk.last("deleteField")?.id).toBe(F_PJ);
-  expect(mk.count("fields")).toBe(2);
+  await expect.poll(() => mk.count("fields")).toBe(2);
   await expect(page.locator(LIST).getByRole("link")).toHaveCount(4);
   await expect(page.locator(LIST).getByRole("link", { name: /^PJコード/ })).toHaveCount(0);
   await expect(page.locator(LIST).getByRole("link").first()).toHaveAttribute("aria-current", "true");
@@ -484,7 +484,7 @@ for (const [name, reply, code] of [
     await expect(page.locator(LIST).getByRole("link", { name: /^PJコード/, includeHidden: true })).toBeVisible();
     await a.getByRole("button", { name: "消す", exact: true }).click();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
-    expect(mk.count("deleteField")).toBe(2);
+    await expect.poll(() => mk.count("deleteField")).toBe(2);
   });
 
 test("K720-UI-022 二度押し：消す口の答えを止めた間に「消す」を 2 回押しても口は 1 回・小窓のボタンは押せない", async ({
@@ -498,10 +498,10 @@ test("K720-UI-022 二度押し：消す口の答えを止めた間に「消す�
   await go.click();
   await expectDisabled(go);
   await go.click({ force: true }).catch(() => undefined);
-  expect(mk.count("deleteField")).toBe(1);
+  await expect.poll(() => mk.count("deleteField")).toBe(1);
   release();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  expect(mk.count("deleteField")).toBe(1);
+  await expect.poll(() => mk.count("deleteField")).toBe(1);
 });
 
 // ---------------------------------------------------------------- 守り・幅・キーボード

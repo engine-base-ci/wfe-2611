@@ -258,7 +258,7 @@ test("K842-UI-002 /mfa-setup を直に開くと listMySessions を 1 回・答�
   for (const s of [IPHONE, WIN])
     await expect(rowOf(page, s.name).getByRole("button", { name: "切る", exact: true })).toBeVisible();
   await expect(card(page, "パスキー")).toBeVisible();
-  expect(ss.count("list")).toBe(1);
+  await expect.poll(() => ss.count("list")).toBe(1);
 });
 
 test("K842-UI-003 2 行目の字：「東京 ・ いま」「東京 ・ 2 時間前」「大阪 ・ 10/30」・場所が null なら「場所は分からない」・iPhone の名前は電話の絵", async ({
@@ -309,9 +309,9 @@ test("K842-UI-005 「切る」→ 確かめ「<名前> を切ります」・説�
   await expect(dlg(page)).toHaveCount(0);
   await expect(toast(page)).toContainText(`${WIN.name} を切りました`);
   await expect(rowOf(page, WIN.name)).toHaveCount(0);
-  expect(ss.count("revoke")).toBe(1);
+  await expect.poll(() => ss.count("revoke")).toBe(1);
   expect(ss.ids).toEqual([WIN.id]);
-  expect(ss.count("list")).toBe(2);
+  await expect.poll(() => ss.count("list")).toBe(2);
 });
 
 test("K842-UI-006 切る口が 403 STEP_UP_REQUIRED：確かめが閉じ「本人か確かめます」の小窓・パスワードで通ると同じ口を 1 回だけやり直して切れる（口は合わせて 2 回）", async ({
@@ -325,7 +325,7 @@ test("K842-UI-006 切る口が 403 STEP_UP_REQUIRED：確かめが閉じ「本�
   await passStepUp(page);
   await expect(stepDlg(page)).toHaveCount(0);
   await expect(rowOf(page, IPHONE.name)).toHaveCount(0);
-  expect(mk.count("stepUp")).toBe(1);
+  await expect.poll(() => mk.count("stepUp")).toBe(1);
   expect(ss.ids).toEqual([IPHONE.id, IPHONE.id]);
 });
 
@@ -339,7 +339,7 @@ test("K842-UI-007 取り直しで「やめる」は口 1 回のまま・行は�
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(stepDlg(page)).toHaveCount(0);
   await expect(rowOf(page, IPHONE.name)).toHaveCount(1);
-  expect(ss.count("revoke")).toBe(1);
+  await expect.poll(() => ss.count("revoke")).toBe(1);
   expect(mk.count("stepUp")).toBe(0);
 
   // やめた後の押し直しは送らず取り直しの小窓から・取り直した後に 1 回だけ送る（K-820 の形に揃える PM の決め 2026-11-28）
@@ -348,7 +348,7 @@ test("K842-UI-007 取り直しで「やめる」は口 1 回のまま・行は�
   await confirmBtn(page).click();
   await passStepUp(page);
   await expect(dlg(page)).toContainText("本人確認をもう一度してください");
-  expect(ss.count("revoke")).toBe(2);
+  await expect.poll(() => ss.count("revoke")).toBe(2);
   await expect(rowOf(page, IPHONE.name)).toHaveCount(1);
 });
 
@@ -364,8 +364,8 @@ test("K842-UI-008 「この端末以外をすべて切る」→ 確かめ・説�
   await expect(dlg(page)).toHaveCount(0);
   await expect(toast(page)).toContainText("2 台の端末を切りました");
   await expect(devices(page).locator(".k-set-row .k-set-name")).toHaveText([MAC.name]);
-  expect(ss.count("others")).toBe(1);
-  expect(ss.count("list")).toBe(2);
+  await expect.poll(() => ss.count("others")).toBe(1);
+  await expect.poll(() => ss.count("list")).toBe(2);
 });
 
 test("K842-UI-009 すべて切る口が 403 STEP_UP_REQUIRED：取り直しが通ると 1 回だけやり直して切れる（口は合わせて 2 回）", async ({
@@ -377,8 +377,8 @@ test("K842-UI-009 すべて切る口が 403 STEP_UP_REQUIRED：取り直しが�
   await confirmBtn(page).click();
   await passStepUp(page);
   await expect(devices(page).locator(".k-set-row .k-set-name")).toHaveText([MAC.name]);
-  expect(mk.count("stepUp")).toBe(1);
-  expect(ss.count("others")).toBe(2);
+  await expect.poll(() => mk.count("stepUp")).toBe(1);
+  await expect.poll(() => ss.count("others")).toBe(2);
 });
 
 test("K842-UI-010 ほかの端末が無い：「この端末以外をすべて切る」は aria-disabled・押しても口を呼ばず小窓も開かない", async ({
@@ -409,14 +409,14 @@ test("K842-UI-012 409 E-ME-030 は小窓の中に正本の文で開いたまま�
   await rowOf(page, IPHONE.name).getByRole("button", { name: "切る", exact: true }).click();
   await confirmBtn(page).click();
   await expect(dlg(page)).toContainText("この端末は切れません。ログアウトを使ってください");
-  expect(ss.count("list")).toBe(1);
+  await expect.poll(() => ss.count("list")).toBe(1);
   await confirmBtn(page).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect(
     page.getByText("見つかりませんでした。消されたか、見る権限が無いかもしれません", { exact: false }),
   ).toBeVisible();
-  expect(ss.count("list")).toBe(2);
-  expect(ss.count("revoke")).toBe(2);
+  await expect.poll(() => ss.count("list")).toBe(2);
+  await expect.poll(() => ss.count("revoke")).toBe(2);
 });
 
 test("K842-UI-013 切る口が 503・網の切れ：小窓の中に E-PAGE-003 の文・開いたまま・行は残る・もう一度押すと切れる", async ({
@@ -437,7 +437,7 @@ test("K842-UI-013 切る口が 503・網の切れ：小窓の中に E-PAGE-003 �
   await confirmBtn(page).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect(rowOf(page, WIN.name)).toHaveCount(0);
-  expect(ss.count("revoke")).toBe(2);
+  await expect.poll(() => ss.count("revoke")).toBe(2);
 });
 
 test("K842-UI-014 一覧が 503：「入っている端末」の区画に調子が悪い形と「もう一度読む」・押すと一覧が出る（口 2 回）・パスキーの区画は出ている", async ({
@@ -451,7 +451,7 @@ test("K842-UI-014 一覧が 503：「入っている端末」の区画に調子�
   await expect(card(page, "パスキー")).toBeVisible();
   await devices(page).getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(rowOf(page, IPHONE.name)).toBeVisible();
-  expect(ss.count("list")).toBe(2);
+  await expect.poll(() => ss.count("list")).toBe(2);
 });
 
 // ---------------------------------------------------------------- 記録
@@ -485,7 +485,7 @@ test("K842-UI-016 二度押し：「本人確認して切る」を続けて 2 �
   await confirmBtn(page).click({ force: true });
   release();
   await expect(dlg(page)).toHaveCount(0);
-  expect(ss.count("revoke")).toBe(1);
+  await expect.poll(() => ss.count("revoke")).toBe(1);
 });
 
 test("K842-UI-017 切る口が 401：入り直し（/login）へ送られる・口は 1 回", async ({ page }) => {
@@ -494,7 +494,7 @@ test("K842-UI-017 切る口が 401：入り直し（/login）へ送られる・�
   await rowOf(page, WIN.name).getByRole("button", { name: "切る", exact: true }).click();
   await confirmBtn(page).click();
   await expect(page).toHaveURL(/\/login/);
-  expect(ss.count("revoke")).toBe(1);
+  await expect.poll(() => ss.count("revoke")).toBe(1);
 });
 
 test("K842-UI-018 幅 320・375・768・1024・1440：横のはみ出し 0（数値）。長い端末の名前・確かめの小窓を開いても 0", async ({
@@ -516,14 +516,14 @@ test("K842-UI-019 二重の口なし：StrictMode でも開いたとき listMySe
 }) => {
   const { mk, ss } = await start(page);
   await expect(rowOf(page, IPHONE.name)).toBeVisible();
-  expect(ss.count("list")).toBe(1);
-  expect(mk.count("security")).toBe(1);
+  await expect.poll(() => ss.count("list")).toBe(1);
+  await expect.poll(() => mk.count("security")).toBe(1);
   ss.queue("revoke", err(403, "STEP_UP_REQUIRED"));
   await rowOf(page, IPHONE.name).getByRole("button", { name: "切る", exact: true }).click();
   await confirmBtn(page).click();
   await passStepUp(page);
   await expect(rowOf(page, IPHONE.name)).toHaveCount(0);
-  expect(mk.count("security")).toBe(1);
+  await expect.poll(() => mk.count("security")).toBe(1);
 });
 
 test("K842-UI-020 パスキーだけの人：取り直しの小窓はパスキーで確かめる形（パスワードの欄が無い）", async ({ page }) => {
@@ -533,7 +533,7 @@ test("K842-UI-020 パスキーだけの人：取り直しの小窓はパスキ�
   await confirmBtn(page).click();
   await expect(stepDlg(page)).toContainText("この端末のパスキー（指・顔・PC のロック）で確かめます");
   await expect(stepDlg(page).getByLabel("パスワード", { exact: true })).toHaveCount(0);
-  expect(ss.count("revoke")).toBe(1);
+  await expect.poll(() => ss.count("revoke")).toBe(1);
 });
 
 test("K842-UI-021 幅 375：区画の「切る」「この端末以外をすべて切る」が見えて押せ、確かめの小窓が画面の中に出る", async ({

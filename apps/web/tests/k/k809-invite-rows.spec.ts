@@ -118,7 +118,7 @@ test("K809-UI-003 送り直す（メールが届いた）：口は POST /invitat
   expect(mk.of("resend")).toHaveLength(1);
   expect(mk.last("resend")!.id).toBe(ID.kimura);
   expect(mk.last("resend")!.body).toBeNull();
-  expect(mk.count("members")).toBe(2);
+  await expect.poll(() => mk.count("members")).toBe(2);
 });
 
 test("K809-UI-004 送り直す（メールが届かなかった mail failed）：「kimura@… には送れませんでした。もう一度送り直せます」・「送り直しました」は出ない・もう一度押せて 2 回目の口が呼ばれる", async ({
@@ -155,7 +155,7 @@ test("K809-UI-006 送り直せない招待（別のタブで状態が変わっ�
     await expect(box(page).first()).toBeVisible();
     await expect.poll(() => mk.count("members")).toBe(2 + i);
   }
-  expect(mk.count("resend")).toBe(3);
+  await expect.poll(() => mk.count("resend")).toBe(3);
 });
 
 test("K809-UI-007 送り直しが 503・403：赤い箱に正本の文・行は前のまま・「送り直しました」は出ない・押し直すと通る（口 2 回）", async ({
@@ -184,7 +184,7 @@ test("K809-UI-008 送り直しの二度押し：答えを待つ間「送り直�
   await resendBtn(page).click({ force: true });
   release();
   await expect(invited(page).getByRole("status")).toBeVisible();
-  expect(mk.count("resend")).toBe(1);
+  await expect.poll(() => mk.count("resend")).toBe(1);
 });
 
 test("K809-UI-009 取り消す前の確かめ：「招待を取り消しますか」「kimura@… に送った招待は使えなくなります。招待のリンクも使えなくなります」・ボタン「招待を取り消す」「やめる」・開いたときの焦点は「やめる」。やめると口は 0 回で焦点は「取り消す」に戻る", async ({
@@ -212,7 +212,7 @@ test("K809-UI-010 取り消す：DELETE /invitations/<id> を 1 回・確かめ�
   await expect(invited(page)).toHaveCount(0);
   expect(mk.of("revoke")).toHaveLength(1);
   expect(mk.last("revoke")!.id).toBe(ID.kimura);
-  expect(mk.count("members")).toBe(2);
+  await expect.poll(() => mk.count("members")).toBe(2);
 });
 
 test("K809-UI-011 取り消せない招待：409 E-INV-018（もう取り消した・別のタブで）・409 E-INV-017（もう入った）・404 E-INV-016 は確かめを閉じ、赤い箱に正本の文を出して並びを読み直す。503 は確かめを閉じ、赤い箱・招待中の行は残る", async ({
@@ -232,7 +232,7 @@ test("K809-UI-011 取り消せない招待：409 E-INV-018（もう取り消し�
   await revokeBtn(page).click();
   await revokeDlg(page).getByRole("button", { name: "招待を取り消す", exact: true }).click();
   await expect(invited(page)).toHaveCount(1);
-  expect(mk.count("revoke")).toBe(4);
+  await expect.poll(() => mk.count("revoke")).toBe(4);
 });
 
 test("K809-UI-012 取り消すの二度押し：答えを待つ間「招待を取り消す」は押せない・口は 1 回", async ({ page }) => {
@@ -246,7 +246,7 @@ test("K809-UI-012 取り消すの二度押し：答えを待つ間「招待を�
   await go.click({ force: true });
   release();
   await expect(revokeDlg(page)).toHaveCount(0);
-  expect(mk.count("revoke")).toBe(1);
+  await expect.poll(() => mk.count("revoke")).toBe(1);
 });
 
 // ---------------------------------------------------------------- このグループに招く
@@ -274,7 +274,7 @@ test("K809-UI-013 「＋ このグループに招く」：押すと招く小窓�
     await expect(d).toHaveCount(0);
     expect(mk.last("invite")!.body).toMatchObject({ scope_id: id, emails: ["a@engine-base.example"] });
   }
-  expect(mk.count("invite")).toBe(3);
+  await expect.poll(() => mk.count("invite")).toBe(3);
 });
 
 test("K809-UI-014 小窓をやめる・Esc：口 0 回・焦点はそのグループの「＋ このグループに招く」に戻る・開き直すと空。上の「＋ 招く」からはグループを決めずに開く（K-420 のまま）", async ({

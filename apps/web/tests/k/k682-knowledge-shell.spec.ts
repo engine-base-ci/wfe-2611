@@ -137,7 +137,7 @@ test("K682-UI-002 /knowledge を開くと木の口を 1 回だけ読む（ペー
   const mk = await mockKnowledge(page);
   await openAt(page, "/knowledge");
   await expect(page.locator(TREE).getByRole("heading", { name: "会社", exact: true })).toBeVisible();
-  expect(mk.count("tree")).toBe(1);
+  await expect.poll(() => mk.count("tree")).toBe(1);
   expect(mk.count("page")).toBe(0);
   await expect(page.getByText("左の木からページを選んでください", { exact: true })).toBeVisible();
 });
@@ -200,8 +200,8 @@ test("K682-UI-006 木のページを押すと /knowledge/<id> に移り、その
   await expect(page).toHaveURL(new RegExp(`/knowledge/${P_EXPENSE}$`));
   await expect(page.locator(CARD).getByRole("heading", { name: "経費の精算", level: 1, exact: true })).toBeVisible();
   await expect(page.locator(NODE).filter({ hasText: "経費の精算" })).toHaveAttribute("aria-current", "page");
-  expect(mk.count("tree")).toBe(1);
-  expect(mk.count("page", P_EXPENSE)).toBe(1);
+  await expect.poll(() => mk.count("tree")).toBe(1);
+  await expect.poll(() => mk.count("page", P_EXPENSE)).toBe(1);
 });
 
 test("K682-UI-007 直に /knowledge/<id> を開く：木とページの口を同時に 1 回ずつ（直列にしない・二重に読まない）・開き直しても同じ結果", async ({
@@ -215,13 +215,13 @@ test("K682-UI-007 直に /knowledge/<id> を開く：木とページの口を同
   await expect(
     page.locator(CARD).getByRole("heading", { name: "請求書の送り方", level: 1, exact: true }),
   ).toBeVisible();
-  expect(mk.count("tree")).toBe(1);
+  await expect.poll(() => mk.count("tree")).toBe(1);
   await page.reload();
   await expect(
     page.locator(CARD).getByRole("heading", { name: "請求書の送り方", level: 1, exact: true }),
   ).toBeVisible();
-  expect(mk.count("tree")).toBe(2);
-  expect(mk.count("page", P_INVOICE)).toBe(2);
+  await expect.poll(() => mk.count("tree")).toBe(2);
+  await expect.poll(() => mk.count("page", P_INVOICE)).toBe(2);
 });
 
 test("K682-UI-008 ページの字：題名・1 行の説明・場所（会社 › 経理）・本文（aria-label『本文』）・足元の 1 行・「必ず守る」の 1 行", async ({
@@ -341,7 +341,7 @@ test("K682-UI-014 木が読めない（503・網の切れ）：木と本文の�
   await expect(box).toContainText(msg("E-PAGE-003").slice(0, 8));
   await box.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(page.locator(TREE).getByRole("heading", { name: "会社", exact: true })).toBeVisible();
-  expect(mk.count("tree")).toBe(2);
+  await expect.poll(() => mk.count("tree")).toBe(2);
   const mk2 = await mockKnowledge(page);
   mk2.script("tree", "network");
   await page.goto("/knowledge");
@@ -363,8 +363,8 @@ test("K682-UI-015 ページが読めない（503・網の切れ）：本文の�
   await expect(
     page.locator(CARD).getByRole("heading", { name: "請求書の送り方", level: 1, exact: true }),
   ).toBeVisible();
-  expect(mk.count("page", P_INVOICE)).toBe(3);
-  expect(mk.count("tree")).toBe(1);
+  await expect.poll(() => mk.count("page", P_INVOICE)).toBe(3);
+  await expect.poll(() => mk.count("tree")).toBe(1);
 });
 
 test("K682-UI-016 見られないページ（口が 404）：本文の場所に「見られない」旨（E-PAGE-002）と一手 2 つ（「マネージャーに頼む」は押せない形・「戻る」）・戻るで /knowledge に移る・木は読み直さない", async ({
@@ -391,7 +391,7 @@ test("K682-UI-016 見られないページ（口が 404）：本文の場所に�
     urls.map((u) => new URL(u).pathname),
     "道の移りは「戻る」の 1 回だけ（頼むでは移らない）",
   ).toEqual(["/knowledge"]);
-  expect(mk.count("tree")).toBe(1);
+  await expect.poll(() => mk.count("tree")).toBe(1);
 });
 
 for (const bad of ["abc", "00000000-0000-0000-0000-000000000000"])
@@ -401,7 +401,7 @@ for (const bad of ["abc", "00000000-0000-0000-0000-000000000000"])
     const mk = await mockKnowledge(page);
     await openAt(page, `/knowledge/${bad}`);
     await expect(page.locator(`${CARD} [data-code="E-PAGE-002"]`)).toBeVisible();
-    expect(mk.count("page")).toBe(1);
+    await expect.poll(() => mk.count("page")).toBe(1);
   });
 
 test("K682-UI-018 別の会社のページ・消えたページを古いリンクで開く：口が 404 を返し、中身も題名も出ず「見られない」画面だけ（どちらかを知らせない）", async ({
@@ -546,7 +546,7 @@ test("K682-UI-026 キーボードだけ：Tab で木のフォルダ → Enter �
   await exp.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/knowledge/${P_EXPENSE}$`));
-  expect(mk.count("page", P_EXPENSE)).toBe(1);
+  await expect.poll(() => mk.count("page", P_EXPENSE)).toBe(1);
   for (let i = 0; i < 20; i++) await page.keyboard.press("Tab");
   expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
 });
@@ -564,7 +564,7 @@ test("K682-UI-028 ブラウザの戻る・進む：前のページに戻り、�
   ).toBeVisible();
   await page.goForward();
   await expect(page.locator(CARD).getByRole("heading", { name: "経費の精算", level: 1, exact: true })).toBeVisible();
-  expect(mk.count("page", P_INVOICE)).toBe(1);
-  expect(mk.count("page", P_EXPENSE)).toBe(1);
-  expect(mk.count("tree")).toBe(1);
+  await expect.poll(() => mk.count("page", P_INVOICE)).toBe(1);
+  await expect.poll(() => mk.count("page", P_EXPENSE)).toBe(1);
+  await expect.poll(() => mk.count("tree")).toBe(1);
 });

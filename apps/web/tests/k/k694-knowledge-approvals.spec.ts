@@ -113,12 +113,12 @@ test("K694-UI-002 管理者・マネージャーの木の上に「ページ｜�
   await expect(navItem(page, "承認待ち")).toHaveAttribute("aria-current", "page");
   await expect(navItem(page, "承認待ち")).toContainText("3");
   await expect(navItem(page, "見直すページ")).toContainText("3");
-  expect(ap.count("list")).toBe(1);
+  await expect.poll(() => ap.count("list")).toBe(1);
   await pageTab(page).click();
   await expect(page).toHaveURL(/\/knowledge$/);
   await expect(pageTab(page)).toHaveAttribute("aria-selected", "true");
-  expect(ap.count("list")).toBe(1);
-  expect(mk.count("tree")).toBe(1);
+  await expect.poll(() => ap.count("list")).toBe(1);
+  await expect.poll(() => mk.count("tree")).toBe(1);
 });
 
 test("K694-UI-003 直に開く（お知らせから来た人）：/knowledge?view=admin&list=approvals は木の口 1 回・承認待ちの口 1 回で管理が開き、再読み込みでも同じ。知らない view は木の面・知らない list は承認待ちになる", async ({
@@ -126,11 +126,11 @@ test("K694-UI-003 直に開く（お知らせから来た人）：/knowledge?vie
 }) => {
   const { mk, ap } = await setup(page);
   await openAdmin(page);
-  expect(mk.count("tree")).toBe(1);
-  expect(ap.count("list")).toBe(1);
+  await expect.poll(() => mk.count("tree")).toBe(1);
+  await expect.poll(() => ap.count("list")).toBe(1);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "承認待ち", exact: true })).toBeVisible();
-  expect(ap.count("list")).toBe(2);
+  await expect.poll(() => ap.count("list")).toBe(2);
   await page.goto("/knowledge?view=zzz");
   await expect(pageTab(page)).toHaveAttribute("aria-selected", "true");
   await page.goto("/knowledge?view=admin&list=zzz");
@@ -203,11 +203,11 @@ test("K694-UI-007 承認する：「承認する」で口 1 回（POST /knowledg
   await card(page, T1).getByRole("button", { name: "承認する", exact: true }).click();
   await expect(card(page, T1)).toHaveCount(0);
   await expect(page.locator(".k-toast")).toContainText(`「${T1}」を承認しました。`);
-  expect(ap.count("approve")).toBe(1);
+  await expect.poll(() => ap.count("approve")).toBe(1);
   expect(ap.calls.find((c) => c.op === "approve")).toMatchObject({ id: A1, body: {} });
   expect(ap.calls.find((c) => c.op === "approve")!.key).toBeTruthy();
-  expect(ap.count("list")).toBe(1);
-  expect(mk.count("tree")).toBe(2);
+  await expect.poll(() => ap.count("list")).toBe(1);
+  await expect.poll(() => mk.count("tree")).toBe(2);
   await expect(navItem(page, "承認待ち")).toContainText("2");
   await expect(page.locator("li.k-f9-ap")).toHaveCount(2);
 });
@@ -238,7 +238,7 @@ for (const [name, reply, code, reread] of [
     await expect(card(page, T1)).toHaveCount(1);
     await card(page, T1).getByRole("button", { name: "承認する", exact: true }).click();
     await expect(card(page, T1)).toHaveCount(0);
-    expect(ap.count("approve")).toBe(2);
+    await expect.poll(() => ap.count("approve")).toBe(2);
   });
 
 // ---------------------------------------------------------------- 断る
@@ -261,15 +261,15 @@ test("K694-UI-009 断る：「断る…」で理由の欄（「頼んだ人の�
   await reason(c).fill(" 営業 › 見積もり に「見積書の出し方」があります。 ");
   await c.getByRole("button", { name: "断る", exact: true }).click();
   await expect(card(page, T3)).toHaveCount(0);
-  expect(ap.count("decline")).toBe(1);
+  await expect.poll(() => ap.count("decline")).toBe(1);
   expect(ap.calls.find((x) => x.op === "decline")).toMatchObject({
     id: A3,
     body: { reason: " 営業 › 見積もり に「見積書の出し方」があります。 " },
   });
   expect(ap.calls.find((x) => x.op === "decline")!.key).toBeTruthy();
   await expect(page.locator(".k-toast")).toContainText("断りました。理由は頼んだ人のページに出ます。");
-  expect(mk.count("tree")).toBe(2);
-  expect(ap.count("list")).toBe(1);
+  await expect.poll(() => mk.count("tree")).toBe(2);
+  await expect.poll(() => ap.count("list")).toBe(1);
 });
 
 test("K694-UI-010 断るのをやめる：「やめる」で理由の欄が閉じ（口 0 回）焦点は「断る…」に戻り、開き直すと欄は空", async ({
@@ -309,16 +309,16 @@ for (const [name, reply, code, kind] of [
     if (kind === "reread") {
       await expect(page.locator(".k-toast-error")).toContainText(first(msg(code)));
       await expect(card(page, T1)).toHaveCount(0);
-      expect(ap.count("list")).toBe(2);
+      await expect.poll(() => ap.count("list")).toBe(2);
       return;
     }
     if (kind === "field") await expect(c.getByText("理由を入れてください", { exact: true })).toBeVisible();
     else await expect(page.locator(".k-toast-error")).toContainText(first(msg(code)));
     await expect(reason(c)).toHaveValue("似たページがあります");
-    expect(ap.count("list")).toBe(1);
+    await expect.poll(() => ap.count("list")).toBe(1);
     await c.getByRole("button", { name: "断る", exact: true }).click();
     await expect(card(page, T1)).toHaveCount(0);
-    expect(ap.count("decline")).toBe(2);
+    await expect.poll(() => ap.count("decline")).toBe(2);
   });
 
 test("K694-UI-012 二度押し：承認する・断るの答えを止めた間に 2 回押しても口は 1 回・その頼みのボタンは押せず、ほかの頼みのボタンは押せる", async ({
@@ -333,7 +333,7 @@ test("K694-UI-012 二度押し：承認する・断るの答えを止めた間�
   await expectDisabled(approve);
   await approve.click({ force: true }).catch(() => undefined);
   await expect(card(page, T2).getByRole("button", { name: "承認する", exact: true })).toBeEnabled();
-  expect(ap.count("approve")).toBe(1);
+  await expect.poll(() => ap.count("approve")).toBe(1);
   release();
   await expect(card(page, T1)).toHaveCount(0);
   const c3 = card(page, T3);
@@ -346,7 +346,7 @@ test("K694-UI-012 二度押し：承認する・断るの答えを止めた間�
     .getByRole("button", { name: "断る", exact: true })
     .click({ force: true })
     .catch(() => undefined);
-  expect(ap.count("decline")).toBe(1);
+  await expect.poll(() => ap.count("decline")).toBe(1);
   release2();
   await expect(card(page, T3)).toHaveCount(0);
   expect(ap.count("approve") + ap.count("decline")).toBe(2);
@@ -371,7 +371,7 @@ for (const [name, reply, code, retry] of [
     if (!retry) return void expect(ap.count("list")).toBe(1);
     await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
     await expect(page.locator("li.k-f9-ap")).toHaveCount(3);
-    expect(ap.count("list")).toBe(2);
+    await expect.poll(() => ap.count("list")).toBe(2);
   });
 
 test("K694-UI-014 承認待ちが 0 件：「承認待ちはありません」が出る。最後の 1 件を承認して 0 件になったときも同じ", async ({
@@ -392,7 +392,7 @@ test("K694-UI-015 「見直すページ」の入口は登録の有無に依ら�
   const { ap } = await setup(page);
   await openAdmin(page);
   await expect(navItem(page, "見直すページ")).toContainText("3");
-  expect(ap.count("list")).toBe(1);
+  await expect.poll(() => ap.count("list")).toBe(1);
 });
 
 // ---------------------------------------------------------------- 守り・幅・キーボード
@@ -484,5 +484,5 @@ test("K694-UI-018 キーボードだけ：「管理」に焦点して Enter で�
   await c.getByRole("button", { name: "承認する", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(card(page, T1)).toHaveCount(0);
-  expect(ap.count("approve")).toBe(1);
+  await expect.poll(() => ap.count("approve")).toBe(1);
 });

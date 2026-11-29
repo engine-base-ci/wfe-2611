@@ -153,7 +153,7 @@ test("K821-UI-003 止める：POST /members/<id>/suspend を体 {} で 1 回・�
   await expect(page.locator(".k-band")).toContainText("一時的に止まっています");
   await expect(stopBtn(page)).toHaveCount(0);
   await expect(backBtn(page)).toBeVisible();
-  expect(mk.count("getMember")).toBe(2);
+  await expect.poll(() => mk.count("getMember")).toBe(2);
 });
 
 test("K821-UI-004 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓（「鈴木 一郎 を一時的に止める前に、本人か確かめます」）→ パスワードで確かめると stepUp 1 回 → 同じ口をもう 1 回だけ。やめると何も送らず、確かめの小窓に戻る", async ({
@@ -166,15 +166,15 @@ test("K821-UI-004 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await stopBtn(page).click();
   await go(stopDlg(page), "本人確認して止める").click();
   await expect(stepDlg(page)).toContainText("鈴木 一郎 を一時的に止める前に、本人か確かめます");
-  expect(mk.count("security")).toBe(1);
+  await expect.poll(() => mk.count("security")).toBe(1);
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(stopDlg(page)).toBeVisible();
   expect(mk.count("stepUp")).toBe(0);
   await go(stopDlg(page), "本人確認して止める").click();
   await passStepUp(page);
   await expect(toast(page)).toBeVisible();
-  expect(mk.count("stepUp")).toBe(1);
-  expect(mk.count("suspend")).toBe(2);
+  await expect.poll(() => mk.count("stepUp")).toBe(1);
+  await expect.poll(() => mk.count("suspend")).toBe(2);
 });
 
 test("K821-UI-005 最後の管理者を止める（409 E-MEM-004）：確かめを閉じ、上の赤い箱「止められません」「佐藤 花子は、いまの管理者の最後の 1 人です。先にほかの人を管理者にしてから、止めてください」・帯は出ない", async ({
@@ -226,7 +226,7 @@ test("K821-UI-006 止められない・もう止まっている：409 E-MEM-009�
   mk.set("getMember", () => err(404, "E-MEM-002"));
   await press();
   await expect(page.getByText("PAGE-001", { exact: false })).toBeVisible();
-  expect(mk.count("suspend")).toBe(5);
+  await expect.poll(() => mk.count("suspend")).toBe(5);
 });
 
 test("K821-UI-007 止める確かめの二度押し：答えを待つ間「本人確認して止める」は押せない・口は 1 回", async ({
@@ -242,7 +242,7 @@ test("K821-UI-007 止める確かめの二度押し：答えを待つ間「本�
   await b.click({ force: true });
   release();
   await expect(stopDlg(page)).toHaveCount(0);
-  expect(mk.count("suspend")).toBe(1);
+  await expect.poll(() => mk.count("suspend")).toBe(1);
 });
 
 // ---------------------------------------------------------------- 戻す
@@ -280,8 +280,8 @@ test("K821-UI-009 戻す側の失敗と取り直し：403 STEP_UP_REQUIRED → �
   await go(backDlg(page), "本人確認して戻す").click();
   await passStepUp(page);
   await expect(toast(page)).toBeVisible();
-  expect(mk.count("resume")).toBe(2);
-  expect(mk.count("stepUp")).toBe(1);
+  await expect.poll(() => mk.count("resume")).toBe(2);
+  await expect.poll(() => mk.count("stepUp")).toBe(1);
   await page.goto(PATH_S);
   mk.queue("resume", err(409, "E-MEM-010"), err(503, "E-PAGE-003"));
   for (let i = 0; i < 2; i++) {
@@ -298,7 +298,7 @@ test("K821-UI-009 戻す側の失敗と取り直し：403 STEP_UP_REQUIRED → �
   await b.click({ force: true });
   release();
   await expect(backDlg(page)).toHaveCount(0);
-  expect(mk.count("resume")).toBe(5);
+  await expect.poll(() => mk.count("resume")).toBe(5);
 });
 
 // ---------------------------------------------------------------- 2 段階認証を戻す・自分・兼務
