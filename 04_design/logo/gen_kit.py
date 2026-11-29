@@ -30,6 +30,8 @@ DEFAULT_FONT_DIR = ROOT / "apps" / "web" / "node_modules" / "@fontsource-variabl
 DEFAULT_KIT = HERE / "kit"
 DEFAULT_SHAPES = ROOT / "apps" / "web" / "components" / "k" / "brand-shapes.generated.ts"
 DEFAULT_WELCOME_CSS = ROOT / "apps" / "web" / "styles" / "brand-welcome.generated.css"
+# ようこその絵の座標の 1 の長さ（正本の部品 brand-welcome.unit → gen_tokens.py が k-tokens.css に書く）
+WELCOME_UNIT_TOKEN = "--k-c-brand-welcome-unit"
 
 NAVY = "#22345C"   # 正本の primary（明）
 MINT = "#3CC8A8"   # 正本の brand-mint
@@ -208,26 +210,28 @@ def welcome_timeline() -> tuple[list[tuple[float, float, float, float]], float, 
     return fr, cycle, starts
 
 
-def welcome_keyframes(prefix: str) -> tuple[str, float]:
-    """1 巡の長さの中の割合で書いた動き 4 つ（名前は prefix + roll・drop-mid・drop-top・word）"""
+def welcome_keyframes(prefix: str, unit: str | None = None) -> tuple[str, float]:
+    """1 巡の長さの中の割合で書いた動き 4 つ（名前は prefix + roll・drop-mid・drop-top・word）。
+    unit は絵の座標の 1 の長さのトークン（画面の CSS 用・生の px を書かない）。無ければ px で書く（SVG の中）"""
     fr, cycle, starts = welcome_timeline()
+    ln = (lambda v: f"{v}px") if unit is None else (lambda v: f"calc({v} * var({unit}))")  # noqa: E731
     pct = lambda t: f"{t / cycle * 100:.2f}%"  # noqa: E731
     lin = "animation-timing-function:linear"
     first = fr[0]
     f2 = lambda v: f"{v:.2f}".replace("-0.00", "0.00")  # noqa: E731
-    tf = lambda x, y, r: f"transform:translate({f2(x)}px,{f2(y)}px) rotate({f2(r)}deg)"  # noqa: E731
+    tf = lambda x, y, r: f"transform:translate({ln(f2(x))},{ln(f2(y))}) rotate({f2(r)}deg)"  # noqa: E731
     roll = [f"0%{{{tf(*first[1:])};{lin}}}"]
     roll += [f"{pct(ROLL_DELAY + t)}{{{tf(x, y, r)};{lin}}}" for t, x, y, r in fr]
     roll.append("100%{transform:translate(0px,0px) rotate(0deg)}")
 
     def drop(s: float) -> str:
-        a = "opacity:0;transform:translateY(-60px) scale(.92)"
+        a = f"opacity:0;transform:translateY({ln(-60)}) scale(.92)"
         return (f"0%{{{a}}}{pct(s)}{{{a};animation-timing-function:{DROP_EASE}}}"
                 f"{pct(s + DROP_DUR * .55)}{{opacity:1;animation-timing-function:{DROP_EASE}}}"
-                f"{pct(s + DROP_DUR * .78)}{{transform:translateY(1.5px) scaleY(.9) scaleX(1.05);animation-timing-function:{DROP_EASE}}}"
+                f"{pct(s + DROP_DUR * .78)}{{transform:translateY({ln(1.5)}) scaleY(.9) scaleX(1.05);animation-timing-function:{DROP_EASE}}}"
                 f"{pct(s + DROP_DUR)},100%{{opacity:1;transform:none}}")
     s = starts["word"]
-    a = "opacity:0;transform:translateY(8px)"
+    a = f"opacity:0;transform:translateY({ln(8)})"
     word_kf = f"0%{{{a}}}{pct(s)}{{{a};animation-timing-function:ease-out}}{pct(s + WORD_DUR)},100%{{opacity:1;transform:none}}"
     css = (f"@keyframes {prefix}roll{{{''.join(roll)}}}\n"
            f"@keyframes {prefix}drop-mid{{{drop(starts['mid'])}}}\n"
@@ -308,12 +312,13 @@ def build(fonts: Fonts) -> tuple[dict[str, str], str, str, float]:
         " *  動きの class は中の要素に付け、置き場は外の g の transform 属性に置く（CSS の動きの transform が SVG の transform 属性に勝つため） */\n"
         f"export const WELCOME = {{ viewBox: \"{WELCOME_VB}\", stones: \"{WELCOME_STONES}\", word: \"{welcome_word}\" }} as const;\n"
     )
-    wkf, _ = welcome_keyframes("k-brand-welcome-")
+    wkf, _ = welcome_keyframes("k-brand-welcome-", WELCOME_UNIT_TOKEN)
     welcome_css = (
         "/* 作り手 04_design/logo/gen_kit.py が書く。手で直さない（K-1335）。 */\n"
         "/* ようこその 1 巡（下の石が転がる → 中の石が落ちて乗る → 上の石が落ちて乗る → 名前が出る → 止まる）。\n"
         "   どの動きも同じ 1 巡の長さ（--k-brand-welcome-cycle）の中の割合で書く。当てる規則は brand-welcome.css（K-1338）。\n"
-        "   下の石は transform-origin 50% 50%・中と上の石は 50% 100%（どれも transform-box: fill-box）で当てる。 */\n"
+        "   下の石は transform-origin 50% 50%・中と上の石は 50% 100%（どれも transform-box: fill-box）で当てる。\n"
+        f"   動きの長さは絵の座標の数 × {WELCOME_UNIT_TOKEN}（正本の brand-welcome.unit・k-tokens.css）。生の長さを書かない（D8）。 */\n"
         f":root{{--k-brand-welcome-cycle:{cycle}s}}\n" + wkf + "\n"
     )
     return files, shapes, welcome_css, cycle
