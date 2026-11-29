@@ -28,7 +28,8 @@ const TITLE = "セイコー様へ 11 月分の請求書を送る";
 
 /** 画面の葉と、その葉が本物にするモックの状態（11_tickets/K-382.md・K-392〜K-398.md の頭の欄 mock: と同じ・26 個） */
 const LEAVES: Record<string, readonly string[]> = {
-  "K-382": ["prog-overview"],
+  // dec-empty は K-397 が D-150.41 で正の組から外した（0 件の詳細には決定ログの場所が無い）。段 7 の下絵の一覧に残るので持ち主は K-382
+  "K-382": ["prog-overview", "dec-empty"],
   "K-395": [
     "prog-menu",
     "prog-hold-dialog",
@@ -43,7 +44,7 @@ const LEAVES: Record<string, readonly string[]> = {
   "K-393": ["talk-compose", "talk-send", "talk-cannot"],
   "K-394": ["talk-edit", "talk-delete"],
   "K-396": ["talk-compose-stage"],
-  "K-397": ["dec-log", "dec-empty", "dec-add"],
+  "K-397": ["dec-log", "dec-add"],
   "K-398": ["dec-from-message", "dec-revise", "dec-cancel", "dec-conflict"],
 };
 const ALL = Object.values(LEAVES).flat();
@@ -119,7 +120,9 @@ test("K382-MK-002 各状態の持ち主（ticket）は K-<数> の字だけで�
 test('K382-MK-003 部品は見た目だけ：F6 の views.tsx 3 つは口を呼ばない（fetch・lib/api・useEffect・useRouter・lib/auth を使わない）・生の色や大きさを書かない。F6 の CSS 3 つは生の色と px を書かず var(--k-*) だけを読み、置き場（[role="presentation"]）を狙う避け方（K-381 が持つ）と頭の行の写し k-prog-meta-side（K-380 が持つ）を持たない', () => {
   for (const f of VIEWS) {
     const s = noComments(readFileSync(f, "utf8"));
-    expect(s, f).not.toMatch(/\bfetch\(|lib\/api|useEffect|useRouter|from "@\/lib\/auth/);
+    // 決定ログの views.tsx は K-397・K-398（直す・取り消すの小窓）が状態を持つ形にした（useEffect は小窓を開いたときに欄をそろえるだけ・口は呼ばない）
+    if (f.endsWith("/decisions/views.tsx")) expect(s, f).not.toMatch(/\bfetch\(|lib\/api|useRouter|from "@\/lib\/auth/);
+    else expect(s, f).not.toMatch(/\bfetch\(|lib\/api|useEffect|useRouter|from "@\/lib\/auth/);
     // 色は後ろを締める（飛び先の名前 #add-… のような字を色と見ない）
     expect(s, f).not.toMatch(/style=\{|#[0-9a-fA-F]{3,8}\b(?![-\w])|\d+px/);
   }
@@ -346,12 +349,12 @@ test("K382-UI-008 本番の詳細（/tickets/<id>・幅 1440・作業中）は�
   await expect(stage).toHaveText("作業中");
   expect(await stage.evaluate((e) => e.tagName)).toBe("SPAN");
   const tabs = page.getByRole("navigation", { name: "パネルのタブ" });
-  await expect(tabs.getByRole("button")).toHaveText(["属性", "やり取り", "高本のAI"]);
+  await expect(tabs.getByRole("button")).toHaveText(["項目", "やり取り", "高本のAI"]);
   // やり取りのタブは在って名前が「やり取り」であることだけを見る（押せる形にするのは K-392・押せることは K392 の行と前からの K226-UI-008 が見る）
   await expect(tabs.getByRole("button", { name: "やり取り", exact: true })).toHaveCount(1);
   const actual = page
     .locator(".k-detail-field")
-    .filter({ has: page.locator('dt:text-is("実績")') })
+    .filter({ has: page.locator('dt:text-is("実績時間")') }) // K-571 が行の名前を下絵の「実績時間」にした
     .locator("dd");
   await expect(actual).toHaveText("");
   expect(await page.locator(".k-detail-bands").evaluate((e) => e.childElementCount)).toBe(0);

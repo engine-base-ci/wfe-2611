@@ -15,10 +15,20 @@ export interface GenericBase {
   opsMember: string;
   opsScope: string;
 }
-type Col = { table: string; col: string; type: string; udt: string; nullable: boolean; def: string | null };
+type Col = {
+  table: string;
+  col: string;
+  type: string;
+  udt: string;
+  nullable: boolean;
+  def: string | null;
+  generated: boolean;
+};
 type Fk = { table: string; col: string; refTable: string; refCol: string };
 type SeedRow = Seeded["rows"][string];
 const rnd = () => Math.random().toString(36).slice(2, 8);
+/** ゲストのグループに入れる人（役割 requester）を会社ごとに先に作る数。1 人は 1 つのグループなので、足す行ごとに別の人を使う（K-876） */
+const GUEST_POOL = 8;
 
 export async function seedGenericRows(
   c: pg.PoolClient,
@@ -27,7 +37,7 @@ export async function seedGenericRows(
 ): Promise<Record<string, SeedRow>> {
   const cols = (
     await c.query<Col>(
-      "select table_name as table, column_name as col, data_type as type, udt_name as udt, (is_nullable = 'YES') as nullable, column_default as def from information_schema.columns where table_schema = 'public' order by table_name, ordinal_position",
+      "select table_name as table, column_name as col, data_type as type, udt_name as udt, (is_nullable = 'YES') as nullable, column_default as def, (is_generated = 'ALWAYS') as generated from information_schema.columns where table_schema = 'public' order by table_name, ordinal_position",
     )
   ).rows;
   const fks = (
@@ -117,6 +127,23 @@ where c.contype = 'f' and c.connamespace = 'public'::regnamespace
   const seeded2 = new Map<string, string>(); // 2 行目の種
   const masterKey = new Map<string, string>();
   const out: Record<string, SeedRow> = {};
+  const guestPool = new Map<string, string[]>(); // 会社 → 役割 requester の人（K-876）
+  const makeGuests = async (tenant: string, scope: string): Promise<string[]> => {
+    const ids: string[] = [];
+    for (let i = 0; i < GUEST_POOL; i++) {
+      const m = await c.query<{ id: string }>(
+        "insert into members (tenant_id, scope_id, kind_id, display_name) values ($1, $2, 'human', 'ゲスト') returning id",
+        [tenant, scope],
+      );
+      const id = m.rows[0]!.id;
+      await c.query(
+        "insert into tenant_memberships (tenant_id, member_id, role, status) values ($1, $2, 'requester', 'active')",
+        [tenant, id],
+      );
+      ids.push(id);
+    }
+    return ids;
+  };
   const tenantOf = (t: string, which: "A" | "B" | "ops") =>
     which === "A" ? b.tenantA : which === "B" ? b.tenantB : b.opsTenant;
   const bossOf = (which: "A" | "B" | "ops") => (which === "A" ? b.bossA : which === "B" ? b.bossB : b.opsMember);
@@ -124,6 +151,20 @@ where c.contype = 'f' and c.connamespace = 'public'::regnamespace
     which === "A" ? b.scopeRootA : which === "B" ? b.scopeRootB : b.opsScope;
   const whichOf = (tenant: string): "A" | "B" | "ops" =>
     tenant === b.tenantA ? "A" : tenant === b.tenantB ? "B" : "ops";
+  /** 本文の形を DB の check（app.ticket_body_valid）が守る jsonb の列（K-674）。既定の {} では入らない */
+  const DOC_BODY_COLS = new Set(["knowledge_page_versions.body"]);
+  const EMPTY_DOC_BODY = JSON.stringify({ doc: { type: "doc", content: [] }, text: "" });
+  /**
+   * INSERT の見本だけに当てる値（K-674）。ナレッジは権限の束を使わず棚で書ける人が決まる（会社＝管理者・グループ＝マネージャー・自分＝本人）。
+   * 種の代表は管理者ではないので、「権限あり・自分の範囲」は自分の棚に書く形にする。版は下書きだけを足せる（kind の既定は published）
+   */
+  const INSERT_AS: Record<string, Record<string, unknown>> = {
+    knowledge_pages: { is_personal: true, folder_id: null }, // 種のフォルダは会社の棚（フォルダと同じ棚の引き金に当たる）
+    knowledge_folders: { is_personal: true },
+    knowledge_page_versions: { kind: "draft" },
+    // 会社の人が書く頼みの言葉は会社の側（side の候補の先頭は guest・方針 client_request_messages_staff_write は side = 'company' だけ・K-892）
+    client_request_messages: { side: "company" },
+  };
   const defaultOf = (x: Col): unknown => {
     if (x.type === "boolean") return false;
     if (["smallint", "integer", "bigint", "numeric", "real", "double precision"].includes(x.type)) return 1;
@@ -148,6 +189,7 @@ where c.contype = 'f' and c.connamespace = 'public'::regnamespace
         continue;
       }
       if (["created_at", "updated_at", "deleted_at", "created_by", "updated_by"].includes(x.col)) continue;
+      if (x.generated) continue; // 生成列（guest_groups.name_key 等）は入れられない
       const fk = fkOf(t, x.col);
       if (x.col === "tenant_id") row[x.col] = tenant;
       // 業務の型の種は運営の全社向け（グループなし・D-126.23）。グループを入れると会社の人が読む全社向けにならない
@@ -157,6 +199,15 @@ where c.contype = 'f' and c.connamespace = 'public'::regnamespace
       else if (x.col === "scope_id" && fk) row[x.col] = scopeOf(which);
       // 先方の人を会社の人に結ぶと、その人は「取引先の人」になり会社の人の守りを通れなくなる（app.member_ok・K-6）。種では結ばない
       else if (t === "client_contacts" && x.col === "member_id") row[x.col] = null;
+      // 上げる頼み（kind の候補の先頭 raise）はページだけを指す（check knowledge_requests_target：raise はフォルダを持たない・K-687）
+      else if (t === "knowledge_requests" && x.col === "folder_id") row[x.col] = null;
+      // 共有はページかフォルダのどちらか 1 つだけを指す（check knowledge_shares_target・K-689）。種はページを指す
+      else if (t === "knowledge_shares" && x.col === "folder_id") row[x.col] = null;
+      // インボイスの登録番号は形を DB が守る（check ops_invoice_templates_reg_no_check：T と 13 桁・K-1107）。"seed" では入らない
+      else if (t === "ops_invoice_templates" && x.col === "reg_no") row[x.col] = "T1234567890123";
+      // ゲストのグループに入れるのは役割 requester の人だけ（引き金 app.guest_same_tenant・K-876）。代表ではなく先に作ったゲストを使う
+      else if (t === "guest_group_members" && x.col === "member_id")
+        row[x.col] = guestPool.get(tenant)?.shift() ?? bossOf(which);
       else if (fk && fk.refTable === "members") row[x.col] = bossOf(which);
       else if (fk && fk.refTable === "tenants") row[x.col] = tenant;
       else if (fk && fk.refTable === "scopes") row[x.col] = scopeOf(which);
@@ -176,6 +227,9 @@ where c.contype = 'f' and c.connamespace = 'public'::regnamespace
         row[x.col] = v;
       } else if (x.col === "key") row[x.col] = fresh ? `k9-${rnd()}` : "seed";
       else if (x.col === "version") row[x.col] = fresh ? Math.floor(Math.random() * 1e6) + 2 : 1;
+      else if (DOC_BODY_COLS.has(`${t}.${x.col}`))
+        // 本文の形を DB が守る列（既定の {} は守りに通らない）：空の文書 {doc, text}
+        row[x.col] = EMPTY_DOC_BODY;
       else if (!x.nullable && x.def === null)
         // 新しく足す行の文字の列は重ならない値にする（例：チケットごとに区画の名前は 1 つ）
         row[x.col] = allowed.get(`${t}.${x.col}`) ?? (fresh && x.type === "text" ? `seed-${rnd()}` : defaultOf(x));
@@ -186,6 +240,8 @@ where c.contype = 'f' and c.connamespace = 'public'::regnamespace
       const o = colsOf(t).find((x) => x.col === pr.other);
       if (v === pr.val && o && row[pr.other] == null)
         row[pr.other] = o.type.startsWith("timestamp") ? new Date() : o.udt === "uuid" ? null : "seed";
+      // 等しさの決まりは逆も言う：その値でないなら、その列は空（例：会話の種類が ticket でないなら ticket_id は空・K-757）
+      else if (v !== pr.val && o && o.nullable) row[pr.other] = null;
     }
     return row;
   };
@@ -276,6 +332,8 @@ where c.contype = 'f' and c.connamespace = 'public'::regnamespace
       out[t] = { visible: id, hiddenLayer: null, other: id, insert: () => build(t, "ops", true) };
       continue;
     }
+    if (t === "guest_group_members")
+      for (const w of ["A", "B"] as const) guestPool.set(tenantOf(t, w), await makeGuests(tenantOf(t, w), scopeOf(w)));
     const idA = await insertRow(t, build(t, "A", false));
     const idB = await insertRow(t, build(t, "B", false));
     seeded.set(`${t}:${b.tenantA}`, idA);
@@ -284,7 +342,12 @@ where c.contype = 'f' and c.connamespace = 'public'::regnamespace
       seeded2.set(`${t}:${b.tenantA}`, await insertRow(t, build(t, "A", true)));
       seeded2.set(`${t}:${b.tenantB}`, await insertRow(t, build(t, "B", true)));
     }
-    out[t] = { visible: idA, hiddenLayer: null, other: idB, insert: (tenant) => build(t, whichOf(tenant), true) };
+    out[t] = {
+      visible: idA,
+      hiddenLayer: null,
+      other: idB,
+      insert: (tenant) => ({ ...build(t, whichOf(tenant), true), ...(INSERT_AS[t] ?? {}) }),
+    };
   }
   return out;
 }

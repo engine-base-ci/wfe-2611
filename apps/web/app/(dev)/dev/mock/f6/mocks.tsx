@@ -198,7 +198,8 @@ export const MOCKS: readonly MockEntry[] = [
     label: "本文の決定ログ：一覧（改められた・取り消した・元の書き込みへ）",
     ticket: "K-397",
   },
-  { id: "dec-empty", screen: "tickets", ps: "PS0", label: "決定がまだ無い", ticket: "K-397" },
+  // dec-empty は K-397 の正の組から外れた（D-150.41：0 件の詳細には決定ログの場所が無い）。段 7 の下絵の一覧（K-382 の mock）には残るので持ち主は K-382
+  { id: "dec-empty", screen: "tickets", ps: "PS0", label: "決定がまだ無い", ticket: "K-382" },
   {
     id: "dec-from-message",
     screen: "tickets",
@@ -244,6 +245,13 @@ const ST: Record<string, StageView> = {
   done: { key: "done", name: "完了" },
 };
 const DEFAULT_NOTIFY = ["鈴木", "佐藤"] as const; // 担当者と承認する人（自分は除く）
+
+/** 決定の小窓の「決めた人」の見本（本番は口が返す今のメンバー） */
+const DECISION_PEOPLE = [
+  { value: "me", label: "高本 聖斗" },
+  { value: "suzuki", label: "鈴木 一郎" },
+  { value: "sato", label: "佐藤 花子" },
+];
 
 const DECISIONS: DecisionView[] = [
   {
@@ -494,8 +502,9 @@ function Page({ theme, ps, stage, band, tab = "talk", count, panel, decisions, d
                   <h2 id="sec-done">完了の条件</h2>
                   <Prose>請求書の PDF を作り、先方の担当（山田様）にメールで送ったこと。</Prose>
                 </section>
-                {decisions ?? <DecisionLog intro="支払いは銀行振込" items={DECISIONS.slice(0, 2)} canWrite />}
               </div>
+              {/* 決定ログは本文の下の結果の場所（K-571 の後の詳細・D-150.41：出来たときだけ）。本番の ResultBlocks と同じく本文の外・カードの中 */}
+              {decisions ?? <DecisionLog items={DECISIONS.slice(0, 2)} canWrite />}
             </article>
             <section className="k-detail-links" aria-label="子チケット・つながり">
               <div className="k-detail-links-head">
@@ -595,7 +604,7 @@ function view(id: string, theme: Theme): ReactNode {
           tab="attr"
           count={1}
           panel={<AttrBody time={<ActualTime human={60} ai={12} canEdit={false} />} />}
-          decisions={<DecisionLog intro="支払いは銀行振込" items={DECISIONS.slice(0, 2)} canWrite={false} />}
+          decisions={<DecisionLog items={DECISIONS.slice(0, 2)} canWrite={false} />}
         />
       );
     case "prog-reopen":
@@ -766,12 +775,7 @@ function view(id: string, theme: Theme): ReactNode {
       );
     case "dec-log":
       return (
-        <Page
-          theme={theme}
-          ps="PS0"
-          stage={menu(ST.doing!)}
-          decisions={<DecisionLog intro="支払いは銀行振込" items={DECISIONS} canWrite />}
-        />
+        <Page theme={theme} ps="PS0" stage={menu(ST.doing!)} decisions={<DecisionLog items={DECISIONS} canWrite />} />
       );
     case "dec-empty":
       return <Page theme={theme} ps="PS0" stage={menu(ST.todo!)} decisions={<DecisionLog items={[]} canWrite />} />;
@@ -784,6 +788,7 @@ function view(id: string, theme: Theme): ReactNode {
           dialog={
             <DecisionDialog
               open
+              people={DECISION_PEOPLE}
               from={{
                 who: "鈴木 一郎",
                 time: "11/01 10:20",
@@ -803,7 +808,9 @@ function view(id: string, theme: Theme): ReactNode {
           theme={theme}
           ps="PS0"
           stage={menu(ST.doing!)}
-          dialog={<DecisionDialog open errors={{ text: "決めたことを書いてください" }} />}
+          // 一覧は 4 件全部（2 件だけだと「10/20 の決定を改めた」の元の決定が一覧に無く、口の答えから作れない形になる・K-397）
+          decisions={<DecisionLog items={DECISIONS} canWrite />}
+          dialog={<DecisionDialog open people={DECISION_PEOPLE} errors={{ text: "決めたことを書いてください" }} />}
         />
       );
     case "dec-revise":

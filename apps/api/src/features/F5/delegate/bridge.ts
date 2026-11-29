@@ -10,6 +10,7 @@ import { issueToolToken } from "../../../auth/agent-tools.js";
 import { AGENT_CONVENTIONS } from "../../../auth/conventions.js";
 import { parseDigest, takeRemember } from "../../../auth/memory.js";
 import { BRIDGE_PROTOCOL_MIN } from "../../F3/connect-pc/hooks.js";
+import { knowledgeExtras, loadKnowledge, renderKnowledgeSection } from "../../F9/knowledge/ai/context.js";
 import { PROGRESS_KINDS, REPLY_MAX, charLength, progressPayload, type ProgressKind } from "./records.js";
 
 /** 待ち受けは最長 20 秒・中で 1 秒ごとに見る・動いていないときは 5 秒あける（前の道すじと同じ・D-097） */
@@ -46,7 +47,7 @@ type TakenJob = {
   kind: "chat" | "login_check" | "ticket";
   credential_id: string | null;
   ticket_id: string | null;
-  phase: "make" | "execute" | null;
+  phase: "make" | "execute" | "dry_run" | null;
 };
 
 export function bridgeJobHooks(pool: pg.Pool): Record<string, Hook> {
@@ -68,17 +69,42 @@ export function bridgeJobHooks(pool: pg.Pool): Record<string, Hook> {
       return false;
     }
   };
+  /** 渡す前の試し打ちの片付け（K-779）：待ってから 24 時間を過ぎた試し打ちを止める。失敗は記録だけで取る口を止めず、承認の後の実行の扱い（holdExecute）にも響かせない。
+   *   残るのは「承認待ちのまま 24 時間以上待った試し打ち」だけで、本人宛ての送信なので害が小さい（承認が決まった物は承認の行の引き金が止める）。ログは場所と例外の種類だけ */
+  const sweepDryRunBeforeTake = async (ctx: HookArgs["ctx"], sid: string): Promise<void> => {
+    try {
+      await withTenant(pool, ctx, (cl) => cl.query("select app.dry_run_expire($1)", [sid]));
+    } catch (e) {
+      console.error(`[delegate] takeBridgeJob：渡す前の試し打ちの片付けに失敗した（${(e as Error)?.name ?? "Error"}）`);
+    }
+  };
 
-  /** 渡す仕事の中身：行の中身はそのまま。会話の仕事には記憶と会話の決まり、会話とチケットの仕事には道具の鍵（その仕事の間だけ・D-110.3） */
-  const withExtras = async (sid: string, job: TakenJob) => {
-    const memories = job.conversation_id
-      ? ((await one<unknown>("select app.bridge_job_memories($1, $2) as v", [sid, job.job_id])) ?? [])
-      : [];
-    const tool_token =
-      job.conversation_id || job.kind === "ticket" ? await issueToolToken(pool, sid, job.job_id) : null;
+  /** 会話の仕事の会話の種類（K-737：Bridge が作る画面の会話の仕事にだけ draft_propose を見せる）。会話でない仕事は null。
+   *   主キーの読み 1 回（消されていても読む）。会話の表の守り（RLS）は role member だけを通し、PC の印の文脈（device）では行が見えないので、
+   *   その PC が取った仕事かを確かめる関数 app.bridge_job_talk_kind で読む（統合の枝で直した） */
+  const talkKindOf = async (sid: string, job: TakenJob): Promise<string | null> => {
+    if (!job.conversation_id) return null;
+    return (await one<string | null>("select app.bridge_job_talk_kind($1, $2) as v", [sid, job.job_id])) ?? null;
+  };
+
+  /** その PC の会社を運営が止めたか（K-1012・D-156.23）：止めた会社の PC には新しい仕事を渡さず（実行待ちは残る）、動いている仕事は止める合図で止める */
+  const tenantStopped = async (sid: string): Promise<boolean> =>
+    (await one<boolean>("select app.bridge_tenant_stopped($1) as v", [sid])) === true;
+
+  /** 渡す仕事の中身：行の中身はそのまま。会話の仕事には会話の決まり、会話とチケットの仕事には道具の鍵（その仕事の間だけ・D-110.3）。
+   *   試し打ち（phase dry_run・K-746）には道具の鍵を出さない：確認項目を変えない仕事なので、spec_check・guard_report を PC の AI に並べない */
+  const withExtras = async (ctx: HookArgs["ctx"], sid: string, job: TakenJob) => {
+    const wantsTools = (job.conversation_id || job.kind === "ticket") && job.phase !== "dry_run";
+    const tool_token = wantsTools ? await issueToolToken(pool, sid, job.job_id) : null;
     const browser =
       (await one<string | null>("select app.bridge_job_browser($1, $2) as v", [sid, job.job_id])) ?? "off";
-    return { ...job, memories, tool_token, conventions: job.conversation_id ? AGENT_CONVENTIONS : null, browser };
+    const talk_kind = await talkKindOf(sid, job);
+    // 会社のナレッジ（K-697）：取る瞬間のナレッジを、チケットの仕事は prompt・会話の仕事は決まりの後ろに足す。ログインの試しには足さない
+    const canOpen = job.kind === "ticket" || Boolean(job.conversation_id);
+    const loaded = job.kind === "login_check" ? undefined : await loadKnowledge(pool, sid, job.job_id);
+    const knowledge = loaded === undefined ? "" : loaded === null ? null : renderKnowledgeSection(loaded, { canOpen });
+    const extra = knowledgeExtras(job, knowledge, job.conversation_id ? AGENT_CONVENTIONS : null);
+    return { ...job, tool_token, prompt: extra.prompt, conventions: extra.conventions, browser, talk_kind };
   };
 
   return {
@@ -96,6 +122,12 @@ export function bridgeJobHooks(pool: pg.Pool): Record<string, Hook> {
             status: 201,
             body: { data: { job: null, forbidden_domains: [], next_ms: TAKE_IDLE_MS, outdated: true } },
           };
+        // 止めた会社の PC（K-1012）：仕事を取らず「仕事が無い」と答える（実行待ちは消さずに残る・再開したらまた渡す）
+        if (await tenantStopped(sid))
+          return {
+            status: 201,
+            body: { data: { job: null, forbidden_domains: [], next_ms: TAKE_IDLE_MS, outdated: false } },
+          };
         // 「いま何も動かしていない」：その PC が受け取ったまま残った仕事だけ理由つきで止める（D-128.163）
         if (a.input["idle"] === true) await pool.query("select app.bridge_sweep_orphans($1)", [sid]);
         // 台帳で禁止・銀行のドメイン（D-107.1）。どの仕事にも渡す。資格情報は渡さない（D-107.7）
@@ -104,6 +136,7 @@ export function bridgeJobHooks(pool: pg.Pool): Record<string, Hook> {
         //   失敗は記録だけで答えに出さない（PC は次の問い合わせでまた取りに来る）。その回は承認の後の実行を 1 つも渡さず、会話・作る段の仕事は渡す（K-189）。
         //   「失敗した」はこの要求の中だけで持つ（待ちの輪の中の取り直しも同じ向き。次の要求はまた片付けから）
         const holdExecute = !(await sweepBeforeTake(a.ctx, sid));
+        await sweepDryRunBeforeTake(a.ctx, sid);
         const until = Date.now() + (hot ? wait * 1000 : 0);
         for (;;) {
           const job = await takeOne(sid, holdExecute);
@@ -111,7 +144,12 @@ export function bridgeJobHooks(pool: pg.Pool): Record<string, Hook> {
             return {
               status: 201,
               body: {
-                data: { job: await withExtras(sid, job), forbidden_domains: forbidden, next_ms: 0, outdated: false },
+                data: {
+                  job: await withExtras(a.ctx, sid, job),
+                  forbidden_domains: forbidden,
+                  next_ms: 0,
+                  outdated: false,
+                },
               },
             };
           if (Date.now() >= until) break;
@@ -159,6 +197,9 @@ export function bridgeJobHooks(pool: pg.Pool): Record<string, Hook> {
           a.id,
         ]);
         if (!v) return notFound();
+        // 止めた会社の PC（K-1012）：動いている仕事は区切りまで進めて止める（progress・finish の口は止めない）
+        if (await tenantStopped(sid))
+          return { status: 200, body: { data: { stop: true, reason: "workspace_stopped", steers: [] } } };
         return { status: 200, body: { data: { stop: v.stop === true, reason: v.reason ?? null, steers: [] } } };
       },
     },

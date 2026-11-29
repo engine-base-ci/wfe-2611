@@ -17,11 +17,10 @@ SCREEN_API = {
         ("GET", "/me", "A74", "members", "getMe", ["tenant_memberships", "tenants"]),
         ("GET", "/search", "A21", T, "search", ["knowledge_pages", "ticket_decisions", "conversations"]),
         # 1 件を開く・作る・直す・消す
-        ("GET", "/tickets/:id", "A101", T, "getTicket", ["ticket_sections", "test_specs", "ticket_links", "clients"]),
+        ("GET", "/tickets/:id", "A101", T, "getTicket", ["ticket_sections", "test_specs", "ticket_links", "clients", "ticket_guest_shares", "guest_groups"]),
         ("POST", "/tickets", "A99|A98|A129", T, "createTicket", ["ticket_sections", "test_specs", "conversations"]),
         ("PATCH", "/tickets/:id", "A103|A17|A115|A113", T, "updateTicket", ["ticket_class_values", "ticket_messages"]),
         ("GET", "/tickets/:id/kind-change-preview", "A103", T, "previewTicketKindChange", ["kind_sections", "ticket_sections"]),
-        ("GET", "/tickets/:id/work-type-candidates", "A130", "skills", "listWorkTypeCandidates", ["skill_versions"]),
         ("GET", "/tickets/:id/delete-preview", "A116", T, "previewTicketDelete", ["attachments", "artifacts"]),
         ("DELETE", "/tickets/:id", "A116", T, "deleteTicket", ["audit_events"]),
         ("POST", "/tickets/:id/restore", "A116", T, "restoreTicket", ["audit_events"]),
@@ -36,8 +35,8 @@ SCREEN_API = {
         # 本文（1 枚の文書）と版
         ("PATCH", "/tickets/:id/body", "A101", "ticket_sections", "updateTicketBody", ["ticket_section_versions"]),
         ("GET", "/tickets/:id/versions", "A101", "ticket_section_versions", "listTicketVersions", []),
-        ("POST", "/tickets/:id/versions/:v/restore", "A101", "ticket_section_versions", "restoreTicketVersion", ["ticket_sections"]),
-        ("POST", "/ticket_kinds/:id/template-from-ticket", "A101", "kind_sections", "makeKindTemplateFromTicket", [T]),
+        ("POST", "/tickets/:id/versions/:v/restore", "A101", "ticket_sections", "restoreTicketVersion", ["ticket_section_versions"]),
+        ("GET", "/tickets/:id/item-changes", "A101", "ticket_messages", "listTicketItemChanges", []),
         # テスト仕様と確認
         ("GET", "/tickets/:id/test-specs", "A102", "test_specs", "listTestSpecs", []),
         ("POST", "/tickets/:id/test-specs", "A102", "test_specs", "createTestSpec", []),
@@ -45,8 +44,6 @@ SCREEN_API = {
         ("DELETE", "/test_specs/:id", "A102", "test_specs", "deleteTestSpec", []),
         ("POST", "/tickets/:id/test-specs/suggest", "A102", "test_specs", "suggestTestSpecs", ["action_runs"]),
         ("POST", "/tickets/:id/test-specs/lint", "A102", "test_specs", "lintTestSpecs", []),
-        ("GET", "/tickets/:id/checks", "A102", "checks", "listChecks", ["test_specs", "artifact_versions"]),
-        ("POST", "/checks/:id/human", "A15", "checks", "markHumanCheck", []),
         # 分身に任せる・実行
         ("POST", "/tickets/:id/delegate", "A104", "action_runs", "delegateTicket", ["approvals"]),
         ("POST", "/tickets/:id/dry-run", "A105", "action_runs", "dryRunTicket", []),
@@ -56,7 +53,7 @@ SCREEN_API = {
         ("GET", "/tickets/:id/references", "A101", "reference_logs", "listTicketReferences", []),
         ("GET", "/tickets/:id/agent-session", "A20", "conversations", "getTicketAgentSession", ["messages"]),
         ("POST", "/tickets/:id/agent-session/messages", "A20|A91", "messages", "sendTicketAgentMessage", ["conversations", "action_runs"]),
-        ("POST", "/tickets/:id/agent-session/apply", "A101", "ticket_sections", "applyTicketAgentProposal", ["ticket_section_versions", "checks"]),
+        ("POST", "/tickets/:id/agent-session/apply", "A101", "ticket_sections", "applyTicketAgentProposal", ["ticket_section_versions"]),
         # やり取り・決定・渡す
         ("GET", "/tickets/:id/timeline", "A107", "ticket_messages", "listTicketTimeline", ["action_runs"]),
         ("POST", "/tickets/:id/messages", "A107", "ticket_messages", "createTicketMessage", [T, "notifications"]),
@@ -66,8 +63,8 @@ SCREEN_API = {
         ("GET", "/tickets/:id/decisions", "A108", "ticket_decisions", "listTicketDecisions", []),
         ("POST", "/tickets/:id/decisions", "A108", "ticket_decisions", "createTicketDecision", []),
         ("PATCH", "/ticket_decisions/:id", "A108", "ticket_decisions", "updateTicketDecision", ["policies"]),
-        ("POST", "/tickets/:id/handovers", "A51|A48|A111|A112", "ticket_handovers", "createTicketHandover", ["notifications"]),
-        ("PATCH", "/ticket_handovers/:id", "A110", "ticket_handovers", "answerTicketHandover", [T]),
+        ("POST", "/tickets/:id/handovers", "A51|A48|A111|A112", "ticket_handovers", "createTicketHandover", [T, "notifications", "audit_events"]),
+        ("PATCH", "/ticket_handovers/:id", "A110", "ticket_handovers", "answerTicketHandover", [T, "notifications", "audit_events"]),
         # つながり・成果物・検収
         ("GET", "/tickets/:id/links", "A103", "ticket_links", "listTicketLinks", []),
         ("POST", "/tickets/:id/links", "A103", "ticket_links", "createTicketLink", []),
@@ -75,8 +72,6 @@ SCREEN_API = {
         ("GET", "/tickets/:id/artifacts", "A101", "artifacts", "listTicketArtifacts", ["artifact_versions"]),
         ("GET", "/artifact_versions/:id", "A101", "artifact_versions", "getArtifactVersion", []),
         ("POST", "/tickets/:id/attachments", "A101", "attachments", "createTicketAttachment", []),
-        ("POST", "/tickets/:id/acceptances", "A123", "acceptances", "requestAcceptance", ["client_contacts", "notifications"]),
-        ("PATCH", "/tickets/:id/client-share", "A123", T, "updateTicketClientShare", ["clients"]),
         # 一覧の設定・知らせ・選ぶもの
         ("GET", "/saved_views", "A58", "saved_views", "listSavedViews", []),
         ("POST", "/saved_views", "A58", "saved_views", "createSavedView", []),
@@ -86,30 +81,29 @@ SCREEN_API = {
         ("GET", "/shell", "A58", "notifications", "getShell", ["approvals", "ticket_handovers", "scopes", "sessions", "notices"]),
         ("PATCH", "/notifications/:id", "A109", "notifications", "readNotification", []),
         ("POST", "/notifications/read-all", "A109", "notifications", "readAllNotifications", []),
-        ("GET", "/ticket_kinds", "A103", "ticket_kinds", "listTicketKinds", ["kind_sections"]),
+        ("GET", "/ticket_kinds", "A103", "ticket_kinds", "listTicketKinds", []),
         ("GET", "/ticket_stages", "A103", "ticket_stages", "listTicketStages", []),
         ("GET", "/ticket-fields", "A103", "custom_fields", "listTicketFields", ["custom_field_kinds", "ticket_field_values"]),
         ("GET", "/handover_rules", "A110", "handover_rules", "listHandoverRules", []),
         ("GET", "/members", "A103", "members", "listMembers", []),
-        ("GET", "/clients", "A103", "clients", "listClients", []),
     ],
     # ---------------------------------------------------------------- 承認待ち（08_api/phase1/02_承認待ち.md）
     "approvals": [
-        ("GET", "/approvals/queue", "A15", "approvals", "listApprovalQueue", ["tickets", "ticket_handovers", "checks"]),
-        ("GET", "/approvals/:id", "A15", "approvals", "getApproval", ["tickets", "action_runs", "artifact_versions", "checks", "ticket_messages", "policies"]),
+        ("GET", "/approvals/queue", "A15", "approvals", "listApprovalQueue", ["tickets", "ticket_handovers", "test_specs"]),
+        ("GET", "/approvals/:id", "A15", "approvals", "getApproval", ["tickets", "action_runs", "artifact_versions", "test_specs", "ticket_messages", "policies"]),
         ("POST", "/approvals/:id/approve", "A15", "approvals", "approveApproval", ["action_runs", "audit_events"]),
         ("POST", "/approvals/:id/edit", "A15", "approvals", "editApproval", ["tickets"]),
         ("POST", "/approvals/:id/return", "A15", "approvals", "returnApproval", ["ticket_messages", "memory_proposals"]),
         ("POST", "/approvals/:id/stop", "A15|A89", "approvals", "stopApproval", ["action_runs"]),
         ("POST", "/approvals/:id/withdraw", "A89", "approvals", "withdrawApproval", ["action_runs"]),
-        ("POST", "/approvals/bulk/preview", "A15", "approvals", "previewBulkApproval", ["checks"]),
+        ("POST", "/approvals/bulk/preview", "A15", "approvals", "previewBulkApproval", []),
         ("POST", "/approvals/bulk", "A15", "approvals", "bulkApprove", ["action_runs", "audit_events"]),
         ("GET", "/approvals/history", "A15", "approvals", "listApprovalHistory", ["tickets"]),
-        ("PATCH", "/ticket_handovers/:id", "A110", "ticket_handovers", "answerTicketHandover", ["tickets"]),
+        ("PATCH", "/ticket_handovers/:id", "A110", "ticket_handovers", "answerTicketHandover", [T, "notifications", "audit_events"]),
     ],
     # ---------------------------------------------------------------- 分身の部屋（08_api/phase1/03_分身の部屋.md）
     "clone-chat": [
-        ("GET", "/clones/me", "A20", "clones", "getMyClone", ["members", "sessions"]),
+        ("GET", "/clones/me", "A20", "clones", "getMyClone", ["members", "sessions", "clones"]),
         ("PATCH", "/clones/me", "A91", "clones", "updateMyClone", ["members"]),
         ("GET", "/conversations", "A88", "conversations", "listConversations", []),
         ("POST", "/conversations", "A88|A100", "conversations", "createConversation", []),
@@ -118,49 +112,18 @@ SCREEN_API = {
         ("DELETE", "/conversations/:id", "A88", "conversations", "deleteConversation", []),
         ("GET", "/conversations/:id/messages", "A20", "messages", "listConversationMessages", []),
         ("GET", "/conversations/:id/stream", "A20", "messages", "streamConversation", []),   # 書きながらの返事の流れ（D-104.8・D-128.122）
-        ("POST", "/conversations/:id/messages", "A20|A100", "messages", "sendConversationMessage", ["action_runs", "reference_logs"]),
-        ("POST", "/conversations/:id/stop", "A20", "messages", "stopConversation", ["action_runs"]),
+        ("POST", "/conversations/:id/messages", "A20|A100", "messages", "sendConversationMessage", ["conversations", "messages", "bridge_jobs", "audit_events"]),
+        ("POST", "/conversations/:id/stop", "A20", "messages", "stopConversation", ["bridge_jobs", "bridge_job_events", "audit_events"]),
         ("POST", "/conversations/:id/attachments", "A90", "attachments", "createConversationAttachment", []),
         ("POST", "/conversations/:id/permissions/:pid", "A91", "messages", "answerAgentPermission", []),
         ("POST", "/messages/:id/artifacts", "A95", "artifacts", "createArtifactFromMessage", ["artifact_versions"]),
         ("PATCH", "/artifacts/:id", "A95", "artifacts", "updateArtifact", ["artifact_versions"]),
         ("POST", "/artifact_versions/:id/restore", "A95", "artifact_versions", "restoreArtifactVersion", ["artifacts"]),
-        ("GET", "/clones/me/knows/counts", "A30", "memories", "countKnows", ["policies", "skills", "learning_candidates"]),
-        ("GET", "/memories", "A30", "memories", "listMemories", []),
-        ("POST", "/memories", "A30", "memories", "createMemory", ["learning_candidates"]),
-        ("PATCH", "/memories/:id", "A30", "memories", "updateMemory", []),
-        ("DELETE", "/memories/:id", "A30", "memories", "deleteMemory", []),
-        ("POST", "/memories/:id/promote", "A30|A131", "policies", "promoteMemoryToRule", ["memories"]),
-        ("GET", "/learning_candidates", "A30|A93", "learning_candidates", "listLearningCandidates", []),
-        ("POST", "/learning_candidates/:id/accept", "A30|A93", "learning_candidates", "acceptLearningCandidate", ["memories", "policies", "skills"]),
-        ("POST", "/learning_candidates/:id/dismiss", "A30|A93", "learning_candidates", "dismissLearningCandidate", []),
-        ("POST", "/learning_candidates/:id/later", "A30", "learning_candidates", "postponeLearningCandidate", []),
-        ("POST", "/learning_candidates/:id/exception-request", "A131", "approvals", "requestRuleException", ["learning_candidates", "policies", "notifications"]),
-    ],
-    "rules": [
-        ("GET", "/rules", "A131", "policies", "listRules", ["clients", "scopes"]),
-        ("GET", "/rules/:id", "A131", "policies", "getRule", ["action_runs"]),
-        ("POST", "/rules/check", "A131", "policies", "checkRule", ["memories"]),
-        ("POST", "/rules", "A131", "policies", "createRule", ["approvals"]),
-        ("PATCH", "/rules/:id", "A131", "policies", "updateRule", []),
-        ("DELETE", "/rules/:id", "A131", "policies", "deleteRule", []),
-    ],
-    "work-types": [
-        ("GET", "/work_types", "A119", "skills", "listWorkTypes", ["skill_versions"]),
-        ("GET", "/work_types/:id", "A119", "skills", "getWorkType", ["skill_versions", "policies"]),
-        ("POST", "/work_types", "A119", "skills", "createWorkType", ["skill_versions"]),
-        ("POST", "/work_types/:id/copy", "A119", "skills", "copyWorkType", ["skill_versions"]),
-        ("PATCH", "/work_types/:id/draft", "A119", "skill_versions", "updateWorkTypeDraft", []),
-        ("GET", "/work_types/:id/versions", "A119", "skill_versions", "listWorkTypeVersions", []),
-        ("POST", "/work_types/:id/try", "A119", "skill_test_runs", "tryWorkType", ["tickets", "checks"]),
-        ("POST", "/work_types/:id/release", "A119", "skill_versions", "releaseWorkType", ["skills"]),
-        ("POST", "/work_types/:id/spread-requests", "A119", "approvals", "requestWorkTypeSpread", ["notifications"]),
     ],
     "ai-activity": [
-        ("GET", "/clones/me/now", "A53", "action_runs", "getCloneNow", ["tickets", "approvals"]),
-        ("GET", "/clones/me/growth", "A53", "action_runs", "getCloneGrowth", ["approvals", "ticket_section_versions"]),
-        ("GET", "/clones/me/activity", "A53", "action_runs", "listCloneActivity", ["memories", "learning_candidates"]),
-        ("POST", "/clones/me/activity/export", "A53", "export_jobs", "exportCloneActivity", []),
+        ("GET", "/clones/me/now", "A53", "action_runs", "getCloneNow", ["tickets", "approvals", "action_runs", "sessions"]),
+        ("GET", "/clones/me/growth", "A53", "action_runs", "getCloneGrowth", ["action_runs", "approvals", "ticket_section_versions"]),
+        ("GET", "/clones/me/activity", "A53", "action_runs", "listCloneActivity", ["action_runs", "approvals", "ticket_section_versions", "test_specs"]),
         ("POST", "/action_runs/:id/takeover", "A57", "action_runs", "takeoverActionRun", ["tickets"]),
     ],
     # ---------------------------------------------------------------- ログイン・登録・2 段階・パスキー（08_api/phase1/04_ログイン.md）
@@ -203,9 +166,6 @@ SCREEN_API = {
         ("POST", "/me/backup-codes", "A04", "security_events", "regenerateBackupCodes", []),
         ("PATCH", "/me/password", "A97", "security_events", "changePassword", ["sessions"]),
         ("POST", "/me/password", "A97", "security_events", "setMyPassword", ["sessions"]),   # K-312：パスワードの無い人（パスキーだけ）が決める（代表の答え ②）
-        ("GET", "/me/sessions", "A74", "sessions", "listMySessions", []),
-        ("DELETE", "/me/sessions/:id", "A74", "sessions", "revokeMySession", ["security_events"]),
-        ("POST", "/me/sessions/revoke-others", "A74", "sessions", "revokeOtherSessions", ["security_events"]),
         ("POST", "/members/:id/two-factor/reset", "A04", "security_events", "resetMemberTwoFactor", ["members", "audit_events", "notifications"]),
     ],
     # ---------------------------------------------------------------- 自分の設定（08_api/phase1/05_自分の設定とPC.md）
@@ -213,6 +173,9 @@ SCREEN_API = {
         ("GET", "/me", "A74", "members", "getMe", ["tenant_memberships", "tenants"]),
         ("PATCH", "/me", "A74", "members", "updateMe", []),
         ("POST", "/me/avatar", "A74", "members", "uploadAvatar", ["attachments"]),
+        ("GET", "/me/sessions", "A74", "sessions", "listMySessions", []),
+        ("DELETE", "/me/sessions/:id", "A74", "sessions", "revokeMySession", ["security_events"]),
+        ("POST", "/me/sessions/revoke-others", "A74", "sessions", "revokeOtherSessions", ["security_events"]),
         ("POST", "/me/email-change", "A74", "security_events", "requestEmailChange", []),
         ("POST", "/me/email-change/verify", "A74", "security_events", "verifyEmailChange", ["members"]),
         ("DELETE", "/me/workspaces/:id", "A74", "tenant_memberships", "leaveWorkspace", ["tickets", "approvals", "memories"]),
@@ -245,11 +208,11 @@ SCREEN_API = {
         ("POST", "/bridge/usage", "A94", "agent_usage_snapshots", "reportUsage", []),
         ("POST", "/bridge/jobs/take", "A104", "bridge_jobs", "takeBridgeJob", ["action_runs"]),
         ("POST", "/bridge/jobs/:id/progress", "A104", "bridge_job_events", "reportJobProgress", ["action_runs", "messages"]),
-        ("POST", "/bridge/jobs/:id/finish", "A104", "bridge_jobs", "finishBridgeJob", ["action_runs", "messages", "checks"]),
+        ("POST", "/bridge/jobs/:id/finish", "A104", "bridge_jobs", "finishBridgeJob", ["action_runs", "messages"]),
         ("POST", "/bridge/jobs/:id/questions", "A91", "messages", "askFromBridge", ["notifications"]),
         ("GET", "/bridge/jobs/:id/questions/:qid", "A91", "messages", "getBridgeQuestionAnswer", []),
         ("GET", "/bridge/jobs/:id/control", "A104", "bridge_jobs", "getJobControl", []),
-        ("POST", "/bridge/jobs/:id/browser", "A104", "bridge_job_events", "reportBrowserState", ["attachments"]),
+        ("POST", "/bridge/jobs/:id/browser", "A104", "bridge_job_events", "reportBrowserState", []),   # 写真・画面の写しは送らない（K-761）
         ("POST", "/bridge/jobs/:id/conversation-entries", "A20", "messages", "mirrorConversationEntries", ["conversations"]),
         ("GET", "/bridge/mirror-targets", "A20", "conversations", "listMirrorTargets", ["messages"]),   # 写しを取り戻す先（D-112・D-128.122）
         ("POST", "/bridge/jobs/:id/artifacts", "A95", "artifacts", "putArtifactFromBridge", ["artifact_versions"]),
@@ -261,12 +224,6 @@ SCREEN_API = {
     # ---------------------------------------------------------------- 運営：配るもの（08_api/phase1/06_運営の配るもの.md）
     "ops-skills": [
         # 業務の型と操作（全社向け・節目①）
-        ("GET", "/ops/work_types", "A80", "skills", "listOpsWorkTypes", ["skill_versions", "tenant_distributions"]),
-        ("GET", "/ops/work_types/:id", "A80", "skills", "getOpsWorkType", ["skill_versions", "skill_test_runs", "tenant_distributions"]),
-        ("POST", "/ops/work_type_uploads", "A80", "skill_versions", "uploadWorkTypePackage", ["skill_test_runs"]),
-        ("GET", "/ops/work_type_uploads/:id", "A80", "skill_versions", "getWorkTypeUpload", ["skill_test_runs"]),
-        ("POST", "/ops/work_types/:id/versions", "A80", "skill_versions", "releaseOpsWorkType", ["tenant_distributions", "notifications", "ops_audit_events"]),
-        ("POST", "/ops/work_types/:id/versions/:v/rollback", "A80", "skill_versions", "rollbackOpsWorkType", ["tenant_distributions", "ops_audit_events"]),
         ("GET", "/ops/operations", "A80", "operations", "listOperations", []),
         # ひな形（D-125.72）
         ("GET", "/ops/templates", "A128", "distributions", "listOpsTemplates", ["tenant_distributions"]),
@@ -278,9 +235,9 @@ SCREEN_API = {
         ("POST", "/ops/plan_proposals", "A133", "ops_plan_proposals", "createPlanProposal", ["plans"]),
         ("PATCH", "/ops/plan_proposals/:id", "A133", "ops_plan_proposals", "updatePlanProposal", []),
         ("GET", "/ops/plan_proposals/:id/impact", "A133", "ops_plan_proposals", "getPlanProposalImpact", ["subscriptions", "tenants"]),
-        ("POST", "/ops/plan_proposals/:id/submit", "A133", "ops_plan_proposals", "submitPlanProposal", ["notifications"]),
+        ("POST", "/ops/plan_proposals/:id/submit", "A133", "ops_plan_proposals", "submitPlanProposal", []),   # 運営の人へ鈴を出さない（待っている案は 配るもの › プラン の数で見る・K-988）
         ("POST", "/ops/plan_proposals/:id/decide", "A133", "ops_plan_proposals", "decidePlanProposal", ["plan_versions", "notices", "ops_audit_events"]),
-        ("POST", "/ops/plan_proposals/:id/return", "A133", "ops_plan_proposals", "returnPlanProposal", ["notifications"]),
+        ("POST", "/ops/plan_proposals/:id/return", "A133", "ops_plan_proposals", "returnPlanProposal", ["ops_audit_events"]),
         ("GET", "/ops/plan_history", "A133", "ops_audit_events", "listPlanHistory", ["ops_plan_proposals"]),
     ],
     # ---------------------------------------------------------------- ワークスペースの管理（08_api/phase1/07_ワークスペースの管理.md）
@@ -291,16 +248,14 @@ SCREEN_API = {
         ("POST", "/invitations/:id/resend", "A36", "invitations", "resendInvitation", ["notifications"]),
         ("DELETE", "/invitations/:id", "A36", "invitations", "revokeInvitation", ["audit_events"]),
         ("PATCH", "/members/:id/role", "A61", "members", "updateMemberRole", ["tenant_memberships", "scope_memberships", "audit_events"]),
-        ("POST", "/members/:id/nudge", "A36", "notifications", "nudgeMember", ["sessions"]),
     ],
     "member-detail": [
         ("GET", "/members/:id", "A61", "members", "getMember", ["scope_memberships", "permissions", "tickets", "clients", "sessions", "passkeys", "agent_usage_snapshots", "audit_events"]),
         ("PATCH", "/members/:id/groups", "A61", "scope_memberships", "updateMemberGroups", ["audit_events"]),
-        ("PATCH", "/members/:id/permissions", "A61", "permissions", "updateMemberPermissions", ["abilities", "audit_events"]),
         ("POST", "/members/:id/suspend", "A62", "members", "suspendMember", ["tenant_memberships", "sessions", "bridge_jobs", "audit_events"]),
         ("POST", "/members/:id/resume", "A62", "members", "resumeMember", ["tenant_memberships", "audit_events"]),
         ("GET", "/members/:id/remove-preview", "A62", "members", "previewMemberRemoval", ["tickets", "ticket_handovers", "approvals", "credentials", "memories"]),
-        ("DELETE", "/members/:id", "A62", "members", "removeMember", ["tickets", "ticket_handovers", "approvals", "memories", "conversations", "credentials", "sessions", "invitations", "account_events", "audit_events"]),
+        ("POST", "/members/:id/remove", "A62", "members", "removeMember", ["tickets", "ticket_handovers", "approvals", "memories", "conversations", "credentials", "sessions", "invitations", "account_events", "audit_events"]),
         ("POST", "/members/:id/two-factor/reset", "A04", "security_events", "resetMemberTwoFactor", ["members", "audit_events", "notifications"]),
     ],
     "layers": [
@@ -311,28 +266,13 @@ SCREEN_API = {
         ("PATCH", "/layers/:id", "A117", "layers", "updateLayer", ["audit_events"]),
     ],
     "masters": [
-        # 守ること・承認を上に回すとき・やり方（ワークスペース全体と層）
-        ("GET", "/workspace/rules", "A118", "policies", "getWorkspaceRules", ["scopes", "skills", "action_runs"]),
-        ("POST", "/rules/check", "A118", "policies", "checkRule", ["memories"]),
-        ("POST", "/workspace/rules", "A118", "policies", "createWorkspaceRule", ["audit_events"]),
-        ("PATCH", "/workspace/rules/:id", "A118", "policies", "updateWorkspaceRule", ["audit_events"]),
-        ("DELETE", "/workspace/rules/:id", "A118", "policies", "deleteWorkspaceRule", ["audit_events"]),
-        ("POST", "/workspace/escalation-rules/preview", "A118", "policies", "previewEscalationRule", ["approvals", "tickets"]),
-        ("POST", "/workspace/escalation-rules", "A118", "policies", "createEscalationRule", ["audit_events"]),
-        ("PATCH", "/workspace/escalation-rules/:id", "A118", "policies", "updateEscalationRule", ["audit_events"]),
-        ("DELETE", "/workspace/escalation-rules/:id", "A118", "policies", "deleteEscalationRule", ["audit_events"]),
         # チケットの形（種別と区画・作業の段・分類の軸・担当を渡すとき・D-128.95）
-        ("GET", "/workspace/ticket-shape", "A118", "ticket_kinds", "getTicketShape", ["kind_sections", "ticket_stages", "class_axes", "class_values", "handover_rules"]),
-        ("POST", "/workspace/ticket-shape/preview", "A118", "ticket_kinds", "previewTicketShapeChange", ["tickets", "ticket_class_values"]),
-        ("PATCH", "/workspace/ticket-shape", "A118", "ticket_kinds", "saveTicketShape", ["kind_sections", "ticket_stages", "class_axes", "class_values", "handover_rules", "tickets", "ticket_class_values", "ticket_messages", "distributions", "audit_events"]),
         ("GET", "/ticket_kinds/template-updates", "A120", "tenant_distributions", "listKindTemplateUpdates", ["distributions"]),
-        ("POST", "/ticket_kinds/template-updates/:id/apply", "A120", "kind_sections", "applyKindTemplateUpdate", ["tenant_distributions", "ticket_kinds"]),
+        ("POST", "/ticket_kinds/template-updates/:id/apply", "A120", "tenant_distributions", "applyKindTemplateUpdate", ["ticket_kinds", "ticket_stages", "custom_fields", "audit_events"]),
     ],
     "audit": [
         ("GET", "/audit_events", "A33", "audit_events", "listAuditEvents", ["members", "tickets"]),
         ("POST", "/tickets/:id/restore", "A116", T, "restoreTicket", ["audit_events"]),
-        ("POST", "/exports", "A40", "export_jobs", "createExport", ["audit_events"]),
-        ("GET", "/exports/:id", "A40", "export_jobs", "getExport", []),
     ],
     "company-settings": [
         ("GET", "/workspace", "A75", "tenants", "getWorkspaceSettings", ["subscriptions", "plans", "notices", "permissions", "account_events"]),
@@ -341,9 +281,8 @@ SCREEN_API = {
         ("PATCH", "/workspace/permissions", "A75", "permissions", "updateWorkspacePermissions", ["abilities", "audit_events"]),
         ("GET", "/workspace/plans", "A69", "plans", "listWorkspacePlans", ["subscriptions", "usage_meters"]),
         ("POST", "/workspace/plan", "A69", "subscriptions", "changePlan", ["plan_change_requests", "invoices", "audit_events"]),
-        ("POST", "/workspace/deletion", "A75", "account_events", "requestWorkspaceDeletion", ["export_jobs", "notifications", "audit_events"]),
+        ("POST", "/workspace/deletion", "A75", "account_events", "requestWorkspaceDeletion", ["notifications", "audit_events"]),
         ("DELETE", "/workspace/deletion", "A75", "account_events", "cancelWorkspaceDeletion", ["audit_events"]),
-        ("POST", "/exports", "A40", "export_jobs", "createExport", ["audit_events"]),
     ],
     "billing": [
         ("GET", "/workspace/billing", "A69", "invoices", "getBilling", ["subscriptions", "payments"]),
@@ -352,87 +291,43 @@ SCREEN_API = {
     ],
     # ---------------------------------------------------------------- 取引先とクライアントの場所（08_api/phase1/08_取引先とクライアントの場所.md）
     "clients": [
-        ("GET", "/clients", "A121", "clients", "listClients", ["client_groups", "client_contacts", "client_requests", "acceptances", "tickets"]),
-        ("GET", "/clients/link-candidates", "A121", T, "listClientLinkCandidates", ["clients"]),
-        ("POST", "/clients", "A121", "clients", "createClient", ["client_groups", T, "audit_events"]),
-        ("GET", "/clients/:id", "A121", "clients", "getClient", ["client_groups", "client_contacts", "client_requests", "acceptances", T, "policies", "knowledge_pages"]),
-        ("PATCH", "/clients/:id", "A121", "clients", "updateClient", ["client_groups", "audit_events"]),
-        ("GET", "/clients/:id/activity", "A121", "ticket_messages", "listClientActivity", ["client_requests", "acceptances", "action_runs"]),
-        ("PATCH", "/clients/:id/share", "A121", "clients", "updateClientShare", ["ticket_kinds", "audit_events"]),
-        ("GET", "/clients/:id/portal-preview", "A121", "clients", "getClientPortalPreview", [T, "acceptances", "client_requests"]),
-        ("POST", "/clients/:id/contacts", "A121", "client_contacts", "createClientContact", ["invitations", "notifications", "audit_events"]),
-        ("PATCH", "/client_contacts/:id", "A121", "client_contacts", "updateClientContact", ["audit_events"]),
-        ("DELETE", "/client_contacts/:id", "A121", "client_contacts", "removeClientContact", ["tenant_memberships", "sessions", "invitations", "audit_events"]),
-        ("POST", "/client_contacts/:id/invitation", "A121", "invitations", "inviteClientContact", ["notifications", "audit_events"]),
-        ("POST", "/acceptances/:id/remind", "A123", "acceptances", "remindAcceptance", ["notifications"]),
-        ("GET", "/rules", "A121", "policies", "listRules", ["clients", "scopes"]),
-        ("POST", "/rules", "A121", "policies", "createRule", ["approvals"]),
     ],
     "requests": [
-        ("GET", "/client_requests", "A122", "client_requests", "listClientRequests", ["clients", "client_contacts"]),
+        ("GET", "/client_requests", "A122", "client_requests", "listClientRequests", ["client_request_messages"]),
         ("GET", "/client_requests/:id", "A122", "client_requests", "getClientRequest", ["messages", "conversations", "client_contacts", "skills"]),
-        ("PATCH", "/client_requests/:id", "A122", "client_requests", "updateClientRequest", ["scopes"]),
-        ("POST", "/client_requests/:id/reply", "A122", "messages", "replyToClientRequest", ["client_requests", "notifications"]),
-        ("POST", "/client_requests/:id/accept", "A122", "client_requests", "acceptClientRequest", [T, "ticket_sections", "messages", "notifications"]),
-        ("POST", "/client_requests/:id/decline", "A122", "client_requests", "declineClientRequest", ["messages", "notifications"]),
+        ("PATCH", "/client_requests/:id", "A122", "client_requests", "updateClientRequest", ["scopes", "client_requests", "audit_events"]),
+        ("POST", "/client_requests/:id/reply", "A122", "client_requests", "replyToClientRequest", ["client_request_messages", "notifications", "audit_events"]),
+        ("POST", "/client_requests/:id/accept", "A122", "client_requests", "acceptClientRequest", [T, "ticket_sections", "ticket_messages", "ticket_guest_shares", "client_request_messages", "notifications", "audit_events"]),
+        ("POST", "/client_requests/:id/decline", "A122", "client_requests", "declineClientRequest", ["notifications", "audit_events"]),
     ],
     "portal": [
-        ("GET", "/portal", "A125", "client_requests", "getPortalHome", ["acceptances", T, "clients"]),
+        ("GET", "/portal", "A125", "client_requests", "getPortalHome", ["client_requests", T]),
         ("POST", "/portal/requests/questions", "A124", "client_requests", "askPortalRequestQuestions", ["bridge_jobs"]),
-        ("POST", "/portal/requests", "A124", "client_requests", "createPortalRequest", ["conversations", "attachments", "notifications", "bridge_jobs"]),
-        ("GET", "/portal/requests/:id", "A124", "client_requests", "getPortalRequest", ["messages"]),
-        ("POST", "/portal/requests/:id/messages", "A124", "messages", "postPortalRequestMessage", ["client_requests", "notifications"]),
-        ("POST", "/portal/attachments", "A124", "attachments", "uploadPortalAttachment", []),
-        ("GET", "/portal/tickets/:id", "A125", T, "getPortalTicket", ["artifacts", "ticket_messages"]),
-        ("GET", "/portal/acceptances/:id", "A126", "acceptances", "getPortalAcceptance", ["artifact_versions"]),
-        ("POST", "/portal/acceptances/:id/answer", "A126", "acceptances", "answerAcceptance", [T, "ticket_messages", "notifications"]),
-        ("GET", "/portal/notices", "A125", "notices", "listPortalNotices", ["status_incidents"]),
+        ("POST", "/portal/requests", "A124", "client_requests", "createPortalRequest", ["client_request_messages", "attachments", "notifications"]),   # K-907
+        ("GET", "/portal/requests/:id", "A124", "client_requests", "getPortalRequest", ["client_request_messages"]),   # K-907
+        ("POST", "/portal/requests/:id/messages", "A124", "messages", "postPortalRequestMessage", ["client_request_messages", "client_requests", "notifications"]),   # K-908
+        ("POST", "/portal/attachments", "A124", "attachments", "uploadPortalAttachment", ["attachments"]),   # K-909：置いたら下書きの行を書く
+        ("GET", "/portal/tickets/:id", "A125", T, "getPortalTicket", [T, "ticket_sections", "ticket_messages"]),
+        ("GET", "/portal/notices", "A125", "notices", "listPortalNotices", ["notices"]),
     ],
     # ---------------------------------------------------------------- ナレッジ（08_api/phase1/09_ナレッジ.md）
     "knowledge": [
-        # ホーム・置き場・探す
-        ("GET", "/knowledge/home", "A114", "knowledge_pages", "getKnowledgeHome", ["knowledge_page_versions", "reference_logs"]),
-        ("GET", "/knowledge/tree", "A114", "knowledge_pages", "getKnowledgeTree", ["scopes"]),
-        ("GET", "/knowledge_pages", "A114", "knowledge_pages", "listKnowledgePages", ["reference_logs", "members"]),
-        ("POST", "/knowledge/ask", "A114", "knowledge_pages", "askKnowledge", ["bridge_jobs", "policies", "clients"]),
-        ("POST", "/knowledge/ask/feedback", "A114", "knowledge_page_versions", "sendKnowledgeAnswerFeedback", []),
+        # 置き場（木）
+        ("GET", "/knowledge/tree", "A114", "knowledge_pages", "getKnowledgeTree", ["knowledge_folders", "scopes"]),
         # 1 ページ・書く・下書き・公開
-        ("GET", "/knowledge_pages/:id", "A114", "knowledge_pages", "getKnowledgePage", ["knowledge_page_versions", "knowledge_links", "policies", "skills"]),
-        ("POST", "/knowledge_pages", "A114", "knowledge_pages", "createKnowledgePage", ["knowledge_page_versions", "bridge_jobs"]),
+        ("GET", "/knowledge_pages/:id", "A114", "knowledge_pages", "getKnowledgePage", ["knowledge_page_versions", "knowledge_folders", "reference_logs"]),
+        ("POST", "/knowledge_pages", "A114", "knowledge_pages", "createKnowledgePage", ["knowledge_page_versions", "knowledge_folders"]),
         ("PATCH", "/knowledge_pages/:id", "A114", "knowledge_pages", "updateKnowledgePage", []),
-        ("PATCH", "/knowledge_pages/:id/draft", "A114", "knowledge_page_versions", "saveKnowledgeDraft", ["knowledge_links"]),
-        ("DELETE", "/knowledge_pages/:id/draft", "A114", "knowledge_page_versions", "discardKnowledgeDraft", []),
-        ("POST", "/knowledge_pages/:id/publish", "A114", "knowledge_page_versions", "publishKnowledgePage", ["knowledge_pages", "knowledge_links", "notifications"]),
-        ("POST", "/knowledge_pages/:id/attachments", "A114", "attachments", "uploadKnowledgeAttachment", []),
+        ("PATCH", "/knowledge_pages/:id/draft", "A114", "knowledge_page_versions", "saveKnowledgeDraft", ["knowledge_page_versions"]),
+        ("DELETE", "/knowledge_pages/:id/draft", "A114", "knowledge_page_versions", "discardKnowledgeDraft", ["knowledge_page_versions"]),
+        ("POST", "/knowledge_pages/:id/publish", "A114", "knowledge_page_versions", "publishKnowledgePage", ["knowledge_pages", "knowledge_page_versions"]),
         ("GET", "/knowledge_pages/:id/versions", "A114", "knowledge_page_versions", "listKnowledgeVersions", []),
-        ("POST", "/knowledge_pages/:id/versions/:v/restore", "A114", "knowledge_page_versions", "restoreKnowledgeVersion", ["knowledge_pages"]),
-        ("GET", "/knowledge_pages/:id/markdown", "A114", "knowledge_pages", "exportKnowledgeMarkdown", []),
-        # 使われ方・つながり・やり取り
-        ("GET", "/knowledge_pages/:id/usage", "A114", "reference_logs", "getKnowledgeUsage", ["tickets", "action_runs"]),
-        ("GET", "/knowledge_pages/:id/links", "A114", "knowledge_links", "getKnowledgeLinks", ["policies", "clients", "tickets"]),
-        ("POST", "/knowledge_pages/:id/links", "A114", "knowledge_links", "linkKnowledgeMention", ["knowledge_page_versions"]),
-        ("GET", "/knowledge/link-targets", "A114", "knowledge_pages", "searchKnowledgeLinkTargets", ["clients", "policies"]),
-        ("GET", "/knowledge_pages/:id/messages", "A114", "messages", "listKnowledgeMessages", []),
-        ("POST", "/knowledge_pages/:id/messages", "A114", "messages", "postKnowledgeMessage", ["notifications"]),
-        # 確かめる・しまう
-        ("GET", "/knowledge/verifications", "A114", "knowledge_pages", "listKnowledgeVerifications", ["reference_logs", "bridge_jobs"]),
-        ("POST", "/knowledge_pages/:id/verify", "A114", "knowledge_pages", "verifyKnowledgePage", []),
-        ("POST", "/knowledge_pages/:id/archive", "A114", "knowledge_pages", "archiveKnowledgePage", ["knowledge_links"]),
-        ("POST", "/knowledge_pages/:id/unarchive", "A114", "knowledge_pages", "unarchiveKnowledgePage", []),
-        # 直す案（チケットの完了から）
-        ("GET", "/knowledge/proposals", "A114", "knowledge_page_versions", "listKnowledgeProposals", ["tickets"]),
-        ("POST", "/knowledge/proposals/:id/accept", "A114", "knowledge_page_versions", "acceptKnowledgeProposal", ["knowledge_pages", "notifications"]),
-        ("POST", "/knowledge/proposals/:id/decline", "A114", "knowledge_page_versions", "declineKnowledgeProposal", []),
-        # 取り込む
-        ("POST", "/knowledge_imports", "A114", "imports", "createKnowledgeImport", ["attachments"]),
-        ("GET", "/knowledge_imports/:id", "A114", "imports", "getKnowledgeImport", []),
-        ("POST", "/knowledge_imports/:id/commit", "A114", "imports", "commitKnowledgeImport", ["knowledge_pages", "knowledge_page_versions", "knowledge_links"]),
     ],
     # ---------------------------------------------------------------- 運営の残り（08_api/phase1/10_運営と困ったとき.md）
     "ops-home": [
         ("GET", "/ops/shell", "A60", "inquiries", "getOpsShell", ["invoices"]),
         ("GET", "/ops/workspaces", "A60", "tenants", "listOpsWorkspaces", ["subscriptions", "usage_meters", "invoices", "sessions", "action_runs"]),
-        ("POST", "/ops/workspaces/export", "A60", "export_jobs", "exportOpsWorkspaces", ["ops_audit_events"]),
+        # 確定前に去った申し込みの照合落ちをまとめて確かめた（K-1110・D-156.69）
     ],
     "ops-tenant": [
         ("GET", "/ops/workspaces/:id", "A64", "tenants", "getOpsWorkspace", ["subscriptions", "usage_meters", "action_runs", "credentials", "ops_audit_events"]),
@@ -460,18 +355,18 @@ SCREEN_API = {
         ("POST", "/ops/notices", "A71", "notices", "createOpsNotice", ["status_incidents"]),
         ("GET", "/ops/notices/:id", "A71", "notices", "getOpsNotice", ["status_incidents", "notice_deliveries"]),
         ("PATCH", "/ops/notices/:id", "A71", "notices", "updateOpsNotice", []),
-        ("POST", "/ops/notices/:id/publish", "A71", "notices", "publishOpsNotice", ["notice_deliveries", "notifications", "ops_audit_events"]),
+        ("POST", "/ops/notices/:id/publish", "A71", "notices", "publishOpsNotice", ["notice_deliveries", "ops_audit_events"]),
         ("POST", "/ops/notices/:id/updates", "A71", "status_incidents", "addIncidentUpdate", ["notices", "ops_audit_events"]),
     ],
     "ops-billing": [
         ("GET", "/ops/invoices", "A72", "invoices", "listOpsInvoices", ["tenants", "subscriptions", "payments"]),
         ("POST", "/ops/invoices/issue", "A72", "invoices", "issueOpsInvoices", ["subscriptions", "plan_versions", "notifications", "ops_audit_events", "audit_events"]),
         ("POST", "/ops/invoices/:id/payments", "A72", "payments", "recordPayment", ["invoices", "ops_audit_events", "audit_events"]),
-        ("POST", "/ops/invoices/export", "A72", "export_jobs", "exportOpsInvoices", ["ops_audit_events"]),
+        # K-1107 請求書の型（1 つ・D-156.60）：読む・直す（本人確認の取り直し・版で取り合いを止める）
     ],
     "ops-team": [
         ("GET", "/ops/members", "A134", "ops_members", "listOpsMembers", ["passkeys"]),
-        ("POST", "/ops/members", "A134", "ops_members", "addOpsMember", ["invitations", "ops_audit_events"]),
+        ("POST", "/ops/members", "A134", "ops_members", "addOpsMember", ["ops_audit_events"]),   # 招待の表は使わない。リンクの表 ops_setup_links は関数だけが触る裏の表で ER 図の対象の外（K-985）
         ("PATCH", "/ops/members/:id", "A134", "ops_members", "updateOpsMemberCaps", ["ops_audit_events"]),
         ("DELETE", "/ops/members/:id", "A134", "ops_members", "removeOpsMember", ["sessions", "ops_audit_events"]),
     ],
@@ -508,9 +403,9 @@ INPUTS = {
     # 再設定のメールを頼む（K-313）：メールだけ。登録の有無に関わらず同じ答え（D-042）
     "requestPasswordReset": ("PasswordForgotInput", {"email": "string"}),
     # パスワードで入る（K-301）：メールとパスワードだけ（strict・ほかの欄は 422）。パスワードは入口の正規化の前の値を口が使う
-    "signInWithPassword": ("SignInInput", {"email": "string", "password": "string"}),
+    "signInWithPassword": ("SignInInput", {"email": "string", "password": "string", "invitation": "string?"}),   # invitation：招待のリンクの印（K-852・使える会社が無い人の門をその招待だけに開ける）
     # 確認のコードで入る（K-302）：待ちの印と、6 けたかバックアップコードのどちらか 1 つ（strict・trust_device を含むほかの欄は 422）
-    "verifySignInCode": ("SignInCodeInput", {"pending": "string", "code": "string?", "backup_code": "string?"}),
+    "verifySignInCode": ("SignInCodeInput", {"pending": "string", "code": "string?", "backup_code": "string?", "invitation": "string?"}),   # invitation：K-852
     # ログアウト（K-306）：空の体だけ（strict・all・session_id などほかの欄は 422）。閉じるのは要求の印のセッションだけ
     "signOut": ("SignOutInput", {}),
     # 管理者に頼む（K-305）：待ちの印だけ（strict・ほかの欄は 422。欄の名前は K-302 の verifySignInCode と同じ）
@@ -534,8 +429,10 @@ INPUTS = {
     # K-60：チケットを作る。番号・消した人・取り込みの下書きは入れさせない。区画は鍵 → 本文。知らせる人は最初から選べる（D-128.138）
     "createTicket": ("TicketCreateInput", {"scope_id": "uuid", "kind_id": "uuid", "title": "string", "assignee_member_id": "uuid",
                                            "due_on": "string", "start_on": "string", "priority": "string", "priority_reason": "string",
-                                           "parent_ticket_id": "uuid", "estimate_minutes": "any", "sections": "object",
-                                           "notify_member_ids": "uuid[]", "draft_id": "uuid", "source_draft_id": "uuid"}),   # source_draft_id：続きとして出した元の下書き（作ったら消す・K-60)
+                                           "parent_ticket_id": "uuid", "estimate_minutes": "any",
+                                           "notify_member_ids": "uuid[]", "draft_id": "uuid", "source_draft_id": "uuid",
+                                           "body": "object", "fields": "object", "specs": "string[]", "links": "array",
+                                           "duplicate_of": "uuid", "copy": "string[]"}),   # duplicate_of・copy：複製の元と写す物（K-438）。source_draft_id：続きとして出した元の下書き（作ったら消す・K-60)。body・fields・specs：本文 1 枚・会社の項目・確認項目（K-437。区画の入力 sections は K-578 が外した＝送ると 422）。links：作るときにつなぐ相手（K-581）
     "saveMyTicketDraft": ("TicketDraftInput", {"draft_id": "uuid", "body": "object", "discard": "boolean"}),
     # K-250：key が無ければ箱を閉じる。在れば任意の項目（credentials）を「あとで」で飛ばす（ほかの値は 422・欄 key）
     "dismissSetupTasks": ("DismissSetupTasksInput", {"key": "string"}),
@@ -549,14 +446,21 @@ INPUTS = {
     "callKanameTool": ("BridgeToolInput", {"input": "any"}),
     # K-162：承認する。体は空（承認する人はセッションから・今の担当者だけ。本人確認は取り直さない・D-128.177）
     "approveApproval": ("ApprovalApproveInput", {}),
-    "returnApproval": ("ApprovalReturnInput", {"note": "string"}),
+    "returnApproval": ("ApprovalReturnInput", {"note": "string", "next_actor": "string?"}),   # next_actor：clone（既定・AI が直す）か self（自分で直す・K-744）
     # K-332：招待で参加する。ログインしていない人は名前とパスワード（ログイン中の人は空・K-333）。宛てのメールは招待のもの（体の email は口の前処理が落とす）
-    "acceptInvitation": ("InvitationAcceptInput", {"name": "string?", "password": "string?"}),
-    # K-165：完了にする。todo_checked は済ませた実施事項の番号（0 から）の並び・todo_version は画面が読んだ todo の区画の版（無ければ 0）・conditions_confirmed は完了の条件を確かめた印
-    "completeTicket": ("TicketCompleteInput", {"todo_checked": "array?", "todo_version": "integer?", "conditions_confirmed": "boolean"}),
+    "acceptInvitation": ("InvitationAcceptInput", {"name": "string?", "password": "string?", "email": "string?"}),   # K-422：email はリンクの招待で新しく入るときだけ読む（メールで招いた招待は体の email を読まない）
+    # K-165：完了にする。conditions_confirmed は完了の条件を確かめた印（実施事項の番号と版は K-578 が外した＝送ると 422）
+    "completeTicket": ("TicketCompleteInput", {"conditions_confirmed": "boolean"}),
 }
 # get で始まるが並びを返す口（K-53）。一覧の問い合わせ（scope_id・cursor・limit・sort）は形だけ確かめて無視する
 LIST_OPS = {"getCurrentTerms"}
+# list で始まるが、data に並びでなく 1 つの形（例：items と counts）を返す口（K-892）。一覧の問い合わせ（cursor・limit・sort）を契約に足さない。チケットごとの分は screen_api.d に書く
+OBJECT_OPS = {}
+# 一覧の口（続きの印と件数の問い合わせ cursor・limit を受ける）だが、data に並びでなく 1 つの形（例：entries と next_cursor・groups）を返す口（統合の枝・契約 fuzz の ST108）。
+#   OBJECT_OPS と違い一覧の問い合わせは契約に残す（operationId → 訳）。チケットごとの分は screen_api.d に書く
+PAGE_RESULT_OPS: dict = {}
+# 空の値（?state=）を「指定なし」と読まず 422 にする問い合わせ（operationId → 名前の並び）。その名前だけ契約に allowEmptyValue を付けない。チケットごとの分は screen_api.d に書く
+NO_EMPTY_QUERIES: dict = {}
 # 同意し直しの間も止めない口（K-53・D-125.162）：規約の 2 つ・ログアウト・自分の取得。ここが正本で、契約（registry の termsOpen）に生成し、
 #   口の入口（apps/api/src/contract/op.ts）と 403・E-AUTH-010 の EARS の規則（05_flow/build_api.py の four()）がそれを読む
 TERMS_OPEN_OPS = {"consentToTerms", "getCurrentTerms", "signOut", "getMe"}
@@ -678,7 +582,7 @@ ERRORS_4XX = {
          "trigger": "もう決まった（承認・差し戻し）か取り下げた承認を差し戻す",
          "ears_form": "UNWANTED: IF もう処理された承認を差し戻したら、Kaname は 409 と E-CONF-003 を返し、作り直しの仕事を積まない"},
         {"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "details": []}, "errors": ["E-VAL-020"],
-         "trigger": "差し戻す理由が空・空白だけ（全角の空白も）・制御文字だけ（E-VAL-020・欄 note）・本文に知らない欄。理由に文字数の上限は置かない（D-131.1）",
+         "trigger": "差し戻す理由が空・空白だけ（全角の空白も）・制御文字だけ（E-VAL-020・欄 note）・次に直す人 next_actor が clone・self でない（欄 next_actor・K-744）・本文に知らない欄。理由に文字数の上限は置かない（D-131.1）",
          "ears_form": "UNWANTED: IF 差し戻す理由が空なら、Kaname は 422 と欄 note の理由（E-VAL-020）を返し、何も書かない"},
         {"status": 503, "code": "E-PAGE-003", "body": {"error": "unavailable", "code": "E-PAGE-003"}, "errors": ["E-PAGE-003"],
          "trigger": "守りの判定（今のメンバーか・承認する人か・書けるか・任せた人の状態）の所で例外になった",
@@ -692,8 +596,11 @@ ERRORS_4XX = {
         {"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "details": []}, "errors": ["E-VAL-024"],
          "trigger": "終わっていない子がある（E-VAL-024・欄 children に子ごと。チェックの箱・確認項目の未チェックでは止めない・K-566）",
          "ears_form": "UNWANTED: IF 終わっていない子があるなら、Kaname は 422 と子ごとの理由（E-VAL-024）を返し、何も書かない"},
+        {"status": 409, "code": "CONFLICT", "body": {"error": "conflict", "code": "E-KNW-240", "detail": {"left": []}}, "errors": ["E-KNW-240"],
+         "trigger": "必ず守るから入った確認項目（今も必ず守るで生きているページの行）にチェックの付いていない物がある（E-KNW-240・detail.left に残りの行の id・文・ページの id・題名。人が足した確認項目では止めない・K-701）",
+         "ears_form": "UNWANTED: IF 必ず守るから入った確認項目にチェックの付いていない物があるなら、Kaname は 409 と残りの行の一覧（E-KNW-240）を返し、何も書かない"},
         {"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "details": []}, "errors": ["E-VAL-023"],
-         "trigger": "完了の条件を確かめていない（conditions_confirmed が true でない・無い。E-VAL-023・欄 conditions_confirmed）・実施事項の番号や版が整数でない・本文に知らない欄",
+         "trigger": "完了の条件を確かめていない（conditions_confirmed が true でない・無い。E-VAL-023・欄 conditions_confirmed）・本文に知らない欄（todo_checked・todo_version を含む）",
          "ears_form": "UNWANTED: IF 完了の条件を確かめた印が無いか、入力の形が違うなら、Kaname は 422 と欄ごとの理由（E-VAL-023）を返し、何も書かない"},
         {"status": 503, "code": "E-PAGE-003", "body": {"error": "unavailable", "code": "E-PAGE-003"}, "errors": ["E-PAGE-003"],
          "trigger": "守りの判定（書けるか）の所で例外になった・DB の関数が知らない言葉を返した",
@@ -741,9 +648,6 @@ ERRORS_4XX = {
     ],
     # 招待で参加する（K-332 ログインしていない人・K-333 ログイン中は今のアカウントで参加し、その画面だけ招かれた所へ切り替える・別のメール宛ては 403・もう入っていれば 409・answer=becc3d3aa526）。冪等キーは使わない（答えにログインの印が入る・汎用の 409 は NO_GENERIC_409 で外す）
     "acceptInvitation": [
-        {"status": 401, "code": "UNAUTHENTICATED", "body": {"error": "unauthenticated", "code": "UNAUTHENTICATED"},
-         "trigger": "ログインしていない人が、宛てのメールを持たない招待（リンクの招待・K-421）で参加しようとした（確認のメールの道 K-422 が入るまでの間・ログインしてから参加）",
-         "ears_form": "UNWANTED: IF ログインしていない人が宛てのメールを持たない招待で参加しようとしたなら、Kaname は 401 と UNAUTHENTICATED を返し、利用者も所属も作らず招待も使わない"},
         {"status": 403, "code": "E-AUTH-012", "body": {"error": "auth", "code": "E-AUTH-012"}, "errors": ["E-AUTH-012"],
          "trigger": "招いたワークスペースが止められている（subscriptions.suspended_at）",
          "ears_form": "UNWANTED: IF 招いたワークスペースが止められているなら、Kaname は 403 と E-AUTH-012 を返し、利用者を作らず招待も使わない"},
@@ -765,6 +669,12 @@ ERRORS_4XX = {
         {"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation", "code": "E-VAL-007"}, "errors": ["E-VAL-007", "E-VAL-005", "E-VAL-026", "E-VAL-011"],
          "trigger": "名前が空・100 文字を超える（E-VAL-007）・パスワードが 12 文字より短い（E-VAL-005）・128 文字を超える（E-VAL-026）・漏れたもの（E-VAL-011）・本文に知らない欄",
          "ears_form": "UNWANTED: IF 名前かパスワードが受け付けられないなら、Kaname は 422 と欄ごとの理由を返し、利用者を作らず招待も使わない"},
+        {"status": 422, "code": "E-INV-013", "body": {"error": "validation", "code": "E-INV-013"}, "errors": ["E-INV-013"],
+         "trigger": "リンクの招待で新しく参加する人が送ったメールが空・空白だけ・メールの形でない（契約の VALUE_RANGES の pattern・K-422）",
+         "ears_form": "UNWANTED: IF 送られたメールが空か形が違うなら、Kaname は 422 と E-INV-013 を返し、保留の行もメールも作らない"},
+        {"status": 409, "code": "E-INV-020", "body": {"error": "conflict", "code": "E-INV-020"}, "errors": ["E-INV-020"],
+         "trigger": "リンクの招待（宛てのメールが無い招待）で新しく参加するのに、メールが送られていない（招待の行で決まる・欄 details は付けない・K-422）",
+         "ears_form": "UNWANTED: IF 宛てのメールが無い招待でメールが送られていないなら、Kaname は 409 と E-INV-020 を返し、保留の行もメールも作らない"},
         {"status": 503, "code": "E-PAGE-003", "body": {"error": "unavailable", "code": "E-PAGE-003"}, "errors": ["E-PAGE-003"],
          "trigger": "招待を読む DB・利用者を作る所・受諾の関数・セッションを作る所が落ちた",
          "ears_form": "UNWANTED: IF 利用者を作る所か受諾が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、作った利用者を消して招待を使わない"},
@@ -856,11 +766,42 @@ ERRORS_4XX = {
          "trigger": "配布物の置き場に届かない",
          "ears_form": "UNWANTED: IF 配布物の置き場に届かないなら、Kaname は 503 と E-PAGE-007 を返し、「配っていない」と答えない"},
     ],
-    # チケットを作る（K-60・K-144）。親が無い・見えない
+    # チケットを作る（K-60・K-144・K-437）。404・409 の体は error と code（と正本の文）だけで field・details・detail を付けない（在るかを漏らさない・控え帳 2026-11-20 16:51・2026-11-21 01:15）
     "createTicket": [
+        {"status": 403, "code": "FORBIDDEN", "body": {"error": "forbidden", "code": "FORBIDDEN"},
+         "trigger": "そのグループにチケットを書く権限が無い（見るだけの人・別の会社のグループ）",
+         "ears_form": "UNWANTED: IF そのグループにチケットを書けないなら、Kaname は 403 と FORBIDDEN を返し、チケットを作らない"},
         {"status": 404, "code": "E-PAGE-001", "body": {"error": "not_found", "code": "E-PAGE-001"}, "errors": ["E-PAGE-001"],
-         "trigger": "親のチケットが無い・消えた・見えない",
-         "ears_form": "UNWANTED: IF 親のチケットが無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、チケットを作らない"},
+         "trigger": "選んだ種別・担当者・知らせる人・親のチケット・会社の項目が無い・消えた・抜けた・別の会社（書いている間に選べなくなったも同じ）",
+         "ears_form": "UNWANTED: IF 選んだ種別・担当者・知らせる人・親・会社の項目が無いか選べないなら、Kaname は 404 と E-PAGE-001 を返し、チケットを作らない"},
+        {"status": 409, "code": "E-VAL-015", "body": {"error": "conflict", "code": "E-VAL-015"}, "errors": ["E-VAL-015"],
+         "trigger": "親に選んだチケットの下に入れると親子が 3 段を超える",
+         "ears_form": "UNWANTED: IF 親子が 3 段を超えるなら、Kaname は 409 と E-VAL-015 を返し、チケットを作らない"},
+        {"status": 409, "code": "E-VAL-012", "body": {"error": "conflict", "code": "E-VAL-012"}, "errors": ["E-VAL-012"],
+         "trigger": "期限が今日（日本時間）より前",
+         "ears_form": "UNWANTED: IF 期限が今日より前なら、Kaname は 409 と E-VAL-012 を返し、チケットを作らない"},
+        {"status": 409, "code": "E-VAL-028", "body": {"error": "conflict", "code": "E-VAL-028"}, "errors": ["E-VAL-028"],
+         "trigger": "開始日が期限より後",
+         "ears_form": "UNWANTED: IF 開始日が期限より後なら、Kaname は 409 と E-VAL-028 を返し、チケットを作らない"},
+        {"status": 409, "code": "E-FLD-001", "body": {"error": "conflict", "code": "E-FLD-001"}, "errors": ["E-FLD-001"],
+         "trigger": "その種別に出ない会社の項目に値を付けた",
+         "ears_form": "UNWANTED: IF その種別に出ない会社の項目に値を付けたなら、Kaname は 409 と E-FLD-001 を返し、チケットを作らない"},
+        {"status": 409, "code": "E-FLD-002", "body": {"error": "conflict", "code": "E-FLD-002"}, "errors": ["E-FLD-002"],
+         "trigger": "会社の項目の選択肢に無い値を付けた",
+         "ears_form": "UNWANTED: IF 会社の項目の選択肢に無い値を付けたなら、Kaname は 409 と E-FLD-002 を返し、チケットを作らない"},
+        {"status": 409, "code": "E-FLD-003", "body": {"error": "conflict", "code": "E-FLD-003"}, "errors": ["E-FLD-003"],
+         "trigger": "会社の項目の型と合わない値を付けた（型はマスタで決まる）",
+         "ears_form": "UNWANTED: IF 会社の項目の型と合わない値を付けたなら、Kaname は 409 と E-FLD-003 を返し、チケットを作らない"},
+        {"status": 409, "code": "E-FLD-004", "body": {"error": "conflict", "code": "E-FLD-004"}, "errors": ["E-FLD-004"],
+         "trigger": "会社が必須にした項目が空（渡さない・空の文字・空の並び・null・必須のチェックが付いていない）",
+         "ears_form": "UNWANTED: IF 会社が必須にした項目が空なら、Kaname は 409 と E-FLD-004 を返し、チケットを作らない"},
+        # K-438：複製（duplicate_of・copy）
+        {"status": 404, "code": "E-DUP-001", "body": {"error": "not_found", "code": "E-DUP-001"}, "errors": ["E-DUP-001"],
+         "trigger": "複製の元のチケットが無い・消えた・見えない（別の会社・他の人の取り込み中の下書き・見えないグループ）",
+         "ears_form": "UNWANTED: IF 複製の元のチケットが無いか見えないなら、Kaname は 404 と E-DUP-001 を返し、チケットを作らない"},
+        {"status": 409, "code": "E-DUP-002", "body": {"error": "conflict", "code": "E-DUP-002"}, "errors": ["E-DUP-002"],
+         "trigger": "子チケットを写すと親子が 3 段を超える",
+         "ears_form": "UNWANTED: IF 子チケットを写すと親子が 3 段を超えるなら、Kaname は 409 と E-DUP-002 を返し、チケットを作らない"},
     ],
 }
 # 2xx の EARS を口ごとに上書きする（operationId → 文）。無い口は行為の裏側の文（flow.json の blueprint）になる。
@@ -868,11 +809,22 @@ ERRORS_4XX = {
 EARS_OK = {
     "requestPasswordReset": "登録の有無に関わらず同じ答え（accepted）を返し、登録されていれば答えの後に再設定のリンクを 1 通送る",   # K-313・D-042
 }
+# 成功の番号が 2 つある口（operationId → 201（POST の決め打ち）のほかに返す番号）。K-422：リンクの招待で新しく入る人の参加は 202（確認のメールを送っただけ）
+ALSO_2XX = {"acceptInvitation": [202]}
+# 成功の状態の番号の差し替え（operationId → 番号・K-705）。無い口は POST が 201・ほかは 200。新しい物を作らない POST（並べ直す）は 200
+SUCCESS_STATUS: dict = {}
+# 一覧の口（GET の list・search）でないのに答えの data が並びの口（operationId の集まり・K-705）。並べ直した全部の並びを返す POST など
+LIST_RESULT_OPS: dict = {}   # operationId → 訳
 # 汎用の 409（冪等キー）を外す口。冪等キーを使わない口（答えに冪等の器へ残すものが無い）
-NO_GENERIC_409 = {"requestPasswordReset", "resetPassword", "acceptInvitation", "createInvitationLink"}   # K-313：答えはいつも同じ。登録の有無を器に残さない／K-314：リンクは 1 回だけ（器に残すと 2 回目に 201 を返す）／K-332：答えにログインの印が入る（器に残さない・2 回目は 410）／K-421：答えにリンクのトークンが入る（器に残さない・二度押しで 2 本のリンクができ、どちらも使える）
+NO_GENERIC_409 = {"requestPasswordReset", "resetPassword", "acceptInvitation", "createInvitationLink", "confirmInvitationJoin"}   # K-313：答えはいつも同じ。登録の有無を器に残さない／K-314：リンクは 1 回だけ（器に残すと 2 回目に 201 を返す）／K-332：答えにログインの印が入る（器に残さない・2 回目は 410）／K-421：答えにリンクのトークンが入る（器に残さない・二度押しで 2 本のリンクができ、どちらも使える）／K-422：confirmInvitationJoin も答えにログインの印が入る（器に残さない）
 # JSON でなくファイルそのものを返す口（operationId → 200 の application/octet-stream の中身の形・K-144）。JSON の答えと並べて契約に書く
 RAW_200 = {
     "downloadBridgeRelease": {"type": "string", "format": "binary"},   # 手元のフォルダの配布物はファイルそのもの。外の置き場なら JSON の期限つき URL
+    "streamConversation": {"type": "string"},   # 合図の流れ（text/event-stream・ready／change／down／end と ": alive"・K-759）
+}
+# RAW_200 の内容の種類（operationId → Content-Type）。ここに無い口は application/octet-stream（K-759）
+RAW_200_TYPES = {
+    "streamConversation": "text/event-stream",
 }
 # 答えの欄が、その口の表の null を許す列と同じ名前でも null を返さないもの（"op.欄" → 理由）。ここに無い欄は表のとおり null 可にする（K-144）
 NOT_NULL_ANSWERS = {
@@ -881,15 +833,15 @@ NOT_NULL_ANSWERS = {
     "stepUp.step_up_at": "口が本人確認を取り直したその時刻を返し、null にはしない（sessions.step_up_at は null 可）",
     # K-62：実行の 1 件は、任せる関数（phase make）と K-63 の承認の関数（phase execute）が ticket_id・phase を必ず入れた行だけを返す（action_runs の列は会話の実行のために null 可）
     "getActionRun.ticket_id": "チケットの実行だけを読む口。任せる関数と承認の関数が ticket_id を必ず入れる（action_runs.ticket_id は会話の実行のために null 可）",
-    "getActionRun.phase": "チケットの実行だけを読む口。任せる関数が make・承認の関数が execute を必ず入れる（action_runs.phase は会話の実行のために null 可）",
+    "getActionRun.phase": "チケットの実行だけを読む口。任せる関数が make・承認の関数が execute・試し打ちの関数が dry_run（試し打ち）を必ず入れ、make・execute・dry_run のどれか（action_runs.phase は会話の実行のために null 可）",
     "listTicketRuns.ticket_id": "チケットの実行の一覧。どの行も ticket_id を持つ（action_runs.ticket_id は会話の実行のために null 可）",
-    "listTicketRuns.phase": "チケットの実行の一覧。どの行も make か execute を持つ（action_runs.phase は会話の実行のために null 可）",
+    "listTicketRuns.phase": "チケットの実行の一覧。どの行も make・execute・dry_run（試し打ち）のどれかを持つ（action_runs.phase は会話の実行のために null 可）",
 }
 # 類 E（K-144 ⑯・回 9）：口が「無い」ことで 422 にする入力の欄（必須の欄）。契約の入力の形の required と x-required-by: hooks になる
 #   入口の zod はその欄を .optional() のままにし、無いときの答え（エラー ID と文言）は口の振る舞いが持つ（scripts/ci/contract.mjs）。
 #   条件つきで要る欄（stepUp の code・種別ごとの必須の区画・優先度「高」の理由）は載せない
 REQUIRED_INPUTS = {
-    "completeTicket": ["conditions_confirmed"],   # apps/api/src/features/F5/approve-complete/complete.ts（conditions_confirmed だけ必須・無ければ 422。todo_checked・todo_version は任意で中身は見ない・K-566）
+    "completeTicket": ["conditions_confirmed"],   # apps/api/src/features/F5/approve-complete/complete.ts（conditions_confirmed だけ必須・無ければ 422・K-578）
     "returnApproval": ["note"],                                          # apps/api/src/features/F5/approve-complete/decide.ts（無い・空・空白だけは 422 E-VAL-020・K-163）
     "createSignup": ["email", "name", "password"],                       # apps/api/src/features/F1/sign-up/input.ts:40〜47（E-VAL-004・010・005）
     "verifySignup": ["token"],                                           # apps/api/src/features/F1/verify-email/index.ts:227（E-PAGE-006）
@@ -906,7 +858,6 @@ REQUIRED_INPUTS = {
     "claimPairingCode": ["code"],                                        # apps/api/src/features/F3/connect-pc/code.ts:28
     "saveMyTicketDraft": ["draft_id"],                                   # apps/api/src/features/F4/create-ticket/hooks.ts:170
     "createTicket": ["title", "scope_id", "kind_id", "assignee_member_id", "due_on"],   # apps/api/src/features/F4/create-ticket/input.ts:28〜38
-    "updateMemory": ["body"],                                            # apps/api/src/hooks/agent.ts:63（覚えることが空です）
     "reportJobProgress": ["kind"],                                       # apps/api/src/features/F5/delegate/bridge.ts（kind が無い・決まった値でないは 422・K62-API-032）
     "finishBridgeJob": ["state"],                                        # apps/api/src/features/F5/delegate/bridge.ts（state が無い・done／stopped／cancelled 以外は 422・K62-API-032）
 }
@@ -915,7 +866,7 @@ PATH_PATTERNS = {
     # apps/api/src/features/F3/connect-pc/hooks.ts:191（mac・win）・200（ほかの英小文字だけは 422）・202〜204（ほかは目録の名前か 404）
     "downloadBridgeRelease": {"name": r"^(?:mac|win|[\s\S]*[^a-z][\s\S]*)$"},
     # apps/api/src/features/F5/delegate/tools.ts（道具の名前は ticket_read と会話の道具 8 つだけ。それ以外は 422・K62-API-032）
-    "callKanameTool": {"name": "^(?:ticket_read|draft_read|goal_set|goal_remove|ledger_set|ledger_remove|duty_set|duty_remove|remember)$"},
+    "callKanameTool": {"name": "^(?:ticket_read|guard_report|spec_check|draft_propose|draft_read|goal_set|goal_remove|ledger_set|ledger_remove|duty_set|duty_remove|remember|knowledge_open)$"},
 }
 # 類 G（K-144 ⑳・㉟）：契約の形に合う値を口が 422 で断る体の値のうち、書ける値域（operationId → 欄 → 値域の言葉）。
 #   type・format・nullable は変えない（入口の zod は値域の言葉を読まない＝今のエラー ID と文言のまま）。値域は口が受ける値の集合より狭く書かない
@@ -926,25 +877,40 @@ _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent / "scripts" / "c
 import email_patterns as _EP  # noqa: E402  登録・ログインのメールの形（K-1117・口は packages/auth/src/signup.ts の isLoginEmail）
 _CODE_SEP = "\\s\\-‐‑‒–—―ー−－"
 _CODE_CHAR = "2-9A-HJKMNP-Za-hjkmnp-z２-９Ａ-ＨＪＫＭＮＰ-Ｚａ-ｈｊｋｍｎｐ-ｚ"
+# K-437：作る口の本文 body の木の形（doc_shape）を下の値域の字に書くため、scripts/ci を import の道に入れる（下の断片を足す前の行と同じ文）
+import sys as _sys  # noqa: E402
+from pathlib import Path as _Path  # noqa: E402
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent / "scripts" / "ci"))
+import doc_shape as _DS  # noqa: E402  本文 1 枚の文書の木の形（K-432 と同じ定義・K-437）
+
 VALUE_RANGES = {
     "createTicket": {   # apps/api/src/features/F4/create-ticket/input.ts の checkCreate
-        "title": {"pattern": "\\S", "maxLength": 200},
-        "due_on": {"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
-        "start_on": {"pattern": "^(?:[0-9]{4}-[0-9]{2}-[0-9]{2})?$"},
+        "title": {"pattern": "\\S", "maxLength": 200},   # 口の TITLE_MAX（生の字で数える・NFKC で整えない・D-150.34）
+        "due_on": {"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "format": "date"},   # 暦に在る日（K-437）。今日より前は 409 E-VAL-012（時刻で決まるので契約に書かない）
+        "start_on": {"anyOf": [{"maxLength": 0}, {"format": "date"}]},   # 空か暦に在る日（K-437・K-1116 の調べ：0000-00-00 を口が 422 で断るので format: date で書く）
         "priority": {"enum": ["", "mid", "high"]},
         "estimate_minutes": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 100000},
                                        {"type": "string", "pattern": "^(?:0*(?:[0-9]{1,5}|100000))?$"}], "nullable": True},
-        "sections": {"propertyNames": {"pattern": "^[a-z][a-z0-9_]{0,40}$"},
-                     "additionalProperties": {"type": "string"}},   # 区画の中身の上限は置かない（D-130.3）。守りは送る量 1MB だけ
         "notify_member_ids": {"maxItems": 20},
+        # K-437：会社の項目（鍵は項目の id・値は文字・数・真偽・文字の並び・null）と確認項目（文字の並び・50 件まで）
+        "fields": {"propertyNames": {"format": "uuid"},
+                   "additionalProperties": {"anyOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"},
+                                                      {"type": "array", "items": {"type": "string"}}], "nullable": True}},
+        "specs": {"maxItems": 50},
+        # K-437：本文 body は { doc } だけ（text・知らない鍵は 422）。木の形は updateTicketBody の doc と同じ定義（K-561・K-584 の validateDoc）
+        "body": {"required": ["doc"], "propertyNames": {"pattern": "^doc$"}, "properties": {"doc": _DS.doc_schema()}},
+        # K-581：作るときにつなぐ相手（payload.ts の checkLinks・0〜20 件・同じ組なし・要素は kind と other_ticket_id の 2 つだけ）。相手が選べるかは DB（K-441 の app.ticket_link_add）
+        "links": {"maxItems": 20, "uniqueItems": True, "items": {"type": "object", "required": ["kind", "other_ticket_id"], "additionalProperties": False,
+                                                                 "properties": {"kind": {"enum": ["related", "derived_from"]}, "other_ticket_id": {"type": "string", "format": "uuid"}}}},
+        # K-438：複製で写す物（duplicate.ts の COPY_NAMES・6 つ・重複なし。添付と参照は 422）
+        "copy": {"maxItems": 6, "uniqueItems": True, "items": {"enum": ["body", "assignee", "fields", "specs", "links", "children"]}},
     },
     "claimPairingCode": {   # apps/api/src/features/F3/connect-pc/code.ts:27〜36（NFKC・大文字・区切りを落として、見分けやすい英数字 6 けた。32 字まで）
         "code": {"maxLength": 32, "pattern": f"^[{_CODE_SEP}]*(?:[{_CODE_CHAR}][{_CODE_SEP}]*){{6}}$"},
     },
     "delegateTicket": {"no_spec_reason": {"pattern": "\\S", "maxLength": 500}},   # K-565：app.ticket_delegate が最後の砦（REASON_INVALID）
-    "updateConversation": {"title": {"pattern": "\\S"}},   # apps/api/src/hooks/agent.ts（改行を空白にして前後を落とし、空は 422）
-    "updateMemory": {"body": {"pattern": "\\S"}},          # apps/api/src/hooks/agent.ts
-    "createMemory": {"confidence": {"pattern": "^-?(?:[0-8](?:\\.[0-9]+)?|9(?:\\.(?:[0-9]{1,2}|(?:[0-8][0-9]|9[0-8])[0-9]+|99[0-4][0-9]*))?)$"}, "kind_id": {"enum": ["rule", "preference", "example", None]}},   # memories.confidence numeric(3,2)（10 以上は DB が断る）
+    "updateConversation": {"title": {"pattern": "\\S", "nullable": False}},   # apps/api/src/hooks/agent.ts（改行を空白にして前後を落とし、空は 422）
     "createSignup": {   # apps/api/src/features/F1/sign-up/input.ts:37〜47
         "email": {"pattern": _EP.LOGIN_EMAIL},   # 部品 better-auth の z.email() の形を前後の空白で挟んだ物（口も z.email() で見る・K-1117）
         "name": {"pattern": "\\S", "maxLength": 100},
@@ -952,14 +918,12 @@ VALUE_RANGES = {
         "password": {"minLength": 12},
     },
     "verifySignup": {"token": {"pattern": "\\S"}},      # apps/api/src/features/F1/verify-email/index.ts:226〜227
-    "signInWithPassword": {"email": {"pattern": "\\S"}, "password": {"pattern": "\\S"}},   # apps/api/src/features/F1/login/sign-in.ts（空は 422 E-VAL-008）
-    "verifySignInCode": {"code": {"pattern": "\\S", "maxLength": 64}, "backup_code": {"pattern": "\\S", "maxLength": 64}},   # apps/api/src/features/F1/login/sign-in-code.ts（空・64 文字を超えると 422 E-VAL-009）
+    "signInWithPassword": {"email": {"pattern": "\\S"}, "password": {"pattern": "\\S"}, "invitation": {"pattern": "\\S", "maxLength": 512}},   # apps/api/src/features/F1/login/sign-in.ts（空は 422 E-VAL-008）
+    "verifySignInCode": {"code": {"pattern": "\\S", "maxLength": 64}, "backup_code": {"pattern": "\\S", "maxLength": 64}, "invitation": {"pattern": "\\S", "maxLength": 512}},   # apps/api/src/features/F1/login/sign-in-code.ts（空・64 文字を超えると 422 E-VAL-009）
     "renamePasskey": {"name": {"pattern": "\\S"}},     # apps/api/src/features/F1/passkeys/index.ts（空・空白だけは 422・K-309）
     "confirmTwoFactor": {"code": {"pattern": "\\S", "maxLength": 64}},   # apps/api/src/features/F1/two-factor/index.ts（空・6 けたでないは 422 欄 code・K-311）
     "consentToTerms": {"agree": {"enum": [True]}},      # apps/api/src/features/F1/consent-terms/index.ts:72
-    "completeTicket": {   # apps/api/src/features/F5/approve-complete/complete.ts と app.ticket_complete（0100）。形の誤り（負の番号・整数でない版）は 422・false は 422 E-VAL-023
-        "todo_checked": {"items": {"type": "integer", "minimum": 0}},
-        "todo_version": {"minimum": 0},
+    "completeTicket": {   # apps/api/src/features/F5/approve-complete/complete.ts と app.ticket_complete。false は 422 E-VAL-023
         "conditions_confirmed": {"enum": [True]},
     },
     "finishBridgeJob": {"result": {"maxLength": 200000}},   # apps/api/src/features/F5/delegate/bridge.ts（REPLY_MAX・200000 字を超える結果は 422・K62-API-032）。その欄だけの上限（D-130.1 の外）
@@ -973,9 +937,6 @@ INPUT_RULES: dict[str, dict] = {}
 QUERY_RANGES: dict[str, dict[str, dict]] = {}
 # 契約に書けない値の決まり（口の振る舞いのまま 422）。その口の 422 の説明と x-unexpressible-422 に書く。fuzz での扱いは K-62 の受け持ち
 UNEXPRESSIBLE_422 = {
-    "createTicket": ["期限が今日より前（E-VAL-012・今日は日本時間）", "暦に無い日付の期限・開始", "開始が期限より後", "優先度が高で理由が空",
-                     "種別の必須の区画が空（E-VAL-013）", "グループ・種別・担当者・知らせる人がその会社に無いか書けない（E-VAL-014）",
-                     "親のチケットが深すぎる（E-VAL-015）", "前後の空白・NFKC で長さが変わる題名"],
     "claimPairingCode": ["NFKC で英数字になる字（① など）"],
     "updateConversation": ["名前が null（空と同じ）"],
     "changePassword": ["漏れたことのあるパスワード（E-VAL-011）", "12 文字より短い・128 文字を超える新しいパスワード（E-VAL-005・E-VAL-026・文字の数で数える）", "今のパスワードが違う（欄 current_password）"],
@@ -1002,16 +963,13 @@ RESPONSES = {
     "search": ("SearchHit", {"kind": "string", "id": "string", "title": "string", "snippet": "string", "url": "string"}),
     "listTicketTimeline": ("TimelineItem", {"id": "string", "kind": "string", "at": "string", "actor": "object?", "message": "object?", "changes": "array?", "run": "object?", "deleted": "object?"}),
     "lintTestSpecs": ("TestSpecLint", {"missing": "array", "warnings": "array"}),
-    "completeTicket": ("TicketCompletion", {"ticket": "object", "knowledge_candidates": "array", "skipped_reason": "string", "unchecked": "object"}),
+    "completeTicket": ("TicketCompletion", {"ticket": "object", "unchecked": "object"}),  # K-766：ナレッジの候補は外した（D-153.15）
     "bulkUpdateTickets": ("BulkResult", {"updated": "array", "skipped": "array"}),
-    "listApprovalQueue": ("ApprovalQueueItem", {"kind": "string", "id": "string", "ticket_id": "string?", "ticket_number": "string", "title": "string", "from_member_id": "string", "from_name": "string", "check_summary": "string", "due_on": "string?", "decide_inline": "boolean", "irreversible": "boolean", "primary_action": "string", "secondary_action": "string", "note": "string?", "created_at": "string"}),   # K-161：期限なし・聞き直しでない行は due_on・note が null
+    "listApprovalQueue": ("ApprovalQueueItem", {"kind": "string", "id": "string", "ticket_id": "string?", "ticket_number": "string", "title": "string", "from_member_id": "string", "from_name": "string", "check_summary": "string", "due_on": "string?", "decide_inline": "boolean", "irreversible": "boolean", "primary_action": "string", "secondary_action": "string", "note": "string?", "created_at": "string", "handover_kind": "string?", "reply_due": "string?", "carry_children": "integer?", "to_scope_name": "string?", "ticket_scope_name": "string?"}),   # K-161：期限なし・聞き直しでない行は due_on・note が null。K-405：渡しの行は kind handover・AI の成果物の行は handover_kind・reply_due・carry_children・to_scope_name・ticket_scope_name が null
     "getApproval": ("ApprovalDetail", {"approval": "object", "ticket": "object", "operation": "object", "message_text": "string", "artifact_version": "object", "checks": "array", "check_summary": "string", "cautions": "array", "irreversible": "boolean", "can_decide": "boolean", "chain": "array"}),
-    "previewBulkApproval": ("BulkApprovalPreview", {"eligible": "array", "excluded": "array"}),
-    "bulkApprove": ("BulkResult", {"updated": "array", "skipped": "array"}),
-    "getCloneNow": ("CloneNow", {"current": "object", "next": "array", "waiting_approvals": "integer", "stopped": "integer"}),
-    "getCloneGrowth": ("CloneGrowth", {"delegated": "integer", "passed_without_edit_rate": "number", "saved_hours": "number", "trend": "array", "often_fixed": "array"}),
-    "countKnows": ("KnowsCounts", {"rules": "integer", "work_types": "integer", "memories": "integer", "candidates": "integer"}),
-    "listCloneActivity": ("ActivityItem", {"kind": "string", "at": "string", "title": "string", "ticket_id": "string?", "used": "array", "result": "string"}),   # action_runs.ticket_id は null 可（K-62 が足した列）
+    "getCloneNow": ("CloneNow", {"pc": "object", "current": "object?", "next": "array", "waiting_approvals": "integer", "stopped": "integer"}),
+    "getCloneGrowth": ("CloneGrowth", {"assigned": "integer", "pass_rate": "integer?", "pass_rate_last_week": "integer?", "work_seconds": "integer"}),   # 育ち具合は数 3 つだけ（D-153.13・K-754）
+    "listCloneActivity": ("CloneActivity", {"id": "uuid", "at": "string", "kind": "string", "ticket_id": "uuid", "ticket_number": "string", "title": "string", "result": "string", "detail": "object"}),   # 自分の分身が終えた実行（K-754）
     # 型の後ろの ? は null を許す（申し込みが無い・期限が無いときは null）
     "createSignup": ("SignupCreated", {"email": "string", "sent": "boolean", "mail_error": "string?", "mail_error_kind": "string?", "expires_at": "string", "signup_token": "string"}),
     "resendSignupEmail": ("SignupResent", {"email": "string?", "sent": "boolean", "mail_error": "string?", "mail_error_kind": "string?", "pending": "boolean", "registered": "boolean", "expired": "boolean"}),
@@ -1037,7 +995,6 @@ RESPONSES = {
     # 会話と記憶の口（K-144 ㉒）：表の行ではなく、口（apps/api/src/hooks/agent.ts）が返すとおりの形
     "createConversation": ("ConversationCreated", {"id": "uuid", "conversation_id": "uuid"}),
     "updateConversation": ("ConversationUpdated", {"id": "uuid", "ok": "boolean"}),
-    "updateMemory": ("MemoryUpdated", {"id": "uuid", "ok": "boolean"}),
     # K-308：端末の一覧（sessions）と安全の記録（recent_events）は F10 の口に回した。mfa_pending は付けるまで進めない印（D-128.141）。backup_codes_left は部品が読めないとき null（K308-API-013）
     "getMySecurity": ("MySecurity", {"passkeys": "array", "has_password": "boolean", "two_factor": "boolean", "two_factor_required": "boolean", "backup_codes_left": "integer?", "mfa_pending": "boolean"}),
     # K-311：secret は認証アプリに手で入れる鍵の文字（この答えの 1 回だけ）。期限は設けない（PM が決めた作り方 2026-11-17）
@@ -1055,7 +1012,6 @@ RESPONSES = {
     "listSetupTasks": ("SetupTask", {"key": "string", "label": "string", "desc": "string", "done": "boolean", "href": "string?", "available": "boolean", "optional": "boolean", "skipped": "boolean"}),
     # K-250：閉じる・飛ばすの後の今の状態（箱を閉じたか・飛ばした項目）
     "dismissSetupTasks": ("SetupTasksDismissed", {"dismissed": "boolean", "skipped": "string[]"}),
-    "getNotificationSettings": ("NotificationSettings", {"email_digest": "boolean", "quiet_hours": "object", "paused_until": "string?", "urgent_override": "array", "events": "array"}),
     "createPairingCode": ("PairingCode", {"code": "string", "expires_at": "string"}),
     "getLatestBridgeRelease": ("BridgeRelease", {"released": "boolean", "version": "string", "released_at": "string", "update": "object?"}),   # その OS・CPU の更新が無いと update: null
     "claimPairingCode": ("BridgeClaim", {"device_token": "string", "device_id": "string", "member_id": "string", "device_label": "string"}),
@@ -1064,8 +1020,8 @@ RESPONSES = {
     "sendHeartbeat": ("BridgeHeartbeat", {"ok": "boolean", "browser": "string?", "outdated": "boolean", "device_id": "string"}),
     "listMyDevices": ("BridgeDevice", {"id": "string", "device_label": "string?", "state": "string", "last_seen_at": "string?", "connected_at": "string", "version": "string?", "health": "array", "health_at": "string?", "browser": "string", "revoke_reason": "string?"}),
     # can：見ている人ができること（K-62 が delegate を足す・D-128.138）
-    "getTicket": ("TicketDetail", {"ticket": "object", "sections": "array", "kind": "object?", "stage": "object?", "assignee": "object?", "can": "object", "approval": "object?", "completed": "object?", "time": "object", "hold": "object?"}),   # approval：決まっていない承認待ち 1 つ（K-162・D-128.178）。can.complete と completed（完了の時刻と押した人の名前。完了の前は null）は K-165。can.progress・can.actual・time（予定・人の分・AI の分）・hold（保留の理由・再開の条件・時刻・人。保留でなければ null）は K-387
-    "listTicketKinds": ("TicketKindChoice", {"id": "string", "name": "string", "color": "string?", "position": "integer", "is_builtin": "boolean", "sections": "array"}),
+    "getTicket": ("TicketDetail", {"ticket": "object", "kind": "object?", "stage": "object?", "assignee": "object?", "can": "object", "approval": "object?", "completed": "object?", "time": "object", "hold": "object?", "guest_share": "object", "handover": "object?", "handover_kinds": "string[]", "body": "object", "fields": "array", "spec_count": "integer", "spec_unchecked": "integer", "no_spec_reason": "string?", "parent": "object?", "child_count": "integer", "link_count": "integer", "results": "object"}),   # approval：決まっていない承認待ち 1 つ（K-162・D-128.178）。can.complete と completed（完了の時刻と押した人の名前。完了の前は null）は K-165。can.progress・can.actual・time（予定・人の分・AI の分）・hold（保留の理由・再開の条件・時刻・人。保留でなければ null）は K-387。guest_share（見せているゲストのグループ shared の id と名前・見ている人が変えられるか can_change）は K-905。handover（今の渡し 1 件か null・待っている物か一番新しい物・中身は TicketHandover の 17 の鍵）と handover_kinds（見ている人が渡せる種類 pass・distribute・offer）は K-405。body（本文 { doc, text, version }・行が無ければ空の本文で版 0）・fields（その種別で出す会社の項目と値）・spec_count と spec_unchecked（確認項目の数と未チェックの数）・no_spec_reason・parent（見える親は鍵 6・見えない親は番号だけ・無ければ null）・child_count（見える直接の子）・link_count・results（成果物・決定ログ・申し送りが在るときだけ鍵が出る）は K-560
+    "listTicketKinds": ("TicketKindChoice", {"id": "string", "name": "string", "color": "string?", "position": "integer", "is_builtin": "boolean", "body_template": "object?", "fields": "array", "color_key": "string?"}),   # 区画 sections は K-578 が外した。body_template（種別のひな形）と fields（その種別で出す会社の項目のマスタ・値なし・TicketField の鍵 7）は K-560。color_key（見分けの色 8 つの鍵）は K-704
     "listMyTicketDrafts": ("TicketDraft", {"draft_id": "string", "body": "object?", "saved_at": "string?"}),
     "saveMyTicketDraft": ("TicketDraft", {"draft_id": "string", "body": "object?", "saved_at": "string?"}),   # 捨てた・使い終わった下書きは body・saved_at が null
     # K-62：仕事は行の中身をそのまま job に（無ければ null）。古い Bridge には渡さず outdated（E-CONN-012）
@@ -1073,66 +1029,59 @@ RESPONSES = {
     "getJobControl": ("JobControl", {"stop": "boolean", "reason": "string?", "steers": "array"}),   # 止める理由が無ければ null（K-62・Q2 回 2）
     "delegateTicket": ("TicketDelegation", {"run_id": "string", "job_id": "string", "status": "string", "pc": "string"}),
     # K-162：承認した答え（pc は任せた人の PC が 75 秒以内に知らせていれば live・K-62 と同じ式）。差し戻し（K-163）も同じ形
-    "approveApproval": ("ApprovalDecided", {"id": "string", "decision": "string?", "decided_at": "string?", "status_id": "string?", "ticket_id": "string?", "run_id": "string", "pc": "string"}),
-    "returnApproval": ("ApprovalDecided", {"id": "string", "decision": "string?", "decided_at": "string?", "status_id": "string?", "ticket_id": "string?", "run_id": "string", "pc": "string"}),
+    "approveApproval": ("ApprovalDecided", {"id": "string", "decision": "string?", "decided_at": "string?", "status_id": "string?", "ticket_id": "string?", "run_id": "string?", "pc": "string"}),
+    "returnApproval": ("ApprovalDecided", {"id": "string", "decision": "string?", "decided_at": "string?", "status_id": "string?", "ticket_id": "string?", "run_id": "string?", "pc": "string"}),
     "finishBridgeJob": ("BridgeFinish", {"ok": "boolean", "outcome": "string"}),
     "callKanameTool": ("BridgeToolResult", {"result": "object?"}),   # 道具の答え（ticket_read の区画・会話の道具の答え）。無ければ null
     # 実行の 1 件（K-62）。今の実行の様子を読む 1 つの口（K-63 も使う）。pc は live／asleep、checks.state は検査が入るまで none。
     #   まだ無い時刻・途中の 1 行・止まった理由・差し戻しの理由は null（? は null を許す・Q2 回 2）
     "getActionRun": ("ActionRunView", {"id": "string", "ticket_id": "string", "phase": "string", "status": "string", "by": "object", "pc": "string",
                                         "silent": "boolean", "last_event_at": "string?", "progress": "string?", "stopped_reason": "string?",
-                                        "return_reason": "string?", "started_at": "string?", "finished_at": "string?", "taken_over_at": "string?", "reason_kind": "string?", "checks": "object"}),
+                                        "return_reason": "string?", "started_at": "string?", "finished_at": "string?", "taken_over_at": "string?", "sweep_failed_at": "string?", "reason_kind": "string?", "checks": "object"}),
     "listTicketRuns": ("ActionRunView", {"id": "string", "ticket_id": "string", "phase": "string", "status": "string", "by": "object", "pc": "string",
                                           "silent": "boolean", "last_event_at": "string?", "progress": "string?", "stopped_reason": "string?",
-                                          "return_reason": "string?", "started_at": "string?", "finished_at": "string?", "taken_over_at": "string?", "reason_kind": "string?", "checks": "object"}),
+                                          "return_reason": "string?", "started_at": "string?", "finished_at": "string?", "taken_over_at": "string?", "sweep_failed_at": "string?", "reason_kind": "string?", "checks": "object"}),
     # K-354：PC の鍵でしか開けない封（平文を返さない）。封の外は情報の id・種類・名前・使える場所・2 段階の種類・期限だけ
     "resolveCredential": ("ResolvedCredential", {"credential_id": "uuid", "kind": "string", "name": "string", "destinations": "array", "two_factor": "string",
                                                  "expires_at": "string?", "server_key": "string", "iv": "string", "tag": "string", "ciphertext_for_executor": "string"}),
-    "getWorkTypeUpload": ("WorkTypeUploadCheck", {"package": "object", "checks": "array", "passed": "boolean", "test_scenarios": "integer", "changelog": "string?"}),
-    "getPlanProposalImpact": ("PlanProposalImpact", {"tenants": "integer", "monthly_revenue_diff": "integer", "existing_from": "string", "new_from": "string?", "by_workspace": "array"}),
-    "checkRule": ("RuleCheck", {"conflicts": "array", "similar": "array", "needs_approval_from": "string", "warnings": "array"}),
+    "getPlanProposalImpact": ("PlanProposalImpact", {"customers": "integer", "stopped": "integer", "monthly_revenue_diff": "integer", "immediate": "boolean", "existing_from": "string?", "new_from": "string?", "by_workspace": "array"}),   # K-989：7 欄（K-991 の影響の区画の正本）
     "getWorkspaceMembers": ("WorkspaceMembers", {"groups": "array", "invitations": "array", "alerts": "array", "count": "integer"}),
     "createInvitationLink": ("InvitationLink", {"url": "string", "expires_at": "string"}),
-    "getMember": ("MemberDetail", {"member": "object", "groups": "array", "role_bundle": "object", "granted": "array", "revoked": "array", "assigned": "object", "clone": "object", "login": "object", "recent_events": "array"}),
-    "previewMemberRemoval": ("MemberRemovalPreview", {"tickets": "array", "handovers_cancelled": "array", "approvals_reassigned": "array", "sole_approver": "array", "deleted": "array", "kept": "array", "restorable_until": "string"}),
-    "getWorkspaceRules": ("WorkspaceRules", {"rules": "array", "rules_by_layer": "array", "escalations": "array", "work_types": "array"}),
-    "previewEscalationRule": ("EscalationPreview", {"matched_last_month": "integer", "examples": "array"}),
-    "getExport": ("ExportStatus", {"status": "string", "url": "string", "expires_at": "string?"}),
-    "getWorkspaceSettings": ("WorkspaceSettings", {"workspace": "object", "plan": "object", "subscription": "object", "price_change": "object", "permissions": "array", "fixed_rules": "array", "deletion": "object"}),
-    "listWorkspacePlans": ("PlanChoice", {"plan_id": "string", "name": "string?", "price_monthly": "integer?", "limits": "object?", "current": "boolean", "can_choose": "boolean", "reason": "string", "effective_from": "string"}),
-    "getBilling": ("Billing", {"payee": "object", "billing_contact": "object", "terms": "string", "invoices": "array"}),
+    # K-1005：画面（ub-plan・ub-bills）が要る欄に作り直した。プランは plan_key（plan_id は uuid でないのでやめる）・upgrade と upcoming は振る舞いの葉 K-961・K-1017 が中を埋める（D-156.43）
+    "listWorkspacePlans": ("PlanChoice", {"plan_key": "string", "name": "string?", "price_monthly": "integer?", "member_limit": "integer?", "current": "boolean", "can_choose": "boolean", "reason": "string?", "effective_from": "string",
+                                          "summary": "string", "recommended": "boolean", "upgrade": "object?", "upcoming": "object?"}),
+    # K-1005：請求書の状態は unpaid・paid・overdue（D-156.29）・請求先は会社名・宛名・メールの 3 欄（D-156.30）・期限を過ぎた分の数と額（無ければ null）
+    "getBilling": ("Billing", {"terms": "string", "payee": "object", "contact": "object", "invoices": "array", "overdue": "object?", "free": "boolean", "can_edit_contact": "boolean"}),
     "downloadInvoicePdf": ("SignedUrl", {"url": "string", "expires_at": "string"}),
-    "listClients": ("ClientRow", {"id": "string", "name": "string", "summary": "string", "groups": "array", "owner_member_id": "string?", "visibility": "string", "active_tickets": "integer", "open_requests": "integer", "waiting_acceptances": "integer", "last_activity_at": "string"}),
-    "listClientLinkCandidates": ("ClientLinkCandidate", {"ticket_id": "string", "number": "string", "title": "string", "reason": "string"}),
-    "getClient": ("ClientDetail", {"client": "object", "groups": "array", "contacts": "array", "todo": "array", "rules": "array", "knowledge": "array", "counts": "object"}),
-    "listClientActivity": ("ClientActivityItem", {"at": "string", "actor": "object", "kind": "string", "text": "string", "ticket_id": "string", "client_visible": "boolean"}),
-    "getClientPortalPreview": ("PortalHome", {"to_review": "array", "requests": "array", "tickets": "array"}),
-    "getClientRequest": ("ClientRequestDetail", {"request": "object", "messages": "array", "ticket_draft": "object", "questions": "array", "reply_draft": "string", "route_suggestion": "object"}),
-    "getPortalHome": ("PortalHome", {"to_review": "array", "requests": "array", "tickets": "array"}),
+    "getClientRequest": ("ClientRequestDetail", {"request": "object", "messages": "array", "routes": "array", "can_act": "boolean", "pc_connected": "boolean", "ticket_draft": "object?", "questions": "array", "reply_draft": "string?", "route_suggestion": "object?"}),   # K-892：案は draft_state が ready のときだけ（無ければ null）
+    "getPortalHome": ("PortalHome", {"group_name": "string", "tenant_name": "string", "request_scope_name": "string?", "me": "object", "first_visit": "boolean", "inviter_name": "string?", "requests": "array", "tickets": "array"}),
     "askPortalRequestQuestions": ("PortalQuestions", {"available": "boolean", "questions": "array"}),
-    "getPortalRequest": ("PortalRequest", {"request": "object", "messages": "array"}),
-    "getPortalTicket": ("PortalTicket", {"title": "string", "stage": "string", "due_on": "string?", "artifacts": "array", "messages": "array", "sections": "array"}),
-    "getPortalAcceptance": ("PortalAcceptance", {"acceptance": "object", "artifact": "object", "preview_url": "string", "message": "string?", "due_on": "string?"}),
-    "getKnowledgeHome": ("KnowledgeHome", {"to_verify": "array", "proposals": "array", "recent": "array", "popular": "array", "count": "integer"}),
-    "getKnowledgeTree": ("KnowledgeTree", {"places": "array", "topics": "array", "archived": "integer"}),
-    "askKnowledge": ("KnowledgeAnswer", {"mode": "string", "answer": "string", "citations": "array", "hits": "array"}),
-    "getKnowledgePage": ("KnowledgePageDetail", {"page": "object", "body": "object", "toc": "array", "children": "array", "backlinks": "array", "related_rules": "array", "proposal_marks": "array", "draft": "object"}),
-    "getKnowledgeUsage": ("KnowledgeUsage", {"reads_3m": "integer", "returns": "integer", "recent_tickets": "array", "hot_sections": "array"}),
-    "getKnowledgeLinks": ("KnowledgeLinks", {"nodes": "array", "edges": "array", "unlinked_mentions": "array"}),
-    "searchKnowledgeLinkTargets": ("KnowledgeLinkTarget", {"kind": "string", "id": "string", "title": "string", "place": "string"}),
-    "listKnowledgeVerifications": ("KnowledgeVerification", {"page_id": "string", "title": "string", "place": "string", "owner_member_id": "string", "due_on": "string", "interval": "string", "ai_check": "string", "suggested_action": "string", "newer_page_id": "string"}),
-    "exportKnowledgeMarkdown": ("SignedUrl", {"url": "string", "expires_at": "string"}),
-    "getKnowledgeImport": ("KnowledgeImportPreview", {"source": "string", "pages": "integer", "folders": "integer", "links": "integer", "topics": "integer", "images": "integer", "mapping": "object", "warnings": "array"}),
-    "listOpsWorkspaces": ("OpsWorkspaceRow", {"id": "string", "name": "string", "admin": "object", "plan": "string", "members": "string", "pc_connected": "string", "runs_month": "integer", "attention": "array", "billing": "string", "state": "string"}),
-    "getOpsWorkspace": ("OpsWorkspace", {"workspace": "object", "pc": "object", "runs": "object", "stopped": "object", "files": "object", "stop_reasons": "array", "recent": "array", "info": "object"}),
-    "listOpsWorkspaceMembers": ("OpsWorkspaceMember", {"name": "string", "email": "string", "role": "string", "last_seen_at": "string", "pc": "string", "login": "string"}),
-    "getOpsWorkspaceBilling": ("OpsWorkspaceBilling", {"plan": "object", "usage": "object", "payment_terms": "string", "invoices": "array"}),
-    "getShell": ("Shell", {"approvals_waiting": "integer", "notifications_unread": "integer", "groups": "array", "pc": "object", "setup_left": "integer", "banner": "object", "workspace": "object"}),
-    "getOpsShell": ("OpsShell", {"inquiries_unassigned": "integer", "inquiries_mine": "integer", "invoices_overdue": "integer", "banner": "object"}),
-    "getTicketShape": ("TicketShape", {"kinds": "array", "stages": "array", "axes": "array", "handover_rules": "array", "limits": "object", "template_updates": "integer"}),
-    "previewTicketShapeChange": ("TicketShapeChangePreview", {"removed": "array", "needs_move_to": "array", "affected_tickets": "integer", "over_limits": "array"}),
-    "getOpsInquiry": ("OpsInquiryDetail", {"inquiry": "object", "messages": "array", "context": "object", "workspace": "object"}),
-    "getOpsNotice": ("OpsNoticeDetail", {"notice": "object", "updates": "array", "affects": "object", "placements": "array"}),
+    "getPortalRequest": ("PortalRequest", {"request": "object", "messages": "array", "can_write": "boolean"}),
+    "getPortalTicket": ("PortalTicket", {"ticket": "object", "messages": "array"}),
+    "getKnowledgeTree": ("KnowledgeTree", {"company_name": "string", "company_nodes": "array", "groups": "array", "my_nodes": "array", "can_write": "object", "admin_counts": "object?", "truncated": "boolean"}),   # K-675（土台 3.1）
+    "getKnowledgePage": ("KnowledgePageDetail", {"id": "uuid", "title": "string", "desc": "string", "state": "string", "must": "boolean", "must_blocked": "string?", "place": "object", "acts": "string[]", "body": "object?", "draft": "object?", "request": "object?", "copied_from": "object?", "shared_from": "object?", "raise_to": "object?", "foot": "object"}),   # K-675（土台 3.1）
+    # K-1006：1 行は数と種類だけ（中身を返さない・D-156.3）。members は { count, limit }・pc は { connected, total } か null・attention は { kind, label_value } の並び（kind は overdue・stuck・pc・D-156.24・D-156.72）
+    #   billing_state は unpaid・paid・overdue か null・state は active・stopped・closing
+    "listOpsWorkspaces": ("OpsWorkspaceRow", {"id": "uuid", "name": "string", "admin_name": "string", "plan_name": "string?", "members": "object", "pc": "object?", "runs_month": "integer?", "attention": "array", "billing_state": "string?", "state": "string", "state_since": "string"}),
+    # K-1006：stop は { reason_key, stop_on, stopped_at, noticed_at } か null（D-156.23）・admin は { name }・runs_month は { count }・stuck_runs は { count_7d, prev_week }・files は { bytes }
+    #   recent は { at, label, detail? } の並び（D-156.47）・peek は自分が開いている中を見る許可 { id, expires_at } か null。上限の割合と上限の値は持たない（D-156.63・D-156.72）
+    "getOpsWorkspace": ("OpsWorkspace", {"id": "uuid", "name": "string", "plan_name": "string?", "state": "string", "stop": "object?", "admin": "object", "members": "object", "inquiries": "object", "pc": "object?", "runs_month": "object", "stuck_runs": "object", "files": "object", "recent": "array", "peek": "object?"}),
+    # K-1006：role_label は 管理者・マネージャー・メンバー・閲覧のみ・ゲスト。pc は connected・paired・never・none。運営は役割も中身も変えない
+    "listOpsWorkspaceMembers": ("OpsWorkspaceMember", {"member_id": "uuid", "name": "string", "email": "string?", "role_label": "string", "last_seen_at": "string?", "pc": "string", "login_methods": "string[]", "verified": "boolean"}),
+    "getOpsWorkspaceBilling": ("OpsWorkspaceBilling", {"plan": "object", "members": "object", "payment_terms": "string", "invoices": "array"}),   # K-1005：利用量は人数だけ（D-156.36）
+    "getShell": ("Shell", {"member": "object", "approvals_waiting": "integer", "notifications_unread": "integer", "groups": "array", "pc": "object", "setup_left": "integer", "banner": "object", "workspace": "object", "saved_views": "array?", "service_status": "object?"}),   # service_status：K-957 の帯（getServiceStatusForMember と同じ形・PM の決め 2026-11-28）
+    # K-1006：上の数をここに寄せる（D-156.4）。operator は { member_id, caps }・inbox は { unassigned, mine, waiting, later }・invoices は { overdue_count, overdue_amount } か null（お金を持たない人）
+    #   workspaces は { total, active, stopped, closing, attention, by_plan: { free, team, business } }・runs_month は { count, prev_ratio }・pwned は { unchecked }（D-156.35）
+    "getOpsShell": ("OpsShell", {"operator": "object", "inbox": "object", "invoices": "object?", "workspaces": "object", "runs_month": "object", "pwned": "object"}),
+    # 受信箱の 1 件（K-948・D-156.5）：一覧の 1 行の 10 欄と、やり取り（返事と社内メモ）・付いてきた画面の情報・右のワークスペースの様子
+    "getOpsInquiry": ("OpsInquiryDetail", {"id": "uuid", "title": "string?", "topic": "string", "state": "string", "workspace": "object", "asker": "object",
+                                           "owner": "object?", "later_until": "string?", "created_at": "string", "last_message_at": "string?",
+                                           "messages": "array", "context": "object", "workspace_status": "object"}),
+    # お知らせの 1 件（K-1004・D-156.5）：一覧の 1 行の 11 欄と本文・メンテ・影響・続報・届く数（16 欄）。作る・直す・出す・続報・1 社に送るも同じ形（断片 K-1004）
+    "getOpsNotice": ("OpsNoticeDetail", {"id": "uuid", "kind": "string", "title": "string?", "audience": "object", "state": "string",
+                                         "placements": "string[]", "publish_at": "string?", "published_at": "string?", "author_name": "string?",
+                                         "incident_state": "string?", "admins_only": "boolean", "body": "string?", "maintenance": "object?",
+                                         "impact": "string?", "updates": "array", "reach": "object"}),
     # いまの様子（K-307・誰でも）：直っていない障害（公開したお知らせに結んだもの）といま中のメンテナンスだけ。ログイン後の口の型 ServiceStatus とは分ける
     "getServiceStatus": ("PublicServiceStatus", {"incidents": "array", "maintenance": "object?"}),
     # 招待の下見（K-331）：表の写し（token_hash まで出る）でなく、画面が形を決める欄だけ。signed_in はログイン中だけ { email, email_matches, already_member }
@@ -1140,18 +1089,15 @@ RESPONSES = {
                                             "role": "string", "message": "string?", "email": "string?", "expires_at": "string",
                                             "account_exists": "boolean", "signed_in": "object?"}),
     # 招待で参加した（K-332）：ログインの印（部品のセッションの token）・入ったワークスペース・次に移る画面（入った直後は /mfa-setup）
-    "acceptInvitation": ("InvitationAccepted", {"token": "string", "workspace_id": "string", "next": "string"}),
-    "getServiceStatusForMember": ("ServiceStatus", {"components": "array", "banner": "object", "maintenance": "object"}),
+    "acceptInvitation": ("InvitationAccepted", {"token": "string", "workspace_id": "string", "next": "string", "state": "string?", "email": "string?"}),   # K-422：リンクの招待で新しく入る人の 202 は { state, email } だけ（確認のメールを送った・まだ参加していない）
+    # ログイン後の稼働状況（K-1004・D-156.10）：部分ごとの様子・上の帯（障害・メンテ・止める日・中を見られている間を 1 つの並びに）・いま中のメンテ。型の名前は ServiceStatus のまま（K307-API-016）
+    "getServiceStatusForMember": ("ServiceStatus", {"components": "array", "bands": "array", "maintenance_now": "object?"}),
 }
 # 一覧の答えの meta に足す数（数だけの API を作らず、一覧の 1 回目で返す・D-128.111）。値は型の名前か、型の決まりの辞書（null を返す欄・K-92）
 META = {
     "listScopes": {"writable": "array"},   # チケットを書けるグループの id（K-60）
     "listSetupTasks": {"dismissed": "boolean"},   # 箱を「いまは閉じる」で閉じたか（K-250・D-128.62）
     "listApprovalQueue": {"counts": "object"},
-    "listClients": {"counts": "object"},
-    "listOpsWorkspaces": {"summary": "object"},
-    "listOpsInquiries": {"counts": "object"},
-    "listOpsInvoices": {"summary": "object"},
 }
 # 上限の差し替え（operationId → 1 分あたりの回数と鍵）。無い口は public 10/ip・GET 120/user・それ以外 60/user
 RATES = {
@@ -1165,32 +1111,21 @@ QUERIES = {
     "search": ["q", "kinds"],
     "listNotifications": ["unread", "actor_member_id"],
     "listMembers": ["scope_id", "q"],
-    "listClients": ["q", "mine", "scope_id", "has_requests", "waiting_acceptance"],
     "listSavedViews": ["share"],
     "listApprovalQueue": ["kind", "sort"],
     "listApprovalHistory": ["decision", "from", "to"],
-    "listConversations": ["q", "starred"],
-    "listMemories": ["kind", "since"],
-    "listLearningCandidates": ["trigger", "target"],
-    "listRules": ["scope", "client_id"],
-    "listWorkTypes": ["origin", "sort"],
+    "listConversations": [],   # 探す（q）・星（starred）は作らない（D-153.16・K-757）。cursor と limit はいつも付く
     "listCloneActivity": ["kind", "from", "to"],
     "listCredentials": [],   # 絞り込みを受けない（会社はセッションから決める・cursor と limit は形だけ・K-351）
     "listPlanProposals": ["state"],
-    "listPlanHistory": ["plan_id"],
-    "getNotificationSettings": ["tenant_id"],
+    "listPlanHistory": ["plan_key"],
+    "getNotificationSettings": ["workspace_id"],   # 読むワークスペース（無ければ今の会社・K-837）
     "getLatestBridgeRelease": ["os", "arch"],   # 一覧でない口の問い合わせ（K-144）。値が違えば update: null
-    "listAuditEvents": ["q", "kind", "member_id", "ticket_id", "from", "to"],
+    "listAuditEvents": ["q", "kind", "member_id", "ticket_id", "from", "to"],   # q はことばで探す（K-850・1〜100 字。値域は screen_api.d/K-823.py の QUERY_RANGES）
     "listScopes": ["layer_id"],
-    "listClientActivity": ["client_visible"],
-    "listClientRequests": ["state", "client_id"],
-    "listClientLinkCandidates": ["name", "domain"],
-    "listKnowledgePages": ["scope_id", "parent_id", "topic", "owner_id", "state", "sort"],
-    "searchKnowledgeLinkTargets": ["q"],
-    "listKnowledgeVerifications": ["mine", "soon"],
-    "listKnowledgeProposals": ["mine"],
-    "listOpsWorkspaces": ["q", "attention", "state", "plan", "sort"],
-    "listOpsInquiries": ["box", "kind", "sort"],
+    "listClientRequests": ["state"],
+    "listOpsWorkspaces": ["q", "view", "plan", "sort"],
+    "listOpsInquiries": ["box", "topic"],   # 箱と何について（K-948・D-156.5）。並びは受けない（LIST_DETAILS）
     "listOpsNotices": ["kind", "state"],
     "listOpsInvoices": ["month", "state"],
     "listOpsWorkspaceAudit": ["from", "to"],
@@ -1207,12 +1142,11 @@ PERMS = {
     "search": ("read", "見られるチケット・ページ・決定・自分の会話だけ", False),
     "getTicket": ("read", "そのチケットのグループを見られる人", False),
     "createTicket": ("write", "書けるグループにだけ作れる。複製・AI の案も同じ", False),
-    "updateTicket": ("write", "そのチケットを書ける人（担当者・書ける権限の人）。今は段・実績・保留の理由と再開の条件だけ（ほかの欄は段 8・E-VAL-018）。期限と担当を変えるときは理由が必須（段 8）", False),
+    "updateTicket": ("write", "そのチケットを書ける人（担当者・書ける権限の人）。段・実績・保留（段 7）と期限・開始日（段 8・期限を変えるときは理由が必須）だけ。担当は渡す口（F8）で変える。ほかの欄は E-VAL-018", False),
     "previewTicketKindChange": ("write", "そのグループの人", False),
-    "listWorkTypeCandidates": ("read", "その人が使える業務の型だけ", False),
     "previewTicketDelete": ("assignee", "作った人か、そのグループで tickets の edit を持つ人（D-125.62・P14）", False),
     "deleteTicket": ("assignee", "作った人か、そのグループで tickets の edit を持つ人（D-125.62）。子・孫の扱い（children）を選ぶ", False),
-    "restoreTicket": ("assignee", "消した本人と、そのグループのマネージャー・管理者（D-128.84）", False),
+    "restoreTicket": ("assignee", "消した本人と、そのグループのマネージャー・管理者（D-128.84）。30 日以内・cascade で一緒に消えた子・孫も戻る", False),
     "completeTicket": ("write", "そのチケットを直せる人なら誰でも（担当者・書ける権限の人・D-128.138）。完了の条件は同じ", False),
     "bulkUpdateTickets": ("write", "1 件ずつ updateTicket と同じ権限で確かめ、権限の無い行は外して理由を返す", False),
     "listMyTicketDrafts": ("self", "自分の下書きだけ（いま入っているワークスペースの分）", False),
@@ -1223,20 +1157,18 @@ PERMS = {
     "updateTicketBody": ("write", "そのグループの人", False),
     "listTicketVersions": ("read", "そのチケットを見られる人", False),
     "restoreTicketVersion": ("write", "そのグループの人", False),
-    "makeKindTemplateFromTicket": ("admin", "チケットの形を直せる人（D-128.48・D-128.83）", False),
+    "listTicketItemChanges": ("read", "そのチケットを見られる人", False),
     "listTestSpecs": ("read", "そのチケットを見られる人", False),
     "createTestSpec": ("write", "そのグループの人", False),
     "updateTestSpec": ("write", "そのグループの人。OFF にするときは理由が必須", False),
     "deleteTestSpec": ("write", "そのグループの人", False),
     "suggestTestSpecs": ("write", "そのグループの人（分身は呼んだ人の権限の中で動く）", False),
     "lintTestSpecs": ("write", "そのグループの人", False),
-    "listChecks": ("read", "そのチケットを見られる人", False),
-    "markHumanCheck": ("approver", "③ 人の確認を割り当てられた人（承認する人）", False),
     "delegateTicket": ("write", "そのチケットを直せる人なら誰でも（D-128.138）。動くのは押した人の AI（その人の PC）", False),
     "dryRunTicket": ("assignee", "担当者（宛先は自分に差し替える）", False),
     "listTicketRuns": ("read", "そのチケットを見られる人", False),
     "getActionRun": ("read", "そのチケットを見られる人。ブラウザの様子の写しは担当者と承認する人だけ", False),
-    "stopActionRun": ("assignee", "担当者・承認する人・マネージャー", False),
+    "stopActionRun": ("assignee", "そのチケットの担当者だけ（任せた人・マネージャーは止められない）。承認の後の実行も止められる", False),
     "listTicketReferences": ("read", "そのチケットを見られる人。見られないページは題名も出さない", False),
     "listTicketTimeline": ("read", "そのチケットを見られる人", False),
     "createTicketMessage": ("read", "そのチケットを見られる人（閲覧のみの人も書ける。段や決定は変えられない・⑧）", False),
@@ -1246,19 +1178,18 @@ PERMS = {
     "listTicketDecisions": ("read", "そのチケットを見られる人（見るだけの人も読める）", False),
     "createTicketDecision": ("write", "そのチケットを書ける人（見るだけの人は足せない・⑧）。決めた人は同じ会社の今のメンバー（既定は本人）", False),
     "updateTicketDecision": ("write", "そのチケットを書ける人（見るだけの人は変えられない・⑧）", False),
-    "createTicketHandover": ("write", "渡すは担当者、配るはマネージャー、引き取りの申し出はメンバー、上へ上げるは担当者", False),
-    "answerTicketHandover": ("recipient", "渡された・判断を仰がれた相手だけ", False),
+    "createTicketHandover": ("write", "渡すは担当者、配るはそのグループを管理する人、申し出はそのグループで書ける人。閲覧のみ・ゲスト・止まっている人はできない（D-148.3・D-148.18）", False),
+    "answerTicketHandover": ("recipient", "答える人だけ：渡された人・申し出を受けた担当者・グループに配られたらそのグループを管理する人（app.handover_answerer）", False),
     "listTicketLinks": ("read", "両方のチケットを見られる人（片方が見えないときは番号だけ）", False),
     "createTicketLink": ("write", "両方のチケットに書ける人", False),
     "deleteTicketLink": ("write", "そのグループの人", False),
     "listTicketArtifacts": ("read", "そのチケットを見られる人", False),
     "getArtifactVersion": ("read", "そのチケットを見られる人（ファイルは期限つきの署名 URL）", False),
     "createTicketAttachment": ("write", "そのグループの人（大きさ・種類の上限）", False),
-    "requestAcceptance": ("assignee", "担当者とマネージャー。送る先はその取引先の人だけ", False),
     "listSavedViews": ("self", "自分のものと、グループの全員に見せたもの", False),
     "createSavedView": ("self", "グループの全員に見せるのは、そのグループが見える人（見えないグループは 404）", False),
-    "updateSavedView": ("self", "作った本人", False),
-    "deleteSavedView": ("self", "作った本人", False),
+    "updateSavedView": ("self", "作った人と、グループの全員向けの物は見せているグループのマネージャー（名前・条件・列・詰め方だけ。見せる相手を変えられるのは作った人だけ）", False),
+    "deleteSavedView": ("self", "作った人と、グループの全員向けの物は見せているグループのマネージャー", False),
     "listNotifications": ("self", "自分あてだけ", False),
     "readNotification": ("self", "自分あてだけ", False),
     "readAllNotifications": ("self", "自分あてだけ", False),
@@ -1266,17 +1197,16 @@ PERMS = {
     "listTicketStages": ("read", "同上", False),
     "listTicketFields": ("read", "そのワークスペースのメンバー", False),
     "listMembers": ("read", "同上（メールは管理者と本人だけ）", False),
-    "listClients": ("read", "見られる取引先だけ（担当グループだけの取引先・D-128.54）", False),
     # 承認待ち
     "listApprovalQueue": ("self", "自分が決めるものだけ", False),
     "getApproval": ("approver", "承認する人。担当者とマネージャーは読むだけ", False),
     "approveApproval": ("approver", "承認する人だけ。本人確認は取り直さない（D-128.177）", False),
-    "editApproval": ("approver", "承認する人", False),
-    "returnApproval": ("approver", "承認する人（理由が必須）", False),
-    "stopApproval": ("approver", "承認する人・担当者・マネージャー", False),
-    "withdrawApproval": ("approver", "承認した本人だけ・実行中になる前だけ（D-125.105）", False),
+    "editApproval": ("approver", "承認する人（今の担当者）だけ。成果物の字を直して新しい版を作る（承認待ちのまま）", False),
+    "returnApproval": ("approver", "承認する人（理由が必須）。次は誰が直すかを選べる（AI／自分・K-744）", False),
+    "stopApproval": ("approver", "承認する人（今の担当者）だけ。成果物は使わずに止める", False),
+    "withdrawApproval": ("approver", "承認した本人だけ・PC がまだ仕事を受け取る前だけ（D-125.105）。承認待ちに戻す", False),
     "previewBulkApproval": ("approver", "自分が承認するものだけ", False),
-    "bulkApprove": ("approver", "自分が承認するもので、条件（D-128.86）に合うものだけ。サーバーがもう一度確かめる", False),
+    "bulkApprove": ("approver", "自分が承認する物だけ。1 件ずつ承認と同じ守りで確かめる。取り消せない物も対象（D-153.11）", False),
     "listApprovalHistory": ("self", "自分が決めたものだけ", False),
     # チケットの右のパネル（そのチケットでの自分の分身との話）
     "getTicketAgentSession": ("read", "そのチケットを見られる人。話は自分の分身とのものだけ（ほかの人の話は見えない）", False),
@@ -1287,52 +1217,23 @@ PERMS = {
     "updateMyClone": ("self", "自分の分身だけ（許可のモード・自動で覚える）。全部許可にするのは本人が選んだときだけ", False),
     "listConversations": ("self", "自分の会話だけ（管理者も運営も中身は見ない。運営が中を見る 1 時間の許可のときだけ）", False),
     "createConversation": ("self", "自分の分身とだけ", False),
-    "getConversation": ("self", "自分の会話だけ", False),
+    "getConversation": ("self", "自分の会話だけ（持ち主の判定は DB の関数 app.conversation_view も持つ・K-757）", False),
     "updateConversation": ("self", "自分の会話だけ（名前・星・記憶に使わない・閉じる）", False),
     "deleteConversation": ("self", "自分の会話だけ", False),
-    "listConversationMessages": ("self", "自分の会話だけ", False),
-    "streamConversation": ("self", "自分の会話だけ。書きながらの返事・何をしているか・手順を流す（D-104.8）", False),
-    "sendConversationMessage": ("self", "自分の会話だけ。分身は本人の権限の中でだけ読む・動く", False),
-    "stopConversation": ("self", "自分の会話だけ", False),
+    "listConversationMessages": ("self", "自分の会話だけ（持ち主の判定は DB の関数 app.conversation_messages も持つ・K-757）", False),
+    "streamConversation": ("self", "自分の会話だけ。本人の会話が変わった合図を流す（会話の字は流さない・D-113）", False),
+    "sendConversationMessage": ("self", "自分の AI との会話（clone）だけ。言った字は本人の PC の AI が取りに来る（チケット・作る画面の会話は種類ごとの口）", False),
+    "stopConversation": ("self", "自分の会話だけ（種類を問わない）。動いている仕事に止める合図・待っている仕事は取りやめ", False),
     "createConversationAttachment": ("self", "自分の会話だけ（大きさ・種類の上限）", False),
     "answerAgentPermission": ("self", "自分の分身の許可だけ", False),
     "createArtifactFromMessage": ("self", "自分の会話の返事だけ", False),
     "updateArtifact": ("self", "書き出した本人。チケットに付いた成果物はそのチケットに書ける人", False),
     "restoreArtifactVersion": ("self", "同上", False),
-    "getShell": ("self", "本人の数だけ（承認待ち・知らせ・星を付けたグループの件数・PC のつながり・はじめにやることの残り・帯）", False),
-    "countKnows": ("self", "自分の分身が知っていること（自分・使える取引先・層・ワークスペースの決まりを含む）", False),
-    "listMemories": ("self", "自分の記憶だけ", False),
-    "createMemory": ("self", "自分の記憶だけ", False),
-    "updateMemory": ("self", "自分の記憶だけ", False),
-    "deleteMemory": ("self", "自分の記憶だけ", False),
-    "promoteMemoryToRule": ("self", "自分の守ることにするだけ。ぶつかりは点検し、上の決まりとぶつかるときは例外の申請へ", False),
-    "listLearningCandidates": ("self", "自分の分身の覚えたいこと。層に上がってきたものはその層のマネージャー", False),
-    "acceptLearningCandidate": ("self", "自分のものは本人。層・ワークスペースに入れるのはマネージャー・管理者（D-125.110）", False),
-    "dismissLearningCandidate": ("self", "同上", False),
-    "postponeLearningCandidate": ("self", "本人", False),
-    "requestRuleException": ("self", "本人が申請する。OK するのは管理者かその層のマネージャー（承認待ち・D-128.89）", False),
-    # 守ること
-    "listRules": ("read", "自分のもの・自分が使える取引先・自分の層・ワークスペースの決まり", False),
-    "getRule": ("read", "同上。効いた記録は見られるチケットのものだけ", False),
-    "checkRule": ("self", "書いている本人（点検だけで何も変えない）", False),
-    "createRule": ("self", "自分の守ることは本人。取引先の守ることはその取引先の担当とマネージャー。層・ワークスペースの決まりはワークスペースの管理から（ここでは作れない）", False),
-    "updateRule": ("self", "作った本人と、その範囲を直せる人。上の層の決まりは直せない（写して自分用にする）", False),
-    "deleteRule": ("self", "同上", False),
-    # やり方（業務の型）
-    "listWorkTypes": ("read", "自分のもの・層から・ワークスペースから・運営の全社向け のうち使えるものだけ", False),
-    "getWorkType": ("read", "同上。裏のスキルの作りは見せず、欄と説明だけ（D-126.21）", False),
-    "createWorkType": ("self", "自分のやり方として作る", False),
-    "copyWorkType": ("self", "使えるやり方を写して自分用にする", False),
-    "updateWorkTypeDraft": ("self", "自分のやり方は本人。層のやり方はその層のマネージャー、ワークスペースのものは管理者", False),
-    "listWorkTypeVersions": ("read", "そのやり方を使える人", False),
-    "tryWorkType": ("self", "直せる人。外には何も出ない（試すだけ）", False),
-    "releaseWorkType": ("self", "直せる人。機械の検査が通らない版は使い始められない", False),
-    "requestWorkTypeSpread": ("self", "本人が申請する。OK するのはそのグループのマネージャー（承認待ち・D-128.89）", False),
+    "getShell": ("self", "本人の数だけ（自分・会社・承認待ち・未読の知らせ・見えるグループの件数・PC のつながり・はじめにやることの残り・障害の帯・保存した検索条件）", False),
     # やったこと
     "getCloneNow": ("self", "自分の分身だけ", False),
     "getCloneGrowth": ("self", "自分の分身だけ", False),
     "listCloneActivity": ("self", "自分の分身がやったことだけ", False),
-    "exportCloneActivity": ("self", "自分の分身がやったことだけ", False),
     "takeoverActionRun": ("assignee", "そのチケットの担当者だけ（自分で進める形に切り替える。動いている・待っている仕事はその場で止める）", False),
     # ログイン・登録（ログイン前は public。どれも IP ごとの上限が厳しい・同じ答えを返して有る無しを漏らさない）
     "createSignup": ("public", "誰でも。確認のメールを押すまで会社も利用者も作らない（D-088.2）。漏れたパスワードは弾く（D-125.137）", False),
@@ -1361,8 +1262,8 @@ PERMS = {
     "changePassword": ("self", "本人。変えたら今の画面だけ残し、全部のワークスペースのほかの端末と Bridge を切る（D-128.141）。取り直しか、ログインから 15 分の内（代表の答え ⑬）", "login_or_step_up"),
     "setMyPassword": ("self", "本人。パスワードの無い人（パスキーだけ）だけ。ある人は 409（代表の答え ②）。取り直しか、ログインから 15 分の内（代表の答え ⑬）", "login_or_step_up"),
     "listMySessions": ("self", "自分の端末だけ", False),
-    "revokeMySession": ("self", "自分の端末だけ", False),
-    "revokeOtherSessions": ("self", "自分の端末だけ（この端末以外）", False),
+    "revokeMySession": ("self", "自分の端末だけ", True),
+    "revokeOtherSessions": ("self", "自分の端末だけ（この端末以外）", True),
     "resetMemberTwoFactor": ("admin", "ワークスペースの管理者が、本人を確かめてから戻す。記録に残り、本人に知らせる（D-125.138）", True),
     # 自分の設定
     "getMe": ("self", "自分のものだけ", False),
@@ -1401,34 +1302,28 @@ PERMS = {
     "askFromBridge": ("device", "同上（本人に聞く）", False),
     "getBridgeQuestionAnswer": ("device", "同上", False),
     "getJobControl": ("device", "同上（止める・割り込みの指示を受け取る）", False),
-    "reportBrowserState": ("device", "同上。写しに預けたログイン情報が写り込んだら隠してから送る（D-128.57）", False),
-    "mirrorConversationEntries": ("device", "同上（会話の記録の写し。正は本人の PC・D-112）", False),
-    "listMirrorTargets": ("device", "同上（取り戻す先：直近の本人の会話と、そこで使った Claude Code の session・D-112）", False),
+    "reportBrowserState": ("device", "同上。仕事の間のブラウザの様子（使う・使えない）だけ。写真・画面の写しは送らない（K-761）", False),
+    "mirrorConversationEntries": ("device", "同上（その仕事を受け取った PC だけ。会話は仕事から決める・記録と同じ id の文だけ写す・D-112）", False),
+    "listMirrorTargets": ("device", "同上（直近 14 日の本人の会話と、そこで使った Claude Code の session と最新の仕事の id）", False),
     "putArtifactFromBridge": ("device", "同上", False),
     "callKanameTool": ("device", "同上。分身は本人の権限の中でだけ Kaname の道具を呼べる", False),
     "resolveCredential": ("device", "その人の PC の実行器だけ。持ち主と使える場所が合うときだけ・その仕事の間だけ。AI と画面には返さない（D-128.57）", False),
     "reportCredentialCheck": ("device", "その人の PC", False),
-    "getFileForBridge": ("device", "その仕事に付いたファイルだけ（期限つきの署名 URL）", False),
+    "getFileForBridge": ("device", "その仕事に付いた資料だけ（期限つきの署名 URL）。動いている仕事の間だけ（K-761）", False),
     # 運営：配るもの（運営の人で、そのできることを持つ人だけ・D-128.70）
-    "listOpsWorkTypes": ("ops:distribute", "配るものを持つ運営の人", False),
-    "getOpsWorkType": ("ops:distribute", "同上。どのワークスペースがどの版を使っているかは数だけ（中身は見ない）", False),
-    "uploadWorkTypePackage": ("ops:distribute", "同上。上げた一式は機械の検査（必須の節・資格情報や固有名が入っていない・テスト場面 5 以上・版と変更点）を通す（D-080）", False),
-    "getWorkTypeUpload": ("ops:distribute", "同上", False),
-    "releaseOpsWorkType": ("ops:distribute", "同上。検査が通らない一式は出せない。全部のワークスペースに効くので本人確認を取り直す", True),
-    "rollbackOpsWorkType": ("ops:distribute", "同上（前の版に戻す）", True),
     "listOperations": ("ops:distribute", "同上（第1フェーズは汎用のブラウザ操作 1 つ・D-126.19）", False),
     "listOpsTemplates": ("ops:distribute", "同上", False),
     "getOpsTemplate": ("ops:distribute", "同上", False),
     "releaseOpsTemplate": ("ops:distribute", "同上。使っているワークスペースには知らせが届き、取り込むかは各管理者が選ぶ（D-125.72）", True),
-    "listOpsPlans": ("ops:plan_propose", "値段の案か値段を決めるを持つ運営の人", False),
-    "listPlanProposals": ("ops:plan_propose", "同上", False),
+    "listOpsPlans": ("ops:any", "値段の案か値段を決めるを持つ運営の人（関数の中で見る）", False),
+    "listPlanProposals": ("ops:any", "値段の案か値段を決めるを持つ運営の人（関数の中で見る）", False),
     "createPlanProposal": ("ops:plan_propose", "値段の案を持つ運営の人。理由が必須", False),
     "updatePlanProposal": ("ops:plan_propose", "案を作った本人（決める人に回す前だけ）", False),
-    "getPlanProposalImpact": ("ops:plan_propose", "値段の案か値段を決めるを持つ運営の人", False),
+    "getPlanProposalImpact": ("ops:any", "値段の案か値段を決めるを持つ運営の人（関数の中で見る）", False),
     "submitPlanProposal": ("ops:plan_propose", "案を作った本人", False),
     "decidePlanProposal": ("ops:plan_decide", "値段を決めるを持つ運営の人。自分の案は決められない（決められる人が 1 人しかいないときだけ例外）。全部の顧客に効くので本人確認を取り直す（D-128.72）", True),
     "returnPlanProposal": ("ops:plan_decide", "同上（差し戻す理由が必須）", False),
-    "listPlanHistory": ("ops:plan_propose", "値段の案か値段を決めるを持つ運営の人（消せない記録）", False),
+    "listPlanHistory": ("ops:any", "値段の案か値段を決めるを持つ運営の人（関数の中で見る）", False),
     # ワークスペースの管理（入口は権限のある人だけに出る・D-128.48。招く・役割・外すは管理者と権限を付けた人だけ・D-128.97）
     "getWorkspaceMembers": ("admin", "管理者と、メンバーを直す権限を付けた人", False),
     "createInvitations": ("admin", "管理者と、招く権限を付けた人。マネージャーは招けない（D-128.97）。管理者として招くときは本人確認を取り直す", "admin_role"),
@@ -1436,10 +1331,8 @@ PERMS = {
     "resendInvitation": ("admin", "同上", False),
     "revokeInvitation": ("admin", "同上。取り消すとリンクはすぐ使えなくなる", False),
     "updateMemberRole": ("admin", "管理者と、役割を変える権限を付けた人。自分の役割と、最後の管理者は変えられない", True),
-    "nudgeMember": ("admin", "管理者と、メンバーを直す権限を付けた人（知らせを送るだけ）", False),
     "getMember": ("admin", "同上。本人のものは自分の設定で見る", False),
     "updateMemberGroups": ("admin", "管理者と、役割を変える権限を付けた人（グループを移す・兼ねる）。見えるものが変わるので本人確認を取り直す", True),
-    "updateMemberPermissions": ("admin", "管理者と、権限を付ける権限を持つ人。自分に足すことはできない", True),
     "suspendMember": ("admin", "管理者と、外す権限を付けた人。自分と最後の管理者は止められない", True),
     "resumeMember": ("admin", "同上", True),
     "previewMemberRemoval": ("admin", "同上", False),
@@ -1449,100 +1342,48 @@ PERMS = {
     "updateScope": ("admin", "同上", False),
     "createLayer": ("admin", "同上", False),
     "updateLayer": ("admin", "同上", False),
-    "getWorkspaceRules": ("read", "ワークスペースのメンバーなら読める。直せるのは決まりを直せる人", False),
-    "createWorkspaceRule": ("admin", "決まりを直せる人（既定は管理者・D-125.66）。層の決まりはその層のマネージャーも（D-127.11）", False),
-    "updateWorkspaceRule": ("admin", "同上", False),
-    "deleteWorkspaceRule": ("admin", "同上", False),
-    "previewEscalationRule": ("admin", "同上（当てはまる件数を数えるだけ）", False),
-    "createEscalationRule": ("admin", "同上（D-128.87）", False),
-    "updateEscalationRule": ("admin", "同上", False),
-    "deleteEscalationRule": ("admin", "同上", False),
-    "getTicketShape": ("read", "ワークスペースのメンバー（種別と区画・作業の段・分類の軸・渡すときの決まりと上限）", False),
-    "previewTicketShapeChange": ("admin", "決まりを直せる人（消すもの・移し先が要るもの・当たるチケットの数を見るだけ）", False),
-    "saveTicketShape": ("admin", "決まりを直せる人（既定は管理者・D-125.66）。「この形にする」で種別・区画・段・軸・渡すときをまとめて保存。消すものは移し先が必須（D-125.69）。上限 種別 10・段 8・足す軸 5・区画 20。仕組みの段は変えられない。これから作るチケットから効く（D-128.111）", False),
     "listKindTemplateUpdates": ("admin", "同上", False),
     "applyKindTemplateUpdate": ("admin", "同上（取り込むかは管理者が選ぶ・D-125.72）", False),
     "listHandoverRules": ("read", "ワークスペースのメンバー（渡すときに読む）", False),
     "listAuditEvents": ("read", "自分の操作と、自分が関わるチケットの記録は誰でも。ワークスペース全体は管理者と権限を付けた人（D-125.132）", False),
-    "createExport": ("admin", "書き出す権限のある人（既定は管理者とマネージャー。マネージャーは自分のグループの分だけ）。本人確認を取り直す", True),
-    "getExport": ("self", "頼んだ本人だけ。受け取りは期限つきの署名 URL", False),
-    "getWorkspaceSettings": ("admin", "管理者と、設定の権限を付けた人", False),
-    "updateWorkspace": ("admin", "同上（名前・取引先の既定）", False),
+    "getWorkspaceSettings": ("write", "管理者と、口の中で workspace_can が可の人（D-154.83）。どちらでもなければ 403", False),
+    "updateWorkspace": ("admin", "管理者だけ（名前。可になったマネージャーも名前は直せない・D-154.83）", False),
     "uploadWorkspaceLogo": ("admin", "同上", False),
     "updateWorkspacePermissions": ("admin", "管理者だけ（権限を付けた人でも「誰ができるか」は変えられない）", True),
     "listWorkspacePlans": ("admin", "プランと支払いの権限のある人（既定は管理者）", False),
     "changePlan": ("admin", "同上。上げるとすぐ・下げると次の請求日から。人数が上限を超えるときは下げられない（D-128.65）", True),
-    "requestWorkspaceDeletion": ("admin", "ワークスペースを消す権限のある人（既定は管理者）。名前を打って確かめる。14 日は取り消せる（D-128.65）", True),
-    "cancelWorkspaceDeletion": ("admin", "同上（14 日のあいだ）", False),
+    "requestWorkspaceDeletion": ("write", "口の中で消す権限（workspace_can の delete_workspace）を見る（既定は管理者・D-154.83）。名前を打って確かめる。14 日は取り消せる（D-128.65）。どちらでもなければ 403", True),
+    "cancelWorkspaceDeletion": ("write", "同上（14 日のあいだ・始めた人でなくてもよい）。本人確認を取り直す（D-154.18）", True),
     "getBilling": ("admin", "プランと支払いの権限のある人", False),
     "downloadInvoicePdf": ("admin", "同上（期限つきの署名 URL）", False),
     "updateBillingContact": ("admin", "同上", False),
     # 取引先（社内・D-128.53・D-128.54）
-    "updateTicketClientShare": ("assignee", "担当者とマネージャー。テスト仕様・決定ログ・分身の記録は見せられない（D-128.53）", False),
-    "listClientLinkCandidates": ("write", "取引先を足す人。見られるチケットの中だけ", False),
-    "createClient": ("write", "メンバー以上（閲覧のみは不可）", False),
-    "getClient": ("read", "見られる取引先だけ（担当グループだけの取引先はそのグループの人と管理者）。チケットはグループの権限で見える", False),
-    "updateClient": ("manager", "取引先の担当・担当グループのマネージャー・管理者", False),
-    "listClientActivity": ("read", "同上。チケットのやり取りは見られるものだけ", False),
-    "updateClientShare": ("manager", "取引先の担当・担当グループのマネージャー・管理者。テスト仕様・決定ログ・分身の記録は見せられない", False),
-    "getClientPortalPreview": ("read", "見られる取引先だけ（先方からの見え方を見るだけ）", False),
-    "createClientContact": ("manager", "取引先の担当・担当グループのマネージャー・管理者", False),
-    "updateClientContact": ("manager", "同上", False),
-    "removeClientContact": ("manager", "同上。外すとクライアントの場所に入れなくなり、セッションはすぐ切れる", False),
-    "inviteClientContact": ("manager", "同上（7 日で切れる招待）", False),
-    "remindAcceptance": ("assignee", "そのチケットの担当者とマネージャー", False),
-    "listClientRequests": ("read", "見られる取引先の依頼だけ", False),
-    "getClientRequest": ("read", "同上。先方の書いたものはデータとして扱い、分身への指示としては読まない（ZT8）", False),
-    "updateClientRequest": ("write", "その取引先の担当と担当グループの人（届け先のグループを変える）", False),
-    "replyToClientRequest": ("write", "同上。返事は先方に見える", False),
-    "acceptClientRequest": ("write", "同上。受けるとチケットになり依頼とつながったまま残る", False),
-    "declineClientRequest": ("write", "同上（理由を返す）", False),
+    "listClientRequests": ("read", "見られる届け先の依頼だけ（ゲストのグループの依頼・届け先の社内のグループが見える人と会社全体の edit を持つ人）", False),
+    "getClientRequest": ("read", "同上（見えなければ 404）。先方の書いたものはデータとして扱い、分身への指示としては読まない（ZT8）", False),
+    "updateClientRequest": ("write", "届け先で client_requests を edit できる人（届け先のグループを変える）", False),
+    "replyToClientRequest": ("write", "届け先で client_requests を edit できる人。返事は先方に見える", False),
+    "acceptClientRequest": ("write", "届け先で client_requests を edit でき、グループに tickets を edit できる人。受けると普通のチケットになり、依頼のやり取りがチャットの頭に残る", False),
+    "declineClientRequest": ("write", "届け先で client_requests を edit できる人（理由は出し手に見える）", False),
     # クライアントの場所（取引先の人・自分の取引先の中だけ・/portal/ の下だけ）
-    "getPortalHome": ("client", "自分の取引先の、見せると決めたものだけ（D-128.100）", False),
-    "askPortalRequestQuestions": ("client", "自分の取引先の担当の分身に聞く。担当の PC が閉じていれば聞かない（D-128.101）。書いたものはデータとして渡す", False),
-    "createPortalRequest": ("client", "「依頼できる」の人だけ。同じ取引先の人に見える", False),
-    "getPortalRequest": ("client", "自分の取引先の依頼だけ", False),
-    "postPortalRequestMessage": ("client", "「依頼できる」の人だけ。自分の取引先の依頼だけ", False),
-    "uploadPortalAttachment": ("client", "「依頼できる」の人だけ。ファイルは検査してから置く（関門 C4）", False),
-    "getPortalTicket": ("client", "自分の取引先のチケットで、見せると決めた項目だけ", False),
-    "getPortalAcceptance": ("client", "確かめてもらう相手と、同じ取引先の人（見るだけ）", False),
-    "answerAcceptance": ("client", "確かめてもらう相手だけ。OK がチケットの完了の条件になる（D-125.124）", False),
+    "getPortalHome": ("client", "自分のゲストのグループの依頼と、見せてもらったチケットだけ", False),
+    "askPortalRequestQuestions": ("client", "ゲスト。依頼が届く社内のグループの担当の分身に聞く。担当の PC が閉じていれば聞かない（D-128.101）。書いた字はデータとして渡す", False),
+    "createPortalRequest": ("client", "ゲスト。自分のゲストのグループの依頼として出す（見るだけの形は無い）", False),
+    "getPortalRequest": ("client", "自分のゲストのグループの依頼だけ", False),
+    "postPortalRequestMessage": ("client", "ゲスト。自分のゲストのグループの依頼で、まだ決まっていない物だけ", False),
+    "uploadPortalAttachment": ("client", "ゲスト。ファイルは大きさと種類を検査してから置く（関門 C4）。依頼に付くまでは本人の下書き", False),
+    "getPortalTicket": ("client", "見せる相手に自分のゲストのグループが選ばれたチケットだけ（題・本文・詳細・チャットと段の札）", False),
     # ナレッジ（D-128.50〜.52・D-128.105・.106）
-    "getKnowledgeHome": ("read", "見られるページだけ（置き場の権限・自分のページは本人）", False),
-    "getKnowledgeTree": ("read", "同上", False),
-    "listKnowledgePages": ("read", "同上。しまったページは書ける人だけ", False),
-    "askKnowledge": ("read", "見られる公開のページだけから答える。PC がつながっていれば本人の分身が出典つきで答え、なければ当てはまるページと行を出す（D-128.105）", False),
-    "sendKnowledgeAnswerFeedback": ("read", "答えを見た本人。「いいえ」は持ち主への直す案になる", False),
-    "getKnowledgePage": ("read", "見られるページだけ。下書きは書いている本人と書ける人", False),
-    "createKnowledgePage": ("write", "書ける人：ワークスペース全体のページはメンバー以上・グループのページはそのグループのメンバー以上・自分のページは本人（D-128.106）", False),
-    "updateKnowledgePage": ("write", "同上（置き場・親・持ち主・確かめの間隔・話題）", False),
-    "saveKnowledgeDraft": ("write", "同上。下書きは公開するまで知らせない・分身も読まない", False),
-    "discardKnowledgeDraft": ("write", "下書きを書いた本人", False),
-    "publishKnowledgePage": ("write", "書ける人：ワークスペース全体のページはメンバー以上・グループのページはそのグループのメンバー以上・自分のページは本人（D-128.106）。公開すると版が増え、持ち主に知らせる", False),
-    "uploadKnowledgeAttachment": ("write", "同上。ファイルは検査してから置く（関門 C4）", False),
-    "listKnowledgeVersions": ("read", "見られるページだけ", False),
-    "restoreKnowledgeVersion": ("write", "書ける人：ワークスペース全体のページはメンバー以上・グループのページはそのグループのメンバー以上・自分のページは本人（D-128.106）（新しい版として戻す）", False),
-    "exportKnowledgeMarkdown": ("read", "見られるページだけ（期限つきの署名 URL）", False),
-    "getKnowledgeUsage": ("read", "見られるページだけ。読んだチケットは見られるものだけ出す", False),
-    "getKnowledgeLinks": ("read", "同上。つながりの先も見られるものだけ", False),
-    "linkKnowledgeMention": ("write", "書ける人：ワークスペース全体のページはメンバー以上・グループのページはそのグループのメンバー以上・自分のページは本人（D-128.106）", False),
-    "searchKnowledgeLinkTargets": ("read", "見られるページ・決まり・取引先だけ", False),
-    "listKnowledgeMessages": ("read", "見られるページだけ", False),
-    "postKnowledgeMessage": ("read", "見られる人なら書ける（閲覧のみも質問できる）", False),
-    "listKnowledgeVerifications": ("read", "見られるページだけ。分身の点検は持ち主の PC がつながっているときに作る", False),
-    "verifyKnowledgePage": ("write", "持ち主と、その置き場のマネージャー・管理者", False),
-    "archiveKnowledgePage": ("write", "同上。しまうと探しても出ず分身も読まない。版と記録は残り戻せる", False),
-    "unarchiveKnowledgePage": ("write", "同上", False),
-    "listKnowledgeProposals": ("read", "見られるページへの案だけ", False),
-    "acceptKnowledgeProposal": ("write", "持ち主と、その置き場のマネージャー・管理者。自分のページへの案は確かめずに入る", False),
-    "declineKnowledgeProposal": ("write", "同上（理由を残す）", False),
-    "createKnowledgeImport": ("write", "書ける人：ワークスペース全体のページはメンバー以上・グループのページはそのグループのメンバー以上・自分のページは本人（D-128.106）（取り込む先の置き場に書ける人）。ファイルは検査してから読む（関門 C4）", False),
-    "getKnowledgeImport": ("write", "取り込んだ本人", False),
-    "commitKnowledgeImport": ("write", "取り込んだ本人。既定は下書きで入れる（持ち主が公開するまで分身は読まない）", False),
+    "getKnowledgeTree": ("self", "社内の人（自分の見える棚の木だけ。棚ごとの見える人は行の守りと口が決める・K-675）", False),
+    "getKnowledgePage": ("read", "見えるページだけ（行の守り）。下書きは書いている本人だけ・K-675", False),
+    "createKnowledgePage": ("write", "社内の人。棚ごとの書ける人（会社・グループ・自分）は行の守りと口が決める（見えない棚は 404・書けない棚は 403・K-675）", False),
+    "updateKnowledgePage": ("write", "そのページに書ける人（app.kpage_writable）。同じ棚の中で動かす・K-675", False),
+    "saveKnowledgeDraft": ("write", "そのページに書ける人（app.kpage_writable）。下書きは書き終えるまでほかの人に見せない・K-675", False),
+    "discardKnowledgeDraft": ("write", "そのページに書ける人（下書きを書いた本人の分だけ捨てる）・K-675", False),
+    "publishKnowledgePage": ("write", "そのページに書ける人（app.kpage_writable）。書き終えると版が 1 つ増える（お知らせは出さない）・K-675", False),
+    "listKnowledgeVersions": ("read", "見えるページだけ（行の守り）。公開した版を新しい順に・K-675", False),
     # 運営の残り（運営の人で、そのできることを持つ人だけ・D-128.70。ops:any は運営の人なら誰でも）
     "getOpsShell": ("ops:any", "運営の人なら誰でも（左のメニューの数だけ。お金の数はお金を持つ人にだけ出す）", False),
     "listOpsWorkspaces": ("ops:any", "運営の人なら誰でも。数と種類だけで中身（チケット・会話）は出さない", False),
-    "exportOpsWorkspaces": ("ops:any", "同上（名前・プラン・数だけ。管理者のメールは入れない）。書き出したことは運営の記録に残る", False),
     "getOpsWorkspace": ("ops:any", "同上。止まった理由は種類と数だけ", False),
     "listOpsWorkspaceMembers": ("ops:inquiry", "問い合わせを持つ運営の人（名前・役割・最後に入った・PC・入り方だけ）。運営は役割も中身も変えない", False),
     "resendOpsVerification": ("ops:inquiry", "同上（本人確認のメールを送り直すだけ）。顧客の記録にも残る", False),
@@ -1569,7 +1410,6 @@ PERMS = {
     "listOpsInvoices": ("ops:money", "お金を持つ運営の人", False),
     "issueOpsInvoices": ("ops:money", "同上。下書きを確かめてまとめて出す。全部のワークスペースに届くので本人確認を取り直す", True),
     "recordPayment": ("ops:money", "同上。差があれば未入金のまま残す。顧客の請求書の画面と記録にも出る（D-128.69）", True),
-    "exportOpsInvoices": ("ops:money", "同上", False),
     "listOpsMembers": ("ops:ops_people", "運営の人を持つ運営の人", False),
     "addOpsMember": ("ops:ops_people", "同上。足した人はパスキーでしか入れない", True),
     "updateOpsMemberCaps": ("ops:ops_people", "同上。自分のできることは変えられない。値段の案と値段を決めるは分ける（D-128.72）", True),
@@ -1585,7 +1425,7 @@ PERMS = {
     "markNoticeRead": ("self", "本人の既読だけ", False),
     "getServiceStatusForMember": ("read", "ワークスペースのメンバー", False),
     "getServiceStatus": ("public", "誰でも（稼働状況とメンテの予定だけ。どのワークスペースのことも出さない）", False),
-    "listPortalNotices": ("client", "取引先の人（全部向けの障害・メンテだけ）", False),
+    "listPortalNotices": ("client", "ゲスト（全部向けの障害・メンテだけ）", False),
 }
 
 # 成功の状態コード（既定は POST 201・それ以外 200）。POST でも「作らず決めるだけ」で 200 を返す口だけ書く（K-410）。チケットごとの分は screen_api.d に書く

@@ -5,12 +5,13 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { readGuardLog, writeHook } from "./guard";
-import { toolDefsFor, writeMcpServer, type KanameTools } from "./kaname-tools";
+import { toolDefsForJob, writeMcpServer, type KanameTools } from "./kaname-tools";
 import { startToolRelay, type RelayJob, type ToolRelay } from "./tool-relay";
 import { dedicatedBrowser } from "./browser";
 import { aiEntries, joinResponse, sessionFile, sizeOf } from "./transcript";
 import { runClaude, stopCurrent, type Answer, type Finish, type Guard, type Job } from "./runner";
 import { runLoginCheck } from "./login-check";
+import { runRequestDraft } from "./request-draft";
 import { label, phaseText, type Entry } from "./stream";
 import { BRIDGE_UA } from "./pairing";
 
@@ -119,11 +120,13 @@ export function startLoop(d: LoopDeps): () => void {
   let stopped = false;
   // 止めたら待ち受け中の問い合わせも切る（つなぎ直した後に古い輪が仕事を取らない）
   const abort = new AbortController();
+  /** accept：断りでも鍵や接続の話ではない状態（返事の status で呼んだ側が見分ける・写しの 409＝会話の無い仕事・K-760） */
   const call = async <T>(
     path: string,
     body: unknown,
     method: "POST" | "GET" = "POST",
-  ): Promise<{ data: T; next_ms?: number } | null> => {
+    accept: readonly number[] = [],
+  ): Promise<{ data: T; next_ms?: number; status?: number } | null> => {
     const sid = d.sessionId();
     if (!sid || stopped) return null;
     try {
@@ -139,6 +142,7 @@ export function startLoop(d: LoopDeps): () => void {
         ...(method === "POST" ? { body: JSON.stringify(body) } : {}),
         signal: abort.signal,
       });
+      if (!r.ok && accept.includes(r.status)) return { data: null as T, status: r.status };
       if (!r.ok) {
         // 鍵が通らない＝この端末はもう登録されていない（退会・停止・権限変更・つなぎ直し・接続を外した）。
         // 覚えたままにすると「つながっています」と言い続ける（G-14 口座状態の波及）
@@ -163,15 +167,14 @@ export function startLoop(d: LoopDeps): () => void {
   const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
   const jobPath = (id: string, what: string) => `/v1/bridge/jobs/${encodeURIComponent(id)}/${what}`;
 
-  /** 結末を返す（K-62）。届かない・Kaname が一時的に落ちている（5xx）ときは、同じ冪等キーで送り直す（1 回分だけ入る）。
+  /** 仕事の結末の口へ送る（K-62 の finish・K-929 の案の結果）。届かない・Kaname が一時的に落ちている（5xx）ときは、同じ冪等キーで送り直す（1 回分だけ入る）。
    *  鍵が通らない（401／403／410）・仕事がもう無い（404）・形が違う（422）は送り直さない */
-  const finish = async (jobId: string, body: Record<string, unknown>): Promise<void> => {
-    const key = `finish-${jobId}`;
+  const sendResult = async (jobId: string, what: string, key: string, body: Record<string, unknown>): Promise<void> => {
     for (let i = 0; i < FINISH_TRIES && !stopped; i++) {
       const sid = d.sessionId();
       if (!sid) return;
       try {
-        const r = await fetch(`${d.apiBase}/api${jobPath(jobId, "finish")}`, {
+        const r = await fetch(`${d.apiBase}/api${jobPath(jobId, what)}`, {
           method: "POST",
           headers: {
             "content-type": "application/json",
@@ -196,6 +199,8 @@ export function startLoop(d: LoopDeps): () => void {
       await sleep(FINISH_RETRY_MS[Math.min(i, FINISH_RETRY_MS.length - 1)]!);
     }
   };
+  const finish = (jobId: string, body: Record<string, unknown>): Promise<void> =>
+    sendResult(jobId, "finish", `finish-${jobId}`, body);
 
   // 道具の中継（K-62）：道具のサーバーは鍵だけを持ってここへ送る。PC の印は Bridge が足す。要るときに 1 回だけ起こす
   let relayJob: RelayJob | null = null;
@@ -281,6 +286,19 @@ export function startLoop(d: LoopDeps): () => void {
       d.onChange({ ...state });
       return 0;
     }
+    // 届いた依頼の分身の案（K-929）：道具を全部止めて AI を 1 回起こし、結果を案の口へ返す。会話の道（途中経過・書きかけ・記録・finish）には入らない
+    if (job.kind === "client_request_draft") {
+      await runRequestDraft(
+        {
+          run: runClaude,
+          report: (body) => sendResult(job.job_id, "client-request-draft", `draft-${job.job_id}`, body),
+        },
+        job,
+      );
+      state.working = null;
+      d.onChange({ ...state });
+      return 0;
+    }
     let seq = 0;
     // 途中経過は仕事を待たせずに、出た順に 1 本ずつ送る（追い越すと古い使用量が新しいものを上書きする）。
     // 結末の前には必ず届け終える（後から届くと仕事が閉じていて捨てられる）
@@ -296,9 +314,8 @@ export function startLoop(d: LoopDeps): () => void {
       if (!job.conversation_id) return;
       sent = sent
         .then(() =>
-          post("/bridge/entries", {
-            conversation_id: job.conversation_id,
-            job_id: job.job_id,
+          // その仕事の道すじへ（会話は Kaname が仕事から決める・体に会話の id・仕事の id を持たない・K-760）
+          post(jobPath(job.job_id, "conversation-entries"), {
             entries: [{ uuid, text, at: new Date().toISOString() }],
           }),
         )
@@ -357,12 +374,29 @@ export function startLoop(d: LoopDeps): () => void {
     // AI が使うブラウザ（D-119）。専用のブラウザはログインの状態を Bridge の置き場に持ち続ける（tmp に置かない）
     const browser = browserFor(job, d.browser?.());
     let browserWasOff = false; // 使えなかったか（知らせは 1 回）
+    // ブラウザの様子を Kaname に残す（K-761・reportBrowserState）。途中経過と同じ列で結末より前に届け、送れなくても仕事は止めない
+    const reported = new Set<string>();
+    const reportBrowser = (which: "chrome" | "dedicated", st: "using" | "off"): void => {
+      const key = `${which}:${st}`;
+      if (reported.has(key)) return;
+      reported.add(key);
+      sent = sent
+        .then(() => post(jobPath(job.job_id, "browser"), { browser: which, state: st }))
+        .catch(() => undefined);
+    };
+    if (browser !== "off") reportBrowser(browser, "using");
     const dedicated =
       browser === "dedicated" ? dedicatedBrowser(d.dataDir ?? join(tmpdir(), "kaname-bridge"), process.execPath) : null;
     // 道具の鍵がある仕事は、手元の口を今の仕事に向ける（チケットは ticket_read だけ・会話は会話の道具）
     const tools = job.tool_token ? prepareTools(await relayUrl()) : null;
     relayJob = job.tool_token
-      ? { jobId: job.job_id, toolToken: job.tool_token, tools: toolDefsFor(job.kind ?? "chat").map((t) => t.name) }
+      ? {
+          jobId: job.job_id,
+          toolToken: job.tool_token,
+          tools: toolDefsForJob({ kind: job.kind ?? "chat", talk_kind: job.talk_kind, phase: job.phase }).map(
+            (t) => t.name,
+          ),
+        }
       : null;
     const f: Finish = await runClaude(
       { ...job, prompt, browser },
@@ -428,6 +462,7 @@ export function startLoop(d: LoopDeps): () => void {
         // AI が Chrome を使えない（拡張機能が無い・Chrome が閉じている・切れた）。会話に 1 行残す（黙って終わらない・D-119）
         onBrowserOff: (which) => {
           browserWasOff = true;
+          reportBrowser(which, "off");
           progress("notice", { text: BROWSER_OFF_NOTICE[which] });
         },
         // 記録が無く新しいセッションで続けた知らせ（D-124.3・E-NF-003）。会話に 1 行、仕事は続く
@@ -506,10 +541,17 @@ export function startLoop(d: LoopDeps): () => void {
     mirroring ??= (async () => {
       try {
         // 外から来た値なので配列でなければ何もしない（古い API・試験の偽の API は {} を返す）
-        const got = await post<{ conversation_id: string; agent_session_id: string }[]>("/bridge/mirror-targets", {});
+        const got = (
+          await call<{ conversation_id: string; agent_session_id: string; job_id: string }[]>(
+            "/v1/bridge/mirror-targets",
+            null,
+            "GET",
+          )
+        )?.data;
         const targets = Array.isArray(got) ? got : [];
         for (const t of targets) {
           if (stopped) return;
+          if (typeof t?.job_id !== "string" || typeof t.agent_session_id !== "string") continue; // 写す先の仕事が分からない
           const file = sessionFile(t.agent_session_id);
           if (!file) continue; // 別の PC の記録・消された記録
           const size = sizeOf(file);
@@ -518,10 +560,14 @@ export function startLoop(d: LoopDeps): () => void {
           const list = aiEntries(file);
           let ok = true;
           for (let i = 0; i < list.length; i += 200) {
-            const r = await post("/bridge/entries", {
-              conversation_id: t.conversation_id,
-              entries: list.slice(i, i + 200),
-            });
+            const r = await call(
+              jobPath(t.job_id, "conversation-entries"),
+              { entries: list.slice(i, i + 200) },
+              "POST",
+              [409],
+            );
+            // 409＝会話の無い仕事（E-TALK-030）。送り直しても入らないので、この会話は覚えて送り直さない（K-760）
+            if (r?.status === 409) break;
             if (r === null) ok = false;
           }
           if (ok) seenSize.set(key, size);
@@ -541,10 +587,15 @@ export function startLoop(d: LoopDeps): () => void {
     mkdirSync(dir, { recursive: true });
     const lines: string[] = [];
     for (const a of list) {
-      const s = await post<{ url: string; name: string }>("/bridge/attachment", {
-        job_id: job.job_id,
-        attachment_id: a.id,
-      });
+      // 契約の口 GET /api/v1/bridge/files/:ref?job_id=…（K-761）。その仕事に付いた資料の期限つきの署名 URL
+      const s =
+        (
+          await call<{ url: string; name: string | null; mime: string | null; size: number | null }>(
+            `/v1/bridge/files/${encodeURIComponent(a.id)}?job_id=${encodeURIComponent(job.job_id)}`,
+            null,
+            "GET",
+          )
+        )?.data ?? null;
       if (!s) {
         lines.push(`${a.name}（取りに行けませんでした）`);
         continue;

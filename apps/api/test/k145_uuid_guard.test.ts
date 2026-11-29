@@ -6,6 +6,8 @@
 //     ・D-130.2 DB の決まりに合わず断るときの文は「入力内容を確認してください」（2 層目・22P02）
 //     ・D-130.4 人が自由に書く欄（会話の名前・記憶・一言・指示）を黙って切らない
 //   K-62 が消す口（/bridge/take・finish・progress・control・tool）はここでは触らない
+// K-358：預けたログイン情報の前の道すじ（/vault/credentials・/bridge/code・/bridge/credentials/*）を消したので、その行を外した（id の形の確かめは契約の入口が持つ・K354-API-013・K355-API-024）
+// K-765：会話の写し（/bridge/entries・/bridge/attachment）と /bridge/mirror-targets は契約の口へ移り前の道すじから外したので、その行を外し、鍵の確かめは /bridge/steers で見る
 import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { request as httpRequest } from "node:http";
@@ -35,8 +37,6 @@ import {
   jsonOf,
   newConversation,
   newJob,
-  newMemory,
-  newProposal,
   post,
   ready,
   req,
@@ -47,7 +47,7 @@ beforeAll(bootK145, 60_000);
 afterAll(closeK145);
 
 describe("K-145 画面の口（ログインの要る前の道すじ）の id は正式な uuid で確かめる（D-129.42）", () => {
-  it("K145-API-001 道の値 :id（会話・一言・許可・まとめ・記憶・候補・成果物・資格情報）が正式な uuid でない 7 種は 422・field id・理由 uuid。500 にならず、行は増えない・変わらない", async () => {
+  it("K145-API-001 道の値 :id（会話・一言・許可・成果物・資格情報）が正式な uuid でない形は 422・field id・理由 uuid。500 にならず、行は増えない・変わらない", async () => {
     const r = await ready();
     const conv = await newConversation(r.H);
     const before = {
@@ -63,19 +63,11 @@ describe("K-145 画面の口（ログインの要る前の道すじ）の id は
       ["POST", (id) => `/agent/conversations/${id}/read`, {}],
       ["DELETE", (id) => `/agent/steer/${id}`, undefined],
       ["DELETE", (id) => `/agent/permission-rules/${id}`, undefined],
-      ["POST", (id) => `/agent/memory/digest/${id}/undo`, { memory_id: randomUUID() }],
-      ["POST", (id) => `/agent/memory/digest/${id}/pick`, { index: 0 }],
-      ["PATCH", (id) => `/agent/memory/${id}`, { body: "覚える" }],
-      ["DELETE", (id) => `/agent/memory/${id}`, undefined],
-      ["POST", (id) => `/agent/memory/proposals/${id}/send`, {}],
-      ["POST", (id) => `/agent/memory/proposals/${id}/decide`, { accept: true }],
       ["GET", (id) => `/agent/artifacts/${id}`, undefined],
       ["PATCH", (id) => `/agent/artifacts/${id}`, { title: "x" }],
       ["POST", (id) => `/agent/artifacts/${id}/versions`, { text: "x" }],
       ["POST", (id) => `/agent/artifacts/${id}/revert`, { version: 1 }],
       ["GET", (id) => `/agent/artifacts/${id}/download`, undefined],
-      ["POST", (id) => `/vault/credentials/${id}/login-check`, {}],
-      ["POST", (id) => `/vault/credentials/${id}/answer`, { request_id: "r1", code: "123456" }],
     ];
     for (const [method, path, body] of routes)
       for (const bad of BAD_PATH_IDS) {
@@ -99,7 +91,7 @@ describe("K-145 画面の口（ログインの要る前の道すじ）の id は
     }).toEqual(before);
   }, 120_000);
 
-  it("K145-API-002 体の id の欄（say の conversation_id・branch_from／resume・stop・steer・answer・answer2 の job_id／new の conversation_id／bridge-revoke の session_id／undo の memory_id／send の target_scope_id／artifacts の message_id／testrun/cancel の run_id／golive/pause の employee_id）が形違いなら 422・その欄の名前。仕事・会話・成果物は増えない（黙って捨てる所〔attachment_ids・quote.message_id・target_scope_id〕は D-135.4・k145_pending_decisions.test.ts）", async () => {
+  it("K145-API-002 体の id の欄（say の conversation_id・branch_from／resume・stop・steer・answer・answer2 の job_id／new の conversation_id／artifacts の message_id／testrun/cancel の run_id／golive/pause の employee_id）が形違いなら 422・その欄の名前。仕事・会話・成果物は増えない（黙って捨てる所〔attachment_ids・quote.message_id・target_scope_id〕は D-135.4・k145_pending_decisions.test.ts）", async () => {
     const r = await ready();
     const job = await newJob(r, "running");
     const conv = await newConversation(r.H);
@@ -112,21 +104,12 @@ describe("K-145 画面の口（ログインの要る前の道すじ）の id は
       ["POST", "/agent/resume", "job_id", (bad) => ({ job_id: bad, how: "continue" })],
       ["POST", "/agent/new", "conversation_id", (bad) => ({ conversation_id: bad })],
       ["POST", "/agent/answer", "job_id", (bad) => ({ job_id: bad, request_id: "r1", allow: true })],
-      ["POST", "/agent/bridge-revoke", "session_id", (bad) => ({ session_id: bad })],
       ["POST", "/agent/stop", "job_id", (bad) => ({ job_id: bad })],
       ["POST", "/agent/steer", "job_id", (bad) => ({ job_id: bad, text: "直して" })],
       ["POST", "/agent/answer2", "job_id", (bad) => ({ job_id: bad, request_id: "r1", allow: true })],
-      ["POST", `/agent/memory/digest/${randomUUID()}/undo`, "memory_id", (bad) => ({ memory_id: bad })],
       ["POST", "/agent/artifacts", "message_id", (bad) => ({ message_id: bad, text: "# 表\n中身" })],
       ["POST", "/onboard/testrun/cancel", "run_id", (bad) => ({ run_id: bad })],
       ["POST", "/onboard/golive/pause", "employee_id", (bad) => ({ employee_id: bad, paused: true })],
-      // 資格情報を預ける口の service_id（確かめ無しで credentials.service_id〔uuid の列〕へ書いていた・精査 R 回 1 #1）
-      [
-        "POST",
-        "/vault/credentials",
-        "service_id",
-        (bad) => ({ service_name: "発注ナビ", login: "me@example.com", password: "pw-k145-123", service_id: bad }),
-      ],
     ];
     const creds = await count("select count(*) as n from credentials where owner_member_id = $1", [r.member]);
     // 預かり先（関門 C8・vault）にも書かない：形の確かめは d.secrets.store より前（store も store_failed も証跡が増えない・精査 R 回 1 の気づき）
@@ -193,25 +176,18 @@ describe("K-145 画面の口（ログインの要る前の道すじ）の id は
 });
 
 describe("K-145 PC の口（x-bridge-session）の id も同じ部品で確かめる", () => {
-  it("K145-API-004 ask・answer・partial・steers・answer2・code・check-result の job_id、entries の conversation_id・job_id、attachment の job_id・attachment_id、credentials/resolve の job_id・credential_id が形違いなら 422・その欄。出来事・証跡は増えない（形違いの id と印の順は K145-API-018）", async () => {
+  it("K145-API-004 ask・answer・partial・steers・answer2 の job_id が形違いなら 422・その欄。出来事・証跡は増えない（形違いの id と印の順は K145-API-018）", async () => {
     const r = await ready();
     const job = await newJob(r, "running");
     const events = await eventsOf(job.job_id);
     const audits = await count("select count(*) as n from audit_events where tenant_id = $1", [r.tenant]);
+    // K-765：entries・attachment は契約の口へ移り前の道すじから外した（契約の口の id の形は K-760・K-761 の試験と生成の試験が見る）
     const cases: [string, string, (bad: string) => unknown][] = [
       ["/bridge/ask", "job_id", (bad) => ({ job_id: bad, request_id: "r1", tool: "Bash", summary: "ls" })],
       ["/bridge/answer", "job_id", (bad) => ({ job_id: bad, request_id: "r1" })],
       ["/bridge/partial", "job_id", (bad) => ({ job_id: bad, text: "途中" })],
       ["/bridge/steers", "job_id", (bad) => ({ job_id: bad })],
       ["/bridge/answer2", "job_id", (bad) => ({ job_id: bad, request_id: "r1" })],
-      ["/bridge/code", "job_id", (bad) => ({ job_id: bad, request_id: "r1" })],
-      ["/bridge/credentials/check-result", "job_id", (bad) => ({ job_id: bad, state: "ok" })],
-      ["/bridge/entries", "conversation_id", (bad) => ({ conversation_id: bad, entries: [] })],
-      ["/bridge/entries", "job_id", (bad) => ({ conversation_id: job.conversation_id, job_id: bad, entries: [] })],
-      ["/bridge/attachment", "job_id", (bad) => ({ job_id: bad, attachment_id: randomUUID() })],
-      ["/bridge/attachment", "attachment_id", (bad) => ({ job_id: job.job_id, attachment_id: bad })],
-      ["/bridge/credentials/resolve", "job_id", (bad) => ({ job_id: bad, credential_id: randomUUID() })],
-      ["/bridge/credentials/resolve", "credential_id", (bad) => ({ job_id: job.job_id, credential_id: bad })],
     ];
     for (const [path, field, body] of cases)
       for (const bad of BAD_IDS)
@@ -227,19 +203,24 @@ describe("K-145 PC の口（x-bridge-session）の id も同じ部品で確か�
     const r = await ready();
     const events = await count("select count(*) as n from bridge_job_events where tenant_id = $1", [r.tenant]);
     for (const bad of BAD_PATH_IDS) {
-      const x = await post("/bridge/mirror-targets", {}, { "x-bridge-session": bad });
+      const x = await post("/bridge/steers", { job_id: randomUUID() }, { "x-bridge-session": bad }); // K-765：mirror-targets は前の道すじから外したので、鍵だけで答えが決まる別の PC の口で見る
       expect(x.status, `鍵=${JSON.stringify(bad)}`).toBe(401);
       expect((await jsonOf(x)).code).toBe("UNAUTHENTICATED");
     }
     for (const key of [randomUUID(), "00000000-0000-4000-8000-000000000000", `kpc_${"a".repeat(43)}`]) {
-      const x = await post("/bridge/mirror-targets", {}, { "x-bridge-session": key });
+      const x = await post("/bridge/steers", { job_id: randomUUID() }, { "x-bridge-session": key });
       expect(x.status, `鍵=${key}`).toBe(410);
       expect((await jsonOf(x)).code).toBe("SESSION_GONE");
     }
     // 外した直後（0 秒）
-    expect((await post("/bridge/mirror-targets", {}, r.B)).status).toBe(200);
-    expect((await post("/agent/bridge-revoke", { session_id: r.sid }, r.H)).status).toBe(200);
-    const gone = await post("/bridge/mirror-targets", {}, r.B);
+    expect(
+      (await post("/bridge/steers", { job_id: randomUUID() }, r.B)).status,
+      "外す前は鍵が通る（無い仕事なので 404）",
+    ).toBe(404);
+    // 外す前の道すじ（画面の auth-ext の外す口）は K-367 で消した（契約の口 revokeMyDevice は K-362 の試験が見る）。ここでは行を直に外す。
+    //   理由は前の口が書いていた値（logout）のまま：新しい理由の値（K-362 の migration が足す）に依らず、その migration の前の木でも後の木でも通る
+    await admin.query("update sessions set revoked_at = now(), revoke_reason_id = 'logout' where id = $1", [r.sid]);
+    const gone = await post("/bridge/steers", { job_id: randomUUID() }, r.B);
     expect(gone.status).toBe(410);
     expect(await count("select count(*) as n from bridge_job_events where tenant_id = $1", [r.tenant])).toBe(events);
   }, 60_000);
@@ -250,14 +231,12 @@ describe("K-145 正しい uuid は今までどおり中へ（500 にしない）
     const me = await ready();
     const other = await ready();
     const theirs = await newConversation(other.H);
-    const theirMem = await newMemory(other);
     for (const id of [...GOOD_IDS, theirs]) {
       const r1 = await req("PATCH", `/agent/conversations/${id}`, { title: "乗っ取り" }, me.H);
       expect(r1.status, id).toBe(404);
       expect((await jsonOf(r1)).code).toBe("CONVERSATION_NOT_FOUND");
       expect((await req("DELETE", `/agent/conversations/${id}`, undefined, me.H)).status, id).toBe(404);
       expect((await req("GET", `/agent/artifacts/${id}`, undefined, me.H)).status, id).toBe(404);
-      expect((await post(`/agent/memory/proposals/${id}/send`, {}, me.H)).status, id).toBe(404);
       const m = await req(
         "GET",
         `/agent/messages?conversation_id=${id}&before=${encodeURIComponent(new Date().toISOString())}`,
@@ -266,8 +245,6 @@ describe("K-145 正しい uuid は今までどおり中へ（500 にしない）
       );
       expect(m.status, id).toBe(404);
     }
-    expect((await req("PATCH", `/agent/memory/${theirMem}`, { body: "書き換え" }, me.H)).status).toBe(404);
-    expect((await admin.query("select body from memories where id = $1", [theirMem])).rows[0]!.body).toBe("前の本文");
     expect((await req("PATCH", `/agent/conversations/${theirs}`, { title: "乗っ取り" }, me.H)).status).toBe(404);
     expect(await data<unknown[]>(req("GET", `/agent/artifacts?conversation_id=${theirs}`, undefined, me.H))).toEqual(
       [],
@@ -340,7 +317,6 @@ describe("K-145 正しい uuid は今までどおり中へ（500 にしない）
       ["POST", "/agent/say", { text: "x", conversation_id: bad }],
       ["POST", "/agent/answer", { job_id: bad, request_id: "r1", allow: true }],
       ["GET", `/agent/state?conversation_id=${encodeURIComponent(bad)}`, undefined],
-      ["POST", "/vault/credentials", { login: "a", password: "b", service_id: bad }],
     ] as const) {
       const x = await req(method, path, body);
       expect(x.status, `${method} ${path}`).toBe(401);
@@ -352,7 +328,6 @@ describe("K-145 正しい uuid は今までどおり中へ（500 にしない）
       ["/bridge/ask", (id) => ({ job_id: id, request_id: "r1", tool: "Bash", summary: "ls" })],
       ["/bridge/partial", (id) => ({ job_id: id, text: "途中" })],
       ["/bridge/answer2", (id) => ({ job_id: id, request_id: "r1" })],
-      ["/bridge/credentials/resolve", (id) => ({ job_id: id, credential_id: randomUUID() })],
     ];
     for (const [path, body] of pcCases) {
       expect((await post(path, body(bad))).status, `${path} 頭なし`).toBe(401);
@@ -360,7 +335,9 @@ describe("K-145 正しい uuid は今までどおり中へ（500 にしない）
       expect((await post(path, body(bad), r.B)).status, `${path} 生きている印`).toBe(422);
     }
     // 外した印（形は合う）→ 形違いの id でも 410（Bridge は印を捨てる）
-    expect((await post("/agent/bridge-revoke", { session_id: r.sid }, r.H)).status).toBe(200);
+    // 外す前の道すじ（画面の auth-ext の外す口）は K-367 で消した（契約の口 revokeMyDevice は K-362 の試験が見る）。ここでは行を直に外す。
+    //   理由は前の口が書いていた値（logout）のまま：新しい理由の値（K-362 の migration が足す）に依らず、その migration の前の木でも後の木でも通る
+    await admin.query("update sessions set revoked_at = now(), revoke_reason_id = 'logout' where id = $1", [r.sid]);
     for (const [path, body] of pcCases) {
       const x = await post(path, body(bad), r.B);
       expect(x.status, `${path} 外した印`).toBe(410);
@@ -493,44 +470,13 @@ describe("K-145 送る量の守り（D-130.1・G-16）を前の道すじと node
 });
 
 describe("K-145 人が書く欄を黙って切らない（D-130.4）", () => {
-  it("K145-API-013 会話の名前 300 字（PATCH /agent/conversations/:id）と記憶の題 300 字・本文 5000 字（PATCH /agent/memory/:id）は、一覧と DB から読み戻して一字も欠けない", async () => {
+  it("K145-API-013 会話の名前 300 字（PATCH /agent/conversations/:id）は、一覧から読み戻して一字も欠けない（記憶の題・本文の分は K-712 で記憶を直す道ごと外した）", async () => {
     const r = await ready();
     const conv = await newConversation(r.H);
     const title = `会話の名前${"長".repeat(290)}終`;
     expect((await req("PATCH", `/agent/conversations/${conv}`, { title }, r.H)).status).toBe(200);
     const list = await data<{ id: string; title: string }[]>(req("GET", "/agent/conversations", undefined, r.H));
     expect(list.find((c) => c.id === conv)?.title).toBe(title);
-    const mem = await newMemory(r);
-    const mTitle = `題${"い".repeat(298)}末`;
-    const mBody = `本文${"あ".repeat(4996)}末尾`;
-    expect([...mBody].length).toBe(5000);
-    expect((await req("PATCH", `/agent/memory/${mem}`, { title: mTitle, body: mBody }, r.H)).status).toBe(200);
-    const row = (
-      await admin.query<{ title: string; body: string }>("select title, body from memories where id = $1", [mem])
-    ).rows[0]!;
-    expect(row.title).toBe(mTitle);
-    expect(row.body).toBe(mBody);
-  }, 60_000);
-
-  it("K145-API-014 候補の確認（POST /agent/memory/proposals/:id/decide）の本文 5000 字は、上の層の記憶に一字も欠けずに入る", async () => {
-    const r = await ready();
-    const proposal = await newProposal(r);
-    const body = `上の層の決まり${"う".repeat(4990)}おわり`;
-    const x = await post(`/agent/memory/proposals/${proposal}/decide`, { accept: true, body }, r.H);
-    expect(
-      x.status,
-      await x
-        .clone()
-        .text()
-        .then((t) => t.slice(0, 120)),
-    ).toBe(200);
-    const row = (
-      await admin.query<{ body: string }>(
-        "select body from memories where source_type_id = 'proposal' and source_ref_id = $1",
-        [proposal],
-      )
-    ).rows[0];
-    expect(row?.body).toBe(body);
   }, 60_000);
 });
 

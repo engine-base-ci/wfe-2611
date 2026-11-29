@@ -114,10 +114,11 @@ DETAIL = {
     "StRunning": ("AI が実行しているとき", "作業中", "#2F4B7C",
                   band("status", "#C7D7F5", "#EEF3FD", "#1E40AF", "高本のAI が作っています", "開始 10:31 ・ 3 分",
                        [bbtn("AI と話す", "o#DDE2E9", 30, off=True), bbtn("止める", "o#DDE2E9", 30, off=True)], extra=steps())),
+    # StFailed の帯に［直し方を AI に伝える］は置かない（代表の決め answer=4d049789b537：やり取りで直す）
     "StFailed": ("AI が止まったとき", "作業中", "#2F4B7C",
                  band("alert", "#F3C7C7", "#FDECEC", "#991B1B", "高本のAI が止まりました",
                       "金額が見積 EG-097 の月額と合いませんでした",
-                      [bbtn("AI に任せる", "p", 30), bbtn("直し方を AI に伝える", "o#F3C7C7", 30, off=True), bbtn("自分で直す", "o#F3C7C7", 30, off=True)])
+                      [bbtn("AI に任せる", "p", 30), bbtn("自分で直す", "o#F3C7C7", 30, off=True)])
                  + "\n     " + CHECK_TABLE),
     "StBefore": ("AI に任せる前", "未着手", "#6B7585",
                  band("status", "#DDE2E9", "#FFFFFF", "#22345C", "AI に任せる", "高本のAI が実施事項を進め、確かめてから承認を待ちます",
@@ -221,9 +222,15 @@ def body(inner, gap=12):
     return '   <div style="padding: 14px 18px; display: flex; flex-direction: column; gap: %dpx; font-size: 13px">\n%s   </div>\n' % (gap, inner)
 
 
-def modal_board(name, title, section):
+# 767 以下で下から出る形（シート）。本番の差し戻すの小窓（K-748 の形・左右と下 16px・足のボタンは等分）と同じ置き方
+SHEET = ('<div class="kc-sheet" style="position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 60px 24px; '
+         'box-sizing: border-box">\n  <style>@media (max-width: 767px){.kc-sheet{align-items:flex-end !important;padding:16px !important}'
+         '.kc-sheet>section{width:100%% !important}.kc-sheet-foot>button{flex:1 1 0}}</style>\n  %s\n </div>')
+
+
+def modal_board(name, title, section, overlay=OVERLAY):
     s = load("StModal.dc.html")
-    s = replace_block(s, s.index('<div style="position: absolute; inset: 0;'), OVERLAY % section)
+    s = replace_block(s, s.index('<div style="position: absolute; inset: 0;'), overlay % section)
     save(name, title, s)
 
 
@@ -235,27 +242,37 @@ def modals():
                      + FOOT % (CANCEL + PRIMARY % (GRAY.replace("まだ使えません", "成果物を目で見たに印を付けると送れます"), GRAY_ST, "承認して送る")))
     modal_board("StApproveModal", "承認して送りますの小窓", approve)
     off = ' disabled aria-disabled="true" style="opacity: 0.55"'
+    # 差し戻すの小窓は本番の今の形（K-748 の後・PM の決め 2026-11-28：後の葉の新しい決めが正）：対象の行・理由（必須）・次は誰が直すか の 2 つ。足は やめる／差し戻す
+    small = "font-size: 12px; line-height: 19.2px; color: #4A5563"
     ret = SEC % ("dialog", "差し戻す", 420,
                  head("差し戻す", True)
-                 + body(TARGET
-                        + '    <label style="%s">どこを直すか<select%s></select></label>\n' % (FIELD, off)
-                        + '    <label style="%s"><span>理由 <span style="color: #B91C1C">必須</span></span><textarea aria-label="差し戻す理由" style="min-height: 64px">'
-                          '10/19 の追加対応は無償なので外してください</textarea></label>\n' % FIELD
-                        + '    <fieldset style="border: 1px solid #DDE2E9; border-radius: 8px; padding: 8px 12px; margin: 0"><legend style="font-size: 12px; color: #4A5563; padding: 0 4px">次は誰が直すか</legend>\n'
-                          '     <label style="display: flex; gap: 6px; font-size: 12px"><input type="radio" name="who" checked%s>AI に直させて、確認からやり直す</label>\n'
-                          '     <label style="display: flex; gap: 6px; font-size: 12px"><input type="radio" name="who"%s>自分で直す</label>\n'
-                          '    </fieldset>\n' % (off, off)
-                        + '    <label style="display: flex; gap: 6px; font-size: 12px"><input type="checkbox"%s>この理由を AI に覚えさせる候補にする（ナレッジ更新の候補）</label>\n' % off)
-                 + FOOT % (CANCEL + PRIMARY % ("", "", "差し戻す")))
-    modal_board("StReturnModal", "差し戻すの小窓", ret)
-    todo = "".join("     " + CHECK % (" checked disabled", t) + "\n" for t in TODO[:4]) + "     " + CHECK % ("", TODO[4]) + "\n"
+                 + '   <div style="padding: 14px 18px; display: flex; flex-direction: column; gap: 12px; font-size: 13px; line-height: 20.8px">\n'
+                 + '    <div style="%s">EG-133 11 月分の請求書を送る</div>\n' % small
+                 + '    <label style="display: flex; flex-direction: column; gap: 4px"><span style="%s">理由 <span style="color: #B91C1C">必須</span></span>'
+                   '<textarea aria-label="差し戻す理由" style="height: 64px; resize: vertical"></textarea></label>\n' % small
+                 + '    <fieldset style="border: 1px solid #DDE2E9; border-radius: 8px; padding: 8px 12px; margin: 0; min-height: 80px; box-sizing: border-box">'
+                   '<legend style="%s; padding: 0; margin-bottom: 4px">次は誰が直すか</legend>\n' % small
+                 + '     <label style="display: flex; gap: 6px; font-size: 12px; line-height: 19.2px"><input type="radio" name="who" checked>AI に直させる（作り直しを任せます）</label>\n'
+                   '     <label style="display: flex; gap: 6px; font-size: 12px; line-height: 19.2px"><input type="radio" name="who">自分で直す（チケットは作業中に戻ります）</label>\n'
+                   '    </fieldset>\n'
+                 + '   </div>\n'
+                 + FOOT.replace('<div style=', '<div class="kc-sheet-foot" style=', 1) % (CANCEL + PRIMARY % (' data-primary', "", "差し戻す")))
+    modal_board("StReturnModal", "差し戻すの小窓", ret, SHEET)
+    # 完了にするの小窓は K-572 の形（下絵 v2 の f4v2-complete・PM の決め 2026-11-28）：対象の行・本文の未チェックの注意（橙の箱）と ☐ の行。
+    #   足は 戻って付ける（outlined）／このまま完了にする（緑・正本の st-success）
+    small = "font-size: 12px; line-height: 19.2px; color: #4A5563"
+    green = ('<button type="button" data-primary style="height: 34px; border-radius: 6px; border: 0; background: #166534; color: #FFFFFF; '
+             'padding: 0 16px; font-size: 13px; font-weight: 500">このまま完了にする</button>')
     done = SEC % ("dialog", "完了にする", 420,
                   head("完了にする", True)
-                  + body('    <div style="font-size: 12px; color: #4A5563">EG-127 発注ナビ 新着案件に応募文を出す</div>\n'
-                         '    <div><div style="font-size: 12px; font-weight: 500">完了の条件</div><div style="font-size: 12px; color: #4A5563">応募が発注ナビの「応募済み」に出ていること</div></div>\n'
-                         '    <fieldset style="border: 1px solid #DDE2E9; border-radius: 8px; padding: 8px 12px; margin: 0"><legend style="font-size: 12px; color: #4A5563; padding: 0 4px">実施事項</legend>\n'
-                         + todo + '    </fieldset>\n    ' + CHECK % ("", "完了の条件を満たしたことを確かめました") + "\n", 10)
-                  + FOOT % (CANCEL + PRIMARY % ("", "", "確かめて完了にする")))
+                  + '   <div style="padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 20.8px">\n'
+                  + '    <div style="%s">EG-133 11 月分の請求書を送る</div>\n' % small
+                  + '    <div role="status" style="background: #FCEBD5; color: #7A4A05; border-radius: 6px; padding: 8px 16px">'
+                    '<div style="font-weight: 700">本文に、チェックのないやることが 2 つ残っています</div>'
+                    '<div>完了にしても止めません。このままでよいかを決めてください。</div></div>\n'
+                  + '    <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px"><li>☐ 請求書を作る</li><li>☐ 先方に送る</li></ul>\n'
+                  + '   </div>\n'
+                  + FOOT % (CANCEL.replace(">やめる<", ">戻って付ける<") + green))
     modal_board("StCompleteModal", "完了にするの小窓", done)
 
 
@@ -321,8 +338,9 @@ def approvals():
 
 # ---------- PC をつなぐ（画面に在って絵に無かった操作を描き足す） ----------
 LINK = "color: #22345C; text-decoration: underline"
-LEGACY = ('<p style="margin: 0; font-size: 12px; color: #4A5563">Claude Code を入れてログインする・AI が使うブラウザを選ぶ・PC を外すは、'
-          '<a data-act="legacy" href="/setup/bridge/legacy" style="%s">前の設定の画面</a>で行えます。</p>' % LINK)
+# 前の設定の画面への案内の段落（K-367 で前の画面 T-U-09 と一緒に消した・D-128.164）。元の絵に入っている段落も外す
+LEGACY_RE = re.compile(r'<p style="[^"]*">Claude Code を入れてログインする・AI が使うブラウザを選ぶ・PC を外すは、'
+                       r'<a data-act="legacy"[^>]*>前の設定の画面</a>で行えます。</p>')
 BACK = '<a data-act="back" href="#" style="%s">戻る</a>' % LINK
 NEW_CODE = ('<button type="button" data-act="new-code" style="margin-left: auto; padding: 0; font-size: 12px; background: none; border: none; border-radius: 0; '
             'color: #22345C; font-family: inherit; font-weight: 400; cursor: pointer">新しいコード</button>')
@@ -340,13 +358,9 @@ def conn_message():
     return re.search(r'"E-CONN-001":\s*\{.*?"message":\s*"([^"]+)"', src, re.S).group(1)
 
 
-def with_legacy(s):
-    """本文（section）の最後に「ほかの設定」の文を置く（画面はいつも出す）"""
-    if 'data-act="legacy"' in s:
-        return s
-    i = s.index(MAIN_SEC)
-    end = block_end(s, i, "section") - len("</section>")
-    return s[:end] + LEGACY + s[end:]
+def without_legacy(s):
+    """本文の「前の設定の画面」の案内を外す（K-367・前の画面を消した）。もう無ければ何もしない（何度流しても同じ）"""
+    return LEGACY_RE.sub("", s)
 
 
 # PC をつなぐの小窓を小窓の型（K-229・正本の dialog）にそろえる（K-230・代表の答え answer=cc774c8b31d7）：
@@ -374,6 +388,25 @@ def connect_typed(ed):
     return head + tail
 
 
+# つなぐ小窓の待っている印（橙の点と「アプリからの返事を待っています…」）を、足の帯から 2 段目（コードの段）の
+#   「10 分で切れる…新しいコード」の下の 1 行へ移す（代表の答え answer=8d3ada64dcbd・2026-11-20・K-374）。何度流しても同じ
+WAIT = ('<span style="font-size: 12px; color: #4A5563; display: inline-flex; align-items: center; gap: 6px">'
+        '<span style="width: 8px; height: 8px; border-radius: 9999px; background: #B45309"></span>アプリからの返事を待っています…</span>')
+WAIT_LINE = '<span style="display: flex; align-items: center; margin-top: 6px">%s</span>' % WAIT
+
+
+def wait_in_code_step(ed):
+    if WAIT_LINE in ed:
+        return ed
+    i = ed.index('<div role="dialog" aria-label="PC をつなぐ"')
+    foot = ed.rindex("border-top: 1px solid #DDE2E9", i)
+    w = ed.index(WAIT, foot)
+    ed = ed[:w] + ed[w + len(WAIT):]
+    anchor = "新しいコード</button></span>"
+    k = ed.index(anchor, i) + len(anchor)
+    return ed[:k] + WAIT_LINE + ed[k:]
+
+
 def pc_boards():
     me = load("MePC.dc.html")
     if 'data-act="back"' not in me:
@@ -385,17 +418,17 @@ def pc_boards():
         box = me.rindex("<span", 0, me.index("background: #FFF8EE", row))
         end = block_end(me, box, "span") - len("</span>")
         me = me[:end] + '<span style="display: block; margin-top: 6px">%s</span>' % conn_message() + WAKE + me[end:]
-    save("MePC", "自分の設定 PC と使った量", with_legacy(me))
+    save("MePC", "自分の設定 PC と使った量", without_legacy(me))
     ed = load("EdPC.dc.html")
     if 'data-act="new-code"' not in ed:
         ed = ed.replace("<br>" + CODE_LINE + "</div>",
                         '<span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px"><span>%s</span>%s</span></div>' % (CODE_LINE, NEW_CODE), 1)
-    save("EdPC", "PC をつなぐ", with_legacy(connect_typed(ed)))
+    save("EdPC", "PC をつなぐ", without_legacy(wait_in_code_step(connect_typed(ed))))
     ins = load("MePCInstalled.dc.html")
     if 'data-act="switch-account"' not in ins:
         btn = ins.index(">この PC の Bridge につなぐ</button>") + len(">この PC の Bridge につなぐ</button>")
         ins = ins[:btn] + SWITCH + ins[btn:]
-    save("MePCInstalled", "自分の設定 この PC に Bridge が入っている", with_legacy(ins))
+    save("MePCInstalled", "自分の設定 この PC に Bridge が入っている", without_legacy(ins))
 
 
 # ---------- 置き場の表（この作り手が持つ絵） ----------
@@ -494,11 +527,10 @@ REVIEW = [
      "「どこを直すか」「次は誰が直すか」「覚えさせる候補」はまだ使えないので薄くしています。"),
     ("StCompleteModal", "完了にする（小窓）", "閉じる × を頭に付けました（取り消せる操作なので、ふつうの小窓の形にしました）。置き場は前と同じ真ん中です。"),
     ("Approvals", "承認待ち", "期限の区切りを今の画面と同じ「期限切れ・今日・7 日以内・それより後・期限なし」にしました。今日が期限のものは「11/02（今日）」と出します。"),
-    ("EdPC", "PC をつなぐ（コード）", "今の画面に在る「新しいコード」を、コードの説明の行の右に足しました。本文の最後に「前の設定の画面」への案内を足しました。小窓は小窓の型にそろえました（上から 60px・正本の影・本文の余白と段の間・頭と足の線・K-230）。"),
+    ("EdPC", "PC をつなぐ（コード）", "今の画面に在る「新しいコード」を、コードの説明の行の右に足しました。小窓は小窓の型にそろえました（上から 60px・正本の影・本文の余白と段の間・頭と足の線・K-230）。"),
     ("MePC", "PC と使った量（つないでいる PC）", "切れている PC の直し方の箱に、今の画面と同じ案内の文と「Bridge を起こす」を足しました。"
-     "題の左に「戻る」、本文の最後に「前の設定の画面」への案内を足しました。"),
-    ("MePCInstalled", "この PC に Bridge が入っている", "「この PC の Bridge につなぐ」の隣に「このアカウントに切り替える」（赤い線のボタン）を足しました。"
-     "本文の最後に「前の設定の画面」への案内を足しました。"),
+     "題の左に「戻る」を足しました。"),
+    ("MePCInstalled", "この PC に Bridge が入っている", "「この PC の Bridge につなぐ」の隣に「このアカウントに切り替える」（赤い線のボタン）を足しました。"),
 ]
 ONLY = {"MePC": "戻るは、ほかの画面から開いたときだけ出る",
         "MePCInstalled": "このアカウントに切り替えるは、この PC の Bridge が別のアカウントでつながっているときだけ出る"}

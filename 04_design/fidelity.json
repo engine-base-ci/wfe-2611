@@ -1,5 +1,51 @@
 {
  "_doc": "キャンバス（04_design/canvas/<canvas>.dc.html）と画面の見た目の突き合わせの組（K-216）。検査は scripts/ci/fidelity_config.py、比べ方は scripts/ci/fidelity_compare.mjs。組の種類（kind）ごとに要る役（role）、役ごとに要る値（props）は検査の表で決まる。app の {ticket} は画面を整える道具（apps/web/tests/_lib/fidelity-states.ts の state の鍵）が作ったチケットの id に置き換える。どの組も enrolled: false で始め、持ち主（owner）の画面のチケットが直したときに enrolled: true にして道具に鍵を足す。入れた組は消せない・戻せない・比べる値と幅を減らせない・セレクタを替えられない",
+ "removed": [
+  {
+   "group": "bridge-code",
+   "pair": "前の設定の画面",
+   "ticket": "K-367",
+   "decision": "D-128.164",
+   "why": "前の「PC をつなぐ」画面 /setup/bridge/legacy を消したので、新しい画面からの導線「前の設定の画面」も絵と画面の両方から無くなった",
+   "gone": "apps/web/app/(wizard)/setup/bridge/legacy/page.tsx"
+  },
+  {
+   "group": "bridge-connected",
+   "pair": "前の設定の画面",
+   "ticket": "K-367",
+   "decision": "D-128.164",
+   "why": "前の「PC をつなぐ」画面 /setup/bridge/legacy を消したので、新しい画面からの導線「前の設定の画面」も絵と画面の両方から無くなった",
+   "gone": "apps/web/app/(wizard)/setup/bridge/legacy/page.tsx"
+  },
+  {
+   "group": "bridge-installed",
+   "pair": "前の設定の画面",
+   "ticket": "K-367",
+   "decision": "D-128.164",
+   "why": "前の「PC をつなぐ」画面 /setup/bridge/legacy を消したので、新しい画面からの導線「前の設定の画面」も絵と画面の両方から無くなった",
+   "gone": "apps/web/app/(wizard)/setup/bridge/legacy/page.tsx"
+  }
+ ],
+ "removed_groups": [
+  {
+   "group": "tickets-new",
+   "ticket": "K-442",
+   "decision": "D-150.35",
+   "why": "正の絵がキャンバス Create から下絵 v2（/dev/mock/f4v2）に替わり、区画をやめた新しい並びの画面をキャンバスと比べなくなった"
+  },
+  {
+   "group": "tickets-new-sections",
+   "ticket": "K-442",
+   "decision": "D-150.35",
+   "why": "正の絵がキャンバス Create から下絵 v2（/dev/mock/f4v2）に替わり、区画をやめた新しい並びの画面をキャンバスと比べなくなった"
+  },
+  {
+   "group": "ticket-detail",
+   "ticket": "K-571",
+   "decision": "D-150.35",
+   "why": "正の絵がキャンバス TicketDetail から下絵 v2（/dev/mock/f4v2）に替わり、区画をやめた新しい並びの画面をキャンバスと比べなくなった"
+  }
+ ],
  "groups": [
   {
    "id": "signup",
@@ -442,7 +488,29 @@
       "y"
      ]
     }
-   ]
+   ],
+   "at": {
+    "375": {
+     "canvas": "MobileList",
+     "pairs": {
+      "見出し": {
+       "canvas": "header.kn-mlist-head h1",
+       "app": ".k-page-head h1"
+      },
+      "見出しの帯": {
+       "canvas": "header.kn-mlist-head",
+       "app": ".k-list-head"
+      },
+      "本文の箱": {
+       "canvas": "div.kn-mlist-body",
+       "app": ".k-list-body"
+      }
+     },
+     "ticket": "K-478",
+     "decision": "D-143.5",
+     "why": "幅 767 以下の自分に関わるものはスマホの本文（1 件 1 行）で、正の絵はスマホの一覧 MobileList（PM の決め 2026-11-24・案 a・モックが正）"
+    }
+   }
   },
   {
    "id": "tickets-list",
@@ -493,243 +561,6 @@
      "role": "body",
      "canvas": "main > header + div",
      "app": ".k-list-body",
-     "props": [
-      "padding-top",
-      "padding-left",
-      "width",
-      "x",
-      "y"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "tickets-new",
-   "kind": "form",
-   "canvas": "Create",
-   "app": "/tickets?new=1",
-   "state": "tickets-new",
-   "widths": [
-    1440,
-    375
-   ],
-   "owner": "K-224",
-   "enrolled": true,
-   "pairs": [
-    {
-     "name": "見出し",
-     "role": "h1",
-     "canvas": "main header h1",
-     "app": ".k-page-head h1",
-     "props": [
-      "font-size",
-      "font-weight",
-      "line-height",
-      "color",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "見出しの帯",
-     "role": "head",
-     "canvas": "main header",
-     "app": ".k-page-head",
-     "props": [
-      "background-color",
-      "border-bottom-color",
-      "border-bottom-width",
-      "padding-top",
-      "padding-left",
-      "height",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "本文の箱",
-     "role": "body",
-     "canvas": "main > header + div",
-     "app": "section[aria-label=\"チケットを作る\"]",
-     "props": [
-      "padding-top",
-      "padding-left",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "入力欄",
-     "role": "input",
-     "canvas": "form section input[type=text]",
-     "app": "input[name=\"title\"]",
-     "props": [
-      "width",
-      "height",
-      "background-color",
-      "border-top-color",
-      "border-radius",
-      "font-size"
-     ]
-    },
-    {
-     "name": "主ボタン",
-     "role": "primary",
-     "canvas": "button[style*=\"padding: 0 18px\"]",
-     "app": ".k-create-foot button[type=\"submit\"]",
-     "props": [
-      "height",
-      "background-color",
-      "color",
-      "font-size",
-      "font-weight",
-      "border-radius",
-      "x",
-      "y"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "tickets-new-sections",
-   "kind": "form",
-   "canvas": "Create",
-   "app": "/tickets?new=1",
-   "state": "tickets-new-sections",
-   "widths": [
-    1440,
-    375
-   ],
-   "owner": "K-225",
-   "enrolled": true,
-   "pairs": [
-    {
-     "name": "見出し",
-     "role": "h1",
-     "canvas": "main header h1",
-     "app": ".k-page-head h1",
-     "props": [
-      "font-size",
-      "font-weight",
-      "line-height",
-      "color",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "見出しの帯",
-     "role": "head",
-     "canvas": "main header",
-     "app": ".k-page-head",
-     "props": [
-      "background-color",
-      "border-bottom-color",
-      "border-bottom-width",
-      "padding-top",
-      "padding-left",
-      "height",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "本文の箱",
-     "role": "body",
-     "canvas": "section[aria-label=\"本文\"]",
-     "app": "section[aria-label=\"本文\"]",
-     "props": [
-      "padding-top",
-      "padding-left",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "入力欄",
-     "role": "input",
-     "canvas": "form section input[type=text]",
-     "app": "input[name=\"title\"]",
-     "props": [
-      "width",
-      "height",
-      "background-color",
-      "border-top-color",
-      "border-radius",
-      "font-size"
-     ]
-    },
-    {
-     "name": "主ボタン",
-     "role": "primary",
-     "canvas": "button[style*=\"padding: 0 18px\"]",
-     "app": ".k-create-foot button[type=\"submit\"]",
-     "props": [
-      "height",
-      "background-color",
-      "color",
-      "font-size",
-      "font-weight",
-      "border-radius",
-      "x",
-      "y"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "ticket-detail",
-   "kind": "page",
-   "canvas": "TicketDetail",
-   "app": "/tickets/{ticket}",
-   "state": "ticket-detail",
-   "widths": [
-    1440,
-    375
-   ],
-   "owner": "K-226",
-   "enrolled": true,
-   "pairs": [
-    {
-     "name": "見出し",
-     "role": "h1",
-     "canvas": "main article h1",
-     "app": ".k-page-head h1",
-     "props": [
-      "font-size",
-      "font-weight",
-      "line-height",
-      "color",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "見出しの帯",
-     "role": "head",
-     "canvas": "main article > div:has(h1)",
-     "app": ".k-page-head",
-     "props": [
-      "background-color",
-      "border-bottom-color",
-      "border-bottom-width",
-      "padding-top",
-      "padding-left",
-      "height",
-      "width",
-      "x",
-      "y"
-     ]
-    },
-    {
-     "name": "本文の箱",
-     "role": "body",
-     "canvas": "main > div > div:first-child",
-     "app": ".k-page",
      "props": [
       "padding-top",
       "padding-left",
@@ -1082,18 +913,6 @@
       "x",
       "y"
      ]
-    },
-    {
-     "name": "前の設定の画面",
-     "role": "band-title",
-     "canvas": "[data-act=\"legacy\"]",
-     "app": "[data-act=\"legacy\"]",
-     "props": [
-      "font-size",
-      "font-weight",
-      "color",
-      "x"
-     ]
     }
    ]
   },
@@ -1218,18 +1037,6 @@
       "color",
       "x",
       "y"
-     ]
-    },
-    {
-     "name": "前の設定の画面",
-     "role": "band-title",
-     "canvas": "[data-act=\"legacy\"]",
-     "app": "[data-act=\"legacy\"]",
-     "props": [
-      "font-size",
-      "font-weight",
-      "color",
-      "x"
      ]
     }
    ]
@@ -1908,7 +1715,49 @@
       "y"
      ]
     }
-   ]
+   ],
+   "at": {
+    "1440": {
+     "canvas": "StCompleteModal",
+     "pairs": {
+      "小窓": {
+       "canvas": "section[role=\"dialog\"]",
+       "app": ".k-dialog"
+      },
+      "小窓の題": {
+       "canvas": "section[role=\"dialog\"] > div:first-child b",
+       "app": ".k-dialog-title"
+      },
+      "主ボタン": {
+       "canvas": "section[role=\"dialog\"] button[data-primary]",
+       "app": ".k-dialog-actions .k-btn[data-variant=\"primary\"]"
+      }
+     },
+     "ticket": "K-229",
+     "decision": "D-146.1",
+     "why": "K-229 の描き直し（b691643571・PM の決め 2026-11-28：後の葉 K-572 ほかの新しい決めが正）で完了にするの主ボタンが緑（#166534）になり、紺の色では探せなくなった。組と前の探し方は残し、どちらの幅でも data-primary の印で主ボタンを探す"
+    },
+    "375": {
+     "canvas": "StCompleteModal",
+     "pairs": {
+      "小窓": {
+       "canvas": "section[role=\"dialog\"]",
+       "app": ".k-dialog"
+      },
+      "小窓の題": {
+       "canvas": "section[role=\"dialog\"] > div:first-child b",
+       "app": ".k-dialog-title"
+      },
+      "主ボタン": {
+       "canvas": "section[role=\"dialog\"] button[data-primary]",
+       "app": ".k-dialog-actions .k-btn[data-variant=\"primary\"]"
+      }
+     },
+     "ticket": "K-229",
+     "decision": "D-146.1",
+     "why": "K-229 の描き直し（b691643571・PM の決め 2026-11-28：後の葉 K-572 ほかの新しい決めが正）で完了にするの主ボタンが緑（#166534）になり、紺の色では探せなくなった。組と前の探し方は残し、どちらの幅でも data-primary の印で主ボタンを探す"
+    }
+   }
   },
   {
    "id": "approvals-empty",
@@ -2067,18 +1916,6 @@
       "x",
       "y"
      ]
-    },
-    {
-     "name": "前の設定の画面",
-     "role": "band-title",
-     "canvas": "[data-act=\"legacy\"]",
-     "app": "[data-act=\"legacy\"]",
-     "props": [
-      "font-size",
-      "font-weight",
-      "color",
-      "x"
-     ]
     }
    ]
   },
@@ -2183,6 +2020,170 @@
      "role": "primary",
      "canvas": "x-dc > div > div:nth-of-type(2) > div:last-of-type > a[role=\"button\"]",
      "app": "[data-part=\"auth-box\"] button[type=\"submit\"]",
+     "props": [
+      "height",
+      "background-color",
+      "color",
+      "font-size",
+      "font-weight",
+      "border-radius",
+      "x",
+      "y"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bridge-setup-foot",
+   "kind": "page",
+   "canvas": "MePCInstalled",
+   "app": "/setup/bridge",
+   "state": "bridge-setup-foot",
+   "widths": [
+    1440,
+    375
+   ],
+   "owner": "K-367",
+   "enrolled": true,
+   "pairs": [
+    {
+     "name": "見出し",
+     "role": "h1",
+     "canvas": "main > div > section h1",
+     "app": ".k-page-head h1",
+     "props": [
+      "font-size",
+      "font-weight",
+      "line-height",
+      "color",
+      "x",
+      "y"
+     ]
+    },
+    {
+     "name": "見出しの帯",
+     "role": "head",
+     "canvas": "main > div > section > :first-child",
+     "app": ".k-page-head",
+     "props": [
+      "background-color",
+      "border-bottom-color",
+      "border-bottom-width",
+      "padding-top",
+      "padding-left",
+      "height",
+      "width",
+      "x",
+      "y"
+     ]
+    },
+    {
+     "name": "本文の箱",
+     "role": "body",
+     "canvas": "main > div > section",
+     "app": ".k-page",
+     "props": [
+      "padding-top",
+      "padding-left",
+      "width",
+      "x",
+      "y"
+     ]
+    },
+    {
+     "name": "この PC の Bridge のカード",
+     "role": "card",
+     "canvas": "main > div > section > div:nth-child(2)",
+     "app": ".k-pc-this",
+     "props": [
+      "background-color",
+      "border-top-color",
+      "border-radius",
+      "padding-top",
+      "padding-left",
+      "width",
+      "x"
+     ]
+    },
+    {
+     "name": "このアカウントに切り替える",
+     "role": "primary",
+     "canvas": "[data-act=\"switch-account\"]",
+     "app": "[data-act=\"switch-account\"]",
+     "props": [
+      "height",
+      "background-color",
+      "color",
+      "font-size",
+      "font-weight",
+      "border-radius",
+      "x",
+      "y"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "login-invite",
+   "kind": "auth",
+   "canvas": "AuthLogin",
+   "app": "/login?next=%2Finvite%2F{ticket}",
+   "state": "login-invite",
+   "widths": [
+    1440,
+    375
+   ],
+   "owner": "K-855",
+   "enrolled": true,
+   "pairs": [
+    {
+     "name": "入口の箱",
+     "role": "card",
+     "canvas": "x-dc > div > div:nth-of-type(2)",
+     "app": "[data-part=\"auth-box\"]",
+     "props": [
+      "background-color",
+      "border-top-color",
+      "border-radius",
+      "padding-top",
+      "padding-left",
+      "width",
+      "x"
+     ]
+    },
+    {
+     "name": "見出し",
+     "role": "h1",
+     "canvas": "x-dc > div > div:nth-of-type(2) > b:first-of-type",
+     "app": "[data-part=\"auth-box\"] h1",
+     "props": [
+      "font-size",
+      "font-weight",
+      "line-height",
+      "color",
+      "x",
+      "y"
+     ]
+    },
+    {
+     "name": "入力欄",
+     "role": "input",
+     "canvas": "x-dc > div > div:nth-of-type(2) > input:first-of-type",
+     "app": "[data-part=\"auth-box\"] input[autocomplete=\"email\"]",
+     "props": [
+      "width",
+      "height",
+      "background-color",
+      "border-top-color",
+      "border-radius",
+      "font-size"
+     ]
+    },
+    {
+     "name": "主ボタン",
+     "role": "primary",
+     "canvas": "x-dc > div > div:nth-of-type(2) > a:first-of-type",
+     "app": "[data-part=\"auth-box\"] [data-act=\"passkey\"]",
      "props": [
       "height",
       "background-color",

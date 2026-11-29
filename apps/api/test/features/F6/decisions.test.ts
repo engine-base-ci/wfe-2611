@@ -8,9 +8,7 @@ import {
   VAL_TEXT,
   VAL_DECIDER,
   VAL_SOURCE,
-  VAL_NOT_YET,
   DECISION_KIND,
-  CLIENT_RULE_LATER,
   f,
   T,
   O,
@@ -42,6 +40,7 @@ const KEYS = [
   "cancelled",
   "decided_at",
   "decided_by",
+  "decided_by_ai",
   "decided_note",
   "id",
   "promoted_to",
@@ -73,7 +72,7 @@ describe("K-390 決定を読む", () => {
     expect(r.headers.get("cache-control") ?? "").toMatch(/no-store/);
   });
 
-  it("K390-API-002 並び：生きている決定（決めた時刻の新しい順）→ 改められた → 取り消した。鍵はちょうど 12 個・改めた元と取り消しの中身", async () => {
+  it("K390-API-002 並び：生きている決定（決めた時刻の新しい順）→ 改められた → 取り消した。鍵はちょうど 13 個（decided_by_ai は K-571・2026-11-28）・改めた元と取り消しの中身", async () => {
     const t = await ticket();
     const newer = await decision(t, { text: "支払いは翌月末", agoMin: 5 });
     const oldLive = await decision(t, { text: "見積は税込で出す", agoMin: 20 });
@@ -98,6 +97,29 @@ describe("K-390 決定を読む", () => {
     await decision(t, { by: gone });
     await f.admin.query("update members set deleted_at = now() where id = $1", [gone.id]);
     expect((await listOf(boss, t.id))[0]!["decided_by"]).toEqual({ id: gone.id, display_name: "辞めた人" });
+  });
+});
+
+describe("K-390 AI が決めた決定の形（K-571）", () => {
+  it("K390-API-021 AI が決めた行（decided_by_ai_of）は、決めた人 decided_by が null で decided_by_ai に { member_id, display_name }（誰の AI か）。人が決めた行の decided_by_ai は null。人と AI の両方は持てない（check）", async () => {
+    const t = await ticket();
+    const human = await decision(t, { text: "見積は税込で出す", agoMin: 10 });
+    const byAi = await decision(t, { text: "支払期日は 12/15 にする", agoMin: 5 });
+    await f.admin.query("update ticket_decisions set decided_by = null, decided_by_ai_of = $2 where id = $1", [
+      byAi,
+      boss.id,
+    ]);
+    const ds = await listOf(viewer, t.id);
+    const ai = ds.find((d) => d.id === byAi)!;
+    expect(ai["decided_by"]).toBeNull();
+    expect(ai["decided_by_ai"]).toEqual({
+      member_id: boss.id,
+      display_name: (await one<{ n: string }>("select display_name as n from members where id = $1", [boss.id])).n,
+    });
+    expect(ds.find((d) => d.id === human)!["decided_by_ai"]).toBeNull();
+    await expect(
+      f.admin.query("update ticket_decisions set decided_by_ai_of = $2 where id = $1", [human, boss.id]),
+    ).rejects.toThrow(/ticket_decisions_decider_one_ck/);
   });
 });
 
@@ -247,15 +269,14 @@ describe("K-390 決定を足す", () => {
     expect(await snapshot(t.id)).toEqual(before);
   });
 
-  it("K390-API-011 どこまで効かせる：取引先のルール（client_rule）は 409 E-CONF-037「取引先の画面ができてから使えます」・このチケット（ticket）は 201・ほかの値は 422", async () => {
+  it("K390-API-011 どこまで効かせる：取引先のルール（client_rule）は選べなくなった（ゲストのグループに替わった・D-155.35）。client_rule もほかの値（everywhere）も 422・何も書かない。ticket か送らないは 201", async () => {
     const t = await ticket();
     const before = await snapshot(t.id);
-    const r = await add(boss, t.id, { text: "請求書は PDF", promoted_to: "client_rule" });
-    expect(r.status).toBe(409);
-    const j = await json(r);
-    expect(j["code"]).toBe(VAL_NOT_YET);
-    expect(j.details).toEqual([{ field: "promoted_to", message: CLIENT_RULE_LATER }]);
-    expect((await add(boss, t.id, { text: "請求書は PDF", promoted_to: "everywhere" })).status).toBe(422);
+    for (const promoted_to of ["client_rule", "everywhere"]) {
+      const r = await add(boss, t.id, { text: "請求書は PDF", promoted_to });
+      expect(r.status, promoted_to).toBe(422);
+      expect((await json(r))["code"], promoted_to).not.toBe("E-CONF-037");
+    }
     expect(await snapshot(t.id)).toEqual(before);
     expect(
       (await created(await add(boss, t.id, { text: "請求書は PDF", promoted_to: "ticket" }))).decision["promoted_to"],

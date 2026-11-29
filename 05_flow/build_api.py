@@ -37,14 +37,14 @@ for s in S:
 def desc(e):
     if e.get("operation_id") in getattr(_sa, "LIST_DETAILS", {}): return _sa.LIST_DETAILS[e["operation_id"]]["desc"]
     verbs = "／".join(acts[a]["act"][:28] for a in sorted(e["acts"])[:2]); t = e["path"].split("/")[3] if len(e["path"].split("/")) > 3 else ""
-    return f"{ {'GET':'取得','POST':'作成・実行','PATCH':'更新','DELETE':'削除'}[e['method']] }（{t}）— {verbs}"
+    return f"{ {'GET':'取得','POST':'作成・実行','PUT':'置き換え','PATCH':'更新','DELETE':'削除'}[e['method']] }（{t}）— {verbs}"
 def four(e):
     auth = e["auth"]["role"] != "public"; out = []
     if auth: out.append({"status": 401, "code": "UNAUTHENTICATED", "body": {"error": "unauthenticated"}, "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）", "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"})
     if auth: out.append({"status": 403, "code": "FORBIDDEN", "body": {"error": "forbidden"}, "trigger": "権限（誰に×何に×どの層で×できること）が無い、または運営が許可の無い会社を読もうとした", "ears_form": "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）"})
     if ":id" in e["path"]: out.append({"status": 404, "code": "NOT_FOUND", "body": {"error": "not_found"}, "trigger": "無い・消えた・取り消された（期限切れ・削除済み・他社の行）", "ears_form": "UNWANTED: IF 対象が無いか他社の行なら、Kaname は 404 を返す（存在を漏らさない）"})
     if e["method"] == "POST" and e.get("operation_id") not in getattr(_sa, "NO_GENERIC_409", set()): out.append({"status": 409, "code": "CONFLICT", "body": {"error": "conflict"}, "trigger": "二重送信・同時編集・既に登録済み（冪等キーで防ぐ）", "ears_form": "UNWANTED: IF 同じ冪等キーで二度来たら、Kaname は最初の結果を返し副作用を繰り返さない"})
-    if e["method"] in ("POST", "PATCH") or ":id" in e["path"] or e["method"] == "GET": out.append({"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "details": []}, "trigger": "必須・形式・値域・表記ゆらぎ（全角半角・空白・記号）。id・一覧の limit・cursor・sort・scope_id の形", "ears_form": "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）"})
+    if e["method"] in ("POST", "PATCH", "PUT") or ":id" in e["path"] or e["method"] == "GET": out.append({"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "details": []}, "trigger": "必須・形式・値域・表記ゆらぎ（全角半角・空白・記号）。id・一覧の limit・cursor・sort・scope_id の形", "ears_form": "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）"})
     # 口ごとの 4xx（K-52・K-53）。表の行は、同じ状態の番号の汎用の行をその場所で置き換え、ほかの番号の行は後ろに足す
     custom = getattr(_sa, "ERRORS_4XX", {}).get(e.get("operation_id"))
     if custom is not None:
@@ -78,7 +78,7 @@ def ears(e):
     if e["choke_points"]: out.append(f"UBIQUITOUS: {e['method']} {e['path']} の副作用は関門 {'・'.join(sorted(e['choke_points']))} を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う")
     return out
 endpoints = []
-for (m, p), e in sorted(eps.items(), key=lambda kv: (kv[0][1], ["GET", "POST", "PATCH", "DELETE"].index(kv[0][0]))):
+for (m, p), e in sorted(eps.items(), key=lambda kv: (kv[0][1], ["GET", "POST", "PUT", "PATCH", "DELETE"].index(kv[0][0]))):
     e["acts"], e["screens"], e["related_entities"], e["choke_points"], e["source"], e["features"] = sorted(e["acts"]), sorted(e["screens"]), sorted(e["related_entities"]), set(e["choke_points"]), sorted(e["source"]), sorted(e["features"])
     role = "public" if set(e["screens"]) <= PUBLIC else ("ops" if set(e["screens"]) <= OPS_SCREENS else "member")
     if e.get("operation_id") in getattr(_sa, "PERMS", {}):   # ログインの要否は画面ではなく API ごとの権限で決める（ZT1・ZT2）
@@ -99,14 +99,15 @@ for (m, p), e in sorted(eps.items(), key=lambda kv: (kv[0][1], ["GET", "POST", "
     e["implementation_path"] = f"apps/api/src/routes/{tname}.ts::" + (e["operation_id"] if e.get("operation_id") else f"{m.lower()}{''.join(w.capitalize() for w in tname.split('_'))}{'ById' if ':id' in p else ''}")
     if e.get("operation_id") in getattr(_sa, "PERMS", {}):   # 誰が呼べるか（ZT1）
         _pm = _sa.PERMS[e["operation_id"]]; e["permission"] = {"who": _pm[0], "scope": _pm[1], "step_up": _pm[2]}
-    e["path_params"] = params; e["returns_list"] = (m == "GET" and (e["operation_id"].startswith(("list", "search")) or e["operation_id"] in getattr(_sa, "LIST_OPS", set()))) if e.get("operation_id") else (m == "GET" and ":id" not in p)
-    e["inputs"] = {"path": params, "body": f"{tname} の入力（types.ts の {''.join(w.capitalize() for w in tname.split('_'))}Input）" if m in ("POST", "PATCH") else None, "query": ["scope_id", "cursor", "limit", "sort"] if m == "GET" and ":id" not in p else []}
-    e["outputs_2xx"] = {"status": getattr(_sa, "SUCCESS_STATUS", {}).get(e.get("operation_id"), 201 if m == "POST" else 200), "body": f"{{ data: {''.join(w.capitalize() for w in tname.split('_'))}{'[]' if e['returns_list'] else ''}, meta?: {{ cursor, limit, total }} }}"}
+    e["path_params"] = params; e["returns_list"] = (m == "GET" and (e["operation_id"].startswith(("list", "search")) or e["operation_id"] in getattr(_sa, "LIST_OPS", set())) and e["operation_id"] not in getattr(_sa, "OBJECT_OPS", set())) if e.get("operation_id") else (m == "GET" and ":id" not in p)
+    e["inputs"] = {"path": params, "body": f"{tname} の入力（types.ts の {''.join(w.capitalize() for w in tname.split('_'))}Input）" if m in ("POST", "PATCH", "PUT") else None, "query": ["scope_id", "cursor", "limit", "sort"] if m == "GET" and ":id" not in p else []}
+    _many = (e["returns_list"] or e.get("operation_id") in getattr(_sa, "LIST_RESULT_OPS", {})) and e.get("operation_id") not in getattr(_sa, "PAGE_RESULT_OPS", {})   # 一覧でないのに答えが並びの口（K-705）・一覧でも答えが 1 つの形の口（PAGE_RESULT_OPS）
+    e["outputs_2xx"] = {"status": getattr(_sa, "SUCCESS_STATUS", {}).get(e.get("operation_id"), 201 if m == "POST" else 200), "body": f"{{ data: {''.join(w.capitalize() for w in tname.split('_'))}{'[]' if _many else ''}, meta?: {{ cursor, limit, total }} }}"}
     _ld = getattr(_sa, "LIST_DETAILS", {}).get(e.get("operation_id"))   # 一覧の口の細目（K-92）：問い合わせと答えの meta をその口の形に
     if _ld:
         e["inputs"]["query"] = list(_sa.QUERIES.get(e["operation_id"], ["scope_id"])) + ["cursor", "limit"] + (["sort"] if _ld.get("sort", True) else [])
         _meta = f", meta: {_ld['meta']}" if "meta" in _ld else ""   # meta を返さない一覧（K-351）は data だけ
-        e["outputs_2xx"]["body"] = f"{{ data: {''.join(w.capitalize() for w in tname.split('_'))}[]{_meta} }}"
+        e["outputs_2xx"]["body"] = f"{{ data: {''.join(w.capitalize() for w in tname.split('_'))}{'[]' if _many else ''}{_meta} }}"
     e["id"] = f"EP-{len(endpoints)+1:03d}"; e["feature_id"] = e["features"][0] if e["features"] else None
     endpoints.append(e)
 # 行為 → endpoint の逆被覆
@@ -213,9 +214,11 @@ schemas["Error"] = {"type": "object", "properties": {"error": {"type": "string"}
 # 問い合わせの値の形（入口 op.ts が確かめるのと同じ。K-35）
 #   sort は表の列の名前だけ。scope_id は表に scope_id があるときだけ出す。空の値（?limit=）は指定なしと同じ（allowEmptyValue）
 # 続きの印を「鍵の文字列」で受ける一覧の口（D-131.9・K-161）。ほかの一覧の口は位置の数のまま（入口 op.ts の KEY_CURSOR_OPS と同じ集まり）
-KEY_CURSOR_OPS = {"listApprovalQueue", "listNotifications", "listTickets"}
+KEY_CURSOR_OPS = {"listApprovalQueue", "listCloneActivity", "listNotifications", "listTickets", "listConversations", "listConversationMessages"}
+# sort の値を口が持つ一覧の口（K-748）。sort は表の列でなく、QUERY_RANGES の enum（決まった値）で書く（入口 op.ts・list_query.ts の OWN_SORT_OPS と同じ集まり）
+OWN_SORT_OPS = {"listApprovalQueue", "listOpsWorkspaces"}  # listOpsWorkspaces：attention・members・runs（K-963・K-1006 の QUERY_RANGES）
 def qtype(q, table, op=None):
-    cols = sorted(_DBC.get(table, {}))
+    cols = [] if op in OWN_SORT_OPS else sorted(_DBC.get(table, {}))
     if q == "limit": return {"type": "integer", "minimum": 1, "maximum": getattr(_sa, "LIST_DETAILS", {}).get(op, {}).get("limit_max", 200)}
     if q == "sort": return {"type": "string", "enum": cols} if cols else {"type": "string", "pattern": "^[a-z_][a-z0-9_]{0,62}$"}
     if q.endswith("_id"): return {"type": "string", "format": "uuid"}   # *_id は正式な uuid（scope_id も・D-129.42・K-144）
@@ -232,10 +235,12 @@ def _qrange(op, q):
     if set(words) - _QR_WORDS: raise SystemExit(f"QUERY_RANGES の {op}.{q} に使えない言葉 {sorted(set(words) - _QR_WORDS)}（{sorted(_QR_WORDS)} だけ）")
     if q.endswith(("_id", "_ids")): raise SystemExit(f"QUERY_RANGES の {op}.{q}：_id・_ids で終わる欄は書けない（uuid の形を壊さない）")
     return copy.deepcopy(words)
+# 空の値を口が 422 にする問い合わせ（NO_EMPTY_QUERIES・operationId → 名前の並び）。その名前だけ allowEmptyValue を付けない（契約 fuzz の ST202）
+_NOEMPTY = getattr(_sa, "NO_EMPTY_QUERIES", {})
 def qparams(names, table, op=None):
     has = _DBC.get(table)
     names = list(dict.fromkeys(names))   # 同じ名前を二度出さない（画面の問い合わせに sort が入っていると、一覧の共通の分と重なっていた）
-    return [{"name": q, "in": "query", "allowEmptyValue": True, "schema": {**qtype(q, table, op), **_qrange(op, q)}} for q in names if not (q == "scope_id" and has is not None and "scope_id" not in has)]
+    return [{"name": q, "in": "query", **({} if q in _NOEMPTY.get(op, ()) else {"allowEmptyValue": True}), "schema": {**qtype(q, table, op), **_qrange(op, q)}} for q in names if not (q == "scope_id" and has is not None and "scope_id" not in has)]
 # 口ごとの入力の形（K-144 ⑰・㉑）：必須の欄（REQUIRED_INPUTS）と値域（VALUE_RANGES）を、その口の入力の形に書く。
 #   同じ形を必須か値域の違う口と分け合っているなら、その口に自分の形 <operationId の頭を大文字>Input を作る（欄は同じ・知らない項目は許さない）。
 #   写しは copy.deepcopy（同じ辞書を 2 か所に置くと YAML の別名が出て、contract.mjs が欄を読めない。表の入力の欄は答えの形と辞書を分け合っている）
@@ -252,7 +257,7 @@ def _rule_fields(node):
 def _in_name(e):
     tname = e.get("table") or e["path"].split("/")[3]
     return getattr(_sa, "INPUTS", {}).get(e.get("operation_id"), ("".join(w.capitalize() for w in tname.split("_")) + "Input",))[0]
-_body_ops = [(e["implementation_path"].split("::")[1], _in_name(e)) for e in endpoints if e["method"] in ("POST", "PATCH")]
+_body_ops = [(e["implementation_path"].split("::")[1], _in_name(e)) for e in endpoints if e["method"] in ("POST", "PATCH", "PUT")]   # PUT は体ごと置き換える口（K-675 の必ず守る）
 _in_of = dict(_body_ops)
 for _op in list(_REQ) + list(_RANGES) + list(_RULES):
     if _op not in _in_of: raise SystemExit(f"05_flow/screen_api.py の REQUIRED_INPUTS・VALUE_RANGES・INPUT_RULES の口 {_op} が、体を受ける口に無い")
@@ -279,12 +284,14 @@ for _name in dict.fromkeys(n for _, n in _body_ops):
             if _k not in sc["properties"]: raise SystemExit(f"{_op} の INPUT_RULES の欄 {_k} が入力の形 {_own} に無い")
         sc.update(copy.deepcopy(_rules))
         for _k, _words in _RANGES.get(_op, {}).items(): sc["properties"][_k] = {**copy.deepcopy(sc["properties"][_k]), **copy.deepcopy(_words)}
-for _op, _names in _QR.items():   # 表の口・名前がその口の問い合わせに無ければ止める
+for _op, _names in list(_QR.items()) + list(_NOEMPTY.items()):   # 表の口・名前がその口の問い合わせに無ければ止める（QUERY_RANGES・NO_EMPTY_QUERIES）
     _e = next((x for x in endpoints if x.get("operation_id") == _op), None)
     if _e is None: raise SystemExit(f"QUERY_RANGES の口 {_op} が無い")
     _have = set(_sa.QUERIES.get(_op, [])) | ({"cursor", "limit"} | ({"sort"} if getattr(_sa, "LIST_DETAILS", {}).get(_op, {}).get("sort", True) else set()) if _e["returns_list"] else set())
     for _n in _names:
         if _n not in _have: raise SystemExit(f"QUERY_RANGES の {_op}.{_n} がその口の問い合わせに無い")
+for _op in getattr(_sa, "PAGE_RESULT_OPS", {}):   # 答えが 1 つの形の一覧の口は、一覧の口（list・search）だけ
+    if not any(x.get("operation_id") == _op and x["returns_list"] for x in endpoints): raise SystemExit(f"PAGE_RESULT_OPS の口 {_op} が一覧の口に無い")
 paths = {}
 for e in endpoints:
     tname = e.get("table") or e["path"].split("/")[3]; name = _sa.RESPONSES[e["operation_id"]][0] if e.get("operation_id") in _sa.RESPONSES else "".join(w.capitalize() for w in tname.split("_")); op = {"operationId": e["implementation_path"].split("::")[1], "summary": e["description"], "tags": [tname], "x-acts": e["acts"], "x-screens": e["screens"], "x-choke-points": e["choke_points"], "x-source": e["source"], **({"x-permission": e["permission"]["who"], "x-permission-scope": e["permission"]["scope"], "x-step-up": e["permission"]["step_up"]} if e.get("permission") else {}), "security": [] if e["auth"]["role"] == "public" else [{"session": []}]}
@@ -298,12 +305,14 @@ for e in endpoints:
     if not op["parameters"]: del op["parameters"]
     tbl = "".join(w.capitalize() for w in tname.split("_"))
     _in = _in_of.get(op["operationId"]) or getattr(_sa, "INPUTS", {}).get(e.get("operation_id"), (f"{tbl}Input",))[0]
-    if e["method"] in ("POST", "PATCH"): op["requestBody"] = {"required": True, "content": {"application/json": {"schema": {"$ref": f"#/components/schemas/{_in}"}}}}
-    ok = {"description": "成功", "content": {"application/json": {"schema": {"type": "object", "properties": {"data": {"type": "array", "items": {"$ref": f"#/components/schemas/{name}"}} if e["returns_list"] else {"$ref": f"#/components/schemas/{name}"}, "meta": {"type": "object", **({"properties": {k: ({"type": v} if isinstance(v, str) else dict(v)) for k, v in getattr(_sa, "META", {}).get(e.get("operation_id"), {}).items()}} if e.get("operation_id") in getattr(_sa, "META", {}) else {})}}}}}}
-    if e.get("operation_id") in getattr(_sa, "RAW_200", {}): ok["content"]["application/octet-stream"] = {"schema": dict(_sa.RAW_200[e["operation_id"]])}   # ファイルそのものを返す口（K-144）
+    if e["method"] in ("POST", "PATCH", "PUT"): op["requestBody"] = {"required": True, "content": {"application/json": {"schema": {"$ref": f"#/components/schemas/{_in}"}}}}
+    ok = {"description": "成功", "content": {"application/json": {"schema": {"type": "object", "properties": {"data": {"type": "array", "items": {"$ref": f"#/components/schemas/{name}"}} if ((e["returns_list"] or op["operationId"] in getattr(_sa, "LIST_RESULT_OPS", {})) and op["operationId"] not in getattr(_sa, "PAGE_RESULT_OPS", {})) else {"$ref": f"#/components/schemas/{name}"}, "meta": {"type": "object", **({"properties": {k: ({"type": v} if isinstance(v, str) else dict(v)) for k, v in getattr(_sa, "META", {}).get(e.get("operation_id"), {}).items()}} if e.get("operation_id") in getattr(_sa, "META", {}) else {})}}}}}}
+    if e.get("operation_id") in getattr(_sa, "RAW_200", {}): ok["content"][getattr(_sa, "RAW_200_TYPES", {}).get(e["operation_id"], "application/octet-stream")] = {"schema": dict(_sa.RAW_200[e["operation_id"]])}   # ファイルそのものを返す口（K-144）・流れは text/event-stream（K-759）
     _codes = {}
     for x in e["outputs_4xx"]: _codes.setdefault(str(x["status"]), []).append(x["code"])   # 同じ番号の行（403 の FORBIDDEN と E-AUTH-010・K-53）は説明を 1 つにまとめる
     op["responses"] = {str(e["outputs_2xx"]["status"]): ok, **{k: {"description": "／".join(dict.fromkeys(v)), "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}} for k, v in _codes.items()}}
+    for _st in getattr(_sa, "ALSO_2XX", {}).get(op["operationId"], []):   # 同じ口がもう 1 つ返す成功の番号（K-422：リンクの参加は 202）。形は同じ答えの型
+        op["responses"].setdefault(str(_st), {**ok, "description": "受け付けた（まだ決まっていない）"})
     _unx = getattr(_sa, "UNEXPRESSIBLE_422", {}).get(op["operationId"])   # 契約に書けない値の決まり（K-144 ㉑）：口の振る舞いのまま 422
     if _unx:
         if "422" not in op["responses"]: raise SystemExit(f"{op['operationId']} に 422 が無いのに UNEXPRESSIBLE_422 がある")

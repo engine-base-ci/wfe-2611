@@ -415,11 +415,31 @@ describe("K-461 知らせを読む口", () => {
         expect(href, kind).toBe(`/tickets/${id}`);
         continue;
       }
+      // ゲストの依頼の種類（段11）は知らせの中身の request_id の 1 件を開く（決める人の答え answer=46da04a0a017）。uuid でなければ押せない
+      if (rule.request) {
+        expect(href, kind).toBeNull();
+        expect(hrefOf(kind, { request_id: id }), kind).toBe(`/requests/${id}`);
+        expect(hrefOf(kind, { request_id: "uuid でない" }), kind).toBeNull();
+        expect(routes).toContain("/requests/[id]");
+        continue;
+      }
       if (href === null) continue;
-      expect(routes, `${kind} の行き先 ${href} が本番の道に無い`).toContain(href);
-      seen.add(href);
+      // 行き先の道は ? の前（段10 のナレッジの種類は /knowledge?view=admin&list=approvals のように一覧の絞りを付けて開く）
+      const path = href.split("?")[0]!;
+      expect(routes, `${kind} の行き先 ${href} が本番の道に無い`).toContain(path);
+      seen.add(path);
     }
-    expect([...seen].sort()).toEqual(["/mfa-setup", "/setup/bridge"]);
+    // 段を合わせると、ほかの段の葉が足した設定・ナレッジの種類の行き先も入る（段10 のナレッジ＝/knowledge・段12・13 の請求＝/billing・
+    //   問い合わせの返事＝/notices・ひな形の新しい版＝/settings/template-updates・メンバーが抜けた＝/members〔answer=730d094adf6a〕）
+    expect([...seen].sort()).toEqual([
+      "/billing",
+      "/knowledge",
+      "/members",
+      "/mfa-setup",
+      "/notices",
+      "/settings/template-updates",
+      "/setup/bridge",
+    ]);
     expect(hrefOf("invitation_resend_requested", {})).toBeNull();
     // 管理者が受け取る知らせは本人の 2 段階認証の設定の道では用が足りない。取り消し系は押せない行
     expect(hrefOf("security.admin_recovery_requested", { ticket_id: id })).toBeNull();

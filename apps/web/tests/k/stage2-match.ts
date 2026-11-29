@@ -64,8 +64,21 @@ export const AUTH_PAIRS: FidelityPair[] = [
 }));
 
 /** 切り替わりの途中を読まない：動いている transition（短くしても次の描画までは前の値のまま）が全部終わるのを待つ（K-316） */
-const settle = (p: Page) =>
-  p.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+// 切り替わった直後の値（帯の調子が替わった直後の字の色など）は、次の描き直しで transition が始まるまで getAnimations に出ない。
+// 2 回描き直しを待ってから、動いている物が終わるのを待つ（K735-UI-013：替わる前の青を読んでいた）
+const settle = async (p: Page): Promise<void> => {
+  const wait = p
+    .evaluate(async () => {
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      // 終わりの無い動き（読み込み中の回る印など）は待たない（待つと finished が来ない）
+      const ends = document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity);
+      await Promise.all(ends.map((a) => a.finished.catch(() => undefined)));
+    })
+    .catch(() => undefined);
+  // 試験が時計を止めている頁（page.clock.pauseAt・K316-UI-021 login-wait）では描き直しが来ない。動きも止まっているので、
+  //   頁の外の本物の時計で 3 秒までにする（止まっていない頁は描き直し 2 回で抜ける）
+  await Promise.race([wait, new Promise<void>((r) => setTimeout(r, 3000))]);
+};
 
 export interface MatchOptions {
   /** 比べる役割の組（既定は入口の箱の AUTH_PAIRS）。外枠の中・小窓・困ったときの区画は、画面の葉が自分の組を渡す */
@@ -76,6 +89,8 @@ export interface MatchOptions {
   blur?: boolean;
   /** モックの置き場（既定 /dev/mock/f1・段 3 の画面の葉は /dev/mock/f2・K-335 が足した） */
   base?: string;
+  /** モックの側の描き終わりを待つ（あとから読む部品・例：ガントの棒。見出しが出ただけでは描き終わっていない状態の葉が渡す） */
+  mockReady?: (page: Page) => Promise<void>;
 }
 
 /** モックの状態 id と、本番の画面をその状態にする手順を受け、同じ幅で値を比べた行を返す */
@@ -95,7 +110,9 @@ export async function matchMock(
   const mock = await browser.newPage({ viewport: vp, colorScheme: "light", reducedMotion: "reduce" });
   await blockBridge(mock);
   expect((await mock.goto(`${opts.base ?? "/dev/mock/f1"}/${id}`))?.status(), `モック ${id}`).toBe(200);
-  await expect(mock.locator(`[data-mock="${id}"] h1`).first()).toBeVisible();
+  // 描き終わりの目印：状態の中の見出し（スマホの「〈名〉のAI」の全画面のように頁の h1 を隠す状態は、見えている h1〜h3 か右のパネル（aside）で待つ）
+  await expect(mock.locator(`[data-mock="${id}"] :is(h1, h2, h3, aside):visible`).first()).toBeVisible();
+  await opts.mockReady?.(mock);
   await mock.evaluate(() => document.fonts.ready);
   await mock.mouse.move(0, 0);
   await settle(mock);

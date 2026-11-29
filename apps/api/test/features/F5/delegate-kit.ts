@@ -18,7 +18,7 @@
 //     outcome: "awaiting_approval"（成果物の版と承認待ちを作った）・"stopped"（止まった扱いにした）・"done"（会話・ログインの試しの仕事）
 import { createHash } from "node:crypto";
 import { expect } from "vitest";
-import { makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
+import { joinOnCreate, makeFixture, nextIp, type Fixture, type Person } from "../fixture.js";
 import { delegateHooks } from "../../../src/hooks/delegate.js";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
 
@@ -100,6 +100,7 @@ const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000)
 
 export async function makeKit(): Promise<Kit> {
   const f = await makeFixture();
+  joinOnCreate(f); // 任せる口は段10 の K-699 から、会社に入っている人だけが任せられる（fixture.ts の joinOnCreate）
   // 本物のサーバー（apps/api/src/server.ts）と同じ順：チケットを作る（K-60）の工場の後に、K-62 の工場（getTicket を can.delegate つきに替える）
   Object.assign(f.hooks, ticketHooks(f.pool), delegateHooks(f.pool));
   // 1 つの試験のファイルで 60 回より多く任せる・取りに来る。上限そのものは K62-API-034 だけで確かめ、ほかでは上げておく
@@ -147,10 +148,18 @@ export async function makeKit(): Promise<Kit> {
         title: "見積を作る",
         assignee_member_id: (o.assignee ?? creator).id,
         due_on: jst(3),
-        sections: {
-          purpose: o.purpose ?? "先方に出す見積のたたき台を作る",
-          done: "金額と内訳がそろっている",
-          todo: "- 前回の見積を読む\n- 内訳を書く",
+        // 確認項目が 0 件だと「AI に任せる」が 409（E-CONF-020）になるので 1 件付けて作る（K-565）
+        specs: ["金額と内訳がそろっている"],
+        body: {
+          doc: {
+            type: "doc",
+            content: [
+              o.purpose ?? "先方に出す見積のたたき台を作る",
+              "金額と内訳がそろっている",
+              "前回の見積を読む",
+              "内訳を書く",
+            ].map((t) => ({ type: "paragraph", content: [{ type: "text", text: t }] })),
+          },
         },
       },
     });
