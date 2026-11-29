@@ -30,8 +30,9 @@ const TREE = 'aside[aria-label="ナレッジの木"]';
 const CARD = "article.k-f9-card";
 const EDIT = 'article[aria-label="ページを書いている"]';
 const DLG = ".k-dialog";
-// 読む形のカード。書いている形も同じ article.k-f9-card なので、「書き終えた（公開の口の答えが来た）」は書いている形を外して待つ（K-1375）
-const READ = `${CARD}:not([aria-label="ページを書いている"])`;
+// 読む形のカード（PageView だけが aria-labelledby を持つ・k683 の READ と同じ定義）。書いている形も読み込み中の箱も同じ article.k-f9-card なので、
+//   「書き終えた（公開の口の答えが来た）」は読む形を待つ（K-1375）
+const READ = "article.k-f9-card[aria-labelledby]";
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
 const overflowX = (p: Page) =>
   p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

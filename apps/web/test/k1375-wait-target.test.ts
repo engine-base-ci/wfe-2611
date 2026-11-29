@@ -7,9 +7,10 @@
 //      article.k-f9-card なので、待ちは押した直後に通り、公開の口の頼みが着く前に数えて 0 になった
 //   ② K820-UI-002：?do=also で開いた直後に小窓を探した。開く → URL から do を消す、の順を待たず、読み直しの 0 も描く前に数えていた
 // 止める決まり:
-//   WT-001 押した後（3 文以内に .click(）の待ちに、書いている形にも当たる CARD（article.k-f9-card）を使わない（READ を使う）
-//   WT-002 goto(…?do=…) で開いた小窓は、URL の do が消えた後（toHaveURL）にもう一度見えることを確かめる。
-//          3 文以内に小窓の中を操作する（pick・click・fill）試験は、操作が開いたままを確かめるので外す
+//   WT-001 押した後（3 文以内に .click(・goto と reload は越えない）の待ちに、書いている形にも当たる CARD（article.k-f9-card）を使わない（READ を使う）
+//   WT-002 goto(…?do=…) で開いた小窓は、URL の do が消えた後（toHaveURL の後）に見えることを確かめる。
+//          3 文以内に小窓の中を操作する（pick・click・fill）試験は、操作が開いたままを確かめるので外す。
+//          ?do= を関数で包んで開く形（openAt・openAs・path:・go）は見ない（チケットの検索に 7 件と訳）
 //   WT-004 K820-UI-002 の読み直しは、1 人の口の答えと中身を待ってから「開き直さない」を数える
 // 限り：待つ的が前の形にも当たるかは、字では CARD の形しか分からない。ほかの数え（419 か所）は v1.0.3 送り
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -54,22 +55,24 @@ export function scanSource(file: string, text: string): Scan {
   st.forEach((x, i) => {
     if (broad && CARD_WAIT.test(x.s)) {
       r.cardWaits++;
-      const before = st.slice(Math.max(0, i - 3), i).map((y) => y.s);
+      // 3 文前までさかのぼる。goto・reload は越えない（開き直した後の待ちは前の形に当たらない）
+      const before: string[] = [];
+      for (let k = i - 1; k >= 0 && k >= i - 3; k--) {
+        if (/\.(goto|reload)\(/.test(st[k]!.s)) break;
+        before.push(st[k]!.s);
+      }
       if (before.some((b) => b.includes(".click("))) r.cardBad.push({ file, line: x.line, text: x.s });
     }
     if (DO_GOTO.test(x.s)) {
       r.doGotos++;
-      const after = st.slice(i + 1, i + 4).map((y) => y.s);
-      const first = after[0] ? DLG_VISIBLE.exec(after[0]) : null;
+      const after = st.slice(i + 1, i + 5).map((y) => y.s);
       if (after.slice(0, 3).some((a) => ACT.test(a) && !DLG_VISIBLE.test(a))) {
         r.doActed++;
         return;
       }
+      // URL の do が消えた（toHaveURL）後に、小窓の toBeVisible が 1 つでもあれば確かめた（前に見ていてもいなくても）
       const url = after.findIndex((a) => a.includes("toHaveURL("));
-      const again =
-        first &&
-        url > 0 &&
-        after.slice(url + 1).some((a) => a.startsWith(`await expect(${first[1]}(page)).toBeVisible()`));
+      const again = url >= 0 && after.slice(url + 1).some((a) => DLG_VISIBLE.test(a));
       if (again) r.doChecked++;
       else r.doBad.push({ file, line: x.line, text: x.s });
     }
@@ -117,7 +120,7 @@ describe("K-1375 待つ的と ?do= の小窓の確かめ", () => {
     expect(t.doActed).toBeGreaterThanOrEqual(2);
   });
 
-  it("K1375-WT-003 作りもの：赤の形（押した後の CARD の待ち・小窓を見ただけ・URL を見て後に見直さない）は赤、緑の形（開いた後の CARD・READ・見直す・中を操作する）は 0", () => {
+  it("K1375-WT-003 作りもの：赤の形（押した後の CARD の待ち・小窓を見ただけ・URL を見て後に見直さない）は赤、緑の形（開いた後の CARD・押した後に開き直した CARD・READ・見直す・URL の後だけ見る・中を操作する）は 0", () => {
     const head = 'const CARD = "article.k-f9-card";\n';
     const red1 = scanSource(
       "r1",
@@ -140,7 +143,9 @@ describe("K-1375 待つ的と ?do= の小窓の確かめ", () => {
       "g",
       `${head}await page.goto("/knowledge/x");\nawait expect(page.locator(CARD)).toBeVisible();\nawait done(page).click();\nawait expect(page.locator(READ)).toBeVisible();\n` +
         "await page.goto(`${PATH}?do=move`);\nawait expect(moveDlg(page)).toBeVisible();\nawait expect(page).toHaveURL(new RegExp(`${PATH}$`));\nawait expect(moveDlg(page)).toBeVisible();\n" +
-        'await page.goto(`/members/${id}?do=also`);\nconst also = page.getByRole("dialog");\nawait pick(page, also.getByRole("combobox"), G.tokyo);\n',
+        'await page.goto(`/members/${id}?do=also`);\nconst also = page.getByRole("dialog");\nawait pick(page, also.getByRole("combobox"), G.tokyo);\n' +
+        "await page.goto(`${PATH}?do=remove`);\nawait expect(page).toHaveURL(new RegExp(`${PATH}$`));\nawait expect(dlg(page)).toBeVisible();\n" +
+        "await openRaise(page).click();\nawait page.goto(`/knowledge/${P}`);\nawait expect(page.locator(CARD)).toBeVisible();\n",
     );
     expect([
       green.cardWaits,
@@ -149,7 +154,7 @@ describe("K-1375 待つ的と ?do= の小窓の確かめ", () => {
       green.doChecked,
       green.doActed,
       green.doBad.length,
-    ]).toEqual([1, 0, 2, 1, 1, 0]);
+    ]).toEqual([2, 0, 3, 2, 1, 0]);
     // CARD が広い形でないファイル（READ を定めない・別の CARD）は数えない
     expect(
       scanSource("n", 'const CARD = ".k-card";\nawait x.click();\nawait expect(page.locator(CARD)).toBeVisible();\n')
