@@ -573,9 +573,12 @@ test("K449-UI-022 失敗：無い（404）：版の一覧の口が 404（E-PAGE-
   await expect(alertWith(page, msg("E-PAGE-001"))).toBeVisible();
   await expect(page.getByRole("button", { name: "もう一度読む", exact: true })).toHaveCount(0);
   await expect(diffOf(page)).toHaveCount(0);
+  const reads = m.ticketReads;
   await openVersions(page, "?from=99");
   await expect(alertWith(page, msg("E-PAGE-001"))).toBeVisible();
   await expect(diffOf(page)).toHaveCount(0);
+  // 上の確かめは 1 つ前に開いたときと同じ字なので、この頁のチケットの読みを待たない。読みが口に着いてから答えを替える（K-1353）
+  await expect.poll(() => m.ticketReads).toBeGreaterThan(reads);
   m.api.on.ticket = () => ({ status: 404, body: { error: "not_found", code: "E-PAGE-001" } });
   await openVersions(page);
   await expect(alertWith(page, msg("E-PAGE-001"))).toBeVisible();

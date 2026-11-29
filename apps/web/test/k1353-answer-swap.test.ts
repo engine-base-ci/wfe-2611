@@ -7,9 +7,10 @@
 //   同じ確かめは、今の操作の答えを待たずにすぐ通る。前の頼みが替えた後に口へ着くと、新しい答えを受けて数と字がずれる。
 // 止める決まり：操作の後に、口の答え（作り物の on.* ・答えの列・route/unroute・queue/script/hold・route の中で読む let）を替えるなら、
 //   その間に「頼みが着いた」確かめ（expect.poll・waitForRequest/Response/Event・記録の同期の expect）か、
-//   その操作で初めて出る確かめ（前に無い await expect）が要る。
+//   1 つ前の操作の後に無かった確かめ（await expect）が要る。
 // 限り：操作が口を呼ぶかは字では分からない。操作の後にまったく確かめが無いまま替える形（小窓を開くだけの押し など）は止めない
-//   （切る段で 46 か所を 1 つずつ読み、どれも替える口を呼ばない操作だった・チケットの「CI が拾わなかった訳」）。
+//   （数えるだけで unconfirmed に返す。切る段で全部を 1 つずつ読み、どれも替える口を呼ばない操作だった・チケットの「CI が拾わなかった訳」）。
+//   1 つ前の操作の後に無い確かめを 1 行足せば通る（もともと通る確かめを足す抜け道は、字では見分けられない。精査が読む）。
 //   同じ行が for の中で回る形の回り込みも数えない（行の字が同じでも、回ごとに違う字を確かめるため）。
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -20,16 +21,21 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const TESTS = join(ROOT, "apps", "web", "tests");
 
 type Finding = { file: string; line: number; action: number; swap: string };
-type Scan = { findings: Finding[]; tests: number };
+type Scan = { findings: Finding[]; unconfirmed: Finding[]; tests: number };
 
+// 操作：画面を押す・打つ・開く（関数で包んだ操作 await openX(page) も操作に数える）
 const ACTION =
-  /\.(click|dblclick|press|check|uncheck|setChecked|selectOption|setInputFiles|tap|dispatchEvent|submit)\(|\b\w+\.(goto|reload|goBack|goForward)\(/;
+  /\.(click|dblclick|press|check|uncheck|setChecked|selectOption|setInputFiles|tap|dispatchEvent|submit)\(|\b\w+\.(goto|reload|goBack|goForward)\(|^await (?!expect\b)[a-z]\w*\(/;
+// 頼みが着いた確かめ：記録を待つ・頼みと答えを待つ・記録の同期の expect
 const CONFIRM = /expect\.poll\(|\.waitForRequest\(|\.waitForResponse\(|\.waitForEvent\(|^expect\(/;
 const UI = /^await expect\(/;
 const NOT_MOCK = /^(page|pg|p\.page|document|window|globalThis|process|const|let|var|return)\b/;
+// 答えを替える：作り物の持ち物への代入・route と unroute・答えの列や Map を替える呼び出し
 const SWAP_PROP = /^([a-z]\w*(?:\.\w+)+)\s*(?:=(?!=)|\+\+|--)/;
 const SWAP_CALL =
   /^(?:(?:const|let)\s+)?(?:\w+\s*=\s*)?(?:await\s+)?[a-z]\w*(?:\.\w+)*\.(?:route|unroute|queue|script|hold|push|unshift|splice)\(/;
+const SWAP_MAP =
+  /^(?!(?:page|pg|context|url|u|params|searchParams|headers|document|window)\b)[a-z]\w*(?:\.\w+)*\.(?:set|delete|clear)\(/;
 const TEST_START = /^(\s*)test(?:\.(?!describe\b)\w+)?\(/;
 const NESTED = /=>\s*\{$|^(for|while)\s*\(/;
 
@@ -44,13 +50,27 @@ function routeFlags(text: string): string[] {
   return [...out];
 }
 
+// 字（' " `）の外の // から後を注記として落とす（字の中の http:// は残す）
+function stripComment(line: string): string {
+  let q = "";
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i]!;
+    if (q) {
+      if (c === "\\") i++;
+      else if (c === q) q = "";
+    } else if (c === "'" || c === '"' || c === "`") q = c;
+    else if (c === "/" && line[i + 1] === "/") return line.slice(0, i);
+  }
+  return line;
+}
+
 // 行を文にまとめる（; { } で終わるまで）。文の字は空白を詰め、始まりの行の番号を持つ
 function statements(lines: string[], from: number, to: number): { text: string; line: number }[] {
   const out: { text: string; line: number }[] = [];
   let buf: string[] = [];
   let at = from;
   for (let i = from; i < to; i++) {
-    const t = lines[i]!.replace(/\/\/.*$/, "").trim();
+    const t = stripComment(lines[i]!).trim();
     if (!t) continue;
     if (!buf.length) at = i + 1;
     buf.push(t);
@@ -63,61 +83,72 @@ function statements(lines: string[], from: number, to: number): { text: string; 
   return out;
 }
 
+function isSwapText(t: string, swapFlag: RegExp | null): boolean {
+  if (UI.test(t) || CONFIRM.test(t)) return false;
+  return (
+    (SWAP_PROP.test(t) && !NOT_MOCK.test(t)) || SWAP_CALL.test(t) || SWAP_MAP.test(t) || (swapFlag?.test(t) ?? false)
+  );
+}
+
+// 1 本の test を順に読む。赤：操作の後の確かめが全部「1 つ前の操作の後の確かめ」と同じまま答えを替える
+//   （今の答えが届いたことを示さない）。数えるだけ：操作の後に確かめがまったく無いまま替える（unconfirmed）
+function scanBody(file: string, body: { text: string; line: number }[], swapFlag: RegExp | null, out: Scan): void {
+  let pending: number | null = null;
+  let prevAfter: string[] = [];
+  let after: string[] = [];
+  let lastUi = "";
+  for (const s of body) {
+    const t = s.text;
+    if (isSwapText(t, swapFlag)) {
+      if (pending !== null && after.length && after.every((u) => prevAfter.includes(u)))
+        out.findings.push({ file, line: s.line, action: pending, swap: t });
+      else if (pending !== null && !after.length)
+        out.unconfirmed.push({ file, line: s.line, action: pending, swap: t });
+      pending = null;
+      continue;
+    }
+    if (NESTED.test(t)) {
+      pending = null;
+      prevAfter = [];
+      after = [];
+      continue;
+    }
+    if (ACTION.test(t) && !UI.test(t)) {
+      const target = /^await (.+)\.click\(\{ force: true \}\);$/.exec(t)?.[1];
+      if (target && lastUi === `await expect(${target}).toBeDisabled();`) continue; // 押せない的を押す：口を呼ばない
+      pending = s.line;
+      prevAfter = after;
+      after = [];
+      continue;
+    }
+    if (CONFIRM.test(t)) {
+      pending = null;
+      continue;
+    }
+    if (UI.test(t)) {
+      after.push(t);
+      lastUi = t;
+    }
+  }
+}
+
 export function scanSource(file: string, src: string): Scan {
   const lines = src.split("\n");
   const flags = routeFlags(src);
   const swapFlag = flags.length ? new RegExp(`^(${flags.join("|")})\\s*(?:=(?![=>])|\\+\\+|--)`) : null;
-  const findings: Finding[] = [];
-  let tests = 0;
+  const out: Scan = { findings: [], unconfirmed: [], tests: 0 };
   for (let i = 0; i < lines.length; i++) {
     const m = TEST_START.exec(lines[i]!);
     if (!m) continue;
+    if (/\);\s*$/.test(lines[i]!)) continue; // 1 行で終わる test.use(…) など：本体が無い
     const indent = m[1]!;
     let end = i + 1;
     while (end < lines.length && !new RegExp(`^${indent}\\}\\);\\s*$`).test(lines[end]!)) end++;
-    tests++;
-    let pending: number | null = null;
-    let seen: string[] = [];
-    let before: string[] = [];
-    let after: string[] = [];
-    let lastUi = "";
-    for (const s of statements(lines, i + 1, end)) {
-      const t = s.text;
-      if (NESTED.test(t)) {
-        pending = null;
-        seen = [];
-        after = [];
-        continue;
-      }
-      const prop = SWAP_PROP.exec(t);
-      const isSwap = (prop && !NOT_MOCK.test(t)) || SWAP_CALL.test(t) || (swapFlag?.test(t) ?? false);
-      if (isSwap && !UI.test(t) && !CONFIRM.test(t)) {
-        if (pending !== null && after.length && after.every((u) => before.includes(u)))
-          findings.push({ file, line: s.line, action: pending, swap: t });
-        pending = null;
-        continue;
-      }
-      if (ACTION.test(t) && !UI.test(t)) {
-        const target = /^await (.+)\.click\(\{ force: true \}\);$/.exec(t)?.[1];
-        if (target && lastUi === `await expect(${target}).toBeDisabled();`) continue; // 押せない的を押す：口を呼ばない
-        pending = s.line;
-        before = [...seen];
-        after = [];
-        continue;
-      }
-      if (CONFIRM.test(t)) {
-        pending = null;
-        continue;
-      }
-      if (UI.test(t)) {
-        if (pending !== null) after.push(t);
-        seen.push(t);
-        lastUi = t;
-      }
-    }
+    out.tests++;
+    scanBody(file, statements(lines, i + 1, end), swapFlag, out);
     i = end;
   }
-  return { findings, tests };
+  return out;
 }
 
 function specFiles(dir: string): string[] {
@@ -154,7 +185,7 @@ describe("K-1353 口の答えを替える前に、前の頼みが着いたかを
     expect(r.findings[0]!.swap).toMatch(/^m\.on\.recover = /);
   });
 
-  it("K1353-SWAP-002 言い回しの違う替え方も同じに赤：unroute・route・queue・script・hold・答えの列の push・route の中で読む let・入れ子の on", () => {
+  it("K1353-SWAP-002 言い回しの違う替え方も同じに赤：unroute・route（本体が { … } の形も）・queue・script・hold・答えの列の push・Map の set／delete／clear・route の中で読む let・入れ子の on・本体が { … } の on。字の中の http:// を注記と読まない", () => {
     const head = `  await go.click();\n  await expect(dlg(page)).toContainText("調子が悪い");\n  await go.click();\n  await expect(dlg(page)).toContainText("調子が悪い");\n`;
     const forms = [
       "  await page.unroute(/\\/api\\/x$/);",
@@ -165,6 +196,11 @@ describe("K-1353 口の答えを替える前に、前の頼みが着いたかを
       '  e.w.next.push(refuse(409, "E-CONF-003"));',
       "  t.base.on.ticket = () => ({ status: 404 });",
       '  saved.next = () => fail(500, "INTERNAL");',
+      "  m.on.save = () => {\n    return bad();\n  };",
+      "  await page.route(/\\/api\\/x$/, (r) => {\n    return r.abort();\n  });",
+      '  mk.set("getMember", err(403, "FORBIDDEN"));',
+      '  mk.pages.delete("p1");',
+      "  m.drafts.clear();",
     ];
     for (const f of forms) {
       const r = scanSource("x.spec.ts", wrap(head + f + "\n  await go.click();"));
@@ -174,9 +210,12 @@ describe("K-1353 口の答えを替える前に、前の頼みが着いたかを
     const r = scanSource("x.spec.ts", flag + wrap(head + '  mode = "ok";\n  await go.click();'));
     expect(r.findings).toHaveLength(1);
     expect(r.findings[0]!.swap).toBe('mode = "ok";');
+    const url = `  await page.goto("http://127.0.0.1:3000/a"); // 開く\n  await expect(x).toHaveText("a");\n  await go.click();\n  await expect(x).toHaveText("a");\n  m.on.y = () => z();`;
+    const u = scanSource("x.spec.ts", wrap(url));
+    expect(u.findings.map((f) => [f.line, f.action])).toEqual([[6, 4]]);
   });
 
-  it("K1353-SWAP-003 着いたことを確かめてから替える形は通す：expect.poll・waitForRequest・waitForResponse・記録の同期の expect・その操作で初めて出る確かめ・押せない的を押す", () => {
+  it("K1353-SWAP-003 着いたことを確かめてから替える形は通す：expect.poll・waitForRequest・waitForResponse・記録の同期の expect・1 つ前の操作の後に無い確かめ（別の字から元の字に戻る形も）・押せない的を押す・確かめの無い押しの後（数えるだけ）", () => {
     const confirms = [
       "  await expect.poll(() => m.recovers.length).toBe(2);",
       "  await page.waitForRequest(/recover/);",
@@ -191,14 +230,21 @@ describe("K-1353 口の答えを替える前に、前の頼みが着いたかを
     const disabled = `  await bar.click();\n  await expect(bar).toContainText("50 件");\n  await expect(last).toBeDisabled();\n  await last.click({ force: true });\n  await expect(bar).toContainText("50 件");\n  b.on.preview = () => bad();\n  await go.click();`;
     expect(scanSource("x.spec.ts", wrap(disabled)).findings).toEqual([]);
     const noWait = `  await openMenu.click();\n  m.on.save = () => bad();\n  await save.click();`;
-    expect(scanSource("x.spec.ts", wrap(noWait)).findings).toEqual([]);
+    const nw = scanSource("x.spec.ts", wrap(noWait));
+    expect(nw.findings).toEqual([]);
+    expect(nw.unconfirmed.map((f) => f.line)).toEqual([3]);
+    const back = `  await a.click();\n  await expect(x).toHaveText("A");\n  await b.click();\n  await expect(x).toHaveText("B");\n  await a.click();\n  await expect(x).toHaveText("A");\n  m.on.y = () => z();\n  await a.click();`;
+    expect(scanSource("x.spec.ts", wrap(back)).findings).toEqual([]);
   });
 
-  it("K1353-SWAP-004 test.describe の中の字下げした test も 1 本ずつ数え、入れ子の関数（=> {）と for の中は数え直す", () => {
-    const src = `test.describe("d", () => {\n  test("X-2 a", async ({ page }) => {\n    await go.click();\n    await expect(x).toHaveText("a");\n    await go.click();\n    await expect(x).toHaveText("a");\n    m.on.y = () => z();\n  });\n  test("X-3 b", async ({ page }) => {\n    await go.click();\n    await expect(x).toHaveText("a");\n    for (const c of ["1", "2"]) {\n      m.on.y = () => z(c);\n      await go.click();\n      await expect(x).toHaveText(msg(c));\n    }\n  });\n});\n`;
+  it("K1353-SWAP-004 test.describe の中の字下げした test も 1 本ずつ数え、入れ子の関数（=> {）と for の中は数え直す。1 行で終わる test.use の後の関数を test と読まない", () => {
+    const pre = `test.use({ locale: "ja-JP" });\nasync function helper() {\n  await go.click();\n  await expect(x).toHaveText("a");\n  await go.click();\n  await expect(x).toHaveText("a");\n  m.on.y = () => z();\n}\n`;
+    const src =
+      pre +
+      `test.describe("d", () => {\n  test("X-2 a", async ({ page }) => {\n    await go.click();\n    await expect(x).toHaveText("a");\n    await go.click();\n    await expect(x).toHaveText("a");\n    m.on.y = () => z();\n  });\n  test("X-3 b", async ({ page }) => {\n    await go.click();\n    await expect(x).toHaveText("a");\n    for (const c of ["1", "2"]) {\n      m.on.y = () => z(c);\n      await go.click();\n      await expect(x).toHaveText(msg(c));\n    }\n  });\n});\n`;
     const r = scanSource("x.spec.ts", src);
     expect(r.tests).toBe(2);
-    expect(r.findings.map((f) => f.line)).toEqual([7]);
+    expect(r.findings.map((f) => f.line)).toEqual([15]);
   });
 
   it("K1353-SWAP-005 apps/web/tests の全部の *.spec.ts で、この形が 0 か所（読んだファイル 300 本以上・test 3,000 本以上）", () => {
@@ -215,7 +261,7 @@ describe("K-1353 口の答えを替える前に、前の頼みが着いたかを
     expect(all, "前の頼みが着いたかを確かめずに口の答えを替えている").toEqual([]);
   });
 
-  it("K1353-SWAP-006 直した 4 か所：答えを替える直前に、前の頼みが着いた数を待ち、期待（口の数・字）は前のまま", () => {
+  it("K1353-SWAP-006 直した 5 か所：答えを替える直前に、前の頼みが着いた数を待ち、期待（口の数・字）は前のまま", () => {
     const read = (p: string) => readFileSync(join(TESTS, p), "utf8");
     const k317 = read("k/k317-login-passkey.spec.ts");
     expect(k317).toMatch(
@@ -231,6 +277,10 @@ describe("K-1353 口の答えを替える前に、前の頼みが着いたかを
     expect(k842).toMatch(/await expect\.poll\(\(\) => aborted\)\.toBe\(1\);\n\s+await page\.unroute\(/);
     expect(k842).toMatch(/aborted \+= 1;/);
     expect(k842).toMatch(/K842-UI-013[\s\S]*?expect\(ss\.count\("revoke"\)\)\.toBe\(2\);/);
+    const k449 = read("k/k449-versions.spec.ts");
+    expect(k449).toMatch(
+      /const reads = m\.ticketReads;\n\s+await openVersions\(page, "\?from=99"\);[\s\S]{0,400}?await expect\.poll\(\(\) => m\.ticketReads\)\.toBeGreaterThan\(reads\);\n\s+m\.api\.on\.ticket = /,
+    );
     const k874 = read("k/k874-guest-invite.spec.ts");
     expect(k874).toMatch(
       /await expect\.poll\(\(\) => mk\.reads\.guests\)\.toBe\(2\);\n\s+mk\.on\.guests = \(\) => err\(403, "FORBIDDEN"\);/,
