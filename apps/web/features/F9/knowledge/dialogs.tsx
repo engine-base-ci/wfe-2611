@@ -2,7 +2,7 @@
 // ナレッジの小窓（中央に開く）：必ず守るの上限・上の棚に上げる・グループを選んで共有・似たページ。
 //   見た目だけ（値は props・口は呼ばない）
 import { ShieldCheck } from "lucide-react";
-import { Button, Callout, Dialog, NoticeBox, Select, TextArea, errorText } from "@/components/k";
+import { Button, Callout, Checkbox, Dialog, NoticeBox, Select, TextArea, errorText } from "@/components/k";
 import type { PageBrief } from "./types";
 import "./knowledge.css";
 
@@ -273,10 +273,10 @@ export function ShareDialog({
             <ul className="k-f9-pick-list">
               {groups.map((d) => (
                 <li key={d.code} className="k-f9-pick-row">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     id={`share-${d.code}`}
-                    className="k-f9-checkbox"
+                    className="k-f9-pick-main"
+                    data-choice="f9-knowledge-dialogs"
                     {...(live
                       ? {
                           checked: d.checked,
@@ -284,11 +284,10 @@ export function ShareDialog({
                           onChange: () => onToggle?.(d.code),
                         }
                       : { defaultChecked: d.checked, disabled: Boolean(d.state) })}
-                  />
-                  <label htmlFor={`share-${d.code}`} className="k-f9-pick-main">
+                  >
                     <b>{d.name}</b>
                     <small>{`承認する人：${d.manager}`}</small>
-                  </label>
+                  </Checkbox>
                   {d.state ? (
                     <span className="k-badge" data-tone="success">
                       {d.state}

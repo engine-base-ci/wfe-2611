@@ -12,7 +12,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { Badge, Button, Loading, NoticeBox, Select, Tabs, TextField } from "@/components/k";
+import { Badge, Button, Checkbox, Loading, NoticeBox, Radio, Select, Tabs, TextField } from "@/components/k";
 import type { Block, Doc } from "@kaname/contracts";
 import { DocEditor } from "@/features/F4/doc/editor";
 import {
@@ -70,10 +70,10 @@ export function ColorPick({ value, name, onChange }: { value: Tone; name: string
       <div className="k-f9s-swatches">
         {TONES.map((t) => (
           <label key={t.tone} className="k-f9s-swatch" data-tone={t.tone} title={t.name}>
-            <input
-              type="radio"
+            <Radio
               name={name}
               aria-label={t.name}
+              data-choice="f9-settings"
               {...(onChange
                 ? { checked: t.tone === value, onChange: () => onChange(t.tone) }
                 : { defaultChecked: t.tone === value })}
@@ -684,10 +684,14 @@ function FieldsLiveForm({ f, live, kinds }: { f: FieldRow; live: FieldsLive; kin
       {isChoiceType(d.type) ? (
         <OptionsEditor options={d.options} error={live.errors.options} onChange={live.onOptions} />
       ) : null}
-      <label className="k-f9s-check">
-        <input type="checkbox" checked={d.required} onChange={(e) => live.onRequired(e.target.checked)} />
+      <Checkbox
+        className="k-f9s-check"
+        data-choice="f9-settings"
+        checked={d.required}
+        onChange={(e) => live.onRequired(e.target.checked)}
+      >
         {REQUIRED_LABEL}
-      </label>
+      </Checkbox>
       <TextField
         label="説明"
         name="field_desc"
@@ -699,15 +703,16 @@ function FieldsLiveForm({ f, live, kinds }: { f: FieldRow; live: FieldsLive; kin
         <legend className="k-label">どの種別で出すか</legend>
         <div className="k-f9s-kinds">
           {kinds.map((k) => (
-            <label key={k.id} className="k-f9s-check">
-              <input
-                type="checkbox"
-                checked={d.kindIds.includes(k.id)}
-                onChange={(e) => toggleKind(k.id, e.target.checked)}
-              />
+            <Checkbox
+              key={k.id}
+              className="k-f9s-check"
+              data-choice="f9-settings"
+              checked={d.kindIds.includes(k.id)}
+              onChange={(e) => toggleKind(k.id, e.target.checked)}
+            >
               <span className="k-f9s-dot" data-tone={k.tone} aria-hidden="true" />
               {k.name}
-            </label>
+            </Checkbox>
           ))}
         </div>
         {live.errors.kinds ? <span className="k-err">{live.errors.kinds}</span> : null}
@@ -748,20 +753,23 @@ function FieldsMockForm({ f, kinds }: { f: FieldRow; kinds: readonly KindRow[] }
           </Button>
         </fieldset>
       ) : null}
-      <label className="k-f9s-check">
-        <input type="checkbox" defaultChecked={f.required} />
+      <Checkbox className="k-f9s-check" data-choice="f9-settings" defaultChecked={f.required}>
         {REQUIRED_LABEL}
-      </label>
+      </Checkbox>
       <TextField label="説明" name="field_desc" value={f.desc} readOnly description={DESC_HINT} />
       <fieldset className="k-f9s-options">
         <legend className="k-label">どの種別で出すか</legend>
         <div className="k-f9s-kinds">
           {kinds.map((k) => (
-            <label key={k.id} className="k-f9s-check">
-              <input type="checkbox" defaultChecked={f.kinds.includes(k.id)} />
+            <Checkbox
+              key={k.id}
+              className="k-f9s-check"
+              data-choice="f9-settings"
+              defaultChecked={f.kinds.includes(k.id)}
+            >
               <span className="k-f9s-dot" data-tone={k.tone} aria-hidden="true" />
               {k.name}
-            </label>
+            </Checkbox>
           ))}
         </div>
       </fieldset>
