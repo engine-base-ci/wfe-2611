@@ -271,7 +271,7 @@ const R_PAIRS: FidelityPair[] = [
   ...DIALOG_PAIRS,
   pair("field", ".k-dialog textarea", ["width", "font-size", "border-top-color"]),
   pair("legend", ".k-dialog-group legend", TXT),
-  pair("choice", ".k-dialog-group .k-dialog-check", [...TXT, "texts"]),
+  pair("choice", ".k-dialog-group .k-choice", [...TXT, "texts"]), // 丸の行は共通の部品の label.k-choice（K-1311 で .k-dialog-check から替えた）
   pair("err", ".k-dialog .k-err", TXT),
 ];
 test("K745-UI-011 画面：下絵との突き合わせ（return-modal・return-modal-self・return-error・return-self-band）。幅 375・768・1440 で小窓（題・欄・丸の組・足・誤りの字）と作業中の箱と帯の下の 1 行の形が下絵と同じ", async ({

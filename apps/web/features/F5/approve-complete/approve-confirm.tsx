@@ -7,7 +7,7 @@
 //   答えを待つ間は主ボタン・「やめる」が押せず、Esc でも閉じない（Confirm の busy）。開き直すと目で見たの印は外れている
 //   「成果物を目で見た」の前は段 6 の差し込み口 ApproveChecksSlot（K-730・K-740 が確認項目を足す・最初は何も出さない）
 import { useEffect, useState } from "react";
-import { Confirm } from "@/components/k";
+import { Checkbox, Confirm } from "@/components/k";
 import { ApproveChecksSlot } from "@/features/F5/more/slots";
 
 const IRREVERSIBLE = "取り消せません";
@@ -61,10 +61,15 @@ export function ApproveConfirm({
       {sheet ? <i className="k-more-sheetmark" hidden aria-hidden="true" /> : null}
       <ApproveChecksSlot {...(approvalId ? { approvalId } : {})} />
       {irreversible ? (
-        <label className="k-dialog-check">
-          <input type="checkbox" checked={seen} disabled={busy} onChange={(e) => setSeen(e.target.checked)} />
-          <span>{SEEN}</span>
-        </label>
+        <Checkbox
+          size="sm"
+          data-choice="f5-approve-confirm"
+          checked={seen}
+          disabled={busy}
+          onChange={(e) => setSeen(e.target.checked)}
+        >
+          {SEEN}
+        </Checkbox>
       ) : null}
     </Confirm>
   );
