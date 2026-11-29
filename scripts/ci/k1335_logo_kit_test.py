@@ -265,10 +265,11 @@ class LogoKitTest(unittest.TestCase):
         self.assertAlmostEqual(x + num["width"] * sc / 2, 110, delta=0.05, msg="名前の真ん中が x=110 でない")
         self.assertAlmostEqual(y + num["baseline"] * sc, 208, delta=0.05, msg="名前の基線が y=208 でない")
         d = re.search(r'export const WORD = \{[\s\S]*?\bd:\s*"([^"]+)"', ts).group(1)
-        path = re.search(r'<path\b[^>]*data-part="word"[^>]*/?>', anim)
-        self.assertIsNotNone(path, "welcome-animation.svg に名前の path が無い")
-        self.assertIn(f'transform="{wel.group(3)}"', path.group(0), "ようこその名前が WELCOME.word で置かれていない")
-        self.assertIn(f'd="{d}"', path.group(0), "ようこその名前の線が WORD.d でない")
+        path = re.search(r'<g\b([^>]*)>\s*(<path\b[^>]*data-part="word"[^>]*/?>)', anim)
+        self.assertIsNotNone(path, "welcome-animation.svg の名前の path が <g> の中に無い")
+        self.assertIn(f'transform="{wel.group(3)}"', path.group(1), "ようこその名前の外の <g> が WELCOME.word で置かれていない")
+        self.assertNotRegex(path.group(2), r"\stransform=", "名前の path に transform の属性が在る（動きの CSS が置き場を消す）")
+        self.assertIn(f'd="{d}"', path.group(2), "ようこその名前の線が WORD.d でない")
 
     def test_K1335_KIT_014_token_names_for_parts(self) -> None:
         """部品が読むトークンの名前（K-1336・K-1337・K-1338）：k-tokens.css の --k-c-brand-* と、1 巡の長さ --k-brand-welcome-cycle が下絵どおり 7.6 秒"""
