@@ -61302,8 +61302,9 @@
    "depends_on": [],
    "acts": [],
    "screens": [],
-   "canvas": [],
-   "canvas_none": "見た目を変えない（焦点と打つ所の時点だけ）。正の絵の組は持たない",
+   "mock": [
+    "talk-edit"
+   ],
    "apis": [],
    "affects": [
     "@kaname/web"
@@ -61313,13 +61314,14 @@
    ],
    "changes": [
     "apps/web/features/F6/thread/message-menu.tsx",
+    "apps/web/app/(dev)/dev/mock/f6/mocks.tsx",
     "scripts/ci/g65.d/K-1326.txt"
    ],
    "flow": "",
    "sections": {
     "目的": "段 PM-sync の全部の CI（engine-base-ci/wfe-2611 の回 46234906327）の赤のうち 1 つ：\n\n- `apps/web/tests/k/k394-thread-edit.spec.ts` の **K394-UI-004**（K-394・本線に入り済み）：2 回目の「直す」の後の本文が `了解です。10/19 分を外して今日中に送ります了解です。10/19 分を外して明日送ります`（前の字＋新しい字）\n\n元：`message-menu.tsx` の直す欄を開いたときの効果が、`requestAnimationFrame` の中で `focus()` と `setSelectionRange(終わり)` をしている。開いた直後に字を入れると（人が速く打つ・試験の fill の「全部を選んで入れる」）、入れる前後に打つ所が終わりへ動き、前の字の後ろに足される。試験だけの揺れではなく、人でも起きうる画面の揺れ。\n\n同じ形（後の回で打つ所を動かす）は画面のコードにここ 1 か所だけ（下の search）。ここを直すと、この欄に字を入れる試験の 6 か所（k394 の 149・167・191・203・218・372 行）が全部 1 回で揺れなくなる。",
     "完了の条件": "- [ ] 下の表の 3 行（K1326-CARET-001〜003）が緑：`python3 scripts/ci/k1326_edit_caret_test.py`\n- [ ] 前からの試験 `apps/web/tests/k/k394-thread-edit.spec.ts`（K394-UI-003〜 の直す欄の行・焦点の行）が替えずに、段の全部の CI で緑\n- [ ] G65 の置き場 `scripts/ci/g65.d/K-1326.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義（生成物）に入っている",
-    "前提と制約": "分類: UI\n\n- 焦点の行き先（直す欄）と打つ所（字の終わり）は今のまま。変えるのは決める時点だけ：`useEffect` ＋ `requestAnimationFrame` → `useLayoutEffect` で直に（EditingPost は同じ描きの回に出るので、効果の時点で `boxRef.current` が在る）\n- import に `useLayoutEffect` を足す。ほかの効果（@ の候補の後の打つ所）は変えない\n- 試験を書いた後は変えない（D-128.125）。実装の前に試験を流して赤を確かめない（D-128.143）",
+    "前提と制約": "分類: UI\n\n- 焦点の行き先（直す欄）と打つ所（字の終わり）は今のまま。変えるのは決める時点だけ：`useEffect` ＋ `requestAnimationFrame` → `useLayoutEffect` で直に（EditingPost は同じ描きの回に出るので、効果の時点で `boxRef.current` が在る）\n- import に `useLayoutEffect` を足す。ほかの効果（@ の候補の後の打つ所）は変えない\n- 正のモックは K-394 の状態 `talk-edit`（直す欄を開いた形・見た目は変えない）。持ち主は K-394（取り込み済み）なので、置き場 `apps/web/app/(dev)/dev/mock/f6/mocks.tsx` を changes に持つ運ぶ形で書く（G68・canvas_field_gate の決まり。置き場の中身は変えない）\n- 試験を書いた後は変えない（D-128.125）。実装の前に試験を流して赤を確かめない（D-128.143）",
     "依存の理由": "- 依存は無い\n\n```search\ngit grep -n -A6 -E \"requestAnimationFrame\\(|setTimeout\\(\" -- apps/web/features apps/web/components apps/web/lib apps/web/app ':!*.test.*' ':!*.spec.*' | grep -c setSelectionRange\n1\n```\n\n（message-menu.tsx の 61 行だけ）\n\n```search\ngit grep -n \"editBox(page).fill\" -- apps/web/tests\n6\n```",
     "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 焦点と打つ所 | `apps/web/features/F6/thread/message-menu.tsx` の「直す欄を開いたら欄に焦点」の効果を `useLayoutEffect(() => { if (!editing) return; const el = boxRef.current; if (!el) return; el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, [editing]);` に |\n| G65 の置き場 | 新しい `scripts/ci/g65.d/K-1326.txt` に 1 行 `python3 scripts/ci/k1326_edit_caret_test.py`。作り手を流し直す（`python3 scripts/tickets/regen_all.py`） |\n| 目録で探した結果 | 使う：今の効果・boxRef。作る：無し。似た物：焦点だけを後の回で当てる所（打つ所を動かさないので字は足されない・対象の外） |",
     "外に影響する手順": "- なし — 画面の中の焦点の時点だけ",
