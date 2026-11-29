@@ -5,7 +5,7 @@
 「わざと分ける」の行は、その組で何がたまたま同じかを 1 組ずつ確かめて書いた。理由が続く限り残す。
 「猶予」の行は、v1.0.2 の段で部品にまとめる葉（案の名前・番号は K-1327 から PM が付ける）が消す。まとめたらその行を消す（消さないと、もう当たらない行として赤になる）。
 猶予の行は、K-1325 の切る段が作った行（k1325_dup_check_test.py の GRACE_SETS）のどれかの部分集合でなければならない（減らす・消すは通る・足す・広げるは赤）。足し直すときは、切る段がこの台帳と GRACE_SETS・GRACE_MAX・K-1325.md の数を一緒に直して精査を記録し直す。
-本人確認の取り直しの写し（K-1316〜K-1319 が替える画面の取り直しの並び）はここに書かない。4 本が段の枝に入った後に dup_check を流し、残った組を切る段が決める。
+本人確認の取り直しの写しは、K-1316〜K-1319 が段の枝 i/v1.0.1 に入った木（fbbc50e241）で流して残った 9 組を、案 E（取り直しの後のやり直し）と案 D（送る間の守り）の猶予に入れた（PM の決め・v1.0.2 でまとめる）。
 
 ## わざと分ける
 
@@ -183,3 +183,15 @@
 - apps/web/features/F10/ws/use-deletion.ts, apps/web/features/F12/ops2/plans-shape.ts, apps/web/features/F4/versions/versions-view.tsx, apps/web/features/F5/delegate/run-log.tsx — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
 - apps/web/features/F10/ws/use-deletion.ts, apps/web/features/F12/ops2/template-edit-shape.ts — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
 - apps/web/features/F4/body-edit/edit-views.tsx, apps/web/features/F4/doc/detail-extra.tsx, apps/web/features/F9/knowledge/write-dialogs.tsx — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
+- apps/web/features/F1/security/change-password.tsx, apps/web/features/F3/credentials/add-credential.tsx, apps/web/features/F3/credentials/edit-credential.tsx — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
+- apps/web/features/F1/security/change-password.tsx, apps/web/features/F3/credentials/add-credential.tsx, apps/web/features/F3/credentials/edit-credential.tsx, apps/web/features/F9/settings/use-field-edit.ts — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
+- apps/web/features/F12/ops/team-screen.tsx, apps/web/features/F12/ops2/bills-screen.tsx, apps/web/features/F12/ops2/template-edit-screen.tsx — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
+- apps/web/features/F12/ops2/bills-screen.tsx, apps/web/features/F12/ops2/template-edit-screen.tsx — 猶予：案 D（画面をまたぐ共通の部品（送る間の守り・時刻の形・表・小窓の頭・知らせ・道の印）を components/k・lib に）でまとめて消す
+
+### 案 E：取り直しの後に同じ体で 1 回だけやり直す動き（needStepUp・pending・StepUp の開け閉めと onDone のやり直し）を部品（フック）に
+
+- apps/web/features/F3/credentials/add-credential.tsx, apps/web/features/F3/credentials/edit-credential.tsx — 猶予：案 E（取り直しの後に同じ体で 1 回だけやり直す動き（needStepUp・pending・StepUp の開け閉めと onDone のやり直し）を部品（フック）に）でまとめて消す
+- apps/web/features/F12/ops2/plan-proposal-screen.tsx, apps/web/features/F12/ops2/template-edit-screen.tsx — 猶予：案 E（取り直しの後に同じ体で 1 回だけやり直す動き（needStepUp・pending・StepUp の開け閉めと onDone のやり直し）を部品（フック）に）でまとめて消す
+- apps/web/features/F12/ops/team-screen.tsx, apps/web/features/F12/ops2/bills-screen.tsx — 猶予：案 E（取り直しの後に同じ体で 1 回だけやり直す動き（needStepUp・pending・StepUp の開け閉めと onDone のやり直し）を部品（フック）に）でまとめて消す
+- apps/web/features/F12/ops/team-screen.tsx, apps/web/features/F12/ops2/plan-proposal-screen.tsx, apps/web/features/F12/ops2/template-edit-screen.tsx — 猶予：案 E（取り直しの後に同じ体で 1 回だけやり直す動き（needStepUp・pending・StepUp の開け閉めと onDone のやり直し）を部品（フック）に）でまとめて消す
+- apps/web/features/F12/ops/team-screen.tsx, apps/web/features/F12/ops2/template-edit-screen.tsx — 猶予：案 E（取り直しの後に同じ体で 1 回だけやり直す動き（needStepUp・pending・StepUp の開け閉めと onDone のやり直し）を部品（フック）に）でまとめて消す

@@ -26,9 +26,9 @@ TOOL = ROOT / "ci" / "dup_check.py"
 CFG = ROOT / "ci" / "dup-check.json"
 LEDGER = ROOT / "ci" / "dup-ledger.md"
 CMD = "python3 ci/dup_check.py --config ci/dup-check.json --junit junit/dup-check.xml"
-GRACE_MAX = 138   # K-1325 の切る段が台帳を作ったときの猶予の行の数（減らすだけ・GRACE_SETS の数と同じ）
-PLANS = ("A1", "A2", "B", "C1", "C2", "C3", "D")
-# 切る段が作った猶予の行のファイルの集合（2026-11-29・本線 b05d95102c の木・138 行）。足すのは切る段だけ
+GRACE_MAX = 147   # K-1325 の切る段が台帳を作ったときの猶予の行の数（減らすだけ・GRACE_SETS の数と同じ）
+PLANS = ("A1", "A2", "B", "C1", "C2", "C3", "D", "E")
+# 切る段が作った猶予の行のファイルの集合（2026-11-29・本線 b05d95102c の木の 138 行と、段の枝 i/v1.0.1 の木 fbbc50e241 で残った 9 行・147 行）。足すのは切る段だけ
 GRACE_SETS: list[frozenset[str]] = [
     frozenset(["apps/api/src/features/F4/ticket-fields/errors.ts", "apps/api/src/features/F4/ticket-sort/errors.ts"]),
     frozenset(["apps/api/src/features/F3/credentials/create.ts", "apps/api/src/features/F3/credentials/update.ts"]),
@@ -168,6 +168,15 @@ GRACE_SETS: list[frozenset[str]] = [
     frozenset(["apps/web/features/F10/ws/use-deletion.ts", "apps/web/features/F12/ops2/plans-shape.ts", "apps/web/features/F4/versions/versions-view.tsx", "apps/web/features/F5/delegate/run-log.tsx"]),
     frozenset(["apps/web/features/F10/ws/use-deletion.ts", "apps/web/features/F12/ops2/template-edit-shape.ts"]),
     frozenset(["apps/web/features/F4/body-edit/edit-views.tsx", "apps/web/features/F4/doc/detail-extra.tsx", "apps/web/features/F9/knowledge/write-dialogs.tsx"]),
+    frozenset(["apps/web/features/F3/credentials/add-credential.tsx", "apps/web/features/F3/credentials/edit-credential.tsx"]),
+    frozenset(["apps/web/features/F12/ops2/plan-proposal-screen.tsx", "apps/web/features/F12/ops2/template-edit-screen.tsx"]),
+    frozenset(["apps/web/features/F12/ops/team-screen.tsx", "apps/web/features/F12/ops2/bills-screen.tsx"]),
+    frozenset(["apps/web/features/F12/ops/team-screen.tsx", "apps/web/features/F12/ops2/plan-proposal-screen.tsx", "apps/web/features/F12/ops2/template-edit-screen.tsx"]),
+    frozenset(["apps/web/features/F1/security/change-password.tsx", "apps/web/features/F3/credentials/add-credential.tsx", "apps/web/features/F3/credentials/edit-credential.tsx"]),
+    frozenset(["apps/web/features/F1/security/change-password.tsx", "apps/web/features/F3/credentials/add-credential.tsx", "apps/web/features/F3/credentials/edit-credential.tsx", "apps/web/features/F9/settings/use-field-edit.ts"]),
+    frozenset(["apps/web/features/F12/ops/team-screen.tsx", "apps/web/features/F12/ops2/bills-screen.tsx", "apps/web/features/F12/ops2/template-edit-screen.tsx"]),
+    frozenset(["apps/web/features/F12/ops/team-screen.tsx", "apps/web/features/F12/ops2/template-edit-screen.tsx"]),
+    frozenset(["apps/web/features/F12/ops2/bills-screen.tsx", "apps/web/features/F12/ops2/template-edit-screen.tsx"]),
 ]
 
 
@@ -231,7 +240,7 @@ class DupCheckTest(unittest.TestCase):
         self.assertIn("apps/web/features/F2/b.ts", r.stdout)
 
     def test_K1325_DUP_005_every_ledger_row_has_a_kind_and_a_reason(self) -> None:
-        """台帳の行はどれも「わざと分ける：<訳>」か「猶予：案 <名前>（…）でまとめて消す」。訳は 15 字以上・案の名前は決めた 7 つのどれか"""
+        """台帳の行はどれも「わざと分ける：<訳>」か「猶予：案 <名前>（…）でまとめて消す」。訳は 15 字以上・案の名前は決めた 8 つのどれか"""
         rows = ledger_rows()
         self.assertTrue(rows)
         for ln in rows:
@@ -247,7 +256,7 @@ class DupCheckTest(unittest.TestCase):
 
     def test_K1325_DUP_006_grace_rows_only_shrink(self) -> None:
         """猶予の行は、どれも切る段が作った行（GRACE_SETS）のどれかの部分集合（減らす・消すは通る。行を足す・ファイルを足して広げるは赤）。
-        行の数も 138 以下"""
+        行の数も 147 以下"""
         self.assertEqual(len(GRACE_SETS), GRACE_MAX)
         grace = [ln for ln in ledger_rows() if "— 猶予：" in ln]
         self.assertLessEqual(len(grace), GRACE_MAX)
