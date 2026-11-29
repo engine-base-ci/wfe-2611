@@ -34,6 +34,14 @@ import web_run  # noqa: E402
 G48_ALL = 10
 
 
+def named(names: dict[str, bool], row: str) -> bool:
+    """行 ID で testcase を 1 つ当て、落ちたかを返す（describe の中の試験は「まとまり … › <名前>」になるので › の後ろも当てる）"""
+    hit = [v for n, v in names.items() if re.search(rf"(^| › ){re.escape(row)} ", n)]
+    if len(hit) != 1:
+        raise AssertionError(f"{row} の testcase が {len(hit)} 本（{sorted(names)[:12]}）")
+    return hit[0]
+
+
 def cases(xml: pathlib.Path) -> list[tuple[str, bool]]:
     """JUnit の testcase の（名前, 落ちたか）"""
     text = xml.read_text(encoding="utf-8")
@@ -114,9 +122,9 @@ class Report(unittest.TestCase):
         self.assertEqual(len(got), G48_ALL - 2, out)
         names = dict(got)
         self.assertFalse([n for n in names if "a2.spec" in n])
-        self.assertTrue(next(v for n, v in names.items() if n.startswith("K9-UI-a32 ")), "赤の行は failure")
-        for ok in ("K9-UI-b11 ", "K9-UI-a11 "):
-            self.assertFalse(next(v for n, v in names.items() if n.startswith(ok)), f"通った行 {ok} に failure が無い")
+        self.assertTrue(named(names, "K9-UI-a32"), "赤の行は failure")
+        for ok in ("K9-UI-b11", "K9-UI-a11"):
+            self.assertFalse(named(names, ok), f"通った行 {ok} に failure が無い")
         self.assertEqual(len(cases(d / "junit/web-skeleton.xml")), 2)
         ra.assert_not_called()
 
@@ -133,7 +141,7 @@ class Report(unittest.TestCase):
         self.assertIn("k/a1.spec.ts を 2 回流した", out)
         got = [n for n, _ in cases(d / "junit/web.xml")]
         self.assertEqual(len(got), G48_ALL, out)
-        self.assertEqual(sum(1 for n in got if n.startswith("K9-UI-a11 ")), 1)
+        self.assertEqual(sum(1 for n in got if re.search(r"(^| › )K9-UI-a11 ", n)), 1)
         self.assertTrue((d / "web-part/aside-g48/4-pull-2.zip").exists(), "数えない blob は外す")
         self.assertTrue((d / "web-part/blob-g48/4-pull-1.zip").exists(), "数える blob は残す")
         ra.assert_not_called()
@@ -161,9 +169,10 @@ class Report(unittest.TestCase):
 
     def test_K1370_WR_004_kind_without_any_result_writes_no_xml_for_it(self) -> None:
         """K1370-WR-004 G59 のただ 1 つの番号 3（skeleton/s1.spec.ts）の結果が無い → ★ で 1。G59 は「まとめる結果が無い」と出して
-        merge-reports を呼ばず web-skeleton.xml を作らない。G48 の web.xml は 10 本で作る。run_all は流さない"""
+        merge-reports を呼ばず web-skeleton.xml を作らない（blob-g59/ の置き場ごと無い形）。G48 の web.xml は 10 本で作る。run_all は流さない"""
         d = self.tree()
         self.drop(d, 3)
+        shutil.rmtree(d / "web-part/blob-g59")   # run 46269222960 と同じく、その段の結果を持つ成果物が 1 つも届かない＝置き場ごと無い
         rc, out, ra = self.report(d)
         self.assertEqual(rc, 1, out)
         self.assertIn("g59：まとめる結果が無い", out)
@@ -203,7 +212,7 @@ class Report(unittest.TestCase):
 
     def test_K1370_WR_006_bad_queue_still_merges_each_kind_and_never_records(self) -> None:
         """K1370-WR-006 偽の結果：番号 1 が落ち・番号 0 が二重の回でも、段ごとに merge を 1 回ずつ呼ぶ（G48・G59）・記録と照らし（run_all）は 1 度も呼ばない・
-        終わりの値は 1（K-1304 の赤の判定は変えない）"""
+        終わりの値は 1（K-1304 の赤の判定は変えない）。G48 の merge を呼んだ時点で、二重の 2 つ目（0-pull-2.zip）は aside-g48/ に移っている"""
         with tempfile.TemporaryDirectory() as t:
             g = pathlib.Path(t)
             k1304.put_items(g, self.items, self.h, drop=(1,), twice=(0,))
@@ -215,7 +224,13 @@ class Report(unittest.TestCase):
             old = os.getcwd()
             os.chdir(g)
             try:
-                with mock.patch.object(web_pull, "merge", return_value=0) as mg, mock.patch.object(web_pull, "same_tests", return_value=[]), \
+                seen: list[tuple[str, bool, bool]] = []
+
+                def at_merge(kind, *a, **kw):   # noqa: ANN001,ANN002,ANN003
+                    seen.append((kind, (g / "web-part/blob-g48/0-pull-2.zip").exists(), (g / "web-part/aside-g48/0-pull-2.zip").exists()))
+                    return 0
+
+                with mock.patch.object(web_pull, "merge", side_effect=at_merge) as mg, mock.patch.object(web_pull, "same_tests", return_value=[]), \
                         mock.patch.object(web_run, "run_all", side_effect=AssertionError("問題のある回は記録しない")), \
                         contextlib.redirect_stdout(io.StringIO()):
                     rc = web_run.report_items(True, [], [], self.items, self.h, {"g48": [], "g59": []}, {"GITHUB_SHA": "abc"})
@@ -223,7 +238,46 @@ class Report(unittest.TestCase):
                 os.chdir(old)
             self.assertEqual(rc, 1)
             self.assertEqual(sorted(c.args[0] for c in mg.call_args_list), ["g48", "g59"])
-            self.assertFalse((g / "web-part/blob-g48/0-pull-2.zip").exists(), "二重の 2 つ目は外してから merge する")
+            self.assertIn(("g48", False, True), seen, "g48 の merge を呼んだ時点で、二重の 2 つ目は blob-g48 に無く aside-g48 に在る")
+
+    def test_K1370_WR_007_blob_without_result_is_set_aside(self) -> None:
+        """K1370-WR-007 番号 6（k/a4.spec.ts）の items の結果だけが無く blob は在る → 1・★「k/a4.spec.ts の結果が無い（落ちた）」。
+        数える結果の <番号>-<組>.zip 以外は全部外すので、web.xml は 9 本で K9-UI-lib1 a4 は 0・web-part/aside-g48/6-pull-1.zip が在る。run_all は呼ばない"""
+        d = self.tree()
+        for f in (d / "web-part/items").glob("6-*.json"):
+            f.unlink()
+        rc, out, ra = self.report(d)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("k/a4.spec.ts の結果が無い（落ちた）", out)
+        got = [n for n, _ in cases(d / "junit/web.xml")]
+        self.assertEqual(len(got), G48_ALL - 1, out)
+        self.assertFalse([n for n in got if "K9-UI-lib1 a4" in n])
+        self.assertTrue((d / "web-part/aside-g48/6-pull-1.zip").exists(), "結果の無い blob は外す")
+        ra.assert_not_called()
+
+    def test_K1370_WR_008_one_kind_merge_fails_next_kind_still_merges(self) -> None:
+        """K1370-WR-008 偽の結果：並びは揃っているが G48 の merge-reports だけが 1 で終わる → ★「g48 の blob をまとめられない」・
+        続けて G59 もまとめる（merge を g48・g59 で 1 回ずつ）・終わりの値は 1・記録と照らし（run_all）は呼ばない"""
+        with tempfile.TemporaryDirectory() as t:
+            g = pathlib.Path(t)
+            k1304.put_items(g, self.items, self.h)
+            for it in self.items:
+                p = g / "web-part" / f"blob-{it['kind']}" / f"{it['i']}-pull-1.zip"
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b"")
+            out = io.StringIO()
+            old = os.getcwd()
+            os.chdir(g)
+            try:
+                with mock.patch.object(web_pull, "merge", side_effect=lambda kind, *a, **kw: 1 if kind == "g48" else 0) as mg, \
+                        mock.patch.object(web_pull, "same_tests", return_value=[]), \
+                        mock.patch.object(web_run, "run_all", side_effect=AssertionError("まとめられない回は記録しない")), contextlib.redirect_stdout(out):
+                    rc = web_run.report_items(True, [], [], self.items, self.h, {"g48": [], "g59": []}, {"GITHUB_SHA": "abc"})
+            finally:
+                os.chdir(old)
+            self.assertEqual(rc, 1, out.getvalue())
+            self.assertIn("g48 の blob をまとめられない", out.getvalue())
+            self.assertEqual([c.args[0] for c in mg.call_args_list], ["g48", "g59"])
 
 
 if __name__ == "__main__":
