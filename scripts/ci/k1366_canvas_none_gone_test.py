@@ -18,6 +18,7 @@ TOOL = ROOT / "scripts" / "tickets" / "drop_canvas_none.py"
 HEAD = re.compile(r"^---\n(.*?)\n---\n", re.S)
 GONE = re.compile(r"^(canvas_none:.*|canvas:\s*\[\]\s*)$", re.M)
 MIN_TICKETS = 800
+FIX = "読まれない頭の欄（K-1355）が残っている。python3 scripts/tickets/drop_canvas_none.py --write で消す（K-1366）"
 
 A = "---\nid: K-1\ntitle: 試し\ncanvas: []\ncanvas_none: 見た目を変えない\nchanges: [scripts/x.py]\n---\n## 目的\n\n前は canvas_none: と canvas: [] を書いた（本文の字は消さない）\n"
 B = "---\nid: K-2\ncanvas: [shell-nav]\nmock: [login-n]\n---\n本文\n"
@@ -50,12 +51,12 @@ class CanvasNoneGoneTest(unittest.TestCase):
         """K1366-CN-001 本物の 11_tickets/K-*.md（800 枚以上）の頭に canvas_none: の行が 0"""
         h = heads()
         self.assertGreaterEqual(len(h), MIN_TICKETS, "何も読まずに緑にしない")
-        self.assertEqual([n for n, t in h.items() if re.search(r"^canvas_none:", t, re.M)], [])
+        self.assertEqual([n for n, t in h.items() if re.search(r"^canvas_none:", t, re.M)], [], FIX)
 
     def test_K1366_CN_002_no_empty_canvas_in_heads(self) -> None:
         """K1366-CN-002 本物の 11_tickets/K-*.md の頭に空の canvas: [] の行が 0（空でない canvas: [<組>] は残る）"""
         h = heads()
-        self.assertEqual([n for n, t in h.items() if re.search(r"^canvas:\s*\[\]\s*$", t, re.M)], [])
+        self.assertEqual([n for n, t in h.items() if re.search(r"^canvas:\s*\[\]\s*$", t, re.M)], [], FIX)
         self.assertTrue(any(re.search(r"^canvas:\s*\[\S", t, re.M) for t in h.values()), "空でない canvas は消さない")
 
     def test_K1366_CN_003_check_finds_and_names(self) -> None:
