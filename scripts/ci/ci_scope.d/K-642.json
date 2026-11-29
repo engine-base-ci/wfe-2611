@@ -1,6 +1,6 @@
 {
  "data_links": [
-  {"paths": ["04_design/DESIGN-kaname.md", "04_design/gen_tokens.py", "scripts/ci/design_gate.py", "design-gate.json", "choice-gate.json", "scripts/ci/choice_direct_gate.py"], "tests": ["apps/web/tests/k/k642-choice.spec.ts"]}
+  {"paths": ["04_design/DESIGN-kaname.md", "04_design/gen_tokens.py", "scripts/ci/design_gate.py", "design-gate.json", "choice-gate.json", "scripts/ci/choice_direct_gate.py", ".github/workflows/v3-gate.yml", "scripts/ci/g47.d/K-642.txt"], "tests": ["apps/web/tests/k/k642-choice.spec.ts"]}
  ],
  "reads_ok": {
   "apps/web/tests/k/k642-choice.spec.ts": "正本 04_design/DESIGN-kaname.md・部品 apps/web/components/k の k.css・index.ts・choice.tsx・apps/web/styles/k-tokens.css・根の choice-gate.json・scripts/ci/g47.d/K-642.txt・.github/workflows/v3-gate.yml を読み、04_design/gen_tokens.py・scripts/ci/design_gate.py・scripts/ci/choice_direct_gate.py を子プロセスで流し、作り物の木を tmp に作る（K-642）",
