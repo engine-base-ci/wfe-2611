@@ -617,7 +617,8 @@ class Whole(unittest.TestCase):
             self.assertIn("実装待ち", r.stdout)
 
     def test_K1361_CH_027_scope_runs_head(self) -> None:
-        """scope は head を先に流す：md の無い番号なら範囲の JSON を出さずに 1。--no-head なら今までどおり JSON を出して 0"""
+        """scope は head を先に流す：md の無い番号なら範囲の JSON を出さずに 1。--no-head なら今までどおり範囲の JSON（鍵 affects・ci_wide・unmapped の並び）を出して 0
+        （値は範囲の地図しだいなので見ない。中身は K330-CC-001・002・007 が見る）"""
         def scope(*extra: str) -> subprocess.CompletedProcess:
             return subprocess.run([sys.executable, str(TOOL), "scope", *extra, "--ticket", "K-9999999", "--files", "scripts/ci/cut_check.py"],
                                   cwd=ROOT, capture_output=True, text=True, timeout=300, env=clean_env())
@@ -627,7 +628,9 @@ class Whole(unittest.TestCase):
         self.assertNotIn("{", r.stdout)
         r = scope("--no-head")
         self.assertEqual(r.returncode, 0, out(r))
-        self.assertIn("ci", json.loads(r.stdout)["ci_wide"])
+        got = json.loads(r.stdout)
+        for k in ("affects", "ci_wide", "unmapped"):
+            self.assertIsInstance(got.get(k), list, k)
 
     def test_K1361_CH_028_wiring(self) -> None:
         """結線：ticket-flow.yaml の cut.scope_cmd が cut_check.py scope を流し --no-head を付けない（切る段の検査を外す道を作らない）。
