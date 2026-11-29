@@ -4,7 +4,7 @@
   python3 scripts/ci/k323_spec_split_test.py      全部の行（行 ID は K323-CI-NNN。11_tickets/K-323.md の行の表と 1 対 1）
 
 見る物：作り手（05_flow/build_testplan.py）が作った CI の定義（.github/workflows/v3-gate.yml）・試験計画（07_qa/test-plan/test-plan.json）・
-根の ticket-flow.yaml（手元の速い検査 preflight_jobs）。
+根の ticket-flow.yaml（手元で同じ検査を流す設定が無いこと・K-1308）。
 「前と同じ段が全部流れる」は、分ける前の spec の組の段の番号（下の BEFORE）を凍らせて持ち、分けた後の組の段の和と比べる。
 段の命令は試験計画の gates（作り手の 1 か所の正本）と 1 文字ずつ比べ、段の if は分ける前の形（重い検査だけ範囲の条件）のままかを見る。
 """
@@ -195,11 +195,11 @@ class JUnitAndWaits(unittest.TestCase):
 
 class Config(unittest.TestCase):
     def test_K323_CI_008_preflight_jobs_follow_groups(self):
+        # K-1308 から：手元で同じ検査を流す設定（preflight_jobs）は無い。static と spec の組は全部 CI の定義に在り、CI が流す
         cfg = yaml.safe_load(FLOW_CFG.read_text(encoding="utf-8"))
-        jobs = list(cfg.get("preflight_jobs") or [])
-        self.assertEqual(jobs, ["static", *GROUPS], "手元の速い検査は static と spec の組を全部、定義の順で流す（spec だけでは G56・G67 が漏れる）")
-        for j in jobs:
-            self.assertIn(j, JOBS, f"preflight_jobs の {j} が定義に無い")
+        self.assertNotIn("preflight_jobs", cfg, "無くなった設定 preflight_jobs が残っている")
+        for j in ["static", *GROUPS]:
+            self.assertIn(j, JOBS, f"組 {j} が定義に無い")
 
     def test_K323_CI_009_builder_owns_groups_and_header_says_so(self):
         self.assertTrue(WF_TEXT.startswith("# .github/workflows/v3-gate.yml"), "定義は作り手の生成物のまま")
