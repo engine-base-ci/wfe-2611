@@ -15,6 +15,9 @@
     merge.py enter_leaf と stagefix.py）だけが変えたファイルから、生成物（ticket-flow.yaml の changes_ignore）を除いて見る。
     正の無い葉が画面のコードを変えていれば赤（取り込み済みの葉も見る）。段の側のコミット（設計図と生成物の「<最初の葉> docs: 段 …」・
     統合の枝への「<最初の葉> merge: 段 …」）は葉の番号を名乗っても数えない
+    ・同じ回に、葉の取り込みのコミットが分かれ目から 1 つも無い葉があれば赤（件名の形が変わった・段の枝に入っていないを黙って緑にしない）
+    ・統合の枝の回（分かれ目から「<最初の葉> merge: 段 <名> の持ち物を統合の枝に入れる」か「… を統合の枝に入れる（…）」がある・ticket-flow の
+    integq.py）は、葉の取り込みが段ごとに 1 つにまとまるので葉ごとの差分と取り込みの数えを見ず、そう知らせて緑（黙って緑にしない）
   ・台帳：当たる台帳のチケットは正が無くても・canvas: [] でも未着手のあいだ緑。空でない canvas を書いたら「台帳から消す」で赤
 作りもののチケットは tempfile の中に作る。git には GIT_ で始まる環境の値を除いて渡す。
 """
@@ -276,6 +279,7 @@ class LeavesDerive(Base):
         葉 K-10 の取り込みが試験だけ・葉の番号を名乗る段の側のコミット「K-9 docs: 段 …（段の全部の CI の前）」の画面のコード・
         「K-90 merge: 葉の持ち物を…」の画面のコードは K-9 にも K-10 にも数えない。--leaves が空なら見ない"""
         self.commit("apps/web/tests/k/x.spec.ts", f"K-10 {LEAF_IN}")
+        self.commit("apps/web/tests/k/y.spec.ts", f"K-9 {LEAF_IN}")
         self.commit("apps/web/components/k/a.tsx", "K-9 docs: 段 v1.0.2 の設計図を切る段の今の版に合わせ、生成物を作る（段の全部の CI の前）")
         self.commit("apps/web/components/k/b.tsx", f"K-90 {LEAF_IN}")
         self.green(self.leaves("K-9 K-10"))
@@ -303,20 +307,38 @@ class LeavesDerive(Base):
         """K1355-CG-021 正の無い最初の葉 K-9 を名乗る段の設計図のコミット（stageq の「K-9 docs: 段 … 生成物を作る（段の全部の CI の前）」）が
         生成物 apps/web/styles/k-tokens.css を変えても 0。葉の取り込み「K-9 merge: 葉の持ち物を段の枝に入れる」が生成物（changes_ignore の
         k-tokens.css・built-routes.ts）だけを変えても 0"""
+        self.commit("apps/web/tests/k/x.spec.ts", f"K-10 {LEAF_IN}")
         self.commit("apps/web/styles/k-tokens.css", "K-9 docs: 段 v1.0.2 の設計図を切る段の今の版に合わせ、生成物を作る（段の全部の CI の前）")
-        self.green(self.leaves("K-9 K-10"))
         self.f.write("apps/web/lib/built-routes.ts", "// 作り直し\n")
         self.commit("apps/web/styles/k-tokens.css", f"K-9 {LEAF_IN}")
         self.green(self.leaves("K-9 K-10"))
 
-    def test_K1355_CG_022_integration_commits_not_counted(self) -> None:
-        """K1355-CG-022 統合の枝へ段の持ち物を入れるコミット（integq の「K-9 merge: 段 v1.0.2 の持ち物を統合の枝に入れる」・
-        「K-9 merge: 段 v1.0.2 を統合の枝に入れる（ぶつかりを … が直した）」）と、段リーダーがぶつかりを解くコミット
-        （stagefix の「K-9 merge: 段 v1.0.2 と <版> のぶつかりを段リーダー … が解く（読む物）」）が画面のコードを変えても、正の無い K-9 は 0"""
-        self.commit("apps/web/features/F1/a.tsx", "K-9 merge: 段 v1.0.2 の持ち物を統合の枝に入れる")
-        self.commit("apps/web/features/F1/b.tsx", "K-9 merge: 段 v1.0.2 を統合の枝に入れる（ぶつかりを v102-1 が直した）")
+    def test_K1355_CG_022_stage_leader_commit_not_counted(self) -> None:
+        """K1355-CG-022 段の枝の回（K-9・K-10 の取り込みが試験だけ）で、段リーダーがぶつかりを解くコミット
+        （stagefix の「K-9 merge: 段 v1.0.2 と <版> のぶつかりを段リーダー … が解く（読む物）」）が画面のコードを変えても、正の無い K-9 は 0。
+        統合の枝の回の知らせは出ない（段の枝の回として見ている）"""
+        self.commit("apps/web/tests/k/x.spec.ts", f"K-9 {LEAF_IN}")
+        self.commit("apps/web/tests/k/x.spec.ts", f"K-10 {LEAF_IN}")
         self.commit("apps/web/features/F1/c.tsx", "K-9 merge: 段 v1.0.2 と abcd1234 のぶつかりを段リーダー v102-1 が解く（読む物）")
-        self.green(self.leaves("K-9 K-10"))
+        r = self.leaves("K-9 K-10")
+        self.green(r)
+        self.assertNotIn("統合の枝の回", r.stdout)
+
+    def test_K1355_CG_025_integration_run_skips_leaf_diffs_loudly(self) -> None:
+        """K1355-CG-025 統合の枝の回：分かれ目から、段の持ち物を統合の枝に入れるコミット（integq の「K-9 merge: 段 段5 の持ち物を統合の枝に入れる」・
+        ぶつかりを直した「K-9 merge: 段 段5 を統合の枝に入れる（ぶつかりを … が直した）」）だけがあり、葉の取り込みのコミットが無い。
+        正の無い K-9 の画面のコードがあっても 0 で、「統合の枝の回」「葉ごとの差分は見ない」を知らせる（取り込みが見つからないの赤は出さない）。
+        --leaves に無い番号はこの回でも 1"""
+        for subject in ("K-9 merge: 段 段5 の持ち物を統合の枝に入れる", "K-9 merge: 段 段5 を統合の枝に入れる（ぶつかりを s5-1 が直した）"):
+            with self.subTest(subject=subject):
+                self.f.git("reset", "-q", "--hard", "base")
+                self.commit("apps/web/features/F1/a.tsx", subject)
+                r = self.leaves("K-9 K-10")
+                self.green(r)
+                self.assertIn("統合の枝の回", r.stdout)
+                self.assertIn("葉ごとの差分は見ない", r.stdout)
+                self.assertNotIn("取り込みのコミットが見つからない", r.stdout)
+                self.red(self.leaves("K-9 K-404"), "--leaves の K-404 が 11_tickets に無い")
 
     def test_K1355_CG_023_missing_ignore_list_is_red(self) -> None:
         """K1355-CG-023 --leaves の回に ticket-flow.yaml が無い・changes_ignore が並びでないなら 1 で「ticket-flow.yaml」を出す（生成物を黙って数えない）。
@@ -331,9 +353,33 @@ class LeavesDerive(Base):
                 self.red(self.leaves("K-9"), "ticket-flow.yaml")
                 self.green(self.leaves(""))
 
+    def test_K1355_CG_024_leaf_without_ingest_commit_is_red(self) -> None:
+        """K1355-CG-024 --leaves の葉のうち、分かれ目から葉の取り込みのコミット（件名の形）が 1 つも無い葉があれば 1 で
+        「葉 <ID> の取り込みのコミットが見つからない：件名の形が変わったか、段の枝に入っていない」を出す（ticket-flow が件名の形を変えたとき・
+        入っていない葉を渡したときに、葉のコミットを 0 件と数えて黙って緑にしない）。正のある葉でも見る。葉の番号を名乗る段の側のコミット・
+        「K-90 merge: 葉の持ち物を…」・形の違う件名（「…段の枝へ入れる」）は取り込みに数えない。全部の葉に取り込みがあれば 0"""
+        self.f.mocks([("m1", "K-9")])
+        self.f.ticket("K-9", mock="[m1]", changes="[apps/web/features/F1/x.tsx]")
+        self.f.git("add", "-A")
+        self.f.git("commit", "-qm", "K-1 準備")
+        self.commit("apps/web/tests/k/x.spec.ts", f"K-10 {LEAF_IN}")
+        self.commit("apps/web/styles/k-tokens.css", "K-9 docs: 段 v1.0.2 の設計図を切る段の今の版に合わせ、生成物を作る（段の全部の CI の前）")
+        self.commit("apps/web/tests/k/y.spec.ts", f"K-90 {LEAF_IN}")
+        self.commit("apps/web/features/F1/x.tsx", "K-9 merge: 葉の持ち物を段の枝へ入れる")
+        r = self.leaves("K-9 K-10")
+        self.red(r, "葉 K-9 の取り込みのコミットが見つからない：件名の形が変わったか、段の枝に入っていない")
+        self.assertNotIn("葉 K-10 の取り込みのコミットが見つからない", r.stdout)
+        self.assertNotIn("K-10：", r.stdout)
+        self.commit("apps/web/features/F1/x.tsx", f"K-9 {LEAF_IN}")
+        self.green(self.leaves("K-9 K-10"))
+        self.green(self.leaves(""))
+
     def test_K1355_CG_019_unknown_leaf_is_red(self) -> None:
-        """K1355-CG-019 --leaves に 11_tickets に無い番号があれば 1 で番号を出す（黙って見ずに緑にしない）"""
-        self.red(self.leaves("K-9 K-404"), "K-404")
+        """K1355-CG-019 --leaves に 11_tickets に無い番号があれば 1 で「--leaves の K-404 が 11_tickets に無い」を出す（黙って見ずに緑にしない）。
+        無い番号には「取り込みのコミットが見つからない」を重ねて出さない"""
+        r = self.leaves("K-9 K-404")
+        self.red(r, "--leaves の K-404 が 11_tickets に無い")
+        self.assertNotIn("葉 K-404 の取り込み", r.stdout)
 
 
 def code_strings(src: str) -> list[str]:
