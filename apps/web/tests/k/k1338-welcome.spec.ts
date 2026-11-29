@@ -130,3 +130,20 @@ for (const w of [320, 375, 768, 1440]) {
     expect(r.btn.bottom).toBeLessThanOrEqual(r.vh);
   });
 }
+
+test("K1338-UI-009 手順 1 の失敗（localStorage に書くと例外）：［飛ばす］で閉じ、誤りの字を出さず焦点は h1・見た印は入らない", async ({ page }) => {
+  await page.addInitScript((k) => {
+    const orig = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === k) throw new DOMException("書けない（試験）", "QuotaExceededError");
+      return orig.call(this, key, value);
+    };
+  }, SEEN);
+  await setup(page, 0);
+  await expect(welcome(page)).toHaveCount(1);
+  await skip(page).click();
+  await expect(welcome(page)).toHaveCount(0, { timeout: 1_000 });
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.locator("h1").first()).toBeFocused();
+  expect(await seenValue(page)).toBeNull();
+});
