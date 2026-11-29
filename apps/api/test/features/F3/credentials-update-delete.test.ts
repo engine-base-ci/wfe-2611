@@ -38,7 +38,6 @@ import {
   K353_RACE_VALUE_1,
   K353_RACE_VALUE_2,
 } from "../../_fake/secrets.js";
-import {} from "../../jst-clock.js";
 import { jstDay as clockDay } from "../../jst-clock.js";
 
 const h = setupCredentials();

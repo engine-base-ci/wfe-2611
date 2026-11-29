@@ -35,6 +35,7 @@ FILES = [
     "08_api/phase1/合わせた/x.md",
     "08_api/phase1/合わせた/sub/y.md",
     "README.md",
+    "READMExmd",
 ]
 
 
@@ -87,16 +88,18 @@ class IgnoreGlobTest(unittest.TestCase):
         self.assertEqual(self.gone(["apps/web/**.ts"]), ["apps/web/gen.ts"])
 
     def test_K1367_GL_003_question_and_class(self) -> None:
-        """K1367-GL-003 ? は 1 字で / をまたがない（a?.tsx は a1・ab だけで a/1.tsx は残す）・[ab]1.tsx は a1・b1・否定の [!a]1.tsx は b1 だけ。git と同じ"""
+        """K1367-GL-003 ? は 1 字で / をまたがない（a?.tsx は a1・ab だけで a/1.tsx は残す）・[ab]1.tsx は a1・b1・否定の [!a]1.tsx は b1 だけ。[!x] も [/b] も / をまたがない（a/1.tsx に当たらない）。git と同じ"""
         self.assertEqual(self.gone(["apps/web/features/F1/a?.tsx"]), ["apps/web/features/F1/a1.tsx", "apps/web/features/F1/ab.tsx"])
         self.assertEqual(self.gone(["apps/web/features/F1/a?1.tsx"]), [])
         self.assertEqual(self.gone(["apps/web/features/F1/[ab]1.tsx"]), ["apps/web/features/F1/a1.tsx", "apps/web/features/F1/b1.tsx"])
         self.assertEqual(self.gone(["apps/web/features/F1/[!a]1.tsx"]), ["apps/web/features/F1/b1.tsx"])
+        self.assertEqual(self.gone(["apps/web/features/F1/a[!x]1.tsx"]), [], "否定の字の組も / をまたがない（a/1.tsx に当たらない）")
+        self.assertEqual(self.gone(["apps/web/features/F1/a[/b]1.tsx"]), [], "字の組の / は当たらない")
 
     def test_K1367_GL_004_literal_names(self) -> None:
-        """K1367-GL-004 * の無い型はその道だけ（README.md）。正規の式の特別な字（(dev)）はそのままの字・\\[id\\] の逃がしは [id] のフォルダの字だけ（i/page.tsx は残す）・
+        """K1367-GL-004 * の無い型はその道だけ（README.md・. は字のままで READMExmd は残す）。正規の式の特別な字（(dev)）はそのままの字・\\[id\\] の逃がしは [id] のフォルダの字だけ（i/page.tsx は残す）・
         . で始まる名前にも * は当たる（apps/web/*/x.ts は .hidden/x.ts を外す）・日本語の道の *.md・型が空なら何も外さない。どれも git と同じ"""
-        self.assertEqual(self.gone(["README.md"]), ["README.md"])
+        self.assertEqual(self.gone(["README.md"]), ["README.md"], ". は字のまま（READMExmd は残す）")
         self.assertEqual(self.gone(["apps/web/app/(dev)/dev/mock/*/mocks.tsx"]), ["apps/web/app/(dev)/dev/mock/f1/mocks.tsx"])
         self.assertEqual(self.gone(["apps/web/app/\\[id\\]/page.tsx"]), ["apps/web/app/[id]/page.tsx"])
         self.assertEqual(self.gone(["apps/web/*/x.ts"]), ["apps/web/.hidden/x.ts"])

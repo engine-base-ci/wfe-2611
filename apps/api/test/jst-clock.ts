@@ -3,6 +3,7 @@
 //   前の文で作った日（day(30)）と後の文で比べる日（day(30)）が 1 日ずれて落ちた（ticket-item-restore.test.ts の 28 の文）。
 //   ここでは試験ごと（vitest の beforeEach）に今の時刻を 1 回だけ読み、その試験の中の日付は全部そこから数える。
 //   vitest はファイルごとに部品を読み直す（isolate）ので、この beforeEach はこの時計を読むファイルごとに付く。
+//   beforeAll の中で呼ぶと、そのファイルで直前に始まった試験の時刻（最初の describe ではファイルを読んだ時刻）から数える。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 import { beforeEach } from "vitest";
 

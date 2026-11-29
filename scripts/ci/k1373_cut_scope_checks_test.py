@@ -75,7 +75,7 @@ class HeadProblems(unittest.TestCase):
 
     def test_K1373_CS_003_wrong_positive_is_red(self) -> None:
         """K1373-CS-003 正の中身の誤り（無い状態の id・ほかの持ち主の組）も canvas_field_gate と同じ順（mock → 空でない canvas → 当てて正が無い）で 1 件以上・その id を出す。
-        画面のコードを持たないチケットの mock の誤りも赤・台帳のチケットは未着手のあいだ正が無くても 0"""
+        画面のコードを持たないチケットの mock の誤りも赤・台帳のチケットは未着手のあいだ正が無くても 0・台帳のチケットが mock を書いたら「台帳」の件"""
         self.t.ticket("K-64", mock="[m9]", changes="[apps/web/features/F1/a.tsx]")
         got = self.t.problems("K-64", [])
         self.assertTrue(got and any("m9" in g for g in got), got)
@@ -88,6 +88,9 @@ class HeadProblems(unittest.TestCase):
         self.t.write("scripts/ci/canvas_field_ledger.json", json.dumps({"_doc": "試し", "entries": [{"ticket": "K-70", "reason": "前からあるチケット"}]}, ensure_ascii=False))
         self.t.ticket("K-70", changes="[apps/web/features/F1/a.tsx]")   # 台帳のチケットは未着手のあいだ正が無くても通す
         self.assertEqual(self.t.problems("K-70", []), [])
+        self.t.ticket("K-70", mock="[m1]", changes=f"[apps/web/features/F1/a.tsx, {MOCKS}]")   # 台帳のチケットが正を書いたら G68 と同じく「台帳から消す」
+        got = self.t.problems("K-70", [])
+        self.assertTrue(got and any("台帳" in g for g in got), got)
 
     def test_K1373_CS_004_unknown_screen_api_choke(self) -> None:
         """K1373-CS-004 screens の無い画面（v1 に無い）・apis の無い口・choke_points の C9 を 1 件ずつ出し（KC5 と同じ）、在る物（login・signIn・C1）は出さない"""

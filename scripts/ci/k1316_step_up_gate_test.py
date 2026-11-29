@@ -10,7 +10,7 @@
     コメント（// と /* */）の中の字は数えない。赤は 1 行に「<道>:<行>: <型> …」・終わりの値 1。緑は 0
     SU1 getMySecurity を呼ぶ・名指す（台帳の外）     → 確かめ方は features/F1/security/step-up-shape.tsx だけが決める
     SU2 has_password を読む（台帳の外）
-    SU3 <StepUp …> に withCode= か withPasskey= を渡す・台帳の外で known= を渡す（StepUpDialog は見ない。known= を渡してよいのは
+    SU3 <StepUp …> に withCode= か withPasskey= を渡す・台帳の外で known= を渡す（StepUpDialog の手書きは K-1369 の SU8 が見る。known= を渡してよいのは
         自分で安全の設定を読む 3 か所＝台帳の tokens に "known=" を持つ行だけ。手で書いた形を known= に渡す写しを止める）
     SU4 台帳（既定 scripts/ci/step_up_shape_allow.json・{"allow":[{"file","tokens","reason"}]}）の行が壊れている：
         理由が 15 字未満・ファイルが無い・tokens の字がもうそのファイルに無い（古い例外）
