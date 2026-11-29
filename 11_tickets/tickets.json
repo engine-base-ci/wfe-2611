@@ -61018,7 +61018,9 @@
    "canvas_none": "見た目を変えないチケット（地図の中身だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
-   "ci_wide": [],
+   "ci_wide": [
+    "ci"
+   ],
    "changes": [
     "spec-dependencies.yaml",
     "scripts/ci/g65.d/K-1320.txt"
@@ -61072,7 +61074,9 @@
    "canvas_none": "見た目を変えないチケット（地図の中身だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
-   "ci_wide": [],
+   "ci_wide": [
+    "ci"
+   ],
    "changes": [
     "spec-dependencies.yaml",
     "scripts/ci/g65.d/K-1321.txt"
@@ -61106,7 +61110,7 @@
    "assignee": "実装",
    "due": "2026-11-30",
    "estimate_hours": "0.4",
-   "estimate_basis": "実測なし・仮。直すのは contract.mjs の check の 3 か所（既定の比べる元・比べる元の版の有無の確かめ・読み込みの上限）と命令の既定 1 か所で 10 分（当てる形は切る段で作業用の写しに当てて試験 001〜006 が緑になるのを確かめた）・試験 7 行と前からの試験 3 本を流す 10 分",
+   "estimate_basis": "実測なし・仮。直すのは contract.mjs の check の 4 か所（既定の比べる元・比べる元の版の有無の確かめ・道の有無と読めないときの赤・読み込みの上限）と命令の既定 1 か所で 10 分（当てる形は切る段で作業用の写しに当てて試験 001〜006・008 が緑になるのを確かめた）・試験 8 行と前からの試験 3 本を流す 10 分",
    "decisions": [
     "D-128.125",
     "D-128.143",
@@ -61120,35 +61124,96 @@
     "scripts/ci/k1322_contract_base_test.py"
    ],
    "carry": [],
-   "depends_on": [],
+   "depends_on": [
+    "K-1323"
+   ],
    "acts": [],
    "screens": [],
    "canvas": [],
    "canvas_none": "見た目を変えないチケット（検査の道具の中身だけ）。正の絵の組は持たない",
    "apis": [],
    "affects": [],
-   "ci_wide": [],
+   "ci_wide": [
+    "ci"
+   ],
    "changes": [
     "scripts/ci/contract.mjs",
     "scripts/ci/g65.d/K-1322.txt"
    ],
    "flow": "",
    "sections": {
-    "目的": "spec-sync の D で、AD-072-12 の gate `node scripts/ci/contract.mjs check` が「比較元 main」で赤（破壊的変更：`GET /api/v1/audit_events` の応答から `items` が消えた・`DELETE /api/v1/members/{id}` が消えた）。PM の依頼は「元が手元の main の古さか、比べる元の決め方かを、CI の台の比べる元で確かめる」。切る段で確かめた結果、**元は比べる元の決め方と読み方で、この PC だけの話ではない**：\n\n| 確かめたこと | 実測 |\n|---|---|\n| 既定の比べる元 | `check(root, base = \"main\")`・命令は `process.argv[3] ?? \"main\"`。字の `main` の枝を読む |\n| 手元の `main` | 2026-11-01（2f8c62129f）の古い版。本線（claude/modest-lamport-77ue02・b05d95102c）でも `origin/main`（b05d95102c）でもない。そこと比べるので、その後に本線で入った変更が全部「破壊的変更」に出る＝**手元の赤** |\n| 比べる元の読み込み | `execSync(\"git show <base>:08_api/openapi.yaml\")` を node の既定の出力の上限（1 MB）のまま流し、上限を超えると例外（ENOBUFS）を握りつぶして「(比較元なし)」＝**比べずに緑**。本線の openapi.yaml は 1.7 MB で、2026-11-07（44e229171d・K-60）に 1 MB を超えた |\n| CI の台 | CI の記録（.ticket-flow/out の段の CI の static の段）の G11 は 3 回とも `比較元 (比較元なし)`。CI の台の `origin/main`（CI の置き場の main＝b05d95102c）は在るが、読み込みが上限で落ちるので比べていない＝**CI の G11 は 11-07 から何も比べていない** |\n| 上限を上げて比べる元を本線にした場合 | 作業用の写しで `maxBuffer` を上げ、`origin/main` と `ci/main` を比べる元にすると、c/PM-sync の木は「破壊的変更なし」（手元の古い main と比べたときだけ赤） |\n\nだからこの葉は **比べる元の決め方の直しの葉**。K-629 の手順に書くだけでは足りない（CI の G11 は本線の木でも何も比べていない＝検査の穴）：\n\n- 比べる元の既定を本線（`origin/main`）にする（関数の既定と命令の既定）。`check <比べる元>` で替えられるのは今のまま\n- 比べる元の版が無い（git が読めない名前）は赤（`比較元 <名前> が読めない`）。黙って比べずに緑にしない\n- 比べる元の版はあるが openapi.yaml が無いだけなら、今までどおり「(比較元なし)」で比べない（初めて契約を置いた版）\n- 比べる元を読む子プロセスの出力の上限を上げる（256 MB）",
-    "完了の条件": "- [ ] 下の表の 7 行（K1322-G11-001〜007）が緑：`python3 scripts/ci/k1322_contract_base_test.py`\n- [ ] 前からの試験 3 本（下）が替えずに緑（`pnpm -s ci:contract:selftest` を含む）\n- [ ] 手元で `node scripts/ci/contract.mjs check` が `比較元 origin/main` で `OK`（c/PM-sync の木・本線を取り込んだ版）。`python3 scripts/spec-sync/tier_d.py --project-root . --json` の failures に AD-072-12 が無い\n- [ ] G65 の置き場 `scripts/ci/g65.d/K-1322.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義（生成物）に入っている",
-    "前提と制約": "分類: TOOL\n\n- 変えるのは `scripts/ci/contract.mjs` の `check` と命令の行だけ。`gen`・`endpoints`・破壊的変更の見方（消えた口・増えた必須・消えた応答の欄・退役の台帳 `08_api/retired-endpoints.json`）は今のまま\n- CI の定義（G11 の段の `pnpm ci:openapi-diff`）・package.json は変えない。CI の台は `actions/checkout` の `fetch-depth: 0` で `origin/main`（CI の置き場の main）を持つので、既定のままで本線と比べる。**CI の置き場の main が本線と同じであること**が前提（今は同じ：ci/main・ci2・origin とも b05d95102c。PM が本線を進めるたびに置き場の main も進める今の手順のまま）\n- 比べる元の版の有無は `git rev-parse --verify --quiet <base>^{commit}` で見る。無ければ `bad` に `比較元 <base> が読めない（本線の版が無い・名前が違う）。比べずに緑にしない` を足す（字は試験 004 が `比較元` と名前を見る）\n- 比べる元を読む `execSync` に `maxBuffer: 256 * 1024 * 1024`\n- `contract.test.mjs`（自己試験）は比べる元に `\"main\"` を渡しているので変わらない\n- 試験を書いた後は変えない（D-128.125）。実装の前に試験を流して赤を確かめない（D-128.143）",
-    "依存の理由": "- 依存は無い。変えるファイル（contract.mjs・g65.d/K-1322.txt）は、この段のほかの葉と重ならない\n\n```search\ngit grep -n \"contract.mjs check\\|ci:openapi-diff\" -- .github package.json skill-pipeline.yaml spec-dependencies.yaml\n5\n```\n\n（5 件：CI の定義の G11・package.json の `ci:openapi-diff`・skill-pipeline.yaml の S07 の done_when・地図の AD-072-12 の gate・地図の layer_checks の `08_api` の行の check。どれも比べる元を渡さず既定を使う＝この葉の直しで本線と比べるようになる。字は変えない）",
-    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 既定の比べる元 | `scripts/ci/contract.mjs`：`export function check(root = ROOT, base = \"origin/main\")`・命令の行の `process.argv[3] ?? \"origin/main\"` |\n| 比べる元の版の有無 | `check` の中、`git show` の前に `git rev-parse --verify --quiet ${base}^{commit}`。読めなければ `bad.push(...)` して比べない |\n| 読み込みの上限 | 比べる元を読む `execSync` の選択肢に `maxBuffer: 256 * 1024 * 1024` |\n| G65 の置き場 | 新しい `scripts/ci/g65.d/K-1322.txt` に 1 行 `python3 scripts/ci/k1322_contract_base_test.py`。作り手を流し直す（`python3 scripts/tickets/regen_all.py`） |\n| 使う部品と版 | Node 22・標準の部品だけ（今と同じ） |\n| 目録で探した結果 | 使う：今の `check`・`parsePaths`・退役の台帳。作る：無い。似た物：ほかの検査の `--base-ref \"$CI_BASE\"`（author_gate・stack_gate。比べる元が読めなければ赤の形）。この葉は CI の定義を変えずに既定で本線を読む |",
+    "目的": "spec-sync の D で、AD-072-12 の gate `node scripts/ci/contract.mjs check` が「比較元 main」で赤（破壊的変更：`GET /api/v1/audit_events` の応答から `items` が消えた・`DELETE /api/v1/members/{id}` が消えた）。PM の依頼は「元が手元の main の古さか、比べる元の決め方かを、CI の台の比べる元で確かめる」。切る段で確かめた結果、**元は比べる元の決め方と読み方で、この PC だけの話ではない**：\n\n| 確かめたこと | 実測 |\n|---|---|\n| 既定の比べる元 | `check(root, base = \"main\")`・命令は `process.argv[3] ?? \"main\"`。字の `main` の枝を読む |\n| 手元の `main` | 2026-11-01（2f8c62129f）の古い版。本線（claude/modest-lamport-77ue02・b05d95102c）でも `origin/main`（b05d95102c）でもない。そこと比べるので、その後に本線で入った変更が全部「破壊的変更」に出る＝**手元の赤** |\n| 比べる元の読み込み | `execSync(\"git show <base>:08_api/openapi.yaml\")` を node の既定の出力の上限（1 MB）のまま流し、上限を超えると例外（ENOBUFS）を握りつぶして「(比較元なし)」＝**比べずに緑**。本線の openapi.yaml は 1.7 MB で、2026-11-07（44e229171d・K-60）に 1 MB を超えた |\n| CI の台 | CI の記録（.ticket-flow/out の段の CI の static の段）の G11 は 3 回とも `比較元 (比較元なし)`。CI の台の `origin/main`（CI の置き場の main＝b05d95102c）は在るが、読み込みが上限で落ちるので比べていない＝**CI の G11 は 11-07 から何も比べていない** |\n| 上限を上げて比べる元を本線にした場合 | 作業用の写しで `maxBuffer` を上げ、`origin/main` と `ci/main` を比べる元にすると、c/PM-sync の木は「破壊的変更なし」（手元の古い main と比べたときだけ赤） |\n\nだからこの葉は **比べる元の決め方の直しの葉**。K-629 の手順に書くだけでは足りない（CI の G11 は本線の木でも何も比べていない＝検査の穴）：\n\n- 比べる元の既定を本線（`origin/main`）にする（関数の既定と命令の既定）。`check <比べる元>` で替えられるのは今のまま\n- 比べる元の版が無い（git が読めない名前）は赤（`比較元 <名前> が読めない`）。黙って比べずに緑にしない\n- 比べる元の版はあるが openapi.yaml が無いだけなら、今までどおり「(比較元なし)」で比べない（初めて契約を置いた版）。「無いだけ」は `git show` が落ちたことではなく、**版の木に道が在るか**（`git ls-tree --name-only <base> -- 08_api/openapi.yaml` の出力が空か）で決める\n- 比べる元の版の木に openapi.yaml の道が在るのに `git show` が落ちた（出力の上限・物が欠けた版・浅い取り出し）は赤（`比較元 <base> の 08_api/openapi.yaml が読めない`）。今の `catch { prev = \"\"; }` のように黙って「(比較元なし)」にしない（この葉の元の穴と同じ形を残さない）\n- 比べる元を読む子プロセスの出力の上限を上げる（256 MB）",
+    "完了の条件": "- [ ] 下の表の 8 行（K1322-G11-001〜008）が緑：`python3 scripts/ci/k1322_contract_base_test.py`\n- [ ] 前からの試験 3 本（下）が替えずに緑（`pnpm -s ci:contract:selftest` を含む）\n- [ ] 手元で `node scripts/ci/contract.mjs check` が `比較元 origin/main` で `OK`（c/PM-sync の木・本線を取り込んだ版）。`python3 scripts/spec-sync/tier_d.py --project-root . --json` の failures に AD-072-12 が無い\n- [ ] G65 の置き場 `scripts/ci/g65.d/K-1322.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義（生成物）に入っている",
+    "前提と制約": "分類: TOOL\n\n- 変えるのは `scripts/ci/contract.mjs` の `check` と命令の行だけ。`gen`・`endpoints`・破壊的変更の見方（消えた口・増えた必須・消えた応答の欄・退役の台帳 `08_api/retired-endpoints.json`）は今のまま\n- CI の定義（G11 の段の `pnpm ci:openapi-diff`）・package.json は変えない。CI の台は `actions/checkout` の `fetch-depth: 0` で `origin/main`（CI の置き場の main）を持つので、既定のままで本線と比べる。**CI の置き場の main が本線と同じであること**が前提（今は同じ：ci/main・ci2・origin とも b05d95102c。PM が本線を進めるたびに置き場の main も進める今の手順のまま）\n- 比べる元の版の有無は `git rev-parse --verify --quiet <base>^{commit}` で見る。無ければ `bad` に `比較元 <base> が読めない（本線の版が無い・名前が違う）。比べずに緑にしない` を足す（字は試験 004 が `比較元` と名前を見る）\n- 版が在れば `git ls-tree --name-only <base> -- 08_api/openapi.yaml` で道の有無を見る。出力が空なら「(比較元なし)」で比べない（試験 005）。道が在れば `git show <base>:08_api/openapi.yaml` で読み、落ちたら `bad` に `比較元 <base> の 08_api/openapi.yaml が読めない（…）。比べずに緑にしない` を足して比べない（字は試験 008 が `比較元` と名前を見る）。答えの `base` は「無いだけ」のときだけ `(比較元なし)`、それ以外は渡した名前\n- 比べる元を読む `execSync` に `maxBuffer: 256 * 1024 * 1024`\n- `contract.test.mjs`（自己試験）は比べる元に `\"main\"` を渡しているので変わらない\n- 試験を書いた後は変えない（D-128.125）。実装の前に試験を流して赤を確かめない（D-128.143）",
+    "依存の理由": "- 依存は K-1323（退役の台帳に 11-07 からの破壊的変更 3 つを根拠つきで書く）。ファイルは重ならない（contract.mjs・g65.d/K-1322.txt）が、台帳に書いてから比べ始める（PM の決め・2026-11-29）。この葉が入ると G11 が本当に比べ始めるので、根拠の無い消えは本線より前の版と比べる回で赤になる\n\n```search\ngit grep -n \"contract.mjs check\\|ci:openapi-diff\" -- .github package.json skill-pipeline.yaml spec-dependencies.yaml\n5\n```\n\n（5 件：CI の定義の G11・package.json の `ci:openapi-diff`・skill-pipeline.yaml の S07 の done_when・地図の AD-072-12 の gate・地図の layer_checks の `08_api` の行の check。どれも比べる元を渡さず既定を使う＝この葉の直しで本線と比べるようになる。字は変えない）",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 既定の比べる元 | `scripts/ci/contract.mjs`：`export function check(root = ROOT, base = \"origin/main\")`・命令の行の `process.argv[3] ?? \"origin/main\"` |\n| 比べる元の版の有無 | `check` の中、`git show` の前に `git rev-parse --verify --quiet ${base}^{commit}`。読めなければ `bad.push(...)` して比べない |\n| 比べる元の道の有無 | 版が在れば `git ls-tree --name-only ${base} -- 08_api/openapi.yaml`。空なら「(比較元なし)」。道が在るのに `git show` が落ちたら `bad` に「比較元 <base> の 08_api/openapi.yaml が読めない…」を足して比べない（`catch { prev = \"\"; }` を消す） |\n| 読み込みの上限 | 比べる元を読む `execSync` の選択肢に `maxBuffer: 256 * 1024 * 1024` |\n| G65 の置き場 | 新しい `scripts/ci/g65.d/K-1322.txt` に 1 行 `python3 scripts/ci/k1322_contract_base_test.py`。作り手を流し直す（`python3 scripts/tickets/regen_all.py`） |\n| 使う部品と版 | Node 22・標準の部品だけ（今と同じ） |\n| 目録で探した結果 | 使う：今の `check`・`parsePaths`・退役の台帳。作る：無い。似た物：ほかの検査の `--base-ref \"$CI_BASE\"`（author_gate・stack_gate。比べる元が読めなければ赤の形）。この葉は CI の定義を変えずに既定で本線を読む |",
     "外に影響する手順": "- なし — git の版を読むだけ。ファイルを書かない・外を呼ばない",
-    "テスト仕様と確認の結果": "`scripts/ci/k1322_contract_base_test.py`（unittest。作りものの git の根（tempfile の中）に 1 MB を超える openapi.yaml を置いて版を作り、`contract.mjs` の `check(root, base)` を node の子プロセスで呼ぶ。行の決まり `scripts/ci/row_rules.mjs` は本物を写す。006 だけ本物の木で命令を流す）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1322-G11-001 | 入力 | 比べる元（1.2 MB の openapi.yaml）から口 `/api/v1/things/{id}` を消した今の版を、比べる元 `trunk` で比べる | `base` が `trunk`・`bad` に `/api/v1/things/{id}` の破壊的変更が在る（大きなファイルでも本当に比べる） |\n| K1322-G11-002 | 入力 | 同じ大きなファイルのまま比べる | `base` が `trunk`・破壊的変更が 0 |\n| K1322-G11-003 | 入口 | 比べる元を渡さない（既定）・作りものの根の `origin/main` が比べる元の版 | `base` が `origin/main`・001 と同じ破壊的変更が出る（既定が本線） |\n| K1322-G11-004 | 失敗 | 比べる元に無い名前 `no-such-branch` | `bad` に `比較元` と `no-such-branch` を持つ行が在る（比べずに緑にしない） |\n| K1322-G11-005 | 対象の状態 | 比べる元の版に openapi.yaml が無い | `base` が `(比較元なし)`・`比較元` の赤は無い（初めて契約を置いた版は比べない） |\n| K1322-G11-006 | 入口 | 本物の木で `node scripts/ci/contract.mjs check`／道具の字 | 出力に `比較元 origin/main` が在り `(比較元なし)` が無い。字に `maxBuffer` が在り、`?? \"main\"` が無い |\n| K1322-G11-007 | 守り | `scripts/ci/g65.d/` を探す | この試験の命令を持つファイルは K-1322.txt のちょうど 1 つ（CI から回る） |\n\n### テストの型の受け（分類 TOOL）\n\n| 型 | どこで受けるか |\n|---|---|\n| TP-TOOL-01 日本語の名前のファイル | K1322-G11-001〜003（作りものの openapi.yaml の中身に日本語を 40 万字入れて 1 MB を超えさせる・UTF-8 で読む）・004（日本語の赤の文） |\n| TP-TOOL-02 検査が何も見ていないのに緑 | K1322-G11-001（大きなファイルで本当に破壊的変更が出る）と 002（出ない）の組・004（比べる元が無いと赤）・006（本物の木で比較元なしにならない） |\n| TP-TOOL-03 容れ物の中と手元で設定・版が違う | K1322-G11-003・006（比べる元を本線の名前 `origin/main` で読む。手元と CI の台のどちらも `origin/main` が本線＝同じ結果。手元の古い `main` の枝を読まない） |\n\nほかの観点：利用者の状態・画面の入口は無い（道具）。",
+    "テスト仕様と確認の結果": "`scripts/ci/k1322_contract_base_test.py`（unittest。作りものの git の根（tempfile の中）に 1 MB を超える openapi.yaml を置いて版を作り、`contract.mjs` の `check(root, base)` を node の子プロセスで呼ぶ。行の決まり `scripts/ci/row_rules.mjs` は本物を写す。006 だけ本物の木で命令を流す）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1322-G11-001 | 入力 | 比べる元（1.2 MB の openapi.yaml）から口 `/api/v1/things/{id}` を消した今の版を、比べる元 `trunk` で比べる | `base` が `trunk`・`bad` に `/api/v1/things/{id}` の破壊的変更が在る（大きなファイルでも本当に比べる） |\n| K1322-G11-002 | 入力 | 同じ大きなファイルのまま比べる | `base` が `trunk`・破壊的変更が 0 |\n| K1322-G11-003 | 入口 | 比べる元を渡さない（既定）・作りものの根の `origin/main` が比べる元の版 | `base` が `origin/main`・001 と同じ破壊的変更が出る（既定が本線） |\n| K1322-G11-004 | 失敗 | 比べる元に無い名前 `no-such-branch` | `bad` に `比較元` と `no-such-branch` を持つ行が在る（比べずに緑にしない） |\n| K1322-G11-005 | 対象の状態 | 比べる元の版に openapi.yaml が無い | `base` が `(比較元なし)`・`比較元` の赤は無い（初めて契約を置いた版は比べない） |\n| K1322-G11-006 | 入口 | 本物の木で `node scripts/ci/contract.mjs check`／道具の字 | 出力に `比較元 origin/main` が在り `(比較元なし)` が無い。字に `maxBuffer` が在り、`?? \"main\"` が無い |\n| K1322-G11-007 | 守り | `scripts/ci/g65.d/` を探す | この試験の命令を持つファイルは K-1322.txt のちょうど 1 つ（CI から回る） |\n| K1322-G11-008 | 失敗 | 作りものの根で、比べる元 `trunk` の openapi.yaml の blob（`git rev-parse trunk:08_api/openapi.yaml` の名前の `.git/objects/<2 字>/<38 字>` の緩い物）を消してから比べる（木は残るので道は在る・`git show` は blob が無くて落ちる） | `bad` に `比較元` と `trunk` を持つ行が在り、`base` は `(比較元なし)` でない（道が在るのに読めない版を黙って比べずに緑にしない・005 と対） |\n\n### テストの型の受け（分類 TOOL）\n\n| 型 | どこで受けるか |\n|---|---|\n| TP-TOOL-01 日本語の名前のファイル | K1322-G11-001〜003（作りものの openapi.yaml の中身に日本語を 40 万字入れて 1 MB を超えさせる・UTF-8 で読む）・004（日本語の赤の文） |\n| TP-TOOL-02 検査が何も見ていないのに緑 | K1322-G11-001（大きなファイルで本当に破壊的変更が出る）と 002（出ない）の組・004（比べる元が無いと赤）・008（道が在るのに読めないと赤）・006（本物の木で比較元なしにならない） |\n| TP-TOOL-03 容れ物の中と手元で設定・版が違う | K1322-G11-003・006（比べる元を本線の名前 `origin/main` で読む。手元と CI の台のどちらも `origin/main` が本線＝同じ結果。手元の古い `main` の枝を読まない） |\n\nほかの観点：利用者の状態・画面の入口は無い（道具）。",
     "前からの試験を替えた所": "切る段の検査（cut_check.py prior）が出した、changes: を使う前からの試験は 2 件。ほかに `contract.mjs` を読み込む自己試験 `scripts/ci/contract.test.mjs`（道の字でなく `./contract.mjs` で読むので prior に出ない）を足して 3 件。どれも替えない。\n\n```search\npython3 scripts/ci/cut_check.py prior --files scripts/ci/contract.mjs\n2\n```\n\n- scripts/ci/ci_lean_test.py: 替えない — 作り手の一覧に `scripts/ci/contract.mjs` の名前が在ることだけを見る（中身を読まない）\n- scripts/ci/contract_shape_test.py: 替えない — 作り手（gen）の出す形を見る。この葉は check だけを変える\n- scripts/ci/contract.test.mjs: 替えない — 比べる元に `\"main\"` を渡して、作りものの git の根の main と比べる。既定を使わないので変わらない（切る段で、直した写しでも同じ答えになる形を確かめた）",
     "速さ（今の値と目標の値）": "画面も口も変えない。G11 は今まで比べていなかったので、比べる元の openapi.yaml（1.7 MB）を読んで比べる分だけ増える（数百ミリ秒）。",
     "成果物": "- `scripts/ci/contract.mjs` の check（既定の比べる元・比べる元の有無・読み込みの上限）・G65 の置き場の 1 行\n- 自己試験 `scripts/ci/k1322_contract_base_test.py`（切る段が書いた）",
-    "決定ログ": "- 2026-11-29 PM の依頼：AD-072-12（contract.mjs check が「比較元 main」で赤）の元を、CI の台の比べる元で確かめる。元が比べる元の決め方なら直しの葉、この PC の手元だけなら K-629 の手順に「本線を比べる元にする」と書く\n- 2026-11-29 切る段の確かめと決め：元は比べる元の決め方（字の main）と読み方（出力の上限で落ちて黙って緑）。CI の G11 は 11-07 から何も比べていない。だから直しの葉にする。CI の定義は変えず、既定を本線（origin/main）にし、比べる元が無いときは赤にする\n- D-128.77：意図して消す口は退役の台帳（retired-endpoints.json）に根拠の決定と理由つきで書く（この葉が本当に比べるようにする検査の決まり）\n- D-128.125：テストはチケットを切る人が書き、実装する人は変えない",
-    "リスクと懸念": "- **G11 が本当に比べ始めると、段の枝が本線から消した口・欄が赤になる**（今まで見えていなかった）。退役の台帳に根拠の決定つきで書けば通る（D-128.77 のとおり）。段の全部の CI で初めて赤になる段が出うる\n- **11-07 から本線に入った破壊的変更は、もう比べる元（本線）の中に在るので、この葉では出ない**。切る段で見つけた 2 件（手元の古い main と比べて出た物）は、退役の台帳に無い：`DELETE /api/v1/members/{id}`（本線の b1c4498040・K-1156 の生成物の作り直しで消えた）・`GET /api/v1/audit_events` の応答の `items`（4707d9342e・K-823 の契約 fuzz の直しで消えた）。意図した変更かは PM が決める（申し送り）\n- CI の置き場の main が本線より古いと、古い版と比べる（手元の古い main と同じ形の赤）。今は同じ版",
-    "申し送り": "- **PM に**：上の 2 件（`DELETE /api/v1/members/{id}` の消え・`GET /api/v1/audit_events` の `items` の消え）が意図した変更なら退役の台帳に根拠の決定つきで書く葉を、意図しないなら戻す葉を切る（この葉の範囲外）\n- **PM に**：手元の `main` の枝（2026-11-01）は使われていない古い枝。消すか本線に合わせるかは PM が決める（この葉の後は contract.mjs も読まない）"
+    "決定ログ": "- 2026-11-29 PM の依頼：AD-072-12（contract.mjs check が「比較元 main」で赤）の元を、CI の台の比べる元で確かめる。元が比べる元の決め方なら直しの葉、この PC の手元だけなら K-629 の手順に「本線を比べる元にする」と書く\n- 2026-11-29 切る段の確かめと決め：元は比べる元の決め方（字の main）と読み方（出力の上限で落ちて黙って緑）。CI の G11 は 11-07 から何も比べていない。だから直しの葉にする。CI の定義は変えず、既定を本線（origin/main）にし、比べる元が無いときは赤にする\n- 2026-11-29 精査の直し：「比較元なし」は道が無いときだけ（ls-tree で決める）。道が在るのに読めないのは赤（行 008 を足した）。依存に K-1323 を足した（PM の決め：台帳に書いてから比べ始める）\n- D-128.77：意図して消す口は退役の台帳（retired-endpoints.json）に根拠の決定と理由つきで書く（この葉が本当に比べるようにする検査の決まり）\n- D-128.125：テストはチケットを切る人が書き、実装する人は変えない",
+    "リスクと懸念": "- **G11 が本当に比べ始めると、段の枝が本線から消した口・欄が赤になる**（今まで見えていなかった）。退役の台帳に根拠の決定つきで書けば通る（D-128.77 のとおり）。段の全部の CI で初めて赤になる段が出うる\n- **11-07 から本線に入った破壊的変更は、もう比べる元（本線）の中に在るので、この葉では出ない**。切る段で見つけた 2 件（手元の古い main と比べて出た物）と同じコミットの 1 件：`DELETE /api/v1/members/{id}`（本線の b1c4498040・D-154.28・K-800 で道を替えた）・`GET /api/v1/audit_events` と `GET /api/v1/guest-groups` の応答の `items`（4707d9342e・K-823 で data を 1 つの形に）。3 つとも意図した変更と確かめ、退役の台帳に書く葉 K-1323 を切って依存にした\n- CI の置き場の main が本線より古いと、古い版と比べる（手元の古い main と同じ形の赤）。今は同じ版",
+    "申し送り": "- （済）上の 2 件は意図した変更と確かめ、退役の台帳に書く葉 K-1323 を切って depends_on に足した（2026-11-29）\n- **PM に**：手元の `main` の枝（2026-11-01）は使われていない古い枝。消すか本線に合わせるかは PM が決める（この葉の後は contract.mjs も読まない）"
    },
    "file": "11_tickets/K-1322.md"
+  },
+  {
+   "id": "K-1323",
+   "title": "G11 が比べていなかった間（2026-11-07〜）に本線で消えた口 1 つと答えの欄 2 つを、意図した変更として退役の台帳（08_api/retired-endpoints.json）に根拠と理由つきで書く（DELETE /api/v1/members/{id}・GET /api/v1/audit_events と GET /api/v1/guest-groups の答えの items・K-1322 の前）",
+   "kind": "タスク",
+   "stage": "未着手",
+   "parent": "K-120",
+   "milestone": "基盤",
+   "area": "CI",
+   "assignee": "実装",
+   "due": "2026-11-30",
+   "estimate_hours": "0.3",
+   "estimate_basis": "実測なし・仮。台帳に 3 行を足す 5 分（行の中身は切る段で決めた・下の実施事項の字のまま）・試験 6 行と前からの試験 12 本を流す 10 分。口・画面・DB は触らない",
+   "decisions": [
+    "D-128.77",
+    "D-154.28",
+    "D-128.125",
+    "D-128.143"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "リポジトリの中の台帳（08_api/retired-endpoints.json）と自己試験だけ。外へ送らない・秘密に触らない・DB に書かない",
+   "tests": [
+    "scripts/ci/k1323_retired_ledger_test.py"
+   ],
+   "carry": [],
+   "depends_on": [],
+   "acts": [],
+   "screens": [],
+   "canvas": [],
+   "canvas_none": "見た目を変えないチケット（台帳の中身だけ）。正の絵の組は持たない",
+   "apis": [],
+   "affects": [],
+   "ci_wide": [
+    "ci"
+   ],
+   "changes": [
+    "08_api/retired-endpoints.json",
+    "scripts/ci/g65.d/K-1323.txt"
+   ],
+   "flow": "",
+   "sections": {
+    "目的": "K-1322 の切る段で、手元の古い `main`（2026-11-01）と比べると契約の破壊的変更が 2 件出た。G11 が 11-07 から比べていなかった（K-1322）ので、本線に入るときに誰も見ていない。PM の依頼で、**意図した変更かを調べた**：\n\n| 消えた物 | 本線で消えたコミット | 元の決め | 今の道・形 | 古い形を使う所 | 判断 |\n|---|---|---|---|---|---|\n| `DELETE /api/v1/members/{id}`（operationId removeMember） | b1c4498040（K-1156 の生成物の作り直しで、K-800 の契約の直しが生成物に流れた） | **D-154.28**「removeMember は DELETE から `POST /api/v1/members/:id/remove` にする（DELETE は体を読まず、引き継ぎ先を受けられないため）」・K-800 の実施事項「removeMember の道を変える」 | `POST /api/v1/members/{id}/remove`（removeMember）と `GET /api/v1/members/{id}/remove-preview`（previewMemberRemoval・K-815）。画面は `call(\"removeMember\")`（apps/web/features/F10/member/use-member-remove.ts・ゲストは use-guest-groups.ts）で契約の道を呼ぶ | 画面・Bridge・packages のコードに 0 件（下の search）。古い道の字が残るのは前の進め方の機械生成の資料（07_qa/test-specs/screens・07_tasks・qa-d.test.ts は CHANGED の印で飛ばす）だけで、呼ぶ所ではない | **意図した変更** |\n| `GET /api/v1/audit_events` の答えの `items` | 4707d9342e（K-823：一覧の口でも答えの data が 1 つの形の口＝PAGE_RESULT_OPS を契約に書く） | K-823 の答えの形 `{ entries, next_cursor, scope, scan_capped }`（K-825 の正本）。コミットの説明「口のふるまいは変えていない」＝口はもともと 1 つの形を返していて、契約の書き方（並び）だけが違っていた | data は `$ref: '#/components/schemas/AuditEvents'`（並びでない）。画面は `entries` を読む（apps/web/features/F10/ws/audit-shape.ts） | 0 件（下の search） | **意図した変更**（契約の書き方を口の答えに合わせた） |\n| `GET /api/v1/guest-groups` の答えの `items` | 同じ 4707d9342e（K-876 の listGuestGroups を PAGE_RESULT_OPS に） | K-876 の答えの形 `{ groups }`（K876-API-007・024・025） | data は `$ref: '#/components/schemas/GuestGroups'`。画面は `groups` を読む（use-guest-groups.ts） | 0 件 | **意図した変更**（手元の古い main には listGuestGroups が無かったので赤に出なかったが、同じコミットで同じ形の変更。併せて書く） |\n\n意図しない変更は無かった（戻す葉は要らない）。この葉は 3 つを退役の台帳に根拠（決定 ID）と理由（チケット）つきで書く（D-128.77「意図して消す API は台帳に 1 本ずつ根拠の決定と理由を書く」）。K-1322 の後の G11 は本線と比べるのでこの 3 つは出ないが、台帳に書かないと「なぜ消えたか」が残らず、本線より前の版と比べる回（段の全部の CI の古い比べる元など）で赤になる。",
+    "完了の条件": "- [ ] 下の表の 6 行（K1323-RET-001〜006）が緑：`python3 scripts/ci/k1323_retired_ledger_test.py`\n- [ ] 前からの試験 12 本（下・prior の 11 本と F5/checks-retire.test.ts）が替えずに緑\n- [ ] 手元で、K-1322 が入った木で `node scripts/ci/contract.mjs check b1c4498040^` の破壊的変更に、この 3 つが出ない（ほかの行は比べる元が古いために出る物で、この葉は見ない。結果を作る段の報告に貼る）\n- [ ] G65 の置き場 `scripts/ci/g65.d/K-1323.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義（生成物）に入っている",
+    "前提と制約": "分類: TOOL\n\n- 足す行の形は今の台帳と同じ（`method`・`path`・`decision`・`reason`。欄だけ消えた物は `field` を足す＝contract.mjs の `retiredHit` が `field` を読む）。台帳の最後に 3 行足す。書き方は今のファイルと同じ（`ensure_ascii=False`・字下げ 1・最後に改行）。ほかの行は変えない\n- `audit_events`・`guest-groups` の根拠の決定は **D-128.77**（台帳に書く決まりそのもの）。答えの形を決めた決定の ID は決定ログに無い（K-823・K-876 のチケットの中の形で決めた）ので、理由に K-823・K-876 を名指す。新しい決定を決定ログに足すのはこの葉の外（決める人への質問は無し：PM の判断の範囲・下の決定ログ）\n- `DELETE /api/v1/members/{id}` の根拠は D-154.28・理由に K-800 と新しい道を書く\n- 古い形の字が残る前の進め方の資料（07_qa/test-specs/screens/account.md・account-close.md・07_tasks/tickets.json ほか）は直さない（機械生成の古い資料で、qa-d.test.ts は CHANGED の印で飛ばす）\n- 試験を書いた後は変えない（D-128.125）。実装の前に試験を流して赤を確かめない（D-128.143）",
+    "依存の理由": "- 依存は無い。変えるのは台帳の最後の 3 行だけ。K-1322 がこの葉に依存する（台帳に書いてから比べ始める・PM の決め）\n\n```search\ngit grep -nE \"DELETE[^\\n]{0,40}/api/v1/members/|/api/v1/members/[^\\n]{0,60}DELETE|(listAuditEvents|listGuestGroups)[^\\n]{0,120}\\.items\\b\" -- apps/web/features apps/web/lib apps/web/components apps/bridge/src 'packages/*/src' ':!*.generated.*' ':!*/api/v1/ops/members/*'\n0\n```\n\n（画面・Bridge・packages のコードで、古い道を呼ぶ所・答えを並びとして読む所は 0 件。`/api/v1/ops/members/` は運営の別の口）\n\n```search\ngit grep -n \"operationId: removeMember\" -- 08_api/openapi.yaml\n1\n```",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 外す口の行 | `08_api/retired-endpoints.json` の `retired` の最後に `{\"method\": \"DELETE\", \"path\": \"/api/v1/members/{id}\", \"decision\": \"D-154.28\", \"reason\": \"外す口の道を POST /api/v1/members/{id}/remove に替えた（DELETE は体を読まず引き継ぎ先を受けられない・K-800）\"}` |\n| 記録の答えの欄 | `{\"method\": \"GET\", \"path\": \"/api/v1/audit_events\", \"field\": \"items\", \"decision\": \"D-128.77\", \"reason\": \"一覧の口の答えの data を並びでなく 1 つの形（entries・next_cursor・scope・scan_capped）にした（K-823・契約の書き方を口の答えに合わせた）\"}` |\n| ゲストのグループの答えの欄 | `{\"method\": \"GET\", \"path\": \"/api/v1/guest-groups\", \"field\": \"items\", \"decision\": \"D-128.77\", \"reason\": \"一覧の口の答えの data を並びでなく 1 つの形（groups）にした（K-823 の PAGE_RESULT_OPS・K-876 の口・契約の書き方を口の答えに合わせた）\"}` |\n| G65 の置き場 | 新しい `scripts/ci/g65.d/K-1323.txt` に 1 行 `python3 scripts/ci/k1323_retired_ledger_test.py`。作り手を流し直す（`python3 scripts/tickets/regen_all.py`） |\n| 目録で探した結果 | 使う：今の台帳の形・contract.mjs の `loadRetired`・`retiredHit`（field の行）。作る：3 行。似た物：なし |",
+    "外に影響する手順": "- なし — 台帳の 3 行と自己試験だけ",
+    "テスト仕様と確認の結果": "`scripts/ci/k1323_retired_ledger_test.py`（unittest。本物の台帳・openapi.yaml を読み、contract.mjs の loadRetired を node の子プロセスで呼ぶ。コードの古い形は git grep で探す）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1323-RET-001 | 対象の状態 | `DELETE /api/v1/members/{id}` の行／今の openapi.yaml | 行がちょうど 1 つ・根拠 `D-154.28`・理由に `/api/v1/members/{id}/remove` と `K-800`。openapi の `/api/v1/members/{id}` に delete が無く、`/api/v1/members/{id}/remove` が `operationId: removeMember` を持つ |\n| K1323-RET-002 | 対象の状態 | `GET /api/v1/audit_events` の `items` の行／今の openapi.yaml | 行がちょうど 1 つ（field `items`）・根拠 `D-128.77`・理由に `K-823`。200 の data が `$ref: '#/components/schemas/AuditEvents'`（並びでない） |\n| K1323-RET-003 | 対象の状態 | `GET /api/v1/guest-groups` の `items` の行／今の openapi.yaml | 行がちょうど 1 つ・根拠 `D-128.77`・理由に `K-823`。data が `$ref: '#/components/schemas/GuestGroups'` |\n| K1323-RET-004 | 守り | contract.mjs の `loadRetired(本物の根)` | `invalid` が空（どの行も根拠の決定が決定ログに在り理由が空でない）・`rows` に 3 つが（道・方法・欄の組で）在る |\n| K1323-RET-005 | 守り | 画面・Bridge・packages のコードを git grep | 古い道を DELETE で呼ぶ所・記録とゲストのグループの答えを `.items` で読む所が 0 件（運営の `/api/v1/ops/members/` は除く） |\n| K1323-RET-006 | 守り | `scripts/ci/g65.d/` を探す | この試験の命令を持つファイルは K-1323.txt のちょうど 1 つ（CI から回る） |\n\n### テストの型の受け（分類 TOOL）\n\n| 型 | どこで受けるか |\n|---|---|\n| TP-TOOL-01 日本語の名前のファイル | K1323-RET-001〜004（台帳の日本語の理由・決定ログ `決定ログ_進行中.md` の日本語を loadRetired が読む） |\n| TP-TOOL-02 検査が何も見ていないのに緑 | K1323-RET-004（contract.mjs が本当に使える行として読む＝根拠が決定ログに無ければ invalid）・001〜003（台帳と今の契約の両方を見る） |\n| TP-TOOL-03 容れ物の中と手元で設定・版が違う | 要らない：読むのはリポジトリの中の台帳・契約・決定ログだけで、手元と CI の台で同じ |\n\nほかの観点：利用者の状態・画面の入口は無い（台帳）。",
+    "前からの試験を替えた所": "切る段の検査（cut_check.py prior）が出した、changes: を使う前からの試験は 11 件（ほかに prior に出ない読み手 3 つを下に足した）。どれも替えない（切る段で 3 行を仮に足して、この葉の試験 001〜005 が緑になることを確かめた。前からの試験は自分の決定の行だけを数える）。\n\n```search\npython3 scripts/ci/cut_check.py prior --files 08_api/retired-endpoints.json\n11\n```\n\n- apps/api/test/features/F11/acceptances-retire.test.ts: 替えない — 根拠 D-155.44 の 4 行だけを数える\n- apps/api/test/features/F11/clients-retire.test.ts: 替えない — 根拠 D-155.35 の 12 行だけを数える\n- apps/api/test/features/F12/kind-template-updates.test.ts: 替えない — makeKindTemplateFromTicket と D-156.20 の字が在るかだけを見る\n- apps/api/test/features/F4/work-type-retire.test.ts: 替えない — 自分の口と listClassAxes の行だけを見る\n- apps/api/test/features/F9/knowledge-old-retire.test.ts: 替えない — 根拠 D-152.9 の 23 行だけを数える\n- apps/api/test/features/F9/memory-retire.test.ts: 替えない — 根拠 D-152.20 の 5 つの組だけを見る\n- apps/api/test/features/F9/rules-work-types-retire.test.ts: 替えない — 根拠 D-152.20 の 29 行だけを数える\n- apps/api/test/features/F9/shape-learning-retire.test.ts: 替えない — 根拠 D-152.20 の 9 行だけを見る\n- apps/api/test/qa-d.test.ts: 替えない — 台帳の道と方法で「契約から外した口」を飛ばす。`DELETE /api/v1/members/:id` は前から CHANGED で飛ばしていて、台帳の行が増えても飛ばす（決定の印の字が D-154.28 に替わるだけ）。欄の行（audit_events・guest-groups）は口が契約に在るので飛ばさない（今のまま）\n- scripts/ci/contract.test.mjs: 替えない — 作りものの根の自分の台帳を読む（本物の台帳を読まない）\n- scripts/ci/k948_inquiry_contract_test.py: 替えない — 問い合わせの書き出しの口の行だけを探す\n\n道の字で台帳を読むが prior に出ない物（`git grep -ln \"retired-endpoints\" -- apps scripts 05_flow packages ':!*.md'` で全部出して 1 件ずつ見た）：\n\n- apps/api/test/features/F5/checks-retire.test.ts: 替えない — 自分の 3 口（D-150.39・D-150.40・D-153.33）の行だけを方法と道で探す\n- scripts/ci/f12_contract_kit.py（k1004〜k1006・k948 の試験が読む部品）: 替えない — `retired(method, path)` は欄（field）を見ずに最初の行を返すが、呼ぶのは k948 の `POST` の書き出しの口だけで、この葉の 3 行（DELETE の members・GET の audit_events と guest-groups）を引く呼び出しは無い（`git grep -n \"k\\.retired\" -- scripts/ci` が 1 件）\n- 05_flow/build_api.py: 替えない — 注釈で台帳の名前を書くだけで、読まない\n- apps/api/test/qa-d.test.ts の補足：台帳の行を欄を見ずに「方法 道」の鍵にするので `GET /api/v1/audit_events`・`GET /api/v1/guest-groups` も鍵に入るが、飛ばすのは契約に無い口（`!e`・`!ep(k)`）だけで、この 2 口は契約に在るので今のまま流れる",
+    "速さ（今の値と目標の値）": "画面も口も変えない。台帳が 3 行増えるだけ。",
+    "成果物": "- 08_api/retired-endpoints.json の 3 行・G65 の置き場の 1 行\n- 自己試験 `scripts/ci/k1323_retired_ledger_test.py`（切る段が書いた）",
+    "決定ログ": "- 2026-11-29 PM の依頼：破壊的変更 2 件が意図した物かを調べ、意図した物なら退役の台帳に根拠（決定 ID・チケット）つきで書く葉を切って K-1322 の依存に足す。意図しない物は戻す葉にする\n- 2026-11-29 切る段の確かめ：3 つとも意図した変更（D-154.28・K-800／K-823・K-876 の答えの形）。コードに古い形を使う所は 0 件。戻す葉は要らない\n- 2026-11-29 切る段の決め：答えの形の 2 つは、形を決めた決定の ID が決定ログに無いので、根拠を D-128.77（台帳に書く決まり）にし、理由に K-823・K-876 を名指す（PM の判断の範囲。新しい決定を足すかは PM が決める・申し送り）\n- D-128.125：テストはチケットを切る人が書き、実装する人は変えない",
+    "リスクと懸念": "- 根拠を D-128.77 にした 2 行は「決まりに従って台帳に書いた」だけで、答えの形そのものを決めた決定ではない。決定ログに答えの形の決定（例：一覧の口の答えの data を 1 つの形にしてよい口の決め）を足せば、その ID に替えられる",
+    "申し送り": "- **PM に**：答えの形（一覧の口の data を 1 つの形にする PAGE_RESULT_OPS）を決定ログの決定にするかを決める。するなら、その ID でこの 2 行の根拠を替える"
+   },
+   "file": "11_tickets/K-1323.md"
   }
  ]
 }

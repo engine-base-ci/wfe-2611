@@ -11,6 +11,7 @@
 決まり：
   ・比べる元の既定は本線（origin/main）。`check <比べる元>` で替えられる
   ・比べる元の版が無い（git が読めない名前）は赤（黙って比べずに緑にしない）。比べる元の版に openapi.yaml が無いだけなら「比較元なし」で比べない
+  ・「無いだけ」は版の木に道が在るか（git ls-tree）で決める。道が在るのに読めない（git show が落ちる）は赤
   ・大きな openapi.yaml（1 MB を超える）でも比べる
 テストはチケットを切る人が書き、実装する人は変えない（D-128.125）
 """
@@ -114,6 +115,18 @@ class ContractBaseTest(unittest.TestCase):
         hits = [p.name for p in (ROOT / "scripts/ci/g65.d").glob("*.txt")
                 if "k1322_contract_base_test.py" in p.read_text(encoding="utf-8")]
         self.assertEqual(hits, ["K-1322.txt"])
+
+
+    def test_K1322_G11_008_a_base_file_that_exists_but_cannot_be_read_is_red(self) -> None:
+        root = repo(self, YAML)
+        blob = subprocess.run(["git", "rev-parse", "trunk:08_api/openapi.yaml"], cwd=root, capture_output=True, text=True,
+                              check=True).stdout.strip()
+        loose = root / ".git" / "objects" / blob[:2] / blob[2:]
+        self.assertTrue(loose.exists(), "作りものの根の blob が緩い物でない")
+        loose.unlink()
+        r = check(root, "trunk")
+        self.assertNotEqual(r["base"], "(比較元なし)")
+        self.assertTrue(any("比較元" in b and "trunk" in b for b in r["bad"]), r["bad"])
 
 
 if __name__ == "__main__":

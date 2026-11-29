@@ -7525,8 +7525,21 @@ K-1322,契約の破壊的変更の検査（G11・contract.mjs check）が本線�
 
 - 比べる元の既定を本線（`origin/main`）にする（関数の既定と命令の既定）。`check <比べる元>` で替えられるのは今のまま
 - 比べる元の版が無い（git が読めない名前）は赤（`比較元 <名前> が読めない`）。黙って比べずに緑にしない
-- 比べる元の版はあるが openapi.yaml が無いだけなら、今までどおり「(比較元なし)」で比べない（初めて契約を置いた版）
-- 比べる元を読む子プロセスの出力の上限を上げる（256 MB）","- [ ] 下の表の 7 行（K1322-G11-001〜007）が緑：`python3 scripts/ci/k1322_contract_base_test.py`
+- 比べる元の版はあるが openapi.yaml が無いだけなら、今までどおり「(比較元なし)」で比べない（初めて契約を置いた版）。「無いだけ」は `git show` が落ちたことではなく、**版の木に道が在るか**（`git ls-tree --name-only <base> -- 08_api/openapi.yaml` の出力が空か）で決める
+- 比べる元の版の木に openapi.yaml の道が在るのに `git show` が落ちた（出力の上限・物が欠けた版・浅い取り出し）は赤（`比較元 <base> の 08_api/openapi.yaml が読めない`）。今の `catch { prev = """"; }` のように黙って「(比較元なし)」にしない（この葉の元の穴と同じ形を残さない）
+- 比べる元を読む子プロセスの出力の上限を上げる（256 MB）","- [ ] 下の表の 8 行（K1322-G11-001〜008）が緑：`python3 scripts/ci/k1322_contract_base_test.py`
 - [ ] 前からの試験 3 本（下）が替えずに緑（`pnpm -s ci:contract:selftest` を含む）
 - [ ] 手元で `node scripts/ci/contract.mjs check` が `比較元 origin/main` で `OK`（c/PM-sync の木・本線を取り込んだ版）。`python3 scripts/spec-sync/tier_d.py --project-root . --json` の failures に AD-072-12 が無い
 - [ ] G65 の置き場 `scripts/ci/g65.d/K-1322.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義（生成物）に入っている"
+K-1323,G11 が比べていなかった間（2026-11-07〜）に本線で消えた口 1 つと答えの欄 2 つを、意図した変更として退役の台帳（08_api/retired-endpoints.json）に根拠と理由つきで書く（DELETE /api/v1/members/{id}・GET /api/v1/audit_events と GET /api/v1/guest-groups の答えの items・K-1322 の前）,タスク,K-120,未着手,実装,2026-11-30,基盤・CI,"K-1322 の切る段で、手元の古い `main`（2026-11-01）と比べると契約の破壊的変更が 2 件出た。G11 が 11-07 から比べていなかった（K-1322）ので、本線に入るときに誰も見ていない。PM の依頼で、**意図した変更かを調べた**：
+
+| 消えた物 | 本線で消えたコミット | 元の決め | 今の道・形 | 古い形を使う所 | 判断 |
+|---|---|---|---|---|---|
+| `DELETE /api/v1/members/{id}`（operationId removeMember） | b1c4498040（K-1156 の生成物の作り直しで、K-800 の契約の直しが生成物に流れた） | **D-154.28**「removeMember は DELETE から `POST /api/v1/members/:id/remove` にする（DELETE は体を読まず、引き継ぎ先を受けられないため）」・K-800 の実施事項「removeMember の道を変える」 | `POST /api/v1/members/{id}/remove`（removeMember）と `GET /api/v1/members/{id}/remove-preview`（previewMemberRemoval・K-815）。画面は `call(""removeMember"")`（apps/web/features/F10/member/use-member-remove.ts・ゲストは use-guest-groups.ts）で契約の道を呼ぶ | 画面・Bridge・packages のコードに 0 件（下の search）。古い道の字が残るのは前の進め方の機械生成の資料（07_qa/test-specs/screens・07_tasks・qa-d.test.ts は CHANGED の印で飛ばす）だけで、呼ぶ所ではない | **意図した変更** |
+| `GET /api/v1/audit_events` の答えの `items` | 4707d9342e（K-823：一覧の口でも答えの data が 1 つの形の口＝PAGE_RESULT_OPS を契約に書く） | K-823 の答えの形 `{ entries, next_cursor, scope, scan_capped }`（K-825 の正本）。コミットの説明「口のふるまいは変えていない」＝口はもともと 1 つの形を返していて、契約の書き方（並び）だけが違っていた | data は `$ref: '#/components/schemas/AuditEvents'`（並びでない）。画面は `entries` を読む（apps/web/features/F10/ws/audit-shape.ts） | 0 件（下の search） | **意図した変更**（契約の書き方を口の答えに合わせた） |
+| `GET /api/v1/guest-groups` の答えの `items` | 同じ 4707d9342e（K-876 の listGuestGroups を PAGE_RESULT_OPS に） | K-876 の答えの形 `{ groups }`（K876-API-007・024・025） | data は `$ref: '#/components/schemas/GuestGroups'`。画面は `groups` を読む（use-guest-groups.ts） | 0 件 | **意図した変更**（手元の古い main には listGuestGroups が無かったので赤に出なかったが、同じコミットで同じ形の変更。併せて書く） |
+
+意図しない変更は無かった（戻す葉は要らない）。この葉は 3 つを退役の台帳に根拠（決定 ID）と理由（チケット）つきで書く（D-128.77「意図して消す API は台帳に 1 本ずつ根拠の決定と理由を書く」）。K-1322 の後の G11 は本線と比べるのでこの 3 つは出ないが、台帳に書かないと「なぜ消えたか」が残らず、本線より前の版と比べる回（段の全部の CI の古い比べる元など）で赤になる。","- [ ] 下の表の 6 行（K1323-RET-001〜006）が緑：`python3 scripts/ci/k1323_retired_ledger_test.py`
+- [ ] 前からの試験 12 本（下・prior の 11 本と F5/checks-retire.test.ts）が替えずに緑
+- [ ] 手元で、K-1322 が入った木で `node scripts/ci/contract.mjs check b1c4498040^` の破壊的変更に、この 3 つが出ない（ほかの行は比べる元が古いために出る物で、この葉は見ない。結果を作る段の報告に貼る）
+- [ ] G65 の置き場 `scripts/ci/g65.d/K-1323.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義（生成物）に入っている"

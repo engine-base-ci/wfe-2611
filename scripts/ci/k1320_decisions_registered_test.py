@@ -123,7 +123,7 @@ class RegisteredTest(unittest.TestCase):
             for e in entries(did):
                 dec = str(e.get("decision", ""))
                 self.assertTrue(10 <= len(dec) <= 70, (did, dec))
-                self.assertTrue(summary(did).startswith(dec[:10]), (did, dec))
+                self.assertTrue(summary(did).startswith(dec), (did, dec))
                 self.assertEqual(str(e.get("decided_at")), "正本を見る", did)
                 self.assertEqual(str(e.get("source")), f"01_hearing/決定ログ_進行中.md（{did}）")
 
