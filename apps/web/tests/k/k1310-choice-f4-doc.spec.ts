@@ -37,23 +37,22 @@ const hasMark = (f: string) =>
   new RegExp(`data-choice["']?\\s*[=:]\\s*\\{?\\s*["'\`]${markOf(f)}["'\`]`).test(readFileSync(join(ROOT, f), "utf8"));
 const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-test(`K1310-SRC-001 受け持ちの 10 ファイル（受け持ちの表の K-1310 の物）に、丸・四角の直書き（choice_direct_gate.py の当たり）が 0 か所で、どのファイルも在る`, () => {
-  expect(FILES, "受け持ちの表の K-1310 のファイルの数").toHaveLength(10);
+test(`K1310-SRC-001 受け持ちの 11 ファイル（受け持ちの表の K-1310 の物）に、丸・四角の直書き（choice_direct_gate.py の当たり）が 0 か所で、どのファイルも在る`, () => {
+  expect(FILES, "受け持ちの表の K-1310 のファイルの数").toHaveLength(11);
   for (const f of FILES) expect(existsSync(join(ROOT, f)), f).toBe(true);
   const hits = directIn(FILES.filter((f) => !f.endsWith(".html")));
   expect(hits, `部品を使わずに直に書いている：\n${hits.join("\n")}`).toEqual([]);
 });
 
-test(`K1310-SRC-002 丸・四角を描くファイル（${RENDER.length} 個）は、doc-view-live.tsx（箱を tiptap が描くので部品に包めない・縦は K1310-UI-003 が測る）を除いて、どれも共通の部品（@/components/k の Checkbox・Radio・RadioGroup のどれか）を import して描き（消して直書きを無くしたのではない）、doc-view-live.tsx も含めて全部が自分の印の目印 data-choice="<mark>"（受け持ちの表の mark）を書く`, () => {
+test(`K1310-SRC-002 丸・四角を描くファイル（${RENDER.length} 個）は、受け持ちの表の noparts（部品に包めない訳・10 字より長い）を持つファイルを除いて、どれも共通の部品（@/components/k の Checkbox・Radio・RadioGroup のどれか）を import して描き（消して直書きを無くしたのではない）、noparts のファイルは部品を使っていない（使われなくなった例外は赤）。noparts のファイルも含めて全部が自分の印の目印 data-choice="<mark>"（受け持ちの表の mark）を書く`, () => {
   expect(RENDER.length).toBeGreaterThan(0);
-  // 部品の検査から外すのは doc-view-live.tsx だけ：箱は編集の部品 tiptap の taskItem が自分で描くネイティブの四角で、React の部品に包めない
-  // （チケットの「文書の実施事項の箱」の行）。目印 data-choice は taskItem の設定で li に付けるので下の検査は残し、縦のずれは K1310-UI-003 が測る
-  const NOT_PARTS = new Set(["apps/web/features/F4/doc/editor/doc-view-live.tsx"]);
-  expect(
-    [...NOT_PARTS].filter((f) => !RENDER.includes(f)),
-    "部品の検査から外すファイルが受け持ちの表に無い",
-  ).toEqual([]);
-  const not = RENDER.filter((f) => !NOT_PARTS.has(f) && !usesChoiceParts(f));
+  // 部品の検査から外す例外の台帳は受け持ちの表の noparts（訳つき）。今は tiptap の taskItem が描く箱の 2 つ（読むだけの形と編集の形）
+  const noparts = RENDER.filter((f) => CHOICE_FILES[f]!.noparts !== undefined);
+  for (const f of noparts)
+    expect((CHOICE_FILES[f]!.noparts ?? "").trim().length, `${f} の noparts の訳が短い`).toBeGreaterThan(10);
+  const stale = noparts.filter((f) => usesChoiceParts(f));
+  expect(stale, `部品を使い始めたのに noparts が残っている（例外を消す）：\n${stale.join("\n")}`).toEqual([]);
+  const not = RENDER.filter((f) => !noparts.includes(f) && !usesChoiceParts(f));
   expect(not, `部品を使っていない：\n${not.join("\n")}`).toEqual([]);
   const noMark = RENDER.filter((f) => !hasMark(f));
   expect(noMark, `data-choice の目印が無い：\n${noMark.map((f) => `${f}（${markOf(f)}）`).join("\n")}`).toEqual([]);
@@ -66,30 +65,33 @@ test(`K1310-SRC-003 受け持ちのファイル（注を除く）に、部品に
   }
 });
 
-test(`K1310-UI-003 編集の部品 tiptap の実施事項の箱：/dev/mock/f4v2-editor/f4v2-editor-tools?doc=colortask&mode=read（色のある文書の読む形＝tiptap の読むだけの形）を幅 1440 と 375 で開き（箱が見えた後と幅を替えた後に描き終わりを待つ）、ul[data-type="taskList"] > li ごとに、箱（label の中の input）の縦の真ん中と行の字（li > div）の 1 行目の縦の真ん中の差が 1px 以内。測った箱が 1 個以上（tiptap の箱は label に字が無く、測る関数では字の無い印になって縦を測らないので、この行で測る）`, async ({
-  page,
-}) => {
-  test.setTimeout(600_000);
-  await guard(page);
-  let n = 0;
-  const bad: string[] = [];
-  const st = "/dev/mock/f4v2-editor/f4v2-editor-tools?doc=colortask&mode=read";
-  await open(page, st, 1440);
-  await page.locator('ul[data-type="taskList"] > li').first().waitFor({ state: "visible" });
-  await settled(page, `${st}@1440`);
-  for (const w of [1440, 375]) {
-    if (w === 375) {
-      await page.setViewportSize({ width: 375, height: 812 });
-      await settled(page, `${st}@375`);
+/** tiptap の実施事項の箱を描く頁：読むだけの形（doc-view-live.tsx）と編集の形（extensions.ts の TaskItem・DocEditor） */
+const TASK_PAGES = [
+  "/dev/mock/f4v2-editor/f4v2-editor-tools?doc=colortask&mode=read",
+  "/dev/mock/f4v2-editor/f4v2-editor-tools?doc=colortask&mode=edit",
+];
+for (const st of TASK_PAGES) {
+  test(`K1310-UI-003 編集の部品 tiptap の実施事項の箱（${st.endsWith("read") ? "読むだけの形" : "編集の形"}）：${st} を幅 1440 と 375 で開き（箱が見えた後と幅を替えた後に描き終わりを待つ）、幅ごとに、ul[data-type="taskList"] > li の全部の箱を測って、測った数が li の数と同じで 1 以上、どの箱も label の中の input の縦の真ん中と行の字（li > div）の 1 行目の縦の真ん中の差が 1px 以内。測れない箱（描かれていない・字の 1 行目が取れない）は名前を出して赤（tiptap の箱は label に字が無く、測る関数では字の無い印になって縦を測らないので、この行で測る）`, async ({
+    page,
+  }) => {
+    test.setTimeout(600_000);
+    await guard(page);
+    await open(page, st, 1440);
+    await page.locator('ul[data-type="taskList"] > li').first().waitFor({ state: "visible" });
+    await settled(page, `${st}@1440`);
+    for (const w of [1440, 375]) {
+      if (w === 375) {
+        await page.setViewportSize({ width: 375, height: 812 });
+        await settled(page, `${st}@375`);
+      }
+      await page.evaluate(() => document.fonts.ready);
+      const r = await page.evaluate(taskBoxAlign, CHOICE_ALIGN_LIMIT_PX);
+      expect(r.bad, r.bad.map((b) => `${st}@${w}：${b}`).join("\n")).toEqual([]);
+      expect(r.total, `${st}@${w} に実施事項の箱（ul[data-type="taskList"] > li）が無い`).toBeGreaterThan(0);
+      expect(r.n, `${st}@${w} で測った箱の数が li の数と違う`).toBe(r.total);
     }
-    await page.evaluate(() => document.fonts.ready);
-    const r = await page.evaluate(taskBoxAlign, CHOICE_ALIGN_LIMIT_PX);
-    n += r.n;
-    bad.push(...r.bad.map((b) => `${st}@${w}：${b}`));
-  }
-  expect(bad, bad.join("\n")).toEqual([]);
-  expect(n, "tiptap の実施事項の箱を 1 個も測っていない").toBeGreaterThan(0);
-});
+  });
+}
 
 test(`K1310-UI-001 受け持ちのファイルの測る頁：どのファイルも測る頁を 1 つ以上持つか描かない訳（10 字より長い）を持ち、どの頁もそのファイルに届く（置き場は流れのフォルダから・開発用の頁はその頁のソースから import をたどる・組は fidelity.json の入れた組・頁のソースが在る）。測る頁が 1 つ以上`, () => {
   const none: string[] = [];
