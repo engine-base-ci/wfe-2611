@@ -38,7 +38,10 @@ async function fills(page: Page, root: string) {
 const lonelyK = (page: Page, root: string) =>
   page
     .locator(root)
-    .evaluate((el) => [...el.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent?.trim() === "K").length);
+    .evaluate(
+      (el) =>
+        [...el.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent?.trim() === "K").length,
+    );
 const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -61,7 +64,11 @@ test("K1336-UI-001 /login の頭は積み石の印と名前の線：石 3 つ（
   await expectLogo(page, ".k-auth-logo", NAVY);
 });
 
-test("K1336-UI-002 暗いテーマの /login：上の石はミントのまま・ほかの石と名前は暗いテーマの primary", async ({ page, context, baseURL }) => {
+test("K1336-UI-002 暗いテーマの /login：上の石はミントのまま・ほかの石と名前は暗いテーマの primary", async ({
+  page,
+  context,
+  baseURL,
+}) => {
   await context.addCookies([{ name: "k-theme", value: "dark", url: String(baseURL) }]);
   await openAuth(page, "/login");
   await expectLogo(page, ".k-auth-logo", NAVY_DARK);
@@ -86,7 +93,10 @@ test("K1336-UI-004 運営の /ops（幅 1440）：左のメニューの頭が石
   await expect(page.locator(".k-op-mark")).toHaveCount(0);
 });
 
-test("K1336-UI-005 運営の /ops（幅 375）：上の帯の印が石 3 つの SVG・「K」だけの要素が無い", async ({ page, baseURL }) => {
+test("K1336-UI-005 運営の /ops（幅 375）：上の帯の印が石 3 つの SVG・「K」だけの要素が無い", async ({
+  page,
+  baseURL,
+}) => {
   await mockOps(page);
   await signInOps(page, local(baseURL), "/ops", 375);
   const bar = page.locator("header.k-bar").first();
@@ -112,7 +122,9 @@ for (const w of [320, 768, 1024, 1440]) {
     await mockOps(page);
     await signInOps(page, local(baseURL), "/ops", w);
     expect(await overflowX(page)).toBe(0);
-    const stones = await page.locator(".k-brand-stone:visible").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+    const stones = await page
+      .locator(".k-brand-stone:visible")
+      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
     expect(stones.length).toBeGreaterThanOrEqual(3);
     expect(stones.every((x) => x > 0)).toBe(true);
   });
@@ -145,7 +157,9 @@ test("K1336-UI-008 社内・/tickets：左のメニューのいちばん後ろ�
   await expect(page.locator('nav[aria-label="下のタブ"] .k-brand-stone')).toHaveCount(0);
 });
 
-test("K1336-UI-009 はじめの設定の頭（/onboard/interview・wizard-layout）：印が石 3 つ・上がミント・前の放射の線の印が無い", async ({ page }) => {
+test("K1336-UI-009 はじめの設定の頭（/onboard/interview・wizard-layout）：印が石 3 つ・上がミント・前の放射の線の印が無い", async ({
+  page,
+}) => {
   const u = await signupViaApi();
   await loginAs(page, u.token);
   await bridgeRow(u);
@@ -154,7 +168,10 @@ test("K1336-UI-009 はじめの設定の頭（/onboard/interview・wizard-layout
   const head = page.locator('[data-frame="wizard"] header').first();
   await expect(head).toBeVisible({ timeout: 15_000 });
   const f = await head.evaluate((el) => ({
-    stones: [...el.querySelectorAll(".k-brand-stone")].map((s) => ({ top: s.hasAttribute("data-top"), fill: getComputedStyle(s).fill })),
+    stones: [...el.querySelectorAll(".k-brand-stone")].map((s) => ({
+      top: s.hasAttribute("data-top"),
+      fill: getComputedStyle(s).fill,
+    })),
     radial: el.querySelectorAll('path[d^="M12 12 3 5"]').length,
   }));
   expect(f.stones).toHaveLength(3);
