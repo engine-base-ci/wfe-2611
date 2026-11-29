@@ -30,17 +30,15 @@
   display: inline-flex;
   gap: var(--k-s-xs);
 }
-.k-f10d-seg button {
+.k-f10d-seg > .k-choice {
   min-height: var(--k-s-xl);
   padding: 0 var(--k-s-md);
   border: var(--k-c-dialog-group-border);
   border-radius: var(--k-r-md);
   background: var(--k-card);
   color: var(--k-on-surface);
-  font: inherit;
-  cursor: pointer;
 }
-.k-f10d-seg button[aria-checked="true"] {
+.k-f10d-seg > .k-choice:has(:checked) {
   border-color: var(--k-primary);
   background: var(--k-primary);
   color: var(--k-on-primary);

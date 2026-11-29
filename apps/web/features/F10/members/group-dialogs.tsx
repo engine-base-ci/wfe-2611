@@ -3,9 +3,10 @@
 //   前の形（old/段10-v1 の F9/groups）の小窓を写して直した版（言葉は「グループ」・つかんで動かす部品には頼らず「上へ・下へ」のボタンで）。
 //   キャンバス EdGroup（グループを足す）。直す・並びを替える・層を直す・入力の誤り・口が断った は絵が無いので、画面に出る文は「仮」。
 //   値は props で受け取って描くだけ。欄は readOnly か値つき・押す関数は渡さない（モック）。入れ物は任意の on*・layers・people・busy を渡して動かす（K-805）
+import { useId } from "react";
 import type React from "react";
 import { ChevronDown, ChevronUp, GripVertical, X } from "lucide-react";
-import { Button, Dialog, NoticeBox, Select, TextField } from "@/components/k";
+import { Button, Dialog, NoticeBox, Radio, RadioGroup, Select, TextField } from "@/components/k";
 import "@/features/F10/invite/invite.css";
 import "./groups.css";
 
@@ -45,26 +46,28 @@ export interface GroupFormErrors {
 }
 
 function Swatches({ tone, onTone }: { tone: GroupTone; onTone?: ((t: GroupTone) => void) | undefined }) {
+  // 色の札（PM の決め 案 A）：札の中に字の無い丸（部品の Radio）を札全体に広げて一番上に置き、押す的は丸。
+  //   ✓ と枠は札の label の側で groups.css が :has(:checked) で描く。onTone が無いとき（置き場）は値のまま変わらない
+  const name = useId();
   return (
     <div className="k-f10m-field">
-      <span className="k-label" id="grp-tone-label">
+      <span className="k-label" aria-hidden="true">
         色
       </span>
-      <div className="k-f10m-swatches" role="radiogroup" aria-labelledby="grp-tone-label">
+      <RadioGroup
+        legend="色"
+        hideLegend
+        name={name}
+        className="k-f10m-swatches"
+        value={tone}
+        onValueChange={onTone ? (v) => onTone(SWATCHES.find((s) => s.tone === v)?.tone ?? tone) : undefined}
+      >
         {SWATCHES.map((s) => (
-          <button
-            key={s.tone}
-            type="button"
-            role="radio"
-            className="k-f10m-swatch"
-            data-tone={s.tone}
-            aria-checked={s.tone === tone}
-            aria-label={s.label}
-            title={s.label}
-            onClick={onTone ? () => onTone(s.tone) : undefined}
-          />
+          <label key={s.tone} className="k-f10m-swatch" data-tone={s.tone} title={s.label}>
+            <Radio value={s.tone} aria-label={s.label} data-choice="f10-group" />
+          </label>
         ))}
-      </div>
+      </RadioGroup>
     </div>
   );
 }
