@@ -1,4 +1,5 @@
 // K-211「ログインしていない人の箱（AuthFrame）の中の『…しています…』を、箱の真ん中にそろえる」の画面の試験（実 Chrome・実装より先に積む）。
+//   K-1337（2026-11-29）：印は積み石の部品（.k-brand-loading・24px）に替えた。中心と並びの期待は同じ
 //   決める人の指摘（2026-11-15・staging の写し）：/verify-email の確定中、見出し「確認しています」は真ん中なのに、回る印と文が箱の左に寄っている。
 //   同じ形（AuthFrame の箱の中の読み込み中の表示）は 3 か所：メールの確認の確定中・規約の同意し直しの「確かめています…」「今の版を読んでいます…」。
 //   位置は目で見ずに数で測る（getBoundingClientRect と、文の字の範囲＝Range）。口は網の手前（page.route）で答えを返さずに止め、読み込み中のままにする。
@@ -87,7 +88,7 @@ interface Measure {
 /** 回る印の動きを試験の中だけで止める（製品は変えない）。回っている途中の印は傾いた四角の外枠で測られ、
  *  左右の端が最大 2.7px ずれ、幅と高さも角度しだいで同じに見える。どの行も止めてから測る（精査の指摘） */
 async function stopSpin(page: Page) {
-  await page.addStyleTag({ content: ".k-spin { animation: none !important; }" });
+  await page.addStyleTag({ content: ".k-brand-loading-stone { animation: none !important; }" });
 }
 
 /** 箱の中の読み込み中の表示を数で測る（回る印の動きは止めてから）。文は字の範囲（Range）で測る（要素の幅が広がっても字の位置で見る） */
@@ -97,7 +98,7 @@ async function measure(page: Page, label: string): Promise<Measure> {
     const card = document.querySelector(".k-auth-card");
     const h1 = card?.querySelector("h1");
     const box = card?.querySelector('[data-state="loading"]');
-    const spin = box?.querySelector(".k-spin");
+    const spin = box?.querySelector(".k-brand-loading");
     const span = [...(box?.querySelectorAll("span") ?? [])].find((s) => s.textContent === text);
     if (!card || !h1 || !box || !spin || !span)
       throw new Error("箱・見出し・読み込み中の表示・回る印・文のどれかが無い");
@@ -190,7 +191,7 @@ test("K211-UI-005 文字を大きくした人（文が 2 行に折れる）・�
 }) => {
   await openVerifyChecking(page, 320);
   // 利用者が文字を大きくしている形を、試験の中だけで作る（製品のコードは変えない）。字が大きいと 1 行に収まらない
-  await page.addStyleTag({ content: '.k-auth-card [data-state="loading"] span:not(.k-spin) { font-size: 34px; }' });
+  await page.addStyleTag({ content: '.k-auth-card [data-state="loading"] span { font-size: 34px; }' });
   const m = await measure(page, LABEL.verify);
   expect(m.lines.length, "文が 2 行以上に折れている").toBeGreaterThanOrEqual(2);
   for (const [i, ln] of m.lines.entries()) {
@@ -247,7 +248,7 @@ test("K211-UI-009 箱の外の読み込み中は今のまま（部品の既定�
   const sample = page.locator('[data-sample="loading"]');
   await expect(sample.getByText("読み込んでいます…", { exact: true })).toBeVisible();
   const gap = await sample.evaluate((el) => {
-    const spin = el.querySelector(".k-spin");
+    const spin = el.querySelector(".k-brand-loading");
     if (!spin) throw new Error("回る印が無い");
     return spin.getBoundingClientRect().left - el.getBoundingClientRect().left;
   });

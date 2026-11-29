@@ -288,7 +288,7 @@ test("K255-UI-009 ログイン中か確かめている間（D-144.8）：枠と�
   await expect(st).toContainText("確かめています…");
   expect(await st.evaluate((e) => getComputedStyle(e).fontSize)).toBe("13px");
   expect(await st.evaluate((e) => getComputedStyle(e).color)).toBe(MUTED);
-  expect(Math.round((await st.locator(".k-spin").boundingBox())!.width)).toBe(16);
+  expect(Math.round((await st.locator(".k-brand-loading").boundingBox())!.width)).toBe(24); // K-1337：印は積み石の部品
 });
 
 test("K255-UI-010 空のまま「次へ」：ブラウザの吹き出しで止まらず（form は noValidate）、自前の理由が欄の下に出て、登録の口は呼ばない", async ({
