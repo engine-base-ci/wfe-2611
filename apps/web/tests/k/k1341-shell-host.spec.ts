@@ -545,7 +545,17 @@ test("K1341-UI-022 幅 1440：/approvals で左のメニューの保存した条
 
 /** /tickets を空の一覧で開き、一覧の口（GET /api/v1/tickets の一覧）を数える。made を true にした後の答えは作った 1 件 */
 async function openCountingList(page: Page) {
-  const st = { made: false, calls: 0 };
+  const st = { made: false, calls: 0, inflight: 0 };
+  // 流れている口（/api/）の数。0 になってから一覧の口の数を見る（同じ文書の中の移りでは networkidle が待ちにならない）
+  const isApi = (u: string) => new URL(u).pathname.startsWith("/api/");
+  page.on("request", (r) => {
+    if (isApi(r.url())) st.inflight += 1;
+  });
+  const done = (r: { url(): string }) => {
+    if (isApi(r.url())) st.inflight -= 1;
+  };
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
   await mockList(page, {
     list: () => {
       st.calls += 1;
@@ -578,7 +588,7 @@ test("K1341-UI-023 /tickets で左のメニューの［チケットを作る］�
   await page.waitForURL((u) => u.pathname === "/tickets" && !u.searchParams.has("new"));
   await expect(page.getByRole("region", { name: "チケットを作る", exact: true })).toHaveCount(0);
   await expect(page.locator("#k-main")).toContainText("作った 1 件");
-  await page.waitForLoadState("networkidle");
+  await expect.poll(() => st.inflight).toBe(0);
   expect(st.calls).toBe(1);
 });
 
@@ -592,6 +602,6 @@ test("K1341-UI-024 /tickets で左のメニューの［チケットを作る］�
   await page.getByRole("button", { name: "下書きのまま閉じる", exact: true }).click();
   await expect(page.getByRole("region", { name: "チケットを作る", exact: true })).toHaveCount(0);
   await expect(page.locator("#k-main")).toContainText("作った 1 件");
-  await page.waitForLoadState("networkidle");
+  await expect.poll(() => st.inflight).toBe(0);
   expect(st.calls).toBe(1);
 });
