@@ -6,7 +6,7 @@
 //   make({ maintenance_from: at(3600), maintenance_to: at(7200) }) の at が呼ぶたびに Date.now() を読み、2 つが 1 ms ずれる。
 // 止める決まり：時刻を返す道具（矢印の式の本体が Date.now()・new Date(…)・new Intl.DateTimeFormat… で始まる・3 項の枝のどれかが new Date(…)）を、
 //   1 つの文で 2 回以上、時計の元（道具の最後の引数）を渡さずに呼ぶ形を赤にする。直しは道具に時計の元の引数（既定 Date.now()）を足し、
-//   文の前に const clock = Date.now() を 1 回読んで、その文の呼びに全部 clock を渡す（期待は変えない）。
+//   文の前に時計を 1 回読んで（const t0 = Date.now() など）、その文の呼びに全部渡す（期待は変えない）。
 // 限り：(1) 文を ; で分けて読む（文の中の矢印の本体も同じ文に数える）(2) 時刻でなく物（行・頭の欄）を返す道具は数えない
 //   (3) 2 つの文に分けて読む形（const a = at(1); const b = at(2);）は数えない（精査が読む）
 //   (4) 日付だけを返す道具（….slice(0, 10)・Intl.DateTimeFormat）は数えない：日本の 0 時をまたぐずれは、文をまたいで比べる形が多く
@@ -125,12 +125,13 @@ describe("K-1358 時刻は 1 つの文で 1 回だけ読む", () => {
     expect(hits.map((h) => `${h.file}:${h.line} ${h.name}×${h.calls}`)).toEqual([]);
   });
 
-  it("K1358-CLK-004 直した形：揺れた K997-J-007 の文は時計を 1 回だけ読む（const clock = Date.now() を渡す）。期待（from と to の差が 3,600,000 ms）は前のまま", () => {
+  it("K1358-CLK-004 直した形：揺れた K997-J-007 の文は時計を 1 回だけ読み（const t0 = Date.now() を渡す・K-1324 が本線で入れた形）、道具の時計の元は既定 Date.now() の引数か、渡すだけの引数。期待（from と to の差が 3,600,000 ms）は前のまま", () => {
     const src = readFileSync(join(ROOT, "apps/api/test/features/F12/flow-notice-band.test.ts"), "utf8");
     const j7 = src.slice(src.indexOf('it("K997-J-007'), src.indexOf('it("K997-J-008'));
-    expect(j7).toMatch(/const clock = Date\.now\(\);/);
-    expect(j7).toMatch(/maintenance_from: at\(3600, clock\)/);
-    expect(j7).toMatch(/maintenance_to: at\(7200, clock\)/);
+    expect(j7).toMatch(
+      /const (\w+) = Date\.now\(\);[\s\S]*maintenance_from: at\(3600, \1\)[\s\S]*maintenance_to: at\(7200, \1\)/,
+    );
     expect(j7).toContain(".toBe(3_600_000)");
+    expect(scanClock("flow-notice-band.test.ts", src)).toEqual([]);
   });
 });

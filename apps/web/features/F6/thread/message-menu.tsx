@@ -4,7 +4,7 @@
 //   直すのはその場（書き込みの箱が直す欄に替わる）。やめる・Esc は口を呼ばずに元の形へ。空白だけなら「直す」を押せない。直す欄でも @ の候補（K-393 の use-mention.ts）。
 //   消すは確かめの小窓を通す。残る 1 行の名前は呼ばれ方（自分の物は書いた人・マネージャーのときの自分は見られる人の自分の行）。/me の表示名（ticket.me）は使わない。
 //   ☆ は答えを待たずに替え、失敗したら元に戻してパネルに知らせる
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Callout, Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/k";
 import type { SlotTicket } from "@/features/F4/create-ticket/detail-slots";
 import { callNameOf, mentionIds } from "./mention";
@@ -52,14 +52,12 @@ export function MessageMenu({ ticket, item, post, people, onQuote, decideSlot }:
   const [confirming, setConfirming] = useState(false);
 
   // 直す欄を開いたら欄に焦点（打つ所は字の終わり）
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!editing) return;
-    requestAnimationFrame(() => {
-      const el = boxRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(el.value.length, el.value.length);
-    });
+    const el = boxRef.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
   }, [editing]);
   // @ の候補を入れた後の打つ所
   useEffect(() => {

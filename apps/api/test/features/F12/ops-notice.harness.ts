@@ -101,14 +101,15 @@ export async function startOpsNotices(prefix: string, hookFiles: readonly string
     await (loading ??= load());
     return base(method, path, o);
   };
-  const at = (sec: number | null | undefined, clock = Date.now()) =>
-    sec === null || sec === undefined ? null : new Date(clock + sec * 1000).toISOString();
+  // 1 つの行の時刻はどれも同じ基準の時刻から作る（別々に Date.now() を呼ぶと間で 1ms 進み、始まりと終わりの差がずれる・K-1324）
+  const at = (sec: number | null | undefined, base: number) =>
+    sec === null || sec === undefined ? null : new Date(base + sec * 1000).toISOString();
   const planId: OpsNotices["planId"] = async (key) =>
     (await t.row<{ id: string }>("select id from plans where tenant_id = $1 and key = $2", [OPS_TENANT, key]))!.id;
   const notice: OpsNotices["notice"] = async (o = {}) => {
     const id = randomUUID();
+    const t0 = Date.now();
     const plans = o.planKeys ? await Promise.all(o.planKeys.map((k) => planId(k))) : null;
-    const clock = Date.now(); // 出す時刻・メンテの始まりと終わりを 1 回の時計の読みから作る（K-1358）
     await t.f.admin.query(
       `insert into notices (id, tenant_id, kind_id, title, body, state, publish_at, placements, target_plan_ids,
                             target_tenant_ids, maintenance_from, maintenance_to, impact, created_by, deleted_at)
@@ -120,12 +121,12 @@ export async function startOpsNotices(prefix: string, hookFiles: readonly string
         `${t.run} ${o.title ?? "お知らせ"}`,
         o.body ?? "本文",
         o.state ?? "draft",
-        at(o.publishIn === undefined ? null : o.publishIn, clock),
+        at(o.publishIn === undefined ? null : o.publishIn, t0),
         [...(o.placements ?? ["list"])],
         plans,
         o.tenantIds ? [...o.tenantIds] : null,
-        o.maintenance ? at(o.maintenance.fromIn, clock) : null,
-        o.maintenance ? at(o.maintenance.toIn, clock) : null,
+        o.maintenance ? at(o.maintenance.fromIn, t0) : null,
+        o.maintenance ? at(o.maintenance.toIn, t0) : null,
         o.impact ?? null,
         o.by ? o.by.id : null,
         o.deleted ? new Date().toISOString() : null,

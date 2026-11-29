@@ -313,6 +313,8 @@ test("K743-UI-014 画面：キーボードだけで、Tab で「自分で直す�
 }) => {
   await mockEdit(page);
   await openTicket(page);
+  // focus() は押せる形を待たない。承認の 1 件の答えが届くまで［自分で直す］は押せない形（K-1352）なので、押せる形を確かめてから焦点を当てる
+  await expect(selfBtn(page)).toBeEnabled();
   await selfBtn(page).focus();
   await page.keyboard.press("Enter");
   await expect(box(page)).toBeFocused();

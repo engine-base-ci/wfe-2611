@@ -27,7 +27,8 @@ afterAll(async () => {
   await t.close();
 });
 
-const at = (sec: number, clock = Date.now()) => new Date(clock + sec * 1000).toISOString();
+// 1 つの体の時刻はどれも同じ基準の時刻から作る（別々に Date.now() を呼ぶと間で 1ms 進み、「同じ時刻」が同じでなくなる・K-1324）
+const at = (sec: number, base: number = Date.now()) => new Date(base + sec * 1000).toISOString();
 const base = (o: Json = {}): Json => ({
   kind: "release",
   title: `${t.run} 作った`,
@@ -81,14 +82,14 @@ describe("K-1014 作る", () => {
   });
 
   it("K1014-API-002 メンテ：時間と影響が入り、出す場所 band と list は DB で banner と list。答えの maintenance は { from, to }", async () => {
-    const clock = Date.now();
+    const t0 = Date.now();
     const { r, b: body } = await create(
       base({
         kind: "maintenance",
         title: `${t.run} メンテ`,
         placements: ["band", "list"],
-        maintenance_from: at(86_400, clock),
-        maintenance_to: at(90_000, clock),
+        maintenance_from: at(86_400, t0),
+        maintenance_to: at(90_000, t0),
         impact: "画面・分身の実行・PC とのつながり",
       }),
     );
@@ -163,9 +164,9 @@ describe("K-1014 作る", () => {
       [7200, 3600],
       [3600, 3600],
     ] as const) {
-      const clock = Date.now();
+      const t0 = Date.now();
       const { r, b: body } = await create(
-        base({ kind: "maintenance", maintenance_from: at(f, clock), maintenance_to: at(to, clock) }),
+        base({ kind: "maintenance", maintenance_from: at(f, t0), maintenance_to: at(to, t0) }),
       );
       expect([r.status, body["code"], isFlat(body)]).toEqual([409, "E-OPS-014", true]);
     }

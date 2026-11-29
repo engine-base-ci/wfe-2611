@@ -67,7 +67,7 @@ stages:
     skill: spec-sync-orchestrator
     title: 仕様間の整合同期（決定を足すたび）
     produces: []
-    done_when: python3 scripts/ci/pipeline-next.py check-spec-sync && python3 scripts/ci/layer_audit.py --run
+    done_when: python3 scripts/spec-sync/spec_sync_record.py check --project-root . && python3 scripts/ci/layer_audit.py --run
     repeat: on_spec_change
   - id: S08
     skill: feature-decomposition
