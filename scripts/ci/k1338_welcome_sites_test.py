@@ -115,7 +115,7 @@ class WelcomeSitesTest(unittest.TestCase):
 
 
     def test_K1338_SITE_006_choke_treats_playwright_configs_as_test_side(self) -> None:
-        """G24b（choke.mjs --test-imports）：playwright の設定（*playwright*.config.*）は試験の側として読む側から外す。製品のファイルが試験の置き場を読めば今までどおり赤。本物の木は 0 件で終わりの値 0"""
+        """G24b（choke.mjs --test-imports）：playwright の設定（*playwright*.config.*）は試験の側として読む側から外し、読む先でも試験の側に数える（同じ 1 つの形）。製品の側（lib・next.config）が試験の置き場か playwright の設定を読めば赤でちょうど 3 件。本物の木は 0 件で終わりの値 0・設計の scope_exclude にも在る"""
         choke = (ROOT / "scripts" / "ci" / "choke.mjs").as_uri()
         with tempfile.TemporaryDirectory() as d:
             root = pathlib.Path(d)
@@ -125,6 +125,8 @@ class WelcomeSitesTest(unittest.TestCase):
                 "apps/web/tests/_lib/welcome-seen.ts": "export const welcomeSeenState = 1;\n",
                 "apps/web/tests/_lib/x.ts": "export const x = 1;\n",
                 "apps/web/lib/a.ts": 'import { x } from "../tests/_lib/x";\nexport const a = x;\n',
+                "apps/web/next.config.ts": 'import { x } from "./tests/_lib/x";\nexport default x;\n',
+                "apps/web/lib/b.ts": 'import s from "../playwright.smoke.config";\nexport const b = s;\n',
             }
             for rel, body in files.items():
                 f = root / rel
@@ -134,8 +136,17 @@ class WelcomeSitesTest(unittest.TestCase):
             r = subprocess.run(["node", "--input-type=module", "-e", js], capture_output=True, text=True, cwd=ROOT)
             self.assertEqual(r.returncode, 0, r.stderr)
             got = json.loads(r.stdout.strip().splitlines()[-1])
-        self.assertEqual(len(got), 1, got)
-        self.assertTrue(got[0].startswith("apps/web/lib/a.ts:1 ../tests/_lib/x"), got)
+        self.assertEqual(
+            sorted(g.split("（")[0] for g in got),
+            [
+                "apps/web/lib/a.ts:1 ../tests/_lib/x",
+                "apps/web/lib/b.ts:1 ../playwright.smoke.config",
+                "apps/web/next.config.ts:1 ./tests/_lib/x",
+            ],
+            got,
+        )
+        cp = json.loads((ROOT / "03_architecture" / "choke-points.json").read_text(encoding="utf-8"))
+        self.assertIn("**/*playwright*.config.*", cp["ci"]["scope_exclude"])
         real = subprocess.run(["node", "scripts/ci/choke.mjs", "--test-imports"], capture_output=True, text=True, cwd=ROOT)
         self.assertEqual(real.returncode, 0, real.stdout + real.stderr)
         self.assertIn("0 件", real.stdout)
