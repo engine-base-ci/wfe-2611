@@ -3,8 +3,7 @@
 //   本物の画面は live（開け閉め・送る・押している間・失敗の知らせ）を渡す（K-898）。渡さなければ下絵の見本
 //   チケットを作る小窓は K-930：選び肢（担当・グループ）と押した結果を props で受けるだけ（口は呼ばない）
 import { useState } from "react";
-import { Badge, Button, Callout, Dialog, Select, TextArea, TextField } from "@/components/k";
-import "../choice.css";
+import { Badge, Button, Callout, Checkbox, Dialog, Select, TextArea, TextField } from "@/components/k";
 import "./requests.css";
 
 const noop = () => undefined;
@@ -262,13 +261,10 @@ function GuestVisible({ group }: { group: string }) {
         <span className="k-label">ゲストに見せる相手</span>
         <ul className="k-f11v-vis" aria-label="見せる相手">
           <li>
-            <label>
-              <input type="checkbox" checked disabled readOnly />
-              <span>
-                {group}
-                <span className="k-f11c-sub-text">依頼を出したゲストのグループ。最初から入っている</span>
-              </span>
-            </label>
+            <Checkbox checked disabled readOnly data-choice="f11-requests">
+              {group}
+              <span className="k-f11c-sub-text">依頼を出したゲストのグループ。最初から入っている</span>
+            </Checkbox>
           </li>
         </ul>
       </div>
@@ -432,13 +428,10 @@ export function CreateTicketDialog({ phase = "input", live }: { phase?: CreatePh
         <span className="k-label">ゲストに見せる相手</span>
         <ul className="k-f11v-vis" aria-label="見せる相手">
           <li>
-            <label>
-              <input type="checkbox" defaultChecked />
-              <span>
-                セイコー株式会社（ゲスト）
-                <span className="k-f11c-sub-text">依頼を出したゲストのグループ。最初から入っている</span>
-              </span>
-            </label>
+            <Checkbox defaultChecked data-choice="f11-requests">
+              セイコー株式会社（ゲスト）
+              <span className="k-f11c-sub-text">依頼を出したゲストのグループ。最初から入っている</span>
+            </Checkbox>
           </li>
         </ul>
       </div>

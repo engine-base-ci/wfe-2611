@@ -1,9 +1,8 @@
 "use client";
 // 運営の画面の補助の部品（段 13・領域 ops）。値を受け取って描くだけ。領域 ops2 も使える。クラスは k-op-（ops.css）
 import type { ReactNode } from "react";
-import { Badge, type BadgeTone } from "@/components/k";
+import { Badge, Radio, type BadgeTone } from "@/components/k";
 import "./ops.css";
-import "../shared/choice.css";
 
 /** 数のカード（上の数・1 社の状態）。tone="warn" は気にかける数 */
 export function Stat({
@@ -168,13 +167,17 @@ export function RadioChoice({
   disabled?: boolean;
 }) {
   return (
-    <label className="k-op-choice" data-disabled={disabled || undefined}>
-      <input type="radio" name={name} value={value} defaultChecked={checked} disabled={disabled} />
-      <span className="k-op-choice-text">
-        <b>{title}</b>
-        {desc ? <span>{desc}</span> : null}
-      </span>
-    </label>
+    <Radio
+      className={disabled ? "k-op-choice k-op-choice-off" : "k-op-choice"}
+      name={name}
+      value={value}
+      defaultChecked={checked}
+      disabled={disabled}
+      description={desc}
+      data-choice="f12-ops-parts"
+    >
+      <b>{title}</b>
+    </Radio>
   );
 }
 
