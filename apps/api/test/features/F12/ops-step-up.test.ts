@@ -8,11 +8,14 @@
 //     運営が通れる顧客の口は apps/api/src/contract/ops-self.ts の OPS_SELF_OPS（stepUp だけ）
 //   ・運営の人の取り直しはパスキーだけ（D-128.70・answer=89257512ae53）：体にパスワードがあれば確かめずに 401 STEP_UP_FAILED（E-AUTH-021 の文）・
 //     時刻は付けない・失敗の出来事を 1 行残す
-//   ・ほかの顧客の口は今までどおり止まる（getMySecurity も 403。だから画面は運営で getMySecurity を読まない）
+//   ・入口の柵は 2 段：役の段（op.ts 317 行）と権限の言葉の段 3.1（stepUp の言葉 self は role member だけ）。どちらも OPS_SELF_OPS の口だけ運営を通す
+//     （permissions.ts の self は運営に広げない）。ほかの顧客の口は今までどおり止まる（getMySecurity も 403。だから画面は運営で getMySecurity を読まない）
+//   ・体の形の確かめ（空の体・パスキーとパスワードの両方は 422 VALIDATION_ERROR・何も書かない）は運営の分かれ道より前で、顧客と同じ答え
+//   ・「中を見る」の許可つきで x-tenant-id に顧客の会社を付けても、取り直しが書くのは運営の人のセッションと運営の会社の出来事だけ
 import { describe, expect, it } from "vitest";
 import { CATALOG } from "@kaname/errors";
 import { OPS_SELF_OPS } from "../../../src/contract/ops-self.js";
-import { assertion, setupOps, PW, type Authenticator, type OpsPerson } from "./ops.harness.js";
+import { assertion, setupOps, OPS_TENANT, PW, type Authenticator, type OpsPerson } from "./ops.harness.js";
 
 const o = setupOps("k1316");
 const { h } = o;
@@ -169,5 +172,83 @@ describe("K-1316 運営の人の本人確認の取り直し", () => {
       await h.admin.query(`drop function if exists ${fn}()`);
     }
     expect(await events(p.memberId, "step_up")).toBe(0);
+  });
+
+  it("K1316-API-009 運営の人 × 空の体 {}：422 VALIDATION_ERROR（顧客と同じ・分かれ道より前）・時刻なし・出来事 step_up も step_up_failed も 0", async () => {
+    const { p, token } = await signedIn("empty");
+    const r = await o.api("POST", STEP_UP, token, {});
+    expect(r.status, await r.clone().text()).toBe(422);
+    expect(((await r.json()) as { code?: string }).code).toBe("VALIDATION_ERROR");
+    expect((await sessionOf(p.memberId))?.step_up_at ?? null).toBeNull();
+    expect([await events(p.memberId, "step_up"), await events(p.memberId, "step_up_failed")]).toEqual([0, 0]);
+  });
+
+  it("K1316-API-010 運営の人 × パスキーとパスワードの両方（パスキーは正しい応答・パスワードも正しい）：422 VALIDATION_ERROR・どちらも確かめない・時刻なし・出来事 0", async () => {
+    const { p, a, token } = await signedIn("both", true);
+    const c = await challengeOf(token);
+    const r = await o.api(
+      "POST",
+      STEP_UP,
+      token,
+      { password: PW, passkey: assertion(a, p.userId, c.challenge, 2) },
+      { "x-passkey-challenge": c.token },
+    );
+    expect(r.status, await r.clone().text()).toBe(422);
+    expect(((await r.json()) as { code?: string }).code).toBe("VALIDATION_ERROR");
+    expect((await sessionOf(p.memberId))?.step_up_at ?? null).toBeNull();
+    expect([await events(p.memberId, "step_up"), await events(p.memberId, "step_up_failed")]).toEqual([0, 0]);
+  });
+
+  it("K1316-API-011 顧客の人 × パスキーとパスワードの両方：運営と同じ 422 VALIDATION_ERROR・時刻なし・出来事 0（形の確かめは役に依らない）", async () => {
+    const u = await h.makeUser("cust-both");
+    const signed = await h.signIn(u.email);
+    expect(signed.status, await signed.clone().text()).toBe(201);
+    const t = String((await h.json(signed)).data?.["token"]);
+    const r = await o.api("POST", STEP_UP, t, { password: PW, passkey: { id: "x" } });
+    expect(r.status, await r.clone().text()).toBe(422);
+    expect(((await r.json()) as { code?: string }).code).toBe("VALIDATION_ERROR");
+    expect((await sessionOf(u.memberId))?.step_up_at ?? null).toBeNull();
+    expect([await events(u.memberId, "step_up"), await events(u.memberId, "step_up_failed")]).toEqual([0, 0]);
+  });
+
+  it("K1316-API-012 運営の人 × 「中を見る」の許可あり × x-tenant-id に顧客の会社 × パスキー：201。時刻が付くのは運営の人のセッションだけ・出来事 step_up は運営の人の 1 行で会社は運営の会社・顧客の会社の出来事とセッションは変わらない。同じ印・同じ頭で顧客の書く口（createTicket）は今までどおり 403 FORBIDDEN", async () => {
+    const { p, a, token } = await signedIn("peek");
+    const customer = await o.company("k1316 顧客");
+    await h.admin.query(
+      `insert into support_access_grants (tenant_id, scope, ops_member_id, reason, expires_at)
+       select $1, 'read', id, '試験の確かめ', now() + interval '30 minutes' from ops_members where member_id = $2`,
+      [customer, p.memberId],
+    );
+    const snap = async () =>
+      (
+        await h.admin.query<{ ev: string; st: string }>(
+          `select (select count(*) from security_events where tenant_id = $1)::text as ev,
+                  (select count(*) from sessions where tenant_id = $1 and step_up_at is not null)::text as st`,
+          [customer],
+        )
+      ).rows[0]!;
+    const before = await snap();
+    const c = await challengeOf(token);
+    const r = await o.api(
+      "POST",
+      STEP_UP,
+      token,
+      { passkey: assertion(a, p.userId, c.challenge, 2) },
+      {
+        "x-passkey-challenge": c.token,
+        "x-tenant-id": customer,
+      },
+    );
+    expect(r.status, await r.clone().text()).toBe(201);
+    expect((await sessionOf(p.memberId))?.step_up_at).toBeInstanceOf(Date);
+    const ev = await h.admin.query<{ tenant_id: string }>(
+      "select tenant_id from security_events where member_id = $1 and kind_id = 'step_up'",
+      [p.memberId],
+    );
+    expect(ev.rows.map((x) => x.tenant_id)).toEqual([OPS_TENANT]);
+    expect(await snap()).toEqual(before);
+    const write = await o.api("POST", "/api/v1/tickets", token, { title: "運営が書く" }, { "x-tenant-id": customer });
+    expect(write.status, await write.clone().text()).toBe(403);
+    expect(((await write.json()) as { code?: string }).code).toBe("FORBIDDEN");
   });
 });

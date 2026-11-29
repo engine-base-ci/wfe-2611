@@ -53,15 +53,12 @@ describe("K-1316 本人確認の確かめ方を決める所（readStepUpShape）
     expect(callMock).toHaveBeenCalledWith("getMySecurity", { screenId: "credentials", keepOn401: true });
   });
 
-  it("K1316-UNIT-003 顧客・パスワードと 2 段階：パスワードと 6 けた", async () => {
+  it("K1316-UNIT-003 顧客・パスワードの人：2 段階ありはパスワードと 6 けた・2 段階なしはパスワードだけ", async () => {
     callMock.mockResolvedValueOnce(ok({ ...SEC, has_password: true, two_factor: true }));
     expect(await readStepUpShape("member", "members")).toEqual({
       kind: "ok",
       shape: { withCode: true, withPasskey: false },
     });
-  });
-
-  it("K1316-UNIT-004 顧客・パスワードだけ（2 段階なし）：パスワードだけ", async () => {
     callMock.mockResolvedValueOnce(ok({ ...SEC, has_password: true, two_factor: false }));
     expect(await readStepUpShape("member", "members")).toEqual({
       kind: "ok",
@@ -69,22 +66,19 @@ describe("K-1316 本人確認の確かめ方を決める所（readStepUpShape）
     });
   });
 
-  it("K1316-UNIT-005 読めない 403（運営のセッションで顧客の口を読んだときと同じ答え）：パスワードに倒さず unread", async () => {
+  it("K1316-UNIT-004 読めない 403（運営のセッションで顧客の口を読んだときと同じ答え）と 503：どちらもパスワードに倒さず unread", async () => {
     callMock.mockResolvedValueOnce(err(403, "FORBIDDEN", "forbidden"));
     expect(await readStepUpShape("member", "members")).toEqual({ kind: "unread" });
-  });
-
-  it("K1316-UNIT-006 読めない 503：unread", async () => {
     callMock.mockResolvedValueOnce(err(503, "E-PAGE-003", "failed"));
     expect(await readStepUpShape("member", "members")).toEqual({ kind: "unread" });
   });
 
-  it("K1316-UNIT-007 網が切れた（call が投げる）：例外を外に出さず unread", async () => {
+  it("K1316-UNIT-005 網が切れた（call が投げる）：例外を外に出さず unread", async () => {
     callMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     await expect(readStepUpShape("member", "members")).resolves.toEqual({ kind: "unread" });
   });
 
-  it("K1316-UNIT-008 200 でも形が違う（has_password が無い・真偽でない・data が null）：どれも unread", async () => {
+  it("K1316-UNIT-006 200 でも形が違う（has_password が無い・真偽でない・data が null）：どれも unread", async () => {
     callMock.mockResolvedValueOnce(ok({ ...SEC, two_factor: false }));
     expect(await readStepUpShape("member", "m")).toEqual({ kind: "unread" });
     callMock.mockResolvedValueOnce(ok({ ...SEC, has_password: "false", two_factor: false }));
@@ -93,12 +87,12 @@ describe("K-1316 本人確認の確かめ方を決める所（readStepUpShape）
     expect(await readStepUpShape("member", "m")).toEqual({ kind: "unread" });
   });
 
-  it("K1316-UNIT-009 ログインが切れた 401：expired（読めないの文ではなく入り直しの文の側）", async () => {
+  it("K1316-UNIT-007 ログインが切れた 401：expired（読めないの文ではなく入り直しの文の側）", async () => {
     callMock.mockResolvedValueOnce(err(401, "UNAUTHENTICATED", "unauthenticated"));
     expect(await readStepUpShape("member", "members")).toEqual({ kind: "expired" });
   });
 
-  it("K1316-UNIT-010 読めないときの文は正本の E-AUTH-023 で、「もう一度」を含む", () => {
+  it("K1316-UNIT-008 読めないときの文は正本の E-AUTH-023 で、「もう一度」を含む", () => {
     expect(UNREAD_ERROR).toBe("E-AUTH-023");
     const src = SRC.errors.find((e) => e.id === "E-AUTH-023");
     expect(src, "正本に E-AUTH-023 が無い").toBeTruthy();

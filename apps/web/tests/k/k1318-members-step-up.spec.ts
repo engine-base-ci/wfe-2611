@@ -97,16 +97,18 @@ test.describe("K-1318 メンバーの画面の本人確認の取り直し", () =
     expect(mk.count("suspend")).toBe(1);
   });
 
-  test("K1318-UI-005 読んでいる間：［確かめる］は押せない形で、パスワードの欄はまだ出ない（読み終わってから出る）", async ({
+  test("K1318-UI-005 読んでいる間：小窓に「確かめ方を読んでいます」・［確かめる］は押せない形で、パスワードの欄はまだ出ない → 読み終わると字が消え、欄が出て押せる", async ({
     page,
   }) => {
     const mk = await stopNeedsStepUp(page);
     const release = mk.hold("security");
     await go(page, mk);
+    await expect(stepDlg(page)).toContainText("確かめ方を読んでいます");
     await expect(stepDlg(page).getByLabel("パスワード", { exact: true })).toHaveCount(0);
     await expect(stepDlg(page).getByRole("button", { name: "確かめる", exact: true })).toBeDisabled();
     release();
     await expect(stepDlg(page).getByLabel("パスワード", { exact: true })).toBeVisible();
     await expect(stepDlg(page).getByRole("button", { name: "確かめる", exact: true })).toBeEnabled();
+    await expect(stepDlg(page)).not.toContainText("確かめ方を読んでいます");
   });
 });

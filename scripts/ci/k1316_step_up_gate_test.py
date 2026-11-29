@@ -10,7 +10,8 @@
     コメント（// と /* */）の中の字は数えない。赤は 1 行に「<道>:<行>: <型> …」・終わりの値 1。緑は 0
     SU1 getMySecurity を呼ぶ・名指す（台帳の外）     → 確かめ方は features/F1/security/step-up-shape.tsx だけが決める
     SU2 has_password を読む（台帳の外）
-    SU3 <StepUp …> に withCode= か withPasskey= を渡す（StepUpDialog は見ない。決めた形を渡すのは known= だけ）
+    SU3 <StepUp …> に withCode= か withPasskey= を渡す・台帳の外で known= を渡す（StepUpDialog は見ない。known= を渡してよいのは
+        自分で安全の設定を読む 3 か所＝台帳の tokens に "known=" を持つ行だけ。手で書いた形を known= に渡す写しを止める）
     SU4 台帳（既定 scripts/ci/step_up_shape_allow.json・{"allow":[{"file","tokens","reason"}]}）の行が壊れている：
         理由が 15 字未満・ファイルが無い・tokens の字がもうそのファイルに無い（古い例外）
     SU5 読んだファイルの数が下限（既定 200・--paths を渡したときは 1）より少ない（何も見ていないのに緑にしない）
@@ -88,16 +89,23 @@ class StepUpShapeGateTest(unittest.TestCase):
         self.assertIn("apps/web/features/F10/y.ts:1:", r.stdout)
         self.assertIn("SU2", r.stdout)
 
-    def test_K1316_GATE_004_step_up_with_shape_props_is_red_but_dialog_and_known_are_not(self) -> None:
+    def test_K1316_GATE_004_step_up_with_shape_props_or_unlisted_known_is_red(self) -> None:
         self.t.put("apps/web/features/F3/a.tsx",
                    "<StepUp\n  open={o}\n  reason={r}\n  withCode={s.c}\n  withPasskey={s.p}\n  onDone={d}\n/>\n")
+        # 前の写しの逃げ道（{ withCode: false, withPasskey: false } を手で書く）を known= に渡すのも赤
+        self.t.put("apps/web/features/F10/e.tsx",
+                   "<StepUp open={o} reason={r} known={{ withCode: false, withPasskey: false }} onDone={d} onCancel={c} />\n")
+        # 台帳に known= の行がある所（自分で安全の設定を読む画面）と StepUpDialog は赤にしない
         self.t.put("apps/web/features/F1/security/b.tsx",
                    '<StepUpDialog open withCode withPasskey={x} reason="r" />\n'
                    "<StepUp open={o} reason={r} known={{ withCode: a, withPasskey: b }} onDone={d} onCancel={c} />\n")
+        self.t.allow.append({"file": "apps/web/features/F1/security/b.tsx", "tokens": ["known="],
+                             "reason": "自分で安全の設定を読む画面（読んだ形を渡す・試験の作り物）"})
         r = self.t.gate()
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("apps/web/features/F3/a.tsx:", r.stdout)
-        self.assertIn("SU3", r.stdout)
+        self.assertIn("apps/web/features/F10/e.tsx:1:", r.stdout)
+        self.assertEqual(r.stdout.count("SU3"), 2, r.stdout)
         self.assertNotIn("F1/security/b.tsx", r.stdout)
 
     def test_K1316_GATE_005_comments_and_tests_are_not_counted(self) -> None:
@@ -132,11 +140,15 @@ class StepUpShapeGateTest(unittest.TestCase):
         self.assertIn("SU5", r.stdout)
 
     def test_K1316_GATE_008_real_tree_f1_and_ops_layout_are_green_and_the_ledger_is_sound(self) -> None:
-        """この葉が持つ所（features/F1/security と運営の入れ物）が緑。台帳の全部の行が SU4 で赤にならない"""
+        """この葉が持つ所（features/F1/security と運営の入れ物）が緑。台帳の全部の行が SU4 で赤にならない。known= を許す行はちょうど 3 か所"""
         r = run("--paths", "apps/web/features/F1/security/**", "--paths", "apps/web/app/(ops)/**")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         rows = json.loads(ALLOW.read_text(encoding="utf-8"))["allow"]
         self.assertIn("apps/web/features/F1/security/step-up-shape.tsx", [x["file"] for x in rows])
+        known = sorted(x["file"] for x in rows if "known=" in x["tokens"])
+        self.assertEqual(known, ["apps/web/features/F1/security/change-password.tsx",
+                                 "apps/web/features/F1/security/security-screen.tsx",
+                                 "apps/web/features/F10/account/sessions-area.tsx"])
         for x in rows:
             self.assertGreaterEqual(len(x["reason"]), 15, x)
 
