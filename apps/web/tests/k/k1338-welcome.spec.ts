@@ -238,6 +238,30 @@ test("K1338-UI-017 /tickets で開いたときの形を閉じた後、同じブ�
   await expect(welcome(page)).toHaveCount(0);
 });
 
+test("K1338-UI-018 手順 2 の失敗（はじめの設定の記録 k-welcome-setup が書けない）：［始める］で閉じ・誤りの字が無い・読み直すとまた出る", async ({ page }) => {
+  await page.addInitScript(() => {
+    const d = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
+    Object.defineProperty(Document.prototype, "cookie", {
+      configurable: true,
+      get() {
+        return d.get!.call(this);
+      },
+      set(v: string) {
+        if (String(v).trim().startsWith("k-welcome-setup=")) return;
+        d.set!.call(this, v);
+      },
+    });
+  });
+  await openSetup(page, "/setup/bridge");
+  await btn(page, "始める").click();
+  await expect(welcome(page)).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(await setupDone(page)).toBe(false);
+  await page.reload();
+  await expect(welcome(page)).toHaveCount(1);
+  await expect(btn(page, "始める")).toBeVisible();
+});
+
 test("K1338-UI-009 入っていない /login・/signup と運営の /ops：ようこそが 0・cookie を書かない", async ({ page, baseURL }) => {
   await page.route(/\/api\//, (r) => r.fulfill({ status: 401, contentType: "application/json", body: '{"code":"UNAUTHENTICATED"}' }));
   for (const p of ["/login", "/signup"]) {
