@@ -1,7 +1,8 @@
 // 丸い選択・四角い選択の置き換えの葉（K-1309〜K-1315）と部品の葉（K-642）が同じに使う道具（K-642 の切る段・2026-11-29）。
 //   決まりの正本：~/.claude/rules/common/design-system.md §9（丸・四角は共通の部品だけ・印は字の 1 行目の真ん中・1px を超えたら赤・何も測っていないのに緑にしない）。
 //   ・受け持ちの表 CHOICE_FILES：直書きの検査（scripts/ci/choice_direct_gate.py・visual-fidelity の 2026-11-29 の版）が本線 b05d95102c で出した
-//     49 ファイル 95 か所と Bridge の窓の 1 ファイルの、受け持ちの葉と「どの頁で測るか」。表の外のファイルの直書きは K642-UI-006 が止め、
+//     49 ファイル 95 か所と Bridge の窓の 1 ファイルと、直書きの当たりではないが同じ tiptap の箱を描く編集の形（features/F4/doc/editor/extensions.ts・K-1374）の、
+//     受け持ちの葉と「どの頁で測るか」。部品に包めないファイルは訳（noparts）を持つ（例外の台帳はここ 1 か所・K-1374）。表の外のファイルの直書きは K642-UI-006 が止め、
 //     頁がそのファイルに届かない・測る頁も訳も無いファイルは各葉の UI-001 が止める
 //   ・印の持ち主（1 つの決め方）：CHOICE_FILES の各行の mark（そのファイルの置き換えた印だけが持つ目印）。置き換える葉は、ファイルの印の
 //     Checkbox・Radio に data-choice="<mark>" を渡す（部品は data-* を input に渡す。tiptap の箱は taskItem の設定の HTMLAttributes で li に）。印から近い順の先祖（自分を含む）で
@@ -18,14 +19,24 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, type Browser, type Page } from "@playwright/test";
-import { choiceAlignLines, choiceAlignOf } from "./choice-align.mjs";
+import { CHOICE_ALIGN_LIMIT_PX, choiceAlignLines, choiceAlignOf } from "./choice-align.mjs";
 import { FIDELITY_STATES } from "./fidelity-states";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, "../../../..");
 export const WEB = join(HERE, "../..");
 export const MOCK_DIR = join(WEB, "app/(dev)/dev/mock");
-export const LEAVES = ["K-642", "K-1309", "K-1310", "K-1311", "K-1312", "K-1313", "K-1314", "K-1315"] as const;
+export const LEAVES = [
+  "K-642",
+  "K-1309",
+  "K-1310",
+  "K-1311",
+  "K-1312",
+  "K-1313",
+  "K-1314",
+  "K-1315",
+  "K-1374",
+] as const;
 export type Leaf = (typeof LEAVES)[number];
 
 /** 置き場の流れ（app/(dev)/dev/mock/<流れ>/page.tsx）の受け持ち。どの葉の当て先にも当たらない印は、この葉の物として測る */
@@ -72,6 +83,11 @@ export interface ChoiceFile {
   pages: ChoicePage[];
   /** 丸・四角を描かない（検査の当たりが的の字・検索の欄など）。測る頁を持たない訳 */
   norender?: string;
+  /**
+   * 共通の部品（Checkbox・Radio・RadioGroup）に包めない訳（部品の import と <Checkbox> の検査から外す例外の台帳・K-1374）。
+   * 目印（mark）の検査と直書きの検査は外さない。訳は 10 字より長く、外したファイルが部品を使い始めたら赤（使われなくなった例外・K1374-SRC-001）
+   */
+  noparts?: string;
 }
 const mock = (flow: string): ChoicePage => ({ kind: "mock", flow });
 const W = "apps/web/";
@@ -168,6 +184,23 @@ export const CHOICE_FILES: Record<string, ChoiceFile> = {
         wait: 'ul[data-type="taskList"] > li',
       },
     ],
+    noparts:
+      '読むだけの形の箱：編集の部品 tiptap の taskItem が自分で描くネイティブの四角（ul[data-type="taskList"] > li > label > input）で、React の部品に包めない。縦のずれは K1310-UI-003 と K1374-UI-001 が測る',
+  },
+  /** 編集の形の箱（DocEditor が使う extensions.ts の TaskItem）。直書きの検査の当たりではない（字で丸・四角を書かない）が、同じ tiptap の箱なので測る（K-1374） */
+  [`${W}features/F4/doc/editor/extensions.ts`]: {
+    mark: "f4-doc-editor",
+    leaf: "K-1374",
+    pages: [
+      {
+        kind: "page",
+        path: "/dev/mock/f4v2-editor/f4v2-editor-tools?doc=colortask&mode=edit",
+        source: `${W}app/(dev)/dev/mock/f4v2-editor/live.tsx`,
+        wait: 'ul[data-type="taskList"] > li',
+      },
+    ],
+    noparts:
+      '編集の形の箱：編集の部品 tiptap の taskItem が自分で描くネイティブの四角（ul[data-type="taskList"] > li > label > input）で、React の部品に包めない。縦のずれは K1374-UI-002 が測る',
   },
   [`${W}features/F4/doc/editor/doc-view.tsx`]: { mark: "f4-doc-view", leaf: "K-1310", pages: [CHOICE_F4] },
   [`${W}features/F4/doc/views.tsx`]: { mark: "f4-doc-views", leaf: "K-1310", pages: [mock("f4v2")] },
@@ -608,13 +641,18 @@ export const pageName = (p: ChoicePage): string =>
  * 編集の部品 tiptap の実施事項の箱（ul[data-type="taskList"] > li の label の中の input）と、行の字（li > div の字の 1 行目）の縦の真ん中の差を測る
  * （ブラウザの中で動く・外の変数を使わない）。箱の label に字が無いので、choice-align.mjs では字の無い印になり縦を測らないため
  */
-export function taskBoxAlign(limit: number): { n: number; bad: string[] } {
+export function taskBoxAlign(limit: number): { n: number; total: number; bad: string[] } {
   const bad: string[] = [];
   let n = 0;
-  for (const li of document.querySelectorAll<HTMLElement>('ul[data-type="taskList"] > li')) {
+  const items = [...document.querySelectorAll<HTMLElement>('ul[data-type="taskList"] > li')];
+  for (const li of items) {
     const box = li.querySelector<HTMLInputElement>(':scope > label input[type="checkbox"]');
     const body = li.querySelector<HTMLElement>(":scope > div");
-    if (!box || !body || box.getClientRects().length === 0) continue;
+    const name = (body?.textContent ?? li.textContent ?? "").trim().slice(0, 20);
+    if (!box || !body || box.getClientRects().length === 0) {
+      bad.push(`「${name}」の箱が描かれていない（label の中の input か li > div が無い・箱の矩形が無い）`);
+      continue;
+    }
     const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
     let line: DOMRect | null = null;
     for (let t = walker.nextNode(); t && !line; t = walker.nextNode()) {
@@ -623,12 +661,43 @@ export function taskBoxAlign(limit: number): { n: number; bad: string[] } {
       range.selectNodeContents(t);
       line = [...range.getClientRects()].find((x) => x.width > 0 && x.height > 0) ?? null;
     }
-    if (!line) continue;
+    if (!line) {
+      bad.push(`「${name}」の行の字の 1 行目が取れない`);
+      continue;
+    }
     n += 1;
     const b = box.getBoundingClientRect();
     const diff = b.top + b.height / 2 - (line.top + line.height / 2);
-    if (Math.abs(diff) > limit)
-      bad.push(`「${(body.textContent ?? "").trim().slice(0, 20)}」の箱が字の 1 行目の真ん中から ${diff.toFixed(2)}px`);
+    if (Math.abs(diff) > limit) bad.push(`「${name}」の箱が字の 1 行目の真ん中から ${diff.toFixed(2)}px`);
   }
-  return { n, bad };
+  return { n, total: items.length, bad };
+}
+
+/** 幅ごとの tiptap の実施事項の箱の測り（taskBoxWidths の 1 幅分）。total は li の数、n は測れた箱の数 */
+export interface TaskBoxWidth {
+  w: number;
+  n: number;
+  total: number;
+  bad: string[];
+}
+/**
+ * tiptap の実施事項の箱を描く頁を幅 1440 と 375 で開き（箱が見えた後と幅を替えた後に描き終わりを待つ・settled の上限 20 秒）、幅ごとに taskBoxAlign で測る
+ * （K1310-UI-003・K1374-UI-001・002 が同じに使う・K-1374）。測った後の頁は幅 375 のまま開いておく（呼んだ側が続けて li を見られる）
+ */
+export async function taskBoxWidths(page: Page, path: string): Promise<TaskBoxWidth[]> {
+  await guard(page);
+  await open(page, path, 1440);
+  await page.locator('ul[data-type="taskList"] > li').first().waitFor({ state: "visible" });
+  await settled(page, `${path}@1440`);
+  const out: TaskBoxWidth[] = [];
+  for (const w of [1440, 375]) {
+    if (w === 375) {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await settled(page, `${path}@375`);
+    }
+    await page.evaluate(() => document.fonts.ready);
+    const r = await page.evaluate(taskBoxAlign, CHOICE_ALIGN_LIMIT_PX);
+    out.push({ w, n: r.n, total: r.total, bad: r.bad.map((b) => `${path}@${w}：${b}`) });
+  }
+  return out;
 }
