@@ -30,7 +30,8 @@ const SELF = "自分";
 const isBlank = (s: string): boolean => s.replace(/[\s\u3000]/g, "") === "";
 const approvalKey = (id: string) => ["k63", "approval", id] as const;
 
-/** 承認の帯の［自分で直す］。成果物が無いときは押しても面を開かない */
+/** 承認の帯の［自分で直す］。成果物が無いときは押しても面を開かない
+ *  承認の 1 件の答えが届くまでは押せない形（届く前に押すと黙って戻っていた・K-1352） */
 export function SelfEditAct({ approval, onChanged }: SelfEditActProps): ReactNode {
   const id = approval.id;
   const detail = useApprovalDetail(id);
@@ -46,7 +47,12 @@ export function SelfEditAct({ approval, onChanged }: SelfEditActProps): ReactNod
     selfEdit.open(id, a);
   };
   return (
-    <Button variant="outlined" ref={(el: HTMLButtonElement | null) => selfEdit.setButton(id, el)} onClick={open}>
+    <Button
+      variant="outlined"
+      ref={(el: HTMLButtonElement | null) => selfEdit.setButton(id, el)}
+      onClick={open}
+      disabled={detail.isPending}
+    >
       自分で直す
     </Button>
   );

@@ -4031,6 +4031,21 @@ F5 の帯は、AI が動いていない・承認待ちでもない間も出て�
 - [ ] 替えた前からの試験 K380-UI-003（`apps/web/tests/k/k380-detail-slots.spec.ts`）と、替えない K-380 の残りの行が緑
 - [ ] 替えない前からの試験（下の「前からの試験を替えた所」）が緑
 - [ ] 手元の CI（このチケットの範囲）が緑"
+K-621,spec-sync の記録を書く・古さを中身の印（sha256）で見る道具を、組織のスキルの spec_sync_record.py の写しにそろえる（scripts/spec-sync をスキルの今の版に写し直し Kaname 固有の直しは残す・G27 と skill-pipeline の S07b をスキルの命令にする・自前の check-spec-sync を消す・旧 K-628 をまとめた）,タスク,K-120,未着手,実装,2026-11-30,基盤・CI,"CI の G27「層の棚卸し（G21）」は、spec-sync の記録（`.qa/spec-sync/<日付>/result.json`）が古いかを、自前の `python3 scripts/ci/pipeline-next.py check-spec-sync` で**ファイルの更新時刻だけ**で見ている。更新時刻は git が木を取り出す順で決まり、入れ替わると何も変えていない葉でも赤、同じ時刻で取り出すといつも緑（K-120 の 3 つ目の項目・K-383・K-354 の CI で出た）。**時刻は検査の根拠にならない。**
+
+2026-11-29 に組織のスキル `spec-sync-orchestrator` に、これを直す道具が入った：`assets/scripts/spec_sync_record.py`（`write`＝監査の台帳の全段が pass のときだけ、正本の中身の sha256 を `sources_sha256` に入れて記録を 1 回で書く・`check`＝直近の記録の印と今の正本の印を比べる・`fingerprint`＝実機の証拠の印）。正本は `spec-dependencies.yaml` の `decision_traceability.sources` から読む（Kaname は `01_hearing/決定ログ_進行中.md` の 1 つ）。
+
+前の切り方（自前の `check-spec-sync` を印で直す K-621・自前の記録を書く道具 `write_record.py` の K-628・欄 `decision_log_sha256`）は、スキルと同じことを Kaname に 2 本目として作る形だった。この葉は**スキルの道具を写して使う形に切り直す**（2 本立てにしない）：
+
+1. スキルの `assets/scripts` の今の版を `scripts/spec-sync/` に写す。ただし Kaname がスキルより先に直し、スキルに戻らなかった物（tier_d の `screen_mock_index`・`mock_only`、tier_h の例外台帳 X-NN の 7 列の表の読み方）は**消さずに残す**（下の「写す物と残す差」）
+2. G27 と `skill-pipeline.yaml` の S07b の done_when を、スキルの命令 `python3 scripts/spec-sync/spec_sync_record.py check --project-root .` にする
+3. 自前の `check-spec-sync`（pipeline-next.py）を消す。自前の `write_record.py`・欄 `decision_log_sha256`・命令 `stamp-spec-sync` は作らない（旧 K-628 は消してこの葉にまとめた・下の決定ログ）
+
+検査の意味（正本が変わったのに記録が古いままなら赤）は 1 字も緩めない。","- [ ] 下の表の 13 行（K621-SYNC-001〜013）が緑：`python3 scripts/ci/k621_spec_sync_test.py`
+- [ ] 前からの試験（下の「前からの試験を替えた所」の 29 本）が替えずに緑。特に `python3 scripts/ci/k624_d6_mock_only_test.py`（tier_d の mock_only を残したことの見張り）
+- [ ] 手で 1 回（CI には入れない。CI の台にはスキルが無い）：`S=~/.claude/skills/spec-sync-orchestrator/assets/scripts` で、そのまま写す 5 つは `diff -q $S/<f> scripts/spec-sync/<f>` が差なし、`diff $S/tier_d.py scripts/spec-sync/tier_d.py`・`diff $S/tier_h.py scripts/spec-sync/tier_h.py` が下の表の差だけ。結果を作る段の報告に貼る
+- [ ] G65 の置き場 `scripts/ci/g65.d/K-621.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義（生成物）に入っている
+- [ ] **この葉だけでは G27 は赤になる**（本線の、写しの `check` が最後と読む記録 `.qa/spec-sync/2026-11-07/result.json`（道の文字列の並びの最後。`/` は `-` より後ろなので `2026-11-07-k60fix` より後ろ）に `sources_sha256` が無い＝検査が本当のことを言い始めただけ）。印つきの記録は K-629 が同じ段（c/PM-sync）で運ぶ。段の全部の CI は K-629 が段の枝に入ってから 1 回流す（G27 を外さない・緩めない）"
 K-622,spec-sync の監査を、リポジトリの写し（scripts/spec-sync）だけで全段そろえて回せる形にする（組織のスキルの置き場の版で回すと、Kaname の書き方を直した D・G・H が使われず偽の赤が出る・P の project_audit.py の写しが無く「実在しない」で赤）,タスク,K-120,未着手,実装,2026-11-24,基盤・CI,"spec-sync の監査（A・B・C・D・F・G・H・L・P・T）を、2026-11-21 に組織のスキル（`~/.claude/skills/spec-sync-orchestrator/assets/scripts/spec-validator.py`）の版で回したら、本線の木で次の赤が出た。原因を調べると、**大半は製品の食い違いではなく、使った道具の版が違っただけ**だった：
 
 | 段 | 赤の中身 | 原因（調べた結果） | 判断 |
@@ -4131,6 +4146,22 @@ K-627,spec-sync の L（層の棚卸し G21）の DB の層が、手元の古い
 - [ ] 層の検査 `packages/db/migrations/*.sql` が、手元で `python3 scripts/ci/layer_audit.py --run --db-range true` の中で緑（古い kaname_test のままでも）
 - [ ] G65 の置き場 `scripts/ci/g65.d/K-627.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義に入っている
 - [ ] 手元の CI（このチケットの範囲）が緑"
+K-629,本線の木で spec-sync の監査（台帳の全段 A・B・C・D・F・G・H・T・P・L）を全部緑にし、写しの spec_sync_record.py write が書いた印つきの記録を運ぶ（K-621 と同じ段で入れる・G27 が本線で緑になる）,タスク,K-120,未着手,実装,2026-11-30,基盤・CI,"K-621 は、spec-sync の記録の古さの見方を組織のスキルの `spec_sync_record.py check`（正本の中身の sha256・欄 `sources_sha256`）にそろえ、G27 の段の頭で流す。本線の、写しの check が最後と読む記録（`.qa/spec-sync/2026-11-07/result.json`（写しの check が最後と読む、道の文字列の並びの最後の手書きの記録。`/` は `-` より後ろなので `2026-11-07-k60fix` より後ろ））には印が無いので、K-621 だけでは G27 は赤になる（検査が本当のことを言い始めただけ）。この葉は、その最後の仕事：
+
+1. K-621 が積まれた木（本線を取り込んだ最後の状態）で、監査を全段回して記録を書く：`python3 scripts/spec-sync/spec_sync_record.py write --project-root . --day 2026-11-30-pm-sync --change ""<文>""`（台帳の全段が緑のときだけ、印を最初から入れて 1 回で書く）
+2. 赤の段があれば記録は書かれない。赤の中身を PM に知らせる（直すのは別の葉。この葉は直さない）。『対象外』と書く・手で書く道は無い（スキルの道具に PASS と書かせる引数は無い）
+3. 書けた記録を `flow.py changes-add K-629 <記録> --why <訳>` でこの葉に足す
+
+これで、本線に K-621 が入った後の G27 が、本線の最後の記録の印と決定ログの印が同じで緑になる。","- [ ] 下の表の 9 行（K629-CAR-001〜009）が緑：`python3 scripts/ci/k629_record_carried_test.py`
+- [ ] `python3 scripts/spec-sync/spec_sync_record.py check --project-root .` が `OK` で始まる（記録の印が今の決定ログと同じ。CI では G27 の段の頭が毎回見る）
+- **全体を見る確かめ（K-623・K-625・K-626 の試験から移した物。試験にせず、この葉の完了の条件で 1 回流す）**：
+  - [ ] `python3 scripts/spec-sync/tier_d.py --project-root .` が赤を出さない（D0・D8・AD の線・D6。今の決定ログの confirmed が全部登録・判定済み）
+  - [ ] 本物の絵 183 枚が全部、上の帯（`kn-mobile-bar` か `kn-mbar`）を持つ
+  - [ ] `python3 scripts/spec-sync/project_audit.py --project-root . --json` の status が `pass`（P1〜P5 が空）・`sources` が `[""01_hearing/決定ログ_進行中.md""]` だけ・`artifacts` が 500 より多い
+  - [ ] `python3 scripts/ci/layer_audit.py`（--run なし）と `python3 scripts/ci/ci_wiring_gate.py` が緑
+- [ ] `python3 scripts/ci/layer_audit.py --run --db-range true` が緑（L の DB の層は K-627 の道具で）
+- [ ] G65 の置き場 `scripts/ci/g65.d/K-629.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義に入っている
+- [ ] **取り込みの直前に、本線を取り込んだ最後の状態で記録を作り直す**（決定ログが動いたら印は別になる。新しい名前の記録を作って足し直し、古い方は消す）"
 K-630,直し：コードを渡す小窓が、頼みの印（request_ref）が無い行でも口 answerCredentialLoginCheck を呼び、契約（request_ref 必須）に合わず next build が型の誤りで落ちる（印が無いときは口を呼ばず「もう一度確かめてください」を出す）（K-56 の葉）,タスク,K-56,未着手,実装,2026-11-21,F3・画面,"本線の取り込みの列の CI（GitHub の回 44782097789・web の組）で `pnpm --filter @kaname/web build:test`（next build）が型の誤りで落ちている：
 
 `./features/F3/credentials/check-credential.tsx:84:9 … Type '{ approved: boolean; request_ref?: undefined; }' is not assignable to type 'CredentialLoginAnswerInput'. Type 'undefined' is not assignable to type 'string'.`
@@ -7444,18 +7475,97 @@ PM の決め（作り方・K-1304 にそろえる）：
 - [ ] 替えた前からの試験（`k323_spec_split_test.py` の K323-CI-001・003・`k1305_full_py_junit_test.py` の K1305-CI-018）が緑
 - [ ] 替えない前からの試験（下の「前からの試験を替えた所」の替えない 30 本）が緑
 - [ ] 段の全部の CI で、変数 SPEC_SHARDS が無い回は spec の組が今と同じ段で G57・G65 を流し spec-parts が飛ぶ。3 の回は spec-parts が 4 組で流れ、spec の家族でいちばん長い組が 8 分前後、artifact「junit」のファイルの名前が 1 組の回と同じ（PM が置き場で確かめる）"
-K-1316,【v1.0.1・バグ】本人確認の取り直しで「パスキーで聞くかパスワードで聞くか」を決める所を共通の部品（step-up-shape.tsx のフック）1 つにし、運営はいつもパスキー・読めないときは「読めませんでした・もう一度」を出す。運営の人の取り直しの口（stepUp）を入口の柵の 2 段（役の段・権限の言葉の段）で通し（パスキーだけ）、画面のコードに決める字を直に書いたら赤にする検査を足す,タスク,K-72,未着手,実装,2026-11-30,v1.0.1・本人確認,本人確認の取り直しの「どの形で聞くか」を決める所を 1 つにし、運営の人はいつもパスキーで、顧客は設定どおりに聞く。読めないときは黙ってパスワードにせず、読めなかったことと［もう一度］を出す（決める人の答え 89257512ae53・8d027f9f5b17）。運営の人が実際に取り直せるよう、入口の柵で取り直しの口だけを通す（パスキーだけ）。写しが二度と増えないよう、画面のコードに決める字を直に書いたら CI が赤にする（c851f3b6fcee）。,"- [ ] 下の表の 30 行（K1316-UNIT-001〜008・K1316-GATE-001〜009・K1316-API-001〜012・K1316-UI-001）が段の全部の CI の記録で全部 pass
-- [ ] `python3 scripts/ci/step_up_shape_gate.py`（本物の木の全体）が K-1317・K-1318・K-1319 と合わせた段の枝で緑（この葉だけの木では、まだ替えていない画面が赤になる。それは 3 本の葉の受け持ち）
-- [ ] 前からの試験（下）が、替えた authz.test.ts を含めて緑
-- [ ] 人が確かめる：下の「人が通す確認の行の候補」"
-K-1317,【v1.0.1・バグ】運営の画面 6 か所（運営の人・中を見る／止める・請求書のひな形・請求・プランの案・配るもののひな形）の本人確認の取り直しを、決める所（K-1316 の StepUp・運営はいつもパスキー）に替え、運営の試験の作り物を本物と同じ 403 にする,タスク,K-72,未着手,実装,2026-11-30,v1.0.1・運営の画面,"運営の画面の本人確認の取り直しを、決める所（K-1316）に任せる。運営の入れ物（/ops の layout）が `who=""ops""` を配るので、運営の画面はいつもパスキーで聞き、getMySecurity を読まない。","- [ ] 下の表の 5 行（K1317-UI-001〜003・K1317-SITE-001〜002）が段の全部の CI の記録で全部 pass
-- [ ] 前からの試験（下）が替えた 9 本を含めて緑
-- [ ] 人が確かめる：staging の `/ops/team` で「運営の人を足す」がパスキーで確かめて進む（K-1316 の人の確認の行）"
-K-1318,【v1.0.1・バグ】メンバー・招待・自分の設定・ワークスペースの設定（F10）の 10 か所の本人確認の取り直しを、決める所（K-1316 の StepUp・顧客は設定どおり・読めないときは「読めませんでした・もう一度」）に替える,タスク,K-72,未着手,実装,2026-11-30,v1.0.1・メンバーと設定の画面,F10 の 10 か所の取り直しを決める所（K-1316）に任せ、画面ごとの写しを無くす。,"- [ ] 下の表の 6 行（K1318-UI-001〜005・K1318-SITE-001）が段の全部の CI の記録で全部 pass
-- [ ] 前からの試験（下）が替えた 4 本を含めて緑"
-K-1319,【v1.0.1・バグ】預けたログイン情報を預ける・上書きする・PC を外す（F3）とプランを変える（F12/billing）の 4 か所の本人確認の取り直しを、決める所（K-1316 の StepUp・読めないときは「読めませんでした・もう一度」）に替える,タスク,K-72,未着手,実装,2026-11-30,v1.0.1・預けたログイン情報と請求の画面,F3 と F12/billing の 4 か所の取り直しを決める所（K-1316）に任せ、画面ごとの写しを無くす。,"- [ ] 下の表の 7 行（K1319-UI-001〜006・K1319-SITE-001）が段の全部の CI の記録で全部 pass
-- [ ] 前からの試験（下）が替えた 2 本を含めて緑
-- [ ] 人が確かめる：staging の顧客でパスキーだけの人が「預けたログイン情報を上書きする」→ 取り直しの小窓が［パスキーで確かめる］を出し、通ると上書きされる（K-1316 の人の確認の行）"
-K-1325,【v1.0.1・改善】写しの検出（ci/dup_check.py・スキル ticket-flow の assets/ci/dup_check.py）を Kaname の CI の spec の段（G75）に入れ、設定 ci/dup-check.json と台帳 ci/dup-ledger.md（わざと分ける 13 組・まとめるまでの猶予 147 組）を置く。設定 copy_check を ci/dup-check.json にする,タスク,K-1,未着手,実装,2026-11-30,v1.0.1・CI,写しを CI が機械で見て、台帳に無いファイルの組の新しい写しを入れようとしたら赤にする（台帳に載ったファイルの組の間の写しは見えない・下の「リスクと懸念」）。わざと分ける物は理由つきで台帳に書き、まとめるまでの物は猶予の行で通す。猶予の行は減らすだけにする。,"- [ ] 下の表の 7 行（K1325-DUP-001〜007）が段の全部の CI の記録で全部 pass
-- [ ] `python3 ~/.claude/skills/ticket-flow/scripts/setup.py check` の copy_check の項が赤でない（PM が .ticket-flow/local.yaml の copy_check: ""none: …"" を外した後）
-- [ ] 前からの試験（下）が替えずに緑"
+K-1320,決定ログの D-149〜D-156・D-190 の確定済みの決定 9 件を、spec-dependencies.yaml の alignment_decisions に確かめられる線つきで登録する（spec-sync の D0・D8 と P の「未登録の決定」が赤・K-623 と同じ形・K-629 の前）,タスク,K-120,未着手,実装,2026-11-30,基盤・CI,"spec-sync の D0（分母）は、決定ログで `status: confirmed` かつ `reflect_in` を持つ決定が全部 `alignment_decisions` に登録されているかを見る。K-623 は D-129〜D-148 を登録したが、その後に決定ログへ足された **D-149〜D-156・D-190 の 9 件**が登録されていない。切る段で本線 b05d95102c の木（c/PM-sync）で流した結果：
+
+- D0「正本が反映先を書いた決定 148 件のうち 9 件が alignment_decisions に無い。未登録: D-149 D-150 D-151 D-152 D-153 D-154 D-155 D-156 D-190」
+- D8「未判定 9 / 1162 組（11_tickets: 9 決定）」
+- P（project_audit）の「未登録の決定」8 件（D-149〜D-154・D-156・D-190）
+
+これは **本当の食い違い（登録漏れ）**。9 件とも `reflect_in: [11_tickets/tickets.json]` で、tickets.json に印が在る（実測：D-149 44 か所・D-190 15 か所ほか全部 1 以上）。
+
+切る段で 9 件を K-623 と同じ形（file は reflect_in の実ファイル・marker は決定の ID・count: all）で仮に足して流すと、D0・D8・P の未登録は全部消え、**残る赤は 3 つ**（AD-152・AD-153・AD-156 が「どこでも効くと書いてあるのに画面の線が無い」）。決定ログの節の中の語で、tier_d が「どこでも効く」と読む：
+
+| 残る赤 | 読まれた語（決定ログの節の中） | 判断 |
+|---|---|---|
+| AD-152 | 「③全部にチェックが付くまで完了に進めない」（守る物の一覧の項目の全部） | **画面の決定で、画面の線の抜け**：画面の導出物（flow.json）で source に D-152 を持つ画面が 4 つある（masters・rules・work-types・knowledge）。`trace: ""D-152 -> screens: [masters, rules, work-types, knowledge]""` を画面の線にする（実測：4 画面とも source に D-152.x が在る） |
+| AD-153 | 「1 件ずつ全画面・次 J・前 K…」（1 件ずつ裁く画面いっぱいの形の名前） | **正しい例外**：『全画面』は画面いっぱいの形の名前で、『どの画面にも効く』決めではない。flow.json の画面の source に D-153 は無く（行為 A104・A106 にだけ在る）、追跡の線を引くと偽の赤になる。`not_applicable: <理由>` を画面の線として 1 行 |
+| AD-156 | 「帯は…ログイン後の全画面の上」（障害・メンテ・お知らせの帯） | **本当にどこでも効く決め**：差し込み口は外枠 TicketShell の 1 か所（D-156.10・K-957）。画面の線は 2 つ：`trace: ""D-156 -> screens: [ops-skills]""`（flow.json で source に D-156 を持つ画面）と、外枠の 1 か所に帯が差し込まれていることを見る `gate`（下の実施事項） |","- [ ] 下の表の 7 行（K1320-REG-001〜007）が緑：`python3 scripts/ci/k1320_decisions_registered_test.py`
+- [ ] 手元で `python3 scripts/spec-sync/tier_d.py --project-root . --json` の failures に、D0・D8 と AD-149〜AD-156・AD-190 の行が 1 つも無い（AD-072-12 は K-1312 の持ち物。本物の木全体のこの確かめは試験でなく、K-629 の完了の条件が見る）
+- [ ] 手元で `python3 scripts/spec-sync/project_audit.py --project-root . --json` の `unregistered_decisions` が空
+- [ ] 前からの試験 10 本（下）が替えずに緑
+- [ ] G65 の置き場 `scripts/ci/g65.d/K-1320.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義（生成物）に入っている"
+K-1321,spec-sync の P2「検査の穴」に出た 5 つのファイル（K-1112・K-1121・K-727・K-354 が足した台帳・断片の説明・試験の入力）に、その名前を読む検査か理由つきの手で見る・見ないを結ぶ（K-625 と同じ形・K-629 の前）,タスク,K-120,未着手,実装,2026-11-30,基盤・CI,"spec-sync の P2 は「地図が参照しているのに、機械の検査も『手で見る＋理由』も無い成果物」を出す。K-625・K-626 で 0 にしたが、その後に足された 5 つが漏れている。切る段で本線 b05d95102c の木（c/PM-sync）で流した P2：
+
+| ファイル | 足した葉 | 読む物（切る段の実測） | 判断 |
+|---|---|---|---|
+| `scripts/ci/api_no_endpoint_acts.json` | K-727 | `scripts/ci/api_gate.py`（A2・字の在る所 4 か所） | **本当の食い違い（行が無い）**：`check: python3 scripts/ci/api_gate.py --flow 05_flow/flow.json --dir 08_api`（今の地図の 08_api の行と同じ命令＝層の棚卸しは同じ命令を 1 回だけ流す） |
+| `scripts/ci/body_append_grandfather.json` | K-1112 | `scripts/ci/body_append_gate.py`（G74） | 同上：`check: python3 scripts/ci/body_append_gate.py --base-ref ""$CI_BASE""`・`elsewhere: G74`（G74 の段が同じ命令を流す。比べる元の env が要るので層の棚卸しでは流さない） |
+| `scripts/ci/body_append_grandfather_build_api.json` | K-1121 | 同上 | 同上 |
+| `05_flow/build_api.d/README.md` | K-1121 | 断片の置き方の説明（断片は `05_flow/build_api.py` が読む・形は `k1121_build_api_d_test.py`） | **設定の抜け**：`manual`（理由 15 字以上・K-625 の `*.d/README.md` と同じ形） |
+| `apps/api/test/features/F3/credential-host-cases.json` | K-354 | 試験の入力（作り物の宛先の表）。`credential-resolve.test.ts` と `k354-credential-bridge.test.ts` が字として読む | **正しい例外**：成果物ではなく試験の一部。`project_audit.ignore` に理由つき（K-626 の報告・証拠と同じ扱い） |
+
+切る段で 5 つの行を仮に足して流した結果：project_audit の P2 は空・`ci_wiring_gate.py` の W5（elsewhere の段が本当に流しているか）は赤なし・`layer_audit.py`（--run なし）は PASS。
+
+なお P の「未登録の決定 8 件」は D0 と同じ決定（D-149〜D-154・D-156・D-190）で、K-1320 が登録して消える（この葉は触らない）。","- [ ] 下の表の 6 行（K1321-LAY-001〜006）が緑：`python3 scripts/ci/k1321_layer_rows_test.py`
+- [ ] 手元で `python3 scripts/spec-sync/project_audit.py --project-root . --json` の `P2_no_check` が空（本物の木全体のこの確かめは試験でなく、K-629 の完了の条件も見る）
+- [ ] 手元で `python3 scripts/ci/ci_wiring_gate.py` に W5 の赤が無い・`python3 scripts/ci/layer_audit.py` が PASS
+- [ ] 前からの試験 10 本（下）が替えずに緑
+- [ ] G65 の置き場 `scripts/ci/g65.d/K-1321.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義（生成物）に入っている"
+K-1322,契約の破壊的変更の検査（G11・contract.mjs check）が本線を比べる元にして本当に比べる（比べる元の openapi.yaml が 1 MB を超えると読み込みが落ちて「比較元なし」で黙って緑・既定の比べる元が字の main で手元の古い枝と比べて赤・spec-sync の AD-072-12 の赤の元・K-629 の前）,タスク,K-120,未着手,実装,2026-11-30,基盤・CI,"spec-sync の D で、AD-072-12 の gate `node scripts/ci/contract.mjs check` が「比較元 main」で赤（破壊的変更：`GET /api/v1/audit_events` の応答から `items` が消えた・`DELETE /api/v1/members/{id}` が消えた）。PM の依頼は「元が手元の main の古さか、比べる元の決め方かを、CI の台の比べる元で確かめる」。切る段で確かめた結果、**元は比べる元の決め方と読み方で、この PC だけの話ではない**：
+
+| 確かめたこと | 実測 |
+|---|---|
+| 既定の比べる元 | `check(root, base = ""main"")`・命令は `process.argv[3] ?? ""main""`。字の `main` の枝を読む |
+| 手元の `main` | 2026-11-01（2f8c62129f）の古い版。本線（claude/modest-lamport-77ue02・b05d95102c）でも `origin/main`（b05d95102c）でもない。そこと比べるので、その後に本線で入った変更が全部「破壊的変更」に出る＝**手元の赤** |
+| 比べる元の読み込み | `execSync(""git show <base>:08_api/openapi.yaml"")` を node の既定の出力の上限（1 MB）のまま流し、上限を超えると例外（ENOBUFS）を握りつぶして「(比較元なし)」＝**比べずに緑**。本線の openapi.yaml は 1.7 MB で、2026-11-07（44e229171d・K-60）に 1 MB を超えた |
+| CI の台 | CI の記録（.ticket-flow/out の段の CI の static の段）の G11 は 3 回とも `比較元 (比較元なし)`。CI の台の `origin/main`（CI の置き場の main＝b05d95102c）は在るが、読み込みが上限で落ちるので比べていない＝**CI の G11 は 11-07 から何も比べていない** |
+| 上限を上げて比べる元を本線にした場合 | 作業用の写しで `maxBuffer` を上げ、`origin/main` と `ci/main` を比べる元にすると、c/PM-sync の木は「破壊的変更なし」（手元の古い main と比べたときだけ赤） |
+
+だからこの葉は **比べる元の決め方の直しの葉**。K-629 の手順に書くだけでは足りない（CI の G11 は本線の木でも何も比べていない＝検査の穴）：
+
+- 比べる元の既定を本線（`origin/main`）にする（関数の既定と命令の既定）。`check <比べる元>` で替えられるのは今のまま
+- 比べる元の版が無い（git が読めない名前）は赤（`比較元 <名前> が読めない`）。黙って比べずに緑にしない
+- 比べる元の版はあるが openapi.yaml が無いだけなら、今までどおり「(比較元なし)」で比べない（初めて契約を置いた版）。「無いだけ」は `git show` が落ちたことではなく、**版の木に道が在るか**（`git ls-tree --name-only <base> -- 08_api/openapi.yaml` の出力が空か）で決める
+- 比べる元の版の木に openapi.yaml の道が在るのに `git show` が落ちた（出力の上限・物が欠けた版・浅い取り出し）は赤（`比較元 <base> の 08_api/openapi.yaml が読めない`）。今の `catch { prev = """"; }` のように黙って「(比較元なし)」にしない（この葉の元の穴と同じ形を残さない）
+- 比べる元を読む子プロセスの出力の上限を上げる（256 MB）","- [ ] 下の表の 8 行（K1322-G11-001〜008）が緑：`python3 scripts/ci/k1322_contract_base_test.py`
+- [ ] 前からの試験 3 本（下）が替えずに緑（`pnpm -s ci:contract:selftest` を含む）
+- [ ] 手元で `node scripts/ci/contract.mjs check` が `比較元 origin/main` で `OK`（c/PM-sync の木・本線を取り込んだ版）。`python3 scripts/spec-sync/tier_d.py --project-root . --json` の failures に AD-072-12 が無い
+- [ ] G65 の置き場 `scripts/ci/g65.d/K-1322.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義（生成物）に入っている"
+K-1323,G11 が比べていなかった間（2026-11-07〜）に本線で消えた口 1 つと答えの欄 2 つを、意図した変更として退役の台帳（08_api/retired-endpoints.json）に根拠と理由つきで書く（DELETE /api/v1/members/{id}・GET /api/v1/audit_events と GET /api/v1/guest-groups の答えの items・K-1322 の前）,タスク,K-120,未着手,実装,2026-11-30,基盤・CI,"K-1322 の切る段で、手元の古い `main`（2026-11-01）と比べると契約の破壊的変更が 2 件出た。G11 が 11-07 から比べていなかった（K-1322）ので、本線に入るときに誰も見ていない。PM の依頼で、**意図した変更かを調べた**：
+
+| 消えた物 | 本線で消えたコミット | 元の決め | 今の道・形 | 古い形を使う所 | 判断 |
+|---|---|---|---|---|---|
+| `DELETE /api/v1/members/{id}`（operationId removeMember） | b1c4498040（K-1156 の生成物の作り直しで、K-800 の契約の直しが生成物に流れた） | **D-154.28**「removeMember は DELETE から `POST /api/v1/members/:id/remove` にする（DELETE は体を読まず、引き継ぎ先を受けられないため）」・K-800 の実施事項「removeMember の道を変える」 | `POST /api/v1/members/{id}/remove`（removeMember）と `GET /api/v1/members/{id}/remove-preview`（previewMemberRemoval・K-815）。画面は `call(""removeMember"")`（apps/web/features/F10/member/use-member-remove.ts・ゲストは use-guest-groups.ts）で契約の道を呼ぶ | 画面・Bridge・packages のコードに 0 件（下の search）。古い道の字が残るのは前の進め方の機械生成の資料（07_qa/test-specs/screens・07_tasks・qa-d.test.ts は CHANGED の印で飛ばす）だけで、呼ぶ所ではない | **意図した変更** |
+| `GET /api/v1/audit_events` の答えの `items` | 4707d9342e（K-823：一覧の口でも答えの data が 1 つの形の口＝PAGE_RESULT_OPS を契約に書く） | K-823 の答えの形 `{ entries, next_cursor, scope, scan_capped }`（K-825 の正本）。コミットの説明「口のふるまいは変えていない」＝口はもともと 1 つの形を返していて、契約の書き方（並び）だけが違っていた | data は `$ref: '#/components/schemas/AuditEvents'`（並びでない）。画面は `entries` を読む（apps/web/features/F10/ws/audit-shape.ts） | 0 件（下の search） | **意図した変更**（契約の書き方を口の答えに合わせた） |
+| `GET /api/v1/guest-groups` の答えの `items` | 同じ 4707d9342e（K-876 の listGuestGroups を PAGE_RESULT_OPS に） | K-876 の答えの形 `{ groups }`（K876-API-007・024・025） | data は `$ref: '#/components/schemas/GuestGroups'`。画面は `groups` を読む（use-guest-groups.ts） | 0 件 | **意図した変更**（手元の古い main には listGuestGroups が無かったので赤に出なかったが、同じコミットで同じ形の変更。併せて書く） |
+
+意図しない変更は無かった（戻す葉は要らない）。この葉は 3 つを退役の台帳に根拠（決定 ID）と理由（チケット）つきで書く（D-128.77「意図して消す API は台帳に 1 本ずつ根拠の決定と理由を書く」）。K-1322 の後の G11 は本線と比べるのでこの 3 つは出ないが、台帳に書かないと「なぜ消えたか」が残らず、本線より前の版と比べる回（段の全部の CI の古い比べる元など）で赤になる。","- [ ] 下の表の 7 行（K1323-RET-001〜007）が緑：`python3 scripts/ci/k1323_retired_ledger_test.py`
+- [ ] 前からの試験 12 本（下・prior の 11 本と F5/checks-retire.test.ts）が替えずに緑
+- [ ] G65 の置き場 `scripts/ci/g65.d/K-1323.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義（生成物）に入っている"
+K-1324,お知らせの試験で、1 つの体の時刻（メンテの始まり・終わり・出す日時）を別々の Date.now() から作っていて、間で 1ms 進むと始まりと終わりの差がずれて揺れる（段 PM-sync の全部の CI で K997-J-007 が 3600001 ≠ 3600000）。1 つの基準の時刻から作る,タスク,K-120,未着手,実装,2026-11-30,基盤・CI,"段 PM-sync の全部の CI（engine-base-ci/wfe-2611 の回 46230956842）が、どの葉の行でもない所で赤になった。赤は 1 つだけ：
+
+- `apps/api/test/features/F12/flow-notice-band.test.ts` の **K997-J-007**（K-997・本線に入り済み）：`expected 3600001 to be 3600000`（173 行・帯の `to - from`）
+
+段 PM-sync の葉 6 本（K-621・K-629・K-1320〜K-1323）は spec-sync の道具・CI の検査・台帳・チケットの md だけを変えていて、口・お知らせ・試験の F12 に触らない（段の枝の差分 39 ファイルに apps/ が 0）。原因は試験の側にある：
+
+- 試験の手伝い `at(sec) = new Date(Date.now() + sec * 1000)` を、始まり `at(3600)` と終わり `at(7200)` で **別々に呼ぶ**。2 つの呼び出しの間で時計が 1ms 進むと、差が 3_600_001ms になる。前から入っていた揺れで、たまたまこの回に当たった
+- 同じ形が 4 ファイル 5 か所にある（下の search）。うち `ops-notices-write.test.ts` の **K1014-API-007**（終わり＝始まりの `[3600, 3600]` は 409 のはず）は、1ms 進むと「終わりが始まりより後」になって 201 が返り、逆向きに揺れる
+
+1 つの体（1 つの行）の時刻は、どれも 1 つの基準の時刻 `t0` から作る。**直しは切る段で済ませ、carry: で運ぶ**（前からの試験の直しで、作る人は試験を変えない・D-128.125）。作る人は G65 の置き場に 1 行足すだけ。","- [ ] 下の表の 5 行（K1324-TIME-001〜005）が緑：`python3 scripts/ci/k1324_notice_time_base_test.py`
+- [ ] carry: の 4 ファイルの行（K997-J-006・007、K1014-API-002・007 ほか、F12 のお知らせの試験の全部）が、段の全部の CI で替えた形のまま緑
+- [ ] G65 の置き場 `scripts/ci/g65.d/K-1324.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義（生成物）に入っている"
+K-1326,書き込みを「直す」欄を開いた直後に字を入れると、後の回（requestAnimationFrame）で打つ所が字の終わりへ動き、前の字の後ろに足される（段 PM-sync の全部の CI で K394-UI-004 が揺れた）。焦点と打つ所を描いた直後の同じ回で決める,タスク,K-120,未着手,実装,2026-11-30,基盤・画面,"段 PM-sync の全部の CI（engine-base-ci/wfe-2611 の回 46234906327）の赤のうち 1 つ：
+
+- `apps/web/tests/k/k394-thread-edit.spec.ts` の **K394-UI-004**（K-394・本線に入り済み）：2 回目の「直す」の後の本文が `了解です。10/19 分を外して今日中に送ります了解です。10/19 分を外して明日送ります`（前の字＋新しい字）
+
+元：`message-menu.tsx` の直す欄を開いたときの効果が、`requestAnimationFrame` の中で `focus()` と `setSelectionRange(終わり)` をしている。開いた直後に字を入れると（人が速く打つ・試験の fill の「全部を選んで入れる」）、入れる前後に打つ所が終わりへ動き、前の字の後ろに足される。試験だけの揺れではなく、人でも起きうる画面の揺れ。
+
+同じ形（後の回で打つ所を動かす）は画面のコードにここ 1 か所だけ（下の search）。ここを直すと、この欄に字を入れる試験の 6 か所（k394 の 149・167・191・203・218・372 行）が全部 1 回で揺れなくなる。","- [ ] 下の表の 3 行（K1326-CARET-001〜003）が緑：`python3 scripts/ci/k1326_edit_caret_test.py`
+- [ ] 前からの試験 `apps/web/tests/k/k394-thread-edit.spec.ts`（K394-UI-003〜 の直す欄の行・焦点の行）が替えずに、段の全部の CI で緑
+- [ ] G65 の置き場 `scripts/ci/g65.d/K-1326.txt` にこの試験の命令が 1 行在り、作り手を流し直した CI の定義（生成物）に入っている"
+K-1352,承認の帯の［自分で直す］が、承認の 1 件の答え（成果物）が届く前から押せる形で出ていて、その間に押すと何もせずに戻る（段 PM-sync の全部の CI 46242513123 で K743-UI-009 が揺れた）。答えが届くまで押せない形にする,タスク,K-61,未着手,実装,2026-11-30,F5・確かめる,"段 PM-sync の全部の CI（engine-base-ci/wfe-2611 の回 46242513123・web pull-7）で、本線に入り済みの K-743 の **K743-UI-009** が 1 回落ちた（前の 3 回・過去 52 回の赤では出ていない）。決める人の答え answer=40c03f39d4d2 のとおり、流し直しで通さず、揺れの元を直す。
+
+元は**画面の側**。承認の帯の［自分で直す］（`apps/web/features/F5/self-edit/self-edit.tsx` の `SelfEditAct`）は、帯（承認の 1 件の一覧の答え）が出た時点で押せる形で描かれるが、押したときの `open()` は承認の 1 件の答え（`useApprovalDetail` の `artifact_version`）を読み、まだ届いていなければ `if (!a?.text) return;` で**何も言わずに戻る**。答えが届く前に押すと、押せる見た目なのに面が開かない。試験だけでなく、人が速く押しても同じことが起きる。
+
+直し：答えが届くまで（`detail.isPending`）は［自分で直す］を押せない形（`disabled`）にする。届いた後は今のまま（成果物が無い・答えが失敗なら押しても開かない＝K743-UI-011 の振る舞い）。","- [ ] 下の表の 4 行（K1352-UI-001〜004）が段の全部の CI で緑
+- [ ] 前からの試験 `apps/web/tests/k/k743-self-edit.spec.ts`（K743-UI-001〜018・UI-014 は焦点の前に押せる形を待つ 1 行を足した版）と、承認の帯の［自分で直す］を押す・在るを見る前からの試験（skeleton/k770-talk-create-check-approve.spec.ts の K770-M1-06・k227-band-approval.spec.ts・k730-stage6-mock.spec.ts）が替えずに段の全部の CI で緑"
