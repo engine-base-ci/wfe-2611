@@ -61436,6 +61436,68 @@
     "申し送り": "- **PM に**：k317-login-passkey.spec.ts は K-1353（K317-UI-014）とこの葉（K317-UI-025）の両方の carry: にある。切る段の枝の今の先頭から始めると、先に始める葉がもう片方の直しも運ぶ（段の枝へは 3 方向で入るので食い違いは出ない）。この葉の精査の指摘（帯の待ちは `.first()`）を直した版から両方を始める\n- **PM に**：精査 R を 1 回 → `flow.py cut-review K-1354 --cut c/v1.0.1 --report …` → `flow.py queue add K-1354` → 作る人を起こす（実装なし・見込み 0.2 時間）"
    },
    "file": "11_tickets/K-1354.md"
+  },
+  {
+   "id": "K-1359",
+   "title": "【v1.0.1・バグ】画面の試験の組で、画面のサーバー・口が組の途中で落ちた・立ち上がらなかった・Bridge の組み立てが無いときに、残りの試験が全部 ERR_CONNECTION_REFUSED・「dist が無い」の赤になり、試験の赤と見分けられない（段の全部の CI の回 45957630821・46043999614・45362161796・45362413880）。流す前と赤のファイルの後に画面と口に届くかを見て、落ちていればその組を「台の赤」の testcase 1 つで出して止める",
+   "kind": "タスク",
+   "fix_kind": "バグ",
+   "answer": "40c03f39d4d2",
+   "stage": "未着手",
+   "parent": "K-324",
+   "milestone": "v1.0.1",
+   "area": "CI",
+   "assignee": "実装",
+   "due": "2026-11-30",
+   "estimate_hours": "1",
+   "estimate_basis": "実測 K-1304（web_run.py・web_pull.py の直しと試験 1 本・1 時間）から引いた。web_infra.py を新しく書く（probe・targets・missing_files・junit_dir・write_red・enabled）20 分・web_run.py の run_step と report_items に 2 か所 10 分・web_pull.py の pull と check_items に 2 か所 15 分・作り手 build_testplan.py の web の組の env に 1 行と作り直し 5 分・g65.d の 1 行と確かめ 10 分",
+   "decisions": [
+    "D-128.147",
+    "D-128.125",
+    "D-128.143"
+   ],
+   "split": "",
+   "choke_points": [],
+   "choke_none": "リポジトリの中の CI の台本（scripts/ci/web_infra.py・web_run.py・web_pull.py）と CI の定義の作り手だけ。見に行くのは組の中で立てた画面と口（127.0.0.1）だけで、製品の DB・外の口・秘密に触らない",
+   "tests": [
+    "scripts/ci/k1359_infra_red_test.py"
+   ],
+   "carry": [],
+   "depends_on": [],
+   "acts": [],
+   "screens": [],
+   "canvas": [],
+   "canvas_none": "見た目を変えないチケット（CI の台本と定義だけ）",
+   "apis": [],
+   "affects": [],
+   "ci_wide": [
+    "ci"
+   ],
+   "changes": [
+    "scripts/ci/web_infra.py",
+    "scripts/ci/web_run.py",
+    "scripts/ci/web_pull.py",
+    "05_flow/build_testplan.py",
+    ".github/workflows/v3-gate.yml",
+    "scripts/ci/g65.d/K-1359.txt"
+   ],
+   "flow": "CI を直す",
+   "sections": {
+    "目的": "揺れの調べ（.ticket-flow/out/flaky/root.md の ④）で、段の全部の CI の画面の組の赤のうち、試験の中身と関係なく**組ごとまとめて赤になる回が 5 回**あった。画面のサーバーへの接続が拒まれた 2 回（回 45957630821・46043999614 で 138〜253 ファイルが `ERR_CONNECTION_REFUSED`）と、組み立てた Bridge が無い 3 回（G73 の試験が「apps/bridge/dist/browser.js が無い」）。どちらも残りの試験が 1 本ずつ赤になり、何百本の赤の中から「台が落ちた」ことを人が読み取るしかない。段の葉の行の赤と混ざり、揺れの数え・赤の葉の戻しを狂わせる。\n\n決める人の答え answer=40c03f39d4d2（揺れを根本から無くす・段の CI は最大 2 回）のとおり、台の赤を試験の赤と分ける。直し：画面の試験を流す台本が、**流す前**と**赤のファイルの後**に、組の中で立てた画面と口に届くかを見る（workflow の立ち上げの確かめと同じ 2 つの住所）。届かなければその組はそこで止め、JUnit に「台の赤」の testcase を 1 つだけ書く。G73 は流す前に組み立てた Bridge が在るかも見る。",
+    "何が起きたか": "- 不具合：段の全部の CI の web の組で、画面のサーバー（127.0.0.1:3124）が組の途中で落ちた・組み立て（web-build の artifact・Bridge の build）が無いまま段が進んだ回に、その後の試験が全部赤になる。「画面を立ち上げる」「Bridge を組み立てる」の段が赤でも、G48・G59・G70・G73 の段は `if: ${{ !cancelled() }}` で流れる（赤を全部いっぺんに見るため・K-1304）。\n  - 回 46043999614：web-bridge.xml に `page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:3124/settings/credentials`（4 本）と「組み立てた Bridge（apps/bridge/dist/browser.js）が無い」（3 本）\n  - 回 45362161796：web.xml の k315-help ほかで `ERR_CONNECTION_REFUSED at http://127.0.0.1:3124/…`\n  - 回 45957630821・45362413880：web-bridge.xml の G73 の 3 本が「dist が無い」\n- 再現の手順\n  1. web の組で、画面を立ち上げた後に next の process を止める（または web-build の artifact を消して「画面を立ち上げる」を赤にする）\n  2. G48 の段が流れ、playwright の試験が 1 本ずつ `ERR_CONNECTION_REFUSED` で赤になる（取りに行く形では、その台が残りの番号を取り続けて全部赤にする）\n  3. 「Bridge を組み立てる」を赤にすると、G73 の 3 本が「dist が無い」の赤になる\n\n画面の試験を流す段と、その台本が playwright を呼ぶ所を全部出した:\n\n```search\ngit grep -n \"python3 scripts/ci/web_run.py\" -- .github/workflows/v3-gate.yml | wc -l  → 7 件\n```\n\n```search\ngit grep -nP \"subprocess\\.run\\(\" -- scripts/ci/web_run.py scripts/ci/web_pull.py | wc -l  → 6 件\n```\n\n- workflow の 7 件：G48・G59・G70・G73 の 4 段（web の組・試験を流す）と shards（static）・g48-report（web-report）・release（web-release）。試験を流すのは前の 4 つで、どれも web_run.py の `run_step` を通る（g48-report は流さず、合わせるだけ）\n- 台本の 6 件：playwright を流すのは `web_run.run_all`（all の組の G48・G59 と専用の段）と `web_pull.run_item`（取りに行く形の 1 ファイル）の 2 つ。ほかは並びを作る `--list`（web_pull:50）・git（109・125）・まとめ `merge-reports`（230）で、台が落ちても試験の赤を作らない\n- だから見る所は 3 つ：`run_step` の頭（流す前・全部の段）・`web_pull.pull` の赤のファイルの後（取りに行く形の途中で落ちた）・`check_items`（合わせる側で台の赤を数える）",
+    "CI が拾わなかった訳": "- 台本は「playwright の終わりの番号」と JUnit しか見ておらず、画面や口に届くかを見ていなかった。立ち上げの確かめ（workflow の「画面を立ち上げる」の curl）は流す前に 1 回だけで、その段が赤でも後ろの段が流れる（`!cancelled()`）。途中で落ちたことは誰も見ていない\n- JUnit には試験の testcase しか無く、「台の赤」を表す行が無かった。段リーダーは何百本の赤を読んで「台が落ちた」と見分けていた\n- 次は拾う行：**K1359-CI-004**（落ちている組の G48 は playwright を呼ばず台の赤 1 つ）・**K1359-CI-005**（Bridge が無い G73）・**K1359-CI-006**（取りに行く形の途中で落ちた）・**K1359-CI-008**（合わせる側で「落ちた」と言わず台の赤と出す）\n- 限り：(1) all の組（WEB_SHARDS が 1）は 1 つの playwright で全部を流すので、途中で落ちた時に残りの赤は止められない（赤の後の probe で台の赤 1 つを足すだけ。今の段の CI は取りに行く形で流れている）(2) 試験の中で落ちる（1 本の試験がサーバーを壊す）物と、台そのものの落ちは見分けない（どちらも台の赤として止め、その後は流さない）(3) 台の赤の回を新しい回で出し直すかは段リーダーと PM の進め方（design.md の「揺れも赤」・ci.Lost）で、この葉は見分ける形だけを作る",
+    "決める人に聞くこと": "- 無し — 決める人の答え answer=40c03f39d4d2 のとおり。試験の期待も、何を流すかも変えない（台が落ちていない回の動きは今と同じ）",
+    "完了の条件": "- [ ] 下の表の 10 行（K1359-CI-001〜010）が段の全部の CI で緑：`python3 scripts/ci/k1359_infra_red_test.py`\n- [ ] 前からの CI の台本の試験（k1304・k177・k238・k379・k176 ほか）が段の全部の CI で緑（WEB_PROBE の無い回の動きは今と同じ）",
+    "前提と制約": "分類: TOOL\n\n- 見に行くのは workflow の立ち上げの確かめと同じ 2 つ：画面 `BASE_URL`（無ければ `http://127.0.0.1:3124`）の `/dev/k/showcase` と口 `API_BASE`（無ければ `http://127.0.0.1:3011`）の `/health`。1 回の待ちは短く（5 秒・2 回まで）、緑のファイルの後には見ない（流すたびに待たない）\n- 見るのは env `WEB_PROBE` が `\"1\"` の時だけ（web の組の env に置く）。前からの台本の試験は立てたサーバー無しで web_run.py を流すので、値の無い回は今までどおり見ない\n- 台の赤の JUnit は PLAYWRIGHT_JUNIT_OUTPUT_NAME のフォルダ（無ければ `junit/`）に `web-infra-<組>-<段>.xml`。testcase は 1 つ（classname `台`・名前 `台の赤 <組> <段>`・failure の message に理由）。組ごとに名前が違うので、web-report が web-part-* を合わせても上書きしない。web_infra.py は部品を入れずに Python だけで動く（ElementTree・urllib）\n- 落ちていた時の終わりの番号は `web_infra.INFRA`（3）。取りに行く形では、落ちた台は次の番号を取らない（ほかの組の台は自分の画面と口を立てているので、残りを流す）。落ちた時に流していたファイルの blob は消し、`items/<番号>-<組>.json` に `infra`（理由）と `blob: false` を書く（ERR_CONNECTION_REFUSED の赤をまとめに入れない）\n- 合わせる側（g48-report）の `check_items` は `infra` のある番号を「台の赤：<理由>」で問題に出す（「落ちた」と言わない）。`report_items` はまとめずに 1 を返し、`web-infra-report-g48.xml` を 1 つ書く\n- 期待・流す試験・段の名前と `if` は変えない。固定の待ち（sleep で待つだけ）は使わない（見る 1 回の時間切れは短い上限）",
+    "依存の理由": "- 依存は無い（試験のファイルに触らない。K-1353〜K-1358 と持ち物が重ならない）",
+    "実施事項": "| 何を | どこ・どう |\n|---|---|\n| 新しい台本 | `scripts/ci/web_infra.py`：`enabled(env)`・`targets(env)`・`probe(urls, timeout=5, tries=2)`（届かない住所と訳を含む字か None）・`missing_files(gid, root=…)`（段 73 は `apps/bridge/dist/browser.js`・ほかは無し）・`junit_dir()`・`write_red(part, step, reason)`（書いた道を返す）・`INFRA = 3` |\n| web_run.py | `run_step` で流す物が決まった後・命令を流す前に、`enabled` なら `probe(targets(os.environ))`、段 73 は `missing_files` も。理由があれば `write_red(web_part, step, reason)` して `INFRA`。`report_items` は `check_items` の問題に台の赤があれば `write_red(\"report\", \"g48\", …)` |\n| web_pull.py | `pull` で `run_item` の終わりの番号が 0 でない時だけ `probe`。落ちていればその番号の結果に `infra`・blob を消す・`write_red(part, \"g48\" か \"g59\", …)`・`INFRA` を返す。`check_items` は `infra` のある結果を「台の赤：<理由>」の問題にする |\n| CI の定義 | 作り手 `05_flow/build_testplan.py` の web の組の env に `WEB_PROBE: '1'` を 1 行足し、`.github/workflows/v3-gate.yml` を作り直す（段の env は変えない） |\n| 前からの試験に載せる | `scripts/ci/g65.d/K-1359.txt` に `python3 scripts/ci/k1359_infra_red_test.py` の 1 行 |\n| 目録で探した結果 | 使う：`web_pull.run_item`・`check_items`・`web_run.run_step`・`report_items`（K-1304）。似た物：`scripts/ci/hook_timeout.py note`（vitest の準備の時間切れを 1 行で見分ける・K-193）は記録を読むだけで赤・緑を変えない。この葉は流す前に止めて testcase を書くので別の台本にした |",
+    "外に影響する手順": "- なし — 組の中で立てた画面と口（127.0.0.1）に GET するだけで、書かない。組の作業場所の JUnit と web-part の中のファイルだけを書く",
+    "テスト仕様と確認の結果": "`scripts/ci/k1359_infra_red_test.py`（Python の unittest。試験の中だけの小さな HTTP のサーバーを立てる・git と playwright は差し替える）\n\n| 行 | 観点 | 分岐 | 期待結果 |\n|---|---|---|---|\n| K1359-CI-001 | 失敗 | 届く・届かない | 答えるサーバーだけなら `probe` は None。閉じた番号が 1 つでもあれば、その住所を含む理由の字 |\n| K1359-CI-002 | 入力 | 見る先 | `BASE_URL`・`API_BASE` から `/dev/k/showcase` と `/health` の 2 つ。値が無ければ 3124・3011 |\n| K1359-CI-003 | 対象の状態 | 台の赤の形 | `web-infra-<組>-<段>.xml`・testcase 1 つ・classname「台」・名前「台の赤 <組> <段>」・message に理由。別の組は別のファイルで上書きしない。`INFRA` は 3 |\n| K1359-CI-004 | 失敗 | 落ちている組の G48 | playwright を呼ばない・台の赤のファイル 1 つ・`INFRA`。届く時は今までどおり流し、台の赤を作らない |\n| K1359-CI-005 | 失敗 | Bridge が無い G73 | `missing_files(\"73\")` は dist の道・`\"70\"` は空。無ければ playwright を呼ばず理由に道の名前の台の赤・`INFRA`。在れば流す |\n| K1359-CI-006 | 時間の流れ | 取りに行く途中で落ちた | 2 本目が赤で probe が届かない：3 本目を取らない・2 本目の結果に `infra`・`blob` false・blob を消す・1 本目の blob は残る・台の赤 1 つ・`INFRA` |\n| K1359-CI-007 | 失敗 | 赤でも届く | 試験の赤（1）・3 本とも流す・`infra` を書かない・`write_red` を呼ばない・緑の後は probe を呼ばない |\n| K1359-CI-008 | 入口 | 合わせる側 | `check_items` は台の赤の番号を「台の赤」と理由で 1 つの問題に（「落ちた」と言わない）。`report_items` はまとめずに 1・`web-infra-report-g48.xml` |\n| K1359-CI-009 | 守り | 前からの試験に載る | `scripts/ci/g65.d/K-1359.txt` がこの試験を流す 1 行 |\n| K1359-CI-010 | 入口 | 見る・見ないの切り替え | `enabled` は `WEB_PROBE` が \"1\" の時だけ真。workflow の web の組の env に `WEB_PROBE` \"1\"。値の無い回の `run_step` は probe を呼ばない |",
+    "前からの試験を替えた所": "- apps/web/tests/bridge/k379-bridge-chrome.spec.ts: 替えない — G73 が流す画面の試験。注に web_run.py の名前があるだけで、台本の動きは画面と口が届く回は今と同じ\n- apps/web/tests/k/k370-credential-e2e-docs.spec.ts: 替えない — 同上（注に段の名前があるだけ）\n- apps/web/tests/screens/qa-b-login-check.spec.ts: 替えない — 同上\n- apps/web/tests/screens/qa-b-two-factor.spec.ts: 替えない — 同上\n- scripts/ci/ci_lean_test.py: 替えない — web_run.env_for の置き場だけを見る（変えない関数）\n- scripts/ci/ci_results_test.py: 替えない — web_run.commands の命令の順だけを見る（変えない関数）\n- scripts/ci/ci_scope_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/contract_shape_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/k1112_body_append_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/k1156_rerun_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/k1304_web_shards_test.py: 替えない — web_run.py・web_pull.py を WEB_PROBE 無しで流すので見ない（今の動き）。web の組の env は決まった鍵の値だけを比べ（506・507 行）、段の env の集合（439 行）は変えない\n- scripts/ci/k1305_full_py_junit_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/k1307_spec_shards_test.py: 替えない — spec の組の env を丸ごと比べる（250 行）が、足すのは web の組の env だけ\n- scripts/ci/k1325_dup_check_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/k172_ci_shape_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/k191_regen_all_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/k237_perf_ledger_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/k237_staging_perf_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/k238_fidelity_ci_test.py: 替えない — web_run.py を子の process で流すが WEB_PROBE を渡さない（見ない）\n- scripts/ci/k245_g27_reach_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/k248_scope_reach_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/k258_web_defer_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/k323_spec_split_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/k376_gate_lists_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/k379_bridge_gate_test.py: 替えない — G73 の段の env と命令は変えない。WEB_PROBE の無い回は組み立ての有無を見ない\n- scripts/ci/k631_web_types_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/k640_runs_on_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）\n- scripts/ci/ticket_process_test.py: 替えない — workflow と作り手を読むだけで、web の組の env の鍵の集合も、段の命令・env・if も比べない（足すのは web の組の env の鍵 WEB_PROBE 1 つだけ）",
+    "決定ログ": "- 2026-11-29 切る段（段 v1.0.1）：揺れの調べの ④（台・画面のサーバーが落ちる・組み立ての抜け 5 回）と決める人の答え answer=40c03f39d4d2 のとおり、台の赤を試験の赤と分ける葉にする。種類はバグ（CI の台本が決めどおりに赤を返していない：台の落ちを試験の赤として何百本出す）\n- D-128.147：画面の試験の組を分けて流す（K-1304）。分けた組ごとに画面と口を立てるので、落ちた組だけを止め、残りはほかの組が流す\n- D-128.125：テストはチケットを切る人が書き、実装する人は変えない",
+    "申し送り": "- **PM に**：台の赤（`台の赤 <組> <段>`）が出た回は、試験の直しの葉を切らずに新しい回で出し直してよいかは、段の締めの進め方（design.md「揺れも赤」・ci.Lost）の PM の決め。この葉は見分ける形だけを作る"
+   },
+   "file": "11_tickets/K-1359.md"
   }
  ]
 }
