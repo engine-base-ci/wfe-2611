@@ -7,6 +7,7 @@
 //   dangerouslySetInnerHTML を使わない・口は呼ばない
 import type { ChangeEvent, ReactNode } from "react";
 import { DOC_ALIGNS, type Doc } from "@kaname/contracts";
+import { Checkbox } from "@/components/k";
 import { DocViewColor } from "./doc-view-color";
 import { hasHexColor, renderInline, type ViewInline } from "./doc-view-marks";
 
@@ -46,16 +47,18 @@ function TaskItem({ n, ctx, k }: { n: ViewNode; ctx: Ctx; k: string }) {
   const toggle = ctx.onToggleTask;
   return (
     <li data-done={checked}>
-      <input
-        type="checkbox"
+      <Checkbox
+        data-choice="f4-doc-view"
+        size="lg"
         aria-label={label}
         checked={checked}
         disabled={!toggle}
         {...(toggle
           ? { onChange: (e: ChangeEvent<HTMLInputElement>) => toggle(index, e.target.checked) }
           : { readOnly: true })}
-      />
-      <span>{(n.content ?? []).map((p, i) => renderInline(p.content, `${k}.${i}`))}</span>
+      >
+        {(n.content ?? []).map((p, i) => renderInline(p.content, `${k}.${i}`))}
+      </Checkbox>
     </li>
   );
 }

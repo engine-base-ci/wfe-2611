@@ -54,18 +54,7 @@
   font-size: var(--k-text-body-sm);
   color: var(--k-on-surface-variant);
 }
-.k-f4d-multi label,
-.k-f4d-check {
-  display: flex;
-  align-items: center;
-  gap: var(--k-s-sm);
-  font-size: var(--k-text-body);
-  line-height: var(--k-lh-body);
-}
-.k-f4d-multi input,
-.k-f4d-check input {
-  accent-color: var(--k-primary);
-}
+/* 送る書類・原本の郵送の行の並べ方と印は共通の部品（.k-choice・K-1310） */
 .k-f4d-hint {
   margin: 0;
   font-size: var(--k-text-body-sm);
@@ -242,16 +231,8 @@
   flex-direction: column;
   gap: var(--k-s-xs);
 }
-.k-f4d-checks li {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--k-s-sm);
-}
-.k-f4d-checks input {
-  margin-top: var(--k-s-xs);
-  accent-color: var(--k-primary);
-}
-.k-f4d-checks li[data-done="true"] span {
+/* 実施事項の行の並べ方と印は共通の部品（.k-choice・K-1310）。済みの字だけ薄く線を引く */
+.k-f4d-checks li[data-done="true"] .k-choice-text {
   color: var(--k-on-surface-variant);
   text-decoration: line-through;
 }
