@@ -49,7 +49,7 @@ function focusInDialog(selector: string): void {
 const FIRST_ERROR: Record<keyof AddErrors, string> = {
   name: 'input[name="new_field_name"]',
   options: 'input[aria-label^="選ぶ物 "]',
-  kinds: 'fieldset:last-of-type input[type="checkbox"]',
+  kinds: "fieldset:last-of-type .k-choice-input",
 };
 
 export function useFieldEdit(ctx: FieldCtx) {
