@@ -341,7 +341,7 @@ test("K720-UI-013 二度押し：足す口の答えを止めた間に「足す�
   await goBtn(d)
     .click({ force: true })
     .catch(() => undefined);
-  expect(mk.count("createField")).toBe(1);
+  await expect.poll(() => mk.count("createField")).toBe(1);
   release();
   await expect(page.locator(DLG)).toHaveCount(0);
   expect(mk.count("createField")).toBe(1);
@@ -497,7 +497,7 @@ test("K720-UI-022 二度押し：消す口の答えを止めた間に「消す�
   await go.click();
   await expect(go).toBeDisabled();
   await go.click({ force: true }).catch(() => undefined);
-  expect(mk.count("deleteField")).toBe(1);
+  await expect.poll(() => mk.count("deleteField")).toBe(1);
   release();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   expect(mk.count("deleteField")).toBe(1);

@@ -146,7 +146,7 @@ test("K822-UI-002 「ワークスペースから外す」（直に ?do=remove �
 }) => {
   const mk = await openAs(page);
   await open(page);
-  expect(mk.count("preview")).toBe(1);
+  await expect.poll(() => mk.count("preview")).toBe(1);
   expect(mk.last("preview")!.id).toBe(ID.suzuki);
   await expect(dlg(page)).toContainText("外すと入れなくなり、鈴木のAI も止まる");
   await expect(dlg(page)).toContainText("担当しているチケット 4 件の引き継ぎ先");

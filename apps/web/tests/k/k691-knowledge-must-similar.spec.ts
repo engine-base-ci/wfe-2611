@@ -401,7 +401,7 @@ test("K691-UI-010 二度押し：付ける口の答えを止めた間に「必�
   await toggle(page)
     .click({ force: true })
     .catch(() => undefined);
-  expect(x.count("must")).toBe(1);
+  await expect.poll(() => x.count("must")).toBe(1);
   release();
   await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
   expect(x.count("must")).toBe(1);
@@ -579,7 +579,7 @@ test("K691-UI-021 二度押し：似たページを探す口の答えを止め�
   await done(page)
     .click({ force: true })
     .catch(() => undefined);
-  expect(x.count("similar")).toBe(1);
+  await expect.poll(() => x.count("similar")).toBe(1);
   expect(mk.count("publish")).toBe(0);
   release();
   await expect(simDlg(page)).toBeVisible();

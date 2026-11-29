@@ -354,7 +354,7 @@ test("K831-UI-017 プランと支払い：差し込み口 planRow を渡さな�
     await expect(b).toHaveAttribute("aria-disabled", "true");
     await b.click({ force: true });
   }
-  expect(mk.calls.map((c) => c.op)).toEqual(["settings"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["settings"]);
 });
 
 test("K831-UI-018 作らない物が無い：「取引先」の区画・取引先の見える人の既定・書き出し・ダウンロードの字が画面に無い（D-154.22・D-154.4）", async ({

@@ -363,7 +363,7 @@ test("K693-UI-011 二度押し：決める口の答えを止めた間に 2 回�
   await submit(d, "1 つのグループに共有を頼む")
     .click({ force: true })
     .catch(() => undefined);
-  expect(s.count("setShares")).toBe(1);
+  await expect.poll(() => s.count("setShares")).toBe(1);
   release();
   await expect(page.locator(DLG)).toHaveCount(0);
   expect(s.count("setShares")).toBe(1);
@@ -438,7 +438,7 @@ test("K693-UI-015 写すの二度押し：口の答えを止めた間に 2 回�
   await copyBtn(page)
     .click({ force: true })
     .catch(() => undefined);
-  expect(s.count("copy")).toBe(1);
+  await expect.poll(() => s.count("copy")).toBe(1);
   release();
   await expect(page).toHaveURL(new RegExp(`/knowledge/${P_COPY}$`));
   expect(s.count("copy")).toBe(1);

@@ -325,7 +325,7 @@ test("K840-UI-015 ［やめる］は口が無いので押せない形（aria-dis
   await expect(b).toHaveAttribute("aria-disabled", "true");
   await expect(b).toHaveAttribute("title", "まだ使えません");
   await b.click({ force: true });
-  expect(mk.calls.map((c) => c.op)).toEqual(["me"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["me"]);
   await expect(mailRow(page)).toContainText("確かめ待ち");
 });
 

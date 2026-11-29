@@ -153,7 +153,7 @@ test("K877-UI-003 新しく作って参加：名前とパスワードを入れ�
   const moved = page.waitForRequest((r) => new URL(r.url()).pathname === "/mfa-setup");
   await page.locator('[data-auth="invite"] button[data-variant="primary"]').click();
   await moved;
-  expect(m.accepts).toHaveLength(1);
+  await expect.poll(() => m.accepts.length).toBe(1);
   expect(Object.keys(m.accepts[0]!).sort()).toEqual(["name", "password"]);
 });
 

@@ -475,7 +475,7 @@ test("K805-UI-018 層の一覧が読めない（listLayers 503）：小窓は開
   await openSel(page, layerSel);
   await expect(options(page)).toContainText(["営業", "受託開発", "経理"]);
   await closeSel(page);
-  expect(mk.count("layers")).toBe(2);
+  await expect.poll(() => mk.count("layers")).toBe(2);
 });
 
 test("K805-UI-019 幅 320・375・768・1024・1440：横のはみ出し 0（数値）・小窓を開いても 0・新しい層の欄と誤りの赤字が出ても 0", async ({

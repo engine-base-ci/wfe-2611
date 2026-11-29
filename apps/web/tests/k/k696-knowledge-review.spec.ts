@@ -156,8 +156,8 @@ test("K696-UI-003 直に開く：/knowledge?view=admin&list=review は木の口 
 }) => {
   const { mk, rv } = await setup(page);
   await openReview(page);
-  expect(mk.count("tree")).toBe(1);
-  expect(rv.count("review")).toBe(1);
+  await expect.poll(() => mk.count("tree")).toBe(1);
+  await expect.poll(() => rv.count("review")).toBe(1);
   await page.reload();
   await expect(heading(page)).toBeVisible();
   expect(mk.count("tree")).toBe(2);
@@ -492,7 +492,7 @@ test("K696-UI-020 行き来：見直すページ → 承認待ち → 見直す�
 }) => {
   const { rv } = await setup(page);
   await openReview(page);
-  expect(rv.count("review")).toBe(1);
+  await expect.poll(() => rv.count("review")).toBe(1);
   await navItem(page, "承認待ち").click();
   await expect(page.getByRole("heading", { level: 1, name: "承認待ち", exact: true })).toBeVisible();
   await navItem(page, "見直すページ").click();

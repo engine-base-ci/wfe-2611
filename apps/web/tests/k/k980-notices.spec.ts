@@ -172,14 +172,14 @@ test.describe("K-980 1 件と障害の続報", () => {
     const fixed = incidentOf({ state: "resolved", incident_state: "resolved" });
     m.on.incident = () => ({ status: 201, body: { data: fixed } });
     await page.getByRole("button", { name: "直ったにする", exact: true }).click();
-    expect(m.bodies.incident).toEqual([{ state: "resolved", body: "直りました" }]);
+    await expect.poll(() => m.bodies.incident).toEqual([{ state: "resolved", body: "直りました" }]);
     m.on.one = () => ({ status: 200, body: { data: fixed } });
     await page.reload();
     for (const n of ["足して出す", "直ったにする"]) {
       await expect(page.getByRole("button", { name: n, exact: true })).toHaveAttribute("aria-disabled", "true");
       await page.getByRole("button", { name: n, exact: true }).click({ force: true });
     }
-    expect(m.bodies.incident!.length).toBe(1);
+    await expect.poll(() => m.bodies.incident!.length).toBe(1);
   });
 
   test("K980-UI-009 もう直っている（409 E-OPS-013）：赤い箱に「この障害はもう直ったにしています」・書いた続報は残る", async ({

@@ -114,7 +114,7 @@ test("K825-UI-006 札は 6 つ（権限が変わった・外に出した・新�
   const ops = chip(page, "運営がしたこと");
   await expect(ops).toHaveAttribute("aria-disabled", "true");
   await ops.click({ force: true });
-  expect(mk.count("audit")).toBe(1);
+  await expect.poll(() => mk.count("audit")).toBe(1);
   await expect(page.getByText("書き出す", { exact: false })).toHaveCount(0);
   await expect(page.getByText("ダウンロード", { exact: false })).toHaveCount(0);
 });
@@ -129,7 +129,7 @@ test("K825-UI-007 「消した」の行：札 deleted で読む・各行に「�
   await expect(back.first()).toHaveAttribute("aria-disabled", "true");
   await expect(back.first()).toHaveAttribute("title", "まだ使えません");
   await back.first().click({ force: true });
-  expect(mk.calls.map((c) => c.op)).toEqual(["audit"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["audit"]);
   await expect(rows(page).first()).toContainText("鈴木 一郎 が チケット EG-120 を消した");
 });
 
