@@ -21,6 +21,7 @@ export const BUILT_ROUTES: readonly string[] = [
   "/dev/k/choice",
   "/dev/k/choice-ai",
   "/dev/k/choice-f4",
+  "/dev/k/choice-f5",
   "/dev/k/choice-f7",
   "/dev/k/choice-notice",
   "/dev/k/choice-ops",
