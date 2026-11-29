@@ -93,8 +93,8 @@ class ShellHostTest(unittest.TestCase):
         self.assertRegex(s, r"(=== null|!frame)")
         self.assertRegex(s, r"<TicketShell\b")
         self.assertRegex(s, r"export function NoShell\b")
-        self.assertNotIn("requester", s)
-        self.assertNotIn("isGuest", s)
+        for bad in ("requester", "isGuest", "GUEST_ROLE", "role_id", "useMyRoles"):
+            self.assertNotIn(bad, s, bad)
         sec = strip_comments((WEB / "features/F1/security/security-screen.tsx").read_text(encoding="utf-8"))
         self.assertRegex(sec, r"if \(forced\)[\s\S]{0,80}<NoShell\b")
 

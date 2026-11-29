@@ -121,6 +121,8 @@ test("K1341-UI-007 表に無い道 /help：外枠は 1 つ（上の帯 1・左�
 
 const FORCED = { has_password: true, passkeys: [], two_factor: false, two_factor_required: true, mfa_pending: true };
 const NORMAL = { has_password: true, passkeys: [], two_factor: true, two_factor_required: false, mfa_pending: false };
+/** 2 段階を付けさせる形の見出し（入口の枠の SecurityForced・K-319） */
+const forcedHead = (page: Page) => page.locator('[data-auth="mfa-forced"] h1');
 /** 安全の口（GET /api/v1/me/security）を答え、読んだ数を数える */
 async function mockSecurity(page: Page, data: Record<string, unknown>) {
   const m = { reads: 0 };
@@ -137,14 +139,14 @@ test("K1341-UI-008 登録の直後の 2 段階を付けさせる形（mfa_pendin
   await mockShell(page);
   await mockSecurity(page, FORCED);
   await open(page, "/mfa-setup");
-  await expect(page.locator("h1").first()).toBeVisible();
+  await expect(forcedHead(page)).toHaveText("入り方を 1 つ足してください");
   await expect(page.locator(MENU)).toHaveCount(0);
   await expect(page.locator(BAR)).toHaveCount(0);
 });
 
-test("K1341-UI-009 ゲスト（requester）の /tickets：今の形のまま外枠が出て（左のメニュー 1・上の帯 1）、役の答えの前と後で同じ要素", async ({ page }) => {
+test("K1341-UI-009 ゲスト（外枠の口と役の口の答えの role_id が requester）の /tickets：今の形のまま外枠が出て（左のメニュー 1・上の帯 1）、役の答えの前と後で同じ要素", async ({ page }) => {
   await mockList(page);
-  await mockShell(page);
+  await mockShell(page, { roleId: "requester" });
   let answer: () => void = () => {};
   await page.route(/\/api\/auth-ext\/me$/, (r) =>
     new Promise<void>((res) => {
@@ -191,10 +193,48 @@ test("K1341-UI-011 2 段階を付けさせる形の /mfa-setup で外枠なし�
   await mockShell(page);
   const sec = await mockSecurity(page, FORCED);
   await open(page, "/mfa-setup");
-  await expect(page.locator("h1").first()).toBeVisible();
+  await expect(forcedHead(page)).toBeVisible();
   await page.waitForLoadState("networkidle");
   await expect(page.locator(MENU)).toHaveCount(0);
-  await expect(page.locator("h1").first()).toBeVisible();
+  await expect(forcedHead(page)).toBeVisible();
   expect(sec.reads).toBeGreaterThanOrEqual(1);
   expect(sec.reads).toBeLessThanOrEqual(2);
+});
+
+test("K1341-UI-012 2 段階を付けさせる形で 2 段階を付け、答えにコードが無い：同じ /mfa-setup で一覧が出て、外枠は道を離れるまで出ない・描き直しが続かない", async ({ page }) => {
+  await mockList(page);
+  await mockShell(page);
+  let sec: Record<string, unknown> = { ...FORCED };
+  let reads = 0;
+  await page.route(/\/api\/v1\/me\/(security|two-factor\/enable|two-factor\/confirm)$/, (r) => {
+    const path = new URL(r.request().url()).pathname;
+    const method = r.request().method();
+    const json = (status: number, data: unknown) =>
+      r.fulfill({ status, contentType: "application/json", body: JSON.stringify({ data, meta: {} }) });
+    if (method === "GET" && path.endsWith("/me/security")) {
+      reads += 1;
+      return json(200, sec);
+    }
+    if (method === "POST" && path.endsWith("/two-factor/enable"))
+      return json(201, { otpauth_uri: "otpauth://totp/Kaname:k1341?secret=JBSWY3DPEHPK3PXP&issuer=Kaname", secret: "JBSWY3DPEHPK3PXP" });
+    if (method === "POST" && path.endsWith("/two-factor/confirm")) {
+      sec = { ...NORMAL };
+      return json(201, { backup_codes: null, token: null });
+    }
+    return r.fallback();
+  });
+  await open(page, "/mfa-setup");
+  await expect(forcedHead(page)).toBeVisible();
+  await page.locator('[data-part="auth-box"] .k-auth-choice', { hasText: "2 段階認証を付ける" }).click();
+  const check = page.getByRole("dialog", { name: "本人か確かめます" });
+  await check.getByLabel("パスワード", { exact: true }).fill("correct-horse-battery-1");
+  await check.getByRole("button", { name: "確かめる" }).click();
+  await page.getByLabel("確認のコード 1 けた目").click();
+  await page.keyboard.type("123456");
+  await expect(page.locator("#security-title")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("#security-title")).toBeVisible();
+  await expect(page.locator(MENU)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/mfa-setup/);
+  expect(reads).toBeLessThanOrEqual(3);
 });
