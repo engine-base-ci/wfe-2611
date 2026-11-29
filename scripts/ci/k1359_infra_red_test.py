@@ -48,11 +48,20 @@ class Ok(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class Err(Ok):
+    def do_GET(self) -> None:  # noqa: N802
+        self.send_response(500)
+        self.end_headers()
+
+
 class Server:
-    """この試験の中だけの、答える HTTP のサーバー（画面と口の代わり）"""
+    """この試験の中だけの、答える HTTP のサーバー（画面と口の代わり）。handler=Err なら 500 を返す"""
+
+    def __init__(self, handler: type = Ok) -> None:
+        self.handler = handler
 
     def __enter__(self) -> str:
-        self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ok)
+        self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), self.handler)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         return f"http://127.0.0.1:{self.httpd.server_address[1]}"
 
@@ -88,13 +97,18 @@ class Tmp(unittest.TestCase):
 
 class Probe(Tmp):
     def test_K1359_CI_001_probe(self) -> None:
-        """K1359-CI-001 probe：答えるサーバーだけなら None。1 つでも届かない（閉じた番号）なら、その住所を含む理由の字を返す（試し直しても届かない時だけ）"""
+        """K1359-CI-001 probe：答えが 400 未満のサーバーだけなら None（workflow の curl -sf と同じ決め）。1 つでも届かない（閉じた番号）か 500 を返すなら、
+        その住所を含む理由の字（試し直しても同じ時だけ）。proxy の env があっても 127.0.0.1 へは proxy を通さない"""
         dead = f"http://127.0.0.1:{free_port()}/health"
-        with Server() as up:
-            self.assertIsNone(web_infra.probe([up + "/dev/k/showcase", up + "/health"], timeout=2, tries=2))
-            why = web_infra.probe([up + "/health", dead], timeout=2, tries=2)
+        with mock.patch.dict(os.environ, {"HTTP_PROXY": f"http://127.0.0.1:{free_port()}", "http_proxy": f"http://127.0.0.1:{free_port()}"}):
+            with Server() as up, Server(Err) as bad:
+                self.assertIsNone(web_infra.probe([up + "/dev/k/showcase", up + "/health"], timeout=2, tries=2))
+                why = web_infra.probe([up + "/health", dead], timeout=2, tries=2)
+                why500 = web_infra.probe([bad + "/health"], timeout=2, tries=2)
         self.assertIsInstance(why, str)
         self.assertIn(dead, why)
+        self.assertIsInstance(why500, str)
+        self.assertIn(bad, why500)
 
     def test_K1359_CI_002_targets(self) -> None:
         """K1359-CI-002 targets：見る先は workflow の立ち上げの確かめと同じ 2 つ（画面 BASE_URL の /dev/k/showcase・口 API_BASE の /health）。
@@ -109,6 +123,8 @@ class Probe(Tmp):
         """K1359-CI-003 write_red：JUnit の置き場（PLAYWRIGHT_JUNIT_OUTPUT_NAME のフォルダ）に web-infra-<組>-<段>.xml を 1 つ。
         testcase は 1 つだけ・classname「台」・名前は「台の赤 <組> <段>」・failure の message に理由。別の組・段は別のファイル（上書きしない）"""
         self.assertEqual(web_infra.junit_dir(), str(self.junit))
+        with mock.patch.dict(os.environ, {"PLAYWRIGHT_JUNIT_OUTPUT_NAME": ""}):
+            self.assertEqual(web_infra.junit_dir(), os.path.abspath("junit"), "値が無ければ組の作業場所の junit/")
         a = pathlib.Path(web_infra.write_red("pull-2", "g48", "画面のサーバー http://127.0.0.1:3124 に届かない"))
         b = pathlib.Path(web_infra.write_red("pull-3", "g48", "口 http://127.0.0.1:3011 に届かない"))
         self.assertEqual(a, self.junit / "web-infra-pull-2-g48.xml")
@@ -143,12 +159,25 @@ class RunStep(Tmp):
         self.assertEqual(code, 0)
         self.assertTrue(run.called, "届くときは流す")
         self.assertEqual(len(self.infra_files()), 1, "届くときは台の赤を足さない")
+        # 取りに行く組（pull-<i>）も、取りに行く前に見る：落ちていれば 1 本も取らない
+        env = {"CI_WEB_SPECS": '["apps/web/tests/k/a.spec.ts"]', "CI_WEB_OTHER": "[]", "WEB_PART": "pull-2"}
+        with mock.patch.dict(os.environ, env), mock.patch.object(web_infra, "probe", return_value="口 http://127.0.0.1:3011 に届かない"), \
+                mock.patch.object(web_pull, "make_queue") as mq, mock.patch.object(web_pull, "pull") as pull:
+            self.assertEqual(web_run.run_step("g48", "pull-2", 3, False, {}), web_infra.INFRA)
+        mq.assert_not_called()
+        pull.assert_not_called()
+        self.assertIn("web-infra-pull-2-g48.xml", [p.name for p in self.infra_files()])
 
     def test_K1359_CI_005_gate73_bridge(self) -> None:
         """K1359-CI-005 G73：組み立てた Bridge（apps/bridge/dist/browser.js）が無ければ、playwright を呼ばずに台の赤 1 つ（理由に道の名前）・INFRA。
         在って画面も届けば流す。missing_files はほかの段（70）には何も求めない"""
         self.assertEqual(web_infra.missing_files("70", root=self.dir.name), [])
         self.assertEqual(web_infra.missing_files("73", root=self.dir.name), [BRIDGE_DIST])
+        dist = pathlib.Path(self.dir.name) / BRIDGE_DIST
+        dist.parent.mkdir(parents=True)
+        dist.write_text("//", encoding="utf-8")
+        self.assertEqual(web_infra.missing_files("73", root=self.dir.name), [], "組み立てが在れば何も求めない")
+        dist.unlink()
         env = {"CI_FULL": "true", "WEB_PART": "all"}
         with mock.patch.dict(os.environ, env), mock.patch.object(sys, "argv", ["web_run.py", "gate", "73"]), \
                 mock.patch.object(web_run, "gate_tests", return_value=["apps/web/tests/bridge/k379-bridge-chrome.spec.ts"]), \
@@ -159,6 +188,7 @@ class RunStep(Tmp):
         self.assertEqual(code, web_infra.INFRA)
         run.assert_not_called()
         (f,) = self.infra_files()
+        self.assertEqual(f.name, "web-infra-all-g73.xml", "専用の段の名前は g<段>（G70 と G73 が同じ名前で上書きしない）")
         self.assertIn(BRIDGE_DIST, red_cases(f)[0].find("failure").get("message"))
         with mock.patch.dict(os.environ, env), mock.patch.object(sys, "argv", ["web_run.py", "gate", "73"]), \
                 mock.patch.object(web_run, "gate_tests", return_value=["apps/web/tests/bridge/k379-bridge-chrome.spec.ts"]), \
@@ -175,7 +205,15 @@ class Pull(Tmp):
     ITEMS = [{"i": 0, "kind": "g48", "file": "k/a.spec.ts", "tests": 3}, {"i": 1, "kind": "g48", "file": "k/b.spec.ts", "tests": 2},
              {"i": 2, "kind": "g48", "file": "k/c.spec.ts", "tests": 1}]
 
+    def pull_with(self, probe: mock.MagicMock, rcs: list[int]) -> tuple[int, list[int]]:
+        """probe を差し替え済みの時の pull（切り替えの行が使う）"""
+        return self._pull(rcs)
+
     def pull(self, probes: list[str | None], rcs: list[int]) -> tuple[int, list[int]]:
+        with mock.patch.object(web_infra, "probe", side_effect=probes):
+            return self._pull(rcs)
+
+    def _pull(self, rcs: list[int]) -> tuple[int, list[int]]:
         taken: list[int] = []
         rc_iter = iter(rcs)
 
@@ -190,8 +228,7 @@ class Pull(Tmp):
 
         with mock.patch.object(web_pull, "claimed", side_effect=lambda ns: set(taken)), \
                 mock.patch.object(web_pull, "claim", side_effect=fake_claim), \
-                mock.patch.object(web_pull.subprocess, "run", side_effect=fake_run), \
-                mock.patch.object(web_infra, "probe", side_effect=probes):
+                mock.patch.object(web_pull.subprocess, "run", side_effect=fake_run):
             code = web_pull.pull("pull-1", [dict(x) for x in self.ITEMS], "h1", {})
         return code, taken
 
@@ -221,22 +258,31 @@ class Pull(Tmp):
         self.assertNotIn("infra", r)
 
     def test_K1359_CI_008_report_counts_infra(self) -> None:
-        """K1359-CI-008 合わせる側（g48-report）：結果に infra のある番号は「台の赤」の字と理由で問題に出す（「落ちた」と言わない）。
-        report_items は blob をまとめずに 1 を返し、台の赤 web-infra-report-g48.xml を 1 つ書く（理由は台の赤の番号とファイルの数）"""
+        """K1359-CI-008 合わせる側（g48-report）：結果に infra のある番号は「落ちた」の問題にしない（check_items の問題は 0）。
+        infra_items が「台の赤」と理由を含む字を 1 つ返す。report_items は台の赤の番号のファイルだけを除いてほかの blob をまとめ、
+        除いたファイルの試験は「流れていない」に数えない。台の赤 web-infra-report-g48.xml を 1 つ書き、終わりの番号は 1"""
         os.makedirs("web-part/items")
         for it, extra in ((self.ITEMS[0], {"rc": 0, "blob": True}), (self.ITEMS[1], {"rc": 1, "blob": False, "infra": "画面のサーバー http://127.0.0.1:3124 に届かない"})):
             pathlib.Path(f"web-part/items/{it['i']}-pull-1.json").write_text(json.dumps({**it, **extra, "part": "pull-1", "hash": "h1"}), encoding="utf-8")
         pathlib.Path("web-part/items/2-pull-2.json").write_text(json.dumps({**self.ITEMS[2], "rc": 0, "blob": True, "part": "pull-2", "hash": "h1"}), encoding="utf-8")
-        bad, _ = web_pull.check_items([dict(x) for x in self.ITEMS], "h1")
-        self.assertEqual(len(bad), 1)
-        self.assertIn("台の赤", bad[0])
-        self.assertIn("3124", bad[0])
-        self.assertNotIn("落ちた", bad[0])
-        with mock.patch.object(web_pull, "merge") as merge:
-            rc = web_run.report_items(True, [], [], [dict(x) for x in self.ITEMS], "h1", {"g48": []}, dict(os.environ))
+        bad, res = web_pull.check_items([dict(x) for x in self.ITEMS], "h1")
+        self.assertEqual(bad, [], "台の赤は「落ちた」の問題にしない")
+        (line,) = web_pull.infra_items(res)
+        self.assertIn("台の赤", line)
+        self.assertIn("3124", line)
+        self.assertIn("k/b.spec.ts", line)
+        tests = [("k/a.spec.ts", f"a{n}") for n in range(3)] + [("k/b.spec.ts", f"b{n}") for n in range(2)] + [("k/c.spec.ts", "c0")]
+        got = [t for t in tests if t[0] != "k/b.spec.ts"]
+        with mock.patch.object(web_pull, "merge", return_value=0) as merge, \
+                mock.patch.object(web_pull, "same_tests", return_value=[]) as same, \
+                mock.patch.object(web_run, "run_all", return_value=0) as run_all:
+            rc = web_run.report_items(True, [], [], [dict(x) for x in self.ITEMS], "h1", {"g48": tests}, dict(os.environ))
+        self.assertEqual(same.call_args.args[0], got, "台の赤のファイルの試験は「流れていない」に数えない（ほかは全部照らす）")
         self.assertEqual(rc, 1)
-        merge.assert_not_called()
+        merge.assert_called_once()
+        run_all.assert_not_called()   # 赤の回（台の赤がある）は記録と照らしを流さない（G48 が赤の回と同じ）
         self.assertEqual([p.name for p in self.infra_files()], ["web-infra-report-g48.xml"])
+        self.assertIn("k/b.spec.ts", red_cases(self.infra_files()[0])[0].find("failure").get("message"))
 
     def test_K1359_CI_010_probe_switch(self) -> None:
         """K1359-CI-010 見る・見ないの切り替え：web_infra.enabled は WEB_PROBE が "1" の時だけ真（前からの台本の試験は立てたサーバー無しで web_run.py を流すので、
@@ -251,6 +297,10 @@ class Pull(Tmp):
         with mock.patch.dict(os.environ, env), mock.patch.object(web_infra, "probe", return_value="落ちている") as probe, \
                 mock.patch.object(web_run.subprocess, "run", return_value=mock.Mock(returncode=0)):
             self.assertEqual(web_run.run_step("g48", "all", 1, False, {}), 0)
+        probe.assert_not_called()
+        with mock.patch.dict(os.environ, {"WEB_PROBE": ""}), mock.patch.object(web_infra, "probe", return_value="落ちている") as probe:
+            code, taken = self.pull_with(probe, [1, 1, 1])
+        self.assertEqual((code, taken), (1, [0, 1, 2]), "値の無い回の pull は赤の後も見ずに全部流す（K1304-CI-004 と同じ動き）")
         probe.assert_not_called()
 
     def test_K1359_CI_009_regression_registered(self) -> None:
