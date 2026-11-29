@@ -12,7 +12,7 @@
 | ようこそ（石が転がってきて積み上がり、名前が出て止まる・1 巡 7.6 秒を繰り返す） | `welcome-animation.svg` |
 | ローディング（順に灯る・1.4 秒で 1 巡・繰り返し） | `loading.svg` |
 | アイコンだけ | `symbol.svg`・`symbol-reverse.svg`（紺の地）・`symbol-mono-black.svg`・`symbol-mono-white.svg` |
-| アプリのアイコン | `app-icon.svg`（紺）・`app-icon-light.svg`（明るい） |
+| アプリのアイコン | `app-icon.svg`（紺）・`app-icon-square.svg`（角の無い紺・iOS のホーム画面用）・`app-icon-light.svg`（明るい） |
 | ファビコン | `favicon.svg`（小さいと潰れないよう少し太らせた版） |
 | Kaname 入り | `lockup-horizontal.svg`・`lockup-horizontal-reverse.svg`・`lockup-vertical.svg` |
 | アイキャッチ（SNS の共有画像 1200×630） | `eyecatch-1200x630.svg` |

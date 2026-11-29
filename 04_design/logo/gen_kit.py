@@ -38,6 +38,10 @@ W = "#FFFFFF"
 STONES = [(50, 78, 34, 13, -4), (47, 55, 24, 11, 6), (53, 34, 15, 10, -8)]
 FAVICON_FAT = 2.5          # ファビコン：小さいと石が潰れるので少し太らせる量
 VB = "12 20 76 74"          # 石の外形にぴったり
+WELCOME_VB = "-330 0 880 230"
+WELCOME_STONES = "translate(110 92) scale(1.55) translate(-50 -57)"
+WELCOME_WORD_SIZE = 40      # ようこその名前の大きさ（WORD を縮めて置く）
+WELCOME_WORD_X, WELCOME_WORD_Y = 110, 208   # 名前の真ん中と基線
 LOCKUP_H_VB = "0 0 330 100"
 WORD_TEXT = "Kaname"
 WORD_WEIGHT = 600
@@ -240,6 +244,8 @@ def build(fonts: Fonts) -> tuple[dict[str, str], str, str, float]:
         "symbol-mono-white.svg": sym(W, W),
         "favicon.svg": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 14 80 80">{stones(NAVY, MINT, FAVICON_FAT)}</svg>',
         "app-icon.svg": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="{NAVY}"/><g transform="translate(60 61) scale(0.95) translate(-50 -57)">{stones(W, MINT)}</g></svg>',
+        # 角の無い版（iOS のホーム画面は自分で角を丸める・透明の角は黒く出ることがある・answer=78bb3b61b298）
+        "app-icon-square.svg": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="{NAVY}"/><g transform="translate(60 61) scale(0.95) translate(-50 -57)">{stones(W, MINT)}</g></svg>',
         "app-icon-light.svg": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="#F4F6FA"/><g transform="translate(60 61) scale(0.95) translate(-50 -57)">{stones(NAVY, MINT)}</g></svg>',
     }
     wm = lambda size, x, y, anchor="start": word(fonts, WORD_TEXT, size, WORD_WEIGHT, x, y, anchor, WORD_SPACING)[0]  # noqa: E731
@@ -255,7 +261,12 @@ def build(fonts: Fonts) -> tuple[dict[str, str], str, str, float]:
 <g transform="translate(150 175) scale(2.6) translate(-12 -14)">{stones(W, MINT)}</g>
 {wp(wm(120, 400, 300), W)}
 <path data-part="tagline" fill="#C7D7F5" d="{tag}"/></svg>'''
-    # ようこそ（1 巡を繰り返す・名前は kw-）
+    # 画面の部品が読む名前の線（大きさ 46・箱の左上が原点）。ようこそはこれを WELCOME.word で縮めて置く（画面の部品 K-1338 も同じ置き方）
+    asc, desc = vmetrics(fonts, WORD_TEXT[0], WORD_WEIGHT, SHAPES_WORD_SIZE)
+    word_d, word_w = word(fonts, WORD_TEXT, SHAPES_WORD_SIZE, WORD_WEIGHT, 0, asc, "start", WORD_SPACING)
+    sc = round(WELCOME_WORD_SIZE / SHAPES_WORD_SIZE, 4)
+    welcome_word = f"translate({num(WELCOME_WORD_X - word_w * sc / 2)} {num(WELCOME_WORD_Y - asc * sc)}) scale({sc})"
+    # ようこそ（1 巡を繰り返す・名前は kw-）。置き場は外の g の transform 属性、動きの class は中の path（CSS の動きが置き場を消さない）
     kf, cycle = welcome_keyframes("kw-")
     c = f"{cycle}s"
     anim_css = (kf + "\n"
@@ -263,17 +274,15 @@ def build(fonts: Fonts) -> tuple[dict[str, str], str, str, float]:
                 ".kw-s1,.kw-s2{transform-origin:50% 100%}\n"
                 ".kw-s0{animation-name:kw-roll}.kw-s1{animation-name:kw-drop-mid}.kw-s2{animation-name:kw-drop-top}.kw-word{animation-name:kw-word}\n"
                 "@media (prefers-reduced-motion:reduce){.kw-s0,.kw-s1,.kw-s2,.kw-word{animation:none;opacity:1}}")
-    files["welcome-animation.svg"] = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-330 0 880 230"><style>{anim_css}</style>'
-                                      f'<g transform="translate(110 92) scale(1.55) translate(-50 -57)">{stones(NAVY, MINT, cls="kw-s")}</g>'
-                                      f'{wp(wm(40, 110, 208, "middle"), NAVY, cls=" class=\"kw-word\"")}</svg>')
+    files["welcome-animation.svg"] = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{WELCOME_VB}"><style>{anim_css}</style>'
+                                      f'<g transform="{WELCOME_STONES}">{stones(NAVY, MINT, cls="kw-s")}</g>'
+                                      f'<g transform="{welcome_word}">{wp(word_d, NAVY, cls=" class=\"kw-word\"")}</g></svg>')
     # 読み込み中（gen_loading の案 1・名前は kl-）
     files["loading.svg"] = loading_svg(L1, NAVY, MINT)
     files["index.html"] = page(cycle)
     files["kaname-logo-kit.html"] = embed(files["index.html"], files)
 
     # 画面の部品が読む形
-    asc, desc = vmetrics(fonts, WORD_TEXT[0], WORD_WEIGHT, SHAPES_WORD_SIZE)
-    d, wdt = word(fonts, WORD_TEXT, SHAPES_WORD_SIZE, WORD_WEIGHT, 0, asc, "start", WORD_SPACING)
     stone_rows = "\n".join(f"  {{ cx: {cx}, cy: {cy}, rx: {rx}, ry: {ry}, rotate: {r} }}," for cx, cy, rx, ry, r in STONES)
     shapes = (
         "// 作り手 04_design/logo/gen_kit.py が書く。手で直さない（K-1335）。\n"
@@ -286,13 +295,16 @@ def build(fonts: Fonts) -> tuple[dict[str, str], str, str, float]:
         f"export const FAVICON_FAT = {num(FAVICON_FAT)};\n\n"
         f"/** 名前「{WORD_TEXT}」の線（大きさ {SHAPES_WORD_SIZE}・基線は上から baseline）。箱は 0 0 width height */\n"
         "export const WORD = {\n"
-        f"  d: \"{d}\",\n"
-        f"  width: {num(wdt)},\n"
+        f"  d: \"{word_d}\",\n"
+        f"  width: {num(word_w)},\n"
         f"  height: {num(asc + desc)},\n"
         f"  baseline: {num(asc)},\n"
         "} as const;\n\n"
-        "/** SVG の viewBox：symbol は石の外形にぴったり・lockupHorizontal は横組み */\n"
-        f"export const VIEWBOX = {{ symbol: \"{VB}\", lockupHorizontal: \"{LOCKUP_H_VB}\" }} as const;\n"
+        "/** SVG の viewBox の字：symbol は石の外形にぴったり・lockupHorizontal は横組み */\n"
+        f"export const VIEWBOX = {{ symbol: \"{VB}\", lockupHorizontal: \"{LOCKUP_H_VB}\" }} as const;\n\n"
+        "/** ようこその絵の置き場（welcome-animation.svg と同じ）：viewBox・石 3 つの g の transform・名前（WORD）の外の g の transform。\n"
+        " *  動きの class は中の要素に付け、置き場は外の g の transform 属性に置く（CSS の動きの transform が SVG の transform 属性に勝つため） */\n"
+        f"export const WELCOME = {{ viewBox: \"{WELCOME_VB}\", stones: \"{WELCOME_STONES}\", word: \"{welcome_word}\" }} as const;\n"
     )
     wkf, _ = welcome_keyframes("k-brand-welcome-")
     welcome_css = (
@@ -321,7 +333,7 @@ figcaption{{padding:10px 12px;font-size:13px;display:flex;flex-direction:column;
 <figure><div class="pv"><img src="loading.svg" style="width:96px"></div><figcaption><b>ローディング</b><span>loading.svg</span>下から順に石がふっと持ち上がって戻る（1.4 秒で 1 巡・繰り返し）</figcaption></figure>
 <figure><div class="pv" style="gap:24px"><img src="loading.svg" style="width:48px"><img src="loading.svg" style="width:24px"></div><figcaption><b>小さいサイズ（48・24px）</b><span>loading.svg</span>画面の読み込み中と入口の箱の中は 24px。ボタンの中には出さない（ボタンは回る輪のまま）</figcaption></figure></div>
 <h2>アイコンだけ</h2><div class="grid">{card("シンボル（主）", "symbol.svg", w=130)}{card("シンボル（反転）", "symbol-reverse.svg", "#22345C", 130)}{card("1 色（黒）", "symbol-mono-black.svg", w=130)}{card("1 色（白）", "symbol-mono-white.svg", "#22345C", 130)}</div>
-<h2>アプリのアイコン・ファビコン</h2><div class="grid">{card("アプリのアイコン（紺）", "app-icon.svg", w=140)}{card("アプリのアイコン（明るい）", "app-icon-light.svg", w=140)}
+<h2>アプリのアイコン・ファビコン</h2><div class="grid">{card("アプリのアイコン（紺）", "app-icon.svg", w=140)}{card("アプリのアイコン（角の無い紺・iOS のホーム画面用）", "app-icon-square.svg", w=140)}{card("アプリのアイコン（明るい）", "app-icon-light.svg", w=140)}
 <figure><div class="pv"><div class="fav"><img src="favicon.svg" width="64"><img src="favicon.svg" width="32"><img src="favicon.svg" width="16"></div></div><figcaption><b>ファビコン（64・32・16px）</b><span>favicon.svg</span>小さいと石が潰れるので少し太らせた版</figcaption></figure></div>
 <h2>Kaname 入り</h2><div class="grid">{card("横組み", "lockup-horizontal.svg", w=260)}{card("横組み（反転）", "lockup-horizontal-reverse.svg", "#22345C", 260)}{card("縦組み", "lockup-vertical.svg", w=170)}</div>
 <h2>アイキャッチ（SNS で共有したときの画像 1200×630）</h2><div class="grid">{card("アイキャッチ", "eyecatch-1200x630.svg", w=600).replace("<figure>", "<figure class='wide'>")}</div>

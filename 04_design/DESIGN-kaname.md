@@ -374,6 +374,7 @@ components:
     height: "24px"
   brand-welcome:
     # ようこそ（画面いっぱいの重ねの真ん中に高さ 230 の絵：下の石が転がる → 中・上の石が落ちて乗る → 名前が出る → 止まる、の 1 巡を繰り返す・1 巡の長さ --k-brand-welcome-cycle・answer=da5fda1df835）。出す時：ブラウザで Kaname を新しく開いて社内の画面に入ったとき（画面の準備ができたら最低 1 周の後に自分で閉じる・［飛ばす］ですぐ閉じる）と、はじめの設定の最初の画面（［始める］か［飛ばす］で進む）（answer=c5f1db4803bf・c8587d69883d）。Esc でも閉じる。動きを減らす設定では出来上がった形で止める（K-1338）
+    height: "230px"
     backgroundColor: "{colors.surface}"
   # 使えない状態（決める人 answer=78cb822fc1f1：隠さず、薄くして押せない形で出す）。キャンバスに絵が無いので今の実装の値を写した
   button-disabled:

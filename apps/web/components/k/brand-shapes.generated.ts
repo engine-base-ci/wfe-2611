@@ -22,5 +22,9 @@ export const WORD = {
   baseline: 53.36,
 } as const;
 
-/** SVG の viewBox：symbol は石の外形にぴったり・lockupHorizontal は横組み */
+/** SVG の viewBox の字：symbol は石の外形にぴったり・lockupHorizontal は横組み */
 export const VIEWBOX = { symbol: "12 20 76 74", lockupHorizontal: "0 0 330 100" } as const;
+
+/** ようこその絵の置き場（welcome-animation.svg と同じ）：viewBox・石 3 つの g の transform・名前（WORD）の外の g の transform。
+ *  動きの class は中の要素に付け、置き場は外の g の transform 属性に置く（CSS の動きの transform が SVG の transform 属性に勝つため） */
+export const WELCOME = { viewBox: "-330 0 880 230", stones: "translate(110 92) scale(1.55) translate(-50 -57)", word: "translate(31.1 161.6) scale(0.8696)" } as const;

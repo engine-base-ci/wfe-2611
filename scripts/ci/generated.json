@@ -211,6 +211,13 @@
     "apps/web/components/ai/chat.css"
    ],
    "by": "chat_one.mjs（06_mockup/export_web_css.py --check）。前の画面の見た目"
+  },
+  {
+   "outputs": [
+    "apps/web/components/k/brand-shapes.generated.ts",
+    "apps/web/styles/brand-welcome.generated.css"
+   ],
+   "by": "K1335-KIT-002（作り手 gen_kit.py を一時の置き場で流してバイトで比べる。作り直しに fontTools が要るので generators に載せない）"
   }
  ],
  "history": [
