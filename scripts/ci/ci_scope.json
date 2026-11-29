@@ -7881,7 +7881,8 @@
   "scripts/ci/k1355_canvas_derive_test.py": "検査 scripts/ci/canvas_field_gate.py のソース（説明の字を除く字の定数に canvas_none が無いか・K1355-CG-011）・G65 の置き場 scripts/ci/g65.d/K-1355.txt・CI の定義 .github/workflows/v3-gate.yml とその作り手 05_flow/build_testplan.py の G68 の行（K1355-CG-020）を読み、検査を tempfile の作りものの木と git で子プロセスで流す（K1355-CG-001〜023 のうち 011・013・020 を除く。作りものの木に ticket-flow.yaml の changes_ignore も置く）。G65 が毎回流す（K-1355）",
   "scripts/ci/k1361_cut_head_test.py": "切る段の道具 scripts/ci/cut_check.py を tempfile の作りものの木と本物の根で子プロセスで流し（作りものの G68・範囲の地図・flow.json・endpoints.json・字の検査を置く）、設定 ticket-flow.yaml の cut.scope_cmd と G65 の置き場 scripts/ci/g65.d/K-1361.txt を読む。G65 が毎回流す（K-1361）",
   "scripts/ci/k1370_web_report_junit_test.py": "K-1304 の試験の部品（project・pw_cmd・put_items）を読み、本物の Playwright で tempfile の置き場を流す・K-1370",
-  "scripts/ci/k1371_db_test_order_test.py": "DB の試験のファイル（git ls-files の packages/*/test/*.ts・apps/*/test/**/*.ts）を字で読み、repository の list の答えを並び順を決めずに 1 行目で見る所を数える（K1371-ORD-001〜003）。errors.test.ts の自分の行を id で取る形を字で見る。作りものは tempfile の中。G65 が毎回流す（K-1371）"
+  "scripts/ci/k1371_db_test_order_test.py": "DB の試験のファイル（git ls-files の packages/*/test/*.ts・apps/*/test/**/*.ts）を字で読み、repository の list の答えを並び順を決めずに 1 行目で見る所を数える（K1371-ORD-001〜003）。errors.test.ts の自分の行を id で取る形を字で見る。作りものは tempfile の中。G65 が毎回流す（K-1371）",
+  "apps/web/test/k1375-wait-target.test.ts": "字の検査（K1375-WT-001・002・004）が apps/web/tests の *.spec.ts を readdirSync・readFileSync で字として読み、押した後の待ちの的と ?do= で開いた小窓の確かめを見る。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1375"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",
