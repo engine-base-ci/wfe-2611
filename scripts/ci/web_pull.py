@@ -223,6 +223,50 @@ def check_items(items: list[dict], h: str) -> tuple[list[str], dict[int, dict]]:
     return bad, {i: rs[0] for i, rs in got.items() if len(rs) == 1}
 
 
+def counted(items: list[dict], h: str) -> set[tuple[str, str]]:
+    """番号ごとに数える結果をちょうど 1 つ選ぶ：(段, ファイル, 並びの印) が並びと同じで blob が在る物のうち、組の番号の小さい 1 つ。
+    (段, blob の名前 <番号>-<組>.zip) の集まり"""
+    want = {it["i"]: (it["kind"], it["file"], h) for it in items}
+    best: dict[int, dict] = {}
+    d = os.path.join(PART_DIR, "items")
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if not f.endswith(".json"):
+            continue
+        with open(os.path.join(d, f), encoding="utf-8") as fh:
+            r = json.load(fh)
+        i = int(r["i"])
+        if want.get(i) != (r.get("kind"), r.get("file"), r.get("hash")):
+            continue
+        if not os.path.isfile(os.path.join(PART_DIR, f"blob-{r['kind']}", f"{i}-{r['part']}.zip")):
+            continue
+        if i not in best or rank(r["part"]) < rank(best[i]["part"]):
+            best[i] = r
+    return {(r["kind"], f"{i}-{r['part']}.zip") for i, r in best.items()}
+
+
+def set_aside(items: list[dict], h: str) -> list[str]:
+    """数える結果の blob だけを web-part/blob-<段>/ に残し、残りの zip（二重の 2 つ目以降・並びの印や段やファイルが違う・並びに無い番号・
+    結果の無い blob・名前の形が違う）は全部 web-part/aside-<段>/ へ同じ名前で移す（消さない・K-1370）。移した blob の道の一覧"""
+    keep = counted(items, h)
+    moved: list[str] = []
+    if not os.path.isdir(PART_DIR):
+        return moved
+    for name in sorted(os.listdir(PART_DIR)):
+        src_dir = os.path.join(PART_DIR, name)
+        if not (name.startswith("blob-") and os.path.isdir(src_dir)):
+            continue
+        kind = name[len("blob-"):]
+        for f in sorted(os.listdir(src_dir)):
+            if not f.endswith(".zip") or (kind, f) in keep:
+                continue
+            dst_dir = os.path.join(PART_DIR, f"aside-{kind}")
+            os.makedirs(dst_dir, exist_ok=True)
+            dst = os.path.join(dst_dir, f)
+            os.replace(os.path.join(src_dir, f), dst)
+            moved.append(dst)
+    return moved
+
+
 def merge(kind: str, json_out: str, junit_out: str, env: dict) -> int:
     d = os.path.abspath(os.path.join(PART_DIR, f"blob-{kind}"))
     cmd = [*PW, "merge-reports", "--reporter=json,junit", d]
