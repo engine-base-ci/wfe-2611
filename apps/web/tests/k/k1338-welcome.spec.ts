@@ -11,7 +11,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { mock as mockPc } from "./claude-code-mock";
 import { mockShell } from "./f7-shell-mock";
-import { mockList, open } from "./list-mock";
+import { ME, mockList, open } from "./list-mock";
 import { local, mockOps, signInOps } from "./ops-mock";
 import {
   WELCOME_COOKIE,
@@ -200,7 +200,7 @@ test("K1338-UI-006 閉じた後：移っても・読み直しても・同じ端�
   await expect(welcome(page)).toHaveCount(0);
   await page
     .getByRole("navigation", { name: "メニュー", exact: true })
-    .getByRole("link", { name: "承認待ち", exact: true })
+    .getByRole("link", { name: /^承認待ち(\s*\d+\s*件)?$/ }) // 数の印（「N 件」）があっても当たる（前例 k138-shell.spec.ts の /^承認待ち/）
     .click();
   await page.waitForURL((u) => u.pathname === "/approvals");
   await expect(welcome(page)).toHaveCount(0);
@@ -213,9 +213,22 @@ test("K1338-UI-006 閉じた後：移っても・読み直しても・同じ端�
   await expect(tab.getByRole("dialog", { name: "Kaname へようこそ" })).toHaveCount(0);
 });
 
+// 誤りの知らせ（role=alert）。Next.js が移るたびに読み上げる空の要素（#__next-route-announcer__）は数えない（前例 k1003-ops-setup.spec.ts の alertOf）
+const alertOf = (page: Page) => page.locator('[role="alert"]:not(#__next-route-announcer__)');
 async function openSetup(page: Page, path: string, step = 0) {
   await watchCycles(page);
   await mockPc(page, []);
+  // ようこそは session（useSession）が在るときだけ決める。claude-code-mock は /api/auth/get-session に答えないので、list-mock と同じ session の答えを置く
+  await page.route(/\/api\/auth\/get-session$/, (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        session: { id: "s1", userId: ME, token: "t", expiresAt: "2099-01-01T00:00:00Z" },
+        user: { id: ME, email: "me@example.com", name: "高本", emailVerified: true },
+      }),
+    }),
+  );
   await page.route(/\/api\/auth-ext\/setup-state$/, (r) =>
     r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: { step, total: 6 } }) }),
   );
@@ -285,7 +298,7 @@ test("K1338-UI-018 手順 2 の失敗（はじめの設定の記録 k-welcome-se
   await openSetup(page, "/setup/bridge");
   await btn(page, "始める").click();
   await expect(welcome(page)).toHaveCount(0);
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(alertOf(page)).toHaveCount(0);
   expect(await setupDone(page)).toBe(false);
   await page.reload();
   await expect(welcome(page)).toHaveCount(1);
@@ -402,7 +415,7 @@ test("K1338-UI-014 手順 1 の失敗（cookie が書けない）：ようこそ
   await open(page, "/tickets");
   await expect(page.locator("#k-main h1").first()).toBeVisible();
   await expect(welcome(page)).toHaveCount(0);
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(alertOf(page)).toHaveCount(0);
 });
 
 for (const w of [320, 375, 768, 1440]) {

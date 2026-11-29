@@ -6,8 +6,11 @@
 """
 from __future__ import annotations
 
+import json
 import pathlib
 import re
+import subprocess
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -109,6 +112,33 @@ class WelcomeSitesTest(unittest.TestCase):
         self.assertGreaterEqual(kept, 19)   # 切る段で替えた apps/web/tests/skeleton の 19 本（何も読まずに緑にしない）
         seen = SEEN.read_text(encoding="utf-8")
         self.assertRegex(seen, r"clearCookies\(\)[\s\S]*addCookies\(welcomeSeenState\(")
+
+
+    def test_K1338_SITE_006_choke_treats_playwright_configs_as_test_side(self) -> None:
+        """G24b（choke.mjs --test-imports）：playwright の設定（*playwright*.config.*）は試験の側として読む側から外す。製品のファイルが試験の置き場を読めば今までどおり赤。本物の木は 0 件で終わりの値 0"""
+        choke = (ROOT / "scripts" / "ci" / "choke.mjs").as_uri()
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            files = {
+                "apps/web/playwright.config.ts": 'import { welcomeSeenState } from "./tests/_lib/welcome-seen";\nexport default { welcomeSeenState };\n',
+                "apps/web/playwright.smoke.config.ts": 'import { x } from "./tests/_lib/x";\nexport default x;\n',
+                "apps/web/tests/_lib/welcome-seen.ts": "export const welcomeSeenState = 1;\n",
+                "apps/web/tests/_lib/x.ts": "export const x = 1;\n",
+                "apps/web/lib/a.ts": 'import { x } from "../tests/_lib/x";\nexport const a = x;\n',
+            }
+            for rel, body in files.items():
+                f = root / rel
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(body, encoding="utf-8")
+            js = f"import {{ checkTestImports }} from {json.dumps(choke)}; console.log(JSON.stringify(checkTestImports({json.dumps(str(root))})));"
+            r = subprocess.run(["node", "--input-type=module", "-e", js], capture_output=True, text=True, cwd=ROOT)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            got = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(len(got), 1, got)
+        self.assertTrue(got[0].startswith("apps/web/lib/a.ts:1 ../tests/_lib/x"), got)
+        real = subprocess.run(["node", "scripts/ci/choke.mjs", "--test-imports"], capture_output=True, text=True, cwd=ROOT)
+        self.assertEqual(real.returncode, 0, real.stdout + real.stderr)
+        self.assertIn("0 件", real.stdout)
 
 
 if __name__ == "__main__":
