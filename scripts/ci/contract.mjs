@@ -321,7 +321,25 @@ export const OPENAPI_HASH = "${h}";
   }
   return { hash: h, endpoints: eps.length, tables: byTable.size, schemas: Object.keys(comps).length - 1 };
 }
-export function check(root = ROOT, base = "main") {
+const BASE_MAX_BUFFER = 256 * 1024 * 1024; // 比べる元の openapi.yaml は 1 MB を超える（node の既定の上限で落ちて黙って緑になっていた・K-1322）
+function git(root, args) {
+  return execSync(`git ${args}`, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: BASE_MAX_BUFFER });
+}
+// 比べる元の openapi.yaml を読む。{ prev, missing, error }：版が読めない・道が在るのに読めないは error（比べずに緑にしない）
+function readBase(root, base) {
+  try { git(root, `rev-parse --verify --quiet ${base}^{commit}`); } catch {
+    return { prev: "", missing: false, error: `比較元 ${base} が読めない（本線の版が無い・名前が違う）。比べずに緑にしない` };
+  }
+  let listed = "";
+  try { listed = git(root, `ls-tree --name-only ${base} -- ${OPENAPI}`).trim(); } catch {
+    return { prev: "", missing: false, error: `比較元 ${base} の木が読めない。比べずに緑にしない` };
+  }
+  if (!listed) return { prev: "", missing: true, error: "" }; // 初めて契約を置いた版：比べない
+  try { return { prev: git(root, `show ${base}:${OPENAPI}`), missing: false, error: "" }; } catch {
+    return { prev: "", missing: false, error: `比較元 ${base} の ${OPENAPI} が読めない（出力の上限・物が欠けた版・浅い取り出し）。比べずに緑にしない` };
+  }
+}
+export function check(root = ROOT, base = "origin/main") {
   const yaml = readFileSync(join(root, OPENAPI), "utf8");
   const epJson = existsSync(join(root, ENDPOINTS_JSON)) ? readFileSync(join(root, ENDPOINTS_JSON), "utf8") : "";
   const h = hashOf(yaml + epJson + rowSources(root));
@@ -330,8 +348,8 @@ export function check(root = ROOT, base = "main") {
     const p = join(root, OUT, f);
     if (!existsSync(p) || !readFileSync(p, "utf8").includes(`openapi:${h}`)) bad.push(`${OUT}/${f} が openapi.yaml と合っていない（pnpm ci:contract:gen）`);
   }
-  let prev = "";
-  try { prev = execSync(`git show ${base}:${OPENAPI}`, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { prev = ""; }
+  const { prev, missing, error } = readBase(root, base);
+  if (error) bad.push(error);
   const { rows: retired, invalid } = loadRetired(root);
   bad.push(...invalid);
   let allowed = 0;
@@ -347,7 +365,7 @@ export function check(root = ROOT, base = "main") {
       }
     }
   }
-  return { hash: h, base: prev ? base : "(比較元なし)", bad, allowed };
+  return { hash: h, base: missing ? "(比較元なし)" : base, bad, allowed };
 }
 export function endpoints(root = ROOT) {
   const contract = parsePaths(readFileSync(join(root, OPENAPI), "utf8"));
@@ -374,7 +392,7 @@ export function endpoints(root = ROOT) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const cmd = process.argv[2];
   if (cmd === "gen") { const r = gen(); console.log(`[contract gen] endpoints ${r.endpoints}・routes ${r.tables} 表・schemas ${r.schemas}・openapi:${r.hash} → ${OUT}／${ROUTES}`); process.exit(0); }
-  if (cmd === "check") { const r = check(undefined, process.argv[3] ?? "main"); console.log(r.bad.length ? `[G11 openapi-diff] NG（比較元 ${r.base}）:\n  ${r.bad.join("\n  ")}` : `[G11 openapi-diff] OK（openapi:${r.hash}・比較元 ${r.base}・破壊的変更なし${r.allowed ? `（決定にもとづいて消した ${r.allowed} 件は ${RETIRED}）` : ""}・生成物は最新）`); process.exit(r.bad.length ? 1 : 0); }
+  if (cmd === "check") { const r = check(undefined, process.argv[3] ?? "origin/main"); console.log(r.bad.length ? `[G11 openapi-diff] NG（比較元 ${r.base}）:\n  ${r.bad.join("\n  ")}` : `[G11 openapi-diff] OK（openapi:${r.hash}・比較元 ${r.base}・破壊的変更なし${r.allowed ? `（決定にもとづいて消した ${r.allowed} 件は ${RETIRED}）` : ""}・生成物は最新）`); process.exit(r.bad.length ? 1 : 0); }
   if (cmd === "endpoints") { const r = endpoints(); const bad = [...r.extra.map((x) => `契約に無い登録: ${x}`), ...r.missingDone]; console.log(bad.length ? `[endpoint 実在性] NG:\n  ${bad.join("\n  ")}` : `[endpoint 実在性] OK（契約 ${r.contract}・登録 ${r.registered}・done なのに未登録 0）`); process.exit(bad.length ? 1 : 0); }
   console.error("usage: contract.mjs gen | check [base] | endpoints"); process.exit(1);
 }
