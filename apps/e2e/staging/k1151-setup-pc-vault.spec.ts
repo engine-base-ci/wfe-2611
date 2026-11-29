@@ -68,8 +68,6 @@ test("K1151-STG-01 使い始めの準備（本物のメール・組み立てた 
 }) => {
   test.setTimeout(360_000);
   const page = await device(browser);
-  // ようこそ（K-1338）は step 0 で /setup/bridge を from なしで開くと画面いっぱいに出る。この試験は PC と金庫を見るので「見た」を先に置く
-  await page.addInitScript(() => window.localStorage.setItem("kaname.welcome.seen", "2026-11-29T00:00:00.000Z"));
   const me = person("準備");
   const key = `準備${Date.now().toString(36)}`;
   const entered = await signUpAndEnter(page, me);
