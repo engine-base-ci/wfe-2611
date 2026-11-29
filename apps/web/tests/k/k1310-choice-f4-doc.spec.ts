@@ -44,9 +44,16 @@ test(`K1310-SRC-001 受け持ちの 10 ファイル（受け持ちの表の K-13
   expect(hits, `部品を使わずに直に書いている：\n${hits.join("\n")}`).toEqual([]);
 });
 
-test(`K1310-SRC-002 丸・四角を描くファイル（${RENDER.length} 個）は、どれも共通の部品（@/components/k の Checkbox・Radio・RadioGroup のどれか）を import して描き（消して直書きを無くしたのではない）、自分の印の目印 data-choice="<mark>"（受け持ちの表の mark）を書く`, () => {
+test(`K1310-SRC-002 丸・四角を描くファイル（${RENDER.length} 個）は、doc-view-live.tsx（箱を tiptap が描くので部品に包めない・縦は K1310-UI-003 が測る）を除いて、どれも共通の部品（@/components/k の Checkbox・Radio・RadioGroup のどれか）を import して描き（消して直書きを無くしたのではない）、doc-view-live.tsx も含めて全部が自分の印の目印 data-choice="<mark>"（受け持ちの表の mark）を書く`, () => {
   expect(RENDER.length).toBeGreaterThan(0);
-  const not = RENDER.filter((f) => !usesChoiceParts(f));
+  // 部品の検査から外すのは doc-view-live.tsx だけ：箱は編集の部品 tiptap の taskItem が自分で描くネイティブの四角で、React の部品に包めない
+  // （チケットの「文書の実施事項の箱」の行）。目印 data-choice は taskItem の設定で li に付けるので下の検査は残し、縦のずれは K1310-UI-003 が測る
+  const NOT_PARTS = new Set(["apps/web/features/F4/doc/editor/doc-view-live.tsx"]);
+  expect(
+    [...NOT_PARTS].filter((f) => !RENDER.includes(f)),
+    "部品の検査から外すファイルが受け持ちの表に無い",
+  ).toEqual([]);
+  const not = RENDER.filter((f) => !NOT_PARTS.has(f) && !usesChoiceParts(f));
   expect(not, `部品を使っていない：\n${not.join("\n")}`).toEqual([]);
   const noMark = RENDER.filter((f) => !hasMark(f));
   expect(noMark, `data-choice の目印が無い：\n${noMark.map((f) => `${f}（${markOf(f)}）`).join("\n")}`).toEqual([]);
