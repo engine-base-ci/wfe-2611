@@ -55,6 +55,17 @@ async function expectLogo(page: Page, root: string, ink: string) {
   expect(await lonelyK(page, root)).toBe(0);
   await expect(page.locator(`${root} .k-auth-mark`)).toHaveCount(0);
   await expect(page.locator(root)).toContainText("Kaname");
+  if (root !== ".k-auth-logo") return;
+  // 入口の枠：名前入りの高さは正本の段 28px。枠（.k-auth）は縦に真ん中へ寄せるので、ロゴの上と足元の下の余白は同じ（キャンバスとの突き合わせは y を入口の箱から比べるので、ここで高さと寄せを見る・K-1336）
+  const g = await page.evaluate(() => {
+    const frame = document.querySelector(".k-auth")!.getBoundingClientRect();
+    const logo = document.querySelector(".k-auth-logo .k-brand-logo")!.getBoundingClientRect();
+    const head = document.querySelector(".k-auth-logo")!.getBoundingClientRect();
+    const last = document.querySelector(".k-auth")!.lastElementChild!.getBoundingClientRect();
+    return { h: logo.height, top: head.top - frame.top, bottom: frame.bottom - last.bottom };
+  });
+  expect(Math.abs(g.h - 28)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(g.top - g.bottom)).toBeLessThanOrEqual(2);
 }
 
 test("K1336-UI-001 /login の頭は積み石の印と名前の線：石 3 つ（上がミント・ほかと名前が紺）・「K」の四角が無い・字の中身に Kaname", async ({
