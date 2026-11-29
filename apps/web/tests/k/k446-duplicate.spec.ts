@@ -252,7 +252,7 @@ test("K446-UI-007 失敗：元が消えた・見えない（404・E-DUP-001）�
   await expect(titleBox(page)).toHaveValue("12 月分の請求書を送る");
   await expect(check(page, "確認項目")).not.toBeChecked();
   expect(page.url()).toContain(`/tickets/${TICKET}`);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
 });
 
 test("K446-UI-008 失敗：写すと親子が 3 段を超える（409・E-DUP-002）と正本の文が箱に出る。「子チケット」を外して押し直すと、子を含まない copy で作れる", async ({
@@ -285,7 +285,7 @@ test("K446-UI-009 失敗：元に値が無い会社の必須の項目があり�
   await expect(dlg(page).getByRole("textbox")).toHaveCount(1);
   await go(page).click();
   await expect(alertOf(page)).toHaveText(msgOf("E-FLD-004"));
-  expect(a.d.post.posts).toHaveLength(2);
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
   expect(a.d.post.posts[1]!.body["copy"]).toEqual(ALL);
   expect(page.url()).toContain(`/tickets/${TICKET}`);
 });
@@ -529,7 +529,7 @@ test("K446-UI-026 失敗：元の種別が選べなくなった（404・E-PAGE-0
   await expect(dlg(page).getByRole("combobox", { name: "種別" })).toHaveCount(0);
   await go(page).click();
   await expect(alertOf(page)).toHaveText(msgOf("E-PAGE-001"));
-  expect(a.d.post.posts).toHaveLength(2);
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
   expect(a.d.post.posts[1]!.body["kind_id"]).toBe(TASK);
   expect(a.d.post.posts[1]!.body["title"]).toBe("12 月分の請求書を送る");
   expect(page.url()).toContain(`/tickets/${TICKET}`);

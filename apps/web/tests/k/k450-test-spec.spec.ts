@@ -242,7 +242,7 @@ test("K450-UI-010 文を直す（チェックが付いていない行の文を�
   await editor(page).press("Escape");
   await expect(editor(page)).toHaveCount(0);
   await expect(lines(page).last()).toContainText("新しい文");
-  expect(m.updates).toHaveLength(1);
+  await expect.poll(() => m.updates.length).toBe(1);
   await textBtn(page, "新しい文").click();
   await editor(page).fill("");
   await editor(page).press("Enter");

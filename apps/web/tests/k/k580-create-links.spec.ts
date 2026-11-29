@@ -223,7 +223,7 @@ test("K580-UI-007 外す：「外す」で行が消え、下書きからも消�
   await queryBox(page).fill("保守契約");
   await expect(cand(page, "EG-097")).not.toHaveAttribute("aria-disabled", "true");
   expect(m.creates).toHaveLength(0);
-  expect(m.listCalls.length).toBe(before + 1);
+  await expect.poll(() => m.listCalls.length).toBe(before + 1);
 });
 
 test("K580-UI-008 作る：足した相手が作る口の links に [{ kind, other_ticket_id }] だけで届く（派生元 → 関連の順）。足していなければ links の鍵が無い（体の鍵は前のまま）", async ({

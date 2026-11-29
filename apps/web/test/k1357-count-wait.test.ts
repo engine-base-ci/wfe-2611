@@ -11,7 +11,7 @@ const TESTS = join(dirname(fileURLToPath(import.meta.url)), "..", "tests");
 const lines = (src: string) => scanCounts("x.spec.ts", src).map((h) => h.line);
 
 describe("K-1357 記録の数を待って読む", () => {
-  it("K1357-CNT-001 揺れた形：押す・打つ・開く・関数で包んだ操作の直後に、記録の数を 1 回だけ読む（count(…)・.length・toHaveLength・toBeGreaterThan・入れ子の丸かっこ・非 null の印 !・中身を配列の字と比べる toEqual([…])）は赤", () => {
+  it("K1357-CNT-001 揺れた形：押す・打つ・開く・関数で包んだ操作の直後に、記録の数を 1 回だけ読む（count(…)・.length・toHaveLength・toBeGreaterThan・入れ子の丸かっこ・非 null の印 !・中身を配列の字と比べる toEqual([…])・同じ test で前に出たのと同じ字の await expect の後・hover の後）は赤", () => {
     const src = [
       'test("a", async ({ page }) => {',
       "  const mk = await mockHelp(page);",
@@ -30,12 +30,20 @@ describe("K-1357 記録の数を待って読む", () => {
       "  expect(m.bodies.x!.length).toBe(1);",
       '  await page.getByRole("button").click();',
       '  expect(m.bodies.update).toEqual([{ state: "done" }]);',
+      '  await page.getByRole("tab").click();',
+      '  await expect(page.getByText("一覧")).toBeVisible();',
+      '  expect(mk.count("list")).toBe(1);',
+      '  await page.getByRole("tab").click();',
+      '  await expect(page.getByText("一覧")).toBeVisible();',
+      '  expect(mk.count("list")).toBe(2);',
+      '  await page.getByRole("row").hover();',
+      "  expect(mk.reads.length).toBe(1);",
       "});",
     ].join("\n");
-    expect(lines(src)).toEqual([4, 6, 8, 11, 13, 15, 17]);
+    expect(lines(src)).toEqual([4, 6, 8, 11, 13, 15, 17, 23, 25]);
   });
 
-  it("K1357-CNT-002 守り：間に待つ確かめ（await expect・expect.poll・waitForRequest・toPass）か、答えを待って取る const X = await … があれば赤にしない。0 と・空の配列と比べる文・画面の値・test の中で組んだ値（const order = []）は拾わない", () => {
+  it("K1357-CNT-002 守り：間に待つ確かめ（await expect・expect.poll・waitForRequest・toPass）か、答えを待って取る const X = await … があれば赤にしない。0 と・空の配列と比べる文・画面の値・test の中で組んだ値（const order = []）・初めて出る字の await expect（複数行も閉じるまでを 1 つの文として比べる）の後は拾わない", () => {
     const src = [
       'test("b", async ({ page }) => {',
       "  const mk = await mockHelp(page);",
@@ -62,12 +70,22 @@ describe("K-1357 記録の数を待って読む", () => {
       "  const order: string[] = [];",
       '  await page.getByRole("button").click();',
       '  expect(order).toEqual(["a"]);',
+      '  await page.getByRole("button").click();',
+      "  await expect(",
+      '    page.getByText("A"),',
+      "  ).toBeVisible();",
+      '  expect(mk.count("a")).toBe(1);',
+      '  await page.getByRole("button").click();',
+      "  await expect(",
+      '    page.getByText("B"),',
+      "  ).toBeVisible();",
+      '  expect(mk.count("a")).toBe(2);',
       "});",
     ].join("\n");
     expect(lines(src)).toEqual([]);
   });
 
-  it("K1357-CNT-003 入口：test・関数の始まりで数え直す（前の test の最後の操作を次の test の頭の読みに結ばない）。注釈の中の操作は数えない", () => {
+  it("K1357-CNT-003 入口：test・関数の始まりで数え直す（前の test の最後の操作を次の test の頭の読みに結ばない）。注釈の中の操作は数えない。字の中の正規表現を含む複数行の確かめでも、次の test まで読み飛ばさない", () => {
     const src = [
       'test("c", async ({ page }) => {',
       '  await page.getByRole("button").click();',
@@ -82,9 +100,23 @@ describe("K-1357 記録の数を待って読む", () => {
       "}",
     ].join("\n");
     expect(lines(src)).toEqual([]);
+    // 字の中の正規表現（/\//g）を含む複数行の確かめの後でも、次の test の読みを読み飛ばさない
+    const re = [
+      'test("e", async ({ page }) => {',
+      "  await expect(",
+      '    page.getByText("x").filter({ hasText: /\\//g }),',
+      "  ).toBeVisible();",
+      "});",
+      'test("f", async ({ page }) => {',
+      "  const mk = await mockHelp(page);",
+      '  await page.getByRole("button").click();',
+      '  expect(mk.count("save")).toBe(1);',
+      "});",
+    ].join("\n");
+    expect(lines(re)).toEqual([9]);
   });
 
-  it("K1357-CNT-004 受け持ち（tests/k の k1〜k5 で始まる番号のファイル・tests/features）：読んだファイル 100 本以上で、赤 0（直す前の木では 22 ファイル・52 か所）", () => {
+  it("K1357-CNT-004 受け持ち（tests/k の k1〜k5 で始まる番号のファイル・tests/features）：読んだファイル 100 本以上で、赤 0（直す前の木では 22 ファイル・52 か所、同じ字の await expect を待ちに数えない形に広げた後はさらに 12 ファイル・14 か所）", () => {
     const { files, hits } = scanTree(TESTS, inK1357);
     expect(files, "読んだファイル（何も読まない回を止める）").toBeGreaterThanOrEqual(100);
     expect(hits.map((h) => `${h.file}:${h.line} ${h.text}`)).toEqual([]);

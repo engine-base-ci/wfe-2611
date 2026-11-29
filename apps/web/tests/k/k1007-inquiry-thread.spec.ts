@@ -114,7 +114,7 @@ test("K1007-UI-003 開いた後に困ったとき・お知らせへ戻ると、�
   await expect(page.locator(MSGS)).toHaveCount(2);
   await page.goBack();
   await expect(page.locator('section.k-section:has(> h2:text-is("自分の問い合わせ")) li')).toHaveCount(2);
-  expect(mk.count("inquiries")).toBe(2);
+  await expect.poll(() => mk.count("inquiries")).toBe(2);
 });
 
 // ---------------------------------------------------------------- 書く・済み

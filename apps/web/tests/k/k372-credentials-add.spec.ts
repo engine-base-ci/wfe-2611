@@ -390,7 +390,7 @@ test("K372-UI-013 二度押し：答えを止めた間に「本人確認して�
   await sent;
   await save(page).click({ force: true });
   await expect(save(page)).toBeDisabled();
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates.length).toBe(1);
 });
 
 test("K372-UI-014 失敗：預けるの口が 503 → 小窓の中に赤の知らせ（口の文）・閉じない・値が残る・もう一度押せる。網が切れたとき → 正本 E-PAGE-008 の文（元 K356-UI-022）", async ({

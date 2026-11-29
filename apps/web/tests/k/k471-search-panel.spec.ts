@@ -152,7 +152,7 @@ test("K471-UI-002 打つと間をおいて口を 1 回だけ呼ぶ（q は打っ
   await panelInput(page).fill(QUERY);
   await page.clock.runFor(200);
   await expect(hits(panel(page))).toHaveCount(4);
-  expect(m.calls).toHaveLength(1);
+  await expect.poll(() => m.calls.length).toBe(1);
 });
 
 test("K471-UI-003 ↑↓ で選び Enter で開く：最初は先頭の行が選ばれている（aria-current）・↓ で次・↑ で前（端で止まる）・Enter で選んだ行の道（/tickets/<id>）へ移り箱は閉じる。選んだ行が決定なら詳細の決定ログの区画（#sec-decisions）へ", async ({
@@ -330,7 +330,7 @@ test("K471-UI-012 閉じ方：Esc・箱の外を押すで閉じ、打った字�
     .first()
     .click({ position: { x: 4, y: 4 } });
   await expect(panel(page)).toHaveCount(0);
-  expect(m.calls).toHaveLength(1);
+  await expect.poll(() => m.calls.length).toBe(1);
 });
 
 test("K471-UI-013 日本語の入力の途中（変換中）の Enter と Esc では何もしない：変換中の Enter は行を開かず、Esc は箱を閉じない（変換をやめるためのキー）", async ({
