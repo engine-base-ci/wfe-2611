@@ -13,26 +13,41 @@ import {
   openTicket,
   pending,
 } from "../features/F5/approve-complete.harness";
-import { DOWN, layer } from "./f5-more-kit";
+import { DOWN, TICKET, layer } from "./f5-more-kit";
 
 const selfBtn = (page: Page) => bandOf(page).getByRole("button", { name: "自分で直す", exact: true });
 const surface = (page: Page) => page.getByRole("region", { name: "成果物を直す", exact: true });
 
-/** 承認の 1 件の答え（getApproval）を、返した関数を呼ぶまで止める。届いた問い合わせの数も数える */
-async function holdDetail(page: Page, reply: "ok" | "down" = "ok") {
+const EDIT = /^\/api\/v1\/approvals\/[^/]+\/edit$/;
+
+/** 承認の 1 件の答え（getApproval）を止める・開ける。最初から止める（held）か、開けておいて hold() で次から止める。届いた問い合わせの数も数える。
+ *  直す口（editApproval）は 201 で答える（UI-004 の保存の後の読み直しを起こす） */
+async function holdDetail(page: Page, reply: "ok" | "down" = "ok", held = true) {
   const m = await mockApi(page, { stage: "awaiting_approval", approval: pending() });
   let open = () => {};
-  const gate = new Promise<void>((r) => (open = r));
+  let gate: Promise<void> = Promise.resolve();
+  const hold = () => {
+    gate = new Promise<void>((r) => (open = r));
+  };
+  if (held) hold();
+  let version = 1;
   let asked = 0;
   m.on.detail = async () => {
     asked++;
     await gate;
     return reply === "ok"
-      ? { status: 200, body: { data: detailOf(A_OPEN, { artifact_version: { version: 1, text: ARTIFACT } }) } }
+      ? { status: 200, body: { data: detailOf(A_OPEN, { artifact_version: { version, text: ARTIFACT } }) } }
       : DOWN;
   };
-  const w = await layer(page, () => null);
-  return { release: () => open(), asked: () => asked, w };
+  const w = await layer(page, (req, path) => {
+    if (req.method() !== "POST" || !EDIT.test(path)) return null;
+    version += 1;
+    return {
+      status: 201,
+      body: { data: { id: A_OPEN, ticket_id: TICKET, version, edited_at: new Date().toISOString() } },
+    };
+  });
+  return { hold, release: () => open(), asked: () => asked, w };
 }
 
 test("K1352-UI-001 操作の揺れ：承認の 1 件の答えが届くまで、帯の［自分で直す］は押せない形（disabled）で、面は出ない。答えが届くと押せる形になり、押すと「成果物を直す」の面（見出し「成果物を直す（版 1 をもとに）」・字の欄に今の字）が開く", async ({
@@ -79,4 +94,25 @@ test("K1352-UI-003 守り（変えない範囲）：承認の 1 件の答えを�
   for (const n of ["承認して送る", "差し戻す"])
     await expect(bandOf(page).getByRole("button", { name: n, exact: true })).toBeEnabled();
   d.release();
+  await expect(selfBtn(page)).toBeEnabled(); // 開けた答えが画面に入るまで見てから終える（頁の片付けと競り合わない）
+});
+
+test("K1352-UI-004 対象の状態：答えが一度届いた後の読み直し（保存の後の問い合わせ）を止めている間は、［自分で直す］は押せる形のまま（押せない形にするのは最初の答えの前だけ）", async ({
+  page,
+}) => {
+  const d = await holdDetail(page, "ok", false);
+  await openTicket(page);
+  await expect(selfBtn(page)).toBeEnabled();
+  await selfBtn(page).click();
+  await expect(surface(page)).toBeVisible();
+  await surface(page).getByRole("textbox", { name: "成果物の字", exact: true }).fill(`${ARTIFACT}。`);
+  const before = d.asked();
+  d.hold();
+  await surface(page).getByRole("button", { name: "直して保存する", exact: true }).click();
+  await expect.poll(() => d.w.of(EDIT).length).toBe(1);
+  await expect.poll(() => d.asked()).toBeGreaterThan(before); // 読み直しの問い合わせが届き、答えを止めている間
+  await expect(surface(page)).toHaveCount(0);
+  await expect(selfBtn(page)).toBeEnabled();
+  d.release();
+  await expect(page.getByRole("region", { name: "成果物", exact: true })).toContainText("成果物の版 2"); // 開けた答えが画面に入るまで見てから終える
 });
