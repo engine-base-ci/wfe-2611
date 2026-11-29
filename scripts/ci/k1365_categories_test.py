@@ -37,11 +37,11 @@ class CategoriesTest(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_K1365_CAT_002_ui_and_ci_are_defined(self) -> None:
-        """K1365-CAT-002 足し分に UI（画面の見た目・並び・外枠）と CI（検査の道具と CI の結線）が、15 字以上の説明つきで在り、source に決定の番号がある"""
+        """K1365-CAT-002 足し分に UI（画面の見た目・並び・外枠）が 15 字以上の説明つきで在り、CI は無い（スキルの TOOL と同じ物）。source に決定の番号がある"""
         d = local()
-        for c in ("UI", "CI"):
-            self.assertIn(c, d["categories"])
-            self.assertGreaterEqual(len(d["categories"][c]), 15, c)
+        self.assertIn("UI", d["categories"])
+        self.assertGreaterEqual(len(d["categories"]["UI"]), 15)
+        self.assertNotIn("CI", d["categories"], "CI は TOOL と同じ物（チケットの字を TOOL にする）")
         self.assertTrue(any(s.startswith("D-") for s in d.get("source", [])))
         self.assertFalse(SKILL_CATEGORIES & set(d["categories"]), "スキルの分類を足し分で上書きしない")
 
