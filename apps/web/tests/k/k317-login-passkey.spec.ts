@@ -949,7 +949,7 @@ test("K317-UI-025 幅 320・375・768・1024・1440：端末をなくしたと�
       // 測る物が出てから測る。帯は口の答えの後に出る（答えが遅い回に null を測っていた・K-1354）
       if (st === "recover") await expect(page.locator(`${BOX} h1`)).toHaveText("端末をなくしたとき");
       else await expect(page.locator('[data-part="auth-box"] h1')).toBeVisible();
-      if (st === "status") await expect(page.locator(".k-status-strip")).toBeVisible();
+      if (st === "status") await expect(page.locator(".k-status-strip").first()).toBeVisible();
       const r = await page.evaluate(() => {
         const h = document.querySelector('[data-part="auth-box"] h1')!;
         const t = document.createTreeWalker(h, NodeFilter.SHOW_TEXT).nextNode()!;
