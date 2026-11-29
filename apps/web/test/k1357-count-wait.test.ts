@@ -85,7 +85,7 @@ describe("K-1357 記録の数を待って読む", () => {
     expect(lines(src)).toEqual([]);
   });
 
-  it("K1357-CNT-003 入口：test・関数の始まりで数え直す（前の test の最後の操作を次の test の頭の読みに結ばない）。注釈の中の操作は数えない", () => {
+  it("K1357-CNT-003 入口：test・関数の始まりで数え直す（前の test の最後の操作を次の test の頭の読みに結ばない）。注釈の中の操作は数えない。字の中の正規表現を含む複数行の確かめでも、次の test まで読み飛ばさない", () => {
     const src = [
       'test("c", async ({ page }) => {',
       '  await page.getByRole("button").click();',
@@ -100,9 +100,23 @@ describe("K-1357 記録の数を待って読む", () => {
       "}",
     ].join("\n");
     expect(lines(src)).toEqual([]);
+    // 字の中の正規表現（/\//g）を含む複数行の確かめの後でも、次の test の読みを読み飛ばさない
+    const re = [
+      'test("e", async ({ page }) => {',
+      "  await expect(",
+      '    page.getByText("x").filter({ hasText: /\\//g }),',
+      "  ).toBeVisible();",
+      "});",
+      'test("f", async ({ page }) => {',
+      "  const mk = await mockHelp(page);",
+      '  await page.getByRole("button").click();',
+      '  expect(mk.count("save")).toBe(1);',
+      "});",
+    ].join("\n");
+    expect(lines(re)).toEqual([9]);
   });
 
-  it("K1357-CNT-004 受け持ち（tests/k の k1〜k5 で始まる番号のファイル・tests/features）：読んだファイル 100 本以上で、赤 0（直す前の木では 22 ファイル・52 か所、同じ字の await expect を待ちに数えない形に広げた後はさらに 15 ファイル・17 か所）", () => {
+  it("K1357-CNT-004 受け持ち（tests/k の k1〜k5 で始まる番号のファイル・tests/features）：読んだファイル 100 本以上で、赤 0（直す前の木では 22 ファイル・52 か所、同じ字の await expect を待ちに数えない形に広げた後はさらに 12 ファイル・14 か所）", () => {
     const { files, hits } = scanTree(TESTS, inK1357);
     expect(files, "読んだファイル（何も読まない回を止める）").toBeGreaterThanOrEqual(100);
     expect(hits.map((h) => `${h.file}:${h.line} ${h.text}`)).toEqual([]);

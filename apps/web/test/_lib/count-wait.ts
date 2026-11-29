@@ -92,7 +92,8 @@ export function scanCounts(file: string, src: string): Hit[] {
       //   前の操作の後と同じ画面をもう一度見るだけで、今の操作の頼みが着いたことを示さないので、待ちに数えない
       let st = t;
       let d = parenDelta(t);
-      while (d > 0 && i + 1 < lines.length) {
+      // 字の中の正規表現（/\//g など）を注釈と読み違えてかっこが閉じないときに、次の test まで読み飛ばさない（test の始まりで止める・40 行まで）
+      for (let k = 0; d > 0 && i + 1 < lines.length && k < 40 && !STARTS.test(lines[i + 1]!); k++) {
         const n = strip(lines[++i]!);
         st += " " + n;
         d += parenDelta(n);
