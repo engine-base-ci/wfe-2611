@@ -21,6 +21,7 @@ import {
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { WIDTHS_ALL, err, msg, overflowX } from "./room-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HANDOVER = qrow("0193c5a0-0000-7000-8000-0000000f0001", {
   kind: "handover",
@@ -473,7 +474,7 @@ test("K769-UI-021 もっと見るで 50 件を超えて選んだ：選べるの�
   await expect(last).not.toBeChecked();
   await expect(last).toHaveAttribute("title", "まとめて承認は 50 件までです");
   // 押せない形（素の disabled・answer=0574d6e78a2a）：押しても選ばれず、帯は 50 件のまま
-  await expect(last).toBeDisabled();
+  await expectDisabled(last);
   await last.click({ force: true });
   await expect(last).not.toBeChecked();
   await expect(bar(page)).toContainText("50 件を選んでいます");

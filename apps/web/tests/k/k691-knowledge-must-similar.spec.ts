@@ -25,6 +25,7 @@ import {
   type PageAnswer,
 } from "./knowledge-mock";
 import { mockMustSimilar, type SimilarItem, type XMock } from "./knowledge-must-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 const TREE = 'aside[aria-label="ナレッジの木"]';
 const CARD = "article.k-f9-card";
@@ -575,7 +576,7 @@ test("K691-UI-021 二度押し：似たページを探す口の答えを止め�
   await startWriting(page);
   const release = x.hold("similar");
   await done(page).click();
-  await expect(done(page)).toBeDisabled();
+  await expectDisabled(done(page));
   await done(page)
     .click({ force: true })
     .catch(() => undefined);

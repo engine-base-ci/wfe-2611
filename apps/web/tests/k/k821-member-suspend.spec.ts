@@ -21,6 +21,7 @@ import {
   type Api,
 } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = `/members/${ID.suzuki}`;
 const PATH_S = `/members/${ID.yamaguchi}`;
@@ -237,7 +238,7 @@ test("K821-UI-007 止める確かめの二度押し：答えを待つ間「本�
   await stopBtn(page).click();
   const b = go(stopDlg(page), "本人確認して止める");
   await b.click();
-  await expect(b).toBeDisabled();
+  await expectDisabled(b);
   await b.click({ force: true });
   release();
   await expect(stopDlg(page)).toHaveCount(0);
@@ -293,7 +294,7 @@ test("K821-UI-009 戻す側の失敗と取り直し：403 STEP_UP_REQUIRED → �
   await backBtn(page).click();
   const b = go(backDlg(page), "本人確認して戻す");
   await b.click();
-  await expect(b).toBeDisabled();
+  await expectDisabled(b);
   await b.click({ force: true });
   release();
   await expect(backDlg(page)).toHaveCount(0);

@@ -14,6 +14,7 @@ import { BUILT_ROUTES } from "../../lib/built-routes";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { ROOT } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -736,7 +737,7 @@ test("K420-UI-016 二度押し：答えを待つ間「招く」は押せず、�
   await addMail(page, "kimura@engine-base.example");
   const release = mk.hold();
   await sendBtn(page).click();
-  await expect(sendBtn(page)).toBeDisabled();
+  await expectDisabled(sendBtn(page));
   await sendBtn(page).click({ force: true });
   release();
   await expect(page.locator(DLG)).toHaveCount(0);
@@ -807,7 +808,7 @@ test("K420-UI-020 並びを読めない（503）：本文に「メンバーを�
   await loginAs(page, owner.token);
   await page.goto(PATH);
   await expect(page.locator(SEC).getByText("メンバーを読み込めませんでした")).toBeVisible();
-  await expect(inviteBtn(page)).toBeDisabled();
+  await expectDisabled(inviteBtn(page));
   await page.locator(SEC).getByRole("button", { name: "もう一度読む" }).click();
   await expect(page.locator(".k-inv-group")).toHaveCount(2);
   expect(mk.reads).toBe(2);
@@ -917,7 +918,7 @@ test("K420-UI-030 リンクの二度押し：答えを待つ間「招待のリ�
   const release = mk.hold();
   await linkBtn(page).click();
   await expect.poll(() => mk.links.length).toBe(1);
-  await expect(linkBtn(page)).toBeDisabled();
+  await expectDisabled(linkBtn(page));
   await linkBtn(page).click({ force: true });
   release();
   await expect(page.locator(DLG).getByLabel("招待のリンク")).toHaveValue("https://kaname.example/invite/xxxxxxxx");

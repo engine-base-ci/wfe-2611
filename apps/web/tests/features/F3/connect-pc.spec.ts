@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import type { Page, Request, Route } from "@playwright/test";
 import { expect, missingRows, row, rowsOf } from "../../_lib/row";
 import { WIDTHS } from "../../_lib/api";
+import { expectDisabled } from "../../_lib/hydrated";
 
 const SPEC = join(dirname(fileURLToPath(import.meta.url)), "../../../../../07_qa/test-specs/k/connect-pc.md");
 const ROWS = rowsOf(SPEC);
@@ -147,7 +148,7 @@ row(R["K57-UI-003"], async (page) => {
   const before = m.codes;
   const btn = page.getByRole("button", { name: "新しいコード" });
   await btn.click();
-  await expect(btn).toBeDisabled();
+  await expectDisabled(btn);
   await btn.click({ force: true }).catch(() => undefined);
   await expect(btn).toBeEnabled();
   expect(m.codes - before).toBe(1);

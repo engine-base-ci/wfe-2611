@@ -8,6 +8,7 @@ import { DONE_ROWS, jstAt, mockDone, row, SUMMARY } from "./done-mock";
 import { ROOM_HEAD_PAIRS, WIDTHS_ALL, err, msg, openRoom, overflowX, tabs, todayJst } from "./room-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectDisabled } from "../_lib/hydrated";
 
 const main = (p: Page) => p.locator("#k-main");
 const chips = (p: Page) => p.getByRole("group", { name: "やったことの絞り込み", exact: true });
@@ -253,7 +254,7 @@ test("K756-UI-018 ［もっと見る］の二度押し：続きを読んでい�
   const more = main(page).getByRole("button", { name: "もっと見る", exact: true });
   await more.click();
   await more.click({ force: true });
-  await expect(more).toBeDisabled();
+  await expectDisabled(more);
   open();
   await expect.poll(() => d.queries.filter((q) => q["cursor"]).length).toBe(1);
 });

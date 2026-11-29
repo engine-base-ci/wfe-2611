@@ -41,6 +41,7 @@ import {
   type Writes,
 } from "./f5-more-kit";
 import { matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -179,7 +180,7 @@ test("K734-UI-003 操作の揺れ：答えを止めた間に小窓の「止め�
   await confirmStop(page).click({ force: true });
   await page.keyboard.press("Escape");
   await expect(confirmStop(page)).toHaveAttribute("aria-busy", "true");
-  await expect(confirmOf(page).getByRole("button", { name: "やめる", exact: true })).toBeDisabled();
+  await expectDisabled(confirmOf(page).getByRole("button", { name: "やめる", exact: true }));
   await expect(confirmOf(page)).toBeVisible();
   expect(s.w.of(STOP_RUN)).toHaveLength(1);
   release();

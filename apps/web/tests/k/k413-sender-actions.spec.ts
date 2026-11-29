@@ -31,6 +31,7 @@ import {
 } from "./handover-mock";
 import { ROOT, box, overflowX } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 /** 取り消す・催促するの断り（K-406 の E-HND-080・K-401 の E-HND-005） */
 const CODE = { remindOnce: "E-HND-080", decided: "E-HND-005" } as const;
@@ -178,7 +179,7 @@ test("K413-UI-007 二度押し：答えを止めた間に 取り消す・催促�
   const remind = band(page, SENDING).getByRole("button", { name: "催促する" });
   await remind.click();
   await expect.poll(() => h.reminds.length).toBe(1);
-  await expect(remind).toBeDisabled();
+  await expectDisabled(remind);
   await remind.click({ force: true });
   release();
   await expect(page.getByText("佐藤さんに催促しました（同じ渡しは 1 日 1 回まで）")).toBeVisible();
@@ -188,7 +189,7 @@ test("K413-UI-007 二度押し：答えを止めた間に 取り消す・催促�
   const yes = confirm(page).getByRole("button", { name: "取り消す" });
   await yes.click();
   await expect.poll(() => h.withdraws.length).toBe(1);
-  await expect(yes).toBeDisabled();
+  await expectDisabled(yes);
   await yes.click({ force: true });
   release();
   await expect(confirm(page)).toHaveCount(0);

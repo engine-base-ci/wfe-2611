@@ -8,6 +8,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { PW, loginAs, signupViaApi } from "../_lib/api";
 import { USER_PAIRS, USER_WIDTHS, matchUser, overflowX } from "./f12-user-match";
 import { err, mockBilling, plansPriceChange, plansTaka, type BMock } from "./billing-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HOME = "/settings/company";
 const NOW = new Date("2025-11-22T03:00:00Z"); // 2025-11-22 12:00 日本時間
@@ -225,7 +226,7 @@ test("K962-UI-008 下げられない（人数が上限を超える）：無料�
   const d = blockedDlg(page);
   await expect(d).toContainText("無料 は 3 人まで");
   await expect(d).toContainText("いまのメンバーは 5 人で、上限（3 人）を超えています");
-  await expect(d.getByRole("button", { name: "このプランにする", exact: true })).toBeDisabled();
+  await expectDisabled(d.getByRole("button", { name: "このプランにする", exact: true }));
   expect(mk.count("plan")).toBe(0);
   await d.getByRole("button", { name: "メンバーを見る", exact: true }).click();
   await expect(page).toHaveURL(/\/members$/);

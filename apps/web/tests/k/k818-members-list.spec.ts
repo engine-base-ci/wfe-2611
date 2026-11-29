@@ -21,6 +21,7 @@ import {
   type Api,
 } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = "/members";
 const SEC = 'section[aria-labelledby="members-title"]';
@@ -457,7 +458,7 @@ test("K818-UI-020 読めない（503）：「メンバーを読み込めませ�
   mk.queue("members", err(503, "E-PAGE-003"));
   await openAt(page, owner.token, PATH);
   await expect(page.getByText("メンバーを読み込めませんでした", { exact: false })).toBeVisible();
-  await expect(page.getByRole("button", { name: "＋ 招く", exact: true })).toBeDisabled();
+  await expectDisabled(page.getByRole("button", { name: "＋ 招く", exact: true }));
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(page.locator(".k-f10m-group")).toHaveCount(3);
   expect(mk.count("members")).toBe(2);

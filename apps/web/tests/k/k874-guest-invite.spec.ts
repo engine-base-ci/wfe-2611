@@ -13,6 +13,7 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
 import { loginAs, signupViaApi } from "../_lib/api";
 import { ROOT } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -504,7 +505,7 @@ test("K874-UI-009 二度押し：答えを止めたまま「招く」を 2 回�
   await groupField(page).selectOption(SEIKO);
   const release = mk.hold();
   await sendBtn(page).click();
-  await expect(sendBtn(page)).toBeDisabled();
+  await expectDisabled(sendBtn(page));
   await sendBtn(page).click({ force: true });
   expect(mk.invites).toHaveLength(1);
   release();

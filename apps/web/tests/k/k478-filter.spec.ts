@@ -13,6 +13,7 @@ import { countWrites, expectInert, overflowX, WIDTHS } from "./kit";
 import { CFG, ROOT, gate, item, ok, open, rowsOf, table } from "./list-mock";
 import { COUNTS, KIND_QA, ME, STAGE_DOING, SUZUKI, mockMine, queryOf, todayJst } from "./f7-list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 /** 押せない項目：区切りの札（Seg）は字を持つ要素に aria-disabled、四角（共通の部品 Checkbox・K-1311）は字の無い input に aria-disabled（字は包む label） */
 const pendingItem = (g: Locator, name: string) =>
@@ -532,9 +533,7 @@ test("K478-UI-021 条件を組むの押せない物：「まとまり」を足�
   await expectInert(page, builder(page).getByRole("button", { name: "条件にする", exact: true }), "条件にする", writes);
   await builder(page).getByRole("button", { name: "＋ 条件", exact: true }).click();
   const row = builder(page).getByRole("list", { name: "条件", exact: true }).getByRole("listitem").first();
-  await expect(
-    row.getByRole("combobox", { name: "項目", exact: true }).getByRole("option", { name: "分類" }),
-  ).toBeDisabled();
+  await expectDisabled(row.getByRole("combobox", { name: "項目", exact: true }).getByRole("option", { name: "分類" }));
   await expect(builder(page).getByRole("list", { name: "条件", exact: true }).getByRole("listitem")).toHaveCount(1);
 });
 

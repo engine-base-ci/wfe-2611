@@ -21,6 +21,7 @@ import {
 } from "../_lib/api";
 import { startAgentBridge, type AgentBridge } from "../_lib/agent-bridge";
 import { ownIp } from "../_lib/newcomer";
+import { expectDisabled } from "../_lib/hydrated";
 
 let bridges: AgentBridge[] = [];
 test.beforeEach(({ page }) => hideRealBridge(page));
@@ -474,7 +475,7 @@ test("SCR-ONBOARD-INTERVIEW-082 「次へ：3. たたき台」（途中）：自
   const u = await interview(page);
   const go = page.locator("[data-wiz-next-go]");
   await expect(go).toContainText("次へ：3. たたき台");
-  await expect(go, "答える前は押せない").toBeDisabled();
+  await expectDisabled(go, "答える前は押せない");
   await midway(page);
   await expect(go).toBeEnabled({ timeout: 15_000 });
   await go.click();

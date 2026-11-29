@@ -9,6 +9,7 @@ import { WIDTHS } from "../../_lib/api";
 // 期限の入れ方（日付の欄でも小窓のボタンでも通る）は K-431 が create-mock.ts に 1 か所だけ持つ
 import { TEMPLATE_ISSUE, TEMPLATE_TASK, bodyBox, dueIsDialog, fillDue, writeBody } from "../../k/create-mock";
 import { shellData } from "../../k/shell-answer";
+import { expectDisabled } from "../../_lib/hydrated";
 
 const SPEC = join(dirname(fileURLToPath(import.meta.url)), "../../../../../07_qa/test-specs/k/create-ticket.md");
 const ROWS = rowsOf(SPEC);
@@ -895,7 +896,7 @@ row(R["K60-UI-024"], async (page) => {
   m.hold = gate(); // 1 回目の答えを返す前に 2 回目を押す
   await create(page).dblclick();
   await expect.poll(() => m.creates.length).toBe(1);
-  await expect(create(page)).toBeDisabled();
+  await expectDisabled(create(page));
   m.hold.open();
   await expect(page).toHaveURL(new RegExp(`/tickets/${ID}$`));
   expect(m.creates).toHaveLength(1);

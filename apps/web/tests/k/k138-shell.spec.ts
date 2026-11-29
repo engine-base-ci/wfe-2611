@@ -20,6 +20,7 @@ import {
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
 import { shellData } from "./shell-answer";
+import { hydrated } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -286,6 +287,7 @@ test("K138-SH-006 R1 の左に押せない項目は 0 件で取引先は出な�
   await mockApi(page);
   await open(page, PATHS.tickets);
   const nav = leftNav(page);
+  await hydrated(page);
   // 会社を作った人（R1）もメンバーの画面へ行ける（D-148.49・answer=3d444fc8d59f）。K-420 が /members を作り、R1 の行き先が作った道になる
   const ws = nav.getByRole("link", { name: /ワークスペースの管理/, disabled: false });
   await expect(ws).toHaveCount(1);

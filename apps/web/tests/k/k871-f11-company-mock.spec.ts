@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { isBuilt } from "../../lib/built-routes";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -265,7 +266,7 @@ test("K871-UI-009 小窓の確かめ（tk-share-saving・tk-share-failed・tk-un
 }) => {
   await guard(page);
   await openState(page, "tk-share-saving", 1440);
-  await expect(page.getByRole("dialog").getByRole("button", { name: "やめる", exact: true })).toBeDisabled();
+  await expectDisabled(page.getByRole("dialog").getByRole("button", { name: "やめる", exact: true }));
   await openState(page, "tk-share-failed", 1440);
   await expect(page.getByText("見せる相手を決められませんでした", { exact: true })).toBeVisible();
   await openState(page, "tk-unshare", 1440);

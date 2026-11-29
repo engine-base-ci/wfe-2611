@@ -29,6 +29,7 @@ import {
   type FieldApi,
 } from "./items-mock";
 import { matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 const fid = (name: string, master: FieldApi[] = MASTER_ALL): string => byName(master, name).id;
 const ids = { memo: fid("先方の担当者名"), amt: fid("請求額"), due: fid("支払期日"), pj: fid("PJコード") };
@@ -424,7 +425,7 @@ test("K1153-UI-015 決めるを二度押し（Enter を続けて 2 回・答え�
     for (let i = 0; i < 2; i++) el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   });
   await expect.poll(() => m.patches.length).toBe(1);
-  await expect(box(page, "先方の担当者名")).toBeDisabled();
+  await expectDisabled(box(page, "先方の担当者名"));
   release();
   await expect(valBtn(page, "先方の担当者名")).toHaveText("z");
   expect(m.patches).toHaveLength(1);

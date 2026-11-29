@@ -27,6 +27,7 @@ import {
   sharedViewPage,
   type SMock,
 } from "./knowledge-share-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 const CARD = "article.k-f9-card";
 const DLG = ".k-dialog";
@@ -192,7 +193,7 @@ test("K693-UI-002 「グループを選んで共有」は口の acts に share �
   await expect(row(d, "法務")).toContainText("共有している");
   await expect(box(d, "法務")).toBeChecked();
   await expect(box(d, "受託開発")).not.toBeChecked();
-  await expect(submit(d, "共有を頼む")).toBeDisabled();
+  await expectDisabled(submit(d, "共有を頼む"));
 });
 
 test("K693-UI-003 グループごとの状態：承認待ちは「承認待ち」でチェック済み・断られたは「断られた」で外れていて選び直せる・マネージャーのいないグループ（人事）は「承認する人：まだいません」で選べない", async ({
@@ -216,7 +217,7 @@ test("K693-UI-003 グループごとの状態：承認待ちは「承認待ち�
   await box(d, "受託開発").check();
   await expect(submit(d, "1 つのグループに共有を頼む")).toBeEnabled();
   await expect(row(d, "人事")).toContainText("承認する人：まだいません");
-  await expect(box(d, "人事")).toBeDisabled();
+  await expectDisabled(box(d, "人事"));
 });
 
 test("K693-UI-004 足す：受託開発にチェックを付けると「1 つのグループに共有を頼む」→ 押すと共有を決める口が 1 回（体は page_id と、チェックが付いた全部の group_ids〔受託開発・法務〕・冪等の鍵あり）→ 小窓が閉じ、ページと木を読み直し（各 2 回）・お知らせ「共有を頼みました（受託開発）。」", async ({
@@ -259,11 +260,11 @@ test("K693-UI-006 変えていないときは送れない：開いた直後・�
   const { s } = await setup(page);
   await openAt(page, P_QUOTE);
   const d = await openShare(page);
-  await expect(submit(d, "共有を頼む")).toBeDisabled();
+  await expectDisabled(submit(d, "共有を頼む"));
   await box(d, "経理").check();
   await expect(submit(d, "1 つのグループに共有を頼む")).toBeEnabled();
   await box(d, "経理").uncheck();
-  await expect(submit(d, "共有を頼む")).toBeDisabled();
+  await expectDisabled(submit(d, "共有を頼む"));
   await box(d, "経理").check();
   await box(d, "受託開発").check();
   await box(d, "法務").uncheck();
@@ -300,7 +301,7 @@ for (const [name, reply, code] of [
     const d = shareDlg(page);
     await expect(d.getByRole("alert")).toContainText(first(msg(code)));
     await expect(d.locator("li")).toHaveCount(0);
-    await expect(submit(d, "共有を頼む")).toBeDisabled();
+    await expectDisabled(submit(d, "共有を頼む"));
     await d.getByRole("button", { name: "やめる", exact: true }).click();
     await expect(page.locator(DLG)).toHaveCount(0);
     await shareBtn(page).click();
@@ -358,8 +359,8 @@ test("K693-UI-011 二度押し：決める口の答えを止めた間に 2 回�
   await box(d, "経理").check();
   const release = s.hold("setShares");
   await submit(d, "1 つのグループに共有を頼む").click();
-  await expect(submit(d, "1 つのグループに共有を頼む")).toBeDisabled();
-  await expect(box(d, "受託開発")).toBeDisabled();
+  await expectDisabled(submit(d, "1 つのグループに共有を頼む"));
+  await expectDisabled(box(d, "受託開発"));
   await submit(d, "1 つのグループに共有を頼む")
     .click({ force: true })
     .catch(() => undefined);

@@ -21,6 +21,7 @@ import {
   stagesTaka,
   type SMock,
 } from "./settings-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = "/workspace/ticket-settings";
 const LIST = 'ol[aria-label="状態"]';
@@ -170,7 +171,7 @@ test("K708-UI-007 色を替えて保存：体は color_key だけ（鍵の字）
 }) => {
   const mk = await open(page);
   await openEdit(page);
-  await expect(save(page, "先方の返事待ち")).toBeDisabled();
+  await expectDisabled(save(page, "先方の返事待ち"));
   await save(page, "先方の返事待ち").click({ force: true });
   expect(mk.count("updateStage")).toBe(0);
   await edit(page, "先方の返事待ち").getByRole("radio", { name: "若草", exact: true }).check();
@@ -219,7 +220,7 @@ test("K708-UI-010 二度押し：答えを待つ間「保存する」は押せ�
   await nameBox(page, "先方の返事待ち").fill("待ち");
   const release = mk.hold("updateStage");
   await save(page, "先方の返事待ち").click();
-  await expect(save(page, "先方の返事待ち")).toBeDisabled();
+  await expectDisabled(save(page, "先方の返事待ち"));
   await save(page, "先方の返事待ち").click({ force: true });
   release();
   await expect(page.locator(".k-toast")).toContainText("保存しました");
@@ -408,7 +409,7 @@ test("K708-UI-019 並べ替えの失敗：409 E-STG-006（並びが古い）は�
   await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
-  await expect(grip(page, "作業中")).toBeDisabled();
+  await expectDisabled(grip(page, "作業中"));
   release();
   await expect.poll(() => mk.count("reorderStages")).toBe(3);
 });

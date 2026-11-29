@@ -13,6 +13,7 @@ import { Mailbox } from "../_lib/mailbox";
 import { ownIp } from "../_lib/newcomer";
 import { K335_DOWN_INVITE_TOKEN, K335_SHORT_PASSWORD, K335_WAIT_INVITE_TOKEN } from "../../test/_fake/secrets";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 type Owner = Awaited<ReturnType<typeof signupViaApi>>;
 interface Inv {
@@ -165,7 +166,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     await expect(page.locator("h1")).toHaveText("この招待は期限が過ぎました");
     await page.getByRole("button", { name: "送り直しを頼む" }).click();
     await expect(page.getByText(/送り直しを頼みました/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "送り直しを頼む" })).toBeDisabled();
+    await expectDisabled(page.getByRole("button", { name: "送り直しを頼む" }));
     // 招いた人に、送り直しの頼みのメールが 1 通届いている（sent は本当に送れたとき・K-334）
     //   招く側は区画で使い回すので、招いた人宛ての送り直しのメールのうち、本文にこの招待の宛て（inv.email）がある物を待つ
     await box.waitFor(o.email, 1, /送り直し/);

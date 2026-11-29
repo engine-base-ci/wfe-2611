@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { DRAWN_BY, MOCK_DIR, WEB, guard, openState, overflowX, read } from "./f9-mock-kit";
+import { expectDisabled } from "../_lib/hydrated";
 
 const MINE = DRAWN_BY["K-671"];
 const KN = join(WEB, "features/F9/knowledge");
@@ -168,7 +169,7 @@ test("K671-UI-011 kn-share：小窓「グループを選んで共有」に、見
   const dlg = page.getByRole("dialog", { name: "グループを選んで共有", exact: true });
   await expect(dlg.getByText("見せるグループ", { exact: true })).toBeVisible();
   await expect(dlg.getByRole("checkbox", { name: /受託開発/ })).toBeChecked();
-  await expect(dlg.getByRole("checkbox", { name: /法務/ })).toBeDisabled();
+  await expectDisabled(dlg.getByRole("checkbox", { name: /法務/ }));
   await expect(dlg.getByRole("button", { name: "1 つのグループに共有を頼む", exact: true })).toBeVisible();
 });
 

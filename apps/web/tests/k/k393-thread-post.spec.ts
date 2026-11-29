@@ -34,6 +34,7 @@ import {
   SUZU_W,
   TAKA_W,
 } from "./thread-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -200,7 +201,7 @@ test("K393-UI-004 二度押し：送っている間は「送っています…�
   const open = t.hold();
   await send(page).click();
   await expect(send(page)).toHaveText("送っています…");
-  await expect(send(page)).toBeDisabled();
+  await expectDisabled(send(page));
   await send(page).click({ force: true });
   await send(page).press("Enter");
   expect(t.posts).toHaveLength(1);
@@ -315,9 +316,9 @@ test("K393-UI-007 手順 S1 の失敗（401）：ログインへ移り、書き�
 test("K393-UI-008 空白だけ・何も書いていないときは「書き込む」を押せない（口を呼ばない）", async ({ page }) => {
   const t = await mockThread(page);
   await openThread(page);
-  await expect(send(page)).toBeDisabled();
+  await expectDisabled(send(page));
   await box(page).fill("  \n　");
-  await expect(send(page)).toBeDisabled();
+  await expectDisabled(send(page));
   expect(t.posts).toHaveLength(0);
 });
 

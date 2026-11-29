@@ -9,6 +9,7 @@ import { signupViaApi } from "../_lib/api";
 import { MOCK_BASE, WS_NAME, openAt, overflowX, passStepUp, stepDlg } from "./f10-kit";
 import { KYOTO_ID, ME_PAIRS, err, me, mockOps, ok, type Me, type MeWorkspace, type Reply } from "./f10-ops-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = "/account";
 const KYOTO = "京蟻システム株式会社";
@@ -123,7 +124,7 @@ test("K841-UI-002 担当が残っている：小窓の題「京蟻システム�
   await expect(dlg(page)).toContainText("JD-204 追加開発の見積");
   await expect(dlg(page)).toContainText("抜ける前に、ほかの人に渡してください（受けてもらうまで抜けられない）");
   await expect(dlg(page).getByRole("button", { name: "担当を渡しにいく", exact: true })).toBeVisible();
-  await expect(leave(page)).toBeDisabled();
+  await expectDisabled(leave(page));
   await expect(leave(page)).toHaveText("抜ける（渡し終わってから）");
   expect(mk.calls.map((c) => c.op)).toEqual(["me"]);
 });
@@ -164,7 +165,7 @@ test("K841-UI-005 最後の管理者：「あなたは 管理者」・「最後�
   await expect(dlg(page)).toContainText("最後の管理者です");
   await expect(dlg(page)).toContainText("ほかの人を管理者にしてから、抜けてください");
   await expect(dlg(page).getByRole("button", { name: "管理者を決めにいく", exact: true })).toBeVisible();
-  await expect(leave(page)).toBeDisabled();
+  await expectDisabled(leave(page));
   await page.keyboard.press("Escape");
   mk.state.me = withKyoto({ role: "admin", last_admin: true, assigned_total: 2, assigned: TICKETS });
   await page.reload();
@@ -271,7 +272,7 @@ test("K841-UI-011 開いている間に担当が増えた（409 E-ME-050・TP-CR
   mk.queue("leave", err(409, "E-ME-050"));
   await leave(page).click();
   await expect(dlg(page)).toContainText("担当しているチケット 2 件");
-  await expect(leave(page)).toBeDisabled();
+  await expectDisabled(leave(page));
   await expect(kyoto(page)).toHaveCount(1);
   expect(mk.count("leave")).toBe(1);
   expect(mk.count("me")).toBe(2);
@@ -287,7 +288,7 @@ test("K841-UI-012 開いている間にほかの管理者が抜けた（409 E-ME
   mk.queue("leave", err(409, "E-ME-051"));
   await leave(page).click();
   await expect(dlg(page)).toContainText("最後の管理者です");
-  await expect(leave(page)).toBeDisabled();
+  await expectDisabled(leave(page));
   expect(mk.count("me")).toBe(2);
 });
 

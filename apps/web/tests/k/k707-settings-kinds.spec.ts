@@ -8,6 +8,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { loginAs, signupViaApi, viewerViaApi } from "../_lib/api";
 import { WS_WIDTHS, matchWs } from "./f9-ws-match";
 import { K_ASK, K_BILL, K_TASK, err, kindsTaka, mockSettings, msg, type SMock } from "./settings-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = "/workspace/ticket-settings";
 const LIST = 'ul[aria-label="種別"]';
@@ -171,14 +172,14 @@ test("K707-UI-010 何も変えていないと「保存する」は押せない�
   page,
 }) => {
   const mk = await open(page);
-  await expect(save(page)).toBeDisabled();
+  await expectDisabled(save(page));
   await save(page).click({ force: true });
   expect(mk.count("updateKind")).toBe(0);
   await nameBox(page, "請求").fill("請求書");
   await expect(save(page)).toBeEnabled();
   // 欄の入れ物（form）の名前は保存した名前のまま（打っている間は替わらない）
   await nameBox(page, "請求").fill("請求");
-  await expect(save(page)).toBeDisabled();
+  await expectDisabled(save(page));
 });
 
 test("K707-UI-011 名前の入力：空・全角の空白だけ →「名前を入れてください」・41 字 →「名前は 40 字までです」・どちらも口を呼ばず欄は aria-invalid・直すと消える（ブラウザ標準の確かめに奪われない）", async ({
@@ -218,7 +219,7 @@ test("K707-UI-013 二度押し：答えを待つ間「保存する」は押せ�
   await nameBox(page, "請求").fill("請求書");
   const release = mk.hold("updateKind");
   await save(page).click();
-  await expect(save(page)).toBeDisabled();
+  await expectDisabled(save(page));
   await save(page).click({ force: true });
   release();
   await expect(page.locator(".k-toast")).toContainText("保存しました");

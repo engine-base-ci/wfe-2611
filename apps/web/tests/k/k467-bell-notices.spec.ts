@@ -24,6 +24,7 @@ import {
 import { stepUntil } from "./kit";
 import { items, mockList, open } from "./list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 /** 時計：2026-11-02 17:30 JST（08:30Z） */
 const NOW = new Date("2026-11-02T08:30:00Z");
@@ -242,7 +243,7 @@ test("K467-UI-006 「すべて既読にする」：口（POST read-all）を 1 �
   await expect.poll(() => n.readAlls).toBe(2);
   await expect(panel(page).locator(".k-f7-notice-count")).toHaveCount(0);
   await expect(rowsOf(panel(page)).locator("xpath=self::*[@data-unread]")).toHaveCount(0);
-  await expect(all).toBeDisabled();
+  await expectDisabled(all);
   await expect(bell(page)).toHaveAttribute("aria-label", "お知らせ");
   expect(unreadCount(n)).toBe(0);
 });
@@ -308,13 +309,13 @@ test("K467-UI-009 過去のお知らせ：最初は 20 件だけ。「過去の�
   await expect(rowsOf(panel(page))).toHaveCount(25);
   await expect(panel(page).locator("h3.k-f7-notice-past-head")).toHaveText("過去のお知らせ");
   expect(n.lists.at(-1)!.get("cursor")).toBeTruthy();
-  await expect(past).toBeDisabled();
+  await expectDisabled(past);
   expect(n.lists).toHaveLength(2);
   // 続きが無い：最初から押せない
   await page.keyboard.press("Escape");
   await mockNotices(page, SEEDS);
   await openBell(page);
-  await expect(link(panel(page), "過去のお知らせ")).toBeDisabled();
+  await expectDisabled(link(panel(page), "過去のお知らせ"));
 });
 
 test("K467-UI-021 過去のお知らせの続きの鍵が読めない（口が 409・E-NTF-001）：続きを足さず、鍵なしで最初の分を 1 回読み直し、正本の文の赤いお知らせが出る。「過去のお知らせ」はもう一度押せて、押すと続きが読める", async ({
@@ -363,8 +364,8 @@ test("K467-UI-010 お知らせが 1 件も無い：「お知らせはまだあ�
   await bell(page).click();
   await expect(panel(page).getByText("お知らせはまだありません")).toBeVisible();
   await expect(panel(page).getByText("承認を待つもの・@ されたもの・止まったものがあると、ここに出ます")).toBeVisible();
-  await expect(link(panel(page), "すべて既読にする")).toBeDisabled();
-  await expect(link(panel(page), "過去のお知らせ")).toBeDisabled();
+  await expectDisabled(link(panel(page), "すべて既読にする"));
+  await expectDisabled(link(panel(page), "過去のお知らせ"));
   await expect(bell(page)).toHaveAttribute("aria-label", "お知らせ");
 });
 

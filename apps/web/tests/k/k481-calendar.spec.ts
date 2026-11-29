@@ -10,6 +10,7 @@ import { countWrites, expectInert, overflowX, WIDTHS } from "./kit";
 import { gate, item, ok, open } from "./list-mock";
 import { SALES, mockMine, queryOf, type Reply } from "./f7-list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -398,7 +399,7 @@ test("K481-UI-010 二度押し：答えを止めた間に「動かす」を押�
   const go = d.getByRole("button", { name: "動かす", exact: true });
   await go.click();
   await expect.poll(() => c.patches.length).toBe(1);
-  await expect(go).toBeDisabled();
+  await expectDisabled(go);
   await go.click({ force: true });
   expect(c.patches).toHaveLength(1);
   hold.open();
@@ -461,7 +462,7 @@ test("K481-UI-013 押せない物：日の小窓の「この日が期限のチ�
   ).toHaveJSProperty("disabled", true); // option の disabled は toBeDisabled が見ない（Playwright 1.63）
   await dateBtn(page, "11月2日（月）").click();
   const d = dlg(page, "11/2（月）");
-  await expect(d.getByRole("textbox", { name: "この日が期限のチケットを作る", exact: true })).toBeDisabled();
+  await expectDisabled(d.getByRole("textbox", { name: "この日が期限のチケットを作る", exact: true }));
   await expectInert(page, d.getByRole("button", { name: "作る", exact: true }), "作る", writes, 1);
   await page.keyboard.press("Escape");
   await page.getByRole("combobox", { name: "担当者", exact: true }).selectOption({ label: "鈴木" });

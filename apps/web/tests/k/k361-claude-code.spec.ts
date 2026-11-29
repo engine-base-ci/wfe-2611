@@ -5,6 +5,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Browser, type BrowserContext } from "@playwright/test";
 import { BODY, fix, GOOD, H, LG, live, LOGIN_URL, mock, OLD, open, OTHER, row, THIS, WAIT } from "./claude-code-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 /** ログインの入口をこの画面のセッションの保存に持つ鍵（実施事項 ⑥・10 分） */
 const LOGIN_KEY = "kaname.claude-login";
@@ -35,7 +36,7 @@ test.describe("K-361 PC の行の Claude Code", () => {
     const btn = fix(page, THIS).locator("[data-install-claude]");
     await btn.dblclick();
     await expect(fix(page, THIS).getByRole("status")).toContainText("Claude Code を入れています（1〜2 分）", WAIT);
-    await expect(btn).toBeDisabled();
+    await expectDisabled(btn);
     m.local.release();
     await expect(fix(page, THIS)).toHaveAttribute("data-fix", "login", WAIT);
     await expect(fix(page, THIS).locator("[data-login-claude]")).toHaveText("ログインする");
@@ -88,9 +89,9 @@ test.describe("K-361 PC の行の Claude Code", () => {
     await expect(link).toHaveAttribute("rel", /noopener/);
     const field = step.getByLabel("ブラウザに出たコード");
     const ok = step.getByRole("button", { name: "決定" });
-    await expect(ok).toBeDisabled();
+    await expectDisabled(ok);
     await field.fill("   ");
-    await expect(ok).toBeDisabled();
+    await expectDisabled(ok);
     expect(m.local.logins).toBe(1);
     expect(m.local.codes).toEqual([]);
   });
@@ -180,7 +181,7 @@ test.describe("K-361 PC の行の Claude Code", () => {
     await open(page);
     const f = fix(page, THIS);
     await expect(f.getByRole("status")).toHaveText("Claude Code を入れています（1〜2 分）", WAIT);
-    await expect(f.locator("[data-install-claude]")).toBeDisabled();
+    await expectDisabled(f.locator("[data-install-claude]"));
     m.local.progress = { running: false, steps: [{ text: "入りました", state: "done" }] };
     m.local.checks = H.login;
     await expect(f).toHaveAttribute("data-fix", "login", WAIT);

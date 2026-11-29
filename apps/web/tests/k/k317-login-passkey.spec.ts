@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { mockList, open as openList } from "./list-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -312,7 +313,7 @@ test("K317-UI-006 パスキーに対応していないブラウザ（PublicKeyCr
   });
   await open(page, local(baseURL));
   await expect(passkeyBtn(page)).toBeVisible();
-  await expect(passkeyBtn(page)).toBeDisabled();
+  await expectDisabled(passkeyBtn(page));
   expect(Number.parseFloat(await passkeyBtn(page).evaluate((e) => getComputedStyle(e).opacity))).toBeCloseTo(0.55, 2);
   await passkeyBtn(page).click({ force: true });
   await expect(page.locator(`${BOX} .k-login-pk-note`)).toHaveText(MSG.unsupported);
@@ -382,7 +383,7 @@ test("K317-UI-010 パスワードの前に「端末をなくした」：h1「端
   await expect(page.locator(`${BOX} h1`)).toHaveText("端末をなくしたとき");
   const ask = recoverCard(page, "ワークスペースの管理者に再設定を頼む");
   await expect(ask).toContainText("先にメールとパスワードで入ってから頼めます");
-  await expect(ask).toBeDisabled();
+  await expectDisabled(ask);
   await ask.click({ force: true });
   expect(m.recovers).toEqual([]);
   await recoverCard(page, "バックアップコードで入る").click();
@@ -425,7 +426,7 @@ test("K317-UI-012 管理者に頼む：POST /api/v1/auth/recovery/admin-request 
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveText(new RegExp(MSG.sent));
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveAttribute("role", "status");
   expect(m.recovers).toEqual([{ pending: "tf-k317" }]);
-  await expect(ask).toBeDisabled();
+  await expectDisabled(ask);
   await ask.click({ force: true });
   expect(m.recovers).toHaveLength(1);
 });
@@ -441,7 +442,7 @@ test("K317-UI-013 もう頼んである（答えが result: already）：「も�
   await page.locator(BOX).getByRole("button", { name: "端末をなくした" }).click();
   await recoverCard(page, "ワークスペースの管理者に再設定を頼む").click();
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveText(new RegExp(MSG.already));
-  await expect(recoverCard(page, "ワークスペースの管理者に再設定を頼む")).toBeDisabled();
+  await expectDisabled(recoverCard(page, "ワークスペースの管理者に再設定を頼む"));
 });
 
 test("K317-UI-014 管理者への知らせが送れない（201・result: failed・記録は残る／口そのものが 500）：どちらも赤の箱（role=alert）に「送れませんでした。もう一度押してください」。カードは押せたままで、もう一度押すと口が呼ばれ、届けば「頼みました」に替わる（送れたとは言わない）", async ({
@@ -672,7 +673,7 @@ test("K317-UI-028 ほかに管理者がいない（答えが result: no_admin）
   const ask = recoverCard(page, "ワークスペースの管理者に再設定を頼む");
   await ask.click();
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveText(new RegExp(MSG.noAdmin));
-  await expect(ask).toBeDisabled();
+  await expectDisabled(ask);
   await ask.click({ force: true });
   expect(m.recovers).toHaveLength(1);
 });
@@ -736,7 +737,7 @@ test("K317-UI-031 確認のコードの画面で待ちの印が切れた（401�
   expect(verifies).toBe(1);
   await page.locator(`${BOX} .k-login-alt-col`).getByRole("button", { name: "端末をなくした" }).click();
   await expect(page.locator(`${BOX} h1`)).toHaveText("端末をなくしたとき");
-  await expect(recoverCard(page, "ワークスペースの管理者に再設定を頼む")).toBeDisabled();
+  await expectDisabled(recoverCard(page, "ワークスペースの管理者に再設定を頼む"));
   await recoverCard(page, "バックアップコードで入る").click();
   await expect(page.locator(`${BOX} h1`)).toHaveText("ログイン");
   await expect(page.locator(BOX).getByRole("alert")).toHaveCount(0);
@@ -765,7 +766,7 @@ test("K317-UI-032 管理者に頼む口が「待ちの印が切れた」（401�
   await page.locator(BOX).getByRole("button", { name: "端末をなくした" }).click();
   const ask = recoverCard(page, "ワークスペースの管理者に再設定を頼む");
   await ask.click();
-  await expect(ask).toBeDisabled();
+  await expectDisabled(ask);
   await expect(ask).toContainText("先にメールとパスワードで入ってから頼めます");
   await expect(page.locator(`${BOX} .k-auth-result`)).toHaveCount(0);
   await ask.click({ force: true });

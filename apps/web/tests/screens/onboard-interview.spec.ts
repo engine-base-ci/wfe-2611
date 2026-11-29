@@ -2,6 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { agentNewConversation, bridgeRow, loginAs, noOverflow, setupStep, signupViaApi } from "../_lib/api";
 import { bridgeFinish, bridgeTake, claimBridge } from "../_lib/api";
+import { expectDisabled } from "../_lib/hydrated";
 
 test("SCR-ONBOARD-INTERVIEW-001 SCR-ONBOARD-INTERVIEW-013 SCR-ONBOARD-INTERVIEW-014 SCR-ONBOARD-INTERVIEW-033 SCR-ONBOARD-INTERVIEW-008 Bridge 未接続：4 幅で横溢れ 0・時点の部品（AI）が無い・「PCをつなぐ」→ /setup/bridge", async ({
   page,
@@ -88,7 +89,7 @@ test("SCR-ONBOARD-INTERVIEW-064 SCR-ONBOARD-INTERVIEW-065 SCR-ONBOARD-INTERVIEW-
   await page.goto("/onboard/interview");
   const box = page.getByRole("textbox", { name: "自分のAIに書く" });
   await expect(box).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole("button", { name: "送る" }), "空は送れない（押せない）").toBeDisabled();
+  await expectDisabled(page.getByRole("button", { name: "送る" }), "空は送れない（押せない）");
   await expect(page.locator("[data-state='0']")).toBeVisible(); // 空は積まれない
   const text = "ＥＣ‐物販　と ガ゙ー DE Support".normalize("NFD");
   await box.fill(text);

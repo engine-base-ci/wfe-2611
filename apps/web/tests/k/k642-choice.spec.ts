@@ -34,6 +34,7 @@ import {
   runChoiceGate,
 } from "../_lib/choice-leaf";
 import { FIDELITY_STATES } from "../_lib/fidelity-states";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -376,7 +377,7 @@ test(`K642-UI-003 キーボードと読み上げ（${GALLERY}・幅 1440）：�
   const second = group.getByRole("radio", { name: /^ふたつめ/ });
   const third = group.getByRole("radio", { name: "みっつめ", exact: true });
   await expect(first).toBeChecked();
-  await expect(third).toBeDisabled();
+  await expectDisabled(third);
   await first.focus();
   await page.keyboard.press("ArrowDown");
   await expect(second).toBeChecked();
@@ -392,7 +393,7 @@ test(`K642-UI-004 押せない形（${GALLERY}・幅 1440）：四角「押せ�
   await guard(page);
   await open(page, GALLERY, 1440);
   const off = gallery(page).getByRole("checkbox", { name: "押せない四角", exact: true });
-  await expect(off).toBeDisabled();
+  await expectDisabled(off);
   const before = await off.isChecked();
   await gallery(page).getByText("押せない四角", { exact: true }).click({ force: true });
   expect(await off.isChecked()).toBe(before);

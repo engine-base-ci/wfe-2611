@@ -26,6 +26,7 @@ import {
   type Who,
 } from "./thread-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 const SEC = 'section[aria-label="ゲストに見せる"]';
 const DLG = ".k-dialog";
@@ -197,7 +198,7 @@ const STATES: Record<string, (page: Page, s: S) => Promise<void>> = {
     await sec(page).getByRole("button", { name: "ゲストに見せる", exact: true }).click();
     await pick(page, GG.seiko);
     await decide(page).click();
-    await expect(decide(page)).toBeDisabled();
+    await expectDisabled(decide(page));
   },
   "tk-share-failed": async (page, s) => {
     s.on.patch = () => err(503, "E-PAGE-003");
@@ -272,7 +273,7 @@ test("K905-UI-003 見せる相手を選ぶ小窓：開いたときに見せる�
   }
   for (const n of NOTES) await expect(page.locator(DLG)).toContainText(n);
   await expect(page.locator(DLG)).toContainText("ゲストに見えるもの");
-  await expect(decide(page)).toBeDisabled();
+  await expectDisabled(decide(page));
 });
 
 test("K905-UI-004 見せる：2 つ選んで「決める」を押すと PATCH に add が 2 つの id（remove は空）・小窓が閉じ・区画は「見せている相手」に 2 つの名前・見える物の説明・「相手を選ぶ」「見せるのをやめる」が出る・詳細を 1 回だけ読み直す（再取得）・見せる相手の口は小窓を開いたときの 1 回だけ", async ({
@@ -369,7 +370,7 @@ test("K905-UI-008 ゲストのグループがまだ無い：小窓は「ゲス�
     "メンバーの画面の「ゲスト」のタブで、ゲストのグループを作ってから、もう一度開いてください。",
   );
   await expect(page.locator(DLG).getByRole("checkbox")).toHaveCount(0);
-  await expect(decide(page)).toBeDisabled();
+  await expectDisabled(decide(page));
   expect(s.patches).toHaveLength(0);
   expect(s.reads, "見せる相手の口は小窓を開いたときの 1 回").toBe(1);
 });
@@ -408,7 +409,7 @@ test("K905-UI-010 二度押し：答えを止めたまま「決める」を 2 �
   await pick(page, GG.seiko);
   const release = s.hold();
   await decide(page).click();
-  await expect(page.locator(DLG).getByRole("button", { name: "やめる", exact: true })).toBeDisabled();
+  await expectDisabled(page.locator(DLG).getByRole("button", { name: "やめる", exact: true }));
   await decide(page).click({ force: true });
   expect(s.patches).toHaveLength(1);
   release();
@@ -447,7 +448,7 @@ test("K905-UI-012 小窓を開いたときに見せる相手の口が読めな�
   await sec(page).getByRole("button", { name: "ゲストに見せる", exact: true }).click();
   await expect(page.locator(DLG)).toContainText("ゲストに見せる設定を読めませんでした");
   await expect(page.locator(DLG).getByRole("checkbox")).toHaveCount(0);
-  await expect(decide(page)).toBeDisabled();
+  await expectDisabled(decide(page));
   await expect(sec(page).locator(".k-badge")).toHaveText("社内だけ");
   // 小窓（モーダル）の後ろは読み上げの木から外れるので、役割でなく要素で、詳細の題がそのまま出ていることを見る
   await expect(page.locator("h1", { hasText: /11 月分の請求書を送る/ })).toBeVisible();

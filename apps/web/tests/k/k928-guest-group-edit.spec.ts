@@ -10,6 +10,7 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
 import { loginAs, signupViaApi } from "../_lib/api";
 import { ROOT } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -282,7 +283,7 @@ test("K928-UI-006 二度押し：答えを止めたまま「直す」を 2 回�
   await page.getByLabel("名前 必須", { exact: true }).fill("セイコー（ゲスト）");
   const release = mk.hold();
   await page.getByRole("button", { name: "直す", exact: true }).click();
-  await expect(page.getByRole("button", { name: "やめる", exact: true })).toBeDisabled();
+  await expectDisabled(page.getByRole("button", { name: "やめる", exact: true }));
   await page.getByRole("button", { name: "直す", exact: true }).click({ force: true });
   expect(mk.patches).toHaveLength(1);
   release();

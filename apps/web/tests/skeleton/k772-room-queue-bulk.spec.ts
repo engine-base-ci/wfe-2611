@@ -19,6 +19,7 @@ import { newcomer, ownIp, type Newcomer } from "../_lib/newcomer";
 import { asPerson, pairedPc } from "../_lib/prep";
 import type { TestPc } from "../_lib/test-pc";
 import { approveDialog, confirmApprove } from "../k/approve-modal";
+import { expectDisabled } from "../_lib/hydrated";
 
 const box = new Mailbox();
 test.beforeAll(() => box.open());
@@ -193,8 +194,8 @@ test("K772-M3-02 PC がまだ：部屋の「ようす」と「話す」に PC �
   await expect(connect).toHaveAttribute("href", "/setup/bridge");
   await tab(page, "話す").click();
   await expect(page).toHaveURL(/\/ai\/talk$/);
-  await expect(sayBox(page)).toBeDisabled();
-  await expect(sendBtn(page)).toBeDisabled();
+  await expectDisabled(sayBox(page));
+  await expectDisabled(sendBtn(page));
 });
 
 test("K772-M3-03 話す：部屋で言う → PC が会話の仕事を取る → 作業中の 1 行 → 返事が書かれて会話に並ぶ → 開き直しても残る（K-757・K-758・K-759・K-760・K-762）", async ({

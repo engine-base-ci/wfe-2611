@@ -13,6 +13,7 @@ import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 // 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
 import { K368_WEB_TOKEN } from "../../test/_fake/secrets";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -270,7 +271,7 @@ test("K368-UI-005 答えを待つ間（PATCH を止めている）：その行�
   await open(page);
   await choose(page, "dedicated");
   await expect.poll(() => m.patches.length).toBe(1);
-  for (const v of ["chrome", "dedicated", "off"] as const) await expect(radio(page, v)).toBeDisabled();
+  for (const v of ["chrome", "dedicated", "off"] as const) await expectDisabled(radio(page, v));
   await expect(pick(page)).toHaveAttribute("aria-busy", "true");
   await radio(page, "off").click({ force: true });
   m.hold.patch!.release();
@@ -371,7 +372,7 @@ test("K368-UI-011 「もう一度確かめる」→ Bridge が ✓ を送る：P
   await open(page);
   await checkBtn(page).click();
   await expect(checkBtn(page)).toHaveText("確かめています…");
-  await expect(checkBtn(page)).toBeDisabled();
+  await expectDisabled(checkBtn(page));
   await expect(fix(page).getByRole("status").filter({ hasText: CHECKING })).toBeVisible();
   m.hold.check!.release();
   await expect(status(page, OK)).toBeVisible({ timeout: 30_000 });
@@ -437,7 +438,7 @@ test("K368-UI-015 確かめの 2 回押し（答えを止めている間）：�
   await checkBtn(page).click();
   await expect.poll(() => m.checks.length).toBe(1);
   await checkBtn(page).click({ force: true });
-  await expect(checkBtn(page)).toBeDisabled();
+  await expectDisabled(checkBtn(page));
   m.hold.check!.release();
   await expect(status(page, OK)).toBeVisible({ timeout: 30_000 });
   expect(m.checks).toHaveLength(1);
@@ -467,7 +468,7 @@ test("K368-UI-017 PC 2 台とも ✗ で 2 台目の行の「もう一度確か�
   await open(page);
   await checkBtn(page, "会社の Windows").click();
   await expect.poll(() => m.checks.map((x) => x.id)).toEqual([D2]);
-  await expect(checkBtn(page, "会社の Windows")).toBeDisabled();
+  await expectDisabled(checkBtn(page, "会社の Windows"));
   await expect(checkBtn(page)).toBeEnabled();
   await expect(fix(page).getByRole("status").filter({ hasText: CHECKING })).toHaveCount(0);
   m.hold.check!.release();

@@ -23,6 +23,7 @@ import {
   working,
 } from "./ticket-talk-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectDisabled } from "../_lib/hydrated";
 
 const RUNNING = { stage: "doing", run: { phase: "make", status: "running", pc: "live" } };
 /** 題名の下の帯が何も出ない状態（下絵 tk-talk-panel・empty・working は帯なし）。本番も同じ状態で比べる（土台の既定は承認待ちの帯） */
@@ -178,7 +179,7 @@ test("K764-UI-008 PC がまだ：pc が none なら「まだ話していませ�
   await openAi(page);
   await expect(aiRegion(page).locator(".k-room-note")).toHaveText("まだ話していません");
   await expect(aiRegion(page)).toContainText("話すにも PC が要ります。PC をつなぐと、このチケットのことを話せます");
-  await expect(panelBox(page)).toBeDisabled();
+  await expectDisabled(panelBox(page));
 });
 
 test("K764-UI-009 会話が読めない：agent-session が 404 なら「このチケットは見られません」・503 は読めない箱と［もう一度］で読み直せる", async ({

@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import type { Page, Request, Route } from "@playwright/test";
 import { expect, missingRows, row, rowsOf } from "../../_lib/row";
 import { detailRows, isMayAppear } from "../../k/detail-kit";
+import { expectDisabled } from "../../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SPEC = join(HERE, "../../../../../07_qa/test-specs/k/delegate.md");
@@ -185,7 +186,7 @@ row(R["K62-UI-002"], async (page) => {
   await open(page);
   await delegateBtn(page).click();
   // 答えを待つ間（200 ms）は押せない。2 回目は口に届かない
-  await expect(delegateBtn(page)).toBeDisabled();
+  await expectDisabled(delegateBtn(page));
   await delegateBtn(page)
     .click({ force: true })
     .catch(() => undefined);
@@ -356,9 +357,9 @@ row(R["K62-UI-015"], async (page) => {
   await delegateBtn(page).click();
   await expect(band(page)).toContainText("30 秒");
   // 待つ秒数が過ぎるまでは押せない。過ぎたら押せる（押すのは人・自動で送り直さない）
-  await expect(delegateBtn(page)).toBeDisabled();
+  await expectDisabled(delegateBtn(page));
   await page.clock.runFor(29_000);
-  await expect(delegateBtn(page)).toBeDisabled();
+  await expectDisabled(delegateBtn(page));
   await page.clock.runFor(2_000);
   await expect(delegateBtn(page)).toBeEnabled();
   expect(m.delegates).toHaveLength(1);

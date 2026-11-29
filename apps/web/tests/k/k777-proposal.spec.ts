@@ -20,6 +20,7 @@ import {
 import { msgOf, at } from "./talk-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectDisabled } from "../_lib/hydrated";
 
 const P_TITLE = "セイコー様へ 12 月分の作業報告書を送る";
 const P_BODY = "11 月分と同じ形で 12 月分の作業報告書を作り、PDF で山田様にメールで送る";
@@ -130,7 +131,7 @@ test("K777-UI-006 選ぶ数が 0：全部の印を外すと［選んだ欄を使
   await card(page).getByRole("button", { name: "選んで使う", exact: true }).click();
   for (const n of ["題名", "本文", "確認項目（3 件）"])
     await card(page).getByRole("checkbox", { name: n, exact: true }).uncheck();
-  await expect(card(page).getByRole("button", { name: "選んだ欄を使う（0 件）", exact: true })).toBeDisabled();
+  await expectDisabled(card(page).getByRole("button", { name: "選んだ欄を使う（0 件）", exact: true }));
 });
 
 test("K777-UI-007 人が直した欄：人が題名を書いてあっても小窓を出さずに案の字に替える（食い違いは会話で AI が聞く・answer=85c6211ac1b5）。確認項目はもとの物を残して足す（同じ字は 2 つにしない）", async ({

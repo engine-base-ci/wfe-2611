@@ -22,6 +22,7 @@ import {
   type FidelityPair,
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
+import { expectDisabled } from "../_lib/hydrated";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -370,7 +371,7 @@ test("K221-UI-012 送っている間：「次へ」に回る印（.k-spin）と 
   const b = nextBtn(page);
   await expect(b).toHaveAttribute("aria-busy", "true");
   await expect(b.locator(".k-spin")).toBeVisible();
-  await expect(b).toBeDisabled();
+  await expectDisabled(b);
   await b.evaluate((e) => (e as HTMLButtonElement).click());
   await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
   expect(m.signIns).toHaveLength(1);

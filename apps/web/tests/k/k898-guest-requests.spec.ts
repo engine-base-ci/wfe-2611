@@ -9,6 +9,7 @@ import { loginAs } from "../_lib/api";
 import { err, never, ok, pair, person, type Reply } from "./credentials-mock";
 import { shellReply } from "./shell-answer";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -430,7 +431,7 @@ test("K898-UI-016 送るの二度押しは口 1 回・押している間は無�
   const send1 = d.getByRole("button", { name: "送る", exact: true });
   await send1.click();
   await expect.poll(() => countOf(w, "POST", /\/reply$/)).toBe(1);
-  await expect(d.getByRole("button", { name: "送る", exact: true })).toBeDisabled();
+  await expectDisabled(d.getByRole("button", { name: "送る", exact: true }));
   await d.getByRole("button", { name: "送る", exact: true }).click({ force: true });
   expect(countOf(w, "POST", /\/reply$/)).toBe(1);
 });

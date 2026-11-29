@@ -23,6 +23,7 @@ import {
   type Api,
 } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 // ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
 async function pick(page: Page, sel: Locator, label: string): Promise<void> {
   await sel.click();
@@ -393,7 +394,7 @@ test("K822-UI-015 外す確かめの二度押し：答えを待つ間「本人�
   const release = mk.hold("remove");
   await open(page);
   await goBtn(page).click();
-  await expect(goBtn(page)).toBeDisabled();
+  await expectDisabled(goBtn(page));
   await goBtn(page).click({ force: true });
   release();
   await expect(page).toHaveURL(/\/members$/);

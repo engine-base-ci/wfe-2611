@@ -8,6 +8,7 @@ import { FORBIDDEN, overflowX } from "./f12-mock-kit";
 import { local, mockOps, shellOf, signInOps } from "./ops-mock";
 import { count, mockTeam, TEAM_A, type TeamMock } from "./ops-team-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectDisabled } from "../_lib/hydrated";
 
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const TEXT = ["font-size", "font-weight", "color", "line-height", "texts"];
@@ -197,8 +198,8 @@ test.describe("K-986 変える・外す", () => {
     await edit(page, ME.name).click();
     const d = dialog(page, "できることを変える");
     await expect(d.getByText("この人のできることは変えられません", { exact: true })).toBeVisible();
-    await expect(d.getByRole("button", { name: "変える", exact: true })).toBeDisabled();
-    await expect(d.getByLabel("お金", { exact: true })).toBeDisabled();
+    await expectDisabled(d.getByRole("button", { name: "変える", exact: true }));
+    await expectDisabled(d.getByLabel("お金", { exact: true }));
     expect(count(m, "PATCH /api/v1/ops/members")).toBe(0);
   });
 

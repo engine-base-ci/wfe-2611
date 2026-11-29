@@ -12,6 +12,7 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
 import { PW, loginAs, signupViaApi } from "../_lib/api";
 import { ROOT } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -454,7 +455,7 @@ test("K931-UI-009 二度押し：答えを止めたまま「本人確認して�
   await menu(page, "山田 花子", "一時的に止める");
   const s = go(page, "本人確認して止める");
   await s.click();
-  await expect(s).toBeDisabled();
+  await expectDisabled(s);
   await s.click({ force: true });
   release();
   await expect(toast(page, "山田 花子 を一時的に止めました")).toBeVisible();
@@ -466,7 +467,7 @@ test("K931-UI-009 二度押し：答えを止めたまま「本人確認して�
   await page.getByRole("menuitem", { name: "外す", exact: true }).click();
   const r = go(page, "本人確認して外す");
   await r.click();
-  await expect(r).toBeDisabled();
+  await expectDisabled(r);
   await r.click({ force: true });
   release();
   await expect(toast(page, "山田 花子 さんを外しました")).toBeVisible();

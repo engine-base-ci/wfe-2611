@@ -10,6 +10,7 @@ import { MOCK_BASE, WS_NAME, openAt, overflowX } from "./f10-kit";
 import { DOT, ME_PAIRS, err, me, mockOps, ok, type Me } from "./f10-ops-kit";
 import { ROOT } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = "/account";
 const SEC = 'section[aria-labelledby="profile-title"]';
@@ -276,7 +277,7 @@ test("K839-UI-011 顔の写真を選ぶ：uploadAvatar を multipart の file �
 }) => {
   const mk = await mockOps(page);
   await openAt(page, owner.token, PATH);
-  await expect(page.getByRole("button", { name: "文字に戻す", exact: true })).toBeDisabled();
+  await expectDisabled(page.getByRole("button", { name: "文字に戻す", exact: true }));
   await expect(page.locator(FILE)).toHaveAttribute("accept", /image\/png.*image\/jpeg.*image\/webp/);
   await page.locator(FILE).setInputFiles(img(1024));
   await expect(card(page, "自分").locator("img.k-f10a-photo")).toHaveAttribute("src", DOT);
@@ -335,7 +336,7 @@ test("K839-UI-014 「文字に戻す」：uploadAvatar を reset=true の欄だ�
   await expect(card(page, "自分").locator(".k-f10a-avatar")).toHaveText("高");
   expect(mk.count("avatar")).toBe(1);
   expect(mk.last("avatar")!.form).toEqual({ file: null, mime: null, reset: "true" });
-  await expect(page.getByRole("button", { name: "文字に戻す", exact: true })).toBeDisabled();
+  await expectDisabled(page.getByRole("button", { name: "文字に戻す", exact: true }));
 });
 
 test("K839-UI-015 メールの行：今のメールの札と「変える」。小窓の登録（PROFILE_DIALOGS の email）が無い間は「変える」が aria-disabled・押しても何も起きない。登録があれば押せる形（K-840 が足す）", async ({

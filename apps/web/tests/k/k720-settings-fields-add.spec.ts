@@ -23,6 +23,7 @@ import {
   msg,
   type SMock,
 } from "./settings-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = "/workspace/ticket-settings";
 const LIST = 'ul[aria-label="会社が足した項目"]';
@@ -222,7 +223,7 @@ test("K720-UI-007 足したあと：小窓が閉じ・お知らせ「項目「�
   await expect(page).toHaveURL(new RegExp(`id=${F_NEW}`));
   await expect(page.locator(LIST).getByRole("link", { name: /^取引先の区分/ })).toHaveAttribute("aria-current", "true");
   await expect(page.locator(FORM("取引先の区分"))).toBeVisible();
-  await expect(page.getByRole("button", { name: "保存する", exact: true })).toBeDisabled();
+  await expectDisabled(page.getByRole("button", { name: "保存する", exact: true }));
   expect(mk.count("fields")).toBe(2);
   expect(mk.count("kinds")).toBe(1);
   expect(mk.fields.some((f) => f.id === F_NEW)).toBe(true);
@@ -337,7 +338,7 @@ test("K720-UI-013 二度押し：足す口の答えを止めた間に「足す�
   await nameOf(d).fill("二度押し");
   const release = mk.hold("createField");
   await goBtn(d).click();
-  await expect(goBtn(d)).toBeDisabled();
+  await expectDisabled(goBtn(d));
   await goBtn(d)
     .click({ force: true })
     .catch(() => undefined);
@@ -495,7 +496,7 @@ test("K720-UI-022 二度押し：消す口の答えを止めた間に「消す�
   const release = mk.hold("deleteField");
   const go = a.getByRole("button", { name: "消す", exact: true });
   await go.click();
-  await expect(go).toBeDisabled();
+  await expectDisabled(go);
   await go.click({ force: true }).catch(() => undefined);
   expect(mk.count("deleteField")).toBe(1);
   release();

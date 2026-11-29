@@ -23,6 +23,7 @@ import {
   THIS,
   WAIT,
 } from "./claude-code-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 /** スマホ（Bridge を入れられない端末）と PC の UA（代表の決め 2026-11-19：PC をつなぐのは PC だけ） */
 const IPHONE_UA =
@@ -49,7 +50,7 @@ test.describe("K-373 スマホでは PC をつながない", () => {
       expect((await page.goto("/setup/bridge"))?.status()).toBe(200);
       const add = page.locator(`${BODY} [data-act="add-pc"]`);
       await expect(add).toHaveText("＋ PC をつなぐ", WAIT);
-      await expect(add).toBeDisabled();
+      await expectDisabled(add);
       await expect(add).toHaveAttribute("aria-describedby", "pc-add-reason");
       await expect(page.locator(`${BODY} #pc-add-reason`)).toHaveText(PAIR_REASON);
       await expect(page.locator(`${BODY} .k-pc-empty`)).toBeVisible(WAIT);
@@ -267,7 +268,7 @@ const MATCH_DRIVE: Record<string, MatchDrive> = {
     local: { on: false },
     before: asPhone,
     act: async (p) => {
-      await expect(p.locator(`${BODY} [data-act="add-pc"]`)).toBeDisabled(WAIT);
+      await expectDisabled(p.locator(`${BODY} [data-act="add-pc"]`), WAIT);
       await expect(fix(p, OTHER)).toBeVisible(WAIT);
     },
     pairs: [

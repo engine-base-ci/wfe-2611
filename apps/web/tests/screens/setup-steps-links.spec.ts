@@ -2,6 +2,7 @@
 //   行は各画面のもの（onboard-draft・onboard-interview・onboard-testrun・onboard-golive。bridge-setup・credentials は新しい画面に段の帯が無いので外した）。6 ができて自動の BLOCKED が外れた分
 import { expect, test } from "@playwright/test";
 import { bridgeRow, loginAs, setupStep, signupViaApi } from "../_lib/api";
+import { expectDisabled } from "../_lib/hydrated";
 
 test("SCR-ONBOARD-DRAFT-030 SCR-ONBOARD-DRAFT-031 SCR-ONBOARD-INTERVIEW-059 SCR-ONBOARD-INTERVIEW-060 SCR-ONBOARD-TESTRUN-010 SCR-ONBOARD-TESTRUN-027 SCR-ONBOARD-GOLIVE-027 通し終えた人：どの段の画面からも「5. テスト」「6. 本番へ」がリンクで、実在ルート（200）で開く", async ({
   page,
@@ -43,6 +44,6 @@ test("SCR-ONBOARD-TESTRUN-029 5 テスト の帯「本番に切り替える」�
   await page.goto("/onboard/testrun");
   const go = page.locator("[data-wiz-next-go]");
   await expect(go).toHaveText(/本番に切り替える/, { timeout: 20_000 });
-  await expect(go).toBeDisabled();
+  await expectDisabled(go);
   await expect(page.locator("[data-wiz-next-note]")).toContainText("たたき台に AI社員がいると試せます");
 });

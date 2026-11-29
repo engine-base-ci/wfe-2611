@@ -7,6 +7,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { loginAs } from "../_lib/api";
 import { err, never, ok, pair, person, type Reply } from "./credentials-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -279,7 +280,7 @@ test("K912-UI-007 二度押しは口 1 回・押している間は無効", async
   await fillBody(page);
   await submit(page).click();
   await expect.poll(() => calls(w, "POST", /portal\/requests$/).length).toBe(1);
-  await expect(submit(page)).toBeDisabled();
+  await expectDisabled(submit(page));
   await submit(page).click({ force: true });
   expect(calls(w, "POST", /portal\/requests$/)).toHaveLength(1);
 });
@@ -364,9 +365,9 @@ test("K912-UI-013 5 つまで：6 つ目は口を呼ばず、足すが無効", a
   await open(page, w, NEW);
   await fileInput(page).setInputFiles([1, 2, 3, 4, 5].map((n) => file(`資料${n}.pdf`)));
   await expect.poll(() => calls(w, "POST", /attachments$/).length).toBe(5);
-  await expect(page.getByRole("button", { name: "＋ ファイルを足す", exact: true })).toBeDisabled();
+  await expectDisabled(page.getByRole("button", { name: "＋ ファイルを足す", exact: true }));
   await expect(page.getByText("添付は 5 つまでです", { exact: true })).toBeVisible();
-  await expect(fileInput(page)).toBeDisabled();
+  await expectDisabled(fileInput(page));
   expect(calls(w, "POST", /attachments$/)).toHaveLength(5);
 });
 

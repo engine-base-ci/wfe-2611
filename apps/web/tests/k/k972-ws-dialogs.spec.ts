@@ -10,6 +10,7 @@ import { local, mockOps, shellOf, signInOps } from "./ops-mock";
 import { count, mockWs, type WsMock } from "./ops-ws-mock";
 import { WS_ID, WS_INQUIRIES, wsOf } from "./ops-ws-answers";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectDisabled } from "../_lib/hydrated";
 // ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
 async function choose(page: Page, sel: Locator, label: string): Promise<void> {
   await sel.click();
@@ -284,7 +285,7 @@ test.describe("K-972 止める・再開", () => {
     });
     const d = await openStop(page);
     const now = d.getByRole("radio", { name: /すぐ止める/ });
-    await expect(now).toBeDisabled();
+    await expectDisabled(now);
     await choose(page, d.getByRole("combobox", { name: "理由", exact: true }), "規約に反する");
     await now.check();
     await d.getByRole("button", { name: "すぐ止める", exact: true }).click();
@@ -381,7 +382,7 @@ test.describe("K-972 お知らせを送る", () => {
     await btn(page, "お知らせを送る").click();
     const d = dialog(page, "お知らせを送る");
     await d.getByLabel("題", { exact: true }).fill("   ");
-    await expect(d.getByRole("button", { name: "送る", exact: true })).toBeDisabled();
+    await expectDisabled(d.getByRole("button", { name: "送る", exact: true }));
     await d.getByLabel("題", { exact: true }).fill("お知らせ");
     await d.getByLabel("本文", { exact: true }).fill("本文");
     await d.getByRole("button", { name: "送る", exact: true }).click();

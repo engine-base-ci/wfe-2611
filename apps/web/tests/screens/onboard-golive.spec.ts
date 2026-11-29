@@ -3,6 +3,7 @@
 //   赤が 1 件でもあれば「切り替える」を出さない。黄は承知のうえで押せる。足りない AI社員は「止めたまま本番へ」にできる（E-DEP-004 の一手）
 import { expect, test, type Page } from "@playwright/test";
 import { admin, api, bridgeRow, ensureGoalKind, loginAs, noOverflow, setupStep, signupViaApi } from "../_lib/api";
+import { expectDisabled } from "../_lib/hydrated";
 
 type U = Awaited<ReturnType<typeof signupViaApi>>;
 /** 5 テスト を通した人（6 が開く・D-089）。Bridge の行は bridge=true のときだけ */
@@ -162,7 +163,7 @@ test("SCR-ONBOARD-GOLIVE-001 SCR-ONBOARD-GOLIVE-002 SCR-ONBOARD-GOLIVE-005 SCR-O
   await page.goto("/onboard/golive");
   await expect(page.locator("[data-state='ok']")).toBeVisible({ timeout: 15_000 });
   if ((await page.locator("[data-today-not-yet]").count()) > 0) {
-    await expect(page.getByRole("button", { name: "今日の画面へ" })).toBeDisabled();
+    await expectDisabled(page.getByRole("button", { name: "今日の画面へ" }));
     await page.getByRole("link", { name: "Kaname を開く" }).click();
     await expect(page).not.toHaveURL(/\/onboard\/golive/, { timeout: 15_000 });
   } else {

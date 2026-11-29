@@ -11,6 +11,7 @@ import { gate, idOf, open, rowsOf } from "./list-mock";
 import { KIND_QA, ME, SALES, STAGE_DOING, SUZUKI, mockMine, queryOf, type Reply } from "./f7-list-mock";
 import { ACCT, GROUP_SALES, shellData } from "./shell-answer";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -408,7 +409,7 @@ test("K479-UI-013 二度押し：答えを止めた間に「保存する」を�
   const save = dlg(page).getByRole("button", { name: "保存する", exact: true });
   await save.click();
   await expect.poll(() => saved.writes.length).toBe(1);
-  await expect(save).toBeDisabled();
+  await expectDisabled(save);
   await save.click({ force: true });
   expect(saved.writes).toHaveLength(1);
   hold.open();

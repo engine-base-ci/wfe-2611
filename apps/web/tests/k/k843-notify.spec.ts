@@ -8,6 +8,7 @@ import { F10_PAIRS, MOCK_BASE, WS_NAME, openAt, overflowX, toast } from "./f10-k
 import { KYOTO_ID, SOLO_ID, WS_ID, err, me, mockOps, ok, type Me, type Reply } from "./f10-ops-kit";
 import { WIDTHS } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = "/notifications";
 const SEC = 'section[aria-labelledby="notify-title"]';
@@ -257,8 +258,8 @@ test("K843-UI-003 出来事は 7 行（覚えたいことの知らせは無い�
     else await expect(box(page, n, "メール")).not.toBeChecked();
   }
   await expect(evRow(page, "承認を待っている")).toContainText("自分が承認する人のとき");
-  await expect(box(page, "新しい端末で入った", "ベル")).toBeDisabled();
-  await expect(box(page, "新しい端末で入った", "メール")).toBeDisabled();
+  await expectDisabled(box(page, "新しい端末で入った", "ベル"));
+  await expectDisabled(box(page, "新しい端末で入った", "メール"));
   await expect(evRow(page, "新しい端末で入った")).toContainText("安全のため止められない");
   await expect(panel(page).locator(".k-set-row").filter({ hasText: "覚えたいこと" })).toHaveCount(0);
 });
@@ -381,7 +382,7 @@ test("K843-UI-011 写す：ほかの会社が並び初めは選ばない・1 つ
   await expect(copyDlg(page).getByRole("checkbox")).toHaveCount(2);
   await expect(copyDlg(page).getByLabel("株式会社ENGINE BASE", { exact: true })).toHaveCount(0);
   const go = copyDlg(page).getByRole("button", { name: "写す", exact: true });
-  await expect(go).toBeDisabled();
+  await expectDisabled(go);
   await copyDlg(page).getByLabel("京蟻システム株式会社", { exact: true }).check();
   await go.click();
   await expect(copyDlg(page)).toHaveCount(0);
@@ -441,7 +442,7 @@ test("K843-UI-015 二度押し：保存の答えを待つ間その行のチェ�
   const { nt } = await start(page);
   const release = nt.hold("patch");
   await box(page, NAMES[4]!, "メール").click();
-  await expect(box(page, NAMES[4]!, "メール")).toBeDisabled();
+  await expectDisabled(box(page, NAMES[4]!, "メール"));
   await box(page, NAMES[4]!, "メール").click({ force: true });
   release();
   await expect(box(page, NAMES[4]!, "メール")).toBeEnabled();

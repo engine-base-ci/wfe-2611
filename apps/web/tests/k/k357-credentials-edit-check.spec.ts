@@ -11,6 +11,7 @@ import { admin, loginAs, setupStep, signupViaApi } from "../_lib/api";
 import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 // 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
 import { K357_FAKE_PW, K357_FAKE_VALUE, K357_STEP_PW } from "../../test/_fake/secrets";
+import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = "/settings/credentials";
 const SEC = 'section[aria-labelledby="credentials-title"]';
@@ -408,8 +409,8 @@ test("K357-UI-003 行の操作：上書き・消す は自分が書ける行（c
     await expect(rowBtn(page, n, "上書き"), n).toBeEnabled();
     await expect(rowBtn(page, n, "消す"), n).toBeEnabled();
   }
-  await expect(rowBtn(page, "READ_ONLY_WS", "上書き")).toBeDisabled();
-  await expect(rowBtn(page, "READ_ONLY_WS", "消す")).toBeDisabled();
+  await expectDisabled(rowBtn(page, "READ_ONLY_WS", "上書き"));
+  await expectDisabled(rowBtn(page, "READ_ONLY_WS", "消す"));
   await expect(rowBtn(page, "HACCHU_NAVI_LOGIN", "コードを入れる")).toBeEnabled();
   for (const n of ["SEIKO_PORTAL", "CAPTCHA_SITE", "STOPPED_SITE", "UNCHECKED_SITE"])
     await expect(rowBtn(page, n, "もう一度確かめる"), n).toBeEnabled();
