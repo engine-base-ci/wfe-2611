@@ -59,6 +59,8 @@ function viewExtensions(onChecked: OnChecked): AnyExtension[] {
       return e.configure({
         onReadOnlyChecked: onChecked,
         a11y: { checkboxLabel: (node: PmNode) => node.textContent.trim() },
+        // 箱は tiptap が自分で描く（React の部品に包めない）。印の持ち主の目印だけを li に付ける（K-1310）
+        HTMLAttributes: { "data-choice": "f4-doc-view-live" },
       });
     if (e.name === "image")
       return (e as TiptapNode).extend({
@@ -130,7 +132,7 @@ export default function DocViewLive({ doc, onToggleTask, ariaLabel, fallback }: 
       editor.commands.setContent(viewContent(doc), { emitUpdate: false });
     }
     // 取り扱いが無ければ箱は押せない（編集の部品は disabled を付けないので、ここで付け外しする）
-    for (const box of rootRef.current?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [])
+    for (const box of rootRef.current?.querySelectorAll<HTMLInputElement>('ul[data-type="taskList"] input') ?? [])
       box.disabled = !canToggle;
   }, [editor, key, doc, canToggle]);
 
