@@ -372,12 +372,30 @@ function countCommits() {
   };
   w.__REACT_DEVTOOLS_GLOBAL_HOOK__ = hook;
 }
-/** 描き終わるまで待つ：React が 1 回以上描き、そのあと 300ms 描いていない（組み上がりの後に開く小窓まで描いてから測る） */
-export async function settled(page: Page) {
-  await page.waitForFunction(() => {
-    const w = window as unknown as { __kCommits?: number; __kLast?: number };
-    return (w.__kCommits ?? 0) > 0 && performance.now() - (w.__kLast ?? 0) > 300;
-  });
+/** 描き終わりの待ちの上限（ms）。描き直しが 300ms より短い間隔で続く頁は、ここで頁の名前を出して赤にする */
+export const SETTLE_LIMIT_MS = 20_000;
+/**
+ * 描き終わるまで待つ：React が 1 回以上描き、そのあと 300ms 描いていない（組み上がりの後に開く小窓・押して開いた小窓・
+ * 遅く読む部品・幅を替えた後の描き直しまで描いてから測る）。上限 SETTLE_LIMIT_MS を超えたら where を出して赤
+ */
+export async function settled(page: Page, where: string) {
+  const done = await page
+    .waitForFunction(
+      () => {
+        const w = window as unknown as { __kCommits?: number; __kLast?: number };
+        return (w.__kCommits ?? 0) > 0 && performance.now() - (w.__kLast ?? 0) > 300;
+      },
+      null,
+      { timeout: SETTLE_LIMIT_MS },
+    )
+    .then(
+      () => true,
+      () => false,
+    );
+  expect(
+    done,
+    `${where} が ${SETTLE_LIMIT_MS / 1000} 秒で描き終わらない（描き直しが続く・React が 1 回も描かない）`,
+  ).toBe(true);
 }
 
 const counted = new WeakSet<Page>();
@@ -399,7 +417,7 @@ export async function open(page: Page, path: string, width: number) {
   const res = await page.goto(path);
   expect(res?.status(), `${path} を開けない`).toBe(200);
   await page.locator("main").first().waitFor({ state: "visible" });
-  await settled(page);
+  await settled(page, path);
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -464,10 +482,15 @@ export async function measurePage(page: Page, cp: ChoicePage, me: Leaf): Promise
   const bad: string[] = [];
   const seen: Record<string, number> = {};
   const fallback = pageOwner(cp);
-  const at = async (where: string, go: () => Promise<void>) => {
+  // react：React の頁か（素の HTML の Bridge の窓は React を持たないので、描き終わりを待たない）
+  const at = async (where: string, go: () => Promise<void>, react = true) => {
     await go();
+    if (react) await settled(page, `${where}@1440`);
     for (const w of [1440, 375]) {
-      if (w === 375) await page.setViewportSize({ width: 375, height: 812 });
+      if (w === 375) {
+        await page.setViewportSize({ width: 375, height: 812 });
+        if (react) await settled(page, `${where}@375`);
+      }
       const { r, seen: s } = await measureOwn(page, me, fallback);
       if (w === 1440) for (const [m, n] of Object.entries(s)) seen[m] = (seen[m] ?? 0) + n;
       if (r.bad.length) bad.push(...choiceAlignLines(r, `${where}@${w}`));
@@ -488,11 +511,15 @@ export async function measurePage(page: Page, cp: ChoicePage, me: Leaf): Promise
     return { pages: 1, seen, bad };
   }
   if (cp.kind === "file") {
-    await at(cp.path, async () => {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(pathToFileURL(join(ROOT, cp.path)).href);
-      await page.locator("main").first().waitFor({ state: "visible" });
-    });
+    await at(
+      cp.path,
+      async () => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(pathToFileURL(join(ROOT, cp.path)).href);
+        await page.locator("main").first().waitFor({ state: "visible" });
+      },
+      false,
+    );
     return { pages: 1, seen, bad };
   }
   throw new Error("fid の頁は measureFidelity で測る");
@@ -506,12 +533,17 @@ export async function measureFidelity(browser: Browser, g: FidelityGroup, me: Le
   const wide = Math.max(...g.widths);
   const narrow = Math.min(...g.widths);
   const page = await browser.newPage({ viewport: { width: wide, height: 1000 }, colorScheme: "light" });
+  await withCommitCounter(page);
   await FIDELITY_STATES[g.state]!(page, g.app);
+  await settled(page, `組 ${g.id}@${wide}`);
   const bad: string[] = [];
   let least = Number.POSITIVE_INFINITY;
   let seen: Record<string, number> = {};
   for (const w of wide === narrow ? [wide] : [wide, narrow]) {
-    await page.setViewportSize({ width: w, height: 1000 });
+    if (w !== wide) {
+      await page.setViewportSize({ width: w, height: 1000 });
+      await settled(page, `組 ${g.id}@${w}`);
+    }
     const { r, seen: s } = await measureOwn(page, me, fidelityOwner(g.id));
     if (w === wide) seen = s;
     least = Math.min(least, r.measured + r.bare.length);

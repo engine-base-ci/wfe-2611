@@ -20,6 +20,7 @@ import {
   pageName,
   pageReaches,
   pagesOf,
+  settled,
   ROOT,
   taskBoxAlign,
   usesChoiceParts,
@@ -58,7 +59,7 @@ test(`K1310-SRC-003 受け持ちのファイル（注を除く）に、部品に
   }
 });
 
-test(`K1310-UI-003 編集の部品 tiptap の実施事項の箱：/dev/mock/f4v2-editor/f4v2-editor-tools?doc=colortask&mode=read（色のある文書の読む形＝tiptap の読むだけの形）を幅 1440 と 375 で開き、ul[data-type="taskList"] > li ごとに、箱（label の中の input）の縦の真ん中と行の字（li > div）の 1 行目の縦の真ん中の差が 1px 以内。測った箱が 1 個以上（tiptap の箱は label に字が無く、測る関数では字の無い印になって縦を測らないので、この行で測る）`, async ({
+test(`K1310-UI-003 編集の部品 tiptap の実施事項の箱：/dev/mock/f4v2-editor/f4v2-editor-tools?doc=colortask&mode=read（色のある文書の読む形＝tiptap の読むだけの形）を幅 1440 と 375 で開き（箱が見えた後と幅を替えた後に描き終わりを待つ）、ul[data-type="taskList"] > li ごとに、箱（label の中の input）の縦の真ん中と行の字（li > div）の 1 行目の縦の真ん中の差が 1px 以内。測った箱が 1 個以上（tiptap の箱は label に字が無く、測る関数では字の無い印になって縦を測らないので、この行で測る）`, async ({
   page,
 }) => {
   test.setTimeout(600_000);
@@ -68,8 +69,12 @@ test(`K1310-UI-003 編集の部品 tiptap の実施事項の箱：/dev/mock/f4v2
   const st = "/dev/mock/f4v2-editor/f4v2-editor-tools?doc=colortask&mode=read";
   await open(page, st, 1440);
   await page.locator('ul[data-type="taskList"] > li').first().waitFor({ state: "visible" });
+  await settled(page, `${st}@1440`);
   for (const w of [1440, 375]) {
-    if (w === 375) await page.setViewportSize({ width: 375, height: 812 });
+    if (w === 375) {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await settled(page, `${st}@375`);
+    }
     await page.evaluate(() => document.fonts.ready);
     const r = await page.evaluate(taskBoxAlign, CHOICE_ALIGN_LIMIT_PX);
     n += r.n;
