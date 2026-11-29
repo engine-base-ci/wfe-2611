@@ -3,7 +3,7 @@
 //   見張り：外枠の要素に印を置き（作り直すと消える）、描きの回ごとに左のメニューが在るかを数える。本文の口の答えは問わない。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1341.md の表と 1 対 1
 import { expect, test, type Page } from "@playwright/test";
-import { mockNotices, mockSearch, mockShell, pathsOf } from "./f7-shell-mock";
+import { mockNotices, mockSearch, mockShell, pathsOf, SALES } from "./f7-shell-mock";
 import { mockList, open } from "./list-mock";
 
 const MENU = 'nav[aria-label="メニュー"]';
@@ -478,4 +478,62 @@ test("K1341-UI-020 /mfa-setup が描けない答えで落ちて根のエラー�
   await expect(page.locator(BAR)).toHaveCount(1);
   await expect(page).toHaveURL(/\/mfa-setup$/);
   expect(await mains(page)).toBe(1);
+});
+
+/** /tickets → ［承認待ち］で移ってから印を置く（［戻る］で /tickets に戻る形を作る） */
+async function toApprovals(page: Page) {
+  await open(page, "/tickets");
+  await expect(page.locator(MENU)).toBeVisible();
+  await go(page, "承認待ち", "/approvals");
+  await expect(page.locator("#approvals-title")).toBeVisible();
+  await mark(page);
+}
+async function backToTickets(page: Page) {
+  await page.goBack();
+  await page.waitForURL((u) => u.pathname === "/tickets");
+  await expect(page.locator("#k-main h1").first()).toBeVisible();
+}
+
+test("K1341-UI-021 幅 1440：/approvals で自分のメニュー（button.k-me）を開いたまま［戻る］：/tickets に戻った後は箱（role=menu）が 0・aria-expanded が false（左のメニューと上の帯は同じ要素のまま）", async ({
+  page,
+}) => {
+  await mockList(page);
+  await mockShell(page, { approvals: 2 });
+  await toApprovals(page);
+  const me = page.locator(`${BAR} button.k-me`);
+  await me.click();
+  await expect(page.locator('[role="menu"]')).toBeVisible();
+  await backToTickets(page);
+  await expect(page.locator('[role="menu"]')).toHaveCount(0);
+  await expect(me).toHaveAttribute("aria-expanded", "false");
+  expect(await kept(page)).toEqual({ menu: true, bar: true, miss: 0 });
+});
+
+test("K1341-UI-022 幅 1440：/approvals で左のメニューの保存した条件の［今週の提案の操作］（…）を開いたまま［戻る］：/tickets に戻った後は箱（role=menu）が 0・aria-expanded が false", async ({
+  page,
+}) => {
+  await mockList(page);
+  await mockShell(page, {
+    approvals: 2,
+    savedViews: [
+      {
+        id: "33333333-0000-4000-8000-000000001341",
+        name: "今週の提案",
+        share: "self",
+        scope_id: SALES,
+        filters: {},
+        columns: [],
+        density: "normal",
+        can_edit: true,
+      },
+    ],
+  });
+  await toApprovals(page);
+  const more = page.locator(MENU).getByRole("button", { name: "今週の提案の操作", exact: true });
+  await more.click();
+  await expect(page.locator('[role="menu"]')).toBeVisible();
+  await backToTickets(page);
+  await expect(page.locator('[role="menu"]')).toHaveCount(0);
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  expect(await kept(page)).toEqual({ menu: true, bar: true, miss: 0 });
 });
