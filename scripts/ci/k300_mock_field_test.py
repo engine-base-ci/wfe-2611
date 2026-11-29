@@ -5,7 +5,7 @@
   python3 scripts/ci/k300_mock_field_test.py      行 ID は K300-CF-NNN・K300-GN-NNN（11_tickets/K-300.md の行の表と 1 対 1）
 
 mock: の決まり：
-  ・mock: [<状態の id>, …]（並びの形）が 1 つ以上。canvas・canvas_none と混ぜない（どちらか 1 つ）
+  ・mock: [<状態の id>, …]（並びの形）が 1 つ以上。空でない canvas と混ぜない（どちらか 1 つ。canvas: [] と canvas_none は読まない・K-1353）
   ・id は apps/web/app/(dev)/dev/mock/<置き場>/mocks.tsx の `export const MOCKS` の並びの中の状態（{ id: "…", …, ticket: "K-…" }・折った行も読む）に在る。
     並びの外の id（見本の値の pk1 など）は状態ではない。mock: を持つチケットがあるのに置き場のファイルが 1 つも無い・読めないなら赤（無ければ読まない）
   ・状態の ticket は K-<数> の形
@@ -150,10 +150,10 @@ class MockField(unittest.TestCase):
         self.red("状態 m2 の持ち主 K-9 の mock に m2 が無い")
 
     def test_K300_CF_009_no_canvas_no_mock_still_red(self) -> None:
-        """K300-CF-009 canvas も mock も無い画面のチケットは、これまでどおり赤"""
+        """K300-CF-009 canvas も mock も無い画面のチケット（changes に画面のコード）は、これまでどおり赤（文は K-1353 で替えた）"""
         self.f.ticket("K-9")
-        self.f.ticket("K-8", mock=None)
-        self.red("K-8：画面を作る・変えるチケットなのに canvas（正の組の id）が無い")
+        self.f.ticket("K-8", mock=None, changes="[apps/web/features/F1/x.tsx]")
+        self.red("K-8：changes に画面のコード（apps/web/features/F1/x.tsx）があるのに正のモックが無い")
 
     def test_K300_CF_012_mock_file_missing(self) -> None:
         """K300-CF-012 mock: を持つチケットがあるのに置き場の mocks.tsx が無ければ赤（道を名指し）。mock: を持つチケットが無ければ読まずに緑"""
@@ -180,8 +180,8 @@ class MockField(unittest.TestCase):
         self.red("K-7：mock の状態 m3 の持ち主は K-8")
 
     def test_K300_CF_015_no_mixing_with_canvas(self) -> None:
-        """K300-CF-015 mock: と canvas（canvas_none も）を同じチケットに混ぜれば赤（どちらか 1 つ）"""
-        self.f.ticket("K-9", canvas="[]", canvas_none="見た目を変えない")
+        """K300-CF-015 mock: と空でない canvas を同じチケットに混ぜれば赤（どちらか 1 つ。canvas: [] と canvas_none は混ぜたと数えない・K-1353 で替えた）"""
+        self.f.ticket("K-9", canvas="[全部の組]")
         self.f.ticket("K-8", mock="[m3]")
         self.red("K-9：mock と canvas を混ぜている")
 

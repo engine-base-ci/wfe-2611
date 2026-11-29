@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""K-1353 の試験：画面を持つかを、人の宣言（canvas_none）ではなく changes: から canvas_field_gate が導く。
+
+  python3 scripts/ci/k1353_canvas_derive_test.py      行 ID は K1353-CG-NNN（11_tickets/K-1353.md の行の表と 1 対 1）
+
+導く決まり（scripts/ci/canvas_field_gate.py）：
+  ・当てるのは、取り込み済み（確認中・完了）でなく子を持たないチケットのうち、changes: に画面のコードの置き場
+    （apps/web/app|features|components|styles）の道があるものだけ。screens・area では当てない
+  ・当てたチケットは「正のモック」＝ 空でない canvas: [<組の id>] か mock: [<状態の id>] を持つ。canvas: [] は正と数えない
+  ・canvas_none は読まない（書いてあっても赤も緑も変えない）
+  ・mock: と空でない canvas を混ぜると赤（canvas: [] は混ぜたと数えない）
+  ・CI のチケットの回（--ticket と --ledger-base-ref）：正の無いチケットの分かれ目との差分に画面のコードがあれば赤
+作りもののチケットは tempfile の中に作る。git には GIT_ で始まる環境の値を除いて渡す。
+"""
+from __future__ import annotations
+
+import ast
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+GATE = HERE / "canvas_field_gate.py"
+G65 = HERE / "g65.d" / "K-1353.txt"
+MOCK_REL = "apps/web/app/(dev)/dev/mock/f1/mocks.tsx"
+SCREEN_DIRS = ("apps/web/app/", "apps/web/features/F4/", "apps/web/components/k/", "apps/web/components/ui/",
+               "apps/web/components/shell/", "apps/web/styles/")
+NOT_SCREEN = ("scripts/ci/x.py", "apps/web/tests/k/x.spec.ts", "apps/web/lib/x.ts", "apps/api/src/x.ts", "04_design/canvas/X.dc.html")
+
+
+def clean_env() -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update({"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"})
+    return env
+
+
+class Fake:
+    def __init__(self) -> None:
+        self.root = pathlib.Path(tempfile.mkdtemp(prefix="k1353-"))
+        self.groups({})
+        self.write("scripts/ci/canvas_field_ledger.json", json.dumps({"_doc": "試し", "entries": []}))
+
+    def write(self, rel: str, text: str) -> None:
+        p = self.root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+
+    def groups(self, owners: dict[str, str]) -> None:
+        self.write("04_design/fidelity.json", json.dumps(
+            {"_doc": "試し", "groups": [{"id": g, "owner": o, "enrolled": False} for g, o in owners.items()]}))
+
+    def mocks(self, states: list[tuple[str, str]]) -> None:
+        body = "".join(f'  {{ id: "{m}", screen: "login", label: "試し", ticket: "{o}" }},\n' for m, o in states)
+        self.write(MOCK_REL, '"use client";\nexport const MOCKS: readonly MockEntry[] = [\n' + body + "];\n")
+
+    def ticket(self, tid: str, **head: str | None) -> None:
+        """頭の欄は渡した物だけを書く（既定は stage: 未着手・screens: []・area: CI）。None は書かない"""
+        fields = {"id": tid, "stage": "未着手", "screens": "[]", "area": "CI", **head}
+        text = "---\n" + "".join(f"{k}: {v}\n" for k, v in fields.items() if v is not None) + "---\n\n## 目的\n\n試し\n"
+        self.write(f"11_tickets/{tid}.md", text)
+
+    def run(self, *extra: str) -> subprocess.CompletedProcess:
+        args = extra or ("--no-base",)
+        return subprocess.run([sys.executable, str(GATE), "--root", str(self.root), *args],
+                              capture_output=True, text=True, env=clean_env(), cwd=self.root)
+
+    def git(self, *a: str) -> None:
+        subprocess.run(["git", *a], cwd=self.root, env=clean_env(), capture_output=True, text=True, check=True)
+
+    def close(self) -> None:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+
+class Base(unittest.TestCase):
+    def setUp(self) -> None:
+        self.f = Fake()
+
+    def tearDown(self) -> None:
+        self.f.close()
+
+    def red(self, r: subprocess.CompletedProcess, *needles: str) -> None:
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn("Traceback", r.stderr, r.stderr)
+        for n in needles:
+            self.assertIn(n, r.stdout, (n, r.stdout))
+
+    def green(self, r: subprocess.CompletedProcess) -> None:
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("canvas_field_gate：OK", r.stdout, r.stdout)
+
+
+class Derive(Base):
+    def test_K1353_CG_001_screen_code_without_positive_is_red(self) -> None:
+        """K1353-CG-001 changes に画面のコード（app・features・components/k・ui・shell・styles のどれか 1 つ）があり、canvas も mock も無いと 1。
+        出力に番号・当たった道・書き方（canvas: [<組の id>] と mock: [<状態の id>]）が出る"""
+        for d in SCREEN_DIRS:
+            path = f"{d}x.tsx"
+            self.f.ticket("K-9", changes=f"[{path}, scripts/ci/y.py]")
+            with self.subTest(path=path):
+                self.red(self.f.run(), "K-9", path, "canvas: [<組の id>]", "mock: [<状態の id>]")
+
+    def test_K1353_CG_002_canvas_none_does_not_excuse(self) -> None:
+        """K1353-CG-002 同じで canvas: [] と canvas_none: <訳> を書いても 1（訳は読まない）。赤の出力に canvas_none の字が無い（勧めない）"""
+        self.f.ticket("K-9", canvas="[]", canvas_none="見た目を変えない（行き先の作りだけ）", changes="[apps/web/components/k/shell.tsx]")
+        r = self.f.run()
+        self.red(r, "K-9", "apps/web/components/k/shell.tsx", "mock: [<状態の id>]")
+        self.assertNotIn("canvas_none", r.stdout)
+
+    def test_K1353_CG_003_no_screen_code_needs_nothing(self) -> None:
+        """K1353-CG-003 changes に画面のコードが無い（scripts・apps/web/tests・apps/web/lib・apps/api・04_design だけ）なら、canvas も mock も canvas_none も無くて 0"""
+        for path in NOT_SCREEN:
+            self.f.ticket("K-9", changes=f"[{path}]")
+            with self.subTest(path=path):
+                self.green(self.f.run())
+        self.f.ticket("K-9", changes=None)
+        self.green(self.f.run())
+
+    def test_K1353_CG_004_old_declarations_are_ignored(self) -> None:
+        """K1353-CG-004 changes に画面のコードが無いチケットは、前からの形（canvas: [] と canvas_none: <訳>）・canvas: [] だけ（前は「canvas が空」で赤）・
+        canvas_none: が空、のどれでも 0（読まない）"""
+        for head in ({"canvas": "[]", "canvas_none": "見た目を変えない"}, {"canvas": "[]"}, {"canvas": "[]", "canvas_none": ""}):
+            self.f.ticket("K-9", changes="[scripts/ci/x.py]", **head)
+            with self.subTest(head=head):
+                self.green(self.f.run())
+
+    def test_K1353_CG_005_screens_and_area_do_not_trigger(self) -> None:
+        """K1353-CG-005 screens が空でない・area が「画面」で始まる（画面・画面の土台）だけで changes に画面のコードが無いなら、canvas も mock も無くて 0"""
+        for head in ({"screens": "[tickets, login]"}, {"area": "画面"}, {"area": "画面の土台"},
+                     {"screens": "[tickets]", "area": "画面", "changes": "[apps/api/src/x.ts]"}):
+            self.f.ticket("K-9", **head)
+            with self.subTest(head=head):
+                self.green(self.f.run())
+
+    def test_K1353_CG_006_mock_with_leftover_empty_canvas_is_green(self) -> None:
+        """K1353-CG-006 changes に画面のコードがあり mock: [自分の状態] なら 0。canvas: [] と canvas_none が残っていても 0（空の canvas は混ぜたと数えない）"""
+        self.f.mocks([("m1", "K-9")])
+        self.f.ticket("K-9", mock="[m1]", changes="[apps/web/features/F1/x.tsx]")
+        self.green(self.f.run())
+        self.f.ticket("K-9", mock="[m1]", canvas="[]", canvas_none="見た目を変えない", changes="[apps/web/features/F1/x.tsx]")
+        self.green(self.f.run())
+
+    def test_K1353_CG_007_mock_with_groups_is_red(self) -> None:
+        """K1353-CG-007 mock: と空でない canvas: [<組>] を混ぜると 1 で「mock と canvas を混ぜている」と番号を出す"""
+        self.f.mocks([("m1", "K-9")])
+        self.f.groups({"g1": "K-9"})
+        self.f.ticket("K-9", mock="[m1]", canvas="[g1]", changes="[apps/web/features/F1/x.tsx]")
+        self.red(self.f.run(), "K-9：mock と canvas を混ぜている")
+
+    def test_K1353_CG_008_own_group_with_leftover_none_is_green(self) -> None:
+        """K1353-CG-008 changes に画面のコードがあり canvas: [自分の組] なら 0。canvas_none が残っていても 0（前は「混ぜている」で赤）"""
+        self.f.groups({"g1": "K-9"})
+        self.f.ticket("K-9", canvas="[g1]", changes="[apps/web/features/F1/x.tsx]")
+        self.green(self.f.run())
+        self.f.ticket("K-9", canvas="[g1]", canvas_none="見た目を変えない", changes="[apps/web/features/F1/x.tsx]")
+        self.green(self.f.run())
+
+    def test_K1353_CG_012_merged_and_parent_not_applied(self) -> None:
+        """K1353-CG-012 取り込み済み（確認中・完了）のチケットと子を持つ親は、changes に画面のコードがあり正が無くても 0"""
+        for stage in ("確認中", "完了"):
+            self.f.ticket("K-9", stage=stage, changes="[apps/web/features/F1/x.tsx]")
+            with self.subTest(stage=stage):
+                self.green(self.f.run())
+        self.f.ticket("K-9", changes="[apps/web/features/F1/x.tsx]")
+        self.f.ticket("K-10", parent="K-9", changes="[scripts/ci/x.py]")
+        self.green(self.f.run())
+
+
+class DiffDerive(Base):
+    def setUp(self) -> None:
+        super().setUp()
+        self.f.git("init", "-q")
+        self.f.write("apps/web/tests/k/x.spec.ts", "// 前\n")
+        self.f.ticket("K-9", changes="[apps/web/tests/k/x.spec.ts]")
+        self.f.git("add", "-A")
+        self.f.git("commit", "-qm", "base")
+        self.f.git("tag", "base")
+
+    def commit(self, rel: str) -> None:
+        self.f.write(rel, "// 後\n")
+        self.f.git("add", "-A")
+        self.f.git("commit", "-qm", "change")
+
+    def test_K1353_CG_009_diff_screen_code_without_positive_is_red(self) -> None:
+        """K1353-CG-009 --ticket の回：正の無いチケット（changes に画面のコードを書いていない）の分かれ目との差分が試験だけなら 0、
+        画面のコードがあれば 1 で番号と道を出す。canvas: [] と canvas_none を書いても同じ 1。--ticket が無い回は差分を見ない"""
+        self.commit("apps/web/tests/k/x.spec.ts")
+        self.green(self.f.run("--ledger-base-ref", "base", "--ticket", "K-9"))
+        self.commit("apps/web/components/ui/x.tsx")
+        self.red(self.f.run("--ledger-base-ref", "base", "--ticket", "K-9"), "K-9", "apps/web/components/ui/x.tsx", "正のモックが無い")
+        self.f.ticket("K-9", canvas="[]", canvas_none="見た目を変えない", changes="[apps/web/tests/k/x.spec.ts]")
+        self.f.git("add", "-A")
+        self.f.git("commit", "-qm", "none")
+        r = self.f.run("--ledger-base-ref", "base", "--ticket", "K-9")
+        self.red(r, "K-9", "apps/web/components/ui/x.tsx")
+        self.assertNotIn("canvas_none", r.stdout)
+        self.green(self.f.run("--ledger-base-ref", "base"))
+
+    def test_K1353_CG_010_diff_with_mock_is_green(self) -> None:
+        """K1353-CG-010 --ticket の回：mock: [自分の状態] を持つチケットは、差分に画面のコードがあっても 0"""
+        self.f.mocks([("m1", "K-9")])
+        self.f.ticket("K-9", mock="[m1]", changes="[apps/web/features/F1/x.tsx]")
+        self.commit("apps/web/features/F1/x.tsx")
+        self.green(self.f.run("--ledger-base-ref", "base", "--ticket", "K-9"))
+
+
+def code_strings(src: str) -> list[str]:
+    """モジュール・関数・クラスの説明（docstring）を除いた字の定数"""
+    tree = ast.parse(src)
+    docs: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                docs.add(id(first.value))
+    return [n.value for n in ast.walk(tree)
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs]
+
+
+class Static(unittest.TestCase):
+    def test_K1353_CG_011_gate_does_not_read_canvas_none(self) -> None:
+        """K1353-CG-011 canvas_field_gate.py のコード（説明の字を除く字の定数・f 文字列の中も）に canvas_none の字が 0 件（欄を読まない・文で勧めない）"""
+        hits = [s for s in code_strings(GATE.read_text(encoding="utf-8")) if "canvas_none" in s]
+        self.assertEqual(hits, [])
+
+    def test_K1353_CG_013_wired_in_g65(self) -> None:
+        """K1353-CG-013 CI の結線：scripts/ci/g65.d/K-1353.txt が `python3 scripts/ci/k1353_canvas_derive_test.py` の 1 行"""
+        lines = [ln.strip() for ln in G65.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        self.assertEqual(lines, ["python3 scripts/ci/k1353_canvas_derive_test.py"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

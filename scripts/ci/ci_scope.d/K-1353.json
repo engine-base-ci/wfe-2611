@@ -1,0 +1,8 @@
+{
+ "data_links": [
+  {"paths": ["scripts/ci/canvas_field_gate.py", "scripts/ci/g65.d/K-1353.txt"], "tests": ["scripts/ci/k1353_canvas_derive_test.py"]}
+ ],
+ "reads_ok": {
+  "scripts/ci/k1353_canvas_derive_test.py": "検査 scripts/ci/canvas_field_gate.py のソース（字の定数に canvas_none が無いか・K1353-CG-011）と G65 の置き場 scripts/ci/g65.d/K-1353.txt を読み、検査を tempfile の作りものの木で子プロセスで流す（K1353-CG-001〜013）。G65 が毎回流す（K-1353）"
+ }
+}

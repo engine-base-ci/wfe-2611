@@ -3,12 +3,13 @@
 
   python3 scripts/ci/k215_canvas_field_test.py      行 ID は K215-CF-NNN（11_tickets/K-215.md の行の表と 1 対 1）
 
-当てるチケット（11_tickets/K-*.md の直下）：stage が「確認中」「完了」（取り込み済み）でなく、子を持たず、次のどれかに当たるもの（D-143.5）
-  ・頭の screens が空でない ・頭の area が「画面」 ・頭の changes に apps/web/(app|features|components/k|styles)/ の道がある
+当てるチケット（11_tickets/K-*.md の直下）：stage が「確認中」「完了」（取り込み済み）でなく、子を持たず、
+  頭の changes に apps/web/(app|features|components|styles)/ の道があるもの（D-143.5。screens・area では当てない・K-1353）
 当てたチケット：
   ・頭の canvas: [<組の id>, …] が 1 つ以上。組は 04_design/fidelity.json に在り、組の owner がこのチケット（状態は組が持つ）
     全部の画面に効くチケット（トークン・土台の部品・速さ）は canvas: [全部の組]（入れた組を全部緑のまま保つ。ほかの id と混ぜない）
   ・逆向き：fidelity.json の組の owner が canvas を持つチケットなら、その canvas に組の id が在る
+  ・canvas: [] は正と数えない。canvas_none は読まない（K-1353。読まないことの行は scripts/ci/k1353_canvas_derive_test.py）
   ・今ある当てはまるチケットで canvas の無いものは台帳 scripts/ci/canvas_field_ledger.json に載せて通す。台帳は減らすだけ
 作りもののチケットは tempfile の中に作る。git には GIT_ で始まる環境の値を除いて渡す。
 """
@@ -100,13 +101,12 @@ class FieldTest(unittest.TestCase):
         self.f.close()
 
     def test_K215_CF_001_missing_canvas_is_red_by_any_trigger(self) -> None:
-        """K215-CF-001 canvas が無いと 1 で番号を出す。当たり方は 3 つのどれでも（screens だけ／area が「画面」で始まるだけ（画面・画面の土台）／
-        changes の apps/web/app・features・components（k・ui・shell）・styles のどれか 1 つだけ）。K-9 は組を持たない（逆向きの赤と混ぜない）"""
+        """K215-CF-001 canvas が無いと 1 で番号を出す。当たるのは changes の apps/web/app・features・components（k・ui・shell）・styles のどれか 1 つ
+        （screens・area は当て方にしない・K-1353 で替えた。その緑は K1353-CG-005）。K-9 は組を持たない（逆向きの赤と混ぜない）"""
         self.f.groups({"g3": "K-8"})
-        cases = [{"area": "試験"}, {"screens": None}, {"screens": None, "area": "画面の土台"}]
-        cases += [{"screens": None, "area": "試験", "changes": f"[{d}x.tsx]"}
-                  for d in ("apps/web/app/", "apps/web/features/F4/", "apps/web/components/k/", "apps/web/components/ui/",
-                            "apps/web/components/shell/", "apps/web/styles/")]
+        cases = [{"screens": None, "area": "試験", "changes": f"[{d}x.tsx]"}
+                 for d in ("apps/web/app/", "apps/web/features/F4/", "apps/web/components/k/", "apps/web/components/ui/",
+                           "apps/web/components/shell/", "apps/web/styles/")]
         for head in cases:
             self.f.ticket("K-9", canvas=None, **head)
             with self.subTest(head=head):
@@ -156,10 +156,10 @@ class FieldTest(unittest.TestCase):
         assert_green(self, self.f.run("--no-base"))
 
     def test_K215_CF_007_started_ticket_still_checked(self) -> None:
-        """K215-CF-007 着手した後（作業中・保留）に canvas を消すと 1 で番号を出す（K-9 は組を持たない）"""
+        """K215-CF-007 着手した後（作業中・保留）に canvas を消すと 1 で番号を出す（K-9 は組を持たない・changes に画面のコード）"""
         self.f.groups({"g3": "K-8"})
         for stage in ("作業中", "保留"):
-            self.f.ticket("K-9", stage=stage, canvas=None)
+            self.f.ticket("K-9", stage=stage, canvas=None, changes="[apps/web/features/F4/x.tsx]")
             with self.subTest(stage=stage):
                 assert_red(self, self.f.run("--no-base"), "K-9")
 
@@ -172,27 +172,17 @@ class FieldTest(unittest.TestCase):
         self.f.ticket("K-9", canvas="[全部の組, g1]")
         assert_red(self, self.f.run("--no-base"), "全部の組", "K-9")
 
-    def test_K215_CF_013_canvas_none_needs_reason_and_no_screen_code(self) -> None:
-        """K215-CF-013 見た目を変えないチケット（画面の試験だけを直す 等）は canvas: [] と canvas_none: <訳> で 0。
-        訳が無い・空の canvas: [] は 1。changes に画面のコード（apps/web/app|features|components|styles。components は ui・shell も）があれば訳があっても 1。
-        組を書いた canvas（全部の組・自分の組）に canvas_none を混ぜると 1。どれも番号を出す"""
+    def test_K215_CF_013_empty_canvas_is_not_positive(self) -> None:
+        """K215-CF-013 canvas: [] は正と数えない（K-1353 で替えた・canvas_none は読まない）：changes が画面の試験だけなら 0。
+        changes に画面のコード（apps/web/app|features|components|styles。components は ui・shell も）があれば 1 で番号を出す"""
         tests_only = "[apps/web/tests/features/F5/x.spec.ts]"
         self.f.groups({"g3": "K-8"})
-        self.f.ticket("K-9", canvas="[]", canvas_none="見た目を変えない（画面の試験だけ）", changes=tests_only)
+        self.f.ticket("K-9", canvas="[]", screens=None, area="試験", changes=tests_only)
         assert_green(self, self.f.run("--no-base"))
-        self.f.ticket("K-9", canvas="[]", changes=tests_only)
-        assert_red(self, self.f.run("--no-base"), "K-9")
-        self.f.ticket("K-9", canvas="[]", canvas_none="", changes=tests_only)
-        assert_red(self, self.f.run("--no-base"), "K-9")
         for code in ("apps/web/features/F5/x.tsx", "apps/web/components/ui/x.tsx", "apps/web/components/shell/x.tsx"):
-            self.f.ticket("K-9", canvas="[]", canvas_none="見た目を変えない", changes=f"[{code}]")
+            self.f.ticket("K-9", canvas="[]", changes=f"[{code}]")
             with self.subTest(code=code):
-                assert_red(self, self.f.run("--no-base"), "K-9")
-        self.f.ticket("K-9", canvas="[全部の組]", canvas_none="見た目を変えない", changes=tests_only)
-        assert_red(self, self.f.run("--no-base"), "K-9")
-        self.f.groups({"g1": "K-9", "g3": "K-8"})
-        self.f.ticket("K-9", canvas="[g1]", canvas_none="見た目を変えない", changes=tests_only)
-        assert_red(self, self.f.run("--no-base"), "K-9")
+                assert_red(self, self.f.run("--no-base"), "K-9", code)
 
 
 class DiffTest(unittest.TestCase):
@@ -200,7 +190,7 @@ class DiffTest(unittest.TestCase):
         self.f = Fake()
         self.f.groups({})
         self.f.git("init", "-q")
-        self.f.ticket("K-9", canvas="[]", canvas_none="見た目を変えない（画面の試験だけ）", changes="[apps/web/tests/features/F5/x.spec.ts]")
+        self.f.ticket("K-9", canvas="[]", screens=None, area="試験", changes="[apps/web/tests/features/F5/x.spec.ts]")
         self.f.write("apps/web/tests/features/F5/x.spec.ts", "// 前\n")
         self.f.git("add", "-A")
         self.f.git("commit", "-qm", "base")
@@ -214,10 +204,10 @@ class DiffTest(unittest.TestCase):
         self.f.git("add", "-A")
         self.f.git("commit", "-qm", "change")
 
-    def test_K215_CF_015_canvas_none_checks_actual_diff(self) -> None:
-        """K215-CF-015 --ticket のチケットが canvas_none のとき、分かれ目との実際の差分（git diff <分かれ目>...HEAD の名前）に
-        画面のコード（components/ui も）があれば 1 で番号とファイルを出す。画面の試験だけの差分は 0。--no-base・--ticket が無い・空（全部の回）は差分を見ない。
-        canvas に組を書いたチケット（canvas_none でない）は差分に画面のコードがあっても 0"""
+    def test_K215_CF_015_no_positive_checks_actual_diff(self) -> None:
+        """K215-CF-015 --ticket のチケットに正（空でない canvas か mock）が無いとき、分かれ目との実際の差分（git diff <分かれ目>...HEAD の名前）に
+        画面のコード（components/ui も）があれば 1 で番号とファイルを出す（K-1353 で canvas_none の時だけから替えた）。画面の試験だけの差分は 0。
+        --no-base・--ticket が無い・空（全部の回）は差分を見ない。canvas に組を書いたチケットは差分に画面のコードがあっても 0"""
         self.commit("apps/web/tests/features/F5/x.spec.ts")
         assert_green(self, self.f.run("--ledger-base-ref", "base", "--ticket", "K-9"))
         self.commit("apps/web/components/ui/x.tsx")
