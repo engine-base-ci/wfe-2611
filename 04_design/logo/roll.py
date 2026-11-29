@@ -56,5 +56,19 @@ def frames(fps=60):
         rot=-math.degrees(th-th_end)                       # SVG は時計回り＋
         out.append((t,x,y,rot))
     return out, round(T,2)
+FRAMES_JSON=__import__("pathlib").Path(__file__).resolve().parent/"roll-frames.json"
+def write_frames():
+    # 解は OS の数学の部品（tanh・atan2 など）の最後のけたの違いが積もって変わる（Mac と Linux で止まる時が違った）。
+    # だから解を 1 度だけ出して roll-frames.json に固定し、作り手 gen_kit.py はその表を読む（どの台でも同じ出来上がり）
+    import json
+    f,T=frames()
+    data={"_doc":"roll.py の解（転がり始めからの秒・x・y・回り）。作り手 gen_kit.py が読む。解き直すときだけ python3 04_design/logo/roll.py --write",
+          "seconds":T,"frames":[[round(t,6),round(x,6),round(y,6),round(r,6)] for t,x,y,r in f]}
+    FRAMES_JSON.write_text(json.dumps(data,ensure_ascii=False)+"\n",encoding="utf-8")
+    return T,len(f)
 if __name__=="__main__":
-    f,T=frames(); print("秒",T,"コマ",len(f))
+    import sys
+    if "--write" in sys.argv[1:]:
+        T,n=write_frames(); print("roll-frames.json を書いた：秒",T,"コマ",n)
+    else:
+        f,T=frames(); print("秒",T,"コマ",len(f))

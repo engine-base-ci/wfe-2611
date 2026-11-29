@@ -103,7 +103,9 @@ COMP_PROP = {"backgroundColor": "bg", "textColor": "fg", "border": "border", "ro
              # 浮く箱の重なりの順（K-381：メニュー・選ぶ欄の開いた箱の置き場）
              "zIndex": "z",
              # 浮く箱の幅の上限（K-844：外枠のメニューの中身が画面の幅を越えない）
-             "maxWidth": "max-width"}
+             "maxWidth": "max-width",
+             # 動きの 1 巡の長さと持ち上がる量（K-1335：ロゴのようこそ・読み込み中。動きの値も画面の CSS に生で書かない）
+             "cycle": "cycle", "translateY": "translate-y"}
 
 
 def ref(v: str) -> str:

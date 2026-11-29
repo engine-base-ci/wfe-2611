@@ -199,8 +199,10 @@ def vmetrics(fonts: Fonts, ch: str, weight: int, size: float) -> tuple[float, fl
 
 # ---------- ようこその 1 巡 ----------
 def welcome_timeline() -> tuple[list[tuple[float, float, float, float]], float, dict[str, float]]:
-    from roll import frames
-    fr, rd = frames()
+    # 転がりは roll.py の解を固定した表（roll-frames.json）を読む。その場で解かない（OS の数学の部品の違いで解が変わる）
+    data = json.loads((HERE / "roll-frames.json").read_text(encoding="utf-8"))
+    fr = [tuple(f) for f in data["frames"]]
+    rd = float(data["seconds"])
     starts = {"mid": rd + 0.45, "top": rd + 1.1, "word": rd + 1.8}
     cycle = round(starts["word"] + WORD_DUR + HOLD, 2)
     return fr, cycle, starts
