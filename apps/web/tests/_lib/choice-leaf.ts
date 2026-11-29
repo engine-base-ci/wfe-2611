@@ -3,12 +3,14 @@
 //   ・受け持ちの表 CHOICE_FILES：直書きの検査（scripts/ci/choice_direct_gate.py・visual-fidelity の 2026-11-29 の版）が本線 b05d95102c で出した
 //     49 ファイル 95 か所と Bridge の窓の 1 ファイルの、受け持ちの葉と「どの頁で測るか」。表の外のファイルの直書きは K642-UI-006 が止め、
 //     頁がそのファイルに届かない・測る頁も訳も無いファイルは各葉の UI-001 が止める
-//   ・印の持ち主：印（input）から近い順に先祖をたどり（自分を含む）、葉ごとの当て先（LEAF_SCOPES）に最初に当たった葉の物とする。
-//     どの葉にも当たらない印は、その置き場の流れの受け持ち（MOCK_OWNERS）か組の受け持ち（fidelityOwner）の物。
-//     自分の葉の物でない印は見えなくして（visibility:hidden）から測る
-//     ＝ 1 つの置き場に別の葉の物が出ても、その葉の受け持ちの部分だけを測り、違う葉を戻さない。
-//     置き換える葉は、置き換えた Checkbox・Radio の className（label に付く・字の無い印は input に付く）に、自分の当て先に当たるクラスを必ず持たせる
-//   ・下限：受け持ちのファイルを描く頁は、幅 1440 で測った自分の印（字のある印＋字の無い印）の数が下限より少なければ赤（§9 の 6）
+//   ・印の持ち主（1 つの決め方）：CHOICE_FILES の各行の mark（そのファイルの置き換えた印だけが持つ目印）。置き換える葉は、ファイルの印の
+//     Checkbox・Radio に data-choice="<mark>" を渡す（部品は data-* を input に渡す。tiptap の箱は taskItem の設定の HTMLAttributes で li に）。印から近い順の先祖（自分を含む）で
+//     最初に当たった data-choice の mark のファイルの葉がその印の持ち主。mark の無い印だけを、頁の受け持ち（置き場の流れは MOCK_OWNERS・
+//     組は fidelityOwner・開発用の頁と素の HTML はその頁を測るファイルの葉）の物とする。自分の葉の物でない印は見えなくして（visibility:hidden）から測る
+//     ＝ 1 つの置き場に別の葉の物が出ても、その葉の物だけを測り、違う葉を戻さない。mark を付け忘れた印は頁の受け持ちの葉が測る
+//   ・ファイルごとの数：受け持ちのファイルごとに、そのファイルの数える頁（pages の最初）を幅 1440 で開いた全部の状態で、mark の印が DOM に描かれて
+//     いる数（不透明度 0 の札の丸も数える・display:none は数えない）が 1 個以上でなければ赤（§9 の 6・1 ファイルの選択が消えた・mark を付け忘れた）
+//     クラスでなく data-* にするのは、class_gate が新しい層の k の名前に CSS の決まりを求め、見た目の無い目印のクラスを書けないから
 //   ・測る関数は tests/_lib/choice-align.mjs（visual-fidelity の scripts/choice_align.mjs の写し）
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { spawnSync } from "node:child_process";
@@ -50,37 +52,22 @@ export const MOCK_OWNERS: Record<string, Leaf> = {
   "f12-user": "K-1314",
 };
 
-/** 葉ごとの印の当て先（CSS のセレクタ・印から近い順の先祖に当てる・自分を含む） */
-export const LEAF_SCOPES: Record<string, string[]> = {
-  "K-1309": [
-    ".cmem",
-    "[data-notify]",
-    '[class*="k-terms-"]',
-    '[class*="k-pc-"]',
-    '[class*="k-create-check"]',
-    '[class*="k-list-"]',
-  ],
-  "K-1310": ['[class*="k-f4d-"]', '[class*="k-f4-"]'],
-  "K-1311": ['[class*="k-more-"]', '[class*="k-room-"]', '[class*="k-f7-"]'],
-  "K-1312": ['[class*="k-hnd-"]', '[class*="k-ap-"]', '[class*="k-f9-"]', '[class*="k-f9s-"]'],
-  "K-1313": ['[class*="k-f10"]'],
-  "K-1314": ['[class*="k-f11"]', '[class*="k-uh-"]', '[class*="k-op-"]'],
-};
-
 /**
  * 測る頁。
- *   mock＝置き場の流れの全部の状態（索引のリンクの先）。当て先で持ち主を分ける
- *   page＝開発用の 1 つの頁（source はその頁のソース）。own なら頁の全部の印を自分の物として測る（受け持ちのファイルだけを描く頁）
+ *   mock＝置き場の流れの全部の状態（索引のリンクの先）
+ *   page＝開発用の 1 つの頁か置き場の 1 つの状態（source はその頁のソース・path はクエリを含んでよい）。press があれば、その名前のボタンを押して開いてから測る。wait があれば、その要素が見えるまで待ってから測る（後から読み込む部品）
+ *         （押さないと出ない選択：表の列の選びの小窓など）
  *   fid＝突き合わせの組（measureFidelity で測る）
- *   file＝素の HTML のファイル（Bridge の窓）。頁の全部の印を自分の物として測る
- *   min＝幅 1440 で測った自分の印（字のある印＋字の無い印）の下限（無ければ 1）
+ *   file＝素の HTML のファイル（Bridge の窓）
  */
 export type ChoicePage =
   | { kind: "mock"; flow: string }
-  | { kind: "page"; path: string; source: string; own?: boolean; min?: number }
+  | { kind: "page"; path: string; source: string; press?: string; wait?: string }
   | { kind: "fid"; id: string }
-  | { kind: "file"; path: string; min?: number };
+  | { kind: "file"; path: string };
 export interface ChoiceFile {
+  /** そのファイルの置き換えた印だけが持つ目印（data-choice の値・ほかのファイルと重ならない）。描かないファイルは持たない */
+  mark?: string;
   leaf: Leaf;
   pages: ChoicePage[];
   /** 丸・四角を描かない（検査の当たりが的の字・検索の欄など）。測る頁を持たない訳 */
@@ -94,32 +81,30 @@ const CHOICE_AI: ChoicePage = {
   kind: "page",
   path: "/dev/k/choice-ai",
   source: `${DEV}/k/choice-ai/page.tsx`,
-  own: true,
-  min: 3,
 };
-/** K-1310 が作る開発用の頁：会社の項目の入力（CustomInput）の「複数選ぶ」（選択肢 2 つ）と「チェック」を描く */
+/** K-1310 が作る開発用の頁：会社の項目の入力（CustomInput）の「複数選ぶ」（選択肢 2 つ）と「チェック」と、色の無い文書の読む形（DocView）の実施事項 2 行を描く（置き場のどの状態にも色の無い文書の実施事項が出ないため） */
 const CHOICE_F4: ChoicePage = {
   kind: "page",
   path: "/dev/k/choice-f4",
   source: `${DEV}/k/choice-f4/page.tsx`,
-  own: true,
-  min: 3,
+};
+/** K-1311 が作る開発用の頁：期限を変える小窓（DuePopover）を先方の締め（clientDeadline）つきで描く（置き場の f7-tidy-due は先方の締めを渡さず、四角が出ないため） */
+const CHOICE_F7: ChoicePage = {
+  kind: "page",
+  path: "/dev/k/choice-f7",
+  source: `${DEV}/k/choice-f7/page.tsx`,
 };
 /** 確認項目の欄の置き場（K-450・在る）の作る面に 2 行（行の頭の四角は字の無い印） */
 const F4_SPECS: ChoicePage = {
   kind: "page",
   path: "/dev/f4-specs?mode=create&n=2",
   source: `${DEV}/f4-specs/page.tsx`,
-  own: true,
-  min: 2,
 };
 /** K-1314 が作る開発用の頁：ひな形の項目の小窓（TemplateItemDialog）を part=field で開いて「必須」の四角を描く（色の丸は札の形で不透明度 0） */
 const CHOICE_OPS: ChoicePage = {
   kind: "page",
   path: "/dev/k/choice-ops?part=field",
   source: `${DEV}/k/choice-ops/page.tsx`,
-  own: true,
-  min: 1,
 };
 /** 直書きの検査の当たりの 49 ファイル（本線 b05d95102c・スキルの 2026-11-29 の版で 95 か所）と Bridge の窓（例外・部品と同じ形で書く） */
 export const CHOICE_FILES: Record<string, ChoiceFile> = {
@@ -129,68 +114,109 @@ export const CHOICE_FILES: Record<string, ChoiceFile> = {
     norender:
       "検索の欄（type=search）。spread を type の前に置き直して検査が type を読める形にするだけで、丸・四角を描かない",
   },
-  [`${W}components/ai/composer.tsx`]: { leaf: "K-1309", pages: [CHOICE_AI] },
-  [`${W}components/ai/settings.tsx`]: { leaf: "K-1309", pages: [CHOICE_AI] },
+  [`${W}components/ai/composer.tsx`]: { mark: "ai-composer", leaf: "K-1309", pages: [CHOICE_AI] },
+  [`${W}components/ai/settings.tsx`]: { mark: "ai-settings", leaf: "K-1309", pages: [CHOICE_AI] },
   [`${W}features/F1/consent-terms/consent-terms.tsx`]: {
+    mark: "f1-consent",
     leaf: "K-1309",
     pages: [{ kind: "fid", id: "consent-terms" }],
   },
-  [`${W}features/F3/connect-pc/pc-row-parts.tsx`]: { leaf: "K-1309", pages: [mock("f3-pc")] },
-  [`${W}features/F4/create-ticket/notify-picker.tsx`]: { leaf: "K-1309", pages: [mock("f4")] },
-  [`${W}features/F4/ticket-list/list-columns.tsx`]: { leaf: "K-1309", pages: [mock("f4")] },
-  [`${W}features/F4/ticket-list/list-table.tsx`]: { leaf: "K-1309", pages: [mock("f4")] },
-  [`${W}features/F4/doc/create-views.tsx`]: { leaf: "K-1310", pages: [mock("f4v2")] },
-  [`${W}features/F4/doc/detail-extra.tsx`]: { leaf: "K-1310", pages: [mock("f4v2")] },
-  [`${W}features/F4/doc/editor/doc-view-live.tsx`]: { leaf: "K-1310", pages: [mock("f4v2-editor")] },
-  [`${W}features/F4/doc/editor/doc-view.tsx`]: { leaf: "K-1310", pages: [mock("f4v2-editor")] },
-  [`${W}features/F4/doc/views.tsx`]: { leaf: "K-1310", pages: [mock("f4v2")] },
-  [`${W}features/F4/duplicate/views.tsx`]: { leaf: "K-1310", pages: [mock("f4v2")] },
-  [`${W}features/F4/items/custom-input.tsx`]: { leaf: "K-1310", pages: [CHOICE_F4] },
-  [`${W}features/F4/links/views.tsx`]: { leaf: "K-1310", pages: [mock("f4v2")] },
-  [`${W}features/F4/parent/views.tsx`]: { leaf: "K-1310", pages: [mock("f4v2")] },
-  [`${W}features/F4/specs/spec-row.tsx`]: { leaf: "K-1310", pages: [F4_SPECS] },
-  [`${W}features/F5/approve-complete/approve-confirm.tsx`]: { leaf: "K-1311", pages: [mock("f5")] },
+  [`${W}features/F3/connect-pc/pc-row-parts.tsx`]: { mark: "f3-pc-row", leaf: "K-1309", pages: [mock("f3-pc")] },
+  [`${W}features/F4/create-ticket/notify-picker.tsx`]: {
+    mark: "f4-notify-picker",
+    leaf: "K-1309",
+    pages: [mock("f4")],
+  },
+  [`${W}features/F4/ticket-list/list-columns.tsx`]: {
+    mark: "f4-list-columns",
+    leaf: "K-1309",
+    pages: [
+      {
+        kind: "page",
+        path: "/dev/mock/f7/f7-mine",
+        source: `${W}app/(dev)/dev/mock/f7/states/overview.tsx`,
+        press: "表示設定",
+      },
+    ],
+  },
+  [`${W}features/F4/ticket-list/list-table.tsx`]: { mark: "f4-list-table", leaf: "K-1309", pages: [mock("f7")] },
+  [`${W}features/F4/doc/create-views.tsx`]: { mark: "f4-doc-create", leaf: "K-1310", pages: [mock("f4v2")] },
+  [`${W}features/F4/doc/detail-extra.tsx`]: { mark: "f4-doc-detail-extra", leaf: "K-1310", pages: [mock("f4v2")] },
+  [`${W}features/F4/doc/editor/doc-view-live.tsx`]: {
+    mark: "f4-doc-view-live",
+    leaf: "K-1310",
+    pages: [
+      {
+        kind: "page",
+        path: "/dev/mock/f4v2-editor/f4v2-editor-tools?doc=colortask&mode=read",
+        source: `${W}app/(dev)/dev/mock/f4v2-editor/live.tsx`,
+        wait: 'ul[data-type="taskList"] > li',
+      },
+    ],
+  },
+  [`${W}features/F4/doc/editor/doc-view.tsx`]: { mark: "f4-doc-view", leaf: "K-1310", pages: [CHOICE_F4] },
+  [`${W}features/F4/doc/views.tsx`]: { mark: "f4-doc-views", leaf: "K-1310", pages: [mock("f4v2")] },
+  [`${W}features/F4/duplicate/views.tsx`]: { mark: "f4-duplicate", leaf: "K-1310", pages: [mock("f4")] },
+  [`${W}features/F4/items/custom-input.tsx`]: { mark: "f4-custom-input", leaf: "K-1310", pages: [CHOICE_F4] },
+  [`${W}features/F4/links/views.tsx`]: { mark: "f4-links-pick", leaf: "K-1310", pages: [mock("f4")] },
+  [`${W}features/F4/parent/views.tsx`]: { mark: "f4-parent", leaf: "K-1310", pages: [mock("f4")] },
+  [`${W}features/F4/specs/spec-row.tsx`]: { mark: "f4-spec-row", leaf: "K-1310", pages: [F4_SPECS] },
+  [`${W}features/F5/approve-complete/approve-confirm.tsx`]: {
+    mark: "f5-approve-confirm",
+    leaf: "K-1311",
+    pages: [{ kind: "fid", id: "approve-modal" }, mock("f5")],
+  },
   [`${W}features/F5/approve-complete/return-dialog.tsx`]: {
+    mark: "f5-return",
     leaf: "K-1311",
     pages: [mock("f5"), { kind: "fid", id: "return-modal" }],
   },
-  [`${W}features/F5/checks/approve-pending.tsx`]: { leaf: "K-1311", pages: [mock("f5")] },
-  [`${W}features/F5/more/choice.tsx`]: { leaf: "K-1311", pages: [mock("f5")] },
-  [`${W}features/F5/more/fills/queue-bulk.tsx`]: { leaf: "K-1311", pages: [mock("f5")] },
-  [`${W}features/F5/room/proposal.tsx`]: { leaf: "K-1311", pages: [mock("f5")] },
-  [`${W}features/F7/delete/delete-dialogs.tsx`]: { leaf: "K-1311", pages: [mock("f7")] },
-  [`${W}features/F7/due/due-popover.tsx`]: { leaf: "K-1311", pages: [mock("f7")] },
-  [`${W}features/F7/gantt/move-impact-dialog.tsx`]: { leaf: "K-1311", pages: [mock("f7")] },
-  [`${W}features/F7/notice/notice-filter.tsx`]: { leaf: "K-1311", pages: [mock("f7")] },
-  [`${W}features/F7/saved/parts.tsx`]: { leaf: "K-1311", pages: [mock("f7")] },
-  [`${W}features/F8/handover/views.tsx`]: { leaf: "K-1312", pages: [mock("f8")] },
-  [`${W}app/(dev)/dev/mock/f8/mocks.tsx`]: { leaf: "K-1312", pages: [mock("f8")] },
-  [`${W}features/F9/knowledge/dialogs.tsx`]: { leaf: "K-1312", pages: [mock("f9")] },
-  [`${W}features/F9/knowledge/ticket-views.tsx`]: { leaf: "K-1312", pages: [mock("f9")] },
-  [`${W}features/F9/settings/field-dialogs.tsx`]: { leaf: "K-1312", pages: [mock("f9")] },
+  [`${W}features/F5/checks/approve-pending.tsx`]: { mark: "f5-approve-pending", leaf: "K-1311", pages: [mock("f5")] },
+  [`${W}features/F5/more/choice.tsx`]: { mark: "f5-more-choice", leaf: "K-1311", pages: [mock("f5")] },
+  [`${W}features/F5/more/fills/queue-bulk.tsx`]: { mark: "f5-queue-bulk", leaf: "K-1311", pages: [mock("f5")] },
+  [`${W}features/F5/room/proposal.tsx`]: { mark: "f5-room-proposal", leaf: "K-1311", pages: [mock("f5")] },
+  [`${W}features/F7/delete/delete-dialogs.tsx`]: { mark: "f7-delete", leaf: "K-1311", pages: [mock("f7")] },
+  [`${W}features/F7/due/due-popover.tsx`]: { mark: "f7-due", leaf: "K-1311", pages: [CHOICE_F7] },
+  [`${W}features/F7/gantt/move-impact-dialog.tsx`]: { mark: "f7-move-impact", leaf: "K-1311", pages: [mock("f7")] },
+  [`${W}features/F7/notice/notice-filter.tsx`]: { mark: "f7-notice-filter", leaf: "K-1311", pages: [mock("f7")] },
+  [`${W}features/F7/saved/parts.tsx`]: { mark: "f7-saved", leaf: "K-1311", pages: [mock("f7")] },
+  [`${W}features/F8/handover/views.tsx`]: { mark: "f8-handover", leaf: "K-1312", pages: [mock("f8")] },
+  [`${W}app/(dev)/dev/mock/f8/mocks.tsx`]: { mark: "f8-mock", leaf: "K-1312", pages: [mock("f8")] },
+  [`${W}features/F9/knowledge/dialogs.tsx`]: { mark: "f9-knowledge-dialogs", leaf: "K-1312", pages: [mock("f9")] },
+  [`${W}features/F9/knowledge/ticket-views.tsx`]: { mark: "f9-knowledge-ticket", leaf: "K-1312", pages: [mock("f9")] },
+  [`${W}features/F9/settings/field-dialogs.tsx`]: { mark: "f9-field-dialogs", leaf: "K-1312", pages: [mock("f9")] },
   [`${W}features/F9/settings/use-field-edit.ts`]: {
     leaf: "K-1312",
     pages: [],
     norender:
       "焦点を移す的の字（input[type=checkbox] の選び方）が検査に当たるだけで、丸・四角を描かない。的を部品のクラスに替える",
   },
-  [`${W}features/F9/settings/views.tsx`]: { leaf: "K-1312", pages: [mock("f9")] },
-  [`${W}features/F10/account/menu.tsx`]: { leaf: "K-1313", pages: [mock("f10")] },
-  [`${W}features/F10/account/notify.tsx`]: { leaf: "K-1313", pages: [mock("f10")] },
-  [`${W}features/F10/account/profile.tsx`]: { leaf: "K-1313", pages: [mock("f10")] },
-  [`${W}features/F10/member/dialog-remove.tsx`]: { leaf: "K-1313", pages: [mock("f10")] },
-  [`${W}features/F10/members/group-dialogs.tsx`]: { leaf: "K-1313", pages: [mock("f10")] },
-  [`${W}features/F11/requests/dialogs.tsx`]: { leaf: "K-1314", pages: [mock("f11")] },
-  [`${W}features/F11/share/views.tsx`]: { leaf: "K-1314", pages: [mock("f11")] },
-  [`${W}features/F12/help/views.tsx`]: { leaf: "K-1314", pages: [mock("f12-user")] },
-  [`${W}features/F12/ops/ops-parts.tsx`]: { leaf: "K-1314", pages: [mock("f12-ops")] },
-  [`${W}features/F12/ops/views-team.tsx`]: { leaf: "K-1314", pages: [mock("f12-ops")] },
-  [`${W}features/F12/ops2/notice-write-view.tsx`]: { leaf: "K-1314", pages: [mock("f12-ops2")] },
-  [`${W}features/F12/ops2/template-item-dialog.tsx`]: { leaf: "K-1314", pages: [CHOICE_OPS] },
-  [`${W}features/F12/ops2/views-notices.tsx`]: { leaf: "K-1314", pages: [mock("f12-ops2")] },
+  [`${W}features/F9/settings/views.tsx`]: { mark: "f9-settings", leaf: "K-1312", pages: [mock("f9")] },
+  [`${W}features/F10/account/menu.tsx`]: { mark: "f10-menu", leaf: "K-1313", pages: [mock("f10")] },
+  [`${W}features/F10/account/notify.tsx`]: { mark: "f10-notify", leaf: "K-1313", pages: [mock("f10")] },
+  [`${W}features/F10/account/profile.tsx`]: { mark: "f10-profile", leaf: "K-1313", pages: [mock("f10")] },
+  [`${W}features/F10/member/dialog-remove.tsx`]: { mark: "f10-remove", leaf: "K-1313", pages: [mock("f10")] },
+  [`${W}features/F10/members/group-dialogs.tsx`]: { mark: "f10-group", leaf: "K-1313", pages: [mock("f10")] },
+  [`${W}features/F11/requests/dialogs.tsx`]: { mark: "f11-requests", leaf: "K-1314", pages: [mock("f11")] },
+  [`${W}features/F11/share/views.tsx`]: { mark: "f11-share", leaf: "K-1314", pages: [mock("f11")] },
+  [`${W}features/F12/help/views.tsx`]: { mark: "f12-help", leaf: "K-1314", pages: [mock("f12-user")] },
+  [`${W}features/F12/ops/ops-parts.tsx`]: { mark: "f12-ops-parts", leaf: "K-1314", pages: [mock("f12-ops")] },
+  [`${W}features/F12/ops/views-team.tsx`]: { mark: "f12-ops-team", leaf: "K-1314", pages: [mock("f12-ops")] },
+  [`${W}features/F12/ops2/notice-write-view.tsx`]: {
+    mark: "f12-notice-write",
+    leaf: "K-1314",
+    pages: [mock("f12-ops2")],
+  },
+  [`${W}features/F12/ops2/template-item-dialog.tsx`]: {
+    mark: "f12-template-item",
+    leaf: "K-1314",
+    pages: [CHOICE_OPS],
+  },
+  [`${W}features/F12/ops2/views-notices.tsx`]: { mark: "f12-notices", leaf: "K-1314", pages: [mock("f12-ops2")] },
   "apps/bridge/src/renderer/index.html": {
+    mark: "bridge-window-browser",
     leaf: "K-1315",
-    pages: [{ kind: "file", path: "apps/bridge/src/renderer/index.html", min: 3 }],
+    pages: [{ kind: "file", path: "apps/bridge/src/renderer/index.html" }],
   },
 };
 export const filesOf = (leaf: Leaf): string[] =>
@@ -316,96 +342,166 @@ export function usesChoiceParts(rel: string): boolean {
 
 // ---- 実ブラウザ ----
 
+/**
+ * React の描き終わりを数える（頁を開く前に入れる・ブラウザの中で動く）。React は読み込みのときに
+ * __REACT_DEVTOOLS_GLOBAL_HOOK__ があれば描くたびに onCommitFiberRoot を呼ぶので、その回数と最後の時刻を持つ
+ */
+function countCommits() {
+  type Hook = { onCommitFiberRoot?: (...a: unknown[]) => unknown; [k: string]: unknown };
+  const w = window as unknown as { __kCommits: number; __kLast: number; __REACT_DEVTOOLS_GLOBAL_HOOK__?: Hook };
+  w.__kCommits = 0;
+  w.__kLast = 0;
+  const renderers = new Map<number, unknown>();
+  const hook: Hook = w.__REACT_DEVTOOLS_GLOBAL_HOOK__ ?? {
+    supportsFiber: true,
+    renderers,
+    inject: (r: unknown) => {
+      renderers.set(renderers.size + 1, r);
+      return renderers.size;
+    },
+    onCommitFiberUnmount: () => undefined,
+    onPostCommitFiberRoot: () => undefined,
+    onScheduleFiberRoot: () => undefined,
+    checkDCE: () => undefined,
+  };
+  const orig = hook.onCommitFiberRoot;
+  hook.onCommitFiberRoot = (...a: unknown[]) => {
+    w.__kCommits += 1;
+    w.__kLast = performance.now();
+    return orig?.(...a);
+  };
+  w.__REACT_DEVTOOLS_GLOBAL_HOOK__ = hook;
+}
+/** 描き終わるまで待つ：React が 1 回以上描き、そのあと 300ms 描いていない（組み上がりの後に開く小窓まで描いてから測る） */
+export async function settled(page: Page) {
+  await page.waitForFunction(() => {
+    const w = window as unknown as { __kCommits?: number; __kLast?: number };
+    return (w.__kCommits ?? 0) > 0 && performance.now() - (w.__kLast ?? 0) > 300;
+  });
+}
+
+const counted = new WeakSet<Page>();
+/** 描き終わりを数える仕掛けを頁に 1 回だけ入れる（開く前に） */
+async function withCommitCounter(page: Page) {
+  if (counted.has(page)) return;
+  counted.add(page);
+  await page.addInitScript(countCommits);
+}
+
 /** 口と本人の Bridge に届かせない（置き場は口を呼ばない） */
 export async function guard(page: Page) {
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await page.route(/\/api\//, (route) => route.fulfill({ status: 599, body: "置き場は口を呼ばない" }));
 }
 export async function open(page: Page, path: string, width: number) {
+  await withCommitCounter(page);
   await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
   const res = await page.goto(path);
   expect(res?.status(), `${path} を開けない`).toBe(200);
   await page.locator("main").first().waitFor({ state: "visible" });
+  await settled(page);
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** 自分の葉の物でない印を見えなくする（ブラウザの中で動く・外の変数を使わない）。scopes が空なら全部が自分の物 */
-function keepOwn(arg: { me: string; scopes: Record<string, string[]>; fallback: string }): number {
+/** mark → 葉 */
+export const MARK_LEAF: Record<string, Leaf> = Object.fromEntries(
+  Object.values(CHOICE_FILES)
+    .filter((e) => e.mark)
+    .map((e) => [e.mark!, e.leaf]),
+);
+export const markOf = (file: string): string => CHOICE_FILES[file]!.mark ?? "";
+/** ファイルの数える頁（pages の最初） */
+export const countPageOf = (file: string): ChoicePage | undefined => CHOICE_FILES[file]!.pages[0];
+const pageKey = (p: ChoicePage) => JSON.stringify(p);
+
+/**
+ * 持ち主を決め、自分の葉の物でない印を見えなくする（ブラウザの中で動く・外の変数を使わない）。
+ * 戻り値は mark ごとの描かれた印の数（見えなくする前に数える・不透明度 0 も数える・display:none は数えない）
+ */
+function keepOwn(arg: { me: string; marks: Record<string, string>; fallback: string }): Record<string, number> {
   const SEL = 'input[type="checkbox"], input[type="radio"], [role="checkbox"], [role="radio"], [role="switch"]';
-  let own = 0;
+  const seen: Record<string, number> = {};
   for (const el of document.querySelectorAll<HTMLElement>(SEL)) {
-    let owner = arg.fallback;
-    let best = Number.POSITIVE_INFINITY;
-    for (const [leaf, sels] of Object.entries(arg.scopes)) {
-      for (const sel of sels) {
-        const hit = el.closest(sel);
-        if (!hit) continue;
-        let d = 0;
-        for (let e: Element | null = el; e && e !== hit; e = e.parentElement) d += 1;
-        if (d < best) {
-          best = d;
-          owner = leaf;
-        }
-      }
-    }
-    if (owner === arg.me) own += 1;
-    else el.style.setProperty("visibility", "hidden", "important");
+    const mark = el.closest("[data-choice]")?.getAttribute("data-choice") ?? "";
+    const owner = arg.marks[mark] ?? arg.fallback;
+    if (mark && el.getClientRects().length > 0) seen[mark] = (seen[mark] ?? 0) + 1;
+    if (owner !== arg.me) el.style.setProperty("visibility", "hidden", "important");
   }
-  return own;
+  return seen;
 }
-async function measureOwn(page: Page, me: Leaf, fallback: string, all: boolean) {
+async function measureOwn(page: Page, me: Leaf, fallback: string) {
   await page.evaluate(() => document.fonts.ready);
-  await page.evaluate(keepOwn, { me, scopes: all ? {} : LEAF_SCOPES, fallback: all ? me : fallback });
-  return choiceAlignOf(page);
+  const seen = await page.evaluate(keepOwn, { me, marks: MARK_LEAF, fallback });
+  return { r: await choiceAlignOf(page), seen };
 }
 
 export interface OwnResult {
   /** 測った状態の数（mock は索引のリンクの先の数） */
   pages: number;
-  /** 幅 1440 で測った自分の印（字のある印＋字の無い印）の数の合計 */
-  count: number;
+  /** 幅 1440 で、mark ごとの描かれた印の数（全部の状態の合計） */
+  seen: Record<string, number>;
   bad: string[];
+}
+/** 頁の受け持ち（mark の無い印の持ち主）。置き場の流れは MOCK_OWNERS、開発用の頁と素の HTML はその頁を測るファイルの葉 */
+export function pageOwner(cp: ChoicePage): string {
+  if (cp.kind === "mock") return MOCK_OWNERS[cp.flow] ?? "";
+  if (cp.kind === "fid") return fidelityOwner(cp.id);
+  const f = Object.keys(CHOICE_FILES).find((x) => CHOICE_FILES[x]!.pages.some((p) => pageKey(p) === pageKey(cp)));
+  return f ? CHOICE_FILES[f]!.leaf : "";
+}
+/** 置き場の流れの状態（索引のリンクの先） */
+export async function statesOf(page: Page, flow: string): Promise<string[]> {
+  await open(page, `/dev/mock/${flow}`, 1440);
+  const hrefs = await page
+    .locator(`a[href^="/dev/mock/${flow}/"]`)
+    .evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute("href") ?? ""))]);
+  const states = hrefs.filter((h) => new RegExp(`^/dev/mock/${flow}/[^/?#]+$`).test(h)).sort();
+  expect(states.length, `/dev/mock/${flow} の索引に状態のリンクが無い`).toBeGreaterThan(0);
+  return states;
 }
 /** 1 つの測る頁で、自分の葉の印だけを幅 1440 と 375 で測る。mock は流れの全部の状態（索引のリンクの先） */
 export async function measurePage(page: Page, cp: ChoicePage, me: Leaf): Promise<OwnResult> {
   const bad: string[] = [];
-  let count = 0;
-  const at = async (where: string, fallback: string, all: boolean, go: () => Promise<void>) => {
+  const seen: Record<string, number> = {};
+  const fallback = pageOwner(cp);
+  const at = async (where: string, go: () => Promise<void>) => {
     await go();
     for (const w of [1440, 375]) {
       if (w === 375) await page.setViewportSize({ width: 375, height: 812 });
-      const r = await measureOwn(page, me, fallback, all);
-      if (w === 1440) count += r.measured + r.bare.length;
+      const { r, seen: s } = await measureOwn(page, me, fallback);
+      if (w === 1440) for (const [m, n] of Object.entries(s)) seen[m] = (seen[m] ?? 0) + n;
       if (r.bad.length) bad.push(...choiceAlignLines(r, `${where}@${w}`));
     }
   };
   await guard(page);
   if (cp.kind === "mock") {
-    await open(page, `/dev/mock/${cp.flow}`, 1440);
-    const hrefs = await page
-      .locator(`a[href^="/dev/mock/${cp.flow}/"]`)
-      .evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute("href") ?? ""))]);
-    const states = hrefs.filter((h) => new RegExp(`^/dev/mock/${cp.flow}/[^/?#]+$`).test(h)).sort();
-    expect(states.length, `/dev/mock/${cp.flow} の索引に状態のリンクが無い`).toBeGreaterThan(0);
-    for (const s of states) await at(s, MOCK_OWNERS[cp.flow] ?? "", false, () => open(page, s, 1440));
-    return { pages: states.length, count, bad };
+    const states = await statesOf(page, cp.flow);
+    for (const st of states) await at(st, () => open(page, st, 1440));
+    return { pages: states.length, seen, bad };
   }
   if (cp.kind === "page") {
-    await at(cp.path, me, cp.own === true, () => open(page, cp.path, 1440));
-    return { pages: 1, count, bad };
+    await at(cp.path, async () => {
+      await open(page, cp.path, 1440);
+      if (cp.press) await page.getByRole("button", { name: cp.press, exact: true }).first().click();
+      if (cp.wait) await page.locator(cp.wait).first().waitFor({ state: "visible" });
+    });
+    return { pages: 1, seen, bad };
   }
   if (cp.kind === "file") {
-    await at(cp.path, me, true, async () => {
+    await at(cp.path, async () => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(pathToFileURL(join(ROOT, cp.path)).href);
       await page.locator("main").first().waitFor({ state: "visible" });
     });
-    return { pages: 1, count, bad };
+    return { pages: 1, seen, bad };
   }
   throw new Error("fid の頁は measureFidelity で測る");
 }
 
-/** 突き合わせの組の画面を、組の道具（FIDELITY_STATES）で整えて、組の幅の広い方と狭い方で、自分の葉の印だけを測る。least は幅ごとの自分の印の数の少ない方 */
+/**
+ * 突き合わせの組の画面を、組の道具（FIDELITY_STATES）で整えて、組の幅の広い方と狭い方で、自分の葉の印だけを測る。
+ * least は幅ごとの自分の印（字のある印＋字の無い印）の数の少ない方。seen は広い幅の mark ごとの描かれた印の数
+ */
 export async function measureFidelity(browser: Browser, g: FidelityGroup, me: Leaf) {
   const wide = Math.max(...g.widths);
   const narrow = Math.min(...g.widths);
@@ -413,39 +509,70 @@ export async function measureFidelity(browser: Browser, g: FidelityGroup, me: Le
   await FIDELITY_STATES[g.state]!(page, g.app);
   const bad: string[] = [];
   let least = Number.POSITIVE_INFINITY;
+  let seen: Record<string, number> = {};
   for (const w of wide === narrow ? [wide] : [wide, narrow]) {
     await page.setViewportSize({ width: w, height: 1000 });
-    const r = await measureOwn(page, me, fidelityOwner(g.id), false);
+    const { r, seen: s } = await measureOwn(page, me, fidelityOwner(g.id));
+    if (w === wide) seen = s;
     least = Math.min(least, r.measured + r.bare.length);
     if (r.bad.length) bad.push(...choiceAlignLines(r, `${g.id}@${w}`));
   }
   await page.close();
-  return { least, bad, wide, narrow };
+  return { least, bad, wide, narrow, seen };
 }
 
-/** 葉が測る頁（fid は別）と下限：受け持ちのファイルを描く頁は min（無ければ 1）・受け持ちの流れでファイルを描かない物は 0 */
-export function pagesOf(me: Leaf): { page: ChoicePage; floor: number; why: string }[] {
-  const out = new Map<string, { page: ChoicePage; floor: number; why: string }>();
-  const key = (p: ChoicePage) => JSON.stringify(p);
+/** 葉が測る頁（fid は別）：受け持ちのファイルの頁と、受け持ちの置き場の流れ（mark の無い印だけを測る）。files はその頁を数える頁に持つ受け持ちのファイル */
+export function pagesOf(me: Leaf): { page: ChoicePage; files: string[]; why: string }[] {
+  const out = new Map<string, { page: ChoicePage; files: string[]; why: string }>();
   for (const f of filesOf(me))
     for (const p of CHOICE_FILES[f]!.pages)
       if (p.kind !== "fid") {
-        const was = out.get(key(p));
-        const floor = p.kind === "mock" ? 1 : (p.min ?? 1);
-        out.set(key(p), {
-          page: p,
-          floor,
-          why: `${was ? `${was.why}・` : "受け持ちのファイルを描く頁："}${f.split("/").slice(-2).join("/")}`,
-        });
+        const was = out.get(pageKey(p)) ?? { page: p, files: [], why: "" };
+        const counts = countPageOf(f) && pageKey(countPageOf(f)!) === pageKey(p);
+        out.set(pageKey(p), { ...was, files: counts ? [...was.files, f] : was.files });
       }
   for (const [flow, o] of Object.entries(MOCK_OWNERS))
-    if (o === me && !out.has(key(mock(flow))))
-      out.set(key(mock(flow)), {
-        page: mock(flow),
-        floor: 0,
-        why: "受け持ちの流れ。この葉のファイルを描かないので下限 0（どの葉の当て先にも当たらない印だけを測る）",
-      });
-  return [...out.values()];
+    if (o === me && !out.has(pageKey(mock(flow))))
+      out.set(pageKey(mock(flow)), { page: mock(flow), files: [], why: "" });
+  return [...out.values()].map((e) => ({
+    ...e,
+    why: e.files.length
+      ? `数えるファイル：${e.files.map((f) => `${f.split("/").slice(-2).join("/")}（${markOf(f)}）`).join("・")}`
+      : "受け持ちの流れ。この葉のファイルを数えない（mark の無い印だけを測る）",
+  }));
+}
+/** 頁で数えたファイルのうち、mark の印が 1 個も描かれていない物 */
+export function missingFiles(files: readonly string[], seen: Record<string, number>): string[] {
+  return files.filter((f) => !((seen[markOf(f)] ?? 0) > 0)).map((f) => `${f}（data-choice="${markOf(f)}"）`);
 }
 export const pageName = (p: ChoicePage): string =>
   p.kind === "mock" ? `/dev/mock/${p.flow}` : p.kind === "fid" ? `組 ${p.id}` : p.path;
+
+/**
+ * 編集の部品 tiptap の実施事項の箱（ul[data-type="taskList"] > li の label の中の input）と、行の字（li > div の字の 1 行目）の縦の真ん中の差を測る
+ * （ブラウザの中で動く・外の変数を使わない）。箱の label に字が無いので、choice-align.mjs では字の無い印になり縦を測らないため
+ */
+export function taskBoxAlign(limit: number): { n: number; bad: string[] } {
+  const bad: string[] = [];
+  let n = 0;
+  for (const li of document.querySelectorAll<HTMLElement>('ul[data-type="taskList"] > li')) {
+    const box = li.querySelector<HTMLInputElement>(':scope > label input[type="checkbox"]');
+    const body = li.querySelector<HTMLElement>(":scope > div");
+    if (!box || !body || box.getClientRects().length === 0) continue;
+    const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    let line: DOMRect | null = null;
+    for (let t = walker.nextNode(); t && !line; t = walker.nextNode()) {
+      if (!t.textContent?.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(t);
+      line = [...range.getClientRects()].find((x) => x.width > 0 && x.height > 0) ?? null;
+    }
+    if (!line) continue;
+    n += 1;
+    const b = box.getBoundingClientRect();
+    const diff = b.top + b.height / 2 - (line.top + line.height / 2);
+    if (Math.abs(diff) > limit)
+      bad.push(`「${(body.textContent ?? "").trim().slice(0, 20)}」の箱が字の 1 行目の真ん中から ${diff.toFixed(2)}px`);
+  }
+  return { n, bad };
+}

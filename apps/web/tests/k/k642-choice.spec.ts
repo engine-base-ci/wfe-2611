@@ -427,7 +427,7 @@ test("K642-UI-008 本番の画面の組（04_design/fidelity.json の入れた�
   }
 });
 
-test("K642-UI-006 受け持ちの表 CHOICE_FILES：どのファイルも在り、葉（K-642・K-1309〜K-1315）を持ち、測る頁が 1 つ以上か、測らない訳（10 字より長い）を持つ。mock の頁は在る流れ・fid の頁は入れた組を指す。直書きの検査が今出すファイルはどれも表に載る（表に無いファイルの直書きを残さない）", () => {
+test("K642-UI-006 受け持ちの表 CHOICE_FILES：どのファイルも在り、葉（K-642・K-1309〜K-1315）を持ち、測る頁が 1 つ以上か、測らない訳（10 字より長い）を持つ。mock の頁は在る流れ・fid の頁は入れた組を指す。描くファイル（測る頁を持つ物）はどれも印の目印 mark（data-choice の値・英小文字と数字と -）を持ち、mark は 2 つのファイルで重ならず、描かないファイルは持たない。どの mark の字も apps の中で自分のファイルのほかに書かれていない（apps の各 test・tests を除く）。直書きの検査が今出すファイルはどれも表に載る（表に無いファイルの直書きを残さない）", () => {
   const files = Object.keys(CHOICE_FILES);
   expect(files.length, "表の行が少ない").toBeGreaterThanOrEqual(50);
   for (const f of files) {
@@ -443,6 +443,22 @@ test("K642-UI-006 受け持ちの表 CHOICE_FILES：どのファイルも在り�
           `${f} の組 ${p.id}`,
         ).toContain(p.id);
     }
+  }
+  const marks = files
+    .filter((f) => CHOICE_FILES[f]!.pages.length > 0)
+    .map((f) => [f, CHOICE_FILES[f]!.mark ?? ""] as const);
+  for (const [f, m] of marks) expect(m, `${f} に mark が無い`).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  for (const f of files.filter((x) => CHOICE_FILES[x]!.pages.length === 0))
+    expect(CHOICE_FILES[f]!.mark, `${f} は描かないのに mark を持つ`).toBeUndefined();
+  const dup = marks.map(([, m]) => m).filter((m, i, all) => all.indexOf(m) !== i);
+  expect(dup, `mark が重なる：${dup.join("・")}`).toEqual([]);
+  for (const [f, m] of marks) {
+    const g = spawnSync("git", ["grep", "-l", "-F", `"${m}"`, "--", "apps", ":!apps/*/tests/**", ":!apps/*/test/**"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+    const other = g.stdout.split("\n").filter((x) => x && x !== f);
+    expect(other, `mark ${m}（${f} の物）をほかのファイルが書いている`).toEqual([]);
   }
   const r = runChoiceGate();
   expect(r.result, r.out).not.toBeNull();

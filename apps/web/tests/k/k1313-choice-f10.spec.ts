@@ -1,7 +1,7 @@
 // K-1313「丸い選択・四角い選択を共通の部品に替える：F10」の試験（実装より先に積む・K-642 の切る段から分けた葉・2026-11-29 精査の差し戻しで直した）。
 //   決まりの正本：~/.claude/rules/common/design-system.md §9。部品（Checkbox・Radio・RadioGroup）は K-642 が作る（depends_on）。
 //   直書きの検査は scripts/ci/choice_direct_gate.py（K-642 が写す）。測る関数は tests/_lib/choice-align.mjs、道具と受け持ちの表は tests/_lib/choice-leaf.ts。
-//   1 つの置き場に別の葉の物が出ても、この葉の当て先（LEAF_SCOPES）に当たる印だけを測る（ほかの葉の印は見えなくしてから測る）。
+//   1 つの置き場に別の葉の物が出ても、印の目印（data-choice の mark・受け持ちの表 CHOICE_FILES）でこの葉の物だけを測る（ほかの葉の印は見えなくしてから測る）。受け持ちのファイルごとに数える頁で 1 個以上
 //   口は呼ばない（網の手前で 599・本人の Bridge は 404）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { existsSync, readFileSync } from "node:fs";
@@ -12,7 +12,9 @@ import {
   directIn,
   filesOf,
   guard,
+  markOf,
   measurePage,
+  missingFiles,
   open,
   pageName,
   pageReaches,
@@ -27,6 +29,9 @@ const FILES = filesOf(ME);
 /** 丸・四角を描くファイル（測る頁を持つ物） */
 const RENDER = FILES.filter((f) => CHOICE_FILES[f]!.pages.length > 0 && !f.endsWith(".html"));
 const PAGES = pagesOf(ME);
+/** ファイルのソースに自分の mark の目印（data-choice="<mark>" か "data-choice": "<mark>"）が在るか */
+const hasMark = (f: string) =>
+  new RegExp(`data-choice["']?\\s*[=:]\\s*\\{?\\s*["'\`]${markOf(f)}["'\`]`).test(readFileSync(join(ROOT, f), "utf8"));
 const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 test(`K1313-SRC-001 受け持ちの 5 ファイル（受け持ちの表の K-1313 の物）に、丸・四角の直書き（choice_direct_gate.py の当たり）が 0 か所で、どのファイルも在る`, () => {
@@ -36,10 +41,12 @@ test(`K1313-SRC-001 受け持ちの 5 ファイル（受け持ちの表の K-131
   expect(hits, `部品を使わずに直に書いている：\n${hits.join("\n")}`).toEqual([]);
 });
 
-test(`K1313-SRC-002 丸・四角を描くファイル（${RENDER.length} 個）は、どれも共通の部品（@/components/k の Checkbox・Radio・RadioGroup のどれか）を import して描いている（消して直書きを無くしたのではない）`, () => {
+test(`K1313-SRC-002 丸・四角を描くファイル（${RENDER.length} 個）は、どれも共通の部品（@/components/k の Checkbox・Radio・RadioGroup のどれか）を import して描き（消して直書きを無くしたのではない）、自分の印の目印 data-choice="<mark>"（受け持ちの表の mark）を書く`, () => {
   expect(RENDER.length).toBeGreaterThan(0);
   const not = RENDER.filter((f) => !usesChoiceParts(f));
   expect(not, `部品を使っていない：\n${not.join("\n")}`).toEqual([]);
+  const noMark = RENDER.filter((f) => !hasMark(f));
+  expect(noMark, `data-choice の目印が無い：\n${noMark.map((f) => `${f}（${markOf(f)}）`).join("\n")}`).toEqual([]);
 });
 
 test(`K1313-SRC-003 受け持ちのファイル（注を除く）に role="radio"・role="checkbox"・aria-checked が 0 か所（札の形の選択もネイティブの丸を包む部品にする・F4 の親を選ぶカードと同じ形・PM の決め 案 A）。色の札の ✓ を input の ::after で描かない（features/F10/members/groups.css に input の ::after も [aria-checked] も無い）`, () => {
@@ -95,17 +102,18 @@ test(`K1313-UI-001 受け持ちのファイルの測る頁：どのファイル�
   expect(PAGES.length).toBeGreaterThan(0);
 });
 
-for (const { page: cp, floor, why } of PAGES) {
-  test(`K1313-UI-002 ${pageName(cp)}（下限 ${floor}・${why}）：${cp.kind === "mock" ? "索引のリンクの先の全部の状態を" : "頁を"}幅 1440 と 375 で、この葉の印だけを測り、印の縦の真ん中・同じ並びの左端・印と字の間の 1px 超えが 0。幅 1440 で測ったこの葉の印（字のある印＋字の無い印）が下限以上`, async ({
+for (const { page: cp, files, why } of PAGES) {
+  test(`K1313-UI-002 ${pageName(cp)}（${why}）：${cp.kind === "mock" ? "索引のリンクの先の全部の状態を" : "頁を"}幅 1440 と 375 で、この葉の印だけを測り、印の縦の真ん中・同じ並びの左端・印と字の間の 1px 超えが 0。この頁で数えるファイルごとに、そのファイルの印（data-choice の mark・不透明度 0 も数える）が幅 1440 で 1 個以上`, async ({
     page,
   }) => {
     test.setTimeout(600_000);
     const r = await measurePage(page, cp, ME);
-    test.info().annotations.push({ type: "測った印", description: `${r.pages} 状態・幅 1440 で ${r.count} 個` });
+    test.info().annotations.push({ type: "測った印", description: `${r.pages} 状態・${JSON.stringify(r.seen)}` });
     expect(r.bad, r.bad.join("\n")).toEqual([]);
+    const miss = missingFiles(files, r.seen);
     expect(
-      r.count,
-      `${pageName(cp)} で測ったこの葉の印が下限 ${floor} より少ない（選択が消えた・隠れた・当て先のクラスが無い）`,
-    ).toBeGreaterThanOrEqual(floor);
+      miss,
+      `${pageName(cp)} に印が 1 個も出ないファイル（選択が消えた・data-choice を付け忘れた）：\n${miss.join("\n")}`,
+    ).toEqual([]);
   });
 }
