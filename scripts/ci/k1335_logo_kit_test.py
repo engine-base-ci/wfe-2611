@@ -30,7 +30,7 @@ G65 = ROOT / "scripts" / "ci" / "g65.d" / "K-1335.txt"
 
 SVGS = [
     "symbol.svg", "symbol-reverse.svg", "symbol-mono-black.svg", "symbol-mono-white.svg", "favicon.svg",
-    "app-icon.svg", "app-icon-light.svg", "lockup-horizontal.svg", "lockup-horizontal-reverse.svg",
+    "app-icon.svg", "app-icon-square.svg", "app-icon-light.svg", "lockup-horizontal.svg", "lockup-horizontal-reverse.svg",
     "lockup-vertical.svg", "eyecatch-1200x630.svg", "welcome-animation.svg", "loading.svg",
 ]
 PAGES = ["index.html", "kaname-logo-kit.html"]
@@ -74,7 +74,7 @@ class LogoKitTest(unittest.TestCase):
         self.assertRegex(eye, r'<path[^>]*data-part="tagline"')
 
     def test_K1335_KIT_002_generator_reproduces_every_output(self) -> None:
-        """作り手を一時の置き場で流すと、kit の 13 枚・頁 2 枚・画面が読む形が版の物とバイトで同じ"""
+        """作り手を一時の置き場で流すと、kit の 14 枚・頁 2 枚・画面が読む形 2 つが版の物とバイトで同じ"""
         with tempfile.TemporaryDirectory() as d:
             kit = pathlib.Path(d) / "kit"
             kit.mkdir()
@@ -216,6 +216,64 @@ class LogoKitTest(unittest.TestCase):
         keys = re.findall(r"@keyframes\s+([\w-]+)", w)
         self.assertTrue(keys and all(k.startswith("k-brand-welcome-") for k in keys), keys)
         self.assertIn("--k-brand-welcome-cycle", w)
+
+    def test_K1335_KIT_012_app_icon_square_has_no_corners(self) -> None:
+        """角の無いアプリのアイコン（iOS のホーム画面用・K-1339 が読む）：紺の地の 120 の正方形で角丸が無く、中は app-icon.svg と同じ"""
+        sq = (KIT / "app-icon-square.svg").read_text(encoding="utf-8")
+        rd = (KIT / "app-icon.svg").read_text(encoding="utf-8")
+        self.assertIn('viewBox="0 0 120 120"', sq)
+        rect = re.search(r"<rect\b[^>]*/>", sq)
+        self.assertIsNotNone(rect, "地の rect が無い")
+        r = rect.group(0)
+        self.assertRegex(r, r'\bwidth="120"')
+        self.assertRegex(r, r'\bheight="120"')
+        self.assertRegex(r, r'(?i)\bfill="#22345C"')
+        self.assertNotRegex(r, r"\br[xy]=", "角丸（rx・ry）が在る")
+        self.assertNotRegex(r, r'\b[xy]="[1-9]', "地が全面でない")
+        inner = lambda t: t.split("/>", 1)[1] if "<rect" in t.split("/>", 1)[0] else t  # noqa: E731
+        self.assertEqual(inner(sq), inner(rd), "石の置き場が app-icon.svg と違う")
+
+    def test_K1335_KIT_013_shapes_module_names_and_forms(self) -> None:
+        """画面が読む形の名前と形（K-1336・K-1337・K-1338 が使う）：Stone は名前つき 5 つ・STONES は下・中・上・WORD は d・width・height・baseline・
+        VIEWBOX は symbol と lockupHorizontal の viewBox の字・WELCOME は welcome-animation.svg と同じ置き場"""
+        ts = SHAPES.read_text(encoding="utf-8")
+        self.assertRegex(ts, r"export type Stone = \{\s*readonly cx: number;\s*readonly cy: number;\s*readonly rx: number;\s*readonly ry: number;\s*readonly rotate: number;?\s*\}")
+        body = ts.split("export const STONES", 1)[1].split("];", 1)[0]
+        stones = re.findall(r"\{\s*cx:\s*([-\d.]+),\s*cy:\s*([-\d.]+),\s*rx:\s*([-\d.]+),\s*ry:\s*([-\d.]+),\s*rotate:\s*([-\d.]+)\s*\}", body)
+        self.assertEqual(len(stones), 3, "STONES は { cx, cy, rx, ry, rotate } の 3 つ")
+        cys = [float(x[1]) for x in stones]
+        self.assertEqual(cys, sorted(cys, reverse=True), "STONES は下・中・上の順（上がミント）")
+        word = re.search(r"export const WORD = \{([\s\S]*?)\}\s*as const", ts)
+        self.assertIsNotNone(word)
+        keys = re.findall(r"^\s*(\w+):", word.group(1), flags=re.M)
+        self.assertEqual(sorted(keys), ["baseline", "d", "height", "width"])
+        num = {k: float(re.search(rf"\b{k}:\s*([\d.]+)", word.group(1)).group(1)) for k in ("width", "height", "baseline")}
+        self.assertTrue(0 < num["baseline"] <= num["height"], "baseline は箱の上から基線までの長さ")
+        vb = re.search(r"export const VIEWBOX = \{\s*symbol:\s*\"([^\"]+)\",\s*lockupHorizontal:\s*\"([^\"]+)\"\s*\}", ts)
+        self.assertIsNotNone(vb, "VIEWBOX は { symbol, lockupHorizontal } の viewBox の字")
+        for v in vb.groups():
+            self.assertEqual(len(v.split()), 4, v)
+        wel = re.search(r"export const WELCOME = \{\s*viewBox:\s*\"([^\"]+)\",\s*stones:\s*\"([^\"]+)\",\s*word:\s*\"([^\"]+)\"\s*\}", ts)
+        self.assertIsNotNone(wel, "WELCOME は { viewBox, stones, word } の字")
+        anim = (KIT / "welcome-animation.svg").read_text(encoding="utf-8")
+        self.assertIn(f'viewBox="{wel.group(1)}"', anim)
+        self.assertIn(f'transform="{wel.group(2)}"', anim)
+        m = re.fullmatch(r"translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)", wel.group(3))
+        self.assertIsNotNone(m, "WELCOME.word は translate(x y) scale(s)")
+        x, y, sc = (float(v) for v in m.groups())
+        self.assertAlmostEqual(sc, 40 / 46, places=3)
+        self.assertAlmostEqual(x + num["width"] * sc / 2, 110, delta=0.05, msg="名前の真ん中が x=110 でない")
+        self.assertAlmostEqual(y + num["baseline"] * sc, 208, delta=0.05, msg="名前の基線が y=208 でない")
+
+    def test_K1335_KIT_014_token_names_for_parts(self) -> None:
+        """部品が読むトークンの名前（K-1336・K-1337・K-1338）：k-tokens.css の --k-c-brand-* と、1 巡の長さ --k-brand-welcome-cycle が下絵どおり 7.6 秒"""
+        css = TOKENS.read_text(encoding="utf-8")
+        want = {"--k-c-brand-logo-height": "28px", "--k-c-brand-logo-gap": "10px", "--k-c-brand-loading-width": "24px",
+                "--k-c-brand-loading-height": "24px", "--k-c-brand-welcome-height": "230px"}
+        for k, v in want.items():
+            self.assertRegex(css, rf"{re.escape(k)}:\s*{v};", k)
+        w = WELCOME_CSS.read_text(encoding="utf-8")
+        self.assertRegex(w, r":root\s*\{\s*--k-brand-welcome-cycle:\s*7\.6s;?\s*\}")
 
     def test_K1335_KIT_009_ci_wiring_and_pinned_parts(self) -> None:
         """G65 の置き場に 1 行。CI の部品に fonttools と brotli が版の固定で在る"""
