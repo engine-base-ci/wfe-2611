@@ -30,6 +30,8 @@ const TREE = 'aside[aria-label="ナレッジの木"]';
 const CARD = "article.k-f9-card";
 const EDIT = 'article[aria-label="ページを書いている"]';
 const DLG = ".k-dialog";
+// 読む形のカード。書いている形も同じ article.k-f9-card なので、「書き終えた（公開の口の答えが来た）」は書いている形を外して待つ（K-1375）
+const READ = `${CARD}:not([aria-label="ページを書いている"])`;
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
 const overflowX = (p: Page) =>
   p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -466,7 +468,7 @@ test("K691-UI-014 「このまま作る」：小窓が閉じ、公開の口 1 �
   const d = await openSimilar(page, x);
   await d.getByRole("button", { name: "このまま作る", exact: true }).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  await expect(page.locator(CARD)).toBeVisible();
+  await expect(page.locator(READ)).toBeVisible();
   expect(mk.count("publish")).toBe(1);
   expect(x.count("similar")).toBe(1);
   await expect(page.locator(".k-toast")).toContainText("ページを書き終えました");
@@ -493,7 +495,7 @@ test("K691-UI-016 似たページが 1 件も無いとき：小窓を出さず�
   const { mk, x } = await setup(page);
   await startWriting(page);
   await done(page).click();
-  await expect(page.locator(CARD)).toBeVisible();
+  await expect(page.locator(READ)).toBeVisible();
   expect(x.count("similar")).toBe(1);
   expect(mk.count("publish")).toBe(1);
   await expect(page.locator(DLG)).toHaveCount(0);
@@ -511,7 +513,7 @@ for (const [name, reply] of [
     x.script("similar", reply);
     await startWriting(page);
     await done(page).click();
-    await expect(page.locator(CARD)).toBeVisible();
+    await expect(page.locator(READ)).toBeVisible();
     // 知らせの置き場は外枠の 1 か所（K-466）。書き終えた知らせと並んで出るので文で探す（K692-UI-006 と同じ）
     await expect(
       page.locator(".k-toast", { hasText: "似たページを探せませんでした。このまま書き終えます。" }),
@@ -560,7 +562,7 @@ test("K691-UI-020 送る本文は頭の 500 字だけ（長い本文でも）・
   mk.pages.set(P_EXPENSE, ex);
   await startWriting(page);
   await done(page).click();
-  await expect(page.locator(CARD)).toBeVisible();
+  await expect(page.locator(READ)).toBeVisible();
   const b = x.calls[0]!.body;
   expect(Array.from(String(b["text"])).length).toBe(500);
   expect(b).not.toHaveProperty("desc");
@@ -579,7 +581,8 @@ test("K691-UI-021 二度押し：似たページを探す口の答えを止め�
   await done(page)
     .click({ force: true })
     .catch(() => undefined);
-  expect(x.count("similar")).toBe(1);
+  // 押せない形は押した時に付くので、探す口の頼みが着くのを待ってから数える（K-1375。2 回目が届かないことは答えの後の 1 回で見る）
+  await expect.poll(() => x.count("similar")).toBe(1);
   expect(mk.count("publish")).toBe(0);
   release();
   await expect(simDlg(page)).toBeVisible();

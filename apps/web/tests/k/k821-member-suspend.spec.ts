@@ -131,6 +131,7 @@ test("K821-UI-002 「一時的に止める」で確かめの小窓：題「鈴�
   await page.goto(`${PATH}?do=suspend`);
   await expect(stopDlg(page)).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+  await expect(stopDlg(page)).toBeVisible(); // do を消した後も開いたまま（K-1375）
 });
 
 test("K821-UI-003 止める：POST /members/<id>/suspend を体 {} で 1 回・確かめが閉じ・知らせ「鈴木 一郎 を一時的に止めました」・詳細を読み直して帯「一時的に止まっています」が出て「一時的に止める」が消え「戻す」が出る・メンバーの並びの読み直しの印を付ける", async ({
@@ -267,6 +268,8 @@ test("K821-UI-008 戻す：帯の「戻す」で確かめ「山口 健 さんを
   mk.set("getMember", () => ({ status: 200, body: detailBody(SUSP) }));
   await page.goto(`${PATH_S}?do=resume`);
   await expect(backDlg(page)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${PATH_S}$`));
+  await expect(backDlg(page)).toBeVisible(); // do を消した後も開いたまま（K-1375）
 });
 
 test("K821-UI-009 戻す側の失敗と取り直し：403 STEP_UP_REQUIRED → 取り直して 1 回だけやり直す／409 E-MEM-010（もう戻っている）→ 赤い箱と読み直し／503 → 赤い箱・確かめを閉じる／二度押しは口 1 回", async ({
