@@ -9915,14 +9915,6 @@
   },
   {
    "file": "apps/web/features/F1/sign-up/sign-up.css",
-   "selector": ".k-auth-card > .k-state[data-state=\"loading\"] .k-spin::before",
-   "prop": "border",
-   "value": "2px solid var(--k-line)",
-   "count": 1,
-   "reason": "K-261 の前からある生の値。その画面・部品のチケットがトークンにして台帳から消す"
-  },
-  {
-   "file": "apps/web/features/F1/sign-up/sign-up.css",
    "selector": ".k-auth-mark",
    "prop": "height",
    "value": "36px",
