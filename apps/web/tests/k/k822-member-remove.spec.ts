@@ -146,7 +146,7 @@ test("K822-UI-002 「ワークスペースから外す」（直に ?do=remove �
 }) => {
   const mk = await openAs(page);
   await open(page);
-  expect(mk.count("preview")).toBe(1);
+  await expect.poll(() => mk.count("preview")).toBe(1);
   expect(mk.last("preview")!.id).toBe(ID.suzuki);
   await expect(dlg(page)).toContainText("外すと入れなくなり、鈴木のAI も止まる");
   await expect(dlg(page)).toContainText("担当しているチケット 4 件の引き継ぎ先");
@@ -253,16 +253,16 @@ test("K822-UI-008 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await open(page);
   await goBtn(page).click();
   await expect(stepDlg(page)).toContainText("鈴木 一郎 をワークスペースから外す前に、本人か確かめます");
-  expect(mk.count("security")).toBe(1);
+  await expect.poll(() => mk.count("security")).toBe(1);
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(dlg(page)).toBeVisible();
   expect(mk.count("stepUp")).toBe(0);
   await goBtn(page).click();
   await passStepUp(page);
   await expect(page).toHaveURL(/\/members$/);
-  expect(mk.count("stepUp")).toBe(1);
-  expect(mk.count("remove")).toBe(2);
-  expect(mk.count("preview")).toBe(1);
+  await expect.poll(() => mk.count("stepUp")).toBe(1);
+  await expect.poll(() => mk.count("remove")).toBe(2);
+  await expect.poll(() => mk.count("preview")).toBe(1);
   expect(mk.of("remove")[0]!.body).toEqual(mk.of("remove")[1]!.body);
 });
 
@@ -342,7 +342,7 @@ test("K822-UI-012 担当が変わった（409 E-MEM-020）：下見を読み直�
   await expect(dlg(page).getByRole("alert")).toBeVisible();
   await expect(dlg(page).locator(".k-f10d-ticket")).toHaveCount(2);
   await expect(allSel(page)).toContainText("田中 美咲");
-  expect(mk.count("preview")).toBe(2);
+  await expect.poll(() => mk.count("preview")).toBe(2);
 });
 
 test("K822-UI-013 引き継ぎ先が選べなくなった：404 E-MEM-021（居なくなった）・409 E-MEM-022（止めた・外す本人・detail の名前）・409 E-MEM-023（閲覧のみ・detail の名前）→ 小窓の赤い箱（名前入り）・メンバーの並びを読み直して候補が新しくなる・小窓は閉じず中身は残る", async ({
@@ -363,7 +363,7 @@ test("K822-UI-013 引き継ぎ先が選べなくなった：404 E-MEM-021（居�
   }
   await expect(dlg(page).getByRole("alert")).toContainText("田中 美咲");
   await expect(dlg(page)).toBeVisible();
-  expect(mk.count("remove")).toBe(3);
+  await expect.poll(() => mk.count("remove")).toBe(3);
 });
 
 test("K822-UI-014 もう居ない（404 E-MEM-002・下見でも外す口でも）：小窓を閉じて「見つかりません」の画面。503・403（下見・外す）：下見が落ちたら小窓は開かず赤い箱「確かめられませんでした」・外す口が落ちたら小窓の赤い箱・押し直せる", async ({
@@ -383,7 +383,7 @@ test("K822-UI-014 もう居ない（404 E-MEM-002・下見でも外す口でも�
   removed(mk);
   await goBtn(page).click();
   await expect(page).toHaveURL(/\/members$/);
-  expect(mk.count("remove")).toBe(3);
+  await expect.poll(() => mk.count("remove")).toBe(3);
 });
 
 test("K822-UI-015 外す確かめの二度押し：答えを待つ間「本人確認して外す」は押せない・口は 1 回・「やめる」も押せない（途中でやめて二重にならない）", async ({
@@ -398,7 +398,7 @@ test("K822-UI-015 外す確かめの二度押し：答えを待つ間「本人�
   await goBtn(page).click({ force: true });
   release();
   await expect(page).toHaveURL(/\/members$/);
-  expect(mk.count("remove")).toBe(1);
+  await expect.poll(() => mk.count("remove")).toBe(1);
 });
 
 test("K822-UI-016 自分を開いたとき：「ワークスペースから外す」は aria-disabled（title「自分は外せません。抜けるのは自分の設定から」）・?do=remove でも開かない・下見も外す口も 0 回。やめる・Esc：口 0 回・焦点は「ワークスペースから外す」に戻る", async ({

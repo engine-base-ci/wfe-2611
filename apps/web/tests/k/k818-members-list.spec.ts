@@ -133,7 +133,7 @@ test("K818-UI-002 /members を開くと並びの口を 1 回だけ読む（Stric
   page,
 }) => {
   const mk = await openList(page);
-  expect(mk.count("members")).toBe(1);
+  await expect.poll(() => mk.count("members")).toBe(1);
   await expect(
     page.getByRole("navigation", { name: "メニュー", exact: true }).getByRole("link", { name: "ワークスペースの管理" }),
   ).toHaveAttribute("aria-current", "page");
@@ -219,7 +219,7 @@ test("K818-UI-007 役割を変える：鈴木をマネージャーに → update
   expect(mk.of("role")).toHaveLength(1);
   expect(mk.last("role")!.id).toBe(ID.suzuki);
   expect(mk.last("role")!.body).toEqual({ role_key: "manager", scope_id: ID.EG });
-  expect(mk.count("members")).toBe(2);
+  await expect.poll(() => mk.count("members")).toBe(2);
 });
 
 test("K818-UI-008 管理者にする：体は { role_key: admin }（scope_id を送らない・会社全体の管理者）。管理者の人をメンバーに下げるときは、その行のグループ scope_id を付ける", async ({
@@ -271,10 +271,10 @@ test("K818-UI-011 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await roleBtn(page, "営業", "鈴木 一郎").click();
   await pick(page, /マネージャー/);
   await expect(stepDlg(page)).toContainText("鈴木 一郎の役割を「メンバー」から「マネージャー」に変えます");
-  expect(mk.count("security")).toBe(1);
+  await expect.poll(() => mk.count("security")).toBe(1);
   await passStepUp(page);
   await expect(toast(page)).toContainText("マネージャー にしました");
-  expect(mk.count("stepUp")).toBe(1);
+  await expect.poll(() => mk.count("stepUp")).toBe(1);
   expect(mk.of("role").map((c) => c.body)).toEqual([
     { role_key: "manager", scope_id: ID.EG },
     { role_key: "manager", scope_id: ID.EG },
@@ -291,7 +291,7 @@ test("K818-UI-012 取り直しを「やめる」：stepUp 0 回・updateMemberRo
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(stepDlg(page)).toHaveCount(0);
   expect(mk.count("stepUp")).toBe(0);
-  expect(mk.count("role")).toBe(1);
+  await expect.poll(() => mk.count("role")).toBe(1);
   await expect(roleBtn(page, "営業", "鈴木 一郎")).toContainText("メンバー");
   await expect(toast(page)).toHaveCount(0);
 });
@@ -309,7 +309,7 @@ test("K818-UI-013 最後の管理者（409 E-MEM-004）：上に赤い箱「役�
     "佐藤 花子は、いまの管理者の最後の 1 人です。先にほかの人を管理者にしてから、変えてください",
   );
   await expect(roleBtn(page, "営業", "佐藤 花子")).toContainText("マネージャー");
-  expect(mk.count("role")).toBe(1);
+  await expect.poll(() => mk.count("role")).toBe(1);
 });
 
 test("K818-UI-014 失敗の出し分け：404 E-MEM-002（もう居ない）→ 赤い箱と並びの読み直し／404 E-MEM-006・409 E-MEM-007（グループが変わった）→ 赤い箱と読み直し／403（権限を外した直後・別のタブで）→ 赤い箱で役割は前のまま／409 E-MEM-003（自分）→ 赤い箱／503 → 赤い箱で並びは前のまま・押し直せる", async ({
@@ -358,7 +358,7 @@ test("K818-UI-015 二度押し：答えを待つ間に別の役割を選んで�
   await roleBtn(page, "営業", "鈴木 一郎").click({ force: true });
   release();
   await expect(toast(page)).toBeVisible();
-  expect(mk.count("role")).toBe(1);
+  await expect.poll(() => mk.count("role")).toBe(1);
 });
 
 // ---------------------------------------------------------------- 行の「⋯」
@@ -460,7 +460,7 @@ test("K818-UI-020 読めない（503）：「メンバーを読み込めませ�
   await expect(page.getByRole("button", { name: "＋ 招く", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(page.locator(".k-f10m-group")).toHaveCount(3);
-  expect(mk.count("members")).toBe(2);
+  await expect.poll(() => mk.count("members")).toBe(2);
 });
 
 test("K818-UI-021 幅 320・375・768・1024・1440：横のはみ出し 0（数値）・役割のメニューと「⋯」のメニューを開いても 0。幅 375 は最後に使った日が名前の下の 2 行目に出る", async ({
@@ -496,5 +496,5 @@ test("K818-UI-022 キーボード：役割の ▾ に Tab で入って Enter で
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await expect(toast(page)).toBeVisible();
-  expect(mk.count("role")).toBe(1);
+  await expect.poll(() => mk.count("role")).toBe(1);
 });

@@ -226,7 +226,7 @@ test("K806-UI-002 入口：各グループの見出しに「直す」・頭に�
   await expect(d.getByRole("combobox", { name: "マネージャー", exact: true })).toContainText("佐藤 花子");
   await expect(d.getByRole("radio", { name: "青緑", exact: true })).toBeChecked();
   await expect(d).toContainText("メンバー 4 人は、メンバーの画面で足す・外す");
-  expect(mk.count("scopes")).toBe(1);
+  await expect.poll(() => mk.count("scopes")).toBe(1);
   expect(mk.count("updateScope")).toBe(0);
 });
 
@@ -243,7 +243,7 @@ test("K806-UI-003 直して保存：名前だけ直すと体は { name }（変�
   await expect(d).toHaveCount(0);
   expect(mk.last("updateScope")!.id).toBe(ID.EG);
   expect(mk.last("updateScope")!.body).toEqual({ name: "営業企画" });
-  expect(mk.count("members")).toBe(2);
+  await expect.poll(() => mk.count("members")).toBe(2);
   await editBtn(page, "受託開発").click();
   await d.getByRole("radio", { name: "朱", exact: true }).click();
   await pick(page, d.getByRole("combobox", { name: "マネージャー", exact: true }), "高本 聖斗");
@@ -327,7 +327,7 @@ test("K806-UI-007 失敗の出し分け：404 E-GRP-002（もう無い）→ 小
   await expect(d).toHaveCount(0);
   await expect(page.locator(".k-callout").first()).toBeVisible();
   await expect.poll(() => mk.count("members")).toBe(2);
-  expect(mk.count("updateScope")).toBe(6);
+  await expect.poll(() => mk.count("updateScope")).toBe(6);
 });
 
 test("K806-UI-008 二度押し：答えを待つ間「保存する」は押せない・口は 1 回", async ({ page }) => {
@@ -341,7 +341,7 @@ test("K806-UI-008 二度押し：答えを待つ間「保存する」は押せ�
   await save(d).click({ force: true });
   release();
   await expect(d).toHaveCount(0);
-  expect(mk.count("updateScope")).toBe(1);
+  await expect.poll(() => mk.count("updateScope")).toBe(1);
 });
 
 // ---------------------------------------------------------------- 並びを替える
@@ -397,7 +397,7 @@ test("K806-UI-011 並びの保存の途中で落ちた（2 つ目が 503）：�
   mk.queue("updateScope", ok({}), err(503, "E-PAGE-003"));
   await save(d).click();
   await expect(notice(d)).toBeVisible();
-  expect(mk.count("updateScope")).toBe(2);
+  await expect.poll(() => mk.count("updateScope")).toBe(2);
   await expect.poll(() => mk.count("scopes")).toBeGreaterThanOrEqual(2);
   await expect(d).toBeVisible();
 });
@@ -555,7 +555,7 @@ test("K806-UI-018 層の一覧が読めない（listLayers 503）：足す小窓
     "＋ 層を足す",
     "層の名前と並びを直す",
   ]);
-  expect(mk.count("layers")).toBe(2);
+  await expect.poll(() => mk.count("layers")).toBe(2);
 });
 
 test("K806-UI-019 並びの対象：listScopes に営業の下の深いグループ（上のグループが営業）が在っても、並びの小窓は営業・受託開発・経理の 3 つだけ・深いグループは出ない・保存しても深いグループに updateScope を送らない", async ({
@@ -572,7 +572,7 @@ test("K806-UI-019 並びの対象：listScopes に営業の下の深いグルー
   await save(d).click();
   await expect(d).toHaveCount(0);
   expect(mk.calls.filter((c) => c.op === "updateScope").map((c) => c.id)).not.toContain(DEEP);
-  expect(mk.count("updateScope")).toBeGreaterThanOrEqual(1);
+  await expect.poll(() => mk.count("updateScope")).toBeGreaterThanOrEqual(1);
 });
 
 test("K806-UI-020 並びの対象は会社のいちばん上のグループの子だけ：listScopes の先頭に会社のいちばん上のグループ（上が空）が在っても、並びの小窓は営業・受託開発・経理の 3 つだけ・いちばん上は出ない（上へ・下へも無い）・保存してもいちばん上に updateScope を送らない", async ({
