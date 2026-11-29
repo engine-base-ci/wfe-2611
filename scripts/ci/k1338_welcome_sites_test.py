@@ -58,7 +58,7 @@ class WelcomeSitesTest(unittest.TestCase):
         self.assertTrue(specs)
         self.assertLessEqual(specs, ALLOWED, specs - ALLOWED)
         self.assertNotRegex(t, r"\bcall\(|\bfetch\(")
-        for w in ("k-welcome", "k-welcome-setup", "frameOf", "SHELL_KEY"):
+        for w in ("k-welcome", "k-welcome-setup", "frameOf", "SHELL_KEY", "/mfa-setup"):
             self.assertIn(w, t, w)
         self.assertRegex(t, r"animationiteration|onAnimationIteration")
         for bad in ("localStorage", "sessionStorage", "devClient", "KANAME_DEV_PAGES"):

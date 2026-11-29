@@ -119,32 +119,82 @@ test("K1341-UI-007 表に無い道 /help：外枠は 1 つ（上の帯 1・左�
   expect(bars).toBe(menus);
 });
 
-test("K1341-UI-008 登録の直後の 2 段階を付けさせる形（mfa_pending）の /mfa-setup：左のメニューと上の帯が 0・getShell を呼ばない", async ({ page }) => {
+const FORCED = { has_password: true, passkeys: [], two_factor: false, two_factor_required: true, mfa_pending: true };
+const NORMAL = { has_password: true, passkeys: [], two_factor: true, two_factor_required: false, mfa_pending: false };
+/** 安全の口（GET /api/v1/me/security）を答え、読んだ数を数える */
+async function mockSecurity(page: Page, data: Record<string, unknown>) {
+  const m = { reads: 0 };
+  await page.route(/\/api\/v1\/me\/security$/, (r) => {
+    if (r.request().method() !== "GET") return r.fallback();
+    m.reads += 1;
+    return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data, meta: {} }) });
+  });
+  return m;
+}
+
+test("K1341-UI-008 登録の直後の 2 段階を付けさせる形（mfa_pending）の /mfa-setup：2 段階の形だと分かった後は、左のメニューと上の帯が 0", async ({ page }) => {
   await mockList(page);
-  const m = await mockShell(page);
-  await page.route(/\/api\/v1\/me\/security$/, (r) =>
-    r.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        data: { has_password: true, passkeys: [], two_factor: false, two_factor_required: true, mfa_pending: true },
-        meta: {},
-      }),
-    }),
-  );
+  await mockShell(page);
+  await mockSecurity(page, FORCED);
   await open(page, "/mfa-setup");
   await expect(page.locator("h1").first()).toBeVisible();
   await expect(page.locator(MENU)).toHaveCount(0);
   await expect(page.locator(BAR)).toHaveCount(0);
-  expect(pathsOf(m).filter((p) => p === "/api/v1/shell").length).toBe(0);
 });
 
-test("K1341-UI-009 ゲスト（外枠の口の答えの role_id が requester）の /tickets：答えの後、左のメニューと上の帯が 0・main が 1 つ", async ({ page }) => {
+test("K1341-UI-009 ゲスト（requester）の /tickets：今の形のまま外枠が出て（左のメニュー 1・上の帯 1）、役の答えの前と後で同じ要素", async ({ page }) => {
   await mockList(page);
-  await mockShell(page, { roleId: "requester" });
+  await mockShell(page);
+  let answer: () => void = () => {};
+  await page.route(/\/api\/auth-ext\/me$/, (r) =>
+    new Promise<void>((res) => {
+      answer = () =>
+        res(
+          r.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ data: { member_id: "g1", tenant_id: "t1", role_id: "requester", display_name: "ゲスト", scope_id: null } }),
+          }),
+        );
+    }),
+  );
+  const me = page.waitForResponse(/\/api\/auth-ext\/me$/);
   await open(page, "/tickets");
-  await expect(page.locator("main").first()).toBeAttached();
+  await expect(page.locator(MENU)).toBeVisible();
+  await mark(page);
+  answer();
+  await me;
+  await expect(page.locator(MENU)).toHaveCount(1);
+  await expect(page.locator(BAR)).toHaveCount(1);
+  expect(await kept(page)).toEqual({ menu: true, bar: true, miss: 0 });
+});
+
+test("K1341-UI-010 /mfa-setup（ふつうの形）→ 自分の設定の［預けたログイン情報］：左のメニューと上の帯は同じ要素のまま・無かった回 0", async ({ page }) => {
+  await mockList(page);
+  await mockShell(page);
+  await mockSecurity(page, NORMAL);
+  await page.route(/\/api\/auth-ext\/setup-state$/, (r) =>
+    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: { step: 6, total: 6 } }) }),
+  );
+  await open(page, "/mfa-setup");
+  await expect(page.locator("#security-title")).toBeVisible();
+  await expect(page.locator(MENU)).toBeVisible();
+  await mark(page);
+  await page.getByRole("link", { name: "預けたログイン情報", exact: true }).click();
+  await page.waitForURL((u) => u.pathname === "/settings/credentials");
+  await expect(page.locator(MENU)).toBeVisible();
+  expect(await kept(page)).toEqual({ menu: true, bar: true, miss: 0 });
+});
+
+test("K1341-UI-011 2 段階を付けさせる形の /mfa-setup で外枠なしに替わっても、描き直しが続かない（安全の口の読みは 2 回以下・2 段階の形が出たまま）", async ({ page }) => {
+  await mockList(page);
+  await mockShell(page);
+  const sec = await mockSecurity(page, FORCED);
+  await open(page, "/mfa-setup");
+  await expect(page.locator("h1").first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await expect(page.locator(MENU)).toHaveCount(0);
-  await expect(page.locator(BAR)).toHaveCount(0);
-  await expect(page.locator("main")).toHaveCount(1);
+  await expect(page.locator("h1").first()).toBeVisible();
+  expect(sec.reads).toBeGreaterThanOrEqual(1);
+  expect(sec.reads).toBeLessThanOrEqual(2);
 });

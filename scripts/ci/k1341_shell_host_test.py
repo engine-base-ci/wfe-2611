@@ -15,7 +15,7 @@ WEB = ROOT / "apps" / "web"
 APP = WEB / "app"
 HOST = WEB / "features" / "F4" / "create-ticket" / "shell-host.tsx"
 FRAMES = WEB / "features" / "F4" / "create-ticket" / "shell-frames.ts"
-# 部品のファイル → 受け持つ道と表の screen（チケットの表の写し。security-screen は表に入れない＝空）
+# 部品のファイル → 受け持つ道と表の screen（チケットの表の写し）
 OWNS: dict[str, list[tuple[str, str]]] = {
     "features/F4/create-ticket/tickets-page.tsx": [("/tickets", "tickets")],
     "features/F4/create-ticket/ticket-detail.tsx": [("/tickets/:id", "tickets")],
@@ -25,7 +25,7 @@ OWNS: dict[str, list[tuple[str, str]]] = {
     "features/F5/room/room-frame.tsx": [("/ai", "ai-activity"), ("/ai/done", "ai-activity"), ("/ai/talk", "clone-chat")],
     "features/F3/connect-pc/pc-frame.tsx": [("/setup/bridge", "bridge-setup")],
     "features/F3/credentials/credentials-screen.tsx": [("/settings/credentials", "credentials")],
-    "features/F1/security/security-screen.tsx": [],
+    "features/F1/security/security-screen.tsx": [("/mfa-setup", "mfa-setup")],
     "features/F9/knowledge/knowledge-page.tsx": [("/knowledge", "knowledge"), ("/knowledge/:id", "knowledge")],
     "features/F9/settings/settings-page.tsx": [("/workspace/ticket-settings", "masters")],
 }
@@ -67,13 +67,13 @@ class ShellHostTest(unittest.TestCase):
         self.assertEqual(others, [])
 
     def test_K1341_SITE_003_frames_match_pages(self) -> None:
-        """表の道はどれも頁が在る。部品ごとに受け持つ道の screen が、表とも部品の ShellFrame の字（在れば）とも同じ。/mfa-setup は表に無い"""
+        """表の道はどれも頁が在る。部品ごとに受け持つ道の screen が、表とも部品の ShellFrame の字（在れば）とも同じ。この葉の組は 13"""
         table = dict(frames())
         self.assertEqual(len(frames()), len(table), "同じ道が 2 回在る")
         pages = {route_of(p) for p in APP.rglob("page.tsx") if "(dev)" not in p.parts}
         for route in table:
             self.assertIn(route, pages, f"道の表の {route} に頁が無い")
-        self.assertNotIn("/mfa-setup", table)
+        self.assertGreaterEqual(len(table), 13)   # この葉の 13 組（K-1342 が足すと増える。何も読まずに緑にしない）
         for rel, owns in OWNS.items():
             s = strip_comments((WEB / rel).read_text(encoding="utf-8"))
             lits = set(re.findall(r'<ShellFrame[^>]*?\sscreen="([a-z-]+)"', s, flags=re.S))
@@ -83,7 +83,8 @@ class ShellHostTest(unittest.TestCase):
                     self.assertIn(screen, lits, f"{rel} の ShellFrame の screen が {route} の {screen} でない")
 
     def test_K1341_SITE_004_host_uses_pathname_and_skips_unknown_routes(self) -> None:
-        """ShellHost は usePathname と frameOf を使い、表に無い道では children だけを返す"""
+        """ShellHost は usePathname と frameOf を使い、表に無い道では children だけを返す。外枠なしを伝える NoShell を持ち、役（requester）を見ない。
+        安全の画面は 2 段階を付けさせる形（forced）のときだけ NoShell で外枠なしを伝える"""
         s = strip_comments(HOST.read_text(encoding="utf-8"))
         self.assertIn("usePathname", s)
         self.assertIn("frameOf", s)
@@ -91,6 +92,11 @@ class ShellHostTest(unittest.TestCase):
         self.assertRegex(s, r"export function ShellFrame\b")
         self.assertRegex(s, r"(=== null|!frame)")
         self.assertRegex(s, r"<TicketShell\b")
+        self.assertRegex(s, r"export function NoShell\b")
+        self.assertNotIn("requester", s)
+        self.assertNotIn("isGuest", s)
+        sec = strip_comments((WEB / "features/F1/security/security-screen.tsx").read_text(encoding="utf-8"))
+        self.assertRegex(sec, r"if \(forced\)[\s\S]{0,80}<NoShell\b")
 
     def test_K1341_SITE_005_ci_wiring(self) -> None:
         """G65 の置き場に 1 行"""

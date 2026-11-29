@@ -38,17 +38,22 @@ class ShellHostRestTest(unittest.TestCase):
         self.assertFalse([r for r in routes if r == "/help" or r.startswith("/ops")], routes)
 
     def test_K1342_SITE_003_every_route_has_page_and_count(self) -> None:
-        """道の表のどの道にも頁が在り、組の数は 26（K-1341 の 12＋この葉の 14）"""
+        """道の表のどの道にも頁が在り、組の数は 27（K-1341 の 13＋この葉の 14）"""
         rows = host.frames()
         pages = {host.route_of(p) for p in host.APP.rglob("page.tsx") if "(dev)" not in p.parts}
         for r, _ in rows:
             self.assertIn(r, pages, r)
-        self.assertEqual(len(rows), 26, rows)
+        self.assertEqual(len(rows), 27, rows)
 
     def test_K1342_SITE_004_ci_wiring(self) -> None:
         """G65 の置き場に 1 行"""
         g = ROOT / "scripts" / "ci" / "g65.d" / "K-1342.txt"
         self.assertEqual(g.read_text(encoding="utf-8").strip().splitlines(), ["python3 scripts/ci/k1342_shell_host_rest_test.py"])
+
+    def test_K1342_SITE_005_guest_members_page_says_no_shell(self) -> None:
+        """members-page のゲストの分かれ道は NoShell で外枠なしを伝える"""
+        s = host.strip_comments((FEATURES / "F10" / "invite" / "members-page.tsx").read_text(encoding="utf-8"))
+        self.assertRegex(s, r"if \(isGuest\)\s*return\s*<NoShell\b")
 
 
 if __name__ == "__main__":
