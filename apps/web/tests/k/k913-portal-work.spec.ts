@@ -376,7 +376,7 @@ test("K913-UI-013 読み込み中は文だけ・読めない（503）はもう�
   await expect(retry.first()).toBeVisible();
   await retry.first().click();
   await expect(title(page)).toBeVisible();
-  expect(gets(w2)).toHaveLength(2);
+  await expect.poll(() => gets(w2).length).toBe(2);
 });
 
 test("K913-UI-014 「← 戻る」で /portal へ移る", async ({ page }) => {

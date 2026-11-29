@@ -231,7 +231,7 @@ test("K844-UI-010 閉じて開き直しても getMe は 1 回のまま", async (
   await page.keyboard.press("Escape");
   await meBtn(page).click();
   await expect(menu(page)).toContainText("株式会社ENGINE BASE ・ 営業");
-  expect(mk.count("me")).toBe(1);
+  await expect.poll(() => mk.count("me")).toBe(1);
 });
 
 test("K844-UI-011 getMe が 503：箱は開き、名前は外枠の名前・2 行目は出さない・ログアウトは使える", async ({ page }) => {

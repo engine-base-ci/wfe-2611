@@ -246,7 +246,7 @@ test("K368-UI-003 「Bridge 専用のブラウザ」を押す：PATCH /api/v1/br
   await expect(radio(page, "dedicated")).toBeChecked();
   await page.reload();
   await expect(radio(page, "dedicated")).toBeChecked();
-  expect(m.patches).toHaveLength(1);
+  await expect.poll(() => m.patches.length).toBe(1);
 });
 
 test("K368-UI-004 今と同じ値（自分の Chrome）を押す：口を呼ばない（次の一覧の読みの後も PATCH 0 回・知らせも出ない）", async ({
@@ -306,7 +306,7 @@ test("K368-UI-007 ログインが切れた（選ぶ口が 401・確かめる口�
   await open(page);
   await checkBtn(page).click();
   await expect(page).toHaveURL(/\/login\?next=%2Fsetup%2Fbridge$/);
-  expect(m.checks).toHaveLength(1);
+  await expect.poll(() => m.checks.length).toBe(1);
 });
 
 test("K368-UI-008 もう外した PC（ほかのタブで外した・選ぶ口も確かめる口も 404）：行に赤い知らせで E-PAGE-001 の文。次の一覧の読みで行が消える", async ({

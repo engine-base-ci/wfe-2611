@@ -237,7 +237,7 @@ for (const [name, reply, code, reread] of [
     await expect(card(page, T1)).toHaveCount(1);
     await card(page, T1).getByRole("button", { name: "承認する", exact: true }).click();
     await expect(card(page, T1)).toHaveCount(0);
-    expect(ap.count("approve")).toBe(2);
+    await expect.poll(() => ap.count("approve")).toBe(2);
   });
 
 // ---------------------------------------------------------------- 断る
@@ -317,7 +317,7 @@ for (const [name, reply, code, kind] of [
     expect(ap.count("list")).toBe(1);
     await c.getByRole("button", { name: "断る", exact: true }).click();
     await expect(card(page, T1)).toHaveCount(0);
-    expect(ap.count("decline")).toBe(2);
+    await expect.poll(() => ap.count("decline")).toBe(2);
   });
 
 test("K694-UI-012 二度押し：承認する・断るの答えを止めた間に 2 回押しても口は 1 回・その頼みのボタンは押せず、ほかの頼みのボタンは押せる", async ({

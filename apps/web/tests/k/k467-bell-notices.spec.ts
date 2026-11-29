@@ -174,7 +174,7 @@ test("K467-UI-003 開け閉め：Esc・外を押す・鈴をもう一度で閉�
   await openBell(page);
   await bell(page).click();
   await expect(panel(page)).toHaveCount(0);
-  expect(n.lists).toHaveLength(3);
+  await expect.poll(() => n.lists.length).toBe(3);
 });
 
 test("K467-UI-004 行（行き先あり）を押すと既読の口（PATCH { read: true }）を 1 回呼んで、そのチケットの詳細（/tickets/<id>）へ移る。別の行に触らない", async ({

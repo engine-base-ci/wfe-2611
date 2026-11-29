@@ -252,7 +252,7 @@ test.describe("K-1019 帯と小窓の動き", () => {
     m.pwned.ack = () => "abort";
     await ackBtn(page, "山田工務店", "山田 健二").click();
     await expect(dialog(page).getByRole("alert")).toBeVisible();
-    expect(m.pwned.acks).toEqual([uid(901), uid(901)]);
+    await expect.poll(() => m.pwned.acks).toEqual([uid(901), uid(901)]);
   });
 
   test("K1019-UI-008 一覧が読めない（503）：小窓の本文は読めなかった旨（E-PAGE-007）と「もう一度」。押すと読み直して 3 行が出る", async ({

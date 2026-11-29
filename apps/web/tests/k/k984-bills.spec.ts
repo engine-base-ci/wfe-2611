@@ -310,7 +310,9 @@ test.describe("K-984 入金を記録", () => {
     const d = dialog(page, "入金を記録");
     await d.getByRole("button", { name: "11/05 の ¥10,000 の入金を取り消す", exact: true }).click();
     await expect(d.getByRole("button", { name: "取り消し済み", exact: true })).toHaveAttribute("aria-disabled", "true");
-    expect(m.bodies.pay).toEqual([{ amount: 10_000, paid_on: "2026-11-09", reverses_payment_id: pay.id }]);
+    await expect
+      .poll(() => m.bodies.pay)
+      .toEqual([{ amount: 10_000, paid_on: "2026-11-09", reverses_payment_id: pay.id }]);
     // 小窓が開いている間は後ろが読み上げから外れる（role で探せない）。表の行は要素で探す
     await expect(page.locator("tbody tr").filter({ hasText: mina.workspace.name })).not.toContainText("¥10,000");
   });
