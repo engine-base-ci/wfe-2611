@@ -11,6 +11,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import { API, admin } from "../_lib/api";
 import { answered, esc, makeTicket, tagOf } from "../_lib/f4-flow";
 import { AI, approvalsOf, runsOf, workOf, type Job, type PcWork } from "../_lib/f5-flow";
@@ -25,7 +26,7 @@ test.beforeAll(() => box.open());
 test.afterAll(() => box.close());
 test.describe.configure({ timeout: 150_000 });
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context, 99);
 });
 const pcs: TestPc[] = [];

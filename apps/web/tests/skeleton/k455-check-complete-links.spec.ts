@@ -8,6 +8,7 @@
 //   ★期限の「来週の月曜」は押した日から数えて 1〜7 日後の月曜。日付は固定せず、DB の値が月曜で今日より後・7 日以内かで見る。
 //   ★組の葉が全部入った後に初めて流れる（この葉の CI だけがこの試験を選ぶ）。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Page } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import { API, admin, signupViaApi } from "../_lib/api";
 import {
   COMPLETE_RE,
@@ -81,7 +82,7 @@ test.beforeAll(() => box.open());
 test.afterAll(() => box.close());
 test.describe.configure({ timeout: 150_000 });
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context, 71);
 });
 /** 立てた試験の PC は筋の終わりに必ず閉じる（自分で立てた分だけ） */
