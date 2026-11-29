@@ -61305,7 +61305,9 @@
    "canvas": [],
    "canvas_none": "見た目を変えない（焦点と打つ所の時点だけ）。正の絵の組は持たない",
    "apis": [],
-   "affects": [],
+   "affects": [
+    "@kaname/web"
+   ],
    "ci_wide": [
     "ci"
    ],
