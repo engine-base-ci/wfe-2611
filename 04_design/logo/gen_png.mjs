@@ -10,7 +10,8 @@
 //     作り手・元・出来上がりが控えと全部合う回は、何も書かず Chromium も読まずに終わる（Chromium の描き方で PNG のバイトが台ごとに揺れるので作り直さない）
 //   描く道具：@playwright/test の Chromium（SVG を file: で開いて写す・ネットを読まない・字は kit で線なので書体が要らない）。
 //     読む所の順：環境変数 KANAME_PLAYWRIGHT_FROM（package.json の在る置き場）だけ → 根の apps/web → 主の作業場所の apps/web
-//     作り直しが要るのに読めなければ、何も書かずに 1 で終わる。書くのは全部を描き終えてから
+//     同梱の Chromium が起こせなければ台の Google Chrome（channel chrome）で描く。作り直しが要るのにどちらも使えなければ、何も書かずに 1 で終わる。
+//     書くのは全部を描き終えてから
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -126,10 +127,25 @@ async function render(page, svgPath, width, height, clear) {
   return page.screenshot({ omitBackground: clear, clip: { x: 0, y: 0, width, height } });
 }
 
+/** 同梱の Chromium を起こす。起こせない（台の像の版が @playwright/test と合わない等）なら、台に入れた Google Chrome（channel chrome・
+ *  scripts/ci/runner_tools.json）で起こす。どちらも起こせなければ両方の訳を持って落ちる */
+async function launch(chromium) {
+  try {
+    return await chromium.launch();
+  } catch (first) {
+    try {
+      return await chromium.launch({ channel: "chrome" });
+    } catch (second) {
+      const line = (e) => (e instanceof Error ? e.message.split("\n")[0] : String(e));
+      throw new Error(`同梱の Chromium：${line(first)} ／ Google Chrome：${line(second)}`);
+    }
+  }
+}
+
 /** 7 つを全部メモリの上で作る（書くのは全部そろってから） */
 async function build(chromium, dirs) {
   const files = new Map();
-  const browser = await chromium.launch();
+  const browser = await launch(chromium);
   try {
     const page = await browser.newPage({ deviceScaleFactor: 1 });
     const drawn = new Map();
