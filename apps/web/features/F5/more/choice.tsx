@@ -15,11 +15,10 @@ interface Props {
 }
 
 export function Choice({ kind, checked, name, children, className }: Props) {
-  const cls = className ? `k-more-choice ${className}` : "k-more-choice";
   return kind === "radio" ? (
     <Radio
       size="sm"
-      className={cls}
+      className={className ? `k-more-choice ${className}` : "k-more-choice"}
       data-choice="f5-more-choice"
       {...(name ? { name } : {})}
       checked={checked}
@@ -30,7 +29,7 @@ export function Choice({ kind, checked, name, children, className }: Props) {
   ) : (
     <Checkbox
       size="sm"
-      className={cls}
+      className={className ? `k-more-choice ${className}` : "k-more-choice"}
       data-choice="f5-more-choice"
       {...(name ? { name } : {})}
       checked={checked}
