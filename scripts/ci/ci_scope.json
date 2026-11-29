@@ -7286,6 +7286,124 @@
    "tests": [
     "apps/web/tests/k/k1315-choice-bridge.spec.ts"
    ]
+  },
+  {
+   "paths": [
+    "04_design/logo/**",
+    "04_design/DESIGN-kaname.md",
+    "apps/web/components/k/brand-shapes.generated.ts",
+    "apps/web/styles/brand-welcome.generated.css",
+    "pnpm-lock.yaml"
+   ],
+   "tests": [
+    "scripts/ci/k1335_logo_kit_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/components/k/brand.tsx",
+    "apps/web/components/k/brand.css",
+    "apps/web/components/k/brand-shapes.generated.ts",
+    "apps/web/features/F1/sign-up/frame.tsx",
+    "apps/web/features/F12/ops/**",
+    "apps/web/components/k/ops-shell.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1336-logo.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/components/k/brand-loading.tsx",
+    "apps/web/components/k/brand-loading.css",
+    "apps/web/components/k/states.tsx",
+    "apps/web/features/F1/sign-up/sign-up.css"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1337-loading.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/components/k/brand-welcome.tsx",
+    "apps/web/components/k/brand-welcome.css",
+    "apps/web/styles/brand-welcome.generated.css",
+    "apps/web/components/providers.tsx",
+    "apps/web/features/F4/create-ticket/shell-frames.ts",
+    "apps/web/tests/_lib/welcome-seen.ts",
+    "apps/web/playwright.config.ts"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1338-welcome.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "04_design/logo/kit/**",
+    "04_design/logo/gen_png.mjs",
+    "04_design/logo/png-sources.json",
+    "apps/web/app/icon.svg",
+    "apps/web/app/*.png",
+    "apps/web/app/favicon.ico",
+    "apps/web/app/*.alt.txt",
+    "apps/web/app/layout.tsx",
+    "scripts/ci/generated.json",
+    "ticket-flow.yaml"
+   ],
+   "tests": [
+    "scripts/ci/k1339_icons_test.py",
+    "apps/web/tests/k/k1339-head-icons.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/components/k/shell.tsx",
+    "apps/web/components/k/ops-shell.tsx",
+    "apps/web/components/k/me-sub.tsx",
+    "apps/web/features/F10/invite/views.tsx",
+    "apps/web/features/F10/account/menu.tsx",
+    "apps/web/features/F12/ops/ops-frame.tsx",
+    "apps/web/features/F4/create-ticket/ticket-shell.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1340-shell-links.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/shell-host.tsx",
+    "apps/web/features/F4/create-ticket/shell-frames.ts",
+    "apps/web/features/F4/create-ticket/ticket-shell.tsx",
+    "apps/web/app/layout.tsx",
+    "apps/web/components/wizard/require-setup.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1341-shell-host.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F4/create-ticket/shell-frames.ts",
+    "apps/web/features/F10/**",
+    "apps/web/features/F11/requests/**",
+    "apps/web/features/F12/help/**",
+    "apps/web/features/F12/billing/**"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1342-shell-host-rest.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "scripts/ci/canvas_field_gate.py",
+    "scripts/ci/g65.d/K-1355.txt",
+    "05_flow/build_testplan.py",
+    ".github/workflows/v3-gate.yml",
+    "ticket-flow.yaml"
+   ],
+   "tests": [
+    "scripts/ci/k1355_canvas_derive_test.py"
+   ]
   }
  ],
  "reads_ok": {
@@ -7716,7 +7834,21 @@
   "apps/web/tests/k/k1312-choice-f8-f9.spec.ts": "受け持ちのファイル（F8 の渡す・f8 の置き場と F9 の手順・設定）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と突き合わせの組を開いて測る（K-1312）",
   "apps/web/tests/k/k1313-choice-f10.spec.ts": "受け持ちのファイル（F10 の menu・notify・profile・dialog-remove・group-dialogs と groups.css）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と突き合わせの組を開いて印と字のずれを測る（K-1313）",
   "apps/web/tests/k/k1314-choice-f11-f12.spec.ts": "受け持ちのファイル（F11 の requests・share と F12 の help・ops・ops2 の 8 ファイル・消した choice.css の在る無し）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と開発用の頁 /dev/k/choice-ops・/dev/k/choice-notice を開いて印と字のずれを測る（K-1314）",
-  "apps/web/tests/k/k1315-choice-bridge.spec.ts": "Bridge の窓の HTML（apps/bridge/src/renderer/index.html）を読み、素の HTML を file: で開いて印と字のずれを測る・scripts/ci/choice_direct_gate.py を子プロセスで流す（K-1315）"
+  "apps/web/tests/k/k1315-choice-bridge.spec.ts": "Bridge の窓の HTML（apps/bridge/src/renderer/index.html）を読み、素の HTML を file: で開いて印と字のずれを測る・scripts/ci/choice_direct_gate.py を子プロセスで流す（K-1315）",
+  "scripts/ci/k1335_logo_kit_test.py": "ロゴの作り手を子プロセスで一時の置き場に流し、書体の部品を node_modules から読む・正本と出来上がりを字で読む・K-1335",
+  "apps/web/tests/k/k1336-logo.spec.ts": "ops-mock.ts を読む。実ブラウザの試験は web の組が流す（K-1336）",
+  "scripts/ci/k1336_logo_sites_test.py": "画面のコードを字で読み、design_gate を子プロセスで流す（K-1336）",
+  "scripts/ci/k1337_loading_sites_test.py": "画面のコード（states.tsx・button.tsx・brand-loading.tsx・brand-loading.css・sign-up.css・ようこその CSS）と design-gate.json を字で読む・K-1337",
+  "apps/web/tests/k/k1338-welcome.spec.ts": "list-mock.ts・f7-shell-mock.ts・claude-code-mock.ts・ops-mock.ts を読む・実ブラウザの試験は web の組が流す・K-1338",
+  "scripts/ci/k1338_welcome_sites_test.py": "画面のコードと試験の設定を字で読む・K-1338",
+  "scripts/ci/k1339_icons_test.py": "画像のファイルの頭を読み、作り手を子プロセスで一時の置き場に流す・K-1339",
+  "apps/web/tests/k/k1340-shell-links.spec.ts": "list-mock.ts・f7-shell-mock.ts・ops-mock.ts を読む。実ブラウザの試験は web の組が流す（K-1340）",
+  "scripts/ci/k1340_shell_links_test.py": "外枠のコードを字で読む（K-1340）",
+  "apps/web/tests/k/k1341-shell-host.spec.ts": "list-mock.ts・f7-shell-mock.ts・room-mock.ts を読む・実ブラウザの試験は web の組が流す・K-1341",
+  "scripts/ci/k1341_shell_host_test.py": "画面のコードを字で読む・K-1341",
+  "apps/web/tests/k/k1342-shell-host-rest.spec.ts": "list-mock.ts・f7-shell-mock.ts を読む・実ブラウザの試験は web の組が流す・K-1342",
+  "scripts/ci/k1342_shell_host_rest_test.py": "画面のコードを字で読む・K-1342",
+  "scripts/ci/k1355_canvas_derive_test.py": "検査 scripts/ci/canvas_field_gate.py のソース（説明の字を除く字の定数に canvas_none が無いか・K1355-CG-011）・G65 の置き場 scripts/ci/g65.d/K-1355.txt・CI の定義 .github/workflows/v3-gate.yml とその作り手 05_flow/build_testplan.py の G68 の行（K1355-CG-020）を読み、検査を tempfile の作りものの木と git で子プロセスで流す（K1355-CG-001〜023 のうち 011・013・020 を除く。作りものの木に ticket-flow.yaml の changes_ignore も置く）。G65 が毎回流す（K-1355）"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",

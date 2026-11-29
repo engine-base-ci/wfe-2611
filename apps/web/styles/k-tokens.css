@@ -2,6 +2,7 @@
    新しい画面の部品は --k-* だけを読む。見た目は <html data-theme> で固定、無ければシステムに合わせる（D-128.55）*/
 :root {
   --k-scheme: light;
+  --k-brand-mint: #3CC8A8;
   --k-primary: #22345C;
   --k-on-primary: #FFFFFF;
   --k-primary-container: #DCE4F2;
@@ -223,8 +224,8 @@
   --k-c-auth-foot-text: var(--k-text-label-md);
   --k-c-auth-foot-fw: 400;
   --k-c-auth-foot-gap: 12px;
-  --k-c-auth-spin-width: 16px;
-  --k-c-auth-spin-height: 16px;
+  --k-c-auth-spin-width: 24px;
+  --k-c-auth-spin-height: 24px;
   --k-c-auth-card-login-width: 420px;
   --k-c-auth-sep-fg: var(--k-on-surface-variant);
   --k-c-auth-sep-text: var(--k-text-label-md);
@@ -293,6 +294,12 @@
   --k-c-dialog-actions-border-top: 1px solid var(--k-line);
   --k-c-dialog-close-width: 28px;
   --k-c-dialog-close-height: 28px;
+  --k-c-brand-logo-height: 28px;
+  --k-c-brand-logo-gap: 10px;
+  --k-c-brand-loading-width: 24px;
+  --k-c-brand-loading-height: 24px;
+  --k-c-brand-welcome-height: 230px;
+  --k-c-brand-welcome-bg: var(--k-surface);
   --k-c-button-disabled-opacity: 0.55;
   --k-c-input-disabled-opacity: 0.55;
   --k-c-tab-disabled-opacity: 0.55;
@@ -1222,6 +1229,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --k-scheme: dark;
+    --k-brand-mint: #3CC8A8;
     --k-primary: #9DB5E8;
     --k-on-primary: #0F1A30;
     --k-primary-container: #22345C;
@@ -1293,6 +1301,7 @@
 }
 :root[data-theme="dark"] {
   --k-scheme: dark;
+  --k-brand-mint: #3CC8A8;
   --k-primary: #9DB5E8;
   --k-on-primary: #0F1A30;
   --k-primary-container: #22345C;
@@ -1362,6 +1371,7 @@
   --k-d-teal-light: #8FC2BE;
 }
 @theme inline {
+  --color-k-brand-mint: var(--k-brand-mint);
   --color-k-primary: var(--k-primary);
   --color-k-on-primary: var(--k-on-primary);
   --color-k-primary-container: var(--k-primary-container);
