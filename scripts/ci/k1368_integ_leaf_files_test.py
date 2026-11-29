@@ -5,6 +5,7 @@
 canvas_field_gate.py --leaf-files '<JSON>' で照らす。
   IL-001〜005 canvas_field_gate.py の --leaf-files（作りものの git の木・K-1355 の試験の作りを使う）
   IL-006 CI の結線（ticket-flow.yaml の ci.inputs・G68 の命令と env・workflow の入口）
+  IL-007 --leaf-files があるのに --leaves が空
 テストはチケットを切る人が書き、実装する人は変えない（D-128.125）"""
 from __future__ import annotations
 
@@ -50,7 +51,8 @@ class IntegLeafFiles(k1355.Base):
         """K1368-IL-001 統合の枝の回に --leaf-files で葉 K-9（正の無い葉）の持ち物に画面のコードがあれば 1。番号・道・「正のモックが無い」を出し、
         「葉ごとの差分は見ない」の知らせは出さない。K-10 の持ち物が試験だけなら K-10 は出ない"""
         r = self.integ({"K-9": ["apps/web/features/F1/a.tsx"], "K-10": ["apps/web/tests/k/x.spec.ts"]})
-        self.red(r, "K-9", "apps/web/features/F1/a.tsx", "正のモックが無い")
+        self.red(r, "K-9", "apps/web/features/F1/a.tsx", "正のモックが無い", "--leaf-files の持ち物")
+        self.assertNotIn("葉の取り込みのコミット（", r.stdout)
         self.assertNotIn("K-10：", r.stdout)
         self.assertNotIn("葉ごとの差分は見ない", r.stdout)
 
@@ -86,6 +88,13 @@ class IntegLeafFiles(k1355.Base):
         self.red(r, "K-9", "apps/web/components/k/shell.tsx")
 
 
+    def test_K1368_IL_007_leaf_files_without_leaves_is_red(self) -> None:
+        """K1368-IL-007 --leaf-files があるのに --leaves が空なら 1 で「--leaf-files を渡したのに --leaves が空」（--ledger-base-ref の回も --no-base の回も・黙って 0 にしない）"""
+        text = json.dumps({"K-9": ["apps/web/features/F1/a.tsx"]})
+        self.red(self.f.run("--ledger-base-ref", "base", "--leaves", "", "--leaf-files", text), "--leaf-files を渡したのに --leaves が空")
+        self.red(self.f.run("--no-base", "--leaf-files", text), "--leaf-files を渡したのに --leaves が空")
+
+
 class Wiring(unittest.TestCase):
     def test_K1368_IL_006_ci_wiring(self) -> None:
         """K1368-IL-006 ticket-flow.yaml の ci.inputs に leaf_files・workflow の入口 leaf_files（必須でない・既定は空）・
@@ -99,7 +108,7 @@ class Wiring(unittest.TestCase):
         self.assertEqual(inp.get("default", ""), "")
         steps = [s for j in wf["jobs"].values() for s in j.get("steps", []) if "canvas_field_gate.py" in str(s.get("run", ""))]
         self.assertEqual(len(steps), 1)
-        self.assertIn('--leaf-files "$CI_LEAF_FILES"', steps[0]["run"])
+        self.assertIn('--leaves "$CI_LEAVES" --leaf-files "$CI_LEAF_FILES"', steps[0]["run"], "--leaves のすぐ後ろ（K1355-CG-020 の並びを崩さない）")
         self.assertEqual(str(steps[0]["env"]["CI_LEAF_FILES"]), "${{ inputs.leaf_files }}")
         plan = (ROOT / "05_flow/build_testplan.py").read_text(encoding="utf-8")
         self.assertTrue(re.search(r'--leaf-files \\"\$CI_LEAF_FILES\\"', plan), "G68 は build_testplan.py から作る")
