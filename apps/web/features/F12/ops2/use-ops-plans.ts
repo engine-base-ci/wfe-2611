@@ -89,13 +89,6 @@ export const decideProposal = (id: string, notice_body: string) =>
 export const returnProposal = (id: string, reason: string) =>
   call("returnPlanProposal", { ...w({ reason }), params: { id } });
 
-/** 取り直しの小窓の形（パスワードの有る無し・2 段階）・K-984 と同じ */
-export async function stepUpShape(): Promise<{ withCode: boolean; withPasskey: boolean }> {
-  const s = await call("getMySecurity", opts).catch(() => null);
-  const sec = s?.ok ? s.data : {};
-  return { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-}
-
 /** 決めた・差し戻した後に一覧で出す知らせ（頁を移っても 1 回だけ読む・道に字を載せない） */
 let flash: string | null = null;
 export const setFlash = (text: string) => {

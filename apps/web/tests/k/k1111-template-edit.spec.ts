@@ -303,7 +303,7 @@ test.describe("K-1111 出す", () => {
     expect(await page.evaluate((k) => window.localStorage.getItem(k), DRAFT_KEY(KIND.id))).toBeNull();
   });
 
-  test("K1111-UI-010 本人確認の取り直し：出すが 403 STEP_UP_REQUIRED なら getMySecurity を 1 回・「本人か確かめます」・［パスキーで確かめる］で stepUp を 1 回・出すをもう 1 回（同じ体）", async ({
+  test("K1111-UI-010 本人確認の取り直し：出すが 403 STEP_UP_REQUIRED なら getMySecurity は読まず（運営はいつもパスキー・K-1317）・「本人か確かめます」・［パスキーで確かめる］で stepUp を 1 回・出すをもう 1 回（同じ体）", async ({
     page,
     baseURL,
   }) => {
@@ -320,7 +320,7 @@ test.describe("K-1111 出す", () => {
     await dialog(page, "本人か確かめます").getByRole("button", { name: "パスキーで確かめる", exact: true }).click();
     await page.waitForURL((u) => u.pathname === "/ops/skills/templates");
     const count = (p: string) => stepCalls.filter((c) => c.startsWith(p)).length;
-    expect([count("GET /api/v1/me/security"), count("POST /api/v1/auth/step-up"), n]).toEqual([1, 1, 2]);
+    expect([count("GET /api/v1/me/security"), count("POST /api/v1/auth/step-up"), n]).toEqual([0, 1, 2]);
     expect(m.releases[2]).toEqual(m.releases[1]);
   });
 

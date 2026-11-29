@@ -2,7 +2,7 @@
 // 配るもの › プラン › 案（/ops/skills/plans/new?plan=<key>・/ops/skills/plans/proposals/<id>・K-991）。
 //   新しい案・下書き・差し戻された案（作った本人）は「作る形」（PlanEditPage）、待っている・決めた案は「決める人の形」（PlanReviewPage）。
 //   1 件の案は listPlanProposals から id で拾う（無ければ「見つかりませんでした」）。影響は案ができてから getPlanProposalImpact。
-//   決めるは本人確認の取り直しが要る：口が 403 STEP_UP_REQUIRED → getMySecurity を 1 回読み StepUp → 通ったら同じ体で 1 回だけやり直す。
+//   決めるは本人確認の取り直しが要る：口が 403 STEP_UP_REQUIRED → 取り直しの小窓（形は StepUp が決める・運営はパスキー） → 通ったら同じ体で 1 回だけやり直す。
 //   自分の案（作った本人で can_decide が偽）は帯と押せない形（口を呼ばない）。口の 409 E-OPS-022 も同じ帯。送っている間は 2 回目を送らない
 import { useQueryClient } from "@tanstack/react-query";
 import type { Route } from "next";
@@ -33,7 +33,6 @@ import {
   impactKey,
   returnProposal,
   setFlash,
-  stepUpShape,
   submitProposal,
   updateProposal,
   useMe,
@@ -56,32 +55,31 @@ const failText = (r: CallErr): string =>
   textOf(r.code) || r.message || textOf(errorCodeOf(r)) || textOf(PAGE_ERROR.loadFailed);
 
 type Res = { ok: true; data: unknown } | CallErr;
-type Shape = { withCode: boolean; withPasskey: boolean };
 
 /** 書く口を呼ぶ。取り直しが要れば 1 回だけ取り直してから同じ体でやり直す。送っている間は 2 回目を送らない */
 function useWriter() {
   const router = useRouter();
   const pathname = usePathname();
   const [busy, setBusy] = useState(false);
-  const [stepUp, setStepUp] = useState<Shape | null>(null);
+  const [stepUp, setStepUp] = useState(false);
   const [offline, setOffline] = useState<string | null>(null);
   const pending = useRef<(() => Promise<void>) | null>(null);
   const sending = useRef(false);
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
-  const needStepUp = useRef<Shape | null>(null);
+  const needStepUp = useRef(false);
 
   const step = async (job: () => Promise<Res>, done: (r: Res) => Promise<void> | void, retried: boolean) => {
     if (!retried && needStepUp.current) {
       pending.current = () => send(job, done, true);
-      setStepUp(needStepUp.current);
+      setStepUp(true);
       return;
     }
     const r = await job();
-    if (r.ok || r.kind !== "step_up") needStepUp.current = null;
+    if (r.ok || r.kind !== "step_up") needStepUp.current = false;
     if (!r.ok && r.kind === "step_up" && !retried) {
       pending.current = () => send(job, done, true);
-      needStepUp.current = await stepUpShape();
-      setStepUp(needStepUp.current);
+      needStepUp.current = true;
+      setStepUp(true);
       return;
     }
     if (!r.ok && r.status === 401) {
@@ -106,19 +104,17 @@ function useWriter() {
   };
   const node = (
     <StepUp
-      open={stepUp !== null}
+      open={stepUp}
       reason={STEP_UP_REASON}
-      withCode={stepUp?.withCode ?? false}
-      withPasskey={stepUp?.withPasskey ?? false}
       screenId="ops-skills"
       onDone={() => {
-        setStepUp(null);
+        setStepUp(false);
         const again = pending.current;
         pending.current = null;
         if (again) void again();
       }}
       onCancel={() => {
-        setStepUp(null);
+        setStepUp(false);
         pending.current = null; // やめた：何も送らない
       }}
     />

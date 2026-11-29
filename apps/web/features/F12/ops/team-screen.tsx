@@ -1,6 +1,6 @@
 "use client";
 // 運営の人の画面（/ops/team・K-986）。一覧を読み → 部品（views-team.tsx）に形の値と押したときの関数を渡す。
-//   足す・変える・外すは本人確認の取り直しが要る（D-128.70）：口が 403 STEP_UP_REQUIRED → getMySecurity を 1 回読み StepUp → 通ったら同じ体で 1 回だけやり直す。
+//   足す・変える・外すは本人確認の取り直しが要る（D-128.70）：口が 403 STEP_UP_REQUIRED → 取り直しの小窓（形は StepUp が決める・運営はパスキー） → 通ったら同じ体で 1 回だけやり直す。
 //   やめたら何も送らず、入れた値のまま小窓に戻す。送っている間は 2 回目を送らない。書いたら一覧の鍵を捨てて 1 回読み直す。
 //   自分・最後の 1 人の行は「変える」の中身と「外す」を押せない形（口を呼ばない・D-156.34）。口の 409 E-OPS-017／018 も同じ注意の箱で受ける
 import { useQueryClient } from "@tanstack/react-query";
@@ -25,7 +25,7 @@ import {
   teamRowView,
   type OpsMemberRow,
 } from "./team-shape";
-import { TEAM_KEY, addMember, removeMember, stepUpShape, updateCaps, useOpsTeam } from "./use-ops-team";
+import { TEAM_KEY, addMember, removeMember, updateCaps, useOpsTeam } from "./use-ops-team";
 import { TeamAddDialog, TeamEditDialog, TeamPage, TeamRemoveConfirm, type TeamLockText } from "./views-team";
 
 const STEP_UP_REASON = "運営の人を変える前に、本人か確かめます"; // （仮）
@@ -67,9 +67,9 @@ export function TeamScreen() {
   const [addAlert, setAddAlert] = useState<string | null>(null);
   const [editAlert, setEditAlert] = useState<TeamLockText | null>(null);
   const [busy, setBusy] = useState(false);
-  const [stepUp, setStepUp] = useState<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const [stepUp, setStepUp] = useState(false);
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
-  const needStepUp = useRef<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const needStepUp = useRef(false);
   const pending = useRef<(() => Promise<void>) | null>(null);
   const sending = useRef(false);
 
@@ -90,15 +90,15 @@ export function TeamScreen() {
     const run = async () => {
       if (!retried && needStepUp.current) {
         pending.current = () => send(job, done, true);
-        setStepUp(needStepUp.current);
+        setStepUp(true);
         return;
       }
       const w = await job();
-      if (w.ok || w.err.kind !== "step_up") needStepUp.current = null;
+      if (w.ok || w.err.kind !== "step_up") needStepUp.current = false;
       if (!w.ok && w.err.kind === "step_up" && !retried) {
         pending.current = () => send(job, done, true);
-        needStepUp.current = await stepUpShape();
-        setStepUp(needStepUp.current);
+        needStepUp.current = true;
+        setStepUp(true);
         return;
       }
       if (!w.ok && w.err.status === 401) {
@@ -147,7 +147,7 @@ export function TeamScreen() {
   const byId = (id: string) => rows.find((r) => r.member_id === id);
   const editing = open?.kind === "edit" ? byId(open.id) : undefined;
   const removing = open?.kind === "remove" ? byId(open.id) : undefined;
-  const hidden = stepUp !== null; // 取り直しの間は小窓を閉じて値を持つ
+  const hidden = stepUp; // 取り直しの間は小窓を閉じて値を持つ
 
   const onAdd = (v: { email: string; caps: boolean[] }) => {
     setAddAlert(null);
@@ -226,19 +226,17 @@ export function TeamScreen() {
         />
       ) : null}
       <StepUp
-        open={stepUp !== null}
+        open={stepUp}
         reason={STEP_UP_REASON}
-        withCode={stepUp?.withCode ?? false}
-        withPasskey={stepUp?.withPasskey ?? false}
         screenId="ops-team"
         onDone={() => {
-          setStepUp(null);
+          setStepUp(false);
           const again = pending.current;
           pending.current = null;
           if (again) void again();
         }}
         onCancel={() => {
-          setStepUp(null);
+          setStepUp(false);
           pending.current = null; // やめた：何も送らず、入れた値のまま小窓に戻す
         }}
       />

@@ -2,7 +2,7 @@
 // 運営の請求の画面（/ops/billing・K-984）。URL の月と状態を読み → 外枠の答え（caps）と一覧の口を読み → 部品（views-bills.tsx）に形の値と押したときの関数を渡す。
 //   caps に money が無ければ本文は「見る権限がない」で、請求の口を呼ばない。一覧が読めなければ「もう一度」（E-PAGE-007・ふつうに見せない）。
 //   まとめて出す：下書き（dry_run）→ 確かめ → 出す。入金を記録・取り消す：答えの 1 行で一覧の行を置き換える。
-//   書く口が 403 STEP_UP_REQUIRED → getMySecurity を 1 回読み StepUp → 通ったら同じ体で 1 回だけやり直す。送っている間は 2 回目を送らない。
+//   書く口が 403 STEP_UP_REQUIRED → 取り直しの小窓（形は StepUp が決める・運営はパスキー） → 通ったら同じ体で 1 回だけやり直す。送っている間は 2 回目を送らない。
 //   外枠の「請求（数）」は外枠の口が数える（この画面は数えない）。書いた後は外枠の鍵を捨てて読み直させる
 import type { Route } from "next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -39,7 +39,6 @@ import {
   capsOf,
   issueInvoices,
   recordPayment,
-  stepUpShape,
   useOpsBills,
   useOpsShellData,
   type BillWrite,
@@ -99,9 +98,9 @@ function BillsBody({ q, now }: { q: BillsQuery; now: Date }) {
   const [issue, setIssue] = useState<Issue>(null);
   const [pay, setPay] = useState<Pay>(null);
   const [busy, setBusy] = useState(false);
-  const [stepUp, setStepUp] = useState<{ withCode: boolean; withPasskey: boolean; reason: string } | null>(null);
+  const [stepUp, setStepUp] = useState<{ reason: string } | null>(null);
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
-  const needStepUp = useRef<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const needStepUp = useRef(false);
   const pending = useRef<(() => Promise<void>) | null>(null);
   const sending = useRef(false);
 
@@ -134,15 +133,15 @@ function BillsBody({ q, now }: { q: BillsQuery; now: Date }) {
     guarded(async () => {
       if (!retried && needStepUp.current) {
         pending.current = () => send(job, done, reason, onOffline, true);
-        setStepUp({ ...needStepUp.current, reason });
+        setStepUp({ reason });
         return;
       }
       const w = await job();
-      if (w.ok || w.err.kind !== "step_up") needStepUp.current = null;
+      if (w.ok || w.err.kind !== "step_up") needStepUp.current = false;
       if (!w.ok && w.err.kind === "step_up" && !retried) {
         pending.current = () => send(job, done, reason, onOffline, true);
-        needStepUp.current = await stepUpShape();
-        setStepUp({ ...needStepUp.current, reason });
+        needStepUp.current = true;
+        setStepUp({ reason });
         return;
       }
       if (!w.ok && w.err.status === 401) {
@@ -305,8 +304,6 @@ function BillsBody({ q, now }: { q: BillsQuery; now: Date }) {
       <StepUp
         open={stepUp !== null}
         reason={stepUp?.reason ?? ISSUE_STEP_UP}
-        withCode={stepUp?.withCode ?? false}
-        withPasskey={stepUp?.withPasskey ?? false}
         screenId="ops-billing"
         onDone={() => {
           setStepUp(null);

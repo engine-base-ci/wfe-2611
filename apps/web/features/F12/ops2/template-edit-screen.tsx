@@ -46,7 +46,6 @@ import {
   draftStore,
   releaseTemplate,
   setTemplateFlash,
-  stepUpShape,
   templateKey,
   TEMPLATES_PATH,
   useTemplateOne,
@@ -156,7 +155,6 @@ const rowOf = (part: ReturnType<typeof partOf>, r: EditRowOf, invalid: string | 
 
 type ItemDialog = { item: TemplateItem | null; key: string; seq: number } | null;
 type Release = { using: number; offered: number; error: TemplateAlert | null } | null;
-type StepUpState = { withCode: boolean; withPasskey: boolean } | null;
 
 function Editor({ t }: { t: TemplateOne }) {
   const router = useRouter();
@@ -171,9 +169,9 @@ function Editor({ t }: { t: TemplateOne }) {
   const [pageError, setPageError] = useState<TemplateAlert | null>(null);
   const [invalid, setInvalid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [stepUp, setStepUp] = useState<StepUpState>(null);
+  const [stepUp, setStepUp] = useState(false);
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
-  const needStepUp = useRef<StepUpState>(null);
+  const needStepUp = useRef(false);
   const pending = useRef<(() => Promise<void>) | null>(null);
   const sending = useRef(false);
   const seq = useRef(0);
@@ -206,15 +204,15 @@ function Editor({ t }: { t: TemplateOne }) {
     guarded(async () => {
       if (!retried && needStepUp.current) {
         pending.current = () => send(b, done, onOffline, true);
-        setStepUp(needStepUp.current);
+        setStepUp(true);
         return;
       }
       const w = await releaseTemplate(t.id, b);
-      if (w.ok || w.err.kind !== "step_up") needStepUp.current = null;
+      if (w.ok || w.err.kind !== "step_up") needStepUp.current = false;
       if (!w.ok && w.err.kind === "step_up" && !retried) {
         pending.current = () => send(b, done, onOffline, true);
-        needStepUp.current = await stepUpShape();
-        setStepUp(needStepUp.current);
+        needStepUp.current = true;
+        setStepUp(true);
         return;
       }
       if (!w.ok && w.err.status === 401) {
@@ -286,7 +284,7 @@ function Editor({ t }: { t: TemplateOne }) {
   };
 
   const keyOf = (r: EditRow) => r.id;
-  const hidden = stepUp !== null; // 取り直しの間は確かめを下げて値を持つ
+  const hidden = stepUp; // 取り直しの間は確かめを下げて値を持つ
   return (
     <>
       <TemplateEditPage
@@ -333,19 +331,17 @@ function Editor({ t }: { t: TemplateOne }) {
         />
       ) : null}
       <StepUp
-        open={stepUp !== null}
+        open={stepUp}
         reason={STEP_UP_REASON}
-        withCode={stepUp?.withCode ?? false}
-        withPasskey={stepUp?.withPasskey ?? false}
         screenId="ops-skills"
         onDone={() => {
-          setStepUp(null);
+          setStepUp(false);
           const again = pending.current;
           pending.current = null;
           if (again) void again();
         }}
         onCancel={() => {
-          setStepUp(null);
+          setStepUp(false);
           pending.current = null; // やめた：何も送らず、直した中身のまま戻す
         }}
       />
