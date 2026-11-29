@@ -3,7 +3,7 @@
 
   python3 scripts/ci/k1371_db_test_order_test.py      行 ID は K1371-ORD-NNN（11_tickets/K-1371.md の行の表と 1 対 1）
 
-見る形：試験の木（git ls-files の :(glob)packages/*/test/**/*.ts・:(glob)apps/*/test/**/*.ts・src の中の *.test.ts）で、
+見る形：試験の木（git ls-files -z の :(glob)packages/*/test/**/*.ts・:(glob)apps/*/test/**/*.ts・src の中の *.test.ts）で、
   repository の list の答えを、orderBy を list の括弧の中で渡さず、`expect(<名>).toHaveLength(1)` で 1 行に決めもせずに
   1 行目（[0]・.at(0)・分けて受ける const [x] =・受けずにその場で (await …)[0]）で読む所を赤にする。呼びが行をまたぐ形と、
   list を包む関数（const f = (…) => ….list(…)）の答えを同じ形で読む所も当てる
@@ -116,8 +116,9 @@ def find_unordered_first(files: list[pathlib.Path]) -> tuple[int, list[str]]:
 
 
 def repo_files() -> list[pathlib.Path]:
-    out = subprocess.run(["git", "ls-files", "--", *GLOBS], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    return [ROOT / p for p in out.split("\n") if p]
+    # -z で読み \0 で分ける（日本語の名前を引用符で化けさせない）
+    out = subprocess.run(["git", "ls-files", "-z", "--", *GLOBS], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    return [ROOT / p for p in out.split("\0") if p]
 
 
 class DbTestOrderTest(unittest.TestCase):
