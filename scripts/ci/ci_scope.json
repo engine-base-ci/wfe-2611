@@ -7263,6 +7263,38 @@
    "tests": [
     "apps/web/tests/k/k1301-mobile-list-wrap.spec.ts"
    ]
+  },
+  {
+   "paths": [
+    "scripts/ci/canvas_field_gate.py",
+    "scripts/ci/g65.d/K-1355.txt",
+    "05_flow/build_testplan.py",
+    ".github/workflows/v3-gate.yml",
+    "ticket-flow.yaml"
+   ],
+   "tests": [
+    "scripts/ci/k1355_canvas_derive_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "scripts/ci/cut_check.py",
+    "scripts/ci/g65.d/K-1361.txt",
+    "ticket-flow.yaml"
+   ],
+   "tests": [
+    "scripts/ci/k1361_cut_head_test.py",
+    "scripts/ci/k330_cut_check_test.py"
+   ]
+  },
+  {
+   "paths": [
+    "packages/errors/test/errors.test.ts",
+    "scripts/ci/g65.d/K-1371.txt"
+   ],
+   "tests": [
+    "scripts/ci/k1371_db_test_order_test.py"
+   ]
   }
  ],
  "reads_ok": {
@@ -7683,7 +7715,10 @@
   "apps/api/test/features/F5/execute-sweep-stop.test.ts": "口の振る舞いの hooks のファイルを動的 import で読む（試験の土台・最初の要求の前に 1 回）。読む物と使う試験は data_links で結ぶ・K-1191",
   "scripts/ci/k1301_fidelity_at_test.py": "見た目の突き合わせの設定 04_design/fidelity.json・絵 04_design/canvas/MobileList.dc.html と作り手 04_design/canvas_gen/mb.py・組の canvas を読む読み手のソース（apps/web/tests と scripts/ci の .ts・.mjs）・G65 の置き場 scripts/ci/g65.d/*.txt・検査の頭の説明 scripts/ci/fidelity_config.py を読み、mb.py を写しの置き場で子プロセスで流す（K1301-FA-009〜013）。G65 が毎回流す（K-1301）",
   "apps/web/tests/k/k1301-mobile-list-wrap.spec.ts": "絵 04_design/canvas/MobileList.dc.html を実ブラウザで開き、包みが見た目を変えないかを見る（K1301-FA-017・018）。絵と作り手の変更でも流れるよう data_links で結ぶ（K-1301）",
-  "apps/bridge/test/k1302-no-tools.test.ts": "仕事の一時の場所（作った空のフォルダ）が空かを existsSync・readdirSync・readFileSync で見る。読むのは試験が作った一時の場所だけでリポジトリのファイルは読まない・K-1302"
+  "apps/bridge/test/k1302-no-tools.test.ts": "仕事の一時の場所（作った空のフォルダ）が空かを existsSync・readdirSync・readFileSync で見る。読むのは試験が作った一時の場所だけでリポジトリのファイルは読まない・K-1302",
+  "scripts/ci/k1355_canvas_derive_test.py": "検査 scripts/ci/canvas_field_gate.py のソース（説明の字を除く字の定数に canvas_none が無いか・K1355-CG-011）・G65 の置き場 scripts/ci/g65.d/K-1355.txt・CI の定義 .github/workflows/v3-gate.yml とその作り手 05_flow/build_testplan.py の G68 の行（K1355-CG-020）を読み、検査を tempfile の作りものの木と git で子プロセスで流す（K1355-CG-001〜023 のうち 011・013・020 を除く。作りものの木に ticket-flow.yaml の changes_ignore も置く）。G65 が毎回流す（K-1355）",
+  "scripts/ci/k1361_cut_head_test.py": "切る段の道具 scripts/ci/cut_check.py を tempfile の作りものの木と本物の根で子プロセスで流し（作りものの G68・範囲の地図・flow.json・endpoints.json・字の検査を置く）、設定 ticket-flow.yaml の cut.scope_cmd と G65 の置き場 scripts/ci/g65.d/K-1361.txt を読む。G65 が毎回流す（K-1361）",
+  "scripts/ci/k1371_db_test_order_test.py": "DB の試験のファイル（git ls-files の packages/*/test/*.ts・apps/*/test/**/*.ts）を字で読み、repository の list の答えを並び順を決めずに 1 行目で見る所を数える（K1371-ORD-001〜003）。errors.test.ts の自分の行を id で取る形を字で見る。作りものは tempfile の中。G65 が毎回流す（K-1371）"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",
