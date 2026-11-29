@@ -7286,6 +7286,66 @@
    "tests": [
     "apps/web/tests/k/k1315-choice-bridge.spec.ts"
    ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F1/security/step-up*",
+    "apps/web/app/(ops)/ops/layout.tsx"
+   ],
+   "tests": [
+    "apps/web/test/k1316-step-up-shape.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F1/security/security-screen.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1316-known-step-up.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/contract/ops-self.ts",
+    "apps/api/src/hooks/auth.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F12/ops-step-up.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F12/ops/**",
+    "apps/web/features/F12/ops2/**"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1317-ops-step-up.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F10/**"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1318-members-step-up.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F3/**",
+    "apps/web/features/F12/billing/**"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1319-customer-step-up.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "ci/**"
+   ],
+   "tests": [
+    "scripts/ci/k1325_dup_check_test.py"
+   ]
   }
  ],
  "reads_ok": {
@@ -7716,7 +7776,18 @@
   "apps/web/tests/k/k1312-choice-f8-f9.spec.ts": "受け持ちのファイル（F8 の渡す・f8 の置き場と F9 の手順・設定）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と突き合わせの組を開いて測る（K-1312）",
   "apps/web/tests/k/k1313-choice-f10.spec.ts": "受け持ちのファイル（F10 の menu・notify・profile・dialog-remove・group-dialogs と groups.css）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と突き合わせの組を開いて印と字のずれを測る（K-1313）",
   "apps/web/tests/k/k1314-choice-f11-f12.spec.ts": "受け持ちのファイル（F11 の requests・share と F12 の help・ops・ops2 の 8 ファイル・消した choice.css の在る無し）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と開発用の頁 /dev/k/choice-ops・/dev/k/choice-notice を開いて印と字のずれを測る（K-1314）",
-  "apps/web/tests/k/k1315-choice-bridge.spec.ts": "Bridge の窓の HTML（apps/bridge/src/renderer/index.html）を読み、素の HTML を file: で開いて印と字のずれを測る・scripts/ci/choice_direct_gate.py を子プロセスで流す（K-1315）"
+  "apps/web/tests/k/k1315-choice-bridge.spec.ts": "Bridge の窓の HTML（apps/bridge/src/renderer/index.html）を読み、素の HTML を file: で開いて印と字のずれを測る・scripts/ci/choice_direct_gate.py を子プロセスで流す（K-1315）",
+  "apps/web/tests/k/k1316-known-step-up.spec.ts": "口の差し替えの道具 f10-kit.ts と f10-ops-kit.ts を読む（実ブラウザの試験は web の組が流す）・K-1316",
+  "apps/web/tests/k/k1317-ops-step-up.spec.ts": "ops-mock.ts・ops-team-mock.ts を読む・実ブラウザの試験は web の組が流す・K-1317",
+  "apps/web/tests/k/k1318-members-step-up.spec.ts": "f10-kit.ts と 07_qa/test-specs/errors.json を読む。実ブラウザの試験は web の組が流す・K-1318",
+  "apps/web/tests/k/k1319-customer-step-up.spec.ts": "billing-mock.ts と 07_qa/test-specs/errors.json を読む。実ブラウザの試験は web の組が流す・K-1319",
+  "apps/web/test/k1353-answer-swap.test.ts": "字の検査（K1353-SWAP-005）が apps/web/tests の *.spec.ts を readdirSync・readFileSync で字として読み、口の答えを替える前に前の頼みが着いたかを確かめる。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1353",
+  "apps/web/test/k1354-measure-wait.test.ts": "字の検査が apps/web/tests の *.spec.ts を readdirSync・readFileSync で字として読み、測る前に測る物が出たのを待つかを確かめる。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1354",
+  "apps/web/test/k1356-gate-shape.test.ts": "app・features・components の .ts/.tsx を readdirSync・readFileSync で読み、根の layout・global-error の門と、react の Suspense を直に使うファイル・門の鎖を切る aria-disabled の false を字で数える。段の全部の CI で毎回全部を流す・K-1356",
+  "apps/web/test/k1357-count-wait.test.ts": "apps/web/tests の .ts を（道具 _lib/count-wait.ts で）readdirSync・readFileSync で読み、操作の直後に記録の数・中身を 1 回だけ読む形を字で数える。段の全部の CI で毎回全部を流す・K-1357",
+  "apps/web/test/_lib/count-wait.ts": "K-1357・K-1360 の字の検査の道具。apps/web/tests の .ts を readdirSync・readFileSync で読む・K-1357",
+  "apps/api/test/k1358-clock-once.test.ts": "apps/api/test・apps/web/tests・apps/web/test・apps/bridge/test・packages の試験の .ts を readdirSync・readFileSync で読み、時刻の道具を 1 つの文で 2 回呼ぶ形を字で数える。段の全部の CI で毎回全部を流す・K-1358",
+  "apps/web/test/k1360-count-wait.test.ts": "apps/web/tests の .ts を（K-1357 の道具 _lib/count-wait.ts で）読み、操作の直後に記録の数・中身を 1 回だけ読む形を字で数える。直した k708・k912 の字も読む。段の全部の CI で毎回全部を流す・K-1360"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",
