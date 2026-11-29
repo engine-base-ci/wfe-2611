@@ -622,21 +622,22 @@ def tier_f_downstream_coverage(
     warnings: list[dict[str, Any]] = []
     overall_pass = True
 
-    import subprocess as _sp
+    import subprocess
 
     for spec in specs:
-        # command で書いた行（Kaname の書き方・K-34）：その検査を走らせ、終わりのコードで判定する
         if spec.get("command") and not spec.get("id_source"):
-            r = _sp.run(spec["command"], shell=True, cwd=project_root, capture_output=True, text=True)
-            ok = r.returncode == 0
+            # command で書いた行：その検査を走らせ、終わりの値で判定する
+            r = subprocess.run(spec["command"], shell=True, cwd=project_root, capture_output=True, text=True)
             last = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-1:] or [""]
-            checks.append({"coverage": spec.get("id"), "command": spec["command"], "status": "pass" if ok else "fail", "last": last[0][:160]})
-            if not ok:
-                (failures if spec.get("severity", "error") == "error" else warnings).append(
-                    {"coverage": spec.get("id"), "error": f"検査が赤: {spec['command']}（{last[0][:120]}）"}
-                )
+            checks.append({"coverage": spec.get("id"), "command": spec["command"],
+                           "status": "pass" if r.returncode == 0 else "fail", "last": last[0][:160]})
+            if r.returncode:
+                err = {"coverage": spec.get("id"), "error": f"検査が赤: {spec['command']}（{last[0][:120]}）"}
                 if spec.get("severity", "error") == "error":
+                    failures.append(err)
                     overall_pass = False
+                else:
+                    warnings.append(err)
             continue
         src_ids, err = _extract_source_ids(project_root, spec.get("id_source", {}))
         if err:

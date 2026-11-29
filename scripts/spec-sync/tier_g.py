@@ -16,7 +16,7 @@
  「省いた検査」と「通った検査」を同じ緑にしないのが、このスクリプトの一番の仕事（L-012）。
 """
 from __future__ import annotations
-import argparse, glob, json, os, re, sys
+import argparse, glob, json, os, re, subprocess, sys
 
 try:
     import yaml
@@ -207,9 +207,8 @@ def main() -> int:
                              "status": "ok" if not bad else "ng"})
                 fails += [f"G4 {kind}: {x}" for x in bad]
             elif ck.get("command"):
-                # command で書いた検査（Kaname の書き方・K-34）：走らせ、終わりのコードで判定する
-                import subprocess as _sp
-                r = _sp.run(ck["command"], shell=True, cwd=root, capture_output=True, text=True)
+                # command で書いた検査：走らせ、終わりの値で判定する
+                r = subprocess.run(ck["command"], shell=True, cwd=root, capture_output=True, text=True)
                 rows.append({"check": "G4", "target": kind, "status": "ok" if r.returncode == 0 else "ng"})
                 if r.returncode:
                     last = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-1:] or [""]

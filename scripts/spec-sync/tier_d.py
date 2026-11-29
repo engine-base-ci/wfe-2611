@@ -33,6 +33,10 @@
 """
 from __future__ import annotations
 import argparse, glob, json, os, re, subprocess, sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from spec_sync_record import files_sha256  # noqa: E402  中身の印（時刻で古さを見ない）
 
 try:
     import yaml
@@ -462,7 +466,7 @@ def main() -> int:
             did, want = mm.group(1), [x.strip() for x in mm.group(2).split(",") if x.strip()]
             if want and want[0] in ("all", "*", "全画面"):
                 want = sorted(MOCKS)   # 「全画面」は作ってある画面すべて
-            # しまった画面の見本（.html）を指す行は、画面の導出物（PRODUCT・flow.json）を読む（Kaname・K-34）
+            # 画面の見本（.html）を指す行でも、追跡は画面の導出物（PRODUCT）を読む
             rf = str(r.get("file") or "")
             fl = os.path.join(root, rf if rf.endswith(".json") else str(PRODUCT or rf))
             if not os.path.exists(fl):
@@ -486,13 +490,12 @@ def main() -> int:
         # D3c 実機の証拠
         #  実ブラウザでしか測れない決定（説明が本体を押し下げていないか・一気に見せていないか）は、
         #  シェルのゲートで回せない。だから「測った証拠のファイル」を要求する。
-        #  ファイルが無い／status が pass でない／画面より古い ＝ 測っていない ＝ 赤。
+        #  ファイルが無い／status が pass でない／測った後に画面が変わった ＝ 測っていない ＝ 赤。
+        #  画面が変わったかは更新時刻ではなく中身の印（inputs_sha256）で見る。時刻は git が取り出す順で入れ替わる。
         #  「実ブラウザで見ました」という自己申告を緑にしない（L-018）。
         for r in evids:
             ev = os.path.join(root, str(r.get("evidence")))
-            src = sorted(f for f in glob.glob(os.path.join(root, str(r.get("file", ""))))
-                         if os.path.isfile(f))
-            newest = max((os.path.getmtime(f) for f in src), default=0)
+            want_fp = files_sha256(Path(root), [str(r.get("file", ""))])
             rows.append({"id": aid, "file": f'証拠: {r.get("evidence")}', "want": "gate",
                          "found": 1, "hit": 0})
             if not os.path.exists(ev):
@@ -506,9 +509,9 @@ def main() -> int:
             if str(body.get("status")) != "pass":
                 fails.append(f'{aid}: 証拠 {r.get("evidence")} が pass でない'
                              f'（{body.get("status")}）'); continue
-            if os.path.getmtime(ev) < newest:
-                fails.append(f'{aid}: 証拠 {r.get("evidence")} が画面より古い'
-                             f'（画面を作り直したら測り直す）'); continue
+            if body.get("inputs_sha256") != want_fp:
+                fails.append(f'{aid}: 証拠 {r.get("evidence")} の inputs_sha256 が今の画面の印と違う／無い'
+                             f'（測った後に画面が変わった。測り直し、spec_sync_record.py fingerprint の印を入れる）'); continue
             rows[-1]["hit"] = 1
 
         # D3b ゲート（「全画面に効く」を数ではなく検査で保証する形）
@@ -644,24 +647,21 @@ def main() -> int:
                     n2 += 1
                 aid_new = f"{aid_new}-{n2}"
             used.add(aid_new)
-            scr = LOGSCR[did]
-            summ = ""
-            mm = re.search(r"summary:\s*(.+?)(?:\n|-->)", SRC.get(did, ""), re.S)
-            if mm:
-                summ = " ".join(mm.group(1).split())[:70]
-            # 反映先は (層, 対象) の組（reflect_targets）。層ごとに、その実物に決定の印があるかを確かめる行を作る（K-45）。
-            # 画面の層（mockup・screens）だけ trace にする。以前は画面だけと思い込み、組をつなごうとして落ちていた
             items = []
             lcache: dict = {}
-            for layer, tgt in scr:
+            for layer, tgt in LOGSCR[did]:
                 files = resolve_layer(root, layer, lcache) or []
-                rel = os.path.relpath(files[0], root) if files else layer
+                rel = files[0] if files else layer
                 if layer.lower() in ("mockup", "screens") and tgt:
                     items.append(f"  - file: {PRODUCT}\n    check: 画面 {tgt} の source に {did} がある\n"
                                  f"    trace: \"{did} -> screens: [{tgt}]\"\n")
                 else:
                     items.append(f"  - file: {rel}\n    check: {layer}{'/' + tgt if tgt else ''} に {did} の反映がある\n"
                                  f"    marker: [{did}]\n    count: all\n")
+            summ = ""
+            mm = re.search(r"summary:\s*(.+?)(?:\n|-->)", SRC.get(did, ""), re.S)
+            if mm:
+                summ = " ".join(mm.group(1).split())[:70]
             add.append(
                 f"- id: {aid_new}\n"
                 f"  decision: {summ or did}\n"

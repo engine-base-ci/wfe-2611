@@ -16,10 +16,9 @@
    P1 地図の穴    ディスクにあるのに依存マップのどこからも参照されていない成果物
    P2 検査の穴    参照はされているが、機械の検査（check / command / gate）が無い成果物
    P3 鮮度        正本の新しい決定に追いついていない成果物。**赤にする。**
-                 ★ 最初は mtime（更新時刻）で見ていたが、正本を 1 文字直すだけで
-                   全部が「古い」に変わる。時刻は中身の新しさではない（2026-09-18 に実際に踏んだ）。
-                   いまは **その成果物が参照している決定の新しさ** で見る ──
-                   決定 ID を 1 つも持たない成果物は時刻でも判定しない（手で見る層）。
+                 鮮度は更新時刻では見ない（時刻は中身の新しさではない）。
+                   **その成果物が参照している決定の新しさ** で見る ──
+                   決定 ID を 1 つも持たない成果物は判定しない（手で見る層）。
                  由来（2026-09-18）：ここだけ「数を出すだけ」にしていた。46 件が表示されていたのに
                  一度も止まらず、画面だけ新しくて設計書・DESIGN.md・サマリーが古いまま進んでいた。
                  数を出すだけの検査は、書いたのに効かない＝書いていないのと同じ（L-004・L-012）。
@@ -31,7 +30,7 @@
   python3 project_audit.py --project-root . [--json] [--ext .md,.json]
 """
 from __future__ import annotations
-import argparse, json, os, re, sys, time
+import argparse, json, os, re, sys
 
 try:
     import yaml
@@ -221,7 +220,6 @@ def main() -> int:
         arts = keep
     decs = decisions_in(root, arts)
     src_files = sorted({v[0] for v in decs.values()})
-    newest_src = max((os.path.getmtime(os.path.join(root, f)) for f in src_files), default=0)
     # 正本が持ついちばん新しい決定（confirmed のみ。スコープ外は数えない）
     newest_decision = 0
     for did, (rel_, meta) in decs.items():

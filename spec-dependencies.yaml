@@ -4041,8 +4041,9 @@ layer_checks:
   manual: データ層の使い方の説明。正は migrations／policies と gen_ddl（ER図から機械生成）
 - file: packages/gateways/README.md
   manual: 関門（C1〜C8）の使い方の説明。正は choke-points.json と choke.mjs
+# 記録の確かめは L に入れない（write が L の緑を要るので抜けられなくなる）。G27 の段と S07b が持つ・K-621
 - file: skill-pipeline.yaml
-  check: python3 scripts/ci/pipeline-next.py check-staging && python3 scripts/ci/pipeline-next.py check-spec-sync
+  check: python3 scripts/ci/pipeline-next.py check-staging
 # ---- Tier P（project_audit.py）：見ない層と、追いつかなくてよい層。理由の無い除外は書けない ----
 - file: 11_tickets/K-*.md
   check: python3 scripts/tickets/build_index.py --check
