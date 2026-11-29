@@ -5,6 +5,7 @@ import { Fingerprint, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Callout, Confirm, Dialog, PageBody, PageHeader, TextField } from "@/components/k";
 import { NoteBox } from "@/components/k/auth-parts";
+import { KanameLogo } from "@/components/k/brand";
 import "@/features/F1/sign-up/sign-up.css";
 import { CapMark, Note, Person } from "./ops-parts";
 import { CAP_LABELS, TEAM, type TeamPerson } from "./ops-sample";
@@ -378,11 +379,7 @@ export function OpsLogin({
   return (
     <div className="k-root k-auth">
       <div className="k-auth-logo">
-        <span className="k-auth-mark" aria-hidden="true">
-          K
-        </span>
-        <b>Kaname</b>
-        <span className="k-op-tag">運営</span>
+        <KanameLogo tag="運営" />
       </div>
       <main className="k-auth-card" data-part="auth-box">
         <h1>運営のログイン</h1>
