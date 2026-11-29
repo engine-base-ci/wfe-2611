@@ -4085,6 +4085,9 @@ layer_checks:
   manual: 組織のスキル spec-sync-orchestrator の台帳をそのまま写したもの（spec-validator.py が同じフォルダから読む・K-34）
 - file: scripts/spec-sync/README.md
   manual: 直した版の説明と、組織のスキルへの差分の当て方（K-34）
+- file: scripts/ci/step_up_shape_allow.json
+  check: python3 scripts/ci/step_up_shape_gate.py
+  elsewhere: G47
 project_audit:
   ignore:
   - path: apps/web/pw-reports/

@@ -15,6 +15,7 @@ import { OWN_SORT_OPS } from "./list_query.js";
 import { kanameError } from "@kaname/errors";
 import { OPS_TENANT_ID } from "@kaname/db/id";
 import { STOP_OPEN_OPS } from "./stop-open.js";
+import { OPS_SELF_OPS } from "./ops-self.js";
 export type { ContractDeps } from "./deps.js";
 
 const LIMIT_DEFAULT = 50;
@@ -282,6 +283,8 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
     const perMinute = deps.limits?.[operationId] ?? def.rateLimit.perMinute;
     let ctx = c.get("ctx");
     const repo = c.get("repo");
+    // 運営の人が呼ぶ本人の口（OPS_SELF_OPS・K-1316）。役の段と 3.1 の 2 か所だけで見る（ほかの段は変えない）
+    const opsSelf = ctx.role === "ops" && OPS_SELF_OPS.has(operationId);
     // 1) 上限
     //    PC の印で来た要求は PC ごとに数える（同じ人の PC が何台あっても 1 台ずつの上限・代表の答え answer=431fc50df51b・K-355）
     const who = ctx.role === "device" && ctx.sessionId ? ctx.sessionId : ctx.userId;
@@ -314,9 +317,10 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
         // PC の印は、本人か PC の印で呼べる口（self_or_device）だけ通す
         if (ctx.role === "client" || (ctx.role === "device" && def.perm.word !== "self_or_device"))
           return err(c, 403, "forbidden", "FORBIDDEN");
-        if (ctx.role === "ops") {
+        if (ctx.role === "ops" && !opsSelf) {
           // 運営が会社の人の口を呼ぶのは「中を見る」の読む口（GET）だけ。書く口は許可があっても 403・何も書かない
           //   （D-125.128「見るだけ」・K-1001。行の守りの 1 層に入口の 1 層を足す・G-02）
+          //   本人の口（OPS_SELF_OPS：取り直し stepUp だけ・K-1316）は許可なしで通す。書くのは運営の人のセッションだけ
           if (def.method !== "GET") return err(c, 403, "forbidden", "FORBIDDEN");
           if (!(await repo.opsAllowed(ctx))) return err(c, 403, "forbidden", "FORBIDDEN");
         }
@@ -370,7 +374,8 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
       return err(c, 404, "not_found", "NOT_FOUND");
     // 3.1) 権限の言葉の段（K-14）：admin の能力・運営のできること など。行に結ぶ言葉は 4.1 で :id の行を読んで確かめる（K-15）
     if (def.auth !== "public") {
-      const check = checkFor(def.perm.word);
+      //      運営の人の本人の口（OPS_SELF_OPS）だけは言葉の確かめを飛ばす（self は role member だけ。self を運営に広げない・K-1316）
+      const check = opsSelf ? null : checkFor(def.perm.word);
       const pid = def.path.includes(":id") ? (c.req.param("id") ?? null) : null;
       if (check && !(await check({ e: def, ctx, repo, id: pid }))) return err(c, 403, "forbidden", "FORBIDDEN");
       // 3.2) 本人確認の取り直し（いつも要る口）：直前 15 分以内でなければ止める（D-125.139）。条件つきの口は hooks が requireStepUp で確かめる

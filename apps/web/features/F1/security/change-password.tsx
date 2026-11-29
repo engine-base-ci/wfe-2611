@@ -153,8 +153,7 @@ export function usePasswordFlow(d: PasswordDeps): PasswordFlow {
       <StepUp
         open={stepUp}
         reason={mode ? REASON[mode] : ""}
-        withCode={d.twoFactor}
-        withPasskey={mode === "set"}
+        known={{ withCode: d.twoFactor, withPasskey: mode === "set" }}
         onDone={() => {
           setStepUp(false);
           if (mode) void guarded(() => run(mode, values, true));

@@ -415,7 +415,8 @@ export function RemovePasskeyConfirm({
 
 /** 本人確認の取り直し（StepUpDialog・D-128.162。外す・足す・パスワードを変える・2 段階を始める の前）。
  *  パスワードのある人はパスワード（2 段階の人は 6 けたも）。パスワードの無い人（パスキーだけ）は欄を出さず「パスキーで確かめる」（answer=9177d9dbe0d9 ①）。
- *  password を渡すと欄は呼ぶ側が持つ（本番） */
+ *  password を渡すと欄は呼ぶ側が持つ（本番）。
+ *  reading：確かめ方を読んでいる間（欄を出さず主のボタンを loading）／unread：読めなかった文（主のボタンを「もう一度」＝onRetry・K-1316） */
 export function StepUpDialog({
   open,
   reason,
@@ -425,6 +426,9 @@ export function StepUpDialog({
   password,
   code,
   busy = false,
+  reading = false,
+  unread = null,
+  onRetry,
   onPassword,
   onCode,
   onOpenChange,
@@ -439,6 +443,12 @@ export function StepUpDialog({
   password?: string;
   code?: readonly string[];
   busy?: boolean;
+  /** 確かめ方を読んでいる（K-1316） */
+  reading?: boolean;
+  /** 確かめ方を読めなかった文（K-1316） */
+  unread?: string | null;
+  /** 読み直す（「もう一度」） */
+  onRetry?: () => void;
   onPassword?: (v: string) => void;
   onCode?: (next: string[]) => void;
   onOpenChange?: (o: boolean) => void;
@@ -459,13 +469,25 @@ export function StepUpDialog({
           <Button variant="outlined" disabled={busy} onClick={() => onOpenChange?.(false)}>
             やめる
           </Button>
-          <Button loading={busy} {...(withPasskey ? { icon: <Fingerprint size={16} /> } : {})} onClick={onSubmit}>
-            {withPasskey ? "パスキーで確かめる" : "確かめる"}
-          </Button>
+          {unread ? (
+            <Button onClick={onRetry}>もう一度</Button>
+          ) : reading ? (
+            <Button loading>確かめる</Button>
+          ) : (
+            <Button loading={busy} {...(withPasskey ? { icon: <Fingerprint size={16} /> } : {})} onClick={onSubmit}>
+              {withPasskey ? "パスキーで確かめる" : "確かめる"}
+            </Button>
+          )}
         </>
       }
     >
-      {withPasskey ? (
+      {unread ? (
+        <p role="alert" className="k-login-alert">
+          {unread}
+        </p>
+      ) : reading ? (
+        <NoteBox>確かめ方を読んでいます</NoteBox>
+      ) : withPasskey ? (
         <>
           <NoteBox>この端末のパスキー（指・顔・PC のロック）で確かめます</NoteBox>
           {error ? (
