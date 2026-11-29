@@ -49,7 +49,7 @@ class AuthCanvasLogo(unittest.TestCase):
             self.assertNotIn("<ellipse", src, f"{name} は形を写さず読む")
 
     def test_K1372_LG_002_boards_show_stone_logo(self) -> None:
-        """K1372-LG-002 20 枚のキャンバスに前の「K」の四角が 0。頭に lockup-horizontal.svg と同じ形の札（石 3 つ・名前）を持つ <svg> が 1 つ在り、高さ 28px"""
+        """K1372-LG-002 20 枚のキャンバスに前の「K」の四角が 0。lockup-horizontal.svg と同じ形の札（石 3 つ・名前）を持つ <svg> がちょうど 1 つ、外枠（data-shell）のいちばん頭（開く札から 600 字以内）に在り、高さ 28px"""
         lock = shapes(LOCKUP.read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(lock), 4, "石 3 つと名前")
         for b in BOARDS:
@@ -58,6 +58,9 @@ class AuthCanvasLogo(unittest.TestCase):
                 self.assertIsNone(OLD_K.search(page))
                 svg = logo_svg(page)
                 self.assertIsNotNone(svg, "積み石のロゴが無い")
+                self.assertEqual(sum(1 for m in re.finditer(r"<svg\b.*?</svg>", page, re.S) if lock[0] in shapes(m.group(0))), 1, "ロゴはちょうど 1 つ")
+                shell = page.index("<div data-shell")
+                self.assertLess(page.index(svg) - page.index(">", shell), 600, "ロゴは外枠（data-shell）のいちばん頭の入れ物の中（見比べのセレクタ nth-of-type(2) の箱の前）")
                 self.assertEqual(shapes(svg), lock)
                 self.assertRegex(svg, r'height(="28"|:\s*28px)')
 
