@@ -101,6 +101,9 @@ describe("K-1376 移った先・実行の済みを待ってから見る（字を
     expect(checkPeek(peekOk.replace(/ {2}await expect\.poll[^\n]*\n/, ""))).toEqual([
       "押した後に外枠の口を読んだことを poll で待っていない",
     ]);
+    expect(checkPeek(peekOk.replace(/\n {2}await expect\(page\)\.toHaveURL\(\/\\\/ops\$\/\);$/, ""))).toEqual([
+      "外枠を読んだ後にもう一度 /ops にいることを見ていない",
+    ]);
     const lateRoute = [
       "  await stopBtn.click();",
       "  await stopBtn.click();",
