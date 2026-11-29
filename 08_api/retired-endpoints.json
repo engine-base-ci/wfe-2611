@@ -864,6 +864,26 @@
    "path": "/api/v1/ticket_kinds/{id}/template-from-ticket",
    "decision": "D-156.20",
    "reason": "チケットからひな形を作る口（makeKindTemplateFromTicket）は外す（代表の言い直し）"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/members/{id}",
+   "decision": "D-154.28",
+   "reason": "外す口の道を POST /api/v1/members/{id}/remove に替えた（DELETE は体を読まず引き継ぎ先を受けられない・K-800）"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/audit_events",
+   "field": "items",
+   "decision": "D-128.77",
+   "reason": "一覧の口の答えの data を並びでなく 1 つの形（entries・next_cursor・scope・scan_capped）にした（K-823・契約の書き方を口の答えに合わせた）"
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/guest-groups",
+   "field": "items",
+   "decision": "D-128.77",
+   "reason": "一覧の口の答えの data を並びでなく 1 つの形（groups）にした（K-823 の PAGE_RESULT_OPS・K-876 の口・契約の書き方を口の答えに合わせた）"
   }
  ]
 }
