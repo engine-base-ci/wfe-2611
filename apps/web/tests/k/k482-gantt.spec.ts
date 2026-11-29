@@ -302,13 +302,8 @@ test("K482-UI-007 あとに続くもの：「あとに続くものにかかる�
   await expect(box).toContainText("つながりの「続く」はまだ使えません");
   const check = dlg(page).getByRole("checkbox", { name: /あとに続くものも動かす/ });
   await expect(check).toBeDisabled();
-  await expectInert(
-    page,
-    dlg(page).locator(".k-f7-gantt-move-check:has(input[aria-disabled='true'])", { hasText: "あとに続くものも動かす" }),
-    "あとに続くものも動かす",
-    writes,
-    1,
-  );
+  // 共通の部品（K-642・K-1311）は aria-disabled を四角の input に渡す。押せない形（aria-disabled・薄さ）は input で見る
+  await expectInert(page, check, "あとに続くものも動かす", writes, 1);
   expect(c.patches).toEqual([]);
 });
 
