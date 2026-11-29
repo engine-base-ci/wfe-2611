@@ -65,21 +65,6 @@ export async function requestChange(email: string): Promise<ChangeResult> {
   }
 }
 
-/** 取り直しの小窓の形（パスワードの人は 6 けたも・パスキーだけの人はパスキー） */
-export interface StepUpNeeds {
-  withCode: boolean;
-  withPasskey: boolean;
-}
-export async function readStepUpNeeds(): Promise<StepUpNeeds> {
-  try {
-    const s = await call("getMySecurity", { screenId: ME_SCREEN, keepOn401: true });
-    const sec = s.ok ? s.data : {};
-    return { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-  } catch {
-    return { withCode: false, withPasskey: false };
-  }
-}
-
 export type VerifyKind = "changed" | "expired" | "used" | "unusable";
 export type VerifyResult = { kind: VerifyKind } | { kind: "auth" };
 

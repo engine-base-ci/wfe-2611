@@ -240,10 +240,8 @@ function GuestActDialog({
         />
       )}
       <StepUp
-        open={act.stepUp !== null}
+        open={act.stepUp}
         reason={GUEST_TEXT[editing.act].stepUp(editing.name)}
-        withCode={act.stepUp?.withCode ?? false}
-        withPasskey={act.stepUp?.withPasskey ?? false}
         onDone={act.stepUpDone}
         onCancel={act.stepUpCancel}
       />

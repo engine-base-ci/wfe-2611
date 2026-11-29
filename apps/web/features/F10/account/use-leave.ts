@@ -65,17 +65,6 @@ export async function switchWorkspace(tenantId: string): Promise<SwitchReply> {
   return { kind: "down", message: refusal(r) };
 }
 
-/** 本人確認の取り直しの材料（2 段階・パスキーだけ） */
-export async function stepUpNeeds(): Promise<{ withCode: boolean; withPasskey: boolean }> {
-  try {
-    const s = await call("getMySecurity", { screenId: ME_SCREEN, keepOn401: true });
-    const sec = s.ok ? s.data : {};
-    return { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-  } catch {
-    return { withCode: false, withPasskey: false };
-  }
-}
-
 // ---------------------------------------------------------------- 入れ物に出す知らせ（小窓が閉じた後も残る）
 export interface LeaveNote {
   tone: "info" | "danger";

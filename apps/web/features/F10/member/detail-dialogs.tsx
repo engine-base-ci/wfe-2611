@@ -133,7 +133,7 @@ function MoveDialogBox({ id, answer, onClose }: DoDialogProps) {
   return (
     <>
       <MoveDialog
-        open={open && g.stepUp === null}
+        open={open && !g.stepUp}
         name={name}
         from={from?.name ?? ""}
         to={value}
@@ -147,10 +147,8 @@ function MoveDialogBox({ id, answer, onClose }: DoDialogProps) {
         submitDisabled={!value}
       />
       <StepUp
-        open={open && g.stepUp !== null}
+        open={open && g.stepUp}
         reason="グループを移す前に、本人か確かめます"
-        withCode={g.stepUp?.withCode ?? false}
-        withPasskey={g.stepUp?.withPasskey ?? false}
         screenId="member-detail"
         onDone={() =>
           void g.retry().then((done) => {
@@ -199,7 +197,7 @@ function AlsoDialogBox({ id, answer, onClose }: DoDialogProps) {
   return (
     <>
       <AlsoDialog
-        open={open && g.stepUp === null}
+        open={open && !g.stepUp}
         name={name}
         also={also}
         add={adding}
@@ -215,10 +213,8 @@ function AlsoDialogBox({ id, answer, onClose }: DoDialogProps) {
         submitDisabled={!changed}
       />
       <StepUp
-        open={open && g.stepUp !== null}
+        open={open && g.stepUp}
         reason="兼ねるグループを直す前に、本人か確かめます"
-        withCode={g.stepUp?.withCode ?? false}
-        withPasskey={g.stepUp?.withPasskey ?? false}
         screenId="member-detail"
         onDone={() =>
           void g.retry().then((done) => {
@@ -292,14 +288,7 @@ function StateBox({ kind, id, answer, onClose, onNotice }: DoDialogProps & { kin
           onCancel={onClose}
         />
       )}
-      <StepUp
-        open={s.stepUp !== null}
-        reason={`${name} ${TEXT[kind].stepUp}`}
-        withCode={s.stepUp?.withCode ?? false}
-        withPasskey={s.stepUp?.withPasskey ?? false}
-        onDone={s.stepUpDone}
-        onCancel={s.stepUpCancel}
-      />
+      <StepUp open={s.stepUp} reason={`${name} ${TEXT[kind].stepUp}`} onDone={s.stepUpDone} onCancel={s.stepUpCancel} />
     </>
   );
 }
@@ -352,12 +341,10 @@ function RemoveFlow({
   });
   return (
     <>
-      {r.ready ? <RemoveDialog {...r.dialog} open={r.stepUp === null} /> : null}
+      {r.ready ? <RemoveDialog {...r.dialog} open={!r.stepUp} /> : null}
       <StepUp
-        open={r.stepUp !== null}
+        open={r.stepUp}
         reason={r.reason}
-        withCode={r.stepUp?.withCode ?? false}
-        withPasskey={r.stepUp?.withPasskey ?? false}
         screenId="member-detail"
         onDone={r.onStepUpDone}
         onCancel={r.onStepUpCancel}

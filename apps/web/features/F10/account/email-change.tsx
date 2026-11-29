@@ -19,10 +19,8 @@ import {
   cleanEmail,
   downText,
   emailProblem,
-  readStepUpNeeds,
   requestChange,
   type ChangeResult,
-  type StepUpNeeds,
 } from "./use-email-change";
 import { ME_SCREEN } from "./use-me";
 
@@ -56,17 +54,17 @@ const shownOf = (r: ChangeResult): Shown => {
 function useSendOnce(onOk: (r: Extract<ChangeResult, { kind: "ok" }>) => Promise<void>, onShown: (s: Shown) => void) {
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [stepUp, setStepUp] = useState<StepUpNeeds | null>(null);
+  const [stepUp, setStepUp] = useState(false);
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
-  const needStepUp = useRef<StepUpNeeds | null>(null);
+  const needStepUp = useRef(false);
   const send = async (email: string, retried: boolean): Promise<void> => {
     if (sending.current) return;
-    if (!retried && needStepUp.current) return setStepUp(needStepUp.current);
+    if (!retried && needStepUp.current) return setStepUp(true);
     sending.current = true;
     setBusy(true);
     try {
       const r = await requestChange(email);
-      if (r.kind !== "step_up") needStepUp.current = null;
+      if (r.kind !== "step_up") needStepUp.current = false;
       if (r.kind === "ok") {
         await onOk(r);
         return;
@@ -75,8 +73,8 @@ function useSendOnce(onOk: (r: Extract<ChangeResult, { kind: "ok" }>) => Promise
       if (r.kind === "step_up") {
         if (retried) onShown({ notice: downText() });
         else {
-          needStepUp.current = await readStepUpNeeds();
-          setStepUp(needStepUp.current);
+          needStepUp.current = true; // 確かめ方（パスキーかパスワードか）は取り直しの小窓（StepUp）が決める
+          setStepUp(true);
         }
         return;
       }
@@ -90,26 +88,8 @@ function useSendOnce(onOk: (r: Extract<ChangeResult, { kind: "ok" }>) => Promise
 }
 
 /** 取り直しの小窓（通ったら retry・やめたら閉じるだけ） */
-function StepUpFor({
-  needs,
-  onDone,
-  onCancel,
-}: {
-  needs: StepUpNeeds | null;
-  onDone: () => void;
-  onCancel: () => void;
-}) {
-  return (
-    <StepUp
-      open={needs !== null}
-      reason={STEP_UP_REASON}
-      withCode={needs?.withCode ?? false}
-      withPasskey={needs?.withPasskey ?? false}
-      screenId={ME_SCREEN}
-      onDone={onDone}
-      onCancel={onCancel}
-    />
-  );
+function StepUpFor({ open, onDone, onCancel }: { open: boolean; onDone: () => void; onCancel: () => void }) {
+  return <StepUp open={open} reason={STEP_UP_REASON} screenId={ME_SCREEN} onDone={onDone} onCancel={onCancel} />;
 }
 
 /** メールを変える小窓（K-839 の登録口 PROFILE_DIALOGS の email） */
@@ -146,12 +126,12 @@ export function EmailChange({ me, onClose, reload }: ProfileDialogProps) {
         />
       )}
       <StepUpFor
-        needs={s.stepUp}
+        open={s.stepUp}
         onDone={() => {
-          s.setStepUp(null);
+          s.setStepUp(false);
           go(true);
         }}
-        onCancel={() => s.setStepUp(null)}
+        onCancel={() => s.setStepUp(false)}
       />
     </>
   );
@@ -188,12 +168,12 @@ export function useEmailResend(me: MeAnswer | undefined): {
     notice,
     node: (
       <StepUpFor
-        needs={s.stepUp}
+        open={s.stepUp}
         onDone={() => {
-          s.setStepUp(null);
+          s.setStepUp(false);
           go(true);
         }}
-        onCancel={() => s.setStepUp(null)}
+        onCancel={() => s.setStepUp(false)}
       />
     ),
   };

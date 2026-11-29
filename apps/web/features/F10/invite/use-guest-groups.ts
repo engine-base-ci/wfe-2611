@@ -1,6 +1,6 @@
 // ゲストのグループを読む・作る（K-874・口 listGuestGroups・createGuestGroup は K-876）・名前を直す・消す（K-928・口 updateGuestGroup・deleteGuestGroup は K-927）と、口の答えを部品の形（MemberGroup）に直す。
 //   ゲストを 1 人だけ止める・戻す・外す（K-931・口 suspendMember・resumeMember は K-814・removeMember は K-848・体はどれも {}）：useGuestAct。
-//     403 STEP_UP_REQUIRED → getMySecurity を 1 回読んで本人確認の取り直し（StepUp）→ 通ったら同じ口を同じ体で 1 回だけやり直す・やめたら何も送らない。
+//     403 STEP_UP_REQUIRED → 本人確認の取り直しの小窓（形は StepUp が決める・K-1316）→ 通ったら同じ口を同じ体で 1 回だけやり直す・やめたら何も送らない。
 //     うまくいった・もう居ない（404）・もう止まっている／戻っている（409 E-MEM-009・010）は一覧を 1 回読み直す（答えの写しで書き換えない・G-02）
 //   メンバーの画面を開いたとき、getWorkspaceMembers（use-members.ts）と並べて 1 回ずつ読む（タブの数を出すため・直列にしない）。
 //   タブを押しても読み直さない。招いた・作ったあとは invalidate で 1 回だけ読み直す（鍵 GUEST_GROUPS_KEY）。
@@ -134,41 +134,34 @@ const RELOAD_CODES = ["E-MEM-002", "E-MEM-009", "E-MEM-010"];
 
 /** 結果。error が null は網が切れた（口に届かない） */
 export type GuestActResult = { ok: true } | { ok: false; error: CallErr | null };
-export interface StepUpAsk {
-  withCode: boolean;
-  withPasskey: boolean;
-}
-
 /** 止める・戻す・外すの送る所（3 つとも同じ形）。二度押しで 2 回送らない。結果の出し分けは呼ぶ側（guest-tab.tsx）が onResult で決める */
 export function useGuestAct(onResult: (r: GuestActResult) => void) {
   const qc = useQueryClient();
   const sending = useRef(false); // 答えを待つ間の 2 回目を止める（押せない形の前に押された分も）
   const target = useRef<{ act: GuestAct; id: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [stepUp, setStepUp] = useState<StepUpAsk | null>(null);
+  const [stepUp, setStepUp] = useState(false);
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
-  const needStepUp = useRef<StepUpAsk | null>(null);
+  const needStepUp = useRef(false);
 
-  const askStepUp = async (): Promise<void> => {
-    const s = await call("getMySecurity", { screenId: SCREEN, keepOn401: true });
-    const sec = (s.ok ? s.data : {}) as { two_factor?: boolean; has_password?: boolean };
-    needStepUp.current = { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-    setStepUp(needStepUp.current);
+  const askStepUp = (): void => {
+    needStepUp.current = true;
+    setStepUp(true);
   };
 
   const run = async (retried: boolean): Promise<void> => {
     const t = target.current;
     if (!t || sending.current) return;
-    if (!retried && needStepUp.current) return setStepUp(needStepUp.current);
+    if (!retried && needStepUp.current) return setStepUp(true);
     sending.current = true;
     setBusy(true);
     try {
       const r = await call(ACT_OP[t.act], { params: { id: t.id }, body: {} as never, screenId: SCREEN });
-      if (r.ok || r.kind !== "step_up") needStepUp.current = null;
+      if (r.ok || r.kind !== "step_up") needStepUp.current = false;
       if (r.ok || r.status === 404 || RELOAD_CODES.includes(r.code))
         await qc.invalidateQueries({ queryKey: GUEST_GROUPS_KEY });
       if (r.ok) return onResult({ ok: true });
-      if (r.kind === "step_up" && !retried) return await askStepUp();
+      if (r.kind === "step_up" && !retried) return askStepUp();
       onResult({ ok: false, error: r });
     } catch {
       onResult({ ok: false, error: null });
@@ -189,10 +182,10 @@ export function useGuestAct(onResult: (r: GuestActResult) => void) {
     },
     /** 取り直しが通った：同じ口を同じ体で 1 回だけやり直す */
     stepUpDone: () => {
-      setStepUp(null);
+      setStepUp(false);
       void run(true);
     },
     /** 取り直しをやめた：何も送らず確かめの小窓に戻る */
-    stepUpCancel: () => setStepUp(null),
+    stepUpCancel: () => setStepUp(false),
   };
 }

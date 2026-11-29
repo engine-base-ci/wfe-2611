@@ -56,13 +56,6 @@ export const startDeletion = (confirmName: string): Promise<DeletionOutcome> =>
 export const cancelDeletion = (): Promise<DeletionOutcome> =>
   settle(() => call("cancelWorkspaceDeletion", { screenId: SCREEN }));
 
-/** 本人確認の取り直しの小窓に渡す値（getMySecurity を 1 回読む。パスキーだけの人はパスキー） */
-export async function stepUpKind(): Promise<{ withCode: boolean; withPasskey: boolean }> {
-  const s = await call("getMySecurity", { screenId: SCREEN, keepOn401: true });
-  const sec = s.ok ? s.data : {};
-  return { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-}
-
 /** 日本時間の MM/DD HH:mm */
 export function jstText(iso: string): string {
   const parts = new Intl.DateTimeFormat("ja-JP", {

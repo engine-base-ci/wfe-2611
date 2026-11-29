@@ -2,7 +2,7 @@
 // メンバーの 1 人のグループを移す・兼ねるグループを足す外す（K-820・行為 A61・D-154.15・.34）。小窓の入れ物（detail-dialogs.tsx）が使う。
 //   選び：開くたびにグループの一覧を getWorkspaceMembers の groups[]（id・name）から 1 回読む（口を増やさない）。
 //   送る：updateMemberGroups（K-812・PATCH /api/v1/members/<id>/groups）の体 { primary_scope_id? , add_scope_ids?, remove_scope_ids? }。role_key は送らない。
-//   403・STEP_UP_REQUIRED → getMySecurity を 1 回読んで取り直しの小窓 → 通ったら同じ体で 1 回だけやり直す・やめたら何も送らない（K-363 と同じ形）。
+//   403・STEP_UP_REQUIRED → 取り直しの小窓（形は StepUp が決める・K-1316） → 通ったら同じ体で 1 回だけやり直す・やめたら何も送らない（K-363 と同じ形）。
 //   やめた後に押し直しても口には送らず、取り直しの小窓から（取り直すまで前の 403 を繰り返さない・K820-UI-005）。
 //   失敗の出し分けは答えの code：E-MEM-002（もう居ない）→ 閉じて詳細を読み直す／E-MEM-006・007（グループが変わった）→ 赤い箱＋選びを読み直す／ほか → 赤い箱（中身は残る）
 import { useCallback, useRef, useState } from "react";
@@ -40,10 +40,6 @@ interface GroupsAnswer {
   company_role?: string;
   groups: MemberGroupRef[];
 }
-interface StepUpNeed {
-  withCode: boolean;
-  withPasskey: boolean;
-}
 
 const msgOf = (code: string): string => CATALOG[code]?.message ?? "";
 const noticeOf = (r: CallErr): string => msgOf(r.code) || r.message || msgOf(errorCodeOf(r));
@@ -59,11 +55,11 @@ export function useMemberGroups(id: string, { onChanged, onGone }: UseMemberGrou
   const [choices, setChoices] = useState<ScopeChoice[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [stepUp, setStepUp] = useState<StepUpNeed | null>(null);
+  const [stepUp, setStepUp] = useState(false);
   const sending = useRef(false);
   const pending = useRef<GroupsBody | null>(null);
   // 口が取り直しを求めた後は、やめて押し直しても口に送らず取り直しの小窓から（前の送りを繰り返さない・口は 2 回・K820-UI-005）
-  const needStepUp = useRef<StepUpNeed | null>(null);
+  const needStepUp = useRef(false);
 
   /** グループの一覧を 1 回読む（読めなければ選びは空のまま・赤い箱） */
   const loadChoices = useCallback(async (): Promise<void> => {
@@ -80,19 +76,16 @@ export function useMemberGroups(id: string, { onChanged, onGone }: UseMemberGrou
   /** 開くとき：前の失敗と取り直しを消して、選びを読み直す */
   const reset = useCallback(() => {
     setError(null);
-    setStepUp(null);
+    setStepUp(false);
     pending.current = null;
-    needStepUp.current = null;
+    needStepUp.current = false;
     setChoices(null);
     void loadChoices();
   }, [loadChoices]);
 
-  const askStepUp = async (): Promise<void> => {
-    const s = await call("getMySecurity", { screenId: SCREEN, keepOn401: true });
-    const sec = (s.ok ? s.data : {}) as { two_factor?: boolean; has_password?: boolean };
-    const need = { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-    needStepUp.current = need;
-    setStepUp(need);
+  const askStepUp = (): void => {
+    needStepUp.current = true;
+    setStepUp(true);
   };
 
   /** 送る。成功なら true（呼ぶ側が小窓を閉じて知らせを出す） */
@@ -102,7 +95,7 @@ export function useMemberGroups(id: string, { onChanged, onGone }: UseMemberGrou
       // まだ取り直していない：送らずに同じ取り直しの小窓を出す
       pending.current = body;
       setError(null);
-      setStepUp(needStepUp.current);
+      setStepUp(true);
       return false;
     }
     sending.current = true;
@@ -110,7 +103,7 @@ export function useMemberGroups(id: string, { onChanged, onGone }: UseMemberGrou
     setError(null);
     try {
       const r = await call("updateMemberGroups", { params: { id }, body, screenId: SCREEN });
-      if (r.ok || r.kind !== "step_up") needStepUp.current = null;
+      if (r.ok || r.kind !== "step_up") needStepUp.current = false;
       if (r.ok) {
         pending.current = null;
         onChanged(((r.data as unknown as GroupsAnswer).groups ?? []) as MemberGroupRef[]);
@@ -118,7 +111,7 @@ export function useMemberGroups(id: string, { onChanged, onGone }: UseMemberGrou
       }
       if (r.kind === "step_up" && !retried) {
         pending.current = body;
-        await askStepUp();
+        askStepUp();
         return false;
       }
       if (r.kind === "unauthenticated") return false; // call が入り直しへ送る
@@ -140,14 +133,14 @@ export function useMemberGroups(id: string, { onChanged, onGone }: UseMemberGrou
 
   /** 取り直しが通った：止まった体で 1 回だけやり直す */
   const retry = async (): Promise<boolean> => {
-    setStepUp(null);
+    setStepUp(false);
     const body = pending.current;
     pending.current = null;
     return body ? send(body, true) : false;
   };
   /** 取り直しをやめた：何も送らない（小窓に戻る） */
   const cancelStepUp = () => {
-    setStepUp(null);
+    setStepUp(false);
     pending.current = null;
   };
 

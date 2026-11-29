@@ -252,9 +252,9 @@ function MembersScreen() {
   const [link, setLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [linkBusy, setLinkBusy] = useState(false);
-  const [stepUp, setStepUp] = useState<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const [stepUp, setStepUp] = useState(false);
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
-  const needStepUp = useRef<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const needStepUp = useRef(false);
   const rows = useInviteRows({ reload: () => void qc.invalidateQueries({ queryKey: MEMBERS_KEY }) });
   const sending = useRef(false);
   const people = useMemo(() => peopleOf(view?.answer.groups), [view]); // K-805
@@ -412,11 +412,10 @@ function MembersScreen() {
   };
 
   // ---- 口を呼ぶ（招く・リンク）。403・STEP_UP_REQUIRED は取り直しの後に 1 回だけ送り直す
-  const askStepUp = async () => {
-    const s = await call("getMySecurity", { screenId: SCREEN, keepOn401: true });
-    const sec = s.ok ? s.data : {};
-    needStepUp.current = { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-    setStepUp(needStepUp.current);
+  //   確かめ方（パスキーかパスワードか）は取り直しの小窓（StepUp）が決める。役割の小窓と同じ頁の中で読むのは 1 回（K-1316）
+  const askStepUp = () => {
+    needStepUp.current = true;
+    setStepUp(true);
   };
 
   const showFailure = (r: CallErr) => {
@@ -429,7 +428,7 @@ function MembersScreen() {
     if (sending.current) return;
     if (!retried && needStepUp.current) {
       pending.current = req;
-      setStepUp(needStepUp.current);
+      setStepUp(true);
       return;
     }
     sending.current = true;
@@ -442,7 +441,7 @@ function MembersScreen() {
         req.kind === "invite"
           ? await call("createInvitations", { body: req.body, idempotencyKey: idem.current, screenId: SCREEN })
           : await call("createInvitationLink", { body: req.body, screenId: SCREEN });
-      if (r.ok || r.kind !== "step_up") needStepUp.current = null;
+      if (r.ok || r.kind !== "step_up") needStepUp.current = false;
       if (r.ok) {
         pending.current = null;
         if (req.kind === "link") return setLink((r.data as unknown as { url?: string }).url ?? null);
@@ -465,7 +464,7 @@ function MembersScreen() {
       }
       if (r.kind === "step_up" && !retried) {
         pending.current = req;
-        return await askStepUp();
+        return askStepUp();
       }
       showFailure(r);
     } catch {
@@ -659,7 +658,7 @@ function MembersScreen() {
         </>
       )}
       <InviteDialog
-        open={open && stepUp === null && !create.open}
+        open={open && !stepUp && !create.open}
         values={form}
         errors={{
           ...(emailsError ? { emails: emailsError } : {}),
@@ -727,23 +726,19 @@ function MembersScreen() {
       <StepUp
         open={role.stepUp.open}
         reason={role.stepUp.reason}
-        withCode={role.stepUp.withCode}
-        withPasskey={role.stepUp.withPasskey}
         onDone={role.stepUp.onDone}
         onCancel={role.stepUp.onCancel}
       />
       <StepUp
-        open={stepUp !== null}
+        open={stepUp}
         reason={STEP_UP_REASON}
-        withCode={stepUp?.withCode ?? false}
-        withPasskey={stepUp?.withPasskey ?? false}
         onDone={() => {
-          setStepUp(null);
+          setStepUp(false);
           const req = pending.current;
           if (req) void run(req, true);
         }}
         onCancel={() => {
-          setStepUp(null);
+          setStepUp(false);
           pending.current = null;
         }}
       />
