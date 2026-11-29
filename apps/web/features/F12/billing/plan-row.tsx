@@ -3,7 +3,7 @@
 //   読む：listWorkspacePlans を 1 回（use-plans.ts）。見た目は K-943 の部品（views.tsx の PriceChange bare・PlanDialog・PlanConfirm・PlanBlocked）。
 //   「このプランにする」：選べて上げられる → 上げる確かめ／選べて上げられない → 下げる確かめ／選べない → 下げられない（口を呼ばない）。
 //   変える：changePlan を 1 回（送っている間は 2 回目を送らない）。200 → 小窓を全部閉じ、知らせ・読み直し 1 回。
-//   403 STEP_UP_REQUIRED → getMySecurity を 1 回読み取り直しの小窓。通ったら同じプランで 1 回だけやり直す・やめたら何も送らない（K-363 と同じ形）。
+//   403 STEP_UP_REQUIRED → 取り直しの小窓（形は StepUp が決める）。通ったら同じプランで 1 回だけやり直す・やめたら何も送らない（K-363 と同じ形）。
 //   409（人数が上限を超えた）→ 読み直し、選べなくなっていれば下げられない。ほかの失敗 → 確かめを閉じ、プランの小窓に alert（E-PAGE-003）。
 //   listWorkspacePlans が 403 なら「プランを変える」「請求書」を押せない形（D-145.9・隠さない）
 import { useRef, useState } from "react";
@@ -40,10 +40,10 @@ export function PlanRow({ workspace }: PlanRowProps) {
   const notify = useNotify();
   const [view, setView] = useState<View>(null);
   const [busy, setBusy] = useState(false);
-  const [stepUp, setStepUp] = useState<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const [stepUp, setStepUp] = useState(false);
   const sending = useRef(false);
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
-  const needStepUp = useRef<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const needStepUp = useRef(false);
   const pendingKey = useRef<PlanKey | null>(null);
 
   if (q.isPending) return <Loading />;
@@ -75,28 +75,27 @@ export function PlanRow({ workspace }: PlanRowProps) {
     if (!retried && needStepUp.current) {
       setView(null);
       pendingKey.current = key;
-      setStepUp(needStepUp.current);
+      setStepUp(true);
       return;
     }
     sending.current = true;
     setBusy(true);
     try {
       const r = await call("changePlan", { body: { plan_key: key } as never, screenId: PLAN_SCREEN });
-      if (r.ok || r.kind !== "step_up") needStepUp.current = null;
+      if (r.ok || r.kind !== "step_up") needStepUp.current = false;
       if (r.ok) {
         setView(null);
-        setStepUp(null);
+        setStepUp(false);
         notify(changedText(planOf(key)?.name ?? ""));
         await reload();
         return;
       }
       if (r.kind === "step_up" && !retried) {
         setView(null);
-        const s = await call("getMySecurity", { screenId: PLAN_SCREEN, keepOn401: true });
-        const sec = s.ok ? s.data : {};
+        // 確かめ方（パスキーかパスワードか）は取り直しの小窓（StepUp）が決める
         pendingKey.current = key;
-        needStepUp.current = { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-        setStepUp(needStepUp.current);
+        needStepUp.current = true;
+        setStepUp(true);
         return;
       }
       if (r.kind === "unauthenticated") return; // call が入り直しへ送る
@@ -159,19 +158,17 @@ export function PlanRow({ workspace }: PlanRowProps) {
         />
       ) : null}
       <StepUp
-        open={stepUp !== null}
+        open={stepUp}
         reason={STEP_UP_REASON}
-        withCode={stepUp?.withCode ?? false}
-        withPasskey={stepUp?.withPasskey ?? false}
         screenId={PLAN_SCREEN}
         onDone={() => {
-          setStepUp(null);
+          setStepUp(false);
           const key = pendingKey.current;
           pendingKey.current = null;
           if (key) void send(key, true);
         }}
         onCancel={() => {
-          setStepUp(null);
+          setStepUp(false);
           pendingKey.current = null;
         }}
       />

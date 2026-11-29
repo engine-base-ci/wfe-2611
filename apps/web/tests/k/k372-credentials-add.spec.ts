@@ -303,7 +303,8 @@ test("K372-UI-009 本人確認の取り直し：口が 403 STEP_UP_REQUIRED → 
   await expect(checkDialog(page)).toBeVisible();
   await expect(checkDialog(page)).toContainText("ログイン情報を預ける前に、本人か確かめます");
   await expect(addDialog(page)).toHaveCount(0);
-  expect(m.securityReads).toBe(1);
+  // 取り直しの小窓は開いてから確かめ方を読む（K-1316：決める所は StepUp の中）。読み終わるのを待って数える
+  await expect.poll(() => m.securityReads).toBe(1);
   await checkDialog(page).getByLabel("パスワード", { exact: true }).fill(STEP_PW);
   await checkDialog(page).getByRole("button", { name: "確かめる", exact: true }).click();
   await expect(checkDialog(page)).toHaveCount(0);
