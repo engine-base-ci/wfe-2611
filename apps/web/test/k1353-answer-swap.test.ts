@@ -12,6 +12,8 @@
 //   （数えるだけで unconfirmed に返す。切る段で全部を 1 つずつ読み、どれも替える口を呼ばない操作だった・チケットの「CI が拾わなかった訳」）。
 //   1 つ前の操作の後に無い確かめを 1 行足せば通る（もともと通る確かめを足す抜け道は、字では見分けられない。精査が読む）。
 //   同じ行が for の中で回る形の回り込みも数えない（行の字が同じでも、回ごとに違う字を確かめるため）。
+//   locator の fill（打つ）そのものは操作に数えない（打つだけでは口を呼ばない。その後の替え方は 1 つ前の操作に結んで読む）。
+//   ただし await nameBox(page).fill(…) のように自分の関数で始まる文は、関数で包んだ操作として数える。
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +25,7 @@ const TESTS = join(ROOT, "apps", "web", "tests");
 type Finding = { file: string; line: number; action: number; swap: string };
 type Scan = { findings: Finding[]; unconfirmed: Finding[]; tests: number };
 
-// 操作：画面を押す・打つ・開く（関数で包んだ操作 await openX(page) も操作に数える）
+// 操作：画面を押す・選ぶ・開く（関数で包んだ操作 await openX(page) も操作に数える。locator の fill は数えない）
 const ACTION =
   /\.(click|dblclick|press|check|uncheck|setChecked|selectOption|setInputFiles|tap|dispatchEvent|submit)\(|\b\w+\.(goto|reload|goBack|goForward)\(|^await (?!expect\b)[a-z]\w*\(/;
 // 頼みが着いた確かめ：記録を待つ・頼みと答えを待つ・記録の同期の expect
@@ -247,7 +249,7 @@ describe("K-1353 口の答えを替える前に、前の頼みが着いたかを
     expect(r.findings.map((f) => f.line)).toEqual([15]);
   });
 
-  it("K1353-SWAP-005 apps/web/tests の全部の *.spec.ts で、この形が 0 か所（読んだファイル 300 本以上・test 3,000 本以上）", () => {
+  it("K1353-SWAP-005 apps/web/tests の全部の *.spec.ts で、この形が 0 か所（読んだファイル 250 本以上・test 3,000 本以上。何も読まない回を止める下限で、本線の版の 297 本でも通る）", () => {
     const files = specFiles(TESTS);
     let tests = 0;
     const all: string[] = [];
@@ -256,7 +258,7 @@ describe("K-1353 口の答えを替える前に、前の頼みが着いたかを
       tests += r.tests;
       for (const x of r.findings) all.push(`${x.file}:${x.line}（操作 ${x.action} 行の後）${x.swap}`);
     }
-    expect(files.length).toBeGreaterThanOrEqual(300);
+    expect(files.length).toBeGreaterThanOrEqual(250);
     expect(tests).toBeGreaterThanOrEqual(3000);
     expect(all, "前の頼みが着いたかを確かめずに口の答えを替えている").toEqual([]);
   });
