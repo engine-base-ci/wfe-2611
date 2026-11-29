@@ -304,7 +304,7 @@ test("K482-UI-007 あとに続くもの：「あとに続くものにかかる�
   await expect(check).toBeDisabled();
   await expectInert(
     page,
-    dlg(page).locator("label[aria-disabled='true']", { hasText: "あとに続くものも動かす" }),
+    dlg(page).locator(".k-f7-gantt-move-check:has(input[aria-disabled='true'])", { hasText: "あとに続くものも動かす" }),
     "あとに続くものも動かす",
     writes,
     1,
@@ -606,7 +606,7 @@ const MOVE_PAIRS = [
   pair("parent", ".k-f7-gantt-move-parent", ["height", "x", "color"]),
   pair("follow", ".k-f7-gantt-move-follow", ["x", "opacity"]),
   // 押せる方のチェック（土日を飛ばす）で比べる。「あとに続くものも動かす」は準備中で、見本の 2 行目（続くチケットと日付）の中身が本番に無い
-  pair("check", ".k-f7-gantt-move-check:not([aria-disabled])", ["height", "x"]),
+  pair("check", ".k-f7-gantt-move-check:not(:has(input[aria-disabled]))", ["height", "x"]),
 ];
 const NODATE_PAIRS = [
   pair("tray", ".k-f7-calendar-tray-panel", ["width", "background-color", "border-top-left-radius"]),
