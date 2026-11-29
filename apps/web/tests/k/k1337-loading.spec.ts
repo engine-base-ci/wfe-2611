@@ -14,7 +14,11 @@ async function guard(page: Page) {
   await page.route(/\/api\//, (r) => {
     // 確定の口は答えない（確定中のまま）。ほかは 401
     if (new URL(r.request().url()).pathname === "/api/v1/auth/sign-up/verify") return new Promise<void>(() => {});
-    return r.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ code: "UNAUTHENTICATED" }) });
+    return r.fulfill({
+      status: 401,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "UNAUTHENTICATED" }),
+    });
   });
 }
 async function openSample(page: Page) {
@@ -33,7 +37,11 @@ async function openVerify(page: Page, width = 1440) {
   await page.goto(`/verify-email?token=${encodeURIComponent(LINK_TOKEN)}`);
   await expect(page.locator(`${BOX} h1`)).toBeVisible();
 }
-const rect = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect);
+const rect = (page: Page, sel: string) =>
+  page
+    .locator(sel)
+    .first()
+    .evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect);
 
 test("K1337-UI-001 見本の読み込み中：積み石の印 1 つ（石 3 つ・幅 24）・回る輪が無い・字「読み込んでいます…」・印は字の左で枠の左端にそろう", async ({
   page,
@@ -50,7 +58,14 @@ test("K1337-UI-001 見本の読み込み中：積み石の印 1 つ（石 3 つ�
     const r = document.createRange();
     r.selectNodeContents(span);
     const frame = el.closest('[data-sample="loading"]')!.getBoundingClientRect();
-    return { w: mark.width, h: mark.height, right: mark.right, left: mark.left, text: r.getBoundingClientRect().left, frame: frame.left };
+    return {
+      w: mark.width,
+      h: mark.height,
+      right: mark.right,
+      left: mark.left,
+      text: r.getBoundingClientRect().left,
+      frame: frame.left,
+    };
   });
   expect(Math.round(m.w)).toBe(24);
   expect(Math.abs(m.w - m.h)).toBeLessThanOrEqual(1);
@@ -82,13 +97,20 @@ test("K1337-UI-002 /verify-email の確定中：2.9 秒では出ず 3.1 秒で�
   expect(Math.abs(d.mid - d.line)).toBeLessThanOrEqual(1);
 });
 
-test("K1337-UI-003 見本の石 3 つが動く：どれも動きを持ち、長さ 1400ms・中の石と上の石の遅れは 180ms と 360ms", async ({ page }) => {
+test("K1337-UI-003 見本の石 3 つが動く：どれも動きを持ち、長さ 1400ms・中の石と上の石の遅れは 180ms と 360ms", async ({
+  page,
+}) => {
   const sample = await openSample(page);
   const t = await sample.locator(".k-brand-loading").evaluate((el) =>
     [...el.querySelectorAll(".k-brand-loading-stone")].map((s) => {
       const a = s.getAnimations();
       const timing = a[0]?.effect?.getTiming();
-      return { n: a.length, dur: Number(timing?.duration ?? 0), delay: Number(timing?.delay ?? 0), top: s.hasAttribute("data-top") };
+      return {
+        n: a.length,
+        dur: Number(timing?.duration ?? 0),
+        delay: Number(timing?.delay ?? 0),
+        top: s.hasAttribute("data-top"),
+      };
     }),
   );
   expect(t).toHaveLength(3);
@@ -97,7 +119,9 @@ test("K1337-UI-003 見本の石 3 つが動く：どれも動きを持ち、長�
   expect(t.find((x) => x.top)?.delay).toBe(360);
 });
 
-test("K1337-UI-004 動きを減らす設定：石の動きが 0・石 3 つとも見える（不透明度 1）・印の大きさは同じ", async ({ page }) => {
+test("K1337-UI-004 動きを減らす設定：石の動きが 0・石 3 つとも見える（不透明度 1）・印の大きさは同じ", async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const sample = await openSample(page);
   const t = await sample.locator(".k-brand-loading").evaluate((el) => ({
@@ -112,27 +136,40 @@ test("K1337-UI-004 動きを減らす設定：石の動きが 0・石 3 つと�
   expect(t.stones.every((s) => s.n === 0 && s.op === "1")).toBe(true);
 });
 
-test("K1337-UI-005 暗いテーマの見本：上の石はミント・ほかの石は暗いテーマの primary", async ({ page, context, baseURL }) => {
+test("K1337-UI-005 暗いテーマの見本：上の石はミント・ほかの石は暗いテーマの primary", async ({
+  page,
+  context,
+  baseURL,
+}) => {
   await context.addCookies([{ name: "k-theme", value: "dark", url: String(baseURL) }]);
   const sample = await openSample(page);
   const f = await sample.locator(".k-brand-loading").evaluate((el) =>
-    [...el.querySelectorAll(".k-brand-loading-stone")].map((s) => ({ top: s.hasAttribute("data-top"), fill: getComputedStyle(s).fill })),
+    [...el.querySelectorAll(".k-brand-loading-stone")].map((s) => ({
+      top: s.hasAttribute("data-top"),
+      fill: getComputedStyle(s).fill,
+    })),
   );
   expect(f.filter((x) => x.top).map((x) => x.fill)).toEqual([MINT]);
   expect(f.filter((x) => !x.top).map((x) => x.fill)).toEqual([NAVY_DARK, NAVY_DARK]);
 });
 
 for (const w of [320, 375, 768, 1024, 1440]) {
-  test(`K1337-UI-006 /verify-email の確定中（幅 ${w}）：横溢れ 0・印と文の塊の中心が箱の中心と 2px 以内`, async ({ page }) => {
+  test(`K1337-UI-006 /verify-email の確定中（幅 ${w}）：横溢れ 0・印と文の塊の中心が箱の中心と 2px 以内`, async ({
+    page,
+  }) => {
     await openVerify(page, w);
     await page.clock.runFor(3100);
     const st = page.locator(BOX).getByRole("status");
     await expect(st.locator(".k-brand-loading")).toHaveCount(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+      0,
+    );
     const box = await rect(page, BOX);
     const c = await st.evaluate((el) => {
       const mark = el.querySelector(".k-brand-loading")!.getBoundingClientRect();
-      const span = [...el.querySelectorAll("span")].find((s) => (s.textContent ?? "").includes("登録を確定しています"))!;
+      const span = [...el.querySelectorAll("span")].find((s) =>
+        (s.textContent ?? "").includes("登録を確定しています"),
+      )!;
       const r = document.createRange();
       r.selectNodeContents(span);
       const t = r.getBoundingClientRect();
