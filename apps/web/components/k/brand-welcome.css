@@ -11,6 +11,7 @@
   justify-content: center;
   gap: var(--k-s-lg);
   padding: var(--k-s-md);
+  min-height: var(--k-c-brand-welcome-height);
   background: var(--k-surface);
   color: var(--k-on-surface);
 }
@@ -26,25 +27,25 @@
 .k-brand-welcome-stone {
   fill: var(--k-primary);
   transform-box: fill-box;
-  transform-origin: 50% 50%;
-  animation: k-brand-welcome-roll var(--k-brand-welcome-cycle) linear infinite;
+  transform-origin: center;
+  animation: k-brand-welcome-roll var(--k-c-brand-welcome-cycle) linear infinite;
 }
 
 .k-brand-welcome-stone[data-part="mid"] {
-  transform-origin: 50% 100%;
+  transform-origin: center bottom;
   animation-name: k-brand-welcome-drop-mid;
 }
 
 .k-brand-welcome-stone[data-top] {
   fill: var(--k-brand-mint);
-  transform-origin: 50% 100%;
+  transform-origin: center bottom;
   animation-name: k-brand-welcome-drop-top;
 }
 
 .k-brand-welcome-word {
   fill: var(--k-primary);
   transform-box: fill-box;
-  animation: k-brand-welcome-word var(--k-brand-welcome-cycle) linear infinite;
+  animation: k-brand-welcome-word var(--k-c-brand-welcome-cycle) linear infinite;
 }
 
 .k-brand-welcome-actions {

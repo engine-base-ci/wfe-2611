@@ -172,8 +172,28 @@ function isAppPath(pathname: string): boolean {
 /** 根に置く入口。道だけを先に見て、社内の画面でなければ何も描かない（入口・/help・/portal・/ops で session や /me の口を新しく呼ばない） */
 export function WelcomeGate() {
   const pathname = usePathname() ?? "/";
-  if (!isAppPath(pathname)) return null;
+  const [may, setMay] = useState<{ path: string; yes: boolean } | null>(null);
+  // 道が替わったときだけ、記録の cookie（手元・口を呼ばない）から「この道で出しうるか」を決める。
+  // 出しうるときだけ決める部品を描き、session・役・進み具合を読む。どちらの記録も在る（ほとんどの開き方・試験の印つき）なら口を 1 本も呼ばない。
+  // 出している間に記録を書いても、道が替わるまで決め直さない（出したようこそを消さない）
+  useEffect(() => {
+    setMay({ path: pathname, yes: isAppPath(pathname) && mayShow(pathname) });
+  }, [pathname]);
+  if (!isAppPath(pathname) || may?.path !== pathname || !may.yes) return null;
   return <WelcomeDecider pathname={pathname} />;
+}
+
+/** 記録の cookie だけで決める「まだ出しうる形が在るか」（はじめの設定の最初の画面は k-welcome-setup・ほかは k-welcome） */
+function mayShow(pathname: string): boolean {
+  if (isSetupFirst(pathname) && readCookie(SETUP_COOKIE) !== SETUP_VALUE) return true;
+  return readCookie(SEEN_COOKIE) !== SEEN_VALUE;
+}
+
+/** はじめの設定の最初の画面（問い合わせに from が無い /setup/bridge）。from は window から読む（根で useSearchParams を使うと、どの頁も Suspense の境が要る） */
+function isSetupFirst(pathname: string): boolean {
+  return (
+    pathname === SETUP_PATH && typeof window !== "undefined" && !new URLSearchParams(window.location.search).get("from")
+  );
 }
 
 /** 出す時の決め：入っている・ゲストでない・その形の記録が無い（社内の画面の道のときだけ描く） */
@@ -186,13 +206,7 @@ function WelcomeDecider({ pathname }: { pathname: string }) {
 
   const signedIn = session != null;
   const inApp = isAppPath(pathname);
-  // 問い合わせの from は window から読む（根で useSearchParams を使うと、どの頁も Suspense の境が要る）
-  const setupCandidate =
-    signedIn &&
-    inApp &&
-    pathname === SETUP_PATH &&
-    typeof window !== "undefined" &&
-    !new URLSearchParams(window.location.search).get("from");
+  const setupCandidate = signedIn && inApp && isSetupFirst(pathname);
   const { step, loading } = useSetupStep(setupCandidate && !isGuest);
   const shownRef = useRef<WelcomeMode | null>(null);
   shownRef.current = shown;
