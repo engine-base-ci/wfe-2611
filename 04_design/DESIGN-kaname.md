@@ -1,6 +1,7 @@
 ---
 name: Kaname
 colors:
+  brand-mint: "#3CC8A8"   # ブランドの差し色（K-1335）：ロゴのいちばん上の石・ようこそ・読み込み中だけに使う。部品・状態・データの色にしない（明と暗で同じ値）
   # Primary — Kaname（中心・収束）
   primary: "#22345C"
   on-primary: "#FFFFFF"
@@ -275,9 +276,9 @@ components:
     typography: "{typography.label-md}"
     fontWeight: 400
     gap: "12px"
-  auth-spin:            # 確かめ中・読み込み中の回る印：16px
-    width: "16px"
-    height: "16px"
+  auth-spin:            # 入口の箱の中の確かめ中・読み込み中の印：積み石（.k-brand-loading）24px（決める人 answer=a6ae3e3088ec・K-1335。ボタンの中は回る輪のまま）
+    width: "24px"
+    height: "24px"
   # ログインの画面だけの形（K-221・キャンバス AuthLogin・Auth2FA の実測。features/F1/login/login.css が読む）
   auth-card-login:      # ログインの箱の幅（登録は 440・ログインは 420）
     width: "420px"
@@ -362,6 +363,18 @@ components:
   dialog-close:         # 右上の ×（名前「閉じる」）。取り消せない確かめ（Confirm）には付けない
     width: "28px"
     height: "28px"
+  # ---- ロゴ（積み石・K-1335）。形は 04_design/logo/gen_kit.py が書く apps/web/components/k/brand-shapes.generated.ts。塗りは石と名前が {colors.primary}・上の石が {colors.brand-mint}
+  brand-logo:
+    # 印＋名前「Kaname」（線に起こした Noto Sans JP 600）。印の大きさの段 20・24・36・名前入りの高さ 28・印と名前の間 10px。出す所：入口の枠の頭・運営の左のメニューの頭・運営のはじめの設定の頭・はじめの設定の頭・社内の左のメニューのいちばん下（印だけ 20・名前なし・answer=ff1a11bffa68）。社内の左のメニューの頭は会社の印のまま（K-1336）
+    height: "28px"
+    gap: "10px"
+  brand-loading:
+    # 読み込み中の積み石（下から順に石が持ち上がって戻る・1.4 秒で 1 巡・繰り返し）。大きさ 24 の 1 段・箱は正方。出す時：画面の中身を読んでいる間の待ち（Loading・3 秒の遅れはそのまま）と入口の箱の中の待ち。ボタンの中と会話の作業している行には出さない（回る輪のまま・answer=a6ae3e3088ec）。動きを減らす設定では積んだ形で止める（K-1337）
+    width: "24px"
+    height: "24px"
+  brand-welcome:
+    # ようこそ（画面いっぱいの重ねの真ん中に高さ 230 の絵：下の石が転がる → 中・上の石が落ちて乗る → 名前が出る → 止まる、の 1 巡を繰り返す・1 巡の長さ --k-brand-welcome-cycle・answer=da5fda1df835）。出す時：ブラウザで Kaname を新しく開いて社内の画面に入ったとき（画面の準備ができたら最低 1 周の後に自分で閉じる・［飛ばす］ですぐ閉じる）と、はじめの設定の最初の画面（［始める］か［飛ばす］で進む）（answer=c5f1db4803bf・c8587d69883d）。Esc でも閉じる。動きを減らす設定では出来上がった形で止める（K-1338）
+    backgroundColor: "{colors.surface}"
   # 使えない状態（決める人 answer=78cb822fc1f1：隠さず、薄くして押せない形で出す）。キャンバスに絵が無いので今の実装の値を写した
   button-disabled:
     opacity: 0.55
@@ -1508,6 +1521,7 @@ components:
 # 文字と地の組み合わせ 41 組を WCAG で確かめた（全部 AA 以上・最低 6.36:1）。値を変えたら 04_design/gen_tokens.py の確かめが赤になる
 dark:
   colors:
+    brand-mint: "#3CC8A8"   # ブランドの差し色（明と同じ値。紺の地でも明るい地でも読める・K-1335）
     primary: "#9DB5E8"
     on-primary: "#0F1A30"
     primary-container: "#22345C"

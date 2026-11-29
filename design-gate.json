@@ -52,7 +52,10 @@
     "auth-code-row": ".k-login-code",
     "auth-code": ".k-login-code-box",
     "auth-alt-col": ".k-login-alt-col",
-    "auth-spin": ".k-auth-card > .k-state[data-state=\"loading\"] .k-spin",
+    "auth-spin": ".k-auth-card > .k-state[data-state=\"loading\"] .k-brand-loading",
+    "brand-logo": ".k-brand-logo",
+    "brand-loading": ".k-brand-loading",
+    "brand-welcome": ".k-brand-welcome",
     "button-secondary": {
       "selector": ".k-btn[data-variant=\"secondary\"]",
       "shape": ".k-btn"
