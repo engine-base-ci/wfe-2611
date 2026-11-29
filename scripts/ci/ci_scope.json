@@ -7263,6 +7263,66 @@
    "tests": [
     "apps/web/tests/k/k1301-mobile-list-wrap.spec.ts"
    ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F1/security/step-up*",
+    "apps/web/app/(ops)/ops/layout.tsx"
+   ],
+   "tests": [
+    "apps/web/test/k1316-step-up-shape.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F1/security/security-screen.tsx"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1316-known-step-up.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/src/contract/ops-self.ts",
+    "apps/api/src/hooks/auth.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F12/ops-step-up.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F12/ops/**",
+    "apps/web/features/F12/ops2/**"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1317-ops-step-up.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F10/**"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1318-members-step-up.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F3/**",
+    "apps/web/features/F12/billing/**"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1319-customer-step-up.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "ci/**"
+   ],
+   "tests": [
+    "scripts/ci/k1325_dup_check_test.py"
+   ]
   }
  ],
  "reads_ok": {
@@ -7683,7 +7743,11 @@
   "apps/api/test/features/F5/execute-sweep-stop.test.ts": "口の振る舞いの hooks のファイルを動的 import で読む（試験の土台・最初の要求の前に 1 回）。読む物と使う試験は data_links で結ぶ・K-1191",
   "scripts/ci/k1301_fidelity_at_test.py": "見た目の突き合わせの設定 04_design/fidelity.json・絵 04_design/canvas/MobileList.dc.html と作り手 04_design/canvas_gen/mb.py・組の canvas を読む読み手のソース（apps/web/tests と scripts/ci の .ts・.mjs）・G65 の置き場 scripts/ci/g65.d/*.txt・検査の頭の説明 scripts/ci/fidelity_config.py を読み、mb.py を写しの置き場で子プロセスで流す（K1301-FA-009〜013）。G65 が毎回流す（K-1301）",
   "apps/web/tests/k/k1301-mobile-list-wrap.spec.ts": "絵 04_design/canvas/MobileList.dc.html を実ブラウザで開き、包みが見た目を変えないかを見る（K1301-FA-017・018）。絵と作り手の変更でも流れるよう data_links で結ぶ（K-1301）",
-  "apps/bridge/test/k1302-no-tools.test.ts": "仕事の一時の場所（作った空のフォルダ）が空かを existsSync・readdirSync・readFileSync で見る。読むのは試験が作った一時の場所だけでリポジトリのファイルは読まない・K-1302"
+  "apps/bridge/test/k1302-no-tools.test.ts": "仕事の一時の場所（作った空のフォルダ）が空かを existsSync・readdirSync・readFileSync で見る。読むのは試験が作った一時の場所だけでリポジトリのファイルは読まない・K-1302",
+  "apps/web/tests/k/k1316-known-step-up.spec.ts": "口の差し替えの道具 f10-kit.ts と f10-ops-kit.ts を読む（実ブラウザの試験は web の組が流す）・K-1316",
+  "apps/web/tests/k/k1317-ops-step-up.spec.ts": "ops-mock.ts・ops-team-mock.ts を読む・実ブラウザの試験は web の組が流す・K-1317",
+  "apps/web/tests/k/k1318-members-step-up.spec.ts": "f10-kit.ts と 07_qa/test-specs/errors.json を読む。実ブラウザの試験は web の組が流す・K-1318",
+  "apps/web/tests/k/k1319-customer-step-up.spec.ts": "billing-mock.ts と 07_qa/test-specs/errors.json を読む。実ブラウザの試験は web の組が流す・K-1319"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",
