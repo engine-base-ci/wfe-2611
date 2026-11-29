@@ -9,6 +9,7 @@ import { expect } from "vitest";
 import { quietWrite, type Person } from "../fixture.js";
 import { data, delegateOk, json, makeKit, type Device, type Kit } from "../F5/delegate-kit.js";
 import { leafHooks } from "../F3/leaf-hooks.js";
+import { jstDay } from "../../jst-clock.js";
 
 export { data, delegateOk, json };
 export type { Device, Kit, Person };
@@ -118,7 +119,7 @@ export async function setupDelete(hookFiles: readonly string[]): Promise<DeleteW
         scope_id: o.scope ?? T.rootScope,
         kind_id: k.taskKind,
         title: o.title ?? "請求書を送る",
-        due_on: new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10),
+        due_on: jstDay(3),
         assignee_member_id: by.id,
         // 確認項目が 0 件だと「AI に任せる」が 409（E-CONF-020）になるので 1 件付けて作る（K-578・D-150.45）
         specs: ["請求書が先方に届いている"],

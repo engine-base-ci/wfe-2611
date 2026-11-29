@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Person } from "../fixture.js";
 import { approveHooks } from "../../../src/features/F5/approve-complete/index.js";
 import { data, delegateOk, json, makeKit, type Kit } from "./delegate-kit.js";
+import { jstDay } from "../../jst-clock.js";
 
 const NO_SPEC = "E-CONF-020";
 const LEGACY = ["前の目的の字", "前の完了の条件の字", "前の実施事項の字"];
@@ -21,7 +22,7 @@ afterAll(async () => {
   await k?.close();
 });
 
-const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const jst = (days = 0) => jstDay(days);
 const fresh = async (name: string) => {
   const p = await k.f.person(k.T.tenantId, k.T.rootScope, { name, ticketAbility: "edit" });
   return { p, pc: await k.device(p) };

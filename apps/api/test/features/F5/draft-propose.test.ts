@@ -10,6 +10,7 @@ import { agentToolRoutes } from "../../../src/auth/agent-tools.js";
 import type { HookDeps, HookModule } from "../../../src/hooks/registry.js";
 import type { Person } from "../fixture.js";
 import { data, json, makeKit, sha, type Device, type Kit } from "./delegate-kit.js";
+import { jstDay } from "../../jst-clock.js";
 
 const LIMIT_CODE = "E-TALK-070"; // この仕事で出せる案は 3 回まで（409）
 const HOOKS_DIR = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "..", "src", "hooks");
@@ -55,7 +56,7 @@ async function started(name: string, kind: "draft" | "ticket" | "clone" = "draft
 }
 /** チケットを DB に直に置き、確認項目を 1 件付ける（チケットの仕事を作るため） */
 async function rawTicket(p: Person): Promise<string> {
-  const jst = new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10);
+  const jst = jstDay(3);
   const t = (
     await k.q<{ id: string }>(
       `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, assignee_member_id, created_by, due_on)

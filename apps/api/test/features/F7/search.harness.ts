@@ -17,6 +17,7 @@ import { expect } from "vitest";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
 import { leafHooks } from "../F3/leaf-hooks.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
+import { jstDay } from "../../jst-clock.js";
 
 export type { Fixture, Person } from "../fixture.js";
 
@@ -72,7 +73,7 @@ export async function makeTicket(
   const by = o.by ?? w.me;
   const title = o.title ?? "請求書を送る";
   // 区画の入力は送らない（K-578：契約から外れて 422。本文は送らなければ空の本文）
-  const jst = new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10);
+  const jst = jstDay(3);
   const r = await f.req("POST", "/tickets", {
     body: {
       scope_id: o.scope ?? w.root,

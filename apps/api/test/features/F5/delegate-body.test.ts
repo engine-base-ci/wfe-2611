@@ -10,6 +10,7 @@ import { withTenant, type TenantContext } from "@kaname/db/context";
 import type { Person } from "../fixture.js";
 import { approveHooks } from "../../../src/features/F5/approve-complete/index.js";
 import { data, delegateOk, E, json, makeKit, type Device, type Kit } from "./delegate-kit.js";
+import { jstDay } from "../../jst-clock.js";
 
 const NO_SPEC = "E-CONF-020"; // 確認項目が 1 つも無いので任せられない（409・欄なし）
 const SESS = "65656565-0000-4000-8000-00000000a001";
@@ -33,7 +34,7 @@ afterAll(async () => {
 });
 
 // ---- 種を置く道具（DB に直に）----
-const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const jst = (days = 0) => jstDay(days);
 const para = (t: string) => ({ type: "paragraph", content: t === "" ? [] : [{ type: "text", text: t }] });
 const docOf = (texts: string[]) => ({ type: "doc", content: texts.map(para) });
 

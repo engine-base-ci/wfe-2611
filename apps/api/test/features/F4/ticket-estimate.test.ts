@@ -31,6 +31,7 @@ import { ticketHooks } from "../../../src/hooks/tickets.js";
 import type { HookDeps, HookModule } from "../../../src/hooks/registry.js";
 import { bare as bareReply, down, replyOf } from "../../../src/features/F4/ticket-estimate/errors.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
+import { jstDay } from "../../jst-clock.js";
 
 let f: Fixture;
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -57,7 +58,7 @@ const sorted = (o: object): string[] => Object.keys(o).sort();
 const bare = (j: Json): void => {
   for (const k of ["field", "details", "detail"]) expect(Object.keys(j), `${k} を付けない`).not.toContain(k);
 };
-const jst = (days = 0): string => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const jst = (days = 0): string => jstDay(days);
 /** 予定時間の見せ方（分 → 字） */
 const show = (m: number | null): string =>
   m === null

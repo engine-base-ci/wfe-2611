@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Person } from "../fixture.js";
 import { data, delegateOk, json, makeKit, sha, type Device, type Kit } from "./delegate-kit.js";
+import { jstDay } from "../../jst-clock.js";
 
 /** AI に渡す頭の文に足す指示（K-736 が決めた字）。確認項目が 1 件以上のときだけ、頭の文の最後に付く */
 const SENTENCE =
@@ -21,7 +22,7 @@ afterAll(async () => {
   await k?.close();
 });
 
-const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const jst = (days = 0) => jstDay(days);
 let tick = 0;
 
 /** AI に任せる人と、その人の PC */

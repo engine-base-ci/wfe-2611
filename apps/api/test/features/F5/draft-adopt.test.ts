@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { HookDeps, HookModule } from "../../../src/hooks/registry.js";
 import type { Person } from "../fixture.js";
 import { data, json, makeKit, type Device, type Kit } from "./delegate-kit.js";
+import { jstDay } from "../../jst-clock.js";
 
 const HOOKS_DIR = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "..", "src", "hooks");
 const NOT_CREATOR = "E-TALK-080"; // そのチケットを作った人でない（403）
@@ -28,7 +29,7 @@ afterAll(async () => {
   await k?.close();
 });
 
-const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const jst = (days = 0) => jstDay(days);
 const person = (name: string, tenant = k.T) =>
   k.f.person(tenant.tenantId, tenant.rootScope, { name, ticketAbility: "edit" });
 

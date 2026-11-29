@@ -11,6 +11,7 @@ import { delegateHooks } from "../src/hooks/delegate.js";
 import { approveHooks } from "../src/hooks/approve-complete.js";
 import type { Hook } from "../src/contract/deps.js";
 import { makeFixture, type Fixture, type Person } from "./features/fixture.js";
+import { jstDay } from "./jst-clock.js";
 
 let f: Fixture;
 let T: { tenantId: string; rootScope: string };
@@ -77,7 +78,7 @@ async function measure(path: string, who: Person, headers: Record<string, string
   return { res, sql, begins: sql.filter((x) => /^\s*begin\b/i.test(x)).length, borrows, peak };
 }
 const checkedOut = () => f.pool.totalCount - f.pool.idleCount;
-const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+const jst = (days = 0) => jstDay(days);
 
 async function newTicket(who: Person, scope: string, assignee: Person): Promise<string> {
   const kinds = (

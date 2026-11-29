@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { setupCloneRoom, type RunRow, type World } from "./clone-room.harness.js";
+import { clockNow } from "../../jst-clock.js";
 
 const h = setupCloneRoom();
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
@@ -32,7 +33,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const jstDate = (ms: number) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
 /** 今週（日本時間の月曜 0 時）の始まり（ミリ秒） */
 const weekStart = (): number => {
-  const j = new Date(Date.now() + 9 * 3600_000);
+  const j = new Date(clockNow() + 9 * 3600_000);
   const day = (j.getUTCDay() + 6) % 7; // 月曜＝0
   return Date.UTC(j.getUTCFullYear(), j.getUTCMonth(), j.getUTCDate() - day) - 9 * 3600_000;
 };

@@ -9,6 +9,7 @@ import { ENDPOINTS } from "@kaname/contracts/registry";
 import { startOpsAct, type OpsAct } from "./ops-act.harness.js";
 import { isFlat, type Ws } from "./ops-ws.harness.js";
 import type { Person } from "../fixture.js";
+import { jstDay as clockDay } from "../../jst-clock.js";
 
 let t: OpsAct;
 let opsAll: Person;
@@ -27,8 +28,7 @@ afterAll(async () => {
   await t.close();
 });
 
-const jstDay = (offsetDays = 0): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date(Date.now() + offsetDays * 86_400_000));
+const jstDay = (offsetDays = 0): string => clockDay(offsetDays);
 const setMarks = (tenant: string, o: { stoppedNow?: boolean; stopOn?: string | null }) =>
   t.f.admin.query(
     "update tenants set stopped_at = case when $2 then now() end, stop_on = $3::date, stop_reason_key = case when $2 or $3::date is not null then 'unpaid' end where id = $1",
