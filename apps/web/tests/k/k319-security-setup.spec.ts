@@ -566,7 +566,7 @@ test("K319-UI-012 「やめる」→ もう一度「付ける」：確かめの�
   await expect(row(page, "認証アプリ").locator(".k-set-pill")).toHaveText("必須・付けていない");
   await startTotp(page);
   expect(m.confirms).toHaveLength(0);
-  expect(m.starts).toHaveLength(2);
+  await expect.poll(() => m.starts.length).toBe(2);
 });
 
 // ---------------------------------------------------------------- パスワードを変える・決める

@@ -37,7 +37,7 @@ afterAll(async () => {
   await t.close();
 });
 
-const at = (sec: number) => new Date(Date.now() + sec * 1000).toISOString();
+const at = (sec: number, clock = Date.now()) => new Date(clock + sec * 1000).toISOString();
 const ok = async (r: Response) => {
   expect(r.status, await r.clone().text()).toBeLessThan(300);
   return (await t.json(r)).data as Row;
@@ -137,14 +137,15 @@ describe("K-997 障害を出す → 帯と一覧 → 読む → 続報 → 直�
 describe("K-997 筋ごとのお知らせ", () => {
   it("K997-J-006 メンテを予定で出すと、出す口を押した時に届く会社（この回の 2 社）の管理者へメールが 1 通ずつ。予定の日時の前は顧客の一覧にも帯にも出ない・運営の一覧は scheduled", async () => {
     const mail0 = t.mails.calls.length;
+    const clock = Date.now();
     const id = await make({
       kind: "maintenance",
       title: `${t.run} 夜のメンテナンス`,
       body: "21 時から 1 時間使えません",
       impact: "全部の画面",
-      maintenance_from: at(7200),
-      maintenance_to: at(10800),
-      publish_at: at(3600),
+      maintenance_from: at(7200, clock),
+      maintenance_to: at(10800, clock),
+      publish_at: at(3600, clock),
     });
     const d = await publish(id);
     expect(d["state"]).toBe("scheduled");
@@ -156,14 +157,15 @@ describe("K-997 筋ごとのお知らせ", () => {
   });
 
   it("K997-J-007 時間の流れ：予定の日時を過ぎると（時間で動く仕組みなしに）顧客の一覧と上の帯に出て、運営の一覧も published。帯の from・to はメンテの時間", async () => {
+    const clock = Date.now();
     const id = await make({
       kind: "maintenance",
       title: `${t.run} 朝のメンテナンス`,
       body: "6 時から使えません",
       impact: "全部の画面",
-      maintenance_from: at(3600),
-      maintenance_to: at(7200),
-      publish_at: at(600),
+      maintenance_from: at(3600, clock),
+      maintenance_to: at(7200, clock),
+      publish_at: at(600, clock),
     });
     expect((await publish(id))["state"]).toBe("scheduled");
     await t.f.admin.query("update notices set publish_at = now() - interval '5 seconds' where id = $1", [id]);

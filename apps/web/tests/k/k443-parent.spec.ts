@@ -511,7 +511,7 @@ test("K443-UI-023 操作の揺れ：答えを止めた間に「親にする」�
   await expect.poll(() => a.p.patches.length).toBe(1);
   await expect(decide(page)).toBeDisabled();
   await decide(page).click({ force: true });
-  expect(a.p.patches).toHaveLength(1);
+  await expect.poll(() => a.p.patches.length).toBe(1);
   release();
   await expect(dlg(page)).toHaveCount(0);
   expect(a.p.patches).toHaveLength(1);
@@ -607,7 +607,7 @@ test("K443-UI-029 操作の揺れ：答えを止めた間に「親を外す」�
   await expect.poll(() => a.p.patches.length).toBe(1);
   await expect(out).toBeDisabled();
   await out.click({ force: true });
-  expect(a.p.patches).toHaveLength(1);
+  await expect.poll(() => a.p.patches.length).toBe(1);
   release();
   await expect(panelRow(page).getByRole("button", { name: ENTRY, exact: true })).toBeVisible();
   expect(a.p.patches).toHaveLength(1);

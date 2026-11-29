@@ -401,7 +401,7 @@ test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）�
   await expect.poll(() => c.patches.length).toBe(before + 1);
   await expect(go).toBeDisabled();
   await go.click({ force: true });
-  expect(c.patches).toHaveLength(before + 1);
+  await expect.poll(() => c.patches.length).toBe(before + 1);
   hold.open();
   await expect(dlg(page)).toHaveCount(0);
 });

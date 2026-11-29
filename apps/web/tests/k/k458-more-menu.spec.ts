@@ -156,7 +156,7 @@ test("K458-UI-005 結果：「…」から開いた複製の小窓で「複製�
   await go(page).click();
   await settledDetail(page);
   expect(page.url()).toContain(`/tickets/${NEW_ID}`);
-  expect(post.posts).toHaveLength(1);
+  await expect.poll(() => post.posts.length).toBe(1);
   expect(post.posts[0]!.body).toEqual(dupBody());
   expect(post.posts[0]!.body["duplicate_of"]).toBe(TICKET);
   expect(post.posts[0]!.key).toBeTruthy();

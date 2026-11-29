@@ -410,7 +410,7 @@ test("K479-UI-013 二度押し：答えを止めた間に「保存する」を�
   await expect.poll(() => saved.writes.length).toBe(1);
   await expect(save).toBeDisabled();
   await save.click({ force: true });
-  expect(saved.writes).toHaveLength(1);
+  await expect.poll(() => saved.writes.length).toBe(1);
   hold.open();
   await expect(dlg(page)).toHaveCount(0);
   expect(saved.writes).toHaveLength(1);

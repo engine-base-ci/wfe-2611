@@ -400,7 +400,7 @@ test("K481-UI-010 二度押し：答えを止めた間に「動かす」を押�
   await expect.poll(() => c.patches.length).toBe(1);
   await expect(go).toBeDisabled();
   await go.click({ force: true });
-  expect(c.patches).toHaveLength(1);
+  await expect.poll(() => c.patches.length).toBe(1);
   hold.open();
   await expect(reasonBox(d)).toHaveCount(0);
   expect(c.patches).toHaveLength(1);

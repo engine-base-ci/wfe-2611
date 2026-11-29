@@ -109,7 +109,7 @@ test("K417-M2-01 返事が無い：返事の期限を 1 分過ぎた後に渡し
   await openQueue(page);
   await openTicket(page, r.t, r.title);
   expect(await handoverNotesOf(r.me.memberId, r.t), "開き直しても増えない").toHaveLength(1);
-  expect(handoverMails(r.me.email)).toHaveLength(before + 1);
+  await expect.poll(() => handoverMails(r.me.email).length).toBe(before + 1);
   const [row] = await handoversOf(r.t);
   expect(row!.state, "期限を過ぎても渡しは待ったまま").toBe("waiting");
 });

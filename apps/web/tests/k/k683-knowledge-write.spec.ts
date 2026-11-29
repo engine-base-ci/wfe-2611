@@ -392,7 +392,7 @@ test("K683-UI-016 二度押し：公開の答えを止めた間に「書き終�
   await done(page).click();
   await expect(done(page)).toBeDisabled();
   await done(page).dispatchEvent("click"); // 押せない形のボタンへの 2 度目のクリック（何も起きない）
-  expect(mk.count("publish")).toBe(1);
+  await expect.poll(() => mk.count("publish")).toBe(1);
   release();
   await expect(page.locator(READ)).toBeVisible();
   expect(mk.count("publish")).toBe(1);

@@ -218,7 +218,7 @@ test("K820-UI-007 足す・外す：経理を足して保存 → 体は { add_sc
   await alsoBtn(page).click();
   await pick(page, d.getByRole("combobox", { name: "足すグループ", exact: true }), "受託開発");
   await d.getByRole("button", { name: "本人確認して保存する", exact: true }).click();
-  expect(mk.count("groups")).toBe(3);
+  await expect.poll(() => mk.count("groups")).toBe(3);
 });
 
 test("K820-UI-008 兼務（D-154.15）：営業の主＋受託開発のマネージャーを兼ねる人に、経理（別の部署）を作業員として足しても、受託開発の行と主のグループは変わらず「兼ねるグループ 受託開発・経理」と並ぶ。1 人が 3 つのグループに入れる（上限なし）・主を外す操作は出ない", async ({

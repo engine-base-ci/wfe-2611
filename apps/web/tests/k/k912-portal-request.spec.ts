@@ -227,7 +227,7 @@ test("K912-UI-003 書く間に聞く：欄を離れると質問の口が 1 回�
   expect(JSON.parse(q[0]!.body ?? "{}")).toEqual({ body: NEW_BODY });
   await bodyBox(page).focus();
   await bodyBox(page).blur();
-  expect(calls(w, "POST", /requests\/questions$/)).toHaveLength(1);
+  await expect.poll(() => calls(w, "POST", /requests\/questions$/).length).toBe(1);
 });
 
 test("K912-UI-004 PC が閉じている：押せない説明・聞き直さず出せる", async ({ page }) => {
@@ -240,7 +240,7 @@ test("K912-UI-004 PC が閉じている：押せない説明・聞き直さず�
   await expect(page.locator(".k-f11p-ai[aria-disabled='true']")).toHaveCount(1);
   await bodyBox(page).fill(`${NEW_BODY}（追記）`);
   await bodyBox(page).blur();
-  expect(calls(w, "POST", /requests\/questions$/)).toHaveLength(1);
+  await expect.poll(() => calls(w, "POST", /requests\/questions$/).length).toBe(1);
   await submit(page).click();
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
 });
@@ -281,7 +281,7 @@ test("K912-UI-007 二度押しは口 1 回・押している間は無効", async
   await expect.poll(() => calls(w, "POST", /portal\/requests$/).length).toBe(1);
   await expect(submit(page)).toBeDisabled();
   await submit(page).click({ force: true });
-  expect(calls(w, "POST", /portal\/requests$/)).toHaveLength(1);
+  await expect.poll(() => calls(w, "POST", /portal\/requests$/).length).toBe(1);
 });
 
 test("K912-UI-008 出せなかった（503）：内容が残り押し直せば出せる", async ({ page }) => {

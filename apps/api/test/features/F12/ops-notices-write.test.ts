@@ -27,7 +27,7 @@ afterAll(async () => {
   await t.close();
 });
 
-const at = (sec: number) => new Date(Date.now() + sec * 1000).toISOString();
+const at = (sec: number, clock = Date.now()) => new Date(clock + sec * 1000).toISOString();
 const base = (o: Json = {}): Json => ({
   kind: "release",
   title: `${t.run} 作った`,
@@ -81,13 +81,14 @@ describe("K-1014 作る", () => {
   });
 
   it("K1014-API-002 メンテ：時間と影響が入り、出す場所 band と list は DB で banner と list。答えの maintenance は { from, to }", async () => {
+    const clock = Date.now();
     const { r, b: body } = await create(
       base({
         kind: "maintenance",
         title: `${t.run} メンテ`,
         placements: ["band", "list"],
-        maintenance_from: at(86_400),
-        maintenance_to: at(90_000),
+        maintenance_from: at(86_400, clock),
+        maintenance_to: at(90_000, clock),
         impact: "画面・分身の実行・PC とのつながり",
       }),
     );
@@ -162,8 +163,9 @@ describe("K-1014 作る", () => {
       [7200, 3600],
       [3600, 3600],
     ] as const) {
+      const clock = Date.now();
       const { r, b: body } = await create(
-        base({ kind: "maintenance", maintenance_from: at(f), maintenance_to: at(to) }),
+        base({ kind: "maintenance", maintenance_from: at(f, clock), maintenance_to: at(to, clock) }),
       );
       expect([r.status, body["code"], isFlat(body)]).toEqual([409, "E-OPS-014", true]);
     }

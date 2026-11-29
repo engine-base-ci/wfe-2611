@@ -182,7 +182,7 @@ test("K316-UI-005 ロック中（429・E-AUTH-002・retry_after_sec 900）：新
   await expect(alertBox(page)).toHaveText(MSG.lock);
   await expect(nextBtn(page)).toBeDisabled();
   await pass(page).press("Enter");
-  expect(m.signIns).toHaveLength(1);
+  await expect.poll(() => m.signIns.length).toBe(1);
   await page.clock.runFor(899_000);
   await expect(nextBtn(page)).toBeDisabled();
   await page.clock.runFor(2_000);
@@ -233,7 +233,7 @@ test("K316-UI-008 確認のコードを 5 回違えて止め（429・E-AUTH-014�
   await expect(alertBox(page)).toHaveText(MSG.codeLock);
   await expect(enter(page)).toBeDisabled();
   await typeCode(page, "222222");
-  expect(m.verifies).toHaveLength(1);
+  await expect.poll(() => m.verifies.length).toBe(1);
 });
 
 test("K316-UI-009 待ちの印が切れた（401・E-AUTH-013）：「時間が過ぎました。最初からログインし直してください」と従「最初からログインし直す」が出て「入る」は無い。押すとメールとパスワードの画面（data-state n）に戻り、メールは残り・パスワードは空。もう一度「次へ」で sign-in が呼ばれる（前の待ちの印は送らない）", async ({

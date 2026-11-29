@@ -386,7 +386,7 @@ test("K708-UI-018 つまみを掴んで落とす（マウス）：保留を作�
   });
   await grip(page, "作業中").dragTo(row(page, "未着手"), { targetPosition: { x: 40, y: 4 } });
   await grip(page, "作業中").dragTo(row(page, "完了"), { targetPosition: { x: 40, y: 40 } });
-  expect(mk.count("reorderStages")).toBe(1);
+  await expect.poll(() => mk.count("reorderStages")).toBe(1);
 });
 
 test("K708-UI-019 並べ替えの失敗：409 E-STG-006（並びが古い）は帯に正本の文・503 は赤い箱。どちらも並びを元に戻して（見える失敗）状態を読み直す。答えを待つ間は並べ替えのつまみが押せず口は 1 回", async ({

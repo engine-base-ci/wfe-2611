@@ -114,7 +114,7 @@ test("K825-UI-006 札は 6 つ（権限が変わった・外に出した・新�
   const ops = chip(page, "運営がしたこと");
   await expect(ops).toHaveAttribute("aria-disabled", "true");
   await ops.click({ force: true });
-  expect(mk.count("audit")).toBe(1);
+  await expect.poll(() => mk.count("audit")).toBe(1);
   await expect(page.getByText("書き出す", { exact: false })).toHaveCount(0);
   await expect(page.getByText("ダウンロード", { exact: false })).toHaveCount(0);
 });

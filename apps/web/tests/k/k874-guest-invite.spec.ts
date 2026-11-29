@@ -508,7 +508,7 @@ test("K874-UI-009 二度押し：答えを止めたまま「招く」を 2 回�
   await sendBtn(page).click();
   await expect(sendBtn(page)).toBeDisabled();
   await sendBtn(page).click({ force: true });
-  expect(mk.invites).toHaveLength(1);
+  await expect.poll(() => mk.invites.length).toBe(1);
   release();
   await expect(page.locator(".k-toast").filter({ hasText: "招待を送りました" })).toBeVisible();
   expect(mk.invites).toHaveLength(1);

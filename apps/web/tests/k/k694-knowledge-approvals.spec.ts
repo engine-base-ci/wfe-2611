@@ -125,8 +125,8 @@ test("K694-UI-003 直に開く（お知らせから来た人）：/knowledge?vie
 }) => {
   const { mk, ap } = await setup(page);
   await openAdmin(page);
-  expect(mk.count("tree")).toBe(1);
-  expect(ap.count("list")).toBe(1);
+  await expect.poll(() => mk.count("tree")).toBe(1);
+  await expect.poll(() => ap.count("list")).toBe(1);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "承認待ち", exact: true })).toBeVisible();
   expect(ap.count("list")).toBe(2);
@@ -345,7 +345,7 @@ test("K694-UI-012 二度押し：承認する・断るの答えを止めた間�
     .getByRole("button", { name: "断る", exact: true })
     .click({ force: true })
     .catch(() => undefined);
-  expect(ap.count("decline")).toBe(1);
+  await expect.poll(() => ap.count("decline")).toBe(1);
   release2();
   await expect(card(page, T3)).toHaveCount(0);
   expect(ap.count("approve") + ap.count("decline")).toBe(2);

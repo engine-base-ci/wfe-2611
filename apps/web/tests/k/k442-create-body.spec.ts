@@ -349,7 +349,7 @@ test("K442-UI-013 二度押し：答えを待つ間は「作る」が押せな�
   await page.keyboard.press("Enter");
   release();
   await settledDetail(page);
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates.length).toBe(1);
 });
 
 test("K442-UI-014 作った → 詳細：別の GET で読み直した詳細に、書いた本文・会社の項目の値・確認項目の件数が出る（作った答えだけで合格にしない）", async ({
@@ -363,7 +363,7 @@ test("K442-UI-014 作った → 詳細：別の GET で読み直した詳細に�
   await page.getByRole("dialog").getByRole("button", { name: /足す$/ }).click();
   await make(page).click();
   await settledDetail(page);
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates.length).toBe(1);
   await page.reload();
   await expect(page.getByRole("region", { name: "本文" })).toContainText("月末の請求を出す");
   await expect(page.getByRole("complementary", { name: "チケットのパネル" })).toContainText("95,000");
@@ -447,7 +447,7 @@ test("K442-UI-017 409 E-VAL-012・E-VAL-028：期限の欄の下に正本の文�
   }
   await make(page).click();
   await settledDetail(page);
-  expect(m.creates).toHaveLength(3);
+  await expect.poll(() => m.creates.length).toBe(3);
 });
 
 test("K442-UI-018 409 E-VAL-015・404 E-PAGE-001：赤い箱に番号つきで出る（欄は特定できない）。書いた物は残り、親を外すと作れる", async ({

@@ -199,7 +199,7 @@ const patch = (p: Person, body: unknown, o: { su?: number; key?: string } = {}) 
     body,
     headers: { ...auth(p, o.su), ...(o.key ? { "idempotency-key": o.key } : {}) },
   });
-const fresh = () => Date.now() - MIN; // 1 分前に取り直した
+const fresh = (clock = Date.now()) => clock - MIN; // 1 分前に取り直した（2 つを同じ時刻にするときは clock を渡す・K-1358）
 const col = async (c: "who_billing" | "who_delete_workspace", id = T.tenantId) => (await tenantRow(id))[c] as string;
 const reset = async () =>
   f.admin.query("update tenants set who_billing = 'admin', who_delete_workspace = 'admin' where id = $1", [T.tenantId]);
@@ -388,9 +388,10 @@ describe("K-829 誰ができるかを変える（updateWorkspacePermissions）",
     await ready();
     await reset();
     const a = await audits("workspace.permissions_changed");
+    const clock = Date.now();
     const [r1, r2] = await Promise.all([
-      patch(admin, { billing: "admin_manager" }, { su: fresh() }),
-      patch(admin2, { billing: "admin" }, { su: fresh() }),
+      patch(admin, { billing: "admin_manager" }, { su: fresh(clock) }),
+      patch(admin2, { billing: "admin" }, { su: fresh(clock) }),
     ]);
     expect([r1.status, r2.status]).toEqual([200, 200]);
     expect(["admin", "admin_manager"]).toContain(await col("who_billing"));

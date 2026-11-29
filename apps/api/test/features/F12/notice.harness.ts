@@ -98,10 +98,11 @@ export async function startNotices(prefix: string, hookFiles: readonly string[])
   };
   const call: Notices["call"] = (who, method, path, body) =>
     f.req(method, path, { headers: who ? who.auth : {}, ...(body === undefined ? {} : { body }) });
-  const ago = (sec: number | null | undefined) =>
-    sec === null || sec === undefined ? null : new Date(Date.now() + sec * 1000).toISOString();
+  const ago = (sec: number | null | undefined, clock = Date.now()) =>
+    sec === null || sec === undefined ? null : new Date(clock + sec * 1000).toISOString();
   const notice: Notices["notice"] = async (o = {}) => {
     const id = randomUUID();
+    const clock = Date.now(); // 出す時刻・メンテの始まりと終わりを 1 回の時計の読みから作る（K-1358）
     await f.admin.query(
       `insert into notices (id, tenant_id, kind_id, title, body, state, publish_at, placements, target_plan_ids,
                             target_tenant_id, target_tenant_ids, maintenance_from, maintenance_to, impact, affects, deleted_at, admins_only)
@@ -113,13 +114,13 @@ export async function startNotices(prefix: string, hookFiles: readonly string[])
         `${run} ${o.title ?? "お知らせ"}`,
         o.body ?? "本文",
         o.state ?? "published",
-        ago(o.publishIn === undefined ? -60 : o.publishIn),
+        ago(o.publishIn === undefined ? -60 : o.publishIn, clock),
         [...(o.placements ?? ["list"])],
         o.planIds ? [...o.planIds] : null,
         o.tenantId ?? null,
         o.tenantIds ? [...o.tenantIds] : null,
-        o.maintenance ? ago(o.maintenance.fromIn) : null,
-        o.maintenance ? ago(o.maintenance.toIn) : null,
+        o.maintenance ? ago(o.maintenance.fromIn, clock) : null,
+        o.maintenance ? ago(o.maintenance.toIn, clock) : null,
         o.impact ?? null,
         JSON.stringify(o.affects ?? {}),
         o.deleted ? new Date().toISOString() : null,

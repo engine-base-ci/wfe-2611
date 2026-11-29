@@ -451,10 +451,10 @@ test("K841-UI-021 二重の口なし：小窓を開くだけでは自分を読�
   const mk = await mockOps(page);
   await openAt(page, owner.token, PATH);
   await open(page);
-  expect(mk.count("me")).toBe(1);
+  await expect.poll(() => mk.count("me")).toBe(1);
   await page.keyboard.press("Escape");
   await open(page);
-  expect(mk.count("me")).toBe(1);
+  await expect.poll(() => mk.count("me")).toBe(1);
   await leave(page).click();
   await expect(kyoto(page)).toHaveCount(0);
   expect(mk.count("me")).toBe(2);
