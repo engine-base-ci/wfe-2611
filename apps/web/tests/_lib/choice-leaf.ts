@@ -375,17 +375,19 @@ function countCommits() {
 /** 描き終わりの待ちの上限（ms）。描き直しが 300ms より短い間隔で続く頁は、ここで頁の名前を出して赤にする */
 export const SETTLE_LIMIT_MS = 20_000;
 /**
- * 描き終わるまで待つ：React が 1 回以上描き、そのあと 300ms 描いていない（組み上がりの後に開く小窓・押して開いた小窓・
+ * 描き終わるまで待つ：React が 1 回以上描き、待ちを呼んだ時刻と最後に描いた時刻の遅い方から 300ms 描いていない（組み上がりの後に開く小窓・押して開いた小窓・
  * 遅く読む部品・幅を替えた後の描き直しまで描いてから測る）。上限 SETTLE_LIMIT_MS を超えたら where を出して赤
  */
 export async function settled(page: Page, where: string) {
+  // 300ms は「待ちを呼んだ時刻」と「最後に描いた時刻」の遅い方から数える（幅を替えた・押した直後は、まだ描き直す前でも頁が先に静まっているので、呼んだ時刻からも 300ms 待つ）
+  const since = await page.evaluate(() => performance.now());
   const done = await page
     .waitForFunction(
-      () => {
+      (from: number) => {
         const w = window as unknown as { __kCommits?: number; __kLast?: number };
-        return (w.__kCommits ?? 0) > 0 && performance.now() - (w.__kLast ?? 0) > 300;
+        return (w.__kCommits ?? 0) > 0 && performance.now() - Math.max(from, w.__kLast ?? 0) > 300;
       },
-      null,
+      since,
       { timeout: SETTLE_LIMIT_MS },
     )
     .then(
