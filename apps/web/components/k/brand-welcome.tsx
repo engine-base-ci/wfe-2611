@@ -8,7 +8,7 @@
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type AnimationEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { STONES, WORD } from "./brand-shapes.generated";
+import { STONES, WELCOME, WORD } from "./brand-shapes.generated";
 import { Button } from "./button";
 import "./brand-welcome.css";
 import "@/styles/brand-welcome.generated.css";
@@ -30,30 +30,12 @@ const SETUP_PATH = "/setup/bridge";
 const NEVER_PATHS = ["/mfa-setup"];
 /** 1 巡の長さの変数（作り手が :root に書く） */
 const CYCLE_VAR = "--k-brand-welcome-cycle";
-/** 変数が読めないときの 1 巡の長さ（作り手の約 5.5 秒） */
-const CYCLE_FALLBACK_MS = 5500;
+/** 変数が読めないときの 1 巡の長さ（作り手の 7.6 秒・決める人が見た下絵どおり） */
+const CYCLE_FALLBACK_MS = 7600;
 /** 下の石の動き（この巡の切れ目で、準備ができていれば閉じる） */
 const ROLL = "k-brand-welcome-roll";
-/** 絵の中で名前の線を置く所（石の真ん中の下・作り手の welcome-animation.svg と同じ） */
-const WORD_CENTER_X = 110;
-const WORD_BASELINE_Y = 208;
-/** 石 3 つを絵の中に置く形（作り手の welcome-animation.svg と同じ） */
-const STONES_PLACE = "translate(110 92) scale(1.55) translate(-50 -57)";
-/** 絵の広さ（下の石が左の外から転がってくる分を含む・作り手の welcome-animation.svg と同じ） */
-const ART_VIEWBOX = "-330 0 880 230";
 
 export type WelcomeMode = "open" | "setup";
-
-type Stone = (typeof STONES)[number];
-/** 石の形を 1 つの形に読む（作り手の表の並びは cx・cy・rx・ry・傾き） */
-function stoneOf(s: Stone): { cx: number; cy: number; rx: number; ry: number; rotate: number } {
-  if (Array.isArray(s)) {
-    const [cx, cy, rx, ry, rotate] = s as unknown as number[];
-    return { cx: cx!, cy: cy!, rx: rx!, ry: ry!, rotate: rotate! };
-  }
-  const o = s as unknown as Record<string, number>;
-  return { cx: o.cx!, cy: o.cy!, rx: o.rx!, ry: o.ry!, rotate: o.rotate ?? o.rot ?? o.r ?? 0 };
-}
 
 function readCookie(name: string): string | null {
   try {
@@ -136,36 +118,26 @@ export function KanameWelcome({ mode, ready, onDone }: { mode: WelcomeMode; read
     if (mode === "open" && e.animationName === ROLL && readyRef.current) onDone();
   };
 
-  const word = WORD as unknown as { d: string; width: number; height: number; baseline: number };
   return (
     <div ref={box} className="k-brand-welcome" role="dialog" aria-modal="true" aria-label="Kaname へようこそ">
-      <svg className="k-brand-welcome-art" viewBox={ART_VIEWBOX} aria-hidden="true">
-        <g transform={STONES_PLACE}>
-          {STONES.map((raw, i) => {
-            const s = stoneOf(raw);
-            return (
-              <g
-                key={i}
-                className="k-brand-welcome-stone"
-                data-part={i === 1 ? "mid" : i === 0 ? "bottom" : undefined}
-                data-top={i === 2 ? "" : undefined}
-                onAnimationIteration={i === 0 ? onIteration : undefined}
-              >
-                <ellipse cx={s.cx} cy={s.cy} rx={s.rx} ry={s.ry} transform={`rotate(${s.rotate} ${s.cx} ${s.cy})`} />
-              </g>
-            );
-          })}
+      <svg className="k-brand-welcome-art" viewBox={WELCOME.viewBox} aria-hidden="true">
+        <g transform={WELCOME.stones}>
+          {STONES.map((s, i) => (
+            <g
+              key={i}
+              className="k-brand-welcome-stone"
+              data-part={i === 1 ? "mid" : i === 0 ? "bottom" : undefined}
+              data-top={i === 2 ? "" : undefined}
+              onAnimationIteration={i === 0 ? onIteration : undefined}
+            >
+              <ellipse cx={s.cx} cy={s.cy} rx={s.rx} ry={s.ry} transform={`rotate(${s.rotate} ${s.cx} ${s.cy})`} />
+            </g>
+          ))}
         </g>
-        <svg
-          x={WORD_CENTER_X - word.width / 2}
-          y={WORD_BASELINE_Y - word.baseline}
-          width={word.width}
-          height={word.height}
-          viewBox={`0 0 ${word.width} ${word.height}`}
-          overflow="visible"
-        >
-          <path className="k-brand-welcome-word" d={word.d} />
-        </svg>
+        {/* 置き場は外の g の transform 属性・動きの class は中の path（同じ要素に両方を付けると、動きの transform が置き場を消す） */}
+        <g transform={WELCOME.word}>
+          <path className="k-brand-welcome-word" d={WORD.d} />
+        </g>
       </svg>
       <div className="k-brand-welcome-actions">
         {mode === "setup" && (
