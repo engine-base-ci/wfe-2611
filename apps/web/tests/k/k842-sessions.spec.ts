@@ -428,11 +428,16 @@ test("K842-UI-013 切る口が 503・網の切れ：小窓の中に E-PAGE-003 �
   await confirmBtn(page).click();
   await expect(dlg(page)).toContainText("Kaname の調子が悪くなっています");
   await expect(rowOf(page, WIN.name)).toHaveCount(1);
-  await page.route(/\/api\/v1\/me\/sessions\/[^/]+$/, (r) =>
-    r.request().method() === "DELETE" ? r.abort() : r.fallback(),
-  );
+  let aborted = 0;
+  await page.route(/\/api\/v1\/me\/sessions\/[^/]+$/, (r) => {
+    if (r.request().method() !== "DELETE") return r.fallback();
+    aborted += 1;
+    return r.abort();
+  });
   await confirmBtn(page).click();
   await expect(dlg(page)).toContainText("Kaname の調子が悪くなっています");
+  // 上の確かめは 503 の後と同じ字なので、切った頼みを待たない。頼みが切られてから道を外す（K-1353）
+  await expect.poll(() => aborted).toBe(1);
   await page.unroute(/\/api\/v1\/me\/sessions\/[^/]+$/);
   await confirmBtn(page).click();
   await expect(dlg(page)).toHaveCount(0);
