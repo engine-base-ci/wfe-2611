@@ -6,7 +6,7 @@
 //   動き（K-482）：理由・土日のチェックは on… で画面に渡す（渡さなければ下絵のまま）。口が断った字は小窓の上の role=alert（notice）。
 //   送っている間（busy）は「にする」を押せない形にし、Esc・× でも閉じない
 import type { ChangeEvent } from "react";
-import { Button, Dialog, TextArea } from "@/components/k";
+import { Button, Checkbox, Dialog, TextArea } from "@/components/k";
 import "../overview/tones.css";
 import "./gantt.css";
 
@@ -98,24 +98,34 @@ export function MoveImpactDialog(p: MoveImpactDialogProps) {
         ))}
       </div>
       <div className="k-f7-gantt-move-checks">
-        <label className="k-f7-gantt-move-check" aria-disabled="true" title="あとに続くものも動かす（準備中）">
-          <input type="checkbox" disabled checked={p.followChecked ?? true} readOnly />
-          <span>
+        <Checkbox
+          className="k-f7-gantt-move-check"
+          data-choice="f7-move-impact"
+          aria-disabled="true"
+          title="あとに続くものも動かす（準備中）"
+          disabled
+          checked={p.followChecked ?? true}
+          readOnly
+        >
+          {/* 準備中の訳は字にも置く（押せない input の上だけでは出ないブラウザがある） */}
+          <span title="あとに続くものも動かす（準備中）">
             {p.followLabel}
             <span className="k-list-dim">{p.followNote}</span>
           </span>
-        </label>
-        <label className="k-f7-gantt-move-check">
-          {p.onWeekend ? (
-            <input type="checkbox" checked={p.weekend.checked} onChange={(e) => p.onWeekend?.(e.target.checked)} />
-          ) : (
-            <input type="checkbox" defaultChecked={p.weekend.checked} />
-          )}
-          <span>
-            土日を飛ばす
-            <span className="k-list-dim">{p.weekend.note}</span>
-          </span>
-        </label>
+        </Checkbox>
+        <Checkbox
+          className="k-f7-gantt-move-check"
+          data-choice="f7-move-impact"
+          {...(p.onWeekend
+            ? {
+                checked: p.weekend.checked,
+                onChange: (e: ChangeEvent<HTMLInputElement>) => p.onWeekend?.(e.target.checked),
+              }
+            : { defaultChecked: p.weekend.checked })}
+        >
+          土日を飛ばす
+          <span className="k-list-dim">{p.weekend.note}</span>
+        </Checkbox>
       </div>
       <TextArea
         name="reason"

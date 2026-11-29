@@ -59,15 +59,9 @@
   font-size: var(--k-text-body-sm);
   line-height: var(--k-lh-body-sm);
 }
+/* 「未読だけ」：印と字のそろえ方は共通の部品（.k-choice・K-642）が持つ。ここは道具の帯の高さだけ（K-1311） */
 .k-f7-notice-only {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-s-xs);
   min-height: var(--k-c-list-tool-height);
-  cursor: pointer;
-}
-.k-f7-notice-only input {
-  accent-color: var(--k-primary);
 }
 .k-f7-notice-people {
   height: var(--k-c-list-tool-height);
