@@ -4,7 +4,15 @@
 //   答えは試験の側で止めて開ける（時点の競り合いを決まって起こす）。固定の待ちは使わない。name は exact。
 //   土台は approve-complete.harness.ts の mockApi。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
-import { A_OPEN, ARTIFACT, bandOf, detailOf, mockApi, openTicket, pending } from "../features/F5/approve-complete.harness";
+import {
+  A_OPEN,
+  ARTIFACT,
+  bandOf,
+  detailOf,
+  mockApi,
+  openTicket,
+  pending,
+} from "../features/F5/approve-complete.harness";
 import { DOWN, layer } from "./f5-more-kit";
 
 const selfBtn = (page: Page) => bandOf(page).getByRole("button", { name: "自分で直す", exact: true });
@@ -40,7 +48,9 @@ test("K1352-UI-001 操作の揺れ：承認の 1 件の答えが届くまで、�
   await expect(selfBtn(page)).toBeEnabled();
   await selfBtn(page).click();
   await expect(surface(page)).toBeVisible();
-  await expect(surface(page).getByRole("heading", { name: "成果物を直す（版 1 をもとに）", exact: true })).toBeVisible();
+  await expect(
+    surface(page).getByRole("heading", { name: "成果物を直す（版 1 をもとに）", exact: true }),
+  ).toBeVisible();
   await expect(surface(page).getByRole("textbox", { name: "成果物の字", exact: true })).toHaveValue(ARTIFACT);
   expect(d.w.all).toEqual([]);
 });
