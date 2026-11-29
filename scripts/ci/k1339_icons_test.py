@@ -137,10 +137,10 @@ class IconsTest(unittest.TestCase):
         self.assertEqual(png_size(inner), (32, 32))
 
     def test_K1339_ICON_003_share_images_and_alt(self) -> None:
-        """共有の 2 枚が同じ絵・alt の字が決めたとおり"""
+        """共有の 2 枚が同じ絵・alt の字が決めたとおりで改行も空白も無い（Next.js は .alt.txt をそのまま og:image:alt に入れる）"""
         self.assertEqual((APP / "opengraph-image.png").read_bytes(), (APP / "twitter-image.png").read_bytes())
         for n in ("opengraph-image.alt.txt", "twitter-image.alt.txt"):
-            self.assertEqual((APP / n).read_text(encoding="utf-8").strip(), ALT, n)
+            self.assertEqual((APP / n).read_bytes(), ALT.encode("utf-8"), n)
 
     def test_K1339_ICON_004_generator_reads_kit_writes_outputs_offline(self) -> None:
         """作り手は kit の 3 枚（favicon・角の無い app-icon-square・eyecatch）を読み、7 つの名前と控えに書く。ネットを読まない"""
@@ -217,6 +217,7 @@ class IconsTest(unittest.TestCase):
             src = json.loads(box["sources"].read_text(encoding="utf-8"))
             src["outputs"]["apple-icon.png"]["src"] = "0" * 64
             box["sources"].write_text(json.dumps(src), encoding="utf-8")
+            (box["out"] / "opengraph-image.png").write_bytes(b"not a png")   # 1 つでも違えば 7 つ全部を作り直す
             r = run_gen(box)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             now = json.loads(box["sources"].read_text(encoding="utf-8"))
@@ -225,6 +226,7 @@ class IconsTest(unittest.TestCase):
                 self.assertEqual(now["outputs"][name]["out"], sha(box["out"] / name), name)
             self.assertEqual(png_size((box["out"] / "apple-icon.png").read_bytes()), (180, 180))
             self.assertEqual(png_size((box["out"] / "opengraph-image.png").read_bytes()), (1200, 630))
+            self.assertEqual((box["out"] / "opengraph-image.png").read_bytes(), (box["out"] / "twitter-image.png").read_bytes())
 
     def test_K1339_ICON_011_fails_without_chromium_when_stale(self) -> None:
         """作り直しが要るのに Chromium（@playwright/test）が見つからないとき、1 で止まり、何も書かない"""
@@ -241,6 +243,28 @@ class IconsTest(unittest.TestCase):
             self.assertIn(STALE_MSG, r.stderr)
             self.assertIn("pnpm install", r.stderr)
             self.assertEqual({k: v[0] for k, v in snapshot(box).items()}, before, "止まったのにファイルを書いた")
+
+    def test_K1339_ICON_013_desk_worktree_without_node_modules_reads_main_checkout(self) -> None:
+        """段の作り直しと同じ形（node_modules の無い一時の作業場所・環境変数なし）で控えが古いと、主の作業場所の Chromium を読んで 7 つを書く"""
+        with tempfile.TemporaryDirectory() as t:
+            wt = pathlib.Path(t) / "desk"
+            subprocess.run(["git", "worktree", "add", "-q", "--detach", str(wt), "HEAD"], cwd=ROOT, check=True, capture_output=True)
+            try:
+                self.assertFalse((wt / "apps" / "web" / "node_modules").exists(), "一時の作業場所に node_modules が在る")
+                src_p = wt / "04_design" / "logo" / "png-sources.json"
+                src = json.loads(src_p.read_text(encoding="utf-8"))
+                src["gen"] = "0" * 64
+                src_p.write_text(json.dumps(src), encoding="utf-8")
+                env = {k: v for k, v in os.environ.items() if k != "KANAME_PLAYWRIGHT_FROM"}
+                r = subprocess.run(["node", str(wt / "04_design" / "logo" / "gen_png.mjs")], cwd=wt, capture_output=True, text=True,
+                                   encoding="utf-8", timeout=180, env=env)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                now = json.loads(src_p.read_text(encoding="utf-8"))
+                self.assertEqual(now["gen"], sha(wt / "04_design" / "logo" / "gen_png.mjs"))
+                for name in OUTS:
+                    self.assertEqual(now["outputs"][name]["out"], sha(wt / "apps" / "web" / "app" / name), name)
+            finally:
+                subprocess.run(["git", "worktree", "remove", "--force", str(wt)], cwd=ROOT, capture_output=True)
 
     def test_K1339_ICON_012_apple_icon_square_opaque_navy(self) -> None:
         """apple-icon.png は角の無い不透明な紺の地（4 隅の画素が不透明で #22345C・answer=78bb3b61b298・iOS が角を丸める）"""
