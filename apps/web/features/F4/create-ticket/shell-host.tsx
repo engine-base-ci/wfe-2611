@@ -19,6 +19,7 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
+import { WEB_ENV } from "@/lib/env";
 import { NAV, type ScreenId } from "@/lib/nav";
 import { frameOf, type ShellScreen } from "./shell-frames";
 import { TicketShell, type TicketShellProps } from "./ticket-shell";
@@ -124,7 +125,7 @@ export function ShellFrame(props: TicketShellProps) {
     if (!owned || !report) return;
     return () => report(null, path);
   }, [owned, report, path]);
-  if (owned && process.env.NODE_ENV !== "production" && host.screen !== screen)
+  if (owned && !WEB_ENV.isProduction && host.screen !== screen)
     console.error(`ShellFrame：頁の screen「${screen}」が道の表の「${host.screen}」と違う（${path}）。表の値で描く`);
   if (owned) return <>{children}</>;
   return <TicketShell {...props} />;
