@@ -74,19 +74,11 @@
   margin: 0;
   padding: 0;
 }
-.k-f9-specs li {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--k-s-sm);
-}
-.k-f9-specs li .k-f9-checkbox {
-  margin-top: var(--k-s-xs);
-}
-.k-f9-specs label {
+/* 印と字のそろえ方は共通の部品（.k-choice・K-642）が持つ。ここは字・出どころ・付けた人を縦に並べるだけ（K-1312） */
+.k-f9-specs .k-choice-text {
   display: grid;
-  min-width: 0;
 }
-.k-f9-specs li[data-done="true"] label > span {
+.k-f9-specs li[data-done="true"] .k-choice-text > span {
   color: var(--k-on-surface-variant);
 }
 .k-f9-spec-from {

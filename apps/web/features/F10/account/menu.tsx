@@ -7,6 +7,7 @@
 //     （外枠の開いた箱は役を持たない入れ物にする・K-844）
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Radio } from "@/components/k";
 import { routeOf } from "@/components/k/route-of";
 import type { Theme } from "@/lib/theme";
 import "./account.css";
@@ -113,22 +114,24 @@ export function MeMenuPanel(p: MeMenuProps = {}) {
         <b>見た目</b>
         <fieldset className="k-f10a-choices">
           <legend className="sr-only">見た目</legend>
-          {THEME_CHOICES.map((t, i) => (
-            <label key={t.value}>
-              {p.theme === undefined ? (
-                <input type="radio" name="mm-theme" value={t.value} defaultChecked={i === 0} />
-              ) : (
-                <input
-                  type="radio"
-                  name="mm-theme"
-                  value={t.value}
-                  checked={p.theme === t.value}
-                  onChange={() => p.onTheme?.(t.value)}
-                />
-              )}{" "}
-              {t.label}
-            </label>
-          ))}
+          {THEME_CHOICES.map((t, i) =>
+            p.theme === undefined ? (
+              <Radio key={t.value} name="mm-theme" value={t.value} defaultChecked={i === 0} data-choice="f10-menu">
+                {t.label}
+              </Radio>
+            ) : (
+              <Radio
+                key={t.value}
+                name="mm-theme"
+                value={t.value}
+                checked={p.theme === t.value}
+                onChange={() => p.onTheme?.(t.value)}
+                data-choice="f10-menu"
+              >
+                {t.label}
+              </Radio>
+            ),
+          )}
         </fieldset>
       </div>
       <Item name="キーボードの操作" hint="? で一覧" />

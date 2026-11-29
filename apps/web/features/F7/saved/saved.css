@@ -65,10 +65,17 @@
   color: var(--k-on-primary);
 }
 /* まだ使えない項目（区切りの札・チェックの行）：正本の使えない状態の薄さ */
-.k-f7-saved-seg-item[aria-disabled="true"],
-.k-f7-saved-check[aria-disabled="true"] {
+.k-f7-saved-seg-item[aria-disabled="true"] {
   opacity: var(--k-c-button-disabled-opacity);
   cursor: not-allowed;
+}
+/* 準備中の印の行（印の input が aria-disabled を持つ・K-1311）。印は部品の input:disabled が薄くするので、
+   ここは字だけを薄くする（行ごと薄くすると印に二重に掛かる） */
+.k-f7-saved-check:has(input[aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+.k-f7-saved-check:has(input[aria-disabled="true"]) .k-choice-text {
+  opacity: var(--k-c-button-disabled-opacity);
 }
 .k-f7-saved-seg-item[aria-pressed="true"][aria-disabled="true"] {
   background: var(--k-card);
@@ -367,20 +374,12 @@ select.k-f7-saved-pick {
   flex: none;
   color: var(--k-neutral);
 }
+/* 印と字のそろえ方は共通の部品（.k-choice・K-642）が持つ。ここは行の中の広がりと余白だけ（K-1311） */
 .k-f7-saved-check {
-  display: flex;
   flex: 1 1 0;
-  align-items: center;
-  gap: var(--k-c-list-columns-item-gap);
   min-width: 0;
   padding: var(--k-c-list-columns-item-pad);
-  font-size: var(--k-text-body);
-  line-height: var(--k-lh-body);
   overflow-wrap: anywhere;
-}
-.k-f7-saved-check input {
-  flex: none;
-  accent-color: var(--k-primary);
 }
 .k-f7-saved-fixed {
   flex: none;

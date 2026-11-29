@@ -3,14 +3,13 @@
 //   押す関数・行・字は任意の props で受ける（K-986）。渡さない呼び方（モック）は下絵のまま
 import { Fingerprint, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Button, Callout, Confirm, Dialog, PageBody, PageHeader, TextField } from "@/components/k";
+import { Button, Callout, Checkbox, Confirm, Dialog, PageBody, PageHeader, TextField } from "@/components/k";
 import { NoteBox } from "@/components/k/auth-parts";
 import { KanameLogo } from "@/components/k/brand";
 import "@/features/F1/sign-up/sign-up.css";
 import { CapMark, Note, Person } from "./ops-parts";
 import { CAP_LABELS, TEAM, type TeamPerson } from "./ops-sample";
 import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
-import "../shared/choice.css";
 
 const noop = () => undefined;
 
@@ -136,24 +135,29 @@ function CheckChoice({
   disabled?: boolean;
   onChange?: (on: boolean) => void;
 }) {
-  return (
-    <label className="k-op-choice" data-disabled={disabled || undefined}>
-      {onChange ? (
-        <input
-          type="checkbox"
-          name="caps"
-          value={label}
-          checked={checked}
-          disabled={disabled}
-          onChange={(e) => onChange(e.target.checked)}
-        />
-      ) : (
-        <input type="checkbox" name="caps" value={label} defaultChecked={checked} disabled={disabled} />
-      )}
-      <span className="k-op-choice-text">
-        <b>{label}</b>
-      </span>
-    </label>
+  return onChange ? (
+    <Checkbox
+      className={disabled ? "k-op-choice k-op-choice-off" : "k-op-choice"}
+      name="caps"
+      value={label}
+      checked={checked}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.checked)}
+      data-choice="f12-ops-team"
+    >
+      <b>{label}</b>
+    </Checkbox>
+  ) : (
+    <Checkbox
+      className={disabled ? "k-op-choice k-op-choice-off" : "k-op-choice"}
+      name="caps"
+      value={label}
+      defaultChecked={checked}
+      disabled={disabled}
+      data-choice="f12-ops-team"
+    >
+      <b>{label}</b>
+    </Checkbox>
   );
 }
 

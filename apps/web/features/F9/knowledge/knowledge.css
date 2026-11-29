@@ -50,13 +50,6 @@
   font-weight: var(--k-fw-label-xs);
   line-height: var(--k-lh-body);
 }
-.k-f9-checkbox {
-  flex: none;
-  width: var(--k-s-md);
-  height: var(--k-s-md);
-  margin: 0;
-  accent-color: var(--k-primary);
-}
 
 /* ---------------------------------------------------------------- 左の木 */
 .k-f9-tree {
@@ -649,12 +642,12 @@
   flex: none;
   color: var(--k-primary);
 }
+/* 印と字のそろえ方は共通の部品（.k-choice・K-642）が持つ。ここは行の中の広がりと、名前と承認する人の 2 行だけ（K-1312） */
 .k-f9-pick-main {
   flex: 1;
+}
+.k-f9-pick-main .k-choice-text {
   display: grid;
-  min-width: 0;
-  font-size: var(--k-text-body);
-  line-height: var(--k-lh-body);
 }
 .k-f9-pick-main b {
   font-weight: var(--k-fw-h3);

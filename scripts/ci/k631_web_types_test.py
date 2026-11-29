@@ -3,8 +3,8 @@
 
   python3 scripts/ci/k631_web_types_test.py      全部の行（行 ID は K631-CI-NNN。11_tickets/K-631.md の行の表と 1 対 1）
 
-見る物：作り手（05_flow/build_testplan.py）が作った CI の定義（.github/workflows/v3-gate.yml）と、手元の CI に出す前の検査の設定
-（ticket-flow.yaml の preflight_jobs）。段の if は、GitHub の式の小さな読み手（このファイルの eval_if）で、入力と static の出力の
+見る物：作り手（05_flow/build_testplan.py）が作った CI の定義（.github/workflows/v3-gate.yml）と、根の ticket-flow.yaml
+（手元で同じ検査を流す設定が無いこと・K-1308）。段の if は、GitHub の式の小さな読み手（このファイルの eval_if）で、入力と static の出力の
 組み合わせごとに本当に評価する（字があるかだけでは、条件の向きを取り違えても緑になるため）。命令は、偽の pnpm を PATH に置いて
 本物の bash で流し、「typegen の後に tsc・どちらが落ちても段が落ちる」を確かめる（node を使わない・決まった時間で終わる）。
 """
@@ -69,7 +69,7 @@ def web_job_builds(web_in: str, static_web: str) -> bool:
 class DeferStillChecksTypes(unittest.TestCase):
     def test_K631_CI_001_defer_round_with_screens_still_runs_the_type_check(self):
         job, st = the_step()
-        self.assertEqual(job, "static", "DB もブラウザも要らない組（static）に置く：出す前の手元の検査（preflight_jobs）もこの組を流す")
+        self.assertEqual(job, "static", "DB もブラウザも要らない組（static）に置く")
         self.assertTrue(step_runs("defer", "true"), "画面の範囲を含み、画面の試験を後回しにする回（web=defer）でも型の確かめは流れる")
         self.assertFalse(web_job_builds("defer", "true"), "（前提）defer の回は web の組＝next build が流れない。だから型の段が要る")
         self.assertIn("steps.scope.outputs.web", str(st.get("if")), "条件は範囲の台本（G0）の答え web を読む")
@@ -99,8 +99,7 @@ class DeferStillChecksTypes(unittest.TestCase):
         self.assertIn("@kaname/web", run, "画面（apps/web）の型を見る")
         for heavy in ("build:test", "next build", "docker", "playwright", "db:migrate"):
             self.assertNotIn(heavy, run, f"軽い段にする（{heavy} を呼ばない）")
-        self.assertIn("static", CFG["preflight_jobs"], "出す前の手元の検査は static を流す。この段もそこで流れる")
-        self.assertNotIn("web", CFG["preflight_jobs"], "出す前の手元の検査は web の組を流さない（だから型の段は static に要る）")
+        self.assertNotIn("preflight_jobs", CFG, "手元で同じ検査を流す設定は無い（K-1308）。型の段は CI の static の組で流れる")
         self.assertTrue(step_runs("", "true"), "出す前の手元の検査は web の入力を渡さない（空）。それでも流れる")
         # K-1304：next build（build:test）は組み立ての組 web-build で 1 回だけ（web の組はそれを取って立ち上げる）
         builds = [s for n in ("web", "web-build") for s in JOBS[n]["steps"] if "build:test" in str(s.get("run", ""))]

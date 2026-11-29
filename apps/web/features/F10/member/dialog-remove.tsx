@@ -3,7 +3,8 @@
 //   渡し中は外す前に取り消される・すぐ消えるもの／残るもの。足は「やめる」と「本人確認して外す」。
 //   担当が 0 件の人は引き継ぎの区画を出さない（仮）。値は props で受け取って描くだけ（モック）。
 //   入れ物は任意の heirs・on*・busy・notice を渡して動かす（K-822・渡さなければモックのまま・見た目は変えない）
-import { Button, Callout, Dialog, NoticeBox, Select } from "@/components/k";
+import { useId } from "react";
+import { Button, Callout, Dialog, NoticeBox, Radio, RadioGroup, Select } from "@/components/k";
 import type { TicketHand } from "./types";
 import "./member.css";
 
@@ -25,25 +26,26 @@ export interface Heir {
 }
 
 function Modes({ mode, onMode }: { mode: "all" | "each"; onMode?: ((m: "all" | "each") => void) | undefined }) {
+  // 札の形の丸（PM の決め 案 A）：印は部品の丸のまま見せ、札の枠と選んだ形は member.css で label に重ねる。
+  //   onMode が無いとき（置き場）は値のまま変わらない（組の value で決まり、押しても値が動かない）
+  const name = useId();
   return (
-    <div className="k-f10d-seg" role="radiogroup" aria-label="引き継ぎ先の決め方">
-      <button
-        type="button"
-        role="radio"
-        aria-checked={mode === "all"}
-        onClick={onMode ? () => onMode("all") : undefined}
-      >
+    <RadioGroup
+      legend="引き継ぎ先の決め方"
+      hideLegend
+      name={name}
+      size="sm"
+      className="k-f10d-seg"
+      value={mode}
+      onValueChange={onMode ? (v) => onMode(v === "each" ? "each" : "all") : undefined}
+    >
+      <Radio value="all" data-choice="f10-remove">
         全部を同じ人に
-      </button>
-      <button
-        type="button"
-        role="radio"
-        aria-checked={mode === "each"}
-        onClick={onMode ? () => onMode("each") : undefined}
-      >
+      </Radio>
+      <Radio value="each" data-choice="f10-remove">
         1 件ずつ決める
-      </button>
-    </div>
+      </Radio>
+    </RadioGroup>
   );
 }
 

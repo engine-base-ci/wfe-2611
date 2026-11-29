@@ -4,8 +4,9 @@
   python3 scripts/ci/pipeline-next.py                 # 成果物の有無で「次に起動するスキル」を出す（done_when は --run で実行）
   python3 scripts/ci/pipeline-next.py --run           # done_when も実際に回して判定する（時間がかかる）
   python3 scripts/ci/pipeline-next.py mark S05 skip --reason "…"   # 明示の done / skip（理由必須）
-  python3 scripts/ci/pipeline-next.py check-spec-sync # 直近の spec-sync（.qa/spec-sync/<日付>/result.json）が PASS で、正本（決定ログ）より新しい
   python3 scripts/ci/pipeline-next.py check-staging   # selected-stack.json の environments.staging が確定している
+
+仕様の整合の記録（S07b）は scripts/spec-sync/spec_sync_record.py check が持つ（中身の印で古さを見る・K-621）。
 
 由来：12 のスキルが「完了時に pipeline-next.py を走らせる」と書いていたのに、スクリプトはどこにも無かった（2026-10-20・Kaname）。
 散文の指示は飛ばせる（L-004）。ここに実物を置く。
@@ -83,21 +84,6 @@ def cmd_mark(a) -> int:
     json.dump(state, open(sf, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"{a.stage} を {a.status} にした（{a.reason}）→ {sf}"); return 0
 
-def cmd_check_spec_sync(a) -> int:
-    runs = sorted(glob.glob(".qa/spec-sync/*/result.json"))
-    if not runs:
-        print("FAIL — spec-sync の結果（.qa/spec-sync/<日付>/result.json）が 1 つも無い"); return 1
-    latest = runs[-1]
-    r = json.load(open(latest, encoding="utf-8"))
-    status = str(r.get("status", ""))
-    log = "01_hearing/決定ログ_進行中.md"
-    stale = os.path.exists(log) and os.path.getmtime(log) > os.path.getmtime(latest) + 1
-    if not status.startswith("PASS"):
-        print(f"FAIL — 直近の spec-sync が PASS でない: {latest} status={status[:60]}"); return 1
-    if stale:
-        print(f"FAIL — 決定ログが直近の spec-sync（{latest}）より新しい。決定を足したら spec-sync を回す"); return 1
-    print(f"OK — {latest}（{status[:60]}）"); return 0
-
 def cmd_check_staging(a) -> int:
     for cand in ("02_tech_stack/selected-stack.json", "03_architecture/selected-stack.json"):
         if os.path.exists(cand):
@@ -125,10 +111,9 @@ def main() -> int:
     ap.add_argument("--pipeline"); ap.add_argument("--run", action="store_true")
     sub = ap.add_subparsers(dest="cmd")
     m = sub.add_parser("mark"); m.add_argument("stage"); m.add_argument("status"); m.add_argument("--reason", default="")
-    sub.add_parser("check-spec-sync"); sub.add_parser("check-staging")
+    sub.add_parser("check-staging")
     a = ap.parse_args()
     if a.cmd == "mark": return cmd_mark(a)
-    if a.cmd == "check-spec-sync": return cmd_check_spec_sync(a)
     if a.cmd == "check-staging": return cmd_check_staging(a)
     return cmd_next(a)
 

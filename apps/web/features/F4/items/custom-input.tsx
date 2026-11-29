@@ -1,10 +1,10 @@
 "use client";
 // 会社の項目の入力（K-569・7 つの型）。組み立ては下絵（features/F4/doc/views.tsx の CustomPairs・create-views.tsx の RequiredTypes）と同じ：
 //   文字・数・日付・選ぶは components/k の部品（説明は .k-desc）。複数選ぶは fieldset.k-f4d-multi（見出し legend.k-f4d-sr・説明 p.k-f4d-hint）。
-//   チェックは label.k-f4d-check で箱の横の字は説明（無ければ項目の名前）。誤りがあるとき、複数選ぶ・チェックは説明の代わりに p.k-err。
+//   複数選ぶ・チェックの四角は共通の部品 Checkbox（K-1310）で、チェックの箱（label.k-f4d-check）の横の字は説明（無ければ項目の名前）。誤りがあるとき、複数選ぶ・チェックは説明の代わりに p.k-err。
 //   見た目は doc.css のクラスだけを使う（新しい見た目は書かない）
 import type { KeyboardEvent } from "react";
-import { Select, TextArea, TextField } from "@/components/k";
+import { Checkbox, Select, TextArea, TextField } from "@/components/k";
 import type { FieldValue, TicketField } from "./field-values";
 
 export interface CustomInputProps {
@@ -92,20 +92,20 @@ export function CustomInput(p: CustomInputProps) {
         <fieldset className="k-f4d-multi" disabled={disabled}>
           <legend className="k-f4d-sr">{f.name}</legend>
           {options.map((o, i) => (
-            <label key={o.id}>
-              <input
-                type="checkbox"
-                checked={chosen.has(o.id)}
-                autoFocus={autoFocus && i === 0}
-                onChange={(e) => {
-                  const next = new Set(chosen);
-                  if (e.target.checked) next.add(o.id);
-                  else next.delete(o.id);
-                  onChange(options.filter((x) => next.has(x.id)).map((x) => x.id));
-                }}
-              />{" "}
+            <Checkbox
+              key={o.id}
+              data-choice="f4-custom-input"
+              checked={chosen.has(o.id)}
+              autoFocus={autoFocus && i === 0}
+              onChange={(e) => {
+                const next = new Set(chosen);
+                if (e.target.checked) next.add(o.id);
+                else next.delete(o.id);
+                onChange(options.filter((x) => next.has(x.id)).map((x) => x.id));
+              }}
+            >
               {o.name}
-            </label>
+            </Checkbox>
           ))}
           {error ? (
             <p className="k-err" role="alert">
@@ -119,16 +119,16 @@ export function CustomInput(p: CustomInputProps) {
     }
     case "check": {
       const box = (
-        <label className="k-f4d-check">
-          <input
-            type="checkbox"
-            checked={value === true}
-            disabled={disabled}
-            autoFocus={autoFocus}
-            onChange={(e) => onChange(e.target.checked)}
-          />{" "}
+        <Checkbox
+          className="k-f4d-check"
+          data-choice="f4-custom-input"
+          checked={value === true}
+          disabled={disabled}
+          autoFocus={autoFocus}
+          onChange={(e) => onChange(e.target.checked)}
+        >
           {f.description ?? f.name}
-        </label>
+        </Checkbox>
       );
       return error ? (
         <div className="k-f4d-reqrow">

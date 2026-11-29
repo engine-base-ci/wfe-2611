@@ -5,7 +5,7 @@
 //   ③ 確認項目の行の「ナレッジから」の印と、必ず守る物にチェックが付くまで完了に進めない小窓
 //   見た目だけ（値は props・口は呼ばない）
 import { BookOpen, ShieldCheck } from "lucide-react";
-import { Button, Callout, Dialog } from "@/components/k";
+import { Button, Callout, Checkbox, Dialog } from "@/components/k";
 import { SpecFrom } from "./spec-from";
 import "./knowledge.css";
 import "./ticket.css";
@@ -132,12 +132,11 @@ export function SpecList({ rows }: { rows: readonly SpecRow[] }) {
       <ul>
         {rows.map((r) => (
           <li key={r.id} data-done={r.done}>
-            <input type="checkbox" id={`spec-${r.id}`} defaultChecked={r.done} className="k-f9-checkbox" />
-            <label htmlFor={`spec-${r.id}`}>
+            <Checkbox id={`spec-${r.id}`} data-choice="f9-knowledge-ticket" defaultChecked={r.done}>
               <span>{r.text}</span>
               {r.from ? <SpecFrom title={r.from} /> : null}
               {r.by ? <small className="k-f9-spec-by">{r.by}</small> : null}
-            </label>
+            </Checkbox>
           </li>
         ))}
       </ul>

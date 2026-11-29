@@ -32,12 +32,17 @@
       /* AI が使うブラウザ（D-119.2）：選ぶのは 1 つ。選択肢は文で説明する */
       .pick { list-style: none; padding: 0; margin: var(--s-sm) 0 0; display: grid; gap: var(--s-xs) }
       .pick li { display: block; padding: 0; border-top: 0 }
-      .pick label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; cursor: pointer;
-                    border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card) }
-      .pick label:hover { border-color: var(--neutral) }
-      .pick label:has(input:checked) { border-color: var(--primary) }
-      .pick input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--primary) }
-      .pick input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px }
+      /* 丸は共通の部品（K-642 の k-choice）と同じ形（K-1315）：印の列と字の列の 2 列・印は字の 1 行目の高さの箱の縦の真ん中 */
+      .choice { display: grid; grid-template-columns: auto 1fr; gap: var(--s-sm); align-items: start; align-content: center;
+                font-size: var(--text-body); line-height: var(--lh-body); padding: 10px 12px; cursor: pointer;
+                border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card) }
+      .choice:hover { border-color: var(--neutral) }
+      .choice:has(.choice-input:checked) { border-color: var(--primary) }
+      .choice-box { display: flex; align-items: center; height: calc(var(--text-body) * var(--lh-body)) }
+      .choice-input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--primary) }
+      .choice-input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px }
+      .choice-text { min-width: 0 }
+      .choice-desc { display: block; color: var(--on-surface-variant); font-size: var(--text-label-md); letter-spacing: 0; margin-top: 2px }
       input:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; border-color: var(--primary) }
 
       /* ボタンは 3 段。濃い面は 1 画面に 1 つだけ（1 画面 1 主アクション） */
@@ -130,9 +135,9 @@
         <h2 id="h-browser">AI が使うブラウザ</h2>
         <span class="d">Kaname の「自分の PC をつなぐ」画面でも同じ値を変えられます</span>
         <ul class="pick" id="browser">
-          <li><label><input type="radio" name="browser" value="chrome" /><span>自分の Chrome（Claude in Chrome）<span class="d">いつもの Chrome とそのログインの状態をそのまま使います。拡張機能「Claude in Chrome」が要ります</span></span></label></li>
-          <li><label><input type="radio" name="browser" value="dedicated" /><span>Bridge 専用のブラウザ<span class="d">いつもの Chrome とは別のログインの状態で動きます。Chrome を閉じていても使えます</span></span></label></li>
-          <li><label><input type="radio" name="browser" value="off" /><span>使わない<span class="d">AI はブラウザを開きません</span></span></label></li>
+          <li><label class="choice"><span class="choice-box"><input class="choice-input" type="radio" name="browser" value="chrome" data-choice="bridge-window-browser" /></span><span class="choice-text">自分の Chrome（Claude in Chrome）<span class="choice-desc">いつもの Chrome とそのログインの状態をそのまま使います。拡張機能「Claude in Chrome」が要ります</span></span></label></li>
+          <li><label class="choice"><span class="choice-box"><input class="choice-input" type="radio" name="browser" value="dedicated" data-choice="bridge-window-browser" /></span><span class="choice-text">Bridge 専用のブラウザ<span class="choice-desc">いつもの Chrome とは別のログインの状態で動きます。Chrome を閉じていても使えます</span></span></label></li>
+          <li><label class="choice"><span class="choice-box"><input class="choice-input" type="radio" name="browser" value="off" data-choice="bridge-window-browser" /></span><span class="choice-text">使わない<span class="choice-desc">AI はブラウザを開きません</span></span></label></li>
         </ul>
         <span class="d" id="browser-msg" aria-live="polite"></span>
       </section>

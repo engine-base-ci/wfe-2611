@@ -567,10 +567,10 @@ test("K455-M2-12 守り：3 段目のチケットは親に選べない・別の�
   await expect(dlg).toBeVisible();
   await dlg.getByRole("textbox", { name: "番号か題名で探す", exact: true }).fill(tag);
   const deep = dlg.getByRole("radio", { name: new RegExp(esc(gTitle)) });
-  await expect(deep).toHaveAttribute("aria-disabled", "true");
-  await expect(deep).toContainText(MSG.tooDeep);
+  await expect(deep).toBeDisabled(); // 親を選ぶカードは共通の部品 Radio（K-1310）：押せない候補はネイティブの disabled
+  await expect(deep.locator("xpath=ancestor::label[1]")).toContainText(MSG.tooDeep); // 字はカードの label
   await deep.click({ force: true });
-  await expect(deep).toHaveAttribute("aria-checked", "false");
+  await expect(deep).not.toBeChecked();
   await expect(dlg.getByRole("button", { name: "親にする", exact: true })).toBeDisabled();
   await expect(
     dlg.getByRole("radio", { name: new RegExp(esc(xTitle)) }),

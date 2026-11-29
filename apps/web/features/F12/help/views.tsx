@@ -7,6 +7,7 @@ import {
   Badge,
   Button,
   Callout,
+  Checkbox,
   Dialog,
   Empty,
   ErrorState,
@@ -21,7 +22,6 @@ import {
   type BadgeTone,
 } from "@/components/k";
 import "./help.css";
-import "../shared/choice.css";
 
 export type NoticeKind = "障害" | "メンテ" | "リリース";
 export interface NoticeView {
@@ -463,18 +463,20 @@ export function AskDialog({
             </ul>
           ) : null}
         </div>
-        <label className="k-uh-check">
-          <input
-            type="checkbox"
-            checked={withScreen}
-            {...(onWithScreen ? { onChange: (e) => onWithScreen(e.target.checked) } : { readOnly: true })}
-            aria-describedby="uh-check-note"
-          />
+        <Checkbox
+          className="k-uh-check"
+          size="sm"
+          checked={withScreen}
+          onChange={onWithScreen ? (e) => onWithScreen(e.target.checked) : undefined}
+          readOnly={!onWithScreen}
+          aria-describedby="uh-check-note"
+          data-choice="f12-help"
+        >
           <span id="uh-check-note">
             <b>いま見ている画面の情報を付ける</b>
             画面の場所・時刻・ブラウザ・PC がつながっているか。チケットの中身や会話は付けない
           </span>
-        </label>
+        </Checkbox>
         <p className="k-uh-lead">運営は、支援と障害の対応のためにワークスペースの中を見ることがあります（利用規約）</p>
       </div>
     </Dialog>

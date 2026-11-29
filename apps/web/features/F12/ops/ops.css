@@ -417,28 +417,16 @@
   color: var(--k-on-surface);
 }
 .k-op-choice {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--k-s-sm);
   padding: var(--k-s-sm) var(--k-s-md);
   border: var(--k-c-detail-card-border);
   border-radius: var(--k-r-field);
   background: var(--k-card);
-  font-size: var(--k-text-body);
-  cursor: pointer;
 }
-.k-op-choice[data-disabled] {
+/* 押せない札（運営の小窓の丸・できることの四角）：字と説明だけを薄くする。印は部品の .k-choice-input:disabled が薄くするので
+   label ごと薄くしない（印に二重に掛かる）。お知らせを書く面の誰にの四角は前も字を薄くしていないので、この印を付けない（K-1314） */
+.k-op-choice-off .k-choice-text,
+.k-op-choice-off .k-choice-desc {
   opacity: var(--k-c-button-disabled-opacity);
-  cursor: not-allowed;
-}
-.k-op-choice-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.k-op-choice-text span {
-  font-size: var(--k-text-body-sm);
-  color: var(--k-on-surface-variant);
 }
 .k-op-checks {
   display: grid;

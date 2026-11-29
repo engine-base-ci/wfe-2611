@@ -3,8 +3,8 @@
 //   人は［全部使う］か［選んで使う（欄ごとにチェック）］で左の欄に入れる。使った後は「欄に入りました」の印だけを残す。
 //   動き（K-777）：onAll・onPick を渡したときだけ押せる。［選んで使う］の間（欄ごとの四角・最初は全部に印・［やめる］で戻る）はカードの中で持つ。
 //   渡さなければ値を受け取って描くだけ（下絵）。字は書かれたとおり（HTML を作らない）
-import { useState } from "react";
-import { Badge, Button } from "@/components/k";
+import { useState, type ChangeEvent } from "react";
+import { Badge, Button, Checkbox, Radio } from "@/components/k";
 import "./room.css";
 
 export interface ProposalItem {
@@ -40,7 +40,7 @@ const HEAD: Record<Proposal["mode"], string> = {
   some: "選んだ欄に入りました",
 };
 
-/** 丸・四角の選択と、その字の 1 行目を同じ高さの中心にそろえる 1 つの小さな部品（字は 1 行にする） */
+/** 丸・四角の選択の 1 行（共通の部品 K-642 の Radio・Checkbox で描く。印と字のそろえ方は部品が持つ・K-1311） */
 export function ChoiceRow({
   label,
   checked = false,
@@ -53,15 +53,17 @@ export function ChoiceRow({
   /** 渡したときは印を持ち主が持つ（K-777）。渡さなければ最初の印だけ（下絵） */
   onChange?: (on: boolean) => void;
 }) {
-  return (
-    <label className="k-room-choice">
-      {onChange ? (
-        <input type={kind} checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      ) : (
-        <input type={kind} defaultChecked={checked} />
-      )}
-      <span>{label}</span>
-    </label>
+  const own = onChange
+    ? { checked, onChange: (e: ChangeEvent<HTMLInputElement>) => onChange(e.target.checked) }
+    : { defaultChecked: checked };
+  return kind === "radio" ? (
+    <Radio className="k-room-choice" data-choice="f5-room-proposal" {...own}>
+      {label}
+    </Radio>
+  ) : (
+    <Checkbox className="k-room-choice" data-choice="f5-room-proposal" {...own}>
+      {label}
+    </Checkbox>
   );
 }
 
