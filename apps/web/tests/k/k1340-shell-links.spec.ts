@@ -6,6 +6,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1340.md の表と 1 対 1
 import { expect, test, type Page } from "@playwright/test";
 import { mockShell, pathsOf } from "./f7-shell-mock";
+import { me, meBody } from "./f10-ops-kit";
 import { mockList, open } from "./list-mock";
 import { local, MENU as OPS_MENU, mockOps, signInOps } from "./ops-mock";
 
@@ -43,13 +44,22 @@ async function after(page: Page, menu: string) {
 async function openMember(page: Page, path = "/tickets", width = 1440) {
   await mockList(page);
   const m = await mockShell(page, { approvals: 2 });
+  // 自分の設定（/account）の本文は getMe（GET /api/v1/me）を読んで h1 を出す。mockList・mockShell はこの口を置かないので、ここで答える（K-1340 の試験の誤り・2026-11-29）
+  if (path === "/account")
+    await page.route(
+      (u) => u.pathname === "/api/v1/me",
+      (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(meBody(me())) }),
+    );
   await open(page, path, width);
   // 767 以下は左のメニューを出さず（display: none）下のタブに替わる（K138-SH-014）
   await expect(page.locator(width >= 768 ? MEMBER_MENU : 'nav[aria-label="下のタブ"]')).toBeVisible();
   await expect(page.locator("#k-main h1").first()).toBeVisible();
   return m;
 }
-const navLink = (page: Page, menu: string, name: string) => page.locator(menu).getByRole("link", { name, exact: true });
+// 左のメニューの行き先は、数の印（aria-label「N 件」・本線の前から）があると名前が「承認待ち 2 件」になる。名前の頭と数の印だけを許して当てる（前例 k138-shell.spec.ts の /^承認待ち/）
+const navName = (name: string) => new RegExp(`^${name}(\\s*\\d+\\s*件)?$`);
+const navLink = (page: Page, menu: string, name: string) =>
+  page.locator(menu).getByRole("link", { name: navName(name) });
 
 test("K1340-UI-001 社内・/tickets で左の［承認待ち］：/approvals へ移り、頁を読み直さない（印が残る・文書の読み込みは 1 つのまま）", async ({
   page,
