@@ -12,6 +12,7 @@ import { withTenant } from "@kaname/db/context";
 import { NOT_YET } from "../../../src/features/F4/ticket-list/query.js";
 import { ticketHooks } from "../../../src/hooks/tickets.js";
 import { makeFixture, type Fixture, type Person } from "../fixture.js";
+import { clockNow } from "../../jst-clock.js";
 
 let f: Fixture;
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../../..");
@@ -39,7 +40,7 @@ interface World {
   task: { id: string; sections: { key: string; mode: string }[] };
 }
 
-const jst = (days = 0, base = Date.now()) =>
+const jst = (days = 0, base = clockNow()) =>
   new Date(base + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
 const asJson = async (r: Response) => (await r.json()) as Record<string, unknown>;
 

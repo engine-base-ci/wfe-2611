@@ -4,16 +4,19 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { clockNow, jstDay } from "./jst-clock.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const CLOCK = "apps/api/test/jst-clock.ts";
 const SELF = "apps/api/test/k1364_jst_clock.test.ts";
 // Date.now() から日本の日を作る形（9 時間を足す・Intl の Asia/Tokyo で Date.now() を整える）
+const NINE_H = String.raw`9\s*\*\s*(3_?600_?000|60\s*\*\s*60\s*\*\s*1000|3600\s*\*\s*1000)`;
 const RAW_JST = [
-  /Date\.now\(\)\s*\+\s*9\s*\*\s*(3600_?000|3_600_000|60\s*\*\s*60\s*\*\s*1000|3600\s*\*\s*1000)/,
-  /timeZone:\s*["']Asia\/Tokyo["'][^)]*\)\s*\.format\(\s*new Date\(\s*Date\.now\(\)/,
+  new RegExp(String.raw`Date\.now\(\)[^;\n]*\+\s*` + NINE_H), // 今に 9 時間を足す（間にほかの足し算があっても）
+  new RegExp(NINE_H + String.raw`\s*\+\s*Date\.now\(\)`), // 足す順が逆
+  /timeZone:\s*["']Asia\/Tokyo["'][^)]*\)\s*\.format\(\s*new Date\(\s*(Date\.now\(\)|\))/, // Intl で今を整える（行を折った形も・new Date() も）
+  /=\s*(Date\.now\(\)|new Date\(\))\s*[,)][^;]*?\+\s*9\s*\*\s*3_?600_?000/, // 既定の引数に今を置き、9 時間を足す
 ];
 
 const walk = (dir: string): string[] =>
@@ -46,34 +49,50 @@ const rawJstLines = (rel: string, text: string): string[] =>
       !line.trimStart().startsWith("//") && RAW_JST.some((r) => r.test(line)) ? [`${rel}:${i + 1}`] : [],
     );
 
-describe("K-1364 試験の時計（試験ごとに 1 回だけ今を読む）", () => {
+/** その describe の試験を、どれも時刻 at に始める（beforeAll で置き、試験の後に戻す。時計の beforeEach は試験の始まりにこの時刻を読む） */
+const startAt = (at: string): void => {
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(at));
+  });
+  afterEach(() => {
+    vi.setSystemTime(new Date(at));
+  });
   afterAll(() => {
     vi.useRealTimers();
   });
+};
 
-  it("K1364-CLK-001 日本の 23:59:59 に始まった試験は、途中で 0 時をまたいでも jstDay の日が変わらない（同じ試験の中の前の文と後の文が同じ日）", () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2030-01-01T14:59:59Z")); // 日本の 2030-01-01 23:59:59（次の試験の始まりの時刻になる）
-    expect(new Date(Date.now()).toISOString()).toBe("2030-01-01T14:59:59.000Z");
-  });
+describe("K-1364 試験の時計：日本の 2030-01-01 23:59:59 に始まる試験", () => {
+  startAt("2030-01-01T14:59:59Z");
 
-  it("K1364-CLK-002 （続き）試験の始まりに読んだ時刻が基になり、0 時をまたいで Date.now() が進んでも jstDay(0)・jstDay(30)・clockNow は始まりのまま", () => {
-    const startedAt = clockNow();
-    expect(startedAt).toBe(Date.parse("2030-01-01T14:59:59Z"));
+  it("K1364-CLK-001 途中で日本の 0 時をまたいで Date.now() が進んでも、jstDay()・jstDay(30)・jstDay(-1) は始まりの日のまま（前の文と後の文が同じ日）", () => {
     const before = [jstDay(), jstDay(30), jstDay(-1)];
     expect(before).toEqual(["2030-01-01", "2030-01-31", "2029-12-31"]);
     vi.setSystemTime(new Date("2030-01-01T15:00:01Z")); // 日本の 2030-01-02 00:00:01（前の作りなら day(30) が 2030-02-01 にずれた）
     expect([jstDay(), jstDay(30), jstDay(-1)]).toEqual(before);
-    expect(clockNow()).toBe(startedAt);
   });
 
-  it("K1364-CLK-003 （続き）次の試験は始まりに今を読み直す：0 時をまたいだ後の試験では日本の今日が 2030-01-02", () => {
+  it("K1364-CLK-002 基の時刻は試験の始まりの時刻（部品を読んだ時刻ではない）で、試験の中で Date.now() が進んでも clockNow は替わらない", () => {
+    expect(clockNow()).toBe(Date.parse("2030-01-01T14:59:59Z"));
+    vi.setSystemTime(new Date("2030-01-01T15:00:01Z"));
+    expect(clockNow()).toBe(Date.parse("2030-01-01T14:59:59Z"));
+  });
+});
+
+describe("K-1364 試験の時計：日本の 2030-01-02 00:00:01 に始まる試験", () => {
+  startAt("2030-01-01T15:00:01Z");
+
+  it("K1364-CLK-003 0 時をまたいだ後に始まる試験は、始まりに今を読み直す：clockNow がその時刻・jstDay() が 2030-01-02", () => {
     expect(clockNow()).toBe(Date.parse("2030-01-01T15:00:01Z"));
     expect(jstDay()).toBe("2030-01-02");
-    vi.setSystemTime(new Date("2030-01-31T15:00:00Z")); // 日本の 2030-02-01 00:00:00（次の試験の始まり）
   });
+});
 
-  it("K1364-CLK-004 （続き）月と年の境目：日本の 2030-02-01 00:00:00 に始まった試験の jstDay(0)・(-1)・(29)・(-32)", () => {
+describe("K-1364 試験の時計：日本の 2030-02-01 00:00:00 に始まる試験（月と年の境目）", () => {
+  startAt("2030-01-31T15:00:00Z");
+
+  it("K1364-CLK-004 jstDay(0)・(-1)・(29)・(-32) が 2030-02-01・2030-01-31・2030-03-02・2029-12-31", () => {
     expect([jstDay(0), jstDay(-1), jstDay(29), jstDay(-32)]).toEqual([
       "2030-02-01",
       "2030-01-31",
@@ -84,7 +103,7 @@ describe("K-1364 試験の時計（試験ごとに 1 回だけ今を読む）", 
 });
 
 describe("K-1364 試験の中に Date.now() から日本の日を作る形が無い", () => {
-  it("K1364-CLK-005 字の検査が、9 時間を足す 4 つの書き方と Intl の Asia/Tokyo の形を拾い、時計の形・注釈・別の時刻は拾わない", () => {
+  it("K1364-CLK-005 字の検査が、9 時間を足す書き方（4 つの書き方・間にほかの足し算・逆の順・既定の引数）と Intl の Asia/Tokyo の形（折った形・new Date()）を拾い、時計の形・注釈・別の時刻は拾わない", () => {
     const text = [
       "const a = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);",
       "const b = new Date(Date.now() + 9 * 3600000 + 3 * 86400_000);",
@@ -95,8 +114,27 @@ describe("K-1364 試験の中に Date.now() から日本の日を作る形が無
       "// new Date(Date.now() + 9 * 3600_000) は使わない",
       "const h = new Date(clockNow() + 9 * 3600_000);",
       "const i = Date.now() + 9 * 86_400_000;",
+      "const j = new Date(Date.now() + 3 * 86400_000 + 9 * 3600_000);",
+      "const k = 9 * 3600_000 + Date.now();",
+      'const l = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(',
+      "  new Date(Date.now() - 86_400_000),",
+      ");",
+      "const m = (days = 0, base = Date.now()) =>",
+      "  new Date(base + 9 * 3600_000 + days * 86400_000);",
+      'const n = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date());',
     ].join("\n");
-    expect(rawJstLines("x.ts", text)).toEqual(["x.ts:1", "x.ts:2", "x.ts:3", "x.ts:4", "x.ts:5"]);
+    expect(rawJstLines("x.ts", text)).toEqual([
+      "x.ts:1",
+      "x.ts:2",
+      "x.ts:3",
+      "x.ts:4",
+      "x.ts:5",
+      "x.ts:10",
+      "x.ts:11",
+      "x.ts:12",
+      "x.ts:15",
+      "x.ts:17",
+    ]);
   });
 
   it("K1364-CLK-006 本物の木（apps/api/test と packages/*/test の .ts・時計とこの試験を除く 100 本以上）に、Date.now() から日本の日を作る行が 0", () => {

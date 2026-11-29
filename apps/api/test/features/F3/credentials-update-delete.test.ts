@@ -38,6 +38,8 @@ import {
   K353_RACE_VALUE_1,
   K353_RACE_VALUE_2,
 } from "../../_fake/secrets.js";
+import {} from "../../jst-clock.js";
+import { jstDay as clockDay } from "../../jst-clock.js";
 
 const h = setupCredentials();
 const OLD_PW = K353_OLD_PW;
@@ -254,9 +256,7 @@ describe("K-353 上書きの口", () => {
     const c = await make(me, { kind: "key" });
     await expect422(await patch(me, c.id, { destinations: [] }), "E-CRED-003", "destinations");
     await expect422(await patch(me, c.id, { destinations: ["localhost"] }), "E-CRED-002", "destinations");
-    const yesterday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(
-      new Date(Date.now() - 86_400_000),
-    );
+    const yesterday = clockDay(-1);
     await expect409(await patch(me, c.id, { expires_on: yesterday }), "E-CRED-004");
   });
 

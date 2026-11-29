@@ -30,6 +30,7 @@ import type { Hook } from "../src/contract/deps.js";
 import { ticketTimelineHooks } from "../src/hooks/ticket-timeline.js";
 import { ticketDecisionHooks } from "../src/hooks/ticket-decisions.js";
 import { keepAuth, verifiedUser } from "./_pending.js";
+import { jstDay } from "./jst-clock.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..", "..");
@@ -179,7 +180,7 @@ beforeAll(async () => {
   const kinds = (await (await app.request("http://localhost/api/v1/ticket_kinds", { headers: headers() })).json()) as {
     data: { id: string; name: string }[];
   };
-  const due = new Date(Date.now() + 3 * 86400_000 + 9 * 3600_000).toISOString().slice(0, 10);
+  const due = jstDay(3);
   const made2 = await app.request("http://localhost/api/v1/tickets", {
     method: "POST",
     headers: { ...headers(), "content-type": "application/json", "idempotency-key": crypto.randomUUID() },

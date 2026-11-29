@@ -252,15 +252,15 @@ describe("K-754 やったことと育ち具合を読む", () => {
     const today = await made(w, { title: "今日", min: 5 });
     expect(old.t.id && edge.t.id && today.t.id).toBeTruthy();
     expect((await list(w)).data.map((r) => r.title)).toEqual(["今日", "6 日前"]);
-    const day6 = jstDate(Date.now() - 6 * 24 * 3600_000);
+    const day6 = jstDate(clockNow() - 6 * 24 * 3600_000);
     expect((await list(w, `?from=${day6}&to=${day6}`)).data.map((r) => r.title)).toEqual(["6 日前"]);
-    const day8 = jstDate(Date.now() - 8 * 24 * 3600_000);
+    const day8 = jstDate(clockNow() - 8 * 24 * 3600_000);
     expect((await list(w, `?from=${day8}&to=${day8}`)).data.map((r) => r.title)).toEqual(["8 日前"]);
   });
 
   it("K754-API-011 日付の境目（G-12）：日本時間の 23:59:59 は前の日・0:00:00 は次の日に入る", async () => {
     const w = await h.world("k754-011");
-    const day = jstDate(Date.now() - 2 * 24 * 3600_000);
+    const day = jstDate(clockNow() - 2 * 24 * 3600_000);
     const startUtc = Date.parse(`${day}T00:00:00+09:00`);
     for (const [title, ms] of [
       ["前の日の終わり", startUtc - 1000],
