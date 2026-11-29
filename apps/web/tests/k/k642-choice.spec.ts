@@ -22,7 +22,17 @@ import {
   type ChoiceAlignResult,
   type ChoiceEdgeBad,
 } from "../_lib/choice-align.mjs";
-import { FIDELITY, MOCK_FLOWS, MOCK_OWNERS, fidelityOwner, guard, open, runChoiceGate } from "../_lib/choice-leaf";
+import {
+  CHOICE_FILES,
+  FIDELITY,
+  LEAVES,
+  MOCK_FLOWS,
+  MOCK_OWNERS,
+  fidelityOwner,
+  guard,
+  open,
+  runChoiceGate,
+} from "../_lib/choice-leaf";
 import { FIDELITY_STATES } from "../_lib/fidelity-states";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -32,11 +42,11 @@ const GALLERY = "/dev/k/choice";
 const CHOICE_FILE = "apps/web/components/k/choice.tsx";
 /** 直書きしてよい例外（部品のほか・理由つき） */
 const EXCEPTIONS = [
+  "apps/bridge/src/renderer/index.html",
   "apps/web/app/(dev)/dev/fake-login/page.tsx",
   "apps/web/components/k/theme.tsx",
   "apps/web/components/ui/field.tsx",
 ];
-const LEAVES = ["K-1309", "K-1310", "K-1311", "K-1312", "K-1313", "K-1314"];
 
 const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const runPy = (args: string[]) =>
@@ -57,7 +67,7 @@ const gallery = (page: Page) => page.getByRole("main");
 
 // ---- ファイル：直書きの検査・部品の入口・正本とトークン・見た目の検査 ----
 
-test("K642-SRC-001 直書きの検査の設定：根の choice-gate.json が読むのは apps/web の app・components・features の .tsx と .ts、部品は components/k/choice.tsx だけ、例外は理由つきの 3 つ（dev の fake-login・components/k/theme.tsx・components/ui/field.tsx）だけで、下限 min_files は 100。scripts/ci/choice_direct_gate.py --json を流すと設定の誤りが 0 件（部品が丸と四角の両方を書き、どの例外も今も直に書いている）・読んだファイルが 100 より多い", () => {
+test("K642-SRC-001 直書きの検査の設定：根の choice-gate.json が読むのは apps/web の app・components・features と Bridge の窓（apps/bridge/src/renderer）の .tsx・.ts・.html、部品は components/k/choice.tsx だけ、例外は理由つきの 4 つ（dev の fake-login・components/k/theme.tsx・components/ui/field.tsx・Bridge の窓の index.html）だけで、下限 min_files は 100。scripts/ci/choice_direct_gate.py --json を流すと設定の誤りが 0 件（部品が丸と四角の両方を書き、どの例外も今も直に書いている）・読んだファイルが 100 より多い", () => {
   const cfg = JSON.parse(readFileSync(join(ROOT, "choice-gate.json"), "utf8")) as {
     roots: string[];
     extensions: string[];
@@ -65,8 +75,13 @@ test("K642-SRC-001 直書きの検査の設定：根の choice-gate.json が読�
     exceptions: { path: string; reason: string }[];
     min_files: number;
   };
-  expect([...cfg.roots].sort()).toEqual(["apps/web/app", "apps/web/components", "apps/web/features"]);
-  expect([...cfg.extensions].sort()).toEqual([".ts", ".tsx"]);
+  expect([...cfg.roots].sort()).toEqual([
+    "apps/bridge/src/renderer",
+    "apps/web/app",
+    "apps/web/components",
+    "apps/web/features",
+  ]);
+  expect([...cfg.extensions].sort()).toEqual([".html", ".ts", ".tsx"]);
   expect(cfg.component_files).toEqual([CHOICE_FILE]);
   expect(cfg.exceptions.map((e) => e.path).sort()).toEqual(EXCEPTIONS);
   for (const e of cfg.exceptions) expect(e.reason.trim().length, `${e.path} の理由`).toBeGreaterThan(10);
@@ -80,7 +95,7 @@ test("K642-SRC-001 直書きの検査の設定：根の choice-gate.json が読�
   expect(src).toMatch(/["'`]radio["'`]/);
 });
 
-test('K642-SRC-003 直書きの検査が本当に見つける（作り物の木で）：type="radio"・role="checkbox"・type: "checkbox"・字でない type の input・@base-ui/react/checkbox の import を書いたファイルは、5 か所とも「直に書いた」に出て終わり方 1。注の中の type="checkbox" は数えない。設定が無い木は終わり方 2。部品と理由つきの例外だけの木は終わり方 0', () => {
+test("K642-SRC-003 直書きの検査が本当に見つける（作り物の木で）：属性の字（type=radio・role=checkbox）・物の形の type・字でない type の input・type より前に矢の関数がある字でない type・中身の読めない spread・type の後ろの spread・外の部品の import を書いたファイルは、8 か所とも「直に書いた」に出て終わり方 1。注の中の字と、spread の後ろに字で書いた type は数えない。設定が無い木は終わり方 2。部品と理由つきの例外だけの木は終わり方 0", () => {
   const tmp = mkdtempSync(join(tmpdir(), "k642-gate-"));
   try {
     const put = (rel: string, body: string) => {
@@ -103,7 +118,10 @@ test('K642-SRC-003 直書きの検査が本当に見つける（作り物の木�
     writeFileSync(join(tmp, "choice-gate.json"), JSON.stringify(cfg));
     put("src/choice.tsx", 'export const A = () => <><input type="checkbox" /><input type="radio" /></>;\n');
     put("src/theme.tsx", 'export const T = () => <input type="radio" />;\n');
-    put("src/ok.tsx", '// <input type="checkbox" /> は注\nexport const O = () => <b />;\n');
+    put(
+      "src/ok.tsx",
+      '// <input type="checkbox" /> は注\nexport const O = (rest: object) => <><b /><input {...rest} type="search" /></>;\n',
+    );
     const clean = gate(tmp);
     expect(clean.status, clean.stdout).toBe(0);
     put(
@@ -113,6 +131,9 @@ test('K642-SRC-003 直書きの検査が本当に見つける（作り物の木�
         'export const B = () => <><input type="radio" /><div role="checkbox" /></>;',
         'export const C = { type: "checkbox" };',
         "export const D = ({ t }: { t: string }) => <input type={t} />;",
+        "export const E = ({ t, f }: { t: string; f: (e: unknown) => void }) => <input onChange={(e) => f(e)} type={t} />;",
+        'export const F = ({ t }: { t: string }) => { const kind = { type: t }; return <input className="x" {...kind} />; };',
+        'export const G = (rest: object) => <input type="text" {...rest} />;',
         "",
       ].join("\n"),
     );
@@ -122,10 +143,15 @@ test('K642-SRC-003 直書きの検査が本当に見つける（作り物の木�
     expect(
       out.direct.filter((d) => d.startsWith("src/bad.tsx:")),
       red.stdout,
-    ).toHaveLength(5);
+    ).toHaveLength(8);
+    for (const line of [5, 6, 7])
+      expect(
+        out.direct.some((d) => d.startsWith(`src/bad.tsx:${line} `)),
+        `${line} 行目（矢の関数の後ろの type・読めない spread・type の後ろの spread）を見落とした`,
+      ).toBe(true);
     expect(
       out.direct.some((d) => d.startsWith("src/ok.tsx:")),
-      "注の中は数えない",
+      "注と spread の後ろの字の type は数えない",
     ).toBe(false);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
@@ -389,6 +415,7 @@ test("K642-UI-005 置き場の流れ（app/(dev)/dev/mock の下に page.tsx を
   const gone = Object.keys(MOCK_OWNERS).filter((f) => !MOCK_FLOWS.includes(f));
   expect(gone, `フォルダの無い流れが表に残っている：${gone.join("・")}`).toEqual([]);
   for (const o of Object.values(MOCK_OWNERS)) expect(LEAVES).toContain(o);
+  expect(Object.values(MOCK_OWNERS)).not.toContain("K-642");
 });
 
 test("K642-UI-008 本番の画面の組（04_design/fidelity.json の入れた組）が 1 つ以上で、consent-terms と return-modal を含み、どの組も画面を整える道具（FIDELITY_STATES）と測る葉（fidelityOwner・K-1309 か K-1311）を持つ", () => {
@@ -398,4 +425,27 @@ test("K642-UI-008 本番の画面の組（04_design/fidelity.json の入れた�
     expect(FIDELITY_STATES[g.state], `${g.id} の state ${g.state}`).toBeTruthy();
     expect(["K-1309", "K-1311"]).toContain(fidelityOwner(g.id));
   }
+});
+
+test("K642-UI-006 受け持ちの表 CHOICE_FILES：どのファイルも在り、葉（K-642・K-1309〜K-1315）を持ち、測る頁が 1 つ以上か、測らない訳（10 字より長い）を持つ。mock の頁は在る流れ・fid の頁は入れた組を指す。直書きの検査が今出すファイルはどれも表に載る（表に無いファイルの直書きを残さない）", () => {
+  const files = Object.keys(CHOICE_FILES);
+  expect(files.length, "表の行が少ない").toBeGreaterThanOrEqual(50);
+  for (const f of files) {
+    const e = CHOICE_FILES[f]!;
+    expect(LEAVES, f).toContain(e.leaf);
+    expect(() => readFileSync(join(ROOT, f)), `${f} が無い`).not.toThrow();
+    if (e.pages.length === 0) expect((e.norender ?? "").trim().length, `${f} に頁も訳も無い`).toBeGreaterThan(10);
+    for (const p of e.pages) {
+      if (p.kind === "mock") expect(MOCK_FLOWS, `${f} の頁 ${p.flow}`).toContain(p.flow);
+      if (p.kind === "fid")
+        expect(
+          FIDELITY.map((g) => g.id),
+          `${f} の組 ${p.id}`,
+        ).toContain(p.id);
+    }
+  }
+  const r = runChoiceGate();
+  expect(r.result, r.out).not.toBeNull();
+  const orphan = [...new Set(r.result!.direct.map((d) => d.split(":")[0]!))].filter((f) => !(f in CHOICE_FILES));
+  expect(orphan, `表に無いファイルの直書き：\n${orphan.join("\n")}`).toEqual([]);
 });

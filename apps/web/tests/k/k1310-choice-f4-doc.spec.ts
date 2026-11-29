@@ -1,73 +1,81 @@
-// K-1310「丸い選択・四角い選択を共通の部品に替える：F4 の文書・複製・つながり・親・項目・仕様」の試験（実装より先に積む・K-642 の切る段から分けた葉）。
+// K-1310「丸い選択・四角い選択を共通の部品に替える：F4 の文書・複製・つながり・親・項目・仕様」の試験（実装より先に積む・K-642 の切る段から分けた葉・2026-11-29 精査の差し戻しで直した）。
 //   決まりの正本：~/.claude/rules/common/design-system.md §9。部品（Checkbox・Radio・RadioGroup）は K-642 が作る（depends_on）。
-//   直書きの検査は scripts/ci/choice_direct_gate.py（K-642 が写す）。測る関数は tests/_lib/choice-align.mjs、道具は tests/_lib/choice-leaf.ts。
-//   口は呼ばない置き場（網の手前で 599・本人の Bridge は 404）と、突き合わせの組の道具で整えた本番の画面を測る。固定の待ちは使わない。
+//   直書きの検査は scripts/ci/choice_direct_gate.py（K-642 が写す）。測る関数は tests/_lib/choice-align.mjs、道具と受け持ちの表は tests/_lib/choice-leaf.ts。
+//   1 つの置き場に別の葉の物が出ても、この葉の当て先（LEAF_SCOPES）に当たる印だけを測る（ほかの葉の印は見えなくしてから測る）。
+//   口は呼ばない（網の手前で 599・本人の Bridge は 404）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { MOCK_FLOWS, MOCK_OWNERS, ROOT, directIn, measureMockFlow, usesChoiceParts } from "../_lib/choice-leaf";
+import {
+  CHOICE_FILES,
+  directIn,
+  filesOf,
+  measurePage,
+  pageName,
+  pageReaches,
+  pagesOf,
+  ROOT,
+  usesChoiceParts,
+} from "../_lib/choice-leaf";
 
-const ME = "K-1310";
-/** この葉が置き換えるファイル（K-642 の切る段・本線 b05d95102c の直書きの検査の当たり） */
-const FILES = [
-  "apps/web/features/F4/doc/create-views.tsx",
-  "apps/web/features/F4/doc/detail-extra.tsx",
-  "apps/web/features/F4/doc/editor/doc-view-live.tsx",
-  "apps/web/features/F4/doc/editor/doc-view.tsx",
-  "apps/web/features/F4/doc/views.tsx",
-  "apps/web/features/F4/duplicate/views.tsx",
-  "apps/web/features/F4/items/custom-input.tsx",
-  "apps/web/features/F4/links/views.tsx",
-  "apps/web/features/F4/parent/views.tsx",
-  "apps/web/features/F4/specs/spec-row.tsx",
-];
-/** 共通の部品を import して使うファイル */
-const USES = [
-  "apps/web/features/F4/doc/create-views.tsx",
-  "apps/web/features/F4/doc/detail-extra.tsx",
-  "apps/web/features/F4/doc/editor/doc-view-live.tsx",
-  "apps/web/features/F4/doc/editor/doc-view.tsx",
-  "apps/web/features/F4/doc/views.tsx",
-  "apps/web/features/F4/duplicate/views.tsx",
-  "apps/web/features/F4/items/custom-input.tsx",
-  "apps/web/features/F4/links/views.tsx",
-  "apps/web/features/F4/parent/views.tsx",
-  "apps/web/features/F4/specs/spec-row.tsx",
-];
-const MINE = MOCK_FLOWS.filter((f) => MOCK_OWNERS[f] === ME);
+const ME = "K-1310" as const;
+/** この葉が置き換えるファイル（受け持ちの表 CHOICE_FILES・本線 b05d95102c の直書きの検査の当たり） */
+const FILES = filesOf(ME);
+/** 丸・四角を描くファイル（測る頁を持つ物） */
+const RENDER = FILES.filter((f) => CHOICE_FILES[f]!.pages.length > 0 && !f.endsWith(".html"));
+const PAGES = pagesOf(ME);
 const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-test(`K1310-SRC-001 受け持ちの ${FILES.length} ファイルに、丸・四角の直書き（choice_direct_gate.py の当たり）が 0 か所で、どのファイルも在る`, () => {
-  const hits = directIn(FILES);
+test(`K1310-SRC-001 受け持ちの 10 ファイル（受け持ちの表の K-1310 の物）に、丸・四角の直書き（choice_direct_gate.py の当たり）が 0 か所で、どのファイルも在る`, () => {
+  expect(FILES, "受け持ちの表の K-1310 のファイルの数").toHaveLength(10);
+  for (const f of FILES) expect(existsSync(join(ROOT, f)), f).toBe(true);
+  const hits = directIn(FILES.filter((f) => !f.endsWith(".html")));
   expect(hits, `部品を使わずに直に書いている：\n${hits.join("\n")}`).toEqual([]);
-  for (const f of FILES) expect(() => readFileSync(join(ROOT, f)), f).not.toThrow();
 });
 
-test(`K1310-SRC-002 丸・四角を描くファイル（${USES.length} 個）は、どれも共通の部品（@/components/k の Checkbox・Radio・RadioGroup のどれか）を import して描いている（消して直書きを無くしたのではない）`, () => {
-  const not = USES.filter((f) => !usesChoiceParts(f));
+test(`K1310-SRC-002 丸・四角を描くファイル（${RENDER.length} 個）は、どれも共通の部品（@/components/k の Checkbox・Radio・RadioGroup のどれか）を import して描いている（消して直書きを無くしたのではない）`, () => {
+  expect(RENDER.length).toBeGreaterThan(0);
+  const not = RENDER.filter((f) => !usesChoiceParts(f));
   expect(not, `部品を使っていない：\n${not.join("\n")}`).toEqual([]);
 });
 
-test(`K1310-SRC-003 受け持ちのファイル（注を除く）に、部品に替えて消した小窓の印のクラス k-dialog-check が 0 か所`, () => {
-  for (const f of [...FILES, ...[]]) {
+test(`K1310-SRC-003 受け持ちのファイル（注を除く）に、部品に替えて消した小窓の印のクラス k-dialog-check が 0 か所。文書の実施事項の箱を付け外しする的は li[data-type="taskItem"] input で、検査に当たる字を書かない（K1310-SRC-001 が当たりの 0 を見る）`, () => {
+  for (const f of FILES) {
     const s = noComments(readFileSync(join(ROOT, f), "utf8"));
     expect(s.includes("k-dialog-check"), `${f} に k-dialog-check が残っている`).toBe(false);
   }
 });
 
-test(`K1310-UI-001 受け持ちの置き場の流れ（${MINE.join("・") || "なし"}）が 1 つ以上で、どれも表に載る（tests/_lib/choice-leaf.ts の MOCK_OWNERS）`, () => {
-  expect(MINE.length).toBeGreaterThan(0);
+test(`K1310-UI-001 受け持ちのファイルの測る頁：どのファイルも測る頁を 1 つ以上持つか描かない訳（10 字より長い）を持ち、どの頁もそのファイルに届く（置き場は流れのフォルダから・開発用の頁はその頁のソースから import をたどる・組は fidelity.json の入れた組・頁のソースが在る）。測る頁が 1 つ以上`, () => {
+  const none: string[] = [];
+  for (const f of FILES) {
+    const e = CHOICE_FILES[f]!;
+    if (e.pages.length === 0) {
+      if ((e.norender ?? "").trim().length <= 10) none.push(`${f}：測る頁も訳も無い`);
+      continue;
+    }
+    for (const p of e.pages) {
+      if (p.kind === "page" && !existsSync(join(ROOT, p.source.split("?")[0]!)))
+        none.push(`${f}：頁のソース ${p.source} が無い`);
+      else if (!pageReaches(p, f)) none.push(`${f}：${pageName(p)} から届かない`);
+    }
+  }
+  expect(none, none.join("\n")).toEqual([]);
+  expect(PAGES.length).toBeGreaterThan(0);
 });
 
-for (const flow of MINE) {
-  test(`K1310-UI-002 置き場 /dev/mock/${flow} の全部の状態（索引のリンクの先）：幅 1440 と 375 で、どの選択の印も字の 1 行目の真ん中・同じ並びの左端・印と字の間が 1px 以内（測った状態の数と印の数を注記に出す）`, async ({
+for (const { page: cp, floor, why } of PAGES) {
+  test(`K1310-UI-002 ${pageName(cp)}（下限 ${floor}・${why}）：${cp.kind === "mock" ? "索引のリンクの先の全部の状態を" : "頁を"}幅 1440 と 375 で、この葉の印だけを測り、印の縦の真ん中・同じ並びの左端・印と字の間の 1px 超えが 0。幅 1440 で測ったこの葉の印（字のある印＋字の無い印）が下限以上`, async ({
     page,
   }) => {
     test.setTimeout(600_000);
-    const r = await measureMockFlow(page, flow);
-    expect(r.states, `/dev/mock/${flow} の索引に状態のリンクが無い`).toBeGreaterThan(0);
-    test.info().annotations.push({ type: "測った印", description: `${r.states} 状態・${r.measured} 個` });
+    const r = await measurePage(page, cp, ME);
+    test.info().annotations.push({ type: "測った印", description: `${r.pages} 状態・幅 1440 で ${r.count} 個` });
     expect(r.bad, r.bad.join("\n")).toEqual([]);
+    expect(
+      r.count,
+      `${pageName(cp)} で測ったこの葉の印が下限 ${floor} より少ない（選択が消えた・隠れた・当て先のクラスが無い）`,
+    ).toBeGreaterThanOrEqual(floor);
   });
 }

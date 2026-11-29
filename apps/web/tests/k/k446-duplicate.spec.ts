@@ -427,7 +427,7 @@ test("K446-UI-017 入力：元（EG-128）を選んで「この元から作る�
   const { m, s, p } = await createWith(page);
   await openPick(page, "請求書");
   await pickItem(page, /EG-128/).click();
-  await expect(pickItem(page, /EG-128/)).toHaveAttribute("aria-checked", "true");
+  await expect(pickItem(page, /EG-128/)).toBeChecked(); // 元を選ぶカードは共通の部品 Radio（K-1310）
   await expect(fromHere(page)).toBeEnabled();
   await fromHere(page).click();
   await expect(dlg(page)).toBeVisible();
@@ -467,7 +467,7 @@ test("K446-UI-018 失敗：選んだ元の詳細が読めない（404）と、�
   s.detailStatus = 404;
   await fromHere(page).click();
   await expect(pickDlg(page).getByRole("alert")).toHaveText(SRC_GONE);
-  await expect(pickItem(page, /EG-128/)).toHaveAttribute("aria-checked", "true");
+  await expect(pickItem(page, /EG-128/)).toBeChecked(); // 元を選ぶカードは共通の部品 Radio（K-1310）
   await expect(dlg(page)).toHaveCount(0);
   s.detailStatus = 500;
   await fromHere(page).click();

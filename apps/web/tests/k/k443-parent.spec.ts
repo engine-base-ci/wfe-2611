@@ -194,14 +194,14 @@ test("K443-UI-005 守り：3 段目のチケットは選べない（押せない
   await createWith(page);
   await openDlg(page, "請求");
   const deep = pick(page, /EG-141/);
-  await expect(deep).toHaveAttribute("aria-disabled", "true");
-  await expect(deep).toContainText("3 段目のチケットの下には作れません");
-  await expect(pick(page, /EG-131/)).toContainText("2 段目");
+  await expect(deep).toBeDisabled(); // 親を選ぶカードは共通の部品 Radio（K-1310）：押せない候補はネイティブの disabled
+  await expect(deep.locator("xpath=ancestor::label[1]")).toContainText("3 段目のチケットの下には作れません"); // 字はカードの label（丸の input は字を持たない）
+  await expect(pick(page, /EG-131/).locator("xpath=ancestor::label[1]")).toContainText("2 段目");
   await deep.click({ force: true });
-  await expect(deep).toHaveAttribute("aria-checked", "false");
+  await expect(deep).not.toBeChecked();
   await expect(decide(page)).toBeDisabled();
   await pick(page, /EG-131/).click();
-  await expect(pick(page, /EG-131/)).toHaveAttribute("aria-checked", "true");
+  await expect(pick(page, /EG-131/)).toBeChecked();
   await expect(dlg(page)).toContainText(NOTE("12/10（木）"));
   await expect(decide(page)).toBeEnabled();
 });
@@ -461,7 +461,7 @@ test("K443-UI-020 失敗：口が親にできない（409・欄なし）と答�
     await expect(dlg(page).getByRole("alert")).toHaveText(code === "E-TKT-003" ? DEEP : msgOf(code));
     expect(a.p.patches.length).toBe(before + 1);
     await expect(search(page)).toHaveValue("保守");
-    await expect(pick(page, /EG-124/)).toHaveAttribute("aria-checked", "true");
+    await expect(pick(page, /EG-124/)).toBeChecked();
     await expect(panelRow(page).locator(".k-f4-par-chip")).toHaveCount(0);
     await cancel(page).click();
     await expect(dlg(page)).toHaveCount(0);
