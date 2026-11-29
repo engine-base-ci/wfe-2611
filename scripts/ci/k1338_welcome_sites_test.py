@@ -51,7 +51,7 @@ class WelcomeSitesTest(unittest.TestCase):
         self.assertEqual(sorted(re.findall(r"@keyframes\s+([\w-]+)", gen)), sorted(GEN_NAMES))
 
     def test_K1338_SITE_002_reads_only_allowed_no_test_branch(self) -> None:
-        """読む物は決めた物だけ・口を直に呼ばない・2 つの記録（k-welcome と k-welcome-setup）と frameOf と SHELL_KEY と巡の切れ目を使い、試験用の分かれ道が無い"""
+        """読む物は決めた物だけ・口を直に呼ばない・2 つの記録（k-welcome と k-welcome-setup）を document.cookie で書いて読み（cookieStore を使わない）、frameOf と SHELL_KEY と巡の切れ目を使い、試験用の分かれ道が無い"""
         raw = TSX.read_text(encoding="utf-8")
         t = strip_comments(raw)
         specs = set(re.findall(r"""^\s*import[^"']*["']([^"']+)["']""", raw, flags=re.M))
@@ -61,6 +61,8 @@ class WelcomeSitesTest(unittest.TestCase):
         for w in ("k-welcome", "k-welcome-setup", "frameOf", "SHELL_KEY", "/mfa-setup"):
             self.assertIn(w, t, w)
         self.assertRegex(t, r"animationiteration|onAnimationIteration")
+        self.assertIn("document.cookie", t)   # 記録は document.cookie で書いて読む（UI-014・UI-018 はここを止めて失敗を作る）
+        self.assertNotIn("cookieStore", t)
         for bad in ("localStorage", "sessionStorage", "devClient", "KANAME_DEV_PAGES"):
             self.assertNotIn(bad, t, bad)
 
