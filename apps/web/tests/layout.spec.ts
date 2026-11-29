@@ -16,6 +16,7 @@ test("無い画面（404）の本文が潰れていない（幅 1400 で 400px �
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto("/this-route-does-not-exist");
   await expect(page.locator('[data-state="not-found"]')).toBeVisible();
+  await expect(page.locator("main")).toBeVisible(); // 測る物が出てから測る（K-1354）
   const m = await page.evaluate(() => {
     const el = document.querySelector("main") as HTMLElement;
     return {

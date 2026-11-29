@@ -24,6 +24,7 @@ async function open(page: Page, width: number): Promise<void> {
 
 /** 見本の表の 1 行目の最初の欄に折らない長い字を、最後の欄の後ろに読み上げ用の字を足し、表を箱より広くする */
 async function widen(page: Page): Promise<void> {
+  await expect(page.locator(".k-table-wrap table").first()).toBeVisible(); // 測る物が出てから広げる（K-1354）
   await page.evaluate(() => {
     const table = document.querySelector(".k-table-wrap table");
     const first = table?.querySelector("tbody tr td");

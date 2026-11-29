@@ -24,6 +24,10 @@ test("K1301-FA-017 幅 375：包みを外しタブに下の罫線を戻した写
   page,
 }) => {
   await open(page);
+  // 包みとタブが出てから写して測る（K-1354）
+  await expect(page.locator("header.kn-mlist-head")).toBeVisible();
+  await expect(page.locator("div.kn-mlist-body")).toBeVisible();
+  await expect(page.locator('header.kn-mlist-head [role="tablist"]')).toBeVisible();
   const wrapped = await page.screenshot({ animations: "disabled" });
   const found = await page.evaluate(() => {
     const head = document.querySelector("header.kn-mlist-head");
