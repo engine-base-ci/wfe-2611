@@ -280,5 +280,43 @@ class Report(unittest.TestCase):
             self.assertEqual([c.args[0] for c in mg.call_args_list], ["g48", "g59"])
 
 
+    def test_K1370_WR_009_set_aside_blob_without_bad_queue_is_red(self) -> None:
+        """K1370-WR-009 items は揃い（並びの問題は無い）、blob-g48/ に items の無い zip（4-pull-2.zip）が 1 つ → ★「数えない blob がある」とその道を出す・
+        外した zip は web-part/aside-g48/4-pull-2.zip に在り blob-g48/4-pull-1.zip は残る・web.xml は 10 本・run_all は呼ばない。
+        偽の結果で G48 を全部緑にした回（まとめと集合の照らしは偽）でも、外した blob があれば終わりの値は 1 で run_all を呼ばない（黙って緑にしない）"""
+        d = self.tree()
+        blob = next((d / "web-part/blob-g48").glob("4-*.zip"))
+        shutil.copy(blob, blob.with_name("4-pull-2.zip"))
+        rc, out, ra = self.report(d)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("数えない blob がある", out)
+        self.assertIn("4-pull-2.zip", out)
+        self.assertTrue((d / "web-part/aside-g48/4-pull-2.zip").exists(), "数えない blob は外す")
+        self.assertTrue((d / "web-part/blob-g48/4-pull-1.zip").exists(), "数える blob は残す")
+        self.assertEqual(len(cases(d / "junit/web.xml")), G48_ALL, out)
+        ra.assert_not_called()
+        with tempfile.TemporaryDirectory() as t:
+            g = pathlib.Path(t)
+            k1304.put_items(g, self.items, self.h)
+            for it in self.items:
+                p = g / "web-part" / f"blob-{it['kind']}" / f"{it['i']}-pull-1.zip"
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b"")
+            (g / "web-part/blob-g48/4-pull-2.zip").write_bytes(b"")
+            out2 = io.StringIO()
+            old = os.getcwd()
+            os.chdir(g)
+            try:
+                with mock.patch.object(web_pull, "merge", return_value=0), mock.patch.object(web_pull, "same_tests", return_value=[]), \
+                        mock.patch.object(web_run, "run_all", side_effect=AssertionError("外した blob がある回は記録しない")) as ra2, \
+                        contextlib.redirect_stdout(out2):
+                    rc2 = web_run.report_items(True, [], [], self.items, self.h, {"g48": [], "g59": []}, {"GITHUB_SHA": "abc"})
+            finally:
+                os.chdir(old)
+            self.assertEqual(rc2, 1, out2.getvalue())
+            self.assertIn("数えない blob がある", out2.getvalue())
+            ra2.assert_not_called()
+            self.assertTrue((g / "web-part/aside-g48/4-pull-2.zip").exists())
+
 if __name__ == "__main__":
     unittest.main()
