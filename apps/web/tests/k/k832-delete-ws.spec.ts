@@ -108,7 +108,7 @@ test("K832-UI-004 押すと requestWorkspaceDeletion を {confirm_name} で 1 �
   await nameField(page).fill(WS_NAME);
   await go(page).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(mk.count("deletion")).toBe(1);
+  await expect.poll(() => mk.count("deletion")).toBe(1);
   expect(mk.last("deletion")!.body).toEqual({ confirm_name: WS_NAME });
   await expect(band(page)).toContainText("このワークスペースは、消す手続き中です（あと 14 日）");
   await expect(band(page)).toContainText("手続きを始めた人：高本 聖斗");
@@ -116,7 +116,7 @@ test("K832-UI-004 押すと requestWorkspaceDeletion を {confirm_name} で 1 �
   await expect(card(page, "ワークスペースを消す").getByRole("button", { name: "消す手続き", exact: true })).toHaveCount(
     0,
   );
-  expect(mk.count("settings")).toBe(2);
+  await expect.poll(() => mk.count("settings")).toBe(2);
 });
 
 test("K832-UI-005 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓（「ワークスペースを消す手続きを始める前に、本人か確かめます」）→ パスワードで確かめると stepUp 1 回 → 同じ体でもう 1 回だけ requestWorkspaceDeletion（押し直させない）", async ({
@@ -131,8 +131,8 @@ test("K832-UI-005 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await expect(stepDlg(page)).toContainText("ワークスペースを消す手続きを始める前に、本人か確かめます");
   await passStepUp(page);
   await expect(stepDlg(page)).toHaveCount(0);
-  expect(mk.count("stepUp")).toBe(1);
-  expect(mk.count("deletion")).toBe(2);
+  await expect.poll(() => mk.count("stepUp")).toBe(1);
+  await expect.poll(() => mk.count("deletion")).toBe(2);
   expect(mk.of("deletion")[1]!.body).toEqual({ confirm_name: WS_NAME });
   await expect(band(page)).toContainText("あと 14 日");
 });
@@ -150,7 +150,7 @@ test("K832-UI-006 取り直しを「やめる」：stepUp 0 回・やり直し 0
   await expect(stepDlg(page)).toHaveCount(0);
   await expect(nameField(page)).toHaveValue(WS_NAME);
   expect(mk.count("stepUp")).toBe(0);
-  expect(mk.count("deletion")).toBe(1);
+  await expect.poll(() => mk.count("deletion")).toBe(1);
   await expect(band(page)).toHaveCount(0);
 });
 
@@ -167,7 +167,7 @@ test("K832-UI-007 取り直しのパスワードが違う（401 STEP_UP_FAILED�
   await passStepUp(page);
   await expect(stepDlg(page)).toBeVisible();
   await expect(stepDlg(page).getByRole("alert").or(stepDlg(page).locator(".k-err"))).toBeVisible();
-  expect(mk.count("deletion")).toBe(1);
+  await expect.poll(() => mk.count("deletion")).toBe(1);
 });
 
 test("K832-UI-008 口の最後の砦（409 E-WS-030 名前が合っていません）：欄の下に口の文・小窓は開いたまま・打ち直して送り直せる", async ({
@@ -183,7 +183,7 @@ test("K832-UI-008 口の最後の砦（409 E-WS-030 名前が合っていませ�
   await expect(dlg(page)).toBeVisible();
   await go(page).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(mk.count("deletion")).toBe(2);
+  await expect.poll(() => mk.count("deletion")).toBe(2);
 });
 
 test("K832-UI-009 すでに手続き中（409 E-WS-031・ほかの管理者が先に始めた）：小窓を閉じ、設定を読み直して帯を出す。口は 1 回", async ({
@@ -202,8 +202,8 @@ test("K832-UI-009 すでに手続き中（409 E-WS-031・ほかの管理者が�
   await go(page).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect(band(page)).toContainText("あと 13 日");
-  expect(mk.count("deletion")).toBe(1);
-  expect(mk.count("settings")).toBe(2);
+  await expect.poll(() => mk.count("deletion")).toBe(1);
+  await expect.poll(() => mk.count("settings")).toBe(2);
 });
 
 test("K832-UI-010 失敗（503）：小窓の中に Kaname の調子が悪い旨の赤い箱・小窓は開いたまま・もう一度押せる", async ({
@@ -219,7 +219,7 @@ test("K832-UI-010 失敗（503）：小窓の中に Kaname の調子が悪い旨
   await expect(go(page)).toBeEnabled();
   await go(page).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(mk.count("deletion")).toBe(2);
+  await expect.poll(() => mk.count("deletion")).toBe(2);
 });
 
 test("K832-UI-011 押せる人でなくなった直後（403 FORBIDDEN・「誰ができるか」が変わった）：小窓を閉じ「この画面を見る権限がありません」の画面に替える", async ({
@@ -233,7 +233,7 @@ test("K832-UI-011 押せる人でなくなった直後（403 FORBIDDEN・「誰�
   await go(page).click();
   await expect(page.getByText("この画面を見る権限がありません", { exact: false })).toBeVisible();
   await expect(dlg(page)).toHaveCount(0);
-  expect(mk.count("deletion")).toBe(1);
+  await expect.poll(() => mk.count("deletion")).toBe(1);
 });
 
 test("K832-UI-012 二度押し：答えを待つ間は主ボタンが処理中で、続けて押しても口は 1 回", async ({ page }) => {
@@ -246,7 +246,7 @@ test("K832-UI-012 二度押し：答えを待つ間は主ボタンが処理中�
   await expect.poll(() => mk.count("deletion")).toBe(1);
   release();
   await expect(dlg(page)).toHaveCount(0);
-  expect(mk.count("deletion")).toBe(1);
+  await expect.poll(() => mk.count("deletion")).toBe(1);
 });
 
 test("K832-UI-013 小窓を「やめる」・Esc で閉じる：口 0 回。次に開くと名前の欄は空に戻っている", async ({ page }) => {
@@ -272,7 +272,7 @@ test("K832-UI-014 手続き中の設定を直に開く：帯（赤）「この�
   await expect(band(page)).toContainText(`手続きを始めた人：高本 聖斗 ・ ${jst(DELETING.requested_at)}`);
   await expect(cancel(page)).toBeVisible();
   await expect(card(page, "ワークスペースを消す")).toContainText("手続き中");
-  expect(mk.count("settings")).toBe(1);
+  await expect.poll(() => mk.count("settings")).toBe(1);
 });
 
 test("K832-UI-015 取り消す：cancelWorkspaceDeletion を 1 回 → 帯が消え「消す手続き」が戻る。設定を 1 回だけ読み直す。開き直しても帯は無い", async ({
@@ -285,8 +285,8 @@ test("K832-UI-015 取り消す：cancelWorkspaceDeletion を 1 回 → 帯が消
   await expect(
     card(page, "ワークスペースを消す").getByRole("button", { name: "消す手続き", exact: true }),
   ).toBeVisible();
-  expect(mk.count("cancelDeletion")).toBe(1);
-  expect(mk.count("settings")).toBe(2);
+  await expect.poll(() => mk.count("cancelDeletion")).toBe(1);
+  await expect.poll(() => mk.count("settings")).toBe(2);
   await page.reload();
   await expect(band(page)).toHaveCount(0);
 });
@@ -306,8 +306,8 @@ test("K832-UI-016 取り消しの本人確認：403 STEP_UP_REQUIRED で取り�
   await cancel(page).click();
   await passStepUp(page);
   await expect(band(page)).toHaveCount(0);
-  expect(mk.count("stepUp")).toBe(1);
-  expect(mk.count("cancelDeletion")).toBe(2);
+  await expect.poll(() => mk.count("stepUp")).toBe(1);
+  await expect.poll(() => mk.count("cancelDeletion")).toBe(2);
 });
 
 test("K832-UI-017 14 日を過ぎた（409 E-WS-032）：帯の下に口の文を赤い箱で出し、設定を読み直す。帯の「取り消す」はそのまま", async ({
@@ -332,7 +332,7 @@ test("K832-UI-018 すでに取り消されていた（409 E-WS-033・ほかの�
   mk.state.settings = settings();
   await cancel(page).click();
   await expect(band(page)).toHaveCount(0);
-  expect(mk.count("settings")).toBe(2);
+  await expect.poll(() => mk.count("settings")).toBe(2);
 });
 
 test("K832-UI-019 取り消しの失敗（503）：帯は残り、Kaname の調子が悪い旨の赤い箱。もう一度押せる", async ({ page }) => {
@@ -344,7 +344,7 @@ test("K832-UI-019 取り消しの失敗（503）：帯は残り、Kaname の調�
   await expect(band(page)).toBeVisible();
   await cancel(page).click();
   await expect(band(page)).toHaveCount(0);
-  expect(mk.count("cancelDeletion")).toBe(2);
+  await expect.poll(() => mk.count("cancelDeletion")).toBe(2);
 });
 
 test("K832-UI-020 手続き中も全員いつもどおり使える（D-154.5）：名前の保存・ロゴ・誰ができるかの ▾ が押せる形のまま・保存は送られる・左のバーと第 2 ナビも使える", async ({
@@ -422,7 +422,7 @@ test("K832-UI-024 「誰ができるか」で可になった人（口の access�
   await nameField(page).fill(WS_NAME);
   await go(page).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(mk.count("deletion")).toBe(1);
+  await expect.poll(() => mk.count("deletion")).toBe(1);
   const mk2 = await mockOps(page, {
     settings: settings({ deletion: { ...DELETING }, access: { admin: false, billing: true, delete_workspace: false } }),
   });
