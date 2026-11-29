@@ -1,0 +1,35 @@
+{
+ "errors": [
+  {
+   "id": "E-AUTH-023",
+   "class": "auth",
+   "where": {
+    "screen": "mfa-setup",
+    "state": "step-up-unread"
+   },
+   "when": "本人確認の取り直しの小窓で、確かめ方（パスキーかパスワードか）を読めなかった（安全の設定の口が 403・503・届かない・形が違う）",
+   "false_when": "確かめ方を読めた・運営の人（読まずにパスキー）・ログインが切れた（E-PAGE-005）",
+   "message": "本人の確かめ方を読めませんでした。「もう一度」を押してください",
+   "action": "もう一度",
+   "undo": false,
+   "layers": [
+    "UI"
+   ],
+   "must_not": false,
+   "reproduce": {
+    "setup": "ログイン済みの会社の人",
+    "steps": [
+     "取り直しの要る操作をする",
+     "安全の設定の口を止める"
+    ],
+    "needs": "口を止められる環境"
+   },
+   "severity": "medium",
+   "source": [
+    "D-128.162",
+    "D-156.2"
+   ],
+   "support_code": "AUTH-023"
+  }
+ ]
+}
