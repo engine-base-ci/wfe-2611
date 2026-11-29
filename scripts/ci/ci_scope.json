@@ -7323,6 +7323,18 @@
    "tests": [
     "scripts/ci/k1325_dup_check_test.py"
    ]
+  },
+  {
+   "paths": [
+    "apps/web/tests/**",
+    "apps/web/test/**",
+    "apps/bridge/test/**",
+    "packages/**/test/**",
+    "packages/**/tests/**"
+   ],
+   "tests": [
+    "apps/api/test/k1358-clock-once.test.ts"
+   ]
   }
  ],
  "reads_ok": {
@@ -7747,7 +7759,14 @@
   "apps/web/tests/k/k1316-known-step-up.spec.ts": "口の差し替えの道具 f10-kit.ts と f10-ops-kit.ts を読む（実ブラウザの試験は web の組が流す）・K-1316",
   "apps/web/tests/k/k1317-ops-step-up.spec.ts": "ops-mock.ts・ops-team-mock.ts を読む・実ブラウザの試験は web の組が流す・K-1317",
   "apps/web/tests/k/k1318-members-step-up.spec.ts": "f10-kit.ts と 07_qa/test-specs/errors.json を読む。実ブラウザの試験は web の組が流す・K-1318",
-  "apps/web/tests/k/k1319-customer-step-up.spec.ts": "billing-mock.ts と 07_qa/test-specs/errors.json を読む。実ブラウザの試験は web の組が流す・K-1319"
+  "apps/web/tests/k/k1319-customer-step-up.spec.ts": "billing-mock.ts と 07_qa/test-specs/errors.json を読む。実ブラウザの試験は web の組が流す・K-1319",
+  "apps/web/test/k1353-answer-swap.test.ts": "字の検査（K1353-SWAP-005）が apps/web/tests の *.spec.ts を readdirSync・readFileSync で字として読み、口の答えを替える前に前の頼みが着いたかを確かめる。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1353",
+  "apps/web/test/k1354-measure-wait.test.ts": "字の検査が apps/web/tests の *.spec.ts を readdirSync・readFileSync で字として読み、測る前に測る物が出たのを待つかを確かめる。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1354",
+  "apps/web/test/k1356-gate-shape.test.ts": "形の検査が apps/web の画面の根と頁（app・components など）の .tsx を readdirSync・readFileSync で字として読み、手当ての門で包んでいるかを確かめる。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1356",
+  "apps/web/test/k1357-count-wait.test.ts": "字の検査が apps/web/tests の k317-login-passkey.spec.ts・k446-duplicate.spec.ts などを readFileSync で字として読む。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1357",
+  "apps/web/test/_lib/count-wait.ts": "字の検査の道具が apps/web/tests の *.spec.ts を readdirSync・readFileSync で字として読み、数を待ってから替えるかを数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1357",
+  "apps/api/test/k1358-clock-once.test.ts": "字の検査が apps/api/test・apps/web/tests・apps/web/test・apps/bridge/test・packages の試験の .ts を readdirSync・readFileSync で字として読み、時刻を 1 つの文で 1 回だけ読むかを確かめる。@kaname/api の外の試験も読むので、それらが変われば流れるよう data_links で結ぶ・K-1358",
+  "apps/web/test/k1360-count-wait.test.ts": "字の検査が apps/web/tests の k708-settings-stages.spec.ts・k912-portal-request.spec.ts などを readFileSync で字として読む。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1360"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",
