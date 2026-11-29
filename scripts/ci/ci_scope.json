@@ -2779,7 +2779,9 @@
     "scripts/ci/design_gate.py",
     "design-gate.json",
     "choice-gate.json",
-    "scripts/ci/choice_direct_gate.py"
+    "scripts/ci/choice_direct_gate.py",
+    ".github/workflows/v3-gate.yml",
+    "scripts/ci/g47.d/K-642.txt"
    ],
    "tests": [
     "apps/web/tests/k/k642-choice.spec.ts"
