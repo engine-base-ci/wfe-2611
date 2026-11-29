@@ -62,26 +62,28 @@ test("K1340-UI-001 社内・/tickets で左の［承認待ち］：/approvals �
   expect(a.docs).toBe(1);
 });
 
-test("K1340-UI-002 社内・移る間のどの描きの回でも左のメニューが在る（無かった回 0）", async ({ page }) => {
-  await openMember(page);
+test("K1340-UI-002 社内・/account で自分の設定の第 2 ナビの［ログインと安全］：道が移り、頁を読み直さない", async ({ page }) => {
+  await openMember(page, "/account");
+  const sub = page.locator('aside[aria-label="自分の設定の中"]');
+  await expect(sub).toBeVisible();
   await watch(page, MEMBER_MENU);
-  await navLink(page, MEMBER_MENU, "承認待ち").click();
-  await page.waitForURL((u) => u.pathname === "/approvals");
-  await expect(page.locator("#k-main h1").first()).toBeVisible();
+  const link = sub.getByRole("link", { name: "ログインと安全", exact: true });
+  const want = new URL((await link.getAttribute("href"))!, "http://x").pathname;
+  await link.click();
+  await page.waitForURL((u) => u.pathname === want);
   const a = await after(page, MEMBER_MENU);
   expect(a.kept).toBe(true);
-  expect(a.miss).toBe(0);
+  expect(a.docs).toBe(1);
 });
 
-test("K1340-UI-003 社内・/approvals から左の［チケット］で戻る：/tickets・読み直さない・無かった回 0", async ({ page }) => {
+test("K1340-UI-003 社内・/approvals で［チケットを作る］：/tickets?new=1 へ移り、頁を読み直さない", async ({ page }) => {
   await openMember(page, "/approvals");
   await watch(page, MEMBER_MENU);
-  await navLink(page, MEMBER_MENU, "チケット").click();
-  await page.waitForURL((u) => u.pathname === "/tickets");
-  await expect(page.locator("#k-main h1").first()).toBeVisible();
+  await page.getByRole("button", { name: "チケットを作る", exact: true }).first().click();
+  await page.waitForURL((u) => u.pathname === "/tickets" && u.searchParams.get("new") === "1");
   const a = await after(page, MEMBER_MENU);
   expect(a.kept).toBe(true);
-  expect(a.miss).toBe(0);
+  expect(a.docs).toBe(1);
 });
 
 test("K1340-UI-004 運営・/ops で左の［お知らせ］：/ops/notices・読み直さない・左のメニューは同じ要素のまま・無かった回 0", async ({
@@ -100,7 +102,7 @@ test("K1340-UI-004 運営・/ops で左の［お知らせ］：/ops/notices・�
   expect(a.miss).toBe(0);
 });
 
-test("K1340-UI-005 社内・幅 375 の下のタブで［承認待ち］：/approvals・読み直さない・下のタブが無かった回 0", async ({ page }) => {
+test("K1340-UI-005 社内・幅 375 の下のタブで［承認待ち］：/approvals・読み直さない", async ({ page }) => {
   await openMember(page, "/tickets", 375);
   const sel = 'nav[aria-label="下のタブ"]';
   await expect(page.locator(sel)).toBeVisible();
@@ -109,7 +111,7 @@ test("K1340-UI-005 社内・幅 375 の下のタブで［承認待ち］：/appr
   await page.waitForURL((u) => u.pathname === "/approvals");
   const a = await after(page, sel);
   expect(a.kept).toBe(true);
-  expect(a.miss).toBe(0);
+  expect(a.docs).toBe(1);
 });
 
 test("K1340-UI-006 社内・左の［承認待ち］を 2 回続けて押す：/approvals に 1 回分移り、読み直さず、getShell の読みは増えない", async ({

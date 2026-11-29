@@ -89,11 +89,12 @@ class LogoKitTest(unittest.TestCase):
             self.assertEqual(wcss.read_bytes(), WELCOME_CSS.read_bytes(), "brand-welcome.generated.css が版の物と違う")
 
     def test_K1335_KIT_003_font_comes_from_locked_package_not_network(self) -> None:
-        """作り手は書体をネットから取らない。読む版は pnpm-lock.yaml の @fontsource-variable/noto-sans-jp と同じ"""
+        """作り手にネットを読む呼び出しが無い（名前空間と頁の書体の住所の字は数えない）。読む版は pnpm-lock.yaml と同じ"""
         src = "\n".join((LOGO / f).read_text(encoding="utf-8") for f in ("gen_kit.py", "gen_loading.py", "roll.py"))
-        no_page_font = re.sub(r"https://fonts\.googleapis\.com[^\"']*", "", src)
-        for bad in ("http://", "https://", "urllib", "import requests"):
-            self.assertNotIn(bad, no_page_font, bad)
+        bad = re.compile(r"\bimport\s+(urllib|requests|socket|http\.client)\b|\bfrom\s+(urllib|requests|socket|http)\b|\burlopen\s*\(|"
+                         r"""["'](curl|wget)["']|\b(curl|wget)\s+-""")
+        hit = bad.search(src)
+        self.assertIsNone(hit, hit.group(0) if hit else "")
         self.assertIn("5.3.1", src)
         self.assertIn("'@fontsource-variable/noto-sans-jp@5.3.1'", LOCK.read_text(encoding="utf-8"))
 
@@ -112,6 +113,28 @@ class LogoKitTest(unittest.TestCase):
             self.assertEqual(list(kit.iterdir()), [])
             self.assertFalse(shapes.exists())
             self.assertFalse(shapes.with_name("brand-welcome.generated.css").exists())
+
+    def test_K1335_KIT_011_wrong_font_version_stops_without_writing(self) -> None:
+        """書体の部品の版が 5.3.1 でなければ、終わりの値 1・「書体が見つからない」と両方の版の字・何も書かない"""
+        real = ROOT / "apps" / "web" / "node_modules" / "@fontsource-variable" / "noto-sans-jp" / "files"
+        files = sorted(real.glob("*.woff2"))
+        self.assertTrue(files, "書体の部品が無い（pnpm install）")
+        with tempfile.TemporaryDirectory() as d:
+            pkg = pathlib.Path(d) / "noto-sans-jp"
+            (pkg / "files").mkdir(parents=True)
+            (pkg / "package.json").write_text('{"name": "@fontsource-variable/noto-sans-jp", "version": "5.0.0"}', encoding="utf-8")
+            for f in files:
+                (pkg / "files" / f.name).write_bytes(f.read_bytes())
+            kit = pathlib.Path(d) / "kit"
+            kit.mkdir()
+            shapes = pathlib.Path(d) / "shapes.ts"
+            r = run_gen(kit, shapes, {"KANAME_LOGO_FONT_DIR": str(pkg / "files")})
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("書体が見つからない", r.stderr)
+            self.assertIn("5.0.0", r.stderr)
+            self.assertIn("5.3.1", r.stderr)
+            self.assertEqual(list(kit.iterdir()), [])
+            self.assertFalse(shapes.exists())
 
     def test_K1335_KIT_005_one_page_kit_embeds_outlined_images(self) -> None:
         """1 枚で見る頁は画像を全部 data: で埋め込み、埋め込んだ SVG にも <text> が無い。「字は仮に Inter」が無い"""
@@ -149,7 +172,7 @@ class LogoKitTest(unittest.TestCase):
         css = WELCOME_CSS.read_text(encoding="utf-8")
         self.assertIn("手で直さない", "\n".join(css.splitlines()[:3]))
         self.assertIsNone(re.search(r"#[0-9A-Fa-f]{3,8}\b", css), "動きの CSS に色の値が在る")
-        for name in ("k-brand-roll", "k-brand-drop", "k-brand-fade"):
+        for name in ("k-brand-welcome-roll", "k-brand-welcome-drop-mid", "k-brand-welcome-drop-top", "k-brand-welcome-word"):
             self.assertRegex(css, rf"@keyframes {name}\b")
         m = re.search(r"export const WORD\b[\s\S]*?\bd:\s*\"([^\"]+)\"", ts)
         self.assertTrue(m and len(m.group(1)) > 20, "WORD.d が空")
@@ -172,6 +195,27 @@ class LogoKitTest(unittest.TestCase):
             got = sel.get(k)
             got = got.get("selector") if isinstance(got, dict) else got
             self.assertEqual(got, v, k)
+
+    def test_K1335_KIT_010_css_names_do_not_collide(self) -> None:
+        """kit の SVG どうしで CSS のクラスと @keyframes の名前が重ならない。loading は kl-・welcome は kw-。ようこそは繰り返す"""
+        owner: dict[str, str] = {}
+        for n in SVGS:
+            s = (KIT / n).read_text(encoding="utf-8")
+            css = "".join(re.findall(r"<style>([\s\S]*?)</style>", s))
+            names = set(re.findall(r"\.([A-Za-z_][\w-]*)", re.sub(r"\d+\.\d+|\.\d+", "", css)))
+            names |= {"@" + k for k in re.findall(r"@keyframes\s+([\w-]+)", css)}
+            for nm in names:
+                self.assertNotIn(nm, owner, f"{nm} が {owner.get(nm)} と {n} の両方に在る")
+                owner[nm] = n
+            if n == "loading.svg":
+                self.assertTrue(names and all(x.lstrip("@").startswith("kl-") for x in names), names)
+            if n == "welcome-animation.svg":
+                self.assertTrue(names and all(x.lstrip("@").startswith("kw-") for x in names), names)
+                self.assertIn("infinite", css)
+        w = WELCOME_CSS.read_text(encoding="utf-8")
+        keys = re.findall(r"@keyframes\s+([\w-]+)", w)
+        self.assertTrue(keys and all(k.startswith("k-brand-welcome-") for k in keys), keys)
+        self.assertIn("--k-brand-welcome-cycle", w)
 
     def test_K1335_KIT_009_ci_wiring_and_pinned_parts(self) -> None:
         """G65 の置き場に 1 行。CI の部品に fonttools と brotli が版の固定で在る"""

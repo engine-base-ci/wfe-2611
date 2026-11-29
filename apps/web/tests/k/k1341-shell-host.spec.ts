@@ -118,3 +118,33 @@ test("K1341-UI-007 表に無い道 /help：外枠は 1 つ（上の帯 1・左�
   expect(menus).toBeLessThanOrEqual(1);
   expect(bars).toBe(menus);
 });
+
+test("K1341-UI-008 登録の直後の 2 段階を付けさせる形（mfa_pending）の /mfa-setup：左のメニューと上の帯が 0・getShell を呼ばない", async ({ page }) => {
+  await mockList(page);
+  const m = await mockShell(page);
+  await page.route(/\/api\/v1\/me\/security$/, (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: { has_password: true, passkeys: [], two_factor: false, two_factor_required: true, mfa_pending: true },
+        meta: {},
+      }),
+    }),
+  );
+  await open(page, "/mfa-setup");
+  await expect(page.locator("h1").first()).toBeVisible();
+  await expect(page.locator(MENU)).toHaveCount(0);
+  await expect(page.locator(BAR)).toHaveCount(0);
+  expect(pathsOf(m).filter((p) => p === "/api/v1/shell").length).toBe(0);
+});
+
+test("K1341-UI-009 ゲスト（外枠の口の答えの role_id が requester）の /tickets：答えの後、左のメニューと上の帯が 0・main が 1 つ", async ({ page }) => {
+  await mockList(page);
+  await mockShell(page, { roleId: "requester" });
+  await open(page, "/tickets");
+  await expect(page.locator("main").first()).toBeAttached();
+  await expect(page.locator(MENU)).toHaveCount(0);
+  await expect(page.locator(BAR)).toHaveCount(0);
+  await expect(page.locator("main")).toHaveCount(1);
+});

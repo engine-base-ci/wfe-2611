@@ -95,13 +95,17 @@ class LogoSitesTest(unittest.TestCase):
         self.assertNotRegex((WEB / "features/F12/ops/ops-setup.tsx").read_text(encoding="utf-8"), r"function Logo\b")
 
     def test_K1336_SITE_006_design_gate_brand_logo_and_ci_wiring(self) -> None:
-        """design_gate の brand-logo の行に FAIL が無い。G65 の置き場に 1 行"""
+        """design_gate（--json）で brand-logo が比べた部品（d5_by_part）に在り、D5_部品 の一覧に D5 brand-logo の行が 0。G65 の置き場に 1 行"""
+        import json
         r = subprocess.run([sys.executable, "scripts/ci/design_gate.py", "--design", "04_design/DESIGN-kaname.md",
                             "--mocks", "apps/web/components/k", "apps/web/features",
-                            "--css", "apps/web/styles/k-tokens.css", "--part"],
+                            "--css", "apps/web/styles/k-tokens.css", "--part", "--json"],
                            cwd=ROOT, capture_output=True, text=True, timeout=300)
-        lines = [ln for ln in (r.stdout + r.stderr).splitlines() if "brand-logo" in ln]
-        self.assertFalse([ln for ln in lines if "FAIL" in ln], lines)
+        out = json.loads(r.stdout[r.stdout.index("{"):])
+        self.assertIn("brand-logo", out.get("d5_by_part", {}), "brand-logo を比べていない")
+        self.assertGreater(out["d5_by_part"]["brand-logo"], 0)
+        d5 = [str(x) for x in out.get("D5_部品", [])]
+        self.assertEqual([x for x in d5 if x.startswith("D5 brand-logo")], [])
         g65 = ROOT / "scripts" / "ci" / "g65.d" / "K-1336.txt"
         self.assertEqual(g65.read_text(encoding="utf-8").strip().splitlines(), ["python3 scripts/ci/k1336_logo_sites_test.py"])
 

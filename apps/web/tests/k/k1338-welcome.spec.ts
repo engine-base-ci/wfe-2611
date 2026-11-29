@@ -1,149 +1,276 @@
-// K-1338「ようこその部品を作り、はじめの設定の最初の画面を初めて開いたときに 1 回だけ出す」の画面の試験（実 Chrome）。
-//   正の絵：04_design/logo/kit/welcome-animation.svg（下の石が転がって止まり、上の 2 つが落ちて乗り、名前が出る）。
-//   口は claude-code-mock.ts の mock（PC の一覧・外枠）の後に、はじめの設定の進み具合 /api/auth-ext/setup-state を差し替える（後から足した route が先に効く）。
-//   ようこその「見た」はこの端末の localStorage の kaname.welcome.seen。固定の待ちは使わない（閉じるのは動きの終わり＋1.2 秒なので、待つのは expect の時間切れまで）。
+// K-1338「ようこその部品を作り、ブラウザで新しく開いたときと、はじめの設定の最初の画面に出す」の画面の試験（実 Chrome）。
+//   決める人の答え：動きは繰り返す（da5fda1df835）・出すのは はじめの設定の最初の画面 と アプリを開くたび（c5f1db4803bf）・
+//   開くたびは ブラウザで新しく開いたとき・準備ができるまで繰り返して自動で閉じる・最低 1 周・［飛ばす］ですぐ閉じる・はじめの設定は［始める］か［飛ばす］（c8587d69883d）。
+//   「見た」の記録は cookie k-welcome=shown。試験と通しでは設定の保存状態がこの cookie を置く（tests/_lib/welcome-seen.ts）ので、ここでは外して開く。
+//   1 巡の長さは作り手が書く --k-brand-welcome-cycle を頁から読む（数を決め打ちしない）。時計は page.clock で進める。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1338.md の表と 1 対 1
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { mock } from "./claude-code-mock";
+import { mock as mockPc } from "./claude-code-mock";
+import { mockShell } from "./f7-shell-mock";
+import { mockList, open } from "./list-mock";
+import { local, mockOps, signInOps } from "./ops-mock";
+import { WELCOME_COOKIE, WELCOME_SEEN, welcomeSeenState } from "../_lib/welcome-seen";
+
+test.use({ storageState: { cookies: [], origins: [] } });
 
 const MINT = "rgb(60, 200, 168)";
-const SEEN = "kaname.welcome.seen";
 const welcome = (page: Page) => page.getByRole("dialog", { name: "Kaname へようこそ" });
-const skip = (page: Page) => welcome(page).getByRole("button", { name: "飛ばす", exact: true });
+const btn = (page: Page, name: string) => welcome(page).getByRole("button", { name, exact: true });
 
-async function setup(page: Page, step: number | "fail", o: { seen?: boolean; width?: number; path?: string } = {}) {
-  const m = await mock(page, []);
-  await page.route(/\/api\/auth-ext\/setup-state$/, async (route: Route) => {
-    if (step === "fail")
-      return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ code: "INTERNAL" }) });
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: { step, total: 6 } }) });
-  });
-  if (o.seen) await page.addInitScript((k) => window.localStorage.setItem(k, "2026-11-28T00:00:00.000Z"), SEEN);
-  const w = o.width ?? 1440;
-  await page.setViewportSize({ width: w, height: w <= 375 ? 812 : 900 });
-  expect((await page.goto(o.path ?? "/setup/bridge"))?.status()).toBe(200);
-  return m;
+/** 1 巡の長さ（ms）を作り手の CSS の変数から読む */
+async function cycleMs(page: Page): Promise<number> {
+  const v = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--k-brand-welcome-cycle").trim());
+  const n = v.endsWith("ms") ? Number(v.slice(0, -2)) : Number(v.replace(/s$/, "")) * 1000;
+  expect(n, `--k-brand-welcome-cycle が読めない（${v}）`).toBeGreaterThan(1000);
+  return n;
 }
-const seenValue = (page: Page) => page.evaluate((k) => window.localStorage.getItem(k), SEEN);
+const seen = async (page: Page) =>
+  (await page.context().cookies()).some((c) => c.name === WELCOME_COOKIE && c.value === WELCOME_SEEN);
 const parts = (page: Page) =>
-  welcome(page).evaluate((el) => ({
-    stones: [...el.querySelectorAll(".k-brand-welcome-stone")].map((s) => ({
-      top: s.hasAttribute("data-top"),
-      fill: getComputedStyle(s).fill,
-      op: Number(getComputedStyle(s).opacity),
-      anims: s.getAnimations().filter((a) => a.playState === "running").length,
-    })),
-    words: [...el.querySelectorAll(".k-brand-welcome-word")].map((w) => ({
-      op: Number(getComputedStyle(w).opacity),
-      anims: w.getAnimations().length,
-    })),
-  }));
+  welcome(page).evaluate((el) => {
+    const one = (e: Element) => {
+      const a = e.getAnimations().filter((x) => x.playState === "running")[0] as CSSAnimation | undefined;
+      return {
+        top: e.hasAttribute("data-top"),
+        mid: e.getAttribute("data-part") === "mid",
+        fill: getComputedStyle(e).fill,
+        op: Number(getComputedStyle(e).opacity),
+        name: a?.animationName ?? null,
+        iter: a ? Number(a.effect?.getTiming().iterations) : 0,
+        dur: a ? Number(a.effect?.getTiming().duration) : 0,
+      };
+    };
+    return {
+      stones: [...el.querySelectorAll(".k-brand-welcome-stone")].map(one),
+      words: [...el.querySelectorAll(".k-brand-welcome-word")].map(one),
+    };
+  });
 
-test("K1338-UI-001 step 0・初めて：ようこそが 1 つ（石 3 つ・上がミント・名前の線）・焦点は［飛ばす］。名前が出たあと閉じ、見た印が入り、焦点は h1", async ({
-  page,
-}) => {
-  await setup(page, 0);
+/** 社内の画面を開く。shell は外枠の口の答え方（"now" すぐ・"hold" 答えない・関数 好きな時に答える） */
+async function openApp(page: Page, path = "/tickets", o: { shell?: "now" | "hold"; width?: number; list?: "hold" } = {}) {
+  await page.clock.install({ time: new Date("2026-11-29T09:00:00+09:00") });
+  await mockList(page, o.list === "hold" ? { list: () => new Promise(() => {}) } : {});
+  await mockShell(page, { approvals: 1 });
+  let answer: () => void = () => {};
+  if (o.shell === "hold")
+    await page.route(/\/api\/v1\/shell(\?|$)/, (route: Route) => new Promise<void>((res) => (answer = () => res(route.fallback()))));
+  await open(page, path, o.width ?? 1440);
   await expect(welcome(page)).toHaveCount(1);
+  return { answer: () => answer() };
+}
+
+test("K1338-UI-001 印なしで /tickets：ようこそが 1 つ・石 3 つ（上がミント）・名前の線 1 つ・［飛ばす］だけ・焦点は［飛ばす］", async ({ page }) => {
+  await openApp(page);
   const p = await parts(page);
   expect(p.stones).toHaveLength(3);
   expect(p.stones.filter((s) => s.top).map((s) => s.fill)).toEqual([MINT]);
   expect(p.words).toHaveLength(1);
-  await expect(skip(page)).toBeFocused();
-  await expect(welcome(page)).toHaveCount(0, { timeout: 15_000 });
-  expect(await seenValue(page)).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-  await expect(page.locator("h1").first()).toBeFocused();
+  await expect(btn(page, "飛ばす")).toBeVisible();
+  await expect(btn(page, "始める")).toHaveCount(0);
+  await expect(btn(page, "飛ばす")).toBeFocused();
 });
 
-test("K1338-UI-002 開いた直後：下の石だけが動いている（中と上の石は見えない）・名前は見えない", async ({ page }) => {
-  await setup(page, 0);
+test("K1338-UI-002 外枠の口がすぐ答える：1 巡の手前ではまだ開き、1 巡を過ぎると閉じて cookie が入り焦点は本文", async ({ page }) => {
+  await openApp(page);
+  const c = await cycleMs(page);
+  await page.clock.runFor(c - 300);
+  await expect(welcome(page)).toHaveCount(1);
+  await page.clock.runFor(600);
+  await expect(welcome(page)).toHaveCount(0);
+  expect(await seen(page)).toBe(true);
+  await expect(page.locator("h1:focus, #k-main:focus")).toHaveCount(1);
+});
+
+test("K1338-UI-003 外枠の口が答えないまま 3 巡：開いたまま・繰り返しの数は Infinity・下の石は k-brand-welcome-roll で走る", async ({ page }) => {
+  await openApp(page, "/tickets", { shell: "hold" });
+  const c = await cycleMs(page);
+  await page.clock.runFor(c * 3);
   await expect(welcome(page)).toHaveCount(1);
   const p = await parts(page);
-  const moving = p.stones.filter((s) => s.anims > 0);
-  expect(moving.length).toBeGreaterThanOrEqual(1);
-  expect(p.stones.filter((s) => s.op === 0)).toHaveLength(2);
+  const bottom = p.stones.find((s) => !s.top && !s.mid)!;
+  expect(bottom.name).toBe("k-brand-welcome-roll");
+  expect([...p.stones, ...p.words].every((x) => x.iter === Infinity)).toBe(true);
+});
+
+test("K1338-UI-004 外枠の口を 3 巡目の途中で答えさせる：その巡の切れ目で閉じる", async ({ page }) => {
+  const h = await openApp(page, "/tickets", { shell: "hold" });
+  const c = await cycleMs(page);
+  await page.clock.runFor(c * 2.5);
+  h.answer();
+  await expect(welcome(page)).toHaveCount(1);
+  await page.clock.runFor(c * 0.6);
+  await expect(welcome(page)).toHaveCount(0);
+});
+
+test("K1338-UI-005 開いた直後：下の石だけが k-brand-welcome-roll で動き、中と上の石と名前は見えない", async ({ page }) => {
+  await openApp(page);
+  const p = await parts(page);
+  const bottom = p.stones.find((s) => !s.top && !s.mid)!;
+  expect(bottom.name).toBe("k-brand-welcome-roll");
+  expect(p.stones.filter((s) => s.top || s.mid).every((s) => s.op === 0)).toBe(true);
   expect(p.words.every((w) => w.op === 0)).toBe(true);
 });
 
-test("K1338-UI-003 見た印が在る端末で開く：ようこそは出ず、PC をつなぐの本文が出る", async ({ page }) => {
-  await setup(page, 0, { seen: true });
-  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+test("K1338-UI-006 閉じた後：移っても・読み直しても・同じ端末の新しいタブでも出ない", async ({ page, context }) => {
+  await openApp(page);
+  await btn(page, "飛ばす").click();
+  await expect(welcome(page)).toHaveCount(0);
+  await page.getByRole("navigation", { name: "メニュー", exact: true }).getByRole("link", { name: "承認待ち", exact: true }).click();
+  await page.waitForURL((u) => u.pathname === "/approvals");
+  await expect(welcome(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("#k-main")).toBeVisible();
+  await expect(welcome(page)).toHaveCount(0);
+  const tab = await context.newPage();
+  await tab.goto("/tickets");
+  await expect(tab.locator("#k-main")).toBeVisible();
+  await expect(tab.getByRole("dialog", { name: "Kaname へようこそ" })).toHaveCount(0);
+});
+
+async function openSetup(page: Page, path: string, step = 0) {
+  await page.clock.install({ time: new Date("2026-11-29T09:00:00+09:00") });
+  await mockPc(page, []);
+  await page.route(/\/api\/auth-ext\/setup-state$/, (r) =>
+    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: { step, total: 6 } }) }),
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect((await page.goto(path))?.status()).toBe(200);
+  await expect(welcome(page)).toHaveCount(1);
+}
+
+test("K1338-UI-007 /setup/bridge（from なし・step 0）：［始める］と［飛ばす］・焦点は［始める］・3 巡進めても開いたまま・［始める］で閉じる", async ({ page }) => {
+  await openSetup(page, "/setup/bridge");
+  await expect(btn(page, "始める")).toBeFocused();
+  await expect(btn(page, "飛ばす")).toBeVisible();
+  const c = await cycleMs(page);
+  await page.clock.runFor(c * 3);
+  await expect(welcome(page)).toHaveCount(1);
+  await btn(page, "始める").click();
+  await expect(welcome(page)).toHaveCount(0);
+  expect(await seen(page)).toBe(true);
+});
+
+test("K1338-UI-008 /setup/bridge?from=…（step 0）：開いたときの形（［始める］が無い）", async ({ page }) => {
+  await openSetup(page, "/setup/bridge?from=%2Fsettings%2Fapp");
+  await expect(btn(page, "始める")).toHaveCount(0);
+  await expect(btn(page, "飛ばす")).toBeVisible();
+});
+
+test("K1338-UI-009 入っていない /login・/signup と運営の /ops：ようこそが 0・cookie を書かない", async ({ page, baseURL }) => {
+  await page.route(/\/api\//, (r) => r.fulfill({ status: 401, contentType: "application/json", body: '{"code":"UNAUTHENTICATED"}' }));
+  for (const p of ["/login", "/signup"]) {
+    expect((await page.goto(p))?.status()).toBe(200);
+    await expect(page.locator("h1").first()).toBeVisible();
+    await expect(welcome(page)).toHaveCount(0);
+  }
+  await page.unrouteAll({ behavior: "wait" });
+  await mockOps(page);
+  await signInOps(page, local(baseURL), "/ops", 1440);
+  await expect(page.locator('nav[aria-label="運営のメニュー"]')).toBeVisible();
+  await expect(welcome(page)).toHaveCount(0);
+  expect(await seen(page)).toBe(false);
+});
+
+test("K1338-UI-010 入りの印はあるが session の口が答えない /tickets と、ゲスト（requester）の /tickets：どちらもようこそが 0", async ({ page }) => {
+  await mockList(page);
+  await mockShell(page);
+  await page.route(/\/api\/auth\/get-session/, () => new Promise<void>(() => {}));
+  await open(page, "/tickets");
+  await expect(page.locator("#k-main")).toBeAttached();
+  await expect(welcome(page)).toHaveCount(0);
+  await page.unrouteAll({ behavior: "wait" });
+  await mockList(page);
+  await mockShell(page);
+  await page.route(/\/api\/auth-ext\/me$/, (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: { member_id: "g1", tenant_id: "t1", role_id: "requester", display_name: "ゲスト", scope_id: null } }),
+    }),
+  );
+  await open(page, "/tickets");
+  await expect(page.locator("main").first()).toBeAttached();
+  await expect(welcome(page)).toHaveCount(0);
+  expect(await seen(page)).toBe(false);
+});
+
+test("K1338-UI-011 動きを減らす設定：動きが 0 で出来上がりの形・外枠が答えて 1 巡の長さを過ぎると閉じる", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openApp(page);
+  const p = await parts(page);
+  expect([...p.stones, ...p.words].every((x) => x.name === null && x.op === 1)).toBe(true);
+  const c = await cycleMs(page);
+  await page.clock.runFor(c + 300);
   await expect(welcome(page)).toHaveCount(0);
 });
 
-for (const c of [
-  { name: "step 1（もう PC をつないだ）", step: 1, path: "/setup/bridge" },
-  { name: "from つき（ほかの画面からつなぎ直しに来た）", step: 0, path: "/setup/bridge?from=%2Fsettings%2Fapp" },
-]) {
-  test(`K1338-UI-004 ${c.name}：ようこそは出ない`, async ({ page }) => {
-    await setup(page, c.step, { path: c.path });
-    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-    await expect(welcome(page)).toHaveCount(0);
-    expect(await seenValue(page)).toBeNull();
-  });
-}
-
-test("K1338-UI-005 動きを減らす設定：どの石と名前も動かず見える（出来上がりの形）・その後閉じる", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await setup(page, 0);
-  await expect(welcome(page)).toHaveCount(1);
+test("K1338-UI-012 読み込み中とようこそが同じ頁：読み込み中の石は k-brand-loading-lift（1400ms）・ようこその石は k-brand-welcome-*", async ({ page }) => {
+  await openApp(page, "/tickets", { shell: "hold", list: "hold" });
+  await page.clock.runFor(3100);
+  const load = page.locator('[data-state="loading"] .k-brand-loading-stone');
+  await expect(load).toHaveCount(3);
+  const ln = await load.evaluateAll((els) =>
+    els.map((e) => {
+      const a = e.getAnimations()[0] as CSSAnimation | undefined;
+      return { name: a?.animationName, dur: Number(a?.effect?.getTiming().duration) };
+    }),
+  );
+  expect(ln.every((x) => x.name === "k-brand-loading-lift" && x.dur === 1400)).toBe(true);
   const p = await parts(page);
-  expect(p.stones.every((s) => s.anims === 0 && s.op === 1)).toBe(true);
-  expect(p.words.every((w) => w.anims === 0 && w.op === 1)).toBe(true);
-  await expect(welcome(page)).toHaveCount(0, { timeout: 5_000 });
-  expect(await seenValue(page)).not.toBeNull();
+  expect(p.stones.map((s) => s.name).filter((n) => n !== null).every((n) => n!.startsWith("k-brand-welcome-"))).toBe(true);
 });
 
 for (const how of ["飛ばす", "Escape"] as const) {
-  test(`K1338-UI-006 ${how === "飛ばす" ? "［飛ばす］を押す" : "Esc を押す"}：すぐ閉じて見た印が入る。下の画面の口は先に呼ばれている`, async ({
-    page,
-  }) => {
-    const m = await setup(page, 0);
+  test(`K1338-UI-013 ${how === "飛ばす" ? "［飛ばす］を押す" : "Esc を押す"}：すぐ閉じて cookie が入る。押す前に一覧の口が呼ばれている`, async ({ page }) => {
+    const m = await mockList(page);
+    await page.clock.install({ time: new Date("2026-11-29T09:00:00+09:00") });
+    await mockShell(page, { approvals: 1 });
+    await open(page, "/tickets");
     await expect(welcome(page)).toHaveCount(1);
-    await expect.poll(() => m.apiSent.some((s) => s.includes("/api/v1/bridge/devices"))).toBe(true);
-    if (how === "飛ばす") await skip(page).click();
+    await expect.poll(() => m.listCalls.length).toBeGreaterThan(0);
+    if (how === "飛ばす") await btn(page, "飛ばす").click();
     else await page.keyboard.press("Escape");
-    await expect(welcome(page)).toHaveCount(0, { timeout: 1_000 });
-    expect(await seenValue(page)).not.toBeNull();
+    await expect(welcome(page)).toHaveCount(0);
+    expect(await seen(page)).toBe(true);
   });
 }
 
-test("K1338-UI-007 進み具合の口が 500：ようこそは出ず、PC をつなぐの本文は出る", async ({ page }) => {
-  await setup(page, "fail");
-  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+test("K1338-UI-014 手順 1 の失敗（cookie が書けない）：ようこそが 0・誤りの字が無い・一覧の本文が出る", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Document.prototype, "cookie", { configurable: true, get: () => "", set: () => {} });
+  });
+  await mockList(page);
+  await mockShell(page);
+  await open(page, "/tickets");
+  await expect(page.locator("#k-main h1").first()).toBeVisible();
   await expect(welcome(page)).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 for (const w of [320, 375, 768, 1440]) {
-  test(`K1338-UI-008 幅 ${w}：横溢れ 0・絵と［飛ばす］が窓の内側`, async ({ page }) => {
-    await setup(page, 0, { width: w });
-    await expect(welcome(page)).toHaveCount(1);
+  test(`K1338-UI-015 幅 ${w}：横溢れ 0・絵とボタンが窓の内側`, async ({ page }) => {
+    await openApp(page, "/tickets", { width: w });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     const r = await welcome(page).evaluate((el) => {
       const art = el.querySelector(".k-brand-welcome-art")!.getBoundingClientRect();
-      const btn = el.querySelector(".k-brand-welcome-skip")!.getBoundingClientRect();
-      return { art, btn, vw: window.innerWidth, vh: window.innerHeight };
+      const acts = el.querySelector(".k-brand-welcome-actions")!.getBoundingClientRect();
+      return { art, acts, vw: window.innerWidth, vh: window.innerHeight };
     });
     expect(r.art.left).toBeGreaterThanOrEqual(0);
     expect(r.art.right).toBeLessThanOrEqual(r.vw);
-    expect(r.btn.left).toBeGreaterThanOrEqual(0);
-    expect(r.btn.right).toBeLessThanOrEqual(r.vw);
-    expect(r.btn.bottom).toBeLessThanOrEqual(r.vh);
+    expect(r.acts.left).toBeGreaterThanOrEqual(0);
+    expect(r.acts.right).toBeLessThanOrEqual(r.vw);
+    expect(r.acts.bottom).toBeLessThanOrEqual(r.vh);
   });
 }
 
-test("K1338-UI-009 手順 1 の失敗（localStorage に書くと例外）：［飛ばす］で閉じ、誤りの字を出さず焦点は h1・見た印は入らない", async ({ page }) => {
-  await page.addInitScript((k) => {
-    const orig = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key: string, value: string) {
-      if (key === k) throw new DOMException("書けない（試験）", "QuotaExceededError");
-      return orig.call(this, key, value);
-    };
-  }, SEEN);
-  await setup(page, 0);
-  await expect(welcome(page)).toHaveCount(1);
-  await skip(page).click();
-  await expect(welcome(page)).toHaveCount(0, { timeout: 1_000 });
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(page.locator("h1").first()).toBeFocused();
-  expect(await seenValue(page)).toBeNull();
+test.describe("印つき", () => {
+  test.use({ storageState: welcomeSeenState() });
+  test("K1338-UI-016 設定の保存状態のまま /tickets：ようこそが 0（前からの画面の試験が止まらない）", async ({ page }) => {
+    await mockList(page);
+    await mockShell(page);
+    await open(page, "/tickets");
+    await expect(page.locator("#k-main h1").first()).toBeVisible();
+    await expect(welcome(page)).toHaveCount(0);
+  });
 });

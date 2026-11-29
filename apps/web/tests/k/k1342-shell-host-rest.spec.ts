@@ -92,3 +92,20 @@ test("K1342-UI-004 表に無い道 /help（入る前）：外枠が二重にな�
   expect(bars).toBeLessThanOrEqual(1);
   expect(bars).toBe(menus);
 });
+
+test("K1342-UI-005 ゲスト（role_id が requester）の /members：左のメニューと上の帯が 0・main が 1 つ", async ({ page }) => {
+  await mockList(page);
+  await mockShell(page, { roleId: "requester" });
+  await page.route(/\/api\/auth-ext\/me$/, (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: { member_id: "g1", tenant_id: "t1", role_id: "requester", display_name: "ゲスト", scope_id: null }, meta: {} }),
+    }),
+  );
+  await open(page, "/members");
+  await expect(page.locator("main").first()).toBeAttached();
+  await expect(page.locator(MENU)).toHaveCount(0);
+  await expect(page.locator(BAR)).toHaveCount(0);
+  await expect(page.locator("main")).toHaveCount(1);
+});

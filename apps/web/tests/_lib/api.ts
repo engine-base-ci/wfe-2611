@@ -127,13 +127,8 @@ export async function signupViaApi(company = "QA 社", email = uniqEmail()) {
   };
 }
 /** ブラウザにトークンを持たせる（画面は localStorage の kaname.token を Bearer に載せる） */
-//   ようこそ（K-1338）は「はじめの設定が 0 段で、この端末で初めて」のときに画面いっぱいに出る。本物の口で新しく登録した人で画面を開く試験が
-//   その重ねで止まらないよう、「見た」の印も置く（ようこその試験 k1338-welcome.spec.ts は loginAs を使わない）
 export async function loginAs(page: Page, token: string) {
-  await page.addInitScript((t) => {
-    window.localStorage.setItem("kaname.token", t);
-    window.localStorage.setItem("kaname.welcome.seen", "2026-11-29T00:00:00.000Z");
-  }, token);
+  await page.addInitScript((t) => window.localStorage.setItem("kaname.token", t), token);
 }
 export async function admin<T extends Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
   const c = new pg.Client({ connectionString: ADMIN });

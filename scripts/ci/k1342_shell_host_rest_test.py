@@ -16,8 +16,10 @@ import k1341_shell_host_test as host  # noqa: E402
 
 ROOT = host.ROOT
 FEATURES = host.WEB / "features"
-REST = ["/account", "/notifications", "/members", "/members/:id", "/audit", "/settings/company", "/requests",
-        "/requests/:id", "/billing", "/notices", "/notices/:id", "/inquiry", "/inquiry/:id", "/settings/template-updates"]
+REST = {"/account": "account", "/notifications": "account", "/members": "members", "/members/:id": "member-detail",
+        "/audit": "audit", "/settings/company": "company-settings", "/requests": "requests", "/requests/:id": "requests",
+        "/billing": "billing", "/notices": "notices", "/notices/:id": "notices", "/inquiry": "notices",
+        "/inquiry/:id": "notices", "/settings/template-updates": "masters"}
 
 
 class ShellHostRestTest(unittest.TestCase):
@@ -28,19 +30,20 @@ class ShellHostRestTest(unittest.TestCase):
         self.assertEqual(hits, ["features/F4/create-ticket/shell-host.tsx"])
 
     def test_K1342_SITE_002_rest_routes_in_table_help_and_ops_out(self) -> None:
-        """残りの 14 組が道の表に在り、/help と /ops の道が無い"""
-        routes = [r for r, _ in host.frames()]
-        for r in REST:
-            self.assertIn(r, routes)
+        """残りの 14 組が道と screen の組で道の表に在り、/help と /ops の道が無い"""
+        table = dict(host.frames())
+        routes = list(table)
+        for r, sc in REST.items():
+            self.assertEqual(table.get(r), sc, r)
         self.assertFalse([r for r in routes if r == "/help" or r.startswith("/ops")], routes)
 
     def test_K1342_SITE_003_every_route_has_page_and_count(self) -> None:
-        """道の表のどの道にも頁が在り、組の数は 27（K-1341 の 13＋この葉の 14）"""
+        """道の表のどの道にも頁が在り、組の数は 26（K-1341 の 12＋この葉の 14）"""
         rows = host.frames()
         pages = {host.route_of(p) for p in host.APP.rglob("page.tsx") if "(dev)" not in p.parts}
         for r, _ in rows:
             self.assertIn(r, pages, r)
-        self.assertEqual(len(rows), 27, rows)
+        self.assertEqual(len(rows), 26, rows)
 
     def test_K1342_SITE_004_ci_wiring(self) -> None:
         """G65 の置き場に 1 行"""

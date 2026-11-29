@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import pathlib
 import struct
 import unittest
@@ -68,6 +70,16 @@ class IconsTest(unittest.TestCase):
         self.assertIn("summary_large_image", s)
         self.assertNotIn("icons:", s)
         self.assertNotIn("openGraph:", s)
+
+    def test_K1339_ICON_007_png_sources_match_current_svgs(self) -> None:
+        """控えの元の SVG の名前と sha256 が、今の kit のファイルと同じ（SVG を直して作り手を流し忘れると赤）"""
+        src = json.loads((ROOT / "04_design" / "logo" / "png-sources.json").read_text(encoding="utf-8"))
+        want = {"favicon.ico": "favicon.svg", "apple-icon.png": "app-icon.svg",
+                "opengraph-image.png": "eyecatch-1200x630.svg", "twitter-image.png": "eyecatch-1200x630.svg"}
+        for out, frm in want.items():
+            self.assertIn(out, src)
+            self.assertEqual(src[out]["from"], frm, out)
+            self.assertEqual(src[out]["sha256"], hashlib.sha256((KIT / frm).read_bytes()).hexdigest(), out)
 
     def test_K1339_ICON_006_ci_wiring(self) -> None:
         """G65 の置き場に 1 行"""

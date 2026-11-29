@@ -3,6 +3,9 @@
 //   入口の枠は口を呼ばない（/api は 599）。運営は ops-mock.ts の mockOps の後に signInOps で入る。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1336.md の表と 1 対 1
 import { expect, test, type Page } from "@playwright/test";
+import { bridgeRow, loginAs, signupViaApi } from "../_lib/api";
+import { mockShell } from "./f7-shell-mock";
+import { mockList, open } from "./list-mock";
 import { local, mockOps, signInOps } from "./ops-mock";
 
 const MINT = "rgb(60, 200, 168)";
@@ -114,3 +117,47 @@ for (const w of [320, 768, 1024, 1440]) {
     expect(stones.every((x) => x > 0)).toBe(true);
   });
 }
+
+test("K1336-UI-008 社内・/tickets：左のメニューのいちばん後ろに印だけ（石 3 つ・幅 20・名前の線なし・aria-hidden）・頭は会社の印のまま・幅 375 の下のタブには出さない", async ({
+  page,
+}) => {
+  await mockList(page);
+  await mockShell(page);
+  await open(page, "/tickets", 1440);
+  const menu = page.locator('nav[aria-label="メニュー"]');
+  await expect(menu).toBeVisible();
+  const last = await menu.evaluate((nav) => {
+    const kids = [...nav.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().height > 0);
+    const logo = nav.querySelector(".k-brand-symbol");
+    const lastBox = kids.at(-1)?.closest(".k-brand-symbol") ?? null;
+    return {
+      isLast: !!logo && lastBox === logo,
+      stones: logo ? logo.querySelectorAll(".k-brand-stone").length : 0,
+      words: logo ? logo.querySelectorAll(".k-brand-word").length : -1,
+      w: logo ? Math.round(logo.getBoundingClientRect().width) : 0,
+      hidden: logo?.closest("[aria-hidden='true']") !== null,
+      head: !!document.querySelector(".k-ws-mark"),
+    };
+  });
+  expect(last).toEqual({ isLast: true, stones: 3, words: 0, w: 20, hidden: true, head: true });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(page.locator('nav[aria-label="下のタブ"]')).toBeVisible();
+  await expect(page.locator('nav[aria-label="下のタブ"] .k-brand-stone')).toHaveCount(0);
+});
+
+test("K1336-UI-009 はじめの設定の頭（/onboard/interview・wizard-layout）：印が石 3 つ・上がミント・前の放射の線の印が無い", async ({ page }) => {
+  const u = await signupViaApi();
+  await loginAs(page, u.token);
+  await bridgeRow(u);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/onboard/interview");
+  const head = page.locator('[data-frame="wizard"] header').first();
+  await expect(head).toBeVisible({ timeout: 15_000 });
+  const f = await head.evaluate((el) => ({
+    stones: [...el.querySelectorAll(".k-brand-stone")].map((s) => ({ top: s.hasAttribute("data-top"), fill: getComputedStyle(s).fill })),
+    radial: el.querySelectorAll('path[d^="M12 12 3 5"]').length,
+  }));
+  expect(f.stones).toHaveLength(3);
+  expect(f.stones.filter((s) => s.top).map((s) => s.fill)).toEqual([MINT]);
+  expect(f.radial).toBe(0);
+});

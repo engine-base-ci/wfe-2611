@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { welcomeSeenState } from "./tests/_lib/welcome-seen";
 
 // 画面の L1（実ブラウザ）。BASE_URL があれば staging（規約：L1〜L3 は staging）。無ければローカルの next dev を立てる（土台の確認だけ。staging の行は BLOCKED）
 const base = process.env["BASE_URL"];
@@ -19,6 +20,8 @@ export default defineConfig({
   ], // json は op_gate.py と write_results.mjs が読む
   use: {
     baseURL: base ?? "http://127.0.0.1:3123",
+    // ようこそ（K-1338）を試験で出さない：製品の「見た」の記録と同じ cookie を置く（tests/_lib/welcome-seen.ts）
+    storageState: welcomeSeenState(base),
     trace: "retain-on-failure",
     // 押す・入れるの待ち（click・fill など）の上限。既定は 0（上限なし＝試験の 60 秒まで待つ）。CI は PW_ACTION_TIMEOUT に expect と同じ 15 秒を渡す：
     //   押せない部品を 60 秒待たずに expect と同じ長さで赤にする（緑の試験の意味は変えない・画面の移り（goto・waitForURL）は navigationTimeout 0 のまま・K-1304）
