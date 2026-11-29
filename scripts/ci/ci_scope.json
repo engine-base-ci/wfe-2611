@@ -2774,6 +2774,19 @@
   },
   {
    "paths": [
+    "04_design/DESIGN-kaname.md",
+    "04_design/gen_tokens.py",
+    "scripts/ci/design_gate.py",
+    "design-gate.json",
+    "choice-gate.json",
+    "scripts/ci/choice_direct_gate.py"
+   ],
+   "tests": [
+    "apps/web/tests/k/k642-choice.spec.ts"
+   ]
+  },
+  {
+   "paths": [
     "scripts/ci/design_gate.py",
     "scripts/ci/canvas_field_gate.py",
     "scripts/ci/gen_built_routes.py",
@@ -7263,6 +7276,14 @@
    "tests": [
     "apps/web/tests/k/k1301-mobile-list-wrap.spec.ts"
    ]
+  },
+  {
+   "paths": [
+    "apps/bridge/src/renderer/index.html"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1315-choice-bridge.spec.ts"
+   ]
   }
  ],
  "reads_ok": {
@@ -7484,6 +7505,9 @@
   "apps/web/features/F7/notice/notice-slot.tsx": "画面の部品 ./notice-live を next/dynamic で後から読む（同じフォルダの部品の import。ファイルを読む所ではない）・K-599",
   "apps/web/tests/k/k600-f7-list-slots.spec.ts": "差し込み口の入口 apps/web/features/F7/list-slots.tsx・区画のファイル apps/web/features/F7/（overview/overview-slot.tsx・calendar/calendar-slot.tsx・gantt/gantt-slot.tsx・due/due-mark-slot.tsx・due/number-cards-slot.tsx・due/mine-chips-slot.tsx）・前からのファイル apps/web/features/F4/ticket-list/（list-table.tsx・list-page.tsx・list-views.tsx・use-ticket-list.ts）と apps/web/features/F4/create-ticket/tickets-page.tsx を読む（K-600）",
   "apps/web/tests/k/k630-request-ref.spec.ts": "K-630 の試験。画面の型を確かめるため子プロセスで apps/web の tsc を流す（読む物は apps/web の画面のコードと型。web の組が流す）",
+  "apps/web/tests/k/k642-choice.spec.ts": "正本 04_design/DESIGN-kaname.md・部品 apps/web/components/k の k.css・index.ts・choice.tsx・apps/web/styles/k-tokens.css・根の choice-gate.json・scripts/ci/g47.d/K-642.txt・.github/workflows/v3-gate.yml を読み、04_design/gen_tokens.py・scripts/ci/design_gate.py・scripts/ci/choice_direct_gate.py を子プロセスで流し、作り物の木を tmp に作る（K-642）",
+  "apps/web/tests/_lib/choice-align.mjs": "測る関数。道具として流すときだけ main が node:fs・node:url・playwright を動的に読む。試験から import したときは流れない（K-642）",
+  "apps/web/tests/_lib/choice-leaf.ts": "受け持ちの表と測る前の待ち。開発用の置き場 apps/web/app/(dev)/dev/mock のフォルダ・04_design/fidelity.json を読み、scripts/ci/choice_direct_gate.py を子プロセスで流す（K-642）",
   "apps/web/tests/k/f9-mock-kit.ts": "段 10 の下絵の試験の共通の道具。read()（readFileSync）は、試験が渡した道（モックの置き場 apps/web/app/(dev)/dev/mock/f9/・F9 の部品 apps/web/features/F9/**・道の一覧）を字で読むだけで、どれも apps/web/**（jobs.web.paths）の中・K-670",
   "apps/web/tests/k/k670-f9-parts-1.spec.ts": "モックの置き場 apps/web/app/(dev)/dev/mock/f9/（mocks.tsx・render*.tsx・[id]/page.tsx）・F9 の部品 apps/web/features/F9/**（.ts・.tsx・.css）・道の一覧 apps/web/lib/built-routes.ts を字で読み、scripts/ci/canvas_field_gate.py（11_tickets と置き場を読む）と scripts/ci/design_gate.py（正本 04_design/DESIGN-kaname.md・apps/web/styles/k-tokens.css・design-gate.json）を子プロセスで流す。検査の台本と正本は data_links で結ぶ（apps/web/** は jobs.web.paths に在る）・K-670",
   "apps/web/tests/k/k671-f9-parts-2.spec.ts": "モックの置き場 apps/web/app/(dev)/dev/mock/f9/（render-admin.tsx・render.tsx）と F9 の部品 apps/web/features/F9/knowledge/（dialogs.tsx・admin-views.tsx）を字で読み、scripts/ci/design_gate.py（正本 04_design/DESIGN-kaname.md・apps/web/styles/k-tokens.css・design-gate.json）を子プロセスで流す。検査の台本と正本は data_links で結ぶ（apps/web/** は jobs.web.paths に在る）・K-671",
@@ -7683,7 +7707,14 @@
   "apps/api/test/features/F5/execute-sweep-stop.test.ts": "口の振る舞いの hooks のファイルを動的 import で読む（試験の土台・最初の要求の前に 1 回）。読む物と使う試験は data_links で結ぶ・K-1191",
   "scripts/ci/k1301_fidelity_at_test.py": "見た目の突き合わせの設定 04_design/fidelity.json・絵 04_design/canvas/MobileList.dc.html と作り手 04_design/canvas_gen/mb.py・組の canvas を読む読み手のソース（apps/web/tests と scripts/ci の .ts・.mjs）・G65 の置き場 scripts/ci/g65.d/*.txt・検査の頭の説明 scripts/ci/fidelity_config.py を読み、mb.py を写しの置き場で子プロセスで流す（K1301-FA-009〜013）。G65 が毎回流す（K-1301）",
   "apps/web/tests/k/k1301-mobile-list-wrap.spec.ts": "絵 04_design/canvas/MobileList.dc.html を実ブラウザで開き、包みが見た目を変えないかを見る（K1301-FA-017・018）。絵と作り手の変更でも流れるよう data_links で結ぶ（K-1301）",
-  "apps/bridge/test/k1302-no-tools.test.ts": "仕事の一時の場所（作った空のフォルダ）が空かを existsSync・readdirSync・readFileSync で見る。読むのは試験が作った一時の場所だけでリポジトリのファイルは読まない・K-1302"
+  "apps/bridge/test/k1302-no-tools.test.ts": "仕事の一時の場所（作った空のフォルダ）が空かを existsSync・readdirSync・readFileSync で見る。読むのは試験が作った一時の場所だけでリポジトリのファイルは読まない・K-1302",
+  "apps/web/tests/k/k1309-choice-ai-auth-pc-list.spec.ts": "受け持ちのファイル（apps/web の components/ai・features/F1・F3・F4 の .tsx）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と突き合わせの組を開いて測る（K-1309）",
+  "apps/web/tests/k/k1310-choice-f4-doc.spec.ts": "受け持ちのファイル（F4 の文書・複製・つながり・親・項目・仕様の 10 ファイル）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と開発用の頁 /dev/k/choice-f4・突き合わせの組を開いて印と字のずれを測る（K-1310）",
+  "apps/web/tests/k/k1311-choice-f5-f7.spec.ts": "受け持ちのファイル（F5 の承認・確かめ・まとめて・部屋と F7 の消す・期限・日程・知らせ・保存）と features/F5/more/more.css を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と突き合わせの組を開いて測る（K-1311）",
+  "apps/web/tests/k/k1312-choice-f8-f9.spec.ts": "受け持ちのファイル（F8 の渡す・f8 の置き場と F9 の手順・設定）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と突き合わせの組を開いて測る（K-1312）",
+  "apps/web/tests/k/k1313-choice-f10.spec.ts": "受け持ちのファイル（F10 の menu・notify・profile・dialog-remove・group-dialogs と groups.css）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と突き合わせの組を開いて印と字のずれを測る（K-1313）",
+  "apps/web/tests/k/k1314-choice-f11-f12.spec.ts": "受け持ちのファイル（F11 の requests・share と F12 の help・ops・ops2 の 8 ファイル・消した choice.css の在る無し）を読み、scripts/ci/choice_direct_gate.py を子プロセスで流し、置き場と開発用の頁 /dev/k/choice-ops・/dev/k/choice-notice を開いて印と字のずれを測る（K-1314）",
+  "apps/web/tests/k/k1315-choice-bridge.spec.ts": "Bridge の窓の HTML（apps/bridge/src/renderer/index.html）を読み、素の HTML を file: で開いて印と字のずれを測る・scripts/ci/choice_direct_gate.py を子プロセスで流す（K-1315）"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",
