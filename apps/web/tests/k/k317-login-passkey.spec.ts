@@ -461,6 +461,8 @@ test("K317-UI-014 管理者への知らせが送れない（201・result: failed
   m.on.recover = () => fail(500, "E-PAGE-003", "落ちています");
   await ask.click();
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="bad"]`)).toHaveText(new RegExp(MSG.failed));
+  // 上の確かめは 1 回目と同じ字なので 2 回目の答えを待たない。2 回目が口に着いてから答えを替える（K-1353）
+  await expect.poll(() => m.recovers.length).toBe(2);
   m.on.recover = () => ({ status: 201, body: { data: { result: "sent" } } });
   await ask.click();
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveText(new RegExp(MSG.sent));
