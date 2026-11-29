@@ -4,7 +4,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1341.md の表と 1 対 1
 import { expect, test, type Page } from "@playwright/test";
 import { mockNotices, mockSearch, mockShell, pathsOf, SALES } from "./f7-shell-mock";
-import { mockList, open } from "./list-mock";
+import { item, mockList, ok, open } from "./list-mock";
 
 const MENU = 'nav[aria-label="メニュー"]';
 const BAR = "header.k-bar";
@@ -44,8 +44,13 @@ async function openTickets(page: Page) {
   await expect(page.locator("#k-main h1").first()).toBeVisible();
   return m;
 }
+// 左のメニューの行き先は、数の印（aria-label「N 件」・本線の前から）があると名前が「承認待ち 2 件」になる。名前の頭と数の印だけを許して当てる（前例 k138-shell.spec.ts の /^承認待ち/）
+const navName = (name: string) => new RegExp(`^${name}(\\s*\\d+\\s*件)?$`);
 const go = async (page: Page, name: string, path: string) => {
-  await page.locator(MENU).getByRole("link", { name, exact: true }).click();
+  await page
+    .locator(MENU)
+    .getByRole("link", { name: navName(name) })
+    .click();
   await page.waitForURL((u) => u.pathname === path);
 };
 
@@ -536,4 +541,67 @@ test("K1341-UI-022 幅 1440：/approvals で左のメニューの保存した条
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
   await expect(more).toHaveAttribute("aria-expanded", "false");
   expect(await kept(page)).toEqual({ menu: true, bar: true, miss: 0 });
+});
+
+/** /tickets を空の一覧で開き、一覧の口（GET /api/v1/tickets の一覧）を数える。made を true にした後の答えは作った 1 件 */
+async function openCountingList(page: Page) {
+  const st = { made: false, calls: 0, inflight: 0 };
+  // 流れている口（/api/）の数。0 になってから一覧の口の数を見る（同じ文書の中の移りでは networkidle が待ちにならない）
+  const isApi = (u: string) => new URL(u).pathname.startsWith("/api/");
+  page.on("request", (r) => {
+    if (isApi(r.url())) st.inflight += 1;
+  });
+  const done = (r: { url(): string }) => {
+    if (isApi(r.url())) st.inflight -= 1;
+  };
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+  await mockList(page, {
+    list: () => {
+      st.calls += 1;
+      return ok(st.made ? [item(7, { title: "作った 1 件" })] : [], { next_cursor: null });
+    },
+  });
+  await mockShell(page, { approvals: 2 });
+  await open(page, "/tickets");
+  await expect(page.locator(MENU)).toBeVisible();
+  await expect(page.getByText("まだチケットはありません")).toBeVisible();
+  return st;
+}
+/** 左のメニューの［チケットを作る］で作る面を開く（show(true)・道は /tickets?new=1 に替わるが外枠の木は替えない） */
+async function openCreate(page: Page) {
+  await page.locator(MENU).getByRole("button", { name: "チケットを作る", exact: true }).click();
+  await expect(page.getByRole("region", { name: "チケットを作る", exact: true })).toBeVisible();
+}
+
+test("K1341-UI-023 /tickets で左のメニューの［チケットを作る］で作る面を開き、左のメニューの［チケット］：作る面が消えて一覧が出て作った 1 件が出る・戻った後の一覧の口はちょうど 1 回", async ({
+  page,
+}) => {
+  const st = await openCountingList(page);
+  await openCreate(page);
+  st.made = true;
+  st.calls = 0;
+  await page
+    .locator(MENU)
+    .getByRole("link", { name: navName("チケット") })
+    .click();
+  await page.waitForURL((u) => u.pathname === "/tickets" && !u.searchParams.has("new"));
+  await expect(page.getByRole("region", { name: "チケットを作る", exact: true })).toHaveCount(0);
+  await expect(page.locator("#k-main")).toContainText("作った 1 件");
+  await expect.poll(() => st.inflight).toBe(0);
+  expect(st.calls).toBe(1);
+});
+
+test("K1341-UI-024 /tickets で左のメニューの［チケットを作る］で作る面を開き、［下書きのまま閉じる］：一覧が出て、閉じた後の一覧の口はちょうど 1 回", async ({
+  page,
+}) => {
+  const st = await openCountingList(page);
+  await openCreate(page);
+  st.made = true;
+  st.calls = 0;
+  await page.getByRole("button", { name: "下書きのまま閉じる", exact: true }).click();
+  await expect(page.getByRole("region", { name: "チケットを作る", exact: true })).toHaveCount(0);
+  await expect(page.locator("#k-main")).toContainText("作った 1 件");
+  await expect.poll(() => st.inflight).toBe(0);
+  expect(st.calls).toBe(1);
 });
