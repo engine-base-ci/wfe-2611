@@ -123,7 +123,7 @@ row(R["K52-UI-001"], async (page) => {
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(over, `幅 ${w} の横溢れ`).toBe(0);
   }
-  expect(m.verifies, "開くたびに 1 回（押し直させない）").toHaveLength(WIDTHS.length);
+  await expect.poll(() => m.verifies, "開くたびに 1 回（押し直させない）").toHaveLength(WIDTHS.length);
   for (const b of m.verifies) expect(b).toEqual({ token: LINK_TOKEN });
 });
 
@@ -144,7 +144,7 @@ row(R["K52-UI-003"], async (page) => {
   await page.addInitScript(() => window.localStorage.setItem("kaname.token", "expired-session"));
   await openLink(page);
   await expect(done(page)).toBeVisible();
-  expect(m.verifies).toHaveLength(1);
+  await expect.poll(() => m.verifies).toHaveLength(1);
   await expect.poll(() => storedToken(page)).toBe(NEW_TOKEN);
 });
 row(R["K52-UI-004"], async (page) => {
@@ -154,7 +154,7 @@ row(R["K52-UI-004"], async (page) => {
   await openLink(page);
   await expect(page.getByText(MSG.otherNow)).toBeVisible();
   expect(await storedToken(page), "勝手に切り替えない").toBe("other-session");
-  expect(m.verifyAuth[0], "ログイン中であることを口に伝える").toBe("Bearer other-session");
+  await expect.poll(() => m.verifyAuth[0], "ログイン中であることを口に伝える").toBe("Bearer other-session");
 });
 
 // ---- 使えないリンク ----
@@ -257,7 +257,7 @@ row(R["K52-UI-015"], async (page) => {
   await openLink(page);
   await expect(page.getByText(MSG.done)).toBeVisible();
   await expect(link(page, "ログイン")).toBeVisible();
-  expect(m2.verifies, "開き直しても呼ぶのは 1 回").toHaveLength(1);
+  await expect.poll(() => m2.verifies, "開き直しても呼ぶのは 1 回").toHaveLength(1);
 });
 row(R["K52-UI-016"], async (page) => {
   const m = await mockApi(page);
@@ -278,7 +278,9 @@ row(R["K52-UI-017"], async (page) => {
   await openLink(page);
   await expect(done(page)).toBeVisible();
   expect(m.paths.filter((p) => p.includes("/api/auth-ext/verify-signup"))).toEqual([]);
-  expect(m.paths.filter((p) => p.startsWith("POST ") && p.includes("verify"))).toEqual([`POST ${VERIFY_PATH}`]);
+  await expect
+    .poll(() => m.paths.filter((p) => p.startsWith("POST ") && p.includes("verify")))
+    .toEqual([`POST ${VERIFY_PATH}`]);
 });
 row(R["K52-UI-018"], async (page) => {
   await mockApi(page);
@@ -372,7 +374,7 @@ row(R["K52-UI-019"], async (page) => {
   await page.getByRole("button", { name: "次へ（メールを確かめる）" }).click();
   // 期限切れのリンクの手がかりをタブに覚えていると、ここで確定の口をもう一度呼んで「期限が切れました」に戻ってしまう
   await expect(page.getByRole("heading", { level: 1, name: "確認メールを送りました" })).toBeVisible();
-  expect(m.verifies, "確定の口は最初の 1 回だけ（覚えた手がかりで呼び直さない）").toHaveLength(1);
+  await expect.poll(() => m.verifies, "確定の口は最初の 1 回だけ（覚えた手がかりで呼び直さない）").toHaveLength(1);
   expect(
     await page.evaluate(() => JSON.stringify(Object.keys(window.sessionStorage))),
     "期限切れの手がかりはタブに残さない",

@@ -374,7 +374,7 @@ test("K255-UI-015 待つ：「送り直す」は灰の線（1px #DDE2E9）・白
   expect(await btn.evaluate((e) => getComputedStyle(e).color)).toBe(INK);
   await btn.click();
   await expect(page.getByText("もう一度送りました")).toBeVisible();
-  expect(m.resends).toEqual([TOKEN]);
+  await expect.poll(() => m.resends).toEqual([TOKEN]);
 });
 
 test("K255-UI-016 待つの読み込み（D-144.8）：枠と見出し「確認メールを送りました」が先に出て、「読み込んでいます…」は 2.9 秒では出ず 3 秒を過ぎて出る（真っ白・空の箱にしない）", async ({

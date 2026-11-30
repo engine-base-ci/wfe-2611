@@ -145,7 +145,9 @@ row(R["K51-UI-002"], async (page) => {
   const m = await mockApi(page);
   await submitToWaiting(page);
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]).toMatchObject({ email: EMAIL, name: "高本 聖斗", company_name: "株式会社テスト", password: PW });
+  await expect
+    .poll(() => m.creates[0])
+    .toMatchObject({ email: EMAIL, name: "高本 聖斗", company_name: "株式会社テスト", password: PW });
   await expect(page.getByText(EMAIL)).toBeVisible();
   await expect(page.getByText(/30\s*分以内に.*リンクを押/)).toBeVisible();
   // 確定はメールのリンク。6 けたのコードを入れる欄は無い（D-128.142）
@@ -211,8 +213,8 @@ row(R["K51-UI-008"], async (page) => {
   await fill(page, { company: "" });
   await next(page).click();
   await expect(waiting(page)).toBeVisible();
-  expect(m.creates).toHaveLength(1);
-  expect(m.creates[0]!["company_name"] ?? "").toBe("");
+  await expect.poll(() => m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates[0]?.["company_name"] ?? "").toBe("");
 });
 
 // ---- 行き先 ----
@@ -293,7 +295,7 @@ row(R["K51-UI-017"], async (page) => {
   await expect(waiting(page)).toBeVisible();
   await page.getByRole("button", { name: "送り直す" }).click();
   await expect.poll(() => m.resends.length).toBe(1);
-  expect(m.creates).toHaveLength(1); // 登録の口は最初の 1 回だけ（二重にならない）
+  await expect.poll(() => m.creates).toHaveLength(1); // 登録の口は最初の 1 回だけ（二重にならない）
   await expect.poll(() => m.statuses.length, "再読み込みで状態の口を引く").toBeGreaterThan(0);
   expectLookedUpByToken(m); // 再読み込みの後も、印で引く（メールでは引かない）
 });
@@ -335,7 +337,7 @@ row(R["K51-UI-020"], async (page) => {
     .catch(() => undefined); // 押せない形になっていてもよい
   release();
   await expect(waiting(page)).toBeVisible();
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates).toHaveLength(1);
 });
 row(R["K51-UI-021"], async (page) => {
   const m = await mockApi(page);
@@ -350,7 +352,7 @@ row(R["K51-UI-021"], async (page) => {
   await expect(field(page, "名前")).toHaveValue("高本 聖斗");
   await expect(field(page, "会社・チームの名前")).toHaveValue("株式会社テスト");
   await expect(field(page, "パスワード")).toHaveValue(""); // パスワードは残さない
-  expect(m.creates).toHaveLength(1); // 勝手に送り直さない
+  await expect.poll(() => m.creates).toHaveLength(1); // 勝手に送り直さない
 });
 
 // ---- 守り・失敗 ----
@@ -375,7 +377,7 @@ row(R["K51-UI-023"], async (page) => {
   await fill(page, { name: evil });
   await next(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(m.creates[0]!["name"]).toBe(evil);
+  await expect.poll(() => m.creates[0]?.["name"]).toBe(evil);
   await expect(page.locator('img[src="x"]')).toHaveCount(0);
   expect(dialog).toBe(false);
 });
@@ -395,6 +397,8 @@ row(R["K51-UI-025"], async (page) => {
   await fill(page, { email: "　ＡＢＣ＠Example.COM " });
   await next(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(String(m.creates[0]!["email"]).normalize("NFKC").trim().toLowerCase()).toBe("abc@example.com");
+  await expect
+    .poll(() => String(m.creates[0]?.["email"]).normalize("NFKC").trim().toLowerCase())
+    .toBe("abc@example.com");
   await expect(waiting(page)).toBeVisible();
 });

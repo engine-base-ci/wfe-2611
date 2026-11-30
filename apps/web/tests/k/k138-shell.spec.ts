@@ -454,7 +454,7 @@ test("K138-SH-013 自分のメニュー：名前「高本」・「準備中」�
   expect(await menu.innerText()).not.toContain("準備中");
   await menu.getByRole("menuitem", { name: "ログアウト" }).click();
   await expectArrived(page, /\/login/);
-  expect(m.signOuts).toBeGreaterThan(0);
+  await expect.poll(() => m.signOuts).toBeGreaterThan(0);
 });
 
 test("K138-SH-014 幅 375：左のメニューは見えず、下のタブが チケット・承認（2）・＋・AI・メニュー の順で絵の線がキャンバス MobileList と同じ。＋で /tickets?new=1", async ({

@@ -161,9 +161,9 @@ row(R["K53-UI-003"], async (page) => {
   m.on.other = () => ({ status: 200, body: { data: [] } }); // 同意の後はふつうの口が通る
   await agree(page);
   await expectArrived(page, /\/tickets\/abc$/);
-  expect(m.consents).toEqual([
-    { agree: true, terms_version_id: idOf(V2, "terms"), privacy_version_id: idOf(V2, "privacy") },
-  ]);
+  await expect
+    .poll(() => m.consents)
+    .toEqual([{ agree: true, terms_version_id: idOf(V2, "terms"), privacy_version_id: idOf(V2, "privacy") }]);
   expect(JSON.stringify(m.consents), "特商法の版は送らない").not.toContain(idOf(V2, "tokushoho"));
 });
 row(R["K53-UI-004"], async (page) => {
@@ -243,7 +243,7 @@ row(R["K53-UI-010"], async (page) => {
   await page.goto("/tickets/abc");
   await expect(page).toHaveURL(/\/login\?step=terms&next=%2Ftickets%2Fabc$/);
   await expect(box(page)).toBeVisible();
-  expect(m.consents, "1 回目は 401 で、何も残っていない").toHaveLength(1);
+  await expect.poll(() => m.consents, "1 回目は 401 で、何も残っていない").toHaveLength(1);
 });
 row(R["K53-UI-011"], async (page) => {
   const m = await mockApi(page);
@@ -296,7 +296,7 @@ row(R["K53-UI-012"], async (page, info) => {
         hosts.filter((h) => h.includes("evil.example")),
         `${JSON.stringify(next)} で外へ要求しない`,
       ).toEqual([]);
-      expect(m.consents, JSON.stringify(next)).toHaveLength(1);
+      await expect.poll(() => m.consents, JSON.stringify(next)).toHaveLength(1);
     } finally {
       await p.close();
     }
@@ -347,7 +347,7 @@ row(R["K53-UI-015"], async (page) => {
   m.on.other = () => ({ status: 200, body: { data: [] } });
   release();
   await expectArrived(page, /\/tickets\/abc$/);
-  expect(m.consents).toHaveLength(1);
+  await expect.poll(() => m.consents).toHaveLength(1);
 });
 row(R["K53-UI-016"], async (page) => {
   // 閉じるのは別に開いたタブ（first）。row() が最後に証拠を撮る page は閉じずに残し、開き直した側として使う
@@ -404,7 +404,7 @@ row(R["K53-UI-019"], async (page) => {
     "href",
     V2[1]!.url,
   );
-  expect(m.currents, "登録の画面は今の版の口で版を取る").toBeGreaterThan(0);
+  await expect.poll(() => m.currents, "登録の画面は今の版の口で版を取る").toBeGreaterThan(0);
 });
 row(R["K53-UI-020"], async (page) => {
   await mockApi(page);

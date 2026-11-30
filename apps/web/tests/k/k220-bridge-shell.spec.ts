@@ -292,7 +292,7 @@ test("K220-UI-010 外枠の口は 1 画面で 1 回（getShell・K-466）：自�
   await open(page);
   await expect(page.getByRole("navigation", { name: "メニュー", exact: true })).toContainText("PC つながっている");
   await expect.poll(() => m.reads["/api/v1/shell"] ?? 0).toBeGreaterThanOrEqual(1);
-  expect(m.reads["/api/v1/shell"]).toBe(1);
+  await expect.poll(() => m.reads["/api/v1/shell"]).toBe(1);
   expect(m.reads["/api/auth-ext/me"] ?? 0).toBe(0);
   expect(m.reads["/api/v1/approvals/queue"] ?? 0).toBe(0);
 });
@@ -420,7 +420,7 @@ test("K220-UI-016 この画面で PC がつながったら（待っている →
   await expect(nav).not.toContainText("PC つながっている");
   await page.clock.fastForward(6_000);
   await expect(nav).toContainText("PC つながっている");
-  expect(m.reads["/api/v1/shell"]).toBe(1);
+  await expect.poll(() => m.reads["/api/v1/shell"]).toBe(1);
 });
 
 test("K220-UI-017 PC の一覧の口が 403（権限なし）：外枠の中に「この画面を見る権限がありません」が出る（外枠の外に出さない）", async ({

@@ -145,9 +145,9 @@ test("K224-UI-015 作ったことを知らせる人：名前で絞り込む欄�
   await filter.press("Enter");
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expectArrived(page, /\/tickets\/[0-9a-f-]+$/);
-  expect(m.creates).toHaveLength(1); // Enter で 1 回作っていれば 2 回になる（または「作る」を押す前に画面が移る）
-  expect(m.creates[0]!["notify_member_ids"]).toEqual([BOSS]);
-  expect(m.creates[0]!["assignee_member_id"]).toBe(ME);
+  await expect.poll(() => m.creates).toHaveLength(1); // Enter で 1 回作っていれば 2 回になる（または「作る」を押す前に画面が移る）
+  await expect.poll(() => m.creates[0]?.["notify_member_ids"]).toEqual([BOSS]);
+  await expect.poll(() => m.creates[0]?.["assignee_member_id"]).toBe(ME);
 });
 
 test("K224-UI-024 ファイルを置く枠：在るが使えない。ファイルを落としても・「ファイルを選ぶ」を押しても付かず、何も送られない（D-145.7）", async ({
