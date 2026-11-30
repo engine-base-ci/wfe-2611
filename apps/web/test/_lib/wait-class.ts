@@ -139,6 +139,35 @@ export function countPoll(text: string): number {
   return statements(text).reduce((n, s) => n + [...s.text.matchAll(COUNT_POLL)].length, 0);
 }
 
+/** ① の広げた形：作り物の口の記録（<名前>.calls・<名前>.bodies）を poll せずに読み、1 件以上・中身を期待する文（K-1384 のレビュー）。
+ *  外す：0 件・空の並びと比べる形・not（呼ばない）・すぐ前 2 文に口の答えを待つ確かめ（expect.poll・waitForResponse・waitForRequest・toPass）がある形 */
+const RECORD = /(?<![.\w])expect\(\s*\w+(?:\.\w+)*\.(?:calls|bodies)\b/;
+const RECORD_MATCH =
+  /\)\.(not\.)?(toEqual|toStrictEqual|toHaveLength|toBe|toMatchObject|toContain|toContainEqual|toBeGreaterThan|toBeGreaterThanOrEqual|toBeTruthy|toBeDefined)\((.*)$/;
+const ARRIVAL_WAIT = /expect\.poll|waitForResponse|waitForRequest|toPass\(/;
+/** 作り物の口の記録でない <名前>.calls を読む spec（apps/web/tests からの道 → 訳） */
+export const NOT_MOCK_RECORDS: Record<string, string> = {
+  "k/k466-shell-badges.spec.ts":
+    "detail.calls は速さの台帳（JSON のファイル）の読みで、作り物の口の記録ではない（試験の本体は async でない）",
+};
+export function recordNow(text: string, file = ""): number[] {
+  if (file in NOT_MOCK_RECORDS) return [];
+  const st = statements(text);
+  return st.flatMap((s, k) => {
+    if (s.text.includes("expect.poll") || !RECORD.test(s.text)) return [];
+    const m = RECORD_MATCH.exec(s.text);
+    if (!m || m[1]) return [];
+    const arg = m[3]!.trim();
+    if ((m[2] === "toEqual" || m[2] === "toStrictEqual") && /^\[\s*\]\)/.test(arg)) return [];
+    if ((m[2] === "toHaveLength" || m[2] === "toBe") && /^0\)/.test(arg)) return [];
+    const prev = st
+      .slice(Math.max(0, k - 2), k)
+      .map((x) => x.text)
+      .join(" ");
+    return ARRIVAL_WAIT.test(prev) ? [] : [s.line];
+  });
+}
+
 /** ⑥ 移った先が自分で別の道へ移す頁の家族：家族の道で URL を待つファイルが持つ印（その頁が読む口を作り物で返す・注釈の外の字で見る） */
 export const FAMILIES: Record<string, (code: string) => boolean> = {
   // 運営の外枠（features/F12/ops/ops-frame.tsx ほか）は外枠の口 GET /api/v1/ops/shell が 403 なら /ops/login へ移す（K-1376）。印は次のどれか：
@@ -150,7 +179,7 @@ export const FAMILIES: Record<string, (code: string) => boolean> = {
     /\.route\(\s*[^,]*?ops\\?\/\(?shell/.test(code) ||
     /\.route\(\s*(?:\/\\\/api\\\/\/|["'`]\*\*\/api\/\*\*["'`])\s*,/.test(code),
 };
-const URL_WAIT = /(?:toHaveURL|waitForURL)\(/;
+const URL_WAIT = /(?:toHaveURL|waitForURL|expectArrived)\(/;
 
 /** ⑥：ファイルの中で家族の道（/<家族>/login 以外）を URL で待つ文（改行した待ちも 1 文）と、そのファイルが印を持つか */
 export function familyWaits(text: string): { family: string; lines: number[]; marked: boolean }[] {

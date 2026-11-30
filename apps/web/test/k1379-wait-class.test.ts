@@ -1,17 +1,20 @@
 // K-1379「画面の試験の待ち方（類 ① と ⑥）を木の全部で字で止める」の試験（K-1378 の子・字を読むだけ・ブラウザなし）。
-// テストの名前の頭の行 ID（K1379-WT-…・親 K-1378 の番号）は 11_tickets/K-1379.md の表のマスに 1 対 1 で結ぶ。字を読む道具は ./_lib/wait-class.ts。
+// テストの名前の頭の行 ID（K1379-WT-…）は 11_tickets/K-1379.md の表のマスに 1 対 1 で結ぶ。字を読む道具は ./_lib/wait-class.ts。
 // WT-001 は木の全部を見るので、兄弟の葉 K-1380〜K-1384（受け持ちのファイルの直し）が段の枝にそろって緑になる。
 // テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { readFileSync } from "node:fs";
+import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   APP_DIRS,
   FAMILIES,
+  TESTS,
   allSpecs,
   countNow,
   countPoll,
   familiesInApp,
   familyWaits,
+  recordNow,
   rel,
   walk,
 } from "./_lib/wait-class";
@@ -133,5 +136,34 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       "portal",
       "ops",
     ]);
+  });
+
+  it("K1379-WT-006 本物の木：作り物の口の記録（.calls・.bodies）を poll せずに読み、1 件以上・中身を期待する文が 0（口の答えを待った直後・0 件・呼ばないは外す・台帳の読みは NOT_MOCK_RECORDS）", () => {
+    const bad = specs.flatMap((p) =>
+      recordNow(readFileSync(p, "utf8"), relative(TESTS, p)).map((l) => `${rel(p)}:${l}`),
+    );
+    expect(bad, "poll せずに口の記録を読んで 1 件以上を期待する所").toEqual([]);
+  });
+
+  it("K1379-WT-007 作りもの：記録の赤の形（filter(...).toEqual([1 件])・toHaveLength(1)・calls[0]!.body・map・length の toBe(1)・bodies）は数え、0 件・空・not・待った直後・poll は数えない", () => {
+    const red = [
+      'expect(mk.calls.filter((c) => c.op === "resume")).toEqual([{ op: "resume" }]);',
+      "expect(s.calls).toHaveLength(1);",
+      "expect(r.calls[0]!.body).toEqual({ a: 1 });",
+      'expect(mk.calls.map((c) => c.op)).toEqual(["me"]);',
+      'expect(m.calls.filter((c) => c === "POST x").length).toBe(1);',
+      'expect(m.bodies.create).toEqual([{ title: "x" }]);',
+    ];
+    const green = [
+      "expect(s.calls).toHaveLength(0);",
+      "expect(mk.calls).toEqual([]);",
+      'expect(mk.calls).not.toContain("x");',
+      "await expect.poll(() => s.calls).toHaveLength(1);",
+      "await expect.poll(() => s.calls).toHaveLength(1);\n  expect(s.calls[0]!.version).toBe(3);",
+      'await page.waitForResponse((r) => r.url().endsWith("/x"));\n  expect(s.calls).toHaveLength(1);',
+    ];
+    for (const s of red) expect(recordNow(`test("x", async () => {\n  ${s}\n});`), s).toHaveLength(1);
+    for (const s of green) expect(recordNow(`test("x", async () => {\n  ${s}\n});`), s).toEqual([]);
+    expect(recordNow('expect(detail.calls).toContain("x");', "k/k466-shell-badges.spec.ts"), "台帳の読み").toEqual([]);
   });
 });
