@@ -61,14 +61,14 @@ test("K1385-AR-002 移った先が口の答え（403）ですぐ別の道（/log
   await serve(page, "away-on-403", { status: 403, delayMs: 50 });
   await page.locator("#go").click();
   await expect(expectArrived(page, /\/b$/, { timeout: 3_000 })).rejects.toThrow();
-  await expect(page).toHaveURL(/\/login$/);
+  await expectArrived(page, /\/login$/);
 });
 
 test("K1385-AR-003 移った先が口と関わりなく少し後に別の道（/c）へ移す：expectArrived は赤", async ({ page }) => {
   await serve(page, "away-soon", { status: 200 });
   await page.locator("#go").click();
   await expect(expectArrived(page, /\/b$/, { timeout: 3_000 })).rejects.toThrow();
-  await expect(page).toHaveURL(/\/c$/);
+  await expectArrived(page, /\/c$/);
 });
 
 test("K1385-AR-004 移った先が描いた後に読む口の答えが遅い（600ms）：expectArrived は答えが着いてから返り、留まれば通る", async ({
@@ -92,7 +92,7 @@ test("K1385-AR-005 移った先が描いた後に読む口が 600ms 後に 403 �
   await serve(page, "load-b", { status: 403, delayMs: 600 });
   await page.locator("#go").click();
   await expect(expectArrived(page, /\/b$/, { timeout: 5_000 })).rejects.toThrow();
-  await expect(page).toHaveURL(/\/login$/);
+  await expectArrived(page, /\/login$/);
 });
 
 test("K1385-AR-006 移った先の口が答えないまま（hold と同じ）で留まる：答え待ちの上限（BUSY_CAP_MS）の後に、移りだけで落ち着いたと見て通る", async ({
@@ -101,5 +101,14 @@ test("K1385-AR-006 移った先の口が答えないまま（hold と同じ）�
   await serve(page, "load-b", { status: 200, never: true });
   await page.locator("#go").click();
   await expectArrived(page, /\/b$/, { timeout: 5_000 });
+  await expect(page.locator("#where")).toHaveText("b");
+});
+
+test("K1385-AR-007 渡した timeout が答え待ちの上限より短い（1 秒）：移った先の口が答えないまま留まっても、落ち着くまでの待ちは上限＋落ち着く間まで延び、時間切れにならずに通る", async ({
+  page,
+}) => {
+  await serve(page, "load-b", { status: 200, never: true });
+  await page.locator("#go").click();
+  await expectArrived(page, /\/b$/, { timeout: 1_000 });
   await expect(page.locator("#where")).toHaveText("b");
 });

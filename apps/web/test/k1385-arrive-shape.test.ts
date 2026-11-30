@@ -4,39 +4,50 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { arrivedCount, clickThenUrl } from "./_lib/arrive-shape";
+import { RAW_AFTER_NON_GOTO, arrivedCount, rawUrl } from "./_lib/arrive-shape";
 import { allSpecs, rel } from "./_lib/wait-class";
 
-describe("K-1385 押した直後の URL の確かめ", () => {
-  it("K1385-SH-001 本物の木：apps/web/tests の spec に、押した直後の生の toHaveURL が 0（expectArrived が 230 以上・読んだ spec 300 本以上）", () => {
+describe("K-1385 押した後・移った後の URL の確かめ（1 つの決まり）", () => {
+  it("K1385-SH-001 本物の木：apps/web/tests の spec に、goto の直後でない生の toHaveURL が 0（expectArrived が 400 以上・読んだ spec 300 本以上）", () => {
     const specs = allSpecs();
-    const bad = specs.flatMap((p) => clickThenUrl(readFileSync(p, "utf8")).map((l) => `${rel(p)}:${l}`));
+    const bad = specs.flatMap((p) => rawUrl(readFileSync(p, "utf8")).map((l) => `${rel(p)}:${l}`));
     const arrived = specs.reduce((n, p) => n + arrivedCount(readFileSync(p, "utf8")), 0);
     expect(specs.length, "読んだ spec の数").toBeGreaterThanOrEqual(300);
-    expect(arrived, "expectArrived で確かめる所").toBeGreaterThanOrEqual(230);
-    expect(bad, "押した直後の生の toHaveURL").toEqual([]);
+    expect(arrived, "expectArrived で確かめる所").toBeGreaterThanOrEqual(400);
+    expect(bad, "goto の直後でない生の toHaveURL").toEqual([]);
   });
 
-  it("K1385-SH-002 作りもの：押した直後（click・press・release()・間に注釈の行・文つき・b.page）の生の toHaveURL は赤、expectArrived・not.toHaveURL・間に別の文・注釈の中は数えない", () => {
+  it("K1385-SH-002 作りもの：goto の直後でない生の toHaveURL（押す・打つ・手伝いの関数・答えを放す・時計・戻る・読み直し・画面の確かめの後・文つき・b.page）は赤、goto の直後・not.toHaveURL・expectArrived・注釈の中は数えない", () => {
+    const url = "await expect(page).toHaveURL(/\\/b$/);";
     const red = [
-      "await a.click();\n  await expect(page).toHaveURL(/\\/b$/);",
-      'await page.getByRole("link", { name: "x" }).click();\n  await expect(tab).toHaveURL(/x/);',
-      'await box.press("Enter");\n  await expect(page).toHaveURL(/\\/b$/);',
-      "release();\n  await expect(page).toHaveURL(/\\/b$/);",
-      'await a.click();\n  await expect(page, "移った先").toHaveURL(/\\/b$/);',
-      "await a.click();\n  await expect(b.page).toHaveURL(/\\/b$/);",
-      "await a.click(); // 押す\n  await expect(page).toHaveURL(/\\/b$/);",
+      "await a.click();",
+      'await page.keyboard.type("x");',
+      "await agree(page);",
+      "m.hold.open();",
+      "await page.clock.resume();",
+      "await page.goBack();",
+      "await page.reload();",
+      "await expect(box).toBeVisible();",
+      'await expect.poll(() => mk.count("a")).toBe(1);',
     ];
-    const redNote = "await a.click();\n  // 移る\n  await expect(page).toHaveURL(/\\/b$/);";
+    for (const prev of red) expect(rawUrl(`test("x", async () => {\n  ${prev}\n  ${url}\n});`), prev).toEqual([3]);
+    expect(rawUrl('await a.click();\nawait expect(page, "移った先").toHaveURL(/x/);'), "文つき").toEqual([2]);
+    expect(rawUrl("await a.click();\nawait expect(b.page).toHaveURL(/x/);"), "b.page").toEqual([2]);
+    expect(rawUrl("await a.click();\nawait expect(page).toHaveURL(\n  /x/,\n);"), "折れた形").toEqual([2]);
     const green = [
-      "await a.click();\n  await expectArrived(page, /\\/b$/);",
+      `await page.goto("/a");\n  ${url}`,
+      `await page.goto(\n    "/a",\n  );\n  ${url}`,
       "await a.click();\n  await expect(page).not.toHaveURL(/\\/b$/);",
-      "await a.click();\n  await expect(box).toBeVisible();\n  await expect(page).toHaveURL(/\\/b$/);",
-      "/* await a.click();\n  await expect(page).toHaveURL(/\\/b$/); */",
+      "await a.click();\n  await expectArrived(page, /\\/b$/);",
+      `await a.click();\n  // ${url}`,
+      `/* await a.click();\n  ${url} */`,
     ];
-    for (const s of red) expect(clickThenUrl(`test("x", async () => {\n  ${s}\n});`), s).toEqual([3]);
-    expect(clickThenUrl(`test("x", async () => {\n  ${redNote}\n});`), "間に注釈の行").toEqual([4]);
-    for (const s of green) expect(clickThenUrl(`test("x", async () => {\n  ${s}\n});`), s).toEqual([]);
+    for (const s of green) expect(rawUrl(`test("x", async () => {\n  ${s}\n});`), s).toEqual([]);
     expect(arrivedCount(green.join("\n"))).toBe(1);
+    // PM に返す cut.shapes の rx も同じ形を当てる（生の字のまま・前の行に .goto( が無い）
+    const n = (t: string) => [...t.matchAll(RAW_AFTER_NON_GOTO)].length;
+    expect(n(`await a.click();\n  ${url}`)).toBe(1);
+    expect(n(`await page.goto("/a");\n  ${url}`)).toBe(0);
+    expect(n("await a.click();\n  await expect(page).not.toHaveURL(/x/);")).toBe(0);
   });
 });

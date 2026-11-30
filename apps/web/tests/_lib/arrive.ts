@@ -13,6 +13,9 @@ export const QUIET_MS = 400;
 /** 口の答え待ちを待つ上限（ミリ秒）。これより長く答えない頼み（試験が答えを止めている hold・長く開いたままの口）は、待ちから外して主の枠の移りだけを見る */
 export const BUSY_CAP_MS = 2_000;
 type Url = string | RegExp | ((url: URL) => boolean);
+/** 落ち着くのを待つ上限：渡された timeout が答え待ちの上限＋落ち着く間より短くても、その分は待つ（短い timeout で答えない口の頁が時間切れの赤にならない） */
+export const settleTimeout = (t: number | undefined): number | undefined =>
+  t === undefined ? undefined : Math.max(t, BUSY_CAP_MS + QUIET_MS + 1_000);
 
 /** 押した後、移った先 url に着いて落ち着いたことを確かめる。timeout は URL が合うまでと落ち着くまでの、それぞれの上限。message は URL の確かめの文 */
 export async function expectArrived(
@@ -55,7 +58,11 @@ export async function expectArrived(
       return now - at >= BUSY_CAP_MS;
     };
     await expect
-      .poll(settled, { timeout: wait.timeout, intervals: [100], message: "移った先の口の答えと移りが落ち着く" })
+      .poll(settled, {
+        timeout: settleTimeout(wait.timeout),
+        intervals: [100],
+        message: "移った先の口の答えと移りが落ち着く",
+      })
       .toBe(true);
     await expect(page, message ?? "落ち着いた後も移った先にいる（一瞬だけの道でない）").toHaveURL(url, {
       timeout: 1_000,
