@@ -7,6 +7,7 @@ import { signupViaApi, viewerViaApi } from "../_lib/api";
 import { ID, MOCK_BASE, WS_NAME, openAt, overflowX } from "./f10-kit";
 import { DELETED, ENTRIES, LOG_PAIRS, MORE, auditBody, entry, err, jst, mockOps } from "./f10-ops-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const SEC = 'section[aria-labelledby="log-title"]';
 const SEARCH = "記録をことばで探す";
@@ -281,7 +282,7 @@ test("K825-UI-018 URL を開き直しても同じ絞り（TP-LIST-03）：?kind=
   const mk = await mockOps(page, { entries: ENTRIES });
   await openAt(page, owner.token, "/audit");
   await chip(page, "権限が変わった").click();
-  await expect(page).toHaveURL(/kind=perm/);
+  await expectArrived(page, /kind=perm/);
   await page.goBack();
   await expect(page).not.toHaveURL(/kind=/);
   await page.goto("/audit?kind=perm&q=鈴木");

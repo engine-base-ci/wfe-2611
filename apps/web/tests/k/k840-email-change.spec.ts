@@ -8,6 +8,7 @@ import { signupViaApi } from "../_lib/api";
 import { MOCK_BASE, WS_NAME, openAt, overflowX, passStepUp, stepDlg } from "./f10-kit";
 import { ME_PAIRS, err, fpair, me, mockOps, ok } from "./f10-ops-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/account";
 const CONFIRM = "/account/email-confirm?token=tok-1";
@@ -420,7 +421,7 @@ test("K840-UI-023 変わったあと［自分の設定へ戻る］：/account �
   await mockOps(page, { me: PENDING });
   await openAt(page, owner.token, CONFIRM);
   await page.getByRole("link", { name: "自分の設定へ戻る", exact: true }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expectArrived(page, /\/account$/);
   await expect(mailRow(page)).toContainText(NEW);
   await expect(mailRow(page)).not.toContainText("確かめ待ち");
 });
