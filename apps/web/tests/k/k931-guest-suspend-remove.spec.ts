@@ -348,7 +348,7 @@ test("K931-UI-005 本人確認の取り直し：止める口が 403 STEP_UP_REQU
   await passStepUp(page);
   await expect(toast(page, "山田 花子 を一時的に止めました")).toBeVisible();
   await expect.poll(() => mk.count("stepUp")).toBe(1);
-  expect(mk.calls.filter((c) => c.op === "suspend").map((c) => c.body)).toEqual([{}, {}]);
+  await expect.poll(() => mk.calls.filter((c) => c.op === "suspend").map((c) => c.body)).toEqual([{}, {}]);
   mk.queue.remove = [err(403, "STEP_UP_REQUIRED", "step_up")];
   await menu(page, "鈴木 健太", "外す");
   await go(page, "本人確認して外す").click();
