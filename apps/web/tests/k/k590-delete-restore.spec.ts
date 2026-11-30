@@ -40,6 +40,7 @@ import {
 import { ROOT, countWrites, overflowX } from "./kit";
 import { table } from "./list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const ERRORS = JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
   errors: { id: string; message: string }[];
@@ -320,7 +321,7 @@ test("K590-UI-011 再取得：消した後にそのチケットを開き直す�
   await openDetail(page, d);
   await openConfirm(page);
   await goBtn(page).click();
-  await expect(page).toHaveURL(/\/tickets(\?|$)/);
+  await expectArrived(page, /\/tickets(\?|$)/);
   const res = await page.goto(`/tickets/${TICKET}`);
   expect(res?.status()).toBe(200);
   await expect(page.getByText(firstSentence("E-PAGE-001")).first()).toBeVisible();
@@ -599,7 +600,7 @@ test("K590-UI-024 口の数（速さ）：詳細を開いて「…」を開い�
   await expect(dlg(page)).toBeVisible();
   expect(d.previews).toBe(1);
   await goBtn(page).click();
-  await expect(page).toHaveURL(/\/tickets(\?|$)/);
+  await expectArrived(page, /\/tickets(\?|$)/);
   expect(d.deletes.length).toBe(1);
   expect(d.ticketReads).toBe(1);
   expect(d.restores).toEqual([]);

@@ -33,6 +33,7 @@ import {
 import { MASTER_3, MASTER_ALL, byName, conflict, field, notFound, optId } from "./items-mock";
 import { matchMock } from "./stage2-match";
 import { shellData } from "./shell-answer";
+import { expectArrived } from "../_lib/arrive";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const ERRORS = (
@@ -512,7 +513,7 @@ test("K442-UI-020 口の他の断り：422（題名の欄つき）は題名の�
   await expect(bodyBox(page)).toContainText("残る本文");
   m.createReplies.push(R(401, { error: "unauthenticated", code: "UNAUTHENTICATED" }));
   await make(page).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Ftickets%3Fnew%3D1$/);
+  await expectArrived(page, /\/login\?next=%2Ftickets%3Fnew%3D1$/);
 });
 
 test("K442-UI-021 グループ：書けるグループが 1 つなら欄を出さず、そのグループで作る（scope_id）。2 つ以上なら種別の左に選ぶ欄が出る", async ({

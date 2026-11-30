@@ -14,6 +14,7 @@ import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 // 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
 import { K375_WEB_TOKEN } from "../../test/_fake/secrets";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -234,7 +235,7 @@ test("K375-UI-008 受け取りの口が 401（ログインが切れた）：入�
   m.download = { status: 401, code: "UNAUTHENTICATED" };
   await open(page);
   await btn(page, "mac").click();
-  await expect(page).toHaveURL(/\/login\?next=%2Fsetup%2Fbridge$/);
+  await expectArrived(page, /\/login\?next=%2Fsetup%2Fbridge$/);
 });
 
 test("K375-UI-009 2 回押し：答えを待つ間（口を止めている）は 2 つのボタンとも押せない。もう 1 つ押しても口は 1 回のまま。答えが来たら押せて知らせ", async ({

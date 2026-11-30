@@ -17,6 +17,7 @@ import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 import { replyGate } from "./reply-gate";
 import { reloginOn, seedTokenOnce } from "./seed-token";
 import { shellData } from "./shell-answer";
+import { expectArrived } from "../_lib/arrive";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const ERRORS = (
@@ -723,7 +724,7 @@ test("K319-UI-021 付けるまで進めない → パスキー／2 段階で付�
   await open(page, 1440, `/mfa-setup?next=${encodeURIComponent("/tickets")}`, true);
   await choice(page, "パスキーを付ける").click();
   await page.getByRole("dialog", { name: "パスキーを足す" }).getByRole("button", { name: "足す", exact: true }).click();
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
   expect(m.regVerify).toBe(1);
 
   await page.evaluate(() => window.localStorage.removeItem("kaname.token"));
@@ -793,7 +794,7 @@ test("K319-UI-024 付けるまで進めないの「ログアウト」：signOut 
   await expect(page.locator(`${BOX} h1`)).toHaveText("入り方を 1 つ足してください");
   const reads = m.reads;
   await page.locator(BOX).getByRole("button", { name: "ログアウト", exact: true }).click();
-  await expect(page).toHaveURL(/\/login(\?|$)/);
+  await expectArrived(page, /\/login(\?|$)/);
   expect(m.signOuts).toBe(1);
   expect(m.reads).toBe(reads);
   expect(m.starts).toHaveLength(0);

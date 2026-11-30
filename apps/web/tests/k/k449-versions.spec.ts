@@ -48,6 +48,7 @@ import {
   type VerRow,
 } from "./versions-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -99,7 +100,7 @@ test("K449-UI-001 入口：頁を直に開く（再読み込み・ブックマ�
   expect(m.lists).toHaveLength(1);
   expect(m.itemLists).toHaveLength(0);
   await back.click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET}$`));
+  await expectArrived(page, new RegExp(`/tickets/${TICKET}$`));
 });
 
 test("K449-UI-002 入口の実在：頁の道 /tickets/:id/versions が道の一覧と頁のファイルに在り、入口の道を作る versionsHref（features/F4/versions/versions-href.ts）がその道を返す", async () => {
@@ -183,7 +184,7 @@ test("K449-UI-005 入力：比べる元を選び直す。選べるのは先よ�
   // 選んである選択肢には印 ✓ が中に出る（Base UI の ItemIndicator）ので、字は終わりで見る
   await expect(page.getByRole("option")).toHaveText([/版 2 ・ 鈴木 11\/21 10:05$/, /版 1 ・ 高本 11\/21 09:40$/]);
   await page.getByRole("option", { name: OPT_FROM(1), exact: true }).click();
-  await expect(page).toHaveURL(/from=1/);
+  await expectArrived(page, /from=1/);
   await expect(page).toHaveURL(/to=3/);
   await expect(page.getByText("本文：版 1 → 版 3", { exact: true })).toBeVisible();
   await expect.poll(() => m.lists.length).toBe(2);
@@ -219,7 +220,7 @@ test("K449-UI-006 入力：比べる先を選び直す。選べるのは元よ�
     /版 3（いま）・ 高本 11\/21 10:42$/,
   ]);
   await page.getByRole("option", { name: "版 3（いま）・ 高本 11/21 10:42", exact: true }).click();
-  await expect(page).toHaveURL(/to=3/);
+  await expectArrived(page, /to=3/);
   await expect.poll(() => m.lists.length).toBe(2);
   expect(m.lists[1]!.get("from")).toBe("1");
   expect(m.lists[1]!.get("to")).toBe("3");
@@ -233,7 +234,7 @@ test("K449-UI-007 入力：「項目の変更」に切り替えると URL に of
   await openVersions(page);
   await ready(page);
   await pickBtn(page, "項目の変更").click();
-  await expect(page).toHaveURL(/of=items/);
+  await expectArrived(page, /of=items/);
   await expect(page.getByText("項目の変更：版 2 → 版 3", { exact: true })).toBeVisible();
   await expect.poll(() => m.itemLists.length).toBe(1);
   expect(m.itemLists[0]!.get("from")).toBeNull();
@@ -452,7 +453,7 @@ test("K449-UI-016 利用者の状態：戻す口が 401（ログインが切れ�
   await ready(page);
   m.next = [{ status: 401, body: { error: "unauthorized", code: "E-PAGE-005" } }];
   await restoreBtn(page, "本文", 2).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   expect(m.restores).toHaveLength(1);
   expect(m.rows).toHaveLength(3);
 });

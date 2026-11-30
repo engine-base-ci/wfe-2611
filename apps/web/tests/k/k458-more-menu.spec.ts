@@ -15,6 +15,7 @@ import { countWrites, opacityOf } from "./kit";
 import { dupBody, openDetail, setupMore } from "./more-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { WIDTHS, alertWith, failed, msg, overflowX, verItems, versionsUrl } from "./versions-mock";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -192,7 +193,7 @@ test("K458-UI-007 入口：「版と差分を見る」を押すとメニュー�
   const writes = countWrites(page);
   await openMenu(page);
   await item(page, "版と差分を見る").click();
-  await expect(page).toHaveURL(new RegExp(`${versionsUrl()}$`));
+  await expectArrived(page, new RegExp(`${versionsUrl()}$`));
   await expect(versionsHeading(page)).toBeVisible();
   await expect(menu(page)).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);

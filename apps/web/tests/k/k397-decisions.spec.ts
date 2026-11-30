@@ -24,6 +24,7 @@ import {
   type Decision,
 } from "./decisions-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -421,7 +422,7 @@ test("K397-UI-018 手順 S2 の失敗 503・網の切れ・401：503 と網の�
   await textOf(page).fill("もう 1 つ");
   d.failWrite.push({ status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } });
   await sendBtn(page).click();
-  await expect(page).toHaveURL(new RegExp(`/login\\?next=%2Ftickets%2F${TICKET}$`));
+  await expectArrived(page, new RegExp(`/login\\?next=%2Ftickets%2F${TICKET}$`));
 });
 
 test("K397-UI-019 手順 S3 の失敗（人の一覧の口が 503）：決めた人の候補は本人だけ（名前は /me の表示名）・欄の下に文（仮）・本人で送れる", async ({

@@ -24,6 +24,7 @@ import {
 import { stepUntil } from "./kit";
 import { items, mockList, open } from "./list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 /** 時計：2026-11-02 17:30 JST（08:30Z） */
 const NOW = new Date("2026-11-02T08:30:00Z");
@@ -183,7 +184,7 @@ test("K467-UI-004 行（行き先あり）を押すと既読の口（PATCH { rea
   const { n } = await setup(page);
   await openBell(page);
   await rowsOf(panel(page)).nth(1).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET_A}$`));
+  await expectArrived(page, new RegExp(`/tickets/${TICKET_A}$`));
   await expect.poll(() => n.patches.length).toBe(1);
   expect(n.patches[0]).toEqual({ id: NOTICE_IDS[1], body: { read: true } });
   expect([...n.readAt.keys()].sort()).toEqual([NOTICE_IDS[1]!, NOTICE_IDS[3]!, NOTICE_IDS[4]!, NOTICE_IDS[5]!].sort());
@@ -431,7 +432,7 @@ test("K467-UI-013 スマホ（幅 375）：鈴を押すと帯と下のタブの�
   await bell(page).click();
   await chips.nth(1).click();
   await rowsOf(sheet(page)).first().click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET_B}$`));
+  await expectArrived(page, new RegExp(`/tickets/${TICKET_B}$`));
 });
 
 test("K467-UI-022 スマホ（幅 375）の「未読だけ」「人で絞る ▾」：全面にも出て、チェックすると口を unread=true で読み直し未読の 3 行・外すと全部。人を選ぶと actor_member_id で読み直し 1 行・ボタン「鈴木 一郎 ▾」・全員で戻る", async ({
@@ -583,7 +584,7 @@ test("K467-UI-018 すでに読んだ行（行き先あり）を押すと、既�
   const read = rowsOf(panel(page)).nth(3);
   await expect(read).not.toHaveAttribute("data-unread", /./);
   await read.click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET_A}$`));
+  await expectArrived(page, new RegExp(`/tickets/${TICKET_A}$`));
   expect(n.patches).toEqual([]);
   await expect(bell(page)).toHaveAttribute("aria-label", "お知らせ（3 件）");
 });

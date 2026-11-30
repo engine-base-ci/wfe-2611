@@ -11,6 +11,7 @@ import { gate, idOf, open, rowsOf } from "./list-mock";
 import { KIND_QA, ME, SALES, STAGE_DOING, SUZUKI, mockMine, queryOf, type Reply } from "./f7-list-mock";
 import { ACCT, GROUP_SALES, shellData } from "./shell-answer";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -270,7 +271,7 @@ test("K479-UI-006 開き直す（再取得）：保存した後に再読み込�
   await open(page, "/tickets");
   await expect(rowsOf(page)).toHaveCount(3);
   await item(page, "鈴木さん 今週の提案").click();
-  await expect(page).toHaveURL(new RegExp(`view=all`));
+  await expectArrived(page, new RegExp(`view=all`));
   await expect(page).toHaveURL(new RegExp(`scope=${SALES}`));
   await expect(page).toHaveURL(/done=false/);
   await expect(page).toHaveURL(new RegExp(`assignee_id=${SUZUKI}`));
@@ -560,7 +561,7 @@ test("K479-UI-023 中身が読めない保存（filters が決めた形でない
   await open(page, "/tickets");
   await expect(rowsOf(page)).toHaveCount(3);
   await item(page, "壊れた条件").click();
-  await expect(page).toHaveURL(new RegExp(`scope=${SALES}`));
+  await expectArrived(page, new RegExp(`scope=${SALES}`));
   await expect(
     page.getByText("この条件の中身を読めませんでした。絞りなしで開いています", { exact: true }),
   ).toBeVisible();

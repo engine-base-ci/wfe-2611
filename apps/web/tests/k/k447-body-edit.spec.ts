@@ -46,6 +46,7 @@ import {
   typeAtEnd,
 } from "./body-edit-mock";
 import { matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 // 画面の赤い箱。Next の読み上げの部品（next-route-announcer）も role=alert なので外す（k217・k417・k1003 と同じ）
 const alertOf = (page: Page) => page.locator('[role="alert"]:not(#__next-route-announcer__)');
@@ -492,7 +493,7 @@ test("K447-UI-023 口が 401（ログインが切れた）：入り直しへは�
   await expect(editor(page)).toContainText(ADDED);
   expect(s.calls).toHaveLength(1);
   await band.getByRole("button", { name: "ログインし直す", exact: true }).click();
-  await expect(page).toHaveURL(/\/login\?next=/);
+  await expectArrived(page, /\/login\?next=/);
   expect(await page.evaluate((k) => window.localStorage.getItem(k), COPY_KEY)).toBeNull();
 });
 

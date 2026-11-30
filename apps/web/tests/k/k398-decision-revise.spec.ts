@@ -27,6 +27,7 @@ import {
 } from "./decisions-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { SUZU_W, TAKA_W, change, deleted, meta, post as postItem, system, type TimelineItem } from "./thread-mock";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -614,7 +615,7 @@ test("K398-UI-015 手順 S1〜S3 の失敗：403・404 は閉じて知らせ・�
     .fill("やめた");
   d.failWrite.push({ status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } });
   await cancelDialog(page).getByRole("button", { name: "取り消す" }).click();
-  await expect(page).toHaveURL(new RegExp(`/login\\?next=%2Ftickets%2F${TICKET}$`));
+  await expectArrived(page, new RegExp(`/login\\?next=%2Ftickets%2F${TICKET}$`));
 });
 
 test("K398-UI-016 区画の「元：やり取り 11/01 10:20 →」を押す：やり取りのタブが開き、その書き込みが見える所にあり、焦点が移る", async ({

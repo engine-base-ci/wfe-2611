@@ -10,6 +10,7 @@ import { countWrites, expectInert, overflowX, WIDTHS } from "./kit";
 import { gate, idOf, open } from "./list-mock";
 import { SALES, SUZUKI, mockMine, type Reply } from "./f7-list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -266,7 +267,7 @@ test("K480-UI-016 左のメニューのグループの行：概要へのリン�
   await expect(row).toHaveAttribute("title", "営業");
   expect(ov.reads).toBe(0);
   await row.click();
-  await expect(page).toHaveURL(new RegExp(`view=overview.*scope=${SALES}`));
+  await expectArrived(page, new RegExp(`view=overview.*scope=${SALES}`));
   await expect(feed(page)).toBeVisible();
   expect(ov.reads).toBe(1);
   expect(m.listCalls).toHaveLength(0);

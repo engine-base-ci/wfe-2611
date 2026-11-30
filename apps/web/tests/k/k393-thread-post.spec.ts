@@ -34,6 +34,7 @@ import {
   SUZU_W,
   TAKA_W,
 } from "./thread-mock";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -305,7 +306,7 @@ test("K393-UI-007 手順 S1 の失敗（401）：ログインへ移り、書き�
   await openThread(page);
   await box(page).fill("入り直しても残る字");
   await send(page).click();
-  await expect(page).toHaveURL(/\/login\?next=/);
+  await expectArrived(page, /\/login\?next=/);
   expect(await page.evaluate((k) => window.localStorage.getItem(k), DRAFT_KEY)).toContain("入り直しても残る字");
   t.on.post = (b) => ({ status: 201, body: { data: post(TAKA_W, "2025-11-01 11:02", String(b["body"])) } });
   await openThread(page);
@@ -452,7 +453,7 @@ test("K393-UI-014 書きかけ：送るまでその端末に残る（一覧へ�
   await openThread(page);
   await box(page).fill("書きかけの字");
   await page.getByRole("link", { name: "チケット", exact: true }).first().click();
-  await expect(page).toHaveURL(/\/tickets(\?|$)/);
+  await expectArrived(page, /\/tickets(\?|$)/);
   await openThread(page);
   await expect(box(page)).toHaveValue("書きかけの字");
   await page.reload();

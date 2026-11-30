@@ -17,6 +17,7 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 import { shellData } from "./shell-answer";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -711,7 +712,7 @@ test("K318-UI-025 ?add=passkey&next=/tickets は開いた直後に足す小窓�
   await open(page, 1440, `/mfa-setup?add=passkey&next=${encodeURIComponent("/tickets")}`, true);
   await expect(dialog(page).locator(".k-dialog-title")).toHaveText("パスキーを足す");
   await btn(page, DIALOG, "足す").click();
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
   await open(page, 1440, `/mfa-setup?add=passkey&next=${encodeURIComponent("https://evil.example/x")}`, true);
   await btn(page, DIALOG, "足す").click();
   await expect(page.locator(DIALOG)).toHaveCount(0);

@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { AUTH_PAIRS, MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -158,7 +159,7 @@ test("K315-UI-002 札「パスワードを忘れた」「ログインできな�
   for (const name of ["パスワードを忘れた", "ログインできない（ロックされた）"]) {
     await openHelp(page);
     await card(page, name).click();
-    await expect(page).toHaveURL(/\/password-reset$/);
+    await expectArrived(page, /\/password-reset$/);
   }
 });
 
@@ -166,17 +167,17 @@ test("K315-UI-003 札「パスキーの端末や認証アプリをなくした�
   await mockApi(page);
   await openHelp(page);
   await card(page, "パスキーの端末や認証アプリをなくした").click();
-  await expect(page).toHaveURL(/\/login\?step=recover$/);
+  await expectArrived(page, /\/login\?step=recover$/);
 });
 
 test("K315-UI-004 札「確認のメールが届かない」は /signup、「← ログインに戻る」は /login へ移る", async ({ page }) => {
   await mockApi(page);
   await openHelp(page);
   await card(page, "確認のメールが届かない").click();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
   await openHelp(page);
   await page.locator(`${BOX} .k-login-back`).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expectArrived(page, /\/login$/);
 });
 
 test("K315-UI-005 稼働状況がふつう：口は 1 回・「Kaname」と札「ふつう」・障害の行は無い", async ({ page }) => {
@@ -286,7 +287,7 @@ test("K315-UI-012 登録の画面の足元の「困ったとき」は /help を�
     .getByRole("link", { name: "困ったとき", exact: true });
   await expect(help).toHaveAttribute("href", "/help");
   await help.click();
-  await expect(page).toHaveURL(/\/help$/);
+  await expectArrived(page, /\/help$/);
   await expect(page.locator(`${BOX} h1`)).toHaveText("困ったとき");
 });
 
@@ -303,7 +304,7 @@ test("K315-UI-013 確認のリンクの期限切れの足元の「いまの様�
   await expect(status).toHaveAttribute("href", "/help#status");
   expect(await status.getAttribute("aria-disabled")).toBeNull();
   await status.click();
-  await expect(page).toHaveURL(/\/help#status$/);
+  await expectArrived(page, /\/help#status$/);
   await expect(page.locator(`${BOX} h1`)).toHaveText("困ったとき");
 });
 

@@ -42,6 +42,7 @@ import {
   openTicket,
   openTicketSettled,
 } from "../features/F5/approve-complete.harness";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../.."); // apps/web
@@ -341,7 +342,7 @@ test("K572-UI-015 失敗：小窓なしの完了で口が 503（E-PAGE-003）：
   m2.api.on.complete = () => ({ status: 401, body: { error: "unauthorized", code: "E-PAGE-005" } });
   await openTicketSettled(page);
   await completeBtn(page).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
 });
 
 // ---------------------------------------------------------------- 画面

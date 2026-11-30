@@ -34,6 +34,7 @@ import {
   type ReasonKind,
   type StopOptions,
 } from "./stopped-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const ERRORS = JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
   errors: { id: string; message: string }[];
@@ -166,7 +167,7 @@ test("K486-UI-005 種類が無い・知らない値（古い口・K-485 より�
 test("K486-UI-006 「PC をつなぐ」を押すと PC をつなぐ画面（/setup/bridge）へ移る", async ({ page }) => {
   await open(page, { runs: stopped("bridge_outdated", "（内部の文）") });
   await setupLink(page, CONNECT).click();
-  await expect(page).toHaveURL(/\/setup\/bridge$/);
+  await expectArrived(page, /\/setup\/bridge$/);
 });
 
 test("K486-UI-007 自分で直すを押すと確認の小窓（題「自分で直しますか？」・本文・やめる／自分で直す）。開いた時点で口は 0 回。焦点は取り消しの側（やめる）", async ({

@@ -13,6 +13,7 @@ import { TICKET_A, mockSearch, mockShell, type Hit, type SearchMock } from "./f7
 import { stepUntil } from "./kit";
 import { items, mockList, open } from "./list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const CONV = "0193c5a0-0000-7000-8000-00000000c001";
 const TICKET_OLD = "0193c5a0-0000-7000-8000-000000000112";
@@ -180,14 +181,14 @@ test("K471-UI-004 行を押すと開く：チケットの行は /tickets/<id>・
   const m = await setup(page);
   await typeQuery(page, m);
   await hits(panel(page)).first().click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET_A}$`));
+  await expectArrived(page, new RegExp(`/tickets/${TICKET_A}$`));
   await expect(panel(page)).toHaveCount(0);
   await page.goBack();
   await open(page, "/tickets", 1440);
   await settle(page);
   await typeQuery(page, m, QUERY, 2);
   await hits(panel(page)).last().click();
-  await expect(page).toHaveURL(new RegExp(`/ai/chat\\?c=${CONV}$`));
+  await expectArrived(page, new RegExp(`/ai/chat\\?c=${CONV}$`));
   // 結果が無いとき Enter は何もしない
   await page.goto("/tickets");
   await settle(page);

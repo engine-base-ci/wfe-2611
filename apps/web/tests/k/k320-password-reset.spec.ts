@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import { api, pwToggle } from "../_lib/api";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const ERRORS = JSON.parse(readFileSync(join(ROOT, "07_qa/test-specs/errors.json"), "utf8")) as {
@@ -102,7 +103,7 @@ test("K320-UI-001 /password-reset を開く：data-state n・h1「パスワー�
   await expect(emailField(page)).toBeVisible();
   await expect(sendBtn(page)).toBeEnabled();
   await root(page).getByRole("link", { name: "← ログインに戻る" }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expectArrived(page, /\/login$/);
 });
 
 test("K320-UI-002 空・形が違うメール：欄の下に E-VAL-004 の文・aria-invalid。口は 0 回。form は noValidate", async ({
@@ -286,7 +287,7 @@ test("K320-UI-013 12 文字以上でそろえて決める：口に 1 回・done�
   const left = await page.evaluate(() => JSON.stringify({ ...window.sessionStorage }));
   expect(left).not.toContain(TOKEN);
   await root(page).getByRole("link", { name: "ログインする" }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expectArrived(page, /\/login$/);
 });
 
 test("K320-UI-014 別のアカウントでログイン中に決める（getMe が前も後も 200）：済んだに別のアカウントの案内。画面の印はそのまま", async ({

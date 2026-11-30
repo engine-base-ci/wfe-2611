@@ -13,6 +13,7 @@ import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 // 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
 import { K368_WEB_TOKEN } from "../../test/_fake/secrets";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -305,7 +306,7 @@ test("K368-UI-007 ログインが切れた（選ぶ口が 401・確かめる口�
   m.once.check = err(401, "UNAUTHENTICATED");
   await open(page);
   await checkBtn(page).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Fsetup%2Fbridge$/);
+  await expectArrived(page, /\/login\?next=%2Fsetup%2Fbridge$/);
   expect(m.checks).toHaveLength(1);
 });
 

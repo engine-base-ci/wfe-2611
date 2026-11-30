@@ -4,6 +4,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { seedTokenOnce, TOKEN_KEY } from "./seed-token";
+import { expectArrived } from "../_lib/arrive";
 
 const WS = "aaaaaaaa-0000-4000-8000-000000000338";
 const TOKEN = `tok-${WS}`;
@@ -67,7 +68,7 @@ test("K338-UI-001 401 で画面が印を消してログインへ移った後、�
   const check = page.getByRole("dialog", { name: "本人か確かめます" });
   await check.getByLabel("パスワード", { exact: true }).fill(PW);
   await check.getByRole("button", { name: "確かめる" }).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Fmfa-setup$/);
+  await expectArrived(page, /\/login\?next=%2Fmfa-setup$/);
   await page.waitForLoadState("networkidle"); // ログインの画面の口が全部返り終わるまで待つ（移り始めるならこの間に始まる）
   expect(await page.evaluate((k) => window.localStorage.getItem(k), TOKEN_KEY)).toBeNull();
   await expect(page).toHaveURL(/\/login\?next=%2Fmfa-setup$/);

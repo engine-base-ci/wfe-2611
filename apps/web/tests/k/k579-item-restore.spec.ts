@@ -32,6 +32,7 @@ import {
   type DiffRow,
   type PointRow,
 } from "./versions-mock";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -208,7 +209,7 @@ test("K579-UI-008 失敗：戻す物が無い（口が 409・E-ITM-003）：赤�
   await live(restoreBtn(page, "項目の変更", 2));
   await fromBox(page).click();
   await page.getByRole("option", { name: /^版 1 ・/ }).click();
-  await expect(page).toHaveURL(/from=1/);
+  await expectArrived(page, /from=1/);
   await restoreBtn(page, "項目の変更", 1).click();
   await expect(page.getByText(toastDone(1), { exact: true })).toBeVisible();
   expect(r.calls.map((c) => c.body)).toEqual([
@@ -253,7 +254,7 @@ test("K579-UI-010 利用者の状態：戻す口が 401（ログインが切れ�
   await ready(page);
   r.next = [{ status: 401, body: { error: "unauthorized", code: "E-PAGE-005" } }];
   await restoreBtn(page, "項目の変更", 2).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   expect(r.calls).toHaveLength(1);
   expect(m.points).toHaveLength(3);
 });
