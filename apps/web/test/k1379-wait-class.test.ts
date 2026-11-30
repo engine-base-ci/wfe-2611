@@ -295,7 +295,7 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
-  it("K1379-WT-010 作りもの：route の手当ての本体の中の文・手当てに渡す関数（afterWrite）や答えを組む関数の中の文・page.evaluate／localStorage／画面の字／DB の返りを読む関数（sentSpecs・readVals・copyOf など）の呼びとその返りを入れた名前は、作り物の口の記録の読みとして当てない（緑）。同じ記録を手当ての外で読む形・口を作り物にする関数に渡した手順の関数の中・手当ての字と同じ名前の関数の中・記録でない返りを入れた試験の外の本当の記録の読みは当てる（赤）", () => {
+  it("K1379-WT-010 作りもの：route の手当ての本体の中の文・手当てに渡す関数（afterWrite）や答えを組む関数の中の文・page.evaluate／localStorage／画面の字／DB の返りを読む関数（sentSpecs・readVals・copyOf など）の呼びとその返りを入れた名前は、作り物の口の記録の読みとして当てない（緑）。同じ記録を手当ての外で読む形・口を作り物にする関数に渡した手順の関数の中（名前で渡す・その場に書いて並びの引数か手当てで使わない鍵で渡す）・手当ての字と同じ名前の関数の中・記録でない返りを入れた試験の外の本当の記録の読みは当てる（赤）", () => {
     const green = [
       // 手当ての中の文（答えを組む側）・口を作り物にする関数に渡す手当て（afterWrite）の中の文
       'await page.route("**/b", async (route) => {\n    const r = mk.calls.find((c) => c.op === "x");\n    await route.fulfill({ json: r });\n  });',
@@ -307,6 +307,9 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       'const admin = async (sql: string) => (await pg.query(sql)).rows;\n  const ids = await admin("select 1");\n  expect(ids.calls).toEqual([1]);',
     ];
     const red = [
+      // その場に書いた手順の関数（並びの引数・手当てで使わない鍵）の中の読みは外さない
+      'const withMock = async (p: Page, run: () => Promise<void>) => {\n    await p.route("**/e", async (r) => {\n      await r.fulfill({});\n    });\n    await run();\n  };\n  await withMock(page, async () => {\n    expect(mk.calls).toHaveLength(1);\n  });',
+      'const mockY = async (p: Page, o: { run?: () => Promise<void>; afterWrite?: () => void }) => {\n    await p.route("**/f", async (r) => {\n      o.afterWrite?.();\n      await r.fulfill({});\n    });\n    await o.run?.();\n  };\n  await mockY(page, {\n    run: async () => {\n      expect(mk.calls).toHaveLength(1);\n    },\n  });',
       // 手当ての外（試験の本文）で同じ記録を読む・答えを組む関数でない読む関数の呼び
       'await page.route("**/b", async (route) => {\n    await route.fulfill({ json: {} });\n  });\n  expect(mk.calls.find((c) => c.op === "x")).toBeTruthy();',
       'const mockX = async (p: Page, o: { afterWrite?: () => void }) => {\n    await p.route("**/c", async (r) => {\n      o.afterWrite?.();\n      await r.fulfill({});\n    });\n  };\n  await mockX(page, {});\n  expect(mk.calls.at(-1)).toBeTruthy();',

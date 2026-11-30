@@ -314,7 +314,12 @@ const namedIn = (s: string, fns: Fn[]): Fn[] => {
 
 /** 口を作り物にする所の字の範囲：route( の引数と、口を作り物にする関数の呼びの引数（afterWrite などの手当てに渡す関数）と、
  *  そこで呼ぶ・渡す同じファイルの関数の本体（答えを組む関数・3 段まで）。ここの中の文は記録を書く側で、読みではない */
-function handlerSpans(code: string, fns: Fn[], setups: Set<string>): [number, number][] {
+function handlerSpans(
+  code: string,
+  fns: Fn[],
+  setups: Set<string>,
+  handed: Map<string, Set<string>>,
+): [number, number][] {
   const spans: [number, number][] = [];
   const span = (open: number): [number, number] => {
     const close = closeOf(code, open);
@@ -330,15 +335,20 @@ function handlerSpans(code: string, fns: Fn[], setups: Set<string>): [number, nu
           done.add(f.key);
           spans.push([f.from, f.to]);
         }
-  // 口を作り物にする関数の呼びの引数のうち、その場に書いた関数（afterWrite: () => … など手当てに渡す関数）の本体だけ。
-  // ほかの引数（手順の関数の名前など）は外さない
-  const fnLit = new RegExp(String.raw`(?:async\s*)?(?:${PARAMS}|[\w$]+)\s*(?::[^=\n]*?)?=>\s*|function\b[^{]*`, "g");
+  // 口を作り物にする関数の呼びの引数のうち、物の鍵で渡し、その関数の route( の手当ての中で使われる鍵（afterWrite など）の、
+  // その場に書いた関数の本体だけ。手順の関数（名前で渡す・その場に書いても手当てで使わない鍵や並びの引数）は外さない
+  const fnLit = new RegExp(
+    String.raw`([\w$]+)\s*:\s*(?:async\s*)?(?:(?:${PARAMS}|[\w$]+)\s*(?::[^=\n]*?)?=>\s*|function\b[^{]*)`,
+    "g",
+  );
   for (const n of setups)
     if (!n.startsWith("."))
       for (const m of code.matchAll(new RegExp(`(?<![\\w$.]|function\\s)${n.replace(/\$/g, "\\$")}\\s*\\(`, "g"))) {
         const [a, b] = span(m.index! + m[0].length - 1);
         if (fns.some((f) => f.key === n && a >= f.from - 200 && a < f.from)) continue; // 定義の頭の引数は外す
+        const keys = handed.get(n) ?? new Set<string>();
         for (const fm of code.slice(a, b).matchAll(fnLit)) {
+          if (!keys.has(fm[1]!)) continue;
           let i = a + fm.index! + fm[0].length;
           while (/\s/.test(code[i] ?? "")) i++;
           if (code[i] !== "{" && code[i] !== "(") continue;
@@ -407,6 +417,7 @@ export function sourcesOf(file: string, first?: string): string[] {
 }
 
 export type Names = {
+  handed: Map<string, Set<string>>;
   records: Set<string>;
   readers: Set<string>;
   counts: Set<string>;
@@ -450,7 +461,20 @@ export function recordNames(codes: string[]): Names {
       .map((f) => f.key.replace(/^\./, "")),
   );
   for (const n of counters) counts.add(n);
-  return { records, readers, counts, setups, foreign };
+  /** 口を作り物にする関数ごとに、route( の手当ての中で使う鍵の名前（o.afterWrite の afterWrite など）：呼びの引数の物の鍵がこれなら手当てに渡す関数 */
+  const handed = new Map<string, Set<string>>();
+  for (const f of fns)
+    if (setups.has(f.key)) {
+      const keys = new Set<string>();
+      for (const m of f.body.matchAll(/\.route\(/g)) {
+        const open = m.index! + m[0].length - 1;
+        const close = closeOf(f.body, open);
+        for (const k of bare(f.body.slice(open, close < 0 ? undefined : close)).matchAll(/[!?]?\.\s*([\w$]+)/g))
+          keys.add(k[1]!);
+      }
+      handed.set(f.key, keys);
+    }
+  return { records, readers, counts, setups, foreign, handed };
 }
 
 type Ctx = { records: Set<string>; readers: Set<string>; foreignRoots: Set<string>; foreignFns?: Set<string> };
@@ -494,7 +518,8 @@ export function readNow(text: string, file?: string): number[] {
   const lineAt = (i: number) => code.slice(0, i).split("\n").length;
   // 手当ての中の文と、poll の塊の中の文は数えない（書く側・待つ側）
   const skip = new Set<number>();
-  for (const [a, b] of handlerSpans(code, fns, names.setups)) for (let l = lineAt(a); l <= lineAt(b); l++) skip.add(l);
+  for (const [a, b] of handlerSpans(code, fns, names.setups, names.handed))
+    for (let l = lineAt(a); l <= lineAt(b); l++) skip.add(l);
   for (const m of code.matchAll(/(?<![\w$.])expect\s*\.poll\(/g)) {
     const open = m.index! + m[0].length - 1;
     const close = closeOf(code, open);

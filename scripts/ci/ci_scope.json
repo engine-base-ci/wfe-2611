@@ -7840,7 +7840,7 @@
   "apps/web/test/k1391-wait.test.ts": "受け持ちの検査（K1391-WA-001）が受け持ちの spec 46 本を arrive-shape.ts と wait-class.ts で readFileSync して字として読む。@kaname/web の中（apps/web）・K-1391",
   "apps/web/test/k1392-wait.test.ts": "受け持ちの検査（K1392-WA-001）が受け持ちの spec 4 本を arrive-shape.ts と wait-class.ts で readFileSync して字として読む。@kaname/web の中（apps/web）・K-1392",
   "apps/web/test/k1393-web-types.test.ts": "型の検査（K1393-TY-001）が apps/web の tsconfig のまま typescript の tsc を子のプロセスで起こし、apps/web の全部（tests の spec を含む）の型を見る。@kaname/web の中（apps/web）・K-1393",
-  "apps/web/test/k1394-record-poll.test.ts": "受け持ちの検査（K1394-WA-001）が受け持ちの spec 21 本（carry:）を兄弟の葉 K-1379 の apps/web/test/_lib/wait-class.ts で readFileSync して字として読み、poll せずに口の記録を読む文と poll の数を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1394",
+  "apps/web/test/k1394-record-poll.test.ts": "受け持ちの検査（K1394-WA-001）が受け持ちの spec 16 本（carry:）を兄弟の葉 K-1379 の apps/web/test/_lib/wait-class.ts で readFileSync して字として読み、poll せずに口の記録を読む文と poll の数を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1394",
   "apps/web/test/k1395-record-poll.test.ts": "受け持ちの検査（K1395-WA-001）が受け持ちの spec 21 本（carry:）を兄弟の葉 K-1379 の apps/web/test/_lib/wait-class.ts で readFileSync して字として読み、poll せずに口の記録を読む文と poll の数を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1395"
  },
  "web_select": {
