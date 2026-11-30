@@ -71,7 +71,8 @@ export function scanSource(file: string, text: string): Scan {
         return;
       }
       // URL の do が消えた（toHaveURL）後に、小窓の toBeVisible が 1 つでもあれば確かめた（前に見ていてもいなくても）
-      const url = after.findIndex((a) => a.includes("toHaveURL("));
+      // URL の確かめは生の toHaveURL か、着いて落ち着くのを待つ expectArrived（K-1385 の 1 つの決まりで替えた形）
+      const url = after.findIndex((a) => a.includes("toHaveURL(") || a.includes("expectArrived("));
       const again = url >= 0 && after.slice(url + 1).some((a) => DLG_VISIBLE.test(a));
       if (again) r.doChecked++;
       else r.doBad.push({ file, line: x.line, text: x.s });
