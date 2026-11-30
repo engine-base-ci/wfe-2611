@@ -236,7 +236,7 @@ test("K374-UI-011 受け取った後に画面を読み込み直す：小窓は�
   await expect(dialog(page).getByTestId("pairing-code")).toHaveText("KQ7M2X");
   await expect(warning(page)).toHaveCount(0);
   await expect(step1(page).locator(".k-step-dot")).toHaveText("1");
-  expect(m.downloads).toEqual(["mac"]);
+  await expect.poll(() => m.downloads).toEqual(["mac"]);
 });
 
 test("K374-UI-010 幅 320・375・768・1024・1440（高さ 812 と 560）で越え方を開いた小窓：横のはみ出し 0、小窓の頭と足（ボタン）は画面の中（中身だけがスクロールする）", async ({

@@ -131,13 +131,15 @@ test("K396-UI-003 手順 S1：未着手のチケットで「作業中」を選�
   await send(page).click();
   await reread;
   await expect(postOf(page, "高本 聖斗", "11:02").locator(".k-talk-changes li")).toHaveText(["状態：未着手 → 作業中"]);
-  expect(t.posts[0]!.body).toEqual({
-    body: "始めます",
-    mention_member_ids: [],
-    notify_member_ids: expect.any(Array),
-    quote_of_id: null,
-    stage_key: "doing",
-  });
+  await expect
+    .poll(() => t.posts[0]?.body)
+    .toEqual({
+      body: "始めます",
+      mention_member_ids: [],
+      notify_member_ids: expect.any(Array),
+      quote_of_id: null,
+      stage_key: "doing",
+    });
   await expect(page.locator('.k-detail-meta [data-part="stage"]')).toContainText("作業中");
   await expect(stageBtn(page)).toHaveText(/状態\s*変えない/);
 });
@@ -200,11 +202,13 @@ test("K396-UI-005 手順 S1：保留の理由と再開の条件を入れて書�
   };
   await send(page).click();
   await expect(postOf(page, "高本 聖斗", "11:02").locator(".k-talk-changes li")).toHaveText(["状態：作業中 → 保留"]);
-  expect(t.posts[0]!.body).toMatchObject({
-    stage_key: "hold",
-    hold_reason: "検収の完了を待つ",
-    resume_condition: "検収の完了の連絡が来たら",
-  });
+  await expect
+    .poll(() => t.posts[0]?.body)
+    .toMatchObject({
+      stage_key: "hold",
+      hold_reason: "検収の完了を待つ",
+      resume_condition: "検収の完了の連絡が来たら",
+    });
   await expect.poll(() => rereads).toBe(1);
   await expect(reason(page)).toHaveCount(0);
   await expect(stageBtn(page)).toHaveText(/状態\s*変えない/);
@@ -220,12 +224,9 @@ test("K396-UI-006 保留…から「変えない」に戻すと欄は閉じ、�
   await box(page).fill("ただの書き込み");
   await send(page).click();
   await expect.poll(() => t.posts.length).toBe(1);
-  expect(Object.keys(t.posts[0]!.body).sort()).toEqual([
-    "body",
-    "mention_member_ids",
-    "notify_member_ids",
-    "quote_of_id",
-  ]);
+  await expect
+    .poll(() => Object.keys(t.posts[0]?.body ?? {}).sort())
+    .toEqual(["body", "mention_member_ids", "notify_member_ids", "quote_of_id"]);
 });
 
 for (const [label, band, extra] of [
@@ -252,7 +253,7 @@ for (const [label, band, extra] of [
     await box(page).fill("書けます");
     await send(page).click();
     await expect.poll(() => t.posts.length).toBe(1);
-    expect(t.posts[0]!.body["stage_key"]).toBeUndefined();
+    await expect.poll(() => t.posts[0]?.body["stage_key"]).toBeUndefined();
   });
 }
 

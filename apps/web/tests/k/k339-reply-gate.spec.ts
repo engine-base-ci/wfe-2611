@@ -95,9 +95,9 @@ test("K339-UI-001 確かめの答えを門で止めている間は答えを待�
   await expect(totp.getByRole("button", { name: "確かめる" })).toHaveAttribute("aria-busy", "true");
   const backup = page.getByRole("dialog", { name: "バックアップコード" });
   await expect(backup).toHaveCount(0);
-  expect(seen.confirms).toEqual([{ code: "123456" }]);
+  await expect.poll(() => seen.confirms).toEqual([{ code: "123456" }]);
   gate.open();
   await expect(backup).toHaveCount(1);
   await expect(backup.locator(".k-backup-code")).toHaveCount(10);
-  expect(seen.confirms).toEqual([{ code: "123456" }]);
+  await expect.poll(() => seen.confirms).toEqual([{ code: "123456" }]);
 });

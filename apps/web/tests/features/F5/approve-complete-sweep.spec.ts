@@ -155,7 +155,7 @@ row(R["K1192-UI-004"], async (page) => {
   await expect(bandOf(page).getByText("実行が止まりました")).toBeVisible();
   await expect(bandOf(page).getByText(MANUAL)).toBeVisible();
   await expect(alertBox(page)).toHaveCount(0);
-  expect(s.stops).toEqual([{}]);
+  await expect.poll(() => s.stops).toEqual([{}]);
 });
 row(R["K1192-UI-005"], async (page) => {
   const s = await sweepFailed(page, ME);
@@ -178,7 +178,7 @@ row(R["K1192-UI-006"], async (page) => {
   await reread;
   await expect(dialog(page)).toHaveCount(0);
   await expect(bandOf(page).getByText(catalogText("E-RUN-002"))).toBeVisible();
-  expect(s.stops).toHaveLength(1);
+  await expect.poll(() => s.stops).toHaveLength(1);
 });
 row(R["K1192-UI-007"], async (page) => {
   const s = await sweepFailed(page, ME);
@@ -191,7 +191,7 @@ row(R["K1192-UI-007"], async (page) => {
   await confirm.dispatchEvent("click"); // 処理中の主ボタンに 2 回目の押しを直に送る（押せない形でも、押せても口は呼ばれない）
   open();
   await expect(bandOf(page).getByText(MANUAL)).toBeVisible();
-  expect(s.stops).toHaveLength(1);
+  await expect.poll(() => s.stops).toHaveLength(1);
 });
 row(R["K1192-UI-008"], async (page) => {
   await sweepFailed(page, ME);

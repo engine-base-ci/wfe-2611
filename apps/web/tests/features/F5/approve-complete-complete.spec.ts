@@ -82,7 +82,7 @@ row(R["K63-UI-028"], async (page) => {
   });
   await dialog(page).getByRole("button", { name: "このまま完了にする", exact: true }).click();
   await expect.poll(() => m.completes.length).toBe(1);
-  expect(m.completes[0]).toEqual({ conditions_confirmed: true });
+  await expect.poll(() => m.completes[0]).toEqual({ conditions_confirmed: true });
   await expect(bandOf(page).getByText(/完了しました/)).toBeVisible();
   await expect(page.getByRole("button", { name: "完了にする", exact: true })).toHaveCount(0);
 });

@@ -157,8 +157,8 @@ test("K229-UI-007 小窓の「承認して送る」：承認の口に 1 回（�
   m.on.ticket = runningAfter;
   await approveVia(page, sendBtn(page));
   await expect.poll(() => m.approves.length).toBe(1);
-  expect(m.approves[0]).toMatchObject({ id: A_OPEN, body: {} });
-  expect(m.approves[0]!.key).toBeTruthy();
+  await expect.poll(() => m.approves[0]).toMatchObject({ id: A_OPEN, body: {} });
+  await expect.poll(() => m.approves[0]?.key).toBeTruthy();
   await expect(approveDialog(page)).toHaveCount(0);
   await expect(bandOf(page).getByText("実行中", { exact: true })).toBeVisible();
 });
@@ -180,7 +180,7 @@ test("K229-UI-008 2 回押し：答えを待つ間は小窓の主ボタンと帯
   m.on.ticket = runningAfter;
   release();
   await expect(approveDialog(page)).toHaveCount(0);
-  expect(m.approves).toHaveLength(1);
+  await expect.poll(() => m.approves).toHaveLength(1);
 });
 
 test("K229-UI-009 決まっていた（409）：小窓が閉じ、知らせ（role=alert・1 つ）に「この承認はもう処理されています」、チケットを読み直す", async ({
@@ -237,8 +237,8 @@ test("K229-UI-011 承認待ちの行の「承認する」：小窓「承認し�
   m.on.queue = () => ({ status: 200, body: { data: after, meta: { limit: 20, counts: { total: 2 } } } });
   await confirmApprove(page);
   await expect(rowOf(page, "見積を出す")).toHaveCount(0);
-  expect(m.approves).toHaveLength(1);
-  expect(m.approves[0]).toMatchObject({ id: A_INLINE, body: {} });
+  await expect.poll(() => m.approves).toHaveLength(1);
+  await expect.poll(() => m.approves[0]).toMatchObject({ id: A_INLINE, body: {} });
   await expect(page.getByRole("main").getByText("2 件", { exact: true })).toBeVisible();
 });
 
@@ -390,7 +390,7 @@ test("K229-UI-019 差し戻しを送る：次は AI（既定）のまま送る�
   await reasonBox(page).fill("宛名を直してください");
   await dialog(page).getByRole("button", { name: "差し戻す", exact: true }).click();
   await expect.poll(() => m.returns.length).toBe(1);
-  expect(m.returns[0]).toEqual({ id: A_OPEN, body: { note: "宛名を直してください" } });
+  await expect.poll(() => m.returns[0]).toEqual({ id: A_OPEN, body: { note: "宛名を直してください" } });
 });
 
 test("K229-UI-020 承認待ちの画面から開いた差し戻しの小窓：対象の行はその行の番号と題名（「EG-140 応募文を出す」）", async ({
@@ -454,7 +454,7 @@ test("K229-UI-028 答えを待つ間：小窓の「やめる」は押せず、Es
   m.on.ticket = runningAfter;
   release();
   await expect(approveDialog(page)).toHaveCount(0);
-  expect(m.approves).toHaveLength(1);
+  await expect.poll(() => m.approves).toHaveLength(1);
 });
 
 test("K229-UI-029 目で見たに印を付けて「やめる」で閉じ、開き直すと印は外れている（見たことを持ち越さない）", async ({
