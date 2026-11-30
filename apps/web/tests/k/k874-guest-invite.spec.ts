@@ -370,7 +370,7 @@ test("K874-UI-002 開くと口を 1 回ずつ並べて読む（直列にしな�
   await page.goto("/members?tab=guests");
   await expect(page.locator(SEC).getByRole("heading", { name: "ゲスト", level: 1, exact: true })).toBeVisible();
   await expect(tabs(page).getByRole("link", { name: "ゲスト 4", exact: true })).toHaveAttribute("aria-current", "page");
-  expect(mk.reads.guests, "タブを押しても読み直さない・開き直したときだけ").toBe(2);
+  await expect.poll(() => mk.reads.guests, { message: "タブを押しても読み直さない・開き直したときだけ" }).toBe(2);
 });
 
 test("K874-UI-003 ゲストのタブ：ゲストのグループごとに人が並び（名前・メール・役割「ゲスト」）・「依頼は 営業 に届く」・招待中は残りの日・「このゲストのグループに招く」が押せる・グループの「⋯」に 2 項目・人の行の「⋯」に 2 項目（一時的に止める・外す）が在る", async ({
@@ -484,16 +484,17 @@ test("K874-UI-008 送る：口へ role_key=requester・guest_group_id・メー�
   await page.locator(DLG).getByRole("button", { name: "2 人を招く", exact: true }).click();
   await expect(page.locator(".k-toast").filter({ hasText: "招待を送りました" })).toBeVisible();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.invites).toHaveLength(1);
-  const b = mk.invites[0]!.body;
-  expect(b["role_key"]).toBe("requester");
-  expect(b["guest_group_id"]).toBe(GG_SEIKO);
-  expect(b["emails"]).toEqual(["sano@seiko.example", "kato@seiko.example"]);
-  expect(b["message"]).toBe("ご依頼をこちらから");
-  expect(Object.keys(b), "依頼の届け先は招待に持たせない（グループが持つ）").not.toContain("scope_id");
-  expect(mk.invites[0]!.key, "Idempotency-Key").toMatch(/\S+/);
+  await expect.poll(() => mk.invites).toHaveLength(1);
+  await expect.poll(() => mk.invites[0]?.body["role_key"]).toBe("requester");
+  await expect.poll(() => mk.invites[0]?.body["guest_group_id"]).toBe(GG_SEIKO);
+  await expect.poll(() => mk.invites[0]?.body["emails"]).toEqual(["sano@seiko.example", "kato@seiko.example"]);
+  await expect.poll(() => mk.invites[0]?.body["message"]).toBe("ご依頼をこちらから");
+  expect(Object.keys(mk.invites[0]!.body), "依頼の届け先は招待に持たせない（グループが持つ）").not.toContain(
+    "scope_id",
+  );
+  await expect.poll(() => mk.invites[0]?.key, { message: "Idempotency-Key" }).toMatch(/\S+/);
   await expect(page.locator(".k-inv-group").filter({ hasText: SEIKO }).locator(".k-inv-row")).toHaveCount(5);
-  expect(mk.reads.guests, "送った後に 1 回だけ読み直す").toBe(2);
+  await expect.poll(() => mk.reads.guests, { message: "送った後に 1 回だけ読み直す" }).toBe(2);
 });
 
 test("K874-UI-009 二度押し：答えを止めたまま「招く」を 2 回押しても口は 1 回・送っている間はボタンが押せない", async ({
@@ -511,7 +512,7 @@ test("K874-UI-009 二度押し：答えを止めたまま「招く」を 2 回�
   await expect.poll(() => mk.invites.length).toBe(1);
   release();
   await expect(page.locator(".k-toast").filter({ hasText: "招待を送りました" })).toBeVisible();
-  expect(mk.invites).toHaveLength(1);
+  await expect.poll(() => mk.invites).toHaveLength(1);
 });
 
 test("K874-UI-010 選んだゲストのグループがもう無い（404・E-GST-001）：小窓は閉じず「このゲストのグループは見つかりません」・選びは空に戻り・一覧を読み直して選び肢から消える・メールは残る", async ({
@@ -558,8 +559,8 @@ test("K874-UI-011 招けなかった（503）：赤の知らせ・書いたメ�
   });
   await sendBtn(page).click();
   await expect(page.locator(".k-toast").filter({ hasText: "招待を送りました" })).toBeVisible();
-  expect(mk.invites).toHaveLength(2);
-  expect(mk.invites[1]!.key).toBe(mk.invites[0]!.key);
+  await expect.poll(() => mk.invites).toHaveLength(2);
+  await expect.poll(() => mk.invites[1]?.key).toBe(mk.invites[0]!.key);
 });
 
 test("K874-UI-012 「＋ 新しいゲストのグループを作る」：作る小窓が開き（名前・依頼が届く社内のグループ）、作ると口へ name と request_scope_id・招くの小窓に戻って作ったグループが選ばれ「ゲストのグループ「…」を作りました」・書いたメールは残る・一覧に出る", async ({
@@ -576,13 +577,13 @@ test("K874-UI-012 「＋ 新しいゲストのグループを作る」：作る�
   await page.getByLabel(/^依頼が届く社内のグループ/).selectOption("営業");
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect(page.locator(DLG)).toContainText(`ゲストのグループ「${SORA}」を作りました`);
-  expect(mk.creates).toEqual([{ name: SORA, request_scope_id: G_SALES }]);
+  await expect.poll(() => mk.creates).toEqual([{ name: SORA, request_scope_id: G_SALES }]);
   await expect(groupField(page)).toHaveValue(SORA);
   await expect(page.locator(DLG)).toContainText("nakano@sora.example");
   await expect(page.locator(DLG)).toContainText("このグループの依頼は 営業 に届く（作るときに決めた物）");
   await sendBtn(page).click();
   await expect(page.locator(".k-toast").filter({ hasText: "招待を送りました" })).toBeVisible();
-  expect(mk.invites[0]!.body["guest_group_id"]).toBe(GG_NEW);
+  await expect.poll(() => mk.invites[0]?.body["guest_group_id"]).toBe(GG_NEW);
 });
 
 test("K874-UI-013 作る小窓の「招くに戻る」：作らずに招くの小窓へ戻り、選びは空・書いたメールは残る・口は呼ばない", async ({
@@ -611,7 +612,7 @@ test("K874-UI-014 ゲストのタブの「＋ ゲストのグループを作る�
   await page.getByLabel(/^依頼が届く社内のグループ/).selectOption("受託開発");
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect(page.locator(".k-toast").filter({ hasText: `ゲストのグループ「${SORA}」を作りました` })).toBeVisible();
-  expect(mk.creates).toEqual([{ name: SORA, request_scope_id: G_DEV }]);
+  await expect.poll(() => mk.creates).toEqual([{ name: SORA, request_scope_id: G_DEV }]);
   await expect(page.locator(".k-inv-group")).toHaveCount(3);
   await expect(page.locator(".k-inv-group").filter({ hasText: SORA })).toContainText("0 人");
   await expect(page.locator(DLG)).toHaveCount(0);
@@ -650,7 +651,7 @@ test("K874-UI-016 グループの行の「＋ このゲストのグループに�
   await addMail(page, "kato@kyogi.example");
   await sendBtn(page).click();
   await expect(page.locator(".k-toast").filter({ hasText: "kato@kyogi.example に招待を送りました" })).toBeVisible();
-  expect(mk.invites[0]!.body["guest_group_id"]).toBe(GG_KYOGI);
+  await expect.poll(() => mk.invites[0]?.body["guest_group_id"]).toBe(GG_KYOGI);
 });
 
 test("K874-UI-017 メンバーとして招く道は今までどおり：役割「メンバー」を選ぶと送るのは role_key=member と scope_id（グループ）で guest_group_id は付かない／ゲストを選んでから「メンバー」に戻すと、ゲストのグループの選びは消える", async ({
@@ -669,10 +670,9 @@ test("K874-UI-017 メンバーとして招く道は今までどおり：役割�
   await expect(
     page.locator(".k-toast").filter({ hasText: "kimura@engine-base.example に招待を送りました" }),
   ).toBeVisible();
-  const b = mk.invites[0]!.body;
-  expect(b["role_key"]).toBe("member");
-  expect(b["scope_id"]).toBe(G_SALES);
-  expect(Object.keys(b)).not.toContain("guest_group_id");
+  await expect.poll(() => mk.invites[0]?.body["role_key"]).toBe("member");
+  await expect.poll(() => mk.invites[0]?.body["scope_id"]).toBe(G_SALES);
+  expect(Object.keys(mk.invites[0]!.body)).not.toContain("guest_group_id");
 });
 
 test("K874-UI-018 キーボード：小窓で Esc を押すと閉じて、焦点は開いた「＋ 招く」に戻る／ゲストのグループの欄は矢印で選べる", async ({
@@ -783,7 +783,7 @@ test("K874-UI-024 届け先が消えたゲストのグループ（request_scope 
   await expect(page.locator(DLG)).not.toContainText("に届く");
   await sendBtn(page).click();
   await expect(page.locator(".k-toast").filter({ hasText: "招待を送りました" })).toBeVisible();
-  expect(mk.invites[0]!.body["guest_group_id"]).toBe(GG_SEIKO);
+  await expect.poll(() => mk.invites[0]?.body["guest_group_id"]).toBe(GG_SEIKO);
 });
 
 test("K874-UI-025 作る口の断り：届け先の社内のグループが消えていた（404・E-GST-003）は小窓が閉じず「このグループは見つかりません」・届け先の選び肢を読み直す／権限が無い（403）は小窓の中に権限の字が出て閉じない", async ({

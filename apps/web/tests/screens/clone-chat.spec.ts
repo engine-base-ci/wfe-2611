@@ -597,7 +597,7 @@ test("USH-08-011 長い会話は上へ戻ると古い分を読み込み、読ん
   await page.locator("[data-older]").scrollIntoViewIfNeeded();
   await expect(page.locator("[data-older]")).toContainText("前のやりとりを読み込めませんでした", { timeout: 10_000 });
   await page.waitForTimeout(1500);
-  expect(tries, "失敗しても勝手に読み直さない").toBe(1);
+  await expect.poll(() => tries, { message: "失敗しても勝手に読み直さない" }).toBe(1);
   await page.unroute("**/agent/messages?*");
   await page.locator("[data-older-retry]").click();
   await expect(page.locator(".chat > .msg")).toHaveCount(252, { timeout: 15_000 });

@@ -164,7 +164,9 @@ test("K735-UI-004 入力：「承認を取り下げる」で口を呼ばずに�
   expect(s.w.of(WITHDRAW)).toHaveLength(0);
   await go(page).click();
   await expect.poll(() => s.w.of(WITHDRAW).length).toBe(1);
-  expect(s.w.of(WITHDRAW)[0]).toEqual({ method: "POST", path: `/api/v1/approvals/${APPROVED}/withdraw`, body: {} });
+  await expect
+    .poll(() => s.w.of(WITHDRAW)[0])
+    .toEqual({ method: "POST", path: `/api/v1/approvals/${APPROVED}/withdraw`, body: {} });
   await expect(confirmOf(page)).toHaveCount(0);
   await expect(bandOf(page)).toContainText("あなたの承認を待っています");
   await expect(trailOf(page)).toHaveCount(1);
@@ -241,7 +243,7 @@ test("K735-UI-008 操作の揺れ：答えを止めた間に「取り下げる�
   await expect(confirmOf(page)).toBeVisible();
   release();
   await expect(confirmOf(page)).toHaveCount(0);
-  expect(s.w.of(WITHDRAW)).toHaveLength(1);
+  await expect.poll(() => s.w.of(WITHDRAW)).toHaveLength(1);
 });
 
 test("K735-UI-009 時間の流れ：開いた後に PC が受け取って実行が running に替わる（3 秒の読み直し）と、「承認を取り下げる」が消えて「実行中」の箱になる", async ({

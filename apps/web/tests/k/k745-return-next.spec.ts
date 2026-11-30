@@ -110,7 +110,7 @@ test("K745-UI-002 入力：理由を書いて AI のまま「差し戻す」と�
   await reason(page).fill(REASON);
   await send(page).click();
   await expect.poll(() => r.m.returns.length).toBe(1);
-  expect(r.m.returns[0]).toEqual({ id: A_OPEN, body: { note: REASON } });
+  await expect.poll(() => r.m.returns[0]).toEqual({ id: A_OPEN, body: { note: REASON } });
   await expect(dialogOf(page)).toHaveCount(0);
   await expect(trailOf(page)).toHaveCount(0);
   await expect(k62Band(page).getByRole("heading", { name: /差し戻しました/ })).toHaveCount(0);
@@ -126,7 +126,7 @@ test('K745-UI-003 入力：「自分で直す」を選んで「差し戻す」�
   await who(page).getByRole("radio", { name: SELF, exact: true }).check();
   await send(page).click();
   await expect.poll(() => r.m.returns.length).toBe(1);
-  expect(r.m.returns[0]).toEqual({ id: A_OPEN, body: { note: REASON, next_actor: "self" } });
+  await expect.poll(() => r.m.returns[0]).toEqual({ id: A_OPEN, body: { note: REASON, next_actor: "self" } });
 });
 
 test("K745-UI-004 対象の状態：自分で直すの答え（run_id null）の後、作業中の帯に白い箱「差し戻しました。次は 高本 が直します」・要約「理由：…」、その下に 1 行「MM/DD HH:MM 高本が差し戻しました（直すのは自分）」。やり取りを読み直す", async ({
@@ -190,7 +190,7 @@ test('K745-UI-007 入口：承認待ちの一覧の行の「差し戻す」で�
   await who(page).getByRole("radio", { name: SELF, exact: true }).check();
   await send(page).click();
   await expect.poll(() => r.m.returns.length).toBe(1);
-  expect(r.m.returns[0]!.body).toEqual({ note: REASON, next_actor: "self" });
+  await expect.poll(() => r.m.returns[0]?.body).toEqual({ note: REASON, next_actor: "self" });
   await expect.poll(() => r.m.queueReads).toBeGreaterThan(reads);
   await expect(trailOf(page)).toHaveCount(0);
 });
@@ -233,7 +233,7 @@ test('K745-UI-009 画面：キーボードだけで、理由の欄から Tab で
   await expect(send(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect.poll(() => r.m.returns.length).toBe(1);
-  expect((r.m.returns[0]!.body as { next_actor?: string }).next_actor).toBe("self");
+  await expect.poll(() => (r.m.returns[0]?.body as { next_actor?: string } | undefined)?.next_actor).toBe("self");
 });
 
 test("K745-UI-010 画面：幅 375・768・1440 で小窓は横溢れ 0・丸 2 つと足の 2 つが画面の中。375 では小窓の下の端が画面の下の端から 16px（±1・下絵の下から出す形の余白）", async ({
@@ -358,7 +358,7 @@ test("K745-UI-012 守り：理由に <img src=x onerror=alert(1)> を書いて�
   await who(page).getByRole("radio", { name: SELF, exact: true }).check();
   await send(page).click();
   await expect.poll(() => r.m.returns.length).toBe(1);
-  expect((r.m.returns[0]!.body as { note: string }).note).toBe(bad);
+  await expect.poll(() => (r.m.returns[0]?.body as { note: string } | undefined)?.note).toBe(bad);
   await expect(k62Band(page).getByText(`理由：${bad}`, { exact: true })).toBeVisible();
   await expect(page.locator("#k-main img[src='x']")).toHaveCount(0);
   expect(alerted).toBe(false);

@@ -89,7 +89,7 @@ test("K450-UI-002 「開く」を押す（5 件・チェック付き 3・付か�
   page,
 }) => {
   const m = await openSpecs(page);
-  expect(m.reads).toBe(1);
+  await expect.poll(() => m.reads).toBe(1);
   await expect(lines(page)).toHaveCount(5);
   for (const [i, t] of T.entries()) {
     await expect(lines(page).nth(i)).toContainText(t);
@@ -123,7 +123,7 @@ test("K450-UI-004 足す（「＋ 確認項目を足す」→ 小窓「確認項
   await expect(lines(page)).toHaveCount(6);
   await expect(lines(page).last()).toContainText("請求書の宛名を確かめる");
   await expect(boxOf(page, "請求書の宛名を確かめる")).not.toBeChecked();
-  expect(m.adds).toEqual([{ title: "請求書の宛名を確かめる" }]);
+  await expect.poll(() => m.adds).toEqual([{ title: "請求書の宛名を確かめる" }]);
   await reopen(page);
   await expect(lines(page)).toHaveCount(6);
   await expect(lines(page).last()).toContainText("請求書の宛名を確かめる");
@@ -152,7 +152,7 @@ test("K450-UI-005 文の形（画面で先に止める）：空・空白だけ�
   await typeInto(page, "　前後に空白　");
   await press(page).click();
   await expect.poll(() => m.adds.length).toBe(2);
-  expect(m.adds[1]).toEqual({ title: "前後に空白" });
+  await expect.poll(() => m.adds[1]).toEqual({ title: "前後に空白" });
 });
 
 test("K450-UI-006 口が 422（欄 title・口の文）：小窓の欄の下に口の文が出て、小窓は開いたまま書いた中身が残り、行は増えない", async ({
@@ -199,11 +199,11 @@ test("K450-UI-008 チェックを付ける：箱を押すと updateTestSpec が 
   const m = await openSpecs(page);
   await boxOf(page, T[2]!).check();
   await expect.poll(() => m.updates.length).toBe(1);
-  expect(m.updates[0]!.body).toEqual({ version: 1, checked: true });
+  await expect.poll(() => m.updates[0]?.body).toEqual({ version: 1, checked: true });
   await expect(boxOf(page, T[2]!)).toBeChecked();
   await boxOf(page, T[2]!).uncheck();
   await expect.poll(() => m.updates.length).toBe(2);
-  expect(m.updates[1]!.body).toEqual({ version: 2, checked: false });
+  await expect.poll(() => m.updates[1]?.body).toEqual({ version: 2, checked: false });
   await boxOf(page, T[2]!).check();
   await expect.poll(() => m.updates.length).toBe(3);
   await reopen(page);
@@ -217,7 +217,7 @@ test("K450-UI-009 チェックを外す（付いた行の箱を押す）：{ ver
   await expect(textBtn(page, T[0]!)).toHaveAttribute("aria-disabled", "true");
   await boxOf(page, T[0]!).uncheck();
   await expect.poll(() => m.updates.length).toBe(1);
-  expect(m.updates[0]!.body).toEqual({ version: 1, checked: false });
+  await expect.poll(() => m.updates[0]?.body).toEqual({ version: 1, checked: false });
   await expect(boxOf(page, T[0]!)).not.toBeChecked();
   await expect(textBtn(page, T[0]!)).not.toHaveAttribute("aria-disabled", "true");
   await reopen(page);
@@ -232,7 +232,7 @@ test("K450-UI-010 文を直す（チェックが付いていない行の文を�
   await editor(page).fill("　新しい文　");
   await editor(page).press("Enter");
   await expect.poll(() => m.updates.length).toBe(1);
-  expect(m.updates[0]!.body).toEqual({ version: 1, title: "新しい文" });
+  await expect.poll(() => m.updates[0]?.body).toEqual({ version: 1, title: "新しい文" });
   await expect(editor(page)).toHaveCount(0);
   await expect(lines(page).last()).toContainText("新しい文");
   await reopen(page);
@@ -248,7 +248,7 @@ test("K450-UI-010 文を直す（チェックが付いていない行の文を�
   await editor(page).press("Enter");
   await expect(lineOf(page, "").last()).toContainText("確かめることを書いてください");
   await expect(editor(page)).toBeVisible();
-  expect(m.updates).toHaveLength(1);
+  await expect.poll(() => m.updates).toHaveLength(1);
 });
 
 test("K450-UI-011 チェックが付いた行の文：文のボタンは aria-disabled・薄さ 0.55・title「チェックを外すと直せます」で、押しても入力に替わらず口も呼ばれず、箱を外すと押せて直せる", async ({
@@ -304,7 +304,7 @@ test("K450-UI-013 先に変えられた（409 E-SPEC-020・チェック／文を
   await expect(editor(page)).toHaveValue("自分の文");
   await editor(page).press("Enter");
   await expect.poll(() => m.updates.length).toBe(3);
-  expect(m.updates[2]!.body).toEqual({ version: 2, title: "自分の文" });
+  await expect.poll(() => m.updates[2]?.body).toEqual({ version: 2, title: "自分の文" });
   await expect(lines(page).last()).toContainText("自分の文");
 });
 
@@ -333,10 +333,10 @@ test("K450-UI-014 行の文の直しが口の決まりで断られる（409 E-SP
   expect(m2.deletes).toHaveLength(0);
   await boxOf(page, k.title).check();
   await expect.poll(() => m2.updates.length).toBe(1);
-  expect(m2.updates[0]!.body).toEqual({ version: 1, checked: true });
+  await expect.poll(() => m2.updates[0]?.body).toEqual({ version: 1, checked: true });
   await boxOf(page, k.title).uncheck();
   await expect.poll(() => m2.updates.length).toBe(2);
-  expect(m2.updates[1]!.body).toEqual({ version: 2, checked: false });
+  await expect.poll(() => m2.updates[1]?.body).toEqual({ version: 2, checked: false });
   // 読んだ後に出どころが変わった（画面は manual のまま文を直そうとする）：409 E-SPEC-022
   const readsBefore = m2.reads;
   m2.specs = m2.specs.map((s) => (s.title === T[2] ? { ...s, version: 2, source: "knowledge" as const } : s));
@@ -387,14 +387,14 @@ test("K450-UI-016 開いた後に完了が確定した（can_edit は true の�
   // 完了したので直せない：入力は閉じ、行の文は元のまま
   await expect(editor(page)).toHaveCount(0);
   await expect(boxOf(page, T[4]!)).toHaveCount(1);
-  expect(m.specs.find((s) => s.title === T[4])).toBeDefined();
+  await expect.poll(() => m.specs.find((s) => s.title === T[4])).toBeDefined();
   await expect(toastOf(page, msg("E-SPEC-001")).first()).toBeHidden({ timeout: 9000 });
   m.force.remove = [conflict("E-SPEC-001")];
   await rmBtn(page, T[3]!).click();
   await expect.poll(() => m.deletes.length).toBe(1);
   await note(page, msg("E-SPEC-001"));
   await expect(lineOf(page, T[3]!)).toHaveCount(1);
-  expect(m.specs).toHaveLength(5);
+  await expect.poll(() => m.specs).toHaveLength(5);
 });
 
 test("K450-UI-017 行の操作が 403（書けない人・can_edit は true）：5 秒で消える小さな知らせ「この操作をする権限がありません。権限が変わったかもしれません。画面を読み直してください」・行は変わらず・口は 1 回", async ({
@@ -406,7 +406,7 @@ test("K450-UI-017 行の操作が 403（書けない人・can_edit は true）�
   await boxOf(page, T[2]!).click();
   await note(page, FORBIDDEN_TEXT);
   await expect(boxOf(page, T[2]!)).not.toBeChecked();
-  expect(m.updates).toHaveLength(1);
+  await expect.poll(() => m.updates).toHaveLength(1);
   await expect(toastOf(page, FORBIDDEN_TEXT).first()).toBeHidden({ timeout: 9000 });
 });
 
@@ -432,11 +432,11 @@ test("K450-UI-019 行の操作が 503（E-PAGE-003）：小さな知らせに正
   await boxOf(page, T[2]!).click();
   await note(page, msg("E-PAGE-003"));
   await expect(boxOf(page, T[2]!)).not.toBeChecked();
-  expect(m.specs.find((s) => s.title === T[2])!.checked).toBe(false);
+  await expect.poll(() => m.specs.find((s) => s.title === T[2])?.checked).toBe(false);
   await boxOf(page, T[2]!).check();
   await expect.poll(() => m.updates.length).toBe(2);
   await expect(boxOf(page, T[2]!)).toBeChecked();
-  expect(m.specs.find((s) => s.title === T[2])!.checked).toBe(true);
+  await expect.poll(() => m.specs.find((s) => s.title === T[2])?.checked).toBe(true);
 });
 
 test("K450-UI-020 一覧が読めない（503）：確認項目の場所に赤い箱（E-PAGE-003 の文）と「読み直す」が出て「＋ 確認項目を足す」は aria-disabled・「読み直す」を押すと口が 1 回で、答えが来れば行が並ぶ", async ({
@@ -449,7 +449,7 @@ test("K450-UI-020 一覧が読めない（503）：確認項目の場所に赤�
   const before = m.reads;
   await specsOf(page).getByRole("button", { name: "読み直す", exact: true }).click();
   await expect(lines(page)).toHaveCount(5);
-  expect(m.reads).toBe(before + 1);
+  await expect.poll(() => m.reads).toBe(before + 1);
   await expect(specsOf(page).getByRole("alert")).toHaveCount(0);
 });
 
@@ -463,14 +463,14 @@ test("K450-UI-021 足すを二度押し・チェックを二度押し（答え�
   await expect.poll(() => m.adds.length).toBe(1);
   release();
   await expect(lines(page)).toHaveCount(6);
-  expect(m.adds).toHaveLength(1);
+  await expect.poll(() => m.adds).toHaveLength(1);
   release = m.hold();
   await boxOf(page, T[2]!).click();
   await boxOf(page, T[2]!).click({ force: true });
   await expect.poll(() => m.updates.length).toBe(1);
   release();
   await expect(boxOf(page, T[2]!)).toBeChecked();
-  expect(m.updates).toHaveLength(1);
+  await expect.poll(() => m.updates).toHaveLength(1);
 });
 
 test("K450-UI-022 作る面（mode=create・0 件から）：0 件の文が出て、「足す」で行が画面の中に増え（口は 0 回）足した順に並び、箱は aria-disabled・薄さ 0.55・title「作ったあとに付けます」・「外す」で消え、送る値の specs は文の並び（足した順・空白を落とした文）", async ({
@@ -681,7 +681,7 @@ test("K450-UI-027 合図を聞く：詳細で window に kaname:f4:open-spec-add
     TICKET,
   );
   await expect(dialogOf(page)).toBeVisible();
-  expect(reqs(), "小窓を開くだけで口は呼ばない").toBe(before);
+  await expect.poll(() => reqs(), { message: "小窓を開くだけで口は呼ばない" }).toBe(before);
   const p2 = await page.context().newPage();
   await mockTestSpecs(p2);
   await openHost(p2, { mode: "create" });
@@ -702,7 +702,9 @@ test("K450-UI-028 外から開ける：SpecsItem に addOpen を渡すと（親�
   const before = reqs();
   await extBtn(page).click();
   await expect(dialogOf(page)).toBeVisible();
-  expect(reqs(), "外から開いても口は呼ばない（読むのは「開く」を押したときだけ）").toBe(before);
+  await expect
+    .poll(() => reqs(), { message: "外から開いても口は呼ばない（読むのは「開く」を押したときだけ）" })
+    .toBe(before);
   await page.getByRole("button", { name: "やめる", exact: true }).click();
   await expect(dialogOf(page)).toHaveCount(0);
   await page.evaluate(

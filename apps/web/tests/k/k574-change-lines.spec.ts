@@ -184,7 +184,7 @@ test("K574-UI-008 口の数：更新の行の文を作るために口は増え�
   });
   const t = await open(page, SAMPLE());
   await expect(lines(page)).toHaveCount(4);
-  expect(t.reads).toHaveLength(1);
+  await expect.poll(() => t.reads).toHaveLength(1);
   expect(seen.filter((p) => p.endsWith("/timeline"))).toHaveLength(1);
   expect(seen.filter((p) => /\/ticket-fields|\/versions|\/item-changes/.test(p))).toEqual([]);
 });

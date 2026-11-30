@@ -137,7 +137,7 @@ test("K747-UI-003 入力：小窓の「試し打ちする」で試し打ちの�
   await go(page).click();
   await expect.poll(() => d.w.of(/dry-run$/).length).toBe(1);
   // 書いた口の控え（f5-more-kit の layer・K-730）は method も持つ（K734・K735 の行と同じ形で見る）
-  expect(d.w.of(/dry-run$/)[0]).toEqual({ method: "POST", path: DRY, body: {} });
+  await expect.poll(() => d.w.of(/dry-run$/)[0]).toEqual({ method: "POST", path: DRY, body: {} });
   await expect(confirmOf(page)).toHaveCount(0);
   const b = dryBand(page, MSG.running);
   await expect(b.locator(".k-band-sub")).toContainText("宛先をあなたに差し替えています");
@@ -165,7 +165,7 @@ test("K747-UI-004 操作の揺れ：答えを止めた間に「試し打ちす�
   await expect(confirmOf(page)).toBeVisible();
   release();
   await expect(confirmOf(page)).toHaveCount(0);
-  expect(d.w.of(/dry-run$/)).toHaveLength(1);
+  await expect.poll(() => d.w.of(/dry-run$/)).toHaveLength(1);
 });
 
 test("K747-UI-005 時間の流れ：試し打ち中に 3 秒進めると実行が done で、帯が緑「試し打ちをあなた宛てに送りました」・要約「届いた物を確かめてください ・ HH:MM」・1 行・「もう一度試し打ち」。その後は実行の 1 件を読まない", async ({
@@ -185,7 +185,7 @@ test("K747-UI-005 時間の流れ：試し打ち中に 3 秒進めると実行�
   await expect(b.getByRole("button", { name: MSG.again, exact: true })).toBeVisible();
   const reads = d.w.reads("/api/v1/action_runs/");
   await page.clock.fastForward(7_000);
-  expect(d.w.reads("/api/v1/action_runs/")).toBe(reads);
+  await expect.poll(() => d.w.reads("/api/v1/action_runs/")).toBe(reads);
 });
 
 test("K747-UI-006 対象の状態：実行の一覧の頭が dry_run で stopped・理由が既定の字なら、赤い帯（role=alert）「試し打ちは止まりました」・1 行は下絵の字・「もう一度試し打ち」。開き直しても同じ", async ({
