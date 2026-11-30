@@ -240,7 +240,7 @@ test("K692-UI-004 頼む体：棚の直下・ひとこと空なら folder_id と
   let d = await openRaise(page);
   await submit(d).click();
   await expect(page.locator(BAND)).toBeVisible();
-  expect(r.calls[0]!.body).toEqual({ group_id: G_SALES });
+  await expect.poll(() => r.calls[0]?.body).toEqual({ group_id: G_SALES });
   await page.goto(`/knowledge/${P_QUOTE}`);
   await expect(page.locator(CARD)).toBeVisible();
   d = await openRaise(page);
@@ -308,7 +308,7 @@ test("K692-UI-007 ひとこと：1,001 字だと欄の下に「ひとことは 1
   await message(d).fill("あ".repeat(1000));
   await submit(d).click();
   await expect(page.locator(BAND)).toBeVisible();
-  expect(String(r.calls[0]!.body["message"]).length).toBe(1000);
+  await expect.poll(() => String(r.calls[0]?.body["message"]).length).toBe(1000);
 });
 
 test("K692-UI-008 すぐ移ったとき（承認する人が頼んだ人・口の答えの state が approved）：小窓が閉じ、ページと木を読み直して新しい棚（「グループ：営業」）で開き直し・承認待ちの帯は出ない・お知らせ「ページを営業の棚に上げました」", async ({
@@ -454,7 +454,7 @@ test("K692-UI-015 取り下げる：口 1 回（DELETE /knowledge/requests/<頼�
   release();
   await expect(page.locator(BAND)).toHaveCount(0);
   await expect(raiseBtn(page)).toBeVisible();
-  expect(r.calls[0]!.id).toBe(REQ_ID);
+  await expect.poll(() => r.calls[0]?.id).toBe(REQ_ID);
   await expect.poll(() => mk.count("page", P_MINE)).toBe(2);
   await expect.poll(() => mk.count("tree")).toBe(2);
   await expect(page.locator(".k-toast")).toContainText("取り下げました");
@@ -543,7 +543,7 @@ test("K692-UI-020 「直してもう一度頼む」：頼む小窓が開き（�
   await page.locator(BAND).getByRole("button", { name: "直してもう一度頼む", exact: true }).click();
   const d = raiseDlg(page);
   await expect(d).toBeVisible();
-  expect(x.count("similar") + r.count("raise")).toBe(0);
+  await expect.poll(() => x.count("similar") + r.count("raise")).toBe(0);
   await message(d).fill("理由のとおり直しました");
   await submit(d).click();
   await expect(page.locator(BAND)).toContainText("営業の棚に上げるのを頼んでいます");

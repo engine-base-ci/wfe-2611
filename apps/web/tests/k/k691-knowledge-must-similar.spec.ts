@@ -483,7 +483,7 @@ test("K691-UI-015 「戻って直す」：小窓が閉じ、公開の口は 0 �
   await d.getByRole("button", { name: "戻って直す", exact: true }).click();
   await expect(page.locator(DLG)).toHaveCount(0);
   await expect(page.locator(EDIT)).toBeVisible();
-  expect(mk.count("publish")).toBe(0);
+  await expect.poll(() => mk.count("publish")).toBe(0);
   await expect(page.getByRole("textbox", { name: "本文", exact: true })).toContainText("足した字");
   await done(page).click();
   await expect(simDlg(page)).toBeVisible();

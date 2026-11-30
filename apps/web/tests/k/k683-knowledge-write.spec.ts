@@ -238,7 +238,7 @@ test("K683-UI-007 ほかの人がこのページを書いている（口が 409�
   await quit(page).click();
   await page.getByRole("button", { name: "捨てる", exact: true }).click();
   await expect(page.locator(READ)).toBeVisible();
-  expect(mk.count("discard")).toBe(0);
+  await expect.poll(() => mk.count("discard")).toBe(0);
   expect(mk.count("publish")).toBe(0);
 });
 
@@ -279,7 +279,7 @@ test("K683-UI-009 何も直していない公開済みのページで「書き�
   const before = mk.calls.length;
   await done(page).click();
   await expect(page.locator(READ)).toBeVisible();
-  expect(mk.calls.length).toBe(before);
+  await expect.poll(() => mk.calls.length).toBe(before);
 });
 
 test("K683-UI-010 題名が空白だけで「書き終える」：口を呼ばず題名の欄の下に「題名を入れてください」（仮）・aria-invalid・焦点が題名へ。自動保存でも空白だけの題名は送らない（ほかの欄だけ送る）", async ({
@@ -407,7 +407,7 @@ test("K683-UI-017 何も直していない公開済みのページで「やめ�
   const before = mk.calls.length;
   await quit(page).click();
   await expect(page.locator(READ)).toBeVisible();
-  expect(mk.calls.length).toBe(before);
+  await expect.poll(() => mk.calls.length).toBe(before);
 });
 
 test("K683-UI-018 直した公開済みのページで「やめる」：小窓「書いた内容を捨てますか」・「書き続ける」で戻り字が残る・「捨てる」で下書きを捨てる口 1 回 → 読む形・本文は元のまま・読み直しても下書きは無い", async ({

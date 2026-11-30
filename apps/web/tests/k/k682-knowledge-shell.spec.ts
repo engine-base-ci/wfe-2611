@@ -422,7 +422,7 @@ test("K682-UI-019 閲覧のみの人が直に開く：「いまの権限では�
   await loginAs(page, viewer.token);
   await page.goto("/knowledge");
   await expect(page.getByText("いまの権限では開けません", { exact: true })).toBeVisible();
-  expect(mk.calls.length).toBe(0);
+  await expect.poll(() => mk.calls.length).toBe(0);
 });
 
 test("K682-UI-020 権限が外れた直後（開いていた画面で別のページを押す）：口が 404 を返し「見られない」画面・木はそのまま（画面の表示に頼らず口が止める）", async ({

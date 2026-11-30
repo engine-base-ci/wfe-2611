@@ -652,7 +652,7 @@ test("K684-UI-025 題名・フォルダ名・版の作者名に HTML が入っ�
   await dlg.getByRole("textbox", { name: "フォルダの名前", exact: true }).fill(evil);
   await dlg.getByRole("button", { name: "足す", exact: true }).click();
   await expect(page.locator(TREE).getByText(evil, { exact: true })).toBeVisible();
-  expect(mk.calls.find((x) => x.op === "createFolder")!.body["name"]).toBe(evil);
+  await expect.poll(() => mk.calls.find((x) => x.op === "createFolder")?.body["name"]).toBe(evil);
   await pickMore(page, "前の版を見る");
   await expect(dlgOf(page, "前の版を見る").getByRole("combobox", { name: "版", exact: true })).toContainText(evil);
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
