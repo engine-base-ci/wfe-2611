@@ -229,7 +229,7 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       'test("a", async () => {\n  await expect.poll(() => m.calls).toHaveLength(1);\n});\nfunction check(m) {\n  expect(m.calls).toHaveLength(2);\n}';
     expect(recordNow(outer), "試験の外の関数の中の読み").toEqual([5]);
   });
-  it("K1379-WT-008 作りもの：見えた直後の形（cut.shapes の 1 つ目と同じ決まり）は、.toBeVisible(); のすぐ次の文が poll の外の expect で count・calls・length を読み 0・空・not でない所を 1 文ずつ数え、0・空・not・poll・await の読み・見えた直後でない所は数えない", () => {
+  it("K1379-WT-008 作りもの：見えた直後の形（cut.shapes の 1 つ目と同じ決まり）は、.toBeVisible(); のすぐ次の文が poll の外の expect で count・calls・length を読み 0・空・not でない所を 1 文ずつ数え、0・空・not・poll・見えた直後でない所は数えない（expect(await …) の読みも数える）", () => {
     const seen = 'await expect(page.getByText("x")).toBeVisible();\n  ';
     const red = [
       'expect(count(m, "GET /api/v1/ops/members")).toBe(1);',
@@ -240,6 +240,8 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       'expect([count({ calls }, "GET /a"), n]).toEqual([\n    1, 2,\n  ]);',
       "expect.soft(m.calls).toHaveLength(1);",
       "\n  // 注\n  expect(l.adds.length).toBe(1);",
+      'expect(await calls("signIn")).toBe(1);',
+      'expect(await page.locator(".row").count()).toBe(1);',
     ];
     const green = [
       "expect(m.calls.length).toBe(0);",
@@ -248,7 +250,6 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       'expect(count(m, "PUT")).toHaveLength(0);',
       'expect(count(m, "POST")).not.toBe(1);',
       'await expect.poll(() => count(m, "GET /a")).toBe(1);',
-      'expect(await page.locator(".row").count()).toBe(1);',
       'expect(page.getByText("y")).toBeTruthy();',
     ];
     const wrap = (s: string) => visibleThenRead(`test("x", async () => {\n  ${seen}${s}\n});`);

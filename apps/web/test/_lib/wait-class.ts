@@ -153,11 +153,13 @@ export function countNow(text: string): number[] {
 /** ① の見えた直後の形（K-1391 の精査 R8・代表「1 つの決まりで止める」・.ticket-flow/local.yaml の cut.shapes の 1 つ目と同じ決まり）：
  *  画面の確かめ（文の終わりが .toBeVisible();）のすぐ次の文が poll の外の expect( / expect.soft( で始まり、字のどこかに count・calls・length の語を持つ
  *  （読む関数の呼び count(m, …)・記録の名前の .setupBodies.length・pathsOf(m)…length・名前と比べる toBe(opened) も）。
- *  外す：expect(await …) の読み（画面の数え locator.count() など・口の記録でない）と、0・空・not を期待する形（)\.toBe(0)・)\.toEqual([])・)\.toStrictEqual([])・)\.toHaveLength(0)・)\.not\.）。来ないことを見るので poll にしない（PM 2026-11-30）。
+ *  expect(await …) の読み（await で読む関数 calls("…")・画面の数え locator.count()）も数える（cut.shapes と同じ・画面の数えは toHaveCount で待つ）。
+ *  外す：0・空・not を期待する形（)\.toBe(0)・)\.toEqual([])・)\.toStrictEqual([])・)\.toHaveLength(0)・)\.not\.）。来ないことを見るので poll にしない（PM 2026-11-30）。
  *  countNow・recordNow が「<名前>.count(」「.calls・.bodies」の字と読む関数の本体で読みを見分けるのに対し、こちらは見えた直後の位置で語だけを見る
- *  （import した読む関数・別の名前の記録・.length の比べは前の 2 つが見ない）。文は注釈を落として数え、空の行と注釈の行は間に数えない */
+ *  （import した読む関数・別の名前の記録・.length の比べは前の 2 つが見ない）。文は注釈を落として数え、空の行と注釈の行は間に数えない。
+ *  cut.shapes の行の字より広い所：間の空の行・注釈の行・行の終わりの注釈、expect( で折れた何行にもまたがる文（0・空・not は文の全部で見る） */
 const VISIBLE_END = /\.toBeVisible\(\);$/;
-const READ_START = /^expect(?:\.soft)?\((?!\s*await\b)/;
+const READ_START = /^expect(?:\.soft)?\(/;
 const READ_WORD = /\b(?:count|calls|length)\b/;
 const NONE_WANTED = /\)\.(?:toBe\(0\)|toEqual\(\[\]\)|toStrictEqual\(\[\]\)|toHaveLength\(0\))|\)\.not\./;
 export function visibleThenRead(text: string): number[] {
