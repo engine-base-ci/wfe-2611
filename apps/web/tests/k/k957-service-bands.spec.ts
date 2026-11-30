@@ -276,8 +276,24 @@ test("K957-UI-013 帯が無い間の外枠：外枠を使う全部の画面で�
     await openAt(page, path);
     await expect(page.locator("[data-ticket-shell]")).toBeVisible();
     await expect(page.locator(".k-uh-bands")).toHaveCount(0);
-    const first = await page.locator("[data-ticket-shell] > *").first().boundingBox();
-    const shell = await page.locator("[data-ticket-shell]").boundingBox();
-    expect(first!.y - shell!.y, path).toBeLessThanOrEqual(0);
+    // 外枠の中の最初の「箱を持つ」子の上端と外枠の上端の差を測る。外枠を根（ShellHost・K-1341）に置いてから、
+    // 最初の子は箱を作らない門（.k-gate・display: contents）になったので、その中をたどって箱を持つ子で測る（display: none は飛ばす・期待は同じ）
+    const gap = () =>
+      page.locator("[data-ticket-shell]").evaluate((shell) => {
+        const boxed = (el: Element): Element | null => {
+          for (const c of Array.from(el.children)) {
+            const d = getComputedStyle(c).display;
+            if (d === "none") continue;
+            if (d !== "contents") return c;
+            const inner = boxed(c);
+            if (inner) return inner;
+          }
+          return null;
+        };
+        const first = boxed(shell);
+        return first ? first.getBoundingClientRect().top - shell.getBoundingClientRect().top : null;
+      });
+    await expect.poll(gap, { message: `${path} 箱を持つ最初の子が出る` }).not.toBeNull();
+    expect(await gap(), path).toBeLessThanOrEqual(0);
   }
 });
