@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1395-record-poll.test.ts": "受け持ちの検査（K1395-WA-001）が受け持ちの spec 21 本（carry:）を兄弟の葉 K-1379 の apps/web/test/_lib/wait-class.ts で readFileSync して字として読み、poll せずに口の記録を読む文と poll の数を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1395"
+ }
+}
