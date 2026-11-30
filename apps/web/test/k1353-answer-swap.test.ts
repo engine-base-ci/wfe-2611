@@ -269,7 +269,9 @@ describe("K-1353 口の答えを替える前に、前の頼みが着いたかを
     expect(k317).toMatch(
       /await expect\.poll\(\(\) => m\.recovers\.length\)\.toBe\(2\);\n\s+m\.on\.recover = \(\) => \(\{ status: 201, body: \{ data: \{ result: "sent" \} \} \}\);/,
     );
-    expect(k317).toMatch(/new RegExp\(MSG\.sent\)\);\n\s+await expect\.poll\(\(\) => m\.recovers\)\.toHaveLength\(3\);\n\}\);/);
+    expect(k317).toMatch(
+      /new RegExp\(MSG\.sent\)\);\n\s+await expect\.poll\(\(\) => m\.recovers\)\.toHaveLength\(3\);\n\}\);/,
+    );
     const k452 = read("k/k452-links.spec.ts");
     expect(k452).toMatch(
       /await expect\.poll\(\(\) => l\.adds\.length\)\.toBe\(5\);\n\s+l\.on\.add = \(\) => forbidden\(\);/,
