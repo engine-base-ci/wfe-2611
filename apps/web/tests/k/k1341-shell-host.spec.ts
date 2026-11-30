@@ -5,6 +5,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockNotices, mockSearch, mockShell, pathsOf, SALES } from "./f7-shell-mock";
 import { item, mockList, ok, open } from "./list-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const MENU = 'nav[aria-label="メニュー"]';
 const BAR = "header.k-bar";
@@ -273,7 +274,7 @@ test("K1341-UI-012 2 段階を付けさせる形で 2 段階を付け、答え�
   await page.waitForLoadState("networkidle");
   await expect(page.locator("#security-title")).toBeVisible();
   await expect(page.locator(MENU)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/mfa-setup/);
+  await expectArrived(page, /\/mfa-setup/);
   expect(reads).toBeLessThanOrEqual(3);
 });
 
@@ -481,7 +482,7 @@ test("K1341-UI-020 /mfa-setup が描けない答えで落ちて根のエラー�
   await expect(page.locator("#security-title")).toBeVisible();
   await expect(page.locator(MENU)).toHaveCount(1);
   await expect(page.locator(BAR)).toHaveCount(1);
-  await expect(page).toHaveURL(/\/mfa-setup$/);
+  await expectArrived(page, /\/mfa-setup$/);
   expect(await mains(page)).toBe(1);
 });
 

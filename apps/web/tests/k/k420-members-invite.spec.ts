@@ -14,6 +14,7 @@ import { BUILT_ROUTES } from "../../lib/built-routes";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { ROOT } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -394,7 +395,7 @@ test("K420-UI-005 第 2 ナビの「記録」「設定」は、その画面の�
   await expect(ts).not.toHaveAttribute("aria-disabled", "true");
   await expect(page.locator(".k-me-sub-i").filter({ hasText: "決まり" })).toHaveCount(0);
   expect(calls).toEqual([]);
-  await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+  await expectArrived(page, new RegExp(`${PATH}$`));
   await expect(page.locator(DLG)).toHaveCount(0);
 });
 

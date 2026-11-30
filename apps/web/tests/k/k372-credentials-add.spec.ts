@@ -42,6 +42,7 @@ import {
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 // 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
 import { K372_WRONG_STEP_PW } from "../../test/_fake/secrets";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -424,7 +425,7 @@ test("K372-UI-015 ログインが切れた（預けるの口が 401）：小窓�
   await fillLogin(page);
   await save(page).click();
   await expect(addDialog(page).locator('[role="alert"]')).toHaveText(new RegExp(msg("E-PAGE-005")));
-  await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+  await expectArrived(page, new RegExp(`${PATH}$`));
 });
 
 test("K372-UI-016 「やめる」と Esc：何も送らず小窓が閉じる。次に開くと欄は空（前の入力を残さない・既定は ログイン情報・ワークスペース・SMS でなく なし）（元 K356-UI-024）", async ({
@@ -575,7 +576,7 @@ const AFTER_STEP_UP: {
     reply: err(401, "UNAUTHENTICATED"),
     see: async (page) => {
       await expect(addDialog(page).locator('[role="alert"]')).toHaveText(new RegExp(msg("E-PAGE-005")));
-      await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+      await expectArrived(page, new RegExp(`${PATH}$`));
     },
   },
 ];

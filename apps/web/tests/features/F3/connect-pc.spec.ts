@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import type { Page, Request, Route } from "@playwright/test";
 import { expect, missingRows, row, rowsOf } from "../../_lib/row";
 import { WIDTHS } from "../../_lib/api";
+import { expectArrived } from "../../_lib/arrive";
 
 const SPEC = join(dirname(fileURLToPath(import.meta.url)), "../../../../../07_qa/test-specs/k/connect-pc.md");
 const ROWS = rowsOf(SPEC);
@@ -264,7 +265,7 @@ row(R["K57-UI-010"], async (page) => {
   m.on.code = () => ({ status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } });
   await open(page, "?from=%2Ftickets");
   // ログインが切れたら、どの画面でも入り直しへ（共通の決まり・lib/api/query.tsx）。入り直すとこの画面（開いたときの印つき）に戻る
-  await expect(page).toHaveURL(/\/login\?next=%2Fsetup%2Fbridge%3Ffrom%3D%252Ftickets$/);
+  await expectArrived(page, /\/login\?next=%2Fsetup%2Fbridge%3Ffrom%3D%252Ftickets$/);
 });
 
 row(R["K57-UI-011"], async (page) => {

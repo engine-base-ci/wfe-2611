@@ -26,6 +26,7 @@ import {
 } from "./create-mock";
 import { FORBIDDEN_TEXT, notFound } from "./items-mock";
 import { matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const WIDTHS = [375, 768, 1440] as const;
 const DONE = { id: "st-done", key: "done", name: "完了" };
@@ -342,7 +343,7 @@ test("K580-UI-012 403（相手に書けない）：赤い箱に既定の文（K-
   await expect(page.getByRole("alert").filter({ hasText: FORBIDDEN_TEXT })).toBeVisible();
   await expect(items(page)).toHaveCount(1);
   expect(m.creates).toHaveLength(1);
-  await expect(page).toHaveURL(/\/tickets\?new=1/);
+  await expectArrived(page, /\/tickets\?new=1/);
 });
 
 test("K580-UI-013 422（links.0 の欄つき）：赤い箱に出る。足した行は残り、押し直せる", async ({ page }) => {

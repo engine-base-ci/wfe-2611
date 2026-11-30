@@ -6,6 +6,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test } from "@playwright/test";
 import { fillRequired, loaded, mockCreate, openCreate, settledDetail } from "./create-mock";
+import { expectArrived } from "../_lib/arrive";
 
 /** 詳細の画面の JS が届くまでの遅れ（CI の VM で、URL が移ってから画面が動き出すまでに間がある形） */
 const DETAIL_JS_DELAY_MS = 1500;
@@ -44,6 +45,6 @@ test("K260-UI-001 作った後、詳細の画面の JS と開き直しの文書�
   await page.evaluate(() => window.localStorage.clear());
   await openCreate(page); // goto の答えが 200（取り消されたら ERR_ABORTED で赤）
   await loaded(page);
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
   expect(moved.filter((p) => p.startsWith("/login"))).toEqual([]);
 });

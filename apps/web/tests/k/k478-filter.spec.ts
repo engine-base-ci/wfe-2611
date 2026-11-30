@@ -13,6 +13,7 @@ import { countWrites, expectInert, overflowX, WIDTHS } from "./kit";
 import { CFG, ROOT, gate, item, ok, open, rowsOf, table } from "./list-mock";
 import { COUNTS, KIND_QA, ME, STAGE_DOING, SUZUKI, mockMine, queryOf, todayJst } from "./f7-list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -79,7 +80,7 @@ test("K478-UI-002 期限切れの札を押す：口に overdue=true（view は m
   await expect(
     page.getByRole("status").filter({ hasText: "期限切れで絞っています。もう一度押すと戻ります" }),
   ).toBeVisible();
-  await expect(page).toHaveURL(/[?&]overdue=true(&|$)/);
+  await expectArrived(page, /[?&]overdue=true(&|$)/);
   expect(m.listCalls).toHaveLength(2);
   await expect.poll(() => lastQuery(m)).toMatchObject({ overdue: "true" });
   await expect.poll(() => lastQuery(m)["cursor"]).toBeUndefined();
@@ -242,7 +243,7 @@ test("K478-UI-010 並び：「並び：期限の近い順」を押すとメニ�
   await page.getByRole("menuitem", { name: "更新が新しい順", exact: true }).click();
   await expect(sortBtn(page)).toHaveText(/^並び：更新が新しい順/);
   await expect.poll(() => lastQuery(m)).toMatchObject({ sort: "updated_at" });
-  await expect(page).toHaveURL(/[?&]sort=updated_at(&|$)/);
+  await expectArrived(page, /[?&]sort=updated_at(&|$)/);
 });
 
 test("K478-UI-011 URL が正：?overdue=true を直に開くと、最初の口の問い合わせから overdue=true で（絞りなしを先に読まない）札が押した形。再読み込みしても同じ。?sort=updated_at も同じ", async ({
@@ -606,7 +607,7 @@ test("K478-UI-026 並びの既定の字：自分に関わるものは「期限�
   await expect(sel).toHaveValue("updated_at");
   await sel.selectOption({ label: "期限の近い順" });
   await expect.poll(() => lastQuery(m2)["sort"]).toBe("due_on");
-  await expect(p2).toHaveURL(/[?&]sort=due_on(&|$)/);
+  await expectArrived(p2, /[?&]sort=due_on(&|$)/);
   await sel.selectOption({ label: "更新が新しい順" });
   await expect.poll(() => lastQuery(m2)["sort"]).toBeUndefined();
   await expect(p2).not.toHaveURL(/sort=/);

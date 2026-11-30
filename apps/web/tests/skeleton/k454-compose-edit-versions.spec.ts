@@ -49,6 +49,7 @@ import {
 } from "../_lib/f4-flow";
 import { Mailbox } from "../_lib/mailbox";
 import { newcomer, ownIp } from "../_lib/newcomer";
+import { expectArrived } from "../_lib/arrive";
 
 const box = new Mailbox();
 test.beforeAll(() => box.open());
@@ -94,7 +95,7 @@ test("K454-M1-01 作る：ひな形のある種別で本文を自由に書き・
     .fill(new Date(Date.now() + 9 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10));
   await makeBtn(page).click();
   await expect(pairOf(page, "先方の担当者名")).toContainText(MSG.needOwner);
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
   // 本文・項目・確認項目を入れて作る
   const id = await fillAndCreate(page, me, title, {
     body: WRITTEN,
@@ -249,7 +250,7 @@ test("K454-M1-06 別の人（別のタブ）が先に直した：タブ A（読�
       .or(conflictBand(page).getByRole("link", { name: "比べる", exact: true }))
       .click(),
   ]);
-  await expect(popup).toHaveURL(new RegExp(`/tickets/${id}/versions$`));
+  await expectArrived(popup, new RegExp(`/tickets/${id}/versions$`));
   await expect(popup.getByRole("heading", { level: 1, name: "版と差分", exact: true })).toBeVisible();
   await expect(bodyBox(page)).toContainText("（A の直し）");
   expect(await bodyNow(id), "書かれていない（版 2・版が 2 つ）").toMatchObject({ version: 2, versions: 2 });

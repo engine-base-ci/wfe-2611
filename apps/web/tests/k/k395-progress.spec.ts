@@ -12,6 +12,7 @@ import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { TICKET, mockApi, ticketOf, withBand, type Band, type Mock } from "../features/F5/approve-complete.harness";
 import { idOf, item as listItem, mockList, ok, open as openList } from "./list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -819,7 +820,7 @@ test("K395-UI-022 手順 S1 の失敗 401：/login?next=%2Ftickets%2F<id> へ", 
   await openDetail(page);
   p.fail.push({ status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } });
   await pickStage(page, "doing");
-  await expect(page).toHaveURL(new RegExp(`/login\\?next=%2Ftickets%2F${TICKET}$`));
+  await expectArrived(page, new RegExp(`/login\\?next=%2Ftickets%2F${TICKET}$`));
 });
 
 test("K395-UI-023 手順 S4 の失敗：完了の小窓（K-572 の流れ）の「このまま完了にする」で 409（E-CONF-019・その間に保留にされた）→ 小窓は閉じ、知らせに正本の文・読み直すと札は「保留」", async ({

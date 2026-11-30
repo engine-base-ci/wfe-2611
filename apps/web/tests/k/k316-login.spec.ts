@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -163,7 +164,7 @@ test("K316-UI-004 違うパスワード（401・E-AUTH-001）：口の文（あ�
   await expect(mail(page)).toHaveAttribute("aria-invalid", "true");
   await expect(pass(page)).toHaveAttribute("aria-invalid", "true");
   expect(await token(page)).toBeNull();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   m.on.signIn = () => ok(false);
   await pass(page).fill(PASSWORD);
   await nextBtn(page).click();

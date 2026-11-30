@@ -162,7 +162,7 @@ test("K443-UI-003 入力（表記ゆらぎ・長さ）：全角と前後の空�
   await openDlg(page);
   await search(page).fill(" ＥＧ-124 ");
   await expect(pick(page, /^EG-124 /)).toBeVisible();
-  expect(l.calls.at(-1)!.get("q")).toBe("ＥＧ-124");
+  await expect.poll(() => l.calls.at(-1)?.get("q")).toBe("ＥＧ-124");
   await search(page).fill("あ".repeat(120));
   expect([...(await search(page).inputValue())].length).toBe(100);
   await expect.poll(() => l.calls.length).toBeGreaterThan(1);

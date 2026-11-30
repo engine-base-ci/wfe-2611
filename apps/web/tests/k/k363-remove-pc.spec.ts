@@ -13,6 +13,7 @@ import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 // 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
 import { K363_STEP_PW, K363_WEB_TOKEN, K363_WRONG_STEP_PW } from "../../test/_fake/secrets";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -352,7 +353,7 @@ test("K363-UI-013 ログインが切れた（401）：入り直しへ移る（/l
   await open(page);
   await startRemove(page);
   await pressRemove(page);
-  await expect(page).toHaveURL(/\/login\?next=%2Fsetup%2Fbridge$/);
+  await expectArrived(page, /\/login\?next=%2Fsetup%2Fbridge$/);
 });
 
 test("K363-UI-014 「外す」の 2 回押し（答えを待っている間）：主ボタンは処理中で押せず、DELETE はちょうど 1 回", async ({

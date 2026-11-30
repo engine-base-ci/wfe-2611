@@ -13,6 +13,7 @@ import { Mailbox } from "../_lib/mailbox";
 import { ownIp } from "../_lib/newcomer";
 import { K335_DOWN_INVITE_TOKEN, K335_SHORT_PASSWORD, K335_WAIT_INVITE_TOKEN } from "../../test/_fake/secrets";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 type Owner = Awaited<ReturnType<typeof signupViaApi>>;
 interface Inv {
@@ -143,12 +144,12 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     await page.getByLabel("パスワード", { exact: true }).fill(PW);
     await page.getByRole("button", { name: "参加する" }).click();
     await expect(page.getByText("お名前を入れてください")).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
     await page.getByLabel("名前").fill("木村 優");
     await page.getByLabel("パスワード", { exact: true }).fill(K335_SHORT_PASSWORD);
     await page.getByRole("button", { name: "参加する" }).click();
     await expect(page.getByText("パスワードは 12 文字以上にしてください")).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
   });
 
   test("K335-UI-005 ひとことの無い招待：ひとことの箱（data-part=invite-message）を出さない", async ({ page }) => {
@@ -267,7 +268,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
         .getByRole("alert")
         .filter({ hasText: "いま Kaname の調子が悪くなっています。少し待ってから、もう一度押してください" }),
     ).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
     await expect(page.getByLabel("名前")).toHaveValue("木村 優");
     await expect(page.getByRole("button", { name: "参加する" })).toBeEnabled();
   });
@@ -303,7 +304,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
       await page.getByLabel("パスワード", { exact: true }).fill(PW);
       await page.getByRole("button", { name: "参加する" }).click();
       await expect(page.getByText(see).first()).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+      await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
     }
   });
 
@@ -372,7 +373,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
       await open(page, inv.token);
       await join(page);
       await see(page);
-      await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+      await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
     }
     // 網が切れた（口が答えない）
     const inv = await invite(o);
@@ -381,7 +382,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     await open(page, inv.token);
     await join(page);
     await expect(page.getByRole("alert").filter({ hasText: DOWN_AGAIN })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
     await expect(page.getByLabel("名前")).toHaveValue("木村 優");
     await expect(page.getByRole("button", { name: "参加する" })).toBeEnabled();
   });
