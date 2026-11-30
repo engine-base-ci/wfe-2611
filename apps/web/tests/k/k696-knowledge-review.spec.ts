@@ -244,7 +244,7 @@ test("K696-UI-008 「書き方を直す」：押すとそのページが書い�
     .getByRole("button", { name: "書き方を直す", exact: true })
     .click();
   await expect(finish(page)).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${B2}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${B2}$`));
   expect(mk.count("save")).toBe(0);
   expect(mk.count("createPage")).toBe(0);
   await expect.poll(() => mk.count("page", B2)).toBe(1);

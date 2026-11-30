@@ -232,7 +232,7 @@ test("K693-UI-004 足す：受託開発にチェックを付けると「1 つの
   await expect(page.locator(DLG)).toHaveCount(0);
   await expect.poll(() => s.count("setShares")).toBe(1);
   expect(s.calls.find((c) => c.op === "setShares")!.body).toEqual({ page_id: P_QUOTE, group_ids: [G_DEV, G_LAW] });
-  expect(s.calls.find((c) => c.op === "setShares")!.key).toBeTruthy();
+  await expect.poll(() => s.calls.find((c) => c.op === "setShares")?.key).toBeTruthy();
   await expect.poll(() => mk.count("page", P_QUOTE)).toBe(2);
   await expect.poll(() => mk.count("tree")).toBe(2);
 });
@@ -251,7 +251,7 @@ test("K693-UI-005 外す（共有をやめる・頼みを取り下げる）：�
   ).toBeVisible();
   await submit(d, "共有を変える").click();
   await expect(page.locator(".k-toast")).toContainText("共有をやめました（法務）。頼みを取り下げました（経理）。");
-  expect(s.calls.find((c) => c.op === "setShares")!.body).toEqual({ page_id: P_QUOTE, group_ids: [] });
+  await expect.poll(() => s.calls.find((c) => c.op === "setShares")?.body).toEqual({ page_id: P_QUOTE, group_ids: [] });
 });
 
 test("K693-UI-006 変えていないときは送れない：開いた直後・足してから戻した後は「共有を頼む」が押せず口 0 回。足して外した分があるときは足す数がボタンの字になる", async ({
@@ -420,8 +420,8 @@ test("K693-UI-014 写す：「写して直す」を押すと写す口が 1 回�
   await expect(page.locator(".k-toast")).toContainText("自分の棚に写しました。「直す」で自分用に直せます。");
   await expect.poll(() => s.count("copy")).toBe(1);
   expect(s.calls.find((c) => c.op === "copy")!.id).toBe(P_QUOTE);
-  expect(s.calls.find((c) => c.op === "copy")!.body).toEqual({});
-  expect(s.calls.find((c) => c.op === "copy")!.key).toBeTruthy();
+  await expect.poll(() => s.calls.find((c) => c.op === "copy")?.body).toEqual({});
+  await expect.poll(() => s.calls.find((c) => c.op === "copy")?.key).toBeTruthy();
   await expect.poll(() => mk.count("tree")).toBe(2);
   await expect.poll(() => mk.count("page", P_COPY)).toBe(1);
   await expect(page.locator(`${TREE} [data-mark="copy"]`)).toHaveCount(1);
@@ -462,7 +462,7 @@ for (const [name, reply, code, reread] of [
     await copyBtn(page).click();
     await expect(page.locator(".k-toast-error")).toContainText(first(msg(code)));
     await expect.poll(() => mk.count("page", P_QUOTE)).toBe(reread ? 2 : 1);
-    await expect(page).toHaveURL(new RegExp(`/knowledge/${P_QUOTE}$`));
+    await expectArrived(page, new RegExp(`/knowledge/${P_QUOTE}$`));
     await copyBtn(page).click();
     await expectArrived(page, new RegExp(`/knowledge/${P_COPY}$`));
     await expect.poll(() => s.count("copy")).toBe(2);
