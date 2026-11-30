@@ -223,6 +223,29 @@ function wantsSome(arg: string, tail: string): boolean {
 }
 
 /** ① の決まりに当たる文の行（上の注・expect の読みは expect の字の行・名前に入れる文は文の始まりの行） */
+/** 上の段の , で分ける（かっこの外の字・字の中は数えない） */
+function splitTop(a: string): string[] {
+  const out: string[] = [];
+  let d = 0;
+  let q = "";
+  let from = 0;
+  for (let k = 0; k < a.length; k++) {
+    const c = a[k]!;
+    if (q) {
+      if (c === "\\") k++;
+      else if (c === q) q = "";
+    } else if (c === "'" || c === '"' || c === "`") q = c;
+    else if ("([{".includes(c)) d++;
+    else if (")]}".includes(c)) d--;
+    else if (c === "," && d === 0) {
+      out.push(a.slice(from, k).trim());
+      from = k + 1;
+    }
+  }
+  if (a.slice(from).trim()) out.push(a.slice(from).trim());
+  return out;
+}
+
 /** s の i（開きの字 o の位置）から対になる閉じ c の位置（字の中は数えない）。無ければ -1 */
 function closeAt(s: string, i: number, o: string, c: string): number {
   let d = 0;
@@ -258,7 +281,7 @@ const FOREIGN =
   /\.(?:evaluate|evaluateAll|evaluateHandle|\$eval|\$\$eval|textContent|innerText|innerHTML|inputValue|getAttribute|allInnerTexts|allTextContents|boundingBox)\(|\b(?:localStorage|sessionStorage)\b|\.query\(/;
 const TEST_HEAD = /(?<![\w$.])(?:test|it)(?:\.(?:only|skip|fixme|fail|serial))?\(\s*["'`]|\b(?:beforeEach|beforeAll)\(/;
 
-type Fn = { key: string; body: string; from: number; to: number };
+type Fn = { key: string; body: string; from: number; to: number; params: string };
 /** 関数の定義（const の矢印・function・物の鍵の矢印・物の中の関数）。鍵は名前（物の鍵・物の中の関数は .名前）と本体の位置 */
 function functionsOf(code: string): Fn[] {
   const out: Fn[] = [];
@@ -299,7 +322,11 @@ function functionsOf(code: string): Fn[] {
       if (seen.has(key)) continue;
       seen.add(key);
       const b = bodyAt(m.index! + m[0].length);
-      out.push({ key, body: code.slice(b.from, b.to), from: b.from, to: b.to });
+      const head = m[0];
+      const po = head.indexOf("(", head.indexOf(m[1]!) + m[1]!.length);
+      const pc = po < 0 ? -1 : closeOf(head, po);
+      const params = po < 0 || pc < 0 ? "" : head.slice(po + 1, pc);
+      out.push({ key, body: code.slice(b.from, b.to), from: b.from, to: b.to, params });
     }
   return out;
 }
@@ -318,7 +345,7 @@ function handlerSpans(
   code: string,
   fns: Fn[],
   setups: Set<string>,
-  handed: Map<string, Set<string>>,
+  handed: Map<string, Map<number, Set<string>>>,
 ): [number, number][] {
   const spans: [number, number][] = [];
   const span = (open: number): [number, number] => {
@@ -338,23 +365,35 @@ function handlerSpans(
   // 口を作り物にする関数の呼びの引数のうち、物の鍵で渡し、その関数の route( の手当ての中で使われる鍵（afterWrite など）の、
   // その場に書いた関数の本体だけ。手順の関数（名前で渡す・その場に書いても手当てで使わない鍵や並びの引数）は外さない
   const fnLit = new RegExp(
-    String.raw`([\w$]+)\s*:\s*(?:async\s*)?(?:(?:${PARAMS}|[\w$]+)\s*(?::[^=\n]*?)?=>\s*|function\b[^{]*)`,
-    "g",
+    String.raw`^\s*([\w$]+)\s*(?::\s*(?:async\s*)?(?:(?:${PARAMS}|[\w$]+)\s*(?::[^=\n]*?)?=>|function\b[^{]*)|${PARAMS}\s*(?::[^{]+)?(?=\{))\s*`,
   );
   for (const n of setups)
     if (!n.startsWith("."))
       for (const m of code.matchAll(new RegExp(`(?<![\\w$.]|function\\s)${n.replace(/\$/g, "\\$")}\\s*\\(`, "g"))) {
         const [a, b] = span(m.index! + m[0].length - 1);
         if (fns.some((f) => f.key === n && a >= f.from - 200 && a < f.from)) continue; // 定義の頭の引数は外す
-        const keys = handed.get(n) ?? new Set<string>();
-        for (const fm of code.slice(a, b).matchAll(fnLit)) {
-          if (!keys.has(fm[1]!)) continue;
-          let i = a + fm.index! + fm[0].length;
-          while (/\s/.test(code[i] ?? "")) i++;
-          if (code[i] !== "{" && code[i] !== "(") continue;
-          const end = closeAt(code, i, code[i]!, code[i] === "{" ? "}" : ")");
-          spans.push([i, end < 0 ? code.length : end + 1]);
-        }
+        const byPos = handed.get(n);
+        if (!byPos) continue;
+        // 引数を上の段の , で分け、その位置の引数が物 { … } なら、そのいちばん外の鍵の、その場に書いた関数の本体だけを外す
+        let at = a + 1;
+        splitTop(code.slice(a + 1, b - 1)).forEach((arg, i) => {
+          const start = code.indexOf(arg, at);
+          at = start + arg.length;
+          const keys = byPos.get(i);
+          if (!keys || !arg.startsWith("{")) return;
+          let off = start + 1;
+          for (const prop of splitTop(arg.slice(1, -1))) {
+            const ps = code.indexOf(prop, off);
+            off = ps + prop.length;
+            const fm = fnLit.exec(prop);
+            if (!fm || !keys.has(fm[1]!)) continue;
+            let i2 = ps + fm[0].length;
+            while (/\s/.test(code[i2] ?? "")) i2++;
+            if (code[i2] !== "{" && code[i2] !== "(") continue;
+            const end = closeAt(code, i2, code[i2]!, code[i2] === "{" ? "}" : ")");
+            spans.push([i2, end < 0 ? code.length : end + 1]);
+          }
+        });
       }
   return spans;
 }
@@ -417,7 +456,7 @@ export function sourcesOf(file: string, first?: string): string[] {
 }
 
 export type Names = {
-  handed: Map<string, Set<string>>;
+  handed: Map<string, Map<number, Set<string>>>;
   records: Set<string>;
   readers: Set<string>;
   counts: Set<string>;
@@ -462,17 +501,37 @@ export function recordNames(codes: string[]): Names {
   );
   for (const n of counters) counts.add(n);
   /** 口を作り物にする関数ごとに、route( の手当ての中で使う鍵の名前（o.afterWrite の afterWrite など）：呼びの引数の物の鍵がこれなら手当てに渡す関数 */
-  const handed = new Map<string, Set<string>>();
+  // 口を作り物にする関数ごとに、引数の位置 → route( の手当ての中で使う、その引数の物のいちばん外の鍵（o.afterWrite の afterWrite・分けて受ける { afterWrite } の afterWrite）
+  const handed = new Map<string, Map<number, Set<string>>>();
   for (const f of fns)
     if (setups.has(f.key)) {
-      const keys = new Set<string>();
-      for (const m of f.body.matchAll(/\.route\(/g)) {
-        const open = m.index! + m[0].length - 1;
-        const close = closeOf(f.body, open);
-        for (const k of bare(f.body.slice(open, close < 0 ? undefined : close)).matchAll(/[!?]?\.\s*([\w$]+)/g))
-          keys.add(k[1]!);
-      }
-      handed.set(f.key, keys);
+      const route = [...f.body.matchAll(/\.route\(/g)]
+        .map((m) => {
+          const open = m.index! + m[0].length - 1;
+          const close = closeOf(f.body, open);
+          return bare(f.body.slice(open, close < 0 ? undefined : close));
+        })
+        .join("\n");
+      const byPos = new Map<number, Set<string>>();
+      splitTop(f.params).forEach((p, i) => {
+        const keys = new Set<string>();
+        const name = /^([\w$]+)/.exec(p)?.[1];
+        if (name)
+          for (const k of route.matchAll(
+            new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$")}[!?]?\\.\\s*([\\w$]+)`, "g"),
+          ))
+            keys.add(k[1]!);
+        const destr = /^\{([^}]*)\}/.exec(p)?.[1];
+        if (destr)
+          for (const d of destr.split(",")) {
+            const k = /^\s*([\w$]+)/.exec(d)?.[1];
+            const local = /:\s*([\w$]+)/.exec(d)?.[1] ?? k;
+            if (k && local && new RegExp(`(?<![\\w$.])${local.replace(/\$/g, "\\$")}(?![\\w$])`).test(route))
+              keys.add(k);
+          }
+        if (keys.size) byPos.set(i, keys);
+      });
+      handed.set(f.key, byPos);
     }
   return { records, readers, counts, setups, foreign, handed };
 }
