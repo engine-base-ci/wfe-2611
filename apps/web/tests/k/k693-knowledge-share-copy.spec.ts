@@ -27,6 +27,7 @@ import {
   sharedViewPage,
   type SMock,
 } from "./knowledge-share-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const CARD = "article.k-f9-card";
 const DLG = ".k-dialog";
@@ -183,10 +184,10 @@ test("K693-UI-002 「グループを選んで共有」は口の acts に share �
   mk.pages.set(P_QUOTE, quotePage());
   await page.goto(`/knowledge/${P_QUOTE}`);
   await expect(page.locator(CARD)).toBeVisible();
-  expect(s.count("shares")).toBe(0);
+  await expect.poll(() => s.count("shares")).toBe(0);
   const d = await openShare(page);
-  expect(s.count("shares")).toBe(1);
-  expect(s.calls.find((c) => c.op === "shares")!.query).toEqual({ page_id: P_QUOTE });
+  await expect.poll(() => s.count("shares")).toBe(1);
+  await expect.poll(() => s.calls.find((c) => c.op === "shares")?.query).toEqual({ page_id: P_QUOTE });
   await expect(d.locator("li")).toHaveCount(4);
   await expect(row(d, "受託開発")).toContainText("承認する人：田中 美咲さん");
   await expect(row(d, "法務")).toContainText("共有している");
@@ -229,11 +230,13 @@ test("K693-UI-004 足す：受託開発にチェックを付けると「1 つの
   await submit(d, "1 つのグループに共有を頼む").click();
   await expect(page.locator(".k-toast")).toContainText("共有を頼みました（受託開発）。");
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(s.count("setShares")).toBe(1);
-  expect(s.calls.find((c) => c.op === "setShares")!.body).toEqual({ page_id: P_QUOTE, group_ids: [G_DEV, G_LAW] });
-  expect(s.calls.find((c) => c.op === "setShares")!.key).toBeTruthy();
-  expect(mk.count("page", P_QUOTE)).toBe(2);
-  expect(mk.count("tree")).toBe(2);
+  await expect.poll(() => s.count("setShares")).toBe(1);
+  await expect
+    .poll(() => s.calls.find((c) => c.op === "setShares")?.body)
+    .toEqual({ page_id: P_QUOTE, group_ids: [G_DEV, G_LAW] });
+  await expect.poll(() => s.calls.find((c) => c.op === "setShares")?.key).toBeTruthy();
+  await expect.poll(() => mk.count("page", P_QUOTE)).toBe(2);
+  await expect.poll(() => mk.count("tree")).toBe(2);
 });
 
 test("K693-UI-005 外す（共有をやめる・頼みを取り下げる）：法務（共有中）と経理（承認待ち）のチェックを外すと、ボタンは「共有を変える」・小窓に「外すと、法務・経理への共有をやめます（承認待ちの頼みは取り下げます）。」→ 押すと口 1 回（体の group_ids に二つとも入らない）・お知らせ「共有をやめました（法務）。頼みを取り下げました（経理）。」", async ({
@@ -250,7 +253,7 @@ test("K693-UI-005 外す（共有をやめる・頼みを取り下げる）：�
   ).toBeVisible();
   await submit(d, "共有を変える").click();
   await expect(page.locator(".k-toast")).toContainText("共有をやめました（法務）。頼みを取り下げました（経理）。");
-  expect(s.calls.find((c) => c.op === "setShares")!.body).toEqual({ page_id: P_QUOTE, group_ids: [] });
+  await expect.poll(() => s.calls.find((c) => c.op === "setShares")?.body).toEqual({ page_id: P_QUOTE, group_ids: [] });
 });
 
 test("K693-UI-006 変えていないときは送れない：開いた直後・足してから戻した後は「共有を頼む」が押せず口 0 回。足して外した分があるときは足す数がボタンの字になる", async ({
@@ -305,7 +308,7 @@ for (const [name, reply, code] of [
     await expect(page.locator(DLG)).toHaveCount(0);
     await shareBtn(page).click();
     await expect(row(shareDlg(page), "受託開発")).toBeVisible();
-    expect(s.count("shares")).toBe(2);
+    await expect.poll(() => s.count("shares")).toBe(2);
   });
 
 for (const [name, reply, code] of [
@@ -331,7 +334,7 @@ for (const [name, reply, code] of [
     await expect(box(d, "経理")).toBeChecked();
     await submit(d, "1 つのグループに共有を頼む").click();
     await expect(page.locator(DLG)).toHaveCount(0);
-    expect(s.count("setShares")).toBe(2);
+    await expect.poll(() => s.count("setShares")).toBe(2);
   });
 
 test("K693-UI-010 口が 409 E-KNW-011（別のタブで先に上げるのを頼んでいた）：小窓を閉じ、ページを読み直して（口 2 回）お知らせ（失敗）に正本の文・決める口は 1 回だけ", async ({
@@ -345,8 +348,8 @@ test("K693-UI-010 口が 409 E-KNW-011（別のタブで先に上げるのを頼
   await submit(d, "1 つのグループに共有を頼む").click();
   await expect(page.locator(DLG)).toHaveCount(0);
   await expect(page.locator(".k-toast-error")).toContainText(first(msg("E-KNW-011")));
-  expect(mk.count("page", P_QUOTE)).toBe(2);
-  expect(s.count("setShares")).toBe(1);
+  await expect.poll(() => mk.count("page", P_QUOTE)).toBe(2);
+  await expect.poll(() => s.count("setShares")).toBe(1);
 });
 
 test("K693-UI-011 二度押し：決める口の答えを止めた間に 2 回押しても口は 1 回・ボタンとチェックは押せない", async ({
@@ -366,7 +369,7 @@ test("K693-UI-011 二度押し：決める口の答えを止めた間に 2 回�
   await expect.poll(() => s.count("setShares")).toBe(1);
   release();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(s.count("setShares")).toBe(1);
+  await expect.poll(() => s.count("setShares")).toBe(1);
 });
 
 test("K693-UI-012 やめる・Esc・右上の×：口を呼ばず閉じ、焦点は「グループを選んで共有」に戻る。途中の選びは捨てられ、開き直すと共有を読み直して初めの形（口 +1 回）", async ({
@@ -383,7 +386,7 @@ test("K693-UI-012 やめる・Esc・右上の×：口を呼ばず閉じ、焦点
     else await d.getByRole("button", { name: how, exact: true }).click();
     await expect(page.locator(DLG)).toHaveCount(0);
     await expect(shareBtn(page)).toBeFocused();
-    expect(s.count("shares")).toBe(reads);
+    await expect.poll(() => s.count("shares")).toBe(reads);
   }
   const again = await openShare(page);
   await expect(box(again, "経理")).not.toBeChecked();
@@ -412,17 +415,17 @@ test("K693-UI-014 写す：「写して直す」を押すと写す口が 1 回�
   const { mk, s } = await setup(page, sharedViewPage());
   await openAt(page, P_QUOTE);
   await copyBtn(page).click();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_COPY}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_COPY}$`));
   await expect(
     page.locator(BAND).getByRole("heading", { name: "営業 › 見積もり の「見積書の出し方」の写しです", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".k-toast")).toContainText("自分の棚に写しました。「直す」で自分用に直せます。");
-  expect(s.count("copy")).toBe(1);
-  expect(s.calls.find((c) => c.op === "copy")!.id).toBe(P_QUOTE);
-  expect(s.calls.find((c) => c.op === "copy")!.body).toEqual({});
-  expect(s.calls.find((c) => c.op === "copy")!.key).toBeTruthy();
-  expect(mk.count("tree")).toBe(2);
-  expect(mk.count("page", P_COPY)).toBe(1);
+  await expect.poll(() => s.count("copy")).toBe(1);
+  await expect.poll(() => s.calls.find((c) => c.op === "copy")?.id).toBe(P_QUOTE);
+  await expect.poll(() => s.calls.find((c) => c.op === "copy")?.body).toEqual({});
+  await expect.poll(() => s.calls.find((c) => c.op === "copy")?.key).toBeTruthy();
+  await expect.poll(() => mk.count("tree")).toBe(2);
+  await expect.poll(() => mk.count("page", P_COPY)).toBe(1);
   await expect(page.locator(`${TREE} [data-mark="copy"]`)).toHaveCount(1);
   await expect(page.getByRole("button", { name: "直す", exact: true })).toBeVisible();
 });
@@ -440,8 +443,8 @@ test("K693-UI-015 写すの二度押し：口の答えを止めた間に 2 回�
     .catch(() => undefined);
   await expect.poll(() => s.count("copy")).toBe(1);
   release();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_COPY}$`));
-  expect(s.count("copy")).toBe(1);
+  await expectArrived(page, new RegExp(`/knowledge/${P_COPY}$`));
+  await expect.poll(() => s.count("copy")).toBe(1);
 });
 
 for (const [name, reply, code, reread] of [
@@ -460,11 +463,11 @@ for (const [name, reply, code, reread] of [
     await openAt(page, P_QUOTE);
     await copyBtn(page).click();
     await expect(page.locator(".k-toast-error")).toContainText(first(msg(code)));
-    expect(mk.count("page", P_QUOTE)).toBe(reread ? 2 : 1);
-    await expect(page).toHaveURL(new RegExp(`/knowledge/${P_QUOTE}$`));
+    await expect.poll(() => mk.count("page", P_QUOTE)).toBe(reread ? 2 : 1);
+    await expectArrived(page, new RegExp(`/knowledge/${P_QUOTE}$`));
     await copyBtn(page).click();
-    await expect(page).toHaveURL(new RegExp(`/knowledge/${P_COPY}$`));
-    expect(s.count("copy")).toBe(2);
+    await expectArrived(page, new RegExp(`/knowledge/${P_COPY}$`));
+    await expect.poll(() => s.count("copy")).toBe(2);
   });
 
 test("K693-UI-017 写しの帯：元が「必ず守る」なら「上が効きます」「…食い違う所は、営業のページが効きます。」・「元のページを開く」で /knowledge/<元の id> に移る（元が会社の棚なら「会社のページ」）。元が消えたとき（gone）は「元のページは消えました」で「元のページを開く」は無い", async ({
@@ -485,7 +488,7 @@ test("K693-UI-017 写しの帯：元が「必ず守る」なら「上が効き�
   await expect(band).toContainText("上が効きます");
   await expect(band).toContainText("この写しと食い違う所は、営業のページが効きます。");
   await band.getByRole("button", { name: "元のページを開く", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_QUOTE}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_QUOTE}$`));
   mk.pages.set(P_COPY, mine({ page_id: null, title: "", shelf_name: "", folders: [], must: false, gone: true }));
   await page.goto(`/knowledge/${P_COPY}`);
   await expect(page.locator(BAND).getByRole("heading", { name: "元のページは消えました", exact: true })).toBeVisible();
@@ -584,6 +587,6 @@ test("K693-UI-020 キーボードだけ：「グループを選んで共有」�
   await expect(page.locator(BAND)).toBeVisible();
   await copyBtn(page).focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_COPY}$`));
-  expect(s.count("copy")).toBe(1);
+  await expectArrived(page, new RegExp(`/knowledge/${P_COPY}$`));
+  await expect.poll(() => s.count("copy")).toBe(1);
 });

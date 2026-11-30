@@ -21,6 +21,7 @@ import {
   uid,
   type SMock,
 } from "./settings-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/workspace/ticket-settings";
 const LIST = 'ul[aria-label="会社が足した項目"]';
@@ -104,12 +105,13 @@ test("K709-UI-002 タブ「項目」を押すと ?tab=fields で項目の口 1 �
   await expect(page.locator('ul[aria-label="種別"]')).toBeVisible();
   const release = mk.hold("fields");
   await page.getByRole("tab", { name: "項目", exact: true }).click();
-  await expect(page).toHaveURL(/tab=fields/);
-  expect(mk.count("kinds")).toBe(1);
+  await expect.poll(() => mk.count("kinds")).toBe(1);
   await expect.poll(() => mk.count("fields")).toBe(1);
   release();
+  // 着いた先の確かめは、止めていた項目の口を答えた後（expectArrived は口の答え待ちが落ち着くのを待つ・K-1381）
+  await expectArrived(page, /tab=fields/);
   await expect(page.locator(LIST)).toBeVisible();
-  expect(mk.count("kinds")).toBe(1);
+  await expect.poll(() => mk.count("kinds")).toBe(1);
   await page.reload();
   await expect(page.getByRole("tab", { name: "項目", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(LIST)).toBeVisible();
@@ -174,11 +176,11 @@ test("K709-UI-006 種別の行が 1 つも無い前からの項目（all_kinds�
   await nameBox(page, "請求額").fill("請求の額");
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("項目「請求の額」を保存しました");
-  expect(mk.last("updateField")?.body).toEqual({ name: "請求の額" });
+  await expect.poll(() => mk.last("updateField")?.body).toEqual({ name: "請求の額" });
   await kindsBox(page, "請求の額").getByRole("checkbox", { name: "不具合", exact: true }).uncheck();
   await save(page).click();
   await expect.poll(() => mk.count("updateField")).toBe(2);
-  expect(mk.last("updateField")?.body["kind_ids"]).toHaveLength(4);
+  await expect.poll(() => mk.last("updateField")?.body["kind_ids"]).toHaveLength(4);
   expect(mk.last("updateField")?.body["kind_ids"]).not.toContain(kindsTaka()[3]!.id);
 });
 
@@ -190,11 +192,11 @@ test("K709-UI-007 名前を直して保存：書く口 1 回・体は名前だ�
   await nameBox(page, "請求額").fill("請求の額");
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("項目「請求の額」を保存しました");
-  expect(mk.last("updateField")?.id).toBe(F_AMOUNT);
-  expect(mk.last("updateField")?.body).toEqual({ name: "請求の額" });
+  await expect.poll(() => mk.last("updateField")?.id).toBe(F_AMOUNT);
+  await expect.poll(() => mk.last("updateField")?.body).toEqual({ name: "請求の額" });
   await expect(item(page, "請求の額")).toBeVisible();
-  expect(mk.count("fields")).toBe(2);
-  expect(mk.fields.find((x) => x.id === F_AMOUNT)?.name).toBe("請求の額");
+  await expect.poll(() => mk.count("fields")).toBe(2);
+  await expect.poll(() => mk.fields.find((x) => x.id === F_AMOUNT)?.name).toBe("請求の額");
 });
 
 test("K709-UI-008 型を替えて保存（値の無い項目）：体は field_type だけ・1 つ選ぶにすると「選ぶ物」の欄が出て、足して保存すると field_type と options を送る・1 つ選ぶ → 複数選ぶ（選ぶ型どうし）も options を一緒に送る・選ぶ型でなくすと選ぶ物の欄が消えて options は送らない", async ({
@@ -204,25 +206,30 @@ test("K709-UI-008 型を替えて保存（値の無い項目）：体は field_t
   await pickType(page, "請求額", "日付");
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("保存しました");
-  expect(mk.last("updateField")?.body).toEqual({ field_type: "date" });
+  await expect.poll(() => mk.last("updateField")?.body).toEqual({ field_type: "date" });
   await pickType(page, "請求額", "1 つ選ぶ");
   await expect(opts(page, "請求額")).toBeVisible();
   await opts(page, "請求額").getByRole("button", { name: "選ぶ物を足す", exact: true }).click();
   await opts(page, "請求額").getByRole("textbox").last().fill("税込");
   await save(page).click();
   await expect.poll(() => mk.count("updateField")).toBe(2);
-  expect(mk.last("updateField")?.body).toEqual({ field_type: "select", options: [{ name: "税込" }] });
+  await expect.poll(() => mk.last("updateField")?.body).toEqual({ field_type: "select", options: [{ name: "税込" }] });
   await pickType(page, "請求額", "複数選ぶ");
   await save(page).click();
   await expect.poll(() => mk.count("updateField")).toBe(3);
-  const toMulti = mk.last("updateField")!.body;
-  expect(toMulti["field_type"], "選ぶ型どうしの変更").toBe("multi_select");
-  expect(JSON.stringify(toMulti["options"]), "選ぶ型どうしでも選ぶ物を一緒に送る").toContain("税込");
+  await expect
+    .poll(() => mk.last("updateField")?.body["field_type"], { message: "選ぶ型どうしの変更" })
+    .toBe("multi_select");
+  await expect
+    .poll(() => JSON.stringify(mk.last("updateField")?.body["options"]), {
+      message: "選ぶ型どうしでも選ぶ物を一緒に送る",
+    })
+    .toContain("税込");
   await pickType(page, "請求額", "チェック");
   await expect(opts(page, "請求額")).toHaveCount(0);
   await save(page).click();
   await expect.poll(() => mk.count("updateField")).toBe(4);
-  expect(mk.last("updateField")?.body).toEqual({ field_type: "check" });
+  await expect.poll(() => mk.last("updateField")?.body).toEqual({ field_type: "check" });
 });
 
 test("K709-UI-009 必須・説明・どの種別で出すかを直して保存：体は変えた欄だけ（required・description・kind_ids）・説明を空にして保存すると description は null", async ({
@@ -234,11 +241,13 @@ test("K709-UI-009 必須・説明・どの種別で出すかを直して保存�
   await kindsBox(page, "請求額").getByRole("checkbox", { name: "問い合わせ", exact: true }).check();
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("保存しました");
-  expect(mk.last("updateField")?.body).toEqual({ required: true, description: "税抜の額", kind_ids: [K_BILL, K_ASK] });
+  await expect
+    .poll(() => mk.last("updateField")?.body)
+    .toEqual({ required: true, description: "税抜の額", kind_ids: [K_BILL, K_ASK] });
   await page.locator(FORM("請求額")).getByLabel("説明", { exact: true }).fill("");
   await save(page).click();
   await expect.poll(() => mk.count("updateField")).toBe(2);
-  expect(mk.last("updateField")?.body).toEqual({ description: null });
+  await expect.poll(() => mk.last("updateField")?.body).toEqual({ description: null });
 });
 
 test("K709-UI-010 何も変えていないと「保存する」は押せない形で押しても口を呼ばない・直すと押せて、元に戻すとまた押せない", async ({
@@ -318,7 +327,7 @@ test("K709-UI-013 口が 409 E-FMS-001（同じ名前）：名前の欄の下に
   await nameBox(page, "請求額").fill("請求の額");
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("保存しました");
-  expect(mk.count("updateField")).toBe(2);
+  await expect.poll(() => mk.count("updateField")).toBe(2);
 });
 
 test("K709-UI-014 口が 409 E-FMS-004（同じ名前の選ぶ物）は選ぶ物の欄の下に正本の文・409 E-FMS-005（選ぶ型でない項目に選ぶ物だけ）は赤い箱に正本の文。どちらも書いた中身は残る", async ({
@@ -368,10 +377,12 @@ test("K709-UI-015 選ぶ物の編集：「選ぶ物を足す」で空の欄が�
   ]);
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("保存しました");
-  expect(mk.count("updateField")).toBe(1);
-  expect(mk.last("updateField")?.body).toEqual({
-    options: [{ id: uid(0xe112), name: "営業" }, { id: uid(0xe111), name: "経理部" }, { name: "総務" }],
-  });
+  await expect.poll(() => mk.count("updateField")).toBe(1);
+  await expect
+    .poll(() => mk.last("updateField")?.body)
+    .toEqual({
+      options: [{ id: uid(0xe112), name: "営業" }, { id: uid(0xe111), name: "経理部" }, { name: "総務" }],
+    });
   await o.getByRole("button", { name: "総務を外す", exact: true }).click();
   await expect(o.getByRole("textbox")).toHaveCount(2);
 });
@@ -385,7 +396,7 @@ test("K709-UI-016 二度押し：答えを待つ間「保存する」は押せ�
   await save(page).click({ force: true });
   release();
   await expect(page.locator(".k-toast")).toContainText("保存しました");
-  expect(mk.count("updateField")).toBe(1);
+  await expect.poll(() => mk.count("updateField")).toBe(1);
 });
 
 test("K709-UI-017 口が 503・網の切れ・403：赤い箱に正本の文（E-PAGE-003・E-PAGE-007・E-PAGE-002）・中身は残り押し直すと保存できる（口 4 回）。404（開いている間に消された）は赤い箱に正本の文で項目を読み直して一覧から消える", async ({
@@ -403,7 +414,7 @@ test("K709-UI-017 口が 503・網の切れ・403：赤い箱に正本の文（E
   await expect(nameBox(page, "請求額")).toHaveValue("請求の額");
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("項目「請求の額」を保存しました");
-  expect(mk.count("updateField")).toBe(4);
+  await expect.poll(() => mk.count("updateField")).toBe(4);
   mk.fields = mk.fields.filter((x) => x.id !== F_AMOUNT);
   await nameBox(page, "請求の額").fill("もう一度");
   await save(page).click();
@@ -428,7 +439,7 @@ test("K709-UI-018 保存していない変更のまま別の項目・別のタ�
   await page.getByRole("tab", { name: "種別", exact: true }).click();
   await expect(dlg.getByRole("heading", { name: "保存していない変更があります" })).toBeVisible();
   await dlg.getByRole("button", { name: "捨てて移る", exact: true }).click();
-  await expect(page).toHaveURL(/tab=kinds/);
+  await expectArrived(page, /tab=kinds/);
   await page.getByRole("tab", { name: "項目", exact: true }).click();
   // タブを押した道は ?id= を持たないので先頭（PJコード）が選ばれる（「無い id は先頭」）。請求額を選び直して、変更が消えたことを見る
   await item(page, "請求額").click();
@@ -445,7 +456,7 @@ test("K709-UI-019 管理者でない人（閲覧のみ）が ?tab=fields を直�
   await loginAs(page, v.token);
   await page.goto(`${PATH}?tab=fields`);
   await expect(page.locator('[data-code="E-PAGE-002"]')).toBeVisible();
-  expect(mk.count("fields") + mk.count("kinds")).toBe(0);
+  await expect.poll(() => mk.count("fields") + mk.count("kinds")).toBe(0);
   const page2 = await page.context().newPage();
   const mk2 = await mockSettings(page2);
   mk2.script("fields", err(403, "E-PAGE-002"));
@@ -470,7 +481,7 @@ test("K709-UI-020 読み込み中は「読み込んでいます…」・項目�
   await expect(page.locator('[data-state="error"]')).toBeVisible();
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(page.locator(LIST)).toBeVisible();
-  expect(mk.count("kinds")).toBe(2);
+  await expect.poll(() => mk.count("kinds")).toBe(2);
 });
 
 test("K709-UI-021 項目と種別の名前・選ぶ物に HTML が入っていても文字として出て動かない（img も作られない）", async ({
