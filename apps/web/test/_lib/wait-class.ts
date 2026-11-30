@@ -277,7 +277,12 @@ const EMPTY = /^(?:\[\s*\]|0)$/;
 
 /** 引数 arg と比べ方 tail（expect(…) の後ろ）が、1 件以上・中身を期待するか（来ないこと・0 件・上の限りは false）。
  *  引数と期待がどちらも並びの字（[a, b] と [x, y]）なら、記録を持つ要素ごとに見る（どれか 1 つが 1 件以上・中身なら true） */
-function expectsRecord(arg: string, tail: string, isRec: (t: string) => boolean): boolean {
+function expectsRecord(
+  arg: string,
+  tail: string,
+  isRec: (t: string) => boolean,
+  isCount: (t: string) => boolean = () => false,
+): boolean {
   const m = /^\.(not\.)?(\w+)\(/.exec(tail);
   if (!m || m[1]) return false;
   const name = m[2]!;
@@ -286,14 +291,21 @@ function expectsRecord(arg: string, tail: string, isRec: (t: string) => boolean)
   const ea = elements(arg);
   const ew = elements(want);
   if (ea && ew && ea.length === ew.length && /^(?:toEqual|toStrictEqual)$/.test(name))
-    return ea.some((a, i) => isRec(a) && one(a.replace(/\s*\?\?\s*\[\s*\]$/, ""), name, ew[i]!));
-  return one(arg.replace(/\s*\?\?\s*\[\s*\]$/, ""), name, want);
+    return ea.some((a, i) => isRec(a) && one(a.replace(/\s*\?\?\s*\[\s*\]$/, ""), name, ew[i]!, isCount(a)));
+  return one(arg.replace(/\s*\?\?\s*\[\s*\]$/, ""), name, want, isCount(arg));
 }
-function one(arg: string, name: string, want: string): boolean {
+function one(arg: string, name: string, want: string, isCount: boolean): boolean {
   const plain = plainOf(arg);
   if (name === "toBeGreaterThanOrEqual" && want === "0") return false;
   // 数の字の無い名前と比べる形（toBe(before)・toBe(after)）は「増えない」を見る（countNow と同じ）
-  if (plain && /^(?:toBe|toEqual|toStrictEqual)$/.test(name) && /^[\w$]+(?:\.[\w$]+)*$/.test(want) && !/\d/.test(want))
+  // 名前と比べて外すのは、引数が数（.length で終わる・数を返す読む関数の呼び）で、名前が true・false・null・undefined・大文字の定数でないときだけ
+  if (
+    isCount &&
+    /^(?:toBe|toEqual|toStrictEqual)$/.test(name) &&
+    /^[a-z_$][\w$]*(?:\.[\w$]+)*$/.test(want) &&
+    !/^(?:true|false|null|undefined)$/.test(want) &&
+    !/\d/.test(want)
+  )
     return false;
   if (/^toBeLessThan(?:OrEqual)?$/.test(name) && plain) return false;
   if ((name === "toBe" && want === "false") || name === "toBeFalsy")
@@ -400,6 +412,13 @@ export function recordNow(text: string, file = ""): number[] {
       }
     return out;
   };
+  /** 数の読み：.length で終わるか、数を返す読む関数の呼びだけ（toBe(before) と比べて「増えない」を見る形を外すため） */
+  const isCount = (t: string): boolean => {
+    const a = t.trim();
+    if (/\.length$/.test(a)) return true;
+    const m = /^([\w$]+)\(/.exec(a);
+    return !!m && !!readers.get(m[1]!)?.count && closeAt(a, m[0].length - 1, "(", ")") === a.length - 1;
+  };
   /** k 番目の文の前を遡り、同じ名前 root を持つ待ちに着くか */
   const waited = (k: number, root: string): boolean => {
     const has = new RegExp(`(?<![\\w$.])${root.replace(/\$/g, "\\$")}[!?]?\\.`);
@@ -453,7 +472,7 @@ export function recordNow(text: string, file = ""): number[] {
       const tail = s.text.slice(close + 1);
       const direct = roots(arg);
       if (direct.length) {
-        if (expectsRecord(arg, tail, (t) => roots(t).length > 0) && !waited(k, direct[0]!)) bad.add(s.line);
+        if (expectsRecord(arg, tail, (t) => roots(t).length > 0, isCount) && !waited(k, direct[0]!)) bad.add(s.line);
         continue;
       }
       const bare = arg.replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""');

@@ -177,6 +177,9 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       'const homes = () => w.calls.filter((c) => c.method === "GET");\n  expect(homes()).toHaveLength(1);',
       // .at(-1) の後の 0 は中身の読み
       "expect(s.calls.at(-1)!.version).toBe(0);",
+      // 名前・定数と比べる形（押した後）は中身の読み（数と名前の比べだけを外す）
+      'await page.getByRole("button").click();\n  expect(w.calls.some((c) => c.method === "POST")).toBe(true);',
+      'await page.getByRole("button").click();\n  expect(m.bodies.create).toEqual(BODY);',
     ];
     const green = [
       "expect(s.calls).toHaveLength(0);",
