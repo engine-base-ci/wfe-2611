@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1393-web-types.test.ts": "型の検査（K1393-TY-001）が apps/web の tsconfig のまま typescript の tsc を子のプロセスで起こし、apps/web の全部（tests の spec を含む）の型を見る。@kaname/web の中（apps/web）・K-1393"
+ }
+}
