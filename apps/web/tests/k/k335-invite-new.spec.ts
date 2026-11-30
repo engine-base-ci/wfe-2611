@@ -112,7 +112,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     const seen = watchApi(page);
     await open(page, inv.token);
     await expect(page.locator("h1")).toHaveText("株式会社下見 に招待されています");
-    expect(seen.filter((s) => s.startsWith("GET /api/v1/auth/invitations/"))).toHaveLength(1);
+    await expect.poll(() => seen.filter((s) => s.startsWith("GET /api/v1/auth/invitations/"))).toHaveLength(1);
     expect(seen.filter((s) => s.includes("/api/auth-ext/invitations"))).toEqual([]);
   });
 
@@ -248,7 +248,9 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     const b = page.getByRole("button", { name: "参加する" });
     await b.dblclick();
     await page.waitForURL(/\/mfa-setup/);
-    expect(seen.filter((s) => s.startsWith("POST /api/v1/auth/invitations/") && s.endsWith("/accept"))).toHaveLength(1);
+    await expect
+      .poll(() => seen.filter((s) => s.startsWith("POST /api/v1/auth/invitations/") && s.endsWith("/accept")))
+      .toHaveLength(1);
   });
   // ---- 外に影響する手順（画面は口を呼ぶだけ）：参加の口・送り直しの口が失敗したとき
   test("K335-UI-011 参加の口が 503：ページは移らず、入れた名前は残り、赤の知らせ「いま Kaname の調子が悪くなっています。少し待ってから、もう一度押してください」が出て、「参加する」をもう一度押せる", async ({
@@ -430,7 +432,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     await page.getByRole("button", { name: "送り直しを頼む" }).click();
     await expect(page.getByRole("button", { name: "参加する" })).toBeVisible();
     await expect(page.locator("h1")).toHaveText("株式会社下見 に招待されています");
-    expect(seen.filter((s) => s.startsWith("GET /api/v1/auth/invitations/"))).toHaveLength(2);
+    await expect.poll(() => seen.filter((s) => s.startsWith("GET /api/v1/auth/invitations/"))).toHaveLength(2);
   });
 
   test("K335-UI-016 下見の口が 500・網が切れた：どちらも「いま Kaname の調子が悪くなっています」", async ({ page }) => {
