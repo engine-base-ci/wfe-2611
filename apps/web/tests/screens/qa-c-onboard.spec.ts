@@ -169,7 +169,7 @@ test("SCR-SIGNUP-030 ボタン「はじめる」：通常は保留の申し込�
   // 状態「既に登録済み」のままもう一度押しても、先へは進まず、申し込みも会社も増えない
   await page.getByRole("button", { name: "はじめる" }).click();
   await expect(page.locator("form[data-state='e']")).toBeVisible();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
   expect(
     await count("select count(*)::int as n from kaname_auth.pending_signup where email = $1", [done.email]),
     "申し込みは増えない",

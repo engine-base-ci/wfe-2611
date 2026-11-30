@@ -194,7 +194,7 @@ test("K772-M3-02 PC がまだ：部屋の「ようす」と「話す」に PC �
   await expect(connect).toBeVisible();
   await expect(connect).toHaveAttribute("href", "/setup/bridge");
   await tab(page, "話す").click();
-  await expectArrived(page, /\/ai\/talk$/);
+  await expectArrived(page, /\/ai\/talk(\?|$)/); // 会話が 1 件でもあれば幅 768 以上で ?c= を付けて移す（room-talk.tsx）・K-1389
   await expect(sayBox(page)).toBeDisabled();
   await expect(sendBtn(page)).toBeDisabled();
 });

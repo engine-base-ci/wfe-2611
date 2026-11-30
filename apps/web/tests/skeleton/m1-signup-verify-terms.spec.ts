@@ -59,7 +59,7 @@ async function signUpByForm(page: Page, w: Who): Promise<void> {
   await page.getByLabel("パスワード", { exact: true }).fill(PW);
   await page.getByRole("button", { name: "次へ（メールを確かめる）" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "確認メールを送りました" })).toBeVisible();
-  await expect(page).toHaveURL(/\/verify-email$/);
+  await expectArrived(page, /\/verify-email$/);
 }
 /** 受け箱に届いた n 通目の確認のメールから、本文のリンクを取り出す */
 const linkOf = async (w: Who, n = 1): Promise<string> => linkIn(await box.waitFor(w.email, n), "/verify-email");
@@ -129,7 +129,7 @@ async function loginByForm(page: Page, email: string): Promise<void> {
 }
 /** 同意し直しの画面に居て、同意の前に他の画面（チャット）へ行けない */
 async function stuckOnTerms(page: Page): Promise<void> {
-  await expect(page).toHaveURL(TERMS_STEP);
+  await expectArrived(page, TERMS_STEP);
   await expect(heading(page, "利用規約とプライバシーポリシーが新しくなりました")).toBeVisible();
   await page.goto("/settings/credentials"); // K-762：守られた画面の例を /ai/chat から替えた
   await expect(page, "同意の前に他の画面へ行けない").toHaveURL(TERMS_STEP, { timeout: 15_000 });
@@ -140,7 +140,7 @@ async function canEnter(page: Page, email: string): Promise<void> {
   await readyToEnter(email);
   await page.goto("/settings/credentials");
   await page.waitForLoadState("networkidle");
-  await expect(page).toHaveURL(/\/(settings\/credentials|setup\/bridge)$/);
+  await expectArrived(page, /\/(settings\/credentials|setup\/bridge)$/);
   await expect(page).not.toHaveURL(TERMS_STEP);
 }
 
@@ -248,7 +248,7 @@ test("K54-M1-04 確定済みでもう一度：同じリンクをもう一度 →
   //   この人はまだパスキーも 2 段階も無いので、中の口は付けるまで進めない（K-308・K-321・D-128.141）。中へ入った後、
   //   ログインと安全の画面へ戻される（next はチケットの画面）。どちらでも「登録できました」に戻らないことを見る
   await openLink(page, url);
-  await expect(page).toHaveURL(/\/tickets(\?|$)|\/mfa-setup\?next=%2Ftickets(&|$)/);
+  await expectArrived(page, /\/tickets(\?|$)|\/mfa-setup\?next=%2Ftickets(&|$)/);
   await expect(heading(page, "登録できました")).toHaveCount(0);
   expect(await confirmed(w.email), "本人は 1 人のまま").toHaveLength(1);
 });
