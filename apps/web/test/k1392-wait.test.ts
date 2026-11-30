@@ -23,7 +23,7 @@ const allPolls = (): number =>
   );
 
 describe("K-1392 受け持ちの待ち方", () => {
-  it("K1392-WA-001 受け持ちの 4 ファイルが全部在り、goto の直後でない生の toHaveURL・poll せずに作り物の口の記録・数を読んで 1 件以上・中身を期待する文（K-1379 の 1 つの決まり・場所を問わない）が 0（poll で待って数える文 12 以上・poll で待って記録を読む文 4 以上・expectArrived 1 以上）", () => {
+  it("K1392-WA-001 受け持ちの 4 ファイルが全部在り、goto の直後でない生の toHaveURL・poll せずに作り物の口の記録・数を読んで 1 件以上・中身を期待する文（K-1379 の 1 つの決まり・場所を問わない）が 0（poll で待って数える文 12 以上・数え以外の poll がちょうど 6・expectArrived 1 以上）", () => {
     const a = groupArrive(MINE);
     expect(a.missing, "受け持ちの無いファイル").toEqual([]);
     expect(a.bad, "goto の直後でない生の toHaveURL").toEqual([]);
@@ -31,6 +31,8 @@ describe("K-1392 受け持ちの待ち方", () => {
     const c = groupCheck(MINE);
     expect(c.bad, "poll せずに作り物の口の記録・数を読む所（K-1379 の 1 つの決まり・場所を問わない）").toEqual([]);
     expect(c.polls, "poll で待って数える文").toBeGreaterThanOrEqual(12);
-    expect(allPolls() - c.polls, "poll で待って記録・頼みの並びを読む文（数え以外の poll）").toBeGreaterThanOrEqual(4);
+    // 数え以外の poll は今の数ちょうど（6）：k1316 の deletes・k1317 の m.bodies.add 2・count(m, …)・ups・k1319 の planBodies(mk)。
+    // readNow が拾えない書き戻し（v1.0.3 で直す穴）でも、替えた所を 1 つ戻せば数が割れて赤になる
+    expect(allPolls() - c.polls, "poll で待って記録・頼みの並びを読む文（数え以外の poll）").toBe(6);
   });
 });
