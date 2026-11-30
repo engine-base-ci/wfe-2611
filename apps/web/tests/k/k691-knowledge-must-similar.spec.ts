@@ -244,7 +244,7 @@ test("K691-UI-002 付ける：経費の精算（付いていない）の「必�
   await expect(page.locator(".k-toast")).toContainText("「必ず守る」を付けました（会社の棚 9 / 30 件）");
   await expect.poll(() => x.count("must", P_EXPENSE)).toBe(1);
   expect(x.calls[0]!.body).toEqual({ must: true });
-  expect(x.calls[0]!.key).toBeTruthy();
+  await expect.poll(() => x.calls[0]?.key).toBeTruthy();
   await expect.poll(() => mk.count("page", P_EXPENSE)).toBe(2);
   await expect.poll(() => mk.count("tree")).toBe(2);
   await expect(page.locator(`${TREE} [data-mark="must"]`)).toHaveCount(marks + 1);
@@ -260,7 +260,7 @@ test("K691-UI-003 外す：請求書の送り方（付いている）の「必�
   await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".k-f9-mustline")).toHaveCount(0);
   await expect(page.locator(".k-toast")).toContainText("「必ず守る」を外しました（会社の棚 7 / 30 件）");
-  expect(x.calls[0]!.body).toEqual({ must: false });
+  await expect.poll(() => x.calls[0]?.body).toEqual({ must: false });
 });
 
 test("K691-UI-004 本文が 2,000 字を超えるページ（must_blocked=too_long）：「必ず守る」は押せない形（aria-disabled）で、訳の文「本文が 2,000 字を超えているので、「必ず守る」は付けられません。」が見え、押しても口 0 回。口が先に 409 E-KNW-061 を返したときはお知らせ（失敗）に正本の文・ページを読み直す", async ({
@@ -315,11 +315,13 @@ test("K691-UI-006 小窓で「外す」を押すと、そのページの「必�
   const d = mustDlg(page);
   await d.getByRole("button", { name: "メールの書き方の「必ず守る」を外す", exact: true }).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(x.calls.map((c) => [c.id, c.body["must"]])).toEqual([
-    [P_EXPENSE, true],
-    [M1, false],
-    [P_EXPENSE, true],
-  ]);
+  await expect
+    .poll(() => x.calls.map((c) => [c.id, c.body["must"]]))
+    .toEqual([
+      [P_EXPENSE, true],
+      [M1, false],
+      [P_EXPENSE, true],
+    ]);
   await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".k-toast")).toContainText("「必ず守る」を付けました");
   await expect.poll(() => mk.count("page", P_EXPENSE)).toBe(2);
@@ -450,7 +452,7 @@ test("K691-UI-013 似たページがあるとき：「書き終える」→ 先�
   const d = await openSimilar(page, x);
   await expect.poll(() => x.count("similar")).toBe(1);
   expect(x.calls[0]!.body).toMatchObject({ title: "経費の精算", exclude_page_id: P_EXPENSE });
-  expect(x.calls[0]!.body["desc"]).toBe(pageExpense().desc);
+  await expect.poll(() => x.calls[0]?.body["desc"]).toBe(pageExpense().desc);
   expect(String(x.calls[0]!.body["text"])).toContain("足した字");
   await expect.poll(() => mk.count("save")).toBeGreaterThan(0);
   expect(mk.count("publish")).toBe(0);

@@ -189,7 +189,7 @@ test("K682-UI-005 フォルダを押すと開き閉じる（口は呼ばない�
   await expect(cs.locator("xpath=ancestor::li[1]")).toHaveAttribute("aria-expanded", "true");
   await cs.click();
   await expect(cs.locator("xpath=ancestor::li[1]")).toHaveAttribute("aria-expanded", "false");
-  expect(mk.calls.length, "開け閉めで口を呼んだ").toBe(before);
+  await expect.poll(() => mk.calls.length, { message: "開け閉めで口を呼んだ" }).toBe(before);
 });
 
 test("K682-UI-006 木のページを押すと /knowledge/<id> に移り、そのページの口を 1 回だけ読む（木は読み直さない）・押したページに今の場所の印", async ({

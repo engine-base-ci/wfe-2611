@@ -297,7 +297,7 @@ test("K683-UI-010 題名が空白だけで「書き終える」：口を呼ば�
   await expect(page.locator(`${EDIT} .k-err`)).toHaveText("題名を入れてください");
   await expect(titleF(page)).toHaveAttribute("aria-invalid", "true");
   await expect(titleF(page)).toBeFocused();
-  expect(mk.calls.length).toBe(before);
+  await expect.poll(() => mk.calls.length).toBe(before);
   await titleF(page).fill("経費の精算");
   await expect(page.locator(`${EDIT} .k-err`)).toHaveCount(0);
 });

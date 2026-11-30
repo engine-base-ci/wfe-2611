@@ -173,7 +173,7 @@ test("K684-UI-002 「＋」を押すと小窓「ページかフォルダを足�
   await expect(dlg.getByRole("combobox", { name: "足す物", exact: true })).toContainText("ページ");
   await expect(dlg.getByRole("combobox", { name: "入れる場所", exact: true })).toContainText("経理");
   await expect(dlg.getByRole("textbox", { name: "題名", exact: true })).toBeFocused();
-  expect(mk.calls.length).toBe(before);
+  await expect.poll(() => mk.calls.length).toBe(before);
   await expect(plus(page, "営業")).toHaveCount(0);
 });
 
@@ -204,11 +204,13 @@ test("K684-UI-004 棚ごとの体：グループの棚（マネージャー）�
   await dlg.getByRole("textbox", { name: "題名", exact: true }).fill("営業のメモ");
   await dlg.getByRole("button", { name: "書き始める", exact: true }).click();
   await expectArrived(page, new RegExp(`/knowledge/${P_NEW}$`));
-  expect(mk.calls.find((x) => x.op === "createPage")!.body).toMatchObject({
-    shelf: "group",
-    group_id: G_SALES,
-    title: "営業のメモ",
-  });
+  await expect
+    .poll(() => mk.calls.find((x) => x.op === "createPage")?.body)
+    .toMatchObject({
+      shelf: "group",
+      group_id: G_SALES,
+      title: "営業のメモ",
+    });
   await page.goto(`/knowledge/${P_INVOICE}`);
   dlg = await openAdd(page, "自分");
   await dlg.getByRole("textbox", { name: "題名", exact: true }).fill("自分のメモ");
@@ -232,7 +234,7 @@ test("K684-UI-005 名前が空白だけで足す：口を呼ばず欄の下に�
   await choose(page, dlg, "足す物", "フォルダ");
   await dlg.getByRole("button", { name: "足す", exact: true }).click();
   await expect(dlg.locator(".k-err")).toHaveText("フォルダの名前を入れてください");
-  expect(mk.calls.length).toBe(before);
+  await expect.poll(() => mk.calls.length).toBe(before);
   await dlg.getByRole("textbox", { name: "フォルダの名前", exact: true }).fill("法務");
   await expect(dlg.locator(".k-err")).toHaveCount(0);
 });
@@ -250,7 +252,7 @@ test("K684-UI-006 フォルダを足す：種類を「フォルダ」にして�
   const c = mk.calls.find((x) => x.op === "createFolder")!;
   expect(c.body).toMatchObject({ shelf: "company", parent_folder_id: F_KEIRI, name: "法務" });
   await expect(page.locator(TREE).getByRole("button", { name: "法務", exact: true })).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_INVOICE}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_INVOICE}$`));
   await expect(page.locator(TOAST)).toContainText("フォルダを足しました");
   expect(mk.count("createPage")).toBe(0);
 });
@@ -403,7 +405,7 @@ test("K684-UI-014 リンクをコピー：クリップボードに今の origin 
   await expect(page.locator(TOAST)).toContainText("リンクをコピーしました");
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toBe(`${new URL(page.url()).origin}/knowledge/${P_INVOICE}`);
-  expect(mk.calls.length).toBe(before);
+  await expect.poll(() => mk.calls.length).toBe(before);
   await page.evaluate(() => {
     Object.defineProperty(navigator.clipboard, "writeText", {
       value: () => Promise.reject(new Error("denied")),
@@ -434,7 +436,7 @@ test("K684-UI-015 別のフォルダへ動かす：動かす先は同じ棚の�
   await choose(page, dlgOf(page, "別のフォルダへ動かす"), "動かす先", "（会社の棚の直下）");
   await dlgOf(page, "別のフォルダへ動かす").getByRole("button", { name: "動かす", exact: true }).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.calls.filter((x) => x.op === "move")[1]!.body).toEqual({ folder_id: null });
+  await expect.poll(() => mk.calls.filter((x) => x.op === "move")[1]?.body).toEqual({ folder_id: null });
 });
 
 test("K684-UI-016 動かす：今の場所と同じ先は「動かす」が押せない（口 0 回）・動かす先に別の棚のフォルダは出ない・口が 409（E-KNW-011：承認待ち）なら小窓の赤い箱に正本の文で字と選びは残る", async ({
@@ -552,7 +554,9 @@ test("K684-UI-021 まだ 1 枚も無い木の「最初のページを書く」�
   await dlg.getByRole("textbox", { name: "題名", exact: true }).fill("最初のページ");
   await dlg.getByRole("button", { name: "書き始める", exact: true }).click();
   await expectArrived(page, new RegExp(`/knowledge/${P_NEW}$`));
-  expect(mk.calls.find((x) => x.op === "createPage")!.body).toMatchObject({ shelf: "me", title: "最初のページ" });
+  await expect
+    .poll(() => mk.calls.find((x) => x.op === "createPage")?.body)
+    .toMatchObject({ shelf: "me", title: "最初のページ" });
 });
 
 test("K684-UI-022 やめる・Esc：どの小窓も口を呼ばずに閉じ、焦点は押した所（「＋」・「…」）に戻り、開き直すと空（足す小窓）・今の場所（動かす小窓）", async ({
@@ -572,7 +576,7 @@ test("K684-UI-022 やめる・Esc：どの小窓も口を呼ばずに閉じ、�
   await pickMore(page, "別のフォルダへ動かす");
   await dlgOf(page, "別のフォルダへ動かす").getByRole("button", { name: "やめる", exact: true }).click();
   await expect(more(page)).toBeFocused();
-  expect(mk.calls.length).toBe(before);
+  await expect.poll(() => mk.calls.length).toBe(before);
 });
 
 test("K684-UI-023 キーボードだけ：「＋」に焦点して Enter で小窓・題名に焦点・20 回 Tab しても小窓の外へ出ない・「…」に焦点して Enter で開くと 1 つ目に焦点・↓ で 2 つ目・↑ で 1 つ目へ戻り Enter で選ぶ", async ({

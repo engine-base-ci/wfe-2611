@@ -196,7 +196,7 @@ test("K692-UI-002 「上の棚に上げる」は口の acts に raise がある�
   await expect(d.getByText("佐藤 花子さん（営業のマネージャー）", { exact: true })).toBeVisible();
   await expect(d.getByRole("combobox", { name: "入れるフォルダ", exact: true })).toContainText("営業（いちばん上）");
   await expect(message(d)).toHaveValue("");
-  expect(mk.calls.length).toBe(before);
+  await expect.poll(() => mk.calls.length).toBe(before);
   expect(x.count("similar") + r.count("raise")).toBe(0);
   await page.keyboard.press("Escape");
   await page.goto(`/knowledge/${P_INVOICE}`);
@@ -223,8 +223,8 @@ test("K692-UI-003 頼む：フォルダとひとことを選んで「上げる�
   expect(x.calls[0]!.body["exclude_page_id"]).toBe(P_MINE);
   await expect.poll(() => r.count("raise")).toBe(1);
   expect(r.calls[0]!.id).toBe(P_MINE);
-  expect(r.calls[0]!.body).toEqual({ group_id: G_SALES, folder_id: F_QUOTE, message: MSG });
-  expect(r.calls[0]!.key).toBeTruthy();
+  await expect.poll(() => r.calls[0]?.body).toEqual({ group_id: G_SALES, folder_id: F_QUOTE, message: MSG });
+  await expect.poll(() => r.calls[0]?.key).toBeTruthy();
   await expect.poll(() => mk.count("page", P_MINE)).toBe(2);
   await expect.poll(() => mk.count("tree")).toBe(2);
   await expect(raiseBtn(page)).toHaveCount(0);
@@ -508,7 +508,7 @@ test("K692-UI-018 「このお知らせを消す」：口 1 回（POST /knowledg
   await expect(page.locator(BAND)).toHaveCount(0);
   await expect.poll(() => r.count("dismiss")).toBe(1);
   expect(r.calls[0]).toMatchObject({ id: REQ_ID, body: {} });
-  expect(r.calls[0]!.key).toBeTruthy();
+  await expect.poll(() => r.calls[0]?.key).toBeTruthy();
   await expect.poll(() => mk.count("page", P_MINE)).toBe(2);
   await expect.poll(() => mk.count("tree")).toBe(2);
   await expect(page.locator(".k-toast")).toContainText("お知らせを消しました");
@@ -548,7 +548,7 @@ test("K692-UI-020 「直してもう一度頼む」：頼む小窓が開き（�
   await submit(d).click();
   await expect(page.locator(BAND)).toContainText("営業の棚に上げるのを頼んでいます");
   await expect(page.locator(BAND)).not.toContainText("断られました");
-  expect(r.calls[0]!.body["message"]).toBe("理由のとおり直しました");
+  await expect.poll(() => r.calls[0]?.body["message"]).toBe("理由のとおり直しました");
 });
 
 // ---------------------------------------------------------------- 守り・幅・キーボード
