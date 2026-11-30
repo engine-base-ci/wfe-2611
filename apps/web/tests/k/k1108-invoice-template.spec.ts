@@ -177,18 +177,20 @@ test.describe("K-1108 見る・直す", () => {
     await field(page, "会社名").fill("  合同会社カナメ運営 ");
     await btn(page, "保存する").click();
     await expect(page.getByText("合同会社カナメ運営", { exact: true })).toBeVisible();
-    expect(m.puts).toEqual([
-      {
-        company: "合同会社カナメ運営",
-        address: TPL.address,
-        reg_no: TPL.reg_no,
-        contact: TPL.contact,
-        payee: TPL.payee,
-        note: TPL.note,
-        version: 3,
-      },
-    ]);
-    expect(Object.keys(m.puts[0] as object)).toHaveLength(7);
+    await expect
+      .poll(() => m.puts)
+      .toEqual([
+        {
+          company: "合同会社カナメ運営",
+          address: TPL.address,
+          reg_no: TPL.reg_no,
+          contact: TPL.contact,
+          payee: TPL.payee,
+          note: TPL.note,
+          version: 3,
+        },
+      ]);
+    await expect.poll(() => Object.keys((m.puts[0] ?? {}) as object)).toHaveLength(7);
     await expect.poll(() => count(m, GETS)).toBe(2);
   });
 
@@ -214,7 +216,7 @@ test.describe("K-1108 見る・直す", () => {
     await expect.poll(() => count(m, GETS)).toBe(2);
     await btn(page, "保存する").click();
     await expect(page.getByText("大阪府大阪市北区梅田 2-2-2", { exact: true })).toBeVisible();
-    expect((m.puts as { version: number }[]).map((b) => b.version)).toEqual([3, 4]);
+    await expect.poll(() => (m.puts as { version: number }[]).map((b) => b.version)).toEqual([3, 4]);
   });
 
   test("K1108-UI-008 落ちた：503 と網の切れで同じ赤い箱・書いた値が残る・欄のまま", async ({ page, baseURL }) => {
@@ -251,7 +253,7 @@ test.describe("K-1108 見る・直す", () => {
     await expect
       .poll(() => [count({ calls }, "GET /api/v1/me/security"), count({ calls }, "POST /api/v1/auth/step-up"), n])
       .toEqual([0, 1, 2]);
-    expect(m.puts[1]).toEqual(m.puts[0]);
+    await expect.poll(() => m.puts[1]).toEqual(m.puts[0]);
   });
 
   test("K1108-UI-010 欄の誤り：会社名が空白だけ・登録番号が T123 で［保存する］を押すと欄の字が出て PUT は 0", async ({

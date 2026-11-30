@@ -226,15 +226,17 @@ test("K411-UI-008 渡す（正常）：中身と冪等の鍵を 1 回送り、�
   await passDialog(page).getByRole("button", { name: PASS }).click();
   await expect(passDialog(page)).toHaveCount(0);
   await expect.poll(() => h.passes.length).toBe(1);
-  expect(h.passes[0]!.body).toMatchObject({
-    kind: "pass",
-    to_member_id: SATO,
-    reason: REASON,
-    to_scope_id: null,
-    reply_due: "2026-11-23T09:00:00.000Z",
-    switch: { children: true, links: false, group: false, axes: [] },
-    notify_managers: false,
-  });
+  await expect
+    .poll(() => h.passes[0]?.body)
+    .toMatchObject({
+      kind: "pass",
+      to_member_id: SATO,
+      reason: REASON,
+      to_scope_id: null,
+      reply_due: "2026-11-23T09:00:00.000Z",
+      switch: { children: true, links: false, group: false, axes: [] },
+      notify_managers: false,
+    });
   expect(h.passes[0]!.key ?? "").not.toBe("");
   await expect(page.getByText("佐藤さんに渡しました")).toBeVisible();
   const band = bandsOf(page).locator(".k-band").filter({ hasText: "佐藤さんの返事を待っています（渡し中）" });
@@ -343,7 +345,7 @@ test("K411-UI-014 送れない（口 500）：alert に E-PAGE-007 の文・理�
   await passDialog(page).getByRole("button", { name: PASS }).click();
   await expect(passDialog(page)).toHaveCount(0);
   await expect.poll(() => h.passes.length).toBe(2);
-  expect(h.passes[1]!.key).toBe(h.passes[0]!.key);
+  await expect.poll(() => h.passes[1]?.key).toBe(h.passes[0]!.key);
 });
 
 test("K411-UI-015 二度押し：答えを止めた間に 2 回押しても口は 1 回・ボタンは busy。答えると閉じる", async ({
@@ -602,7 +604,7 @@ test("K411-UI-023 口の数（速さ）：渡し中のチケットの詳細を�
   await openDetail(page);
   await expect(bandsOf(page)).toContainText("佐藤さんの返事を待っています（渡し中）");
   await expect(assigneeOf(page)).toContainText("→ 佐藤 花子（返事待ち）");
-  expect(h.ticketReads).toBe(1);
+  await expect.poll(() => h.ticketReads).toBe(1);
   expect(hits).toEqual([]);
 });
 

@@ -351,14 +351,16 @@ test("K482-UI-010 動かす（成功）：理由を入れて「11/09 にする�
   await dlg(page).getByRole("button", { name: "11/09 にする", exact: true }).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect(page.getByText("期限を 11/09 に変えました", { exact: true })).toBeVisible();
-  expect(c.patches).toHaveLength(1);
-  expect(c.patches[0]!.body).toEqual({
-    due_on: "2026-11-09",
-    start_on: "2026-11-06",
-    due_reason: "先方の確認待ちで後ろへ",
-    expected_due_on: "2026-11-05",
-    expected_start_on: "2026-11-03",
-  });
+  await expect.poll(() => c.patches).toHaveLength(1);
+  await expect
+    .poll(() => c.patches[0]?.body)
+    .toEqual({
+      due_on: "2026-11-09",
+      start_on: "2026-11-06",
+      due_reason: "先方の確認待ちで後ろへ",
+      expected_due_on: "2026-11-05",
+      expected_start_on: "2026-11-03",
+    });
   await expect.poll(async () => (await left(bar(page, "EG-126"))) - x0).toBeGreaterThan(2 * DAY);
   await expect.poll(() => c.list.length).toBeGreaterThanOrEqual(2);
 });
@@ -465,12 +467,14 @@ test("K482-UI-014 日を入れる：「EG-131 に日を入れる」を押すと�
   await expect(d).toBeVisible();
   await d.getByRole("button", { name: "11/12 にする", exact: true }).click();
   await expect(d).toHaveCount(0);
-  expect(c.patches).toHaveLength(2);
-  expect(c.patches[1]!.body).toEqual({
-    due_on: "2026-11-12",
-    due_reason: "来期の提案日を決めた",
-    expected_due_on: null,
-  });
+  await expect.poll(() => c.patches).toHaveLength(2);
+  await expect
+    .poll(() => c.patches[1]?.body)
+    .toEqual({
+      due_on: "2026-11-12",
+      due_reason: "来期の提案日を決めた",
+      expected_due_on: null,
+    });
   await expect(bar(page, "EG-131")).toBeVisible();
 });
 

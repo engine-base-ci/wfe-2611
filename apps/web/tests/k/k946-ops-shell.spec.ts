@@ -181,7 +181,7 @@ test.describe("K-946 運営のログイン", () => {
     await signedIn(page, local(baseURL));
     await expect.poll(() => m.calls.filter((c) => /authenticate-options/.test(c)).length).toBe(1);
     await expect.poll(() => m.calls.filter((c) => /verify-authentication/.test(c)).length).toBe(1);
-    expect(m.shellAuth.at(-1)).toBe("Bearer tok-k946");
+    await expect.poll(() => m.shellAuth.at(-1)).toBe("Bearer tok-k946");
   });
 
   test("K946-UI-003 ログインの画面に ?next=/ops/billing で来て入る：/ops/billing に移る。next が外の道（//evil.example）なら /ops", async ({

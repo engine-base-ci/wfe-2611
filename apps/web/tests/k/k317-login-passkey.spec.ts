@@ -223,10 +223,10 @@ test("K317-UI-001 この PC のパスキー（仮の認証器 internal）：「�
   await expect(passkeyBtn(page)).toBeEnabled();
   await passkeyBtn(page).click();
   await page.waitForURL((u) => u.pathname === NEXT);
-  expect(m.options).toBe(1);
-  expect(m.verifies).toHaveLength(1);
-  expect(JSON.stringify(m.verifies[0])).toContain(b64u(CRED_ID));
-  expect(m.challengeHeads).toEqual([CHALLENGE_TOKEN]);
+  await expect.poll(() => m.options).toBe(1);
+  await expect.poll(() => m.verifies).toHaveLength(1);
+  await expect.poll(() => JSON.stringify(m.verifies[0])).toContain(b64u(CRED_ID));
+  await expect.poll(() => m.challengeHeads).toEqual([CHALLENGE_TOKEN]);
   expect(m.calls.filter((c) => c.includes("two-factor"))).toEqual([]);
   expect(await token(page)).toBe("tok-k317");
 });
@@ -240,7 +240,7 @@ test("K317-UI-002 この PC の外の認証器（スマホ・鍵：仮の認証�
   await open(page, local(baseURL));
   await passkeyBtn(page).click();
   await expect(page.locator(`${BOX} h1`)).toHaveText("入れました");
-  expect(m.challengeHeads).toEqual([CHALLENGE_TOKEN]);
+  await expect.poll(() => m.challengeHeads).toEqual([CHALLENGE_TOKEN]);
   await expect(page.locator(BOX).getByRole("button", { name: "この PC にパスキーを付ける" })).toBeVisible();
   await expect(page.locator(BOX).getByRole("button", { name: "今回はしない" })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/login");
@@ -280,7 +280,7 @@ test("K317-UI-004 「スマホで QR を読み取る」：押すと同じパス�
   await open(page, local(baseURL));
   await page.locator(BOX).getByRole("button", { name: "スマホで QR を読み取る" }).click();
   await expect.poll(() => getCalls(page)).toBe(1);
-  expect(m.options).toBe(1);
+  await expect.poll(() => m.options).toBe(1);
   await expect(page.locator(".k-auth-qr")).toHaveCount(0);
   await expect(page.locator(`${BOX} h1`)).toHaveText("ログイン");
 });
@@ -331,7 +331,7 @@ test("K317-UI-007 パスキーで入ったが止められた人（応答の口�
   await passkeyBtn(page).click();
   await expect(page.locator(`${BOX} h1`)).toHaveText("ログインできません");
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="bad"]`)).toContainText(MSG.member);
-  expect(m.challengeHeads).toEqual([CHALLENGE_TOKEN]);
+  await expect.poll(() => m.challengeHeads).toEqual([CHALLENGE_TOKEN]);
   expect(await token(page)).toBeNull();
 });
 
@@ -367,7 +367,7 @@ test("K317-UI-009 「パスキーで入る」を続けて 2 回押す：問い�
   await passkeyBtn(page).click();
   await passkeyBtn(page).click({ force: true });
   await expect(page.locator(BOX).getByRole("alert")).toHaveText(MSG.pkFailed);
-  expect(m.options).toBe(1);
+  await expect.poll(() => m.options).toBe(1);
 });
 
 // ---- 端末をなくした（K-305） ----
@@ -424,7 +424,7 @@ test("K317-UI-012 管理者に頼む：POST /api/v1/auth/recovery/admin-request 
   await ask.click();
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveText(new RegExp(MSG.sent));
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveAttribute("role", "status");
-  expect(m.recovers).toEqual([{ pending: "tf-k317" }]);
+  await expect.poll(() => m.recovers).toEqual([{ pending: "tf-k317" }]);
   await expect(ask).toBeDisabled();
   await ask.click({ force: true });
   await expect.poll(() => m.recovers.length).toBe(1);
@@ -466,7 +466,7 @@ test("K317-UI-014 管理者への知らせが送れない（201・result: failed
   m.on.recover = () => ({ status: 201, body: { data: { result: "sent" } } });
   await ask.click();
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveText(new RegExp(MSG.sent));
-  expect(m.recovers).toHaveLength(3);
+  await expect.poll(() => m.recovers).toHaveLength(3);
 });
 
 // ---- いまの様子の帯（K-307） ----
@@ -638,7 +638,7 @@ test("K317-UI-027 別のアカウントでログイン中に入る：新しい�
   await pass(page).fill(PASSWORD);
   await page.locator(BOX).getByRole("button", { name: "次へ", exact: true }).click();
   await page.waitForURL((u) => u.pathname === NEXT);
-  expect(outs).toEqual(["Bearer tok-other"]);
+  await expect.poll(() => outs).toEqual(["Bearer tok-other"]);
   expect(order.lastIndexOf("/api/v1/auth/sign-in")).toBeLessThan(order.indexOf("/api/v1/auth/sign-out"));
   expect(await token(page)).toBe("tok-k317");
   expect(await draft(page), "前のログインを閉じたら前の人の書きかけの写しも消す（決定ログ・作る段の判断）").toBeNull();
@@ -651,14 +651,14 @@ test("K317-UI-027 別のアカウントでログイン中に入る：新しい�
   await page.getByRole("textbox", { name: "確認のコード 1 けた目" }).click();
   await page.keyboard.type("482913", { delay: 20 });
   await page.waitForURL((u) => u.pathname === NEXT);
-  expect(outs).toEqual(["Bearer tok-other", "Bearer tok-other"]);
+  await expect.poll(() => outs).toEqual(["Bearer tok-other", "Bearer tok-other"]);
 
   // パスキーの道：パスキーで入れた後に前のログインを閉じる
   await authenticator(page, "internal");
   await open(page, local(baseURL), 1440, `?next=${encodeURIComponent(NEXT)}`);
   await passkeyBtn(page).click();
   await page.waitForURL((u) => u.pathname === NEXT);
-  expect(outs).toEqual(["Bearer tok-other", "Bearer tok-other", "Bearer tok-other"]);
+  await expect.poll(() => outs).toEqual(["Bearer tok-other", "Bearer tok-other", "Bearer tok-other"]);
   expect(await token(page)).toBe("tok-k317");
 });
 
@@ -701,10 +701,10 @@ test("K317-UI-030 別のアカウントでログイン中にパスキーで入�
   await open(page, local(baseURL), 1440, `?next=${encodeURIComponent(NEXT)}`);
   await passkeyBtn(page).click();
   await page.waitForURL((u) => u.pathname === NEXT);
-  expect(m.options).toBe(1);
-  expect(m.verifies).toHaveLength(1);
-  expect(m.passkeyAuths).toEqual(["", ""]);
-  expect(outs).toEqual(["Bearer tok-other"]);
+  await expect.poll(() => m.options).toBe(1);
+  await expect.poll(() => m.verifies).toHaveLength(1);
+  await expect.poll(() => m.passkeyAuths).toEqual(["", ""]);
+  await expect.poll(() => outs).toEqual(["Bearer tok-other"]);
   expect(await token(page)).toBe("tok-k317");
   expect(await draft(page)).toBeNull();
 });
@@ -735,7 +735,7 @@ test("K317-UI-031 確認のコードの画面で待ちの印が切れた（401�
   await page.getByRole("textbox", { name: "確認のコード 1 けた目" }).click();
   await page.keyboard.type("482913", { delay: 20 });
   await expect(page.locator(BOX).getByRole("alert")).toBeVisible();
-  expect(verifies).toBe(1);
+  await expect.poll(() => verifies).toBe(1);
   await page.locator(`${BOX} .k-login-alt-col`).getByRole("button", { name: "端末をなくした" }).click();
   await expect(page.locator(`${BOX} h1`)).toHaveText("端末をなくしたとき");
   await expect(recoverCard(page, "ワークスペースの管理者に再設定を頼む")).toBeDisabled();
@@ -753,7 +753,7 @@ test("K317-UI-031 確認のコードの画面で待ちの印が切れた（401�
   await page.getByRole("textbox", { name: "確認のコード 1 けた目" }).click();
   await page.keyboard.type("482913", { delay: 20 });
   await page.waitForURL((u) => u.pathname === NEXT);
-  expect(verifies).toBe(2);
+  await expect.poll(() => verifies).toBe(2);
 });
 
 test("K317-UI-032 管理者に頼む口が「待ちの印が切れた」（401・E-AUTH-013）を返す：送れなかったとは出さず、管理者のカードは押せない形（「先にメールとパスワードで入ってから頼めます」）に戻る。もう一度押しても口は増えない（Q の指摘）", async ({
@@ -824,8 +824,8 @@ test("K317-UI-020 ログアウト：外枠のメニューの「ログアウト�
   const out = await shellWithSignOut(page, { status: 201, body: { data: { signed_out: true } } });
   await pressSignOut(page);
   await page.waitForURL((u) => u.pathname === "/login");
-  expect(out.contract).toHaveLength(1);
-  expect(out.contract[0]).toMatch(/^Bearer tok-/);
+  await expect.poll(() => out.contract).toHaveLength(1);
+  await expect.poll(() => out.contract[0]).toMatch(/^Bearer tok-/);
   expect(out.part).toBe(0);
   const left = await page.evaluate(() => ({
     removed: JSON.parse(window.localStorage.getItem("k317-removed") ?? "[]") as string[],
@@ -842,7 +842,7 @@ test("K317-UI-021 ログアウトの口が失敗（500）しても：この PC �
   const out = await shellWithSignOut(page, fail(500, "E-PAGE-003", "落ちています"));
   await pressSignOut(page);
   await page.waitForURL((u) => u.pathname === "/login");
-  expect(out.contract).toHaveLength(1);
+  await expect.poll(() => out.contract).toHaveLength(1);
   expect(await token(page)).toBeNull();
 });
 

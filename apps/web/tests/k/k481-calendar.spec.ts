@@ -151,15 +151,17 @@ test("K481-UI-001 開く：/tickets?view=calendar&scope=営業 で、タブ「�
   await expect(page.getByRole("link", { name: "カレンダー", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(grid(page).getByRole("columnheader")).toHaveText(["日", "月", "火", "水", "木", "金", "土"]);
   await expect(tray(page)).toBeVisible();
-  expect(c.month).toHaveLength(1);
-  expect(queryOf(c.month[0]!)).toMatchObject({
-    view: "all",
-    scope_id: SALES,
-    due_from: "2026-11-01",
-    due_to: "2026-12-05",
-    sort: "due_on",
-    limit: "100",
-  });
+  await expect.poll(() => c.month).toHaveLength(1);
+  await expect
+    .poll(() => (c.month[0] ? queryOf(c.month[0]) : undefined))
+    .toMatchObject({
+      view: "all",
+      scope_id: SALES,
+      due_from: "2026-11-01",
+      due_to: "2026-12-05",
+      sort: "due_on",
+      limit: "100",
+    });
   expect(c.none).toHaveLength(1);
   expect(queryOf(c.none[0]!)).toMatchObject({ view: "all", scope_id: SALES, due: "none", done: "false" });
   expect(writes.n).toBe(0);
@@ -217,7 +219,7 @@ test("K481-UI-003 前の月・次の月・今日：「次の月」で見出し�
   await page.getByRole("button", { name: "前の月", exact: true }).click();
   await expect(page.getByRole("table", { name: "2026年 10月", exact: true })).toBeVisible();
   await expect.poll(() => c.month.length).toBe(4);
-  expect(new Set(c.month.map((q) => q.toString())).size).toBe(3);
+  await expect.poll(() => new Set(c.month.map((q) => q.toString())).size).toBe(3);
 });
 
 test("K481-UI-004 期限が決まっていないもの（右の列）：見出し「期限が決まっていない」・「2 件」・「カレンダーに置くと期限が決まる」・番号と題名の行は つかめる（draggable）。月を替えても口は読み直さない（期限なしは月に依らない）", async ({
@@ -266,12 +268,14 @@ test("K481-UI-006 日を動かす（成功）：「日を動かす」→ 動か�
   await reasonBox(d).fill("山田様の返事待ちで 11/9 まで延びる");
   await d.getByRole("button", { name: "動かす", exact: true }).click();
   await expect(page.getByText("期限を 11/09 に変えました", { exact: true })).toBeVisible();
-  expect(c.patches).toHaveLength(1);
-  expect(c.patches[0]!.body).toEqual({
-    due_on: "2026-11-09",
-    due_reason: "山田様の返事待ちで 11/9 まで延びる",
-    expected_due_on: "2026-11-02",
-  });
+  await expect.poll(() => c.patches).toHaveLength(1);
+  await expect
+    .poll(() => c.patches[0]?.body)
+    .toEqual({
+      due_on: "2026-11-09",
+      due_reason: "山田様の返事待ちで 11/9 まで延びる",
+      expected_due_on: "2026-11-02",
+    });
   await expect(reasonBox(d)).toHaveCount(0);
   await expect(cellOf(page, "11月9日（月）")).toContainText("EG-101");
   await expect.poll(() => c.month.length).toBeGreaterThanOrEqual(2);
@@ -377,7 +381,7 @@ test("K481-UI-021 日を動かす で送ったら口が 404 E-PAGE-001（チケ�
   await expect(moveBtn(d, "EG-101")).toHaveCount(0);
   await expect(moveBtn(d, "EG-102")).toBeVisible();
   await expect(cellOf(page, "11月2日（月）").getByRole("link", { name: /EG-101/ })).toHaveCount(0);
-  expect(c.patches).toHaveLength(1);
+  await expect.poll(() => c.patches).toHaveLength(1);
 });
 
 test("K481-UI-010 二度押し：答えを止めた間に「動かす」を押し、口に 1 回届いたのを待ってから、ボタンが押せない（busy）のを見てもう 1 回押す：口は 1 回だけ。答えを返すと editor が閉じる", async ({
@@ -403,7 +407,7 @@ test("K481-UI-010 二度押し：答えを止めた間に「動かす」を押�
   await expect.poll(() => c.patches.length).toBe(1);
   hold.open();
   await expect(reasonBox(d)).toHaveCount(0);
-  expect(c.patches).toHaveLength(1);
+  await expect.poll(() => c.patches).toHaveLength(1);
 });
 
 test("K481-UI-011 つかんで別の日へ動かす：11/05 の「EG-105」を 11/09 のセルへ落とすと、日の小窓（11/5）が開いて EG-105 の動かす先が 2026-11-09 になった editor が開く。この時点で口は 0 回。理由を入れて「動かす」で PATCH が 1 回", async ({
@@ -421,7 +425,7 @@ test("K481-UI-011 つかんで別の日へ動かす：11/05 の「EG-105」を 1
   await reasonBox(d).fill("先方の都合");
   await d.getByRole("button", { name: "動かす", exact: true }).click();
   await expect.poll(() => c.patches.length).toBe(1);
-  expect(c.patches[0]!.body).toMatchObject({ due_on: "2026-11-09", expected_due_on: "2026-11-05" });
+  await expect.poll(() => c.patches[0]?.body).toMatchObject({ due_on: "2026-11-09", expected_due_on: "2026-11-05" });
 });
 
 test("K481-UI-012 期限が決まっていないものを日へ落とす：「EG-131」を 11/20 のセルへ落とすと、日の小窓（11/20）に EG-131 の editor（動かす先 2026-11-20）が開く。理由を入れて動かすと PATCH は { due_on: 2026-11-20, due_reason, expected_due_on: null }、右の列から消えて 11/20 のセルに出る", async ({
@@ -435,11 +439,13 @@ test("K481-UI-012 期限が決まっていないものを日へ落とす：「EG
   await reasonBox(d).fill("来期の提案日を決めた");
   await d.getByRole("button", { name: "動かす", exact: true }).click();
   await expect.poll(() => c.patches.length).toBe(1);
-  expect(c.patches[0]!.body).toEqual({
-    due_on: "2026-11-20",
-    due_reason: "来期の提案日を決めた",
-    expected_due_on: null,
-  });
+  await expect
+    .poll(() => c.patches[0]?.body)
+    .toEqual({
+      due_on: "2026-11-20",
+      due_reason: "来期の提案日を決めた",
+      expected_due_on: null,
+    });
   await expect(tray(page).getByRole("listitem").filter({ hasText: "EG-131" })).toHaveCount(0);
   await expect(cellOf(page, "11月20日（金）")).toContainText("EG-131");
 });
@@ -524,8 +530,8 @@ test("K481-UI-016 答えが 100 件を超える月：next_cursor が付いてい
   await open(page, PATH);
   await expect(grid(page)).toBeVisible();
   await expect(cellOf(page, "11月12日（木）").getByRole("button", { name: /ほか 128 件/ })).toBeVisible();
-  expect(c.month).toHaveLength(2);
-  expect(c.month[1]!.get("cursor")).toBe("c2");
+  await expect.poll(() => c.month).toHaveLength(2);
+  await expect.poll(() => c.month[1]?.get("cursor")).toBe("c2");
 });
 
 test("K481-UI-017 幅 320・375・768・1024・1440：横溢れ 0。767 以下は件名を出さず種別の色の点だけ並べ、「ほか N 件」は「+N」で、日の数字を押すと日の小窓で見られる。右の列は格子の下", async ({

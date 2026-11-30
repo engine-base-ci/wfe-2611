@@ -346,8 +346,8 @@ test("K349-UI-004 本文の下のお知らせ：この PC の Bridge にコー�
     };
   });
   expect(place).toEqual({ tag: "p", parent: "connect-pc-title", last: true, afterList: true });
-  expect(m.codes, "接続のコードの口").toBe(1);
-  expect(m.pairs, "この PC の口 /pair").toBe(1);
+  await expect.poll(() => m.codes, "接続のコードの口").toBe(1);
+  await expect.poll(() => m.pairs, "この PC の口 /pair").toBe(1);
   // この PC に Bridge が入っているときは、つなぐ小窓を出さない（今のまま）
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
@@ -403,6 +403,6 @@ test("K349-UI-006 小窓の受け取る段に差す物が無い間：受け取�
   await expect(d.locator(".k-pc-dialog-note")).toHaveText(
     "ダウンロードを始めました。入れて開くと、この画面が自分で気づきます",
   );
-  expect(m.downloads, "受け取りの口は 1 回").toEqual(["mac"]);
-  expect(m.codes, "接続のコードの口は開いた最初の 1 回").toBe(1);
+  await expect.poll(() => m.downloads, "受け取りの口は 1 回").toEqual(["mac"]);
+  await expect.poll(() => m.codes, "接続のコードの口は開いた最初の 1 回").toBe(1);
 });

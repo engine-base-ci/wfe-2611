@@ -162,7 +162,7 @@ test.describe("K-965 一覧の動き", () => {
     await expect(chip(page, "止めている")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByLabel(/^探す\*?$/)).toHaveValue("ハル");
     await expect.poll(() => listCalls(m).length).toBe(1);
-    expect([m.listQueries[0]!.get("view"), m.listQueries[0]!.get("q")]).toEqual(["stopped", "ハル"]);
+    await expect.poll(() => [m.listQueries[0]?.get("view"), m.listQueries[0]?.get("q")]).toEqual(["stopped", "ハル"]);
   });
 
   test("K965-UI-010 0 件の「探す欄を空にする」を押す：URL から q が消え、一覧の口を q なしで呼び直す", async ({

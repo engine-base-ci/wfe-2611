@@ -155,7 +155,7 @@ test.describe("K-1003 パスキーを付ける画面", () => {
     await press(page);
     await expect(page.getByText(TXT.done, { exact: true })).toBeVisible();
     await expect.poll(() => m.setupBodies).toEqual([{ token: TOKEN, name: MY_NAME }]);
-    expect(m.regAuth).toEqual(["Bearer tok-setup", "Bearer tok-setup"]);
+    await expect.poll(() => m.regAuth).toEqual(["Bearer tok-setup", "Bearer tok-setup"]);
     await expect.poll(() => m.calls.filter((c) => c === "POST /api/v1/auth/sign-out").length).toBe(1);
     await page.getByRole("link", { name: TXT.toLogin, exact: true }).click();
     await page.waitForURL(/\/ops\/login$/);

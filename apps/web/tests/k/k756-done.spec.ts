@@ -199,7 +199,7 @@ test("K756-UI-010 守り：書き出しのボタンは無い・書く口 0・本
   await expect(logRows(page)).toHaveCount(7);
   await expect(main(page).getByRole("button", { name: /書き出/ })).toHaveCount(0);
   await expect.poll(() => d.queries.length).toBe(1);
-  expect(d.room.reads.me).toBe(1);
+  await expect.poll(() => d.room.reads.me).toBe(1);
   expect(d.room.reads.now).toBe(0);
   expect(d.room.reads.growth).toBe(0);
   expect(d.room.writes).toEqual([]);
