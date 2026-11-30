@@ -6,6 +6,8 @@
 //   テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
+import { expectArrived } from "../_lib/arrive";
+import { mockNewTab } from "../_lib/new-tab";
 import { F9_WIDTHS, matchF9 } from "./f9-match";
 import {
   H2,
@@ -530,11 +532,12 @@ test("K691-UI-018 似たページの「開く」：新しいタブで /knowledge
 }) => {
   const { x } = await setup(page);
   const d = await openSimilar(page, x);
+  await mockNewTab(page);
   const [popup] = await Promise.all([
     page.waitForEvent("popup"),
     d.getByRole("button", { name: "請求書の送り方を開く", exact: true }).click(),
   ]);
-  await popup.waitForURL(new RegExp(`/knowledge/${P_INVOICE}$`));
+  await expectArrived(popup, new RegExp(`/knowledge/${P_INVOICE}$`));
   await expect(simDlg(page)).toBeVisible();
   // 小窓（modal）の後ろの書いている画面は読み上げから外れる。本文の欄は書いている画面の中の role と名前の属性で見る
   await expect(page.locator(`${EDIT} [role="textbox"][aria-label="本文"]`)).toContainText("足した字");
