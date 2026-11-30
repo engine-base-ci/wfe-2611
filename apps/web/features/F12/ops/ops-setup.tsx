@@ -6,6 +6,7 @@ import { Fingerprint } from "lucide-react";
 import type { ChangeEvent, ReactNode } from "react";
 import { Button, TextField } from "@/components/k";
 import { NoteBox } from "@/components/k/auth-parts";
+import { KanameLogo } from "@/components/k/brand";
 import "@/features/F1/sign-up/sign-up.css";
 import "./ops-shell.css";
 import "./ops.css";
@@ -28,18 +29,6 @@ export interface OpsSetupProps {
   alert?: string;
   /** 付けた後の「運営のログインへ」の行き先（既定は下絵の置き場） */
   loginHref?: string;
-}
-
-function Logo() {
-  return (
-    <div className="k-auth-logo">
-      <span className="k-auth-mark" aria-hidden="true">
-        K
-      </span>
-      <b>Kaname</b>
-      <span className="k-op-tag">運営</span>
-    </div>
-  );
 }
 
 const FAILED =
@@ -115,7 +104,9 @@ function Body({
 export function OpsSetup({ mode = "ready", name = "佐藤 花子", ...rest }: OpsSetupProps): ReactNode {
   return (
     <div className="k-root k-auth">
-      <Logo />
+      <div className="k-auth-logo">
+        <KanameLogo tag="運営" />
+      </div>
       <main className="k-auth-card" data-part="auth-box">
         <Body mode={mode} name={name} {...rest} />
       </main>

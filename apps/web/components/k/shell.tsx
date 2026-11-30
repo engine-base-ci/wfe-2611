@@ -22,6 +22,7 @@ import {
 import { BUILT_ROUTES } from "@/lib/built-routes";
 import type { RoleId } from "@/lib/nav";
 import type { Theme } from "@/lib/theme";
+import { KanameSymbol } from "./brand";
 import { EMPTY_NAV, navFor, type NavItem } from "./nav-model";
 import { ThemeSwitch } from "./theme";
 
@@ -517,6 +518,7 @@ export function Shell(p: ShellProps) {
         <span className="k-pc-dot" aria-hidden="true" />
         <span className="k-nav-label">{p.bridgeConnected ? "PC つながっている" : "PC をつないでいない"}</span>
       </div>
+      <KanameSymbol size={20} className="k-nav-brand" />
     </>
   );
 

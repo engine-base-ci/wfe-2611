@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { KanameSymbol } from "./brand";
 import type { Crumb } from "./shell";
 
 export type OpsScreen =
@@ -136,9 +137,7 @@ function NavList({ p }: { p: OpsShellProps }) {
 function Brand() {
   return (
     <div className="k-nav-top">
-      <span className="k-ws-mark k-op-mark" aria-hidden="true">
-        K
-      </span>
+      <KanameSymbol size={24} />
       <b className="k-nav-label k-op-brand">Kaname</b>
       <span className="k-nav-label k-op-tag">運営</span>
     </div>
@@ -188,9 +187,7 @@ export function OpsShell(p: OpsShellProps) {
           >
             <MenuIcon size={18} aria-hidden="true" />
           </button>
-          <span className="k-ws-mark k-op-mark k-bar-ws" aria-hidden="true">
-            K
-          </span>
+          <KanameSymbol size={24} className="k-bar-ws" />
           <span className="k-bar-ws-name">Kaname 運営</span>
           <nav aria-label="いまの場所" className="k-crumbs">
             <ol>

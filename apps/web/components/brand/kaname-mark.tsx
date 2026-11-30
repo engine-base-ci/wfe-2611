@@ -1,17 +1,7 @@
-// Kaname の印（06_mockup/_icons.py の LOGO と同じ形）。色は親の文字色（currentColor）
+// Kaname の印（積み石・K-1336）。前の放射の線の印を、ロゴの部品 KanameSymbol を描く形に替えた（使う所の名前と className はそのまま）。
+//   大きさは呼ぶ側の className（size-5 など）が決め、色は部品の CSS が正本のトークンで塗る
+import { KanameSymbol } from "@/components/k/brand";
+
 export function KanameMark({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M12 12 3 5M12 12 3 12M12 12 5 20M12 12l9-7M12 12h9M12 12l7 8" />
-      <circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none" />
-    </svg>
-  );
+  return <KanameSymbol className={className} />;
 }
