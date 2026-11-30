@@ -526,7 +526,11 @@ export function recordNames(codes: string[]): Names {
           for (const d of destr.split(",")) {
             const k = /^\s*([\w$]+)/.exec(d)?.[1];
             const local = /:\s*([\w$]+)/.exec(d)?.[1] ?? k;
-            if (k && local && new RegExp(`(?<![\\w$.])${local.replace(/\$/g, "\\$")}(?![\\w$])`).test(route))
+            if (
+              k &&
+              local &&
+              new RegExp(`(?<![\\w$.])${local.replace(/\$/g, "\\$")}(?![\\w$])(?!\\s*:(?!:))`).test(route)
+            )
               keys.add(k);
           }
         if (keys.size) byPos.set(i, keys);
