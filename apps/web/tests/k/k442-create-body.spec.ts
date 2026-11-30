@@ -33,6 +33,7 @@ import {
 import { MASTER_3, MASTER_ALL, byName, conflict, field, notFound, optId } from "./items-mock";
 import { matchMock } from "./stage2-match";
 import { shellData } from "./shell-answer";
+import { expectArrived } from "../_lib/arrive";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const ERRORS = (
@@ -114,7 +115,7 @@ test("K442-UI-002 開いた直後：種別はタスク・本文に薄いひな�
   const m = await open(page);
   await expect(page.getByRole("combobox", { name: "種別" })).toContainText("タスク");
   await expect(bodyBox(page)).toContainText("このチケットで何を実現したいかを書きます");
-  expect(await bodyBox(page).locator('[data-ghost="true"]').count()).toBeGreaterThanOrEqual(4);
+  await expect.poll(() => bodyBox(page).locator('[data-ghost="true"]').count()).toBeGreaterThanOrEqual(4);
   await expect(page.getByText(NOTE)).toBeVisible();
   await expect(page.getByRole("button", { name: "ひな形を消す", exact: true })).toBeVisible();
   await fillRequired(page);
@@ -133,10 +134,9 @@ test("K442-UI-003 本文を書く：薄い説明に打つと打った字が普�
   await fillRequired(page);
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  const s = lastCreate(m);
-  expect(JSON.stringify(s.body!.doc)).toContain("月末の請求を出す");
-  expect(Object.keys(s.body!)).toEqual(["doc"]);
-  expect(s).not.toHaveProperty("sections");
+  await expect.poll(() => JSON.stringify(lastCreate(m)?.body?.doc)).toContain("月末の請求を出す");
+  await expect.poll(() => Object.keys(lastCreate(m)?.body ?? {})).toEqual(["doc"]);
+  expect(lastCreate(m)).not.toHaveProperty("sections");
 });
 
 test("K442-UI-004 ひな形を消す：薄い節だけ消え（書いた字は残る）・注とボタンが消える。本文が空でも作れて、body は空の木（薄い節なし）", async ({
@@ -193,8 +193,8 @@ test("K442-UI-006 種別を変える（書いた後）：書いた本文は残�
   await dueField(page).fill(jstDay(10));
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(lastCreate(m).kind_id).toBe(ISSUE);
-  expect(Object.keys(lastCreate(m).fields ?? {})).toEqual([due.id]);
+  await expect.poll(() => lastCreate(m)?.kind_id).toBe(ISSUE);
+  await expect.poll(() => Object.keys(lastCreate(m)?.fields ?? {})).toEqual([due.id]);
 });
 
 test("K442-UI-007 作る前の確かめ：題名・担当者・期限が空だと欄の下に赤い字が出て作る口は呼ばれない。最初の誤りの欄にキーボードの場所が移る", async ({
@@ -251,35 +251,38 @@ test("K442-UI-010 作る：口に届く形（scope_id・kind_id・title・assign
   await page.getByRole("checkbox", { name: "佐藤" }).check();
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  const s = lastCreate(m);
-  expect(Object.keys(s).sort()).toEqual(
-    [
-      "assignee_member_id",
-      "body",
-      "draft_id",
-      "due_on",
-      "fields",
-      "kind_id",
-      "notify_member_ids",
-      "priority",
-      "scope_id",
-      "specs",
-      "start_on",
-      "title",
-    ].sort(),
-  );
-  expect(s).toMatchObject({
-    scope_id: SCOPE,
-    kind_id: TASK,
-    title: "請求書を送る",
-    assignee_member_id: ME,
-    due_on: jstDay(3),
-    start_on: jstDay(1),
-    priority: "mid",
-    notify_member_ids: [BOSS],
-    specs: [],
-  });
-  expect(s.fields).toEqual({ [byName(MASTER_ALL, "請求額").id]: 95000 });
+  await expect
+    .poll(() => Object.keys(lastCreate(m) ?? {}).sort())
+    .toEqual(
+      [
+        "assignee_member_id",
+        "body",
+        "draft_id",
+        "due_on",
+        "fields",
+        "kind_id",
+        "notify_member_ids",
+        "priority",
+        "scope_id",
+        "specs",
+        "start_on",
+        "title",
+      ].sort(),
+    );
+  await expect
+    .poll(() => lastCreate(m))
+    .toMatchObject({
+      scope_id: SCOPE,
+      kind_id: TASK,
+      title: "請求書を送る",
+      assignee_member_id: ME,
+      due_on: jstDay(3),
+      start_on: jstDay(1),
+      priority: "mid",
+      notify_member_ids: [BOSS],
+      specs: [],
+    });
+  await expect.poll(() => lastCreate(m)?.fields).toEqual({ [byName(MASTER_ALL, "請求額").id]: 95000 });
 });
 
 test("K442-UI-011 確認項目：項目の表の中で足した文が、作るとき specs の文の並び（足した順）で届く。作る前に口は呼ばれず、チェックの箱は押せない形（title「作ったあとに付けます」）", async ({
@@ -300,7 +303,7 @@ test("K442-UI-011 確認項目：項目の表の中で足した文が、作る�
   await fillRequired(page);
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(lastCreate(m).specs).toEqual(["請求書が宛先に届いている", "送る前に文面を目で見る"]);
+  await expect.poll(() => lastCreate(m)?.specs).toEqual(["請求書が宛先に届いている", "送る前に文面を目で見る"]);
 });
 
 test("K442-UI-012 差し込み口：親を選ぶ（道具 pickParent＝前の欄でも K-443 の小窓でも通る）と parent_ticket_id・期限の欄に入れると due_on・「私が担当」で担当者が自分になる。「＋ つながりを足す」が在る（押せるか・押した後の動きは K-580 の試験が受ける。この葉は在ることだけを見る）", async ({
@@ -317,7 +320,9 @@ test("K442-UI-012 差し込み口：親を選ぶ（道具 pickParent＝前の欄
   await expect(link).toBeVisible(); // 押せるか（K-580 の後）・押せない形か（K-580 の前）には依らない
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(lastCreate(m)).toMatchObject({ parent_ticket_id: "p2", assignee_member_id: ME, due_on: jstDay(3) });
+  await expect
+    .poll(() => lastCreate(m))
+    .toMatchObject({ parent_ticket_id: "p2", assignee_member_id: ME, due_on: jstDay(3) });
   // /tickets?new=1&parent=<id>：uuid の形の id は親の初期値に入り、形の違う値は捨てる
   const PARENT_ID = "0193c5a0-0000-7000-8000-00000000c442";
   for (const [q, want] of [
@@ -331,7 +336,7 @@ test("K442-UI-012 差し込み口：親を選ぶ（道具 pickParent＝前の欄
     await fillRequired(p2);
     await make(p2).click();
     await expect.poll(() => m2.creates.length).toBe(1);
-    if (want) expect(lastCreate(m2)).toMatchObject({ parent_ticket_id: want });
+    if (want) await expect.poll(() => lastCreate(m2)).toMatchObject({ parent_ticket_id: want });
     else expect(lastCreate(m2).parent_ticket_id).toBeUndefined();
   }
 });
@@ -379,10 +384,10 @@ test("K442-UI-015 下書き：書くと自動で残り（本文の木・edited�
   await writeBody(page, "書きかけの本文");
   await page.getByRole("textbox", { name: "請求額", exact: true }).fill("100");
   await expect.poll(() => JSON.stringify(m.draftSaves.at(-1) ?? {})).toContain("100");
-  const body = (m.draftSaves.at(-1) as { body: Record<string, unknown> }).body;
-  expect(JSON.stringify(body.body)).toContain("書きかけの本文");
-  expect(body.body).toMatchObject({ edited: true, dismissed: false });
-  expect(body).not.toHaveProperty("sections");
+  const lastDraft = () => (m.draftSaves.at(-1) as { body: Record<string, unknown> } | undefined)?.body;
+  await expect.poll(() => JSON.stringify(lastDraft()?.["body"])).toContain("書きかけの本文");
+  await expect.poll(() => lastDraft()?.["body"]).toMatchObject({ edited: true, dismissed: false });
+  expect(lastDraft()).not.toHaveProperty("sections");
   await expect(status).toHaveText("下書きを自動で保存しました（10:42）");
   m.draftSaveStatus = 500;
   await titleBox(page).fill("請求書を送る 2");
@@ -428,7 +433,7 @@ test("K442-UI-016 下書きから続き：開き直すと題名・本文・項�
   await make(page).click();
   await settledDetail(page);
   await expect.poll(() => m.draftDeletes + m.drafts.length).toBeGreaterThanOrEqual(0);
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates).toHaveLength(1);
 });
 
 test("K442-UI-017 409 E-VAL-012・E-VAL-028：期限の欄の下に正本の文。書いた物は残り、期限を直して押すと次へ進み、最後に作れる", async ({
@@ -512,7 +517,7 @@ test("K442-UI-020 口の他の断り：422（題名の欄つき）は題名の�
   await expect(bodyBox(page)).toContainText("残る本文");
   m.createReplies.push(R(401, { error: "unauthenticated", code: "UNAUTHENTICATED" }));
   await make(page).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Ftickets%3Fnew%3D1$/);
+  await expectArrived(page, /\/login\?next=%2Ftickets%3Fnew%3D1$/);
 });
 
 test("K442-UI-021 グループ：書けるグループが 1 つなら欄を出さず、そのグループで作る（scope_id）。2 つ以上なら種別の左に選ぶ欄が出る", async ({
@@ -524,7 +529,7 @@ test("K442-UI-021 グループ：書けるグループが 1 つなら欄を出�
   await fillRequired(page);
   await make(page).click();
   await expect.poll(() => m.creates.length).toBe(1);
-  expect(lastCreate(m).scope_id).toBe(SCOPE);
+  await expect.poll(() => lastCreate(m)?.scope_id).toBe(SCOPE);
   // 別の窓（この PC の下書きの写しを持ち越さない）・書けるグループ 2 つは外枠の口の答えで渡す
   const p2 = await (await browser.newContext()).newPage();
   await mockCreate(p2);

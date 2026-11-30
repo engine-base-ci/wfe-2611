@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { AUTH_PAIRS, MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -158,7 +159,7 @@ test("K315-UI-002 札「パスワードを忘れた」「ログインできな�
   for (const name of ["パスワードを忘れた", "ログインできない（ロックされた）"]) {
     await openHelp(page);
     await card(page, name).click();
-    await expect(page).toHaveURL(/\/password-reset$/);
+    await expectArrived(page, /\/password-reset$/);
   }
 });
 
@@ -166,17 +167,17 @@ test("K315-UI-003 札「パスキーの端末や認証アプリをなくした�
   await mockApi(page);
   await openHelp(page);
   await card(page, "パスキーの端末や認証アプリをなくした").click();
-  await expect(page).toHaveURL(/\/login\?step=recover$/);
+  await expectArrived(page, /\/login\?step=recover$/);
 });
 
 test("K315-UI-004 札「確認のメールが届かない」は /signup、「← ログインに戻る」は /login へ移る", async ({ page }) => {
   await mockApi(page);
   await openHelp(page);
   await card(page, "確認のメールが届かない").click();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
   await openHelp(page);
   await page.locator(`${BOX} .k-login-back`).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expectArrived(page, /\/login$/);
 });
 
 test("K315-UI-005 稼働状況がふつう：口は 1 回・「Kaname」と札「ふつう」・障害の行は無い", async ({ page }) => {
@@ -187,7 +188,7 @@ test("K315-UI-005 稼働状況がふつう：口は 1 回・「Kaname」と札�
   await expect(sec.locator(".k-help-row")).toContainText("Kaname");
   await expect(sec.locator(".k-set-pill")).toHaveText("ふつう");
   await expect(sec.locator(".k-set-pill")).toHaveAttribute("data-tone", "success");
-  expect(m.statusCalls).toBe(1);
+  await expect.poll(() => m.statusCalls).toBe(1);
 });
 
 test("K315-UI-006 障害とメンテナンス中：日本時間で「11/18 10:20 から」と「メンテナンス中です。この間は使えません」「11/20 3:00 まで」・札「障害」「メンテナンス」。予定のメンテナンスは出さない", async ({
@@ -253,7 +254,7 @@ test("K315-UI-009 稼働状況の口が 401：ログインへ移らず /help の
   await mockApi(page, { kind: "fail", status: 401 });
   await openHelp(page);
   await expect(page.locator(STATUS_SEC)).toContainText(FAIL);
-  await expect(page).toHaveURL(/\/help$/);
+  await expectArrived(page, /\/help$/);
 });
 
 test("K315-UI-010 運営に聞く：mailto の宛先は設定の運営の宛先・字も宛先・コードを書かない注", async ({ page }) => {
@@ -286,7 +287,7 @@ test("K315-UI-012 登録の画面の足元の「困ったとき」は /help を�
     .getByRole("link", { name: "困ったとき", exact: true });
   await expect(help).toHaveAttribute("href", "/help");
   await help.click();
-  await expect(page).toHaveURL(/\/help$/);
+  await expectArrived(page, /\/help$/);
   await expect(page.locator(`${BOX} h1`)).toHaveText("困ったとき");
 });
 
@@ -303,7 +304,7 @@ test("K315-UI-013 確認のリンクの期限切れの足元の「いまの様�
   await expect(status).toHaveAttribute("href", "/help#status");
   expect(await status.getAttribute("aria-disabled")).toBeNull();
   await status.click();
-  await expect(page).toHaveURL(/\/help#status$/);
+  await expectArrived(page, /\/help#status$/);
   await expect(page.locator(`${BOX} h1`)).toHaveText("困ったとき");
 });
 
@@ -313,7 +314,7 @@ test("K315-UI-014 ログイン中の人が /help を開いても、ログイン�
   await mockApi(page);
   await page.addInitScript(() => window.localStorage.setItem("kaname.token", "tok-k315"));
   await openHelp(page);
-  await expect(page).toHaveURL(/\/help$/);
+  await expectArrived(page, /\/help$/);
   await expect(page.locator(`${BOX} .k-auth-choice`)).toHaveCount(4);
   await expect(page.locator(".k-shell")).toHaveCount(0);
   await expect(page.locator('[aria-label="自分の設定の中"]')).toHaveCount(0);

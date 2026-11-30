@@ -17,6 +17,7 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 import { shellData } from "./shell-answer";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -317,7 +318,7 @@ test("K318-UI-001 パスキーの人で開く：外枠・パンくず・第 2 �
   await expect(pill(page, "使うなら 12 文字以上")).toHaveText("使っていない");
   await expect(row(page, "MacBook Pro（Touch ID）")).toContainText("9/12 に作った ・ 最後に使った 今日 09:30");
   await expect(row(page, "iPhone（Face ID）")).toHaveCount(1);
-  expect(m.reads).toBe(1);
+  await expect.poll(() => m.reads).toBe(1);
 });
 
 test("K318-UI-002 パスワードだけの人：まとめは足りない（warn）・2 段階の札「必須・付けていない」・パスキーのカードが無い", async ({
@@ -344,7 +345,7 @@ test("K318-UI-003 パスワードと 2 段階：札「付けている」・残�
     await b.click({ force: true });
   }
   await expect(page.locator(DIALOG)).toHaveCount(0);
-  expect(m.reads).toBe(1);
+  await expect.poll(() => m.reads).toBe(1);
 });
 
 test("K318-UI-004 端末と記録の区画は K-842 が口につないだ物（準備中の行が無い・端末の口は 1 回）・パスキーだけの人でも「要りません」の字が無い", async ({
@@ -408,11 +409,11 @@ test("K318-UI-007 小窓の「足す」：始めの口の challenge_token を頭
   await expect(page.locator(DIALOG)).toHaveCount(0);
   await expect(pill(page, "指や顔で入る")).toHaveText("3 つ");
   await expect(row(page, "仕事の Mac")).toHaveCount(1);
-  expect(m.regOptions).toBe(1);
-  expect(m.regVerify).toHaveLength(1);
-  expect(m.regVerify[0]!.challenge).toBe("ctk-reg-1");
-  expect(m.regVerify[0]!.body["name"]).toBe("仕事の Mac");
-  expect(m.reads).toBe(2);
+  await expect.poll(() => m.regOptions).toBe(1);
+  await expect.poll(() => m.regVerify).toHaveLength(1);
+  await expect.poll(() => m.regVerify[0]?.challenge).toBe("ctk-reg-1");
+  await expect.poll(() => m.regVerify[0]?.body["name"]).toBe("仕事の Mac");
+  await expect.poll(() => m.reads).toBe(2);
 });
 
 test("K318-UI-008 この端末にもう付いている（口が 409・E-AUTH-018）：欄の下に E-AUTH-018 の文・小窓は閉じない・一覧は変わらない", async ({
@@ -426,7 +427,7 @@ test("K318-UI-008 この端末にもう付いている（口が 409・E-AUTH-018
   await expect(dialog(page)).toContainText(msg("E-AUTH-018"));
   await expect(page.locator(DIALOG)).toHaveCount(1);
   await expect(pill(page, "指や顔で入る")).toHaveText("2 つ");
-  expect(m.reads).toBe(1);
+  await expect.poll(() => m.reads).toBe(1);
 });
 
 test("K318-UI-009 端末でやめた（NotAllowedError）：欄の下に付けられなかった文・確かめの口は 0 回・小窓は閉じない", async ({
@@ -463,8 +464,8 @@ test("K318-UI-011 小窓の「足す」を 2 回続けて押す：始めの口�
   await btn(page, DIALOG, "足す").dblclick();
   await expect(page.locator(DIALOG)).toHaveCount(0);
   await expect(pill(page, "指や顔で入る")).toHaveText("3 つ");
-  expect(m.regOptions).toBe(1);
-  expect(m.regVerify).toHaveLength(1);
+  await expect.poll(() => m.regOptions).toBe(1);
+  await expect.poll(() => m.regVerify).toHaveLength(1);
 });
 
 test("K318-UI-012 名前を変える：小窓に今の名前・口が 1 回・閉じて読み直した一覧に新しい名前", async ({ page }) => {
@@ -477,8 +478,8 @@ test("K318-UI-012 名前を変える：小窓に今の名前・口が 1 回・�
   await btn(page, DIALOG, "変える").click();
   await expect(page.locator(DIALOG)).toHaveCount(0);
   await expect(row(page, "仕事の Mac")).toHaveCount(1);
-  expect(m.renames).toEqual([{ id: "pk1", body: { name: "仕事の Mac" } }]);
-  expect(m.reads).toBe(2);
+  await expect.poll(() => m.renames).toEqual([{ id: "pk1", body: { name: "仕事の Mac" } }]);
+  await expect.poll(() => m.reads).toBe(2);
 });
 
 test("K318-UI-013 名前の欄（足す・変える）：足すの既定は「<OS>（<ブラウザ>）」・40 文字まで・空なら押せず口は 0 回・前後の全角空白は除いて送る", async ({
@@ -501,8 +502,8 @@ test("K318-UI-013 名前の欄（足す・変える）：足すの既定は「<O
   await addName.fill("　仕事の Mac　");
   await btn(page, DIALOG, "足す").click();
   await expect(page.locator(DIALOG)).toHaveCount(0);
-  expect(m.regOptions).toBe(1);
-  expect(m.regVerify[0]!.body["name"]).toBe("仕事の Mac");
+  await expect.poll(() => m.regOptions).toBe(1);
+  await expect.poll(() => m.regVerify[0]?.body["name"]).toBe("仕事の Mac");
   // 変える
   await row(page, "MacBook Pro（Touch ID）").getByRole("button", { name: "名前を変える" }).click();
   const name = dialog(page).getByLabel("名前", { exact: true });
@@ -526,8 +527,8 @@ test("K318-UI-014 2 本の 1 本を外す：確かめの小窓の題と字・口
   await btn(page, DIALOG, "外す").click();
   await expect(page.locator(DIALOG)).toHaveCount(0);
   await expect(row(page, "iPhone（Face ID）")).toHaveCount(0);
-  expect(m.deletes).toEqual(["pk2"]);
-  expect(m.reads).toBe(2);
+  await expect.poll(() => m.deletes).toEqual(["pk2"]);
+  await expect.poll(() => m.reads).toBe(2);
 });
 
 test("K318-UI-015 最後の入り方：パスワードあり・2 段階なしは E-AUTH-016、パスワードなしは E-AUTH-015・「外す」は押せず口は 0 回", async ({
@@ -580,8 +581,10 @@ test("K318-UI-017 外すの取り直し：2 段階の人はパスワードと 6 
     await d.getByRole("button", { name: "確かめる" }).click();
     await expect(d).toHaveCount(0);
     await expect(row(page, "iPhone（Face ID）")).toHaveCount(0);
-    expect(m.stepUps.map((s) => s.body)).toEqual([withCode ? { password: PW, code: "123456" } : { password: PW }]);
-    expect(m.deletes).toEqual(["pk2", "pk2"]);
+    await expect
+      .poll(() => m.stepUps.map((s) => s.body))
+      .toEqual([withCode ? { password: PW, code: "123456" } : { password: PW }]);
+    await expect.poll(() => m.deletes).toEqual(["pk2", "pk2"]);
   }
 });
 
@@ -598,10 +601,10 @@ test("K318-UI-018 足すの始めが 403（取り直し）：小窓の字「パ�
   await d.getByLabel("パスワード", { exact: true }).fill(PW);
   await d.getByRole("button", { name: "確かめる" }).click();
   await expect(pill(page, "指や顔で入る")).toHaveText("3 つ");
-  expect(m.stepUps.map((s) => s.body)).toEqual([{ password: PW }]);
-  expect(m.regOptions).toBe(2);
-  expect(m.regVerify).toHaveLength(1);
-  expect(m.regVerify[0]!.challenge).toBe("ctk-reg-2");
+  await expect.poll(() => m.stepUps.map((s) => s.body)).toEqual([{ password: PW }]);
+  await expect.poll(() => m.regOptions).toBe(2);
+  await expect.poll(() => m.regVerify).toHaveLength(1);
+  await expect.poll(() => m.regVerify[0]?.challenge).toBe("ctk-reg-2");
 });
 
 test("K318-UI-019 取り直しで違うパスワード・違う 6 けた（口が 401・STEP_UP_FAILED）：欄の下に口の文・小窓は閉じず、ログインへ移らない・2 回目の外すは 0 回", async ({
@@ -620,8 +623,8 @@ test("K318-UI-019 取り直しで違うパスワード・違う 6 けた（口�
   await d.getByRole("button", { name: "確かめる" }).click();
   await expect(d).toContainText(wrong);
   await expect(d).toHaveCount(1);
-  await expect(page).toHaveURL(/\/mfa-setup$/);
-  expect(m.deletes).toEqual(["pk2"]);
+  await expectArrived(page, /\/mfa-setup$/);
+  await expect.poll(() => m.deletes).toEqual(["pk2"]);
 });
 
 test("K318-UI-020 名前を変える口が 422（欄 name）：欄の下に口の文・小窓は閉じない・書いた値は残る", async ({
@@ -650,7 +653,7 @@ test("K318-UI-021 取り直しの「やめる」：小窓が閉じ、stepUp も 
   await expect(d).toHaveCount(0);
   await expect(row(page, "iPhone（Face ID）")).toHaveCount(1);
   expect(m.stepUps).toHaveLength(0);
-  expect(m.deletes).toEqual(["pk2"]);
+  await expect.poll(() => m.deletes).toEqual(["pk2"]);
 });
 
 test("K318-UI-022 パスキーだけの人の取り直し：パスワードの欄が無く「パスキーで確かめる」→ 始めの口の challenge_token を頭で返し stepUp は { passkey } で 1 回・続けて外れる", async ({
@@ -664,11 +667,11 @@ test("K318-UI-022 パスキーだけの人の取り直し：パスワードの�
   await expect(d.getByLabel("パスワード", { exact: true })).toHaveCount(0);
   await d.getByRole("button", { name: "パスキーで確かめる" }).click();
   await expect(row(page, "iPhone（Face ID）")).toHaveCount(0);
-  expect(m.authOptions).toBe(1);
-  expect(m.stepUps).toHaveLength(1);
-  expect(Object.keys(m.stepUps[0]!.body)).toEqual(["passkey"]);
-  expect(m.stepUps[0]!.challenge).toBe("ctk-auth-1");
-  expect(m.deletes).toEqual(["pk2", "pk2"]);
+  await expect.poll(() => m.authOptions).toBe(1);
+  await expect.poll(() => m.stepUps).toHaveLength(1);
+  await expect.poll(() => Object.keys(m.stepUps[0]?.body ?? {})).toEqual(["passkey"]);
+  await expect.poll(() => m.stepUps[0]?.challenge).toBe("ctk-auth-1");
+  await expect.poll(() => m.deletes).toEqual(["pk2", "pk2"]);
 });
 
 test("K318-UI-023 ログインしていない：/mfa-setup と /mfa-setup?add=passkey はログインへ（問いを付けたまま）・口は 0 回", async ({
@@ -711,11 +714,11 @@ test("K318-UI-025 ?add=passkey&next=/tickets は開いた直後に足す小窓�
   await open(page, 1440, `/mfa-setup?add=passkey&next=${encodeURIComponent("/tickets")}`, true);
   await expect(dialog(page).locator(".k-dialog-title")).toHaveText("パスキーを足す");
   await btn(page, DIALOG, "足す").click();
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
   await open(page, 1440, `/mfa-setup?add=passkey&next=${encodeURIComponent("https://evil.example/x")}`, true);
   await btn(page, DIALOG, "足す").click();
   await expect(page.locator(DIALOG)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/mfa-setup/);
+  await expectArrived(page, /\/mfa-setup/);
   await expect(page.locator(`${SEC} h1`)).toHaveText("ログインと安全");
 });
 
@@ -728,7 +731,7 @@ test("K318-UI-026 getMySecurity が 500：外枠と第 2 ナビ（aside）は出
   await expect(page.locator(SEC)).toContainText(msg("E-PAGE-003"));
   await page.locator(SEC).getByRole("button", { name: "もう一度" }).click();
   await expect(page.locator(`${SEC} .k-sec-summary`)).toContainText("安全な状態です");
-  expect(m.reads).toBe(2);
+  await expect.poll(() => m.reads).toBe(2);
 });
 
 test("K318-UI-027 読み込みの 3 秒：2.9 秒では本文に文もまとめも無く、3 秒を過ぎて「読み込んでいます…」", async ({

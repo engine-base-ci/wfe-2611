@@ -15,6 +15,7 @@ import { countWrites, opacityOf } from "./kit";
 import { dupBody, openDetail, setupMore } from "./more-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { WIDTHS, alertWith, failed, msg, overflowX, verItems, versionsUrl } from "./versions-mock";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -75,7 +76,7 @@ test("K458-UI-001 入口：詳細の頭の「…」（名前「ほかの操作�
     "separator",
     "menuitem",
   ]);
-  expect(v.ticketReads).toBe(1);
+  await expect.poll(() => v.ticketReads).toBe(1);
   expect(v.lists).toHaveLength(0);
   expect(writes.n).toBe(0);
   expect(post.posts).toEqual([]);
@@ -122,7 +123,7 @@ test("K458-UI-003 操作の揺れ：押せない 5 つ（「消す」は K-590 �
   expect(page.url()).toBe(url);
   expect(writes.n).toBe(0);
   expect(post.posts).toEqual([]);
-  expect(v.ticketReads).toBe(1);
+  await expect.poll(() => v.ticketReads).toBe(1);
   expect(v.lists).toHaveLength(0);
 });
 
@@ -140,7 +141,7 @@ test("K458-UI-004 入口：「複製する」を押すとメニューが閉じ�
   await expect(menu(page)).toHaveCount(0);
   await expect(dlg(page)).toContainText(`${NUMBER} から新しいチケットを作る`);
   await expect(titleBox(page)).toHaveValue(TITLE);
-  expect(v.ticketReads).toBe(1);
+  await expect.poll(() => v.ticketReads).toBe(1);
   expect(post.posts).toEqual([]);
   expect(writes.n).toBe(0);
 });
@@ -157,9 +158,9 @@ test("K458-UI-005 結果：「…」から開いた複製の小窓で「複製�
   await settledDetail(page);
   expect(page.url()).toContain(`/tickets/${NEW_ID}`);
   await expect.poll(() => post.posts.length).toBe(1);
-  expect(post.posts[0]!.body).toEqual(dupBody());
-  expect(post.posts[0]!.body["duplicate_of"]).toBe(TICKET);
-  expect(post.posts[0]!.key).toBeTruthy();
+  await expect.poll(() => post.posts[0]?.body).toEqual(dupBody());
+  await expect.poll(() => post.posts[0]?.body["duplicate_of"]).toBe(TICKET);
+  await expect.poll(() => post.posts[0]?.key).toBeTruthy();
 });
 
 test("K458-UI-006 利用者の状態：S1 失敗：書けない人（複製の口が失敗＝403）が「…」から複製を送ると、小窓の上の赤い箱にページ共通の権限の文の 1 文目が出る。書いた題名は残り、小窓は開いたまま。「…」の項目の並びは役で変わらない（閉じて開き直しても 8 つ）", async ({
@@ -175,7 +176,7 @@ test("K458-UI-006 利用者の状態：S1 失敗：書けない人（複製の�
   await expect(alertOf(page)).toHaveText(firstOf("E-PAGE-002"));
   await expect(dlg(page)).toBeVisible();
   await expect(titleBox(page)).toHaveValue("直した題名");
-  expect(post.posts).toHaveLength(1);
+  await expect.poll(() => post.posts).toHaveLength(1);
   await cancel(page).click();
   await expect(dlg(page)).toHaveCount(0);
   await openMenu(page);
@@ -192,12 +193,12 @@ test("K458-UI-007 入口：「版と差分を見る」を押すとメニュー�
   const writes = countWrites(page);
   await openMenu(page);
   await item(page, "版と差分を見る").click();
-  await expect(page).toHaveURL(new RegExp(`${versionsUrl()}$`));
+  await expectArrived(page, new RegExp(`${versionsUrl()}$`));
   await expect(versionsHeading(page)).toBeVisible();
   await expect(menu(page)).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(verItems(page)).toHaveCount(3);
-  expect(v.lists).toHaveLength(1);
+  await expect.poll(() => v.lists).toHaveLength(1);
   expect(v.itemLists).toHaveLength(0);
   expect(v.restores).toHaveLength(0);
   expect(writes.n).toBe(0);
@@ -225,7 +226,7 @@ test("K458-UI-008 操作の揺れ：複製の小窓は、詳細の「複製」�
   await item(page, "版と差分を見る").click();
   await expect(versionsHeading(page)).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET}$`));
+  await expectArrived(page, new RegExp(`/tickets/${TICKET}$`));
   await expect(more(page)).toBeVisible();
   await expect(dialogs).toHaveCount(0);
   await openMenu(page);
@@ -244,7 +245,7 @@ test("K458-UI-009 失敗：S2 失敗：「…」から移った版と差分の�
   await expect(alertWith(page, msg("E-PAGE-003"))).toBeVisible();
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(verItems(page)).toHaveCount(3);
-  expect(v.lists).toHaveLength(2);
+  await expect.poll(() => v.lists).toHaveLength(2);
 });
 
 // ================================================================ キー操作・焦点

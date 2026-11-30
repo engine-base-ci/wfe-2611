@@ -10,6 +10,7 @@ import { countWrites, expectInert, overflowX, WIDTHS } from "./kit";
 import { gate, idOf, open } from "./list-mock";
 import { SALES, SUZUKI, mockMine, type Reply } from "./f7-list-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -140,7 +141,7 @@ test("K480-UI-001 開く：/tickets?view=overview&scope=営業 で、見え方�
   await openOverview(page);
   await expect(page.getByRole("link", { name: "概要", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 1, name: "営業" })).toBeVisible();
-  expect(ov.reads).toBe(1);
+  await expect.poll(() => ov.reads).toBe(1);
   expect(m.listCalls).toHaveLength(0);
   expect(writes.n).toBe(0);
 });
@@ -222,7 +223,7 @@ test("K480-UI-006 更新の種類の札：「人」は書いた人がいる行�
   await expect(events(page)).toHaveCount(1);
   await filter(page, "すべて").click();
   await expect(events(page)).toHaveCount(6);
-  expect(ov.reads).toBe(1);
+  await expect.poll(() => ov.reads).toBe(1);
 });
 
 test("K480-UI-007 節目と空の枠：節目は 0 件なので「節目はまだありません」。「残りの量」「分類ごと」は空の枠のグレー（aria-disabled・title に準備中・押しても口を呼ばない）。メンバーの顔・メンバー数・AI の数は出さない（口に値が無い・D-144.3）", async ({
@@ -266,9 +267,9 @@ test("K480-UI-016 左のメニューのグループの行：概要へのリン�
   await expect(row).toHaveAttribute("title", "営業");
   expect(ov.reads).toBe(0);
   await row.click();
-  await expect(page).toHaveURL(new RegExp(`view=overview.*scope=${SALES}`));
+  await expectArrived(page, new RegExp(`view=overview.*scope=${SALES}`));
   await expect(feed(page)).toBeVisible();
-  expect(ov.reads).toBe(1);
+  await expect.poll(() => ov.reads).toBe(1);
   expect(m.listCalls).toHaveLength(0);
 });
 
@@ -298,7 +299,7 @@ test("K480-UI-010 概要の口が 500：正本 E-PAGE-007 の文と「もう一�
   await expect(page.getByText(TEXT.loadFailed)).toBeVisible();
   await page.getByRole("button", { name: "もう一度", exact: true }).click();
   await expect(feed(page)).toBeVisible();
-  expect(ov.reads).toBe(2);
+  await expect.poll(() => ov.reads).toBe(2);
 });
 
 test("K480-UI-011 読み込み中（答えを止めた間）：箱はまだ出ず、見出しとタブは出ている。答えが届くと概要が出る", async ({
@@ -329,7 +330,7 @@ test("K480-UI-012 見え方のタブ：概要のタブは押せるリンク（/t
   await expect(tab).toHaveAttribute("href", new RegExp(`view=overview.*scope=${SALES}|scope=${SALES}.*view=overview`));
   await tab.click();
   await expect(feed(page)).toBeVisible();
-  await expect(page).toHaveURL(/view=overview/);
+  await expectArrived(page, /view=overview/);
 });
 
 test("K480-UI-013 幅 320・375・768・1024・1440：横溢れ 0。768 以下は 最近の更新の下に右の列（状態・残りの量・節目・分類ごと）が縦に並ぶ（列が 1 つ）。1440 は 2 列", async ({
@@ -360,7 +361,7 @@ test("K480-UI-014 キーボード：更新の種類の札と番号のリンク�
   await expect(events(page)).toHaveCount(1);
   await events(page).first().getByRole("link", { name: "EG-128", exact: true }).focus();
   await expect(events(page).first().getByRole("link", { name: "EG-128", exact: true })).toBeFocused();
-  expect(ov.reads).toBe(1);
+  await expect.poll(() => ov.reads).toBe(1);
 });
 
 // ---------------------------------------------------------------- モックとの突き合わせ（共通の道具 matchMock・base は /dev/mock/f7）

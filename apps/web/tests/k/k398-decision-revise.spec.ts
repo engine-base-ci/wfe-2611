@@ -27,6 +27,7 @@ import {
 } from "./decisions-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { SUZU_W, TAKA_W, change, deleted, meta, post as postItem, system, type TimelineItem } from "./thread-mock";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -270,7 +271,8 @@ test("K398-UI-003 決定にする：体（source_message_id つき・promoted_to
   const { d, t } = await ready(page, [D2]);
   await openDetail(page);
   await openTalk(page);
-  const [r0, t0] = [d.reads, t.reads];
+  const r0 = d.reads;
+  const t0 = t.reads;
   await decideOn(page, "鈴木 一郎");
   const dlg = fromDialog(page);
   await dlg.getByRole("textbox", { name: /決めたこと/ }).fill("10/19 の追加対応は無償。11 月分の請求から外す");
@@ -280,15 +282,17 @@ test("K398-UI-003 決定にする：体（source_message_id つき・promoted_to
   await dlg.getByRole("textbox", { name: "理由", exact: true }).fill("先方の都合による作業のため");
   await dlg.getByRole("button", { name: "決定にする" }).click();
   await expect(fromDialog(page)).toHaveCount(0);
-  expect(d.posts).toEqual([
-    {
-      text: "10/19 の追加対応は無償。11 月分の請求から外す",
-      reason: "先方の都合による作業のため",
-      decided_by_member_id: SUZUKI,
-      decided_note: "先方と合意",
-      source_message_id: MSG_ID,
-    },
-  ]);
+  await expect
+    .poll(() => d.posts)
+    .toEqual([
+      {
+        text: "10/19 の追加対応は無償。11 月分の請求から外す",
+        reason: "先方の都合による作業のため",
+        decided_by_member_id: SUZUKI,
+        decided_note: "先方と合意",
+        source_message_id: MSG_ID,
+      },
+    ]);
   await expect(post(page, "鈴木 一郎")).toContainText("✓ 決定にした");
   await expect(post(page, "鈴木 一郎").getByRole("button", { name: "決定にする" })).toHaveCount(0);
   await expect(
@@ -352,9 +356,11 @@ test("K398-UI-007 10/28 の決定を改める：小窓の形・体で 1 回・�
   await dlg.getByRole("textbox", { name: "改める理由" }).fill("山田様から再連絡");
   await dlg.getByRole("button", { name: "改める" }).click();
   await expect(reviseDialog(page)).toHaveCount(0);
-  expect(d.patches).toEqual([
-    { id: D2.id, body: { action: "revise", text: "支払期日は月末締め翌月末 25 日", reason: "山田様から再連絡" } },
-  ]);
+  await expect
+    .poll(() => d.patches)
+    .toEqual([
+      { id: D2.id, body: { action: "revise", text: "支払期日は月末締め翌月末 25 日", reason: "山田様から再連絡" } },
+    ]);
   const oldOne = liveItem(page, D2.text).filter({ hasText: "改められた" });
   await expect(oldOne).toContainText("新しい決定：支払期日は月末締め翌月末 25 日 ↑");
   await expect(items(page).first().locator(".k-dec-tag")).toHaveText("改めた");
@@ -368,7 +374,7 @@ test("K398-UI-007 10/28 の決定を改める：小窓の形・体で 1 回・�
   await reviseDialog(page).getByRole("button", { name: "改める" }).click();
   await expect(items(page).first().locator(".k-dec-text")).toHaveText(evil);
   await expect(logSec(page).locator("img")).toHaveCount(0);
-  expect(d.patches.at(-1)!.body).toEqual({ action: "revise", text: evil, reason: null });
+  await expect.poll(() => d.patches.at(-1)?.body).toEqual({ action: "revise", text: evil, reason: null });
 });
 
 test("K398-UI-008 新しい決定が空・空白だけは口 0 回で欄の下に文（仮）。理由が空なら reason: null で送れる", async ({
@@ -387,7 +393,7 @@ test("K398-UI-008 新しい決定が空・空白だけは口 0 回で欄の下�
   await dlg.getByRole("textbox", { name: /新しい決定/ }).fill("月末締め翌月末");
   await dlg.getByRole("button", { name: "改める" }).click();
   await expect(reviseDialog(page)).toHaveCount(0);
-  expect(d.patches[0]!.body).toEqual({ action: "revise", text: "月末締め翌月末", reason: null });
+  await expect.poll(() => d.patches[0]?.body).toEqual({ action: "revise", text: "月末締め翌月末", reason: null });
 });
 
 test("K398-UI-009 10/28 の決定を取り消す：確かめの形・体で 1 回・一覧の下に札「取り消した」・線・「取り消し MM/DD 高本：理由」・見出しの数が 1 減る", async ({
@@ -403,7 +409,7 @@ test("K398-UI-009 10/28 の決定を取り消す：確かめの形・体で 1 �
   await dlg.getByRole("textbox", { name: /取り消す理由/ }).fill("先方が取り下げた");
   await dlg.getByRole("button", { name: "取り消す" }).click();
   await expect(cancelDialog(page)).toHaveCount(0);
-  expect(d.patches).toEqual([{ id: D2.id, body: { action: "cancel", reason: "先方が取り下げた" } }]);
+  await expect.poll(() => d.patches).toEqual([{ id: D2.id, body: { action: "cancel", reason: "先方が取り下げた" } }]);
   const last = items(page).last();
   await expect(last.locator(".k-dec-text")).toHaveText(D2.text);
   await expect(last.locator(".k-dec-tag")).toHaveText("取り消した");
@@ -456,8 +462,8 @@ test("K398-UI-011 改めるで 409（同時にほかの人が改めた）：小�
   await dlg.getByRole("button", { name: "閉じて読み直す" }).click();
   await expect(reviseDialog(page)).toHaveCount(0);
   await expect(items(page).first().locator(".k-dec-text")).toHaveText(other.text);
-  expect(d.reads - before).toBe(1);
-  expect(d.patches).toHaveLength(1);
+  await expect.poll(() => d.reads - before).toBe(1);
+  await expect.poll(() => d.patches).toHaveLength(1);
 });
 
 test("K398-UI-012 取り消すで 409：確かめは閉じ、区画の中の頭の知らせに同じ文・一覧を読み直す", async ({ page }) => {
@@ -505,7 +511,7 @@ test("K398-UI-020 改める・取り消すで 409 E-CONF-033（開いている�
   await expect(cancelDialog(page)).toHaveCount(0);
   await expect(logSec(page).locator('[role="alert"]')).toHaveText(MSG.conflictCancelled);
   await expect.poll(() => d.reads - before2).toBe(1);
-  expect(d.patches).toHaveLength(2);
+  await expect.poll(() => d.patches).toHaveLength(2);
 });
 
 test("K398-UI-013 決定にする小窓に「どこまで効かせる」の欄は無い：ラジオが 0 個・「取引先」の字も無く、体に promoted_to が無い", async ({
@@ -538,7 +544,7 @@ test("K398-UI-014 答えを止めたまま「決定にする」「改める」�
   await expect(send).toBeDisabled();
   open();
   await expect(fromDialog(page)).toHaveCount(0);
-  expect(d.posts).toHaveLength(1);
+  await expect.poll(() => d.posts).toHaveLength(1);
   // 改める
   open = d.hold();
   await openRevise(page, D2.text);
@@ -562,7 +568,7 @@ test("K398-UI-014 答えを止めたまま「決定にする」「改める」�
   await can.click({ force: true });
   open();
   await expect(cancelDialog(page)).toHaveCount(0);
-  expect(d.patches).toHaveLength(2);
+  await expect.poll(() => d.patches).toHaveLength(2);
 });
 
 test("K398-UI-015 手順 S1〜S3 の失敗：403・404 は閉じて知らせ・読み直す。503・網の切れは開いたまま字が残り知らせ・もう一度押すと送れる。401 は /login?next=…", async ({
@@ -614,7 +620,7 @@ test("K398-UI-015 手順 S1〜S3 の失敗：403・404 は閉じて知らせ・�
     .fill("やめた");
   d.failWrite.push({ status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } });
   await cancelDialog(page).getByRole("button", { name: "取り消す" }).click();
-  await expect(page).toHaveURL(new RegExp(`/login\\?next=%2Ftickets%2F${TICKET}$`));
+  await expectArrived(page, new RegExp(`/login\\?next=%2Ftickets%2F${TICKET}$`));
 });
 
 test("K398-UI-016 区画の「元：やり取り 11/01 10:20 →」を押す：やり取りのタブが開き、その書き込みが見える所にあり、焦点が移る", async ({

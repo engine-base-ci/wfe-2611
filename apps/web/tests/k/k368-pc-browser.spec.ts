@@ -13,6 +13,7 @@ import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 // 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
 import { K368_WEB_TOKEN } from "../../test/_fake/secrets";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -240,7 +241,7 @@ test("K368-UI-003 「Bridge 専用のブラウザ」を押す：PATCH /api/v1/br
   await choose(page, "dedicated");
   await expect(status(page, SAVED)).toBeVisible();
   await expect(radio(page, "dedicated")).toBeChecked();
-  expect(m.patches).toEqual([{ id: D1, body: { browser: "dedicated" } }]);
+  await expect.poll(() => m.patches).toEqual([{ id: D1, body: { browser: "dedicated" } }]);
   const reads = m.reads;
   await expect.poll(() => m.reads, { timeout: 15_000 }).toBeGreaterThan(reads);
   await expect(radio(page, "dedicated")).toBeChecked();
@@ -276,7 +277,7 @@ test("K368-UI-005 答えを待つ間（PATCH を止めている）：その行�
   m.hold.patch!.release();
   await expect(status(page, SAVED)).toBeVisible();
   for (const v of ["chrome", "dedicated", "off"] as const) await expect(radio(page, v)).toBeEnabled();
-  expect(m.patches).toHaveLength(1);
+  await expect.poll(() => m.patches).toHaveLength(1);
   await expect(radio(page, "dedicated")).toBeChecked();
 });
 
@@ -291,7 +292,7 @@ test("K368-UI-006 手順 1 の失敗：選ぶ口が 503・E-PAGE-003 → 行に�
   await expect(radio(page, "chrome")).toBeChecked();
   await expect(radio(page, "dedicated")).not.toBeChecked();
   await expect(status(page, SAVED)).toHaveCount(0);
-  expect(m.patches).toHaveLength(1);
+  await expect.poll(() => m.patches).toHaveLength(1);
 });
 
 test("K368-UI-007 ログインが切れた（選ぶ口が 401・確かめる口が 401）：どちらも入り直しへ移る（/login?next=%2Fsetup%2Fbridge）", async ({
@@ -301,11 +302,11 @@ test("K368-UI-007 ログインが切れた（選ぶ口が 401・確かめる口�
   m.once.patch = err(401, "UNAUTHENTICATED");
   await open(page);
   await choose(page, "off");
-  await expect(page).toHaveURL(/\/login\?next=%2Fsetup%2Fbridge$/);
+  await expectArrived(page, /\/login\?next=%2Fsetup%2Fbridge$/);
   m.once.check = err(401, "UNAUTHENTICATED");
   await open(page);
   await checkBtn(page).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Fsetup%2Fbridge$/);
+  await expectArrived(page, /\/login\?next=%2Fsetup%2Fbridge$/);
   await expect.poll(() => m.checks.length).toBe(1);
 });
 
@@ -321,8 +322,8 @@ test("K368-UI-008 もう外した PC（ほかのタブで外した・選ぶ口�
   m.devices = [];
   await checkBtn(page, MINI).click();
   await expect(alert(page, msg("E-PAGE-001"), MINI)).toBeVisible();
-  expect(m.patches.map((x) => x.id)).toEqual([D1]);
-  expect(m.checks.map((x) => x.id)).toEqual([D2]);
+  await expect.poll(() => m.patches.map((x) => x.id)).toEqual([D1]);
+  await expect.poll(() => m.checks.map((x) => x.id)).toEqual([D2]);
 });
 
 test("K368-UI-009 PC 2 台で 2 台目を「使わない」：PATCH は 2 台目の id だけ。1 台目の印は自分の Chrome のまま", async ({
@@ -332,7 +333,7 @@ test("K368-UI-009 PC 2 台で 2 台目を「使わない」：PATCH は 2 台目
   await open(page);
   await choose(page, "off", "会社の Windows");
   await expect(status(page, SAVED, "会社の Windows")).toBeVisible();
-  expect(m.patches).toEqual([{ id: D2, body: { browser: "off" } }]);
+  await expect.poll(() => m.patches).toEqual([{ id: D2, body: { browser: "off" } }]);
   await expect(radio(page, "chrome")).toBeChecked();
   await expect(radio(page, "off", "会社の Windows")).toBeChecked();
   await expect(status(page, SAVED)).toHaveCount(0);
@@ -376,7 +377,7 @@ test("K368-UI-011 「もう一度確かめる」→ Bridge が ✓ を送る：P
   m.hold.check!.release();
   await expect(status(page, OK)).toBeVisible({ timeout: 30_000 });
   await expect(fix(page)).toHaveCount(0);
-  expect(m.checks).toEqual([{ id: D1, body: {} }]);
+  await expect.poll(() => m.checks).toEqual([{ id: D1, body: {} }]);
 });
 
 test("K368-UI-012 確かめて、まだ ✗：一手の中に赤い知らせ「まだつながっていません。上の手順を見直してから、もう一度押してください」。ボタンはまた押せる", async ({
@@ -389,7 +390,7 @@ test("K368-UI-012 確かめて、まだ ✗：一手の中に赤い知らせ「�
   await expect(fix(page).getByRole("alert").filter({ hasText: STILL })).toBeVisible({ timeout: 30_000 });
   await expect(checkBtn(page)).toBeEnabled();
   await expect(checkBtn(page)).toHaveText("もう一度確かめる");
-  expect(m.checks).toHaveLength(1);
+  await expect.poll(() => m.checks).toHaveLength(1);
 });
 
 test("K368-UI-013 手順 3 の失敗（時間切れ）：自己診断が 90 秒たっても新しくならない（page.clock で進める）。60 秒ではまだ待ち、90 秒を越えたら「結果が返ってきませんでした。PC の Bridge が動いているか確かめてください」", async ({
@@ -426,7 +427,7 @@ test("K368-UI-014 眠っている PC で「もう一度確かめる」：口が 
   await expect(fix(page, MINI).getByRole("alert").filter({ hasText: ASLEEP_TEXT })).toBeVisible();
   await expect(fix(page, MINI).getByRole("status").filter({ hasText: CHECKING })).toHaveCount(0);
   await expect(checkBtn(page, MINI)).toBeEnabled();
-  expect(m.checks.map((x) => x.id)).toEqual([D2]);
+  await expect.poll(() => m.checks.map((x) => x.id)).toEqual([D2]);
 });
 
 test("K368-UI-015 確かめの 2 回押し（答えを止めている間）：ボタンは押せず、口はちょうど 1 回", async ({ page }) => {
@@ -440,7 +441,7 @@ test("K368-UI-015 確かめの 2 回押し（答えを止めている間）：�
   await expect(checkBtn(page)).toBeDisabled();
   m.hold.check!.release();
   await expect(status(page, OK)).toBeVisible({ timeout: 30_000 });
-  expect(m.checks).toHaveLength(1);
+  await expect.poll(() => m.checks).toHaveLength(1);
 });
 
 test("K368-UI-016 一手の「Bridge 専用に切り替える」：PATCH をその PC の id で { browser: dedicated } 1 回。選ぶ欄の印が dedicated・「変えました。次の仕事から使います」。一手は消える（自分の Chrome でない PC には出さない）", async ({
@@ -452,7 +453,7 @@ test("K368-UI-016 一手の「Bridge 専用に切り替える」：PATCH をそ�
   await expect(status(page, SAVED)).toBeVisible();
   await expect(radio(page, "dedicated")).toBeChecked();
   await expect(fix(page)).toHaveCount(0);
-  expect(m.patches).toEqual([{ id: D1, body: { browser: "dedicated" } }]);
+  await expect.poll(() => m.patches).toEqual([{ id: D1, body: { browser: "dedicated" } }]);
   expect(m.checks).toEqual([]);
 });
 
@@ -529,7 +530,7 @@ test("K368-UI-021 手順 2 の失敗：確かめる口が 503・E-PAGE-003 → �
   m.answer = "ok";
   await checkBtn(page).click();
   await expect(status(page, OK)).toBeVisible({ timeout: 30_000 });
-  expect(m.checks).toHaveLength(2);
+  await expect.poll(() => m.checks).toHaveLength(2);
 });
 
 test("K368-UI-022 確かめを押しすぎた（429・retry_after_sec 30）：一手の中に E-LIM-005 の文（{秒} に 30）。押し直せる", async ({
@@ -545,7 +546,7 @@ test("K368-UI-022 確かめを押しすぎた（429・retry_after_sec 30）：�
       .filter({ hasText: waitText(30) }),
   ).toBeVisible();
   await expect(checkBtn(page)).toBeEnabled();
-  expect(m.checks).toHaveLength(1);
+  await expect.poll(() => m.checks).toHaveLength(1);
 });
 
 test("K368-UI-023 キーボード：自分の Chrome のラジオにフォーカスして ↓ で Bridge 専用に移ると、PATCH が 1 回（dedicated）で知らせが出る。一手の「もう一度確かめる」は Enter で押せる", async ({
@@ -563,8 +564,8 @@ test("K368-UI-023 キーボード：自分の Chrome のラジオにフォーカ
   await radio(page, "chrome").focus();
   await page.keyboard.press("ArrowDown");
   await expect(status(page, SAVED)).toBeVisible();
-  expect(m.patches).toEqual([{ id: D1, body: { browser: "dedicated" } }]);
-  expect(m.checks.map((x) => x.id)).toEqual([D2]);
+  await expect.poll(() => m.patches).toEqual([{ id: D1, body: { browser: "dedicated" } }]);
+  await expect.poll(() => m.checks.map((x) => x.id)).toEqual([D2]);
 });
 
 test("K368-UI-024 幅 320・375・768・1024・1440 で一手のつなぎ方を開き、まだ ✗ の知らせを出した形：横溢れ 0（scrollWidth − clientWidth を数で）", async ({
@@ -596,8 +597,8 @@ test("K368-UI-025 スマホ（iPhone の端末・幅 375）：PC はつなげな
   await expect(status(page, OK)).toBeVisible({ timeout: 30_000 });
   await choose(page, "off");
   await expect(status(page, SAVED)).toBeVisible();
-  expect(m.checks.map((x) => x.id)).toEqual([D1]);
-  expect(m.patches).toEqual([{ id: D1, body: { browser: "off" } }]);
+  await expect.poll(() => m.checks.map((x) => x.id)).toEqual([D1]);
+  await expect.poll(() => m.patches).toEqual([{ id: D1, body: { browser: "off" } }]);
   await ctx.close();
 });
 

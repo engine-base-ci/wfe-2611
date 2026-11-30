@@ -32,6 +32,7 @@ import {
   type DiffRow,
   type PointRow,
 } from "./versions-mock";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -73,8 +74,8 @@ test("K579-UI-001 入口：「項目の変更」を開くと「項目の変更�
   await live(btn);
   await expect(btn).not.toHaveAttribute("title", /./);
   await expect(page.getByText(HINT(4), { exact: true })).toBeVisible();
-  expect(r.calls).toHaveLength(0);
-  expect(m.itemLists).toHaveLength(1);
+  await expect.poll(() => r.calls).toHaveLength(0);
+  await expect.poll(() => m.itemLists).toHaveLength(1);
   await pickBtn(page, "本文").click();
   await expect(fromBox(page)).toBeVisible();
   await live(restoreBtn(page, "本文", 2));
@@ -91,8 +92,8 @@ test("K579-UI-002 入力：「項目の変更を版 2 に戻す」を押すと�
   await ready(page);
   await restoreBtn(page, "項目の変更", 2).click();
   await expect.poll(() => r.calls.length).toBe(1);
-  expect(r.calls[0]!.body).toEqual({ from: 2, to: 3 });
-  expect(r.calls[0]!.headers["idempotency-key"]).toBeTruthy();
+  await expect.poll(() => r.calls[0]?.body).toEqual({ from: 2, to: 3 });
+  await expect.poll(() => r.calls[0]?.headers["idempotency-key"]).toBeTruthy();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
@@ -105,14 +106,14 @@ test("K579-UI-003 結果：戻せた物が在る（期限・支払期日が戻�
   await restoreBtn(page, "項目の変更", 2).click();
   await expect(page.getByText(toastDone(2), { exact: true })).toBeVisible();
   await expect.poll(() => m.itemLists.length).toBe(2);
-  expect(m.itemLists[1]!.get("from")).toBeNull();
-  expect(m.itemLists[1]!.get("to")).toBeNull();
+  await expect.poll(() => m.itemLists[1]?.get("from")).toBeNull();
+  await expect.poll(() => m.itemLists[1]?.get("to")).toBeNull();
   await expect(page).not.toHaveURL(/from=/);
   await expect(verItems(page)).toHaveCount(4);
   await expect(verItems(page).nth(0)).toHaveText(/^版 4（いま）/);
   expect(await lines(page)).toEqual(D23_AFTER);
   await expect(page.getByText(HINT(5), { exact: true })).toBeVisible();
-  expect(r.calls).toHaveLength(1);
+  await expect.poll(() => r.calls).toHaveLength(1);
   await page.reload();
   await ready(page);
   await expect(verItems(page)).toHaveCount(4);
@@ -144,10 +145,10 @@ test("K579-UI-005 失敗：戻せる項目が 1 つも無い（差分が担当�
   await expect(page.getByText(TOAST_NONE, { exact: true })).toBeVisible();
   expect(await skippedTexts(page)).toEqual([SKIPPED_ASSIGNEE]);
   await expect(verItems(page)).toHaveCount(3);
-  expect(m.itemLists).toHaveLength(1);
-  expect(m.points).toHaveLength(3);
+  await expect.poll(() => m.itemLists).toHaveLength(1);
+  await expect.poll(() => m.points).toHaveLength(3);
   await live(restoreBtn(page, "項目の変更", 2));
-  expect(r.calls).toHaveLength(1);
+  await expect.poll(() => r.calls).toHaveLength(1);
 });
 
 // ---------------------------------------------------------------- 失敗
@@ -171,10 +172,12 @@ test("K579-UI-006 失敗：戻す前に別の人が項目を変えていて口�
   await expect(fromBox(page)).toContainText("版 2");
   await restoreBtn(page, "項目の変更", 2).click();
   await expect(page.getByText(toastDone(2), { exact: true })).toBeVisible();
-  expect(r.calls.map((c) => c.body)).toEqual([
-    { from: 2, to: 3 },
-    { from: 2, to: 4 },
-  ]);
+  await expect
+    .poll(() => r.calls.map((c) => c.body))
+    .toEqual([
+      { from: 2, to: 3 },
+      { from: 2, to: 4 },
+    ]);
   await expect(verItems(page)).toHaveCount(5);
   await expect(alertWith(page, msg("E-ITM-002"))).toHaveCount(0);
 });
@@ -188,12 +191,12 @@ test("K579-UI-007 失敗：開いた後に完了された（口が 409・E-ITM-0
   };
   await openVersions(page, ITEMS);
   await ready(page);
-  expect(m.ticketReads).toBe(1);
+  await expect.poll(() => m.ticketReads).toBe(1);
   await restoreBtn(page, "項目の変更", 2).click();
   await expect(alertWith(page, msg("E-ITM-001"))).toBeVisible();
   await expect.poll(() => m.ticketReads).toBe(2);
   await inert(restoreBtn(page, "項目の変更", 2));
-  expect(r.calls).toHaveLength(1);
+  await expect.poll(() => r.calls).toHaveLength(1);
 });
 
 test("K579-UI-008 失敗：戻す物が無い（口が 409・E-ITM-003）：赤い箱に正本の文（「戻す項目がありません」）。版は増えず、押し直せる。比べる元を版 1 に替えると差分が替わり、そこから戻すと { from: 1, to: 3 } で通る", async ({
@@ -208,13 +211,15 @@ test("K579-UI-008 失敗：戻す物が無い（口が 409・E-ITM-003）：赤�
   await live(restoreBtn(page, "項目の変更", 2));
   await fromBox(page).click();
   await page.getByRole("option", { name: /^版 1 ・/ }).click();
-  await expect(page).toHaveURL(/from=1/);
+  await expectArrived(page, /from=1/);
   await restoreBtn(page, "項目の変更", 1).click();
   await expect(page.getByText(toastDone(1), { exact: true })).toBeVisible();
-  expect(r.calls.map((c) => c.body)).toEqual([
-    { from: 2, to: 3 },
-    { from: 1, to: 3 },
-  ]);
+  await expect
+    .poll(() => r.calls.map((c) => c.body))
+    .toEqual([
+      { from: 2, to: 3 },
+      { from: 1, to: 3 },
+    ]);
 });
 
 test("K579-UI-009 失敗 S1 項目を戻す口が失敗：戻す口が 403（書けない人）・404（E-PAGE-001／NOT_FOUND）・503（E-PAGE-003）・網が切れた：赤い箱に 403＝「この操作をする権限がありません…」・404＝E-PAGE-001・503＝E-PAGE-003・網切れ＝E-PAGE-008 の文。どれも版は増えず、押し直せる（網切れは押し直すと通る）", async ({
@@ -239,10 +244,10 @@ test("K579-UI-009 失敗 S1 項目を戻す口が失敗：戻す口が 403（書
   r.abort = 1;
   await restoreBtn(page, "項目の変更", 2).click();
   await expect(alertWith(page, msg("E-PAGE-008"))).toBeVisible();
-  expect(m.points).toHaveLength(3);
+  await expect.poll(() => m.points).toHaveLength(3);
   await restoreBtn(page, "項目の変更", 2).click();
   await expect(page.getByText(toastDone(2), { exact: true })).toBeVisible();
-  expect(r.calls).toHaveLength(6);
+  await expect.poll(() => r.calls).toHaveLength(6);
 });
 
 test("K579-UI-010 利用者の状態：戻す口が 401（ログインが切れた）なら入り直しへ移る（/login）。戻す口は 1 回・版は増えない", async ({
@@ -253,9 +258,9 @@ test("K579-UI-010 利用者の状態：戻す口が 401（ログインが切れ�
   await ready(page);
   r.next = [{ status: 401, body: { error: "unauthorized", code: "E-PAGE-005" } }];
   await restoreBtn(page, "項目の変更", 2).click();
-  await expect(page).toHaveURL(/\/login/);
-  expect(r.calls).toHaveLength(1);
-  expect(m.points).toHaveLength(3);
+  await expectArrived(page, /\/login/);
+  await expect.poll(() => r.calls).toHaveLength(1);
+  await expect.poll(() => m.points).toHaveLength(3);
 });
 
 test("K579-UI-011 操作の揺れ：戻す口の答えを止めた間に続けて 2 回押しても、口は 1 回。送っている間は押せない形。答えが来ると 1 つの新しい版になる", async ({
@@ -272,8 +277,8 @@ test("K579-UI-011 操作の揺れ：戻す口の答えを止めた間に続け�
   await btn.dispatchEvent("click");
   release();
   await expect(page.getByText(toastDone(2), { exact: true })).toBeVisible();
-  expect(r.calls).toHaveLength(1);
-  expect(m.points).toHaveLength(4);
+  await expect.poll(() => r.calls).toHaveLength(1);
+  await expect.poll(() => m.points).toHaveLength(4);
 });
 
 // ---------------------------------------------------------------- 押せない形
@@ -320,7 +325,7 @@ test("K579-UI-014 入力：比べる点が最新でない（?of=items&from=1&to=
   await ready(page);
   await restoreBtn(page, "項目の変更", 1).click();
   await expect(page.getByText(toastDone(1), { exact: true })).toBeVisible();
-  expect(r.calls[0]!.body).toEqual({ from: 1, to: 3 });
+  await expect.poll(() => r.calls[0]?.body).toEqual({ from: 1, to: 3 });
   expect(await skippedTexts(page)).toEqual([SKIPPED_ASSIGNEE]);
   await expect(verItems(page)).toHaveCount(4);
 });
@@ -341,8 +346,8 @@ test("K579-UI-015 失敗 S2 戻した後の項目の変更の読み直しが失�
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(diffOf(page)).toBeVisible();
   expect(await lines(page)).toEqual(D23_AFTER);
-  expect(m.itemLists).toHaveLength(3);
-  expect(r.calls).toHaveLength(1);
+  await expect.poll(() => m.itemLists).toHaveLength(3);
+  await expect.poll(() => r.calls).toHaveLength(1);
 });
 
 // ---------------------------------------------------------------- 画面
@@ -441,14 +446,15 @@ test("K579-UI-019 守り：開くだけでは getTicket 1 本・版の一覧 1 �
   const { m, r } = await mockItemRestore(page);
   await openVersions(page);
   await expect(fromBox(page)).toBeVisible();
-  expect([m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 0]);
+  await expect.poll(() => [m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 0]);
   await pickBtn(page, "項目の変更").click();
   await ready(page);
-  expect([m.ticketReads, m.lists.length, m.itemLists.length, r.calls.length]).toEqual([1, 1, 1, 0]);
+  await expect.poll(() => [m.ticketReads, m.lists.length, m.itemLists.length, r.calls.length]).toEqual([1, 1, 1, 0]);
   await restoreBtn(page, "項目の変更", 2).click();
   await expect(page.getByText(toastDone(2), { exact: true })).toBeVisible();
   await expect.poll(() => m.itemLists.length).toBe(2);
-  expect([m.ticketReads, m.lists.length, r.calls.length]).toEqual([1, 1, 1]);
+  await expect.poll(() => r.calls.length).toBe(1);
+  await expect.poll(() => [m.ticketReads, m.lists.length, r.calls.length]).toEqual([1, 1, 1]);
   expect(m.restores).toHaveLength(0);
   expect(m.otherWrites).toEqual([]);
   expect(bridge).toEqual([]);
@@ -467,6 +473,6 @@ test("K579-UI-020 入力：本文の戻す（K-449）と取り違えない。「
   await ready(page);
   await restoreBtn(page, "項目の変更", 2).click();
   await expect.poll(() => r.calls.length).toBe(1);
-  expect(m.restores).toHaveLength(1);
-  expect(r.calls[0]!.body).toEqual({ from: 2, to: 3 });
+  await expect.poll(() => m.restores).toHaveLength(1);
+  await expect.poll(() => r.calls[0]?.body).toEqual({ from: 2, to: 3 });
 });
