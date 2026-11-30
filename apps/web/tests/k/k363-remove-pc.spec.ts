@@ -13,6 +13,7 @@ import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { MATCH_WIDTHS, matchMock, type MatchOptions } from "./stage2-match";
 // 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
 import { K363_STEP_PW, K363_WEB_TOKEN, K363_WRONG_STEP_PW } from "../../test/_fake/secrets";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -228,12 +229,12 @@ test("K363-UI-004 「外す」（取り直しが 15 分の内）：DELETE がそ
       message: "外した答えの後に、定期の読みを待たずに一覧を読み直した",
     })
     .toBeGreaterThanOrEqual(1);
-  expect(m.deletes).toEqual([D1]);
+  await expect.poll(() => m.deletes).toEqual([D1]);
   await page.clock.resume();
   await expect(page.getByRole("status").filter({ hasText: DONE })).toBeVisible();
   await expect(row(page)).toHaveCount(0);
   await expect(row(page, "会社の Windows")).toHaveCount(1);
-  expect(m.deletes).toEqual([D1]);
+  await expect.poll(() => m.deletes).toEqual([D1]);
 });
 
 test("K363-UI-005 外したのが最後の PC：一覧は「まだありません」と「＋ PC をつなぐ」の形（PC 無し）に変わる", async ({
@@ -260,8 +261,8 @@ test("K363-UI-006 取り直しが要る（パスワードの人）：403・STEP_
   await checkDlg(page).getByLabel("パスワード", { exact: true }).fill(PW);
   await checkDlg(page).getByRole("button", { name: "確かめる", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: DONE })).toBeVisible();
-  expect(m.stepUps).toEqual([{ password: PW }]);
-  expect(m.deletes).toEqual([D1, D1]);
+  await expect.poll(() => m.stepUps).toEqual([{ password: PW }]);
+  await expect.poll(() => m.deletes).toEqual([D1, D1]);
   await expect(row(page)).toHaveCount(0);
 });
 
@@ -278,7 +279,7 @@ test("K363-UI-007 取り直しが要る（2 段階の人）：小窓に 6 けた
   await page.keyboard.type("123456");
   await checkDlg(page).getByRole("button", { name: "確かめる", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: DONE })).toBeVisible();
-  expect(m.stepUps).toEqual([{ password: PW, code: "123456" }]);
+  await expect.poll(() => m.stepUps).toEqual([{ password: PW, code: "123456" }]);
 });
 
 test("K363-UI-008 取り直しが要る（パスキーだけの人）：欄を出さず「パスキーで確かめる」だけ", async ({ page }) => {
@@ -298,7 +299,7 @@ test("K363-UI-009 取り直しの小窓の「やめる」：stepUp 0 回・DELET
   await checkDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(checkDlg(page)).toHaveCount(0);
   expect(m.stepUps).toEqual([]);
-  expect(m.deletes).toEqual([D1]);
+  await expect.poll(() => m.deletes).toEqual([D1]);
   await expect(row(page)).toHaveCount(1);
 });
 
@@ -314,7 +315,7 @@ test("K363-UI-010 取り直しのパスワードが違う（stepUp 401・STEP_UP
   await checkDlg(page).getByRole("button", { name: "確かめる", exact: true }).click();
   await expect(checkDlg(page)).toContainText(msg("E-AUTH-021"));
   await expect(checkDlg(page)).toBeVisible();
-  expect(m.deletes).toEqual([D1]);
+  await expect.poll(() => m.deletes).toEqual([D1]);
 });
 
 test("K363-UI-011 もう外した PC（ほかのタブで外した・404）：小窓を閉じ、赤い知らせ（role=alert）に E-PAGE-001 の文。一覧を読み直して行が消える", async ({
@@ -343,7 +344,7 @@ test("K363-UI-012 S1 の失敗：口が 503・E-PAGE-003 → 小窓を閉じ、�
   await startRemove(page);
   await pressRemove(page);
   await expect(page.getByRole("status").filter({ hasText: DONE })).toBeVisible();
-  expect(m.deletes).toEqual([D1, D1]);
+  await expect.poll(() => m.deletes).toEqual([D1, D1]);
 });
 
 test("K363-UI-013 ログインが切れた（401）：入り直しへ移る（/login?next=%2Fsetup%2Fbridge）", async ({ page }) => {
@@ -352,7 +353,7 @@ test("K363-UI-013 ログインが切れた（401）：入り直しへ移る（/l
   await open(page);
   await startRemove(page);
   await pressRemove(page);
-  await expect(page).toHaveURL(/\/login\?next=%2Fsetup%2Fbridge$/);
+  await expectArrived(page, /\/login\?next=%2Fsetup%2Fbridge$/);
 });
 
 test("K363-UI-014 「外す」の 2 回押し（答えを待っている間）：主ボタンは処理中で押せず、DELETE はちょうど 1 回", async ({
@@ -369,7 +370,7 @@ test("K363-UI-014 「外す」の 2 回押し（答えを待っている間）�
   await expect(btn).toBeDisabled();
   m.hold.release();
   await expect(page.getByRole("status").filter({ hasText: DONE })).toBeVisible();
-  expect(m.deletes).toEqual([D1]);
+  await expect.poll(() => m.deletes).toEqual([D1]);
 });
 
 test("K363-UI-015 外した後の一覧の読み直しが失敗（503）：知らせ「外しました…」は出て、次に読めたときに行が消える", async ({

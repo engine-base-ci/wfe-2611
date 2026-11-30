@@ -15,6 +15,7 @@ import { API, PW, admin, loginAs, sha256, signupViaApi } from "../_lib/api";
 import { ownIp } from "../_lib/newcomer";
 import { K336_EXPIRED_SESSION_TOKEN } from "../../test/_fake/secrets";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 type Owner = Awaited<ReturnType<typeof signupViaApi>>;
 
@@ -203,7 +204,7 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
     await putDrafts(page);
     await page.getByRole("button", { name: "ログアウトして開き直す" }).click();
     await expect(page.getByRole("button", { name: "参加する" })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
     expect(await page.evaluate(() => window.localStorage.getItem("kaname.token"))).toBeNull();
     expect(await draftsLeft(page), "この PC の書きかけの写しも消えた").toBe(0);
     const left = await admin<{ n: number }>("select count(*)::int as n from kaname_auth.session where token = $1", [
@@ -239,7 +240,7 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
     await loginAs(page, K336_EXPIRED_SESSION_TOKEN);
     await open(page, inv.token);
     await expect(page.getByRole("button", { name: "参加する" })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
   });
 
   for (const w of MATCH_WIDTHS) {
@@ -287,7 +288,7 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
       await open(page, tok);
       await page.getByRole("button", { name: button }).click();
       await expect(page.getByRole("alert").filter({ hasText: "いま Kaname の調子が悪くなっています" })).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/invite/${tok}$`));
+      await expectArrived(page, new RegExp(`/invite/${tok}$`));
       await expect(page.getByRole("button", { name: button })).toBeEnabled();
     }
   });
@@ -308,7 +309,7 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
       await open(page, inv.token);
       await page.getByRole("button", { name: "今のアカウントで参加する" }).click();
       await expect(page.getByText(see).first()).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+      await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
     }
   });
 
@@ -325,7 +326,7 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
     await join.click();
     await expect(page.getByRole("link", { name: "ログインして参加する" })).toBeVisible();
     await expect(join).toHaveCount(0);
-    await expect(page).toHaveURL(new RegExp(`/invite/${same.token}$`));
+    await expectArrived(page, new RegExp(`/invite/${same.token}$`));
     // ② 別のメール宛て
     const second = await freshToken(page, me);
     const other = await invite(host, `${randomBytes(4).toString("hex")}-z@example.com`);
@@ -336,7 +337,7 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
     await putDrafts(page);
     await out.click();
     await expect(page.getByRole("button", { name: "参加する" })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/invite/${other.token}$`));
+    await expectArrived(page, new RegExp(`/invite/${other.token}$`));
     expect(await storedToken(page)).toBeNull();
     expect(await draftsLeft(page), "この PC の書きかけの写しも消えた").toBe(0);
   });
@@ -394,7 +395,7 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
       await open(page, inv.token);
       await join.click();
       await see(page);
-      await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+      await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
     }
     // 網が切れた（口が答えない）
     const inv = await invite(host, me.email);
@@ -403,7 +404,7 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
     await open(page, inv.token);
     await join.click();
     await expect(page.getByRole("alert").filter({ hasText: DOWN_AGAIN })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
     await expect(join).toBeEnabled();
   });
 
@@ -427,7 +428,7 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
       await putDrafts(page);
       await out.click();
       await expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+      await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
       expect(await storedToken(page)).toBe(token);
       expect(await draftsLeft(page), "書きかけの写しは残る").toBe(2);
       await expect(out).toBeEnabled();
@@ -451,7 +452,7 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
     await expect(
       page.getByText(new RegExp(`この招待は ${me.email} 宛てです。いまは ${host.email} でログインしています`)),
     ).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/invite/${inv.token}$`));
+    await expectArrived(page, new RegExp(`/invite/${inv.token}$`));
     const a = await admin<{ a: string | null }>("select accepted_member_id as a from invitations where id = $1", [
       inv.id,
     ]);
@@ -485,7 +486,7 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
       release();
       await expect(page.getByRole("alert").filter({ hasText: DOWN_AGAIN })).toBeVisible();
       await expect(button).toBeEnabled();
-      expect(calls[key], name).toBe(1);
+      await expect.poll(() => calls[key], name).toBe(1);
     }
   });
 });

@@ -10,6 +10,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { API, PW, admin, api, pendingToken, signupPending, testIp, uniq, uniqEmail } from "../_lib/api";
 import { TERMS_STEP, agreeOnTerms } from "../_lib/terms-steps";
 import { replyGate } from "../k/reply-gate";
+import { expectArrived } from "../_lib/arrive";
 
 const API_ORIGIN = new URL(API).origin;
 const CONSENT = "/api/v1/auth/terms/consent"; // 同意の口（consentToTerms）
@@ -66,7 +67,7 @@ async function loginToTerms(page: Page, email: string): Promise<void> {
     name: "利用規約とプライバシーポリシーが新しくなりました",
   });
   // ログインの後の移り（同意し直しの画面へ）が終わるのを待ってから次を開く（移りの途中の goto は取り合う）
-  await expect(page).toHaveURL(TERMS_STEP, { timeout: 30_000 });
+  await expectArrived(page, TERMS_STEP, { timeout: 30_000 });
   await expect(termsHeading).toBeVisible();
   await page.goto("/settings/credentials");
   await expect(page, "同意の前に守られた画面を開くと、同意し直しの画面に戻る（next=/settings/credentials）").toHaveURL(
@@ -127,10 +128,12 @@ test("K342-UI-001 同意して中へ移る前に印を下ろすと、移った�
 
     // 中間テスト 1 と同じ道具で同意する（押す前に印を下ろす・_lib/terms-steps.ts）
     await agreeOnTerms(page, me.email);
-    expect(
-      pendingAtConsent,
-      "同意の口が届いた時に、このセッションの印はもう下りている（道具が押す前に下ろした）",
-    ).not.toEqual([]);
+    await expect
+      .poll(
+        () => pendingAtConsent,
+        "同意の口が届いた時に、このセッションの印はもう下りている（道具が押す前に下ろした）",
+      )
+      .not.toEqual([]);
     expect(pendingAtConsent, "同意の口が届いた時に、印が立ったセッションは無い").not.toContain(true);
     await expect.poll(() => held, { message: "移った先の画面の口が門で止まっている" }).toBeGreaterThan(0);
     gate.open();
@@ -138,7 +141,7 @@ test("K342-UI-001 同意して中へ移る前に印を下ろすと、移った�
     await page.waitForLoadState("networkidle");
     await page.goto("/settings/credentials"); // 移った先の答えで /mfa-setup へ移り始めていれば、ここが取り合って止まる
     await page.waitForLoadState("networkidle");
-    await expect(page).toHaveURL(/\/(settings\/credentials|setup\/bridge)$/);
+    await expectArrived(page, /\/(settings\/credentials|setup\/bridge)$/);
     expect(mfaBlocked, "移った先の口は 403・MFA_REQUIRED を返さない").toEqual([]);
     expect(
       navigations.filter((p) => p === "/mfa-setup"),

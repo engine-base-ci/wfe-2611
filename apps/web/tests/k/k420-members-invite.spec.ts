@@ -14,6 +14,7 @@ import { BUILT_ROUTES } from "../../lib/built-routes";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { ROOT } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -312,7 +313,7 @@ test("K420-UI-002 /members を開くと並びの口を 1 回だけ読む・左�
 }) => {
   const mk = await mockMembers(page);
   await openMembers(page, owner.token);
-  expect(mk.reads).toBe(1);
+  await expect.poll(() => mk.reads).toBe(1);
   // 左のバー（メニュー）の項目だけを見る。頭の「いまの場所」のくずにも同じ字（準備中の role=link）があるので、くずは数えない
   const nav = page
     .getByRole("navigation", { name: "メニュー", exact: true })
@@ -394,7 +395,7 @@ test("K420-UI-005 第 2 ナビの「記録」「設定」は、その画面の�
   await expect(ts).not.toHaveAttribute("aria-disabled", "true");
   await expect(page.locator(".k-me-sub-i").filter({ hasText: "決まり" })).toHaveCount(0);
   expect(calls).toEqual([]);
-  await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+  await expectArrived(page, new RegExp(`${PATH}$`));
   await expect(page.locator(DLG)).toHaveCount(0);
 });
 
@@ -466,7 +467,7 @@ test("K420-UI-009 招く人が 0 人で欄も空のまま「招く」：口を�
   await page.locator(DLG).getByLabel("メール").fill("kimura@engine-base.example");
   await sendBtn(page).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.invites[0]!.body["emails"]).toEqual(["kimura@engine-base.example"]);
+  await expect.poll(() => mk.invites[0]?.body["emails"]).toEqual(["kimura@engine-base.example"]);
 });
 
 test("K420-UI-010 招く：口に emails・scope_id（選んだグループの id）・role_key・message が届く・小窓が閉じ「〇〇 に招待を送りました」の知らせ・並びを読み直して招待中の行が出る", async ({
@@ -482,17 +483,19 @@ test("K420-UI-010 招く：口に emails・scope_id（選んだグループの i
   await page.locator(DLG).getByLabel("ひとこと（任意）").fill("受託の案件を一緒に回してください");
   await sendBtn(page).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.invites).toHaveLength(1);
-  expect(mk.invites[0]!.body).toEqual({
-    emails: ["kimura@engine-base.example"],
-    scope_id: G_DEV,
-    role_key: "manager",
-    message: "受託の案件を一緒に回してください",
-  });
-  expect(mk.invites[0]!.key, "冪等の鍵を付ける").toBeTruthy();
+  await expect.poll(() => mk.invites).toHaveLength(1);
+  await expect
+    .poll(() => mk.invites[0]?.body)
+    .toEqual({
+      emails: ["kimura@engine-base.example"],
+      scope_id: G_DEV,
+      role_key: "manager",
+      message: "受託の案件を一緒に回してください",
+    });
+  await expect.poll(() => mk.invites[0]?.key, "冪等の鍵を付ける").toBeTruthy();
   await expect(page.locator(".k-toast")).toContainText("kimura@engine-base.example に招待を送りました");
   await expect(page.locator(".k-inv-row").filter({ hasText: "kimura@engine-base.example" })).toContainText("招待中");
-  expect(mk.reads).toBe(2);
+  await expect.poll(() => mk.reads).toBe(2);
 });
 
 test("K420-UI-011 2 人以上を招くと知らせは「N 人に招待を送りました」。送れなかった人がいれば知らせに「〇〇 にはメールが届きませんでした。もう一度招いてください」", async ({
@@ -569,7 +572,7 @@ test("K420-UI-012 口が断る（409 E-INV-010 もう入っている人 2 人・
   await expect(page.locator(`${DLG} .k-err`)).toHaveText("nakamura@engine-base.example はメールの形ではありません");
   await kept(["nakamura@engine-base.example"]);
   await expect.poll(() => mk.invites.length).toBe(2);
-  expect(mk.invites[1]!.body["emails"]).toEqual(["nakamura@engine-base.example"]);
+  await expect.poll(() => mk.invites[1]?.body["emails"]).toEqual(["nakamura@engine-base.example"]);
 });
 
 test("K420-UI-033 ひとことが 500 字を超えて「招く」：口を呼ばず、ひとことの欄の下に「ひとことは 500 字までです」・小窓は閉じず中身は残る。500 字ちょうどなら送れる", async ({
@@ -592,8 +595,8 @@ test("K420-UI-033 ひとことが 500 字を超えて「招く」：口を呼ば
   await note.fill("あ".repeat(500));
   await sendBtn(page).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.invites).toHaveLength(1);
-  expect(mk.invites[0]!.body["message"]).toBe("あ".repeat(500));
+  await expect.poll(() => mk.invites).toHaveLength(1);
+  await expect.poll(() => mk.invites[0]?.body["message"]).toBe("あ".repeat(500));
 });
 
 test("K420-UI-013 口が 503：小窓の上の赤い箱に正本の文・中身は残る・もう一度押すと送れる（D-148.31）", async ({
@@ -631,7 +634,7 @@ test("K420-UI-013 口が 503：小窓の上の赤い箱に正本の文・中身�
   await expect(page.locator(".k-inv-chip-t")).toHaveText(["kimura@engine-base.example"]);
   await sendBtn(page).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.invites).toHaveLength(2);
+  await expect.poll(() => mk.invites).toHaveLength(2);
 });
 
 test("K420-UI-031 招く口が 404 E-INV-011（グループが無い・別の会社・消した）：小窓の上の赤い箱に正本の文・欄の下の赤字は出ない・書いた中身は残る・もう一度押すと送れる", async ({
@@ -654,7 +657,7 @@ test("K420-UI-031 招く口が 404 E-INV-011（グループが無い・別の会
   await expect(page.locator(DLG).getByLabel("役割")).toHaveValue("viewer");
   await sendBtn(page).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.invites).toHaveLength(2);
+  await expect.poll(() => mk.invites).toHaveLength(2);
 });
 
 test("K420-UI-032 招く口が 422 E-INV-012（51 人以上・details なし）：欄の下に正本の文・小窓の上の赤い箱は出ない・並び（51 人）・グループ・役割は残る", async ({
@@ -674,7 +677,7 @@ test("K420-UI-032 招く口が 422 E-INV-012（51 人以上・details なし）�
   await expect(page.locator(".k-inv-chip-t")).toHaveText(mails);
   await expect(page.locator(DLG).getByLabel("グループ")).toHaveValue(G_DEV);
   await expect(page.locator(DLG).getByLabel("役割")).toHaveValue("viewer");
-  expect(mk.invites).toHaveLength(1);
+  await expect.poll(() => mk.invites).toHaveLength(1);
 });
 
 test("K420-UI-014 管理者として招く：口が 403・STEP_UP_REQUIRED → 本人確認の小窓 → 本物のパスワードで取り直す → 招くを 1 回だけ送り直して閉じる", async ({
@@ -710,8 +713,8 @@ test("K420-UI-014 管理者として招く：口が 403・STEP_UP_REQUIRED → �
   await page.getByRole("button", { name: "確かめる" }).click();
   expect((await stepUp).status()).toBeLessThan(300);
   await expect(page.locator(".k-toast")).toContainText("kimura@engine-base.example に招待を送りました");
-  expect(mk.invites).toHaveLength(2);
-  expect(mk.invites[1]!.body["role_key"]).toBe("admin");
+  await expect.poll(() => mk.invites).toHaveLength(2);
+  await expect.poll(() => mk.invites[1]?.body["role_key"]).toBe("admin");
 });
 
 test("K420-UI-015 本人確認の小窓で「やめる」：口を送り直さない・招くの小窓に戻って中身が残る", async ({ page }) => {
@@ -726,7 +729,7 @@ test("K420-UI-015 本人確認の小窓で「やめる」：口を送り直さ�
   await page.getByRole("button", { name: "やめる" }).last().click();
   await expect(page.locator(DLG).getByRole("heading", { name: "招く" })).toBeVisible();
   await expect(page.locator(".k-inv-chip-t")).toHaveText(["kimura@engine-base.example"]);
-  expect(mk.invites).toHaveLength(1);
+  await expect.poll(() => mk.invites).toHaveLength(1);
 });
 
 test("K420-UI-016 二度押し：答えを待つ間「招く」は押せず、口は 1 回だけ", async ({ page }) => {
@@ -740,7 +743,7 @@ test("K420-UI-016 二度押し：答えを待つ間「招く」は押せず、�
   await sendBtn(page).click({ force: true });
   release();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.invites).toHaveLength(1);
+  await expect.poll(() => mk.invites).toHaveLength(1);
 });
 
 test("K420-UI-017 ひとこと・リンクで招く → リンクを作る：口に scope_id と role_key・リンクの欄とコピー。コピーを押すとリンクの字がクリップボードに入る", async ({
@@ -755,7 +758,7 @@ test("K420-UI-017 ひとこと・リンクで招く → リンクを作る：口
   await page.locator(".k-inv-more-sum").click();
   await page.locator(DLG).getByRole("button", { name: "招待のリンクを作る（7 日・1 回だけ）" }).click();
   await expect(page.locator(DLG).getByLabel("招待のリンク")).toHaveValue("https://kaname.example/invite/xxxxxxxx");
-  expect(mk.links).toEqual([{ scope_id: G_SALES, role_key: "viewer" }]);
+  await expect.poll(() => mk.links).toEqual([{ scope_id: G_SALES, role_key: "viewer" }]);
   await page.locator(DLG).getByRole("button", { name: "コピー" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("https://kaname.example/invite/xxxxxxxx");
 });
@@ -810,7 +813,7 @@ test("K420-UI-020 並びを読めない（503）：本文に「メンバーを�
   await expect(inviteBtn(page)).toBeDisabled();
   await page.locator(SEC).getByRole("button", { name: "もう一度読む" }).click();
   await expect(page.locator(".k-inv-group")).toHaveCount(2);
-  expect(mk.reads).toBe(2);
+  await expect.poll(() => mk.reads).toBe(2);
 });
 
 for (const w of WIDTHS)
@@ -882,8 +885,8 @@ test("K420-UI-028 管理者として入るリンク：口が 403・STEP_UP_REQUI
   await page.getByRole("button", { name: "確かめる" }).click();
   expect((await stepUp).status()).toBeLessThan(300);
   await expect(page.locator(DLG).getByLabel("招待のリンク")).toHaveValue("https://kaname.example/invite/xxxxxxxx");
-  expect(mk.links).toHaveLength(2);
-  expect(mk.links[1]!["role_key"]).toBe("admin");
+  await expect.poll(() => mk.links).toHaveLength(2);
+  await expect.poll(() => mk.links[1]?.["role_key"]).toBe("admin");
 });
 
 test("K420-UI-029 リンクの口が断る：404 E-INV-011 → 小窓の上の赤い箱に正本の文・リンクの欄は出ない。503 E-PAGE-003 → 同じ所に正本の文。押し直すと通ってリンクの欄が出る（口 3 回）", async ({
@@ -904,7 +907,7 @@ test("K420-UI-029 リンクの口が断る：404 E-INV-011 → 小窓の上の�
   await expect(page.locator(DLG).getByLabel("招待のリンク")).toHaveCount(0);
   await linkBtn(page).click();
   await expect(page.locator(DLG).getByLabel("招待のリンク")).toHaveValue("https://kaname.example/invite/xxxxxxxx");
-  expect(mk.links).toHaveLength(3);
+  await expect.poll(() => mk.links).toHaveLength(3);
 });
 
 test("K420-UI-030 リンクの二度押し：答えを待つ間「招待のリンクを作る」は押せず、口は 1 回だけ（2 本できない）", async ({
@@ -921,5 +924,5 @@ test("K420-UI-030 リンクの二度押し：答えを待つ間「招待のリ�
   await linkBtn(page).click({ force: true });
   release();
   await expect(page.locator(DLG).getByLabel("招待のリンク")).toHaveValue("https://kaname.example/invite/xxxxxxxx");
-  expect(mk.links).toHaveLength(1);
+  await expect.poll(() => mk.links).toHaveLength(1);
 });

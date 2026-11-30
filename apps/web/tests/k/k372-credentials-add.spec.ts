@@ -42,6 +42,7 @@ import {
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 // 作り物の秘密の値は apps/web/test/_fake/secrets.ts に置いて import する（.gitleaks.toml が置き場だけを外す・K-328）
 import { K372_WRONG_STEP_PW } from "../../test/_fake/secrets";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -134,20 +135,22 @@ test("K372-UI-002 預ける（ログイン情報）：入れて「本人確認�
   await expect(
     row(page, "HACCHU_NAVI_LOGIN").filter({ hasText: "www.hacchu-navi.example" }).locator(".k-set-pill"),
   ).toHaveText("確かめている");
-  expect(m.creates).toEqual([
-    {
-      kind: "login",
-      layer: "workspace",
-      name: "HACCHU_NAVI_LOGIN",
-      description: "発注ナビのログイン",
-      login: USER_MAIL,
-      password: FAKE_PW,
-      two_factor: "sms",
-      destinations: ["hacchu-navi.example", "www.hacchu-navi.example"],
-      expires_on: "2027-11-10",
-    },
-  ]);
-  expect(m.reads).toBe(2);
+  await expect
+    .poll(() => m.creates)
+    .toEqual([
+      {
+        kind: "login",
+        layer: "workspace",
+        name: "HACCHU_NAVI_LOGIN",
+        description: "発注ナビのログイン",
+        login: USER_MAIL,
+        password: FAKE_PW,
+        two_factor: "sms",
+        destinations: ["hacchu-navi.example", "www.hacchu-navi.example"],
+        expires_on: "2027-11-10",
+      },
+    ]);
+  await expect.poll(() => m.reads).toBe(2);
   expect(await page.content()).not.toContain(FAKE_PW);
 });
 
@@ -168,15 +171,17 @@ test("K372-UI-003 預ける（API キー・値）：種類を替えるとログ�
   await d.getByLabel("使える場所").fill("api.freee.co.jp");
   await save(page).click();
   await expect(d).toHaveCount(0);
-  expect(m.creates).toEqual([
-    {
-      kind: "key",
-      layer: "workspace",
-      name: "FREEE_API_KEY_2",
-      value: FAKE_VALUE,
-      destinations: ["api.freee.co.jp"],
-    },
-  ]);
+  await expect
+    .poll(() => m.creates)
+    .toEqual([
+      {
+        kind: "key",
+        layer: "workspace",
+        name: "FREEE_API_KEY_2",
+        value: FAKE_VALUE,
+        destinations: ["api.freee.co.jp"],
+      },
+    ]);
 });
 
 test("K372-UI-004 2 段階が「認証アプリ（鍵を預ける）」のときだけ「認証アプリの鍵」の欄が出て、体に totp_secret が入る（SMS に戻すと欄が消え、送らない）（元 K356-UI-012）", async ({
@@ -194,7 +199,7 @@ test("K372-UI-004 2 段階が「認証アプリ（鍵を預ける）」のとき
   await d.getByLabel("認証アプリの鍵").fill(FAKE_TOTP);
   await save(page).click();
   await expect(d).toHaveCount(0);
-  expect(m.creates[0]).toMatchObject({ two_factor: "totp", totp_secret: FAKE_TOTP });
+  await expect.poll(() => m.creates[0]).toMatchObject({ two_factor: "totp", totp_secret: FAKE_TOTP });
   await openAdd(page);
   await fillLogin(page, { name: "SMS_SITE" });
   await choose(page, "2 段階の種類", "認証アプリ（鍵を預ける）");
@@ -220,11 +225,13 @@ test("K372-UI-005 表記ゆらぎ：名前は NFKC・前後の空白を取り・
   });
   await save(page).click();
   await expect(addDialog(page)).toHaveCount(0);
-  expect(m.creates[0]).toMatchObject({
-    name: "HACCHU_NAVI",
-    destinations: ["hacchu-navi.example", "api.example.com"],
-    expires_on: "2027-01-05",
-  });
+  await expect
+    .poll(() => m.creates[0])
+    .toMatchObject({
+      name: "HACCHU_NAVI",
+      destinations: ["hacchu-navi.example", "api.example.com"],
+      expires_on: "2027-01-05",
+    });
 });
 
 test("K372-UI-006 預ける先を「自分だけ」にして保存 → 体の layer は personal。「自分だけ」のタブに替わり、新しい行が出る（元 K356-UI-014）", async ({
@@ -239,7 +246,7 @@ test("K372-UI-006 預ける先を「自分だけ」にして保存 → 体の la
   await choose(page, "預ける先", "自分だけ");
   await save(page).click();
   await expect(addDialog(page)).toHaveCount(0);
-  expect(m.creates[0]).toMatchObject({ layer: "personal" });
+  await expect.poll(() => m.creates[0]).toMatchObject({ layer: "personal" });
   await expect(page.locator(SEC).getByRole("tab", { name: "自分だけ" })).toHaveAttribute("aria-selected", "true");
   await expect(row(page, "MY_OWN_LOGIN")).toHaveCount(1);
 });
@@ -309,9 +316,9 @@ test("K372-UI-009 本人確認の取り直し：口が 403 STEP_UP_REQUIRED → 
   await checkDialog(page).getByRole("button", { name: "確かめる", exact: true }).click();
   await expect(checkDialog(page)).toHaveCount(0);
   await expect(row(page, "www.hacchu-navi.example")).toHaveCount(1);
-  expect(m.stepUps).toEqual([{ password: STEP_PW }]);
-  expect(m.creates).toHaveLength(2);
-  expect(m.creates[1]).toEqual(m.creates[0]);
+  await expect.poll(() => m.stepUps).toEqual([{ password: STEP_PW }]);
+  await expect.poll(() => m.creates).toHaveLength(2);
+  await expect.poll(() => m.creates[1]).toEqual(m.creates[0]);
 });
 
 test("K372-UI-010 取り直しで「やめる」：預けるはもう呼ばない（1 回のまま）。預ける小窓に戻り、入れた値（パスワードも）が残る（元 K356-UI-018）", async ({
@@ -329,7 +336,7 @@ test("K372-UI-010 取り直しで「やめる」：預けるはもう呼ばな�
   await expect(addDialog(page)).toBeVisible();
   await expect(addDialog(page).getByLabel("名前", { exact: true })).toHaveValue("HACCHU_NAVI_LOGIN");
   await expect(addDialog(page).getByLabel("パスワード", { exact: true })).toHaveValue(FAKE_PW);
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates).toHaveLength(1);
   expect(m.stepUps).toHaveLength(0);
 });
 
@@ -351,7 +358,7 @@ test("K372-UI-011 手順 S3 の失敗：取り直しの口が 401 STEP_UP_FAILED
   await checkDialog(page).getByLabel("パスワード", { exact: true }).fill(K372_WRONG_STEP_PW);
   await checkDialog(page).getByRole("button", { name: "確かめる", exact: true }).click();
   await expect(checkDialog(page)).toContainText(wrong);
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates).toHaveLength(1);
   await checkDialog(page).getByLabel("パスワード", { exact: true }).fill(STEP_PW);
   // 取り直しの後の預けるは 403（口の文つき）
   m.once.create = err(403, "STEP_UP_REQUIRED", again);
@@ -359,8 +366,8 @@ test("K372-UI-011 手順 S3 の失敗：取り直しの口が 401 STEP_UP_FAILED
   await expect(addDialog(page)).toBeVisible();
   await expect(addDialog(page).locator('[role="alert"]')).toHaveText(new RegExp(again));
   await expect(checkDialog(page)).toHaveCount(0);
-  expect(m.creates).toHaveLength(2);
-  expect(m.stepUps).toHaveLength(2);
+  await expect.poll(() => m.creates).toHaveLength(2);
+  await expect.poll(() => m.stepUps).toHaveLength(2);
 });
 
 test("K372-UI-012 2 段階を付けている人の取り直し：取り直しの小窓に 6 けたの枠も出る（getMySecurity の two_factor が true）（元 K356-UI-020）", async ({
@@ -411,7 +418,7 @@ test("K372-UI-014 失敗：預けるの口が 503 → 小窓の中に赤の知�
   m.once.create = "abort";
   await save(page).click();
   await expect(alert).toHaveText(new RegExp(msg("E-PAGE-008")));
-  expect(m.creates).toHaveLength(2);
+  await expect.poll(() => m.creates).toHaveLength(2);
 });
 
 test("K372-UI-015 ログインが切れた（預けるの口が 401）：小窓に正本 E-PAGE-005 の文。小窓は閉じず、ページは移らない（元 K356-UI-023）", async ({
@@ -425,7 +432,7 @@ test("K372-UI-015 ログインが切れた（預けるの口が 401）：小窓�
   await fillLogin(page);
   await save(page).click();
   await expect(addDialog(page).locator('[role="alert"]')).toHaveText(new RegExp(msg("E-PAGE-005")));
-  await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+  await expectArrived(page, new RegExp(`${PATH}$`));
 });
 
 test("K372-UI-016 「やめる」と Esc：何も送らず小窓が閉じる。次に開くと欄は空（前の入力を残さない・既定は ログイン情報・ワークスペース・SMS でなく なし）（元 K356-UI-024）", async ({
@@ -468,7 +475,7 @@ test("K372-UI-017 はじめの設定の段 4（D-089）：段 3 まで通した�
       async () => (await admin<{ s: number }>("select setup_step as s from members where id = $1", [u.memberId]))[0]!.s,
     )
     .toBe(4);
-  expect(m.setupStepCalls).toBe(1);
+  await expect.poll(() => m.setupStepCalls).toBe(1);
 
   const done = await person(6);
   const p2 = await browser.newPage();
@@ -506,7 +513,7 @@ test("K372-UI-018 手順 S4 の失敗：段を通す口（/api/auth-ext/setup-st
   await expect(addDialog(page)).toHaveCount(0);
   await expect(row(page, "www.hacchu-navi.example")).toHaveCount(1);
   await expect(page.locator(`${SEC} [role="alert"]`)).toHaveCount(0);
-  expect(m.setupStepCalls).toBe(1);
+  await expect.poll(() => m.setupStepCalls).toBe(1);
   expect((await admin<{ s: number }>("select setup_step as s from members where id = $1", [u.memberId]))[0]!.s).toBe(3);
 });
 
@@ -576,7 +583,7 @@ const AFTER_STEP_UP: {
     reply: err(401, "UNAUTHENTICATED"),
     see: async (page) => {
       await expect(addDialog(page).locator('[role="alert"]')).toHaveText(new RegExp(msg("E-PAGE-005")));
-      await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+      await expectArrived(page, new RegExp(`${PATH}$`));
     },
   },
 ];
@@ -602,9 +609,9 @@ for (const c of AFTER_STEP_UP) {
     await expect(addDialog(page).getByLabel("名前", { exact: true })).toHaveValue("HACCHU_NAVI_LOGIN");
     await expect(addDialog(page).getByLabel("パスワード", { exact: true })).toHaveValue(FAKE_PW);
     await expect(save(page)).toBeEnabled();
-    expect(m.creates).toHaveLength(2);
-    expect(m.creates[1]).toEqual(m.creates[0]);
-    expect(m.stepUps).toHaveLength(1);
+    await expect.poll(() => m.creates).toHaveLength(2);
+    await expect.poll(() => m.creates[1]).toEqual(m.creates[0]);
+    await expect.poll(() => m.stepUps).toHaveLength(1);
   });
 }
 
@@ -622,7 +629,7 @@ test("K372-UI-021 1 回目の 403 が E-CRED-007（ワークスペースに書�
   await expect(addDialog(page).locator('[role="alert"]')).toHaveText(new RegExp(deny));
   await expect(checkDialog(page)).toHaveCount(0);
   await expect(addDialog(page).getByLabel("名前", { exact: true })).toHaveValue("HACCHU_NAVI_LOGIN");
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates).toHaveLength(1);
   expect(m.securityReads).toBe(0);
   expect(m.stepUps).toHaveLength(0);
 });

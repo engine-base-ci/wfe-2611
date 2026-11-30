@@ -2,6 +2,7 @@
 // 由来（2026-09-27）：手元でこの状態になり、「② 話す」でログインへ行かず、「④ ログイン情報」は空白のまま止まった。
 import { expect, test } from "@playwright/test";
 import { PW, admin, loginAs, signupViaApi } from "../_lib/api";
+import { expectArrived } from "../_lib/arrive";
 
 const gone = (memberId: string) => admin("update members set deleted_at = now() where id = $1", [memberId]);
 
@@ -32,6 +33,6 @@ test("E-AUTH-007-A E-AUTH-007-C 会社の人が無いアカウントでログイ
   await page.getByRole("button", { name: "次へ", exact: true }).click();
   await expect(page.getByText("会社の登録が見つからないため使えません")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("もう一度アカウントを作るか、運営に連絡してください")).toBeVisible();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   expect(await page.evaluate(() => window.localStorage.getItem("kaname.token")), "鍵を持たせない").toBeFalsy();
 });
