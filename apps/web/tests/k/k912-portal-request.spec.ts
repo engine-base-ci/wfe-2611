@@ -251,7 +251,7 @@ test("K912-UI-005 空で出す：誤りが出て口は呼ばれない", async ({
   await open(page, w, NEW);
   await submit(page).click();
   await expect(page.getByText("何をしてほしいかを書いてください", { exact: true })).toBeVisible();
-  expect(calls(w, "POST", /portal\/requests$/)).toHaveLength(0);
+  await expect.poll(() => calls(w, "POST", /portal\/requests$/)).toHaveLength(0);
 });
 
 test("K912-UI-006 出す：POST 1 回・出しました・やり取りに戻る → /portal（いつまでには今日から数えた日付・時計は日本時間 2026-11-23 に固定）", async ({
@@ -297,7 +297,7 @@ test("K912-UI-008 出せなかった（503）：内容が残り押し直せば�
   await expect(page.getByText("見積.pdf", { exact: true })).toBeVisible();
   await submit(page).click();
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
-  expect(calls(w, "POST", /portal\/requests$/)).toHaveLength(2);
+  await expect.poll(() => calls(w, "POST", /portal\/requests$/)).toHaveLength(2);
 });
 
 test("K912-UI-009 質問に答えなくても出せる", async ({ page }) => {
@@ -330,7 +330,7 @@ test("K912-UI-011 添付を足す：口 1 回・名前が並び・外せて・�
   await fileInput(page).setInputFiles([file("議事メモ.pdf"), file("見積.xlsx")]);
   await expect(page.getByText("議事メモ.pdf", { exact: true })).toBeVisible();
   await expect(page.getByText("見積.xlsx", { exact: true })).toBeVisible();
-  expect(calls(w, "POST", /attachments$/)).toHaveLength(2);
+  await expect.poll(() => calls(w, "POST", /attachments$/)).toHaveLength(2);
   // 体は JSON { name, content_type, data（base64）}（K-909・multipart ではない）
   const up = JSON.parse(calls(w, "POST", /attachments$/)[0]!.body ?? "{}") as Record<string, unknown>;
   expect(Object.keys(up).sort()).toEqual(["content_type", "data", "name"]);
@@ -409,7 +409,7 @@ test("K912-UI-016 依頼のやり取りを開く：口 1 回・題・見える�
     thread.getByText("12/26 までにお送りします。宛先は山田様でよろしいですか？", { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("textbox", { name: "返事を書く", exact: true })).toBeVisible();
-  expect(calls(w, "GET", new RegExp(`requests/${RID}$`))).toHaveLength(1);
+  await expect.poll(() => calls(w, "GET", new RegExp(`requests/${RID}$`))).toHaveLength(1);
 });
 
 test("K912-UI-017 返事を送る：POST 1 回・欄が空・やり取りに足される", async ({ page }) => {
@@ -578,7 +578,9 @@ test("K912-UI-029 添付の大きさと空：700KB を超えるファイルは�
   await fillBody(page);
   await fileInput(page).setInputFiles(file("大きい.pdf", 700_001));
   await expect(page.getByText("このファイルは大きすぎます（700KB まで）", { exact: true })).toBeVisible();
-  expect(calls(w, "POST", /attachments$/), "大きすぎるファイルは口を呼ばない").toHaveLength(0);
+  await expect
+    .poll(() => calls(w, "POST", /attachments$/), { message: "大きすぎるファイルは口を呼ばない" })
+    .toHaveLength(0);
   await fileInput(page).setInputFiles(file("空.pdf", 0));
   await expect(page.getByText("空のファイルは足せません", { exact: true })).toBeVisible();
   await expect(bodyBox(page)).toHaveValue(NEW_BODY);

@@ -309,7 +309,7 @@ test("K898-UI-008 読むだけの人：3 つのボタンが押せず口が呼ば
   await expect(
     page.getByText("依頼をさばけるのは、この依頼が届いたグループの人です。ここでは読むだけです。", { exact: true }),
   ).toBeVisible();
-  expect(w.calls.filter((c) => c.method !== "GET")).toEqual([]);
+  await expect.poll(() => w.calls.filter((c) => c.method !== "GET")).toEqual([]);
 });
 
 test("K898-UI-009 聞いている・さばいた：帯が出てボタンは出ない（さばいたはチケットを開く）", async ({ page }) => {
@@ -628,7 +628,7 @@ test("K898-UI-031 さばける人でも「チケットを作る」は K-930 が�
   await expect(btn(page, "返事を送って詳しく聞く")).not.toHaveAttribute("aria-disabled", "true");
   await btn(page, "チケットを作る").click();
   await expect(page.getByRole("dialog", { name: "チケットを作る", exact: true })).toBeVisible();
-  expect(w.calls.filter((c) => c.method !== "GET")).toEqual([]);
+  await expect.poll(() => w.calls.filter((c) => c.method !== "GET")).toEqual([]);
 });
 
 test("K898-UI-032 もう決まっていた依頼（409・E-GST-110）：返事を送るは小窓に「この依頼はもう決まっています」・書いた返事は残り依頼を読み直す／届け先を変えるも同じ文", async ({

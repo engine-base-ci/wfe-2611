@@ -182,7 +182,7 @@ test("K911-UI-002 開く：口が 1 回ずつ・2 つの箱だけ", async ({ pag
   await expect(box(page, "見せてもらったチケット")).toBeVisible();
   await expect(page.locator("section.k-f11p-card")).toHaveCount(2);
   await expect(box(page, "依頼").getByText(`・ ${GROUP}の依頼`, { exact: true })).toBeVisible();
-  expect(count(w, "/api/v1/portal")).toBe(1);
+  await expect.poll(() => count(w, "/api/v1/portal")).toBe(1);
   expect(count(w, "/api/v1/portal/notices")).toBe(1);
 });
 
@@ -236,7 +236,7 @@ test("K911-UI-007 読めない（503）：もう一度で口をもう 1 回呼�
   await expect(retry.first()).toBeVisible();
   await retry.first().click();
   await expect(box(page, "依頼")).toBeVisible();
-  expect(count(w, "/api/v1/portal")).toBe(2);
+  await expect.poll(() => count(w, "/api/v1/portal")).toBe(2);
 });
 
 test("K911-UI-008 お知らせあり：見出しの下に囲みと本文が出る", async ({ page }) => {
@@ -349,7 +349,7 @@ test("K911-UI-019 開き直すたびに口は 1 回ずつ", async ({ page }) => 
   await expect(box(page, "依頼")).toBeVisible();
   await page.reload();
   await expect(box(page, "依頼")).toBeVisible();
-  expect(count(w, "/api/v1/portal")).toBe(2);
+  await expect.poll(() => count(w, "/api/v1/portal")).toBe(2);
   expect(count(w, "/api/v1/portal/notices")).toBe(2);
 });
 

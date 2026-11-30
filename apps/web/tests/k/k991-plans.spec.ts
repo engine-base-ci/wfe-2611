@@ -93,7 +93,7 @@ test.describe("K-991 一覧と作る", () => {
     const m = await open(page, baseURL);
     for (const p of PLANS_A) await expect(page.locator(".k-op-card").filter({ hasText: p.name }).first()).toBeVisible();
     await expect(page.getByText("案 ・ v2 ¥18,000 ・ 決める人を待っている", { exact: true })).toBeVisible();
-    expect(count(m, "GET /api/v1/ops/plans")).toBe(1);
+    await expect.poll(() => count(m, "GET /api/v1/ops/plans")).toBe(1);
   });
 
   test("K991-UI-007 新しい案を下書きに：作る頁 → 下書きにする → POST の体（無料期間を変えたら trial_days）→ 案の頁・影響の口 1 回", async ({
@@ -156,7 +156,7 @@ test.describe("K-991 一覧と作る", () => {
     await btn(page, "決める人に回す").click();
     await expect(page.locator(".k-page-head")).toContainText("自分が作った案 ・ 佐野 ・ 11/04 16:40 に回した");
     await expect(page.getByText("自分の案は自分で決められません", { exact: true })).toBeVisible();
-    expect(count(m, `POST /api/v1/ops/plan_proposals/${PROPOSAL_ID}/submit`)).toBe(1);
+    await expect.poll(() => count(m, `POST /api/v1/ops/plan_proposals/${PROPOSAL_ID}/submit`)).toBe(1);
   });
 
   test("K991-UI-009 開いた案が在る：作るが 409 E-OPS-019 で目録の字の alert・作る形のまま", async ({
