@@ -570,6 +570,7 @@ test("K769-UI-016 下絵との突き合わせ：bulk-select（2 件を選んだ�
   await match(browser, "bulk-confirm-selected", async (pg, w) => {
     await pick2(pg, w);
     await bar(pg).getByRole("button", { name: "選んだものを承認", exact: true }).click();
+    await expect(confirmDlg(pg)).toBeVisible(); // previewBulkApproval の答えで開く小窓を待ってから測る（K-1388 の表）
   });
 });
 test("K769-UI-017 下絵との突き合わせ：bulk-confirm-all・bulk-running（答えを止めた間）", async ({ browser }) => {
@@ -577,6 +578,7 @@ test("K769-UI-017 下絵との突き合わせ：bulk-confirm-all・bulk-running�
     await setup(pg);
     await openQueue(pg, w);
     await pg.getByRole("button", { name: "まとめて承認（全部）", exact: true }).click();
+    await expect(confirmDlg(pg)).toBeVisible(); // previewBulkApproval の答えで開く小窓を待ってから測る（K-1388 の表）
   });
   await match(browser, "bulk-running", async (pg, w) => {
     await pick2(pg, w);
@@ -641,6 +643,7 @@ test("K769-UI-018 下絵との突き合わせ：bulk-done・bulk-partial（承�
     async (pg, w) => {
       await pick2(pg, w);
       await bar(pg).getByRole("button", { name: "選んだものを承認", exact: true }).click();
+      await expect(confirmDlg(pg)).toBeVisible(); // previewBulkApproval の答えで開く小窓を待ってから測る（K-1388 の表）
     },
     [375],
   );

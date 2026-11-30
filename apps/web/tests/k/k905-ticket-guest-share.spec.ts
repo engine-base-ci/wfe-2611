@@ -191,6 +191,7 @@ const STATES: Record<string, (page: Page, s: S) => Promise<void>> = {
     s.all = [];
     await page.reload();
     await sec(page).getByRole("button", { name: "ゲストに見せる", exact: true }).click();
+    await expect(page.locator(DLG)).toContainText("ゲストのグループがまだありません"); // 一覧の口の答えで loading から none の形に移るのを待ってから測る（K-1388 の表）
   },
   "tk-share-saving": async (page, s) => {
     s.hold();
