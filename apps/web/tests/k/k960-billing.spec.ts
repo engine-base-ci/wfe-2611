@@ -141,7 +141,7 @@ test("K960-UI-005 PDF を押すと downloadInvoicePdf を 1 回（その請求�
   await w.waitForURL(PDF_URL, { waitUntil: "commit" }); // 窓は空で開いてから署名 URL へ移る（置き場の中身は見ない）
   expect(w.url()).toBe(PDF_URL);
   await expect.poll(() => mk.count("pdf")).toBe(1);
-  expect(mk.last("pdf")!.id).toBe(INV_OCT);
+  await expect.poll(() => mk.last("pdf")?.id).toBe(INV_OCT);
   expect(new URL(page.url()).pathname).toBe(HOME);
 });
 
@@ -213,11 +213,13 @@ test("K960-UI-010 保存する：前後の空白を落とした 3 欄で updateB
   await d.getByLabel(/^メール\*?$/).fill("yamada@engine-base.example");
   await d.getByRole("button", { name: "保存する", exact: true }).click();
   await expect(d).toHaveCount(0);
-  expect(mk.last("contact")!.body).toEqual({
-    company: "株式会社ENGINE BASE",
-    attn: "経理部 山田 様",
-    email: "yamada@engine-base.example",
-  });
+  await expect
+    .poll(() => mk.last("contact")?.body)
+    .toEqual({
+      company: "株式会社ENGINE BASE",
+      attn: "経理部 山田 様",
+      email: "yamada@engine-base.example",
+    });
   await expect(page.locator(".k-ub-terms")).toContainText("経理部 山田 様");
   await expect(page.locator(".k-ub-terms")).toContainText("yamada@engine-base.example");
   await expect.poll(() => mk.count("billing")).toBe(2);

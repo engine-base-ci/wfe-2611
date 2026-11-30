@@ -173,7 +173,7 @@ test("K962-UI-005 上げる：changePlan を体 { plan_key: business } で 1 回
   await expect(page.getByRole("status").filter({ hasText: "ビジネス に変えました" })).toBeVisible();
   await expect(planDlg(page)).toHaveCount(0);
   await expect(upDlg(page)).toHaveCount(0);
-  expect(mk.last("plan")!.body).toEqual({ plan_key: "business" });
+  await expect.poll(() => mk.last("plan")?.body).toEqual({ plan_key: "business" });
   await expect.poll(() => mk.count("plans")).toBe(2);
   await expect(card(page).locator(".k-ub-setting-line")).toContainText("ビジネス ・ 30 人まで");
 });
@@ -245,7 +245,7 @@ test("K962-UI-009 下げる確かめ：下げられる無料を選ぶと「無�
   await expect(d).toContainText("次の請求日（12/01）から");
   await d.getByRole("button", { name: "下げる", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "無料 に変えました" })).toBeVisible();
-  expect(mk.last("plan")!.body).toEqual({ plan_key: "free" });
+  await expect.poll(() => mk.last("plan")?.body).toEqual({ plan_key: "free" });
 });
 
 test("K962-UI-010 下げる間に人数が増えた（changePlan が 409）：プランを読み直し、選べなくなっていれば「このプランには下げられません」を出す（2 回目の changePlan は呼ばない）", async ({

@@ -295,7 +295,7 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
-  it("K1379-WT-010 作りもの：route の手当ての本体の中の文・手当てに渡す関数（afterWrite）や答えを組む関数の中の文・page.evaluate／localStorage／画面の字／DB の返りを読む関数（sentSpecs・readVals・copyOf など）の呼びとその返りを入れた名前は、作り物の口の記録の読みとして当てない（緑）。同じ記録を手当ての外で読む形は当てる（赤）", () => {
+  it("K1379-WT-010 作りもの：route の手当ての本体の中の文・手当てに渡す関数（afterWrite）や答えを組む関数の中の文・page.evaluate／localStorage／画面の字／DB の返りを読む関数（sentSpecs・readVals・copyOf など）の呼びとその返りを入れた名前は、作り物の口の記録の読みとして当てない（緑）。同じ記録を手当ての外で読む形・口を作り物にする関数に渡した手順の関数の中・手当ての字と同じ名前の関数の中・記録でない返りを入れた試験の外の本当の記録の読みは当てる（赤）", () => {
     const green = [
       // 手当ての中の文（答えを組む側）・口を作り物にする関数に渡す手当て（afterWrite）の中の文
       'await page.route("**/b", async (route) => {\n    const r = mk.calls.find((c) => c.op === "x");\n    await route.fulfill({ json: r });\n  });',
@@ -312,8 +312,18 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       'const mockX = async (p: Page, o: { afterWrite?: () => void }) => {\n    await p.route("**/c", async (r) => {\n      o.afterWrite?.();\n      await r.fulfill({});\n    });\n  };\n  await mockX(page, {});\n  expect(mk.calls.at(-1)).toBeTruthy();',
       "const v = await page.evaluate(() => ({ calls: 1 }));\n  expect(mk.calls).toHaveLength(v.calls);",
       "expect(saves(mk)).toHaveLength(1);",
+      // 口を作り物にする関数に渡した手順の関数（その場に書いた関数でない）の中の読みは外さない
+      'const mockX = async (p: Page, o: { afterWrite?: () => void }) => {\n    await p.route("**/c", async (r) => {\n      o.afterWrite?.();\n      await r.fulfill({});\n    });\n  };\n  const drive = async () => {\n    expect(mk.calls).toHaveLength(1);\n  };\n  await mockX(page, {}, drive);',
+      // 手当ての中の字（"publish"）と同じ名前の関数の本体は外さない
+      'await page.route("**/d", async (route) => {\n    await route.fulfill({ json: { op: "publish" } });\n  });\n  const publish = () => {\n    expect(mk.calls).toHaveLength(1);\n  };',
     ];
     for (const s of green) expect(readNow(inTest(s)), s).toEqual([]);
     for (const s of red) expect(readNow(inTest(s)), s).toHaveLength(1);
+    // 記録でない返りを入れた名前は、入れた試験の中だけ（別の試験の本当の記録 mk.calls は当てる）
+    expect(
+      readNow(
+        `${PRE}\ntest("a", async () => {\n  const mk = await page.evaluate(() => ({ calls: [1] }));\n  expect(mk.calls).toHaveLength(1);\n});\ntest("b", async () => {\n  expect(mk.calls).toHaveLength(1);\n});`,
+      ),
+    ).toEqual([FIRST + 4]);
   });
 });
