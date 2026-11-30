@@ -398,7 +398,7 @@ test("K822-UI-015 外す確かめの二度押し：答えを待つ間「本人�
   await expect(goBtn(page)).toBeDisabled();
   await goBtn(page).click({ force: true });
   release();
-  await expect(page).toHaveURL(/\/members$/);
+  await expectArrived(page, /\/members$/);
   await expect.poll(() => mk.count("remove")).toBe(1);
 });
 
