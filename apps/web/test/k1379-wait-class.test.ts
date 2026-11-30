@@ -278,7 +278,7 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
           cwd: dir,
           encoding: "utf8",
         });
-      const red = run("apps/web/tests/k/red.spec.ts", "apps/web/tests/k/green.spec.ts", "11_tickets/K-1.md");
+      const red = run("apps/web/tests/k/red.spec.ts", "apps/web/tests/k/green.spec.ts", "apps/web/lib/k1.ts");
       expect(red.status, red.stderr).toBe(1);
       expect(red.stderr).toContain(`apps/web/tests/k/red.spec.ts:${FIRST}`);
       expect(red.stderr).not.toContain("green.spec.ts");
