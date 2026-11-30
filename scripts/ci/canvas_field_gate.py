@@ -1,32 +1,41 @@
 #!/usr/bin/env python3
-"""画面を作る・変えるチケットに「正のモック（突き合わせの組の id）」の欄 canvas が在り、組の持ち主と両向きで合うか（K-215・D-143.5）。
+"""画面を作る・変えるチケットに「正のモック」（突き合わせの組の id か、部品先行のモックの状態の id）が在り、持ち主と両向きで合うか（K-215・K-300・K-1355・D-143.5）。
 
   python3 scripts/ci/canvas_field_gate.py --ledger-base-ref <本線との分かれ目>   台帳は分かれ目の台帳より増やせない
   python3 scripts/ci/canvas_field_gate.py --no-base                              分かれ目と比べない（手元で流すとき。明示しないと赤）
-  そのほか：--root <根>（既定はこの台本の置き場の 2 つ上）
+  そのほか：--root <根>（既定はこの台本の置き場の 2 つ上）・--ticket <ID>（CI のチケットの回）・--leaves "<葉の番号…>"（段の全部の CI の回）
 
-当てるチケット（11_tickets/K-*.md の直下。_old は見ない）：stage が「確認中」「完了」（取り込み済み）でなく、子を持たず、次のどれかに当たるもの
-  ・頭の screens が空でない ・頭の area が「画面」で始まる ・頭の changes に apps/web/(app|features|components|styles)/ の道がある（lib は入れない）
-当てたチケットの頭：
-  ・canvas: [<組の id>, …]。組は 04_design/fidelity.json に在り、組の owner がこのチケット（状態は組が持つ）
+当てるチケット（11_tickets/K-*.md の直下。_old は見ない）：stage が「確認中」「完了」（取り込み済み）でなく、子を持たず、
+  頭の changes に apps/web/(app|features|components|styles)/ の道があるもの（lib は入れない）。screens・area では当てない（K-1355）
+当てたチケットの頭は「正のモック」を持つ：空でない canvas: [<組の id>, …] か mock: [<状態の id>, …]。canvas: [] は正と数えない
+  ・canvas の組は 04_design/fidelity.json に在り、組の owner がこのチケット（状態は組が持つ）
   ・全部の画面に効くチケットは canvas: [全部の組]（ほかの id と混ぜない）
-  ・見た目を変えないチケットは canvas: [] と canvas_none: <訳>（changes に画面のコードがあれば使えない・組と混ぜない）
-CI のチケットの回（--ticket と --ledger-base-ref）：そのチケットが canvas_none なら、git diff <分かれ目>...HEAD の名前に画面のコードがあれば赤
+CI のチケットの回（--ticket と --ledger-base-ref）：正の無いチケットなら、git diff <分かれ目>...HEAD の名前に画面のコードがあれば赤
   （--no-base・--ticket が無い・空の回は見ない）。台帳の行は未着手のあいだだけ通す（作業中・保留は赤）
+段の全部の CI の回（--leaves と --ledger-base-ref）：葉ごとに、git log --no-merges <分かれ目>..HEAD のうち葉の取り込みのコミット
+  （件名が「<葉の番号> merge: 葉の持ち物を段の枝に入れる」か、その後ろに（…）が付く物・ticket-flow の merge.py と stagefix.py）が
+  変えたファイルの和から、生成物（ticket-flow.yaml の changes_ignore）を除いて見る。正の無い葉が画面のコードを変えていれば赤
+  （取り込み済みの葉も見る）。段の側のコミット（「<最初の葉> docs: 段 …」「<最初の葉> merge: 段 …」）は葉の番号を名乗っても数えない。
+  取り込みのコミットが 1 つも無い葉は赤（件名の形が変わった・段の枝に入っていないを黙って緑にしない・K1355-CG-024）。
+  統合の枝の回（「<最初の葉> merge: 段 <名> の持ち物を統合の枝に入れる」か「… を統合の枝に入れる（…）」がある・integq.py）は、
+  葉の取り込みが段ごとに 1 つにまとまるので葉ごとの差分と取り込みの数えを見ず、そう知らせる（無い番号・changes_ignore は赤のまま）
 逆向き：組の owner は 11_tickets に在り、取り込み済みでなければ canvas を持ち、そこに組の id が在る（取り込み済みの持ち主は見ない）
-部品先行のモック（design-system.md §8・K-300）：canvas の代わりに mock: [<状態の id>, …] を正の欄にしてよい（canvas・canvas_none と混ぜない）。
+部品先行のモック（design-system.md §8・K-300）：mock: [<状態の id>, …] は空でない canvas と混ぜない（canvas: [] が残るのは混ぜたと数えない）。
   状態は apps/web/app/(dev)/dev/mock/<置き場>/mocks.tsx の `export const MOCKS` の並びの { id: "…", …, ticket: "K-…" }（折った行も読む）。
   id は状態に在り、状態の ticket がこのチケット（その状態の置き場を changes に持つ運ぶチケットは、ほかの持ち主の状態も書ける）。
   逆向き：状態の ticket は K-<数> の形で、11_tickets に在り取り込み済みでなければ mock: に状態の id が在る（まだ無い持ち主は見ない）。
   mock: を持つチケットがあるのに置き場が 1 つも無い・読めないなら赤。台帳に載ったチケットが mock を書いたら赤
-台帳 scripts/ci/canvas_field_ledger.json（{"_doc", "entries": [{ticket, reason}]}）：今ある canvas の無いチケットを載せて通す。減らすだけ。
-  赤：canvas を書いた・ファイルが無いのに残る行（台帳から消す）／分かれ目の台帳に無い行／入れた時点の行の数を超えた／同じ行が 2 つ・理由が空。
-  取り込み済みで当たらなくなった行は「台帳から消してよい」と出すだけ（取り込みの台本が stage を書いた回を赤にしない）。
+台帳 scripts/ci/canvas_field_ledger.json（{"_doc", "entries": [{ticket, reason}]}）：今ある正の無いチケットを載せて通す。減らすだけ。
+  赤：空でない canvas を書いた・mock を書いた・ファイルが無いのに残る行（台帳から消す）／分かれ目の台帳に無い行／入れた時点の行の数を超えた／
+  同じ行が 2 つ・理由が空。取り込み済みで当たらなくなった行は「台帳から消してよい」と出すだけ（取り込みの台本が stage を書いた回を赤にしない）。
   分かれ目に台帳のファイルが無い回（台帳を入れる回）は知らせて比べない（行の数の上限は効く）。
+
+頭の canvas_none（前の「見た目を変えない」の宣言）は読まない（K-1355・answer=bb5f84e2f1bf）。書いてあっても赤にも緑にもしない。
 """
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import os
 import re
@@ -50,6 +59,10 @@ MOCK_GLOB = "apps/web/app/(dev)/dev/mock/*/mocks.tsx"
 MOCK_ARRAY = re.compile(r"export\s+const\s+MOCKS\b[^=]*=\s*\[(.*?)\n\];", re.S)
 MOCK_ENTRY = re.compile(r"\{\s*id:\s*\"([^\"]+)\",[^{}]*?\bticket:\s*\"([^\"]*)\"[^{}]*?\}", re.S)
 TICKET_ID = re.compile(r"^K-\d+$")
+FLOW_YAML = "ticket-flow.yaml"
+LEAF_IN = re.compile(r"^(K-\d+) merge: 葉の持ち物を段の枝に入れる(（[^）]*）)?$")   # ticket-flow の merge.py enter_leaf・stagefix.py の件名
+COMMIT_SEP = "\x1e"
+INTEG_IN = re.compile(r"^K-\d+ merge: 段 .+?(の持ち物を統合の枝に入れる|を統合の枝に入れる（[^）]*）)$")   # ticket-flow の integq.py の _put と段リーダーの直し
 
 
 class Unreadable(Exception):
@@ -157,33 +170,44 @@ def is_merged(head: dict) -> bool:
     return head.get("stage") in MERGED
 
 
+def screen_hits(head: dict) -> list[str]:
+    """changes のうち画面のコードの置き場に当たる道"""
+    return [c for c in as_list(head.get("changes")) if SCREEN_CODE.match(c)]
+
+
 def touches_screen_code(head: dict) -> bool:
-    return any(SCREEN_CODE.match(c) for c in as_list(head.get("changes")))
+    return bool(screen_hits(head))
 
 
 def applies(tid: str, head: dict, parents: set[str]) -> bool:
-    if is_merged(head) or tid in parents:
-        return False
-    area = head.get("area")
-    return bool(as_list(head.get("screens"))) or (isinstance(area, str) and area.startswith("画面")) or touches_screen_code(head)
+    """当てるのは changes が画面のコードに当たるかだけで決める（screens・area の宣言では当てない・K-1355）"""
+    return not is_merged(head) and tid not in parents and touches_screen_code(head)
+
+
+def has_canvas_groups(head: dict) -> bool:
+    """canvas が空でない並び（canvas: [] は無いのと同じ）"""
+    cv = head.get("canvas")
+    return isinstance(cv, list) and bool(cv)
+
+
+def has_positive(head: dict) -> bool:
+    """正のモック：mock の欄が在る（中身は mock_problems が見る）か、canvas が空でない並び"""
+    return "mock" in head or has_canvas_groups(head)
+
+
+def missing_positive(tid: str, head: dict) -> str:
+    hits = screen_hits(head)
+    more = f" ほか {len(hits) - 1} 件" if len(hits) > 1 else ""
+    return (f"{tid}：changes に画面のコード（{hits[0]}{more}）があるのに正のモックが無い。"
+            "canvas: [<組の id>] か mock: [<状態の id>] を書く（見た目を変えない葉も、今の画面の状態を書く）")
 
 
 def canvas_problems(tid: str, head: dict, groups: dict[str, str]) -> list[str]:
-    """canvas を持つチケットの中身（無い組・別の持ち主・全部の組や canvas_none との混ぜ方）"""
+    """空でない canvas（または並びでない canvas）を持つチケットの中身（形・無い組・別の持ち主・全部の組の混ぜ方）"""
     cv = head["canvas"]
     if not isinstance(cv, list):
         return [f"{tid}：canvas は [<組の id>, …] の形で書く（今は {cv!r}）"]
     bad: list[str] = []
-    has_none = "canvas_none" in head
-    if not cv:
-        reason = head.get("canvas_none")
-        if not (isinstance(reason, str) and reason.strip()):
-            bad.append(f"{tid}：canvas が空。正の組の id を書く（見た目を変えないチケットなら canvas_none: <訳> を書く）")
-        elif touches_screen_code(head):
-            bad.append(f"{tid}：canvas_none なのに changes に画面のコード（apps/web/app|features|components|styles）がある。正の組の id を書く")
-        return bad
-    if has_none:
-        bad.append(f"{tid}：組を書いた canvas に canvas_none を混ぜている（どちらか 1 つ）")
     if ALL_GROUPS in cv and len(cv) > 1:
         bad.append(f"{tid}：canvas の {ALL_GROUPS} をほかの id と混ぜている（{', '.join(cv)}）")
     for gid in cv:
@@ -207,7 +231,7 @@ def mock_problems(tid: str, head: dict, mocks: dict[str, tuple[str, str]]) -> li
     if not isinstance(mk, list):
         return [f"{tid}：mock は [<状態の id>, …] の形で書く（今は {mk!r}）"]
     bad: list[str] = []
-    if "canvas" in head or "canvas_none" in head:
+    if has_canvas_groups(head):
         bad.append(f"{tid}：mock と canvas を混ぜている（どちらか 1 つ）")
     if not mk:
         return bad + [f"{tid}：mock が空。正のモックの状態の id を書く"]
@@ -266,10 +290,10 @@ def ticket_problems(tickets: dict[str, dict], groups: dict[str, str], ledgered: 
             continue
         if "mock" in head:
             bad += mock_problems(tid, head, mocks)
-        elif "canvas" in head:
+        elif "canvas" in head and (has_canvas_groups(head) or not isinstance(head["canvas"], list)):
             bad += canvas_problems(tid, head, groups)
         elif applies(tid, head, parents) and tid not in ledgered:
-            bad.append(f"{tid}：画面を作る・変えるチケットなのに canvas（正の組の id）が無い")
+            bad.append(missing_positive(tid, head))
     return bad + owner_problems(tickets, groups) + mock_owner_problems(tickets, mocks)
 
 
@@ -290,7 +314,7 @@ def ledger_problems(entries: list[dict], tickets: dict[str, dict]) -> tuple[list
         head = tickets.get(tid)
         if head is None:
             bad.append(f"台帳の {tid} のファイルが {TICKETS_REL} に無い：台帳から消す")
-        elif "canvas" in head:
+        elif has_canvas_groups(head):
             bad.append(f"台帳の {tid} は canvas を書いた：台帳から消す")
         elif "mock" in head:
             bad.append(f"台帳の {tid} は mock を書いた：台帳から消す")
@@ -321,20 +345,99 @@ def base_problems(root: Path, ref: str, entries: list[dict]) -> tuple[list[str],
 
 
 def diff_problems(root: Path, ref: str, tid: str, tickets: dict[str, dict]) -> list[str]:
-    """--ticket のチケットが canvas_none なら、分かれ目との実際の差分（名前）に画面のコードがあれば赤"""
+    """--ticket のチケットに正のモックが無ければ、分かれ目との実際の差分（名前）に画面のコードがあれば赤"""
     head = tickets.get(tid)
     if head is None:
         return [f"--ticket の {tid} が {TICKETS_REL} に無い"]
-    if head.get("canvas") != [] or "canvas_none" not in head:
+    if has_positive(head):
         return []
     r = _git(root, "diff", "--name-only", f"{ref}...HEAD")
     if r.returncode != 0:
         return [f"分かれ目 {ref} との差分が読めない（{r.stderr.strip()}）"]
     hits = [n for n in r.stdout.splitlines() if SCREEN_CODE.match(n)]
-    return [f"{tid}：canvas_none なのに分かれ目（{ref}）との差分に画面のコードがある：{n}" for n in hits]
+    return [f"{tid}：正のモックが無いのに分かれ目（{ref}）との差分に画面のコードがある：{n}（changes に書いて canvas か mock を書く）"
+            for n in hits]
 
 
-def run(root: Path, base_ref: str | None, no_base: bool, ticket: str | None = None) -> int:
+def load_ignore(root: Path) -> list[str]:
+    """ticket-flow.yaml の changes_ignore（生成物の fnmatch の型）。無い・並びでないは Unreadable"""
+    msg = f"{FLOW_YAML} の changes_ignore が読めない（生成物を外せない）"
+    try:
+        import yaml  # CI の容れ物と手元に在る（ほかの検査と同じ）
+        data = yaml.safe_load((root / FLOW_YAML).read_text(encoding="utf-8"))
+    except Exception as e:  # noqa: BLE001 — 無い・読めない・形違いはどれも赤にして名前を出す
+        raise Unreadable(f"{msg}：{e}") from e
+    ign = data.get("changes_ignore") if isinstance(data, dict) else None
+    if not (isinstance(ign, list) and all(isinstance(x, str) for x in ign)):
+        raise Unreadable(msg)
+    return ign
+
+
+def commit_log(root: Path, ref: str) -> list[tuple[str, set[str]]]:
+    """分かれ目からの合わせでないコミットの（件名, 変えたファイル）"""
+    r = _git(root, "log", "--no-merges", f"--format={COMMIT_SEP}%s", "--name-only", f"{ref}..HEAD")
+    if r.returncode != 0:
+        raise Unreadable(f"分かれ目 {ref} からのコミットが読めない（{r.stderr.strip()}）")
+    out: list[tuple[str, set[str]]] = []
+    for chunk in r.stdout.split(COMMIT_SEP)[1:]:
+        lines = chunk.split("\n")
+        out.append((lines[0].strip(), {ln.strip() for ln in lines[1:] if ln.strip()}))
+    return out
+
+
+def leaf_commits(log: list[tuple[str, set[str]]]) -> dict[str, set[str]]:
+    """葉の取り込みの件名のコミットが変えたファイル（葉の番号 → 道の集まり）。取り込みのコミットが無い葉は入らない"""
+    out: dict[str, set[str]] = {}
+    for subject, files in log:
+        m = LEAF_IN.match(subject)
+        if m:
+            out.setdefault(m.group(1), set()).update(files)
+    return out
+
+
+def leaf_files(root: Path, ref: str, tid: str, ignore: list[str]) -> list[str]:
+    """葉の取り込みのコミットが変えたファイルの和から、生成物を除いた物"""
+    return without_ignored(leaf_commits(commit_log(root, ref)).get(tid, set()), ignore)
+
+
+def without_ignored(files: set[str], ignore: list[str]) -> list[str]:
+    return sorted(f for f in files if not any(fnmatch.fnmatch(f, g) for g in ignore))
+
+
+def leaves_problems(root: Path, ref: str, leaves: list[str], tickets: dict[str, dict]) -> tuple[list[str], list[str]]:
+    """段の全部の CI の回：取り込みのコミットが無い葉・正の無い葉の取り込みが画面のコードを変えていれば赤（取り込み済みの葉も見る）。
+    統合の枝の回（段の持ち物が段ごとに 1 つのコミットにまとまる）は葉ごとの差分と取り込みの数えを見ず、知らせて返す"""
+    if not leaves:
+        return [], []
+    bad = [f"--leaves の {t} が {TICKETS_REL} に無い" for t in leaves if t not in tickets]
+    try:
+        ignore = load_ignore(root)
+        log = commit_log(root, ref)
+    except Unreadable as e:
+        return bad + [str(e)], []
+    if any(INTEG_IN.match(subject) for subject, _ in log):
+        return bad, [f"統合の枝の回（分かれ目 {ref} から段を統合の枝に入れるコミットがある）：葉の取り込みは段ごとにまとまるので、"
+                     "葉ごとの差分は見ない"]
+    commits = leaf_commits(log)
+    for tid in leaves:
+        head = tickets.get(tid)
+        if head is None:
+            continue
+        if tid not in commits:
+            bad.append(f"葉 {tid} の取り込みのコミットが見つからない：件名の形が変わったか、段の枝に入っていない（分かれ目 {ref} から）")
+        elif not has_positive(head):
+            bad += _leaf_hits(tid, ref, without_ignored(commits[tid], ignore))
+    return bad, []
+
+
+def _leaf_hits(tid: str, ref: str, files: list[str]) -> list[str]:
+    return [f"{tid}：正のモックが無いのに、葉の取り込みのコミット（分かれ目 {ref} から）が画面のコードを変えている：{n}"
+            "（changes に書いて canvas か mock を書く）"
+            for n in files if SCREEN_CODE.match(n)]
+
+
+def run(root: Path, base_ref: str | None, no_base: bool, ticket: str | None = None,
+        leaves: list[str] | None = None) -> int:
     if not no_base and base_ref is None:
         print("canvas_field_gate：--ledger-base-ref <版> か --no-base が要る（黙って比べずに緑にしない）")
         return 1
@@ -354,6 +457,9 @@ def run(root: Path, base_ref: str | None, no_base: bool, ticket: str | None = No
         bad, notes = bad + more, notes + more_notes
         if ticket and not more:
             bad += diff_problems(root, base_ref or "", ticket, tickets)
+        if leaves and not more:
+            more, more_notes = leaves_problems(root, base_ref or "", leaves, tickets)
+            bad, notes = bad + more, notes + more_notes
     for n in notes:
         print(f"  知らせ：{n}")
     if bad:
@@ -366,14 +472,15 @@ def run(root: Path, base_ref: str | None, no_base: bool, ticket: str | None = No
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=(__doc__ or "").rsplit("\n\n", 1)[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", type=Path, default=DEFAULT_ROOT)
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--ledger-base-ref", default=None)
     g.add_argument("--no-base", action="store_true")
-    ap.add_argument("--ticket", default="", help="この枝のチケット（canvas_none なら実際の差分も見る。空なら見ない）")
+    ap.add_argument("--ticket", default="", help="この枝のチケット（正のモックが無ければ実際の差分も見る。空なら見ない）")
+    ap.add_argument("--leaves", default="", help="段の全部の CI の葉の番号（空白区切り。正の無い葉の取り込みのコミットを見る。空なら見ない）")
     a = ap.parse_args(argv)
-    return run(a.root.resolve(), a.ledger_base_ref, a.no_base, a.ticket.strip() or None)
+    return run(a.root.resolve(), a.ledger_base_ref, a.no_base, a.ticket.strip() or None, a.leaves.split())
 
 
 if __name__ == "__main__":
