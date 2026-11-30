@@ -62,11 +62,13 @@ test.describe("K-1317 運営の人の本人確認の取り直しはいつもパ�
     await expect(s.getByRole("button", { name: "確かめる", exact: true })).toHaveCount(0);
     await s.getByRole("button", { name: "パスキーで確かめる", exact: true }).click();
     await expect(page.getByRole("status")).toContainText("kato@kaname.example に招待を送りました");
-    expect(m.bodies.add).toEqual([
-      { email: "kato@kaname.example", caps: ["inquiry", "money"] },
-      { email: "kato@kaname.example", caps: ["inquiry", "money"] },
-    ]);
-    expect(count(m, "POST /api/v1/auth/step-up")).toBe(1);
+    await expect
+      .poll(() => m.bodies.add)
+      .toEqual([
+        { email: "kato@kaname.example", caps: ["inquiry", "money"] },
+        { email: "kato@kaname.example", caps: ["inquiry", "money"] },
+      ]);
+    await expect.poll(() => count(m, "POST /api/v1/auth/step-up")).toBe(1);
     expect(reads()).toBe(0);
   });
 
@@ -110,7 +112,7 @@ test.describe("K-1317 運営の人の本人確認の取り直しはいつもパ�
     await expect(s.getByRole("alert")).toHaveText(E_AUTH_021);
     await expect(s).toHaveCount(1);
     await expect(s.getByLabel("パスワード", { exact: true })).toHaveCount(0);
-    expect(ups).toBe(1);
-    expect(m.bodies.add).toHaveLength(1);
+    await expect.poll(() => ups).toBe(1);
+    await expect.poll(() => m.bodies.add).toHaveLength(1);
   });
 });

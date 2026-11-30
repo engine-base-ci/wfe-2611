@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { PW, loginAs, signupViaApi } from "../_lib/api";
+import { expectArrived } from "../_lib/arrive";
 import { err, mockBilling, type BMock } from "./billing-mock";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -77,8 +78,8 @@ test.describe("K-1319 顧客の本人確認の取り直し（プランを変え�
     await expect.poll(() => mk.count("security")).toBe(2);
     await stepDlg(page).getByRole("button", { name: "確かめる", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "ビジネス に変えました" })).toBeVisible();
-    expect(mk.count("stepUp")).toBe(1);
-    expect(planBodies(mk)).toEqual([{ plan_key: "business" }, { plan_key: "business" }]);
+    await expect.poll(() => mk.count("stepUp")).toBe(1);
+    await expect.poll(() => planBodies(mk)).toEqual([{ plan_key: "business" }, { plan_key: "business" }]);
   });
 
   test("K1319-UI-003 読めない（getMySecurity が 403 FORBIDDEN）：パスワードに倒さず E-AUTH-023 の alert と［もう一度］", async ({
@@ -110,7 +111,7 @@ test.describe("K-1319 顧客の本人確認の取り直し（プランを変え�
     await upNeedsStepUp(page, mk);
     await expect(stepDlg(page).getByRole("alert")).toHaveText(msg("E-PAGE-005"));
     await expect(stepDlg(page).getByLabel("パスワード", { exact: true })).toHaveCount(0);
-    await expect(page).toHaveURL(new RegExp(`${HOME}$`));
+    await expectArrived(page, new RegExp(`${HOME}$`));
   });
 
   test("K1319-UI-006 やめてから押し直す：取り直しの小窓を「やめる」→ もう一度上げる → 小窓が開き、getMySecurity は読み直さない（同じ頁の中では 1 回）", async ({
@@ -128,6 +129,6 @@ test.describe("K-1319 顧客の本人確認の取り直し（プランを変え�
       .click();
     await upDlg(page).getByRole("button", { name: "上げる", exact: true }).click();
     await stepDlg(page).getByLabel("パスワード", { exact: true }).waitFor();
-    expect(mk.count("security")).toBe(1);
+    await expect.poll(() => mk.count("security")).toBe(1);
   });
 });

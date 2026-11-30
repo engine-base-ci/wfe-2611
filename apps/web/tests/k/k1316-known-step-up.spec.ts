@@ -59,11 +59,11 @@ test("K1316-UI-001 安全の設定の画面（known を渡す）：パスキー�
   await page.locator(DIALOG).getByRole("button", { name: "外す", exact: true }).click();
   await expect(stepDlg(page)).toContainText("パスキーを外す前に、本人か確かめます");
   await stepDlg(page).getByLabel("パスワード", { exact: true }).waitFor();
-  expect(mk.count("security")).toBe(1);
+  await expect.poll(() => mk.count("security")).toBe(1);
   await expect(stepDlg(page)).not.toContainText("確かめ方を読んでいます");
   await stepDlg(page).getByLabel("パスワード", { exact: true }).fill(PW);
   await stepDlg(page).getByRole("button", { name: "確かめる", exact: true }).click();
   await expect(stepDlg(page)).toHaveCount(0);
   await expect.poll(() => deletes).toEqual(["pk2", "pk2"]);
-  expect(mk.count("stepUp")).toBe(1);
+  await expect.poll(() => mk.count("stepUp")).toBe(1);
 });
