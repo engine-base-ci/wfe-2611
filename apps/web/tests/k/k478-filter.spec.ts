@@ -509,7 +509,7 @@ test("K478-UI-020 条件の誤り：期限を「範囲」にして始めが終�
   await row.getByLabel("まで", { exact: true }).fill("2026-12-01");
   await builder(page).getByRole("button", { name: "この条件で見る", exact: true }).click();
   await expect(row.getByText("期限の始めは終わりより前にしてください", { exact: true })).toBeVisible();
-  expect(m.listCalls.length).toBe(calls);
+  await expect.poll(() => m.listCalls.length).toBe(calls);
 });
 
 test("K478-UI-021 条件を組むの押せない物：「まとまり」を足す・「ことばで探す」の「条件にする」・項目の「分類」は押せない形（口が AND だけ・分類の欄が無い）。押しても口を呼ばず、条件の行は増えない", async ({

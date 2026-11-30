@@ -119,7 +119,7 @@ test("K443-UI-001 入口：作る面の「親チケットを決める」は見�
   const { l } = await createWith(page);
   await expect(entryBtn(page)).toBeVisible();
   await expect(rowEntry(page)).toBeVisible();
-  expect(l.calls).toEqual([]);
+  await expect.poll(() => l.calls).toEqual([]);
   await entryBtn(page).click();
   await expect(dlg(page)).toBeVisible();
   await expect(dlg(page)).toContainText("この子の親になるチケットを選びます");

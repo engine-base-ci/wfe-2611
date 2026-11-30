@@ -117,7 +117,7 @@ test("K1341-UI-006 /tickets → ［承認待ち］→ ［チケット］：外�
   await go(page, "承認待ち", "/approvals");
   await go(page, "チケット", "/tickets");
   await expect(page.locator("#k-main h1").first()).toBeVisible();
-  expect(pathsOf(m).filter((p) => p === "/api/v1/shell").length).toBe(1);
+  await expect.poll(() => pathsOf(m).filter((p) => p === "/api/v1/shell").length).toBe(1);
 });
 
 test("K1341-UI-007 表に無い道 /help：外枠は 1 つ（上の帯 1・左のメニュー 1）", async ({ page }) => {
