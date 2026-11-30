@@ -122,7 +122,7 @@ test("K840-UI-002 「メール［変える］」で小窓：題「メールを�
   await expect(dlg(page).getByLabel("今のメール", { exact: true })).toHaveValue(OLD);
   await expect(dlg(page).getByLabel("今のメール", { exact: true })).toHaveAttribute("readonly", "");
   await expect(next(page)).toHaveValue("");
-  expect(mk.calls.map((c) => c.op)).toEqual(["me"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["me"]);
 });
 
 test("K840-UI-003 形の誤り：打つと「メールの形が違います。…」・押しても送らない（口 0 回・取り直しの小窓も出ない）。直すと誤りが消える。空のままでも送らない", async ({
@@ -326,7 +326,7 @@ test("K840-UI-015 ［やめる］は口が無いので押せない形（aria-dis
   await expect(b).toHaveAttribute("aria-disabled", "true");
   await expect(b).toHaveAttribute("title", "まだ使えません");
   await b.click({ force: true });
-  expect(mk.calls.map((c) => c.op)).toEqual(["me"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["me"]);
   await expect(mailRow(page)).toContainText("確かめ待ち");
 });
 

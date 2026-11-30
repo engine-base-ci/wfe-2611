@@ -99,7 +99,7 @@ test("K825-UI-005 札で絞る：「権限が変わった」を押すと kind=pe
   await chip(page, "権限が変わった").click();
   await expect.poll(() => mk.last("audit")!.query["kind"]).toBe("perm");
   await expect(chip(page, "権限が変わった")).toHaveAttribute("aria-pressed", "true");
-  await expect(page).toHaveURL(/kind=perm/);
+  await expectArrived(page, /kind=perm/);
   await chip(page, "権限が変わった").click();
   await expect.poll(() => mk.count("audit")).toBe(3);
   expect(mk.last("audit")!.query["kind"]).toBeUndefined();
@@ -130,7 +130,7 @@ test("K825-UI-007 「消した」の行：札 deleted で読む・各行に「�
   await expect(back.first()).toHaveAttribute("aria-disabled", "true");
   await expect(back.first()).toHaveAttribute("title", "まだ使えません");
   await back.first().click({ force: true });
-  expect(mk.calls.map((c) => c.op)).toEqual(["audit"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["audit"]);
   await expect(rows(page).first()).toContainText("鈴木 一郎 が チケット EG-120 を消した");
 });
 
@@ -142,7 +142,7 @@ test("K825-UI-008 ことばで探す：Enter で q を（前後の空白を削�
   await box(page).fill("  鈴木さんの役割を変えたのは誰？ ");
   await box(page).press("Enter");
   await expect.poll(() => mk.last("audit")!.query["q"]).toBe("鈴木さんの役割を変えたのは誰？");
-  await expect(page).toHaveURL(/q=/);
+  await expectArrived(page, /q=/);
   await expect(page.getByText("2 件見つかりました", { exact: true })).toBeVisible();
   await expect(box(page)).toHaveAttribute("maxlength", "100");
   await box(page).fill("");
@@ -358,7 +358,7 @@ test("K825-UI-023 権限を外された直後（開いている間に管理者�
   await page.getByRole("button", { name: "続きを読む", exact: true }).click();
   await expect(page.getByText("この画面を見る権限がありません", { exact: false })).toBeVisible();
   await expect(page.locator(SEC)).toHaveCount(0);
-  expect(mk.calls.map((c) => c.op)).toEqual(["audit", "audit"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["audit", "audit"]);
 });
 
 test("K825-UI-024 続きの読みが失敗（503）：すでに出した行は残し、その下に「続きを読めませんでした。もう一度押してください」（仮）。押し直すと続きが出る", async ({
@@ -385,7 +385,7 @@ test("K825-UI-025 記録は追記だけ：画面に消す・直す・書き出�
   for (const t of ["消す", "直す", "書き出", "持ち出", "ダウンロード", "エクスポート"]) {
     await expect(page.locator(SEC).getByRole("button", { name: new RegExp(t) })).toHaveCount(0);
   }
-  expect(mk.calls.every((c) => c.op === "audit")).toBe(true);
+  await expect.poll(() => mk.calls.every((c) => c.op === "audit")).toBe(true);
 });
 
 test("K825-UI-026 取り直し・書く口を使わない：記録の画面は本人確認の小窓を出さない（読むだけ・取り直しは要らない）", async ({

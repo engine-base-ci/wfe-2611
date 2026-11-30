@@ -353,7 +353,7 @@ test("K839-UI-015 メールの行：今のメールの札と「変える」。�
     await expect(b).toHaveAttribute("aria-disabled", "true");
     await b.click({ force: true });
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    expect(mk.calls.map((c) => c.op)).toEqual(["me"]);
+    await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["me"]);
   }
 });
 
@@ -376,7 +376,7 @@ test("K839-UI-016 入っているワークスペースの「抜ける」：自�
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
   await expect(rows.nth(0)).toContainText("管理者 ・ 営業");
-  expect(mk.calls.map((c) => c.op)).toEqual(["me"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["me"]);
 });
 
 test("K839-UI-017 読めない（503 E-PAGE-003）：調子が悪い画面と「もう一度読む」・押すと本文が出る（口 2 回）", async ({

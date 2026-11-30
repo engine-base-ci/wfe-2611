@@ -72,7 +72,7 @@ test("K832-UI-002 「消す手続き」を押すと小窓：題「ワークス�
     "チケット 69 件・記録・預けたログイン情報・メンバー 5 人の分身の記憶（このワークスペースの分）",
   );
   await expect(dlg(page)).toContainText("消す手続きから 14 日は取り消せる。そのあと完全に消える");
-  expect(mk.calls.map((c) => c.op)).toEqual(["settings"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["settings"]);
 });
 
 test("K832-UI-003 名前の確かめ：完全に同じになるまで主ボタンは押せない。全角半角・大文字小文字・前後の空白の違いは同じとみなさない。合うと「名前が合いました」", async ({
