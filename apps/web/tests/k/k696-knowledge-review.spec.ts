@@ -463,7 +463,7 @@ test("K696-UI-018 キーボードだけ：見直すページの入口に焦点�
   const open = rowOf(block(page, "rv-unused"), "名刺の発注のしかた").getByRole("button", { name: "開く", exact: true });
   await open.focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${U4}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${U4}$`));
   await expect.poll(() => mk.count("page", U4)).toBe(1);
 });
 

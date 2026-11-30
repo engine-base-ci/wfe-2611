@@ -441,7 +441,7 @@ test("K693-UI-015 写すの二度押し：口の答えを止めた間に 2 回�
     .catch(() => undefined);
   await expect.poll(() => s.count("copy")).toBe(1);
   release();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_COPY}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_COPY}$`));
   await expect.poll(() => s.count("copy")).toBe(1);
 });
 
@@ -585,6 +585,6 @@ test("K693-UI-020 キーボードだけ：「グループを選んで共有」�
   await expect(page.locator(BAND)).toBeVisible();
   await copyBtn(page).focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_COPY}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_COPY}$`));
   await expect.poll(() => s.count("copy")).toBe(1);
 });

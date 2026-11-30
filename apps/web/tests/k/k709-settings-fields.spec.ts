@@ -105,10 +105,11 @@ test("K709-UI-002 タブ「項目」を押すと ?tab=fields で項目の口 1 �
   await expect(page.locator('ul[aria-label="種別"]')).toBeVisible();
   const release = mk.hold("fields");
   await page.getByRole("tab", { name: "項目", exact: true }).click();
-  await expectArrived(page, /tab=fields/);
   await expect.poll(() => mk.count("kinds")).toBe(1);
   await expect.poll(() => mk.count("fields")).toBe(1);
   release();
+  // 着いた先の確かめは、止めていた項目の口を答えた後（expectArrived は口の答え待ちが落ち着くのを待つ・K-1381）
+  await expectArrived(page, /tab=fields/);
   await expect(page.locator(LIST)).toBeVisible();
   await expect.poll(() => mk.count("kinds")).toBe(1);
   await page.reload();
