@@ -257,29 +257,7 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
     expect(readNow(inTest("for (const h of HOOKS)\n    expect(count(mk, h)).toBe(1);"))).toEqual([FIRST + 1]);
   });
 
-  it("K1379-WT-009 作りもの：route の手当ての本体の中の文・手当てに渡す関数（afterWrite）や答えを組む関数の中の文・page.evaluate／localStorage／画面の字／DB の返りを読む関数（sentSpecs・readVals・copyOf など）の呼びとその返りを入れた名前は、作り物の口の記録の読みとして当てない（緑）。同じ記録を手当ての外で読む形は当てる（赤）", () => {
-    const green = [
-      // 手当ての中の文（答えを組む側）・口を作り物にする関数に渡す手当て（afterWrite）の中の文
-      'await page.route("**/b", async (route) => {\n    const r = mk.calls.find((c) => c.op === "x");\n    await route.fulfill({ json: r });\n  });',
-      'const mockX = async (p: Page, o: { afterWrite?: () => void }) => {\n    await p.route("**/c", async (r) => {\n      o.afterWrite?.();\n      await r.fulfill({});\n    });\n  };\n  await mockX(page, {\n    afterWrite: () => {\n      const n = mk.calls.at(-1);\n      expect(n).toBeTruthy();\n    },\n  });',
-      // 記録でない返り：page.evaluate・localStorage を読む関数・画面の字を読む関数の返りの下の名前
-      "const v = await page.evaluate(() => ({ calls: 1 }));\n  expect(v.calls).toBe(1);",
-      'const copyOf = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem("k") ?? "{}"));\n  const c = await copyOf(page);\n  expect(c.calls).toBe(1);',
-      'const sent = async (p: Page) => JSON.parse((await p.getByRole("status").textContent()) ?? "{}");\n  expect((await sent(page)).calls).toEqual([1]);',
-      'const admin = async (sql: string) => (await pg.query(sql)).rows;\n  const ids = await admin("select 1");\n  expect(ids.calls).toEqual([1]);',
-    ];
-    const red = [
-      // 手当ての外（試験の本文）で同じ記録を読む・答えを組む関数でない読む関数の呼び
-      'await page.route("**/b", async (route) => {\n    await route.fulfill({ json: {} });\n  });\n  expect(mk.calls.find((c) => c.op === "x")).toBeTruthy();',
-      'const mockX = async (p: Page, o: { afterWrite?: () => void }) => {\n    await p.route("**/c", async (r) => {\n      o.afterWrite?.();\n      await r.fulfill({});\n    });\n  };\n  await mockX(page, {});\n  expect(mk.calls.at(-1)).toBeTruthy();',
-      "const v = await page.evaluate(() => ({ calls: 1 }));\n  expect(mk.calls).toHaveLength(v.calls);",
-      "expect(saves(mk)).toHaveLength(1);",
-    ];
-    for (const s of green) expect(readNow(inTest(s)), s).toEqual([]);
-    for (const s of red) expect(readNow(inTest(s)), s).toHaveLength(1);
-  });
-
-  it("K1379-WT-010 cut_check.py wait（cut.scope_cmd の後ろにつなぐ）：渡された画面の試験に readNow が当たれば <道>:<行> を出して 1、当たらなければ 0。画面の試験でないファイルは見ない。緑のときは標準出力が空・道具の無い木は 0", () => {
+  it("K1379-WT-009 cut_check.py wait（cut.scope_cmd の後ろにつなぐ）：渡された画面の試験に readNow が当たれば <道>:<行> を出して 1、当たらなければ 0。画面の試験でないファイルは見ない。緑のときは標準出力が空・道具の無い木は 0", () => {
     const dir = mkdtempSync(join(ROOT, ".k1379-wait-"));
     try {
       mkdirSync(join(dir, "apps/web/tests/k"), { recursive: true });
@@ -316,5 +294,26 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+  it("K1379-WT-010 作りもの：route の手当ての本体の中の文・手当てに渡す関数（afterWrite）や答えを組む関数の中の文・page.evaluate／localStorage／画面の字／DB の返りを読む関数（sentSpecs・readVals・copyOf など）の呼びとその返りを入れた名前は、作り物の口の記録の読みとして当てない（緑）。同じ記録を手当ての外で読む形は当てる（赤）", () => {
+    const green = [
+      // 手当ての中の文（答えを組む側）・口を作り物にする関数に渡す手当て（afterWrite）の中の文
+      'await page.route("**/b", async (route) => {\n    const r = mk.calls.find((c) => c.op === "x");\n    await route.fulfill({ json: r });\n  });',
+      'const mockX = async (p: Page, o: { afterWrite?: () => void }) => {\n    await p.route("**/c", async (r) => {\n      o.afterWrite?.();\n      await r.fulfill({});\n    });\n  };\n  await mockX(page, {\n    afterWrite: () => {\n      const n = mk.calls.at(-1);\n      expect(n).toBeTruthy();\n    },\n  });',
+      // 記録でない返り：page.evaluate・localStorage を読む関数・画面の字を読む関数の返りの下の名前
+      "const v = await page.evaluate(() => ({ calls: 1 }));\n  expect(v.calls).toBe(1);",
+      'const copyOf = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem("k") ?? "{}"));\n  const c = await copyOf(page);\n  expect(c.calls).toBe(1);',
+      'const sent = async (p: Page) => JSON.parse((await p.getByRole("status").textContent()) ?? "{}");\n  expect((await sent(page)).calls).toEqual([1]);',
+      'const admin = async (sql: string) => (await pg.query(sql)).rows;\n  const ids = await admin("select 1");\n  expect(ids.calls).toEqual([1]);',
+    ];
+    const red = [
+      // 手当ての外（試験の本文）で同じ記録を読む・答えを組む関数でない読む関数の呼び
+      'await page.route("**/b", async (route) => {\n    await route.fulfill({ json: {} });\n  });\n  expect(mk.calls.find((c) => c.op === "x")).toBeTruthy();',
+      'const mockX = async (p: Page, o: { afterWrite?: () => void }) => {\n    await p.route("**/c", async (r) => {\n      o.afterWrite?.();\n      await r.fulfill({});\n    });\n  };\n  await mockX(page, {});\n  expect(mk.calls.at(-1)).toBeTruthy();',
+      "const v = await page.evaluate(() => ({ calls: 1 }));\n  expect(mk.calls).toHaveLength(v.calls);",
+      "expect(saves(mk)).toHaveLength(1);",
+    ];
+    for (const s of green) expect(readNow(inTest(s)), s).toEqual([]);
+    for (const s of red) expect(readNow(inTest(s)), s).toHaveLength(1);
   });
 });
