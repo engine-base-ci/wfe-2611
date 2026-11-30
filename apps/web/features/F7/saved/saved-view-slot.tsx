@@ -3,6 +3,7 @@
 //   読みは外枠の口 getShell の答えの saved_views（外枠と同じ問い合わせ・口を増やさない）。無い・読めない形なら何も出さない。
 //   保存した条件を持つグループごとに、グループ名の小さな見出しと並びを出す（グループの行は外枠の 1 つだけ・bare）。
 //   押すと、列と行の高さを端末の覚えに書いてから一覧へ移る。今の URL と同じ条件に aria-current
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { notify } from "@/components/k";
 import { scopeTone } from "@/features/F4/create-ticket/ticket-shell";
@@ -30,6 +31,13 @@ export function SavedViewSlot({ enabled }: SavedViewSlotProps): ReactNode {
   const mounted = useAfterMount();
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [acting, setActing] = useState<Acting>(null);
+  // 外枠は道が替わっても残る（K-1341）。道が替わったら名前を直す・消すの小窓を閉じ、［…］の箱は作り直して閉じる（道の問い合わせだけの違いでは閉じない）
+  const path = usePathname();
+  const [openedAt, setOpenedAt] = useState(path);
+  if (openedAt !== path) {
+    setOpenedAt(path);
+    setActing(null);
+  }
 
   // 読めない中身で開いて移ってきたら、1 回だけお知らせ
   useEffect(() => {
@@ -53,7 +61,7 @@ export function SavedViewSlot({ enabled }: SavedViewSlotProps): ReactNode {
     <>
       {byGroup.map(({ group, views: list }) => (
         <SavedViewNav
-          key={group.id}
+          key={`${group.id}:${path}`}
           bare
           group={{
             code: group.ticket_prefix || group.name.slice(0, 1),

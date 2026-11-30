@@ -5,7 +5,7 @@
 //   PC の状態は頭の答え（pc.state）を外枠に渡す（外枠に PC の一覧を読ませない・二重に読まない）
 import { useEffect, type ReactNode } from "react";
 import { PageBody } from "@/components/k";
-import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { getToken } from "@/lib/api/client";
 import { RoomHead, type RoomTab } from "./head";
 import { jstDate, roomName, roomSub, roomSubShort } from "./room-words";
@@ -31,7 +31,7 @@ export function RoomFrame({ tab, mobileChat = false, children }: RoomFrameProps)
   const data = me.isSuccess ? me.data : undefined;
   const name = roomName(data);
   return (
-    <TicketShell
+    <ShellFrame
       screen={tab === "talk" ? "clone-chat" : "ai-activity"}
       crumbs={[{ label: name }, { label: TAB_LABEL[tab] }]}
       bridgeConnected={data ? data.pc.state === "live" : null}
@@ -49,6 +49,6 @@ export function RoomFrame({ tab, mobileChat = false, children }: RoomFrameProps)
         />
         <div className="k-room-body">{children}</div>
       </PageBody>
-    </TicketShell>
+    </ShellFrame>
   );
 }

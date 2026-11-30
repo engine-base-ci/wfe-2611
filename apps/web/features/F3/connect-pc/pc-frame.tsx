@@ -3,7 +3,7 @@
 //   5 つの戻りがどれもこの部品を根にする（ConnectPc の中で宣言すると描き直すたびに外枠ごと作り直され、外枠の口を何回も呼ぶ）
 import type { ReactNode } from "react";
 import { MeSub } from "@/components/k";
-import { TicketShell } from "@/features/F4/create-ticket/ticket-shell";
+import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 
 export function PcFrame({
   back,
@@ -15,7 +15,7 @@ export function PcFrame({
   children: ReactNode;
 }) {
   return (
-    <TicketShell
+    <ShellFrame
       screen="bridge-setup"
       crumbs={[{ label: "自分の設定", disabled: true }, { label: "PC と使った量" }]}
       bridgeConnected={bridgeConnected}
@@ -35,6 +35,6 @@ export function PcFrame({
           {children}
         </section>
       </div>
-    </TicketShell>
+    </ShellFrame>
   );
 }

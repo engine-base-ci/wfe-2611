@@ -20,6 +20,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { BUILT_ROUTES } from "@/lib/built-routes";
 import type { RoleId } from "@/lib/nav";
 import type { Theme } from "@/lib/theme";
@@ -255,6 +256,13 @@ function SlotMenu({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  // 外枠は道が替わっても残る（K-1341）。押す・戻る・進むのどれで移っても箱を閉じる（描きの中で合わせる）
+  const path = usePathname();
+  const [openedAt, setOpenedAt] = useState(path);
+  if (openedAt !== path) {
+    setOpenedAt(path);
+    setOpen(false);
+  }
   return (
     <M.Root open={open} onOpenChange={setOpen}>
       <M.Trigger render={trigger} nativeButton={trigger.type === "button"} aria-label={label}>
@@ -298,6 +306,7 @@ function MeMenu({
   onSignOut?: (() => void) | undefined;
   slot?: ReactNode;
 }) {
+  const path = usePathname();
   const face = (
     <>
       <span className="k-avatar" aria-hidden="true">
@@ -313,7 +322,8 @@ function MeMenu({
       </SlotMenu>
     );
   return (
-    <M.Root>
+    // 開き閉じを持たない既定の箱：道が替わったら作り直して閉じる（K-1341）
+    <M.Root key={path}>
       <M.Trigger className="k-me" aria-label="自分のメニュー">
         {face}
       </M.Trigger>
@@ -374,6 +384,24 @@ export function Shell(p: ShellProps) {
   const [sheet, setSheet] = useState(false);
   // スマホの帯：探すの虫眼鏡を押すと、帯の幅いっぱいに探す欄が開く
   const [searching, setSearching] = useState(p.defaultSearching === true);
+  // 外枠は道が替わっても残る（根の ShellHost・K-1341）。開いて移る物（狭い幅の引き出し・帯の探す欄）は、項目ごとでなく
+  //   ここ 1 か所で、どの移り方でも道が替わったら閉じる（描きの中で合わせる）。左のバーの畳み・右のパネルは残すのが狙いなので触らない
+  const path = usePathname();
+  const [openedAt, setOpenedAt] = useState(path);
+  if (openedAt !== path) {
+    setOpenedAt(path);
+    setSheet(false);
+    setSearching(false);
+  }
+  // 探す箱（F7）は呼ぶ側の状態なので、替わった後の効果で閉じる（描く中で親の状態を変えない）。最初の描きでは呼ばない
+  const closeSearchSlot = useRef(p.onSearchClose);
+  closeSearchSlot.current = p.onSearchClose;
+  const firstPath = useRef(path);
+  useEffect(() => {
+    if (firstPath.current === path) return;
+    firstPath.current = path;
+    closeSearchSlot.current?.();
+  }, [path]);
   useEffect(() => {
     setRailed(readPref(NAV_KEY) ?? false);
     setPanelOpen(readPref(PANEL_KEY) ?? window.matchMedia("(min-width: 1180px)").matches);
@@ -675,7 +703,15 @@ export function Shell(p: ShellProps) {
         </button>
       </nav>
       {sheet ? (
-        <nav id="k-sheet" aria-label="メニュー（全部）" className="k-sheet">
+        <nav
+          id="k-sheet"
+          aria-label="メニュー（全部）"
+          className="k-sheet"
+          onClick={(e) => {
+            // 中の行き先を押したら、道が同じでも閉じる（運営の引き出し K-1340 と同じ閉じ方）
+            if ((e.target as Element).closest("a[href]")) setSheet(false);
+          }}
+        >
           {sidebar(true)}
         </nav>
       ) : null}
