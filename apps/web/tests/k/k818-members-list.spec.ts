@@ -217,9 +217,9 @@ test("K818-UI-007 役割を変える：鈴木をマネージャーに → update
   await roleBtn(page, "営業", "鈴木 一郎").click();
   await pick(page, /マネージャー/);
   await expect(toast(page)).toContainText("鈴木 一郎の役割を マネージャー にしました");
-  expect(mk.of("role")).toHaveLength(1);
-  expect(mk.last("role")!.id).toBe(ID.suzuki);
-  expect(mk.last("role")!.body).toEqual({ role_key: "manager", scope_id: ID.EG });
+  await expect.poll(() => mk.of("role")).toHaveLength(1);
+  await expect.poll(() => mk.last("role")?.id).toBe(ID.suzuki);
+  await expect.poll(() => mk.last("role")?.body).toEqual({ role_key: "manager", scope_id: ID.EG });
   await expect.poll(() => mk.count("members")).toBe(2);
 });
 
@@ -231,12 +231,12 @@ test("K818-UI-008 管理者にする：体は { role_key: admin }（scope_id を
   await roleBtn(page, "営業", "鈴木 一郎").click();
   await pick(page, /管理者/);
   await expect(toast(page)).toContainText("管理者 にしました");
-  expect(mk.last("role")!.body).toEqual({ role_key: "admin" });
+  await expect.poll(() => mk.last("role")?.body).toEqual({ role_key: "admin" });
   mk.w.groups[0]!.members[2]!.role = "admin";
   await page.reload();
   await roleBtn(page, "営業", "鈴木 一郎").click();
   await pick(page, /メンバー/);
-  expect(mk.last("role")!.body).toEqual({ role_key: "member", scope_id: ID.EG });
+  await expect.poll(() => mk.last("role")?.body).toEqual({ role_key: "member", scope_id: ID.EG });
 });
 
 test("K818-UI-009 いまと同じ役割を選ぶ：口を呼ばない・メニューは閉じる", async ({ page }) => {
@@ -259,7 +259,7 @@ test("K818-UI-010 兼ねる側の行で役割を変える（D-154.15）：田中
   await roleBtn(page, "経理", "田中 美咲").click();
   await pick(page, /マネージャー/);
   await expect(roleBtn(page, "経理", "田中 美咲")).toContainText("マネージャー");
-  expect(mk.last("role")!.body).toEqual({ role_key: "manager", scope_id: ID.KR });
+  await expect.poll(() => mk.last("role")?.body).toEqual({ role_key: "manager", scope_id: ID.KR });
   await expect(roleBtn(page, "営業", "田中 美咲")).toContainText("メンバー");
 });
 
@@ -277,10 +277,12 @@ test("K818-UI-011 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await passStepUp(page);
   await expect(toast(page)).toContainText("マネージャー にしました");
   await expect.poll(() => mk.count("stepUp")).toBe(1);
-  expect(mk.of("role").map((c) => c.body)).toEqual([
-    { role_key: "manager", scope_id: ID.EG },
-    { role_key: "manager", scope_id: ID.EG },
-  ]);
+  await expect
+    .poll(() => mk.of("role").map((c) => c.body))
+    .toEqual([
+      { role_key: "manager", scope_id: ID.EG },
+      { role_key: "manager", scope_id: ID.EG },
+    ]);
 });
 
 test("K818-UI-012 取り直しを「やめる」：stepUp 0 回・updateMemberRole のやり直し 0 回・役割は前のまま・知らせは出ない", async ({

@@ -114,8 +114,8 @@ test("K809-UI-003 送り直す（メールが届いた）：口は POST /invitat
   await resendBtn(page).click();
   await expect(box(page)).toContainText(`${MAIL} に招待を送り直しました。7 日のあいだ入れます`);
   await expect(invited(page).getByRole("status")).toContainText("送り直しました ・ あと 7 日");
-  expect(mk.of("resend")).toHaveLength(1);
-  expect(mk.last("resend")!.id).toBe(ID.kimura);
+  await expect.poll(() => mk.of("resend")).toHaveLength(1);
+  await expect.poll(() => mk.last("resend")?.id).toBe(ID.kimura);
   expect(mk.last("resend")!.body).toBeNull();
   await expect.poll(() => mk.count("members")).toBe(2);
 });
@@ -209,8 +209,8 @@ test("K809-UI-010 取り消す：DELETE /invitations/<id> を 1 回・確かめ�
   await revokeDlg(page).getByRole("button", { name: "招待を取り消す", exact: true }).click();
   await expect(toast(page)).toContainText(`${MAIL} への招待を取り消しました`);
   await expect(invited(page)).toHaveCount(0);
-  expect(mk.of("revoke")).toHaveLength(1);
-  expect(mk.last("revoke")!.id).toBe(ID.kimura);
+  await expect.poll(() => mk.of("revoke")).toHaveLength(1);
+  await expect.poll(() => mk.last("revoke")?.id).toBe(ID.kimura);
   await expect.poll(() => mk.count("members")).toBe(2);
 });
 
@@ -271,7 +271,7 @@ test("K809-UI-013 「＋ このグループに招く」：押すと招く小窓�
     await d.getByRole("button", { name: "足す", exact: true }).click();
     await d.getByRole("button", { name: /招く$/ }).click();
     await expect(d).toHaveCount(0);
-    expect(mk.last("invite")!.body).toMatchObject({ scope_id: id, emails: ["a@engine-base.example"] });
+    await expect.poll(() => mk.last("invite")?.body).toMatchObject({ scope_id: id, emails: ["a@engine-base.example"] });
   }
   await expect.poll(() => mk.count("invite")).toBe(3);
 });

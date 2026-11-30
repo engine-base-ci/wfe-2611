@@ -155,9 +155,9 @@ test("K820-UI-004 移す：受託開発を選んで「本人確認して移す�
   await moveDlg(page).getByRole("button", { name: "本人確認して移す", exact: true }).click();
   await expect(toast(page)).toContainText("鈴木 一郎 を 受託開発 に移しました");
   await expect(moveDlg(page)).toHaveCount(0);
-  expect(mk.of("groups")).toHaveLength(1);
-  expect(mk.last("groups")!.id).toBe(ID.suzuki);
-  expect(mk.last("groups")!.body).toEqual({ primary_scope_id: ID.JD });
+  await expect.poll(() => mk.of("groups")).toHaveLength(1);
+  await expect.poll(() => mk.last("groups")?.id).toBe(ID.suzuki);
+  await expect.poll(() => mk.last("groups")?.body).toEqual({ primary_scope_id: ID.JD });
   await expect(groupsCard(page)).toContainText("受託開発");
 });
 
@@ -181,7 +181,9 @@ test("K820-UI-005 本人確認の取り直し：403 STEP_UP_REQUIRED で取り�
   await passStepUp(page);
   await expect(toast(page)).toBeVisible();
   await expect.poll(() => mk.count("stepUp")).toBe(1);
-  expect(mk.of("groups").map((c) => c.body)).toEqual([{ primary_scope_id: ID.JD }, { primary_scope_id: ID.JD }]);
+  await expect
+    .poll(() => mk.of("groups").map((c) => c.body))
+    .toEqual([{ primary_scope_id: ID.JD }, { primary_scope_id: ID.JD }]);
 });
 
 // ---------------------------------------------------------------- 兼ねる
@@ -217,14 +219,14 @@ test("K820-UI-007 足す・外す：経理を足して保存 → 体は { add_sc
   await pick(page, d.getByRole("combobox", { name: "足すグループ", exact: true }), "経理");
   await d.getByRole("button", { name: "本人確認して保存する", exact: true }).click();
   await expect(toast(page)).toContainText("鈴木 一郎 の兼ねるグループを直しました");
-  expect(mk.last("groups")!.body).toEqual({ add_scope_ids: [ID.KR] });
+  await expect.poll(() => mk.last("groups")?.body).toEqual({ add_scope_ids: [ID.KR] });
   await expect(groupsCard(page)).toContainText("経理");
   await alsoBtn(page).click();
   d = alsoDlg(page);
   await d.getByRole("button", { name: "経理を外す", exact: true }).click();
   await d.getByRole("button", { name: "本人確認して保存する", exact: true }).click();
   await expect(d).toHaveCount(0);
-  expect(mk.last("groups")!.body).toEqual({ remove_scope_ids: [ID.KR] });
+  await expect.poll(() => mk.last("groups")?.body).toEqual({ remove_scope_ids: [ID.KR] });
   await alsoBtn(page).click();
   await pick(page, d.getByRole("combobox", { name: "足すグループ", exact: true }), "受託開発");
   await d.getByRole("button", { name: "本人確認して保存する", exact: true }).click();

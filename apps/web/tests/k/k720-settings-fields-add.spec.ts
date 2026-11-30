@@ -175,14 +175,15 @@ test("K720-UI-005 足す（1 行の型）：名前だけ入れて「足す」→
   await goBtn(d).click();
   await expect(page.locator(DLG)).toHaveCount(0);
   await expect.poll(() => mk.count("createField")).toBe(1);
-  const c = mk.last("createField")!;
-  expect(c.body).toEqual({
-    name: "取引先の区分",
-    field_type: "short_text",
-    kind_ids: kindsTaka().map((k) => k.id),
-    required: false,
-  });
-  expect(c.key).toBeTruthy();
+  await expect
+    .poll(() => mk.last("createField")?.body)
+    .toEqual({
+      name: "取引先の区分",
+      field_type: "short_text",
+      kind_ids: kindsTaka().map((k) => k.id),
+      required: false,
+    });
+  await expect.poll(() => mk.last("createField")?.key).toBeTruthy();
 });
 
 test("K720-UI-006 足す（1 つ選ぶ・必須・説明・種別を絞る）：体は選ぶ物を並びの順に名前だけ（id なし）・必須 true・説明・選んだ種別だけを全部の並びの順で送る", async ({
@@ -202,14 +203,16 @@ test("K720-UI-006 足す（1 つ選ぶ・必須・説明・種別を絞る）：
     await ks.getByRole("checkbox", { name: k, exact: true }).uncheck();
   await goBtn(d).click();
   await expect(page.locator(DLG)).toHaveCount(0);
-  expect(mk.last("createField")?.body).toEqual({
-    name: "取引先の区分",
-    field_type: "select",
-    kind_ids: [K_BILL, K_ASK],
-    required: true,
-    description: "営業が見立てを選びます",
-    options: [{ name: "既存" }, { name: "新規" }],
-  });
+  await expect
+    .poll(() => mk.last("createField")?.body)
+    .toEqual({
+      name: "取引先の区分",
+      field_type: "select",
+      kind_ids: [K_BILL, K_ASK],
+      required: true,
+      description: "営業が見立てを選びます",
+      options: [{ name: "既存" }, { name: "新規" }],
+    });
 });
 
 test("K720-UI-007 足したあと：小窓が閉じ・お知らせ「項目「取引先の区分」を足しました」（仮）・項目を読み直して（口 2 回・種別は読み直さない）新しい項目が一覧に出て選ばれ（?id=）、右の欄に出る", async ({
@@ -226,7 +229,7 @@ test("K720-UI-007 足したあと：小窓が閉じ・お知らせ「項目「�
   await expect(page.getByRole("button", { name: "保存する", exact: true })).toBeDisabled();
   await expect.poll(() => mk.count("fields")).toBe(2);
   await expect.poll(() => mk.count("kinds")).toBe(1);
-  expect(mk.fields.some((f) => f.id === F_NEW)).toBe(true);
+  await expect.poll(() => mk.fields.some((f) => f.id === F_NEW)).toBe(true);
 });
 
 test("K720-UI-008 入力の確かめ（JS が先に働く・口を呼ばない）：名前が空・41 字・選ぶ物が空の名前・同じ名前・種別が 0 の文がその欄の下に出る（aria-invalid）・直すと消える・小窓は閉じない", async ({
@@ -307,7 +310,7 @@ test("K720-UI-011 口が 404（開いている間に種別が消された）：�
   await goBtn(d).click();
   await expect(page.locator(DLG)).toHaveCount(0);
   await expect.poll(() => mk.count("createField")).toBe(2);
-  expect(mk.last("createField")?.body["kind_ids"]).toEqual([K_TASK, K_BILL, K_ASK, K_BUG]);
+  await expect.poll(() => mk.last("createField")?.body["kind_ids"]).toEqual([K_TASK, K_BILL, K_ASK, K_BUG]);
 });
 
 for (const [name, reply, code] of [
@@ -444,7 +447,7 @@ test("K720-UI-019 「消す」：口 1 回（DELETE /ticket-fields/<id>）・小
   await delDlg(page, "PJコード").getByRole("button", { name: "消す", exact: true }).click();
   await expect(page.locator(TOAST)).toContainText("項目「PJコード」を消しました");
   await expect.poll(() => mk.count("deleteField")).toBe(1);
-  expect(mk.last("deleteField")?.id).toBe(F_PJ);
+  await expect.poll(() => mk.last("deleteField")?.id).toBe(F_PJ);
   await expect.poll(() => mk.count("fields")).toBe(2);
   await expect(page.locator(LIST).getByRole("link")).toHaveCount(4);
   await expect(page.locator(LIST).getByRole("link", { name: /^PJコード/ })).toHaveCount(0);
@@ -524,7 +527,7 @@ test("K720-UI-023 項目・種別の名前に HTML が入っていても、足�
   await expect(kindsOf(page, d).getByText("<i>タスク</i>", { exact: true })).toBeVisible();
   await nameOf(d).fill("<b>太字</b>");
   await goBtn(d).click();
-  expect(mk.last("createField")?.body["name"]).toBe("<b>太字</b>");
+  await expect.poll(() => mk.last("createField")?.body["name"]).toBe("<b>太字</b>");
   expect(await page.evaluate(() => (window as unknown as { __x?: number }).__x)).toBeUndefined();
   expect(await page.locator("form img, .k-dialog img").count()).toBe(0);
 });

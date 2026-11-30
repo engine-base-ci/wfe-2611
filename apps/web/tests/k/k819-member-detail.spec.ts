@@ -117,7 +117,7 @@ test("K819-UI-002 /members/<id> を直に開くと getMember を 1 回・その�
   await openAt(page, owner.token, PATH);
   await expect(page.locator(SEC).getByRole("heading", { level: 1, name: "鈴木 一郎", exact: true })).toBeVisible();
   await expect.poll(() => mk.count("getMember")).toBe(1);
-  expect(mk.last("getMember")!.id).toBe(ID.suzuki);
+  await expect.poll(() => mk.last("getMember")?.id).toBe(ID.suzuki);
   await expect(page.getByRole("link", { name: "メンバー", exact: true }).first()).toBeVisible();
   await expect(page.getByText("鈴木 一郎", { exact: true }).first()).toBeVisible();
 });

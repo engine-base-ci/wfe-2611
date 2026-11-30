@@ -148,9 +148,9 @@ test("K821-UI-003 止める：POST /members/<id>/suspend を体 {} で 1 回・�
   await go(stopDlg(page), "本人確認して止める").click();
   await expect(toast(page)).toContainText("鈴木 一郎 を一時的に止めました");
   await expect(stopDlg(page)).toHaveCount(0);
-  expect(mk.of("suspend")).toHaveLength(1);
-  expect(mk.last("suspend")!.id).toBe(ID.suzuki);
-  expect(mk.last("suspend")!.body).toEqual({});
+  await expect.poll(() => mk.of("suspend")).toHaveLength(1);
+  await expect.poll(() => mk.last("suspend")?.id).toBe(ID.suzuki);
+  await expect.poll(() => mk.last("suspend")?.body).toEqual({});
   await expect(page.locator(".k-band")).toContainText("一時的に止まっています");
   await expect(stopBtn(page)).toHaveCount(0);
   await expect(backBtn(page)).toBeVisible();
@@ -263,8 +263,8 @@ test("K821-UI-008 戻す：帯の「戻す」で確かめ「山口 健 さんを
   }));
   await go(backDlg(page), "本人確認して戻す").click();
   await expect(toast(page)).toContainText("山口 健 を戻しました");
-  expect(mk.last("resume")!.id).toBe(ID.yamaguchi);
-  expect(mk.last("resume")!.body).toEqual({});
+  await expect.poll(() => mk.last("resume")?.id).toBe(ID.yamaguchi);
+  await expect.poll(() => mk.last("resume")?.body).toEqual({});
   await expect(page.locator(".k-band")).toHaveCount(0);
   await expect(stopBtn(page)).toBeVisible();
   mk.set("getMember", () => ({ status: 200, body: detailBody(SUSP) }));

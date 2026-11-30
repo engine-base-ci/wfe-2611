@@ -112,7 +112,7 @@ test.describe("K-1317 運営の人の本人確認の取り直しはいつもパ�
     await expect(s.getByRole("alert")).toHaveText(E_AUTH_021);
     await expect(s).toHaveCount(1);
     await expect(s.getByLabel("パスワード", { exact: true })).toHaveCount(0);
-    expect(ups).toBe(1);
+    await expect.poll(() => ups).toBe(1);
     await expect.poll(() => m.bodies.add).toHaveLength(1);
   });
 });

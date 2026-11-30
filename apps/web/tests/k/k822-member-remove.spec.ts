@@ -148,7 +148,7 @@ test("K822-UI-002 「ワークスペースから外す」（直に ?do=remove �
   const mk = await openAs(page);
   await open(page);
   await expect.poll(() => mk.count("preview")).toBe(1);
-  expect(mk.last("preview")!.id).toBe(ID.suzuki);
+  await expect.poll(() => mk.last("preview")?.id).toBe(ID.suzuki);
   await expect(dlg(page)).toContainText("外すと入れなくなり、鈴木のAI も止まる");
   await expect(dlg(page)).toContainText("担当しているチケット 4 件の引き継ぎ先");
   await expect(dlg(page).locator(".k-f10d-ticket")).toHaveCount(4);
@@ -190,9 +190,9 @@ test("K822-UI-004 全部を同じ人に：高本を選んで「本人確認し�
   await pick(page, allSel(page), "高本 聖斗");
   await goBtn(page).click();
   await expectArrived(page, /\/members$/);
-  expect(mk.of("remove")).toHaveLength(1);
-  expect(mk.last("remove")!.id).toBe(ID.suzuki);
-  expect(mk.last("remove")!.body).toEqual({ transfer_to_member_id: ID.takamoto });
+  await expect.poll(() => mk.of("remove")).toHaveLength(1);
+  await expect.poll(() => mk.last("remove")?.id).toBe(ID.suzuki);
+  await expect.poll(() => mk.last("remove")?.body).toEqual({ transfer_to_member_id: ID.takamoto });
 });
 
 test("K822-UI-005 1 件ずつ決める：4 行それぞれに引き継ぎ先の選び（既定は全部の選び）・EG-129 を田中・EG-131 を高本にして外す → 体は { transfers: [{ticket_id, to_member_id} × 4] }（transfer_to_member_id は送らない）。全部を同じ人に戻すと選びが全部の選びに揃う", async ({
@@ -207,14 +207,16 @@ test("K822-UI-005 1 件ずつ決める：4 行それぞれに引き継ぎ先の�
   await pick(page, dlg(page).getByRole("combobox", { name: "EG-131 の引き継ぎ先", exact: true }), "高本 聖斗");
   await goBtn(page).click();
   await expectArrived(page, /\/members$/);
-  expect(mk.last("remove")!.body).toEqual({
-    transfers: [
-      { ticket_id: T.a, to_member_id: ID.sato },
-      { ticket_id: T.b, to_member_id: ID.tanaka },
-      { ticket_id: T.c, to_member_id: ID.takamoto },
-      { ticket_id: T.d, to_member_id: ID.sato },
-    ],
-  });
+  await expect
+    .poll(() => mk.last("remove")?.body)
+    .toEqual({
+      transfers: [
+        { ticket_id: T.a, to_member_id: ID.sato },
+        { ticket_id: T.b, to_member_id: ID.tanaka },
+        { ticket_id: T.c, to_member_id: ID.takamoto },
+        { ticket_id: T.d, to_member_id: ID.sato },
+      ],
+    });
 });
 
 test("K822-UI-006 担当が 0 件：「担当しているチケットはありません。引き継ぎは要りません」・引き継ぎの区画は出ない・体は {}。外すと /members に戻る", async ({
@@ -227,7 +229,7 @@ test("K822-UI-006 担当が 0 件：「担当しているチケットはあり�
   await expect(dlg(page).getByRole("combobox", { name: "全部の引き継ぎ先", exact: true })).toHaveCount(0);
   await goBtn(page).click();
   await expectArrived(page, /\/members$/);
-  expect(mk.last("remove")!.body).toEqual({});
+  await expect.poll(() => mk.last("remove")?.body).toEqual({});
 });
 
 test("K822-UI-007 渡し中：下見の tickets で渡し中のチケット（EG-119）に注意の箱「渡し中の EG-119 は、外す前に取り消される（佐藤 花子 さんへの渡しは成り立っていない）」。渡し中が無ければ箱は出ない", async ({
@@ -265,7 +267,7 @@ test("K822-UI-008 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await expect.poll(() => mk.count("stepUp")).toBe(1);
   await expect.poll(() => mk.count("remove")).toBe(2);
   await expect.poll(() => mk.count("preview")).toBe(1);
-  expect(mk.of("remove")[0]!.body).toEqual(mk.of("remove")[1]!.body);
+  await expect.poll(() => mk.of("remove")[0]?.body).toEqual(mk.of("remove")[1]!.body);
 });
 
 test("K822-UI-009 外せた：/members に移り、知らせ「鈴木 一郎 さんを外しました。担当のチケット 4 件は 佐藤 花子 さんに移りました。30 日のあいだは、同じメールで招き直すと戻せます」・並びを読み直す。外した人は営業の行から消える", async ({
