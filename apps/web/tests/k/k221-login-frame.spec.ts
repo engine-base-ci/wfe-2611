@@ -22,6 +22,7 @@ import {
   type FidelityPair,
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -206,7 +207,7 @@ test("K221-UI-004 主「パスキーで入る」：見えていて紺・高さ 4
   expect(await pk.getAttribute("aria-disabled")).toBeNull();
   await pk.click();
   await expect.poll(() => getCalls(page)).toBe(1);
-  expect(m.passkeyOptions).toBe(1);
+  await expect.poll(() => m.passkeyOptions).toBe(1);
   expect(m.signIns).toHaveLength(0);
   expect(m.other).toEqual([]);
   const pkBox = (await pk.boundingBox())!;
@@ -228,9 +229,9 @@ test("K221-UI-005 パスキーの説明と区切り：「スマホで QR を読�
   expect(await qr.getAttribute("aria-disabled")).toBeNull();
   await qr.click();
   await expect.poll(() => getCalls(page)).toBe(1);
-  expect(m.passkeyOptions).toBe(1);
+  await expect.poll(() => m.passkeyOptions).toBe(1);
   await expect(page.locator(".k-auth-qr")).toHaveCount(0);
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   await expect(page.locator(`${BOX} h1`)).toHaveText("ログイン");
   const sep = page.locator(BOX).getByText("またはメールとパスワード", { exact: true });
   await expect(sep).toBeVisible();
@@ -290,7 +291,7 @@ test("K221-UI-008 下のリンク：「パスワードを忘れた」は /passwo
   await mockAuth(page);
   await open(page);
   await page.locator(BOX).getByRole("link", { name: "パスワードを忘れた" }).click();
-  await expect(page).toHaveURL(/\/password-reset$/);
+  await expectArrived(page, /\/password-reset$/);
   await open(page);
   const lost = page.locator(BOX).getByRole("button", { name: "端末をなくした" });
   await expect(lost).toBeEnabled();
@@ -309,7 +310,7 @@ test("K221-UI-008 下のリンク：「パスワードを忘れた」は /passwo
   expect(await alt.evaluate((e) => getComputedStyle(e).paddingTop)).toBe("12px");
   expect(await alt.evaluate((e) => getComputedStyle(e).fontSize)).toBe("12px");
   await alt.getByRole("link", { name: "アカウントを作る" }).click();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
   await expect(page.getByText("お忘れの方")).toHaveCount(0);
 });
 
@@ -321,8 +322,8 @@ test("K221-UI-009 正しい組で「次へ」：口に打ったメールとパ�
   await mail(page).fill("takamoto@example.com");
   await pass(page).fill("correct-horse-battery-1");
   await nextBtn(page).click();
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
-  expect(m.signIns).toEqual([{ email: "takamoto@example.com", password: "correct-horse-battery-1" }]);
+  await expectArrived(page, new RegExp(`${NEXT}$`));
+  await expect.poll(() => m.signIns).toEqual([{ email: "takamoto@example.com", password: "correct-horse-battery-1" }]);
   expect(await page.evaluate(() => window.localStorage.getItem("kaname.token"))).toBe("tok-k221");
 });
 
@@ -337,7 +338,7 @@ test("K221-UI-010 違うパスワード：口の文（あと 4 回で 15 分ロ�
   await nextBtn(page).click();
   await expect(page.locator(`${BOX} form[data-state='e']`)).toContainText("あと 4 回で 15 分ロックします");
   await expect(page.locator(BOX).getByRole("alert")).toBeVisible();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   expect(await page.evaluate(() => window.localStorage.getItem("kaname.token"))).toBeNull();
 });
 
@@ -350,7 +351,7 @@ test("K221-UI-011 空のまま「次へ」：ブラウザの吹き出しで止�
   expect(await page.locator(`${BOX} form`).evaluate((f) => (f as HTMLFormElement).noValidate)).toBe(true);
   await nextBtn(page).click();
   await expect(page.locator(BOX).getByText("メールアドレスを入れてください")).toBeVisible();
-  expect(m.signIns).toHaveLength(1);
+  await expect.poll(() => m.signIns).toHaveLength(1);
   expect(await mail(page).evaluate((e) => (e as HTMLInputElement).validationMessage)).toBe("");
 });
 
@@ -372,8 +373,8 @@ test("K221-UI-012 送っている間：「次へ」に回る印（.k-spin）と 
   await expect(b.locator(".k-spin")).toBeVisible();
   await expect(b).toBeDisabled();
   await b.evaluate((e) => (e as HTMLButtonElement).click());
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
-  expect(m.signIns).toHaveLength(1);
+  await expectArrived(page, new RegExp(`${NEXT}$`));
+  await expect.poll(() => m.signIns).toHaveLength(1);
 });
 
 test("K221-UI-013 6 けた：h1「確認のコード」・説明 13px・枠が 6 つ（44×52・線 #DDE2E9・角丸 8・20px・700）。autocomplete one-time-code は 1 つめだけ", async ({
@@ -423,9 +424,9 @@ test("K221-UI-014 6 けた：1 つめから 6 つの数字を打つと次の枠�
   await toTwoFactor(page);
   await digit(page, 1).click();
   await page.keyboard.type("482913", { delay: 30 });
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
-  expect(m.verifies).toHaveLength(1);
-  expect(m.verifies[0]).toEqual({ pending: "tf-k221", code: "482913" });
+  await expectArrived(page, new RegExp(`${NEXT}$`));
+  await expect.poll(() => m.verifies).toHaveLength(1);
+  await expect.poll(() => m.verifies[0]).toEqual({ pending: "tf-k221", code: "482913" });
 });
 
 test("K221-UI-015 6 けた：6 けたを貼り付けると 6 つの枠に 1 字ずつ入る。違うコードの口の文は箱の中に出て、枠は空に戻り 1 つめに戻る", async ({
@@ -442,8 +443,8 @@ test("K221-UI-015 6 けた：6 けたを貼り付けると 6 つの枠に 1 字�
     document.activeElement!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true }));
   });
   await expect(page.locator(BOX).getByRole("alert")).toContainText("コードが違います");
-  expect(m.verifies).toHaveLength(1);
-  expect(m.verifies[0]).toMatchObject({ code: "123456" });
+  await expect.poll(() => m.verifies).toHaveLength(1);
+  await expect.poll(() => m.verifies[0]).toMatchObject({ code: "123456" });
   for (let n = 1; n <= 6; n += 1) await expect(digit(page, n)).toHaveValue("");
   await expect(digit(page, 1)).toBeFocused();
 });
@@ -472,8 +473,8 @@ test("K221-UI-017 「認証アプリが使えない」：バックアップコ�
   // 全角の英数字・全角のハイフン・前後の全角の空白を意図して入れる
   await bk.fill("　Ｋ８ｆ２－９Ｘ１ｍ ");
   await page.locator(BOX).getByRole("button", { name: "入る", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
-  expect(m.verifies[0]).toMatchObject({ pending: "tf-k221", backup_code: "K8f2-9X1m" });
+  await expectArrived(page, new RegExp(`${NEXT}$`));
+  await expect.poll(() => m.verifies[0]).toMatchObject({ pending: "tf-k221", backup_code: "K8f2-9X1m" });
   expect(m.verifies[0]).not.toHaveProperty("code");
 });
 
@@ -487,7 +488,7 @@ test("K221-UI-018 「この端末では 30 日間きかない」はキャンバ�
   await expect(page.getByText(/30\s*日間きかない/)).toHaveCount(0);
   await digit(page, 1).click();
   await page.keyboard.type("482913", { delay: 30 });
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  await expectArrived(page, new RegExp(`${NEXT}$`));
   expect(m.verifies[0]).not.toHaveProperty("trust_device");
 });
 
@@ -653,7 +654,7 @@ test("K221-UI-024 ログインしたまま同意し直し（?step=terms）の画
   await page.goto(`/login?step=terms&next=${encodeURIComponent("/tickets")}`);
   // 同意し直しの画面が出きるまで待つ（ログインの画面へ移っていない）
   await expect(page.getByRole("checkbox", { name: "利用規約とプライバシーポリシーに同意します" })).toBeVisible();
-  await expect(page).toHaveURL(/\/login\?step=terms/);
+  await expectArrived(page, /\/login\?step=terms/);
   await expect(page.locator(".k-auth-card, [data-part='auth-box']").first()).toBeVisible();
   await expect(page.locator(`${BOX} [data-act="passkey"]`)).toHaveCount(0);
 });
@@ -678,9 +679,9 @@ test("K221-UI-025 6 けた：空の 3 つめで Backspace を押すと 2 つめ�
   await expect(digit(page, 2)).toHaveValue("");
   expect(await codeVals(page)).toEqual(["4", "", "", "", "", ""]);
   await page.keyboard.type("82913", { delay: 30 });
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
-  expect(m.verifies).toHaveLength(1);
-  expect(m.verifies[0]).toMatchObject({ code: "482913" });
+  await expectArrived(page, new RegExp(`${NEXT}$`));
+  await expect.poll(() => m.verifies).toHaveLength(1);
+  await expect.poll(() => m.verifies[0]).toMatchObject({ code: "482913" });
 });
 
 test("K221-UI-026 6 けた：全角の「４８２９１３」を打つと各枠は半角の 1 字になり、口に 482913 が 1 回届く", async ({
@@ -693,9 +694,9 @@ test("K221-UI-026 6 けた：全角の「４８２９１３」を打つと各枠
   await digit(page, 1).click();
   await page.keyboard.type("４８２９１３", { delay: 30 });
   await expect.poll(() => codeVals(page)).toEqual(["4", "8", "2", "9", "1", "3"]);
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
-  expect(m.verifies).toHaveLength(1);
-  expect(m.verifies[0]).toMatchObject({ code: "482913" });
+  await expectArrived(page, new RegExp(`${NEXT}$`));
+  await expect.poll(() => m.verifies).toHaveLength(1);
+  await expect.poll(() => m.verifies[0]).toMatchObject({ code: "482913" });
 });
 
 test("K221-UI-027 6 けた：日本語の変換中に打っても、確定のたびに半角の 1 字だけが入り（二重に入らない）、482913 が 1 回届く", async ({
@@ -719,9 +720,9 @@ test("K221-UI-027 6 けた：日本語の変換中に打っても、確定のた
     if (i < full.length - 1) await expect(digit(page, i + 2)).toBeFocused();
   }
   await expect.poll(() => codeVals(page)).toEqual(["4", "8", "2", "9", "1", "3"]);
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
-  expect(m.verifies).toHaveLength(1);
-  expect(m.verifies[0]).toMatchObject({ code: "482913" });
+  await expectArrived(page, new RegExp(`${NEXT}$`));
+  await expect.poll(() => m.verifies).toHaveLength(1);
+  await expect.poll(() => m.verifies[0]).toMatchObject({ code: "482913" });
 });
 
 test("K221-UI-028 6 けた：入っている 2 つめをクリックして 7 を打つと 7 に替わって 3 つめへ移る。5 つめから 1・3 を打つと 472913 が 1 回届く", async ({
@@ -740,9 +741,9 @@ test("K221-UI-028 6 けた：入っている 2 つめをクリックして 7 を
   expect(m.verifies).toHaveLength(0);
   await digit(page, 5).click();
   await page.keyboard.type("13", { delay: 30 });
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
-  expect(m.verifies).toHaveLength(1);
-  expect(m.verifies[0]).toMatchObject({ code: "472913" });
+  await expectArrived(page, new RegExp(`${NEXT}$`));
+  await expect.poll(() => m.verifies).toHaveLength(1);
+  await expect.poll(() => m.verifies[0]).toMatchObject({ code: "472913" });
 });
 
 test("K221-UI-029 6 けた：自動入力で 1 つめの枠に 482913 が一度に入ると、6 つの枠に 1 字ずつ配られて 482913 が 1 回届く", async ({
@@ -754,13 +755,13 @@ test("K221-UI-029 6 けた：自動入力で 1 つめの枠に 482913 が一度�
   await toTwoFactor(page);
   await digit(page, 1).fill("482913");
   await expect.poll(() => codeVals(page)).toEqual(["4", "8", "2", "9", "1", "3"]);
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
-  expect(m.verifies).toHaveLength(1);
-  expect(m.verifies[0]).toMatchObject({ code: "482913" });
+  await expectArrived(page, new RegExp(`${NEXT}$`));
+  await expect.poll(() => m.verifies).toHaveLength(1);
+  await expect.poll(() => m.verifies[0]).toMatchObject({ code: "482913" });
 });
 
 /** 画面の側で口を呼んだ回数を数える（網の手前の受け手は画面が答えを受け取る前に数えるので、押した直後の回数は画面の側で見る） */
-async function countCalls(page: Page) {
+async function callWatch(page: Page) {
   await page.addInitScript(() => {
     const w = window as unknown as { __k221: { signIn: number; verify: number } };
     w.__k221 = { signIn: 0, verify: 0 };
@@ -790,7 +791,7 @@ async function holdNext(page: Page): Promise<() => void> {
 test("K221-UI-030 成功の直後（行き先へ移る途中）：「次へ」も「入る」も回る印のまま押せず、もう一度押しても口は 1 回", async ({
   page,
 }) => {
-  const calls = await countCalls(page);
+  const calls = await callWatch(page);
   const release = await holdNext(page);
   try {
     await mockAuth(page);
@@ -807,18 +808,18 @@ test("K221-UI-030 成功の直後（行き先へ移る途中）：「次へ」�
     // 待たずにその時の値を読む（待つ確かめだと、戻した印が一瞬残っている間に通ってしまう）
     expect(await b.getAttribute("aria-busy")).toBe("true");
     expect(await b.isDisabled()).toBe(true);
-    expect(await b.locator(".k-spin").count()).toBe(1);
+    await expect.poll(() => b.locator(".k-spin").count()).toBe(1);
     await b.evaluate((e) => (e as HTMLButtonElement).click());
     await page.locator(`${BOX} form`).evaluate((f) => (f as HTMLFormElement).requestSubmit());
-    expect(await calls("signIn")).toBe(1);
+    await expect.poll(() => calls("signIn")).toBe(1);
   } finally {
     release();
   }
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  await expectArrived(page, new RegExp(`${NEXT}$`));
 
   // 6 けたの確かめが成功した後も同じ
   const page2 = await page.context().newPage();
-  const calls2 = await countCalls(page2);
+  const calls2 = await callWatch(page2);
   const release2 = await holdNext(page2);
   try {
     const m2 = await mockAuth(page2, { twoFactor: true });
@@ -834,15 +835,15 @@ test("K221-UI-030 成功の直後（行き先へ移る途中）：「次へ」�
     const enter = page2.locator(BOX).getByRole("button", { name: "入る", exact: true });
     expect(await enter.getAttribute("aria-busy")).toBe("true");
     expect(await enter.isDisabled()).toBe(true);
-    expect(await enter.locator(".k-spin").count()).toBe(1);
+    await expect.poll(() => enter.locator(".k-spin").count()).toBe(1);
     await enter.evaluate((e) => (e as HTMLButtonElement).click());
     await page2.locator(`${BOX} form`).evaluate((f) => (f as HTMLFormElement).requestSubmit());
-    expect(await calls2("verify")).toBe(1);
+    await expect.poll(() => calls2("verify")).toBe(1);
     await expect(page2.locator(BOX).getByRole("alert")).toHaveCount(0);
   } finally {
     release2();
   }
-  await expect(page2).toHaveURL(new RegExp(`${NEXT}$`));
+  await expectArrived(page2, new RegExp(`${NEXT}$`));
 });
 
 test("K221-UI-031 空のバックアップコードで「入る」：口を呼ばず、箱の中に正本の文（コードを入れてください）が出る", async ({

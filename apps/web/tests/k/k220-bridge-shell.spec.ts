@@ -21,6 +21,7 @@ import {
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
 import { shellData } from "./shell-answer";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -136,7 +137,7 @@ test("K220-UI-002 上の帯のいまの場所：「自分の設定 › PC と使
   expect(await top.getAttribute("href")).toBeNull();
   expect(Number(await top.evaluate((e) => getComputedStyle(e).opacity))).toBeCloseTo(0.55, 2);
   await top.click({ force: true });
-  await expect(page).toHaveURL(/\/setup\/bridge$/);
+  await expectArrived(page, /\/setup\/bridge$/);
 });
 
 test("K220-UI-003 第 2 ナビ：見出し アカウント・分身・ワークスペースごと。項目は プロフィール・ログインと安全・PC と使った量・預けたログイン情報・お知らせ の順で、PC と使った量 が今いる項目（aria-current=page・白い地・600）", async ({
@@ -176,7 +177,7 @@ test("K220-UI-004 第 2 ナビの作った画面：ログインと安全は /mfa
   await expect(subItem(page, "ログインと安全")).toHaveAttribute("href", "/mfa-setup");
   await expect(subItem(page, "預けたログイン情報")).toHaveAttribute("href", "/settings/credentials");
   await subItem(page, "ログインと安全").click();
-  await expect(page).toHaveURL(/\/mfa-setup$/);
+  await expectArrived(page, /\/mfa-setup$/);
 });
 
 test("K220-UI-005 第 2 ナビのまだ無い画面（プロフィール・お知らせ）：出すが押せない（aria-disabled・href なし・薄さ 0.55）。押しても Enter でも移らず、Tab で止まらない", async ({
@@ -199,11 +200,11 @@ test("K220-UI-005 第 2 ナビのまだ無い画面（プロフィール・お�
     expect(await it.getAttribute("href"), name).toBeNull();
     expect(Number(await it.evaluate((e) => getComputedStyle(e).opacity)), name).toBeCloseTo(0.55, 2);
     await it.click({ force: true });
-    await expect(page, name).toHaveURL(/\/setup\/bridge$/);
+    await expectArrived(page, /\/setup\/bridge$/, { message: name });
     expect(await it.getAttribute("tabindex"), name).toBe("-1");
     await it.focus();
     await page.keyboard.press("Enter");
-    await expect(page, name).toHaveURL(/\/setup\/bridge$/);
+    await expectArrived(page, /\/setup\/bridge$/, { message: name });
   }
 });
 
@@ -291,7 +292,7 @@ test("K220-UI-010 外枠の口は 1 画面で 1 回（getShell・K-466）：自�
   await open(page);
   await expect(page.getByRole("navigation", { name: "メニュー", exact: true })).toContainText("PC つながっている");
   await expect.poll(() => m.reads["/api/v1/shell"] ?? 0).toBeGreaterThanOrEqual(1);
-  expect(m.reads["/api/v1/shell"]).toBe(1);
+  await expect.poll(() => m.reads["/api/v1/shell"]).toBe(1);
   expect(m.reads["/api/auth-ext/me"] ?? 0).toBe(0);
   expect(m.reads["/api/v1/approvals/queue"] ?? 0).toBe(0);
 });
@@ -419,7 +420,7 @@ test("K220-UI-016 この画面で PC がつながったら（待っている →
   await expect(nav).not.toContainText("PC つながっている");
   await page.clock.fastForward(6_000);
   await expect(nav).toContainText("PC つながっている");
-  expect(m.reads["/api/v1/shell"]).toBe(1);
+  await expect.poll(() => m.reads["/api/v1/shell"]).toBe(1);
 });
 
 test("K220-UI-017 PC の一覧の口が 403（権限なし）：外枠の中に「この画面を見る権限がありません」が出る（外枠の外に出さない）", async ({

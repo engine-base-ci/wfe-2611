@@ -25,6 +25,7 @@ import {
   table,
   views,
 } from "./list-mock";
+import { expectArrived } from "../_lib/arrive";
 
 /** 押せない項目：区切りの札（Seg）は字を持つ要素に aria-disabled、四角（共通の部品 Checkbox・K-1311）は字の無い input に aria-disabled（字は包む label） */
 const pendingItem = (g: Locator, name: string) =>
@@ -85,7 +86,7 @@ test("K251-UI-003 「一覧」を押すと口に view=all・URL が ?view=all・
   const m = await mockList(page);
   await open(page);
   await views(page).getByRole("link", { name: "一覧" }).click();
-  await expect(page).toHaveURL(/\/tickets\?view=all$/);
+  await expectArrived(page, /\/tickets\?view=all$/);
   await expect(views(page).getByRole("link", { name: "一覧" })).toHaveAttribute("aria-current", "page");
   await expect.poll(() => m.listCalls.at(-1)?.get("view")).toBe("all");
   await page.reload();
@@ -178,7 +179,7 @@ test("K251-UI-008 もっと見る：50 件 → 押すと 51 件・次が無け�
   await more.dblclick();
   await expect(rowsOf(page)).toHaveCount(51);
   await expect(more).toHaveCount(0);
-  expect(m.listCalls.filter((q) => q.get("cursor") === "c1")).toHaveLength(1);
+  await expect.poll(() => m.listCalls.filter((q) => q.get("cursor") === "c1")).toHaveLength(1);
 });
 
 test("K251-UI-009 もっと見るが失敗：読んだ 50 件は残り「もう一度」。押すと次の分が足される", async ({ page }) => {
@@ -217,7 +218,7 @@ test("K251-UI-010 0 件・書ける人（はじめて）：あいさつは名前
     await expect(empty.getByText(t), t).toHaveCount(1);
   await expect(page.locator("main").getByRole("button", { name: "＋ チケットを作る" })).toHaveCount(1);
   await create.click();
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
 });
 
 test("K251-UI-011 0 件・閲覧のみの人：空の箱に作るボタンが無い", async ({ page }) => {
@@ -309,7 +310,7 @@ test("K251-UI-015 もっと見るでログインが切れた（401）：共通�
   await open(page);
   await expect(rowsOf(page)).toHaveCount(50);
   await page.getByRole("button", { name: "もっと見る" }).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Ftickets$/);
+  await expectArrived(page, /\/login\?next=%2Ftickets$/);
 });
 
 test("K251-UI-016 題名に HTML とスクリプト：文字として出し、要素は増えない", async ({ page }) => {
@@ -337,7 +338,7 @@ test("K251-UI-017 作った後に画面の中を移って一覧へ戻ると、�
     .getByRole("navigation", { name: "メニュー", exact: true })
     .getByRole("link", { name: "チケット", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
   await expect(table(page)).toContainText("作った 1 件");
 });
 
@@ -402,10 +403,10 @@ test("K251-UI-020 はじめにやること（0 件の画面の右の列）：見
   await expect(box).not.toContainText("付けました");
   await expect(pk.getByRole("link")).toHaveCount(0);
   await box.getByRole("link", { name: "つなぐ" }).click();
-  await expect(page).toHaveURL(/\/setup\/bridge$/);
+  await expectArrived(page, /\/setup\/bridge$/);
   await page.goBack();
   await box.getByRole("link", { name: "預ける" }).click();
-  await expect(page).toHaveURL(/\/settings\/credentials$/);
+  await expectArrived(page, /\/settings\/credentials$/);
 });
 
 for (const id of ["tickets-first", "tickets-main"] as const) {
@@ -695,7 +696,7 @@ test("K251-UI-031 自分に関わるものは期限で区切る：見出しの�
   expect(order3).toEqual(["overdue", "EG-101", "EG-108", "today", "EG-102", "EG-103", "week", "EG-104"]);
   // 一覧（全部）は区切らない
   await views(p2).getByRole("link", { name: "一覧" }).click();
-  await expect(p2).toHaveURL(/\/tickets\?view=all$/);
+  await expectArrived(p2, /\/tickets\?view=all$/);
   await expect(rowsOf(p2)).toHaveCount(6);
   await expect(p2.locator("tbody tr[data-section]")).toHaveCount(0);
 });
@@ -824,11 +825,11 @@ for (const check of ["empty", "fail"] as const) {
     hold.open();
     await expect(page.getByText("自分に関わるチケットはありません")).toBeVisible();
     await page.waitForLoadState("networkidle");
-    const probes = m.listCalls.filter((q) => q.get("view") === "all");
-    expect(probes).toHaveLength(1);
-    expect(probes[0]!.get("limit")).toBe("1");
+    await expect.poll(() => m.listCalls.filter((q) => q.get("view") === "all")).toHaveLength(1);
+    await expect.poll(() => m.listCalls.filter((q) => q.get("view") === "all")[0]?.get("limit")).toBe("1");
+
     // はじめにやることの口は一覧の答えを待たずに最初に 1 回呼ぶ（K-235・段を 1 にする）。箱を出さないことは下で見る
-    expect(setupCalls).toBe(1);
+    await expect.poll(() => setupCalls).toBe(1);
     await expect(table(page).getByRole("columnheader")).toHaveText(COLUMNS);
     await expect(rowsOf(page)).toHaveCount(0);
     await expect(page.locator('[aria-label="数の札"]')).toBeVisible();
@@ -862,9 +863,9 @@ test("K251-UI-039 一覧（?view=all）を直に開いて 0 件：会社に 0 �
   await expect(page.getByText("ようこそ、高本さん")).toBeVisible();
   await expect(page.locator('[data-state="empty"]')).toBeVisible();
   await page.waitForLoadState("networkidle");
-  expect(m.listCalls).toHaveLength(1);
-  expect(m.listCalls[0]!.get("view")).toBe("all");
-  expect(m.listCalls[0]!.get("limit")).toBe("50");
+  await expect.poll(() => m.listCalls).toHaveLength(1);
+  await expect.poll(() => m.listCalls[0]?.get("view")).toBe("all");
+  await expect.poll(() => m.listCalls[0]?.get("limit")).toBe("50");
 });
 
 test("K251-UI-040 一覧（?view=all）の表示設定の箱：名前は「一覧の見え方」で、表に出す列の 9 つのチェックだけ。自分に関わるものの項目（上の数字など）は無い", async ({

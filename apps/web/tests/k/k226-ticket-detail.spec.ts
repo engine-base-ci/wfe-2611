@@ -41,6 +41,7 @@ import {
 } from "./detail-kit";
 import { controlsOf } from "../_lib/row";
 import { shellData } from "./shell-answer";
+import { expectArrived } from "../_lib/arrive";
 
 const SCOPE = "22222222-0000-4000-8000-000000000001";
 const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
@@ -415,7 +416,7 @@ test("K226-UI-019 「実行の記録をすべて見る」：押すと小窓「�
   await expect(items.nth(0)).toContainText("高本のAI");
   await expect(items.nth(1)).toContainText("佐藤のAI");
   const chips = dlg.getByRole("group", { name: "絞り込み" }).getByRole("button");
-  expect(await chips.count()).toBeGreaterThan(0);
+  await expect.poll(() => chips.count()).toBeGreaterThan(0);
   for (let i = 0; i < (await chips.count()); i++) {
     await expect(chips.nth(i)).toHaveAttribute("aria-disabled", "true");
   }
@@ -447,7 +448,7 @@ test("K226-UI-021 戻る道：本文に「チケットへ戻る」が無い。�
     .getByRole("navigation", { name: "いまの場所" })
     .getByRole("link", { name: "チケット", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
 });
 
 for (const w of [768, 375]) {

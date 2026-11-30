@@ -23,6 +23,7 @@ import {
   openReturn,
 } from "./approve-complete.harness.js";
 import { approveVia } from "../../k/approve-modal";
+import { expectArrived } from "../../_lib/arrive";
 
 // ---- 承認待ち（/approvals）----
 row(R["K63-UI-000"], async (page) => {
@@ -38,7 +39,7 @@ row(R["K63-UI-003"], async (page) => {
   const r = rowOf(page, "11 月分の請求書を送る");
   await expect(r.getByRole("button", { name: "承認する", exact: true })).toHaveCount(0);
   await r.getByRole("link", { name: "中身を見る" }).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET}$`));
+  await expectArrived(page, new RegExp(`/tickets/${TICKET}$`));
   expect(m.approves).toHaveLength(0);
 });
 row(R["K63-UI-004"], async (page) => {

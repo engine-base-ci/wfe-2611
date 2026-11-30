@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import type { Page, Request, Route } from "@playwright/test";
 import { expect, missingRows, row, rowsOf } from "../../_lib/row";
 import { detailRows, isMayAppear } from "../../k/detail-kit";
+import { expectArrived } from "../../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SPEC = join(HERE, "../../../../../07_qa/test-specs/k/delegate.md");
@@ -177,7 +178,7 @@ row(R["K62-UI-001"], async (page) => {
   await delegateBtn(page).click();
   await expect(band(page)).toContainText("高本のAI が作っています");
   await expect(delegateBtn(page)).toHaveCount(0);
-  expect(m.delegates).toEqual([{}]);
+  await expect.poll(() => m.delegates).toEqual([{}]);
 });
 
 row(R["K62-UI-002"], async (page) => {
@@ -190,7 +191,7 @@ row(R["K62-UI-002"], async (page) => {
     .click({ force: true })
     .catch(() => undefined);
   await expect(band(page)).toContainText("のAI");
-  expect(m.delegates).toHaveLength(1);
+  await expect.poll(() => m.delegates).toHaveLength(1);
 });
 
 row(R["K62-UI-003"], async (page) => {
@@ -213,7 +214,7 @@ row(R["K62-UI-004"], async (page) => {
   await delegateBtn(page).click();
   await expect(band(page)).toContainText("まだつながっていません");
   await page.getByRole("link", { name: "PC をつなぐ" }).click();
-  await expect(page).toHaveURL(/\/setup\/bridge/);
+  await expectArrived(page, /\/setup\/bridge/);
 });
 
 row(R["K62-UI-005"], async (page) => {
@@ -327,7 +328,7 @@ row(R["K62-UI-012"], async (page) => {
   await open(page);
   await delegateBtn(page).click();
   await expect(band(page)).toContainText("別のタブで任せた実行");
-  expect(m.delegates).toHaveLength(1);
+  await expect.poll(() => m.delegates).toHaveLength(1);
 });
 
 row(R["K62-UI-013"], async (page) => {
@@ -361,7 +362,7 @@ row(R["K62-UI-015"], async (page) => {
   await expect(delegateBtn(page)).toBeDisabled();
   await page.clock.runFor(2_000);
   await expect(delegateBtn(page)).toBeEnabled();
-  expect(m.delegates).toHaveLength(1);
+  await expect.poll(() => m.delegates).toHaveLength(1);
 });
 
 row(R["K62-UI-016"], async (page) => {
@@ -397,7 +398,7 @@ row(R["K62-UI-017"], async (page) => {
   await expect(band(page)).toContainText("あなたが止めました");
   const before = m.gets;
   await page.clock.runFor(10_000);
-  expect(m.gets).toBe(before); // 実行の 1 件・一覧・詳細のどれも読み直さない
+  await expect.poll(() => m.gets).toBe(before); // 実行の 1 件・一覧・詳細のどれも読み直さない
 });
 
 row(R["K62-UI-018"], async (page) => {
@@ -407,7 +408,7 @@ row(R["K62-UI-018"], async (page) => {
   );
   await open(page);
   await delegateBtn(page).click();
-  await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(`/tickets/${ID}`)}`));
+  await expectArrived(page, new RegExp(`/login\\?next=${encodeURIComponent(`/tickets/${ID}`)}`));
 });
 
 row(R["K62-UI-019"], async (page) => {
@@ -441,7 +442,7 @@ row(R["K62-UI-021"], async (page) => {
   await delegateBtn(page).click();
   await expect(band(page)).toContainText("権限がありません"); // E-PAGE-002
   await expect(band(page)).not.toContainText("のAI が作っています");
-  expect(m.delegates).toHaveLength(1);
+  await expect.poll(() => m.delegates).toHaveLength(1);
 });
 
 row(R["K62-UI-022"], async (page) => {
@@ -474,7 +475,7 @@ row(R["K62-UI-023"], async (page) => {
   await expect(band(page)).toContainText("いまの段のチケットは AI に任せられません");
   await expect(delegateBtn(page)).toHaveCount(0);
   await expect(band(page)).toContainText("成果物ができました。承認待ちです");
-  expect(m.delegates).toHaveLength(1);
+  await expect.poll(() => m.delegates).toHaveLength(1);
 });
 
 row(R["K62-UI-025"], async (page) => {
@@ -609,7 +610,7 @@ row(R["K62-UI-029"], async (page) => {
   await expect(band(page)).not.toContainText("のAI が作っています");
   await expect(delegateBtn(page)).toHaveCount(0);
   await expect(page.getByText("見積：合計 120,000 円（内訳 3 行）")).toBeVisible();
-  expect(m.ticketReads, "実行が終わったらチケットの詳細を読み直す").toBeGreaterThan(readsBefore);
+  await expect.poll(() => m.ticketReads, "実行が終わったらチケットの詳細を読み直す").toBeGreaterThan(readsBefore);
 });
 
 row(R["K62-UI-030"], async (page) => {
@@ -638,7 +639,7 @@ row(R["K62-UI-030"], async (page) => {
   await expect(band(page)).not.toContainText("のAI が作っています");
   await expect(delegateBtn(page)).toBeVisible();
   await expect(delegateBtn(page)).toBeEnabled();
-  expect(m.ticketReads, "実行が止まったらチケットの詳細を読み直す").toBeGreaterThan(readsBefore);
+  await expect.poll(() => m.ticketReads, "実行が止まったらチケットの詳細を読み直す").toBeGreaterThan(readsBefore);
 });
 
 row(R["K62-UI-031"], async (page) => {
@@ -672,5 +673,5 @@ row(R["K62-UI-032"], async (page) => {
   await page.clock.runFor(3_000);
   await expect(band(page)).toContainText("高本のAI が作っています");
   await expect(band(page)).not.toContainText("受け取るのを待っています");
-  expect(m.delegates).toEqual([{}]);
+  await expect.poll(() => m.delegates).toEqual([{}]);
 });

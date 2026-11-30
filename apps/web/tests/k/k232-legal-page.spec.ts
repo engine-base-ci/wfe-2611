@@ -18,6 +18,7 @@ import {
   type FidelityPair,
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -145,7 +146,7 @@ test("K232-UI-007 「← 戻る」：箱の頭に 12px のリンク。登録の�
     "",
   );
   await back.click();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
 
   const fresh = await page.context().newPage();
   await fresh.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
@@ -153,7 +154,7 @@ test("K232-UI-007 「← 戻る」：箱の頭に 12px のリンク。登録の�
   const freshBack = fresh.locator(BOX).getByRole("link", { name: "← 戻る" });
   await expect(freshBack).toHaveAttribute("data-ready", "");
   await freshBack.click();
-  await expect(fresh).toHaveURL(/\/login$/);
+  await expectArrived(fresh, /\/login$/);
   await fresh.close();
 });
 
@@ -329,7 +330,7 @@ test("K232-UI-017 「← 戻る」の守り：外の origin から来た（refer
   const back = page.locator(BOX).getByRole("link", { name: "← 戻る" });
   await expect(back, "画面の動きが付いてから押す").toHaveAttribute("data-ready", "");
   await back.click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expectArrived(page, /\/login$/);
 });
 
 test("K232-UI-018 「← 戻る」の死にボタンを作らない：登録の画面の足元「利用規約」で新しいタブに開き、戻る → /login・ブラウザの戻るで規約に戻り、もう一度戻る → /login（前の項目が無いタブの先頭で history.back() に頼らない・レビュー Q の指摘）", async ({
@@ -344,23 +345,23 @@ test("K232-UI-018 「← 戻る」の死にボタンを作らない：登録の�
   ]);
   await tab.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await tab.waitForLoadState();
-  await expect(tab).toHaveURL(/\/legal\/terms/);
+  await expectArrived(tab, /\/legal\/terms/);
   const back = () => tab.locator(BOX).getByRole("link", { name: "← 戻る" });
   await expect(
     back(),
     "画面の動きが付いてから押す（付く前は素のリンクで /login へ行き、判定を確かめられない）",
   ).toHaveAttribute("data-ready", "");
   await back().click();
-  await expect(tab).toHaveURL(/\/login$/);
+  await expectArrived(tab, /\/login$/);
   await tab.goBack();
-  await expect(tab).toHaveURL(/\/legal\/terms/);
+  await expectArrived(tab, /\/legal\/terms/);
   await expect(back()).toHaveAttribute("data-ready", "");
   // 前提：戻った規約はタブの先頭の項目（前に戻れる項目が無い）
   expect(
     await tab.evaluate(() => (window as unknown as { navigation?: { canGoBack: boolean } }).navigation?.canGoBack),
   ).toBe(false);
   await back().click();
-  await expect(tab, "2 回目の「← 戻る」も /login へ移る（何も起きないボタンにしない）").toHaveURL(/\/login$/);
+  await expectArrived(tab, /\/login$/, { message: "2 回目の「← 戻る」も /login へ移る（何も起きないボタンにしない）" });
   await tab.close();
 });
 
