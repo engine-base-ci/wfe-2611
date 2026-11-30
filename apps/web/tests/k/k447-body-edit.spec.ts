@@ -161,6 +161,7 @@ test("K447-UI-005 道具で書いた木：太字とチェックの箱を足し�
   await page.keyboard.type("控えを残す");
   await finishBtn(page).click();
   await expect(frame(page)).toHaveCount(0);
+  await expect.poll(() => s.calls[0]?.doc).toBeTruthy();
   const sent = JSON.stringify(s.calls[0]!.doc);
   expect(sent).toContain('"type":"bold"');
   expect(sent).toContain('"type":"taskList"');
@@ -177,7 +178,7 @@ test("K447-UI-006 本文の行がまだ無いチケット（空の本文）：�
   await typeAtEnd(page, "はじめの一文");
   await finishBtn(page).click();
   await expect(readBody(page)).toContainText("はじめの一文");
-  expect(s.calls[0]!.version).toBe(0);
+  await expect.poll(() => s.calls[0]?.version).toBe(0);
   expect(s.version).toBe(1);
 });
 
