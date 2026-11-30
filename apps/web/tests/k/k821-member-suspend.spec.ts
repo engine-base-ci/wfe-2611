@@ -21,6 +21,7 @@ import {
   type Api,
 } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = `/members/${ID.suzuki}`;
 const PATH_S = `/members/${ID.yamaguchi}`;
@@ -130,7 +131,8 @@ test("K821-UI-002 「一時的に止める」で確かめの小窓：題「鈴�
   expect(mk.count("suspend")).toBe(0);
   await page.goto(`${PATH}?do=suspend`);
   await expect(stopDlg(page)).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+  await expectArrived(page, new RegExp(`${PATH}$`));
+  await expect(stopDlg(page)).toBeVisible(); // do を消した後も開いたまま（K-1375）
 });
 
 test("K821-UI-003 止める：POST /members/<id>/suspend を体 {} で 1 回・確かめが閉じ・知らせ「鈴木 一郎 を一時的に止めました」・詳細を読み直して帯「一時的に止まっています」が出て「一時的に止める」が消え「戻す」が出る・メンバーの並びの読み直しの印を付ける", async ({
@@ -146,13 +148,13 @@ test("K821-UI-003 止める：POST /members/<id>/suspend を体 {} で 1 回・�
   await go(stopDlg(page), "本人確認して止める").click();
   await expect(toast(page)).toContainText("鈴木 一郎 を一時的に止めました");
   await expect(stopDlg(page)).toHaveCount(0);
-  expect(mk.of("suspend")).toHaveLength(1);
-  expect(mk.last("suspend")!.id).toBe(ID.suzuki);
-  expect(mk.last("suspend")!.body).toEqual({});
+  await expect.poll(() => mk.of("suspend")).toHaveLength(1);
+  await expect.poll(() => mk.last("suspend")?.id).toBe(ID.suzuki);
+  await expect.poll(() => mk.last("suspend")?.body).toEqual({});
   await expect(page.locator(".k-band")).toContainText("一時的に止まっています");
   await expect(stopBtn(page)).toHaveCount(0);
   await expect(backBtn(page)).toBeVisible();
-  expect(mk.count("getMember")).toBe(2);
+  await expect.poll(() => mk.count("getMember")).toBe(2);
 });
 
 test("K821-UI-004 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓（「鈴木 一郎 を一時的に止める前に、本人か確かめます」）→ パスワードで確かめると stepUp 1 回 → 同じ口をもう 1 回だけ。やめると何も送らず、確かめの小窓に戻る", async ({
@@ -169,12 +171,12 @@ test("K821-UI-004 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await expect.poll(() => mk.count("security")).toBe(1);
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(stopDlg(page)).toBeVisible();
-  expect(mk.count("stepUp")).toBe(0);
+  await expect.poll(() => mk.count("stepUp")).toBe(0);
   await go(stopDlg(page), "本人確認して止める").click();
   await passStepUp(page);
   await expect(toast(page)).toBeVisible();
-  expect(mk.count("stepUp")).toBe(1);
-  expect(mk.count("suspend")).toBe(2);
+  await expect.poll(() => mk.count("stepUp")).toBe(1);
+  await expect.poll(() => mk.count("suspend")).toBe(2);
 });
 
 test("K821-UI-005 最後の管理者を止める（409 E-MEM-004）：確かめを閉じ、上の赤い箱「止められません」「佐藤 花子は、いまの管理者の最後の 1 人です。先にほかの人を管理者にしてから、止めてください」・帯は出ない", async ({
@@ -226,7 +228,7 @@ test("K821-UI-006 止められない・もう止まっている：409 E-MEM-009�
   mk.set("getMember", () => err(404, "E-MEM-002"));
   await press();
   await expect(page.getByText("PAGE-001", { exact: false })).toBeVisible();
-  expect(mk.count("suspend")).toBe(5);
+  await expect.poll(() => mk.count("suspend")).toBe(5);
 });
 
 test("K821-UI-007 止める確かめの二度押し：答えを待つ間「本人確認して止める」は押せない・口は 1 回", async ({
@@ -242,7 +244,7 @@ test("K821-UI-007 止める確かめの二度押し：答えを待つ間「本�
   await b.click({ force: true });
   release();
   await expect(stopDlg(page)).toHaveCount(0);
-  expect(mk.count("suspend")).toBe(1);
+  await expect.poll(() => mk.count("suspend")).toBe(1);
 });
 
 // ---------------------------------------------------------------- 戻す
@@ -261,13 +263,15 @@ test("K821-UI-008 戻す：帯の「戻す」で確かめ「山口 健 さんを
   }));
   await go(backDlg(page), "本人確認して戻す").click();
   await expect(toast(page)).toContainText("山口 健 を戻しました");
-  expect(mk.last("resume")!.id).toBe(ID.yamaguchi);
-  expect(mk.last("resume")!.body).toEqual({});
+  await expect.poll(() => mk.last("resume")?.id).toBe(ID.yamaguchi);
+  await expect.poll(() => mk.last("resume")?.body).toEqual({});
   await expect(page.locator(".k-band")).toHaveCount(0);
   await expect(stopBtn(page)).toBeVisible();
   mk.set("getMember", () => ({ status: 200, body: detailBody(SUSP) }));
   await page.goto(`${PATH_S}?do=resume`);
   await expect(backDlg(page)).toBeVisible();
+  await expectArrived(page, new RegExp(`${PATH_S}$`));
+  await expect(backDlg(page)).toBeVisible(); // do を消した後も開いたまま（K-1375）
 });
 
 test("K821-UI-009 戻す側の失敗と取り直し：403 STEP_UP_REQUIRED → 取り直して 1 回だけやり直す／409 E-MEM-010（もう戻っている）→ 赤い箱と読み直し／503 → 赤い箱・確かめを閉じる／二度押しは口 1 回", async ({
@@ -280,8 +284,8 @@ test("K821-UI-009 戻す側の失敗と取り直し：403 STEP_UP_REQUIRED → �
   await go(backDlg(page), "本人確認して戻す").click();
   await passStepUp(page);
   await expect(toast(page)).toBeVisible();
-  expect(mk.count("resume")).toBe(2);
-  expect(mk.count("stepUp")).toBe(1);
+  await expect.poll(() => mk.count("resume")).toBe(2);
+  await expect.poll(() => mk.count("stepUp")).toBe(1);
   await page.goto(PATH_S);
   mk.queue("resume", err(409, "E-MEM-010"), err(503, "E-PAGE-003"));
   for (let i = 0; i < 2; i++) {
@@ -298,7 +302,7 @@ test("K821-UI-009 戻す側の失敗と取り直し：403 STEP_UP_REQUIRED → �
   await b.click({ force: true });
   release();
   await expect(backDlg(page)).toHaveCount(0);
-  expect(mk.count("resume")).toBe(5);
+  await expect.poll(() => mk.count("resume")).toBe(5);
 });
 
 // ---------------------------------------------------------------- 2 段階認証を戻す・自分・兼務
@@ -313,7 +317,7 @@ test("K821-UI-010 「2 段階認証を戻す」（認証アプリを付けた人
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByText("あとで使えるようになります", { exact: false }).first()).toBeVisible();
-  expect(mk.calls.map((c) => c.op)).toEqual(["getMember"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["getMember"]);
   mk.set("getMember", () => ({ status: 200, body: detailBody() }));
   await page.reload();
   await expect(page.getByRole("button", { name: "2 段階認証を戻す", exact: true })).toHaveCount(0);

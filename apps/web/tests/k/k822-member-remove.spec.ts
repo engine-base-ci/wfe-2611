@@ -23,6 +23,7 @@ import {
   type Api,
 } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 // ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
 async function pick(page: Page, sel: Locator, label: string): Promise<void> {
   await sel.click();
@@ -147,7 +148,7 @@ test("K822-UI-002 「ワークスペースから外す」（直に ?do=remove �
   const mk = await openAs(page);
   await open(page);
   await expect.poll(() => mk.count("preview")).toBe(1);
-  expect(mk.last("preview")!.id).toBe(ID.suzuki);
+  await expect.poll(() => mk.last("preview")?.id).toBe(ID.suzuki);
   await expect(dlg(page)).toContainText("外すと入れなくなり、鈴木のAI も止まる");
   await expect(dlg(page)).toContainText("担当しているチケット 4 件の引き継ぎ先");
   await expect(dlg(page).locator(".k-f10d-ticket")).toHaveCount(4);
@@ -158,7 +159,8 @@ test("K822-UI-002 「ワークスペースから外す」（直に ?do=remove �
   await page.keyboard.press("Escape");
   await page.goto(`${PATH}?do=remove`);
   await expect(dlg(page)).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+  await expectArrived(page, new RegExp(`${PATH}$`));
+  await expect(dlg(page)).toBeVisible(); // do を消した後も開いたまま（K-1375）
   expect(mk.count("remove")).toBe(0);
 });
 
@@ -187,10 +189,10 @@ test("K822-UI-004 全部を同じ人に：高本を選んで「本人確認し�
   await open(page);
   await pick(page, allSel(page), "高本 聖斗");
   await goBtn(page).click();
-  await expect(page).toHaveURL(/\/members$/);
-  expect(mk.of("remove")).toHaveLength(1);
-  expect(mk.last("remove")!.id).toBe(ID.suzuki);
-  expect(mk.last("remove")!.body).toEqual({ transfer_to_member_id: ID.takamoto });
+  await expectArrived(page, /\/members$/);
+  await expect.poll(() => mk.of("remove")).toHaveLength(1);
+  await expect.poll(() => mk.last("remove")?.id).toBe(ID.suzuki);
+  await expect.poll(() => mk.last("remove")?.body).toEqual({ transfer_to_member_id: ID.takamoto });
 });
 
 test("K822-UI-005 1 件ずつ決める：4 行それぞれに引き継ぎ先の選び（既定は全部の選び）・EG-129 を田中・EG-131 を高本にして外す → 体は { transfers: [{ticket_id, to_member_id} × 4] }（transfer_to_member_id は送らない）。全部を同じ人に戻すと選びが全部の選びに揃う", async ({
@@ -204,15 +206,17 @@ test("K822-UI-005 1 件ずつ決める：4 行それぞれに引き継ぎ先の�
   await pick(page, dlg(page).getByRole("combobox", { name: "EG-129 の引き継ぎ先", exact: true }), "田中 美咲");
   await pick(page, dlg(page).getByRole("combobox", { name: "EG-131 の引き継ぎ先", exact: true }), "高本 聖斗");
   await goBtn(page).click();
-  await expect(page).toHaveURL(/\/members$/);
-  expect(mk.last("remove")!.body).toEqual({
-    transfers: [
-      { ticket_id: T.a, to_member_id: ID.sato },
-      { ticket_id: T.b, to_member_id: ID.tanaka },
-      { ticket_id: T.c, to_member_id: ID.takamoto },
-      { ticket_id: T.d, to_member_id: ID.sato },
-    ],
-  });
+  await expectArrived(page, /\/members$/);
+  await expect
+    .poll(() => mk.last("remove")?.body)
+    .toEqual({
+      transfers: [
+        { ticket_id: T.a, to_member_id: ID.sato },
+        { ticket_id: T.b, to_member_id: ID.tanaka },
+        { ticket_id: T.c, to_member_id: ID.takamoto },
+        { ticket_id: T.d, to_member_id: ID.sato },
+      ],
+    });
 });
 
 test("K822-UI-006 担当が 0 件：「担当しているチケットはありません。引き継ぎは要りません」・引き継ぎの区画は出ない・体は {}。外すと /members に戻る", async ({
@@ -224,8 +228,8 @@ test("K822-UI-006 担当が 0 件：「担当しているチケットはあり�
   await expect(dlg(page)).toContainText("担当しているチケットはありません。引き継ぎは要りません");
   await expect(dlg(page).getByRole("combobox", { name: "全部の引き継ぎ先", exact: true })).toHaveCount(0);
   await goBtn(page).click();
-  await expect(page).toHaveURL(/\/members$/);
-  expect(mk.last("remove")!.body).toEqual({});
+  await expectArrived(page, /\/members$/);
+  await expect.poll(() => mk.last("remove")?.body).toEqual({});
 });
 
 test("K822-UI-007 渡し中：下見の tickets で渡し中のチケット（EG-119）に注意の箱「渡し中の EG-119 は、外す前に取り消される（佐藤 花子 さんへの渡しは成り立っていない）」。渡し中が無ければ箱は出ない", async ({
@@ -256,14 +260,14 @@ test("K822-UI-008 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await expect.poll(() => mk.count("security")).toBe(1);
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(dlg(page)).toBeVisible();
-  expect(mk.count("stepUp")).toBe(0);
+  await expect.poll(() => mk.count("stepUp")).toBe(0);
   await goBtn(page).click();
   await passStepUp(page);
-  await expect(page).toHaveURL(/\/members$/);
-  expect(mk.count("stepUp")).toBe(1);
-  expect(mk.count("remove")).toBe(2);
-  expect(mk.count("preview")).toBe(1);
-  expect(mk.of("remove")[0]!.body).toEqual(mk.of("remove")[1]!.body);
+  await expectArrived(page, /\/members$/);
+  await expect.poll(() => mk.count("stepUp")).toBe(1);
+  await expect.poll(() => mk.count("remove")).toBe(2);
+  await expect.poll(() => mk.count("preview")).toBe(1);
+  await expect.poll(() => mk.of("remove")[0]?.body).toEqual(mk.of("remove")[1]!.body);
 });
 
 test("K822-UI-009 外せた：/members に移り、知らせ「鈴木 一郎 さんを外しました。担当のチケット 4 件は 佐藤 花子 さんに移りました。30 日のあいだは、同じメールで招き直すと戻せます」・並びを読み直す。外した人は営業の行から消える", async ({
@@ -274,7 +278,7 @@ test("K822-UI-009 外せた：/members に移り、知らせ「鈴木 一郎 さ
   await open(page);
   mk.w.groups[0]!.members = mk.w.groups[0]!.members.filter((m) => m.id !== ID.suzuki);
   await goBtn(page).click();
-  await expect(page).toHaveURL(/\/members$/);
+  await expectArrived(page, /\/members$/);
   await expect(toast(page)).toContainText(
     "鈴木 一郎 さんを外しました。担当のチケット 4 件は 佐藤 花子 さんに移りました",
   );
@@ -297,7 +301,7 @@ test("K822-UI-010 兼務（D-154.15）：営業と経理を兼ねる田中を外
   await expect(d.getByRole("combobox", { name: /の引き継ぎ先$/ })).toHaveCount(4);
   for (const g of mk.w.groups) g.members = g.members.filter((m) => m.id !== ID.tanaka);
   await d.getByRole("button", { name: "本人確認して外す", exact: true }).click();
-  await expect(page).toHaveURL(/\/members$/);
+  await expectArrived(page, /\/members$/);
   // 初めは自分の主のグループ（営業）だけが開く（K-710）。経理の行も見るために、見る前に経理を開く
   const acc = page.getByRole("region", { name: "経理", exact: true }).locator(".k-f10m-toggle");
   await acc.click();
@@ -342,7 +346,7 @@ test("K822-UI-012 担当が変わった（409 E-MEM-020）：下見を読み直�
   await expect(dlg(page).getByRole("alert")).toBeVisible();
   await expect(dlg(page).locator(".k-f10d-ticket")).toHaveCount(2);
   await expect(allSel(page)).toContainText("田中 美咲");
-  expect(mk.count("preview")).toBe(2);
+  await expect.poll(() => mk.count("preview")).toBe(2);
 });
 
 test("K822-UI-013 引き継ぎ先が選べなくなった：404 E-MEM-021（居なくなった）・409 E-MEM-022（止めた・外す本人・detail の名前）・409 E-MEM-023（閲覧のみ・detail の名前）→ 小窓の赤い箱（名前入り）・メンバーの並びを読み直して候補が新しくなる・小窓は閉じず中身は残る", async ({
@@ -363,7 +367,7 @@ test("K822-UI-013 引き継ぎ先が選べなくなった：404 E-MEM-021（居�
   }
   await expect(dlg(page).getByRole("alert")).toContainText("田中 美咲");
   await expect(dlg(page)).toBeVisible();
-  expect(mk.count("remove")).toBe(3);
+  await expect.poll(() => mk.count("remove")).toBe(3);
 });
 
 test("K822-UI-014 もう居ない（404 E-MEM-002・下見でも外す口でも）：小窓を閉じて「見つかりません」の画面。503・403（下見・外す）：下見が落ちたら小窓は開かず赤い箱「確かめられませんでした」・外す口が落ちたら小窓の赤い箱・押し直せる", async ({
@@ -382,8 +386,8 @@ test("K822-UI-014 もう居ない（404 E-MEM-002・下見でも外す口でも�
   await expect(dlg(page).getByRole("alert")).toBeVisible();
   removed(mk);
   await goBtn(page).click();
-  await expect(page).toHaveURL(/\/members$/);
-  expect(mk.count("remove")).toBe(3);
+  await expectArrived(page, /\/members$/);
+  await expect.poll(() => mk.count("remove")).toBe(3);
 });
 
 test("K822-UI-015 外す確かめの二度押し：答えを待つ間「本人確認して外す」は押せない・口は 1 回・「やめる」も押せない（途中でやめて二重にならない）", async ({
@@ -397,8 +401,8 @@ test("K822-UI-015 外す確かめの二度押し：答えを待つ間「本人�
   await expect(goBtn(page)).toBeDisabled();
   await goBtn(page).click({ force: true });
   release();
-  await expect(page).toHaveURL(/\/members$/);
-  expect(mk.count("remove")).toBe(1);
+  await expectArrived(page, /\/members$/);
+  await expect.poll(() => mk.count("remove")).toBe(1);
 });
 
 test("K822-UI-016 自分を開いたとき：「ワークスペースから外す」は aria-disabled（title「自分は外せません。抜けるのは自分の設定から」）・?do=remove でも開かない・下見も外す口も 0 回。やめる・Esc：口 0 回・焦点は「ワークスペースから外す」に戻る", async ({

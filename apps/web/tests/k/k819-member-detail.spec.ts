@@ -10,6 +10,7 @@ import { BUILT_ROUTES } from "../../lib/built-routes";
 import { F10_PAIRS, ID, MOCK_BASE, WS_NAME, detailBody, err, mockApi, openAt, overflowX } from "./f10-kit";
 import { ROOT } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = `/members/${ID.suzuki}`;
 const SEC = 'section[aria-labelledby="member-title"]';
@@ -115,8 +116,8 @@ test("K819-UI-002 /members/<id> を直に開くと getMember を 1 回・その�
   const mk = await mockApi(page);
   await openAt(page, owner.token, PATH);
   await expect(page.locator(SEC).getByRole("heading", { level: 1, name: "鈴木 一郎", exact: true })).toBeVisible();
-  expect(mk.count("getMember")).toBe(1);
-  expect(mk.last("getMember")!.id).toBe(ID.suzuki);
+  await expect.poll(() => mk.count("getMember")).toBe(1);
+  await expect.poll(() => mk.last("getMember")?.id).toBe(ID.suzuki);
   await expect(page.getByRole("link", { name: "メンバー", exact: true }).first()).toBeVisible();
   await expect(page.getByText("鈴木 一郎", { exact: true }).first()).toBeVisible();
 });
@@ -293,7 +294,7 @@ test("K819-UI-011 もう居ない・見えない人（404 E-MEM-002）：「見�
     .getByRole("link", { name: /メンバー/ })
     .last()
     .click();
-  await expect(page).toHaveURL(/\/members$/);
+  await expectArrived(page, /\/members$/);
   expect(mk.calls.filter((c) => c.op !== "getMember" && c.op !== "members")).toEqual([]);
 });
 
@@ -306,7 +307,7 @@ test("K819-UI-012 読めない（503 E-PAGE-003）：調子が悪い画面と「
   await expect(page.getByText("PAGE-003", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(page.locator(SEC).getByRole("heading", { level: 1, name: "鈴木 一郎", exact: true })).toBeVisible();
-  expect(mk.count("getMember")).toBe(2);
+  await expect.poll(() => mk.count("getMember")).toBe(2);
 });
 
 test("K819-UI-013 権限が無い人（閲覧のみ）が直に開く：「この画面を見る権限がありません」・口を呼ばない・左のバーに「ワークスペースの管理」が無い", async ({
@@ -340,11 +341,11 @@ test("K819-UI-015 「記録をすべて見る」：記録の画面 /audit がも
   const link = page.getByRole("button", { name: "記録をすべて見る", exact: true });
   if (BUILT_ROUTES.includes("/audit")) {
     await link.click();
-    await expect(page).toHaveURL(new RegExp(`/audit\\?member=${ID.suzuki}`));
+    await expectArrived(page, new RegExp(`/audit\\?member=${ID.suzuki}`));
   } else {
     await expect(link).toHaveAttribute("aria-disabled", "true");
     await link.click({ force: true });
-    await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+    await expectArrived(page, new RegExp(`${PATH}$`));
   }
 });
 
@@ -396,5 +397,5 @@ test("K819-UI-019 権限を外された直後（口が 403・別のタブで役�
   await openAt(page, owner.token, PATH);
   await expect(page.getByText("この画面を見る権限がありません", { exact: false })).toBeVisible();
   await expect(page.locator(SEC)).toHaveCount(0);
-  expect(mk.calls.map((c) => c.op)).toEqual(["getMember"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["getMember"]);
 });

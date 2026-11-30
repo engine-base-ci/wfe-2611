@@ -106,7 +106,7 @@ const STATES: Record<string, (page: Page, mk: Api) => Promise<void>> = {
     await nameF(page).fill("");
     await submit(page).click();
     await expect(dlg(page).locator(".k-err")).toHaveCount(2);
-    expect(mk.count("createScope")).toBe(1);
+    await expect.poll(() => mk.count("createScope")).toBe(1);
   },
   "gr-layer-add": async (page) => {
     await open(page);
@@ -158,8 +158,8 @@ test("K805-UI-002 「＋ グループ」で小窓が開く：名前に焦点・�
   await closeSel(page);
   await expect(dlg(page).getByRole("radio")).toHaveCount(6);
   await expect(dlg(page).getByRole("radio", { name: "青緑", exact: true })).toBeChecked();
-  expect(mk.count("layers")).toBe(1);
-  expect(mk.count("members")).toBe(1);
+  await expect.poll(() => mk.count("layers")).toBe(1);
+  await expect.poll(() => mk.count("members")).toBe(1);
 });
 
 // ---------------------------------------------------------------- 入力
@@ -194,7 +194,9 @@ test("K805-UI-004 表記ゆらぎ：短い名前に全角「ｃｓ」・前後�
   await expect(dlg(page)).toContainText("CS-1、CS-2 …");
   await submit(page).click();
   await expect(toast(page)).toBeVisible();
-  expect(mk.last("createScope")!.body).toMatchObject({ name: "カスタマーサポート", ticket_prefix: "CS" });
+  await expect
+    .poll(() => mk.last("createScope")?.body)
+    .toMatchObject({ name: "カスタマーサポート", ticket_prefix: "CS" });
 });
 
 test("K805-UI-005 足す（ふつうの形）：体は { name, ticket_prefix: CS, layer_id: 営業の層, manager_member_ids: [佐藤], member_ids: [鈴木, 田中], color: teal }（上のグループ parent_id は送らない）・小窓が閉じ・知らせ「「カスタマーサポート」を足しました」・並びを読み直す（口 2 回）", async ({
@@ -212,16 +214,18 @@ test("K805-UI-005 足す（ふつうの形）：体は { name, ticket_prefix: CS
   await submit(page).click();
   await expect(toast(page)).toContainText("「カスタマーサポート」を足しました");
   await expect(dlg(page)).toHaveCount(0);
-  expect(mk.of("createScope")).toHaveLength(1);
-  expect(mk.last("createScope")!.body).toEqual({
-    name: "カスタマーサポート",
-    ticket_prefix: "CS",
-    layer_id: L.sales,
-    manager_member_ids: [ID.sato],
-    member_ids: [ID.suzuki, ID.tanaka],
-    color: TEAL,
-  });
-  expect(mk.count("members")).toBe(2);
+  await expect.poll(() => mk.of("createScope")).toHaveLength(1);
+  await expect
+    .poll(() => mk.last("createScope")?.body)
+    .toEqual({
+      name: "カスタマーサポート",
+      ticket_prefix: "CS",
+      layer_id: L.sales,
+      manager_member_ids: [ID.sato],
+      member_ids: [ID.suzuki, ID.tanaka],
+      color: TEAL,
+    });
+  await expect.poll(() => mk.count("members")).toBe(2);
 });
 
 test("K805-UI-006 メンバーの札：名前で探して Enter か候補で足す・同じ人は 1 度だけ・「× 」で外す・探した字に当たる人が無ければ候補は出ない・入っている人（招待中の人）は候補に出ない", async ({
@@ -257,7 +261,9 @@ test("K805-UI-007 兼務（D-154.15）：2 つのグループに入っている�
   await search(page).press("Enter");
   await submit(page).click();
   await expect(toast(page)).toBeVisible();
-  expect(mk.last("createScope")!.body).toMatchObject({ manager_member_ids: [ID.sato], member_ids: [ID.tanaka] });
+  await expect
+    .poll(() => mk.last("createScope")?.body)
+    .toMatchObject({ manager_member_ids: [ID.sato], member_ids: [ID.tanaka] });
 });
 
 test("K805-UI-008 色：6 つの色（青緑・赤紫・藍・黄土・朱・若草）を選ぶと体の color が tone の鍵（teal・plum・indigo・amber・coral・sage）のどれかになる", async ({
@@ -279,9 +285,9 @@ test("K805-UI-008 色：6 つの色（青緑・赤紫・藍・黄土・朱・若
     await expect(dlg(page).getByRole("radio", { name: label, exact: true })).toBeChecked();
     await submit(page).click();
     await expect(dlg(page)).toHaveCount(0);
-    expect(mk.last("createScope")!.body).toMatchObject({ color: tone });
+    await expect.poll(() => mk.last("createScope")?.body).toMatchObject({ color: tone });
   }
-  expect(mk.count("createScope")).toBe(6);
+  await expect.poll(() => mk.count("createScope")).toBe(6);
 });
 
 // ---------------------------------------------------------------- 層を足す
@@ -295,12 +301,11 @@ test("K805-UI-009 層を足す：層の ▾ で「＋ 層を足す」を選ぶ�
   await newLayerF(page).fill("  カスタマー ");
   await submit(page).click();
   await expect(toast(page)).toBeVisible();
-  expect(mk.of("createLayer").map((c) => c.body)).toEqual([{ label: "カスタマー" }]);
-  expect(mk.last("createScope")!.body).toMatchObject({ layer_id: NEW_L });
-  expect(mk.calls.map((c) => c.op).filter((o) => o === "createLayer" || o === "createScope")).toEqual([
-    "createLayer",
-    "createScope",
-  ]);
+  await expect.poll(() => mk.of("createLayer").map((c) => c.body)).toEqual([{ label: "カスタマー" }]);
+  await expect.poll(() => mk.last("createScope")?.body).toMatchObject({ layer_id: NEW_L });
+  await expect
+    .poll(() => mk.calls.map((c) => c.op).filter((o) => o === "createLayer" || o === "createScope"))
+    .toEqual(["createLayer", "createScope"]);
 });
 
 test("K805-UI-010 層の誤り：新しい層の名前が空 →「名前を入れてください」で口 0 回。409 E-GRP-013（層は 8 つまで）・409 E-GRP-019（同じ名前の層がある）は新しい層の欄の下に正本の文を出し、createScope は呼ばない・小窓は閉じない", async ({
@@ -337,8 +342,8 @@ test("K805-UI-011 層は足せたがグループが足せなかった（createSc
   await expect(notice(page)).toBeVisible();
   await submit(page).click();
   await expect(toast(page)).toBeVisible();
-  expect(mk.count("createLayer")).toBe(1);
-  expect(mk.of("createScope").map((c) => c.body!["layer_id"])).toEqual([NEW_L, NEW_L]);
+  await expect.poll(() => mk.count("createLayer")).toBe(1);
+  await expect.poll(() => mk.of("createScope").map((c) => c.body!["layer_id"])).toEqual([NEW_L, NEW_L]);
 });
 
 // ---------------------------------------------------------------- 口の断り
@@ -363,13 +368,13 @@ test("K805-UI-012 短い名前がもう使われている（409 E-GRP-010）：�
     "名前を入れてください",
     "この短い名前は、もう使われています",
   ]);
-  expect(mk.count("createScope")).toBe(1);
+  await expect.poll(() => mk.count("createScope")).toBe(1);
   await nameF(page).fill("営業企画");
   await codeF(page).fill("EGP");
   await expect(dlg(page).locator(".k-err")).toHaveCount(0);
   await submit(page).click();
   await expect(toast(page)).toBeVisible();
-  expect(mk.count("createScope")).toBe(2);
+  await expect.poll(() => mk.count("createScope")).toBe(2);
 });
 
 test("K805-UI-013 名前がもう使われている（409 E-GRP-011）→ 名前の欄の下／グループが 200 に届いた（409 E-GRP-012）→ 上の赤い箱に正本の文（上限）。どちらも小窓は閉じず、中身は残る", async ({
@@ -384,7 +389,7 @@ test("K805-UI-013 名前がもう使われている（409 E-GRP-011）→ 名前
   await submit(page).click();
   await expect(notice(page)).toBeVisible();
   await expect(nameF(page)).toHaveValue("営業");
-  expect(mk.count("createScope")).toBe(2);
+  await expect.poll(() => mk.count("createScope")).toBe(2);
 });
 
 test("K805-UI-014 指した物が無い（404 E-GRP-014 層／E-GRP-015 人／E-GRP-020）・人が選べない（409 E-GRP-016 止めた人・E-GRP-017 閲覧のみ）・権限（403）：上の赤い箱に正本の文（人の名前は答えの detail から）・層と並びを読み直す・小窓は閉じない", async ({
@@ -407,7 +412,7 @@ test("K805-UI-014 指した物が無い（404 E-GRP-014 層／E-GRP-015 人／E-
     await expect.poll(() => mk.count("createScope")).toBe(i + 1);
   }
   await expect(notice(page)).toBeVisible();
-  expect(mk.count("layers")).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => mk.count("layers")).toBeGreaterThanOrEqual(2);
   await expect(dlg(page)).toBeVisible();
 });
 
@@ -424,7 +429,7 @@ test("K805-UI-015 口が 503：上の赤い箱・小窓は閉じず中身は残�
   await expect(nameF(page)).toHaveValue("営業企画");
   await submit(page).click();
   await expect(dlg(page)).toHaveCount(0);
-  expect(mk.count("createScope")).toBe(2);
+  await expect.poll(() => mk.count("createScope")).toBe(2);
 });
 
 test("K805-UI-016 二度押し：答えを待つ間「足す」は押せない（disabled）・口は 1 回", async ({ page }) => {
@@ -437,7 +442,7 @@ test("K805-UI-016 二度押し：答えを待つ間「足す」は押せない�
   await submit(page).click({ force: true });
   release();
   await expect(dlg(page)).toHaveCount(0);
-  expect(mk.count("createScope")).toBe(1);
+  await expect.poll(() => mk.count("createScope")).toBe(1);
 });
 
 test("K805-UI-017 やめる・Esc・外側：口 0 回・焦点は「＋ グループ」に戻る・開き直すと空（名前・短い名前・メンバー・新しい層の欄）", async ({
