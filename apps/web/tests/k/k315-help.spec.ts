@@ -188,7 +188,7 @@ test("K315-UI-005 稼働状況がふつう：口は 1 回・「Kaname」と札�
   await expect(sec.locator(".k-help-row")).toContainText("Kaname");
   await expect(sec.locator(".k-set-pill")).toHaveText("ふつう");
   await expect(sec.locator(".k-set-pill")).toHaveAttribute("data-tone", "success");
-  expect(m.statusCalls).toBe(1);
+  await expect.poll(() => m.statusCalls).toBe(1);
 });
 
 test("K315-UI-006 障害とメンテナンス中：日本時間で「11/18 10:20 から」と「メンテナンス中です。この間は使えません」「11/20 3:00 まで」・札「障害」「メンテナンス」。予定のメンテナンスは出さない", async ({

@@ -365,7 +365,7 @@ test("K844-UI-020 切り替えが 503：箱の中に E-PAGE-003 の文・道は�
   await expectArrived(page, /\/approvals$/);
   await orgRow(page, "京蟻システム株式会社").click();
   await expectArrived(page, /\/tickets$/);
-  expect(mk.sw.switches.length).toBe(2);
+  await expect.poll(() => mk.sw.switches.length).toBe(2);
 });
 
 test("K844-UI-021 二度押し：答えを待つ間、ほかの行も押せず、続けて押しても切り替えの口は 1 回", async ({ page }) => {

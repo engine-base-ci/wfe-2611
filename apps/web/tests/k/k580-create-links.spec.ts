@@ -129,7 +129,7 @@ test("K580-UI-002 小窓を開く：「つながりを足す」の小窓に「�
   await page.getByRole("textbox", { name: "題名", exact: true }).fill("請求書を送る");
   await addBtn(page).click();
   await expect(dlg(page)).toContainText("作成中：請求書を送る");
-  expect(m.listCalls.length).toBe(before);
+  await expect.poll(() => m.listCalls.length).toBe(before);
   expect(m.creates).toHaveLength(0);
 });
 
@@ -142,11 +142,11 @@ test("K580-UI-003 探す：打ち終わってから 1 回だけ一覧の口（vi
   await queryBox(page).pressSequentially("保守");
   await expect(cand(page, "EG-097")).toBeVisible();
   await expect(cand(page, "JD-150")).toBeVisible();
-  const made = m.listCalls.slice(before);
-  expect(made).toHaveLength(1);
-  expect(made[0]!.get("q")).toBe("保守");
-  expect(made[0]!.get("view")).toBe("all");
-  expect(made[0]!.get("limit")).toBe("20");
+  await expect.poll(() => m.listCalls.slice(before)).toHaveLength(1);
+  await expect.poll(() => m.listCalls.slice(before)[0]?.get("q")).toBe("保守");
+  await expect.poll(() => m.listCalls.slice(before)[0]?.get("view")).toBe("all");
+  await expect.poll(() => m.listCalls.slice(before)[0]?.get("limit")).toBe("20");
+
   await expect(cand(page, "EG-097")).toContainText("セイコー様 保守契約の見積");
   await expect(cand(page, "EG-097")).toContainText("営業");
   await expect(cand(page, "EG-097")).toContainText("完了");
@@ -155,7 +155,7 @@ test("K580-UI-003 探す：打ち終わってから 1 回だけ一覧の口（vi
   const after = m.listCalls.length;
   await queryBox(page).fill("");
   await expect(cand(page, "KR-031")).toHaveCount(0);
-  expect(m.listCalls.length).toBe(after);
+  await expect.poll(() => m.listCalls.length).toBe(after);
 });
 
 test("K580-UI-004 足す（関連）：候補を選んで「足す」を押すと小窓が閉じ、作る面に「関連・EG-097・題名」の行と「外す」が出る。作る口もつながりの口も呼ばれず、下書きに links（種類・id・番号）が残る", async ({

@@ -51,7 +51,7 @@ async function open(
   return m;
 }
 const chip = (page: Page, name: string) => page.locator(".k-op-chip").filter({ hasText: new RegExp(`^${name}\\d*$`) });
-const lists = (m: NoticesMock) => m.calls.filter((c) => c.startsWith("GET /api/v1/ops/notices") && !c.includes(ID));
+const listCalls = (m: NoticesMock) => m.calls.filter((c) => c.startsWith("GET /api/v1/ops/notices") && !c.includes(ID));
 
 test.describe("K-980 お知らせの見た目", () => {
   const STATES: [string, string, string][] = [
@@ -90,7 +90,7 @@ test.describe("K-980 一覧", () => {
     const m = await open(page, baseURL);
     await expect(page.locator(".k-page-head h1")).toHaveText("お知らせ");
     await expect(page.locator(".k-table-wrap tbody tr")).toHaveCount(5);
-    await expect.poll(() => lists(m)).toEqual(["GET /api/v1/ops/notices"]);
+    await expect.poll(() => listCalls(m)).toEqual(["GET /api/v1/ops/notices"]);
     const write = page.getByRole("link", { name: "お知らせを書く", exact: true });
     await expect(write).not.toHaveAttribute("aria-disabled", "true");
     await write.click();

@@ -115,7 +115,7 @@ test("K442-UI-002 開いた直後：種別はタスク・本文に薄いひな�
   const m = await open(page);
   await expect(page.getByRole("combobox", { name: "種別" })).toContainText("タスク");
   await expect(bodyBox(page)).toContainText("このチケットで何を実現したいかを書きます");
-  expect(await bodyBox(page).locator('[data-ghost="true"]').count()).toBeGreaterThanOrEqual(4);
+  await expect.poll(() => bodyBox(page).locator('[data-ghost="true"]').count()).toBeGreaterThanOrEqual(4);
   await expect(page.getByText(NOTE)).toBeVisible();
   await expect(page.getByRole("button", { name: "ひな形を消す", exact: true })).toBeVisible();
   await fillRequired(page);

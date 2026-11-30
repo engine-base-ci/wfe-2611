@@ -3,7 +3,7 @@
 //   見張り：外枠の要素に印を置き（作り直すと消える）、描きの回ごとに左のメニューが在るかを数える。本文の口の答えは問わない。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1341.md の表と 1 対 1
 import { expect, test, type Page } from "@playwright/test";
-import { mockNotices, mockSearch, mockShell, pathsOf, SALES } from "./f7-shell-mock";
+import { mockNotices, mockSearch, mockShell, pathCalls, SALES } from "./f7-shell-mock";
 import { item, mockList, ok, open } from "./list-mock";
 import { expectArrived } from "../_lib/arrive";
 
@@ -117,7 +117,7 @@ test("K1341-UI-006 /tickets → ［承認待ち］→ ［チケット］：外�
   await go(page, "承認待ち", "/approvals");
   await go(page, "チケット", "/tickets");
   await expect(page.locator("#k-main h1").first()).toBeVisible();
-  await expect.poll(() => pathsOf(m).filter((p) => p === "/api/v1/shell").length).toBe(1);
+  await expect.poll(() => pathCalls(m).filter((p) => p === "/api/v1/shell").length).toBe(1);
 });
 
 test("K1341-UI-007 表に無い道 /help：外枠は 1 つ（上の帯 1・左のメニュー 1）", async ({ page }) => {
@@ -590,7 +590,7 @@ test("K1341-UI-023 /tickets で左のメニューの［チケットを作る］�
   await expect(page.getByRole("region", { name: "チケットを作る", exact: true })).toHaveCount(0);
   await expect(page.locator("#k-main")).toContainText("作った 1 件");
   await expect.poll(() => st.inflight).toBe(0);
-  expect(st.calls).toBe(1);
+  await expect.poll(() => st.calls).toBe(1);
 });
 
 test("K1341-UI-024 /tickets で左のメニューの［チケットを作る］で作る面を開き、［下書きのまま閉じる］：一覧が出て、閉じた後の一覧の口はちょうど 1 回", async ({
@@ -604,5 +604,5 @@ test("K1341-UI-024 /tickets で左のメニューの［チケットを作る］�
   await expect(page.getByRole("region", { name: "チケットを作る", exact: true })).toHaveCount(0);
   await expect(page.locator("#k-main")).toContainText("作った 1 件");
   await expect.poll(() => st.inflight).toBe(0);
-  expect(st.calls).toBe(1);
+  await expect.poll(() => st.calls).toBe(1);
 });

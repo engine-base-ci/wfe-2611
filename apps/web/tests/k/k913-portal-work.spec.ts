@@ -82,8 +82,8 @@ const world = (o: Partial<World> = {}): World => ({
   hold: false,
   ...o,
 });
-const posts = (w: World) => w.calls.filter((c) => c.method === "POST" && /messages$/.test(c.path));
-const gets = (w: World) => w.calls.filter((c) => c.method === "GET" && c.path === `/api/v1/portal/tickets/${TID}`);
+const postCalls = (w: World) => w.calls.filter((c) => c.method === "POST" && /messages$/.test(c.path));
+const getCalls = (w: World) => w.calls.filter((c) => c.method === "GET" && c.path === `/api/v1/portal/tickets/${TID}`);
 const send = (route: Route, r: Reply) =>
   route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
 
@@ -216,7 +216,7 @@ test("K913-UI-002 開く：口 1 回・題・説明・4 つの区画", async ({ 
   await expect(sec(page, "詳細")).toContainText("追加対応 2 回分");
   await expect(sec(page, "このチケットのやり取り")).toContainText("作業を始めました");
   await expect(reply(page)).toBeVisible();
-  await expect.poll(() => gets(w)).toHaveLength(1);
+  await expect.poll(() => getCalls(w)).toHaveLength(1);
 });
 
 test("K913-UI-003 段の札：3 つの順・いまの段だけ目立つ・3 つ以外は「作っている」", async ({ page }) => {
@@ -296,8 +296,8 @@ test("K913-UI-007 やり取りに書く：POST 1 回・欄が空・最後に足�
   await open(page, w);
   await reply(page).fill("宛先は山田でお願いします。");
   await sendBtn(page).click();
-  await expect.poll(() => posts(w).length).toBe(1);
-  expect(JSON.parse(posts(w)[0]!.body ?? "{}")).toEqual({ body: "宛先は山田でお願いします。" });
+  await expect.poll(() => postCalls(w).length).toBe(1);
+  await expect.poll(() => JSON.parse(postCalls(w)[0]?.body ?? "{}")).toEqual({ body: "宛先は山田でお願いします。" });
   await expect(reply(page)).toHaveValue("");
   await expect(
     sec(page, "このチケットのやり取り").getByText("宛先は山田でお願いします。", { exact: true }),
@@ -308,13 +308,13 @@ test("K913-UI-008 空は送れず・二度押しは 1 回", async ({ page }) => 
   const w = world({ hold: true });
   await open(page, w);
   await sendBtn(page).click();
-  expect(posts(w)).toHaveLength(0);
+  expect(postCalls(w)).toHaveLength(0);
   await reply(page).fill("よろしくお願いします。");
   await sendBtn(page).click();
   await sendBtn(page).click({ force: true });
-  await expect.poll(() => posts(w).length).toBe(1);
+  await expect.poll(() => postCalls(w).length).toBe(1);
   await expect(sendBtn(page)).toBeDisabled();
-  expect(posts(w)).toHaveLength(1);
+  await expect.poll(() => postCalls(w)).toHaveLength(1);
 });
 
 test("K913-UI-009 送れなかった（503）：文が出て書いた内容が残り、押し直せば送れる", async ({ page }) => {
@@ -326,7 +326,7 @@ test("K913-UI-009 送れなかった（503）：文が出て書いた内容が�
   await expect(reply(page)).toHaveValue("よろしくお願いします。");
   await sendBtn(page).click();
   await expect(reply(page)).toHaveValue("");
-  await expect.poll(() => posts(w)).toHaveLength(2);
+  await expect.poll(() => postCalls(w)).toHaveLength(2);
 });
 
 test("K913-UI-010 見せていないチケットを直に開く（404）：見られない形で題や本文は出ない", async ({ page }) => {
@@ -377,7 +377,7 @@ test("K913-UI-013 読み込み中は文だけ・読めない（503）はもう�
   await expect(retry.first()).toBeVisible();
   await retry.first().click();
   await expect(title(page)).toBeVisible();
-  await expect.poll(() => gets(w2)).toHaveLength(2);
+  await expect.poll(() => getCalls(w2)).toHaveLength(2);
 });
 
 test("K913-UI-014 「← 戻る」で /portal へ移る", async ({ page }) => {
@@ -391,13 +391,13 @@ test("K913-UI-023 チケットの画面の外枠はホームの読みを visit=e
 }) => {
   const w = world();
   await open(page, w);
-  const homes = () => w.calls.filter((c) => c.method === "GET" && c.path === "/api/v1/portal");
-  await expect.poll(() => homes().length).toBe(1);
-  expect(homes().map((c) => c.search)).toEqual(["?visit=elsewhere"]);
+  const homeCalls = () => w.calls.filter((c) => c.method === "GET" && c.path === "/api/v1/portal");
+  await expect.poll(() => homeCalls().length).toBe(1);
+  await expect.poll(() => homeCalls().map((c) => c.search)).toEqual(["?visit=elsewhere"]);
   await page.getByRole("button", { name: "← 戻る", exact: true }).click();
   await expectArrived(page, /\/portal$/);
-  await expect.poll(() => homes().length).toBe(2);
-  expect(homes()[1]!.search).toBe("");
+  await expect.poll(() => homeCalls().length).toBe(2);
+  await expect.poll(() => homeCalls()[1]?.search).toBe("");
 });
 
 test("K913-UI-015 同じグループの別の人の書き込みも並ぶ", async ({ page }) => {

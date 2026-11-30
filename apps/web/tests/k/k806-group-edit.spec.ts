@@ -436,8 +436,8 @@ test("K806-UI-013 層を直して保存：名前だけ → { label }・並びだ
   await save(d).click();
   await expect(d).toHaveCount(0);
   const calls = mk.of("updateLayer").map((c) => [c.id, c.body]);
-  expect(calls).toContainEqual([LY.sales, { label: "営業部" }]);
-  expect(calls).toContainEqual([LY.acc, { order_no: 2 }]);
+  await expect.poll(() => calls).toContainEqual([LY.sales, { label: "営業部" }]);
+  await expect.poll(() => calls).toContainEqual([LY.acc, { order_no: 2 }]);
   expect(calls.some(([id]) => id === LY.dev)).toBe(false);
   await dlgAdd(page).getByRole("combobox", { name: "層", exact: true }).click();
   await expect(page.getByRole("option")).toContainText(["営業部", "経理", "受託開発"]);

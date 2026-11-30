@@ -1,11 +1,9 @@
 // K-1390「受け持ちの spec 17 本の、goto の直後でない生の toHaveURL（類 ⑥）を expectArrived に、作り物の口の記録を poll せずに読む所（類 ①）を expect.poll に替える」の検査（親 K-1378・字を読むだけ）。
-// 見えた直後の読みは K-1379 の正本 visibleThenRead（cut.shapes の 1 つ目と同じ決まり）を使う。行 ID（K1390-WA-001）は 11_tickets/K-1390.md の表のマスに 1 対 1 で結ぶ。字を読む道具は兄弟の K-1385 の ./_lib/arrive-shape.ts と K-1379 の ./_lib/wait-class.ts。
+// 類 ① の読みは K-1379 の正本 readNow（場所を問わない 1 つの決まり・cut.shapes の ① の 2 行と同じ決まり）を groupCheck で使う。行 ID（K1390-WA-001）は 11_tickets/K-1390.md の表のマスに 1 対 1 で結ぶ。字を読む道具は兄弟の K-1385 の ./_lib/arrive-shape.ts と K-1379 の ./_lib/wait-class.ts。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { groupArrive } from "./_lib/arrive-shape";
-import { TESTS, groupCheck, recordNow, visibleThenRead } from "./_lib/wait-class";
+import { groupCheck } from "./_lib/wait-class";
 
 /** K-1390 の受け持ち（apps/web/tests からの道）。同じ段の K-1338 の carry:（skeleton/k454-compose-edit-versions.spec.ts）と
  *  K-1341 の tests:（k/k1341-shell-host.spec.ts）と重なる 2 本は、depends_on（K-1338・K-1341）で順を持つ */
@@ -30,15 +28,14 @@ const MINE = [
 ] as const;
 
 describe("K-1390 受け持ちの待ち方", () => {
-  it("K1390-WA-001 受け持ちの 17 ファイルが全部在り、goto の直後でない生の toHaveURL・poll せずに口を数える文・poll せずに口の記録を読む文・見えた直後に口の数・記録を読む文が 0（expectArrived 36 以上）", () => {
+  it("K1390-WA-001 受け持ちの 17 ファイルが全部在り、goto の直後でない生の toHaveURL・poll せずに作り物の口の記録・数を読んで 1 件以上・中身を期待する文（K-1379 の 1 つの決まり・場所を問わない）が 0（expectArrived 36 以上）", () => {
     const a = groupArrive(MINE);
     expect(a.missing, "受け持ちの無いファイル").toEqual([]);
     expect(a.bad, "goto の直後でない生の toHaveURL").toEqual([]);
     expect(a.arrived, "expectArrived で確かめる所").toBeGreaterThanOrEqual(36);
-    expect(groupCheck(MINE).bad, "poll せずに口を数える所").toEqual([]);
-    const rec = MINE.flatMap((f) => recordNow(readFileSync(join(TESTS, f), "utf8"), f).map((l) => `${f}:${l}`));
-    expect(rec, "poll せずに口の記録を読む所").toEqual([]);
-    const seen = MINE.flatMap((f) => visibleThenRead(readFileSync(join(TESTS, f), "utf8")).map((l) => `${f}:${l}`));
-    expect(seen, "見えた直後に poll せずに口の数・記録を読む所").toEqual([]);
+    expect(
+      groupCheck(MINE).bad,
+      "poll せずに作り物の口の記録・数を読む所（K-1379 の 1 つの決まり・場所を問わない）",
+    ).toEqual([]);
   });
 });

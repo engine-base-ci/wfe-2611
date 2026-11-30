@@ -208,7 +208,7 @@ test("K452-UI-010 失敗：外すのに口が 403（入口の FORBIDDEN・messag
   await c.getByRole("button", { name: "外す", exact: true }).click();
   await expect(c).toHaveCount(0);
   await expect(linkRow(page, "EG-110")).toHaveCount(0);
-  expect(l.removes.length).toBe(3);
+  await expect.poll(() => l.removes.length).toBe(3);
 });
 
 test("K452-UI-011 入口：「つながりを足す」を押すと小窓「つながりを足す」（対象にこのチケットの番号と題名）。タブ「今あるチケットとつなぐ」「子チケットを作る」・つながりの種類（関連「つながりがあるだけ。順番は決めない」・派生元「このチケットは、選んだチケットから生まれた」・既定は関連）・探す欄「チケットを探す」（番号か題名で探す）・「やめる」「つなぐ」（候補を選ぶまで押せない）。開いても口は 0 回", async ({
@@ -246,7 +246,7 @@ test("K452-UI-012 入力：探す。打ち終わってから一覧の口 listTic
   await expect(c).toContainText("セイコー様 保守契約の見積");
   await expect(c).toContainText("営業");
   await expect(c).toContainText("完了");
-  expect(l.searches.length, "打つたびには呼ばない").toBe(1);
+  await expect.poll(() => l.searches.length, "打つたびには呼ばない").toBe(1);
   await search(d, "移した確認");
   await expect(candidate(d, "EG-099")).toContainText("経理");
   await expect(candidate(d, "EG-099")).not.toContainText("営業");
@@ -379,7 +379,7 @@ test("K452-UI-018 失敗：つなぐのに口が 409（E-LNK-001 同じチケッ
   l.on.add = () => failed();
   await d.getByRole("button", { name: "つなぐ", exact: true }).click();
   await expect(d.getByRole("alert")).toContainText(msg("E-PAGE-003"));
-  expect(l.adds.length).toBe(7);
+  await expect.poll(() => l.adds.length).toBe(7);
   await expect(candidate(d, "EG-097")).toHaveAttribute("aria-pressed", "true");
   await expect(d.getByRole("radio", { name: /^関連/ })).toBeChecked();
   await expect(d.getByRole("button", { name: "つなぐ", exact: true })).toBeEnabled();

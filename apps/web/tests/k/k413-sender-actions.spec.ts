@@ -192,7 +192,7 @@ test("K413-UI-007 二度押し：答えを止めた間に 取り消す・催促�
   await yes.click({ force: true });
   release();
   await expect(confirm(page)).toHaveCount(0);
-  expect(h.withdraws.length).toBe(1);
+  await expect.poll(() => h.withdraws.length).toBe(1);
 });
 
 test("K413-UI-008 送れない（口 500）：催促は帯の中の alert、取り消すは確かめを閉じて帯の中の alert に E-PAGE-007 の 1 文目・帯はそのまま", async ({

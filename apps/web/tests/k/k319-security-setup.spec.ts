@@ -541,7 +541,7 @@ test("K319-UI-010 ダウンロード・写す・印刷：ファイル名と中�
   expect(clip.split("\n").filter(Boolean)).toEqual(CODES);
   await d.getByRole("button", { name: "印刷" }).click();
   expect(await page.evaluate(() => (window as unknown as { __prints: number }).__prints)).toBe(1);
-  expect({ reads: m.reads, confirms: m.confirms.length, starts: m.starts.length }).toEqual(before);
+  await expect.poll(() => ({ reads: m.reads, confirms: m.confirms.length, starts: m.starts.length })).toEqual(before);
 });
 
 test("K319-UI-011 確かめは通ったが答えにコードが無い：バックアップコードの小窓は出ず、お知らせ・札は「付けている」", async ({

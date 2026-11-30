@@ -360,7 +360,7 @@ test("K411-UI-015 二度押し：答えを止めた間に 2 回押しても口�
   await send.click({ force: true });
   release();
   await expect(passDialog(page)).toHaveCount(0);
-  expect(h.passes.length).toBe(1);
+  await expect.poll(() => h.passes.length).toBe(1);
 });
 
 test("K411-UI-016 AI が動いている：▾ は押せ（aria-disabled なし）・名前の下に訳。押すと橙の訳・intro・人は全部押せない", async ({

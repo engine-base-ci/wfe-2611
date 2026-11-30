@@ -241,7 +241,7 @@ test("K486-UI-011 二度押し：答えを止めた間に「自分で直す」�
   await expect(takeoverDialog(page)).toBeVisible();
   release();
   await expect(takeoverDialog(page)).toHaveCount(0);
-  expect(s.takeovers.length).toBe(1);
+  await expect.poll(() => s.takeovers.length).toBe(1);
 });
 
 test("K486-UI-012 口の断り（担当者が替わっていた・403・E-STP-001）：小窓の上の赤い箱に正本の文・小窓は開いたまま・帯は残る。やめるで閉じられる", async ({

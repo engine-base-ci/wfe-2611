@@ -37,9 +37,9 @@ test("K577-UI-001 読む形は編集の部品を読み込まない：読む形�
   await open(page, "calm", 1440, "read");
   await expect(page.getByTestId("doc-read")).toBeVisible();
   await page.waitForLoadState("networkidle");
-  const all = await Promise.all(bodies);
-  expect(all.length).toBeGreaterThan(0);
-  expect(all.some((s) => EDITOR_CHUNK.test(s))).toBe(false);
+  await expect.poll(() => bodies.length).toBeGreaterThan(0);
+  expect((await Promise.all(bodies)).some((s) => EDITOR_CHUNK.test(s))).toBe(false);
+
   await expect(body(page)).toHaveCount(0);
 });
 

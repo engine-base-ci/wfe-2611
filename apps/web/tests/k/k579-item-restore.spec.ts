@@ -92,7 +92,7 @@ test("K579-UI-002 入力：「項目の変更を版 2 に戻す」を押すと�
   await ready(page);
   await restoreBtn(page, "項目の変更", 2).click();
   await expect.poll(() => r.calls.length).toBe(1);
-  expect(r.calls[0]!.body).toEqual({ from: 2, to: 3 });
+  await expect.poll(() => r.calls[0]?.body).toEqual({ from: 2, to: 3 });
   await expect.poll(() => r.calls[0]?.headers["idempotency-key"]).toBeTruthy();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
@@ -449,12 +449,12 @@ test("K579-UI-019 守り：開くだけでは getTicket 1 本・版の一覧 1 �
   await expect.poll(() => [m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 0]);
   await pickBtn(page, "項目の変更").click();
   await ready(page);
-  expect([m.ticketReads, m.lists.length, m.itemLists.length, r.calls.length]).toEqual([1, 1, 1, 0]);
+  await expect.poll(() => [m.ticketReads, m.lists.length, m.itemLists.length, r.calls.length]).toEqual([1, 1, 1, 0]);
   await restoreBtn(page, "項目の変更", 2).click();
   await expect(page.getByText(toastDone(2), { exact: true })).toBeVisible();
   await expect.poll(() => m.itemLists.length).toBe(2);
   await expect.poll(() => r.calls.length).toBe(1);
-  expect([m.ticketReads, m.lists.length, r.calls.length]).toEqual([1, 1, 1]);
+  await expect.poll(() => [m.ticketReads, m.lists.length, r.calls.length]).toEqual([1, 1, 1]);
   expect(m.restores).toHaveLength(0);
   expect(m.otherWrites).toEqual([]);
   expect(bridge).toEqual([]);

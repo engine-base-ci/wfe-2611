@@ -479,7 +479,7 @@ test("K230-UI-015 使った量の箱（つながっている）：「5 時間の
   await expect(usage).toContainText("今月");
   expect(await usage.innerText()).not.toMatch(/\d+\s*%/);
   const bars = usage.locator(".k-pc-bar > span");
-  expect(await bars.count()).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => bars.count()).toBeGreaterThanOrEqual(2);
   for (let i = 0; i < (await bars.count()); i += 1)
     expect(Math.round((await bars.nth(i).boundingBox())?.width ?? 0)).toBe(0);
   const per = page.locator(`${BODY} .k-pc-card`, { hasText: "ワークスペースごとの内訳（今月）" });

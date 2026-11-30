@@ -274,7 +274,7 @@ test("K481-UI-006 日を動かす（成功）：「日を動かす」→ 動か�
   });
   await expect(reasonBox(d)).toHaveCount(0);
   await expect(cellOf(page, "11月9日（月）")).toContainText("EG-101");
-  expect(c.month.length).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => c.month.length).toBeGreaterThanOrEqual(2);
 });
 
 test("K481-UI-007 理由が空（全角の空白だけも）：「動かす」を押しても口に 0 回で、理由の欄の下に「期限を変える理由を書いてください」（aria-invalid）。editor は開いたまま・動かす先は残る", async ({
@@ -496,7 +496,7 @@ test("K481-UI-015 読めない：月の口が 500 なら正本 E-PAGE-007 の文
   c.noneFail = null;
   await tray(page).getByRole("button", { name: "もう一度", exact: true }).click();
   await expect(tray(page).getByRole("listitem")).toHaveCount(2);
-  expect(c.month.length).toBe(months + 1);
+  await expect.poll(() => c.month.length).toBe(months + 1);
 });
 
 test("K481-UI-016 答えが 100 件を超える月：next_cursor が付いている間は読み続け、全部のチケットを格子に出す（口は cursor を付けて 2 回）", async ({

@@ -220,9 +220,9 @@ test("K692-UI-003 頼む：フォルダとひとことを選んで「上げる�
   await expect(page.locator(BAND)).toContainText("営業の棚に上げるのを頼んでいます");
   await expect(page.locator(DLG)).toHaveCount(0);
   await expect.poll(() => x.count("similar")).toBe(1);
-  expect(x.calls[0]!.body["exclude_page_id"]).toBe(P_MINE);
+  await expect.poll(() => x.calls[0]?.body["exclude_page_id"]).toBe(P_MINE);
   await expect.poll(() => r.count("raise")).toBe(1);
-  expect(r.calls[0]!.id).toBe(P_MINE);
+  await expect.poll(() => r.calls[0]?.id).toBe(P_MINE);
   await expect.poll(() => r.calls[0]?.body).toEqual({ group_id: G_SALES, folder_id: F_QUOTE, message: MSG });
   await expect.poll(() => r.calls[0]?.key).toBeTruthy();
   await expect.poll(() => mk.count("page", P_MINE)).toBe(2);
@@ -249,7 +249,7 @@ test("K692-UI-004 頼む体：棚の直下・ひとこと空なら folder_id と
   await submit(d).click();
   await expect(page.locator(DLG)).toHaveCount(0);
   await expect.poll(() => r.count("raise")).toBe(2);
-  expect(r.calls[1]!.body).toEqual({});
+  await expect.poll(() => r.calls[1]?.body).toEqual({});
 });
 
 test("K692-UI-005 似たページがあるとき：頼む口の前に小窓「似たページがあります」（このまま頼む・戻って直す）・頼む小窓は隠れ・頼む口は 0 回。「戻って直す」で頼む小窓に戻り（ひとこと・フォルダは残る）、「このまま頼む」で頼む口 1 回", async ({
@@ -507,7 +507,7 @@ test("K692-UI-018 「このお知らせを消す」：口 1 回（POST /knowledg
   await page.getByRole("button", { name: "このお知らせを消す", exact: true }).click();
   await expect(page.locator(BAND)).toHaveCount(0);
   await expect.poll(() => r.count("dismiss")).toBe(1);
-  expect(r.calls[0]).toMatchObject({ id: REQ_ID, body: {} });
+  await expect.poll(() => r.calls[0]).toMatchObject({ id: REQ_ID, body: {} });
   await expect.poll(() => r.calls[0]?.key).toBeTruthy();
   await expect.poll(() => mk.count("page", P_MINE)).toBe(2);
   await expect.poll(() => mk.count("tree")).toBe(2);
@@ -569,7 +569,7 @@ test("K692-UI-021 承認する人・フォルダ名・理由・相手の名前�
   await submit(d).click();
   // 送るの口が網に届くのを待ってから体を見る（ほかの行は帯が出るのを待ってから見ている）
   await expect.poll(() => r.calls.length).toBeGreaterThan(0);
-  expect(r.calls[0]!.body["message"]).toBe("<u>お願い</u>");
+  await expect.poll(() => r.calls[0]?.body["message"]).toBe("<u>お願い</u>");
   mk.pages.set(P_MINE, minePage({ request: declinedRequest({ who_name: evil, reason: "<i>理由</i>" }) }));
   await page.reload();
   await expect(page.locator(BAND)).toContainText("<i>理由</i>");

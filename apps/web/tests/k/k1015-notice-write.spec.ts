@@ -64,7 +64,7 @@ async function fillMaint(page: Page): Promise<void> {
   await page.getByRole("radio", { name: "日を決める", exact: false }).check();
   await page.getByLabel("出す日時", { exact: true }).fill("2026-11-03T10:00");
 }
-const writes = (m: NoticesMock) => m.calls.filter((c) => !c.startsWith("GET"));
+const writeCalls = (m: NoticesMock) => m.calls.filter((c) => !c.startsWith("GET"));
 
 test.describe("K-1015 書く画面の見た目", () => {
   const STATES: [string, string, (page: Page) => Promise<void>][] = [
@@ -133,7 +133,7 @@ test.describe("K-1015 書く", () => {
     await expect(page.getByRole("radio", { name: "全部のワークスペース", exact: true })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: "お知らせの一覧", exact: false })).toBeChecked();
     await expect(page.getByRole("radio", { name: "すぐ", exact: true })).toBeChecked();
-    expect(writes(m)).toEqual([]);
+    expect(writeCalls(m)).toEqual([]);
   });
 
   test("K1015-UI-004 下書きにする：POST notices を 1 回（体はちょうど kind・title・body・audience_mode all・placements [list]・空白を落とした字）・/ops/notices/<id> に移る", async ({
@@ -205,11 +205,12 @@ test.describe("K-1015 書く", () => {
     for (const w of WS_A.slice(0, 2)) await page.getByRole("checkbox", { name: w.name, exact: true }).check();
     await page.getByRole("button", { name: "下書きにする", exact: true }).click();
     await expect.poll(() => m.bodies.create?.length ?? 0).toBe(2);
-    const sent = m.bodies.create![1] as Record<string, unknown>;
-    expect([sent["audience_mode"], sent["audience_workspace_ids"]]).toEqual([
-      "workspaces",
-      WS_A.slice(0, 2).map((w) => w.id),
-    ]);
+    await expect
+      .poll(() => [
+        (m.bodies.create?.[1] as Record<string, unknown> | undefined)?.["audience_mode"],
+        (m.bodies.create?.[1] as Record<string, unknown> | undefined)?.["audience_workspace_ids"],
+      ])
+      .toEqual(["workspaces", WS_A.slice(0, 2).map((w) => w.id)]);
   });
 
   test("K1015-UI-007 出す：［11/03 10:00 に出す］で POST notices を 1 回 → 確かめに「48 か所・延べ 312 人」とメンテのメールの行 → ［出す］で POST publish を 1 回 → /ops/notices/<id>", async ({
@@ -225,7 +226,7 @@ test.describe("K-1015 書く", () => {
     await dlg.getByRole("button", { name: "出す", exact: true }).click();
     await page.waitForURL((u) => u.pathname === `/ops/notices/${maintOf().id}`);
     await expect
-      .poll(() => writes(m))
+      .poll(() => writeCalls(m))
       .toEqual([`POST /api/v1/ops/notices`, `POST /api/v1/ops/notices/${maintOf().id}/publish`]);
     await expect.poll(() => m.bodies.publish).toEqual([{}]);
   });
@@ -277,7 +278,7 @@ test.describe("K-1015 書く", () => {
       await expect(page.getByRole("button", { name: n, exact: true })).toHaveAttribute("aria-disabled", "true");
       await page.getByRole("button", { name: n, exact: true }).click({ force: true });
     }
-    expect(writes(m)).toEqual([]);
+    expect(writeCalls(m)).toEqual([]);
   });
 });
 

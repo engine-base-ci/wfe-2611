@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { groupArrive } from "./_lib/arrive-shape";
-import { TESTS, groupCheck, recordNow, stripComments } from "./_lib/wait-class";
+import { TESTS, groupCheck, stripComments } from "./_lib/wait-class";
 
 /** K-1392 の受け持ち（apps/web/tests からの道）。兄弟の葉どうし同じファイルを持たない */
 const MINE = [
@@ -23,16 +23,14 @@ const allPolls = (): number =>
   );
 
 describe("K-1392 受け持ちの待ち方", () => {
-  it("K1392-WA-001 受け持ちの 4 ファイルが全部在り、goto の直後でない生の toHaveURL・poll せずに口を数える文・poll せずに口の記録を読む文が 0（poll で待って数える文 12 以上・poll で待って記録を読む文 4 以上・expectArrived 1 以上）", () => {
+  it("K1392-WA-001 受け持ちの 4 ファイルが全部在り、goto の直後でない生の toHaveURL・poll せずに作り物の口の記録・数を読んで 1 件以上・中身を期待する文（K-1379 の 1 つの決まり・場所を問わない）が 0（poll で待って数える文 12 以上・poll で待って記録を読む文 4 以上・expectArrived 1 以上）", () => {
     const a = groupArrive(MINE);
     expect(a.missing, "受け持ちの無いファイル").toEqual([]);
     expect(a.bad, "goto の直後でない生の toHaveURL").toEqual([]);
     expect(a.arrived, "expectArrived で確かめる所").toBeGreaterThanOrEqual(1);
     const c = groupCheck(MINE);
-    expect(c.bad, "poll せずに口を数える所").toEqual([]);
+    expect(c.bad, "poll せずに作り物の口の記録・数を読む所（K-1379 の 1 つの決まり・場所を問わない）").toEqual([]);
     expect(c.polls, "poll で待って数える文").toBeGreaterThanOrEqual(12);
     expect(allPolls() - c.polls, "poll で待って記録・頼みの並びを読む文（数え以外の poll）").toBeGreaterThanOrEqual(4);
-    const rec = MINE.flatMap((f) => recordNow(readFileSync(join(TESTS, f), "utf8"), f).map((l) => `${f}:${l}`));
-    expect(rec, "poll せずに口の記録を読む所").toEqual([]);
   });
 });

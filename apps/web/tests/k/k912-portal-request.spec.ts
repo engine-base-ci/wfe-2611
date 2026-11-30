@@ -224,9 +224,10 @@ test("K912-UI-003 書く間に聞く：欄を離れると質問の口が 1 回�
     page.getByText("佐野様のメールアドレスと、CC は今と同じ鈴木様のままでよいか", { exact: true }),
   ).toBeVisible();
   await expect.poll(() => calls(w, "POST", /requests\/questions$/).length).toBeGreaterThan(0);
-  const q = calls(w, "POST", /requests\/questions$/);
-  expect(q).toHaveLength(1);
-  expect(JSON.parse(q[0]!.body ?? "{}")).toEqual({ body: NEW_BODY });
+  await expect.poll(() => calls(w, "POST", /requests\/questions$/)).toHaveLength(1);
+  await expect
+    .poll(() => JSON.parse(calls(w, "POST", /requests\/questions$/)[0]?.body ?? "{}"))
+    .toEqual({ body: NEW_BODY });
   await bodyBox(page).focus();
   await bodyBox(page).blur();
   await expect.poll(() => calls(w, "POST", /requests\/questions$/)).toHaveLength(1);
@@ -266,12 +267,11 @@ test("K912-UI-006 出す：POST 1 回・出しました・やり取りに戻る 
   await submit(page).click();
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
   await expect.poll(() => calls(w, "POST", /portal\/requests$/).length).toBeGreaterThan(0);
-  const p = calls(w, "POST", /portal\/requests$/);
-  expect(p).toHaveLength(1);
-  const b = JSON.parse(p[0]!.body ?? "{}") as Record<string, unknown>;
-  expect(b["body"]).toBe(NEW_BODY);
-  expect(b["due_on"]).toBe("2026-11-26");
-  expect(b["attachment_ids"]).toEqual([]);
+  await expect.poll(() => calls(w, "POST", /portal\/requests$/)).toHaveLength(1);
+  const sentCalls = () => JSON.parse(calls(w, "POST", /portal\/requests$/)[0]?.body ?? "{}") as Record<string, unknown>;
+  await expect.poll(() => sentCalls()["body"]).toBe(NEW_BODY);
+  await expect.poll(() => sentCalls()["due_on"]).toBe("2026-11-26");
+  expect(sentCalls()["attachment_ids"]).toEqual([]);
   await page.getByRole("button", { name: "やり取りに戻る", exact: true }).click();
   await expectArrived(page, /\/portal$/);
 });
@@ -322,8 +322,11 @@ test("K912-UI-010 いつまでに：決めないは due_on が null", async ({ p
   await submit(page).click();
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
   await expect.poll(() => calls(w, "POST", /portal\/requests$/).length).toBeGreaterThan(0);
-  const b = JSON.parse(calls(w, "POST", /portal\/requests$/)[0]!.body ?? "{}") as Record<string, unknown>;
-  expect(b["due_on"]).toBeNull();
+  await expect
+    .poll(
+      () => (JSON.parse(calls(w, "POST", /portal\/requests$/)[0]?.body ?? "{}") as Record<string, unknown>)["due_on"],
+    )
+    .toBeNull();
 });
 
 test("K912-UI-011 添付を足す：口 1 回・名前が並び・外せて・出すときの id に入る", async ({ page }) => {
@@ -335,10 +338,10 @@ test("K912-UI-011 添付を足す：口 1 回・名前が並び・外せて・�
   await expect(page.getByText("見積.xlsx", { exact: true })).toBeVisible();
   await expect.poll(() => calls(w, "POST", /attachments$/)).toHaveLength(2);
   // 体は JSON { name, content_type, data（base64）}（K-909・multipart ではない）
-  const up = JSON.parse(calls(w, "POST", /attachments$/)[0]!.body ?? "{}") as Record<string, unknown>;
-  expect(Object.keys(up).sort()).toEqual(["content_type", "data", "name"]);
-  expect(up["name"]).toBe("議事メモ.pdf");
-  expect(up["data"]).toBe(Buffer.alloc(10, 1).toString("base64"));
+  const upCalls = () => JSON.parse(calls(w, "POST", /attachments$/)[0]?.body ?? "{}") as Record<string, unknown>;
+  await expect.poll(() => Object.keys(upCalls()).sort()).toEqual(["content_type", "data", "name"]);
+  await expect.poll(() => upCalls()["name"]).toBe("議事メモ.pdf");
+  await expect.poll(() => upCalls()["data"]).toBe(Buffer.alloc(10, 1).toString("base64"));
   await page
     .getByRole("button", { name: /見積\.xlsx を外す|外す/ })
     .last()
@@ -348,8 +351,13 @@ test("K912-UI-011 添付を足す：口 1 回・名前が並び・外せて・�
   await submit(page).click();
   await expect(page.getByText("依頼を出しました", { exact: true })).toBeVisible();
   await expect.poll(() => calls(w, "POST", /portal\/requests$/).length).toBeGreaterThan(0);
-  const b = JSON.parse(calls(w, "POST", /portal\/requests$/)[0]!.body ?? "{}") as { attachment_ids: string[] };
-  expect(b.attachment_ids).toHaveLength(1);
+  await expect
+    .poll(
+      () =>
+        (JSON.parse(calls(w, "POST", /portal\/requests$/)[0]?.body ?? "{}") as { attachment_ids?: string[] })
+          .attachment_ids,
+    )
+    .toHaveLength(1);
 });
 
 test("K912-UI-012 足せない種類（422）：断りの囲みと行・出すのは続けられる", async ({ page }) => {
@@ -422,7 +430,9 @@ test("K912-UI-017 返事を送る：POST 1 回・欄が空・やり取りに足�
   await page.getByRole("textbox", { name: "返事を書く", exact: true }).fill("はい、山田宛でお願いします。");
   await page.getByRole("button", { name: "返事を送る", exact: true }).click();
   await expect.poll(() => calls(w, "POST", /messages$/).length).toBe(1);
-  expect(JSON.parse(calls(w, "POST", /messages$/)[0]!.body ?? "{}")).toEqual({ body: "はい、山田宛でお願いします。" });
+  await expect
+    .poll(() => JSON.parse(calls(w, "POST", /messages$/)[0]?.body ?? "{}"))
+    .toEqual({ body: "はい、山田宛でお願いします。" });
   await expect(page.getByRole("textbox", { name: "返事を書く", exact: true })).toHaveValue("");
   await expect(
     page

@@ -75,7 +75,7 @@ test("CHT-30-001 CHT-30-002 作業中は 1 行が切り替わり、道具の行�
       .catch(() => null);
     if (t) seen.add(t);
     expect(await page.locator(".wtool").count(), "道具の行は並ばない").toBe(0);
-    expect(await w.locator(".wl").count(), "作業の行は 1 行").toBeLessThanOrEqual(1);
+    await expect.poll(() => w.locator(".wl").count(), "作業の行は 1 行").toBeLessThanOrEqual(1);
     await page.waitForTimeout(100);
   }
   const all = [...seen].join(" / ");

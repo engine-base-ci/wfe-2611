@@ -121,7 +121,7 @@ test("K447-UI-003 直して書き終える：PATCH 1 回（/body・{ version: 3,
   await expect.poll(() => s.calls).toHaveLength(1);
   await expect.poll(() => s.calls[0]?.version).toBe(3);
   await expect.poll(() => s.calls[0]?.keys).toEqual(["doc", "version"]);
-  expect(JSON.stringify(s.calls[0]!.doc)).toContain(`届ける。${ADDED}`);
+  await expect.poll(() => JSON.stringify(s.calls[0]?.doc)).toContain(`届ける。${ADDED}`);
   await expect.poll(() => s.calls[0]?.idempotencyKey).toBeTruthy();
   expect(s.version).toBe(4);
   expect(await copyOf(page)).toBeNull();
@@ -162,9 +162,9 @@ test("K447-UI-005 道具で書いた木：太字とチェックの箱を足し�
   await finishBtn(page).click();
   await expect(frame(page)).toHaveCount(0);
   await expect.poll(() => s.calls[0]?.doc).toBeTruthy();
-  const sent = JSON.stringify(s.calls[0]!.doc);
-  expect(sent).toContain('"type":"bold"');
-  expect(sent).toContain('"type":"taskList"');
+  await expect.poll(() => JSON.stringify(s.calls[0]?.doc)).toContain('"type":"bold"');
+  await expect.poll(() => JSON.stringify(s.calls[0]?.doc)).toContain('"type":"taskList"');
+
   await expect(readBody(page).locator("b", { hasText: "太い字" })).toBeVisible(); // 読む形の太字は b（K-577）
   await expect(readBody(page).getByRole("checkbox", { name: "控えを残す" })).toBeDisabled();
 });
@@ -442,7 +442,7 @@ test("K447-UI-020 口が 503（E-PAGE-003）：赤い箱に文・書いた字は
   await expect(frame(page)).toHaveCount(0);
   await expect(alertOf(page)).toHaveCount(0);
   await expect.poll(() => s.calls).toHaveLength(2);
-  expect(JSON.stringify(s.calls[1]!.doc)).toBe(JSON.stringify(s.calls[0]!.doc));
+  await expect.poll(() => JSON.stringify(s.calls[1]?.doc)).toBe(JSON.stringify(s.calls[0]!.doc));
 });
 
 test("K447-UI-021 口が 404（code E-PAGE-001＝消えた・NOT_FOUND＝無い id の 2 通り）：どちらも赤い箱に E-PAGE-001 の文・書いた字は残る・編集の形は開いたまま", async ({
@@ -585,7 +585,7 @@ test("K447-UI-028 キーボードだけ：「本文を直す」に焦点 → Ent
   await page.keyboard.press("Enter");
   await expect(frame(page)).toHaveCount(0);
   await expect.poll(() => s.calls).toHaveLength(1);
-  expect(JSON.stringify(s.calls[0]!.doc)).toContain(ADDED);
+  await expect.poll(() => JSON.stringify(s.calls[0]?.doc)).toContain(ADDED);
 });
 
 test("K447-UI-029 幅 375・768・1440：読む形・編集の形・帯（先に直された）のどれも横溢れ 0。「本文を直す」の高さ 24px 以上。「やめる」「書き終える」と編集の欄が画面の幅の中", async ({

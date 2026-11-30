@@ -179,7 +179,7 @@ test("K251-UI-008 もっと見る：50 件 → 押すと 51 件・次が無け�
   await more.dblclick();
   await expect(rowsOf(page)).toHaveCount(51);
   await expect(more).toHaveCount(0);
-  expect(m.listCalls.filter((q) => q.get("cursor") === "c1")).toHaveLength(1);
+  await expect.poll(() => m.listCalls.filter((q) => q.get("cursor") === "c1")).toHaveLength(1);
 });
 
 test("K251-UI-009 もっと見るが失敗：読んだ 50 件は残り「もう一度」。押すと次の分が足される", async ({ page }) => {
@@ -825,11 +825,11 @@ for (const check of ["empty", "fail"] as const) {
     hold.open();
     await expect(page.getByText("自分に関わるチケットはありません")).toBeVisible();
     await page.waitForLoadState("networkidle");
-    const probes = m.listCalls.filter((q) => q.get("view") === "all");
-    expect(probes).toHaveLength(1);
-    expect(probes[0]!.get("limit")).toBe("1");
+    await expect.poll(() => m.listCalls.filter((q) => q.get("view") === "all")).toHaveLength(1);
+    await expect.poll(() => m.listCalls.filter((q) => q.get("view") === "all")[0]?.get("limit")).toBe("1");
+
     // はじめにやることの口は一覧の答えを待たずに最初に 1 回呼ぶ（K-235・段を 1 にする）。箱を出さないことは下で見る
-    expect(setupCalls).toBe(1);
+    await expect.poll(() => setupCalls).toBe(1);
     await expect(table(page).getByRole("columnheader")).toHaveText(COLUMNS);
     await expect(rowsOf(page)).toHaveCount(0);
     await expect(page.locator('[aria-label="数の札"]')).toBeVisible();
@@ -863,9 +863,9 @@ test("K251-UI-039 一覧（?view=all）を直に開いて 0 件：会社に 0 �
   await expect(page.getByText("ようこそ、高本さん")).toBeVisible();
   await expect(page.locator('[data-state="empty"]')).toBeVisible();
   await page.waitForLoadState("networkidle");
-  expect(m.listCalls).toHaveLength(1);
-  expect(m.listCalls[0]!.get("view")).toBe("all");
-  expect(m.listCalls[0]!.get("limit")).toBe("50");
+  await expect.poll(() => m.listCalls).toHaveLength(1);
+  await expect.poll(() => m.listCalls[0]?.get("view")).toBe("all");
+  await expect.poll(() => m.listCalls[0]?.get("limit")).toBe("50");
 });
 
 test("K251-UI-040 一覧（?view=all）の表示設定の箱：名前は「一覧の見え方」で、表に出す列の 9 つのチェックだけ。自分に関わるものの項目（上の数字など）は無い", async ({

@@ -469,7 +469,7 @@ test("K372-UI-017 はじめの設定の段 4（D-089）：段 3 まで通した�
       async () => (await admin<{ s: number }>("select setup_step as s from members where id = $1", [u.memberId]))[0]!.s,
     )
     .toBe(4);
-  expect(m.setupStepCalls).toBe(1);
+  await expect.poll(() => m.setupStepCalls).toBe(1);
 
   const done = await person(6);
   const p2 = await browser.newPage();
@@ -507,7 +507,7 @@ test("K372-UI-018 手順 S4 の失敗：段を通す口（/api/auth-ext/setup-st
   await expect(addDialog(page)).toHaveCount(0);
   await expect(row(page, "www.hacchu-navi.example")).toHaveCount(1);
   await expect(page.locator(`${SEC} [role="alert"]`)).toHaveCount(0);
-  expect(m.setupStepCalls).toBe(1);
+  await expect.poll(() => m.setupStepCalls).toBe(1);
   expect((await admin<{ s: number }>("select setup_step as s from members where id = $1", [u.memberId]))[0]!.s).toBe(3);
 });
 

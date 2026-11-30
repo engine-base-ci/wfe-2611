@@ -178,7 +178,7 @@ test("K211-UI-004 /verify-email の確定中（375・1440）：回る印は文�
     await openVerifyChecking(page, width);
     const m = await measure(page, LABEL.verify);
     const first = m.lines[0]!;
-    expect(m.lines.length, `幅 ${width}：文は 1 行`).toBe(1);
+    await expect.poll(() => m.lines.length, `幅 ${width}：文は 1 行`).toBe(1);
     expect(m.spin.right, `幅 ${width}：印は文の左`).toBeLessThanOrEqual(first.left + TOL);
     expect(first.left - m.spin.right, `幅 ${width}：印と文の間`).toBeLessThanOrEqual(16);
     const spinMid = (m.spin.top + m.spin.bottom) / 2;
@@ -194,7 +194,7 @@ test("K211-UI-005 文字を大きくした人（文が 2 行に折れる）・�
   // 利用者が文字を大きくしている形を、試験の中だけで作る（製品のコードは変えない）。字が大きいと 1 行に収まらない
   await page.addStyleTag({ content: '.k-auth-card [data-state="loading"] span { font-size: 34px; }' });
   const m = await measure(page, LABEL.verify);
-  expect(m.lines.length, "文が 2 行以上に折れている").toBeGreaterThanOrEqual(2);
+  await expect.poll(() => m.lines.length, "文が 2 行以上に折れている").toBeGreaterThanOrEqual(2);
   for (const [i, ln] of m.lines.entries()) {
     expect(Math.abs((ln.left + ln.right) / 2 - m.labelBox), `${i + 1} 行目の中心と文の中心の差`).toBeLessThanOrEqual(
       TOL,

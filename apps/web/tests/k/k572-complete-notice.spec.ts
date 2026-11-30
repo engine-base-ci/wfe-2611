@@ -111,7 +111,7 @@ test('K572-UI-003 入力：本文の数え方は口と同じ（K-566）。真偽
     ]),
     { type: "paragraph", content: [{ type: "text", text: "[ ] G" }] },
   );
-  expect(serverCount(doc)).toBe(5);
+  await expect.poll(() => serverCount(doc)).toBe(5);
   await mockComplete(page, { doc });
   await openTicketSettled(page);
   await openComplete(page);

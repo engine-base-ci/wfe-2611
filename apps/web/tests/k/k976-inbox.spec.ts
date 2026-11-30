@@ -56,7 +56,7 @@ async function open(
   return m;
 }
 const chip = (page: Page, name: string) => page.locator(".k-op-chip").filter({ hasText: new RegExp(`^${name}\\d*$`) });
-const lists = (m: InboxMock) =>
+const listCalls = (m: InboxMock) =>
   m.calls.filter((c) => c.startsWith("GET /api/v1/ops/inquiries?") || c === "GET /api/v1/ops/inquiries");
 const ID = INBOX_A[0]!.id;
 /** 下絵 oq-inbox-thread の 1 件の字（1 件の頭の会社名は正式名・最初の書き込みに番号 KN-212）にそろえた答え */
@@ -146,7 +146,7 @@ test.describe("K-976 箱と一覧", () => {
       ["後で", 1],
     ] as const)
       await expect(chip(page, n)).toHaveText(`${n}${c}`);
-    await expect.poll(() => lists(m)).toEqual(["GET /api/v1/ops/inquiries"]);
+    await expect.poll(() => listCalls(m)).toEqual(["GET /api/v1/ops/inquiries"]);
   });
 
   test("K976-UI-006 箱と種類は URL：［自分］で ?box=mine・口に box=mine。種類の札は すべて・使い方・うまく動かない・お金・プラン・ほか で、［お金・プラン］で ?box=mine&topic=billing。戻ると前の箱", async ({

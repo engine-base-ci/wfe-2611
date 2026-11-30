@@ -741,7 +741,7 @@ test("K138-SH-027 外枠の口は 1 画面で 1 回：/tickets で getShell を 
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
   await page.clock.runFor(10_000);
-  expect(count("GET /api/auth-ext/me")).toBe(meBefore);
+  await expect.poll(() => count("GET /api/auth-ext/me")).toBe(meBefore);
   await expect.poll(() => count("GET /api/v1/shell")).toBe(1);
 
   m.calls.length = 0;

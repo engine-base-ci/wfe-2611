@@ -486,7 +486,7 @@ test.describe("K-336 招待の画面：ログインの状態 × 招待", () => {
       release();
       await expect(page.getByRole("alert").filter({ hasText: DOWN_AGAIN })).toBeVisible();
       await expect(button).toBeEnabled();
-      expect(calls[key], name).toBe(1);
+      await expect.poll(() => calls[key], name).toBe(1);
     }
   });
 });

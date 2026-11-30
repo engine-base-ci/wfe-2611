@@ -2,15 +2,14 @@
 // テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //
 // 揺れの形（.ticket-flow/out/flaky/root.md の ① と ⑥・K-1375 の申し送り・K-1376 の K1008-UI-008）:
-//   ① 押した後・開いた後に、作り物の口の数（mk.count("…") など）を poll せずに 1 回で数え、1 回以上を期待する。
-//      頼みが口に着く前に数えると 0 で落ちる（速い回は緑・遅い回だけ赤）。数えてよい形は expect.poll で着くのを待つ形だけ
-//      （0 と比べる形 toBe(0)・toEqual(0) は「来ないこと」を見るので poll にできない。この試験の外）。
-//      v1.0.1 の K-1357・K-1360 の字の検査（test/_lib/count-wait.ts）は「操作の直後（間に待つ確かめが無い）」の数えと記録の配列を見る。
-//      この試験は数えの形そのもの（前に画面の確かめがあっても・文の途中の expect でも）を見る。画面の確かめは頼みの到着を確かめない（root.md の ①）
+//   ① 作り物の口の記録・数を poll せずにその場で 1 回読み、1 件以上か中身を期待する。頼みが口に着く前に読むと 0 件・空で落ちる
+//      （速い回は緑・遅い回だけ赤）。決まりは場所を問わない 1 つ（下の readNow の注）：読む expect は必ず expect.poll
+//      （か、直前の文が同じ口の waitForResponse/Request）。0・空・not を期待する文は「来ないこと」を見るので poll にしない。
+//      どの確かめ・操作の後かは条件にしない（画面の確かめは頼みの到着を確かめない・root.md の ①）
 //   ⑥ 移った先の頁が、作り物の無い口で弾かれてすぐ別の道（運営のログイン）へ移すのに、移った先を URL だけで待つ。
 //      移った先にいるのは一瞬なので toHaveURL / waitForURL が取りこぼす。移った先が自分で別の道へ移す頁の家族ごとに、
 //      その頁が読む口を作り物で返す印（下の FAMILIES）を試験のファイルが持つ
-// 限り：① は 1 文の字の形だけを見る（数の字の無い名前と比べる形 toBe(before) は「増えない」を見るので外す・数を変数に入れてから比べる形・関数で包んだ数え・記録の配列の長さは見ない。長さは K-1360 が見る）。
+// 限り：① は文の字だけを見る（読みの字は名前の終わりで見分ける。1 段の名前の長さ rows.length・! と ?. を挟む長さ・呼ばない count は読みにしない）。
 //   ⑥ はファイルの単位で印を見る（同じファイルの別の試験が印を持てば通る）。URL を定数・変数で渡す待ちは見ない（道の字が文に無い）。
 //   家族は画面のコードの字「/<家族>/login」（router.replace・定数・href・redirect のどれでも）から拾い、表に無い家族が出たら赤
 //   （今は ops だけ。/login へ移すのは入っていない・切れた時だけで、作り物の口で答える試験では起きない）。注釈（// と /* */）は落としてから読む
@@ -106,11 +105,22 @@ export function statements(text: string): { text: string; line: number }[] {
   return out;
 }
 
-/** ① の形：poll の外の expect( / expect.soft( で、最初の引数のどこかに <名前>.count( を持つ（await の数えは除く）文の比べ方を拾う。
- *  1 回以上を期待する比べ方：toBeGreaterThan・toBeTruthy・not.toBe(0)・not.toEqual(0)、toBe・toEqual・toBeGreaterThanOrEqual は期待の式に 1 以上の数の字がある形
- *  （1・before + 1・reread ? 2 : 1・[1, 1, 1]）。0 と比べる形と、数の字の無い名前だけと比べる形（toBe(before)：増えない＝来ないこと）は外す */
-const EXPECT_START = /(?<![.\w])expect(?:\.soft)?\(/g;
-const COUNT_IN = /(?<!await\s)\b\w+(?:\.\w+)*\.count\(/;
+/** ① の決まり（1 つ・場所を問わない。K-1379 のレビューの申し送り・代表「形を並べず 1 つの決まりで止める」・PM 2026-11-30）：
+ *  作り物の口の記録・数を読んで 1 件以上か中身を期待する expect( / expect.soft( の文は、必ず expect.poll にする
+ *  （か、直前の文が waitForResponse / waitForRequest で同じ口の答えを待った文）。0・空・not を期待する文は除く。
+ *  どの確かめ・どの操作の後かは条件にしない（見えた後・押した後・poll で 1 件を待った後の中身の読みも poll にする）。
+ *  読みの字（字・正規表現の字を落としてから、expect の最初の引数で見る）：
+ *    ・calls / Calls / bodies / Bodies で終わる名前（.calls・.bodies・calls(…)・bodies[0]・m.listCalls・m.setupBodies・読む関数 saveCalls(mk)）。鍵の calls: は外す
+ *    ・count / Count で終わる名前の呼び（mk.count(…)・count(m, …)・await loc.count()）。呼ばない count（画面の要素の名前）は外す
+ *    ・小文字で始まる 2 段以上の名前の長さ（d.deletes.length・mk.sw.switches.length。! と ?. を挟む名前は外す）
+ *  記録を別の名前に入れる文（const|let x = … で右辺に calls/Calls/bodies/Bodies で終わる名前があり、右辺が .length か count の呼びで終わらない）も数える
+ *  （名前に入れて後で読むと poll にできない。読みは poll の中で）。
+ *  記録を読む関数（const <f> = (…) => … の右辺に calls/Calls/bodies/Bodies で終わる名前がある・.push(・+= などの書き・typeof・鍵の calls: は外す）の名前は calls / Calls / bodies / Bodies / count / Count で
+ *  終える（終えない名前は上の読みの字に当たらないので、定めた文を数える）。
+ *  外す期待：.not.（not の 0・空 not.toBe(0)・not.toHaveLength(0) は 1 件以上なので数える）・toBeGreaterThanOrEqual(0)・toBeUndefined()/toBeNull()/toBeFalsy()（引数に [n]・.at(・.find( が無いとき）・
+ *    toBe/toEqual/toStrictEqual/toHaveLength の 0・[]・0 か [] だけの並び（引数に [n]・.at(・.find( が無いとき。あれば中身の読み）・.some(…)/.includes(…) の toBe(false)。
+ *  塊の中も同じ（toPass の塊の中の expect も数える・poll の塊の中で記録を名前に入れる文も数える。poll の中は式で読む）。 .ticket-flow/local.yaml の cut.shapes の ① の 2 行（expect の読み・名前に入れる文）が同じ決まりを字で当てる */
+const EXPECT_START = /(?<![.\w$])expect(?:\.soft)?\(/g;
 
 /** s の i（開きかっこの位置）から、対になる閉じかっこの位置（字の中のかっこは数えない）。無ければ -1 */
 function closeOf(s: string, i: number): number {
@@ -127,82 +137,6 @@ function closeOf(s: string, i: number): number {
   }
   return -1;
 }
-
-function expectsSome(tail: string): boolean {
-  const m = /^\.(not\.)?(toBe|toEqual|toBeGreaterThanOrEqual|toBeGreaterThan|toBeTruthy)\(/.exec(tail);
-  if (!m) return false;
-  const argEnd = closeOf(tail, m[0].length - 1);
-  const arg = tail.slice(m[0].length, argEnd < 0 ? undefined : argEnd).trim();
-  if (m[1]) return (m[2] === "toBe" || m[2] === "toEqual") && arg === "0";
-  if (m[2] === "toBeGreaterThan" || m[2] === "toBeTruthy") return true;
-  return /\b[1-9]\d*\b/.test(arg);
-}
-
-export function countNow(text: string): number[] {
-  return statements(text).flatMap((s) =>
-    [...s.text.matchAll(EXPECT_START)]
-      .filter((m) => {
-        const open = m.index! + m[0].length - 1;
-        const close = closeOf(s.text, open);
-        if (close < 0) return false;
-        return COUNT_IN.test(s.text.slice(open + 1, close)) && expectsSome(s.text.slice(close + 1));
-      })
-      .map(() => s.line),
-  );
-}
-/** ① の見えた直後の形（K-1391 の精査 R8・代表「1 つの決まりで止める」・.ticket-flow/local.yaml の cut.shapes の 1 つ目と同じ決まり）：
- *  画面の確かめ（文の終わりが .toBeVisible();）のすぐ次の文が poll の外の expect( / expect.soft( で始まり、字のどこかに count・calls・length の語を持つ
- *  （読む関数の呼び count(m, …)・記録の名前の .setupBodies.length・pathsOf(m)…length・名前と比べる toBe(opened) も）。
- *  expect(await …) の読み（await で読む関数 calls("…")・画面の数え locator.count()）も数える（cut.shapes と同じ・画面の数えは toHaveCount で待つ）。
- *  外す：0・空・not を期待する形（)\.toBe(0)・)\.toEqual([])・)\.toStrictEqual([])・)\.toHaveLength(0)・)\.not\.）。来ないことを見るので poll にしない（PM 2026-11-30）。
- *  countNow・recordNow が「<名前>.count(」「.calls・.bodies」の字と読む関数の本体で読みを見分けるのに対し、こちらは見えた直後の位置で語だけを見る
- *  （import した読む関数・別の名前の記録・.length の比べは前の 2 つが見ない）。文は注釈を落として数え、空の行と注釈の行は間に数えない。
- *  cut.shapes の行の字より広い所：間の空の行・注釈の行・行の終わりの注釈、expect( で折れた何行にもまたがる文（0・空・not は文の全部で見る） */
-const VISIBLE_END = /\.toBeVisible\(\);$/;
-const READ_START = /^expect(?:\.soft)?\(/;
-const READ_WORD = /\b(?:count|calls|length)\b/;
-const NONE_WANTED = /\)\.(?:toBe\(0\)|toEqual\(\[\]\)|toStrictEqual\(\[\]\)|toHaveLength\(0\))|\)\.not\./;
-export function visibleThenRead(text: string): number[] {
-  const st = statements(text);
-  return st
-    .filter((s, k) => k > 0 && VISIBLE_END.test(st[k - 1]!.text) && READ_START.test(s.text))
-    .filter((s) => READ_WORD.test(s.text) && !NONE_WANTED.test(s.text))
-    .map((s) => s.line);
-}
-
-/** ① を直した形：着くのを poll で待ってから数える */
-export const COUNT_POLL = /expect\s*\.poll\(\s*\(\)\s*=>\s*\w+(?:\.\w+)*\.count\(/g;
-export function countPoll(text: string): number {
-  return statements(text).reduce((n, s) => n + [...s.text.matchAll(COUNT_POLL)].length, 0);
-}
-
-/** ① の広げた形：作り物の口の記録（<名前>.calls・<名前>.bodies）を poll せずに読み、1 件以上・中身を期待する所（K-1384 のレビュー・K-1379 の精査 4 回目）。
- *  読みの形：expect( / expect.soft( の最初の引数のどこか（包んだ読み (…)・JSON.stringify(…)・String(…)・[…, x.calls.length] も）に
- *  <名前>.calls|bodies（名前と .calls の間の ! ・?. も）がある文と、const|let <x> = <名前>.calls|bodies… の別名の文（別名を後の expect が
- *  1 件以上・中身で読むとき、別名の文の行を数える）。const before = <名前>.calls.length のような基準の数（右辺が .length で終わる）は別名にしない。
- *  外す：not（呼ばない）・toBeGreaterThanOrEqual(0)・上の限り（toBeLessThan…）・some(…)/includes(…) の toBe(false)/toBeFalsy・
- *  find(…)/[n] の toBeUndefined/toBeNull/toBeFalsy、引数が記録そのもの（[ と ( を持たない）か .length で終わるときだけの 0 件・空
- *  （toEqual([])・toStrictEqual([])・toHaveLength(0)・toBe(0)・toEqual(0)・toStrictEqual(0)）。[n]・プロパティ・find・filter(…)[n] の後の 0 は中身の読み。
- *  待った後：前の文を遡り、同じ <名前>. を持つ待ち（expect.poll の塊・expect(async () => {…}).toPass( の塊・waitForResponse/waitForRequest の文）に
- *  着けば外す。間の文は読みと画面の確かめ（await expect(…)・expectArrived）だけ。ほかの await の文・押す/入れる/移る文・試験の始まりで止まって赤。
- *  poll と toPass の塊の中の読みは外す */
-const REC_G = /(?<![\w$.])([\w$]+)(?:[!?]?\.[\w$]+)*?[!?]?\.(?:calls|bodies)\b/g;
-const ALIAS = /^(?:(?:const|let|var)\s+)?([\w$]+|\{[^}]*\}|\[[^\]]*\])\s*(?::[^=]+)?=(?![=>])\s*(.+?);?$/;
-const ACTION =
-  /\.(?:click|dblclick|fill|press|pressSequentially|type|check|uncheck|setChecked|selectOption|setInputFiles|goto|reload|goBack|goForward|tap|dispatchEvent|dragTo|hover|focus|blur|clear)\(/;
-const TEST_START =
-  /(?<![\w$.])(?:test|it)(?:\.(?:only|skip|fixme|fail|serial))?\(\s*["'`]|\b(?:beforeEach|beforeAll)\(/;
-/** 試験の外の関数の頭（遡りはここで止まる） */
-const FN_START =
-  /^(?:export\s+)?(?:async\s+)?function\b|^(?:export\s+)?(?:const|let)\s+[\w$]+\s*(?::[^=]+)?=\s*(?:async\s*)?\([^)]*\)[^=]*=>\s*\{$/;
-const QUIET_AWAIT = /^await (?:expect(?:\.soft)?\(|expectArrived\()/;
-/** 作り物の口の記録でない <名前>.calls を読む spec（apps/web/tests からの道 → 名前と訳）。外すのはその名前の読みだけ */
-export const NOT_MOCK_RECORDS: Record<string, { names: string[]; why: string }> = {
-  "k/k466-shell-badges.spec.ts": {
-    names: ["s", "detail"],
-    why: "s と detail は速さの台帳（perf_budget.json）を by.get(<道>) で引いた値で、calls はその道の頁が呼ぶ口の一覧（JSON のファイル）。作り物の口の記録ではない",
-  },
-};
 
 type St = { text: string; line: number; end: number };
 /** statements と同じまとめ方で、文の終わりの行も持つ */
@@ -229,23 +163,6 @@ function statementsWithEnd(text: string): St[] {
   return out;
 }
 
-/** 待ちの塊（expect.poll(…) と expect(async … ).toPass(…)）の行の範囲と字 */
-function waitBlocks(code: string): { from: number; to: number; text: string }[] {
-  const lineAt = (i: number) => code.slice(0, i).split("\n").length;
-  const out: { from: number; to: number; text: string }[] = [];
-  for (const m of code.matchAll(/(?<![\w$.])expect(\s*\.poll)?\(/g)) {
-    const open = m.index! + m[0].length - 1;
-    const close = closeOf(code, open);
-    if (close < 0) continue;
-    const isPoll = !!m[1];
-    if (!isPoll) {
-      if (!/^\s*async\b/.test(code.slice(open + 1)) || !/^\s*\.toPass\(/.test(code.slice(close + 1))) continue;
-    }
-    out.push({ from: lineAt(m.index!), to: lineAt(close), text: code.slice(m.index!, close + 1) });
-  }
-  return out;
-}
-
 /** 最初の引数（上の段の , までの字） */
 function firstArg(s: string, open: number, close: number): string {
   let d = 0;
@@ -263,249 +180,110 @@ function firstArg(s: string, open: number, close: number): string {
   return s.slice(open + 1, close).trim();
 }
 
-/** 上の段の , で分けた要素（[ … ] の中身） */
-function elements(lit: string): string[] | null {
-  const t = lit.trim();
-  if (!t.startsWith("[") || closeOf(t.replace(/\[/g, "(").replace(/\]/g, ")"), 0) !== t.length - 1) return null;
-  const out: string[] = [];
-  let d = 0;
-  let q = "";
-  let from = 1;
-  for (let k = 1; k < t.length - 1; k++) {
-    const c = t[k]!;
-    if (q) {
-      if (c === "\\") k++;
-      else if (c === q) q = "";
-    } else if (c === "'" || c === '"' || c === "`") q = c;
-    else if ("([{".includes(c)) d++;
-    else if (")]}".includes(c)) d--;
-    else if (c === "," && d === 0) {
-      out.push(t.slice(from, k).trim());
-      from = k + 1;
-    }
-  }
-  const last = t.slice(from, t.length - 1).trim();
-  if (last) out.push(last);
-  return out;
-}
+/** 字（' " `）と正規表現の字を "" にする（読みの字を字の中から拾わない） */
+const bare = (s: string): string =>
+  s
+    .replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""')
+    .replace(/(^|[(,=:[!&|?{};])\s*\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\\n])+\/[a-z]*/g, '$1""');
 
-/** 記録そのもの（並びのまま）か数か：[n]・find(…) の後（1 件の中身）でない。?? [] の付いた形も記録そのもの */
-const plainOf = (arg: string): boolean =>
-  /\.length$/.test(arg) ||
-  !(/(?:\[[^\]]*\]|\.at\([^)]*\))(?:[!?]?\.[\w$]+|!)*(?:\s*as\s+.+)?$/.test(arg) || /\.find\(/.test(arg));
-const EMPTY = /^(?:\[\s*\]|0)$/;
+/** 読みの字（上の注のとおり） */
+export const READ =
+  /(?<![\w$])[\w$]*(?:calls|Calls|bodies|Bodies)\b(?!\s*:)|(?<![\w$])[\w$]*(?:count|Count)\(|(?<![\w$.!?])[a-z_$][\w$]*(?:\.[\w$]+)+\.length\b/;
+/** 記録の名前（別名の文と読む関数で見る） */
+const RECORD = /(?<![\w$])[\w$]*(?:calls|Calls|bodies|Bodies)\b(?!\s*:)/;
+/** 記録に書く形（読む関数にしない）：.push(・数を足す・入れる・typeof の型 */
+const WRITE =
+  /\btypeof\s+[\w$]+|[\w$]*(?:calls|Calls|bodies|Bodies)(?:\[[^\]]*\]|[!?]?\.[\w$]+)*(?:\.push\(|\s*(?:\+\+|--|[-+*]?=(?![=>])))/g;
+const READER_NAME = /(?:calls|Calls|bodies|Bodies|count|Count)$/;
+const ALIAS = /^(?:export\s+)?(?:const|let)\s+([\w$]+|\{[^}]*\}|\[[^\]]*\])\s*(?::[^=]+)?=(?![=>])\s*(.+?);?$/;
+const FN_RHS = /^(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*(?::[^=]+)?=>|^(?:async\s+)?function\b/;
+const ZERO = /^(?:0|\[\s*\]|\[\s*(?:(?:0|\[\s*\])\s*,\s*)*(?:0|\[\s*\])\s*,?\s*\])$/;
+const ITEM = /\[\s*\d+\s*\]|\.(?:at|find)\(/;
 
-/** 引数 arg と比べ方 tail（expect(…) の後ろ）が、1 件以上・中身を期待するか（来ないこと・0 件・上の限りは false）。
- *  引数と期待がどちらも並びの字（[a, b] と [x, y]）なら、記録を持つ要素ごとに見る（どれか 1 つが 1 件以上・中身なら true） */
-function expectsRecord(
-  arg: string,
-  tail: string,
-  isRec: (t: string) => boolean,
-  isCount: (t: string) => boolean = () => false,
-): boolean {
+/** 比べ方 tail（expect(…) の後ろ）が 1 件以上・中身を期待するか（0・空・not・下限 0・無いことは false） */
+function wantsSome(arg: string, tail: string): boolean {
   const m = /^\.(not\.)?(\w+)\(/.exec(tail);
-  if (!m || m[1]) return false;
+  if (!m) return false;
   const name = m[2]!;
-  const argEnd = closeOf(tail, m[0].length - 1);
-  const want = tail.slice(m[0].length, argEnd < 0 ? undefined : argEnd).trim();
-  const ea = elements(arg);
-  const ew = elements(want);
-  if (ea && ew && ea.length === ew.length && /^(?:toEqual|toStrictEqual)$/.test(name))
-    return ea.some((a, i) => isRec(a) && one(a.replace(/\s*\?\?\s*\[\s*\]$/, ""), name, ew[i]!, isCount(a)));
-  return one(arg.replace(/\s*\?\?\s*\[\s*\]$/, ""), name, want, isCount(arg));
-}
-function one(arg: string, name: string, want: string, isCount: boolean): boolean {
-  const plain = plainOf(arg);
+  const end = closeOf(tail, m[0].length - 1);
+  const want = tail.slice(m[0].length, end < 0 ? undefined : end).trim();
+  // not は来ないことを見るので外す。ただし not の 0・空（not.toBe(0)・not.toHaveLength(0)）は 1 件以上を期待する
+  if (m[1]) return /^(?:toBe|toEqual|toStrictEqual|toHaveLength)$/.test(name) && ZERO.test(want);
+  const item = ITEM.test(arg);
   if (name === "toBeGreaterThanOrEqual" && want === "0") return false;
-  // 数の字の無い名前と比べる形（toBe(before)・toBe(after)）は「増えない」を見る（countNow と同じ）
-  // 名前と比べて外すのは、引数が数（.length で終わる・数を返す読む関数の呼び）で、名前が true・false・null・undefined・大文字の定数でないときだけ
-  if (
-    isCount &&
-    /^(?:toBe|toEqual|toStrictEqual)$/.test(name) &&
-    /^[a-z_$][\w$]*(?:\.[\w$]+)*$/.test(want) &&
-    !/^(?:true|false|null|undefined)$/.test(want) &&
-    !/\d/.test(want)
-  )
-    return false;
-  if (/^toBeLessThan(?:OrEqual)?$/.test(name) && plain) return false;
-  if ((name === "toBe" && want === "false") || name === "toBeFalsy")
-    if (/\.(?:some|includes)\(.*\)$/.test(arg)) return false;
-  if (/^(?:toBeUndefined|toBeNull|toBeFalsy)$/.test(name) && (plain || /(?:\.find\(.*\)|\[\d+\])$/.test(arg)))
-    return false;
-  if (plain && /^(?:toEqual|toStrictEqual|toHaveLength|toBe)$/.test(name) && EMPTY.test(want)) {
-    if (name === "toHaveLength" || name === "toBe") return want !== "0";
-    return false;
-  }
+  if (/^(?:toBeUndefined|toBeNull|toBeFalsy)$/.test(name) && !item) return false;
+  if (/^(?:toBe|toEqual|toStrictEqual|toHaveLength)$/.test(name) && ZERO.test(want) && !item) return false;
+  if (name === "toBe" && want === "false" && /\.(?:some|includes)\(.*\)$/.test(arg)) return false;
   return true;
 }
 
-/** s の i（開きの字 o の位置）から対になる閉じ c の位置（字の中は数えない）。無ければ -1 */
-function closeAt(s: string, i: number, o: string, c: string): number {
-  let d = 0;
-  let q = "";
-  for (let k = i; k < s.length; k++) {
-    const ch = s[k]!;
-    if (q) {
-      if (ch === "\\") k++;
-      else if (ch === q) q = "";
-    } else if (ch === "'" || ch === '"' || ch === "`") q = ch;
-    else if (ch === o) d++;
-    else if (ch === c && --d === 0) return k;
+/** ① の決まりに当たる文の行（上の注）。直前の文が waitForResponse / waitForRequest で、同じ記録の名前の頭を持てば外す */
+/** 名前に入れる文の見分け：読む関数の名前が読みの名前で終わらない（reader）・記録を別の名前に入れる（alias）・どちらでもない（null）・名前に入れる文でない（undefined） */
+function nameKind(t: string): "reader" | "alias" | null | undefined {
+  const a = ALIAS.exec(t);
+  if (!a || /(?<![\w$.])expect(?:\.soft)?\(/.test(a[2]!)) return undefined;
+  const rhs = bare(a[2]!).trim();
+  if (FN_RHS.test(rhs)) {
+    const name = /^[\w$]+$/.test(a[1]!) ? a[1]! : "";
+    return name && RECORD.test(rhs.replace(WRITE, "")) && !READER_NAME.test(name) ? "reader" : null;
   }
-  return -1;
-}
-/** 上の段の , で分ける（a の中身・かっこの外の字） */
-function splitTop(a: string): string[] {
-  const out: string[] = [];
-  let d = 0;
-  let q = "";
-  let from = 0;
-  for (let k = 0; k < a.length; k++) {
-    const c = a[k]!;
-    if (q) {
-      if (c === "\\") k++;
-      else if (c === q) q = "";
-    } else if (c === "'" || c === '"' || c === "`") q = c;
-    else if ("([{<".includes(c)) d++;
-    else if (")]}>".includes(c)) d--;
-    else if (c === "," && d === 0) {
-      out.push(a.slice(from, k).trim());
-      from = k + 1;
-    }
-  }
-  if (a.slice(from).trim()) out.push(a.slice(from).trim());
-  return out;
-}
-/** 記録を読む関数（const <f> = (…) => … ・function <f>(…) の本体が <名前>.calls|bodies を読む）：引数を読むなら その位置、外の名前を読むならその名前。
- *  記録を作る関数（本体が .calls.push(・calls: の字・その名前を本体の中で作る）は読む関数にしない */
-type Reader = { param: number; root: string; count: boolean };
-function readersOf(code: string, skip: Set<string>): Map<string, Reader> {
-  const out = new Map<string, Reader>();
-  const heads = [
-    ...code.matchAll(
-      /(?<![\w$.])(?:const|let)\s+([\w$]+)\s*(?::[^=\n]+)?=\s*(?:async\s*)?\(([^)]*)\)\s*(?::[^=\n]*?)?=>/g,
-    ),
-    ...code.matchAll(/(?<![\w$.])function\s+([\w$]+)\s*(?:<[^>]*>)?\(([^)]*)\)[^{]*/g),
-  ];
-  for (const m of heads) {
-    let i = m.index! + m[0].length;
-    while (/\s/.test(code[i] ?? "")) i++;
-    let body: string;
-    if (code[i] === "{") body = code.slice(i, closeAt(code, i, "{", "}") + 1 || undefined);
-    else {
-      const semi = code.slice(i).search(/;\s*\n|\n\s*\n/);
-      body = code.slice(i, semi < 0 ? undefined : i + semi);
-    }
-    if (/\.(?:calls|bodies)(?:[!?]?\.[\w$]+)*\.push\(|\b(?:calls|bodies)\s*:/.test(body)) continue;
-    const params = splitTop(m[2]!).map((x) => /^[\w$]+/.exec(x)?.[0] ?? "");
-    const r = [...body.matchAll(REC_G)].map((x) => x[1]!).find((x) => !skip.has(x));
-    if (!r || new RegExp(`(?:const|let|var)\\s+${r.replace(/\$/g, "\\$")}\\b`).test(body)) continue;
-    out.set(m[1]!, { param: params.indexOf(r), root: r, count: /\.length\s*;?\s*\}?\s*$/.test(body.trim()) });
-  }
-  return out;
+  return RECORD.test(rhs) && !/(?:\.length|(?:count|Count)\([^()]*(?:\([^()]*\)[^()]*)*\))(?:\s*\?\?\s*0)?$/.test(rhs)
+    ? "alias"
+    : null;
 }
 
-export function recordNow(text: string, file = ""): number[] {
-  const skipNames = new Set(NOT_MOCK_RECORDS[file]?.names ?? []);
+/** 記録を読む関数の名前が読みの名前（calls・Calls・bodies・Bodies・count・Count）で終わらない文の行（spec と作り物の口の道具の両方で見る） */
+export function readerNames(text: string): number[] {
+  return statementsWithEnd(text)
+    .filter((s) => nameKind(s.text) === "reader")
+    .map((s) => s.line);
+}
+
+export function readNow(text: string): number[] {
   const code = stripComments(text);
-  const blocks = waitBlocks(code);
-  const inBlock = (s: St) => blocks.find((b) => s.line <= b.to && s.end >= b.from);
   const st = statementsWithEnd(text);
-  const readers = readersOf(code, skipNames);
-  const callRx = readers.size
-    ? new RegExp(`(?<![\\w$.])(${[...readers.keys()].map((n) => n.replace(/\$/g, "\\$")).join("|")})\\(`, "g")
-    : null;
-  /** 記録を読む名前：<名前>.calls|bodies の頭と、読む関数の呼び（引数を読むならその実引数の頭・外の名前ならその名前） */
-  const roots = (t: string): string[] => {
-    const out = [...t.matchAll(REC_G)].map((m) => m[1]!).filter((r) => !skipNames.has(r));
-    if (callRx)
-      for (const m of t.matchAll(callRx)) {
-        const rd = readers.get(m[1]!)!;
-        if (rd.param < 0) out.push(rd.root);
-        else {
-          const open = m.index! + m[0].length - 1;
-          const close = closeAt(t, open, "(", ")");
-          const a = splitTop(t.slice(open + 1, close < 0 ? undefined : close))[rd.param];
-          const head = a && /^[\w$]+/.exec(a)?.[0];
-          if (head) out.push(head);
-        }
-      }
-    return out;
-  };
-  /** 数の読み：.length で終わるか、数を返す読む関数の呼びだけ（toBe(before) と比べて「増えない」を見る形を外すため） */
-  const isCount = (t: string): boolean => {
-    const a = t.trim();
-    if (/\.length$/.test(a)) return true;
-    const m = /^([\w$]+)\(/.exec(a);
-    return !!m && !!readers.get(m[1]!)?.count && closeAt(a, m[0].length - 1, "(", ")") === a.length - 1;
-  };
-  /** k 番目の文の前を遡り、同じ名前 root を持つ待ちに着くか */
-  const waited = (k: number, root: string): boolean => {
-    const has = new RegExp(`(?<![\\w$.])${root.replace(/\$/g, "\\$")}[!?]?\\.`);
-    for (let j = k - 1; j >= 0; j--) {
-      const p = st[j]!;
-      const b = inBlock(p);
-      if (b) {
-        if (has.test(b.text) || roots(b.text).includes(root)) return true;
-        continue;
-      }
-      if (/waitFor(?:Response|Request)\(/.test(p.text)) {
-        if (has.test(p.text)) return true;
-        return false;
-      }
-      if (TEST_START.test(p.text) || FN_START.test(p.text) || ACTION.test(p.text)) return false;
-      if (/\bawait\b/.test(p.text) && !QUIET_AWAIT.test(p.text.replace(/^(?:const|let|var)\s+[^=]+=\s*/, "")))
-        return false;
+  const lines = code.split("\n");
+  /** 文 s の i 番目の expect( が在る行（文の字は行をつないだ物なので、同じ順で行の字から数える） */
+  const lineOf = (s: St, i: number): number => {
+    let n = 0;
+    for (let l = s.line; l <= s.end; l++) {
+      n += [...(lines[l - 1] ?? "").matchAll(EXPECT_START)].length;
+      if (n > i) return l;
     }
-    return false;
+    return s.line;
   };
-  const alias = new Map<string, { line: number; root: string; ok: boolean }>();
   const bad = new Set<number>();
   st.forEach((s, k) => {
-    if (TEST_START.test(s.text)) alias.clear();
-    if (inBlock(s) || /expect\s*\.poll\(/.test(s.text)) return;
-    const a = ALIAS.exec(s.text);
-    if (a && !/^(?:if|for|while|return)\b/.test(s.text) && !/(?<![\w$.])expect(?:\.soft)?\(/.test(a[2]!)) {
-      const names = [...a[1]!.matchAll(/[\w$]+(?=\s*(?:[,}\]=]|$))/g)].map((x) => x[0]);
-      const rhs = a[2]!.trim();
-      const direct = roots(rhs);
-      const from = [...alias.entries()].find(([n]) =>
-        new RegExp(`(?<![\\w$.])${n.replace(/\$/g, "\\$")}\\b`).test(rhs),
-      );
-      for (const n of names) alias.delete(n);
-      if (
-        direct.length &&
-        !/\.length(?:\s*\?\?\s*0)?$/.test(rhs) &&
-        !(/^([\w$]+)\(/.exec(rhs) && readers.get(/^([\w$]+)\(/.exec(rhs)![1]!)?.count) &&
-        !/^(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>|^function\b/.test(rhs)
-      )
-        for (const n of names) alias.set(n, { line: s.line, root: direct[0]!, ok: waited(k, direct[0]!) });
-      else if (from && !direct.length) for (const n of names) alias.set(n, from[1]);
+    const kind = nameKind(s.text);
+    if (kind !== undefined) {
+      if (kind) bad.add(s.line);
       return;
     }
-    for (const m of s.text.matchAll(/(?<![\w$.])expect(?:\.soft)?\(/g)) {
+    [...s.text.matchAll(EXPECT_START)].forEach((m, i) => {
       const open = m.index! + m[0].length - 1;
       const close = closeOf(s.text, open);
-      if (close < 0) continue;
+      if (close < 0) return;
       const arg = firstArg(s.text, open, close);
-      if (/^async\b/.test(arg)) continue;
-      const tail = s.text.slice(close + 1);
-      const direct = roots(arg);
-      if (direct.length) {
-        if (expectsRecord(arg, tail, (t) => roots(t).length > 0, isCount) && !waited(k, direct[0]!)) bad.add(s.line);
-        continue;
-      }
-      const bare = arg.replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
-      for (const [n, v] of alias)
-        if (
-          new RegExp(`(?<![\\w$.])${n.replace(/\$/g, "\\$")}\\b`).test(bare) &&
-          !v.ok &&
-          expectsRecord(arg, tail, (t) => new RegExp(`(?<![\\w$.])${n.replace(/\$/g, "\\$")}\\b`).test(t))
-        )
-          bad.add(v.line);
-    }
+      if (/^async\b/.test(arg) || !READ.test(bare(arg))) return;
+      if (!wantsSome(arg, s.text.slice(close + 1))) return;
+      const prev = st[k - 1]?.text ?? "";
+      const head = /^(?:await\s+)?([\w$]+)/.exec(arg.replace(/^[^\w$]+/, ""))?.[1];
+      if (
+        /waitFor(?:Response|Request)\(/.test(prev) &&
+        head &&
+        new RegExp(`(?<![\\w$.])${head.replace(/\$/g, "\\$")}\\b`).test(prev)
+      )
+        return;
+      bad.add(lineOf(s, i));
+    });
   });
   return [...bad].sort((x, y) => x - y);
+}
+
+/** ① を直した形：着くのを poll で待ってから数える */
+export const COUNT_POLL = /expect\s*\.poll\(\s*\(\)\s*=>\s*\w+(?:\.\w+)*\.count\(/g;
+export function countPoll(text: string): number {
+  return statements(text).reduce((n, s) => n + [...s.text.matchAll(COUNT_POLL)].length, 0);
 }
 
 /** ⑥ 移った先が自分で別の道へ移す頁の家族：家族の道で URL を待つファイルが持つ印（その頁が読む口を作り物で返す・注釈の外の字で見る） */
@@ -553,7 +331,7 @@ export function groupCheck(files: readonly string[]): { missing: string[]; bad: 
   const texts = files
     .filter((f) => existsSync(join(TESTS, f)))
     .map((f) => ({ f, t: readFileSync(join(TESTS, f), "utf8") }));
-  const bad = texts.flatMap(({ f, t }) => countNow(t).map((l) => `${f}:${l}`));
+  const bad = texts.flatMap(({ f, t }) => readNow(t).map((l) => `${f}:${l}`));
   const polls = texts.reduce((n, { t }) => n + countPoll(t), 0);
   return { missing, bad, polls };
 }

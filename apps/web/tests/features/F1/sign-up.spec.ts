@@ -294,7 +294,7 @@ row(R["K51-UI-017"], async (page) => {
   await page.getByRole("button", { name: "送り直す" }).click();
   await expect.poll(() => m.resends.length).toBe(1);
   expect(m.creates).toHaveLength(1); // 登録の口は最初の 1 回だけ（二重にならない）
-  expect(m.statuses.length, "再読み込みで状態の口を引く").toBeGreaterThan(0);
+  await expect.poll(() => m.statuses.length, "再読み込みで状態の口を引く").toBeGreaterThan(0);
   expectLookedUpByToken(m); // 再読み込みの後も、印で引く（メールでは引かない）
 });
 row(R["K51-UI-018"], async (page) => {

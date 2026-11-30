@@ -48,7 +48,7 @@ const quit = (p: Page) => p.getByRole("button", { name: "やめる", exact: true
 const edit = (p: Page) => p.getByRole("button", { name: "直す", exact: true });
 const overflowX = (p: Page) =>
   p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const saves = (mk: KMock) => mk.calls.filter((c) => c.op === "save");
+const saveCalls = (mk: KMock) => mk.calls.filter((c) => c.op === "save");
 
 let owner: Awaited<ReturnType<typeof signupViaApi>>;
 test.beforeAll(async () => {
@@ -161,20 +161,18 @@ test("K683-UI-003 打つと打ち終えてから 800 ms ちょうどで 1 回だ
   await page.clock.pauseAt(new Date(Date.now() + 60_000));
   await titleF(page).fill("経費の精算（改）");
   await page.clock.runFor(AUTOSAVE_MS - 1);
-  expect(saves(mk), "打ち終えてすぐは送らない").toHaveLength(0);
+  expect(saveCalls(mk), "打ち終えてすぐは送らない").toHaveLength(0);
   await page.clock.runFor(1);
-  await expect.poll(() => saves(mk).length).toBe(1);
-  const first = saves(mk)[0]!;
-  expect(Object.keys(first.body)).toEqual(["title"]);
-  expect(first.body["title"]).toBe("経費の精算（改）");
+  await expect.poll(() => saveCalls(mk).length).toBe(1);
+  await expect.poll(() => Object.keys(saveCalls(mk)[0]?.body ?? {})).toEqual(["title"]);
+  await expect.poll(() => saveCalls(mk)[0]?.body["title"]).toBe("経費の精算（改）");
   await expect(page.locator(SAVED)).toHaveText(SAVED_RE);
   await typeBody(page, "追加の一文。");
   await page.clock.runFor(AUTOSAVE_MS);
-  await expect.poll(() => saves(mk).length).toBe(2);
-  const second = saves(mk)[1]!;
-  expect(Object.keys(second.body)).toEqual(["doc"]);
-  expect(JSON.stringify(second.body["doc"])).toContain("追加の一文。");
-  expect(Object.keys(second.body)).not.toContain("text");
+  await expect.poll(() => saveCalls(mk).length).toBe(2);
+  await expect.poll(() => Object.keys(saveCalls(mk)[1]?.body ?? {})).toEqual(["doc"]);
+  await expect.poll(() => JSON.stringify(saveCalls(mk)[1]?.body["doc"])).toContain("追加の一文。");
+  expect(Object.keys(saveCalls(mk)[1]?.body ?? {})).not.toContain("text");
 });
 
 test("K683-UI-004 続けて打つ間は 1 回にまとまる：3 つの欄を同じ時刻に打つと、800 ms の手前では送らず、ちょうどで下書きの口は 1 回・体に 3 つの欄が全部入る", async ({
@@ -188,12 +186,12 @@ test("K683-UI-004 続けて打つ間は 1 回にまとまる：3 つの欄を同
   await descF(page).fill("新しい説明");
   await typeBody(page, "新しい本文");
   await page.clock.runFor(AUTOSAVE_MS - 1);
-  expect(saves(mk)).toHaveLength(0);
+  expect(saveCalls(mk)).toHaveLength(0);
   await page.clock.runFor(1);
-  await expect.poll(() => saves(mk).length).toBe(1);
+  await expect.poll(() => saveCalls(mk).length).toBe(1);
   await expect(page.locator(SAVED)).toHaveText(SAVED_RE);
-  expect(saves(mk)).toHaveLength(1);
-  expect(Object.keys(saves(mk)[0]!.body).sort()).toEqual(["desc", "doc", "title"]);
+  await expect.poll(() => saveCalls(mk)).toHaveLength(1);
+  await expect.poll(() => Object.keys(saveCalls(mk)[0]?.body ?? {}).sort()).toEqual(["desc", "doc", "title"]);
 });
 
 test("K683-UI-005 保存の答えを待つ間は印が「保存しています…」（仮）・答えると「自動で保存しました（HH:MM）」に替わる", async ({
@@ -218,12 +216,12 @@ test("K683-UI-006 保存が失敗（503・網の切れ）：印は「自動で�
   await expect(page.locator(SAVED)).toHaveText("自動で保存できませんでした");
   await expect(page.locator(SAVED)).toHaveAttribute("data-kind", "failed");
   await descF(page).fill("二度目");
-  await expect.poll(() => saves(mk).length).toBe(2);
+  await expect.poll(() => saveCalls(mk).length).toBe(2);
   await expect(page.locator(SAVED)).toHaveAttribute("data-kind", "failed");
   await descF(page).fill("三度目");
   await expect(page.locator(SAVED)).toHaveText(SAVED_RE);
   await expect(descF(page)).toHaveValue("三度目");
-  await expect.poll(() => saves(mk)[2]?.body["desc"]).toBe("三度目");
+  await expect.poll(() => saveCalls(mk)[2]?.body["desc"]).toBe("三度目");
 });
 
 test("K683-UI-007 ほかの人がこのページを書いている（口が 409・E-KNW-012）：赤い箱に正本の文・書いた字は残る・「書き終える」は押せない・「やめる」で捨てて読む形に戻れる（口は呼ばない）", async ({
@@ -259,13 +257,18 @@ test("K683-UI-008 書き終える：未保存の分を先に保存し、公開�
   await expect
     .poll(() => mk.calls.slice(before).map((c) => c.op))
     .toEqual(expect.arrayContaining(["save", "publish", "page", "tree"]));
-  const ops = mk.calls.slice(before).map((c) => c.op);
-  expect(ops.slice(0, 2)).toEqual(["save", "publish"]);
-  expect(ops).toContain("page");
-  expect(ops).toContain("tree");
-  const pub = mk.calls.find((c) => c.op === "publish")!;
-  expect(pub.body).toEqual({});
-  expect(pub.key).toBeTruthy();
+  await expect
+    .poll(() =>
+      mk.calls
+        .slice(before)
+        .map((c) => c.op)
+        .slice(0, 2),
+    )
+    .toEqual(["save", "publish"]);
+  await expect.poll(() => mk.calls.slice(before).map((c) => c.op)).toContain("page");
+  await expect.poll(() => mk.calls.slice(before).map((c) => c.op)).toContain("tree");
+  await expect.poll(() => mk.calls.find((c) => c.op === "publish")?.body).toEqual({});
+  await expect.poll(() => mk.calls.find((c) => c.op === "publish")?.key).toBeTruthy();
   await expect(page.locator(READ)).toContainText("領収書は 2 か月以内。");
   await expect(page.locator(`${READ} .k-f9-pfoot`)).toContainText("版 3");
   await expect(
@@ -293,8 +296,8 @@ test("K683-UI-010 題名が空白だけで「書き終える」：口を呼ば�
   await startEdit(page);
   await titleF(page).fill("   ");
   await descF(page).fill("説明だけ直した");
-  await expect.poll(() => saves(mk).length).toBe(1);
-  expect(Object.keys(saves(mk)[0]!.body)).toEqual(["desc"]);
+  await expect.poll(() => saveCalls(mk).length).toBe(1);
+  await expect.poll(() => Object.keys(saveCalls(mk)[0]?.body ?? {})).toEqual(["desc"]);
   const before = mk.calls.length;
   await done(page).click();
   await expect(page.locator(`${EDIT} .k-err`)).toHaveText("題名を入れてください");
@@ -587,10 +590,9 @@ test("K683-UI-026 題名と説明は 200 字まで：200 字を超えて打て�
   await descF(page).fill("い".repeat(250));
   expect((await titleF(page).inputValue()).length).toBe(200);
   expect((await descF(page).inputValue()).length).toBe(200);
-  await expect.poll(() => saves(mk).length).toBeGreaterThanOrEqual(1);
-  const sent = saves(mk).at(-1)!.body;
-  expect(String(sent["title"] ?? "").length).toBeLessThanOrEqual(200);
-  expect(String(sent["desc"] ?? "").length).toBeLessThanOrEqual(200);
+  await expect.poll(() => saveCalls(mk).length).toBeGreaterThanOrEqual(1);
+  await expect.poll(() => String(saveCalls(mk).at(-1)?.body["title"] ?? "").length).toBeLessThanOrEqual(200);
+  await expect.poll(() => String(saveCalls(mk).at(-1)?.body["desc"] ?? "").length).toBeLessThanOrEqual(200);
 });
 
 test("K683-UI-027 題名に HTML を打って書き終えても、読む形・木・帯に文字として出て動かない・送る体は打ったとおりの字（削らない）", async ({
@@ -602,7 +604,7 @@ test("K683-UI-027 題名に HTML を打って書き終えても、読む形・�
   await titleF(page).fill(evil);
   await done(page).click();
   await expect(page.locator(READ).getByRole("heading", { level: 1 })).toHaveText(evil);
-  await expect.poll(() => saves(mk).at(-1)?.body["title"]).toBe(evil);
+  await expect.poll(() => saveCalls(mk).at(-1)?.body["title"]).toBe(evil);
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
   await expect(page.locator(`${READ} img[src="x"]`)).toHaveCount(0);
 });
@@ -615,12 +617,12 @@ test("K683-UI-028 送っていない直しがあるまま木で別のページ�
   await startEdit(page);
   await page.clock.pauseAt(new Date(Date.now() + 60_000));
   await typeBody(page, "移る前に打った一文。");
-  expect(saves(mk), "まだ 800 ms 経っていない").toHaveLength(0);
+  expect(saveCalls(mk), "まだ 800 ms 経っていない").toHaveLength(0);
   await page.locator('aside[aria-label="ナレッジの木"] a.k-f9-node').filter({ hasText: "請求書の送り方" }).click();
   await expectArrived(page, new RegExp(`/knowledge/${P_INVOICE}$`));
-  await expect.poll(() => saves(mk).length).toBe(1);
-  expect(saves(mk)[0]!.id).toBe(P_EXPENSE);
-  expect(JSON.stringify(saves(mk)[0]!.body["doc"])).toContain("移る前に打った一文。");
+  await expect.poll(() => saveCalls(mk).length).toBe(1);
+  await expect.poll(() => saveCalls(mk)[0]?.id).toBe(P_EXPENSE);
+  await expect.poll(() => JSON.stringify(saveCalls(mk)[0]?.body["doc"])).toContain("移る前に打った一文。");
   // 送りきったのは止めた時計のまま（800 ms の時計ではない）と確かめた。移った先の読み込みの答えを画面に届けるため時計を戻す
   await page.clock.resume();
   await expect(page.locator(READ)).toBeVisible();

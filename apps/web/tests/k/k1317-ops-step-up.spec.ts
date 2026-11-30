@@ -68,7 +68,7 @@ test.describe("K-1317 運営の人の本人確認の取り直しはいつもパ�
         { email: "kato@kaname.example", caps: ["inquiry", "money"] },
         { email: "kato@kaname.example", caps: ["inquiry", "money"] },
       ]);
-    expect(count(m, "POST /api/v1/auth/step-up")).toBe(1);
+    await expect.poll(() => count(m, "POST /api/v1/auth/step-up")).toBe(1);
     expect(reads()).toBe(0);
   });
 

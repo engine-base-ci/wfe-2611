@@ -235,7 +235,7 @@ export interface ShellMock {
   raw: unknown;
   opts: ShellOpts;
 }
-export const pathsOf = (m: ShellMock) => m.calls.map((c) => c.split(" ")[1]!.split("?")[0]!);
+export const pathCalls = (m: ShellMock) => m.calls.map((c) => c.split(" ")[1]!.split("?")[0]!);
 
 /** 外枠の口 getShell を差し替える。ほかの口は土台へ回す。すべての /api/ の要求を calls に残す */
 export async function mockShell(

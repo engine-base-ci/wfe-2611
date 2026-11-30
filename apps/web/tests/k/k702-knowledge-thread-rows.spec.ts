@@ -282,7 +282,7 @@ test("K702-UI-011 守る物・開いた・破られたの行は、名前も顔�
 }) => {
   await open(page, [...SAMPLE_OPENED(), post(TAKA_W, "2025-11-21 09:30", "金額を確認しました")]);
   const avatars = lines(page).locator(".k-talk-avatar");
-  expect(await avatars.count()).toBeGreaterThan(0);
+  await expect.poll(() => avatars.count()).toBeGreaterThan(0);
   for (const g of await avatars.evaluateAll((els) => els.map((e) => e.getAttribute("data-glyph"))))
     expect(["AI", "高"]).toContain(g);
   await expect(lines(page).filter({ hasText: "を開いた" }).first().locator(".k-talk-avatar")).toHaveAttribute(

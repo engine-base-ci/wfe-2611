@@ -144,7 +144,7 @@ test("K749-UI-005 入口：並べ替えのボタン「期限の近い順 ▾」�
   const box = page.getByRole("listbox", { name: "並べ替え", exact: true });
   await expect(box.getByRole("option")).toHaveText(["期限の近い順", "新しく承認待ちになった順", "題名の順"]);
   await expect(box.getByRole("option", { name: "期限の近い順", exact: true })).toHaveAttribute("aria-selected", "true");
-  expect(q.asked.length).toBe(n);
+  await expect.poll(() => q.asked.length).toBe(n);
 });
 
 test("K749-UI-006 入力：「新しく承認待ちになった順」を選ぶと道が ?sort=waiting・一覧の口に sort=waiting で 1 回・箱が閉じ・ボタンが「新しく承認待ちになった順 ▾」", async ({

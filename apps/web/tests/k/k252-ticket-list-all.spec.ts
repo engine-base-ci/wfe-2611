@@ -108,13 +108,13 @@ for (const path of PATHS) {
     await box.pressSequentially("EG-102", { delay: 30 });
     await expect(rowsOf(page)).toHaveCount(1);
     await expect(table(page)).toContainText("EG-102");
-    const typed = m.listCalls.slice(before);
-    expect(typed.map((q) => q.get("q"))).toEqual(["EG-102"]);
-    expect(typed.at(-1)?.get("view")).toBe("all");
-    if (path.includes("scope")) expect(typed.at(-1)?.get("scope_id")).toBe(SALES);
+    await expect.poll(() => m.listCalls.slice(before).map((q) => q.get("q"))).toEqual(["EG-102"]);
+    await expect.poll(() => m.listCalls.slice(before).at(-1)?.get("view")).toBe("all");
+    if (path.includes("scope")) await expect.poll(() => m.listCalls.slice(before).at(-1)?.get("scope_id")).toBe(SALES);
+
     await box.fill("");
     await expect(rowsOf(page)).toHaveCount(3);
-    expect(m.listCalls.at(-1)?.get("q") ?? null).toBeNull();
+    await expect.poll(() => m.listCalls.at(-1)?.get("q") ?? null).toBeNull();
     before = m.listCalls.length;
     await box.fill("ＥＧ－１０２");
     await expect(rowsOf(page)).toHaveCount(1);
@@ -130,7 +130,7 @@ test("K252-UI-005 グループで絞った一覧（/tickets?scope=<id>）：h1 �
   await expect(head(page).locator("h1")).toHaveText("営業");
   await expect(head(page)).toContainText("（EG）");
   await expect.poll(() => m.listCalls.at(-1)?.get("scope_id")).toBe(SALES);
-  expect(m.listCalls.at(-1)?.get("view")).toBe("all");
+  await expect.poll(() => m.listCalls.at(-1)?.get("view")).toBe("all");
 });
 
 test("K252-UI-006 一覧・グループの一覧・横の詳細を 320・375・768・1024・1440 で開き、どれも横溢れ 0・見出しの左の端が画面の中", async ({
@@ -191,7 +191,7 @@ for (const path of PATHS) {
     await expect(heads(page)).toHaveText(COLUMNS);
     await expect(table(page).locator("tr.k-list-section")).toHaveCount(0);
     const picks = table(page).getByRole("checkbox");
-    expect(await picks.count()).toBeGreaterThan(0);
+    await expect.poll(() => picks.count()).toBeGreaterThan(0);
     for (const c of await picks.all()) {
       await expect(c).toBeDisabled();
       await expect(c).not.toBeChecked();
@@ -243,7 +243,7 @@ test("K252-UI-011 ?open=<番号> を直に開く：1440 は一覧の口を q=<�
   });
   await open(page, "/tickets?view=all&open=EG-101");
   await expect(side(page)).toContainText("チケット 1");
-  expect(m.listCalls.some((q) => q.get("q") === "EG-101" && q.get("view") === "all")).toBe(true);
+  await expect.poll(() => m.listCalls.some((q) => q.get("q") === "EG-101" && q.get("view") === "all")).toBe(true);
   await open(page, "/tickets?view=all&open=EG-999");
   await expect(side(page)).toContainText("見つかりませんでした");
   await expect(rowsOf(page)).toHaveCount(3);
@@ -503,7 +503,7 @@ test("K252-UI-021 言葉で絞った読み直しの口が失敗：正本のエ�
   await page.getByRole("button", { name: "もう一度" }).click();
   await expect(table(page)).toContainText("請求書を送る");
   await expect(box).toHaveValue("請求");
-  expect(m.listCalls.at(-1)?.get("q")).toBe("請求");
+  await expect.poll(() => m.listCalls.at(-1)?.get("q")).toBe("請求");
 });
 
 test("K252-UI-022 グループの一覧でグループの口が失敗：「見つかりませんでした」ではなく読み込みの失敗（読み込めませんでした・もう一度）。「もう一度」でグループを読み直し、読めたら h1 はグループの名前で一覧が出る", async ({

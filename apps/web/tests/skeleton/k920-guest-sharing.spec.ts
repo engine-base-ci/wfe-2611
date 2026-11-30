@@ -146,7 +146,7 @@ test("K920-M3-01 既定は見えない → 見せる → 見える → 外すと
   await expect(panel(page)).toContainText("社内だけ");
   expect(await guestOpens(r.a1, r.t), "外した直後に 404").toBe(404);
   expect(await homeHas(r.a1, r.title)).toBe(false);
-  expect(await inboxCount(r.a1.memberId, MSG.sharedKind), "外しても送らない").toBe(1);
+  await expect.poll(() => inboxCount(r.a1.memberId, MSG.sharedKind), "外しても送らない").toBe(1);
   // 見せ直す → また見える・受け箱はもう 1 件
   await openTicket(page, r.t, r.title);
   expect(await shareOnScreen(page, [`Ａ社 m3-01`])).toBe(200);

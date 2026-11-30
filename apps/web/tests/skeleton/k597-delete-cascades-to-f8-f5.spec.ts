@@ -148,7 +148,7 @@ test("K597-X1-01 渡し中に消す：待っている渡しが自動で取り消
   expect(shellCount, "外枠の数は未読の行の数と同じ（取り消しのお知らせを数える）").toBe(unread);
   // 画面（K-467）：相手の鈴を開く → 番号だけの行・題名はどこにも出ない・チケットへ移るリンクは無い
   await mate.page.goto("/tickets");
-  expect(await bellCount(mate.page), "鈴の数は口の数と同じ").toBe(unread);
+  await expect.poll(() => bellCount(mate.page), "鈴の数は口の数と同じ").toBe(unread);
   const panel = await openBell(mate.page);
   await expect(panel, "取り消しの行に番号が出る").toContainText(number);
   await expect(
@@ -173,7 +173,7 @@ test("K597-X1-02 承認待ちがある物を消す：承認が取り下げられ
   await page.goto("/approvals");
   await expect(page.getByRole("row").filter({ hasText: r.title }), "消す前は承認待ちに 1 行").toHaveCount(1);
   await expect.poll(() => approvalsBadge(page), "左の数は 1（外枠の答えが届いてから読む）").toBe(1);
-  expect(await bellCount(page), "承認待ちのお知らせで鈴の数は 1").toBe(1);
+  await expect.poll(() => bellCount(page), "承認待ちのお知らせで鈴の数は 1").toBe(1);
   expect(await deleteOnScreen(page, r.t, r.title)).toBe(200);
   const rows = await approvalsOf(r.t);
   expect(rows, "承認の行は 1 つ").toHaveLength(1);

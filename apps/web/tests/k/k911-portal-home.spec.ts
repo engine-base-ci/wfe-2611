@@ -183,7 +183,7 @@ test("K911-UI-002 開く：口が 1 回ずつ・2 つの箱だけ", async ({ pag
   await expect(page.locator("section.k-f11p-card")).toHaveCount(2);
   await expect(box(page, "依頼").getByText(`・ ${GROUP}の依頼`, { exact: true })).toBeVisible();
   await expect.poll(() => count(w, "/api/v1/portal")).toBe(1);
-  expect(count(w, "/api/v1/portal/notices")).toBe(1);
+  await expect.poll(() => count(w, "/api/v1/portal/notices")).toBe(1);
 });
 
 test("K911-UI-003 依頼の行：口の数だけ・同じグループの別の人の依頼も出る", async ({ page }) => {
@@ -350,7 +350,7 @@ test("K911-UI-019 開き直すたびに口は 1 回ずつ", async ({ page }) => 
   await page.reload();
   await expect(box(page, "依頼")).toBeVisible();
   await expect.poll(() => count(w, "/api/v1/portal")).toBe(2);
-  expect(count(w, "/api/v1/portal/notices")).toBe(2);
+  await expect.poll(() => count(w, "/api/v1/portal/notices")).toBe(2);
 });
 
 test("K911-UI-020 暗い設定でもゲストの場所は明るい配色のまま（色の明暗を使わない・K-873）：帯と箱の背景が明るく、文字との比が 4.5:1 以上", async ({

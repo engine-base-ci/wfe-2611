@@ -57,7 +57,7 @@ const dialog = (page: Page, title: string) =>
     .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const chip = (page: Page, name: string) => page.locator(".k-op-chip").filter({ hasText: new RegExp(`^${name}\\d*$`) });
-const lists = (m: BillsMock) => m.calls.filter((c) => c.startsWith("GET /api/v1/ops/invoices"));
+const listCalls = (m: BillsMock) => m.calls.filter((c) => c.startsWith("GET /api/v1/ops/invoices"));
 const KITA = BILLS_A[0]!;
 
 test.describe("K-984 請求の見た目", () => {
@@ -120,7 +120,7 @@ test.describe("K-984 一覧", () => {
     baseURL,
   }) => {
     const m = await open(page, baseURL);
-    await expect.poll(() => lists(m)).toEqual(["GET /api/v1/ops/invoices"]);
+    await expect.poll(() => listCalls(m)).toEqual(["GET /api/v1/ops/invoices"]);
     for (const [n, c] of [
       ["すべて", 5],
       ["お支払い待ち", 1],
@@ -179,7 +179,7 @@ test.describe("K-984 まとめて出す", () => {
     await expect(d).toHaveCount(0);
     await expect(page.getByRole("status")).toHaveText("46 件の請求書を出しました");
     await expect.poll(() => m.bodies.issue).toEqual([{ month: "2026-10", dry_run: true }, { month: "2026-10" }]);
-    expect(lists(m)).toHaveLength(2);
+    await expect.poll(() => listCalls(m)).toHaveLength(2);
   });
 
   test("K984-UI-009 本人確認の取り直し：403 STEP_UP_REQUIRED なら getMySecurity は読まず（運営はいつもパスキー・K-1317）・「本人か確かめます」・［パスキーで確かめる］で stepUp を 1 回・出す口をもう 1 回（同じ体）", async ({

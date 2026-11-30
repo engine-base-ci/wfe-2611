@@ -106,7 +106,7 @@ test.describe("K-1016 中身と選ぶ", () => {
     await expect(page.locator(".k-page-head")).toContainText("種別 v3 → v4");
     await btn(page, "変える").click();
     await expect(page.locator(".k-page-head")).toContainText("項目 v1 → v2");
-    expect(count(m, "POST /api/v1/ticket_kinds/template-updates/")).toBe(1);
+    await expect.poll(() => count(m, "POST /api/v1/ticket_kinds/template-updates/")).toBe(1);
   });
 
   test("K1016-UI-006 もう選んだ：409 E-OPS-025 で alert「この版はもう選んであります。別の版を選んでください」・読み直して空の形", async ({

@@ -490,5 +490,5 @@ test("K841-UI-022 別の会社への切り替えが断られる：404 は小窓�
   await expect(page.getByText("そのワークスペースには入れません", { exact: true })).toBeVisible();
   await expectArrived(page, new RegExp(`${PATH}$`));
   await expect.poll(() => mk.count("me")).toBe(before + 1);
-  expect(sw.switches.length).toBe(3);
+  await expect.poll(() => sw.switches.length).toBe(3);
 });

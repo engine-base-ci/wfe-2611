@@ -13,8 +13,8 @@ test("K1114-UI-001 準備の道具で 12 人を続けて作る：登録と確認
   for (let i = 0; i < PER_MINUTE + 2; i++) made.push(await signupViaApi(`K1114 社 ${i}`));
   expect(made).toHaveLength(PER_MINUTE + 2);
   for (const u of made) {
-    expect(u.token.length).toBeGreaterThan(0);
-    expect(u.tenantId.length).toBeGreaterThan(0);
+    await expect.poll(() => u.token.length).toBeGreaterThan(0);
+    await expect.poll(() => u.tenantId.length).toBeGreaterThan(0);
   }
   expect(new Set(made.map((u) => u.tenantId)).size).toBe(PER_MINUTE + 2);
 });

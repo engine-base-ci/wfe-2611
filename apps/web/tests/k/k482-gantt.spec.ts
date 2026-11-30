@@ -360,7 +360,7 @@ test("K482-UI-010 動かす（成功）：理由を入れて「11/09 にする�
     expected_start_on: "2026-11-03",
   });
   await expect.poll(async () => (await left(bar(page, "EG-126"))) - x0).toBeGreaterThan(2 * DAY);
-  expect(c.list.length).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => c.list.length).toBeGreaterThanOrEqual(2);
 });
 
 test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）・409 E-DUE-006（子より前）・409 E-VAL-028（開始日と期限の前後）・409 E-VAL-012（今日より前）・403・500 は小窓の上の role=alert に正本の文（E-DUE-005・E-VAL-012・E-PAGE-002・E-PAGE-007 の 1 文目）。理由は残り、小窓は開いたまま・棒は動かない。二度押しは口に 1 回だけ（押している間は押せない形）", async ({

@@ -514,7 +514,7 @@ test("K590-UI-021 二度押し：答えを止めた間に「消す」を押す�
   await expect(dlg(page)).toBeVisible();
   release();
   await expect(dlg(page)).toHaveCount(0);
-  expect(d.deletes.length).toBe(1);
+  await expect.poll(() => d.deletes.length).toBe(1);
 });
 
 test("K590-UI-022 キーボード：「…」に焦点 → Enter で箱 → 「消す」で Enter → 確認の小窓 → Esc で閉じて焦点は「…」に戻る（口に 0 回）", async ({
@@ -601,7 +601,7 @@ test("K590-UI-024 口の数（速さ）：詳細を開いて「…」を開い�
   expect(d.previews).toBe(1);
   await goBtn(page).click();
   await expectArrived(page, /\/tickets(\?|$)/);
-  expect(d.deletes.length).toBe(1);
+  await expect.poll(() => d.deletes.length).toBe(1);
   expect(d.ticketReads).toBe(1);
   expect(d.restores).toEqual([]);
 });

@@ -196,10 +196,9 @@ test("K962-UI-006 本人確認の取り直し：changePlan が 403 STEP_UP_REQUI
   await stepDlg(page).getByRole("button", { name: "確かめる", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "ビジネス に変えました" })).toBeVisible();
   await expect.poll(() => mk.count("stepUp")).toBe(1);
-  expect(mk.calls.filter((c) => c.op === "plan").map((c) => c.body)).toEqual([
-    { plan_key: "business" },
-    { plan_key: "business" },
-  ]);
+  await expect
+    .poll(() => mk.calls.filter((c) => c.op === "plan").map((c) => c.body))
+    .toEqual([{ plan_key: "business" }, { plan_key: "business" }]);
 });
 
 test("K962-UI-007 取り直しを「やめる」：stepUp も changePlan のやり直しも呼ばない・1 行はチームのまま・お知らせの字は出ない", async ({

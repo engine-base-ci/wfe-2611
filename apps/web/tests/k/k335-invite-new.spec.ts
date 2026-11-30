@@ -66,7 +66,7 @@ async function open(page: Page, token: string) {
   expect(res?.status()).toBe(200);
   await expect(page.locator('[data-auth="invite"]')).toBeVisible();
 }
-const apiCalls = (page: Page) => {
+const watchApi = (page: Page) => {
   const seen: string[] = [];
   page.on("request", (r) => {
     if (r.url().includes("/api/")) seen.push(`${r.method()} ${new URL(r.url()).pathname}`);
@@ -109,7 +109,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     page,
   }) => {
     const inv = await invite(o);
-    const seen = apiCalls(page);
+    const seen = watchApi(page);
     await open(page, inv.token);
     await expect(page.locator("h1")).toHaveText("株式会社下見 に招待されています");
     expect(seen.filter((s) => s.startsWith("GET /api/v1/auth/invitations/"))).toHaveLength(1);
@@ -240,7 +240,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     page,
   }) => {
     const inv = await invite(o);
-    const seen = apiCalls(page);
+    const seen = watchApi(page);
     await page.setViewportSize({ width: 375, height: 812 });
     await open(page, inv.token);
     await page.getByLabel("名前").fill("二度押し");
@@ -424,7 +424,7 @@ test.describe("K-335 招待の画面：招待の状態 × ログインしてい�
     // 409・E-INV-008：開いた後に期限が延びた（本物の口が断る）→ 下見を読み直して、新しく作って参加の形
     const inv = await invite(o, { expired: true });
     await page.unrouteAll({ behavior: "ignoreErrors" });
-    const seen = apiCalls(page);
+    const seen = watchApi(page);
     await open(page, inv.token);
     await admin("update invitations set expires_at = now() + interval '3 days' where id = $1", [inv.id]);
     await page.getByRole("button", { name: "送り直しを頼む" }).click();

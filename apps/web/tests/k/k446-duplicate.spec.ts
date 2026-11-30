@@ -404,7 +404,9 @@ test("K446-UI-016 入力：打ち終わって 1 回だけ一覧の口（q・view
   await search(page).pressSequentially("請求書", { delay: 30 });
   await expect(pickItem(page, /EG-128/)).toBeVisible();
   await expect.poll(() => s.calls.length).toBe(1);
-  expect(s.calls.map((q) => [q.get("q"), q.get("view"), q.get("limit")])).toEqual([["請求書", "all", "20"]]);
+  await expect
+    .poll(() => s.calls.map((q) => [q.get("q"), q.get("view"), q.get("limit")]))
+    .toEqual([["請求書", "all", "20"]]);
   const items = pickDlg(page).getByRole("radio");
   await expect(items).toHaveCount(3);
   await expect(items.nth(0).locator("xpath=ancestor::label[1]")).toContainText("セイコー様へ 11月分の請求書を送る");

@@ -315,7 +315,7 @@ test("K471-UI-011 長い字：箱の入力は 100 字までしか入らず（全
   await page.keyboard.press("Control+k");
   await panelInput(page).fill(`  ${"あ".repeat(120)}  `);
   await expect.poll(() => m.calls.length).toBe(1);
-  expect(m.calls[0]!.get("q")).toBe("あ".repeat(100));
+  await expect.poll(() => m.calls[0]?.get("q")).toBe("あ".repeat(100));
   expect((await panelInput(page).inputValue()).trim().length).toBeLessThanOrEqual(100);
 });
 

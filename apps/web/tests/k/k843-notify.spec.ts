@@ -243,7 +243,7 @@ test("K843-UI-002 /notifications を直に開くと今の会社の workspace_id 
   await expect(tab(page, "株式会社ENGINE BASE")).toHaveAttribute("aria-selected", "true");
   await expect(evRow(page, NAMES[0]!)).toBeVisible();
   await expect.poll(() => nt.count("get")).toBe(1);
-  expect(nt.calls[0]!.query["workspace_id"]).toBe(WS_ID);
+  await expect.poll(() => nt.calls[0]?.query["workspace_id"]).toBe(WS_ID);
 });
 
 test("K843-UI-003 出来事は 7 行（覚えたいことの知らせは無い）が決まった順で字と補足は下絵のとおり・チェックは答えの値・「新しい端末で入った」の 2 つは押せない", async ({
@@ -506,9 +506,15 @@ test("K843-UI-019 送る体の鍵は決まった物だけ（paused_until・email
     "to_workspace_ids",
   ]);
   await expect.poll(() => nt.count("patch")).toBe(3);
-  const keys = nt.calls.filter((c) => c.body).flatMap((c) => Object.keys(c.body!));
-  expect(keys.length).toBeGreaterThan(0);
-  expect(keys.filter((k) => !allowed.has(k))).toEqual([]);
+  await expect
+    .poll(() => nt.calls.filter((c) => c.body).flatMap((c) => Object.keys(c.body ?? {})).length)
+    .toBeGreaterThan(0);
+  expect(
+    nt.calls
+      .filter((c) => c.body)
+      .flatMap((c) => Object.keys(c.body ?? {}))
+      .filter((k) => !allowed.has(k)),
+  ).toEqual([]);
 });
 
 test("K843-UI-020 幅 375：タブ・出来事のチェック・［写す］のボタンが見えて押せる", async ({ page }) => {

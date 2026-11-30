@@ -104,7 +104,9 @@ test("USH-00-027 アプリの枠のナビに、まだ作っていない画面へ
     .locator("aside.side a[href^='/']")
     .evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).getAttribute("href") ?? ""))) as string[];
   expect(hrefViolations(hrefs, existingPageRoutes()), "ナビから押せる先は全部実在する").toEqual([]);
-  expect(await page.locator("aside.side [data-soon]").count(), "まだ無い画面は準備中として出る").toBeGreaterThan(0);
+  await expect
+    .poll(() => page.locator("aside.side [data-soon]").count(), "まだ無い画面は準備中として出る")
+    .toBeGreaterThan(0);
 });
 
 test("USH-00-029 まだ作っていない画面の URL を直接開くと、名前つきで「まだありません」と戻る導線が出る", async ({

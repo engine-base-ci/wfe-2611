@@ -204,7 +204,7 @@ test("K694-UI-007 承認する：「承認する」で口 1 回（POST /knowledg
   await expect(card(page, T1)).toHaveCount(0);
   await expect(page.locator(".k-toast")).toContainText(`「${T1}」を承認しました。`);
   await expect.poll(() => ap.count("approve")).toBe(1);
-  expect(ap.calls.find((c) => c.op === "approve")).toMatchObject({ id: A1, body: {} });
+  await expect.poll(() => ap.calls.find((c) => c.op === "approve")).toMatchObject({ id: A1, body: {} });
   await expect.poll(() => ap.calls.find((c) => c.op === "approve")?.key).toBeTruthy();
   await expect.poll(() => ap.count("list")).toBe(1);
   await expect.poll(() => mk.count("tree")).toBe(2);
@@ -262,10 +262,12 @@ test("K694-UI-009 断る：「断る…」で理由の欄（「頼んだ人の�
   await c.getByRole("button", { name: "断る", exact: true }).click();
   await expect(card(page, T3)).toHaveCount(0);
   await expect.poll(() => ap.count("decline")).toBe(1);
-  expect(ap.calls.find((x) => x.op === "decline")).toMatchObject({
-    id: A3,
-    body: { reason: " 営業 › 見積もり に「見積書の出し方」があります。 " },
-  });
+  await expect
+    .poll(() => ap.calls.find((x) => x.op === "decline"))
+    .toMatchObject({
+      id: A3,
+      body: { reason: " 営業 › 見積もり に「見積書の出し方」があります。 " },
+    });
   await expect.poll(() => ap.calls.find((x) => x.op === "decline")?.key).toBeTruthy();
   await expect(page.locator(".k-toast")).toContainText("断りました。理由は頼んだ人のページに出ます。");
   await expect.poll(() => mk.count("tree")).toBe(2);

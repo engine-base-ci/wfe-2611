@@ -179,7 +179,7 @@ test("K777-UI-010 守り：案を使うだけでは口を呼ばない（作る�
   await card(page).getByRole("button", { name: "全部使う", exact: true }).click();
   await expect(titleBox(page)).toHaveValue("<img src=x>の題名");
   await expect(card(page).locator("img")).toHaveCount(0);
-  expect(t.says.length).toBe(n);
+  await expect.poll(() => t.says.length).toBe(n);
   expect(t.create.creates.length).toBe(0);
 });
 

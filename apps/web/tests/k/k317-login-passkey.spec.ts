@@ -491,7 +491,7 @@ test("K317-UI-015 障害が直っていない：ログインの画面を開く�
   await expect(strip).toHaveCount(1);
   await expect(strip).toHaveAttribute("data-kind", "incident");
   await expect(strip).toHaveText(/障害\s*分身の実行が遅れています\s*11\/18 10:20 から/);
-  expect(m.statusCalls).toBe(1);
+  await expect.poll(() => m.statusCalls).toBe(1);
   await mail(page).fill(EMAIL);
   await pass(page).fill(PASSWORD);
   await page.locator(BOX).getByRole("button", { name: "次へ", exact: true }).click();

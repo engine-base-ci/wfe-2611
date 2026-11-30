@@ -5,7 +5,7 @@
 //   本文の口の答えは問わない（外枠だけを見る）。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1340.md の表と 1 対 1
 import { expect, test, type Page } from "@playwright/test";
-import { mockShell, pathsOf } from "./f7-shell-mock";
+import { mockShell, pathCalls } from "./f7-shell-mock";
 import { me, meBody } from "./f10-ops-kit";
 import { mockList, open } from "./list-mock";
 import { local, MENU as OPS_MENU, mockOps, signInOps } from "./ops-mock";
@@ -133,7 +133,7 @@ test("K1340-UI-006 社内・左の［承認待ち］を 2 回続けて押す：/
   page,
 }) => {
   const m = await openMember(page);
-  const before = pathsOf(m).filter((p) => p === "/api/v1/shell").length;
+  const before = pathCalls(m).filter((p) => p === "/api/v1/shell").length;
   await watch(page, MEMBER_MENU);
   const link = navLink(page, MEMBER_MENU, "承認待ち");
   await link.click();
@@ -142,7 +142,7 @@ test("K1340-UI-006 社内・左の［承認待ち］を 2 回続けて押す：/
   await expect(page.locator("#k-main h1").first()).toBeVisible();
   const a = await after(page, MEMBER_MENU);
   expect(a.kept).toBe(true);
-  expect(pathsOf(m).filter((p) => p === "/api/v1/shell").length).toBe(before);
+  await expect.poll(() => pathCalls(m).filter((p) => p === "/api/v1/shell").length).toBe(before);
 });
 
 const DRAWER = "#k-op-drawer";

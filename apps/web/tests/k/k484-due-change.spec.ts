@@ -498,7 +498,7 @@ test("K484-UI-019 二度押し：答えを止めた間に押すと口に 1 回�
   await go.click({ force: true });
   release();
   await expect(popup(page)).toHaveCount(0);
-  expect(d.patches.length).toBe(1);
+  await expect.poll(() => d.patches.length).toBe(1);
 });
 
 test("K484-UI-020 キーボード：▾ に焦点 → Enter で開き → Esc で閉じて焦点は ▾ に戻る（口に 0 回）。開いて理由を書き、外（本文）を押すと閉じ、開き直すと理由は空に戻る", async ({
@@ -578,7 +578,7 @@ test("K484-UI-023 口の数（速さ）：詳細を開くと getTicket は 1 回
   const sent = api.slice(opened);
   expect(sent.filter((x) => x.startsWith("PATCH"))).toHaveLength(1);
   expect(sent.filter((x) => x === `GET /api/v1/tickets/${TICKET}`)).toHaveLength(1);
-  expect(d.patches.length).toBe(1);
+  await expect.poll(() => d.patches.length).toBe(1);
 });
 
 test("K484-UI-024 日本時間の日付の境目：23:59:59（11/01）は今日が 11/01・明日が 11/02・11/01 の期限は炎なし・初めの選びは 11/01。0:00:00（11/02）は今日が 11/02・11/01 の期限は炎あり・初めの選びは今日", async ({

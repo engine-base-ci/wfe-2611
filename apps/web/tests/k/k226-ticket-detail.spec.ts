@@ -416,7 +416,7 @@ test("K226-UI-019 「実行の記録をすべて見る」：押すと小窓「�
   await expect(items.nth(0)).toContainText("高本のAI");
   await expect(items.nth(1)).toContainText("佐藤のAI");
   const chips = dlg.getByRole("group", { name: "絞り込み" }).getByRole("button");
-  expect(await chips.count()).toBeGreaterThan(0);
+  await expect.poll(() => chips.count()).toBeGreaterThan(0);
   for (let i = 0; i < (await chips.count()); i++) {
     await expect(chips.nth(i)).toHaveAttribute("aria-disabled", "true");
   }

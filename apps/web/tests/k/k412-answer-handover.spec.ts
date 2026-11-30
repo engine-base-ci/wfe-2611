@@ -238,7 +238,7 @@ test("K412-UI-008 行の二度押し：答えを止めた間に 2 回押して�
   await b.click({ force: true });
   release();
   await expect(passRow(page)).toHaveCount(0);
-  expect(h.answers.length).toBe(1);
+  await expect.poll(() => h.answers.length).toBe(1);
 });
 
 test("K412-UI-009 行で送れない（口 500）：行の中の alert に E-PAGE-007 の 1 文目・押し直すと同じ冪等の鍵", async ({

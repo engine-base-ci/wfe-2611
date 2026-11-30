@@ -3,7 +3,7 @@
 //   （外枠の要素に印を置き、作り直すと消える・描きの回ごとに左のメニューが在るかを数える）。本文の口の答えは問わない。固定の待ちは使わない。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。行 ID は 11_tickets/K-1342.md の表と 1 対 1
 import { expect, test, type Page } from "@playwright/test";
-import { mockShell, pathsOf } from "./f7-shell-mock";
+import { mockShell, pathCalls } from "./f7-shell-mock";
 import { mockList, open } from "./list-mock";
 
 const MENU = 'nav[aria-label="メニュー"]';
@@ -80,7 +80,7 @@ test("K1342-UI-003 /members → ［届いた依頼］→ ［ワークスペー�
   await go(page, "届いた依頼");
   await go(page, "ワークスペースの管理");
   await expect(page.locator(MENU)).toBeVisible();
-  await expect.poll(() => pathsOf(m).filter((p) => p === "/api/v1/shell").length).toBe(1);
+  await expect.poll(() => pathCalls(m).filter((p) => p === "/api/v1/shell").length).toBe(1);
 });
 
 test("K1342-UI-004 表に無い道 /help（入る前）：外枠が二重にならない", async ({ page }) => {

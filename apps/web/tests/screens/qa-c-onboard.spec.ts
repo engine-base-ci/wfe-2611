@@ -149,10 +149,12 @@ test("SCR-SIGNUP-030 ボタン「はじめる」：通常は保留の申し込�
   await page.getByRole("button", { name: "はじめる" }).click();
   await expectArrived(page, /\/verify-email\?sent=1/);
   await expect(page.locator("[data-state='n']")).toContainText(email);
-  expect(
-    await count("select count(*)::int as n from kaname_auth.pending_signup where email = $1", [email]),
-    "保留の申し込みができる",
-  ).toBe(1);
+  await expect
+    .poll(
+      () => count("select count(*)::int as n from kaname_auth.pending_signup where email = $1", [email]),
+      "保留の申し込みができる",
+    )
+    .toBe(1);
   // 既に登録済み（確認まで済んだ人のメール）
   const done = await signupViaApi("先に登録した社");
   const pendBefore = await count("select count(*)::int as n from kaname_auth.pending_signup where email = $1", [
@@ -170,10 +172,12 @@ test("SCR-SIGNUP-030 ボタン「はじめる」：通常は保留の申し込�
   await page.getByRole("button", { name: "はじめる" }).click();
   await expect(page.locator("form[data-state='e']")).toBeVisible();
   await expectArrived(page, /\/signup$/);
-  expect(
-    await count("select count(*)::int as n from kaname_auth.pending_signup where email = $1", [done.email]),
-    "申し込みは増えない",
-  ).toBe(pendBefore);
+  await expect
+    .poll(
+      () => count("select count(*)::int as n from kaname_auth.pending_signup where email = $1", [done.email]),
+      "申し込みは増えない",
+    )
+    .toBe(pendBefore);
   expect(
     await count(
       "select count(*)::int as n from tenants where name = '後から来た社' and created_at > now() - interval '5 minutes'",
@@ -288,13 +292,16 @@ test("SCR-INVITE-ACCEPT-026 ボタン「参加する」：担当者として・�
     await page.getByRole("button", { name: "参加する" }).click();
     // 入り方は登録と同じ：参加の後は「付けるまで進めない」（answer=becc3d3aa526 ①）。規約は画面の中で同意（続けると同意）
     await expectArrived(page, /\/mfa-setup/, { timeout: 20_000 });
-    expect(
-      await count(
-        "select count(*)::int as n from tenant_memberships where tenant_id = $1 and role = $2 and status = 'active'",
-        [boss.tenantId, membership],
-      ),
-      `${role} が所属 ${membership} で 1 人`,
-    ).toBe(1);
+    await expect
+      .poll(
+        () =>
+          count(
+            "select count(*)::int as n from tenant_memberships where tenant_id = $1 and role = $2 and status = 'active'",
+            [boss.tenantId, membership],
+          ),
+        `${role} が所属 ${membership} で 1 人`,
+      )
+      .toBe(1);
     const inv = await admin<{ m: string | null }>(
       "select accepted_member_id as m from invitations where token_hash = $1",
       [sha256(token)],
@@ -332,7 +339,7 @@ test("SCR-ONBOARD-INTERVIEW-071 ボタン「タスクにする」（途中）：
   expect(await count("select count(*)::int as n from tasks where tenant_id = $1", [u.tenantId])).toBe(0);
   await lastAi(page).locator("[data-to-task]").click();
   await expect(page.getByText("タスクにしました")).toBeVisible({ timeout: 15_000 });
-  expect(await count("select count(*)::int as n from tasks where tenant_id = $1", [u.tenantId])).toBe(1);
+  await expect.poll(() => count("select count(*)::int as n from tasks where tenant_id = $1", [u.tenantId])).toBe(1);
 });
 
 test("SCR-ONBOARD-INTERVIEW-072 ボタン「書き出す」（途中）：自分のAI の返事から押すと成果物が横に開き、版 1 が残る", async ({
@@ -531,7 +538,9 @@ test("SCR-ONBOARD-DRAFT-052 ボタン「タスクにする」（会話で直す�
   const before = await count("select count(*)::int as n from tasks where tenant_id = $1", [u.tenantId]);
   await lastAi(page).locator("[data-to-task]").click();
   await expect(page.getByText("タスクにしました")).toBeVisible({ timeout: 15_000 });
-  expect(await count("select count(*)::int as n from tasks where tenant_id = $1", [u.tenantId])).toBe(before + 1);
+  await expect
+    .poll(() => count("select count(*)::int as n from tasks where tenant_id = $1", [u.tenantId]))
+    .toBe(before + 1);
 });
 
 test("SCR-ONBOARD-DRAFT-053 ボタン「書き出す」（会話で直す）：自分のAI の返事から押すと成果物が横に開き、版 1 が残る", async ({

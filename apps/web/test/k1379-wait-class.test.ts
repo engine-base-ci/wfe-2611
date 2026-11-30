@@ -3,38 +3,33 @@
 // WT-001 は木の全部を見るので、兄弟の葉 K-1380〜K-1384（受け持ちのファイルの直し）が段の枝にそろって緑になる。
 // テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { readFileSync } from "node:fs";
-import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   APP_DIRS,
   FAMILIES,
   TESTS,
   allSpecs,
-  countNow,
   countPoll,
   familiesInApp,
   familyWaits,
-  recordNow,
+  readNow,
+  readerNames,
   rel,
-  visibleThenRead,
   walk,
 } from "./_lib/wait-class";
 
 const specs = allSpecs();
 
 describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
-  it("K1379-WT-001 本物の木：apps/web/tests の spec に、poll せずに口の数を数えて 1 回以上を期待する文と、見えた直後に poll せずに口の数・記録を読む文（0・空・not を除く）が 0（直した poll の数え 400 以上・読んだ spec 300 本以上）", () => {
-    const bad = specs.flatMap((p) => countNow(readFileSync(p, "utf8")).map((l) => `${rel(p)}:${l}`));
+  it("K1379-WT-001 本物の木：apps/web/tests の spec に、作り物の口の記録・数を poll せずに読んで 1 件以上・中身を期待する文（場所を問わない・0・空・not は除く）と、記録を別の名前に入れる文・読みの名前で終わらない読む関数が 0（poll で待って数える文 400 以上・読んだ spec 300 本以上）", () => {
+    const bad = specs.flatMap((p) => readNow(readFileSync(p, "utf8")).map((l) => `${rel(p)}:${l}`));
     const polls = specs.reduce((n, p) => n + countPoll(readFileSync(p, "utf8")), 0);
     expect(specs.length, "読んだ spec の数").toBeGreaterThanOrEqual(300);
-    expect(polls, "poll で待ってから数える文の数（直した 433 か所を含む）").toBeGreaterThanOrEqual(400);
-    expect(bad, "poll せずに口の数を数えて 1 回以上を期待する所").toEqual([]);
-    // 見えた直後の形（cut.shapes の 1 つ目と同じ決まり・0・空・not は外す）
-    const seen = specs.flatMap((p) => visibleThenRead(readFileSync(p, "utf8")).map((l) => `${rel(p)}:${l}`));
-    expect(seen, "見えた直後に poll せずに口の数・記録を読む所").toEqual([]);
+    expect(polls, "poll で待ってから数える文の数").toBeGreaterThanOrEqual(400);
+    expect(bad, "poll せずに作り物の口の記録・数を読んで 1 件以上・中身を期待する所").toEqual([]);
   });
 
-  it("K1379-WT-002 作りもの：① の赤の形（期待が式・和・差・配列・文の途中の expect・2 行に折れた形・not.toBe(0)・toBeTruthy・expect.soft を含む）は 1 文ずつ数え、緑の形（poll・0 と比べる・名前と比べる・注釈の中）は数えない。字や行の注釈の中の /* で後ろを消さない", () => {
+  it("K1379-WT-002 作りもの：数え（count( の呼び）の赤の形（期待が式・和・差・配列・文の途中の expect・2 行に折れた形・not.toBe(0)・toBeTruthy・expect.soft・画面の数え await …count()・記録の toHaveLength(1)・名前と比べる toBe(before)）は 1 文ずつ数え、緑の形（poll・0 と比べる・not・注釈の中）は数えない。字や行の注釈の中の /* で後ろを消さない", () => {
     const red = [
       'expect(mk.count("publish")).toBe(1);',
       'expect(x.mk.count("save")).toEqual(2);',
@@ -51,28 +46,29 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       'expect(mk.count("x")).not.toBe(0);',
       'expect(mk.count("x")).toBeTruthy();',
       'expect.soft(mk.count("x")).toBe(1);',
+      // 場所を問わない決まりで赤にした形（画面の数え・記録の長さ・名前と比べる形）
+      'expect(await page.getByRole("row").count()).toBe(3);',
+      "expect(mk.calls).toHaveLength(1);",
+      'expect(x.count("must")).toBe(before);',
     ];
     const green = [
       'await expect.poll(() => mk.count("publish")).toBe(1);',
       'await expect.poll(() => x.mk.count("save")).toBeGreaterThanOrEqual(2);',
       'expect(mk.count("publish")).toBe(0);',
-      'expect(await page.getByRole("row").count()).toBe(3);',
-      "expect(mk.calls).toHaveLength(1);",
       '// expect(mk.count("publish")).toBe(1);',
       '/* expect(mk.count("publish")).toBe(1); */ await expect.poll(() => mk.count("x")).toBe(1);',
       'if (!retry) return void (await expect.poll(() => ap.count("list")).toBe(1));',
       'expect(mk.count("publish")).toEqual(0);',
       'expect(mk.count("publish")).toBeGreaterThanOrEqual(0);',
-      'expect(x.count("must")).toBe(before);',
       'expect(x.count("similar") + r.count("raise")).toBe(0);',
       'expect(mk.count("x")).not.toBe(1);',
     ];
-    for (const s of red) expect(countNow(`test("x", async () => {\n  ${s}\n});`), s).toHaveLength(1);
-    for (const s of green) expect(countNow(`test("x", async () => {\n  ${s}\n});`), s).toEqual([]);
+    for (const s of red) expect(readNow(`test("x", async () => {\n  ${s}\n});`), s).toHaveLength(1);
+    for (const s of green) expect(readNow(`test("x", async () => {\n  ${s}\n});`), s).toEqual([]);
     expect(countPoll(green.join("\n"))).toBe(4);
     // 字や行の注釈の中の /* を塊の注釈の始まりと読まない（後ろの数えを空にしない）
     const head = '// 口 /api/auth/passkey/* を作り物で返す\nconst G = "http://127.0.0.1:38617/**";\n';
-    expect(countNow(`${head}test("x", async () => {\n  expect(mk.count("a")).toBe(1);\n  /** 注 */\n});`)).toEqual([4]);
+    expect(readNow(`${head}test("x", async () => {\n  expect(mk.count("a")).toBe(1);\n  /** 注 */\n});`)).toEqual([4]);
   });
 
   it("K1379-WT-003 本物の木：/ops の下（/ops/login 以外）へ移るのを URL で待つ spec は、運営の外枠の口を作り物で返す印を持つ（待つファイル 8 本以上）", () => {
@@ -142,131 +138,103 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
     ]);
   });
 
-  it("K1379-WT-006 本物の木：作り物の口の記録（.calls・.bodies）を poll せずに読み、1 件以上・中身を期待する所が 0（別名・包んだ読み・! と ?. の形も・同じ名前の待ちの後・0 件・呼ばないは外す・台帳の名前は NOT_MOCK_RECORDS）", () => {
-    const bad = specs.flatMap((p) =>
-      recordNow(readFileSync(p, "utf8"), relative(TESTS, p)).map((l) => `${rel(p)}:${l}`),
-    );
-    expect(bad, "poll せずに口の記録を読んで 1 件以上・中身を期待する所").toEqual([]);
+  it("K1379-WT-006 本物の木：apps/web/tests の .ts の全部（spec と作り物の口の道具）で、記録を読む関数（const <f> = (…) => … の右辺が記録を読む）の名前が calls・Calls・bodies・Bodies・count・Count で終わる（読んだファイル 380 本以上）", () => {
+    const files = walk(TESTS, /\.ts$/);
+    const bad = files.flatMap((p) => readerNames(readFileSync(p, "utf8")).map((l) => `${rel(p)}:${l}`));
+    expect(files.length, "読んだ .ts の数").toBeGreaterThanOrEqual(380);
+    expect(bad, "読みの名前で終わらない、記録を読む関数").toEqual([]);
   });
 
-  it("K1379-WT-007 作りもの：記録の読みの赤（直の読み・別名・包み・! と ?.・中身の toBe(0)・別の名前を待った後・押した後）と緑（0 件・空・呼ばない・同じ名前の待ちの後・toPass と poll の塊の中・基準の数・台帳の名前）", () => {
+  it("K1379-WT-007 作りもの：記録の読みの赤（直の読み・包み・中身・! と ?.・poll の後の中身・押した後・toPass の塊の中・別の口の waitForResponse の後・別名の文・読みの名前で終わらない読む関数）と緑（0 件・空・not・poll・下限 0・無いこと・同じ口の waitForResponse の直後・基準の数・書く関数・鍵の calls:）", () => {
     const red = [
       'expect(mk.calls.filter((c) => c.op === "resume")).toEqual([{ op: "resume" }]);',
       "expect(s.calls).toHaveLength(1);",
       "expect(r.calls[0]!.body).toEqual({ a: 1 });",
-      'expect(mk.calls.map((c) => c.op)).toEqual(["me"]);',
-      'expect(m.calls.filter((c) => c === "POST x").length).toBe(1);',
       'expect(m.bodies.create).toEqual([{ title: "x" }]);',
-      // 別名に入れて読む（別名の文の行を数える）
-      'const sent = m.bodies.create![1] as Record<string, unknown>;\n  expect(sent["mode"]).toBe("x");',
-      'const c = mk.calls.find((x) => x.op === "move")!;\n  expect(c.body).toEqual({ id: 1 });',
-      'const ops = mk.calls.slice(before).map((c) => c.op);\n  expect(ops).toContain("page");',
-      // 包んで読む
-      'expect((m.bodies.create![0] as Record<string, unknown>)["plans"]).toEqual(["team"]);',
       'expect(JSON.stringify(s.calls[0])).toContain("x");',
-      'expect(String(x.calls[0]!.body)).toBe("a");',
       "expect([m.reads, r.calls.length]).toEqual([1, 1]);",
-      // 名前と .calls の間の ! と ?.
       "expect(s!.calls).toHaveLength(1);",
-      "expect(s?.calls[0]?.body).toEqual({ a: 1 });",
-      // 中身を 0 と比べる（0 件ではない）
       "expect(s.calls[0]!.version).toBe(0);",
-      // 別の名前を待った直後・押した後
-      'await expect.poll(() => other.count("x")).toBe(1);\n  expect(s.calls).toHaveLength(1);',
-      'await expect.poll(() => s.calls).toHaveLength(1);\n  await page.getByRole("button").click();\n  expect(s.calls[1]!.body).toEqual({});',
-      'await expect.poll(() => new URL(page.url()).pathname).toBe("/x");\n  expect(m.bodies).toEqual([{ t: 1 }]);',
-      // 読む関数で包んだ読み（引数の名前・外の名前）
-      'const saves = (mk) => mk.calls.filter((c) => c.op === "save");\n  await page.getByRole("button").click();\n  expect(saves(mk)).toHaveLength(1);',
-      'const countOf = (w, m, re) => w.calls.filter((c) => c.method === m && re.test(c.path)).length;\n  await page.getByRole("button").click();\n  expect(countOf(w, "POST", /x/)).toBe(1);',
-      'const homes = () => w.calls.filter((c) => c.method === "GET");\n  expect(homes()).toHaveLength(1);',
-      // .at(-1) の後の 0 は中身の読み
       "expect(s.calls.at(-1)!.version).toBe(0);",
-      // 名前・定数と比べる形（押した後）は中身の読み（数と名前の比べだけを外す）
+      "expect(bodies[0]).toEqual({});",
+      'expect(await calls("signIn")).toBe(1);',
+      "expect(m.listCalls).toHaveLength(1);",
+      'expect(saveCalls(mk)[0]!.id).toBe("x");',
+      // poll で 1 件を待った後の中身の読みも poll にする（どの確かめの後かを条件にしない）
+      "await expect.poll(() => s.calls).toHaveLength(1);\n  expect(s.calls[0]!.version).toBe(3);",
       'await page.getByRole("button").click();\n  expect(w.calls.some((c) => c.method === "POST")).toBe(true);',
-      'await page.getByRole("button").click();\n  expect(m.bodies.create).toEqual(BODY);',
+      "await expect(async () => {\n    expect(s.calls).toHaveLength(1);\n  }).toPass();",
+      'await page.waitForResponse((r) => r.url().endsWith("/x"));\n  expect(s.calls).toHaveLength(1);',
+      // 記録を別の名前に入れる文（名前に入れると poll にできない）・読みの名前で終わらない読む関数
+      'const c = mk.calls.find((x) => x.op === "move")!;',
+      "const sent = m.bodies.create![1];",
+      'const saves = (mk) => mk.calls.filter((c) => c.op === "save");',
+      "await expect.poll(() => {\n    const b = s.calls[0];\n    return b?.body;\n  }).toEqual({ a: 1 });",
     ];
     const green = [
       "expect(s.calls).toHaveLength(0);",
       "expect(mk.calls).toEqual([]);",
       'expect(mk.calls).not.toContain("x");',
-      'expect(mk.calls.filter((c) => c.op === "save")).toEqual([]);',
       "expect(m.bodies.publish ?? []).toEqual([]);",
       "expect([m.bodies.reply ?? [], m.bodies.update ?? []]).toEqual([[], []]);",
-      "expect([m.reads, r.calls.length]).toEqual([1, 0]);",
+      "expect([m.adds.length, m.updates.length]).toEqual([0, 0]);",
       'expect(mk.calls.some((c) => c.op === "x")).toBe(false);',
-      "expect(m.calls.length).toEqual(0);",
       "expect(m.calls.length).toBeGreaterThanOrEqual(0);",
-      "await expect.poll(() => s.calls).toHaveLength(1);",
-      "await expect.poll(() => s.calls).toHaveLength(1);\n  expect(s.calls[0]!.version).toBe(3);",
-      // 同じ名前の待ちの後は、間の読みと画面の確かめを越えて外す（改行した poll も）
-      'await expect\n    .poll(() => s.calls)\n    .toHaveLength(1);\n  expect(s.calls[0]!.a).toBe(1);\n  await expect(page.getByText("x")).toBeVisible();\n  expect(s.calls[0]!.b).toBe(2);',
-      'await page.waitForResponse((r) => r.url().endsWith("/x") && s.calls.length > 0);\n  expect(s.calls).toHaveLength(1);',
-      "await expect(async () => {\n    expect(s.calls).toHaveLength(1);\n  }).toPass();",
-      "await expect.poll(() => {\n    return s.calls[0]?.body;\n  }).toEqual({ a: 1 });",
-      // 基準の数は読みにしない・数の字の無い名前と比べる形（増えない）は外す
-      "const before = mk.calls.length;\n  expect(before).toBe(2);",
-      'const reads = () => w.calls.filter((c) => c.m === "GET").length;\n  const before = reads();\n  expect(reads()).toBe(before);',
-      // 読む関数の poll の後の読み・記録の toBeUndefined（呼ばない）・字の中の別名の名前・正規表現の字の中の引用符の後の注釈
-      'const saves = (mk) => mk.calls.filter((c) => c.op === "save");\n  await expect.poll(() => saves(mk).length).toBe(1);\n  expect(saves(mk)[0]!.body).toEqual({ a: 1 });',
       "expect(m.bodies.publish).toBeUndefined();",
-      'const sent = m.calls.slice();\n  await expect(page.getByText("sent")).toBeVisible();\n  await expect.poll(() => m.calls).toHaveLength(1);',
-      "if (/[\"']x/.test(a)) {\n  }\n  // expect(s.calls).toHaveLength(1);",
+      "await expect.poll(() => s.calls).toHaveLength(1);",
+      "await expect.poll(() => s.calls[0]?.body).toEqual({ a: 1 });",
+      'await page.waitForResponse((r) => r.url().endsWith("/x") && s.calls.length > 0);\n  expect(s.calls).toHaveLength(1);',
+      // 基準の数・数の読む関数・書く関数・鍵の calls:・記録を作る呼び
+      "const before = mk.calls.length;",
+      'const n = count(m, "GET /a");',
+      'const readCount = () => w.calls.filter((c) => c.method === "GET").length;',
+      "const held = async (r, key: keyof typeof calls) => {\n    calls[key] += 1;\n  };",
+      "const add = (c) => m.calls.push(c);",
+      "const state = { calls: [] as string[] };",
+      'const saveCalls = (mk) => mk.calls.filter((c) => c.op === "save");',
+      "// expect(s.calls).toHaveLength(1);",
     ];
-    const wrap = (s: string) => recordNow(`test("x", async () => {\n  ${s}\n});`);
+    const wrap = (s: string) => readNow(`test("x", async () => {\n  ${s}\n});`);
     for (const s of red) expect(wrap(s), s).toHaveLength(1);
     for (const s of green) expect(wrap(s), s).toEqual([]);
-    // 台帳の例外は名前だけ：同じファイルの作り物の記録の読みは数える
-    const k466 = "k/k466-shell-badges.spec.ts";
-    const ledger =
-      'test("x", async () => {\n  const detail = by.get("/t")!;\n  expect(detail.calls).toContain("x");\n  expect(s!.calls, "p").toContain("y");\n});';
-    expect(recordNow(ledger, k466), "台帳の読み（detail・s）").toEqual([]);
+    // 読む関数の名前は作り物の口の道具（export const）でも見る
     expect(
-      recordNow('test("x", async () => {\n  expect(mk.calls).toHaveLength(1);\n});', k466),
-      "台帳の名前でない読み",
-    ).toEqual([2]);
-    // 遡りは試験の外の関数の頭で止まる（前の試験の poll に着かない）
-    const outer =
-      'test("a", async () => {\n  await expect.poll(() => m.calls).toHaveLength(1);\n});\nfunction check(m) {\n  expect(m.calls).toHaveLength(2);\n}';
-    expect(recordNow(outer), "試験の外の関数の中の読み").toEqual([5]);
+      readerNames("export const pathsOf = (m) => m.calls.map((c) => c);\nexport const pathCalls = (m) => m.calls;"),
+    ).toEqual([1]);
   });
-  it("K1379-WT-008 作りもの：見えた直後の形（cut.shapes の 1 つ目と同じ決まり）は、.toBeVisible(); のすぐ次の文が poll の外の expect で count・calls・length を読み 0・空・not でない所を 1 文ずつ数え、0・空・not・poll・見えた直後でない所は数えない（expect(await …) の読みも数える）", () => {
-    const seen = 'await expect(page.getByText("x")).toBeVisible();\n  ';
-    const red = [
-      'expect(count(m, "GET /api/v1/ops/members")).toBe(1);',
-      "expect(m.setupBodies.length).toBe(1);",
-      'expect(pathsOf(m).filter((p) => p === "/api/v1/shell").length).toBe(1);',
-      "expect(api.length).toBe(opened);",
+
+  it("K1379-WT-008 作りもの：場所を問わない（見えた直後・{ timeout } つきの見えた後・toHaveText・toContainText・toHaveCount(0) の後・押した後のどれでも）。読みの字は calls/bodies で終わる名前・count( の呼び・小文字で始まる 2 段以上の名前の長さで、! ?. を挟む長さ・定数の長さ・呼ばない count・字の中は読みにしない。行は expect の字の行", () => {
+    const after = [
+      'await expect(page.getByText("x")).toBeVisible();',
+      'await expect(page.getByText("x")).toBeVisible({ timeout: 15_000 });',
+      'await expect(band).toHaveText("PC つながっている");',
+      'await expect(d.getByRole("alert")).toContainText("x");',
+      "await expect(dlg(page)).toHaveCount(0);",
+      "await btn.click();",
+    ];
+    const reads = [
+      "expect(count(ws, `DELETE /api/v1/ops/peeks/${ID}`)).toBe(1);",
+      "expect(d.deletes.length).toBe(1);",
+      "expect(mk.sw.switches.length).toBe(2);",
+      "expect(m.setupBodies).toEqual([{ token: T }]);",
+      'expect(await count("select count(*)::int as n from tasks", [id])).toBe(1);',
       'expect(\n    count(ws, "POST /api/v1/x"),\n  ).toBe(1);',
-      'expect([count({ calls }, "GET /a"), n]).toEqual([\n    1, 2,\n  ]);',
-      "expect.soft(m.calls).toHaveLength(1);",
-      "\n  // 注\n  expect(l.adds.length).toBe(1);",
-      'expect(await calls("signIn")).toBe(1);',
-      'expect(await page.locator(".row").count()).toBe(1);',
     ];
-    const green = [
-      "expect(m.calls.length).toBe(0);",
-      "expect(m.calls).toEqual([]);",
-      "expect(m.calls).toStrictEqual([]);",
-      'expect(count(m, "PUT")).toHaveLength(0);',
-      'expect(count(m, "POST")).not.toBe(1);',
-      'await expect.poll(() => count(m, "GET /a")).toBe(1);',
-      'expect(page.getByText("y")).toBeTruthy();',
-    ];
-    const wrap = (s: string) => visibleThenRead(`test("x", async () => {\n  ${seen}${s}\n});`);
-    for (const s of red) expect(wrap(s), s).toHaveLength(1);
-    for (const s of green) expect(wrap(s), s).toEqual([]);
-    // 文の終わりで数える：for の 1 文の画面の確かめの次も見えた直後
-    expect(
-      visibleThenRead(
-        'for (const d of ds)\n  await expect(page.getByText(d)).toBeVisible();\nexpect(count(m, "GET /t")).toBe(1);',
-      ),
-    ).toEqual([3]);
-    // 見えた直後でない（押した後・別の確かめの後）は数えない（ほかの形は countNow・recordNow が見る）
+    for (const a of after)
+      for (const r of reads)
+        expect(readNow(`test("x", async () => {\n  ${a}\n  ${r}\n});`), `${a} → ${r}`).toEqual([3]);
     for (const s of [
-      'await btn.click();\nexpect(count(m, "GET /a")).toBe(1);',
-      'await expect(btn).toBeEnabled();\nexpect(count(m, "GET /a")).toBe(1);',
-      '// await expect(a).toBeVisible();\nconst n = 1;\nexpect(count(m, "GET /a")).toBe(1);',
+      "expect(yf!.why.length).toBeGreaterThan(10);",
+      "expect(act?.source?.length ?? 0).toBeGreaterThan(0);",
+      "expect(CFG.groups.length).toBeGreaterThan(0);",
+      "expect(rows.length).toBeGreaterThan(1);",
+      'await expect(count).toHaveText("1");',
+      'expect(page.locator(".k-nav-count")).toBeTruthy();',
+      'expect(text).toContain("calls");',
+      "expect(d.deletes.length).toBe(0);",
     ])
-      expect(visibleThenRead(s), s).toEqual([]);
+      expect(readNow(`test("x", async () => {\n  ${s}\n});`), s).toEqual([]);
+    // 文の途中の expect（for の 1 文）は expect の字の行で数える
+    expect(readNow("for (const h of HOOKS)\n  expect(count(m, h)).toBe(1);")).toEqual([2]);
   });
 });

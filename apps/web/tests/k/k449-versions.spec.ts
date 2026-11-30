@@ -717,7 +717,7 @@ test("K449-UI-028 守り：開くだけでは getTicket 1 本・版の一覧 1 �
   const m = await mockVersions(page);
   await openVersions(page);
   await ready(page);
-  expect([m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 0]);
+  await expect.poll(() => [m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 0]);
   await pickBtn(page, "項目の変更").click();
   await expect(diffOf(page)).toBeVisible();
   await expect.poll(() => [m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 1]);

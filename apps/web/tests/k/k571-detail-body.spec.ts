@@ -84,7 +84,7 @@ test("K571-UI-002 本文を読む形で出す：見出し・段落・チェッ�
   await mockDetail(p2);
   await openDetail(p2);
   await expect(bodyRegion(p2).getByRole("checkbox")).toHaveCount(2);
-  expect(await bodyRegion(p2).getByRole("checkbox", { checked: true }).count()).toBe(1);
+  await expect.poll(() => bodyRegion(p2).getByRole("checkbox", { checked: true }).count()).toBe(1);
   await expect(bodyRegion(p2).getByRole("columnheader")).toHaveText(["項目", "金額"]);
 });
 
@@ -420,7 +420,7 @@ test("K571-UI-017 見つからない・見えない・読めない：404 は「�
   await p3.goto("/tickets/not-a-uuid");
   await expect(p3.locator('[data-state="error"][data-code="E-PAGE-001"]')).toBeVisible();
   expect(m3.seen.filter((s) => s.includes("/tickets/not-a-uuid"))).toEqual([]);
-  expect(m.seen.length).toBeGreaterThan(0);
+  await expect.poll(() => m.seen.length).toBeGreaterThan(0);
 });
 
 test("K571-UI-018 完了したチケット：段の札は答えの段・本文は読める・会社の項目の値は読める（直せるかは K-569）・確認項目の件数が出る", async ({
@@ -481,7 +481,7 @@ test("K571-UI-021 パネルを閉じる・開く：押すとパネルが消え�
   await page.keyboard.press("Enter");
   await expect(panel(page)).toBeVisible();
   await expect(panel(page).getByRole("button", { name: "パネルを閉じる" })).toBeFocused();
-  expect(m.seen.length).toBe(n);
+  await expect.poll(() => m.seen.length).toBe(n);
 });
 
 test("K571-UI-022 読み上げとキーボード：本文は region「本文」・結果の場所は region（成果物・決定ログ・申し送り）・項目の区は h2 と aria-label・パネルのタブは nav。Tab は 題の行の入口 → 帯 → 本文のあと パネルへ", async ({

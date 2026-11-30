@@ -187,7 +187,7 @@ test("K693-UI-002 「グループを選んで共有」は口の acts に share �
   await expect.poll(() => s.count("shares")).toBe(0);
   const d = await openShare(page);
   await expect.poll(() => s.count("shares")).toBe(1);
-  expect(s.calls.find((c) => c.op === "shares")!.query).toEqual({ page_id: P_QUOTE });
+  await expect.poll(() => s.calls.find((c) => c.op === "shares")?.query).toEqual({ page_id: P_QUOTE });
   await expect(d.locator("li")).toHaveCount(4);
   await expect(row(d, "受託開発")).toContainText("承認する人：田中 美咲さん");
   await expect(row(d, "法務")).toContainText("共有している");
@@ -231,7 +231,9 @@ test("K693-UI-004 足す：受託開発にチェックを付けると「1 つの
   await expect(page.locator(".k-toast")).toContainText("共有を頼みました（受託開発）。");
   await expect(page.locator(DLG)).toHaveCount(0);
   await expect.poll(() => s.count("setShares")).toBe(1);
-  expect(s.calls.find((c) => c.op === "setShares")!.body).toEqual({ page_id: P_QUOTE, group_ids: [G_DEV, G_LAW] });
+  await expect
+    .poll(() => s.calls.find((c) => c.op === "setShares")?.body)
+    .toEqual({ page_id: P_QUOTE, group_ids: [G_DEV, G_LAW] });
   await expect.poll(() => s.calls.find((c) => c.op === "setShares")?.key).toBeTruthy();
   await expect.poll(() => mk.count("page", P_QUOTE)).toBe(2);
   await expect.poll(() => mk.count("tree")).toBe(2);
@@ -384,7 +386,7 @@ test("K693-UI-012 やめる・Esc・右上の×：口を呼ばず閉じ、焦点
     else await d.getByRole("button", { name: how, exact: true }).click();
     await expect(page.locator(DLG)).toHaveCount(0);
     await expect(shareBtn(page)).toBeFocused();
-    expect(s.count("shares")).toBe(reads);
+    await expect.poll(() => s.count("shares")).toBe(reads);
   }
   const again = await openShare(page);
   await expect(box(again, "経理")).not.toBeChecked();
@@ -419,7 +421,7 @@ test("K693-UI-014 写す：「写して直す」を押すと写す口が 1 回�
   ).toBeVisible();
   await expect(page.locator(".k-toast")).toContainText("自分の棚に写しました。「直す」で自分用に直せます。");
   await expect.poll(() => s.count("copy")).toBe(1);
-  expect(s.calls.find((c) => c.op === "copy")!.id).toBe(P_QUOTE);
+  await expect.poll(() => s.calls.find((c) => c.op === "copy")?.id).toBe(P_QUOTE);
   await expect.poll(() => s.calls.find((c) => c.op === "copy")?.body).toEqual({});
   await expect.poll(() => s.calls.find((c) => c.op === "copy")?.key).toBeTruthy();
   await expect.poll(() => mk.count("tree")).toBe(2);

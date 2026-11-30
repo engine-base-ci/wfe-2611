@@ -245,7 +245,7 @@ test("K691-UI-002 付ける：経費の精算（付いていない）の「必�
   await expect(page.locator(".k-f9-mustline")).toContainText("AI に毎回このページを全部渡します");
   await expect(page.locator(".k-toast")).toContainText("「必ず守る」を付けました（会社の棚 9 / 30 件）");
   await expect.poll(() => x.count("must", P_EXPENSE)).toBe(1);
-  expect(x.calls[0]!.body).toEqual({ must: true });
+  await expect.poll(() => x.calls[0]?.body).toEqual({ must: true });
   await expect.poll(() => x.calls[0]?.key).toBeTruthy();
   await expect.poll(() => mk.count("page", P_EXPENSE)).toBe(2);
   await expect.poll(() => mk.count("tree")).toBe(2);
@@ -393,7 +393,7 @@ test("K691-UI-009 小窓の閉じる・Esc・右上の×：どれも口を呼ば
     else await d.getByRole("button", { name: how, exact: true }).first().click();
     await expect(page.locator(DLG)).toHaveCount(0);
     await expect(toggle(page)).toBeFocused();
-    expect(x.count("must")).toBe(before);
+    await expect.poll(() => x.count("must")).toBe(before);
     await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
   }
 });
@@ -453,9 +453,9 @@ test("K691-UI-013 似たページがあるとき：「書き終える」→ 先�
   const { mk, x } = await setup(page);
   const d = await openSimilar(page, x);
   await expect.poll(() => x.count("similar")).toBe(1);
-  expect(x.calls[0]!.body).toMatchObject({ title: "経費の精算", exclude_page_id: P_EXPENSE });
+  await expect.poll(() => x.calls[0]?.body).toMatchObject({ title: "経費の精算", exclude_page_id: P_EXPENSE });
   await expect.poll(() => x.calls[0]?.body["desc"]).toBe(pageExpense().desc);
-  expect(String(x.calls[0]!.body["text"])).toContain("足した字");
+  await expect.poll(() => String(x.calls[0]?.body["text"])).toContain("足した字");
   await expect.poll(() => mk.count("save")).toBeGreaterThan(0);
   expect(mk.count("publish")).toBe(0);
   const list = d.getByLabel("似たページ", { exact: true });
@@ -570,10 +570,9 @@ test("K691-UI-020 送る本文は頭の 500 字だけ（長い本文でも）・
   await done(page).click();
   await expect(page.locator(READ)).toBeVisible();
   await expect.poll(() => x.calls.length).toBeGreaterThan(0);
-  const b = x.calls[0]!.body;
-  expect(Array.from(String(b["text"])).length).toBe(500);
-  expect(b).not.toHaveProperty("desc");
-  expect(b["title"]).toBe("経費の精算");
+  await expect.poll(() => Array.from(String(x.calls[0]?.body["text"])).length).toBe(500);
+  expect(x.calls[0]?.body).not.toHaveProperty("desc");
+  await expect.poll(() => x.calls[0]?.body["title"]).toBe("経費の精算");
 });
 
 test("K691-UI-021 二度押し：似たページを探す口の答えを止めた間は「書き終える」が押せず、2 回押しても探す口は 1 回・公開の口は 0 回", async ({

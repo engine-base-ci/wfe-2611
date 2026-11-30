@@ -94,7 +94,7 @@ test("K423-UI-001 リンクの招待で参加する（ログインしていな�
   await expect(inviteForm(page).getByLabel("メール")).not.toHaveAttribute("readonly", /.*/);
   await fillNew(page, " kimura@engine-base.example ");
   await expect.poll(() => bodies.length).toBe(1);
-  expect(bodies[0]).toEqual({ name: "木村 誠", password: PW, email: "kimura@engine-base.example" });
+  await expect.poll(() => bodies[0]).toEqual({ name: "木村 誠", password: PW, email: "kimura@engine-base.example" });
   await expect(page.getByText(SENT_TEXT)).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(`/invite/${LINK_TOKEN}`);
   expect(await page.evaluate(() => window.localStorage.getItem("kaname.token"))).toBeNull();
@@ -113,14 +113,14 @@ test("K423-UI-002 リンクの招待の参加を口が断る：メールが空�
   await expect(inviteForm(page).getByLabel("メール")).toHaveAccessibleDescription(new RegExp(esc(E_INV_020)));
   await expect(inviteForm(page).getByLabel("名前")).not.toHaveAccessibleDescription(new RegExp(esc(E_INV_020)));
   await expect(inviteForm(page).getByLabel("名前")).toHaveValue("木村 誠");
-  expect(Object.keys(bodies[0]!).sort()).toEqual(["name", "password"]);
+  await expect.poll(() => Object.keys(bodies[0] ?? {}).sort()).toEqual(["name", "password"]);
   await fillNew(page, "kimura@engine-base.example");
   const acc = page.locator('[data-auth="invite"][data-state="account"]');
   await expect(acc).toContainText(
     "kimura@engine-base.example には、もう Kaname のアカウントがあります。ログインしてから参加してください",
   );
   await expect(acc.getByText("ログインして参加する")).toBeVisible();
-  expect(bodies).toHaveLength(2);
+  await expect.poll(() => bodies).toHaveLength(2);
 });
 
 test("K423-UI-015 メールに形でない字（abc）を入れて参加する：体に email「abc」（鍵が在る）を 1 回送り、口の 422 E-INV-013（欄 email・detail.field）でメールの欄の下に正本の文（名前の欄にはつながらない）・名前とメールの字は残る", async ({
@@ -135,8 +135,8 @@ test("K423-UI-015 メールに形でない字（abc）を入れて参加する�
   await expect(inviteForm(page).getByLabel("名前")).not.toHaveAccessibleDescription(new RegExp(esc(E_INV_013)));
   await expect(inviteForm(page).getByLabel("名前")).toHaveValue("木村 誠");
   await expect(inviteForm(page).getByLabel("メール")).toHaveValue("abc");
-  expect(bodies).toHaveLength(1);
-  expect(bodies[0]).toEqual({ name: "木村 誠", password: PW, email: "abc" });
+  await expect.poll(() => bodies).toHaveLength(1);
+  await expect.poll(() => bodies[0]).toEqual({ name: "木村 誠", password: PW, email: "abc" });
 });
 
 test("K423-UI-003 ログイン中の人がリンクの招待を開く（下見の email が null・signed_in の email_matches が true）：メールの欄はログイン中のメール（読むだけ・空にしない）で、「今のアカウントで参加する」で体なし（{}）を 1 回送る", async ({
@@ -151,7 +151,7 @@ test("K423-UI-003 ログイン中の人がリンクの招待を開く（下見�
   await expect(inviteForm(page).getByLabel("メール")).toHaveValue("kimura@engine-base.example");
   await inviteForm(page).getByRole("button", { name: "今のアカウントで参加する" }).click();
   await expect.poll(() => bodies.length).toBe(1);
-  expect(bodies[0]).toEqual({});
+  await expect.poll(() => bodies[0]).toEqual({});
 });
 
 test("K423-UI-004 確認のメールを送れなかった（口の 202 が state failed）：「確認のメールを送れませんでした。もう一度押してください」が出て、書いた中身は残る。押し直すと 2 回目を送り、sent で「確認のメールを送りました…」になる", async ({
@@ -168,7 +168,7 @@ test("K423-UI-004 確認のメールを送れなかった（口の 202 が state
   await expect(inviteForm(page).getByLabel("メール")).toHaveValue("kimura@engine-base.example");
   await inviteForm(page).getByRole("button", { name: "参加する" }).click();
   await expect(page.getByText(SENT_TEXT)).toBeVisible();
-  expect(bodies).toHaveLength(2);
+  await expect.poll(() => bodies).toHaveLength(2);
 });
 
 // ---------------------------------------------------------------- 確認のメールのリンクを開く画面（/invite/confirm/:token・口は K-422 の confirmInvitationJoin）

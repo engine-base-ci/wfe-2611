@@ -573,7 +573,7 @@ test("K467-UI-017 既読の口が 404（もう無いお知らせ：権限を外�
   await expect(panel(page).locator(".k-f7-notice-count")).toHaveText("未読 3");
   await expect(bell(page)).toHaveAttribute("aria-label", "お知らせ（3 件）");
   await expect(page.getByText("既読にできませんでした")).toHaveCount(0);
-  expect(n.lists.length).toBe(lists + 1);
+  await expect.poll(() => n.lists.length).toBe(lists + 1);
 });
 
 test("K467-UI-018 すでに読んだ行（行き先あり）を押すと、既読の口を呼ばずにそのチケットの詳細（/tickets/<id>）へ移る。数は変わらない", async ({

@@ -178,7 +178,7 @@ test("K224-UI-024 ファイルを置く枠：在るが使えない。ファイ�
   expect(page.url()).toBe(url);
   await expect(page.locator("#k-main").getByText("見積.pdf")).toHaveCount(0);
   await expect(page.locator('#k-main input[type="file"]:not([disabled])')).toHaveCount(0);
-  expect(m.draftSaves.length).toBe(before);
+  await expect.poll(() => m.draftSaves.length).toBe(before);
   expect(m.creates).toHaveLength(0);
 });
 

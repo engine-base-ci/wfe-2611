@@ -97,9 +97,9 @@ test.describe("K-971 開く・タブ", () => {
     await expect(page.getByText("使っている", { exact: true }).first()).toBeVisible();
     await expect(page.locator(".k-page-sub")).toContainText("チーム");
     await expect(page.locator(".k-page-sub")).toContainText("8 人");
-    expect(count(ws, `GET /api/v1/ops/workspaces/${WS_ID}`) - count(ws, `GET /api/v1/ops/workspaces/${WS_ID}/`)).toBe(
-      1,
-    );
+    await expect
+      .poll(() => count(ws, `GET /api/v1/ops/workspaces/${WS_ID}`) - count(ws, `GET /api/v1/ops/workspaces/${WS_ID}/`))
+      .toBe(1);
     await expect.poll(() => ops.calls.filter((c) => c.startsWith("GET /api/v1/ops/shell")).length).toBe(1);
   });
 

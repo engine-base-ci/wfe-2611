@@ -276,8 +276,9 @@ test("K479-UI-006 開き直す（再取得）：保存した後に再読み込�
   await expectArrived(page, /done=false/);
   await expectArrived(page, new RegExp(`assignee_id=${SUZUKI}`));
   await expect(rowsOf(page)).toHaveCount(3);
-  const q = queryOf(m.listCalls[m.listCalls.length - 1]!);
-  expect(q).toMatchObject({ view: "all", scope_id: SALES, done: "false", assignee_id: SUZUKI });
+  await expect
+    .poll(() => queryOf(m.listCalls.at(-1) ?? new URLSearchParams()))
+    .toMatchObject({ view: "all", scope_id: SALES, done: "false", assignee_id: SUZUKI });
   expect(await page.evaluate((k) => window.localStorage.getItem(k), COLUMNS_KEY)).toBe(
     JSON.stringify(["kind", "number", "title", "due"]),
   );
@@ -566,9 +567,9 @@ test("K479-UI-023 中身が読めない保存（filters が決めた形でない
     page.getByText("この条件の中身を読めませんでした。絞りなしで開いています", { exact: true }),
   ).toBeVisible();
   await expect(rowsOf(page)).toHaveCount(3);
-  const q = queryOf(m.listCalls[m.listCalls.length - 1]!);
-  expect(q["done"]).toBeUndefined();
-  expect(q["assignee_id"]).toBeUndefined();
+  await expect.poll(() => queryOf(m.listCalls.at(-1) ?? new URLSearchParams())["done"]).toBeUndefined();
+  await expect.poll(() => queryOf(m.listCalls.at(-1) ?? new URLSearchParams())["assignee_id"]).toBeUndefined();
+
   expect(await page.evaluate((k) => window.localStorage.getItem(k), COLUMNS_KEY)).toBeNull();
 });
 
@@ -591,8 +592,9 @@ test("K479-UI-019 口の数：保存した条件は外枠の口 getShell の答�
   expect(saved.reads).toBe(2);
   expect(saved.listReads).toBe(0);
   expect(writes.n).toBe(1);
-  const keys = m.listCalls.map((q) => q.toString());
-  expect(new Set(keys).size, "一覧の口を同じ問い合わせで二重に読んでいない").toBe(keys.length);
+  await expect
+    .poll(() => new Set(m.listCalls.map((q) => q.toString())).size, "一覧の口を同じ問い合わせで二重に読んでいない")
+    .toBe(m.listCalls.length);
 });
 
 test("K479-UI-020 幅 320・375・768・1024・1440：小窓（保存・名前を直す・消す）を開いても横溢れ 0。小窓は画面の中（左の端 0 以上・右の端が幅以下・足のボタンが画面の高さの中）。長い名前（60 字）の項目は左のメニューを広げない", async ({

@@ -162,9 +162,9 @@ test.describe("K-972 中を見る", () => {
     await expect
       .poll(() => ws.bodies.peekOpen)
       .toEqual([{ reason: `問い合わせ「${WS_INQUIRIES[0]!.title}」`, minutes: 60, inquiry_id: WS_INQUIRIES[0]!.id }]);
-    expect(count(ws, `GET /api/v1/ops/workspaces/${WS_ID}`) - count(ws, `GET /api/v1/ops/workspaces/${WS_ID}/`)).toBe(
-      2,
-    );
+    await expect
+      .poll(() => count(ws, `GET /api/v1/ops/workspaces/${WS_ID}`) - count(ws, `GET /api/v1/ops/workspaces/${WS_ID}/`))
+      .toBe(2);
   });
 
   test("K972-UI-007 本人確認の取り直し：403 STEP_UP_REQUIRED なら getMySecurity は読まず（運営はいつもパスキー・K-1317）・「本人か確かめます」・［パスキーで確かめる］で stepUp を 1 回・開く口をもう 1 回（同じ体）", async ({
@@ -217,7 +217,7 @@ test.describe("K-972 中を見る", () => {
     };
     await band.getByRole("button", { name: "閉じる", exact: true }).click();
     await expect(band).toHaveCount(0);
-    expect(count(ws, `DELETE /api/v1/ops/peeks/${PEEK.id}`)).toBe(1);
+    await expect.poll(() => count(ws, `DELETE /api/v1/ops/peeks/${PEEK.id}`)).toBe(1);
   });
 });
 
@@ -391,7 +391,7 @@ test.describe("K-972 お知らせを送る", () => {
     await d.getByRole("button", { name: "送る", exact: true }).click();
     await expect(d.getByRole("alert")).toBeVisible();
     await expect(d.getByLabel("本文", { exact: true })).toHaveValue("本文");
-    expect(count(ws, `POST /api/v1/ops/workspaces/${WS_ID}/notices`)).toBe(1);
+    await expect.poll(() => count(ws, `POST /api/v1/ops/workspaces/${WS_ID}/notices`)).toBe(1);
   });
 });
 

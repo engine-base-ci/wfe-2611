@@ -38,7 +38,7 @@ function code(name: string): string {
     .replace(/^\s*\/\/.*$/gm, "");
 }
 /** 字 needle が s に何回在るか */
-const count = (s: string, needle: string): number => s.split(needle).length - 1;
+const occurrences = (s: string, needle: string): number => s.split(needle).length - 1;
 
 /** 区画のファイルと、そこから出す名前（チケットの「区画のファイルと持ち主」の表と同じ） */
 const EXPORTS: readonly (readonly [file: string, kind: string, name: string])[] = [
@@ -92,10 +92,10 @@ test("K349-SP-002 connect-pc.tsx は並べるだけ：useState・useEffect・use
 
 test("K349-SP-003 並べる所のつなぎ：4 つの hook をこの順に 1 回ずつ呼び（最初の <PcFrame より前）、renderExtra=・renderMore=・takeHelp= と <PcFoot が 1 回ずつ。「…」の置き場は more を行に・above を <PcList のすぐ上に", () => {
   const s = code("connect-pc.tsx");
-  for (const h of WIRE_HOOKS) expect(count(s, h), `${h} の呼び出しの数`).toBe(1);
+  for (const h of WIRE_HOOKS) expect(occurrences(s, h), `${h} の呼び出しの数`).toBe(1);
   for (const a of ["renderExtra=", "renderMore=", "takeHelp=", "<PcFoot", ".above}"])
-    expect(count(s, a), `${a} の数`).toBe(1);
-  expect(count(s, "<PcFrame"), "外枠の区画 <PcFrame を使う").toBeGreaterThanOrEqual(1);
+    expect(occurrences(s, a), `${a} の数`).toBe(1);
+  expect(occurrences(s, "<PcFrame"), "外枠の区画 <PcFrame を使う").toBeGreaterThanOrEqual(1);
   expect(s).toContain("<ConnectDialog");
   // 受け取る段の差す物の onTaken を、画面の状態の hook に渡す
   expect(s, "useConnectPc(from, { onTaken: … })").toMatch(/useConnectPc\(\s*from\s*,\s*\{\s*onTaken\b/);
@@ -122,11 +122,11 @@ test("K349-SP-004 行の差す所（pc-cards.tsx）：PcList が renderExtra・r
     "data-device={d.id}",
     "{more ?? <More name={name} />}",
   ])
-    expect(count(s, needle), `${needle} の数`).toBe(1);
+    expect(occurrences(s, needle), `${needle} の数`).toBe(1);
   expect(s, "PC の名前の決まり nameOf を出す（行の外で名前を出す所が同じ決まりを使う）").toMatch(
     /^export\s+(?:const|function)\s+nameOf\b/m,
   );
-  expect(count(s, "{extra}"), "{extra} は切れている行とほかの行の 2 か所").toBe(2);
+  expect(occurrences(s, "{extra}"), "{extra} は切れている行とほかの行の 2 か所").toBe(2);
   expect(s, "切れている行：直し方の箱の後・本文の最後の子").toMatch(
     /<section className="k-pc-main"[\s\S]*?k-pc-wake[\s\S]*?<\/span>\s*\{extra\}\s*<\/section>/,
   );
@@ -137,10 +137,10 @@ test("K349-SP-004 行の差す所（pc-cards.tsx）：PcList が renderExtra・r
 
 test("K349-SP-005 画面の状態の hook（use-connect-pc.ts）：一覧を読み続ける所は 1 つ・読み直し reload は一覧の口をその場で 1 回（時計を足さない）・受け取りに成功した所で onTaken を呼ぶ", () => {
   const s = code("use-connect-pc.ts");
-  expect(count(s, "pollDevices("), "一覧を読み続ける所").toBe(1);
-  expect(count(s, 'call("listMyDevices"'), "読み直しが一覧の口を直に呼ぶ所").toBe(1);
-  expect(count(s, "setTimeout("), "時計はコードの期限の 1 つだけ（読み直しに時計を挟まない）").toBe(1);
-  expect(count(s, "reload"), "reload を作って返す").toBeGreaterThanOrEqual(2);
+  expect(occurrences(s, "pollDevices("), "一覧を読み続ける所").toBe(1);
+  expect(occurrences(s, 'call("listMyDevices"'), "読み直しが一覧の口を直に呼ぶ所").toBe(1);
+  expect(occurrences(s, "setTimeout("), "時計はコードの期限の 1 つだけ（読み直しに時計を挟まない）").toBe(1);
+  expect(occurrences(s, "reload"), "reload を作って返す").toBeGreaterThanOrEqual(2);
   expect(s, "受け取りに成功した所（setReceived(true) の次）で onTaken を呼ぶ").toMatch(
     /setReceived\(true\);\s*(?:opts\.)?onTaken\?\.\(os\);/,
   );

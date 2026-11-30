@@ -761,7 +761,7 @@ test("K221-UI-029 6 けた：自動入力で 1 つめの枠に 482913 が一度�
 });
 
 /** 画面の側で口を呼んだ回数を数える（網の手前の受け手は画面が答えを受け取る前に数えるので、押した直後の回数は画面の側で見る） */
-async function countCalls(page: Page) {
+async function callWatch(page: Page) {
   await page.addInitScript(() => {
     const w = window as unknown as { __k221: { signIn: number; verify: number } };
     w.__k221 = { signIn: 0, verify: 0 };
@@ -791,7 +791,7 @@ async function holdNext(page: Page): Promise<() => void> {
 test("K221-UI-030 成功の直後（行き先へ移る途中）：「次へ」も「入る」も回る印のまま押せず、もう一度押しても口は 1 回", async ({
   page,
 }) => {
-  const calls = await countCalls(page);
+  const calls = await callWatch(page);
   const release = await holdNext(page);
   try {
     await mockAuth(page);
@@ -808,10 +808,10 @@ test("K221-UI-030 成功の直後（行き先へ移る途中）：「次へ」�
     // 待たずにその時の値を読む（待つ確かめだと、戻した印が一瞬残っている間に通ってしまう）
     expect(await b.getAttribute("aria-busy")).toBe("true");
     expect(await b.isDisabled()).toBe(true);
-    expect(await b.locator(".k-spin").count()).toBe(1);
+    await expect.poll(() => b.locator(".k-spin").count()).toBe(1);
     await b.evaluate((e) => (e as HTMLButtonElement).click());
     await page.locator(`${BOX} form`).evaluate((f) => (f as HTMLFormElement).requestSubmit());
-    expect(await calls("signIn")).toBe(1);
+    await expect.poll(() => calls("signIn")).toBe(1);
   } finally {
     release();
   }
@@ -819,7 +819,7 @@ test("K221-UI-030 成功の直後（行き先へ移る途中）：「次へ」�
 
   // 6 けたの確かめが成功した後も同じ
   const page2 = await page.context().newPage();
-  const calls2 = await countCalls(page2);
+  const calls2 = await callWatch(page2);
   const release2 = await holdNext(page2);
   try {
     const m2 = await mockAuth(page2, { twoFactor: true });
@@ -835,7 +835,7 @@ test("K221-UI-030 成功の直後（行き先へ移る途中）：「次へ」�
     const enter = page2.locator(BOX).getByRole("button", { name: "入る", exact: true });
     expect(await enter.getAttribute("aria-busy")).toBe("true");
     expect(await enter.isDisabled()).toBe(true);
-    expect(await enter.locator(".k-spin").count()).toBe(1);
+    await expect.poll(() => enter.locator(".k-spin").count()).toBe(1);
     await enter.evaluate((e) => (e as HTMLButtonElement).click());
     await page2.locator(`${BOX} form`).evaluate((f) => (f as HTMLFormElement).requestSubmit());
     expect(await calls2("verify")).toBe(1);

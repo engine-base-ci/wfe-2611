@@ -145,7 +145,9 @@ test("K443-UI-002 入力：打ち終わってから一覧の口を q・view=all�
   await search(page).pressSequentially("保守", { delay: 30 });
   await expect(pick(page, /EG-124/)).toBeVisible();
   await expect.poll(() => l.calls.length).toBe(1);
-  expect(l.calls.map((q) => [q.get("q"), q.get("view"), q.get("limit")])).toEqual([["保守", "all", "20"]]);
+  await expect
+    .poll(() => l.calls.map((q) => [q.get("q"), q.get("view"), q.get("limit")]))
+    .toEqual([["保守", "all", "20"]]);
   const items = dlg(page).getByRole("radio");
   await expect(items).toHaveCount(3);
   await expect(items.nth(0).locator("xpath=ancestor::label[1]")).toContainText("EG-124");
@@ -166,7 +168,7 @@ test("K443-UI-003 入力（表記ゆらぎ・長さ）：全角と前後の空�
   await search(page).fill("あ".repeat(120));
   expect([...(await search(page).inputValue())].length).toBe(100);
   await expect.poll(() => l.calls.length).toBeGreaterThan(1);
-  expect(l.calls.every((q) => [...(q.get("q") ?? "")].length <= 100)).toBe(true);
+  await expect.poll(() => l.calls.every((q) => [...(q.get("q") ?? "")].length <= 100)).toBe(true);
 });
 
 test("K443-UI-004 対象の状態：合うチケットが無いと案内の文が出て「親にする」は押せず、「やめる」で閉じて親なしのまま作れる（親なしで作る口が 1 回）", async ({
@@ -459,7 +461,7 @@ test("K443-UI-020 失敗：口が親にできない（409・欄なし）と答�
     const before = a.p.patches.length;
     await decide(page).click();
     await expect(dlg(page).getByRole("alert")).toHaveText(code === "E-TKT-003" ? DEEP : msgOf(code));
-    expect(a.p.patches.length).toBe(before + 1);
+    await expect.poll(() => a.p.patches.length).toBe(before + 1);
     await expect(search(page)).toHaveValue("保守");
     await expect(pick(page, /EG-124/)).toBeChecked();
     await expect(panelRow(page).locator(".k-f4-par-chip")).toHaveCount(0);

@@ -89,7 +89,10 @@ test("K237-UI-002 台帳の画面ごと：呼んだ口の道は全部、台帳�
   for (const s of LEDGER.screens) {
     await page.unrouteAll({ behavior: "ignoreErrors" });
     const l = await measure(page, s);
-    const allowed = new Set(s.calls.map((c) => bare(real(c))));
+    // s は速さの台帳（perf_budget.json）の行で、calls はその頁が呼ぶ口の一覧（作り物の口の記録ではない・K-1379 の決まりの外）
+    const { calls: ledger } = s;
+    const allowed = new Set(ledger.map((c) => bare(real(c))));
+
     for (const k of [...l.before, ...l.after]) {
       const p = bare(k.split(" ")[1]!);
       if (!allowed.has(p)) extra.push(`${s.path}：${p}`);

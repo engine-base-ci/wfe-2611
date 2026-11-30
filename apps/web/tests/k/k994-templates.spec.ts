@@ -70,7 +70,7 @@ test.describe("K-994 中身", () => {
     for (const t of ["31 ／ 46", "48 ／ 48", "v3", "v2", "v1"])
       await expect(page.getByText(t, { exact: true }).first()).toBeVisible();
     await expect(page.locator(".k-page-head h1")).toHaveText("ひな形");
-    expect(count(m, "GET /api/v1/ops/templates")).toBe(1);
+    await expect.poll(() => count(m, "GET /api/v1/ops/templates")).toBe(1);
   });
 
   test("K994-UI-004 操作を開く：ブラウザで操作する・v1.4 ・ 読むだけ・検査 通った・listOperations 1 回", async ({

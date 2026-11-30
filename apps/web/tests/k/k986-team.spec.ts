@@ -121,8 +121,10 @@ test.describe("K-986 一覧と足す", () => {
         { email: "kato@kaname.example", caps: ["inquiry", "money"] },
         { email: "kato@kaname.example", caps: ["inquiry", "money"] },
       ]);
-    expect([count(m, "GET /api/v1/me/security"), count(m, "POST /api/v1/auth/step-up")]).toEqual([0, 1]);
-    expect(count(m, "GET /api/v1/ops/members")).toBe(2);
+    await expect
+      .poll(() => [count(m, "GET /api/v1/me/security"), count(m, "POST /api/v1/auth/step-up")])
+      .toEqual([0, 1]);
+    await expect.poll(() => count(m, "GET /api/v1/ops/members")).toBe(2);
   });
 
   test("K986-UI-007 もう運営の人：409 E-OPS-015 で小窓の中に目録の字の alert・小窓は開いたまま", async ({
@@ -188,7 +190,7 @@ test.describe("K-986 変える・外す", () => {
     await expect(d).toHaveCount(0);
     await expect.poll(() => m.bodies.edit).toEqual([{ caps: SATO.caps.filter((c) => c !== "peek") }]);
     expect(count(m, "POST /api/v1/auth/step-up")).toBe(0);
-    expect(count(m, "GET /api/v1/ops/members")).toBe(2);
+    await expect.poll(() => count(m, "GET /api/v1/ops/members")).toBe(2);
   });
 
   test("K986-UI-011 自分：チェックと「変える」が押せない・注意「この人のできることは変えられません」・PATCH が 0 回", async ({
