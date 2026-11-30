@@ -346,7 +346,7 @@ row(R["K53-UI-015"], async (page) => {
     .catch(() => undefined); // 押せない形になっていてもよい
   m.on.other = () => ({ status: 200, body: { data: [] } });
   release();
-  await expect(page).toHaveURL(/\/tickets\/abc$/);
+  await expectArrived(page, /\/tickets\/abc$/);
   expect(m.consents).toHaveLength(1);
 });
 row(R["K53-UI-016"], async (page) => {

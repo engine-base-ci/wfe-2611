@@ -200,11 +200,11 @@ test("K220-UI-005 第 2 ナビのまだ無い画面（プロフィール・お�
     expect(await it.getAttribute("href"), name).toBeNull();
     expect(Number(await it.evaluate((e) => getComputedStyle(e).opacity)), name).toBeCloseTo(0.55, 2);
     await it.click({ force: true });
-    await expect(page, name).toHaveURL(/\/setup\/bridge$/);
+    await expectArrived(page, /\/setup\/bridge$/, { message: name });
     expect(await it.getAttribute("tabindex"), name).toBe("-1");
     await it.focus();
     await page.keyboard.press("Enter");
-    await expect(page, name).toHaveURL(/\/setup\/bridge$/);
+    await expectArrived(page, /\/setup\/bridge$/, { message: name });
   }
 });
 

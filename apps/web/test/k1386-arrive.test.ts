@@ -1,4 +1,4 @@
-// K-1386「受け持ちの spec 19 本の、押した直後の生の toHaveURL 53 か所を expectArrived（着いて落ち着くのを待つ）に替える」の検査（親 K-1378・字を読むだけ・ブラウザなし）。
+// K-1386「受け持ちの spec 19 本の、押した直後の生の toHaveURL 58 か所を expectArrived（着いて落ち着くのを待つ）に替える」の検査（親 K-1378・字を読むだけ・ブラウザなし）。
 // テストの名前の頭の行 ID（K1386-AR-001）は 11_tickets/K-1386.md の表のマスに 1 対 1 で結ぶ。字を読む道具は兄弟の葉 K-1385 の ./_lib/arrive-shape.ts。
 // テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { describe, expect, it } from "vitest";
@@ -28,10 +28,10 @@ const MINE = [
 ] as const;
 
 describe("K-1386 受け持ちの押した後の URL の確かめ", () => {
-  it("K1386-AR-001 受け持ちの 19 ファイルが全部在り、押した直後の生の toHaveURL が 0・expectArrived が 53 以上", () => {
+  it("K1386-AR-001 受け持ちの 19 ファイルが全部在り、押した直後の生の toHaveURL が 0・expectArrived が 58 以上", () => {
     const r = groupArrive(MINE);
     expect(r.missing, "受け持ちの無いファイル").toEqual([]);
     expect(r.bad, "押した直後の生の toHaveURL").toEqual([]);
-    expect(r.arrived, "expectArrived で確かめる所").toBeGreaterThanOrEqual(53);
+    expect(r.arrived, "expectArrived で確かめる所").toBeGreaterThanOrEqual(58);
   });
 });

@@ -361,7 +361,7 @@ test("K232-UI-018 「← 戻る」の死にボタンを作らない：登録の�
     await tab.evaluate(() => (window as unknown as { navigation?: { canGoBack: boolean } }).navigation?.canGoBack),
   ).toBe(false);
   await back().click();
-  await expect(tab, "2 回目の「← 戻る」も /login へ移る（何も起きないボタンにしない）").toHaveURL(/\/login$/);
+  await expectArrived(tab, /\/login$/, { message: "2 回目の「← 戻る」も /login へ移る（何も起きないボタンにしない）" });
   await tab.close();
 });
 

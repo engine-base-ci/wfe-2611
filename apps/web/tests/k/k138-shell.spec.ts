@@ -94,6 +94,9 @@ async function mockApi(page: Page, o: Partial<Mock> = {}): Promise<Mock> {
           ],
         }),
       );
+    else if (p === "/api/auth/get-session" && m.signOuts > 0)
+      // ログアウトした後はセッションが無い（印は頁を開くたびに置き直すので、口の側で切る・K-1386。ログインの画面が入口へ移し返さない）
+      r = { status: 200, body: null };
     else if (p === "/api/auth/get-session")
       r = {
         status: 200,
@@ -640,7 +643,7 @@ test("K138-SH-021 役が分かるまで（読み中）は左のメニューに�
   await expect(leftNav(page).locator(".k-nav-item:not(:has(.k-group-mark))")).toHaveCount(0);
   // ログインが切れた（401）：どの画面も入り直しへ（lib/api/query.tsx・D-086.4）。開いていた場所を next に持つ
   release();
-  await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(PATHS.detail)}$`));
+  await expectArrived(page, new RegExp(`/login\\?next=${encodeURIComponent(PATHS.detail)}$`));
   // 読み中から入り直しまでのあいだに、役の項目（R1 などに倒した物）を一度も描いていない
   expect(await page.evaluate(() => (window as unknown as { __roleNavSeen?: boolean }).__roleNavSeen)).toBe(false);
   // 口は答えたが役の値が分からない（null・知らない値）：いちばん広い主ナビ（R1）に倒さず、役の項目を出さない
