@@ -479,6 +479,7 @@ const STATES: [string, Drive, string[]][] = [
       m.on.signIn = () => fail(401, "E-AUTH-001", MSG.wrong, { remaining: 4 });
       await open(page, page.viewportSize()!.width);
       await signIn(page, "wrongpassword");
+      await expect(alertBox(page)).toHaveText(MSG.wrong); // 401 の答えが届いてから測る（K-1388 の表）
     },
     ["primary:opacity"],
   ],
@@ -489,6 +490,7 @@ const STATES: [string, Drive, string[]][] = [
       m.on.signIn = () => fail(429, "E-AUTH-002", MSG.lock, { retry_after_sec: 900 });
       await open(page, page.viewportSize()!.width);
       await signIn(page);
+      await expect(alertBox(page)).toHaveText(MSG.lock); // 429 の答えが届いてから測る（K-1388 の表）
     },
     ["primary:opacity"],
   ],
@@ -501,6 +503,7 @@ const STATES: [string, Drive, string[]][] = [
       m.on.signIn = () => fail(429, "RATE_LIMITED", "回数の上限です", { retry_after_sec: 42 });
       await open(page, page.viewportSize()!.width);
       await signIn(page);
+      await expect(alertBox(page)).toHaveText("送りすぎです。42秒たってから、もう一度お試しください"); // 429 の答えが届いてから測る（K-1388 の表）
     },
     ["primary:opacity"],
   ],
