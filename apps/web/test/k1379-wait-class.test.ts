@@ -27,7 +27,7 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
     expect(bad, "poll せずに口の数を数えて 1 回以上を期待する所").toEqual([]);
   });
 
-  it("K1378-WT-002 作りもの：① の赤の形（期待が式・文の途中の expect・2 行に折れた形を含む）は 1 文ずつ数え、緑の形（poll・0 と比べる・注釈の中）は数えない", () => {
+  it("K1378-WT-002 作りもの：① の赤の形（期待が式・和・差・配列・文の途中の expect・2 行に折れた形・not.toBe(0)・toBeTruthy・expect.soft を含む）は 1 文ずつ数え、緑の形（poll・0 と比べる・名前と比べる・注釈の中）は数えない。字や行の注釈の中の /* で後ろを消さない", () => {
     const red = [
       'expect(mk.count("publish")).toBe(1);',
       'expect(x.mk.count("save")).toEqual(2);',
@@ -38,6 +38,12 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       'expect(mk.count("page", P_EXPENSE)).toBe(reread ? 2 : 1);',
       'expect(mk.count("me")).toBe(before + 1);',
       'if (!retry) return void expect(ap.count("list")).toBe(1);',
+      'expect(ap.count("approve") + ap.count("decline")).toBe(2);',
+      'expect(mk.count("page") - before).toBe(3);',
+      'expect([mk.count("notices"), mk.count("status")]).toEqual([1, 1]);',
+      'expect(mk.count("x")).not.toBe(0);',
+      'expect(mk.count("x")).toBeTruthy();',
+      'expect.soft(mk.count("x")).toBe(1);',
     ];
     const green = [
       'await expect.poll(() => mk.count("publish")).toBe(1);',
@@ -51,10 +57,15 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       'expect(mk.count("publish")).toEqual(0);',
       'expect(mk.count("publish")).toBeGreaterThanOrEqual(0);',
       'expect(x.count("must")).toBe(before);',
+      'expect(x.count("similar") + r.count("raise")).toBe(0);',
+      'expect(mk.count("x")).not.toBe(1);',
     ];
     for (const s of red) expect(countNow(`test("x", async () => {\n  ${s}\n});`), s).toHaveLength(1);
     for (const s of green) expect(countNow(`test("x", async () => {\n  ${s}\n});`), s).toEqual([]);
     expect(countPoll(green.join("\n"))).toBe(4);
+    // 字や行の注釈の中の /* を塊の注釈の始まりと読まない（後ろの数えを空にしない）
+    const head = '// 口 /api/auth/passkey/* を作り物で返す\nconst G = "http://127.0.0.1:38617/**";\n';
+    expect(countNow(`${head}test("x", async () => {\n  expect(mk.count("a")).toBe(1);\n  /** 注 */\n});`)).toEqual([4]);
   });
 
   it("K1378-WT-003 本物の木：/ops の下（/ops/login 以外）へ移るのを URL で待つ spec は、運営の外枠の口を作り物で返す印を持つ（待つファイル 8 本以上）", () => {
@@ -66,15 +77,15 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
     expect(bad, "移った先の口を作り物で返さずに、自分で移す頁を URL で待つ所").toEqual([]);
   });
 
-  it("K1378-WT-004 作りもの：⑥ は印の無いファイルの家族の道の待ち（改行した待ちも 1 文）だけを数え、ログインの道・not・印のあるファイルは数えない。注釈の中の字と route の外の字は印にならない", () => {
+  it("K1378-WT-004 作りもの：⑥ は印の無いファイルの家族の道の待ち（改行した待ちも 1 文）だけを数え、ログインの道・not・印のあるファイルは数えない。注釈の中の字・route の外の字・別物の mockOps・import の無い呼び・signInOps は印にならない", () => {
     const wait = "await expect(page).toHaveURL(/\\/ops$/);";
     const none = familyWaits(`test("x", async () => {\n  ${wait}\n});`)[0]!;
     expect(none).toMatchObject({ family: "ops", lines: [2], marked: false });
     for (const mark of [
-      "await mockOps(page);",
       "await page.route(/\\/api\\/v1\\/ops\\/(shell|workspaces)(\\?|$)/, (r) => r.fulfill({ json: {} }));",
-      "await signInOps(page, base);",
       "await page.route(/\\/api\\//, async (route) => route.fulfill({ json: {} }));",
+      'await page.route("**/api/**", async (route) => route.fulfill({ json: {} }));',
+      'import { mockOps, shellOf } from "./ops-mock";\nawait mockOps(page);',
     ])
       expect(familyWaits(`${mark}\n${wait}`)[0]!.marked, mark).toBe(true);
     for (const other of [
@@ -95,6 +106,12 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       "/* await mockOps(page); */\n" + wait,
       'const want = "GET /api/v1/ops/shell";\n' + wait,
       "await page.route(/\\/api\\/v1\\/ops\\/peeks\\//, (r) => r.fulfill({ json: {} }));\n" + wait,
+      // 同じ名前の別物（f10-ops-kit の mockOps は外枠の口を返さない）・import の無い呼び・運営で入るだけ（signInOps）
+      'import { mockOps } from "./f10-ops-kit";\nawait mockOps(page);\n' + wait,
+      "await mockOps(page);\n" + wait,
+      "await signInOps(page, base);\n" + wait,
+      // 字の中の /** の後ろも注釈にしない（後ろの印の無い待ちを数える）
+      'const G = "http://127.0.0.1:38617/**";\n' + wait,
     ])
       expect(familyWaits(fake)[0]!.marked, fake).toBe(false);
   });

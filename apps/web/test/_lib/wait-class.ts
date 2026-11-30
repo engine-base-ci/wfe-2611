@@ -33,26 +33,40 @@ export function walk(dir: string, ends: RegExp, out: string[] = []): string[] {
   return out;
 }
 
-/** 注釈を落とす：/* … *\/ は改行を残して空にし、字（' " `）の外の // から行の終わりまでを落とす（字の中の http:// は残す） */
+/** 注釈を落とす（1 回の走査）：字（' " `）の中はそのまま・// から行の終わりまでは空・塊の注釈（/* から *\/ まで）は改行を残して空。
+ *  字の中の // と /*、行の注釈の中の /* は注釈の始まりにしない。字の外の \ は正規表現の中だけと読み、次の 1 字を飛ばす（/\/api\// の \/） */
 export function stripComments(text: string): string {
-  const noBlock = text.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
-  return noBlock
-    .split("\n")
-    .map((line) => {
-      let q = "";
-      for (let i = 0; i < line.length; i++) {
-        const c = line[i]!;
-        if (q) {
-          if (c === "\\") i++;
-          else if (c === q) q = "";
-        } else if (c === "\\")
-          i++; // 字の外の \ は正規表現の中だけ（/\/api\// の \/ を注釈の始まりと読まない）
-        else if (c === "'" || c === '"' || c === "`") q = c;
-        else if (c === "/" && line[i + 1] === "/") return line.slice(0, i);
-      }
-      return line;
-    })
-    .join("\n");
+  let out = "";
+  let q = "";
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    const n = text[i + 1];
+    if (q) {
+      out += c;
+      if (c === "\\" && n !== undefined) out += text[++i]!;
+      else if (c === q) q = "";
+      continue;
+    }
+    if (c === "/" && n === "/") {
+      while (i < text.length && text[i] !== "\n") i++;
+      if (i < text.length) out += "\n";
+      continue;
+    }
+    if (c === "/" && n === "*") {
+      const end = text.indexOf("*/", i + 2);
+      const stop = end < 0 ? text.length : end + 2;
+      out += text.slice(i, stop).replace(/[^\n]/g, " ");
+      i = stop - 1;
+      continue;
+    }
+    if (c === "\\" && n !== undefined) {
+      out += c + text[++i]!;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === "`") q = c;
+    out += c;
+  }
+  return out;
 }
 
 /** 行を文にまとめる（注釈を落とし、; { } で終わるまで・空の行は落とす）。文の字は空白を詰め、始まりの行の番号を持つ */
@@ -75,32 +89,66 @@ export function statements(text: string): { text: string; line: number }[] {
   return out;
 }
 
-/** ① の形：poll の外の expect(<…>.count(…)) を、toBe・toEqual・toBeGreaterThanOrEqual・toBeGreaterThan で比べる所（文の途中も） */
-export const COUNT_EXPECT =
-  /(?<![.\w])expect\(\s*\w+(?:\.\w+)*\.count\([^)]*\)\s*(?:,\s*(?:"[^"]*"|'[^']*'|`[^`]*`))?\s*,?\s*\)\.(toBe|toEqual|toBeGreaterThanOrEqual|toBeGreaterThan)\(\s*([^)]*?)\s*\)/g;
-/** ① を直した形：着くのを poll で待ってから数える */
-export const COUNT_POLL = /expect\.poll\(\(\) => \w+(?:\.\w+)*\.count\(/g;
+/** ① の形：poll の外の expect( / expect.soft( で、最初の引数のどこかに <名前>.count( を持つ（await の数えは除く）文の比べ方を拾う。
+ *  1 回以上を期待する比べ方：toBeGreaterThan・toBeTruthy・not.toBe(0)・not.toEqual(0)、toBe・toEqual・toBeGreaterThanOrEqual は期待の式に 1 以上の数の字がある形
+ *  （1・before + 1・reread ? 2 : 1・[1, 1, 1]）。0 と比べる形と、数の字の無い名前だけと比べる形（toBe(before)：増えない＝来ないこと）は外す */
+const EXPECT_START = /(?<![.\w])expect(?:\.soft)?\(/g;
+const COUNT_IN = /(?<!await\s)\b\w+(?:\.\w+)*\.count\(/;
 
-/** 1 回以上を期待するか：toBeGreaterThan は何と比べても 1 回以上。ほかは期待の式に 1 以上の数の字がある形（1・before + 1・reread ? 2 : 1）。
- *  0 と比べる形と、数の字の無い名前だけと比べる形（toBe(before)：前の数から増えない＝来ないことを見る）は外す */
-const expectsSome = (matcher: string, arg: string): boolean =>
-  matcher === "toBeGreaterThan" || /\b[1-9]\d*\b/.test(arg);
+/** s の i（開きかっこの位置）から、対になる閉じかっこの位置（字の中のかっこは数えない）。無ければ -1 */
+function closeOf(s: string, i: number): number {
+  let d = 0;
+  let q = "";
+  for (let k = i; k < s.length; k++) {
+    const c = s[k]!;
+    if (q) {
+      if (c === "\\") k++;
+      else if (c === q) q = "";
+    } else if (c === "'" || c === '"' || c === "`") q = c;
+    else if (c === "(") d++;
+    else if (c === ")" && --d === 0) return k;
+  }
+  return -1;
+}
+
+function expectsSome(tail: string): boolean {
+  const m = /^\.(not\.)?(toBe|toEqual|toBeGreaterThanOrEqual|toBeGreaterThan|toBeTruthy)\(/.exec(tail);
+  if (!m) return false;
+  const argEnd = closeOf(tail, m[0].length - 1);
+  const arg = tail.slice(m[0].length, argEnd < 0 ? undefined : argEnd).trim();
+  if (m[1]) return (m[2] === "toBe" || m[2] === "toEqual") && arg === "0";
+  if (m[2] === "toBeGreaterThan" || m[2] === "toBeTruthy") return true;
+  return /\b[1-9]\d*\b/.test(arg);
+}
 
 export function countNow(text: string): number[] {
   return statements(text).flatMap((s) =>
-    [...s.text.matchAll(COUNT_EXPECT)].filter((m) => expectsSome(m[1]!, m[2]!)).map(() => s.line),
+    [...s.text.matchAll(EXPECT_START)]
+      .filter((m) => {
+        const open = m.index! + m[0].length - 1;
+        const close = closeOf(s.text, open);
+        if (close < 0) return false;
+        return COUNT_IN.test(s.text.slice(open + 1, close)) && expectsSome(s.text.slice(close + 1));
+      })
+      .map(() => s.line),
   );
 }
+/** ① を直した形：着くのを poll で待ってから数える */
+export const COUNT_POLL = /expect\.poll\(\(\) => \w+(?:\.\w+)*\.count\(/g;
 export function countPoll(text: string): number {
   return statements(text).reduce((n, s) => n + [...s.text.matchAll(COUNT_POLL)].length, 0);
 }
 
-/** ⑥ 移った先が自分で別の道へ移す頁の家族：家族の道で URL を待つファイルが持つ印（その頁が読む口を作り物で返す・注釈の外） */
-export const FAMILIES: Record<string, RegExp> = {
-  // 運営の外枠（features/F12/ops/ops-frame.tsx ほか）は外枠の口 GET /api/v1/ops/shell が 403 なら /ops/login へ移す（K-1376）。
-  //   印は運営の口の作り物（mockOps）・運営で入る（signInOps）・外枠の口を当てる route（最初の引数に ops/shell の字）
-  //   ・口を全部受ける route（最初の引数が /\/api\// か "**/api/**"）
-  ops: /\b(?:mockOps|signInOps)\(|\.route\(\s*[^,]*?ops\\?\/\(?shell|\.route\(\s*(?:\/\\\/api\\\/\/|["'`]\*\*\/api\/\*\*["'`])\s*,/,
+/** ⑥ 移った先が自分で別の道へ移す頁の家族：家族の道で URL を待つファイルが持つ印（その頁が読む口を作り物で返す・注釈の外の字で見る） */
+export const FAMILIES: Record<string, (code: string) => boolean> = {
+  // 運営の外枠（features/F12/ops/ops-frame.tsx ほか）は外枠の口 GET /api/v1/ops/shell が 403 なら /ops/login へ移す（K-1376）。印は次のどれか：
+  //   ・tests/k/ops-mock.ts の mockOps を import して呼ぶ（f10-ops-kit.ts の同じ名前の mockOps は外枠の口を返さないので数えない。signInOps も外枠を作り物にしない）
+  //   ・外枠の口を当てる route（最初の引数に ops/shell の字）・口を全部受ける route（最初の引数が /\/api\// か "**/api/**"）
+  ops: (code) =>
+    (/import\s*\{[^}]*\bmockOps\b[^}]*\}\s*from\s*["'](?:\.\.?\/)+(?:k\/)?ops-mock["']/.test(code) &&
+      /\bmockOps\(/.test(code)) ||
+    /\.route\(\s*[^,]*?ops\\?\/\(?shell/.test(code) ||
+    /\.route\(\s*(?:\/\\\/api\\\/\/|["'`]\*\*\/api\/\*\*["'`])\s*,/.test(code),
 };
 const URL_WAIT = /(?:toHaveURL|waitForURL)\(/;
 
@@ -114,7 +162,7 @@ export function familyWaits(text: string): { family: string; lines: number[]; ma
     const hit = st
       .filter((s) => URL_WAIT.test(s.text) && !/\.not\./.test(s.text) && at.test(s.text) && !login.test(s.text))
       .map((s) => s.line);
-    return { family, lines: hit, marked: mark.test(code) };
+    return { family, lines: hit, marked: mark(code) };
   });
 }
 
