@@ -8,6 +8,7 @@ import { loginAs, signupViaApi } from "../_lib/api";
 import { A1, A2, A3, mockApprovals, type AMock } from "./knowledge-approvals-mock";
 import { F9_WIDTHS, matchF9 } from "./f9-match";
 import { err, mockKnowledge, msg, pageInvoice, type KMock } from "./knowledge-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
 const ADMIN = "/knowledge?view=admin&list=approvals";
@@ -106,7 +107,7 @@ test("K694-UI-002 管理者・マネージャーの木の上に「ページ｜�
   await expect(adminTab(page)).toContainText("6");
   expect(ap.count("list")).toBe(0);
   await adminTab(page).click();
-  await expect(page).toHaveURL(/\/knowledge\?view=admin&list=approvals$/);
+  await expectArrived(page, /\/knowledge\?view=admin&list=approvals$/);
   await expect(page.getByRole("heading", { level: 1, name: "承認待ち", exact: true })).toBeVisible();
   await expect(adminTab(page)).toHaveAttribute("aria-selected", "true");
   await expect(navItem(page, "承認待ち")).toHaveAttribute("aria-current", "page");
@@ -114,7 +115,7 @@ test("K694-UI-002 管理者・マネージャーの木の上に「ページ｜�
   await expect(navItem(page, "見直すページ")).toContainText("3");
   await expect.poll(() => ap.count("list")).toBe(1);
   await pageTab(page).click();
-  await expect(page).toHaveURL(/\/knowledge$/);
+  await expectArrived(page, /\/knowledge$/);
   await expect(pageTab(page)).toHaveAttribute("aria-selected", "true");
   await expect.poll(() => ap.count("list")).toBe(1);
   await expect.poll(() => mk.count("tree")).toBe(1);
@@ -151,7 +152,7 @@ test("K694-UI-004 承認できない人（木の答えの admin_counts が無い
   await expect(page.getByText(first(msg("E-PAGE-002")), { exact: false })).toBeVisible();
   await expect.poll(() => ap.count("list")).toBe(0);
   await page.getByRole("button", { name: "戻る", exact: true }).click();
-  await expect(page).toHaveURL(/\/knowledge$/);
+  await expectArrived(page, /\/knowledge$/);
 });
 
 // ---------------------------------------------------------------- 一覧

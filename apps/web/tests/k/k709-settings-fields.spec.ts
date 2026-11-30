@@ -21,6 +21,7 @@ import {
   uid,
   type SMock,
 } from "./settings-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/workspace/ticket-settings";
 const LIST = 'ul[aria-label="会社が足した項目"]';
@@ -104,7 +105,7 @@ test("K709-UI-002 タブ「項目」を押すと ?tab=fields で項目の口 1 �
   await expect(page.locator('ul[aria-label="種別"]')).toBeVisible();
   const release = mk.hold("fields");
   await page.getByRole("tab", { name: "項目", exact: true }).click();
-  await expect(page).toHaveURL(/tab=fields/);
+  await expectArrived(page, /tab=fields/);
   await expect.poll(() => mk.count("kinds")).toBe(1);
   await expect.poll(() => mk.count("fields")).toBe(1);
   release();
@@ -428,7 +429,7 @@ test("K709-UI-018 保存していない変更のまま別の項目・別のタ�
   await page.getByRole("tab", { name: "種別", exact: true }).click();
   await expect(dlg.getByRole("heading", { name: "保存していない変更があります" })).toBeVisible();
   await dlg.getByRole("button", { name: "捨てて移る", exact: true }).click();
-  await expect(page).toHaveURL(/tab=kinds/);
+  await expectArrived(page, /tab=kinds/);
   await page.getByRole("tab", { name: "項目", exact: true }).click();
   // タブを押した道は ?id= を持たないので先頭（PJコード）が選ばれる（「無い id は先頭」）。請求額を選び直して、変更が消えたことを見る
   await item(page, "請求額").click();

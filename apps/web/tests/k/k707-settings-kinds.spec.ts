@@ -8,6 +8,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { loginAs, signupViaApi, viewerViaApi } from "../_lib/api";
 import { WS_WIDTHS, matchWs } from "./f9-ws-match";
 import { K_ASK, K_BILL, K_TASK, err, kindsTaka, mockSettings, msg, type SMock } from "./settings-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/workspace/ticket-settings";
 const LIST = 'ul[aria-label="種別"]';
@@ -97,7 +98,7 @@ test("K707-UI-005 種別を押すと ?id= が替わり右の欄が替わる（�
 }) => {
   const mk = await open(page);
   await item(page, "問い合わせ").click();
-  await expect(page).toHaveURL(new RegExp(`id=${K_ASK}`));
+  await expectArrived(page, new RegExp(`id=${K_ASK}`));
   await expect(page.locator(FORM("問い合わせ"))).toBeVisible();
   await expect.poll(() => mk.count("kinds")).toBe(1);
   await page.goBack();

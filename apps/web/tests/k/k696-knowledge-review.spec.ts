@@ -33,6 +33,7 @@ import {
   reviewAnswer,
   type RMock,
 } from "./knowledge-review-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
 const REVIEW = "/knowledge?view=admin&list=review";
@@ -145,7 +146,7 @@ test("K696-UI-002 管理の入口の「見直すページ」は押せる：「�
   const item = navItem(page, "見直すページ");
   await expect(item).not.toHaveAttribute("aria-disabled", "true");
   await item.click();
-  await expect(page).toHaveURL(/\/knowledge\?view=admin&list=review$/);
+  await expectArrived(page, /\/knowledge\?view=admin&list=review$/);
   await expect(heading(page)).toBeVisible();
   await expect(navItem(page, "見直すページ")).toHaveAttribute("aria-current", "page");
   await expect.poll(() => rv.count("review")).toBe(1);
@@ -177,7 +178,7 @@ test("K696-UI-004 見られない人（木の答えの admin_counts が無い）
   await expect(page.getByText(first(msg("E-PAGE-002")), { exact: false })).toBeVisible();
   await expect.poll(() => rv.count("review")).toBe(0);
   await page.getByRole("button", { name: "戻る", exact: true }).click();
-  await expect(page).toHaveURL(/\/knowledge$/);
+  await expectArrived(page, /\/knowledge$/);
 });
 
 // ---------------------------------------------------------------- 3 つの一覧
@@ -228,7 +229,7 @@ test("K696-UI-007 「開く」：押すとそのページ /knowledge/<id> に移
   const { mk, rv } = await setup(page);
   await openReview(page);
   await rowOf(block(page, "rv-unused"), "年賀状の送り先").getByRole("button", { name: "開く", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${U1}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${U1}$`));
   await expect(page.getByRole("heading", { level: 1, name: "年賀状の送り先", exact: true })).toBeVisible();
   await expect.poll(() => mk.count("page", U1)).toBe(1);
   await expect.poll(() => rv.count("review")).toBe(1);

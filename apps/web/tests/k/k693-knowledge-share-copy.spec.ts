@@ -27,6 +27,7 @@ import {
   sharedViewPage,
   type SMock,
 } from "./knowledge-share-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const CARD = "article.k-f9-card";
 const DLG = ".k-dialog";
@@ -412,7 +413,7 @@ test("K693-UI-014 写す：「写して直す」を押すと写す口が 1 回�
   const { mk, s } = await setup(page, sharedViewPage());
   await openAt(page, P_QUOTE);
   await copyBtn(page).click();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_COPY}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_COPY}$`));
   await expect(
     page.locator(BAND).getByRole("heading", { name: "営業 › 見積もり の「見積書の出し方」の写しです", exact: true }),
   ).toBeVisible();
@@ -463,7 +464,7 @@ for (const [name, reply, code, reread] of [
     await expect.poll(() => mk.count("page", P_QUOTE)).toBe(reread ? 2 : 1);
     await expect(page).toHaveURL(new RegExp(`/knowledge/${P_QUOTE}$`));
     await copyBtn(page).click();
-    await expect(page).toHaveURL(new RegExp(`/knowledge/${P_COPY}$`));
+    await expectArrived(page, new RegExp(`/knowledge/${P_COPY}$`));
     await expect.poll(() => s.count("copy")).toBe(2);
   });
 
@@ -485,7 +486,7 @@ test("K693-UI-017 写しの帯：元が「必ず守る」なら「上が効き�
   await expect(band).toContainText("上が効きます");
   await expect(band).toContainText("この写しと食い違う所は、営業のページが効きます。");
   await band.getByRole("button", { name: "元のページを開く", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_QUOTE}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_QUOTE}$`));
   mk.pages.set(P_COPY, mine({ page_id: null, title: "", shelf_name: "", folders: [], must: false, gone: true }));
   await page.goto(`/knowledge/${P_COPY}`);
   await expect(page.locator(BAND).getByRole("heading", { name: "元のページは消えました", exact: true })).toBeVisible();

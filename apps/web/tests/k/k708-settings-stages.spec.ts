@@ -21,6 +21,7 @@ import {
   stagesTaka,
   type SMock,
 } from "./settings-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/workspace/ticket-settings";
 const LIST = 'ol[aria-label="状態"]';
@@ -89,7 +90,7 @@ test("K708-UI-002 タブ「状態」を押すと ?tab=stages に移って状態�
   await page.goto(PATH);
   await expect(page.getByRole("tab", { name: "状態", exact: true })).not.toHaveAttribute("aria-disabled", "true");
   await page.getByRole("tab", { name: "状態", exact: true }).click();
-  await expect(page).toHaveURL(/tab=stages/);
+  await expectArrived(page, /tab=stages/);
   await expect(page.locator(LIST)).toBeVisible();
   await expect.poll(() => mk.count("stages")).toBe(1);
   await page.reload();
@@ -255,7 +256,7 @@ test("K708-UI-012 保存していない変更のまま別のタブ（種別）�
   await open(page);
   await openEdit(page);
   await page.getByRole("tab", { name: "種別", exact: true }).click();
-  await expect(page).toHaveURL(/tab=kinds/);
+  await expectArrived(page, /tab=kinds/);
   await page.getByRole("tab", { name: "状態", exact: true }).click();
   await openEdit(page);
   await nameBox(page, "先方の返事待ち").fill("待ち");
@@ -266,7 +267,7 @@ test("K708-UI-012 保存していない変更のまま別のタブ（種別）�
   await expect(nameBox(page, "先方の返事待ち")).toHaveValue("待ち");
   await page.getByRole("tab", { name: "種別", exact: true }).click();
   await dlg.getByRole("button", { name: "捨てて移る", exact: true }).click();
-  await expect(page).toHaveURL(/tab=kinds/);
+  await expectArrived(page, /tab=kinds/);
 });
 
 // ---------------------------------------------------------------- 足す・消す
