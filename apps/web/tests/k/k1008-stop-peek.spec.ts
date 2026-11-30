@@ -8,6 +8,7 @@ import { loginAs, signupViaApi } from "../_lib/api";
 import { USER_PAIRS, USER_WIDTHS, matchUser, overflowX } from "./f12-user-match";
 import { err, mockHelp, statusTaka, type BandA, type HMock, type StatusA } from "./help-mock";
 import { shellOf, WS_A } from "./ops-answers";
+import { expectArrived } from "../_lib/arrive";
 
 const NOW = new Date("2025-11-22T03:00:00Z");
 const GRANT = "0193c5a0-0000-7000-8000-00000000a001";
@@ -118,7 +119,7 @@ test("K1008-UI-002 止める日が決まった帯（管理者に口が返した�
   await expect(page.locator(BAND)).toContainText("理由：お支払いの確認が取れないため");
   await expect(page.locator(BAND).getByRole("button", { name: "閉じる", exact: true })).toHaveCount(0);
   await page.locator(BAND).getByRole("button", { name: "問い合わせる", exact: true }).click();
-  await expect(page).toHaveURL(/\/inquiry\?from=%2Ftickets$/);
+  await expectArrived(page, /\/inquiry\?from=%2Ftickets$/);
 });
 
 test("K1008-UI-003 止めた後に入る：外枠も本文も出さず「このワークスペースは止められています」・止めた日（11/20）・理由・運営の宛先（設定の値）・押せる物は「問い合わせる」だけ", async ({
@@ -149,7 +150,7 @@ test("K1008-UI-004 止めた後でも、困ったとき・お知らせと問い�
   await mockHelp(page, { status: withBands(STOPPED) });
   await openAt(page);
   await page.getByRole("button", { name: "問い合わせる", exact: true }).click();
-  await expect(page).toHaveURL(/\/inquiry(\?|$)/);
+  await expectArrived(page, /\/inquiry(\?|$)/);
   await expect(page.locator('[role="dialog"]:has(h2:text-is("問い合わせる"))')).toBeVisible();
   await page.goto("/notices");
   await expect(page.getByRole("heading", { name: "困ったとき・お知らせ", level: 1, exact: true })).toBeVisible();
@@ -240,7 +241,7 @@ test("K1008-UI-008 「見るのをやめる」：closePeek を 1 回（DELETE /o
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data }) });
   });
   await stopBtn.click();
-  await expect(page).toHaveURL(/\/ops$/);
+  await expectArrived(page, /\/ops$/);
   await expect.poll(() => ops, "移った先で外枠の口を読んだ").toContain("GET /api/v1/ops/shell");
   await expect(page, "外枠の口が読めたので運営のログインへ移らない").toHaveURL(/\/ops$/);
   expect(p.calls).toEqual([`DELETE /api/v1/ops/peeks/${GRANT}`, `DELETE /api/v1/ops/peeks/${GRANT}`]);

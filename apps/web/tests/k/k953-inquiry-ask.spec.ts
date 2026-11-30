@@ -7,6 +7,7 @@ import { expect, test, type Browser, type Locator, type Page } from "@playwright
 import { loginAs, signupViaApi } from "../_lib/api";
 import { USER_WIDTHS, matchUser, overflowX } from "./f12-user-match";
 import { Q_NEW, err, mockHelp } from "./help-mock";
+import { expectArrived } from "../_lib/arrive";
 // ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
 async function choose(page: Page, sel: Locator, label: string): Promise<void> {
   await sel.click();
@@ -131,7 +132,7 @@ test("K953-UI-004 送る：createInquiry 1 回（何について trouble・題�
   await openAsk(page);
   await fill(page);
   await send(page).click();
-  await expect(page).toHaveURL(/\/notices\?sent=1$/);
+  await expectArrived(page, /\/notices\?sent=1$/);
   await expect(page.getByText("運営に届きました", { exact: true })).toBeVisible();
   await expect.poll(() => mk.count("create")).toBe(1);
   const b = mk.last("create")!.body;
@@ -296,7 +297,7 @@ test("K953-UI-014 やめる・Esc：口を呼ばず小窓を閉じて /notices �
   await openAsk(page);
   await fill(page);
   await dlg(page).getByRole("button", { name: "やめる", exact: true }).click();
-  await expect(page).toHaveURL(/\/notices$/);
+  await expectArrived(page, /\/notices$/);
   await openAsk(page);
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/notices$/);

@@ -10,6 +10,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { USER_WIDTHS, matchUser, overflowX } from "./f12-user-match";
 import { GONE, N_INCIDENT, N_MAINT, Q_STUCK, err, mockHelp, noticesTaka } from "./help-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const HOME = "/notices";
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -143,7 +144,7 @@ test("K956-UI-007 お知らせ 1 件を開く：時間・影響・内容が出�
   const mk = await mockHelp(page);
   await openHome(page);
   await page.locator(NOTICES).getByRole("link", { name: "11/10（月）2:00〜3:00 メンテナンス", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`${HOME}/${N_MAINT}$`));
+  await expectArrived(page, new RegExp(`${HOME}/${N_MAINT}$`));
   await expect(
     page.getByRole("heading", { name: "11/10（月）2:00〜3:00 メンテナンス", level: 1, exact: true }),
   ).toBeVisible();
@@ -187,14 +188,14 @@ test("K956-UI-010 「問い合わせる」は道の一覧に /inquiry があれ�
   const ask = page.getByRole("button", { name: "問い合わせる", exact: true }).first();
   if (built) {
     await ask.click();
-    await expect(page).toHaveURL(/\/inquiry$/);
+    await expectArrived(page, /\/inquiry$/);
   } else {
     await expect(page.locator('.k-uh-inert:has(button:text-is("問い合わせる"))').first()).toHaveAttribute(
       "aria-disabled",
       "true",
     );
     await ask.click({ force: true });
-    await expect(page).toHaveURL(new RegExp(`${HOME}$`));
+    await expectArrived(page, new RegExp(`${HOME}$`));
   }
 });
 

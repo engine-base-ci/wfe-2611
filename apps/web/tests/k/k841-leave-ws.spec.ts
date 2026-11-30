@@ -9,6 +9,7 @@ import { signupViaApi } from "../_lib/api";
 import { MOCK_BASE, WS_NAME, openAt, overflowX, passStepUp, stepDlg } from "./f10-kit";
 import { KYOTO_ID, ME_PAIRS, err, me, mockOps, ok, type Me, type MeWorkspace, type Reply } from "./f10-ops-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/account";
 const KYOTO = "京蟻システム株式会社";
@@ -226,7 +227,7 @@ test("K841-UI-008 今いる会社から抜ける：200 のあとセッション�
     .getByRole("dialog")
     .getByRole("button", { name: /^抜ける/ })
     .click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   await expect.poll(() => mk.count("leave")).toBe(1);
 });
 
@@ -381,7 +382,7 @@ test("K841-UI-018 ［担当を渡しにいく］：別の会社なら押せる�
   const go = dlg(page).getByRole("button", { name: "担当を渡しにいく", exact: true });
   await expect(go).not.toHaveAttribute("aria-disabled", "true");
   await go.click();
-  await expect(page).toHaveURL(/\/tickets/);
+  await expectArrived(page, /\/tickets/);
   expect(sw.switches).toEqual([KYOTO_ID]);
   expect(sw.bodies).toEqual([{}]);
   const base = me();
@@ -394,7 +395,7 @@ test("K841-UI-018 ［担当を渡しにいく］：別の会社なら押せる�
   await openAt(page, owner.token, PATH);
   await rows(page).first().getByRole("button", { name: "抜ける", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "担当を渡しにいく", exact: true }).click();
-  await expect(page).toHaveURL(/\/tickets/);
+  await expectArrived(page, /\/tickets/);
   expect(sw.switches).toEqual([KYOTO_ID]);
 });
 
@@ -408,7 +409,7 @@ test("K841-UI-019 ［管理者を決めにいく］：別の会社なら押せ�
   const go = dlg(page).getByRole("button", { name: "管理者を決めにいく", exact: true });
   await expect(go).not.toHaveAttribute("aria-disabled", "true");
   await go.click();
-  await expect(page).toHaveURL(/\/members/);
+  await expectArrived(page, /\/members/);
   expect(sw.switches).toEqual([KYOTO_ID]);
   const base = me();
   mk.state.me = {
@@ -418,7 +419,7 @@ test("K841-UI-019 ［管理者を決めにいく］：別の会社なら押せ�
   await openAt(page, owner.token, PATH);
   await rows(page).first().getByRole("button", { name: "抜ける", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "管理者を決めにいく", exact: true }).click();
-  await expect(page).toHaveURL(/\/members/);
+  await expectArrived(page, /\/members/);
   expect(sw.switches).toEqual([KYOTO_ID]);
 });
 

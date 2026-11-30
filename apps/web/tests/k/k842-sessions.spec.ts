@@ -10,6 +10,7 @@ import { err, mockOps, ok, type Reply } from "./f10-ops-kit";
 import { WIDTHS } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/mfa-setup";
 const H = 60 * 60 * 1000;
@@ -493,7 +494,7 @@ test("K842-UI-017 切る口が 401：入り直し（/login）へ送られる・�
   ss.queue("revoke", err(401, "E-PAGE-002"));
   await rowOf(page, WIN.name).getByRole("button", { name: "切る", exact: true }).click();
   await confirmBtn(page).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   await expect.poll(() => ss.count("revoke")).toBe(1);
 });
 

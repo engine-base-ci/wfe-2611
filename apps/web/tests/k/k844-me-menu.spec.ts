@@ -10,6 +10,7 @@ import { MOCK_BASE, WS_NAME, openAt, overflowX } from "./f10-kit";
 import { DOT, KYOTO_ID, err, me, mockOps, ok, type Me, type Reply } from "./f10-ops-kit";
 import { WIDTHS } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const TICKETS = "/tickets";
 const meBtn = (page: Page) => page.getByRole("button", { name: "自分のメニュー", exact: true }).first();
@@ -184,7 +185,7 @@ test("K844-UI-006 「自分の設定」を押すと /account へ移る", async (
   await start(page);
   await meBtn(page).click();
   await item(page, "自分の設定").click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expectArrived(page, /\/account$/);
 });
 
 test("K844-UI-007 見た目：3 つ・今の値が選ばれている・「暗い」で data-theme dark と cookie k-theme・口は呼ばない", async ({
@@ -211,7 +212,7 @@ test("K844-UI-008 「ログアウト」を押すとログアウトの口を 1 �
   });
   await meBtn(page).click();
   await item(page, "ログアウト").click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   expect(outs).toBe(1);
 });
 
@@ -269,7 +270,7 @@ test("K844-UI-013 ほかの会社の行を押すと switchWorkspace をその会
   const mk = await start(page, { path: "/approvals" });
   await orgBtn(page).click();
   await orgRow(page, "京蟻システム株式会社").click();
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
   expect(mk.sw.switches).toEqual([KYOTO_ID]);
 });
 
@@ -363,7 +364,7 @@ test("K844-UI-020 切り替えが 503：箱の中に E-PAGE-003 の文・道は�
   await expect(orgMenu(page)).toContainText("Kaname の調子が悪くなっています");
   await expect(page).toHaveURL(/\/approvals$/);
   await orgRow(page, "京蟻システム株式会社").click();
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
   expect(mk.sw.switches.length).toBe(2);
 });
 

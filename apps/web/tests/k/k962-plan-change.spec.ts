@@ -8,6 +8,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { PW, loginAs, signupViaApi } from "../_lib/api";
 import { USER_PAIRS, USER_WIDTHS, matchUser, overflowX } from "./f12-user-match";
 import { err, mockBilling, plansPriceChange, plansTaka, type BMock } from "./billing-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const HOME = "/settings/company";
 const NOW = new Date("2025-11-22T03:00:00Z"); // 2025-11-22 12:00 日本時間
@@ -228,7 +229,7 @@ test("K962-UI-008 下げられない（人数が上限を超える）：無料�
   await expect(d.getByRole("button", { name: "このプランにする", exact: true })).toBeDisabled();
   expect(mk.count("plan")).toBe(0);
   await d.getByRole("button", { name: "メンバーを見る", exact: true }).click();
-  await expect(page).toHaveURL(/\/members$/);
+  await expectArrived(page, /\/members$/);
 });
 
 test("K962-UI-009 下げる確かめ：下げられる無料を選ぶと「無料 に下げる」と「次の請求日（12/01）から」の字・下げると changePlan { plan_key: free } を 1 回", async ({
@@ -331,7 +332,7 @@ test("K962-UI-015 行き先：1 行と小窓の「請求書」は /billing へ�
   );
   await planDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await card(page).getByRole("link", { name: "請求書", exact: true }).click();
-  await expect(page).toHaveURL(/\/billing$/);
+  await expectArrived(page, /\/billing$/);
 });
 
 test("K962-UI-016 幅 320・375・768・1024・1440 で、設定の画面と「プランを変える」の小窓の横のはみ出しが 0 以下", async ({

@@ -8,6 +8,7 @@ import { F10_PAIRS, MOCK_BASE, WS_NAME, openAt, overflowX, toast } from "./f10-k
 import { KYOTO_ID, SOLO_ID, WS_ID, err, me, mockOps, ok, type Me, type Reply } from "./f10-ops-kit";
 import { WIDTHS } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/notifications";
 const SEC = 'section[aria-labelledby="notify-title"]';
@@ -452,7 +453,7 @@ test("K843-UI-016 保存の口が 401：入り直し（/login）へ送られる�
   const { nt } = await start(page);
   nt.queue("patch", err(401, "E-PAGE-002"));
   await box(page, NAMES[4]!, "メール").click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   await expect.poll(() => nt.count("patch")).toBe(1);
 });
 
