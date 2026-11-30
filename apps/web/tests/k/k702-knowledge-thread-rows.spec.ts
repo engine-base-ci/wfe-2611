@@ -23,7 +23,7 @@ import {
   type TimelineItem,
 } from "./thread-mock";
 import { expectArrived } from "../_lib/arrive";
-import { shellData } from "./shell-answer";
+import { mockNewTab } from "../_lib/new-tab";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -257,15 +257,6 @@ test("K702-UI-009 題名・場所・理由に HTML が入っていても字と�
   await expect(panel(page).locator("script")).toHaveCount(0);
   expect(dialogs).toBe(0);
 });
-
-// 新しいタブには page.route の作り物が当たらない：口を全部受ける作り物を context に置く（印は作り物なので、本物の口は 401 → /login へ移す・K-1388）。
-// page.route は context.route より先に当たるので、元の頁の作り物は変わらない
-const mockNewTab = (page: Page) =>
-  page.context().route(/\/api\/(v1|auth-ext|auth)\//, (r) => {
-    const p = new URL(r.request().url()).pathname;
-    if (p === "/api/v1/shell") return r.fulfill({ status: 200, json: { data: shellData(), meta: {} } });
-    return r.fulfill({ status: 200, json: { data: [], meta: {} } });
-  });
 
 test("K702-UI-010 題名を押すとページが新しいタブで開き（道は /knowledge/<ページの id>）、やり取りの画面はそのまま残る（見られない人の「見られない」画面は K-682 の K682-UI-016〜018 が見る）", async ({
   page,
