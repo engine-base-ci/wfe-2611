@@ -7,6 +7,7 @@
 //   ゲストは招待の行を置いて受ける口を通す（招く画面・メールの通しは K-918 が持つ）。固定の待ちは置かない。
 //   テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）
 import { expect, test, type Page } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import { PW, admin } from "../_lib/api";
 import {
   TICKET_READ_RE,
@@ -31,7 +32,7 @@ test.beforeAll(() => box.open());
 test.afterAll(() => box.close());
 test.describe.configure({ timeout: 120_000 });
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context, 93);
 });
 const guests: Guest[] = [];
@@ -145,7 +146,7 @@ test("K920-M3-01 既定は見えない → 見せる → 見える → 外すと
   await expect(panel(page)).toContainText("社内だけ");
   expect(await guestOpens(r.a1, r.t), "外した直後に 404").toBe(404);
   expect(await homeHas(r.a1, r.title)).toBe(false);
-  expect(await inboxCount(r.a1.memberId, MSG.sharedKind), "外しても送らない").toBe(1);
+  await expect.poll(() => inboxCount(r.a1.memberId, MSG.sharedKind), "外しても送らない").toBe(1);
   // 見せ直す → また見える・受け箱はもう 1 件
   await openTicket(page, r.t, r.title);
   expect(await shareOnScreen(page, [`Ａ社 m3-01`])).toBe(200);

@@ -34,8 +34,8 @@ const LIST_PAIRS: FidelityPair[] = [
   pair("note", ".k-op-note-text", ["x", ...TEXT]),
 ];
 const LIST = "/api/v1/ops/workspaces";
-const lists = (m: OpsMock) => m.calls.filter((c) => c.startsWith(`GET ${LIST}`));
-const shells = (m: OpsMock) => m.calls.filter((c) => c.startsWith("GET /api/v1/ops/shell"));
+const listCalls = (m: OpsMock) => m.calls.filter((c) => c.startsWith(`GET ${LIST}`));
+const shellCalls = (m: OpsMock) => m.calls.filter((c) => c.startsWith("GET /api/v1/ops/shell"));
 const rowsShown = (page: Page) => page.locator(".k-f12-rt-table tbody tr");
 const chip = (page: Page, name: string) => page.locator(".k-op-chip").filter({ hasText: new RegExp(`^${name}\\d*$`) });
 
@@ -93,8 +93,8 @@ test.describe("K-965 一覧の動き", () => {
   }) => {
     const m = await open(page, baseURL);
     await expect(rowsShown(page)).toHaveCount(8);
-    expect(lists(m)).toEqual([`GET ${LIST}`]);
-    expect(shells(m).length).toBe(1);
+    await expect.poll(() => listCalls(m)).toEqual([`GET ${LIST}`]);
+    await expect.poll(() => shellCalls(m).length).toBe(1);
     await expect(page.locator(".k-page-sub")).toHaveText("Kaname を使っているワークスペース ・ 48");
   });
 
@@ -120,7 +120,7 @@ test.describe("K-965 一覧の動き", () => {
     await expect(chip(page, "気にかける")).toHaveAttribute("aria-pressed", "true");
     // 口が返した行（気にかける印のある行）だけが並ぶ。作り物の WS_A は印のある行が 4 つ（数えて比べる）
     await expect(rowsShown(page)).toHaveCount(WS_A.filter((r) => r.attention.length > 0).length);
-    await expect.poll(() => lists(m).at(-1)).toBe(`GET ${LIST}?view=attention`);
+    await expect.poll(() => listCalls(m).at(-1)).toBe(`GET ${LIST}?view=attention`);
     await chip(page, "すべて").click();
     await page.waitForURL(/\/ops$/);
     await expect(rowsShown(page)).toHaveCount(8);
@@ -133,7 +133,7 @@ test.describe("K-965 一覧の動き", () => {
     const m = await open(page, baseURL);
     await chip(page, "チーム").click();
     await page.waitForURL(/\/ops\?plan=team$/);
-    await expect.poll(() => lists(m).at(-1)).toBe(`GET ${LIST}?plan=team`);
+    await expect.poll(() => listCalls(m).at(-1)).toBe(`GET ${LIST}?plan=team`);
     await chip(page, "チーム").click();
     await page.waitForURL(/\/ops$/);
   });
@@ -161,8 +161,8 @@ test.describe("K-965 一覧の動き", () => {
     const m = await open(page, baseURL, `/ops?view=stopped&q=${encodeURIComponent("ハル")}`);
     await expect(chip(page, "止めている")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByLabel(/^探す\*?$/)).toHaveValue("ハル");
-    expect(lists(m).length).toBe(1);
-    expect([m.listQueries[0]!.get("view"), m.listQueries[0]!.get("q")]).toEqual(["stopped", "ハル"]);
+    await expect.poll(() => listCalls(m).length).toBe(1);
+    await expect.poll(() => [m.listQueries[0]?.get("view"), m.listQueries[0]?.get("q")]).toEqual(["stopped", "ハル"]);
   });
 
   test("K965-UI-010 0 件の「探す欄を空にする」を押す：URL から q が消え、一覧の口を q なしで呼び直す", async ({
@@ -175,7 +175,7 @@ test.describe("K-965 一覧の動き", () => {
     await page.getByRole("button", { name: "探す欄を空にする", exact: true }).click();
     await page.waitForURL(/\/ops$/);
     await expect(rowsShown(page)).toHaveCount(8);
-    await expect.poll(() => lists(m).at(-1)).toBe(`GET ${LIST}`);
+    await expect.poll(() => listCalls(m).at(-1)).toBe(`GET ${LIST}`);
   });
 
   test("K965-UI-017 絞り込みだけで 0 件（?view=stopped&plan=team&sort=members）：「この絞り込みに合うワークスペースはありません」と［絞り込みを『すべて』に戻す］。押すと sort だけ残して一覧の口を呼び直す", async ({
@@ -191,7 +191,7 @@ test.describe("K-965 一覧の動き", () => {
     await page.getByRole("button", { name: "絞り込みを『すべて』に戻す", exact: true }).click();
     await page.waitForURL(/\/ops\?sort=members$/);
     await expect(rowsShown(page)).toHaveCount(8);
-    await expect.poll(() => lists(m).at(-1)).toBe(`GET ${LIST}?sort=members`);
+    await expect.poll(() => listCalls(m).at(-1)).toBe(`GET ${LIST}?sort=members`);
   });
 
   // sort だけ在る URL は絞り込みではない（前提：探す語も絞り込みも無い）。「URL に何か在れば絞り込みの 0 件」と読む実装はここで赤になる
@@ -211,7 +211,7 @@ test.describe("K-965 一覧の動き", () => {
       await expect(page.getByRole("button", { name: "絞り込みを『すべて』に戻す", exact: true })).toHaveCount(0);
       await expect(page.getByText("名前か管理者のメールの一部で探せます", { exact: false })).toHaveCount(0);
       await expect(page.getByText("に合うワークスペースはありません", { exact: false })).toHaveCount(0);
-      expect(lists(m)).toEqual([call]);
+      await expect.poll(() => listCalls(m)).toEqual([call]);
     });
 
   test("K965-UI-011 知らない値の URL（?view=gone&sort=name）：既定に戻して一覧の口を値なしで呼ぶ（422 を出させない）", async ({
@@ -220,7 +220,7 @@ test.describe("K-965 一覧の動き", () => {
   }) => {
     const m = await open(page, baseURL, "/ops?view=gone&sort=name");
     await expect(chip(page, "すべて")).toHaveAttribute("aria-pressed", "true");
-    expect(lists(m)).toEqual([`GET ${LIST}`]);
+    await expect.poll(() => listCalls(m)).toEqual([`GET ${LIST}`]);
   });
 });
 
@@ -238,7 +238,7 @@ test.describe("K-965 失敗と守り", () => {
     fail = false;
     await page.getByRole("button", { name: "もう一度", exact: true }).click();
     await expect(rowsShown(page)).toHaveCount(8);
-    expect(lists(m).length).toBe(2);
+    await expect.poll(() => listCalls(m).length).toBe(2);
   });
 
   test("K965-UI-013 お金を持たない運営の人（invoices が null）：期限を過ぎた請求の数は「—」で、金額を出さない", async ({

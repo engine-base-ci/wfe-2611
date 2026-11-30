@@ -159,12 +159,12 @@ test.describe("K-972 中を見る", () => {
     const band = page.locator(".k-band").filter({ hasText: "合同会社ミナト企画 の中を見ています（見るだけ）" });
     await expect(band).toBeVisible();
     await expect(band).toContainText(`理由：${sent}`);
-    expect(ws.bodies.peekOpen).toEqual([
-      { reason: `問い合わせ「${WS_INQUIRIES[0]!.title}」`, minutes: 60, inquiry_id: WS_INQUIRIES[0]!.id },
-    ]);
-    expect(count(ws, `GET /api/v1/ops/workspaces/${WS_ID}`) - count(ws, `GET /api/v1/ops/workspaces/${WS_ID}/`)).toBe(
-      2,
-    );
+    await expect
+      .poll(() => ws.bodies.peekOpen)
+      .toEqual([{ reason: `問い合わせ「${WS_INQUIRIES[0]!.title}」`, minutes: 60, inquiry_id: WS_INQUIRIES[0]!.id }]);
+    await expect
+      .poll(() => count(ws, `GET /api/v1/ops/workspaces/${WS_ID}`) - count(ws, `GET /api/v1/ops/workspaces/${WS_ID}/`))
+      .toBe(2);
   });
 
   test("K972-UI-007 本人確認の取り直し：403 STEP_UP_REQUIRED なら getMySecurity は読まず（運営はいつもパスキー・K-1317）・「本人か確かめます」・［パスキーで確かめる］で stepUp を 1 回・開く口をもう 1 回（同じ体）", async ({
@@ -188,7 +188,7 @@ test.describe("K-972 中を見る", () => {
     await expect
       .poll(() => [count(ws, "GET /api/v1/me/security"), count(ws, "POST /api/v1/auth/step-up"), n])
       .toEqual([0, 1, 2]);
-    expect(ws.bodies.peekOpen![1]).toEqual(ws.bodies.peekOpen![0]);
+    await expect.poll(() => ws.bodies.peekOpen![1]).toEqual(ws.bodies.peekOpen![0]);
   });
 
   test("K972-UI-008 もう開いている（409 E-OPS-001）：小窓の中に「このワークスペースはもう開いています」の赤い箱・小窓は閉じない", async ({
@@ -217,7 +217,7 @@ test.describe("K-972 中を見る", () => {
     };
     await band.getByRole("button", { name: "閉じる", exact: true }).click();
     await expect(band).toHaveCount(0);
-    expect(count(ws, `DELETE /api/v1/ops/peeks/${PEEK.id}`)).toBe(1);
+    await expect.poll(() => count(ws, `DELETE /api/v1/ops/peeks/${PEEK.id}`)).toBe(1);
   });
 });
 
@@ -263,9 +263,11 @@ test.describe("K-972 止める・再開", () => {
     await d.getByLabel("管理者へのお知らせ", { exact: true }).fill("お支払いが確かめられていません");
     await d.getByRole("button", { name: `${md(jstDay(7))} に止める`, exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: `${md(jstDay(7))} に止めます` })).toBeVisible();
-    expect(ws.bodies.stop).toEqual([
-      { reason_key: "unpaid", mode: "scheduled", stop_on: jstDay(7), admin_notice: "お支払いが確かめられていません" },
-    ]);
+    await expect
+      .poll(() => ws.bodies.stop)
+      .toEqual([
+        { reason_key: "unpaid", mode: "scheduled", stop_on: jstDay(7), admin_notice: "お支払いが確かめられていません" },
+      ]);
   });
 
   test("K972-UI-012 すぐ止めるは規約に反する・危ないときだけ選べる：請求が払われないでは押せない形。規約に反するに替えて選ぶとボタンは「すぐ止める」・体に stop_on が無い・止めている形（札「止めている」・帯・再開する）になる", async ({
@@ -290,7 +292,7 @@ test.describe("K-972 止める・再開", () => {
     await d.getByRole("button", { name: "すぐ止める", exact: true }).click();
     await expect(page.locator(".k-band").filter({ hasText: "このワークスペースは止めています" })).toBeVisible();
     await expect(page.locator(".k-page-head").getByText(/^止めている/)).toBeVisible();
-    expect(ws.bodies.stop).toEqual([{ reason_key: "violation", mode: "now" }]);
+    await expect.poll(() => ws.bodies.stop).toEqual([{ reason_key: "violation", mode: "now" }]);
   });
 
   test("K972-UI-013 止める断り：もう止める日が決まっている（409 E-OPS-003）・止める日が今日以前（409 E-OPS-006）は小窓の中の赤い箱に errors の字", async ({
@@ -320,7 +322,7 @@ test.describe("K-972 止める・再開", () => {
     await band.getByRole("button", { name: "再開する", exact: true }).click();
     await expect(band).toHaveCount(0);
     await expect(page.locator(".k-page-head").getByText("使っている", { exact: true })).toBeVisible();
-    expect(ws.bodies.resume).toEqual([{}]);
+    await expect.poll(() => ws.bodies.resume).toEqual([{}]);
   });
 });
 
@@ -340,9 +342,9 @@ test.describe("K-972 お知らせを送る", () => {
     await d.getByLabel("本文", { exact: true }).fill("宛名を変えました");
     await d.getByRole("button", { name: "送る", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "送りました" })).toBeVisible();
-    expect(ws.bodies.notice).toEqual([
-      { title: "請求書の宛名のご確認", body: "宛名を変えました", placements: ["band"] },
-    ]);
+    await expect
+      .poll(() => ws.bodies.notice)
+      .toEqual([{ title: "請求書の宛名のご確認", body: "宛名を変えました", placements: ["band"] }]);
   });
 
   test("K972-UI-020 誰に「管理者だけ」：出す場所は「お知らせの一覧」になり「画面の上の帯」「どちらも」は選べない（D-156.57）・送ると体に admins_only true と placements ['list']", async ({
@@ -367,9 +369,11 @@ test.describe("K-972 お知らせを送る", () => {
     await d.getByLabel("本文", { exact: true }).fill("来年 4 月から値段が変わります");
     await d.getByRole("button", { name: "送る", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "送りました" })).toBeVisible();
-    expect(ws.bodies.notice).toEqual([
-      { title: "値段が変わります", body: "来年 4 月から値段が変わります", placements: ["list"], admins_only: true },
-    ]);
+    await expect
+      .poll(() => ws.bodies.notice)
+      .toEqual([
+        { title: "値段が変わります", body: "来年 4 月から値段が変わります", placements: ["list"], admins_only: true },
+      ]);
   });
 
   test("K972-UI-016 送る前の守り：題か本文が空（空白だけを含む）のうちは［送る］が押せない・口を呼ばない。送れない（503）は小窓の中の赤い箱で、書いた字は残る", async ({
@@ -387,7 +391,7 @@ test.describe("K-972 お知らせを送る", () => {
     await d.getByRole("button", { name: "送る", exact: true }).click();
     await expect(d.getByRole("alert")).toBeVisible();
     await expect(d.getByLabel("本文", { exact: true })).toHaveValue("本文");
-    expect(count(ws, `POST /api/v1/ops/workspaces/${WS_ID}/notices`)).toBe(1);
+    await expect.poll(() => count(ws, `POST /api/v1/ops/workspaces/${WS_ID}/notices`)).toBe(1);
   });
 });
 

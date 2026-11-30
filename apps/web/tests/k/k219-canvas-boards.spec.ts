@@ -115,7 +115,7 @@ for (const w of [1440, 375]) {
     await routeCanvasFonts(page);
     await page.goto(pathToFileURL(join(ROOT, "04_design/canvas-review/K-219.html")).href);
     const frames = page.locator("iframe");
-    expect(await frames.count()).toBe(30);
+    await expect.poll(() => frames.count()).toBe(30);
     const empty: string[] = [];
     for (let i = 0; i < 30; i++) {
       const f = frames.nth(i);

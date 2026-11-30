@@ -325,7 +325,7 @@ test("K230-UI-007 「新しいコード」は 2 段目の説明の中（字の�
   const before = m.codes;
   await again.click();
   await expect(code).not.toHaveText(first);
-  expect(m.codes - before).toBe(1);
+  await expect.poll(() => m.codes - before).toBe(1);
 });
 
 test("K230-UI-008 共用の PC の注意：淡い橙の箱（#FFF8EE・線 #F3D3A7・角丸 8・12px）に「!」（#7A4A05）と「つなぐ PC は、あなたしか使わないものにする…」", async ({
@@ -479,7 +479,7 @@ test("K230-UI-015 使った量の箱（つながっている）：「5 時間の
   await expect(usage).toContainText("今月");
   expect(await usage.innerText()).not.toMatch(/\d+\s*%/);
   const bars = usage.locator(".k-pc-bar > span");
-  expect(await bars.count()).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => bars.count()).toBeGreaterThanOrEqual(2);
   for (let i = 0; i < (await bars.count()); i += 1)
     expect(Math.round((await bars.nth(i).boundingBox())?.width ?? 0)).toBe(0);
   const per = page.locator(`${BODY} .k-pc-card`, { hasText: "ワークスペースごとの内訳（今月）" });
@@ -673,7 +673,7 @@ test("K230-UI-022 待っている → つながっている：小窓は自分で
   const closed = m.codes;
   m.skewMs += 12 * 60_000;
   await page.clock.fastForward(12 * 60_000);
-  expect(m.codes, "閉じた後はコードを作らない").toBe(closed);
+  await expect.poll(() => m.codes, "閉じた後はコードを作らない").toBe(closed);
   await expect(
     page
       .getByRole("status")
@@ -793,7 +793,7 @@ test("K230-UI-028 「あとで」で閉じた後：閉じている間はコー�
   const closed = m.codes;
   m.skewMs += 12 * 60_000;
   await page.clock.fastForward(12 * 60_000);
-  expect(m.codes, "閉じている間はコードを作らない").toBe(closed);
+  await expect.poll(() => m.codes, "閉じている間はコードを作らない").toBe(closed);
   // 開き直す：答えを止めておき、答えが来るまで前のコードを出さない（閉じたらコードは消えている）
   m.hold = true;
   await page.locator(BODY).getByRole("button", { name: "＋ PC をつなぐ" }).click();
@@ -804,7 +804,7 @@ test("K230-UI-028 「あとで」で閉じた後：閉じている間はコー�
   await expect(dialog(page).getByTestId("pairing-code")).toHaveText(CODE_RE);
   expect(await dialog(page).getByTestId("pairing-code").innerText()).not.toBe(before);
   await page.clock.runFor(3_000);
-  expect(m.codes, "開き直しで口は 1 回").toBe(closed + 1);
+  await expect.poll(() => m.codes, "開き直しで口は 1 回").toBe(closed + 1);
 });
 
 test("K230-UI-029 受け取りに失敗（口が 503・E-PAGE-007）：1 段目の丸は ✓ にならず「1」のまま、小窓の中に「読み込めませんでした」", async ({
@@ -828,7 +828,7 @@ test("K230-UI-030 口がコードの期限を遠い未来（2099 年）で返し
   await open(page);
   await expect(dialog(page).getByTestId("pairing-code")).toHaveText(CODE_RE);
   await page.clock.runFor(5_000);
-  expect(m.codes).toBe(1);
+  await expect.poll(() => m.codes).toBe(1);
   // 待ちを決める関数そのもの：上限 2^31−1 で頭打ち・過ぎた期限は 0・ふつうは残りの時間
   const now = Date.parse("2026-11-17T00:00:00Z");
   expect(codeWait(Date.parse("2099-01-01T00:00:00Z"), now)).toBe(2_147_483_647);

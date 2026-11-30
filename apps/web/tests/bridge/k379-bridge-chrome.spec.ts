@@ -96,8 +96,8 @@ test("K379-BRG-002 Bridge が持つ playwright-core で、台に入っている 
     const res = await page.goto(`${WEB}/dev/fake-login?mode=ok`, { waitUntil: "domcontentloaded", timeout: 30_000 });
     expect(res?.status()).toBe(200);
     await expect.poll(text(page, "h1"), { timeout: 30_000 }).toBe("テスト用サービス — ログイン");
-    expect(await count(page, 'input[name="email"]')()).toBe(1);
-    expect(await count(page, 'input[name="password"]')()).toBe(1);
+    await expect.poll(() => count(page, 'input[name="email"]')()).toBe(1);
+    await expect.poll(() => count(page, 'input[name="password"]')()).toBe(1);
     expect(await text(page, 'button[type="submit"]')()).toBe("ログイン");
     expect(await page.evaluate(() => navigator.userAgent)).toMatch(/Chrome\/\d+/);
     // ログインの状態は Bridge の置き場（この試験の一時の置き場）に書かれる。本人の Chrome の置き場は使わない
@@ -122,6 +122,6 @@ test("K379-BRG-003 Bridge の Chrome で入れる・押すが通る（?mode=twos
     await page.locator('input[name="password"]').fill("chigau");
     await page.locator(submit).click();
     await expect.poll(text(page, 'form [role="alert"]')).toBe("メールアドレスかパスワードが違います");
-    expect(await count(page, 'input[name="password"]')()).toBe(1);
+    await expect.poll(() => count(page, 'input[name="password"]')()).toBe(1);
   });
 });

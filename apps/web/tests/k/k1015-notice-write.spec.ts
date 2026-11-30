@@ -64,7 +64,7 @@ async function fillMaint(page: Page): Promise<void> {
   await page.getByRole("radio", { name: "日を決める", exact: false }).check();
   await page.getByLabel("出す日時", { exact: true }).fill("2026-11-03T10:00");
 }
-const writes = (m: NoticesMock) => m.calls.filter((c) => !c.startsWith("GET"));
+const writeCalls = (m: NoticesMock) => m.calls.filter((c) => !c.startsWith("GET"));
 
 test.describe("K-1015 書く画面の見た目", () => {
   const STATES: [string, string, (page: Page) => Promise<void>][] = [
@@ -133,7 +133,7 @@ test.describe("K-1015 書く", () => {
     await expect(page.getByRole("radio", { name: "全部のワークスペース", exact: true })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: "お知らせの一覧", exact: false })).toBeChecked();
     await expect(page.getByRole("radio", { name: "すぐ", exact: true })).toBeChecked();
-    expect(writes(m)).toEqual([]);
+    expect(writeCalls(m)).toEqual([]);
   });
 
   test("K1015-UI-004 下書きにする：POST notices を 1 回（体はちょうど kind・title・body・audience_mode all・placements [list]・空白を落とした字）・/ops/notices/<id> に移る", async ({
@@ -146,15 +146,17 @@ test.describe("K-1015 書く", () => {
     await page.getByLabel("本文", { exact: true }).fill("チケットの中で話せます");
     await page.getByRole("button", { name: "下書きにする", exact: true }).click();
     await page.waitForURL((u) => u.pathname === `/ops/notices/${NEW_ID}`);
-    expect(m.bodies.create).toEqual([
-      {
-        kind: "release",
-        title: "チケットにスレッドができました",
-        body: "チケットの中で話せます",
-        audience_mode: "all",
-        placements: ["list"],
-      },
-    ]);
+    await expect
+      .poll(() => m.bodies.create)
+      .toEqual([
+        {
+          kind: "release",
+          title: "チケットにスレッドができました",
+          body: "チケットの中で話せます",
+          audience_mode: "all",
+          placements: ["list"],
+        },
+      ]);
   });
 
   test("K1015-UI-005 メンテ：始まり・終わりは日本時間の +09:00 で送る・影響・帯と一覧・出す日時。見え方に上の帯と一覧の 1 行が出る", async ({
@@ -166,19 +168,21 @@ test.describe("K-1015 書く", () => {
     await expect(page.locator(".k-oq-preview").first()).toContainText("11/10（月）2:00〜3:00 メンテナンス");
     await expect(page.locator(".k-oq-preview").nth(1)).toContainText("メンテ ・ 11/10（月）2:00〜3:00 メンテナンス");
     await page.getByRole("button", { name: "下書きにする", exact: true }).click();
-    expect(m.bodies.create).toEqual([
-      {
-        kind: "maintenance",
-        title: "11/10（月）2:00〜3:00 メンテナンス",
-        body: maintOf().body,
-        audience_mode: "all",
-        placements: ["band", "list"],
-        maintenance_from: "2026-11-10T02:00:00+09:00",
-        maintenance_to: "2026-11-10T03:00:00+09:00",
-        impact: "画面・分身の実行・PC とのつながり",
-        publish_at: "2026-11-03T10:00:00+09:00",
-      },
-    ]);
+    await expect
+      .poll(() => m.bodies.create)
+      .toEqual([
+        {
+          kind: "maintenance",
+          title: "11/10（月）2:00〜3:00 メンテナンス",
+          body: maintOf().body,
+          audience_mode: "all",
+          placements: ["band", "list"],
+          maintenance_from: "2026-11-10T02:00:00+09:00",
+          maintenance_to: "2026-11-10T03:00:00+09:00",
+          impact: "画面・分身の実行・PC とのつながり",
+          publish_at: "2026-11-03T10:00:00+09:00",
+        },
+      ]);
   });
 
   test("K1015-UI-006 誰に：［プランで選ぶ］で 無料・チーム・ビジネス の選び肢・チームだけで audience_plans [team]。［ワークスペースを選ぶ］で一覧の候補・2 つ選ぶと audience_workspace_ids にその 2 つ", async ({
@@ -191,18 +195,22 @@ test.describe("K-1015 書く", () => {
     await page.getByRole("radio", { name: "プランで選ぶ", exact: true }).check();
     await page.getByRole("checkbox", { name: "チーム", exact: true }).check();
     await page.getByRole("button", { name: "下書きにする", exact: true }).click();
-    expect((m.bodies.create![0] as Record<string, unknown>)["audience_plans"]).toEqual(["team"]);
+    await expect
+      .poll(() => (m.bodies.create?.[0] as Record<string, unknown> | undefined)?.["audience_plans"])
+      .toEqual(["team"]);
     await page.goto(`${local(baseURL)}/ops/notices/new`);
     await page.getByLabel("題", { exact: true }).fill("選ぶ");
     await page.getByLabel("本文", { exact: true }).fill("本文");
     await page.getByRole("radio", { name: "ワークスペースを選ぶ", exact: true }).check();
     for (const w of WS_A.slice(0, 2)) await page.getByRole("checkbox", { name: w.name, exact: true }).check();
     await page.getByRole("button", { name: "下書きにする", exact: true }).click();
-    const sent = m.bodies.create![1] as Record<string, unknown>;
-    expect([sent["audience_mode"], sent["audience_workspace_ids"]]).toEqual([
-      "workspaces",
-      WS_A.slice(0, 2).map((w) => w.id),
-    ]);
+    await expect.poll(() => m.bodies.create?.length ?? 0).toBe(2);
+    await expect
+      .poll(() => [
+        (m.bodies.create?.[1] as Record<string, unknown> | undefined)?.["audience_mode"],
+        (m.bodies.create?.[1] as Record<string, unknown> | undefined)?.["audience_workspace_ids"],
+      ])
+      .toEqual(["workspaces", WS_A.slice(0, 2).map((w) => w.id)]);
   });
 
   test("K1015-UI-007 出す：［11/03 10:00 に出す］で POST notices を 1 回 → 確かめに「48 か所・延べ 312 人」とメンテのメールの行 → ［出す］で POST publish を 1 回 → /ops/notices/<id>", async ({
@@ -217,8 +225,10 @@ test.describe("K-1015 書く", () => {
     await expect(dlg).toContainText("管理者にメールも届く");
     await dlg.getByRole("button", { name: "出す", exact: true }).click();
     await page.waitForURL((u) => u.pathname === `/ops/notices/${maintOf().id}`);
-    expect(writes(m)).toEqual([`POST /api/v1/ops/notices`, `POST /api/v1/ops/notices/${maintOf().id}/publish`]);
-    expect(m.bodies.publish).toEqual([{}]);
+    await expect
+      .poll(() => writeCalls(m))
+      .toEqual([`POST /api/v1/ops/notices`, `POST /api/v1/ops/notices/${maintOf().id}/publish`]);
+    await expect.poll(() => m.bodies.publish).toEqual([{}]);
   });
 
   test("K1015-UI-008 リリースの確かめ：メールの行は出ない・すぐ出すのボタンは［出す］。確かめで［やめる］なら出す口を呼ばない", async ({
@@ -268,7 +278,7 @@ test.describe("K-1015 書く", () => {
       await expect(page.getByRole("button", { name: n, exact: true })).toHaveAttribute("aria-disabled", "true");
       await page.getByRole("button", { name: n, exact: true }).click({ force: true });
     }
-    expect(writes(m)).toEqual([]);
+    expect(writeCalls(m)).toEqual([]);
   });
 });
 
@@ -284,7 +294,7 @@ test.describe("K-1015 書き直す", () => {
     await page.getByLabel("題", { exact: true }).fill("11/10（月）2:00〜4:00 メンテナンス");
     await page.getByRole("button", { name: "書き直す", exact: true }).click();
     await page.waitForURL((u) => u.pathname === `/ops/notices/${id}`);
-    expect(m.bodies.update).toEqual([{ title: "11/10（月）2:00〜4:00 メンテナンス" }]);
+    await expect.poll(() => m.bodies.update).toEqual([{ title: "11/10（月）2:00〜4:00 メンテナンス" }]);
   });
 
   test("K1015-UI-012 出した後の書き直し：種類・誰に・出す場所・いつ出すかは押せない形・本文だけ変えると PATCH { body }。409 E-OPS-009 は「出したお知らせの 種類・誰に・出す場所・出す日時 は変えられません」", async ({

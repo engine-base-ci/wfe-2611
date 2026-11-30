@@ -101,7 +101,7 @@ test("K413-UI-002 催促する：remind に 1 回と冪等の鍵・知らせ・�
   await openDetail(page);
   await band(page, SENDING).getByRole("button", { name: "催促する" }).click();
   await expect(page.getByText("佐藤さんに催促しました（同じ渡しは 1 日 1 回まで）")).toBeVisible();
-  expect(h.reminds).toEqual([HND]);
+  await expect.poll(() => h.reminds).toEqual([HND]);
   await expect(band(page, SENDING)).toBeVisible();
 });
 
@@ -145,7 +145,7 @@ test("K413-UI-005 取り消す（正常）と再取得：withdraw に 1 回・�
   await band(page, SENDING).getByRole("button", { name: "取り消す" }).click();
   await confirm(page).getByRole("button", { name: "取り消す" }).click();
   await expect(confirm(page)).toHaveCount(0);
-  expect(h.withdraws).toEqual([HND]);
+  await expect.poll(() => h.withdraws).toEqual([HND]);
   await expect(band(page, SENDING)).toHaveCount(0);
   await expect(assigneeOf(page)).not.toContainText("返事待ち");
   await openDetail(page);
@@ -182,7 +182,7 @@ test("K413-UI-007 二度押し：答えを止めた間に 取り消す・催促�
   await remind.click({ force: true });
   release();
   await expect(page.getByText("佐藤さんに催促しました（同じ渡しは 1 日 1 回まで）")).toBeVisible();
-  expect(h.reminds.length).toBe(1);
+  await expect.poll(() => h.reminds.length).toBe(1);
   release = h.hold();
   await band(page, SENDING).getByRole("button", { name: "取り消す" }).click();
   const yes = confirm(page).getByRole("button", { name: "取り消す" });
@@ -192,7 +192,7 @@ test("K413-UI-007 二度押し：答えを止めた間に 取り消す・催促�
   await yes.click({ force: true });
   release();
   await expect(confirm(page)).toHaveCount(0);
-  expect(h.withdraws.length).toBe(1);
+  await expect.poll(() => h.withdraws.length).toBe(1);
 });
 
 test("K413-UI-008 送れない（口 500）：催促は帯の中の alert、取り消すは確かめを閉じて帯の中の alert に E-PAGE-007 の 1 文目・帯はそのまま", async ({
@@ -246,7 +246,7 @@ test("K413-UI-011 返事が無い帯から催促・取り消す：remind に 1 �
   await band(page, OVERDUE).getByRole("button", { name: "取り消す" }).click();
   await confirm(page).getByRole("button", { name: "取り消す" }).click();
   await expect(confirm(page)).toHaveCount(0);
-  expect(h.withdraws).toEqual([HND]);
+  await expect.poll(() => h.withdraws).toEqual([HND]);
 });
 
 test("K413-UI-012 断られた帯：題・要約・理由・閉じる／別の人にする（主）。担当者は高本 聖斗で返事待ちなし・▾ あり", async ({
@@ -287,8 +287,8 @@ test("K413-UI-014 断られた後に別の人にする：鈴木に渡す・中�
   await passDialog(page).getByRole("button", { name: "引き継いでもらう" }).click();
   await expect(passDialog(page)).toHaveCount(0);
   await expect.poll(() => h.passes.length).toBe(1);
-  expect(h.passes[0]!.body.to_member_id).toBe(SUZUKI);
-  expect(h.passes[0]!.body.replaces).toBeUndefined();
+  await expect.poll(() => h.passes[0]?.body.to_member_id).toBe(SUZUKI);
+  await expect.poll(() => h.passes[0]?.body.replaces).toBeUndefined();
   await expect(band(page, "鈴木さんの返事を待っています（渡し中）")).toBeVisible();
   await expect(band(page, DECLINED)).toHaveCount(0);
 });
@@ -308,7 +308,7 @@ test("K413-UI-015 渡し中に別の人にする：渡す口に 1 回で replace
   await passDialog(page).locator("textarea").first().fill("営業の会議で話が出たため");
   await passDialog(page).getByRole("button", { name: "引き継いでもらう" }).click();
   await expect(passDialog(page)).toHaveCount(0);
-  expect(h.passes.map((x) => [x.body.to_member_id, x.body.replaces])).toEqual([[SUZUKI, HND]]);
+  await expect.poll(() => h.passes.map((x) => [x.body.to_member_id, x.body.replaces])).toEqual([[SUZUKI, HND]]);
   expect(h.withdraws).toEqual([]);
   await expect(band(page, "鈴木さんの返事を待っています（渡し中）")).toBeVisible();
   await expect(assigneeOf(page)).toContainText("→ 鈴木 一郎（返事待ち）");
@@ -327,7 +327,7 @@ test("K413-UI-019 返事が無い帯から別の人にする（下見は blocked
   await passDialog(page).locator("textarea").first().fill("営業の会議で話が出たため");
   await passDialog(page).getByRole("button", { name: "引き継いでもらう" }).click();
   await expect(passDialog(page)).toHaveCount(0);
-  expect(h.passes.map((x) => [x.body.to_member_id, x.body.replaces])).toEqual([[SUZUKI, HND]]);
+  await expect.poll(() => h.passes.map((x) => [x.body.to_member_id, x.body.replaces])).toEqual([[SUZUKI, HND]]);
   expect(h.withdraws).toEqual([]);
 });
 

@@ -240,9 +240,8 @@ test("K600-UI-006 グループを選んだ見え方（?view=overview・calendar�
     await open(page, `/tickets?view=${v}&scope=${SALES}`, 1440);
     await expect(rowsOf(page), v).toHaveCount(3);
     await expect(views(page).locator('[aria-current="page"]'), v).toHaveText("一覧");
-    const last = m.listCalls[m.listCalls.length - 1]!;
-    expect(last.get("view"), v).toBe("all");
-    expect(last.get("scope_id"), v).toBe(SALES);
+    await expect.poll(() => m.listCalls.at(-1)?.get("view"), v).toBe("all");
+    await expect.poll(() => m.listCalls.at(-1)?.get("scope_id"), v).toBe(SALES);
   }
   expect(hits, hits.join("\n")).toEqual([]);
 });
@@ -254,9 +253,8 @@ test("K600-UI-007 グループだけの URL（?scope=<id>・view 無し）は今
   await open(page, `/tickets?scope=${SALES}`, 1440);
   await expect(rowsOf(page)).toHaveCount(3);
   await expect(views(page).locator('[aria-current="page"]')).toHaveText("一覧");
-  const last = m.listCalls[m.listCalls.length - 1]!;
-  expect(last.get("view")).toBe("all");
-  expect(last.get("scope_id")).toBe(SALES);
+  await expect.poll(() => m.listCalls.at(-1)?.get("view")).toBe("all");
+  await expect.poll(() => m.listCalls.at(-1)?.get("scope_id")).toBe(SALES);
 });
 
 test("K600-UI-003 表の期限セル（/tickets?view=all・期限切れの行）：期限切れの炎（読み上げ「期限切れ」）がちょうど 1 つ出る（差し込み口が印を二重に描かない。期限の印の区画が本物になっても炎は 1 つ）", async ({
@@ -276,13 +274,14 @@ test("K600-UI-004 URL の絞りの組は一覧の口の問い合わせにその�
   const m = await mockList(page, { list: () => listOk(items(3)) });
   await open(page, "/tickets?view=all&overdue=true&sort=due_on", 1440);
   await expect(rowsOf(page)).toHaveCount(3);
-  expect(m.listCalls, "一覧の口を読んだ回数").toHaveLength(1);
-  expect(Object.fromEntries(m.listCalls[0]!)).toMatchObject({ view: "all", overdue: "true", sort: "due_on" });
+  await expect.poll(() => m.listCalls, "一覧の口を読んだ回数").toHaveLength(1);
+  await expect
+    .poll(() => Object.fromEntries(m.listCalls[0] ?? []))
+    .toMatchObject({ view: "all", overdue: "true", sort: "due_on" });
   await open(page, "/tickets?view=all", 1440);
   await expect(rowsOf(page)).toHaveCount(3);
-  const last = m.listCalls[m.listCalls.length - 1]!;
-  expect(last.get("overdue")).toBeNull();
-  expect(last.get("sort")).toBeNull();
+  await expect.poll(() => m.listCalls.at(-1)?.get("overdue")).toBeNull();
+  await expect.poll(() => m.listCalls.at(-1)?.get("sort")).toBeNull();
 });
 
 test("K600-UI-005 数 counts を読む：自分に関わるものの 1 回目の答えに meta.counts があっても画面は今のまま（数の札は今の 4 つ・値を勝手に変えない）。meta.counts が無い答え（view=all）でも表は出る（壊れない）", async ({

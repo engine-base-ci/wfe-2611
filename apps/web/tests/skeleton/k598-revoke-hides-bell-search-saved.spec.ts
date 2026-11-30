@@ -6,6 +6,7 @@
 //   道具は K-460 が運ぶ _lib/f7-flow.ts を読むだけ。固定の待ちは置かない。テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。
 import { randomUUID } from "node:crypto";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { clearCookiesKeepWelcome } from "../_lib/welcome-seen";
 import { API, PW, admin, loginAs, testIp } from "../_lib/api";
 import {
   bell,
@@ -28,7 +29,7 @@ test.beforeAll(() => box.open());
 test.afterAll(() => box.close());
 test.describe.configure({ timeout: 120_000 });
 test.beforeEach(async ({ context }) => {
-  await context.clearCookies();
+  await clearCookiesKeepWelcome(context, test.info().project.use.baseURL);
   await ownIp(context, 98);
 });
 const mates: Mate[] = [];
@@ -145,7 +146,7 @@ test("K598-X2-01 付けた人には出る：見る権限を付けた 2 人目の
 }) => {
   const w = await world(page, browser, "付けた");
   await reopen(w.mate);
-  expect(await bellCount(w.mate.page), "鈴の数は 1").toBe(1);
+  await expect.poll(() => bellCount(w.mate.page), "鈴の数は 1").toBe(1);
   await openBell(w.mate.page);
   await expect(noticeBox(w.mate.page)).toContainText(/書き込み|担当/);
   await w.mate.page.keyboard.press("Escape");
@@ -162,7 +163,7 @@ test("K598-X2-02 外した直後は出ない：権限を外すと、2 人目の�
 }) => {
   const w = await world(page, browser, "外した");
   await reopen(w.mate);
-  expect(await bellCount(w.mate.page)).toBe(1);
+  await expect.poll(() => bellCount(w.mate.page)).toBe(1);
   await revoke(w.mate.memberId, w.group);
   await cutThenSignIn(w);
   await reopen(w.mate);
@@ -197,7 +198,7 @@ test("K598-X2-03 付け直すと戻る：権限を付け直すと、同じお知
   await grant(w.mate.memberId, w.group, t!.t, "view");
   await cutThenSignIn(w);
   await reopen(w.mate);
-  expect(await bellCount(w.mate.page), "鈴の数が 1 に戻る").toBe(1);
+  await expect.poll(() => bellCount(w.mate.page), "鈴の数が 1 に戻る").toBe(1);
   expect(await viewNames(w.mate)).toContain(w.viewName);
   const found = await searchFor(w.mate.page, `${w.key} 経理`);
   await expect(ticketHit(found, w)).toHaveCount(1);
@@ -233,7 +234,7 @@ test("K598-X2-05 本人は影響を受けない：2 人目の権限を外して�
   await noteRow(w.me.memberId, "ticket.assigned", { ticket: w.ticket });
   await revoke(w.mate.memberId, w.group);
   await page.goto("/tickets");
-  expect(await bellCount(page), "1 人目の鈴の数は自分宛ての 1 つ").toBe(1);
+  await expect.poll(() => bellCount(page), "1 人目の鈴の数は自分宛ての 1 つ").toBe(1);
   const found = await searchFor(page, `${w.key} 経理`);
   await expect(ticketHit(found, w), "1 人目はチケットを探せる").toHaveCount(1);
   const mine = await asPerson(page, w.me.token, "GET", "/saved_views");

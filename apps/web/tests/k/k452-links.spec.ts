@@ -75,7 +75,7 @@ test("K452-UI-001 読む：詳細の本文の下に見出し「子チケット�
   await expect(items.nth(3)).toContainText("京蟻 保守運用（年間）");
   await expect(items.nth(3)).toContainText("作業中");
   await expect(card(page).getByRole("button", { name: /とのつながりを外す$/ })).toHaveCount(2);
-  expect(l.reads, "つながりの口の回数").toBe(1);
+  await expect.poll(() => l.reads, "つながりの口の回数").toBe(1);
 });
 
 test("K452-UI-002 空：子もつながりも 0 件の詳細は「子チケット 0」に「子チケットはまだありません。「子を足す」から作れます。」、「つながり 0」に「つながりはまだありません。「つながりを足す」から足せます。」。「子を足す」「つながりを足す」は押せる", async ({
@@ -101,7 +101,7 @@ test("K452-UI-003 読めない：つながりの口が 503 のとき、カード
   await card(page).getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(heading3(page, "つながり 2")).toBeVisible();
   await expect(card(page).getByRole("alert")).toHaveCount(0);
-  expect(l.reads).toBe(2);
+  await expect.poll(() => l.reads).toBe(2);
 });
 
 test("K452-UI-004 入力：派生元のつながりは side で札を分ける。side=derived（このチケットの派生元）は「派生元」、side=source（このチケットから派生した）は「派生先」、関連は「関連」。並びは口の順のまま（派生元の 2 つが関連より先）", async ({
@@ -166,7 +166,7 @@ test("K452-UI-008 入力：外す（正常）。確かめの「外す」→口�
   await unlinkBtn(page, "EG-110").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "外す", exact: true }).click();
   await expect.poll(() => l.removes.length).toBe(1);
-  expect(l.removes[0]).toBe(id);
+  await expect.poll(() => l.removes[0]).toBe(id);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(linkRow(page, "EG-110")).toHaveCount(0);
   await expect(heading3(page, "つながり 1")).toBeVisible();
@@ -208,7 +208,7 @@ test("K452-UI-010 失敗：外すのに口が 403（入口の FORBIDDEN・messag
   await c.getByRole("button", { name: "外す", exact: true }).click();
   await expect(c).toHaveCount(0);
   await expect(linkRow(page, "EG-110")).toHaveCount(0);
-  expect(l.removes.length).toBe(3);
+  await expect.poll(() => l.removes.length).toBe(3);
 });
 
 test("K452-UI-011 入口：「つながりを足す」を押すと小窓「つながりを足す」（対象にこのチケットの番号と題名）。タブ「今あるチケットとつなぐ」「子チケットを作る」・つながりの種類（関連「つながりがあるだけ。順番は決めない」・派生元「このチケットは、選んだチケットから生まれた」・既定は関連）・探す欄「チケットを探す」（番号か題名で探す）・「やめる」「つなぐ」（候補を選ぶまで押せない）。開いても口は 0 回", async ({
@@ -239,14 +239,14 @@ test("K452-UI-012 入力：探す。打ち終わってから一覧の口 listTic
   const d = await openAdd(page);
   await d.getByLabel("チケットを探す", { exact: true }).pressSequentially("保守契約");
   await expect.poll(() => l.searches.length).toBe(1);
-  expect(l.searches[0]!.get("view")).toBe("all");
-  expect(l.searches[0]!.get("q")).toBe("保守契約");
+  await expect.poll(() => l.searches[0]?.get("view")).toBe("all");
+  await expect.poll(() => l.searches[0]?.get("q")).toBe("保守契約");
   const c = candidate(d, "EG-097");
   await expect(c).toBeVisible();
   await expect(c).toContainText("セイコー様 保守契約の見積");
   await expect(c).toContainText("営業");
   await expect(c).toContainText("完了");
-  expect(l.searches.length, "打つたびには呼ばない").toBe(1);
+  await expect.poll(() => l.searches.length, "打つたびには呼ばない").toBe(1);
   await search(d, "移した確認");
   await expect(candidate(d, "EG-099")).toContainText("経理");
   await expect(candidate(d, "EG-099")).not.toContainText("営業");
@@ -318,8 +318,8 @@ test("K452-UI-016 入力：関連でつなぐ（正常）。候補 EG-097 を選
   await candidate(d, "EG-097").click();
   await d.getByRole("button", { name: "つなぐ", exact: true }).click();
   await expect.poll(() => l.adds.length).toBe(1);
-  expect(l.adds[0]!.body).toEqual({ other_ticket_id: EG97.id, kind: "related" });
-  expect(l.adds[0]!.key, "Idempotency-Key").toBeTruthy();
+  await expect.poll(() => l.adds[0]?.body).toEqual({ other_ticket_id: EG97.id, kind: "related" });
+  await expect.poll(() => l.adds[0]?.key, "Idempotency-Key").toBeTruthy();
   await expect(addDialog(page)).toHaveCount(0);
   await expect(toastOf(page, "EG-097 とつなぎました")).toBeVisible();
   await expect(heading3(page, "つながり 3")).toBeVisible();
@@ -328,7 +328,7 @@ test("K452-UI-016 入力：関連でつなぐ（正常）。候補 EG-097 を選
   const reads = l.reads;
   await reloadLinks(page);
   await expect(linkRow(page, "EG-097")).toBeVisible();
-  expect(l.reads).toBeGreaterThan(reads);
+  await expect.poll(() => l.reads).toBeGreaterThan(reads);
 });
 
 test("K452-UI-017 入力：派生元でつなぐ。種類を「派生元」にして EG-097 を選んで「つなぐ」→体の kind は derived_from。新しい行は「派生元」の札で、並びは派生元の 2 つ（EG-110・EG-097）が関連（JD-150）より先（開き直しても同じ並び）", async ({
@@ -341,7 +341,7 @@ test("K452-UI-017 入力：派生元でつなぐ。種類を「派生元」に�
   await candidate(d, "EG-097").click();
   await d.getByRole("button", { name: "つなぐ", exact: true }).click();
   await expect.poll(() => l.adds.length).toBe(1);
-  expect(l.adds[0]!.body).toEqual({ other_ticket_id: EG97.id, kind: "derived_from" });
+  await expect.poll(() => l.adds[0]?.body).toEqual({ other_ticket_id: EG97.id, kind: "derived_from" });
   await expect(linkRow(page, "EG-097")).toContainText("派生元");
   const order = async () => {
     const items = await card(page).getByRole("listitem").allInnerTexts();
@@ -379,7 +379,7 @@ test("K452-UI-018 失敗：つなぐのに口が 409（E-LNK-001 同じチケッ
   l.on.add = () => failed();
   await d.getByRole("button", { name: "つなぐ", exact: true }).click();
   await expect(d.getByRole("alert")).toContainText(msg("E-PAGE-003"));
-  expect(l.adds.length).toBe(7);
+  await expect.poll(() => l.adds.length).toBe(7);
   await expect(candidate(d, "EG-097")).toHaveAttribute("aria-pressed", "true");
   await expect(d.getByRole("radio", { name: /^関連/ })).toBeChecked();
   await expect(d.getByRole("button", { name: "つなぐ", exact: true })).toBeEnabled();
@@ -402,7 +402,7 @@ test("K452-UI-019 操作の揺れ：二度押し。答えを止めた間に「�
   release();
   await expect(addDialog(page)).toHaveCount(0);
   await expect(heading3(page, "つながり 3")).toBeVisible();
-  expect(l.adds.length).toBe(1);
+  await expect.poll(() => l.adds.length).toBe(1);
 });
 
 test("K452-UI-020 入口：子チケットは作る面で作る。「子を足す」を押すと、小窓を出さず口 0 回で /tickets?new=1&parent=<このチケットの id> に移る。「つながりを足す」の小窓のタブ「子チケットを作る」の説明（子チケットは、親の担当・期限を写して作れます。作る面が、このチケットを親にして開きます。）と「子チケットを作る」でも同じ道へ移り、小窓は閉じる", async ({
@@ -483,7 +483,7 @@ test("K452-UI-023 守り（速さ）：「開く」を押したとき、つな�
   });
   const { l } = await openLinks(page);
   await expect.poll(() => seen.filter((x) => x.endsWith("/links")).length).toBe(1);
-  expect(l.reads).toBe(1);
+  await expect.poll(() => l.reads).toBe(1);
   expect(seen.filter((x) => /\/api\/v1\/tickets$/.test(x)).length, "子のために一覧の口を呼ばない").toBe(0);
   const before = seen.length;
   const d = await openAdd(page);
@@ -573,7 +573,7 @@ test("K452-UI-027 入口：作る面で子を作って戻る。「子を足す�
   page,
 }) => {
   const { l } = await openLinks(page);
-  expect(l.reads).toBe(1);
+  await expect.poll(() => l.reads).toBe(1);
   await card(page).getByRole("button", { name: "子を足す", exact: true }).click();
   await page.waitForURL(
     (u) => u.pathname === "/tickets" && u.searchParams.get("new") === "1" && u.searchParams.get("parent") === TICKET,
@@ -582,7 +582,7 @@ test("K452-UI-027 入口：作る面で子を作って戻る。「子を足す�
   await page.goBack();
   await expect(card(page)).toBeVisible();
   await expect(card(page)).toContainText("子 3");
-  expect(l.reads, "戻っただけでは読まない").toBe(1);
+  await expect.poll(() => l.reads, "戻っただけでは読まない").toBe(1);
   await card(page).getByRole("button", { name: "開く", exact: true }).click();
   await expect.poll(() => l.reads).toBe(2);
   await expect(heading3(page, "子チケット 3")).toBeVisible();

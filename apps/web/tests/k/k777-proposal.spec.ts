@@ -155,7 +155,7 @@ test("K777-UI-008 使った後に直した：入れた欄を人が直すと、�
   await chatBox(page).fill("期限を入れた");
   await chatSend(page).click();
   await expect.poll(() => t.says.length).toBe(n + 1);
-  expect(t.says.at(-1)!.body["edited"]).toEqual(["title"]);
+  await expect.poll(() => t.says.at(-1)?.body["edited"]).toEqual(["title"]);
   // 言った後の読み直し（同じ画面）でも、使ったカードは「全部の欄に入りました」のまま（題名は直したので題名の行は「欄に入りました」のまま覚えている）
   await expect(card(page).locator(".k-room-prop-head")).toContainText("全部の欄に入りました");
 });
@@ -169,8 +169,10 @@ test("K777-UI-009 使った直後に言う：案を入れた欄は edited に入
   await chatBox(page).fill("これで足りる？");
   await chatSend(page).click();
   await expect.poll(() => t.says.length).toBe(n + 1);
-  expect(t.says.at(-1)!.body["edited"]).toEqual([]);
-  expect((t.says.at(-1)!.body["draft"] as Record<string, unknown>)["title"]).toBe(P_TITLE);
+  await expect.poll(() => t.says.at(-1)?.body["edited"]).toEqual([]);
+  await expect
+    .poll(() => (t.says.at(-1)?.body["draft"] as Record<string, unknown> | undefined)?.["title"])
+    .toBe(P_TITLE);
 });
 
 test("K777-UI-010 守り：案を使うだけでは口を呼ばない（作る口・言う口 0）・字は HTML にしない", async ({ page }) => {
@@ -179,7 +181,7 @@ test("K777-UI-010 守り：案を使うだけでは口を呼ばない（作る�
   await card(page).getByRole("button", { name: "全部使う", exact: true }).click();
   await expect(titleBox(page)).toHaveValue("<img src=x>の題名");
   await expect(card(page).locator("img")).toHaveCount(0);
-  expect(t.says.length).toBe(n);
+  await expect.poll(() => t.says.length).toBe(n);
   expect(t.create.creates.length).toBe(0);
 });
 

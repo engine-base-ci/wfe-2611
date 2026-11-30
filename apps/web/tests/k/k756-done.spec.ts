@@ -8,6 +8,7 @@ import { DONE_ROWS, jstAt, mockDone, row, SUMMARY } from "./done-mock";
 import { ROOM_HEAD_PAIRS, WIDTHS_ALL, err, msg, openRoom, overflowX, tabs, todayJst } from "./room-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectArrived } from "../_lib/arrive";
 
 const main = (p: Page) => p.locator("#k-main");
 const chips = (p: Page) => p.getByRole("group", { name: "やったことの絞り込み", exact: true });
@@ -109,7 +110,7 @@ test("K756-UI-005 札：「止まった」を押すと kind=stopped で読み直
     "aria-pressed",
     "true",
   );
-  await expect(page).toHaveURL(/[?&]kind=stopped/);
+  await expectArrived(page, /[?&]kind=stopped/);
   await expect(logRows(page)).toHaveCount(1);
   const n = d.queries.length;
   await page.reload();
@@ -129,7 +130,7 @@ test("K756-UI-006 期間：［期間：この 1 週間 ▾］から「この 1 �
   await page.getByRole("menuitem", { name: "この 1 か月", exact: true }).click();
   await expect.poll(() => d.queries.at(-1)?.["from"]).toBe(ymd(29));
   await expect(main(page).getByRole("button", { name: "期間：この 1 か月 ▾", exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/[?&]period=month/);
+  await expectArrived(page, /[?&]period=month/);
   await main(page).getByRole("button", { name: "期間：この 1 か月 ▾", exact: true }).click();
   await page.getByRole("menuitem", { name: "この 3 か月", exact: true }).click();
   await expect.poll(() => d.queries.at(-1)?.["from"]).toBe(ymd(89));
@@ -197,8 +198,8 @@ test("K756-UI-010 守り：書き出しのボタンは無い・書く口 0・本
   await openRoom(page, "/ai/done");
   await expect(logRows(page)).toHaveCount(7);
   await expect(main(page).getByRole("button", { name: /書き出/ })).toHaveCount(0);
-  expect(d.queries.length).toBe(1);
-  expect(d.room.reads.me).toBe(1);
+  await expect.poll(() => d.queries.length).toBe(1);
+  await expect.poll(() => d.room.reads.me).toBe(1);
   expect(d.room.reads.now).toBe(0);
   expect(d.room.reads.growth).toBe(0);
   expect(d.room.writes).toEqual([]);

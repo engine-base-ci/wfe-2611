@@ -156,7 +156,7 @@ test("K412-UI-002 行で受ける：小窓なしで { decision: accept } と冪�
   await expect(passRow(page)).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect.poll(() => h.answers.length).toBe(1);
-  expect(h.answers[0]!.body).toMatchObject({ decision: "accept" });
+  await expect.poll(() => h.answers[0]?.body).toMatchObject({ decision: "accept" });
   expect(h.answers[0]!.key ?? "").not.toBe("");
   await expect(sub(page)).toHaveText("あなたが決めるもの 3 件");
   // 承認待ちには帯が無いので、受けた直後に小さな知らせを 5 秒（D-148.44・answer=3d444fc8d59f）
@@ -189,7 +189,7 @@ test("K412-UI-004 断る（正常）：{ decision: decline, decline_reason } を
   await expect(declineDialog(page)).toHaveCount(0);
   await expect(passRow(page)).toHaveCount(0);
   await expect.poll(() => h.answers.length).toBe(1);
-  expect(h.answers[0]!.body).toMatchObject({ decision: "decline", decline_reason: WHY });
+  await expect.poll(() => h.answers[0]?.body).toMatchObject({ decision: "decline", decline_reason: WHY });
 });
 
 test("K412-UI-005 断る理由が空：送らず、欄の下に「理由を書いてください」・aria-invalid", async ({ page }) => {
@@ -214,7 +214,7 @@ test("K412-UI-006 もう取り消された（別のタブで先に決めた・�
   const reads = r.api.queueReads;
   await passRow(page).getByRole("button", { name: "受ける" }).click();
   await expect(passRow(page)).toHaveCount(0);
-  expect(r.api.queueReads).toBeGreaterThan(reads);
+  await expect.poll(() => r.api.queueReads).toBeGreaterThan(reads);
   await expect(page.getByText(firstSentence(CODE.gone))).toBeVisible();
 });
 
@@ -238,7 +238,7 @@ test("K412-UI-008 行の二度押し：答えを止めた間に 2 回押して�
   await b.click({ force: true });
   release();
   await expect(passRow(page)).toHaveCount(0);
-  expect(h.answers.length).toBe(1);
+  await expect.poll(() => h.answers.length).toBe(1);
 });
 
 test("K412-UI-009 行で送れない（口 500）：行の中の alert に E-PAGE-007 の 1 文目・押し直すと同じ冪等の鍵", async ({
@@ -253,7 +253,7 @@ test("K412-UI-009 行で送れない（口 500）：行の中の alert に E-PAG
   await expect(passRow(page).getByRole("alert")).toContainText(firstSentence("E-PAGE-007"));
   await passRow(page).getByRole("button", { name: "受ける" }).click();
   await expect.poll(() => r.h.answers.length).toBe(2);
-  expect(r.h.answers[1]!.key).toBe(r.h.answers[0]!.key);
+  await expect.poll(() => r.h.answers[1]?.key).toBe(r.h.answers[0]!.key);
 });
 
 test("K412-UI-010 断る小窓で送れない（口 500）：小窓の上の alert に E-PAGE-007 の 1 文目・理由は残る", async ({
@@ -303,7 +303,7 @@ test("K412-UI-012 カードで受ける・断る（幅 375）：受けるで口�
   await card(page, TITLE).getByRole("button", { name: "受ける" }).click();
   await expect(card(page, TITLE)).toHaveCount(0);
   await expect.poll(() => h.answers.length).toBe(1);
-  expect(h.answers[0]!.body).toMatchObject({ decision: "accept" });
+  await expect.poll(() => h.answers[0]?.body).toMatchObject({ decision: "accept" });
   // カードで受けた直後も 5 秒の知らせ（D-148.44）
   await expect(page.getByRole("status").filter({ hasText: "EG-119 の担当者になりました" })).toBeVisible();
   await card(page, "【親】京蟻 v2.1 リリース").getByRole("button", { name: "断る" }).click();
@@ -363,7 +363,7 @@ test("K412-UI-015 帯で受ける：口に 1 回。読み直して「担当者�
   );
   expect(r.h.list[0]!.ticket_scope.name).toBe("営業");
   await expect.poll(() => r.h.answers.length).toBe(1);
-  expect(r.h.answers[0]!.body).toMatchObject({ decision: "accept" });
+  await expect.poll(() => r.h.answers[0]?.body).toMatchObject({ decision: "accept" });
   await expect(page.getByRole("button", { name: "担当者 佐藤 花子（担当者を変える）" })).toBeVisible();
   await expect(page.getByText("担当者になりました")).toHaveCount(1); // 帯だけ（同じ字の小さな知らせを重ねない）
 });
@@ -388,7 +388,7 @@ test("K412-UI-017 帯で断る：断る小窓 → { decision: decline } 1 回・
   await expect(declineDialog(page)).toHaveCount(0);
   await expect(band(page, "頼まれています")).toHaveCount(0);
   await expect.poll(() => h.answers.length).toBe(1);
-  expect(h.answers[0]!.body).toMatchObject({ decision: "decline", decline_reason: WHY });
+  await expect.poll(() => h.answers[0]?.body).toMatchObject({ decision: "decline", decline_reason: WHY });
   await expect(assigneeOf(page)).toContainText("高本 聖斗");
   await expect(assigneeOf(page)).not.toContainText("返事待ち");
 });
@@ -497,7 +497,7 @@ test("K412-UI-025 スマホのカードは全部の種類を描く（幅 375）�
   await expect(group.getByRole("button", { name: "自分が持つ" })).toBeVisible();
   await offer.getByRole("button", { name: "渡す" }).click();
   await expect.poll(() => h.answers.length).toBe(1);
-  expect(h.answers[0]!.body).toMatchObject({ decision: "accept" });
+  await expect.poll(() => h.answers[0]?.body).toMatchObject({ decision: "accept" });
 });
 
 /** 本番をモックの状態にする手順 */

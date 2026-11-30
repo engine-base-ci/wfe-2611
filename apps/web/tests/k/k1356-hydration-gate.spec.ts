@@ -93,7 +93,7 @@ test("K1356-UI-004 Suspense の境目：門が根と境目の 2 つ以上。手�
 }) => {
   await page.goto(SUSPENSE);
   await hydrated(page);
-  expect(await page.locator(GATE).count(), "根と Suspense の境目の門").toBeGreaterThanOrEqual(2);
+  await expect.poll(() => page.locator(GATE).count(), "根と Suspense の境目の門").toBeGreaterThanOrEqual(2);
   await expect(page.locator(`${GATE} ${GATE} button`).first()).toBeEnabled();
   await blockJs(page);
   await page.reload();

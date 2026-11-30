@@ -7,6 +7,7 @@ import { FORBIDDEN, overflowX } from "./f12-mock-kit";
 import { local, mockOps, shellOf, signInOps } from "./ops-mock";
 import { count, mockTemplates, TEMPLATES_A, type TplMock } from "./ops-templates-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectArrived } from "../_lib/arrive";
 
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const pair = (role: string, sel: string, props: string[]): FidelityPair => ({
@@ -69,7 +70,7 @@ test.describe("K-994 中身", () => {
     for (const t of ["31 ／ 46", "48 ／ 48", "v3", "v2", "v1"])
       await expect(page.getByText(t, { exact: true }).first()).toBeVisible();
     await expect(page.locator(".k-page-head h1")).toHaveText("ひな形");
-    expect(count(m, "GET /api/v1/ops/templates")).toBe(1);
+    await expect.poll(() => count(m, "GET /api/v1/ops/templates")).toBe(1);
   });
 
   test("K994-UI-004 操作を開く：ブラウザで操作する・v1.4 ・ 読むだけ・検査 通った・listOperations 1 回", async ({
@@ -80,7 +81,7 @@ test.describe("K-994 中身", () => {
     await expect(page.getByText("ブラウザで操作する", { exact: true })).toBeVisible();
     await expect(page.getByText("v1.4 ・ 読むだけ", { exact: true })).toBeVisible();
     await expect(page.getByText("検査 通った", { exact: true })).toBeVisible();
-    expect(count(m, "GET /api/v1/ops/operations")).toBe(1);
+    await expect.poll(() => count(m, "GET /api/v1/ops/operations")).toBe(1);
   });
 
   test("K994-UI-005 押せない形：足す・上げる・版を見るは aria-disabled・押しても頁も小窓も変わらず書く口が無い（［新しい版］は K-1111 で押せる形になったので外した）", async ({
@@ -98,14 +99,14 @@ test.describe("K-994 中身", () => {
       await b.click({ force: true });
     }
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page).toHaveURL(new RegExp(`${TPL}$`));
+    await expectArrived(page, new RegExp(`${TPL}$`));
     await page.goto(`${local(baseURL)}${OPS}`);
     for (const n of ["操作を上げる", "版を見る"]) {
       const b = btn(page, n);
       await expect(b).toHaveAttribute("aria-disabled", "true");
       await b.click({ force: true });
     }
-    await expect(page).toHaveURL(new RegExp(`${OPS}$`));
+    await expectArrived(page, new RegExp(`${OPS}$`));
     expect(m.calls.filter((c) => !c.startsWith("GET"))).toEqual([]);
   });
 

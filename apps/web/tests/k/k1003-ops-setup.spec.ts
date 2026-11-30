@@ -154,9 +154,9 @@ test.describe("K-1003 パスキーを付ける画面", () => {
     await openSetup(page, local(baseURL));
     await press(page);
     await expect(page.getByText(TXT.done, { exact: true })).toBeVisible();
-    expect(m.setupBodies).toEqual([{ token: TOKEN, name: MY_NAME }]);
-    expect(m.regAuth).toEqual(["Bearer tok-setup", "Bearer tok-setup"]);
-    expect(m.calls.filter((c) => c === "POST /api/v1/auth/sign-out").length).toBe(1);
+    await expect.poll(() => m.setupBodies).toEqual([{ token: TOKEN, name: MY_NAME }]);
+    await expect.poll(() => m.regAuth).toEqual(["Bearer tok-setup", "Bearer tok-setup"]);
+    await expect.poll(() => m.calls.filter((c) => c === "POST /api/v1/auth/sign-out").length).toBe(1);
     await page.getByRole("link", { name: TXT.toLogin, exact: true }).click();
     await page.waitForURL(/\/ops\/login$/);
   });
@@ -231,7 +231,7 @@ test.describe("K-1003 パスキーを付ける画面", () => {
     await expect(alertOf(page)).toHaveText(TXT.failed);
     await press(page);
     await expect(page.getByText(TXT.done, { exact: true })).toBeVisible();
-    expect(m.setupBodies.length).toBe(1);
+    await expect.poll(() => m.setupBodies.length).toBe(1);
   });
 
   test("K1003-UI-008 リンクの口に届かない（網が切れた）：つながらなかった文（入れ物の字）。ボタンは押せる", async ({
@@ -260,7 +260,7 @@ test.describe("K-1003 パスキーを付ける画面", () => {
     expect(m.calls).toEqual([]);
     await press(page);
     await expect(page.getByText(TXT.done, { exact: true })).toBeVisible();
-    expect(m.setupBodies).toEqual([{ token: TOKEN, name: MY_NAME }]);
+    await expect.poll(() => m.setupBodies).toEqual([{ token: TOKEN, name: MY_NAME }]);
   });
 
   test("K1003-UI-009 二度押し：リンクの口は 1 回だけ（押している間はボタンを押せない）", async ({ page, baseURL }) => {
@@ -275,7 +275,7 @@ test.describe("K-1003 パスキーを付ける画面", () => {
       el.click();
     });
     await expect(page.getByText(TXT.done, { exact: true })).toBeVisible();
-    expect(m.setupBodies.length).toBe(1);
+    await expect.poll(() => m.setupBodies.length).toBe(1);
   });
 
   test("K1003-UI-013 リンクの口が 429（上限）・503 E-PAGE-003（セッションを作れない）・422（画面の確かめをすり抜けた形）：どれもつながらなかった文（role alert）・付ける口は呼ばない・ボタンは押せる", async ({
@@ -295,7 +295,7 @@ test.describe("K-1003 パスキーを付ける画面", () => {
       await expect(alertOf(page)).toHaveText(TXT.network);
       await expect(page.getByRole("button", { name: TXT.button, exact: true })).toBeEnabled();
     }
-    expect(m.setupBodies.length).toBe(3);
+    await expect.poll(() => m.setupBodies.length).toBe(3);
     expect(m.regAuth).toEqual([]);
   });
 
