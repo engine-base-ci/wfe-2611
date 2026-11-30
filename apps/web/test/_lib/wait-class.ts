@@ -17,7 +17,21 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
+/** 木の根：この道具の置き場から上へたどり、apps/web/tests を持つ所（写しを .ticket-flow/out などに置いても同じ木を読む）。
+ *  見つからなければ今の作業の場所から上へたどる */
+function findRoot(): string {
+  for (const start of [dirname(fileURLToPath(import.meta.url)), process.cwd()]) {
+    let d = start;
+    for (;;) {
+      if (existsSync(join(d, "apps", "web", "tests"))) return d;
+      const up = dirname(d);
+      if (up === d) break;
+      d = up;
+    }
+  }
+  throw new Error("wait-class：apps/web/tests を持つ木の根が見つからない");
+}
+export const ROOT = findRoot();
 export const TESTS = join(ROOT, "apps", "web", "tests");
 export const APP_DIRS = ["features", "app", "components", "lib"].map((d) => join(ROOT, "apps", "web", d));
 
@@ -237,65 +251,112 @@ const MUTATE =
   /(?<![\w$.])((?:[\w$]+[!?]?\.)*)([\w$]+)(?:\[[^\]\n]*\])*\s*(?:\.(?:push|unshift)\(|\+\+|--|[-+*]=|=(?![=>]))/g;
 const KEYWORD = /^(?:null|undefined|true|false|this|void|typeof|new|await|return|if|else|of|in)$/;
 const IMPORT_FROM = /\bfrom\s*["'](\.{1,2}\/[^"']+)["']/g;
+/** 引数の並び（かっこの入れ子 3 段まで）。`def: () => Reply` のように引数の中にかっこがあっても閉じまで取る */
+const PARAMS = String.raw`\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)`;
+/** 作り物の口の記録でない返り：画面の中で読む（page.evaluate・画面の字や値を読む locator の関数）・ブラウザの置き場（localStorage）・DB の問い合わせ */
+const FOREIGN =
+  /\.(?:evaluate|evaluateAll|evaluateHandle|\$eval|\$\$eval|textContent|innerText|innerHTML|inputValue|getAttribute|allInnerTexts|allTextContents|boundingBox)\(|\b(?:localStorage|sessionStorage)\b|\.query\(/;
+const TEST_HEAD = /(?<![\w$.])(?:test|it)(?:\.(?:only|skip|fixme|fail|serial))?\(\s*["'`]|\b(?:beforeEach|beforeAll)\(/;
 
-/** text の中の [開き, 閉じ] の範囲（字の中は数えない） */
-function spanOf(code: string, open: number): string {
-  const close = closeOf(code, open);
-  return code.slice(open, close < 0 ? undefined : close + 1);
-}
-
-/** 関数の定義：名前 → 本体（const の矢印・function・物の鍵の矢印・物の中の関数） */
-function functionsOf(code: string): Map<string, string> {
-  const out = new Map<string, string>();
-  const bodyAt = (i: number): string => {
+type Fn = { key: string; body: string; from: number; to: number };
+/** 関数の定義（const の矢印・function・物の鍵の矢印・物の中の関数）。鍵は名前（物の鍵・物の中の関数は .名前）と本体の位置 */
+function functionsOf(code: string): Fn[] {
+  const out: Fn[] = [];
+  const seen = new Set<string>();
+  const bodyAt = (i: number): { from: number; to: number } => {
     while (/\s/.test(code[i] ?? "")) i++;
-    if (code[i] === "{") {
-      const end = closeAt(code, i, "{", "}");
-      return code.slice(i, end < 0 ? undefined : end + 1);
+    if (code[i] === "{" || code[i] === "(") {
+      const end = closeAt(code, i, code[i]!, code[i] === "{" ? "}" : ")");
+      return { from: i, to: end < 0 ? code.length : end + 1 };
     }
-    if (code[i] === "(") return spanOf(code, i);
     const stop = code.slice(i).search(/;\s*\n|,\s*\n|\n\s*\n|\n\s*[}\]]/);
-    return code.slice(i, stop < 0 ? undefined : i + stop);
+    return { from: i, to: stop < 0 ? code.length : i + stop };
   };
-  const heads = [
-    /(?<![\w$.])(?:const|let)\s+([\w$]+)\s*(?::[^=\n]+)?=\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*(?::[^=\n]*?)?=>/g,
-    /(?<![\w$.])function\s*\*?\s*([\w$]+)\s*(?:<[^>]*>)?\([^)]*\)[^{;]*(?=\{)/g,
-    /(?<=[{,]\s*)([\w$]+)\s*:\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*(?::[^=\n]*?)?=>/g,
-    /(?<=[{,;]\s*)(?:async\s+)?(?!(?:if|for|while|switch|catch|function|return)\b)([\w$]+)\s*\([^)]*\)\s*(?::[^{;\n]+)?(?=\{)/g,
+  const heads: [RegExp, boolean][] = [
+    [
+      new RegExp(
+        String.raw`(?<![\w$.])(?:const|let)\s+([\w$]+)\s*(?::[^=\n]+)?=\s*(?:async\s*)?(?:${PARAMS}|[\w$]+)\s*(?::[^=\n]*?)?=>`,
+        "g",
+      ),
+      false,
+    ],
+    [new RegExp(String.raw`(?<![\w$.])function\s*\*?\s*([\w$]+)\s*(?:<[^>]*>)?${PARAMS}[^{;]*(?=\{)`, "g"), false],
+    [
+      new RegExp(String.raw`(?<=[{,]\s*)([\w$]+)\s*:\s*(?:async\s*)?(?:${PARAMS}|[\w$]+)\s*(?::[^=\n]*?)?=>`, "g"),
+      true,
+    ],
+    [
+      new RegExp(
+        String.raw`(?<=[{,;]\s*)(?:async\s+)?(?!(?:if|for|while|switch|catch|function|return)\b)([\w$]+)\s*${PARAMS}\s*(?::[^{;\n]+)?(?=\{)`,
+        "g",
+      ),
+      true,
+    ],
   ];
-  heads.forEach((rx, k) => {
+  for (const [rx, member] of heads)
     for (const m of code.matchAll(rx)) {
-      const key = k >= 2 ? `.${m[1]!}` : m[1]!; // 物の鍵・物の中の関数は .名前 で呼ぶ
-      if (!out.has(key)) out.set(key, bodyAt(m.index! + m[0].length));
+      const key = member ? `.${m[1]!}` : m[1]!;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const b = bodyAt(m.index! + m[0].length);
+      out.push({ key, body: code.slice(b.from, b.to), from: b.from, to: b.to });
     }
-  });
   return out;
 }
 
-/** 手当ての中で変わる名前：route( の引数の中と、引数に渡した（呼んだ）同じファイルの関数の本体。手当ての中で宣言した名前は外す */
-function mutatedInRoutes(code: string, counters: Set<string>): Set<string> {
+/** 字 s の中で呼ばれる・渡される同じファイルの関数（名前だけの関数） */
+const namedIn = (s: string, fns: Fn[]): Fn[] =>
+  fns.filter(
+    (f) => !f.key.startsWith(".") && new RegExp(`(?<![\\w$.])${f.key.replace(/\$/g, "\\$")}(?![\\w$])`).test(s),
+  );
+
+/** 口を作り物にする所の字の範囲：route( の引数と、口を作り物にする関数の呼びの引数（afterWrite などの手当てに渡す関数）と、
+ *  そこで呼ぶ・渡す同じファイルの関数の本体（答えを組む関数・3 段まで）。ここの中の文は記録を書く側で、読みではない */
+function handlerSpans(code: string, fns: Fn[], setups: Set<string>): [number, number][] {
+  const spans: [number, number][] = [];
+  const add = (open: number) => {
+    const close = closeOf(code, open);
+    spans.push([open, close < 0 ? code.length : close + 1]);
+  };
+  for (const m of code.matchAll(/\.route\(/g)) add(m.index! + m[0].length - 1);
+  for (const n of setups)
+    if (!n.startsWith("."))
+      for (const m of code.matchAll(new RegExp(`(?<![\\w$.]|function\\s)${n.replace(/\$/g, "\\$")}\\s*\\(`, "g"))) {
+        const open = m.index! + m[0].length - 1;
+        if (!fns.some((f) => f.key === n && open >= f.from - 200 && open < f.from)) add(open); // 定義の頭の引数は外す
+      }
+  const done = new Set<string>();
+  for (let round = 0; round < 3; round++)
+    for (const [a, b] of [...spans])
+      for (const f of namedIn(code.slice(a, b), fns))
+        if (!done.has(f.key)) {
+          done.add(f.key);
+          spans.push([f.from, f.to]);
+        }
+  return spans;
+}
+
+/** 手当ての中で変わる名前（物の中の名前は .名前・名前だけの記録は bare のときだけ）。手当ての中で作った物に書く名前は外す */
+function mutatedInRoutes(code: string, counters: Set<string>, bare: boolean): Set<string> {
   const fns = functionsOf(code);
   const out = new Set<string>();
   for (const m of code.matchAll(/\.route\(/g)) {
-    const args = spanOf(code, m.index! + m[0].length - 1);
-    const regions = [args];
-    for (const c of args.matchAll(/(?<![\w$.])([\w$]+)\s*(?:\(|[,)])/g)) {
-      const b = fns.get(c[1]!);
-      if (b) regions.push(b);
-    }
-    for (const r of regions) {
+    const open = m.index! + m[0].length - 1;
+    const close = closeOf(code, open);
+    const args = code.slice(open, close < 0 ? undefined : close + 1);
+    for (const r of [args, ...namedIn(args, fns).map((f) => f.body)]) {
       const local = new Set(
         [...r.matchAll(/(?<![\w$.])(?:const|let|var)\s+(?:([\w$]+)|\{([^}]*)\}|\[([^\]]*)\])/g)].flatMap((d) =>
           (d[1] ?? d[2] ?? d[3] ?? "").split(/[,:\s]+/).filter((x) => /^[\w$]+$/.test(x)),
         ),
       );
-      for (const p of r.matchAll(/\(([^()]*)\)\s*(?::[^=\n]*?)?=>/g))
-        for (const x of p[1]!.split(/[,:\s]+/)) if (/^[\w$]+$/.test(x)) local.add(x);
+      for (const p of r.matchAll(new RegExp(String.raw`(${PARAMS})\s*(?::[^=\n]*?)?=>`, "g")))
+        for (const x of p[1]!.slice(1, -1).split(/[,:\s()]+/)) if (/^[\w$]+$/.test(x)) local.add(x);
       for (const x of r.matchAll(MUTATE)) {
         const root = x[1] ? /^[\w$]+/.exec(x[1])![0] : x[2]!;
-        const before = r.slice(Math.max(0, x.index! - 6), x.index!);
-        if (/(?:const|let|var)\s+$/.test(before)) continue;
-        if (local.has(root) || KEYWORD.test(x[2]!) || /^[A-Z]/.test(x[2]!)) continue; // 手当ての中で作った物を書くのは記録でない
+        if (/(?:const|let|var)\s+$/.test(r.slice(Math.max(0, x.index! - 6), x.index!))) continue;
+        if (local.has(root) || KEYWORD.test(x[2]!) || /^[A-Z]/.test(x[2]!)) continue;
+        if (!x[1] && !bare) continue; // 名前だけの記録（閉じた変数）は、そのファイルの中でだけ読める
         out.add(x[1] ? `.${x[2]!}` : x[2]!);
         if (/(?:\+\+|--|[-+*]=)\s*$/.test(x[0]!)) counters.add(x[2]!);
       }
@@ -304,10 +365,11 @@ function mutatedInRoutes(code: string, counters: Set<string>): Set<string> {
   return out;
 }
 
-/** 試験のファイルと、import をたどった apps/web の中の .ts の字（注釈を落とした物） */
+/** 試験のファイルと、import をたどった apps/web の中の .ts の字（注釈を落とした物・1 つ目が試験のファイル） */
 export function sourcesOf(file: string, first?: string): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
+  const web = join(ROOT, "apps", "web");
   const visit = (p: string, text?: string) => {
     if (seen.has(p)) return;
     seen.add(p);
@@ -321,7 +383,7 @@ export function sourcesOf(file: string, first?: string): string[] {
     for (const m of code.matchAll(IMPORT_FROM)) {
       const base = join(dirname(p), m[1]!);
       for (const c of [base, `${base}.ts`, join(base, "index.ts")])
-        if (c.startsWith(join(ROOT, "apps", "web")) && existsSync(c) && statSync(c).isFile()) {
+        if (c.startsWith(web) && existsSync(c) && statSync(c).isFile()) {
           visit(c);
           break;
         }
@@ -331,60 +393,78 @@ export function sourcesOf(file: string, first?: string): string[] {
   return out;
 }
 
-/** 記録の名前と、記録を読む関数の名前（import をたどった木から、その場で拾う） */
-export function recordNames(codes: string[]): {
+export type Names = {
   records: Set<string>;
   readers: Set<string>;
   counts: Set<string>;
   setups: Set<string>;
-} {
+  foreign: Set<string>;
+};
+/** 記録の名前・記録を読む関数・数を返す読む関数・口を作り物にする関数・記録でない返りの関数（import をたどった木から、その場で拾う）。
+ *  codes の 1 つ目は試験のファイル（名前だけの記録はそこからだけ拾う） */
+export function recordNames(codes: string[]): Names {
   const records = new Set<string>();
   const counters = new Set<string>();
-  for (const c of codes) for (const n of mutatedInRoutes(c, counters)) records.add(n);
-  const fns = codes.flatMap((c) => [...functionsOf(c)]);
-  // 口を作り物にする関数（本体が .route( を呼ぶか、そういう関数を呼ぶ）は読む関数にしない
+  codes.forEach((c, i) => {
+    for (const n of mutatedInRoutes(c, counters, i === 0)) records.add(n);
+  });
+  const fns = codes.flatMap((c) => functionsOf(c));
+  const calls = (body: string, set: Set<string>) =>
+    [...set].some((x) => !x.startsWith(".") && new RegExp(`(?<![\\w$.])${x.replace(/\$/g, "\\$")}\\s*\\(`).test(body));
   const setups = new Set<string>();
+  const foreign = new Set<string>();
   for (let round = 0; round < 3; round++)
-    for (const [n, body] of fns)
-      if (
-        !setups.has(n) &&
-        (/\.route\(/.test(body) ||
-          [...setups].some((x) => new RegExp(`(?<![\\w$.])${x.replace(/\$/g, "\\$")}\\(`).test(body)))
-      )
-        setups.add(n);
-  const readers = new Set<string>();
-  for (let round = 0; round < 3; round++)
-    for (const [n, body] of fns) {
-      if (readers.has(n) || records.has(n) || setups.has(n)) continue;
-      if ([...body.matchAll(MUTATE)].some((x) => records.has(x[1] ? `.${x[2]!}` : x[2]!))) continue; // 記録を書く・作る関数は読む関数にしない
-      if (readsIn(body, records, readers, true)) readers.add(n);
+    for (const f of fns) {
+      if (!setups.has(f.key) && (/\.route\(/.test(f.body) || calls(f.body, setups))) setups.add(f.key);
+      if (!foreign.has(f.key) && !setups.has(f.key) && (FOREIGN.test(f.body) || calls(f.body, foreign)))
+        foreign.add(f.key);
     }
-  /** 数を返す読む関数（本体が .length で終わる・名前が count / Count で終わる）：その呼びを名前に入れるのは数の基準 */
+  const readers = new Set<string>();
+  const none: Set<string> = new Set();
+  for (let round = 0; round < 3; round++)
+    for (const f of fns) {
+      if (readers.has(f.key) || records.has(f.key) || setups.has(f.key) || foreign.has(f.key)) continue;
+      if ([...f.body.matchAll(MUTATE)].some((x) => records.has(x[1] ? `.${x[2]!}` : x[2]!))) continue; // 記録を書く・作る関数は読む関数にしない
+      if (readsIn(f.body, { records, readers, foreignRoots: none }, true)) readers.add(f.key);
+    }
+  /** 数を返す読む関数（名前が count / Count で終わる・本体が .length で終わる）と、足す数の名前：名前に入れるのは数の基準 */
   const counts = new Set(
     fns
       .filter(
-        ([n, b]) => readers.has(n) && (/(?:count|Count)$/.test(n) || /\.length\s*;?\s*\}?\s*\)?\s*$/.test(b.trim())),
+        (f) =>
+          readers.has(f.key) && (/(?:count|Count)$/.test(f.key) || /\.length\s*;?\s*\}?\s*\)?\s*$/.test(f.body.trim())),
       )
-      .map(([n]) => n.replace(/^\./, "")),
+      .map((f) => f.key.replace(/^\./, "")),
   );
-  for (const n of counters) counts.add(n.replace(/^\./, ""));
-  return { records, readers, counts, setups };
+  for (const n of counters) counts.add(n);
+  return { records, readers, counts, setups, foreign };
 }
 
-/** 字 t（字の中は落とす）が記録を読むか：記録の名前（.name か名前だけ・鍵 name: は外す）・読む関数の呼び。
- *  noWrite なら書きの所（push・代入）は読みにしない */
-function readsIn(t: string, records: Set<string>, readers: Set<string>, noWrite = false): boolean {
+type Ctx = { records: Set<string>; readers: Set<string>; foreignRoots: Set<string>; foreignFns?: Set<string> };
+/** 字 t（字の中は落とす）が記録を読むか：記録の名前（.名前・名前だけ・鍵 name: は外す）・読む関数の呼び。
+ *  記録でない返りを入れた名前（foreignRoots）の下の .名前 は読みにしない。noWrite なら書きの所（push・代入）は読みにしない */
+function readsIn(t: string, c: Ctx, noWrite = false): boolean {
   const s = bare(t);
   for (const m of s.matchAll(/(?<![\w$])([\w$]+)(?![\w$])/g)) {
     const n = m[1]!;
+    const head = s.slice(0, m.index);
     const after = s.slice(m.index! + n.length);
-    const dot = /\.\s*$/.test(s.slice(0, m.index));
-    // 画面の要素の数え（locator・getBy… の .count() など）は記録の読みにしない
+    const dot = /\.\s*$/.test(head);
+    const root = dot ? /([\w$]+)(?:[!?]?\.[\w$]+|\[[^\]]*\]|!|\([^()]*\))*[!?]?\.\s*$/.exec(head)?.[1] : undefined;
+    if (root && c.foreignRoots.has(root)) continue;
+    // 記録でない返りの関数の呼びの直ぐ後の .名前（(await sent(page)).calls・copyOf(page).doc）も読みにしない
+    const called = dot && /([\w$]+)\s*\([^()]*\)\s*\)?\s*[!?]?\.\s*$/.exec(head)?.[1];
+    if (
+      called &&
+      (c.foreignFns?.has(called) ||
+        /^(?:evaluate|evaluateAll|textContent|innerText|inputValue|getAttribute)$/.test(called))
+    )
+      continue;
     const onScreen =
       dot && /(?:\.locator\(|\.getBy\w+\(|\bpage\.)[^;]*$/.test(s.slice(Math.max(0, m.index! - 160), m.index));
-    if (!onScreen && readers.has(dot ? `.${n}` : n) && /^\s*\(/.test(after)) return true;
-    if (!records.has(dot ? `.${n}` : n)) continue; // 名前だけの記録は名前だけで、物の中の記録は .名前 で読む
-    if (/^\s*:(?!:)/.test(after) && !/\?\s*$/.test(s.slice(0, m.index))) continue;
+    if (!onScreen && c.readers.has(dot ? `.${n}` : n) && /^\s*\(/.test(after)) return true;
+    if (!c.records.has(dot ? `.${n}` : n)) continue;
+    if (/^\s*:(?!:)/.test(after) && !/\?\s*$/.test(head)) continue;
     if (noWrite && /^(?:\[[^\]\n]*\])*\s*(?:\.(?:push|unshift)\(|\+\+|--|[-+*]?=(?![=>]))/.test(after)) continue;
     if (/^\s*\(/.test(after)) continue;
     return true;
@@ -394,10 +474,40 @@ function readsIn(t: string, records: Set<string>, readers: Set<string>, noWrite 
 
 /** ① の決まりに当たる文の行（上の注）。file を渡すと import をたどって記録の名前を拾う（渡さなければ text の中だけ） */
 export function readNow(text: string, file?: string): number[] {
-  const { records, readers, counts, setups } = recordNames(file ? sourcesOf(file, text) : [stripComments(text)]);
-  const reads = (t: string) => readsIn(t, records, readers);
   const code = stripComments(text);
-  const st = statementsWithEnd(text);
+  const sources = file ? sourcesOf(file, text) : [code];
+  const names = recordNames(sources);
+  const fns = functionsOf(code);
+  const lineAt = (i: number) => code.slice(0, i).split("\n").length;
+  // 手当ての中の文と、poll の塊の中の文は数えない（書く側・待つ側）
+  const skip = new Set<number>();
+  for (const [a, b] of handlerSpans(code, fns, names.setups)) for (let l = lineAt(a); l <= lineAt(b); l++) skip.add(l);
+  for (const m of code.matchAll(/(?<![\w$.])expect\s*\.poll\(/g)) {
+    const open = m.index! + m[0].length - 1;
+    const close = closeOf(code, open);
+    for (let l = lineAt(open) + 1; l <= lineAt(close < 0 ? code.length : close); l++) skip.add(l);
+  }
+  const st = statementsWithEnd(text).filter((s) => !skip.has(s.line));
+  // 記録でない返り（page.evaluate・localStorage・DB の問い合わせ・それを使う関数）を入れた名前
+  const foreignRoots = new Set<string>();
+  for (const s of st) {
+    const a = ALIAS.exec(s.text);
+    if (!a) continue;
+    const b = bare(a[2]!)
+      .replace(/\s+/g, " ")
+      .replace(/^\(?(?:await )?/, "");
+    const head = /^(?:[\w$]+[!?]?\.)*([\w$]+)\s*(?:<[^()]*>)?\(/.exec(b);
+    if (
+      head &&
+      (/^(?:evaluate|evaluateAll|evaluateHandle|\$eval|\$\$eval|textContent|innerText|innerHTML|inputValue|getAttribute|allInnerTexts|allTextContents|boundingBox)$/.test(
+        head[1]!,
+      ) ||
+        names.foreign.has(head[1]!))
+    )
+      for (const x of a[1]!.matchAll(/[\w$]+/g)) foreignRoots.add(x[0]);
+  }
+  const ctx: Ctx = { records: names.records, readers: names.readers, foreignRoots, foreignFns: names.foreign };
+  const reads = (t: string) => readsIn(t, ctx);
   const lines = code.split("\n");
   /** 文 s の i 番目の expect( が在る行 */
   const lineOf = (s: St, i: number): number => {
@@ -409,19 +519,24 @@ export function readNow(text: string, file?: string): number[] {
     return s.line;
   };
   const bad = new Set<number>();
+  /** 記録を入れた名前（試験の始まりで空にする）→ 文の行。後の expect が 1 件以上・中身でその名前を読めば、名前に入れた文を数える */
+  let held = new Map<string, number>();
   st.forEach((s) => {
+    if (TEST_HEAD.test(s.text)) held = new Map();
     const a = ALIAS.exec(s.text);
     if (a && !/(?<![\w$.])expect(?:\.soft)?\(/.test(a[2]!)) {
       const rhs = a[2]!.trim();
-      if (FN_RHS.test(bare(rhs))) return;
       const b = bare(rhs).replace(/\s+/g, " ");
+      if (FN_RHS.test(b)) return;
       const call = /^(?:await )?(?:[\w$]+[!?]?\.)*([\w$]+)\((.*)\)$/.exec(b);
       const base =
         /\.length(?: \?\? 0)?$/.test(b) ||
-        [...counts].some((n) => new RegExp(`(?:^|\\.)${n.replace(/\$/g, "\\$")}(?: \\?\\? 0)?$`).test(b)) ||
-        (!!call && counts.has(call[1]!) && closeOf(b, b.indexOf(`${call[1]!}(`) + call[1]!.length) === b.length - 1);
-      const made = /^\{/.test(b) || (!!call && (setups.has(call[1]!) || setups.has(`.${call[1]!}`))); // 物を組む・口を作り物にする呼びは読みでない
-      if (reads(rhs) && !base && !made) bad.add(s.line);
+        [...names.counts].some((n) => new RegExp(`(?:^|\\.)${n.replace(/\$/g, "\\$")}(?: \\?\\? 0)?$`).test(b)) ||
+        (!!call &&
+          names.counts.has(call[1]!) &&
+          closeOf(b, b.indexOf(`${call[1]!}(`) + call[1]!.length) === b.length - 1);
+      const made = /^\{/.test(b) || (!!call && (names.setups.has(call[1]!) || names.setups.has(`.${call[1]!}`)));
+      if (reads(rhs) && !base && !made) for (const x of a[1]!.matchAll(/[\w$]+/g)) held.set(x[0], s.line);
       return;
     }
     [...s.text.matchAll(EXPECT_START)].forEach((m, i) => {
@@ -429,9 +544,13 @@ export function readNow(text: string, file?: string): number[] {
       const close = closeOf(s.text, open);
       if (close < 0) return;
       const arg = firstArg(s.text, open, close);
-      if (/^async\b/.test(arg) || !reads(arg)) return;
-      if (!wantsSome(arg, s.text.slice(close + 1))) return;
-      bad.add(lineOf(s, i));
+      if (/^async\b/.test(arg)) return;
+      const tail = s.text.slice(close + 1);
+      if (!wantsSome(arg, tail)) return;
+      if (reads(arg)) bad.add(lineOf(s, i));
+      const word = bare(arg);
+      for (const [n, l] of held)
+        if (new RegExp(`(?<![\\w$.])${n.replace(/\$/g, "\\$")}(?![\\w$])`).test(word)) bad.add(l);
     });
   });
   return [...bad].sort((x, y) => x - y);

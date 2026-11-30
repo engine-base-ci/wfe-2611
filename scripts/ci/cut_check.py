@@ -257,6 +257,9 @@ def wait(files: list[str]) -> int:
     if not specs:
         return 0
     lib = (root / "apps/web/test/_lib/wait-class.ts").resolve()
+    if not lib.is_file():   # K-1379 が入っていない段の枝の木：見ずに通す（cut.scope_cmd は段をまたいで 1 つ）
+        print("cut_check.py wait：apps/web/test/_lib/wait-class.ts が無い木なので、類 ① の決まりは見ない", file=sys.stderr)
+        return 0
     r = subprocess.run([node_bin(), "--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", WAIT_JS,
                         str(lib), *[str(root / f) for f in specs]], capture_output=True, text=True)
     if r.returncode == 0:

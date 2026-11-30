@@ -28,6 +28,7 @@ const specs = allSpecs();
  *  count は数を返す読む関数、saves は記録を返す読む関数。手当ての中で作った物（row）に書くのは記録でない */
 const PRE = [
   "const mk = { calls: [] as { op: string }[], bodies: { create: [] as unknown[] }, reads: 0 };",
+  "const box = { items: [] as unknown[] };",
   "const count = (m: typeof mk, op: string) => m.calls.filter((c) => c.op === op).length;",
   'const saves = (m: typeof mk) => m.calls.filter((c) => c.op === "save");',
   "let last: unknown = null;",
@@ -163,7 +164,7 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
     ]);
   });
 
-  it("K1379-WT-006 本物の木：記録の名前を木から拾える（spec と import をたどった .ts の route の手当てから）。記録を拾えた spec 200 本以上・読む関数を拾えた spec 100 本以上・import の先から記録を拾えた spec 150 本以上（何も拾わずに緑にしない）", () => {
+  it("K1379-WT-006 本物の木：記録の名前を木から拾える（spec と import をたどった .ts の route の手当てから）。記録を拾えた spec 200 本以上・読む関数を拾えた spec 70 本以上・import の先から記録を拾えた spec 150 本以上（何も拾わずに緑にしない）", () => {
     let rec = 0;
     let readers = 0;
     let viaImport = 0;
@@ -175,11 +176,11 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       if (all.records.size > own.records.size) viaImport++;
     }
     expect(rec, "記録を拾えた spec").toBeGreaterThanOrEqual(200);
-    expect(readers, "読む関数を拾えた spec").toBeGreaterThanOrEqual(100);
+    expect(readers, "読む関数を拾えた spec").toBeGreaterThanOrEqual(70);
     expect(viaImport, "import の先（作り物の口の道具）から記録を拾えた spec").toBeGreaterThanOrEqual(150);
   });
 
-  it("K1379-WT-007 作りもの：記録の読みの赤（直の読み・包み・中身・! と ?.・名前だけの記録・読む関数・poll で 1 件を待った後の中身・押した後・toPass の塊の中・waitForResponse の直後・別名の文・poll の塊の中の別名）と緑（0 件・空・not・poll・下限 0・無いこと・基準の数・数の読む関数の基準・物を組む文・注釈の中）", () => {
+  it("K1379-WT-007 作りもの：記録の読みの赤（直の読み・包み・中身・! と ?.・名前だけの記録・読む関数・poll で 1 件を待った後の中身・押した後・toPass の塊の中・waitForResponse の直後・名前に入れて後で 1 件以上・中身で読む文・引数にかっこのある矢印関数の本体で書く記録）と緑（0 件・空・not・poll・下限 0・無いこと・基準の数・数の読む関数の基準・物を組む文・注釈の中・名前に入れただけ・後の比べが not と無いことだけ・poll の塊の中の別名）", () => {
     const red = [
       'expect(mk.calls.filter((c) => c.op === "resume")).toEqual([{ op: "resume" }]);',
       "expect(mk.calls).toHaveLength(1);",
@@ -194,9 +195,10 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       'await page.getByRole("button").click();\n  expect(mk.calls.some((c) => c.op === "x")).toBe(true);',
       "await expect(async () => {\n    expect(mk.calls).toHaveLength(1);\n  }).toPass();",
       'await page.waitForResponse((r) => r.url().endsWith("/x"));\n  expect(mk.calls).toHaveLength(1);',
-      'const c = mk.calls.find((x) => x.op === "move")!;',
-      "const sent = mk.bodies.create[1];",
-      'await expect.poll(() => {\n    const b = mk.calls[0];\n    return b?.op;\n  }).toBe("x");',
+      'const c = mk.calls.find((x) => x.op === "move")!;\n  expect(c.op).toBe("move");',
+      "const sent = mk.bodies.create[1];\n  expect(sent).toEqual({ a: 1 });",
+      // 引数の中にかっこがある矢印関数（def: () => R）の本体で書く記録も拾う
+      'const answer = async (route: Route, def: () => unknown) => {\n    box.items.push(def());\n    await route.fulfill({});\n  };\n  await page.route("**/y", (r) => answer(r, () => 1));\n  expect(box.items).toHaveLength(1);',
     ];
     const green = [
       "expect(mk.calls).toHaveLength(0);",
@@ -213,12 +215,16 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       'const k = count(mk, "x");',
       "const state = { calls: [] as string[] };",
       "// expect(mk.calls).toHaveLength(1);",
+      // 名前に入れただけ・後の比べが not と無いことだけ・poll の塊の中の別名
+      'const c = mk.calls.find((x) => x.op === "move")!;',
+      'const c = mk.calls.find((x) => x.op === "y");\n  expect(c).toBeUndefined();\n  expect(c?.op).not.toBe("y");',
+      'await expect.poll(() => {\n    const b = mk.calls[0];\n    return b?.op;\n  }).toBe("x");',
     ];
     for (const s of red) expect(readNow(inTest(s)), s).toHaveLength(1);
     for (const s of green) expect(readNow(inTest(s)), s).toEqual([]);
   });
 
-  it("K1379-WT-008 作りもの：場所を問わない（見えた直後・{ timeout } つきの見えた後・toHaveText・toContainText・toHaveCount(0) の後・押した後のどれでも）。記録でない物（手当ての中で作った物に書いた名前・route の外でだけ変わる物・同じ名前の別の物・画面の要素の数え・字の中）は読みにしない。行は expect の字の行", () => {
+  it("K1379-WT-008 作りもの：場所を問わない（見えた直後・{ timeout } つきの見えた後・toHaveText・toContainText・toHaveCount(0) の後・押した後のどれでも）。記録でない物（手当ての中で作った物に書いた名前・route の外でだけ変わる物・同じ名前の別の物・画面の要素の数え・字の中・手当ての中の文・手当てに渡す関数の中の文・page.evaluate と localStorage と画面の字を読む関数の返り）は読みにしない。行は expect の字の行", () => {
     const after = [
       'await expect(page.getByText("x")).toBeVisible();',
       'await expect(page.getByText("x")).toBeVisible({ timeout: 15_000 });',
@@ -245,13 +251,20 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       'expect(await page.locator(".row").count()).toBe(1);',
       'expect(text).toContain("calls");',
       "expect(mk.calls.length).toBe(0);",
+      // 手当ての中の文（答えを組む側）・口を作り物にする関数に渡す手当て（afterWrite）の中の文
+      'await page.route("**/b", async (route) => {\n    const r = mk.calls.find((c) => c.op === "x");\n    await route.fulfill({ json: r });\n  });',
+      'const mockX = async (p: Page, o: { afterWrite?: () => void }) => {\n    await p.route("**/c", async (r) => {\n      o.afterWrite?.();\n      await r.fulfill({});\n    });\n  };\n  await mockX(page, {\n    afterWrite: () => {\n      const n = mk.calls.at(-1);\n      expect(n).toBeTruthy();\n    },\n  });',
+      // 記録でない返り：page.evaluate・localStorage を読む関数・画面の字を読む関数の返りの下の名前
+      "const v = await page.evaluate(() => ({ calls: 1 }));\n  expect(v.calls).toBe(1);",
+      'const copyOf = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem("k") ?? "{}"));\n  const c = await copyOf(page);\n  expect(c.calls).toBe(1);',
+      'const sent = async (p: Page) => JSON.parse((await p.getByRole("status").textContent()) ?? "{}");\n  expect((await sent(page)).calls).toEqual([1]);',
     ])
       expect(readNow(inTest(s)), s).toEqual([]);
     // 文の途中の expect（for の 1 文）は expect の字の行で数える
     expect(readNow(inTest("for (const h of HOOKS)\n    expect(count(mk, h)).toBe(1);"))).toEqual([FIRST + 1]);
   });
 
-  it("K1379-WT-009 cut_check.py wait（cut.scope_cmd の後ろにつなぐ）：渡された画面の試験に readNow が当たれば <道>:<行> を出して 1、当たらなければ 0。画面の試験でないファイルは見ない", () => {
+  it("K1379-WT-009 cut_check.py wait（cut.scope_cmd の後ろにつなぐ）：渡された画面の試験に readNow が当たれば <道>:<行> を出して 1、当たらなければ 0。画面の試験でないファイルは見ない。緑のときは標準出力が空・道具の無い木は 0", () => {
     const dir = mkdtempSync(join(ROOT, ".k1379-wait-"));
     try {
       mkdirSync(join(dir, "apps/web/tests/k"), { recursive: true });
@@ -265,6 +278,8 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
         join(dir, "apps/web/tests/k/green.spec.ts"),
         inTest("await expect.poll(() => mk.calls).toHaveLength(1);"),
       );
+      // 当たる中身でも画面の試験でないファイルは見ない
+      writeFileSync(join(dir, "apps/web/test/k1.test.ts"), inTest("expect(mk.calls).toHaveLength(1);"));
       const run = (...files: string[]) =>
         spawnSync("python3", [join(ROOT, "scripts/ci/cut_check.py"), "wait", "--files", ...files], {
           cwd: dir,
@@ -276,6 +291,13 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       expect(red.stderr).not.toContain("green.spec.ts");
       const green = run("apps/web/tests/k/green.spec.ts", "apps/web/test/k1.test.ts");
       expect(green.status, green.stderr).toBe(0);
+      expect(green.stdout, "緑のときは標準出力に何も出さない（cut.scope_cmd の JSON を壊さない）").toBe("");
+      // 道具の無い木（K-1379 が入っていない段の枝）は見ずに 0（標準エラーに 1 行）
+      rmSync(join(dir, "apps/web/test/_lib/wait-class.ts"));
+      const none = run("apps/web/tests/k/red.spec.ts");
+      expect(none.status, none.stderr).toBe(0);
+      expect(none.stdout).toBe("");
+      expect(none.stderr).toContain("wait-class.ts が無い");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
