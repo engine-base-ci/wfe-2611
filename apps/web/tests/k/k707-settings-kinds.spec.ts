@@ -130,11 +130,11 @@ test("K707-UI-007 名前を直して保存：書く口 1 回・体は名前だ�
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("種別「請求書」を保存しました");
   await expect.poll(() => mk.count("updateKind")).toBe(1);
-  expect(mk.last("updateKind")?.id).toBe(K_BILL);
-  expect(mk.last("updateKind")?.body).toEqual({ name: "請求書" });
+  await expect.poll(() => mk.last("updateKind")?.id).toBe(K_BILL);
+  await expect.poll(() => mk.last("updateKind")?.body).toEqual({ name: "請求書" });
   await expect(item(page, "請求書")).toBeVisible();
   await expect.poll(() => mk.count("kinds")).toBe(2);
-  expect(mk.kinds.find((k) => k.id === K_BILL)?.name).toBe("請求書");
+  await expect.poll(() => mk.kinds.find((k) => k.id === K_BILL)?.name).toBe("請求書");
 });
 
 test("K707-UI-008 色を替えて保存：体は color_key だけ（鍵の字）・一覧の点の色が替わる", async ({ page }) => {
@@ -142,7 +142,7 @@ test("K707-UI-008 色を替えて保存：体は color_key だけ（鍵の字）
   await page.locator(FORM("請求")).getByRole("radio", { name: "珊瑚", exact: true }).check();
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("種別「請求」を保存しました");
-  expect(mk.last("updateKind")?.body).toEqual({ color_key: "coral" });
+  await expect.poll(() => mk.last("updateKind")?.body).toEqual({ color_key: "coral" });
   await expect(item(page, "請求").locator(".k-f9s-dot")).toHaveAttribute("data-tone", "coral");
 });
 
@@ -155,16 +155,19 @@ test("K707-UI-009 本文のひな形を直して保存：体は body_template �
   await page.keyboard.type("見積書の番号を書く");
   await save(page).click();
   await expect(page.locator(".k-toast")).toContainText("種別「請求」を保存しました");
-  const sent = mk.last("updateKind")?.body["body_template"] as { type: string; content: unknown[] };
-  expect(sent.type).toBe("doc");
-  expect(JSON.stringify(sent)).toContain("見積書の番号を書く");
-  expect(Object.keys(mk.last("updateKind")!.body)).toEqual(["body_template"]);
+  await expect
+    .poll(
+      () => (mk.last("updateKind")?.body["body_template"] as { type: string; content: unknown[] } | undefined)?.type,
+    )
+    .toBe("doc");
+  await expect.poll(() => JSON.stringify(mk.last("updateKind")?.body["body_template"])).toContain("見積書の番号を書く");
+  await expect.poll(() => Object.keys(mk.last("updateKind")?.body ?? {})).toEqual(["body_template"]);
   await template(page).click();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Delete");
   await save(page).click();
   await expect.poll(() => mk.count("updateKind")).toBe(2);
-  expect(mk.last("updateKind")?.body).toEqual({ body_template: null });
+  await expect.poll(() => mk.last("updateKind")?.body).toEqual({ body_template: null });
   await expect(item(page, "請求")).toContainText("ひな形なし");
 });
 
@@ -293,7 +296,7 @@ test("K707-UI-017 「種別を足す」で小窓（名前・色）が開き、�
   await dlg.getByRole("radio", { name: "若草", exact: true }).check();
   await dlg.getByRole("button", { name: "足す", exact: true }).click();
   await expect(dlg).toHaveCount(0);
-  expect(mk.last("createKind")?.body).toEqual({ name: "見積もり", color_key: "sage" });
+  await expect.poll(() => mk.last("createKind")?.body).toEqual({ name: "見積もり", color_key: "sage" });
   await expect(page.locator(".k-toast")).toContainText("種別「見積もり」を足しました");
   await expect(page.locator(FORM("見積もり"))).toBeVisible();
   await expect.poll(() => mk.count("kinds")).toBe(2);
@@ -337,7 +340,7 @@ test("K707-UI-019 「この種別を消す…」で確かめの小窓（種別�
   await page.getByRole("button", { name: "この種別を消す…", exact: true }).click();
   await dlg.getByRole("button", { name: "消す", exact: true }).click();
   await expect(dlg).toHaveCount(0);
-  expect(mk.last("deleteKind")?.id).toBe(K_BILL);
+  await expect.poll(() => mk.last("deleteKind")?.id).toBe(K_BILL);
   await expect(page.locator(".k-toast")).toContainText("種別「請求」を消しました");
   await expect(page.locator(LIST).getByRole("link")).toHaveCount(4);
   await expect(page.locator(LIST).getByRole("link").first()).toHaveAttribute("aria-current", "true");
