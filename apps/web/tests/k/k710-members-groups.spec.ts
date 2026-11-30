@@ -8,6 +8,7 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
 import { BUILT_ROUTES } from "../../lib/built-routes";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { mockSettings } from "./settings-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/members";
 const SEC = 'section[aria-labelledby="members-title"]';
@@ -378,7 +379,7 @@ test("K710-UI-015 左のバーの「ワークスペースの管理」の第 2 �
     else await expect(it).toHaveAttribute("aria-disabled", "true");
   }
   await ts.click();
-  await expect(page).toHaveURL(/\/workspace\/ticket-settings$/);
+  await expectArrived(page, /\/workspace\/ticket-settings$/);
   await expect(
     page.locator('aside[aria-label="ワークスペースの管理の中"]').getByRole("link", { name: /^チケットの設定/ }),
   ).toHaveAttribute("aria-current", "page");

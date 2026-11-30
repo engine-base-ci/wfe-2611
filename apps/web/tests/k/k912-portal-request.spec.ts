@@ -7,6 +7,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { loginAs } from "../_lib/api";
 import { err, never, ok, pair, person, type Reply } from "./credentials-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -270,7 +271,7 @@ test("K912-UI-006 出す：POST 1 回・出しました・やり取りに戻る 
   expect(b["due_on"]).toBe("2026-11-26");
   expect(b["attachment_ids"]).toEqual([]);
   await page.getByRole("button", { name: "やり取りに戻る", exact: true }).click();
-  await expect(page).toHaveURL(/\/portal$/);
+  await expectArrived(page, /\/portal$/);
 });
 
 test("K912-UI-007 二度押しは口 1 回・押している間は無効", async ({ page }) => {
@@ -377,7 +378,7 @@ test("K912-UI-014 セッション切れ（401）：ログインへ移る", async
   await submit(page).click();
   await expect(page.getByText("ログインが切れました。", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "入り直す", exact: true }).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
 });
 
 test("K912-UI-015 途中で戻っても口は呼ばれず、出した後に開き直しても同じ依頼は出ない", async ({ page }) => {
@@ -476,7 +477,7 @@ test("K912-UI-021 見えない依頼（404）：見られない形で、題や�
   const text = await page.locator("main").innerText();
   for (const s of ["12 月分の作業報告書", "鈴木", GROUP]) expect(text).not.toContain(s);
   await page.getByRole("button", { name: "やり取りに戻る", exact: true }).click();
-  await expect(page).toHaveURL(/\/portal$/);
+  await expectArrived(page, /\/portal$/);
 });
 
 test("K912-UI-022 同じグループの別の人の依頼も読めて返事を書ける", async ({ page }) => {

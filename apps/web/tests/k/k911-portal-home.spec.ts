@@ -7,6 +7,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { loginAs } from "../_lib/api";
 import { err, ok, pair, person, type Reply } from "./credentials-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -202,7 +203,7 @@ test("K911-UI-004 チケットの行：題と段の札だけ・押すと見せ�
   expect(text).not.toMatch(/期限|担当/);
   await expect(links.filter({ hasText: "11月分の請求書を送る" })).toContainText("確認中");
   await links.filter({ hasText: "11月分の請求書を送る" }).click();
-  await expect(page).toHaveURL(new RegExp(`/portal/tickets/${TICKETS[0]!.id}$`));
+  await expectArrived(page, new RegExp(`/portal/tickets/${TICKETS[0]!.id}$`));
 });
 
 test("K911-UI-005 2 つの箱が空：空の文 2 つ・「依頼を出す」は押せる", async ({ page }) => {
@@ -258,7 +259,7 @@ test("K911-UI-009 お知らせなし・お知らせの口が 503 でもホーム
 test("K911-UI-010 ＋ 依頼を出す → /portal/requests/new", async ({ page }) => {
   await open(page, world());
   await page.getByRole("button", { name: "＋ 依頼を出す", exact: true }).click();
-  await expect(page).toHaveURL(/\/portal\/requests\/new$/);
+  await expectArrived(page, /\/portal\/requests\/new$/);
 });
 
 test("K911-UI-011 依頼の行 → /portal/requests/<id>", async ({ page }) => {
@@ -266,7 +267,7 @@ test("K911-UI-011 依頼の行 → /portal/requests/<id>", async ({ page }) => {
   await box(page, "依頼")
     .getByRole("link", { name: new RegExp(REQS[0]!.title) })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/portal/requests/${REQS[0]!.id}$`));
+  await expectArrived(page, new RegExp(`/portal/requests/${REQS[0]!.id}$`));
 });
 
 test("K911-UI-012 はじめて入った：ようこそ → 始める → ホーム。二度目は出ない", async ({ page }) => {
@@ -286,7 +287,7 @@ test("K911-UI-013 セッション切れ（401）：期限切れの形・ログ�
   await expect(page.getByText("ログインが切れました。", { exact: true })).toBeVisible();
   await expect(page.locator("section.k-f11p-card")).toHaveCount(0);
   await page.getByRole("button", { name: "入り直す", exact: true }).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
 });
 
 test("K911-UI-014 社内の人（403）：見られない形で、依頼や題は出ない", async ({ page }) => {

@@ -26,6 +26,7 @@ import {
 import { ROOT, ROOM_HEAD_PAIRS, WIDTHS_ALL, err, msg, openRoom, overflowX, tabs, todayJst } from "./room-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectArrived } from "../_lib/arrive";
 
 const chat = (p: Page) => p.getByRole("region", { name: "会話", exact: true }).or(p.locator("section.k-room-chat"));
 const send = (p: Page) => p.locator(".k-room-composer").getByRole("button", { name: "送る", exact: true });
@@ -454,7 +455,7 @@ test("K762-UI-023 道とナビ：/ai/talk でも左のメニューの「（名�
   await mockTalk(page);
   await openRoom(page, "/ai");
   await tabs(page).getByRole("link", { name: "話す", exact: true }).click();
-  await expect(page).toHaveURL(/\/ai\/talk/);
+  await expectArrived(page, /\/ai\/talk/);
   await expect(
     page.getByRole("navigation", { name: "メニュー", exact: true }).locator('a[href="/ai"]'),
   ).toHaveAttribute("aria-current", "page");

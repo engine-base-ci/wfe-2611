@@ -9,6 +9,7 @@ import { loginAs } from "../_lib/api";
 import { err, never, ok, pair, person, type Reply } from "./credentials-mock";
 import { shellReply } from "./shell-answer";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -251,11 +252,11 @@ test("K898-UI-003 スマホ：一覧だけ → 開いた依頼だけ → 「届�
   await listBox(page)
     .getByRole("link", { name: new RegExp(R1.title) })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/requests/${R1.id}$`));
+  await expectArrived(page, new RegExp(`/requests/${R1.id}$`));
   await expect(detail(page)).toBeVisible();
   await expect(listBox(page)).toBeHidden();
   await detail(page).getByRole("link", { name: "届いた依頼", exact: true }).click();
-  await expect(page).toHaveURL(/\/requests$/);
+  await expectArrived(page, /\/requests$/);
   await expect(listBox(page)).toBeVisible();
   await expect(detail(page)).toBeHidden();
 });
@@ -332,7 +333,7 @@ test("K898-UI-009 聞いている・さばいた：帯が出てボタンは出�
   await expect(btn(page, "チケットを開く")).toBeVisible();
   // さばいた帯の「チケットを開く」は口が返した ticket_id の詳細へ行く（この葉で動く）
   await btn(page, "チケットを開く").click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${T_ID}$`));
+  await expectArrived(page, new RegExp(`/tickets/${T_ID}$`));
   await page.goBack();
   await expect(btn(page, "断る（理由を返す）")).toHaveCount(0);
   await expect(btn(page, "チケットを作る")).toHaveCount(0);
@@ -500,7 +501,7 @@ test("K898-UI-035 送る・断るの口が 401（書きかけのままセッシ�
   const d = dlg(page, "返事を送って詳しく聞く");
   await d.getByRole("textbox", { name: "先方に送る返事", exact: true }).fill("宛先を教えてください。");
   await d.getByRole("button", { name: "送る", exact: true }).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   await expect(page.getByText("返事を送りました", { exact: true })).toHaveCount(0);
   expect(countOf(w, "POST", /\/reply$/)).toBe(1);
   const w2 = world({ once: { decline: err(401, "UNAUTHORIZED") } });
@@ -510,7 +511,7 @@ test("K898-UI-035 送る・断るの口が 401（書きかけのままセッシ�
   const d2 = dlg(page, "この依頼を断る");
   await d2.getByRole("textbox", { name: "先方に返す理由", exact: true }).fill("お断りします。");
   await d2.getByRole("button", { name: "断る", exact: true }).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   expect(countOf(w2, "POST", /\/decline$/)).toBe(1);
 });
 
@@ -561,7 +562,7 @@ test("K898-UI-026 小窓を Esc で閉じても口は呼ばれず、戻るで一
   await listBox(page)
     .getByRole("link", { name: new RegExp(R2.title) })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/requests/${R2.id}$`));
+  await expectArrived(page, new RegExp(`/requests/${R2.id}$`));
   await page.goBack();
   await expect(page).toHaveURL(/\/requests$/);
   await page.goto(`/requests/${R1.id}`);

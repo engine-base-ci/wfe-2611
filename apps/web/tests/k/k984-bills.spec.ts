@@ -9,6 +9,7 @@ import { FORBIDDEN, overflowX } from "./f12-mock-kit";
 import { local, mockOps, shellOf, signInOps } from "./ops-mock";
 import { BILLS_A, count, DRAFT_A, mockBills, NOW, paidOf, type BillsMock } from "./ops-bills-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectArrived } from "../_lib/arrive";
 // ▾ は部品 components/k の Select（Base UI）。素の <select> は無いので、▾ を押して開いた portal の role=option を押す・数える
 async function choose(page: Page, sel: Locator, label: string): Promise<void> {
   await sel.click();
@@ -139,7 +140,7 @@ test.describe("K-984 一覧", () => {
     await choose(page, page.getByRole("combobox", { name: "月", exact: true }), "9 月分");
     await expect(page).toHaveURL(/\/ops\/billing\?month=2026-09$/);
     await chip(page, "期限を過ぎた（前の月の分）").click();
-    await expect(page).toHaveURL(/\/ops\/billing\?month=2026-09&state=overdue$/);
+    await expectArrived(page, /\/ops\/billing\?month=2026-09&state=overdue$/);
     expect(m.listQueries.map((q) => q.toString())).toEqual(["", "month=2026-09", "month=2026-09&state=overdue"]);
     await page.goBack();
     await expect(page).toHaveURL(/\/ops\/billing\?month=2026-09$/);

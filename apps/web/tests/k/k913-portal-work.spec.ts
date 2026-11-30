@@ -7,6 +7,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { loginAs } from "../_lib/api";
 import { err, never, ok, pair, person, type Reply } from "./credentials-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -334,7 +335,7 @@ test("K913-UI-010 見せていないチケットを直に開く（404）：見�
   const text = await page.locator("main").innerText();
   for (const s of ["11月分の請求書", "保守費", "作業を始めました"]) expect(text).not.toContain(s);
   await page.getByRole("button", { name: "やり取りに戻る", exact: true }).click();
-  await expect(page).toHaveURL(/\/portal$/);
+  await expectArrived(page, /\/portal$/);
 });
 
 test("K913-UI-011 開いている間に見せるのをやめられた（書く口が 404・E-GST-060）：書こうとすると下絵の「この仕事は見られません」の形に切り替わる（口の文 E-GST-060 も同じ字）", async ({
@@ -358,7 +359,7 @@ test("K913-UI-012 セッション切れ（401）はログインへ・403 は見�
   await expect(page.getByText("ログインが切れました。", { exact: true })).toBeVisible();
   await expect(page.locator("section.k-f11p-card")).toHaveCount(0);
   await page.getByRole("button", { name: "入り直す", exact: true }).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
 });
 
 test("K913-UI-013 読み込み中は文だけ・読めない（503）はもう一度で出る", async ({ page }) => {
@@ -382,7 +383,7 @@ test("K913-UI-013 読み込み中は文だけ・読めない（503）はもう�
 test("K913-UI-014 「← 戻る」で /portal へ移る", async ({ page }) => {
   await open(page, world());
   await page.getByRole("button", { name: "← 戻る", exact: true }).click();
-  await expect(page).toHaveURL(/\/portal$/);
+  await expectArrived(page, /\/portal$/);
 });
 
 test("K913-UI-023 チケットの画面の外枠はホームの読みを visit=elsewhere で 1 回だけ呼ぶ（初めての印を付けない）。「← 戻る」でホームへ移ると visit なしで読む（ホームを開いたときだけ印が付く・answer=b187f0c59dec）", async ({
@@ -394,7 +395,7 @@ test("K913-UI-023 チケットの画面の外枠はホームの読みを visit=e
   await expect.poll(() => homes().length).toBe(1);
   expect(homes().map((c) => c.search)).toEqual(["?visit=elsewhere"]);
   await page.getByRole("button", { name: "← 戻る", exact: true }).click();
-  await expect(page).toHaveURL(/\/portal$/);
+  await expectArrived(page, /\/portal$/);
   await expect.poll(() => homes().length).toBe(2);
   expect(homes()[1]!.search).toBe("");
 });

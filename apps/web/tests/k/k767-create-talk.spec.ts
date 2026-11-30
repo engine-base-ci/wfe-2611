@@ -24,6 +24,7 @@ import { err, msg, overflowX, WIDTHS_ALL } from "./room-mock";
 import { at, msgOf } from "./talk-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectArrived } from "../_lib/arrive";
 
 const titleBox = (p: Page) => p.getByRole("textbox", { name: /^題名/ });
 const openTalk = async (p: Page, w = 1440) => {
@@ -263,7 +264,7 @@ test("K767-UI-011 会話が無いまま作った：会話を移す口は呼ば�
   await openTalk(page);
   await fillRequired(page, "自分で書いた");
   await page.getByRole("button", { name: "作る", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${NEW_ID}$`));
+  await expectArrived(page, new RegExp(`/tickets/${NEW_ID}$`));
   expect(t.adopts.length).toBe(0);
 });
 
@@ -278,7 +279,7 @@ test("K767-UI-012 移す口の失敗：403・404・409（081・082）・503 な�
   await expect.poll(() => t.says.length).toBe(1);
   await fillRequired(page, "セイコー様へ 12 月分の作業報告書を送る");
   await page.getByRole("button", { name: "作る", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${NEW_ID}\\?ai=1&adopt=failed`));
+  await expectArrived(page, new RegExp(`/tickets/${NEW_ID}\\?ai=1&adopt=failed`));
   await expect(page.getByRole("region", { name: "AI と話す", exact: true })).toContainText(
     "作る時の会話をこのチケットに移せませんでした。作る画面の会話は残っています",
   );
@@ -601,7 +602,7 @@ test("K767-UI-021 下絵との突き合わせ：tk-talk-from-create（作った�
       await expect.poll(() => t.says.length).toBe(1);
       await fillRequired(pg, "セイコー様へ 12 月分の作業報告書を送る");
       await pg.getByRole("button", { name: "作る", exact: true }).click();
-      await expect(pg).toHaveURL(/\?ai=1/);
+      await expectArrived(pg, /\?ai=1/);
     },
     {
       pairs: [
