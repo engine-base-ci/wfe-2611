@@ -9,6 +9,7 @@
 //   767 以下にも上の帯を出す（高さ 48・D-147）：左に会社の印と名前、右に 探す（虫眼鏡を押すと帯の幅いっぱいに開く）・知らせの鈴・自分のメニュー。
 //   いまの場所と帯の題は出さない（題は本文の h1）。鈴は帯の 1 つだけで、本文の見出しの右には置かない。下のタブの「メニュー」の引き出しに自分のメニューは無い
 import { Menu as M } from "@base-ui/react/menu";
+import Link from "next/link";
 import { Bell, CircleUser, Inbox, LifeBuoy, PanelLeft, PanelRight, Search, X, type LucideIcon } from "lucide-react";
 import {
   useEffect,
@@ -24,6 +25,7 @@ import type { RoleId } from "@/lib/nav";
 import type { Theme } from "@/lib/theme";
 import { KanameSymbol } from "./brand";
 import { EMPTY_NAV, navFor, type NavItem } from "./nav-model";
+import { routeOf } from "./route-of";
 import { ThemeSwitch } from "./theme";
 
 /** キャンバス（Main・MobileList）の絵の線をそのまま描く（flow の icon の名前と同じ鍵・K-138） */
@@ -223,15 +225,15 @@ function NavLink({ it, compact }: { it: NavItem; compact?: boolean }) {
       </span>
     );
   return (
-    <a
+    <Link
       className="k-nav-item"
       data-compact={compact || undefined}
-      href={it.href}
+      href={routeOf(it.href)}
       title={it.label}
       aria-current={it.current ? "page" : undefined}
     >
       {body}
-    </a>
+    </Link>
   );
 }
 
@@ -325,7 +327,7 @@ function MeMenu({
                   {it.label}
                 </M.Item>
               ) : (
-                <M.Item key={it.key} className="k-select-item" render={<a href={it.href} />}>
+                <M.Item key={it.key} className="k-select-item" render={<Link href={routeOf(it.href)} />}>
                   {it.label}
                 </M.Item>
               ),
@@ -498,9 +500,9 @@ export function Shell(p: ShellProps) {
                 {body}
               </span>
             ) : (
-              <a key={g.href} className="k-nav-item" data-group={g.name} href={g.href} title={g.name}>
+              <Link key={g.href} className="k-nav-item" data-group={g.name} href={routeOf(g.href)} title={g.name}>
                 {body}
-              </a>
+              </Link>
             );
           })}
         </>
@@ -561,7 +563,7 @@ export function Shell(p: ShellProps) {
                       {c.label}
                     </a>
                   ) : c.href && i < p.crumbs.length - 1 ? (
-                    <a href={c.href}>{c.label}</a>
+                    <Link href={routeOf(c.href)}>{c.label}</Link>
                   ) : (
                     <span aria-current={i === p.crumbs.length - 1 ? "page" : undefined}>{c.label}</span>
                   )}

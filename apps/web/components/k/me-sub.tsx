@@ -4,9 +4,11 @@
 //   目に見える「準備中」の字は出さない（指を置くと title で読める・D-144.1）。件数は本当の数を返す口が無いので出さない（D-144.3）
 //   幅：1024 以上は 232px・768〜1023 は 64px（絵だけ）・767 以下は本文の上の横 1 列（横に送れる）。見た目は me-sub.css
 import { Menu as M } from "@base-ui/react/menu";
+import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { isBuilt } from "@/lib/built-routes";
 import "./me-sub.css";
+import { routeOf } from "./route-of";
 
 /** キャンバス MePC の絵の線をそのまま描く */
 const ICON: Record<string, ReactNode> = {
@@ -97,9 +99,9 @@ function SubItem({ it, current }: { it: Item; current: boolean }) {
       </a>
     );
   return (
-    <a className="k-me-sub-i" href={it.href} title={it.label} aria-current={current ? "page" : undefined}>
+    <Link className="k-me-sub-i" href={routeOf(it.href)} title={it.label} aria-current={current ? "page" : undefined}>
       {body}
-    </a>
+    </Link>
   );
 }
 
@@ -133,7 +135,7 @@ function MobileSub({ current }: { current: MeSubKey }) {
                       <M.Item
                         key={it.key}
                         className="k-select-item"
-                        render={<a href={it.href} aria-current={it.key === current ? "page" : undefined} />}
+                        render={<Link href={routeOf(it.href)} aria-current={it.key === current ? "page" : undefined} />}
                       >
                         {it.label}
                       </M.Item>

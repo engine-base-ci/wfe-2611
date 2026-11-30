@@ -18,8 +18,11 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { KanameSymbol } from "./brand";
+import { routeOf } from "./route-of";
 import type { Crumb } from "./shell";
 
 export type OpsScreen =
@@ -96,7 +99,12 @@ function NavItem({
 }) {
   const Icon = it.icon;
   return (
-    <a className="k-nav-item k-op-nav-item" href={href} title={it.label} aria-current={current ? "page" : undefined}>
+    <Link
+      className="k-nav-item k-op-nav-item"
+      href={routeOf(href)}
+      title={it.label}
+      aria-current={current ? "page" : undefined}
+    >
       <Icon size={16} aria-hidden="true" />
       <span className="k-nav-label">{it.label}</span>
       {badge ? (
@@ -104,7 +112,7 @@ function NavItem({
           {badge}
         </b>
       ) : null}
-    </a>
+    </Link>
   );
 }
 
@@ -146,6 +154,18 @@ function Brand() {
 
 export function OpsShell(p: OpsShellProps) {
   const [drawer, setDrawer] = useState(p.drawerOpen === true);
+  // 運営の外枠は layout に在り、移っても描き直されない（K-1340）。道が変わったら引き出しを閉じる（戻る・進むでも）。
+  //   前の道を状態で持ち、描く間に比べて閉じる（効果で閉じると一度開いたまま描かれる）
+  const path = usePathname();
+  const [drawerPath, setDrawerPath] = useState(path);
+  if (drawerPath !== path) {
+    setDrawerPath(path);
+    setDrawer(false);
+  }
+  // 引き出しの中の行き先を押したら閉じる（いまと同じ道を押して道が変わらないときも閉じる）
+  const closeOnLink = (e: MouseEvent<HTMLElement>) => {
+    if (e.target instanceof Element && e.target.closest("a[href]")) setDrawer(false);
+  };
   return (
     <div className="k-root k-shell k-op-shell">
       <a className="k-skip" href="#k-main">
@@ -158,7 +178,7 @@ export function OpsShell(p: OpsShellProps) {
       {drawer ? (
         <>
           <div className="k-op-scrim" aria-hidden="true" onClick={() => setDrawer(false)} />
-          <nav id="k-op-drawer" aria-label="運営のメニュー（引き出し）" className="k-op-drawer">
+          <nav id="k-op-drawer" aria-label="運営のメニュー（引き出し）" className="k-op-drawer" onClick={closeOnLink}>
             <div className="k-op-drawer-head">
               <Brand />
               <button
@@ -199,7 +219,7 @@ export function OpsShell(p: OpsShellProps) {
                     </span>
                   ) : null}
                   {c.href && i < p.crumbs.length - 1 ? (
-                    <a href={c.href}>{c.label}</a>
+                    <Link href={routeOf(c.href)}>{c.label}</Link>
                   ) : (
                     <span aria-current={i === p.crumbs.length - 1 ? "page" : undefined}>{c.label}</span>
                   )}

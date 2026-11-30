@@ -5,8 +5,10 @@
 //   本番の外枠に載せるとき（K-844）は任意の props で値と動きを渡す。渡さない呼び方（モック）は見本の値のまま。
 //     押せる項目も押せない項目も role="menuitem"（押せない物は aria-disabled）。箱の menu の役はこの部品の箱の 1 つだけ
 //     （外枠の開いた箱は役を持たない入れ物にする・K-844）
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { Radio } from "@/components/k";
+import { routeOf } from "@/components/k/route-of";
 import type { Theme } from "@/lib/theme";
 import "./account.css";
 
@@ -14,10 +16,10 @@ const inert = { "aria-disabled": true, tabIndex: -1, title: "まだ使えませ�
 
 function Item({ name, hint, href }: { name: string; hint: string; href?: string | undefined }) {
   return href ? (
-    <a className="k-f10a-pop-item" href={href} role="menuitem">
+    <Link className="k-f10a-pop-item" href={routeOf(href)} role="menuitem">
       <b>{name}</b>
       <small>{hint}</small>
-    </a>
+    </Link>
   ) : (
     <span className="k-f10a-pop-item" role="menuitem" {...inert}>
       <b>{name}</b>
