@@ -96,6 +96,23 @@ const WATCH_HEAD = [
   "  });",
   "  return () => page.evaluate(() => (window as unknown as { __clicks: number }).__clicks);",
   "}",
+  "async function clickWatch2(page: Page) {",
+  "  await page.addInitScript(() => {",
+  "    const w = window as unknown as { __clicks: number };",
+  "    w.__clicks = 0;",
+  '    document.addEventListener("click", () => (w.__clicks += 1));',
+  "  });",
+  "  return () =>",
+  "    page.evaluate(() => {",
+  "      const w = window as unknown as { __clicks: number };",
+  "      return w.__clicks;",
+  "    });",
+  "}",
+  "const widthOf = (page: Page) =>",
+  "  page.evaluate(() => {",
+  "    const w = window;",
+  "    return w.innerWidth;",
+  "  });",
   "const mk = { calls: [] as string[] };",
   "const makeReader = (m: typeof mk) => {",
   "  return () => m.calls.length;",
@@ -175,7 +192,7 @@ describe("K-1396 readNow が import の先の閉じた記録と、読む関数�
     for (const s of green) withKit(s, (hit) => expect(hit, s).toEqual([]));
   });
 
-  it("K1396-RK-004 作りもの（② 読む関数を返す関数の返り）：callWatch（画面の中で fetch を数える）・makeReader（route の記録を読む）の返りを入れた名前（数字の付いた calls2・watch9 と付かない calls・reads）の、poll の外の 1 件以上の読みの赤 5 形は 1 件ずつ当て、緑 5 形（poll・0・数を基準の名前に入れるだけ・fetch を数えない addInitScript の数え・page.evaluate で localStorage を読む）は当てない", () => {
+  it("K1396-RK-004 作りもの（② 読む関数を返す関数の返り）：callWatch（画面の中で fetch を数える）・makeReader（route の記録を読む）の返りを入れた名前（数字の付いた calls2・watch9 と付かない calls・reads）の、poll の外の 1 件以上の読みの赤 5 形は 1 件ずつ当て、緑 7 形（poll 2・0・fetch を数えない addInitScript の数え 2（返す関数が const w を読む形も）・fetch を差し替えるファイルの中で const w = window の幅を読む関数・page.evaluate で localStorage を読む）は当てない", () => {
     const red = [
       'const calls2 = await callWatch(page);\n  expect(await calls2("verify")).toBe(1);',
       'const watch9 = await callWatch(page);\n  expect(await watch9("verify")).toBeGreaterThan(0);',
@@ -188,6 +205,8 @@ describe("K-1396 readNow が import の先の閉じた記録と、読む関数�
       'const calls3 = await callWatch(page);\n  expect(await calls3("verify")).toBe(0);',
       "const reads = makeReader(mk);\n  await expect.poll(() => reads()).toBe(1);",
       "const clicks = await clickWatch(page);\n  expect(await clicks()).toBe(1);",
+      "const clicks2 = await clickWatch2(page);\n  expect(await clicks2()).toBe(1);",
+      "expect(await widthOf(page)).toBe(375);",
       'expect(await page.evaluate(() => window.localStorage.getItem("k"))).toBe("v");',
     ];
     for (const s of red) expect(readNow(inWatch(s)), s).toEqual([WATCH_FIRST + 1]);

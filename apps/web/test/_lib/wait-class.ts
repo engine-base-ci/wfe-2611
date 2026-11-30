@@ -475,7 +475,7 @@ export type Names = {
   closed: Set<string>;
   pages: Set<string>;
 };
-/** 画面の中の記録：addInitScript の中で fetch を差し替える所（window.fetch = …）で変わる物の名前（w.__k221.signIn += 1 の __k221）。
+/** 画面の中の記録：addInitScript の中で fetch を差し替える所（window.fetch = …）で変わる物の名前（w.__k221.signIn += 1 の __k221。宣言の名前 w・orig・u は入れない）。
  *  画面が口を呼んだ回数を画面の側で数える記録で、page.evaluate で読む（記録でない返りにしない） */
 function pageRecordsOf(code: string): Set<string> {
   const out = new Set<string>();
@@ -485,6 +485,7 @@ function pageRecordsOf(code: string): Set<string> {
     const args = code.slice(open, close < 0 ? undefined : close + 1);
     if (!/(?<![\w$])(?:window|globalThis|self)\.fetch\s*=(?![=>])/.test(args)) continue;
     for (const x of args.matchAll(MUTATE)) {
+      if (/(?:const|let|var)\s+$/.test(args.slice(Math.max(0, x.index! - 6), x.index!))) continue; // 宣言（const w = window）は記録にしない
       const segs = (x[1] ?? "").split(/[!?]?\./).filter(Boolean);
       const n = segs.length > 1 ? segs[1]! : x[2]!;
       if (!/^(?:fetch|window|globalThis|self)$/.test(n) && !KEYWORD.test(n)) out.add(n);
