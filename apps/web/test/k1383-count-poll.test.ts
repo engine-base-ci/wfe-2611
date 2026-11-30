@@ -22,10 +22,10 @@ describe("K-1383 受け持ちの数えの待ち", () => {
     expect(r.polls, "poll で待って数える文").toBeGreaterThanOrEqual(70);
   });
 
-  it("K1383-AR-001 受け持ちのうち押した直後の生の toHaveURL を持っていた 2 ファイル（k825 1・k840 1）：押した直後の生の toHaveURL が 0・expectArrived が 2 以上（受け持ちの全部で見る）", () => {
+  it("K1383-AR-001 受け持ちのうち押した直後の生の toHaveURL を持っていた 3 ファイル（k825 1・k839 1・k840 1）：押した直後の生の toHaveURL が 0・expectArrived が 3 以上（受け持ちの全部で見る）", () => {
     const r = groupArrive(MINE);
     expect(r.missing, "受け持ちの無いファイル").toEqual([]);
     expect(r.bad, "押した直後の生の toHaveURL").toEqual([]);
-    expect(r.arrived, "expectArrived で確かめる所").toBeGreaterThanOrEqual(2);
+    expect(r.arrived, "expectArrived で確かめる所").toBeGreaterThanOrEqual(3);
   });
 });

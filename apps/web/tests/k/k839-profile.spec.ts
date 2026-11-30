@@ -10,6 +10,7 @@ import { MOCK_BASE, WS_NAME, openAt, overflowX } from "./f10-kit";
 import { DOT, ME_PAIRS, err, me, mockOps, ok, type Me } from "./f10-ops-kit";
 import { ROOT } from "./kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/account";
 const SEC = 'section[aria-labelledby="profile-title"]';
@@ -439,6 +440,6 @@ test("K839-UI-021 ログインが切れた（401）：入り直しへ送られ�
   await openAt(page, owner.token, PATH);
   await nameBox(page).fill("切れる名前");
   await nameBox(page).press("Enter");
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   await expect.poll(() => mk.count("updateMe")).toBe(1);
 });
