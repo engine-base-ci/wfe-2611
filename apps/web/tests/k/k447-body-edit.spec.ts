@@ -136,7 +136,7 @@ test("K447-UI-004 何も直さず書き終える：口 0 回・編集の形が�
   await finishBtn(page).click();
   await expect(frame(page)).toHaveCount(0);
   await expect(enterBtn(page)).toBeVisible();
-  expect(s.calls).toHaveLength(0);
+  await expect.poll(() => s.calls).toHaveLength(0);
   expect(m.seen.filter((x) => x === `GET /api/v1/tickets/${TID}`)).toHaveLength(reads);
   expect(await copyOf(page)).toBeNull();
 });
@@ -381,7 +381,7 @@ test("K447-UI-017 帯の「読み直す」：書いた字を捨てて先に直�
   await expect(editor(page)).toContainText("期日までに届ける");
   await expect(editor(page)).not.toContainText(ADDED);
   await expect(frame(page)).toBeVisible();
-  expect(s.calls).toHaveLength(1);
+  await expect.poll(() => s.calls).toHaveLength(1);
   await expect.poll(async () => (await copyOf(page))?.base ?? 4).toBe(4);
 });
 

@@ -717,7 +717,7 @@ test("K449-UI-028 守り：開くだけでは getTicket 1 本・版の一覧 1 �
   expect([m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 0]);
   await pickBtn(page, "項目の変更").click();
   await expect(diffOf(page)).toBeVisible();
-  expect([m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 1]);
+  await expect.poll(() => [m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 1]);
   expect(m.restores).toHaveLength(0);
   expect(m.otherWrites).toEqual([]);
   expect(bridge).toEqual([]);

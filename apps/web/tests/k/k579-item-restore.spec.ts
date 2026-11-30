@@ -74,7 +74,7 @@ test("K579-UI-001 入口：「項目の変更」を開くと「項目の変更�
   await live(btn);
   await expect(btn).not.toHaveAttribute("title", /./);
   await expect(page.getByText(HINT(4), { exact: true })).toBeVisible();
-  expect(r.calls).toHaveLength(0);
+  await expect.poll(() => r.calls).toHaveLength(0);
   expect(m.itemLists).toHaveLength(1);
   await pickBtn(page, "本文").click();
   await expect(fromBox(page)).toBeVisible();
@@ -113,7 +113,7 @@ test("K579-UI-003 結果：戻せた物が在る（期限・支払期日が戻�
   await expect(verItems(page).nth(0)).toHaveText(/^版 4（いま）/);
   expect(await lines(page)).toEqual(D23_AFTER);
   await expect(page.getByText(HINT(5), { exact: true })).toBeVisible();
-  expect(r.calls).toHaveLength(1);
+  await expect.poll(() => r.calls).toHaveLength(1);
   await page.reload();
   await ready(page);
   await expect(verItems(page)).toHaveCount(4);
@@ -172,10 +172,12 @@ test("K579-UI-006 失敗：戻す前に別の人が項目を変えていて口�
   await expect(fromBox(page)).toContainText("版 2");
   await restoreBtn(page, "項目の変更", 2).click();
   await expect(page.getByText(toastDone(2), { exact: true })).toBeVisible();
-  expect(r.calls.map((c) => c.body)).toEqual([
-    { from: 2, to: 3 },
-    { from: 2, to: 4 },
-  ]);
+  await expect
+    .poll(() => r.calls.map((c) => c.body))
+    .toEqual([
+      { from: 2, to: 3 },
+      { from: 2, to: 4 },
+    ]);
   await expect(verItems(page)).toHaveCount(5);
   await expect(alertWith(page, msg("E-ITM-002"))).toHaveCount(0);
 });
@@ -212,10 +214,12 @@ test("K579-UI-008 失敗：戻す物が無い（口が 409・E-ITM-003）：赤�
   await expectArrived(page, /from=1/);
   await restoreBtn(page, "項目の変更", 1).click();
   await expect(page.getByText(toastDone(1), { exact: true })).toBeVisible();
-  expect(r.calls.map((c) => c.body)).toEqual([
-    { from: 2, to: 3 },
-    { from: 1, to: 3 },
-  ]);
+  await expect
+    .poll(() => r.calls.map((c) => c.body))
+    .toEqual([
+      { from: 2, to: 3 },
+      { from: 1, to: 3 },
+    ]);
 });
 
 test("K579-UI-009 失敗 S1 項目を戻す口が失敗：戻す口が 403（書けない人）・404（E-PAGE-001／NOT_FOUND）・503（E-PAGE-003）・網が切れた：赤い箱に 403＝「この操作をする権限がありません…」・404＝E-PAGE-001・503＝E-PAGE-003・網切れ＝E-PAGE-008 の文。どれも版は増えず、押し直せる（網切れは押し直すと通る）", async ({
@@ -243,7 +247,7 @@ test("K579-UI-009 失敗 S1 項目を戻す口が失敗：戻す口が 403（書
   expect(m.points).toHaveLength(3);
   await restoreBtn(page, "項目の変更", 2).click();
   await expect(page.getByText(toastDone(2), { exact: true })).toBeVisible();
-  expect(r.calls).toHaveLength(6);
+  await expect.poll(() => r.calls).toHaveLength(6);
 });
 
 test("K579-UI-010 利用者の状態：戻す口が 401（ログインが切れた）なら入り直しへ移る（/login）。戻す口は 1 回・版は増えない", async ({
@@ -273,7 +277,7 @@ test("K579-UI-011 操作の揺れ：戻す口の答えを止めた間に続け�
   await btn.dispatchEvent("click");
   release();
   await expect(page.getByText(toastDone(2), { exact: true })).toBeVisible();
-  expect(r.calls).toHaveLength(1);
+  await expect.poll(() => r.calls).toHaveLength(1);
   expect(m.points).toHaveLength(4);
 });
 
@@ -321,7 +325,7 @@ test("K579-UI-014 入力：比べる点が最新でない（?of=items&from=1&to=
   await ready(page);
   await restoreBtn(page, "項目の変更", 1).click();
   await expect(page.getByText(toastDone(1), { exact: true })).toBeVisible();
-  expect(r.calls[0]!.body).toEqual({ from: 1, to: 3 });
+  await expect.poll(() => r.calls[0]?.body).toEqual({ from: 1, to: 3 });
   expect(await skippedTexts(page)).toEqual([SKIPPED_ASSIGNEE]);
   await expect(verItems(page)).toHaveCount(4);
 });
@@ -442,7 +446,7 @@ test("K579-UI-019 守り：開くだけでは getTicket 1 本・版の一覧 1 �
   const { m, r } = await mockItemRestore(page);
   await openVersions(page);
   await expect(fromBox(page)).toBeVisible();
-  expect([m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 0]);
+  await expect.poll(() => [m.ticketReads, m.lists.length, m.itemLists.length]).toEqual([1, 1, 0]);
   await pickBtn(page, "項目の変更").click();
   await ready(page);
   expect([m.ticketReads, m.lists.length, m.itemLists.length, r.calls.length]).toEqual([1, 1, 1, 0]);
