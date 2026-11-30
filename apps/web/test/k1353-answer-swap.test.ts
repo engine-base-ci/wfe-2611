@@ -269,16 +269,16 @@ describe("K-1353 口の答えを替える前に、前の頼みが着いたかを
     expect(k317).toMatch(
       /await expect\.poll\(\(\) => m\.recovers\.length\)\.toBe\(2\);\n\s+m\.on\.recover = \(\) => \(\{ status: 201, body: \{ data: \{ result: "sent" \} \} \}\);/,
     );
-    expect(k317).toMatch(/new RegExp\(MSG\.sent\)\);\n\s+expect\(m\.recovers\)\.toHaveLength\(3\);\n\}\);/);
+    expect(k317).toMatch(/new RegExp\(MSG\.sent\)\);\n\s+await expect\.poll\(\(\) => m\.recovers\)\.toHaveLength\(3\);\n\}\);/);
     const k452 = read("k/k452-links.spec.ts");
     expect(k452).toMatch(
       /await expect\.poll\(\(\) => l\.adds\.length\)\.toBe\(5\);\n\s+l\.on\.add = \(\) => forbidden\(\);/,
     );
-    expect(k452).toMatch(/expect\(l\.adds\.length\)\.toBe\(7\);/);
+    expect(k452).toMatch(/await expect\.poll\(\(\) => l\.adds\.length\)\.toBe\(7\);/);
     const k842 = read("k/k842-sessions.spec.ts");
     expect(k842).toMatch(/await expect\.poll\(\(\) => aborted\)\.toBe\(1\);\n\s+await page\.unroute\(/);
     expect(k842).toMatch(/aborted \+= 1;/);
-    expect(k842).toMatch(/K842-UI-013[\s\S]*?expect\(ss\.count\("revoke"\)\)\.toBe\(2\);/);
+    expect(k842).toMatch(/K842-UI-013[\s\S]*?await expect\.poll\(\(\) => ss\.count\("revoke"\)\)\.toBe\(2\);/);
     const k449 = read("k/k449-versions.spec.ts");
     expect(k449).toMatch(
       /const reads = m\.ticketReads;\n\s+await openVersions\(page, "\?from=99"\);[\s\S]{0,400}?await expect\.poll\(\(\) => m\.ticketReads\)\.toBeGreaterThan\(reads\);\n\s+m\.api\.on\.ticket = /,

@@ -265,6 +265,10 @@ class Pull(Tmp):
         for it, extra in ((self.ITEMS[0], {"rc": 0, "blob": True}), (self.ITEMS[1], {"rc": 1, "blob": False, "infra": "画面のサーバー http://127.0.0.1:3124 に届かない"})):
             pathlib.Path(f"web-part/items/{it['i']}-pull-1.json").write_text(json.dumps({**it, **extra, "part": "pull-1", "hash": "h1"}), encoding="utf-8")
         pathlib.Path("web-part/items/2-pull-2.json").write_text(json.dumps({**self.ITEMS[2], "rc": 0, "blob": True, "part": "pull-2", "hash": "h1"}), encoding="utf-8")
+        # 元気な組の blob を置く（report_items は blob の zip が無い段をまとめずに飛ばす・K-1370。台の赤の番号 1 の blob は消してある）
+        os.makedirs("web-part/blob-g48")
+        for name in ("0-pull-1.zip", "2-pull-2.zip"):
+            pathlib.Path(f"web-part/blob-g48/{name}").write_bytes(b"")
         bad, res = web_pull.check_items([dict(x) for x in self.ITEMS], "h1")
         self.assertEqual(bad, [], "台の赤は「落ちた」の問題にしない")
         (line,) = web_pull.infra_items(res)

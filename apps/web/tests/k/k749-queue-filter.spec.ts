@@ -371,7 +371,7 @@ test("K749-UI-016 守り：開くときの一覧の口は 1 本・押せない�
   await chip(page, "上位の承認").click({ force: true });
   await chip(page, "判断を仰がれた").click({ force: true });
   await expectArrived(page, /\/approvals$/);
-  expect(q.asked).toHaveLength(1);
+  await expect.poll(() => q.asked.length).toBe(1);
   expect(q.w.all).toEqual([]);
 });
 
