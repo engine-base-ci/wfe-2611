@@ -313,7 +313,7 @@ test("K684-UI-009 二度押し：足す口の答えを止めた間に「書き�
   await go.dispatchEvent("click"); // 押せない形のボタンへの 2 度目のクリック（何も起きない）
   await expect.poll(() => mk.count("createPage")).toBe(1);
   release();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_NEW}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_NEW}$`));
   await expect.poll(() => mk.count("createPage")).toBe(1);
 });
 
@@ -511,7 +511,7 @@ test("K684-UI-019 消すが失敗（503）は小窓の赤い箱で押し直せ�
   await go.dispatchEvent("click"); // 押せない形のボタンへの 2 度目のクリック（何も起きない）
   await expect.poll(() => mk.count("delete")).toBe(2);
   release();
-  await expect(page).toHaveURL(/\/knowledge$/);
+  await expectArrived(page, /\/knowledge$/);
   await expect.poll(() => mk.count("delete")).toBe(2);
 });
 

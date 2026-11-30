@@ -546,7 +546,7 @@ test("K682-UI-026 キーボードだけ：Tab で木のフォルダ → Enter �
   const exp = page.locator(NODE).filter({ hasText: "経費の精算" });
   await exp.focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_EXPENSE}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_EXPENSE}$`));
   await expect.poll(() => mk.count("page", P_EXPENSE)).toBe(1);
   for (let i = 0; i < 20; i++) await page.keyboard.press("Tab");
   expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
