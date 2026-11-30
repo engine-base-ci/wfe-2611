@@ -18,6 +18,7 @@ import {
   type FidelityPair,
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -288,7 +289,7 @@ test("K255-UI-009 ログイン中か確かめている間（D-144.8）：枠と�
   await expect(st).toContainText("確かめています…");
   expect(await st.evaluate((e) => getComputedStyle(e).fontSize)).toBe("13px");
   expect(await st.evaluate((e) => getComputedStyle(e).color)).toBe(MUTED);
-  expect(Math.round((await st.locator(".k-spin").boundingBox())!.width)).toBe(16);
+  expect(Math.round((await st.locator(".k-brand-loading").boundingBox())!.width)).toBe(24); // K-1337：印は積み石の部品
 });
 
 test("K255-UI-010 空のまま「次へ」：ブラウザの吹き出しで止まらず（form は noValidate）、自前の理由が欄の下に出て、登録の口は呼ばない", async ({
@@ -327,7 +328,7 @@ test("K255-UI-012 待つ：箱の最初に「← 戻る」（12px）。押すと
     .evaluate((e) => e.textContent?.trim());
   expect(first).toBe("← 戻る");
   await back.click();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
 });
 
 test("K255-UI-013 待つ：見出しの上に ✉ の札（44×44・紺・角丸 8・真ん中）", async ({ page }) => {
@@ -373,7 +374,7 @@ test("K255-UI-015 待つ：「送り直す」は灰の線（1px #DDE2E9）・白
   expect(await btn.evaluate((e) => getComputedStyle(e).color)).toBe(INK);
   await btn.click();
   await expect(page.getByText("もう一度送りました")).toBeVisible();
-  expect(m.resends).toEqual([TOKEN]);
+  await expect.poll(() => m.resends).toEqual([TOKEN]);
 });
 
 test("K255-UI-016 待つの読み込み（D-144.8）：枠と見出し「確認メールを送りました」が先に出て、「読み込んでいます…」は 2.9 秒では出ず 3 秒を過ぎて出る（真っ白・空の箱にしない）", async ({
