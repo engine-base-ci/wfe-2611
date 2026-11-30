@@ -1,0 +1,5 @@
+{
+ "reads_ok": {
+  "apps/web/test/k1385-arrive-shape.test.ts": "字の検査（K1385-SH-001）が apps/web/test/_lib/arrive-shape.ts で apps/web/tests の *.spec.ts の全部を readFileSync で字として読み、押した直後の生の toHaveURL を数える。@kaname/web の中（apps/web）で、変われば packages の組でこの試験が流れる・K-1385"
+ }
+}
