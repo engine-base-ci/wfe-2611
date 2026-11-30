@@ -279,9 +279,8 @@ test.describe("K-361 PC の行の Claude Code", () => {
     await step.getByRole("button", { name: "決定" }).click();
     await expect(fix(page, THIS)).toHaveCount(0, WAIT);
     await expect.poll(() => m.local.codes).toEqual([GOOD]);
-    const sent = m.apiSent.join("\n");
-    expect(sent).not.toContain(GOOD);
-    expect(sent).not.toContain("K361STATE");
+    expect(m.apiSent.join("\n")).not.toContain(GOOD);
+    expect(m.apiSent.join("\n")).not.toContain("K361STATE");
   });
 
   test("K361-UI-016 入口：ログインの途中を 375・768・1024・1440 の幅で開く：どの幅でも横に溢れない（scrollWidth − clientWidth が 0）", async ({
