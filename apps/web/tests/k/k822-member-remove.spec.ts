@@ -159,7 +159,7 @@ test("K822-UI-002 「ワークスペースから外す」（直に ?do=remove �
   await page.keyboard.press("Escape");
   await page.goto(`${PATH}?do=remove`);
   await expect(dlg(page)).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+  await expectArrived(page, new RegExp(`${PATH}$`));
   await expect(dlg(page)).toBeVisible(); // do を消した後も開いたまま（K-1375）
   expect(mk.count("remove")).toBe(0);
 });
@@ -260,7 +260,7 @@ test("K822-UI-008 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await expect.poll(() => mk.count("stepUp")).toBe(0);
   await goBtn(page).click();
   await passStepUp(page);
-  await expect(page).toHaveURL(/\/members$/);
+  await expectArrived(page, /\/members$/);
   await expect.poll(() => mk.count("stepUp")).toBe(1);
   await expect.poll(() => mk.count("remove")).toBe(2);
   await expect.poll(() => mk.count("preview")).toBe(1);

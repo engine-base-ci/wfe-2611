@@ -297,10 +297,9 @@ test("K805-UI-009 層を足す：層の ▾ で「＋ 層を足す」を選ぶ�
   await expect(toast(page)).toBeVisible();
   expect(mk.of("createLayer").map((c) => c.body)).toEqual([{ label: "カスタマー" }]);
   expect(mk.last("createScope")!.body).toMatchObject({ layer_id: NEW_L });
-  expect(mk.calls.map((c) => c.op).filter((o) => o === "createLayer" || o === "createScope")).toEqual([
-    "createLayer",
-    "createScope",
-  ]);
+  await expect
+    .poll(() => mk.calls.map((c) => c.op).filter((o) => o === "createLayer" || o === "createScope"))
+    .toEqual(["createLayer", "createScope"]);
 });
 
 test("K805-UI-010 層の誤り：新しい層の名前が空 →「名前を入れてください」で口 0 回。409 E-GRP-013（層は 8 つまで）・409 E-GRP-019（同じ名前の層がある）は新しい層の欄の下に正本の文を出し、createScope は呼ばない・小窓は閉じない", async ({

@@ -23,6 +23,7 @@ import {
   msg,
   type SMock,
 } from "./settings-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/workspace/ticket-settings";
 const LIST = 'ul[aria-label="会社が足した項目"]';
@@ -219,7 +220,7 @@ test("K720-UI-007 足したあと：小窓が閉じ・お知らせ「項目「�
   await nameOf(d).fill("取引先の区分");
   await goBtn(d).click();
   await expect(page.locator(TOAST)).toContainText("項目「取引先の区分」を足しました");
-  await expect(page).toHaveURL(new RegExp(`id=${F_NEW}`));
+  await expectArrived(page, new RegExp(`id=${F_NEW}`));
   await expect(page.locator(LIST).getByRole("link", { name: /^取引先の区分/ })).toHaveAttribute("aria-current", "true");
   await expect(page.locator(FORM("取引先の区分"))).toBeVisible();
   await expect(page.getByRole("button", { name: "保存する", exact: true })).toBeDisabled();

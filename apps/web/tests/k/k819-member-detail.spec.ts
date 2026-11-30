@@ -397,5 +397,5 @@ test("K819-UI-019 権限を外された直後（口が 403・別のタブで役�
   await openAt(page, owner.token, PATH);
   await expect(page.getByText("この画面を見る権限がありません", { exact: false })).toBeVisible();
   await expect(page.locator(SEC)).toHaveCount(0);
-  expect(mk.calls.map((c) => c.op)).toEqual(["getMember"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["getMember"]);
 });

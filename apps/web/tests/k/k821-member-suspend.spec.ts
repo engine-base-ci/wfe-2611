@@ -21,6 +21,7 @@ import {
   type Api,
 } from "./f10-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = `/members/${ID.suzuki}`;
 const PATH_S = `/members/${ID.yamaguchi}`;
@@ -130,7 +131,7 @@ test("K821-UI-002 「一時的に止める」で確かめの小窓：題「鈴�
   expect(mk.count("suspend")).toBe(0);
   await page.goto(`${PATH}?do=suspend`);
   await expect(stopDlg(page)).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+  await expectArrived(page, new RegExp(`${PATH}$`));
   await expect(stopDlg(page)).toBeVisible(); // do を消した後も開いたまま（K-1375）
 });
 
@@ -268,7 +269,7 @@ test("K821-UI-008 戻す：帯の「戻す」で確かめ「山口 健 さんを
   mk.set("getMember", () => ({ status: 200, body: detailBody(SUSP) }));
   await page.goto(`${PATH_S}?do=resume`);
   await expect(backDlg(page)).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`${PATH_S}$`));
+  await expectArrived(page, new RegExp(`${PATH_S}$`));
   await expect(backDlg(page)).toBeVisible(); // do を消した後も開いたまま（K-1375）
 });
 
