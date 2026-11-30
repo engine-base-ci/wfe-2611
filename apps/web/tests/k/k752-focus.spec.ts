@@ -19,6 +19,7 @@ import {
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { WIDTHS_ALL, err, msg, overflowX } from "./room-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectArrived } from "../_lib/arrive";
 
 const HANDOVER = qrow("0193c5a0-0000-7000-8000-0000000f0001", {
   kind: "handover",
@@ -86,7 +87,7 @@ test("K752-UI-001 入口：見出しの［続けて裁く（N 件）］が押せ
   await expect.poll(() => queries.filter((q) => q["kind"] === "artifact").length).toBe(1);
   expect(queries.find((q) => q["kind"] === "artifact")).toMatchObject({ kind: "artifact", sort: "due", limit: "200" });
   await expect(pos(page)).toHaveText("1 / 3 件");
-  await expect(page).toHaveURL(/[?&]focus=1/);
+  await expectArrived(page, /[?&]focus=1/);
 });
 
 test("K752-UI-002 1 件の面：見出しは「番号 題名」・中身（成果物のカード）・キーの説明「キー：次 J ・ 前 K ・ 承認 A ・ 差し戻す R ・ 自分で直す E ・ 飛ばす S」・下に［飛ばす］［止める］［差し戻す］［自分で直す］［承認して送る → 次へ］と次の 2 件", async ({
@@ -165,7 +166,7 @@ test("K752-UI-006 自分で直す（E）：そのチケットの詳細（承認�
   await setup(page);
   await enter(page);
   await page.keyboard.press("e");
-  await expect(page).toHaveURL(new RegExp(`/tickets/${TICKET_B}`));
+  await expectArrived(page, new RegExp(`/tickets/${TICKET_B}`));
   await expect(focus(page)).toHaveCount(0);
 });
 

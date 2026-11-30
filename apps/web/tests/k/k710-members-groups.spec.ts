@@ -8,6 +8,7 @@ import { expect, test, type Page, type Request, type Route } from "@playwright/t
 import { BUILT_ROUTES } from "../../lib/built-routes";
 import { loginAs, signupViaApi } from "../_lib/api";
 import { mockSettings } from "./settings-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/members";
 const SEC = 'section[aria-labelledby="members-title"]';
@@ -156,7 +157,7 @@ test("K710-UI-002 /members を開くと並びの口を 1 回だけ読み、見�
 }) => {
   const mk = await mockMembers(page);
   await openMembers(page);
-  expect(mk.reads).toBe(1);
+  await expect.poll(() => mk.reads).toBe(1);
   await expect(page.locator(`${SEC} .k-page-sub`)).toHaveText("グループごとに並ぶ。役割はその場で変えられる");
   await expect(page.locator(".k-inv-sub-count")).toHaveText("10");
   await expect(
@@ -216,7 +217,7 @@ test("K710-UI-005 グループの行を押すと開き（人の行が出て aria
   await expect(group(page, "営業").locator(".k-inv-row")).toHaveCount(5);
   await head(page, "受託開発").click();
   await expect(group(page, "受託開発").locator(".k-inv-row")).toHaveCount(0);
-  expect(mk.reads).toBe(1);
+  await expect.poll(() => mk.reads).toBe(1);
 });
 
 test("K710-UI-006 自分がどのグループにも主で入っていないときは、最初のグループ（営業）が開く（全部閉じたまま、にはしない）", async ({
@@ -356,7 +357,7 @@ test("K710-UI-014 口が 503 のときは K-420 のまま「メンバーを読�
   await expect(page.locator(SEC).getByRole("button", { name: "＋ 招く", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(page.locator(".k-f10m-toggle")).toHaveCount(3);
-  expect(n).toBe(2);
+  await expect.poll(() => n).toBe(2);
 });
 
 test("K710-UI-015 左のバーの「ワークスペースの管理」の第 2 ナビ：「チケットの設定」が押せるリンク（道 /workspace/ticket-settings・「決まり」の字は無い）・メンバーが今の場所の印・「記録」「設定」は押せない形のまま・押すとチケットの設定の画面に移り、そこでは「チケットの設定」が今の場所の印", async ({
@@ -378,7 +379,7 @@ test("K710-UI-015 左のバーの「ワークスペースの管理」の第 2 �
     else await expect(it).toHaveAttribute("aria-disabled", "true");
   }
   await ts.click();
-  await expect(page).toHaveURL(/\/workspace\/ticket-settings$/);
+  await expectArrived(page, /\/workspace\/ticket-settings$/);
   await expect(
     page.locator('aside[aria-label="ワークスペースの管理の中"]').getByRole("link", { name: /^チケットの設定/ }),
   ).toHaveAttribute("aria-current", "page");

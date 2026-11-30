@@ -10,6 +10,7 @@ import { mockApi, openQueue, qrow, type Mock } from "../features/F5/approve-comp
 import { WIDTHS, layer, noOverflow, type Writes } from "./f5-more-kit";
 import { matchMock } from "./stage2-match";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -98,7 +99,7 @@ test("K749-UI-002 入力：「渡された」を押すと道が ?kind=handover �
   await openQueue(page);
   const n = q.asked.length;
   await chip(page, "渡された").click();
-  await expect(page).toHaveURL(/\/approvals\?kind=handover$/);
+  await expectArrived(page, /\/approvals\?kind=handover$/);
   await expect.poll(() => q.asked.length).toBe(n + 1);
   expect(qs(last(q))).toEqual({ kind: "handover" });
   await expect(chip(page, "渡された")).toHaveAttribute("aria-pressed", "true");
@@ -114,7 +115,7 @@ test("K749-UI-003 入力：「すべて」に戻すと道から kind が消え�
   await page.goto("/approvals?kind=handover");
   await expect(chip(page, "渡された")).toHaveAttribute("aria-pressed", "true");
   await chip(page, "すべて").click();
-  await expect(page).toHaveURL(/\/approvals$/);
+  await expectArrived(page, /\/approvals$/);
   await expect.poll(() => qs(last(q))).toEqual({});
 });
 
@@ -143,7 +144,7 @@ test("K749-UI-005 入口：並べ替えのボタン「期限の近い順 ▾」�
   const box = page.getByRole("listbox", { name: "並べ替え", exact: true });
   await expect(box.getByRole("option")).toHaveText(["期限の近い順", "新しく承認待ちになった順", "題名の順"]);
   await expect(box.getByRole("option", { name: "期限の近い順", exact: true })).toHaveAttribute("aria-selected", "true");
-  expect(q.asked.length).toBe(n);
+  await expect.poll(() => q.asked.length).toBe(n);
 });
 
 test("K749-UI-006 入力：「新しく承認待ちになった順」を選ぶと道が ?sort=waiting・一覧の口に sort=waiting で 1 回・箱が閉じ・ボタンが「新しく承認待ちになった順 ▾」", async ({
@@ -153,7 +154,7 @@ test("K749-UI-006 入力：「新しく承認待ちになった順」を選ぶ�
   await openQueue(page);
   await sortBtn(page).click();
   await page.getByRole("option", { name: "新しく承認待ちになった順", exact: true }).click();
-  await expect(page).toHaveURL(/\/approvals\?sort=waiting$/);
+  await expectArrived(page, /\/approvals\?sort=waiting$/);
   await expect.poll(() => qs(last(q))).toEqual({ sort: "waiting" });
   await expect(page.getByRole("listbox", { name: "並べ替え", exact: true })).toHaveCount(0);
   await expect(sortBtn(page)).toHaveText("新しく承認待ちになった順 ▾");
@@ -167,8 +168,8 @@ test("K749-UI-007 入力：札「渡された」のまま「題名の順」を�
   await chip(page, "渡された").click();
   await sortBtn(page).click();
   await page.getByRole("option", { name: "題名の順", exact: true }).click();
-  await expect(page).toHaveURL(/kind=handover/);
-  await expect(page).toHaveURL(/sort=title/);
+  await expectArrived(page, /kind=handover/);
+  await expectArrived(page, /sort=title/);
   await expect.poll(() => qs(last(q))).toEqual({ kind: "handover", sort: "title" });
 });
 
@@ -196,7 +197,7 @@ test("K749-UI-009 対象の状態：「渡された」で 0 件なら、札は�
   await expect(page.getByText("いま決めるものはありません", { exact: true })).toHaveCount(0);
   q.empty = false;
   await page.getByRole("button", { name: "すべてに戻す", exact: true }).click();
-  await expect(page).toHaveURL(/\/approvals$/);
+  await expectArrived(page, /\/approvals$/);
   await expect.poll(() => qs(last(q))).toEqual({});
 });
 
@@ -254,7 +255,7 @@ test("K749-UI-013 画面：キーボードだけで札を Tab でたどれ（押
   await expect(chip(page, "判断を仰がれた")).not.toBeFocused();
   await chip(page, "渡された").focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/kind=handover/);
+  await expectArrived(page, /kind=handover/);
   await sortBtn(page).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox", { name: "並べ替え", exact: true })).toBeVisible();
@@ -284,7 +285,7 @@ test("K749-UI-014 画面：幅 375 のスマホのカードの札の組が同じ
     "判断を仰がれた",
   ]);
   await m.getByRole("button").filter({ hasText: "渡された" }).click();
-  await expect(page).toHaveURL(/kind=handover/);
+  await expectArrived(page, /kind=handover/);
   await expect.poll(() => qs(last(q))).toEqual({ kind: "handover" });
   await expect(sortBtn(page)).toBeHidden();
   await noOverflow(page, 375);
@@ -369,7 +370,7 @@ test("K749-UI-016 守り：開くときの一覧の口は 1 本・押せない�
   await expect.poll(() => q.asked.length).toBe(1);
   await chip(page, "上位の承認").click({ force: true });
   await chip(page, "判断を仰がれた").click({ force: true });
-  await expect(page).toHaveURL(/\/approvals$/);
+  await expectArrived(page, /\/approvals$/);
   expect(q.asked).toHaveLength(1);
   expect(q.w.all).toEqual([]);
 });

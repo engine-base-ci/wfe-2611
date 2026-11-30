@@ -24,6 +24,7 @@ import { err, msg, overflowX, WIDTHS_ALL } from "./room-mock";
 import { at, msgOf } from "./talk-mock";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectArrived } from "../_lib/arrive";
 
 const titleBox = (p: Page) => p.getByRole("textbox", { name: /^題名/ });
 const openTalk = async (p: Page, w = 1440) => {
@@ -71,7 +72,7 @@ test("K767-UI-001 入口：作り方の「AI と話して作る」が押せる�
   await expect(chatSide(page).getByRole("list", { name: "話しかける例", exact: true }).getByRole("button")).toHaveCount(
     3,
   );
-  await expect(page).toHaveURL(/[?&]how=ai/);
+  await expectArrived(page, /[?&]how=ai/);
   expect(t.starts).toBe(0);
 });
 
@@ -83,9 +84,11 @@ test("K767-UI-002 はじめの一言：書いて［送る］で、会話を始�
   await chatBox(page).fill(CT_SAY);
   await chatSend(page).click();
   await expect.poll(() => t.says.length).toBe(1);
-  expect(t.starts).toBe(1);
-  expect(t.says[0]!.id).toBe(DCONV);
-  expect(t.says[0]!.body).toEqual({ text: CT_SAY, draft: { title: "", body: "", checks: [] }, edited: [] });
+  await expect.poll(() => t.starts).toBe(1);
+  await expect.poll(() => t.says[0]?.id).toBe(DCONV);
+  await expect
+    .poll(() => t.says[0]?.body)
+    .toEqual({ text: CT_SAY, draft: { title: "", body: "", checks: [] }, edited: [] });
   await expect(chatBox(page)).toHaveValue("");
 });
 
@@ -94,7 +97,7 @@ test("K767-UI-003 例を押す：話しかける例のボタンを押すと、�
   await openTalk(page);
   await chatSide(page).getByRole("list", { name: "話しかける例", exact: true }).getByRole("button").first().click();
   await expect.poll(() => t.says.length).toBe(1);
-  expect(String(t.says[0]!.body["text"])).toContain("チケットを作りたい");
+  await expect.poll(() => String(t.says[0]?.body["text"])).toContain("チケットを作りたい");
 });
 
 test("K767-UI-004 欄の今の中身を渡す：人が題名を書いてから言うと draft.title にその字・前に AI に渡した後で直した欄は edited に入り、人の言葉の上に「題名（直した）を AI に渡しました」の印", async ({
@@ -120,12 +123,14 @@ test("K767-UI-004 欄の今の中身を渡す：人が題名を書いてから�
   await chatBox(page).fill("これで足りる？");
   await chatSend(page).click();
   await expect.poll(() => t.says.length).toBe(1);
-  expect((t.says[0]!.body["draft"] as Record<string, unknown>)["title"]).toBe("来週の定例の議事録をまとめる");
+  await expect
+    .poll(() => (t.says[0]?.body["draft"] as Record<string, unknown>)["title"])
+    .toBe("来週の定例の議事録をまとめる");
   await titleBox(page).fill("来週の定例の議事録を 12/03 までにまとめる");
   await chatBox(page).fill("期限も入れた");
   await chatSend(page).click();
   await expect.poll(() => t.says.length).toBe(2);
-  expect(t.says[1]!.body["edited"]).toEqual(["title"]);
+  await expect.poll(() => t.says[1]?.body["edited"]).toEqual(["title"]);
   await expect(chatSide(page).locator(".k-room-passed").last()).toHaveText("題名（直した）を AI に渡しました");
 });
 
@@ -253,7 +258,7 @@ test("K767-UI-010 作った後：会話があれば、作る口の 201 の直後
   await fillRequired(page, "セイコー様へ 12 月分の作業報告書を送る");
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect.poll(() => t.adopts).toEqual([{ id: DCONV, body: { ticket_id: NEW_ID } }]);
-  await expect(page).toHaveURL(new RegExp(`/tickets/${NEW_ID}\\?ai=1`));
+  await expectArrived(page, new RegExp(`/tickets/${NEW_ID}\\?ai=1`));
 });
 
 test("K767-UI-011 会話が無いまま作った：会話を移す口は呼ばず、今までどおり詳細へ（?ai は付けない）", async ({
@@ -263,7 +268,7 @@ test("K767-UI-011 会話が無いまま作った：会話を移す口は呼ば�
   await openTalk(page);
   await fillRequired(page, "自分で書いた");
   await page.getByRole("button", { name: "作る", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${NEW_ID}$`));
+  await expectArrived(page, new RegExp(`/tickets/${NEW_ID}$`));
   expect(t.adopts.length).toBe(0);
 });
 
@@ -278,7 +283,7 @@ test("K767-UI-012 移す口の失敗：403・404・409（081・082）・503 な�
   await expect.poll(() => t.says.length).toBe(1);
   await fillRequired(page, "セイコー様へ 12 月分の作業報告書を送る");
   await page.getByRole("button", { name: "作る", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${NEW_ID}\\?ai=1&adopt=failed`));
+  await expectArrived(page, new RegExp(`/tickets/${NEW_ID}\\?ai=1&adopt=failed`));
   await expect(page.getByRole("region", { name: "AI と話す", exact: true })).toContainText(
     "作る時の会話をこのチケットに移せませんでした。作る画面の会話は残っています",
   );
@@ -295,7 +300,7 @@ test("K767-UI-013 二度押し：［送る］の答えを待つ間は処理中�
   await chatSend(page).click({ force: true });
   open();
   await expect.poll(() => t.says.length).toBe(1);
-  expect(t.starts).toBe(1);
+  await expect.poll(() => t.starts).toBe(1);
 });
 
 test("K767-UI-014 スマホ（375）：欄の画面の頭に［AI と話して作る］がいつも出て、押すと道に how=ai が付き会話が全画面・「‹」（欄へ戻る）で欄の画面に戻り how=ai が外れる", async ({
@@ -306,7 +311,7 @@ test("K767-UI-014 スマホ（375）：欄の画面の頭に［AI と話して�
   await expect(page.locator(".k-room-ct")).toHaveAttribute("data-mview", "form");
   await page.locator(".k-room-cf-ask").click();
   await expect(page.locator(".k-room-ct")).toHaveAttribute("data-mview", "chat");
-  await expect(page).toHaveURL(/[?&]how=ai/);
+  await expectArrived(page, /[?&]how=ai/);
   await page.getByRole("button", { name: "欄へ戻る", exact: true }).click();
   await expect(page.locator(".k-room-ct")).toHaveAttribute("data-mview", "form");
   await expect(page).not.toHaveURL(/how=ai/);
@@ -601,7 +606,7 @@ test("K767-UI-021 下絵との突き合わせ：tk-talk-from-create（作った�
       await expect.poll(() => t.says.length).toBe(1);
       await fillRequired(pg, "セイコー様へ 12 月分の作業報告書を送る");
       await pg.getByRole("button", { name: "作る", exact: true }).click();
-      await expect(pg).toHaveURL(/\?ai=1/);
+      await expectArrived(pg, /\?ai=1/);
     },
     {
       pairs: [

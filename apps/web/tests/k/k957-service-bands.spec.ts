@@ -19,6 +19,7 @@ import {
   type HMock,
   type StatusA,
 } from "./help-mock";
+import { expectArrived } from "../_lib/arrive";
 
 /** 外枠 TicketShell を使う画面（2026-11-23 の本線と段 13 の道） */
 const SHELL_PAGES = ["/tickets", "/approvals", "/settings/credentials", "/notices", "/inquiry"] as const;
@@ -178,7 +179,7 @@ test("K957-UI-007 「詳しく」でそのお知らせ 1 件（/notices/<id>）�
   await mockWith(page, withBands(maintBand()));
   await openAt(page);
   await page.locator(BAND).getByRole("button", { name: "詳しく", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/notices/${N_MAINT}$`));
+  await expectArrived(page, new RegExp(`/notices/${N_MAINT}$`));
   const title = noticesWithUpdate().find((n) => n.id === N_MAINT)!.title;
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
 });

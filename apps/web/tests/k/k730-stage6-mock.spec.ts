@@ -19,6 +19,7 @@ import {
   ticketOf,
   type Band,
 } from "../features/F5/approve-complete.harness";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -155,7 +156,7 @@ test("K730-UI-001 入口：索引 /dev/mock/f5 の「状態の一覧」に 94 �
   }
   await page.goto("/dev/mock/f5");
   await links.first().click();
-  await expect(page).toHaveURL(new RegExp(`/dev/mock/f5/${STATES[0]!.id}$`));
+  await expectArrived(page, new RegExp(`/dev/mock/f5/${STATES[0]!.id}$`));
 });
 
 for (const w of WIDTHS) {

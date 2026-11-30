@@ -22,6 +22,8 @@ import {
   system,
   type TimelineItem,
 } from "./thread-mock";
+import { expectArrived } from "../_lib/arrive";
+import { mockNewTab } from "../_lib/new-tab";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -260,6 +262,7 @@ test("K702-UI-010 題名を押すとページが新しいタブで開き（道�
   page,
 }) => {
   await open(page, SAMPLE_OPENED());
+  await mockNewTab(page);
   const [popup] = await Promise.all([
     page.waitForEvent("popup"),
     lines(page)
@@ -268,7 +271,7 @@ test("K702-UI-010 題名を押すとページが新しいタブで開き（道�
       .getByRole("link", { name: "セイコー商事との決めごと", exact: true })
       .click(),
   ]);
-  await expect(popup).toHaveURL(new RegExp(`/knowledge/${P_SEIKO}$`));
+  await expectArrived(popup, new RegExp(`/knowledge/${P_SEIKO}$`));
   await popup.close();
   await expect(panel(page).locator(".k-talk-thread").first()).toBeVisible();
   expect(page.url()).not.toContain("/knowledge/");
@@ -279,7 +282,7 @@ test("K702-UI-011 守る物・開いた・破られたの行は、名前も顔�
 }) => {
   await open(page, [...SAMPLE_OPENED(), post(TAKA_W, "2025-11-21 09:30", "金額を確認しました")]);
   const avatars = lines(page).locator(".k-talk-avatar");
-  expect(await avatars.count()).toBeGreaterThan(0);
+  await expect.poll(() => avatars.count()).toBeGreaterThan(0);
   for (const g of await avatars.evaluateAll((els) => els.map((e) => e.getAttribute("data-glyph"))))
     expect(["AI", "高"]).toContain(g);
   await expect(lines(page).filter({ hasText: "を開いた" }).first().locator(".k-talk-avatar")).toHaveAttribute(
@@ -316,7 +319,7 @@ test("K702-UI-013 口の数が増えない：やり取りを読む口 1 回・�
   });
   const t = await open(page, SAMPLE_OPENED());
   await expect(lines(page).first()).toBeVisible();
-  expect(t.reads).toHaveLength(1);
+  await expect.poll(() => t.reads).toHaveLength(1);
   expect(knowledge).toEqual([]);
 });
 
@@ -354,8 +357,9 @@ test("K702-UI-015 キーボードだけで：Tab で守る物の題名のリン�
   await expect(first).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(guardBox(page).getByRole("link", { name: "メールの書き方", exact: true })).toBeFocused();
+  await mockNewTab(page);
   const [popup] = await Promise.all([page.waitForEvent("popup"), page.keyboard.press("Enter")]);
-  await expect(popup).toHaveURL(new RegExp(`/knowledge/${P_MAIL}$`));
+  await expectArrived(popup, new RegExp(`/knowledge/${P_MAIL}$`));
 });
 
 // ---------------------------------------------------------------- 下絵との突き合わせ

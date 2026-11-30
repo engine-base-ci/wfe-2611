@@ -11,6 +11,7 @@ import { err, never, ok, pair, person, type Reply } from "./credentials-mock";
 import { shellReply } from "./shell-answer";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { meta, ok as okT, panel, post, talkTab, type MessageView, type Who } from "./thread-mock";
+import { expectArrived } from "../_lib/arrive";
 
 /** 答えの meta（一覧の limit・書けるグループ）を付けて返す（ok の 2 つ目は状態コードなので meta を渡せない） */
 const okMeta = (data: unknown, meta: Record<string, unknown>): Reply => ({ status: 200, body: { data, meta } });
@@ -84,7 +85,7 @@ const world = (o: Partial<World> = {}): World => ({
   draft: true,
   ...o,
 });
-const countOf = (w: World, method: string, re: RegExp) =>
+const callCount = (w: World, method: string, re: RegExp) =>
   w.calls.filter((c) => c.method === method && re.test(c.path)).length;
 const send = (route: Route, r: Reply) =>
   route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
@@ -296,7 +297,7 @@ test("K930-UI-003 案の無い依頼で担当と期限が空：誤りが出て�
   await d.getByRole("button", { name: "作る", exact: true }).click();
   await expect(d.getByText("担当の人を選んでください", { exact: true })).toBeVisible();
   await expect(d.getByText("期限を入れてください", { exact: true })).toBeVisible();
-  expect(countOf(w, "POST", /\/accept$/)).toBe(0);
+  expect(callCount(w, "POST", /\/accept$/)).toBe(0);
   await expect(d).toBeVisible();
 });
 
@@ -310,19 +311,21 @@ test("K930-UI-004 チケットを作る：POST 1 回（二度押しも 1 回）�
   await page.getByRole("option", { name: "高本 聖斗", exact: true }).click();
   await d.getByRole("textbox", { name: "期限", exact: true }).fill("12/26");
   await d.getByRole("button", { name: "作る", exact: true }).click();
-  await expect.poll(() => countOf(w, "POST", /\/accept$/)).toBe(1);
+  await expect.poll(() => callCount(w, "POST", /\/accept$/)).toBe(1);
   await expect(d.getByRole("button", { name: "作る", exact: true })).toBeDisabled();
   await d.getByRole("button", { name: "作る", exact: true }).click({ force: true });
-  expect(countOf(w, "POST", /\/accept$/)).toBe(1);
-  const b = w.calls.find((c) => /\/accept$/.test(c.path))!.body!;
+  await expect.poll(() => callCount(w, "POST", /\/accept$/)).toBe(1);
+  await expect.poll(() => w.calls.some((c) => /\/accept$/.test(c.path))).toBe(true);
   // 契約の体（K-894）：担当は選び肢の id・期限は日付（今日 2026-11-23 から見て次の 12/26）・グループは選んだ id・見せる相手の追加は無い（依頼のグループは口が必ず入れる）
-  expect(b).toMatchObject({
-    title: expect.stringContaining("作業報告書"),
-    assignee_member_id: "m-takamoto",
-    due_on: "2026-12-26",
-    scope_id: "g-eg",
-  });
-  expect(b).not.toHaveProperty("guest_group_ids");
+  await expect
+    .poll(() => w.calls.find((c) => /\/accept$/.test(c.path))?.body)
+    .toMatchObject({
+      title: expect.stringContaining("作業報告書"),
+      assignee_member_id: "m-takamoto",
+      due_on: "2026-12-26",
+      scope_id: "g-eg",
+    });
+  expect(w.calls.find((c) => /\/accept$/.test(c.path))?.body).not.toHaveProperty("guest_group_ids");
 });
 
 test("K930-UI-005 チケットを作れなかった：小窓は閉じず入力が残り、押し直せる", async ({ page }) => {
@@ -338,7 +341,7 @@ test("K930-UI-005 チケットを作れなかった：小窓は閉じず入力�
   await expect(d.getByRole("textbox", { name: "期限", exact: true })).toHaveValue("12/26");
   await d.getByRole("button", { name: "作る", exact: true }).click();
   await expect(page.getByText(/チケットを作りました/)).toBeVisible();
-  expect(countOf(w, "POST", /\/accept$/)).toBe(2);
+  await expect.poll(() => callCount(w, "POST", /\/accept$/)).toBe(2);
 });
 
 test("K930-UI-006 作ったチケットを開く：詳細のチャットの頭に依頼のやり取りが残る", async ({ page }) => {
@@ -351,7 +354,7 @@ test("K930-UI-006 作ったチケットを開く：詳細のチャットの頭�
   await d.getByRole("textbox", { name: "期限", exact: true }).fill("12/26");
   await d.getByRole("button", { name: "作る", exact: true }).click();
   await btn(page, "チケットを開く").click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${T_ID}$`));
+  await expectArrived(page, new RegExp(`/tickets/${T_ID}$`));
   await talkTab(page).click();
   const chat = panel(page);
   // チャットの頭の区切りは K-905 の部品が from_request で引く：札「依頼のやり取り」・依頼の本文・区切り「ここからチケットのやり取り」・その下に社内の書き込み
@@ -377,9 +380,9 @@ test("K930-UI-007 担当とグループの選び肢は前からの口（listMemb
   await expect(page.getByRole("option", { name: "営業", exact: true })).toBeVisible();
   await expect(page.getByRole("option", { name: "受託開発", exact: true })).toBeVisible();
   await expect(page.getByRole("option", { name: "経理", exact: true })).toHaveCount(0); // 書けないグループは選べない
-  expect(countOf(w, "GET", /\/api\/v1\/members$/)).toBe(1);
-  expect(countOf(w, "GET", /\/api\/v1\/shell$/)).toBe(1); // グループは外枠の答え（K-466）。外枠が読んだ答えを使い回す
-  expect(countOf(w, "GET", /\/api\/v1\/scopes$/)).toBe(0);
+  await expect.poll(() => callCount(w, "GET", /\/api\/v1\/members$/)).toBe(1);
+  await expect.poll(() => callCount(w, "GET", /\/api\/v1\/shell$/)).toBe(1); // グループは外枠の答え（K-466）。外枠が読んだ答えを使い回す
+  expect(callCount(w, "GET", /\/api\/v1\/scopes$/)).toBe(0);
 });
 
 test("K930-UI-008 担当の選び肢が読めない（503）：小窓は開き、担当の欄に「読めませんでした」と「もう一度」・作るは口を呼ばない", async ({
@@ -391,7 +394,7 @@ test("K930-UI-008 担当の選び肢が読めない（503）：小窓は開き�
   const d = dlg(page, "チケットを作る");
   await expect(d.getByText("読めませんでした", { exact: true })).toBeVisible();
   await d.getByRole("button", { name: "作る", exact: true }).click();
-  expect(countOf(w, "POST", /\/accept$/)).toBe(0);
+  expect(callCount(w, "POST", /\/accept$/)).toBe(0);
   await d.getByRole("button", { name: "もう一度", exact: true }).click();
   await d.getByRole("combobox", { name: "担当", exact: true }).click();
   await expect(page.getByRole("option", { name: "高本 聖斗", exact: true })).toBeVisible();
@@ -415,7 +418,7 @@ test("K930-UI-009 もう決まっていた依頼（409・E-GST-120）：小窓�
   const d = dlg(page, "チケットを作る");
   await expect(d.getByText("この依頼はもう決まっています", { exact: true })).toBeVisible();
   await expect(d.getByRole("textbox", { name: "期限", exact: true })).toHaveValue("12/26");
-  await expect.poll(() => countOf(w, "GET", /\/client_requests\/[^/]+$/)).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => callCount(w, "GET", /\/client_requests\/[^/]+$/)).toBeGreaterThanOrEqual(2);
 });
 
 test("K930-UI-010 見せる相手が選べない（404・E-GST-040／409・E-GST-041）：文は errors.json の「このゲストのグループは見つかりません」「見せる相手は 20 までです」：小窓は閉じず文を出し入力は残る", async ({

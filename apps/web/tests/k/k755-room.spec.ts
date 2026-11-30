@@ -23,6 +23,7 @@ import {
   todayJst,
   type RoomOptions,
 } from "./room-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const NAME = "高本のAI";
 const SUB_LIVE = "高本 聖斗 の分身 ・ 高本の MacBook で働く ・ 2026/09/12 から一緒に働いている";
@@ -259,7 +260,7 @@ test("K755-UI-015 キーボード：タブを Tab で順に辿れ、Enter で「
   await expect(tabs(page).getByRole("link", { name: "やったこと", exact: true })).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/ai\/talk$/);
+  await expectArrived(page, /\/ai\/talk$/);
 });
 
 /** 下絵と本番の突き合わせ（幅 375・768・1440）。比べない役は試験の名前と下の注に訳を書く */
