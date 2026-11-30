@@ -10,12 +10,15 @@ import { err, never, ok, pair, person, type Reply } from "./credentials-mock";
 import { shellReply } from "./shell-answer";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectArrived } from "../_lib/arrive";
+import { ticketOf } from "../features/F5/approve-complete.harness";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
 const GROUP = "セイコー株式会社（ゲスト）";
 const ID = (n: number) => `0193c5a0-0000-7000-8000-0000000f${String(n).padStart(4, "0")}`;
 const T_ID = ID(900);
+/** 引き受けた人（詳細の口の自分） */
+const ME_ID = ID(901);
 const mk = (n: number, title: string, state: "new" | "asking" | "done", route = "EG 営業") => ({
   id: ID(n),
   title,
@@ -112,6 +115,17 @@ async function mockWorld(page: Page, w: World) {
     if (p === "/api/v1/shell") return send(route, shellReply());
     const m = /^\/api\/v1\/client_requests(?:\/([^/]+))?(?:\/(reply|accept|decline))?$/.exec(p);
     if (!m) {
+      // 引き受けた後に移るチケットの詳細（/tickets/<T_ID>）が読む口：自分・詳細・実行の一覧（K-1388・expectArrived が移った先に留まるのを見る）
+      if (p === "/api/v1/me")
+        return send(
+          route,
+          ok({ id: ME_ID, member_id: ME_ID, display_name: "高本", role_id: "owner", roles: ["member"] }),
+        );
+      if (p === `/api/v1/tickets/${T_ID}`) {
+        const d = ticketOf({ stage: "todo" });
+        return send(route, ok({ ...d, ticket: { ...d.ticket, id: T_ID, number: "EG-131" } }));
+      }
+      if (p === `/api/v1/tickets/${T_ID}/runs`) return send(route, ok([]));
       return send(route, ok([]));
     }
     w.calls.push({ method, path: p, body });
@@ -553,7 +567,7 @@ test("K898-UI-019 断る：POST 1 回・帯・さばいたものへ。もう決�
 
 test("K898-UI-025 セッション切れ（401）：ログインの画面へ移る", async ({ page }) => {
   await open(page, world({ once: { list: err(401, "UNAUTHORIZED") } }));
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
 });
 
 test("K898-UI-026 小窓を Esc で閉じても口は呼ばれず、戻るで一覧に戻る", async ({ page }) => {
@@ -564,7 +578,7 @@ test("K898-UI-026 小窓を Esc で閉じても口は呼ばれず、戻るで一
     .click();
   await expectArrived(page, new RegExp(`/requests/${R2.id}$`));
   await page.goBack();
-  await expect(page).toHaveURL(/\/requests$/);
+  await expectArrived(page, /\/requests$/);
   await page.goto(`/requests/${R1.id}`);
   await expect(detail(page)).toBeVisible();
   await btn(page, "断る（理由を返す）").click();

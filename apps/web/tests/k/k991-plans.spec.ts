@@ -118,18 +118,20 @@ test.describe("K-991 一覧と作る", () => {
     await page.getByLabel(/^理由\*?$/).fill("人数の上限に当たる会社が多いため");
     await btn(page, "下書きにする").click();
     await expectArrived(page, new RegExp(`/ops/skills/plans/proposals/${PROPOSAL_ID}$`));
-    expect(m.bodies.create).toEqual([
-      {
-        plan_key: "team",
-        price_monthly: 18000,
-        member_limit: 12,
-        existing_policy: "after_days",
-        notice_days: 90,
-        new_from: null,
-        trial_days: 14,
-        reason: "人数の上限に当たる会社が多いため",
-      },
-    ]);
+    await expect
+      .poll(() => m.bodies.create)
+      .toEqual([
+        {
+          plan_key: "team",
+          price_monthly: 18000,
+          member_limit: 12,
+          existing_policy: "after_days",
+          notice_days: 90,
+          new_from: null,
+          trial_days: 14,
+          reason: "人数の上限に当たる会社が多いため",
+        },
+      ]);
     await expect.poll(() => count(m, `GET /api/v1/ops/plan_proposals/${PROPOSAL_ID}/impact`)).toBe(1);
   });
 
@@ -170,7 +172,7 @@ test.describe("K-991 一覧と作る", () => {
     await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toContainText(
       "このプランにはもう変える案があります",
     );
-    await expect(page).toHaveURL(/\/new\?plan=team$/);
+    await expectArrived(page, /\/new\?plan=team$/);
   });
 
   test("K991-UI-010 30 日より短い：日数 29 で口の 422（field notice_days）なら欄の下に「30 日より短くはできません」", async ({
@@ -204,7 +206,7 @@ test.describe("K-991 決める・差し戻す・自分の案", () => {
     await dialog(page, "本人か確かめます").getByRole("button", { name: "パスキーで確かめる", exact: true }).click();
     await expectArrived(page, /\/ops\/skills\/plans$/);
     await expect(page.getByRole("status")).toContainText("決めました");
-    expect(m.bodies.decide).toEqual([{ notice_body: notice }, { notice_body: notice }]);
+    await expect.poll(() => m.bodies.decide).toEqual([{ notice_body: notice }, { notice_body: notice }]);
     expect([count(m, "GET /api/v1/me/security"), count(m, "POST /api/v1/auth/step-up")]).toEqual([1, 1]);
   });
 
@@ -219,7 +221,7 @@ test.describe("K-991 決める・差し戻す・自分の案", () => {
     await d.getByRole("button", { name: "差し戻す", exact: true }).click();
     await expectArrived(page, /\/ops\/skills\/plans$/);
     await expect(page.getByRole("status")).toContainText("差し戻しました");
-    expect(m.bodies.ret).toEqual([{ reason: "上げ幅が大きい" }]);
+    await expect.poll(() => m.bodies.ret).toEqual([{ reason: "上げ幅が大きい" }]);
   });
 
   test("K991-UI-013 自分の案：帯・決める／差し戻すは押せない形・押しても口が呼ばれない", async ({ page, baseURL }) => {
@@ -238,7 +240,7 @@ test.describe("K-991 決める・差し戻す・自分の案", () => {
     m.on.decide = () => ({ status: 409, body: { error: "conflict", code: "E-OPS-022" } });
     await btn(page, "決める").click();
     await expect(page.getByText("自分の案は自分で決められません", { exact: true })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`${ONE}$`));
+    await expectArrived(page, new RegExp(`${ONE}$`));
   });
 });
 
@@ -253,7 +255,7 @@ test.describe("K-991 記録・読めない・幅", () => {
     // 札で ?plan が替わった後、読み直しの口が網に届くのを待つ（移り終わりと口の届きは同じ時ではない）
     await expect.poll(() => m.queries.map((q) => q.get("plan_key")).filter(Boolean)).toEqual(["team"]);
     await page.goBack();
-    await expect(page).toHaveURL(/\/ops\/skills\/plans\/history$/);
+    await expectArrived(page, /\/ops\/skills\/plans\/history$/);
   });
 
   test("K991-UI-016 読めない：listOpsPlans が 503 で「もう一度」・押すと 3 つの箱（口 2 回）", async ({

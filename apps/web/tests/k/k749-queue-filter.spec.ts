@@ -169,7 +169,7 @@ test("K749-UI-007 入力：札「渡された」のまま「題名の順」を�
   await sortBtn(page).click();
   await page.getByRole("option", { name: "題名の順", exact: true }).click();
   await expectArrived(page, /kind=handover/);
-  await expect(page).toHaveURL(/sort=title/);
+  await expectArrived(page, /sort=title/);
   await expect.poll(() => qs(last(q))).toEqual({ kind: "handover", sort: "title" });
 });
 

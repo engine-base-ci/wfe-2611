@@ -138,12 +138,12 @@ test.describe("K-984 一覧", () => {
   }) => {
     const m = await open(page, baseURL);
     await choose(page, page.getByRole("combobox", { name: "月", exact: true }), "9 月分");
-    await expect(page).toHaveURL(/\/ops\/billing\?month=2026-09$/);
+    await expectArrived(page, /\/ops\/billing\?month=2026-09$/);
     await chip(page, "期限を過ぎた（前の月の分）").click();
     await expectArrived(page, /\/ops\/billing\?month=2026-09&state=overdue$/);
     expect(m.listQueries.map((q) => q.toString())).toEqual(["", "month=2026-09", "month=2026-09&state=overdue"]);
     await page.goBack();
-    await expect(page).toHaveURL(/\/ops\/billing\?month=2026-09$/);
+    await expectArrived(page, /\/ops\/billing\?month=2026-09$/);
   });
 
   test("K984-UI-007 期限から 7 日を過ぎた行は「止める案」を出し、押すと 1 社の画面（/ops/tenants/<id>）へ。7 日より前は出ない", async ({
@@ -174,11 +174,11 @@ test.describe("K-984 まとめて出す", () => {
     await expect(d).toContainText("46 件");
     await expect(d).toContainText("¥ 1,207,800");
     await expect(d).toContainText("期限 11/30");
-    expect(m.bodies.issue).toEqual([{ month: "2026-10", dry_run: true }]);
+    await expect.poll(() => m.bodies.issue).toEqual([{ month: "2026-10", dry_run: true }]);
     await d.getByRole("button", { name: "本人確認をして出す", exact: true }).click();
     await expect(d).toHaveCount(0);
     await expect(page.getByRole("status")).toHaveText("46 件の請求書を出しました");
-    expect(m.bodies.issue).toEqual([{ month: "2026-10", dry_run: true }, { month: "2026-10" }]);
+    await expect.poll(() => m.bodies.issue).toEqual([{ month: "2026-10", dry_run: true }, { month: "2026-10" }]);
     expect(lists(m)).toHaveLength(2);
   });
 
@@ -250,7 +250,9 @@ test.describe("K-984 入金を記録", () => {
     await expect(d).toContainText("差 ¥0 ・ 請求額と同じ → 払われた にする");
     await d.getByRole("button", { name: "記録する", exact: true }).click();
     await expect(d).toHaveCount(0);
-    expect(m.bodies.pay).toEqual([{ amount: 16_500, paid_on: "2026-11-02", payer_name: "キタムラデザイン" }]);
+    await expect
+      .poll(() => m.bodies.pay)
+      .toEqual([{ amount: 16_500, paid_on: "2026-11-02", payer_name: "キタムラデザイン" }]);
     await expect(page.getByRole("row").filter({ hasText: "北村デザイン事務所" })).toContainText("払われた");
   });
 
@@ -269,7 +271,7 @@ test.describe("K-984 入金を記録", () => {
     );
     await d.getByRole("button", { name: "記録する", exact: true }).click();
     await expect(d).toHaveCount(0);
-    expect(m.bodies.pay).toEqual([{ amount: 10_000, paid_on: "2026-11-02" }]);
+    await expect.poll(() => m.bodies.pay).toEqual([{ amount: 10_000, paid_on: "2026-11-02" }]);
   });
 
   test("K984-UI-013 記録の取り直しと失敗：403 STEP_UP_REQUIRED は取り直して 1 回だけやり直す・503 は小窓の中の赤い箱で、書いた額と名義が残る・2 回押しても口は 1 回", async ({
@@ -311,7 +313,9 @@ test.describe("K-984 入金を記録", () => {
     const d = dialog(page, "入金を記録");
     await d.getByRole("button", { name: "11/05 の ¥10,000 の入金を取り消す", exact: true }).click();
     await expect(d.getByRole("button", { name: "取り消し済み", exact: true })).toHaveAttribute("aria-disabled", "true");
-    expect(m.bodies.pay).toEqual([{ amount: 10_000, paid_on: "2026-11-09", reverses_payment_id: pay.id }]);
+    await expect
+      .poll(() => m.bodies.pay)
+      .toEqual([{ amount: 10_000, paid_on: "2026-11-09", reverses_payment_id: pay.id }]);
     // 小窓が開いている間は後ろが読み上げから外れる（role で探せない）。表の行は要素で探す
     await expect(page.locator("tbody tr").filter({ hasText: mina.workspace.name })).not.toContainText("¥10,000");
   });

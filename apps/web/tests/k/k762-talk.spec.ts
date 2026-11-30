@@ -45,7 +45,7 @@ test("K762-UI-001 入口：/ai/talk を開くとタブ「話す」が今の印�
   await expect(items.nth(0).locator("span")).toHaveText("今日 09:40");
   await expect(items.nth(0)).toHaveAttribute("aria-current", "true");
   await expect(convList(page).locator(".k-room-conv-group")).toHaveText(["今日", "それ以前"]);
-  await expect(page).toHaveURL(new RegExp(`[?&]c=${C1}`));
+  await expectArrived(page, new RegExp(`[?&]c=${C1}`));
   await expect.poll(() => t.reads).toEqual([C1]);
 });
 
@@ -107,7 +107,7 @@ test("K762-UI-004 会話を選ぶ：一覧の別の会話を押すとその会�
     .getByRole("button", { name: /保守更新 3 社の更新案/ })
     .click();
   await expect.poll(() => t.reads.at(-1)).toBe(C2);
-  await expect(page).toHaveURL(new RegExp(`[?&]c=${C2}`));
+  await expectArrived(page, new RegExp(`[?&]c=${C2}`));
   await expect.poll(() => t.streams.at(-1)).toBe(C2);
   const c1Reads = t.reads.filter((r) => r === C1).length;
   t.on.stream = () => sse("ready", "change");
@@ -150,7 +150,7 @@ test("K762-UI-006 新しく話す：［＋ 新しく話す］で何も話して�
     .toBe("高本のAI に、何でも話せます");
   await expect(convList(page).locator('.k-room-conv[aria-current="true"] b')).toHaveText("新しい会話");
   await expect(page).not.toHaveURL(/[?&]c=/);
-  await expect(page).toHaveURL(/[?&]new=1/);
+  await expectArrived(page, /[?&]new=1/);
   expect(t.creates).toBe(0);
 });
 
@@ -166,7 +166,7 @@ test("K762-UI-007 送る（新しい会話）：書いて［送る］で、会�
   expect(t.creates).toBe(1);
   expect(t.says[0]).toEqual({ id: C_NEW, body: { text: "セイコー様の更新案の下書きを作って" } });
   await expect(composer(page)).toHaveValue("");
-  await expect(page).toHaveURL(new RegExp(`[?&]c=${C_NEW}`));
+  await expectArrived(page, new RegExp(`[?&]c=${C_NEW}`));
   await expect.poll(() => t.reads.at(-1)).toBe(C_NEW);
 });
 
@@ -301,7 +301,7 @@ test("K762-UI-014 流れが使えない：503（E-TALK-020）・down なら見�
   await expect.poll(() => t.streams.length).toBeGreaterThanOrEqual(4);
   t.on.stream = () => sse("end:unauthenticated");
   await page.reload();
-  await expect(page).toHaveURL(/\/login\?next=%2Fai%2Ftalk/);
+  await expectArrived(page, /\/login\?next=%2Fai%2Ftalk/);
 });
 
 test("K762-UI-015 止まった（PC が閉じた）：PC が閉じている（pc asleep）で stopped なら赤い帯「AI が止まりました」・書く欄は「PC を開くと話せます」で書けない", async ({

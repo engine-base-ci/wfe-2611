@@ -72,7 +72,7 @@ test("K767-UI-001 入口：作り方の「AI と話して作る」が押せる�
   await expect(chatSide(page).getByRole("list", { name: "話しかける例", exact: true }).getByRole("button")).toHaveCount(
     3,
   );
-  await expect(page).toHaveURL(/[?&]how=ai/);
+  await expectArrived(page, /[?&]how=ai/);
   expect(t.starts).toBe(0);
 });
 
@@ -254,7 +254,7 @@ test("K767-UI-010 作った後：会話があれば、作る口の 201 の直後
   await fillRequired(page, "セイコー様へ 12 月分の作業報告書を送る");
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect.poll(() => t.adopts).toEqual([{ id: DCONV, body: { ticket_id: NEW_ID } }]);
-  await expect(page).toHaveURL(new RegExp(`/tickets/${NEW_ID}\\?ai=1`));
+  await expectArrived(page, new RegExp(`/tickets/${NEW_ID}\\?ai=1`));
 });
 
 test("K767-UI-011 会話が無いまま作った：会話を移す口は呼ばず、今までどおり詳細へ（?ai は付けない）", async ({
@@ -307,7 +307,7 @@ test("K767-UI-014 スマホ（375）：欄の画面の頭に［AI と話して�
   await expect(page.locator(".k-room-ct")).toHaveAttribute("data-mview", "form");
   await page.locator(".k-room-cf-ask").click();
   await expect(page.locator(".k-room-ct")).toHaveAttribute("data-mview", "chat");
-  await expect(page).toHaveURL(/[?&]how=ai/);
+  await expectArrived(page, /[?&]how=ai/);
   await page.getByRole("button", { name: "欄へ戻る", exact: true }).click();
   await expect(page.locator(".k-room-ct")).toHaveAttribute("data-mview", "form");
   await expect(page).not.toHaveURL(/how=ai/);

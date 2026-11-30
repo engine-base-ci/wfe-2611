@@ -23,6 +23,7 @@ import {
   type TimelineItem,
 } from "./thread-mock";
 import { expectArrived } from "../_lib/arrive";
+import { shellData } from "./shell-answer";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -269,7 +270,7 @@ test("K702-UI-010 題名を押すとページが新しいタブで開き（道�
       .getByRole("link", { name: "セイコー商事との決めごと", exact: true })
       .click(),
   ]);
-  await expect(popup).toHaveURL(new RegExp(`/knowledge/${P_SEIKO}$`));
+  await expectArrived(popup, new RegExp(`/knowledge/${P_SEIKO}$`));
   await popup.close();
   await expect(panel(page).locator(".k-talk-thread").first()).toBeVisible();
   expect(page.url()).not.toContain("/knowledge/");
@@ -355,6 +356,12 @@ test("K702-UI-015 キーボードだけで：Tab で守る物の題名のリン�
   await expect(first).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(guardBox(page).getByRole("link", { name: "メールの書き方", exact: true })).toBeFocused();
+  // 新しいタブには page.route の作り物が当たらない：口を全部受ける作り物を context に置く（印は作り物なので、本物の口は 401 → /login へ移す・K-1388）
+  await page.context().route(/\/api\/(v1|auth-ext|auth)\//, (r) => {
+    const p = new URL(r.request().url()).pathname;
+    if (p === "/api/v1/shell") return r.fulfill({ status: 200, json: { data: shellData(), meta: {} } });
+    return r.fulfill({ status: 200, json: { data: [], meta: {} } });
+  });
   const [popup] = await Promise.all([page.waitForEvent("popup"), page.keyboard.press("Enter")]);
   await expectArrived(popup, new RegExp(`/knowledge/${P_MAIL}$`));
 });
