@@ -123,7 +123,7 @@ test("K447-UI-003 直して書き終える：PATCH 1 回（/body・{ version: 3,
   await expect.poll(() => s.calls[0]?.keys).toEqual(["doc", "version"]);
   await expect.poll(() => JSON.stringify(s.calls[0]?.doc)).toContain(`届ける。${ADDED}`);
   await expect.poll(() => s.calls[0]?.idempotencyKey).toBeTruthy();
-  expect(s.version).toBe(4);
+  await expect.poll(() => s.version).toBe(4);
   expect(await copyOf(page)).toBeNull();
   await expect(titleActs(page).getByRole("button", { name: "複製", exact: true })).toBeVisible();
 });
@@ -137,7 +137,7 @@ test("K447-UI-004 何も直さず書き終える：口 0 回・編集の形が�
   await expect(frame(page)).toHaveCount(0);
   await expect(enterBtn(page)).toBeVisible();
   await expect.poll(() => s.calls).toHaveLength(0);
-  expect(m.seen.filter((x) => x === `GET /api/v1/tickets/${TID}`)).toHaveLength(reads);
+  await expect.poll(() => m.seen.filter((x) => x === `GET /api/v1/tickets/${TID}`)).toHaveLength(reads);
   expect(await copyOf(page)).toBeNull();
 });
 
@@ -179,7 +179,7 @@ test("K447-UI-006 本文の行がまだ無いチケット（空の本文）：�
   await finishBtn(page).click();
   await expect(readBody(page)).toContainText("はじめの一文");
   await expect.poll(() => s.calls[0]?.version).toBe(0);
-  expect(s.version).toBe(1);
+  await expect.poll(() => s.version).toBe(1);
 });
 
 test("K447-UI-007 自動で保存：打つと印「自動で保存しました（10:42）」が出て、この PC の写し（鍵 kaname.ticket-draft.body.<id>・{ savedAt, doc, base: 3 }）が残る。口 0 回・版は増えない。印の title に「この PC の中だけ」の注", async ({
@@ -198,7 +198,7 @@ test("K447-UI-007 自動で保存：打つと印「自動で保存しました�
   expect(COPY_KEY.startsWith("kaname.ticket-draft")).toBe(true);
   await expect(statusOf(page)).toHaveAttribute("title", /この PC/);
   expect(s.calls).toHaveLength(0);
-  expect(s.version).toBe(3);
+  await expect.poll(() => s.version).toBe(3);
 });
 
 test("K447-UI-008 写しを置けない（保存で例外）：印が「自動で保存できませんでした。書き終えるまで、この画面を閉じないでください」（data-kind=failed）。書き続けられ、書き終えるで口に 1 回送れる", async ({
@@ -315,8 +315,8 @@ test("K447-UI-014 先に直された（口の 409・E-SEC-004）：本文の上�
   ).toBeVisible();
   await expect(editor(page)).toContainText(ADDED);
   await expect(alertOf(page)).toHaveCount(1);
-  expect(m.seen.filter((x) => x === `GET /api/v1/tickets/${TID}`)).toHaveLength(reads + 1);
-  expect(s.version).toBe(4);
+  await expect.poll(() => m.seen.filter((x) => x === `GET /api/v1/tickets/${TID}`)).toHaveLength(reads + 1);
+  await expect.poll(() => s.version).toBe(4);
 });
 
 test("K447-UI-015 帯が出た後、もう一度書き終える：読み直した新しい版（4）で送って 200。編集の形と帯が閉じ、読む形が自分の文。PATCH は合計 2 回", async ({
@@ -334,7 +334,7 @@ test("K447-UI-015 帯が出た後、もう一度書き終える：読み直し�
   await expect(conflictBand(page)).toHaveCount(0);
   await expect(readBody(page)).toContainText(ADDED);
   await expect.poll(() => s.calls.map((c) => c.version)).toEqual([3, 4]);
-  expect(s.version).toBe(5);
+  await expect.poll(() => s.version).toBe(5);
 });
 
 test("K447-UI-016 帯の「比べる」：新しいタブで版と差分の頁（/tickets/<id>/versions）が開き、書いている画面・書いた字・帯は残る（口は呼ばない）", async ({
@@ -407,7 +407,7 @@ test("K447-UI-018 別のタブで同じ本文を直す：タブ A が先に書�
   await finishBtn(b).click();
   await expect(frame(b)).toHaveCount(0);
   await expect.poll(() => s.calls.map((c) => c.version)).toEqual([3, 3, 4]);
-  expect(s.version).toBe(5);
+  await expect.poll(() => s.version).toBe(5);
   await ctx.close();
 });
 
@@ -424,7 +424,7 @@ test("K447-UI-019 口が 403（書けない人）：本文の上の赤い箱（r
   await expect(failBox(page, msg("E-SEC-006"))).toBeVisible();
   await expect(editor(page)).toContainText(ADDED);
   await expect.poll(() => s.calls).toHaveLength(1);
-  expect(m.seen.filter((x) => x === `GET /api/v1/tickets/${TID}`)).toHaveLength(reads);
+  await expect.poll(() => m.seen.filter((x) => x === `GET /api/v1/tickets/${TID}`)).toHaveLength(reads);
 });
 
 test("K447-UI-020 口が 503（E-PAGE-003）：赤い箱に文・書いた字は残る。もう一度書き終えると同じ中身で 2 回目を送り、通ると編集の形も赤い箱も閉じる", async ({

@@ -128,7 +128,7 @@ test("K397-UI-002 生きている 2・改められた 1・取り消した 1：�
   await openDetail(page);
   await expect(logSec(page).locator("#sec-decisions")).toHaveText("決定ログ（2）");
   await expect(items(page).locator(".k-dec-text")).toHaveText([D3.text, D2.text, D1.text, D0.text]);
-  expect(d.reads).toBe(1);
+  await expect.poll(() => d.reads).toBe(1);
 });
 
 test("K397-UI-003 1 件ずつの中身：決めた人とひとこと・理由・元・札「改めた」「改められた」「取り消した」・取り消しの線と注。改められた・取り消した決定に「改める」「取り消す」は無い", async ({
@@ -196,7 +196,7 @@ test("K397-UI-006 手順 S1 の失敗 503 →「もう一度読む」：赤の�
   await logSec(page).getByRole("button", { name: "もう一度読む" }).click();
   await expect(items(page)).toHaveCount(4);
   await expect(addBtn(page)).toBeVisible();
-  expect(d.reads).toBe(2);
+  await expect.poll(() => d.reads).toBe(2);
 });
 
 test("K397-UI-008 閲覧のみ（meta.can_write false）：一覧は出る・「＋ 決定を足す」「改める」「取り消す」は 0 個", async ({
@@ -251,10 +251,10 @@ test("K397-UI-010 足す（本人・理由あり）：体は書いたとおり�
   await expect(addDialog(page)).toHaveCount(0);
   await expect(items(page).first().locator(".k-dec-text")).toHaveText("見積は税込で出す");
   await expect(logSec(page).locator("#sec-decisions")).toHaveText("決定ログ（3）");
-  expect(d.posts).toEqual([
-    { text: "見積は税込で出す", reason: "先方の指定", decided_by_member_id: ME, decided_note: null },
-  ]);
-  expect(d.reads - before).toBe(1);
+  await expect
+    .poll(() => d.posts)
+    .toEqual([{ text: "見積は税込で出す", reason: "先方の指定", decided_by_member_id: ME, decided_note: null }]);
+  await expect.poll(() => d.reads - before).toBe(1);
   await expect(addBtn(page)).toBeFocused();
 });
 
@@ -270,7 +270,9 @@ test("K397-UI-011 決めた人「鈴木 一郎」とひとこと「先方と合�
   await noteOf(page).fill("先方と合意");
   await sendBtn(page).click();
   await expect(items(page)).toHaveCount(2);
-  expect(d.posts[0]).toMatchObject({ decided_by_member_id: SUZUKI, decided_note: "先方と合意", reason: null });
+  await expect
+    .poll(() => d.posts[0])
+    .toMatchObject({ decided_by_member_id: SUZUKI, decided_note: "先方と合意", reason: null });
   await expect(items(page).first().locator(".k-dec-sub")).toHaveText(/^\d\d\/\d\d 鈴木 一郎（先方と合意）/);
 });
 
@@ -290,7 +292,7 @@ test("K397-UI-012 決めたことが空・空白だけ（全角も）：口は 0
   await expect(addDialog(page)).not.toContainText(MSG.textReq);
   await sendBtn(page).click();
   await expect(addDialog(page)).toHaveCount(0);
-  expect(d.posts).toHaveLength(1);
+  await expect.poll(() => d.posts).toHaveLength(1);
 });
 
 test("K397-UI-013 決めたことに 3000 字と改行：削らずに送り、一覧に全部の字が出る（上限を置かない・切り捨てない）", async ({
@@ -304,7 +306,7 @@ test("K397-UI-013 決めたことに 3000 字と改行：削らずに送り、�
   await textOf(page).fill(long);
   await sendBtn(page).click();
   await expect(items(page)).toHaveCount(2);
-  expect(d.posts[0]!["text"]).toBe(long);
+  await expect.poll(() => d.posts[0]!["text"]).toBe(long);
   expect(
     await items(page)
       .first()
@@ -327,7 +329,7 @@ test("K397-UI-014 決めたこと・理由に <img src=x onerror=alert(1)>：送
   await expect(items(page).first().locator(".k-dec-text")).toHaveText(evil);
   await expect(items(page).first()).toContainText(`理由：${evil}`);
   await expect(logSec(page).locator("img")).toHaveCount(0);
-  expect(d.posts[0]).toMatchObject({ text: evil, reason: evil });
+  await expect.poll(() => d.posts[0]).toMatchObject({ text: evil, reason: evil });
 });
 
 test("K397-UI-015 書いてから「やめる」・Esc・×：閉じて口は 0 回。開き直すと欄は空で決めた人は本人。人の一覧の口は 2 回目は呼ばない", async ({
@@ -346,7 +348,7 @@ test("K397-UI-015 書いてから「やめる」・Esc・×：閉じて口は 0 
     await expect(addDialog(page)).toHaveCount(0);
   }
   expect(d.posts).toEqual([]);
-  expect(d.memberReads).toBe(1);
+  await expect.poll(() => d.memberReads).toBe(1);
 });
 
 test("K397-UI-016 答えを止めたまま「決定を足す」を 2 回：口はちょうど 1 回・送っている間はボタンが押せない・答えが来たら閉じる", async ({
@@ -362,7 +364,7 @@ test("K397-UI-016 答えを止めたまま「決定を足す」を 2 回：口�
   await expect(sendBtn(page)).toBeDisabled();
   open();
   await expect(addDialog(page)).toHaveCount(0);
-  expect(d.posts).toHaveLength(1);
+  await expect.poll(() => d.posts).toHaveLength(1);
 });
 
 // ---------------------------------------------------------------- 失敗
@@ -397,7 +399,7 @@ test("K397-UI-017 手順 S2 の失敗 404（決めた人の欄の断り E-PAGE-0
   await expect(addDialog(page)).toHaveCount(0);
   await expect(logSec(page).locator('[role="alert"]')).toHaveText(MSG.forbidden);
   await expect(addBtn(page)).toHaveCount(0);
-  expect(d.posts).toHaveLength(2);
+  await expect.poll(() => d.posts).toHaveLength(2);
 });
 
 test("K397-UI-018 手順 S2 の失敗 503・網の切れ・401：503 と網の切れは小窓を開いたまま字が残り知らせに正本の文・もう一度押すと送れる。401 は /login?next=…", async ({
@@ -417,7 +419,7 @@ test("K397-UI-018 手順 S2 の失敗 503・網の切れ・401：503 と網の�
   await expect(textOf(page)).toHaveValue("見積は税込");
   await sendBtn(page).click();
   await expect(addDialog(page)).toHaveCount(0);
-  expect(d.posts).toHaveLength(3);
+  await expect.poll(() => d.posts).toHaveLength(3);
   await openAdd(page);
   await textOf(page).fill("もう 1 つ");
   d.failWrite.push({ status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } });
@@ -440,7 +442,7 @@ test("K397-UI-019 手順 S3 の失敗（人の一覧の口が 503）：決めた
   await textOf(page).fill("見積は税込");
   await sendBtn(page).click();
   await expect(addDialog(page)).toHaveCount(0);
-  expect(d.posts[0]).toMatchObject({ decided_by_member_id: ME });
+  await expect.poll(() => d.posts[0]).toMatchObject({ decided_by_member_id: ME });
 });
 
 // ---------------------------------------------------------------- 幅・口の数・区画が無い
@@ -466,15 +468,15 @@ test("K397-UI-021 口の数：開いたとき決定の一覧 1 回・人の一�
   const d = await decisionsApi(page);
   await openDetail(page);
   await expect(items(page)).toHaveCount(4);
-  expect(d.reads).toBe(1);
+  await expect.poll(() => d.reads).toBe(1);
   expect(d.memberReads).toBe(0);
   await openAdd(page);
   await expect.poll(() => d.memberReads).toBe(1);
   // 同じ会社の今のメンバーを読む（チケットのグループで絞らない・K-390 の「同じ会社の今のメンバーを選べる」）
-  expect(d.memberQueries[0]!.has("scope_id")).toBe(false);
-  expect(d.memberQueries[0]!.get("limit")).toBe("200");
+  await expect.poll(() => d.memberQueries[0]?.has("scope_id")).toBe(false);
+  await expect.poll(() => d.memberQueries[0]?.get("limit")).toBe("200");
   await addDialog(page).getByRole("button", { name: "やめる" }).click();
   await openAdd(page);
   await expect(byOf(page)).toContainText("高本 聖斗");
-  expect(d.memberReads).toBe(1);
+  await expect.poll(() => d.memberReads).toBe(1);
 });

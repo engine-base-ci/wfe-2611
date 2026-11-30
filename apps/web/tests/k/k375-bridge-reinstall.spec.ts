@@ -175,7 +175,7 @@ test("K375-UI-004 「Mac 用を受け取る」：口 downloadBridgeRelease（GET
   await open(page);
   await btn(page, "mac").click();
   await expect(part(page).getByRole("status").filter({ hasText: TAKEN })).toBeVisible();
-  expect(m.downloads).toEqual(["mac"]);
+  await expect.poll(() => m.downloads).toEqual(["mac"]);
   const w = part(page).locator("[data-os-warning]");
   await expect(w).toHaveCount(1);
   await expect(w.locator("summary")).toHaveText(SUMMARY);
@@ -193,7 +193,7 @@ test("K375-UI-005 「Windows 用を受け取る」：口（win）を 1 回。開
   await open(page);
   await btn(page, "win").click();
   await expect(part(page).getByRole("status").filter({ hasText: TAKEN })).toBeVisible();
-  expect(m.downloads).toEqual(["win"]);
+  await expect.poll(() => m.downloads).toEqual(["win"]);
   const w = part(page).locator("[data-os-warning]");
   await w.locator("summary").click();
   await expect(w.locator('[data-os-warning-os="win"] li')).toHaveText(["「詳細情報」を押す", "「実行」を押す"]);
@@ -225,7 +225,7 @@ test("K375-UI-007 受け取りの口が 503・E-PAGE-007：行の role=alert に
   await btn(page, "mac").click();
   await expect(part(page).getByRole("status").filter({ hasText: TAKEN })).toBeVisible();
   await expect(part(page).getByRole("alert")).toHaveCount(0);
-  expect(m.downloads).toEqual(["mac", "mac"]);
+  await expect.poll(() => m.downloads).toEqual(["mac", "mac"]);
 });
 
 test("K375-UI-008 受け取りの口が 401（ログインが切れた）：入り直しの道 /login?next=%2Fsetup%2Fbridge へ移る", async ({
@@ -252,7 +252,7 @@ test("K375-UI-009 2 回押し：答えを待つ間（口を止めている）は
   m.hold.release();
   await expect(part(page).getByRole("status").filter({ hasText: TAKEN })).toBeVisible();
   await expect(btn(page, "mac")).toBeEnabled();
-  expect(m.downloads).toEqual(["mac"]);
+  await expect.poll(() => m.downloads).toEqual(["mac"]);
 });
 
 test("K375-UI-010 入れ直した直後：次の一覧の読みで自己診断から fix=update の行が消えたら、読み直さずに入れ直す区画が消え、その行に AI が使うブラウザを選ぶ欄が出る（G-12）", async ({
@@ -302,7 +302,7 @@ test("K375-UI-013 守り：PC 2 台とも古く 2 台目で受け取る：知ら
   await open(page);
   await btn(page, "win", MINI).click();
   await expect(part(page, MINI).getByRole("status").filter({ hasText: TAKEN })).toBeVisible();
-  expect(m.downloads).toEqual(["win"]);
+  await expect.poll(() => m.downloads).toEqual(["win"]);
   await expect(part(page, MINI).locator("[data-os-warning]")).toHaveCount(1);
   await expect(part(page).getByRole("status")).toHaveCount(0);
   await expect(part(page).locator("[data-os-warning]")).toHaveCount(0);
@@ -330,7 +330,7 @@ test("K375-UI-015 キーボード：「Mac 用を受け取る」に焦点 → En
   await btn(page, "mac").focus();
   await page.keyboard.press("Enter");
   await expect(part(page).getByRole("status").filter({ hasText: TAKEN })).toBeVisible();
-  expect(m.downloads).toEqual(["mac"]);
+  await expect.poll(() => m.downloads).toEqual(["mac"]);
   const summary = part(page).locator("[data-os-warning] > summary");
   await summary.focus();
   await page.keyboard.press("Enter");

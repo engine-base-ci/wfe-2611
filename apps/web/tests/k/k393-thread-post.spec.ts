@@ -177,19 +177,21 @@ test("K393-UI-003 手順 S1：書いて「書き込む」→ POST /tickets/:id/m
   await box(page).fill("了解です。今日中に送ります");
   await send(page).click();
   await expect(postOf(page, "高本 聖斗", "11:02")).toBeVisible();
-  expect(t.posts).toHaveLength(1);
-  expect(t.posts[0]!.body).toEqual({
-    body: "了解です。今日中に送ります",
-    mention_member_ids: [],
-    notify_member_ids: [SUZU],
-    quote_of_id: null,
-  });
-  expect(t.posts[0]!.key, "冪等キー").toBeTruthy();
+  await expect.poll(() => t.posts).toHaveLength(1);
+  await expect
+    .poll(() => t.posts[0]?.body)
+    .toEqual({
+      body: "了解です。今日中に送ります",
+      mention_member_ids: [],
+      notify_member_ids: [SUZU],
+      quote_of_id: null,
+    });
+  await expect.poll(() => t.posts[0]?.key, "冪等キー").toBeTruthy();
   await expect(feed(page).getByRole("article").last()).toHaveAttribute("aria-label", "高本 聖斗 11:02");
   await expect(postOf(page, "高本 聖斗", "11:02")).toContainText("知らせた：鈴木・佐藤");
   await expect(box(page)).toHaveValue("");
   await expect(notifyList(page).locator(".k-talk-notify-who")).toHaveText([/鈴木/, /佐藤/]);
-  expect(t.reads, "書いた後に読み直さない").toHaveLength(1);
+  await expect.poll(() => t.reads, "書いた後に読み直さない").toHaveLength(1);
 });
 
 test("K393-UI-004 二度押し：送っている間は「送っています…」で押せない。押し直し・Enter でも口は 1 回", async ({
@@ -207,7 +209,7 @@ test("K393-UI-004 二度押し：送っている間は「送っています…�
   await expect.poll(() => t.posts.length).toBe(1);
   open();
   await expect(postOf(page, "高本 聖斗", "11:02")).toBeVisible();
-  expect(t.posts).toHaveLength(1);
+  await expect.poll(() => t.posts).toHaveLength(1);
 });
 
 for (const [label, kind] of [
@@ -229,12 +231,11 @@ for (const [label, kind] of [
     await expect(composerAlert(page)).toContainText(FAILED);
     await expect(box(page)).toHaveValue("了解です。10/19 分を外して今日中に送ります");
     await expect(notifyList(page).locator(".k-talk-notify-who")).toHaveCount(2);
-    const firstKey = t.posts[0]?.key;
     t.on.post = (b) => ({ status: 201, body: { data: post(TAKA_W, "2025-11-01 11:02", String(b["body"])) } });
     await send(page).click();
     await expect(postOf(page, "高本 聖斗", "11:02")).toBeVisible();
     await expect(composerAlert(page)).toHaveCount(0);
-    if (firstKey) expect(t.posts.at(-1)!.key, "同じ冪等キー").toBe(firstKey);
+    if (kind !== "abort") await expect.poll(() => t.posts.at(-1)?.key, "同じ冪等キー").toBe(t.posts[0]?.key);
   });
 }
 
@@ -277,7 +278,7 @@ test("K393-UI-006 手順 S1 の失敗（404 E-PAGE-001＝選べない人・引�
   await expect.poll(() => t.reads.length, "読む口を 1 回読み直す").toBe(2);
   await expect(notifyList(page).locator(".k-talk-notify-who")).toHaveText([/鈴木/]);
   await expect(box(page)).toHaveValue("了解です");
-  expect(t.posts, "勝手に送り直さない").toHaveLength(1);
+  await expect.poll(() => t.posts, "勝手に送り直さない").toHaveLength(1);
 });
 test("K393-UI-006 手順 S1 の失敗（422 E-VAL-027）：口の項目の理由（本文）を出し、書いた字は残る（選べない人・引用元は 404 E-PAGE-001＝上の 404 の行・K-385）", async ({
   page,
@@ -350,7 +351,7 @@ test("K393-UI-009 @ の候補：「@鈴」でそのチケットを見られる�
   await expect(candidates(page)).toHaveCount(0);
   await send(page).click();
   await expect.poll(() => t.posts.length).toBe(1);
-  expect(t.posts[0]!.body["mention_member_ids"]).toEqual([SUZU, KEN]);
+  await expect.poll(() => t.posts[0]?.body["mention_member_ids"]).toEqual([SUZU, KEN]);
   expect(JSON.stringify(t.posts[0]!.body)).not.toContain(OUTSIDER);
 });
 
@@ -381,7 +382,7 @@ test("K393-UI-011 送る前に「@鈴木」の字を消したら、その人は�
   await box(page).fill("やっぱり呼ばない");
   await send(page).click();
   await expect.poll(() => t.posts.length).toBe(1);
-  expect(t.posts[0]!.body["mention_member_ids"]).toEqual([]);
+  await expect.poll(() => t.posts[0]?.body["mention_member_ids"]).toEqual([]);
 });
 
 // ---------------------------------------------------------------- 知らせる人
@@ -413,7 +414,7 @@ test("K393-UI-012 知らせる人：× で外す・＋ で「知らせる人を�
   await box(page).fill("確認お願いします");
   await send(page).click();
   await expect.poll(() => t.posts.length).toBe(1);
-  expect(t.posts[0]!.body["notify_member_ids"]).toEqual([SUZU, KEN]);
+  await expect.poll(() => t.posts[0]?.body["notify_member_ids"]).toEqual([SUZU, KEN]);
   expect(t.posts[0]!.body["notify_member_ids"]).not.toContain(ME);
 });
 
@@ -433,7 +434,7 @@ test("K393-UI-013 引用：書き込みの「引用」を押すと書く欄の�
   await box(page).fill("この件です");
   await send(page).click();
   await expect.poll(() => t.posts.length).toBe(1);
-  expect(t.posts[0]!.body["quote_of_id"]).toBe(P_TAKA_ID);
+  await expect.poll(() => t.posts[0]?.body["quote_of_id"]).toBe(P_TAKA_ID);
   await expect(quote).toHaveCount(0);
   await postOf(page, "鈴木 一郎", "10:20").getByRole("button", { name: "引用" }).click();
   await panel(page).getByRole("button", { name: "引用を外す" }).click();
@@ -441,7 +442,7 @@ test("K393-UI-013 引用：書き込みの「引用」を押すと書く欄の�
   await box(page).fill("引用なし");
   await send(page).click();
   await expect.poll(() => t.posts.length).toBe(2);
-  expect(t.posts[1]!.body["quote_of_id"]).toBeNull();
+  await expect.poll(() => t.posts[1]?.body["quote_of_id"]).toBeNull();
 });
 
 // ---------------------------------------------------------------- 書きかけ
@@ -489,12 +490,9 @@ test("K393-UI-015 完了したチケットにも書ける（⑭）：書く欄�
   await box(page).fill("お疲れさまでした");
   await send(page).click();
   await expect(postOf(page, "高本 聖斗", "11:02")).toBeVisible();
-  expect(Object.keys(t.posts[0]!.body).sort()).toEqual([
-    "body",
-    "mention_member_ids",
-    "notify_member_ids",
-    "quote_of_id",
-  ]);
+  await expect
+    .poll(() => Object.keys(t.posts[0]?.body ?? {}).sort())
+    .toEqual(["body", "mention_member_ids", "notify_member_ids", "quote_of_id"]);
 });
 
 test("K393-UI-016 段を変えられない人（閲覧のみ・can.progress が false）も書ける（⑧ 読める人は書ける）", async ({
@@ -506,7 +504,7 @@ test("K393-UI-016 段を変えられない人（閲覧のみ・can.progress が 
   await expect(send(page)).toBeEnabled();
   await send(page).click();
   await expect(postOf(page, "高本 聖斗", "11:02")).toBeVisible();
-  expect(t.posts).toHaveLength(1);
+  await expect.poll(() => t.posts).toHaveLength(1);
 });
 
 test("K393-UI-017 書いた行が見える所まで動く（一覧が長くても、足した行がパネルの見える所に入る）", async ({ page }) => {

@@ -366,12 +366,12 @@ test("K319-UI-002 6 けた目を打つ：確かめが 1 回・コード 10 個�
   await typeCode(page, "123456");
   await expect(backupDialog(page).locator(".k-backup-code")).toHaveCount(10);
   await expect(totpDialog(page)).toHaveCount(0);
-  expect(m.confirms).toEqual([{ code: "123456" }]);
+  await expect.poll(() => m.confirms).toEqual([{ code: "123456" }]);
   await backupDialog(page).getByRole("button", { name: "保存したので閉じる" }).click();
   await expect(row(page, "認証アプリ").locator(".k-set-pill")).toHaveText("付けている");
   await expect(row(page, "認証アプリ")).toContainText("残り 10 個");
-  expect(m.reads).toBe(2);
-  expect(m.readAuth[1]).toBe(`Bearer ${NEW_TOKEN}`);
+  await expect.poll(() => m.reads).toBe(2);
+  await expect.poll(() => m.readAuth[1]).toBe(`Bearer ${NEW_TOKEN}`);
   expect(await page.evaluate(() => window.localStorage.getItem("kaname.token"))).toBe(NEW_TOKEN);
   await page.reload();
   await expect(page.locator(`${SEC} .k-sec-summary`)).toBeVisible();
@@ -399,8 +399,8 @@ test("K319-UI-003 全角の数字を打つ・空白入りを貼る：どちら�
   await page.evaluate(() => navigator.clipboard.writeText(" 123 456 "));
   await page.keyboard.press("ControlOrMeta+V");
   await expect.poll(() => m2.confirms.length).toBe(1);
-  expect(m.confirms[0]).toEqual({ code: "123456" });
-  expect(m2.confirms[0]).toEqual({ code: "123456" });
+  await expect.poll(() => m.confirms[0]).toEqual({ code: "123456" });
+  await expect.poll(() => m2.confirms[0]).toEqual({ code: "123456" });
 });
 
 test("K319-UI-004 違う 6 けた（422・E-AUTH-004）：小窓の中に文・6 つの枠は空・最初の枠に焦点・小窓は閉じない", async ({
@@ -431,14 +431,14 @@ test("K319-UI-005 二度送り：6 けた目の直後に Enter でも確かめ�
   await page.keyboard.press("Enter");
   confirmGate.open();
   await expect(backupDialog(page)).toHaveCount(1);
-  expect(m.confirms).toHaveLength(1);
+  await expect.poll(() => m.confirms).toHaveLength(1);
   await backupDialog(page).getByRole("button", { name: "保存したので閉じる" }).click();
   await openPw(page);
   await fillPw(page, PW, NEW_PW, NEW_PW);
   await pwDialog(page).getByRole("button", { name: "変える", exact: true }).dblclick();
   passwordGate.open();
   await expect(pwDialog(page)).toHaveCount(0);
-  expect(m.passwords).toHaveLength(1);
+  await expect.poll(() => m.passwords).toHaveLength(1);
 });
 
 test("K319-UI-006 パスワードの無い人が「付ける」：先にパスワードを決める → 本人確認は決めたパスワード → startTwoFactor 1 回 → QR", async ({
@@ -450,10 +450,10 @@ test("K319-UI-006 パスワードの無い人が「付ける」：先にパス�
   await expect(setDialog(page)).toBeVisible();
   await fillSet(page);
   await expect(setDialog(page)).toHaveCount(0);
-  expect(m.sets).toEqual([{ new_password: NEW_PW }]);
+  await expect.poll(() => m.sets).toEqual([{ new_password: NEW_PW }]);
   await confirmWith(page, NEW_PW);
   await expect(totpDialog(page).getByRole("img", { name: "認証アプリで読み取る QR" })).toBeVisible();
-  expect(m.starts).toEqual([{ password: NEW_PW }]);
+  await expect.poll(() => m.starts).toEqual([{ password: NEW_PW }]);
 });
 
 test("K319-UI-007 別のタブで先に付けた（409・E-AUTH-017）：小窓が閉じ、お知らせに文・読み直して「付けている」", async ({
@@ -496,8 +496,8 @@ test("K319-UI-008 本人確認：違うパスワード（422・欄 password）�
   await again.getByLabel("パスワード", { exact: true }).fill(PW);
   await again.getByRole("button", { name: "確かめる" }).click();
   await expect(totpDialog(page).getByRole("img", { name: "認証アプリで読み取る QR" })).toBeVisible();
-  expect(m.stepUps.map((s) => s.body)).toEqual([{ password: PW }]);
-  expect(m.starts).toEqual([{ password: PW }, { password: PW }]);
+  await expect.poll(() => m.stepUps.map((s) => s.body)).toEqual([{ password: PW }]);
+  await expect.poll(() => m.starts).toEqual([{ password: PW }, { password: PW }]);
 });
 
 test("K319-UI-009 一覧が古く、始めるが 409・E-AUTH-020（パスワードがまだ無い）：小窓「パスワードを決める」に E-AUTH-020 の文・QR は出ない", async ({
@@ -510,7 +510,7 @@ test("K319-UI-009 一覧が古く、始めるが 409・E-AUTH-020（パスワー
   await expect(setDialog(page)).toBeVisible();
   await expect(setDialog(page)).toContainText(msg("E-AUTH-020"));
   await expect(totpDialog(page)).toHaveCount(0);
-  expect(m.starts).toHaveLength(1);
+  await expect.poll(() => m.starts).toHaveLength(1);
 });
 
 test("K319-UI-010 ダウンロード・写す・印刷：ファイル名と中身 10 行／clipboard に 10 行／print が 1 回。口は呼ばない", async ({
@@ -596,7 +596,7 @@ test("K319-UI-014 変える：口が 1 回・閉じてお知らせ・この画�
   await expect(pwDialog(page)).toHaveCount(0);
   await expect(page.getByText("パスワードを変えました。ほかの端末と PC は入り直しになります").first()).toBeVisible();
   await expectArrived(page, /\/mfa-setup$/);
-  expect(m.passwords).toEqual([{ current_password: PW, new_password: NEW_PW }]);
+  await expect.poll(() => m.passwords).toEqual([{ current_password: PW, new_password: NEW_PW }]);
 });
 
 test("K319-UI-015 変えるの入力：11 文字は E-VAL-005・2 つが違うと文（口は 0 回）／今のパスワード違い・漏れたパスワード（422 と欄）はその欄の下に口の文・値は残る・ログインへ移らない", async ({
@@ -653,7 +653,7 @@ test("K319-UI-017 変えるが 403（取り直し）：小窓の字・stepUp の
   await d.getByLabel("確認のコード 1 けた目").fill("123456");
   await d.getByRole("button", { name: "確かめる" }).click();
   await expect(page.getByText("パスワードを変えました。ほかの端末と PC は入り直しになります").first()).toBeVisible();
-  expect(m.passwords).toHaveLength(2);
+  await expect.poll(() => m.passwords).toHaveLength(2);
 });
 
 test("K319-UI-018 パスワードの無い人が「決める」：今の欄が無い・決める口が 1 回・札「使っている」・ボタン「変える」・2 段階は押せる・「要りません」が無い", async ({
@@ -669,7 +669,7 @@ test("K319-UI-018 パスワードの無い人が「決める」：今の欄が�
   await expect(d.getByLabel("今のパスワード", { exact: true })).toHaveCount(0);
   await fillSet(page);
   await expect(d).toHaveCount(0);
-  expect(m.sets).toEqual([{ new_password: NEW_PW }]);
+  await expect.poll(() => m.sets).toEqual([{ new_password: NEW_PW }]);
   expect(m.passwords).toHaveLength(0);
   await expect(row(page, "使うなら 12 文字以上").locator(".k-set-pill")).toHaveText("使っている");
   await expect(row(page, "使うなら 12 文字以上").getByRole("button", { name: "変える", exact: true })).toBeVisible();
@@ -725,7 +725,7 @@ test("K319-UI-021 付けるまで進めない → パスキー／2 段階で付�
   await choice(page, "パスキーを付ける").click();
   await page.getByRole("dialog", { name: "パスキーを足す" }).getByRole("button", { name: "足す", exact: true }).click();
   await expectArrived(page, /\/tickets$/);
-  expect(m.regVerify).toBe(1);
+  await expect.poll(() => m.regVerify).toBe(1);
 
   await page.evaluate(() => window.localStorage.removeItem("kaname.token"));
   await leave(page);
@@ -752,11 +752,11 @@ test("K319-UI-022 パスキーだけの人の「決める」が 403（取り直�
   await expect(d.getByLabel("パスワード", { exact: true })).toHaveCount(0);
   await d.getByRole("button", { name: "パスキーで確かめる" }).click();
   await expect(row(page, "使うなら 12 文字以上").locator(".k-set-pill")).toHaveText("使っている");
-  expect(m.authOptions).toBe(1);
-  expect(m.stepUps).toHaveLength(1);
-  expect(Object.keys(m.stepUps[0]!.body)).toEqual(["passkey"]);
-  expect(m.stepUps[0]!.challenge).toBe("ctk-auth-1");
-  expect(m.sets).toEqual([{ new_password: NEW_PW }, { new_password: NEW_PW }]);
+  await expect.poll(() => m.authOptions).toBe(1);
+  await expect.poll(() => m.stepUps).toHaveLength(1);
+  await expect.poll(() => Object.keys(m.stepUps[0]?.body ?? {})).toEqual(["passkey"]);
+  await expect.poll(() => m.stepUps[0]?.challenge).toBe("ctk-auth-1");
+  await expect.poll(() => m.sets).toEqual([{ new_password: NEW_PW }, { new_password: NEW_PW }]);
 });
 
 test("K319-UI-023 付けるまで進めない × 端末がやめた／パスキーに対応していないブラウザ", async ({ page, browser }) => {
@@ -795,8 +795,8 @@ test("K319-UI-024 付けるまで進めないの「ログアウト」：signOut 
   const reads = m.reads;
   await page.locator(BOX).getByRole("button", { name: "ログアウト", exact: true }).click();
   await expectArrived(page, /\/login(\?|$)/);
-  expect(m.signOuts).toBe(1);
-  expect(m.reads).toBe(reads);
+  await expect.poll(() => m.signOuts).toBe(1);
+  await expect.poll(() => m.reads).toBe(reads);
   expect(m.starts).toHaveLength(0);
 });
 
@@ -832,7 +832,7 @@ test("K319-UI-026 付けるまで進めないの途中でログインが切れ�
   await choice(page, "2 段階認証を付ける").click();
   await confirmWith(page);
   await expect(totpDialog(page).getByRole("img", { name: "認証アプリで読み取る QR" })).toBeVisible();
-  expect(m.starts).toHaveLength(2);
+  await expect.poll(() => m.starts).toHaveLength(2);
 });
 
 // ---------------------------------------------------------------- モックと本番の突き合わせ（共通の道具 matchMock・決め 11）
