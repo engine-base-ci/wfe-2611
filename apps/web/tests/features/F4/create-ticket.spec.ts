@@ -344,7 +344,7 @@ row(R["K60-UI-001"], async (page) => {
     .getByRole("button", { name: "チケットを作る" })
     .click();
   await expect(form(page)).toBeVisible();
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
   await page.reload();
   await expect(form(page)).toBeVisible();
 });
@@ -393,7 +393,7 @@ row(R["K60-UI-004"], async (page) => {
   await open(page);
   await page.getByRole("button", { name: "閉じる" }).click();
   await expect(form(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
 });
 
 row(R["K60-UI-005"], async (page) => {
@@ -684,7 +684,7 @@ row(R["K60-UI-033"], async (page) => {
   await page.clock.runFor(10_000); // 待っていた保存の時計を進める（作る口はまだ答えていない）
   m.hold.open();
   await page.clock.resume();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${ID}$`));
+  await expectArrived(page, new RegExp(`/tickets/${ID}$`));
   expect(
     m.draftSaves.slice(savesAtCreate).filter((x) => !x["discard"]),
     "作った後に残す保存は送らない",
@@ -793,7 +793,7 @@ row(R["K60-UI-039"], async (page) => {
       await expect.poll(() => m.creates.length, how).toBe(1);
       await expect(tab.getByText(/下書きをサーバーに残せませんでした/).first(), how).toBeVisible();
       m.hold.open();
-      await expect(tab, how).toHaveURL(new RegExp(`/tickets/${ID}$`));
+      await expectArrived(tab, new RegExp(`/tickets/${ID}$`), { message: how });
       expect(m.creates, how).toHaveLength(1);
     } finally {
       await ctx.close();
@@ -898,7 +898,7 @@ row(R["K60-UI-024"], async (page) => {
   await expect.poll(() => m.creates.length).toBe(1);
   await expect(create(page)).toBeDisabled();
   m.hold.open();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${ID}$`));
+  await expectArrived(page, new RegExp(`/tickets/${ID}$`));
   expect(m.creates).toHaveLength(1);
 });
 

@@ -160,7 +160,7 @@ row(R["K53-UI-003"], async (page) => {
   await openTerms(page, "/tickets/abc");
   m.on.other = () => ({ status: 200, body: { data: [] } }); // 同意の後はふつうの口が通る
   await agree(page);
-  await expect(page).toHaveURL(/\/tickets\/abc$/);
+  await expectArrived(page, /\/tickets\/abc$/);
   expect(m.consents).toEqual([
     { agree: true, terms_version_id: idOf(V2, "terms"), privacy_version_id: idOf(V2, "privacy") },
   ]);
@@ -173,7 +173,7 @@ row(R["K53-UI-004"], async (page) => {
   await agreeBtn(page).click();
   await expect.poll(() => reasonOfBox(page)).toContain(MSG.noAgree);
   expect(m.consents).toHaveLength(0);
-  await expect(page).toHaveURL(/step=terms/);
+  await expectArrived(page, /step=terms/);
 });
 const termsLink = async (page: Page, name: string, kind: string) => {
   await mockApi(page);
@@ -193,7 +193,7 @@ row(R["K53-UI-007"], async (page) => {
   m.on.me = () => ({ status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } });
   await page.getByRole("button", { name: "ログアウト", exact: true }).click();
   await expect.poll(() => m.signOuts).toBe(1);
-  await expect(page).toHaveURL(/\/login(?![^#]*step=terms)/);
+  await expectArrived(page, /\/login(?![^#]*step=terms)/);
   expect(await page.evaluate(() => window.localStorage.getItem("kaname.token"))).toBeNull();
   expect(m.consents).toHaveLength(0);
 });
@@ -208,7 +208,7 @@ row(R["K53-UI-008"], async (page) => {
   await page.goto("/tickets");
   await expect(page).toHaveURL(/\/login\?step=terms/);
   await page.goBack();
-  await expect(page).toHaveURL(/\/login\?step=terms/);
+  await expectArrived(page, /\/login\?step=terms/);
   await expect(box(page)).toBeVisible();
   expect(m.consents).toHaveLength(0);
 });
@@ -236,7 +236,7 @@ row(R["K53-UI-010"], async (page) => {
   await agree(page);
   await expect(page.getByText(new RegExp(MSG.expired)).first()).toBeVisible();
   await expect(page).not.toHaveURL(/\/tickets\/abc/);
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   // 入り直す（新しいログインの印）と、まだ同意していないので同意し直しの画面に戻る（元の道を next に持ったまま）
   m.on.consent = () => ({ status: 201, body: { data: { consented: true } } });
   await page.evaluate(() => window.localStorage.setItem("kaname.token", "session-k53-again"));
@@ -257,7 +257,7 @@ row(R["K53-UI-011"], async (page) => {
   await page.goBack();
   await expect(box(page)).toHaveCount(0);
   await expect(agreeBtn(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
 });
 row(R["K53-UI-012"], async (page, info) => {
   // 周ごとに新しいタブ（page）で開く：前の周の /tickets を開いたまま口の差し替えを変えると、前の周の画面の要求に効いてしまうため。
@@ -288,7 +288,7 @@ row(R["K53-UI-012"], async (page, info) => {
       await signedIn(p);
       await openTerms(p, next);
       await agree(p);
-      await expect(p, JSON.stringify(next)).toHaveURL(want);
+      await expectArrived(p, want, { message: JSON.stringify(next) });
       await p.waitForLoadState("load");
       expect(new URL(p.url()).origin, `${JSON.stringify(next)} は同じ origin に留まる`).toBe(origin);
       expect(new URL(p.url()).host, JSON.stringify(next)).not.toContain("evil.example");
@@ -325,7 +325,7 @@ row(R["K53-UI-014"], async (page) => {
   await expect(listLink(page, "利用規約")).toHaveAttribute("href", "https://unreachable.invalid/terms");
   m.on.other = () => ({ status: 200, body: { data: [] } });
   await agree(page);
-  await expect(page).toHaveURL(/\/tickets\/abc$/);
+  await expectArrived(page, /\/tickets\/abc$/);
 });
 
 // ---- 操作の揺れ ----
@@ -365,7 +365,7 @@ row(R["K53-UI-016"], async (page) => {
   await expect(box(page)).toBeVisible();
   m2.on.other = () => ({ status: 200, body: { data: [] } });
   await agree(page);
-  await expect(page).toHaveURL(/\/tickets\/abc$/);
+  await expectArrived(page, /\/tickets\/abc$/);
 });
 row(R["K53-UI-017"], async (page) => {
   const m = await mockApi(page);
@@ -379,7 +379,7 @@ row(R["K53-UI-017"], async (page) => {
   await agree(page);
   await expect(page.getByText(MSG.stale)).toBeVisible();
   await expect(page.getByText(/第3版/).first()).toBeVisible();
-  await expect(page).toHaveURL(/step=terms/);
+  await expectArrived(page, /step=terms/);
   await expect(listLink(page, "利用規約")).toHaveAttribute("href", V3[0]!.url);
 });
 row(R["K53-UI-018"], async (page) => {
@@ -389,7 +389,7 @@ row(R["K53-UI-018"], async (page) => {
   await openTerms(page);
   await agree(page);
   await expect(page.getByText(/42\s*秒/)).toBeVisible();
-  await expect(page).toHaveURL(/step=terms/);
+  await expectArrived(page, /step=terms/);
 });
 
 // ---- 登録の画面（K-51）の規約のリンク ----
@@ -464,7 +464,7 @@ const legal = async (page: Page, kind: "terms" | "privacy", title: string, from:
     const body = await page.locator("body").innerText();
     expect(body, "ひな形の {{ }} が残っていない").not.toMatch(/\{\{[^}]*\}\}/);
     expect(body, "施行日はひな形の施行日の行から入る").toContain(effectiveOn(kind));
-    await expect(page, "ログインを求めない").toHaveURL(new RegExp(`/legal/${kind}`));
+    await expectArrived(page, new RegExp(`/legal/${kind}`), { message: "ログインを求めない" });
   }
 };
 row(R["K53-UI-021"], (page) => legal(page, "terms", "Kaname 利用規約", "consent"));
@@ -493,7 +493,7 @@ const staleCompanyUser = async () => {
 row(R["K53-UI-024"], async (page) => {
   const u = await staleCompanyUser();
   await loginByForm(page, u.email);
-  await expect(page).toHaveURL(/\/login\?step=terms/);
+  await expectArrived(page, /\/login\?step=terms/);
   await expect(page.getByRole("heading", { level: 1, name: /規約/ })).toBeVisible();
 });
 
@@ -531,7 +531,7 @@ const afterVerify = async (page: Page, termsPending: boolean) => {
 };
 row(R["K53-UI-025"], async (page) => {
   const visited = await afterVerify(page, true);
-  await expect(page).toHaveURL(/\/login\?step=terms/);
+  await expectArrived(page, /\/login\?step=terms/);
   const u = new URL(page.url());
   expect(u.searchParams.get("next"), "戻る先は今の行き先（チケットの画面）").toBe("/tickets");
   await expect(page.getByRole("heading", { level: 1, name: /規約/ })).toBeVisible();
@@ -542,6 +542,6 @@ row(R["K53-UI-025"], async (page) => {
 });
 row(R["K53-UI-026"], async (page) => {
   await afterVerify(page, false);
-  await expect(page).toHaveURL(/\/tickets(\?|$)/);
+  await expectArrived(page, /\/tickets(\?|$)/);
   await expect(page).not.toHaveURL(/step=terms/);
 });

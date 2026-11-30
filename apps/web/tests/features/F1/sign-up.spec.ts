@@ -159,7 +159,7 @@ row(R["K51-UI-003"], async (page) => {
   await fill(page, { email: "abc@" });
   await next(page).click();
   await expect.poll(() => reasonOf(page, "メール")).toContain("メールアドレスの形式が違います");
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
   expect(m.creates).toHaveLength(0);
 });
 row(R["K51-UI-004"], async (page) => {
@@ -196,7 +196,7 @@ row(R["K51-UI-006"], async (page) => {
   await expect
     .poll(() => reasonOf(page, "パスワード"))
     .toContain("漏れたことのあるパスワードです。別のパスワードにしてください");
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
 });
 row(R["K51-UI-007"], async (page) => {
   await mockApi(page);
@@ -251,7 +251,7 @@ row(R["K51-UI-014"], async (page) => {
   await page.addInitScript(() => window.localStorage.setItem("kaname.token", "expired-session"));
   await open(page);
   await expect(field(page, "メール")).toBeVisible();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
 });
 row(R["K51-UI-015"], async (page) => {
   const m = await mockApi(page);
@@ -269,7 +269,7 @@ row(R["K51-UI-015"], async (page) => {
   await expect(page.getByText("既に登録されています。ログインするか、パスワードを再設定してください")).toBeVisible();
   await expect(page.getByRole("link", { name: "パスワードの再設定" })).toHaveAttribute("href", /\/password-reset/);
   await expect(page.getByRole("link", { name: "ログイン" }).first()).toHaveAttribute("href", /\/login/);
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
 });
 
 // ---- 待つ画面 ----
@@ -361,7 +361,7 @@ row(R["K51-UI-022"], async (page) => {
   await fill(page);
   await next(page).click();
   await expect(page.getByText(/42\s*秒/)).toBeVisible();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
 });
 row(R["K51-UI-023"], async (page) => {
   const m = await mockApi(page);
@@ -386,7 +386,7 @@ row(R["K51-UI-024"], async (page) => {
   await fill(page);
   await next(page).click();
   await expect(page.getByRole("alert").filter({ hasText: /\S/ }).first()).toBeVisible();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
   await expect(field(page, "メール")).toHaveValue(EMAIL);
 });
 row(R["K51-UI-025"], async (page) => {

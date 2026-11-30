@@ -248,7 +248,7 @@ test("K252-UI-011 ?open=<番号> を直に開く：1440 は一覧の口を q=<�
   await expect(side(page)).toContainText("見つかりませんでした");
   await expect(rowsOf(page)).toHaveCount(3);
   await open(page, "/tickets?view=all&open=EG-101", 768);
-  await expect(page).toHaveURL(new RegExp(`/tickets/${idOf(1)}$`));
+  await expectArrived(page, new RegExp(`/tickets/${idOf(1)}$`));
 });
 
 for (const [w, mode] of [
@@ -265,7 +265,7 @@ for (const [w, mode] of [
     const wide = await navWidth(page);
     await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
     if (mode === "move") {
-      await expect(page).toHaveURL(new RegExp(`/tickets/${idOf(1)}$`));
+      await expectArrived(page, new RegExp(`/tickets/${idOf(1)}$`));
       return;
     }
     await expect(side(page)).toBeVisible();
@@ -284,7 +284,7 @@ test("K252-UI-013 詳細を開いた後にブラウザの戻る・見え方の�
   await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
   await expect.poll(() => navWidth(page)).toBe(56);
   await page.goBack();
-  await expect(page).toHaveURL(/\/tickets\?view=all$/);
+  await expectArrived(page, /\/tickets\?view=all$/);
   await expect(side(page)).toHaveCount(0);
   await expect.poll(() => navWidth(page)).toBe(wide);
   await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();

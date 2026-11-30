@@ -345,7 +345,7 @@ test("K232-UI-018 「← 戻る」の死にボタンを作らない：登録の�
   ]);
   await tab.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
   await tab.waitForLoadState();
-  await expect(tab).toHaveURL(/\/legal\/terms/);
+  await expectArrived(tab, /\/legal\/terms/);
   const back = () => tab.locator(BOX).getByRole("link", { name: "← 戻る" });
   await expect(
     back(),
@@ -354,7 +354,7 @@ test("K232-UI-018 「← 戻る」の死にボタンを作らない：登録の�
   await back().click();
   await expectArrived(tab, /\/login$/);
   await tab.goBack();
-  await expect(tab).toHaveURL(/\/legal\/terms/);
+  await expectArrived(tab, /\/legal\/terms/);
   await expect(back()).toHaveAttribute("data-ready", "");
   // 前提：戻った規約はタブの先頭の項目（前に戻れる項目が無い）
   expect(

@@ -204,7 +204,7 @@ row(R["K52-UI-010"], async (page) => {
   m.on.me = () => ({ status: 200, body: { data: { id: "u-new", email: "takamoto@example.com", name: "高本" } } });
   m.on.other = () => ({ status: 200, body: { data: [] } });
   await page.reload();
-  await expect(page).toHaveURL(/\/tickets/);
+  await expectArrived(page, /\/tickets/);
   // 戻るで確認のリンクの画面に戻っても、確定済み・ログイン中なのでまたチケットの画面へ
   await page.goto(`/verify-email?token=${encodeURIComponent(LINK_TOKEN)}`);
   await expect(page).toHaveURL(/\/tickets/);
@@ -218,7 +218,7 @@ row(R["K52-UI-011"], async (page) => {
   await openLink(page);
   await expect(page.getByText(MSG.otherDone)).toBeVisible();
   expect(await storedToken(page), "勝手に切り替えない").toBe("other-session");
-  await expect(page).toHaveURL(/\/verify-email/);
+  await expectArrived(page, /\/verify-email/);
 });
 row(R["K52-UI-012"], async (page) => {
   const m = await mockApi(page);

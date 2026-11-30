@@ -231,7 +231,7 @@ test("K221-UI-005 パスキーの説明と区切り：「スマホで QR を読�
   await expect.poll(() => getCalls(page)).toBe(1);
   expect(m.passkeyOptions).toBe(1);
   await expect(page.locator(".k-auth-qr")).toHaveCount(0);
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   await expect(page.locator(`${BOX} h1`)).toHaveText("ログイン");
   const sep = page.locator(BOX).getByText("またはメールとパスワード", { exact: true });
   await expect(sep).toBeVisible();
@@ -338,7 +338,7 @@ test("K221-UI-010 違うパスワード：口の文（あと 4 回で 15 分ロ�
   await nextBtn(page).click();
   await expect(page.locator(`${BOX} form[data-state='e']`)).toContainText("あと 4 回で 15 分ロックします");
   await expect(page.locator(BOX).getByRole("alert")).toBeVisible();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   expect(await page.evaluate(() => window.localStorage.getItem("kaname.token"))).toBeNull();
 });
 
@@ -424,7 +424,7 @@ test("K221-UI-014 6 けた：1 つめから 6 つの数字を打つと次の枠�
   await toTwoFactor(page);
   await digit(page, 1).click();
   await page.keyboard.type("482913", { delay: 30 });
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  await expectArrived(page, new RegExp(`${NEXT}$`));
   expect(m.verifies).toHaveLength(1);
   expect(m.verifies[0]).toEqual({ pending: "tf-k221", code: "482913" });
 });
@@ -488,7 +488,7 @@ test("K221-UI-018 「この端末では 30 日間きかない」はキャンバ�
   await expect(page.getByText(/30\s*日間きかない/)).toHaveCount(0);
   await digit(page, 1).click();
   await page.keyboard.type("482913", { delay: 30 });
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  await expectArrived(page, new RegExp(`${NEXT}$`));
   expect(m.verifies[0]).not.toHaveProperty("trust_device");
 });
 
@@ -654,7 +654,7 @@ test("K221-UI-024 ログインしたまま同意し直し（?step=terms）の画
   await page.goto(`/login?step=terms&next=${encodeURIComponent("/tickets")}`);
   // 同意し直しの画面が出きるまで待つ（ログインの画面へ移っていない）
   await expect(page.getByRole("checkbox", { name: "利用規約とプライバシーポリシーに同意します" })).toBeVisible();
-  await expect(page).toHaveURL(/\/login\?step=terms/);
+  await expectArrived(page, /\/login\?step=terms/);
   await expect(page.locator(".k-auth-card, [data-part='auth-box']").first()).toBeVisible();
   await expect(page.locator(`${BOX} [data-act="passkey"]`)).toHaveCount(0);
 });
@@ -679,7 +679,7 @@ test("K221-UI-025 6 けた：空の 3 つめで Backspace を押すと 2 つめ�
   await expect(digit(page, 2)).toHaveValue("");
   expect(await codeVals(page)).toEqual(["4", "", "", "", "", ""]);
   await page.keyboard.type("82913", { delay: 30 });
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  await expectArrived(page, new RegExp(`${NEXT}$`));
   expect(m.verifies).toHaveLength(1);
   expect(m.verifies[0]).toMatchObject({ code: "482913" });
 });
@@ -694,7 +694,7 @@ test("K221-UI-026 6 けた：全角の「４８２９１３」を打つと各枠
   await digit(page, 1).click();
   await page.keyboard.type("４８２９１３", { delay: 30 });
   await expect.poll(() => codeVals(page)).toEqual(["4", "8", "2", "9", "1", "3"]);
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  await expectArrived(page, new RegExp(`${NEXT}$`));
   expect(m.verifies).toHaveLength(1);
   expect(m.verifies[0]).toMatchObject({ code: "482913" });
 });
@@ -720,7 +720,7 @@ test("K221-UI-027 6 けた：日本語の変換中に打っても、確定のた
     if (i < full.length - 1) await expect(digit(page, i + 2)).toBeFocused();
   }
   await expect.poll(() => codeVals(page)).toEqual(["4", "8", "2", "9", "1", "3"]);
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  await expectArrived(page, new RegExp(`${NEXT}$`));
   expect(m.verifies).toHaveLength(1);
   expect(m.verifies[0]).toMatchObject({ code: "482913" });
 });
@@ -741,7 +741,7 @@ test("K221-UI-028 6 けた：入っている 2 つめをクリックして 7 を
   expect(m.verifies).toHaveLength(0);
   await digit(page, 5).click();
   await page.keyboard.type("13", { delay: 30 });
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  await expectArrived(page, new RegExp(`${NEXT}$`));
   expect(m.verifies).toHaveLength(1);
   expect(m.verifies[0]).toMatchObject({ code: "472913" });
 });
@@ -755,7 +755,7 @@ test("K221-UI-029 6 けた：自動入力で 1 つめの枠に 482913 が一度�
   await toTwoFactor(page);
   await digit(page, 1).fill("482913");
   await expect.poll(() => codeVals(page)).toEqual(["4", "8", "2", "9", "1", "3"]);
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  await expectArrived(page, new RegExp(`${NEXT}$`));
   expect(m.verifies).toHaveLength(1);
   expect(m.verifies[0]).toMatchObject({ code: "482913" });
 });
@@ -815,7 +815,7 @@ test("K221-UI-030 成功の直後（行き先へ移る途中）：「次へ」�
   } finally {
     release();
   }
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  await expectArrived(page, new RegExp(`${NEXT}$`));
 
   // 6 けたの確かめが成功した後も同じ
   const page2 = await page.context().newPage();
@@ -843,7 +843,7 @@ test("K221-UI-030 成功の直後（行き先へ移る途中）：「次へ」�
   } finally {
     release2();
   }
-  await expect(page2).toHaveURL(new RegExp(`${NEXT}$`));
+  await expectArrived(page2, new RegExp(`${NEXT}$`));
 });
 
 test("K221-UI-031 空のバックアップコードで「入る」：口を呼ばず、箱の中に正本の文（コードを入れてください）が出る", async ({
