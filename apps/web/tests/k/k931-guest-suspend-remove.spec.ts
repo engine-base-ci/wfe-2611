@@ -311,7 +311,7 @@ test("K931-UI-003 止める：確かめ「山田 花子 さんを一時的に止
     .toEqual([{ op: "suspend", id: YAMADA, body: {} }]);
   await expect(toast(page, "山田 花子 を一時的に止めました")).toBeVisible();
   await expect(personRow(page, "山田 花子").locator(".k-inv-state")).toHaveText("一時的に止まっている");
-  expect(mk.guestReads, "止めた後に 1 回だけ読み直す").toBe(2);
+  await expect.poll(() => mk.guestReads, { message: "止めた後に 1 回だけ読み直す" }).toBe(2);
   await more(page, "山田 花子").click();
   await expect(page.getByRole("menuitem", { name: "戻す", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "一時的に止める", exact: true })).toHaveCount(0);
@@ -400,7 +400,7 @@ test("K931-UI-007 外す：「本人確認して外す」で POST /members/<id>/
   ).toBeVisible();
   await expect(personRow(page, "鈴木 健太")).toHaveCount(1);
   await expect(personRow(page, "大橋 誠")).toHaveCount(1);
-  expect(mk.guestReads, "外した後に 1 回だけ読み直す").toBe(2);
+  await expect.poll(() => mk.guestReads, { message: "外した後に 1 回だけ読み直す" }).toBe(2);
 });
 
 // ---------------------------------------------------------------- 失敗・揺れ・守り
@@ -434,7 +434,7 @@ test("K931-UI-008 失敗：503 は確かめを閉じずに中の赤の知らせ�
   await expect(confirmDlg(page)).toHaveCount(0);
   await expect(toast(page, errorHead("E-MEM-009"))).toBeVisible();
   await expect(personRow(page, "鈴木 健太").locator(".k-inv-state")).toHaveText("一時的に止まっている");
-  expect(mk.guestReads, "409 の後に 1 回だけ読み直す").toBe(reads + 1);
+  await expect.poll(() => mk.guestReads, { message: "409 の後に 1 回だけ読み直す" }).toBe(reads + 1);
   // 別の人が先に戻した（409 E-MEM-010）：止めている形のまま「戻す」を押す
   reads = mk.guestReads;
   find(mk, SUZUKI)!.suspended = false;
@@ -444,7 +444,7 @@ test("K931-UI-008 失敗：503 は確かめを閉じずに中の赤の知らせ�
   await expect(confirmDlg(page)).toHaveCount(0);
   await expect(toast(page, errorHead("E-MEM-010"))).toBeVisible();
   await expect(personRow(page, "鈴木 健太").locator(".k-inv-state")).toHaveText("");
-  expect(mk.guestReads, "409 の後に 1 回だけ読み直す").toBe(reads + 1);
+  await expect.poll(() => mk.guestReads, { message: "409 の後に 1 回だけ読み直す" }).toBe(reads + 1);
 });
 
 test("K931-UI-009 二度押し：答えを止めたまま「本人確認して止める」「本人確認して外す」を 2 回押しても口は 1 回ずつ・待つ間は押せない（外すのは、前の半分で止めたゲスト＝「⋯」は「戻す」「外す」）", async ({

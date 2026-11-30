@@ -198,7 +198,7 @@ test("K841-UI-007 抜ける（別の会社）：leaveWorkspace を道の id＝�
   await leave(page).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect.poll(() => mk.count("leave")).toBe(1);
-  expect(mk.last("leave")!.id).toBe(KYOTO_ID);
+  await expect.poll(() => mk.last("leave")?.id).toBe(KYOTO_ID);
   expect(Object.keys(mk.last("leave")!.body ?? {})).toEqual([]);
   await expect(kyoto(page)).toHaveCount(0);
   await expect(rows(page)).toHaveCount(2);
@@ -244,7 +244,7 @@ test("K841-UI-009 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await expect(stepDlg(page)).toHaveCount(0);
   await expect.poll(() => mk.count("stepUp")).toBe(1);
   await expect.poll(() => mk.count("leave")).toBe(2);
-  expect(mk.of("leave")[1]!.id).toBe(KYOTO_ID);
+  await expect.poll(() => mk.of("leave")[1]?.id).toBe(KYOTO_ID);
   await expect(kyoto(page)).toHaveCount(0);
 });
 
@@ -383,7 +383,7 @@ test("K841-UI-018 ［担当を渡しにいく］：別の会社なら押せる�
   await expect(go).not.toHaveAttribute("aria-disabled", "true");
   await go.click();
   await expectArrived(page, /\/tickets/);
-  expect(sw.switches).toEqual([KYOTO_ID]);
+  await expect.poll(() => sw.switches).toEqual([KYOTO_ID]);
   await expect.poll(() => sw.bodies).toEqual([{}]);
   const base = me();
   mk.state.me = {
@@ -410,7 +410,7 @@ test("K841-UI-019 ［管理者を決めにいく］：別の会社なら押せ�
   await expect(go).not.toHaveAttribute("aria-disabled", "true");
   await go.click();
   await expectArrived(page, /\/members/);
-  expect(sw.switches).toEqual([KYOTO_ID]);
+  await expect.poll(() => sw.switches).toEqual([KYOTO_ID]);
   const base = me();
   mk.state.me = {
     ...base,
@@ -478,7 +478,7 @@ test("K841-UI-022 別の会社への切り替えが断られる：404 は小窓�
   await expect.poll(() => sw.switches.length).toBe(2);
   release();
   await expectArrived(page, /\/tickets/);
-  expect(sw.switches).toEqual([KYOTO_ID, KYOTO_ID]);
+  await expect.poll(() => sw.switches).toEqual([KYOTO_ID, KYOTO_ID]);
   await openAt(page, owner.token, PATH);
   await open(page);
   const before = mk.count("me");

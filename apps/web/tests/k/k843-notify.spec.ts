@@ -282,10 +282,12 @@ test("K843-UI-005 「分身が実行を終えた」のメールを押すとそ�
   await box(page, "分身が実行を終えた", "メール").click();
   await expect(box(page, "分身が実行を終えた", "メール")).toBeChecked();
   await expect.poll(() => nt.count("patch")).toBe(1);
-  expect(nt.last("patch")!.body).toEqual({
-    workspace_id: WS_ID,
-    events: [{ key: "clone_finished", bell: true, mail: true }],
-  });
+  await expect
+    .poll(() => nt.last("patch")?.body)
+    .toEqual({
+      workspace_id: WS_ID,
+      events: [{ key: "clone_finished", bell: true, mail: true }],
+    });
   await page.reload();
   await expect(box(page, "分身が実行を終えた", "メール")).toBeChecked();
 });
@@ -326,7 +328,9 @@ test("K843-UI-007 静かにする時間の ▾ に 4 つ・「毎日 20:00〜8:0
     "毎日 20:00〜8:00 ▾",
   );
   await expect.poll(() => nt.count("patch")).toBe(1);
-  expect(nt.last("patch")!.body).toEqual({ workspace_id: WS_ID, quiet_hours: { preset: "every_night" } });
+  await expect
+    .poll(() => nt.last("patch")?.body)
+    .toEqual({ workspace_id: WS_ID, quiet_hours: { preset: "every_night" } });
 });
 
 test("K843-UI-008 「今日いっぱい」で pause today・帯「いま止めています ・ 今日いっぱい」・［止めるのをやめる］で pause null・帯が消える", async ({
@@ -336,10 +340,10 @@ test("K843-UI-008 「今日いっぱい」で pause today・帯「いま止め�
   await panel(page).getByRole("button", { name: "今日いっぱい", exact: true }).click();
   await expect(panel(page)).toContainText("いま止めています ・ 今日いっぱい");
   await expect(panel(page)).toContainText("メールは止まっています。受け箱にはたまります");
-  expect(nt.last("patch")!.body).toEqual({ workspace_id: WS_ID, pause: "today" });
+  await expect.poll(() => nt.last("patch")?.body).toEqual({ workspace_id: WS_ID, pause: "today" });
   await panel(page).getByRole("button", { name: "止めるのをやめる", exact: true }).click();
   await expect(panel(page)).not.toContainText("いま止めています");
-  expect(nt.last("patch")!.body).toEqual({ workspace_id: WS_ID, pause: null });
+  await expect.poll(() => nt.last("patch")?.body).toEqual({ workspace_id: WS_ID, pause: null });
   await expect.poll(() => nt.count("patch")).toBe(2);
 });
 
@@ -364,7 +368,9 @@ test("K843-UI-010 止めていても知らせるの「分身が止まった」�
   await panel(page).getByLabel("分身が止まった", { exact: true }).click();
   await expect(panel(page).getByLabel("分身が止まった", { exact: true })).not.toBeChecked();
   await expect.poll(() => nt.count("patch")).toBe(1);
-  expect(nt.last("patch")!.body).toEqual({ workspace_id: WS_ID, urgent_override: ["approval_due_today"] });
+  await expect
+    .poll(() => nt.last("patch")?.body)
+    .toEqual({ workspace_id: WS_ID, urgent_override: ["approval_due_today"] });
 });
 
 // ---------------------------------------------------------------- 写す
@@ -387,7 +393,7 @@ test("K843-UI-011 写す：ほかの会社が並び初めは選ばない・1 つ
   await go.click();
   await expect(copyDlg(page)).toHaveCount(0);
   await expect(toast(page)).toContainText("1 つのワークスペースに写しました");
-  expect(nt.last("copy")!.body).toEqual({ from_workspace_id: WS_ID, to_workspace_ids: [KYOTO_ID] });
+  await expect.poll(() => nt.last("copy")?.body).toEqual({ from_workspace_id: WS_ID, to_workspace_ids: [KYOTO_ID] });
   await tab(page, "京蟻システム株式会社").click();
   await expect(evRow(page, NAMES[0]!)).toBeVisible();
   await expect.poll(() => nt.count("get", KYOTO_ID)).toBe(2);

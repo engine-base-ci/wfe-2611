@@ -271,7 +271,7 @@ test("K844-UI-013 ほかの会社の行を押すと switchWorkspace をその会
   await orgBtn(page).click();
   await orgRow(page, "京蟻システム株式会社").click();
   await expectArrived(page, /\/tickets$/);
-  expect(mk.sw.switches).toEqual([KYOTO_ID]);
+  await expect.poll(() => mk.sw.switches).toEqual([KYOTO_ID]);
 });
 
 test("K844-UI-014 切り替えで getMe が 503：今の会社の 1 行と「ワークスペースの一覧を読めませんでした」・［もう一度読む］で一覧が出る（getMe 2 回）", async ({
@@ -377,7 +377,7 @@ test("K844-UI-021 二度押し：答えを待つ間、ほかの行も押せず�
   await orgRow(page, "高本 聖斗（個人）").click({ force: true });
   release();
   await expectArrived(page, /\/tickets$/);
-  expect(mk.sw.switches).toEqual([KYOTO_ID]);
+  await expect.poll(() => mk.sw.switches).toEqual([KYOTO_ID]);
 });
 
 test("K844-UI-022 届いた招待：開くと listMyInvitations を 1 回・2 件は「届いた招待 2 ›」・0 件は「届いた招待はありません」・どちらも押せない形・新しいワークスペースを作るも押せない形・「準備中」の字が無い", async ({
@@ -392,7 +392,7 @@ test("K844-UI-022 届いた招待：開くと listMyInvitations を 1 回・2 �
     await orgBtn(page).click();
     const inv = orgRow(page, text);
     await expect(inv, text).toBeVisible();
-    expect(mk.sw.invReads, text).toBe(1);
+    await expect.poll(() => mk.sw.invReads, { message: text }).toBe(1);
     const before = page.url();
     for (const row of [inv, orgRow(page, "新しいワークスペースを作る")]) {
       await expect(row).toHaveAttribute("aria-disabled", "true");

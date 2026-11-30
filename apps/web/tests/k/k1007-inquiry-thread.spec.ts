@@ -130,7 +130,7 @@ test("K1007-UI-004 返事を書いて送る：postInquiryMessage 1 回（体は 
   await expect(reply(page)).toHaveValue("");
   await expect(page.locator(".k-page-head").getByText("返事を待っている", { exact: true })).toBeVisible();
   await expect.poll(() => mk.count("post")).toBe(1);
-  expect(mk.last("post")).toMatchObject({ id: Q_STUCK, body: { body: "預け直しました" } });
+  await expect.poll(() => mk.last("post")).toMatchObject({ id: Q_STUCK, body: { body: "預け直しました" } });
   await expect.poll(() => mk.count("inquiry")).toBe(2);
 });
 
@@ -157,7 +157,7 @@ test("K1007-UI-006 「解決したので済みにする」：resolveMyInquiry 1 
   await expect(reply(page, "もう一度聞く")).toBeVisible();
   await expect(sendBtn(page, "もう一度聞く")).toBeVisible();
   await expect.poll(() => mk.count("resolve")).toBe(1);
-  expect(mk.last("resolve")).toMatchObject({ id: Q_STUCK, body: {} });
+  await expect.poll(() => mk.last("resolve")).toMatchObject({ id: Q_STUCK, body: {} });
 });
 
 test("K1007-UI-007 済みの後にもう一度聞く：書き込みの口 1 回で開き直る（「済みにしました」が消え札は「返事を待っている」・D-156.25）", async ({

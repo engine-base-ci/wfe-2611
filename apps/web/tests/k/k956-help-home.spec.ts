@@ -152,7 +152,7 @@ test("K956-UI-007 お知らせ 1 件を開く：時間・影響・内容が出�
   await expect(page.locator(".k-uh-notice-meta")).toContainText("データベースの入れ替えのため");
   await expect(page.getByRole("status")).toHaveText("読みました（一覧の印が消えます）");
   await expect.poll(() => mk.count("read")).toBe(1);
-  expect(mk.last("read")).toMatchObject({ id: N_MAINT, body: {} });
+  await expect.poll(() => mk.last("read")).toMatchObject({ id: N_MAINT, body: {} });
   await page.getByRole("link", { name: "困ったとき・お知らせへ戻る", exact: true }).click();
   await expect(page.locator(NOTICES).getByRole("img", { name: "まだ読んでいません", exact: true })).toHaveCount(1);
 });
