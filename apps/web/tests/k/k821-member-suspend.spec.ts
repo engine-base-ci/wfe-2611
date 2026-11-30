@@ -169,7 +169,7 @@ test("K821-UI-004 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await expect.poll(() => mk.count("security")).toBe(1);
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(stopDlg(page)).toBeVisible();
-  expect(mk.count("stepUp")).toBe(0);
+  await expect.poll(() => mk.count("stepUp")).toBe(0);
   await go(stopDlg(page), "本人確認して止める").click();
   await passStepUp(page);
   await expect(toast(page)).toBeVisible();
@@ -315,7 +315,7 @@ test("K821-UI-010 「2 段階認証を戻す」（認証アプリを付けた人
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByText("あとで使えるようになります", { exact: false }).first()).toBeVisible();
-  expect(mk.calls.map((c) => c.op)).toEqual(["getMember"]);
+  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["getMember"]);
   mk.set("getMember", () => ({ status: 200, body: detailBody() }));
   await page.reload();
   await expect(page.getByRole("button", { name: "2 段階認証を戻す", exact: true })).toHaveCount(0);

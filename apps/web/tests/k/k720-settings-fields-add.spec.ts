@@ -129,7 +129,7 @@ test("K720-UI-002 「項目を足す」「この項目を消す…」が押せ�
   await page.keyboard.press("Escape");
   await delBtn(page).click();
   await expect(delDlg(page, "PJコード")).toBeVisible();
-  expect(mk.calls.length).toBe(before);
+  await expect.poll(() => mk.calls.length).toBe(before);
 });
 
 test("K720-UI-003 足す小窓の初めの形：名前の欄に焦点・型は「1 行」・選ぶ物の欄は無い・必須は外れ・説明は空・どの種別で出すかは今ある 5 つ全部にチェック", async ({

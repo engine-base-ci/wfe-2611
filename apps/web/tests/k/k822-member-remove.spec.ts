@@ -256,7 +256,7 @@ test("K822-UI-008 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await expect.poll(() => mk.count("security")).toBe(1);
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(dlg(page)).toBeVisible();
-  expect(mk.count("stepUp")).toBe(0);
+  await expect.poll(() => mk.count("stepUp")).toBe(0);
   await goBtn(page).click();
   await passStepUp(page);
   await expect(page).toHaveURL(/\/members$/);

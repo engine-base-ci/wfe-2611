@@ -173,7 +173,7 @@ test("K820-UI-005 本人確認の取り直し：403 STEP_UP_REQUIRED で取り�
   await expect.poll(() => mk.count("security")).toBe(1);
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(moveDlg(page)).toBeVisible();
-  expect(mk.count("stepUp")).toBe(0);
+  await expect.poll(() => mk.count("stepUp")).toBe(0);
   await expect.poll(() => mk.count("groups")).toBe(1);
   await moveDlg(page).getByRole("button", { name: "本人確認して移す", exact: true }).click();
   await passStepUp(page);
