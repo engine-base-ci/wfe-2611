@@ -1,0 +1,25 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "04_design/logo/kit/**",
+    "04_design/logo/gen_png.mjs",
+    "04_design/logo/png-sources.json",
+    "apps/web/app/icon.svg",
+    "apps/web/app/*.png",
+    "apps/web/app/favicon.ico",
+    "apps/web/app/*.alt.txt",
+    "apps/web/app/layout.tsx",
+    "scripts/ci/generated.json",
+    "ticket-flow.yaml"
+   ],
+   "tests": [
+    "scripts/ci/k1339_icons_test.py",
+    "apps/web/tests/k/k1339-head-icons.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "scripts/ci/k1339_icons_test.py": "画像のファイルの頭を読み、作り手を子プロセスで一時の置き場に流す・K-1339"
+ }
+}
