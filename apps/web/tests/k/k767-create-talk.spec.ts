@@ -491,8 +491,10 @@ test("K767-UI-018 下絵との突き合わせ：create-talk-thinking・create-ta
             "11 月分のチケットを見ました。同じ形なら、題名は「セイコー様へ 12 月分の作業報告書を送る」、本文には",
         }),
       });
-      // 揺れの類 ①（届く前に読む）：答えが画面に出るまで待ってから下絵と比べる
-      await expect(pg.locator(".k-room-cc .k-room-work")).toBeVisible();
+      // 揺れの類 ①（届く前に読む）：書きかけの答え（partial は書いている行・.k-room-work は出ない）が届くまで待ってから下絵と比べる（字は下絵 CT_WRITING と同じ）
+      await expect(pg.locator('.k-room-cc .k-room-msg[data-who="ai"] .k-room-bubble')).toContainText(
+        "11 月分のチケットを見ました",
+      );
     },
     [768, 1440],
   );
@@ -543,6 +545,8 @@ test("K767-UI-019 下絵との突き合わせ：create-talk-edited（直した�
           ),
         ],
       });
+      // 揺れの類 ①（届く前に読む）：答えの会話の行が届くまで待ってから欄を打つ（下絵 CT_EDITED の .k-room-msg は 6 行：人・AI・案・AI・人・AI）
+      await expect(chatSide(pg).locator(".k-room-msg")).toHaveCount(6);
       await typeEdited(pg);
     },
     [768, 1440],
