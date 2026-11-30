@@ -304,7 +304,8 @@ test("K372-UI-009 本人確認の取り直し：口が 403 STEP_UP_REQUIRED → 
   await expect(checkDialog(page)).toBeVisible();
   await expect(checkDialog(page)).toContainText("ログイン情報を預ける前に、本人か確かめます");
   await expect(addDialog(page)).toHaveCount(0);
-  expect(m.securityReads).toBe(1);
+  // 取り直しの小窓は開いてから確かめ方を読む（K-1316：決める所は StepUp の中）。読み終わるのを待って数える
+  await expect.poll(() => m.securityReads).toBe(1);
   await checkDialog(page).getByLabel("パスワード", { exact: true }).fill(STEP_PW);
   await checkDialog(page).getByRole("button", { name: "確かめる", exact: true }).click();
   await expect(checkDialog(page)).toHaveCount(0);
@@ -390,7 +391,7 @@ test("K372-UI-013 二度押し：答えを止めた間に「本人確認して�
   await sent;
   await save(page).click({ force: true });
   await expect(save(page)).toBeDisabled();
-  expect(m.creates).toHaveLength(1);
+  await expect.poll(() => m.creates.length).toBe(1);
 });
 
 test("K372-UI-014 失敗：預けるの口が 503 → 小窓の中に赤の知らせ（口の文）・閉じない・値が残る・もう一度押せる。網が切れたとき → 正本 E-PAGE-008 の文（元 K356-UI-022）", async ({

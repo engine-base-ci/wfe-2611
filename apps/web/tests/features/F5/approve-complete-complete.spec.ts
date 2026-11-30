@@ -202,7 +202,7 @@ row(R["K63-UI-037"], async (page) => {
   await b.dispatchEvent("click");
   release();
   await expect(bandOf(page).getByText(/完了しました/)).toBeVisible();
-  expect(m.completes).toHaveLength(1);
+  await expect.poll(() => m.completes.length).toBe(1);
 });
 row(R["K63-UI-041"], async (page) => {
   // 「戻って付ける」：完了の口を呼ばずに小窓が閉じ、「完了にする」が残る（K-572）

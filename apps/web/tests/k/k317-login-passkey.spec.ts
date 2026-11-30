@@ -427,7 +427,7 @@ test("K317-UI-012 管理者に頼む：POST /api/v1/auth/recovery/admin-request 
   expect(m.recovers).toEqual([{ pending: "tf-k317" }]);
   await expect(ask).toBeDisabled();
   await ask.click({ force: true });
-  expect(m.recovers).toHaveLength(1);
+  await expect.poll(() => m.recovers.length).toBe(1);
 });
 
 test("K317-UI-013 もう頼んである（答えが result: already）：「もう頼んであります。管理者が戻すまで、お待ちください」が出て、カードは押せない", async ({
@@ -461,6 +461,8 @@ test("K317-UI-014 管理者への知らせが送れない（201・result: failed
   m.on.recover = () => fail(500, "E-PAGE-003", "落ちています");
   await ask.click();
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="bad"]`)).toHaveText(new RegExp(MSG.failed));
+  // 上の確かめは 1 回目と同じ字なので 2 回目の答えを待たない。2 回目が口に着いてから答えを替える（K-1353）
+  await expect.poll(() => m.recovers.length).toBe(2);
   m.on.recover = () => ({ status: 201, body: { data: { result: "sent" } } });
   await ask.click();
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveText(new RegExp(MSG.sent));
@@ -645,7 +647,7 @@ test("K317-UI-027 別のアカウントでログイン中に入る：新しい�
   m.on.signIn = () => ({ status: 201, body: { data: { token: null, two_factor: true, pending: "tf-k317" } } });
   await open(page, local(baseURL), 1440, `?next=${encodeURIComponent(NEXT)}`);
   await passwordToCode(page);
-  expect(outs, "パスワードを通っただけでは閉じない").toHaveLength(1);
+  await expect.poll(() => outs.length, { message: "パスワードを通っただけでは閉じない" }).toBe(1);
   await page.getByRole("textbox", { name: "確認のコード 1 けた目" }).click();
   await page.keyboard.type("482913", { delay: 20 });
   await page.waitForURL((u) => u.pathname === NEXT);
@@ -674,7 +676,7 @@ test("K317-UI-028 ほかに管理者がいない（答えが result: no_admin）
   await expect(page.locator(`${BOX} .k-auth-result[data-tone="ok"]`)).toHaveText(new RegExp(MSG.noAdmin));
   await expect(ask).toBeDisabled();
   await ask.click({ force: true });
-  expect(m.recovers).toHaveLength(1);
+  await expect.poll(() => m.recovers.length).toBe(1);
 });
 
 test("K317-UI-030 別のアカウントでログイン中にパスキーで入る：パスキーの問いと応答の要求に前の人の印（Authorization）を付けない（部品が選べるパスキーを前の人の物に絞らない・代表の答え ⑤・Q の指摘）。入れたら前のログインを前の印で 1 回閉じる", async ({
@@ -769,7 +771,7 @@ test("K317-UI-032 管理者に頼む口が「待ちの印が切れた」（401�
   await expect(ask).toContainText("先にメールとパスワードで入ってから頼めます");
   await expect(page.locator(`${BOX} .k-auth-result`)).toHaveCount(0);
   await ask.click({ force: true });
-  expect(m.recovers).toHaveLength(1);
+  await expect.poll(() => m.recovers.length).toBe(1);
 });
 
 /** チケットの一覧（外枠つき）を開き、ログアウトの口を差し替える（list-mock の上に足す。後から足した道が先に当たる） */
@@ -944,6 +946,10 @@ test("K317-UI-025 幅 320・375・768・1024・1440：端末をなくしたと�
         await passkeyBtn(page).click();
         await expect(page.locator(`${BOX} h1`)).toHaveText("入れました");
       }
+      // 測る物が出てから測る。帯は口の答えの後に出る（答えが遅い回に null を測っていた・K-1354）
+      if (st === "recover") await expect(page.locator(`${BOX} h1`)).toHaveText("端末をなくしたとき");
+      else await expect(page.locator('[data-part="auth-box"] h1')).toBeVisible();
+      if (st === "status") await expect(page.locator(".k-status-strip").first()).toBeVisible();
       const r = await page.evaluate(() => {
         const h = document.querySelector('[data-part="auth-box"] h1')!;
         const t = document.createTreeWalker(h, NodeFilter.SHOW_TEXT).nextNode()!;

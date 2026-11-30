@@ -2,13 +2,15 @@
 // お知らせを書く・書き直すの本番の欄（K-1015）。下絵 views-notices.tsx の NoticeNewPage と同じ部品・同じ並び・同じ字で、値と関数を受け取って描くだけ。
 //   出した後（locked）は 種類・誰に・出す場所・いつ出すか を押せない形で出す（隠さない・aria-disabled・D-145.9）。
 //   ［下書きにする］［出す］［書き直す］は、題か本文が空白だけ・送っている間は押せない形（aria-disabled・押しても関数を呼ばない）
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import {
   Band,
   Button,
+  Checkbox,
   NoticeBox,
   PageBody,
   PageHeader,
+  Radio,
   Select,
   TextArea,
   TextField,
@@ -17,7 +19,6 @@ import {
 import { Note } from "@/features/F12/ops/ops-parts";
 import "@/features/F12/ops/ops.css";
 import "./ops2.css";
-import "../shared/choice.css";
 import { canSend, KIND_LABEL, previewSub, shortLocal, type NoticeForm, type NoticeKind } from "./notice-form";
 
 export interface NoticeWriteProps {
@@ -50,42 +51,6 @@ const KIND_OPTIONS = (["release", "incident", "maintenance"] as const).map((k) =
 /** 押せない形の属性（押せない欄・ボタン） */
 const inert = (off: boolean) => (off ? { "aria-disabled": true as const } : {});
 
-function Choice({
-  type,
-  name,
-  checked,
-  title,
-  desc,
-  locked,
-  onPick,
-}: {
-  type: "radio" | "checkbox";
-  name: string;
-  checked: boolean;
-  title: ReactNode;
-  desc?: ReactNode;
-  locked?: boolean;
-  onPick: (on: boolean) => void;
-}) {
-  return (
-    <label className="k-op-choice">
-      <input
-        type={type}
-        name={name}
-        checked={checked}
-        {...inert(Boolean(locked))}
-        onChange={(e) => {
-          if (!locked) onPick(e.currentTarget.checked);
-        }}
-      />
-      <span className="k-op-choice-text">
-        <b>{title}</b>
-        {desc ? <span>{desc}</span> : null}
-      </span>
-    </label>
-  );
-}
-
 /** プラン・ワークスペースの選び肢（選んでいない方は押せない＝下絵の PickChecks と同じ形） */
 function Picks({
   label,
@@ -107,22 +72,21 @@ function Picks({
   return (
     <div className="k-op-checks" role="group" aria-label={label} {...(wide ? { "data-wide": true } : {})}>
       {items.map((t) => (
-        <label key={t.value} className="k-op-choice">
-          <input
-            type="checkbox"
-            checked={chosen.includes(t.value)}
-            disabled={!on}
-            {...inert(locked)}
-            onChange={(e) => {
-              if (locked) return;
-              const add = e.currentTarget.checked;
-              onChange(add ? [...chosen, t.value] : chosen.filter((v) => v !== t.value));
-            }}
-          />
-          <span className="k-op-choice-text">
-            <b>{t.label}</b>
-          </span>
-        </label>
+        <Checkbox
+          key={t.value}
+          className="k-op-choice"
+          checked={chosen.includes(t.value)}
+          disabled={!on}
+          aria-disabled={locked || undefined}
+          onChange={(e) => {
+            if (locked) return;
+            const add = e.currentTarget.checked;
+            onChange(add ? [...chosen, t.value] : chosen.filter((v) => v !== t.value));
+          }}
+          data-choice="f12-notice-write"
+        >
+          <b>{t.label}</b>
+        </Checkbox>
       ))}
     </div>
   );
@@ -267,22 +231,30 @@ export function NoticeWriteView(p: NoticeWriteProps) {
             ) : null}
             <fieldset className="k-op-fieldset" {...fixed}>
               <legend>誰に</legend>
-              <Choice
-                type="radio"
+              <Radio
+                className="k-op-choice"
                 name="to"
                 checked={form.audience === "all"}
-                title="全部のワークスペース"
-                locked={locked}
-                onPick={() => set({ audience: "all" })}
-              />
-              <Choice
-                type="radio"
+                aria-disabled={locked || undefined}
+                onChange={() => {
+                  if (!locked) set({ audience: "all" });
+                }}
+                data-choice="f12-notice-write"
+              >
+                <b>全部のワークスペース</b>
+              </Radio>
+              <Radio
+                className="k-op-choice"
                 name="to"
                 checked={form.audience === "plans"}
-                title="プランで選ぶ"
-                locked={locked}
-                onPick={() => set({ audience: "plans" })}
-              />
+                aria-disabled={locked || undefined}
+                onChange={() => {
+                  if (!locked) set({ audience: "plans" });
+                }}
+                data-choice="f12-notice-write"
+              >
+                <b>プランで選ぶ</b>
+              </Radio>
               <Picks
                 label="プラン"
                 items={p.plans}
@@ -291,14 +263,18 @@ export function NoticeWriteView(p: NoticeWriteProps) {
                 locked={locked}
                 onChange={(plans) => set({ plans })}
               />
-              <Choice
-                type="radio"
+              <Radio
+                className="k-op-choice"
                 name="to"
                 checked={form.audience === "workspaces"}
-                title="ワークスペースを選ぶ"
-                locked={locked}
-                onPick={() => set({ audience: "workspaces" })}
-              />
+                aria-disabled={locked || undefined}
+                onChange={() => {
+                  if (!locked) set({ audience: "workspaces" });
+                }}
+                data-choice="f12-notice-write"
+              >
+                <b>ワークスペースを選ぶ</b>
+              </Radio>
               <Picks
                 label="ワークスペース"
                 items={wsItems}
@@ -319,22 +295,30 @@ export function NoticeWriteView(p: NoticeWriteProps) {
             <fieldset className="k-op-fieldset" {...fixed}>
               <legend>出す場所</legend>
               <div className="k-op-checks" data-wide>
-                <Choice
-                  type="checkbox"
+                <Checkbox
+                  className="k-op-choice"
                   name="list"
                   checked={form.list}
-                  title="お知らせの一覧"
-                  locked={locked}
-                  onPick={(list) => set({ list })}
-                />
-                <Choice
-                  type="checkbox"
+                  aria-disabled={locked || undefined}
+                  onChange={(e) => {
+                    if (!locked) set({ list: e.currentTarget.checked });
+                  }}
+                  data-choice="f12-notice-write"
+                >
+                  <b>お知らせの一覧</b>
+                </Checkbox>
+                <Checkbox
+                  className="k-op-choice"
                   name="band"
                   checked={form.band}
-                  title="上の帯（閉じられる）"
-                  locked={locked}
-                  onPick={(band) => set({ band })}
-                />
+                  aria-disabled={locked || undefined}
+                  onChange={(e) => {
+                    if (!locked) set({ band: e.currentTarget.checked });
+                  }}
+                  data-choice="f12-notice-write"
+                >
+                  <b>上の帯（閉じられる）</b>
+                </Checkbox>
               </div>
               {maint ? (
                 <Note>
@@ -344,23 +328,31 @@ export function NoticeWriteView(p: NoticeWriteProps) {
             </fieldset>
             <fieldset className="k-op-fieldset" {...fixed}>
               <legend>いつ出すか</legend>
-              <Choice
-                type="radio"
+              <Radio
+                className="k-op-choice"
                 name="at"
                 checked={form.when === "now"}
-                title="すぐ"
-                locked={locked}
-                onPick={() => set({ when: "now" })}
-              />
-              <Choice
-                type="radio"
+                aria-disabled={locked || undefined}
+                onChange={() => {
+                  if (!locked) set({ when: "now" });
+                }}
+                data-choice="f12-notice-write"
+              >
+                <b>すぐ</b>
+              </Radio>
+              <Radio
+                className="k-op-choice"
                 name="at"
                 checked={form.when === "date"}
-                title="日を決める"
-                desc={shortLocal(form.at) || undefined}
-                locked={locked}
-                onPick={() => set({ when: "date" })}
-              />
+                description={shortLocal(form.at) || undefined}
+                aria-disabled={locked || undefined}
+                onChange={() => {
+                  if (!locked) set({ when: "date" });
+                }}
+                data-choice="f12-notice-write"
+              >
+                <b>日を決める</b>
+              </Radio>
               {form.when === "date" ? (
                 <TextField
                   label="出す日時"

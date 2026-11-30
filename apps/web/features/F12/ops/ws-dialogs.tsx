@@ -2,7 +2,7 @@
 // 運営の 1 社の小窓と帯の入れ物（K-972）：中を見る・止める・再開・この 1 社にお知らせを送る。
 //   見た目は K-941 の部品（tenant-dialogs.tsx・tenant-frame.tsx）。値と体は ws-dialogs-shape.ts。
 //   書く口：openPeek・closePeek・stopWorkspace・resumeWorkspace・sendWorkspaceNotice（1 回の押しで 1 回・送っている間は 2 回目を送らない）。
-//   403 STEP_UP_REQUIRED → getMySecurity を 1 回・本人確認の取り直し（StepUp）。通ったら同じ体で 1 回だけやり直す・やめたら何も送らない
+//   403 STEP_UP_REQUIRED → 本人確認の取り直しの小窓（形は StepUp が決める・運営はパスキー）。通ったら同じ体で 1 回だけやり直す・やめたら何も送らない
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -66,8 +66,6 @@ interface NoticeState {
 }
 interface StepUpAsk {
   kind: "peek" | "stop" | "resume";
-  withCode: boolean;
-  withPasskey: boolean;
 }
 const PEEK_START: PeekState = { choice: null, minutes: 60, other: "" };
 const NOTICE_START: NoticeState = { title: "", body: "", where: "band", to: "all" };
@@ -132,7 +130,7 @@ export function useWsDialogs({ id, ws, caps, reload, replace }: WsDialogsArgs): 
   const [reasonOf, setReasonOf] = useState<Record<string, string>>({});
   const sending = useRef(false);
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
-  const needStepUp = useRef<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const needStepUp = useRef(false);
 
   const has = (c: string) => caps.includes(c);
   const inquiries = useInquiries(id, open === "peek" && has("inquiry"));
@@ -176,19 +174,17 @@ export function useWsDialogs({ id, ws, caps, reload, replace }: WsDialogsArgs): 
   ): Promise<void> {
     if (sending.current) return;
     const guardedKind = kind === "peek" || kind === "stop" || kind === "resume";
-    if (guardedKind && !retry && needStepUp.current) return setStepUp({ kind, ...needStepUp.current });
+    if (guardedKind && !retry && needStepUp.current) return setStepUp({ kind });
     sending.current = true;
     setBusy(kind);
     setError(null);
     try {
       const r = await run();
-      if (guardedKind && (r.ok || r.kind !== "step_up")) needStepUp.current = null;
+      if (guardedKind && (r.ok || r.kind !== "step_up")) needStepUp.current = false;
       if (r.ok) return done(r.data);
       if (r.kind === "step_up" && guardedKind && !retry) {
-        const s = await call("getMySecurity", { screenId: SCREEN, keepOn401: true });
-        const sec: { two_factor?: boolean | null; has_password?: boolean | null } = s.ok ? s.data : {};
-        needStepUp.current = { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-        setStepUp({ kind, ...needStepUp.current });
+        needStepUp.current = true;
+        setStepUp({ kind });
         return;
       }
       if (r.kind === "unauthenticated") return; // call が入り直しへ送る
@@ -342,8 +338,6 @@ export function useWsDialogs({ id, ws, caps, reload, replace }: WsDialogsArgs): 
       <StepUp
         open={stepUp !== null}
         reason={STEP_UP_REASON[stepUp?.kind ?? "stop"]}
-        withCode={stepUp?.withCode ?? false}
-        withPasskey={stepUp?.withPasskey ?? false}
         screenId={SCREEN}
         onDone={() => stepUp && again(stepUp.kind)}
         onCancel={() => setStepUp(null)}

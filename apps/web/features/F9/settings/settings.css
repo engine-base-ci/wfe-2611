@@ -136,6 +136,8 @@
 .k-f9s-swatch input {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
   opacity: 0;
   cursor: pointer;
@@ -279,19 +281,11 @@
   flex: 1;
   min-width: 0;
 }
-.k-f9s-check {
-  display: flex;
+/* 印と字のそろえ方は共通の部品（.k-choice・K-642）が持つ。ここは字の前の色の点と名前を並べるだけ（K-1312） */
+.k-f9s-check .k-choice-text {
+  display: inline-flex;
   align-items: center;
   gap: var(--k-s-sm);
-  font-size: var(--k-text-body);
-  line-height: var(--k-lh-body);
-}
-.k-f9s-check input {
-  flex: none;
-  width: var(--k-s-md);
-  height: var(--k-s-md);
-  margin: 0;
-  accent-color: var(--k-primary);
 }
 .k-f9s-kinds {
   display: flex;

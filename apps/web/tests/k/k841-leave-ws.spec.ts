@@ -396,7 +396,7 @@ test("K841-UI-018 ［担当を渡しにいく］：別の会社なら押せる�
   await rows(page).first().getByRole("button", { name: "抜ける", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "担当を渡しにいく", exact: true }).click();
   await expectArrived(page, /\/tickets/);
-  expect(sw.switches).toEqual([KYOTO_ID]);
+  await expect.poll(() => sw.switches).toEqual([KYOTO_ID]);
 });
 
 test("K841-UI-019 ［管理者を決めにいく］：別の会社なら押せる形で、押すと switchWorkspace をその会社の id で 1 回・200 で /members を開く。今いる会社なら切り替えずに /members へ移る", async ({
@@ -420,7 +420,7 @@ test("K841-UI-019 ［管理者を決めにいく］：別の会社なら押せ�
   await rows(page).first().getByRole("button", { name: "抜ける", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "管理者を決めにいく", exact: true }).click();
   await expectArrived(page, /\/members/);
-  expect(sw.switches).toEqual([KYOTO_ID]);
+  await expect.poll(() => sw.switches).toEqual([KYOTO_ID]);
 });
 
 test("K841-UI-020 幅 320・375・768・1024・1440：横のはみ出し 0（数値）。3 つの形の小窓・100 字の会社名・担当 10 件の一覧でも 0", async ({

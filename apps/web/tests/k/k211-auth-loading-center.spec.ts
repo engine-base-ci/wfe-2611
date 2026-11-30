@@ -93,6 +93,7 @@ async function stopSpin(page: Page) {
 
 /** 箱の中の読み込み中の表示を数で測る（回る印の動きは止めてから）。文は字の範囲（Range）で測る（要素の幅が広がっても字の位置で見る） */
 async function measure(page: Page, label: string): Promise<Measure> {
+  await expect(page.locator(".k-auth-card").first()).toBeVisible(); // 測る物が出てから測る（K-1354）
   await stopSpin(page);
   return page.evaluate((text) => {
     const card = document.querySelector(".k-auth-card");

@@ -302,13 +302,8 @@ test("K482-UI-007 あとに続くもの：「あとに続くものにかかる�
   await expect(box).toContainText("つながりの「続く」はまだ使えません");
   const check = dlg(page).getByRole("checkbox", { name: /あとに続くものも動かす/ });
   await expect(check).toBeDisabled();
-  await expectInert(
-    page,
-    dlg(page).locator("label[aria-disabled='true']", { hasText: "あとに続くものも動かす" }),
-    "あとに続くものも動かす",
-    writes,
-    1,
-  );
+  // 共通の部品（K-642・K-1311）は aria-disabled を四角の input に渡す。押せない形（aria-disabled・薄さ）は input で見る
+  await expectInert(page, check, "あとに続くものも動かす", writes, 1);
   expect(c.patches).toEqual([]);
 });
 
@@ -401,7 +396,7 @@ test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）�
   await expect.poll(() => c.patches.length).toBe(before + 1);
   await expect(go).toBeDisabled();
   await go.click({ force: true });
-  expect(c.patches).toHaveLength(before + 1);
+  await expect.poll(() => c.patches.length).toBe(before + 1);
   hold.open();
   await expect(dlg(page)).toHaveCount(0);
 });
@@ -494,7 +489,7 @@ test("K482-UI-015 保留の出し方：保留（EG-118）の棒に指を置く�
   await expectInert(page, note.locator('[aria-disabled="true"]', { hasText: "詰まり" }), "詰まり", writes);
   await bar(page, "EG-126").hover();
   await bar(page, "EG-118").hover();
-  expect(c.tickets).toEqual([idOf(118)]);
+  await expect.poll(() => c.tickets).toEqual([idOf(118)]);
 });
 
 test("K482-UI-016 空と失敗：棒の行も期限なしも 0 件の最初の画面は「ガントに出すチケットがありません」と「開始日と期限が決まったチケットが、棒になって並びます」（チャートは出さない）。棒の口が 500 なら E-PAGE-007 の文と「もう一度」（押すと読み直して棒が出る）", async ({
@@ -606,7 +601,7 @@ const MOVE_PAIRS = [
   pair("parent", ".k-f7-gantt-move-parent", ["height", "x", "color"]),
   pair("follow", ".k-f7-gantt-move-follow", ["x", "opacity"]),
   // 押せる方のチェック（土日を飛ばす）で比べる。「あとに続くものも動かす」は準備中で、見本の 2 行目（続くチケットと日付）の中身が本番に無い
-  pair("check", ".k-f7-gantt-move-check:not([aria-disabled])", ["height", "x"]),
+  pair("check", ".k-f7-gantt-move-check:not(:has(input[aria-disabled]))", ["height", "x"]),
 ];
 const NODATE_PAIRS = [
   pair("tray", ".k-f7-calendar-tray-panel", ["width", "background-color", "border-top-left-radius"]),

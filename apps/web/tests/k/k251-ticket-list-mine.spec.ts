@@ -27,6 +27,12 @@ import {
 } from "./list-mock";
 import { expectArrived } from "../_lib/arrive";
 
+/** 押せない項目：区切りの札（Seg）は字を持つ要素に aria-disabled、四角（共通の部品 Checkbox・K-1311）は字の無い input に aria-disabled（字は包む label） */
+const pendingItem = (g: Locator, name: string) =>
+  g
+    .locator('[aria-disabled="true"]', { hasText: name })
+    .or(g.locator("label", { hasText: name }).locator('input[aria-disabled="true"]'));
+
 /** 一覧の列（キャンバス Main・代表の答え answer=afc3b0f2fdb4。D-128.15 の 7 列を置き換えた） */
 const COLUMNS = ["種別", "番号", "題名", "状態", "担当者", "グループ", "期限", "予定・実績", "更新"];
 
@@ -937,7 +943,7 @@ test("K251-UI-037 自分に関わるものの表示設定の箱：キャンバ�
     await expect(g, title).toBeVisible();
     await expect(g.locator('[aria-disabled="true"]'), title).toHaveCount(names.filter((n) => PENDING.has(n)).length);
     for (const name of names.filter((n) => PENDING.has(n))) {
-      const it = g.locator('[aria-disabled="true"]', { hasText: name }).first();
+      const it = pendingItem(g, name).first();
       await expect(it, name).toHaveCount(1);
       await expectDisabled(page, it, name); // 押しても Enter でも URL が変わらない・グレー・リンクでない
     }

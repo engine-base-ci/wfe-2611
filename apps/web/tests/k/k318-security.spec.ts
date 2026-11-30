@@ -515,7 +515,7 @@ test("K318-UI-013 名前の欄（足す・変える）：足すの既定は「<O
   await name.fill("　家の Mac　");
   await btn(page, DIALOG, "変える").click();
   await expect(page.locator(DIALOG)).toHaveCount(0);
-  expect(m.renames).toEqual([{ id: "pk1", body: { name: "家の Mac" } }]);
+  await expect.poll(() => m.renames).toEqual([{ id: "pk1", body: { name: "家の Mac" } }]);
 });
 
 test("K318-UI-014 2 本の 1 本を外す：確かめの小窓の題と字・口が 1 回・読み直した一覧が 1 本", async ({ page }) => {

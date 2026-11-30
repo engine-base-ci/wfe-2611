@@ -74,10 +74,3 @@ export const issueInvoices = (body: { month: string; dry_run?: true }) =>
 /** 入金を記録する・取り消す（答えは 1 行） */
 export const recordPayment = (id: string, body: object) =>
   write<BillAnswer>(() => call("recordPayment", { ...opts, params: { id }, body: body as never }), isBillAnswer);
-
-/** 取り直しの小窓の形（パスワードの有る無し・2 段階） */
-export async function stepUpShape(): Promise<{ withCode: boolean; withPasskey: boolean }> {
-  const s = await call("getMySecurity", opts).catch(() => null);
-  const sec = s?.ok ? s.data : {};
-  return { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-}

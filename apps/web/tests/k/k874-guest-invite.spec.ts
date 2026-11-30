@@ -427,6 +427,8 @@ test("K874-UI-005 ゲストの口が読めない：503 は「読めませんで�
   mk.on.guests = () => ({ status: 200, body: { data: { groups: mk.groups } } });
   await page.getByRole("button", { name: "再読み込み", exact: true }).click();
   await expect(page.locator(".k-inv-group")).toHaveCount(2);
+  // 上の確かめは押す前と同じなので、読み直しの答えを待たない。読み直し（2 回目）が口に着いてから答えを替える（K-1353）
+  await expect.poll(() => mk.reads.guests).toBe(2);
   mk.on.guests = () => err(403, "FORBIDDEN");
   await page.reload();
   await expect(page.getByText("この画面を見る権限がありません。", { exact: true })).toBeVisible();
@@ -506,7 +508,7 @@ test("K874-UI-009 二度押し：答えを止めたまま「招く」を 2 回�
   await sendBtn(page).click();
   await expect(sendBtn(page)).toBeDisabled();
   await sendBtn(page).click({ force: true });
-  expect(mk.invites).toHaveLength(1);
+  await expect.poll(() => mk.invites.length).toBe(1);
   release();
   await expect(page.locator(".k-toast").filter({ hasText: "招待を送りました" })).toBeVisible();
   expect(mk.invites).toHaveLength(1);

@@ -9,7 +9,18 @@
 //   （ボタンは押しても何もしない・欄は読むだけ）。本物の画面の葉はこのファイルを触らず、props を渡して口とつなぐ
 import { Check, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
-import { Band, BandLine, Button, Callout, Confirm, Dialog, NoticeBox, SearchField } from "@/components/k";
+import {
+  Band,
+  BandLine,
+  Button,
+  Callout,
+  Checkbox,
+  Confirm,
+  Dialog,
+  NoticeBox,
+  SearchField,
+  TextField,
+} from "@/components/k";
 import "./handover.css";
 
 /** 相手を選ぶ小窓の 1 人 */
@@ -334,21 +345,19 @@ function LineBox({
   label: string;
   value: string;
   error?: string | undefined;
-  type?: string;
+  type?: "text" | "date" | "datetime-local";
   onChange?: ((value: string) => void) | undefined;
 }) {
+  // 1 行の欄は文字・日付・日時だけ（丸・四角は共通の部品 Checkbox・Radio・K-1312）。input は TextField が描く
   return (
-    <label className="k-field">
-      <span className="k-label">{label}</span>
-      <input
-        className="k-input"
-        type={type}
-        value={value}
-        aria-invalid={error ? true : undefined}
-        {...(onChange ? { onChange: (e) => onChange(e.target.value) } : { readOnly: true })}
-      />
-      {error ? <span className="k-err">{error}</span> : null}
-    </label>
+    <TextField
+      label={label}
+      name="line"
+      type={type}
+      value={value}
+      error={error}
+      {...(onChange ? { onChange: (e) => onChange(e.target.value) } : { readOnly: true })}
+    />
   );
 }
 
@@ -402,7 +411,7 @@ export interface HandoverDialogProps {
   /** 答えを待っている間（決めるが処理中・やめるも押せず閉じない） */
   busy?: boolean;
   /** 返事の期限の欄の type（既定 text。本物は日時の欄） */
-  dueType?: string;
+  dueType?: "text" | "date" | "datetime-local";
   /** 小窓の上の橙の文（口が 409 で断ったときなど）。無ければ出さない */
   callout?: string;
   /** 頭の下の対象の行（既定はモックの字） */
@@ -450,28 +459,29 @@ export function HandoverDialog({
           <fieldset className="k-dialog-group">
             <legend>一緒に切り替えるもの（ワークスペースの決まりで選ばれている）</legend>
             {carry.map((c, i) => (
-              <label key={c.label} className="k-dialog-check">
-                <input
-                  type="checkbox"
-                  checked={c.checked}
-                  {...(onCarryChange && !c.fixed
-                    ? { onChange: (e) => onCarryChange(i, e.target.checked) }
-                    : { readOnly: true })}
-                  {...(c.fixed ? { disabled: true, "aria-disabled": true } : {})}
-                />
-                <span>{c.label}</span>
-              </label>
+              <Checkbox
+                key={c.label}
+                size="sm"
+                data-choice="f8-handover"
+                checked={c.checked}
+                {...(onCarryChange && !c.fixed
+                  ? { onChange: (e) => onCarryChange(i, e.target.checked) }
+                  : { readOnly: true })}
+                {...(c.fixed ? { disabled: true, "aria-disabled": true } : {})}
+              >
+                {c.label}
+              </Checkbox>
             ))}
           </fieldset>
         ) : null}
-        <label className="k-dialog-check">
-          <input
-            type="checkbox"
-            checked={notifyManagers}
-            {...(onNotifyChange ? { onChange: (e) => onNotifyChange(e.target.checked) } : { readOnly: true })}
-          />
-          <span>上の層（マネージャー）にも知らせる</span>
-        </label>
+        <Checkbox
+          size="sm"
+          data-choice="f8-handover"
+          checked={notifyManagers}
+          {...(onNotifyChange ? { onChange: (e) => onNotifyChange(e.target.checked) } : { readOnly: true })}
+        >
+          上の層（マネージャー）にも知らせる
+        </Checkbox>
         <p className="k-hnd-note">相手が受けるまで担当者はあなたのまま（渡し中）。断られたら理由つきで戻ってきます。</p>
       </div>
     </Dialog>

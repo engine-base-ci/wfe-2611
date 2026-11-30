@@ -2,10 +2,9 @@
 // ゲストに見せる（2026-11-23 代表の決め answer=6ba09f587792）：チケットは普通のチケット。新しいのは「見せる相手を選ぶ」だけ。
 //   小窓（見せる相手を選ぶ）・右のパネルの区画（見せている相手）・やり取り（チャット）の頭の印・見せるのをやめる確かめ。
 //   値を受け取って描くだけ（口は呼ばない）。キャンバスに絵が無いので、画面に出る字は仮
-import { Badge, Button, Callout, Confirm, Dialog } from "@/components/k";
+import { Badge, Button, Callout, Checkbox, Confirm, Dialog } from "@/components/k";
 import { Avatar } from "@/features/F11/clients/parts";
 import "@/features/F11/clients/clients.css";
-import "../choice.css";
 import "./share.css";
 
 const noop = () => undefined;
@@ -134,18 +133,15 @@ export function ShareDialog({
           <ul className="k-f11v-vis" aria-label="見せる相手">
             {groups.map((g) => (
               <li key={g.id}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={picked.includes(g.id)}
-                    disabled={saving}
-                    onChange={(e) => onToggle(g.id, e.currentTarget.checked)}
-                  />
-                  <span>
-                    {g.name}
-                    <span className="k-f11c-sub-text">{g.summary}</span>
-                  </span>
-                </label>
+                <Checkbox
+                  checked={picked.includes(g.id)}
+                  disabled={saving}
+                  onChange={(e) => onToggle(g.id, e.currentTarget.checked)}
+                  data-choice="f11-share"
+                >
+                  {g.name}
+                  <span className="k-f11c-sub-text">{g.summary}</span>
+                </Checkbox>
               </li>
             ))}
           </ul>

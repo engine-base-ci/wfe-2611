@@ -148,11 +148,11 @@ test("K443-UI-002 入力：打ち終わってから一覧の口を q・view=all�
   expect(l.calls.map((q) => [q.get("q"), q.get("view"), q.get("limit")])).toEqual([["保守", "all", "20"]]);
   const items = dlg(page).getByRole("radio");
   await expect(items).toHaveCount(3);
-  await expect(items.nth(0)).toContainText("EG-124");
-  await expect(items.nth(0)).toContainText("【親】セイコー様 保守契約の更新");
-  await expect(items.nth(0)).toContainText("営業 ・ 作業中");
-  await expect(items.nth(1)).toContainText("営業 ・ 完了");
-  await expect(items.nth(2)).toContainText("受託開発 ・ 作業中");
+  await expect(items.nth(0).locator("xpath=ancestor::label[1]")).toContainText("EG-124");
+  await expect(items.nth(0).locator("xpath=ancestor::label[1]")).toContainText("【親】セイコー様 保守契約の更新");
+  await expect(items.nth(0).locator("xpath=ancestor::label[1]")).toContainText("営業 ・ 作業中");
+  await expect(items.nth(1).locator("xpath=ancestor::label[1]")).toContainText("営業 ・ 完了");
+  await expect(items.nth(2).locator("xpath=ancestor::label[1]")).toContainText("受託開発 ・ 作業中");
 });
 
 test("K443-UI-003 入力（表記ゆらぎ・長さ）：全角と前後の空白を入れても候補が出て、口へは前後の空白を除いた字を送る。101 字目からは入らず、口へ送る q は 100 字まで", async ({
@@ -194,14 +194,14 @@ test("K443-UI-005 守り：3 段目のチケットは選べない（押せない
   await createWith(page);
   await openDlg(page, "請求");
   const deep = pick(page, /EG-141/);
-  await expect(deep).toHaveAttribute("aria-disabled", "true");
-  await expect(deep).toContainText("3 段目のチケットの下には作れません");
-  await expect(pick(page, /EG-131/)).toContainText("2 段目");
+  await expect(deep).toBeDisabled(); // 親を選ぶカードは共通の部品 Radio（K-1310）：押せない候補はネイティブの disabled
+  await expect(deep.locator("xpath=ancestor::label[1]")).toContainText("3 段目のチケットの下には作れません"); // 字はカードの label（丸の input は字を持たない）
+  await expect(pick(page, /EG-131/).locator("xpath=ancestor::label[1]")).toContainText("2 段目");
   await deep.click({ force: true });
-  await expect(deep).toHaveAttribute("aria-checked", "false");
+  await expect(deep).not.toBeChecked();
   await expect(decide(page)).toBeDisabled();
   await pick(page, /EG-131/).click();
-  await expect(pick(page, /EG-131/)).toHaveAttribute("aria-checked", "true");
+  await expect(pick(page, /EG-131/)).toBeChecked();
   await expect(dlg(page)).toContainText(NOTE("12/10（木）"));
   await expect(decide(page)).toBeEnabled();
 });
@@ -461,7 +461,7 @@ test("K443-UI-020 失敗：口が親にできない（409・欄なし）と答�
     await expect(dlg(page).getByRole("alert")).toHaveText(code === "E-TKT-003" ? DEEP : msgOf(code));
     expect(a.p.patches.length).toBe(before + 1);
     await expect(search(page)).toHaveValue("保守");
-    await expect(pick(page, /EG-124/)).toHaveAttribute("aria-checked", "true");
+    await expect(pick(page, /EG-124/)).toBeChecked();
     await expect(panelRow(page).locator(".k-f4-par-chip")).toHaveCount(0);
     await cancel(page).click();
     await expect(dlg(page)).toHaveCount(0);
@@ -511,7 +511,7 @@ test("K443-UI-023 操作の揺れ：答えを止めた間に「親にする」�
   await expect.poll(() => a.p.patches.length).toBe(1);
   await expect(decide(page)).toBeDisabled();
   await decide(page).click({ force: true });
-  expect(a.p.patches).toHaveLength(1);
+  await expect.poll(() => a.p.patches.length).toBe(1);
   release();
   await expect(dlg(page)).toHaveCount(0);
   expect(a.p.patches).toHaveLength(1);
@@ -607,7 +607,7 @@ test("K443-UI-029 操作の揺れ：答えを止めた間に「親を外す」�
   await expect.poll(() => a.p.patches.length).toBe(1);
   await expect(out).toBeDisabled();
   await out.click({ force: true });
-  expect(a.p.patches).toHaveLength(1);
+  await expect.poll(() => a.p.patches.length).toBe(1);
   release();
   await expect(panelRow(page).getByRole("button", { name: ENTRY, exact: true })).toBeVisible();
   expect(a.p.patches).toHaveLength(1);

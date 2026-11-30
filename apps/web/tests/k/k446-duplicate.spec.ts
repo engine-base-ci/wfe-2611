@@ -142,7 +142,7 @@ test("K446-UI-003 入力：既定のまま「複製して開く」を押すと c
   await openDup(page);
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
   expect(a.d.post.posts[0]!.body).toEqual(full());
   expect(a.d.post.posts[0]!.key).toBeTruthy();
 });
@@ -163,7 +163,7 @@ test("K446-UI-004 入力：写すもののチェックを外すと copy から�
   await check(page, "本文").check();
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(2);
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
   expect(a.d.post.posts[1]!.body["copy"]).toEqual(["body", "specs"]);
   expect(a.d.post.posts[1]!.body["assignee_member_id"]).toBe(ME);
   expect(a.d.post.posts[1]!.body["copy"]).not.toContain("attachments");
@@ -185,7 +185,7 @@ test("K446-UI-005 入力：題名を直した字で送る。空（空白だけ�
   await titleBox(page).fill("12 月分の請求書を送る");
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
   expect(a.d.post.posts[0]!.body["title"]).toBe("12 月分の請求書を送る");
 });
 
@@ -208,7 +208,7 @@ test("K446-UI-006 時間の流れ：元の期限が過去（11/01）だと、小
   await expect(dlg(page).getByText(msgOf("E-VAL-012"), { exact: true })).toHaveCount(0);
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
   expect(a.d.post.posts[0]!.body["due_on"]).toBe("2026-12-01");
 });
 
@@ -235,7 +235,7 @@ test("K446-UI-027 失敗：小窓を開いたまま日が替わり、口が期�
   await expect(dlg(page).getByText(msgOf("E-VAL-012"), { exact: true })).toHaveCount(0);
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(2);
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
   expect(a.d.post.posts[1]!.body["due_on"]).toBe("2026-12-01");
 });
 
@@ -252,7 +252,7 @@ test("K446-UI-007 失敗：元が消えた・見えない（404・E-DUP-001）�
   await expect(titleBox(page)).toHaveValue("12 月分の請求書を送る");
   await expect(check(page, "確認項目")).not.toBeChecked();
   expect(page.url()).toContain(`/tickets/${TICKET}`);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
 });
 
 test("K446-UI-008 失敗：写すと親子が 3 段を超える（409・E-DUP-002）と正本の文が箱に出る。「子チケット」を外して押し直すと、子を含まない copy で作れる", async ({
@@ -267,7 +267,7 @@ test("K446-UI-008 失敗：写すと親子が 3 段を超える（409・E-DUP-00
   await check(page, KIDS(2)).uncheck();
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(2);
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
   expect(a.d.post.posts[0]!.body["copy"]).toEqual(ALL);
   expect(a.d.post.posts[1]!.body["copy"]).toEqual(["body", "assignee", "fields", "specs", "links"]);
 });
@@ -285,7 +285,7 @@ test("K446-UI-009 失敗：元に値が無い会社の必須の項目があり�
   await expect(dlg(page).getByRole("textbox")).toHaveCount(1);
   await go(page).click();
   await expect(alertOf(page)).toHaveText(msgOf("E-FLD-004"));
-  expect(a.d.post.posts).toHaveLength(2);
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
   expect(a.d.post.posts[1]!.body["copy"]).toEqual(ALL);
   expect(page.url()).toContain(`/tickets/${TICKET}`);
 });
@@ -305,7 +305,7 @@ test("K446-UI-010 利用者の状態：選び先（元の担当者など）が�
   await check(page, "担当者・承認する人").uncheck();
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(3);
+  await expect.poll(() => a.d.post.posts.length).toBe(3);
   expect(a.d.post.posts[0]!.body["assignee_member_id"]).toBe(BOSS);
   expect(a.d.post.posts[2]!.body["copy"]).toEqual(["body", "fields", "specs", "links", "children"]);
   expect(a.d.post.posts[2]!.body["assignee_member_id"]).toBe(ME);
@@ -324,7 +324,7 @@ test("K446-UI-011 失敗：口が 500 だと下絵の失敗の文（「複製で
   await expect(titleBox(page)).toHaveValue("12 月分の請求書を送る");
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(2);
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
   expect(a.d.post.posts[1]!.key).toBe(a.d.post.posts[0]!.key);
   expect(a.d.post.posts[1]!.body["title"]).toBe("12 月分の請求書を送る");
 });
@@ -339,10 +339,10 @@ test("K446-UI-012 操作の揺れ：答えを止めた間に「複製して開�
   await expect.poll(() => a.d.post.posts.length).toBe(1);
   await expect(go(page)).toBeDisabled();
   await go(page).click({ force: true });
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
   release();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
 });
 
 test("K446-UI-013 入口：「やめる」・Esc・頭の × で閉じ、口は呼ばず、焦点は「複製」に戻る。開き直すと入れ直した題名は元に戻っている", async ({
@@ -407,10 +407,10 @@ test("K446-UI-016 入力：打ち終わって 1 回だけ一覧の口（q・view
   expect(s.calls.map((q) => [q.get("q"), q.get("view"), q.get("limit")])).toEqual([["請求書", "all", "20"]]);
   const items = pickDlg(page).getByRole("radio");
   await expect(items).toHaveCount(3);
-  await expect(items.nth(0)).toContainText("セイコー様へ 11月分の請求書を送る");
-  await expect(items.nth(0)).toContainText("営業 ・ 完了 ・ 期限 11/01");
-  await expect(items.nth(1)).toContainText("営業 ・ 完了 ・ 期限 10/01");
-  await expect(items.nth(2)).toContainText("経理 ・ 完了 ・ 期限 10/25");
+  await expect(items.nth(0).locator("xpath=ancestor::label[1]")).toContainText("セイコー様へ 11月分の請求書を送る");
+  await expect(items.nth(0).locator("xpath=ancestor::label[1]")).toContainText("営業 ・ 完了 ・ 期限 11/01");
+  await expect(items.nth(1).locator("xpath=ancestor::label[1]")).toContainText("営業 ・ 完了 ・ 期限 10/01");
+  await expect(items.nth(2).locator("xpath=ancestor::label[1]")).toContainText("経理 ・ 完了 ・ 期限 10/25");
   await search(page).fill("存在しない題名");
   await expect(pickDlg(page).getByRole("status")).toHaveText(
     "「存在しない題名」に合うチケットがありません。番号か題名の一部で探してください",
@@ -427,7 +427,7 @@ test("K446-UI-017 入力：元（EG-128）を選んで「この元から作る�
   const { m, s, p } = await createWith(page);
   await openPick(page, "請求書");
   await pickItem(page, /EG-128/).click();
-  await expect(pickItem(page, /EG-128/)).toHaveAttribute("aria-checked", "true");
+  await expect(pickItem(page, /EG-128/)).toBeChecked(); // 元を選ぶカードは共通の部品 Radio（K-1310）
   await expect(fromHere(page)).toBeEnabled();
   await fromHere(page).click();
   await expect(dlg(page)).toBeVisible();
@@ -445,7 +445,7 @@ test("K446-UI-017 入力：元（EG-128）を選んで「この元から作る�
   await dateDlg(page).getByRole("button", { name: "11/24 にする", exact: true }).click();
   await go(page).click();
   await settledDetail(page);
-  expect(p.posts).toHaveLength(1);
+  await expect.poll(() => p.posts.length).toBe(1);
   expect(p.posts[0]!.body).toEqual({
     scope_id: SCOPE,
     kind_id: TASK,
@@ -467,7 +467,7 @@ test("K446-UI-018 失敗：選んだ元の詳細が読めない（404）と、�
   s.detailStatus = 404;
   await fromHere(page).click();
   await expect(pickDlg(page).getByRole("alert")).toHaveText(SRC_GONE);
-  await expect(pickItem(page, /EG-128/)).toHaveAttribute("aria-checked", "true");
+  await expect(pickItem(page, /EG-128/)).toBeChecked(); // 元を選ぶカードは共通の部品 Radio（K-1310）
   await expect(dlg(page)).toHaveCount(0);
   s.detailStatus = 500;
   await fromHere(page).click();
@@ -491,7 +491,7 @@ test("K446-UI-024 入力：元に担当者がいない詳細では、「担当�
   ).toHaveAttribute("title", "元に担当者がいません");
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
   expect(a.d.post.posts[0]!.body).toEqual(
     full({ assignee_member_id: ME, copy: ["body", "fields", "specs", "links", "children"] }),
   );
@@ -513,7 +513,7 @@ test("K446-UI-025 入力：元の期限が空（null）の詳細では、期限�
   await expect(dlg(page).getByText("期限を入れてください", { exact: true })).toHaveCount(0);
   await go(page).click();
   await settledDetail(page);
-  expect(a.d.post.posts).toHaveLength(1);
+  await expect.poll(() => a.d.post.posts.length).toBe(1);
   expect(a.d.post.posts[0]!.body["due_on"]).toBe("2026-11-24");
 });
 
@@ -529,7 +529,7 @@ test("K446-UI-026 失敗：元の種別が選べなくなった（404・E-PAGE-0
   await expect(dlg(page).getByRole("combobox", { name: "種別" })).toHaveCount(0);
   await go(page).click();
   await expect(alertOf(page)).toHaveText(msgOf("E-PAGE-001"));
-  expect(a.d.post.posts).toHaveLength(2);
+  await expect.poll(() => a.d.post.posts.length).toBe(2);
   expect(a.d.post.posts[1]!.body["kind_id"]).toBe(TASK);
   expect(a.d.post.posts[1]!.body["title"]).toBe("12 月分の請求書を送る");
   expect(page.url()).toContain(`/tickets/${TICKET}`);

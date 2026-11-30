@@ -5,7 +5,8 @@
 //   getTicket の fields を 1 回読み、直した値は ItemsPanel が 1 項目ずつ updateTicket で送る（404 のときだけ読み直す）
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { type ReactNode } from "react";
+import { GatedSuspense } from "@/components/k/hydration-gate";
 import { Frame } from "@/app/(dev)/dev/mock/f4/frame";
 import { ONCE } from "@/features/F4/create-ticket/ticket-shell";
 import "@/features/F4/create-ticket/ticket-detail.css";
@@ -67,8 +68,8 @@ function DetailHost() {
 
 export default function F4ItemsDetailPage() {
   return (
-    <Suspense fallback={null}>
+    <GatedSuspense fallback={null}>
       <DetailHost />
-    </Suspense>
+    </GatedSuspense>
   );
 }

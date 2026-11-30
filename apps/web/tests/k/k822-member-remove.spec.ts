@@ -254,6 +254,7 @@ test("K822-UI-008 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await open(page);
   await goBtn(page).click();
   await expect(stepDlg(page)).toContainText("鈴木 一郎 をワークスペースから外す前に、本人か確かめます");
+  // 取り直しの小窓は開いてから確かめ方を読む（K-1316：決める所は StepUp の中）。読み終わるのを待って数える
   await expect.poll(() => mk.count("security")).toBe(1);
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(dlg(page)).toBeVisible();

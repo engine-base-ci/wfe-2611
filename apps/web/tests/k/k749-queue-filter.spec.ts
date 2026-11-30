@@ -367,7 +367,7 @@ test("K749-UI-015 画面：下絵との突き合わせ（queue-filter-all・queu
 test("K749-UI-016 守り：開くときの一覧の口は 1 本・押せない札を押しても口は増えない・書く口 0", async ({ page }) => {
   const q = await mockQueue(page);
   await openQueue(page);
-  expect(q.asked).toHaveLength(1);
+  await expect.poll(() => q.asked.length).toBe(1);
   await chip(page, "上位の承認").click({ force: true });
   await chip(page, "判断を仰がれた").click({ force: true });
   await expectArrived(page, /\/approvals$/);

@@ -4,7 +4,8 @@
 import type { Route } from "next";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { useState } from "react";
+import { GatedSuspense } from "@/components/k/hydration-gate";
 import { refreshSession, signInWithPasskey } from "@/lib/auth/client";
 import { OpsLogin } from "@/features/F12/ops/views-team";
 import { safeOpsNext } from "@/features/F12/ops/ops-frame";
@@ -35,8 +36,8 @@ function OpsLoginPage() {
 
 export default function Page() {
   return (
-    <Suspense fallback={<OpsLogin />}>
+    <GatedSuspense fallback={<OpsLogin />}>
       <OpsLoginPage />
-    </Suspense>
+    </GatedSuspense>
   );
 }

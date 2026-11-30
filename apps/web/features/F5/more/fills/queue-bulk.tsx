@@ -6,8 +6,9 @@
 //   確かめの小窓と承認した後の帯（Callout）は 1 つだけ描く：どの幅でも在る mobile の置き場（承認待ちの本文の箱 .k-ap-body の直の子）が持ち、
 //   帯は本文の箱の頭に並べる（flex の order。下絵 bulk-done・bulk-partial は帯がカードの上）。
 //   選べるのは 50 件まで：選んでいない四角は素の disabled と title（answer=0574d6e78a2a）
+//   四角は共通の部品（K-642 の Checkbox・印の目印 data-choice・K-1311）
 import { useEffect, useRef, type ReactNode } from "react";
-import { Button, Callout } from "@/components/k";
+import { Button, Callout, Checkbox } from "@/components/k";
 import type { QueueRow } from "@/features/F5/approve-complete/queue";
 import type { QueueBulkProps } from "../slots";
 import { BulkApproveConfirm } from "../bulk/bulk-confirm";
@@ -46,10 +47,10 @@ function HeadPick({ rows }: { rows: readonly QueueRow[] }): ReactNode {
     if (ref.current) ref.current.indeterminate = some;
   }, [some]);
   return (
-    <input
+    <Checkbox
       ref={ref}
-      type="checkbox"
       className="k-more-pick"
+      data-choice="f5-queue-bulk"
       aria-label={PICK_ALL_LABEL}
       checked={all}
       disabled={pickable.length === 0}
@@ -69,26 +70,34 @@ function RowPick({ row, layout }: { row: QueueRow; layout: "row" | "card" }): Re
     );
   }
   const on = picked.includes(row.id);
-  const asRow = layout === "row";
   const full = !on && picked.length >= BULK_LIMIT;
-  const box = (
-    <input
-      type="checkbox"
-      className={asRow ? "k-more-pick" : undefined}
+  const title = full ? { title: LIMIT_TITLE } : {};
+  if (layout === "row")
+    return (
+      <Checkbox
+        className="k-more-pick"
+        data-choice="f5-queue-bulk"
+        aria-label={pickLabel(row.ticket_number)}
+        checked={on}
+        disabled={full}
+        {...title}
+        onChange={(e) => toggle(row.id, e.currentTarget.checked)}
+      />
+    );
+  // カード：下絵の Choice（四角と番号の 1 行・印と字のそろえ方は共通の部品が持つ）
+  return (
+    <Checkbox
+      size="sm"
+      className="k-more-choice k-more-mcard-pick"
+      data-choice="f5-queue-bulk"
       aria-label={pickLabel(row.ticket_number)}
       checked={on}
       disabled={full}
-      {...(full ? { title: LIMIT_TITLE } : {})}
+      {...title}
       onChange={(e) => toggle(row.id, e.currentTarget.checked)}
-    />
-  );
-  if (layout === "row") return box;
-  // カード：下絵の Choice（四角と番号の 1 行・more.css の .k-more-choice で印と字の中心をそろえる）
-  return (
-    <label className="k-dialog-check k-more-choice k-more-mcard-pick">
-      {box}
+    >
       <span className="k-hnd-mcard-num">{row.ticket_number}</span>
-    </label>
+    </Checkbox>
   );
 }
 

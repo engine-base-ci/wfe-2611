@@ -41,7 +41,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 type Cand = Record<string, unknown> & { id: string };
 const addDays = (d: string, n: number) =>
   new Date(new Date(`${d}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
-const future = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
+const future = (min: number, clock = Date.now()) => new Date(clock + min * 60_000).toISOString();
 
 /** 渡しの行が増えていないこと（その会社の分） */
 const handoverCount = (w: World) =>
@@ -355,7 +355,8 @@ describe("K-401 渡す口の振り分けの前の確かめ（createTicketHandove
     await h.ready();
     const w = await h.world();
     const t = await h.ticket(w);
-    for (const due of [future(-1), future(-60 * 24)]) {
+    const clock = Date.now();
+    for (const due of [future(-1, clock), future(-60 * 24, clock)]) {
       const j = await refused(await h.create(w.boss, t.id, h.passBody(w.sato, { reply_due: due })), 409, "E-HND-008");
       expect(j["details"], "409 に欄・details を付けない").toBeUndefined();
       expect(j["field"], "409 に欄・details を付けない").toBeUndefined();

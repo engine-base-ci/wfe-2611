@@ -23,6 +23,7 @@ async function ready(page: Page, width: number) {
 }
 /** 本文（会話）に重なっている、位置が固定の見える箱。何も開いていなければ 0 */
 async function overlapping(page: Page): Promise<string[]> {
+  await expect(page.locator(".kc")).toBeVisible(); // 測る物が出てから測る（K-1354）
   return page.evaluate(() => {
     const chat = document.querySelector(".kc")!.getBoundingClientRect();
     const hits: string[] = [];

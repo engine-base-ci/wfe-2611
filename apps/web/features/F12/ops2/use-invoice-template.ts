@@ -45,13 +45,6 @@ export type TemplateWrite = { ok: true; data: unknown } | CallErr;
 export const saveInvoiceTemplate = async (body: InvoiceTemplateBody): Promise<TemplateWrite> =>
   (await call("updateOpsInvoiceTemplate", { ...opts, body: body as never })) as TemplateWrite;
 
-/** 取り直しの小窓の形（パスワードの有る無し・2 段階）・K-984 と同じ */
-export async function stepUpShape(): Promise<{ withCode: boolean; withPasskey: boolean }> {
-  const s = await call("getMySecurity", opts).catch(() => null);
-  const sec = (s?.ok ? s.data : {}) as { two_factor?: unknown; has_password?: unknown };
-  return { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-}
-
 /** 外枠の答え（K-946 の useOpsShell の data）から operator.caps を拾う。拾えなければ null（分からない＝口の 403 で見分ける） */
 export function capsOf(shell: unknown): string[] | null {
   const o = shell as { data?: { operator?: { caps?: unknown } }; operator?: { caps?: unknown } } | undefined;

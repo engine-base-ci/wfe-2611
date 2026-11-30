@@ -345,28 +345,13 @@
   line-height: var(--k-lh-body-sm);
 }
 
-/* ---- 丸い選択・四角い選択（Choice）：印の中心を字の 1 行目の中心にそろえる（ずれ 1px 以下）。印は字と同じ大きさ（1em）で、上の余白を行の高さから出す ---- */
-.k-dialog-check.k-more-choice {
-  align-items: flex-start;
-}
-.k-dialog-check.k-more-choice > input {
-  flex: none;
-  box-sizing: border-box;
-  width: var(--k-c-dialog-check-text);
-  height: var(--k-c-dialog-check-text);
-  margin: calc((var(--k-c-dialog-check-lh) * var(--k-c-dialog-check-text) - var(--k-c-dialog-check-text)) / 2) 0 0;
-}
-.k-dialog-check.k-more-choice > span {
-  min-width: 0;
+/* ---- 丸い選択・四角い選択（Choice）：印と字のそろえ方は共通の部品（K-642 の .k-choice）が持つ。ここは長い字の折り返しだけ（K-1311） ---- */
+.k-more-choice .k-choice-text {
   overflow-wrap: anywhere;
 }
+/* 表の行の選ぶ四角（字の無い印）：行の字の真ん中に置く */
 .k-more-pick {
-  width: var(--k-text-body-sm);
-  height: var(--k-text-body-sm);
-  margin: 0;
   vertical-align: middle;
-  accent-color: var(--k-primary);
-  font-size: var(--k-text-body-sm);
 }
 
 /* ---- まとめて承認（K-769）：選んだ N 件の帯 ---- */

@@ -173,13 +173,14 @@ export function setupCredentials(): CredHarness {
         h.get("authorization") ?? "",
       );
       if (!m) return null;
-      const ago = (s: string) => (s === "-" ? null : new Date(Date.now() - Number(s) * 1000));
+      const clock = Date.now(); // ログインと本人確認の時刻を 1 回の時計の読みから作る（K-1358）
+      const ago = (s: string, at = clock) => (s === "-" ? null : new Date(at - Number(s) * 1000));
       const ctx: TenantContext = {
         tenantId: m[2]!,
         userId: m[3]!,
         role: m[1] as TenantContext["role"],
-        loginAt: ago(m[4]!),
-        stepUpAt: ago(m[5]!),
+        loginAt: ago(m[4]!, clock),
+        stepUpAt: ago(m[5]!, clock),
       };
       return { ctx, sessionId: "", authUserId: "", termsPending: m[6] === ":terms" };
     };

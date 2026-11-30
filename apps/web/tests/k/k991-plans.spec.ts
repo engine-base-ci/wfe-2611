@@ -207,7 +207,7 @@ test.describe("K-991 決める・差し戻す・自分の案", () => {
     await expectArrived(page, /\/ops\/skills\/plans$/);
     await expect(page.getByRole("status")).toContainText("決めました");
     await expect.poll(() => m.bodies.decide).toEqual([{ notice_body: notice }, { notice_body: notice }]);
-    expect([count(m, "GET /api/v1/me/security"), count(m, "POST /api/v1/auth/step-up")]).toEqual([1, 1]);
+    expect([count(m, "GET /api/v1/me/security"), count(m, "POST /api/v1/auth/step-up")]).toEqual([0, 1]);
   });
 
   test("K991-UI-012 差し戻す：小窓に理由 → return の体は reason → 一覧へ戻り「差し戻しました」", async ({

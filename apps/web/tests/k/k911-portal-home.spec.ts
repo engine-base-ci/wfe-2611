@@ -360,6 +360,9 @@ test("K911-UI-020 暗い設定でもゲストの場所は明るい配色のま�
   await page.addInitScript(() => window.localStorage.setItem("kaname.theme", "dark"));
   await open(page, world());
   await expect(home(page)).toBeVisible();
+  // 帯と箱が出てから色を測る（箱は読み込みの後に描く・K-1354）
+  await expect(page.locator(".k-f11p-head").first()).toBeVisible();
+  await expect(page.locator(".k-f11p-card").first()).toBeVisible();
   const ratio = await page.evaluate(() => {
     const lum = (c: string) => {
       const m = c.match(/\d+(\.\d+)?/g)!.map(Number);

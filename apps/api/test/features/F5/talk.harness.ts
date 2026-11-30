@@ -125,7 +125,7 @@ export function setupTalk(files: string[], ops: string[] = []): TalkHarness {
   });
 
   const one = async (sql: string, p: unknown[]) => (await f.admin.query<{ id: string }>(sql, p)).rows[0]!.id;
-  const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+  const ago = (min: number, clock = Date.now()) => new Date(clock - min * 60_000).toISOString();
   let seq = 0;
 
   const h: TalkHarness = {
@@ -192,6 +192,7 @@ export function setupTalk(files: string[], ops: string[] = []): TalkHarness {
     },
     conversation: async (w, owner, o = {}) => {
       const kind = o.kind ?? "clone";
+      const clock = Date.now(); // 直した時刻と読んだ時刻を 1 回の時計の読みから作る（K-1358）
       return one(
         `insert into conversations (tenant_id, scope_id, owner_member_id, title, title_auto, talk_kind, ticket_id, created_by,
                                    updated_at, closed_at, deleted_at, last_read_at)
@@ -205,11 +206,11 @@ export function setupTalk(files: string[], ops: string[] = []): TalkHarness {
           o.title ?? null,
           kind,
           kind === "ticket" ? (o.ticket ?? null) : null,
-          ago(o.updatedMinAgo ?? 0),
+          ago(o.updatedMinAgo ?? 0, clock),
           o.closed === true,
           o.deleted === true,
           o.readMinAgo ?? null,
-          o.readMinAgo == null ? null : ago(o.readMinAgo),
+          o.readMinAgo == null ? null : ago(o.readMinAgo, clock),
         ],
       );
     },

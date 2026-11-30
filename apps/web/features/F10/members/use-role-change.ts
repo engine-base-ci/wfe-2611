@@ -2,7 +2,7 @@
 // メンバーの画面（K-818）で役割を変える入れ物：updateMemberRole（PATCH /api/v1/members/:id/role・K-811）。
 //   体＝{ role_key, scope_id }。管理者（会社全体）のときは scope_id を送らない（D-154.9）。ほかは押した行のグループ（兼務・D-154.15）。
 //   いまと同じ役割を選んだら口を呼ばない。答えを待つ間は二度押しで 2 回送らない（useRef）。
-//   403 STEP_UP_REQUIRED → getMySecurity を 1 回読んで本人確認の取り直し（StepUp・D-154.3）→ 通ったら同じ体で 1 回だけやり直す・やめたら何も送らない（K-363 と同じ形）。
+//   403 STEP_UP_REQUIRED → 本人確認の取り直しの小窓（形は StepUp が決める・D-154.3・K-1316）→ 通ったら同じ体で 1 回だけやり直す・やめたら何も送らない（K-363 と同じ形）。
 //   結果の出し分け（知らせ・上の赤い箱・並びの読み直し）は呼ぶ側（members-page.tsx）が onResult で決める
 import { useRef, useState } from "react";
 import type { Ops } from "@kaname/contracts";
@@ -28,8 +28,6 @@ export type RoleResult = { ok: true; target: RoleTarget } | { ok: false; target:
 export interface StepUpState {
   open: boolean;
   reason: string;
-  withCode: boolean;
-  withPasskey: boolean;
   onDone: () => void;
   onCancel: () => void;
 }
@@ -45,23 +43,21 @@ export function useRoleChange({ onResult }: { onResult: (r: RoleResult) => void 
   const sending = useRef(false);
   const pending = useRef<RoleTarget | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [step, setStep] = useState<{ withCode: boolean; withPasskey: boolean; reason: string } | null>(null);
+  const [step, setStep] = useState<{ reason: string } | null>(null);
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
-  const needStepUp = useRef<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const needStepUp = useRef(false);
 
-  const askStepUp = async (t: RoleTarget) => {
-    const s = await call("getMySecurity", { screenId: SCREEN, keepOn401: true });
-    const sec = s.ok ? s.data : {};
+  const askStepUp = (t: RoleTarget) => {
     pending.current = t;
-    needStepUp.current = { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-    setStep({ ...needStepUp.current, reason: reasonOf(t) });
+    needStepUp.current = true;
+    setStep({ reason: reasonOf(t) });
   };
 
   const run = async (t: RoleTarget, retried: boolean): Promise<void> => {
     if (sending.current) return;
     if (!retried && needStepUp.current) {
       pending.current = t;
-      setStep({ ...needStepUp.current, reason: reasonOf(t) });
+      setStep({ reason: reasonOf(t) });
       return;
     }
     sending.current = true;
@@ -72,9 +68,9 @@ export function useRoleChange({ onResult }: { onResult: (r: RoleResult) => void 
         body: bodyOf(t) as unknown as Ops["updateMemberRole"]["body"],
         screenId: SCREEN,
       });
-      if (r.ok || r.kind !== "step_up") needStepUp.current = null;
+      if (r.ok || r.kind !== "step_up") needStepUp.current = false;
       if (r.ok) return onResult({ ok: true, target: t });
-      if (r.kind === "step_up" && !retried) return await askStepUp(t);
+      if (r.kind === "step_up" && !retried) return askStepUp(t);
       onResult({ ok: false, target: t, error: r });
     } catch {
       onResult({ ok: false, target: t, error: null }); // 網が切れた（口に届かない）
@@ -93,8 +89,6 @@ export function useRoleChange({ onResult }: { onResult: (r: RoleResult) => void 
   const stepUp: StepUpState = {
     open: step !== null,
     reason: step?.reason ?? "",
-    withCode: step?.withCode ?? false,
-    withPasskey: step?.withPasskey ?? false,
     onDone: () => {
       setStep(null);
       const t = pending.current;

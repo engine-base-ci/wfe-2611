@@ -190,6 +190,7 @@ test("K962-UI-006 本人確認の取り直し：changePlan が 403 STEP_UP_REQUI
   await choose(page, "ビジネス").click();
   await upDlg(page).getByRole("button", { name: "上げる", exact: true }).click();
   await expect(stepDlg(page)).toBeVisible();
+  // 取り直しの小窓は開いてから確かめ方を読む（K-1316：決める所は StepUp の中）。読み終わるのを待って数える
   await expect.poll(() => mk.count("security")).toBe(1);
   await stepDlg(page).getByLabel("パスワード", { exact: true }).fill(PW);
   await stepDlg(page).getByRole("button", { name: "確かめる", exact: true }).click();

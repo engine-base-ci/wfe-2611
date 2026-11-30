@@ -175,19 +175,10 @@
   overflow-wrap: anywhere;
 }
 .k-uh-check {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--k-s-sm);
-  align-items: start;
   padding: var(--k-s-sm) var(--k-s-md);
   border-radius: var(--k-r-field);
   background: var(--k-surface-variant);
-  font-size: var(--k-text-body-sm);
-  line-height: var(--k-lh-body-sm);
   color: var(--k-on-surface-variant);
-}
-.k-uh-check input {
-  accent-color: var(--k-primary);
 }
 .k-uh-check b {
   display: block;

@@ -12,12 +12,14 @@ test.beforeEach(async ({ page }) => {
 
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const mainWidth = (page: Page) =>
-  page.evaluate(
+const mainWidth = async (page: Page) => {
+  await expect(page.locator(".threepane .detail, main.main .content").first()).toBeVisible(); // 測る物が出てから測る（K-1354）
+  return page.evaluate(
     () =>
       (document.querySelector(".threepane .detail, main.main .content") as HTMLElement | null)?.getBoundingClientRect()
         .width ?? 0,
   );
+};
 
 for (const screen of ["today", "goals", "clone-memory"]) {
   test(`USH-01-001 USH-02-020 /dev/shell?screen=${screen}：${WIDTHS.join("・")} で横溢れ 0`, async ({ page }) => {

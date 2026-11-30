@@ -14,6 +14,7 @@ import type { Repository } from "@kaname/db/repository";
 import type { Vars } from "../middleware/tenant.js";
 import type { ContractDeps } from "./deps.js";
 import { op } from "./op.js";
+import { OPS_SELF_OPS } from "./ops-self.js";
 import { registerAll } from "../routes/index.js";
 import { ROW_EXEMPT_FIELDS } from "../../../../scripts/ci/row_rules.mjs";
 
@@ -181,14 +182,17 @@ describe("権限の試験：役の段（契約の全 API）", () => {
     },
   );
 
-  it.each(ENDPOINTS.filter((e) => e.auth === "member").map((e) => [`${e.method} ${e.path}`, e] as const))(
-    "%s：運営は「中を見る」の許可が無ければ止まる",
-    async (_name, e) => {
-      const r = await hit(e, "ops", false);
-      expect(r.status).toBe(403);
-      expect(r.reached).toBe(false);
-    },
-  );
+  // 本人の口で運営の人も呼ぶ物（OPS_SELF_OPS：本人確認の取り直し stepUp だけ・K-1316・D-156.2）は除く。通ることは
+  //   apps/api/test/features/F12/ops-step-up.test.ts（本物の DB）が見る。ほかの顧客の口は今までどおり全部止まる
+  it.each(
+    ENDPOINTS.filter((e) => e.auth === "member" && !OPS_SELF_OPS.has(e.operationId)).map(
+      (e) => [`${e.method} ${e.path}`, e] as const,
+    ),
+  )("%s：運営は「中を見る」の許可が無ければ止まる", async (_name, e) => {
+    const r = await hit(e, "ops", false);
+    expect(r.status).toBe(403);
+    expect(r.reached).toBe(false);
+  });
 });
 
 describe("まだ作っていない口は止まる（fail-closed・D-128.113）", () => {

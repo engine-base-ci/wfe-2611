@@ -377,8 +377,7 @@ export function SecurityScreen({ add, next }: { add: boolean; next: string | nul
       <StepUp
         open={pending !== null}
         reason={pending ? REASON[pending.kind] : ""}
-        withCode={state.twoFactor}
-        withPasskey={!state.hasPassword}
+        known={{ withCode: state.twoFactor, withPasskey: !state.hasPassword }}
         onDone={() => {
           if (pending) void resume(pending);
         }}

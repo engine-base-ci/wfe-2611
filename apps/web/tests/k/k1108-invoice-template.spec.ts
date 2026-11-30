@@ -233,7 +233,7 @@ test.describe("K-1108 見る・直す", () => {
     await expect.poll(() => count(m, PUTS)).toBe(2);
   });
 
-  test("K1108-UI-009 本人確認の取り直し：403 STEP_UP_REQUIRED なら getMySecurity を 1 回・「本人か確かめます」・［パスキーで確かめる］で stepUp を 1 回・PUT をもう 1 回（同じ体）", async ({
+  test("K1108-UI-009 本人確認の取り直し：403 STEP_UP_REQUIRED なら getMySecurity は読まず（運営はいつもパスキー・K-1317）・「本人か確かめます」・［パスキーで確かめる］で stepUp を 1 回・PUT をもう 1 回（同じ体）", async ({
     page,
     baseURL,
   }) => {
@@ -250,7 +250,7 @@ test.describe("K-1108 見る・直す", () => {
     await expect(page.getByText("billing@kaname.example", { exact: true })).toBeVisible();
     await expect
       .poll(() => [count({ calls }, "GET /api/v1/me/security"), count({ calls }, "POST /api/v1/auth/step-up"), n])
-      .toEqual([1, 1, 2]);
+      .toEqual([0, 1, 2]);
     expect(m.puts[1]).toEqual(m.puts[0]);
   });
 

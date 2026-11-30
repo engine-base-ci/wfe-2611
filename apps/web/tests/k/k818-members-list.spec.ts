@@ -272,6 +272,7 @@ test("K818-UI-011 本人確認の取り直し：403 STEP_UP_REQUIRED で小窓�
   await roleBtn(page, "営業", "鈴木 一郎").click();
   await pick(page, /マネージャー/);
   await expect(stepDlg(page)).toContainText("鈴木 一郎の役割を「メンバー」から「マネージャー」に変えます");
+  // 取り直しの小窓は開いてから確かめ方を読む（K-1316：決める所は StepUp の中）。読み終わるのを待って数える
   await expect.poll(() => mk.count("security")).toBe(1);
   await passStepUp(page);
   await expect(toast(page)).toContainText("マネージャー にしました");

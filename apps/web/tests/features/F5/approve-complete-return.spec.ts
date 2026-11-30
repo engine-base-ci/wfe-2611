@@ -252,7 +252,7 @@ row(R["K63-UI-055"], async (page) => {
   await b.dispatchEvent("click"); // 押せない間に押しても口は呼ばない
   release();
   await expect(dialog(page)).toHaveCount(0);
-  expect(m.returns).toHaveLength(1);
+  await expect.poll(() => m.returns.length).toBe(1);
 });
 
 row(R["K63-UI-056"], async (page) => {

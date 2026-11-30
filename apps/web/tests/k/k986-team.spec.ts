@@ -121,7 +121,7 @@ test.describe("K-986 一覧と足す", () => {
         { email: "kato@kaname.example", caps: ["inquiry", "money"] },
         { email: "kato@kaname.example", caps: ["inquiry", "money"] },
       ]);
-    expect([count(m, "GET /api/v1/me/security"), count(m, "POST /api/v1/auth/step-up")]).toEqual([1, 1]);
+    expect([count(m, "GET /api/v1/me/security"), count(m, "POST /api/v1/auth/step-up")]).toEqual([0, 1]);
     expect(count(m, "GET /api/v1/ops/members")).toBe(2);
   });
 

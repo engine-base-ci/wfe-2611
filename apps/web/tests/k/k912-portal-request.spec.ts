@@ -372,7 +372,7 @@ test("K912-UI-013 5 つまで：6 つ目は口を呼ばず、足すが無効", a
   await expect(page.getByRole("button", { name: "＋ ファイルを足す", exact: true })).toBeDisabled();
   await expect(page.getByText("添付は 5 つまでです", { exact: true })).toBeVisible();
   await expect(fileInput(page)).toBeDisabled();
-  expect(calls(w, "POST", /attachments$/)).toHaveLength(5);
+  await expect.poll(() => calls(w, "POST", /attachments$/).length).toBe(5);
 });
 
 test("K912-UI-014 セッション切れ（401）：ログインへ移る", async ({ page }) => {
@@ -442,7 +442,7 @@ test("K912-UI-018 返事：空は送れず・二度押しは 1 回・503 は書�
   await send1.click();
   await send1.click({ force: true });
   await expect.poll(() => calls(w, "POST", /messages$/).length).toBe(1);
-  expect(calls(w, "POST", /messages$/)).toHaveLength(1);
+  await expect.poll(() => calls(w, "POST", /messages$/).length).toBe(1);
   const w2 = world({ once: { message: err(503, "SERVICE_UNAVAILABLE") } });
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await mockWorld(page, w2);

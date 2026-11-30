@@ -53,18 +53,29 @@
 }
 .k-f10m-swatch {
   position: relative;
+  display: block;
   width: var(--k-s-lg);
   height: var(--k-s-lg);
-  padding: 0;
-  border: 0;
   border-radius: var(--k-r-md);
   cursor: pointer;
 }
-.k-f10m-swatch[aria-checked="true"] {
+/* 丸（部品の字の無い Radio）を札全体に広げて一番上に置く：押す的は丸。見た目は札の label が描く */
+.k-f10m-swatch > .k-choice-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.k-f10m-swatch:has(:checked),
+.k-f10m-swatch:has(:focus-visible) {
   outline: calc(var(--k-s-xs) / 2) solid var(--k-primary);
   outline-offset: calc(var(--k-s-xs) / 2);
 }
-.k-f10m-swatch[aria-checked="true"]::after {
+.k-f10m-swatch:has(:checked)::after {
   content: "✓";
   position: absolute;
   inset: 0;
@@ -72,6 +83,7 @@
   place-items: center;
   color: var(--k-card);
   font-size: var(--k-text-body-sm);
+  pointer-events: none;
 }
 .k-f10m-swatch[data-tone="teal"] {
   background: var(--k-d-teal);

@@ -118,9 +118,9 @@ export function useMemberRemove({
   const [heirOf, setHeirOf] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
-  const [stepUp, setStepUp] = useState<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const [stepUp, setStepUp] = useState(false);
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
-  const needStepUp = useRef<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const needStepUp = useRef(false);
   const sending = useRef(false);
   const started = useRef(false);
 
@@ -175,7 +175,7 @@ export function useMemberRemove({
     if (sending.current) return;
     if (!retried && needStepUp.current) {
       setNotice(undefined);
-      setStepUp(needStepUp.current);
+      setStepUp(true);
       return;
     }
     sending.current = true;
@@ -184,9 +184,9 @@ export function useMemberRemove({
     try {
       // 体は K-848 の契約（transfer_to_member_id か transfers・担当 0 件は {}）
       const res = await call("removeMember", { params: { id: memberId }, body: sent as never, screenId: SCREEN });
-      if (res.ok || res.kind !== "step_up" || retried) needStepUp.current = null;
+      if (res.ok || res.kind !== "step_up" || retried) needStepUp.current = false;
       if (res.ok) {
-        setStepUp(null);
+        setStepUp(false);
         const n = (res.data as unknown as { tickets_moved?: number }).tickets_moved ?? tickets.length;
         const moved =
           tickets.length === 0
@@ -199,18 +199,16 @@ export function useMemberRemove({
         return;
       }
       if (res.kind === "step_up" && retried) {
-        setStepUp(null);
+        setStepUp(false);
         setNotice(textOf(res));
         return;
       }
       if (res.kind === "step_up") {
-        const s = await call("getMySecurity", { screenId: SCREEN, keepOn401: true });
-        const sec = (s.ok ? s.data : {}) as { two_factor?: boolean; has_password?: boolean };
-        needStepUp.current = { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-        setStepUp(needStepUp.current);
+        needStepUp.current = true; // 確かめ方（パスキーかパスワードか）は取り直しの小窓（StepUp）が決める
+        setStepUp(true);
         return;
       }
-      setStepUp(null);
+      setStepUp(false);
       if (res.kind === "unauthenticated") return; // call が入り直しへ送る
       if (res.code === "E-MEM-020") {
         const p = await readPreview();
@@ -239,7 +237,7 @@ export function useMemberRemove({
       }
       setNotice(textOf(res));
     } catch {
-      setStepUp(null);
+      setStepUp(false);
       setNotice(offlineText()); // 網が切れた：小窓の赤い箱・選びは残る
     } finally {
       sending.current = false;
@@ -254,7 +252,7 @@ export function useMemberRemove({
     stepUp,
     reason: `${memberName} をワークスペースから外す前に、本人か確かめます`,
     onStepUpDone: () => void remove(lastBody.current, true),
-    onStepUpCancel: () => setStepUp(null),
+    onStepUpCancel: () => setStepUp(false),
     dialog: {
       name: preview?.member.name || memberName,
       mode: (tickets.length === 0 ? "none" : mode) as "all" | "each" | "none",

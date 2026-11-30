@@ -284,7 +284,7 @@ test("K928-UI-006 二度押し：答えを止めたまま「直す」を 2 回�
   await page.getByRole("button", { name: "直す", exact: true }).click();
   await expect(page.getByRole("button", { name: "やめる", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "直す", exact: true }).click({ force: true });
-  expect(mk.patches).toHaveLength(1);
+  await expect.poll(() => mk.patches.length).toBe(1);
   release();
   await expect(page.locator(".k-toast").filter({ hasText: "名前を直しました" })).toBeVisible();
 });
@@ -375,7 +375,7 @@ test("K928-UI-011 二度押し：答えを止めたまま「消す」を 2 回�
   const go = page.getByRole("alertdialog").getByRole("button", { name: "消す", exact: true });
   await go.click();
   await go.click({ force: true });
-  expect(mk.deletes).toHaveLength(1);
+  await expect.poll(() => mk.deletes.length).toBe(1);
   release();
   await expect(page.locator(".k-toast").filter({ hasText: "を消しました" })).toBeVisible();
 });

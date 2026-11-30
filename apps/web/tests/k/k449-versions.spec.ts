@@ -258,7 +258,7 @@ test("K449-UI-007 入力：「項目の変更」に切り替えると URL に of
   expect(m.itemLists).toHaveLength(1);
   await pickBtn(page, "本文").click();
   await ready(page);
-  expect(m.lists).toHaveLength(2);
+  await expect.poll(() => m.lists.length).toBe(2);
   expect(await lines(page)).toEqual(D23);
 });
 
@@ -434,7 +434,7 @@ test("K449-UI-015 失敗：戻す口が 403（書けない人）・404（E-PAGE-
     await restoreBtn(page, "本文", 2).click();
     await expect(alertWith(page, text)).toBeVisible();
     await live(restoreBtn(page, "本文", 2));
-    expect(m.rows).toHaveLength(3);
+    await expect.poll(() => m.rows.length).toBe(3);
   }
   m.abort = 1;
   await restoreBtn(page, "本文", 2).click();
@@ -561,7 +561,7 @@ test("K449-UI-021 失敗：版の一覧の口が 503（E-PAGE-003）：赤い箱
   await expect(page.getByRole("button", { name: /に戻す$/ })).toHaveCount(0);
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await ready(page);
-  expect(m.lists).toHaveLength(2);
+  await expect.poll(() => m.lists.length).toBe(2);
   expect(await lines(page)).toEqual(D23);
 });
 
@@ -574,9 +574,12 @@ test("K449-UI-022 失敗：無い（404）：版の一覧の口が 404（E-PAGE-
   await expect(alertWith(page, msg("E-PAGE-001"))).toBeVisible();
   await expect(page.getByRole("button", { name: "もう一度読む", exact: true })).toHaveCount(0);
   await expect(diffOf(page)).toHaveCount(0);
+  const reads = m.ticketReads;
   await openVersions(page, "?from=99");
   await expect(alertWith(page, msg("E-PAGE-001"))).toBeVisible();
   await expect(diffOf(page)).toHaveCount(0);
+  // 上の確かめは 1 つ前に開いたときと同じ字なので、この頁のチケットの読みを待たない。読みが口に着いてから答えを替える（K-1353）
+  await expect.poll(() => m.ticketReads).toBeGreaterThan(reads);
   m.api.on.ticket = () => ({ status: 404, body: { error: "not_found", code: "E-PAGE-001" } });
   await openVersions(page);
   await expect(alertWith(page, msg("E-PAGE-001"))).toBeVisible();

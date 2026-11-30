@@ -8,6 +8,7 @@
 import { CATALOG } from "@kaname/errors/catalog";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Checkbox } from "@/components/k";
 import { errorCodeOf, errorText } from "@/components/k/error-of";
 import { useApprovalDetail } from "@/features/F5/approve-complete/decide";
 import { call, type CallErr } from "@/lib/api/call";
@@ -131,15 +132,17 @@ export function ApprovePending({ approvalId }: Props): ReactNode {
       <p>{TEXT.head(rows.length)}</p>
       <p className="k-more-detail">{TEXT.detail}</p>
       {rows.map((r, i) => (
-        <label key={`${r.id}-${i}`} className="k-dialog-check k-more-choice">
-          <input
-            type="checkbox"
-            checked={on[r.id] ?? false}
-            disabled={tool.busy.has(r.id)}
-            onChange={(e) => press(r.id, e.target.checked)}
-          />
-          <span>{r.text}</span>
-        </label>
+        <Checkbox
+          key={`${r.id}-${i}`}
+          size="sm"
+          className="k-more-choice"
+          data-choice="f5-approve-pending"
+          checked={on[r.id] ?? false}
+          disabled={tool.busy.has(r.id)}
+          onChange={(e) => press(r.id, e.target.checked)}
+        >
+          {r.text}
+        </Checkbox>
       ))}
       {tool.error ? (
         <p className="k-err" role="alert">

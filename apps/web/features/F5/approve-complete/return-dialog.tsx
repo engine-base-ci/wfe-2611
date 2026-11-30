@@ -8,7 +8,7 @@
 //   自分で直す（答えの run_id が null）をチケットの詳細から送ったときだけ、作業中に戻した後の箱と帯の下の 1 行を積む（trail.ts・K-730）
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
-import { Button, Dialog } from "@/components/k";
+import { Button, Dialog, Radio, RadioGroup } from "@/components/k";
 import { pushBand, pushTrail } from "@/features/F5/more/trail";
 import { timelineKey } from "@/features/F6/thread/use-timeline";
 import { call, type CallErr } from "@/lib/api/call";
@@ -162,21 +162,20 @@ export function ReturnDialog({ approvalId, screenId, open, onOpenChange, onDone,
             </span>
           ) : null}
         </label>
-        <fieldset className="k-dialog-group">
-          <legend>次は誰が直すか</legend>
+        <RadioGroup
+          className="k-dialog-group"
+          legend="次は誰が直すか"
+          name={whoName}
+          value={who}
+          onValueChange={(v) => setWho(v as Who)}
+          size="sm"
+        >
           {WHO.map((o) => (
-            <label key={o.value} className="k-dialog-check k-more-choice">
-              <input
-                type="radio"
-                name={whoName}
-                value={o.value}
-                checked={who === o.value}
-                onChange={() => setWho(o.value)}
-              />
-              <span>{o.label}</span>
-            </label>
+            <Radio key={o.value} value={o.value} className="k-more-choice" data-choice="f5-return">
+              {o.label}
+            </Radio>
           ))}
-        </fieldset>
+        </RadioGroup>
       </div>
     </Dialog>
   );

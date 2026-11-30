@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。511 件
+// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。512 件
 export interface CatalogEntry {
   id: string;
   cls: string;
@@ -9129,6 +9129,23 @@ export const CATALOG: Record<string, CatalogEntry> = {
     ],
     "where": {
       "screen": "ops-billing"
+    }
+  },
+  "E-AUTH-023": {
+    "id": "E-AUTH-023",
+    "cls": "auth",
+    "message": "本人の確かめ方を読めませんでした。「もう一度」を押してください",
+    "action": "もう一度",
+    "undo": false,
+    "severity": "medium",
+    "support_code": "AUTH-023",
+    "must_not": false,
+    "layers": [
+      "UI"
+    ],
+    "where": {
+      "screen": "mfa-setup",
+      "state": "step-up-unread"
     }
   }
 };

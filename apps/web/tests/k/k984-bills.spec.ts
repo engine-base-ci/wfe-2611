@@ -182,7 +182,7 @@ test.describe("K-984 まとめて出す", () => {
     expect(lists(m)).toHaveLength(2);
   });
 
-  test("K984-UI-009 本人確認の取り直し：403 STEP_UP_REQUIRED なら getMySecurity を 1 回・「本人か確かめます」・［パスキーで確かめる］で stepUp を 1 回・出す口をもう 1 回（同じ体）", async ({
+  test("K984-UI-009 本人確認の取り直し：403 STEP_UP_REQUIRED なら getMySecurity は読まず（運営はいつもパスキー・K-1317）・「本人か確かめます」・［パスキーで確かめる］で stepUp を 1 回・出す口をもう 1 回（同じ体）", async ({
     page,
     baseURL,
   }) => {
@@ -203,7 +203,7 @@ test.describe("K-984 まとめて出す", () => {
     // やり直しの口は取り直しの答えの後に出る（小窓が閉じた時点ではまだのことがある）
     await expect
       .poll(() => [count(m, "GET /api/v1/me/security"), count(m, "POST /api/v1/auth/step-up"), n])
-      .toEqual([1, 1, 2]);
+      .toEqual([0, 1, 2]);
   });
 
   test("K984-UI-010 出せない：409 E-BILL-003 は小窓の中に「この月の請求書はもう全部出しています」・E-BILL-006 は「下書きの後に中身が変わりました。もう一度確かめて出してください」で下書きを読み直す・503 は「もう一度」の赤い箱。小窓は閉じない", async ({

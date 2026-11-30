@@ -118,7 +118,7 @@ for (const path of PATHS) {
     before = m.listCalls.length;
     await box.fill("ＥＧ－１０２");
     await expect(rowsOf(page)).toHaveCount(1);
-    expect(m.listCalls.slice(before).map((q) => q.get("q"))).toEqual(["ＥＧ－１０２"]);
+    await expect.poll(() => m.listCalls.slice(before).map((q) => q.get("q"))).toEqual(["ＥＧ－１０２"]);
   });
 }
 

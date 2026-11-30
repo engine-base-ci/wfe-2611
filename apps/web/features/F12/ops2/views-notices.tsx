@@ -15,13 +15,13 @@ import {
   TextArea,
   TextField,
   NoticeBox,
+  Checkbox,
   type BadgeTone,
 } from "@/components/k";
 import { Bullets, Card, Chip, Facts, Feed, Note, RadioChoice, StatusBadge } from "@/features/F12/ops/ops-parts";
 import "@/features/F12/ops/ops.css";
 import "./ops2.css";
 import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
-import "../shared/choice.css";
 import { NoticeWriteView, type NoticeWriteProps } from "./notice-write-view";
 
 export interface NoticeRow {
@@ -176,12 +176,15 @@ function PickChecks({ label, items, on }: { label: string; items: readonly strin
   return (
     <div className="k-op-checks" role="group" aria-label={label} {...(wide ? { "data-wide": true } : {})}>
       {items.map((t) => (
-        <label key={t} className="k-op-choice">
-          <input type="checkbox" defaultChecked={on && t !== "無料"} disabled={!on} />
-          <span className="k-op-choice-text">
-            <b>{t}</b>
-          </span>
-        </label>
+        <Checkbox
+          key={t}
+          className="k-op-choice"
+          defaultChecked={on && t !== "無料"}
+          disabled={!on}
+          data-choice="f12-notices"
+        >
+          <b>{t}</b>
+        </Checkbox>
       ))}
     </div>
   );
@@ -276,12 +279,9 @@ export function NoticeNewPage({ edit = false, ...live }: NoticeNewPageProps) {
               <legend>出す場所</legend>
               <div className="k-op-checks" data-wide>
                 {["お知らせの一覧", "上の帯（閉じられる）"].map((t) => (
-                  <label key={t} className="k-op-choice">
-                    <input type="checkbox" defaultChecked />
-                    <span className="k-op-choice-text">
-                      <b>{t}</b>
-                    </span>
-                  </label>
+                  <Checkbox key={t} className="k-op-choice" defaultChecked data-choice="f12-notices">
+                    <b>{t}</b>
+                  </Checkbox>
                 ))}
               </div>
               <Note>

@@ -407,7 +407,7 @@ test("K752-UI-023 K で戻った先がもう決めた物：承認した 1 件へ
   await expect(card(page)).toContainText("承認しました");
   await page.keyboard.press("a");
   await page.keyboard.press("r");
-  expect(m.approves.length).toBe(1);
+  await expect.poll(() => m.approves.length).toBe(1);
   expect(m.returns.length).toBe(0);
   await expect(approveDlg(page)).toHaveCount(0);
 });

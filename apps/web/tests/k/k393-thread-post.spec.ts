@@ -204,7 +204,7 @@ test("K393-UI-004 二度押し：送っている間は「送っています…�
   await expect(send(page)).toBeDisabled();
   await send(page).click({ force: true });
   await send(page).press("Enter");
-  expect(t.posts).toHaveLength(1);
+  await expect.poll(() => t.posts.length).toBe(1);
   open();
   await expect(postOf(page, "高本 聖斗", "11:02")).toBeVisible();
   expect(t.posts).toHaveLength(1);

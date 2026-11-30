@@ -1121,22 +1121,10 @@
   color: var(--k-on-surface-variant);
 }
 
-/* 丸・四角の選択（選択と字の 1 行目を同じ高さの中心に） */
+/* 丸・四角の選択（並べ方は共通の部品 .k-choice・K-642。ここは字の太さと色だけ・K-1311） */
 .k-room-choice {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--k-s-sm);
-  font-size: var(--k-text-body);
-  line-height: var(--k-lh-body);
   font-weight: var(--k-fw-label-md);
   color: var(--k-on-surface);
-}
-.k-room-choice > input {
-  flex: none;
-  margin: calc((var(--k-text-body) * var(--k-lh-body) - var(--k-s-md)) / 2) 0 0;
-  width: var(--k-s-md);
-  height: var(--k-s-md);
-  accent-color: var(--k-primary);
 }
 
 /* AI の案のカード */

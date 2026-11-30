@@ -171,6 +171,7 @@ test("K820-UI-005 本人確認の取り直し：403 STEP_UP_REQUIRED で取り�
   await moveBtn(page).click();
   await moveDlg(page).getByRole("button", { name: "本人確認して移す", exact: true }).click();
   await expect(stepDlg(page)).toContainText("グループを移す前に、本人か確かめます");
+  // 取り直しの小窓は開いてから確かめ方を読む（K-1316：決める所は StepUp の中）。読み終わるのを待って数える
   await expect.poll(() => mk.count("security")).toBe(1);
   await stepDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await expect(moveDlg(page)).toBeVisible();

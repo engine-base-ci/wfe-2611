@@ -17,7 +17,6 @@ import {
   leaveWorkspace,
   leftText,
   setLeaveNote,
-  stepUpNeeds,
   stepUpReason,
   switchWorkspace,
 } from "./use-leave";
@@ -38,10 +37,10 @@ export function LeaveWorkspace({ me, workspace, onClose, reload }: ProfileDialog
   const [busy, setBusy] = useState(false);
   const [goBusy, setGoBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const [stepUp, setStepUp] = useState<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const [stepUp, setStepUp] = useState(false);
   const sending = useRef(false);
   // 口が取り直しを求めた後は、やめて押し直しても送らず取り直しの小窓から（前の送りを繰り返さない・K-820 の形に揃える PM の決め 2026-11-28）
-  const needStepUp = useRef<{ withCode: boolean; withPasskey: boolean } | null>(null);
+  const needStepUp = useRef(false);
   if (!workspace) return null;
   // 読み直した後は新しい行で形を決める（開いている間に変わった・409）
   const w = me.workspaces.find((x) => x.tenant_id === workspace.tenant_id) ?? workspace;
@@ -54,14 +53,14 @@ export function LeaveWorkspace({ me, workspace, onClose, reload }: ProfileDialog
 
   const run = async (retried: boolean): Promise<void> => {
     if (sending.current) return;
-    if (!retried && needStepUp.current) return setStepUp(needStepUp.current);
+    if (!retried && needStepUp.current) return setStepUp(true);
     sending.current = true;
     setBusy(true);
     setError(undefined);
     setLeaveNote(null);
     try {
       const r = await leaveWorkspace(w.tenant_id);
-      if (r.kind !== "step_up") needStepUp.current = null;
+      if (r.kind !== "step_up") needStepUp.current = false;
       if (r.kind === "ok") {
         if (w.current) {
           await signOut(); // 口がセッションを切っている（失敗しても手元の印を消して移る）
@@ -74,8 +73,8 @@ export function LeaveWorkspace({ me, workspace, onClose, reload }: ProfileDialog
         return;
       }
       if (r.kind === "step_up" && !retried) {
-        needStepUp.current = await stepUpNeeds();
-        setStepUp(needStepUp.current);
+        needStepUp.current = true; // 確かめ方（パスキーかパスワードか）は取り直しの小窓（StepUp）が決める
+        setStepUp(true);
         return;
       }
       if (r.kind === "assigned" || r.kind === "last_admin") return await reload(); // 形が替わる・抜けない
@@ -126,14 +125,12 @@ export function LeaveWorkspace({ me, workspace, onClose, reload }: ProfileDialog
       <StepUp
         open
         reason={stepUpReason(w.name)}
-        withCode={stepUp.withCode}
-        withPasskey={stepUp.withPasskey}
         screenId={ME_SCREEN}
         onDone={() => {
-          setStepUp(null);
+          setStepUp(false);
           void run(true);
         }}
-        onCancel={() => setStepUp(null)}
+        onCancel={() => setStepUp(false)}
       />
     );
 

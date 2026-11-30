@@ -3374,6 +3374,97 @@ alignment_decisions:
     check: tickets.json に D-148 の反映がある
     marker: ['D-148']
     count: all
+- id: AD-149
+  decision: チケットの詳細で、書ける人が段（未着手・作業中・保留・完了の小窓へ・開き直す）と実績を変え、保留は題名の下の帯。やり取りは読める人が書け、知
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-149）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-149 の反映がある
+    marker: ['D-149']
+    count: all
+- id: AD-150
+  decision: 段 5 は作る面・本文 1 枚と版・項目の表（用意した項目と会社が足す項目を同じ形で）・確認項目（チェックだけ）・複製・期限と親とつながりを
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-150）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-150 の反映がある
+    marker: ['D-150']
+    count: all
+- id: AD-151
+  decision: 段 8 は知らせ（鈴）・探す・見え方と保存した検索条件・期限を変える・止まった帯の一手・消す／戻すを切る。期限間近・詰まり・アーカイブ・一括
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-151）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-151 の反映がある
+    marker: ['D-151']
+    count: all
+- id: AD-152
+  decision: 段 10 は「AI に従わせたいこと」を全部ナレッジ（会社・グループ・自分の棚の木とページ）に貯め、AI が読んで守る形に切り直した。必ず守
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-152）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-152 の反映がある
+    marker: ['D-152']
+    count: all
+  - file: 05_flow/flow.json
+    check: 画面 masters・rules・work-types・knowledge の source に D-152 がある
+    trace: "D-152 -> screens: [masters, rules, work-types, knowledge]"
+- id: AD-153
+  decision: 動いている AI と承認待ちを止める・承認を取り下げる・成果物を自分で直す・差し戻しで次を選ぶ・承認待ちを絞る並べる・決めた履歴を読む。止め
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-153）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-153 の反映がある
+    marker: ['D-153']
+    count: all
+  - not_applicable: D-153 の『全画面』は 1 件ずつ裁く画面いっぱいの形の名前で、どの画面にも効く決めではない。画面への反映は段 11 の葉の試験と tickets.json の印が受ける
+- id: AD-154
+  decision: グループと層を作る・直す、メンバーの役割と所属を変える・止める・外す（引き継ぎ先を選ぶ）、招待を送り直す・取り消す、会社の記録を探す、会社の
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-154）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-154 の反映がある
+    marker: ['D-154']
+    count: all
+- id: AD-155
+  decision: 段 12 は先方の人（ゲスト）と回す。芯は「チケットはチケット。特別扱いしない。新しいのは『ゲストが見られるか』だけ」（2026-11-23
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-155）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-155 の反映がある
+    marker: ['D-155']
+    count: all
+- id: AD-156
+  decision: 段 13 は、顧客が困ったら 1 か所で運営に聞け、運営からのお知らせと請求を見られること（J14）と、運営が数社でも漏れなく様子・問い合わ
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-156）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-156 の反映がある
+    marker: ['D-156']
+    count: all
+  - file: 05_flow/flow.json
+    check: 画面 ops-skills の source に D-156 がある
+    trace: "D-156 -> screens: [ops-skills]"
+  - file: apps/web/features/F4/create-ticket/ticket-shell.tsx
+    check: ログイン後の全画面の上の帯は外枠の 1 か所に差し込む（D-156.10）
+    gate: python3 -c "import sys;t=open('apps/web/features/F4/create-ticket/ticket-shell.tsx',encoding='utf-8').read();sys.exit(0 if '<ServiceGate' in t and '<ServiceBands' in t else 1)"
+- id: AD-190
+  decision: 裏の片付けは 1 件の例外で残りを止めない。例外の 1 件は印を付けて PC に渡さず、帯に「片付けに失敗しています」と出し、担当者だけが止
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-190）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-190 の反映がある
+    marker: ['D-190']
+    count: all
 
 downstream_coverage:
 - id: screen_to_mock
@@ -3950,8 +4041,9 @@ layer_checks:
   manual: データ層の使い方の説明。正は migrations／policies と gen_ddl（ER図から機械生成）
 - file: packages/gateways/README.md
   manual: 関門（C1〜C8）の使い方の説明。正は choke-points.json と choke.mjs
+# 記録の確かめは L に入れない（write が L の緑を要るので抜けられなくなる）。G27 の段と S07b が持つ・K-621
 - file: skill-pipeline.yaml
-  check: python3 scripts/ci/pipeline-next.py check-staging && python3 scripts/ci/pipeline-next.py check-spec-sync
+  check: python3 scripts/ci/pipeline-next.py check-staging
 # ---- Tier P（project_audit.py）：見ない層と、追いつかなくてよい層。理由の無い除外は書けない ----
 - file: 11_tickets/K-*.md
   check: python3 scripts/tickets/build_index.py --check
@@ -4085,6 +4177,25 @@ layer_checks:
   manual: 組織のスキル spec-sync-orchestrator の台帳をそのまま写したもの（spec-validator.py が同じフォルダから読む・K-34）
 - file: scripts/spec-sync/README.md
   manual: 直した版の説明と、組織のスキルへの差分の当て方（K-34）
+- file: scripts/ci/step_up_shape_allow.json
+  check: python3 scripts/ci/step_up_shape_gate.py
+  elsewhere: G47
+- file: ci/dup-check.json
+  check: python3 ci/dup_check.py --config ci/dup-check.json --junit junit/dup-check.xml
+  elsewhere: G75
+- file: ci/dup-ledger.md
+  check: python3 ci/dup_check.py --config ci/dup-check.json --junit junit/dup-check.xml
+  elsewhere: G75
+- file: scripts/ci/api_no_endpoint_acts.json
+  check: python3 scripts/ci/api_gate.py --flow 05_flow/flow.json --dir 08_api
+- file: scripts/ci/body_append_grandfather.json
+  check: python3 scripts/ci/body_append_gate.py --base-ref "$CI_BASE"
+  elsewhere: G74
+- file: scripts/ci/body_append_grandfather_build_api.json
+  check: python3 scripts/ci/body_append_gate.py --base-ref "$CI_BASE"
+  elsewhere: G74
+- file: 05_flow/build_api.d/README.md
+  manual: 断片の置き方の説明（K-1121）。断片（K-<番号>.py）は 05_flow/build_api.py が読み、k1121_build_api_d_test.py が形を見る。説明そのものは手で見る
 project_audit:
   ignore:
   - path: apps/web/pw-reports/
@@ -4107,6 +4218,8 @@ project_audit:
     reason: 置き換え前のチケットの保管（KN-* と古い K-*）。生きているチケットは 11_tickets/K-*.md で、決定の追随は要らない（D-128.139）
   - path: 07_qa/ci-results/
     reason: CI の回の記録（機械が書く証拠）。成果物ではなく、読むのは ci_results.py の判定で、決定の追随は要らない
+  - path: apps/api/test/features/F3/credential-host-cases.json
+    reason: 試験の入力（作り物の宛先の表・K-354）。口の試験 credential-resolve.test.ts と Bridge の試験 k354-credential-bridge.test.ts が字として読み、CI の unit の組が流す。成果物ではない
   stale_ok:
   - path: 11_tickets/README.md
     reason: build_index.py が作る一覧。決定は各チケットの decisions が持ち、G45 が決定ログにあるかを見る

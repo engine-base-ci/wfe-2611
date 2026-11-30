@@ -410,7 +410,7 @@ test("K905-UI-010 二度押し：答えを止めたまま「決める」を 2 �
   await decide(page).click();
   await expect(page.locator(DLG).getByRole("button", { name: "やめる", exact: true })).toBeDisabled();
   await decide(page).click({ force: true });
-  expect(s.patches).toHaveLength(1);
+  await expect.poll(() => s.patches.length).toBe(1);
   release();
   await expect(sec(page).getByRole("list", { name: "見せている相手", exact: true })).toBeVisible();
   expect(s.patches).toHaveLength(1);

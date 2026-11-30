@@ -118,10 +118,10 @@ export async function mockBills(page: Page): Promise<BillsMock> {
     const p = new URL(req.url()).pathname;
     m.calls.push(`${req.method()} ${p}`);
     const body = p.endsWith("/me/security")
-      ? { data: { has_password: false, two_factor: false, two_factor_required: false, mfa_pending: false } }
+      ? { error: "forbidden", code: "FORBIDDEN" } // 本物と同じ：運営のセッションで顧客の口 getMySecurity は 403（入口の柵・K-1001）。画面は運営で読まない（K-1317）
       : { data: { step_up_at: new Date().toISOString() } };
     await route.fulfill({
-      status: p.endsWith("/me/security") ? 200 : 201,
+      status: p.endsWith("/me/security") ? 403 : 201,
       contentType: "application/json",
       body: JSON.stringify(body),
     });

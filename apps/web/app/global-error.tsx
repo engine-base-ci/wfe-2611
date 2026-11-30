@@ -5,6 +5,7 @@ import "@fontsource-variable/noto-sans-jp";
 import "./globals.css";
 import { useEffect } from "react";
 import { ErrorPage, PAGE_ERROR } from "@/components/k";
+import { HydrationGate } from "@/components/k/hydration-gate";
 import { THEME_COOKIE, parseTheme, themeAttr } from "@/lib/theme";
 
 export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
@@ -21,7 +22,9 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
   return (
     <html lang="ja" data-theme="light">
       <body>
-        <ErrorPage code={PAGE_ERROR.loadFailed} acts={[reset, "/"]} />
+        <HydrationGate>
+          <ErrorPage code={PAGE_ERROR.loadFailed} acts={[reset, "/"]} />
+        </HydrationGate>
       </body>
     </html>
   );

@@ -1,5 +1,6 @@
 // 保存の部品が分け合う小さな部品（区切りの札・切り替え・チェックの並び）。値は props で受け、口は呼ばない（段 8・切る段の下絵）
 import { GripVertical } from "lucide-react";
+import { Checkbox } from "@/components/k";
 
 export interface SegItem {
   value: string;
@@ -111,19 +112,18 @@ export function CheckList({
         {items.map((it) => (
           <li key={it.key} className="k-f7-saved-list-row">
             {grip ? <GripVertical size={14} className="k-f7-saved-grip" aria-hidden="true" /> : null}
-            <label
+            <Checkbox
               className="k-f7-saved-check"
+              data-choice="f7-saved"
               {...(it.pending ? { "aria-disabled": "true" as const, title: `${it.label}（準備中）` } : {})}
+              checked={it.checked}
+              disabled={it.fixed === true || it.pending === true}
+              readOnly={onToggle === undefined}
+              onChange={(e) => onToggle?.(it.key, e.target.checked)}
             >
-              <input
-                type="checkbox"
-                checked={it.checked}
-                disabled={it.fixed === true || it.pending === true}
-                readOnly={onToggle === undefined}
-                onChange={(e) => onToggle?.(it.key, e.target.checked)}
-              />
-              <span>{it.label}</span>
-            </label>
+              {/* 準備中の訳は字にも置く（押せない input の上だけでは出ないブラウザがある） */}
+              {it.pending ? <span title={`${it.label}（準備中）`}>{it.label}</span> : it.label}
+            </Checkbox>
             {it.fixed ? <span className="k-f7-saved-fixed">固定</span> : null}
           </li>
         ))}

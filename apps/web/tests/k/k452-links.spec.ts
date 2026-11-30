@@ -371,6 +371,8 @@ test("K452-UI-018 失敗：つなぐのに口が 409（E-LNK-001 同じチケッ
   l.on.add = () => gone("NOT_FOUND");
   await d.getByRole("button", { name: "つなぐ", exact: true }).click();
   await expect(d.getByText(msg("E-PAGE-001"), { exact: true })).toBeVisible();
+  // 上の確かめは 1 つ前の 404 と同じ字なので、NOT_FOUND の答えを待たない。5 回目が口に着いてから答えを替える（K-1353）
+  await expect.poll(() => l.adds.length).toBe(5);
   l.on.add = () => forbidden();
   await d.getByRole("button", { name: "つなぐ", exact: true }).click();
   await expect(d.getByRole("alert")).toContainText(FORBIDDEN_TEXT);
@@ -396,7 +398,7 @@ test("K452-UI-019 操作の揺れ：二度押し。答えを止めた間に「�
   await expect.poll(() => l.adds.length).toBe(1);
   await expect(d.getByRole("button", { name: "つなぐ", exact: true })).toBeDisabled();
   await d.getByRole("button", { name: "つなぐ", exact: true }).click({ force: true });
-  expect(l.adds.length).toBe(1);
+  await expect.poll(() => l.adds.length).toBe(1);
   release();
   await expect(addDialog(page)).toHaveCount(0);
   await expect(heading3(page, "つながり 3")).toBeVisible();

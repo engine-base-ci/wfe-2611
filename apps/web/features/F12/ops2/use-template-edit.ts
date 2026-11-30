@@ -85,13 +85,6 @@ export async function releaseTemplate(id: string, body: ReleaseBody): Promise<Re
   return { ok: true, version, using: num(r.meta["using"]), offered: num(r.meta["offered"]) };
 }
 
-/** 取り直しの小窓の形（パスワードの有る無し・2 段階）・K-984 と同じ */
-export async function stepUpShape(): Promise<{ withCode: boolean; withPasskey: boolean }> {
-  const s = await call("getMySecurity", opts).catch(() => null);
-  const sec = s?.ok ? s.data : {};
-  return { withCode: sec.two_factor === true, withPasskey: sec.has_password === false };
-}
-
 /** この PC の下書き（読めない・置けない環境では何もしない） */
 export const draftStore = {
   read(id: string): string | null {
