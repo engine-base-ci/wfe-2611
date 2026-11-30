@@ -27,6 +27,7 @@ import {
   type KMock,
   type PageAnswer,
 } from "./knowledge-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const AUTOSAVE_MS = 800;
 const WEB = join(ROOT, "apps/web");
@@ -378,7 +379,7 @@ test("K683-UI-015 ログインが切れた（口が 401）：入り直しへ勝�
   await expect(band).toBeVisible();
   await expect(body(page)).toContainText("途中の字。");
   await band.getByRole("button", { name: "ログインし直す", exact: true }).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
 });
 
 test("K683-UI-016 二度押し：公開の答えを止めた間に「書き終える」を 2 回押しても口は 1 回・ボタンは押せない・答えると読む形", async ({
@@ -446,7 +447,7 @@ test("K683-UI-019 まだ書き終えていない新しいページで「やめ�
   const dlg = page.getByRole("dialog", { name: "このページを消しますか", exact: true });
   await expect(dlg).toContainText("ページごと消えます");
   await dlg.getByRole("button", { name: "消す", exact: true }).click();
-  await expect(page).toHaveURL(/\/knowledge$/);
+  await expectArrived(page, /\/knowledge$/);
   await expect.poll(() => mk.count("discard")).toBe(1);
   await expect(
     page.locator('aside[aria-label="ナレッジの木"]').getByText("書きかけのメモ", { exact: true }),
@@ -613,7 +614,7 @@ test("K683-UI-028 送っていない直しがあるまま木で別のページ�
   await typeBody(page, "移る前に打った一文。");
   expect(saves(mk), "まだ 800 ms 経っていない").toHaveLength(0);
   await page.locator('aside[aria-label="ナレッジの木"] a.k-f9-node').filter({ hasText: "請求書の送り方" }).click();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_INVOICE}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_INVOICE}$`));
   await expect.poll(() => saves(mk).length).toBe(1);
   expect(saves(mk)[0]!.id).toBe(P_EXPENSE);
   expect(JSON.stringify(saves(mk)[0]!.body["doc"])).toContain("移る前に打った一文。");

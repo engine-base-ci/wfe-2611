@@ -26,6 +26,7 @@ import {
   uid,
   type KMock,
 } from "./knowledge-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const TREE = 'aside[aria-label="ナレッジの木"]';
 const CARD = "article.k-f9-card";
@@ -184,7 +185,7 @@ test("K684-UI-003 ページを足す：題名を入れて「書き始める」�
   const dlg = await openAdd(page);
   await dlg.getByRole("textbox", { name: "題名", exact: true }).fill("お詫びのメールの決まり");
   await dlg.getByRole("button", { name: "書き始める", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_NEW}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_NEW}$`));
   const c = mk.calls.find((x) => x.op === "createPage")!;
   expect(c.body).toMatchObject({ shelf: "company", folder_id: F_KEIRI, title: "お詫びのメールの決まり" });
   expect(c.key).toBeTruthy();
@@ -202,7 +203,7 @@ test("K684-UI-004 棚ごとの体：グループの棚（マネージャー）�
   let dlg = await openAdd(page, "営業");
   await dlg.getByRole("textbox", { name: "題名", exact: true }).fill("営業のメモ");
   await dlg.getByRole("button", { name: "書き始める", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_NEW}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_NEW}$`));
   expect(mk.calls.find((x) => x.op === "createPage")!.body).toMatchObject({
     shelf: "group",
     group_id: G_SALES,
@@ -294,7 +295,7 @@ for (const [name, reply, text] of [
     await expect(dlg.getByRole("alert")).toContainText(msg(text));
     await expect(dlg.getByRole("textbox", { name: "題名", exact: true })).toHaveValue("失敗のあとで足す");
     await dlg.getByRole("button", { name: "書き始める", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/knowledge/${P_NEW}$`));
+    await expectArrived(page, new RegExp(`/knowledge/${P_NEW}$`));
     await expect.poll(() => mk.count("createPage")).toBe(2);
   });
 
@@ -469,7 +470,7 @@ test("K684-UI-017 消す…：確かめの小窓「このページを消しま�
   expect(mk.count("delete")).toBe(0);
   await pickMore(page, "消す…");
   await page.getByRole("alertdialog").getByRole("button", { name: "消す", exact: true }).click();
-  await expect(page).toHaveURL(/\/knowledge$/);
+  await expectArrived(page, /\/knowledge$/);
   await expect.poll(() => mk.count("delete", P_EXPENSE)).toBe(1);
   await expect(page.locator(TREE).getByText("経費の精算", { exact: true })).toHaveCount(0);
   await expect(page.locator(TOAST)).toContainText("ページを消しました");
@@ -550,7 +551,7 @@ test("K684-UI-021 まだ 1 枚も無い木の「最初のページを書く」�
   await expect(dlg).toContainText("自分の棚");
   await dlg.getByRole("textbox", { name: "題名", exact: true }).fill("最初のページ");
   await dlg.getByRole("button", { name: "書き始める", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_NEW}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_NEW}$`));
   expect(mk.calls.find((x) => x.op === "createPage")!.body).toMatchObject({ shelf: "me", title: "最初のページ" });
 });
 

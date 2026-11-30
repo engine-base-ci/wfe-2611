@@ -22,6 +22,7 @@ import {
   type KMock,
   type PageAnswer,
 } from "./knowledge-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const TREE = 'aside[aria-label="ナレッジの木"]';
 const CARD = "article.k-f9-card";
@@ -150,7 +151,7 @@ test("K682-UI-003 左のバーの「ナレッジ」が押せて、押すと /kno
   const nav = page.getByRole("link", { name: "ナレッジ", exact: true });
   await expect(nav).not.toHaveAttribute("aria-disabled", "true");
   await nav.click();
-  await expect(page).toHaveURL(/\/knowledge$/);
+  await expectArrived(page, /\/knowledge$/);
   await expect(nav).toHaveAttribute("aria-current", "page");
 });
 
@@ -197,7 +198,7 @@ test("K682-UI-006 木のページを押すと /knowledge/<id> に移り、その
   const mk = await mockKnowledge(page);
   await openInvoice(page);
   await page.locator(NODE).filter({ hasText: "経費の精算" }).click();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_EXPENSE}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_EXPENSE}$`));
   await expect(page.locator(CARD).getByRole("heading", { name: "経費の精算", level: 1, exact: true })).toBeVisible();
   await expect(page.locator(NODE).filter({ hasText: "経費の精算" })).toHaveAttribute("aria-current", "page");
   await expect.poll(() => mk.count("tree")).toBe(1);
@@ -386,7 +387,7 @@ test("K682-UI-016 見られないページ（口が 404）：本文の場所に�
   await expect(box).toBeVisible(); // 押しても箱はそのまま
   await expect(ask).toHaveAttribute("aria-disabled", "true");
   await box.getByRole("button", { name: "戻る", exact: true }).click();
-  await expect(page).toHaveURL(/\/knowledge$/);
+  await expectArrived(page, /\/knowledge$/);
   expect(
     urls.map((u) => new URL(u).pathname),
     "道の移りは「戻る」の 1 回だけ（頼むでは移らない）",
@@ -468,7 +469,7 @@ test("K682-UI-022 幅 1023 以下：木は引き出し（本文の上に「木�
   await expect(tree).not.toBeInViewport();
   await page.getByRole("button", { name: "木を開く", exact: true }).click();
   await tree.locator("a.k-f9-node").filter({ hasText: "経費の精算" }).click();
-  await expect(page).toHaveURL(new RegExp(`/knowledge/${P_EXPENSE}$`));
+  await expectArrived(page, new RegExp(`/knowledge/${P_EXPENSE}$`));
   await expect(tree).not.toBeInViewport();
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(tree).toBeInViewport();
