@@ -115,10 +115,12 @@ test.describe("K-986 一覧と足す", () => {
     await dialog(page, "本人か確かめます").getByRole("button", { name: "パスキーで確かめる", exact: true }).click();
     await expect(d).toHaveCount(0);
     await expect(page.getByRole("status")).toContainText("kato@kaname.example に招待を送りました");
-    expect(m.bodies.add).toEqual([
-      { email: "kato@kaname.example", caps: ["inquiry", "money"] },
-      { email: "kato@kaname.example", caps: ["inquiry", "money"] },
-    ]);
+    await expect
+      .poll(() => m.bodies.add)
+      .toEqual([
+        { email: "kato@kaname.example", caps: ["inquiry", "money"] },
+        { email: "kato@kaname.example", caps: ["inquiry", "money"] },
+      ]);
     expect([count(m, "GET /api/v1/me/security"), count(m, "POST /api/v1/auth/step-up")]).toEqual([1, 1]);
     expect(count(m, "GET /api/v1/ops/members")).toBe(2);
   });
@@ -184,7 +186,7 @@ test.describe("K-986 変える・外す", () => {
     await d.getByLabel("中を見る", { exact: true }).uncheck();
     await d.getByRole("button", { name: "変える", exact: true }).click();
     await expect(d).toHaveCount(0);
-    expect(m.bodies.edit).toEqual([{ caps: SATO.caps.filter((c) => c !== "peek") }]);
+    await expect.poll(() => m.bodies.edit).toEqual([{ caps: SATO.caps.filter((c) => c !== "peek") }]);
     expect(count(m, "POST /api/v1/auth/step-up")).toBe(0);
     expect(count(m, "GET /api/v1/ops/members")).toBe(2);
   });
@@ -229,7 +231,9 @@ test.describe("K-986 変える・外す", () => {
     await page.getByRole("alertdialog").getByRole("button", { name: "外す", exact: true }).click();
     await expect(modals(page)).toHaveCount(0);
     await expect(page.getByText(SATO.name, { exact: true })).toHaveCount(0);
-    expect(m.calls.filter((c) => c.startsWith("DELETE"))).toEqual([`DELETE /api/v1/ops/members/${SATO.member_id}`]);
+    await expect
+      .poll(() => m.calls.filter((c) => c.startsWith("DELETE")))
+      .toEqual([`DELETE /api/v1/ops/members/${SATO.member_id}`]);
   });
 
   test("K986-UI-014 外せない行：自分と locked_caps のある行の「外す」は押せない形・押しても確かめが開かない", async ({

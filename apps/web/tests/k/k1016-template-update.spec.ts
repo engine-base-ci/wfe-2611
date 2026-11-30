@@ -81,14 +81,14 @@ test.describe("K-1016 中身と選ぶ", () => {
     await btn(page, "変える").click();
     await expect(page.getByRole("status")).toContainText("新しい既定に変えました");
     await expect(page.getByText("届いている新しい版はありません", { exact: true })).toBeVisible();
-    expect(m.bodies.apply).toEqual([{ choice: "change" }]);
+    await expect.poll(() => m.bodies.apply).toEqual([{ choice: "change" }]);
   });
 
   test("K1016-UI-004 そのままにする：体は { choice: keep }・「今のまま使います」", async ({ page }) => {
     const m = await open(page);
     await btn(page, "そのままにする").click();
     await expect(page.getByRole("status")).toContainText("今のまま使います");
-    expect(m.bodies.apply).toEqual([{ choice: "keep" }]);
+    await expect.poll(() => m.bodies.apply).toEqual([{ choice: "keep" }]);
   });
 
   test("K1016-UI-005 2 つ届いた：種別を出し、選ぶと項目の版（項目 v1 → v2）を出す", async ({ page }) => {

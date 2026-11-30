@@ -7,6 +7,7 @@ import { FORBIDDEN, overflowX } from "./f12-mock-kit";
 import { local, mockOps, shellOf, signInOps } from "./ops-mock";
 import { count, mockTemplates, TEMPLATES_A, type TplMock } from "./ops-templates-mock";
 import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
+import { expectArrived } from "../_lib/arrive";
 
 const BOX = ["width", "height", "x", "y", "background-color", "border-top-color", "border-top-left-radius"];
 const pair = (role: string, sel: string, props: string[]): FidelityPair => ({
@@ -98,14 +99,14 @@ test.describe("K-994 中身", () => {
       await b.click({ force: true });
     }
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page).toHaveURL(new RegExp(`${TPL}$`));
+    await expectArrived(page, new RegExp(`${TPL}$`));
     await page.goto(`${local(baseURL)}${OPS}`);
     for (const n of ["操作を上げる", "版を見る"]) {
       const b = btn(page, n);
       await expect(b).toHaveAttribute("aria-disabled", "true");
       await b.click({ force: true });
     }
-    await expect(page).toHaveURL(new RegExp(`${OPS}$`));
+    await expectArrived(page, new RegExp(`${OPS}$`));
     expect(m.calls.filter((c) => !c.startsWith("GET"))).toEqual([]);
   });
 

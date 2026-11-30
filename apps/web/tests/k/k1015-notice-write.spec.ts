@@ -146,15 +146,17 @@ test.describe("K-1015 書く", () => {
     await page.getByLabel("本文", { exact: true }).fill("チケットの中で話せます");
     await page.getByRole("button", { name: "下書きにする", exact: true }).click();
     await page.waitForURL((u) => u.pathname === `/ops/notices/${NEW_ID}`);
-    expect(m.bodies.create).toEqual([
-      {
-        kind: "release",
-        title: "チケットにスレッドができました",
-        body: "チケットの中で話せます",
-        audience_mode: "all",
-        placements: ["list"],
-      },
-    ]);
+    await expect
+      .poll(() => m.bodies.create)
+      .toEqual([
+        {
+          kind: "release",
+          title: "チケットにスレッドができました",
+          body: "チケットの中で話せます",
+          audience_mode: "all",
+          placements: ["list"],
+        },
+      ]);
   });
 
   test("K1015-UI-005 メンテ：始まり・終わりは日本時間の +09:00 で送る・影響・帯と一覧・出す日時。見え方に上の帯と一覧の 1 行が出る", async ({
@@ -166,19 +168,21 @@ test.describe("K-1015 書く", () => {
     await expect(page.locator(".k-oq-preview").first()).toContainText("11/10（月）2:00〜3:00 メンテナンス");
     await expect(page.locator(".k-oq-preview").nth(1)).toContainText("メンテ ・ 11/10（月）2:00〜3:00 メンテナンス");
     await page.getByRole("button", { name: "下書きにする", exact: true }).click();
-    expect(m.bodies.create).toEqual([
-      {
-        kind: "maintenance",
-        title: "11/10（月）2:00〜3:00 メンテナンス",
-        body: maintOf().body,
-        audience_mode: "all",
-        placements: ["band", "list"],
-        maintenance_from: "2026-11-10T02:00:00+09:00",
-        maintenance_to: "2026-11-10T03:00:00+09:00",
-        impact: "画面・分身の実行・PC とのつながり",
-        publish_at: "2026-11-03T10:00:00+09:00",
-      },
-    ]);
+    await expect
+      .poll(() => m.bodies.create)
+      .toEqual([
+        {
+          kind: "maintenance",
+          title: "11/10（月）2:00〜3:00 メンテナンス",
+          body: maintOf().body,
+          audience_mode: "all",
+          placements: ["band", "list"],
+          maintenance_from: "2026-11-10T02:00:00+09:00",
+          maintenance_to: "2026-11-10T03:00:00+09:00",
+          impact: "画面・分身の実行・PC とのつながり",
+          publish_at: "2026-11-03T10:00:00+09:00",
+        },
+      ]);
   });
 
   test("K1015-UI-006 誰に：［プランで選ぶ］で 無料・チーム・ビジネス の選び肢・チームだけで audience_plans [team]。［ワークスペースを選ぶ］で一覧の候補・2 つ選ぶと audience_workspace_ids にその 2 つ", async ({
@@ -218,7 +222,7 @@ test.describe("K-1015 書く", () => {
     await dlg.getByRole("button", { name: "出す", exact: true }).click();
     await page.waitForURL((u) => u.pathname === `/ops/notices/${maintOf().id}`);
     expect(writes(m)).toEqual([`POST /api/v1/ops/notices`, `POST /api/v1/ops/notices/${maintOf().id}/publish`]);
-    expect(m.bodies.publish).toEqual([{}]);
+    await expect.poll(() => m.bodies.publish).toEqual([{}]);
   });
 
   test("K1015-UI-008 リリースの確かめ：メールの行は出ない・すぐ出すのボタンは［出す］。確かめで［やめる］なら出す口を呼ばない", async ({
@@ -284,7 +288,7 @@ test.describe("K-1015 書き直す", () => {
     await page.getByLabel("題", { exact: true }).fill("11/10（月）2:00〜4:00 メンテナンス");
     await page.getByRole("button", { name: "書き直す", exact: true }).click();
     await page.waitForURL((u) => u.pathname === `/ops/notices/${id}`);
-    expect(m.bodies.update).toEqual([{ title: "11/10（月）2:00〜4:00 メンテナンス" }]);
+    await expect.poll(() => m.bodies.update).toEqual([{ title: "11/10（月）2:00〜4:00 メンテナンス" }]);
   });
 
   test("K1015-UI-012 出した後の書き直し：種類・誰に・出す場所・いつ出すかは押せない形・本文だけ変えると PATCH { body }。409 E-OPS-009 は「出したお知らせの 種類・誰に・出す場所・出す日時 は変えられません」", async ({
@@ -305,7 +309,7 @@ test.describe("K-1015 書き直す", () => {
     await page.getByLabel("本文", { exact: true }).fill("時間が 4:00 までに延びました");
     m.on.update = () => ({ status: 409, body: { error: "conflict", code: "E-OPS-009" } });
     await page.getByRole("button", { name: "書き直す", exact: true }).click();
-    expect(m.bodies.update).toEqual([{ body: "時間が 4:00 までに延びました" }]);
+    await expect.poll(() => m.bodies.update).toEqual([{ body: "時間が 4:00 までに延びました" }]);
     await expect(page.locator("[role='alert']").first()).toContainText(
       "出したお知らせの 種類・誰に・出す場所・出す日時 は変えられません",
     );

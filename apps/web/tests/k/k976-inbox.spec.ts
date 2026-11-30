@@ -183,7 +183,7 @@ test.describe("K-976 箱と一覧", () => {
     await expect(thread).toContainText("Chrome 130");
     const side = page.locator(".k-oq-inbox .k-ops2-side");
     for (const s of ["チーム", "8 人", "つながっている", "3 件"]) await expect(side).toContainText(s);
-    expect(m.calls.filter((c) => c === `GET /api/v1/ops/inquiries/${ID}`).length).toBe(1);
+    await expect.poll(() => m.calls.filter((c) => c === `GET /api/v1/ops/inquiries/${ID}`).length).toBe(1);
   });
 
   test("K976-UI-008 箱が空：「この箱に問い合わせはありません」（右の様子と 1 件は出ない）", async ({
@@ -214,7 +214,7 @@ test.describe("K-976 担当・返す・メモ", () => {
     m.on.update = () => ({ status: 200, body: { data: { ...INBOX_A[0]!, owner: { member_id: ME, name: "高本" } } } });
     await page.getByRole("button", { name: "自分が持つ", exact: true }).click();
     await expect(page.getByRole("region", { name: "承認したのに動かない", exact: true })).toContainText("高本");
-    expect(m.bodies.update).toEqual([{ take: true }]);
+    await expect.poll(() => m.bodies.update).toEqual([{ take: true }]);
     m.on.update = () => ({ status: 409, body: { error: "conflict", code: "E-OPS-005" } });
     m.on.one = () => ({ status: 200, body: { data: detailOf({ owner: null }) } });
     await page.reload();
@@ -246,7 +246,7 @@ test.describe("K-976 担当・返す・メモ", () => {
     const thread = page.getByRole("region", { name: "承認したのに動かない", exact: true });
     await expect(thread.locator(".k-oq-msg").last()).toContainText("預け直してください");
     await expect(box).toHaveValue("");
-    expect(m.bodies.reply).toEqual([{ body: "預け直してください" }]);
+    await expect.poll(() => m.bodies.reply).toEqual([{ body: "預け直してください" }]);
     await expect(page.locator(".k-oq-list li").first()).toContainText("返事待ち");
   });
 
@@ -271,7 +271,7 @@ test.describe("K-976 担当・返す・メモ", () => {
     await page.getByLabel(/^返事\*?$/).fill("前に同じ件があった");
     await page.getByRole("button", { name: "社内メモにする", exact: true }).click();
     await expect(page.locator(".k-oq-msg[data-kind='memo']").last()).toContainText("前に同じ件があった");
-    expect(m.bodies.note).toEqual([{ body: "前に同じ件があった" }]);
+    await expect.poll(() => m.bodies.note).toEqual([{ body: "前に同じ件があった" }]);
     expect(m.bodies.update ?? []).toEqual([]);
   });
 
@@ -284,7 +284,7 @@ test.describe("K-976 担当・返す・メモ", () => {
     m.on.update = () => ({ status: 200, body: { data: INBOX_A[0]! } });
     await page.getByRole("button", { name: "済みにする", exact: true }).click();
     await choose(page, page.getByRole("combobox", { name: "後で", exact: true }), "明日の朝");
-    expect(m.bodies.update).toEqual([{ state: "done" }, { later_until: "2026-11-03T09:00:00+09:00" }]);
+    await expect.poll(() => m.bodies.update).toEqual([{ state: "done" }, { later_until: "2026-11-03T09:00:00+09:00" }]);
   });
 
   test("K976-UI-013 ほかの人が担当：「佐野 さんが担当になりました」・［返す］［済みにする］は押せない形で押しても口を呼ばない・［社内メモにする］は押せる", async ({
@@ -315,7 +315,7 @@ test.describe("K-976 担当・返す・メモ", () => {
     expect([m.bodies.reply ?? [], m.bodies.update ?? []]).toEqual([[], []]);
     await page.getByLabel(/返事/).fill("x");
     await page.getByRole("button", { name: "社内メモにする", exact: true }).click();
-    expect(m.bodies.note).toEqual([{ body: "x" }]);
+    await expect.poll(() => m.bodies.note).toEqual([{ body: "x" }]);
   });
   test("K976-UI-017 ［1 社を開く］：開いた 1 件の右の様子の［1 社を開く］は、その問い合わせのワークスペースの 1 社の画面（/ops/tenants/<workspace.id>）へのリンク", async ({
     page,

@@ -195,7 +195,7 @@ test.describe("K-1111 直す", () => {
     await expect(page.locator(".k-page-head h1")).toHaveText("ひな形「種別」の新しい版（v4）");
     await expect(page.locator(".k-page-head p").first()).toHaveText("今の版 v3 を写して直しています");
     for (const i of KIND_ITEMS) await expect(row(page, i.name)).toContainText("そのまま");
-    expect(m.calls.filter((c) => c === `GET /api/v1/ops/templates/${KIND.id}`)).toHaveLength(1);
+    await expect.poll(() => m.calls.filter((c) => c === `GET /api/v1/ops/templates/${KIND.id}`)).toHaveLength(1);
   });
 
   test("K1111-UI-004 直す（種別）：［QA を直す］の小窓に名前・色・本文のひな形と今の値・名前を変えて保存すると「直した」・差に「直す：種別「品質確認」」・書く口は 0", async ({

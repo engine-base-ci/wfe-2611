@@ -100,7 +100,7 @@ test.describe("K-971 開く・タブ", () => {
     expect(count(ws, `GET /api/v1/ops/workspaces/${WS_ID}`) - count(ws, `GET /api/v1/ops/workspaces/${WS_ID}/`)).toBe(
       1,
     );
-    expect(ops.calls.filter((c) => c.startsWith("GET /api/v1/ops/shell")).length).toBe(1);
+    await expect.poll(() => ops.calls.filter((c) => c.startsWith("GET /api/v1/ops/shell")).length).toBe(1);
   });
 
   test("K971-UI-008 タブは URL：押すと ?tab=members・戻ると前のタブ。直に ?tab=log で記録が開く。知らない tab はいまの状態", async ({
@@ -236,7 +236,7 @@ test.describe("K-971 失敗と守り", () => {
     ws.on.ws = () => ({ status: 200, body: { data: wsOf() } });
     await page.getByRole("button", { name: "もう一度", exact: true }).click();
     await expect(page.locator(".k-page-head h1")).toHaveText("合同会社ミナト企画");
-    expect(ops.calls.length).toBeGreaterThan(0);
+    await expect.poll(() => ops.calls.length).toBeGreaterThan(0);
   });
 
   test("K971-UI-017 幅：320・375・768・1024・1440 の 5 つのタブで横のはみ出しが 0 以下", async ({ page, baseURL }) => {
@@ -264,6 +264,6 @@ test.describe("K-971 失敗と守り", () => {
     expect(await page.evaluate(() => (window as unknown as { __k971?: number }).__k971)).toBeUndefined();
     const text = await page.locator("main").innerText();
     expect(text).not.toMatch(FORBIDDEN);
-    expect(ops.calls.length).toBeGreaterThan(0);
+    await expect.poll(() => ops.calls.length).toBeGreaterThan(0);
   });
 });

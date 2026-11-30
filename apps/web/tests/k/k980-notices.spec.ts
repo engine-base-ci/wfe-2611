@@ -118,7 +118,7 @@ test.describe("K-980 一覧", () => {
     await page.getByRole("link", { name: "分身の実行が遅れています", exact: true }).click();
     await page.waitForURL((u) => u.pathname === `/ops/notices/${ID}`);
     await expect(page.locator(".k-page-head h1")).toHaveText("分身の実行が遅れています");
-    expect(m.calls.filter((c) => c === `GET /api/v1/ops/notices/${ID}`).length).toBe(1);
+    await expect.poll(() => m.calls.filter((c) => c === `GET /api/v1/ops/notices/${ID}`).length).toBe(1);
   });
 
   test("K980-UI-011 空：お知らせが 0 件なら「まだお知らせはありません」（表は出ない）", async ({ page, baseURL }) => {
@@ -160,8 +160,10 @@ test.describe("K-980 1 件と障害の続報", () => {
     await box.fill("  遅れていた実行は順に動いています  ");
     await page.getByRole("button", { name: "足して出す", exact: true }).click();
     await expect(box).toHaveValue("");
-    expect(m.bodies.incident).toEqual([{ state: "monitoring", body: "遅れていた実行は順に動いています" }]);
-    expect(m.calls.filter((c) => c === `GET /api/v1/ops/notices/${ID}`).length).toBe(2);
+    await expect
+      .poll(() => m.bodies.incident)
+      .toEqual([{ state: "monitoring", body: "遅れていた実行は順に動いています" }]);
+    await expect.poll(() => m.calls.filter((c) => c === `GET /api/v1/ops/notices/${ID}`).length).toBe(2);
   });
 
   test("K980-UI-008 直ったにする：押すと POST updates を 1 回（{ state: resolved, body: 直りました }）・直った後は［足して出す］［直ったにする］が押せない形で、押しても口を呼ばない", async ({
@@ -172,14 +174,14 @@ test.describe("K-980 1 件と障害の続報", () => {
     const fixed = incidentOf({ state: "resolved", incident_state: "resolved" });
     m.on.incident = () => ({ status: 201, body: { data: fixed } });
     await page.getByRole("button", { name: "直ったにする", exact: true }).click();
-    expect(m.bodies.incident).toEqual([{ state: "resolved", body: "直りました" }]);
+    await expect.poll(() => m.bodies.incident).toEqual([{ state: "resolved", body: "直りました" }]);
     m.on.one = () => ({ status: 200, body: { data: fixed } });
     await page.reload();
     for (const n of ["足して出す", "直ったにする"]) {
       await expect(page.getByRole("button", { name: n, exact: true })).toHaveAttribute("aria-disabled", "true");
       await page.getByRole("button", { name: n, exact: true }).click({ force: true });
     }
-    expect(m.bodies.incident!.length).toBe(1);
+    await expect.poll(() => m.bodies.incident?.length).toBe(1);
   });
 
   test("K980-UI-009 もう直っている（409 E-OPS-013）：赤い箱に「この障害はもう直ったにしています」・書いた続報は残る", async ({

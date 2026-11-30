@@ -250,7 +250,7 @@ test("K899-UI-003 返事の下書きは直せて、送るまで口は呼ばれ�
   const before = w.calls.filter((c) => c.method !== "GET").length;
   await reply(page).fill(`${REPLY}\n12/24 までに先にお送りすることもできます。`);
   await expect(page.getByText("分身が下書きした返事を、あなたが直しました。", { exact: true })).toBeVisible();
-  expect(w.calls.filter((c) => c.method !== "GET").length).toBe(before);
+  await expect.poll(() => w.calls.filter((c) => c.method !== "GET").length).toBe(before);
 });
 
 test("K899-UI-004 PC が閉じている：押せない形と手書きの欄・案の値は無い", async ({ page }) => {
@@ -419,7 +419,9 @@ test("K899-UI-016 案が 2 分たっても来ない：文「案がまだ届い�
   const reads = readsNow();
   expect(reads, "5 秒おき・最大 24 回の読み直し（2 分）").toBeLessThanOrEqual(26);
   await page.clock.runFor(60_000);
-  expect(w.calls.filter((c) => c.method === "GET" && /\/client_requests\/[^/]+$/.test(c.path)).length).toBe(reads);
+  await expect
+    .poll(() => w.calls.filter((c) => c.method === "GET" && /\/client_requests\/[^/]+$/.test(c.path)).length)
+    .toBe(reads);
   await expect(page.getByRole("button", { name: "案を作る", exact: true })).toBeEnabled();
 });
 
