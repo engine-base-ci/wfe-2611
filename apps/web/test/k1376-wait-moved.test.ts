@@ -42,7 +42,8 @@ export function checkPeek(body: string): string[] {
   const poll = after.search(/expect\.poll\(\(\) => ops[^)]*\)\.toContain\("GET \/api\/v1\/ops\/shell"\)/);
   if (poll < 0) bad.push("押した後に外枠の口を読んだことを poll で待っていない");
   // もう一度 /ops を見る形は生の toHaveURL か expectArrived（K-1385 の 1 つの決まりで替えた形）
-  else if (!/(?:toHaveURL\(|expectArrived\(page, )\/\\\/ops\$\//.test(after.slice(poll)))
+  // expect(page).toHaveURL で締め、.not.toHaveURL と旗つき（/…/i）を数えない。閉じは ) か ,
+  else if (!/(?:expect\(page\)\.toHaveURL\(|expectArrived\(page, )\/\\\/ops\$\/[,)]/.test(after.slice(poll)))
     bad.push("外枠を読んだ後にもう一度 /ops にいることを見ていない");
   return bad;
 }
@@ -98,6 +99,20 @@ describe("K-1376 移った先・実行の済みを待ってから見る（字を
       "  await expect(page).toHaveURL(/\\/ops$/);",
     ].join("\n");
     expect(checkPeek(peekOk)).toEqual([]);
+    // 最後の /ops の確かめが expectArrived の形（K-1385 の 1 つの決まり）でも緑
+    const peekArrived = peekOk.replace(
+      /\n {2}await expect\(page\)\.toHaveURL\(\/\\\/ops\$\/\);$/,
+      '\n  await expectArrived(page, /\\/ops$/, { message: "x" });',
+    );
+    expect(peekArrived).toContain('expectArrived(page, /\\/ops$/, { message: "x" })');
+    expect(checkPeek(peekArrived)).toEqual([]);
+    // poll の後が .not.toHaveURL(/\/ops$/) だけなら、もう一度 /ops を見たことにならない
+    const peekNot = peekOk.replace(
+      /\n {2}await expect\(page\)\.toHaveURL\(\/\\\/ops\$\/\);$/,
+      "\n  await expect(page).not.toHaveURL(/\\/ops$/);",
+    );
+    expect(peekNot).toContain("not.toHaveURL(/\\/ops$/)");
+    expect(checkPeek(peekNot)).toEqual(["外枠を読んだ後にもう一度 /ops にいることを見ていない"]);
     expect(checkPeek(peekOk.replace(/ {2}await page\.route[^\n]*\n/, ""))).toHaveLength(1);
     expect(checkPeek(peekOk.replace(/ {2}await expect\.poll[^\n]*\n/, ""))).toEqual([
       "押した後に外枠の口を読んだことを poll で待っていない",
