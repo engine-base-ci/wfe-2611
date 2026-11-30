@@ -26,6 +26,7 @@ import {
   table,
   views,
 } from "./list-mock";
+import { expectArrived } from "../_lib/arrive";
 
 const PATHS = ["/tickets?view=all", `/tickets?scope=${SALES}`] as const;
 const side = (page: Page) => page.getByRole("complementary", { name: "チケットの詳細" });
@@ -47,7 +48,7 @@ for (const path of PATHS) {
     await mockList(page);
     await open(page, path);
     await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
-    await expect(page).toHaveURL(new RegExp(`${esc(withOpen(path, "EG-101"))}$`));
+    await expectArrived(page, new RegExp(`${esc(withOpen(path, "EG-101"))}$`));
     await expect(side(page)).toContainText("チケット 1");
     const t = (await table(page).boundingBox())!;
     const s = (await side(page).boundingBox())!;
@@ -58,7 +59,7 @@ for (const path of PATHS) {
     const num = rowsOf(page).nth(1).getByRole("link", { name: "EG-102" });
     await expect(num).toHaveAttribute("href", `/tickets/${idOf(2)}`);
     await num.click();
-    await expect(page).toHaveURL(new RegExp(`${esc(withOpen(path, "EG-102"))}$`));
+    await expectArrived(page, new RegExp(`${esc(withOpen(path, "EG-102"))}$`));
     await expect(side(page)).toContainText("チケット 2");
   });
 }
@@ -85,7 +86,7 @@ test("K252-UI-003 幅 768 で行を押す：/tickets/<id> に移る", async ({ p
   await mockList(page);
   await open(page, "/tickets?view=all", 768);
   await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${idOf(1)}$`));
+  await expectArrived(page, new RegExp(`/tickets/${idOf(1)}$`));
 });
 
 for (const path of PATHS) {
@@ -289,7 +290,7 @@ test("K252-UI-013 詳細を開いた後にブラウザの戻る・見え方の�
   await rowsOf(page).first().getByRole("link", { name: "チケット 1" }).click();
   await expect(side(page)).toBeVisible();
   await views(page).getByRole("link", { name: "自分に関わるもの" }).click();
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
   await expect(side(page)).toHaveCount(0);
   await expect.poll(() => navWidth(page)).toBe(wide);
 });

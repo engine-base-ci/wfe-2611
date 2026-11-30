@@ -16,6 +16,7 @@ import {
   type FidelityPair,
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -144,7 +145,7 @@ test("K256-UI-002 期限切れ：44px の札（橙・角丸 8・真ん中）・�
   expect(Math.round((await again.boundingBox())!.height)).toBe(44);
   expect(await again.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(PRIMARY);
   await again.click();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
 });
 
 test("K256-UI-003 登録は終わっている（E-CONF-011）：✓ の札（緑 #166534）・灰の箱（#F7F8FA・12px・#4A5563）・主「ログイン」（44・紺）で /login へ", async ({
@@ -167,7 +168,7 @@ test("K256-UI-003 登録は終わっている（E-CONF-011）：✓ の札（緑
   expect(Math.round((await login.boundingBox())!.height)).toBe(44);
   expect(await login.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(PRIMARY);
   await login.click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expectArrived(page, /\/login$/);
 });
 
 test("K256-UI-005 同意の形：見出し 18px 真ん中・説明 13px 真ん中・版の一覧は線 1px #DDE2E9・角丸 8 の箱で、行の間に線 #EDF0F4・版の字は 12px・灰", async ({
@@ -248,7 +249,7 @@ test("K256-UI-004 期限切れの足元：いまの様子・困ったとき の�
   const foot = page.getByRole("navigation", { name: "Kaname について" });
   expect((await foot.innerText()).replace(/\s+/g, " ").trim()).toBe("いまの様子 ・ 困ったとき");
   await status.click();
-  await expect(page).toHaveURL(/\/help#status$/);
+  await expectArrived(page, /\/help#status$/);
 });
 
 test("K256-UI-008 同意の足元：利用規約・プライバシー・困ったとき の 3 つ（「困ったとき」だけにしない）", async ({

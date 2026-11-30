@@ -41,6 +41,7 @@ import {
 } from "./detail-kit";
 import { controlsOf } from "../_lib/row";
 import { shellData } from "./shell-answer";
+import { expectArrived } from "../_lib/arrive";
 
 const SCOPE = "22222222-0000-4000-8000-000000000001";
 const jst = (days = 0) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
@@ -447,7 +448,7 @@ test("K226-UI-021 戻る道：本文に「チケットへ戻る」が無い。�
     .getByRole("navigation", { name: "いまの場所" })
     .getByRole("link", { name: "チケット", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
 });
 
 for (const w of [768, 375]) {

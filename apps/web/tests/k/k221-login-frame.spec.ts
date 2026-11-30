@@ -22,6 +22,7 @@ import {
   type FidelityPair,
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -290,7 +291,7 @@ test("K221-UI-008 下のリンク：「パスワードを忘れた」は /passwo
   await mockAuth(page);
   await open(page);
   await page.locator(BOX).getByRole("link", { name: "パスワードを忘れた" }).click();
-  await expect(page).toHaveURL(/\/password-reset$/);
+  await expectArrived(page, /\/password-reset$/);
   await open(page);
   const lost = page.locator(BOX).getByRole("button", { name: "端末をなくした" });
   await expect(lost).toBeEnabled();
@@ -309,7 +310,7 @@ test("K221-UI-008 下のリンク：「パスワードを忘れた」は /passwo
   expect(await alt.evaluate((e) => getComputedStyle(e).paddingTop)).toBe("12px");
   expect(await alt.evaluate((e) => getComputedStyle(e).fontSize)).toBe("12px");
   await alt.getByRole("link", { name: "アカウントを作る" }).click();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
   await expect(page.getByText("お忘れの方")).toHaveCount(0);
 });
 
@@ -321,7 +322,7 @@ test("K221-UI-009 正しい組で「次へ」：口に打ったメールとパ�
   await mail(page).fill("takamoto@example.com");
   await pass(page).fill("correct-horse-battery-1");
   await nextBtn(page).click();
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  await expectArrived(page, new RegExp(`${NEXT}$`));
   expect(m.signIns).toEqual([{ email: "takamoto@example.com", password: "correct-horse-battery-1" }]);
   expect(await page.evaluate(() => window.localStorage.getItem("kaname.token"))).toBe("tok-k221");
 });
@@ -372,7 +373,7 @@ test("K221-UI-012 送っている間：「次へ」に回る印（.k-spin）と 
   await expect(b.locator(".k-spin")).toBeVisible();
   await expect(b).toBeDisabled();
   await b.evaluate((e) => (e as HTMLButtonElement).click());
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  await expectArrived(page, new RegExp(`${NEXT}$`));
   expect(m.signIns).toHaveLength(1);
 });
 
@@ -472,7 +473,7 @@ test("K221-UI-017 「認証アプリが使えない」：バックアップコ�
   // 全角の英数字・全角のハイフン・前後の全角の空白を意図して入れる
   await bk.fill("　Ｋ８ｆ２－９Ｘ１ｍ ");
   await page.locator(BOX).getByRole("button", { name: "入る", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`${NEXT}$`));
+  await expectArrived(page, new RegExp(`${NEXT}$`));
   expect(m.verifies[0]).toMatchObject({ pending: "tf-k221", backup_code: "K8f2-9X1m" });
   expect(m.verifies[0]).not.toHaveProperty("code");
 });

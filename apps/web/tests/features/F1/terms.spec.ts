@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import type { Page, Request, Route } from "@playwright/test";
 import { expect, missingRows, row, rowsOf } from "../../_lib/row";
 import { PW, WIDTHS, admin, setupDone, signupViaApi, uniq } from "../../_lib/api";
+import { expectArrived } from "../../_lib/arrive";
 
 const SPEC = join(dirname(fileURLToPath(import.meta.url)), "../../../../../07_qa/test-specs/k/terms.md");
 const ROWS = rowsOf(SPEC);
@@ -252,7 +253,7 @@ row(R["K53-UI-011"], async (page) => {
   m.on.me = () => ({ status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } });
   m.on.other = () => ({ status: 401, body: { error: "unauthenticated", code: "UNAUTHENTICATED" } });
   await page.getByRole("button", { name: "ログアウト", exact: true }).click();
-  await expect(page).toHaveURL(/\/login(?![^#]*step=terms)/);
+  await expectArrived(page, /\/login(?![^#]*step=terms)/);
   await page.goBack();
   await expect(box(page)).toHaveCount(0);
   await expect(agreeBtn(page)).toHaveCount(0);

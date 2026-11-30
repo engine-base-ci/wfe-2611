@@ -9,6 +9,7 @@ import { WIDTHS } from "../../_lib/api";
 // 期限の入れ方（日付の欄でも小窓のボタンでも通る）は K-431 が create-mock.ts に 1 か所だけ持つ
 import { TEMPLATE_ISSUE, TEMPLATE_TASK, bodyBox, dueIsDialog, fillDue, writeBody } from "../../k/create-mock";
 import { shellData } from "../../k/shell-answer";
+import { expectArrived } from "../../_lib/arrive";
 
 const SPEC = join(dirname(fileURLToPath(import.meta.url)), "../../../../../07_qa/test-specs/k/create-ticket.md");
 const ROWS = rowsOf(SPEC);
@@ -353,7 +354,7 @@ row(R["K60-UI-002"], async (page) => {
   await open(page);
   await fillAll(page);
   await create(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${ID}$`));
+  await expectArrived(page, new RegExp(`/tickets/${ID}$`));
   expect(m.creates).toHaveLength(1);
   expect(m.creates[0]).toMatchObject({
     scope_id: SCOPE,
@@ -546,7 +547,7 @@ row(R["K60-UI-017"], async (page) => {
   await open(page);
   await fillAll(page, { title: "切れる前に書いた題名" });
   await create(page).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Ftickets%3Fnew%3D1$/);
+  await expectArrived(page, /\/login\?next=%2Ftickets%3Fnew%3D1$/);
   // ログインが切れたら、この PC の写しとタブの下書きの id は消す（共有の PC で次の人に見せない・H1）。続きはサーバーの下書きから出す
   await expect.poll(() => draftCopies(page)).toEqual([]);
   // 入り直した（鍵が戻った）後、作る面を開くと書きかけが続きから出る
@@ -605,7 +606,7 @@ row(R["K60-UI-020"], async (page) => {
   await expect(titleBox(tab)).toHaveValue("前のタブの書きかけ");
   await fillAll(tab);
   await create(tab).click();
-  await expect(tab).toHaveURL(new RegExp(`/tickets/${ID}$`));
+  await expectArrived(tab, new RegExp(`/tickets/${ID}$`));
   // 続きとして出した元の下書きも、サーバーから消えている
   expect(m.drafts.get(WS_A)?.size ?? 0).toBe(0);
   // 再読み込み・戻る：二重にできない。戻ると作る面は空
@@ -748,7 +749,7 @@ row(R["K60-UI-038"], async (page) => {
   await expect.poll(() => m.heldSaves.arrived).toBe(1); // 保存が 1 本、サーバーの手前で止まっている
   await fillAll(page);
   await create(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${ID}$`));
+  await expectArrived(page, new RegExp(`/tickets/${ID}$`));
   held.open(); // 作った後に、止めていた保存をサーバーで処理する
   await expect.poll(() => m.heldSaves.done).toBe(1);
   expect(m.drafts.get(WS_A)?.size ?? 0).toBe(0);
@@ -816,7 +817,7 @@ row(R["K60-UI-040"], async (page) => {
   await fillAll(page, { title: "読み終えた後に書いた題名" });
   await expect(titleBox(page)).toHaveValue("読み終えた後に書いた題名");
   await create(page).click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${ID}$`));
+  await expectArrived(page, new RegExp(`/tickets/${ID}$`));
   expect(m.creates[0]).toMatchObject({
     title: "読み終えた後に書いた題名",
     assignee_member_id: MATE,
@@ -1049,7 +1050,7 @@ row(R["K60-UI-030"], async (page) => {
     .getByRole("navigation", { name: "いまの場所" })
     .getByRole("link", { name: "チケット", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
 });
 
 row(R["K60-UI-031"], async (page) => {

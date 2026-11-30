@@ -31,6 +31,7 @@ import {
   fidelityConfigTest,
   overflowX,
 } from "./detail-kit";
+import { expectArrived } from "../_lib/arrive";
 
 const C = {
   infoBg: "rgb(238, 243, 253)",
@@ -159,7 +160,7 @@ test("K228-UI-005 実行待ち（承認の後・PC が閉じている）：regio
   await expect(boxIn(page, "承認と実行").getByText(MSG.pcClosed)).toBeVisible();
   await expect(bandOf(page).getByRole("button")).toHaveCount(0);
   await boxIn(page, "承認と実行").getByRole("link", { name: "PC をつなぐ" }).click();
-  await expect(page).toHaveURL(/\/setup\/bridge$/);
+  await expectArrived(page, /\/setup\/bridge$/);
 });
 
 test("K228-UI-006 承認の後の実行中・PC が閉じた実行中・許可を求めている：region「承認と実行」の青い箱で、題がそれぞれ「実行中」・前からの 2 つの文。ボタンは「止める」（段 6 の K-734 の差し込み口）のほかに無い", async ({

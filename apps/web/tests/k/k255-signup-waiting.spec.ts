@@ -18,6 +18,7 @@ import {
   type FidelityPair,
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -327,7 +328,7 @@ test("K255-UI-012 待つ：箱の最初に「← 戻る」（12px）。押すと
     .evaluate((e) => e.textContent?.trim());
   expect(first).toBe("← 戻る");
   await back.click();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
 });
 
 test("K255-UI-013 待つ：見出しの上に ✉ の札（44×44・紺・角丸 8・真ん中）", async ({ page }) => {

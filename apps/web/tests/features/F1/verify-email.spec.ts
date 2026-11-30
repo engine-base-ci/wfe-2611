@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import type { Page, Request, Route } from "@playwright/test";
 import { expect, missingRows, row, rowsOf } from "../../_lib/row";
 import { WIDTHS } from "../../_lib/api";
+import { expectArrived } from "../../_lib/arrive";
 
 const SPEC = join(dirname(fileURLToPath(import.meta.url)), "../../../../../07_qa/test-specs/k/verify-email.md");
 const ROWS = rowsOf(SPEC);
@@ -135,7 +136,7 @@ row(R["K52-UI-002"], async (page) => {
   m.on.me = () => ({ status: 200, body: { data: { id: "u-new", email: "takamoto@example.com", name: "高本" } } });
   m.on.other = () => ({ status: 200, body: { data: [] } });
   await button(page, "続ける").click();
-  await expect(page).toHaveURL(/\/tickets/);
+  await expectArrived(page, /\/tickets/);
   expect(await storedToken(page)).toBe(NEW_TOKEN);
 });
 row(R["K52-UI-003"], async (page) => {
@@ -170,7 +171,7 @@ row(R["K52-UI-006"], async (page) => {
   m.on.verify = () => fail(410, "E-AUTH-003", MSG.expired);
   await openLink(page);
   await link(page, "もう一度登録する").click();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
 });
 row(R["K52-UI-007"], async (page) => {
   const m = await mockApi(page);
@@ -192,7 +193,7 @@ row(R["K52-UI-009"], async (page) => {
   m.on.verify = () => fail(409, "E-CONF-011", MSG.done);
   await openLink(page);
   await link(page, "ログイン").click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
 });
 row(R["K52-UI-010"], async (page) => {
   const m = await mockApi(page);
@@ -297,7 +298,7 @@ row(R["K52-UI-020"], async (page) => {
   await expect(status).toHaveAttribute("href", "/help#status");
   expect(await status.getAttribute("aria-disabled")).toBeNull();
   await status.click();
-  await expect(page).toHaveURL(/\/help#status$/);
+  await expectArrived(page, /\/help#status$/);
 });
 row(R["K52-UI-021"], async (page) => {
   await mockApi(page);
@@ -363,7 +364,7 @@ row(R["K52-UI-019"], async (page) => {
   await openLink(page);
   await expect(page.getByText(MSG.expired)).toBeVisible();
   await link(page, "もう一度登録する").click();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expectArrived(page, /\/signup$/);
   await page.getByLabel("メール", { exact: true }).fill("again@example.com");
   await page.getByLabel("名前", { exact: true }).fill("高本 聖斗");
   await page.getByLabel("会社・チームの名前", { exact: true }).fill("株式会社テスト");

@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import type { Page, Request, Route } from "@playwright/test";
 import { expect, missingRows, row, rowsOf } from "../../_lib/row";
 import { WIDTHS, pwToggle } from "../../_lib/api";
+import { expectArrived } from "../../_lib/arrive";
 
 const SPEC = join(dirname(fileURLToPath(import.meta.url)), "../../../../../07_qa/test-specs/k/sign-up.md");
 const ROWS = rowsOf(SPEC);
@@ -110,7 +111,7 @@ const submitToWaiting = async (page: Page, { sent = true } = {}) => {
   await open(page);
   await fill(page);
   await next(page).click();
-  await expect(page).toHaveURL(/\/verify-email(?![^#]*token=)/);
+  await expectArrived(page, /\/verify-email(?![^#]*token=)/);
   if (sent) await expect(waiting(page)).toBeVisible();
 };
 /** 状態・送り直しの口は、申し込みの印で引かれ、メールでは引かれていない */
@@ -228,7 +229,7 @@ row(R["K51-UI-011"], async (page) => {
   await mockApi(page);
   await open(page);
   await page.getByRole("link", { name: "ログイン", exact: true }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expectArrived(page, /\/login$/);
 });
 row(R["K51-UI-012"], async (page) => {
   await mockApi(page);

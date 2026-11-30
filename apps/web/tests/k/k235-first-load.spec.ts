@@ -5,6 +5,7 @@
 //   見た目はキャンバスとの突き合わせ（入れた組・G70）が持つ。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { item, mockList, ok, open } from "./list-mock";
+import { expectArrived } from "../_lib/arrive";
 
 /** 正式な uuid（最後の組が 12 桁）。list-mock の idOf は最後の組が 11 桁で、詳細の入口の確かめ（isUuid・D-129.42）に落ちて口を呼ばない */
 const idOf = (i: number) => `0193c5a0-0000-7000-8000-${String(1_000_000_000_000 + i).slice(1)}`;
@@ -159,7 +160,7 @@ test("K235-UI-005 幅 768 で一覧の行の題名を押して詳細へ移る：
     .first()
     .getByRole("link", { name: "チケット 1" })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/tickets/${idOf(1)}$`));
+  await expectArrived(page, new RegExp(`/tickets/${idOf(1)}$`));
   await expect(page.locator("header.k-page-head h1", { hasText: "チケット 1" })).toBeVisible();
   await page.waitForLoadState("networkidle");
   const later = [...l.before, ...l.after].slice(seen);

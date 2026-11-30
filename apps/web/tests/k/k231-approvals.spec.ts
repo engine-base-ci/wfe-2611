@@ -22,6 +22,7 @@ import {
   firstCharLeft,
   overflowX,
 } from "./kit";
+import { expectArrived } from "../_lib/arrive";
 
 const NAVY = "rgb(34, 52, 92)";
 const INK = "rgb(19, 27, 39)";
@@ -154,7 +155,7 @@ test("K231-UI-008 K63-UI-100 K63-UI-101 番号はリンク（そのチケット�
   expect(await cssOf(title, "color")).toBe(INK);
   expect(await cssOf(title, "text-decoration-line")).toBe("none");
   await num.click();
-  await expect(page).toHaveURL(/\/tickets\/0193c5a0-0000-7000-8000-00000000c066$/);
+  await expectArrived(page, /\/tickets\/0193c5a0-0000-7000-8000-00000000c066$/);
 });
 
 test("K231-UI-009 期限の書き方：今日は「MM/DD（今日）」（区切りの名前「今日」とちょうど同じ字にしない）・過ぎた期限は「MM/DD」を赤で太さ 500・期限なしは空", async ({

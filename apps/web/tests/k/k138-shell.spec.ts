@@ -20,6 +20,7 @@ import {
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
 import { shellData } from "./shell-answer";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -321,12 +322,12 @@ test("K138-SH-007 左のメニューを押す：承認待ちの画面でチケ�
   await leftNav(page)
     .getByRole("link", { name: /^チケット/ })
     .click();
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
   await expect(page.locator(".k-shell")).toBeVisible();
   await leftNav(page)
     .getByRole("link", { name: /^承認待ち/ })
     .click();
-  await expect(page).toHaveURL(/\/approvals$/);
+  await expectArrived(page, /\/approvals$/);
 });
 
 test("K138-SH-008 承認待ちの口の数 2：/tickets でも /approvals でも承認待ちの項目に「2」（aria-label「2 件」）", async ({
@@ -449,7 +450,7 @@ test("K138-SH-013 自分のメニュー：名前「高本」・「準備中」�
   // 作っていない項目（自分の設定 など）も「準備中」の字を出さない（D-144.1）
   expect(await menu.innerText()).not.toContain("準備中");
   await menu.getByRole("menuitem", { name: "ログアウト" }).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expectArrived(page, /\/login/);
   expect(m.signOuts).toBeGreaterThan(0);
 });
 
@@ -480,7 +481,7 @@ test("K138-SH-014 幅 375：左のメニューは見えず、下のタブが チ
   const canvas = await canvasSigs(browser, "MobileList", 'nav[aria-label="下のタブ"] > a', 375);
   expect(await svgSigs(page, ".k-tabs > :is(a, button, span)")).toEqual(canvas);
   await tabs.getByRole("button", { name: "チケットを作る" }).click();
-  await expect(page).toHaveURL(/\/tickets\?new=1$/);
+  await expectArrived(page, /\/tickets\?new=1$/);
 });
 
 test("K138-SH-015 幅 375：メニューを押すと全部のメニューが開き項目が左のメニューと同じ・「準備中」の字が無い。もう一度押すと閉じる", async ({

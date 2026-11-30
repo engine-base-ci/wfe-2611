@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import type { Page, Request, Route } from "@playwright/test";
 import { expect, missingRows, row, rowsOf } from "../../_lib/row";
 import { detailRows, isMayAppear } from "../../k/detail-kit";
+import { expectArrived } from "../../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SPEC = join(HERE, "../../../../../07_qa/test-specs/k/delegate.md");
@@ -213,7 +214,7 @@ row(R["K62-UI-004"], async (page) => {
   await delegateBtn(page).click();
   await expect(band(page)).toContainText("まだつながっていません");
   await page.getByRole("link", { name: "PC をつなぐ" }).click();
-  await expect(page).toHaveURL(/\/setup\/bridge/);
+  await expectArrived(page, /\/setup\/bridge/);
 });
 
 row(R["K62-UI-005"], async (page) => {
@@ -407,7 +408,7 @@ row(R["K62-UI-018"], async (page) => {
   );
   await open(page);
   await delegateBtn(page).click();
-  await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(`/tickets/${ID}`)}`));
+  await expectArrived(page, new RegExp(`/login\\?next=${encodeURIComponent(`/tickets/${ID}`)}`));
 });
 
 row(R["K62-UI-019"], async (page) => {

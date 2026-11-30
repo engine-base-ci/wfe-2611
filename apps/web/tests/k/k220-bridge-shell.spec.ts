@@ -21,6 +21,7 @@ import {
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
 import { shellData } from "./shell-answer";
+import { expectArrived } from "../_lib/arrive";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../../../..");
@@ -136,7 +137,7 @@ test("K220-UI-002 上の帯のいまの場所：「自分の設定 › PC と使
   expect(await top.getAttribute("href")).toBeNull();
   expect(Number(await top.evaluate((e) => getComputedStyle(e).opacity))).toBeCloseTo(0.55, 2);
   await top.click({ force: true });
-  await expect(page).toHaveURL(/\/setup\/bridge$/);
+  await expectArrived(page, /\/setup\/bridge$/);
 });
 
 test("K220-UI-003 第 2 ナビ：見出し アカウント・分身・ワークスペースごと。項目は プロフィール・ログインと安全・PC と使った量・預けたログイン情報・お知らせ の順で、PC と使った量 が今いる項目（aria-current=page・白い地・600）", async ({
@@ -176,7 +177,7 @@ test("K220-UI-004 第 2 ナビの作った画面：ログインと安全は /mfa
   await expect(subItem(page, "ログインと安全")).toHaveAttribute("href", "/mfa-setup");
   await expect(subItem(page, "預けたログイン情報")).toHaveAttribute("href", "/settings/credentials");
   await subItem(page, "ログインと安全").click();
-  await expect(page).toHaveURL(/\/mfa-setup$/);
+  await expectArrived(page, /\/mfa-setup$/);
 });
 
 test("K220-UI-005 第 2 ナビのまだ無い画面（プロフィール・お知らせ）：出すが押せない（aria-disabled・href なし・薄さ 0.55）。押しても Enter でも移らず、Tab で止まらない", async ({
