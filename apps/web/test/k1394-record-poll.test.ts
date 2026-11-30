@@ -6,19 +6,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { TESTS, groupCheck, stripComments } from "./_lib/wait-class";
 
-/** K-1394 の受け持ち（apps/web/tests からの道・チケットの carry: の 16 本と、当たり違いだけを持つ替えの無い 5 本（approve-complete-live・fidelity・k1301・k1338・k265））。兄弟の葉どうし同じファイルを持たない */
+/** K-1394 の受け持ち（apps/web/tests からの道・チケットの carry: と同じ 16 本（替えの無い 5 本は運ばないので読まない・K1379-WT-001 が見る））。兄弟の葉どうし同じファイルを持たない */
 const MINE = [
   "features/F5/approve-complete-complete.spec.ts",
-  "features/F5/approve-complete-live.spec.ts",
   "features/F5/approve-complete-sweep.spec.ts",
-  "fidelity/fidelity.spec.ts",
   "k/k1019-pwned.spec.ts",
   "k/k1153-item-edit.spec.ts",
-  "k/k1301-mobile-list-wrap.spec.ts",
-  "k/k1338-welcome.spec.ts",
   "k/k229-modals.spec.ts",
   "k/k264-stopped-complete.spec.ts",
-  "k/k265-approve-settle.spec.ts",
   "k/k339-reply-gate.spec.ts",
   "k/k356-credentials-list-add.spec.ts",
   "k/k357-credentials-edit-check.spec.ts",
@@ -39,11 +34,11 @@ const allPolls = (): number =>
   );
 
 describe("K-1394 受け持ちの記録の読みの待ち", () => {
-  it("K1394-WA-001 受け持ちの 21 ファイルが全部在り（読んだ本数 21）、poll せずに作り物の口の記録・数を読んで 1 件以上・中身を期待する文（K-1379 の決まり (b) の readNow）が 0・poll で待って読む文が 217 以上", () => {
+  it("K1394-WA-001 受け持ちの 16 ファイルが全部在り（読んだ本数 16）、poll せずに作り物の口の記録・数を読んで 1 件以上・中身を期待する文（K-1379 の決まり (b) の readNow）が 0・poll で待って読む文が 207 以上", () => {
     const c = groupCheck(MINE);
     expect(c.missing, "受け持ちの無いファイル").toEqual([]);
-    expect(MINE.length - c.missing.length, "読んだ受け持ちの本数").toBeGreaterThanOrEqual(21);
+    expect(MINE.length - c.missing.length, "読んだ受け持ちの本数").toBeGreaterThanOrEqual(16);
     expect(c.bad, "poll せずに作り物の口の記録・数を読む所（K-1379 の決まり (b)・場所を問わない）").toEqual([]);
-    expect(allPolls(), "poll で待って読む文（数え・記録の読みを問わない）").toBeGreaterThanOrEqual(217);
+    expect(allPolls(), "poll で待って読む文（数え・記録の読みを問わない）").toBeGreaterThanOrEqual(207);
   });
 });
