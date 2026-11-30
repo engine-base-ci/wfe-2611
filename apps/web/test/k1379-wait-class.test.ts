@@ -1,5 +1,5 @@
 // K-1379「画面の試験の待ち方（類 ① と ⑥）を木の全部で字で止める」の試験（K-1378 の子・字を読むだけ・ブラウザなし）。
-// テストの名前の頭の行 ID（K1378-WT-…・親 K-1378 の番号）は 11_tickets/K-1379.md の表のマスに 1 対 1 で結ぶ。字を読む道具は ./_lib/wait-class.ts。
+// テストの名前の頭の行 ID（K1379-WT-…・親 K-1378 の番号）は 11_tickets/K-1379.md の表のマスに 1 対 1 で結ぶ。字を読む道具は ./_lib/wait-class.ts。
 // WT-001 は木の全部を見るので、兄弟の葉 K-1380〜K-1384（受け持ちのファイルの直し）が段の枝にそろって緑になる。
 // テストはチケットを切る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 import { readFileSync } from "node:fs";
@@ -19,7 +19,7 @@ import {
 const specs = allSpecs();
 
 describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
-  it("K1378-WT-001 本物の木：apps/web/tests の spec に、poll せずに口の数を数えて 1 回以上を期待する文が 0（直した poll の数え 400 以上・読んだ spec 300 本以上）", () => {
+  it("K1379-WT-001 本物の木：apps/web/tests の spec に、poll せずに口の数を数えて 1 回以上を期待する文が 0（直した poll の数え 400 以上・読んだ spec 300 本以上）", () => {
     const bad = specs.flatMap((p) => countNow(readFileSync(p, "utf8")).map((l) => `${rel(p)}:${l}`));
     const polls = specs.reduce((n, p) => n + countPoll(readFileSync(p, "utf8")), 0);
     expect(specs.length, "読んだ spec の数").toBeGreaterThanOrEqual(300);
@@ -27,7 +27,7 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
     expect(bad, "poll せずに口の数を数えて 1 回以上を期待する所").toEqual([]);
   });
 
-  it("K1378-WT-002 作りもの：① の赤の形（期待が式・和・差・配列・文の途中の expect・2 行に折れた形・not.toBe(0)・toBeTruthy・expect.soft を含む）は 1 文ずつ数え、緑の形（poll・0 と比べる・名前と比べる・注釈の中）は数えない。字や行の注釈の中の /* で後ろを消さない", () => {
+  it("K1379-WT-002 作りもの：① の赤の形（期待が式・和・差・配列・文の途中の expect・2 行に折れた形・not.toBe(0)・toBeTruthy・expect.soft を含む）は 1 文ずつ数え、緑の形（poll・0 と比べる・名前と比べる・注釈の中）は数えない。字や行の注釈の中の /* で後ろを消さない", () => {
     const red = [
       'expect(mk.count("publish")).toBe(1);',
       'expect(x.mk.count("save")).toEqual(2);',
@@ -68,7 +68,7 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
     expect(countNow(`${head}test("x", async () => {\n  expect(mk.count("a")).toBe(1);\n  /** 注 */\n});`)).toEqual([4]);
   });
 
-  it("K1378-WT-003 本物の木：/ops の下（/ops/login 以外）へ移るのを URL で待つ spec は、運営の外枠の口を作り物で返す印を持つ（待つファイル 8 本以上）", () => {
+  it("K1379-WT-003 本物の木：/ops の下（/ops/login 以外）へ移るのを URL で待つ spec は、運営の外枠の口を作り物で返す印を持つ（待つファイル 8 本以上）", () => {
     const waiting = specs
       .map((p) => ({ p, f: familyWaits(readFileSync(p, "utf8")) }))
       .flatMap(({ p, f }) => f.filter((x) => x.lines.length > 0).map((x) => ({ p, ...x })));
@@ -77,7 +77,7 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
     expect(bad, "移った先の口を作り物で返さずに、自分で移す頁を URL で待つ所").toEqual([]);
   });
 
-  it("K1378-WT-004 作りもの：⑥ は印の無いファイルの家族の道の待ち（改行した待ちも 1 文）だけを数え、ログインの道・not・印のあるファイルは数えない。注釈の中の字・route の外の字・別物の mockOps・import の無い呼び・signInOps は印にならない", () => {
+  it("K1379-WT-004 作りもの：⑥ は印の無いファイルの家族の道の待ち（改行した待ちも 1 文）だけを数え、ログインの道・not・印のあるファイルは数えない。注釈の中の字・route の外の字・別物の mockOps・import の無い呼び・signInOps は印にならない", () => {
     const wait = "await expect(page).toHaveURL(/\\/ops$/);";
     const none = familyWaits(`test("x", async () => {\n  ${wait}\n});`)[0]!;
     expect(none).toMatchObject({ family: "ops", lines: [2], marked: false });
@@ -116,7 +116,7 @@ describe("K-1379 画面の試験の待ち方（類 ① と ⑥）", () => {
       expect(familyWaits(fake)[0]!.marked, fake).toBe(false);
   });
 
-  it("K1378-WT-005 本物の木：画面のコードの字「/<家族>/login」の家族が全部 FAMILIES にある（読んだ画面のファイル 300 本以上・ops を 1 本以上で見つける）", () => {
+  it("K1379-WT-005 本物の木：画面のコードの字「/<家族>/login」の家族が全部 FAMILIES にある（読んだ画面のファイル 300 本以上・ops を 1 本以上で見つける）", () => {
     const files = APP_DIRS.flatMap((d) => walk(d, /\.(ts|tsx)$/));
     const found = new Map<string, string[]>();
     for (const p of files)
