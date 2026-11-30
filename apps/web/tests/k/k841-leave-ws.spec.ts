@@ -477,7 +477,7 @@ test("K841-UI-022 別の会社への切り替えが断られる：404 は小窓�
   await go().dblclick();
   await expect.poll(() => sw.switches.length).toBe(2);
   release();
-  await expect(page).toHaveURL(/\/tickets/);
+  await expectArrived(page, /\/tickets/);
   expect(sw.switches).toEqual([KYOTO_ID, KYOTO_ID]);
   await openAt(page, owner.token, PATH);
   await open(page);

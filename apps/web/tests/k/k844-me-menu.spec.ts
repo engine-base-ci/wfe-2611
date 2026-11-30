@@ -376,7 +376,7 @@ test("K844-UI-021 二度押し：答えを待つ間、ほかの行も押せず�
   await orgRow(page, "京蟻システム株式会社").click({ force: true });
   await orgRow(page, "高本 聖斗（個人）").click({ force: true });
   release();
-  await expect(page).toHaveURL(/\/tickets$/);
+  await expectArrived(page, /\/tickets$/);
   expect(mk.sw.switches).toEqual([KYOTO_ID]);
 });
 

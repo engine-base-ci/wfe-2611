@@ -300,7 +300,7 @@ test("K953-UI-014 やめる・Esc：口を呼ばず小窓を閉じて /notices �
   await expectArrived(page, /\/notices$/);
   await openAsk(page);
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/\/notices$/);
+  await expectArrived(page, /\/notices$/);
   expect(mk.count("create") + mk.count("upload")).toBe(0);
 });
 
